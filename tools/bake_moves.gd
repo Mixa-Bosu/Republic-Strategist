@@ -2601,3 +2601,190 @@ func _easy_turn(poses: Array, root: PackedFloat32Array, rifle: bool) -> void:
 			else:
 				var along := Vector3(-out * 0.08, -0.93, 0.36).normalized()
 				hand(p, side, to + along * 0.075, along, Vector3(-out * 0.9, 0.05, -0.42), elbow, EASY)
+
+
+## --- Their leader into the gunship: round in the air ---------------------------
+
+## Their leader ran in, landed on one leg still going forward, and then had to
+## come round more than a quarter turn and a step to his left on the spot: no
+## turn we have does that, and what was made of them tipped his hips and left
+## his boots pointing the way he came (Casper: "his hips and body all contorts
+## and look a bit weird"). A man who jumps in to face his men comes round IN
+## THE AIR. CMU 91_51 is a man who jumps a metre forward and a quarter turn to
+## his left, landing on both feet: "board/leap_in" is the run-in and take-off
+## of "board/leap_2" (the others' leap), his legs gathered under him over the
+## second half of the flight into that recording's, and its landing down to
+## the bottom of his knees' give; "board/land_in" is the rest of it, up and
+## round the last of the turn, his rifle let down into the one hand.
+##
+## Seconds of "board/leap_in": his boot leaves the deck, he is down on her
+## floor (CineHangar.WAYS_IN's "lift" for it), and the clip ends.
+const IN_OFF := 0.45
+const IN_LAND := 1.0
+const IN_SPLIT := 1.1
+## How far he flies (metres, his hips, take-off to touchdown): the recording's
+## man jumped from a stand, he comes at a run. What the scene is off by is put
+## in while he is off the ground (CineHangar: "flight").
+const IN_FAR := 1.1
+## Her floor over the deck (CineHangar.FLOOR_UP), and how he gets up there:
+## as a thing thrown does, with so much fall in it (metres he would drop in
+## the time, were he not going up: 1.13 is the earth's). Casper: "his jump is
+## a little high": at 1.0 his hips top out a hand under where they stand.
+const IN_UP := 0.49
+const IN_FALL := 1.0
+## His legs go from the one recording's to the other's between these.
+const IN_GATHER := [0.6, 0.92]
+## His boots are no nearer her floor than this on the way: from when, at its
+## most by when, and how much (metres under his ankles over what they stand
+## at, IN_SOLE).
+const IN_TUCK := [0.66, 0.83, 0.14]
+const IN_SOLE := 0.118
+
+func leap_in(poses: Array, root: PackedFloat32Array) -> void:
+	var run: PackedFloat32Array = b._clip(LEAP_ON).get_meta("root")
+	var jump := root.duplicate()
+	var n := poses.size()
+	var keep := int(round(IN_SPLIT * FPS)) + 1
+	var h_run: float = pose_of(LEAP_ON, 0.0)[-1].y
+	var h_jump: float = poses[0][-1].y
+	var stands := h_jump + jump[(n - 1) * 4 + 3] * m
+	var off := _rooted(run, IN_OFF)
+	var j_off := _rooted(jump, IN_OFF)
+	var j_land := _rooted(jump, IN_LAND)
+	var before := _rooted(run, IN_OFF - 0.15)
+	var way_on := Vector2(off[0] - before[0], off[1] - before[1]).normalized()
+	var round := float(off[2]) - float(j_off[2])
+	var d0 := h_run + float(off[3]) * m
+	var d1 := IN_UP * m + h_jump + float(j_land[3]) * m
+	var fall := IN_FALL * m
+	for j in keep:
+		var c := j / FPS
+		var r := _rooted(run, c)
+		var q := _rooted(jump, c)
+		# ---- where he is over the ground, and the way he is turned
+		var at := Vector2(r[0], r[1])
+		var turned := float(r[2])
+		if c > IN_OFF:
+			var s := minf((c - IN_OFF) / (IN_LAND - IN_OFF), 1.0)
+			at = Vector2(off[0], off[1]) + way_on * IN_FAR * s
+			if c > IN_LAND:
+				var on := Vector2(q[0] - j_land[0], q[1] - j_land[1])
+				at += Vector2(on.x * cos(round) + on.y * sin(round), -on.x * sin(round) + on.y * cos(round))
+			turned = float(off[2]) + float(q[2]) - float(j_off[2])
+		# ---- how high his hips are over the deck: the run's, a throw's, the
+		# landing's
+		var s := (c - IN_OFF) / (IN_LAND - IN_OFF)
+		var thrown := d0 + (d1 - d0 + fall) * s - fall * s * s
+		var high := lerpf(h_run + float(r[3]) * m, thrown, smoothstep(IN_OFF - 0.03, IN_OFF + 0.07, c))
+		high = lerpf(high, IN_UP * m + h_jump + float(q[3]) * m, smoothstep(IN_LAND - 0.07, IN_LAND + 0.03, c))
+		# (what of that is his pose's and what the scene lifts him by)
+		var own := lerpf(h_run, stands, smoothstep(IN_OFF, 0.9, c))
+		var x := clampf((c - IN_OFF) / (IN_LAND - IN_OFF), 0.0, 1.0)
+		var lifted := IN_UP * x * x * x * (10.0 + x * (-15.0 + 6.0 * x))
+		root[j * 4] = at.x
+		root[j * 4 + 1] = at.y
+		root[j * 4 + 2] = turned
+		root[j * 4 + 3] = (high - own) / m - lifted
+		# ---- his body: the run's, and from the middle of the flight the
+		# jump's, the rifle in both hands before his chest still
+		var p := pose_of(LEAP_ON, minf(c, b._clip(LEAP_ON).length))
+		var w := smoothstep(IN_GATHER[0], IN_GATHER[1], c)
+		if w > 0.0:
+			var land: Dictionary = poses[j]
+			var gun := carried(land, lies(AT_A_RUN), SPRINT)
+			grip(land, gun, 1.0, ON_GRIP, CARRY_ELBOW)
+			fore_end(land, gun, 1.0)
+			mixed(p, land, w)
+		p[-1].y = own
+		# ---- his boots: the recording's man came down from higher, his legs
+		# hanging; up onto her floor on so low a throw they would skim it for
+		# the last quarter second. His knees come up under him as he crosses
+		# her sill, and his boots go down for her floor at the last.
+		if c > IN_TUCK[0] and c < IN_LAND:
+			var over := IN_TUCK[2] * smoothstep(IN_TUCK[0], IN_TUCK[1], c) - 0.4 * (1.0 - smoothstep(IN_TUCK[0] - 0.04, IN_TUCK[0] + 0.08, c))
+			if c > IN_TUCK[1]:
+				var u := (c - IN_TUCK[1]) / (IN_LAND - IN_TUCK[1])
+				over = IN_TUCK[2] * (1.0 - u * u)
+			var least := own - high + (IN_UP + IN_SOLE + over) * m
+			for side in ["L_", "R_"]:
+				var foot := _footing(p, side)
+				var is_at: Vector3 = foot[0]
+				# (the higher of the two, without a corner where they cross)
+				var d := (is_at.y - least) / (0.03 * m)
+				var up_to := least + 0.03 * m * log(1.0 + exp(clampf(d, -30.0, 30.0)))
+				if up_to > is_at.y + 0.0005 * m:
+					_step(p, side, Vector3(is_at.x, up_to, is_at.z), foot[1], foot[2])
+		poses[j] = p
+	poses.resize(keep)
+	root.resize(keep * 4)
+	notes["off"] = IN_OFF
+	notes["land"] = IN_LAND
+
+
+## The rest of that landing: up out of it and round the last of his turn. Its
+## pose stands as high as he ends, and what he is under that is in the way he
+## goes (see bake_free.gd's "root"), so that he ends on her floor and not over
+## it.
+const IN_STANCE := "hub/unarmed_idle"
+const IN_SETTLES := [0.3, 0.92]
+const IN_STEPS := [[0.32, 0.58], [0.56, 0.82]]
+const IN_UPRIGHT := [0.0, 0.12, 2.0]
+const IN_LOOKS_DOWN := 8.0
+const IN_STEP_UP := 0.045
+
+func land_in(poses: Array, root: PackedFloat32Array) -> void:
+	var n := poses.size()
+	var rises := root[(n - 1) * 4 + 3]
+	for j in n:
+		root[j * 4 + 3] -= rises
+		poses[j][-1].y += rises * m
+	_easy_turn(poses, root, true)
+	# The recording's man threw his shoulders back as he came up, to stop
+	# himself: his hips out before his feet and his back arched over them,
+	# which on a man in armour reads as a body bent the wrong way. Ours comes
+	# up with his back over his hips (no further back than IN_UPRIGHT[2]
+	# degrees forward of straight up) and takes his step.
+	for j in n:
+		var w := smoothstep(IN_UPRIGHT[0], IN_UPRIGHT[1], j / FPS)
+		# (his head: _easy_turn lifts it, for men who watched the floor as
+		# they turned. This one had his chin up already: he looks at where
+		# he has come down, and up at his men as he rises)
+		look(poses[j], 13.0 + IN_LOOKS_DOWN * (1.0 - smoothstep(0.1, 0.45, j / FPS)))
+		for again in 2:
+			var line := spot_of(poses[j], "Neck1") - spot_of(poses[j], "Pelvis")
+			var short: float = IN_UPRIGHT[2] - rad_to_deg(atan2(line.z, line.y))
+			if w > 0.0 and short > 0.0:
+				bend(poses[j], short * w * (1.5 if again == 0 else 1.0))
+	# The recording's man came down with his feet together and stood so. Ours
+	# goes on to stand at his strap (IN_STANCE, as CineHangar plays it from
+	# its beginning): he steps out into that as he comes up, the boot with
+	# further to go first, and the clip ends as that one begins.
+	var idle := pose_of(IN_STANCE, 0.0)
+	var ends := {"L_": _footing(idle, "L_"), "R_": _footing(idle, "R_")}
+	var last := {"L_": _footing(poses[n - 1], "L_"), "R_": _footing(poses[n - 1], "R_")}
+	var order := ["L_", "R_"]
+	if (last["R_"][0] as Vector3).distance_to(ends["R_"][0]) > (last["L_"][0] as Vector3).distance_to(ends["L_"][0]):
+		order = ["R_", "L_"]
+	for j in n:
+		var c := j / FPS
+		var p: Dictionary = poses[j]
+		var feet := {"L_": _footing(p, "L_"), "R_": _footing(p, "R_")}
+		mixed(p, idle, smoothstep(IN_SETTLES[0], IN_SETTLES[1], c))
+		for k in 2:
+			var side: String = order[k]
+			var u := smoothstep(IN_STEPS[k][0], IN_STEPS[k][1], c)
+			var at: Vector3 = (feet[side][0] as Vector3).lerp(ends[side][0], u) + up * (IN_STEP_UP * m * 4.0 * u * (1.0 - u))
+			_step(p, side, at, (feet[side][1] as Quaternion).slerp(ends[side][1], u), (feet[side][2] as Vector3).lerp(ends[side][2], u).normalized())
+	notes["steps"] = {order[0].substr(0, 1).to_lower(): IN_STEPS[0], order[1].substr(0, 1).to_lower(): IN_STEPS[1]}
+
+
+## Where a recording's "root" has him at a moment of it: [left, ahead, turn, up].
+func _rooted(root: PackedFloat32Array, c: float) -> Array:
+	var last := root.size() / 4 - 1
+	var f := clampf(c * FPS, 0.0, float(last))
+	var i := mini(int(f), maxi(last - 1, 0))
+	var u := f - i
+	var out := []
+	for k in 4:
+		out.append(lerpf(root[i * 4 + k], root[mini(i + 1, last) * 4 + k], u))
+	return out

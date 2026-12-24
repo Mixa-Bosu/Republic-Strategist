@@ -85,7 +85,7 @@ static var _libs := {}
 ## same for the people on the title's hologram, and only they have it: `libs`.)
 const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride", "board", "shuttle", "guns"]
 ## The free clips that keep a rifle in both hands. In the others it hangs.
-const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle", "board/leap", "board/leap_2",
+const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle", "board/leap", "board/leap_2", "board/leap_in",
 	"shuttle/rack_grab", "shuttle/check_rifle", "shuttle/check_walk", "shuttle/walk_rifle", "shuttle/walk_to_run", "shuttle/run_to_knee", "title/guard", "title/shoulder",
 	"board/knee_signal", "board/rise_go", "board/rise_low", "board/rise_comms", "board/direct_on", "board/direct_off", "board/direct_off_low", "board/run_off", "board/run_off_low"]
 ## ... and through these a man with a Z-6 doesn't let go of it either.

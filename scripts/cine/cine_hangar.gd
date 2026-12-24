@@ -116,11 +116,20 @@ const RUNS := {
 ##   over   when the next thing takes over, and `on` the boot he stands on then
 ##   v_in, v_out   the pace of the recording as he comes into it and leaves it
 ##   slow   how long before it he starts to come down from his run
+##   flight between which moments he is off the ground, in a recording that
+##          was made for her floor and for the turn after it (their leader's,
+##          tools/bake_moves.gd leap_in: he comes round in the air and lands
+##          on both feet facing his men). It has its own rise in it, so no
+##          `arc` or `reach`; what it is off his place by is put in while he
+##          is in the air, and the turn that follows is the rest of the same
+##          recording, played as it is.
 const WAYS_IN := {
 	"leap": {"clip": "board/leap", "run": "port", "rate": 1.15, "from": 0.0, "boot": "r", "down": 0.17, "off": 1.06, "out": 0.55,
 		"lift": [0.40, 0.87], "arc": 0.8, "reach": [0.42, 0.74], "over": 0.95, "on": "l", "v_in": 3.0, "v_out": 1.5, "slow": 0.35},
 	"leap_2": {"clip": "board/leap_2", "run": "port", "rate": 1.15, "from": 0.0, "boot": "l", "down": 0.27, "off": 1.145, "out": 0.55,
 		"lift": [0.45, 0.95], "arc": 0.8, "reach": [0.47, 0.74], "over": 1.02, "on": "r", "v_in": 3.0, "v_out": 1.4, "slow": 0.35},
+	"leap_in": {"clip": "board/leap_in", "run": "port", "rate": 1.15, "from": 0.0, "boot": "l", "down": 0.27, "off": 1.145, "out": 0.55,
+		"lift": [0.45, 1.0], "arc": 1.0, "over": 1.1, "on": "r", "v_in": 3.0, "v_out": 1.4, "slow": 0.35, "flight": [0.47, 0.98]},
 	"step_up": {"clip": "board/step_up", "run": "trail", "rate": 1.9, "from": 0.45, "boot": "r", "down": 0.60, "off": 0.77, "out": 0.47,
 		"lift": [1.45, 1.95], "arc": 1.0, "over": 1.78, "on": "l", "v_in": 0.8, "v_out": 0.6, "slow": 0.55},
 	"step_up_2": {"clip": "board/step_up_2", "run": "trail", "rate": 1.9, "from": 0.45, "boot": "l", "down": 0.60, "off": 0.735, "out": 0.455,
@@ -135,6 +144,7 @@ const TURNS := {
 	"board/about_right": {"on": "l", "v": 0.75},
 	"board/turn_left": {"on": "", "v": 0.3},
 	"board/turn_right": {"on": "", "v": 0.3},
+	"board/land_in": {"on": "", "v": 0.3},
 }
 const TURN_RATE := 1.4
 ## Between the two he walks (act/walk: his arms his own, the rifle hanging in
@@ -187,9 +197,13 @@ const PLANS := {
 	1: {"in": "step_up_2", "lane": 0.62, "turn": "board/about_left", "walk": false, "rate": 1.45},
 	# (their leader, last of all and from where he stood by her side: in on
 	# the slant through the fore end of her door, clear of the man by it, and
-	# round to his left to face them. `reach`: how much of the leap's ground,
-	# where not as much as the way is given. See _boss_plan.)
-	0: {"in": "leap_2", "lane": 0.4, "yaw": -128.0, "turn": "board/turn_left", "walk": false, "reach": 0.62},
+	# round to his left IN THE AIR to land facing them. Casper, Dec 24, on
+	# the leap that landed him running on one leg and then turned him on the
+	# spot: "his jump is a little high and ... his hips and body all contorts
+	# and look a bit weird". A place can also give `reach`, `arc` and `over`
+	# where they are not as the way has them, and `turn_rate`, `turn_from`
+	# for its turn. See _boss_plan.)
+	0: {"in": "leap_in", "lane": 0.4, "yaw": -128.0, "turn": "board/land_in", "walk": false, "turn_rate": 1.0},
 }
 ## Seconds between one man's going up into her and the next's (no two gaps
 ## alike: each is this much more or less), and the first man's.
@@ -625,17 +639,21 @@ static func _man(m: Dictionary, place: int, k: int, t_up: float, rider: Node3D, 
 	var clip := String(way.clip)
 	var rate := float(plan.get("rate", way.rate))
 	var c0 := float(way.from)
-	var c1 := float(way.over)
+	var c1 := float(plan.get("over", way.over))
 	var yaw := deg_to_rad(float(plan.get("yaw", -90.0)))
 	var boot := Vector2(DOOR_X + float(way.out), float(plan.lane))
 	var begins := boot - Vector2(sin(yaw), cos(yaw)) * float(way.off)
 	var t_a := t_up - (float(way.lift[0]) - c0) / rate
 	var entry := _clip_leg(clip, t_a, rate, c0, c1, _at(begins.x, begins.y, yaw, DECK), 0.18)
-	entry["arc"] = float(way.get("arc", 1.0))
+	entry["arc"] = float(plan.get("arc", way.get("arc", 1.0)))
 	if way.has("reach"):
 		entry["reach"] = [way.reach[0], float(plan.get("reach", way.reach[1]))]
 	# (what her floor is higher than what the recording ends on)
 	entry["lift"] = [way.lift[0], way.lift[1], FLOOR_UP - CineSteps.root_at(clip, minf(maxf(c1, float(way.lift[1])), CineSteps.length(clip))).origin.y * float(entry.arc)]
+	if way.has("flight"):
+		# (a recording made for her floor: it says itself how far under his
+		# standing height it leaves him, down in his knees)
+		entry["lift"][2] = FLOOR_UP
 	# ---- across the deck to there at a run, past us on one side or the
 	# other, square to her side for the last of it
 	var first := _clip_at(entry, c0)
@@ -671,7 +689,19 @@ static func _man(m: Dictionary, place: int, k: int, t_up: float, rider: Node3D, 
 		var turn := String(plan.turn)
 		var how: Dictionary = TURNS[turn]
 		var end := CineSteps.root_end(turn)
-		var round := _clip_leg(turn, t, TURN_RATE, 0.0, CineSteps.length(turn), here, 0.3)
+		var c_t := float(plan.get("turn_from", 0.0))
+		if way.has("flight"):
+			# (he comes round in the air and lands where the rest of it, the
+			# recording's own landing, ends in his place: what the leap is
+			# off by is put in while he is off the ground, where nothing of
+			# him is on anything)
+			var rest := CineSteps.root_at(turn, c_t).affine_inverse() * CineSteps.root_end(turn)
+			var lands := (entry.base as Transform3D).affine_inverse() * (to * rest.affine_inverse())
+			lands.origin.y = CineSteps.root_end(clip).origin.y
+			entry["ends"] = lands
+			entry["warp"] = way.flight
+			here = _clip_at(entry, c1)
+		var round := _clip_leg(turn, t, float(plan.get("turn_rate", TURN_RATE)), c_t, CineSteps.length(turn), here * CineSteps.root_at(turn, c_t).affine_inverse(), 0.3)
 		if plan.get("walk", true):
 			# (where the turn has to begin, to end in his place)
 			var begin := to * end.affine_inverse()
@@ -694,8 +724,11 @@ static func _man(m: Dictionary, place: int, k: int, t_up: float, rider: Node3D, 
 			t = float(walk.t1)
 			round = _clip_leg(turn, t, TURN_RATE, 0.0, CineSteps.length(turn), begin, 0.3)
 		# (what is left over is put in while he is stepping round)
-		round["ends"] = (round.base as Transform3D).affine_inverse() * to
-		round["warp"] = [0.25, CineSteps.length(turn) - 0.35]
+		if not way.has("flight"):
+			round["ends"] = (round.base as Transform3D).affine_inverse() * to
+			round["warp"] = [maxf(0.25, c_t), CineSteps.length(turn) - 0.35]
+		elif not (CineMoves.note(turn, "steps", {}) as Dictionary).is_empty():
+			round["up"] = CineMoves.note(turn, "steps", {})
 		legs.append(round)
 		t = float(round.t1)
 	else:
@@ -763,7 +796,7 @@ static func _boss_plan(m: Dictionary, last: float, waves: bool, rider: Node3D, s
 	# (he does not land and stop: what is left of his leap carries him on
 	# into his turn)
 	for leg in legs:
-		if String(leg.clip) == String(plan.turn):
+		if String(leg.clip) == String(plan.turn) and not plan.get("walk", true) and not way.has("flight"):
 			var on := leg.base as Transform3D
 			var base := Transform3D(on.basis, on.origin + on.basis.z * float(BOSS_ON[0]))
 			leg["ends"] = base.affine_inverse() * (on * (leg.ends as Transform3D))
@@ -779,6 +812,8 @@ static func _boss_plan(m: Dictionary, last: float, waves: bool, rider: Node3D, s
 	m["grab_via"] = Vector3(-0.02, -0.2, 0.26)
 	# (he lands off one leg into a stand: see CineSteps.Feet.eased)
 	(m.feet as CineSteps.Feet).eased = true
+	# (... and comes round the last of his turn on her floor)
+	(m.feet as CineSteps.Feet).turns = true
 
 
 ## Where a stretch has its man at the scene's moment t (her space, his
@@ -799,6 +834,12 @@ static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary, 
 				for s in leg.down:
 					if t - float(leg.t0) < float(leg.down[s]):
 						down[s] = true
+			# (`up`: a boot the recording steps with between two moments of
+			# it, too small a step for its speed to say so)
+			if leg.has("up"):
+				for s in leg.up:
+					if want >= float(leg.up[s][0]) and want < float(leg.up[s][1]):
+						down[s] = false
 			# (he is where the recording was at the moment of it he is showing)
 			return _clip_at(leg, clampf(rig.clip_time(), float(leg.c0), float(leg.c1)) if rig.playing() == clip else want)
 		"path":

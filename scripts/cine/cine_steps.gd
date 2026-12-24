@@ -110,6 +110,13 @@ class Feet extends RefCounted:
 	## what a change moves a boot by dies away as his body's own going over
 	## does, and it is held, or kept off the floor, by where that has it.
 	var eased := false
+	## A boot that is held lies as it lay when it came down, whatever his clip
+	## turns it by after: right for a man who shifts his weight over it, wrong
+	## for one who swivels on it (a landing that comes round on her floor: his
+	## hips went round another forty degrees and his boots stayed pointing
+	## the way he came down). true: a held boot stays where it is and turns as
+	## its clip turns it.
+	var turns := false
 	var _feet := {}
 
 	func _init(the_rig: TrooperRig, the_space: Node3D) -> void:
@@ -155,6 +162,7 @@ class Feet extends RefCounted:
 			if eased and rig.body != null:
 				if rig.body._ease_want > 0.0 and f.seen and f.has("put"):
 					f["lag"] = (f.put as Vector3) - raw
+					f["lag_lay"] = ((f.out_lay as Basis).orthonormalized() * lies.orthonormalized().inverse()).get_rotation_quaternion()
 					f["lag_t"] = 0.0
 					f["lag_w"] = 2.67 / (0.62 * rig.body._ease_want + 0.02)
 				elif f.has("lag"):
@@ -162,6 +170,7 @@ class Feet extends RefCounted:
 				if f.has("lag"):
 					var wt := float(f.lag_w) * float(f.lag_t)
 					raw += (f.lag as Vector3) * ((1.0 + wt + 0.5 * wt * wt) * exp(-wt))
+					lies = Basis(Quaternion.IDENTITY.slerp(f.lag_lay, (1.0 + wt + 0.5 * wt * wt) * exp(-wt))) * lies.orthonormalized()
 					if wt > 11.0:
 						f.erase("lag")
 			var speed := (raw - (f.was as Vector3)).length() / dt if f.seen else 99.0
@@ -232,10 +241,12 @@ class Feet extends RefCounted:
 			if w > 0.0:
 				rig.put_foot(s, out * to, w, out.basis.orthonormalized() * lay)
 
-	## How a held boot lies: as it lay when it came down. One we were told
-	## about keeps rolling from heel to toe as its clip has it, and only does
-	## not turn with him.
+	## How a held boot lies: as it lay when it came down (as its clip has it
+	## now, with `turns`). One we were told about keeps rolling from heel to
+	## toe as its clip has it, and only does not turn with him.
 	func _lay(f: Dictionary, lies: Basis, heading: float) -> Basis:
 		if bool(f.told):
 			return Basis(Vector3.UP, float(f.yaw) - heading) * lies
+		if turns:
+			f.lies = lies
 		return f.lies

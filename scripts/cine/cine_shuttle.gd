@@ -934,12 +934,18 @@ static func _boss_frame(sc: Scene, dt: float) -> void:
 	var B := rig.global_transform.basis.orthonormalized()
 	var X := sc.ship.global_transform
 	if t < float(cut.pilot):
-		if waves_at(m, t):
-			# His eyes on the man coming.
+		# (what turns his head, for the one nudge it gets a frame: down, to his left)
+		var head_to := Vector2.ZERO
+		if t < float(m.t_go) + WATCH_ON and not sc.men.is_empty():
+			# His eyes on the man coming, and on the last of them still as he
+			# sets off after him: his head is round to the ramp before his
+			# body is, and what it is turned by is used up as he comes round
+			# to it. (They came back square as his hand came down, before he
+			# had moved: his head went 50 degrees in a third of a second.)
 			var seen := _watched(sc, t) - Vector2(rig.position.x, rig.position.z)
-			var on := E(t, 0.0, 0.5) * (1.0 - E(t, float(m.t_go) - 0.5, float(m.t_go)))
+			var on := E(t, 0.0, 0.5) * (1.0 - E(t, float(m.t_go) - 0.1, float(m.t_go) + WATCH_ON))
 			var look := rad_to_deg(angle_difference(rig.rotation.y, atan2(seen.x, seen.y)))
-			rig.nudge("head", 0.0, clampf(look, -60.0, 60.0) * CineHangar.BOSS_LOOKS * on)
+			head_to.y += clampf(look, -60.0, 60.0) * CineHangar.BOSS_LOOKS * on
 		# ---- the box by the hatch. The move is all his own; here its button
 		# goes in under his hand, and his palm is kept on it to the millimetre
 		# while it is there (the move was made for a button where it should be,
@@ -963,15 +969,16 @@ static func _boss_frame(sc: Scene, dt: float) -> void:
 			var round := clampf(rad_to_deg(angle_difference(rig.rotation.y, atan2(way.x, way.y))), -56.0, 56.0)
 			var down := rad_to_deg(atan2(rig.bone_pos("head").y - (X * box).y, maxf(way.length(), 0.3)))
 			rig.nudge("chest", 0.0, round * 0.2 * finds)
-			rig.nudge("head", clampf(down, 0.0, 18.0) * finds, round * 0.8 * finds)
+			head_to += Vector2(clampf(down, 0.0, 18.0), round * 0.8) * finds
 		# (He goes on watching her hatch come up, as the move left him. Eased
 		# in with the idle that takes over from the move, which has his head
 		# square again: put on at a stroke it turned his head twice as far for
 		# a moment. Casper, Dec 24: "his head glitches for a second before the
 		# scene ends".)
 		var after := clampf((t - (float(m.t_box) + CineSteps.length(PRESS) - PRESS_SKIPS)) / 0.5, 0.0, 1.0)
-		if after > 0.0:
-			rig.nudge("head", 2.0 * after, 44.0 * after)
+		head_to += Vector2(2.0, 44.0) * after
+		if head_to != Vector2.ZERO:
+			rig.nudge("head", head_to.x, head_to.y)
 		return
 
 
@@ -979,16 +986,30 @@ static func waves_at(m: Dictionary, t: float) -> bool:
 	return t < float(m.t_go)
 
 
-## Where the man their leader is waving on is (her space).
+## Where the man their leader is waving on is (her space). Each of them has
+## his eyes until he is on the ramp, and they go over to the next man in
+## WATCH_OVER seconds; the last of them keeps them, up the ramp, until he
+## goes himself. (They went from one man to the next at a stroke, and from
+## the last man to a spot out on the deck: with his hand still out at the
+## hatch his head was thrown back the other way in a tenth of a second.
+## Casper, Dec 24: "his head snaps back and looks unnatural".)
+const WATCH_OVER := 0.6
+## ... and how long after he has set off himself his eyes are still on the
+## last of them.
+const WATCH_ON := 1.1
 static func _watched(sc: Scene, t: float) -> Vector2:
-	var to := Vector2(-6.0, -12.0)
-	var best := 1e9
-	for m in sc.men:
-		var until := float(m.t_foot) + 0.5 - t
-		if until > 0.0 and until < best:
-			best = until
-			to = Vector2((m.rig as Node3D).position.x, (m.rig as Node3D).position.z)
-	return to
+	var to := Vector2.ZERO
+	var all := 0.0
+	var order := sc.men.duplicate()
+	order.sort_custom(func(a, b): return float(a.t_foot) < float(b.t_foot))
+	for i in order.size():
+		var m: Dictionary = order[i]
+		var mine := E(t, float(order[i - 1].t_foot) + 0.5 - WATCH_OVER, float(order[i - 1].t_foot) + 0.5) if i > 0 else 1.0
+		var gone := E(t, float(m.t_foot) + 0.5 - WATCH_OVER, float(m.t_foot) + 0.5) if i < order.size() - 1 else 0.0
+		var w := mine * (1.0 - gone)
+		to += Vector2((m.rig as Node3D).position.x, (m.rig as Node3D).position.z) * w
+		all += w
+	return to / all if all > 0.0001 else Vector2(-6.0, -12.0)
 
 
 ## How each of them stands under his handle (Casper: "they all look like

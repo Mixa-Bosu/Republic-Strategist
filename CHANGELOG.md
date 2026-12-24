@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.169 (Dec 24): Soi turns in the air and lands facing his men
+Casper's notes on the v0.163 clips: "Sois hand movements finally look good!", "His jump is a little high and at around 0:10 his hips and body all contorts and look a bit weird", "as the officer is ponting the troopers as they enter, at around 0:09-0:10 his head snaps back and looks unnatural, not sure what that is".
+
+- **Soi's leap into the gunship:** he used to land running forward on one leg, and then had to come round 116 degrees and a step to his left on the spot. No recorded turn does that. His hips tipped 26 degrees, one leg hung in the air, and his boots stayed pointing the way he came in while his body went round. Now he comes round in the air and lands on both feet facing his men. He goes down into his knees, comes up with his back straight, and steps out into his stance at his strap.
+- **What it is made of:** his own run-in and take-off, joined in the middle of the flight to a recording of a man who jumps a metre forward and a quarter turn to his left (CMU 91_51). The landing and the rise are that man's. His rifle stays in both hands until he is down.
+- **Lower:** his hips top out 3 cm over where they stand. It was 12 cm. His knees come up under him over her sill and his boots go down for her floor at the last.
+- **His boots turn with him:** a boot held to the floor now swivels when its recording swivels it. Before, a held boot kept the way it lay when it came down.
+- **The shuttle officer's head:** his eyes went from one man to the next in a single frame, 30 degrees at once, and from the last man to a spot out on the deck. They go over in about half a second now, and stay on the last man as he sets off after him.
+- Checked: every frame of the leap from outside and from the scene's own camera; hips, boots and head measured; the boarding and muster tests.
+- For other code: `board/leap_in` and `board/land_in` (`leap_in`, `land_in` in `tools/bake_moves.gd`); `WAYS_IN["leap_in"]` with `flight` in `scripts/cine/cine_hangar.gd` (what the clip is off his place by is put in while he is off the ground); `CineSteps.Feet.turns`; a stretch's `up` tells a boot it is stepping (the clip's note "steps"); `CineShuttle.WATCH_OVER` and `WATCH_ON`.
+
 ## v0.168 (Dec 24): The ARC runs with both pistols up, like Rex
 Casper on the v0.167 clips: "All looks good, except the way he runs with dual DC-17s, reference photos from the clone wars and take inspiration there, they usually hold them upright in parallel, and remember if you do this dont make them stiff!"
 
