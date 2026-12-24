@@ -30,6 +30,7 @@ const SINK := 9.0          # dB a second, when somebody starts to talk
 const RISE := 2.5          # ...and when they are done
 
 var cue := ""                       # what is playing ("" = nothing)
+var _track := ""                    # ...and its song in the table ("" = a file of the cue's own)
 var _song: AudioStreamPlayer
 var _up := 0.0                      # how far the song has come up, 0 to 1
 var _in := IN
@@ -41,25 +42,43 @@ var _leaving: Array = []            # songs on their way out: [player, level now
 
 ## Start a song. The same one again just goes on.
 func play(name: String, seconds := IN) -> bool:
-	if _song != null and (name == cue or (Sfx.story_track(name) != "" and Sfx.story_track(name) == Sfx.story_track(cue))):
-		cue = name                  # (two names for one track)
+	if _song != null and name == cue:
 		return true
-	var s := _find(name)
+	var track := Sfx.story_song_for(name)
+	if _song != null and track != "" and Sfx.song_name(track) == Sfx.song_name(_track):
+		cue = name                  # (two names for one song)
+		return true
+	var s := _find(name, track)
 	if s == null:
 		return false                # (no such file yet: what is playing plays on)
 	_let_go(maxf(seconds, 0.3) if seconds < OUT else OUT)
 	cue = name
+	_track = track
 	_up = 0.0
 	_in = seconds
 	_bed = _want                    # (a song that starts doesn't slide as well)
 	_song = AudioStreamPlayer.new()
 	_song.stream = s
 	add_child(_song)
-	_song.finished.connect(_song.play)      # (a file without a loop starts again)
+	_song.finished.connect(_over.bind(_song))
 	_level()
-	_song.play()
+	_song.play(Sfx.song_from(track))
 	Sfx.story_song = _song
 	return true
+
+
+## The song has played out and the scene goes on: it comes in again, or the
+## next one does if its cue has several.
+func _over(song: AudioStreamPlayer) -> void:
+	if song != _song:
+		return
+	if Sfx.story_mixed(cue):
+		_track = Sfx.story_song_for(cue)
+		_song.stream = _find(cue, _track)
+	_up = 0.0
+	_in = IN
+	_level()
+	_song.play(Sfx.song_from(_track))
 
 
 func stop(seconds := OUT) -> void:
@@ -81,16 +100,14 @@ func level() -> float:
 	return _song.volume_db if _song != null else -80.0
 
 
-func _find(name: String) -> AudioStream:
-	var s := Sfx.story_stream(name)
-	if s != null:
-		return s
-	if name.begins_with("music/"):
+func _find(name: String, track: String) -> AudioStream:
+	var s := Sfx.track_stream(track)
+	if s == null and name.begins_with("music/"):
 		s = Sfx.track_stream(name.get_file())       # (Casper's own file for it, or ours)
 	for ext in [".ogg", ".mp3", ".wav"]:
 		if s == null and ResourceLoader.exists(DIR + name + ext):
 			s = load(DIR + name + ext)
-	return Sfx.goes_round(s)
+	return Sfx.goes_round(s, 0.0, false)
 
 
 func _let_go(seconds: float) -> void:

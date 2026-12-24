@@ -159,6 +159,7 @@ func open(which := "") -> void:
 	_sig = ""
 	show()
 	move_to_front()
+	Sfx.visit_music("high_command", self)
 	for id: String in IDS:
 		Directives.look_again(id)
 		_men[id].wake(true)

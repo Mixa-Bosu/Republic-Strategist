@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.152 (Dec 24): Casper's songs
+Casper: "Done music and sound". All thirteen of his picks off the "Music picks" page are in. The songs are by Scott Buckley (CC BY 4.0), two are by Luis Humanoide.
+
+- **The fleet and the Mixoo-1:** The Rise. **High Command's call:** Undertow, and the start of the same song for the chip. **A mission won:** Where Stars Fall. **The war won:** the end of Call To Adventure. **The Bastion lost:** The Fall.
+- **Talks with the crew:** Permafrost, The Distant Sun, There Is A Place and Hiraeth, another one each time ("Can we get all 4 going randomly?").
+- **Aboard ship:** the same four in turn. They run on from one to the next, where one short loop played before. "Across the Stars" from your own `local_music` folder takes its turn with them.
+- **Ground battles:** Hunted, Legionnaire and Juggernaut join the rotation. **Space battles:** Pathfinder, Hunted, Terminus and Titan join theirs, the first two come up twice as often. The landing theme returns every now and then in both.
+- **Droids attack one of your worlds:** Invasion March, March of Midnight or Juggernaut, once through, when the call comes in. Defend that world and it plays on into the battle.
+- **Kamino:** Mystical Underwater City on its planet screen and in Chime's office. **High Command's orders screen:** Passage of Time ("a good track we should use for something else too").
+- **Tactical droids** speak deeper (his pick B). Over the radio they sound different from face to face, and both stay.
+- Songs come in a new order each time and never twice running.
+- For other code: `Sfx.attack_music()`, `Sfx.visit_music(place, screen)`. In `data/music.json`: "undertow@20" comes in 20 seconds into the song, `mixed` shuffles a list, `lead_every` brings the first song back, "places" gives a screen or a world its own song.
+- Checked: every place in the real game, the story's songs, all credits, and a recording of the opening with sound.
+
 ## v0.151.2 (Dec 24): Shorter objective lists
 Casper, on the prisoner rescue's list: "I want the order of those objectives to be: Free Prisoner / Optional: Neutralise all hostiles / Extract detachment. And base other objective trackers like this one, a bit more simple and wording is nicer".
 

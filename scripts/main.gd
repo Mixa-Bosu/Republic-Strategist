@@ -790,7 +790,7 @@ func _drop_in(party: Array, where: String, begin: Callable, planet_id := "", whi
 	# The company's theme fades in over the ride (Casper, Dec 22); the battle
 	# takes it down once the gunship has set them down (Sfx.mission_music).
 	var ride := not party.is_empty() and loader != null
-	Sfx.battle_music(ride)
+	Sfx.battle_music(ride, "ground", planet_id)
 	if not ride:
 		begin.call()
 		return
@@ -872,6 +872,8 @@ func _next_battle() -> void:
 		return
 	var pid: String = _battle_queue.pop_front()
 	_prompt.set_meta("planet", pid)
+	if Game.planets[pid].owner == Game.REPUBLIC:
+		Sfx.attack_music()      # (they are on one of your worlds)
 	# A mission with several jobs (v0.110; one detachment can do them all, v0.111).
 	if _op_here(pid) and not _by_gunship(pid):
 		plan.open(pid, Operation.offer(pid))
@@ -1094,7 +1096,7 @@ func _fight(auto: bool) -> void:
 	elif not field.is_empty() and not field.army.has("ship"):
 		# (The garrison: nobody has to be flown down to it.)
 		room.visible = false
-		Sfx.battle_music()
+		Sfx.battle_music(false, "ground", pid, Game.planets[pid].owner == Game.REPUBLIC)
 		battle.start(pid)
 		battle.view.skip_landing()
 	else:

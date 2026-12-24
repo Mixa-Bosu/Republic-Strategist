@@ -201,6 +201,7 @@ func open(pid: String, tab := "surface") -> void:
 	_stage.dress(pid)
 	_sig = ""
 	show()
+	Sfx.visit_music(pid, self)
 	refresh()
 	_stage.frame(0.0)
 
