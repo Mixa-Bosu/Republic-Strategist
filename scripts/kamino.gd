@@ -13,9 +13,9 @@ extends RefCounted
 ## 2. Online: the Kamino page in his holonet office orders clones, supplies
 ##    each. They're ready on Kamino READY_HOURS later.
 ## 3. Any ship of yours at Kamino takes aboard as many as she has room for.
-##    Each gets a nickname and a CT number. They're privates without a
-##    regiment, in plain armour, until they come home from a battle (Casper,
-##    Dec 24: RankRules.unassigned). They're all infantry (Casper, Dec 22: he
+##    Each has a CT number and nothing else: a private without a regiment, in
+##    plain armour, until he has two battles behind him and you name him
+##    (Casper, Dec 24: RankRules.unassigned, CloneNames). They're all infantry (Casper, Dec 22: he
 ##    picked "All infantry, train aboard"): the crew trains them (Training).
 ## Tracker campaigns don't use it: their clones are your real ones, through
 ## the docks. State lives in Game.kamino (saved).
@@ -29,10 +29,6 @@ const MAX_ORDER := 6
 const READY_HOURS := 1.0
 const OFFER_WORLDS := 2           # the array is offered once you hold this many worlds...
 const OFFER_TURNS := 72           # ...or after 12 hours of war (10-minute war steps)
-const NICKNAMES := ["Brick", "Tally", "Flint", "Echo", "Rivet", "Patch", "Sparks", "Lucky", "Dice", "Ridge",
-	"Mosk", "Kestrel", "Bolt", "Grit", "Static", "Tumble", "Quill", "Dex", "Hatch", "Rumble",
-	"Vane", "Cinder", "Pebble", "Notch", "Drift", "Scrap", "Haze", "Comet", "Knuckles", "Sprocket",
-	"Lantern", "Pilsner", "Gauge", "Burrow", "Swivel", "Moth", "Fable", "Ember", "Tinker"]
 
 
 static func state() -> Dictionary:
@@ -93,7 +89,7 @@ static func tick(now: float) -> void:
 			done += int(o.n)
 	if done > 0:
 		s.waiting = waiting() + done
-		Game._report("Ready on Kamino: %d clones. Send any ship." % done, "kamino_ready", {"n": done, "planet": "Kamino"})
+		Game._report("Ready on Kamino: %d clones. Send any ship." % done, "kamino_ready", _words(done).merged({"planet": "Kamino"}))
 		Game.changed.emit()
 	if waiting() > 0:
 		_pick_up()
@@ -131,29 +127,23 @@ static func _pick_up() -> void:
 		s.waiting = waiting() - n
 		s.fresh = int(s.get("fresh", 0)) + n   # (to train: the comlink says so until you've been to the lockers)
 		Game._report("%s: picked up %d clone%s at Kamino.%s" % [a.name, n, "" if n == 1 else "s", " Training: in the lockers." if Training.any_open() else ""],
-			"kamino_aboard", {"n": n, "ship": a.name, "planet": "Kamino"})
+			"kamino_aboard", _words(n).merged({"ship": a.name, "planet": "Kamino"}))
 		Game.changed.emit()
 	if waiting() > 0 and not Game.armies_at(WORLD, Game.REPUBLIC).filter(func(a): return a.get("ship", "") != "" and not Game.in_transit(a)).is_empty():
 		pass   # (full ships: the rest wait for the next one)
 
 
-## A new trooper off the Kamino line. Infantry, until somebody trains him.
+## For the crew's lines about them: one man or several.
+static func _words(n: int) -> Dictionary:
+	return {"n": n, "men": "%d new troopers" % n, "Men": "%d new troopers" % n, "are": "are", "them": "them"} if n != 1 \
+		else {"n": n, "men": "one new trooper", "Men": "One new trooper", "are": "is", "them": "him"}
+
+
+## A new trooper off the Kamino line. Infantry, until somebody trains him, and
+## a number until he has earned a name.
 static func fresh_clone() -> Dictionary:
-	var used_names := {}
-	for a in Game.armies:
-		if a.faction != Game.REPUBLIC:
-			continue
-		for sq in a.squads:
-			for t in sq.troopers:
-				used_names[String(t.get("name", ""))] = true
-	for t in RankRules.away() + Contacts.waiting():
-		used_names[String(t.get("name", ""))] = true
-	for id in Cast.ALLIES:
-		used_names[Cast.surname(id)] = true       # (the other regiments' own Hatch and Gauge)
-	var pool := NICKNAMES.filter(func(n): return not used_names.has(n))
-	var num := "CT-%04d" % (1000 + randi() % 9000)
-	var nick: String = pool[randi() % pool.size()] if not pool.is_empty() else num
-	return {"name": nick, "num": num, "rank": "private", "role": "", "cls": "infantry", "reg": "unassigned", "unassigned": true, "kamino": true}
+	var num := CloneNames.number()
+	return {"name": num, "num": num, "rank": "private", "role": "", "cls": "infantry", "reg": "unassigned", "unassigned": true, "kamino": true}
 
 
 # ================================================================ actions

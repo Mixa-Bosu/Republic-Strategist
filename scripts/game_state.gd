@@ -2525,18 +2525,20 @@ func place_name(planet_id: String) -> String:
 
 
 ## One line in a clone's service record: the battles he's been part of.
-## (Casper: his backstory is made by showing the battles he fought.)
+## (Casper: his backstory is made by showing the battles he fought.) kills -1 =
+## nobody counted them (in a fighter, or a boarding the dice decided).
 func log_fight(t: Dictionary, planet_id: String, won: bool, kills: int, downed: bool) -> void:
 	if t.get("droid", false) or t.get("hero", false):
 		return
 	if not t.has("battles"):
 		t.battles = []
-	t.battles.append({"p": place_name(planet_id), "won": won, "kills": kills, "hurt": downed, "at": _now()})
-	RankRules.fought(t)
+	t.battles.append({"p": place_name(planet_id), "won": won, "kills": maxi(0, kills), "hurt": downed, "at": _now()})
+	if kills < 0:
+		t.battles[-1].untold = true
 	var f := _note_fight(place_name(planet_id), won)
 	var cid := String(t.get("cast", ""))
 	if cid != "":
-		f.men[cid] = kills
+		f.men[cid] = maxi(0, kills)
 	if t.battles.size() > 40:
 		# The oldest fights are only kept as numbers.
 		var past := record_of({"past": t.get("past", {}), "battles": [t.battles[0]]})
@@ -2668,6 +2670,7 @@ func auto_resolve(planet_id: String) -> String:
 			sides[REPUBLIC].append({"t": {"rank": "sergeant"}, "army": -3, "hp": 10})
 		if not help.is_empty():
 			Contacts.aid_used()
+	var ours: Array = sides[REPUBLIC].duplicate()     # (who got how many)
 	var foes_here := []
 	for a in enemies_at(planet_id):
 		for sq in a.squads:
@@ -2708,6 +2711,7 @@ func auto_resolve(planet_id: String) -> String:
 					target.hp -= 2
 					if target.hp <= 0:
 						foes.erase(target)
+						u.kills = int(u.get("kills", 0)) + 1
 	var winner := REPUBLIC
 	if not sides[CIS].is_empty():
 		var foes := enemies_at(planet_id)
@@ -2718,7 +2722,8 @@ func auto_resolve(planet_id: String) -> String:
 			award_xp(u.t, (2 if sides[CIS].is_empty() else 1) + Officers.bonus(field.army, "teacher"), true)
 		var still_up: Array = sides[REPUBLIC].map(func(u): return u.t)
 		for t in fought:
-			log_fight(t, planet_id, sides[CIS].is_empty(), 0, not still_up.has(t))
+			var he: Dictionary = ours[ours.find_custom(func(u): return is_same(u.t, t))]
+			log_fight(t, planet_id, sides[CIS].is_empty(), int(he.get("kills", 0)), not still_up.has(t))
 	var survivors := {}
 	for f in sides:
 		for u in sides[f]:
@@ -3127,7 +3132,7 @@ func promote(t: Dictionary) -> void:
 		return
 	var old := RankRules.step(t)
 	var joins := RankRules.unassigned(t)      # (from private to private of the regiment: RankRules.join_up tells)
-	if not joins:                             # (his first battle counts towards lance corporal too)
+	if not joins:                             # (what he learned till now counts towards lance corporal)
 		t.xp = maxi(0, int(t.get("xp", 0)) - RankRules.need_of(t))
 	GearShop.issue(t)        # (a new rank brings no attachments)
 	var kit_before := Bodygroups.of(t)
@@ -3139,7 +3144,7 @@ func promote(t: Dictionary) -> void:
 		t.new_armour = true
 	if RankRules.limited(t) and RankRules.next(t) != "":
 		# (Whatever he learned while he waited counts, but not for two ranks.)
-		t.xp = mini(int(t.xp), RankRules.need_of(t) - 1)
+		t.xp = mini(int(t.get("xp", 0)), RankRules.need_of(t) - 1)
 	if not joins:
 		_kit_issued(t, kit_before)
 	promotions.push_front({"name": t.name, "num": t.get("num", ""), "from": old, "to": t.rank,
@@ -3194,14 +3199,19 @@ func demote(t: Dictionary) -> void:
 	_log("%s: back to %s, new perk choice" % [t.name, String(rank_info(t.rank).n).to_lower()])
 
 
-## The rank a clone is working towards: [rank id, xp, xp needed], or [] at the top.
+## The rank a clone is working towards: [rank id, xp, xp needed], or [] at the
+## top. An unassigned man: battles, not XP.
 func next_rank(t: Dictionary) -> Array:
 	var to := RankRules.next(t)
+	if RankRules.unassigned(t):
+		return [to] + RankRules.battles(t)
 	return [] if to == "" else [to, mini(int(t.get("xp", 0)), RankRules.need_of(t)), RankRules.need_of(t)]
 
 
 func xp_progress(t: Dictionary) -> String:
 	var nx := next_rank(t)
+	if RankRules.unassigned(t):
+		return "Battles: %d of %d" % [nx[1], nx[2]]
 	return "" if nx.is_empty() else ("XP %d/%d" % [nx[1], nx[2]] if not RankRules.waits(t) else "Waiting for a free rank")
 
 
@@ -3819,7 +3829,7 @@ func wing_after(a: Dictionary, uids: Array, shot: float, won: bool, b: Dictionar
 			continue
 		flew += 1
 		var down := randf() < shot
-		log_fight(t, pid, won, 0, down)
+		log_fight(t, pid, won, -1, down)
 		if down:
 			if not t.get("hero", false) and not Cast.safe(t) and t.get("scarred", false) and randf() < odds:
 				for o in armies:
@@ -5320,7 +5330,7 @@ func board_prize_dice(d: Dictionary, a: Dictionary, sq: Dictionary, by_hunker :=
 			standing[t.uid] = true
 	for t in men:
 		award_xp(t, (1 if standing.has(t.uid) else 0) + (1 if taken and standing.has(t.uid) else 0), true)
-		log_fight(t, "ship:the " + String(d.name), taken, 0, not standing.has(t.uid))
+		log_fight(t, "ship:the " + String(d.name), taken, -1, not standing.has(t.uid))
 	var lines := finish_prize(d, a, sq, standing, {"taken": taken, "leader": who, "loot": 0, "left": 0.5, "dice": true, "by_hunker": by_hunker})
 	RankRules.settle()
 	return lines

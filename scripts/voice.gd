@@ -99,7 +99,8 @@ static func of(t: Dictionary) -> String:
 	var c := String(t.get("cast", ""))
 	if c != "":
 		return id_of(c)
-	return id_of(String(t.get("num", "")) + String(t.get("name", "")) + "#")
+	# (A man from Kamino keeps the voice he had as a number: CloneNames.give.)
+	return id_of(String(t.get("num", "")) + String(t.get("hums_as", t.get("name", ""))) + "#")
 
 
 ## His numbers from data/voices.json (pace, swing, open, db...).

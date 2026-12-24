@@ -518,9 +518,6 @@ func _name_row(e: Dictionary) -> Button:
 	elif Perks.waiting(t) > 0:
 		sub = "Perk ready"
 		tone = UITheme.GOLD
-	elif t.get("new_armour", false):
-		sub = "New armour"
-		tone = UITheme.GOLD
 	elif Training.learning(t) != "":
 		sub = "Training as %s" % TrooperPanel._plain(Training.learning(t))
 	elif RankRules.unassigned(t):
@@ -588,7 +585,7 @@ func _rebuild_memorial() -> void:
 			Time.get_date_string_from_unix_time(int(fell.get("at", 0))), int(rec.fought), int(rec.won), int(rec.kills)], 14, UITheme.ACCENT)
 		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(sub)
-		if String(t.get("num", "")) != "":
+		if String(t.get("num", "")) != "" and CloneNames.has_name(t):
 			var num := UITheme.label(String(t.num), 12, UITheme.MUTED)
 			num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			col.add_child(num)
@@ -637,7 +634,7 @@ func _regiment_button(key: String) -> Button:
 		Sfx.play("text_blip")
 		_rebuild())
 	b.add_theme_font_size_override("font_size", 13)
-	b.set_meta("help", "Company armour. Auto: from tracker unit names, else plain. Unlocked at start: plain, 77th Expeditionary Fleet. Others: relations Trusted, or their story. Armour set by hand stays. Story clones: always 77th Expeditionary Fleet. Unassigned men: plain until their first battle.")
+	b.set_meta("help", "Company armour. Auto: from tracker unit names, else plain. Unlocked at start: plain, 77th Expeditionary Fleet. Others: relations Trusted, or their story. Armour set by hand stays. Story clones: always 77th Expeditionary Fleet. Unassigned men: plain.")
 	return b
 
 
@@ -688,7 +685,7 @@ func _about(e: Dictionary) -> String:
 		return "[b]%s[/b]. %s. Fell at %s. ...Good soldier." % [t.name, r.n, t.fell.p]
 	if String(t.get("cast", "")) != "":
 		return "[b]%s[/b]. One of ours from Mixoo-1. Want his story, talk to him in the command room." % t.name
-	var bits := ["[b]%s[/b], %s." % [t.name, r.n if not RankRules.unassigned(t) else "private, no regiment yet. One battle and he's in the 77th"]]
+	var bits := ["[b]%s[/b], %s." % [t.name, r.n if not RankRules.unassigned(t) else "private, no regiment%s yet" % ("" if CloneNames.has_name(t) else " and no name")]]
 	if String(t.get("role", "")) != "":
 		bits.append("%s." % Classes.trade(t))
 	var where := String(e.army.get("name", ""))
@@ -696,7 +693,7 @@ func _about(e: Dictionary) -> String:
 		where += " at %s" % Game.planets[e.army.planet].name
 	bits.append("Detachment: %s. Ship: %s." % [e.squad, where])
 	var xp := Game.xp_progress(t)
-	if xp != "" and not RankRules.unassigned(t):
+	if xp != "":
 		bits.append(xp + ".")
 	if t.get("wounded", false):
 		bits.append("[color=#ff7070]Wounded. Needs an Infirmary or med bay.[/color]")

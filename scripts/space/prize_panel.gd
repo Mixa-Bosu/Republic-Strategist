@@ -597,7 +597,7 @@ func _do(i: int) -> void:
 		"dice":
 			if p.is_empty():
 				return
-			var men: Array = Game.prize_men(d, p.squad).map(func(t): return {"t": t, "kills": 0, "rank": t.rank, "down": false})
+			var men: Array = Game.prize_men(d, p.squad).map(func(t): return {"t": t, "kills": 0, "rank": RankRules.step(t), "down": false})
 			var team := String(p.squad.name)
 			var lines: Array = Game.board_prize_dice(d, p.army, p.squad)
 			var taken: bool = Game.derelict_by_id(int(d.id)).is_empty()

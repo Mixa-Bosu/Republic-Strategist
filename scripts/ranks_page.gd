@@ -56,7 +56,7 @@ func refresh() -> void:
 	var stats := [["Promoted by", "battles, wins, kills"], ["No free seat", "waiting line"], ["No limit", "privates, lance corporals"]]
 	var new_men: int = (RankRules.men() + RankRules.away()).filter(RankRules.unassigned).size()
 	if new_men > 0:
-		stats.append(["Unassigned", "%d (1 battle: private)" % new_men])
+		stats.append(["Unassigned", "%d (%d or %d battles: private)" % [new_men, RankRules.BATTLES, RankRules.BATTLES_QUIET]])
 	for e in stats:
 		var stat := HBoxContainer.new()
 		stat.add_theme_constant_override("separation", 6)

@@ -370,6 +370,10 @@ static func _men(men: Array) -> Dictionary:
 			if String(m.rank) == Ranks.UNASSIGNED and String(t.rank) == "private":
 				row.note = "Joined: %s" % Regiments.title(Regiments.HOME)
 			row.was = String(m.rank)     # (PromotionView: he may have armour or a perk to pick)
+		elif row.status != "Killed" and RankRules.unassigned(t):
+			var last: Dictionary = t.battles[-1] if not t.get("battles", []).is_empty() else {}
+			var none: bool = int(m.kills) <= 0 and not last.get("untold", false)
+			row.note = "%s: battle %d of %d" % (["No kills" if none else "Unassigned"] + RankRules.battles(t))
 		elif row.status != "Killed" and RankRules.waits(t):
 			row.note = "Waiting for a free rank"
 		rows.append(row)

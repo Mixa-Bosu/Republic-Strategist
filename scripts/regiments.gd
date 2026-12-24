@@ -36,8 +36,8 @@ static func said(reg: String) -> String:
 	return String(Bodygroups.REGS[reg].said)
 
 
-## The regiment he's in, whatever armour he wears: "Unassigned" until his
-## first battle, his old one's name if he came over from it.
+## The regiment he's in, whatever armour he wears: "Unassigned" until he
+## joins the 77th, his old one's name if he came over from it.
 static func his(t: Dictionary) -> String:
 	return "Unassigned" if RankRules.unassigned(t) else title(String(t.get("from", HOME)))
 

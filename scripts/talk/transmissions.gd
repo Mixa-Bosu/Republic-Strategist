@@ -81,7 +81,7 @@ const SPEAKERS := {
 	"officer_post": ["minks", "rook"],   # enough soldiers for another officer (officers.gd)
 	# v0.27 regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
 	"kit": ["rook", "minks"],
-	"regimented": ["minks", "rook", "hunker"],   # new men home from their first battle (RankRules.join_up)
+	"regimented": ["minks", "rook", "hunker"],   # new men who have their names (RankRules.welcome)
 	"kit_self": ["minks"],
 	"class_open": ["vale", "minks"],   # a class unlocked at the research table (handbooks.gd)
 	"class_back": ["minks", "rook"],   # one you remembered yourself (memories.gd)
@@ -462,16 +462,16 @@ const LINES := {
 		"*": ["The long-range array is online. Clones can be ordered from Kamino."],
 	},
 	"kamino_ready": {
-		"chime": ["{n} fresh troopers are waiting for us on Kamino, sir. Send any ship to pick them up.",
-			"Kamino says {n} of ours are kitted out and waiting. They need a lift, sir. Any ship will do."],
-		"minks": ["{n} new troopers are ready on Kamino, sir. Send a ship for them."],
-		"*": ["{n} troopers are ready on Kamino. Send a ship to pick them up."],
+		"chime": ["{Men} {are} waiting for us on Kamino, sir. Send any ship to pick {them} up.",
+			"Kamino says {men} {are} kitted out and waiting, sir. Any ship will do for the lift."],
+		"minks": ["{Men} {are} ready on Kamino, sir. Send a ship for {them}."],
+		"*": ["{Men} {are} ready on Kamino. Send a ship to pick {them} up."],
 	},
 	"kamino_aboard": {
-		"minks": ["{n} new troopers from Kamino are aboard the {ship}, sir. Plain white, all of them. They get their colours when they've been in a fight.",
-			"The {ship} has {n} fresh troopers from Kamino aboard, sir. Not a scratch on them. Not a drop of paint either."],
-		"hunker": ["{n} shinies aboard the {ship}, sir! They keep asking if the food's always like this. I haven't told them."],
-		"*": ["The {ship} picked up {n} troopers at Kamino."],
+		"minks": ["{Men} from Kamino {are} aboard the {ship}, sir. Plain white, and not a name yet. That has to be earned.",
+			"The {ship} has {men} from Kamino aboard, sir. Not a scratch on {them}. Not a drop of paint either."],
+		"hunker": ["{Men} aboard the {ship}, sir! Shiny as a spoon, and asking if the food's always like this. I haven't told {them}."],
+		"*": ["The {ship} picked up {men} at Kamino."],
 	},
 	"officer_post": {
 		"minks": ["{n} men under you now, sir. High Command says that's too many without another officer. Three names are at the Squad management terminal.",
@@ -575,11 +575,11 @@ const KIT_LINES := {
 		"*": ["{name} was issued {gear} with his promotion to {rank}."],
 	},
 	"regimented": {
-		"minks": ["{men} came back from a first battle, sir. That makes them 77th. Let them pick their armour.",
-			"First battle done for {men}, sir. They're ours now. There's a proper set of armour in the lockers for each of them."],
-		"rook": ["{men}. First battle, and they walked back in. Get some paint on them, sir."],
-		"hunker": ["{men} went out in plain white and came home 77th, sir! And I had so many shiny jokes left."],
-		"*": ["{men}: now with the 77th. New armour in the lockers."],
+		"minks": ["I've put it in the book, sir. {men}, 77th Expeditionary Fleet.",
+			"{men} {have} earned it, sir. I'll see that everybody aboard knows what to call {them}."],
+		"rook": ["{men}. That I can remember, sir. The numbers I never could."],
+		"hunker": ["{men}? And nobody asked me, sir? I had a list. Most of it was food."],
+		"*": ["{men}: now with the 77th."],
 	},
 	"class_open": {
 		"vale": ["Sir, I have read \"{book}\" twice. Class unlocked: {cls}. {what}",
@@ -675,7 +675,7 @@ const MANY := {
 	"launch": "Their fleets launched {n} times while you were gone.",
 	"counter": "{n} counter-attacks while you were away. We held what we could.",
 	"ambush": "Droid holdouts hit us {n} times while you were away.",
-	"regimented": "The new men have been in their first battles while you were away, sir. Their armour is waiting in the lockers.",
+	"regimented": "The new men answer to names now, sir. All of them 77th.",
 	"kit": "{n} of the lads were promoted while you were away, sir. Their new kit is waiting in the Armoury.",
 }
 

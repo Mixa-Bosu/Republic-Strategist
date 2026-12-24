@@ -173,7 +173,8 @@ func _ready() -> void:
 	_section(body, "TROOPS", [
 		["+5 XP to all", _xp, "Every clone gets 5 XP (promotions, perk points)."],
 		["4 new men aboard", _new_men, "Four unassigned privates, as they come from Kamino, on the first ship with room."],
-		["New men: first battle", _new_men_join, "Every unassigned private has been in his first battle: he joins the 77th Expeditionary Fleet and you pick his armour."],
+		["New men: battle, 1 kill", _new_men_fight.bind(1), "Every unassigned private has been in a battle and got a droid. After 2 of these he joins the 77th Expeditionary Fleet: you name him and pick his armour."],
+		["New men: battle, no kills", _new_men_fight.bind(0), "Every unassigned private has been in a battle and got nobody: he needs 3 battles now."],
 		["Wound one", _wound, "A random healthy clone gets wounded (first wound)."],
 		["KIA one", _kia, "A random clone is killed in action (memorial, mourning, tracker KIA sync)."],
 		["Heal everyone", _heal, "Every wounded clone is back on his feet."],
@@ -1298,16 +1299,19 @@ func _new_men() -> String:
 	return "No ship has room."
 
 
-func _new_men_join() -> String:
+func _new_men_fight(kills: int) -> String:
 	var men := RankRules.men().filter(RankRules.unassigned)
 	if men.is_empty():
 		return "Nobody is unassigned. \"4 new men aboard\" gets you some."
 	for t in men:
-		t.xp = maxi(int(t.get("xp", 0)), RankRules.FIRST)
+		Game.log_fight(t, Game.HOME, true, kills, false)
 	RankRules.settle()
 	Game.changed.emit()
-	promotion_requested.emit(men.map(func(t): return [t, Ranks.UNASSIGNED]))
-	return "%d joined the 77th." % men.size()
+	var new_ones := RankRules.newcomers()
+	if new_ones.is_empty():
+		return "Battles now: %s" % ", ".join(men.map(func(t): return "%s %d of %d" % ([t.name] + RankRules.battles(t))))
+	promotion_requested.emit(new_ones.map(func(t): return [t, Ranks.UNASSIGNED]))
+	return "Joined: %d, %s" % [new_ones.size(), Regiments.title(Regiments.HOME)]
 
 
 func _first_carrier() -> Dictionary:

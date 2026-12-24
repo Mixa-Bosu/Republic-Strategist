@@ -4,7 +4,8 @@ extends Control
 ## badge and the new one, what it gives him, and the two perks he can choose
 ## from (Perks). One man at a time, after the battle report. "Later" leaves the
 ## choice on his Class tab in the Armoury. A man who has just joined the
-## regiment has no perk to pick: he gets his armour here (ArmourPick).
+## regiment has no perk to pick: he gets his name and his armour here
+## (ArmourPick), and there's no "Later" on that page.
 
 signal closed
 
@@ -19,6 +20,7 @@ var _pane: PanelContainer
 var _cards: Array[PerkCard] = []
 var _armour: ArmourPick        # (a man joining the regiment)
 var _busy := false
+var _named := []               # the men who got their names, till the crew hears of it
 
 
 func _init() -> void:
@@ -66,8 +68,20 @@ func open(men: Array, done := Callable()) -> void:
 	_next()
 
 
+## Shut it, whoever is still waiting (the game goes to the title or loads).
+func drop() -> void:
+	_men.clear()
+	_named.clear()
+	_done = Callable()
+	_armour = null
+	hide()
+
+
 func _next() -> void:
 	_busy = false
+	if not _named.is_empty() and (_men.is_empty() or _men[0][1] != Ranks.UNASSIGNED):
+		RankRules.welcome(_named)
+		_named = []
 	if _men.is_empty():
 		hide()
 		var f := _done
@@ -163,44 +177,54 @@ func _show(t: Dictionary, was: String) -> void:
 	_foot(col, "Or later: lockers, his Class tab")
 
 
-## The bottom row: how many are still to come, and "Later".
+## The bottom row: how many are still to come, and "Later" (help "": none).
 func _foot(col: VBoxContainer, help: String) -> void:
 	var foot := HBoxContainer.new()
 	col.add_child(foot)
 	var left := UITheme.label("%d of %d" % [_of - _men.size() + 1, _of] if _of > 1 else "", 15, UITheme.MUTED)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(left)
-	var later := UITheme.button("Later", _later)
-	later.focus_mode = Control.FOCUS_NONE
-	later.set_meta("help", help)
-	foot.add_child(later)
+	if help != "":
+		var later := UITheme.button("Later", _later)
+		later.focus_mode = Control.FOCUS_NONE
+		later.set_meta("help", help)
+		foot.add_child(later)
 	show()
 	move_to_front()
 	_pane.modulate.a = 0.0
 	create_tween().tween_property(_pane, "modulate:a", 1.0, 0.25)
 
 
-## From private to private of the 77th: no perk, his own armour.
+## From private to private of the 77th: no perk, but a name and his own armour.
 func _joined(t: Dictionary, col: VBoxContainer, top: HBoxContainer, words: VBoxContainer) -> void:
-	words.add_child(UITheme.title("Private %s" % t.name, 32))
+	var rank := String(Ranks.info(String(t.rank)).n)      # (private, unless he has moved up since)
+	var who := UITheme.title("%s %s" % [rank, t.name], 32)
+	words.add_child(who)
 	words.add_child(UITheme.label("Regiment: %s" % Regiments.title(Regiments.HOME), 17, UITheme.TEXT))
-	var where := String(Game.record_of(t).first)
-	if where != "":
-		words.add_child(UITheme.label("First battle: %s" % where, 15, UITheme.MUTED))
+	var rec := Game.record_of(t)
+	words.add_child(UITheme.label("Battles: %d. Kills: %d. First: %s" % [rec.fought, rec.kills, rec.first], 15, UITheme.MUTED))
 	top.get_child(0).queue_free()       # (he stands there himself)
 	_armour = ArmourPick.make(t, _men.slice(1).filter(func(m): return m[1] == Ranks.UNASSIGNED).size())
 	_armour.chosen.connect(_dress)
+	_armour.called.connect(func(text: String): who.text = "%s %s" % [rank, text if text != "" else String(t.name)])
 	col.add_child(_armour)
-	_foot(col, "Or later: lockers, his Kit tab")
+	_foot(col, "")
+	_armour.write()
 
 
-func _dress(reg: String, all: bool) -> void:
+func _dress(reg: String, all: bool, called: String) -> void:
 	if _busy:
 		return
 	_busy = true
 	Sfx.play("perk_pick")
 	while not _men.is_empty() and _men[0][1] == Ranks.UNASSIGNED:
-		Regiments.dress(_men.pop_front()[0], reg)
+		var t: Dictionary = _men.pop_front()[0]
+		if called == "" and not CloneNames.has_name(t):      # (the others, if they come along)
+			called = CloneNames.roll()
+		CloneNames.give(t, called)
+		called = ""
+		Regiments.dress(t, reg if reg in Regiments.choices(t) else Regiments.HOME)
+		_named.append(t)
 		if not all:
 			break
 	Game.changed.emit()
@@ -245,16 +269,23 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.keycode >= KEY_F1 and event.keycode <= KEY_F12:
 		return
+	var early: bool = Time.get_ticks_msec() - _at < GUARD
+	if _armour != null and not early and not _busy and event.keycode not in [KEY_UP, KEY_DOWN, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_TAB]:
+		_armour.write()
+		return         # (it goes into his name)
 	get_viewport().set_input_as_handled()
-	if event.echo or Time.get_ticks_msec() - _at < GUARD:
+	if event.echo or early:
 		return
-	if event.keycode == KEY_ESCAPE:
-		_later()
-	elif _armour != null and not _busy:
+	if _armour == null:
+		if event.keycode == KEY_ESCAPE:
+			_later()
+	elif not _busy:
 		match event.keycode:
-			KEY_UP, KEY_W, KEY_LEFT, KEY_A:
+			KEY_UP:
 				_armour.step(-1)
-			KEY_DOWN, KEY_S, KEY_RIGHT, KEY_D:
+			KEY_DOWN:
 				_armour.step(1)
+			KEY_TAB:
+				_armour.roll()
 			KEY_ENTER, KEY_KP_ENTER:
 				_armour.take()

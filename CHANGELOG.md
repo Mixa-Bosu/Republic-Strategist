@@ -3,6 +3,26 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.162 (Dec 24): New men earn their place and their name
+Casper, on the first promotion of the men from Kamino: "Lets change it so its after 2 battles", "3 if they got no kills in one mission". And on new men being only a number until then: "yes but you are forced to name them or you can pick randomly generated".
+
+- **2 battles to join the 77th Expeditionary Fleet, 3 if a man had one without a kill.** Won or lost, on his feet at the end or carried home. After the third he's in, whatever happened. (It was one battle.)
+- **New men are numbers.** They come from Kamino as CT-5640, and that's what everybody calls them: the lockers, the detachments, the fights, the radio, the memorial.
+- **When he joins, you name him.** The page after the battle report has a name field and a "Random" button (over 120 names, none that anybody aboard has already). Your own can be 14 letters long. No "Later" and no Esc: he gets a name first. Then his armour, as before.
+- **Several at once:** "Other 2: same armour, random names" does the rest in one go.
+- Keys on that page: type, Tab for a random name, up and down for the armour, Enter.
+- **Joined without a report** (a fighter pilot, a boarding by dice)? The page comes up at the holotable by itself.
+- **How far he is:** "1 of 3 battles" on his Record tab, "No kills: battle 1 of 3" in the battle report.
+- **Auto-resolved fights** now say who got how many droids, in the report and on his record. It gives no more XP than before.
+- In a fighter and in a boarding by dice nobody counts kills, so those never cost him a third battle. A man who takes command and brings everyone home joins right away, like everybody who does that gets his next rank.
+- XP doesn't get him in any more. What he learns until then counts towards lance corporal.
+- The crew calls them by their new names on the radio. The gold "Choose his armour" button of v0.160 is gone.
+- Developer menu: "New men: battle, 1 kill" and "New men: battle, no kills".
+- He sounds the same with a name as he did with a number.
+- Fixed: a man who joined without any XP would have stopped the game. The crew's lines about one new man are right now ("One new trooper is ready on Kamino").
+- Checked: 100 checks on the count, the names, the page and its keys, the boardings and the hub, and the older tests of ranks, pace, perks, the shop, regiments and squad sizes. In 84 fights the computer played, a new man got nobody in 1 of 4, so about half of them will need the third battle.
+- For other code: `RankRules.battles(t)` = [battles, needed]. `Game.log_fight(t, planet, won, kills, down)` counts them, kills -1 = nobody counted. `RankRules.newcomers()` are the ones without a name yet. Names: `CloneNames` (`roll`, `problem`, `give`). `t.name` is his number until then.
+
 ## v0.161 (Dec 24): You see their hands when they talk
 Casper, on "turn the view a little when a talk opens, so the text box stops hiding their hands": "Sure".
 

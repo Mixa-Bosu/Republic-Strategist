@@ -12,7 +12,6 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 const PANE_W := 372.0
 const CALL_W := 208.0
 const WIDE_W := 556.0           ## ... on the Class tab
-const LOCKED_UNTIL := "after his first battle"      ## an unassigned man's (RankRules.unassigned)
 const TABS := [["record", "Record"], ["perks", "Class"], ["kit", "Kit"], ["notes", "Notes"]]
 
 var _e := {}
@@ -286,6 +285,12 @@ func _fill_calls() -> void:
 		_calls.add_child(_call("paint", "Paint", "marks", Bodygroups.marks_list(kit, _t), "thigh"))
 
 
+## "Battles to go: 2" (an unassigned man's).
+func _to_go() -> String:
+	var b := RankRules.battles(_t)
+	return "Battles to go: %d" % (b[1] - b[0])
+
+
 func _can_dress() -> bool:
 	return TrooperRig.look_for(_t).begins_with("clone_unassigned") and not _t.has("fell")
 
@@ -364,7 +369,7 @@ func _call(icon: String, title: String, key: String, list: Array, spot: String) 
 	p.add_theme_stylebox_override("panel", UITheme.btn_box(8))
 	p.set_meta("spot", spot)
 	var fixed := key == "armour" and list.size() == 1
-	p.set_meta("help", "%s (arrows: change)" % title if not fixed else "Other armour: %s" % LOCKED_UNTIL)
+	p.set_meta("help", "%s (arrows: change)" % title if not fixed else "Other armour. " + _to_go())
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	p.add_child(row)
@@ -496,14 +501,6 @@ func _fill_head() -> void:
 		go.custom_minimum_size.y = 44
 		go.set_meta("help", "Perk ready to pick")
 		_head.add_child(go)
-	elif t.get("new_armour", false) and _tab == "record" and not t.has("fell"):
-		var suit := UITheme.call_to(UITheme.icon_button("person", "Choose his armour", func():
-			_tab = "kit"
-			_fill_head()
-			_fill_tab()))
-		suit.custom_minimum_size.y = 44
-		suit.set_meta("help", "Joined: %s. All unlocked armour is open to him" % Regiments.title(Regiments.HOME))
-		_head.add_child(suit)
 
 
 ## The tabs. Returns how many perks he has to pick.
@@ -570,9 +567,9 @@ func _fill_record() -> void:
 		var l := UITheme.label("Next: %s" % (Regiments.title(Regiments.HOME) if first else String(Ranks.info(nx[0]).n)), 15)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
-		row.add_child(UITheme.label("%d of %d XP" % [nx[1], nx[2]] if not first else "1 battle", 15, UITheme.MUTED))
+		row.add_child(UITheme.label(("%d of %d XP" if not first else "%d of %d battles") % [nx[1], nx[2]], 15, UITheme.MUTED))
 		if first:
-			row.set_meta("help", "Come home from 1 battle: private of the regiment. Unlocks: armour, paint")
+			row.set_meta("help", "Battles: %d. With one without a kill: %d. Unlocks: %sarmour, paint" % [RankRules.BATTLES, RankRules.BATTLES_QUIET, "" if CloneNames.has_name(t) else "a name, "])
 		var b := UITheme.bar("blue", 8)
 		b.value = 100.0 * float(nx[1]) / maxf(1.0, float(nx[2]))
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -581,6 +578,8 @@ func _fill_record() -> void:
 			l.text = "Earned: %s" % String(Ranks.info(nx[0]).n)
 			var words := RankRules.wait_words(t)
 			_info.add_child(UITheme.label("%s%s." % [words.left(1).to_upper(), words.substr(1)], 15, UITheme.MUTED, true))
+		if first and int(nx[2]) > RankRules.BATTLES:
+			_info.add_child(UITheme.label("A battle without a kill: +%d battle" % (RankRules.BATTLES_QUIET - RankRules.BATTLES), 15, UITheme.MUTED))
 	var how := Officers.style(t)
 	if how != "" and not t.has("fell") and not t.get("hero", false):
 		_info.add_child(UITheme.label("%s officer. %s." % [Officers.info(how).name, Officers.ship_words(t)], 15, UITheme.TEXT, true))
@@ -593,7 +592,7 @@ func _fill_record() -> void:
 		in_it.add_child(nm)
 		_info.add_child(in_it)
 	var where := []
-	if String(t.get("num", "")) != "":
+	if String(t.get("num", "")) != "" and CloneNames.has_name(t):
 		where.append(String(t.num))
 	if String(_e.get("squad", "")) != "":
 		where.append(String(_e.squad))
@@ -672,13 +671,9 @@ func _fill_kit() -> void:
 	var parts := Bodygroups.parts(kit)
 	var cur := _look()
 	var new_man := RankRules.unassigned(t)
-	if t.get("new_armour", false):      # (you've seen what there is now)
-		t.erase("new_armour")
-		Game.queue_save()
-		changed.emit()
 	_cycler("Armour", "armour", _kits())
 	if new_man:
-		_lock_note("Other armour, paint: %s" % LOCKED_UNTIL)
+		_lock_note("Other armour, paint. " + _to_go())
 	elif Regiments.any_locked():
 		_lock_note("Unlock more: learn classes, help regiments")
 	if not kit.begins_with("hc_") and not new_man:

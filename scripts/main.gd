@@ -703,6 +703,7 @@ func _go_aboard(slot: String) -> void:
 func _close_all() -> void:
 	if space_view.is_open():
 		space_view.close()
+	promotion.drop()
 	for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail,
 			help_library, dev_menu, brig, calls, threats, prizes, reveal, plan, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
 		if c != null and is_instance_valid(c) and c.visible:
@@ -1389,6 +1390,8 @@ func _auto_fight(pid: String) -> void:
 	var before := TeamSize.droids(all)
 	var droids: bool = Game.enemies_at(pid).all(func(a): return a.faction != Game.HUTT)
 	var won: bool = Game.auto_resolve(pid) == Game.REPUBLIC
+	for m in men:
+		m.kills = int(m.t.battles[-1].kills)
 	Mission.done_at(pid)
 	var left: int = 0 if won else maxi(0, foes.call() - (all - before))
 	var r := {"won": won, "place": Game.planets[pid].name, "foes": before - left, "foes_left": left, "droids": droids, "men": men}
@@ -1842,8 +1845,26 @@ func _find_next() -> bool:
 	return true
 
 
+## Whoever has joined the regiment gets his name and his armour, wherever he
+## earned it: a fighter, a boarding the dice decided, a save from before you
+## named him. After a ground fight the report has seen to it. True if it did.
+func _name_next() -> bool:
+	if not _reports.is_empty() or not room.visible or room.covered.call() or vn.visible or _title.visible:
+		return false
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible or not Operation.live.is_empty():
+		return false
+	if (_alert and _alert.visible) or _prompt.visible or space_view.is_open() or room.is_walking() or room.on_the_comm(true):
+		return false
+	var men := RankRules.newcomers()
+	if men.is_empty():
+		return false
+	Game.auto_pause()
+	promotion.open(men.map(func(t): return [t, Ranks.UNASSIGNED]))
+	return true
+
+
 func _prologue_poll() -> void:
-	if _report_next() or _speak_next() or _find_next():
+	if _report_next() or _speak_next() or _name_next() or _find_next():
 		return
 	if not room.visible or room.covered.call() or vn.visible or _title.visible:
 		return
@@ -2017,7 +2038,7 @@ func _ask_no_tracker() -> void:
 		col.add_child(UITheme.title("Play without a tracker?", 30))
 		for line in [
 			["person", "No tracker file linked. Your clones won't match your LEGO figures."],
-			["helmet", "New clones: from [b]Kamino[/b]. Needs: Pte. Chime's long-range array. Cost: supplies. Pickup: any ship. Class: random."],
+			["helmet", "New clones: from [b]Kamino[/b]. Needs: Pte. Chime's long-range array. Cost: supplies. Pickup: any ship. Class: infantry."],
 			["lock", "Not available: Docks, tracker sync. Can't be linked later in the same campaign."],
 			["book", "Story and war: the same."],
 			["star", "With a tracker: your clones are your real figures. New figures arrive through the Docks."],
@@ -2061,7 +2082,7 @@ func _show_title() -> void:
 	_called = ""
 	_prize_fresh = false
 	report.hide()
-	promotion.hide()
+	promotion.drop()
 	Sfx.scene_music("title", "music_menu")
 	room.visible = false
 	_title.show()
