@@ -5,9 +5,9 @@
 # special environment battalion: ice and cold).
 [place ship command]
 [music crew]
+[put chime post_chime]
 [put soi bank]
 [put minks table_3]
-[put chime post_chime]
 [put hunker desk]
 [put you table_1]
 [cam war_low]

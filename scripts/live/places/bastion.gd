@@ -698,6 +698,10 @@ func _fall_on(delta: float) -> void:
 		var after := _fall - lands
 		y = 0.045 * exp(-after * 9.0) * absf(sin(after * 26.0))
 		if was < lands:
+			# (you may have run back on your own legs: the story goes on on the far side)
+			var stage := get_parent().get_parent() as LiveStage
+			if stage != null and stage.view != "room" and stage.you_at().y > DOOR_Z - 0.5:
+				stage.put("you", "through")
 			solid(Vector3(0, 1.0, DOOR_Z), Vector3(2.4 * K, 2.0, 0.34))
 			Sfx.play_at("hit_metal", _slab, 6.0)
 			var p := smoke(Vector3(0, 0.15, DOOR_Z - 0.35), 0.8, Color(0.5, 0.45, 0.42, 0.45), 14, Vector3(0, 0.15, -0.7), Vector3(0.8, 0.08, 0.05), 1.6)

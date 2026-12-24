@@ -184,7 +184,7 @@ var _layer := {}               # rig's instance id -> the layers he has
 var _turn_of := 0
 var _calls: Array = []         # [id, rig]
 var _call: Node3D
-var _call_k := 0.0
+const CALLS_FACE := -0.5
 var _lamps: Array = []         # {l, e, col, room, own}
 var _glows: Array = []         # {mat, col, lamp}
 var _screens: Array = []
@@ -1172,7 +1172,6 @@ func _call_up(ids: Array) -> void:
 		return
 	_call = Node3D.new()
 	_over(_above)
-	_call.rotation.y = -0.5
 	add_child(_call)
 	var mat := ShaderMaterial.new()
 	mat.shader = RoomScreens._shader("holo", RoomScreens.HOLO_SHADER)
@@ -1191,7 +1190,6 @@ func _call_up(ids: Array) -> void:
 		var rig := TrooperRig.create(tall, Color.WHITE, look, false)
 		rig.stage(id)
 		rig.set_meta("holo", true)
-		rig.transform = _call.transform * Transform3D(Basis(Vector3.UP, -x * 0.35), Vector3(x, TOP + 0.04, 0))
 		add_child(rig)
 		for g: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1224,9 +1222,23 @@ func _call_up(ids: Array) -> void:
 			_calls.append([who, rig, was])
 		else:
 			_calls.append([id, rig, null])
-	_call_k = 0.0
+	_call_faces(1.0)
 	Sfx.play("radio_static", -10.0)
 	Sfx.play("holo_on", -3.0)
+
+
+## They look out of the table at the camera in the corner, or in first person at
+## you, wherever you stand.
+func _call_faces(k: float) -> void:
+	if _call == null:
+		return
+	var yaw := CALLS_FACE
+	if _stage != null and _stage.me != null and _stage.view in ["eyes", "free"]:
+		yaw = atan2(_stage.you.pos.x - _call.position.x, _stage.you.pos.z - _call.position.z)
+	_call.rotation.y = lerp_angle(_call.rotation.y, yaw, k)
+	for i in _calls.size():
+		var x := (float(i) - (_calls.size() - 1) / 2.0) * 0.62
+		(_calls[i][1] as Node3D).transform = _call.transform * Transform3D(Basis(Vector3.UP, -x * 0.35), Vector3(x, TOP + 0.04, 0))
 
 
 static func _glow_mat(col: Color, a: float) -> StandardMaterial3D:
@@ -1552,6 +1564,7 @@ func _process(delta: float) -> void:
 	if _stage == null or not _stage.visible:
 		return
 	_your_seat(delta)
+	_call_faces(1.0 - exp(-4.0 * delta))
 	_show()
 	_dress_men()
 	_sound.hear({"hall": "hall", "bunk": "bunks", "lock": "lockers", "med": "medbay", "brig": "lockers"}.get(here, here), delta)
@@ -1919,9 +1932,12 @@ func _seated(id: String, m: LiveMan, eyes: bool, delta: float) -> void:
 		m.put(x)
 		return
 	if m.pos().distance_to(Vector2(s.at.x, s.at.z)) > 1.0 and m.pos().distance_to(Vector2(s.from.x, s.from.z)) > 1.0:
-		# (somebody put him somewhere else, and has told him what to do there)
+		# (somebody put him somewhere else, and has told him what to do there:
+		# not on a seat any more, he stands from the first)
 		_sat.erase(id)
 		_let_go(m, s)
+		if m.pose == "" and m.doing != LiveMan.GO:
+			m._stand(0.0)
 		return
 	# (told to face somebody, a man at a console turns round to him: told to
 	# face the console, he goes on with his work)

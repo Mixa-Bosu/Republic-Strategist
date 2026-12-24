@@ -85,6 +85,8 @@ Jorgensen (radio): GO!
 [after 0.3 run uro run1]
 [wait 1.1]
 [pace 0.7]
+[meanwhile]
+Halves and Dumpling are at your shoulder. Captain Uro is right behind, with Plasma and Finch.
 Halves: I've only unpacked half my kit!
 Dumpling: Then you've only got half to lose. Run.
 [run you cross]
@@ -244,6 +246,8 @@ Rook: Move, Cider. MOVE.
 [run marker bay]
 [after 1.4 run marker pod pod_in4]
 [lead uro]
+# (nobody's own eyes are there: V waits until the hangar)
+[view room only]
 [cam pods]
 [gone minks,halves,dumpling,vale,cider,rook]
 [wait 2.7]
@@ -258,6 +262,7 @@ Rook: Move, Cider. MOVE.
 [lead you]
 # In from the corridor, across the dying hangar and up the ramp.
 [place bastion_hangar red]
+[alarm on]
 [carry vale box]
 [put soi wave]
 [pose soi board/wave_on]
@@ -464,6 +469,7 @@ Cider: The Mixoo-1's got a full scanner that would tell me a lot more. But it dr
 [fade in 0.6]
 [wait 0.5]
 Minks: Vale. What's in the box?
+[meet vale]
 [face vale minks]
 Vale: Paperwork, Commander.
 Minks: The ship was blowing up.

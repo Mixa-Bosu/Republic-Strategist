@@ -189,7 +189,7 @@ func _build_menu() -> void:
 	else:
 		_row("book", "Help", func(): _leave(help_requested))
 		# Only tracker campaigns sync: the others get their clones from Kamino.
-		if Game.json_led:
+		if Game.json_led and not Game.in_scene:
 			_row("person", "Sync tracker", func(): _leave(sync_requested))
 		_row("wrench", "Developer", func(): _leave(dev_requested))
 	var push := Control.new()

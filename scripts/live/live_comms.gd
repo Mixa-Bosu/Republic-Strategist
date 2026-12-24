@@ -21,6 +21,7 @@ const EAR := Vector3(0.107, 0.1025, -0.013)
 const ALONG := Vector3(-0.50, 0.55, -0.46)
 const PALM := Vector3(-0.45, -0.1, -0.85)
 const ELBOW := Vector3(0.75, -0.55, 0.45)
+const BACK := Vector3(0.45, -0.3, -0.85)     # (as his arm hangs, his elbow points behind him)
 const BY := Vector3(0.30, 1.24, 0.36)        # his hand comes up past here
 const UP := 0.66                             # seconds to it, and off it again
 const DOWN := 0.7
@@ -28,6 +29,7 @@ const DOWN := 0.7
 ## out from his side), and which way the set faces. Talking into it, pressing it.
 const TALK := [Vector3(0.22, -0.78, 0.58), Vector3(-0.62, 0.66, 0.42), Vector3(0.1, 0.35, -0.9)]
 const TAP := [Vector3(0.35, -0.8, 0.45), Vector3(-0.85, 0.42, 0.32), Vector3(-0.1, 0.9, 0.05)]
+const BENT := Vector3(0.85, -0.6, 0.2)       # the elbow of the hand that comes over: out from his side, low
 const TAP_AT := 0.95                         # into tap(): the button goes down ...
 const TAP_ALL := 2.15                        # ... and his arms are his own again
 
@@ -86,6 +88,9 @@ func apply(delta: float) -> void:
 		press = 0.0
 	press += delta
 	arm = move_toward(arm, 1.0 if on and not m.hat else 0.0, delta / (UP if on else DOWN))
+	# (his elbows turned the way his arms bend)
+	var hinged: Dictionary = m.man.hinged
+	m.man.hinged = {"l": true, "r": true}
 	if u > 0.0:
 		_ear(TrooperRig.ease(u))
 	if arm > 0.0:
@@ -93,6 +98,7 @@ func apply(delta: float) -> void:
 	if t < TAP_ALL:
 		t += delta
 		_tap()
+	m.man.hinged = hinged
 	if _kit != null:
 		var lit := maxf(arm, TrooperRig.ease(t, 0.1, 0.45) * (1.0 - TrooperRig.ease(t, TAP_AT, TAP_AT + 0.14)) if t < TAP_ALL else 0.0)
 		_kit.wrist.visible = lit > 0.01
@@ -137,7 +143,7 @@ func _ear(w: float) -> void:
 		to = low.lerp(by, w).lerp(by.lerp(there, w), w)
 		var hangs := (b * Vector3(0.0, -1.0, 0.15)).normalized()
 		var lies := hangs.slerp((b * Vector3(-0.2, 0.2, 0.95)).normalized(), minf(w * 2.0, 1.0)).slerp(along, smoothstep(0.45, 1.0, w))
-		rig._reach("l", to, lies, Vector3(0.8, -0.5, -0.2).lerp(ELBOW, smoothstep(0.15, 0.8, w)), 0.0, b * Vector3(-0.9, 0.0, -0.1).lerp(PALM, w))
+		rig._reach("l", to, lies, BACK.lerp(ELBOW, smoothstep(0.1, 0.9, w)), 0.0, b * Vector3(-0.9, 0.0, -0.1).lerp(PALM, w))
 		var ease_ := smoothstep(0.0, 0.3, w)
 		var sk := rig.skeleton()
 		for i in keep:
@@ -226,8 +232,9 @@ func _tap() -> void:
 	var finger := (slide * cos(CineLaat.TAP_SLANT) - pad.basis.y * sin(CineLaat.TAP_SLANT)).normalized()
 	var keep := rig._arm_as_is("l")
 	var to := tip - finger * 0.105
-	for i in 4:
-		rig._reach("l", to, finger, Vector3(0.85, 0.05, 0.45), 0.0, -pad.basis.y)
+	# (his hand goes on along his forearm for the most part: his wrist stays nearly straight)
+	for i in 6:
+		rig._reach("l", to, finger, BENT, 0.6, -pad.basis.y)
 		rig._grip("l", lerpf(0.4, 0.95, out), out)
 		to += tip - rig.finger_tip("l")
 	for i in keep:

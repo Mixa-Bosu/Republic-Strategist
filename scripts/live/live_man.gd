@@ -144,8 +144,13 @@ func pos() -> Vector2:
 	return Vector2(rig.position.x, rig.position.z)
 
 
+## Where his face is: that of a man who sits or lies is lower than that of one
+## who stands, and a caller over the holotable is half as tall.
 func eyes() -> Vector3:
-	return rig.position + Vector3(0, EYES, 0)
+	if pose != "" and man != null and man.skeleton() != null and rig.is_inside_tree():
+		var h := man.bone_at("head")
+		return Vector3(h.x, snappedf(h.y + 0.08, 0.05), h.z)
+	return rig.position + Vector3(0, EYES * (man._height / LiveStage.CLONE if man != null else 1.0), 0)
 
 
 ## Stand him somewhere at once.
@@ -163,6 +168,9 @@ func put(at: Transform3D) -> void:
 	side_now = 0.0
 	on_run = false
 	to = {}
+	total = 0.0          # (or the walk he hadn't finished goes on from here)
+	gone = 0.0
+	wait = 0.0
 	if body != null:
 		body.reset()
 		running.off()
@@ -227,7 +235,7 @@ func stay() -> void:
 
 
 func face(at: Vector3) -> void:
-	if doing == GO:
+	if doing == GO or not arrived and to.has("at"):
 		to["yaw"] = null
 		to["see"] = at
 		return
@@ -753,6 +761,8 @@ func once(c: String, pace_ := 1.0) -> void:
 func carry(what: String, lift := false) -> void:
 	up = lift
 	if what == held:
+		if thing != null and not lift:
+			thing.visible = true       # (he had only just reached for it)
 		return
 	if thing != null:
 		thing.queue_free()

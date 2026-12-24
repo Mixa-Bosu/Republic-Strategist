@@ -54,7 +54,7 @@ Cider comes in with two trays. He stops, and looks at the second one. He puts it
 [wait_for cider]
 [cam marker_bunk]
 [wait 0.5]
-[sfx glass_tap -16]
+[sfx tray -14]
 [do things tray on]
 [do hold cider tray]
 [wait 1.2]

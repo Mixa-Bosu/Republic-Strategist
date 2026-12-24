@@ -3,6 +3,26 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.171.3 (Dec 24): A second look at the new scenes
+Somebody who hadn't written them read all 35 against the old script. Every line anybody says is still there; 34 smaller and bigger faults came out.
+
+- **A new campaign's first shot** was behind a black curtain. You see the convoy ship's hold now.
+- **The pause menu and Help stop a scene.** It used to go on behind them. The Sync row isn't in the menu during a scene.
+- **On the holocall** the text hangs over the hologram's head. In first person you look at whoever is calling, and the holograms look at you, not at the camera in the corner.
+- **People look at a man,** not at the spot he's meant to stand on. Nobody turns to one who has fallen or left, and a man who's told to turn while he's walking still gets where he was going.
+- **The Bastion:** the alarm goes in her hangar too, the bulkhead can't come down with you on the wrong side of it, and you watch the pods from the room, not from where you'd be standing.
+- **The outpost, once won,** stays won if you save there and come back.
+- **Salutes in the canyon** wait until the new men have stopped walking.
+- **Runs without a twitch:** in some of them a man's toes flicked up, and one had a rifle arm that shook. All 42 are even now.
+- **A man who bends over laughing, or ducks on the run,** bends with his whole back. His back was held straight while his head went on down, so his neck broke. He doesn't shake his head as wildly either.
+- **In first person you turn to whoever talks to you,** also from the medbay table. Before, you could keep staring at a spot from the scene before.
+- **After the scan you stand at the holotable** straight away. For the first seconds you lay on the deck beside it.
+- **Boots come down in their own time** when a run ends, and a knee only bends the way a knee does. As a man started to run, his could fold out sideways for a moment.
+- **On the comms** a man's elbow bends the right way as he holds two fingers to his helmet. Changing channel or cutting the comms, he keeps his wrist straight, his elbow is low, and his finger is on the button.
+- **Nobody's head turns further than a neck goes.** A man with his rifle at the ready has his chest half away already.
+- **Three new sounds in the droids' lab:** the scanner's arms, its sweep, and a hum of the hull that dies as they cut the power.
+- For other code: `[wait_for x]` brings a walk that x is still to set off on forward, `[put]` and `[gone]` drop what he was told to do later, `[fade out]` clears what is still waiting, `[after 1 shake 0.5]` works, and a command that `[after]` can't do says so in the log. `tools/smooth_clips.gd -c` puts the keys of a clip at even distances. `tools/lab_sfx.py` makes the lab's sounds.
+
 ## v0.171.2 (Dec 24): Text boxes keep off faces
 - **A text box looks for a free spot:** over the man's head, beside it when the camera is close, or along the edge of the picture when he is out of it. Long lines used to hang in front of the other men's faces, or his own.
 - A new text box doesn't flash up in the corner for a moment before it gets to whoever is talking.

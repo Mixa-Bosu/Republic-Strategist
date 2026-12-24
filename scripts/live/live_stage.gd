@@ -53,6 +53,7 @@ const PREFS := "user://ui.cfg"
 const FOV_EYES := 72.0
 const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "follow", "stay", "face", "look", "clip", "pose", "helmet", "gun", "carry", "prop", "comms", "gone",
 	"do", "after", "meanwhile", "pace", "as", "keep", "sound", "double"]
+const OF_MEN := ["put", "walk", "run", "follow", "stay", "face", "look", "clip", "pose", "helmet", "gun", "carry", "comms", "gone"]      # (his name comes first)
 const CLONE := 1.8
 const MEN_LAYER := 1 << 9            # what the men are drawn on besides the first layer
 const TAKES_OVER := 1.1              # seconds after you let go of the keys that the scene walks you again
@@ -466,7 +467,8 @@ func _man(word: String, armed := false) -> LiveMan:
 			m.take_over()
 		return m
 	var look := look_of(id)
-	if look == "":
+	# (nobody who has fallen stands there again: whoever says his lines is somebody else)
+	if look == "" or trooper_of(id).is_empty() and Game.cast_dead(cast_of(id)):
 		return null
 	var rig := dressed(cast_of(id), look, armed)
 	place.add_child(rig)
@@ -514,6 +516,15 @@ static func show_up(n: Node) -> void:
 func let_go(id: String) -> void:
 	if men.has(key(id)):
 		(men[key(id)] as LiveMan).free = true
+
+
+## The same for somebody who turns to it: a man before the mark of his name
+## (aboard, every man's own post is called after him).
+func _of_him(word: String, who: LiveMan) -> Transform3D:
+	var o: LiveMan = men.get(key(word))
+	if o != null and o != who and (o.rig.visible or o == me or not place.marks.has(word)):
+		return o.rig.transform
+	return spot(word)
 
 
 ## Where a word in the script is: a mark, a man, or "x,z,degrees".
@@ -652,11 +663,9 @@ func run(what: String, words: Array) -> void:
 			for id in a0.split(","):
 				var m := _man(id)
 				if m != null:
-					var x := spot(a1)
+					var x := _of_him(a1, m)
 					# (the place he's standing at: the way you stand there)
 					m.face(x.origin if x.origin.distance_to(m.rig.position) > 0.35 else m.rig.position + x.basis.z.normalized() * 3.0)
-					if m == me and view != "room":
-						m.look = spot(a1).origin + Vector3(0, 1.5, 0)
 		"look":
 			for id in a0.split(","):
 				look(id, a1)
@@ -675,7 +684,8 @@ func run(what: String, words: Array) -> void:
 				m.man.wear(a1 != "off")
 				m.hat = a1 != "off"
 		"gun":
-			_gun(a0, a1 != "off")
+			for id in a0.split(","):
+				_gun(id, a1 != "off")
 		"carry":
 			var m := _man(a0)
 			if m != null:
@@ -721,6 +731,32 @@ func run(what: String, words: Array) -> void:
 				Sfx.play_at(a0, m.rig, float(words[2]) if words.size() > 2 else 0.0)
 			else:
 				Sfx.play(a0, float(a1) if a1.is_valid_float() else 0.0)
+		"shake":
+			shake(float(a0), float(a1) if a1 != "" else 0.5)
+		_:
+			push_warning("Live scene: [after] can't do this: " + what)
+
+
+## A command straight from the script. Whoever is put somewhere by it, or sent
+## away, has nothing left to do from the [after]s before it: somebody who clicks
+## fast is there before they are.
+func told(what: String, words: Array) -> void:
+	if what in ["put", "gone"] and not words.is_empty():
+		var who := Array(filled(String(words[0])).split(",")).map(func(w): return key(String(w)))
+		for e in _later.duplicate():
+			if not (e[1] in OF_MEN) or (e[2] as Array).is_empty():
+				continue
+			var left := Array(String(e[2][0]).split(",")).filter(func(w): return not (key(filled(String(w))) in who))
+			if left.is_empty():
+				_later.erase(e)
+			else:
+				e[2] = [",".join(left)] + (e[2] as Array).slice(1)
+	run(what, words)
+
+
+## The dark comes down: what was still to come in that scene doesn't any more.
+func cut_short() -> void:
+	_later.clear()
 
 
 func put(id: String, mark: String, armed := false) -> void:
@@ -731,6 +767,8 @@ func put(id: String, mark: String, armed := false) -> void:
 			continue
 		m.rig.visible = m != me or view == "room"
 		m.put(_round(spot(mark), i))
+		if m.look is Vector3:
+			m.look = null      # (what he was looking at is in the room he comes from)
 		if m == me:
 			you.pos = m.rig.position
 			you.yaw = m.yaw + PI
@@ -830,8 +868,10 @@ func look(id: String, at: String) -> void:
 		m.look = null
 		m.next_look = Vector3.INF
 		m.looks = Vector3.INF
-	elif men.has(key(at)) and not place.marks.has(at):
-		m.look = men[key(at)]
+		return
+	var o: LiveMan = men.get(key(at))
+	if o != null and o != m and (o.rig.visible or o == me or not place.marks.has(at)):
+		m.look = o
 	else:
 		var t := spot(at).origin
 		m.look = t + Vector3(0, 1.4, 0) if t.y - floor_y(Vector2(t.x, t.z)) < 0.3 else t
@@ -856,6 +896,21 @@ func _gun(id: String, yes: bool) -> void:
 
 # ---------------------------------------------------------------- waiting
 
+## He hasn't set off yet ([after 2 walk him there]), and now they wait for him:
+## he goes at once, and whatever else he was going to do comes as much sooner.
+func _sets_off(id: String) -> bool:
+	var his := _later.filter(func(e): return e[1] in OF_MEN and not (e[2] as Array).is_empty() and id in Array(String(e[2][0]).split(",")).map(func(w): return key(filled(String(w)))))
+	var goes := INF
+	for e in his:
+		if e[1] in ["walk", "run"]:
+			goes = minf(goes, float(e[0]))
+	if goes == INF:
+		return false
+	for e in his:
+		e[0] = maxf(0.0, float(e[0]) - maxf(0.0, goes - 0.25))
+	return true
+
+
 ## Is what the story waits for done? wait_for: these men are where they were
 ## sent. wait_cue: the place has done it. wait_near: you're there.
 func waits(what: String, words: Array, t: float) -> bool:
@@ -865,7 +920,12 @@ func waits(what: String, words: Array, t: float) -> bool:
 			if who.is_empty() or "all" in who:
 				who = men.keys()
 			for id in who:
-				if men.has(id) and not (men[id] as LiveMan).arrived and (men[id] as LiveMan).rig.visible:
+				if not men.has(id):
+					continue
+				var m: LiveMan = men[id]
+				if _sets_off(id):
+					return t < 40.0
+				if not m.arrived and (m.rig.visible or m == me and view == "eyes"):
 					return t < 40.0      # (whatever keeps him: the story doesn't end here)
 			return false
 		"wait_cue":
@@ -945,7 +1005,7 @@ func say(id: String, text: String, far := false, shown := "", colour := Color.WH
 	# (a close look at a thing, with nobody in the picture: his words don't cover it)
 	var thing: bool = view == "room" and place.cams.has(_cam_forced) and place.cams[_cam_forced].get("thing", false)
 	if m == null or far or not m.rig.visible or thing or (m == me and view != "room"):
-		_strip_say(id, text, far or m == null and id != "", shown, colour)
+		_strip_say(id, text, far or m == null and id != "" and who != "everybody", shown, colour)
 		_line = _strip
 		if thing and m != null and not far:
 			_talks(m, text)
@@ -967,7 +1027,7 @@ func say(id: String, text: String, far := false, shown := "", colour := Color.WH
 
 ## How far over the deck his words hang: he may be sat down, or on his knees.
 func _head_high(m: LiveMan) -> float:
-	return m.man.bone_at("head").y + 0.34 if m.man != null and m.man.skeleton() != null else 2.0
+	return m.man.bone_at("head").y - m.rig.global_position.y + 0.34 if m.man != null and m.man.skeleton() != null else 2.0
 
 
 func _box_of(m: LiveMan) -> LiveBox:
@@ -1355,10 +1415,10 @@ func _turn_you(delta: float, going: bool) -> void:
 			at = Vector3(on.x, eye.y - 0.12, on.y)
 		elif me.to.get("yaw") != null:
 			want.x = float(me.to.yaw) + PI
+	elif _line is LiveBox and _spoke != null and _spoke != me and _spoke.rig.visible and _off_to_side(_spoke.eyes(), eye):
+		at = _spoke.eyes()       # (whoever is talking to you)
 	elif me.to.has("see"):
 		at = (me.to.see as Vector3) + Vector3(0, 1.45, 0)
-	elif _line is LiveBox and _spoke != null and _spoke != me:
-		at = _spoke.eyes()       # (whoever is talking to you)
 	elif me.arrived and me.to.get("yaw") != null:
 		want.x = float(me.to.yaw) + PI
 	if at != Vector3.INF:
@@ -1373,6 +1433,16 @@ func _turn_you(delta: float, going: bool) -> void:
 	_pitch_v += ((want.y - you.pitch) * q * q - _pitch_v * 2.0 * q) * dt
 	you.yaw = wrapf(you.yaw + _yaw_v * delta, -PI, PI)
 	you.pitch = clampf(you.pitch + _pitch_v * delta, -HubWalk.PITCH_MAX, HubWalk.PITCH_MAX)
+
+
+## Is that out of the middle of what you see when you look where you were told
+## to? (While they stand together you don't look from one to the other.)
+func _off_to_side(what: Vector3, eye: Vector3) -> bool:
+	if not me.to.has("see"):
+		return true
+	var there: Vector3 = (me.to.see as Vector3) - eye
+	var on := what - eye
+	return absf(angle_difference(atan2(there.x, there.z), atan2(on.x, on.z))) > 0.35
 
 
 func _step_view(delta: float) -> void:

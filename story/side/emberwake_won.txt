@@ -54,7 +54,7 @@ Hunker: Then next time. He can run as far as he likes. I know his face now.
 
 [label crew]
 [put minks door]
-[after 3.5 gone rook]
+[after 9 gone rook]
 [walk minks fore3]
 [cam corner]
 [wait 1.2]

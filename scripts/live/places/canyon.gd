@@ -233,6 +233,7 @@ func _boat_frame(delta: float) -> void:
 			if _boat_t >= IN:
 				_boat_does = "down"
 				_gang_to = 1.0
+				_ramp_marks()
 				Sfx.play_at("ramp_move", _gang, -6.0)
 				done.emit("shuttle")
 		"out":
@@ -557,7 +558,12 @@ func _marks() -> void:
 		mark(e[0], on(p.x, p.y), yaw)
 
 
-	# Her ramp: up in her, half way, at its foot, and beside that.
+	_ramp_marks()
+
+
+## Her ramp: up in her, half way, at its foot, and beside that. As high as it is
+## when it's down (nobody stands on the sand under it).
+func _ramp_marks() -> void:
 	for e in [["hold", 3.6, 0.0], ["hold2", 2.5, 0.35], ["gang", 6.0, 0.0], ["gang_foot", GANG_AT + GANG + 1.0, 0.0], ["gang_foot2", GANG_AT + GANG + 1.7, 1.1], ["gang_foot3", GANG_AT + GANG + 1.4, -1.2]]:
 		var p: Vector2 = BOAT + BOAT_WAY * float(e[1]) + BOAT_WAY.orthogonal() * float(e[2])
 		mark(e[0], on(p.x, p.y), rad_to_deg(atan2(BOAT_WAY.x, BOAT_WAY.y)))
@@ -596,6 +602,7 @@ func cue(what: String, args := []) -> bool:
 				_gang_to = 1.0
 				_gang_k = 1.0
 			_boat_does = a0
+			_ramp_marks()
 			_boat_t = 0.0 if a0 == "out" or args.size() < 2 else float(args[1])
 			_boat.visible = true
 			return true

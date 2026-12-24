@@ -105,6 +105,7 @@ var _leaving: Array = []  # Actors on their way out
 var _motion := true
 var _clock := 0.0
 var _hold := 0.0            # a [wait] or a fade to black still running
+var _goes_dark := false     # (it is the fade)
 var _zoom := 1.0
 var _focus := Vector2(0.5, 0.45)
 var _zoom_tween: Tween
@@ -473,6 +474,7 @@ func _advance() -> void:
 				_fade(out, _num(step, 1, 0.8))
 				if out and is_visible_in_tree():
 					_hold_for(_num(step, 1, 0.8))
+					_goes_dark = true
 					return
 			"wait":
 				if is_visible_in_tree():
@@ -549,7 +551,7 @@ func _advance() -> void:
 				if not live.knows(step.type):
 					push_warning("Unknown story command: " + step.type)
 				elif live.on():
-					live.run(step.type, step.args)
+					live.told(step.type, step.args)
 	_finish()
 
 
@@ -699,7 +701,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if visible and event.pressed and (event.is_action("ui_accept") or (event is InputEventKey and event.keycode == KEY_SPACE)):
+	if visible and not paused and event.pressed and not event.is_echo() and (event.is_action("ui_accept") or (event is InputEventKey and event.keycode == KEY_SPACE)):
 		_on_next()
 		get_viewport().set_input_as_handled()
 
@@ -1234,6 +1236,9 @@ func _hold_for(time: float) -> void:
 
 func _end_hold() -> void:
 	_hold = 0.0
+	if _goes_dark:
+		_goes_dark = false
+		live.cut_short()
 	if _curtain_tween and _curtain_tween.is_running():
 		_curtain_tween.custom_step(60.0)
 	_advance()
@@ -1320,6 +1325,7 @@ func _clear_stage() -> void:
 	_leaving.clear()
 	_set_fx("off")
 	_hold = 0.0
+	_goes_dark = false
 	_zoom = 1.0
 	_focus = FOCUS.center
 	_shake_left = 0.0

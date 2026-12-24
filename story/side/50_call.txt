@@ -4,9 +4,9 @@
 # until he writes his own.
 [place ship command]
 [music crew]
+[put chime post_chime]
 [put starrs bank]
 [put minks table_3]
-[put chime post_chime]
 [put hunker desk]
 [put bell crate]
 [put you table_1]

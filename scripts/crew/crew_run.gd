@@ -18,6 +18,7 @@ const CLEARS := 0.06          # metres a boot is off the deck, half way through 
 const STAYS := 1.02           # metres he gets past a boot that's down
 const TOES := 0.22            # metres behind him his heel comes off the deck at the latest
 const QUICK := 45.0           # how quickly it gets there
+const COMES_DOWN := [28.0, 11.0]      # and how quickly his boots come down once he runs no more: the one he lands on, the other
 const G := 9.8
 const LEG := 0.86             # metres from his hip to the ground, running
 
@@ -220,6 +221,7 @@ func _legs(sk: Skeleton3D, at: Transform3D, world: Quaternion, me: Transform3D, 
 	w = smoothstep(0.0, 1.0, minf(1.0, _w * 2.5))
 	# (getting going, or slowing down, he doesn't kick up his heels)
 	var kick := _p("lift", 1.0) * lerpf(0.4, 1.0, smoothstep(0.2, 0.85, body.stride))
+	var lands := 0 if float(boots[0][1]) + float(_high[0]) < float(boots[1][1]) + float(_high[1]) else 1
 	for i in 2:
 		var f: CrewBody.Foot = body._feet[i]
 		var foot: Transform3D = boots[i][0]
@@ -237,7 +239,9 @@ func _legs(sk: Skeleton3D, at: Transform3D, world: Quaternion, me: Transform3D, 
 		if _runs and since < on * 0.6 and (goes - float(_goes[i])) / delta > maxf(0.5, speed * 0.55):
 			up = maxf(up, CLEARS * 0.6 - low)
 		_goes[i] = goes
-		_high[i] = lerpf(_high[i], clampf(up, -0.35, 0.2), 1.0 - exp(-QUICK * delta)) if _w > delta / COMES else up
+		var there := clampf(up, -0.35, 0.2)
+		var quick := QUICK if _runs or there > float(_high[i]) else float(COMES_DOWN[0 if i == lands else 1])
+		_high[i] = lerpf(_high[i], there, 1.0 - exp(-quick * delta)) if _w > delta / COMES else up
 		# (a boot far behind him is on its toes)
 		var heel: Vector3 = boots[i][2]
 		var ball: Vector3 = boots[i][3]

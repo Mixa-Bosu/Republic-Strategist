@@ -6,7 +6,6 @@
 [sfx shuttle_land]
 [put lad1 ramp_top]
 [put lad2 hold3]
-[gun lad1,lad2 off]
 [put hunker 12.6,-9.4,300]
 [put minks -2.3,-14.2,60]
 [put you -2.6,-15.6,45]

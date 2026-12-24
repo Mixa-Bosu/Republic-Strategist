@@ -62,6 +62,7 @@ var _cell_l: OmniLight3D
 var _wet: ShaderMaterial
 var _scan: MeshInstance3D
 var _scan_t := -1.0
+var _whine: Node             # the drill at your temple
 var _taken := false
 var _calm := false
 var _jaws: Array = []             # what holds your head, at the edge of what you see
@@ -848,7 +849,7 @@ func _hold_up() -> void:
 		goes("soft", 0.016, 1.2)
 		keen_r = 0.17
 		keen = func() -> Vector3: return _chip.global_position + Vector3(0, -0.008, 0))
-	later(2.0, func(): noise("scanner_open", null, -10.0, 1.3))
+	later(2.0, func(): noise("scanner_open", null, -8.0))
 
 
 func _reads() -> void:
@@ -862,7 +863,7 @@ func _reads() -> void:
 	head_see = e + Vector3(-0.1, 0.05, -2)
 	later(1.1, func():
 		_scan_t = 0.0
-		noise("scan_sweep", null, -2.0))
+		noise("scan_sweep", null, -12.0))
 	later(2.5, func():
 		head_quick = 2.2
 		head_see = Vector3(X + 1.75, 1.95, -2.7)
@@ -963,7 +964,7 @@ func _goes_in() -> void:
 		_arms[1].shiver = 0.7
 		goes("twice", 0.45, 2.0)
 		goes("edge", 0.38, 3.0)
-		noise("hull_whine", null, -4.0, 1.5))
+		_whine = noise("hull_whine", null, -14.0))
 	later(4.4, func(): _jolt = 0.7)
 	later(5.6, func():
 		_jolt = 0.9
@@ -975,6 +976,8 @@ func _goes_in() -> void:
 
 func _goes_quiet() -> void:
 	_work = 0.0
+	if _whine != null and is_instance_valid(_whine):
+		_whine.create_tween().tween_property(_whine, "volume_db", -60.0, 0.5)
 	_jaw_to = 0.0
 	_arm_home(0)
 	_arm_home(1)

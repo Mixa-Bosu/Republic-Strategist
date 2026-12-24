@@ -35,6 +35,7 @@ Fleet codes. Supply routes. Which worlds are strong, and which only look it.
 [cine ambush ship=corvette]
 [music fight 1.5]
 [alarm on]
+[fade in 0.35]
 Then one routine flight along the Outer Rim. Your corvette dropped out of hyperspace and straight into their guns.
 [fade out 0.35]
 # On your own deck, on your side.

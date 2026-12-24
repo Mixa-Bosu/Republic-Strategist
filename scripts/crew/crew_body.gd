@@ -34,9 +34,12 @@ const NOT_STRAIGHT := 0.016    # metres short of its full length from where on i
 const WOUND := 0.8            # radians a boot stays behind him before it swivels on its ball
 const UNWINDS := 1.2          # radians a second at which one that came down further round than that does
 const TALL := [-4.0, 3.0, 2.0]   # degrees his back may lean on his feet: back, forward, to a side
+const GIVES := 0.22          # ... and how much of what's past that he keeps while he stands
 const NOD := [0.75, 0.16]     # a nod: seconds, and radians his head dips
 const LETS_GO := 10.0         # how quickly a boot that's up is back where his clip has it (a spring's pull)
 const HIPS := 18.0            # the same for his hips, to where his legs need them
+const KNEE := 0.2              # radians his knee may bend off its hinge before his whole leg turns with it
+const NECK := [0.8, 0.25]     # radians his face turns off his chest freely, and how much further it gives after that
 const LOOKS := 7.0            # how quickly he looks round at something (a spring's pull: about half a second)
 const KEEPS := Vector3(0.92, 0.5, 0.7)   # how much of the looking about in his clip (to a side, down, tipped) he leaves out while he talks to somebody
 const BENDS := 16.0           # how quickly his back follows (`bow`)
@@ -94,6 +97,7 @@ var _drag_v := 0.0
 var _tall := 0.0              # how upright he's holding himself, 0 to 1
 var _centre := 0.0            # and how much his hips keep over his boots
 var _give := 0.0              # how much of a lean his clip may keep past that (a gesture's)
+var _once := 0.0              # he's in the middle of a one-off move: ducking, laughing
 var _over := Vector3.ZERO     # the place over his boots (world)
 var _turn := {}               # the turn he's in: {by, secs, t, steps}
 
@@ -107,6 +111,8 @@ class Foot:
 	var heel := Vector3.ZERO      # under it, in the foot's own frame
 	var ball := Vector3.ZERO
 	var tip := Vector3.ZERO       # and in the toes'
+	var hinge := Vector3.ZERO     # what his knee bends about, in his thigh's own frame
+	var front := Vector3.ZERO     # and where it points
 	var off := Vector3.ZERO       # what's added to the clip's, to keep it where it is
 	var turn := 0.0
 	var off_v := Vector3.ZERO     # how fast those two are changing: he lets go of the deck at that speed
@@ -179,6 +185,9 @@ func _learn(sk: Skeleton3D) -> void:
 		f.heel = foot.affine_inverse() * Vector3(foot.origin.x, 0, foot.origin.z - 0.07)
 		f.ball = foot.affine_inverse() * Vector3(toe.origin.x, 0, toe.origin.z - 0.03)
 		f.tip = toe.affine_inverse() * Vector3(toe.origin.x, 0, toe.origin.z + 0.05)
+		var thigh := (to_rig * sk.get_bone_global_rest(f.thigh)).basis.orthonormalized().inverse()
+		f.hinge = thigh * Vector3.RIGHT
+		f.front = thigh * Vector3.BACK
 		_feet.append(f)
 		_arms.append([find.call(S + "_UpperArm"), find.call(S + "_Forearm")])
 	_pelvis = find.call("Pelvis")
@@ -201,6 +210,7 @@ func reset() -> void:
 	_drag = 0.0
 	_drag_v = 0.0
 	_tall = 0.0
+	_once = 0.0
 	_centre = 0.0
 	bow = 0.0
 	swing = 0.0
@@ -309,7 +319,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	var stands := upright and not still and not walking
 	_tall = move_toward(_tall, 1.0 if turns or walking or stands else 0.0, delta * (5.0 if turns or walking else 0.9))
 	_centre = move_toward(_centre, 1.0 if turns else (STOOD if stands else 0.0), delta * (7.0 if turns else (3.0 if walking else 1.4)))
-	_give = move_toward(_give, 0.0 if turns or walking else 0.22, delta)
+	_give = move_toward(_give, 0.0 if turns or walking else GIVES, delta)
+	_once = move_toward(_once, 1.0 if rig._gesture_left > 0.0 else 0.0, delta * 6.0)
 	if _fresh and stands:
 		_tall = 1.0
 		_centre = STOOD
@@ -423,6 +434,7 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	var nod := _look.y - keeps.y - deg_to_rad(_bent) * 0.55 + float(NOD[1]) * up_and_down(_nod)
 	if absf(yaws) + absf(nod) + absf(keeps.z) < 0.01:
 		return
+	yaws = _as_far(sk, world, me, yaws)
 	for e in _neck:
 		_twist(sk, world, e[0], Quaternion(Vector3.UP, yaws * float(e[1])))
 	# (up or down the way his face is now, or it tips him sideways)
@@ -431,6 +443,28 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	var level := smoothstep(0.1, 0.6, Vector2(ahead.x, ahead.z).length())      # (doing push-ups he has no up or down)
 	if level > 0.0:
 		_twist(sk, world, h, Quaternion(ahead.normalized(), keeps.z * level) * Quaternion(Vector3(ahead.z, 0, -ahead.x).normalized(), nod * level))
+
+
+## How far he gets round to it. A man who holds his rifle ready stands with his
+## chest half away already: his neck only does what is left.
+func _as_far(sk: Skeleton3D, world: Quaternion, me: Transform3D, yaws: float) -> float:
+	if _neck.size() < 4:
+		return yaws
+	var fronts: Array[Vector3] = []
+	for b in [_neck[-1][0], _neck[1][0]]:
+		var v := world * (sk.get_bone_global_pose(b).basis.get_rotation_quaternion() * sk.get_bone_global_rest(b).basis.get_rotation_quaternion().inverse() * (world.inverse() * me.basis.z.normalized()))
+		fronts.append(_flat(v))
+	# (lying down, or bent right over, there is no left or right to speak of)
+	var sure := smoothstep(0.35, 0.7, minf(fronts[0].length(), fronts[1].length()))
+	if sure <= 0.0:
+		return yaws
+	var part := float(_neck[2][1]) + float(_neck[3][1])      # (the rest of it comes out of his back)
+	var off := fronts[1].signed_angle_to(fronts[0], Vector3.UP) + yaws * part
+	var past := absf(off) - float(NECK[0])
+	if past <= 0.0:
+		return yaws
+	past -= float(NECK[1]) * (1.0 - exp(-past / float(NECK[1])))
+	return yaws - signf(off) * past * sure / part
 
 
 ## What his clip leans more than he would on the move comes out of his back,
@@ -443,7 +477,11 @@ func _straighten(sk: Skeleton3D, world: Quaternion, me: Transform3D) -> void:
 	var ahead := atan2(up.z, up.y)
 	var aside := atan2(up.x, up.y)
 	var k := smoothstep(0.0, 1.0, _tall) * 1.6   # (it bends above his hips, so a little more)
-	k *= 1.0 - _give
+	# (a man who doubles over laughing means to, and so does one who ducks on the
+	# run, to a side too: only a slouch comes out of him)
+	var past := maxf(ahead - deg_to_rad(TALL[1]), (absf(aside) - deg_to_rad(TALL[2])) * _once)
+	var bows := smoothstep(deg_to_rad(12.0), deg_to_rad(34.0), past) * maxf(minf(_give / GIVES, 1.0), _once)
+	k *= (1.0 - _give) * (1.0 - bows)
 	var by := Quaternion(me.basis.x.normalized(), (clampf(ahead, deg_to_rad(TALL[0]), deg_to_rad(TALL[1])) - ahead) * k) \
 			* Quaternion(me.basis.z.normalized(), (aside - clampf(aside, -deg_to_rad(TALL[2]), deg_to_rad(TALL[2]))) * k)
 	if by.get_angle() < 0.004:
@@ -747,8 +785,11 @@ func _reach(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, to: Vect
 	var l2 := k.distance_to(a)
 	var was := (a - h).normalized()
 	var pole := (k - h) - was * (k - h).dot(was)
-	if pole.length() < 0.02:
-		pole = rig.global_basis.z * 0.02 + pole
+	# (a leg that's nearly straight doesn't say which way it would bend: the way his knee points)
+	var bent := smoothstep(0.03, 0.09, pole.length())
+	if bent < 1.0:
+		var front := world * sk.get_bone_global_pose(f.thigh).basis.get_rotation_quaternion() * f.front
+		pole = ((front - was * front.dot(was)).normalized() * 0.09).lerp(pole, bent)
 	pole = pole.rotated(Vector3.UP, f.turn * 0.55 + aside)
 	var d := to - h
 	# (nearly straight, a knee would snap the last of the way: it gets there more and more slowly)
@@ -763,8 +804,16 @@ func _reach(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, to: Vect
 	var t1 := (knee - h).normalized()
 	_twist(sk, world, f.thigh, Quaternion(t1, -f.turn * 0.4) * Quaternion((k - h).normalized(), t1))
 	k = w * sk.get_bone_global_pose(f.calf).origin
-	a = w * sk.get_bone_global_pose(f.foot).origin
 	var t2 := (h + dir * r - k).normalized()
+	# (a knee is a hinge: where his calf goes, the front of his thigh goes too)
+	var folds := t2 - t1 * t2.dot(t1)
+	if folds.length() > 0.15:
+		var on := world * sk.get_bone_global_pose(f.thigh).basis.get_rotation_quaternion() * f.hinge
+		var past := (on - t1 * on.dot(t1)).signed_angle_to(t1.cross(folds), t1)
+		past = signf(past) * clampf(absf(past) - KNEE, 0.0, 1.2) * smoothstep(0.15, 0.45, folds.length())
+		if absf(past) > 0.001:
+			_twist(sk, world, f.thigh, Quaternion(t1, past))
+	a = w * sk.get_bone_global_pose(f.foot).origin
 	_twist(sk, world, f.calf, Quaternion(t2, -f.turn * 0.35) * Quaternion((a - k).normalized(), t2))
 	var pq := world * sk.get_bone_global_pose(f.calf).basis.get_rotation_quaternion()
 	sk.set_bone_pose_rotation(f.foot, (pq.inverse() * way).normalized())

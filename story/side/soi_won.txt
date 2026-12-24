@@ -4,11 +4,11 @@
 # 496th's commander off Casper's own sheet.
 [place ship command]
 [music won]
+[put chime post_chime]
 [put soi bank]
 [comms soi]
 [put minks -4.2,2.6,235]
 [put you -4.4,1.1,265]
-[put chime post_chime]
 [put hunker desk]
 [cam bank]
 [wait 1.2]

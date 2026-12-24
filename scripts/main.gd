@@ -180,6 +180,7 @@ func _ready() -> void:
 			help_library = HelpLibrary.new()
 			help_library.process_mode = Node.PROCESS_MODE_ALWAYS      # (it opens over a paused fight too)
 			help_library.hide()
+			help_library.visibility_changed.connect(_scene_waits)
 			_ui.add_child(help_library)
 			Sfx.screen(help_library)
 		help_library.open("Ground battles" if battle.visible else ""))
@@ -354,7 +355,7 @@ func _ready() -> void:
 	# Load tile.
 	system_menu = SystemMenu.new()
 	_ui.add_child(system_menu)
-	system_menu.visibility_changed.connect(func(): vn.paused = system_menu.visible)      # (a live scene waits for you)
+	system_menu.visibility_changed.connect(_scene_waits)
 	system_menu.load_requested.connect(load_slot)
 	system_menu.exit_requested.connect(exit_to_title)
 	room.menu_requested.connect(func(): system_menu.open())
@@ -504,9 +505,21 @@ func resume_opening() -> void:
 		"sabotage":
 			_play_sabotage()
 		"outpost":
-			_aboard_for_outpost()
+			if bool(Prologue.state().get("won", false)):
+				_outpost_is_ours()      # (left during the scene after the fight)
+			else:
+				_aboard_for_outpost()
 		_:
 			start_tutorial()
+
+
+## The outpost is taken: the scene in its yard, the first night on Anaxes, and
+## the hub opens on the first mission.
+func _outpost_is_ours() -> void:
+	_play_story(OUTPOST_END, func():
+		Prologue.outpost_won()
+		Game.queue_save()
+		_play_night())
 
 
 ## The first night on Anaxes (v0.164): Minks's book of names, and seven of them
@@ -1359,11 +1372,9 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		return
 	if pid == "tutorial":
 		if winner == Game.REPUBLIC and Prologue.step() == "outpost":
-			# The outpost is ours: the hub opens on the first mission.
-			_play_story(OUTPOST_END, func():
-				Prologue.outpost_won()
-				Game.queue_save()
-				_play_night())
+			Prologue.state().won = true
+			Game.queue_save()
+			_outpost_is_ours()
 		elif winner == Game.REPUBLIC:
 			_play_story(TUTORIAL_END, _travel)   # saves from before v0.40
 		else:
@@ -1611,11 +1622,18 @@ func _open_armoury() -> void:
 ## Right-click any button or panel that has something to say: the Armoury's
 ## pilot explains it (in his dialogue box when the Armoury is open, otherwise
 ## in a small box by the mouse). Uses the control's "help" meta, else its tooltip.
+## A story scene that plays in real time stands still behind the game menu, and
+## behind Help and the developer menu that open from it.
+func _scene_waits() -> void:
+	vn.paused = system_menu.visible or help_library != null and help_library.visible or dev_menu != null and dev_menu.visible
+
+
 ## Developer menu (Casper, round 16): F10 or the DEV MENU button.
 func toggle_dev_menu() -> void:
 	if dev_menu == null:
 		dev_menu = DevMenu.new()
 		dev_menu.hide()
+		dev_menu.visibility_changed.connect(_scene_waits)
 		_ui.add_child(dev_menu)
 		dev_menu.test_requested.connect(_start_test_battle)
 		dev_menu.prize_test_requested.connect(_start_prize_test)
