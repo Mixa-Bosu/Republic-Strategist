@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.162.1 (Dec 24): The 77th's armour is marked as the default
+Casper: "Can we add a little default: next to the 77th armour option".
+
+- **"Default: 77th Expeditionary Fleet"** where a new man gets his name and armour. The word is small and dim, so the regiment still stands out.
+- Checked: 103 checks on that page and the rest of the new men, and pictures with it picked and not picked.
+
 ## v0.162 (Dec 24): New men earn their place and their name
 Casper, on the first promotion of the men from Kamino: "Lets change it so its after 2 battles", "3 if they got no kills in one mission". And on new men being only a number until then: "yes but you are forced to name them or you can pick randomly generated".
 

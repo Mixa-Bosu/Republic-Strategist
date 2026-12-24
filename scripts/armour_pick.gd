@@ -29,6 +29,7 @@ var _go: Button
 var _name: LineEdit
 var _why: Label                 # what's wrong with the name
 var _same: Button
+var _std: Label                 # "Default:"
 
 
 static func make(t: Dictionary, others := 0) -> ArmourPick:
@@ -88,6 +89,8 @@ func _ready() -> void:
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		list.add_child(b)
 		_rows[String(id)] = b
+		if id == Regiments.HOME:
+			_default(b)
 	if more > 0:
 		_same = UITheme.icon_button("todo", "Other %d: same armour, random names" % more if more > 1 else "The other one: same armour, random name", func():
 			all = not all
@@ -104,6 +107,17 @@ func _ready() -> void:
 	var first := Bodygroups.regiment_of(trooper)
 	show_in(first if first != "unassigned" and _rows.has(first) else Regiments.HOME, false)
 	_check()
+
+
+## A small "Default:" in front of the regiment's own (Casper, Dec 24: "a little
+## default: next to the 77th armour option").
+func _default(b: Button) -> void:
+	_std = UITheme.label("Default:", 14, UITheme.MUTED)
+	_std.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_std.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	b.add_child(_std)
+	_std.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	_std.offset_left = 12            # (where the names start: UITheme.tab_style)
 
 
 ## The field, the dice, and what's wrong with it.
@@ -183,6 +197,10 @@ func show_in(id: String, blip := true) -> void:
 	for k in _rows:
 		UITheme.tab_style(_rows[k], k == id)
 		(_rows[k] as Button).add_theme_color_override("font_color", UITheme.AMBER_TEXT if k == id else UITheme.TEXT)
+		if k == Regiments.HOME:      # (the name moves over for the "Default:")
+			for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+				_rows[k].get_theme_stylebox(st).content_margin_left = 12 + _std.get_minimum_size().x + 6
+			_std.add_theme_color_override("font_color", Color(UITheme.AMBER_TEXT, 0.75) if k == id else UITheme.MUTED)
 	if _rig != null:
 		_rig.queue_free()
 	_rig = TrooperRig.create(1.8, Color.WHITE, TrooperRig.look_for(Regiments.dressed(trooper, id)), true)
