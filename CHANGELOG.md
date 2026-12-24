@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.171.1 (Dec 24): Nobody stands about while the Bastion burns
+Found while filming the new scenes.
+
+- **While an alarm goes, everybody stands ready:** arms free, looking about them. Some had their hands on their hips in the burning corridor.
+- **Marker going back for Cider's bag** has a shot of its own. The others really do keep walking when he says so, and he runs back down an empty corridor.
+- **No two men side by side** with their hands on their belt or hips.
+- Cider doesn't stand in front of you any more in the medbay talks, and his helmet isn't in the shot of the landing pad at the outpost.
+
 ## v0.171 (Dec 24): The story plays out in real time
 Casper: "for the cutscenes at the start what if instead of a visual novel style thing we had the scenes play out in real time with text above their heads, and we're watching from either first person or a locked camera in the corner of the room that follows the characters room to room, like the old style games ... rewire the whole story to be based around it".
 

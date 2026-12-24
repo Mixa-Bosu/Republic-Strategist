@@ -517,6 +517,7 @@ func _cameras() -> void:
 	camera("start", Vector3(1.75, 2.9, -1.3 * M), "lead", 52.0, span.call(3.2, -0.95 * M))
 	camera("hatches", Vector3(-1.75, 2.95, -2.86 * M), "lead", 50.0, [span.call(-0.95 * M, -2.4 * M), AABB(Vector3(-11, -1, -2.6 * M), Vector3(8.3, 6, 1.2 * M)), AABB(Vector3(2.7, -1, -2.6 * M), Vector3(8.3, 6, 1.2 * M))])
 	camera("cross", Vector3(1.75, 2.95, -4.0 * M), "lead", 54.0, [span.call(-2.4 * M, -3.5 * M), AABB(Vector3(-13, -1, -3.5 * M), Vector3(26, 6, M))])
+	camera("bag", Vector3(-1.4, 1.72, -15.9), Vector3(0.1, 1.36, -13.2), 40.0)
 	camera("hall", Vector3(1.8, 2.9, -5.0 * M), "lead", 52.0, span.call(-3.5 * M, -4.4 * M))
 	camera("tee", Vector3(1.8, 3.0, -4.2 * M), "lead", 54.0, span.call(-4.4 * M, DOOR_Z))
 	camera("beyond", Vector3(1.75, 2.7, -7.35 * M), Vector3(-0.1, 1.35, DOOR_Z), 52.0, span.call(DOOR_Z, -7.3 * M))

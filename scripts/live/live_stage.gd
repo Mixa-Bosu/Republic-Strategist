@@ -119,6 +119,12 @@ var _strip_on := false
 var _strip_fade := 0.0
 var _meanwhile := false
 var _pace := 1.0
+var alert := false:                  # the alarm goes: nobody stands about with his hands on his hips
+	set(on):
+		if on != alert:
+			alert = on
+			for m: LiveMan in men.values():
+				m.stood = minf(m.stood, randf_range(0.1, 1.4))
 var _later: Array = []               # [seconds, command, words]
 var _bound := {}                     # who's on his way to a mark: [the mark, whether he has made sure it's free]
 var _done := {}                      # cues that have run their course
@@ -580,11 +586,12 @@ func ear() -> Vector3:
 	return cam.global_position
 
 
+## How many men near him are in which clip.
 func clips_near(m: LiveMan) -> Dictionary:
 	var out := {}
 	for o: LiveMan in men.values():
 		if o != m and o.pos().distance_to(m.pos()) < 6.0:
-			out[o.clip] = true
+			out[o.clip] = out.get(o.clip, 0) + 1
 	return out
 
 

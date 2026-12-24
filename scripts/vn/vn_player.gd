@@ -1273,6 +1273,7 @@ func _sound_on(is_now: String, db: float) -> void:
 
 ## [alarm on]: an alarm somewhere else in the ship, for as long as the red light pulses.
 func _alarm_sound(on: bool) -> void:
+	live.alert = on               # (and nobody there stands about)
 	if on == (_alarm_loop != null and is_instance_valid(_alarm_loop)):
 		return
 	if on:

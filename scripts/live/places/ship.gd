@@ -720,7 +720,7 @@ func _marks() -> void:
 	_spot("exam_right", ax(0.2, 18.12), exam)
 	_spot("exam_left", ax(-0.65, 18.1), exam)
 	_spot("exam_foot", ax(1.2, 17.35), exam)
-	_spot("exam_chat", ax(0.9, 18.35), ax(0.05, 17.37))
+	_spot("exam_chat", ax(-0.3, 18.5), ax(0.05, 17.37))
 	var hx := ax(0, 0)
 	var ex := Transform3D(Basis((ax(-1, 0) - hx).normalized(), Vector3.UP, (ax(0, -1) - hx).normalized()), exam + Vector3(0.0, 0.6, 0.0))
 	_bed("exam_lie", ex, {"at": ax(0.2, 18.12), "face": ax(0.2, 20.0), "hat": ax(0.62, 18.0), "pack": ax(1.0, 17.9)})
@@ -868,7 +868,7 @@ func _cameras() -> void:
 	camera("boots", ax(-3.0, 12.7, 1.6), ax(-1.72, 14.12, 2.25), 50.0)
 	camera("cider_bunk", ax(-4.75, 11.7, 1.85), ax(-6.65, 14.3, 1.0), 52.0)
 	camera("bunks_door", ax(-2.9, 11.5, 1.8), ax(0.8, 12.75, 1.35), 50.0)
-	camera("exam", ax(1.75, 18.75, 1.7), ax(-0.1, 17.4, 1.05), 50.0)
+	camera("exam", ax(1.75, 18.75, 1.7), ax(-0.2, 17.72, 1.08), 50.0)
 	camera("scan", ax(2.75, 18.35, 1.9), ax(0.95, 19.75, 1.15), 52.0)
 	camera("screen", ax(2.9, 20.18, 1.85), ax(2.9, 21.0, 1.85), 47.0)
 	cams["screen"].thing = true

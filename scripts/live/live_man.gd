@@ -34,6 +34,8 @@ const KEEP := 1.05            # metres behind the man he follows
 const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/hips", "walk/belt", "walk/folded"]
 const AT_ARMS := ["rifle_idle", "gest/idle_rifle"]      # ... with a rifle in both hands
 const LOOSE := ["unarmed_idle", "gest/idle_neutral"]    # ... with nothing in his hands and nothing to do for them
+const ALERT := ["act/idle", "act/idle2", "melee/look", "melee/look2", "unarmed_idle"]    # ... while the alarm goes: arms free, looking about him
+const ALIKE := [["walk/hips", "walk/belt", "walk/akimbo", "walk/one_hip"], ["act/idle", "act/idle2"], ["melee/look", "melee/look2"]]   # ... that look the same from across a room
 const EYES := 1.62
 
 var id := ""
@@ -691,13 +693,40 @@ func _stand(blend: float) -> void:
 	if armed():
 		_play(AT_ARMS[1] if near.has(AT_ARMS[0]) else AT_ARMS[0], blend)
 		return
+	if stage.alert:
+		var minds: bool = looks != Vector3.INF or to.get("see") != null       # (he doesn't look all round him with somebody to look at)
+		_play(_rarest(ALERT.slice(1) if minds else ALERT, near), blend)
+		return
 	if comms != null and comms.talks:
 		_play(LOOSE.pick_random(), blend)
 		return
-	var ways: Array = (life.get("stands", CALM) as Array).filter(func(c): return c in CALM and not near.has(c) and c != clip)
-	if ways.is_empty():
-		ways = CALM.filter(func(c): return not near.has(c))
-	_play(ways.pick_random() if not ways.is_empty() else "gest/idle_neutral", blend)
+	var ways: Array = (life.get("stands", CALM) as Array).filter(func(c): return c in CALM and not _taken(c, near) and c != clip)
+	_play(ways.pick_random() if not ways.is_empty() else _rarest(CALM, near), blend)
+
+
+## How many near him stand like that, or as good as.
+func _taken(c: String, near: Dictionary) -> int:
+	var n: int = near.get(c, 0) * 2
+	for group: Array in ALIKE:
+		if c in group:
+			for o in group:
+				if o != c:
+					n += near.get(o, 0)
+	return n
+
+
+## The way of standing the fewest of them have, and not the one he has now.
+func _rarest(ways: Array, near: Dictionary) -> String:
+	var best := []
+	var least := 1 << 20
+	for c in ways:
+		var n := _taken(c, near) * 2 + (1 if c == clip else 0)
+		if n < least:
+			least = n
+			best = []
+		if n == least:
+			best.append(c)
+	return best.pick_random()
 
 
 func _play(c: String, blend: float, at := -1.0) -> void:
@@ -773,7 +802,7 @@ func on_comms(what: String) -> void:
 		_:
 			comms.talk(what != "off")
 			# (nobody stands with folded arms and one hand at his ear)
-			if what != "off" and doing == STAND and pose == "" and not armed() and not clip in LOOSE:
+			if what != "off" and doing == STAND and pose == "" and not armed() and not clip in LOOSE and not clip in ALERT:
 				_stand(0.6)
 
 
