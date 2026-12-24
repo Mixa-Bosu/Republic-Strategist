@@ -36,7 +36,7 @@ const PRICES := {
 }
 const OTHER := 20            # a part that isn't in the list yet
 const NAMES := {"back_pack": "Backpack", "back_arc": "ARC backpack", "back_jet": "Jetpack", "back_cody": "Jump pack",
-	"back_rocket": "RPS-6 launcher", "gun_dc15a": "DC-15A rifle"}
+	"back_rocket": "RPS-6 launcher", "back_radio": "Radio backpack", "gun_dc15a": "DC-15A rifle"}
 const FREE_KEYS := ["armour", "helmet", "marks", "hair", "face"]
 
 

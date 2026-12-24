@@ -511,6 +511,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
 - The Coruscant Guard, the 77th's military police and Stew the cook: our own paint on AussiWozzi's models.
 - The 9th GICC skin (General Infantry Combat Corps), a trooper and an ARF you can find aboard: concept art by **inksans_fan2166**, our own paint after it on the unassigned regiment's models.
 - The Sharpshooter and 341st skins, hidden aboard as well: concept art by **@SmacksArt**, our own paint after it on the same models.
+- The 83rd Contagion Company skin, hidden aboard too: our own design and paint on the unassigned regiment's trooper. Its radio backpack (`radio_pack.scn`) and the respirator tubes from the pack to the helmet (`radio_hoses.scn`) are our own models, made for this game.
 - DC-15S blaster carbine (Pte. Pike's in the hub, and every clone's in a ground battle): from ["[GG] CGI Weapons"](https://steamcommunity.com/sharedfiles/filedetails/?id=2704490418) by Linguine (modelling and texturing) and AussiWozzi (texturing), sent by Casper. The texture was shrunk to 1024 px.
 - DC-15A rifle (with its bipod and muzzle sheets), DC-17 pistol and Z-6 rotary cannon, on the war room's weapons rack and in the clones' hands: the same pack, textures shrunk to 1024 px (512 px for the bipod and muzzle).
 - RPS-6 rocket launcher of Pte. Bell, Cpl. Whisk and the ordnance men (`rps6.glb`, `rps6_back.scn`): the same pack, in our own paint for the 77th and the 50th.

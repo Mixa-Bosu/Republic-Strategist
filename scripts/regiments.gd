@@ -17,7 +17,8 @@ extends RefCounted
 ## A new regiment: its line in Bodygroups.REGS and REGIMENTS, its sheets, and
 ## a Regiments.meet() where the story introduces it. STORY is for campaigns
 ## saved after that point in the story, from before the lock. The 9th GICC,
-## the Sharpshooter and the 341st are skins you find aboard instead (Finds).
+## the Sharpshooter, the 341st and the 83rd Contagion Company are skins you
+## find aboard instead (Finds).
 
 const START := ["", "unassigned", "77"]
 const STAND_IN := "77"

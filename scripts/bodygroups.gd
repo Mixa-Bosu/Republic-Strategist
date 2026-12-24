@@ -60,6 +60,10 @@ const KITS := {
 	# trooper of the 341st.
 	"sharp_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "sharp"},
 	"341_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "341"},
+	# And one of our own design, the first to wear our radio backpack with the
+	# respirator tubes (Casper, Dec 24: "make him a rare find and just rename
+	# him to the 83rd Contagion Company skin").
+	"contagion_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "contagion"},
 	# The Coruscant Guard you were one of: red, and only in your memories
 	# (Casper, Dec 22: "use a red coruscant guard that we make").
 	"cg_man": {"label": "Coruscant Guard", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "cg_", "like": "trooper"},
@@ -99,7 +103,9 @@ const CLASS_KIT := {
 ## other class wears the 77th's. "painted": worn as it was painted, whatever
 ## his rank and class (base kit -> its parts). "find": a secret aboard the ship
 ## (Finds), not a regiment you meet. "class": the classes any one of which
-## opens its trooper (Handbooks), for a skin that is one class's.
+## opens its trooper (Handbooks), for a skin that is one class's. "backs": what
+## they carry on their backs instead of the model's list (a pack picked for his
+## other armour stays with that).
 const REGS := {
 	"77": {"name": "77th Expeditionary Fleet", "said": "77th", "tex": ["77_", "unassigned_"]},
 	"496": {"name": "496th Special Environment Battalion", "said": "496th", "tex": ["496_", "unassigned_"]},
@@ -113,6 +119,8 @@ const REGS := {
 	"sharp": {"name": "Sharpshooter", "said": "Sharpshooter", "tex": ["sharp_", "unassigned_"], "only": [], "painted": {"trooper": {"binos": "down", "antenna": true}},
 		"class": ["sniper"], "find": "sharp"},
 	"341": {"name": "341st", "said": "341st", "tex": ["341_", "unassigned_"], "only": [], "painted": {}, "find": "341st"},
+	"contagion": {"name": "83rd Contagion Company", "said": "Contagion Company", "tex": ["contagion_", "unassigned_"], "only": [], "painted": {"trooper": {"back": "radio"}},
+		"backs": ["none", "radio", "rocket"], "find": "contagion"},
 }
 ## Unassigned kits every regiment gets, borrowed when it has no model of its own.
 const FILL_KITS := ["arc", "arf", "barc", "pilot", "engineer", "heavy", "para", "specops"]
@@ -122,7 +130,8 @@ static var _kits := {}
 ## The bandolier ("straps"), the strap across the chest ("cross"), the comm
 ## box ("gear"), the shoulder clip, the comms with one aerial ("comms2") and
 ## the rocket launcher are in no model's file: add_parts puts them on. Not
-## under an ARC's chest plate.
+## under an ARC's chest plate. (The radio backpack is another of those, and
+## only for who has it in REGS "backs": its tubes fit the trooper's helmet.)
 const KIT_PARTS := {
 	"trooper": {"binos": 1, "back": ["none", "pack", "jet", "cody", "rocket"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
 		"comms": 1, "comms2": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "straps": 1, "cross": 1, "clip": 1, "gear": 1},
@@ -151,7 +160,7 @@ const LABELS := {
 	"clip": "Shoulder clip", "gear": "Comm box", "comms2": "Comms, one aerial",
 }
 const VALUE_LABELS := {
-	"none": "None", "pack": "Pack", "jet": "Jetpack", "cody": "Jump pack", "arc": "ARC", "rocket": "RPS-6",
+	"none": "None", "pack": "Pack", "jet": "Jetpack", "cody": "Jump pack", "arc": "ARC", "rocket": "RPS-6", "radio": "Radio pack",
 	"pauldron": "Pauldron", "down": "Down", "up": "Up",
 }
 
@@ -185,9 +194,10 @@ const PAINTS_50 := [["none", "Olive"], ["medic", "Medic"], ["arc", "ARC helmet"]
 const PAINTS_9 := [["none", "Regular"]]
 const PAINTS_SHARP := [["none", "Regular"]]
 const PAINTS_341 := [["none", "Regular"]]
+const PAINTS_CONTAGION := [["none", "Regular"]]
 ## Our own regiments' lists. Paint from any other list doesn't fit them.
 const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38, "91": PAINTS_91, "100": PAINTS_100, "50": PAINTS_50, "9": PAINTS_9,
-	"sharp": PAINTS_SHARP, "341": PAINTS_341}
+	"sharp": PAINTS_SHARP, "341": PAINTS_341, "contagion": PAINTS_CONTAGION}
 ## A personal paint that only covers part of the kit borrows the rest from
 ## these (Cider wears the medic's armour under his own helmet).
 const PAINT_77_BASE := {"cider": ["77_medic_"], "mpoff": ["77_mp_"]}
@@ -234,6 +244,7 @@ const MESHES := {
 	"chest_strap": ["old_strap", true], "chest_pad_strap": ["old_strap", true], "bandolier": ["straps", true], "cross_strap": ["cross", true], "arc_chestplate": ["chest", true],
 	"arf_kilt": ["kilt", true, "*"], "ammo_pouch": ["pouch", true],
 	"shoulder_clip": ["clip", true], "comm_box": ["gear", true], "one_aerial": ["comms2", true, "*"], "rps6_launcher": ["back", "rocket"],
+	"radio_pack": ["back", "radio"], "radio_hoses": ["back", "radio", "*"],
 }
 ## The old chest strap in the BARC, heavy and para files never shows: our own
 ## bandolier is the standard one for everybody (Casper, Dec 23: "make sure
@@ -245,7 +256,7 @@ const MESHES := {
 ## The regiments a company can be set to in the Armoury (v0.27). Another
 ## legion only needs its kits (KITS "reg"), textures and a line in REGS, plus
 ## a line here.
-const REGIMENTS := ["", "unassigned", "77", "496", "38", "91", "100", "50", "9", "341"]
+const REGIMENTS := ["", "unassigned", "77", "496", "38", "91", "100", "50", "9", "341", "contagion"]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
 ## The 327th, 212th and 5th Fleet have no armour in the game (Casper, Dec 23):
 ## those figures from the tracker wear the 77th's.
@@ -400,7 +411,11 @@ static func parts(kit: String) -> Dictionary:
 		kit = String(info.fill)   # the unassigned model it borrows
 	elif reg != "":
 		kit = kit.trim_prefix(reg + "_")
-	return KIT_PARTS.get(kit, KIT_PARTS.trooper)
+	var have: Dictionary = KIT_PARTS.get(kit, KIT_PARTS.trooper)
+	if REGS.get(reg, {}).has("backs"):
+		have = have.duplicate()
+		have.back = REGS[reg].backs
+	return have
 
 
 static func file_of(kit: String) -> String:
@@ -745,10 +760,12 @@ static func decode(code: String) -> Dictionary:
 ## use the bodygroups from the packs ... just have to texture it to be our
 ## own").
 ## tools/bake_pieces.gd makes them. The launcher is Casper's RPS-6, up the
-## right side of the back (tools/bake_rps6.gd). All the files have the same
-## skeleton, so they sit and bend the same.
+## right side of the back (tools/bake_rps6.gd). The radio backpack and the
+## tubes from it to the holes in the helmet are our own model (Dec 24), two
+## meshes on one sheet ("contagion_radio_pack.jpg"). All the files have the
+## same skeleton, so they sit and bend the same.
 const ADD_ONS := {"bandolier": "bandolier.scn", "cross_strap": "cross_strap.scn", "comm_box": "comm_box.scn", "shoulder_clip": "shoulder_clip.scn",
-	"one_aerial": "one_aerial.scn", "rps6_launcher": "rps6_back.scn"}
+	"one_aerial": "one_aerial.scn", "rps6_launcher": "rps6_back.scn", "radio_pack": "radio_pack.scn", "radio_hoses": "radio_hoses.scn"}
 ## The same bandolier and chest strap, lying over what is under them: "p" an
 ## officer's pauldron, "c" the chest strap (for the bandolier), "g" the
 ## canister on the comm box (for the chest strap).
@@ -779,12 +796,13 @@ static func _add(model: Node, path: String) -> void:
 
 
 ## Is this mesh part of his helmet ("helmet": the bucket and what sits on it)
-## or of what's on his back ("back"), in the look b?
+## or of what's on his back ("back"), in the look b? The tubes between the two
+## are neither: they are only there while he wears both.
 static func comes_off(mi: MeshInstance3D, b: Dictionary, part: String) -> bool:
 	var n := String(mi.name).to_lower().trim_suffix("_smd")
 	if n in HELMETS:
 		return part == "helmet"
-	if not MESHES.has(n):
+	if not MESHES.has(n) or n == "radio_hoses":
 		return false
 	var rule: Array = MESHES[n]
 	if b.get(rule[0]) != rule[1]:

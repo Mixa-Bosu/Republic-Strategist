@@ -8,6 +8,8 @@ extends SceneTree
 ## a pauldron, over the comm box's canister, and over both, comm_box.scn, shoulder_clip.scn and one_aerial.scn. The sources
 ## (NAME.json: points, normals, UVs, weights by bone name) are in the project's
 ## shared folder, strategist/bodygroups/json/.
+## The radio backpack and its tubes: radio_pack.scn and radio_hoses.scn, from
+## strategist/radio_pack/json/, by name.
 ## The paint is each regiment's "<reg>_<piece>.jpg".
 ##   godot --headless --path . -s tools/bake_pieces.gd -- FOLDER [NAME ...]
 
@@ -72,7 +74,7 @@ func _bake(from: String, piece: String, rest: Dictionary) -> void:
 		st.set_material(plain)
 		st.commit(mesh)
 	var out := MeshInstance3D.new()
-	out.name = kinds[0]
+	out.name = String(d.get("name", kinds[0]))   # ("name": two pieces on one sheet, the radio backpack and its tubes)
 	out.mesh = mesh
 	out.skin = skin
 	var scene := PackedScene.new()

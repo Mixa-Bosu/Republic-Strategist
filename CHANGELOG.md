@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.158 (Dec 24): A rare find, the 83rd Contagion Company
+Casper, on the maroon skull trooper from the drafts for the 83rd: "make him a rare find and just rename him to the 83rd Contagion Company skin".
+
+- **One more skin is hidden aboard the Mixoo-1:** a chemical warfare trooper in maroon and ash, with a skull for a face and soot up his legs. Find him and he comes up on your screen like the others, then he's in the lockers. Any trooper can wear him, and a whole company can be set to him.
+- **The radio backpack** comes with him, and with nobody else: a radio with an aerial on top and two ribbed tubes round to the holes in his helmet. It costs nothing on him. A pack he bought for his other armour stays with that armour.
+- The tubes are only there while he wears both. Helmet off for dinner or pack off for the night, and they're put away.
+- Developer menu: he's under "Secrets aboard" with the rest.
+- Checked: every kit with every part and paint (34,516 checks), finding him on foot, the reveal, the lockers, saving and loading, dinner, his bunk, the medbay and a fight.
+
+- For other code: `"backs"` on a regiment in `Bodygroups.REGS` is what its men may carry on their backs instead of the model's own list. `"name"` in a piece's source (`tools/bake_pieces.gd`) names a second piece on the same sheet.
+
 ## v0.157 (Dec 24): The hangar and shuttle scenes after Casper's notes
 Casper's notes on the clips of the three scenes: "he raises his arm up, his fingers outstretch to be flat and he brings it straight out", "literally just bend his elbow the other way", "as if theyre actually heaping themselves up", "move his head to look at the button and then he adjusts his body at the same time", "his head glitches for a second", "He doesnt actually touch his helmet", "the shuttle's drop down handles dont actually move", "has his blaster super stiffly pointed at the ground", "some of them scanning around the area as theyre moving".
 

@@ -40,6 +40,10 @@ const LIST := {
 		"kits": [["341_trooper", "Trooper"]],
 		"deck": "hub", "room": "med", "layer": RoomDressing.ANNEX_LAYER, "at": Vector3(5.105, 0.91, 19.79), "yaw": -1.75, "tag": "Clone figure",
 		"spot": "medbay, at the end of the row of jars on the counter"},
+	"contagion": {"name": "83rd Contagion Company Skin", "full": "Chemical warfare trooper", "reg": "contagion", "tint": "c4505c",
+		"kits": [["contagion_trooper", "Trooper"]],
+		"deck": "hangar", "room": "root", "layer": 1, "at": Vector3(15.99, 1.094, -22.94), "yaw": -1.75, "tag": "Clone figure",
+		"spot": "hangar, on top of the fuel drums aft on the starboard side"},
 }
 
 const REACH := 2.1
