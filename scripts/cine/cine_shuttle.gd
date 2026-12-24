@@ -151,6 +151,9 @@ const BOSS_WALK := "stride/stern"
 const BOSS_WALKS := 1.55
 const BOSS_STEP := 0.72        ## about how long a step he takes (the stride's own are 0.85: he is going up a ramp)
 const BOSS_TURN_RATE := 1.3    ## how fast his turn to the box is played
+const BOSS_VEER := 34.0        ## how far round to the box his way in has brought him before that turn (degrees), and over
+const BOSS_VEERS := 1.5        ## ... how long a bend (metres)
+const BOSS_FINDS := 1.15       ## his eyes go to the box this long before he is in over the sill
 ## The hatch: he presses its button as he comes round to it ("board/
 ## press_hatch", one move of all of him; it begins this far into the turn
 ## that brings him to it), it takes this long to shut, and we stay this
@@ -758,7 +761,7 @@ static func _boss(sc: Scene, m: Dictionary, cut: Dictionary, last_foot: float, w
 	var t := 0.0
 	var t_go := last_foot + BOSS_GO
 	if waves:
-		legs.append(CineHangar.directs(here, t_go, float(cut.ramp)))
+		legs.append_array(CineHangar.directs(here, t_go, float(cut.ramp), false))
 	else:
 		legs.append({"kind": "stand", "clip": "unarmed_idle", "t0": 0.0, "at": here, "phase": 1.3, "blend": 0.3})
 		t_go = float(cut.ramp) + 1.0
@@ -774,14 +777,22 @@ static func _boss(sc: Scene, m: Dictionary, cut: Dictionary, last_foot: float, w
 	# the last of them is the first of his turn: its boot comes down where the
 	# turn stands, and he comes in over it as he comes round (as his men do
 	# at their places).
+	# (He does not come in square and then turn to it. Casper, Dec 24: "it
+	# looks strange how he walks, turns, then pressed the button ... make him
+	# walk up, and as he does, move his head to look at the button and then he
+	# adjusts his body at the same time". His way in over the sill bends
+	# towards the box, so that he is part of the way round as he gets to it;
+	# his eyes are on it from the ramp, in `_boss_frame`.)
 	var turn_clip := "board/turn_left"
 	var end := CineSteps.root_end(turn_clip)
-	var begin := Transform3D(Basis.IDENTITY, Vector3(at_box.origin.x, AttackShuttle.FLOOR, (at_box * end.affine_inverse()).origin.z))
+	var veer := deg_to_rad(BOSS_VEER) * signf(angle_difference(0.0, faces))
+	var begin := Transform3D(Basis(Vector3.UP, veer), Vector3(at_box.origin.x, AttackShuttle.FLOOR, (at_box * end.affine_inverse()).origin.z))
 	var w: Dictionary = WALKS[BOSS_WALK]
 	var front := float(w.front) * BAY_FRONT
-	var ends_at := Vector2(begin.origin.x, begin.origin.z - front)
+	var comes := Vector2(sin(veer), cos(veer))
+	var ends_at := Vector2(begin.origin.x, begin.origin.z) - comes * front
 	var p := Vector2(here.origin.x, here.origin.z)
-	var walk := _stride(BOSS_WALK, t_go, [p, Vector2(0.45, -12.65), Vector2(ends_at.x - 0.12, -10.4), ends_at], "l", "", 0.4, BAY_COMES_V, 0.0, BOSS_STEP, BOSS_WALKS)
+	var walk := _stride(BOSS_WALK, t_go, [p, Vector2(0.45, -12.65), ends_at - comes * BOSS_VEERS, ends_at], "l", "", 0.4, BAY_COMES_V, 0.0, BOSS_STEP, BOSS_WALKS)
 	walk["slope"] = Callable(CineShuttle, "rise")
 	walk["head"] = here.basis.get_euler().y
 	walk["on"] = "l" if int(walk.steps) % 2 == 0 else "r"
@@ -940,9 +951,26 @@ static func _boss_frame(sc: Scene, dt: float) -> void:
 			var b := AttackShuttle.spot(sc.ship, "Press_Hatch")
 			var at := X * (b.origin - b.basis.y.normalized() * 0.010 * into)
 			rig.lay_hand("l", at, B * Vector3(-0.2, 0.93, 0.32).normalized(), X.basis * -b.basis.y.normalized(), B * Vector3(0.7, -0.68, -0.2), 0.12, -1.0, pin * 0.85)
-		if t > float(m.t_box) + CineSteps.length(PRESS) - PRESS_SKIPS:
-			# (he goes on watching her hatch come up, as the move left him)
-			rig.nudge("head", 2.0, 44.0)
+		# ---- his eyes find the box from the ramp, and his chest starts round
+		# after them: his body is still coming up square as his head goes. It
+		# is the way to the box from the way he faces, so it is used up as he
+		# comes round, and the press takes his head over from there.
+		var finds := E(t, float(m.t_top) - BOSS_FINDS, float(m.t_top) - BOSS_FINDS + 0.6) * (1.0 - E(t, float(m.t_box) - 0.2, float(m.t_box) + 0.25))
+		if finds > 0.001:
+			var box := AttackShuttle.spot(sc.ship, "Press_Hatch").origin
+			var way := Vector2(box.x - rig.position.x, box.z - rig.position.z)
+			var round := clampf(rad_to_deg(angle_difference(rig.rotation.y, atan2(way.x, way.y))), -56.0, 56.0)
+			var down := rad_to_deg(atan2(rig.bone_pos("head").y - (X * box).y, maxf(way.length(), 0.3)))
+			rig.nudge("chest", 0.0, round * 0.2 * finds)
+			rig.nudge("head", clampf(down, 0.0, 18.0) * finds, round * 0.8 * finds)
+		# (He goes on watching her hatch come up, as the move left him. Eased
+		# in with the idle that takes over from the move, which has his head
+		# square again: put on at a stroke it turned his head twice as far for
+		# a moment. Casper, Dec 24: "his head glitches for a second before the
+		# scene ends".)
+		var after := clampf((t - (float(m.t_box) + CineSteps.length(PRESS) - PRESS_SKIPS)) / 0.5, 0.0, 1.0)
+		if after > 0.0:
+			rig.nudge("head", 2.0 * after, 44.0 * after)
 		return
 
 
@@ -971,15 +999,23 @@ static func _watched(sc: Scene, t: float) -> Vector2:
 ## man's left is the hatch, a starboard man's the head of the bay: the
 ## turns are mirrored for a starboard man, so that "left" here is always
 ## towards the hatch.
+## "glances": what his head does as she comes off the deck, each [seconds
+## after we are in her bay for it, how long he holds it, round to his left,
+## down (degrees)]. Not every man has any: the others go on staring.
 const STANDS := [
-	{"twist": -9.0, "fold": 7.0, "over": -1.0, "legs": -1.2, "knees": [7.0, 3.0], "head": [-14.0, 20.0, -3.0]},  # his head down over his carbine, a little round to the man beside him
+	{"twist": -9.0, "fold": 7.0, "over": -1.0, "legs": -1.2, "knees": [7.0, 3.0], "head": [-14.0, 20.0, -3.0],   # his head down over his carbine, a little round to the man beside him
+		"glances": [[0.55, 1.25, 30.0, -22.0]]},                                                                # ... and up and round to the hatch as she lifts
 	{"twist": 10.0, "fold": 3.0, "over": 2.5, "legs": 2.0, "knees": [1.0, 9.0], "head": [36.0, 3.0, 2.0]},      # hangs on it, his weight on one leg, watching the hatch
-	{"twist": 13.0, "fold": 2.0, "over": 3.0, "legs": 2.6, "knees": [0.5, 11.0], "head": [18.0, -10.0, 1.0]},    # looks up along the handles
-	{"twist": -12.0, "fold": 1.5, "over": -2.0, "legs": -2.2, "knees": [8.0, 1.0], "head": [-33.0, -2.0, -2.0]}, # half round to the men behind him
-	{"twist": 5.0, "fold": 5.0, "over": 1.5, "legs": 1.2, "knees": [3.0, 7.0], "head": [12.0, 9.0, 4.0]},        # at ease, eyes on the deck ahead of him
+	{"twist": 13.0, "fold": 2.0, "over": 3.0, "legs": 2.6, "knees": [0.5, 11.0], "head": [18.0, -10.0, 1.0],    # looks up along the handles
+		"glances": [[0.2, 0.85, -12.0, 19.0], [1.85, 1.6, -38.0, 7.0]]},                                        # ... down at the deck as it knocks, then over at the men across from him
+	{"twist": -12.0, "fold": 1.5, "over": -2.0, "legs": -2.2, "knees": [8.0, 1.0], "head": [-33.0, -2.0, -2.0], # half round to the men behind him
+		"glances": [[1.5, 1.7, 31.0, 5.0]]},                                                                    # ... and to his front again
+	{"twist": 5.0, "fold": 5.0, "over": 1.5, "legs": 1.2, "knees": [3.0, 7.0], "head": [12.0, 9.0, 4.0],        # at ease, eyes on the deck ahead of him
+		"glances": [[1.15, 1.4, -26.0, -11.0]]},                                                                # ... up at the man opposite
 	{"twist": -7.0, "fold": 6.0, "over": -2.5, "legs": -1.8, "knees": [9.0, 2.0], "head": [-16.0, 13.0, -4.0]},  # slouched, looking at the boots opposite
 	{"twist": 3.0, "fold": 3.5, "over": 0.5, "legs": 0.6, "knees": [4.0, 4.0], "head": [5.0, 5.0, 0.0]},
 ]
+const GLANCE := [0.5, 0.75]    ## how long his head takes to get there, and to come back
 const BOSS_STAND := {"twist": 8.0, "fold": 2.0, "over": 1.0, "legs": 1.0, "knees": [2.0, 6.0], "head": [-24.0, 2.0, 0.0]}   # their leader looks down the line of them
 const LIFT_KNOCK := 1.35       ## how hard her coming off the deck is felt (one of the gunship's jolts is 1)
 const FEELS := 2.2             ## how much of her own roll and pitch they lean against
@@ -1000,6 +1036,7 @@ static func _riders(sc: Scene, _dt: float) -> void:
 		knocks.append([since, LIFT_KNOCK, 0.35, -1.0, 77.0])
 	var turned := keep.basis.get_euler()
 	CineLaat.ride(ship, sc.flown, Vector3.ZERO, rad_to_deg(turned.z) * FEELS, rad_to_deg(turned.x) * FEELS, knocks)
+	var rode := ship.global_transform        # (where ride() had her as it put their hands)
 	ship.transform = keep
 	var X := ship.global_transform
 	var k := sc.sway
@@ -1016,12 +1053,35 @@ static func _riders(sc: Scene, _dt: float) -> void:
 		rig.bend += Vector2(float(st.over) * me, float(st.fold))
 		rig.ride += Vector2(float(st.legs) * me, 0.0)
 		rig.knees += Vector2(float(st.knees[0]), float(st.knees[1])) if me > 0.0 else Vector2(float(st.knees[1]), float(st.knees[0]))
-		rig.head_nod = float(st.head[1]) + float(h.get("nod", 0.0))
+		# Some of them look about as she comes off the deck (Casper, Dec 24:
+		# "can we get a couple of guys moving their head just a little?"),
+		# and those are never quite still before it either.
+		var seen := sc.t - float(sc.cut.get("sway", 0.0))
+		var round := 0.0
+		var nods := 0.0
+		for gl in st.get("glances", []):
+			var a := E(seen, float(gl[0]), float(gl[0]) + GLANCE[0]) * (1.0 - E(seen, float(gl[0]) + float(gl[1]), float(gl[0]) + float(gl[1]) + GLANCE[1]))
+			round += float(gl[2]) * a
+			nods += float(gl[3]) * a
+		if st.has("glances"):
+			var own := rig.position.x * 5.0 + rig.position.z * 3.0
+			round += 3.5 * sin(sc.t * 0.9 + own) + 1.5 * sin(sc.t * 2.1 + own * 1.7)
+			nods += 2.0 * sin(sc.t * 0.7 + own * 2.3)
+		rig.head_turn += round * me
+		rig.head_nod = float(st.head[1]) + float(h.get("nod", 0.0)) + nods
 		rig.head_tilt = float(st.head[2]) * me
 		rig.head_free = 0.0
 		# His fist stays round his handle: what it is off by is put right
-		# on the hand he is asked for, a little a frame.
-		var loop: Vector3 = X * AttackShuttle.spot(ship, "Loop%d" % int(h.n)).origin
+		# on the hand he is asked for, a little a frame. The handle hangs
+		# from its ring and goes with him (Handles): where his shoulders take
+		# his hand (what CineLaat.ride asked for), as far as it swings.
+		var grip: Vector3 = AttackShuttle.spot(ship, "Loop%d" % int(h.n)).origin
+		if straps is Handles and not (straps as Handles).hung.is_empty() and not rig.hand_targets.is_empty():
+			var ring := grip + Vector3(0.0, Handles.DROP, 0.0)
+			var asked: Vector3 = (rode.affine_inverse() * (rig.hand_targets[0] as Vector3) - (h.hand as Vector3)) * lerpf(0.4, 1.0, k)
+			var pull := Vector2(asked.x, asked.z).limit_length(Handles.DROP * sin(deg_to_rad(Handles.SWINGS * 0.8)))
+			grip = ring + Vector3(pull.x, -sqrt(Handles.DROP * Handles.DROP - pull.length_squared()), pull.y)
+		var loop: Vector3 = X * grip
 		var g: Array = rig.grip_of(rig.off_hand())
 		var want: Vector3 = X * (h.hand as Vector3)
 		if not g.is_empty() and rig.visible:
@@ -1033,11 +1093,220 @@ static func _riders(sc: Scene, _dt: float) -> void:
 
 # ================================================================ the stage
 
-## Who rides on which of her handles (they are fixed to her roof: nothing
-## hangs, so nothing is moved here).
+## Who rides on which of her handles. They hang from the two rails over her
+## bay, each by a ring; in her model the twelve are part of the bay's one
+## mesh, and stood dead still in fists that did not (Casper, Dec 24: "As all
+## the guys' arms shake holding the shuttle, the shuttle's drop down handles
+## dont actually move, can we either make those move too, or can we make it
+## so their bobbling has a centre of grip"). Both: `hang()` cuts them out of
+## that mesh, each into a part of its own that turns about its ring. A held
+## one goes where its man's fist is, so his hand is on its bar whatever his
+## body does under it; the others hang plumb as she tilts, and swing when she
+## is knocked.
 class Handles extends CineLaat.Straps:
-	func _process(_delta: float) -> void:
-		pass
+	const DROP := 0.23         ## from the rail down to the middle of a handle's bar
+	const SWINGS := 15.0       ## how far one swings out from under its ring (degrees)
+	const GIVES := 0.025       ## how far its webbing lets a held one's bar come up or down to the fist round it
+	var hung := {}             ## the loop's number -> its part (at its ring, its bar straight down from there)
+	var _rings := {}           ## the loop's number -> where its ring is on the rail (her space)
+	var _loose := {}           ## the loop's number -> [the way it hangs (x, z of a unit way down), how fast that changes]
+	var _was := Vector3.ZERO
+	var _went := Vector3.ZERO
+	var _seen := false
+	static var _cut := {}      ## a bay's mesh -> [what is left of it, {loop: its handle's mesh}]
+
+	func hang() -> void:
+		var bay := AttackShuttle.part(ship, "Bay") as MeshInstance3D
+		if bay == null or bay.mesh == null or not hung.is_empty():
+			return
+		var whole := bay.mesh
+		if not _cut.has(whole):
+			_cut[whole] = _cut_out(bay)
+		var made: Array = _cut[whole]
+		if made.is_empty():
+			return
+		bay.mesh = made[0]
+		for n in made[1]:
+			var part := MeshInstance3D.new()
+			part.name = "Handle%d" % int(n)
+			part.mesh = made[1][n]
+			part.position = AttackShuttle.spot(ship, "Loop%d" % int(n)).origin + Vector3(0.0, DROP, 0.0)
+			add_child(part)
+			hung[int(n)] = part
+			_rings[int(n)] = part.position
+
+	## The bay's mesh in pieces (what a triangle joins is one piece): the
+	## pieces that lie wholly under a loop's ring are that loop's handle (its
+	## ring, its webbing, the two sides and the bar).
+	func _cut_out(bay: MeshInstance3D) -> Array:
+		var whole := bay.mesh
+		if whole.get_surface_count() != 1:
+			return []
+		var T := AttackShuttle.spot(ship, "Bay")
+		var arr := whole.surface_get_arrays(0)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var up := PackedInt32Array()
+		up.resize(vs.size())
+		var first := {}
+		for i in vs.size():
+			var key := Vector3i((vs[i] * 2000.0).round())
+			if not first.has(key):
+				first[key] = i
+			up[i] = first[key]
+		var root := func(i: int) -> int:
+			while up[i] != i:
+				up[i] = up[up[i]]
+				i = up[i]
+			return i
+		for t in range(0, idx.size(), 3):
+			var a: int = root.call(idx[t])
+			up[root.call(idx[t + 1])] = a
+			up[root.call(idx[t + 2])] = a
+		var lo := {}
+		var hi := {}
+		for i in vs.size():
+			var r: int = root.call(i)
+			var v := T * vs[i]
+			lo[r] = (lo[r] as Vector3).min(v) if lo.has(r) else v
+			hi[r] = (hi[r] as Vector3).max(v) if hi.has(r) else v
+		var whose := {}
+		var rings := {}
+		for n in range(1, 13):
+			rings[n] = AttackShuttle.spot(ship, "Loop%d" % n).origin + Vector3(0.0, DROP, 0.0)
+		for r in lo:
+			var mid: Vector3 = ((lo[r] as Vector3) + (hi[r] as Vector3)) * 0.5
+			var size: Vector3 = (hi[r] as Vector3) - (lo[r] as Vector3)
+			for n in rings:
+				var ring: Vector3 = rings[n]
+				if absf(mid.x - ring.x) < 0.02 and absf(mid.z - ring.z) < 0.05 and (lo[r] as Vector3).y > ring.y - DROP - 0.02 and (hi[r] as Vector3).y < ring.y + 0.03 and size.z < 0.2 and size.x < 0.07:
+					whose[r] = n
+		if whose.is_empty():
+			return []
+		var keep := PackedInt32Array()
+		var taken := {}
+		for t in range(0, idx.size(), 3):
+			var r: int = root.call(idx[t])
+			if whose.has(r):
+				var its: PackedInt32Array = taken.get(whose[r], PackedInt32Array())
+				its.append_array(idx.slice(t, t + 3))
+				taken[whose[r]] = its
+			else:
+				keep.append_array(idx.slice(t, t + 3))
+		var left := ArrayMesh.new()
+		var rest := arr.duplicate()
+		rest[Mesh.ARRAY_INDEX] = keep
+		left.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, rest)
+		left.surface_set_material(0, whole.surface_get_material(0))
+		var handles := {}
+		for n in taken:
+			var tris: PackedInt32Array = taken[n]
+			var at := {}
+			var order := PackedInt32Array()
+			var again := PackedInt32Array()
+			for i in tris:
+				if not at.has(i):
+					at[i] = order.size()
+					order.append(i)
+				again.append(at[i])
+			var mine := []
+			mine.resize(Mesh.ARRAY_MAX)
+			var v3 := PackedVector3Array()
+			for i in order:
+				v3.append(T * vs[i] - (rings[n] as Vector3))
+			mine[Mesh.ARRAY_VERTEX] = v3
+			if arr[Mesh.ARRAY_NORMAL] != null:
+				var from: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				var to := PackedVector3Array()
+				for i in order:
+					to.append((T.basis * from[i]).normalized())
+				mine[Mesh.ARRAY_NORMAL] = to
+			if arr[Mesh.ARRAY_TANGENT] != null:
+				var from: PackedFloat32Array = arr[Mesh.ARRAY_TANGENT]
+				var to := PackedFloat32Array()
+				for i in order:
+					var tan := (T.basis * Vector3(from[i * 4], from[i * 4 + 1], from[i * 4 + 2])).normalized()
+					to.append_array([tan.x, tan.y, tan.z, from[i * 4 + 3]])
+				mine[Mesh.ARRAY_TANGENT] = to
+			for kind in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+				if arr[kind] != null:
+					var from: PackedVector2Array = arr[kind]
+					var to := PackedVector2Array()
+					for i in order:
+						to.append(from[i])
+					mine[kind] = to
+			if arr[Mesh.ARRAY_COLOR] != null:
+				var from: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+				var to := PackedColorArray()
+				for i in order:
+					to.append(from[i])
+				mine[Mesh.ARRAY_COLOR] = to
+			mine[Mesh.ARRAY_INDEX] = again
+			var one := ArrayMesh.new()
+			one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mine)
+			one.surface_set_material(0, whole.surface_get_material(0))
+			handles[n] = one
+		return [left, handles]
+
+	func _process(delta: float) -> void:
+		if hung.is_empty():
+			return
+		var dt := clampf(delta, 0.001, 0.05)
+		var inv := ship.global_transform.affine_inverse()
+		# What a loose one feels: which way is down in her, and how she is thrown.
+		var down := (inv.basis * Vector3.DOWN).normalized()
+		var now := ship.global_position
+		var goes := (now - _was) / dt if _seen else Vector3.ZERO
+		var thrown := inv.basis * ((goes - _went) / dt) if _seen else Vector3.ZERO
+		_was = now
+		_went = goes
+		_seen = true
+		var held := {}
+		for h in holds:
+			var rig: TrooperRig = h.rig
+			var n := int(h.get("n", 0))
+			if not hung.has(n) or not rig.is_visible_in_tree():
+				continue
+			var g: Array = rig.grip_of(rig.off_hand())
+			if g.is_empty():
+				continue
+			var way: Vector3 = inv * (g[0] as Vector3) - (_rings[n] as Vector3)
+			if way.y > -0.1 or way.length() > DROP + 0.1:
+				continue                 # (his hand is not on it)
+			held[n] = true
+			var to := _hangs(n, way)
+			(hung[n] as Node3D).position = (_rings[n] as Vector3) + to * clampf(way.dot(to) - DROP, -GIVES, GIVES)
+			_loose[n] = [Vector2(to.x, to.z), Vector2.ZERO]
+		for n in hung:
+			if held.has(n):
+				continue
+			# A pendulum: towards plumb, thrown against her, slow to stop.
+			var s: Array = _loose.get(n, [Vector2(down.x, down.z), Vector2.ZERO])
+			var plumb := Vector2(down.x, down.z) - Vector2(thrown.x, thrown.z).limit_length(6.0) * 0.03
+			var at: Vector2 = s[0]
+			var v: Vector2 = s[1]
+			var w := TAU * 1.5
+			var seed := float(n) * 2.4
+			v += Vector2(cos(seed), sin(seed)) * clampf(thrown.y, -8.0, 8.0) * 0.012
+			v += ((plumb - at) * w * w - v * 0.4 * w) * dt
+			at += v * dt
+			var out := _hangs(n, Vector3(at.x, -sqrt(maxf(1.0 - at.length_squared(), 0.5)), at.y))
+			(hung[n] as Node3D).position = _rings[n]
+			_loose[n] = [Vector2(out.x, out.z), v]
+
+	## Hang one the way `way` (from its ring to where it is held), no further
+	## out than it swings. Returns the way it hangs, a metre long.
+	func _hangs(n: int, way: Vector3) -> Vector3:
+		var to := way.normalized()
+		var flat := Vector2(to.x, to.z)
+		var most := sin(deg_to_rad(SWINGS))
+		if flat.length() > most:
+			flat = flat.normalized() * most
+			to = Vector3(flat.x, -sqrt(1.0 - most * most), flat.y)
+		var y := -to
+		var z := (Vector3(0.0, 0.0, 1.0) - y * y.z).normalized()
+		(hung[n] as Node3D).basis = Basis(y.cross(z), y, z)
+		return to
 
 
 ## What a cut wants lit: the hangar's six roof lamps (the pair by the mouth,
@@ -1205,8 +1474,9 @@ static func embark(opts := {}) -> CineShot:
 	ship.add_child(sc)
 	s.length = float(cut.end)
 	s.set_meta("cuts", cut)
-	# Their handles, as they ride.
+	# Their handles, as they ride: each hangs from its ring from here on.
 	var straps: CineLaat.Straps = ship.get_meta("straps")
+	(straps as Handles).hang()
 	for m in sc.men + ([sc.boss] if not sc.boss.is_empty() else []):
 		var n := int(m.get("place", BOSS_PLACE))
 		var stand: Dictionary = STANDS[int(m.k) % STANDS.size()] if m.has("k") else BOSS_STAND
@@ -1615,15 +1885,20 @@ const KNEE := "shuttle/run_to_knee"
 ## across him, or up to his eye) and where his eyes go meanwhile (degrees
 ## from side to side, how slowly, and round to which side he mostly looks),
 ## how long after his leader's hand goes out he is on his way again, and how
-## he gets up (UPS).
+## he gets up (UPS). And what he does as he moves up the bay (_prowls), in
+## seconds from when we see them all from ahead (the cut "on"): "scan" = where
+## he looks, each [from, held for, round to his left, down (degrees)]; "body"
+## = how much of that his chest and his carbine turn with his head; "eye" =
+## his carbine up toward his eye, each [from, held for, how far (0 to 1)].
+## The men with it up look where it points: most of their turn is the body's.
 const OUTS := [
-	{"run": "loco/sprint_forward", "pace": 4.1, "v": 4.6, "lane": -0.3, "gap": 0.0, "low": "loco/idle_crouching", "eyes": [16.0, 0.21, -14.0], "after": 0.45, "up": "go"},
-	{"run": "loco/run_forward", "pace": 4.5, "v": 4.25, "lane": 0.3, "gap": 0.36, "low": "loco/idle_crouching_aiming", "eyes": [7.0, 0.16, 5.0], "after": 1.25, "up": "low"},
-	{"run": "act/run", "pace": 4.0, "v": 3.9, "lane": -0.14, "gap": 0.54, "low": "loco/idle_crouching", "eyes": [20.0, 0.17, -20.0], "after": 0.8, "up": "go"},
-	{"run": "loco/sprint_forward", "pace": 4.1, "v": 4.75, "lane": 0.34, "gap": 0.33, "low": "loco/idle_crouching", "eyes": [18.0, 0.24, 16.0], "after": 1.7, "up": "go"},
-	{"run": "loco/run_forward", "pace": 4.5, "v": 4.3, "lane": -0.26, "gap": 0.5, "low": "loco/idle_crouching_aiming", "eyes": [6.0, 0.19, -4.0], "after": 0.2, "up": "low"},
-	{"run": "act/run", "pace": 4.0, "v": 4.0, "lane": 0.16, "gap": 0.41, "low": "loco/idle_crouching", "eyes": [22.0, 0.15, 24.0], "after": 2.05, "up": "go"},
-	{"run": "loco/sprint_forward", "pace": 4.1, "v": 4.45, "lane": -0.05, "gap": 0.46, "low": "loco/idle_crouching_aiming", "eyes": [8.0, 0.2, -8.0], "after": 1.45, "up": "low"},
+	{"run": "loco/sprint_forward", "pace": 4.1, "v": 4.6, "lane": -0.3, "gap": 0.0, "low": "loco/idle_crouching", "eyes": [16.0, 0.21, -14.0], "after": 0.45, "up": "go", "scan": [[-1.3, 1.2, 36.0, 2.0], [0.75, 1.3, -30.0, 0.0]], "body": 0.3},
+	{"run": "loco/run_forward", "pace": 4.5, "v": 4.25, "lane": 0.3, "gap": 0.36, "low": "loco/idle_crouching_aiming", "eyes": [7.0, 0.16, 5.0], "after": 1.25, "up": "low", "scan": [[0.3, 1.6, -22.0, 0.0]], "body": 0.85, "eye": [[-0.5, 3.5, 0.7]]},
+	{"run": "act/run", "pace": 4.0, "v": 3.9, "lane": -0.14, "gap": 0.54, "low": "loco/idle_crouching", "eyes": [20.0, 0.17, -20.0], "after": 0.8, "up": "go", "scan": [[0.1, 0.9, -34.0, -3.0], [1.45, 1.2, 24.0, -6.0]], "body": 0.3, "eye": [[1.2, 2.0, 0.55]]},
+	{"run": "loco/sprint_forward", "pace": 4.1, "v": 4.75, "lane": 0.34, "gap": 0.33, "low": "loco/idle_crouching", "eyes": [18.0, 0.24, 16.0], "after": 1.7, "up": "go", "scan": [[-1.0, 1.9, 22.0, 0.0]], "body": 0.8, "eye": [[-1.2, 2.2, 0.9]]},
+	{"run": "loco/run_forward", "pace": 4.5, "v": 4.3, "lane": -0.26, "gap": 0.5, "low": "loco/idle_crouching_aiming", "eyes": [6.0, 0.19, -4.0], "after": 0.2, "up": "low", "scan": [[-0.4, 1.1, -32.0, 3.0], [1.2, 1.3, 26.0, 0.0]], "body": 0.35},
+	{"run": "act/run", "pace": 4.0, "v": 4.0, "lane": 0.16, "gap": 0.41, "low": "loco/idle_crouching", "eyes": [22.0, 0.15, 24.0], "after": 2.05, "up": "go", "scan": [[0.25, 0.8, 62.0, 0.0]], "body": 0.3},
+	{"run": "loco/sprint_forward", "pace": 4.1, "v": 4.45, "lane": -0.05, "gap": 0.46, "low": "loco/idle_crouching_aiming", "eyes": [8.0, 0.2, -8.0], "after": 1.45, "up": "low", "scan": [[0.6, 1.5, 16.0, 0.0]], "body": 0.9, "eye": [[0.4, 3.0, 0.65]]},
 ]
 ## Up off his knee and on down the bay: the move, the walk it goes over into
 ## (from the move's note "leave"), the pace that walk is made for and the
@@ -1632,6 +1907,7 @@ const UPS := {
 	"go": {"clip": "board/rise_go", "walk": "loco/walk_forward", "pace": 1.65, "v": 1.5, "treads": {"len": 1.0, "l": [0.29, 0.8], "r": [0.79, 1.36]}},
 	"low": {"clip": "board/rise_low", "walk": "loco/walk_crouching_forward", "pace": 1.9, "v": 1.55, "treads": {"len": 1.0, "l": [0.28, 0.82], "r": [0.79, 1.4]}},
 }
+const SCANS := [0.6, 0.75]     ## how long his eyes take to get somewhere, and to come back
 const ON_AHEAD := 11.0         ## how far down the bay each is bound: further than he gets before we leave them (metres)
 
 
@@ -1830,6 +2106,9 @@ static func _land_frame(sc: Scene, dt: float) -> void:
 		var leg := _step(sc, m, dt)
 		# (a long gun comes down her bay and her ramp as it went up them)
 		CineMoves.carry(rig, "close" if t < float(m.from) + 0.55 else "")
+		if String((m.out as Dictionary).run) == JOG:
+			# (in one hand on that run, until both have it again as he stops)
+			_runs_with(rig, 1.0 - E(t, float(m.t_knee) + 0.04, float(m.t_knee) + 0.4))
 		if String(leg.kind) != "stand" and t < float(m.t_up):
 			continue
 		# On his knee he watches his own arc of the bay, in his own time;
@@ -1846,8 +2125,20 @@ static func _land_frame(sc: Scene, dt: float) -> void:
 			var heard := TrooperRig.ease(t, t_go - 0.55 + 0.4 * float(o.after), t_go + 0.1 + 0.4 * float(o.after)) * (1.0 - TrooperRig.ease(t, float(m.t_up) - 0.3, float(m.t_up) + 0.25))
 			turn = lerpf(turn, clampf(round, -62.0, 62.0), heard)
 			nod = lerpf(nod, 3.0, heard)
-		rig.nudge("neck", nod * 0.35 * low, turn * 0.35 * low)
-		rig.nudge("head", nod * 0.65 * low, turn * 0.65 * low)
+		# Up and moving, nobody stares ahead: every man's eyes wander a
+		# little, some look about them, and some have the carbine up.
+		var moving := E(t, float(m.t_up) + 0.7, float(m.t_up) + 1.5)
+		var on := t - float(sc.cut.get("on", 1e9))
+		var about := float(eyes[0]) * 0.45 * CineLaat._drift(t * float(eyes[1]) * 1.4, 5.3 * float(m.t_low))
+		var down := 0.0
+		for g in o.get("scan", []):
+			var a := E(on, float(g[0]), float(g[0]) + float(SCANS[0])) * (1.0 - E(on, float(g[0]) + float(g[1]), float(g[0]) + float(g[1]) + float(SCANS[1])))
+			about += float(g[2]) * a
+			down += float(g[3]) * a
+		var eye := 0.0
+		for g in o.get("eye", []):
+			eye += float(g[2]) * E(on, float(g[0]), float(g[0]) + 0.55) * (1.0 - E(on, float(g[0]) + float(g[1]), float(g[0]) + float(g[1]) + 0.7))
+		_prowls(rig, turn * low + about * moving, nod * low + down * moving, float(o.get("body", 0.3)) * moving, eye * moving)
 	var m := boss
 	if m.is_empty():
 		return
@@ -1877,6 +2168,62 @@ static func _land_frame(sc: Scene, dt: float) -> void:
 		rig.one_hand_w = alone
 	elif clip == RISE and a >= float(CineMoves.note(RISE, "arms")):
 		CineMoves.rifle(rig, RISE, a)
+
+
+## A carbine in his right hand alone as he runs with his arms going (the
+## hub's run). Left to hang it pointed straight at the deck however his fist
+## went (Casper, Dec 24: "The third guy running has his blaster super stiffly
+## pointed at the ground kind of disjointed from his body"). A man with three
+## kilos in one hand doesn't pump that arm as he does the other: it swings
+## less than half as far, close in by his hip, and the carbine lies along his
+## forearm, its muzzle ahead of him and down, rising as his hand comes
+## forward and dipping as it goes back. `w`: how much of this (0 = as the
+## clip has him). After his clip has run, every frame.
+const PUMPS := Vector3(-0.07, -0.33, -0.02)     ## the middle of his right fist's swing in that run (from his shoulder: x his left, z ahead)
+const CARRIES_AT := Vector3(-0.075, -0.355, 0.07)
+const CARRY_SWINGS := Vector3(0.3, 0.4, 0.45)
+const CARRY_WAY := Vector3(-0.03, -0.62, 0.78)
+
+static func _runs_with(rig: TrooperRig, w: float) -> void:
+	rig.one_hand_w = 0.0
+	if w <= 0.001 or rig.gun != "":
+		return
+	var B := rig.global_transform.basis.orthonormalized()
+	var shoulder := rig.bone_pos("r_upper")
+	var pumps := B.inverse() * (rig.bone_pos("r_hand") - shoulder) - PUMPS
+	var s := clampf(pumps.z / 0.23, -1.2, 1.2)
+	var way := (CARRY_WAY + Vector3(0.0, 0.14 * s, 0.06 * s)).normalized()
+	rig.reach_hand("r", shoulder + B * (CARRIES_AT + pumps * CARRY_SWINGS), B * way, Vector3(-0.3, -0.25, -0.92), 1.0, w)
+	rig.one_hand = way
+	rig.one_hand_w = w
+	rig.regrip()
+
+
+## A man moving up with his eyes open (Casper, Dec 24: "when the troopers
+## begin walking forward can we have some of them scanning around the area as
+## theyre moving, and maybe slightly varied animations on some like raising
+## their blaster slightly to their eye"). His head goes `round` to his left
+## and `down` (degrees); his chest takes `body` of that turn, and his carbine
+## goes where his chest does. `eye`: his carbine brought up out of the walk's
+## hold toward his eye, 0 to 1, his head down to it. After his clip has run,
+## every frame; it is the only thing that may nudge his chest, neck and head.
+const EYE_LIFT := Vector3(0.012, 0.115, -0.03)   ## his own space: x his left, z ahead
+
+static func _prowls(rig: TrooperRig, round: float, down: float, body: float, eye: float) -> void:
+	eye = clampf(eye, 0.0, 1.0)
+	var rest := round * (1.0 - body)
+	rig.nudge("chest", 0.0, round * body)
+	rig.nudge("neck", down * 0.35 + 2.0 * eye, rest * 0.4)
+	rig.nudge("head", down * 0.65 + 4.0 * eye, rest * 0.6, 3.0 * eye)
+	if eye <= 0.001 or rig.gun != "":
+		return
+	# (Both hands go up as one, each as its clip has it turned; the reach
+	# comes on over the first of the way, so that his arms don't start.)
+	var B := rig.global_transform.basis.orthonormalized()
+	for s in ["r", "l"]:
+		var hand := rig.bone_pos(s + "_hand")
+		rig.reach_hand(s, hand + B * EYE_LIFT * eye, rig.bone_pos(s + "_finger") - hand, B.inverse() * (rig.bone_pos(s + "_fore") - rig.bone_pos(s + "_upper")), 1.0 if s == "r" else 0.8, E(eye, 0.0, 0.2))
+	rig.regrip()
 
 
 ## Their leader's part of it with anything but a carbine: his clips know no

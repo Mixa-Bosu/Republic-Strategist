@@ -173,15 +173,18 @@ const TREADS := {
 ##   via    a point his way down the bay swings by (x, z), and `head` the way
 ##          he is going as he gets to his place (degrees), where the straight
 ##          way would take him through somebody
+##   rate   how fast he does it, where not as fast as the way is given (Casper,
+##          Dec 24: "lets make the speeds for these people getting up
+##          different for each person")
 ## No two men of a party of six come aboard the same way.
 const ORDER := [7, 5, 3, 6, 4, 1]
 const PLANS := {
-	6: {"in": "leap", "lane": 0.2},
-	3: {"in": "leap", "lane": 0.74, "turn": "board/about_left"},
-	5: {"in": "leap_2", "lane": 0.66, "yaw": -82.0, "turn": "board/about_left"},
+	6: {"in": "leap", "lane": 0.2, "rate": 1.2},
+	3: {"in": "leap", "lane": 0.74, "turn": "board/about_left", "rate": 1.08},
+	5: {"in": "leap_2", "lane": 0.66, "yaw": -82.0, "turn": "board/about_left", "rate": 1.22},
 	7: {"in": "leap", "lane": 0.84, "yaw": -76.0, "turn": "board/about_left"},
-	4: {"in": "step_up", "lane": 0.74, "turn": "board/turn_right", "via": Vector2(0.2, 0.86), "head": 20.0},
-	1: {"in": "step_up_2", "lane": 0.62, "turn": "board/about_left", "walk": false},
+	4: {"in": "step_up", "lane": 0.74, "turn": "board/turn_right", "via": Vector2(0.2, 0.86), "head": 20.0, "rate": 1.7},
+	1: {"in": "step_up_2", "lane": 0.62, "turn": "board/about_left", "walk": false, "rate": 1.45},
 }
 ## Seconds between one man's going up into her and the next's (no two gaps
 ## alike: each is this much more or less), and the first man's.
@@ -241,31 +244,34 @@ const BOSS_AT := Vector2(2.45, 2.85)
 const BOSS_YAW := 128.0
 ## "Go, go, go!" (Casper, Dec 23: "standing there and pointing at the LAAT,
 ## bringing his arm back and stretching his hand out to give direction
-## again"). The fourth go at it. An arm posed by hand on a man standing still:
-## "Sois lower half does not move in the slightest ... his elbow bends but
-## his arm doesnt". A recording of a man waving traffic through: "keeps his
-## fingers and hand in the same position while his body moves the entire time
-## ... swinging his whole arm around rather than just directing, he does a
-## little kick with his legs as well". A move made for him, five jabs in
-## under four seconds: "does too much pointing there, slow it down you dont
-## need him to be so vicious with it, and his body leans into it too much, I
-## want him to look natural and less like his hand is guiding his body, but I
-## dont want his legs to stand up stiff as well, find a balance". So the move
-## (tools/bake_moves.gd, direct_on) is two unhurried ones now: he points at
-## her door and holds it, brings his hand back, puts it out again open, and
-## lets it down for a breath, his weight on the leg nearer the door for as
-## long. It goes round for as long as they come.
+## again"). The fifth go at it; what he said of the others is with the move
+## itself (tools/bake_moves.gd, direct_on). Of the last: "still doing this
+## weird thing with his arm, I want it so that he raises his arm up, his
+## fingers outstretch to be flat and he brings it straight out, at the
+## gunship and then puts his arm and fingers back to a natural position, his
+## other arm with the rifle can be put over his shoulder like hes resting the
+## blaster there". So it is that, and nothing more: his hand up beside his
+## helmet, flat; straight out at her door and held; down to hang at his side.
+## His carbine lies back over his right shoulder the while, and comes down
+## off it into his hand before he runs (DIRECT_OFF from his left hand held
+## out, both coming down together; DIRECT_OFF_LOW from that hand down
+## already). It goes round for as long as they come. A leader with nothing in
+## his hands (the attack shuttle's) plays DIRECT_BARE.
 const DIRECT := "board/direct_on"
-## We first see him a moment before his hand goes up, and he does not leave
-## off with his hand just started for somewhere (these stretches of the move):
-## the move is played a little slower or faster to fit.
-const DIRECT_LOOP := 5.4
+const DIRECT_BARE := "board/direct_bare"
+const DIRECT_OFF := "board/direct_off"
+const DIRECT_OFF_LOW := "board/direct_off_low"
+## We first see him a moment before his hand goes up (this far into the
+## move, or up to DIRECT_FIRSTS earlier or later), and he leaves off only with
+## his hand held out, coming down or down: the move is played a little slower
+## or faster to fit.
 const DIRECT_FIRST := 0.05
-const DIRECT_NOT := [[0.12, 1.0], [2.2, 3.15]]
-const DIRECT_RATES := [0.84, 1.08]
+const DIRECT_FIRSTS := [-0.6, 0.9]
+const DIRECT_RATES := [0.84, 1.12]
 ## How far round his head goes to the man he is waving in (of the way to him).
 const BOSS_LOOKS := 0.55
-## How much his rifle arm is the low carry, and not the move's own arm (0-1).
+## How much his rifle arm is the low carry, and not the clip's own arm, as he
+## stands with nobody to send in, and as he starts his run (0-1).
 const BOSS_CARRY := 0.86
 ## He goes himself as the last of them turns into his place: round to the
 ## front of her door (he passes in front of the man sat in it), from a stand
@@ -568,7 +574,7 @@ static func _man(m: Dictionary, place: int, k: int, t_up: float, rider: Node3D, 
 	# ---- up into her: the recording, begun so that the boot he leaves the
 	# deck from stands `out` off her sill, on his lane
 	var clip := String(way.clip)
-	var rate := float(way.rate)
+	var rate := float(plan.get("rate", way.rate))
 	var c0 := float(way.from)
 	var c1 := float(way.over)
 	var yaw := deg_to_rad(float(plan.get("yaw", -90.0)))
@@ -667,7 +673,8 @@ static func _boss_plan(m: Dictionary, last: float, waves: bool) -> float:
 	if waves:
 		# How long he has: his run to her door takes about a second and a half.
 		t = maxf(last + CUT_AFTER - 1.5, 1.0)
-		legs.append(directs(here, t))
+		# (a carbine goes over his shoulder; anything else he keeps as he stands with it)
+		legs.append_array(directs(here, t, 0.0, (m.rig as TrooperRig).gun == ""))
 	else:
 		legs.append({"kind": "stand", "clip": "hub/unarmed_idle", "t0": 0.0, "at": here, "phase": 1.3, "blend": 0.3})
 		t = 1.0
@@ -881,22 +888,42 @@ static func _watched(b: Boarding, t: float) -> Vector2:
 	return to / maxf(w, 0.001)
 
 
-## A leader's stretch by a door: he sends them in until `t_go`.
-## `t_seen`: when the camera first has him.
-static func directs(here: Transform3D, t_go: float, t_seen := 0.0) -> Dictionary:
+## A leader's stretches by a door: he sends them in, and is ready to go
+## himself at `t_go`. `t_seen`: when the camera first has him. `armed`: his
+## carbine is over his shoulder, and comes down off it before `t_go`.
+static func directs(here: Transform3D, t_go: float, t_seen := 0.0, armed := true) -> Array:
+	var clip := DIRECT if armed else DIRECT_BARE
+	var long := CineSteps.length(clip)
+	var rest: Array = CineMoves.note(clip, "rest", [2.9, 4.95])
+	var held: Array = CineMoves.note(clip, "held", [1.78, 2.65])
+	var t_off := t_go - (CineSteps.length(DIRECT_OFF) if armed else 0.0)
+	var ends := [[float(rest[0]), float(rest[1]), DIRECT_OFF_LOW]]
+	if armed:
+		ends.append([float(held[0]), float(held[1]), DIRECT_OFF])
+	# The nearest to its own pace, and to our first sight of him as planned,
+	# that has him leave off at one of those.
 	var rate := 1.0
-	# (slower before faster)
-	var tries := []
-	for k in int((1.0 - float(DIRECT_RATES[0])) / 0.005) + 1:
-		tries.append(1.0 - 0.005 * k)
-	for k in int((float(DIRECT_RATES[1]) - 1.0) / 0.005):
-		tries.append(1.005 + 0.005 * k)
-	for r in tries:
-		var left := fposmod(DIRECT_FIRST + (t_go - t_seen) * float(r), DIRECT_LOOP)
-		if not DIRECT_NOT.any(func(no): return left > float(no[0]) and left < float(no[1])):
-			rate = float(r)
-			break
-	return {"kind": "stand", "clip": DIRECT, "t0": -1.0, "at": here, "rate": rate, "phase": DIRECT_FIRST - t_seen * rate, "blend": 0.3}
+	var first := DIRECT_FIRST
+	var off := DIRECT_OFF_LOW
+	var least := 1e9
+	for k in 51:
+		var f := lerpf(float(DIRECT_FIRSTS[0]), float(DIRECT_FIRSTS[1]), k / 50.0)
+		for j in 57:
+			var r := lerpf(float(DIRECT_RATES[0]), float(DIRECT_RATES[1]), j / 56.0)
+			var cost := absf(r - 1.0) * 5.0 + absf(f - DIRECT_FIRST)
+			if cost >= least:
+				continue
+			var at := fposmod(f + (t_off - t_seen) * r, long)
+			for e in ends:
+				if (at >= float(e[0]) and at <= float(e[1])) or (at + long >= float(e[0]) and at + long <= float(e[1])):
+					least = cost
+					rate = r
+					first = f
+					off = String(e[2])
+	var legs := [{"kind": "stand", "clip": clip, "t0": -1.0, "at": here, "rate": rate, "phase": first - t_seen * rate, "blend": 0.3}]
+	if armed:
+		legs.append({"kind": "stand", "clip": off, "t0": t_off, "at": here, "rate": 1.0, "phase": -t_off, "blend": 0.25})
+	return legs
 
 
 ## Their leader on the deck by her door, whoever he is.
@@ -905,11 +932,10 @@ static func _boss(b: Boarding, dt: float) -> void:
 	var m := b.boss
 	var rig: TrooperRig = m.rig
 	var leg := _move(b, m, dt)
-	# His rifle hangs in his right hand, as it does when he stands.
+	# His rifle hangs in his right hand as he runs, and as he stands with
+	# nobody to send in ...
 	rig.one_hand = DropOff.LOW_WAY
 	rig.one_hand_w = 1.0
-	# (That arm stays down at his side with it, going with his shoulder as
-	# his body turns.)
 	var carry := BOSS_CARRY
 	if String(leg.kind) == "path":
 		var reach := rig.global_transform.basis.inverse() * (rig.bone_pos("r_hand") - rig.bone_pos("r_upper"))
@@ -920,6 +946,10 @@ static func _boss(b: Boarding, dt: float) -> void:
 		# (Not a carbine: in its own hold, his left hand still free for them.)
 		CineMoves.carry(rig, "run" if String(leg.kind) == "path" else "direct")
 		rig.one_hand_w = 0.0 if String(leg.kind) == "path" else 1.0
+	elif String(leg.clip) in [DIRECT, DIRECT_OFF, DIRECT_OFF_LOW]:
+		# ... and lies back over his right shoulder as he sends them in: the
+		# move says where, and brings it down into that hand before he goes.
+		CineMoves.rifle(rig, String(leg.clip), t * float(leg.get("rate", 1.0)) + float(leg.get("phase", 0.0)))
 	elif carry > 0.0:
 		var B := rig.global_transform.basis.orthonormalized()
 		rig.reach_hand("r", rig.bone_pos("r_upper") + B * DropOff.LOW_HAND * (rig.height() / 1.8), B * Vector3(0.04, -0.8, 0.6), B * Vector3(-0.3, -0.4, -0.85), 1.0, carry)

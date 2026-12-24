@@ -87,7 +87,7 @@ const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "w
 ## The free clips that keep a rifle in both hands. In the others it hangs.
 const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle", "board/leap", "board/leap_2",
 	"shuttle/rack_grab", "shuttle/check_rifle", "shuttle/check_walk", "shuttle/walk_rifle", "shuttle/walk_to_run", "shuttle/run_to_knee", "title/guard", "title/shoulder",
-	"board/knee_signal", "board/rise_go", "board/rise_low", "board/rise_comms"]
+	"board/knee_signal", "board/rise_go", "board/rise_low", "board/rise_comms", "board/direct_on", "board/direct_off", "board/direct_off_low"]
 ## ... and through these a man with a Z-6 doesn't let go of it either.
 const KEEPS_HOLD := ["act/run", "act/walk", "gest/nod", "gest/hard_nod", "gest/weight_shift", "gest/idle_neutral", "rescue/knocked_back", "rescue/kick_door",
 	"rescue/dodge_left", "rescue/dodge_right", "rescue/dodge_back"]
@@ -1372,6 +1372,8 @@ func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO, elb
 	var elbow := sh + (dir * cos(ang) + pole * sin(ang)) * a
 	var hand := sh + dir * dist
 	_point(s + "_upper", s + "_fore", (elbow - sh).normalized())
+	if hinged.has(s):
+		_hinge(s, elbow - sh, hand - elbow)
 	_point(s + "_fore", s + "_hand", (hand - elbow).normalized())
 	if _bone.has(s + "_finger"):
 		var fd := Vector3(-float(_side.get(s, 1.0)) * 0.15, -0.55, 1.0).normalized()
@@ -1382,6 +1384,50 @@ func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO, elb
 		_point(s + "_hand", s + "_finger", fd)
 		if palm_world != Vector3.ZERO:
 			_palm(s, palm_world)
+
+
+## The arms ("l", "r") whose elbows a reach also turns the right way round
+## (v0.157). _point only aims a bone: an upper arm aimed at its elbow keeps
+## whatever roll the swing from its rest left it, and the elbow's joint, its
+## cap and the armour round it can lie a quarter turn off the way the arm
+## then bends. (Casper, of the man sat in a gunship's door, his hand up on
+## the door beside him: "his arm is bent backwards, literally just bend his
+## elbow the other way".) Off for everybody who does not ask for it.
+var hinged := {}
+
+
+## Roll an upper arm about its own length until its elbow's hinge lies
+## across the bend from `to_elbow` to `to_hand` (the model's own frame). At
+## rest the elbow bends forward: the hinge is the arm crossed with his front.
+func _hinge(s: String, to_elbow: Vector3, to_hand: Vector3) -> void:
+	var i: int = _bone[s + "_upper"]
+	var want := _to_model.basis.inverse() * to_elbow.cross(to_hand)
+	if want.length() < 0.00001:
+		return
+	var rest := _sk.get_bone_global_rest(i)
+	var arm0 := (_sk.get_bone_global_rest(_bone[s + "_fore"]).origin - rest.origin).normalized()
+	var hinge0 := arm0.cross(_to_model.basis.inverse() * Vector3(0.0, 0.0, 1.0)).normalized()
+	var now := _sk.get_bone_global_pose(i).basis.orthonormalized()
+	var carried := now * rest.basis.orthonormalized().inverse()
+	var axis := (carried * arm0).normalized()
+	var has := carried * hinge0
+	has -= axis * has.dot(axis)
+	want -= axis * want.dot(axis)
+	if has.length() < 0.01 or want.length() < 0.00001:
+		return
+	var roll := has.normalized().signed_angle_to(want.normalized(), axis)
+	var turned := Basis(axis, roll) * now
+	var parent := _sk.get_bone_parent(i)
+	var parent_basis := _sk.get_bone_global_pose(parent).basis.orthonormalized() if parent != -1 else Basis.IDENTITY
+	_sk.set_bone_pose_rotation(i, (parent_basis.inverse() * turned).get_rotation_quaternion())
+	# The plate on his shoulder does not go round with the bone under it: the
+	# model has a bone of its own for it, which nothing else moves. (The one
+	# for the muscle below it is left alone: turned against the arm it tears
+	# the undersuit there.)
+	var k := _sk.find_bone(_sk.get_bone_name(i).replace("UpperArm", "Shoulder"))
+	if k != -1 and _sk.get_bone_parent(k) == i:
+		var back := turned.inverse() * Basis(axis, -roll) * turned
+		_sk.set_bone_pose_rotation(k, (back * _sk.get_bone_rest(k).basis.orthonormalized()).get_rotation_quaternion())
 
 
 ## Turn a hand about the line of its own fingers until its palm faces as

@@ -57,6 +57,10 @@ const VB := "ValveBiped.Bip01_"
 ##              up (metres) since the first frame). Whoever plays it moves him by that
 ##              (CineSteps.root_at), so his boots stay where they tread, and
 ##              he ends where the recording ends: a step up, a turn about
+##   made       what the recording's man did not do, worked on top of him: the
+##              function of tools/bake_moves.gd that is given his poses and
+##              his root (a man who heaves himself up into a gunship, who
+##              turns about with his arms easy and his head up)
 ## "own/salute" has no recording: nobody's in there was a soldier's. It is
 ## worked out in `_salute`. The other "own/<name>" are tools/bake_moves.gd's,
 ## "gun/<name>" tools/bake_guns.gd's.
@@ -147,16 +151,16 @@ const LIBS := {
 	"board": {
 		"wave_on": ["cmu/13_26", {"from": 5.0, "to": 9.6, "mirror": true, "root": true, "hands": ["flat", "relax"]}],
 		"wave_more": ["cmu/13_26", {"from": 12.4, "to": 14.45, "mirror": true, "root": true, "hands": ["flat", "relax"]}],
-		"step_up": ["cmu/15_02a", {"from": 0.9, "to": 2.85, "root": true}],
-		"step_up_2": ["cmu/15_02b", {"from": 0.8, "to": 2.85, "root": true, "mirror": true}],
+		"step_up": ["cmu/15_02a", {"from": 0.9, "to": 2.85, "root": true, "made": "heave_knee"}],
+		"step_up_2": ["cmu/15_02b", {"from": 0.8, "to": 2.85, "root": true, "mirror": true, "made": "heave_swing"}],
 		"climb_up": ["cmu/40_06a", {"from": 0.9, "to": 2.9, "root": true}],
 		"leap": ["cmu/49_05", {"from": 0.0, "to": 1.3, "root": true, "top": "loco/sprint_forward", "sway": 0.6}],
 		"leap_2": ["cmu/49_04", {"from": 0.85, "to": 2.05, "root": true, "top": "loco/sprint_forward", "sway": 0.6}],
-		"about_left": ["cmu/36_02", {"from": 9.7, "to": 12.4, "root": true}],
-		"about_right": ["cmu/36_02", {"from": 14.6, "to": 17.25, "root": true}],
-		"turn_left": ["cmu/69_17", {"from": 2.4, "to": 3.85, "root": true}],
-		"turn_right": ["cmu/69_18", {"from": 3.95, "to": 5.45, "root": true}],
-		"direct_on": ["own/direct_on", {"loop": true}],
+		"about_left": ["cmu/36_02", {"from": 9.7, "to": 12.4, "root": true, "made": "easy_about"}],
+		"about_right": ["cmu/36_02", {"from": 14.6, "to": 17.25, "root": true, "made": "easy_about"}],
+		"turn_left": ["cmu/69_17", {"from": 2.4, "to": 3.85, "root": true, "made": "easy_turn"}],
+		"turn_right": ["cmu/69_18", {"from": 3.95, "to": 5.45, "root": true, "made": "easy_turn"}],
+		"direct_on": ["own/direct_on", {"loop": true}], "direct_bare": ["own/direct_bare", {"loop": true}], "direct_off": ["own/direct_off"], "direct_off_low": ["own/direct_off_low"],
 		"handle_take": ["own/handle_take"], "handle_hold": ["own/handle_hold", {"loop": true}], "press_hatch": ["own/press_hatch"], "helmet_seat": ["own/helmet_seat"],
 		"knee_signal": ["own/knee_signal"], "rise_go": ["own/rise_go"], "rise_low": ["own/rise_low"], "rise_comms": ["own/rise_comms"],
 	},
@@ -688,7 +692,15 @@ func _bake(e: Array) -> Animation:
 			var back := Quaternion(Vector3.UP, -turned)
 			poses[j][-1] = back * base + Vector3(0.0, (poses[0][-1] as Vector3).y, 0.0)
 			poses[j][pel] = (over.inverse() * (tr.inverse() * back * tr) * over * (poses[j][pel] as Quaternion)).normalized()
+	# What a recording's man did not do, put on top of it (see "made").
+	var made_notes := {}
+	if opt.has("made"):
+		var moves = load("res://tools/bake_moves.gd").new(self)
+		moves.call(String(opt.made), poses, root)
+		made_notes = moves.notes
 	var a := _write(poses, opt.get("loop", false), gone.length() / maxf(poses.size() - 1, 1) * FPS if opt.get("go", false) else 0.0)
+	for note in made_notes:
+		a.set_meta(note, made_notes[note])
 	if not root.is_empty():
 		a.set_meta("root", root)
 	if opt.get("still", false):

@@ -436,6 +436,8 @@ class DoorSeat extends Node3D:
 		# thumb hooked round its edge. (v0.59.1. The palm used to be turned
 		# sideways onto the edge's end, which bent the wrist 56 degrees.
 		# Casper: "crooked in a weird way".)
+		# (His elbows are turned the way his arms bend: TrooperRig.hinged.)
+		rig.hinged = {"l": true, "r": true}
 		var up_edge := Vector3(-EDGE_LEAN, 1.0, 0.0).normalized()           # up the door's face
 		var palm := Vector3(1.0, EDGE_LEAN, 0.0).normalized()                # out through the door, from its inner face
 		var corner := Vector3(EDGE_X - EDGE_LEAN * (HOLD_Y - EDGE_Y), HOLD_Y, EDGE_Z)   # the edge's inner corner at his hand's height

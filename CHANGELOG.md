@@ -3,6 +3,29 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.157 (Dec 24): The hangar and shuttle scenes after Casper's notes
+Casper's notes on the clips of the three scenes: "he raises his arm up, his fingers outstretch to be flat and he brings it straight out", "literally just bend his elbow the other way", "as if theyre actually heaping themselves up", "move his head to look at the button and then he adjusts his body at the same time", "his head glitches for a second", "He doesnt actually touch his helmet", "the shuttle's drop down handles dont actually move", "has his blaster super stiffly pointed at the ground", "some of them scanning around the area as theyre moving".
+
+Gunship loading:
+- **Soi directs with a flat hand.** His arm goes up, his fingers straighten, it goes straight out at the gunship and comes back down to his side. His carbine rests on his right shoulder meanwhile, in his hand.
+- **The man sat in the door:** his elbow bends the right way round.
+- **Getting aboard:** nobody's arms snap to his sides. One man puts a hand on his thigh and pushes himself up, another swings his free arm up, and each turns round with loose arms, his head first. Every place has its own speed.
+
+Shuttle boarding:
+- **The officer** sends them in the way Soi does, both hands free.
+- **Up to the button:** his eyes are on it from the top of the ramp, his way in bends toward it and his body comes round as he walks. Before, he came in square, turned, then pressed.
+- **His head** no longer jumps just before the cut after the button.
+- **Seating his helmet:** his palms lie on its cheeks. They were 2 cm out.
+- **The handles hang and move.** Each of the twelve hangs from the rail on its strap. A held one goes with the fist round it, the free ones swing as she lifts.
+- **Heads:** three of the men look about as she comes off the deck (up at the hatch, down at the deck, across the bay), and nobody is quite still.
+
+Shuttle landing:
+- **The third man out** carries his carbine in one hand along his forearm, muzzle ahead and down, and that arm swings less than his free one. Before, it pointed straight at the deck whatever his hand did.
+- **Moving up the bay:** every man's eyes wander. One looks left and then right, one walks with his carbine up at his eye, one looks about and then brings it up. Bigger teams add a man who looks back over his shoulder and more with the carbine up.
+
+- Checked: pictures of every note from two or three sides; fists measured on the handle bars (under 1 mm off); the officer's boots through his turn; the boarding flow 22 of 22, the loading flow 21 of 21, the hold test 6 of 6.
+- For other code: `TrooperRig.hinged` (the arms whose elbow a reach turns the right way round), the option `"made"` in `tools/bake_free.gd` (a `bake_moves` function worked over a recording's poses), `CineHangar.directs()` returns a list of legs, `CineShuttle.Handles.hang()`, `CineShuttle._runs_with()` and `_prowls()`. A second `TrooperRig.nudge` on the same bone in one frame replaces the first.
+
 ## v0.156 (Dec 24): Clones plant their boots, and the big blasters sit right
 Casper's notes on the clips of the new blasters: "the walk he slides", "for a second it clips into his shoulder", "make him step out of cover whenever its used", "actually attach it to his body, the RPS needs to be brought around his body", "needs a split second of "aiming" before he fires", "that seems really snappy on not smooth at all".
 
