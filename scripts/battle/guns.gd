@@ -45,6 +45,13 @@ extends RefCounted
 ## there before the other lets go. A pat on it: `pats` how far his other hand is
 ## off it (seconds in the hold, metres), `tips` how that rocks it (degrees),
 ## `knock` when it lands.
+##
+## So that nothing stands stiff in his fists: `swing` how far a hold goes with
+## his stride (metres), `tip` how far the muzzle does (degrees), `sway` how far
+## with his breath, `loose` how softly it comes after his chest there (less =
+## later; else the gun's own `follow`), `nod` how far a pistol that is up tips
+## over his fist with that, `steady` how little it goes round with his shoulders
+## in that hold. "step" is the hold for a step or two at a run past an edge.
 
 const K := 1.8 / 1.42            # the files' own size to a clone's
 
@@ -152,7 +159,17 @@ const HOLDS := {
 	"twin": {
 		"rest": {"at": Vector3(-0.277, -0.412, 0.170), "way": Vector3(0.05, -0.66, 0.75)},
 		"walk": {"at": Vector3(-0.275, -0.40, 0.17), "way": Vector3(0.05, -0.60, 0.80), "swing": Vector3(0.02, 0.0, 0.07), "tip": 10.0},
-		"run": {"at": Vector3(-0.24, -0.275, 0.205), "way": Vector3(0.10, -0.12, 1.0), "swing": Vector3(0.05, 0.05, 0.13), "tip": 22.0},
+		# On the run both are up, side by side, a fist either side of his chin
+		# (Casper: "they usually hold them upright in parallel ... dont make them
+		# stiff": Rex and the ARCs in The Clone Wars). They come after his chest on
+		# a soft spring, nod over his fists as his boots land, and only half go
+		# round with his shoulders.
+		"run": {"at": Vector3(-0.245, 0.055, 0.238), "way": Vector3(0.0, 1.0, 0.0), "up": Vector3(0.0, 0.0, -1.0), "elbow": Vector3(-0.35, -0.92, -0.15), "turned": 0.0, "steady": 0.36, "follow": 0.3, "time": 0.42, "out": 0.42,
+			"swing": Vector3(0.012, 0.022, 0.040), "tip": -4.0, "loose": 17.0, "nod": 160.0, "sway": 2.0,
+			"left": {"at": Vector3(0.237, 0.02, 0.254), "way": Vector3(0.0, 1.0, 0.03), "up": Vector3(0.0, 0.03, -1.0), "elbow": Vector3(-0.35, -0.92, -0.15), "mine": true, "time": 0.42,
+				"swing": Vector3(0.012, 0.022, 0.040), "tip": -4.0, "loose": 17.0, "nod": 160.0, "sway": 2.0}},
+		# (A step or two at a run, out past an edge or back behind it.)
+		"step": {"at": Vector3(-0.24, -0.275, 0.205), "way": Vector3(0.10, -0.12, 1.0), "swing": Vector3(0.05, 0.05, 0.13), "tip": 22.0},
 		# (Down on his right knee: the left one is up, and that pistol over it.)
 		"low": {"at": Vector3(-0.21, -0.27, 0.27), "way": Vector3(0.06, -0.22, 1.0),
 			"left": {"at": Vector3(0.185, -0.155, 0.26), "way": Vector3(-0.10, 0.12, 1.0), "mine": true}},

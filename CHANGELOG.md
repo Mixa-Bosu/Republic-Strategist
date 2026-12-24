@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.168 (Dec 24): The ARC runs with both pistols up, like Rex
+Casper on the v0.167 clips: "All looks good, except the way he runs with dual DC-17s, reference photos from the clone wars and take inspiration there, they usually hold them upright in parallel, and remember if you do this dont make them stiff!"
+
+- **An ARC on the run** has both DC-17s upright, side by side, one either side of his helmet, his elbows down. The same on a sprint and off the gunship, from where he lands to where he stops.
+- **Not stiff:** his fists come a moment after his chest, the barrels nod as his boots land, and one hand sits a little higher than the other. His shoulders are square now and go with his legs. Before, he ran turned to his right, as if he had a rifle.
+- The pistols come up as he sets off and go down as he stops. From a run he goes straight into the kneel or the shot.
+- **Every clone's run is steadier:** some strides pulled his hips down 13 to 18 cm, and so did setting off round a corner. That's gone. The sprint is upright and even, and no boot slams down any more when he stops.
+- Checked: the ARC's run, sprint, turns, stops, shots and the jump off the gunship, frame by frame; the Z-6, DC-15A, RPS-6 and carbine men on the same legs; 81 gun checks, 254 perk checks, the boarding and the first mission from the hangar to the fight, every script loads.
+- For other code: a hold in `Guns.HOLDS` has three new words, `loose`, `nod` and `steady`, and a gun can have a "step" hold for a step or two at a run past an edge. A man with two pistols runs to `act/run` (`Fighter._runs`), not `run_forward`.
+
 ## v0.167 (Dec 24): The big blasters off the wall and into the run
 Casper's notes on the v0.156 clips: "Walking with the z6 it clips through his leg, same with firing it", "when he does that thing at the start where his lifts his rifle up it clips through his arm, what is he doing there too?", "Would be good if the clone looked back at what hes doing when switching", "his hands do a full 360 snapping every bone in that mans wrist", "just having them begin running instead of going to attention first".
 

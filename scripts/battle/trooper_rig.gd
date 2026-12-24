@@ -2678,6 +2678,8 @@ func gun_stance(what: String, w: float) -> String:
 	var s := Guns.stance_of(String(_player.current_animation) if _player.current_animation != "" else _drive)
 	if w > 0.02:
 		return "aim_low" if s == "low" and (Guns.HOLDS[what] as Dictionary).has("aim_low") else "aim"
+	if s == "run" and "run_" in (_player.current_animation if _player.current_animation != "" else _drive) and (Guns.HOLDS[what] as Dictionary).has("step"):
+		return "step"
 	return "low_r" if s == "low" and turned < 0.0 and (Guns.HOLDS[what] as Dictionary).has("low_r") else s
 
 
@@ -2703,6 +2705,9 @@ func gun_hands(what: String) -> Dictionary:
 		return {"l": 0.0, "r": 0.0 if gun in ["twin", "dc17"] else 1.0}
 	var c := String(_player.current_animation)
 	var busy: bool = c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride", "board", "shuttle", "title"] and not BOTH_HANDS.has(c)
+	# (A man with two pistols runs that way with both of them up in front of him.)
+	if c == "act/run" and Guns.LIST[what].get("two", false):
+		return {"l": 0.0 if hand_busy("l") else 1.0, "r": 0.0 if hand_busy("r") else 1.0}
 	if busy and slung <= 0.4 and Guns.LIST[what].get("strapped", false):
 		# (A Z-6 can't hang from one fist: he keeps hold of it through whatever
 		# his arms aren't needed for, and through a wave with his right hand.)

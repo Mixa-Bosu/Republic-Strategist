@@ -18,6 +18,7 @@ const DOWN := 0.026              # metres off its lowest a heel or a toe still c
 const UP := 0.045                # ... and once it's down, how high it has to go to count as lifted
 const FAR := 0.42                # as far as a boot may be left behind by a clip that runs
 const HURRY := 0.2               # ... and as far as it waits there for the clip to lift it
+const STRETCH := 0.035           # ... and as far as his hips come down for it as he runs on
 const WRENCH := 1.05             # ... and as far round (radians)
 const STEP_FAR := 0.085          # standing, he steps when a boot is further off than this
 const STEP_ROUND := 0.42         # ... or this far round
@@ -35,9 +36,11 @@ var _leg := {}                   # "l"/"r" -> One
 var _root := Vector3.INF
 var _going := 0.0                # how fast he moves over the ground, and which way he is to go
 var _way := Vector3.ZERO
+var _went := false               # his clip walked or ran a frame ago
 var _comes := false              # his clip walked or ran him here, and he hasn't stood still since
 var _home := {}                  # "l"/"r" -> where that boot would stand with him where he is just now
 var _sunk := 0.0                 # how far his hips are let down for a boot that is far off
+var _sunk_v := 0.0
 var brace := 0.0                 ## how far he bends his knees for what he is about to fire (metres)
 var shove := Vector3.ZERO        ## how far what he fires pushes him off his middle, his boots staying where they are (metres, in the world)
 static var _stands := {}         # clip -> {"l"/"r": where that foot is in it (the rig's space)}
@@ -61,6 +64,7 @@ class One:
 	var turn_v := 0.0
 	var lift := 0.0
 	var low := 0.0               # how high the clip has it
+	var short := 0.0             # how far his hips have to come down for that leg to reach it (metres)
 	var clip := Vector3.ZERO     # where the clip has the ankle, the toe, and which way it points (world)
 	var clip_toe := Vector3.ZERO
 	var clip_yaw := 0.0
@@ -159,6 +163,10 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 	on = move_toward(on, 1.0 if mine else 0.0, dt * 7.0)
 	var world := sk.global_transform
 	var k := here.basis.get_scale().y
+	if _went and not goes:             # (he stops: a boot on its way after his clip sets out afresh, for where he'll stand)
+		for s in _leg:
+			(_leg[s] as One).step = -1.0
+	_went = goes
 	_comes = goes or (_comes and (_going > 0.25 or _leg.l.step >= 0.0 or _leg.r.step >= 0.0))
 	var ends := {}
 	if not goes and mine:
@@ -214,7 +222,7 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 			it.off = (it.off - gone).limit_length((FAR if goes else 0.95) * k)
 			it.turn = clampf(it.turn - angle_difference(it.clip_yaw, yaw), -WRENCH, WRENCH)
 			it.lift = lerpf(it.lift, -it.low if it.held else maxf(0.0, -it.low), 1.0 - exp(-24.0 * dt))
-			if goes and (it.off.length() > HURRY * k or absf(it.turn) > 0.7) and _other(s).step < 0.0:
+			if goes and (it.short > STRETCH or (it.off.length() > HURRY * k or absf(it.turn) > 0.7) and _other(s).step < 0.0):
 				# (left behind: his clip would let it drag)
 				_lift_off(it, {}, s, k)
 		else:
@@ -236,7 +244,7 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 		it.at = at
 	if not goes and mine:
 		_shuffle(ends, k, goal != null)
-	_put(sk, world, dt)
+	_put(sk, world, dt, goes or _comes)
 
 
 ## Where his next step is for: his goal, or as far towards it as one goes.
@@ -368,8 +376,11 @@ func _stepping(it: One, dt: float, clip: Vector3, yaw: float, ground: float, k: 
 		it.held = end != null and it.low > DOWN * k
 
 
-## The boots where they belong, the knees and hips after them.
-func _put(sk: Skeleton3D, world: Transform3D, dt: float) -> void:
+## The boots where they belong, the knees and hips after them. `goes`: he walks
+## or runs, or is just coming to a stop, so one that is off the ground has let
+## go of it: his hips don't come down for that. (Setting off round a corner he
+## ducked for a leg that was only trailing behind him.)
+func _put(sk: Skeleton3D, world: Transform3D, dt: float, goes: bool) -> void:
 	var w := TrooperRig.ease(on)
 	var inv := world.affine_inverse()
 	var axis := (inv.basis * Vector3.UP).normalized()
@@ -388,10 +399,19 @@ func _put(sk: Skeleton3D, world: Transform3D, dt: float) -> void:
 		var reach := (it.a + it.b) * 0.992
 		var level := (at - hip) - axis * (at - hip).dot(axis)
 		var drop := (hip - at).dot(axis)
-		if want[s][2]:
-			short = maxf(short, drop - sqrt(maxf(0.0, reach * reach - level.length_squared())))
+		var much := 1.0 if it.down or not goes else smoothstep(0.45, 1.0, it.step)      # (more and more of it as it comes down)
+		it.short = 0.0
+		if want[s][2] and much > 0.0:
+			it.short = (drop - sqrt(maxf(0.0, reach * reach - level.length_squared()))) / size * much
+			short = maxf(short, it.short * size)
 	short = maxf(short, brace * w * size)
-	_sunk = lerpf(_sunk, clampf(short, 0.0, 0.2 * size), 1.0 - exp(-(22.0 if short > _sunk else 10.0) * dt))
+	# (a spring that never swings past: neither his way down nor up again sets off with a jerk)
+	var to := clampf(short, 0.0, 0.2 * size)
+	var n := maxi(1, ceili(dt / 0.009))
+	for i in n:
+		var o := 34.0 if to > _sunk else 17.0
+		_sunk_v += ((to - _sunk) * o * o - _sunk_v * 2.0 * o) * dt / n
+		_sunk = maxf(0.0, _sunk + _sunk_v * dt / n)
 	var push := inv.basis * shove * w
 	var moved := _sunk > 0.001 * size or push.length() > 0.001 * size
 	if moved:

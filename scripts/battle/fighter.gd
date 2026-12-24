@@ -244,7 +244,7 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	if strolls:
 		top = STROLL
 	var job := {"do": "run", "curve": curve, "len": length, "top": top, "s": 0.0, "stance": st, "going_on": going_on,
-		"clip": _bare("hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if strolls or b2 and not ball else ("sprint_forward" if dash and clone and pace > 0.95 else "run_forward")))),
+		"clip": _bare("hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if strolls or b2 and not ball else ("sprint_forward" if dash and clone and pace > 0.95 else _runs())))),
 		"wall": clone and st.kind == HIGH and length > 1.6, "ball": ball, "curl": 0.0}
 	if clone and _made().get("across", false) and stance.kind == LOW and Guns.stance_of(_clip) == "low":
 		job.curl = _gets_up() * 0.8    # (up with it first, and then he goes)
@@ -1465,6 +1465,12 @@ func _step_clip(go: Vector3, pace: float) -> String:
 	var low: bool = clone and stance.kind == LOW and target.is_empty() and not _made().has("reach")
 	var first := ("walk_crouching_" if low else ("run_" if pace > 1.5 and not rig is DroidekaRig else "walk_")) + way
 	return _bare(first if rig.has_clip(first) else "walk_forward")
+
+
+## How he runs: with a rifle, turned to his right for it; with a pistol in each
+## hand his shoulders are square, and they go with his legs as if he had none.
+func _runs() -> String:
+	return "act/run" if clone and _made().get("two", false) and (rig as TrooperRig).has_clip("act/run") else "run_forward"
 
 
 ## The same clip for a man with empty hands.

@@ -520,7 +520,9 @@ func _plan(m: Dictionary, slot: int, first: float, wait: float, edge: float, fre
 	var held: String = CARRY[slot]
 	if held == "trail":
 		# (Nobody trails anything longer or heavier than a carbine.)
-		held = {"dc15a": "port", "z6": "up", "twin": "up"}.get((e.rig as TrooperRig).gun, held)
+		held = {"dc15a": "port", "z6": "up"}.get((e.rig as TrooperRig).gun, held)
+	elif held == "up" and (e.rig as TrooperRig).gun == "twin":
+		held = "trail"               # (no rifle to turn his shoulders for: see Fighter._runs)
 	var run_clip := deck_clip
 	var pace := RUN_SPEED
 	if not plain and style != "leap" and run_clip == "run_forward" and (e.rig as TrooperRig).has_clip(String(CARRIES[held].clip)):
@@ -1537,12 +1539,13 @@ func _bears(m: Dictionary, rig: TrooperRig, ab: String, grab: float, t: float) -
 		# his knees as he got up and as he landed.)
 		var strap: bool = ab in ["low", "high"]
 		var up_from := float(m.t_move) if strap else float(m.t_out) - (1.1 if ab == "kneel" else 0.6)
+		var runs := "run" if t > float(m.t_land) and t < float(m.t_land) + float(m.t_stop) - 0.12 else ""
 		if m.style in ["post", "vault"]:
-			rig.carry = "away" if t < float(m.t_land) + 0.05 else ""
+			rig.carry = "away" if t < float(m.t_land) + 0.05 else runs
 		elif strap and t < up_from:
 			rig.carry = "away"
 		else:
-			rig.carry = "wall" if t > up_from and t < float(m.t_land) + 0.25 else ""
+			rig.carry = "wall" if t > up_from and t < float(m.t_land) + 0.25 else runs
 	elif ab in ["low", "high"] and grab > 0.75:
 		rig.carry = "stand"
 	else:

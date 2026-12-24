@@ -20,6 +20,7 @@ const SWITCH := 0.32
 const FORE_SHARE := 0.72
 const OVER := 0.27               # metres he can heave a gun up from his hip
 const MOST_LAG := 0.07           # metres it may trail behind his chest
+const NODS_AT := 13.0            # a pistol that stands up in his fist: how fast his wrist lets it nod and brings it back (radians a second)
 const NODS := 2.2                # how fast a gun with that much weight nods with his back (radians a second)
 const SPIN := TAU * 4.3          # how fast a Z-6's barrels go (any faster and they'd seem to go backwards)
 
@@ -65,6 +66,7 @@ var _shows_for := 0.0
 var _time := randf() * 20.0
 var _fresh := true
 var _yaw := 0.0                  # the way his chest has faced lately: a heavy gun doesn't swing with his shoulders (`steady` in Guns.LIST)
+var _still := 0.0                # ... and how little one does in the hold he is in (`steady` there)
 var _drags := 0.0                # ... and the way that gun has got round with him so far
 var _tilts := Quaternion.IDENTITY      # ... and how far it has nodded with him: his back is up from a crouch before that much is
 var _square := 0.0               # ... and the way his clip alone has it (`turned` in a hold)
@@ -95,6 +97,9 @@ class Held:
 	var off := Vector3.ZERO      # how far it trails behind that (rig space)
 	var off_v := Vector3.ZERO
 	var last := Vector3.INF
+	var eases := 0.0             # how firmly it goes with his chest in this hold (`loose` there, else its `follow`)
+	var nod := Vector2.ZERO      # how far its muzzle nods over his fist with that: ahead, and to his left (degrees), and how fast that goes
+	var nod_v := Vector2.ZERO
 	var kick := 0.0              # a shot: back and up, a spring
 	var kick_v := 0.0
 	var swing := Vector4.ZERO    # how it goes with his stride now (metres, and w = degrees of tipping)
@@ -442,7 +447,8 @@ func step(sk: Skeleton3D, dt: float, w: float, aim: Vector3) -> void:
 		_was_in = stance
 	elif _in > 1.2 or w > 0.02:
 		_slowly = 0.0
-	var f := _frame(_follow, float(Guns.LIST[what].get("steady", 0.0)) * (1.0 - w))
+	_still = lerpf(_still, float(h.get("steady", 0.0)), 1.0 if _fresh else 1.0 - exp(-8.0 * dt))
+	var f := _frame(_follow, maxf(_still, float(Guns.LIST[what].get("steady", 0.0))) * (1.0 - w))
 	if Guns.LIST[what].has("steady"):       # (nor as fast as they do, when he lands and is off in one go)
 		var so := atan2(f.basis.z.x, f.basis.z.z)
 		_drags = so if _fresh or led else rotate_toward(_drags, so, dt * (4.0 if clear == 0.0 else 15.0))
@@ -600,14 +606,16 @@ func _carry(g: Held, h: Dictionary, f: Transform3D, dt: float, w: float, aim: Ve
 		lies = Quaternion(Vector3.RIGHT, -deg_to_rad(g.swing.w) * k) * lies
 	if made.get("small", false):        # (it needs room to go round in: clear of his legs and his holster)
 		g.room = move_toward(g.room, 1.0 if g.to_spin > 0.0 and g.spun < 0.9 and g.stow <= 0.0 else 0.0, dt / 0.28)
-		var clear_of: Vector3 = (TWIRLS_UP if stance in ["reload", "wall"] else TWIRLS) * rig.size()
+		var clear_of: Vector3 = (TWIRLS_UP if stance in ["reload", "wall", "run"] else TWIRLS) * rig.size()
 		if g.side == "r":
 			clear_of.x = -clear_of.x
 		at = at.lerp(clear_of, TrooperRig.ease(g.room) * (1.0 - w))
 		lies = lies.slerp(Quaternion(Vector3.UP, PI) * Quaternion(Vector3.RIGHT, deg_to_rad(-12.0)), TrooperRig.ease(g.room) * (1.0 - w))
 	# What it weighs: it comes after his chest, and swings a touch past it.
 	var place := f * at
-	var ow: float = made.get("follow", 26.0)
+	var ow: float = h.get("loose", made.get("follow", 26.0))
+	g.eases = ow if _fresh or g.eases == 0.0 else lerpf(g.eases, ow, 1.0 - exp(-7.0 * dt))
+	ow = g.eases
 	if g.last != Vector3.INF and place.distance_to(g.last) < 0.4:
 		g.off -= place - g.last
 	g.last = place
@@ -617,6 +625,19 @@ func _carry(g: Held, h: Dictionary, f: Transform3D, dt: float, w: float, aim: Ve
 		g.kick_v += (-g.kick * float(made.get("kick_k", 330.0)) - g.kick_v * float(made.get("kick_damp", 24.0))) * d
 		g.kick += g.kick_v * d
 	var off := g.off / (1.0 + g.off.length() / (MOST_LAG * 2.0))
+	# One that stands up in his fist nods over it: ahead as he comes down on a
+	# boot, back as he goes, and to the side his shoulders come from.
+	var nods: float = h.get("nod", 0.0)
+	if nods > 0.0 or g.nod.length_squared() > 0.0001:
+		var o_in := (f.basis.inverse() * off) / rig.size()
+		var to := Vector2(o_in.z * 1.2 - o_in.y, o_in.x) * nods * (1.0 - w)
+		for i in n:
+			g.nod_v += ((to - g.nod) * NODS_AT * NODS_AT - g.nod_v * 2.0 * 0.45 * NODS_AT) * d
+			g.nod += g.nod_v * d
+		if _fresh:
+			g.nod = Vector2.ZERO
+			g.nod_v = Vector2.ZERO
+		lies = Quaternion(Vector3.RIGHT, deg_to_rad(g.nod.x)) * Quaternion(Vector3.BACK, deg_to_rad(-g.nod.y)) * lies
 	var b := f.basis.orthonormalized() * Basis(lies)
 	if w > 0.001:
 		var up := Vector3.UP - aim * aim.y
