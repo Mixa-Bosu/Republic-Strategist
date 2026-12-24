@@ -841,8 +841,8 @@ func _directs_at(t: float, armed: bool, guns: Array) -> Dictionary:
 	# Down: his arm swings down from his shoulder, and gives at the elbow.
 	var by_down := sh + d * 0.47 + Vector3(0.0, -0.4, 0.0)
 	to = to.lerp(by_down, fall).lerp(by_down.lerp(low, fall), fall)
-	var a_up := (Vector3(0.0, 0.96, 0.0) + d * 0.26).normalized()
-	var a_out := (d + Vector3(0.0, -0.04, 0.0)).normalized()
+	var a_up := (Vector3(0.0, 0.985, 0.0) + d * 0.12 + thumb_up * 0.06).normalized()
+	var a_out := (d + Vector3(0.0, 0.05, 0.0)).normalized()
 	var a_low := (Vector3(0.0, -0.9, 0.0) + d * 0.35).normalized()
 	var along := a_low.slerp(a_up, smoothstep(0.15, 0.95, rise)).slerp(a_out, clampf(g, 0.0, 1.0)).slerp(a_low, smoothstep(0.2, 1.0, fall))
 	# (the edge of his hand to her door all the way: his thumb is uppermost
@@ -855,6 +855,22 @@ func _directs_at(t: float, armed: bool, guns: Array) -> Dictionary:
 	# His fingers: flat by the time it is up, and easy again on its way down.
 	var flat := on([[T[0] + 0.15, 0.0], [T[1] - 0.05, 1.0], [T[4] + 0.1, 1.0], [T[5] - 0.25, 0.0]], t)
 	hand(p, "L_", to, along, palm, elbow, curls(EASY, KNIFE, flat), u)
+	# His hand goes with his forearm, the way a flat hand does: up beside his
+	# helmet his fingers are straight up, and they come over to her door only
+	# as his arm goes out to it, in one line with it when it is out. (Casper,
+	# Dec 24: "hand seems to be always pointed at the direction instead of
+	# initially pointed up and then moving sideways as he extends his arm ...
+	# his hand is just ever so slightly pointing too much down and its
+	# slightly clipping through his armour": it was turned to the door on its
+	# own, ahead of his arm, and a touch below the line of it once out.)
+	var with_arm := smoothstep(0.55, 1.0, rise) * (1.0 - smoothstep(0.1, 0.7, fall))
+	if with_arm > 0.0:
+		for i in 3:
+			var arm := (spot_of(p, "L_Hand") - spot_of(p, "L_Forearm")).normalized()
+			# (a touch more upright than his forearm until it is out: his
+			# fingers are the last of him to come over)
+			var his := arm.slerp(Vector3.UP, 0.22 * (1.0 - clampf(g, 0.0, 1.0)) * (1.0 - fall)).normalized()
+			hand(p, "L_", to, along.slerp(his, with_arm).normalized(), palm, elbow, curls(EASY, KNIFE, flat), u)
 	return p
 
 
@@ -864,7 +880,11 @@ func _directs_at(t: float, armed: bool, guns: Array) -> Dictionary:
 ## less bent (it rests there, he does not aim it).
 func _grip_raked(p: Dictionary, x: Transform3D, over: float) -> void:
 	var fingers := Vector3(0.0, -lerpf(0.3, 0.56, over), -lerpf(0.954, 0.83, over)).normalized()
-	var elbow := Vector3(-0.3, -0.4, -0.85).lerp(Vector3(-0.3, -0.6, 0.75), over)
+	# (Over his shoulder his elbow is down and a little out to his side, not
+	# forward under his hand: the butt of it comes down before his chest
+	# there, and his forearm was in it.
+	# Casper, Dec 24: "Sois forearm at the end clips into the butt of his rifle".)
+	var elbow := Vector3(-0.3, -0.4, -0.85).lerp(Vector3(-0.62, -0.75, 0.22), over)
 	hand(p, "R_", x.origin, x.basis * fingers, -x.basis.x, elbow, ON_GRIP)
 
 
@@ -904,6 +924,140 @@ func _direct_off(from: float) -> Array:
 		out.append(p)
 	notes["gun"] = guns
 	return out
+
+
+## --- Off at a run -----------------------------------------------------------------
+
+## Their leader goes himself. (Casper, Dec 24, of the run he had, a clip slid
+## along a line from a stand: "he runs like a little bitch ... it feels like
+## hes not using any of the animations we had, plus he pulls his gun down
+## really slowly before he begins moving ... as he starts running he puts
+## his gun down. Also at the beginning of his run his legs clip", "his
+## blaster seems to be attached to something and is in a fixed position
+## rather than moving with him".) His legs and hips are a man's who breaks
+## from a stand into a run (CMU 104_54: "run_off" in tools/bake_free.gd): his
+## weight goes forward, his left boot steps out, and two strides on he is at
+## three metres a second. On top of that, here:
+##   - he turns as he goes. The recording runs straight; he stands half
+##     turned away from her door. His first step opens him to it (RUN_PIVOT,
+##     while his right boot is the one on the deck) and he comes on round as
+##     he gets up to his pace (RUN_ARC): the way he goes (the note "root") is
+##     bent, and his boots stay where they tread ("stands": when each is
+##     down, [from, to] seconds, so that whoever plays it can hold them);
+##   - his head goes first, his eyes where he is going before his hips are;
+##   - his rifle comes down off his shoulder as he pushes off, over forward
+##     and into both his hands low across him, where he runs with it ("gun").
+##     His left hand comes in under its barrel from wherever it was: held out
+##     at her door (run_off) or down at his side (run_off_low).
+## It goes on from direct_on at any moment of its "held" (run_off) or "rest"
+## (run_off_low), and ends as board/leap_2 begins, his left boot coming down.
+const RUN_PIVOT := [40.0, 0.1, 0.56]
+const RUN_ARC := 41.0
+const LEAP_ON := "board/leap_2"
+
+
+func run_off(poses: Array, root: PackedFloat32Array) -> void:
+	_runs_off(poses, root, float(GO_T[4]))
+
+
+func run_off_low(poses: Array, root: PackedFloat32Array) -> void:
+	_runs_off(poses, root, GO_LOOP)
+
+
+func _runs_off(poses: Array, root: PackedFloat32Array, from: float) -> void:
+	var n := poses.size()
+	var long := (n - 1) / FPS
+	# ---- when each boot stands, as the recording went (before it is bent)
+	var stands := {}
+	for s in ["L_", "R_"]:
+		var places := []
+		for j in n:
+			var toe: Vector3 = spot_of(poses[j], s + "Toe0")
+			var a := root[j * 4 + 2]
+			places.append(Vector3(toe.x * cos(a) + toe.z * sin(a) + root[j * 4], toe.y + root[j * 4 + 3], toe.z * cos(a) - toe.x * sin(a) + root[j * 4 + 1]))
+		var low := 1.0e9
+		for v in places:
+			low = minf(low, (v as Vector3).y)
+		var spans := []
+		var since := -1
+		for j in n:
+			var v: Vector3 = places[j]
+			var speed := ((places[mini(j + 1, n - 1)] as Vector3) - (places[maxi(j - 1, 0)] as Vector3)).length() * FPS / float(mini(j + 1, n - 1) - maxi(j - 1, 0))
+			var down := v.y < low + 0.05 and speed < 0.7
+			if down and since < 0:
+				since = j
+			if since >= 0 and (not down or j == n - 1):
+				var till := (j if down else j - 1) / FPS
+				# (one stance, if it was let go of for a frame or two in the middle)
+				if not spans.is_empty() and since / FPS - float(spans[-1][1]) < 0.14:
+					spans[-1][1] = till
+				else:
+					spans.append([since / FPS, till])
+				since = -1
+		stands[s.left(1).to_lower()] = spans
+	notes["stands"] = stands
+	# ---- the way he goes, bent round to her door
+	var turns := PackedFloat32Array()
+	for j in n:
+		var t := j / FPS
+		turns.append(deg_to_rad(float(RUN_PIVOT[0]) * on([[RUN_PIVOT[1], 0.0], [RUN_PIVOT[2], 1.0]], t) + RUN_ARC * on([[float(RUN_PIVOT[2]) - 0.06, 0.0], [long, 1.0]], t)))
+	var went := [Vector2(root[0], root[1])]
+	for j in range(1, n):
+		var step := Vector2(root[j * 4] - root[j * 4 - 4], root[j * 4 + 1] - root[j * 4 - 3])
+		var a := 0.5 * (turns[j] + turns[j - 1])
+		went.append((went[j - 1] as Vector2) + Vector2(step.x * cos(a) + step.y * sin(a), step.y * cos(a) - step.x * sin(a)))
+	for j in n:
+		root[j * 4] = (went[j] as Vector2).x
+		root[j * 4 + 1] = (went[j] as Vector2).y
+		root[j * 4 + 2] += turns[j]
+	notes["pace"] = snappedf(((went[n - 1] as Vector2) - (went[n - 6] as Vector2)).length() / (5.0 / FPS), 0.01)
+	# ---- himself
+	var leap := pose_of(LEAP_ON, 0.0)
+	var guns := []
+	for j in n:
+		var t := j / FPS
+		var p: Dictionary = poses[j]
+		var none := []
+		var as_was := []
+		var q := _directs_at(from + t, false, none)         # as he stood, his left hand going on as it was
+		var armed := _directs_at(from + t, true, as_was)     # ... and with his rifle on his shoulder
+		# His back: from how he stood into the lean of the run he is getting
+		# into, no further (the recording's man had empty hands and threw
+		# himself at it).
+		var back := q.duplicate()
+		stood(back, leap, on([[0.12, 0.0], [0.8, 1.0]], t))
+		stood(p, back, 0.85)
+		# (where he will be heading four tenths of a second on)
+		var lead := clampf(rad_to_deg(turns[mini(j + 12, n - 1)] - turns[j]), 0.0, 42.0) * smoothstep(0.0, 0.18, t)
+		look(p, -4.0 * smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.5, 0.9, t)), 0.85 * lead)
+		# (and he leans into the bend as he comes round it at a run)
+		var leans := 9.0 * on([[float(RUN_PIVOT[2]) - 0.1, 0.0], [long - 0.22, 1.0], [long, 0.75]], t)
+		turn(p, "Pelvis", 0.0, 0.0, 0.5 * leans)
+		bend(p, 0.0, 0.22 * lead, 0.5 * leans)
+		# ---- his rifle: up off his shoulder, over forward, down across him
+		arms_from(p, q)
+		var k := on([[0.03, 0.0], [0.62, 1.0]], t)
+		var a := carried(p, lies(ON_SHOULDER), STAND)
+		var by := carried(p, Transform3D(Basis.looking_at(Vector3(0.12, 0.95, 0.28), Vector3(0.0, 0.3, -0.954)), Vector3(-0.23, 1.27, 0.36)), STAND)
+		var c := carried(p, lies(AT_A_RUN), SPRINT)
+		var x := round_by(a, by, c, k)
+		var over := 1.0 - smoothstep(0.0, 0.55, k)
+		var fingers := Vector3(0.0, -lerpf(0.3, 0.56, over), -lerpf(0.954, 0.83, over)).normalized()
+		hand(p, "R_", x.origin, x.basis * fingers, -x.basis.x, CARRY_ELBOW.lerp(Vector3(-0.62, -0.75, 0.22), over), ON_GRIP)
+		# ---- his left hand in under its barrel as it comes down to him
+		fore_end(p, x, on([[0.16, 0.0], [0.6, 1.0]], t))
+		# ---- out into the leap
+		var home := smoothstep(long - 0.2, long, t)
+		_arms_home(p, leap, home)
+		stood(p, leap, home)
+		# ---- in from how he stood
+		var into := smoothstep(0.0, 0.25, t)
+		mixed(p, _moved(armed, p), 1.0 - into)
+		guns.append((as_was[0] as Transform3D).interpolate_with(x, into))
+	notes["gun"] = guns
+	notes["free"] = long - 0.32
+	notes["from"] = from
+	print("  run_off from %.2f: %.2f s, ends %.2f m to his left, %.2f m ahead, turned %.0f, at %.2f m/s; stands %s" % [from, long, root[n * 4 - 4], root[n * 4 - 3], rad_to_deg(root[n * 4 - 2]), float(notes.pace), str(stands)])
 
 
 ## --- His helmet ---------------------------------------------------------------
@@ -2080,6 +2234,18 @@ func knee_signal() -> Array:
 		var palm := Vector3(-0.2, 1.0, 0.0).normalized().slerp(Vector3(-1.0, 0.0, 0.1).normalized(), smoothstep(0.0, 0.7, u))
 		var elbow := Vector3(0.8, -0.8, -0.1).lerp(Vector3(0.8, -0.55, 0.2), u).lerp(Vector3(0.55, -0.83, 0.0), go)
 		hand(p, "L_", to, along, palm, elbow, curls(ON_FORE, KNIFE, smoothstep(0.15, 0.6, u)), smoothstep(0.0, 0.2, u))
+		# His hand goes with his forearm, as their leader's does by the gunship
+		# (_directs_at; Casper, Dec 24, of this one: "same with the hand signal
+		# and sois notes"): straight up beside his helmet, over only as his
+		# forearm comes over, and in one line with it once it is out. It was
+		# level out there with his forearm twenty degrees up: bent down at the
+		# wrist.
+		var with_arm := smoothstep(0.55, 1.0, u)
+		if with_arm > 0.0:
+			for i in 3:
+				var arm := (spot_of(p, "L_Hand") - spot_of(p, "L_Forearm")).normalized()
+				var his := arm.slerp(Vector3.UP, 0.22 * (1.0 - clampf(g, 0.0, 1.0))).normalized()
+				hand(p, "L_", to, along.slerp(his, with_arm).normalized(), palm, elbow, curls(ON_FORE, KNIFE, smoothstep(0.15, 0.6, u)), smoothstep(0.0, 0.2, u))
 		out.append(p)
 	return out
 

@@ -1783,7 +1783,8 @@ static func transit(opts := {}) -> CineShot:
 	var motes := []
 	for i in DUST:
 		motes.append([Vector3(rng.randf_range(-0.5, 0.5) * DUST_BOX.x + 8.0, rng.randf_range(-0.5, 0.5) * DUST_BOX.y, rng.randf() * DUST_BOX.z), rng.randf_range(0.7, 1.5), rng.randf_range(1.6, 4.5)])
-	s.sounds = [[0.5, "servo_turn", -14.0], [2.6, "boom_far", -20.0]]
+	# (Casper, Dec 24: "I think the sound effects of the wings folding down in flight could be a little louder": -14 before.)
+	s.sounds = [[0.5, "servo_turn", -9.0], [2.6, "boom_far", -20.0]]
 	s.beds = [[0.0, -1.0, "shuttle_in", 0.0, 0.8]]
 	s.step(func(t: float, _dt: float):
 		if crew.seat == null:
@@ -1865,6 +1866,14 @@ const L_SIGNAL := 2.92         ## the signal, until his hand is back on his carb
 const L_UP := 0.55             ## into his getting up, we cut to him close
 const L_WORD := 2.7            ## ... for this long: his fingers on his comlink as he walks
 const L_ON := 2.3              ## and from beside her, after them all: she stays where she is
+## His word is to her pilot, and she shuts up behind them (Casper, Dec 24:
+## "when he uses the commlink, the door of the shuttle in the background folds
+## up, as if he told the pilot to close the door"). Her hatch starts up this
+## long after his fingers are on his comlink, and is up in this: just before
+## we leave him, so that it is all seen over his shoulder, and what we see
+## next is her standing shut with her lamps on.
+const L_SHUT_AFTER := 0.35
+const L_SHUTS := 1.5
 ## Where they go down on a knee: an arc before her ramp (degrees off her
 ## nose, metres from the ramp's foot). Its middle is their leader's.
 ## Where each goes down: degrees off her nose from the foot of her ramp, and
@@ -2349,10 +2358,12 @@ static func land(opts := {}) -> CineShot:
 	var crew := {"seat": null}
 	var down := Transform3D(Basis(Vector3.UP, PI), LAND_AT)
 	# ---- what is heard
-	# (She stays: no hatch coming up, no engines winding up again.)
+	# (She stays: no engines winding up again. Her hatch comes up behind their
+	# leader as he calls it in: heard from where he is, a way down the bay.)
 	s.sounds = [[0.0, "shuttle_land", 0.0], [L_DOWN - 0.05, "ramp_thud", 3.0], [float(cut.pilot) + 0.85, "switches", 2.0],
 		[float(cut.open) - 0.25, "ramp_move", 0.0], [float(cut.open) + L_HATCH - 0.05, "ramp_thud", 0.0]]
 	s.beds = [[0.0, -1.0, "room_hangar", -5.0, 0.8], [0.0, -1.0, "fire_loop", -10.0, 0.8]]
+	var t_shut := 1.0e9
 	for m in sc.men:
 		for k in 6:
 			s.sounds.append([float(m.from) + 1.0 + 0.2 * float(k), "step_deck", 3.0 - float(k)])
@@ -2364,6 +2375,9 @@ static func land(opts := {}) -> CineShot:
 		s.sounds.append([float(sc.boss.t_up) + float(CineMoves.note(RISE, "press")) - 0.05, "radio_open", -9.0])
 		for k in 5:
 			s.sounds.append([float(sc.boss.t_up) + 1.05 + 0.6 * float(k), "step_deck", -6.0])
+		t_shut = float(sc.boss.t_up) + float(CineMoves.note(RISE, "press")) + L_SHUT_AFTER
+		s.sounds.append([t_shut - 0.2, "ramp_move", -8.0])
+		s.sounds.append([t_shut + L_SHUTS - 0.05, "ramp_thud", -9.0])
 	s.cam.near = 0.05
 	s.step(func(t: float, _dt: float):
 		sc.t = t
@@ -2399,7 +2413,7 @@ static func land(opts := {}) -> CineShot:
 		var power := 1.15 - 0.55 * E(t, 1.0, 3.2) - 0.48 * E(t, L_DOWN, L_DOWN + 1.6)
 		ship.transform = at
 		_engines(engines, power)
-		var open := E(t, float(cut.open), float(cut.open) + L_HATCH)
+		var open := E(t, float(cut.open), float(cut.open) + L_HATCH) * (1.0 - E(t, t_shut, t_shut + L_SHUTS))
 		AttackShuttle.hatch(ship, open)
 		spill.light_energy = 5.0 * open
 		for b in beams:
@@ -2480,7 +2494,8 @@ static func land(opts := {}) -> CineShot:
 			s.look(B * Vector3(lerpf(-1.3, -1.12, u), lerpf(0.62, 0.7, u), lerpf(2.0, 1.86, u)), B * Vector3(0.3, 0.84, 0.0), -1.0)
 		elif t < float(cut.on):
 			# Close on him as he comes up onto his feet and walks: two
-			# fingers to the side of his helmet.
+			# fingers to the side of his helmet, and over his shoulder her
+			# hatch comes up at his word.
 			var B: Transform3D = sc.boss.rig.global_transform
 			var H: Vector3 = sc.boss.rig.bone_pos("head")
 			var u := (t - float(cut.word)) / L_WORD
@@ -2493,7 +2508,7 @@ static func land(opts := {}) -> CineShot:
 		else:
 			# From the far corner of the bay, low: they come on down it in a
 			# loose line, their leader after them, and behind them all she
-			# stands where she set them down, her hatch open and her lamps
+			# stands where she set them down, shut up again and her lamps
 			# on. She is there to take them home. (Head on from the far wall,
 			# a spread line of four went out of both sides of the frame.)
 			var u := (t - float(cut.on)) / L_ON

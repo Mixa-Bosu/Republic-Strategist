@@ -185,6 +185,11 @@ const PLANS := {
 	7: {"in": "leap", "lane": 0.84, "yaw": -76.0, "turn": "board/about_left"},
 	4: {"in": "step_up", "lane": 0.74, "turn": "board/turn_right", "via": Vector2(0.2, 0.86), "head": 20.0, "rate": 1.7},
 	1: {"in": "step_up_2", "lane": 0.62, "turn": "board/about_left", "walk": false, "rate": 1.45},
+	# (their leader, last of all and from where he stood by her side: in on
+	# the slant through the fore end of her door, clear of the man by it, and
+	# round to his left to face them. `reach`: how much of the leap's ground,
+	# where not as much as the way is given. See _boss_plan.)
+	0: {"in": "leap_2", "lane": 0.4, "yaw": -128.0, "turn": "board/turn_left", "walk": false, "reach": 0.62},
 }
 ## Seconds between one man's going up into her and the next's (no two gaps
 ## alike: each is this much more or less), and the first man's.
@@ -223,6 +228,7 @@ const GRAB_AFTER := 0.25
 const GRAB_HUNG := Vector3(0.1, -0.56, 0.06)
 const GRAB_VIA := Vector3(0.06, -0.2, 0.4)
 const GRAB_IN := 0.3
+const GRAB_FINGERS := [Vector3(0.0, -0.75, 0.66), Vector3(0.0, 0.25, 0.97)]
 ## Where we watch from, and what we look at (her own space): off her beam,
 ## chest high, her door a little right of the middle and the mouth of the
 ## hangar away to the right.
@@ -231,8 +237,8 @@ const WATCH_AT := Vector3(1.44, DECK + 1.24, 1.13)
 const WATCH_FOV := 38.0
 ## We open closer, on their leader (between the two ways the men come past
 ## us), and swing to her door as his arm goes out at it: when.
-const OPEN := Vector3(5.6, DECK + 1.3, 0.5)
-const OPEN_AT := Vector3(2.3, DECK + 1.3, 2.55)
+const OPEN := Vector3(6.4, DECK + 1.3, 0.5)
+const OPEN_AT := Vector3(BOSS_AT.x - 0.15, DECK + 1.3, BOSS_AT.y - 0.3)
 const OPEN_FOV := 30.0
 const OPEN_T := [1.75, 3.0]
 ## How wide of us the men pass as they come in (to our right, to our left).
@@ -240,7 +246,9 @@ const PASS := [-1.15, 1.1]
 ## Where their leader stands on the deck, by her side aft of her door, and
 ## the way he faces (0 = aft, 90 = out from her side): to the men as they
 ## come across the deck, her door away to his left.
-const BOSS_AT := Vector2(2.45, 2.85)
+## (Where: a stride and a half back along the slant he goes in on, so that
+## the run he breaks into, RUN_OFF, ends where his leap begins.)
+const BOSS_AT := Vector2(3.03, 2.48)
 const BOSS_YAW := 128.0
 ## "Go, go, go!" (Casper, Dec 23: "standing there and pointing at the LAAT,
 ## bringing his arm back and stretching his hand out to give direction
@@ -270,18 +278,44 @@ const DIRECT_FIRSTS := [-0.6, 0.9]
 const DIRECT_RATES := [0.84, 1.12]
 ## How far round his head goes to the man he is waving in (of the way to him).
 const BOSS_LOOKS := 0.55
-## How much his rifle arm is the low carry, and not the clip's own arm, as he
-## stands with nobody to send in, and as he starts his run (0-1).
-const BOSS_CARRY := 0.86
-## He goes himself as the last of them turns into his place: round to the
-## front of her door (he passes in front of the man sat in it), from a stand
-## up to the pace he is at as we cut. How long before the last man stands in
-## his place we cut.
-const BOSS_BY := Vector2(2.85, 1.5)
-const BOSS_TO := Vector2(2.2, 0.45)
-const BOSS_V := 3.2
-const BOSS_V0 := 0.5
-const CUT_AFTER := 0.1
+## He goes himself as the last of them turns into his place (BOSS_LEAD
+## before that man stands in it), and we stay with him: there is no cut.
+## (Casper, Dec 24: "When Soi is done with his animation he runs like a
+## little bitch ... it feels like hes not using any of the animations we
+## had, plus he pulls his gun down really slowly before he begins moving
+## which looks awkward, I think we can fix this by as he starts running he
+## puts his gun down. Also at the beginning of his run his legs clip", "his
+## blaster seems to be attached to something and is in a fixed position
+## rather than moving with him", "I'd like for the scene of the gunship out
+## the hanger to be where soi is running, he begins climbing the LAAT and
+## the camera zooms out to the position it needs to be in for the LAAT to
+## leave the hangar, all while Soi is doing his animation to get into
+## position". He was a run clip slid along a line from a stand, his rifle
+## brought down first and hung in his fist, and we cut as he got to her
+## door.) Now:
+##   - he breaks into his run from where his hand is, held out at her door
+##     or down (RUN_OFF, RUN_OFF_LOW: a recording of a man doing that, turned
+##     to her door as he goes; his carbine comes down off his shoulder into
+##     both his hands in his first strides. tools/bake_moves.gd, run_off);
+##   - the second stride of it is the first of a leap in through the fore
+##     end of her door (PLANS[0]), and he lands, steps round to his left to
+##     face his men, and has a hand on his strap like the rest of them;
+##   - meanwhile we pull back to where we watch her go from (LEAVE), she
+##     starts up as he runs, lifts as he comes round, and is off.
+const RUN_OFF := "board/run_off"
+const RUN_OFF_LOW := "board/run_off_low"
+const BOSS_LEAD := 1.7
+## When his left hand has let go of whatever it was at and is on his rifle
+## (seconds into RUN_OFF: from, to).
+const BOSS_BOTH := [0.3, 0.55]
+## His rifle up across his chest as he comes in past the man by her door:
+## where his left hand has it (from the middle of his chest: to his left, up,
+## ahead), and when (seconds after his leap begins, after his hips go up).
+const BOSS_PORT_AT := Vector3(0.1, 0.0, 0.3)
+const BOSS_PORT := [0.05, -0.05]
+## What is left of his leap as he lands: he is this far short of where he
+## turns (metres), coming at such a pace (m/s), and there after so long.
+const BOSS_ON := [0.2, 1.0, 0.4]
 ## The man sat in her door (Casper, Dec 23: "Lets make it so the dude sitting
 ## down moves over slightly and looks around to see his troopers boarding
 ## instead of standing there so stiff"). Two clips made for him ("shuttle"
@@ -295,14 +329,24 @@ const SEAT_OVER := "shuttle/seat_over"
 const SEAT_WATCH := "shuttle/seat_watch"
 const SEAT_BY := 0.16
 const SEAT_LEAD := 2.4
-## After the cut: how long until she is gone, when she moves off, how high
-## she lifts first (her engines pass under the top of the mouth with half a
-## metre to spare), and where we watch her go from (the hangar's own space:
-## low by the back wall, off her starboard quarter).
+## Her going, timed from a little before their leader lands in her (LIFTS
+## before; with nobody to wait for, a second into the scene): how long until
+## she is gone, when she moves off, how high she lifts first (her engines
+## pass under the top of the mouth with half a metre to spare), and where we
+## watch her go from (the hangar's own space: low by the back wall, off her
+## starboard quarter).
+const LIFTS := 0.35
 const AWAY := 5.6
 const GO := 2.2
 const RISE := 0.9
 const LEAVE := Vector3(8.4, 1.35, 6.4)
+const LEAVE_FOV := 50.0
+## We go back to there as he goes in: from his first stride until she is
+## moving (seconds after he goes; seconds after she moves off). His
+## breaking into the run is seen from where we watched the others.
+const PULL_BACK := [0.5, 0.5]
+## Her engines start as he runs (seconds after he goes: from, to).
+const SPOOL := [0.3, 1.5]
 
 
 ## One of the scenes' clocks: where each man is and what he plays at any
@@ -311,6 +355,8 @@ class Boarding extends Node3D:
 	var ship: Node3D
 	var t := 0.0
 	var until := 0.0          ## the cut: after it the men are aboard, as the ride has them
+	var cuts := true          ## (false: there is none, the men we watched get in stay)
+	var aboard := 1e9         ## when the last of them is in (the man sat in her door has nobody left to watch)
 	var boss := {}            ## their leader (he goes himself, once the others are in)
 	var runners: Array = []   ## see CineHangar._plan
 	var riders: Array = []    ## the gunship's own men, hidden until the cut
@@ -324,7 +370,7 @@ class Boarding extends Node3D:
 	func _process(_delta: float) -> void:
 		var dt := t - _was if _was >= 0.0 else 0.0
 		_was = t
-		var cut := t >= until
+		var cut := cuts and t >= until
 		for r in riders:
 			(r as Node3D).visible = cut
 		var straps: CineLaat.Straps = ship.get_meta("straps")
@@ -557,7 +603,8 @@ static func _plan(b: Boarding, party: Array, ship: Node3D) -> float:
 		t_up += EVERY + float(GAPS[k % GAPS.size()])
 	var boss := _actor(party[0], ship)
 	b.boss = boss
-	return _boss_plan(boss, last, not b.runners.is_empty())
+	_boss_plan(boss, last, not b.runners.is_empty(), riders[0], straps)
+	return float(boss.t_land)
 
 
 ## One man's way: across the deck at a run, up into her, down her bay and
@@ -584,7 +631,7 @@ static func _man(m: Dictionary, place: int, k: int, t_up: float, rider: Node3D, 
 	var entry := _clip_leg(clip, t_a, rate, c0, c1, _at(begins.x, begins.y, yaw, DECK), 0.18)
 	entry["arc"] = float(way.get("arc", 1.0))
 	if way.has("reach"):
-		entry["reach"] = way.reach
+		entry["reach"] = [way.reach[0], float(plan.get("reach", way.reach[1]))]
 	# (what her floor is higher than what the recording ends on)
 	entry["lift"] = [way.lift[0], way.lift[1], FLOOR_UP - CineSteps.root_at(clip, minf(maxf(c1, float(way.lift[1])), CineSteps.length(clip))).origin.y * float(entry.arc)]
 	# ---- across the deck to there at a run, past us on one side or the
@@ -662,36 +709,74 @@ static func _man(m: Dictionary, place: int, k: int, t_up: float, rider: Node3D, 
 
 
 ## Their leader's: he waves them in until the last of them is turning into
-## his place, and goes himself, round to the front of her door. We cut as he
-## gets there. `last`: when the last man stands in his place.
-static func _boss_plan(m: Dictionary, last: float, waves: bool) -> float:
-	var legs: Array = m.legs
+## his place, and goes himself (see RUN_OFF). `last`: when the last man
+## stands in his place. Returns nothing: when he goes (t_go), when his leap
+## begins (t_a) and the rest are his, as any man's (_man).
+static func _boss_plan(m: Dictionary, last: float, waves: bool, rider: Node3D, straps: CineLaat.Straps) -> void:
+	var rig: TrooperRig = m.rig
 	var here := _at(BOSS_AT.x, BOSS_AT.y, deg_to_rad(BOSS_YAW), DECK)
-	var t := 0.0
+	# (a carbine goes over his shoulder; anything else he keeps as he stands
+	# with it, and has it so before we first see him: set here, its hold
+	# takes it at once and does not go over to it as the scene opens)
+	var clip := DIRECT if rig.gun == "" else DIRECT_BARE
+	if rig.gun != "":
+		CineMoves.carry(rig, "direct")
+	var t := 1.0
+	var rate := 1.0
+	var low := true
+	# (with nobody to send in he stands there, his hand down, and goes)
+	var first := float(CineMoves.note(RUN_OFF_LOW, "from", 4.6)) - t
+	if waves:
+		t = maxf(last - BOSS_LEAD, 1.0)
+		var fit := _direct_fit(clip, t, 0.0, true)
+		rate = float(fit[0])
+		first = float(fit[1])
+		low = bool(fit[2])
+	# (It is how he stands from the first frame we have of him: nothing to
+	# come to it from. Casper, Dec 24: "Soi's gun flicks up at about 0:04, it
+	# needs to start over his shoulder instead of flicking there".)
+	var stands := {"kind": "stand", "clip": clip, "t0": -1.0, "at": here, "rate": rate, "phase": first, "blend": 0.0}
+	# ---- his way in, as any man's, from where his run ends
+	var off := RUN_OFF_LOW if low else RUN_OFF
+	var long := CineSteps.length(off)
+	var plan: Dictionary = PLANS[0]
+	var way: Dictionary = WAYS_IN[plan["in"]]
+	var t_a := t + long
+	_man(m, 0, 0, t_a + (float(way.lift[0]) - float(way.from)) / float(plan.get("rate", way.rate)), rider, straps)
+	var legs: Array = m.legs
+	var entry: Dictionary = legs[1]
+	# ---- and the run to it: the recording, ending where the leap begins
+	var go := _clip_leg(off, t, 1.0, 0.0, long, here, 0.2)
+	go["ends"] = here.affine_inverse() * _clip_at(entry, float(entry.c0))
+	go["warp"] = [0.15, long]
+	# (the boots he stands on stay where they are until the recording lifts them)
+	var down := {}
+	var stood: Dictionary = CineMoves.note(off, "stands", {})
+	for side in stood:
+		if not (stood[side] as Array).is_empty() and float(stood[side][0][0]) <= 0.0:
+			down[side] = float(stood[side][0][1])
+	go["down"] = down
+	legs[0] = go
+	legs.insert(0, stands)
+	# (he does not land and stop: what is left of his leap carries him on
+	# into his turn)
+	for leg in legs:
+		if String(leg.clip) == String(plan.turn):
+			var on := leg.base as Transform3D
+			var base := Transform3D(on.basis, on.origin + on.basis.z * float(BOSS_ON[0]))
+			leg["ends"] = base.affine_inverse() * (on * (leg.ends as Transform3D))
+			leg["base"] = base
+			leg["comes"] = BOSS_ON
+			leg["down"] = {String(way.on): 0.2}
+	m["t_go"] = t
+	m["t_a"] = t_a
 	m["t_in"] = 0.0
 	m["feet_from"] = -1.0
-	if waves:
-		# How long he has: his run to her door takes about a second and a half.
-		t = maxf(last + CUT_AFTER - 1.5, 1.0)
-		# (a carbine goes over his shoulder; anything else he keeps as he stands with it)
-		legs.append_array(directs(here, t, 0.0, (m.rig as TrooperRig).gun == ""))
-	else:
-		legs.append({"kind": "stand", "clip": "hub/unarmed_idle", "t0": 0.0, "at": here, "phase": 1.3, "blend": 0.3})
-		t = 1.0
-	# ---- and goes himself, at a plain run, his rifle in the hand it hangs in
-	here.origin.y = DECK
-	var p := _flat(here)
-	var run: Dictionary = RUNS["trail"]
-	var go := {"kind": "path", "clip": String(run.clip), "t0": t, "v0": BOSS_V0, "v1": BOSS_V, "per": 1.0 / float(run.v), "y": DECK, "blend": 0.3, "run": true,
-		"pts": [p, p.lerp(BOSS_BY, 0.4), BOSS_BY, BOSS_TO], "head": here.basis.get_euler().y}
-	_measure(go)
-	go["t1"] = t + _takes(go)
-	# (his first stride is off his right boot: the left leg comes through)
-	go["c1"] = 0.4 + float(go.len) * float(go.per)
-	legs.append(go)
-	m["t_go"] = t
-	m["feet_to"] = t + 0.3
-	return float(go.t1)
+	# (his hand goes up to his strap closer in to his chest than the others':
+	# the man by her door has his own elbow up beside it)
+	m["grab_via"] = Vector3(-0.02, -0.2, 0.26)
+	# (he lands off one leg into a stand: see CineSteps.Feet.eased)
+	(m.feet as CineSteps.Feet).eased = true
 
 
 ## Where a stretch has its man at the scene's moment t (her space, his
@@ -862,10 +947,17 @@ static func _runner(b: Boarding, m: Dictionary, dt: float) -> void:
 		# from where it hung, by GRAB_VIA off his shoulder, to the bar.)
 		var shoulder := rig.bone_pos("l_upper")
 		var hung := shoulder + X.basis * (B * GRAB_HUNG)
-		var via := shoulder + X.basis * (B * GRAB_VIA)
+		var via := shoulder + X.basis * (B * (m.get("grab_via", GRAB_VIA) as Vector3))
 		var hand := hung.lerp(via, grab).lerp(via.lerp(X * (bar[0] as Vector3), grab), grab)
 		var elbow := Vector3(0.3, -0.8, 0.35).lerp(Vector3(0.85, 0.0, 0.5), grab)
-		rig.reach_hand("l", hand, X.basis * Vector3.UP, X.basis * (B * elbow), 1.0, TrooperRig.ease(grab, 0.0, GRAB_IN))
+		# (His fingers go the way his hand does: down and forward as it leaves
+		# his side, forward as it comes up past his chest, up as it closes on
+		# the bar. Held up all the way, his wrist was bent right back at the
+		# start of it: 119 degrees on their leader, measured.)
+		var low := (X.basis * (B * GRAB_FINGERS[0])).normalized()
+		var mid := (X.basis * (B * GRAB_FINGERS[1])).normalized()
+		var fingers := low.slerp(mid, grab).slerp(mid.slerp(X.basis * Vector3.UP, grab), grab)
+		rig.reach_hand("l", hand, fingers, X.basis * (B * elbow), 1.0, TrooperRig.ease(grab, 0.0, GRAB_IN))
 
 
 ## Who is being watched in at a moment: where the man about to board is (x,
@@ -893,18 +985,29 @@ static func _watched(b: Boarding, t: float) -> Vector2:
 ## carbine is over his shoulder, and comes down off it before `t_go`.
 static func directs(here: Transform3D, t_go: float, t_seen := 0.0, armed := true) -> Array:
 	var clip := DIRECT if armed else DIRECT_BARE
+	var t_off := t_go - (CineSteps.length(DIRECT_OFF) if armed else 0.0)
+	var fit := _direct_fit(clip, t_off, t_seen, armed)
+	var legs := [{"kind": "stand", "clip": clip, "t0": -1.0, "at": here, "rate": float(fit[0]), "phase": float(fit[1]), "blend": 0.3}]
+	if armed:
+		legs.append({"kind": "stand", "clip": DIRECT_OFF_LOW if fit[2] else DIRECT_OFF, "t0": t_off, "at": here, "rate": 1.0, "phase": -t_off, "blend": 0.25})
+	return legs
+
+
+## How the sending-in is played to leave off at `t_off` with his hand down,
+## or (`held_too`) held out at the door: [how fast, how far into it he is at
+## the scene's beginning (a stand stretch's "phase"), true = his hand is
+## down]. The nearest to its own pace, and to our first sight of him as
+## planned (`t_seen`), that does.
+static func _direct_fit(clip: String, t_off: float, t_seen: float, held_too: bool) -> Array:
 	var long := CineSteps.length(clip)
 	var rest: Array = CineMoves.note(clip, "rest", [2.9, 4.95])
 	var held: Array = CineMoves.note(clip, "held", [1.78, 2.65])
-	var t_off := t_go - (CineSteps.length(DIRECT_OFF) if armed else 0.0)
-	var ends := [[float(rest[0]), float(rest[1]), DIRECT_OFF_LOW]]
-	if armed:
-		ends.append([float(held[0]), float(held[1]), DIRECT_OFF])
-	# The nearest to its own pace, and to our first sight of him as planned,
-	# that has him leave off at one of those.
+	var ends := [[float(rest[0]), float(rest[1]), true]]
+	if held_too:
+		ends.append([float(held[0]), float(held[1]), false])
 	var rate := 1.0
 	var first := DIRECT_FIRST
-	var off := DIRECT_OFF_LOW
+	var low := true
 	var least := 1e9
 	for k in 51:
 		var f := lerpf(float(DIRECT_FIRSTS[0]), float(DIRECT_FIRSTS[1]), k / 50.0)
@@ -919,42 +1022,48 @@ static func directs(here: Transform3D, t_go: float, t_seen := 0.0, armed := true
 					least = cost
 					rate = r
 					first = f
-					off = String(e[2])
-	var legs := [{"kind": "stand", "clip": clip, "t0": -1.0, "at": here, "rate": rate, "phase": first - t_seen * rate, "blend": 0.3}]
-	if armed:
-		legs.append({"kind": "stand", "clip": off, "t0": t_off, "at": here, "rate": 1.0, "phase": -t_off, "blend": 0.25})
-	return legs
+					low = bool(e[2])
+	return [rate, first - t_seen * rate, low]
 
 
-## Their leader on the deck by her door, whoever he is.
+## Their leader, whoever he is: on the deck by her door, and from his leap
+## on one of the men getting in.
 static func _boss(b: Boarding, dt: float) -> void:
 	var t := b.t
 	var m := b.boss
 	var rig: TrooperRig = m.rig
+	if t >= float(m.t_a):
+		_runner(b, m, dt)
+		# He comes in past the man by her door, with a hand's width to spare
+		# if his rifle is low across him as he runs with it (his left hand
+		# was 12 cm off that man's thigh, measured). It comes up across his
+		# chest for the squeeze through, and down again as he lands.
+		var up := TrooperRig.ease(t, float(m.t_a) + BOSS_PORT[0], float(m.t_up) + BOSS_PORT[1]) * (1.0 - TrooperRig.ease(t, float(m.t_land) - 0.05, float(m.t_land) + 0.3))
+		if up > 0.0 and rig.gun == "":
+			var B := rig.global_transform.basis.orthonormalized()
+			rig.reach_hand("l", rig.bone_pos("chest") + B * BOSS_PORT_AT * rig.size(), B * Vector3(0.35, 0.5, 0.79).normalized(), Vector3(0.5, -0.8, 0.1), 1.0, up)
+			rig.regrip()
+		return
 	var leg := _move(b, m, dt)
-	# His rifle hangs in his right hand as he runs, and as he stands with
-	# nobody to send in ...
+	var clip := String(leg.clip)
+	var at := t * float(leg.get("rate", 1.0)) + float(leg.get("phase", 0.0))
+	var runs := String(leg.kind) == "clip"
+	if runs:
+		at = clampf(rig.clip_time(), 0.0, float(leg.c1)) if rig.playing() == clip else (t - float(leg.t0)) * float(leg.rate)
+	# His left hand is his own as he sends them in, and on his rifle from
+	# his second stride.
 	rig.one_hand = DropOff.LOW_WAY
-	rig.one_hand_w = 1.0
-	var carry := BOSS_CARRY
-	if String(leg.kind) == "path":
-		var reach := rig.global_transform.basis.inverse() * (rig.bone_pos("r_hand") - rig.bone_pos("r_upper"))
-		var runs := TrooperRig.ease(t, float(leg.t0), float(leg.t0) + 0.4)
-		rig.one_hand = DropOff.LOW_WAY.lerp(DropOff.TRAIL + Vector3(0.0, 0.0, DropOff.TRAIL_SWING * reach.z), runs)
-		carry *= 1.0 - runs
+	rig.one_hand_w = 1.0 - TrooperRig.ease(at, float(BOSS_BOTH[0]), float(BOSS_BOTH[1])) if runs else 1.0
 	if rig.gun != "":
-		# (Not a carbine: in its own hold, his left hand still free for them.)
-		CineMoves.carry(rig, "run" if String(leg.kind) == "path" else "direct")
-		rig.one_hand_w = 0.0 if String(leg.kind) == "path" else 1.0
-	elif String(leg.clip) in [DIRECT, DIRECT_OFF, DIRECT_OFF_LOW]:
-		# ... and lies back over his right shoulder as he sends them in: the
-		# move says where, and brings it down into that hand before he goes.
-		CineMoves.rifle(rig, String(leg.clip), t * float(leg.get("rate", 1.0)) + float(leg.get("phase", 0.0)))
-	elif carry > 0.0:
-		var B := rig.global_transform.basis.orthonormalized()
-		rig.reach_hand("r", rig.bone_pos("r_upper") + B * DropOff.LOW_HAND * (rig.height() / 1.8), B * Vector3(0.04, -0.8, 0.6), B * Vector3(-0.3, -0.4, -0.85), 1.0, carry)
-		rig.regrip()
-	if String(leg.kind) != "path" and not b.runners.is_empty():
+		# (Not a carbine: in its own hold, his left hand free for them until he goes.)
+		CineMoves.carry(rig, "run" if runs else "direct")
+		rig.one_hand_w = 0.0 if runs else 1.0
+	else:
+		# It lies back over his right shoulder as he sends them in, and comes
+		# down into both his hands as he pushes off: the move says where.
+		CineMoves.rifle(rig, clip, at, -1.0, 0.3, not m.has("led"))
+		m["led"] = true
+	if not runs and not b.runners.is_empty():
 		# His eyes: on the man coming (to his left is +), on top of the
 		# move's own glances at her door.
 		var seen := _watched(b, t) - (m.at as Vector2)
@@ -964,9 +1073,11 @@ static func _boss(b: Boarding, dt: float) -> void:
 
 
 ## The man sat in her door, at the scene's moment b.t: he shuffles over and
-## watches them in (SEAT_OVER, then SEAT_WATCH). After the cut he sits as he
-## rides. (His right hand on the door and the rifle on his lap are
-## CineLaat.DoorSeat's, on top of whatever he plays.)
+## watches them in (SEAT_OVER, then SEAT_WATCH). Once they are all in
+## (b.aboard), or after the cut, he sits as he rides. (His right hand on the
+## door and the rifle on his lap are CineLaat.DoorSeat's, on top of whatever
+## he plays.)
+const SEAT_BACK := 0.6
 static func _sitter(b: Boarding) -> void:
 	var rig := b.sitter
 	if b.runners.is_empty() or not rig.has_clip(SEAT_OVER) or not rig.has_clip(SEAT_WATCH):
@@ -976,13 +1087,17 @@ static func _sitter(b: Boarding) -> void:
 	var over := CineSteps.length(SEAT_OVER)
 	var want := "sitting_idle"
 	var at := -1.0
-	if t < b.until and t >= from:
+	var cut := b.cuts and t >= b.until
+	if not cut and t < b.aboard and t >= from:
 		want = SEAT_OVER if t < from + over else SEAT_WATCH
 		at = (t - from) / over if want == SEAT_OVER else fposmod(t - from - over, CineSteps.length(SEAT_WATCH)) / CineSteps.length(SEAT_WATCH)
 	if String(rig.anim) != want:
-		rig.play_anim(want, 0.0 if t >= b.until else 0.3, at)
-	# (his left is the gunship's nose side: that is where he begins)
-	rig.position = b.sit_at + (rig.transform.basis.x.normalized() * SEAT_BY if t < b.until else Vector3.ZERO)
+		rig.play_anim(want, 0.0 if cut else (SEAT_BACK if t >= b.aboard else 0.3), at)
+	# (his left is the gunship's nose side: that is where he begins. The
+	# shuffle is in the clips: going back to how he rides, he is put where
+	# they left him as they go out.)
+	var by := 0.0 if cut else SEAT_BY * (1.0 - TrooperRig.ease(t, b.aboard, b.aboard + SEAT_BACK))
+	rig.position = b.sit_at + rig.transform.basis.x.normalized() * by
 
 
 ## The loading scene. opts: party (troopers, most senior first), outside
@@ -1007,9 +1122,15 @@ static func embark(opts := {}) -> CineShot:
 		else:
 			b.sitter = riders[i]
 			b.sit_at = (riders[i] as Node3D).position
+	# (No cut: the men we watch get in are the men she leaves with, and her
+	# own riders stay out of sight.)
+	b.cuts = false
+	var t_go := 0.0
 	var cut := 1.0
 	if not party.is_empty():
-		cut = _plan(b, party, ship)
+		cut = _plan(b, party, ship) - LIFTS
+		t_go = float(b.boss.t_go)
+		b.aboard = float(b.boss.t_land)
 	b.until = cut
 	ship.add_child(b)
 	ship.move_child(b, (ship.get_meta("straps") as Node).get_index())
@@ -1037,25 +1158,34 @@ static func embark(opts := {}) -> CineShot:
 		for k in 2:
 			s.sounds.append([float(m.t_land) + 0.42 + 0.4 * float(k), "step_deck", -1.0 - 2.0 * float(k)])
 	if not b.boss.is_empty():
-		for k in 3:
-			s.sounds.append([cut - 0.12 - 0.3 * float(k), "step_deck", 0.0])
-	s.sounds.append([cut + 0.15, "laat_start", 0.0])
+		# (their leader's: the strides of his run as the recording treads
+		# them, the boot he leaps from, his landing, and his step round)
+		var m: Dictionary = b.boss
+		var trod: Dictionary = CineMoves.note(String(m.legs[1].clip), "stands", {})
+		for side in trod:
+			for span in trod[side]:
+				if float(span[0]) > 0.0:
+					s.sounds.append([t_go + float(span[0]), "step_deck", 1.0])
+		var way: Dictionary = WAYS_IN[m.way]
+		s.sounds.append([float(m.t_a) + (float(way.down) - float(way.from)) / float(m.legs[2].rate), "step_deck", 2.0])
+		s.sounds.append([float(m.t_land), "boots_land", -2.0])
+		s.sounds.append([float(m.t_land) + 0.5, "step_deck", -2.0])
+	# She starts up as he runs for her (with nobody to wait for, as she lifts).
+	var spool := [t_go + float(SPOOL[0]), t_go + float(SPOOL[1])] if not party.is_empty() else [cut + 0.1, cut + 1.3]
+	s.sounds.append([float(spool[0]) + 0.05, "laat_start", 0.0])
 	s.beds = [[0.0, -1.0, "room_hangar", -3.0, 0.8]]
 	s.sounds.append([cut + GO - 0.3, "laat_pass", -4.0])
+	# We go back to where we watch her leave from as he goes in.
+	var back := [t_go + float(PULL_BACK[0]), cut + GO + float(PULL_BACK[1])] if not party.is_empty() else [cut - 0.5, cut + 0.5]
 	s.step(func(t: float, _dt: float):
 		b.t = t
 		var tb := t - cut
 		for e in engines:
-			(e as Node3D).visible = tb > 0.0
+			(e as Node3D).visible = t > float(spool[0])
 			for part in (e as Node).get_children():
 				var mat := (part as MeshInstance3D).material_override as ShaderMaterial
 				if mat:
-					mat.set_shader_parameter("power", 0.75 * TrooperRig.ease(tb, 0.1, 1.3) + 0.25 * TrooperRig.ease(tb, GO, GO + 1.0))
-		if tb < 0.0:
-			var back := TrooperRig.ease(t, float(OPEN_T[0]), float(OPEN_T[1]))
-			s.cam.fov = lerpf(OPEN_FOV, WATCH_FOV, back)
-			s.look(PARK + OPEN.lerp(WATCH, back), PARK + OPEN_AT.lerp(WATCH_AT, back))
-			return
+					mat.set_shader_parameter("power", 0.75 * TrooperRig.ease(t, float(spool[0]), float(spool[1])) + 0.25 * TrooperRig.ease(tb, GO, GO + 1.0))
 		# ---- she lifts off her blocks, and goes out through the mouth
 		var go := maxf(tb - GO, 0.0)
 		var up := TrooperRig.ease(tb, 0.8, GO + 0.5)
@@ -1065,8 +1195,14 @@ static func embark(opts := {}) -> CineShot:
 			RISE * up + 0.04 * sin(tb * 2.6 + 1.0) * hover + 0.55 * maxf(go - 1.8, 0.0) * maxf(go - 1.8, 0.0), -run)
 		ship.rotation = Vector3(deg_to_rad(-5.0 * TrooperRig.ease(go, 0.0, 0.8) * (1.0 - 0.6 * TrooperRig.ease(go, 1.4, 3.0)) + 0.7 * sin(tb * 2.2) * hover),
 			0.0, deg_to_rad(1.1 * sin(tb * 1.7 + 0.5) * hover))
-		s.shake = 0.1 * TrooperRig.ease(tb, 0.3, 1.2) * (1.0 - TrooperRig.ease(go, 0.6, 2.2))
-		s.cam.fov = 50.0
-		var aim := (ship.position + Vector3(0.0, 0.6, 0.0)).lerp(Vector3(0.0, 3.3, ShipDecks.HG_FRONT), TrooperRig.ease(go, 0.5, 2.6))
-		s.look(LEAVE + Vector3(-0.5, 0.1, -0.4) * TrooperRig.ease(tb, 0.0, AWAY), aim))
+		s.shake = 0.1 * TrooperRig.ease(t, float(spool[0]) + 0.2, float(spool[1])) * (1.0 - TrooperRig.ease(go, 0.6, 2.2))
+		# ---- we open on their leader, swing to her door as his arm goes out
+		# at it, and go back to her quarter as he gets in himself
+		var wide := TrooperRig.ease(t, float(OPEN_T[0]), float(OPEN_T[1]))
+		var away := TrooperRig.ease(t, float(back[0]), float(back[1]))
+		var eye := PARK + OPEN.lerp(WATCH, wide)
+		var aim := PARK + OPEN_AT.lerp(WATCH_AT, wide)
+		var out := (ship.position + Vector3(0.0, 0.6, 0.0)).lerp(Vector3(0.0, 3.3, ShipDecks.HG_FRONT), TrooperRig.ease(go, 0.5, 2.6))
+		s.cam.fov = lerpf(lerpf(OPEN_FOV, WATCH_FOV, wide), LEAVE_FOV, away)
+		s.look(eye.lerp(LEAVE + Vector3(-0.5, 0.1, -0.4) * TrooperRig.ease(tb, 0.0, AWAY), away), aim.lerp(out, away)))
 	return s

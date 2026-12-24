@@ -160,6 +160,7 @@ const LIBS := {
 		"about_right": ["cmu/36_02", {"from": 14.6, "to": 17.25, "root": true, "made": "easy_about"}],
 		"turn_left": ["cmu/69_17", {"from": 2.4, "to": 3.85, "root": true, "made": "easy_turn"}],
 		"turn_right": ["cmu/69_18", {"from": 3.95, "to": 5.45, "root": true, "made": "easy_turn"}],
+		"run_off": ["cmu/104_54", {"from": 0.5, "to": 1.47, "root": true, "made": "run_off"}], "run_off_low": ["cmu/104_54", {"from": 0.5, "to": 1.47, "root": true, "made": "run_off_low"}],
 		"direct_on": ["own/direct_on", {"loop": true}], "direct_bare": ["own/direct_bare", {"loop": true}], "direct_off": ["own/direct_off"], "direct_off_low": ["own/direct_off_low"],
 		"handle_take": ["own/handle_take"], "handle_hold": ["own/handle_hold", {"loop": true}], "press_hatch": ["own/press_hatch"], "helmet_seat": ["own/helmet_seat"],
 		"knee_signal": ["own/knee_signal"], "rise_go": ["own/rise_go"], "rise_low": ["own/rise_low"], "rise_comms": ["own/rise_comms"],

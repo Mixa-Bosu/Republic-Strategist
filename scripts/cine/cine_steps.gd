@@ -101,6 +101,15 @@ class Feet extends RefCounted:
 	## the old) is not snatched down to it in a frame: it is taken hold of
 	## once it has come down. 0 = at once, as ever.
 	var soft := 0.0
+	## His clip changes under him, and his body goes over into the new one on
+	## its own momentum (BodyLayer.ease_over), but we are asked where his boots
+	## are before that is worked out: at the frame of the change we were shown
+	## the new clip's boots, a third of a second early. A boot the new clip has
+	## on the floor was put there at a stroke (their leader landing in the
+	## gunship off one leg: the trailing one snapped down beside it). true:
+	## what a change moves a boot by dies away as his body's own going over
+	## does, and it is held, or kept off the floor, by where that has it.
+	var eased := false
 	var _feet := {}
 
 	func _init(the_rig: TrooperRig, the_space: Node3D) -> void:
@@ -143,6 +152,18 @@ class Feet extends RefCounted:
 			var f: Dictionary = _feet[s]
 			var raw := inv * rig.bone_pos(s + "_foot")
 			var lies := inv.basis.orthonormalized() * rig.bone_basis(s + "_foot")
+			if eased and rig.body != null:
+				if rig.body._ease_want > 0.0 and f.seen and f.has("put"):
+					f["lag"] = (f.put as Vector3) - raw
+					f["lag_t"] = 0.0
+					f["lag_w"] = 2.67 / (0.62 * rig.body._ease_want + 0.02)
+				elif f.has("lag"):
+					f.lag_t = float(f.lag_t) + dt
+				if f.has("lag"):
+					var wt := float(f.lag_w) * float(f.lag_t)
+					raw += (f.lag as Vector3) * ((1.0 + wt + 0.5 * wt * wt) * exp(-wt))
+					if wt > 11.0:
+						f.erase("lag")
 			var speed := (raw - (f.was as Vector3)).length() / dt if f.seen else 99.0
 			f.was = raw
 			f.seen = true
@@ -207,6 +228,7 @@ class Feet extends RefCounted:
 			f["w"] = w
 			f["out"] = to
 			f["out_lay"] = lay
+			f["put"] = to if w > 0.0 else raw
 			if w > 0.0:
 				rig.put_foot(s, out * to, w, out.basis.orthonormalized() * lay)
 

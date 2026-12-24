@@ -3,6 +3,29 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.163 (Dec 24): Soi runs for the gunship in one shot, and the shuttle shuts her hatch
+Casper's notes on the v0.157 clips: "it needs to start over his shoulder instead of flicking there", "his arm is still bending the wrong way", "forearm at the end clips into the butt of his rifle", "initially pointed up and then moving sideways as he extends his arm", "it feels like hes not using any of the animations we had", "as he starts running he puts his gun down", "his blaster seems to be attached to something", "he begins climbing the LAAT and the camera zooms out to the position it needs to be in for the LAAT to leave the hangar", "the wings folding down in flight could be a little louder", "the door of the shuttle in the background folds up, as if he told the pilot to close the door".
+
+Gunship loading:
+- **One shot, from his signal to the hangar's mouth.** Soi sends the last man in, breaks into a run, leaps in through the front of the door, turns to his place and takes his strap, and the camera pulls back meanwhile to where it watches her leave. Before, the picture cut away as he set off.
+- **A real run.** His start is a recording of a man going from a stand into a sprint, bent round toward her door. His rifle comes off his shoulder into both hands in his first strides, not before them.
+- **His rifle is on his shoulder from the first frame**, and it moves with him all the way: low in both hands on the run, up across his chest as he squeezes past the man by the door, down again as he takes his strap.
+- **His hand** goes up with its fingers straight up and comes over only as his arm goes out, in one line with his forearm. His other forearm is clear of the rifle's butt.
+- **The man sat in the door** holds it lower down, his elbow under his hand. In the ride too.
+- **Her engines** start as he runs. The man sat in the door shifts back to his seat as Soi lands.
+- A leader with a Z-6 or a DC-15A has it as he stands with it from the first frame, and runs with it in both hands.
+
+Shuttle boarding:
+- **The officer's hand** is Soi's new one.
+- **Her wings coming down** on the crossing are louder (5 dB).
+
+Shuttle landing:
+- **The signal on one knee:** his hand is in one line with his forearm. It was level with his forearm tilted up, so bent down at the wrist.
+- **Her hatch folds up behind him** a moment after his fingers are on his comlink, and is shut before the picture leaves him. She stays on the deck, her lamps on.
+
+- Checked: pictures twenty a second of his run, leap and turn from six sides; the whole shot with teams of 1, 4, 6 and 8, in space and in the canyon, and with a Z-6. His boots slide 3 mm on the run and 8 cm at most in his turn aboard; his wrists bend 55 degrees at most (135 before, reaching for the strap); he passes the man by the door 15 cm clear. The boarding flow 22 of 22, the loading flow 21 of 21, the hold test 6 of 6.
+- For other code: `"root": true` beside `"made"` in `tools/bake_free.gd` hands the function the recording's way over the ground to rewrite (`run_off` bends a straight run round). `CineSteps.Feet.eased`: for a man whose clips change under a body ease, his boots come over with it and not in one frame. `CineMoves.rifle(..., at_once)`. `CineHangar.Boarding.cuts` (false: the scene goes on past the leader's going). A new clip that holds the rifle in both hands has to be in `TrooperRig.BOTH_HANDS`.
+
 ## v0.162.1 (Dec 24): The 77th's armour is marked as the default
 Casper: "Can we add a little default: next to the 77th armour option".
 

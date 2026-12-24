@@ -392,11 +392,11 @@ class DoorSeat extends Node3D:
 	const EDGE_X := 1.30
 	const EDGE_Y := -0.6
 	const EDGE_LEAN := 0.525
-	const HOLD_Y := -0.70          ## how high on the door the middle of his palm is (about the top of his helmet)
+	const HOLD_Y := -0.90          ## how high on the door the middle of his palm is: about his chin, so that his elbow hangs under it (at the top of his helmet, v0.59.1 to v0.157, his arm was out level and his forearm bolt upright. Casper: "his arm is still bending the wrong way")
 	const HOLD_IN := 0.025         ## how far aft of the door's edge the middle of his palm is: his thumb is clear of the edge
 	const HOLD_OFF := 0.004        ## his palm's skin off the face
 	const HOLD_TILT := 25.0        ## degrees his fingers lean aft of straight up the door, in line with his forearm
-	const HOLD_ELBOW := Vector3(-0.3, -0.5, 0.8)   ## his elbow: down and out in front of him
+	const HOLD_ELBOW := Vector3(-0.45, -0.9, 0.1)   ## his elbow: down, and a little out to that side
 	const HOLD_GRIP := 0.2         ## his fingers lie almost flat on the door
 	const HOLD_THUMB := 1.0        ## his thumb hooks round its edge
 	const LAP_ALONG := 0.42        ## how far down his thighs the rifle lies (0 hip, 1 knee)
