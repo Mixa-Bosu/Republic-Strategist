@@ -23,7 +23,7 @@ const TOPICS := [
 	["Side stories", "Emberwake, other regiments", [
 		"[b]Hunker's Emberwake[/b]\nUnlocks: long-range array online\n1: disable her in orbit. 2: board her. 3: capture the captain\nLocation: behind enemy lines\nCan't be stripped\nReward: the Emberwake joins your fleet, badly damaged",
 		"[b]Soi: 496th Special Environment Battalion[/b]\nLocation: Mygeeto\nOrder: Relieve (ship with a detachment)\nSpace battle: none\nReward: their commander's channel, regular intel\nDefeat: men wounded, can be tried again",
-		"[b]Other regiments[/b]\nStart: a call for help, during the hunt for the logo\n38th Armoured Division, Christophsis: hold the tank position for 7 rounds\n100th Clone Company, Umbara: rescue Pte. Ante\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nShortcut: capture the whole world",
+		"[b]Other regiments[/b]\nStart: a call for help, during the hunt for the logo\n100th Clone Company, Umbara: rescue Pte. Ante\n38th Armoured Division, Umbara: main story, after the docket\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nShortcut: capture the whole world",
 	]],
 	["Around the ship", "Rooms, controls, comlink", [
 		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu",
@@ -341,7 +341,7 @@ const TOPICS := [
 const BEFORE_PODS := {
 	"[b]3. Supply shuttle[/b]": "[b]3. Supply shuttle[/b]\nArrival: 3 turns after the call. N: next turn\nBrings: fuel, supplies, 2 troopers (tracker campaign: a detachment)",
 	"[b]Next[/b]": "[b]Reward[/b]\nNew clones: Looker, Starrs, Finch, Plasma, Crowe (Mixoo-1)",
-	"[b]Other regiments[/b]": "[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th Armoured Division, Christophsis: hold the tank position for 7 rounds\n91st Headhunters Company, Saleucami: destroy 2 guns\n100th Clone Company, Umbara: rescue Pte. Ante\n50th Saberjowl Regiment, Utapau: destroy TX-19\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nAlso, 91st Headhunters Company: ARF and BARC handbook\nShortcut: capture the whole world",
+	"[b]Other regiments[/b]": "[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th Armoured Division, Umbara: main story, after the docket\n91st Headhunters Company, Saleucami: destroy 2 guns\n100th Clone Company, Umbara: rescue Pte. Ante\n50th Saberjowl Regiment, Utapau: destroy TX-19\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nAlso, 91st Headhunters Company: ARF and BARC handbook\nShortcut: capture the whole world",
 	"[b]Long-range array[/b]": "[b]Long-range array[/b]\nUnlocks: second world, or after 12 hours\nStart: talk to Pte. Chime\nCost: 150 credits, 30 supplies\nTime: 2 hours",
 	"[b]First 2 clones[/b]": "",
 	"[b]Next chapter needs[/b]": "",

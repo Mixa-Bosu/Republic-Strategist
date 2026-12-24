@@ -542,6 +542,8 @@ func _choose(i: int) -> void:
 			ChipStory.act(what)
 		elif what.begins_with("pod_"):
 			Pods.act(what)
+		elif what.begins_with("vet_"):
+			Veteran.act(what)
 		elif what.begins_with("side_"):
 			SideStories.act(what)
 		elif what.begins_with("kam_"):

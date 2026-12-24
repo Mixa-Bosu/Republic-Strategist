@@ -1,0 +1,134 @@
+# Scene 9: the lobby, and forty floors in a lift. (The pilot will have to
+# cross this lobby later. Nobody says so.)
+[place vet_lobby evening]
+[view free]
+[fade in 0.7]
+[follow first you]
+[follow second you]
+[do goal Take the lift]
+[wait_near lift]
+[do lift_open]
+[wait_cue lift_open]
+[walk first car_first]
+[walk second car_second]
+[wait_near car]
+[do goal]
+[wait 0.4]
+[do lift_shut]
+[wait_cue lift_shut]
+[fade out 0.35]
+
+[place vet_lift up]
+[view free]
+[do tune on]
+[fade in 0.35]
+[wait 0.6]
+[do floor 1 2 3]
+First: How many floors?
+Second: Forty.
+First: What are we on?
+Second: Two.
+[do floor 2 31 58]
+[wait 2.2]
+[jump_if v_pair halves_dumpling letter]
+[jump_if v_pair halves_bell p_halves_bell]
+[jump_if v_pair bell_dumpling p_bell_dumpling]
+[jump_if v_pair kamino_bell p_kamino_bell]
+[jump_if v_pair halves_kamino p_halves_kamino]
+[jump_if v_pair kamino_dumpling p_kamino_dumpling]
+[jump own]
+
+[label letter]
+[look first second]
+[look second first]
+First: I've nearly finished it, you know. The letter.
+Second: You've been nearly finished since Coruscant.
+First: I've got the start. I've got the middle.
+Second: What's it say?
+First: You can't read it till it's done.
+Second: It's TO me.
+First: That's why you've got to wait.
+? The letter
+- "What's missing?" -> missing
+- "Read him the first line." -> line
+
+[label missing]
+[look first you]
+First: The end, sir. I don't know how you do an end.
+[jump up]
+
+[label line]
+First: "Dear Dumpling." ...That's the first line, sir.
+Second: It's a good first line.
+[jump up]
+
+[label p_halves_bell]
+First: What's that noise?
+Second: Bearing.
+First: Is it a good noise?
+Second: It's a noise with about a week left in it.
+[wait 2]
+[look first you]
+First: {v1_lift}
+[jump up]
+
+[label p_bell_dumpling]
+First: You're getting crumbs in the runners.
+Second: Is that bad?
+First: ...No. It's probably helping.
+[wait 2]
+First: {v1_lift}
+Second: {v2_lift}
+[jump up]
+
+[label p_kamino_bell]
+First: It says eight persons, maximum.
+Second: It says all sorts.
+[wait 2]
+First: {v1_lift}
+[wait 1.5]
+Second: {v2_lift}
+[jump up]
+
+[label p_halves_kamino]
+Second: Do we talk in here?
+First: I normally do.
+Second: What about?
+First: ...It's gone.
+[wait 2]
+Second: {v2_lift}
+[wait 1.5]
+[look first you]
+First: {v1_lift}
+[jump up]
+
+[label p_kamino_dumpling]
+Second: Have you eaten?
+First: I had the grey one.
+Second: Oh, lad.
+[wait 2]
+Second: {v2_lift}
+[wait 1.5]
+First: {v1_lift}
+[jump up]
+
+[label own]
+First: {v1_lift}
+[wait 2.5]
+Second: {v2_lift}
+
+[label up]
+[wait 1]
+[look first off]
+[look second off]
+[wait_cue floor]
+[do stop 2.6]
+[wait_cue stop]
+[wait 0.5]
+First: I didn't like that.
+Second: It's old. Old things stop for a bit.
+[do floor 32 40 7]
+[wait_cue floor]
+[wait 0.6]
+[fade out 0.7]
+[end]

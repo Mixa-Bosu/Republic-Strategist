@@ -22,6 +22,15 @@ func _init(boxes: Array, walls: Array, circles: Array) -> void:
 		var r := _reach(bx, 0.0)
 		lo = lo.min(r.position)
 		hi = hi.max(r.end)
+	# (what lies behind a straight wall needs no cells: a street's houses are deep)
+	for w in walls:
+		var n: Vector2 = w[0]
+		var d := float(w[1]) + CELL
+		if n.x > 0.9999: hi.x = minf(hi.x, d)
+		elif n.x < -0.9999: lo.x = maxf(lo.x, -d)
+		elif n.y > 0.9999: hi.y = minf(hi.y, d)
+		elif n.y < -0.9999: lo.y = maxf(lo.y, -d)
+	hi = hi.max(lo)
 	_grid.cell_size = Vector2(CELL, CELL)
 	_grid.region = Rect2i(Vector2i((lo / CELL).floor()), Vector2i(((hi - lo) / CELL).ceil()) + Vector2i.ONE)
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -41,7 +50,14 @@ func _init(boxes: Array, walls: Array, circles: Array) -> void:
 	for w in walls:
 		var n: Vector2 = w[0]
 		var d := float(w[1])
-		_mark(Rect2(Vector2(_grid.region.position) * CELL, Vector2(_grid.region.size) * CELL),
+		var all := Rect2(Vector2(_grid.region.position) * CELL, Vector2(_grid.region.size) * CELL)
+		# (along a straight wall only the strip in front of it)
+		var strip := BODY + ROOMY + CELL
+		if n.x > 0.9999: all = all.intersection(Rect2(d - strip, all.position.y, 1e4, all.size.y))
+		elif n.x < -0.9999: all = all.intersection(Rect2(-1e4, all.position.y, 1e4 - d + strip, all.size.y))
+		elif n.y > 0.9999: all = all.intersection(Rect2(all.position.x, d - strip, all.size.x, 1e4))
+		elif n.y < -0.9999: all = all.intersection(Rect2(all.position.x, -1e4, all.size.x, 1e4 - d + strip))
+		_mark(all,
 			func(p: Vector2) -> float: return d - n.dot(p))
 
 
@@ -55,12 +71,13 @@ static func _reach(bx: Array, more: float) -> Rect2:
 ## Shut the cells a clone can't stand in and make the ones by a wall dear.
 ## `gap` says how far a point is from the thing being marked.
 func _mark(over: Rect2, gap: Callable) -> void:
-	var a := cell(over.position)
-	var b := cell(over.end)
+	var r := _grid.region
+	var a := cell(over.position).max(r.position)
+	var b := cell(over.end).min(r.end - Vector2i.ONE)
 	for y in range(a.y, b.y + 1):
 		for x in range(a.x, b.x + 1):
 			var c := Vector2i(x, y)
-			if not _grid.is_in_boundsv(c) or _grid.is_point_solid(c):
+			if _grid.is_point_solid(c):
 				continue
 			var g: float = gap.call(Vector2(c) * CELL)
 			if g < BODY:

@@ -518,7 +518,8 @@ func _own_lane_turns(a: Dictionary, from_id: String, to_id: String) -> int:
 
 
 ## Fastest way between two worlds: {"path": [next, ..., to], "turns": n}.
-func find_route(from_id: String, to_id: String, small: bool = true) -> Dictionary:
+## round = a world nobody gets past (Veteran.blocked).
+func find_route(from_id: String, to_id: String, small: bool = true, round := "") -> Dictionary:
 	if from_id == to_id or not planets.has(from_id) or not planets.has(to_id):
 		return {"path": [], "turns": 0}
 	var dist := {from_id: 0}
@@ -532,6 +533,8 @@ func find_route(from_id: String, to_id: String, small: bool = true) -> Dictionar
 		for l in planets[cur].links:
 			# Big ships keep to the lanes, but can put in at a large outpost.
 			if is_station(l) and not small and not (l == to_id and big_docks(l)):
+				continue
+			if l == round and l != to_id:
 				continue
 			var nd: int = dist[cur] + lane_turns(cur, l)
 			if not dist.has(l) or nd < dist[l]:
@@ -717,6 +720,9 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 		var dr := ChipStory.drained_say()
 		speak.emit(String(dr[0]), String(dr[1]), "")
 		return false
+	if Veteran.shut(to_id) and to_id != a.planet:
+		message.emit(Veteran.shut_text())
+		return false
 	var path: Array = a.get("path", [])
 	if not path.is_empty() and path[0] == to_id:
 		a.path = [to_id]
@@ -726,7 +732,7 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 		message.emit("%s: small ships only. Capital ships need a large outpost: %s." % [planets[to_id].name, big_dock_names()])
 		return false
 	var start: String = path[0] if not path.is_empty() else a.planet
-	var r := find_route(start, to_id, is_small_ship(a))
+	var r := find_route(start, to_id, is_small_ship(a), Veteran.blocked())
 	if start == to_id:
 		r = {"path": []}
 	elif r.path.is_empty():
@@ -2517,7 +2523,7 @@ func _killed(t: Dictionary, planet_id: String) -> void:
 			story.dead = {}
 		story.dead[cid] = _now()
 	message.emit("KIA: %s, on %s" % [t.name, place_name(planet_id)])
-	if sync_promotions and String(t.get("tracker_id", "")) != "":
+	if sync_promotions and String(t.get("tracker_id", "")) != "" and not t.get("game_only", false):
 		write_promo_file()
 
 
@@ -3070,6 +3076,7 @@ func load_data(data) -> bool:
 	Perks.sync_all()
 	Finds.sync()
 	Beside.sync()
+	Veteran.sync()
 	Contacts.sync()
 	fittings.migrate()
 	lab.sync_fighters()
@@ -3242,7 +3249,7 @@ func write_promo_file() -> bool:
 	# The fallen too (Casper, round 15): the tracker marks them KIA.
 	var kia := []
 	for t in fallen:
-		if String(t.get("tracker_id", "")) != "":
+		if String(t.get("tracker_id", "")) != "" and not t.get("game_only", false):
 			kia.append({"tracker_id": t.tracker_id, "name": t.name, "num": t.get("num", ""),
 				"at": int(t.get("fell", {}).get("at", 0)), "place": String(t.get("fell", {}).get("p", ""))})
 	f.store_string(JSON.stringify({"v": 2, "app": "republic-strategist", "promotions": list, "fallen": kia}, " "))
@@ -4022,7 +4029,7 @@ func ship_retreat(a: Dictionary) -> void:
 	if home == "" or home == a.planet:
 		a.path = []
 		return
-	var r := find_route(a.planet, home, is_small_ship(a))
+	var r := find_route(a.planet, home, is_small_ship(a), Veteran.blocked())
 	a.path = r.path
 	if not r.path.is_empty():
 		a.hop = ship_lane_turns(a, a.planet, r.path[0])
@@ -4335,7 +4342,7 @@ func nearest_cis_world(from_pid: String) -> String:
 	var at: Vector2 = planets[from_pid].pos if planets.has(from_pid) else planets[HOME].pos
 	for pid in planets:
 		var p: Dictionary = planets[pid]
-		if p.owner != CIS or pid == from_pid or p.get("kind", "") == "station":
+		if p.owner != CIS or pid == from_pid or p.get("kind", "") == "station" or Veteran.shut(pid):
 			continue
 		var d: float = at.distance_to(p.pos)
 		if d < bd:

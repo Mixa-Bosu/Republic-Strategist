@@ -1,5 +1,5 @@
 {
-	"_about": "Which song plays where. A name is a file in assets/audio/music/ (or your own in local_music/); a name with no file is skipped. name@20: it comes in 20 seconds from its start. SCENES. lead: plays first, loud over the gunship ride or the fleet's arrival, then quiet. tracks: follow at the quiet level, then the lead again. mixed: the tracks in a new order every time, each once before any comes again (one that is written twice comes up twice as often). lead_every: the lead comes back after so many of them. level: the quiet level in dB (-17 if left out). hub: the ship (your own music_hub in local_music/ comes round with them). attack: droids on their way to one of your worlds, or on it: one song, once through. title: the title screen. victory: its first track plays once when a battle is won. STORY: the names a story scene asks for ([music mixoo]), each with its song: of a list the first that is on disk, of mixed another one every time. mixoo: the ship and the fleet. high_command: the war room. crew: a talk aboard. scan: the chip. won: a fight won. won_war, lost: how it ends. fight: a fight. PLACES: a screen or a world with a song of its own. kamino: Kamino's planet screen, Chime's Kamino page, and first after the lead in a battle there. high_command: the generals' orders.",
+	"_about": "Which song plays where. A name is a file in assets/audio/music/ (or your own in local_music/); a name with no file is skipped. name@20: it comes in 20 seconds from its start. SCENES. lead: plays first, loud over the gunship ride or the fleet's arrival, then quiet. tracks: follow at the quiet level, then the lead again. mixed: the tracks in a new order every time, each once before any comes again (one that is written twice comes up twice as often). lead_every: the lead comes back after so many of them. level: the quiet level in dB (-17 if left out). hub: the ship (your own music_hub in local_music/ comes round with them). attack: droids on their way to one of your worlds, or on it: one song, once through. title: the title screen. victory: its first track plays once when a battle is won. STORY: the names a story scene asks for ([music mixoo]), each with its song: of a list the first that is on disk, of mixed another one every time. mixoo: the ship and the fleet. high_command: the war room. crew: a talk aboard. scan: the chip. won: a fight won. won_war, lost: how it ends. fight: a fight. The elevator chapter: city (the port and the street), odom (his flat), unease (something is wrong), gas (the lift), farewell (goodbyes), haze (the crystal fields), page (page forty-one). PLACES: a screen or a world with a song of its own. kamino: Kamino's planet screen, Chime's Kamino page, and first after the lead in a battle there. high_command: the generals' orders.",
 	"scenes": {
 		"ground": {"lead": "music_dawnbreaker", "lead_every": 2, "mixed": true, "tracks": ["hunted", "legionnaire", "juggernaut@60", "battlefront", "troopers_march", "pursuit_and_escape"]},
 		"space": {"lead": "music_dawnbreaker", "lead_every": 3, "mixed": true, "tracks": ["pathfinder", "pathfinder", "hunted@26", "hunted@26", "terminus", "titan", "the_chase", "chase_scherzo", "escape_from_the_empire", "millenium_falcon_chase"]},
@@ -17,7 +17,14 @@
 		"won": ["where_stars_fall", "music_command"],
 		"won_war": ["call_to_adventure", "space_adventures"],
 		"lost": ["the_fall", "music_command"],
-		"fight": ["escape_from_the_empire", "music_battle"]
+		"fight": ["escape_from_the_empire", "music_battle"],
+		"city": ["passage_of_time", "music_command"],
+		"odom": ["there_is_a_place@40", "music_command"],
+		"unease": ["dark_ruins_exploration", "undertow"],
+		"gas": ["the_ancient_sith_temple", "undertow"],
+		"farewell": ["hiraeth@60", "music_command"],
+		"haze": ["undertow@20", "music_command"],
+		"page": ["the_distant_sun", "music_command"]
 	},
 	"places": {
 		"kamino": "mystical_underwater_city",

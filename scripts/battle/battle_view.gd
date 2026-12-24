@@ -67,6 +67,7 @@ var _was := {}                # where the player had the camera before that
 var _follow := {}             # who the camera goes with on the droids' turn (or {})
 var _gaps := {}               # how close a man can get to each piece of cover (cover_gap)
 var _prop_cells := {}
+var prism: VetLandingView     # the top floor of Prism Court, while it is fought over (VetLanding)
 const PANEL_SHIFT := 0.09
 const FOLLOW_DIST := 17.0      # how near the camera comes on the droids' turn
 const PILLAR_SUNK := 0.22      # how much of a standing rock is in the ground
@@ -140,6 +141,9 @@ func _clear() -> void:
 	_follow = {}
 	_was = {}
 	_deck = {}
+	if prism != null:
+		prism.give_back()
+	prism = null
 	_door_open = []
 	_field_doors = []
 	_props = []
@@ -186,6 +190,9 @@ func _tw() -> Tween:
 
 
 func build(planet_id: String, grid: Array, units: Array, compound := {}, doors := [], props := []) -> void:
+	if planet_id == VetLanding.PID:
+		VetLandingView.build(self, grid, units)
+		return
 	var indoor: bool = Terrain.biome(planet_id).get("indoor", false)
 	_clear()
 	_world = Terrain.biome_key(planet_id)
@@ -498,6 +505,8 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 ## Doors slide apart for whoever stands next to them (battle.gd decides).
 ## states: "auto" / "open" (forced) / "locked", for the field doors' lamps.
 func set_doors(open: Array, states: Array = []) -> void:
+	if prism != null:
+		return                # (hers open once: VetLandingView.let_in)
 	if not _field_doors.is_empty():
 		_set_field_doors(open, states)
 		return
@@ -1559,6 +1568,8 @@ static func _ring_of(side: String) -> Color:
 # ================================================================ coordinates
 
 func ground_height(x: float, z: float) -> float:
+	if prism != null:
+		return prism.height(x)
 	if _noise == null:
 		return 0.0
 	if not _floors.is_empty():
@@ -2817,7 +2828,7 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 	# One of yours stays where he fell: he may be bleeding out (battle.gd's u.down).
 	var stays: bool = u.side == Game.REPUBLIC and not u.t.get("droid", false)
 	var tw := _tw().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	if (v.rig is TrooperRig and (v.rig as TrooperRig).play_death(_death_way(v.node, push))) or (v.rig is DroidRig and (v.rig as DroidRig).play_death()):
+	if (v.rig is TrooperRig and (v.rig as TrooperRig).play_death(_death_way(v.node, push) if prism == null else prism.way_down(v.node, push))) or (v.rig is DroidRig and (v.rig as DroidRig).play_death()):
 		if stays:
 			tw.tween_interval(1.4)
 			tw.tween_callback(func(): v.lying = true; update_down(u))

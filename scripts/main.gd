@@ -70,6 +70,8 @@ var _file_dialog: FileDialog
 var _battle_queue: Array = []
 var _after_vn := Callable()
 var _no_tracker: Control   # "Play without a tracker?" on the title screen
+var vet_pick: VetPick       # which two come along to Christophsis
+var vet_run: VetRun         # ... and the way there and back while it plays
 var _warm: RoomWarm        # the note while the ship is got ready (v0.81)
 
 
@@ -99,16 +101,17 @@ func _ready() -> void:
 	room.relief_requested.connect(_call_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, muster, _warm]:
+		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, muster, vet_pick, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
-		return false
+		return vet_run != null
 
 	# On foot in the war room, the walker lets go of the mouse for these too.
 	room.needs_cursor = func() -> bool:
 		return (_prompt != null and _prompt.visible) or (_alert != null and _alert.visible) or (_no_tracker != null and _no_tracker.visible) \
 			or (_title != null and _title.visible) or (vn != null and vn.visible) or (difficulty_view != null and difficulty_view.visible) \
-			or (loader != null and loader.visible) or (cinematic != null and cinematic.visible) or (muster != null and muster.visible)
+			or (loader != null and loader.visible) or (cinematic != null and cinematic.visible) or (muster != null and muster.visible) \
+			or (vet_pick != null and vet_pick.visible)
 
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -353,6 +356,11 @@ func _ready() -> void:
 	_build_prompt()
 	# The game menu (v0.48): save, load, exit. Esc on foot, the title's
 	# Load tile.
+	vet_pick = VetPick.new()
+	_ui.add_child(vet_pick)
+	vet_pick.picked.connect(func(a: Dictionary, b: Dictionary): Veteran.take(a, b))
+	vet_pick.closed.connect(func(): room.refresh())
+	room.chapter_requested.connect(_run_chapter)
 	system_menu = SystemMenu.new()
 	_ui.add_child(system_menu)
 	system_menu.visibility_changed.connect(_scene_waits)
@@ -361,7 +369,7 @@ func _ready() -> void:
 	room.menu_requested.connect(func(): system_menu.open())
 	battle.pause_requested.connect(func():
 		if not system_menu.visible and not (_alert != null and _alert.visible):
-			system_menu.open("main", true, battle))
+			system_menu.open("main", true, vet_run if vet_run != null else battle))
 	system_menu.help_requested.connect(func(): room.help_requested.emit())
 	system_menu.sync_requested.connect(func(): room.import_requested.emit())
 	system_menu.dev_requested.connect(func(): room.dev_requested.emit())
@@ -722,6 +730,8 @@ func _go_aboard(slot: String) -> void:
 			resume_opening()
 		"travel":
 			_travel()
+		_ when Veteran.step() == "run":
+			_run_chapter()       # (on the way to Christophsis: from the beginning of that part)
 		_:
 			_enter_room(true)
 			room.toast(("Loaded: %s. War paused. Space: play." if Game.ground_call.is_empty() else "Loaded: %s. Ground mission: hangar.") % Saves.read_meta(slot).get("name", "save"))
@@ -733,9 +743,12 @@ func _close_all() -> void:
 		space_view.close()
 	promotion.drop()
 	for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail,
-			help_library, dev_menu, brig, calls, threats, prizes, reveal, plan, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
+			help_library, dev_menu, brig, calls, threats, prizes, reveal, plan, vet_pick, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
 		if c != null and is_instance_valid(c) and c.visible:
 			c.hide()
+	if vet_run != null:
+		vet_run.stop()
+		vet_run = null
 	battle.drop()
 	Operation.live = {}
 	if muster != null and muster.visible:
@@ -1316,6 +1329,10 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 	if pid == "prize":
 		_prize_finished(survivors)
 		return
+	if pid == VetLanding.PID:
+		if vet_run != null:
+			vet_run.fought(winner == Game.REPUBLIC)
+		return
 	if pid == "relief":
 		# Beside another regiment: the ground rule for the men who went down
 		# (wounded, as aboard ship), then the story.
@@ -1643,6 +1660,13 @@ func toggle_dev_menu() -> void:
 			dev_menu.toggle()
 			promotion.open(men))
 		dev_menu.relief_requested.connect(_start_relief)
+		dev_menu.chapter_requested.connect(func(what: String):
+			if what == "":
+				_run_chapter()
+				return
+			Veteran.set_flags()
+			_name_them()
+			_play_story(Veteran.story_path(what), _enter_room.bind(false), Veteran.stand_in()))
 		dev_menu.space_test_requested.connect(func(): _open_space("test"))
 	dev_menu.toggle()
 
@@ -1915,6 +1939,7 @@ func _prologue_poll() -> void:
 	if not Prologue.active():
 		_chip_poll()
 		_pods_poll()
+		_vet_poll()
 		_side_poll()
 		return
 	if Pods.night_due():
@@ -1968,6 +1993,7 @@ func _chip_poll() -> void:
 	if path == "":
 		return
 	if what == "lead_scene":
+		Veteran.retake()
 		Game.flags["lead_world"] = ChipStory.pick_lead_world()
 	_play_story(path, func():
 		ChipStory.after_story(what)
@@ -1995,6 +2021,53 @@ func _pods_poll() -> void:
 		_enter_room(false), Pods.stand_in())
 
 
+## The veteran on Christophsis (Veteran): the scenes aboard before and after,
+## the pick of the two who come along, and the way there itself (VetRun).
+func _vet_poll() -> void:
+	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or vet_run != null or vet_pick.visible:
+		return
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
+		return
+	if Veteran.take_pick():
+		vet_pick.open()
+		return
+	if Veteran.step() == "run":
+		_run_chapter()
+		return
+	var what := Veteran.take_due()
+	if what == "":
+		return
+	Veteran.set_flags()
+	_name_them()
+	_play_story(Veteran.story_path(what), func():
+		Veteran.after_story(what)
+		Game.queue_save()
+		if Veteran.step() == "run":
+			_run_chapter()      # (from the hangar straight into the blockade)
+		else:
+			_enter_room(false), Veteran.stand_in())
+
+
+## Who "First", "Second" and "Pilot" are, for the scene player.
+func _name_them() -> void:
+	if vn.get("live") != null:
+		vn.live.names = Veteran.names()
+
+
+func _run_chapter() -> void:
+	if vet_run != null or Veteran.step() != "run":
+		return
+	Game.auto_pause()
+	vet_run = VetRun.new()
+	add_child(vet_run)
+	vet_run.over.connect(func():
+		vet_run.queue_free()
+		vet_run = null
+		_autosave_soon("Christophsis")
+		_enter_room(false))
+	vet_run.start(self)
+
+
 ## The side stories' scenes (Hunker's, Soi's and the calls for help), same rules.
 func _side_poll() -> void:
 	if Game.phase != "campaign" or Game.game_over != "" or vn.visible:
@@ -2005,6 +2078,10 @@ func _side_poll() -> void:
 	var path := SideStories.story_path(what)
 	if path == "":
 		return
+	if path.contains("/veteran/"):
+		Veteran.set_flags()
+	elif path.contains("/pods/"):
+		Pods.set_flags()
 	_play_story(path, func():
 		SideStories.after_story(what)
 		Game.queue_save()

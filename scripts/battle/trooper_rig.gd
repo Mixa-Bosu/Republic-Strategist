@@ -608,6 +608,13 @@ func clip_time() -> float:
 	return _player.current_animation_position
 
 
+## Seconds till his clip is over, or INF if it goes round and round.
+func clip_left() -> float:
+	if _player == null or _player.current_animation == "" or _player.get_animation(_player.current_animation).loop_mode != Animation.LOOP_NONE:
+		return INF
+	return (_player.current_animation_length - _player.current_animation_position) / maxf(_player.speed_scale, 0.01)
+
+
 ## How fast his clips run (a walk goes as fast as his feet do).
 func clip_speed(k: float) -> void:
 	if _player != null:

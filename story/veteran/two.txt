@@ -1,0 +1,319 @@
+# Scene 16, and the first half of 17: two respirators, three men. What you say
+# here is for good. Mate is the one who has the respirator in the end, Lost the
+# one who stays: [do chose ...] settles which is which (Veteran.chose).
+[place vet_lift red]
+[view free]
+[do gas on 0.55]
+[do filter 19 14 16]
+[fade in 0.5]
+[do cut 17]
+[wait 3]
+[look first hole]
+[look second hole]
+[wait_cue cut]
+[do hole]
+[wait_cue hole]
+[do pack 1]
+[wait_cue pack]
+Pilot: It's got its own air! There's no filter in it, so there's nothing for that stuff to get through! The tubes go in your helmet!
+Second: Good lad. Good LAD. Next one.
+[do pack 2]
+[wait_cue pack]
+Second: Next one.
+[wait 1.8]
+Second: ...Next one.
+[wait 0.6]
+Pilot: It's a two-seat cockpit.
+First: Where's yours, then?
+Pilot: I don't need one! I've only just got here, mine's nearly full!
+First: His helmet's fresh. We could have that.
+Second: Then who does the cutting?
+[do cut 900]
+Pilot: I can make it bigger! I can. It's thick, that's all it is. I need six minutes!
+[do arm]
+[wait_cue arm]
+[do filter 17 12 14 6]
+First: What have we got?
+Second: Three.
+[look second you]
+[do wear you]
+[wait_cue wear]
+[do filter men 12 14]
+Second: Commander's orders, sir. The General first.
+[wait 1.4]
+[look first second]
+First: There's two tubes. One each.
+[look second first]
+Second: One brings the air in. The other one takes it away. You need both.
+First: We could swap it. Turn and turn about.
+Second: Pull the tubes out and there's two holes in your helmet. You'd get one breath, and it'd be that.
+First: Right. So it's one.
+[music farewell 6]
+[do offer]
+[look first you]
+[look second you]
+[wait 0.8]
+[label choose]
+[timer 40 cant]
+? One respirator
+- "{v_first}." -> give1
+- "{v_second}." -> give2
+- "I can't choose." -> cant
+- "Take mine." -> mine
+
+[label mine]
+[jump_if v_who_second dumpling mine_d]
+Second: No, sir.
+First: No, sir. ...That's the first order I've ever refused. Did I do it right?
+Second: You did it right.
+[jump choose]
+[label mine_d]
+Second: No, sir.
+First: No, sir. ...That's the first order I've ever refused. Did I do it right?
+Second: You did it right.
+[jump choose]
+
+# ---------------------------------------------- one of them gives it to the other
+
+[label cant]
+[do chose cant]
+[jump_if v_gives first first_gives]
+[jump second_gives]
+
+[label first_gives]
+[jump_if v_pair halves_dumpling halves_gives]
+[look first you]
+First: {v1_speaks}
+[do wear second]
+[wait_cue wear]
+Second: {v2_worn}
+[jump stays]
+
+[label second_gives]
+[jump_if v_pair halves_dumpling dumpling_gives]
+[look second you]
+Second: {v2_speaks}
+[do wear first]
+[wait_cue wear]
+First: {v1_worn}
+[jump stays]
+
+[label halves_gives]
+First: Right. I'll say it, then, before I forget. ...Dumpling has it.
+Second: No.
+First: That night on the kit bags, you worked it out before me. You said, "We'd have been on her." And you stopped eating. I never want to see you do that again.
+Second: Then don't make me!
+[do helmets]
+[wait_cue helmets]
+[do wear second]
+[wait_cue wear]
+[jump halves_done]
+
+[label dumpling_gives]
+Second: Don't you worry about it, sir. ...Halves has it. That's that.
+First: You can't just say it.
+Second: Somebody's got to finish that letter.
+First: You do it! It's to you!
+Second: I've read it, you know. As far as you've got. I read it when you were asleep.
+First: You said you hadn't!
+Second: It's good, Halves. ...It's really good.
+[clip first gest/laugh]
+[wait 1.6]
+[do wear first]
+[wait_cue wear]
+[jump dumpling_eats]
+
+# ---------------------------------------------- you say who
+
+[label give1]
+[do chose first]
+[jump_if v_pair halves_dumpling halves_wears]
+First: {v1_given}
+[do wear first]
+[wait_cue wear]
+First: {v1_worn}
+[jump stays]
+
+[label give2]
+[do chose second]
+[jump_if v_pair halves_dumpling dumpling_wears]
+Second: {v2_given}
+[do wear second]
+[wait_cue wear]
+Second: {v2_worn}
+[jump stays]
+
+# ---------------------------------------------- Halves stays
+
+[label dumpling_wears]
+Second: No. No, sir, give it to him, he's...
+[do wear second]
+[wait_cue wear]
+[label halves_done]
+[do filter own 6 1]
+First: There. That's done.
+Second: Take it off. Halves. Take it OFF me.
+First: Can't. There's two holes in your helmet now. You'd only let it in.
+[do sit]
+[wait_cue sit]
+[wait 1]
+[do letter]
+[wait_cue letter]
+[do give]
+First: Here. You can read it now.
+[wait_cue give]
+Second: You said it wasn't done.
+First: It is now.
+Second: You never finish anything.
+First: I know.
+[look first you]
+? Halves
+- "Thank you, Halves." -> thanks_h
+- "I'm sorry." -> sorry_h
+- Say nothing. Sit with him. -> sit_h
+
+[label thanks_h]
+First: Did I do all of it, sir?
+[wait 0.6]
+You tell him he did.
+[jump last_h]
+[label sorry_h]
+First: Don't be, sir. We should've been on the Bastion, him and me. Our transport was late. All of this was extra.
+[jump last_h]
+[label sit_h]
+[do hand]
+[wait_cue hand]
+
+[label last_h]
+[do filter own 0 2.5]
+[wait 2.4]
+First: It doesn't hurt. Tell them that. It's like when you're half asleep, and...
+[do sleep]
+[wait_cue sleep]
+[wait 2.2]
+[jump open]
+
+# ---------------------------------------------- Dumpling stays
+
+[label halves_wears]
+First: Me? No. Why me? I'll only lose it.
+[do wear first]
+[wait_cue wear]
+[label dumpling_eats]
+[do filter own 6 1]
+Second: You eat. Every day. I've told Stew to watch you.
+First: When did you tell Stew?
+Second: First day.
+[do sit]
+[wait_cue sit]
+[do dumpling]
+Second: Here. The soup's on the inside. Don't bite it like you usually do.
+First: You have it.
+Second: I'm not hungry.
+[wait_cue dumpling]
+[look second you]
+? Dumpling
+- "Tell me about the man with the cart." -> cart
+- "I'm sorry." -> sorry_d
+- Say nothing. Sit with him. -> sit_d
+
+[label cart]
+Second: He'll show you how, if you ask him nicely. ...Get his name for me, sir. When it's all over. Coruscant, lower levels. You'll smell it.
+[jump last_d]
+[label sorry_d]
+Second: We sat on our kit bags for nine hours, sir. Moaning about a late transport. ...I'd sit there again.
+[jump last_d]
+[label sit_d]
+[do lean]
+[wait_cue lean]
+
+[label last_d]
+[do filter own 0 2.5]
+[wait 2.2]
+[look second first]
+Second: Finish the letter.
+First: I will. I'll finish it. I'll finish it tonight.
+[do sleep]
+[wait_cue sleep]
+[wait 2.2]
+[jump open]
+
+# ---------------------------------------------- anybody else stays
+
+[label stays]
+[do filter own 6 1]
+[do sit]
+[wait_cue sit]
+[wait 0.6]
+[jump_if v_who_lost bell bell_stays]
+[jump_if v_who_lost halves letter_stays]
+[jump_if v_who_lost dumpling bar_stays]
+[look lost you]
+{vl_does}
+[jump says]
+[label bell_stays]
+[do plate]
+[wait_cue plate]
+[jump says]
+[label letter_stays]
+[do letter]
+[wait_cue letter]
+[jump says]
+[label bar_stays]
+[clip lost gest/pat_pocket]
+[wait 1]
+[label says]
+[look lost you]
+Lost: {vl_stays}
+? {v_lost}
+- "Thank you." -> thanks
+- "I'm sorry." -> sorry
+- Say nothing. Sit with him. -> sit
+[label thanks]
+[wait 0.8]
+[do hand]
+[wait_cue hand]
+[jump last]
+[label sorry]
+[wait 0.6]
+Lost: Don't be, sir.
+[jump last]
+[label sit]
+[do hand]
+[wait_cue hand]
+
+[label last]
+[do filter own 0 2.5]
+[wait 2]
+[do lean]
+[wait_cue lean]
+[do sleep]
+[wait_cue sleep]
+[wait 2.2]
+
+# ---------------------------------------------- scene 17: the floor opens
+
+[label open]
+[do filter off]
+[do open]
+[wait_cue open]
+[sfx step_b1_2 -14]
+[wait 0.8]
+? Four of you. Three breathing.
+- "We're taking him with us." -> with
+- "Go. Go!" -> go
+
+[label with]
+Pilot: Sir. He's still out there with that rifle. I can get three people over that lobby. I can't get four.
+[do rifle]
+Mate: Leave him. ...LEAVE him, sir. He'd never forgive me if I got you shot.
+[jump rifle]
+
+[label go]
+[do rifle]
+[label rifle]
+[wait_cue rifle]
+[wait 0.6]
+[music stop 3]
+[fade out 0.8]
+[end]

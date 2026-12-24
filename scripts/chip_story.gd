@@ -22,17 +22,16 @@ extends RefCounted
 ##               office, a building, two more worlds, PATROL_TURNS turns of
 ##               patrolling. A few turns in, Cider wants to try something on
 ##               the chip, for the second memory. Nothing waits for that one
-##   lead_scene  the lead (story/chip/lead.txt)
-##   lead        someone knows the logo. The next chapter (the veteran and the
-##               lift) starts from here. It waits for a pilot of your own
-##               (chapter_problem), and it isn't built yet.
+##   lead_scene  the lead (story/veteran/lead.txt)
+##   lead        someone knows the logo. From here on it is the veteran's
+##               chapter (Veteran), which waits for a pilot of your own
 ## The patrols themselves are game_state.gd's (set_patrol, _run_patrols).
 
 const SCAN_TURNS := 2
 const NEW_WORLDS := 2       # worlds to take once the hunt starts
 const PATROL_TURNS := 12    # turns of patrolling, all worlds added up
 const STORIES := {"full_scan": "res://story/chip/full_scan.txt", "scan_result": "res://story/chip/scan_result.txt",
-	"patrols": "res://story/chip/patrols.txt", "lead_scene": "res://story/chip/lead.txt"}
+	"patrols": "res://story/chip/patrols.txt", "lead_scene": "res://story/veteran/lead.txt"}
 ## What the patrols hear while they ask around (a line in the comms log now
 ## and then).
 const RUMOURS := [
@@ -142,8 +141,8 @@ static func after_story(what: String) -> void:
 			Game._log("Minks's patrols are asking about the logo on Anaxes. Every world you take is a world they can ask on.")
 		"lead_scene":
 			s.step = "lead"
-			s.lead_turn = Game.turn      # (Beside: the dead channel, a while after this)
-			Game._log("A lead: someone on %s knows the logo." % String(Game.flags.get("lead_world", "Anaxes")))
+			s.lead_turn = Game.turn
+			Veteran.begin()
 	Game.queue_save()
 	Game.changed.emit()
 
@@ -265,13 +264,12 @@ static func steps_left() -> Array:
 				{"text": "Patrol turns: %d/%d (asking about the logo)" % [mini(turns, PATROL_TURNS), PATROL_TURNS], "done": turns >= PATROL_TURNS, "act": ""},
 			]
 		"lead":
-			return ([pilot_goal()] if Pods.used() else []) + [{"text": "Lead found on %s (story continues in a later update)" % String(Game.flags.get("lead_world", "Anaxes")), "done": false, "act": ""}]
+			return Veteran.objectives()
 	return []
 
 
-## Your own men who can fly. Soi stays aboard on the next one, and the [C]s of
-## the hub don't go (Casper: "you cant start the story mission like i said
-## without a pilot").
+## Your own men who can fly (Casper: "you cant start the story mission like i
+## said without a pilot"). Nobody of the story: "one of the new lads".
 static func pilots() -> Array:
 	return _flyers(func(t): return Classes.of(t) == "pilot")
 
@@ -283,9 +281,14 @@ static func _flyers(is_one: Callable) -> Array:
 			continue
 		for sq in a.squads:
 			for t in sq.troopers:
-				if is_one.call(t) and not String(t.get("cast", "")) in ["tessek", "pike"]:
+				if is_one.call(t) and String(t.get("cast", "")) == "" and not t.get("droid", false):
 					out.append(t)
 	return out
+
+
+## The men somebody could make a pilot of.
+static func recruits() -> Array:
+	return _flyers(func(_t): return true)
 
 
 ## Why the next chapter can't start yet ("" = it can). The chapter asks this.
@@ -322,7 +325,7 @@ static func title() -> String:
 		"scan", "scanning":
 			return "The full scan"
 		"lead":
-			return "A lead"
+			return Veteran.title()
 	return "The logo"
 
 
@@ -335,6 +338,8 @@ static func pick_lead_world() -> String:
 		var n := int(Game.planets[pid].get("patrol_turns", 0))
 		if pid == Game.HOME:
 			n -= 1000
+		if pid == Veteran.WORLD:
+			continue      # (they are about to go there)
 		if n > best_n:
 			best_n = n
 			best = pid
@@ -351,6 +356,9 @@ static func urgent(id: String) -> bool:
 			return id == Memories.doctor()   # Cider (his hub id is still "pike"), or who stands in for him
 		"patrols_ask":
 			if id == "minks":
+				return true
+		"lead":
+			if Veteran.urgent(id):
 				return true
 	return Memories.asking() and id == Memories.doctor()
 
@@ -369,6 +377,8 @@ static func needs(id: String) -> bool:
 static func talk(id: String) -> Dictionary:
 	if Memories.asking() and id == Memories.doctor() and step() != "patrols_ask":
 		return Memories.talk()
+	if step() == "lead":
+		return Veteran.talk(id)
 	var n := {}
 	if step() == "scan":
 		var ship := Game.mixoo_ship()

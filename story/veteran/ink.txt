@@ -1,0 +1,28 @@
+# Scene 22, the first page of it: Minks's book, in ink. What you pick is what
+# the memorial says about the pilot, for good (Veteran.epitaph).
+[place vet_ink]
+[view seat table]
+[music farewell 6]
+[fade in 1.6]
+[wait 1]
+Minks: The pilot. Name, number, what he was good at. You were with him at the end, sir. I wasn't. What was he good at?
+? The pilot
+- "He kept the engine warm." -> warm
+- "He came back for us." -> back
+- "He knocked first." -> knocked
+[label warm]
+[set v_epitaph Kept_the_engine_warm.]
+[jump name]
+[label back]
+[set v_epitaph Came_back_for_us.]
+[jump name]
+[label knocked]
+[set v_epitaph Knocked_first.]
+[label name]
+[jump_if v_unnamed no end]
+[wait 0.6]
+Minks: I've got his number, sir. He never had a name. He was still working towards one.
+Mate: Give him one, then.
+[label end]
+[keep]
+[end]

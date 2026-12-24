@@ -27,7 +27,9 @@ const MAIN := [
 	{"title": "Hold Anaxes", "pic": "anaxes_canyon.jpg", "steps": ["dig_in", "defend", "free"]},
 	{"title": "The full scan", "pic": "mixoo_medbay.jpg", "steps": ["scan", "scanning", "scan_result", "patrols_ask", "patrols"]},
 	{"title": "The logo", "pic": "mixoo_command.jpg", "steps": ["hunt", "lead_scene"]},
-	{"title": "A lead", "pic": "separatist_lab.jpg", "steps": ["lead"]},
+	{"title": "Three chairs", "pic": "vet_chairs.jpg", "steps": ["lead", "hunker", "hangar", "pilot", "ready", "minks", "flour"]},
+	{"title": "1140 Prism Court", "pic": "vet_window.jpg", "steps": ["run"]},
+	{"title": "The docket", "pic": "vet_docket.jpg", "steps": ["docket", "stamp", "general"]},
 ]
 
 ## What a chapter's "after" waits for (SoFar), in words.
@@ -93,6 +95,8 @@ static func total() -> float:
 ## Which chapter of MAIN you're in.
 static func main_step() -> int:
 	var at := Prologue.step() if Prologue.active() else ChipStory.step()
+	if at == "lead" and Veteran.step() != "":
+		at = Veteran.step()
 	for i in MAIN.size():
 		if at in MAIN[i].steps:
 			return i
@@ -276,6 +280,8 @@ static func _missions(id: String) -> Array:
 				out.append(_shown(_entry("Mission", f.title, "wait", "Call incoming", "", "Call incoming"), f.title))
 			"relief":
 				out.append(_entry("Mission", f.title, "now", "Fly a detachment to %s. Order: Relieve" % Beside.world_name(reg), Beside.way(reg)))
+			_ when f.has("story"):
+				out.append(_entry("Mission", f.title, "locked", "Opens in the main story, chapter 9", "", "Mission later"))
 			_:
 				var why := _hunt_waits(int(f.after)) if not f.has("pod") else _pod_waits(reg)
 				if why == "" and not (reg in Beside.OWN or Beside.introduced()):
@@ -286,11 +292,11 @@ static func _missions(id: String) -> Array:
 
 ## The same for the men in the escape pods (Beside._time).
 static func _pod_waits(reg: String) -> String:
-	if ChipStory.step() != "lead":
-		return "Opens in the main story, chapter 7"
+	if not Veteran.over():
+		return "Opens in the main story, chapter 9"
 	if reg != "50" and Beside.step("50") != "done":
 		return "Opens after: another call"
-	var left := int(ChipStory.state().get("lead_turn", Game.turn)) + Beside.POD_AFTER if reg == "50" else int(Beside.state("50").get("home_turn", Game.turn)) + Beside.POD_GAP
+	var left := int(Game.flags.get("lift_turn", Game.turn)) + Veteran.AFTER if reg == "50" else int(Beside.state("50").get("home_turn", Game.turn)) + Beside.POD_GAP
 	return "Opens in %s" % _turns(left - Game.turn) if left > Game.turn else ""
 
 

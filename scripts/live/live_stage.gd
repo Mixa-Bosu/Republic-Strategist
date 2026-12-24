@@ -18,6 +18,7 @@ extends Control
 ##   [lead ID]                  who the corner cameras follow (you)
 ##   [put ID MARK]              [walk ID MARK...]  [run ID MARK...]
 ##   [follow ID ID]  [stay ID]  [face ID MARK]  [look ID MARK]  [look ID off]
+##                              (you, in a seat: your head turns there)
 ##   [clip ID lib/clip]         once;  [pose ID lib/clip] until [pose ID off]
 ##   [helmet ID on|off]  [gun ID on|off]  [carry ID bag|off] [carry ID bag up]  [gone ID]
 ##   [carry ID box]           a box of papers, in both arms
@@ -140,6 +141,7 @@ var _free_mouse := false
 var _seat := Transform3D.IDENTITY    # where your head is when you can't move it
 var _seat_look := Vector2.ZERO
 var _seat_wide := Vector2(1.35, 0.8)
+var _seat_v := Vector2.ZERO          # how fast your head turns there by itself ([look you X])
 var _ask: PanelContainer
 var _ask_text: Label
 var _ask_bar: ProgressBar
@@ -579,6 +581,9 @@ func way(a: Vector2, b: Vector2, who: LiveMan) -> PackedVector2Array:
 			at = Vector2((m.to.at as Vector3).x, (m.to.at as Vector3).z)
 		if at.distance_to(b) > 0.7 and at.distance_to(a) > 0.6:
 			crowd.append([at, 0.5])
+	for c in place.movers:
+		if (c[0] as Vector2).distance_to(b) > 0.7 and (c[0] as Vector2).distance_to(a) > 0.6:
+			crowd.append([c[0], 0.5])
 	var w := plan.way(a, b, crowd)
 	if w.size() > 0 and a.distance_to(w[0]) > 0.05:
 		w.insert(0, a)
@@ -1046,6 +1051,9 @@ func _talks(m: LiveMan, text: String) -> void:
 	if m.man == null:
 		return
 	m.talk = 0.9 + text.length() / 26.0
+	var f := VetFolk.face(m.man)          # (townspeople have a mouth)
+	if f != null:
+		f.speak(m.talk - 0.6)
 	if m.man.flow != null:
 		m.man.flow.talking = true
 	var g := GesturePick.for_line(text)
@@ -1352,13 +1360,13 @@ func _walk_you(delta: float) -> void:
 			circles.append([m.pos(), 0.27])
 	var input := keys
 	if _keys_t > 0.0 or view == "free":
-		you.circles = place.circles + circles
+		you.circles = place.circles + place.movers + circles
 		you.fast = RUN_EYES / HubWalk.SPEED if (me.runs and going) or Input.is_key_pressed(KEY_SHIFT) else 1.0
 	elif going:
 		you.circles = place.circles
 		input = _along(delta)
 	else:
-		you.circles = place.circles + circles
+		you.circles = place.circles + place.movers + circles
 	if you.step(input, delta):
 		Sfx.play("step_deck", 2.0 if you.vel.length() > 2.8 else 0.0, 0.05)
 	if you.floor_at.is_valid() == false:
@@ -1435,6 +1443,24 @@ func _turn_you(delta: float, going: bool) -> void:
 	you.pitch = clampf(you.pitch + _pitch_v * delta, -HubWalk.PITCH_MAX, HubWalk.PITCH_MAX)
 
 
+## [look you X] where you can't walk: your head turns to it, unless you look
+## about yourself.
+func _seat_turns(delta: float) -> void:
+	_mouse_t -= delta
+	if me == null or me.look == null or _mouse_t > 0.0:
+		_seat_v = Vector2.ZERO
+		return
+	# (a man in a seat of his own: where his head really is)
+	var at: Vector3 = (me.look as LiveMan).rig.bone_pos("head") + Vector3(0, 0.08, 0) if me.look is LiveMan else me.look
+	var d := (_seat.affine_inverse() * at).normalized()
+	var want := Vector2(clampf(atan2(d.x, d.z), -_seat_wide.x, _seat_wide.x), clampf(asin(clampf(d.y, -1.0, 1.0)), -_seat_wide.y, _seat_wide.y))
+	var q := 3.2
+	var dt := minf(delta, 0.05)
+	_seat_v += ((want - _seat_look) * q * q - _seat_v * 2.0 * q) * dt
+	_seat_v = _seat_v.limit_length(1.8)
+	_seat_look += _seat_v * dt
+
+
 ## Is that out of the middle of what you see when you look where you were told
 ## to? (While they stand together you don't look from one to the other.)
 func _off_to_side(what: Vector3, eye: Vector3) -> bool:
@@ -1451,6 +1477,7 @@ func _step_view(delta: float) -> void:
 			cam.transform = you.eye()
 			cam.fov = FOV_EYES
 		"seat":
+			_seat_turns(delta)
 			cam.transform = _seat * Transform3D(Basis.from_euler(Vector3(_seat_look.y, _seat_look.x + PI, 0.0)), Vector3.ZERO)
 			cam.fov = FOV_EYES
 		_:

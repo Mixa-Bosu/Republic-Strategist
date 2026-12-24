@@ -12,6 +12,7 @@ signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v
 signal catch_up_requested
 signal promotion_requested(men: Array)   # v0.160: PromotionView's list, [[man, the rank he had]]
 signal relief_requested(army_id: int)   # v0.89: down beside the regiment that called from the world this ship is at
+signal chapter_requested(what: String)   # v0.168: the veteran's chapter from this part on ("" = where it stands), or one of its scenes
 signal space_test_requested   # v0.22: open the battle map on Game.battles["test"]
 
 const GS := preload("res://scripts/game_state.gd")
@@ -182,7 +183,7 @@ func _ready() -> void:
 	])
 	_section(body, "ARMOUR (v0.80)", [
 		["Meet: 496th Special Environment Battalion", func(): return _meet("496"), "Their armour is in the lockers, as if Soi's rescue on Mygeeto were won. (The story itself doesn't move.)"],
-		["Meet: 38th Armoured Division", func(): return _meet("38"), "Their armour is in the lockers, as if you'd covered their tank crew on Christophsis. (The story itself doesn't move.)"],
+		["Meet: 38th Armoured Division", func(): return _meet("38"), "Their armour is in the lockers, as if you'd met them on Umbara. (The story itself doesn't move.)"],
 		["Meet: 91st Headhunters Company", func(): return _meet("91"), "Their armour is in the lockers, as if you'd blown the guns on Saleucami with them. (The story itself doesn't move.)"],
 		["Meet: 100th Clone Company", func(): return _meet("100"), "Their armour is in the lockers, as if you'd got Ante off Umbara. (The story itself doesn't move.)"],
 		["Meet: 50th Saberjowl Regiment", func(): return _meet("50"), "Their armour is in the lockers, as if you'd taken down TX-19 on Utapau. (The story itself doesn't move.)"],
@@ -207,6 +208,16 @@ func _ready() -> void:
 		["Down beside them", _relieve_now, "Your first ship with a detachment is there already, and lands beside whoever has called (or would call next)."],
 		["Missing men home", _pod_home, "The next escape pod's men are back aboard, without the fight: Captain Uro's squad, then Looker and Crowe, then Starrs."],
 	])
+	var vet := [
+		["Start: the lead", _vet_lead, "The hunt for the logo is over: the patrol has somebody who knows it. The chapter from its first scene."],
+		["Pick your two men", _vet_pick, "The shuttle, the book and the pilot are behind you: talk to Minks and pick who comes along. Three men from Kamino come aboard if you're short."],
+	]
+	for p in VetRun.PARTS:
+		if p[1] != "name":
+			vet.append([String(p[3]) + (" (2)" if p[0] == "ink2" else ""), func(): return _vet_part(String(p[0])), "Scene or part \"%s\", and everything after it. A try-out: nobody dies, and the story goes back to where it was." % p[0]])
+	vet.append(["The docket", func(): return _vet_scene("stamp"), "The scene after it: the other half of the stamp is in Vale's box."])
+	vet.append(["General Renn in the brig", func(): return _vet_scene("brig"), "The end of the hunt on Umbara. The hunt itself isn't built yet."])
+	_section(body, "THE VETERAN ON CHRISTOPHSIS (v0.168)", vet)
 	_section(body, "CLASSES (v0.86)", [
 		["Next memory", _next_memory, "The next thing you remember comes back to you now, scene and all: Military Police, then the shield line and its heavy armour. Close this menu to see it."],
 		["Get every handbook", func(): return _books("got"), "Every handbook is yours, as if you'd asked everyone and fought beside the 91st Headhunters Company. Hand them in at the research table, Classes tab."],
@@ -553,9 +564,65 @@ func _channels(what: String) -> String:
 	return ", ".join(Contacts.PEOPLE.keys().filter(Contacts.open).map(func(r): return "%s: %s (%d)" % [Contacts.unit(r), Contacts.word(r), Contacts.rel(r)]))
 
 
+# ---------------------------------------------------------------- the veteran's chapter
+
+func _vet_problem() -> String:
+	return "Not before the war has begun (finish Anaxes)." if Game.phase != "campaign" or Prologue.active() else ""
+
+
+func _vet_lead() -> String:
+	if _vet_problem() != "":
+		return _vet_problem()
+	for k in ["lift_done", "lift_turn"]:
+		Game.flags.erase(k)
+	Game.sides.erase("veteran")
+	Game.chip.step = "lead_scene"
+	Game.chip.due = "lead_scene"
+	Veteran.retake()
+	Game.changed.emit()
+	return "Close this menu: Commander Minks has news."
+
+
+func _vet_pick() -> String:
+	if _vet_problem() != "":
+		return _vet_problem()
+	Game.chip.step = "lead"
+	Game.chip.due = ""
+	Game.chip.lead_turn = Game.turn
+	Game.flags.erase("lift_done")
+	Veteran.retake()
+	Veteran.begin()
+	if ChipStory.recruits().size() < 3:
+		_new_men()
+	Handbooks.open("pilot", true)
+	if ChipStory.pilots().is_empty():
+		var men := ChipStory.recruits()
+		if men.is_empty():
+			return "No man from Kamino aboard to make a pilot of."
+		Training.set_class(men[0], "pilot")
+	Game.sides.veteran.step = "minks"
+	Game.changed.emit()
+	return "Talk to Commander Minks. Pilot: %s." % String(Veteran.pilot().get("name", "?"))
+
+
+func _vet_part(part: String) -> String:
+	if _vet_problem() != "":
+		return _vet_problem()
+	hide()
+	Veteran.try_out(part)
+	chapter_requested.emit("")
+	return ""
+
+
+func _vet_scene(what: String) -> String:
+	hide()
+	chapter_requested.emit(what)
+	return ""
+
+
 ## The first regiment you haven't fought beside yet ("" = you've met them all).
 func _caller() -> String:
-	var left := Beside.FIGHTS.keys().filter(func(r): return not Beside.step(r) in ["won", "done"])
+	var left := Beside.FIGHTS.keys().filter(func(r): return not Beside.FIGHTS[r].has("story") and not Beside.step(r) in ["won", "done"])
 	return "" if left.is_empty() else String(left[0])
 
 

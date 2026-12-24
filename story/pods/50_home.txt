@@ -50,8 +50,13 @@ Myre: Myre, 50th Saberjowl Regiment. You came down that hole for my lads, sir, a
 [put cider bunk_cider]
 [helmet cider off]
 [put you card_2]
+[jump_if pod_bunks halves no_dumpling]
+[jump_if pod_bunks none crew_in]
 [put dumpling bunk_dumpling]
+[jump_if pod_bunks dumpling crew_in]
+[label no_dumpling]
 [put halves bench_2]
+[label crew_in]
 [put uro bunks_out]
 [put plasma hall_3]
 [put finch hall_4]
@@ -70,9 +75,31 @@ Minks: Uro. Plasma. Finch.
 Finch: Whose is this one? There's half a ration bar on it. Can I have...
 [look uro finch]
 Uro: Leave it, Finch.
+[jump_if pod_bunks halves bunk_halves]
+[jump_if pod_bunks none bunk_none]
 [look finch dumpling]
 [look dumpling finch]
+[jump_if pod_bunks dumpling bunk_dumpling]
 Dumpling: That's Halves's. He tried your game while you were gone. He couldn't pick a thing.
+[jump bunk_end]
+
+[label bunk_dumpling]
+Dumpling: That's Halves's. He was saving me the other half.
+[wait 0.8]
+Dumpling: He tried your game once. He couldn't pick a thing.
+[jump bunk_end]
+
+[label bunk_halves]
+[look finch halves]
+[look halves finch]
+Halves: That's Dumpling's. He'd say yes. He always said yes. ...Not that half, though.
+[jump bunk_end]
+
+[label bunk_none]
+[look finch minks]
+[look minks finch]
+Minks: Halves had that one. Dumpling had the one under it. You'd have liked them, lad.
+[label bunk_end]
 [wait 0.4]
 [put marker bunks_out]
 [carry marker bag]
@@ -95,20 +122,35 @@ Marker: I know.
 [cam cards]
 [look you minks]
 Minks rubs out the fourth name. There are three left in pencil.
+[jump_if pod_ink no no_ink]
+Further down the page there are names in ink. He doesn't touch those.
+[label no_ink]
 [jump_if looker_back yes boots_gone]
 [look uro boots]
 [cam boots]
 [wait 0.6]
 Uro: Whose boots are those on my ceiling?
 [cam bunks]
+[jump_if pod_bunks halves minks_boots]
+[jump_if pod_bunks none minks_boots]
 [look dumpling uro]
 Dumpling: Crowe's, sir. We left them up.
+[jump boots_said]
+[label minks_boots]
+[look minks uro]
+Minks: Crowe's, sir. We left them up.
+[label boots_said]
 Uro: ...Good. He'll want them.
 [label boots_gone]
 [walk finch bunks_in_2 bunks_out hall_1]
-[after 0.7 walk dumpling bunks_in bunks_out hall_2]
 [after 1.3 walk plasma bunks_in_2 bunks_out hall_3]
+[jump_if pod_bunks halves walk_halves]
+[jump_if pod_bunks none walk_none]
+[after 0.7 walk dumpling bunks_in bunks_out hall_2]
+[jump_if pod_bunks dumpling walk_none]
+[label walk_halves]
 [after 2.4 walk halves bunks_in bunks_out hall_1]
+[label walk_none]
 [cam bunks_door]
 He waits until the others have gone to eat.
 [wait 2.0]

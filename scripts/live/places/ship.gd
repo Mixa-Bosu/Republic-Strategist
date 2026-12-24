@@ -56,6 +56,12 @@ extends LiveSet
 ##   seat pilot|copilot front|cabin     turns the seat, and whoever sits in it
 ##   hold ID book|pad|mug|bar|off       in his hand (the book lies in his lap when he sits)
 ##   hold ID tray|trays                 in both hands, or on his knees when he sits
+##   show stamp|form|off                Odom's docket over the table and half a stamp, then the tag
+##                                      with the other half (ShipPapers)          [wait_cue show]
+##   call odom                          Ferris Odom, as the patrol's set sends him; [do switch odom on|off]
+##   cell ID                            who sits in there by nobody's name: [do cell renn]
+##   (and what people do with their hands: ShipActs)
+##   meal MARK                 a tray with a dinner on it before that seat, and nobody there
 ##   things ID on|off                   what the missing left behind: Marker's tray, Crowe's
 ##                                      boots, Finch's bar (all: everybody's; names: the plates;
 ##                                      tray, bar: only that)
@@ -229,6 +235,9 @@ var _out := ""
 var _dome_at := Vector3.ZERO
 var _planet_at := Vector3.ZERO
 var _pilots := {}              # seat -> {node, yaw, want, mark}
+var acts := ShipActs.new(self)
+var papers: ShipPapers
+var switch_at := []            # where Odom's hand goes for the switch (his own frame)
 
 
 func build(args: Array) -> void:
@@ -640,6 +649,7 @@ func _marks() -> void:
 	_spot("window_2", Vector3(0.0, 0, -7.0), Vector3(0, 0, -12))
 	_spot("window_3", Vector3(1.5, 0, -7.05), Vector3(1.9, 0, -12))
 	_spot("lift", Vector3(0, 0, 6.7), Vector3.ZERO)
+	_spot("lift_work", Vector3(1.42, 0, 7.35), Vector3(1.9, 0, 9.0))
 	_spot("lift_2", Vector3(1.05, 0, 6.95), Vector3.ZERO)
 	_spot("lift_3", Vector3(-1.05, 0, 6.9), Vector3.ZERO)
 	_spot("in_lift", Vector3(0.0, 0, 9.75), Vector3.ZERO)
@@ -663,6 +673,14 @@ func _marks() -> void:
 	var peg: Dictionary = info.get("watch_peg", {})
 	var soi: Vector3 = peg.get("post", RoomDressing.wall_out(5) * 6.7)
 	_spot("post_soi", soi, soi + (peg.get("way", -soi) as Vector3))
+	# --- the scenes on the way to Christophsis (story/veteran)
+	marks["holo"] = Transform3D(Basis.IDENTITY, Vector3(0, 2.10, 0))             # a caller's face over the table, to look at
+	marks["papers"] = Transform3D(Basis.IDENTITY, Vector3(0, 1.88, 0))
+	marks["papers_box"] = Transform3D(Basis(Vector3.UP, 2.09), Vector3(-2.95, 0, 3.05))
+	_spot("by_box", Vector3(-2.52, 0, 2.62), Vector3(-2.95, 0, 3.05))            # before it, to pick it up
+	marks["box_table"] = Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(-1.08, TOP + 0.012, 0.0))
+	_spot("behind_1", Vector3(1.55, 0, 2.95), Vector3.ZERO)                      # a second row round the table
+	_spot("behind_2", Vector3(3.62, 0, 1.15), Vector3.ZERO)
 	# --- the corridor
 	for i in 4:
 		_spot("hall_%d" % (i + 1), ax(1.95, [9.3, 11.0, 12.7, 14.3][i]), ax(1.95, 20.0))
@@ -750,6 +768,7 @@ func _marks() -> void:
 	for i in 3:
 		_spot("hatch_%d" % (i + 1), ms(3.08, [12.3, 11.4, 13.3][i]), ms(4.4, [12.3, 11.4, 13.3][i]))
 	_spot("cook", info.cook.at, info.cook.face)
+	_spot("mess_serve", ms(-1.15, 17.0), ms(0.2, 15.9))
 	_spot("drinks", ms(2.4, 16.45), ms(3.65, 16.45))
 	_spot("mess_window", ms(-1.5, 16.85), ms(-1.5, 20.0))
 	# --- the cockpit
@@ -762,6 +781,7 @@ func _marks() -> void:
 	# --- the brig
 	var cell := BRIG_AT + CELL
 	_spot("cell", cell + Vector3(0, 0.09, -0.05), cell + Vector3(0, 0, 3.0))
+	_seat("cell_sit", cell + Vector3(0.06, 0.09, -0.30), cell + Vector3(0.1, 0, 3.0))
 	_spot("cell_front", cell + Vector3(0.1, 0, 1.75), cell)
 	_spot("cell_left", cell + Vector3(-1.15, 0, 1.4), cell)
 	_spot("cell_right", cell + Vector3(1.2, 0, 1.45), cell)
@@ -862,6 +882,23 @@ func _cameras() -> void:
 	camera("bank_2", Vector3(-4.85, 2.0, 3.65), Vector3(-7.75, 1.3, 0.35), 50.0)
 	camera("window", Vector3(2.6, 1.95, -3.9), Vector3(-0.6, 1.45, -7.4), 52.0)
 	camera("call", Vector3(0, 1.74, 2.45).rotated(Vector3.UP, -0.5), Vector3(0, TOP + 0.57, 0), 46.0)
+	var facing := func(p: Vector3) -> Vector3: return p.rotated(Vector3.UP, -0.5)             # (a caller looks at "call")
+	camera("call_odom", facing.call(Vector3(0, 1.78, 2.80)), facing.call(Vector3(0, 1.72, 0)), 48.0)
+	camera("call_close", facing.call(Vector3(0.10, 2.06, 1.66)), facing.call(Vector3(0.02, 1.93, 0)), 40.0)
+	camera("call_side", facing.call(Vector3(-1.95, 2.08, 1.35)), facing.call(Vector3(0.0, 1.84, 0.1)), 44.0)
+	camera("soi", Vector3(-4.1, 1.72, -0.40), Vector3(-6.6, 1.32, 0.72), 46.0)
+	camera("call_back", facing.call(Vector3(1.35, 2.25, -2.75)), facing.call(Vector3(-0.15, 1.62, 1.0)), 50.0)
+	camera("papers", Vector3(-0.02, 1.98, 1.30), Vector3(0.0, 1.93, -0.1), 60.0)
+	camera("papers_low", Vector3(1.28, 1.74, 1.85), Vector3(-0.5, 1.60, 0.30), 52.0)
+	camera("chime", Vector3(1.0, 1.72, -2.35), Vector3(-0.9, 1.40, -0.55), 48.0)
+	camera("minks", Vector3(0.35, 1.70, 2.9), Vector3(1.35, 1.34, 0.0), 44.0)
+	camera("papers_back", Vector3(2.6, 2.3, -2.35), Vector3(-0.05, 1.42, 0.60), 50.0)
+	camera("vale_says", Vector3(1.55, 1.72, 1.15), Vector3(-0.05, 1.38, -1.9), 38.0)
+	camera("lift_work", Vector3(-1.1, 1.65, 4.6), Vector3(1.35, 0.85, 7.4), 40.0)
+	camera("trays", ms(2.35, 13.75, 1.62), ms(-0.05, 15.25, 0.92), 48.0)
+	camera("trays_close", ms(1.45, 14.25, 1.45), ms(-0.25, 15.15, 0.98), 42.0)
+	camera("bar", ms(1.05, 14.75, 1.44), ms(-0.16, 15.13, 1.02), 34.0)
+	camera("rifle_two", ax(3.95, 13.75, 1.62), ax(4.62, 12.3, 0.82), 46.0)
 	camera("hall_door", ax(1.35, 10.9, 1.75), ax(2.0, 14.6, 1.35), 50.0)
 	camera("cards", ax(-3.45, 11.35, 1.85), ax(-1.35, 12.95, 1.0), 54.0)
 	camera("marker_bunk", ax(-1.55, 12.75, 1.9), ax(-0.35, 15.1, 1.45), 56.0)
@@ -1184,17 +1221,23 @@ func _call_up(ids: Array) -> void:
 	for i in ids.size():
 		var id := String(ids[i]).to_lower()
 		var x := (float(i) - (ids.size() - 1) / 2.0) * 0.62
-		var look := _stage.look_of(id) if _stage != null else VnBust.look_of(id)
-		if look == "":
-			look = Cast.look_of(id)
-		var rig := TrooperRig.create(tall, Color.WHITE, look, false)
-		rig.stage(id)
+		var rig: TrooperRig
+		if id == "odom":
+			rig = ShipOdom.make()
+		else:
+			var look := _stage.look_of(id) if _stage != null else VnBust.look_of(id)
+			if look == "":
+				look = Cast.look_of(id)
+			rig = TrooperRig.create(tall, Color.WHITE, look, false)
+			rig.stage(id)
 		rig.set_meta("holo", true)
 		add_child(rig)
+		if id == "odom":
+			switch_at = ShipOdom.settle(rig)
 		for g: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			g.extra_cull_margin = 2.0
-			if g.mesh != null:
+			if g.mesh != null and not g.has_meta("blue"):
 				for k in g.mesh.get_surface_count():
 					g.set_surface_override_material(k, mat)
 		for e in [[0.2, 0.07, 0.05, 0.025, beam_mat], [0.24, 0.24, 0.004, 0.002, null]]:
@@ -1213,7 +1256,7 @@ func _call_up(ids: Array) -> void:
 		if _stage != null:
 			var was: LiveMan = _stage.men.get(_stage.key(id))
 			var who := _stage.key(id)
-			var man := _stage._take_in(who, rig)
+			var man := ShipCaller.take_in(_stage, who, rig, (ShipOdom.SIZE if id == "odom" else tall) * 0.92)
 			man.free = true
 			man.pose = "unarmed_idle"          # (so his words hang where his head is)
 			if man.body != null:
@@ -1412,6 +1455,9 @@ func cue(what: String, args := []) -> bool:
 			for l in _lifts:
 				l.want = {"open": 1, "shut": 0}.get(a, -1)
 		"cell":
+			if a == "renn":
+				_renn()
+				return true
 			_bars_on = a != "open"
 			if _bars != null:
 				_bars.visible = _bars_on
@@ -1426,6 +1472,12 @@ func cue(what: String, args := []) -> bool:
 				_pilots[a].want = PI if b != "cabin" else (PI + (-2.5 if a == "copilot" else 2.5))
 		"hold":
 			_hold(a, b)
+		"meal":
+			var x: Transform3D = marks[a]
+			var on := x.origin + x.basis.z.normalized() * ShipSat.OUT
+			LiveStage.show_up(MessHall._meal(self, Vector3(on.x, MessHall.TABLE_Y, on.z), atan2(x.basis.z.x, x.basis.z.z), 1.0))
+		"show":
+			_show_papers(a)
 		"things":
 			for n: Node3D in get_tree().get_nodes_in_group(EmptyBeds.GROUP):
 				var whose := String(n.get_meta("whose"))
@@ -1438,8 +1490,47 @@ func cue(what: String, args := []) -> bool:
 					EmptyBeds._hang(n)
 					RoomDressing._set_layer(n, RoomDressing.ANNEX_LAYER)
 		_:
-			return false
+			return acts.cue(what, args)
 	return true
+
+
+## Who sits in the cell on Dec 24 (brig.txt): on a stool, his hands in his lap.
+func _renn() -> void:
+	if men.has("renn") or _stage == null or _stage.men.has("renn"):
+		return
+	var at: Transform3D = marks["cell_sit"]
+	var seat := VetKit.lathe(brig, [[0.0, 0.0], [0.17, 0.0], [0.17, 0.02], [0.05, 0.05], [0.05, 0.36], [0.19, 0.40], [0.19, 0.44], [0.0, 0.44]], VetKit.worn(Color("3a414a"), 0.4, 0.5, 0.5, 0.6, 0.0), Vector3.ZERO, 28)
+	seat.transform = brig.transform.affine_inverse() * at
+	var r := VetAboardRenn.make(self, at)
+	acts.ticked.connect(func(_d): VetAboardRenn.spare_bones(r))
+	var m := ShipCaller.take_in(_stage, "renn", r, 1.24)
+	m.pose = "sitting_idle"
+	m._stand(0.0)
+
+
+## Two pieces of paper over the table (stamp.txt).
+func _show_papers(which: String) -> void:
+	if papers == null:
+		if which == "off":
+			return
+		papers = ShipPapers.new()
+		papers.position = Vector3(0, 1.93, 0)
+		papers.rotation.y = -0.10
+		room.add_child(papers)
+		papers.met.connect(func(): done.emit("show"))
+		_war.append(papers)
+		_views["papers"] = papers
+	match which:
+		"off":
+			papers.put_away()
+			Sfx.play("holo_off", -4.0)
+		_:
+			_over("papers")
+			if which == "form":
+				papers.show_form()
+			else:
+				papers.show_stamp()
+			Sfx.play("holo_on", -3.0)
 
 
 ## A book in his lap, a pad or a mug in his left hand, a tray in both.
@@ -1522,10 +1613,16 @@ static func _book() -> Node3D:
 
 func _enter_tree() -> void:
 	_stage = get_parent().get_parent() as LiveStage if get_parent() != null else null
+	acts.stage = _stage
 
 
 func tick(delta: float) -> void:
 	super(delta)
+	acts.tick(delta)
+	if papers != null and papers.what != "":
+		papers.tick(delta)
+		if papers.what == "" and _above == "papers":
+			_over("map" if holo != null else "")
 	RoomDressing.animate(info, t)
 	RoomDressing.animate(deck, t)
 	_light_step(delta)

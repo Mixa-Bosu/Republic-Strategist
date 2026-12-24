@@ -160,7 +160,7 @@ static func behind_the_lines() -> String:
 	var best_key := INF
 	for pid in dist:
 		var p: Dictionary = Game.planets[pid]
-		if p.owner != Game.CIS or Game.is_station(pid) or pid in Galaxy.cis_core_ids() or pid in Galaxy.STRONGHOLDS:
+		if p.owner != Game.CIS or Game.is_station(pid) or pid in Galaxy.cis_core_ids() or pid in Galaxy.STRONGHOLDS or Veteran.shut(pid):
 			continue
 		var d := int(dist[pid])
 		if d < 2:

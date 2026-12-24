@@ -215,6 +215,19 @@ const SECTIONS := [
 		{"who": "Poly Haven", "url": "https://polyhaven.com", "works": [["Rocks, plants, crates, ground", "Scans and photos", "https://polyhaven.com", CC0]], "names": POLY},
 	]},
 
+	{"id": "city", "icon": "city", "name": "The city on Christophsis", "sub": "Taken apart, repainted, made older", "people": [
+		{"who": "LarsH.", "url": SK + "LarsH.", "works": [["Landspeeders", "Star Wars Landspeeder Collection", SKM + "star-wars-landspeeder-collection-29993fb4832340b8aa082ee7a9ab50f8", BY4]]},
+		{"who": "Idmental", "url": SK + "idmental.id", "works": [["Speeder bike", "StarWars Speeder Bike [free download]", SKM + "starwars-speeder-bike-free-download-1d0ea6fe43c1405b8d4b17722e166f6e", BY4]]},
+		{"who": "Berk Gedik", "url": SK + "berkgedik", "works": [["Food cart", "Street Food Vendor Challenge - Kokorec", SKM + "street-food-vendor-challenge-kokorec-141db37d07fc4ccba84ab5f38a8181b5", BY4]]},
+		{"who": "SebastianSosnowski", "url": SK + "SebastianSosnowski", "works": [["Crystals", "Crystal", SKM + "crystal-dc521f0925fb4f67b969d53e001d5bfe", BY4]]},
+		{"who": "Mehdi Shahsavan", "url": SK + "ahmagh2e", "works": [["Lift doors", "Elevator room Building", SKM + "elevator-room-building-d1894b85f52746058865a44bc4253dc7", BY4]]},
+		{"who": "Microsoft Rocketbox", "url": "https://github.com/microsoft/Microsoft-Rocketbox", "works": [["Townspeople, in our own clothes", "Microsoft Rocketbox avatars", "https://github.com/microsoft/Microsoft-Rocketbox", MIT]]},
+		{"who": "vrimen", "url": SK + "vrimen", "works": [["A port worker", "Just man", SKM + "just-man-e77a26778dc14b3c8f4838fe6a827dc3", BY4]]},
+		{"who": "DEYMAR", "url": SK + "deymar", "works": [["A port worker's clothes", "working sci-fi uniform+rig metahuman", SKM + "working-sci-fi-uniformrig-metahuman-3d473cb93b42434e984616279086281f", BY4]]},
+		{"who": "tegnemaskin", "url": SK + "tegnemaskin", "works": [["Comms mast", "Star Wars Short-Range Antenna", SKM + "star-wars-short-range-antenna-89f338998ae84e318aa36bbf1d29d255", BY4]]},
+		{"who": "Poly Haven", "url": "https://polyhaven.com", "works": [["Furniture, lamps, street things", "Models and photos", "https://polyhaven.com", CC0]], "names": POLY},
+	]},
+
 	{"id": "ship", "icon": "bed", "name": "Aboard the Mixoo-1", "sub": "Cut down, some repainted", "people": [
 		{"who": "eemil", "url": SK + "EmilSc", "works": [["Holotable", "ISD Bridge Holotable | Starwars", SKM + "isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3", BY4]]},
 		{"who": "Igor_K.", "url": SK + "Igor_K.", "works": [["Lockers", "Sci-Fi Locker", SKM + "sci-fi-locker-d094c872f8724aa3aba90d04b3bd73cf", BY4]]},
@@ -417,12 +430,18 @@ const SECTIONS := [
 
 ## Everybody at Poly Haven whose scans and photos are in the game.
 const POLY := [
-	"Amal Kumar", "Brian Speight", "Charlotte Baglioni", "colormass", "Dario Barresi", "Derek Wight",
-	"Dimitrios Savva", "eye-candy.xyz", "Georgii Gorbunov", "Greg Zaal", "Jack Mavar", "James Ray Cock",
-	"Jarod Guest", "Jenelle van Heerden", "John Hutcheson", "Jorge Camacho", "Jule Bielitz", "Kless Gyzen",
-	"Kuutti Siitonen", "Mateusz Sadek", "Maximilian Schuster", "Monsta3D", "Mutanzom3D", "PeterM",
-	"Prabhjinder Singh", "Rico Cilliers", "Rob Tuytel", "Savva Zakharov", "Sergej Majboroda",
-	"Serhii Khromov", "Timothy3D", "Ulan Cabanilla",
+	"Alex Weber", "Alexander Otterbeck", "Amal Kumar", "Anzor Lezhava", "Aron Łyczek", "Balen",
+	"Benny Weimer", "Brian Speight", "Caspian Fortune", "Charles Nderitu", "Charlotte Baglioni", "colormass",
+	"Dario Barresi", "Derek Wight", "Dimitrios Savva", "eye-candy.xyz", "Flo Tasser", "Fran Calvente",
+	"Gabriel Radić", "Galo Benivegna", "Garreth Dean", "Georgii Gorbunov", "Greg Zaal", "GurJas Studios",
+	"Jack Mavar", "James Ray Cock", "Jarod Guest", "Jenelle van Heerden", "JN_3DPRINTINGNERD", "John Hutcheson",
+	"Jorge Camacho", "Jule Bielitz", "Jurita Burger", "Kirill Sannikov", "Kless Gyzen", "Kuutti Siitonen",
+	"L", "Luca B", "Mateusz Sadek", "Maximilian Schuster", "Michał Wiśniewski", "Monsta3D",
+	"MP", "Mutanzom3D", "Niklas", "Oliver Harries", "Pacific Penguin", "Patrik Pangerl",
+	"PeterM", "PierreB3D", "Prabhjinder Singh", "Rahul Chaudhary", "Rajil Jose Macatangay", "Rico Cilliers",
+	"Rob Tuytel", "Rohit Seervi", "Savva Zakharov", "Sean Buckley", "Sergej Majboroda", "Serhii Khromov",
+	"Slinc", "Stuart Attenborrow", "SV Garip", "Timothy3D", "Tom Phillips", "Ulan Cabanilla",
+	"Vibrant Nordic", "Yann Kervran",
 ]
 
 ## What the letters mean, in a few words (the Licences page).

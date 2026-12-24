@@ -1,0 +1,76 @@
+# Scene 7: the shuttle's cockpit, the blockade over Christophsis (vet_run.gd
+# plays these one after another). First and Second are the two men you
+# picked: First is the one who asks, Second the one who answers. {v1_...} and
+# {v2_...} are their own lines (scripts/veteran/vet_lines.gd).
+[place vet_cockpit blockade]
+[view seat]
+[music stop 2]
+[fade in 1.6]
+[wait 1.2]
+[do ships]
+[wait 2.4]
+Vale (radio): Do not speak. I'm counting.
+[sfx radio_static -10]
+[do lamp red]
+Control (radio): Unidentified shuttle. State your code.
+Vale (radio): Seven, seven, cresh, four. ...No. Nine, nine, cresh, one.
+[label codes]
+[timer 12 slow]
+? Landing code
+- "Seven, seven, cresh, four." -> old
+- "Nine, nine, cresh, one." -> right
+- "Roger roger." -> roger
+
+[label slow]
+Control (radio): State your code.
+[jump codes]
+
+[label old]
+[sfx ui_refused -6]
+Control (radio): That code is ninety-one seconds old.
+Vale (radio): The next one. The NEXT one.
+[jump codes]
+
+[label roger]
+Control (radio): Roger roger. ...That is not a code.
+[jump codes]
+
+[label right]
+Control (radio): Code accepted. State your business.
+? State your business
+- "Mining." -> mining
+- "Machine parts." -> parts
+
+[label mining]
+Control (radio): Which mine?
+[look second you]
+Second: The deep one.
+Control (radio): There are eleven deep ones. ...Proceed to any of them.
+[jump through]
+
+[label parts]
+Control (radio): What is the part for?
+[look first you]
+First: A machine.
+Control (radio): That is consistent. Proceed.
+
+[label through]
+[look first off]
+[look second off]
+[do lamp green]
+[sfx radio_static -12]
+[wait 1.4]
+[do clear]
+[wait_cue clear]
+First: Is it over? Did we do it?
+Pilot: Nearly. Nobody look at them.
+[wait 1.2]
+[music unease 5]
+[do planet]
+[wait_cue planet]
+Vale (radio): That's the last I can say to you. Good luck, sir. I've logged the good luck.
+[comms first tap]
+[sfx radio_static -10]
+[wait 1.6]
+[fade out 1.4]
+[end]

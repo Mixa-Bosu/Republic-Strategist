@@ -15,6 +15,14 @@ extends LiveSet
 ##   [do alarm on|off]              the two beacons over the pad go round
 ##   [do pilot hunker|off]          somebody at her controls, seen through the glass
 ##   [do leave]                     she lifts and flies out, with whoever is aboard   [wait_cue leave]
+##   [do kit on|off]                the table by the ramp with what goes along: two space respirators, the cutter, a flare
+##   [do flight ID]                 he's in his flight gear, white and new (VetMen's look with the pilot's helmet)
+##   [do sack on]                   a sack of Stew's flour on a crate by the ramp, and Stew beside it (`stew` in the scene)
+##   [do flour]                     Chime throws it over First and Second, who stay white       [wait_cue flour]
+##   [do crate on]                  something to sit on by the pad, at `perch` (with `empty`: where she stood)
+##   [do case on|off]               the long case, stood on the deck by `case`
+##   [do stew nod|shake|sigh|look]
+##   (and what people do with their hands: ShipActs)
 ##
 ## Aft is +z: the lift, the consoles. The mouth is at -z, and the shuttle looks
 ## at it: her ramp comes down on that side.
@@ -63,6 +71,11 @@ var _red := 0.0
 var _red_to := 0.0
 var _gone := -1.0             # seconds since she let go of the deck
 var _eyes: Array = []         # the cameras that go with her
+var acts := ShipActs.new(self)
+var stew: ShipStew
+var flour: VetAboardFlour
+var _kit: Node3D              # the table by the ramp
+var _case: Node3D
 
 
 func build(args: Array) -> void:
@@ -365,6 +378,37 @@ func _marks() -> void:
 	mark("mouth", Vector3(0.6, 0, -29.6), 180.0)
 	mark("mouth2", Vector3(-1.0, 0, -29.0), 170.0)
 	mark("mouth_in", Vector3(0, 0, -26.0), 0.0)
+	# a few of you before the lift, the shuttle's tail behind them (story/veteran/hangar.txt)
+	mark("perch", AT + Vector3(-4.7, 0, -1.2), 100.0)
+	mark("talk_you", Vector3(4.65, 0, 11.75), 182.0)
+	mark("talk_hunker", Vector3(3.45, 0, 10.30), 62.0)
+	mark("talk_minks", Vector3(5.95, 0, 10.35), -52.0)
+	mark("talk_vale", Vector3(4.55, 0, 9.35), 2.0)
+	mark("talk_take", Vector3(4.32, 0, 9.72), -54.0)                            # a step nearer to Hunker
+	mark("talk_by", Vector3(2.75, 0, 11.35), 130.0)                             # who comes in later, by Hunker's side
+	# before her ramp (ready.txt, flour.txt)
+	mark("go_you", Vector3(0.95, 0, -19.45), -10.0)
+	mark("go_pilot", Vector3(0.15, 0, -17.35), 165.0)
+	mark("go_hunker", Vector3(-0.98, 0, -17.05), 130.0)
+	mark("go_minks", Vector3(-1.45, 0, -18.95), 40.0)
+	mark("go_close", Vector3(-0.42, 0, -18.02), 40.0)                           # in front of the pilot, at arm's length
+	mark("go_lunch", Vector3(1.22, 0, -17.72), -70.0)
+	mark("go_vale", Vector3(2.95, 0, -16.10), 190.0)
+	mark("kit", Vector3(2.90, 0, -16.98), 186.0)
+	mark("kit_masks", Vector3(3.35, 0.95, -17.0), 0.0)                          # what Vale points at
+	mark("kit_cutter", Vector3(2.55, 0.85, -17.0), 0.0)
+	mark("kit_flare", Vector3(2.10, 0.80, -17.1), 0.0)
+	mark("dust_first", Vector3(0.52, 0, -17.05), 176.0)
+	mark("dust_second", Vector3(-0.62, 0, -17.12), 170.0)
+	mark("dusted", Vector3(-0.05, 0, -17.2), 0.0)
+	mark("dust_chime", Vector3(0.05, 0, -19.25), 0.0)
+	mark("sack", Vector3(-0.62, 0, -18.98), 8.0)
+	mark("stew", Vector3(-1.55, 0, -18.78), 62.0)
+	mark("dust_you", Vector3(2.15, 0, -18.95), -52.0)
+	mark("dust_minks", Vector3(2.75, 0, -17.55), -78.0)
+	mark("dust_vale", Vector3(-2.35, 0, -17.25), 122.0)
+	mark("dust_by", Vector3(-1.45, 0, -20.05), 35.0)
+	mark("case", Vector3(-1.98, 0, -17.95), 30.0)
 	if ship == null:
 		mark("door", Vector3(1.9, 0, -3.0), -90.0)
 		mark("door2", Vector3(3.0, 0, -1.6), -120.0)
@@ -420,6 +464,27 @@ func _cameras() -> void:
 		camera("door", Vector3(4.3, 1.9, 2.1), Vector3(1.75, 1.15, -3.2), 54.0, span.call(0.5, 9.0, -9.0, 3.4))      # (from under her wing)
 		camera("ramp", Vector3(5.4, 2.9, -19.5), "lead", 52.0, span.call(-9.0, 9.0, -24.0, -9.0))
 		camera("engine", Vector3(8.6, 3.0, 9.4), "lead", 50.0, span.call(-6.0, 8.0, 3.4, 9.5))
+	camera("talk", Vector3(7.75, 1.95, 13.0), Vector3(3.9, 1.22, 9.9), 50.0)
+	camera("talk_2", Vector3(1.35, 1.75, 9.0), Vector3(4.2, 1.38, 11.6), 52.0)
+	camera("talk_book", Vector3(5.1, 1.64, 11.15), Vector3(3.15, 1.46, 10.2), 46.0)
+	camera("talk_minks", Vector3(3.3, 1.66, 11.5), Vector3(5.9, 1.32, 10.6), 48.0)
+	camera("talk_vale", Vector3(5.65, 1.66, 11.8), Vector3(3.95, 1.46, 9.85), 48.0)
+	camera("go", Vector3(4.9, 2.05, -21.3), Vector3(0.75, 1.2, -16.9), 50.0)
+	camera("go_2", Vector3(-0.12, 1.68, -19.45), Vector3(-0.38, 1.40, -17.2), 46.0)
+	camera("go_close", Vector3(1.75, 1.64, -19.25), Vector3(-0.15, 1.46, -17.35), 44.0)
+	camera("go_face", Vector3(0.95, 1.62, -18.85), Vector3(0.05, 1.5, -17.35), 42.0)
+	camera("go_kit", Vector3(1.5, 1.85, -19.6), Vector3(2.82, 1.2, -16.3), 50.0)
+	camera("dust", Vector3(2.0, 1.62, -21.5), Vector3(0.12, 1.3, -17.4), 50.0)
+	camera("dust_2", Vector3(1.38, 1.55, -19.15), Vector3(-0.12, 1.36, -17.0), 52.0)
+	camera("dust_low", Vector3(0.42, 1.62, -17.5), Vector3(-1.12, 1.45, -19.2), 52.0)
+	camera("dust_you", Vector3(0.55, 1.6, -17.55), Vector3(2.75, 1.45, -18.2), 50.0)
+	camera("dust_long", Vector3(0.9, 1.5, -18.75), Vector3(-2.35, 1.32, -17.32), 44.0)
+	camera("dust_case", Vector3(-0.28, 1.52, -18.42), Vector3(-2.2, 1.17, -17.42), 56.0)
+	camera("perch", AT + Vector3(-8.1, 1.75, 1.9), AT + Vector3(-1.2, 0.95, -3.4), 50.0)
+	camera("perch_face", AT + Vector3(-2.75, 1.32, -2.35), AT + Vector3(-4.7, 1.02, -1.15), 40.0)
+	var perch: Transform3D = marks["perch"]
+	camera("perch_page", perch * Vector3(-0.085, 1.00, 0.335), perch * Vector3(-0.085, 0.665, 0.365), 38.0)
+	cams["perch_page"].thing = true
 	camera("lift", Vector3(9.4, 2.9, 8.2), "lead", 50.0, span.call(3.6, 12.0, 9.5, 15.5))
 	camera("aft", Vector3(-4.6, 2.9, 8.6), "lead", 52.0, span.call(-6.0, 3.6, 9.5, 15.5))
 	camera("console", ShipDecks.CONSOLE_AT + Vector3(-1.75, 1.75, -2.9), ShipDecks.CONSOLE_AT + Vector3(0.1, 1.45, -0.7), 46.0)
@@ -466,9 +531,83 @@ func cue(what: String, args := []) -> bool:
 			_seat(a)
 		"leave":
 			_leave()
+		"kit", "sack", "case", "crate":
+			_set_out(what, a != "off")
+		"flight":
+			_flight_gear(a)
+		"flour":
+			_flour_over_them()
+		"stew":
+			if stew != null:
+				stew.gesture(a)
 		_:
-			return false
+			return acts.cue(what, args)
 	return true
+
+
+# ---------------------------------------------------------------- before Christophsis
+
+func _enter_tree() -> void:
+	acts.stage = get_parent().get_parent() as LiveStage if get_parent() != null else null
+
+
+## What a scene wants to have standing by the ramp.
+func _set_out(what: String, on: bool) -> void:
+	match what:
+		"kit":
+			if _kit != null:
+				_kit.queue_free()
+				_kit = null
+			if on:
+				_kit = VetAboardKit.table(self, marks["kit"])
+		"case":
+			if _case != null:
+				_case.queue_free()
+				_case = null
+			if on:
+				_case = VetKit.long_case(self, Vector3.ZERO)
+				_case.transform = (marks["case"] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0.135, 0))
+		"crate":
+			var on_: Transform3D = marks["perch"]
+			VetProps.put_solid(self, self, "crate_wood", on_ * Vector3(0, 0, -0.06), rad_to_deg(on_.basis.get_euler().y), 1.24)
+		"sack":
+			if flour != null or not on:
+				return
+			var at: Transform3D = marks["sack"]
+			VetProps.put_solid(self, self, "crate_wood", at.origin, rad_to_deg(at.basis.get_euler().y), 1.0)
+			flour = VetAboardFlour.make(self, acts, at * Transform3D(Basis(Vector3.UP, 0.3), Vector3(0, 0.334, 0)), marks["dusted"].origin)
+			flour.over.connect(func(): done.emit("flour"))
+			stew = ShipStew.create()
+			stew.transform = marks["stew"]
+			add_child(stew)
+			if acts.stage != null:
+				acts.stage._take_in("stew", stew)
+			else:
+				men["stew"] = stew
+
+
+func _flour_over_them() -> void:
+	if flour == null:
+		_set_out("sack", true)
+	flour.throw("chime", "first", "second")
+
+
+## The new pilot in what Hunker found him.
+func _flight_gear(id: String) -> void:
+	var m := acts.man(id)
+	if m == null or m.man == null:
+		return
+	var look := VetMen.look(id)
+	if look == "" or look == m.man.outfit:
+		return
+	var rig := LiveStage.dressed(acts.stage.cast_of(m.id), look, false)
+	rig.transform = m.rig.transform
+	add_child(rig)
+	m.rig.queue_free()
+	m.foot = null
+	LiveStage.show_up(rig)
+	m.wear(rig)
+	m._stand(0.0)
 
 
 ## Somebody at her controls: the cockpit is behind dark glass until then.
@@ -501,6 +640,12 @@ func _leave() -> void:
 
 func tick(delta: float) -> void:
 	super(delta)
+	acts.tick(delta)
+	if flour != null:
+		flour.tick(delta)
+	if stew != null and acts.stage != null:
+		var s: LiveMan = acts.stage._spoke
+		stew.sees = s.eyes() if s != null and s.rig != stew and is_instance_valid(s.rig) else Vector3.INF
 	RoomDressing.animate(info, t)
 	if _open != _want:
 		_open = move_toward(_open, _want, delta / RAMP_T)

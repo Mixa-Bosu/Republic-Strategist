@@ -302,6 +302,15 @@ func start_relief(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> void
 	_log_msg(String(f.down))
 
 
+## The top floor of Prism Court (VetLanding, the Christophsis chapter): args
+## {"hurt": {"first": n, "second": n}}. `finished` says "landing", and how it
+## went is in `landing`.
+var landing := {}
+
+func start_landing(args := {}) -> void:
+	VetLanding.start(self, args)
+
+
 ## What the fight beside another regiment is about: its row in Beside.FIGHTS,
 ## or the job their commander gave you.
 func _relief_row() -> Dictionary:
@@ -625,6 +634,8 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		else:
 			mission.known = Mission.expected(pid)
 			mission.edge = next_edge
+	if pid == VetLanding.PID:
+		mission = VetLanding.new(self)
 	next_mission = ""
 	next_edge = {}
 	heads = _heads(rep)
@@ -633,7 +644,9 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		mission.info.merge(_relief_row().get("own", {}), true)
 	elif mission != null and not op.is_empty():
 		mission.info.merge(op.get("own", {}), true)
-	if mission != null:
+	if VetLanding.on(self):
+		mission.set_up()
+	elif mission != null:
 		air = FieldAir.new(self, FieldAir.at(pid))
 		air.blackout = bool(mission.edge.get("dark", false))
 		_make_field()
@@ -1495,6 +1508,8 @@ func in_blast(cells: Array, middle: Vector2i) -> Array:
 			out.append([u, t == middle])
 		elif t == middle:
 			out[k][1] = true
+	if VetLanding.on(self):
+		out = out.filter(func(e): return not VetLanding.spares(self, e[0]))
 	return out
 
 
@@ -1923,7 +1938,7 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 		u.rolling = true
 	var t := 0.0
 	var from_i := 0
-	var watchers := watchers_of(u)
+	var watchers := watchers_of(u) if not VetLanding.spares(self, u) else []
 	for i in path.size():
 		if watchers.is_empty() and perks.mines.is_empty():
 			break
@@ -2165,7 +2180,7 @@ func _one_shot(u: Dictionary, target: Dictionary, reaction: bool, delay: float, 
 
 ## Is this a kill one of your clones, or the tank's crew, could say something about?
 func _speaks(by: Dictionary, fell: Dictionary) -> bool:
-	return animate and view != null and (_bleeds(by) or by.side == Game.REPUBLIC and by.get("tank", false)) and fell.side != Game.REPUBLIC and (not fell.get("thing", false) or by.get("tank", false) and fell.get("tank", false))
+	return animate and view != null and not VetLanding.spares(self, by) and (_bleeds(by) or by.side == Game.REPUBLIC and by.get("tank", false)) and fell.side != Game.REPUBLIC and (not fell.get("thing", false) or by.get("tank", false) and fell.get("tank", false))
 
 
 ## Killed by something that isn't a shot (PerkRules._hit): it is told once
@@ -2266,7 +2281,7 @@ func _bleed_sweep() -> void:
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is down[/color]" % u.t.name)
 			continue
-		if (Cast.safe(u.t) or u.get("holding", false)) and not tutorial:
+		if (Cast.safe(u.t) or u.get("holding", false) or VetLanding.on(self)) and not tutorial:
 			# A [C] (Casper, Dec 22): he can't be killed. Out of this fight, no more.
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is unconscious.[/color] Survives." % u.t.name)
@@ -2483,18 +2498,18 @@ func drag_spot(u: Dictionary, m: Dictionary) -> Vector2i:
 ## He pulls a bleeding man along behind him. Droids on overwatch fire at him
 ## as they would at anyone who moves past them.
 func _drag(u: Dictionary, m: Dictionary, c: Vector2i) -> float:
-	var path := path_to(u, c, DRAG)
+	var path := path_to(u, c, DRAG if not VetLanding.on(self) else VetLanding.DRAG)
 	if path.is_empty():
 		return 0.0
 	var shooters := []
-	for i in path.size():
+	for i in path.size() if not VetLanding.spares(self, u) else 0:
 		shooters = watchers_of(u).filter(func(w): return in_cone(w, path[i]))
 		if not shooters.is_empty():
 			path = path.slice(0, i + 1)
 			break
 	u.erase("shield")
 	var all := [m.cell, u.cell] + path
-	_log_msg("[color=#7dff9a]%s dragged %s into cover[/color]" % [u.t.name, m.t.name])
+	_log_msg("[color=#7dff9a]%s dragged %s %s[/color]" % [u.t.name, m.t.name, "into cover" if not VetLanding.on(self) else "towards the lift"])
 	u.cell = path[-1]
 	m.cell = all[-2]
 	var t := 0.0
@@ -3250,7 +3265,7 @@ func _decided() -> bool:
 
 ## Let the troopers fight it out on their own, instantly.
 func auto_resolve() -> void:
-	if by_hand():
+	if by_hand() or VetLanding.by_hand(self):
 		return
 	busy = true
 	animate = false
@@ -3413,6 +3428,9 @@ func power_down(all := false) -> void:
 
 
 func _finish(winner: String) -> void:
+	if VetLanding.on(self):
+		mission.wrap_up(winner)
+		return
 	if not deck.is_empty():
 		_log_msg("[b]%s[/b]" % ("Ship captured" if winner == Game.REPUBLIC else ("Withdrawn. Ship still in enemy hands." if withdrew else "Boarding failed")))
 	elif mission != null:

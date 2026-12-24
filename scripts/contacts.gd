@@ -489,7 +489,7 @@ static func way(pid: String) -> int:
 		if a.faction != Game.REPUBLIC or not a.has("ship"):
 			continue
 		var from := String(a.planet)
-		best = mini(best, int(Game.find_route(from, pid, Game.is_small_ship(a)).turns))
+		best = mini(best, int(Game.find_route(from, pid, Game.is_small_ship(a), Veteran.blocked()).turns))
 	return best if best < 999 else 0
 
 
@@ -509,7 +509,7 @@ static func _world(reg: String, wet: bool, big := false) -> String:
 	var best_n := INF
 	for pid in Game.planets:
 		var p: Dictionary = Game.planets[pid]
-		if p.owner != Game.CIS or Game.is_station(pid) or busy.has(pid) or Game.battles.has(pid):
+		if p.owner != Game.CIS or Game.is_station(pid) or busy.has(pid) or Veteran.shut(pid) or Game.battles.has(pid):
 			continue
 		var suits: bool = likes.is_empty() or Terrain.biome_key(pid) in likes
 		if wet and not suits:

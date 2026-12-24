@@ -1,0 +1,48 @@
+# Scene 18: the port again. The shuttle's ramp is down, and her engine is warm.
+[place vet_pad night]
+[view free]
+[follow mate you]
+[fade in 0.5]
+[do goal Get aboard]
+[do up]
+Pilot: Up, sir! Up, up, up!
+[wait_near ramp_top]
+[do goal]
+[stay mate]
+[walk mate hold1]
+[put you seat_you]
+[view seat eye_you]
+[music stop 0.5]
+[wait 0.4]
+[do shot]
+[wait_cue shot]
+[wait 0.4]
+[do ramp]
+Pilot: Ramp's shut. Engine's green.
+[look pilot you]
+? He's holding his side
+- "Are you hit?" -> hit
+- "Get up. Let somebody else." -> up
+
+[label hit]
+Pilot: A bit, sir.
+[jump go]
+[label up]
+Pilot: There isn't anybody else, sir.
+
+[label go]
+[look pilot off]
+[do switches]
+[wait_cue switches]
+[do lift]
+[wait_cue lift]
+[wait 0.8]
+Pilot: Chapter one. ...That's chapter one done.
+[wait 1]
+[do slump]
+[wait_cue slump]
+[look mate pilot]
+Mate: Sir? He's not holding it. Sir, he's not HOLDING it!
+[wait 0.6]
+[fade out 0.25]
+[end]

@@ -1378,7 +1378,11 @@ func _run(delta: float) -> void:
 		elif clone:
 			_swing_to(atan2(ahead.x, ahead.z), 14.0, 9.0, delta)
 		else:
-			_yaw = lerp_angle(_yaw, atan2(ahead.x, ahead.z), 1.0 - exp(-13.0 * delta))
+			# (a droid gets into its turn too: off a stand it was a third of the way round in one frame)
+			if j.ball:
+				_yaw = lerp_angle(_yaw, atan2(ahead.x, ahead.z), 1.0 - exp(-13.0 * delta))
+			else:
+				_swing_to(atan2(ahead.x, ahead.z), 13.0, 7.5, delta)
 	node.rotation.y = _yaw
 	if j.wall and left < 0.95:
 		# Round and back against it, still carrying his run into the wall.
@@ -1504,8 +1508,8 @@ func _face(delta: float) -> void:
 		var to := view.hit_place(target) - node.position
 		if Vector2(to.x, to.z).length() > 0.2:
 			want = atan2(to.x, to.z)
-	if clone:
-		_swing_to(want, 7.5, 4.6, delta)
+	if clone or not rig is DroidekaRig:
+		_swing_to(want, 7.5 if clone else 8.0, 4.6 if clone else 5.2, delta)
 		return
 	var d := angle_difference(_yaw, want)
 	if absf(d) > 0.002:

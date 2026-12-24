@@ -44,6 +44,10 @@ static func _is(what: String) -> bool:
 			return Pods.used() and _past("sabotage")
 		"lads":           # two men from Kamino have come aboard
 			return Pods.used() and Kamino.used() and Pods.manned()
+		"lift":           # Christophsis: two went and one of them stayed there
+			return Veteran.over()
+		"renn":           # the box is open: a general, and his prison on Umbara
+			return Veteran.over() and String(Veteran.state().get("step", "")) == "general"
 		"free":           # Anaxes is free, the opening's over
 			return not Prologue.active()
 		"venator":        # there's a Venator with you

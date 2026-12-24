@@ -304,6 +304,8 @@ func _standing(delta: float) -> void:
 	if pose != "":
 		return
 	stood -= delta
+	if man != null and stood > 0.0 and man.clip_left() < 0.6:
+		stood = 0.0      # (one that doesn't go round: on to the next before it stands still)
 	if stood <= 0.0 and man != null and not man.is_gesturing():
 		_stand(0.8)
 

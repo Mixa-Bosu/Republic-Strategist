@@ -30,6 +30,7 @@ signal import_requested
 signal planet_requested(pid: String)
 signal patrol_requested(pid: String)        # a world's Patrol tab (v0.51)
 signal build_requested(pid: String, tab: String)   # ... or its Surface or Orbit tab, for a goal
+signal chapter_requested                   # on with the way to Christophsis (VetRun)
 signal relief_requested(army_id: int)       # RELIEVE: a detachment lands beside another regiment (beside.gd)
 signal brig_requested
 signal call_requested    # Sgt. Hunker is waiting for a decision in a space battle (part 5)
@@ -3620,6 +3621,8 @@ func _mission_act(act: String) -> void:
 			build_requested.emit(String(at[0]), String(at[1]))
 		"next_turn":
 			Game.next_turn()
+		"vet_run":
+			chapter_requested.emit()
 		"watch":
 			space_requested.emit(Game.HOME)
 		"platform":

@@ -1,0 +1,105 @@
+# Scene 10: Ferris Odom's flat.
+[place vet_flat tea]
+[view free]
+[music odom 3]
+[fade in 1.2]
+[look odom you]
+Odom: You came. You actually came. ...Feet.
+[look first odom]
+[look second odom]
+[do feet]
+[wait_cue feet]
+[do case]
+[wait 1]
+[look odom first]
+Odom: I've never had one of you indoors. I always thought you'd be taller.
+[look first off]
+[look second off]
+[look odom you]
+[walk odom window]
+[do goal The chair by the window]
+Odom: That's the good one. That was my wife's.
+[wait_near good_chair 30]
+[do goal]
+[view seat]
+[put you good_chair]
+[wait 0.8]
+[look odom view]
+Odom: Look at that. You can see the port from there. You can see my old desk, nearly.
+[wait 0.8]
+[walk odom kettle]
+[wait_for odom]
+[do pour]
+Odom: It's leaf, this. Proper leaf. You wouldn't believe what they want for fish, though. And that lift! And her across the hall bangs on the wall if I so much as hum.
+[wait_cue pour]
+[do cups]
+[look odom view]
+Odom: And that light, out on the plains? That's the war. It comes out every night, and it rattles my cups.
+? The tea is hot
+- "It's a lovely view." -> view
+- "Mr Odom. The paper." -> paper
+
+[label view]
+Odom: Isn't it? That's the old exchange. That's the glassworks. That one's just a tower. She used to say good night to all of them, one at a time.
+[jump sits]
+
+[label paper]
+Odom: In a minute. In a minute. The water isn't hot.
+
+[label sits]
+[walk odom odom_chair]
+[wait_for odom]
+[wait 1]
+[do cup]
+[wait_cue cup]
+[look odom you]
+? He moved a cup that didn't need moving
+- "You're frightened." -> fright
+- "Get to the point." -> point
+
+[label fright]
+Odom: Of course I am. Nobody's sat in those chairs for six years, and now there's an army in them.
+[jump tells]
+
+[label point]
+Odom: Right. Yes. You're right.
+
+[label tells]
+[music unease 6]
+[do shake]
+[wait 1.6]
+Odom: I had the desk here, when it was still ours. There was a man came through twice a year. His own lab, his own money, his own crates. Every crate had an eye on it. Wide open. That was his mark.
+Odom: Genes, he did. The best there was. Crops that couldn't get sick. Children who'd been told they'd never walk. He used to show me the pictures. He was that proud.
+Odom: Then the Separatists offered him a great deal of money to make something. He said yes. And then he saw the plans, and he said no.
+? He said no
+- "And they don't like no." -> no
+- "What was in the plans?" -> plans
+
+[label no]
+Odom: One morning the lab was empty. Not robbed. Empty. They'd swept the floor.
+[jump crates]
+
+[label plans]
+Odom: He wouldn't say. He said, "Ferris, they don't want anything cured." A week after that, the lab was empty. They'd swept the floor.
+
+[label crates]
+[do cups]
+Odom: Years, that was. Then last winter I'm on nights at the freight port, for the pocket money. And in come forty crates with his eye on them. Only there's a spike through it now.
+Odom: He'd done that himself. I know his hand. You don't put a spike through your own name unless you want somebody to ask why.
+[do double 5]
+[wait 2.4]
+Odom: They've got him building things. And not for all of them. For one man. One of their generals, and he signs for every crate himself. That's the paper. I took it off the last one.
+[music stop 6]
+[do tin]
+[wait_cue tin]
+[do docket]
+[wait_cue docket]
+[do double 9 bad]
+[wait 1.4]
+Odom: There. That's his name. And that's the general's. It's...
+[do hole]
+[wait_cue hole]
+[do glass]
+[wait_cue glass]
+[fade out 0.15]
+[end]

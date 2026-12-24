@@ -1,0 +1,94 @@
+# Scene 4: the man you picked. He's trained, and Hunker has found him a flight
+# suit. "Pilot" is whoever he is: a name and the gold, or only a number.
+[place ship_hangar shuttle]
+[view room]
+[music crew]
+[do kit on]
+[put hunker go_hunker]
+[put minks go_minks]
+[put vale go_vale]
+[do hold vale pad]
+[put dumpling nose]
+[do lunch dumpling side]
+[put pilot ramp_mid]
+[do flight pilot]
+[do hold pilot book]
+[do book pilot side]
+[put you 4.9,-20.6,-30]
+[walk you go_you]
+[walk pilot go_pilot]
+[pose minks walk/belt]
+[cam go]
+[fade in 0.8]
+[clip hunker gest/hands_forward]
+Hunker: Here he is! Went up without a scratch, came down without a scratch. That's better than I ever managed.
+[wait_for pilot]
+[look pilot you]
+[cam go_close]
+[do book pilot low]
+Pilot: I've read it twice, sir. The book. I made notes.
+[look pilot off]
+[face pilot hunker]
+[face hunker pilot]
+[cam go_2]
+[do give pilot hunker]
+[wait_cue give]
+[do book hunker read]
+[look hunker you]
+Hunker: He made notes.
+[look hunker off]
+Pilot: In pencil, Sergeant.
+[wait 0.8]
+[do give hunker pilot]
+[wait 0.5]
+Hunker: ...Keep it, lad. Bring it back when you've finished chapter nine.
+[do book pilot side]
+[look pilot off]
+[cam go_kit]
+[after 0.6 do point vale kit_masks 1.5]
+[after 2.7 do point vale kit_cutter 1.3]
+[after 4.3 do point vale kit_flare 1.2]
+Vale: Cockpit check. Two seats. Two space respirators, one per seat, in case she loses air. One cutting kit, in case the door won't open. One flare.
+[face pilot vale]
+[after 0.4 walk dumpling go_lunch]
+[cam go]
+Pilot: And my lunch.
+[clip vale gest/shake]
+Vale: That isn't on the list.
+[wait_for dumpling]
+[face dumpling pilot]
+[face pilot dumpling]
+[do give dumpling pilot]
+[cam go_close]
+Dumpling: It's on mine.
+[wait 0.6]
+[pose minks off]
+[walk minks go_close]
+[wait_for minks]
+[face minks pilot]
+[face pilot minks]
+[do shoulder minks pilot]
+[cam go_close]
+Minks: One more thing, pilot. Whatever happens down there, the General comes home. Not the shuttle. Not the paper. The General first. Say it back to me.
+[cam go_face]
+[clip pilot gest/hard_nod]
+Pilot: The General first, sir.
+[do shoulder minks off]
+? The pilot
+- "All of us come home." -> all
+- "Just keep the engine warm." -> warm
+[label all]
+[face pilot you]
+Pilot: That's chapter nine, sir.
+[jump end]
+[label warm]
+[face pilot you]
+Pilot: Warm and quiet, sir. She won't even know she's running.
+[label end]
+[cam go]
+[look minks pilot]
+[look hunker pilot]
+[walk pilot ramp_mid]
+[wait 0.8]
+[fade out 1.0]
+[end]

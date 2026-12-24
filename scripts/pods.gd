@@ -286,6 +286,14 @@ static func lad(who: String) -> Dictionary:
 	return {"name": "Trooper", "rank": "private", "role": "", "cls": "infantry", "reg": "unassigned", "unassigned": true}
 
 
+## What the homecomings read before they start: who of Halves and Dumpling is
+## left to answer for a bunk, and whether there are names in ink in the book.
+static func set_flags() -> void:
+	var left := ["halves", "dumpling"].filter(func(id): return not Game.cast_dead(id))
+	Game.flags.pod_bunks = "both" if left.size() == 2 else ("none" if left.is_empty() else String(left[0]))
+	Game.flags.pod_ink = "yes" if Veteran.over() else "no"
+
+
 ## Who says whose lines, for a man who has fallen since.
 static func stand_in() -> Dictionary:
 	var out := {}

@@ -177,7 +177,7 @@ static func _pick_target(k: String) -> String:
 static func _worlds(near := false) -> Array:
 	return Game.planets.keys().filter(func(pid):
 		var p: Dictionary = Game.planets[pid]
-		if p.get("kind", "") == "station" or p.owner != Game.CIS:
+		if p.get("kind", "") == "station" or p.owner != Game.CIS or Veteran.shut(pid):
 			return false
 		return not near or p.get("links", []).any(func(l): return Game.planets.has(l) and Game.planets[l].owner == Game.REPUBLIC))
 
@@ -187,6 +187,8 @@ static func _worlds(near := false) -> Array:
 static func _fits(k: String, pid := "") -> bool:
 	if TYPES[k].get("target", "") == "enemy" and (not Game.planets.has(pid) or Game.planets[pid].owner != Game.CIS):
 		return false   # (you've taken it since, say)
+	if Veteran.shut(pid):
+		return false
 	match k:
 		"take_two":
 			return _worlds().size() >= int(TYPES[k].need)
@@ -235,7 +237,7 @@ static func _check(id: String, d: Dictionary) -> void:
 		"active":
 			if _is_so(d):
 				_done(id, d)
-			elif d.type == "free_pows" and _prison(true) == "":
+			elif d.type == "free_pows" and _prison(true) == "" or Veteran.shut(String(d.get("pid", ""))):
 				d.state = "idle"
 				d.last_type = d.type
 				d.next_at = Game._now() + AFTER_DONE

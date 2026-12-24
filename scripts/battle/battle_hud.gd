@@ -730,8 +730,8 @@ func _fill_turn(_act_now: bool) -> void:
 	_leave.text = "Mission lost. Sure?" if _leave_asked else "Fall back"
 	_leave.tooltip_text = "Leave the prisoner behind. Mission: lost." if stay else "Leave the ship. Squad and captives get out. Ship: lost."
 	_leave.disabled = not free
-	_auto.disabled = battle.busy or battle.by_hand()
-	_auto.tooltip_text = "Not on your first boarding" if battle.by_hand() else "Finish the battle automatically"
+	_auto.disabled = battle.busy or battle.by_hand() or VetLanding.by_hand(battle)
+	_auto.tooltip_text = "Not on your first boarding" if battle.by_hand() else ("Not in this fight" if VetLanding.by_hand(battle) else "Finish the battle automatically")
 	_end.disabled = not free
 
 

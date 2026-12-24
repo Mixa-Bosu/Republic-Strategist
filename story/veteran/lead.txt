@@ -1,0 +1,217 @@
+# Scenes 1 and 2: what was it stamped on, and three chairs. The lead that ends
+# the hunt for the logo (ChipStory "lead_scene"), and the first page of the
+# veteran's chapter. {lead_world} is where the patrols have walked longest.
+[place ship command]
+[view room]
+[music crew]
+[put soi bank]
+[pose soi unarmed_idle]
+[comms soi]
+[put minks table_8]
+[put chime post_chime]
+[put vale post_vale]
+[put you lift]
+[walk you table_1]
+[pose minks walk/belt]
+[cam war_low]
+[fade in 0.8]
+[sfx call_in 3]
+[wait 0.5]
+[face minks you]
+[pose minks off]
+Minks: General. The patrol on {lead_world} has something. You'll want to hear this one yourself.
+[sfx radio_static -6]
+[cam bank]
+[after 0.3 walk you -4.35,1.0,265]
+[after 0.8 walk minks -4.6,2.25,250]
+[face soi you]
+[after 0.8 comms soi tap]
+[wait 1.9]
+[pose soi off]
+Soi: Their sergeant's been showing the logo round the landing pads, sir. Same as every day. Shrugs, same as every day.
+[clip soi gest/hands_forward]
+Soi: This morning a man stops at our notice, by the shuttle queue. Older. Good coat, travel bag. He reads it all the way to the bottom. Then he reads it again.
+[cam soi]
+[look soi minks]
+[pose minks walk/chin]
+Soi: He asks the sergeant one thing. "What was it stamped on?"
+[look soi off]
+Minks: And the sergeant said?
+[cam bank]
+[clip soi gest/shake]
+Soi: That he wasn't allowed to say, sir. So the man looks at him a while. And he says, "It's inside somebody, isn't it."
+[music unease 4]
+[sfx chip_pain -9]
+[double 4 0.6]
+[pose you rescue/dazed]
+[look minks you]
+[look soi you]
+[wait 1.8]
+[pose minks off]
+[pose you off]
+Minks: That's not on the notice.
+[look minks soi]
+[cam soi]
+Soi: His name's Ferris Odom. Customs lieutenant for the Republic, back before there was an army to be in. Discharged years ago. He'll talk to whoever's carrying it. One person, sir. He was very clear.
+[look you minks]
+[look minks you]
+? Ferris Odom
+- "Call him." -> call
+- "Do we trust him?" -> trust
+[label call]
+[clip minks gest/nod]
+Minks: Chime's warming up the table, sir.
+[jump table]
+[label trust]
+[clip minks gest/shake]
+Minks: No. But he gave his own name, and he asked the right question. That's more than we've had in weeks.
+[label table]
+[look you off]
+[look minks off]
+[cam table]
+[walk you table_1]
+[after 0.4 walk minks table_7]
+[after 0.7 face soi holo]
+[wait 1.4]
+[sfx radio_static -8]
+[do call odom]
+[music odom 3]
+[look you holo]
+[look minks holo]
+[look chime holo]
+[wait_for you minks]
+[face you holo]
+[face minks holo]
+[wait 0.6]
+[look chime you]
+Chime: It's the patrol's own set, sir. Ours at both ends. Nobody's on this but us.
+[look chime holo]
+[cam call_odom]
+[look odom you]
+Odom: So you're the one. I thought you'd look more ill.
+? Odom
+- "Headaches, mostly." -> ache
+- "How did you know it was in somebody?" -> know
+[label ache]
+[cam call_close]
+[clip odom gest/nod]
+Odom: Headaches. Right. Sit down when they come. Don't be proud about it.
+[jump line]
+[label know]
+[cam call_close]
+[clip odom gest/shake]
+Odom: Because of what he does for a living. ...No. Not like this. I spent nineteen years learning not to say things near a microphone.
+[label line]
+[cam call_back]
+Minks: The line's clean, Lieutenant.
+[look odom minks]
+[cam call_side]
+Odom: They always are, Commander. Right up until they aren't.
+[look odom you]
+[pose minks life/folded]
+Odom: I've got a piece of paper. That eye's on it, and two names. I should have burned it, and I didn't.
+? The paper
+- "Then just tell us the names." -> names
+- "Send us a picture of it." -> picture
+- "Stay here. We'll protect you." -> stay
+[label names]
+[cam call_close]
+[clip odom gest/shake]
+Odom: One of them was my friend. I'm not giving him to a blue picture of somebody. I want you in front of me first.
+[jump come]
+[label picture]
+[cam call_odom]
+Odom: It's at home, in a tin. And home's on the wrong side. They go through my coat every time I leave. My coat, my bag, my shoes.
+[jump come]
+[label stay]
+[cam call_odom]
+[clip odom gest/shake]
+Odom: My shuttle goes in ten minutes. If I'm not on it, they'll want to know why, and they'll start with my flat. Then there's no paper.
+[label come]
+[cam call_side]
+Odom: So you come to me. You, on your own. I'm not talking to a room full of helmets.
+[cam call_back]
+[pose minks off]
+[clip minks gest/shake]
+Minks: Out of the question.
+[look odom minks]
+[cam call_odom]
+Odom: Then it's been a nice trip.
+[do switch odom on]
+[wait 1.6]
+[timer 14 alone]
+? Odom
+- "I'm not walking in there alone." -> alone
+- "Wait. I'll come. With ten men." -> ten
+[label alone]
+[look odom you]
+[cam call_close]
+Odom: I walked up to your sergeant alone. With half the pad watching.
+[jump four]
+[label ten]
+[look odom you]
+[do switch odom off]
+[cam call_close]
+Odom: Ten men. I'd like to be alive by the end of it, thank you.
+[label four]
+[cam call_back]
+Minks: Four, then.
+[do switch odom off]
+[look odom minks]
+[cam call_odom]
+Odom: Commander, it's a flat. I own three chairs.
+[look odom you]
+[look you minks]
+? How many
+- "Two. Two troopers. They stand by the door." -> two
+- "Two men. That's as low as I go." -> two
+[label two]
+[look you holo]
+[wait 0.8]
+[cam call_close]
+[clip odom gest/nod]
+Odom: ...Two. And they wipe their feet.
+[cam call_side]
+Odom: Your sergeant's got my luggage tag in his pocket. He doesn't know it yet. Everything you need's on the back. Don't read it out.
+[sfx radio_static -6]
+[do call off]
+[music crew 4]
+[cam war_low]
+[look chime off]
+[look you soi]
+[look minks soi]
+[comms soi]
+[wait 1.4]
+[cam bank]
+Soi: The sergeant's checking his pockets, sir. ...Well, I'll be. It's there.
+[wait 0.4]
+[comms soi tap]
+[sfx goal_done -6]
+A name, a street, a number, a world.
+[cam table]
+[face minks you]
+[look minks you]
+[look you minks]
+Minks: Is it far?
+? Is it far?
+- "Next door." -> next
+- "You won't like it. Christophsis." -> tell
+[label next]
+[do map christophsis]
+[look you holo]
+[look minks holo]
+[wait 0.5]
+[clip minks gest/sigh]
+Minks: Christophsis. Of course it is.
+[jump end]
+[label tell]
+[do map christophsis]
+[look you holo]
+[look minks holo]
+[wait 0.5]
+[clip minks gest/shake]
+Minks: I don't like it, sir.
+[label end]
+[wait 0.8]
+[fade out 1.0]
+[end]

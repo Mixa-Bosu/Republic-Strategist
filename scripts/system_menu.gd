@@ -215,13 +215,14 @@ func _build_menu() -> void:
 ## A way out in the middle of a fight, which isn't saved: asked twice.
 func _walk_out(icon: String, text: String, go: Callable) -> void:
 	var at := _rows.size()
+	var kept: bool = _fight.standing().get("chapter", false)
 	var b := _row(icon, text, func():
 		var l: Label = _rows[at].label
 		if l.text == text:
-			l.text = "Battle is lost. Sure?"
+			l.text = "Back to the last save. Sure?" if kept else "Battle is lost. Sure?"
 		else:
 			go.call())
-	b.tooltip_text = "This battle is not saved"
+	b.tooltip_text = "Saved: beginning of this part" if kept else "This battle is not saved"
 	b.mouse_exited.connect(func(): (_rows[at].label as Label).text = text)
 
 
@@ -311,6 +312,12 @@ func _head(text: String, sub: String) -> void:
 ## How the fight stands: the mission box and the count of heads.
 func _build_fight() -> void:
 	var f: Dictionary = _fight.standing()
+	if f.get("chapter", false):
+		# (A part of the Christophsis chapter: VetRun.)
+		_head(String(f.title), String(f.place))
+		_line("flag", "Saved: beginning of this part")
+		_foot([["Esc", "Resume"]])
+		return
 	_head(String(f.title), "%s, round %d" % [f.place, int(f.round)])
 	var grid := GridContainer.new()
 	grid.columns = 3

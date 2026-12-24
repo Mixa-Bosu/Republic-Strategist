@@ -1,0 +1,100 @@
+# Scene 13: the lift, on the way down.
+[place vet_lift down]
+[view free]
+[music stop 1]
+[do tune on]
+[fade in 0.4]
+[do floor 40 5 13]
+[wait 9]
+[look first second]
+First: Did we make it? I think we made it.
+[look second first]
+Second: Don't say that till it goes ding.
+[wait_cue floor]
+[look first off]
+[look second off]
+[do floor 4 2 2.2]
+[wait_cue floor]
+[do tune off]
+[do drop]
+[wait_cue drop]
+[wait 0.9]
+First: ...It didn't go ding.
+Second: That's the power. They've cut the power.
+[do pry]
+[wait_cue pry]
+[wait 0.4]
+? A bare wall
+- "The hatch in the roof?" -> hatch
+- "I'm calling the pilot." -> call
+
+[label hatch]
+[do roof]
+[wait_cue roof]
+Second: I think it's taken, sir.
+[jump pilot]
+
+[label call]
+First: Tell him to hurry. Tell him please.
+[set v_roof later]
+
+[label pilot]
+[comms second tap]
+[wait 0.9]
+[sfx radio_static -8]
+Pilot (radio): Here, sir! Engine's warm. How was the tea?
+? The pilot
+- "He's dead. We're stuck in the lift." -> stuck
+- "Get us the {v_help}. Now." -> now
+
+[label stuck]
+Pilot (radio): You're... Right. Right. I'm calling the {v_help}.
+[jump calls]
+
+[label now]
+Pilot (radio): Calling her now, sir.
+
+[label calls]
+[comms second tap]
+[sfx radio_static -5]
+[wait 0.8]
+Pilot (radio): {v_help}, this is... {v_help}? ...There's nothing there, sir. It's all noise. They've thrown a blanket over the whole port. I've only got you because you're two streets away.
+[jump_if v_roof later roof2]
+[jump gas]
+[label roof2]
+[do roof]
+[wait_cue roof]
+[label gas]
+[music gas 8]
+[do gas on]
+[wait 3.2]
+[look second you]
+Second: Gas. Seals shut, everybody. It's fine. It's fine, sir, these filters are good for six hours.
+[do filter 100 100 100]
+[wait 0.6]
+[do filter 97 97 97 1.4]
+[wait 1.8]
+[do filter 91 89 90 1.6]
+[wait 1.6]
+First: That's a quick six hours.
+[look second first]
+Second: It's going straight through them. Sir, it's like it was made for us.
+Pilot (radio): Say that again? Through the filters? How long have you got?
+[do filter 84 80 82 8]
+[look second you]
+Second: Ten minutes. If we breathe slow.
+[wait 1.8]
+[sfx armour_move_1 -8]
+[wait 0.7]
+[sfx locker_open -6]
+[wait 0.9]
+[sfx boots_land_1 -8]
+Pilot (radio): The respirators. The ones for space. They don't filter anything, they bring their own air. ...The General first. I'm coming to get you, sir. Stay where you are.
+[do filter 76 71 73 9]
+[comms second]
+Second: Eleven forty, Prism Court. It's over the door. You can't miss it.
+[look first second]
+First: "Stay where you are." Where does he think we're going?
+[wait 1.4]
+[fade out 0.7]
+[end]

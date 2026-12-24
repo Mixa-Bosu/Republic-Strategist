@@ -1,0 +1,79 @@
+# Scene 29: close your eyes. After the hunt for General Renn on Umbara (scenes
+# 24 to 28 of the script, not built yet). Until then only the dev menu plays it.
+[place ship brig]
+[view eyes only]
+[music unease]
+[do cell renn]
+[do cell shut]
+[put rook cell_right]
+[put you brig_in]
+[pose rook life/folded]
+[look rook renn]
+[look renn rook]
+[walk you cell_front]
+[fade in 1]
+[wait 0.6]
+[look rook you]
+Rook: He's been polite all morning. I don't like it.
+[look renn you]
+Renn: General. You look well. Better than last time.
+[look rook renn]
+? General Renn
+- "You signed for me." -> met
+- "Who signs for the crates?" -> signs
+[label met]
+Renn: I did. One item, asleep. You wouldn't remember. That was rather the point of you.
+[jump ask]
+[label signs]
+Renn: Not me, I'm sorry to say. He doesn't share.
+[label ask]
+[wait 2]
+? General Renn
+- "Who told you about Ferris Odom?" -> did
+- "Somebody knew which door." -> did
+[label did]
+[look renn rook]
+[look rook renn]
+[wait 1.6]
+[look renn you]
+[wait 1]
+Renn: You did.
+[wait 1.6]
+[music stop 2]
+Renn: You walked under our mast at the port, and it woke up. Until you were off that world, we saw what you saw. The street. The door. Eleven forty, wasn't it? You looked straight up at it. It was a lovely clear picture.
+Renn: And then he held the paper up to the light for you. So that we could read it too.
+[wait 0.8]
+Renn: I've got a mast of my own. Had. You went left at my stairs.
+[look renn rook]
+[wait 1.2]
+Renn: I never saw that one coming. You weren't with him.
+[look renn you]
+[sfx chip_pain -6]
+[double 8 1.0]
+[pose you rescue/dazed]
+[look rook you]
+[wait 3]
+[pose you off]
+? Two of him. Both of them are smiling.
+- "You gassed the lift with me in it." -> gas
+- "You had a man with a rifle on me." -> rifle
+[label gas]
+Renn: There was a mask for you, on the roof, and two droids to put it on you. They were only waiting for your men to lie down. Then somebody cut a hole in the floor.
+[jump eye]
+[label rifle]
+Renn: On your men. Didn't you wonder why he never shot at you?
+[label eye]
+[wait 0.8]
+Renn: Nobody shoots out his own eye, General.
+[wait 2.4]
+[pose rook off]
+[face rook you]
+[look rook you]
+Rook: Close your eyes, sir.
+[wait 0.8]
+[walk rook 2.35,19.75,190]
+Rook: I'll walk you out.
+[wait 1.2]
+[fade out 1.6]
+[wait 1.4]
+[end]

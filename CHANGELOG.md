@@ -3,6 +3,26 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.172 (Dec 24): The veteran and the elevator
+The next chapter of the main story, as a script Casper read first ("Script seems fine so far, lets get started with it then, rewire the whole story to be based around it") and then built to play.
+
+- **The story from here:** an old man by a shuttle queue reads the notice with the logo on it and asks one question: "What was it stamped on?" Ferris Odom, 71, once a customs lieutenant, has a piece of paper in a tin at home, at 1140 Prism Court on Christophsis, behind a blockade. You go to him, with a pilot of your own and two men, and none of the crew who have work to do aboard. Two of the three don't come home. Half a stamp on that paper gives you a name: General Renn, who runs one prison on Umbara.
+- **You need a pilot first.** The mission can't start until you have trained one of the unassigned men from Kamino. If you haven't named him by then, you have to name him or roll for one.
+- **Who you can bring:** anybody who isn't needed aboard. Halves, Dumpling, Bell or men from Kamino. The two you pick talk like themselves, and the scene in the lift is written for who they are to each other.
+- **Eighteen scenes** that play out in front of you: the call over the holotable, the hangar, three days of dumplings, the blockade, a street in the evening, the good chair, the lift, the shaft under it, the crystal fields, page forty-one, the names in ink, and the box Vale never got through.
+- **Six things to play:** getting low across a flat with a sniper outside, holding the top floor in a turn-based fight, running for the lift as the pilot, coming up behind him from pillar to pillar, flying out under fire, and naming a man.
+- **One breathing pack too few.** Gas gets through the helmets, and there is one pack for two men. You pick who wears it, or you say neither and one of them decides.
+- **What stays:** the ones you lose are on the memorial, the pilot with the words you picked. A bunk is empty, his mates talk about him, and what Halves and Dumpling were to each other changes if one of them is gone. Eight turns later the escape pods begin, and the welcome home knows who is still there.
+- **The evening after** is one of seven, for the man who came back: Dumpling breaks a ration bar in half and looks at the halves, Halves finishes his letter, Bell mends a lift that wasn't broken. Hunker finds a question mark in the margin of his handbook, and answers it.
+- **Long distance goes through the helmet:** two fingers at the ear while a man talks on the comms, and a button on the wrist when he changes channel or cuts it.
+- **Vale's box:** Vale carried a box of papers off the Bastion the day you were found. You hear about it long before it matters.
+- **The city:** 139 pieces of furniture and street things, landspeeders, a dumpling cart, crystals as high as houses, and townspeople going home from work. Ferris Odom and everybody on the street have real faces: they blink, and their mouths move when they talk.
+- **Every movement measured:** a checker goes through each scene and playable part 60 times a second and looks for elbows and knees that bend the wrong way, boots that slide or sink, hands inside a body, anybody who jumps from one pose to the next or stands like a statue. What it found was fixed, scene by scene.
+- **In every fight in the game:** a man's head and his boots no longer flip round for one frame when he turns or drops.
+- **On a slow computer** the lift and the shaft don't go black any more (at 10 pictures a second two springs shook themselves to pieces), and a busy street finds its paths eight times as fast.
+- Christophsis can't be flown to or attacked until this chapter is over. The 38th's fight there is gone from the story: they're on Umbara, and you'll meet them there.
+- For other code: `scripts/veteran/` (`Veteran` = where the story stands, `VetRun` = its parts in a row, `VetMen` and `VetLines` = who says what), `story/veteran/`, `scripts/live/places/vet_*.gd`, `scripts/battle/vet_landing.gd` for the fight. `SoFar` knows "lift" and "renn". The dev menu can start any part by itself, and nobody dies in a try-out.
+
 ## v0.171.3 (Dec 24): A second look at the new scenes
 Somebody who hadn't written them read all 35 against the old script. Every line anybody says is still there; 34 smaller and bigger faults came out.
 

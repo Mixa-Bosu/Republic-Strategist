@@ -369,7 +369,18 @@ func _process_modification_with_delta(delta: float) -> void:
 		if look_at != null:
 			var eye := to_rig * sk.get_bone_global_pose(_head).origin
 			var want := ((rig.global_transform.affine_inverse() * (look_at as Vector3)) - eye).normalized()
-			_look_dir = _swing(_look_dir, want, 1.0 - exp(-7.0 * dt))
+			# (as far round as his neck goes, and there by way of the front: with
+			# somebody right behind him his head flew from one shoulder to the other)
+			var at := chest_yaw()
+			var now := angle_difference(at, atan2(_look_dir.x, _look_dir.z))
+			var round := angle_difference(at, atan2(want.x, want.z))
+			if absf(round) > 2.4 and absf(now) > 0.5 and signf(round) != signf(now):
+				round -= TAU * signf(round)
+			round = clampf(round, -deg_to_rad(LOOK_YAW), deg_to_rad(LOOK_YAW))
+			now = clampf(now, -deg_to_rad(LOOK_YAW), deg_to_rad(LOOK_YAW))
+			round = at + now + clampf((round - now) * (1.0 - exp(-7.0 * dt)), -7.0 * dt, 7.0 * dt)
+			var high := lerpf(asin(clampf(_look_dir.y, -1.0, 1.0)), asin(clampf(want.y, -1.0, 1.0)), 1.0 - exp(-7.0 * dt))
+			_look_dir = Vector3(sin(round) * cos(high), sin(high), cos(round) * cos(high))
 		var lw := TrooperRig.ease(_look_w) * (1.0 - w)
 		var turn := (sk.get_bone_global_pose(_head).basis.orthonormalized() * sk.get_bone_global_rest(_head).basis.orthonormalized().inverse())
 		var f := (to_rig.basis.orthonormalized() * (turn * (to_sk * Vector3(0, 0, 1)))).normalized()

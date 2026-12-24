@@ -1,0 +1,106 @@
+# Scene 6: three days of dumplings. The last thing before you go. First and
+# Second are the two you picked. {v_help} comes in shooting if the pilot calls.
+[place ship_hangar shuttle]
+[view room]
+[music crew]
+[do sack on]
+[do case on]
+[put first dust_first]
+[put second dust_second]
+[put chime dust_chime]
+[put minks dust_minks]
+[put vale dust_vale]
+[do permits vale]
+[jump_if v_who_first dumpling placed]
+[jump_if v_who_second dumpling placed]
+[put dumpling dust_by]
+[pose dumpling life/folded]
+[label placed]
+[put you 5.6,-19.6,-60]
+[walk you dust_you]
+[pose minks walk/belt]
+[cam dust]
+[fade in 0.8]
+[helmet first on]
+[helmet second on]
+Minks: It's a mining town, sir. Half of it walks about in helmets and white plate, covered in crystal dust.
+[cam dust_low]
+[clip chime gest/hands_forward]
+Chime: So we made dust! It's flour. Stew gave us a whole sack.
+[do stew shake]
+Stew: Roger roger. I did not give it. It was taken.
+[jump_if v_who_first dumpling d_first]
+[jump_if v_who_second dumpling d_second]
+[pose dumpling off]
+[clip dumpling gest/sigh]
+Dumpling: That's three days of dumplings, that is.
+[jump dusted]
+[label d_first]
+[cam dust_2]
+[clip first gest/sigh]
+First: That's three days of dumplings, that is.
+[jump dusted]
+[label d_second]
+[cam dust_2]
+[clip second gest/sigh]
+Second: That's three days of dumplings, that is.
+[label dusted]
+[cam dust]
+[do flour]
+[wait 2.6]
+[cam dust_2]
+[wait_cue flour]
+[cam dust_case]
+[after 4.6 cam dust_long]
+[after 5.0 do point vale case 2.2]
+Vale: Work permits for three miners. The stamps are genuine. Nothing else about them is. Your rifles are in the long case, sir. The label says drill bits. Nobody has ever asked to see a drill bit.
+[look vale you]
+Vale: I've written your landing codes. They change every ninety seconds, so I shall read them to you on the way in. Nobody else may speak.
+[cam dust_low]
+[clip chime gest/cocky]
+Chime: I found the code book he's using. Just saying.
+[look vale chime]
+[cam dust_case]
+Vale: He found it under his own cup, sir.
+[look vale off]
+[wait 0.4]
+[pose minks off]
+[face minks you]
+[cam dust_you]
+Minks: Once you're down there, we go quiet, or they'll hear us. The pilot can make one call.
+[jump_if v_help Mixoo-1 mixoo]
+[clip minks gest/hard_nod]
+Minks: One word, and the {v_help} comes in shooting. Don't be proud about it.
+[jump last]
+[label mixoo]
+[clip minks gest/shake]
+Minks: One word, and Hunker brings the Mixoo-1 in shooting. I can't stop him.
+[label last]
+[look you first]
+[face first ramp]
+[after 0.3 face second ramp2]
+[after 0.9 walk first ramp]
+[after 1.5 walk second ramp2]
+[cam dust]
+[wait 1.6]
+[look you off]
+[cam dust_you]
+Minks: Bring them all back, General.
+? Minks
+- "That's the plan." -> plan
+- "I'll try." -> try
+[label plan]
+[clip minks gest/long_nod]
+Minks: It's always the plan, sir.
+[jump end]
+[label try]
+[clip minks gest/nod]
+Minks: That'll do me.
+[label end]
+[cam dust]
+[after 1.0 walk first ramp_top]
+[after 1.7 walk second ramp_mid]
+[after 0.6 walk you ramp4]
+[wait 1.0]
+[fade out 1.6]
+[end]

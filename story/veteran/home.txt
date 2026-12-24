@@ -1,0 +1,39 @@
+# Scene 21: page forty-one.
+[place vet_cockpit home]
+[view seat]
+[fade in 2]
+[wait 2]
+[sfx radio_static -14]
+[do voice]
+[wait 1.4]
+Hunker (radio): ...anybody! Shuttle, this is the Mixoo-1! ...There you are! You're late, you're crooked, and you're on FIRE! How's my pilot?
+[wait 0.8]
+[jump_if v_mate_named no nobody]
+[comms mate]
+Mate: It's {v_mate}, Sergeant.
+[jump gap]
+[label nobody]
+[comms mate]
+Mate: It isn't your pilot, Sergeant.
+[label gap]
+[wait 3]
+Hunker (radio): ...All right, lad. All right. Have you got the book there?
+[look mate you]
+[look you book]
+Mate: It's on my knee.
+[look mate off]
+Hunker (radio): Page forty-one. I wrote that one on a bad day. Read it out to me.
+[do page]
+[wait_cue page]
+Mate: "You don't have to land well. You just have to land."
+[music page 5]
+Hunker (radio): That's it. That's all it is. Come on in. I've got you.
+[do mixoo]
+[look you ahead]
+[wait_cue mixoo]
+[do land]
+[wait_cue land]
+[wait 1.4]
+[music stop 3]
+[fade out 1.6]
+[end]

@@ -663,7 +663,14 @@ const MUSIC_DEFAULT := {
 		"won": ["where_stars_fall", "music_command"],
 		"won_war": ["call_to_adventure", "space_adventures"],
 		"lost": ["the_fall", "music_command"],
-		"fight": ["escape_from_the_empire", "music_battle"]
+		"fight": ["escape_from_the_empire", "music_battle"],
+		"city": ["passage_of_time", "music_command"],
+		"odom": ["there_is_a_place@40", "music_command"],
+		"unease": ["dark_ruins_exploration", "undertow"],
+		"gas": ["the_ancient_sith_temple", "undertow"],
+		"farewell": ["hiraeth@60", "music_command"],
+		"haze": ["undertow@20", "music_command"],
+		"page": ["the_distant_sun", "music_command"]
 	},
 	"places": {
 		"kamino": "mystical_underwater_city",

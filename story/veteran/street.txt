@@ -1,0 +1,120 @@
+# Scene 8: the port at Chaleydonia, late evening, and the street to 1140. You
+# walk it, and they walk half a step behind you.
+[place vet_port evening]
+[view free]
+[music city 3]
+[fade in 1.4]
+[wait 0.6]
+[look pilot you]
+Pilot: I'll stay with her, sir. If anybody asks, we're waiting on a drill bit.
+[look pilot off]
+[follow first you]
+[follow second you]
+[do goal Find 1140 Prism Court]
+[wait_near gate]
+[look droid1 you]
+[look droid2 you]
+[do permits]
+Droid1: These are in order.
+Droid2: They are never in order.
+Droid1: I know. It is suspicious.
+Droid2: Should we report that everything is in order?
+[wait 0.5]
+Droid1: ...Move along.
+[look droid1 off]
+[look droid2 off]
+[do gate]
+[wait_near mast]
+[do double 5]
+[wait 1.2]
+[look second you]
+Second: Sir? You all right?
+? Your head
+- "Headache." -> ache
+- "Keep walking." -> walk
+
+[label ache]
+[jump_if v_who_second dumpling eat]
+Second: Slowly, then, sir. We've got all evening.
+[jump town]
+[label eat]
+Second: You should eat something, sir.
+[jump town]
+
+[label walk]
+First: Walking, sir. We're walking.
+
+[label town]
+[look second off]
+[wait_near woman 26]
+Woman: They've had the water off again.
+[wait_near step_man 20]
+Step_man: Don't stare at them, Per.
+[do hail]
+Loudhailer (radio): Curfew is at ten. The Confederacy thanks you for your silence.
+[jump_if v_pair halves_dumpling guns]
+[wait 1.5]
+First: {v1_street}
+[wait 3]
+[jump_if v_who_second dumpling guns]
+Second: {v2_street}
+
+[label guns]
+[wait_near square 24]
+[do thunder]
+[wait 2.2]
+First: Is that rain?
+Second: That's guns.
+[wait_near cart 26]
+[jump_if v_who_second dumpling cart]
+[jump_if v_who_first dumpling cart]
+[jump court]
+
+[label cart]
+[look second hawker]
+Second: Sir. There's a man with a cart.
+[jump_if v_who_first halves dont]
+[jump only]
+[label dont]
+First: Don't.
+[label only]
+Second: I'm only saying there's a cart.
+? The cart
+- "Two minutes." -> bite
+- "On the way back." -> back
+
+[label bite]
+[stay second]
+[walk second cart]
+[wait_for second]
+[face second hawker]
+[do dumpling second]
+[wait_cue dumpling]
+[wait 0.8]
+Second: It's not the same man. ...The soup's on the inside, though.
+[do wrap]
+[wait 1.4]
+[follow second you]
+[jump court]
+
+[label back]
+Second: On the way back. Right, sir.
+[stay second]
+[walk second cart]
+[wait_for second]
+[do dumpling second wrap]
+[wait_cue dumpling]
+[follow second you]
+
+[label court]
+[look second off]
+[do look1140]
+[wait_cue look1140]
+[sfx goal_done -4]
+[do goal]
+[wait 1.4]
+[do goal Go in]
+[wait_near door]
+[fade out 0.7]
+[do goal]
+[end]

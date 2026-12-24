@@ -1,0 +1,149 @@
+# Scene 20: the crystal fields, in the middle of the night. The 83rd, met for
+# the first time. They don't join you, and they don't say where they're from.
+[place vet_fields]
+[view free]
+[fade in 2]
+[wait 1.6]
+[do goal Start the engine]
+[wait_near engine 20]
+[wait 2]
+[do goal]
+[look mate haze_creed]
+[do come]
+[wait 2]
+[music haze 6]
+[gun mate on]
+[face mate haze_acrid]
+[pose mate loco/idle_aiming]
+[wait_cue come]
+[look acrid mate]
+Acrid: Lower that. You're holding it like a ladle.
+[pose mate off]
+[look hex you]
+Hex: Lads. LADS. They walked out of that!
+[do tap]
+[wait_cue tap]
+Hex: That's luck, that is. You're welcome.
+Litmus: Don't move! Don't brush it off!
+[do scrape]
+[look litmus you]
+Litmus: Oh, look at you. Look at YOU. It's still working! ...And those are respirators. Proper ones. Where did you get those?
+Mate: Out of the shuttle.
+[look acrid you]
+Acrid: Clever. Whoever thought of that saved your lives.
+[look mate engine]
+Mate: He's in the back.
+[wait 2.4]
+[look mate creed]
+[do lay]
+[wait_cue lay]
+[wait 0.6]
+[look creed you]
+Creed: This one's yours. We were too late for him. I'm sorry.
+[wait 0.8]
+Creed: I don't leave men in there.
+? The one who carried him
+- "Who are you?" -> who
+- "Thank you." -> thanks
+
+[label who]
+[meet creed hex acrid litmus]
+Creed: Creed. 83rd Chemical Warfare, Miasma Company. That's Hex. Acrid. Litmus is the one with the jar.
+[jump patrol]
+[label thanks]
+[meet creed hex acrid litmus]
+Creed: Don't. We should have been there an hour ago. ...Creed. 83rd Chemical Warfare, Miasma Company.
+
+[label patrol]
+Creed: There was a patrol coming out here for you. There isn't now.
+Acrid: I went in first. He'll tell you he did.
+Creed: Nobody goes in alone. That's the only rule we've got.
+[jump_if v_skulls yes skulls]
+[jump gene]
+[label skulls]
+Acrid: Contagion Company's the other lot. The ones with the skulls. Don't mix us up.
+
+[label gene]
+[look litmus you]
+Litmus: It's clever stuff, sir. It walks through a clone's filter like it's got a key. And there's an old lady on the top floor with a sore throat. That's all she's got! It walked right past her!
+Litmus: What about you, sir? How's your chest?
+? Your chest
+- "Fine. I had the pack on." -> fine
+- "Sore." -> sore
+[label fine]
+Litmus: Shame. I mean, good! Good.
+[jump best]
+[label sore]
+Litmus: Good sore or bad sore? ...No. Never mind.
+
+[label best]
+Litmus: You'd have to know genes to build that. You'd have to be the best there is.
+[look creed litmus]
+Creed: It's the same one, Litmus?
+Litmus: ...Yes, sir. It's the same one.
+[look creed haze_creed]
+[look hex off]
+[look acrid off]
+[look litmus off]
+[wait 3]
+? Creed
+- Show him what's left of the docket. -> docket
+- "We're looking for the man who made it." -> man
+[label docket]
+[look creed you]
+Creed: That eye's on every canister we've ever found. That's him. That's who we're after.
+[jump want]
+[label man]
+[look creed you]
+Creed: So are we. A year now. Every time, we get there after.
+
+[label want]
+Creed: When we find him, General, you might not want the same thing from him that I do.
+? Creed
+- "Then come with us. Two crews are better than one." -> come
+- "What do you want from him?" -> what
+[label come]
+Creed: No.
+[look acrid you]
+Acrid: No offence. I wouldn't get on your ship either. You lost two men for a piece of paper. But you kept your head in there, and most don't. I'll give you that.
+[jump door]
+[label what]
+[wait 2.6]
+
+[label door]
+Creed: That gas was in the walls before you got back to the lift. Somebody told them which door. I'd find out who, before you ask anybody else aboard.
+[wait 0.8]
+Creed: There's a gap in the blockade, over the pole. Every night, till sunrise. That's all I can give you.
+[walk acrid intake]
+[wait_for acrid]
+[do kick]
+[wait_cue kick]
+Acrid: Try it now.
+[do engine]
+[wait 1.6]
+Hex: We'll see each other again. I've got a feeling. My feelings are never wrong.
+Acrid: They're wrong all the time.
+Hex: I'm still here, aren't I?
+[do bear]
+[wait_cue bear]
+[look creed mate]
+Creed: What was his name?
+[look mate creed]
+[jump_if v_lost_named no number]
+Mate: {v_lost}.
+[wait 0.8]
+Creed: {v_lost}.
+[jump away]
+[label number]
+Mate: He hadn't got a name yet, sir.
+[wait 1.6]
+Creed: Then see that he gets one.
+
+[label away]
+[wait 1.2]
+[do leave]
+[wait 5]
+[music stop 4]
+[wait_cue leave]
+[fade out 1.6]
+[end]

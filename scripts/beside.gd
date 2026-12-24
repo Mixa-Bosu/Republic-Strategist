@@ -39,6 +39,9 @@ extends RefCounted
 ##   droids   [name, how many]: "B1", "B2", "OOM" (an officer), "BX", "DDK"
 ##   boss     the tactical droid that leads them, by name (mission "general")
 ##   prisoner the one of theirs who sits in the cell (mission "rescue")
+##   story    the chapter it comes out of. Nobody comes to you about it, and
+##            until that chapter gets there it can't start ("38": Umbara, the
+##            hunt for General Renn. Not built yet)
 ##   mission  what the fight is about (Mission.KINDS), "" = the plain old one
 ##   own      this fight's own title, brief, goal, won and lost for that
 ##            mission, the wreck it is about (landmark: Mission.LANDMARKS) and
@@ -54,18 +57,16 @@ const FIGHTS := {
 		"title": "Relieve the 496th Special Environment Battalion: Mygeeto",
 		"down": "Landed: Mygeeto, 496th Special Environment Battalion. Piton: \"About time, 77th! They're all round the ridge!\"",
 		"holding": "496th Special Environment Battalion on Mygeeto: still holding"},
-	"38": {"world": "christophsis", "after": 14, "who": "torque", "men": ["hatch", "tread", "gauge"], "along": "beside_38",
-		"droids": [["B1", 6], ["B2", 3], ["OOM", 1], ["BX", 2]], "mission": "hold",
-		"own": {"landmark": "dead_tank", "title": "Defend the tank crew", "brief": "Objective: Hold tank position until the recovery ship lands",
-			"goal": "Hold tank position", "zone_name": "Tank position",
-			"won": "Recovery ship landed. Tank crew and tank: safe.", "lost": "Position overrun. Fall back."},
-		"call": "38_call", "won": "38_won",
-		"wants": "Pte. Bell has a tank crew on the open band, and they're in trouble. He'd like a word, sir.",
-		"goal": "Bell: help the 38th Armoured Division on Christophsis (send a detachment, order: Relieve)",
-		"card": "Allies: 3 men of the 38th Armoured Division, tank disabled. Recovery ship: inbound.",
-		"title": "Cover the 38th Armoured Division: Christophsis",
-		"down": "Landed: Christophsis, 38th Armoured Division. Hatch: \"Mind the paint, 77th. What's left of it.\"",
-		"holding": "38th Armoured Division on Christophsis: still holding"},
+	"38": {"world": "umbara", "story": "veteran", "who": "hunker", "men": ["hatch", "tread", "gauge"], "along": "beside_38",
+		"droids": [["B1", 6], ["B2", 3], ["OOM", 1], ["BX", 2]], "mission": "rescue",
+		"own": {"title": "Cold Store Nine", "brief": "Objective: Free the tank crews, extract detachment",
+			"won": "Tank crews extracted", "lost": "Tank crews still inside. Fall back."},
+		"call": "", "won": "", "wants": "",
+		"goal": "Help the 38th Armoured Division on Umbara (send a detachment, order: Relieve)",
+		"card": "Prisoners: tank crews, 38th Armoured Division.",
+		"title": "Cold Store Nine, with the 38th Armoured Division: Umbara",
+		"down": "Landed: Umbara, 38th Armoured Division.",
+		"holding": "38th Armoured Division on Umbara: still outside the prison"},
 	"91": {"world": "saleucami", "after": 24, "who": "looker", "men": ["merrick", "mellow", "crash"], "along": "beside_91",
 		"droids": [["B1", 6], ["B2", 3], ["OOM", 1], ["DDK", 1]], "mission": "cannon",
 		"own": {"first": 10, "title": "Blow their guns", "brief": "Objective: Destroy both cannons with charges",
@@ -121,7 +122,6 @@ const POD_ROWS := {
 		"down": "Landed: Saleucami, 91st Headhunters Company. Looker: \"General! Mind the big gun. We live under it.\"",
 		"holding": "Lt. Looker and Crowe on Saleucami: still holding, with the 91st Headhunters Company"},
 }
-const POD_AFTER := 8          # turns after the hunt's lead until Finch taps
 const POD_GAP := 10           # ... and from his team coming home to the footprints
 const POD_THANKS := 3         # what it's worth to their commander that nobody from the pod was wounded
 const GAP := 4                # turns between one call for help and the next
@@ -185,15 +185,17 @@ static func asker(reg: String) -> String:
 # ================================================================ timing
 
 ## Is it time for this one? The men in the pods are heard of after everything
-## else that has to happen first: the hunt's lead (ChipStory), and Looker after
-## Uro.
+## else that has to happen first: the lift on Christophsis (Veteran), and Looker
+## after Uro.
 static func _time(reg: String, into: int) -> bool:
+	if FIGHTS[reg].has("story"):
+		return false
 	if not row(reg).has("pod"):
 		return into >= int(FIGHTS[reg].after) and (reg in OWN or introduced())
 	if not Pods.is_lost(String(row(reg).pod)):
 		return false
 	if reg == "50":
-		return ChipStory.step() == "lead" and Game.turn >= int(ChipStory.state().get("lead_turn", Game.turn)) + POD_AFTER
+		return Veteran.turns_since() >= Veteran.AFTER
 	return step("50") == "done" and Game.turn >= int(state("50").get("home_turn", Game.turn)) + POD_GAP
 
 
@@ -261,7 +263,7 @@ static func take_due() -> String:
 
 
 static func is_story(what: String) -> bool:
-	return FIGHTS.keys().any(func(reg): return what in [row(reg).call, row(reg).won])
+	return what != "" and FIGHTS.keys().any(func(reg): return what in [row(reg).call, row(reg).won])
 
 
 ## Its file.
@@ -533,10 +535,6 @@ const ASKS := {
 			"The lads who went to the 496th Special Environment Battalion. They're on Mygeeto, and they're in trouble. Pinned down on a ridge, sir.",
 			"Can I play you what they sent?"],
 		"wait": ["Yes, sir. They've held this long. They'll hold a bit longer."]},
-	"38": {"title": "38th Armoured Division: a tank in trouble", "say": ["Sir. I've had a tank crew on the open band for an hour. 38th Armoured Division. They've been arguing about an engine.",
-			"They're losing the argument. And there are droids coming.",
-			"You should hear it, sir."],
-		"wait": ["Right, sir. They're not going anywhere. That's sort of the problem."]},
 	"91": {"title": "Riders on Saleucami", "say": ["Commander. I've had riders on the net all morning. You can hear the engines behind them. Lovely.",
 			"The 91st Headhunters Company, on Saleucami. They've found something they can't outrun.",
 			"You should hear this."],

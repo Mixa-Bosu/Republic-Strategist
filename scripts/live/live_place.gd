@@ -15,6 +15,7 @@ extends Node3D
 ##   p.marks["door"]          where a man stands and which way he looks
 ##   p.cams["corner"]         a camera of its own: {at, look, fov, room}
 ##   p.walls / boxes / circles / floor_at      for HubWalk, as they are
+##   p.movers                                  circles that move (a town's own people)
 ##   [do gas on]              cue("gas", ["on"]): something the place does
 ##   [wait_cue gas]           holds the story until the place emits done("gas")
 ##
@@ -31,6 +32,7 @@ var cams := {}                         # name -> {at, look: Vector3 or a man's i
 var walls: Array = []                  # [Vector2 outward normal, float distance]
 var boxes: Array = []                  # [Transform2D, Vector2 half size]
 var circles: Array = []                # [Vector2 middle, float radius]
+var movers: Array = []                 # the same, for people of its own who walk about: you bump into them, but nobody's way is planned anew for each step they take
 var floor_at := Callable()             # floor height at (x, z), or empty: flat
 var env: Environment                   # its sky, light and haze
 var light: Node3D                      # its lamps, if whoever shows it wants them off

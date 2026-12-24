@@ -1,0 +1,174 @@
+# Scene 23: one item, asleep. Half a stamp on Odom's docket, and the other half
+# in the box Vale carried off the Bastion (story/chip/sabotage.txt). It names
+# one prison on Umbara, where the 38th are stuck outside. (Casper, Dec 24:
+# "scan documents that were taken from when they captured me ... trace it to
+# umbara".) What the chip can see is NOT said here: that's the brig's.
+[place ship command]
+[view room]
+[music crew]
+[prop box papers_box]
+[put you table_1]
+[put vale table_7]
+[put minks table_3]
+[put hunker behind_1]
+[put rook behind_2]
+[put chime post_chime]
+[pose rook life/folded]
+[pose vale walk/belt]
+[pose hunker walk/hips]
+[look you papers]
+[look minks papers]
+[look vale papers]
+[look rook papers]
+[look hunker papers]
+[cam papers]
+[fade in 0.8]
+[do show stamp]
+[wait 0.6]
+Vale: The names are gone. There's the mark, and half a freight stamp. Freight stamps aren't in any manual I own, sir. I own all of them.
+[wait 0.8]
+[cam papers_back]
+[pose vale walk/chin]
+[wait 0.5]
+[look vale you]
+Vale: ...Sir. I know where the other half is.
+[pose vale off]
+[look vale off]
+[walk vale by_box]
+[look you vale]
+[look minks vale]
+[look hunker vale]
+[look rook vale]
+[cam box]
+[wait_for vale]
+[do pick vale]
+[wait_cue pick]
+[walk vale table_7]
+[after 1.1 cam papers_back]
+[wait_for vale]
+[face vale you]
+[wait 0.3]
+Vale: This was on the transport with you.
+[pose hunker off]
+[clip hunker gest/angry]
+Hunker: You've had that the WHOLE TIME?
+Vale: I was on page thirty-one.
+[face vale papers]
+[do lower vale box_table]
+[wait_cue lower]
+[music unease 4]
+[look you papers]
+[look minks papers]
+[look rook papers]
+[look hunker papers]
+[look vale papers]
+[cam papers]
+[do show form]
+[wait_cue show]
+[wait 1.2]
+Vale: "One item, asleep. Keep cold. Do not wake."
+[look you off]
+[cam papers_back]
+[look minks you]
+[wait 1.6]
+[look vale you]
+Vale: It was hanging on your tube, sir. I'd filed it under furniture.
+? One item, asleep
+- "They tried it on the others first. I heard them through the wall." -> wall
+- "Who signed for me?" -> signed
+[label wall]
+[face minks you]
+[cam minks]
+Minks: We don't have to do this now, sir.
+[wait 0.8]
+[jump name]
+[label signed]
+[look vale papers]
+[cam papers]
+Vale: He has very tidy handwriting. I'm sorry, sir.
+[label name]
+[look vale papers]
+[cam papers_low]
+Vale: General Renn. He runs a prison on Umbara. It says Cold Store Nine.
+[pose rook off]
+[walk rook table_4]
+[wait 0.6]
+[look rook papers]
+Rook: Is he the one who signs for the crates?
+[clip vale gest/shake]
+Vale: No. Same stamp, different hand.
+[look rook you]
+[cam papers_back]
+Rook: Then he knows who does. And he's the man who had you on ice while they put that thing in your head, sir.
+[look vale off]
+[look minks chime]
+[look you chime]
+[wait 0.6]
+[sfx cockpit_on -8]
+[cam chime]
+Chime: Umbara, Umbara... The 38th Armoured are on Umbara, sir. They've been there for months. They're parked outside it.
+Minks: Outside Umbara?
+[look chime minks]
+Chime: Outside the prison.
+[look chime off]
+[sfx radio_static -10]
+[pose chime unarmed_idle]
+[face chime you]
+[wait 0.5]
+[comms chime]
+[wait 0.4]
+Chime: There's a message. It goes out every hour, to anybody. "Have tanks. Need men with legs."
+[pose chime off]
+[look hunker chime]
+[cam papers_low]
+Hunker: That's all of it?
+[look vale hunker]
+Vale: I think it's very clear.
+? The 38th
+- "All those tanks, and the place is still standing?" -> standing
+- "How long have they been there?" -> long
+[label long]
+[cam chime]
+[look chime you]
+Chime: Three weeks, sir. In front of the same wall.
+[label standing]
+[cam chime]
+[look chime you]
+Chime: He's got their crews inside. Everybody they've lost since they landed. They can't fire a shot at it.
+[look chime off]
+[cam papers_back]
+[pose minks life/folded]
+Minks: And they can't walk in, because that's who they'd have sent.
+[cam chime]
+Chime: There's a bit more, from this morning. There's a ship on the roof, and it's being fuelled.
+[wait 0.4]
+[cam papers_low]
+[look rook you]
+Rook: He's leaving.
+? General Renn
+- "Then we go and get him." -> go
+- "I'm not going back there." -> back
+[label go]
+[clip rook gest/hard_nod]
+Rook: I'll sweep the cell.
+[jump legs]
+[label back]
+[pose minks off]
+[face minks you]
+[look you minks]
+[cam minks]
+Minks: You're not going back, sir. You're going there. It's not the same thing.
+[label legs]
+[wait 1]
+[pose minks off]
+[look minks chime]
+[cam table]
+[pose chime unarmed_idle]
+[after 0.4 face chime minks]
+Minks: Chime. Tell them we've got legs.
+[music crew 4]
+[comms chime tap]
+Chime: Yes, sir. They'll be so pleased.
+[do show off]
+[fade out 0.8]
+[end]

@@ -141,9 +141,11 @@ func _open(rig: TrooperRig, key: String) -> Dictionary:
 	var a := _clip_of(rig, key)
 	if a == null:
 		return {}
-	if not _read.has(key):
-		_read[key] = _read_in(a)
-	_cut[key] = _read[key]
+	# (townspeople have more bones than a clone: the same clip is read once for each)
+	var k := "%s/%d" % [key, rig.skeleton().get_bone_count()]
+	if not _read.has(k):
+		_read[k] = _read_in(a)
+	_cut[key] = _read[k]
 	return _cut[key]
 
 

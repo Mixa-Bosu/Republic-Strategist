@@ -365,7 +365,10 @@ func _stepping(it: One, dt: float, clip: Vector3, yaw: float, ground: float, k: 
 	var p := it.from + (it.to - it.from) * (3.0 * x2 - 2.0 * x3)
 	p += it.from_v * it.time * (x3 - 2.0 * x2 + x)
 	it.off = Vector3(p.x - clip.x, 0.0, p.z - clip.z)
-	it.turn = clampf(angle_difference(yaw, it.from_yaw + angle_difference(it.from_yaw, it.to_yaw) * TrooperRig.ease(x, 0.05, 0.95)), -1.6, 1.6)
+	# (never round the other way from one frame to the next: a boot that points
+	# half a turn away from where his clip has it was on his left side, then on his right)
+	var turn := angle_difference(yaw, it.from_yaw + angle_difference(it.from_yaw, it.to_yaw) * TrooperRig.ease(x, 0.05, 0.95))
+	it.turn = move_toward(it.turn, clampf(it.turn + angle_difference(it.turn, turn), -1.6, 1.6), 20.0 * dt)
 	var high := it.from_h * (1.0 - 3.0 * x2 + 2.0 * x3) + it.from_v.y * it.time * (x3 - 2.0 * x2 + x)
 	# (up quickly, down softly)
 	high = maxf(0.0, high) + it.arc * sin(PI * pow(x, 0.85)) * (1.0 - 0.15 * x)
