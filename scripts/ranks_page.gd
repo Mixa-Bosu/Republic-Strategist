@@ -53,7 +53,11 @@ func refresh() -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 28)
 	_col.add_child(foot)
-	for e in [["Promoted by", "battles, wins, kills"], ["No free seat", "waiting line"], ["No limit", "privates, lance corporals"]]:
+	var stats := [["Promoted by", "battles, wins, kills"], ["No free seat", "waiting line"], ["No limit", "privates, lance corporals"]]
+	var new_men: int = (RankRules.men() + RankRules.away()).filter(RankRules.unassigned).size()
+	if new_men > 0:
+		stats.append(["Unassigned", "%d (1 battle: private)" % new_men])
+	for e in stats:
 		var stat := HBoxContainer.new()
 		stat.add_theme_constant_override("separation", 6)
 		foot.add_child(stat)

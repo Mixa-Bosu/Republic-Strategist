@@ -4657,7 +4657,7 @@ func _army_text(a: Dictionary) -> String:
 		for t in s.troopers:
 			var r := Game.rank_info(t.rank)
 			var tag := "[color=#%s]%s[/color] " % [r.c, r.short]
-			var role := " [color=#8796ab](%s)[/color]" % Classes.trade(t) if t.get("role", "") != "" else ""
+			var role := " [color=#8796ab](%s)[/color]" % Classes.trade(t) if t.get("role", "") != "" else (" [color=#8796ab](unassigned)[/color]" if RankRules.unassigned(t) else "")
 			var hurt := ""
 			if t.get("in_infirmary", false):
 				hurt = " [color=#6fd18b]✚ infirmary[/color]"

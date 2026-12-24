@@ -10,6 +10,7 @@ signal test_requested(pid: String, rep: Array, cis: Array, sky: String)
 signal prize_test_requested(ship: String, rep: Array, organic: bool, habit: String, first: bool)   # v0.34: a boarding action on a ship's deck
 signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v0.109: a mission with several detachments
 signal catch_up_requested
+signal promotion_requested(men: Array)   # v0.160: PromotionView's list, [[man, the rank he had]]
 signal relief_requested(army_id: int)   # v0.89: down beside the regiment that called from the world this ship is at
 signal space_test_requested   # v0.22: open the battle map on Game.battles["test"]
 
@@ -171,6 +172,8 @@ func _ready() -> void:
 	])
 	_section(body, "TROOPS", [
 		["+5 XP to all", _xp, "Every clone gets 5 XP (promotions, perk points)."],
+		["4 new men aboard", _new_men, "Four unassigned privates, as they come from Kamino, on the first ship with room."],
+		["New men: first battle", _new_men_join, "Every unassigned private has been in his first battle: he joins the 77th Expeditionary Fleet and you pick his armour."],
 		["Wound one", _wound, "A random healthy clone gets wounded (first wound)."],
 		["KIA one", _kia, "A random clone is killed in action (memorial, mourning, tracker KIA sync)."],
 		["Heal everyone", _heal, "Every wounded clone is back on his feet."],
@@ -1276,6 +1279,35 @@ func _xp() -> String:
 		n += 1
 	RankRules.settle()
 	return "%d clones got 5 XP." % n
+
+
+func _new_men() -> String:
+	if not Kamino.used():
+		return "A tracker campaign gets its clones from your tracker, not Kamino."
+	for a in _ships():
+		var n := mini(4, Game.ship_capacity(a) - Game.army_size(a))
+		if n <= 0:
+			continue
+		var sq: Dictionary = Game.reserves_of(a)
+		for i in n:
+			sq.troopers.append(Kamino.fresh_clone())
+		Game._tag(sq)
+		Game._reserves_last(a)
+		Game.changed.emit()
+		return "%d unassigned privates aboard %s, in the reserves." % [n, a.name]
+	return "No ship has room."
+
+
+func _new_men_join() -> String:
+	var men := RankRules.men().filter(RankRules.unassigned)
+	if men.is_empty():
+		return "Nobody is unassigned. \"4 new men aboard\" gets you some."
+	for t in men:
+		t.xp = maxi(int(t.get("xp", 0)), RankRules.FIRST)
+	RankRules.settle()
+	Game.changed.emit()
+	promotion_requested.emit(men.map(func(t): return [t, Ranks.UNASSIGNED]))
+	return "%d joined the 77th." % men.size()
 
 
 func _first_carrier() -> Dictionary:

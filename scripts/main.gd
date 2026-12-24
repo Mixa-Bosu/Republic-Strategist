@@ -1382,7 +1382,7 @@ func _auto_fight(pid: String) -> void:
 	var men := []
 	var field := Game.field_squad(pid)
 	for t in Game.landing_team(field).slice(0, Muster.seats(pid, [Mission.for_world(pid)])):
-		men.append({"t": t, "army": int(field.army.id), "kills": 0, "rank": String(t.rank)})
+		men.append({"t": t, "army": int(field.army.id), "kills": 0, "rank": RankRules.step(t)})
 	# (The droids the fight was about, as on the landing screen.)
 	var all: int = foes.call()
 	var before := TeamSize.droids(all)
@@ -1602,6 +1602,9 @@ func toggle_dev_menu() -> void:
 		dev_menu.prize_test_requested.connect(_start_prize_test)
 		dev_menu.op_test_requested.connect(_start_op_test)
 		dev_menu.catch_up_requested.connect(func(): room.play_catch_up())
+		dev_menu.promotion_requested.connect(func(men: Array):
+			dev_menu.toggle()
+			promotion.open(men))
 		dev_menu.relief_requested.connect(_start_relief)
 		dev_menu.space_test_requested.connect(func(): _open_space("test"))
 	dev_menu.toggle()

@@ -143,7 +143,7 @@ func _words(u: Dictionary, over: bool) -> Array:
 	var out := []
 	var foe: bool = u.side != Game.REPUBLIC
 	if over:
-		var rank: String = Game.rank_info(String(u.t.rank)).n if not u.t.get("droid", false) else ""
+		var rank: String = Ranks.named(RankRules.step(u.t)) if not u.t.get("droid", false) else ""
 		out.append(["%s%s" % [u.t.name, ", " + rank if rank != "" and foe == false else ""], 15, Color("ffd9d2") if foe else UITheme.TEXT])
 		if battle.chain.leads(u):
 			out.append(["Leads" if not BattleCommand.steadies(u.t) else "Commander: +%d aim, %d tiles" % [BattleCommand.STEADY, int(BattleCommand.NEAR)], 13, UITheme.LINE])

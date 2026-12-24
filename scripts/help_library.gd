@@ -109,6 +109,7 @@ const TOPICS := [
 	]],
 	["Ranks and leaders", "Seats, officers, commanders", [
 		"[b]Rank limits[/b]\nWarrant officers: 3\nSergeants: 5\nCorporals: 14\nLance corporals, privates: no limit\nTracker campaign: no limits",
+		"[b]Unassigned privates[/b]\nWho: new clones from Kamino\nArmour: plain only\nPromotion: come home from 1 battle\nNew rank: private, 77th Expeditionary Fleet\nUnlocks: all your unlocked armour, paint. Perks: none",
 		"[b]XP for the next rank[/b]\nLance corporal: 8\nCorporal: 13\nSergeant: 19\nWarrant officer: 25\n2nd lieutenant (tracker campaign): 27\nLieutenant: 28\nCaptain: 34\nA rank given up for a perk: half",
 		"[b]No free seat[/b]\nWaiting line: most XP first\nA seat opens: promotion or death\nList: Squad management > Ranks",
 		"[b]Officers[/b]\nPosts: 1 per 32 soldiers\nPick: 1 of 3 candidates. Cost: 200 credits\nRanks: 2nd lieutenant, lieutenant, captain",
@@ -118,11 +119,11 @@ const TOPICS := [
 	]],
 	["Clones from Kamino", "Array, orders, pickup", [
 		"[b]Long-range array[/b]\nUnlocks: second world, or after 12 hours\nStart: talk to Pte. Chime\nCost: 150 credits, 30 supplies\nTime: 2 hours",
-		"[b]Orders[/b]\nWhere: Chime's holonet office > Kamino\nPrice: 15 supplies per clone\nOrder size: up to 6\nTime: 1 hour\nClass: infantry. Training: lockers\nArmour: 77th Expeditionary Fleet",
+		"[b]Orders[/b]\nWhere: Chime's holonet office > Kamino\nPrice: 15 supplies per clone\nOrder size: up to 6\nTime: 1 hour\nClass: infantry. Training: lockers\nRank: private, unassigned (see Ranks and leaders)\nArmour: plain until the first battle",
 		"[b]Pickup[/b]\nSend any ship to Kamino\nLimit: free berths",
 	]],
 	["Armour and kits", "What your clones wear", [
-		"[b]Armour unlocked[/b]\nStart: plain, 77th Expeditionary Fleet\n4 regiments with a channel: relations Trusted (see Regiment channels)\n100th Clone Company: win their mission (see Side stories)\nClass armour: comes with the class",
+		"[b]Armour unlocked[/b]\nStart: plain, 77th Expeditionary Fleet\n4 regiments with a channel: relations Trusted (see Regiment channels)\n100th Clone Company: win their mission (see Side stories)\nClass armour: comes with the class\nUnassigned privates: plain only, until their first battle",
 		"[b]Kits[/b]\nBy class: ARC, ARF, BARC, Pilot, Engineer, Heavy, Spec Ops, Trooper\nParatrooper: comes with Commando, picked by hand",
 		"[b]Rank colours (plain armour)[/b]\n[color=#43b05c]Green[/color]: sergeant\n[color=#3d82dc]Blue[/color]: lieutenant\n[color=#d64545]Red[/color]: captain, major\n[color=#e9b824]Yellow[/color]: commander",
 		"[b]Attachments[/b]\nVisor, antenna, pauldron, backpack...: 10 to 60 credits\nBought per trooper, once. On and off: free\nPromotion, new class, other armour: no parts included\nNew men: keep what they arrive in\nKilled: his attachments are lost\nComms: only with the sun visor\nAmmo pouch: only with the pauldron\nTracker campaign: free",

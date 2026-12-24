@@ -81,6 +81,7 @@ const SPEAKERS := {
 	"officer_post": ["minks", "rook"],   # enough soldiers for another officer (officers.gd)
 	# v0.27 regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
 	"kit": ["rook", "minks"],
+	"regimented": ["minks", "rook", "hunker"],   # new men home from their first battle (RankRules.join_up)
 	"kit_self": ["minks"],
 	"class_open": ["vale", "minks"],   # a class unlocked at the research table (handbooks.gd)
 	"class_back": ["minks", "rook"],   # one you remembered yourself (memories.gd)
@@ -467,8 +468,8 @@ const LINES := {
 		"*": ["{n} troopers are ready on Kamino. Send a ship to pick them up."],
 	},
 	"kamino_aboard": {
-		"minks": ["{n} new troopers from Kamino are aboard the {ship}. Welcome to Dawnbreaker Company, lads.",
-			"The {ship} has {n} fresh troopers from Kamino aboard, sir. Paint still wet."],
+		"minks": ["{n} new troopers from Kamino are aboard the {ship}, sir. Plain white, all of them. They get their colours when they've been in a fight.",
+			"The {ship} has {n} fresh troopers from Kamino aboard, sir. Not a scratch on them. Not a drop of paint either."],
 		"hunker": ["{n} shinies aboard the {ship}, sir! They keep asking if the food's always like this. I haven't told them."],
 		"*": ["The {ship} picked up {n} troopers at Kamino."],
 	},
@@ -573,6 +574,13 @@ const KIT_LINES := {
 		"minks": ["{name} has made {rank}, sir. He's been issued {gear}. Proud of him."],
 		"*": ["{name} was issued {gear} with his promotion to {rank}."],
 	},
+	"regimented": {
+		"minks": ["{men} came back from a first battle, sir. That makes them 77th. Let them pick their armour.",
+			"First battle done for {men}, sir. They're ours now. There's a proper set of armour in the lockers for each of them."],
+		"rook": ["{men}. First battle, and they walked back in. Get some paint on them, sir."],
+		"hunker": ["{men} went out in plain white and came home 77th, sir! And I had so many shiny jokes left."],
+		"*": ["{men}: now with the 77th. New armour in the lockers."],
+	},
 	"class_open": {
 		"vale": ["Sir, I have read \"{book}\" twice. Class unlocked: {cls}. {what}",
 			"\"{book}\" is read, indexed and filed, sir. We can train clones as {cls} now. {what}"],
@@ -648,7 +656,7 @@ const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "spac
 	"hunker_auto", "relief", "relief_lost", "shield_cut",
 	"prize_taken", "prize_first", "prize_adrift", "prize_failed", "prize_lost", "prize_stripped",
 	"kamino_aboard", "kamino_ready", "kamino_online", "kamino_offer", "officer_post",
-	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "orbital_ready", "ship_rep", "joined", "class_open", "class_back", "class_more", "class_more_back", "trained", "book_left", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
+	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "orbital_ready", "ship_rep", "joined", "class_open", "class_back", "class_more", "class_more_back", "trained", "book_left", "regimented", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
 	"council", "council_hurt", "envoy_ready", "envoy_there", "envoy_home", "envoy_off", "broadcast", "campaign_done"]
 const CATCHUP_MAX := 6
 const MANY := {
@@ -667,6 +675,7 @@ const MANY := {
 	"launch": "Their fleets launched {n} times while you were gone.",
 	"counter": "{n} counter-attacks while you were away. We held what we could.",
 	"ambush": "Droid holdouts hit us {n} times while you were away.",
+	"regimented": "The new men have been in their first battles while you were away, sir. Their armour is waiting in the lockers.",
 	"kit": "{n} of the lads were promoted while you were away, sir. Their new kit is waiting in the Armoury.",
 }
 

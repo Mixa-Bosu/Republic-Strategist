@@ -19,6 +19,15 @@ extends RefCounted
 ## captain. Nobody ever loses a rank he already has: men who join you with one
 ## keep it, over the limit too, and only new promotions wait.
 ##
+## Under all of that is one more step (Casper, Dec 24): "I want the troopers we
+## get from kamino to be unassigned, and theres a rank called PTE as well but
+## its just not regimented, so you can get promoted from PTE to PTE, you dont
+## get any perks but you get to change them to wear different armour (the
+## regiment armour for example)". Such a man is a private with `unassigned` on
+## him. He wears plain armour and nothing else. The first battle he comes home
+## from makes him a private of the 77th, and his armour is yours to pick
+## (`new_armour` on him until you have: Regiments.dress).
+##
 ## The LEGO tracker ignores all of this (Casper: "LEGO Tracker ignores this
 ## and can do whatever they want"): its clones climb one long ladder with no
 ## limits, as they always did.
@@ -45,6 +54,7 @@ const TRACKER := ["cadet", "private", "lance", "corporal", "sergeant", "warrant"
 ## warrant officer after 22. (Casper, Dec 23: "Also make it harder to rank up
 ## for each soldier". It was half of that: OLD_NEED.)
 const NEED := {"cadet": 5, "private": 8, "lance": 13, "corporal": 19, "sergeant": 25, "warrant": 27, "2lt": 28, "lieutenant": 34}
+const FIRST := 1                     # an unassigned man: one battle he comes home from
 const OLD_NEED := {"cadet": 3, "private": 5, "lance": 7, "corporal": 9, "sergeant": 11, "warrant": 13, "2lt": 15, "lieutenant": 17}
 
 
@@ -53,6 +63,16 @@ const OLD_NEED := {"cadet": 3, "private": 5, "lance": 7, "corporal": 9, "sergean
 ## Everyone but the clones of the LEGO tracker (and droids, and you).
 static func limited(t: Dictionary) -> bool:
 	return not Game.json_led and String(t.get("tracker_id", "")) == "" and not t.get("droid", false) and not t.get("hero", false)
+
+
+## Fresh from Kamino: a private who isn't in the regiment yet.
+static func unassigned(t: Dictionary) -> bool:
+	return t.get("unassigned", false) and String(t.get("rank", "")) == "private" and limited(t)
+
+
+## His rank, with the step under a private as one of its own.
+static func step(t: Dictionary) -> String:
+	return Ranks.UNASSIGNED if unassigned(t) else String(t.get("rank", "private"))
 
 
 static func is_officer(t: Dictionary) -> bool:
@@ -102,6 +122,8 @@ static func ladder(t: Dictionary) -> Array:
 
 ## The rank he is working towards ("" at the top of his ladder).
 static func next(t: Dictionary) -> String:
+	if unassigned(t):
+		return "private"
 	var l := ladder(t)
 	var i := l.find(String(t.get("rank", "private")))
 	return "" if i == -1 or i >= l.size() - 1 else String(l[i + 1])
@@ -123,6 +145,8 @@ static func need(rank: String) -> int:
 ## The XP this man needs for his next rank. Half of it if that's a rank he had
 ## already and gave up for another perk.
 static func need_of(t: Dictionary) -> int:
+	if unassigned(t):
+		return FIRST
 	var n := need(String(t.rank))
 	var to := next(t)
 	return ceili(n / 2.0) if to != "" and _kept(t, to) else n
@@ -210,6 +234,8 @@ static func settle() -> Dictionary:
 	var out := {"up": [], "wait": []}
 	if Game.json_led:
 		return out
+	for t in join_up():
+		out.up.append([t, Ranks.UNASSIGNED])
 	for l in [OFFICERS, TROOPERS]:
 		for i in range(l.size() - 1, -1, -1):
 			var rank := String(l[i])
@@ -230,6 +256,28 @@ static func settle() -> Dictionary:
 	return out
 
 
+## The unassigned men who have earned it are the regiment's from now on.
+## Returns them.
+static func join_up() -> Array:
+	var out := men().filter(func(t): return unassigned(t) and earned(t))
+	for t in out:
+		Game.promote(t)
+	if not out.is_empty():
+		var who := Bodygroups.list_words(out.map(func(t): return String(t.name)))
+		var many := out.size() > 1
+		Game._log("Joined: %s, %s" % [who, Regiments.title(Regiments.HOME)], "regimented",
+			{"men": who, "n": out.size(), "have": "have" if many else "has", "are": "are" if many else "is", "they": "they" if many else "he"})
+	return out
+
+
+## He has a battle on his record (Game.log_fight), on his feet at the end or
+## not: that is all an unassigned man needs. join_up() follows once it's known
+## who lived.
+static func fought(t: Dictionary) -> void:
+	if unassigned(t):
+		t.xp = maxi(int(t.get("xp", 0)), FIRST)
+
+
 ## He goes to the front of the line, and has earned what he's in line for.
 static func commend(t: Dictionary) -> void:
 	if next(t) == "":
@@ -245,6 +293,7 @@ static func commend(t: Dictionary) -> void:
 static func home(r: Dictionary) -> void:
 	if r.get("test", false) or Game.json_led and not r.has("acting"):
 		return
+	join_up()
 	var say := []
 	var lost: bool = r.get("men", []).any(func(m): return m.get("dead", false) or Game.fallen.any(func(f): return is_same(f, m.t)))
 	var act: Dictionary = r.get("acting", {})
