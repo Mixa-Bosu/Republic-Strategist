@@ -24,6 +24,13 @@ extends RefCounted
 ## calls. When you've met the last of them his part is done: he goes from a [C]
 ## to a [CK], and joins your roster (uro_joins).
 ##
+## The men in the escape pods (Dec 24, Pods). Casper: "For the escape pods we
+## can make Uro, Marker, Plasma and Finch in one and the other Looker, Crowe
+## ... so we can find each of the regiments separately". In a campaign where
+## the pods went, nobody introduces anybody (Uro is down there himself), and
+## the 50th and the 91st call late, because they've found men of yours:
+## POD_ROWS on top of their rows here. row(reg) is what counts today.
+##
 ## A new one: a row here, its men in Cast.ALLIES, two story files, and the
 ## regiment's armour (Bodygroups).
 ##   key      where its state lives in Game.sides ("" = "beside_<reg>")
@@ -93,6 +100,30 @@ const FIGHTS := {
 		"down": "Landed: Utapau, 50th Saberjowl Regiment. Mixa: \"Clear signal, good company. Let's go and break a droid.\"",
 		"holding": "50th Saberjowl Regiment on Utapau: still watching TX-19"},
 }
+## What is different about them once the pods have gone (row).
+##   pod    whose they are (Pods.PODS): those men hold a ledge there until you
+##          come (battle._place_pod), and go home with you
+const POD_ROWS := {
+	"50": {"pod": "uro", "who": "chime", "call": "50_tap", "won": "50_home", "along": "",
+		"guard": "Protect Uro's team",
+		"wants": "Pte. Chime hears something on the old Bastion channel. He'd like a word, sir.",
+		"goal": "Chime: bring home Uro's team, Utapau (send a detachment, order: Relieve)",
+		"card": "Allies: 3 men of the 50th Saberjowl Regiment. Found: Capt. Uro, Marker, Plasma, Finch. Target: tactical droid.",
+		"title": "Bring home Uro's team: Utapau",
+		"down": "Landed: Utapau, 50th Saberjowl Regiment. Uro: \"Sir! Over here! We're holding!\"",
+		"holding": "Capt. Uro's team on Utapau: still holding, with the 50th Saberjowl Regiment"},
+	"91": {"pod": "looker", "who": "chime", "call": "91_tracks", "won": "91_home", "along": "",
+		"guard": "Protect Looker's team",
+		"wants": "Pte. Chime has riders on the net, and they've found some footprints. He'd like a word, sir.",
+		"goal": "Chime: bring home Looker and Crowe, Saleucami (send a detachment, order: Relieve)",
+		"card": "Allies: 3 riders of the 91st Headhunters Company. Found: Lt. Looker, Crowe. Targets: 2 heavy guns.",
+		"title": "Bring home Looker and Crowe: Saleucami",
+		"down": "Landed: Saleucami, 91st Headhunters Company. Looker: \"General! Mind the big gun. We live under it.\"",
+		"holding": "Lt. Looker and Crowe on Saleucami: still holding, with the 91st Headhunters Company"},
+}
+const POD_AFTER := 8          # turns after the hunt's lead until Finch taps
+const POD_GAP := 10           # ... and from his team coming home to the footprints
+const POD_THANKS := 3         # what it's worth to their commander that nobody from the pod was wounded
 const GAP := 4                # turns between one call for help and the next
 const OPEN := 2               # this many can be waiting for you at once
 const INTRO_AFTER := 10       # turns into the hunt: Captain Uro has a word with you
@@ -101,6 +132,20 @@ const URO := {"name": "Uro", "num": "CC-7706", "rank": "captain", "role": "", "c
 const RANKS := {"OOM": "sergeant", "BX": "corporal", "DDK": "corporal"}
 const MODELS := {"B2": "b2", "BX": "commando", "DDK": "droideka"}
 const NAMES := {"B1": "B1-%03d", "B2": "B2-%02d", "OOM": "OOM-%03d", "BX": "Commando BX-%02d", "DDK": "Droideka %02d"}
+
+
+static var _rows := {}
+
+## This regiment's row in this campaign.
+static func row(reg: String) -> Dictionary:
+	if not Pods.used() or not POD_ROWS.has(reg):
+		return FIGHTS[reg]
+	if not _rows.has(reg):
+		var r: Dictionary = FIGHTS[reg].duplicate(true)
+		r.merge(POD_ROWS[reg], true)
+		r.make_read_only()
+		_rows[reg] = r
+	return _rows[reg]
 
 
 static func state(reg: String) -> Dictionary:
@@ -114,16 +159,17 @@ static func step(reg: String) -> String:
 	return String(state(reg).get("step", ""))
 
 
-## Has Captain Uro introduced you to the other regiments?
+## Has Captain Uro introduced you to the other regiments? (Nobody has to in a
+## campaign where he's missing.)
 static func introduced() -> bool:
-	return String(Game.sides.get("intro", "")) == "done"
+	return Pods.used() or String(Game.sides.get("intro", "")) == "done"
 
 
 ## Is this man still needed for one of them? (Cast.tag)
 static func needs(id: String) -> bool:
-	if id == "uro":
+	if id == "uro" and not Pods.used():
 		return FIGHTS.keys().any(func(reg): return step(reg) != "done")
-	return FIGHTS.keys().any(func(reg): return String(FIGHTS[reg].who) == id and step(reg) != "done")
+	return FIGHTS.keys().any(func(reg): return String(row(reg).who) == id and step(reg) != "done")
 
 
 static func world_name(reg: String) -> String:
@@ -132,49 +178,73 @@ static func world_name(reg: String) -> String:
 
 ## Who comes to you about it: him, or Minks if he has fallen or is hurt.
 static func asker(reg: String) -> String:
-	var who := String(FIGHTS[reg].who)
-	return "minks" if Game.cast_dead(who) or Game.cast_wounded(who) else who
+	var who := String(row(reg).who)
+	return "minks" if Cast.gone(who) or Game.cast_wounded(who) else who
 
 
 # ================================================================ timing
 
+## Is it time for this one? The men in the pods are heard of after everything
+## else that has to happen first: the hunt's lead (ChipStory), and Looker after
+## Uro.
+static func _time(reg: String, into: int) -> bool:
+	if not row(reg).has("pod"):
+		return into >= int(FIGHTS[reg].after) and (reg in OWN or introduced())
+	if not Pods.is_lost(String(row(reg).pod)):
+		return false
+	if reg == "50":
+		return ChipStory.step() == "lead" and Game.turn >= int(ChipStory.state().get("lead_turn", Game.turn)) + POD_AFTER
+	return step("50") == "done" and Game.turn >= int(state("50").get("home_turn", Game.turn)) + POD_GAP
+
+
 ## With the war's clock and after every war step (SideStories.tick). into: how
 ## many turns the hunt has been on.
 static func tick(into: int) -> void:
-	if into >= INTRO_AFTER and String(Game.sides.get("intro", "")) == "":
+	if into >= INTRO_AFTER and String(Game.sides.get("intro", "")) == "" and not Pods.used():
 		Game.sides.intro = "ask"
 		Game._log("Captain Uro knows men in most of the regiments out here. He'd like a word, sir.", "uro_ask", {})
 		Game.changed.emit()
 	var waiting := 0
 	for reg in FIGHTS:
-		if step(reg) in ["ask", "call", "relief"]:
+		if step(reg) in ["ask", "call", "relief"] and not row(reg).has("pod"):
 			waiting += 1
 	for reg in FIGHTS:
-		var f: Dictionary = FIGHTS[reg]
+		var f := row(reg)
 		var s := state(reg)
 		if not Game.planets.has(String(f.world)):
 			continue
 		var ours: bool = Game.planets[f.world].owner == Game.REPUBLIC
 		match step(reg):
 			"":
-				if into < int(f.after) or not (reg in OWN or introduced()):
+				if not _time(reg, into):
 					continue
-				if ours:
+				# (Men of yours are down there: that isn't over because you hold
+				# the world. What the droids have left there is where they are.)
+				if ours and not f.has("pod"):
 					# You hold their world already: they're your neighbours there.
 					s.step = "done"
 					Game._log("Visiting: %s, on %s" % [Regiments.title(reg), world_name(reg)])
 					_met(reg, true)
 					continue
-				if waiting >= OPEN or Game.turn < int(Game.sides.get("next_call", 0)):
-					continue
-				waiting += 1
+				# (Nor do they wait behind the others' calls.)
+				if not f.has("pod"):
+					if waiting >= OPEN or Game.turn < int(Game.sides.get("next_call", 0)):
+						continue
+					waiting += 1
+				elif Envoy.away(String(f.who)):
+					continue      # (Chime has to be aboard to hear them)
 				Game.sides.next_call = Game.turn + GAP
 				SideStories._set_step(s, "ask", false)
 				Game._log(String(f.wants), "%s_ask" % String(f.get("key", reg)), {})
 			"relief":
-				if ours:
+				if ours and not f.has("pod"):
 					# You took the whole world: that got them out too.
 					SideStories._set_step(s, "won", true)
+
+
+## Whose world is it on the day the call plays? (the story reads it)
+static func _whose(reg: String) -> void:
+	Game.flags[reg + "_ours"] = "yes" if Game.planets.get(String(FIGHTS[reg].world), {}).get("owner", "") == Game.REPUBLIC else "no"
 
 
 ## The story to play now ("" = none), like SideStories.take_due.
@@ -186,33 +256,47 @@ static func take_due() -> String:
 			d = step(reg)   # (the game was saved in the middle of it)
 		if d != "":
 			s.due = ""
-			return String(FIGHTS[reg].get(d, ""))
+			return String(row(reg).get(d, ""))
 	return ""
 
 
 static func is_story(what: String) -> bool:
-	return FIGHTS.values().any(func(f): return what in [f.call, f.won])
+	return FIGHTS.keys().any(func(reg): return what in [row(reg).call, row(reg).won])
+
+
+## Its file.
+static func story_path(what: String) -> String:
+	return "res://story/%s/%s.txt" % ["pods" if FIGHTS.keys().any(func(reg): return row(reg).has("pod") and what in [row(reg).call, row(reg).won]) else "side", what]
 
 
 ## If the man who picked up the call has fallen since, Chime was at the desk:
 ## he says those lines in the story {who: who instead}.
 static func stand_in(what: String) -> Dictionary:
+	var out := Pods.stand_in() if Pods.used() else {}
 	for reg in FIGHTS:
-		if what in [FIGHTS[reg].call, FIGHTS[reg].won] and Game.cast_dead(String(FIGHTS[reg].who)):
-			return {String(FIGHTS[reg].who): "chime"}
-	return {}
+		if what in [row(reg).call, row(reg).won] and Game.cast_dead(String(row(reg).who)):
+			out[String(row(reg).who)] = "chime"
+	return out
 
 
 ## A story has played: the step after it.
 static func after_story(what: String) -> void:
 	for reg in FIGHTS:
-		var f: Dictionary = FIGHTS[reg]
+		var f := row(reg)
 		if what == String(f.call):
 			state(reg).step = "relief"
 			Game._log("%s Send a detachment to %s, order Relieve." % [f.card, world_name(reg)])
 		elif what == String(f.won):
 			state(reg).step = "done"
+			state(reg).home_turn = Game.turn
 			_met(reg)
+			if f.has("pod"):
+				Pods.bring_home(String(f.pod))
+				if reg == "50":
+					Contacts.state(reg).greeted = true      # (Myre has just told you who he is)
+				if state(reg).get("unhurt", false):
+					Contacts.add(reg, POD_THANKS)
+					Game._log("%s: trust +%d. Nobody from the pod was wounded." % [Regiments.title(reg), POD_THANKS])
 
 
 static func _met(reg: String, next_door := false) -> void:
@@ -233,6 +317,8 @@ static func _met(reg: String, next_door := false) -> void:
 ## Everybody he knows, you know: Captain Uro is one of the men you can send
 ## now, and can lose. Aboard the first ship with room for him.
 static func uro_joins() -> void:
+	if Pods.used():
+		return      # (he comes home with his own team: Pods.bring_home)
 	if Game.phase != "campaign" or Cast.tag("uro") != "CK" or Game.cast_dead("uro") or not Game.cast_trooper("uro").is_empty():
 		return
 	var t := URO.duplicate(true)
@@ -258,6 +344,24 @@ static func here(a: Dictionary) -> String:
 		if step(reg) == "relief" and String(a.get("planet", "")) == String(FIGHTS[reg].world):
 			return reg
 	return ""
+
+
+## The ship of yours that is there with men to land ({} = none).
+static func ship_there(reg: String) -> Dictionary:
+	var pid := String(FIGHTS[reg].world)
+	if step(reg) != "relief" or Game.battles.has(pid):
+		return {}
+	for a in Game.armies_at(pid, Game.REPUBLIC):
+		if a.has("ship") and not Game.in_transit(a) and not party(a).is_empty():
+			return a
+	return {}
+
+
+## Where the button on a checklist goes: down there once you have a ship over
+## them, else to the world on the map. (Over a world of your own nobody asks
+## for orders, so this and the ship's own panel are the ways to land.)
+static func way(reg: String) -> String:
+	return "relieve_" + reg if not ship_there(reg).is_empty() else "world_" + String(FIGHTS[reg].world)
 
 
 ## Why it can't go now ("" = it can).
@@ -286,7 +390,7 @@ static func party(a: Dictionary) -> Dictionary:
 
 ## What the RELIEVE card says for this ship.
 static func card(a: Dictionary) -> String:
-	var f: Dictionary = FIGHTS[here(a)]
+	var f := row(here(a))
 	return ("%s Detachment: your pick, at the gunship. Space battle: none. %s" % [f.card, Cast.along_line(String(f.along))]).strip_edges()
 
 
@@ -294,7 +398,7 @@ static func card(a: Dictionary) -> String:
 ## the one you met them in.
 static func men(reg: String, f := {}) -> Array:
 	var out := []
-	for id in (FIGHTS[reg] if f.is_empty() else f).men:
+	for id in (row(reg) if f.is_empty() else f).men:
 		out.append(_man(reg, id, -3000 - out.size()))
 	return out
 
@@ -309,7 +413,7 @@ static func _man(reg: String, id: String, uid: int) -> Dictionary:
 
 ## The man of theirs in the droids' cell (battle.gd _captive_trooper).
 static func prisoner(reg: String, f := {}) -> Dictionary:
-	var t := _man(reg, String((FIGHTS[reg] if f.is_empty() else f).prisoner), -3050)
+	var t := _man(reg, String((row(reg) if f.is_empty() else f).prisoner), -3050)
 	t.captive = true
 	return t
 
@@ -317,7 +421,7 @@ static func prisoner(reg: String, f := {}) -> Dictionary:
 ## The droids round them.
 static func droids(reg: String, f := {}) -> Array:
 	if f.is_empty():
-		f = FIGHTS[reg]
+		f = row(reg)
 	var out := []
 	for s in f.droids:
 		var kind := String(s[0])
@@ -333,16 +437,17 @@ static func droids(reg: String, f := {}) -> Array:
 	return out
 
 
-## The fight is over (main.gd).
-static func over(reg: String, won: bool) -> void:
+## The fight is over (main.gd). unhurt: nobody from the pod went down in it.
+static func over(reg: String, won: bool, unhurt := false) -> void:
 	if step(reg) != "relief":
 		return
 	var s := state(reg)
 	if won:
+		s.unhurt = unhurt
 		SideStories._set_step(s, "won", true)
 	else:
 		s.tries = int(s.get("tries", 0)) + 1
-		Game._log("Relief force back aboard. %s. Can be tried again." % FIGHTS[reg].holding)
+		Game._log("Relief force back aboard. %s. Can be tried again." % row(reg).holding)
 	Game.changed.emit()
 
 
@@ -355,12 +460,17 @@ static func objectives() -> Array:
 		out.append({"text": "Talk to %s" % (Cast.short_of("uro") if Cast.known("uro") else "a crew member"), "done": false, "act": "talk_uro"})
 	for reg in FIGHTS:
 		match step(reg):
-			"ask":
+			"ask" when not _off(reg):
 				var who := asker(reg)
 				out.append({"text": "Talk to %s" % (Cast.short_of(who) if Cast.known(who) else "a crew member"), "done": false, "act": "talk_" + who})
 			"relief":
-				out.append({"text": String(FIGHTS[reg].goal), "done": false, "act": "world_" + String(FIGHTS[reg].world)})
+				out.append({"text": String(row(reg).goal), "done": false, "act": way(reg)})
 	return out
+
+
+## He's off the ship (Chime, as your envoy): it waits until he's back.
+static func _off(reg: String) -> bool:
+	return Envoy.away(asker(reg))
 
 
 ## The regiment this man has come to you about ("" = none, "intro" = Captain
@@ -369,7 +479,7 @@ static func asking(id: String) -> String:
 	if id == "uro" and String(Game.sides.get("intro", "")) == "ask":
 		return "intro"
 	for reg in FIGHTS:
-		if step(reg) == "ask" and asker(reg) == id:
+		if step(reg) == "ask" and asker(reg) == id and not _off(reg):
 			return reg
 	return ""
 
@@ -382,7 +492,7 @@ static func talk(id: String) -> Dictionary:
 			"done": {"say": INTRO.done, "opts": [["\"We will.\"", "", 0]]},
 			"wait": {"say": INTRO.wait, "opts": [["\"Soon.\"", "", 0]]}}}
 	var name := Cast.surname(id)
-	var t: Dictionary = ASKS.get(reg, {}) if id == String(FIGHTS[reg].who) else {}
+	var t: Dictionary = (POD_ASKS if row(reg).has("pod") else ASKS).get(reg, {}) if id == String(row(reg).who) else {}
 	if t.is_empty():
 		t = {"title": "A call from the %s" % Regiments.title(reg), "say": ["Sir. We've picked up a call for help. The %s, on %s." % [Regiments.title(reg), world_name(reg)], "You'll want to hear it."],
 			"wait": ["Yes, sir. I'll keep the channel open."]}
@@ -404,6 +514,18 @@ const INTRO := {"title": "Introductions",
 	"done": ["I'll send word round today, sir.",
 		"Stand beside a regiment once and they don't forget it. Their commander picks up when you call. Do it a few times, and he'll send you their armour."],
 	"wait": ["Yes, sir. They'll keep. They're stubborn."]}
+
+## What Chime says about the men from the pods.
+const POD_ASKS := {
+	"50": {"title": "The old channel", "say": ["Sir! Have you got five minutes? It's always five minutes.",
+			"I listen to the old Bastion channel every night. There's never anybody on it. I just think somebody should.",
+			"Tonight it's TAPPING, sir!"],
+		"wait": ["Yes, sir! I'll write down what it taps. So far it's mostly taps."]},
+	"91": {"title": "Some footprints", "say": ["Sir! There's a new voice on the net, with engines behind it. The 91st Headhunters Company. They ride things.",
+			"They want to know if anybody's lost an officer.",
+			"WE'VE lost an officer!"],
+		"wait": ["I'll ask them to keep following, sir. They sound like they enjoy it."]},
+}
 
 ## What each of them says when he comes to you about it.
 const ASKS := {
@@ -439,4 +561,5 @@ static func act(reg: String) -> void:
 		Game.changed.emit()
 		return
 	if step(reg) == "ask":
+		_whose(reg)
 		SideStories._set_step(state(reg), "call", true)

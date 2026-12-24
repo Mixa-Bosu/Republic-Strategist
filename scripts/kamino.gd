@@ -17,6 +17,10 @@ extends RefCounted
 ##    plain armour, until he has two battles behind him and you name him
 ##    (Casper, Dec 24: RankRules.unassigned, CloneNames). They're all infantry (Casper, Dec 22: he
 ##    picked "All infantry, train aboard"): the crew trains them (Training).
+## Since v0.164 the array is part of the main story: Vale's duty roster asks
+## for more men as soon as Anaxes is free, Chime builds it from what you can
+## pay (salvage is the rest), and the first two men are free (Pods). 1. is for
+## campaigns from before that.
 ## Tracker campaigns don't use it: their clones are your real ones, through
 ## the docks. State lives in Game.kamino (saved).
 
@@ -72,7 +76,7 @@ static func tick(now: float) -> void:
 		return
 	var s := state()
 	match array():
-		"":
+		"" when not Pods.used():
 			if _worlds_held() >= OFFER_WORLDS or Game.turn >= OFFER_TURNS:
 				s.array = "offered"
 				Game._report("Parts found: long-range array (Pte. Chime)", "kamino_offer", {})
@@ -80,8 +84,16 @@ static func tick(now: float) -> void:
 		"building":
 			if now >= float(s.ready_at):
 				s.array = "online"
-				Game._report("Long-range array online. Kamino orders: Chime's holonet office.", "kamino_online", {})
+				if Pods.kam() == "array":
+					# (Chime calls you to the table himself: story/pods/kamino.txt)
+					Game._log("Long-range array online. Kamino orders: Chime's holonet office.")
+					Pods.array_up()
+				else:
+					Game._report("Long-range array online. Kamino orders: Chime's holonet office.", "kamino_online", {})
 				Game.changed.emit()
+		"online":
+			if Pods.kam() == "array":      # (put up by the dev menu)
+				Pods.array_up()
 	var done := 0
 	for o in s.orders.duplicate():
 		if now >= float(o.ready_at):
@@ -116,18 +128,23 @@ static func _pick_up() -> void:
 		if n <= 0:
 			continue
 		var squad := {}
+		var came := []
 		for i in n:
 			if squad.is_empty() or TeamSize.room(squad) <= 0:
 				s.drafts = int(s.get("drafts", 0)) + 1
 				squad = {"name": "Kamino Draft %d" % int(s.drafts), "troopers": []}
 				a.squads.append(squad)   # (first, so no two of them get the same name)
-			squad.troopers.append(fresh_clone())
+			came.append(fresh_clone())
+			squad.troopers.append(came[-1])
 			Game._tag(squad)
 		Game._reserves_last(a)
 		s.waiting = waiting() - n
 		s.fresh = int(s.get("fresh", 0)) + n   # (to train: the comlink says so until you've been to the lockers)
-		Game._report("%s: picked up %d clone%s at Kamino.%s" % [a.name, n, "" if n == 1 else "s", " Training: in the lockers." if Training.any_open() else ""],
-			"kamino_aboard", _words(n).merged({"ship": a.name, "planet": "Kamino"}))
+		var news := "%s: picked up %d clone%s at Kamino.%s" % [a.name, n, "" if n == 1 else "s", " Training: in the lockers." if Training.any_open() else ""]
+		if Pods.picked_up(came):
+			Game._log(news)      # (the first of them walk down the ramp to you: story/pods/plain_white.txt)
+		else:
+			Game._report(news, "kamino_aboard", _words(n).merged({"ship": a.name, "planet": "Kamino"}))
 		Game.changed.emit()
 	if waiting() > 0 and not Game.armies_at(WORLD, Game.REPUBLIC).filter(func(a): return a.get("ship", "") != "" and not Game.in_transit(a)).is_empty():
 		pass   # (full ships: the rest wait for the next one)
@@ -172,6 +189,21 @@ static func build_array() -> String:
 	Game.queue_save()
 	Game.changed.emit()
 	return "On it, sir! Give me %s and we can talk to Kamino. I'll put a Kamino page in my office." % Game.duration_text(ARRAY_HOURS * 3600.0)
+
+
+## Chime starts on it right away, with whatever you can pay: the story waits
+## for this one, so nobody can be too poor for it.
+static func start_array() -> void:
+	var s := state()
+	if String(s.array) in ["building", "online"]:
+		return
+	var money := mini(ARRAY_CREDITS, maxi(0, int(Game.credits[Game.REPUBLIC])))
+	var goods := mini(ARRAY_SUPPLIES, maxi(0, int(Game.econ.supplies())))
+	Game.credits[Game.REPUBLIC] -= money
+	Game.econ.add_supplies(-goods)
+	s.array = "building"
+	s.ready_at = Game._now() + ARRAY_HOURS * 3600.0
+	Game._log("Long-range array: construction started (%d credits, %d supplies%s)" % [money, goods, ", the rest from salvage" if money < ARRAY_CREDITS or goods < ARRAY_SUPPLIES else ""])
 
 
 static func order_problem(n: int) -> String:

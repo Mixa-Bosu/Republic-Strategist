@@ -1051,7 +1051,7 @@ func clean(winner: String) -> bool:
 		"hold":
 			# (With prisoners to look after it's about them.)
 			return free.all(func(m): return int(m.hp) > 0) if not (edge.get("held", []) as Array).is_empty() else slip == 0
-	return b.fighters(REP).size() * 2 > b.units.filter(func(u): return u.side == REP and not u.get("turret", false)).size()
+	return b.fighters(REP).size() * 2 > b.units.filter(func(u): return u.side == REP and not u.get("turret", false) and not u.get("holding", false)).size()
 
 
 ## A charge goes off: the cannon is a wreck, and anyone near it is hit.
@@ -1896,7 +1896,7 @@ func prize(u: Dictionary, f: Dictionary) -> int:
 		if f.get("tank", false):
 			return 10 if kind == "streets" else -20      # (nobody has to break the one at the command post)
 		return 25 if not boss.is_empty() and is_same(f, boss) else (40 if not core.is_empty() and is_same(f, core) else 0)
-	return 20 if f.get("thing", false) else (8 if f.get("vip", false) or f.get("aground", false) else 0)
+	return 20 if f.get("thing", false) else (8 if f.get("vip", false) or f.get("aground", false) and not f.get("holding", false) else 0)
 
 
 # ================================================================ what you are shown
@@ -2007,6 +2007,13 @@ func goal_state() -> Dictionary:
 			warn = "Prisoner down"
 	if info.has("optional"):
 		lines.append(optional(String(info.optional), swept))
+	var held_out: Array = b.units.filter(func(u): return u.get("holding", false))
+	if not held_out.is_empty():
+		# The men from the pod (battle._place_pod): it counts at the end.
+		var safe := _line("Optional: %s" % String(info.get("guard", "Protect them")), held_out.filter(func(u): return int(u.hp) > 0).size(), held_out.size())
+		safe.done = safe.done and _outcome() == REP
+		safe.extra = true
+		lines.append(safe)
 	if relief_in() >= 0:
 		warn = "Enemy reinforcements: %s" % _rounds(relief_in())
 	if not incoming().is_empty():

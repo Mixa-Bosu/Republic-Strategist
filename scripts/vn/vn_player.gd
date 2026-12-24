@@ -119,7 +119,7 @@ var _wash_pulse := false    # true for an alarm
 ## What you hear of a place, under the words and the music: [background, sound,
 ## dB] (the first one its name begins with). The rooms of a ship are the ones
 ## you walk through (RoomSound). Casper picked the sounds.
-const PLACES := [["mixoo_command", "room_war", -12.0], ["mixoo_medbay", "room_hall", -14.0], ["chip_scan", "room_hall", -14.0], ["mixoo", "room_hall", -12.0],
+const PLACES := [["mixoo_command", "room_war", -12.0], ["mixoo_medbay", "room_hall", -14.0], ["chip_scan", "room_hall", -14.0], ["mixoo_hangar", "room_hangar", -11.0], ["mixoo", "room_hall", -12.0],
 	["bastion_hangar", "room_hangar", -9.0], ["bastion", "room_hall", -10.0], ["convoy_hold", "room_hangar", -9.0], ["separatist_lab", "room_reactor", -7.0],
 	["stasis_pod", "bacta_tank", 0.0], ["venator_bridge_damaged", "fire_loop", -12.0], ["venator_bridge", "room_war", -11.0], ["outpost_comms", "console_work", 0.0],
 	["anaxes_orbit", "room_war", -13.0], ["anaxes", "wind_light", -15.0], ["memory_street", "street_rain", -11.0], ["memory_steps", "crowd_riot", 0.0]]
@@ -392,7 +392,7 @@ func _advance() -> void:
 		_i += 1
 		match step.type:
 			"say":
-				_say(step.who, step.text)
+				_say(step.who, step.text, step.get("radio", false))
 				return
 			"choice":
 				_show_choice(step)
@@ -552,7 +552,8 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------------- pieces
 
-func _say(who: String, text: String) -> void:
+## over: his line comes in on the radio ("Finch (radio): ...").
+func _say(who: String, text: String, over := false) -> void:
 	# {flag} in a line is that story flag's value (v0.50: "{retaliate_from}").
 	if text.contains("{"):
 		for k in Game.flags:
@@ -572,7 +573,7 @@ func _say(who: String, text: String) -> void:
 	if display == "":
 		_line = Speech.type_out(_text, "", "[i]%s[/i]" % text)
 	else:
-		_line = Speech.type_out(_text, who, text, {"radio": Voice.id_of(who) in _holo or who.to_lower() in ON_THE_RADIO or Cast.ALLIES.has(who.to_lower())})
+		_line = Speech.type_out(_text, who, text, {"radio": over or Voice.id_of(who) in _holo or who.to_lower() in ON_THE_RADIO or Cast.ALLIES.has(who.to_lower())})
 		# (From here to the next scene the music stays down, or it would swell
 		# up in every line of narration in between.)
 		_music.mood("talk" if _holo.is_empty() else "call")

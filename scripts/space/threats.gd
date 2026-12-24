@@ -130,6 +130,6 @@ static func threat(id: String, place: String, ships: int, grudge := {}) -> Strin
 ## [who, line] for a set of lines by speaker: the first one alive.
 static func said_by(lines, order: Array) -> Array:
 	for id in order:
-		if id == "" or (not Game.cast_dead(id) and Cast.known(id)):
+		if id == "" or (not Cast.gone(id) and Cast.known(id)):
 			return [id, (lines[id] as Array).pick_random()]
 	return ["", ""]

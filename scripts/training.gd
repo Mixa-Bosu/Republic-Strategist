@@ -84,7 +84,7 @@ static func authors(cls: String) -> Array:
 
 ## Which of them can teach it today (none: they have to learn from the book).
 static func teachers(cls: String) -> Array:
-	return authors(cls).filter(func(who): return not Game.cast_dead(who) and not Game.cast_wounded(who))
+	return authors(cls).filter(func(who): return not Cast.gone(who) and not Game.cast_wounded(who))
 
 
 ## The one who tells you about it ("" = nobody).

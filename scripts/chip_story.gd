@@ -23,7 +23,9 @@ extends RefCounted
 ##               patrolling. A few turns in, Cider wants to try something on
 ##               the chip, for the second memory. Nothing waits for that one
 ##   lead_scene  the lead (story/chip/lead.txt)
-##   lead        someone knows the logo. The story stops here for now.
+##   lead        someone knows the logo. The next chapter (the veteran and the
+##               lift) starts from here. It waits for a pilot of your own
+##               (chapter_problem), and it isn't built yet.
 ## The patrols themselves are game_state.gd's (set_patrol, _run_patrols).
 
 const SCAN_TURNS := 2
@@ -140,6 +142,7 @@ static func after_story(what: String) -> void:
 			Game._log("Minks's patrols are asking about the logo on Anaxes. Every world you take is a world they can ask on.")
 		"lead_scene":
 			s.step = "lead"
+			s.lead_turn = Game.turn      # (Beside: the dead channel, a while after this)
 			Game._log("A lead: someone on %s knows the logo." % String(Game.flags.get("lead_world", "Anaxes")))
 	Game.queue_save()
 	Game.changed.emit()
@@ -231,12 +234,12 @@ static func _hunt_done() -> bool:
 	for o in steps_left():
 		if not o.done:
 			return false
-	return true
+	return Pods.manned()      # (two men from Kamino, before anybody goes anywhere)
 
 
 ## The hub's checklist after the opening (command_room._refresh_mission).
 static func objectives() -> Array:
-	return steps_left() + ([Memories.objective()] if Memories.asking() else [])
+	return steps_left() + Pods.objectives() + ([Memories.objective()] if Memories.asking() else [])
 
 
 ## What this step of the story waits for.
@@ -262,8 +265,56 @@ static func steps_left() -> Array:
 				{"text": "Patrol turns: %d/%d (asking about the logo)" % [mini(turns, PATROL_TURNS), PATROL_TURNS], "done": turns >= PATROL_TURNS, "act": ""},
 			]
 		"lead":
-			return [{"text": "Lead found on %s (story continues in a later update)" % String(Game.flags.get("lead_world", "Anaxes")), "done": false, "act": ""}]
+			return ([pilot_goal()] if Pods.used() else []) + [{"text": "Lead found on %s (story continues in a later update)" % String(Game.flags.get("lead_world", "Anaxes")), "done": false, "act": ""}]
 	return []
+
+
+## Your own men who can fly. Soi stays aboard on the next one, and the [C]s of
+## the hub don't go (Casper: "you cant start the story mission like i said
+## without a pilot").
+static func pilots() -> Array:
+	return _flyers(func(t): return Classes.of(t) == "pilot")
+
+
+static func _flyers(is_one: Callable) -> Array:
+	var out := []
+	for a in Game.armies:
+		if a.faction != Game.REPUBLIC:
+			continue
+		for sq in a.squads:
+			for t in sq.troopers:
+				if is_one.call(t) and not String(t.get("cast", "")) in ["tessek", "pike"]:
+					out.append(t)
+	return out
+
+
+## Why the next chapter can't start yet ("" = it can). The chapter asks this.
+static func chapter_problem() -> String:
+	if step() != "lead":
+		return "Lead: not found yet"
+	if not Pods.manned():
+		return "Pick up 2 clones: Kamino"
+	if pilots().is_empty():
+		return "Pilots: 0. Train one."
+	return ""
+
+
+## The same as a line on the checklist, with the way to get one.
+static func pilot_goal() -> Dictionary:
+	if not pilots().is_empty():
+		return {"text": "Train a pilot", "done": true, "act": ""}
+	var training := _flyers(func(t): return Training.learning(t) == "pilot")
+	if not training.is_empty():
+		training.sort_custom(func(a, b): return Training.turns_left(a) < Training.turns_left(b))
+		var left := Prologue.turns_until(float(training[0].learn.ends))
+		return {"text": "Train a pilot (%s: %s)" % [String(training[0].name), left], "done": false, "act": "next_turn", "wait": left}
+	if Handbooks.known("pilot"):
+		return {"text": "Train a pilot (locker room: Training)", "done": false, "act": "lockers"}
+	if Handbooks.studying() == "pilot":
+		return {"text": "Train a pilot (Vale is reading the handbook)", "done": false, "act": ""}
+	if Handbooks.holding("pilot"):
+		return {"text": "Train a pilot (handbook to hand in: research)", "done": false, "act": "research"}
+	return {"text": "Train a pilot (ask %s about flying)" % Cast.short_of("hunker"), "done": false, "act": "talk_hunker"}
 
 
 static func title() -> String:

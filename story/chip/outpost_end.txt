@@ -22,6 +22,17 @@ Minks: Good work. All of you. Good work, sir.
 [zoom 1.08 10]
 Minks: This canyon, this outpost... it's a foothold. The first ground we've held since the Bastion.
 Minks: The droids think this whole world is theirs. Let's dig in under their noses and make this place ours while we work out what comes next.
+[jump_if pods yes night]
 Soi: Rook's already in their computer core, sir. Says he's found something.
 Minks: Then let's hear it. And sir, the outpost has a pad and power for one building. Down here on the surface. The orbit's still theirs.
+[jump done]
+
+# With the escape pods there's a night to get through first
+# (story/pods/night.txt).
+[label night]
+Soi: Rook's in their computer core, sir. He wants the night with it.
+Minks: Then it keeps till morning. The outpost has a pad and power for one building, sir. Down here on the surface. The orbit's still theirs.
+Minks: Get some sleep. All of you. Try to, anyway.
+
+[label done]
 [end]

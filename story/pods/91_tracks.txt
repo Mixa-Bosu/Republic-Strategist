@@ -1,0 +1,49 @@
+# The other one's got no boots (v0.164, pods.gd and beside.gd): the 91st
+# Headhunters have found Lt. Looker and Pte. Crowe on Saleucami. In a campaign
+# from before that the 91st's own call plays instead (story/side/91_call.txt).
+[bg mixoo_command cut]
+[music crew]
+[fade in 0.6]
+A new voice on the radio, and engines behind it.
+[show chime neutral right]
+[show finch neutral left]
+Merrick: Any Republic ship over Saleucami. Sergeant Merrick, 91st Headhunters Company. We've been following some footprints for two days. One of them's an officer. You can see where he's stopped to wipe his boots.
+Mellow: The other one's got no boots.
+[wait 0.5]
+[bump finch]
+[bump chime]
+Everybody: CROWE!
+[music won]
+[sfx radio_static -10]
+Looker (radio): General. Lieutenant Looker. I should like it on record that I have walked across half a planet with this man.
+Crowe (radio): He carried me for some of it, sir. He doesn't want that on record.
+? What do you ask?
+- "What do you need?" -> need
+- "Is anybody hurt?" -> hurt
+
+[label need]
+[set looker_found need]
+Crowe (radio): Boots, sir.
+[jump guns]
+
+[label hurt]
+[set looker_found hurt]
+Looker (radio): Only my armour, sir. Please don't look at it.
+[jump guns]
+
+[label guns]
+[hide finch]
+[jump_if 91_ours yes ours]
+Merrick: There are two big guns down here that shoot at anything trying to land. Your lads have been living underneath one of them. We're out of charges. Bring some, and they'll walk you in.
+[jump plan]
+
+[label ours]
+Merrick: You've got the planet, sir. Nobody's told the guns. There are two big ones up here that still shoot at anything trying to land, and your lads have been living underneath one of them. We're out of charges. Bring some, and they'll walk you in.
+[jump plan]
+
+[label plan]
+[show minks neutral left]
+Minks: Send a ship with a detachment aboard to Saleucami, General. When she gets there, choose RELIEVE. Put a charge on both guns, then get clear.
+Chime: And BOOTS, sir! Should I put boots on the list?
+Minks: ...He's got a pair, lad.
+[end]

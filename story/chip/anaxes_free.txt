@@ -19,10 +19,25 @@ Minks: The Admiral would have liked this.
 Cider: Sir, now we're not running for our lives... I'd like you in the Mixoo-1's med bay. The full scanner. It drinks power, but we've got power to spare now.
 Cider: That basic scan told me what the chip looks like. The full one might tell me what it's doing.
 [hide cider]
+[jump_if tracker yes dish]
+[jump_if pods yes gaps]
+
+[label dish]
 [show chime painted right]
 Chime: And one more thing, sir. That outpost tower's dead, so we're deaf out here again.
 Chime: But give me some time and enough salvage, and I'll rig a long-range array on the Mixoo-1 herself. Then we can call Kamino for fresh troopers, whenever we can pay for them.
 Minks: Do it, Chime. Every company gets rebuilt one trooper at a time.
+[jump work]
+
+# With the escape pods, Vale's roster comes first (story/pods/roster.txt).
+[label gaps]
+[show vale neutral right]
+Vale: And when you have a moment, sir, the duty roster. It is mostly gaps.
+Minks: One thing at a time, Vale.
+Vale: That is what I told the roster, sir.
+[jump work]
+
+[label work]
 [zoom 1.08 12]
 Minks: Let's get to work, General. Dawnbreaker Company is with you.
 [end]

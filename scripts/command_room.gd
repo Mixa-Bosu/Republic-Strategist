@@ -908,10 +908,11 @@ func _refresh_crew() -> void:
 	_place_cook()
 	_place_finds()
 	_refresh_medbay()
+	EmptyBeds.refresh(self)
 	dress_channels()
 	for id in _crew:
 		# (Chime isn't in the hub while he's off on a requisition trip.)
-		var here: bool = not Game.cast_dead(id) and not Envoy.away(String(id))
+		var here: bool = not Cast.gone(String(id)) and not Envoy.away(String(id))
 		if not here or not _roam.has(String(id)):
 			(_crew[id] as Node3D).visible = here
 	_apply_moods()
@@ -1659,7 +1660,7 @@ func _build_bunkers() -> void:
 	# is locked, so he rests in the bunk room like the others.
 	var duty: Dictionary = (_decks.get("hangar", {}) as Dictionary).get("duty", {})
 	Cast.posted.clear()
-	if not duty.is_empty() and not lift_locked() and not Game.cast_dead(String(duty.who)):
+	if not duty.is_empty() and not lift_locked() and not Cast.gone(String(duty.who)):
 		spots = spots.filter(func(sp): return String(sp.get("who", "")) != String(duty.who))
 		spots.append(duty)
 		Cast.posted[String(duty.who)] = String(duty.room)
@@ -1675,7 +1676,7 @@ func _build_bunkers() -> void:
 	for sp in spots:
 		var id := String(sp.get("who", ""))
 		var ci := Cast.info(id)
-		if ci.is_empty() or Game.cast_dead(id):
+		if ci.is_empty() or Cast.gone(id):
 			continue
 		var t := aboard_as(id)
 		if ci.has("joins") and t.is_empty():
@@ -2190,7 +2191,7 @@ func crew_rig(id: String) -> TrooperRig:
 ## Which room somebody is in now ("mess", "war"...), or "" if he isn't aboard.
 func where_is(id: String) -> String:
 	var who: Node3D = _chat.body(id) if _chat != null else null
-	return CrewLife.room_at(who.position) if who != null and not Game.cast_dead(id) and not Envoy.away(id) else ""
+	return CrewLife.room_at(who.position) if who != null and not Cast.gone(id) and not Envoy.away(id) else ""
 
 
 ## The first time you come close to someone you haven't met, he gives you a
@@ -3581,7 +3582,7 @@ func _refresh_mission() -> void:
 		if act == "":
 			continue
 		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "open_orbit": "Open", "open_build": "Open", "watch": "Watch", "platform": "Watch" if Game.battles.has(Game.HOME) else "Attack", "prizes": "Prizes", "defence_plan": "Plan",
-			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show", "next_turn": "Next turn"}.get(act, "Show" if act.begins_with("world_") else ("Land" if act.begins_with("regiment_") else "Go"))
+			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show", "next_turn": "Next turn"}.get(act, "Show" if act.begins_with("world_") else ("Land" if act.begins_with("regiment_") or act.begins_with("relieve_") else "Go"))
 		var b := UITheme.call_to(UITheme.button(what, func(): _mission_act(act)))
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3600,6 +3601,11 @@ func _mission_act(act: String) -> void:
 		return
 	if act.begins_with("world_"):
 		fly_to(act.trim_prefix("world_"))
+		return
+	if act.begins_with("relieve_"):
+		var there := Beside.ship_there(act.trim_prefix("relieve_"))
+		if not there.is_empty():
+			relief_requested.emit(int(there.id))
 		return
 	if act.begins_with("regiment_"):
 		regiments_requested.emit(act.trim_prefix("regiment_"))
@@ -3629,6 +3635,10 @@ func _mission_act(act: String) -> void:
 			patrol_requested.emit(Game.HOME)
 		"office":
 			holonet_requested.emit("")
+		"lockers":
+			go_to_room("lockers")
+		"research":
+			research_requested.emit()
 		"ember_world":
 			fly_to(String(SideStories.ember().get("pid", Game.HOME)))
 
@@ -3763,7 +3773,7 @@ func _room_with(id: String) -> String:
 		return ""
 	# A man who walks about (_roam) is hidden while you couldn't see him
 	# anyway, on another deck or behind a door: he is still where he is.
-	if not rig.visible and (not _roam.has(id) or Game.cast_dead(id) or Envoy.away(id)):
+	if not rig.visible and (not _roam.has(id) or Cast.gone(id) or Envoy.away(id)):
 		return ""
 	return _room_at(rig.global_position)
 
@@ -4390,8 +4400,8 @@ func _update_core_badge() -> void:
 ## waits a little, and the plain message shows as a toast meanwhile.
 func _on_radio(kind: String, info: Dictionary) -> void:
 	var who := String(info.get("who", ""))   # a story clone speaking for himself (v0.27)
-	if who == "" or Game.cast_dead(who):
-		who = Transmissions.speaker(kind, Game.cast_dead)
+	if who == "" or Cast.gone(who):
+		who = Transmissions.speaker(kind, Cast.gone)
 	var text := Transmissions.line(kind, who, info) if who != "" else String(info.get("text", ""))
 	# Answers to your own orders play even zoomed out (v0.20).
 	var force := kind == "wait" or kind == "intel_bought"
@@ -4421,7 +4431,7 @@ func on_the_comm(mid_line := false) -> bool:
 ## Back from being away: the team catches you up over the radio (v0.20).
 ## These wait until the map is on screen, however long that takes.
 func play_catch_up() -> int:
-	var lines := Transmissions.catch_up(Game.take_missed_radio(), Game.cast_dead)
+	var lines := Transmissions.catch_up(Game.take_missed_radio(), Cast.gone)
 	for l in lines:
 		_transmit.push(l[0], l[1], l[2], true, true)
 	return lines.size()
@@ -4674,6 +4684,14 @@ func _ship_controls(a: Dictionary, into: Container) -> void:
 		var go := UITheme.call_to(UITheme.button("Give orders", func(): open_orders(a)))
 		go.set_meta("help", "Pass through, scout, siege or wait")
 		into.add_child(go)
+	elif not Game.in_transit(a) and not Game.battles.has(a.get("planet", "")) and not Muster.relief_row(a).is_empty():
+		# (A world of your own never asks for orders: men of yours can be down
+		# there all the same, with the droids that were left.)
+		var f := Muster.relief_row(a)
+		into.add_child(UITheme.label(String(f.title), 14, UITheme.ORANGE, true))
+		var land := UITheme.call_to(UITheme.button("Relieve" if Beside.here(a) != "" else "Assist", func(): relief_requested.emit(int(a.id))))
+		land.set_meta("help", "A detachment lands. Pick it at the gunship.")
+		into.add_child(land)
 	match a.get("stance", ""):
 		"scout":
 			into.add_child(UITheme.label("🔭 Scouting %s: intel %d%%" % [Game.planets[a.planet].name, Game.intel_level(a.planet)], 14, UITheme.GOLD, true))

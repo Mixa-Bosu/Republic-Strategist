@@ -12,6 +12,11 @@ Vale: Regulation 9-2. A request for support states the unit, the position and th
 Chime: Vale. Not now.
 Vale: Especially now.
 Chime: ...Fine. Fine! Unit, position, need. Here goes.
+[jump_if pods yes names]
+[jump call]
+[label names]
+[meet vale chime]
+[label call]
 [hide vale]
 [hide chime]
 [sfx radio_static -4]
@@ -40,11 +45,27 @@ You: Cider found it on his scan. An eye, with a spike driven through it.
 
 [label mark]
 Cross: Send it to us. We'll run it past every file in the archives.
+[jump_if pods yes pods]
+[jump need]
+
+# Seven of yours never came aboard (Pods).
+[label pods]
+You: There's something else. Seven of my men went for the pods. We never saw one leave.
+Cross: Names.
+You give him seven names. It takes longer than it should.
+Cross: They'll be with every regiment in the Outer Rim by tonight. If somebody finds a pod, General, you'll be the first to hear.
+
+[label need]
 [sfx radio_static -8]
 Tallis: Now. What you need. The Venator Steadfast is the closest ship I have. She can't come down to you with the droids holding your sky, so she'll wait at the edge of the system.
 Tallis: A supply shuttle will slip behind their lines with fuel and supplies.
 [jump_if tracker yes tracker]
+[jump_if pods yes nobody]
 Tallis: And two of the 77th's own troopers who weren't aboard the Bastion. They've been asking to get back to their regiment.
+[jump hold]
+
+[label nobody]
+Tallis: Fuel and crates, General. I've no men to put in it.
 [jump hold]
 
 [label tracker]

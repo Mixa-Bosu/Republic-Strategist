@@ -286,7 +286,7 @@ func start_boarding(a: Dictionary, e: Dictionary) -> void:
 ## job: a fight their commander asked you to lead (Contacts.row), in place of
 ## the one you met them in.
 func start_relief(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> void:
-	var f: Dictionary = Beside.FIGHTS[reg] if job.is_empty() else job
+	var f: Dictionary = Beside.row(reg) if job.is_empty() else job
 	tutorial = false
 	test = false
 	boarding = {}
@@ -305,13 +305,13 @@ func start_relief(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> void
 ## What the fight beside another regiment is about: its row in Beside.FIGHTS,
 ## or the job their commander gave you.
 func _relief_row() -> Dictionary:
-	return relief.get("job", Beside.FIGHTS[relief.reg])
+	return relief.get("job", Beside.row(relief.reg))
 
 
 ## Who fights the relief: the detachment's fittest (room left for the three
 ## who called), then those three. Everyone else of yours stays aboard.
 func relief_pool(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> Array:
-	var f: Dictionary = Beside.FIGHTS[reg] if job.is_empty() else job
+	var f: Dictionary = Beside.row(reg) if job.is_empty() else job
 	var mine := []
 	reserves[a.id] = []
 	for t in sq.troopers:
@@ -319,6 +319,10 @@ func relief_pool(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> Array
 			mine.append({"t": t, "army": a.id})
 	mine.sort_custom(func(x, y): return TeamSize.before(x.t, y.t))
 	var theirs := Beside.men(reg, f)
+	for t in theirs:
+		# (The 50th have a Bell too.)
+		if mine.any(func(e): return e.t.name == t.name):
+			t.name = "%s (%s)" % [t.name, Regiments.said(reg)]
 	var guests := _guests(String(f.along))
 	var room := mini(TeamSize.limit(), MAX_DEPLOY - theirs.size() - guests.size())
 	var rep := guests
@@ -336,6 +340,134 @@ func relief_pool(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> Array
 ## orders, but not off any of your ships.
 func _guests(fight: String) -> Array:
 	return Cast.along(fight).map(func(t): return {"t": t, "army": -3})
+
+
+## The men from an escape pod (Pods), in the fight that brings them home.
+## They've held out on a piece of high ground here for weeks and they stay on
+## it: on overwatch every turn, not under your orders, and the fight isn't lost
+## while they stand nor won by them. They were down there already, so they
+## don't come out of the gunship (aground: DropOff).
+func _place_pod() -> void:
+	if relief.is_empty() or relief.has("job") or not _relief_row().has("pod"):
+		return
+	var men := Pods.guests(String(_relief_row().pod))
+	var spots := _pod_ledge(men.size())
+	mission.info.guard = String(_relief_row().guard)      # (Mission.goal_state)
+	for i in mini(men.size(), spots.size()):
+		var u := _make_unit(men[i], -3, Game.REPUBLIC, spots[i])
+		u.merge({"holding": true, "aground": true, "move": 0, "ap": 0}, true)
+		units.append(u)
+
+
+## Where they hold: tiles close together with cover from the droids nearest to
+## them, high up if there is any height, and well out of reach of a first rush.
+## Not where you land, not in a building, and clear of a cannon's blast.
+const LEDGE := 2              # how far apart they are at most, from the middle one
+const DUG_IN := 20            # aim: they've had weeks to pile things up in front of them
+func _pod_ledge(n: int) -> Array:
+	var foes := fighters(Game.CIS).map(func(u): return u.cell)
+	var starts: Array = mission.map.start
+	var off := {}
+	for c in compound.get("cells", {}):
+		off[c] = true
+	for t in mission.map.get("tanks", []):
+		for c in FieldMap._cells(t.rect):
+			off[c] = true
+	var rects: Array = mission.guns.map(func(g): return g.rect)
+	var from := func(c: Vector2i, r: Rect2i) -> float: return Vector2(c).distance_to(Vector2(c.clamp(r.position, r.end - Vector2i.ONE)))
+	var worth := {}
+	var far := {}          # how far the nearest droid is
+	for x in cols:
+		for y in rows:
+			var c := Vector2i(x, y)
+			if not walkable(c) or off.has(c) or mission.zone.has_point(c) or rects.any(func(r): return from.call(c, r) <= Mission.BLAST + 1.0):
+				continue
+			var near := foes.duplicate()
+			near.sort_custom(func(a, b): return Vector2(c).distance_squared_to(Vector2(a)) < Vector2(c).distance_squared_to(Vector2(b)))
+			var d := Vector2(c).distance_to(Vector2(near[0])) if not near.is_empty() else 9.0
+			var home: float = starts.map(func(s): return Vector2(c).distance_to(Vector2(s))).min() if not starts.is_empty() else 9.0
+			if home < 5.0 or home > 12.0:
+				continue
+			var w := float(lift.get(c, 0.0)) * 10.0 - maxf(0.0, 6.5 - d) * 6.0 - maxf(0.0, d - 9.0) * 2.0 - maxf(0.0, 7.0 - home) * 4.0 - maxf(0.0, home - 10.0) * 2.0
+			for f in near.slice(0, 3):
+				w += cover(c, f) * 0.12
+			if not rects.is_empty():
+				w -= absf(rects.map(func(r): return from.call(c, r)).min() - 4.5) * 1.5      # ("We live under it.")
+			worth[c] = w
+			far[c] = d
+	# As far from the droids as this field allows, with a view. The rim of the
+	# field only where you can see them from your own side (behind the droids'
+	# building there's a strip where nobody ever would).
+	for least in [6.0, 5.0, 4.0, 3.0, 0.0]:
+		for rim in [false, true]:
+			var some := {}
+			for c in worth:
+				if far[c] < least or _overlooks(c) <= 0.25:
+					continue
+				var seen := starts.any(func(s): return line_of_sight(c, s))
+				if (c.x == 0 or c.y == 0 or c.x == cols - 1 or c.y == rows - 1) and not (rim and seen):
+					continue
+				some[c] = worth[c] + (3.0 if seen else 0.0)
+			var got := _huddle(some, n)
+			if not got.is_empty():
+				return got
+	return _huddle(worth, n)
+
+
+## How much of the ground round a tile you can see from it, 0..1. (A man behind
+## a wall is safe there, and no use to anybody.)
+func _overlooks(c: Vector2i) -> float:
+	var seen := 0
+	var all := 0
+	for dx in range(-8, 9, 2):
+		for dy in range(-8, 9, 2):
+			var at := c + Vector2i(dx, dy)
+			if Vector2(dx, dy).length() >= 3.0 and walkable(at):
+				all += 1
+				seen += int(line_of_sight(c, at))
+	return seen / maxf(1.0, all)
+
+
+## The n best of these tiles that lie together, not elbow to elbow: one bomb
+## would do for all of them. ([] = there's no room for them)
+func _huddle(worth: Dictionary, n: int) -> Array:
+	var best := []
+	var most := -INF
+	for c in worth:
+		var here := []
+		for dx in range(-LEDGE, LEDGE + 1):
+			for dy in range(-LEDGE, LEDGE + 1):
+				if worth.has(c + Vector2i(dx, dy)):
+					here.append(c + Vector2i(dx, dy))
+		here.sort_custom(func(a, b): return worth[a] > worth[b])
+		var got := []
+		for h in here:
+			if got.size() < n and not got.any(func(g): return absi(g.x - h.x) + absi(g.y - h.y) < 2):
+				got.append(h)
+		if got.size() < n:
+			continue
+		var sum := 0.0
+		for g in got:
+			sum += worth[g]
+		if sum > most:
+			most = sum
+			best = got
+	return best
+
+
+## They watch over you: a fresh cone each turn, at the nearest droid.
+func _pod_watches() -> void:
+	for u in units:
+		if u.get("holding", false) and u.hp > 0 and int(u.get("stunned", 0)) <= 0:
+			u.ow = cone_for(u, ow_default(u))
+			u.ap = 0
+			if animate and view:
+				view.set_overwatch(u, true, float(u.ow.dir))
+
+
+## Is every man from the pod still on his feet? (Beside.over)
+func pod_unhurt() -> bool:
+	return units.all(func(u): return not u.get("holding", false) or u.hp > 0)
 
 
 ## How many clones this fight is made for (TeamSize.share): a detachment, and
@@ -448,6 +580,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	_deck_reset()
 	units.clear()
 	perks = BattlePerks.new(self)
+	perks.packed = Pods.packs()
 	chain = BattleCommand.new(self)
 	aboard = DeckDroids.new(self)
 	radio = DroidRadio.new(self)
@@ -507,6 +640,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		_deploy_field(rep, cis)
 		_place_turrets()
 		mission.set_up()
+		_place_pod()
 		air.set_up()
 		sight = FieldSight.new(self)
 		radio.pick(DroidRadio.force == 1 if test else relief.is_empty() and op.is_empty() and DroidRadio.at(pid))
@@ -531,6 +665,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	else:
 		view.rules = self
 		view.build_deck(deck, grid, units)
+	_pod_watches()
 	view.show()
 	hud.begin(title)
 	if not tutorial:
@@ -1368,9 +1503,9 @@ func alive(side: String) -> Array:
 
 
 ## Who still counts for winning: turrets don't (with nobody left to command
-## them they power down).
+## them they power down), nor the men you came for (_place_pod).
 func fighters(side: String) -> Array:
-	return units.filter(func(u): return u.side == side and u.hp > 0 and not u.get("turret", false))
+	return units.filter(func(u): return u.side == side and u.hp > 0 and not u.get("turret", false) and not u.get("holding", false))
 
 
 func in_bounds(c: Vector2i) -> bool:
@@ -1492,7 +1627,7 @@ func _cut_short(u: Dictionary, bill: Dictionary, walked: int) -> void:
 
 ## Can he still do anything this turn, if only walk?
 func can_act(u: Dictionary) -> bool:
-	return not u.is_empty() and int(u.get("hp", 0)) > 0 and (int(u.get("ap", 0)) > 0 or int(u.get("legs", 0)) > 0 or int(u.get("strides", 0)) > 0)
+	return not u.is_empty() and int(u.get("hp", 0)) > 0 and not u.get("holding", false) and (int(u.get("ap", 0)) > 0 or int(u.get("legs", 0)) > 0 or int(u.get("strides", 0)) > 0)
 
 
 func line_of_sight(a: Vector2i, b: Vector2i) -> bool:
@@ -1691,6 +1826,8 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 		var pen := cov / 2 if adjacent and not shield else cov
 		var nm := "Riot shield" if shield else ("Full cover" if cov >= COVER_FULL else "Half cover")
 		aim.append([nm + (" (point blank: half)" if pen < cov else ""), -pen])
+	if target.get("holding", false):
+		aim.append(["Dug in", -DUG_IN])
 	out.cover = cov
 	out.flanked = cov == 0
 	if int(target.get("marked", 0)) > 0:
@@ -2049,8 +2186,9 @@ func _tell_felled(t: float) -> void:
 
 
 ## Medkit: +3 health (Field Stim: +3 more on the first, even past full health).
-func heal(u: Dictionary, target: Dictionary) -> float:
-	var n := mini(int(perks.ability(u, "medkit").heal), int(target.max_hp) - int(target.hp))
+## with: "medkit", or "patch" (the bacta patch Cider packs for everybody).
+func heal(u: Dictionary, target: Dictionary, with := "medkit") -> float:
+	var n := mini(int(perks.ability(u, with).heal), int(target.max_hp) - int(target.hp))
 	target.hp += maxi(0, n)
 	if int(u.get("stims", 0)) > 0:
 		# Field Stim: 3 more, even past full health. Once a battle.
@@ -2128,7 +2266,7 @@ func _bleed_sweep() -> void:
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is down[/color]" % u.t.name)
 			continue
-		if Cast.safe(u.t) and not tutorial:
+		if (Cast.safe(u.t) or u.get("holding", false)) and not tutorial:
 			# A [C] (Casper, Dec 22): he can't be killed. Out of this fight, no more.
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is unconscious.[/color] Survives." % u.t.name)
@@ -2598,6 +2736,8 @@ func use_util(u: Dictionary, what = null, id := "") -> float:
 		"medkit":
 			t = heal(u, what)
 			perks.adrenaline(u, what)
+		"patch":
+			t = heal(u, what, id)
 		"mark":
 			what.marked = 1
 			_log_msg("[color=#ffd166]%s marked %s: +%d aim and crit until your next turn[/color]" % [who, what.t.name, MARK_AIM])
@@ -2907,6 +3047,8 @@ func _best_target(u: Dictionary, foes: Array) -> Dictionary:
 			worth += 100     # (Come and Get It)
 		if DroidKinds.shielded(f):
 			worth = maxi(1, worth - 6 * int(f.bubble))      # (better somebody it hurts, unless the shield is nearly gone)
+		if f.get("holding", false):
+			worth = maxi(1, worth / 2)      # (they've been shooting at that ledge for weeks: you are the news)
 		if worth > top:
 			top = worth
 			out = {"chance": c, "target": f}
@@ -2939,9 +3081,12 @@ func _turn_start(side: String) -> float:
 			_log_msg("[color=#8fd0ff]%s is stunned: turn skipped[/color]" % u.t.name)
 		elif perks.one_action(u):
 			u.ap = mini(int(u.ap), 1)      # (Blackout)
-		if animate and view:
+		if animate and view and not u.get("holding", false):
 			view.set_overwatch(u, false)
-	return perks.turn_began(side)
+	var wait := perks.turn_began(side)
+	if side == Game.REPUBLIC:
+		_pod_watches()
+	return wait
 
 
 func _enemy_turn() -> void:
@@ -4201,7 +4346,7 @@ const HINTS := [
 	["shoot", "Click a droid or press 1: aim\n1 again: fire. Tab: next droid.\nThe pane shows your hit chance.", false],
 	["overwatch", "2: Overwatch. Target: first droid that moves in the cone.\nMouse: turn the cone. Click: confirm.", true],
 	["interact", "Storeroom: locked. Move Chime next to the door, press 3 to open it.\nThe computer core works the same way.", true],
-	["util", "4: class ability\nCider: medkit. Soi: mark. Bell: RPS-6. Riflemen: thermal detonator.", true],
+	["util", "4: class ability\nSoi: mark. Bell: RPS-6. Riflemen: thermal detonator.\nEveryone: 1 bacta patch from Cider. Heal: 2.", true],
 	["end", "End turn: button, bottom right\nRed cones: droids on overwatch. Go around them.", false],
 	["", "Objective: Neutralise all hostiles\nCamera: WASD, Q and E", false],
 ]
@@ -4213,7 +4358,10 @@ func _hint_next() -> void:
 		return
 	if String(HINTS[_tutorial_step][0]) == "interact" and not alive(Game.REPUBLIC).any(func(u): return u.get("slicer", false)):
 		_tutorial_step += 1      # (Chime stayed aboard: nobody here can open that lock)
-	hud.lesson(String(HINTS[_tutorial_step][1]))
+	var words := String(HINTS[_tutorial_step][1])
+	if String(HINTS[_tutorial_step][0]) == "util" and not perks.packed:
+		words = "4: class ability\nCider: medkit. Soi: mark. Bell: RPS-6. Riflemen: thermal detonator."   # (a campaign from before v0.164)
+	hud.lesson(words)
 
 
 func _hint_event(kind: String) -> void:
@@ -4384,6 +4532,12 @@ func _pick_sound() -> void:
 
 
 func select(u: Dictionary) -> void:
+	if u.get("holding", false):
+		# (Not under your orders: _place_pod.)
+		if view and player_turn:
+			view.grunt(u, "ready")
+			view.call_out(u, "Holding position")
+		return
 	if view and player_turn and not is_same(u, selected):
 		view.grunt(u, "ready")      # "Sir?" without the words
 		if Sfx.stream("select_man") != null:

@@ -578,7 +578,7 @@ func refresh() -> void:
 	var aimed := mode in ["shoot", "overwatch", "util"]
 	_fill_goal()
 	_fill_turn(act)
-	var men: Array = battle.units.filter(func(w): return w.side == Game.REPUBLIC)
+	var men: Array = battle.units.filter(func(w): return w.side == Game.REPUBLIC and not w.get("holding", false))      # (nobody you can't give orders to)
 	squad.position = Vector2(EDGE, _goal.position.y + _goal.size.y + 20.0)
 	squad.refresh(men, u, _man_status, battle.chain.boss)
 	squad.visible = not aimed
@@ -1049,7 +1049,7 @@ func _pane_util(u: Dictionary) -> void:
 			var words := ""
 			var turns := "1 turn" if perks.stun_turns(u) == 1 else "2 turns"
 			match uid:
-				"medkit":
+				"medkit", "patch":
 					big = "+%d" % (int(a.heal) + (3 if int(u.get("stims", 0)) > 0 else 0))
 					words = "health"
 					go = "Heal"

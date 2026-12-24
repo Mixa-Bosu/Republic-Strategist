@@ -40,7 +40,7 @@ const SPUR := 10              # Lead by Example and Payback: aim for the squad, 
 const MORE := {"inf_bandolier": ["grenade", 1], "ord_satchel": ["detonators", 1], "medic_pouch": ["medkit", 1],
 	"sig_loud": ["rally", 1], "barc_wind": ["sprint", 1], "pil_second": ["strafe", 1]}
 ## Things you can put in a crate (a supply drop brings one more of each).
-const CARRIED := ["grenade", "detonators", "rps6", "medkit", "stun", "bacta", "flare", "smoke", "popper", "rocket", "mine", "sticky",
+const CARRIED := ["grenade", "detonators", "rps6", "medkit", "patch", "stun", "bacta", "flare", "smoke", "popper", "rocket", "mine", "sticky",
 	"antiarmour", "probe"]
 const THROWN := ["grenade", "detonators", "popper", "smoke", "bacta"]
 const BACK := 2               # Return Fire: how often in a turn
@@ -92,6 +92,11 @@ func leads(u: Dictionary) -> bool:
 
 # ================================================================ the start
 
+## Did Cider pack everybody a bacta patch for this fight? (Pods; battle.gd
+## _begin asks before anybody is on the field.)
+var packed := false
+
+
 ## A clone of yours gets what his perks give him (battle.gd _make_unit).
 func arm(u: Dictionary, home: bool) -> void:
 	u.perks = Perks.owned(u.t)
@@ -109,6 +114,8 @@ func arm(u: Dictionary, home: bool) -> void:
 	if has(u, "cmdo_shield"):
 		u.ward = 3
 	u.abils = Perks.abilities(u.t)
+	if packed and not u.t.get("ally", false) and not "medkit" in u.abils:
+		u.abils.append("patch")
 	u.util = String(u.abils[0])
 	u.cool = {}
 	u.left = {}
@@ -814,7 +821,7 @@ func state(u: Dictionary, id: String) -> Dictionary:
 	if b.chain.in_force(u, id):
 		return {"ok": false, "why": "Order already active"}
 	if String(a.target) in ["near", "ally", "enemy", "down", "all"] and targets(u, id).is_empty():
-		return {"ok": false, "why": {"medkit": "No wounded in range", "rally": "No target in sight",
+		return {"ok": false, "why": {"medkit": "No wounded in range", "patch": "No wounded in range", "rally": "No target in sight",
 			"revive": "No downed clone in range", "dustoff": "No clones down", "fallin": "No clones within 6 tiles",
 			"probe": "All droids are marked", "again": "No one in sight has used an ability", "order_move": "Everyone has full actions", "order_up": "No one is down or wounded",
 			"order_kit": "No items to refill"}.get(id, "No one in range")}
@@ -840,7 +847,7 @@ func targets(u: Dictionary, id: String) -> Array:
 					out.append(m)
 		"ally":
 			for m in b.alive(Game.REPUBLIC):
-				if not is_same(m, u) and not m.get("turret", false) and not m.get("thing", false) and int(m.ap) < 2 and int(m.get("stunned", 0)) == 0 \
+				if not is_same(m, u) and not m.get("turret", false) and not m.get("thing", false) and not m.get("holding", false) and int(m.ap) < 2 and int(m.get("stunned", 0)) == 0 \
 						and _far(m.cell, u.cell) <= reach and b.line_of_sight(u.cell, m.cell):
 					out.append(m)
 		"enemy":
@@ -1404,10 +1411,10 @@ func _ai_pick(u: Dictionary, id: String, foes: Array, best: Dictionary):
 					top = n
 					at = f.cell
 			return at
-		"medkit":
+		"medkit", "patch":
 			var low = null
 			for m in targets(u, id):
-				if int(m.max_hp) - int(m.hp) >= 3 and (low == null or m.hp < low.hp):
+				if int(m.max_hp) - int(m.hp) >= mini(3, int(a.heal)) and (low == null or m.hp < low.hp):
 					low = m
 			return low
 		"bacta":

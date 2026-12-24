@@ -203,6 +203,7 @@ func _ready() -> void:
 	_section(body, "CALLS FOR HELP (v0.89)", [
 		["Next call", _next_call, "The next regiment calls for help now: somebody aboard wants a word with you about it."],
 		["Down beside them", _relieve_now, "Your first ship with a detachment is there already, and lands beside whoever has called (or would call next)."],
+		["Missing men home", _pod_home, "The next escape pod's men are back aboard, without the fight: Captain Uro's squad, then Looker and Crowe, then Starrs."],
 	])
 	_section(body, "CLASSES (v0.86)", [
 		["Next memory", _next_memory, "The next thing you remember comes back to you now, scene and all: Military Police, then the shield line and its heavy armour. Close this menu to see it."],
@@ -562,8 +563,25 @@ func _next_call() -> String:
 		return "Every regiment has had its fight."
 	Game.sides.intro = "done"   # (no need to wait for Captain Uro's introductions)
 	Beside.state(reg).step = "ask"
+	_found(reg)
 	Game.changed.emit()
 	return "%s has a call from the %s. Talk to him." % [String(Cast.info(Beside.asker(reg)).short), Regiments.title(reg)]
+
+
+## Men of yours are down there with them (Pods): it can't be over before it began.
+func _found(reg: String) -> void:
+	Game.flags[reg + "_ours"] = "yes" if Game.planets[String(Beside.FIGHTS[reg].world)].owner == Game.REPUBLIC else "no"
+
+
+## The men from the escape pods, one lot after the other.
+func _pod_home() -> String:
+	if not Pods.used():
+		return "This campaign has no missing men."
+	for p in Pods.PODS:
+		if Pods.is_lost(p):
+			Pods.bring_home(p)
+			return "%s: back aboard." % String(Pods.PODS[p].squad)
+	return "Nobody is missing."
 
 
 func _relieve_now() -> String:
@@ -574,6 +592,7 @@ func _relieve_now() -> String:
 		if a.faction == Game.REPUBLIC and not a.squads.is_empty():
 			if a.has("fleet"):
 				Game.leave_fleet(a)
+			_found(reg)
 			a.planet = String(Beside.FIGHTS[reg].world)
 			a.path = []
 			for k in ["stance", "waiting", "pending_path", "hop"]:

@@ -28,6 +28,7 @@
 		"you":      {"hz": 124, "size": 1.00, "tense": 0.50, "breath": 0.55, "gravel": 0.12, "open": 0.40, "pace": 6.6, "swing": 0.9, "grunts": "clean"},
 		"droid":    {"hz": 60, "size": 1.14, "tense": 0.86, "breath": 0.00, "gravel": 0.00, "pace": 5.6, "cps": 27, "db": -1, "logic": 1, "robot": 0.75, "under": 0.60, "box": 9.0, "grunts": "tac"},
 		"computer": {"hz": 176, "size": 0.84, "tense": 0.55, "breath": 0.00, "gravel": 0.00, "open": 0.60, "pace": 7.0, "swing": 0.0, "robot": 0.2, "db": -3, "grunts": "light"},
+		"kamino":   {"hz": 196, "size": 0.86, "tense": 0.48, "breath": 0.45, "gravel": 0.00, "open": 0.55, "pace": 5.2, "swing": 0.35, "db": -2, "grunts": "light"},
 		"clone1":   {"hz": 108, "size": 1.01, "tense": 0.62, "breath": 0.30, "gravel": 0.12, "open": 0.50, "pace": 7.0, "swing": 0.9, "grunts": "warm"},
 		"clone2":   {"hz": 119, "size": 0.99, "tense": 0.60, "breath": 0.25, "gravel": 0.05, "open": 0.65, "pace": 7.6, "swing": 1.2, "grunts": "clean"},
 		"clone3":   {"hz": 98,  "size": 1.03, "tense": 0.66, "breath": 0.25, "gravel": 0.28, "open": 0.45, "pace": 6.4, "swing": 0.7, "grunts": "rough"},

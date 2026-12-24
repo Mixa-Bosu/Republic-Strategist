@@ -189,6 +189,8 @@ static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 		["RedRun", Vector3(-9.6, 0.6, Z.x + 0.35), PI / 2.0, 1.0]]
 	for e in pipes:
 		ShipKit.prop(root, "pipes", String(e[0]), e[1], float(e[2]), Color(1.5, 1.5, 1.5), float(e[3]))
+	# ("Why's there a bandage on my coolant pipe?" Plasma put it on. It's holding.)
+	EmptyBeds.bandage(root, Vector3(X.y - 0.35, 1.86, Z.x + 4.85), Vector3(X.y - 0.35, 1.86, Z.x + 5.3), 0.122)
 	for k in 4:
 		var a := k * PI / 2.0 + PI / 4.0
 		var dir := Vector3(sin(a), 0, cos(a))

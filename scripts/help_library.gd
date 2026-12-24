@@ -9,11 +9,11 @@ const TOPICS := [
 		"[b]Opening[/b]\nLocation: Venator Bastion. Walk around, talk to the crew\nStart: talk to Commander Minks\nWar clock: stopped until the opening is over",
 		"[b]1. Outpost[/b]\nType: ground tutorial\nNext step: bottom left corner, also at the holotable",
 		"[b]2. Call for help[/b]\nLt. Rook: computer core\nOpen planet > Surface: build an Infirmary (tracker campaign: a Republic Dock)\nCredits short: outpost scrap pays the rest\nOrbit: shut until the droid fleet is beaten\nPte. Chime: call the Republic. Limit: 1 call, then the tower burns",
-		"[b]3. Supply shuttle[/b]\nArrival: 3 turns after the call. N: next turn\nBrings: fuel, supplies, 2 troopers (tracker campaign: a detachment)",
+		"[b]3. Supply shuttle[/b]\nArrival: 3 turns after the call. N: next turn\nBrings: fuel, supplies (tracker campaign: a detachment)",
 		"[b]4. First space battle[/b]\nStart: talk to Sgt. Hunker\nLength: about 5 minutes. Tips on screen\nShip losses: none possible",
 		"[b]5. First boarding[/b]\nTarget: crippled frigate. Time limit: none\nAuto-resolve, Send Hunker, Strip: not on this one\nBoarding failed: squad patched up, try again",
 		"[b]6. Defend Anaxes[/b]\nEnemy fleet: arrives after 4 turns\nPrepare: orbital defences, defence plan",
-		"[b]Reward[/b]\nNew clones: Looker, Starrs, Finch, Plasma, Crowe (Mixoo-1)",
+		"[b]Next[/b]\nGalaxy map: open\nTalk to Pte. Vale (duty roster). Tracker campaign: talk to Cider",
 	]],
 	["The chip and the hunt", "Full scan, patrols, the lead", [
 		"[b]Full scan[/b]\nStart: talk to Cider\nTime: 2 turns\nMeanwhile: Mixoo-1 can't move, med bay closed",
@@ -23,7 +23,7 @@ const TOPICS := [
 	["Side stories", "Emberwake, other regiments", [
 		"[b]Hunker's Emberwake[/b]\nUnlocks: long-range array online\n1: disable her in orbit. 2: board her. 3: capture the captain\nLocation: behind enemy lines\nCan't be stripped\nReward: the Emberwake joins your fleet, badly damaged",
 		"[b]Soi: 496th Special Environment Battalion[/b]\nLocation: Mygeeto\nOrder: Relieve (ship with a detachment)\nSpace battle: none\nReward: their commander's channel, regular intel\nDefeat: men wounded, can be tried again",
-		"[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th Armoured Division, Christophsis: hold the tank position for 7 rounds\n91st Headhunters Company, Saleucami: destroy 2 guns\n100th Clone Company, Umbara: rescue Pte. Ante\n50th Saberjowl Regiment, Utapau: destroy TX-19\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nAlso, 91st Headhunters Company: ARF and BARC handbook\nShortcut: capture the whole world",
+		"[b]Other regiments[/b]\nStart: a call for help, during the hunt for the logo\n38th Armoured Division, Christophsis: hold the tank position for 7 rounds\n100th Clone Company, Umbara: rescue Pte. Ante\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nShortcut: capture the whole world",
 	]],
 	["Around the ship", "Rooms, controls, comlink", [
 		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu",
@@ -118,9 +118,11 @@ const TOPICS := [
 		"[b]Commander down[/b]\nNext in rank takes over\nEveryone home alive: next rank earned, first in the waiting line",
 	]],
 	["Clones from Kamino", "Array, orders, pickup", [
-		"[b]Long-range array[/b]\nUnlocks: second world, or after 12 hours\nStart: talk to Pte. Chime\nCost: 150 credits, 30 supplies\nTime: 2 hours",
+		"[b]Long-range array[/b]\nStart: Pte. Vale's duty roster, after the defence of Anaxes\nCost: 150 credits, 30 supplies (short of it: salvage pays the rest)\nTime: 2 hours",
+		"[b]First 2 clones[/b]\nCost: none\nPick up: any ship, Kamino",
 		"[b]Orders[/b]\nWhere: Chime's holonet office > Kamino\nPrice: 15 supplies per clone\nOrder size: up to 6\nTime: 1 hour\nClass: infantry. Training: lockers\nRank: private, unassigned (see Ranks and leaders)\nArmour: plain while unassigned",
 		"[b]Pickup[/b]\nSend any ship to Kamino\nLimit: free berths",
+		"[b]Next chapter needs[/b]\nClones from Kamino: 2\nPilots: 1. Handbook: ask Sgt. Hunker about flying\nTraining: lockers (see Classes and handbooks)",
 	]],
 	["Armour and kits", "What your clones wear", [
 		"[b]Armour unlocked[/b]\nStart: plain, 77th Expeditionary Fleet\n4 regiments with a channel: relations Trusted (see Regiment channels)\n100th Clone Company: win their mission (see Side stories)\nClass armour: comes with the class\nUnassigned privates: plain only",
@@ -334,6 +336,17 @@ const TOPICS := [
 	]],
 ]
 
+## The same paragraphs in a campaign from before the escape pods (Pods), by
+## their heading. "" = not in there at all.
+const BEFORE_PODS := {
+	"[b]3. Supply shuttle[/b]": "[b]3. Supply shuttle[/b]\nArrival: 3 turns after the call. N: next turn\nBrings: fuel, supplies, 2 troopers (tracker campaign: a detachment)",
+	"[b]Next[/b]": "[b]Reward[/b]\nNew clones: Looker, Starrs, Finch, Plasma, Crowe (Mixoo-1)",
+	"[b]Other regiments[/b]": "[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th Armoured Division, Christophsis: hold the tank position for 7 rounds\n91st Headhunters Company, Saleucami: destroy 2 guns\n100th Clone Company, Umbara: rescue Pte. Ante\n50th Saberjowl Regiment, Utapau: destroy TX-19\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nAlso, 91st Headhunters Company: ARF and BARC handbook\nShortcut: capture the whole world",
+	"[b]Long-range array[/b]": "[b]Long-range array[/b]\nUnlocks: second world, or after 12 hours\nStart: talk to Pte. Chime\nCost: 150 credits, 30 supplies\nTime: 2 hours",
+	"[b]First 2 clones[/b]": "",
+	"[b]Next chapter needs[/b]": "",
+}
+
 var _body: RichTextLabel
 var _title: Label
 var _btns: Array = []
@@ -412,6 +425,10 @@ func open(topic := "") -> void:
 	for i in TOPICS.size():
 		if String(TOPICS[i][0]) == topic:
 			_show(i)
+	if topic == "":
+		for i in TOPICS.size():
+			if _title.text == String(TOPICS[i][1]):
+				_show(i)       # (some pages change with the campaign)
 	show()
 	move_to_front()
 
@@ -419,9 +436,22 @@ func open(topic := "") -> void:
 func _show(i: int) -> void:
 	var tp: Array = TOPICS[i]
 	_title.text = String(tp[1])
-	_body.text = "\n\n".join(tp[2])
+	_body.text = "\n\n".join(_lines(tp))
 	for k in _btns.size():
 		UITheme.tab_style(_btns[k], k == i)
+
+
+## What a page says in this campaign.
+static func _lines(tp: Array) -> Array:
+	var out: Array = tp[2].duplicate()
+	if Game.phase != "new" and not Pods.used():
+		out = out.map(func(l): return String(BEFORE_PODS.get(String(l).get_slice("\n", 0), l))).filter(func(l): return l != "")
+	elif String(tp[0]) == "Side stories":
+		# (Nothing about them before the night they're gone.)
+		var gone := Pods.all_missing().map(func(id): return Cast.short_of(id))
+		if not gone.is_empty():
+			out.append("[b]Missing men[/b]\nNames: %s\nCalls: Pte. Chime, after the hunt for the logo\nOrder: Relieve\nOptional: none of them wounded (trust +%d with the regiment that found them)" % [", ".join(gone), Beside.POD_THANKS])
+	return out
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -1,0 +1,79 @@
+# The first night on Anaxes, after the outpost (v0.164, pods.gd): Minks's book
+# of names with seven of them in pencil, and Halves and Dumpling looking for a
+# bed. Casper (Dec 24): the seven went in other escape pods, "a lore reason
+# that is explained later as to why they arent there".
+[bg mixoo_bunks cut]
+[music stop]
+[fade in 1.4]
+[wait 0.8]
+The Mixoo-1's bunk room, the first night on Anaxes. Seven bunks are made up, and nobody's in them.
+A pair of boots hangs from the warm pipe on the ceiling. They're Crowe's.
+[music lost 6]
+[show minks sad left]
+Minks has his book open on his knee. It's the one with the names.
+Minks: Name, number, what he was good at. I do it the same day, sir. That way I don't forget one.
+[zoom 1.06 9 left]
+There are seven names on the page. They're in pencil.
+? What do you say?
+- "Why pencil?" -> pencil
+- "They might have got out." -> might
+
+[label pencil]
+[set names pencil]
+Minks: Vale's got a form for dead and a form for missing. He used the second one. So I used a pencil.
+[jump trays]
+
+[label might]
+[set names might]
+Minks: That's why it's in pencil, sir.
+[jump trays]
+
+[label trays]
+[zoom 1 1.2]
+[show cider sad right]
+Cider comes in with two trays. He stops, and looks at the second one. He puts it down on Marker's bunk.
+Cider: He went back for my bag, sir. I've got a spare bag.
+? Marker, at the door.
+- "What did he say? Through the glass?" -> said
+- "Sit down. Eat something." -> sit
+
+[label said]
+[set marker_door said]
+Cider: ...He asked me if I'd eaten.
+[jump ten]
+
+[label sit]
+[set marker_door sit]
+Cider: That's what he said. More or less.
+[jump ten]
+
+[label ten]
+Minks: That leaves ten of us, sir. And you.
+[hide cider]
+[hide minks]
+[fade out 1.0]
+[wait 0.5]
+[fade in 1.0]
+Later that night. Halves and Dumpling are standing in the door with their kit bags. They came aboard the Bastion six hours before she was lost, so they never got a bed there either.
+[show halves neutral right]
+Halves: Which ones are ours?
+[show minks neutral left]
+Minks: The two by the door, lads. Not those.
+Halves: Whose are those?
+[wait 0.6]
+Nobody answers him. Dumpling looks at the boots on the ceiling. He doesn't ask.
+Halves: Our transport was nine hours late, sir. We sat on our bags on Coruscant, moaning about it the whole time.
+[hide minks]
+[show dumpling neutral left]
+Dumpling: If it had been on time, they'd have put us in with Uro's lot.
+[hide halves]
+Dumpling unpacks one blanket and eleven ration bars. He takes one across to Cider, who hasn't touched his tray.
+[show cider sad right]
+Dumpling: Have you eaten?
+[wait 0.9]
+Cider looks at him for a long time.
+Cider: ...No.
+[zoom 1.05 6]
+He eats it.
+[fade out 1.4]
+[end]

@@ -1,0 +1,75 @@
+# Something beginning with R (v0.164, pods.gd and beside.gd): Finch taps on the
+# old Bastion channel. Capt. Uro, Marker, Plasma and Finch are on Utapau with
+# the 50th Saberjowl. Casper (Dec 24): "we can go rescue their detachment, this
+# can lead into how we meet the saberjowl". In a campaign from before that the
+# 50th's own call plays instead (story/side/50_call.txt).
+[bg mixoo_command cut]
+[music stop]
+[fade in 0.8]
+Command deck, late. Chime puts one hand up for quiet.
+[show chime neutral right]
+Chime: Somebody's tapping, sir. On the old Bastion channel.
+[sfx pipe_tap 2]
+[wait 2.2]
+Tap. Tap-tap. Tap. It sounds like a spoon on a pipe.
+[show vale neutral left]
+Vale: It isn't a distress call. It says, "I spy, with my little eye, something beginning with R."
+[hide vale]
+[show soi neutral left]
+Soi puts his mug down.
+Soi: Rock.
+[wait 0.8]
+Nobody else says anything.
+Soi: It's a rock. ...It's FINCH.
+[sfx radio_static -4]
+[music won]
+[bump soi]
+Finch (radio): ...it's a ROCK! It's all rocks down here! Is that Soi? Is that SOI?
+Plasma (radio): HELLO, SIR! I'M HOLDING THE WIRE!
+? What do you ask?
+- "How many of you are there?" -> many
+- "Where ARE you?" -> where
+
+[label many]
+[set finch_first many]
+Finch (radio): Four, sir! Me and Plasma and Marker and the Captain. ...Did the others get home?
+[hide soi]
+[show minks neutral left]
+Minks: Not yet, lad. Where are you?
+Finch (radio): Utapau, sir! Bottom of a very big hole!
+[jump cider]
+
+[label where]
+[set finch_first where]
+Finch (radio): Utapau, sir! Bottom of a very big hole! All four of us! Me and Plasma and Marker and the Captain. ...Did the others get home?
+[hide soi]
+[show minks neutral left]
+Minks: Not yet, lad.
+[jump cider]
+
+[label cider]
+[hide chime]
+[show cider neutral right]
+Cider sits down on the deck, right where he is.
+Cider: Ask him... Ask him if Marker's eaten.
+[sfx radio_static -14]
+[wait 0.9]
+There's a gap, and some rustling.
+Marker (radio): Twice. Have you?
+[wait 1.0]
+Cider: ...Yes. Shut up. Yes.
+[hide cider]
+Mixa: Sorry to interrupt, sir. Sergeant Mixa, 50th Saberjowl Regiment. We fished your lads out of a pod on our way here. They've eaten everything we brought. We'd quite like to give them back.
+[jump_if 50_ours yes ours]
+Mixa: There's one snag. TX-19. It's a tactical droid, and every droid on Utapau does what it says. Take it down and they all stop.
+[jump plan]
+
+[label ours]
+Mixa: There's one snag. TX-19. It's a tactical droid. When you took the planet, sir, it went looking for a hole to hide in. It found ours.
+[jump plan]
+
+[label plan]
+Minks: Four of ours and three of theirs, down a hole with a droid that thinks. Send a ship with a detachment aboard to Utapau, General. When she gets there, choose RELIEVE.
+Minks: And tell the Captain to sit tight.
+Uro (radio): I heard that. We're sitting, sir. It's very wet.
+[end]

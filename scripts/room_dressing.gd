@@ -1181,9 +1181,13 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	# Bunks: two along the far wall, four along the back and one by the
 	# lockers, two men to each (v0.81, Casper: "maybe expand the bunks area to
 	# add more beds").
+	var nth := 0
 	for e in [[BUNK_X.x + 0.5, 11.2, PI / 2.0], [BUNK_X.x + 0.5, 13.38, PI / 2.0], [-6.85, BUNK_Z.y - 0.5, PI], [-4.67, BUNK_Z.y - 0.5, PI],
 			[-2.49, BUNK_Z.y - 0.5, PI], [-0.3, BUNK_Z.y - 0.5, PI], [-5.44, BUNK_Z.x + 0.5, 0.0]]:
-		_bunk(root, info, pivot, Vector3(e[0], 0, e[1]), e[2])
+		_bunk(root, info, pivot, Vector3(e[0], 0, e[1]), e[2], nth)
+		nth += 1
+	# The warm pipe under the ceiling, where Crowe dries his boots.
+	EmptyBeds.pipe(root)
 	# Lockers along the front wall.
 	for k in 6:
 		var lx := -3.75 + k * 0.62
@@ -1214,6 +1218,7 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	for k in 5:
 		var card := _box(root, Vector3(0.06, 0.004, 0.09), tat + Vector3(-0.2 + k * 0.09, 0.905, 0.05 * sin(k * 2.0)), Models.mat(Color("d8dce2"), 0.0, 0.8))
 		card.rotation.y = k * 0.4
+	EmptyBeds.cards(root, tat + Vector3(0, 0.904, 0), Vector3(-1.5, 0, 13.45))
 	for e in [Vector3(-2.45, 0, 12.4), Vector3(-1.5, 0, 13.45)]:
 		var stool := EnvProps.prop("kitchen", "stool", Color(0.55, 0.58, 0.65))
 		if stool:
@@ -1472,6 +1477,8 @@ static func _locker_room(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 				lk.add_child(gun)
 			open_ones.append(_xf(pivot, lk.transform))
 		_solid(info, _xf(pivot, lk.transform), Vector3(0.58, 0, 0.52))
+	# Looker's shaving mirror, on the back wall's first locker.
+	EmptyBeds.mirror(root, Vector3(LOCK_X.y - 0.85 - 2 * 0.6, 1.62, LOCK_Z.y - 0.55), PI)
 	# The bench down the middle, its top at 0.42 m (the sitting clips).
 	var bench_at := Vector3(lx - 0.2, 0, lz)
 	for bz in [-0.76, 0.76]:
@@ -1566,7 +1573,8 @@ static func _rota(root: Node3D, at: Vector3, yaw: float) -> void:
 ## A two-high bunk, 2 m long along its local x (yaw turns it), its middle on
 ## the floor at `at`. The lower mattress top is at 0.42 m, like Marker's
 ## crate, so the sitting clip sits on it.
-static func _bunk(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, yaw: float) -> void:
+## (nth: which of the seven it is, for the names on it.)
+static func _bunk(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, yaw: float, nth := 0) -> void:
 	var b := Node3D.new()
 	b.position = at
 	b.rotation.y = yaw
@@ -1585,6 +1593,7 @@ static func _bunk(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, ya
 		_box(b, Vector3(0.8, 0.03, 0.76), Vector3(-0.2, y + 0.29, 0.02), blanket)
 		# A reading light in the pod's roof.
 		_box(b, Vector3(0.5, 0.015, 0.05), Vector3(0.45, y + 0.95, 0.1), _emit(Color("ffd9a8"), 1.3))
+	EmptyBeds.bunk(b, nth)
 	# Rungs up the end, by the shelves.
 	for k in 4:
 		_box(b, Vector3(0.3, 0.03, 0.05), Vector3(-0.93, 0.55 + k * 0.32, 0.5), Models.mat(Color("8f979f"), 0.6, 0.4))

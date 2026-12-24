@@ -1,0 +1,43 @@
+# More of us (v0.164, pods.gd): Vale's duty roster is mostly gaps, so Chime
+# builds the long-range array. Casper (Dec 24): "it encourages you to go to
+# kamino to get more, which by the way is a system which I think needs a bit
+# of explaining".
+[bg mixoo_command cut]
+[music crew]
+[fade in 0.6]
+The duty roster is up on the holotable. It's mostly gaps.
+[show vale neutral left]
+Vale: Ten men, sir. Three shifts, two patrols and a war. I have tried it eleven ways.
+[show chime neutral right]
+Chime: What if we just asked for more?
+Vale: More what?
+[bump chime]
+Chime: More us!
+[hide vale]
+[show minks neutral left]
+Minks: He means Kamino, sir. It's where they make us. The Admiral used to do the asking.
+Chime: I'd need a bigger dish. Give me some parts and two hours!
+? What do you say?
+- "How much will it cost?" -> cost
+- "Go on, then. Up the ladder." -> ladder
+
+[label cost]
+[hide minks]
+[show vale neutral left]
+Vale: One hundred and fifty credits and thirty supplies, sir. If we are short, he can have the salvage. I have counted the salvage.
+Chime: He's counted it TWICE.
+[jump go]
+
+[label ladder]
+Chime: Yes SIR! Vale, hold the ladder!
+[hide minks]
+[show vale neutral left]
+Vale: I am not insured to hold the ladder.
+[jump go]
+
+[label go]
+[hide chime right]
+[sfx hammer_metal]
+Somewhere above the war room, something heavy is dropped, and something is said about it.
+Vale: ...I shall hold the ladder, sir.
+[end]

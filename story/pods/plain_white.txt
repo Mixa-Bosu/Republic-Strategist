@@ -1,0 +1,37 @@
+# The first two men from Kamino come aboard (v0.164, pods.gd). Privates without
+# a regiment, in plain white (RankRules.unassigned): lad1 and lad2 are the two
+# who were picked up, as they stand in your army.
+[bg mixoo_hangar cut]
+[music crew]
+[sfx shuttle_land]
+[fade in 0.8]
+Two men come down the ramp in plain white. No gold on them, no marks.
+They stand to attention in front of a fuel pump, because nobody's told them which one is the General.
+[show lad1 neutral left]
+[show lad2 neutral center]
+Lad1: Reporting for duty, sir!
+[show hunker neutral right]
+Hunker: That's a pump, lad.
+[wait 0.5]
+Lad1: ...Reporting for duty, Sergeant!
+[hide hunker]
+[show minks neutral right]
+Minks: They're privates, sir, but they don't belong to anybody yet. They've only got numbers. Let them do a couple of jobs with us. Then they get a name, and they can wear the gold.
+[hide minks]
+[show dumpling neutral right]
+Dumpling's there already, with two bowls.
+Dumpling: Have you eaten?
+[fade out 0.8]
+[hide lad1]
+[hide lad2]
+[hide dumpling]
+[bg mixoo_bunks cut]
+[fade in 0.8]
+In the bunk room, Halves is showing the second lad round.
+[show halves neutral left]
+[show lad2 neutral right]
+Lad2: Which ones are ours?
+[zoom 1.05 6 left]
+Halves: Those two. Not those.
+[fade out 1.0]
+[end]

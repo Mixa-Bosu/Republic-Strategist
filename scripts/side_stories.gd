@@ -81,7 +81,8 @@ static func tick() -> void:
 	var into := Game.turn - int(s.hunt_turn)
 	# Hunker: the news, once there's an array to hear it on.
 	if ember_step() == "":
-		var heard := Kamino.online() or (not Kamino.used() and into >= EMBER_TRACKER_TURNS)
+		# (The array is up early since v0.164: the news still takes its time.)
+		var heard := Kamino.online() if Kamino.used() and not Pods.used() else into >= EMBER_TRACKER_TURNS and (Kamino.online() or not Kamino.used())
 		if heard:
 			var pid := behind_the_lines()
 			if pid != "":
@@ -118,7 +119,7 @@ static func take_due() -> String:
 
 
 static func story_path(what: String) -> String:
-	return "res://story/side/%s.txt" % what if Beside.is_story(what) else String(STORIES.get(what, ""))
+	return Beside.story_path(what) if Beside.is_story(what) else String(STORIES.get(what, ""))
 
 
 ## A story has played: the step after it.

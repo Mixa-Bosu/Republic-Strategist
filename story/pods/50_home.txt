@@ -1,0 +1,78 @@
+# TX-19 is scrap and Uro's four come home (v0.164, pods.gd): the ledge, then
+# the rubber end of Minks's pencil. Commander Myre's channel opens from here on
+# (Contacts).
+[bg mixoo_command cut]
+[music won]
+[sfx radio_static -14]
+[fade out 0.4]
+[holocall finch bell50 uro]
+[fade in 0.8]
+[wait 0.6]
+Finch: Told you he'd come! I TOLD you!
+Bell50: He did, sir. Every day. It got a bit much.
+Uro: Four out, four back, sir. I counted them every night.
+? What do you say?
+- "You kept them alive." -> alive
+- "Come home, Captain." -> home
+
+[label alive]
+[set uro_back alive]
+Uro: Mixa's lot did that. I went on about boots. It's very wet down here.
+[jump myre]
+
+[label home]
+[set uro_back home]
+Uro: Yes, sir. ...Boots, lads! We're going home!
+[jump myre]
+
+[label myre]
+[holocall myre]
+[wait 0.5]
+Myre: Myre, 50th Saberjowl Regiment. You came down that hole for my lads, sir, and yours. I won't forget that. That's all I'll say about it.
+[holocall off]
+[music stop 2.5]
+[fade out 0.9]
+[bg mixoo_bunks cut]
+[music crew 4]
+[fade in 1.2]
+[show minks neutral left]
+The bunk room. Minks has his book open, and he's turned his pencil round. He rubs them out one at a time, as they come through the door.
+Minks: Uro. Plasma. Finch.
+[show finch neutral right]
+Finch: Whose is this one? There's half a ration bar on it. Can I have...
+[hide minks]
+[show uro neutral left]
+Uro: Leave it, Finch.
+[hide finch]
+[show dumpling neutral right]
+Dumpling: That's Halves's. He tried your game while you were gone. He couldn't pick a thing.
+[hide dumpling]
+[hide uro]
+[wait 0.4]
+[show marker neutral left]
+[show cider neutral right]
+Marker's last. He's still got the bag.
+Marker: You left this.
+Cider: I had a spare.
+Marker: I know.
+[wait 0.8]
+[hide marker]
+[hide cider]
+[show minks neutral left]
+[zoom 1.06 8 left]
+Minks rubs out the fourth name. There are three left in pencil.
+[hide minks]
+[zoom 1 0.8]
+[show uro neutral left]
+Uro's looking up.
+[jump_if looker_back yes boots_gone]
+Uro: Whose boots are those on my ceiling?
+[show dumpling neutral right]
+Dumpling: Crowe's, sir. We left them up.
+Uro: ...Good. He'll want them.
+[hide dumpling]
+[label boots_gone]
+He waits until the others have gone to eat.
+Uro: Three pods went, sir. I counted. Ours. One with somebody snoring over the radio. And one with nobody answering.
+[fade out 1.2]
+[end]

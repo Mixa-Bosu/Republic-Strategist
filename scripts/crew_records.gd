@@ -19,7 +19,7 @@ const COLS := 3
 const TILE := Vector2(120, 112)
 const MAIN := "main"
 const ACTS := {"talk": "Talk", "world": "Show", "ember": "Show", "research": "Open", "prizes": "Prizes", "platform": "Show", "watch": "Watch",
-	"open": "Open", "next": "Next turn", "defence": "Plan", "patrol": "Patrol", "office": "Office", "hangar": "Go"}
+	"open": "Open", "next": "Next turn", "defence": "Plan", "patrol": "Patrol", "office": "Office", "hangar": "Go", "relieve": "Land", "regiment": "Land"}
 const BACKDROPS := "res://assets/vn/backgrounds/"
 
 var where_is := Callable()            ## id -> the comlink's name for his room, "" = not aboard
@@ -180,7 +180,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_DOWN, KEY_S:
 			_step(0, 1)
 		KEY_ENTER, KEY_KP_ENTER, KEY_E:
-			if _picked != MAIN and not Game.cast_dead(_picked):
+			if _picked != MAIN and not Cast.gone(_picked):
 				talk_requested.emit(_picked)
 		_:
 			return
@@ -358,16 +358,19 @@ func _centred(text: String, size: int, col := UITheme.TEXT) -> Label:
 
 func _middle_man(id: String) -> void:
 	var dead := Game.cast_dead(id)
+	var lost := Pods.missing(id)
 	var known := Cast.known(id)
 	var info := Cast.info(id)
 	var col := _bottom_box()
 	col.add_child(_centred(Cast.name_of(id), 30))
 	if known:
 		col.add_child(_centred(String(info.get("role", "")), 16, UITheme.MUTED))
-	var room := "" if dead or not where_is.is_valid() else String(where_is.call(id))
+	var room := "" if dead or lost or not where_is.is_valid() else String(where_is.call(id))
 	if dead:
 		var gone := Game.fallen.filter(func(t): return String(t.get("cast", "")) == id)
 		col.add_child(_centred("Killed in action" if gone.is_empty() else "Killed in action: %s" % gone[0].fell.p, 18, UITheme.ACCENT))
+	elif lost:
+		col.add_child(_centred(CrewFile.GONE, 18, UITheme.GOLD))
 	else:
 		var bits := ["Location: %s" % (String(Comlink.NAMES.get(room, "Aboard")) if room != "" else "Away")]
 		if Game.cast_wounded(id):
@@ -391,7 +394,7 @@ func _middle_man(id: String) -> void:
 			go.custom_minimum_size.y = 42
 			row.add_child(go)
 		Sfx.wire_buttons(row)
-	_man_view.call_deferred(id, col, dead)
+	_man_view.call_deferred(id, col, dead or lost)
 
 
 ## Him, breathing and looking about, in the room that's left over his name.
@@ -516,7 +519,7 @@ func _story_list() -> void:
 
 
 func _man_list(id: String) -> void:
-	var dead := Game.cast_dead(id)
+	var dead := Cast.gone(id)      # (or missing: Pods)
 	var entries := CrewFile.list(id)
 	var n := CrewFile.count(id)
 	_list_head("Story", int(n.done), int(n.all))
@@ -524,7 +527,7 @@ func _man_list(id: String) -> void:
 	if not first.is_empty():
 		_list.add_child(_entry(first, false))
 	for e in entries:
-		_list.add_child(_entry(e, dead))
+		_list.add_child(_entry(e, Game.cast_dead(id)))      # (what a missing man has to tell can still come)
 	if not dead and Cast.known(id):
 		var left := CrewFile.questions(id)
 		if left > 0:

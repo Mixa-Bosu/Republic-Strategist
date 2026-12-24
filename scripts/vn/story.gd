@@ -49,10 +49,14 @@ extends RefCounted
 ## The MOTION button in a story turns shake, zoom, slides and particles off.
 ##   Captain: Hello there.             a line spoken by a character (id from data/characters.json or any name);
 ##                                     {flag} in a line shows that story flag's value (Game.flags)
+##   Captain (radio): Hello there.     he isn't here: the line comes in over the comm
 ##   The hangar hums with engines.     narration (no speaker)
 ##   ? Where do we strike first?       start a choice
 ##   - Christophsis -> strike_christ   an option and the label it jumps to
 ##   - Hold position -> hold
+
+
+const RADIO := "(radio)"
 
 
 static func load_story(path: String) -> Dictionary:
@@ -97,7 +101,8 @@ static func parse(text: String) -> Dictionary:
 			var colon := line.find(":")
 			# "Name: text" if the bit before the colon looks like a name.
 			if colon > 0 and colon < 32 and not line.substr(0, colon).contains(" ."):
-				steps.append({"type": "say", "who": line.substr(0, colon).strip_edges(), "text": line.substr(colon + 1).strip_edges()})
+				var who := line.substr(0, colon).strip_edges()
+				steps.append({"type": "say", "who": who.trim_suffix(RADIO).strip_edges(), "text": line.substr(colon + 1).strip_edges(), "radio": who.ends_with(RADIO)})
 			else:
 				steps.append({"type": "say", "who": "", "text": line})
 	return {"steps": steps, "labels": labels}

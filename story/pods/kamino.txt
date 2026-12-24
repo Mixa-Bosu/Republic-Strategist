@@ -1,0 +1,42 @@
+# The long-range array is up (v0.164, pods.gd): Chime calls Kamino, and two men
+# are standing there already. Orders after that are on his Kamino page.
+[bg mixoo_command cut]
+[music crew]
+[fade in 0.6]
+[show chime neutral right]
+Chime: She's up, sir! There's a new page on my screen. Listen!
+[sfx radio_static -8]
+Rain on a grey sea, and a very calm voice.
+Kamino (radio): 77th Expeditionary Fleet. You are listed as destroyed.
+[bump chime]
+Chime: We're not, ma'am!
+[wait 0.7]
+Kamino (radio): ...I have corrected the list. How many units do you require?
+[show minks neutral left]
+Minks: Men.
+Kamino (radio): I beg your pardon?
+Minks: How many MEN.
+Kamino (radio): As you prefer, Commander.
+? How many?
+- "How does this work?" -> how
+- "Two, to start with." -> two
+
+[label how]
+Chime: Fifteen supplies a man, sir. An hour later he's got his kit on and he's waiting. Then somebody has to go and get him. Any ship will do. They don't deliver.
+[jump door]
+
+[label two]
+[hide chime]
+[show vale neutral right]
+Vale: Two. I shall find them a shelf.
+[jump door]
+
+[label door]
+Kamino (radio): There are two here already, from the Bastion's last order. They were told to stand by the door until a ship came.
+[wait 0.6]
+Minks: ...How long have they been standing there?
+Kamino (radio): Nobody has told them to sit down.
+[zoom 1.08 5 left]
+Minks: We're on our way.
+[sfx radio_static -10]
+[end]

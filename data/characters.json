@@ -39,5 +39,9 @@
 	"mixa": {"color": "#a9b45c"},
 	"whisk": {"color": "#a9b45c"},
 	"bell50": {"name": "Pte. Bell", "color": "#a9b45c"},
+	"lad1": {"name": "Trooper", "color": "#c9ced6"},
+	"lad2": {"name": "Trooper", "color": "#c9ced6"},
+	"kamino": {"name": "Kamino", "color": "#8fd3e8"},
+	"everybody": {"name": "Everybody", "color": "#e9b824"},
 	"guardsman": {"name": "Coruscant Guard", "color": "#d64545"}
 }

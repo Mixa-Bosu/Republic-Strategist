@@ -143,18 +143,53 @@ const REACTOR_HELLO := {
 	"reply": "\"You're top of the list, Plasma.\""}
 
 
+## Halves and Dumpling in a campaign where the pods go (Pods): they came aboard
+## the Bastion on the day she was lost.
+const POD_HELLO := {
+	"halves": {
+		"say": ["!met halves",
+			"Sir! Private Halves. We came aboard this morning, on the transport from Coruscant. It was nine hours late.",
+			"I've unpacked half my kit. I'll do the rest tomorrow."],
+		"reply": "\"Welcome aboard, Halves.\""},
+	"dumpling": {
+		"say": ["!met dumpling",
+			"Dumpling, sir. I came in with Halves, this morning. I've found the galley already.",
+			"Have you eaten?",
+			"*He's holding out half a ration bar before you can answer."],
+		"reply": "\"...Thank you, Dumpling.\""},
+	# (While Starrs, who has the words for him, is missing.)
+	"stew": {
+		"say": ["*There is a battle droid in your kitchen. It is wearing a checked bib and holding a ladle.",
+			"!met stew",
+			"Roger roger! Meal unit 573W. Private Bell removed my combat programming, sir. I am now armed with stew.",
+			"dumpling|It's 573W on the plate, sir. Read it like letters. S, T, E, W.",
+			"dumpling|I've had it four times today. It's never the same twice.",
+			"It is always the same, Private.",
+			"dumpling|...Is it?"],
+		"reply": "\"...Carry on, Stew.\""},
+}
+
+
 ## Has he still got a hello for you?
 static func pending(id: String) -> bool:
 	return HELLO.has(id) and not Cast.known(id)
 
 
+static func _pod_hello(id: String) -> bool:
+	return POD_HELLO.has(id) and (Pods.missing("starrs") if id == "stew" else Pods.used())
+
+
 ## His hello: the first time, or the second for one who held his name back.
 static func talk(id: String) -> Dictionary:
-	var e: Dictionary = REACTOR_HELLO if id == "plasma" and Cast.posted.has(id) else HELLO[id]
+	var e: Dictionary = REACTOR_HELLO if id == "plasma" and Cast.posted.has(id) else (POD_HELLO[id] if _pod_hello(id) else HELLO[id])
 	if e == REACTOR_HELLO:
 		Game.flags["plasma_reactor"] = true
 	var again: bool = e.has("held") and Game.met.has("~" + id)
 	var say: Array = (e.held if again else e.say).duplicate()
+	if id == "stew" and _pod_hello(id) and Cast.gone("dumpling"):
+		say = say.slice(0, 3)      # (the rest is the two of them)
+	# (Nobody joins in who has fallen.)
+	say = say.filter(func(l): return not String(l).contains("|") or not Cast.gone(String(l).get_slice("|", 0)))
 	var reply: String = e.get("held_reply", e.reply) if again else e.reply
 	if e.has("held") and not again:
 		# Next time he gives you his name.

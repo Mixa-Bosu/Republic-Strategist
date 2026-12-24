@@ -160,7 +160,7 @@ func close() -> void:
 func _set_speaker() -> void:
 	var who := ""
 	for id in ["hunker", "minks"]:
-		if who == "" and not Game.cast_dead(id):
+		if who == "" and not Cast.gone(id):
 			who = id
 	if who == _speaker and _pic_holder.get_child_count() > 0:
 		return

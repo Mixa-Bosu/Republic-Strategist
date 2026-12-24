@@ -54,7 +54,7 @@ const CAST := {
 		"kit": "77_trooper", "paint": "soi",
 		"body": {"hair": "hair3_reference", "face": "fhair_goatee"},
 		"bio": "A transfer from the 212th Attack Battalion: his platoon was disbanded and the Outer Rim needed men. Still the squad's eyes, never far from his macrobinoculars."},
-	"vale": {"tag": "CK", "name": "Private Vale", "rank": "private", "role": "Command hub",
+	"vale": {"tag": "C", "name": "Private Vale", "rank": "private", "role": "Command hub",
 		"col": "9fb4d0", "start_rel": 10,
 		"kit": "77_trooper", "paint": "vale", "body": {},   # his V's (77th, Dec 20)
 		"bio": "By the book, every page of it. Runs the hub consoles and keeps Chime on task."},
@@ -65,7 +65,8 @@ const CAST := {
 		# bolt on his right shoulder, no sun visor (so no comms either).
 		"kit": "77_trooper", "paint": "chime", "body": {"hair": "hair6_reference"},
 		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it. Runs the company's holonet desk: how your worlds feel about you is his job. Best mates with Vale since they came out of Kamino together."},
-	"pike": {"tag": "CK", "name": "Lance Corporal Cider", "rank": "lance", "role": "Medic",
+	# (a [C] since Dec 24: "Lets make cider [C]". He packs the bacta patches: Pods)
+	"pike": {"tag": "C", "name": "Lance Corporal Cider", "rank": "lance", "role": "Medic",
 		"col": "ff7070", "start_rel": 15,
 		# Pike's mark kept (Casper, Dec 20): the gold visor frame, on the
 		# 77th medic's armour.
@@ -223,24 +224,27 @@ static var posted := {}
 ## after the tutorial. Anyone killed in battle is gone from the hub for good.
 const HUB := ["minks", "rook", "hunker", "pike", "vale", "chime", "tessek", "sully", "torque"]
 
-## The tutorial squad aboard Mixoo-1 (besides you).
+## The tutorial squad aboard Mixoo-1 (besides you). Casper, Dec 24: "Soi, Bell,
+## Halves, Dumpling are the only survivors with you" who fight.
 const TUTORIAL := [
 	{"id": "tessek", "num": "CT-5512", "rank": "corporal", "role": "ARF Trooper"},
 	{"id": "vale", "num": "CT-2087", "rank": "private", "role": ""},
 	{"id": "chime", "num": "CT-3341", "rank": "private", "role": "Signaller"},   # Casper (Dec 18): "hes a signaller"
-	{"id": "pike", "num": "CT-8830", "rank": "lance", "role": "Medic"},
-	{"id": "sully", "num": "CT-6604", "rank": "private", "role": ""},
 	{"id": "torque", "num": "CT-7719", "rank": "private", "role": ""},
+	{"id": "halves", "num": "CT-4417", "rank": "private", "role": ""},
+	{"id": "dumpling", "num": "CT-6250", "rank": "private", "role": ""},
 ]
 const HUB_ONLY := ["vale", "chime"]   # leave the army after the tutorial
 ## A detachment takes four (TeamSize): these two wait aboard while the others
 ## take the outpost. (Chime has to go: the storeroom's lock is his lesson. Vale
-## and he leave after it, and Marker steps in: Prologue.outpost_won.)
-const ABOARD := ["vale", "sully"]
+## and he leave after it, and Dumpling steps in: Prologue.outpost_won.)
+const ABOARD := ["vale", "dumpling"]
 
-## The second team, the [CK]s of the bunk room: ready for missions once Anaxes
-## is free (Prologue.second_team). Looker leads it. Their numbers are ours, and
-## so is Looker's class: he rode speeder bikes before he was an officer.
+## The second team, the [CK]s of the bunk room. They were in the other escape
+## pods (Pods, Dec 24) and join you when another regiment has found them; in a
+## campaign from before that they're ready once Anaxes is free
+## (Prologue.second_team). Their numbers are ours, and so is Looker's class: he
+## rode speeder bikes before he was an officer.
 const LOOKERS_TEAM := [
 	{"id": "looker", "num": "CT-3058", "rank": "lieutenant", "role": "", "cls": "barc"},
 	{"id": "starrs", "num": "CT-5051", "rank": "corporal", "role": "Signaller"},
@@ -311,7 +315,9 @@ const REMEMBERED := {
 ## "emberwake" (boarding her). He takes one of the
 ## places on the field and fights under your orders, but no XP, no record,
 ## and if he goes down he is only knocked out. Once Uro is on your roster you
-## bring him yourself.
+## bring him yourself. While he is missing (Pods) Lt. Rook goes on those in
+## COVERS for him.
+const COVERS := ["relief", "beside_38", "emberwake"]
 const ALONG := {"uro": ["relief", "beside_38", "beside_50", "emberwake"], "rook": ["beside_100"]}
 const ALONG_PERKS := {"uro": ["inf_drilled", "inf_fire_move", "inf_suppress", "inf_hold"],   # (a captain has all four steps, and so has a lieutenant)
 	"rook": ["arc_lead", "arc_ready", "arc_run", "arc_untouch"]}
@@ -324,9 +330,15 @@ const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75,
 static func along(mission: String) -> Array:
 	var out := []
 	for id in ALONG:
-		if mission in ALONG[id] and tag(id) == "C":
+		var on: Array = ALONG[id] + (COVERS if id == "rook" and Pods.missing("uro") else [])
+		if mission in on and tag(id) == "C" and not Pods.missing(id):
 			out.append(guest(id))
 	return out
+
+
+## Not here any more: he has fallen, or nobody knows where he is (Pods).
+static func gone(id: String) -> bool:
+	return Game.cast_dead(id) or Pods.missing(id)
 
 
 ## His name without the rank, as it stands on a roster ("Lance Corporal
@@ -359,9 +371,9 @@ static func tag(id: String) -> String:
 
 
 ## Has he still got a handbook to give you, a regiment to bring you to, or
-## something to do in the story of the chip?
+## something to do in the story (the chip's, or the chapter after it)?
 static func has_part(id: String) -> bool:
-	return Handbooks.from(id) != "" or Beside.needs(id) or ChipStory.needs(id)
+	return Handbooks.from(id) != "" or Beside.needs(id) or ChipStory.needs(id) or Pods.needs(id)
 
 
 ## Is he a [C]? Nothing in the game may kill one.

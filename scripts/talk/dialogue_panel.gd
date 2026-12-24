@@ -138,18 +138,20 @@ func open(char_id: String, where := "") -> void:
 	_speaking = ""
 	# A story talk comes first; he tells you who he is as he starts it
 	# (v0.53: otherwise your first talk with anyone is his hello).
-	var story_due := Prologue.urgent(char_id) or ChipStory.urgent(char_id) or SideStories.urgent(char_id) or Kamino.urgent(char_id)
+	var story_due := Prologue.urgent(char_id) or Pods.urgent(char_id) or ChipStory.urgent(char_id) or SideStories.urgent(char_id) or Kamino.urgent(char_id)
 	if story_due and not Cast.known(char_id):
 		Cast.meet([char_id])
 	_set_speaker(char_id)
 	var plot: Dictionary = Game.next_plot(char_id)
-	if Game.cast_dead(char_id):
+	if Cast.gone(char_id):
 		return
 	var idle := false   # an ordinary talk: room to ask him about his handbook
 	if Greetings.pending(char_id) and not story_due:
 		_talk = Handbooks.weave(Greetings.talk(char_id), char_id)    # your first word with him (v0.53)
 	elif Prologue.urgent(char_id):
 		_talk = Prologue.talk(char_id)     # the first mission on Anaxes
+	elif Pods.urgent(char_id):
+		_talk = Pods.talk(char_id)         # Vale's duty roster (v0.164)
 	elif ChipStory.urgent(char_id):
 		_talk = ChipStory.talk(char_id)    # the chip story after Anaxes (v0.51)
 	elif SideStories.urgent(char_id):
@@ -297,7 +299,7 @@ func _small_talk() -> Dictionary:
 		chat = Talks.REACTOR_CHAT
 		asks = Talks.REACTOR_ASK
 	elif _id == "stew":
-		chat = Talks.STEW_CHAT.filter(func(c): return _all_there(c))
+		chat = SoFar.open(Talks.STEW_CHAT).filter(func(c): return _all_there(c))
 		asks = Talks.STEW_ASK.map(_near_only)
 	var opts := []
 	var i := 0
@@ -538,6 +540,8 @@ func _choose(i: int) -> void:
 			Prologue.act(what)
 		elif what.begins_with("chip_"):
 			ChipStory.act(what)
+		elif what.begins_with("pod_"):
+			Pods.act(what)
 		elif what.begins_with("side_"):
 			SideStories.act(what)
 		elif what.begins_with("kam_"):

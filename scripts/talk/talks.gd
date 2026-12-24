@@ -217,7 +217,7 @@ const PLOT := {
 		}},
 		# (Casper heard this one at the start of a campaign, before there was
 		# an outpost, and from a man in the medbay cleaning his rifle)
-		{"id": "sully_2", "title": "Good call", "turn": 0, "rel": 0, "after": "outpost", "nodes": {
+		{"id": "sully_2", "title": "Good call", "turn": 0, "rel": 0, "after": "outpost", "pods": false, "nodes": {
 			"start": {"say": ["Sir. Been meaning to say something.", "Good call at the outpost. For someone a month out of a cell.",
 				"I had the ramp and the comm, see. That's my spot. You notice things from there.",
 				"Most days the lads go quiet when it gets loud. Waiting for whoever's going to tell them what to do.",
@@ -225,6 +225,19 @@ const PLOT := {
 				"opts": [["\"You had the ship covered.\"", "back", 4], ["\"I was making it up as I went.\"", "up", 3]]},
 			"back": {"say": ["Somebody has to, sir.", "It was mostly looking at a ramp. Nobody touched it."], "opts": [["\"Thank you, Marker.\"", "", 2]]},
 			"up": {"say": ["...Don't tell Finch that. He sleeps better thinking there's a plan.", "I do too. I'll forget you said it."], "opts": [["\"Said what?\"", "", 3]]},
+		}},
+		# (With the pods he was never at the outpost. What he said behind the
+		# bulkhead: story/chip/sabotage.txt, story/pods/night.txt)
+		{"id": "sully_glass", "title": "Through the glass", "turn": 0, "rel": 0, "after": "back:sully", "pods": true, "nodes": {
+			"start": {"say": ["Sir. Been meaning to ask somebody.", "On the Bastion, when that door came down. I said something to Cider, through the glass. It's thick, that glass.",
+				"*He looks at his boots.", "Did he get it?"],
+				"opts": [["\"You asked him if he'd eaten.\"", "eaten", 4], ["\"He got it, Marker.\"", "got", 3]]},
+			"eaten": {"say": ["...That's it, sir. The ship was coming apart, and he'd skipped breakfast. It's all I could think of.", "Did he? Eat?"],
+				"opts": [["\"Dumpling saw to it.\"", "tray", 3]]},
+			"tray": {"say": ["Good lad, that one.", "He says there was a tray out for me every day. Cider's never mentioned it.", "I've had three since I got back, sir. I'm catching up."],
+				"opts": [["\"Go and have a fourth.\"", "", 2]]},
+			"got": {"say": ["Good. He won't say so. He just put a tray in front of me and went off to count something.", "It was still warm, sir."],
+				"opts": [["\"Then eat up.\"", "", 2]]},
 		}},
 	],
 	"torque": [
@@ -236,6 +249,13 @@ const PLOT := {
 		}},
 	],
 }
+
+
+## His chapters in this campaign. ("pods": one that only happens with, or
+## without, the escape pods.)
+static func plot(id: String) -> Array:
+	return PLOT.get(id, []).filter(func(c): return bool(c.get("pods", Pods.used())) == Pods.used())
+
 
 ## Minks checks in on you every so often (Casper: "checks in on you to see if you're doing okay").
 const CHECKIN := {"every": 6.0 * 3600.0, "nodes": {
@@ -384,7 +404,12 @@ const ASK := {
 			"I'm trying to be better about it. I've nearly..."]],
 		["\"You weren't on the Bastion.\"", ["No, sir. Me and Dumpling were on Coruscant, waiting on a transport. It was late.",
 			"We sat on our kit bags for nine hours, moaning about it. We'd have been aboard her that night.",
-			"Dumpling worked it out first. He stopped eating. I'd never seen him do that.", "So we got the next thing going your way, sir. It seemed like the least we could do."], "shuttle"]],
+			"Dumpling worked it out first. He stopped eating. I'd never seen him do that.", "So we got the next thing going your way, sir. It seemed like the least we could do."], "shuttle !pods"],
+		["\"How long were you on the Bastion?\"", ["Six hours, sir. It should've been fifteen. Our transport was nine hours late.",
+			"I'd unpacked half my kit. I keep thinking about the other half. There was a really good sock in it.",
+			"Dumpling did the sums, that first night. If we'd been on time, they'd have put us in with Captain Uro's lot. Right at the back.",
+			"He stopped eating. I'd never seen him do that.", "Then he looked at Cider's tray, and he got up."], "missing:uro"],
+		["\"What was that you were writing?\"", ["Nothing, sir. A letter. It's nearly...", "...I've got a good start. And I know how it ends.", "It's the bit in between."], "pods"]],
 	"dumpling": [["\"What's the best thing you've ever eaten?\"", ["Coruscant, sir. Lower levels. There's a man with a cart.",
 			"He does a dumpling. It's about this big. You bite it, and there's soup in it. IN it. The soup's on the inside.",
 			"I asked him how he gets it in there. He said nobody had ever asked him nicely before. He showed me.",
@@ -393,7 +418,8 @@ const ASK := {
 
 ## Is this ASK topic on offer right now?
 static func ask_open(q: Array) -> bool:
-	return q.size() < 3 or SoFar.has(String(q[2]))
+	var after := String(q[2]) if q.size() > 2 else ""
+	return SoFar.has(after) and (SoFar.about_missing(after) or SoFar.fits([q[0]] + q[1]))
 
 
 ## What they say while wounded (Casper: "they will tell you how it hurts").
@@ -495,6 +521,12 @@ const STEW_CHAT := [
 	["starrs|Sir, he burned water. WATER.", "The water has been disciplined."],
 	["Good news, sir. Nobody has been sick today.", "starrs|It's early.", "It is early, sir."],
 	["starrs|Bucket of bolts. Rust bucket. Bolt bucket.", "The Corporal is saying grace, sir."],
+	# (While Starrs is missing. Stew came aboard after the Bastion, so he only
+	# knows him from what the others say.)
+	{"after": "missing:starrs", "say": ["There is an empty chair at that table, sir.", "I am told it insults the cook. I have given it the big bowl."]},
+	{"after": "missing:starrs", "say": ["Everybody tells me the stew is good, sir.", "Private Bell says there is a Corporal Starrs who will be honest with me. I am looking forward to it."]},
+	{"after": "missing:starrs", "say": ["Nobody has been sick today, sir. Nobody has complained either.", "I was told there would be complaints."]},
+	{"after": "pods", "say": ["Private Dumpling came back for more, sir.", "I asked him what was wrong. He said nothing was wrong. I have written it down. It is my first one."]},
 ]
 const STEW_ASK := [
 	["\"What's on the menu?\"", ["Ration stew, sir. Tomorrow we have ration stew.", "It is tomorrow's stew. I have already made it.", "starrs|It's the same pot, sir. It's been the same pot since the day he got here."]],

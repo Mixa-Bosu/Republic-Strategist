@@ -235,7 +235,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		var sum := 0.0
 		var n := 0
 		for u in units:
-			if u.side == Game.REPUBLIC:
+			if u.side == Game.REPUBLIC and not u.get("holding", false):
 				sum += (u.cell.y - (rows - 1) / 2.0) * CELL
 				n += 1
 		if n > 0:
@@ -3385,7 +3385,7 @@ func _fly_in(units: Array) -> void:
 	var centre := Vector3.ZERO
 	var n := 0
 	for u in units:
-		if u.side == Game.REPUBLIC:
+		if u.side == Game.REPUBLIC and not u.get("holding", false):
 			centre += cell_pos(u.cell)
 			n += 1
 	if n == 0:

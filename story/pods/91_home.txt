@@ -1,0 +1,41 @@
+# Both guns are gone, and Looker and Crowe come home (v0.164, pods.gd).
+# Commander Talon's channel opens from here on (Contacts), and the 91st's
+# manual opens ARF and BARC.
+[bg mixoo_command cut]
+[music won]
+[sfx radio_static -6]
+[fade out 0.4]
+[holocall mellow merrick crash]
+[fade in 0.8]
+[wait 0.6]
+Merrick: General. Sergeant Merrick, 91st. That was a very good bang. Both of them.
+Crash: I felt it in my teeth.
+Merrick: Your two are on their way up to you. The officer's asked for a cloth.
+Merrick: There's a crate with them. Our riding manual. Speeders and walkers. Read it before you sit on anything.
+Mellow: And Commander Talon's giving you his channel. If he says three words to you, he likes you.
+[holocall off]
+[music stop 2.5]
+[fade out 0.9]
+[bg mixoo_bunks cut]
+[music crew 4]
+[fade in 1.2]
+[show crowe neutral right]
+The bunk room. Crowe reaches up and takes his boots down off the pipe. He feels inside one of them.
+Crowe: See? Bone dry. I TOLD you it works.
+[show uro neutral left]
+Uro: Put them on, Crowe.
+Crowe: Yes, sir. ...In a minute, sir.
+[hide crowe]
+[hide uro]
+In the locker room, somebody shouts.
+[bump looker]
+Looker: Who's put a NUMBER on it?
+[show minks neutral left]
+[zoom 1.06 8 left]
+Minks rubs out two more. There's one name left in pencil.
+[show finch neutral right]
+Finch: He'll be all right, won't he? Starrs? He's the luckiest man I know.
+[wait 0.5]
+Minks: Then he won't mind waiting a bit longer for us.
+[fade out 1.4]
+[end]

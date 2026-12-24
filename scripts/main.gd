@@ -507,6 +507,18 @@ func resume_opening() -> void:
 			start_tutorial()
 
 
+## The first night on Anaxes (v0.164): Minks's book of names, and seven of them
+## in pencil. Then the hub opens.
+func _play_night() -> void:
+	if not Pods.night_due():
+		_enter_room(true)
+		return
+	_play_story(Pods.story_path("night"), func():
+		Pods.after_story("night")
+		Game.queue_save()
+		_enter_room(true))
+
+
 ## High Command has spoken: the hub opens aboard the Bastion, and you get set
 ## up with the crew until you tell Minks to begin.
 func _after_opening() -> void:
@@ -523,6 +535,7 @@ func _play_sabotage() -> void:
 	Prologue.state().due = ""
 	_play_story(SABOTAGE, func():
 		Prologue.state().step = "outpost"
+		Pods.lose()      # (Capt. Uro, Marker, Plasma, Finch, Looker, Crowe and Starrs)
 		Game.queue_save()
 		_aboard_for_outpost())
 
@@ -1306,7 +1319,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		battle.relief = {}
 		var more := []
 		if job.is_empty():
-			Beside.over(reg, winner == Game.REPUBLIC)
+			Beside.over(reg, winner == Game.REPUBLIC, battle.pod_unhurt())
 			battle.report.title = "Relieved: %s" % Regiments.title(reg) if winner == Game.REPUBLIC else "Relief force back aboard"
 		else:
 			# What their commander asked for (Contacts): what he makes of it.
@@ -1348,7 +1361,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 			_play_story(OUTPOST_END, func():
 				Prologue.outpost_won()
 				Game.queue_save()
-				_enter_room(true))
+				_play_night())
 		elif winner == Game.REPUBLIC:
 			_play_story(TUTORIAL_END, _travel)   # saves from before v0.40
 		else:
@@ -1881,7 +1894,11 @@ func _prologue_poll() -> void:
 		return
 	if not Prologue.active():
 		_chip_poll()
+		_pods_poll()
 		_side_poll()
+		return
+	if Pods.night_due():
+		_play_night()      # (the game was closed in the middle of it)
 		return
 	if Prologue.step() in Prologue.MOVES:
 		Prologue.tick()
@@ -1941,6 +1958,23 @@ func _chip_poll() -> void:
 			_enter_room(false), ChipStory.stand_in(what))
 
 
+## The scenes in which the crew grows again (v0.164): Vale's duty roster, the
+## call to Kamino, the two men in plain white. Same rules.
+func _pods_poll() -> void:
+	if Game.phase != "campaign" or Game.game_over != "" or vn.visible:
+		return
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
+		return
+	var what := Pods.take_due()
+	var path := Pods.story_path(what)
+	if path == "":
+		return
+	_play_story(path, func():
+		Pods.after_story(what)
+		Game.queue_save()
+		_enter_room(false), Pods.stand_in())
+
+
 ## The side stories' scenes (Hunker's, Soi's and the calls for help), same rules.
 func _side_poll() -> void:
 	if Game.phase != "campaign" or Game.game_over != "" or vn.visible:
@@ -1996,7 +2030,7 @@ func _start_relief(army_id: int, from := -1, squad_name := "") -> void:
 	if not job.is_empty() and Contacts.problem(a) != "":
 		room.toast(Contacts.problem(a))
 		return
-	var f: Dictionary = Beside.FIGHTS[reg] if job.is_empty() else job
+	var f: Dictionary = Beside.row(reg) if job.is_empty() else job
 	var mine: Array = battle.relief_pool(reg, party.army, party.squad, job).filter(func(p): return int(p.army) != -3 or Cast.safe(p.t))   # (theirs are down there already)
 	var sky := FieldAir.force
 	if f.get("storm", false):

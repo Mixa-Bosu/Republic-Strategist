@@ -70,7 +70,7 @@ static func _live(what: String) -> bool:
 static func relief_row(a: Dictionary) -> Dictionary:
 	var reg := Beside.here(a)
 	if reg != "":
-		return Beside.FIGHTS[reg]
+		return Beside.row(reg)
 	reg = Contacts.here(a)
 	return Contacts.row(reg) if reg != "" else {}
 

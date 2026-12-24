@@ -74,11 +74,12 @@ const SPACE_TARGET := 300.0   # what the battle map's clock counts down from
 ## Your ships can't drop below this share of their hull in the space
 ## tutorial (above the 15% where a captain pulls out of the line).
 const SPACE_FLOOR := 0.35
-## The two troopers who join your team off the supply shuttle (v0.50):
-## Casper's recast, Pte Halves (was Vulpes) and Pte Dumpling (was Husk), two
-## of the 77th who weren't aboard the Bastion, in their own 77th paint (the
-## cast id gives them their looks; the bunk room shows them by number). Both
-## are regular troopers (Casper, v0.40.1: "hes just a regular trooper").
+## The two troopers who join your team off the supply shuttle (v0.50) in a
+## campaign from before v0.164: Casper's recast, Pte Halves (was Vulpes) and
+## Pte Dumpling (was Husk), in their own 77th paint (the cast id gives them
+## their looks; the bunk room shows them by number). Both are regular troopers
+## (Casper, v0.40.1: "hes just a regular trooper"). Since then they get out of
+## the Bastion with you (Pods), and the shuttle brings no men.
 const NEWCOMERS := [
 	{"name": "Halves", "num": "CT-4417", "rank": "private", "role": "", "cast": "halves"},
 	{"name": "Dumpling", "num": "CT-6250", "rank": "private", "role": "", "cast": "dumpling"},
@@ -103,6 +104,7 @@ static func setup() -> void:
 	# The comms scene tells the two campaigns apart ([jump_if tracker yes ...]).
 	Game.flags.tracker = "yes" if Game.json_led else "no"
 	Game.flags.walk = 0          # Minks shows you how to walk and use things (WalkLesson)
+	Pods.setup()
 
 
 ## The outpost is taken: the Mixoo-1 sets down in the canyon, Anaxes is
@@ -121,7 +123,7 @@ static func outpost_won() -> void:
 	for sq in mixoo.squads:
 		sq.troopers = sq.troopers.filter(func(t): return not String(t.get("cast", "")) in Cast.HUB_ONLY)
 	Game.tidy_teams()      # (you may have put the two of them in a detachment of their own)
-	# Marker takes Chime's place (or whoever waited aboard, where there's room).
+	# Dumpling takes Chime's place (or whoever waited aboard, where there's room).
 	var wait: Dictionary = Game.reserves_of(mixoo)
 	var men: Array = wait.troopers
 	wait.troopers = []
@@ -153,7 +155,7 @@ static func arrivals() -> void:
 		var det: Dictionary = Game._starting_detachment()
 		if not det.is_empty():
 			ven.squads = [det]
-	elif not mixoo.is_empty():
+	elif not mixoo.is_empty() and not Pods.used():
 		var men := NEWCOMERS.map(func(n): return n.duplicate())
 		var teams: Array = mixoo.squads.filter(func(s): return not s.get("spare", false))
 		if teams.is_empty():
@@ -166,7 +168,7 @@ static func arrivals() -> void:
 	Game.credits[Game.REPUBLIC] += RESUPPLY_CREDITS
 	state().step = "skies"
 	repaint()
-	Game._log("Supply shuttle arrived: 2 troopers, +%d supplies, +%d credits. Venator Steadfast: waiting at the edge of the system." % [RESUPPLY_SUPPLIES, RESUPPLY_CREDITS])
+	Game._log("Supply shuttle arrived: %s+%d supplies, +%d credits. Venator Steadfast: waiting at the edge of the system." % ["fuel, " if Pods.used() else "2 troopers, ", RESUPPLY_SUPPLIES, RESUPPLY_CREDITS])
 	Game.changed.emit()
 
 
@@ -210,8 +212,9 @@ static func sync_roster() -> void:
 		# who wait aboard now go to the reserves.)
 		for sq in a.squads.duplicate() if Game.phase == "tutorial" else []:
 			if TeamSize.over(sq) > 0:
-				var stay: Array = sq.troopers.filter(func(t): return String(t.get("cast", "")) in Cast.ABOARD)
-				sq.troopers = sq.troopers.filter(func(t): return not String(t.get("cast", "")) in Cast.ABOARD)
+				var out_of_it := ["vale", "sully"]
+				var stay: Array = sq.troopers.filter(func(t): return String(t.get("cast", "")) in out_of_it)
+				sq.troopers = sq.troopers.filter(func(t): return not String(t.get("cast", "")) in out_of_it)
 				Game.reserves_of(a).troopers.append_array(stay)
 		a.squads = a.squads.filter(func(sq): return not sq.troopers.is_empty())
 
@@ -219,9 +222,10 @@ static func sync_roster() -> void:
 ## Lt Looker's team reports for duty (Casper, Dec 22: Crowe, Plasma, Starrs,
 ## Finch and Looker are [CK]): from here on they're troopers like Soi and
 ## Cider, aboard the Mixoo-1, or the first ship with room for them. Once per
-## campaign: whoever falls stays fallen.
+## campaign: whoever falls stays fallen. (Only a campaign from before v0.164:
+## since then they were in the escape pods, and Pods.bring_home does it.)
 static func second_team() -> void:
-	if Game.flags.has("lookers_team") or Game.phase != "campaign" or active():
+	if Pods.used() or Game.flags.has("lookers_team") or Game.phase != "campaign" or active():
 		return
 	var men := []
 	for c in Cast.LOOKERS_TEAM:
@@ -469,6 +473,7 @@ static func begin_war() -> void:
 	Game.prologue = {}
 	second_team()
 	ChipStory.start()   # Cider's full scan comes next (v0.51)
+	Pods.start()        # ...and Vale's duty roster (v0.164)
 	var now := Game._now()
 	Game.next_tick_at = now + Game.TICK_SECONDS
 	Game.next_income_at = now + Game.INCOME_SECONDS
@@ -679,7 +684,7 @@ static func objectives() -> Array:
 		if not bool(s.get("briefed", false)):
 			return [{"text": "Talk to Commander Minks", "done": false, "act": "talk_minks"}]
 		# (Stew the cook only comes aboard with the Mixoo-1.)
-		var ids := Greetings.HELLO.keys().filter(func(id): return Cast.info(String(id)).get("joins", "") == "" and not Cast.STAFF.has(id))
+		var ids := Greetings.HELLO.keys().filter(func(id): return (Pods.used() or Cast.info(String(id)).get("joins", "") == "") and not Cast.STAFF.has(id))
 		var met := ids.filter(func(id): return Cast.known(String(id))).size()
 		return [{"text": "Commander Minks: start the search", "done": false, "act": "talk_minks"},
 			{"text": "Optional: meet the crew (%d/%d)" % [met, ids.size()], "done": met >= ids.size(), "act": ""}]
@@ -724,7 +729,7 @@ static func objectives() -> Array:
 		var left := turns_until(float(s.get("runner_at", 0.0)))
 		out.append({"text": "Supply shuttle: %s" % left, "done": false, "act": "next_turn", "wait": left})
 		return out
-	out.append({"text": "Supply shuttle arrived. Troopers: +2.", "done": true, "act": ""})
+	out.append({"text": "Supply shuttle arrived. %s" % ("Fuel: full." if Pods.used() else "Troopers: +2."), "done": true, "act": ""})
 	out.append({"text": "Cockpit: talk to Sgt. Hunker (retake the orbit)" if st == "skies" else "Retake the orbit (Mixoo-1 and the Steadfast)", "done": st == "board", "act": "talk_hunker" if st == "skies" else ("watch" if st == "space" else "")})
 
 	if st == "board":

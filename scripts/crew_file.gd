@@ -2,7 +2,7 @@ class_name CrewFile
 extends RefCounted
 ## What the crew records show (Casper, Dec 23: "it shows the story progress
 ## for everyone who has a story and a tip if they need"). Everything somebody
-## has to tell, teach or ask of you, from wherever it lives (Talks.PLOT,
+## has to tell, teach or ask of you, from wherever it lives (Talks.plot,
 ## Handbooks, Beside, SideStories, ChipStory, Memories, Kamino), as one list
 ## of entries, and the main story the same way:
 ##   kind    "Chapter 2", "Mission", "Handbook"...
@@ -52,10 +52,13 @@ static func _count(entries: Array) -> Dictionary:
 
 
 ## Where he stands, in a word or two for his card: [words, state], state being
-## "now", "new" (you haven't met), "wait", "done" or "dead".
+## "now", "new" (you haven't met), "wait", "done" or "dead". ("wait" as well
+## for a man who is missing: Pods.)
 static func status(id: String) -> Array:
 	if Game.cast_dead(id):
 		return ["Killed in action", "dead"]
+	if Pods.missing(id):
+		return ["Missing", "wait"]
 	if not Cast.known(id):
 		return ["Not met", "new"]
 	if Game.has_new_talk(id):
@@ -121,11 +124,20 @@ static func list(id: String) -> Array:
 		for e in out:
 			if e.state != "done":
 				e.merge({"title": "???", "state": "locked", "tip": "", "act": ""}, true)
+	elif Pods.missing(id):       # (his story waits until he's found; a book of his can be with you)
+		var first := true
+		for e in out:
+			if e.state == "done" or e.kind == "Handbook" and (e.state == "now" or e.get("short", "") == "Being read"):
+				continue
+			e.merge({"title": "???", "state": "wait" if first else "locked", "tip": GONE if first else "", "act": "", "short": "Missing"}, true)
+			first = false
 	return out
 
 
+const GONE := "Missing since the Bastion"
+
 static func _all(id: String) -> Array:
-	var out := _chapters(id)
+	var out := _pod(id) + _chapters(id)
 	match id:
 		"pike":
 			out += _cider()
@@ -134,7 +146,7 @@ static func _all(id: String) -> Array:
 		"chime":
 			if Kamino.used():
 				out.append(_array())
-		"uro":
+		"uro" when not Pods.used():
 			out += _uro()
 	out += _missions(id)
 	out += _book(id)
@@ -144,7 +156,7 @@ static func _all(id: String) -> Array:
 ## The one thing to say about him that isn't in his list: you haven't met,
 ## or he has something new to talk about. {} = nothing.
 static func headline(id: String) -> Dictionary:
-	if Game.cast_dead(id):
+	if Cast.gone(id):
 		return {}
 	if not Cast.known(id):
 		return {"kind": "First talk", "title": "Say hello", "state": "open", "tip": "Not met yet", "act": "talk_" + id}
@@ -161,13 +173,13 @@ static func _entry(kind: String, title: String, state: String, tip := "", act :=
 	return e
 
 
-## His own story (Talks.PLOT), chapter by chapter.
+## His own story (Talks.plot), chapter by chapter.
 static func _chapters(id: String) -> Array:
 	var out := []
 	var ready: Dictionary = Game.next_plot(id)
 	var next := true
 	var n := 0
-	for c in Talks.PLOT.get(id, []):
+	for c in Talks.plot(id):
 		n += 1
 		var kind := "Chapter %d" % n
 		if Game.story.get("done", {}).has(c.id):
@@ -240,11 +252,18 @@ static func _shown(e: Dictionary, title: String) -> Dictionary:
 	return e
 
 
+## The man who led an escape pod (Pods): bringing him home is his first entry.
+static func _pod(id: String) -> Array:
+	if not Pods.used() or not Pods.PODS.has(id):
+		return []
+	return [_entry("Mission", "Bring home %s" % {"uro": "Uro's team", "looker": "Looker and Crowe", "starrs": "Starrs"}[id], "done" if Pods.is_home(id) else "locked")]
+
+
 ## The calls for help he brings you (Beside.FIGHTS).
 static func _missions(id: String) -> Array:
 	var out := []
 	for reg in Beside.FIGHTS:
-		var f: Dictionary = Beside.FIGHTS[reg]
+		var f: Dictionary = Beside.row(reg)
 		if String(f.who) != id:
 			continue
 		match Beside.step(reg):
@@ -256,13 +275,23 @@ static func _missions(id: String) -> Array:
 			"call":
 				out.append(_shown(_entry("Mission", f.title, "wait", "Call incoming", "", "Call incoming"), f.title))
 			"relief":
-				out.append(_entry("Mission", f.title, "now", "Fly a detachment to %s. Order: Relieve" % Beside.world_name(reg), "world_" + String(f.world)))
+				out.append(_entry("Mission", f.title, "now", "Fly a detachment to %s. Order: Relieve" % Beside.world_name(reg), Beside.way(reg)))
 			_:
-				var why := _hunt_waits(int(f.after))
+				var why := _hunt_waits(int(f.after)) if not f.has("pod") else _pod_waits(reg)
 				if why == "" and not (reg in Beside.OWN or Beside.introduced()):
 					why = "Needs: introductions from %s" % Cast.short_of("uro")
 				out.append(_entry("Mission", f.title, "wait", why if why != "" else "Opens soon. One call at a time", "", "Mission later"))
 	return out
+
+
+## The same for the men in the escape pods (Beside._time).
+static func _pod_waits(reg: String) -> String:
+	if ChipStory.step() != "lead":
+		return "Opens in the main story, chapter 7"
+	if reg != "50" and Beside.step("50") != "done":
+		return "Opens after: another call"
+	var left := int(ChipStory.state().get("lead_turn", Game.turn)) + Beside.POD_AFTER if reg == "50" else int(Beside.state("50").get("home_turn", Game.turn)) + Beside.POD_GAP
+	return "Opens in %s" % _turns(left - Game.turn) if left > Game.turn else ""
 
 
 ## What the side stories wait for: the hunt for the logo, then this many turns
@@ -309,7 +338,7 @@ static func _ember() -> Dictionary:
 			if SideStories.ember().get("adrift", false):
 				return _entry("Mission", title, "now", "Board the ship over %s. Capture the captain" % where, "prizes")
 			return _entry("Mission", title, "now", "Disable the ship over %s, then board" % where, "ember_world")
-	var why := _hunt_waits(0 if Kamino.used() else SideStories.EMBER_TRACKER_TURNS)
+	var why := _hunt_waits(0 if Kamino.used() and not Pods.used() else SideStories.EMBER_TRACKER_TURNS)
 	if why == "":
 		why = "Needs: long-range array (%s)" % Cast.short_of("chime") if Kamino.used() and not Kamino.online() else "Opens next turn"
 	return _entry("Mission", title, "wait", why, "", "Mission later")
@@ -325,6 +354,10 @@ static func _array() -> Dictionary:
 			return _shown(_entry("Project", title, "wait", "Being built: %s left" % Game.duration_text(maxf(60.0, float(Kamino.state().ready_at) - Game._now())), "", "Being built"), title)
 		"offered":
 			return _entry("Project", title, "now", "Ready to talk. Cost: %d credits, %d supplies" % [Kamino.ARRAY_CREDITS, Kamino.ARRAY_SUPPLIES], "talk_chime")
+	if Pods.used():
+		if Pods.kam() == "ask":
+			return _entry("Project", title, "now", "Talk to %s (duty roster)" % Cast.short_of("vale"), "talk_vale")
+		return _shown(_entry("Project", title, "wait", "Opens after: the defence of Anaxes", "", "After Anaxes"), title)
 	return _shown(_entry("Project", title, "wait", "Hold %d worlds. Now: %d" % [Kamino.OFFER_WORLDS, Kamino._worlds_held()] if Game.phase == "campaign" and not Prologue.active() else "Opens after: the defence of Anaxes",
 		"", "Hold %d worlds" % Kamino.OFFER_WORLDS), title)
 

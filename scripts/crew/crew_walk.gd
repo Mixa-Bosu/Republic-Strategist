@@ -550,7 +550,7 @@ func _find_men() -> void:
 
 ## Alive, and not off the ship on an errand.
 func _aboard(id: String) -> bool:
-	return not Game.cast_dead(id) and not Envoy.away(id)
+	return not Cast.gone(id) and not Envoy.away(id)
 
 
 func _learn_post(m: Man) -> void:

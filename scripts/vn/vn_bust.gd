@@ -33,6 +33,10 @@ const PLACES := {
 	"bastion_hangar": [Color(0.86, 0.93, 1.0), 1.1, Color(0.45, 0.68, 1.0), 2.8, Color(0.46, 0.56, 0.76), 0.72],
 	"bastion_corridor": [Color(1.0, 0.74, 0.62), 0.9, Color(1.0, 0.2, 0.1), 4.0, Color(0.64, 0.38, 0.36), 0.7],
 	"mixoo_command": [Color(0.78, 0.89, 1.0), 0.95, Color(0.3, 0.62, 1.0), 3.0, Color(0.38, 0.5, 0.74), 0.7],
+	"bastion_bulkhead": [Color(1.0, 0.78, 0.66), 0.9, Color(1.0, 0.26, 0.12), 3.8, Color(0.6, 0.4, 0.38), 0.7],
+	"bastion_bulkhead_bag": [Color(1.0, 0.78, 0.66), 0.9, Color(1.0, 0.26, 0.12), 3.8, Color(0.6, 0.4, 0.38), 0.7],
+	"mixoo_bunks": [Color(1.0, 0.93, 0.84), 0.95, Color(1.0, 0.72, 0.42), 2.4, Color(0.44, 0.46, 0.56), 0.7],
+	"mixoo_hangar": [Color(0.88, 0.94, 1.0), 1.1, Color(0.5, 0.72, 1.0), 2.6, Color(0.46, 0.54, 0.7), 0.75],
 	"mixoo_medbay": [Color(0.95, 1.0, 1.0), 1.15, Color(0.6, 0.9, 1.0), 2.2, Color(0.54, 0.62, 0.7), 0.8],
 	"venator_bridge": [Color(0.76, 0.87, 1.0), 0.9, Color(0.4, 0.65, 1.0), 3.0, Color(0.38, 0.48, 0.72), 0.7],
 	"venator_bridge_damaged": [Color(1.0, 0.8, 0.66), 0.75, Color(1.0, 0.42, 0.14), 3.8, Color(0.5, 0.4, 0.46), 0.65],
@@ -56,6 +60,8 @@ static func look_of(id: String) -> String:
 	var cid: String = ALIAS.get(id, id)
 	if not Cast.info(cid).is_empty():
 		return Cast.look_of(cid)
+	if id.begins_with("lad"):
+		return TrooperRig.look_for(Pods.lad(id))     # (the first two from Kamino)
 	# The two who come down with the Steadfast, as the army has them.
 	for n in Prologue.NEWCOMERS:
 		if String(n.name).to_lower() == id:

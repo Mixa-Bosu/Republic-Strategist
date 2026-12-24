@@ -31,6 +31,9 @@ const UTIL := {
 		"desc": "Damage: 5 (edge 3)\nArea: 3x3, hits allies\nRange: 13 tiles\nUses: 2\nNot after moving\nDestroys cover"},
 	"medkit": {"name": "Medkit", "icon": "medkit", "uses": 3, "cost": 1, "target": "near", "range": 1.5, "heal": 3,
 		"desc": "Heal: 3\nRange: self or next tile\nUses: 3\nCost: 1 action"},
+	# (Cider's, one for every man, while you've no medic of your own to send: Pods.packs)
+	"patch": {"name": "Bacta Patch", "short": "Patch", "icon": "medkit", "uses": 1, "cost": 1, "target": "near", "range": 1.5, "heal": 2, "go": "Heal",
+		"desc": "Heal: 2\nRange: self or next tile\nUses: 1\nCost: 1 action\nFrom: L/Cpl. Cider"},
 	"mark": {"name": "Mark Target", "short": "Mark", "icon": "mark", "uses": -1, "cost": 1, "target": "enemy", "range": 14.0,
 		"desc": "Squad vs target: +15 aim, +15 crit\nDuration: 1 turn\nCost: 1 action"},
 	"pistol": {"name": "Sidearm", "icon": "pistol", "uses": -1, "cost": 1, "target": "enemy", "range": 7.0, "dmg": 2,

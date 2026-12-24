@@ -3,6 +3,29 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.164 (Dec 24): Three escape pods, and a smaller crew
+Casper: "less clones would be better so you dont just think "ah well ive got a bunch of clones" when the one dies", "when the venator blew up they went to a different escape pod and we learn later that theyre alive, so we can go rescue their detachment", "Soi, Bell, Halves, Dumpling are the only survivors with you", "Lets make cider [C]", "you are forced to recruit 2 guys from Kamino", "find each of the regiments separately". And: "lets also add some dialogue which mentions some of these guys".
+
+- **Ten get out, seven don't.** When the Bastion is lost a bulkhead comes down between you and Captain Uro. Uro, Marker, Plasma and Finch take one pod, Looker and Crowe another, Starrs one of his own. Nobody sees a pod leave.
+- **Your fighters are Soi, Bell, Halves and Dumpling.** Halves and Dumpling came aboard the Bastion six hours before she was lost, so they aren't on the supply shuttle any more. The four can't be killed until the next chapter has had its use of them.
+- **Cider is [C]:** he can't be killed, and he stays aboard. As long as you have no medic of your own he packs a bacta patch for every man who goes.
+- **The first night on Anaxes** is a scene of its own: Minks's book, with seven names in pencil.
+- **Their beds stay made.** Name plates, Crowe's boots on the warm pipe, the tray Cider brought Marker, half a ration bar on Finch's bunk, a hand of cards nobody turns over, Looker's mirror (it really mirrors), and a bandage on Hunker's coolant pipe. Everything goes when its owner comes home.
+- **25 new chats about the missing men,** and new small talk for the crew. Anything that spoke of them as if they were aboard waits until they are.
+- **The duty roster.** When the war begins Vale shows you what's left of it. Chime puts up the long-range array then (150 credits and 30 supplies, salvage pays what you haven't got), Kamino answers, and **two men are ready at no charge**. They come down the ramp in plain white.
+- **The next chapter has a lock:** two men from Kamino aboard, and one man of yours who is a **pilot**. The checklist says how to get one, and how long he's still learning. (The chapter itself isn't in yet.)
+- **Capt. Uro's team, Utapau.** Eight turns after the lead on the logo Chime hears tapping on the old Bastion channel. You fight beside the 50th Saberjowl Regiment, and Uro's four hold a ledge there: on overwatch, not under your orders. "Optional: Protect Uro's team" is worth 3 more trust with the 50th.
+- **Lt. Looker and Crowe, Saleucami.** Ten turns after that the 91st Headhunters Company find footprints, one pair without boots. The same again, under the two guns.
+- **You can own the world already.** The ship over it then has a **Relieve** button, and so has the goal on the checklist.
+- **Starrs is still missing.** He's for the 83rd's part of the story. His book of beeps comes home in Finch's pocket, so signallers don't wait for him.
+- **They bring home** what they could do before: their classes, handbooks and stories, Uro's perks, and what happened to them out there.
+- Crew records, help, the comlink, the radio and the goals all know who is missing.
+- **Old campaigns keep the crew they have.** One that is still aboard the Bastion gets the new story.
+- Fixed on the way: a man of another regiment who is called Bell too is "Bell (50th)" in a fight.
+- Developer menu: "Missing men home", and the calls can be set off as before.
+- Checked: a new campaign from the Bastion to both teams home, saved and loaded at every step (144 checks), 7 saves made with the old version, a tracker campaign, every line at every step of the story, and rescue fights the computer played (14 of the last 16 won, nobody from the pod hurt in 10).
+- For other code: `Pods` (`scripts/pods.gd`): `used()`, `missing(id)`, `bring_home(pod)`. `SoFar` knows `pods`, `lads`, `missing:<id>` and `back:<id>`. `Beside.row(reg)` is the fight as it is in this campaign, not `Beside.FIGHTS[reg]`. `ChipStory.chapter_problem()` says why the next chapter can't start yet ("" = it can).
+
 ## v0.163 (Dec 24): Soi runs for the gunship in one shot, and the shuttle shuts her hatch
 Casper's notes on the v0.157 clips: "it needs to start over his shoulder instead of flicking there", "his arm is still bending the wrong way", "forearm at the end clips into the butt of his rifle", "initially pointed up and then moving sideways as he extends his arm", "it feels like hes not using any of the animations we had", "as he starts running he puts his gun down", "his blaster seems to be attached to something", "he begins climbing the LAAT and the camera zooms out to the position it needs to be in for the LAAT to leave the hangar", "the wings folding down in flight could be a little louder", "the door of the shuttle in the background folds up, as if he told the pilot to close the door".
 

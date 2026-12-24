@@ -9,6 +9,9 @@ extends RefCounted
 ## than one of them with spaces between ("lost shuttle": both), and "!" before
 ## one for "not yet". New lines about something that happens in the story need
 ## one. ztest/sofar.gd reads out every line at every step.
+##
+## A plain line that names a man who is missing (Pods) waits by itself until he
+## is back. A line ABOUT the missing says so: "missing:finch".
 
 ## The steps of the opening, in order (Prologue).
 const STEPS := ["rescue", "setup", "sabotage", "outpost", "foothold", "runner", "skies", "space", "board", "noticed", "dig_in", "defend", "free"]
@@ -23,7 +26,11 @@ static func has(what: String) -> bool:
 
 static func _is(what: String) -> bool:
 	if what.begins_with("alive:"):
-		return not Game.cast_dead(what.trim_prefix("alive:"))
+		return not Cast.gone(what.trim_prefix("alive:"))
+	if what.begins_with("missing:"):
+		return Pods.missing(what.trim_prefix("missing:"))
+	if what.begins_with("back:"):       # he was missing, and he's back
+		return Pods.used() and Pods.is_home(Pods.pod_of(what.trim_prefix("back:"))) and not Game.cast_dead(what.trim_prefix("back:"))
 	match what:
 		"lost":           # the Bastion's gone, and you're aboard the Mixoo-1
 			return _past("sabotage")
@@ -33,6 +40,10 @@ static func _is(what: String) -> bool:
 			return bool(Game.flags.get("fifth_repaint", false))
 		"space":          # you've fought in space
 			return _past("space")
+		"pods":           # the night the pods went: a campaign with a small crew
+			return Pods.used() and _past("sabotage")
+		"lads":           # two men from Kamino have come aboard
+			return Pods.used() and Kamino.used() and Pods.manned()
 		"free":           # Anaxes is free, the opening's over
 			return not Prologue.active()
 		"venator":        # there's a Venator with you
@@ -58,7 +69,18 @@ static func open(lines: Array) -> Array:
 	var out := []
 	for l in lines:
 		if not l is Dictionary:
-			out.append(l)
-		elif has(l.after):
+			if fits(l):
+				out.append(l)
+		elif has(l.after) and (about_missing(String(l.after)) or fits(l.say)):
 			out.append(l.say)
 	return out
+
+
+## Does it leave the missing men out of it? (a line, or an exchange of them)
+static func fits(say: Variant) -> bool:
+	return not (say if say is Array else [say]).any(func(x): return Pods.names_missing(String(x)))
+
+
+## Is this gate about somebody who is missing? Then it may name him.
+static func about_missing(after: String) -> bool:
+	return after.contains("missing:") or after.contains("back:")

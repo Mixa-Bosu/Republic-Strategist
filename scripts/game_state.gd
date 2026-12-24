@@ -151,6 +151,7 @@ var sides := {}              # Hunker's and Soi's side stories (scripts/side_sto
 ## Whose names you know (v0.53, Casper: everyone is "Trooper" till you've
 ## talked to him). id -> true; "_all" = every name (saves from before).
 var met := {}
+var pods := {}               # the seven in the escape pods, and the two men from Kamino (scripts/pods.gd); {} = a campaign from before that
 var kamino := {}             # clones ordered from Kamino through Chime's array (scripts/kamino.gd)
 var contacts := {"v": 1}     # the other regiments' commanders, what they think of you and the men you lent them (scripts/contacts.gd)
 var officers := {}           # the officers High Command has put up for a post (scripts/officers.gd)
@@ -266,6 +267,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	chip = {}
 	sides = {}
 	met = {}
+	pods = {}
 	kamino = {}
 	officers = {}
 	contacts = {"v": 1}
@@ -2825,7 +2827,7 @@ func add_rel(id: String, n: int) -> void:
 
 ## The next chapter of someone's storyline that is open now, or {}.
 func next_plot(id: String) -> Dictionary:
-	for c in Talks.PLOT.get(id, []):
+	for c in Talks.plot(id):
 		if story.get("done", {}).has(c.id):
 			continue
 		if not SoFar.has(String(c.get("after", ""))):
@@ -2838,7 +2840,7 @@ func next_plot(id: String) -> Dictionary:
 
 ## Something new to talk about? (shows the "!" on their message icon)
 func has_new_talk(id: String) -> bool:
-	if Greetings.pending(id) or Prologue.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id):
+	if Greetings.pending(id) or Prologue.urgent(id) or Pods.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id):
 		return true
 	if Directives.is_officer(id):
 		return Directives.has_news(id)
@@ -2901,7 +2903,7 @@ func save_data() -> Dictionary:
 		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "armour_open": armour_open, "handbooks": handbooks, "pad_craft": pad_craft, "ground_call": ground_call, "finds": finds, "admirals": admirals,
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
 		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino, "chip": chip,
-		"sides": sides,
+		"sides": sides, "pods": pods,
 		"met": met, "officers": officers, "contacts": contacts, "pace": PACE,
 	}
 
@@ -3044,6 +3046,7 @@ func load_data(data) -> bool:
 	chip = data.get("chip", {})
 	sides = data.get("sides", {})
 	met = data.get("met", {"_all": true})
+	pods = data.get("pods", {})
 	kamino = data.get("kamino", {})
 	officers = data.get("officers", {})
 	contacts = data.get("contacts", {})
@@ -3055,6 +3058,7 @@ func load_data(data) -> bool:
 		_carry_pace()
 	Prologue.sync_paint()
 	Prologue.sync_roster()
+	Pods.sync()
 	_sync_prizes()
 	Prologue.second_team()
 	ChipStory.sync()

@@ -249,7 +249,7 @@ static func speakers(c: Dictionary) -> Array:
 
 
 func _here(id: String) -> bool:
-	return body(id) != null and not Game.cast_dead(id) and not Envoy.away(id) and not Game.cast_wounded(id)
+	return body(id) != null and not Cast.gone(id) and not Envoy.away(id) and not Game.cast_wounded(id)
 
 
 ## The same for this chat: a wounded man is up to a word from his bed.
@@ -264,8 +264,8 @@ static func _names_known(c: Dictionary) -> bool:
 		answers.append(y[0])
 		answers.append_array(y[1])
 	for who in Cast.CAST.keys() + Cast.BUNK.keys():
-		if Cast.known(who) and (c.has("when") or not Game.cast_dead(who)):
-			continue   # (and nobody chats about a dead man as if he were next door)
+		if Cast.known(who) and (c.has("when") or not Game.cast_dead(who)) and (not Pods.missing(who) or SoFar.about_missing(String(c.get("after", "")))):
+			continue   # (and nobody chats about a dead man, or a missing one, as if he were next door)
 		var full := String(Cast.info(who).name)
 		var called := full.get_slice(" ", full.get_slice_count(" ") - 1)
 		for l in c.say + c.get("cut", []) + answers:
@@ -638,7 +638,7 @@ func caught(id: String) -> void:
 
 
 func _here_even_hurt(id: String) -> bool:
-	return not Game.cast_dead(id) and not Envoy.away(id)
+	return not Cast.gone(id) and not Envoy.away(id)
 
 
 ## His hello today: by how he is, then by how well he knows you.
@@ -652,8 +652,8 @@ func hello(id: String) -> String:
 		return CrewChats.AT_WORK[m.job.kind].pick_random()
 	var by: Array = CrewChats.GREET[id]
 	var r := Game.rel(id)
-	var lines: Array = by[0 if r < 15 else (1 if r < 50 else 2)]
-	return lines.pick_random()
+	var lines: Array = SoFar.open(by[0 if r < 15 else (1 if r < 50 else 2)])      # (nothing to a man who isn't there)
+	return (lines if not lines.is_empty() else by[0]).pick_random()
 
 
 ## Is there a box over his head (so his tag keeps out of its way)?

@@ -89,6 +89,7 @@ const SPEAKERS := {
 	"class_more_back": ["pike", "minks"],
 	"book_left": ["minks", "rook"],
 	"trained": ["minks", "rook"],   # a man has learned his class, told by whoever taught him (training.gd)
+	"found": ["minks", "chime"],        # men from an escape pod are home (pods.gd)
 	"team_ready": ["looker", "minks"],   # the second team can go on missions (prologue.gd)
 	"uro_ready": ["uro", "minks"],   # and so can the captain (beside.gd)
 	"reg_open": ["chime", "minks"],     # the regiments' commanders (contacts.gd): Chime puts them on
@@ -615,6 +616,12 @@ const KIT_LINES := {
 		"minks": ["We cleared out {name}'s locker, sir. His handbook was in it: \"{book}\". I think he'd want the research table to have it."],
 		"rook": ["{name} left a book in his locker. \"{book}\". Use it, sir. That's what it's for."],
 		"*": ["{name} left a handbook in his locker: \"{book}\"."],
+	},
+	"found": {
+		"minks": ["{men}. Back in the book, sir. I'd left the lines open for them.",
+			"{men}, sir. All fed, all complaining. I've never enjoyed a complaint so much."],
+		"chime": ["{men}, sir! I got to read them their own names off the list. They answered and everything!"],
+		"*": ["{men}: back aboard, sir."],
 	},
 	"team_ready": {
 		"looker": ["Commander. My lot are ready for missions. Starrs, Finch, Plasma, Crowe and me. Do try to bring us back pretty."],

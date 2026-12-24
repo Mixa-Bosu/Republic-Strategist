@@ -1,5 +1,6 @@
 # The Bastion is lost (Casper, Dec 21): a traitor's sabotage, the Admiral goes
-# for the reactor, everyone else runs for the Mixoo-1. Then the visions,
+# for the reactor, everyone else runs for the Mixoo-1. Seven of them end up on
+# the wrong side of a door (v0.164, pods.gd). Then the visions,
 # Cider's first scan and the logo, no fuel, and down to Anaxes. Ends just
 # before the outpost fight. Format: scripts/vn/story.gd.
 [bg bastion_corridor cut]
@@ -28,27 +29,111 @@ Jorgensen: GO!
 [hide minks]
 [music fight 1]
 [fade out 0.4]
-[bg bastion_hangar cut]
+[bg bastion_corridor cut]
 [fade in 0.3]
+[alarm on]
 [fx embers]
 [sfx hull_quake -4]
 [shake 12 0.6]
 You run. Corridors full of smoke, troopers pouring out of every hatch, the hangar a long way off and getting further.
-[show soi neutral right]
-Soi: Mixoo-1's still on the pad! Hunker's got her engines lit! Move, move, move!
+Halves and Dumpling are at your shoulder. Captain Uro is right behind, with Plasma and Finch.
+[meet halves dumpling uro plasma finch bell soi]
+[show halves neutral left]
+[show dumpling neutral right]
+Halves: I've only unpacked half my kit!
+Dumpling: Then you've only got half to lose. Run.
+[hide halves]
+[hide dumpling]
+[sfx radio_static -8]
+[meet looker crowe starrs]
+Looker (radio): Looker here, sir. There used to be stairs on deck four. Crowe and I will find our own way off.
+Crowe (radio): He means a pod, sir. I've picked one. It's got cushions.
+[sfx hull_quake -8]
+[shake 8 0.4]
+Starrs (radio): Signals deck, sir. I've got your hangar doors open, but they only stay open while somebody sits on the switch.
+? What do you tell him?
+- "Get out of there, Corporal!" -> doors_out
+- "Hold them for us." -> doors_hold
+
+[label doors_out]
+[set starrs_doors out]
+Starrs (radio): In a minute, sir. There's a pod right behind my chair. I like those odds.
+[jump bag]
+
+[label doors_hold]
+[set starrs_doors hold]
+Starrs (radio): Holding them, sir. Tell Finch he still owes me sixty.
+[jump bag]
+
+[label bag]
+[meet cider marker]
+[show cider neutral right]
+Cider: My bag. I've left my bag.
+[show marker neutral left]
+Marker: I'll get it. Keep walking.
+[hide marker left]
+He's gone back for it before Cider can answer.
+[hide cider]
+[sfx radio_static -8]
+Soi (radio): Mixoo-1's still on the pad! Hunker's got her engines lit! Move, move, move!
+[meet rook hunker]
 [show rook neutral left]
-Rook: Bulkhead's coming down on the port side. Through here, sir. Now.
+[bump rook]
+Rook: Bulkhead's coming down. Through here, sir. Now.
 [hide rook]
-[hide soi]
 [sfx boom_big -8]
 [sfx hull_quake]
 [flash orange 0.6]
 [shake 20 0.8]
-Not everyone reaches the pad. The ones who do pile in shoulder to shoulder, and Hunker doesn't wait for the ramp to close.
+[fade out 0.25]
+[sfx field_door 2]
+[sfx hit_metal]
+[bg bastion_bulkhead cut]
+[alarm on]
+[fx dust]
+[fade in 0.5]
+[shake 9 0.35]
+You get through. The door comes down half a step behind you. There's a slot of glass in it, about as tall as your hand, and Captain Uro is on the other side.
+? The door is shut.
+- "Cut it open!" -> cut
+- "Uro. Get them to a pod." -> pod
+
+[label cut]
+[set uro_door cut]
+Uro: Don't you dare, sir. There are pods on this side. Go.
+[jump boots]
+
+[label pod]
+[set uro_door pod]
+Uro: Already counting them, sir.
+[jump boots]
+
+[label boots]
+[sfx hull_quake -8]
+[shake 7 0.4]
+Uro: Boots, lads. Pods are aft. Walk, don't run. ...All right. Run.
+[bg bastion_bulkhead_bag 0.5]
+[alarm on]
+[fx dust]
+Marker comes round the corner behind them. He holds the bag up to the glass, so that Cider can see he's got it.
+[show cider neutral right]
+[bump cider]
+Cider: MARKER!
+[wait 0.6]
+Marker says something. You can't hear it through the door.
+[sfx hull_quake]
+[shake 14 0.6]
+[show rook neutral left]
+Rook: Move, Cider. MOVE.
+[hide rook]
+[hide cider]
+[fade out 0.4]
 [cine wreck ship=mixoo wreck=venator]
+[fade in 0.3]
 [alarm off]
 [shake 14 0.6]
-The Mixoo-1 clears the hangar a heartbeat before the Bastion breaks apart behind her.
+The hangar doors stay open until the Mixoo-1 is through them. Then they close.
+The Bastion breaks apart behind her.
 [fade out 1.2]
 [bg mixoo_command cut]
 [music stop]
@@ -62,10 +147,14 @@ Hunker: ...Bastion, Mixoo-1. Anybody. Please.
 [zoom 1.1 10]
 Nothing comes back but static. There is no more Bastion to answer.
 [music lost 5]
+Hunker: Pods. Did anybody see any pods?
+[show soi neutral left]
+Soi: ...No.
+[hide soi]
 [hide hunker]
 [show minks neutral left]
-Minks: We got out the ones we could reach, sir. Dawnbreaker's rescue team, a few of the Bastion's lads. And you.
-Minks: The Admiral, the reactor squad, everyone on the far decks...
+Minks: We got out the ones we could reach, sir. A handful of Dawnbreaker. And you.
+Minks: The Admiral, the reactor squad, Starrs up on his signals deck, everyone behind that door...
 [zoom 1.14 6 left]
 Minks: Somebody on that ship did this. Somebody he trusted.
 ? What do you say?
@@ -160,19 +249,20 @@ Minks: You're the ranking officer, General. Your orders.
 
 [label push]
 [set outpost push]
-Soi: That's what I like to hear, sir! Chime, Bell: on me. Cider, keep up. Vale, Marker: nobody touches this ship.
+Soi: That's what I like to hear, sir! Chime, Bell, Halves: on me. Vale, Dumpling: nobody touches this ship.
 [jump go]
 
 [label quiet]
 [set outpost quiet]
 Minks: Rook will like that. He likes anything that ends with droids not knowing what hit them.
-Soi: Chime, Bell: on me. Cider, keep up. Vale, Marker: nobody touches this ship.
+Soi: Chime, Bell, Halves: on me. Vale, Dumpling: nobody touches this ship.
 [jump go]
 
 [label go]
 [hide soi]
 [show cider neutral right]
 Cider: And you run it from the Mixoo-1's holotable, sir. Medic's orders. Nobody with a mystery chip in his skull goes near a firefight.
+Cider: I'm staying with you, so I've put a bacta patch in everybody's kit. One each. Dumpling, it isn't food.
 Minks: You give the word. We do the rest.
 [show rook neutral center]
 Rook: I'll cut their alarm relay before you start. Don't wait for me.

@@ -268,7 +268,7 @@ static func ready(id: String) -> bool:
 ## The book this man still has to give ("" = none).
 static func from(who: String) -> String:
 	for id in BOOKS:
-		if String(BOOKS[id].get("who", "")) == who and not _s().got.has(id) and not done(id):
+		if String(BOOKS[id].get("who", "")) == who and not _s().got.has(id) and not done(id) and not Pods.missing(who):
 			return id
 	return ""
 
@@ -283,7 +283,7 @@ static func _aboard() -> bool:
 ## hasn't told you his name yet isn't asked.
 static func weave(talk: Dictionary, who: String) -> Dictionary:
 	var id := from(who)
-	if id == "" or not _aboard() or Game.cast_dead(who) or Game.cast_wounded(who):
+	if id == "" or not _aboard() or Cast.gone(who) or Game.cast_wounded(who):
 		return talk
 	var hello: Dictionary = Greetings.HELLO.get(who, {})
 	if hello.has("held") and not Cast.known(who) and not Game.met.has("~" + who):
@@ -305,14 +305,15 @@ static func weave(talk: Dictionary, who: String) -> Dictionary:
 	return out
 
 
-static func take(id: String) -> void:
+## by: who hands it over, if it isn't the man who wrote it (Finch had Starrs's).
+static func take(id: String, by := "") -> void:
 	if not BOOKS.has(id) or _s().got.has(id) or done(id):
 		return
 	_s().got[id] = Game.turn
 	if BOOKS[id].has("gift"):
 		Game._log("New handbook from the %s: \"%s\". Hand in: research table." % [Regiments.title(BOOKS[id].gift), BOOKS[id].title])
 	else:
-		Game._log("New handbook from %s: \"%s\". Hand in: research table." % [Cast.short_of(BOOKS[id].who), BOOKS[id].title])
+		Game._log("New handbook from %s: \"%s\". Hand in: research table." % [Cast.short_of(by if by != "" else String(BOOKS[id].who)), BOOKS[id].title])
 	Game.queue_save()
 	Game.changed.emit()
 
@@ -392,7 +393,7 @@ static func hint(cls: String) -> String:
 
 
 static func _askable(id: String) -> bool:
-	return BOOKS.has(id) and BOOKS[id].has("who") and Cast.known(BOOKS[id].who) and ready(id)
+	return BOOKS.has(id) and BOOKS[id].has("who") and Cast.known(BOOKS[id].who) and ready(id) and not Pods.missing(BOOKS[id].who)
 
 
 ## Where this book or memory is to be had.
@@ -408,6 +409,8 @@ static func _how(id: String) -> String:
 		return "Status: Vale is reading it"
 	if b.has("gift"):
 		return String(b.wait)
+	if Pods.missing(b.who):
+		return "Teacher missing: %s" % Cast.short_of(b.who)
 	if not Cast.known(b.who):
 		return "Teacher aboard: ask the crew"
 	return "Ask %s about %s." % [Cast.short_of(b.who), b.topic] if ready(id) else String(b.wait)

@@ -82,7 +82,7 @@ func in_force(u: Dictionary, id: String) -> bool:
 ## (a guest, another regiment's) only when none of yours is left.
 func _able() -> Array:
 	var up: Array = b.units.filter(func(u): return u.side == Game.REPUBLIC and u.hp > 0 and not u.get("turret", false) and not u.get("thing", false) \
-		and not u.get("vip", false) and not u.t.get("droid", false) and not u.t.get("captive", false))
+		and not u.get("holding", false) and not u.get("vip", false) and not u.t.get("droid", false) and not u.t.get("captive", false))
 	var own: Array = up.filter(func(u): return not u.t.get("ally", false))
 	return own if not own.is_empty() else up
 
@@ -319,7 +319,7 @@ func use(u: Dictionary, id: String, what) -> float:
 			b._log_msg("[color=#7dff9a]%s: \"Everybody up!\" %s[/color]" % [who, "Back in the fight: %d." % got if got > 0 else "Suppression and fear: removed."])
 			return t
 		"order_charge":
-			for m in _men():
+			for m in _men().filter(func(x): return not x.get("holding", false)):
 				m.charge = true
 				m.legs = int(m.get("legs", 0)) + 1
 				if not is_same(m, u):
