@@ -23,6 +23,7 @@ var tall := 1.85
 var spot := Vector3.INF       # where it hangs, for a man who isn't upright
 var _text := ""
 var _dots := false
+var _aloud := false           # he's saying it now: his head goes with it (CrewFlow)
 var _root: Control
 var _box: PanelContainer
 var _name: Label
@@ -93,10 +94,18 @@ func say(his: Node3D, who: String, text: String, high := 1.85) -> void:
 	_text = line.plain
 	_dots = false
 	_fill()
+	_say_on(true)
 	modulate.a = 0.0
 
 
+func _say_on(yes: bool) -> void:
+	if yes != _aloud and is_instance_valid(rig) and rig is TrooperRig and (rig as TrooperRig).flow != null:
+		(rig as TrooperRig).flow.talking = yes
+	_aloud = yes
+
+
 func hush() -> void:
+	_say_on(false)
 	if line != null:
 		line.stop()
 	line = null
@@ -123,6 +132,7 @@ func tick(delta: float, eye: Vector3, clear: bool) -> void:
 		hush()
 		return
 	t += delta
+	_say_on(t < line.total)
 	var n := line.at(t)
 	var stay := line.total + HOLD + minf(1.0, _text.length() * 0.012)
 	if t >= stay:

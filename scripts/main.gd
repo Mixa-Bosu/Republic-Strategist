@@ -330,6 +330,7 @@ func _ready() -> void:
 		Sfx.play("ui_confirm")
 		room.toast("Handbook received: %s. Next: research table." % Cast.short_of(Handbooks.BOOKS[id].who)))
 	dialogue.line_said.connect(room.crew_says)
+	room.speaking = dialogue.speaking
 	dialogue.tremor.connect(room.tremor)
 	dialogue.where_is = room.where_is
 	story_view.talk_requested.connect(talk_to)

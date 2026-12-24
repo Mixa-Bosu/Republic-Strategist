@@ -67,6 +67,8 @@ const PART := {"Pelvis": [LEGS, 0.0], "Thigh": [LEGS, 0.0], "Calf": [LEGS, 0.0],
 
 var talking := false             ## he is saying something
 var watch = null                 ## who he talks to (world space)
+var turn_max := TURN_MAX         ## how far round his head goes for that
+var back_too := 0.35             ## how much of a nod his back goes with
 var ways := []                   ## [[clip, at least, at most (seconds)], ...]
 var clip := ""                   ## the way he stands now
 
@@ -100,9 +102,22 @@ var _faced_v := 0.0
 
 ## Give him ways to stand. He starts in the first of them.
 func stand(rig: TrooperRig, cycle: Array) -> void:
+	_learn(rig)
+	ways = cycle
+	for w in ways:
+		_open(rig, w[0])
+	clip = ways[0][0]
+	_now = _cut[clip]
+	_at = randf() * _now.length
+	_left = randf_range(ways[0][1], ways[0][2])
+	_sk.add_child(self)
+	_sk.move_child(self, 0)      # (before anything else that is laid on him)
+
+
+## Which bone is what on him.
+func _learn(rig: TrooperRig) -> void:
 	_rig = rig
 	_sk = rig.skeleton()
-	ways = cycle
 	for i in _sk.get_bone_count():
 		var nm := _sk.get_bone_name(i).trim_prefix(VB)
 		_bones[nm] = i
@@ -115,14 +130,6 @@ func stand(rig: TrooperRig, cycle: Array) -> void:
 	_neck = _bones.get("Neck1", -1)
 	_head = _bones.get("Head1", -1)
 	_seed = randf() * 100.0
-	for w in ways:
-		_open(rig, w[0])
-	clip = ways[0][0]
-	_now = _cut[clip]
-	_at = randf() * _now.length
-	_left = randf_range(ways[0][1], ways[0][2])
-	_sk.add_child(self)
-	_sk.move_child(self, 0)      # (before anything else that is laid on him)
 
 
 ## A clip read into evenly spaced poses, each one evened out a little with the
@@ -131,12 +138,17 @@ func stand(rig: TrooperRig, cycle: Array) -> void:
 func _open(rig: TrooperRig, key: String) -> Dictionary:
 	if _cut.has(key):
 		return _cut[key]
-	if not rig._player.has_animation(key):
+	var a := _clip_of(rig, key)
+	if a == null:
 		return {}
 	if not _read.has(key):
-		_read[key] = _read_in(rig._player.get_animation(key))
+		_read[key] = _read_in(a)
 	_cut[key] = _read[key]
 	return _cut[key]
+
+
+func _clip_of(rig: TrooperRig, key: String) -> Animation:
+	return rig._player.get_animation(key) if rig._player.has_animation(key) else null
 
 
 func _read_in(a: Animation) -> Dictionary:
@@ -206,12 +218,17 @@ func placed() -> bool:
 	return clip in PLACED
 
 
+## They are behind his back, or on their way from there.
+func _behind() -> bool:
+	return clip in BEHIND or not _was.is_empty() and _ways_clip(-1) in BEHIND
+
+
 ## One of the crew's gestures (GesturePick). False if he has no such clip, or
 ## it is one of those where he only shifts his feet: he does that anyway.
 func gesture(key: String) -> bool:
 	var big := key in HANDS
 	var arms := [ARM_R, ARM_L]
-	if big and (_opened or clip in BEHIND or not _was.is_empty() and _ways_clip(-1) in BEHIND):
+	if big and (_opened or _behind()):
 		# not twice running, and hands behind his back stay there: the short way
 		# to the front goes through him
 		key = "gest/acknowledging"
@@ -370,7 +387,7 @@ func _lay(g: Dictionary, turns: Array[Quaternion], delta: float) -> void:
 		var q := _turn_at(c, i, t)
 		if g.head_only:
 			# only what the clip does to his head, and a bit of what it does to his back
-			var share := 1.0 if _part[i] == HEAD else (0.35 if _part[i] == BACK else 0.0)
+			var share := 1.0 if _part[i] == HEAD else (back_too if _part[i] == BACK else 0.0)
 			if share > 0.0:
 				var by := _turn_at(c, i, start).inverse() * q
 				turns[i] = turns[i] * Quaternion.IDENTITY.slerp(by, w * share)
@@ -396,6 +413,18 @@ func _live(turns: Array[Quaternion]) -> void:
 ## How far `watch` is to the left of where his head points (degrees), before
 ## any gesture: he can shake his head without losing who he talks to.
 func _away(turns: Array[Quaternion]) -> float:
+	var ahead := _ahead(turns)
+	var to: Vector3 = _rig.global_transform.affine_inverse() * (watch as Vector3)
+	return rad_to_deg(wrapf(atan2(to.x, to.z) - atan2(ahead.x, ahead.z), -PI, PI))
+
+
+## Which way his head points (in the rig's space).
+func _ahead(turns: Array[Quaternion]) -> Vector3:
+	return _head_turn(turns) * Vector3.BACK
+
+
+## How it's turned from the way he'd stand to attention.
+func _head_turn(turns: Array[Quaternion]) -> Quaternion:
 	var q := Quaternion.IDENTITY
 	var i := _head
 	while i != -1:
@@ -403,9 +432,7 @@ func _away(turns: Array[Quaternion]) -> float:
 		i = _sk.get_bone_parent(i)
 	var to_rig := _rig.global_transform.affine_inverse() * _sk.global_transform
 	var turn := to_rig.basis.orthonormalized().get_rotation_quaternion()
-	var ahead := (turn * q * (turn * _sk.get_bone_global_rest(_head).basis.get_rotation_quaternion()).inverse()) * Vector3.BACK
-	var to: Vector3 = _rig.global_transform.affine_inverse() * (watch as Vector3)
-	return rad_to_deg(wrapf(atan2(to.x, to.z) - atan2(ahead.x, ahead.z), -PI, PI))
+	return turn * q * (turn * _sk.get_bone_global_rest(_head).basis.get_rotation_quaternion()).inverse()
 
 
 ## Turn his neck and head, in the rig's space, once the rest of him is there.
@@ -413,7 +440,7 @@ func _look(delta: float) -> void:
 	if _neck == -1 or _head == -1:
 		return
 	var to_rig := _rig.global_transform.affine_inverse() * _sk.global_transform
-	var want := clampf(_off, -TURN_MAX, TURN_MAX) * lerpf(IDLE_TURN, TALK_TURN, clampf(_said, 0.0, 1.0))
+	var want := clampf(_off, -turn_max, turn_max) * lerpf(IDLE_TURN, TALK_TURN, clampf(_said, 0.0, 1.0))
 	_faced_v += (want - _faced) * 16.0 * delta - _faced_v * 8.0 * delta
 	_faced += _faced_v * delta
 	for e in [[_neck, 0.45], [_head, 0.55]]:

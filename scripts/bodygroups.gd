@@ -118,7 +118,7 @@ const REGS := {
 	"9": {"name": "9th General Infantry Combat Corps", "said": "9th GICC", "tex": ["9_", "unassigned_"], "only": ["arf"], "painted": {"arf": {"antenna": true}}, "find": "9th"},
 	"sharp": {"name": "Sharpshooter", "said": "Sharpshooter", "tex": ["sharp_", "unassigned_"], "only": [], "painted": {"trooper": {"binos": "down", "antenna": true}},
 		"class": ["sniper"], "find": "sharp"},
-	"341": {"name": "341st", "said": "341st", "tex": ["341_", "unassigned_"], "only": [], "painted": {}, "find": "341st"},
+	"341": {"name": "341st Motorised Vehicle Battalion", "said": "341st", "tex": ["341_", "unassigned_"], "only": [], "painted": {}, "find": "341st"},
 	"contagion": {"name": "83rd Contagion Company", "said": "Contagion Company", "tex": ["contagion_", "unassigned_"], "only": [], "painted": {"trooper": {"back": "radio"}},
 		"backs": ["none", "radio", "rocket"], "find": "contagion"},
 }

@@ -267,9 +267,9 @@ func _eat(delta: float) -> void:
 		_wait = randf_range(2.0, 6.0)
 
 
-## Is he saying something, with his hands?
+## Is he saying something?
 func _talks() -> bool:
-	return m.rig.playing() == "sitting_talking"
+	return m.rig.flow != null and m.rig.flow.talking
 
 
 # ---------------------------------------------------------------- his things
@@ -333,7 +333,7 @@ func _packed_up() -> void:
 
 ## How low he holds the tray: from standing (0) to sat at the table (1).
 func _low() -> float:
-	if not CrewWalk.sits_at(m.place):
+	if m.doing != CrewWalk.RISE and not CrewWalk.sits_at(m.place):
 		return 0.0
 	match m.doing:
 		CrewWalk.SETTLE: return TrooperRig.ease(m.t, CrewWalk.ASTRIDE, 0.95)
@@ -428,14 +428,16 @@ func _mouth(me: Transform3D) -> Vector3:
 func _spoon_at(me: Transform3D, bowl: Transform3D) -> Transform3D:
 	var b := me.basis.orthonormalized()
 	var rest := MessHall.SPOON_REST.normalized()
-	if _bite < 0.35 or _bite > 2.2:
-		return bowl * Transform3D(Basis.looking_at(-rest, Vector3.UP), Vector3(0.012, 0.012 + 0.02 * food, 0.012))
+	var lying := bowl * Transform3D(Basis.looking_at(-rest, Vector3.UP), Vector3(0.012, 0.012 + 0.02 * food, 0.012))
+	if _bite < 0.2:
+		return lying
 	var round := PI * _ease(_bite, 0.35, 0.8)
 	var in_it := bowl * Vector3(0.012 * cos(round) - 0.01, 0.012 + 0.02 * food + 0.012 * sin(round), 0.012 + 0.03 * sin(round))
 	var k := _ease(_bite, 0.75, 1.35) - _ease(_bite, 1.6, 2.2)
 	var tip := in_it.lerp(_mouth(me), k) + b * Vector3(-0.02, 0.03, 0.05) * sin(PI * k)
 	var dir := b * rest.slerp(Vector3(-0.6, -0.34, 0.72).normalized(), k)
-	return Transform3D(Basis.looking_at(-dir, Vector3.UP), tip)
+	# (it lies the way the bowl does, and moves the way he does)
+	return lying.interpolate_with(Transform3D(Basis.looking_at(-dir, Vector3.UP), tip), _ease(_bite, 0.2, 0.55) - _ease(_bite, 1.95, 2.28))
 
 
 func _hat_at(me: Transform3D) -> Transform3D:
@@ -532,16 +534,12 @@ func pose(delta: float) -> void:
 				else:
 					_hands.on(s, "rest", _rest(1.0 if s == "l" else -1.0), 0.45)
 		EAT:
-			if _bite >= 0.0 or (_wait < 0.55 and _hands.holds("r") == "spoon" and not _talks()):
+			if _bite >= 0.0 or (_wait < 0.55 and _hands.holds("r") == "spoon"):
 				_hands.on("r", "spoon", _on_spoon(inv), 0.35)
-			elif _talks():
-				_hands.free_up(["r"])
 			else:
 				_hands.on("r", "rest", _rest(-1.0), 0.5)
 			if _drink >= 0.0 and _drink < 2.35:
 				_hands.on("l", "mug", _on_mug(inv), 0.42)
-			elif _talks() and _bite < 0.0:
-				_hands.free_up(["l"])
 			else:
 				_hands.on("l", "rest", _rest(1.0), 0.5)
 	_hands.apply(m.rig, delta, {"hat": Vector3(0.9, -0.3, 0.25), "strap": Vector3(0.45, -1.0, 0.1), "rest": Vector3(0.5, -0.75, -0.45), "pack": Vector3(0.45, -1.0, 0.1).slerp(Vector3(0.4, -0.35, -0.85), smoothstep(0.1, 0.6, _off())),

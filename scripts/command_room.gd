@@ -581,6 +581,8 @@ func _process(delta: float) -> void:
 		_busy_frame = Engine.get_process_frames()
 	elif Engine.get_process_frames() - _busy_frame > 20:
 		_roam.release()   # (whoever you were talking to goes on his way)
+		_chat.let_go()
+	_mind_talker()
 	_roam.tick(delta)
 	_chat.tick(delta)
 	if walking or _moving_view:
@@ -929,7 +931,7 @@ func _refresh_medbay() -> void:
 	var gone := Game.cast_dead("pike")
 	var sully: TrooperRig = _crew["sully"]
 	var want: Array = MARKER_QUIET if gone else MARKER_CHATTY
-	if sully.anim_cycle != want and not _roam.is_out("sully") and _roam.sitting("sully") != 0:
+	if sully.anim_cycle != want and not _roam.is_out("sully") and _roam.sitting("sully") != 0 and not _roam.in_talk("sully") and _talker != sully:
 		sully.play_cycle(want, 0.8)
 	var t := _medbay_medic() if gone else {}
 	var uid := int(t.get("uid", -1))
@@ -2022,16 +2024,70 @@ func _walk_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+var speaking := Callable()        # is whoever you talk to still saying his line? (main: the dialogue panel)
+var _talker: TrooperRig           # who that is
+var _talker_id := ""
+var _talk_with := ""              # and whose talk it is: the others only chime in
+var _watching := {}               # id -> rig: those who look round at you without a body to do it (CrewFlow.alone)
+
+
+## His head goes with his words, and stops when he does. The two who don't
+## stand on their own feet for it (Chime over his map, the medic who took over
+## from Cider) look round at you as well.
+func _mind_talker() -> void:
+	if _talker == null and _watching.is_empty():
+		return
+	var here := _ui_busy()
+	if not here:
+		_hush_talker()
+	elif _talker != null:
+		if is_instance_valid(_talker) and _talker.flow != null:
+			_talker.flow.talking = speaking.is_valid() and speaking.call()
+		else:
+			_talker = null
+	for id in _watching.keys():
+		var rig = _watching[id]
+		var goes_on: bool = here and (id == _talker_id or id == _talk_with)
+		if is_instance_valid(rig) and rig.flow != null:
+			rig.flow.watch = _walk.pos + Vector3(0, HubWalk.EYE, 0) if goes_on and walking else null
+		if not goes_on:
+			_watching.erase(id)
+
+
+## Somebody else has the word, or the talk is over.
+func _hush_talker() -> void:
+	if _talker != null and is_instance_valid(_talker) and _talker.flow != null:
+		_talker.flow.talking = false
+	if _talker_id != "":
+		_roam.hushed(_talker_id)
+	_talker = null
+	_talker_id = ""
+
+
 ## The clone you're talking to says a line: he talks with his hands (v0.53).
 func crew_says(who: String, text: String) -> void:
 	if not visible:
 		return
+	if who != _talker_id:
+		_hush_talker()
 	if who == "stew" and _cook != null:
 		_cook.gesture(["nod", "shake", "dismissing"].pick_random())
 		return
 	var rig := crew_rig(who)
-	if rig != null and not _roam.nods(who) and can_gesture(rig):
-		rig.gesture(GesturePick.for_line(text), 0.35)
+	if rig == null:
+		return
+	if CrewFlow.of(rig) == null:
+		if not _roam.nods(who) and can_gesture(rig):
+			rig.gesture(GesturePick.for_line(text), 0.35)
+		return
+	# (whatever his hands are at: CrewFlow knows if it's only his head's)
+	_talker = rig
+	_talker_id = who
+	if rig.flow.alone and walking:
+		_watching[who] = rig
+	_roam.speaks(who)
+	if not rig.has_meta("job"):
+		rig.gesture(GesturePick.for_line(text))
 
 
 ## Only a clone on his own two feet gestures: not one sitting (a seat, a crate,
@@ -2185,6 +2241,8 @@ func _talk_to(id: String) -> void:
 		_chat.mumble(id)
 		return   # (let him sleep: he's on the next shift)
 	_roam.hold(id)
+	_talk_with = id
+	_chat.face_you(id)
 	var said := _chat.cut_in(id)
 	if said.is_empty():
 		_chat.quiet()

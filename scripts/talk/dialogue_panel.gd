@@ -405,6 +405,11 @@ func _go(node: String) -> void:
 	_show_line()
 
 
+## He's still saying it (the crew aboard move their heads as they talk).
+func speaking() -> bool:
+	return visible and _line != null and _line.typing()
+
+
 func _show_line() -> void:
 	var line: String = _lines[_line_i] if _line_i < _lines.size() else ""
 	# "!met chime vale": from here on you know their names (v0.53).

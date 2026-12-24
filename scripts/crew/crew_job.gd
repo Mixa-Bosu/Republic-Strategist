@@ -33,6 +33,8 @@ var on_the_way := false        # he's off with it to the other end of his job
 var leaving := false
 var afloor := false            # his boots do what his clip does
 var lean := 0.0
+var _way := Vector3.ZERO       # which way round the thing turns between its place and his hands (an axis times its angle), in which beat
+var _way_of := ""
 var beats := []
 var i := -1
 var t := 0.0
@@ -111,10 +113,10 @@ func _plan() -> Array:
 			out.append(_b("stow", stand, 0.0, 0.0, 0.5, 0.7))
 		"sweep":
 			out = [_b("take", stand, 0.0, 0.0, 0.5, 1.5), _b("work", "life/sweeping", 0.0, 5.93, 0.6, 2.0 * SWEEP_TO / SWEEP + 7.0),
-				_b("home", stand, 0.0, 0.0, 0.5, 0.8), _b("put", stand, 0.0, 0.0, 0.5, 1.5)]
+				_b("home", stand, 0.0, 0.0, 0.5, 0.8), _b("put", stand, 0.0, 0.0, 0.5, 1.85)]      # (as long as his hand needs to come off it)
 		"guitar":
 			out = [_b("take", stand, 0.0, 0.0, 0.5, 1.6), _b("turn", stand, 0.0, 0.0, 0.5, 1.8), _b("work", "life/guitar", 0.0, 4.0, 0.7, 23.04 * randi_range(1, 2)),
-				_b("home", stand, 0.0, 0.0, 0.6, 1.9), _b("put", stand, 0.0, 0.0, 0.5, 1.7)]
+				_b("home", stand, 0.0, 0.0, 0.6, 1.9), _b("put", stand, 0.0, 0.0, 0.5, 1.95)]
 		"push_ups":
 			out = [_b("down", "life/burpees", 2.3, 3.32, 0.4), _b("work", "life/push_ups", 0.0, 1.57, 0.2, 1.567 * randi_range(9, 18)),
 				_b("up", "life/burpees", 0.0, 1.25, 0.25), _b("after", "life/stretch", 0.0, 5.6, 0.5)]
@@ -534,6 +536,21 @@ func _between(home: Transform3D, held: Transform3D, from: float, to: float) -> T
 	if doing() == "put":
 		k = 1.0 - k
 	var x := home.interpolate_with(held, k)
+	# (the guitar hangs nearly half a turn from how he holds it: the way round he
+	# began with stays the way round, however he moves meanwhile)
+	var stands := home.basis.get_rotation_quaternion()
+	var turn := (stands.inverse() * held.basis.get_rotation_quaternion()).normalized()
+	var by := turn.get_axis() * turn.get_angle() if absf(turn.w) < 0.99999 else Vector3.ZERO
+	var other := by - by.normalized() * TAU
+	if by.length() > PI:
+		by = other
+		other = by - by.normalized() * TAU
+	if _way_of == doing() and _way.distance_to(other) < _way.distance_to(by):
+		by = other
+	_way = by
+	_way_of = doing()
+	if by != Vector3.ZERO:
+		x.basis = Basis(stands * Quaternion(by.normalized(), by.length() * k)).scaled_local(x.basis.get_scale())
 	x.origin.y += 0.05 * sin(PI * k)
 	return x
 

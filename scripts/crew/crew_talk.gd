@@ -43,6 +43,7 @@ var _wait := 6.0
 var _meet := {}                # {chat, left} while they're on their way to it
 var _greeted := {}             # id -> when
 var _greet_wait := 3.0
+var _yours := false           # ... you, at the moment
 var _pilot: CrewBody          # Hunker never walks, but he looks at whoever he talks to
 var _moves := {}               # gesture -> when somebody last made it
 var _clock := 0.0
@@ -70,14 +71,20 @@ func tick(delta: float) -> void:
 	if room._ui_busy():
 		_box.visible = false
 		_hi.visible = false
+		_box._say_on(false)
+		_hi._say_on(false)
 		return   # (you're talking to one of them)
 	if not _cut.is_empty():
 		_pick_up()
 	var eye: Vector3 = room._camera.global_position
 	var here := CrewLife.room_at(room._walk.pos)
 	for b: OverheadBox in [_box, _hi]:
-		if not b.over and b.rig != null and is_instance_valid(b.rig):
+		if b.over:
+			continue
+		if b.rig != null and is_instance_valid(b.rig):
 			b.tick(delta, eye, CrewLife.room_at(b.rig.global_position) == here)
+		else:
+			b.hush()      # (he got other armour in the middle of it)
 	_greet(delta, here)
 	if chat.is_empty():
 		_wait -= delta
@@ -420,7 +427,7 @@ func _end() -> void:
 			var m: CrewWalk.Man = crew.men.get(id)
 			if id == "hunker":
 				get_tree().create_timer(wait).timeout.connect(func():
-					if chat.is_empty():
+					if chat.is_empty() and not _yours:
 						_look_over("hunker", Vector3.INF))
 			if m != null:
 				m.busy = false
@@ -452,6 +459,8 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 	var rig: Node3D = body(id)
 	var m: CrewWalk.Man = crew.men.get(id)
 	var low: bool = crew.sitting(id) == 1 or (m == null and room._crew.has(id) and room._crew_height(id) < 1.5)
+	if rig is TrooperRig:
+		CrewFlow.of(rig)      # (before he opens his mouth: his head goes with the words)
 	box.say(rig, id, text, 1.98 if rig is MessCook else (1.42 if low else (1.74 if rig.pose == "lean" else 1.86)))
 	var bed := crew.abed(id)
 	if bed != null:
@@ -479,6 +488,12 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 	if rig is MessCook:
 		if randf() < 0.6:
 			(rig as MessCook).gesture(["nod", "shake", "dismissing"].pick_random())
+	elif CrewFlow.of(rig) != null:
+		# (whatever his hands are at: CrewFlow knows if it's only his head's)
+		if not rig.has_meta("job"):
+			var g := _move_for(text)
+			if g != "":
+				rig.gesture(g)
 	elif not crew.nods(id) and (m == null or m.doing == CrewWalk.STAY) and room.can_gesture(rig):
 		var g := _move_for(text)
 		if g != "":
@@ -500,6 +515,20 @@ func mumble(id: String) -> void:
 	_say(_hi, id, CrewChats.ASLEEP.pick_random(), [])
 
 
+## You talk to him yourself. (The others turn to you by CrewWalk.)
+func face_you(id: String) -> void:
+	if id == "hunker":
+		_yours = true
+		_look_over(id, room._walk.pos + Vector3(0, HubWalk.EYE, 0))
+
+
+func let_go() -> void:
+	if _yours:
+		_yours = false
+		if chat.is_empty() or not "hunker" in speakers(chat):
+			_look_over("hunker", Vector3.INF)      # (else he's back in the chat you walked in on)
+
+
 func _look_over(id: String, at: Vector3) -> void:
 	if id != "hunker":
 		return
@@ -511,6 +540,9 @@ func _look_over(id: String, at: Vector3) -> void:
 	if _pilot != null:
 		_pilot.still = true
 		_pilot.gaze = at
+		_pilot.sat = at != Vector3.INF      # (nobody turns him to you: he looks round over his shoulder)
+		if rig is TrooperRig and rig.flow != null:
+			rig.flow.minds = at != Vector3.INF      # (and his clip doesn't look away over it)
 
 
 ## Hands for the words, never the move somebody made a moment ago.
@@ -571,7 +603,7 @@ func _greet(delta: float, here: String) -> void:
 	elif who == "hunker" and not talking:
 		_look_over(who, you + Vector3(0, HubWalk.EYE, 0))
 		get_tree().create_timer(3.5).timeout.connect(func():
-			if chat.is_empty():
+			if chat.is_empty() and not _yours:
 				_look_over(who, Vector3.INF))
 
 

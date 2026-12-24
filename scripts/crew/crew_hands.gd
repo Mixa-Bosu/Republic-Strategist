@@ -19,6 +19,8 @@ class Hand:
 	var now := []
 	var w := 0.0               # how much of it isn't his clip's
 	var from_w := 0.0
+	var pole := Vector3.ZERO   # which way its elbow points, and which way it did for the thing before
+	var pole_from := Vector3.ZERO
 
 
 ## His hand (s: "l" or "r") to something, or staying on it as it moves.
@@ -27,6 +29,7 @@ func on(s: String, key: String, at: Array, takes: float) -> void:
 	if h.key != key:
 		h.from = at if h.now.is_empty() or h.key == "" else h.now
 		h.from_w = h.w
+		h.pole_from = h.pole if h.w > 0.002 else Vector3.ZERO
 		h.key = key
 		h.k = 0.0
 		h.takes = takes
@@ -65,7 +68,12 @@ func apply(rig: TrooperRig, delta: float, elbows := {}) -> void:
 		h.w = lerpf(h.from_w, 0.0 if h.key == "" else 1.0, TrooperRig.ease(h.k))
 		if h.w <= 0.002 or h.now.is_empty():
 			continue
-		var elbow: Vector3 = elbows.get(h.key, Vector3(0.85, -0.45, -0.3))
+		if h.key != "":
+			# (from one thing to the next his elbow takes as long as his hand)
+			h.pole = (elbows.get(h.key, Vector3(0.85, -0.45, -0.3)) as Vector3).normalized()
+			if h.pole_from != Vector3.ZERO:
+				h.pole = h.pole_from.lerp(h.pole, TrooperRig.ease(h.k))
+		var elbow := h.pole
 		if s == "r":
 			elbow.x *= -1.0
 		rig.lay_hand(s, me * (h.now[0] as Vector3), b * (h.now[1] as Vector3), b * (h.now[2] as Vector3), elbow, h.now[3], h.now[4] if h.now.size() > 4 else -1.0, h.w)

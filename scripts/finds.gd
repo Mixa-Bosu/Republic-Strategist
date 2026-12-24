@@ -36,7 +36,7 @@ const LIST := {
 		"kits": [["sharp_trooper", "Sniper"]],
 		"deck": "hub", "room": "annex", "layer": RoomDressing.ANNEX_LAYER, "at": Vector3(6.6, 2.11, 14.38), "yaw": 3.93, "reach": 3.2, "tag": "Clone figure",
 		"spot": "locker room, up on the lockers in the far corner"},
-	"341st": {"name": "341st Skin", "full": "Clone trooper", "reg": "341", "art": "@SmacksArt", "tint": "45c4b8",
+	"341st": {"name": "341st Skin", "full": "Motorised Vehicle Battalion", "reg": "341", "art": "@SmacksArt", "tint": "45c4b8",
 		"kits": [["341_trooper", "Trooper"]],
 		"deck": "hub", "room": "med", "layer": RoomDressing.ANNEX_LAYER, "at": Vector3(5.105, 0.91, 19.79), "yaw": -1.75, "tag": "Clone figure",
 		"spot": "medbay, at the end of the row of jars on the counter"},

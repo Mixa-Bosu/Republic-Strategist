@@ -491,6 +491,8 @@ func tick(delta: float) -> void:
 		if on:
 			guard.mind(m)
 			_step(m, delta)
+			if m.body != null:
+				m.body.walking = m.doing == WALK and m.clip == _gait(m)   # (he may just have stopped, or set off)
 		_show(m)
 		m.last = m.rig.transform
 
@@ -558,6 +560,7 @@ func _learn_post(m: Man) -> void:
 		r.pose = ""
 		r.anim_set = "hub"
 		r.anim = CONSOLE
+		CrewFlow.round_off(CONSOLE)
 	var sits := _is_sitting(r)
 	var ahead := r.transform.basis.z
 	m.deck = "hub" if absf(r.position.y) < 20.0 else ("hangar" if r.position.y < 0.0 else "cockpit")
@@ -1118,9 +1121,13 @@ func _step(m: Man, delta: float) -> void:
 		b.bow = 0.0
 		b.swing = 0.0
 		b.dip = 0.0
+		b.sat = m.held and room.walking and m.doing == STAY and sits_at(m.place)
 		b.upright = m.doing in [TURN, SERVE, RIDE] or (m.doing == STAY and not sits_at(m.place) and m.place.kind != "lean" \
 			and (m.job == null or not String(m.job.beat().get("clip", "")).begins_with("life/")))
 		b.loose = m.clip in HANGING and not _hands_full(m)
+		if m.rig.flow != null:
+			m.rig.flow.full = _hands_full(m) or m.doing == SERVE
+			m.rig.flow.minds = m.doing == STAY and m.meal == null and (m.held and room.walking or m.look != Vector3.INF)
 		b.after = _pose_hands.bind(m) if m.meal != null or m.job != null or m.rifle != null else Callable()
 		b.afloor = false
 		b.lying = m.rest if m.rest != null and m.rest.down else null
@@ -1144,7 +1151,7 @@ func _step(m: Man, delta: float) -> void:
 		SERVE:
 			# At the counter: a tray, his stew, or bringing it back.
 			var arms: bool = m.via[0].what == "rifle"
-			var done := m.rifle.serve(delta) if arms else m.meal == null or m.meal.tick(delta)
+			var done := m.rifle.serve(delta) if arms else m.meal == null or m.meal.tick(delta) or m.meal.packed()
 			if b != null and (arms or m.meal != null):
 				b.bow = m.rifle.lean() if arms else m.meal.lean
 			if done and (arms or not m.held):
@@ -1162,7 +1169,7 @@ func _step(m: Man, delta: float) -> void:
 			m.rig.position = m.from.origin.lerp(up, _ease(m.t / 0.8))
 			if b != null:
 				b.still = m.t < 0.75
-				b.bow = 27.0 * sin(PI * clampf(m.t / 0.8, 0.0, 1.0))
+				b.bow = 27.0 * CrewBody.up_and_down(m.t / 0.8)
 			if m.t > 0.8:
 				_face(m, _heading(m), delta)
 			if m.t >= 1.0:
@@ -1211,7 +1218,7 @@ func _step(m: Man, delta: float) -> void:
 			_turn_to(m, _yaw_to(m.place.at, m.place.face), delta, SPIN)
 			if b != null and sits_at(m.place):
 				b.still = m.t < 0.95
-				b.bow = 24.0 * sin(PI * clampf(m.t / 0.85, 0.0, 1.0))
+				b.bow = 24.0 * CrewBody.up_and_down(m.t / 0.85)
 			if m.t >= 1.0:
 				m.doing = STAY
 
@@ -1232,7 +1239,7 @@ func _over_bench(m: Man, delta: float) -> void:
 		if b != null:
 			b.over = BENCH if u < 1.0 else 0.0
 			b.still = u > 1.05 and m.t < 0.97
-			b.bow = 24.0 * sin(PI * clampf((m.t - ASTRIDE) / (1.0 - ASTRIDE), 0.0, 1.0))
+			b.bow = 24.0 * CrewBody.up_and_down((m.t - ASTRIDE) / (1.0 - ASTRIDE))
 		if u >= 1.0 and m.rig.anim != "sitting_idle":
 			_settled(m, 0.75)
 		if m.t >= 1.0:
@@ -1246,7 +1253,7 @@ func _over_bench(m: Man, delta: float) -> void:
 	m.rig.position = seat.lerp(mid, _ease(m.t / (on * 0.9))) if m.t < on else mid.lerp(up, _ease((m.t - on) / (0.97 - on)))
 	if b != null:
 		b.still = m.t < on * 0.85
-		b.bow = 24.0 * sin(PI * clampf(m.t / on, 0.0, 1.0))
+		b.bow = 24.0 * CrewBody.up_and_down(m.t / on)
 		b.over = BENCH if m.t > on * 0.85 else 0.0
 	if m.t >= 1.0:
 		if b != null:
@@ -1942,12 +1949,21 @@ func _stay(m: Man, delta: float) -> void:
 	if not m.turn.is_empty() or absf(angle_difference(m.yaw, to)) > (0.2 if aim == m.place.face else 0.45):
 		_face(m, to, delta)
 	m.stood -= delta
+	# (you're talking to him: whatever his arms were up to, he stands normally
+	# for that. Once he faces you, and then he keeps to it)
+	var settles: bool = m.held and (m.clip in HANGING or m.clip == "walk/chin") and not m.clip in CrewLife.CALM and hurt_or_sad(m.id) == ""
+	if settles and m.turn.is_empty():
+		m.stood = minf(m.stood, 0.4)
 	if m.look != Vector3.INF and m.clip in HANGING and not m.clip in CrewLife.CALM and hurt_or_sad(m.id) == "":
 		m.stood = 0.0   # (he stands still for a talk)
 	if m.clip == CONSOLE and aim != m.place.face:
 		m.stood = 0.0   # (he turns round to somebody: hands off the keys)
-	if m.stood <= 0.0 and not m.rig.is_gesturing() and (not m.held or m.clip == CONSOLE):
+	# (a nod doesn't keep his arms from it)
+	var free: bool = not m.rig.is_gesturing() or m.held and m.rig.flow != null and m.rig.flow.head_only()
+	if m.stood <= 0.0 and free and (not m.held or m.clip == CONSOLE or settles):
 		var c := _stand_clip(m)
+		if settles and m.clip == "walk/chin" and not _clips_near(m).has("walk/folded"):
+			c = "walk/folded"      # (his other arm is there already)
 		if c != m.clip:
 			_play(m, c, 0.8)
 		m.stood = randf_range(9.0, 24.0)
@@ -1967,7 +1983,7 @@ func _stand_clip(m: Man) -> String:
 		return sad
 	var near := _clips_near(m)
 	var ways: Array = m.life.stands
-	if m.look != Vector3.INF:
+	if m.look != Vector3.INF or m.held:
 		ways = ways.filter(func(c): return c in CrewLife.CALM)
 		if ways.all(func(c): return near.has(c)):
 			ways = CrewLife.CALM
@@ -1995,7 +2011,7 @@ func nods(id: String) -> bool:
 	var m: Man = men.get(id)
 	if not armed(m):
 		return false
-	if m.body != null and randf() < 0.6:
+	if m.body != null and randf() < 0.6 and m.rig.flow == null:
 		m.body.nod()
 	return true
 
@@ -2084,18 +2100,41 @@ static func _datapad() -> MeshInstance3D:
 
 ## On a bench he talks with his hands, and stops when he's said it.
 func sit_talking(m: Man) -> void:
-	if (m.meal != null and not m.meal.ready()) or m.place.has("bed"):
-		return   # (his hands are full)
+	if m.meal != null or m.place.has("bed"):
+		return   # (they're on the table by his tray: that clip has them in his lap, right through it)
 	m.rig.play_cycle([["sitting_talking", 4.0, 7.0], ["sitting_idle", 8.0, 14.0]], 0.5)
 	m.rig.play_first()
 
 
+## He says a line to you: if he sits, his hands go with it.
+func speaks(id: String) -> void:
+	var m: Man = men.get(id)
+	if m != null and m.rig != null and sitting(id) == 1 and m.rig.playing() != "sitting_talking":
+		sit_talking(m)
+
+
+## He's said it.
+func hushed(id: String) -> void:
+	var m: Man = men.get(id)
+	if m != null and not m.busy:
+		sit_quiet(m)
+
+
+## Is he talking to you, or in a chat?
+func in_talk(id: String) -> bool:
+	var m: Man = men.get(id)
+	return m != null and (m.held or m.busy)
+
+
 func sit_quiet(m: Man) -> void:
 	if m.rig != null and sitting(m.id) == 1 and not m.rig.anim_cycle.is_empty() and String(m.rig.anim_cycle[0][0]) == "sitting_talking" and float(m.rig.anim_cycle[0][1]) == 4.0:
-		if m.meal != null:
+		if m.meal != null or m.place.kind in ["eat", "bunk"] or m.place == m.post and (m.post.cycle as Array).is_empty():
 			m.rig.play_anim("sitting_idle", 0.7)
 			return
-		m.rig.play_cycle(m.post.cycle if m.place == m.post and not (m.post.cycle as Array).is_empty() else [["sitting_idle", 14.0, 30.0], ["sitting_talking", 6.0, 11.0]], 0.7)
+		var rests: Array = m.post.cycle if m.place == m.post else [["sitting_idle", 14.0, 30.0], ["sitting_talking", 6.0, 11.0]]
+		m.rig.play_cycle(rests, 0.7)
+		if String(rests[0][0]) == "sitting_idle":
+			m.rig.play_first(0.7)
 
 
 # ---------------------------------------------------------------- the room's side of it
@@ -2115,6 +2154,9 @@ func release() -> void:
 	for m: Man in men.values():
 		if m.held:
 			m.held = false
+			if m.busy:
+				continue   # (he's back in the chat you walked in on)
+			sit_quiet(m)
 			if m.doing == STAY and room.walking:
 				# He watches you go for a moment, then it's back to what he was at.
 				m.look = room._walk.pos

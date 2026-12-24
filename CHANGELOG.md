@@ -3,6 +3,32 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.159 (Dec 24): The crew move like the commanders do
+Casper, on "The hub crew could move the way the commanders do": "yes please". And his standard for all of it: "I want super high effort, animations to be smooth and natural looking and everything".
+
+**Everybody aboard**
+- **Hands don't snap any more.** From one way of standing to the next, into a gesture and out of it, an arm speeds up and slows down like an arm: the shoulder first, the hand last, one side a moment before the other. The worst jump of a hand at a gesture is 20 to 50 times smaller.
+- **A gesture goes on top of the way he stands.** With his hands on his hips he opens one and puts it back. With folded arms, a rifle, a tray or a datapad, it's only his head that nods. Men who sit, lean or walk nod now too. They used to do nothing.
+- **Heads go with the words,** as long as he is saying them. That goes for the talks between the clones as well.
+- **Boots:** no jumps when a man sets off, turns or stops. One who stops in the middle of a step finishes it.
+- Getting up from a cot, a bench or the mess table, and every spoonful there, had a jump of their own. Gone.
+- **Over the bench in the mess** they lift their knee out to the side, not up through the table.
+- **The jobs:** the man with the welder gets up once (his hips used to drop back 45 cm), a hand lets go of the broom or the guitar before he walks away, and the guitar no longer flips over on its way back.
+
+**When you talk to somebody**
+- **He stands normally for it.** Restless ways to stand, or a hand on his chin, stop once he faces you.
+- **Vale lets go of the console** as he turns round. He used to hold his hands out over keys that weren't there.
+- **Soi keeps his eyes on you.** His guard stance looks about, and he looked right past you.
+- **Chime looks up from the table** and round at you, and his shoulders come with it. The medic on duty looks round as well.
+- **Men on a seat** look at you too, whatever their hands do. Stand behind the bench in the mess and he looks round over his shoulder. His hands stay on the table by his tray.
+- **Hunker** keeps looking at you till you're done. He used to turn back to the window after three seconds.
+- **At the mess counter** a man you stop gets his bowl when you're done. He used to stand there for good, and nobody else could eat.
+
+**341st:** its full name is Casper's: 341st Motorised Vehicle Battalion. In the lockers, on the skin's reveal and in the credits.
+
+- Checked: 15 men measured joint by joint, 60 times a second, and filmed as they talk to you. 76 chats, the mess, the jobs, the Military Police with their rifles. A frame costs the same as before.
+- For other code: `CrewFlow` (`scripts/crew/crew_flow.gd`, a `PoseFlow`) sits on every man aboard as `rig.flow`. `TrooperRig.play_anim` and `gesture` go through it by themselves. `flow.talking` while he says something, `CrewFlow.of(rig)` for a man who has none yet. A rig without one works as before.
+
 ## v0.158 (Dec 24): A rare find, the 83rd Contagion Company
 Casper, on the maroon skull trooper from the drafts for the 83rd: "make him a rare find and just rename him to the 83rd Contagion Company skin".
 

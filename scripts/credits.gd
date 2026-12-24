@@ -81,7 +81,7 @@ const SECTIONS := [
 
 	{"id": "art", "icon": "paint", "name": "Concept art", "sub": "Their designs, painted on our clones", "people": [
 		{"who": "inksans_fan2166", "works": [["9th General Infantry Combat Corps", "Trooper and ARF"]]},
-		{"who": "@SmacksArt", "works": [["Sharpshooter", "Clone sniper"], ["341st", "Clone trooper"]]},
+		{"who": "@SmacksArt", "works": [["Sharpshooter", "Clone sniper"], ["341st Motorised Vehicle Battalion", "Trooper"]]},
 		{"who": "xVelken", "url": "https://www.deviantart.com/xvelken", "works": [["77th Expeditionary Fleet", "Clone drawing for Cpl. Soi and Medic Plasma"]]},
 		{"who": "Republic Customs", "url": "https://republiccustomsstore.com", "works": [
 			["50th Saberjowl Regiment", "50th Saberjowl figures", "https://republiccustomsstore.com/products/50th-saberjowl-2020-style"],

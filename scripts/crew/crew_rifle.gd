@@ -100,7 +100,7 @@ func serve(delta: float) -> bool:
 
 ## How far he leans in to it, degrees.
 func lean() -> float:
-	return 0.0 if u < 0.0 else 7.0 * sin(PI * clampf((u if _putting else 1.0 - u) / (THERE * 1.4), 0.0, 1.0))
+	return 0.0 if u < 0.0 else 7.0 * CrewBody.up_and_down((u if _putting else 1.0 - u) / (THERE * 1.4))
 
 
 ## Each frame, whether anybody sees him or not. going: he's on his way.

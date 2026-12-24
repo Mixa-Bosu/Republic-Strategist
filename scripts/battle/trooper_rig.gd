@@ -205,6 +205,7 @@ var _drive_blend := 0.2
 var _passed := Transform3D.IDENTITY   # where his gun was when it changed hands...
 var _passing := 0.0                   # ...and how much of that is left (1 to 0)
 var body: BodyLayer
+var flow: CrewFlow            ## one of the crew aboard: how he goes from one clip to the next, and his gestures
 var _cycle_clip := ""
 var _hang_w := 0.0
 
@@ -394,7 +395,7 @@ func _setup_player() -> void:
 ## Start somewhere in the clip, so two rigs never move in step.
 func _anywhere(now := false) -> void:
 	if _player.current_animation != "" and _player.current_animation_length > 0.1:
-		_player.seek(randf() * _player.current_animation_length, now)
+		_player.seek(randf() * _player.current_animation_length, now or flow != null)      # (CrewFlow asks at once where he is)
 
 
 ## Hold him at the first moment of his clip (for photographs).
@@ -560,11 +561,11 @@ func play_anim(clip: String, blend := 0.5, at := -1.0) -> void:
 	anim_cycle = []
 	_gesture_left = 0.0
 	if _player != null and _player.has_animation(clip):
-		_player.play(clip, blend)
+		_play_on(clip, blend)
 		if at < 0.0:
 			_anywhere()
 		else:
-			_player.seek(at * _player.current_animation_length)
+			_player.seek(at * _player.current_animation_length, flow != null)
 
 
 ## Only the part of a clip between two moments (seconds), round and round if
@@ -575,13 +576,16 @@ func play_part(clip: String, from: float, to: float, blend := 0.3, speed := 1.0,
 	anim = clip
 	anim_cycle = []
 	_gesture_left = 0.0
+	if flow != null:
+		flow.carry(clip, blend)
+		blend = 0.0
 	_player.speed_scale = absf(speed)
 	if speed < 0.0:
 		_player.play_section_backwards(clip, from, to, blend)
 	else:
 		_player.play_section(clip, from, to, blend)
-	if at >= 0.0:
-		_player.seek(at)
+	if at >= 0.0 or flow != null:
+		_player.seek(maxf(at, from) if speed >= 0.0 else to, flow != null)      # (the same clip again: it would go on where it was)
 
 
 ## How far through his clip he is, 0 to 1.
@@ -625,8 +629,16 @@ func _next_cycle(blend: float) -> void:
 	_cycle_left = randf_range(float(e[1]), float(e[2]))
 	_cycle_clip = String(e[0])
 	if _gesture_left <= 0.0 and _player.has_animation(_cycle_clip):
-		_player.play(_cycle_clip, blend)
+		_play_on(_cycle_clip, blend)
 		_anywhere()
+
+
+## His next clip aboard: faded in, or he moves over into it by himself (CrewFlow).
+func _play_on(clip: String, blend: float) -> void:
+	if flow != null:
+		flow.carry(clip, blend)
+		blend = 0.0
+	_player.play(clip, blend)
 
 
 ## A one-off clip (v0.53), then back to whatever he was doing: a nod as he
@@ -635,6 +647,8 @@ func _next_cycle(blend: float) -> void:
 ## speed: how fast it plays; from, to: the part of it that is played (seconds
 ## into the clip; to 0 = its end).
 func gesture(clip: String, blend := 0.3, speed := 1.0, from := 0.0, to := 0.0) -> bool:
+	if flow != null and clip.begins_with("gest/"):
+		return flow.gesture(clip)
 	if _player == null or _dying or not _player.has_animation(clip):
 		return false
 	_player.speed_scale = speed
@@ -723,6 +737,8 @@ func height() -> float:
 
 ## Let go of a one-off move early (he has to be somewhere).
 func end_gesture() -> void:
+	if flow != null:
+		flow.let_go()
 	if _gesture_left > 0.0:
 		_gesture_left = 0.0
 		_gesture = ""
@@ -746,7 +762,7 @@ func has_clip(clip: String) -> bool:
 
 
 func is_gesturing() -> bool:
-	return _gesture_left > 0.0
+	return _gesture_left > 0.0 or (flow != null and flow.busy())
 
 
 ## From one clip into another. An AnimationPlayer fades them at one flat speed,
@@ -755,6 +771,9 @@ func is_gesturing() -> bool:
 func _go(clip: String, blend: float, pace := 1.0) -> void:
 	if body != null and blend > 0.0:
 		body.ease_over(blend)
+		blend = 0.0
+	elif flow != null:
+		flow.carry(clip, blend)
 		blend = 0.0
 	_player.play(clip, blend, pace)
 
@@ -803,7 +822,7 @@ func _run_player(delta: float) -> void:
 		if anim_set != "loco":
 			var back := _cycle_clip if not anim_cycle.is_empty() else anim
 			if _player.has_animation(back):
-				_player.play(back, settle if done else 0.45)
+				_play_on(back, settle if done else 0.45)
 				_anywhere()
 	if anim_set == "loco":
 		if _dying:
