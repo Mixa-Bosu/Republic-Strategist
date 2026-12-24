@@ -171,11 +171,12 @@ const VALUE_LABELS := {
 	"pauldron": "Pauldron", "down": "Down", "up": "Up",
 }
 
-## Every key a look can have, with the plain trooper's value.
+## Every key a look can have, with the plain trooper's value. "cloth": whose
+## poncho it is (LCpl Moth's is his own: PonchoCloth.paint).
 const DEFAULT := {"armour": "trooper", "helmet": true, "binos": "none", "back": "none", "shoulder": "none",
 	"kama": false, "range": "none", "comms": false, "visor": false, "pads": false, "plate": false,
 	"antenna": false, "holster": false, "straps": false, "cross": false, "chest": false, "kilt": false, "pouch": false,
-	"clip": false, "gear": false, "comms2": false, "poncho": false, "marks": "none", "hair": "hair", "face": "", "gun": ""}
+	"clip": false, "gear": false, "comms2": false, "poncho": false, "cloth": "", "marks": "none", "hair": "hair", "face": "", "gun": ""}
 
 ## Rank markings (Casper's regiment textures, Dec 18): the same colours as the
 ## tracker's ranks. Texture prefix "unassigned_<value>_" (armor, helmet, pilot).
@@ -697,6 +698,34 @@ static func helmet_locked(t: Dictionary) -> bool:
 	return Cast.info(String(t.get("cast", ""))).get("helmet_locked", false)
 
 
+## Does he ever take his poncho off? (Moth never does: Casper, Dec 24, "lets
+## make him permanantly wear the cloth".) Whatever armour he's in, it's over it.
+## (Also when he's only aboard to try out, by the dev menu: "tries".)
+static func poncho_locked(t: Dictionary) -> bool:
+	return his_poncho(t) != ""
+
+
+static func his_poncho(t: Dictionary) -> String:
+	var ci := Cast.info(str(t.get("cast", t.get("tries", ""))))
+	return String(ci.body.cloth) if ci.get("poncho_locked", false) else ""
+
+
+## What there is to pick for him in this armour: parts(), and for a man who
+## never takes his poncho off without what doesn't go under one.
+static func parts_for(t: Dictionary, kit: String) -> Dictionary:
+	var have := parts(kit)
+	if not poncho_locked(t):
+		return have
+	have = have.duplicate()
+	for k in UNDER_PONCHO + ["poncho"]:
+		have.erase(k)
+	if have.has("back"):
+		have.back = have.back.filter(func(v): return v in OVER_PONCHO)
+		if have.back.size() < 2:
+			have.erase("back")
+	return have
+
+
 ## What he has on: his kit, and the parts that were picked for him. Until
 ## something about him changes he also has what his rank and class usually wear
 ## (GearShop: from then on he has what's in his locker).
@@ -716,6 +745,10 @@ static func fit_rules(t: Dictionary, b: Dictionary) -> Dictionary:
 				b.range = "none"
 			else:
 				b.visor = false
+	var his := his_poncho(t)
+	if his != "":
+		b.poncho = true
+		b.cloth = his
 	return comms_rule(b)
 
 
@@ -822,7 +855,7 @@ static func add_parts(model: Node, b: Dictionary) -> void:
 				under = "r" if b.back == "radio" else ""
 			for part in _add(model, "res://assets/models/" + String(FITS.get(mesh, {}).get(under, ADD_ONS[mesh]))):
 				if mesh == "poncho_scarf":
-					part.material_override = PonchoCloth.paint(b.back == "radio", false)
+					part.material_override = PonchoCloth.paint(b.back == "radio", false, String(b.get("cloth", "")))
 
 
 static func _add(model: Node, path: String) -> Array:

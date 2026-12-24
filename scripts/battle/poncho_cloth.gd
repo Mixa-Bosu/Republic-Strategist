@@ -70,7 +70,7 @@ const HIPS := Vector3(-0.003, 0.911, 0.090)
 const ARMS := 6                  ## (the first six are his arms)
 const OFF := 0.012               ## the net stays this far off them
 
-static var _paints := {}         ## the cloth's materials, with and without the backpack
+static var _paints := {}         ## the cloth's materials, with and without the backpack, and whose it is
 static var _hung := {}           ## how it hung on the last man it was put on (mesh -> knots), to start the next from
 
 var wind := Vector3.ZERO         ## in the world, metres a second
@@ -163,7 +163,7 @@ static func dress(rig: TrooperRig) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "poncho"
 	mi.mesh = load("res://assets/models/poncho_sheet%s.res" % ("_bare" if packs.is_empty() else ""))
-	mi.material_override = paint(not packs.is_empty(), true).duplicate()
+	mi.material_override = paint(not packs.is_empty(), true, String(Bodygroups.decode(rig.outfit).cloth)).duplicate()
 	rig.add_child(mi)
 	var c := PonchoCloth.new()
 	c.name = "PonchoCloth"
@@ -176,14 +176,16 @@ static func dress(rig: TrooperRig) -> void:
 		c.free()
 
 
-## Its material: of the sheet (`hangs`), or of the scarf.
-static func paint(packed: bool, hangs: bool) -> ShaderMaterial:
-	var key := [packed, hangs]
+## Its material: of the sheet (`hangs`), or of the scarf. `whose`: "" the
+## regiment's, or a man's own ("moth": torn, patched, with a knitted scarf).
+static func paint(packed: bool, hangs: bool, whose := "") -> ShaderMaterial:
+	var key := [packed, hangs, whose]
 	if not _paints.has(key):
 		var m := ShaderMaterial.new()
+		var his := "" if whose == "" else "_" + whose
 		m.shader = load("res://scripts/battle/poncho.gdshader")
-		m.set_shader_parameter("paint", load("res://assets/models/poncho%s.png" % ("" if packed else "_bare")))
-		m.set_shader_parameter("bumps", load("res://assets/models/poncho_n.png"))
+		m.set_shader_parameter("paint", load("res://assets/models/poncho%s%s.png" % [his, "" if packed else "_bare"]))
+		m.set_shader_parameter("bumps", load("res://assets/models/poncho%s_n.png" % his))
 		m.set_shader_parameter("weave", load("res://assets/models/poncho_weave.png"))
 		m.set_shader_parameter("hangs", hangs)
 		m.set_shader_parameter("lining", hangs)

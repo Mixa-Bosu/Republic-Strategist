@@ -37,7 +37,7 @@ const PRICES := {
 const OTHER := 20            # a part that isn't in the list yet
 const NAMES := {"back_pack": "Backpack", "back_arc": "ARC backpack", "back_jet": "Jetpack", "back_cody": "Jump pack",
 	"back_rocket": "RPS-6 launcher", "back_radio": "Radio backpack", "gun_dc15a": "DC-15A rifle"}
-const FREE_KEYS := ["armour", "helmet", "marks", "hair", "face"]
+const FREE_KEYS := ["armour", "helmet", "marks", "hair", "face", "cloth"]
 
 
 # ================================================================ what there is
@@ -280,7 +280,7 @@ static func change(t: Dictionary, body: Dictionary, key: String, value) -> Dicti
 		"hair", "face":
 			if not Bodygroups.helmet_locked(t):
 				out.helmet = false      # take it off so you can see the haircut
-	if on and look.get("poncho", false) and (key in Bodygroups.UNDER_PONCHO or (key == "back" and not value in Bodygroups.OVER_PONCHO)):
+	if on and look.get("poncho", false) and not Bodygroups.poncho_locked(t) and (key in Bodygroups.UNDER_PONCHO or (key == "back" and not value in Bodygroups.OVER_PONCHO)):
 		out.poncho = false              # nothing of that fits under it
 	return out
 

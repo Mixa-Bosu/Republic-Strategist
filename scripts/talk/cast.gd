@@ -296,10 +296,16 @@ const ALLIES := {
 		"body": {"marks": "litmus", "back": "radio"}},
 	"acrid": {"name": "Lance Corporal Acrid", "rank": "lance", "role": "83rd Chemical Warfare Regiment", "cls": "infantry", "col": "c8f52a", "kit": "83_man",
 		"body": {"marks": "acrid", "back": "radio"}},
+	# The fifth of them (Casper, Dec 24: "lets make him permanantly wear the
+	# cloth, I want him to be a LCPL"). Nothing he wears came as a set, and
+	# every patch on his poncho is off somebody else's.
+	"moth": {"name": "Lance Corporal Moth", "rank": "lance", "role": "83rd Chemical Warfare Regiment", "cls": "infantry", "col": "c8f52a", "kit": "83_man",
+		"poncho_locked": true,   # never takes it off
+		"body": {"marks": "moth", "back": "radio", "poncho": true, "cloth": "moth"}},
 }
 
-## Miasma Company, the four of the 83rd you deal with.
-const MIASMA := ["creed", "hex", "litmus", "acrid"]
+## Miasma Company, the five of the 83rd you deal with.
+const MIASMA := ["creed", "hex", "litmus", "acrid", "moth"]
 
 ## The regiments' commanders, on the channel Chime opens for you
 ## (contacts.gd, regiment_office.gd). Names and characters are Casper's (Dec

@@ -269,7 +269,7 @@ func _fill_calls() -> void:
 	if not _can_dress():
 		return
 	var kit := Bodygroups.kit_of(_t)
-	var parts := Bodygroups.parts(kit)
+	var parts := Bodygroups.parts_for(_t, kit)
 	if not Bodygroups.helmet_locked(_t):
 		_calls.add_child(_call("helmet", "Helmet", "helmet", [[true, "On"], [false, "Off"]], "head"))
 	if parts.has("shoulder"):
@@ -671,7 +671,7 @@ func _fill_notes() -> void:
 func _fill_kit() -> void:
 	var t := _t
 	var kit := Bodygroups.kit_of(t)
-	var parts := Bodygroups.parts(kit)
+	var parts := Bodygroups.parts_for(t, kit)
 	var cur := _look()
 	var new_man := RankRules.unassigned(t)
 	_cycler("Armour", "armour", _kits())

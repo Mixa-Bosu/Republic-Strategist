@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.166 (Dec 24): LCpl Moth, who never takes his cloth off
+Casper: "can we make one custom trooper again", "lets make him permanantly wear the cloth, I want him to be a LCPL".
+
+- **LCpl Moth** is the fifth man of Miasma Company. A luna moth in acid green sits on his forehead, with the helmet's fin for its body. His armour never came as a set: one forearm and one shin are plain white from the stores, one boot is green up to the calf, one knee has warning bars and the other is ash grey, and there's a patch painted on his cheek.
+- **His own cloth:** browner and more torn than the regiment's, whole pieces of the hem gone, rips sewn shut, and 13 patches cut out of other men's gear, one of them in Creed's ash grey. He has a knitted scarf round his neck.
+- **It stays on him.** In the lockers there is no poncho to take off, and nothing to try on that doesn't fit under one. In any armour, class or rank he has it over that.
+- He isn't in the story yet. Developer menu: "Miasma Company aboard" brings all five.
+- Checked: 2279 checks of the 83rd (Moth in six sets of armour and four ranks with every part tried on), and Moth in the game in 24 moves: the cloth holds in all but `life/cold`, which nothing plays yet.
+- For other code: `"poncho_locked"` on a card in `Cast` and `"cloth"` in its `body` (whose paint: `poncho_<cloth>.png`, `_bare`, `_n`), `Bodygroups.poncho_locked`, `his_poncho`, and `parts_for(t, kit)` for what there is to pick for one man.
+
 ## v0.165 (Dec 24): The 83rd Chemical Warfare Regiment, and a poncho of real cloth
 Casper's own regiment, his list: "2 non ash boots is the trooper, 3 non ash boots is the officer", two named troopers, a custom ARC sergeant with "the red triangle on his helmet but we will paint it green", a lieutenant "with some unique paint", "ARC Trooper, ARC Officer, ARF Trooper, ARF Officer" and "a kind of dark cloth that goes over them. I want it to have proper cloth physics".
 
