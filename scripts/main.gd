@@ -972,7 +972,7 @@ func _next_battle_text(pid: String) -> void:
 	# What this fight is about (v0.70), known before anyone goes down.
 	var job: Dictionary = Mission.KINDS[Mission.for_world(pid)]
 	var title := String(job.title)
-	_prompt_text.text = "Mission: %s\nLocation: %s\n%s\nSquad size: %d\nHostiles: %s%s%s" % [title, Game.planets[pid].name, job.brief, rep,
+	_prompt_text.text = "Mission: %s\nLocation: %s\n%s\nSquad size: %d\nHostiles: %s%s%s" % [title, Game.planets[pid].name, Mission.brief(job, "\n"), rep,
 		str(foes) if Game.knows_ground(pid) else "Unknown", " (Hutt enforcers)" if hutts else "", "\nPlanet guns: %d" % guns if guns > 0 else ""]
 	_prompt_plan.visible = _op_here(pid) and not down
 	# Do they know? (v0.99)

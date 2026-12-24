@@ -27,90 +27,90 @@ const CIS := "cis"
 const KINDS := {
 	"clear": {"title": "Area clearance", "on": ["attack", "defend"], "odds": 2,
 		"cols": 18, "rows": 12, "sites": [{"x": [0.35, 1.0]}, {"x": [0.25, 0.8]}], "hills": 2, "posts": 4,
-		"brief": "Objective: destroy all droids",
+		"brief": "Objective: Neutralise all hostiles",
 		"won": "Area clear", "lost": "Attack failed", "pay": {}},
 	"cannon": {"title": "Cannon demolition", "on": ["attack"], "odds": 3, "guards": true,
 		"cols": 22, "rows": 14, "sites": [{"x": [0.55, 1.0], "plans": ["guard_post", "depot", "command_post", "holding_block"]}, {"x": [0.2, 0.6]}],
 		"hills": 3, "posts": 5, "guns": 2, "guard": "guns",
-		"brief": "Objective: destroy both cannons with charges",
+		"brief": "Objective: Destroy both cannons with charges",
 		"won": "Cannons destroyed", "lost": "Cannons still firing. Fall back.",
 		"pay": {"credits": 120}},
 	"rescue": {"title": "Prisoner rescue", "on": ["attack"], "odds": 4, "guards": true,
 		"cols": 21, "rows": 13, "sites": [{"x": [0.6, 1.0], "plans": ["holding_block", "command_post", "strongroom", "depot"]}, {"x": [0.2, 0.6]}],
 		"hills": 3, "posts": 5, "guard": "site", "zone": "left",
-		"brief": "Objective: free the prisoner, extract to the LAAT. Optional: destroy all droids",
+		"brief": "Objective: Free prisoner, extract detachment", "optional": "Neutralise all hostiles",
 		"won": "Prisoner extracted", "lost": "Prisoner lost. Fall back.", "pay": {"credits": 60}},
 	"hold": {"title": "Landing zone defence", "on": ["attack"], "odds": 3,
 		"cols": 19, "rows": 14, "sites": [{"x": [0.6, 1.0]}, {"x": [0.5, 0.9]}], "hills": 2, "posts": 4, "zone": "start", "start": "zone",
-		"brief": "Objective: hold the landing zone until reinforcements land",
+		"brief": "Objective: Hold landing zone until reinforcements land",
 		"won": "Landing zone secured", "lost": "Landing zone lost. Fall back.",
 		"pay": {"supplies": 40}},
 	"general": {"title": "Eliminate general", "on": ["attack"], "odds": 0, "guards": true,
 		"cols": 20, "rows": 13, "sites": [{"x": [0.62, 1.0], "plans": ["command_post", "barracks", "strongroom", "relay_L"]}, {"x": [0.2, 0.62]}],
 		"hills": 2, "posts": 4, "guard": "site",
-		"brief": "Objective: eliminate the general. All droids shut down.",
+		"brief": "Objective: Eliminate general. Result: all droids shut down",
 		"won": "General eliminated. Droids shutting down.", "lost": "General still active. Fall back.", "pay": {}},
 	"relay": {"title": "Relay defence", "on": ["defend"], "odds": 3,
 		"cols": 18, "rows": 13, "sites": [{"x": [0.45, 0.95]}, {"x": [0.4, 1.0]}], "hills": 2, "posts": 3, "relay": true,
-		"brief": "Objective: protect the relay until the droids are destroyed",
+		"brief": "Objective: Protect relay, neutralise all hostiles",
 		"won": "Relay secured", "lost": "Relay destroyed. Fall back.", "pay": {"credits": 80}},
 	"escort": {"title": "Scientist escort", "on": ["defend"], "odds": 3, "guards": true,
 		"cols": 21, "rows": 12, "sites": [{"x": [0.3, 0.65]}, {"x": [0.5, 0.9]}], "hills": 2, "posts": 4, "zone": "right", "guard": "zone",
-		"brief": "Objective: escort the scientist to the LAAT. Unarmed.",
+		"brief": "Objective: Extract scientist (unarmed)",
 		"won": "Scientist extracted", "lost": "Scientist lost. Fall back.", "pay": {"credits": 80, "supplies": 20}},
 	# The jobs of a mission with several detachments (operation.gd). They never
 	# come up by themselves.
 	"slice": {"title": "Gate breach", "on": [], "odds": 0, "guards": true, "quiet": true,
 		"cols": 20, "rows": 12, "sites": [{"x": [0.3, 0.78], "plans": ["guard_post", "depot", "signal_station"]}],
 		"hills": 2, "posts": 4, "wall": "gate", "guard": "gate",
-		"brief": "Objective: slice gate lock before the alarm",
+		"brief": "Objective: Slice gate lock unseen",
 		"won": "Gate open", "lost": "Gate sealed", "pay": {}},
 	"secure": {"title": "Base assault", "on": [], "odds": 0, "guards": true,
 		"cols": 22, "rows": 14, "sites": [{"x": [0.62, 1.0], "plans": ["command_post"]}, {"x": [0.25, 0.7], "plans": ["barracks", "signal_station", "relay_L"]},
 			{"x": [0.25, 0.95], "plans": ["depot", "guard_post", "holding_block"]}],
 		"hills": 0, "posts": 4, "wall": "north", "guard": "sites",
-		"brief": "Objective: capture all 3 buildings",
+		"brief": "Objective: Capture all buildings",
 		"won": "Base captured", "lost": "Base assault failed", "pay": {"credits": 60, "supplies": 30}},
 	"docks": {"title": "Dock capture", "on": [], "odds": 0, "guards": true,
 		"cols": 20, "rows": 14, "sites": [{"x": [0.25, 0.7], "plans": ["guard_post", "depot", "signal_station", "relay_L"]}],
 		"hills": 2, "posts": 4, "zone": "docks", "guard": "zone",
-		"brief": "Objective: eliminate commander before lift-off",
+		"brief": "Objective: Eliminate commander before lift-off",
 		"won": "Commander eliminated", "lost": "Commander escaped", "pay": {"credits": 60}},
 	# (The prison break, v0.112. Its last job is a "hold" with words of its own.)
 	"power": {"title": "Power cut", "on": [], "odds": 0, "guards": true, "quiet": true, "alert": 4, "shut": 5,
 		"cols": 21, "rows": 13, "sites": [{"x": [0.25, 0.75], "plans": ["signal_station", "depot", "guard_post"]}],
 		"hills": 2, "posts": 5, "gens": 3, "guard": "gens",
-		"brief": "Objective: shut down 3 generators",
+		"brief": "Objective: Shut down 3 generators",
 		"won": "Power out", "lost": "Backup power online", "pay": {}},
 	"cells": {"title": "Cell block", "on": [], "odds": 0, "guards": true,
 		"cols": 22, "rows": 14, "sites": [{"x": [0.55, 1.0], "plans": ["prison"]}, {"x": [0.25, 0.75], "plans": ["guard_post", "barracks", "signal_station"]}],
 		"hills": 0, "posts": 5, "wall": "north", "guard": "site", "zone": "left",
-		"brief": "Objective: free prisoners, reach exit",
+		"brief": "Objective: Free and extract prisoners", "optional": "Neutralise all hostiles",
 		"won": "Prisoners freed", "lost": "Prisoners lost", "pay": {"credits": 60}},
 	# (The siege gun, v0.115. Its last job is a "hold" too.)
 	"shield": {"title": "Shield assault", "on": [], "odds": 0, "guards": true,
 		"cols": 23, "rows": 13, "sites": [{"x": [0.2, 0.62], "plans": ["guard_post", "depot", "signal_station", "relay_L"]}],
 		"hills": 2, "posts": 5, "core": true, "guard": "core",
-		"brief": "Objective: destroy shield projector",
+		"brief": "Objective: Destroy shield projector",
 		"won": "Shield down", "lost": "Shield still up", "pay": {}},
 	"gun": {"title": "Gun demolition", "on": [], "odds": 0, "guards": true,
 		"cols": 23, "rows": 15, "sites": [{"x": [0.2, 0.6], "plans": ["guard_post", "depot", "barracks", "signal_station"]}],
 		"hills": 2, "posts": 5, "big": true, "guard": "gens",
-		"brief": "Objective: plant 3 charges",
+		"brief": "Objective: Plant 3 charges",
 		"won": "Gun destroyed", "lost": "Gun still standing", "pay": {"credits": 80}},
 	# (The city, v0.118.)
 	"bridge": {"title": "Bridge capture", "on": [], "odds": 0, "guards": true, "quiet": true, "alert": 4, "shut": 4,
 		"cols": 24, "rows": 13, "sites": [{"x": [0.62, 1.0], "plans": ["guard_post", "depot", "holding_block", "signal_station"]}],
 		"hills": 0, "posts": 5, "city": "canal", "guard": "gens",
-		"brief": "Objective: disarm 3 bridge charges",
+		"brief": "Objective: Disarm 3 charges",
 		"won": "Bridge secured", "lost": "Bridge destroyed", "pay": {}},
 	"streets": {"title": "Street fight", "on": [], "odds": 0, "guards": true,
 		"cols": 25, "rows": 15, "sites": [], "hills": 0, "posts": 6, "city": "streets", "tanks": 2, "guard": "tanks",
-		"brief": "Objective: destroy both droid tanks",
+		"brief": "Objective: Destroy droid tanks",
 		"won": "Streets clear", "lost": "Streets lost", "pay": {"supplies": 30}},
 	"post": {"title": "Command post", "on": [], "odds": 0, "guards": true,
 		"cols": 23, "rows": 17, "sites": [], "hills": 0, "posts": 4, "city": "square", "guard": "zone",
-		"brief": "Objective: capture the command post",
+		"brief": "Objective: Capture command post",
 		"won": "City captured", "lost": "Command post lost", "pay": {"credits": 80}},
 }
 const CHARGES := ["Turntable", "Ammo lift", "Power feed"]     # where they go on the siege gun
@@ -1133,7 +1133,7 @@ func _relief() -> void:
 		return
 	if kind in PRISON and not swept:
 		swept = true
-		b._log_msg("[color=#7dff9a]All droids destroyed. Bonus: +%d credits[/color]" % SWEEP_PAY)
+		b._log_msg("[color=#7dff9a]All hostiles neutralised. Bonus: +%d credits[/color]" % SWEEP_PAY)
 	calls += 1
 	waves.append({"at": int(b.round_no) + RELIEF, "n": mini(clampi(roundi(strength / 4.0), 1, 3) + calls, _few(RELIEF_MOST)), "side": ["right", "top", "bottom"].pick_random(), "called": true})
 	_say_relief()
@@ -1903,96 +1903,81 @@ func prize(u: Dictionary, f: Dictionary) -> int:
 
 ## For the goal pane: {title, lines: [{text, done, now, of}], stats: ["Label: value"],
 ## rounds_left, warn}. A step is two or three words, verb first (Casper, Dec 22:
-## "less like a sentence and more like stats").
+## "less like a sentence and more like stats"). Casper, Dec 24: "Free Prisoner / Optional: Neutralise all hostiles / Extract
+## detachment. And base other objective trackers like this one, a bit more
+## simple and wording is nicer". So: a line for each goal, verb first, a count
+## when there are several of the same, what's optional after the main goals, and
+## the way out last. How it's done is on the buttons and in the help.
 func goal_state() -> Dictionary:
 	var lines := []
 	var stats := []
+	var way_out := {}
 	var left := -1
 	var warn := ""
 	match kind:
 		"clear":
 			lines.append(_all_foes())
 		"cannon":
-			for g in guns:
-				var txt := "Plant charge: %s" % String(g.name).to_lower()
-				if g.blown:
-					txt = "%s destroyed" % g.name
-				elif int(g.set) >= 0:
-					txt = "%s: charge set, get clear" % g.name
-				lines.append({"text": txt, "done": g.blown, "now": 0, "of": 0})
+			lines.append(_line("Destroy cannons", guns.filter(func(g): return g.blown).size(), guns.size()))
 			if guns.any(func(g): return int(g.set) >= 0):
 				warn = "Charge detonates next turn. Get clear."
 		"rescue":
-			var goals := _cell_goals()
-			var locked: bool = b.doors.any(func(d): return d.cell in goals)
-			lines.append({"text": "Breach cell", "done": not locked or not vip.is_empty(), "now": 0, "of": 0})
-			lines.append({"text": "Free %s" % info.get("prisoner_name", "prisoner"), "done": not vip.is_empty(), "now": 0, "of": 0})
-			lines.append({"text": "Extract to LAAT", "done": over == REP, "now": 0, "of": 0})
+			lines.append(_goal("Free %s" % info.get("prisoner_name", "prisoner"), not vip.is_empty()))
+			way_out = _goal("Extract detachment", over == REP)
 		"power":
-			for g in gens:
-				lines.append({"text": "Shut down %s" % String(g.name).to_lower(), "done": g.off, "now": 0, "of": 0})
+			lines.append(_line("Shut down generators", gens.filter(func(g): return g.off).size(), gens.size()))
 			if loud:
 				left = maxi(0, shut_at - int(b.round_no) + 1)
 				warn = "Backup power starting"
 			elif alert > 0:
 				warn = "Alarm: %d/%d" % [alert, alert_at()]
 		"shield":
-			lines.append({"text": "Destroy shield projector", "done": int(core.hp) <= 0, "now": 0, "of": 0})
+			lines.append(_goal("Destroy shield projector", int(core.hp) <= 0))
 			stats.append("Projector health: %d/%d" % [maxi(0, int(core.hp)), int(core.max_hp)])
-			stats.append("Shield: stops blaster fire")
 		"gun":
-			for g in gens:
-				lines.append({"text": "%s: %s" % ["Charge set" if g.off else "Plant charge", String(g.name).to_lower()], "done": g.off, "now": 0, "of": 0})
-			if not dome.is_empty():
-				stats.append("Shield: stops blaster fire")
+			lines.append(_line("Plant charges", gens.filter(func(g): return g.off).size(), gens.size()))
 			if fuse >= 0 and over == "":
 				warn = "Detonation: next turn. Safe distance: %d tiles" % (BIG_BLAST + 1)
 		"bridge":
-			for g in gens:
-				lines.append({"text": "%s: %s" % ["Disarmed" if g.off else "Disarm charge", String(g.name).to_lower()], "done": g.off, "now": 0, "of": 0})
+			lines.append(_line("Disarm charges", gens.filter(func(g): return g.off).size(), gens.size()))
 			if loud:
 				left = maxi(0, shut_at - int(b.round_no) + 1)
 				warn = "Bridge detonation: %d round%s" % [left, "" if left == 1 else "s"]
 			elif alert > 0:
 				warn = "Alarm: %d/%d" % [alert, alert_at()]
 		"streets":
+			lines.append(_line("Destroy droid tanks", tanks.filter(func(t): return int(t.hp) <= 0).size(), tanks.size()))
 			for t in tanks:
-				lines.append({"text": "Destroy %s" % String(t.t.name).to_lower(), "done": int(t.hp) <= 0, "now": 0, "of": 0})
 				if int(t.hp) > 0:
 					stats.append("%s health: %d/%d" % [t.t.name, int(t.hp), int(t.max_hp)])
-			stats.append("Tank armour: blasters -%d" % PLATE)
 		"post":
-			lines.append(_line("Hold command post", taken, CAPTURE))
-			var n := _at_post()
-			stats.append("Clones in zone: %d" % n[0])
-			if n[0] > 0 and b.fighters(CIS).any(func(u): return zone.has_point(u.cell) and b.in_sight(u)):
+			lines.append(_line("Capture command post", taken, CAPTURE))
+			if _at_post()[0] > 0 and b.fighters(CIS).any(func(u): return zone.has_point(u.cell) and b.in_sight(u)):
 				warn = "Command post contested"
 		"cells":
 			var all := _cells()
-			var in_cells: int = b.doors.filter(func(d): return d.vault and String(d.state) == "locked").size()
 			var up := free.filter(func(m): return int(m.hp) > 0)
-			if in_cells > 0 or not edge.get("open", false):
-				lines.append(_line("Breach cells", all - in_cells, all))
 			lines.append(_line("Free prisoners", free.size(), all))
-			lines.append(_line("Reach exit", up.filter(func(m): return zone.has_point(m.cell)).size(), maxi(1, up.size()) if not _locked_up() else all))
+			way_out = _line("Extract prisoners", up.filter(func(m): return zone.has_point(m.cell)).size(), maxi(1, up.size()) if not _locked_up() else all)
 			if free.size() > up.size():
 				warn = "Prisoners lost: %d" % (free.size() - up.size())
 		"hold":
-			lines.append({"text": String(info.get("goal", "Hold landing zone")), "done": held >= hold_for(), "now": 0, "of": 0})
+			lines.append(_goal(String(info.get("goal", "Hold landing zone")), held >= hold_for()))
 			if not free.is_empty():
-				lines.append({"text": "Protect prisoners", "done": false, "now": 0, "of": 0})
-				stats.append("Prisoners alive: %d/%d" % [free.filter(func(m): return int(m.hp) > 0).size(), free.size()])
+				var men := _line("Protect prisoners", free.filter(func(m): return int(m.hp) > 0).size(), free.size())
+				men.done = false
+				lines.append(men)
 			left = hold_for() - held
 			if slip > 0:
 				warn = "%s contested. Lost at end of turn." % String(info.get("zone_name", "Landing zone"))
 		"general":
-			lines.append({"text": "Eliminate %s" % (boss.t.name if not boss.is_empty() else "general"), "done": not boss.is_empty() and boss.hp <= 0, "now": 0, "of": 0})
+			lines.append(_goal("Eliminate %s" % (_short(boss.t.name) if not boss.is_empty() else "general"), not boss.is_empty() and boss.hp <= 0))
 		"relay":
-			lines.append({"text": "Protect relay", "done": false, "now": 0, "of": 0})
+			lines.append(_goal("Protect relay", false))
 			lines.append(_all_foes())
 			stats.append("Relay health: %d/%d" % [maxi(0, int(relay.get("hp", 0))), RELAY_HP])
 		"escort":
-			lines.append({"text": "Extract %s to LAAT" % (vip.t.name if not vip.is_empty() else "scientist"), "done": over == REP, "now": 0, "of": 0})
+			lines.append(_goal("Extract %s" % (vip.t.name if not vip.is_empty() else "scientist"), over == REP))
 		"slice":
 			lines.append(_line("Slice gate lock", LOCK if over == REP else int(gate.cut), LOCK))
 			if loud:
@@ -2001,18 +1986,15 @@ func goal_state() -> Dictionary:
 			elif alert > 0:
 				warn = "Alarm: %d/%d" % [alert, alert_at()]
 		"secure":
-			for r in rooms:
-				lines.append({"text": "Capture %s" % String(r.name).to_lower(), "done": r.ours, "now": 0, "of": 0})
+			lines.append(_line("Capture buildings", rooms.filter(func(r): return r.ours).size(), rooms.size()))
 		"docks":
+			lines.append(_goal("Secure landing pad", b.fighters(REP).any(func(u): return zone.has_point(u.cell))))
+			lines.append(_goal("Eliminate %s" % _short(boss.t.name if not boss.is_empty() else edge.get("chief", {}).get("name", "commander")), not boss.is_empty() and int(boss.hp) <= 0))
 			if boss.is_empty():
-				lines.append({"text": "Reach landing pad", "done": b.fighters(REP).any(func(u): return zone.has_point(u.cell)), "now": 0, "of": 0})
-				lines.append({"text": "Eliminate %s" % _short(edge.get("chief", {}).get("name", "commander")), "done": false, "now": 0, "of": 0})
 				if known == "" or int(b.round_no) > 1:
 					warn = "Commander arrives: round %d" % maxi(int(b.round_no), int(edge.get("head", HEAD)))
-			else:
-				lines.append({"text": "Eliminate %s" % _short(boss.t.name), "done": int(boss.hp) <= 0, "now": 0, "of": 0})
-				if zone.has_point(boss.cell) and int(boss.hp) > 0:
-					warn = "Lift-off: end of this turn" if engines == ENGINES - 1 else "Commander on landing pad"
+			elif zone.has_point(boss.cell) and int(boss.hp) > 0:
+				warn = "Lift-off: end of this turn" if engines == ENGINES - 1 else "Commander on landing pad"
 	if after:
 		# The job itself is done: what's left is the man in the cell.
 		for l in lines:
@@ -2020,11 +2002,11 @@ func goal_state() -> Dictionary:
 		left = -1
 		warn = ""
 	if not kind in PRISON and (_locked_up() or not inmate.is_empty()):
-		lines.append({"text": "Free prisoner", "done": not _locked_up(), "now": 0, "of": 0})
+		lines.append(_goal("Free prisoner", not _locked_up()))
 		if not inmate.is_empty() and int(inmate.hp) <= 0 and not after:
 			warn = "Prisoner down"
-	if kind in PRISON:
-		lines.append({"text": "Optional: destroy all droids", "done": swept, "now": 0, "of": 0, "extra": true})
+	if info.has("optional"):
+		lines.append(optional(String(info.optional), swept))
 	if relief_in() >= 0:
 		warn = "Enemy reinforcements: %s" % _rounds(relief_in())
 	if not incoming().is_empty():
@@ -2032,11 +2014,18 @@ func goal_state() -> Dictionary:
 	if warn == "" and known != "" and int(b.round_no) == 1:
 		warn = "Droids alerted"
 	if b.radio.on_air():
-		lines.append({"text": "Stop distress call", "done": false, "now": 0, "of": 0})
+		lines.append(optional("Stop distress call", false))
 		warn = b.radio.warning() if warn == "" else warn
 	if warn == "" and waves.any(func(w): return int(w.n) > 0 and int(w.at) <= int(b.round_no)):
 		warn = "Enemy reinforcements: end of this turn"
+	if not way_out.is_empty():
+		lines.append(way_out)
 	return {"title": String(info.title), "lines": lines, "stats": stats, "rounds_left": left, "warn": warn}
+
+
+## The same in one line, for the landing screen and the log.
+static func brief(job: Dictionary, gap := ". ") -> String:
+	return String(job.brief) + (gap + "Optional: " + String(job.optional) if job.has("optional") else "")
 
 
 static func _short(name: String) -> String:
@@ -2046,10 +2035,18 @@ static func _short(name: String) -> String:
 ## No count on this one: how many are left is the pane's own line, and only if
 ## you have intel.
 func _all_foes() -> Dictionary:
-	return {"text": "Destroy all droids", "done": b.fighters(CIS).is_empty() and _pending() == 0, "now": 0, "of": 0}
+	return _goal("Neutralise all hostiles", b.fighters(CIS).is_empty() and _pending() == 0)
 
 
-func _line(text: String, now: int, of: int) -> Dictionary:
+static func _goal(text: String, done: bool) -> Dictionary:
+	return {"text": text, "done": done, "now": 0, "of": 0}
+
+
+static func optional(text: String, done: bool) -> Dictionary:
+	return {"text": "Optional: " + text, "done": done, "now": 0, "of": 0, "extra": true}
+
+
+static func _line(text: String, now: int, of: int) -> Dictionary:
 	return {"text": text, "done": of > 0 and now >= of, "now": clampi(now, 0, of), "of": of}
 
 
@@ -2067,9 +2064,9 @@ func marks() -> Array:
 				for c in _cell_goals():
 					out.append({"kind": "spot", "cell": c, "col": "gold", "text": ""})
 			else:
-				out.append({"kind": "zone", "rect": zone, "col": "blue", "text": "Gunship"})
+				out.append({"kind": "zone", "rect": zone, "col": "blue", "text": "Extraction"})
 		"escort":
-			out.append({"kind": "zone", "rect": zone, "col": "blue", "text": "Gunship"})
+			out.append({"kind": "zone", "rect": zone, "col": "blue", "text": "Extraction"})
 		"cannon":
 			for g in guns:
 				if not g.blown:

@@ -42,7 +42,6 @@ var animate := true           # false while auto-resolving
 var _ending := false
 var tutorial := false
 var layout := ""              # a hand-made map for the next battle ("outpost"); used once
-var _goal_word := "Objective: clear the corridor."
 var test := false             # a dev-menu test battle (throwaway clones, no results kept)
 var _tutorial_step := 0
 var _log_lines: Array = []
@@ -127,7 +126,7 @@ func start(pid: String) -> void:
 	var pool := _helped_pool(pid)
 	next_edge = {"armour": true} if help.get("tank", false) else {}
 	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, pool, _enemy_pool(pid))
-	_log_msg("Landed on %s. %s" % [Game.planets[pid].name, String(mission.info.brief)])
+	_log_msg("Landed on %s. %s" % [Game.planets[pid].name, Mission.brief(mission.info)])
 	if not help.is_empty():
 		_log_msg("%s." % Contacts.help_text(pid, [mission.kind]))
 		Contacts.aid_used()
@@ -160,7 +159,7 @@ func start_job(job: Dictionary) -> void:
 	next_mission = String(job.kind)
 	next_op = job
 	_begin(String(job.pid), String(job.pid), String(job.title), job.men, job.foes)
-	_log_msg("%s. %s" % [String(mission.info.title), String(mission.info.brief)])
+	_log_msg("%s. %s" % [String(mission.info.title), Mission.brief(mission.info)])
 	if mission.known != "":
 		_log_msg("[color=#ff8a6a]Droids alerted:[/color] %s." % mission.known)
 	if not mission.armour.is_empty():
@@ -196,7 +195,7 @@ func start_test(pid: String, rep: Array, cis: Array, sky := "") -> void:
 	var defending: bool = Game.planets[pid].owner == Game.REPUBLIC
 	next_mission = Mission.force if Mission.force != "" else Mission.pick("defend" if defending else "attack", false, ["", ""])
 	_begin(pid, pid, "Test battle: %s (%s)" % [Game.planets[pid].name, "defence" if defending else "siege"], rep, cis)
-	_log_msg("Test battle: no XP, no losses. %s" % String(mission.info.brief))
+	_log_msg("Test battle: no XP, no losses. %s" % Mission.brief(mission.info))
 	_orbit_setup(pid, sky)
 	_opening_barrage(pid)
 
@@ -240,10 +239,8 @@ func start_tutorial() -> void:
 		# The 5th Fleet opening (Casper, Dec 18): a droid outpost in the
 		# canyons of Anaxes, the survivors of the Bastion against its guard.
 		layout = "outpost"
-		_goal_word = "Objective: capture the outpost."
 		_begin("tutorial", "outpost", "Capture the droid outpost!", rep, cis)
 	else:
-		_goal_word = "Objective: clear the corridor."
 		_begin("tutorial", "ship", "Droids aboard Mixoo-1!", rep, cis)
 	_hint_next()
 
@@ -278,7 +275,7 @@ func start_boarding(a: Dictionary, e: Dictionary) -> void:
 		foes.append({"t": {"name": names[i % names.size()], "rank": "corporal" if i == 0 else "private", "role": "",
 			"droid": true, "pirate": true, "uid": -100 - i}, "army": -1})
 	_begin("boarding", "ship", "Boarders aboard %s!" % a.name, rep, foes)
-	_log_msg("Boarders: %s's crew. Objective: hold the corridors." % e.captain)
+	_log_msg("Boarders: %s's crew. Objective: Neutralise all hostiles" % e.captain)
 
 
 ## Beside another regiment (Soi's 496th, v0.52; beside.gd): one detachment of
@@ -3260,7 +3257,7 @@ func _finish(winner: String) -> void:
 	elif mission != null:
 		_log_msg("[b]%s[/b]" % mission.last_word(winner))
 	else:
-		_log_msg("[b]%s[/b]" % ("Victory! All droids destroyed." if winner == Game.REPUBLIC else "Defeat"))
+		_log_msg("[b]%s[/b]" % ("Victory! All hostiles neutralised." if winner == Game.REPUBLIC else "Defeat"))
 	if not tutorial:
 		_bleed_stops()
 	var longer := 0.0
@@ -4123,33 +4120,38 @@ func _objectives() -> Array:
 	return out
 
 
-## The goal pane during a boarding: where their leader is and what's left to do.
+## The optional steps aboard a prize. (Locking the pods is how you catch him,
+## not a goal: that one is on the console and in Vale's lines.)
+func prize_steps() -> Array:
+	var out := []
+	if not leader.is_empty() and leader_state != "escaped":
+		out.append(Mission.optional("Capture %s" % Mission._short(leader.t.name), leader_state == "caught"))
+	if deck.poi.has("data"):
+		out.append(Mission.optional("Search ship's computer", data_used != ""))
+	if deck.poi.has("helm"):
+		out.append(Mission.optional("Take helm", helm_taken))
+	return out
+
+
+## The goal pane during a boarding: where their leader is.
 func _prize_lines() -> Array:
 	var out := []
 	if not leader.is_empty():
-		var nm: String = leader.t.name
+		var nm := Mission._short(leader.t.name)
 		var eta := leader_eta()
 		match leader_state:
 			"wipe":
-				out.append("[color=#ffd166]★ %s:[/color] wiping computers. Leaves in %d round%s" % [nm, leader_wait, "" if leader_wait == 1 else "s"])
+				out.append("[color=#ffd166]%s:[/color] wiping computers, %s" % [nm, Mission._rounds(leader_wait)])
 			"run":
-				out.append("[color=#ff6060]★ %s: heading for the pods[/color]%s" % [nm, ". Arrives in %d rounds" % eta if eta > 0 else ""])
+				out.append("[color=#ff6060]%s: running to the pods%s[/color]" % [nm, ", " + Mission._rounds(eta) if eta > 0 else ""])
 			"pod":
-				out.append("[color=#ff6060]★ %s: at the pods%s[/color]" % [nm, ". Lock: %d round%s" % [pods_locked, "" if pods_locked == 1 else "s"] if pods_locked > 0 else ". Launch: next round"])
+				out.append("[color=#ff6060]%s: at the pods%s[/color]" % [nm, ", locked %s" % Mission._rounds(pods_locked) if pods_locked > 0 else ". Launch: next round"])
 			"cornered":
-				out.append("[color=#ffd166]★ %s: cut off from the pods[/color]" % nm)
-			"caught":
-				out.append("[color=#7dff9a]★ Captured: %s[/color]" % nm)
+				out.append("[color=#ffd166]%s: cut off from the pods[/color]" % nm)
 			"escaped":
-				out.append("[color=#8796ab]★ Escaped: %s[/color]" % nm)
+				out.append("[color=#8796ab]Escaped: %s[/color]" % nm)
 	if pods_locked > 0 and leader_state != "pod":
-		out.append("[color=#6fd0ff]Escape pods: locked, %d rounds[/color]" % pods_locked)
-	elif not console_used and leader_state in ["wipe", "run", "pod", "cornered"]:
-		out.append("[color=#8796ab]Optional: lock pods (security console)[/color]")
-	if data_used == "" and deck.poi.has("data"):
-		out.append("[color=#8796ab]Optional: search the ship's computer[/color]")
-	if not helm_taken:
-		out.append("[color=#8796ab]Optional: shut down droids (helm)[/color]")
+		out.append("[color=#6fd0ff]Escape pods: locked, %s[/color]" % Mission._rounds(pods_locked))
 	return out
 
 
@@ -4190,7 +4192,7 @@ const HINTS := [
 	["interact", "Storeroom: locked. Move Chime next to the door, press 3 to open it.\nThe computer core works the same way.", true],
 	["util", "4: class ability\nCider: medkit. Soi: mark. Bell: RPS-6. Riflemen: thermal detonator.", true],
 	["end", "End turn: button, bottom right\nRed cones: droids on overwatch. Go around them.", false],
-	["", "{goal}\nCamera: WASD, Q and E", false],
+	["", "Objective: Neutralise all hostiles\nCamera: WASD, Q and E", false],
 ]
 
 
@@ -4200,7 +4202,7 @@ func _hint_next() -> void:
 		return
 	if String(HINTS[_tutorial_step][0]) == "interact" and not alive(Game.REPUBLIC).any(func(u): return u.get("slicer", false)):
 		_tutorial_step += 1      # (Chime stayed aboard: nobody here can open that lock)
-	hud.lesson(String(HINTS[_tutorial_step][1]).replace("{goal}", _goal_word))
+	hud.lesson(String(HINTS[_tutorial_step][1]))
 
 
 func _hint_event(kind: String) -> void:
@@ -4807,20 +4809,23 @@ func _status_text(u: Dictionary) -> String:
 	return "" if bits.is_empty() else " · " + ", ".join(bits)
 
 
-## The goal pane on an open field: what the compound still holds.
-func _compound_lines() -> Array:
+## The optional steps on a field without a mission of its own (the outpost).
+func compound_steps() -> Array:
 	var out := []
 	for p in props:
-		if p.used:
-			continue
-		match String(p.kind):
-			"terminal":
-				out.append("[color=#8796ab]Optional: slice %s[/color]" % p.name)
-			"captive":
-				if _vault_open():
-					out.append("[color=#7dff9a]Optional: free prisoner[/color]")
-	if doors.any(func(d): return d.vault and d.state == "locked"):
-		out.append("[color=#8796ab]Vault: locked. Needs: Signaller[/color]")
+		if p.kind == "terminal":
+			out.append(Mission.optional("Slice computer core" if p.term == "core" else "Slice terminal", p.used))
+	if doors.any(func(d): return d.vault):
+		out.append(Mission.optional("Open vault" if _vault_open() else "Open vault (Signaller)", _vault_open()))
+	if _vault_open():
+		for p in props:
+			if p.kind == "captive":
+				out.append(Mission.optional("Free prisoner", p.used))
+	return out
+
+
+func _compound_lines() -> Array:
+	var out := []
 	if units.any(func(u): return u.hp > 0 and u.get("turret", false) and u.side == Game.CIS):
 		out.append("[color=#ff8a6a]Enemy turret active[/color]")
 	return out

@@ -677,9 +677,9 @@ func goals() -> Dictionary:
 			stats.append("[color=#%s]Rounds left: %d[/color]" % [UITheme.GOLD.to_html(false), maxi(1, int(job.rounds_left))])
 		stats.append_array(job.get("stats", []))
 	else:
-		var foes: Array = battle.fighters(Game.CIS)
-		steps = [{"text": "Destroy all droids" if foes.all(func(w): return w.t.get("droid", false) and not w.t.get("pirate", false)) else "Defeat all enemies", "done": foes.is_empty()}]
-		stats = battle._prize_lines() if not battle.deck.is_empty() else battle._compound_lines()
+		steps = [{"text": "Neutralise all hostiles", "done": battle.fighters(Game.CIS).is_empty()}]
+		steps.append_array(battle.compound_steps() if battle.deck.is_empty() else battle.prize_steps())
+		stats = battle._compound_lines() if battle.deck.is_empty() else battle._prize_lines()
 	stats.push_front("Remaining hostiles: %s" % (str(battle.fighters(Game.CIS).size()) if battle.foes_known() else "Unknown"))
 	if battle.air.line() != "":
 		stats.append(battle.air.line())

@@ -93,7 +93,7 @@ const JOBS := {
 				"says": ["It's on us now.", "Then we knock.", "They know we're coming. Let them."]},
 			"skip": {"known": "gate blown", "rush": 1, "word": "Base: alerted. Reinforcements: {rush}, round 1"}}},
 	"base": {"kind": "secure", "name": "Base assault", "icon": "flag", "foes": 9,
-		"facts": [["Objective", "Capture 3 buildings"], ["Priority", "Required for victory"]], "best": "",
+		"facts": [["Objective", "Capture all buildings"], ["Priority", "Required for victory"]], "best": "",
 		"again": ["The base is ours to take. Check your weapons.", "They want us in the base next.", "Next stop, the base."],
 		"then": {
 			"clean": {"title": "Base captured", "head": 4, "escort": 2, "word": "Commander arrives: round 4. Guards: {escort}",
@@ -126,7 +126,7 @@ const JOBS := {
 				"heard": "The power's still on. They're all awake in there.",
 				"says": ["We do it the loud way.", "Then we open every door by hand.", "Lights on, guns up."]}}},
 	"cells": {"kind": "cells", "name": "Cell block", "icon": "lock", "foes": 10,
-		"facts": [["Objective", "Free 3 prisoners"], ["Priority", "Required for victory"]], "best": "",
+		"facts": [["Objective", "Free and extract 3 prisoners"], ["Priority", "Required for victory"]], "best": "",
 		"again": ["We're going in for the prisoners ourselves.", "The cells are next. Somebody in there is waiting for us.", "Nobody else is close enough to get them out."],
 		"then": {
 			"clean": {"title": "Prisoners freed: {n}/{of}", "word": "Prisoners at landing zone: {n}. Pursuers: none",
@@ -139,9 +139,9 @@ const JOBS := {
 				"heard": "We're pinned. One of them ran for it, he's coming your way!",
 				"says": ["We get that man home.", "He's had a bad enough day. Go and get him.", "One man, on his own out there. Not for long."]}}},
 	"lift": {"kind": "hold", "name": "Extraction", "icon": "ship", "foes": 9,
-		"own": {"title": "Extraction", "rounds": 6, "brief": "Objective: hold landing zone", "goal": "Hold landing zone",
+		"own": {"title": "Extraction", "rounds": 6, "brief": "Objective: Hold landing zone", "goal": "Hold landing zone",
 			"won": "Prisoners extracted", "lost": "Landing zone lost", "pay": {"supplies": 30}},
-		"facts": [["Objective", "Hold landing zone 6 rounds"], ["Protect", "Freed prisoners"]], "best": "",
+		"facts": [["Objective", "Hold landing zone, 6 rounds"], ["Protect", "Freed prisoners"]], "best": "",
 		"again": ["The gunship needs a landing zone, and we're it.", "We hold the landing zone till they're all aboard.", "One landing zone, plenty of droids."],
 		"then": {
 			"clean": {"title": "Prisoners extracted: {n}/{of}"},
@@ -175,9 +175,9 @@ const JOBS := {
 				"heard": "It's still standing. We're falling back, cover us!",
 				"says": ["Nobody gets left behind.", "We hold till the last of them's out.", "They'd do it for us."]}}},
 	"counter": {"kind": "hold", "name": "Counterattack", "icon": "flag", "foes": 8,
-		"own": {"title": "Counterattack", "rows": 15, "rounds": 7, "brief": "Objective: hold gun site", "goal": "Hold gun site", "zone_name": "Gun site", "landmark": "siege_gun",
+		"own": {"title": "Counterattack", "rows": 15, "rounds": 7, "brief": "Objective: Hold gun site", "goal": "Hold gun site", "zone_name": "Gun site", "landmark": "siege_gun",
 			"won": "Counterattack beaten", "lost": "Gun site lost", "pay": {"supplies": 30}},
-		"facts": [["Objective", "Hold gun site 7 rounds"], ["If lost", "Droid army lands"]], "best": "",
+		"facts": [["Objective", "Hold gun site, 7 rounds"], ["If lost", "Droid army lands"]], "best": "",
 		"again": ["Droids inbound, and we're all there is.", "They want that gun site. They can't have it.", "Droids on the way. We stay put."],
 		"then": {
 			"clean": {"title": "Counterattack beaten"},
@@ -202,7 +202,7 @@ const JOBS := {
 				"says": ["It's on us now.", "On foot, then.", "Just us and the street. Fine."],
 				"unmet": {"heard": "They blew the bridge! Nothing's getting across, you're on your own in there."}}}},
 	"streets": {"kind": "streets", "name": "Street fight", "icon": "tank", "foes": 6,
-		"facts": [["Objective", "Destroy 2 tanks"], ["Tank shells", "Marked 1 turn ahead"], ["Best class", "Ordnance (+4 charge damage)"]], "best": "ordnance",
+		"facts": [["Objective", "Destroy 2 droid tanks"], ["Tank shells", "Marked 1 turn ahead"], ["Best class", "Ordnance (+4 charge damage)"]], "best": "ordnance",
 		"again": ["Two tanks in the streets, and we're closest.", "Tanks next. Two of them.", "Somebody has to stop two tanks. Guess who."],
 		"then": {
 			"clean": {"title": "Streets clear", "word": "{support}Command post: unaware",
@@ -215,7 +215,7 @@ const JOBS := {
 				"heard": "We couldn't stop them! There's a tank heading for the square!",
 				"says": ["Eyes on that tank.", "Nobody stands in the open.", "Keep moving. It's slow. We're not."]}}},
 	"post": {"kind": "post", "name": "Command post", "icon": "flag", "foes": 9,
-		"facts": [["Objective", "Hold command post 3 rounds"], ["Hold", "More clones than droids in the zone"], ["Priority", "Required for victory"]], "best": "",
+		"facts": [["Objective", "Capture command post, 3 rounds"], ["Hold", "More clones than droids in the zone"], ["Priority", "Required for victory"]], "best": "",
 		"again": ["The command post is ours to take. Check your weapons.", "Command post next. We take it and we stay in it.", "One building to go."],
 		"then": {
 			"clean": {"title": "Command post captured"},

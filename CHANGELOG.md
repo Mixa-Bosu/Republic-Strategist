@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.151.2 (Dec 24): Shorter objective lists
+Casper, on the prisoner rescue's list: "I want the order of those objectives to be: Free Prisoner / Optional: Neutralise all hostiles / Extract detachment. And base other objective trackers like this one, a bit more simple and wording is nicer".
+
+- **Every ground mission's list** is one short line for each goal, with a count when there are several of the same: "Destroy cannons: 1/2", "Shut down generators: 0/3", "Capture buildings: 2/3". Optional goals are grey and say so. The way out is last.
+- **Prisoner rescue**: his three lines in his order. Breaching the cell is part of freeing him, not a line of its own. With a name: "Free Tread".
+- **Boarding and the droid outpost** follow it: "Neutralise all hostiles", then "Optional: Capture TX-88", "Optional: Search ship's computer", "Optional: Take helm". Their leader's line is shorter.
+- **Same words everywhere**: the landing screen has the optional goal on a line of its own, and the log, the regiments' missions, the big missions' plans and the help say what the list says.
+- Gone from the box: how a shield, a tank's armour or the command post's count works. The help and the aiming card have it.
+- The gunship's zone on a rescue or an escort is marked "Extraction".
+- For other code: a mission's row in `Mission.KINDS` can have `"optional"`; `Mission.brief(job)` is its text for a screen; `Mission.optional(text, done)` makes a grey line.
+
 ## v0.151.1 (Dec 24): A prisoner mission is about the prisoner
 Casper, asked whether leaving him should still win: "no it shouldnt be a win. Main objective is getting him out, sub-objective is killing all the droids." And on the 4 rounds until reinforcements: "4 rounds are enough".
 
