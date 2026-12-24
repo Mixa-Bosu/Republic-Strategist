@@ -227,7 +227,8 @@ static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitt
 	p.volume_db = VOLUME.get(name, 0.0) + volume_db
 	p.unit_size = 18.0
 	p.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
-	at.get_tree().root.add_child(p)
+	# (in the world it happens in: a story scene has one of its own, LiveStage)
+	at.get_viewport().add_child(p)
 	p.global_position = at.global_position
 	p.finished.connect(p.queue_free)
 	p.play(from_s)

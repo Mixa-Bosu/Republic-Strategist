@@ -16,6 +16,8 @@ signal finished
 ## command room, where main.gd stands these people on the holotable as
 ## holograms. [holocall off] (or the story ending) sends an empty list.
 signal holocall(ids: Array)
+## Esc in a scene that plays in real time: the game's menu, please.
+signal menu_wanted
 
 const BG_DIR := "res://assets/vn/backgrounds/"
 const CHAR_DIR := "res://assets/vn/characters/"
@@ -156,6 +158,23 @@ var _music: StoryMusic
 var _back: ColorRect
 var _holocall := false       # the room shows through (a [holocall])
 
+## From [place ...] on, a story isn't told in pictures but played, in 3D and in
+## real time (Dec 24; its commands are in live_stage.gd).
+var live: LiveStage
+var paused := false:         # the game's menu is over it
+	set(yes):
+		paused = yes
+		if live != null:
+			live.paused = yes
+var _live_line := false      # what's being said is said in there
+var _wait := {}              # {what, words, t}: [wait_for] and the like
+var _opening: Array = []     # the [place ...] about to be built
+var _settle := 0             # frames a new place stays behind the black
+var _lift := false           # and it's ours to lift, not the script's
+var _timer := []             # [seconds, label] of the choice to come
+var _picks: Array = []       # the labels of the live choice's answers
+var _choice_rows: VBoxContainer
+
 
 func _ready() -> void:
 	UITheme.fill(self)
@@ -214,10 +233,19 @@ func _build() -> void:
 	_fx_front = _layer()
 	_stage.add_child(_fx_front)
 
+	live = LiveStage.new()
+	UITheme.fill(live)
+	add_child(live.over)
+	add_child(live)
+	live.said.connect(_on_live_said)
+	live.chosen.connect(_on_live_chosen)
+	live.motion = _motion
+
 	# Over the stage, under the words: colour wash, flash, the black curtain.
 	_wash = _sheet(Color(0, 0, 0, 0))
 	_flash = _sheet(Color(1, 1, 1, 0))
 	_curtain = _sheet(Color(0, 0, 0, 0))
+	move_child(live.over, -1)
 
 	# Dialogue box along the bottom.
 	_box = PanelContainer.new()
@@ -258,6 +286,7 @@ func _build() -> void:
 	_place(_choices, Vector2(0.5, 0.4), Rect2(-260, -100, 520, 10))
 	_choices.add_theme_constant_override("separation", 10)
 	add_child(_choices)
+	_choice_rows = _choices
 
 	var skip := UITheme.button("Skip ⏭", func(): _finish())
 	_place(skip, Vector2(1, 0), Rect2(-110, 16, 94, 36))
@@ -275,7 +304,11 @@ func _build() -> void:
 	# However the scene ends (played out, or left for the title screen or a
 	# save), its song ends with it and the game's own comes back.
 	visibility_changed.connect(func():
+		Game.in_scene = visible
 		if not visible:
+			live.kept = false
+			live.close()
+			_end_live()
 			_music.stop()
 			Sfx.hold_music(false))
 
@@ -375,6 +408,9 @@ func play(path: String, stand_in := {}) -> void:
 			st.who = String(stand_in[Voice.id_of(String(st.who))]).capitalize()
 		elif st.type in ["show", "hide", "move"] and not (st.args as Array).is_empty() and stand_in.has(Voice.id_of(String(st.args[0]))):
 			st.args[0] = stand_in[Voice.id_of(String(st.args[0]))]
+		elif st.type == "wait_for" or live.knows(st.type):
+			st.args = Array(st.args).map(func(a): return ",".join(Array(String(a).split(",")).map(
+					func(w): return String(stand_in.get(Voice.id_of(w), w)))))
 	_labels = story.labels
 	_i = 0
 	_clear_stage()
@@ -392,8 +428,10 @@ func _advance() -> void:
 		_i += 1
 		match step.type:
 			"say":
+				var goes_on := live.on() and live._meanwhile       # ([meanwhile]: he says it as the story goes on)
 				_say(step.who, step.text, step.get("radio", false))
-				return
+				if not goes_on:
+					return
 			"choice":
 				_show_choice(step)
 				return
@@ -402,6 +440,7 @@ func _advance() -> void:
 				# wash, any alarm and the particles all start again.
 				var how := _arg(step, 1)
 				_new_scene()
+				live.close()
 				_cine.clear()
 				_set_bg(_arg(step, 0), 0.0 if how == "cut" else (float(how) if how.is_valid_float() else BG_FADE))
 				_place_sound(_arg(step, 0))
@@ -410,6 +449,7 @@ func _advance() -> void:
 				# scene; with the word `wait` the story holds until the shot
 				# has made its move (a click moves on).
 				_new_scene()
+				live.close()
 				_place_sound("")
 				if _set_cine(step.args) and is_visible_in_tree():
 					_hold_for(_cine.shot.length)
@@ -444,6 +484,8 @@ func _advance() -> void:
 				_set_wash(_arg(step, 0, "off"), _num(step, 1, 0.14), false)
 			"alarm":
 				_set_wash("red" if _arg(step, 0, "on") != "off" else "off", 0.16, true)
+				if live.on():
+					live.place.cue("alarm", step.args)
 				_alarm_sound(_arg(step, 0, "on") != "off")
 			"fx":
 				_set_fx(_arg(step, 0, "off"), _arg(step, 1), _arg(step, 2))
@@ -475,8 +517,39 @@ func _advance() -> void:
 				holocall.emit(ids)
 			"end":
 				break
+			"place":
+				# [place name words...]: played in real time from here on. [place off]
+				# goes back to pictures.
+				_new_scene()
+				if _arg(step, 0, "off") == "off":
+					live.close()
+					_place_sound("")
+				elif is_visible_in_tree() and DisplayServer.get_name() != "headless":
+					# (behind the black: it takes a moment to build)
+					_opening = step.args
+					_lift = _curtain.color.a < 0.98
+					if _curtain_tween:
+						_curtain_tween.kill()
+					_curtain.color.a = 1.0
+					_box_on(false)
+					_settle = 2
+					return
+				else:
+					_go_live(step.args)
+			"timer":
+				# [timer 25 label] before a choice: no answer in 25 seconds is one too.
+				_timer = [_num(step, 0, 20.0), _arg(step, 1)]
+			"wait_for", "wait_cue", "wait_near", "cutaway":
+				if step.type == "cutaway" and live.on() and live.view == "room":
+					live.camera(_arg(step, 0))
+				if live.on() and is_visible_in_tree():
+					_wait = {"what": step.type, "words": step.args, "t": 0.0}
+					return
 			_:
-				push_warning("Unknown story command: " + step.type)
+				if not live.knows(step.type):
+					push_warning("Unknown story command: " + step.type)
+				elif live.on():
+					live.run(step.type, step.args)
 	_finish()
 
 
@@ -484,8 +557,108 @@ func _finish() -> void:
 	_hush()
 	_holo = []
 	_clear_stage()
-	hide()
+	if not live.kept:         # ([keep]: whoever asked for that takes it from here, and ends it with leave())
+		hide()
+	Game.in_scene = false
 	finished.emit()
+
+
+## The place a story left standing ([keep]) goes too.
+func leave() -> void:
+	live.kept = false
+	live.close()
+	hide()
+
+
+# ------------------------------------------------------- played in real time
+
+## The place itself, for the pictures. False if there's no such place.
+func _go_live(args: Array) -> bool:
+	_cine.clear()
+	_set_bg("")
+	_bg_placeholder.color = Color.BLACK
+	for a in _sprites.values():
+		_leave(a, "now")
+	_sprites.clear()
+	_box_on(false)
+	_name_plate.visible = false
+	if not live.open(String(args[0]), args.slice(1)):
+		return false
+	live.motion = _motion
+	live.paused = paused
+	_music.mood("talk")
+	if live.place.sound != "":
+		_sound_on(live.place.sound, live.place.sound_db)
+	else:
+		_place_sound(String(args[0]))
+	return true
+
+
+func _end_live() -> void:
+	_live_line = false
+	_wait = {}
+	_settle = 0
+	_opening = []
+	_timer = []
+	_picks = []
+	_choices = _choice_rows
+
+
+## He's said his line, and it stood there long enough.
+func _on_live_said() -> void:
+	if _live_line and _waiting:
+		_live_line = false
+		_advance()
+
+
+func _on_live_chosen(i: int) -> void:
+	if _picks.is_empty():
+		return                # (code asked, not the story)
+	var to := String(_timer[1]) if i < 0 and _timer.size() > 1 else String(_picks[maxi(i, 0)][1])
+	var words := String(_picks[i][0]) if i >= 0 else ""
+	_choices = _choice_rows
+	_picks = []
+	_timer = []
+	if to != "":
+		_goto(to)
+	# What you picked, you say.
+	if words.begins_with("\"") and is_visible_in_tree():
+		_say("You", words.trim_prefix("\"").trim_suffix("\""))
+	else:
+		_advance()
+
+
+## The place is built behind the black, which lifts when it has been drawn a
+## few times over (the first ones take long).
+func _live_frame(delta: float) -> void:
+	if _settle > 0:
+		_settle -= 1
+		if _settle > 0:
+			return
+		if not _opening.is_empty():
+			_go_live(_opening)
+			_opening = []
+			_settle = 4
+			return
+		if _lift and not _fades_in():
+			_fade(false, 0.5)
+		_advance()
+	elif not _wait.is_empty():
+		_wait.t += delta
+		if not live.waits(_wait.what, _wait.words, _wait.t):
+			_wait = {}
+			_advance()
+
+
+## The script fades in by itself after its [place]: leave that to it.
+func _fades_in() -> bool:
+	for k in range(_i, mini(_i + 30, _steps.size())):
+		var st: Dictionary = _steps[k]
+		if st.type == "fade":
+			return true
+		if st.type in ["say", "choice", "wait", "wait_for", "wait_cue", "wait_near", "cutaway"]:
+			return false
+	return false
 
 
 func _goto(label: String) -> void:
@@ -504,6 +677,21 @@ func _num(step: Dictionary, n: int, fallback: float) -> float:
 	return float(a) if a.is_valid_float() else fallback
 
 
+## A live scene gets the mouse and the keys first (V, Esc, looking round).
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not live.on() or paused:
+		return
+	var mine := live.key_pressed(event)
+	if not mine and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		menu_wanted.emit()
+		mine = true
+	if not mine and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_on_next()
+		mine = true
+	if mine:
+		get_viewport().set_input_as_handled()
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_on_next()
@@ -517,9 +705,21 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _on_next() -> void:
-	if not visible or _choices.get_child_count() > 0:
+	if not visible or paused or _choices.get_child_count() > 0:
 		return
-	if _hold > 0.0:
+	if not _wait.is_empty() or _settle != 0:
+		# (nobody walks faster for a click; only a test without a screen does)
+		if DisplayServer.get_name() == "headless":
+			live.be_there()
+			_wait = {}
+			_advance()
+	elif _live_line:
+		if live.typing():
+			live.hurry()
+		else:
+			_live_line = false
+			_advance()
+	elif _hold > 0.0:
 		_end_hold()
 	elif _typing:
 		_line.finish()
@@ -536,10 +736,13 @@ func _process(delta: float) -> void:
 		# Nobody says the narration: it keeps its soft typing.
 		if _line.who == "" and _typing and before / 3 != _text.visible_characters / 3:
 			Sfx.play("text_blip", 0.0, 0.1)
-	_music.talking(_typing, minf(delta, 0.05))
+	_music.talking(_typing or _live_line and live.typing(), minf(delta, 0.05))
 	_next_hint.modulate.a = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
-	if not visible:
+	if not visible or paused:
 		return
+	if live.on() or _settle > 0:
+		_next_hint.visible = false
+		_live_frame(delta)
 	_clock += delta
 	_move_stage(delta)
 	_place_actors(delta)
@@ -564,6 +767,19 @@ func _say(who: String, text: String, over := false) -> void:
 	var display: String = info.get("name", Cast.info(cid).get("short", who))
 	if display != "" and not Cast.info(cid).is_empty() and not Cast.known(cid):
 		display = "Trooper"
+	if live.on():
+		# Over his head, or along the bottom if he isn't here.
+		_hush()
+		_box_on(false)
+		_name_plate.visible = false
+		_live_line = not live._meanwhile
+		_waiting = _live_line
+		if live.names.has(who.to_lower()):
+			var d := live._display(who)
+			live.say(who, text, over, d[0], d[1])
+		else:
+			live.say(who, text, over or who.to_lower() in ON_THE_RADIO, display, Color(info.get("color", Cast.info(cid).get("col", "#e9b824"))))
+		return
 	_name_plate.visible = display != ""
 	_name_label.text = display
 	var col := Color(info.get("color", "#e9b824"))
@@ -595,6 +811,11 @@ func _hush() -> void:
 
 
 func _show_choice(step: Dictionary) -> void:
+	if live.on():
+		_picks = step.options.map(func(o): return [o.text, o.goto])
+		live.ask(step.text, step.options.map(func(o): return o.text), float(_timer[0]) if not _timer.is_empty() else 0.0)
+		_choices = live.options
+		return
 	_box_on(true)
 	_name_plate.visible = false
 	_text.text = step.text
@@ -927,7 +1148,9 @@ func _move_stage(delta: float) -> void:
 	_bg_rect.material.set_shader_parameter("slide", slide)
 	# An alarm pulses slowly (well under one beat a second); a tint is steady.
 	var want := _wash_want
-	if _wash_pulse and _wash_want > 0.0 and _motion:
+	if live.on() and _wash_pulse:
+		want = 0.0            # (a real place has red lamps of its own)
+	elif _wash_pulse and _wash_want > 0.0 and _motion:
 		want = _wash_want * (0.55 + 0.45 * sin(_clock * TAU * 0.7))
 	_wash_a = move_toward(_wash_a, want, delta * 0.9)
 	_wash.color = Color(_wash_col, _wash_a)
@@ -936,6 +1159,9 @@ func _move_stage(delta: float) -> void:
 ## [shake strength seconds]
 func _shake(amp: float, time: float) -> void:
 	if not _motion:
+		return
+	if live.on():
+		live.shake(amp, time)
 		return
 	_shake_amp = clampf(amp, 0.0, OVERSCAN - 8.0)
 	_shake_len = maxf(time, 0.05)
@@ -1003,6 +1229,8 @@ static func _tint(name: String) -> Color:
 ## so the picture has the screen; a click ends it early.
 func _hold_for(time: float) -> void:
 	_hold = maxf(time, 0.01)
+	if live.on():
+		return
 	_box_on(false)
 
 
@@ -1034,11 +1262,15 @@ func _place_sound(bg: String) -> void:
 			here = p
 			break
 	var is_now := String(here[1]) if not here.is_empty() else ""
+	_sound_on(is_now, float(here[2]) if not here.is_empty() else 0.0)
+
+
+func _sound_on(is_now: String, db: float) -> void:
 	if is_now == _place_is:
 		return
 	_place_is = is_now
 	Sfx.fade_out(_place_loop, PLACE_FADE)
-	_place_loop = _loop_in(is_now, float(here[2]), PLACE_FADE) if is_now != "" else null
+	_place_loop = _loop_in(is_now, db, PLACE_FADE) if is_now != "" else null
 
 
 ## [alarm on]: an alarm somewhere else in the ship, for as long as the red light pulses.
@@ -1075,6 +1307,8 @@ func _new_scene() -> void:
 
 ## Back to an empty, still stage (a new story, the end, Skip).
 func _clear_stage() -> void:
+	live.story_over()
+	_end_live()
 	for t in [_zoom_tween, _flash_tween, _curtain_tween, _bg_tween, _box_tween]:
 		if t:
 			t.kill()
@@ -1121,6 +1355,7 @@ func _see_through(on: bool) -> void:
 
 func _toggle_motion() -> void:
 	_motion = not _motion
+	live.motion = _motion
 	_motion_label()
 	var prefs := ConfigFile.new()
 	prefs.load(PREFS)

@@ -108,6 +108,7 @@ var _next_space_id := 1
 var _next_fleet := 1
 var _space_tick := 0.0
 var hold := false            # main.gd holds the clock while a battle is being fought
+var in_scene := false        # a story scene is on (no saving in the middle of one)
 ## A landing that waits for you at the gunship (v0.148): {pid, alone: as an
 ## ordinary mission, where it could be one with several jobs}. The war is on
 ## hold until it has gone down (or the dice have settled it).
@@ -2916,6 +2917,8 @@ func can_save() -> bool:
 func save_block() -> String:
 	if phase == "new":
 		return "Start a campaign first."
+	if in_scene:
+		return "Finish the scene first"
 	if hold and ground_call.is_empty():
 		return "Finish the battle first"
 	return ""

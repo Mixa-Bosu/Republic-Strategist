@@ -345,6 +345,7 @@ func _ready() -> void:
 	vn.hide()
 	vn.finished.connect(_on_vn_finished)
 	vn.holocall.connect(_on_holocall)
+	vn.menu_wanted.connect(func(): system_menu.open())
 	_ui.add_child(vn)
 
 	_build_title()
@@ -353,6 +354,7 @@ func _ready() -> void:
 	# Load tile.
 	system_menu = SystemMenu.new()
 	_ui.add_child(system_menu)
+	system_menu.visibility_changed.connect(func(): vn.paused = system_menu.visible)      # (a live scene waits for you)
 	system_menu.load_requested.connect(load_slot)
 	system_menu.exit_requested.connect(exit_to_title)
 	room.menu_requested.connect(func(): system_menu.open())

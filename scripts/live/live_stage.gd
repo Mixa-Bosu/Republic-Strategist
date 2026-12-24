@@ -1,0 +1,1336 @@
+class_name LiveStage
+extends Control
+## A story scene played in real time in a 3D place (Casper, Dec 24: "what if
+## instead of a visual novel style thing we had the scenes play out in real
+## time with text above their heads, and we're watching from either first
+## person or a locked camera in the corner of the room that follows the
+## characters room to room, like the old style games").
+##
+## The story player (VnPlayer) reads the script and hands this the lines and
+## the moves; code can do the same with no script running. The place itself is
+## a LivePlace: its marks, cameras, walls and lamps. LiveMan walks the men.
+##
+##   [place bastion]            scripts/live/places/bastion.gd
+##   [view room|eyes|free|seat] a camera in the corner / your own eyes, walked
+##                              along unless you take over / your own legs only /
+##                              sat or held, looking round. `only`: V does nothing
+##   [cam NAME] [cam auto]      this camera, or the one of the room he's in
+##   [lead ID]                  who the corner cameras follow (you)
+##   [put ID MARK]              [walk ID MARK...]  [run ID MARK...]
+##   [follow ID ID]  [stay ID]  [face ID MARK]  [look ID MARK]  [look ID off]
+##   [clip ID lib/clip]         once;  [pose ID lib/clip] until [pose ID off]
+##   [helmet ID on|off]  [gun ID on|off]  [carry ID bag|off] [carry ID bag up]  [gone ID]
+##   [do WHAT words...]         something the place does (LivePlace.cue)
+##   [after SECS command ...]   the same command a little later
+##   [wait_for ID...]  [wait_cue WHAT]  [wait_near MARK SECS]
+##   [cutaway NAME SECS]        that camera for a moment, then back (nothing in your own eyes)
+##   [meanwhile]                the next line plays while the story goes on
+##   [pace 0.7]                 lines stay up shorter ([pace 1])
+##   [as first halves]          "first" is Halves in this scene
+##   [as guard look:77_arc]     "guard" is nobody by name, in that kit
+##   [keep]                     the place stays when the story ends
+##
+## A mark is one of the place's, a man, or "x,z" (and ",degrees").
+##
+## A line on the radio ("Soi (radio): ...") runs along the bottom, unless
+## [cam NAME] has cut to where that man is: then it hangs over his head.
+
+signal cue(what: String, words: Array)      ## a [do ...], for whoever runs the scene
+signal said                                 ## a line is over
+signal chosen(index: int)                   ## ask(): which one, -1 when the time ran out
+signal viewed(mode: String)                 ## the view changed
+
+const PLACES := "res://scripts/live/places/%s.gd"
+const PREFS := "user://ui.cfg"
+const FOV_EYES := 72.0
+const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "follow", "stay", "face", "look", "clip", "pose", "helmet", "gun", "carry", "gone",
+	"do", "after", "meanwhile", "pace", "as", "keep", "sound"]
+const CLONE := 1.8
+const MEN_LAYER := 1 << 9            # what the men are drawn on besides the first layer
+const TAKES_OVER := 1.1              # seconds after you let go of the keys that the scene walks you again
+const RUN_EYES := 3.5
+const HEARS := 9.0                   # metres off he still looks round at whoever talks
+## Where a squad stands round one mark: to his right, and behind.
+const ROUND := [Vector2(0, 0), Vector2(0.95, -0.25), Vector2(-0.95, -0.3), Vector2(0.5, -1.15), Vector2(-0.5, -1.2), Vector2(1.5, -1.2), Vector2(-1.5, -1.25), Vector2(0, -2.1)]
+
+var place: LivePlace
+var place_line := ""                 # the words it was opened with
+var kept := false                    # it stays when the story ends
+var names := {}                      # "first" -> "halves", or a trooper of yours (his Dictionary)
+var men := {}                        # id -> LiveMan
+var me: LiveMan                      # you
+var you := HubWalk.new()             # and your own eyes
+var view := "room"
+var locked := false                  # V does nothing here
+var cam: Camera3D
+var over := Control.new()            # the words: the story player puts it over its black curtain
+var motion := true
+var paused := false
+var asking := false
+var options := VBoxContainer.new()   # the buttons of a choice
+
+var _vp: SubViewport
+var _rect: TextureRect
+var _world: WorldEnvironment
+var _rim := DirectionalLight3D.new()   # a light only the men get, from behind them: they stand out of the dark
+var _key := DirectionalLight3D.new()   # and a soft one from the camera's side
+var _plan: CrewPaths
+var _plan_of := 0
+var _cam_is := ""
+var _cam_forced := ""
+var _cut_at := 0.0
+var _lit_for := "?"
+var _aim := Vector2.ZERO             # the corner camera's yaw and pitch, and how fast they change
+var _aim_v := Vector2.ZERO
+var _slide := 0.0
+var _lead := "you"
+var _boxes: Array = []               # LiveBox, one for each man who talks
+var _line: Object                    # what's being said: a LiveBox, or the strip
+var _strip: PanelContainer
+var _strip_name: Label
+var _strip_text: RichTextLabel
+var _strip_line: Speech
+var _strip_t := 0.0
+var _strip_on := false
+var _strip_fade := 0.0
+var _meanwhile := false
+var _pace := 1.0
+var _later: Array = []               # [seconds, command, words]
+var _done := {}                      # cues that have run their course
+var _t := 0.0
+var _shake := [0.0, 1.0, 1.0]        # how much, seconds left, of how many
+var _keys_t := 0.0                   # seconds the scene leaves the walking to you
+var _mouse_t := 0.0                  # and the looking
+var _yaw_v := 0.0
+var _pitch_v := 0.0
+var _free_mouse := false
+var _seat := Transform3D.IDENTITY    # where your head is when you can't move it
+var _seat_look := Vector2.ZERO
+var _seat_wide := Vector2(1.35, 0.8)
+var _ask: PanelContainer
+var _ask_text: Label
+var _ask_bar: ProgressBar
+var _ask_left := 0.0
+var _ask_all := 0.0
+var _hint: HBoxContainer
+var _hint_fade := 0.0
+var _spoke: LiveMan                  # who said the last line
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vp = SubViewport.new()
+	_vp.own_world_3d = true
+	_vp.msaa_3d = CineStage.msaa
+	_vp.size = Vector2i(1280, 720)
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_vp.audio_listener_enable_3d = true
+	add_child(_vp)
+	_rect = TextureRect.new()
+	_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_rect.texture = _vp.get_texture()
+	add_child(_rect)
+	cam = Camera3D.new()
+	cam.near = 0.06
+	cam.far = 400.0
+	_vp.add_child(cam)
+	_world = WorldEnvironment.new()
+	_vp.add_child(_world)
+	for l: DirectionalLight3D in [_rim, _key]:
+		l.light_cull_mask = MEN_LAYER
+		l.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		l.light_specular = 0.35
+		_vp.add_child(l)
+	visible = false
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build_over()
+
+
+func _ready() -> void:
+	if over.get_parent() == null:
+		add_child(over)
+	resized.connect(_fit)
+	_fit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(over) and over.get_parent() == null:
+		over.free()
+
+
+func _fit() -> void:
+	if size.x < 8.0 or size.y < 8.0:
+		return
+	var k: float = get_viewport().get_final_transform().get_scale().x if is_inside_tree() else 1.0
+	var px := size * k * CineStage.quality
+	if px.y > 1440.0:
+		px *= 1440.0 / px.y
+	_vp.size = Vector2i(maxi(int(px.x), 16), maxi(int(px.y), 16))
+
+
+# ---------------------------------------------------------------- the words' own controls
+
+func _build_over() -> void:
+	# Somebody on the radio, or nobody at all: along the bottom.
+	_strip = PanelContainer.new()
+	_strip.add_theme_stylebox_override("panel", UITheme.speech_box(13))
+	_strip.anchor_left = 0.5
+	_strip.anchor_right = 0.5
+	_strip.anchor_top = 1.0
+	_strip.anchor_bottom = 1.0
+	_strip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_strip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_strip.offset_bottom = -26
+	_strip.offset_top = -26
+	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.add_child(_strip)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_strip.add_child(col)
+	_strip_name = UITheme.title("", 15)
+	col.add_child(_strip_name)
+	_strip_text = RichTextLabel.new()
+	_strip_text.bbcode_enabled = true
+	_strip_text.fit_content = true
+	_strip_text.scroll_active = false
+	_strip_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_strip_text.add_theme_font_size_override("normal_font_size", 20)
+	_strip_text.add_theme_font_size_override("italics_font_size", 20)
+	_strip_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(_strip_text)
+	_strip.visible = false
+
+	# A choice: the question, and a button with a number for each answer.
+	_ask = PanelContainer.new()
+	_ask.add_theme_stylebox_override("panel", UITheme.speech_box(14))
+	_ask.anchor_left = 0.5
+	_ask.anchor_right = 0.5
+	_ask.anchor_top = 1.0
+	_ask.anchor_bottom = 1.0
+	_ask.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_ask.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_ask.offset_bottom = -26
+	_ask.offset_top = -26
+	over.add_child(_ask)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 9)
+	_ask.add_child(rows)
+	_ask_text = UITheme.label("", 20, UITheme.TEXT, true)
+	_ask_text.custom_minimum_size.x = 520
+	rows.add_child(_ask_text)
+	options.add_theme_constant_override("separation", 7)
+	rows.add_child(options)
+	_ask_bar = ProgressBar.new()
+	_ask_bar.show_percentage = false
+	_ask_bar.custom_minimum_size.y = 6
+	_ask_bar.max_value = 1.0
+	rows.add_child(_ask_bar)
+	_ask.visible = false
+
+	_hint = HBoxContainer.new()
+	_hint.add_theme_constant_override("separation", 7)
+	_hint.position = Vector2(18, 18)
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.add_child(_hint)
+
+
+func _hints() -> void:
+	for c in _hint.get_children():
+		c.queue_free()
+	var row := []
+	if not locked:
+		row.append(["V", "Corner camera" if view == "eyes" else "First person"])
+	if view in ["eyes", "free"]:
+		row.append(["WASD", "Walk"])
+	if view != "room":
+		row.append(["Right click", "Mouse"])
+	for e in row:
+		_hint.add_child(UITheme.key_cap(e[0], Color("d8f3ff"), 13))
+		var l := UITheme.label(e[1], 15)
+		l.add_theme_font_override("font", UITheme.font(600))
+		l.add_theme_color_override("font_outline_color", Color(0, 0.05, 0.1, 0.8))
+		l.add_theme_constant_override("outline_size", 5)
+		_hint.add_child(l)
+	_hint_fade = 9.0
+
+
+# ---------------------------------------------------------------- the place
+
+func on() -> bool:
+	return place != null
+
+
+## [place name words...]. False if there is no such place.
+func open(called: String, words := []) -> bool:
+	var line := " ".join(PackedStringArray([called] + Array(words)))
+	if place != null and place_line == line:
+		visible = true         # (it was kept)
+		_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		return true
+	var path := PLACES % called
+	if not ResourceLoader.exists(path):
+		push_warning("No such place: " + path)
+		return false
+	var p: LivePlace = load(path).new()
+	p.name = called.to_pascal_case()
+	show_place(p, words)
+	place_line = line
+	return true
+
+
+## The same with a place of your own making.
+func show_place(p: LivePlace, words := []) -> void:
+	_down()
+	place = p
+	_vp.add_child(p)
+	p.build(words)
+	p.done.connect(_cue_done)
+	var e := p.env if p.env != null else Environment.new()
+	_world.environment = e
+	for id in p.men:
+		_take_in(String(id), p.men[id])
+	you.walls = p.walls
+	you.boxes = p.boxes
+	you.circles = p.circles
+	you.floor_at = p.floor_at
+	me = _man("you")
+	if p.start != "" and p.marks.has(p.start):
+		me.put(p.marks[p.start])
+	visible = true
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_cam_is = ""
+	_lit_for = "?"
+	_cam_forced = ""
+	_lead = "you"
+	set_view("room")
+	_hints()
+	if is_inside_tree():
+		_fit()
+		_step_view(0.0)
+
+
+## Take it down, and forget who was who in it.
+func close() -> void:
+	_down()
+	names = {}
+
+
+func _down() -> void:
+	hush()
+	_clear_ask()
+	for b: LiveBox in _boxes:
+		b.queue_free()
+	_boxes = []
+	_later = []
+	_done = {}
+	men = {}
+	me = null
+	_spoke = null
+	_plan = null
+	_pace = 1.0
+	_meanwhile = false
+	_shake = [0.0, 0.0, 1.0]
+	_strip.visible = false
+	_strip_on = false
+	if place != null:
+		_vp.remove_child(place)
+		place.queue_free()
+	place = null
+	place_line = ""
+	kept = false
+	visible = false
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if view != "room" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	view = "room"
+
+
+## The story is over: down with it, unless it's to be kept.
+func story_over() -> void:
+	hush()
+	_clear_ask()
+	_later = []
+	if place != null and not kept:
+		close()
+
+
+func _cue_done(what: String) -> void:
+	_done[what] = true
+
+
+# ---------------------------------------------------------------- the men
+
+static var _back := {}
+
+## The id a word in the script means here: "soi" is Tessek in the game's data.
+func key(word: String) -> String:
+	var w := word.to_lower()
+	if men.has(w):
+		return w
+	var a: String = VnBust.ALIAS.get(w, w)
+	if men.has(a):
+		return a
+	if _back.is_empty():
+		for k in VnBust.ALIAS:
+			_back[VnBust.ALIAS[k]] = k
+	if _back.has(w) and men.has(_back[w]):
+		return _back[w]
+	return a
+
+
+## Whose face and voice a figure has: Halves, if he's "first" here. A trooper
+## who is nobody of the story is himself (trooper_of).
+func cast_of(id: String) -> String:
+	var n: Variant = names.get(id, id)
+	if n is Dictionary:
+		var c := String(n.get("cast", ""))
+		return c if c != "" else Voice.of(n)
+	var w := String(n).to_lower()
+	return "" if w.begins_with("look:") else VnBust.ALIAS.get(w, w)
+
+
+func trooper_of(id: String) -> Dictionary:
+	var n: Variant = names.get(id)
+	return n if n is Dictionary else {}
+
+
+func has_man(word: String) -> bool:
+	return men.has(key(word))
+
+
+## The man of that name, made and dressed if he isn't here yet.
+func _man(word: String, armed := false) -> LiveMan:
+	var id := key(word)
+	if men.has(id):
+		var m: LiveMan = men[id]
+		if m.free:
+			m.take_over()
+		return m
+	var look := look_of(id)
+	if look == "":
+		return null
+	var rig := dressed(cast_of(id), look, armed)
+	place.add_child(rig)
+	if place.start != "" and place.marks.has(place.start):
+		rig.transform = place.marks[place.start]
+	return _take_in(id, rig)
+
+
+func look_of(id: String) -> String:
+	if not trooper_of(id).is_empty():
+		return TrooperRig.look_for(names[id])
+	if String(names.get(id, "")).begins_with("look:"):
+		return String(names[id]).trim_prefix("look:")
+	var who := cast_of(id)
+	if who == "you":
+		return LiveLooks.you()
+	return VnBust.look_of(who)
+
+
+## A clone for a scene, standing at ease.
+static func dressed(who: String, look: String, armed := false) -> TrooperRig:
+	var rig := TrooperRig.create(CLONE, Color.WHITE, Guns.plain(look) if look.begins_with("clone_unassigned") else look, armed)
+	rig.anim_set = "hub"
+	rig.anim = "gest/idle_neutral"
+	rig.set_meta("who", who)
+	return rig
+
+
+func _take_in(id: String, r: Node3D) -> LiveMan:
+	var m := LiveMan.make(self, id, r)
+	men[id] = m
+	show_up(r)
+	return m
+
+
+## The men's own light falls on this too (a rig, a gun, a bag he carries).
+static func show_up(n: Node) -> void:
+	if n is VisualInstance3D and not n is Light3D:
+		(n as VisualInstance3D).layers |= MEN_LAYER
+	for c in n.get_children():
+		show_up(c)
+
+
+## A figure your own code moves: hands off until a command names him again.
+func let_go(id: String) -> void:
+	if men.has(key(id)):
+		(men[key(id)] as LiveMan).free = true
+
+
+## Where a word in the script is: a mark, a man, or "x,z,degrees".
+func spot(word: String) -> Transform3D:
+	if place.marks.has(word):
+		return place.marks[word]
+	if word.contains(","):
+		var n := word.split_floats(",")
+		return Transform3D(Basis(Vector3.UP, deg_to_rad(n[2] if n.size() > 2 else 0.0)), Vector3(n[0], floor_y(Vector2(n[0], n[1])), n[1]))
+	if men.has(key(word)):
+		return (men[key(word)] as LiveMan).rig.transform
+	push_warning("Live scene: no such mark: " + word)
+	return Transform3D.IDENTITY
+
+
+# ---------------------------------------------------------------- what the walkers ask
+
+func _paths() -> CrewPaths:
+	var now := hash([place.boxes, place.walls, place.circles])
+	if (_plan == null or now != _plan_of) and not place.boxes.is_empty():
+		_plan = CrewPaths.new(place.boxes, place.walls, place.circles)
+	_plan_of = now
+	return _plan
+
+
+func way(a: Vector2, b: Vector2, who: LiveMan) -> PackedVector2Array:
+	var plan := _paths()
+	if plan == null:
+		return PackedVector2Array([a, b])
+	var crowd := []
+	for m: LiveMan in men.values():
+		if m != who and m.doing == LiveMan.STAND and m.rig.visible and m.pos().distance_to(b) > 0.7 and not (m == me and view != "room"):
+			crowd.append([m.pos(), 0.5])
+	var w := plan.way(a, b, crowd)
+	if w.size() > 0 and a.distance_to(w[0]) > 0.05:
+		w.insert(0, a)
+	return w
+
+
+func beside(p: Vector2, by: Vector2) -> float:
+	return _plan.room_beside(p, by) if _plan != null else 1.0
+
+
+func floor_y(p: Vector2) -> float:
+	return float(place.floor_at.call(p)) if place.floor_at.is_valid() else 0.0
+
+
+func ear() -> Vector3:
+	return cam.global_position
+
+
+func clips_near(m: LiveMan) -> Dictionary:
+	var out := {}
+	for o: LiveMan in men.values():
+		if o != m and o.pos().distance_to(m.pos()) < 6.0:
+			out[o.clip] = true
+	return out
+
+
+## How fast he can go with somebody in front of him who goes the same way.
+func room_ahead(m: LiveMan, dir: Vector2, want: float) -> float:
+	for o: LiveMan in men.values():
+		if o == m or not o.rig.visible or o.doing != LiveMan.GO:
+			continue
+		var by := o.pos() - m.pos()
+		var ahead := by.dot(dir)
+		if ahead < 0.05 or ahead > 1.2 + 0.4 * m.speed or absf(by.dot(Vector2(-dir.y, dir.x))) > 0.42:
+			continue
+		var along := Vector2(sin(o.yaw), cos(o.yaw)).dot(dir) * o.speed
+		if along > 0.2:
+			var keep := 0.45 + 0.13 * m.speed
+			want = minf(want, along * clampf((ahead - keep * 0.6) / keep, 0.25, 1.15))
+	return want
+
+
+# ---------------------------------------------------------------- the script's commands
+
+func knows(what: String) -> bool:
+	return what in COMMANDS
+
+
+## One command of a script. The waiting ones are the story player's (waits).
+func run(what: String, words: Array) -> void:
+	var a0 := String(words[0]) if words.size() > 0 else ""
+	var a1 := String(words[1]) if words.size() > 1 else ""
+	match what:
+		"view":
+			set_view(a0, "only" in words, a1 if a1 != "only" else "")
+		"cam":
+			camera("" if a0 == "auto" else a0)
+		"lead":
+			_lead = key(a0)
+		"put":
+			put(a0, a1, "gun" in words)
+		"walk", "run":
+			walk(a0, words.slice(1), what == "run")
+		"follow":
+			follow(a0, a1 if a1 != "" else "you")
+		"stay":
+			for id in a0.split(","):
+				var m := _man(id)
+				if m != null:
+					m.stay()
+		"face":
+			for id in a0.split(","):
+				var m := _man(id)
+				if m != null:
+					m.face(spot(a1).origin)
+					if m == me and view != "room":
+						m.look = spot(a1).origin + Vector3(0, 1.5, 0)
+		"look":
+			for id in a0.split(","):
+				look(id, a1)
+		"clip":
+			var m := _man(a0)
+			if m != null:
+				m.once(a1, float(words[2]) if words.size() > 2 else 1.0)
+		"pose":
+			for id in a0.split(","):
+				var m := _man(id)
+				if m != null:
+					m.holds("" if a1 == "off" else a1)
+		"helmet":
+			var m := _man(a0)
+			if m != null and m.man != null:
+				m.man.wear(a1 != "off")
+		"gun":
+			_gun(a0, a1 != "off")
+		"carry":
+			var m := _man(a0)
+			if m != null:
+				m.carry(a1, "up" in words)
+		"gone":
+			for id in a0.split(","):
+				if men.has(key(id)):
+					(men[key(id)] as LiveMan).rig.visible = false
+		"do":
+			place.cue(a0, words.slice(1))
+			cue.emit(a0, words.slice(1))
+		"after":
+			_later.append([float(a0), a1, words.slice(2)])
+		"meanwhile":
+			_meanwhile = true
+		"pace":
+			_pace = float(a0)
+		"as":
+			names[a0.to_lower()] = a1.to_lower()
+		"keep":
+			kept = true
+		"sound":
+			var m: LiveMan = men.get(key(a1)) if a1 != "" else null
+			if m != null:
+				Sfx.play_at(a0, m.rig, float(words[2]) if words.size() > 2 else 0.0)
+			else:
+				Sfx.play(a0, float(a1) if a1.is_valid_float() else 0.0)
+
+
+func put(id: String, mark: String, armed := false) -> void:
+	var who := id.split(",")
+	for i in who.size():
+		var m := _man(who[i], armed)
+		if m == null:
+			continue
+		m.rig.visible = true
+		m.put(_round(spot(mark), i))
+		if m == me:
+			you.pos = m.rig.position
+			you.yaw = m.yaw + PI
+			you.pitch = 0.0
+			you.vel = Vector3.ZERO
+
+
+## The i-th man's place round a mark.
+func _round(at: Transform3D, i: int) -> Transform3D:
+	if i == 0:
+		return at
+	var o: Vector2 = ROUND[i % ROUND.size()]
+	var p := at * Vector3(-o.x, 0, o.y)
+	var plan := _paths()
+	if plan != null:
+		var q := plan.nearest(Vector2(p.x, p.z), Vector2(at.origin.x, at.origin.z))
+		if q != Vector2.INF:
+			p = Vector3(q.x, p.y, q.y)
+	return Transform3D(at.basis, p)
+
+
+## Off to a mark, past the ones before it. Several men go as a squad: not in
+## step, not in one line, and each to a spot of his own round it.
+func walk(id: String, marks: Array, fast := false) -> void:
+	if marks.is_empty():
+		return
+	var who := id.split(",")
+	for i in who.size():
+		var m := _man(who[i])
+		if m == null:
+			continue
+		var end := _round(spot(String(marks[-1])), i)
+		var points := []
+		for k in marks.size() - 1:
+			points.append(spot(String(marks[k])).origin)
+		points.append(end.origin)
+		m.look = null
+		m.side = 0.0 if who.size() == 1 else [0.0, 0.42, -0.42, 0.2, -0.3, 0.5][i % 6]
+		m.wait = 0.0 if i == 0 else 0.22 * i + randf() * 0.25
+		var yaw: Variant = CrewBody._yaw(end.basis)
+		m.go(points, yaw, fast)
+
+
+func follow(id: String, boss: String) -> void:
+	var b := _man(boss)
+	var who := id.split(",")
+	for i in who.size():
+		var m := _man(who[i])
+		if m != null and b != null and m != b:
+			m.look = null
+			m.follow(b, [0.4, -0.4, 0.15, -0.6][i % 4])
+			b = m if i % 2 == 1 else b
+
+
+func look(id: String, at: String) -> void:
+	var m := _man(id)
+	if m == null:
+		return
+	if at == "off" or at == "":
+		m.look = null
+		m.next_look = Vector3.INF
+		m.looks = Vector3.INF
+	elif men.has(key(at)) and not place.marks.has(at):
+		m.look = men[key(at)]
+	else:
+		var t := spot(at).origin
+		m.look = t + Vector3(0, 1.4, 0) if t.y - floor_y(Vector2(t.x, t.z)) < 0.3 else t
+
+
+func _gun(id: String, yes: bool) -> void:
+	var m := _man(id)
+	if m == null or m.man == null:
+		return
+	if yes and not m.man.armed:
+		var rig := dressed(cast_of(m.id), look_of(m.id), true)
+		rig.transform = m.rig.transform
+		place.add_child(rig)
+		m.rig.queue_free()
+		m.foot = null
+		show_up(rig)
+		m.wear(rig)
+		m._stand(0.0)
+	elif m.man.gun_node() != null:
+		m.man.gun_node().visible = yes
+
+
+# ---------------------------------------------------------------- waiting
+
+## Is what the story waits for done? wait_for: these men are where they were
+## sent. wait_cue: the place has done it. wait_near: you're there.
+func waits(what: String, words: Array, t: float) -> bool:
+	match what:
+		"wait_for":
+			var who := words.map(func(w): return key(String(w)))
+			if who.is_empty() or "all" in who:
+				who = men.keys()
+			for id in who:
+				if men.has(id) and not (men[id] as LiveMan).arrived and (men[id] as LiveMan).rig.visible:
+					return t < 40.0      # (whatever keeps him: the story doesn't end here)
+			return false
+		"wait_cue":
+			if _done.has(String(words[0])):
+				_done.erase(String(words[0]))
+				return false
+			return t < 60.0
+		"wait_near":
+			var at := spot(String(words[0])).origin
+			if you_at().distance_to(Vector2(at.x, at.z)) < 2.0:
+				return false
+			return words.size() < 2 or t < float(words[1])
+		"cutaway":
+			if view == "room" and t < (float(words[1]) if words.size() > 1 else 3.0):
+				return true
+			camera("")
+	return false
+
+
+## Everybody is where he was off to, now (a test with no time to walk).
+func be_there() -> void:
+	for m: LiveMan in men.values():
+		if m.free or m.to.is_empty() or not m.to.has("at"):
+			continue
+		var y: Variant = m.to.get("yaw")
+		if m.to.has("see"):
+			y = m._yaw_to(m.to.see)
+		var at: Vector3 = m.to.at
+		m.put(Transform3D(Basis(Vector3.UP, float(y) if y != null else m.yaw), Vector3(at.x, floor_y(Vector2(at.x, at.z)), at.z)))
+		if m == me:
+			you.pos = m.rig.position
+			you.yaw = m.yaw + PI
+
+
+func you_at() -> Vector2:
+	return me.pos() if view == "room" or me == null else Vector2(you.pos.x, you.pos.z)
+
+
+# ---------------------------------------------------------------- lines
+
+func _display(id: String) -> Array:
+	var w := id.to_lower()
+	var t := trooper_of(w)
+	if not t.is_empty() and String(t.get("cast", "")) == "":
+		return [String(t.get("name", "")), Color("eefaff")]
+	var cid := cast_of(w)
+	var info := Cast.info(cid)
+	if info.is_empty():
+		return [id.capitalize(), Color("e9b824")]
+	return [Cast.short_of(cid), Color(String(info.get("col", "eefaff")))]
+
+
+## Somebody says a line. `shown` is his name on the box ("" = by himself), and
+## `far` that he's on the radio.
+func say(id: String, text: String, far := false, shown := "", colour := Color.WHITE) -> void:
+	var wait_for_it := not _meanwhile
+	_meanwhile = false
+	if wait_for_it:
+		_hush_line()
+	if text.contains("{"):
+		for k in names:
+			text = text.replace("{%s}" % k, String(_display(String(k))[0]))
+	var who := key(id) if id != "" else ""
+	var m: LiveMan = men.get(who)
+	if shown == "" and id != "":
+		var d := _display(who)
+		shown = d[0]
+		colour = d[1]
+	# (on the comlink, but the picture has cut to him: over his own head then)
+	if far and m != null and view == "room" and _cam_forced != "" and cam.position.distance_to(m.rig.position) < 9.0:
+		far = false
+	if m == null or far or not m.rig.visible or (m == me and view != "room"):
+		_strip_say(id, text, far or m == null and id != "", shown, colour)
+		_line = _strip
+	else:
+		var b := _box_of(m)
+		b.hold = _pace
+		b.on_air = key(id) in place.on_air
+		b.say(m, cast_of(who), shown, colour, text, 2.0 if m.pose == "" else _head_high(m))
+		_line = b
+		_talks(m, text)
+	_heard(m)
+	_spoke = m
+	if not wait_for_it:
+		_line = null
+
+
+## How far over the deck his words hang: he may be sat down, or on his knees.
+func _head_high(m: LiveMan) -> float:
+	return m.man.bone_at("head").y + 0.34 if m.man != null and m.man.skeleton() != null else 2.0
+
+
+func _box_of(m: LiveMan) -> LiveBox:
+	for b: LiveBox in _boxes:
+		if b.man == m or b.over and not b.visible:
+			return b
+	var b := LiveBox.new()
+	over.add_child(b)
+	over.move_child(b, 0)
+	_boxes.append(b)
+	return b
+
+
+## He talks with his hands, and his head goes with it.
+func _talks(m: LiveMan, text: String) -> void:
+	if m.man == null:
+		return
+	m.talk = 0.9 + text.length() / 26.0
+	if m.man.flow != null:
+		m.man.flow.talking = true
+	var g := GesturePick.for_line(text)
+	if g != "" and m.doing != LiveMan.GO and not m.man.is_gesturing():
+		m.man.gesture(g, 0.35)
+
+
+## Whoever stands near looks round at him, one after the other; he looks at
+## you, or at the man who spoke before him.
+func _heard(m: LiveMan) -> void:
+	if m == null:
+		return
+	for o: LiveMan in men.values():
+		if o != m and o.pos().distance_to(m.pos()) < HEARS:
+			o.hears(m.eyes(), randf_range(0.12, 0.75))
+	var at := _spoke if _spoke != null and _spoke != m and _spoke.pos().distance_to(m.pos()) < HEARS else me
+	if at == m or at == null:
+		at = _spoke
+	if at != null and at != m:
+		m.hears(at.eyes() if at != me or view == "room" else you.eye().origin, 0.05)
+
+
+func _strip_say(id: String, text: String, radio: bool, shown: String, colour: Color) -> void:
+	_strip_name.text = shown + ("  ·  on the comm" if radio and id.to_lower() not in ["computer", "you"] else "")
+	_strip_name.visible = shown != ""
+	_strip_name.add_theme_color_override("font_color", colour.lerp(UITheme.TEXT, 0.25))
+	_strip_text.custom_minimum_size.x = clampf(text.length() * 8.6, 260.0, 700.0)
+	if id == "":
+		_strip_line = Speech.type_out(_strip_text, "", "[i]%s[/i]" % text)
+	else:
+		_strip_line = Speech.type_out(_strip_text, cast_of(key(id)), text, {"radio": radio and key(id) != "you", "cps": LiveBox.CPS})
+	_strip_t = 0.0
+	_strip_on = true
+	_strip.visible = true
+	_strip.reset_size()
+
+
+func typing() -> bool:
+	if _line == _strip:
+		return _strip_line != null and _strip_line.typing()
+	return _line != null and (_line as LiveBox).typing()
+
+
+func talking() -> bool:
+	return _line != null
+
+
+## A click: his words at once, or on to the next line.
+func hurry() -> void:
+	if _line == null:
+		return
+	if _line == _strip:
+		if _strip_line.typing():
+			_strip_line.finish()
+		else:
+			_strip_t = 99.0
+	else:
+		(_line as LiveBox).hurry()
+
+
+func _hush_line() -> void:
+	if _line == _strip:
+		if _strip_line != null:
+			_strip_line.stop()
+		_strip_on = false
+	elif _line != null:
+		(_line as LiveBox).hush()
+	_line = null
+
+
+func hush() -> void:
+	_hush_line()
+	for b: LiveBox in _boxes:
+		b.hush()
+	_strip_on = false
+
+
+func _step_lines(delta: float) -> void:
+	for b: LiveBox in _boxes:
+		b.tick(delta, cam, over.size, Vector2(_vp.size))
+		if b != _line and not b.over and b.done():
+			b.hush()
+	if _strip_line != null and _strip_on:
+		if _strip_line.typing():
+			_strip_line.tick(delta)
+		else:
+			_strip_t += delta
+	_strip_fade = move_toward(_strip_fade, 1.0 if _strip_on else 0.0, delta / 0.16)
+	_strip.modulate.a = _strip_fade
+	_strip.visible = _strip_fade > 0.0 and not _ask.visible
+	if _line == null:
+		if _strip_on and _strip_t > 1.6:
+			_strip_on = false
+		return
+	var is_over := false
+	if _line == _strip:
+		is_over = not _strip_line.typing() and _strip_t >= (LiveBox.HOLD + _strip_line.plain.length() * LiveBox.HOLD_LETTER) * _pace
+		if is_over:
+			_strip_on = false
+	else:
+		is_over = (_line as LiveBox).done()
+		if is_over:
+			(_line as LiveBox).over = true      # (it fades by itself)
+	if is_over:
+		_line = null
+		said.emit()
+
+
+# ---------------------------------------------------------------- a choice
+
+## Ask you something: a button and a number for each answer. chosen(index)
+## comes when you've picked, or -1 after `seconds` (0 = take your time).
+func ask(text: String, answers: Array, seconds := 0.0) -> void:
+	_clear_ask()
+	_ask_text.text = text
+	_ask_text.visible = text != ""
+	for i in answers.size():
+		var b := UITheme.key_button(str(i + 1), String(answers[i]), _pick.bind(i))
+		b.custom_minimum_size.x = 520
+		options.add_child(b)
+	_ask_all = seconds
+	_ask_left = seconds
+	_ask_bar.visible = seconds > 0.0
+	_ask_bar.value = 1.0
+	asking = true
+	_ask.visible = true
+	_ask.reset_size()
+	Sfx.wire_buttons(options)
+
+
+func _pick(i: int) -> void:
+	if not asking:
+		return
+	_clear_ask()
+	chosen.emit(i)
+
+
+func _clear_ask() -> void:
+	asking = false
+	_ask.visible = false
+	for c in options.get_children():
+		options.remove_child(c)
+		c.queue_free()
+
+
+# ---------------------------------------------------------------- how you see it
+
+## The view the script asks for. The one you picked with V goes before it,
+## where V does something.
+func set_view(mode: String, only := false, at := "") -> void:
+	locked = only or mode in ["free", "seat"]
+	if not locked and mode in ["room", "eyes"]:
+		var mine := _pref()
+		if mine != "":
+			mode = mine
+	_go_view(mode)
+	if mode == "seat" and me != null:
+		_seat = spot(at) if at != "" else Transform3D(Basis(Vector3.UP, me.yaw), me.rig.position + Vector3(0, 1.24, 0))
+		_seat_look = Vector2.ZERO
+
+
+func _go_view(mode: String) -> void:
+	var was := view
+	view = mode
+	if me != null:
+		if was == "room" and mode in ["eyes", "free"]:
+			you.pos = me.rig.position
+			you.yaw = me.yaw + PI
+			you.pitch = 0.0
+			you.vel = Vector3.ZERO
+		elif was in ["eyes", "free"] and mode == "room":
+			# You go on on your own two feet, from where you are now.
+			var to := me.to
+			var fast := me.runs
+			var there := me.arrived
+			me.put(Transform3D(Basis(Vector3.UP, you.yaw + PI), you.pos))
+			if not there and to.has("at"):
+				me.go([to.at], to.get("yaw"), fast)
+		me.rig.visible = mode == "room"
+	_free_mouse = false
+	_yaw_v = 0.0
+	_pitch_v = 0.0
+	_cam_is = ""
+	_hints()
+	viewed.emit(mode)
+
+
+## V: the corner of the room, or your own eyes.
+func swap_view() -> void:
+	if locked or place == null:
+		return
+	_go_view("eyes" if view == "room" else "room")
+	var f := ConfigFile.new()
+	f.load(PREFS)
+	f.set_value("story", "view", view)
+	f.save(PREFS)
+	Sfx.play("ui_tab")
+
+
+static func _pref() -> String:
+	var f := ConfigFile.new()
+	return String(f.get_value("story", "view", "")) if f.load(PREFS) == OK else ""
+
+
+## A camera by name, or "" for the one of whichever room he's in.
+func camera(called: String) -> void:
+	_cam_forced = called
+
+
+func shake(amount: float, seconds: float) -> void:
+	if motion:
+		_shake = [amount, seconds, maxf(seconds, 0.05)]
+
+
+# ---------------------------------------------------------------- a frame
+
+func _process(delta: float) -> void:
+	if place == null or not is_visible_in_tree():
+		return
+	_mouse()
+	if paused:
+		return
+	step(minf(delta, 0.1))
+
+
+## Move it all on (a test does this by hand).
+func step(delta: float) -> void:
+	_t += delta
+	for e in _later.duplicate():
+		e[0] = float(e[0]) - delta
+		if float(e[0]) <= 0.0:
+			_later.erase(e)
+			run(e[1], e[2])
+	place.tick(delta)
+	for m: LiveMan in men.values():
+		if m == me and view in ["eyes", "free"]:
+			continue
+		m.tick(delta)
+	if me != null and view in ["eyes", "free"]:
+		_walk_you(delta)
+	_step_view(delta)
+	_step_lines(delta)
+	if asking and _ask_all > 0.0:
+		_ask_left -= delta
+		_ask_bar.value = _ask_left / _ask_all
+		if _ask_left <= 0.0:
+			_pick(-1)
+	_hint_fade -= delta
+	_hint.modulate.a = clampf(_hint_fade / 1.5, 0.0, 1.0) * 0.9
+	_hint.visible = _hint_fade > 0.0
+
+
+func _mouse() -> void:
+	var want := Input.MOUSE_MODE_VISIBLE
+	if view != "room" and not _free_mouse and not asking and not paused and get_window().has_focus():
+		want = Input.MOUSE_MODE_CAPTURED
+	if Input.mouse_mode != want:
+		Input.mouse_mode = want
+
+
+## In your own eyes: the scene walks you along, until you walk yourself.
+func _walk_you(delta: float) -> void:
+	var keys := Vector2.ZERO
+	if not (get_viewport().gui_get_focus_owner() is LineEdit) and get_window().has_focus():
+		keys.x = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+		keys.y = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
+	_mouse_t -= delta
+	var going := not me.arrived and view == "eyes"
+	if keys != Vector2.ZERO:
+		_keys_t = TAKES_OVER
+	elif _keys_t > 0.0:
+		_keys_t -= delta
+		if _keys_t <= 0.0 and going:
+			me.go([me.to.at], me.to.get("yaw"), me.runs)      # (from where you are now)
+			me.doing = LiveMan.GO
+	you.fast = 1.0
+	var circles := []
+	for m: LiveMan in men.values():
+		if m != me and m.rig.visible:
+			circles.append([m.pos(), 0.27])
+	var input := keys
+	if _keys_t > 0.0 or view == "free":
+		you.circles = place.circles + circles
+		you.fast = RUN_EYES / HubWalk.SPEED if (me.runs and going) or Input.is_key_pressed(KEY_SHIFT) else 1.0
+	elif going:
+		you.circles = place.circles
+		input = _along(delta)
+	else:
+		you.circles = place.circles + circles
+	if you.step(input, delta):
+		Sfx.play("step_deck", 2.0 if you.vel.length() > 2.8 else 0.0, 0.05)
+	if you.floor_at.is_valid() == false:
+		you.pos.y = 0.0
+	# The body you don't see: the others follow it, and look at it.
+	me.rig.position = you.pos
+	me.yaw = wrapf(you.yaw + PI, -PI, PI)
+	me.rig.rotation.y = me.yaw
+	me.speed = Vector2(you.vel.x, you.vel.z).length()
+	me.doing = LiveMan.GO if me.speed > 0.15 else LiveMan.STAND
+	if going and me.to.has("at"):
+		var left := Vector2(me.to.at.x - you.pos.x, me.to.at.z - you.pos.z).length()
+		if left < (1.2 if _keys_t > 0.0 else 0.25) or (_keys_t <= 0.0 and me.gone >= me.total - 0.05):
+			me.arrived = true
+	_turn_you(delta, going)
+
+
+## The keys the scene presses for you.
+func _along(delta: float) -> Vector2:
+	if me.wait > 0.0:
+		me.wait -= delta
+		return Vector2.ZERO
+	var fast := me.runs
+	var most := RUN_EYES if fast else 1.55
+	var left := me.total - me.gone
+	var want := minf(most, sqrt(2.0 * (2.6 if fast else 1.4) * maxf(0.0, left)) + 0.06)
+	me.on_run = fast
+	var dir := (me._on(minf(me.gone + 0.5, me.total)) - Vector2(you.pos.x, you.pos.z))
+	var ahead := dir.normalized() if dir.length() > 0.02 else Vector2.ZERO
+	want = room_ahead(me, ahead, want)
+	me.was = move_toward(me.was, want, (4.0 if fast else 2.4) * delta)
+	me.gone = minf(me.total, me.gone + me.was * delta)
+	you.fast = me.was / HubWalk.SPEED
+	return Vector2(ahead.dot(Vector2(cos(you.yaw), -sin(you.yaw))), ahead.dot(Vector2(-sin(you.yaw), -cos(you.yaw))))
+
+
+## Where you look when you leave it to the scene: the way you're going, or at
+## what it wants you to see. Your own mouse goes first.
+func _turn_you(delta: float, going: bool) -> void:
+	if _mouse_t > 0.0 or view == "free":
+		_yaw_v = 0.0
+		_pitch_v = 0.0
+		return
+	var want := Vector2(you.yaw, 0.0)
+	var eye := you.eye().origin
+	var at := Vector3.INF
+	if me.look is LiveMan:
+		at = (me.look as LiveMan).eyes()
+	elif me.look is Vector3:
+		at = me.look
+	elif going and _keys_t <= 0.0:
+		var on := me._on(minf(me.gone + (2.6 if me.runs else 1.8), me.total))
+		if on.distance_to(Vector2(eye.x, eye.z)) > 0.5:
+			at = Vector3(on.x, eye.y - 0.12, on.y)
+		elif me.to.get("yaw") != null:
+			want.x = float(me.to.yaw) + PI
+	elif me.to.has("see"):
+		at = (me.to.see as Vector3) + Vector3(0, 1.45, 0)
+	elif _line is LiveBox and _spoke != null and _spoke != me:
+		at = _spoke.eyes()       # (whoever is talking to you)
+	elif me.arrived and me.to.get("yaw") != null:
+		want.x = float(me.to.yaw) + PI
+	if at != Vector3.INF:
+		var d := at - eye
+		if Vector2(d.x, d.z).length() > 0.2:
+			want = Vector2(atan2(-d.x, -d.z), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.5, 0.5))
+	var off := angle_difference(you.yaw, want.x)
+	var dt := minf(delta, 0.05)
+	var q := 3.6
+	_yaw_v += (off * q * q - _yaw_v * 2.0 * q) * dt
+	_yaw_v = clampf(_yaw_v, -2.6, 2.6)
+	_pitch_v += ((want.y - you.pitch) * q * q - _pitch_v * 2.0 * q) * dt
+	you.yaw = wrapf(you.yaw + _yaw_v * delta, -PI, PI)
+	you.pitch = clampf(you.pitch + _pitch_v * delta, -HubWalk.PITCH_MAX, HubWalk.PITCH_MAX)
+
+
+func _step_view(delta: float) -> void:
+	match view:
+		"eyes", "free":
+			cam.transform = you.eye()
+			cam.fov = FOV_EYES
+		"seat":
+			cam.transform = _seat * Transform3D(Basis.from_euler(Vector3(_seat_look.y, _seat_look.x + PI, 0.0)), Vector3.ZERO)
+			cam.fov = FOV_EYES
+		_:
+			_corner(delta)
+	_light_men()
+	if float(_shake[1]) > 0.0:
+		_shake[1] = float(_shake[1]) - delta
+		var k := pow(clampf(float(_shake[1]) / float(_shake[2]), 0.0, 1.0), 1.4) * float(_shake[0]) / 14.0
+		var t := _t * TAU
+		cam.transform *= Transform3D(Basis.from_euler(Vector3(sin(t * 6.3) + 0.6 * sin(t * 9.7 + 1.0), 0.6 * sin(t * 5.1 + 2.0), 0.9 * sin(t * 7.1 + 0.5)) * 0.011 * k),
+			Vector3(sin(t * 5.7), sin(t * 8.9 + 0.7), 0.0) * 0.014 * k)
+
+
+## Their light comes round with every cut, and holds still in between.
+func _light_men() -> void:
+	var from := _cam_is if view == "room" else view
+	_rim.light_energy = place.rim
+	_rim.light_color = place.rim_col
+	_key.light_energy = place.rim * 0.4
+	_key.light_color = place.rim_col.lerp(Color.WHITE, 0.6)
+	_rim.visible = place.rim > 0.0
+	_key.visible = _rim.visible
+	if from == _lit_for:
+		return
+	_lit_for = from
+	var b := cam.basis
+	var back := Vector3(b.z.x, 0, b.z.z).normalized() if view == "room" else Vector3(0.3, 0, 0.7)
+	var side := back.cross(Vector3.UP)
+	_rim.basis = Basis.looking_at((back * 0.8 + side * 0.55 + Vector3.DOWN * 0.75).normalized())
+	_key.basis = Basis.looking_at((-back * 0.8 + side * 0.5 + Vector3.DOWN * 0.45).normalized())
+
+
+## The camera in the corner: it hangs where it hangs, turns after whoever it
+## follows, and when he's through the door the next room's takes over.
+func _corner(delta: float) -> void:
+	var who: LiveMan = men.get(_lead, me)
+	if who == null or place.cams.is_empty():
+		return
+	var p := who.rig.position + Vector3(0, 0.4, 0)
+	var next := _cam_forced
+	if next == "" or not place.cams.has(next):
+		next = _room_cam(p)
+	var c: Dictionary = place.cams[next]
+	var cut := next != _cam_is
+	if cut:
+		_cam_is = next
+		_cut_at = _t
+	var at: Vector3 = c.at
+	# (one on a rail along a corridor keeps abreast of him)
+	if c.has("to"):
+		var rail: Vector3 = (c.to as Vector3) - at
+		var u := clampf((p + (c.get("ahead", Vector3.ZERO) as Vector3) - at).dot(rail) / rail.length_squared(), 0.0, 1.0)
+		_slide = u if cut else lerpf(_slide, u, 1.0 - exp(-1.8 * delta))
+		at += rail * _slide
+	var see := p + Vector3(0, 0.75, 0)
+	var turns := true
+	if c.look is Vector3:
+		see = c.look
+		turns = float(c.get("turns", 0.0)) > 0.0
+		if turns:
+			see = see.lerp(p + Vector3(0, 0.75, 0), float(c.turns))
+	else:
+		var l := key(String(c.look))
+		if l != "you" and l != "lead" and men.has(l):
+			see = (men[l] as LiveMan).rig.position + Vector3(0, 1.15, 0)
+		elif who.doing == LiveMan.GO:
+			see += Vector3(sin(who.yaw), 0, cos(who.yaw)) * who.speed * 0.3       # (a little ahead of him)
+	var d := see - at
+	var want := Vector2(atan2(-d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length()))
+	if cut or not turns:
+		_aim = want
+		_aim_v = Vector2.ZERO
+	else:
+		# It has weight, and doesn't follow every step he takes.
+		var off := Vector2(angle_difference(_aim.x, want.x), want.y - _aim.y)
+		var slack := deg_to_rad(3.0)
+		off = Vector2(signf(off.x) * maxf(0.0, absf(off.x) - slack), signf(off.y) * maxf(0.0, absf(off.y) - slack))
+		var dt := minf(delta, 0.05)
+		var q := 2.7
+		_aim_v += (off * q * q - _aim_v * 2.0 * q) * dt
+		_aim += _aim_v * delta
+	cam.transform = Transform3D(Basis.from_euler(Vector3(_aim.y, _aim.x, 0.0)), at)
+	cam.fov = float(c.get("fov", 60.0))
+
+
+static func _in(c: Dictionary, p: Vector3, more := 0.0) -> bool:
+	var r: Variant = c.get("room")
+	if r == null:
+		return false
+	for b: AABB in (r if r is Array else [r]):
+		if b.grow(more).has_point(p):
+			return true
+	return false
+
+
+func _room_cam(p: Vector3) -> String:
+	# (he has to be well out of a room before its camera gives him up)
+	if _cam_is != "" and place.cams.has(_cam_is) and _in(place.cams[_cam_is], p, 0.0 if _t - _cut_at > 1.2 else 0.5):
+		return _cam_is
+	for n in place.cams:
+		if _in(place.cams[n], p):
+			return n
+	return _cam_is if place.cams.has(_cam_is) else String(place.cams.keys()[0])
+
+
+# ---------------------------------------------------------------- keys and mouse
+
+## True if it was for the scene. The story player passes on what it gets.
+func key_pressed(e: InputEvent) -> bool:
+	if place == null or not visible or paused:
+		return false
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_mouse_t = 2.2
+		if view == "seat":
+			_seat_look.x = clampf(_seat_look.x - e.relative.x * HubWalk.SENS, -_seat_wide.x, _seat_wide.x)
+			_seat_look.y = clampf(_seat_look.y - e.relative.y * HubWalk.SENS, -_seat_wide.y, _seat_wide.y)
+		else:
+			you.look(e.relative)
+		return true
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and view != "room":
+		_free_mouse = not _free_mouse
+		return true
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode == KEY_V and not locked:
+			swap_view()
+			return true
+		if asking:
+			var n: int = e.keycode - KEY_1 if e.keycode >= KEY_1 and e.keycode <= KEY_9 else e.keycode - KEY_KP_1
+			if n >= 0 and n < options.get_child_count():
+				(options.get_child(n) as Button).pressed.emit()
+				return true
+	return false

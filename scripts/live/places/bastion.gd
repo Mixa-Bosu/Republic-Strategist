@@ -1,0 +1,704 @@
+extends LiveSet
+## The Bastion as she dies (story/chip/sabotage.txt): the aft corridor of deck
+## six, the bunk rooms the men pour out of, the junction with its fire, the bay
+## with the last three escape pods, and Bulkhead 7, which comes down between
+## you and Capt. Uro. Casper kept the drawn corridor as "the good example"
+## (assets/vn/backgrounds/bastion_corridor.jpg): this is that corridor, built.
+##
+##   [do alarm on]     the beacons turn, by the ship's ordinary light
+##   [do blast]        the reactor's first blow: the lights die and come back red
+##   [do quake 0.6]    a smaller one
+##   [do hatches]      the bunk rooms open
+##   [do fall]         the junction's left arm comes down, and burns (red: it has)
+##   [do door]         Bulkhead 7 comes down         [wait_cue door]
+##   [do pod shut]     the last pod's hatch shuts    [wait_cue pod]
+##   [do pod away]     and she's gone
+##
+## Three corners of it are only for the camera ([cam nine], [cam cushions],
+## [cam signals]): deck nine with the Admiral, the pod Crowe picked, and
+## Starrs's switch.
+##
+## One module of the hall is M metres; the corridor runs down -z.
+
+const DOOR_Z := -6.0 * M - 4.5 * K      # the bulkhead's own line
+const DROP := 4.05                      # how far up it hangs
+const SLOT := 1.66                      # the middle of its slot of glass
+const POD_X := -M - 2.6 * K             # the pod bay's outer wall
+const PODS := [-5.0 * M - 0.4 * K, -5.0 * M - 4.6 * K, -5.0 * M - 8.8 * K]      # and where its hatches are
+
+var day := 1.0            # the ship's own light
+var red := 0.0            # the alarm's
+var want_day := 1.0
+var want_red := 0.0
+var _dark := 0.0          # seconds of black left
+var turns := 0.0          # the beacons
+var _beams: Array = []    # the arm that comes down: [node, where it lies, how it's turned, seconds it takes]
+var _down := -1.0
+var _flames: Array = []
+var _leaves: Array = []   # the bunk rooms' doors: [top, bottom, k]
+var _open := false
+var _slab: Node3D
+var _fall := -1.0         # seconds since it let go
+var _beacons: Array = []
+var _hatch: Array = []    # the last pod's: [node, shut, light]
+var _pod_t := -1.0
+var _away := -1.0
+var _pod_lamps: Array = []
+
+
+func build(args: Array) -> void:
+	sound = "room_hall"
+	sound_db = -10.0
+	env.fog_enabled = true
+	env.fog_light_color = Color("2a1c20")
+	env.fog_density = 0.012
+	_corridor()
+	_bunk_rooms()
+	_junction()
+	_pod_bay()
+	_bulkhead()
+	_beyond()
+	_signals()
+	_plan()
+	_cameras()
+	floor_at = _floor
+	start = "start"
+	if "red" in args:
+		want_day = 0.0
+		want_red = 1.0
+		day = 0.0
+		red = 1.0
+		turns = 1.0
+		_down = 9.0
+	_arm_down()
+	light_up(day, red)
+
+
+static func cell(i: float, j: float) -> Vector3:
+	return Vector3(i * M, 0, j * M)
+
+
+# ---------------------------------------------------------------- the ship
+
+func _corridor() -> void:
+	hall("Hall_Door_End", cell(0, 0), 180.0, Color("aeb6c0"), 0)
+	hall("Hall_Light", cell(0, -1), 0.0, Color("aeb6c0"), 1)
+	hall("Hall_Door_SmallTwo", cell(0, -2), 0.0, Color("a4adb8"), 2)
+	hall("Hall_Junction_X", cell(0, -3), 0.0, Color("aeb6c0"), 0)
+	hall("Hall_Light", cell(0, -4), 0.0, Color("aeb6c0"), 1)
+	hall("Hall_Junction_T", cell(0, -5), -90.0, Color("a8b0ba"), 2)
+	hall("Hall_Door_End", cell(0, -6), 0.0, Color("aeb6c0"), 0)
+	# the door behind you, shut
+	_door_leaves(Vector3(0, 0, 4.5 * K), 0.0, false)
+	for j in 7:
+		lamp_pair(cell(0, -j) + Vector3(0, 4.35, 0), 3.4, 2.4 if j % 2 == 1 else 1.5, j, Color("ff2614") if j % 2 == 1 else Color("ff7a4a"))
+	# red beacons high on the wall, one side and then the other
+	for e in [[1.0, -1.45], [-1.0, -3.5], [1.0, -4.6], [-1.0, -6.25]]:
+		_beacon(Vector3(float(e[0]) * 2.25, 3.35, float(e[1]) * M), float(e[0]))
+	# what hangs out of the ceiling
+	for e in [[0.9, -0.75, 0.0], [-0.8, -1.35, 1.7], [0.45, -4.1, 0.6], [-0.95, -4.55, 2.9], [0.7, -5.75, 4.0]]:
+		var x := float(e[0])
+		var z := float(e[1]) * M
+		var a := float(e[2])
+		cable([Vector3(x, 4.8, z), Vector3(x + 0.12 * cos(a), 3.9, z + 0.14 * sin(a)), Vector3(x + 0.34 * cos(a), 3.25, z + 0.3 * sin(a)),
+				Vector3(x + 0.2 * cos(a + 1.3), 2.75, z + 0.32 * sin(a + 1.3)), Vector3(x + 0.05, 2.5, z + 0.1)], 0.021)
+	cable([Vector3(-1.4, 4.8, -3.55 * M), Vector3(-0.5, 3.7, -3.7 * M), Vector3(0.6, 3.75, -3.85 * M), Vector3(1.5, 4.8, -4.0 * M)], 0.03)
+	sparks(Vector3(0.75, 2.5, -4.55 * M), Vector3(0, -0.4, 0.3), 3.4)
+	sparks(Vector3(-0.75, 2.6, -1.33 * M), Vector3(0.2, -0.5, 0.2), 4.2)
+	for z in [-1.7, -3.2, -4.7, -6.1]:
+		smoke(Vector3(rng.randf_range(-0.6, 0.6), 3.5, z * M), 2.1, Color(0.42, 0.36, 0.35, 0.16), 6, Vector3(0.05, 0.02, 0.12), Vector3(1.3, 0.5, 1.8), 9.0)
+	sign_("DECK 6  AFT", Vector3(0, 4.05, 3.3 * K), 180.0, Color("cfe6ff"), 0.15)
+
+
+func _beacon(at: Vector3, side: float) -> void:
+	var hold := Node3D.new()
+	hold.position = at
+	add_child(hold)
+	lathe([[0.0, 0.0], [0.075, 0.0], [0.075, 0.03], [0.055, 0.05]], worn(Color("23282e"), 0.6, 0.6, 0.5, 0.4, 0.0), Vector3.ZERO, 0, 360, 20, hold)
+	var glass := CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.13, 0.06), "power": 0.0})
+	lathe([[0.05, 0.05], [0.052, 0.12], [0.035, 0.155], [0.0, 0.165]], glass, Vector3.ZERO, 0, 360, 20, hold)
+	hold.rotation_degrees.z = side * 62.0
+	var l := ShipKit.spot(self, at + Vector3(-side * 0.14, 0.02, 0), at + Vector3(-side * 3.4, -2.0, -2.2), Color("ff2a14"), 0.0, 40.0, 7.5, false)
+	l.spot_angle_attenuation = 0.6
+	_beacons.append({"light": l, "glass": glass, "phase": rng.randf() * TAU, "side": side})
+
+
+## The two leaves of a kit doorway: down into the deck and up into the wall.
+func _door_leaves(at: Vector3, yaw: float, moves: bool) -> void:
+	var pair := []
+	for e in ["Door_Small_Top", "Door_Small_Bottom"]:
+		var hold := Node3D.new()
+		hold.position = at
+		hold.rotation_degrees.y = yaw
+		add_child(hold)
+		var n := hall(e, Vector3.ZERO, 0.0, Color("8f98a4"))
+		n.reparent(hold, false)
+		pair.append(hold)
+	if moves:
+		_leaves.append(pair + [0.0])
+
+
+func _bunk_rooms() -> void:
+	for s in [-1.0, 1.0]:
+		var at := cell(0, -2) + Vector3(s * 10.0 * K, 0, 0)
+		hall("Room_Small", at, -s * 90.0, Color("a7a39b"), 1)
+		_door_leaves(cell(0, -2) + Vector3(s * 4.55 * K, 0, 0), -s * 90.0, true)
+		var l := ShipKit.lamp(self, at + Vector3(0, 3.3, 0), Color("ffe2b8"), 2.6, 5.0, false)
+		lamps.append({"light": l, "cold": 2.6, "red": 1.6, "col": Color("ff5a30"), "group": 1})
+		# their beds, and what they left on them
+		for z in [-1.45, 1.45]:
+			for y in [0.42, 1.55]:
+				box(Vector3(2.0, 0.1, 0.8), at + Vector3(s * 0.2, y, z), worn(Color("59636e"), 1.2, 0.7, 0.5, 0.3, 0.2))
+				box(Vector3(1.86, 0.1, 0.7), at + Vector3(s * 0.2, y + 0.09, z), worn(Color("8d8674"), 0.8, 0.6, 0.9, 0.0, 0.0))
+				box(Vector3(0.34, 0.09, 0.5), at + Vector3(s * 0.94, y + 0.18, z), worn(Color("b9b5a8"), 0.6, 0.4, 0.95, 0.0, 0.0))
+			for x in [-0.78, 1.18]:
+				rod(at + Vector3(s * x, 0, z), at + Vector3(s * x, 2.0, z), 0.025, worn(Color("3a424b"), 0.8, 0.6, 0.5, 0.4, 0.2))
+
+
+func _junction() -> void:
+	# one arm has come down, the other goes on into the dark
+	var at := cell(0, -3)
+	hall("Hall_NoLight", cell(-1, -3), 90.0, Color("7d7f84"), 0)
+	hall("Hall_End", cell(-2, -3), 90.0, Color("6d6c6e"), 0)
+	hall("Hall_Light", cell(1, -3), 90.0, Color("a8b0ba"), 2)
+	hall("Hall_End", cell(2, -3), -90.0, Color("a8b0ba"), 0)
+	lamp_pair(cell(1, -3) + Vector3(0, 4.35, 0), 3.0, 1.6, 1, Color("ff2614"), 6.2, false)
+	var steel := worn(Color("5a5f66"), 1.6, 0.9, 0.55, 0.4, 0.2)
+	for e in [[Vector3(-3.0, 1.35, 0.5), Vector3(8, 22, 58)], [Vector3(-4.0, 1.7, -0.7), Vector3(-14, -30, 41)], [Vector3(-3.5, 0.6, -0.2), Vector3(4, 70, 84)]]:
+		var g := ShipKit.put(self, "Column_MetalSupport", at + (e[0] as Vector3), 0.0, Vector3(0.75, 0.95, 0.75), "engine")
+		if g != null:
+			_beams.append([g, at + (e[0] as Vector3), e[1], 0.62 + 0.13 * _beams.size()])
+	for i in 11:
+		var lies := at + Vector3(rng.randf_range(-5.2, -2.7), rng.randf_range(0.05, 0.4), rng.randf_range(-1.3, 1.3))
+		var n := box(Vector3(rng.randf_range(0.25, 0.9), rng.randf_range(0.05, 0.16), rng.randf_range(0.25, 0.8)), lies, steel)
+		_beams.append([n, lies, Vector3(rng.randf_range(-30, 30), rng.randf_range(0, 180), rng.randf_range(-24, 24)), rng.randf_range(0.5, 0.95)])
+	_flames.append(fire(at + Vector3(-3.5, 0.12, 0.25), 1.5, 7.5, 5.0))
+	_flames.append(fire(at + Vector3(-4.7, 0.1, -0.7), 1.2, 5.0, 2.6))
+	smoke(at + Vector3(-3.2, 2.7, 0), 2.3, Color(0.2, 0.16, 0.15, 0.4), 10, Vector3(0.28, 0.22, 0), Vector3(0.9, 0.5, 0.9), 6.0)
+	sparks(at + Vector3(-2.3, 3.0, -0.9), Vector3(0.6, -0.2, 0.3), 2.6)
+
+
+## The arm before it falls, as it falls, and where it lies.
+func _arm_down() -> void:
+	for e in _beams:
+		var n: Node3D = e[0]
+		var u := clampf(_down / float(e[3]), 0.0, 1.0)
+		var after := maxf(0.0, _down - float(e[3]))
+		n.visible = _down > 0.0
+		n.position = (e[1] as Vector3) + Vector3(0, 4.4 * (1.0 - u * u) + 0.09 * exp(-after * 8.0) * absf(sin(after * 21.0)), 0)
+		n.rotation_degrees = (e[2] as Vector3) * lerpf(0.35, 1.0, u)
+	for f in _flames:
+		f.on = smoothstep(0.25, 1.6, _down)
+		((f.at as Node3D).get_child(0) as CPUParticles3D).emitting = _down > 0.2
+
+
+## Signals: a small room with a switch in it, and a pod behind the chair.
+func _signals() -> void:
+	var at := Vector3(34.0, 0, 0)
+	hall("Room_Small", at, 0.0, Color("a4adb8"), 2)
+	var steel := worn(Color("6b747d"), 1.4, 0.5, 0.5, 0.45, 0.25)
+	var dark := worn(Color("20262d"), 1.2, 0.5, 0.5, 0.35, 0.1)
+	# his desk, with a board of lights and three screens
+	box(Vector3(2.3, 0.08, 0.72), at + Vector3(0, 0.78, 1.0), steel)
+	box(Vector3(2.2, 0.76, 0.5), at + Vector3(0, 0.38, 1.08), dark)
+	box(Vector3(2.2, 0.5, 0.06), at + Vector3(0, 1.06, 1.32), dark, null, Vector3(12, 0, 0))
+	for i in 3:
+		var s := box(Vector3(0.6, 0.34, 0.012), at + Vector3(-0.72 + i * 0.72, 1.07, 1.283), CineKit.shader_mat(SCREEN, {"seed": float(i) * 3.7, "col": Vector3(0.35, 0.75, 1.0) if i != 1 else Vector3(1.0, 0.45, 0.2)}), null, Vector3(12, 0, 0))
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in 14:
+		box(Vector3(0.05, 0.02, 0.05), at + Vector3(-0.85 + i * 0.13, 0.83, 0.82 + 0.07 * (i % 2)), RoomDressing._emit([Color("ff5030"), Color("ffc060"), Color("60c8ff")][i % 3], 2.0 + i % 4))
+	# the switch: a lever as long as his hand, and it wants to go back
+	box(Vector3(0.16, 0.07, 0.2), at + Vector3(0.34, 0.85, 0.74), worn(Color("b98420"), 0.5, 0.8, 0.6, 0.1, 0.0))
+	rod(at + Vector3(0.34, 0.86, 0.74), at + Vector3(0.34, 1.06, 0.66), 0.016, steel)
+	# the chair
+	box(Vector3(0.5, 0.09, 0.5), at + Vector3(0, 0.46, 0.18), dark)
+	box(Vector3(0.48, 0.62, 0.08), at + Vector3(0, 0.84, -0.1), dark, null, Vector3(-7, 0, 0))
+	rod(at + Vector3(0, 0, 0.18), at + Vector3(0, 0.44, 0.18), 0.05, steel)
+	lathe([[0.3, 0.0], [0.3, 0.03], [0.05, 0.06]], steel, at + Vector3(0, 0, 0.18), 0, 360, 24)
+	# the pod's hatch right behind it, with its green lamps
+	var n := Node3D.new()
+	n.position = at + Vector3(0.3, 0, -1.72)
+	add_child(n)
+	for s in [-1.0, 1.0]:
+		box(Vector3(0.17, 2.3, 0.3), Vector3(s * 0.7, 1.15, 0), steel, n)
+		box(Vector3(0.16, 0.05, 0.03), Vector3(s * 0.45, 2.3, 0.16), CineKit.shader_mat(PANE, {"glow": Vector3(0.3, 1.0, 0.45), "power": 1.8}), n)
+	box(Vector3(1.57, 0.3, 0.3), Vector3(0, 2.3, 0), steel, n)
+	box(Vector3(1.24, 2.16, 0.12), Vector3(0, 1.08, -0.06), worn(Color("858e97"), 1.4, 0.5, 0.45, 0.45, 0.25), n)
+	lathe([[0.25, -0.03], [0.25, 0.05], [0.34, 0.05], [0.34, -0.03]], dark, Vector3(0, 1.4, 0.01), 0, 360, 28, n).rotation_degrees.x = 90.0
+	sign_("POD", Vector3(0, 2.3, 0.156), 0.0, Color("d8ecff"), 0.13, n)
+	lamp_pair(at + Vector3(0, 3.6, 0.2), 2.6, 1.7, 2, Color("ff3a1c"), 5.0, true)
+	ShipKit.lamp(self, at + Vector3(0, 1.35, 0.95), Color("8fd0ff"), 1.1, 2.2, false)
+	smoke(at + Vector3(0, 2.8, 0), 1.6, Color(0.42, 0.36, 0.35, 0.14), 5, Vector3(0.06, 0.02, 0.05), Vector3(1.0, 0.3, 1.0), 9.0)
+
+
+# ---------------------------------------------------------------- the pods
+
+func _pod_bay() -> void:
+	var holes := []
+	for z in PODS:
+		var x := (-5.0 * M - float(z)) / K        # (in the room's own space, before it's turned)
+		holes.append(AABB(Vector3(x - 1.12, -0.5, -5.2), Vector3(2.24, 4.0, 3.4)))
+	hall("Room_Long_R", cell(-1, -5), 90.0, Color("a8b0ba"), 1, holes)
+	for j in 3:
+		lamp_pair(Vector3(-M + 0.1, 4.35, float(PODS[j]) + 0.3), 2.6, 1.7, j, Color("ff4a26"), 5.6, j == 2)
+	# the pods' own wall, a hand's breadth in front of the padding: the hatches run behind it
+	var steel := worn(Color("6b747d"), 1.8, 0.5, 0.5, 0.45, 0.25)
+	var dark := worn(Color("262b31"), 1.4, 0.6, 0.55, 0.35, 0.2)
+	var from: float = PODS[0] + 1.62
+	var top := 2.95
+	for j in 4:
+		var to: float = PODS[j] + 0.71 if j < 3 else PODS[2] - 1.62
+		box(Vector3(0.1, top, from - to), Vector3(POD_X + 0.05, top / 2.0, (from + to) / 2.0), steel)
+		if j < 3:
+			from = PODS[j] - 0.71
+			box(Vector3(0.1, top - 2.17, 1.42), Vector3(POD_X + 0.05, (top + 2.17) / 2.0, PODS[j]), steel)
+	var mid: float = (PODS[0] + PODS[2]) / 2.0
+	var long: float = PODS[0] - PODS[2] + 3.24
+	box(Vector3(0.5, 0.12, long), Vector3(POD_X - 0.1, top + 0.03, mid), dark)
+	box(Vector3(0.05, 0.16, long), Vector3(POD_X + 0.115, 0.1, mid), dark)
+	for e in [2.42, 2.78]:
+		cable([Vector3(POD_X + 0.13, float(e), mid - long / 2.0), Vector3(POD_X + 0.13, float(e), mid + long / 2.0)], 0.028, dark)
+	for j in 3:
+		_pod(j, j == 2)
+	sign_("ESCAPE PODS", Vector3(-M + 2.5 * K, 3.35, -5.0 * M - 6.0 * K), -90.0, Color("ffb46a"), 0.2)
+	# what's written over the way in
+	sign_("ESCAPE PODS", Vector3(-2.28, 3.72, -5.0 * M), 90.0, Color("ffb46a"), 0.2)
+
+
+## A pod behind its hatch: a round little room with seats along both sides, a
+## port at the far end, and a frame round the way in. Two have gone already.
+func _pod(j: int, here: bool) -> void:
+	var z := float(PODS[j])
+	var n := Node3D.new()
+	n.position = Vector3(POD_X + 0.1, 0, z)
+	n.rotation_degrees.y = 90.0          # (its own +z looks into the bay)
+	add_child(n)
+	var steel := worn(Color("858e97"), 1.4, 0.5, 0.45, 0.45, 0.25)
+	var dark := worn(Color("23282e"), 1.4, 0.7, 0.55, 0.35, 0.2)
+	var hazard := worn(Color("b98420"), 0.7, 0.9, 0.7, 0.1, 0.0)
+	# the frame
+	for s in [-1.0, 1.0]:
+		box(Vector3(0.17, 2.3, 0.62), Vector3(s * 0.775, 1.15, -0.17), steel, n)
+		box(Vector3(0.05, 2.1, 0.05), Vector3(s * 0.71, 1.12, 0.12), dark, n)
+		for i in 9:
+			var m := MeshInstance3D.new()
+			m.mesh = _slant()
+			m.material_override = hazard
+			m.scale = Vector3.ONE * 2.0
+			m.position = Vector3(s * 0.78, 0.3 + i * 0.22, 0.146)
+			n.add_child(m)
+	box(Vector3(1.72, 0.32, 0.62), Vector3(0, 2.31, -0.17), steel, n)
+	box(Vector3(1.38, 0.05, 0.9), Vector3(0, 0.03, -0.3), dark, n)
+	sign_("POD %d" % (j + 1), Vector3(0, 2.32, 0.146), 0.0, Color("d8ecff"), 0.13, n)
+	var lamp := CineKit.shader_mat(PANE, {"glow": Vector3(0.3, 1.0, 0.45) if here else Vector3(1.0, 0.16, 0.08), "power": 1.6})
+	for s in [-1.0, 1.0]:
+		box(Vector3(0.16, 0.05, 0.03), Vector3(s * 0.52, 2.32, 0.15), lamp, n).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# the hatch: it runs sideways, behind the wall, with a small round port in it
+	var hatch := Node3D.new()
+	n.add_child(hatch)
+	box(Vector3(1.42, 0.98, 0.1), Vector3(0, 0.49, -0.12), steel, hatch)
+	box(Vector3(1.42, 0.62, 0.1), Vector3(0, 1.94, -0.12), steel, hatch)
+	for s in [-1.0, 1.0]:
+		box(Vector3(0.46, 0.66, 0.1), Vector3(s * 0.48, 1.31, -0.12), steel, hatch)
+	var ring := lathe([[0.25, -0.03], [0.25, 0.05], [0.35, 0.05], [0.35, -0.03]], dark, Vector3(0, 1.31, -0.07), 0, 360, 28, hatch)
+	ring.rotation_degrees.x = 90.0
+	for y in [0.72, 1.85]:
+		box(Vector3(1.1, 0.05, 0.03), Vector3(0, y, -0.06), hazard, hatch)
+	var pane := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.26
+	disc.bottom_radius = 0.26
+	disc.height = 0.012
+	pane.mesh = disc
+	pane.rotation_degrees.x = 90.0
+	pane.position = Vector3(0, 1.31, -0.12)
+	pane.material_override = _glass()
+	hatch.add_child(pane)
+	hatch.position.x = 1.44 if here else 0.0
+	hatch.visible = not here
+	if not here:
+		# (nothing out there but the dark)
+		var hole := box(Vector3(1.6, 2.5, 0.05), Vector3(0, 1.15, -0.5), Models.mat(Color("020306"), 0.0, 1.0), n)
+		hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return
+	# inside
+	var hull := Node3D.new()
+	hull.position = Vector3(0, 0, -0.42)
+	n.add_child(hull)
+	var pad := worn(Color("8a7a63"), 0.9, 0.45, 0.85, 0.0, 0.1)
+	var shell := worn(Color("9aa3ac"), 1.6, 0.4, 0.55, 0.3, 0.3)
+	# (turned inside out: it's only ever seen from in here)
+	var tube := lathe([[0.3, 3.05], [0.95, 2.95], [1.12, 2.5], [1.12, 0.0]], shell, Vector3(0, 1.18, 0), 0, 360, 32, hull)
+	tube.rotation_degrees.x = -90.0
+	box(Vector3(1.5, 0.08, 2.9), Vector3(0, 0.04, -1.45), dark, hull)
+	for i in 4:
+		# ribs round it
+		var rib := lathe([[1.06, 0.0], [1.06, 0.07], [1.13, 0.07]], dark, Vector3(0, 1.18, -0.3 - i * 0.72), 0, 360, 32, hull)
+		rib.rotation_degrees.x = -90.0
+	for s in [-1.0, 1.0]:
+		box(Vector3(0.42, 0.42, 2.3), Vector3(s * 0.74, 0.25, -1.35), steel, hull)
+		for i in 3:
+			box(Vector3(0.4, 0.12, 0.62), Vector3(s * 0.72, 0.52, -0.65 - i * 0.72), pad, hull)
+			box(Vector3(0.12, 0.72, 0.58), Vector3(s * 0.97, 0.98, -0.65 - i * 0.72), pad, hull, Vector3(0, 0, -s * 7.0))
+			for k in [-0.16, 0.16]:
+				box(Vector3(0.02, 0.66, 0.05), Vector3(s * 0.895, 1.0, -0.65 - i * 0.72 + k), worn(Color("2b2f33"), 0.6, 0.5, 0.8, 0.0, 0.0), hull, Vector3(0, 0, -s * 7.0))
+	for s in [-1.0, 1.0]:
+		var strip := box(Vector3(0.05, 0.03, 2.2), Vector3(s * 0.5, 2.14, -1.35), CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.92, 0.8), "power": 1.3}), hull)
+		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_pod_lamps.append(strip.material_override)
+	var port := lathe([[0.0, 0.0], [0.34, 0.0]], CineKit.shader_mat(PANE, {"glow": Vector3(0.05, 0.08, 0.16), "power": 1.0}), Vector3(0, 1.18, -3.0), 0, 360, 24, hull)
+	port.rotation_degrees.x = 90.0
+	var l := ShipKit.lamp(hull, Vector3(0, 1.85, -1.3), Color("ffe6c4"), 2.6, 3.4, false)
+	_hatch = [hatch, lamp, l, hull]
+
+
+# ---------------------------------------------------------------- Bulkhead 7
+
+## The slab with its slot of glass: the one of the drawn picture (its face
+## looks -z, at whoever got through).
+func _bulkhead() -> void:
+	_slab = Node3D.new()
+	_slab.name = "Bulkhead7"
+	_slab.position = Vector3(0, DROP, DOOR_Z)
+	_slab.rotation_degrees.y = 180.0
+	add_child(_slab)
+	var steel := worn(Color("4c545d"), 4.6, 0.75, 0.46, 0.5, 0.0)
+	var pale := worn(Color("69727b"), 3.6, 0.7, 0.5, 0.45, 0.0)
+	var dark := worn(Color("1c2127"), 2.4, 0.6, 0.45, 0.4, 0.0)
+	var stripe := worn(Color("b98420"), 0.7, 0.95, 0.7, 0.1, 0.0)
+	var y := SLOT
+	var sw := 0.60
+	var sh := 0.25
+	var wide := 1.9
+	var up := 2.3
+	box(Vector3(wide, y - sh / 2.0, 0.2), Vector3(0, (y - sh / 2.0) / 2.0, -0.1), steel, _slab)
+	box(Vector3(wide, up, 0.2), Vector3(0, y + sh / 2.0 + up / 2.0, -0.1), steel, _slab)
+	for s in [-1.0, 1.0]:
+		box(Vector3((wide - sw) / 2.0, sh, 0.2), Vector3(s * (sw + (wide - sw) / 2.0) / 2.0, y, -0.1), steel, _slab)
+	for back in [1.0, -1.0]:
+		var face := Node3D.new()
+		face.position.z = 0.0 if back > 0.0 else -0.2
+		face.rotation_degrees.y = 0.0 if back > 0.0 else 180.0
+		_slab.add_child(face)
+		for e in [[y + 0.47, 0.2, 0.055], [y - 0.47, 0.2, 0.055], [y + 0.92, 0.28, 0.04], [y - 0.92, 0.28, 0.04], [y + 1.6, 0.34, 0.04], [y - 1.4, 0.24, 0.04]]:
+			box(Vector3(wide - 0.1, float(e[1]), float(e[2])), Vector3(0, float(e[0]), float(e[2]) / 2.0), pale, face)
+			for i in 6:
+				lathe([[0.0, 0.012], [0.014, 0.01], [0.017, 0.0]], dark, Vector3(-0.8 + i * 0.32, float(e[0]), float(e[2])), 0, 360, 8, face).rotation_degrees.x = 90
+		for s in [-1.0, 1.0]:
+			box(Vector3(0.055, sh + 0.15, 0.075), Vector3(s * (sw / 2.0 + 0.0275), y, 0.03), dark, face)
+			box(Vector3(sw + 0.11, 0.055, 0.075), Vector3(0, y + s * (sh / 2.0 + 0.0275), 0.03), dark, face)
+			rod(Vector3(s * 0.52, y - 0.24, 0.07), Vector3(s * 0.52, y + 0.24, 0.07), 0.013, pale, face)
+			for yy in [-0.22, 0.22]:
+				rod(Vector3(s * 0.52, y + yy, 0.0), Vector3(s * 0.52, y + yy, 0.07), 0.011, dark, face)
+			box(Vector3(0.05, 1.0, 0.03), Vector3(s * 0.78, y, 0.015), pale, face)
+			for i in 19:
+				var m := MeshInstance3D.new()
+				m.mesh = _slant()
+				m.material_override = stripe
+				m.position = Vector3(-0.882 + i * 0.098, y + s * 0.31, 0.003)
+				face.add_child(m)
+		box(Vector3(0.50, 0.105, 0.02), Vector3(0, y + 0.47, 0.058), dark, face)
+		sign_("BULKHEAD 7", Vector3(-0.07, y + 0.47, 0.0705), 0.0, Color("ffc48f"), 0.045, face)
+		box(Vector3(0.03, 0.03, 0.01), Vector3(0.19, y + 0.47, 0.068), RoomDressing._emit(Color("ff3418"), 4.0), face)
+	var g := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(sw, sh)
+	g.mesh = q
+	g.position = Vector3(0, y, -0.06)
+	g.material_override = CineKit.shader_mat("
+shader_type spatial;
+render_mode blend_add, unshaded, depth_draw_never, cull_disabled;
+uniform sampler2D t : source_color, repeat_enable, filter_linear_mipmap;
+void fragment() {
+	vec2 e = min(UV, 1.0 - UV) * vec2(3.0, 1.0);
+	float r = exp(-min(e.x, e.y) * 16.0);
+	float s = texture(t, UV * vec2(1.6, 0.5)).r;
+	float sweep = smoothstep(0.05, 0.0, abs(UV.x + UV.y * 0.3 - 0.33)) + 0.6 * smoothstep(0.03, 0.0, abs(UV.x + UV.y * 0.3 - 0.43));
+	ALBEDO = vec3(0.55, 0.62, 0.7) * (0.12 * r + 0.05 * s + 0.055 * sweep);
+}", {"t": load(GRIME)})
+	_slab.add_child(g)
+	# the frame it falls in, painted so nobody stands under it
+	for e in [[DOOR_Z - 0.34, 180.0], [DOOR_Z + 0.72, 0.0]]:
+		for s in [-1.0, 1.0]:
+			for i in 9:
+				box(Vector3(0.09, 0.2, 0.014), Vector3(s * 0.875, 0.35 + i * 0.36, float(e[0])), stripe, null, Vector3(0, float(e[1]), s * 32.0))
+	sign_("BULKHEAD 7", Vector3(0, 4.12, DOOR_Z + 0.74), 0.0, Color("ffb46a"), 0.16)
+	# a hot light on their side: it's burning back there
+	var l := ShipKit.lamp(self, Vector3(0.35, 2.3, DOOR_Z + 1.0), Color("ff8a4a"), 0.0, 3.4, false)
+	lamps.append({"light": l, "cold": 0.0, "red": 2.2, "col": Color("ff8a4a"), "group": 2})
+
+
+static func _slant() -> ArrayMesh:
+	if not _own.has("slant"):
+		var w := 0.05
+		var h := 0.055
+		var off := 0.03
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var a := Vector3(-w / 2 - off, -h / 2, 0)
+		var b := Vector3(w / 2 - off, -h / 2, 0)
+		var c := Vector3(w / 2 + off, h / 2, 0)
+		var d := Vector3(-w / 2 + off, h / 2, 0)
+		for v in [a, c, b, a, d, c]:
+			st.set_normal(Vector3.BACK)
+			st.add_vertex(v)
+		_own["slant"] = st.commit()
+	return _own["slant"]
+
+
+## The way on to the hangar, on your side of it.
+func _beyond() -> void:
+	hall("Hall_Light", cell(0, -7), 0.0, Color("aeb6c0"), 1)
+	hall("Hall_Door_Large", cell(0, -8), 0.0, Color("aeb6c0"), 2)
+	for s in [-1.0, 1.0]:
+		var n := hall("Door_Big_L" if s < 0.0 else "Door_Big_R", cell(0, -8), 0.0, Color("8f98a4"))
+		n.position.x = s * 2.5 * K
+	hall("Hall_End", cell(0, -9), 0.0, Color("aeb6c0"), 0)
+	for j in [-7, -8]:
+		lamp_pair(cell(0, j) + Vector3(0, 4.35, 0), 3.0, 2.3 if j == -7 else 1.5, -j, Color("ff2614") if j == -7 else Color("ff7a4a"))
+	_beacon(Vector3(2.25, 3.35, -7.35 * M), 1.0)
+	smoke(Vector3(0, 3.6, -7.4 * M), 2.0, Color(0.42, 0.36, 0.35, 0.14), 5, Vector3(0.05, 0.02, 0.1), Vector3(1.2, 0.4, 2.2), 9.0)
+	sign_("HANGAR", Vector3(0, 4.1, -8.0 * M + 1.4), 0.0, Color("cfe6ff"), 0.22)
+
+
+# ---------------------------------------------------------------- the floor plan
+
+func _plan() -> void:
+	var side := func(i: float, j: float, s: float) -> void:      # a wall of a module that runs down z
+		solid(cell(i, j) + Vector3(s * 3.35 * K, 1.0, 0), Vector3(1.5 * K, 2.0, M + 0.02))
+	for j in [0, -1, -4, -6, -7, -8]:
+		for s in [-1.0, 1.0]:
+			side.call(0, j, s)
+	side.call(0, -5, 1.0)
+	# the bunk rooms' doorways
+	for s in [-1.0, 1.0]:
+		for e in [-1.0, 1.0]:
+			solid(cell(0, -2) + Vector3(s * 4.2 * K, 1.0, e * 2.65 * K), Vector3(3.2 * K, 2.0, 2.7 * K))
+			solid(cell(0, -2) + Vector3(s * 10.0 * K, 1.0, e * 1.72), Vector3(4.2, 2.0, 1.1))
+		solid(cell(0, -2) + Vector3(s * 14.0 * K, 1.0, 0), Vector3(1.6, 2.0, 5.0))
+	# the junction: its corners, and the arms
+	for s in [-1.0, 1.0]:
+		for e in [-1.0, 1.0]:
+			solid(cell(0, -3) + Vector3(s * 3.6 * K, 1.0, e * 3.6 * K), Vector3(1.0 * K, 2.0, 1.0 * K))
+			solid(cell(s, -3) + Vector3(0, 1.0, e * 3.35 * K), Vector3(M, 2.0, 1.5 * K))
+	solid(cell(0, -3) + Vector3(-3.6, 1.0, 0), Vector3(2.6, 2.0, 3.6))       # (nobody walks through that)
+	solid(cell(2, -3) + Vector3(0.6, 1.0, 0), Vector3(1.0, 2.0, 5.0))
+	# the way into the pod bay, and the bay
+	for e in [-1.0, 1.0]:
+		solid(cell(0, -5) + Vector3(-3.6 * K, 1.0, e * 3.6 * K), Vector3(1.0 * K, 2.0, 1.0 * K))
+		solid(Vector3(-M + 4.2 * K, 1.0, -5.0 * M + e * 2.65 * K), Vector3(1.7 * K, 2.0, 2.7 * K))
+	solid(Vector3(-M + 3.9 * K, 1.0, -5.0 * M - 8.2 * K), Vector3(2.4 * K, 2.0, 9.0 * K))
+	solid(Vector3(-M, 1.0, -5.0 * M + 3.3 * K), Vector3(7.0 * K, 2.0, 1.4 * K))
+	solid(Vector3(-M, 1.0, -5.0 * M - 11.8 * K), Vector3(7.0 * K, 2.0, 1.4 * K))
+	var from := -5.0 * M + 4.0 * K
+	for j in 4:
+		var to := float(PODS[j]) + 0.72 if j < 3 else -5.0 * M - 12.5 * K
+		solid(Vector3(POD_X - 0.1, 1.0, (from + to) / 2.0), Vector3(0.6, 2.0, from - to))
+		if j < 3:
+			from = float(PODS[j]) - 0.72
+			if j < 2:
+				solid(Vector3(POD_X - 0.1, 1.0, float(PODS[j])), Vector3(0.6, 2.0, 1.5))
+	for s in [-1.0, 1.0]:
+		solid(Vector3(POD_X - 1.75, 1.0, float(PODS[2]) + s * 0.95), Vector3(2.9, 2.0, 0.85))
+	solid(Vector3(POD_X - 3.4, 1.0, float(PODS[2])), Vector3(0.5, 2.0, 2.0))
+	# both ends, and the wall round Bulkhead 7
+	solid(Vector3(0, 1.0, 4.4 * K), Vector3(6.0 * K, 2.0, 1.0 * K))
+	solid(Vector3(0, 1.0, -8.0 * M - 0.9), Vector3(6.0 * K, 2.0, 1.0))
+	for s in [-1.0, 1.0]:
+		solid(Vector3(s * 2.7 * K, 1.0, DOOR_Z + 0.2 * K), Vector3(2.8 * K, 2.0, 1.7 * K))
+
+
+func _floor(p: Vector2) -> float:
+	# (the gratings along both sides of the hall are a step up)
+	if absf(p.x) > 1.6 * K and absf(p.x) < 2.7 * K:
+		var j := -p.y / M
+		if (j < 2.5 or absf(j - 4.0) < 0.5 or j > 5.5) and absf(p.x) > 1.6 * K:
+			return 0.155
+	if p.x < POD_X - 0.3:
+		return 0.08
+	return 0.0
+
+
+func _cameras() -> void:
+	var span := func(z0: float, z1: float, x0 := -2.6, x1 := 2.6) -> AABB:
+		return AABB(Vector3(x0, -1, z1), Vector3(x1 - x0, 6, z0 - z1))
+	camera("start", Vector3(1.75, 2.9, -1.3 * M), "lead", 52.0, span.call(3.2, -0.95 * M))
+	camera("hatches", Vector3(-1.75, 2.95, -2.86 * M), "lead", 50.0, [span.call(-0.95 * M, -2.4 * M), AABB(Vector3(-11, -1, -2.6 * M), Vector3(8.3, 6, 1.2 * M)), AABB(Vector3(2.7, -1, -2.6 * M), Vector3(8.3, 6, 1.2 * M))])
+	camera("cross", Vector3(1.75, 2.95, -4.0 * M), "lead", 54.0, [span.call(-2.4 * M, -3.5 * M), AABB(Vector3(-13, -1, -3.5 * M), Vector3(26, 6, M))])
+	camera("hall", Vector3(1.8, 2.9, -5.0 * M), "lead", 52.0, span.call(-3.5 * M, -4.4 * M))
+	camera("tee", Vector3(1.8, 3.0, -4.2 * M), "lead", 54.0, span.call(-4.4 * M, DOOR_Z))
+	camera("beyond", Vector3(1.75, 2.7, -7.35 * M), Vector3(-0.1, 1.35, DOOR_Z), 52.0, span.call(DOOR_Z, -7.3 * M))
+	camera("on", Vector3(-1.75, 3.0, -7.0 * M), "lead", 54.0, span.call(-7.3 * M, -8.6 * M))
+	camera("slot", Vector3(0.42, 1.78, DOOR_Z - 1.35), Vector3(-0.02, SLOT - 0.02, DOOR_Z), 42.0)
+	camera("behind", Vector3(1.75, 2.9, -5.65 * M), Vector3(-0.2, 1.2, DOOR_Z + 0.6), 54.0)
+	camera("pods", Vector3(-M + 1.35, 3.1, -5.0 * M + 1.2), "lead", 58.0, AABB(Vector3(-M - 6, -1, -5.0 * M - 12.4 * K), Vector3(8.4, 6, 16.6 * K)))
+	camera("pod", Vector3(-M + 1.3, 1.9, float(PODS[2]) + 1.9), Vector3(POD_X - 0.4, 1.25, float(PODS[2])), 52.0)
+	# only for the camera
+	camera("nine", cell(1, -3) + Vector3(-2.6, 1.75, 0.95), cell(1, -3) + Vector3(0.9, 1.45, -0.2), 46.0)
+	camera("cushions", Vector3(POD_X - 3.05, 1.72, float(PODS[2]) + 0.12), Vector3(POD_X - 0.6, 1.0, float(PODS[2])), 68.0)
+	camera("signals", Vector3(34.0 + 1.5, 1.75, 1.05), Vector3(34.0 - 0.1, 1.15, -0.2), 58.0)
+	# where they stand and run
+	mark("walk_in", Vector3(-0.35, 0, 0.32 * M), 180.0)
+	mark("walk_in2", Vector3(0.5, 0, 0.26 * M), 180.0)
+	mark("nine", cell(1, -3) + Vector3(0.55, 0, -0.1), -75.0)
+	mark("nine2", cell(1, -3) + Vector3(1.5, 0, 0.75), -80.0)
+	mark("nine3", cell(1, -3) + Vector3(1.75, 0, -0.75), -70.0)
+	mark("cushion", Vector3(POD_X - 1.75, 0.08, float(PODS[2]) + 0.52), 180.0)
+	mark("cushion2", Vector3(POD_X - 0.95, 0.08, float(PODS[2]) - 0.1), -90.0)
+	mark("switch", Vector3(34.0, 0, 0.2), 0.0)
+	mark("start", Vector3(-0.25, 0, -0.35 * M), 200.0)
+	mark("start2", Vector3(0.55, 0, -0.62 * M), -18.0)
+	mark("run1", Vector3(0.1, 0, -1.6 * M), 180.0)
+	mark("run2", Vector3(-0.1, 0, -2.6 * M), 180.0)
+	mark("cross", Vector3(0.2, 0, -3.15 * M), 180.0)
+	mark("cross2", Vector3(1.35, 0, -2.85 * M), -110.0)
+	mark("cross3", Vector3(-0.85, 0, -2.8 * M), 120.0)
+	mark("run4", Vector3(0.1, 0, -4.1 * M), 180.0)
+	mark("tee", Vector3(0.05, 0, -5.1 * M), 180.0)
+	mark("tee2", Vector3(0.9, 0, -4.9 * M), 200.0)
+	mark("under", Vector3(0.62, 0, DOOR_Z + 1.45), 20.0)
+	mark("through", Vector3(0.05, 0, DOOR_Z - 1.55), 0.0)
+	mark("through2", Vector3(-1.0, 0, DOOR_Z - 1.9), 25.0)
+	mark("through3", Vector3(0.95, 0, DOOR_Z - 2.2), -20.0)
+	mark("on", Vector3(0, 0, -7.6 * M), 180.0)
+	mark("hangar", Vector3(0, 0, -7.95 * M), 180.0)
+	mark("slot", Vector3(0.02, 0, DOOR_Z + 0.66), 180.0)
+	mark("slot2", Vector3(-0.62, 0, DOOR_Z + 1.7), 160.0)
+	mark("slot3", Vector3(0.62, 0, DOOR_Z + 2.0), 200.0)
+	mark("bunk_l", cell(0, -2) + Vector3(-10.4 * K, 0, 0.1), 90.0)
+	mark("bunk_r", cell(0, -2) + Vector3(10.4 * K, 0, -0.1), -90.0)
+	mark("bay", Vector3(-M + 0.3, 0, -5.0 * M - 0.2), 200.0)
+	mark("pod", Vector3(POD_X + 1.15, 0, float(PODS[2])), -90.0)
+	mark("pod_side", Vector3(POD_X + 1.0, 0, float(PODS[2]) + 1.35), 150.0)
+	mark("pod_in", Vector3(POD_X - 1.4, 0.08, float(PODS[2])), 90.0)
+
+
+# ---------------------------------------------------------------- what happens
+
+func cue(what: String, args := []) -> bool:
+	var a := String(args[0]) if args.size() > 0 else ""
+	match what:
+		"alarm":
+			turns = 0.0 if a == "off" else 1.0
+		"fall":
+			_down = 0.0
+			Sfx.play_at("hit_metal", _beams[0][0], 5.0)
+			_quake(0.6)
+			for i in 2:
+				var p := smoke(cell(0, -3) + Vector3(-2.6 - i, 0.4, 0), 1.6, Color(0.42, 0.36, 0.32, 0.5), 12, Vector3(0.8, 0.35, 0), Vector3(0.5, 0.3, 1.0), 2.6)
+				p.preprocess = 0.0
+				p.one_shot = true
+				p.explosiveness = 0.9
+				p.finished.connect(p.queue_free)
+		"blast":
+			turns = 1.0
+			want_day = 0.0
+			want_red = 1.0
+			day = 0.0
+			_dark = 0.9
+			_quake(1.0)
+		"quake":
+			_quake(float(a) if a.is_valid_float() else 0.5)
+		"red":
+			want_day = 0.0 if a != "off" else 1.0
+			want_red = 1.0 if a != "off" else 0.0
+		"hatches":
+			_open = true
+			for p in _leaves:
+				Sfx.play_at("door_open", p[0], 0.0)
+		"door":
+			_fall = 0.0
+		"pod":
+			if a == "shut":
+				_pod_t = 0.0
+			elif a == "away":
+				_away = 0.0
+		_:
+			return false
+	return true
+
+
+func _quake(k: float) -> void:
+	for s in _sparks:
+		if rng.randf() < k:
+			s.next = minf(float(s.next), rng.randf() * 0.5)
+	# dust off the ceiling
+	for i in int(2 + 4 * k):
+		var p := smoke(Vector3(rng.randf_range(-1.2, 1.2), 4.5, -rng.randf_range(0.2, 6.2) * M), 0.7, Color(0.5, 0.45, 0.4, 0.3), 7, Vector3(0, -0.9, 0), Vector3(0.5, 0.05, 0.4), 1.8)
+		p.preprocess = 0.0
+		p.one_shot = true
+		p.explosiveness = 0.8
+		p.finished.connect(p.queue_free)
+
+
+func _flick(group: int) -> float:
+	if red < 0.5:
+		return 1.0
+	# (the old lamps don't like it: now one row dips, now another)
+	var x := t * 1.7 + group * 13.7
+	var dip := smoothstep(0.86, 0.98, sin(x) * sin(x * 0.37 + 2.0)) * (0.5 + 0.5 * sin(t * 31.0 + group))
+	return 1.0 - 0.75 * dip
+
+
+func tick(delta: float) -> void:
+	super(delta)
+	if _dark > 0.0:
+		_dark -= delta
+	else:
+		day = move_toward(day, want_day, delta / 0.6)
+		red = move_toward(red, want_red, delta / 0.9)
+	light_up(day, red)
+	for b in _beacons:
+		# (a slow pulse, well under one a second)
+		var k := turns * (0.35 + 0.65 * red) * pow(0.5 + 0.5 * sin(t * 3.4 + float(b.phase)), 2.0)
+		(b.light as Light3D).light_energy = 9.0 * k
+		(b.light as Light3D).visible = k > 0.01
+		(b.glass as ShaderMaterial).set_shader_parameter("power", 0.15 + 2.6 * k)
+	for p in _leaves:
+		p[2] = move_toward(float(p[2]), 1.0 if _open else 0.0, delta / 0.55)
+		var k := smoothstep(0.0, 1.0, float(p[2]))
+		(p[0] as Node3D).position.y = 5.9 * K * k
+		(p[1] as Node3D).position.y = -1.0 * K * k
+	if _down >= 0.0 and _down < 6.0:
+		_down += delta
+		_arm_down()
+	_fall_on(delta)
+	if _pod_t >= 0.0:
+		var was := _pod_t
+		_pod_t += delta
+		(_hatch[0] as Node3D).visible = true
+		(_hatch[0] as Node3D).position.x = 1.44 * (1.0 - clampf(_pod_t / 0.7, 0.0, 1.0) ** 2.0)
+		if was == 0.0:
+			Sfx.play_at("field_door", _hatch[0], 0.0)
+		if was < 0.7 and _pod_t >= 0.7:
+			(_hatch[1] as ShaderMaterial).set_shader_parameter("glow", Vector3(1.0, 0.16, 0.08))
+			done.emit("pod")
+	if _away >= 0.0:
+		_away += delta
+		(_hatch[3] as Node3D).position.z = -0.42 - 14.0 * _away * _away
+		(_hatch[2] as Light3D).light_energy = 2.2 * maxf(0.0, 1.0 - _away)
+
+
+## Four tons of door: it lets go, falls, lands and sits down.
+func _fall_on(delta: float) -> void:
+	if _fall < 0.0:
+		return
+	var was := _fall
+	_fall += delta
+	if was == 0.0:
+		Sfx.play_at("field_door", _slab, 4.0)
+	var y := DROP - 0.5 * 62.0 * _fall * _fall if _fall < 0.7 else 0.0
+	var lands := sqrt(2.0 * DROP / 62.0)
+	if _fall >= lands:
+		var after := _fall - lands
+		y = 0.045 * exp(-after * 9.0) * absf(sin(after * 26.0))
+		if was < lands:
+			solid(Vector3(0, 1.0, DOOR_Z), Vector3(2.4 * K, 2.0, 0.34))
+			Sfx.play_at("hit_metal", _slab, 6.0)
+			var p := smoke(Vector3(0, 0.15, DOOR_Z - 0.35), 0.8, Color(0.5, 0.45, 0.42, 0.45), 14, Vector3(0, 0.15, -0.7), Vector3(0.8, 0.08, 0.05), 1.6)
+			p.preprocess = 0.0
+			p.one_shot = true
+			p.explosiveness = 0.95
+			p.finished.connect(p.queue_free)
+			done.emit("door")
+	_slab.position.y = maxf(0.0, y)

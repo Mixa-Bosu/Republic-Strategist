@@ -34,6 +34,11 @@ var circles: Array = []                # [Vector2 middle, float radius]
 var floor_at := Callable()             # floor height at (x, z), or empty: flat
 var env: Environment                   # its sky, light and haze
 var light: Node3D                      # its lamps, if whoever shows it wants them off
+var on_air := []                       # ids of whoever is here as a hologram: they sound like a comlink
+var sound := ""                        # what you hear of it (a loop of Sfx's), and how loud
+var sound_db := -10.0
+var rim := 0.7                         # how much the men stand out of the dark (a light only they get), and its colour
+var rim_col := Color("bcd0ff")
 
 
 ## Build it, once. args: the words after the place's name, for a place that can

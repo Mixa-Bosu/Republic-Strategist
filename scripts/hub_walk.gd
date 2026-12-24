@@ -21,6 +21,7 @@ var yaw := 0.0             # 0 = looking down -Z
 var pitch := 0.0
 var vel := Vector3.ZERO
 var tall := EYE            # your eyes off the deck now (lower when you sit)
+var fast := 1.0            # times that pace (a story scene you run in)
 var walls: Array = []      # [Vector2 outward normal, float distance]: keep n.p <= d
 var boxes: Array = []      # [Transform2D (box -> floor plan), Vector2 half size]
 var circles: Array = []    # [Vector2 centre, float radius]
@@ -57,7 +58,7 @@ func _step(input: Vector2, delta: float) -> bool:
 	var want := forward() * input.y + right * input.x
 	if want.length() > 1.0:
 		want = want.normalized()
-	vel = vel.lerp(want * SPEED, 1.0 - exp(-ACCEL * delta))
+	vel = vel.lerp(want * SPEED * fast, 1.0 - exp(-ACCEL * delta))
 	if vel.length() < 0.01 and want == Vector3.ZERO:
 		vel = Vector3.ZERO
 	var before := Vector2(pos.x, pos.z)
@@ -70,12 +71,12 @@ func _step(input: Vector2, delta: float) -> bool:
 	pos.y = lerpf(pos.y, h, 1.0 - exp(-14.0 * delta))
 	var moved := p.distance_to(before)
 	# (never faster than you walk: what pushes you aside doesn't send you sliding)
-	vel = (Vector3(p.x - before.x, 0.0, p.y - before.y) / maxf(delta, 0.0001)).limit_length(SPEED) if moved > 0.0 else Vector3.ZERO
+	vel = (Vector3(p.x - before.x, 0.0, p.y - before.y) / maxf(delta, 0.0001)).limit_length(SPEED * maxf(fast, 1.0)) if moved > 0.0 else Vector3.ZERO
 	# A gentle bob while you walk, settling when you stop.
 	var speed := moved / maxf(delta, 0.0001)
 	var was := floori(_bob / PI)
-	_bob += moved / STEP_EVERY * PI
-	_stride = lerpf(_stride, clampf(speed / SPEED, 0.0, 1.0), 1.0 - exp(-8.0 * delta))
+	_bob += moved / (STEP_EVERY * maxf(1.0, fast)) * PI
+	_stride = lerpf(_stride, clampf(speed / SPEED, 0.0, 1.35), 1.0 - exp(-8.0 * delta))
 	return floori(_bob / PI) != was and speed > 0.4
 
 
