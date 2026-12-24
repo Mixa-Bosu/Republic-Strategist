@@ -78,6 +78,30 @@ void fragment() {
 }
 "
 
+## Yellow and black, worn at the edges: stripes that run at 45 degrees over
+## whatever wears it, so that a frame needs one strip and not twenty.
+const HAZARD := "
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform sampler2D grime : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec4 col : source_color = vec4(0.72, 0.5, 0.1, 1.0);
+uniform float wide = 0.11;
+varying vec3 lp;
+void vertex() { lp = VERTEX; }
+void fragment() {
+	float g = texture(grime, lp.xy * 1.7 + lp.zz * 0.4).r;
+	float f = texture(grime, lp.yx * 6.0).g;
+	float s = abs(fract((lp.x + lp.y) / wide) - 0.5) * 2.0;
+	float w = fwidth(lp.x + lp.y) / wide * 2.0;
+	float k = smoothstep(0.5 - w, 0.5 + w, s);
+	vec3 c = mix(vec3(0.035, 0.036, 0.04), col.rgb, k);
+	c = mix(c, vec3(0.2, 0.2, 0.21), smoothstep(0.62, 0.78, f) * 0.75);
+	ALBEDO = c * mix(0.45, 1.05, g);
+	ROUGHNESS = 0.72;
+	METALLIC = 0.1;
+	SPECULAR = 0.35;
+}"
+
 static var _worn := {}
 static var _own := {}
 
@@ -114,6 +138,14 @@ static func worn(col: Color, size := 2.6, dirt := 0.9, rough := 0.62, metal := 0
 		_worn[key] = CineKit.shader_mat(WORN, {"col": Vector3(col.r, col.g, col.b), "size": size, "dirt": dirt, "rough": rough, "metal": metal,
 			"foot": foot, "grime": load(GRIME)})
 	return _worn[key]
+
+
+## Warning stripes; `wide` = one yellow and one black together, in metres.
+static func hazard(wide := 0.11, col := Color("b8841e")) -> ShaderMaterial:
+	var key := "hazard%s%s" % [wide, col.to_html()]
+	if not _own.has(key):
+		_own[key] = CineKit.shader_mat(HAZARD, {"grime": load(GRIME), "wide": wide, "col": col})
+	return _own[key]
 
 
 ## A piece of the hallway kit with its roof on, in worn paint. `holes`: boxes
@@ -255,6 +287,7 @@ func cable(pts: Array, r := 0.022, mat: Material = null, up: Node3D = null) -> M
 func sign_(text: String, at: Vector3, yaw: float, col: Color, tall := 0.16, up: Node3D = null) -> Label3D:
 	var l := Label3D.new()
 	l.text = text
+	l.double_sided = false
 	l.font = UITheme.font(700)
 	l.font_size = 96
 	l.pixel_size = tall / 70.0

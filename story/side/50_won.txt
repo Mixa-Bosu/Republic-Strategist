@@ -1,22 +1,33 @@
 # TX-19 is scrap (v0.94). The 50th stand on the holotable in their own paint,
 # and their commander's channel is open from here on (Contacts; the armour
 # comes when he trusts you).
-[bg mixoo_command cut]
+[place ship command nomap]
 [music won]
 [sfx radio_static -14]
-[fade out 0.4]
-[holocall whisk mixa bell50]
-[fade in 0.8]
-[wait 0.6]
+[put you table_2]
+[put minks table_3]
+[put starrs table_7]
+[put hunker desk]
+[put vale post_vale]
+[do call whisk mixa bell50]
+[cam call]
+[wait 1.2]
 Mixa: General. Sergeant Mixa, 50th. TX-19 is in about nine pieces, and I've never heard the net so quiet. Thank you.
 Whisk: They all fell over at once. One of them fell on me.
 Bell50: I saw it coming. I did say.
+[cam table_far]
 Mixa: Commander Myre's opened a channel to you, sir. He doesn't do that. He's done everything else.
+[cam call]
 Bell50: Say hello to your Bell for me, sir.
-[holocall off]
-[show starrs neutral left]
-[show minks neutral right]
+[wait 0.4]
+[do call off]
+[cam war_low]
+[wait 0.6]
+[face starrs you]
 Starrs: Can I keep the frequency, sir? For emergencies.
+[look minks starrs]
 Minks: What sort of emergency, Corporal?
+[clip starrs gest/cocky]
 Starrs: A quiet evening, sir.
+[wait 0.8]
 [end]

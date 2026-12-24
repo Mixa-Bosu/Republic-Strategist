@@ -2,7 +2,7 @@
 
 What changed in each version: [CHANGELOG.md](CHANGELOG.md). What's still open: [TODO.md](TODO.md).
 
-A clone army commander game made in **Godot 4**. Story scenes play like a visual novel, then you step up to the **holotable** to run a galactic campaign, and fights play out as **turn-based grid battles**. The war itself runs in **real time**, Clash of Clans style: it keeps going while the game is closed.
+A clone army commander game made in **Godot 4**. Story scenes play out in **real time** in 3D rooms, watched from a camera in the corner or through your own eyes, then you step up to the **holotable** to run a galactic campaign, and fights play out as **turn-based grid battles**. The war itself runs in **real time**, Clash of Clans style: it keeps going while the game is closed.
 
 Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army-tracker): load your tracker save and your own troopers, ranks and detachments show up in the game.
 
@@ -236,7 +236,25 @@ Ships in a battle (a siege, say) can be sent somewhere else: they need 15 minute
 
 ## Write story scenes
 
-Stories are plain text files in `story/`. The 5th Fleet campaign plays `story/fifth/intro.txt` when a campaign starts, `outpost_end.txt` after the outpost, `comms.txt` for Chime's call and the resupply, and `anaxes_free.txt` once the sky is yours; `victory.txt` and `defeat.txt` play at the end. (`intro.txt`, `tutorial_end.txt` and `arrival.txt` are the old opening, kept for old saves.)
+Stories are plain text files in `story/`: `chip/` is the main story, `pods/` the men who went in the escape pods, `side/` the regiments' calls and the Emberwake; `victory.txt` and `defeat.txt` play at the end. (`intro.txt`, `tutorial_end.txt` and `arrival.txt` are the old opening, kept for old saves.)
+
+A scene plays in **real time in a place**: `[place ship command]` builds the Mixoo-1 round you, and people walk, run, turn, sit down, work and talk in it with their words over their heads. A camera in the corner of the room watches and cuts to the next one as you walk from room to room; the **V** key changes to first person, where you can walk about yourself. Somebody far away talks over his helmet's comms, two fingers to it, and works them with the buttons on his wrist.
+
+```
+[place ship command]
+[put minks table_3]
+[put you lift]
+[walk you table_1]
+[cam table]
+[face minks you]
+Minks: Here's the plan, General.
+[clip minks gest/hard_nod]
+[wait_for you]
+? What do you say?
+- "Go on." -> go
+```
+
+The commands are listed at the top of `scripts/live/live_stage.gd`, and each place says at the top of its own file in `scripts/live/places/` what's in it: where people can stand, its cameras, and what it can do (`[do lights red]`, `[do ramp open]`). [place off] goes back to the drawn way:
 
 Characters stand in the scene from the waist up: a character the game has a 3D model for shows as that model, live, and anyone else as his picture from `assets/vn/characters/`. The scene moves around them: they slide in from their side, backgrounds cross-fade and drift slowly, and whoever speaks steps forward a touch. A background can also be a **3D shot** of ships (`[cine arrival ships=venator,arc170 planet=green]`): a ship dropping out of hyperspace, a fly-by, a run in on a world, a fleet in orbit, an ambush, a ship breaking up, a descent through cloud. The shots and their options are listed in `scripts/cine/cine_shots.gd`. A script can also shake the screen, flash it, fade to black, push the camera in, wash the scene in a colour, sound an alarm, add sparks, debris, dust or blaster bolts, and play a sound. The **MOTION** button next to Skip turns the moving parts off.
 
@@ -314,7 +332,8 @@ scripts/battle/battle_hud.gd  what's on screen in a ground battle (with squad_pa
 scripts/battle/aim_cam.gd   the over-the-shoulder aim view and the kill shot (and the tests that keep the camera out of walls)
 scripts/models.gd         loads and prepares your 3D models
 scripts/army_import.gd    reads clone army tracker exports
-scripts/vn/               visual novel player and story reader
+scripts/vn/               story reader and player
+scripts/live/             the story's real-time scenes: the stage, the men, and places/ to play them in
 scripts/cine/             cutscenes: 3D shots, the loading scene in the hangar, the gunship ride before ground battles (one gunship a detachment), lines said in a shot (cine_say.gd), men who go where a recording went with their boots held to the deck (cine_steps.gd), the flight to a prize (cine_breach.gd), the space battle intro
 scripts/hangar_bay.gd     the hangar's shell: walls, roof, mouth, floor markings, beacons, stores and workshop corner (what stands on the pad is ship_decks.gd)
 scripts/craft_swap.gd     the craft terminal's swap: one craft fades out as a hologram and the other fades in
@@ -496,7 +515,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
 - Character animations: [Mixamo](https://www.mixamo.com) (Adobe) clips picked by Casper, baked into `assets/anims`. The hub idles, leaning, sitting and the rifle packs (`hub`, `loco`) were fitted to the clone skeleton by him; the gestures, injured, pistol, action adventure and melee axe packs (`gest`, `hurt`, `pistol`, `act`, `melee`) by `tools/retarget_mixamo.gd`. All droids except the droideka move on the same clips, fitted to their own skeletons by `tools/bake_anims.gd` (`droid_*`).
 - The crew's walks (`walk`), the battle moves (`fight`), the salute (in `life`), most of the shuttle moves (`shuttle`), what the clones on the title screen do (`title`), the squad leader's own moves (sending his men aboard, the hatch button, seating his helmet, his handle, the hand signal on one knee and getting up off it: `board`) and the droideka's moves: worked out in code for this game (`tools/bake_walks.gd`, `tools/bake_fight.gd`, `tools/bake_moves.gd`), all but the droideka's starting from the clips credited here.
 - More character animations (reloads, hits, crawling, dragging a wounded man, life aboard the ship; `rescue`, `life` in `assets/anims`): [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app), CC0, fitted to the clone skeleton by `tools/bake_free.gd`. Thanks Mesh2Motion!
-- Real people's movements (`stride`, `board` and parts of `rescue`, `life` and `shuttle`): Carnegie Mellon University's Graphics Lab Motion Capture Database. The data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne.
+- Real people's movements (`stride`, `board`, `run` and parts of `rescue`, `life` and `shuttle`): Carnegie Mellon University's Graphics Lab Motion Capture Database. The data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne; the ones in `run` as cleaned up by Chris Calef, ["Ecstasy Motion"](https://archive.org/details/cmu-ecstasy-motion-bvh-poser-friendly-2012) (2012, public domain).
 - Rank insignia: the same designs as Casper's clone army tracker (drawn from its SVGs in `scripts/ranks.gd`).
 - Muzzle flashes, smoke, fire, sparks and burn marks in ground battles (`assets/fx`): ["Particle Pack"](https://kenney.nl/assets/particle-pack) by Kenney (www.kenney.nl), CC0.
 - Mouse pointer: ["UI Pack: Sci-fi"](https://kenney.nl/assets/ui-pack-sci-fi) by Kenney (www.kenney.nl), CC0. Thanks Kenney! Its bars, panels and the Kenney Future Narrow font are still in `assets/ui/kenney` from older versions.

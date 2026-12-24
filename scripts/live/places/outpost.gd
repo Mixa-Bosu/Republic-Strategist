@@ -1,0 +1,402 @@
+extends LiveLand
+## The droids' outpost on Anaxes, minutes after the fight for it: a computer
+## core in a walled yard, a comms mast, fuel tanks, a pad out past the wall.
+## B1s lie where they fell and one of their tanks burns outside.
+##
+## [place outpost]           (its comms room looks out on it: outpost_comms builds
+##                           it once more outside the window, with the word "far")
+## Cues: droid        the last of them, on its feet and spitting sparks
+##       droid down [ID]   it goes (ID: he shoots it)     [wait_cue droid]
+##       hatch        smoke comes up out of the hatch by the tanks (a grenade has gone down it)
+##       push ID [off]  he has his shoulder to a crate, from crate_a to crate_b   [wait_cue push]
+
+const WORLD := "geonosis"
+const FLAT := Vector2(19.0, 15.0)
+const INNER := Vector2(14.5, 12.0)
+const HIGH := 2.75                 # the core's walls
+const DOOR := Vector2(1.0, -6.0)
+const MAST := Vector2(-8.4, -6.6)
+const HATCH := Vector2(5.6, -1.3)
+const PAD := Vector2(24.5, -7.0)
+const CRATE := [Vector2(9.6, 1.5), Vector2(4.6, 1.15)]     # it goes from there to there
+const PUSH := 1.02                 # his feet behind the middle of it
+const LAST := Vector2(1.6, -2.6)   # where the last droid stands
+
+var _noise := FastNoiseLite.new()
+var _ground_mat: ShaderMaterial
+var _quiet := false
+var _droid: DroidRig
+var _droid_t := -1.0
+var _fx := BattleFx.new()
+var _reel := 0.0
+var _core: OmniLight3D
+var _hatch_smoke: CPUParticles3D
+var _lid: Node3D
+var _load: Node3D                  # the crate he pushes, and he himself
+var _load_box: Array = []
+var _pusher: Node3D
+var _push_t := 0.0
+var _push_k := 0.0
+
+
+func land(x: float, z: float) -> float:
+	return Terrain.height(_noise, x, z, FLAT)
+
+
+func build(args: Array) -> void:
+	var far := "far" in args
+	_quiet = far
+	add_child(_fx)
+	_fx.dust = Color("b07a56")
+	_noise.seed = 77
+	_noise.frequency = 0.035
+	_noise.fractal_octaves = 4
+	_noise.set_meta("pads", [{"c": Vector2(0, -8), "half": Vector2(6, 4), "level": 0.0, "ease": 3.0}, {"c": PAD, "half": Vector2(8, 9), "level": 0.1, "ease": 6.0},
+		{"c": Vector2(9.5, -5), "half": Vector2(4, 4), "level": 0.0, "ease": 3.0}])
+	sky(WORLD, "day", {"pitch": -40.0, "yaw": 58.0, "sun_e": 1.5, "ambient": 0.68, "fog": [40.0, 260.0, 0.6]}, 75.0)
+	if far:
+		sun.rotation_degrees.x = -27.0
+	rim = 0.25
+	rim_col = Color("ffe9cc")
+	sound = "wind_light"
+	sound_db = -9.0
+	_land()
+	_core_house()
+	_mast()
+	_tanks()
+	_walls()
+	_yard()
+	_fallen_ones()
+	_burning()
+	_marks()
+	_cameras()
+
+
+func _free(p: Vector3, r := 0.0) -> bool:
+	return not (absf(p.x) < INNER.x + r and absf(p.z) < INNER.y + r) and Vector2(p.x, p.z).distance_to(PAD) > 11.0 + r and not (absf(p.x) < 4.0 + r and p.z > 0.0)
+
+
+func _land() -> void:
+	var g := Terrain.build_ground(_noise, FLAT, Terrain.BIOMES[WORLD], WORLD)
+	_ground_mat = Terrain.ground_material(Terrain.ground_spec(WORLD)).duplicate()
+	_ground_mat.set_shader_parameter("path_wide", 0.0)
+	g.material_override = _ground_mat
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(g)
+	scarred(_ground_mat)
+	var r := RandomNumberGenerator.new()
+	r.seed = 21
+	MapLand.build(self, WORLD, _noise, FLAT, INNER, r, _free, 58.0)
+
+
+# ---------------------------------------------------------------- the buildings
+
+## The core: Rook is in there with their computer. A door you can see into.
+func _core_house() -> void:
+	var k := CompoundKit.Kit.new()
+	var wall := CompoundKit.mat(COMPOUND, "wall")
+	var trim := CompoundKit.mat(COMPOUND, "trim")
+	var plate := CompoundKit.mat(COMPOUND, "floor")
+	var dark := Models.mat(Color("1b1a18"), 0.3, 0.8)
+	var lamp := CompoundKit._lamp(Color("ff8c32"), 0.9)
+	var west := -5.8
+	var east := 5.8
+	var back := -11.4
+	rampart(k, Vector2(west, DOOR.y), Vector2(DOOR.x - 1.05, DOOR.y), HIGH, Vector3.BACK)
+	rampart(k, Vector2(DOOR.x + 1.05, DOOR.y), Vector2(east, DOOR.y), HIGH, Vector3.BACK)
+	rampart(k, Vector2(west, DOOR.y), Vector2(west, back), HIGH, Vector3.LEFT, [false, true])
+	rampart(k, Vector2(east, DOOR.y), Vector2(east, back), HIGH, Vector3.RIGHT, [false, true])
+	rampart(k, Vector2(west, back), Vector2(east, back), HIGH, Vector3.FORWARD, [false, false])
+	# Over the door, and the roof with its lip.
+	k.level(0.0, HIGH)
+	k.box(trim, Vector3(DOOR.x, HIGH - 0.12, DOOR.y), Vector3(2.1, 0.5, 0.5), 0.7)
+	k.box(lamp, Vector3(DOOR.x, HIGH - 0.2, DOOR.y + 0.26), Vector3(1.1, 0.07, 0.03))
+	k.box(trim, Vector3(0, HIGH + 0.06, (DOOR.y + back) * 0.5), Vector3(east - west + 0.3, 0.16, DOOR.y - back + 0.3), 0.6)
+	k.box(trim, Vector3(DOOR.x, HIGH + 0.02, DOOR.y + 0.75), Vector3(2.5, 0.08, 1.2), 0.9, Basis(Vector3.RIGHT, deg_to_rad(8.0)))
+	for s in [-1.0, 1.0]:
+		k.pipe(dark, Vector3(DOOR.x + s * 1.1, HIGH - 0.55, DOOR.y + 0.3), Vector3(DOOR.x + s * 1.1, HIGH - 0.06, DOOR.y + 1.2), 0.035)
+	# What you see of the inside: a floor, a back wall of their machines.
+	k.box(plate, Vector3(DOOR.x, 0.02, -7.9), Vector3(5.0, 0.08, 4.2))
+	k.box(trim, Vector3(DOOR.x, 0.03, DOOR.y + 0.45), Vector3(2.0, 0.08, 0.9), 0.9)
+	k.box(dark, Vector3(DOOR.x, 1.4, -10.0), Vector3(5.0, 2.8, 0.1))
+	k.box(dark, Vector3(DOOR.x - 2.45, 1.4, -8.0), Vector3(0.1, 2.8, 4.2))
+	k.box(dark, Vector3(DOOR.x + 2.45, 1.4, -8.0), Vector3(0.1, 2.8, 4.2))
+	k.commit(self)
+	for i in 3:
+		var t := ShipKit.prop(self, "servers", ["ServerA", "ServerB"][i % 2], Vector3(DOOR.x - 1.5 + i * 1.3, 0.05, -9.5), 0.0, Color("8a7a68"))
+		if t != null and i == 1:
+			t.position.z += 0.1
+	for i in 2:
+		var s := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.95, 0.5)
+		s.mesh = q
+		s.material_override = CineKit.shader_mat(SCREEN, {"col": Vector3(0.3, 0.8, 1.0) if i == 0 else Vector3(1.0, 0.55, 0.2), "seed": i * 3.0})
+		s.position = Vector3(DOOR.x - 0.75 + i * 1.3, 1.75, -9.05)
+		add_child(s)
+	_core = ShipKit.lamp(self, Vector3(DOOR.x, 1.9, -8.2), Color("6fc4ff"), 2.6, 4.6, false)
+	# Up on the roof.
+	var top := HIGH + 0.14
+	for e in [["ducts/Cooler", -3.6, -7.4, 0.0, 1.2], ["ducts/Intake", -1.4, -8.4, 90.0, 1.0], ["ducts/DuctLong", 3.4, -8.0, 0.0, 0.9]]:
+		var n := FieldProps.model(String(e[0]).get_slice("/", 0), String(e[0]).get_slice("/", 1), Color("d8b8a0"))
+		n.position = Vector3(e[1], top, e[2])
+		n.rotation_degrees.y = e[3]
+		n.scale *= float(e[4])
+		add_child(n)
+	rod(Vector3(4.9, top, -6.7), Vector3(4.9, top + 3.4, -6.7), 0.03, worn(Color("6a665e"), 1.0, 0.8, 0.6, 0.3, 0.0))
+	rod(Vector3(4.6, top, -6.9), Vector3(4.6, top + 2.2, -6.9), 0.022, worn(Color("6a665e"), 1.0, 0.8, 0.6, 0.3, 0.0))
+
+
+## The comms mast on its slab, with the box Chime is after.
+func _mast() -> void:
+	var t := EnvProps.prop("pylon", "Tower")
+	if t != null:
+		EnvProps.fit_width(t, 1.9)
+		t.position = on(MAST.x, MAST.y, -0.6)
+		t.rotation_degrees.y = 30.0
+		add_child(t)
+	post(on(MAST.x, MAST.y), 1.0)
+	var k := CompoundKit.Kit.new()
+	var trim := CompoundKit.mat(COMPOUND, "trim")
+	var wall := CompoundKit.mat(COMPOUND, "deck")
+	var y := lie(MAST.x, MAST.y)
+	k.level(y, y + 0.5)
+	k.box(wall, Vector3(MAST.x, y + 0.08, MAST.y), Vector3(3.6, 0.4, 3.2), 0.4)
+	k.box(trim, Vector3(MAST.x, y + 0.3, MAST.y), Vector3(3.7, 0.08, 3.3), 0.9)
+	k.commit(self)
+	stand(FieldProps.model("cabinets", "CabinetWide", Color("d0b4a0")), MAST.x + 2.5, MAST.y + 0.9, 90.0, 1.25)
+	var c := worn(Color("191817"), 0.8, 0.5, 0.7, 0.1, 0.0)
+	for i in 3:
+		cable([Vector3(MAST.x + 2.4, y + 1.0 - i * 0.2, MAST.y + 0.7), Vector3(MAST.x + 1.9, y + 0.35, MAST.y + 0.5 + i * 0.1), Vector3(MAST.x + 0.7, y + 0.45, MAST.y + 0.3 + i * 0.1)], 0.028, c)
+	cable([Vector3(MAST.x + 0.3, 5.6, MAST.y), Vector3(-6.4, 3.9, -7.2), Vector3(-4.6, HIGH + 0.2, -7.6)], 0.03, c)
+
+
+func _tanks() -> void:
+	var dust := Color("e8c4aa")
+	thing("full_fuel_tank", 8.4, -5.0, 0.0, 1.15, 1.0, dust)
+	thing("full_fuel_tank", 12.0, -5.0, 0.0, 1.15, 1.0, dust)
+	thing("full_silo", 6.9, -7.6, 0.0, 1.35, 1.0, dust)
+	thing("pipes/Bank", 10.2, -3.5, 0.0, 0.9, 0.9, dust)
+	thing("pipes/Valve", 7.4, -3.7, 0.0, 1.2, 0.8, dust)
+	thing("half_drums", 12.3, -1.6, 82.0, 1.0, 1.0, dust)
+	var gen := thing("workshop/Generator", -2.7, -4.95, 12.0, 1.25, 1.0, dust)
+	if not _quiet:
+		Sfx.loop_at("gen_hum", gen, -8.0, 3.0, 26.0)
+	thing("generator", -12.2, -9.6, 40.0, 0.9, 0.9, Color("c8a48c"))
+	# The hatch in the ground, with its lid thrown back.
+	var steel := CompoundKit.mat(COMPOUND, "trim")
+	var y := lie(HATCH.x, HATCH.y)
+	var k := CompoundKit.Kit.new()
+	k.level(y, y + 0.3)
+	for s in [-1.0, 1.0]:
+		k.box(steel, Vector3(HATCH.x + s * 0.55, y + 0.05, HATCH.y), Vector3(0.16, 0.24, 1.26), 0.9)
+		k.box(steel, Vector3(HATCH.x, y + 0.05, HATCH.y + s * 0.55), Vector3(1.26, 0.24, 0.16), 0.9)
+	k.commit(self)
+	box(Vector3(1.0, 0.04, 1.0), Vector3(HATCH.x, y + 0.03, HATCH.y), Models.mat(Color("060606"), 0.0, 1.0))
+	_lid = Node3D.new()
+	_lid.position = Vector3(HATCH.x, y + 0.16, HATCH.y - 0.6)
+	_lid.rotation_degrees.x = -112.0
+	add_child(_lid)
+	box(Vector3(1.1, 0.07, 1.1), Vector3(0, 0, 0.55), worn(Color("8a6a54"), 1.4, 0.9, 0.7, 0.3, 0.0), _lid)
+	rod(Vector3(-0.2, 0.09, 0.9), Vector3(0.2, 0.09, 0.9), 0.02, worn(Color("2c2a28"), 1.0, 0.6, 0.6, 0.3, 0.0), _lid)
+	post(on(HATCH.x, HATCH.y), 0.6)
+	_hatch_smoke = smoke(on(HATCH.x, HATCH.y, 0.3), 0.8, Color(0.62, 0.58, 0.54, 0.4), 16, Vector3(0.2, 0.75, -0.05), Vector3(0.25, 0.05, 0.25), 4.5)
+	_hatch_smoke.emitting = false
+	_hatch_smoke.preprocess = 0.0
+
+
+func _walls() -> void:
+	var k := CompoundKit.Kit.new()
+	# (tall behind the mast and the tanks, breast high round the yard)
+	rampart(k, Vector2(-14.3, -10.2), Vector2(-5.8, -10.2), 2.3, Vector3.BACK)
+	rampart(k, Vector2(5.8, -9.4), Vector2(14.3, -9.4), 2.3, Vector3.BACK)
+	rampart(k, Vector2(14.3, -9.4), Vector2(14.3, -2.6), 1.15, Vector3.LEFT, [false, true])
+	rampart(k, Vector2(14.3, 4.2), Vector2(14.3, 9.2), 1.15, Vector3.LEFT)
+	rampart(k, Vector2(-14.3, -10.2), Vector2(-14.3, -0.6), 1.15, Vector3.RIGHT, [false, true])
+	rampart(k, Vector2(-14.3, 5.2), Vector2(-14.3, 10.2), 1.15, Vector3.RIGHT)
+	rampart(k, Vector2(-14.3, 10.2), Vector2(-3.6, 10.2), 1.15, Vector3.FORWARD, [false, true])
+	rampart(k, Vector2(5.0, 9.2), Vector2(14.3, 9.2), 1.15, Vector3.FORWARD, [true, false])
+	k.commit(self)
+	# Where the 77th came through.
+	var rub := Color("d8a890")
+	thing("broken_wall/BrokenWallLow", -14.2, 2.4, 90.0, 0.95, 0.7, rub)
+	thing("rubble/RubbleLow", -12.6, 1.6, 30.0, 1.0, 0.0, rub)
+	for e in [[Vector2(-3.6, 11.4), 0.0], [Vector2(5.0, 10.4), 0.0]]:
+		stand(FieldProps.model("lamp_post", "LampPost", Color("c8b0a0")), e[0].x, e[0].y, e[1], 1.0, 0.6)
+	# The world stops here for whoever walks.
+	walls = [[Vector2(-1, 0), 17.0], [Vector2(1, 0), 17.0], [Vector2(0, -1), 13.0], [Vector2(0, 1), 17.0]]
+
+
+func _yard() -> void:
+	var d := Color("e8ccb4")
+	thing("full_crate_stack", -11.6, -3.4, 90.0, 0.95, 1.0, d)
+	thing("half_cargo_crate", -8.8, 7.4, 8.0, 0.95, 1.0, d)
+	thing("half_supply_cases", 11.2, 5.4, -70.0, 1.0, 1.0, d)
+	thing("half_sandbags_2t", -2.2, 7.6, 6.0, 1.0, 1.0, Color("f0c8a4"))
+	thing("half_sandbags_2t", 6.4, 6.4, -14.0, 1.0, 1.0, Color("f0c8a4"))
+	thing("half_durasteel", -7.4, 1.6, 78.0, 1.0, 1.0, d)
+	thing("half_ammo_crates", -5.4, 8.7, 4.0, 0.9, 1.0, d)
+	thing("landing_pad", PAD.x, PAD.y, 90.0, 1.0, 0.0, Color("d8b49c"))
+	thing("beacon/Beacon", PAD.x - 5.5, PAD.y + 6.4, 0.0, 0.9, 0.0, Color("e0c4b0"))
+	thing("workshop/HandTruck", 10.9, 4.2, 140.0, 1.0, 0.0, d)
+	# (this one is on its way somewhere: push)
+	_load = ShipKit.prop(self, "crate", "Crate", on(CRATE[0].x, CRATE[0].y, -0.02), 0.0, Color("dcc4a8"))
+	var size := EnvProps.size_of(_load) if _load != null else Vector3.ONE
+	if _load == null:
+		_load = Node3D.new()
+		add_child(_load)
+	_load.scale = Vector3(1.2 / size.x, 0.98 / size.y, 1.2 / size.z)
+	_load.rotation.y = (CRATE[1] - CRATE[0]).angle_to(Vector2.RIGHT)
+	solid(_load.position, Vector3(1.2, 1, 1.2), rad_to_deg(_load.rotation.y))
+	_load_box = boxes[-1]
+	blown_dust(Vector3(0, 0.6, 0), Vector3(15, 0.4, 11), Color(0.80, 0.56, 0.40, 0.13), 16, 5.0)
+
+
+## Where they fell.
+func _fallen_ones() -> void:
+	var at := [[0, -1.9, 0.2, 40.0], [1, 4.2, 2.9, 160.0], [3, -4.0, 5.0, 250.0], [4, 2.7, -4.2, 300.0], [6, 8.0, -1.8, 90.0], [2, -8.6, -0.8, 10.0],
+		[5, 9.0, 3.6, 200.0], [1, -10.4, 4.6, 70.0], [0, 11.8, 7.0, 330.0], [3, 0.4, 5.9, 120.0]]
+	for i in at.size():
+		var e: Array = at[i]
+		wreck(e[0], e[1], e[2], e[3], ["geonosis", "", "geonosis", "security"][i % 4])
+	seed(5)
+	for e in [[-1.6, 0.6, 2.6], [4.6, 2.6, 2.2], [2.4, -4.0, 1.8], [HATCH.x, HATCH.y, 2.6], [-8.4, -0.4, 3.2], [9.0, 3.9, 3.4], [0.6, 5.6, 1.9], [-11.0, 3.4, 4.6], [-4.4, 4.6, 1.8]]:
+		scars.stamp(Vector3(e[0], 0, e[1]), e[2], "scorch", -1, false)
+	for e in [[-9.6, 1.9, 3.0], [6.8, 4.2, 2.4], [-1.2, 10.2, 3.2], [-6.6, 8.6, 2.0], [16.8, 1.0, 5.0], [-17.0, 7.0, 6.0]]:
+		scars.stamp(Vector3(e[0], 0, e[1]), e[2], "crater", -1, false)
+	for i in 5:
+		scars.stamp(Vector3(-20.0 + i * 2.9, 0, 12.6), 3.6, "treads", 0, false)
+	scars._tex.update(scars._img)
+
+
+## One of their tanks outside the wall, and what burns behind the core.
+func _burning() -> void:
+	var a := stand(FieldProps.model("wreck_aat", "wreck_aat", Color("8a6c58")), -19.6, -3.4, 128.0, 1.0, 0.9, 0.25)
+	if a != null:
+		plume(a.position + Vector3(0.2, 1.7, 0.2), 26.0, 2.3, Color(0.05, 0.045, 0.045), 46, 0.85)
+		fire(a.position + Vector3(0.3, 1.5, 0.4), 1.5, 7.0, 3.0)
+	plume(Vector3(8.6, 0.6, -13.4), 20.0, 1.7, Color(0.09, 0.08, 0.08), 34, 0.7)
+
+
+# ---------------------------------------------------------------- where men stand, and what sees them
+
+func _marks() -> void:
+	start = "path"
+	for e in [["path", 0.6, 13.6, 180.0], ["path2", 1.7, 14.6, 180.0], ["gate", 0.8, 8.6, 180.0], ["yard", 0.7, 2.4, 195.0], ["yard2", 1.9, 3.3, 200.0], ["mid", 1.2, -0.4, 10.0], ["mid2", 1.7, 0.7, 340.0],
+			["door", 1.0, -5.2, 0.0], ["door_in", 1.0, -7.8, 0.0], ["step", 1.4, -3.6, 0.0], ["mast", -5.1, -5.7, 270.0], ["tank", 8.0, -3.3, 180.0], ["valve", 7.3, -3.0, 180.0],
+			["hatch", 5.4, -0.2, 170.0], ["hatch2", 6.6, -0.4, 215.0], ["crate_a", 10.9, 1.6, 266.0], ["crate_b", 5.9, 1.24, 266.0], ["rubble", -11.8, 2.6, 270.0],
+			["wreck", -1.3, 0.9, 210.0], ["wall_e", 13.3, 0.2, 100.0], ["wall_e2", 12.9, 1.6, 100.0], ["wall_e3", 11.6, 0.1, 80.0], ["scrape", 9.2, 2.9, 200.0], ["aim", 0.4, -0.2, 160.0]]:
+		mark(e[0], on(e[1], e[2]), e[3])
+
+
+func _cameras() -> void:
+	camera("yard", Vector3(-6.4, 3.0, 6.6), Vector3(1.4, 0.9, -1.6), 50.0, AABB(Vector3(-9, -1, -5.6), Vector3(16, 4, 12)))
+	camera("gate", Vector3(-3.2, 2.9, 4.6), "lead", 52.0, AABB(Vector3(-4, -1, 6.4), Vector3(9, 4, 12)))
+	camera("close", Vector3(-1.9, 1.65, 3.2), Vector3(1.6, 1.35, 0.2), 46.0)
+	camera("tanks", Vector3(4.4, 1.9, 1.4), Vector3(8.6, 1.2, -4.0), 50.0, AABB(Vector3(7, -1, -9), Vector3(8, 4, 11)))
+	camera("mast", Vector3(-3.0, 2.3, -2.2), Vector3(-6.6, 1.5, -6.2), 54.0, AABB(Vector3(-14, -1, -10), Vector3(5, 4, 9)))
+	camera("vista", Vector3(8.2, 2.1, 3.4), Vector3(20.0, 1.7, -4.6), 48.0)
+	camera("wall", Vector3(17.6, 2.0, -1.4), Vector3(11.4, 1.35, 1.0), 48.0)
+	camera("last", Vector3(-2.3, 1.62, 0.5), Vector3(1.5, 1.1, -1.8), 50.0)
+	camera("wide", Vector3(-12.0, 4.4, 12.6), Vector3(2.0, 1.6, -4.0), 52.0)
+
+
+# ---------------------------------------------------------------- what it does
+
+func cue(what: String, args := []) -> bool:
+	match what:
+		"droid":
+			if args.size() > 0 and String(args[0]) == "down":
+				_shot(String(args[1]) if args.size() > 1 else "")
+			else:
+				_last_one()
+			return true
+		"hatch":
+			_hatch_smoke.emitting = true
+			Sfx.play_at("boom_grenade", _hatch_smoke, -8.0, 0.1)
+			_fx.flash(on(HATCH.x, HATCH.y, 0.5), Color("ffb066"), 5.0, 5.0, 0.25)
+			_fx.dirt(on(HATCH.x, HATCH.y, 0.2), 10, 0.7)
+			var up := smoke(on(HATCH.x, HATCH.y, 0.4), 1.3, Color(0.5, 0.45, 0.4, 0.6), 9, Vector3(0.1, 2.4, 0), Vector3(0.2, 0.1, 0.2), 1.6)
+			up.one_shot = true
+			up.explosiveness = 0.9
+			up.preprocess = 0.0
+			up.restart()
+			return true
+		"push":
+			_pusher = figure(String(args[0])) if args.size() > 0 and not "off" in args else null
+			return true
+	return false
+
+
+## Shoulder to it: it goes in heaves, his boots with it.
+func _pushing(delta: float) -> void:
+	if _pusher == null or not is_instance_valid(_pusher):
+		return
+	_push_t += delta
+	var heave := pow(maxf(sin(_push_t * 1.9), 0.0), 0.6)
+	_push_k = minf(_push_k + delta * 0.8 * heave / CRATE[0].distance_to(CRATE[1]), 1.0)
+	var way: Vector2 = (CRATE[1] - CRATE[0]).normalized()
+	var p: Vector2 = CRATE[0].lerp(CRATE[1], _push_k)
+	_load.position = on(p.x, p.y, -0.02)
+	_load.rotation.x = 0.012 * sin(_push_t * 9.0) * heave
+	_load_box[0] = Transform2D((_load_box[0] as Transform2D).get_rotation(), p)
+	if heave > 0.0 and fposmod(_push_t * 1.9, TAU) < delta * 1.9:
+		Sfx.play_at("drag_body", _load, -4.0, 0.1)
+	var q := p - way * PUSH
+	_pusher.position = on(q.x, q.y)
+	_pusher.rotation.y = atan2(way.x, way.y)
+	if _push_k >= 1.0:
+		_pusher = null
+		done.emit("push")
+
+
+func _last_one() -> void:
+	if _droid != null:
+		return
+	_droid = DroidRig.create(false, false, false, "b1", "geonosis")
+	add_child(_droid)
+	_droid.position = on(LAST.x, LAST.y)
+	_droid.rotation_degrees.y = -20.0
+	LiveStage.show_up(_droid)
+	_droid_t = 0.0
+
+
+## One into its chest.
+func _shot(by: String) -> void:
+	var man := figure(by)
+	if man != null and _droid != null:
+		var from := man.muzzle()
+		var to := _droid.global_position + Vector3(0, 1.15, 0)
+		var blue := Color("4fa8ff")
+		_fx.muzzle(to_local(from), (to - from).normalized(), blue)
+		Sfx.play_at("blaster_clone", man, 0.0, 0.03)
+		create_tween().tween_callback(_drop).set_delay(_fx.bolt(to_local(from), to_local(to), blue, "armour"))
+		return
+	_drop()
+
+
+func _drop() -> void:
+	if _droid == null or not _droid.visible:
+		return
+	var w := DroidWreck.from_rig(_droid, self, Vector3(0.5, 0.2, -1.5), false, func(x: float, z: float) -> float: return lie(x, z))
+	if w == null:
+		_droid.play_death()
+	else:
+		_droid.visible = false
+	Sfx.play_at("droid_break", w if w != null else _droid, 0.0, 0.05)
+	sparks(on(LAST.x, LAST.y, 1.2), Vector3(0, 1, 0.3), 0.01)
+	_sparks[-1].next = 0.0
+	_sparks[-1].every = 2.6
+	done.emit("droid")
+
+
+func tick(delta: float) -> void:
+	super(delta)
+	_pushing(delta)
+	if _core != null:
+		_core.light_energy = 2.6 + 0.35 * sin(t * 5.1) + 0.2 * sin(t * 13.7)
+	if _droid != null and _droid.visible:
+		_droid_t += delta
+		# (its gyros are shot: it catches itself, and tips again)
+		_reel = 0.13 * sin(_droid_t * 3.4) + 0.05 * sin(_droid_t * 11.0)
+		_droid.rotation = Vector3(-0.05 + 0.08 * sin(_droid_t * 2.3), deg_to_rad(-20.0) + 0.25 * sin(_droid_t * 1.7), _reel)

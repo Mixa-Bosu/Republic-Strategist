@@ -2,26 +2,52 @@
 # as patrolling planets, you come across a new lead, someone knows the logo
 # (story ends there for now)"). {lead_world} is where the patrols have
 # walked longest.
-[bg mixoo_command cut]
+[place ship command]
 [music crew]
 [sfx call_in 3]
-[show minks neutral left]
+[put soi bank]
+[comms soi]
+[put minks table_8]
+[put chime post_chime]
+[put hunker desk]
+[put you lift]
+[walk you table_1]
+[cam war_low]
+[face minks you]
+[wait 1.2]
 Minks: General. The patrol on {lead_world} just called in. You'll want to hear this yourself.
 [sfx radio_static -6]
-[show soi neutral right]
+[cam bank]
+[after 0.5 walk you -4.3,1.0,265]
+[after 0.9 walk minks -4.5,2.2,250]
+[comms soi tap]
+[wait 1.6]
+[face soi you]
 Soi: I've got their sergeant's report, sir. They showed the logo round the docks again today, same as every day. Shrugs, same as every day.
 Soi: Then an old dock hand takes one look at it and goes white. Drops his crate. Walks off without a word.
 Soi: They caught up with him two streets later. He says he's seen that eye before. On cargo, years back, going somewhere no cargo should go.
-[zoom 1.1 8 right]
+[look soi you]
 Soi: He won't say more to them, sir. He wants to talk to whoever is carrying the chip. In person. Nobody else.
-[zoom 1 0.8]
+[look minks soi]
 Minks: He knows about the chip?
+[clip soi gest/shake]
 Soi: Nobody told him, Commander.
+[wait 0.4]
 [sfx chip_pain -5]
 [flash red 0.25]
 [shake 4 0.3]
+[double 4.5 0.7]
+[pose you rescue/dazed]
 For a moment the headache comes back, sharp behind the eyes, and the room doubles. Then it settles.
-[hide soi]
+[pose you off]
+[do map lead]
+[look minks you]
+[cam war_low]
+[walk you table_8]
+[after 0.4 walk minks table_7]
 Minks: Then that's our lead, sir. Somebody on {lead_world} knows that logo. And somebody knows about you.
+[wait_for you]
+[cam table_low]
 Minks: Whenever you're ready, General.
+[wait 0.5]
 [end]

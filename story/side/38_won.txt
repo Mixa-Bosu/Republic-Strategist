@@ -1,24 +1,37 @@
 # The 38th are off Christophsis (v0.89). They stand on the holotable in their
 # own paint, and their commander's channel is open from here on (Contacts; the
 # armour comes when he trusts you).
-[bg mixoo_command cut]
+[place ship command nomap]
 [music won]
 [sfx radio_static -6]
-[fade out 0.4]
-[holocall tread hatch gauge]
-[fade in 0.8]
-[wait 0.6]
+[put you table_2]
+[put minks table_3]
+[put bell table_7]
+[put hunker desk]
+[put vale post_vale]
+[do call tread hatch gauge]
+[cam call]
+[wait 1.2]
 Hatch: General. Sergeant Hatch, 38th Armoured. That's Tread, that's Gauge. The one who isn't in the picture is the tank. She says thank you.
 Gauge: She doesn't talk, Sarge.
 Tread: She creaks.
+[cam table_far]
 Hatch: All four of us are on our way home, and that's down to your lot. We don't forget a thing like that.
+[cam call]
 Hatch: Commander Bulwark's giving your signaller his channel, sir. He'd like to thank you himself. He'll ask about the tank first.
 Gauge: He'll ask about us after. Probably.
-[holocall off]
-[show bell neutral left]
-[show minks neutral right]
+[wait 0.4]
+[do call off]
+[cam table_far]
+[wait 0.6]
+[face minks you]
 Minks: Good people to know, General. They bring the big guns.
+[cam war_low]
+[look bell minks]
 Bell: Did they say what was wrong with the engine?
+[look minks bell]
 Minks: No, Bell.
+[clip bell gest/sigh]
 Bell: Shame.
+[wait 0.8]
 [end]

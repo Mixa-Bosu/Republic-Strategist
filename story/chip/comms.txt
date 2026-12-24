@@ -2,90 +2,165 @@
 # use the comms in the outpost (which can be traced), to contact the republic
 # and tell them what happened and ask for reinforcements"). The call is on the
 # Mixoo-1's holotable; the droids trace it and the tower burns.
-[bg outpost_comms cut]
+# In real time since Dec 24: the comms room is scripts/live/places/
+# outpost_comms.gd (you stand in it as light, on the little projector), the
+# call itself at the Mixoo-1's table (ship.gd).
+[place outpost_comms]
 [music crew]
+[put you you]
+[do you on]
+[put chime lever]
+[pose chime life/wrench]
+[put vale hall]
+[cam room]
+[wait 1.4]
 [sfx call_in 3]
-[show chime neutral right]
+[after 0.2 pose chime off]
+[after 0.6 do warm on]
+[wait 1.0]
+[face chime you]
+[after 4.5 walk chime mid]
+[after 8.5 walk vale mid2]
 Chime: Tower's warm, sir, and I've patched it through to the Mixoo-1's holotable. One call. The second we transmit, the droids start tracing it.
-[show vale neutral left]
+[wait_for vale]
+[face vale you]
+[cam close]
 Vale: Regulation 9-2. A request for support states the unit, the position and the need. In that order.
+[face chime vale]
+[clip chime gest/annoyed_shake]
 Chime: Vale. Not now.
+[face vale chime]
+[clip vale gest/hard_nod]
 Vale: Especially now.
+[clip chime gest/sigh]
 Chime: ...Fine. Fine! Unit, position, need. Here goes.
+[walk chime lever]
+[after 0.8 walk vale back]
 [jump_if pods yes names]
 [jump call]
 [label names]
 [meet vale chime]
 [label call]
-[hide vale]
-[hide chime]
+[cam room]
+[wait_for chime]
+[clip chime board/press_hatch]
+[wait 0.8]
+[do warm on]
 [sfx radio_static -4]
 [fade out 0.5]
-[holocall hc_navy hc_army]
+[place ship command canyon]
+[put you table_1]
+[put cider 2.6,4.6,200]
+[put soi table_6]
+[put hunker table_4]
+[pose hunker life/folded]
+[do call hc_navy hc_army]
+[cam call]
 [music high_command 3]
 [fade in 0.8]
 [wait 0.6]
+[after 1.2 walk cider table_2]
 Tallis: General. The Bastion went silent two days ago. Tell me.
+[cam table_far]
+[clip you life/talking]
 So you tell them. The reactor. The Admiral going down to deck nine and never coming back on the comm. The run to Anaxes on an empty tank.
+[clip soi gest/look_away]
+[cam call]
 Cross: Jorgensen... We'll keep looking for him. Ships that size don't vanish without a trace, and neither do admirals.
+[cam table_low]
 ? And the chip?
 - "Headaches. My sight doubles, then it passes." -> visions
 - "There's a mark on it. A logo." -> logo
 
 [label visions]
 [set comms visions]
+[cam call]
 Tallis: That's not what I wanted to hear, General.
+[cam table_low]
+[look cider you]
 You: There's something stamped on it too. An eye, with a spike driven through it. Cider found it on his scan.
 [jump mark]
 
 [label logo]
 [set comms logo]
+[look cider you]
 You: Cider found it on his scan. An eye, with a spike driven through it.
 [jump mark]
 
 [label mark]
+[cam call]
+[clip cider gest/nod]
 Cross: Send it to us. We'll run it past every file in the archives.
 [jump_if pods yes pods]
 [jump need]
 
 # Seven of yours never came aboard (Pods).
 [label pods]
+[cam table]
+[pose hunker off]
+[look cider off]
 You: There's something else. Seven of my men went for the pods. We never saw one leave.
 Cross: Names.
+[cam table_far]
+[clip cider gest/idle_sad]
+[after 1.5 clip hunker gest/look_away]
+[after 2.4 walk soi table_7]
 You give him seven names. It takes longer than it should.
+[cam call]
 Cross: They'll be with every regiment in the Outer Rim by tonight. If somebody finds a pod, General, you'll be the first to hear.
 
 [label need]
+[cam call]
 [sfx radio_static -8]
 Tallis: Now. What you need. The Venator Steadfast is the closest ship I have. She can't come down to you with the droids holding your sky, so she'll wait at the edge of the system.
+[cam table]
+[clip hunker gest/happy_hand]
 Tallis: A supply shuttle will slip behind their lines with fuel and supplies.
 [jump_if tracker yes tracker]
 [jump_if pods yes nobody]
+[cam call]
 Tallis: And two of the 77th's own troopers who weren't aboard the Bastion. They've been asking to get back to their regiment.
 [jump hold]
 
 [label nobody]
+[cam call]
 Tallis: Fuel and crates, General. I've no men to put in it.
 [jump hold]
 
 [label tracker]
+[cam call]
 Tallis: And a squad of fresh troopers from the Corellia garrison. They heard what happened to the Bastion and asked to come.
 
 [label hold]
+[cam table_low]
 Cross: Hold that outpost till she's there. Cross out.
 [shake 6 0.3]
-Chime: Sir! They're tracing us! The signal's bouncing all over...
+[cam table]
+[look cider,soi,hunker you]
+Chime (radio): Sir! They're tracing us! The signal's bouncing all over...
 [sfx radio_static -6]
 [sfx power_down]
 [flash white 0.5]
 [shake 9 0.4]
-[holocall off]
+[do call off]
+[wait 0.9]
 [music crew 3]
-[bg outpost_comms cut]
-[fx sparks]
-[show chime neutral right]
-[bump chime]
+[place outpost_comms dead]
+[view room only]
+[gone you]
+[put chime mid2]
+[put vale back]
+[put minks hall]
+[clip chime rescue/dazed]
+[cam room]
+[wait 0.8]
+[walk minks door]
+[comms chime]
+[face chime lever]
 Chime: ...and the tower's fried. That was our one call. They know where we are now, sir.
-[show minks neutral left]
+[face chime minks]
+[look vale minks]
+[cam door]
+[comms minks]
 Minks: Then they know where to find us, and we know help's coming. I'll take that trade.
 [end]

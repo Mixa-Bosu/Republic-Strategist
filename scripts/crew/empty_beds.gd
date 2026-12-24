@@ -60,10 +60,12 @@ static func bunk(b: Node3D, k: int) -> void:
 		if id == "sully":
 			# The tray Cider brought him.
 			var meal := MessHall._meal(b, Vector3(0.22, y + 0.292, 0.12), 0.0, 0.8)
+			meal.name = "LeftTray"
 			leave(meal, id)
 		elif id == "finch":
 			# Half a ration bar, from whoever sleeps underneath.
 			var bar := Node3D.new()
+			bar.name = "LeftBar"
 			b.add_child(bar)
 			bar.position = Vector3(0.3, y + 0.30, 0.24)
 			bar.rotation.y = 0.5

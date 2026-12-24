@@ -3,27 +3,50 @@
 # the 50th Saberjowl. Casper (Dec 24): "we can go rescue their detachment, this
 # can lead into how we meet the saberjowl". In a campaign from before that the
 # 50th's own call plays instead (story/side/50_call.txt).
-[bg mixoo_command cut]
+[place ship command quiet nomap]
 [music stop]
+[put chime post_chime]
+[put vale table_5]
+[put soi crate]
+[do hold soi mug]
+[put cider table_8]
+[put minks window_1]
+[put hunker desk]
+[put you lift]
+[walk you table_1]
+[cam war_low]
 [fade in 0.8]
 Command deck, late. Chime puts one hand up for quiet.
-[show chime neutral right]
+[comms chime]
+[look you chime]
+[cam table_low]
 Chime: Somebody's tapping, sir. On the old Bastion channel.
 [sfx pipe_tap 2]
+[look vale,cider,you chime]
 [wait 2.2]
 Tap. Tap-tap. Tap. It sounds like a spoon on a pipe.
-[show vale neutral left]
+[cam table]
+[face vale you]
 Vale: It isn't a distress call. It says, "I spy, with my little eye, something beginning with R."
-[hide vale]
-[show soi neutral left]
+[cam table_far]
+[do hold soi off]
 Soi puts his mug down.
+[walk soi table_7]
+[look soi chime]
 Soi: Rock.
 [wait 0.8]
+[look vale,cider,you soi]
 Nobody else says anything.
+[wait_for soi]
+[clip soi gest/hands_forward]
 Soi: It's a rock. ...It's FINCH.
 [sfx radio_static -4]
 [music won]
-[bump soi]
+[do map utapau]
+[do lights day]
+[clip soi life/fist_pump]
+[after 0.6 walk minks table_3]
+[cam table]
 Finch (radio): ...it's a ROCK! It's all rocks down here! Is that Soi? Is that SOI?
 Plasma (radio): HELLO, SIR! I'M HOLDING THE WIRE!
 ? What do you ask?
@@ -32,24 +55,28 @@ Plasma (radio): HELLO, SIR! I'M HOLDING THE WIRE!
 
 [label many]
 [set finch_first many]
+[cam table_low]
 Finch (radio): Four, sir! Me and Plasma and Marker and the Captain. ...Did the others get home?
-[hide soi]
-[show minks neutral left]
+[look you minks]
+[cam table]
 Minks: Not yet, lad. Where are you?
 Finch (radio): Utapau, sir! Bottom of a very big hole!
 [jump cider]
 
 [label where]
 [set finch_first where]
+[cam table_low]
 Finch (radio): Utapau, sir! Bottom of a very big hole! All four of us! Me and Plasma and Marker and the Captain. ...Did the others get home?
-[hide soi]
-[show minks neutral left]
+[look you minks]
+[cam table]
 Minks: Not yet, lad.
 [jump cider]
 
 [label cider]
-[hide chime]
-[show cider neutral right]
+[pose cider life/sad_floor]
+[cam war_low]
+[look you,vale,minks,soi cider]
+[wait 1.2]
 Cider sits down on the deck, right where he is.
 Cider: Ask him... Ask him if Marker's eaten.
 [sfx radio_static -14]
@@ -58,7 +85,8 @@ There's a gap, and some rustling.
 Marker (radio): Twice. Have you?
 [wait 1.0]
 Cider: ...Yes. Shut up. Yes.
-[hide cider]
+[cam table_far]
+[look you,vale,minks,soi off]
 Mixa: Sorry to interrupt, sir. Sergeant Mixa, 50th Saberjowl Regiment. We fished your lads out of a pod on our way here. They've eaten everything we brought. We'd quite like to give them back.
 [jump_if 50_ours yes ours]
 Mixa: There's one snag. TX-19. It's a tactical droid, and every droid on Utapau does what it says. Take it down and they all stop.
@@ -69,7 +97,14 @@ Mixa: There's one snag. TX-19. It's a tactical droid. When you took the planet, 
 [jump plan]
 
 [label plan]
+[cam table_low]
+[look you minks]
+[face minks you]
 Minks: Four of ours and three of theirs, down a hole with a droid that thinks. Send a ship with a detachment aboard to Utapau, General. When she gets there, choose RELIEVE.
+[look minks chime]
 Minks: And tell the Captain to sit tight.
+[cam table]
+[look minks off]
 Uro (radio): I heard that. We're sitting, sir. It's very wet.
+[wait 0.4]
 [end]

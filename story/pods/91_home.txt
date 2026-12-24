@@ -1,41 +1,74 @@
 # Both guns are gone, and Looker and Crowe come home (v0.164, pods.gd).
 # Commander Talon's channel opens from here on (Contacts), and the 91st's
 # manual opens ARF and BARC.
-[bg mixoo_command cut]
+[place ship command nomap]
 [music won]
 [sfx radio_static -6]
-[fade out 0.4]
-[holocall mellow merrick crash]
+[put you table_2]
+[put minks table_3]
+[put finch table_7]
+[put chime post_chime]
+[put vale post_vale]
+[put hunker desk]
+[do call mellow merrick crash]
+[cam call]
 [fade in 0.8]
 [wait 0.6]
 Merrick: General. Sergeant Merrick, 91st. That was a very good bang. Both of them.
 Crash: I felt it in my teeth.
+[cam table_far]
 Merrick: Your two are on their way up to you. The officer's asked for a cloth.
+[cam call]
 Merrick: There's a crate with them. Our riding manual. Speeders and walkers. Read it before you sit on anything.
 Mellow: And Commander Talon's giving you his channel. If he says three words to you, he likes you.
-[holocall off]
+[do call off]
 [music stop 2.5]
 [fade out 0.9]
-[bg mixoo_bunks cut]
+[place ship bunks]
+[do things crowe on]
+[put crowe boots]
+[gun crowe off]
+[put uro card_1]
+[put minks stool_2]
+[helmet minks off]
+[do hold minks book]
+[put you card_2]
+[put cider bunk_cider]
+[look crowe -1.72,14.12]
 [music crew 4]
+[cam boots]
 [fade in 1.2]
-[show crowe neutral right]
 The bunk room. Crowe reaches up and takes his boots down off the pipe. He feels inside one of them.
+[carry crowe boots up]
+[wait 0.75]
+[do things crowe off]
+[wait 0.5]
+[carry crowe boots]
+[face crowe uro]
+[cam bunks]
 Crowe: See? Bone dry. I TOLD you it works.
-[show uro neutral left]
+[look uro crowe]
 Uro: Put them on, Crowe.
 Crowe: Yes, sir. ...In a minute, sir.
-[hide crowe]
-[hide uro]
+[wait 0.4]
+[put looker mirror]
+[gun looker off]
+[cam lockers]
 In the locker room, somebody shouts.
-[bump looker]
+[clip looker gest/angry]
 Looker: Who's put a NUMBER on it?
-[show minks neutral left]
-[zoom 1.06 8 left]
+[wait 0.5]
+[cam cards]
+[look you minks]
 Minks rubs out two more. There's one name left in pencil.
-[show finch neutral right]
+[put finch bunks_in]
+[walk finch card_4]
+[wait 1.2]
+[look finch minks]
+[look minks finch]
 Finch: He'll be all right, won't he? Starrs? He's the luckiest man I know.
 [wait 0.5]
 Minks: Then he won't mind waiting a bit longer for us.
+[wait 0.5]
 [fade out 1.4]
 [end]

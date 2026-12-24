@@ -1,40 +1,87 @@
 # Hunker's side story, part 2 (v0.52): the Emberwake is taken.
 # {ember_captain}: "caught" (her captain is in your brig) or "gone".
-[bg venator_bridge_damaged cut]
+# In real time since Dec 24: scripts/live/places/venator_bridge.gd, the morning
+# after, by work lamps.
+[place venator_bridge damaged taken]
 [music won]
-[fx embers]
+[put you aft_right]
+[put hunker helm]
+[cam console]
+[look hunker 0,-10.6]
+[pose hunker walk/console]
+[wait 0.6]
 The Emberwake's bridge smells of smoke and old coolant. Somebody scratched the Republic crest off the main console. Somebody else painted it back on, badly.
-[show hunker neutral left]
+[cam auto]
+[pose hunker off]
+[walk you fore2]
+[wait 0.7]
+[face hunker you]
+[look hunker you]
 Hunker: She's ours, sir. Took a lot of hitting, but her keel's sound. Get her into a dock and she'll fly like she was built to.
 [jump_if ember_captain caught caught]
 [jump gone]
 
 [label caught]
-[show rook neutral right]
+[put rook door2]
+[walk rook fore3]
+[cam corner]
+[wait 0.9]
+[face hunker rook]
+[after 0.6 face you rook]
 Rook: Her captain's in the brig. Teske. Human, Republic-trained, by the look of him. He hasn't said a word.
+[cam window]
 Hunker: He will. He was on that bridge the day she burnt my canopy. He knows who signed her over to them.
+[cam auto]
 Rook: Then we'll find out together, Sergeant. Slowly. And by the book.
 Hunker: ...By the book. Yes, sir.
-[hide rook]
+[clip rook gest/nod]
+[walk rook door2]
 [jump crew]
 
 [label gone]
-[show rook neutral right]
+[put rook door2]
+[walk rook fore3]
+[cam corner]
+[wait 0.9]
+[face hunker rook]
+[after 0.6 face you rook]
 Rook: Her captain got away. Teske, the droids called him. A pod went out of the aft bay before we reached it.
+[cam window]
 Hunker: Then next time. He can run as far as he likes. I know his face now.
-[hide rook]
+[cam auto]
+[walk rook door2]
 [jump crew]
 
 [label crew]
-[fx off]
-[show minks neutral right]
+[put minks door]
+[after 3.5 gone rook]
+[walk minks fore3]
+[cam corner]
+[wait 1.2]
+[face you minks]
+[face hunker minks]
+[look hunker minks]
 Minks: The 77th's second Venator, General. Two years flying for the other side, and she's still a Republic ship underneath.
+[wait_for minks]
+[cam auto]
+[face minks you]
 Minks: She'll need a crew, a squadron on her deck and a lot of welding. But she's ours.
+[cam window]
 Hunker: Permission to fly her home myself, sir?
 Minks: Hunker, you're a pilot. Not a captain.
+[cam close]
 Hunker: Just to the dock, Commander. Just the once. She owes me that much.
-[hide minks]
-[zoom 1.06 6 left]
+[clip minks gest/sigh]
+[cam window]
+[after 1.4 walk minks door2]
+[wait 0.6]
+[walk you 0.5,-8.5 1.3,-9.2,-105]
+[wait 1.8]
+[face hunker you]
+[look hunker you]
+[cam console]
+[do push console -1.35,1.55,-7.9 7]
 Hunker: Thank you, sir. For letting me go and get her.
-[zoom 1 1]
+[face hunker 0.2,-12]
+[wait 1.6]
 [end]

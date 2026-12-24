@@ -30,6 +30,7 @@ const FAR := 0.13             # metres his boot may be from where it belongs
 const ROUND := 0.5            # and radians
 const DOWN := 0.026           # a sole this near the deck is on it
 const REACH := 0.997          # his leg never quite locks
+const NOT_STRAIGHT := 0.016    # metres short of its full length from where on it only gets there little by little
 const WOUND := 0.8            # radians a boot stays behind him before it swivels on its ball
 const UNWINDS := 1.2          # radians a second at which one that came down further round than that does
 const TALL := [-4.0, 3.0, 2.0]   # degrees his back may lean on his feet: back, forward, to a side
@@ -513,7 +514,7 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		if walking and in_step:
 			var u := fposmod(rig.clip_phase() - (0.0 if f.side > 0.0 else 0.5), 1.0)
 			on = -1 if u < 0.04 or u > 0.55 else (0 if u < 0.1 else 1)
-		elif walking and on >= 0 and (at - f.was).length() > maxf(0.5, _vel.length() * 0.7) * delta:
+		elif walking and on >= 0 and (at - f.was).length() > maxf(0.5, _vel.length() * 0.45) * delta:
 			on = -1   # (it's low, but it's on its way forward)
 		f.was = at
 		if afloor:
@@ -750,7 +751,11 @@ func _reach(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, to: Vect
 		pole = rig.global_basis.z * 0.02 + pole
 	pole = pole.rotated(Vector3.UP, f.turn * 0.55 + aside)
 	var d := to - h
-	var r := clampf(d.length(), absf(l1 - l2) + 0.02, (l1 + l2) * 0.9995)
+	# (nearly straight, a knee would snap the last of the way: it gets there more and more slowly)
+	var easy := l1 + l2 - NOT_STRAIGHT
+	var r := maxf(d.length(), absf(l1 - l2) + 0.02)
+	if r > easy:
+		r = easy + NOT_STRAIGHT * (1.0 - exp((easy - r) / NOT_STRAIGHT))
 	var dir := d.normalized()
 	pole = (pole - dir * pole.dot(dir)).normalized()
 	var ang := acos(clampf((l1 * l1 + r * r - l2 * l2) / (2.0 * l1 * r), -1.0, 1.0))

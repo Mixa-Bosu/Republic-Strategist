@@ -275,18 +275,12 @@ func _pod(j: int, here: bool) -> void:
 	add_child(n)
 	var steel := worn(Color("858e97"), 1.4, 0.5, 0.45, 0.45, 0.25)
 	var dark := worn(Color("23282e"), 1.4, 0.7, 0.55, 0.35, 0.2)
-	var hazard := worn(Color("b98420"), 0.7, 0.9, 0.7, 0.1, 0.0)
+	var hazard_ := hazard(0.13)
 	# the frame
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.17, 2.3, 0.62), Vector3(s * 0.775, 1.15, -0.17), steel, n)
 		box(Vector3(0.05, 2.1, 0.05), Vector3(s * 0.71, 1.12, 0.12), dark, n)
-		for i in 9:
-			var m := MeshInstance3D.new()
-			m.mesh = _slant()
-			m.material_override = hazard
-			m.scale = Vector3.ONE * 2.0
-			m.position = Vector3(s * 0.78, 0.3 + i * 0.22, 0.146)
-			n.add_child(m)
+		box(Vector3(0.07, 1.7, 0.006), Vector3(s * 0.8, 1.25, 0.142), hazard_, n)
 	box(Vector3(1.72, 0.32, 0.62), Vector3(0, 2.31, -0.17), steel, n)
 	box(Vector3(1.38, 0.05, 0.9), Vector3(0, 0.03, -0.3), dark, n)
 	sign_("POD %d" % (j + 1), Vector3(0, 2.32, 0.146), 0.0, Color("d8ecff"), 0.13, n)
@@ -303,7 +297,7 @@ func _pod(j: int, here: bool) -> void:
 	var ring := lathe([[0.25, -0.03], [0.25, 0.05], [0.35, 0.05], [0.35, -0.03]], dark, Vector3(0, 1.31, -0.07), 0, 360, 28, hatch)
 	ring.rotation_degrees.x = 90.0
 	for y in [0.72, 1.85]:
-		box(Vector3(1.1, 0.05, 0.03), Vector3(0, y, -0.06), hazard, hatch)
+		box(Vector3(1.1, 0.055, 0.03), Vector3(0, y, -0.06), hazard_, hatch)
 	var pane := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 0.26
@@ -325,8 +319,9 @@ func _pod(j: int, here: bool) -> void:
 	var hull := Node3D.new()
 	hull.position = Vector3(0, 0, -0.42)
 	n.add_child(hull)
-	var pad := worn(Color("8a7a63"), 0.9, 0.45, 0.85, 0.0, 0.1)
-	var shell := worn(Color("9aa3ac"), 1.6, 0.4, 0.55, 0.3, 0.3)
+	var pad := worn(Color("74402c"), 0.7, 0.5, 0.62, 0.0, 0.1)
+	var strap := worn(Color("24272b"), 0.6, 0.5, 0.8, 0.0, 0.0)
+	var shell := worn(Color("545c66"), 1.6, 0.6, 0.6, 0.25, 0.4)
 	# (turned inside out: it's only ever seen from in here)
 	var tube := lathe([[0.3, 3.05], [0.95, 2.95], [1.12, 2.5], [1.12, 0.0]], shell, Vector3(0, 1.18, 0), 0, 360, 32, hull)
 	tube.rotation_degrees.x = -90.0
@@ -338,18 +333,37 @@ func _pod(j: int, here: bool) -> void:
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.42, 0.42, 2.3), Vector3(s * 0.74, 0.25, -1.35), steel, hull)
 		for i in 3:
-			box(Vector3(0.4, 0.12, 0.62), Vector3(s * 0.72, 0.52, -0.65 - i * 0.72), pad, hull)
-			box(Vector3(0.12, 0.72, 0.58), Vector3(s * 0.97, 0.98, -0.65 - i * 0.72), pad, hull, Vector3(0, 0, -s * 7.0))
-			for k in [-0.16, 0.16]:
-				box(Vector3(0.02, 0.66, 0.05), Vector3(s * 0.895, 1.0, -0.65 - i * 0.72 + k), worn(Color("2b2f33"), 0.6, 0.5, 0.8, 0.0, 0.0), hull, Vector3(0, 0, -s * 7.0))
+			# (stuffed rolls, as in the good seats: Crowe picked this one for them)
+			var z0 := -0.65 - i * 0.72
+			for k in 3:
+				_roll(Vector3(s * (0.58 + k * 0.13), 0.51, z0), 0.075, 0.6, pad, hull)
+			for k in 5:
+				_roll(Vector3(s * (0.93 + k * 0.016), 0.66 + k * 0.13, z0), 0.075, 0.58, pad, hull)
+			for k in [-0.15, 0.15]:
+				box(Vector3(0.012, 0.6, 0.045), Vector3(s * 0.885, 0.94, z0 + k), strap, hull, Vector3(0, 0, -s * 7.0))
+				box(Vector3(0.02, 0.05, 0.065), Vector3(s * 0.875, 0.98, z0 + k), steel, hull, Vector3(0, 0, -s * 7.0))
 	for s in [-1.0, 1.0]:
-		var strip := box(Vector3(0.05, 0.03, 2.2), Vector3(s * 0.5, 2.14, -1.35), CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.92, 0.8), "power": 1.3}), hull)
+		var strip := box(Vector3(0.05, 0.03, 2.2), Vector3(s * 0.5, 2.14, -1.35), CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.86, 0.66), "power": 0.95}), hull)
 		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_pod_lamps.append(strip.material_override)
 	var port := lathe([[0.0, 0.0], [0.34, 0.0]], CineKit.shader_mat(PANE, {"glow": Vector3(0.05, 0.08, 0.16), "power": 1.0}), Vector3(0, 1.18, -3.0), 0, 360, 24, hull)
 	port.rotation_degrees.x = 90.0
-	var l := ShipKit.lamp(hull, Vector3(0, 1.85, -1.3), Color("ffe6c4"), 2.6, 3.4, false)
+	var l := ShipKit.lamp(hull, Vector3(0, 1.85, -1.3), Color("ffd9a8"), 1.5, 3.2, false)
 	_hatch = [hatch, lamp, l, hull]
+
+
+func _roll(at: Vector3, r: float, long: float, mat: Material, up: Node3D) -> void:
+	var m := MeshInstance3D.new()
+	var c := CapsuleMesh.new()
+	c.radius = r
+	c.height = long
+	c.radial_segments = 14
+	c.rings = 4
+	m.mesh = c
+	m.material_override = mat
+	m.position = at
+	m.rotation_degrees.x = 90.0
+	up.add_child(m)
 
 
 # ---------------------------------------------------------------- Bulkhead 7
@@ -362,10 +376,10 @@ func _bulkhead() -> void:
 	_slab.position = Vector3(0, DROP, DOOR_Z)
 	_slab.rotation_degrees.y = 180.0
 	add_child(_slab)
-	var steel := worn(Color("4c545d"), 4.6, 0.75, 0.46, 0.5, 0.0)
-	var pale := worn(Color("69727b"), 3.6, 0.7, 0.5, 0.45, 0.0)
+	var steel := worn(Color("5b5f63"), 1.9, 0.6, 0.5, 0.35, 0.0)
+	var pale := worn(Color("787c80"), 1.7, 0.55, 0.55, 0.3, 0.0)
 	var dark := worn(Color("1c2127"), 2.4, 0.6, 0.45, 0.4, 0.0)
-	var stripe := worn(Color("b98420"), 0.7, 0.95, 0.7, 0.1, 0.0)
+	var stripe := hazard(0.1)
 	var y := SLOT
 	var sw := 0.60
 	var sh := 0.25
@@ -391,12 +405,7 @@ func _bulkhead() -> void:
 			for yy in [-0.22, 0.22]:
 				rod(Vector3(s * 0.52, y + yy, 0.0), Vector3(s * 0.52, y + yy, 0.07), 0.011, dark, face)
 			box(Vector3(0.05, 1.0, 0.03), Vector3(s * 0.78, y, 0.015), pale, face)
-			for i in 19:
-				var m := MeshInstance3D.new()
-				m.mesh = _slant()
-				m.material_override = stripe
-				m.position = Vector3(-0.882 + i * 0.098, y + s * 0.31, 0.003)
-				face.add_child(m)
+			box(Vector3(1.8, 0.055, 0.006), Vector3(0, y + s * 0.31, 0.002), stripe, face)
 		box(Vector3(0.50, 0.105, 0.02), Vector3(0, y + 0.47, 0.058), dark, face)
 		sign_("BULKHEAD 7", Vector3(-0.07, y + 0.47, 0.0705), 0.0, Color("ffc48f"), 0.045, face)
 		box(Vector3(0.03, 0.03, 0.01), Vector3(0.19, y + 0.47, 0.068), RoomDressing._emit(Color("ff3418"), 4.0), face)
@@ -420,40 +429,23 @@ void fragment() {
 	# the frame it falls in, painted so nobody stands under it
 	for e in [[DOOR_Z - 0.34, 180.0], [DOOR_Z + 0.72, 0.0]]:
 		for s in [-1.0, 1.0]:
-			for i in 9:
-				box(Vector3(0.09, 0.2, 0.014), Vector3(s * 0.875, 0.35 + i * 0.36, float(e[0])), stripe, null, Vector3(0, float(e[1]), s * 32.0))
+			box(Vector3(0.1, 3.3, 0.01), Vector3(s * 0.875, 1.75, float(e[0])), hazard(0.22), null, Vector3(0, float(e[1]), 0))
 	sign_("BULKHEAD 7", Vector3(0, 4.12, DOOR_Z + 0.74), 0.0, Color("ffb46a"), 0.16)
 	# a hot light on their side: it's burning back there
 	var l := ShipKit.lamp(self, Vector3(0.35, 2.3, DOOR_Z + 1.0), Color("ff8a4a"), 0.0, 3.4, false)
 	lamps.append({"light": l, "cold": 0.0, "red": 2.2, "col": Color("ff8a4a"), "group": 2})
 
 
-static func _slant() -> ArrayMesh:
-	if not _own.has("slant"):
-		var w := 0.05
-		var h := 0.055
-		var off := 0.03
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var a := Vector3(-w / 2 - off, -h / 2, 0)
-		var b := Vector3(w / 2 - off, -h / 2, 0)
-		var c := Vector3(w / 2 + off, h / 2, 0)
-		var d := Vector3(-w / 2 + off, h / 2, 0)
-		for v in [a, c, b, a, d, c]:
-			st.set_normal(Vector3.BACK)
-			st.add_vertex(v)
-		_own["slant"] = st.commit()
-	return _own["slant"]
-
-
 ## The way on to the hangar, on your side of it.
 func _beyond() -> void:
-	hall("Hall_Light", cell(0, -7), 0.0, Color("aeb6c0"), 1)
-	hall("Hall_Door_Large", cell(0, -8), 0.0, Color("aeb6c0"), 2)
+	# (the wall round the bulkhead has two sides: this one's back is to the other)
+	var off := Vector3(0, 0, -K)
+	hall("Hall_Door_End", cell(0, -7) + off, 180.0, Color("aeb6c0"), 1)
+	hall("Hall_Door_Large", cell(0, -8) + off, 0.0, Color("aeb6c0"), 2)
 	for s in [-1.0, 1.0]:
-		var n := hall("Door_Big_L" if s < 0.0 else "Door_Big_R", cell(0, -8), 0.0, Color("8f98a4"))
+		var n := hall("Door_Big_L" if s < 0.0 else "Door_Big_R", cell(0, -8) + off, 0.0, Color("8f98a4"))
 		n.position.x = s * 2.5 * K
-	hall("Hall_End", cell(0, -9), 0.0, Color("aeb6c0"), 0)
+	hall("Hall_End", cell(0, -9) + off, 0.0, Color("aeb6c0"), 0)
 	for j in [-7, -8]:
 		lamp_pair(cell(0, j) + Vector3(0, 4.35, 0), 3.0, 2.3 if j == -7 else 1.5, -j, Color("ff2614") if j == -7 else Color("ff7a4a"))
 	_beacon(Vector3(2.25, 3.35, -7.35 * M), 1.0)
@@ -503,7 +495,7 @@ func _plan() -> void:
 	solid(Vector3(POD_X - 3.4, 1.0, float(PODS[2])), Vector3(0.5, 2.0, 2.0))
 	# both ends, and the wall round Bulkhead 7
 	solid(Vector3(0, 1.0, 4.4 * K), Vector3(6.0 * K, 2.0, 1.0 * K))
-	solid(Vector3(0, 1.0, -8.0 * M - 0.9), Vector3(6.0 * K, 2.0, 1.0))
+	solid(Vector3(0, 1.0, -8.0 * M - 1.5), Vector3(6.0 * K, 2.0, 1.0))
 	for s in [-1.0, 1.0]:
 		solid(Vector3(s * 2.7 * K, 1.0, DOOR_Z + 0.2 * K), Vector3(2.8 * K, 2.0, 1.7 * K))
 
@@ -529,20 +521,26 @@ func _cameras() -> void:
 	camera("tee", Vector3(1.8, 3.0, -4.2 * M), "lead", 54.0, span.call(-4.4 * M, DOOR_Z))
 	camera("beyond", Vector3(1.75, 2.7, -7.35 * M), Vector3(-0.1, 1.35, DOOR_Z), 52.0, span.call(DOOR_Z, -7.3 * M))
 	camera("on", Vector3(-1.75, 3.0, -7.0 * M), "lead", 54.0, span.call(-7.3 * M, -8.6 * M))
-	camera("slot", Vector3(0.42, 1.78, DOOR_Z - 1.35), Vector3(-0.02, SLOT - 0.02, DOOR_Z), 42.0)
+	camera("slot", Vector3(0.42, 1.68, DOOR_Z - 1.35), Vector3(-0.02, SLOT - 0.03, DOOR_Z), 42.0)
+	camera("slot_near", Vector3(0.2, 1.62, DOOR_Z - 0.95), Vector3(0.0, SLOT - 0.05, DOOR_Z + 0.3), 33.0)
+	camera("theirs", Vector3(-1.5, 2.2, DOOR_Z + 4.6), Vector3(0.1, 1.3, DOOR_Z + 0.4), 46.0)
 	camera("behind", Vector3(1.75, 2.9, -5.65 * M), Vector3(-0.2, 1.2, DOOR_Z + 0.6), 54.0)
-	camera("pods", Vector3(-M + 1.35, 3.1, -5.0 * M + 1.2), "lead", 58.0, AABB(Vector3(-M - 6, -1, -5.0 * M - 12.4 * K), Vector3(8.4, 6, 16.6 * K)))
+	camera("pods", Vector3(-M - 0.3, 3.05, -5.0 * M - 10.6 * K), Vector3(-M + 0.25, 1.0, -5.0 * M - 1.5 * K), 60.0, AABB(Vector3(-M - 6, -1, -5.0 * M - 12.4 * K), Vector3(8.4, 6, 16.6 * K)))
 	camera("pod", Vector3(-M + 1.3, 1.9, float(PODS[2]) + 1.9), Vector3(POD_X - 0.4, 1.25, float(PODS[2])), 52.0)
 	# only for the camera
-	camera("nine", cell(1, -3) + Vector3(-2.6, 1.75, 0.95), cell(1, -3) + Vector3(0.9, 1.45, -0.2), 46.0)
+	camera("nine", cell(1, -3) + Vector3(-2.75, 1.8, 0.2), cell(1, -3) + Vector3(0.9, 1.3, 0.12), 50.0)
 	camera("cushions", Vector3(POD_X - 3.05, 1.72, float(PODS[2]) + 0.12), Vector3(POD_X - 0.6, 1.0, float(PODS[2])), 68.0)
 	camera("signals", Vector3(34.0 + 1.5, 1.75, 1.05), Vector3(34.0 - 0.1, 1.15, -0.2), 58.0)
 	# where they stand and run
 	mark("walk_in", Vector3(-0.35, 0, 0.32 * M), 180.0)
 	mark("walk_in2", Vector3(0.5, 0, 0.26 * M), 180.0)
-	mark("nine", cell(1, -3) + Vector3(0.55, 0, -0.1), -75.0)
-	mark("nine2", cell(1, -3) + Vector3(1.5, 0, 0.75), -80.0)
-	mark("nine3", cell(1, -3) + Vector3(1.75, 0, -0.75), -70.0)
+	mark("nine", cell(1, -3) + Vector3(0.35, 0, -0.1), -86.0)
+	mark("nine2", cell(1, -3) + Vector3(2.0, 0, 0.8), -80.0)
+	mark("nine3", cell(1, -3) + Vector3(2.3, 0, -0.75), -70.0)
+	mark("nine4", cell(1, -3) + Vector3(2.6, 0, 0.1), 90.0)
+	mark("nine_ahead", cell(1, -3) + Vector3(0.0, 0, 0.98), -100.0)      # past the Admiral, to the corner
+	mark("nine_by", cell(1, -3) + Vector3(0.95, 0, -0.8), -60.0)
+	mark("nine_on", cell(1, -3) + Vector3(-3.4, 0, 0.3), -90.0)
 	mark("cushion", Vector3(POD_X - 1.75, 0.08, float(PODS[2]) + 0.52), 180.0)
 	mark("cushion2", Vector3(POD_X - 0.95, 0.08, float(PODS[2]) - 0.1), -90.0)
 	mark("switch", Vector3(34.0, 0, 0.2), 0.0)
@@ -551,6 +549,7 @@ func _cameras() -> void:
 	mark("run1", Vector3(0.1, 0, -1.6 * M), 180.0)
 	mark("run2", Vector3(-0.1, 0, -2.6 * M), 180.0)
 	mark("cross", Vector3(0.2, 0, -3.15 * M), 180.0)
+	mark("cross_b", Vector3(1.0, 0, -3.42 * M), 185.0)
 	mark("cross2", Vector3(1.35, 0, -2.85 * M), -110.0)
 	mark("cross3", Vector3(-0.85, 0, -2.8 * M), 120.0)
 	mark("run4", Vector3(0.1, 0, -4.1 * M), 180.0)
@@ -563,6 +562,7 @@ func _cameras() -> void:
 	mark("on", Vector3(0, 0, -7.6 * M), 180.0)
 	mark("hangar", Vector3(0, 0, -7.95 * M), 180.0)
 	mark("slot", Vector3(0.02, 0, DOOR_Z + 0.66), 180.0)
+	mark("slot_bag", Vector3(-0.2, 0, DOOR_Z + 0.64), 180.0)
 	mark("slot2", Vector3(-0.62, 0, DOOR_Z + 1.7), 160.0)
 	mark("slot3", Vector3(0.62, 0, DOOR_Z + 2.0), 200.0)
 	mark("bunk_l", cell(0, -2) + Vector3(-10.4 * K, 0, 0.1), 90.0)
@@ -570,7 +570,11 @@ func _cameras() -> void:
 	mark("bay", Vector3(-M + 0.3, 0, -5.0 * M - 0.2), 200.0)
 	mark("pod", Vector3(POD_X + 1.15, 0, float(PODS[2])), -90.0)
 	mark("pod_side", Vector3(POD_X + 1.0, 0, float(PODS[2]) + 1.35), 150.0)
-	mark("pod_in", Vector3(POD_X - 1.4, 0.08, float(PODS[2])), 90.0)
+	# (the first one in goes to the far end)
+	mark("pod_in", Vector3(POD_X - 0.9, 0.08, float(PODS[2])), 90.0)
+	mark("pod_in2", Vector3(POD_X - 2.65, 0.08, float(PODS[2]) + 0.12), 90.0)
+	mark("pod_in3", Vector3(POD_X - 2.05, 0.08, float(PODS[2]) - 0.14), 80.0)
+	mark("pod_in4", Vector3(POD_X - 1.45, 0.08, float(PODS[2]) + 0.14), 100.0)
 
 
 # ---------------------------------------------------------------- what happens

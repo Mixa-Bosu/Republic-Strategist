@@ -1,46 +1,79 @@
 # The full scan's results (v0.51; Casper: "origin unknown, strange logo").
 # High Command's archive search on the logo comes back empty too.
-[bg mixoo_medbay cut]
+[place ship medbay low]
 [music scan]
 [sfx cockpit_on -4]
+[put you scan_lie]
+[put cider terminal]
+[do scanner on now]
+[cam scan]
+[wait 0.6]
+[do scanner off]
+[after 1.4 do lights day]
 The scanner's ring slides back. The lights come up, one deck at a time, and the Mixoo-1 hums like a ship again.
-[show cider neutral right]
+[face cider you]
 Cider: Done, sir. And you'll want to see this.
-[hide cider fade]
-[bg chip_scan_full 0.8]
-[zoom 1.08 10 center]
+[do screen full]
+[walk you scan_foot]
+[cam med]
+[wait_for you]
+[cam screen_men]
+[face you screen]
+[wait 0.8]
+[cam screen]
 Cider: Every layer, like I promised. Casing, wiring, the lot.
+[cam screen_men]
 Cider: The casing is something I've never seen. Not Separatist issue. Not anyone's issue. There isn't a serial number or a maker's mark on any of it.
+[cam screen]
 Cider: Except the logo. Stamped right through every layer, like whoever built it wanted it to be the last thing anybody found.
+[cam screen_men]
+[face cider you]
 Cider: And it's grown into you, sir. Little threads, all through the tissue round it. Pulling it out would kill you. That much the droids told you true.
-[zoom 1 0.8]
 ? What do you ask him?
 - "Who made it?" -> who
 - "How long before it wakes?" -> when
 
 [label who]
 [set scan_ask who]
+[clip cider gest/shake]
 Cider: Origin unknown. I ran it against every medical and technical file the Mixoo-1 carries. Nothing comes close.
 [jump archives]
 
 [label when]
 [set scan_ask when]
+[clip cider gest/sigh]
 Cider: I don't know, sir. Part of it's already busy: that's your headaches. The rest is just... waiting. Like it's listening for something.
 Cider: I can't tell you when. Only that it's not asleep the way it was on Anaxes.
 [jump archives]
 
 [label archives]
-[bg mixoo_command cut]
-[show chime neutral left]
+[fade out 0.5]
+[put you table_1]
+[put cider table_8]
+[put chime post_chime]
+[put minks table_3]
+[put hunker desk]
+[put soi table_5]
+[do map on]
+[face you,cider,minks chime]
+[cam table_low]
+[fade in 0.6]
+[face chime you]
 Chime: Sir? Message from High Command, in answer to the logo we sent them.
 [sfx radio_static -6]
+[cam table]
 Chime: Commodore Tallis says, and I quote: "Nothing on file. Not in the Republic's archives, not in the Jedi's, not in any captured Separatist database. Whoever made that mark has never used it before."
-[show cider neutral right]
+[cam table_far]
 Cider: Or never left anyone alive who'd seen it.
+[look chime cider]
+[wait 0.7]
+[clip chime gest/sarcastic_nod]
 Chime: ...Thank you, Cider. That's lovely.
-[hide chime]
-[hide cider]
-[show minks neutral center]
+[cam table_low]
+[face minks you]
+[look you minks]
 Minks: So no file knows it. Then we stop asking files, General, and start asking people.
+[after 1.0 walk minks lift_2]
 Minks: Find me when you've had a rest, sir. I have an idea.
+[wait 1.0]
 [end]

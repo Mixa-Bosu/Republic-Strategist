@@ -1,37 +1,94 @@
 # After the outpost battle on Anaxes (the opening). Then the hub opens
 # with the first mission: build, Rook's intel, Chime's call, the skies.
-[bg anaxes_outpost cut]
+# In real time since Dec 24: scripts/live/places/outpost.gd. You walk in with
+# Cider as the last droid goes down; the others are at work in the yard.
+[place outpost]
 [music crew]
-[fx dust]
-[sfx droid_break]
-[flash white 0.4]
+[do droid]
+[put you path]
+[put cider path2]
+[put soi aim gun]
+[pose soi loco/idle_aiming]
+[put minks door_in]
+[put bell hatch gun]
+[pose bell loco/idle_aiming]
+[put chime mast]
+[pose chime life/fixing]
+[put halves crate_a]
+[pose halves life/push_crate]
+[do push halves]
+[cam last]
+[walk you gate]
+[after 0.6 walk cider 2.3,9.6,190]
+[wait 1.3]
+[do droid down soi]
 [shake 5 0.25]
-The last droid sparks and goes still. The outpost is quiet except for the wind and the hum of its generators.
-[show soi neutral right]
+[wait_cue droid]
+[after 1.5 pose soi off]
+[after 1.7 walk soi mid]
+[after 1.0 cam auto]
+[after 1.1 walk you yard]
+[after 1.5 walk cider yard2]
+[wait 2.6]
+[cam yard]
+[look soi you]
 Soi: Outpost's clear, sir. Not bad for a general who's been in a cell for a month.
-[show cider neutral left]
+[after 0.4 pose bell off]
+[after 0.8 clip bell rescue/grenade]
+[after 2.3 do hatch]
+[after 2.4 shake 4 0.3]
+[after 2.7 look you,soi,cider bell]
+[look cider soi]
 Cider: Everyone's still breathing. A few scrapes. I'll take scrapes.
-[hide cider]
-[show bell neutral left]
-[bump bell]
+[look you,soi,cider off]
+[after 0.3 walk cider scrape]
+[after 0.6 walk bell tank]
+[wait_for bell]
+[cam tanks]
+[clip bell life/knock]
+[wait 1.2]
 Bell: Fuel tanks are half full. Half full! Hunker's going to cry.
+[face bell you]
+[after 0.4 walk minks door]
+[after 0.5 clip bell gest/cocky]
 Bell: Not enough to jump anywhere, mind you. But enough to fly.
-[hide bell]
-[show minks neutral left]
+[cam auto]
+[walk minks step mid2]
+[after 0.8 walk soi -0.3,0.9,60]
+[face you minks]
+[wait_near mid2 4]
 Minks: Good work. All of you. Good work, sir.
-[zoom 1.08 10]
+[walk minks wall_e]
+[after 0.7 walk you wall_e2]
+[after 1.0 pose halves off]
+[after 1.2 clip halves life/wiping]
+[after 1.4 look cider halves]
+[wait 1.2]
 Minks: This canyon, this outpost... it's a foothold. The first ground we've held since the Bastion.
+[cam vista]
+[face you 24,-6]
+[face minks 24,-7]
 Minks: The droids think this whole world is theirs. Let's dig in under their noses and make this place ours while we work out what comes next.
+[after 4.6 walk soi wall_e3]
 [jump_if pods yes night]
+[cam wall]
+[face minks soi]
+[face you soi]
 Soi: Rook's already in their computer core, sir. Says he's found something.
+[face minks you]
 Minks: Then let's hear it. And sir, the outpost has a pad and power for one building. Down here on the surface. The orbit's still theirs.
 [jump done]
 
 # With the escape pods there's a night to get through first
 # (story/pods/night.txt).
 [label night]
+[cam wall]
+[face minks soi]
+[face you soi]
 Soi: Rook's in their computer core, sir. He wants the night with it.
+[face minks you]
 Minks: Then it keeps till morning. The outpost has a pad and power for one building, sir. Down here on the surface. The orbit's still theirs.
+[walk minks 8.6,-0.6,270]
 Minks: Get some sleep. All of you. Try to, anyway.
 
 [label done]

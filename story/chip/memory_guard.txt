@@ -3,34 +3,90 @@
 # memories, your time as a Coruscant Guard trooper beforehand will come back
 # to you and this is how you unlock it" (Military Police), and the one doing
 # the experiments is "Cider, testing the chip". Played by memories.gd. The
-# words are placeholders for Casper to write over.
-[bg mixoo_corridor cut]
+# words are placeholders for Casper to write over. In real time since Dec 24:
+# aboard in scripts/live/places/ship.gd, the memory itself in memory_street.gd,
+# through your own eyes only.
 [music stop]
-[wait 0.6]
-You get as far as the corridor.
+[place ship corridor]
+[put you hall_4]
+[wait 0.4]
+[walk you hall_2]
+[wait 1.6]
 [sfx chip_pain]
 [flash white 0.4]
 [tint red 0.16]
 [shake 5 0.3]
+[stay you]
+[after 0.5 pose you rescue/dazed]
 The pain comes first. Then the corridor doubles, slides apart, and there is rain in it.
 [sfx memory_flash]
 [flash white 0.9]
-[bg memory_street 1.2]
-[zoom 1.12 16 center]
-[wait 0.8]
-A street, a long way down. No sky. Signs humming in the wet.
+[place memory_street]
+[tint off]
+[as red1 guardsman]
+[as red2 guardsman]
+[as red3 guardsman]
+[put you start]
+[view eyes only]
+[do white 0.8 0.01]
+[do white 0 2.4]
+[put guardsman beside]
+[pose guardsman life/folded]
+[put red1 right gun]
+[put red2 left gun]
+[put red3 behind]
+[walk red3 beside2]
+[walk you post]
+[wait 1.4]
 Red on your shoulders. Your own hands, years younger, and a crowd that doesn't want to go home.
-[show guardsman neutral left fade]
+[pose guardsman off]
+[do uneasy 0.4]
+[clip guardsman gest/hands_forward]
+[look guardsman loud]
+[after 0.8 walk loud 1.2,-5.9,-20]
+[after 1.6 walk woman 0.9,-5.9,-10]
 Guardsman: Move along, please. Nothing to see here. Move along.
+[sfx memory_flash -14]
+[do skip]
+[put guardsman step_l]
+[face guardsman you]
+[look you guardsman]
 The man beside you wears the same red, and the same badge on his shoulder. You can't find his name.
+[sfx memory_flash -14]
+[do skip]
+[put guardsman beside]
+[put loud 2.3,-6.3,-30]
+[look you off]
+[look guardsman off]
+[walk you step]
+[do uneasy 0.7]
+[after 1.2 look you runner]
+[after 1.6 walk runner -0.9,-5.0,30]
+[after 3.0 walk runner -1.5,-5.3,-40]
 You know where to stand so that nobody gets behind you. You know which of them is going to run, before he does.
-He runs.
-[hide guardsman fade]
+[run runner pushed_by corner alley alley2]
+[after 0.35 do shove]
+[after 0.55 run red2 chase corner alley]
+[after 0.4 run guardsman chase2 corner2]
+[after 0.7 run you gap corner]
+[look you runner]
+[wait 1.5]
+[do white 1 1.3]
+[wait 1.0]
 [sfx memory_flash -3]
 [flash white 0.8]
-[bg mixoo_medbay 0.8]
+[fade out 0.05]
+[place ship medbay]
+[put you exam_sit]
+[put cider exam_chat]
+[pose cider rescue/on_one_knee]
+[helmet cider off]
+[cam exam]
+[fade in 0.5]
+[flash white 0.8]
 [wait 0.4]
-[show cider neutral right fade]
+[pose cider off]
+[look you cider]
 Cider: Sir? Sir. You were in the corridor, telling the wall to move along.
 ? What do you tell him?
 - "I was in the Coruscant Guard." -> guard
@@ -56,10 +112,13 @@ You: Coruscant. The lower levels. I was in the Guard.
 [jump on]
 
 [label on]
+[walk cider screen]
 Cider: That'll be my scanner. The chip's wired into everything you remember, and I've just had a light on all of it. Something's come loose.
+[wait_for cider]
+[face cider you]
 Cider: If any more of it comes back, sir, you tell me first.
-[hide cider fade]
-[zoom 1.06 8 center]
+[walk cider med_out]
+[cam auto]
 It hasn't gone away again. How to read a street. How to move a crowd. How to put a man down without hurting him.
 You could teach it.
 [end]

@@ -30,11 +30,15 @@ const LONG := 1.6                    ## how much longer than a fade his arms tak
 const LONGEST := 1.3                 ## ... at most (seconds)
 const REST := 1.15                   ## the same for all of him, and for every other change
 const GOES_ON := 0.5                 ## seconds the speed he had takes to die down
+const LEGS_GO_ON := 0.24             ## ... and in his legs: they stop him
+const SIDE := 6.0                    ## degrees out to the side a knee gives, at most, more than in his clip
 const FASTEST := 12.0                ## radians a second: more than that is a clip that was cut
 const NECK := 66.0                   ## degrees: how far round he looks if he can't turn to you
 const BACK_OF := 130.0               ## and past this you're behind him: over which shoulder he looks stays as it was
 const ROUND_TOO := 20.0              ## degrees his shoulders come round with it, if he leans on the table (Chime)
 const UP := 30.0                     ## and how far up or down
+const BIP := "ValveBiped.Bip01_"
+const STRAIGHT := 4.0                ## degrees before a knee is straight that it begins to slow down
 const STALE := 8                     ## frames after which a change nobody saw begin is let go
 
 var alone := false                   ## nobody but this turns his head (CommandRoom sets `watch`)
@@ -71,6 +75,8 @@ var _raised := 0.0                   ## degrees his head is up to look at you, a
 var _raised_v := 0.0
 var _around := 0.0                   ## degrees his shoulders have come round to you (`alone`), and how fast that changes
 var _around_v := 0.0
+var _lasts := PackedFloat32Array()   ## GOES_ON or LEGS_GO_ON, bone by bone
+var _hinges := []                    ## his knees: they only bend one way
 var _tracks := {}                    ## clip -> [[track, bone], ...], the track of his hips
 
 
@@ -124,6 +130,22 @@ func _learn(rig: TrooperRig) -> void:
 	_at_first.resize(n)
 	_apart.resize(n)
 	_speed.resize(n)
+	_lasts.resize(n)
+	_lasts.fill(GOES_ON)
+	for i in n:
+		if ["Thigh", "Calf", "Foot", "Toe"].any(func(k): return k in _sk.get_bone_name(i)):
+			_lasts[i] = LEGS_GO_ON
+	_hinges = []
+	var sides := (_sk.get_bone_global_rest(_sk.find_bone(BIP + "L_Thigh")).origin - _sk.get_bone_global_rest(_sk.find_bone(BIP + "R_Thigh")).origin).normalized()
+	for h in [["L_Thigh", "L_Calf", "L_Foot"], ["R_Thigh", "R_Calf", "R_Foot"]]:
+		var a := _sk.find_bone(BIP + h[0])
+		var b := _sk.find_bone(BIP + h[1])
+		var c := _sk.find_bone(BIP + h[2])
+		if a == -1 or b == -1 or c == -1:
+			continue
+		# (it folds back about the line through his hips)
+		var axis := _sk.get_bone_global_rest(a).basis.orthonormalized().inverse() * sides
+		_hinges.append({"bone": b, "axis": axis.normalized(), "from": _sk.get_bone_rest(b).origin.normalized(), "to": _sk.get_bone_rest(c).origin.normalized()})
 
 
 ## (one who is posed in code has no player: the clip from its library)
@@ -279,8 +301,8 @@ func _leave_at(step: float) -> void:
 ## How far a bone still is from its clip, `t` seconds after the change began.
 func _off_at(i: int, t: float) -> Vector3:
 	var o := _apart[i] * (1.0 - ease_over(_through(i, t)))
-	if t < GOES_ON:
-		o += _speed[i] * (t * pow(1.0 - t / GOES_ON, 3.0))
+	if t < _lasts[i]:
+		o += _speed[i] * (t * pow(1.0 - t / _lasts[i], 3.0))
 	return o
 
 
@@ -307,6 +329,41 @@ func _with(i: int, q: Quaternion, t: float) -> Quaternion:
 			var u := clampf(_through(i, t), 0.0, 1.0)
 			out = out.slerp(sides.turns[i][0], ROUND * 16.0 * u * u * (1.0 - u) * (1.0 - u))
 	return out
+
+
+## The way he was going may take a knee past straight, or out to the side: it
+## goes as far as a knee goes, and slows down before that. What his clip does
+## with it is always all right.
+func _only_way(turns: Array[Quaternion]) -> void:
+	for h in _hinges:
+		var i: int = h.bone
+		var is_ := _bend(h, turns[i])
+		var own := _bend(h, _sk.get_bone_pose_rotation(i))
+		var least := minf(own.x, 0.0)
+		var bend := is_.x + _short_of(is_.x - least) - _short_of(own.x - least)
+		var side := own.y + SIDE * tanh((is_.y - own.y) / SIDE)
+		if absf(bend - is_.x) < 0.05 and absf(side - is_.y) < 0.05:
+			continue
+		var axis: Vector3 = h.axis
+		var ahead := ((h.from as Vector3) - axis * axis.dot(h.from)).normalized()
+		var u := deg_to_rad(bend)
+		var v := deg_to_rad(side)
+		var to := (ahead * cos(u) + axis.cross(ahead) * sin(u)) * cos(v) + axis * sin(v)
+		turns[i] = Quaternion((turns[i] * (h.to as Vector3)).normalized(), to.normalized()) * turns[i]
+
+
+## How far it's bent, and how far out to the side (degrees).
+static func _bend(h: Dictionary, q: Quaternion) -> Vector2:
+	var axis: Vector3 = h.axis
+	var to := (q * (h.to as Vector3)).normalized()
+	var along := axis.dot(to)
+	var ahead: Vector3 = h.from
+	return Vector2(rad_to_deg((ahead - axis * axis.dot(ahead)).signed_angle_to(to - axis * along, axis)), rad_to_deg(asin(clampf(along, -1.0, 1.0))))
+
+
+## What keeps it from getting there: nothing until STRAIGHT degrees before.
+static func _short_of(left: float) -> float:
+	return 0.0 if left >= STRAIGHT else STRAIGHT * exp(left / STRAIGHT - 1.0) - left
 
 
 # ---------------------------------------------------------------- his hands and his head
@@ -377,12 +434,16 @@ func _process_modification_with_delta(delta: float) -> void:
 		for i in n:
 			var q := _sk.get_bone_pose_rotation(i)
 			turns[i] = _with(i, q, _gone) if _going else q
+		if _going:
+			_only_way(turns)
 		if looks:
 			var q := _head_turn(turns)
 			var ahead := q * Vector3.BACK
 			var left := Vector3.UP.cross(ahead).normalized()
 			var crown := q * Vector3.UP
 			strays = Vector3(atan2(ahead.x, ahead.z), -asin(clampf(ahead.y, -1.0, 1.0)), atan2(crown.dot(left), crown.dot(ahead.cross(left)))) * _minding
+			# (bent double, or on his back, straight down has no left and right to it)
+			strays *= smoothstep(0.45, 0.8, Vector2(ahead.x, ahead.z).length())
 		for g in _laid:
 			_lay(g, turns, delta)
 		_laid = _laid.filter(func(g): return not g.get("done", false))

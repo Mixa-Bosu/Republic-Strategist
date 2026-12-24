@@ -6,38 +6,69 @@
 [flash orange 0.9]
 [shake 12 0.7]
 The last of the fleet from {retaliate_from} turns tail and runs for hyperspace. The sky over Anaxes belongs to the Republic, and this time it's staying that way.
-[show hunker neutral right]
+[fade out 0.5]
+[place ship command]
+[put hunker table_5]
+[put you table_1]
+[put minks table_3]
+[put rook window_2]
+[put bell bank]
+[put soi rack]
+[put cider lift]
+[put vale post_vale]
+[put chime post_chime]
+[cam table]
+[fade in 0.5]
+[clip hunker life/fist_pump]
+[wait 0.6]
 Hunker: Orbit's ours, sir! Not a single clanker left up here. Well. Bits of clankers. Lots of bits.
-[show minks neutral left]
+[cam table_low]
+[face minks you]
+[look you minks]
 Minks: The garrison down south saw it. The droids on the ground are pulling out of Anaxes. They know they can't hold it with us overhead.
 Minks: It's yours, General. A world, a Venator, a company. Small one. But ours.
-[zoom 1.14 8 left]
+[after 0.2 walk minks window_1]
+[wait 1.4]
+[cam window]
+[look you minks]
+[wait 1.8]
 Minks: The Admiral would have liked this.
-[hide hunker]
-[zoom 1 1.2]
-[show cider neutral right]
+[wait 0.7]
+[walk cider table_2]
+[cam table]
+[wait 0.8]
+[face cider you]
+[look you cider]
 Cider: Sir, now we're not running for our lives... I'd like you in the Mixoo-1's med bay. The full scanner. It drinks power, but we've got power to spare now.
 Cider: That basic scan told me what the chip looks like. The full one might tell me what it's doing.
-[hide cider]
 [jump_if tracker yes dish]
 [jump_if pods yes gaps]
 
 [label dish]
-[show chime painted right]
+[look you chime]
+[face chime you]
 Chime: And one more thing, sir. That outpost tower's dead, so we're deaf out here again.
 Chime: But give me some time and enough salvage, and I'll rig a long-range array on the Mixoo-1 herself. Then we can call Kamino for fresh troopers, whenever we can pay for them.
+[cam table]
+[face minks chime]
 Minks: Do it, Chime. Every company gets rebuilt one trooper at a time.
 [jump work]
 
 # With the escape pods, Vale's roster comes first (story/pods/roster.txt).
 [label gaps]
-[show vale neutral right]
+[after 0.2 walk vale table_8]
+[cam war_low]
+[wait 1.2]
+[look you vale]
 Vale: And when you have a moment, sir, the duty roster. It is mostly gaps.
 Minks: One thing at a time, Vale.
 Vale: That is what I told the roster, sir.
 [jump work]
 
 [label work]
-[zoom 1.08 12]
+[after 0.1 walk minks table_5]
+[cam table]
+[wait 1.0]
+[face minks you]
 Minks: Let's get to work, General. Dawnbreaker Company is with you.
 [end]

@@ -2,19 +2,36 @@
 # picked "Fight beside them once" for how you meet each regiment. Merrick,
 # Mellow and Crash were painted for him on Dec 19; the words are ours until he
 # writes his own.
-[bg mixoo_command cut]
+[place ship command]
 [music crew]
-[show looker neutral left]
+[put looker bank]
+[put minks table_3]
+[put chime post_chime]
+[put hunker desk]
+[put you table_1]
+[cam war_low]
+[walk you -4.4,1.35,255]
+[after 0.6 face looker you]
+[wait 1.0]
+[cam bank]
+[wait_for you]
 Looker: Here, Commander. Mind the engines in the background. Actually, don't. Enjoy them.
+[face looker bank]
 [sfx radio_static -6]
+[cam bank_2]
 Merrick: Any Republic ship over Saleucami. Sergeant Merrick, 91st Headhunters Company. We were sent to find out what keeps shooting our transports down. It's two guns. Big ones.
 Crash: I found the first one, Sarge.
 Merrick: Private Crash found the first one. With his bike.
+[cam bank]
+[look you looker]
 Mellow: Nobody lands here while they're standing. We'd see to it ourselves. We're out of charges.
 Merrick: So if you've got any to spare, we know where to put them. Merrick out.
 [sfx radio_static -10]
+[face looker you]
+[clip looker gest/cocky]
 Looker: 91st, sir. They ride BARCs. The best riders in the army. After me.
-[show minks neutral right]
+[walk minks -4.2,2.6,235]
+[wait 1.4]
 Minks: Two guns that size close a whole world to us, General. They've done the hard part. They found them.
 ? What do you say?
 - "Then let's bring them some charges." -> charges
@@ -31,6 +48,14 @@ Looker: I asked, sir. He said "which piece?"
 [jump plan]
 
 [label plan]
+[do map saleucami]
+[walk minks table_7]
+[after 0.3 walk you table_8]
+[cam war_low]
+[wait_for minks]
+[look you minks]
 Minks: Send a ship with a detachment aboard to Saleucami, General. When she gets there, don't siege the world. Choose RELIEVE: she drops our men beside theirs.
+[cam table]
 Minks: Put a charge on both guns, then get clear. The droids won't know we're there until something goes off.
+[wait 0.4]
 [end]

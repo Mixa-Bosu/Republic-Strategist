@@ -2,26 +2,43 @@
 # picked "Fight beside them once" for how you meet each regiment. Deuce and
 # Ante were painted for him on Dec 19; the words are ours until he writes his
 # own.
-[bg mixoo_command cut]
+[place ship command]
 [music crew]
-[show rook neutral left]
+[put rook bank]
+[put minks table_3]
+[put chime post_chime]
+[put hunker desk]
+[put you table_1]
+[cam war_low]
+[walk you -4.4,1.35,255]
+[wait 1.0]
+[cam bank]
+[wait_for you]
 Rook: This is it.
 [sfx radio_static -6]
+[cam bank_2]
 Deuce: This is Sergeant Deuce, 100th Clone Company. Zero Company, if you've heard of us. I'm on Umbara, and I'm one man short.
+[cam bank]
+[look you rook]
 Deuce: The droids have Ante. He's in a cell in the middle of their post. He's alive. I can hear him. He's trying to teach a battle droid to play cards.
 Deuce: I'm going in for him. I'd sooner not do it alone. Deuce out.
 [sfx radio_static -10]
-[show minks neutral right]
+[walk minks -4.2,2.6,235]
+[wait 1.4]
 Minks: One man, in the middle of a droid post.
+[face rook minks]
 Rook: One man is enough. I'm going with them, sir.
 Minks: Lieutenant...
+[clip rook gest/shake]
 Rook: Somebody should turn up for once.
+[face rook you]
 ? What do you tell Rook?
 - "Go and get him, Rook." -> go
 - "You're not doing this one alone." -> team
 
 [label go]
 [set rook_ante go]
+[clip rook gest/hard_nod]
 Rook: Sir.
 [jump plan]
 
@@ -31,6 +48,15 @@ Rook: No. ...Good.
 [jump plan]
 
 [label plan]
+[do map umbara]
+[after 0.4 walk rook rack]
+[walk minks table_7]
+[after 0.3 walk you table_8]
+[cam war_low]
+[wait_for minks]
+[look you minks]
 Minks: Send a ship with a detachment aboard to Umbara, General. When she gets there, choose RELIEVE. The Lieutenant goes down with them.
+[cam table]
 Minks: Open the cell, cut Ante loose, and walk him back to the gunship. They'll come running once they see it's empty.
+[wait 0.4]
 [end]

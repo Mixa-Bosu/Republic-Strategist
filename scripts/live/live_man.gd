@@ -15,17 +15,25 @@ const PUSH_RUN := 4.6         # and the same at a run
 const BRAKE_RUN := 3.4
 const VEER := 3.0             # rad/s he can turn as he walks
 const VEER_RUN := 5.5
-const RUN := "act/run"
-const RUN_GUN := "loco/run_forward"
+const CrewRun := preload("res://scripts/crew/crew_run.gd")
+const WALK_GUN := "shuttle/walk_rifle"      # in both hands, ready
 ## m/s at the clip's own speed, how long one round lasts, and where in it his
-## left foot lands, and his left and his right are just off the deck.
-const RUNS := {"act/run": [4.0, 0.7, 0.3, 0.64, 0.13], "loco/run_forward": [4.6, 0.5, 0.34, 0.76, 0.26], "act/walk": [1.61, 1.02, 0.22, 0.73, 0.33]}
-const LEANS := 7.0            # degrees he leans into a run
-const WALK_GUN := "act/walk"
-const RUN_PACE := 3.5         # m/s
+## left foot lands, and his left and his right are just off the deck. (His runs
+## are in CrewLife.RUNS.)
+const ARMED := [1.0, 1.2, 0.45, 0.96, 0.46]
+const RUN_PACE := 3.5         # m/s, give or take what's his own (CrewLife.RUNNERS)
 const FROM_RUN := 2.3         # below this he walks
+const OFF := 6.4              # m/s2 he gets going with at a run, less and less of it ...
+const LEVELS := 2.2           # ... until he's at his pace
+const LONGEST := 1.16         # times his clip's own stride: more than that and his legs don't reach ...
+const FARTHEST := 2.35        # ... unless it's a clip of short steps (metres, two of them)
+const IN_STEP := 0.15         # rounds: nearer than that to another man's steps, and he drifts off them
+const DRIFTS := 0.07          # and how much quicker or slower he steps for it
+const TOGETHER := 4.5         # metres: men sent this near to each other run together
 const KEEP := 1.05            # metres behind the man he follows
 const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/hips", "walk/belt", "walk/folded"]
+const AT_ARMS := ["rifle_idle", "gest/idle_rifle"]      # ... with a rifle in both hands
+const LOOSE := ["unarmed_idle", "gest/idle_neutral"]    # ... with nothing in his hands and nothing to do for them
 const EYES := 1.62
 
 var id := ""
@@ -47,7 +55,12 @@ var runs := false
 var pace := 0.0               # m/s he goes at (0 = his own)
 var side := 0.0               # metres to the right of his way (so a squad isn't a single file)
 var side_now := 0.0
+var run := {}                 # how he runs (CrewLife.RUNNERS)
+var running: SkeletonModifier3D   # and that on his body (crew_run.gd)
 var steps := 0.0
+var beat := 0.0               # how far through his run he was a frame ago
+var beats := 0.0              # rounds of it a second
+var drift := 0.0              # quicker or slower steps, to be out of another man's
 var was := 0.0                # his speed a frame ago
 var clip := ""
 var pose := ""                # what he holds until told otherwise ([pose])
@@ -69,6 +82,10 @@ var arrived := true
 var talk := 0.0               # seconds left of his line
 var thing: Node3D             # what he has in his right hand (LiveThings)
 var held := ""
+var _hugs := 0.0               # how close he holds a box, from hanging on his arms (0) to up against him
+var _arms := CrewHands.new()  # both hands, for what takes two
+var comms: LiveComms          # two fingers to his helmet, or a button on his wrist
+var hat := true               # has he his helmet on
 var up := false               # he holds it up for somebody to see
 var _up := 0.0
 var _sway := Vector3.ZERO     # how it swings under his hand, and how fast
@@ -98,8 +115,12 @@ func wear(r: Node3D) -> void:
 	body = null
 	if man != null and man.skeleton() != null and man._player != null:
 		body = CrewBody.on_rig(man)
-		if thing != null:
-			body.after = _hands
+		running = CrewRun.on_rig(man, body)
+		if not run.is_empty():
+			running.way = run
+		body.after = _posed
+		if man.outfit.begins_with("clone_unassigned:"):
+			hat = bool(Bodygroups.decode(man.outfit.trim_prefix("clone_unassigned:")).helmet)
 
 
 ## His own code has had him: go on from where that left him.
@@ -114,6 +135,7 @@ func take_over() -> void:
 		clip = man.playing()
 	if body != null:
 		body.reset()
+		running.off()
 
 
 func pos() -> Vector2:
@@ -141,6 +163,7 @@ func put(at: Transform3D) -> void:
 	to = {}
 	if body != null:
 		body.reset()
+		running.off()
 	_stand(0.0)
 
 
@@ -162,6 +185,8 @@ func go(points: Array, face: Variant, fast := false) -> bool:
 	boss = null
 	to = {"at": points[-1], "yaw": face}
 	runs = fast
+	if fast:
+		_his_run()
 	way = pts
 	total = CrewPaths.length(way)
 	gone = 0.0
@@ -224,6 +249,8 @@ func _heading() -> float:
 
 func tick(delta: float) -> void:
 	if free or rig == null or not is_instance_valid(rig):
+		if free and running != null and is_instance_valid(running):
+			running.on = false
 		return
 	if talk > 0.0:
 		talk -= delta
@@ -239,10 +266,13 @@ func tick(delta: float) -> void:
 		body.still = false
 		body.upright = doing == TURN or (doing == STAND and pose == "")
 		body.loose = clip in CrewWalk.HANGING
-		body.bow = LEANS + clampf((speed - was) / maxf(delta, 0.001), -4.0, 4.0) if on_run and doing == GO else 0.0
+		running.on = on_run and doing == GO
+		running.push = clampf((speed - was) / maxf(delta, 0.001), -6.0, 6.0) if running.on else 0.0
+		running.bend = spin * speed if running.on else 0.0
+		running.speed = speed
 		body.gaze = looks
 		if man.flow != null:
-			man.flow.minds = doing == STAND and looks != Vector3.INF
+			man.flow.minds = doing == STAND and looks != Vector3.INF and not man.is_gesturing()
 	match doing:
 		STAND:
 			_standing(delta)
@@ -306,7 +336,7 @@ func _going(delta: float) -> void:
 		wait -= delta
 		return
 	var fast := runs
-	var want := pace if pace > 0.0 else (RUN_PACE if runs else float(life.pace))
+	var want := pace if pace > 0.0 else (RUN_PACE * float(run.get("pace", 1.0)) * _together() if runs else float(life.pace))
 	var push := PUSH_RUN if runs else PUSH
 	var brake := BRAKE_RUN if on_run else BRAKE
 	var end := total
@@ -337,6 +367,8 @@ func _going(delta: float) -> void:
 		want *= 1.0 - (0.28 if on_run else 0.35) * clampf(absf(dir.angle_to(bend)) / 1.4, 0.0, 1.0)
 	want = stage.room_ahead(self, dir, want)
 	was = speed
+	if on_run and want > speed:
+		push = lerpf(OFF, LEVELS, speed / want)
 	speed = move_toward(speed, want, (push if want > speed else maxf(brake, push)) * delta)
 	var aside := side if boss == null else lane
 	# (in a doorway everybody is in the middle, and at the end he's on his mark)
@@ -355,23 +387,48 @@ func _going(delta: float) -> void:
 	_floor(delta)
 	# Which of the two he's in: he falls into a run, and out of it again.
 	var run_now := fast and speed > (FROM_RUN * 0.72 if on_run else 1.1) or (on_run and speed > FROM_RUN)
+	if runs and boss == null:
+		# (sent at a run he's in it from the first step, and until he's all but there)
+		run_now = total - gone > 1.4 or on_run and speed > 0.85
 	var c := _run_clip() if run_now else _gait()
 	if c != clip:
 		var from := _phase(c)
 		on_run = run_now
 		_play(c, 0.3 if run_now else 0.36, from)
+		beat = from
 	on_run = run_now
 	var g := _gait_of()
-	var k := maxf(on_it, 1.2 if on_run else 0.12) / float(g[0])
+	var k := maxf(on_it, 0.3 if on_run else 0.12) / float(g[0])
 	var stride := clampf(sqrt(k), 0.35, 1.12)
+	var rate := clampf(k / stride, 0.5, 1.6)
+	if on_run:
+		# Faster is longer steps more than it is quicker ones, and getting
+		# going or stopping is short ones. Together they always come to his
+		# speed: his boots don't slide.
+		_drift_off(delta)
+		rate = clampf(float(run.get("step", 1.0)) * pow(k, 0.4), 0.8, 1.5)
+		beats = rate / float(g[1])
+		rate *= 1.0 + drift
+		stride = k / rate
+		var most := maxf(LONGEST, FARTHEST / (float(g[0]) * float(g[1])))
+		if stride > most:
+			stride = most
+			rate = k / most
 	if body != null:
 		body.stride = stride
 	if man != null:
-		man.clip_speed(clampf(k / stride, 0.5, 1.6))
-	steps += pos().distance_to(stood_at)
-	if steps >= float(g[0]) * float(g[1]) * 0.5 * stride:
+		man.clip_speed(rate)
+	if on_run and man != null:
+		var u := man.clip_phase()
+		if _lands(u, float(g[2])) or _lands(u, float(g[4])):
+			_footfall()
+		beat = u
 		steps = 0.0
-		_footfall()
+	else:
+		steps += pos().distance_to(stood_at)
+		if steps >= float(g[0]) * float(g[1]) * 0.5 * stride:
+			steps = 0.0
+			_footfall()
 	if boss != null:
 		return
 	var early := 0.03
@@ -390,6 +447,76 @@ func _going(delta: float) -> void:
 			man.clip_speed(1.0)
 		speed = 0.0
 		_stand(0.55)
+
+
+## Has a boot come down since the last frame: the one that lands so far
+## through his run?
+func _lands(u: float, mark: float) -> bool:
+	return fposmod(u - mark, 1.0) < fposmod(beat - mark, 1.0) and fposmod(u - beat, 1.0) < 0.5
+
+
+## Two men side by side in step look like one man twice: they drift apart, or
+## past each other if one's steps are quicker anyway.
+func _drift_off(delta: float) -> void:
+	var by := 0.0
+	var mine := man.clip_phase() if man != null else 0.0
+	for o: LiveMan in stage.men.values():
+		if o == self or not o.on_run or o.doing != GO or o.man == null or not o.rig.visible or o.pos().distance_to(pos()) > 6.0:
+			continue
+		var d := wrapf(mine - o.man.clip_phase(), -0.5, 0.5)
+		if absf(d) > IN_STEP:
+			continue
+		var goes := beats - o.beats
+		if absf(goes) < 0.04:
+			goes = d if absf(d) > 0.004 else float(get_instance_id() - o.get_instance_id())
+		by += signf(goes) * (1.0 - 0.5 * absf(d) / IN_STEP)
+	drift = lerpf(drift, clampf(by, -1.0, 1.0) * DRIFTS, 1.0 - exp(-6.0 * delta))
+
+
+## How far off in their steps (0 to 0.5 of a round) the men who run beside him
+## would be, were he there in his.
+func _in_step(at: float) -> float:
+	var least := 0.5
+	for o: LiveMan in stage.men.values():
+		if o != self and o.on_run and o.doing == GO and o.man != null and o.rig.visible and o.pos().distance_to(pos()) < 6.0:
+			least = minf(least, absf(wrapf(at - o.man.clip_phase(), -0.5, 0.5)))
+	return least
+
+
+## Each runs at his own pace, but they get there as a squad: whoever is behind
+## catches up, and a man far out in front takes it a little easier.
+func _together() -> float:
+	if boss != null or not to.has("at"):
+		return 1.0
+	var mine := total - gone
+	var next := INF
+	var last := 0.0
+	for o: LiveMan in stage.men.values():
+		if o == self or not o.runs or o.doing != GO or o.boss != null or not o.to.has("at") or not o.rig.visible or (o.to.at as Vector3).distance_to(to.at) > TOGETHER:
+			continue
+		var his := o.total - o.gone
+		if his < mine:
+			next = minf(next, mine - his)
+		else:
+			last = maxf(last, his - mine)
+	if next < INF:
+		return 1.0 + clampf((next - 1.7) * 0.07, 0.0, 0.14)
+	return 1.0 - clampf((last - 4.0) * 0.03, 0.0, 0.08)
+
+
+## The way he runs: his own if he's one of the crew, else one that nobody else
+## here has.
+func _his_run() -> void:
+	if not run.is_empty():
+		return
+	var who := stage.cast_of(id) if stage.trooper_of(id).is_empty() else id
+	var taken := []
+	for o: LiveMan in stage.men.values():
+		if o != self:
+			taken.append(String((o.run if not o.run.is_empty() else CrewLife.RUNNERS.get(stage.cast_of(o.id), {})).get("run", "")))
+	run = CrewLife.runner(who if CrewLife.RUNNERS.has(who) else id, taken)
+	if running != null and is_instance_valid(running):
+		running.way = run
 
 
 ## His way with the corners cut round, wider at a run.
@@ -478,7 +605,10 @@ func hears(at: Vector3, late: float) -> void:
 
 
 func _mind(delta: float) -> void:
-	if look is LiveMan:
+	var set_: Variant = comms.look_at() if comms != null else null
+	if set_ is Vector3:
+		looks = set_
+	elif look is LiveMan:
 		looks = (look as LiveMan).eyes()
 	elif look is Vector3:
 		looks = look
@@ -499,7 +629,9 @@ func armed() -> bool:
 
 
 func _run_clip() -> String:
-	return RUN_GUN if armed() else RUN
+	if run.is_empty():
+		_his_run()       # (he follows somebody who runs)
+	return "run/" + String(run.run) + ("_gun" if armed() else "")
 
 
 func _gait() -> String:
@@ -510,13 +642,21 @@ func _gait() -> String:
 
 func _gait_of() -> Array:
 	if on_run:
-		return RUNS[_run_clip()]
-	return RUNS[WALK_GUN] if armed() else CrewLife.GAITS[String(life.gait)]
+		return CrewLife.RUNS[String(run.run)]
+	return ARMED if armed() else CrewLife.GAITS[String(life.gait)]
+
+
+## The clip of a run: which one.
+static func _run_of(c: String) -> String:
+	return c.trim_prefix("run/").trim_suffix("_gun") if c.begins_with("run/") else ""
 
 
 func _marks(c: String) -> Array:
-	if RUNS.has(c):
-		return RUNS[c]
+	if c == WALK_GUN:
+		return ARMED
+	if c.begins_with("run/"):
+		var r: Array = CrewLife.RUNS[_run_of(c)]
+		return [r[0], r[1], r[2], r[3], r[5]]
 	return CrewLife.GAITS.get(c.trim_prefix("walk/"), [1.2, 1.1]) + [0.0, 0.6, 0.1]
 
 
@@ -525,9 +665,17 @@ func _marks(c: String) -> Array:
 func _phase(c: String) -> float:
 	if man == null:
 		return -1.0
-	if RUNS.has(clip) or clip.begins_with("walk/") and CrewLife.GAITS.has(clip.trim_prefix("walk/")):
+	if clip == WALK_GUN or clip.begins_with("run/") or clip.begins_with("walk/") and CrewLife.GAITS.has(clip.trim_prefix("walk/")):
 		return fposmod(man.clip_phase() - float(_marks(clip)[2]) + float(_marks(c)[2]), 1.0)
-	return float(_marks(c)[3 if body != null and body.left_first() else 4])
+	var left := body != null and body.left_first()
+	var off := float(_marks(c)[3 if left else 4])
+	if not c.begins_with("run/"):
+		return off
+	# (men who set off together don't all set off on the same leg)
+	var other := float(_marks(c)[4 if left else 3])
+	if _in_step(off) < IN_STEP and _in_step(other) > _in_step(off) + 0.1:
+		off = other
+	return fposmod(off + randf_range(-0.05, 0.05), 1.0)
 
 
 ## One of his ways of standing, not the one his neighbour has.
@@ -540,6 +688,12 @@ func _stand(blend: float) -> void:
 			_play(pose, maxf(blend, 0.0))
 		return
 	var near := stage.clips_near(self)
+	if armed():
+		_play(AT_ARMS[1] if near.has(AT_ARMS[0]) else AT_ARMS[0], blend)
+		return
+	if comms != null and comms.talks:
+		_play(LOOSE.pick_random(), blend)
+		return
 	var ways: Array = (life.get("stands", CALM) as Array).filter(func(c): return c in CALM and not near.has(c) and c != clip)
 	if ways.is_empty():
 		ways = CALM.filter(func(c): return not near.has(c))
@@ -553,7 +707,7 @@ func _play(c: String, blend: float, at := -1.0) -> void:
 	if not man.has_clip(c):
 		push_warning("Live scene: no such clip: " + c)
 		return
-	if not (c.begins_with("walk/") and CrewLife.GAITS.has(c.trim_prefix("walk/")) or RUNS.has(c)):
+	if not (c.begins_with("walk/") and CrewLife.GAITS.has(c.trim_prefix("walk/")) or c == WALK_GUN or c.begins_with("run/")):
 		man.clip_speed(randf_range(0.94, 1.05))
 	man.play_anim(c, blend, at)
 
@@ -574,31 +728,94 @@ func carry(what: String, lift := false) -> void:
 	if thing != null:
 		thing.queue_free()
 		thing = null
+	var full := held in LiveThings.BOTH and what in LiveThings.BOTH    # (his hands stay where they are)
 	held = what
-	_hand = Vector3.INF
+	if not full:
+		_hand = Vector3.INF
 	if man == null or body == null:
 		return
-	body.after = Callable()
+	if not full:
+		_arms.free_up()
 	thing = LiveThings.make(what)
 	if thing == null:
 		held = ""
 		return
 	thing.top_level = true
 	rig.add_child(thing)
+	thing.visible = not lift       # (he takes it from up there)
 	LiveStage.show_up(thing)
 	thing.global_position = man.palm_point("r")
-	body.after = _hands
+
+
+## What his hands do, once everything else has posed him.
+func _posed(delta: float) -> void:
+	if running != null and running.busy() and armed():
+		man.gun_held()       # (his run has moved his arms since: the rifle goes where they are now)
+	if held in LiveThings.BOTH:
+		_in_arms(delta)
+	else:
+		if thing != null:
+			_hands(delta)
+		_arms.apply(man, delta)      # (they sink back from what they had hold of)
+	if comms != null and comms.busy():
+		comms.apply(delta)
+
+
+## [comms id on|off|tap], and whoever talks over the radio.
+func on_comms(what: String) -> void:
+	if man == null or body == null:
+		return
+	if comms == null:
+		comms = LiveComms.new(self)
+	match what:
+		"tap", "cut":
+			comms.tap()
+		_:
+			comms.talk(what != "off")
+			# (nobody stands with folded arms and one hand at his ear)
+			if what != "off" and doing == STAND and pose == "" and not armed() and not clip in LOOSE:
+				_stand(0.6)
+
+
+## Something that takes both arms: against his chest, going up and down with
+## it, a hand under each side.
+func _in_arms(delta: float) -> void:
+	if thing == null or not is_instance_valid(thing):
+		return
+	var me := rig.global_transform
+	var b := me.basis.orthonormalized()
+	var chest := me.affine_inverse() * man.bone_pos("chest")
+	# (on the run he holds it up against him: on arms that hang nearly straight
+	# his elbows jerk with every step)
+	_hugs = lerpf(_hugs, smoothstep(1.6, 3.0, speed), 1.0 - exp(-4.0 * clampf(delta, 0.0, 0.05)))
+	var to := Vector3(chest.x * 0.7, clampf(chest.y - lerpf(0.30, 0.17, _hugs), 0.55, 1.2), chest.z + lerpf(0.31, 0.28, _hugs))
+	if _hand == Vector3.INF:
+		_hand = to
+		_sway = Vector3.ZERO
+	var dt := clampf(delta, 0.001, 0.05)
+	_hand = _hand.lerp(to, 1.0 - exp(-14.0 * dt))
+	# (it tips a little with every step, and he hugs it closer when he runs)
+	var tip := (to.y - _hand.y) * 2.2
+	var at := Transform3D(Basis(Vector3.RIGHT, -0.1 + tip) * Basis(Vector3.BACK, clampf((chest.x - _hand.x) * 1.5, -0.12, 0.12)), _hand)
+	thing.global_transform = me * at
+	var grip: Vector2 = LiveThings.GRIP[held]
+	for s in [1.0, -1.0]:
+		var hold := at * Vector3(s * grip.x, grip.y, 0.03)
+		_arms.on("l" if s > 0.0 else "r", "both", [hold, at.basis * Vector3(-0.12 * s, -0.12, 0.95), at.basis * Vector3(-s, 0.12, 0), 0.35], 0.4)
+	_arms.apply(man, delta, {"both": Vector3(0.8, -0.75, -0.35)})
 
 
 func _hands(delta: float) -> void:
 	if thing == null or not is_instance_valid(thing):
 		return
 	_up = move_toward(_up, 1.0 if up else 0.0, delta / 0.75)
+	if _up >= 1.0:
+		thing.visible = true
 	var w := smoothstep(0.0, 1.0, _up)
 	if w > 0.0:
 		# (up beside his face, at the height of a slot of glass)
 		var b := rig.global_basis.orthonormalized()
-		var to: Vector3 = rig.global_position + b * Vector3(-0.1, 1.83, 0.36)
+		var to: Vector3 = rig.global_position + b * (Vector3(-0.36, 1.8, 0.34) if held != "boots" else Vector3(-0.16, 2.0, 0.26))
 		man.reach_hand("r", to, Vector3.UP, b * Vector3(-1.0, -0.6, 0.0), 1.0, w)
 	man.close_hand("r", 1.0)
 	var at := man.palm_point("r")
@@ -638,6 +855,7 @@ func _footfall() -> void:
 		rig.add_child(foot)
 	if foot.stream == null:
 		return
-	foot.volume_db = 3.0 if on_run else 0.0
-	foot.pitch_scale = randf_range(0.93, 1.05) * (1.06 if on_run else 1.0)
+	var heavy := float(run.get("heavy", 0.0)) if on_run else 0.0
+	foot.volume_db = (3.0 if on_run else 0.0) + 2.5 * heavy
+	foot.pitch_scale = randf_range(0.93, 1.05) * (1.06 - 0.12 * heavy if on_run else 1.0)
 	foot.play()

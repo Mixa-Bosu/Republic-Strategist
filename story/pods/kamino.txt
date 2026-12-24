@@ -1,42 +1,72 @@
 # The long-range array is up (v0.164, pods.gd): Chime calls Kamino, and two men
 # are standing there already. Orders after that are on his Kamino page.
-[bg mixoo_command cut]
+[place ship command]
 [music crew]
-[fade in 0.6]
-[show chime neutral right]
+[do globe on]
+[put chime post_chime]
+[put minks table_3]
+[put vale post_vale]
+[put hunker desk]
+[put you lift]
+[walk you table_1]
+[cam war]
+[wait 1.2]
+[cam table]
+[face chime you]
+[clip chime gest/happy_hand2]
 Chime: She's up, sir! There's a new page on my screen. Listen!
+[pose chime off]
+[face chime table_1]
 [sfx radio_static -8]
+[do map kamino]
+[cam table_low]
 Rain on a grey sea, and a very calm voice.
 Kamino (radio): 77th Expeditionary Fleet. You are listed as destroyed.
-[bump chime]
+[clip chime gest/shake]
 Chime: We're not, ma'am!
 [wait 0.7]
 Kamino (radio): ...I have corrected the list. How many units do you require?
-[show minks neutral left]
+[cam table]
+[after 0.2 walk minks table_4]
 Minks: Men.
 Kamino (radio): I beg your pardon?
+[clip minks gest/annoyed_shake]
 Minks: How many MEN.
 Kamino (radio): As you prefer, Commander.
+[look minks you]
 ? How many?
 - "How does this work?" -> how
 - "Two, to start with." -> two
 
 [label how]
+[cam table_low]
+[face chime you]
+[look you chime]
 Chime: Fifteen supplies a man, sir. An hour later he's got his kit on and he's waiting. Then somebody has to go and get him. Any ship will do. They don't deliver.
 [jump door]
 
 [label two]
-[hide chime]
-[show vale neutral right]
+[walk vale table_8]
+[cam war_low]
+[wait 1.4]
+[look you vale]
 Vale: Two. I shall find them a shelf.
 [jump door]
 
 [label door]
+[cam table_far]
+[look you off]
 Kamino (radio): There are two here already, from the Bastion's last order. They were told to stand by the door until a ship came.
+[look minks chime]
 [wait 0.6]
+[cam table]
 Minks: ...How long have they been standing there?
 Kamino (radio): Nobody has told them to sit down.
-[zoom 1.08 5 left]
+[wait 0.4]
+[cam table_low]
+[look minks off]
+[clip minks gest/hard_nod]
 Minks: We're on our way.
 [sfx radio_static -10]
+[wait 0.6]
 [end]

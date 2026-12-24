@@ -3,29 +3,47 @@
 # went to the 496th are in trouble on the ground. Helping them opens links
 # with the 496th." The world was ours to pick: Mygeeto (the 496th are a
 # special environment battalion: ice and cold).
-[bg mixoo_command cut]
+[place ship command]
 [music crew]
-[show soi neutral left]
+[put soi bank]
+[put minks table_3]
+[put chime post_chime]
+[put hunker desk]
+[put you table_1]
+[cam war_low]
+[walk you -4.4,1.35,255]
+[after 0.6 face soi you]
+[wait 1.0]
+[cam bank]
+[wait_for you]
 Soi: It came in on the old 212th band, sir. They still use it when nobody's meant to be listening.
+[face soi bank]
 [sfx radio_static -6]
+[cam bank_2]
 Piton: ...anyone on this band. Anyone. This is Corporal Piton, 496th Special Environment Battalion, on Mygeeto. We're on the ridge above the crystal works. Droids all round us.
+[cam bank]
+[look you soi]
 Piton: Our lift never came. The fleet's busy up top with the city shields and nobody's coming down for six men on a hill. Three of us still on our feet.
 Piton: If any of the old 212th hear this... we could use a hand. Piton out.
 [sfx radio_static -10]
+[face soi you]
 Soi: Piton was my squad leader before they split us up. Drift's with him. And Ash, our medic. Half the lads I came up with.
-[show chime neutral right]
+[after 0.2 walk chime -4.9,-0.75,300]
+[after 0.9 walk minks -4.2,2.6,235]
+[wait 1.6]
 Chime: I've checked, sir. The 496th's fleet is tied up over the city. Nobody's tasked to that ridge, and nobody will be for days.
 Chime: But a gunship could get down past their pickets. Their ships are watching the shields, not the hills.
-[hide chime]
-[show minks neutral right]
 Minks: Mygeeto is deep in their space, General. It's a long trip, and a ship there will be on its own.
+[look soi minks]
 Soi: I know, Commander. I'd still ask.
+[face soi you]
 ? What do you tell him?
 - "We're going to get them, Soi." -> go
 - "Tell Piton to hold on." -> hold
 
 [label go]
 [set soi_order go]
+[clip soi gest/long_nod]
 Soi: Thank you, sir. Thank you.
 [jump plan]
 
@@ -35,6 +53,17 @@ Soi: I will, sir. He's good at holding on. It's the only thing the 212th ever ta
 [jump plan]
 
 [label plan]
+[do map mygeeto]
+[walk minks table_7]
+[after 0.3 walk you table_8]
+[after 0.8 walk soi table_5]
+[after 0.6 walk chime post_chime]
+[cam war_low]
+[wait_for minks]
+[look you minks]
 Minks: Send a ship with a detachment aboard to Mygeeto, General. When she gets there, don't siege the world. Choose RELIEVE: she drops our men beside the 496th's.
+[cam table_far]
+[look you soi]
 Soi: Piton's got the high ground, sir. Get us down to him and we'll do the rest together.
+[wait 0.4]
 [end]

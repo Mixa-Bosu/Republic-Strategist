@@ -400,7 +400,7 @@ const SECTIONS := [
 	{"id": "moves", "icon": "person", "name": "Animations", "sub": "Fitted to our clones and droids", "people": [
 		{"who": "Mixamo (Adobe)", "url": "https://www.mixamo.com", "works": [["Standing, rifles, gestures, wounds, melee"]]},
 		{"who": "Mesh2Motion", "url": "https://mesh2motion.org", "works": [["Reloads, hits, crawling, ship life", "Mesh2Motion", "https://github.com/Mesh2Motion/mesh2motion-app", CC0]]},
-		{"who": "Carnegie Mellon University", "url": "http://mocap.cs.cmu.edu", "works": [["Real people's movements", "Graphics Lab Motion Capture Database", "http://mocap.cs.cmu.edu"], ["File conversion", "Bruce Hahne"]],
+		{"who": "Carnegie Mellon University", "url": "http://mocap.cs.cmu.edu", "works": [["Real people's movements", "Graphics Lab Motion Capture Database", "http://mocap.cs.cmu.edu"], ["File conversion", "Bruce Hahne"], ["The runs, cleaned up", "Ecstasy Motion (Chris Calef, public domain)", "https://archive.org/details/cmu-ecstasy-motion-bvh-poser-friendly-2012"]],
 			"note": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."},
 	]},
 

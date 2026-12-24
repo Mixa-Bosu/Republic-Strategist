@@ -8,6 +8,10 @@ extends SceneTree
 ##   cmu  the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, free
 ##        for any use; the BVH conversion is Bruce Hahne's). Real people at
 ##        120 fps, no fingers. The first frame of each file is a T-pose.
+##   poser  the same recordings as Chris Calef cleaned them for Poser in 2012
+##        (archive.org/details/cmu-ecstasy-motion-bvh-poser-friendly-2012,
+##        public domain): 30 fps, two bones in the back, no toes. All 2,500 of
+##        them, so the runs come from here.
 ##
 ## How: every frame, each clone bone takes the world turn its source bone made
 ## away from the source's reference pose, applied to the clone's T-pose with
@@ -16,8 +20,8 @@ extends SceneTree
 ## the lowest part of the body.
 ##
 ## The sources stay out of git (anim_src/ is ignored): copies are in the
-## project files, strategist/anims/free/. Put them in anim_src/free/m2m and
-## anim_src/free/cmu, and Casper's loco/idle.fbx in anim_src/loco, then:
+## project files, strategist/anims/free/. Put them in anim_src/free/m2m,
+## anim_src/free/cmu and anim_src/free/poser, and Casper's loco/idle.fbx in anim_src/loco, then:
 ##   godot --headless --path . -s res://tools/bake_free.gd [-- lib ...]
 
 const SRC := "res://anim_src/free/"
@@ -25,6 +29,7 @@ const TPOSE := "res://anim_src/loco/idle.fbx"   # ValveBiped, its rest is the T-
 const FPS := 30.0
 const SETTLE := 10                               # frames, see "over"
 const VB := "ValveBiped.Bip01_"
+const APART := 0.05                              # metres, see _apart
 
 ## clip -> what it is made of. The first entry is the source file, or several
 ## that follow on ("m2m/a:0.5+b+c", the first half second of a, then b and c).
@@ -57,6 +62,12 @@ const VB := "ValveBiped.Bip01_"
 ##              up (metres) since the first frame). Whoever plays it moves him by that
 ##              (CineSteps.root_at), so his boots stay where they tread, and
 ##              he ends where the recording ends: a step up, a turn about
+##   lands      a run: the round is turned so that his left boot lands at its
+##              start. Where in it each boot lands and leaves the deck is
+##              printed and kept in the clip's meta "feet" (left down, left
+##              up, right down, right up; 0 to 1)
+##   carry      like `top`, for a run: the rifle carried as in that clip, one
+##              round of it to one of his and their left boots down together
 ##   made       what the recording's man did not do, worked on top of him: the
 ##              function of tools/bake_moves.gd that is given his poses and
 ##              his root (a man who heaves himself up into a gunship, who
@@ -184,6 +195,53 @@ const LIBS := {
 		"salute": ["own/salute_at_ease"], "salute_hips": ["own/salute_hips"], "salute_idle": ["own/salute_idle"],
 		"comms": ["own/comms_at_ease"], "guard": ["own/guard", {"loop": true}], "shoulder": ["own/shoulder", {"loop": true}],
 	},
+	# Ways of running, each off another person (Casper, Dec 24: "make sure
+	# they're not all running the same"). RUNS in scripts/crew/crew_life.gd says
+	# who has which.
+	"run": {
+		"neat": ["poser/35_20", {"from": 0.43, "to": 1.17, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"neat_gun": ["poser/35_20", {"from": 0.43, "to": 1.17, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "loco/run_forward", "sway": 0.5}],
+		"steady": ["poser/09_04", {"from": 0.23, "to": 0.95, "ease": 0.20, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"steady_gun": ["poser/09_04", {"from": 0.23, "to": 0.95, "ease": 0.20, "loop": true, "go": true, "lands": true, "carry": "shuttle/walk_rifle"}],
+		"long": ["poser/104_04", {"from": 0.20, "to": 1.00, "ease": 0.17, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"long_gun": ["poser/104_04", {"from": 0.20, "to": 1.00, "ease": 0.17, "loop": true, "go": true, "lands": true, "carry": "loco/sprint_forward", "sway": 0.5}],
+		"easy": ["poser/104_06", {"from": 1.72, "to": 2.55, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"easy_gun": ["poser/104_06", {"from": 1.72, "to": 2.55, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "shuttle/walk_rifle"}],
+		"spring": ["poser/104_09", {"from": 0.13, "to": 0.96, "ease": 0.10, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"spring_gun": ["poser/104_09", {"from": 0.13, "to": 0.96, "ease": 0.10, "loop": true, "go": true, "lands": true, "carry": "loco/sprint_forward", "sway": 0.6}],
+		"light": ["poser/02_03", {"from": 0.43, "to": 1.22, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"light_gun": ["poser/02_03", {"from": 0.43, "to": 1.22, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "loco/idle", "sway": 0.7}],
+		"lumber": ["poser/104_29", {"from": 1.13, "to": 1.99, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"lumber_gun": ["poser/104_29", {"from": 1.13, "to": 1.99, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "shuttle/walk_rifle"}],
+		"low": ["poser/16_56", {"from": 0.66, "to": 1.28, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"low_gun": ["poser/16_56", {"from": 0.66, "to": 1.28, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "loco/run_forward", "sway": 0.5}],
+		"dash": ["poser/127_04", {"from": 2.99, "to": 3.63, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"dash_gun": ["poser/127_04", {"from": 2.99, "to": 3.63, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "loco/sprint_forward", "sway": 0.8}],
+		"pump": ["poser/104_53", {"from": 1.73, "to": 2.37, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"pump_gun": ["poser/104_53", {"from": 1.73, "to": 2.37, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "loco/sprint_forward", "sway": 0.6}],
+		"tight": ["poser/16_36", {"from": 0.30, "to": 1.06, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"tight_gun": ["poser/16_36", {"from": 0.30, "to": 1.06, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "shuttle/walk_rifle"}],
+		"wary": ["poser/16_35", {"from": 0.17, "to": 0.96, "ease": 0.14, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"wary_gun": ["poser/16_35", {"from": 0.17, "to": 0.96, "ease": 0.14, "loop": true, "go": true, "lands": true, "carry": "loco/run_forward", "sway": 0.4}],
+		"loose": ["poser/103_07", {"from": 0.82, "to": 1.38, "ease": 0.25, "loop": true, "go": true, "lands": true}],
+		"loose_gun": ["poser/103_07", {"from": 0.82, "to": 1.38, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "loco/sprint_forward", "sway": 0.5}],
+		"roll": ["poser/108_04", {"from": 0.59, "to": 1.28, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"roll_gun": ["poser/108_04", {"from": 0.59, "to": 1.28, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "loco/sprint_forward", "sway": 0.6}],
+		"jog": ["poser/108_12", {"from": 0.16, "to": 0.89, "ease": 0.13, "loop": true, "go": true, "lands": true}],
+		"jog_gun": ["poser/108_12", {"from": 0.16, "to": 0.89, "ease": 0.13, "loop": true, "go": true, "lands": true, "carry": "loco/idle", "sway": 0.7}],
+		"across": ["poser/38_03", {"from": 0.66, "to": 1.40, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"across_gun": ["poser/38_03", {"from": 0.66, "to": 1.40, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "shuttle/walk_rifle"}],
+		"hurry": ["poser/142_14", {"from": 5.27, "to": 5.90, "ease": 0.25, "loop": true, "go": true, "lands": true}],
+		"hurry_gun": ["poser/142_14", {"from": 5.27, "to": 5.90, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "loco/idle", "sway": 0.7}],
+		"stiff": ["poser/143_32", {"from": 4.72, "to": 5.28, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"stiff_gun": ["poser/143_32", {"from": 4.72, "to": 5.28, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "loco/idle", "sway": 0.6}],
+		"eager": ["poser/49_04", {"from": 0.27, "to": 0.93, "ease": 0.24, "loop": true, "go": true, "lands": true}],
+		"eager_gun": ["poser/49_04", {"from": 0.27, "to": 0.93, "ease": 0.24, "loop": true, "go": true, "lands": true, "carry": "loco/run_forward", "sway": 0.6}],
+		"drive": ["poser/128_02", {"from": 0.60, "to": 1.20, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
+		"drive_gun": ["poser/128_02", {"from": 0.60, "to": 1.20, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "loco/sprint_forward", "sway": 0.6}],
+		"brake": ["poser/104_56", {"from": 0.63, "to": 1.22, "ease": 0.25, "loop": true, "go": true, "lands": true}],
+		"brake_gun": ["poser/104_56", {"from": 0.63, "to": 1.22, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "loco/idle", "sway": 0.8}],
+	},
 	# Ways of walking, off real people.
 	"stride": {
 		"easy": ["cmu/104_19", {"from": 2.97, "to": 4.17, "loop": true, "go": true}],
@@ -198,6 +256,17 @@ const LIBS := {
 	},
 }
 
+const POSER := {
+	"hip": ["Pelvis"], "abdomen_half": ["Spine"], "abdomen": ["Spine1"], "chest_half": ["Spine2"], "chest": ["Spine4"], "neck": ["Neck1"], "head": ["Head1"],
+	"lCollar": ["L_Clavicle"], "lShldr": ["L_UpperArm"], "lForeArm": ["L_Forearm"], "lHand": ["L_Hand"],
+	"rCollar": ["R_Clavicle"], "rShldr": ["R_UpperArm"], "rForeArm": ["R_Forearm"], "rHand": ["R_Hand"],
+	"lThigh": ["L_Thigh"], "lShin": ["L_Calf"], "lFoot": ["L_Foot"], "lToe": ["L_Toe0"],
+	"rThigh": ["R_Thigh"], "rShin": ["R_Calf"], "rFoot": ["R_Foot"], "rToe": ["R_Toe0"],
+}
+## What a Poser skeleton hasn't got: name, the bone it's part of the way to,
+## the one it goes on from, how far. (Its back bends in two places, the
+## clone's in four; its toes are laid flat in `_toes`.)
+const BETWEEN := [["abdomen_half", "abdomen", "hip", 0.5], ["chest_half", "chest", "abdomen", 0.5], ["lToe", "lFoot", "lFoot", 0.0], ["rToe", "rFoot", "rFoot", 0.0]]
 const M2M := {
 	"pelvis": ["Pelvis"], "spine_01": ["Spine"], "spine_02": ["Spine1"], "spine_03": ["Spine2", "Spine4"], "neck_01": ["Neck1"], "head": ["Head1"],
 	"clavicle_l": ["L_Clavicle"], "upperarm_l": ["L_UpperArm"], "lowerarm_l": ["L_Forearm"], "hand_l": ["L_Hand"],
@@ -257,7 +326,7 @@ func _init() -> void:
 		_parent.append(_sk.get_bone_parent(i))
 		_rest_w.append((_x.basis.orthonormalized() * _sk.get_bone_global_rest(i).basis.orthonormalized()).get_rotation_quaternion())
 	_front = -_frame(_at(VB + "Pelvis"), _at(VB + "Head1"), _at(VB + "L_UpperArm"), _at(VB + "R_UpperArm")).z
-	_fingers = {"relax": _finger_pose("gest/idle_neutral"), "fist": _finger_pose("hurt/walk")}
+	_fingers = {"relax": _finger_pose("gest/idle_neutral"), "fist": _finger_pose("hurt/walk"), "hold": _finger_pose("shuttle/walk_rifle")}
 	var open := _flat("L_")
 	open.merge(_flat("R_"))
 	_fingers["flat"] = open
@@ -288,7 +357,7 @@ static func _arc(a: Vector3, b: Vector3) -> Quaternion:
 # --- The sources ------------------------------------------------------------
 
 func _open(file: String) -> Src:
-	if file.begins_with("cmu/"):
+	if file.begins_with("cmu/") or file.begins_with("poser/"):
 		return _open_bvh(SRC + file + ".bvh")
 	var all: Src = null
 	for part in file.trim_prefix("m2m/").split("+"):
@@ -425,7 +494,8 @@ func _open_bvh(path: String) -> Src:
 		push_error("missing " + path)
 		return null
 	var s := Src.new()
-	s.map = CMU
+	var poser := path.contains("/poser/")
+	s.map = POSER if poser else CMU
 	var off := PackedVector3Array()
 	var order: Array[PackedStringArray] = []
 	var stack := []
@@ -457,8 +527,8 @@ func _open_bvh(path: String) -> Src:
 	var step := float(body[2].get_slice(":", 1))
 	var frames := body.size() - 3
 	s.length = (frames - 2) * step          # the first one is the T-pose
-	var pose := func(line: String) -> Array:
-		var v := line.split_floats(" ", false)
+	var pose := func(line: Variant) -> Array:
+		var v: PackedFloat64Array = line if line is PackedFloat64Array else (line as String).split_floats(" ", false)
 		var q: Array[Quaternion] = []
 		var p := PackedVector3Array()
 		var c := 0
@@ -480,11 +550,84 @@ func _open_bvh(path: String) -> Src:
 	var ref: Array = pose.call(body[3].strip_edges())
 	s.ref_rot = ref[0]
 	s.ref_pos = ref[1]
+	if poser:
+		_open_poser(s, pose, order, body, step, frames)
+		return s
 	for fr in int(s.length * FPS) + 1:
 		var now: Array = pose.call(body[4 + mini(int(round(fr / FPS / step)), frames - 2)].strip_edges())
 		s.rot.append(now[0])
 		s.hips.append(now[1][0])
 	return s
+
+
+## The frames of one of those: 30 a second, though not quite (0.0331 s), so
+## what falls between two of them is worked out; and the bones it hasn't got.
+func _open_poser(s: Src, pose: Callable, order: Array[PackedStringArray], body: PackedStringArray, step: float, frames: int) -> void:
+	var rows := []
+	for f in range(1, frames):
+		rows.append(body[3 + f].strip_edges().split_floats(" ", false))
+	_mend_feet(s, order, rows)
+	var all := []
+	for f in rows.size():
+		var now: Array = pose.call(rows[f])
+		var q: Array[Quaternion] = now[0]
+		for e in BETWEEN:
+			q.append(q[s.find(e[2])].slerp(q[s.find(e[1])], e[3]))
+		all.append([q, now[1][0]])
+	for e in BETWEEN:
+		var i := s.find(e[1])
+		s.names.append(e[0])
+		s.parent.append(i)
+		s.ref_rot.append(s.ref_rot[i])
+		s.ref_pos.append(s.ref_pos[i])
+	for fr in int(s.length * FPS) + 1:
+		var u := fr / FPS / step
+		var a: Array = all[mini(int(u), all.size() - 1)]
+		var b: Array = all[mini(int(u) + 1, all.size() - 1)]
+		var q: Array[Quaternion] = []
+		for i in (a[0] as Array).size():
+			q.append((a[0][i] as Quaternion).slerp(b[0][i], u - floorf(u)))
+		s.rot.append(q)
+		s.hips.append((a[1] as Vector3).lerp(b[1], u - floorf(u)))
+
+
+## Where a heel kicks up past a right angle, that conversion has the shin turn
+## over: the knee reads half a turn less what it is, and the foot half a turn
+## round. The knee is put right again; what the shin and the foot do besides
+## goes from the frame before to the frame after.
+func _mend_feet(s: Src, order: Array[PackedStringArray], rows: Array) -> void:
+	var at := {}
+	var c := 0
+	for i in order.size():
+		at[s.names[i]] = c
+		c += order[i].size()
+	for side in ["l", "r"]:
+		var shin: int = at[side + "Shin"]
+		var foot: int = at[side + "Foot"]
+		var bad := []
+		var over := []
+		for r in rows:
+			var twist := maxf(absf(r[shin + 1]), absf(r[shin + 2]))
+			bad.append(twist > 9.0 or absf(r[foot]) > 60.0 or absf(r[foot + 1]) > 24.0 or absf(r[foot + 2]) > 20.0)
+			over.append(twist > 90.0 or absf(r[foot]) > 90.0)
+		for f in rows.size():
+			if not bad[f]:
+				continue
+			var a := f
+			while a > 0 and bad[a]:
+				a -= 1
+			var b := f
+			while b < rows.size() - 1 and bad[b]:
+				b += 1
+			var u := smoothstep(0.0, 1.0, float(f - a) / maxf(b - a, 1.0))
+			if bad[a]:
+				u = 1.0
+			elif bad[b]:
+				u = 0.0
+			for k in [shin + 1, shin + 2, foot, foot + 1, foot + 2]:
+				rows[f][k] = lerpf(rows[a][k], rows[b][k], u)
+			if over[f]:
+				rows[f][shin] = 180.0 - rows[f][shin]
 
 
 # --- Onto the clone ---------------------------------------------------------
@@ -566,6 +709,10 @@ func _bake(e: Array) -> Animation:
 		for f in range(from, to + 1):
 			sum += Vector2.from_angle(heading.call(f))
 		ahead = sum.angle()
+	if opt.get("lands", false):
+		# (the way he runs, not the way his hips look: his boots go back straight under him)
+		var way: Vector3 = flip_v.call(align * (s.hips[to] - s.hips[from]))
+		ahead = atan2(way.x, way.z)
 	var yaw := Quaternion(Vector3.UP, want - ahead + deg_to_rad(float(opt.get("turn", 0.0))))
 	var pel := _sk.find_bone(VB + "Pelvis")
 	var k: float = (_at(VB + "L_Thigh").y - _at(VB + "L_Foot").y) / ((at.call("L_Thigh") as Vector3).distance_to(at.call("L_Calf")) + (at.call("L_Calf") as Vector3).distance_to(at.call("L_Foot")))
@@ -662,6 +809,23 @@ func _bake(e: Array) -> Animation:
 		var drop: float = low[int(low.size() * 0.06)]
 		for p in poses:
 			p[-1].y -= drop
+	if String(e[0]).begins_with("poser/"):
+		for p in poses:
+			_toes(p)
+	var feet := PackedFloat32Array()
+	if opt.get("lands", false):
+		feet = _land(poses, gone.length() / _metre() / (poses.size() - 1) * FPS)
+		_plant(poses, feet)
+		_apart(poses, feet)
+	if opt.has("carry"):
+		var other := _clip(opt.carry)
+		var begins := _lands_at(other)
+		for j in poses.size():
+			_take_upper(poses[j], other, fposmod(float(j) / (poses.size() - 1) + begins, 1.0) * other.length, float(opt.get("sway", 1.0)))
+			# (some of those clips have his other hand open beside it)
+			for i in _fingers.hold:
+				if _sk.get_bone_name(i).begins_with(VB + "L_"):
+					poses[j][i] = _fingers.hold[i]
 	# Where his hips go and the way they turn, out of the clip and kept beside
 	# it (see "root"). The turn is evened out over a few frames: the swing of
 	# his hips as he steps stays in the clip.
@@ -705,6 +869,9 @@ func _bake(e: Array) -> Animation:
 		a.set_meta(note, made_notes[note])
 	if not root.is_empty():
 		a.set_meta("root", root)
+	if not feet.is_empty():
+		a.set_meta("feet", feet)
+		a.set_meta("speed", snappedf(gone.length() / _metre() / a.length, 0.01))      # (in the game's metres)
 	if opt.get("still", false):
 		a.set_meta("travel", snappedf(gone.length(), 0.01))
 	if opt.get("treads", false):
@@ -789,6 +956,145 @@ func _where(p: Dictionary, bone: String) -> Vector3:
 		at = _sk.get_bone_rest(i).origin + (p[i] as Quaternion) * at
 		i = _parent[i]
 	return _x * (_x.affine_inverse() * (p[-1] as Vector3) + (p[i] as Quaternion) * at)
+
+
+## The boot tips up on its toes as he pushes off: they stay flat on the floor
+## while they are on it.
+func _toes(p: Dictionary) -> void:
+	for side in ["L_", "R_"]:
+		var body := _stand(p)
+		var foot := _sk.find_bone(VB + side + "Foot")
+		var toe := _sk.find_bone(VB + side + "Toe0")
+		var way: Vector3 = (body[1][foot] as Quaternion) * _rest_w[foot].inverse() * _front
+		var tip := asin(clampf(-way.y, -1.0, 1.0))
+		var high: float = ((body[0][toe] as Vector3).y - _at(VB + side + "Toe0").y) / _metre()
+		var by := clampf(tip, 0.0, 0.9) * (1.0 - smoothstep(0.02, 0.12, high))
+		if by > 0.01:
+			var axis := Vector3.UP.cross(way).normalized()
+			var world: Quaternion = Quaternion(axis, -by) * (body[1][toe] as Quaternion)
+			p[toe] = ((body[1][foot] as Quaternion).inverse() * world).normalized()
+
+
+## A run's round turned so that his left boot lands at the start of it.
+## Returns where each lands and leaves (left down, up, right down, up; 0 to 1).
+func _land(poses: Array, speed: float) -> PackedFloat32Array:
+	var n := poses.size() - 1
+	var on := [[], []]
+	for k in 2:
+		var side: String = ["L_", "R_"][k]
+		var high := []
+		var back := []
+		for j in n:
+			high.append(_sole(poses[j], side))
+			back.append((_where(poses[j], side + "Toe0") - _where(poses[j + 1], side + "Toe0")).dot(_front) * FPS / _metre())
+		for j in n:
+			on[k].append(float(high[j]) < 0.035 and float(back[j]) > speed * 0.5)
+		# (he's on it until it's well up: his heel comes off long before his toes do)
+		for j in n * 2:
+			var i := j % n
+			if not on[k][i] and on[k][(i + n - 1) % n] and float(high[i]) < 0.075 and float(back[i]) > speed * 0.5:
+				on[k][i] = true
+	var marks := []
+	for k in 2:
+		var best := Vector2i(0, 0)
+		for j in n:
+			if on[k][j] and not on[k][(j + n - 1) % n]:
+				var long := 0
+				while long < n and on[k][(j + long) % n]:
+					long += 1
+				if long > best.y:
+					best = Vector2i(j, long)
+		marks.append(best)
+	var first: int = marks[0].x
+	var turned := []
+	for j in n:
+		turned.append(poses[(first + j) % n])
+	turned.append((turned[0] as Dictionary).duplicate())
+	for j in n + 1:
+		poses[j] = turned[j]
+	var right := posmod(marks[1].x - first, n)
+	return PackedFloat32Array([0.0, float(marks[0].y) / n, float(right) / n, fposmod(float(right + marks[1].y) / n, 1.0)])
+
+
+## His hips up or down so that the boot he's on is on the deck: his legs aren't
+## as long as the recorded man's, next to each other.
+func _plant(poses: Array, feet: PackedFloat32Array) -> void:
+	var n := poses.size() - 1
+	var off := []
+	for j in n:
+		var sum := 0.0
+		var all := 0.1
+		for k in 2:
+			var on := fposmod(feet[k * 2 + 1] - feet[k * 2], 1.0)
+			var u := fposmod(float(j) / n - feet[k * 2], 1.0) / on
+			if u < 1.0:
+				var bears := pow(sin(PI * u), 2.0)
+				sum += _sole(poses[j], ["L_", "R_"][k]) * bears
+				all += bears
+		off.append(sum / all)
+	for j in n + 1:
+		poses[j][-1].y -= (float(off[(j + n - 1) % n]) + 2.0 * float(off[j % n]) + float(off[(j + 1) % n])) * 0.25 * _metre()
+
+
+## The recorded men put one foot before the other, near enough on one line. In
+## his armour that has a clone's shins go through each other: his boots land
+## at least APART to either side.
+func _apart(poses: Array, feet: PackedFloat32Array) -> void:
+	var n := poses.size() - 1
+	var left := Vector3.UP.cross(_front).normalized()
+	var mid := _at(VB + "Pelvis").dot(left)
+	for k in 2:
+		var side: String = ["L_", "R_"][k]
+		var sum := 0.0
+		var many := 0
+		for j in n:
+			if fposmod(float(j) / n - feet[k * 2], 1.0) <= fposmod(feet[k * 2 + 1] - feet[k * 2], 1.0):
+				sum += (_where(poses[j], side + "Foot").dot(left) - mid) * (1.0 if k == 0 else -1.0) / _metre()
+				many += 1
+		var short := APART - sum / maxi(many, 1)
+		if short <= 0.0:
+			continue
+		var out := Quaternion(_front, (1.0 if k == 0 else -1.0) * short / 0.86)
+		var thigh := _sk.find_bone(VB + side + "Thigh")
+		var foot := _sk.find_bone(VB + side + "Foot")
+		for p in poses:
+			var rot: Array[Quaternion] = _stand(p)[1]
+			var above := rot[_parent[thigh]]
+			p[thigh] = (above.inverse() * out * rot[thigh]).normalized()
+			p[foot] = ((out * rot[_parent[foot]]).inverse() * rot[foot]).normalized()
+
+
+## Where in a clip the game has his left boot lands (0 to 1).
+func _lands_at(a: Animation) -> float:
+	var n := int(a.length * FPS)
+	var high := []
+	for j in n:
+		var p := {-1: _at(VB + "Pelvis")}
+		for i in _sk.get_bone_count():
+			p[i] = _sk.get_bone_rest(i).basis.get_rotation_quaternion()
+		_take_lower(p, a, a.length * j / n)
+		high.append(_sole(p, "L_"))
+	var low: float = high.min()
+	for j in n:
+		if float(high[j]) < low + 0.03 and float(high[(j + n - 1) % n]) >= low + 0.03 and float(high[(j + 2) % n]) < low + 0.03:
+			return float(j) / n
+	return 0.0
+
+
+## How far his sole is off the floor: under his heel or the ball of his foot,
+## whichever is lower (metres in the game).
+func _sole(p: Dictionary, side: String) -> float:
+	var body := _stand(p)
+	var foot := _sk.find_bone(VB + side + "Foot")
+	var turn: Quaternion = (body[1][foot] as Quaternion) * _rest_w[foot].inverse()
+	var ankle := _at(VB + side + "Foot")
+	var heel := Vector3(ankle.x, 0.0, ankle.z) - _front * 0.07 * _metre()
+	var toe := _at(VB + side + "Toe0")
+	var ball := Vector3(toe.x, 0.0, toe.z) - _front * 0.03 * _metre()
+	var low := INF
+	for point in [heel, ball]:
+		low = minf(low, ((body[0][foot] as Vector3) + turn * (point - ankle)).y)
+	return low / _metre()
 
 
 ## How far off the floor the lowest part of him is.
@@ -1104,6 +1410,9 @@ func _bake_lib(lib: String) -> void:
 		if a.has_meta("root"):
 			var r: PackedFloat32Array = a.get_meta("root")
 			note = "  goes %.2f m to his left, %.2f m ahead and %.2f m up, turns %.0f degrees to his left" % [r[r.size() - 4], r[r.size() - 3], r[r.size() - 1], rad_to_deg(r[r.size() - 2])]
+		if a.has_meta("feet"):
+			var f: PackedFloat32Array = a.get_meta("feet")
+			note += "  boots down %.2f-%.2f and %.2f-%.2f" % [f[0], f[1], f[2], f[3]]
 		print("%s/%s %.2f s%s" % [lib, key, a.length, note])
 	var err := ResourceSaver.save(out, "res://assets/anims/%s.res" % lib, ResourceSaver.FLAG_COMPRESS)
 	print("saved assets/anims/%s.res err=%d clips=%d" % [lib, err, out.get_animation_list().size()])

@@ -15,6 +15,65 @@ const GAITS := {
 	"pad": [1.11, 1.14], "carry": [1.09, 1.1], "waddle": [1.02, 1.04], "stiff": [1.27, 1.06],
 	"bounce": [1.32, 0.96], "swagger": [1.08, 1.24], "plain": [1.21, 1.1], "tired": [0.9, 1.3],
 }
+## The runs of assets/anims/run.res (tools/bake_free.gd), each off another real
+## person: metres a second his boots cover at the clip's own speed, how long one
+## round of it lasts (two steps), and when in it his left boot lands and leaves
+## the deck, and his right (0 to 1). "<name>_gun" is the same with a rifle in
+## both hands.
+const RUNS := {
+	"neat": [3.58, 0.73, 0.00, 0.27, 0.55, 0.77], "steady": [3.93, 0.73, 0.00, 0.27, 0.50, 0.73], "long": [3.68, 0.80, 0.00, 0.29, 0.50, 0.79],
+	"easy": [3.11, 0.83, 0.00, 0.28, 0.52, 0.80], "spring": [3.29, 0.83, 0.00, 0.28, 0.48, 0.76], "light": [2.98, 0.80, 0.00, 0.29, 0.58, 0.75],
+	"lumber": [2.54, 0.87, 0.00, 0.58, 0.46, 0.04], "low": [4.14, 0.60, 0.00, 0.33, 0.50, 0.83], "dash": [4.49, 0.63, 0.00, 0.32, 0.53, 0.74],
+	"pump": [4.33, 0.63, 0.00, 0.32, 0.47, 0.84], "tight": [2.99, 0.77, 0.00, 0.26, 0.43, 0.74], "wary": [3.12, 0.80, 0.00, 0.29, 0.50, 0.75],
+	"loose": [2.76, 0.53, 0.00, 0.44, 0.44, 0.94], "roll": [3.24, 0.67, 0.00, 0.25, 0.60, 0.75], "jog": [3.04, 0.73, 0.00, 0.23, 0.55, 0.77],
+	"across": [3.12, 0.73, 0.00, 0.41, 0.50, 0.86], "hurry": [2.61, 0.63, 0.00, 0.53, 0.53, 0.05], "stiff": [2.63, 0.53, 0.00, 0.50, 0.44, 0.00],
+	"eager": [2.67, 0.67, 0.00, 0.30, 0.45, 0.80], "drive": [4.49, 0.60, 0.00, 0.28, 0.44, 0.78], "brake": [2.72, 0.60, 0.00, 0.44, 0.61, 0.06],
+}
+## Who runs how (Casper, Dec 24: "make sure they're not all running the same").
+## `run` is the clip, `pace` how fast next to the others, `step` his steps next
+## to the clip's (more: quicker and shorter ones). The rest is his own on top
+## of it (scripts/crew/crew_run.gd), in degrees unless it says otherwise:
+## lean (forward), sit (metres lower), swing (of his arms, times), elbows
+## (out), fold (more bent), reach (his arms further ahead), twist and roll (of
+## his shoulders), bounce (times), lift (his boots, times), wide (metres), bob
+## and chin (of his head; chin down is more), limp (0 to 1, below 0 the right
+## leg), port (his rifle higher), heavy (how his boots sound, -1 to 1).
+const RUNNERS := {
+	# upright and exact: small arms, nothing moves that needn't
+	"minks": {"run": "neat", "lean": -4.0, "swing": 0.8, "twist": -2.0, "bounce": 0.85, "chin": -1.0, "port": 4.0},
+	# steady: he could go on like this all day
+	"uro": {"run": "steady", "bounce": 0.9, "heavy": 0.2},
+	# low and quick, under whatever is coming
+	"rook": {"run": "low", "pace": 1.04, "step": 1.08, "lean": 5.0, "sit": 0.035, "fold": 8.0, "chin": 2.0, "heavy": -0.4, "port": -8.0},
+	# (Soi) he has somewhere to be: long legs, arms that drive
+	"tessek": {"run": "drive", "pace": 1.03, "swing": 1.15, "lean": 1.0},
+	# (Cider) short steps, his arms close to him
+	"pike": {"run": "tight", "pace": 0.98, "step": 1.12, "swing": 0.65, "elbows": -5.0, "fold": 14.0, "lift": 0.85, "bounce": 0.8, "chin": 6.0, "lean": 2.0, "heavy": -0.3},
+	# (Marker) light on his feet
+	"sully": {"run": "light", "pace": 1.02, "bounce": 1.12, "lift": 1.1, "chin": -2.0, "heavy": -0.9, "port": 6.0},
+	# loose: long arms that go where they like, and his head with them
+	"halves": {"run": "easy", "pace": 0.98, "step": 0.94, "swing": 1.6, "fold": -48.0, "elbows": 10.0, "roll": 4.0, "bob": 3.0, "lift": 1.2},
+	# a lot of him, all of it on the way: wide elbows, his shoulders roll
+	"dumpling": {"run": "lumber", "pace": 0.93, "step": 1.2, "bounce": 1.1, "elbows": 17.0, "fold": 22.0, "roll": 7.0, "sit": 0.03, "wide": 0.03, "chin": 3.0, "heavy": 1.0},
+	# (Bell) off his shoulders
+	"torque": {"run": "roll", "pace": 0.98, "elbows": 9.0, "roll": 3.0, "twist": 5.0, "sit": 0.015, "heavy": 0.6},
+	"chime": {"run": "eager", "pace": 1.05, "step": 1.06, "lean": 4.0, "lift": 1.2, "swing": 1.2, "chin": -3.0, "heavy": -0.4},
+	# not much of a run: a very quick walk that got out of hand
+	"vale": {"run": "hurry", "lean": -1.0, "fold": 38.0, "elbows": 3.0, "swing": 0.8, "chin": -4.0},
+	"hunker": {"run": "across", "elbows": 8.0, "lean": -2.0, "sit": 0.02, "heavy": 0.4, "roll": 2.0},
+	# he's tired, and has been for years
+	"plasma": {"run": "wary", "pace": 0.95, "lean": 6.0, "fold": -28.0, "swing": 0.8, "chin": 9.0, "lift": 0.85, "bob": 2.0, "heavy": 0.4},
+	"finch": {"run": "spring", "pace": 1.05, "step": 1.03, "bounce": 1.15, "lift": 1.12, "elbows": 6.0, "bob": 2.0, "heavy": -0.5},
+	# long easy strides, his chin up
+	"looker": {"run": "long", "step": 0.93, "lean": -4.0, "elbows": 5.0, "chin": -5.0, "bounce": 0.9},
+	"crowe": {"run": "jog", "pace": 0.97, "lean": 7.0, "chin": 5.0, "elbows": 4.0, "fold": -12.0, "swing": 0.85, "roll": 2.0, "heavy": 0.3},
+	"starrs": {"run": "easy", "step": 1.05, "swing": 0.85, "fold": 10.0, "lean": 1.0},
+	# old, stiff, and a knee that knows it
+	"jorgensen": {"run": "stiff", "pace": 0.94, "step": 0.8, "fold": 48.0, "elbows": 8.0, "swing": 0.9, "twist": 4.0, "lean": 4.0, "limp": -0.7, "heavy": 0.5, "port": 3.0},
+	"you": {"run": "pump", "pace": 1.03, "lean": -7.0, "swing": 0.9, "chin": -1.0},
+}
+## Somebody who isn't one of those has one of these, always the same.
+const ANYBODY := ["steady", "easy", "jog", "roll", "long", "wary", "drive", "across", "eager", "pump", "tight", "light", "spring", "low", "dash"]
 const HURT_WALK := "hurt/walk"
 const HURT_GAIT := [0.85, 1.6]
 
@@ -67,6 +126,23 @@ const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/a
 
 ## At most this many of the hub's clones are walking at once.
 const WALKERS := 3
+
+
+## How he runs. `taken`: the runs of whoever is about, for a man who has none
+## of his own.
+static func runner(id: String, taken := []) -> Dictionary:
+	if RUNNERS.has(id):
+		return RUNNERS[id]
+	var h := absi(hash(id))
+	var i := h % ANYBODY.size()
+	for k in ANYBODY.size():
+		if not ANYBODY[(i + k) % ANYBODY.size()] in taken:
+			i = (i + k) % ANYBODY.size()
+			break
+	# (and nobody of the same build does it quite like the next man)
+	var part := func(k: int) -> float: return float((h >> (k * 5)) % 32) / 15.5 - 1.0
+	return {"run": ANYBODY[i], "pace": 1.0 + 0.05 * part.call(1), "step": 1.0 + 0.05 * part.call(2), "lean": 3.0 * part.call(3),
+		"elbows": 5.0 + 6.0 * part.call(4), "swing": 1.0 + 0.15 * part.call(5), "roll": 1.5 + 1.5 * part.call(2), "port": 7.0 * part.call(3)}
 
 
 ## What he'd get on with there (CrewJob), if anything.

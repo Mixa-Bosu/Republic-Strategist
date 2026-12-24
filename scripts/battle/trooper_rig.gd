@@ -64,7 +64,7 @@ const ANIM_LIBS := {"hub": "res://assets/anims/hub.res", "loco": "res://assets/a
 	"act": "res://assets/anims/act.res", "melee": "res://assets/anims/melee.res", "walk": "res://assets/anims/walk.res",
 	"fight": "res://assets/anims/fight.res", "rescue": "res://assets/anims/rescue.res", "life": "res://assets/anims/life.res",
 	"stride": "res://assets/anims/stride.res", "board": "res://assets/anims/board.res",
-	"shuttle": "res://assets/anims/shuttle.res", "guns": "res://assets/anims/guns.res", "title": "res://assets/anims/title.res"}
+	"shuttle": "res://assets/anims/shuttle.res", "run": "res://assets/anims/run.res", "guns": "res://assets/anims/guns.res", "title": "res://assets/anims/title.res"}
 const LOCO_FOR := {IDLE: "idle", RUN: "run_forward", WALK: "walk_forward", AIM: "idle_aiming",
 	CROUCH: "idle_crouching", CROUCH_AIM: "idle_crouching_aiming"}
 const DEATHS := ["death_front", "death_back", "death_right", "death_front_head", "death_back_head"]
@@ -83,7 +83,7 @@ static var _libs := {}
 ## tools/bake_moves.gd, and CineMoves for what goes with them. "guns" is every
 ## other gun than the carbine off the wall: tools/bake_guns.gd. "title" is the
 ## same for the people on the title's hologram, and only they have it: `libs`.)
-const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride", "board", "shuttle", "guns"]
+const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride", "board", "shuttle", "run", "guns"]
 ## The free clips that keep a rifle in both hands. In the others it hangs.
 const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle", "board/leap", "board/leap_2", "board/leap_in",
 	"shuttle/rack_grab", "shuttle/check_rifle", "shuttle/check_walk", "shuttle/walk_rifle", "shuttle/walk_to_run", "shuttle/run_to_knee", "title/guard", "title/shoulder",
@@ -266,9 +266,9 @@ static func create(height: float, team: Color, look: String = "", with_gun: bool
 	var rig := TrooperRig.new()
 	rig.armed = with_gun
 	rig._height = height
-	rig.outfit = look
+	rig.outfit = LiveLooks.full(look)
 	rig.gun = Guns.in_look(look)
-	if look in ["", "scientist"] or look.begins_with("clone_unassigned"):
+	if look in ["", "scientist"] or look.begins_with("clone_unassigned") or LiveLooks.is_general(look):
 		rig._model = Models.make_trooper(height, look.trim_prefix("clone_"))
 	if rig._model == null:
 		rig._model = Figure.build(look, height, team)

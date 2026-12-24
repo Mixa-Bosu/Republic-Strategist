@@ -1,45 +1,104 @@
 # The chip story's opening (Casper, Dec 21). Who you are, the chip, the 77th's
 # rescue, and the call from High Command on the Mixoo-1's holotable. Then the
 # hub opens aboard the Bastion (Prologue step "setup"). Format: scripts/vn/story.gd.
-[bg black cut]
 [music stop]
-[fx dust]
+# Your own ship, the day it happened: down the corridor to her bridge.
+[place sep_lab corvette]
+[as crew1 trooper sergeant unassigned]
+[as crew2 trooper unassigned]
+[as crew3 trooper unassigned]
+[as crew4 trooper corporal unassigned]
+[as crew5 trooper unassigned]
+[put crew1 door_l gun]
+[put crew2 door_r gun]
+[put crew3 window]
+[pose crew3 life/at_rail]
+[put crew4 pads]
+[put crew5 crates]
+[pose crew5 life/datapad]
+[view seat eyes only]
+[fade in 1.2]
+[do walk]
+[after 0.8 walk crew4 past]
+[after 2.4 pose crew3 off]
+[after 2.4 face crew3 you]
+[after 2.7 do see crew3]
+[after 3.0 clip crew3 life/salute]
+[after 5.6 clip crew4 gest/nod]
+[after 7.2 face crew5 you]
+[after 9.0 clip crew1 life/salute]
+[after 9.3 clip crew2 life/salute]
 Republic High Command. Two stars on your collar: a major general's rank, and a head full of everything the Republic would rather the enemy never knew.
+[do door]
 Fleet codes. Supply routes. Which worlds are strong, and which only look it.
+[fade out 0.5]
 [cine ambush ship=corvette]
 [music fight 1.5]
 [alarm on]
 Then one routine flight along the Outer Rim. Your corvette dropped out of hyperspace and straight into their guns.
-[show droid neutral right]
+[fade out 0.35]
+# On your own deck, on your side.
+[place sep_lab taken]
+[alarm on]
+[view seat eyes only]
+[fade in 0.35]
+[do taken]
+[wait_cue taken]
 Droid: The officer is aboard. Take him alive. He is worth more than the ship.
-[hide droid]
+[do lids 1 0.8]
 [music stop]
 [fade out 0.9]
-[bg separatist_lab]
-[tint cold 0.12]
-[fade in 1.4]
-[zoom 1.1 16]
-[show droid neutral right]
-A cell. A table. A tactical droid asking the same questions, day after day.
+# The lab, from the table they had you on.
+[place sep_lab]
+[as prof look:scientist]
+[put prof console]
+[pose prof life/typing]
+[view seat eyes only]
+[fade in 0.6]
+[do wake]
+[wait 3.2]
+[do days]
+The same questions, day after day.
+[wait 1.0]
 You gave them nothing. Not a name, not a number. Your mind would not bend, however hard they leaned on it.
 Droid: The subject does not break. Very well. We will build something that does not need him to.
-[hide droid]
+[walk droid aside]
+[do chip]
 So they built it for you. A chip, no bigger than a fingernail.
+[wait 1.4]
+[do read]
 It does two things at once. It reads you: every memory, every code, uploaded for them to look through at their leisure.
-[zoom 1.16 6]
+[after 0.6 walk prof lean]
+[do willing]
 And it makes you willing. One day, someone will tell you to talk, or to open a door, or to give an order. And you will.
 [sfx chip_pain]
 [flash white 0.9]
 [shake 5 0.35]
+[do pain]
+[wait 1.6]
+[do wall]
 They tested it on other prisoners first. You heard them through the wall. Then it was your turn.
+[do deep]
 They set it deep in your skull and wired it into your brain, so that if anyone ever tries to take it out, it destroys itself. And you along with it.
-[zoom 1 1.2]
+[do quiet]
 Then it went quiet. No signal. No voice. Sleeping, for now.
 [fade out 1.2]
-[bg stasis_pod]
-[tint blue 0.1]
+# The pod: the glass comes round, and the cold.
+[place stasis]
+[as prof look:scientist]
+[put prof desk]
+[view seat eyes only]
 [fade in 1.0]
+[wait 0.6]
+[clip prof rescue/use_panel]
+[wait 0.7]
+[do shut]
+[wait_cue shut]
+[do frost 0.62 9]
 One morning they put you in stasis. You were being moved off world, somewhere deeper, somewhere the Republic would never find you.
+[after 0.4 walk droid tac_go]
+[after 2.6 walk prof desk_back]
+[do sleep]
 But the Republic heard. And the news came so suddenly that they grabbed the closest force big enough to do something about it.
 [fade out 0.8]
 [cine flyby ship=mixoo behind=venator]
@@ -50,26 +109,29 @@ The Bastion waits out of sight, beyond the convoy's sensors. The Mixoo-1 goes in
 [cine approach ship=mixoo foes=munificent,recusant,munificent planet=none]
 She slips in among the convoy's ships, quiet as a shadow, and docks against the transport that's carrying you.
 [fade out 0.6]
-[bg convoy_hold]
+# In the transport's hold, still in the pod: the door comes in.
+[place convoy_hold]
+[view seat eyes only]
 [music fight 0.6]
 [fade in 0.25]
+[wait 0.5]
 [sfx boom_grenade -9]
 [sfx hull_quake -2]
 [flash orange 0.6]
 [shake 18 0.8]
-[fx bolts blue]
-Blaster fire in the hold. Clone voices. White armour, marked in faded gold.
-[show minks neutral left]
+[do breach]
+[wait_cue breach]
 Minks: Pod's here! Commander Minks, 77th Expeditionary Fleet. Sir, if you can hear me, we're getting you out.
-[sfx blaster_clone]
-[shake 5 0.2]
+[do orders]
 Minks: Rook, hold that hatch. Cider, he's yours. Thirty seconds, Dawnbreaker, then we're gone!
-[show cider neutral right]
-[sfx pod_open]
+[do open]
+[wait_cue open]
+[do fight]
+[wait_cue fight]
+[do gather]
+[wait_cue gather]
 Cider: Stasis is releasing... slowly. Pulse is coming up. He's with us, Commander. He's with us.
-[hide cider]
-[hide minks]
-[fx off]
+[wait 0.6]
 [fade out 0.7]
 [cine engines ships=mixoo]
 [music mixoo 3]
@@ -77,75 +139,159 @@ Cider: Stasis is releasing... slowly. Pulse is coming up. He's with us, Commande
 The Mixoo-1 is three jumps away before the convoy even knows its prisoner is gone.
 [cine orbit ships=venator,mixoo planet=none]
 She sets down in the Bastion's hangar like she'd never left.
-[bg bastion_hangar]
-[show jorgensen neutral right]
+# Down the Mixoo-1's ramp: the Admiral waits at the foot of it.
+[place bastion_hangar]
+[as guard trooper]
+[as guard2 trooper corporal]
+[as aide trooper sergeant]
+[put guard guard]
+[put guard2 guard2]
+[pose guard walk/parade]
+[pose guard2 walk/parade]
+[put aide host2]
+[pose aide walk/reading]
+[put jorgensen 13.6,-25.0,120]
+[put minks lock1]
+[put you lock4]
+[put cider lock5]
+[cam arrive]
+[walk jorgensen host]
+[walk minks ramp_top foot3 guest2]
+[after 0.7 walk you ramp_top down guest]
+[after 2.2 walk cider ramp_top foot2 guest3]
+[after 2.6 clip guard life/salute]
+[after 2.75 clip guard2 life/salute]
+[after 3.4 pose aide off]
+[wait 4.6]
+[cam meet]
+[wait_near down 5]
+[face jorgensen you]
+[clip jorgensen life/salute]
+[wait 1.2]
 Jorgensen: General. Admiral Jorgensen, and this is my Bastion. Welcome aboard. You're safe now.
+[cam host]
+[face cider you]
 Jorgensen: The 77th is barely a month old. You were our first real job, and my troopers did it without losing a man.
-[show minks neutral left]
+[cam guest]
+[face minks jorgensen]
+[clip minks gest/long_nod]
 Minks: Dawnbreaker Company did, Admiral. Best company in the regiment.
+[cam host]
+[face jorgensen minks]
+[clip jorgensen gest/weight_shift]
 Jorgensen: Every company in the regiment says that, Commander.
+[cam guest]
+[clip minks gest/cocky]
 Minks: Yes, sir. They're all wrong, sir.
-[hide minks]
-[zoom 1.08 7 right]
+[cam meet]
+[face jorgensen you]
 Jorgensen: Coruscant has been asking about you every hour since we jumped. Go and talk to them. I'll be on the bridge.
-[hide jorgensen]
-[zoom 1 0.6]
+[clip jorgensen gest/nod]
+[wait 0.7]
+[cam off]
+[after 0.5 walk aide way2b way1b door3]
+[walk jorgensen way3 way2 way1 door]
+[after 0.9 walk minks 18.0,-25.9,150]
+[after 1.4 face minks you]
+[wait 2.4]
 [fade out 0.8]
-[bg mixoo_command cut]
+# Aboard the Mixoo-1: out of the lift and up to the holotable.
+[place ship command]
+[put hunker desk]
+[put chime 4.9,0.9,100]
+[put vale post_vale]
+[put rook table_7]
+[put soi window_1]
+[put you in_lift]
+[put minks in_lift_2]
 [music high_command 4]
 [sfx cockpit_on -4]
-Back aboard the Mixoo-1, Hunker raises the Bastion's comms. The Bastion passes you to sector command. Sector command passes you to Coruscant.
-And Coruscant passes you to the war room.
-[holocall hc_army hc_navy]
+[walk you lift table_1]
+[after 0.7 walk minks lift_2 table_3]
+[after 2.6 walk chime post_chime]
+[after 4.2 face soi you]
 [fade in 1.0]
-[wait 0.8]
+Back aboard the Mixoo-1, Hunker raises the Bastion's comms. The Bastion passes you to sector command. Sector command passes you to Coruscant.
+[cam table_far]
+[wait_near table_1 8]
+And Coruscant passes you to the war room.
+[do call hc_army hc_navy]
+[cam call]
+[after 0.7 clip minks life/salute]
+[after 0.85 clip rook life/salute]
+[wait 1.5]
 Cross: General. It's good to see you breathing. We had you written off.
 Tallis: Admiral Jorgensen's report says you came out of that pod talking. Not many do, after a Separatist cell.
+[cam table_low]
 ? What do you tell them?
 - "Everything. Including what they put in my head." -> tell
 - "Before you welcome me back, you need to hear this." -> warn
 
 [label tell]
 [set opening tell]
+[cam table_far]
+[clip you gest/hands_forward]
 You tell them everything. The questions. The wall. The chip, what it does, and what happens if anyone tries to take it out.
 [jump heard]
 
 [label warn]
 [set opening warn]
+[cam call]
 Cross: ...Go on.
+[cam table_far]
+[clip you gest/hands_forward]
 So you tell them. The chip, what it does, and what happens if anyone tries to take it out.
 [jump heard]
 
 [label heard]
+[after 0.2 clip minks gest/look_away]
+[after 0.5 look soi you]
+[after 0.9 look rook you]
 [wait 0.6]
+[cam call]
 Tallis: A chip that reads your mind and makes you obey. Asleep, for now.
 Cross: And wired so we can't pull it without killing you.
 [sfx radio_static -8]
+[cam table]
+[look rook,soi off]
 Tallis: Then you understand our position, General. We can't bring you home. Not to Coruscant, not to the war council.
+[after 0.6 clip minks gest/annoyed_shake]
 Tallis: Every plan you hear, they might hear. Every order you give might be one of theirs. Not today, maybe. But one day.
+[cam call]
 Cross: Until that thing is solved, you are a risk. I'm sorry. I don't like it either.
-[wait 0.5]
+[cam table_far]
+[wait 0.9]
 Cross: But we're not going to leave you sitting in a med bay, either. Somebody built that chip. Somebody drew it.
+[cam call]
 Tallis: Find the schematics, and we'll find a way to switch it off, or take it out without killing you.
+[after 0.8 look minks you]
 Cross: Admiral Jorgensen has offered you the 77th for the job. A Venator, a frigate, and a regiment with something to prove.
+[cam table_low]
 ? Will you do it?
 - "I'll find it. Whatever it takes." -> yes
 - "And if I can't?" -> cant
 
 [label yes]
 [set hc_answer yes]
+[clip you gest/hard_nod]
+[cam call]
 Cross: That's what I wanted to hear. Good hunting, General.
 [jump hangup]
 
 [label cant]
 [set hc_answer cant]
+[cam call]
 Cross: Then you'll be the finest general we ever kept at arm's length. Find it, General.
 [jump hangup]
 
 [label hangup]
 Tallis: Report through Admiral Jorgensen. Tallis out.
 [sfx radio_static -6]
+[do call off]
+[cam table]
+[look minks off]
+[after 0.3 face minks you]
+[wait 1.4]
 [fade out 0.8]
-[holocall off]
 [wait 0.4]
 [end]

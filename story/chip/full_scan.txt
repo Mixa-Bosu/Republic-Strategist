@@ -1,19 +1,33 @@
 # Cider's full scan in the Mixoo-1's med bay (v0.51; Casper: "Then the
 # medics full scan with the Mixoo-1 med facilities (drains power)"). The
 # scan runs for two turns; scan_result.txt has what it finds.
-[bg mixoo_medbay cut]
+[place ship medbay]
 [music scan]
 [sfx cockpit_on -4]
-[show cider neutral right]
+[put you med_1]
+[put cider scan_left]
+[put hunker desk]
+[put minks table_3]
+[cam med]
+[walk you scan_lie]
+[wait 1.0]
+[cam scan]
 Cider: Lie back, sir. Arms by your sides. This one takes a while.
+[wait_for you]
+[wait 2.0]
+[comms cider]
 Cider: Hunker? We're starting.
-[show hunker neutral left]
-Hunker: Rerouting now, Doc. Engines to standby. Guns to standby. Caf machine to... sorry, Halves. Caf machine to standby.
-Hunker: She's all yours. Nobody's flying anywhere till you say so.
-[hide hunker]
+[cam desk]
+Hunker (radio): Rerouting now, Doc. Engines to standby. Guns to standby. Caf machine to... sorry, Halves. Caf machine to standby.
+Hunker (radio): She's all yours. Nobody's flying anywhere till you say so.
 [sfx power_down -4]
-[tint blue 0.14]
+[do lights low]
+[comms hunker tap]
+[cam war_low]
 The lights dim all over the ship. Somewhere aft the reactor drops to a low hum, and every bit of power it has goes into the ring of the scanner, closing round your head.
+[cam scan]
+[do scanner on]
+[wait_cue scanner]
 Cider: There. Every layer of that chip, one slice at a time. Two turns, and I'll know more about it than the droid who built it.
 ? Before he starts
 - "Tell me the truth when it's done. All of it." -> truth
@@ -21,6 +35,7 @@ Cider: There. Every layer of that chip, one slice at a time. Two turns, and I'll
 
 [label truth]
 [set full_scan truth]
+[clip cider gest/nod]
 Cider: I always do, sir. That's the job.
 [jump on]
 
@@ -29,13 +44,13 @@ Cider: I always do, sir. That's the job.
 Cider: Ha. You won't sleep, sir. Nobody sleeps in this thing. It sounds like a gunship full of spanners.
 
 [label on]
-[hide cider]
-[zoom 1.1 10 center]
+[walk cider terminal]
+[wait 1.4]
+[fade out 1.6]
 You close your eyes. The scanner hums and clicks.
 And just for a moment, at the edge of the dark, an eye looks back at you. Then a spike goes through it.
 [sfx chip_pain -5]
 [flash red 0.3]
 [shake 4 0.3]
-[zoom 1 0.6]
-[tint off]
+[wait 0.6]
 [end]

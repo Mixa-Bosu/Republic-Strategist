@@ -3,6 +3,23 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.171 (Dec 24): The story plays out in real time
+Casper: "for the cutscenes at the start what if instead of a visual novel style thing we had the scenes play out in real time with text above their heads, and we're watching from either first person or a locked camera in the corner of the room that follows the characters room to room, like the old style games ... rewire the whole story to be based around it".
+
+- **The whole story is real scenes now,** all 35 of them. People walk in, turn to who's talking, lean, sit, work and leave, and their words hang over their heads. What they say is what they said before.
+- **A camera in the corner of the room** cuts to the next one as you walk from room to room, and closer in for the lines that matter. **V** changes to first person, and there you can walk about yourself.
+- **Places you can walk through:** the Republic lab and the stasis room, the convoy ship's hold, the Bastion (her corridors, her hangar and the escape pods), a Venator's bridge, the outpost on Anaxes and its comms room, the canyon, two streets on Coruscant for your memories, and the whole Mixoo-1: war room, corridor, bunks, lockers, medbay, mess, cockpit, brig and hangar.
+- **Leaving the Bastion** is one run from her medbay to the pods, with men, sparks and fire on the way.
+- **Vale carries a box of papers off the Bastion,** and you see what's in it aboard the Mixoo-1.
+- **Nobody runs the same** (Casper: "make sure they're not all running the same"): 21 runs off real people, one for each of the crew, with his own arms, back and boots on top. Dumpling lumbers, Rook keeps low, Vale's is a quick walk that got out of hand.
+- **Far away means comms** (Casper: "make sure they're using the comms in their helmet like the commanding officer does leaving the Nu shuttle cutscene"): two fingers to the helmet while he talks, and the buttons on his wrist from the gunship when he changes channel or cuts it.
+- **High Command, the regiments and the men on Utapau** stand on the holotable in blue while the crew is round it.
+- **The Admiral's men** are troopers with blasters, on the hunt.
+- **The chip:** when your head hurts, you see everything twice for a moment.
+- **Knees** can't snap straight or bend sideways any more when a man changes from one move to another. This goes for the crew aboard too. Small jumps in the recorded moves are evened out.
+- Checked: every scene from start to end with every answer (55 runs), a whole campaign from the Bastion on with a save at each step, seven old saves, a tracker campaign, the ship's rooms, and every joint of everybody frame by frame in the scenes.
+- For other code: `scripts/live/live_stage.gd` lists the commands, a place is one file in `scripts/live/places/`. `{flag}` in a line, an answer or a command is that story flag's value. The drawn way still works for a script without a `[place]`. New clips in `assets/anims/run.res` (`tools/bake_free.gd`), and `tools/smooth_clips.gd` evens out a clip.
+
 ## v0.170 (Dec 24): Both pistols up, always
 Casper on the v0.168 clip: "Nice can we make it a tad bouncier near the top of his arms too and can we make it so that's the default hold position / rest position for dual dc17 users".
 

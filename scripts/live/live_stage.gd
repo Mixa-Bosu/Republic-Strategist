@@ -20,6 +20,11 @@ extends Control
 ##   [follow ID ID]  [stay ID]  [face ID MARK]  [look ID MARK]  [look ID off]
 ##   [clip ID lib/clip]         once;  [pose ID lib/clip] until [pose ID off]
 ##   [helmet ID on|off]  [gun ID on|off]  [carry ID bag|off] [carry ID bag up]  [gone ID]
+##   [carry ID box]           a box of papers, in both arms
+##   [comms ID]               he says his next line over his helmet's comms, two
+##                            fingers to it (a "(radio)" line does it by itself)
+##   [comms ID tap]           a button on his wrist: another channel, or the end
+##   [prop box MARK|off]      the same thing standing somewhere by itself
 ##   [do WHAT words...]         something the place does (LivePlace.cue)
 ##   [after SECS command ...]   the same command a little later
 ##   [wait_for ID...]  [wait_cue WHAT]  [wait_near MARK SECS]
@@ -27,8 +32,11 @@ extends Control
 ##   [meanwhile]                the next line plays while the story goes on
 ##   [pace 0.7]                 lines stay up shorter ([pace 1])
 ##   [as first halves]          "first" is Halves in this scene
-##   [as guard look:77_arc]     "guard" is nobody by name, in that kit
+##   [as guard trooper arc sergeant 77]   "guard" is nobody by name: a class,
+##                              a rank and a regiment, in any order, or none
 ##   [keep]                     the place stays when the story ends
+##   [double SECS 0.6]          a headache: you see everything twice, sliding apart
+##                              and back together; how bad, 0 to 1  ([double off])
 ##
 ## A mark is one of the place's, a man, or "x,z" (and ",degrees").
 ##
@@ -43,12 +51,13 @@ signal viewed(mode: String)                 ## the view changed
 const PLACES := "res://scripts/live/places/%s.gd"
 const PREFS := "user://ui.cfg"
 const FOV_EYES := 72.0
-const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "follow", "stay", "face", "look", "clip", "pose", "helmet", "gun", "carry", "gone",
-	"do", "after", "meanwhile", "pace", "as", "keep", "sound"]
+const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "follow", "stay", "face", "look", "clip", "pose", "helmet", "gun", "carry", "prop", "comms", "gone",
+	"do", "after", "meanwhile", "pace", "as", "keep", "sound", "double"]
 const CLONE := 1.8
 const MEN_LAYER := 1 << 9            # what the men are drawn on besides the first layer
 const TAKES_OVER := 1.1              # seconds after you let go of the keys that the scene walks you again
 const RUN_EYES := 3.5
+const FARTHEST := 160.0              # metres from one corner to the other that men find their own way over
 const HEARS := 9.0                   # metres off he still looks round at whoever talks
 ## Where a squad stands round one mark: to his right, and behind.
 const ROUND := [Vector2(0, 0), Vector2(0.95, -0.25), Vector2(-0.95, -0.3), Vector2(0.5, -1.15), Vector2(-0.5, -1.2), Vector2(1.5, -1.2), Vector2(-1.5, -1.25), Vector2(0, -2.1)]
@@ -68,6 +77,21 @@ var motion := true
 var paused := false
 var asking := false
 var options := VBoxContainer.new()   # the buttons of a choice
+
+## Everything twice, as you see it with that thing in your head.
+const DOUBLE := "shader_type canvas_item;
+uniform vec2 off = vec2(0.0);
+uniform float k = 0.0;
+void fragment() {
+	vec3 c = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 soft = vec2(float(i % 2) - 0.5, float(i / 2) - 0.5) * 0.004 * k;
+		c += texture(TEXTURE, UV + off + soft).rgb * 0.13 + texture(TEXTURE, UV - off + soft).rgb * 0.12;
+	}
+	vec2 d = UV - 0.5;
+	c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(1.06, 1.0, 0.96), 0.3 * k);
+	COLOR = vec4(c * (1.0 - dot(d, d) * 1.5 * k), 1.0);
+}"
 
 var _vp: SubViewport
 var _rect: TextureRect
@@ -96,9 +120,11 @@ var _strip_fade := 0.0
 var _meanwhile := false
 var _pace := 1.0
 var _later: Array = []               # [seconds, command, words]
+var _bound := {}                     # who's on his way to a mark: [the mark, whether he has made sure it's free]
 var _done := {}                      # cues that have run their course
 var _t := 0.0
 var _shake := [0.0, 1.0, 1.0]        # how much, seconds left, of how many
+var _double := [0.0, 0.0, 1.0]       # the same for [double]
 var _keys_t := 0.0                   # seconds the scene leaves the walking to you
 var _mouse_t := 0.0                  # and the looking
 var _yaw_v := 0.0
@@ -158,6 +184,9 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
+	if (what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_EXIT_TREE) and is_inside_tree():
+		# (it covers the screen: the star map behind it needn't be drawn)
+		get_viewport().disable_3d = what != NOTIFICATION_EXIT_TREE and is_visible_in_tree()
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(over) and over.get_parent() == null:
 		over.free()
 
@@ -327,6 +356,7 @@ func _down() -> void:
 		b.queue_free()
 	_boxes = []
 	_later = []
+	_bound = {}
 	_done = {}
 	men = {}
 	me = null
@@ -335,6 +365,8 @@ func _down() -> void:
 	_pace = 1.0
 	_meanwhile = false
 	_shake = [0.0, 0.0, 1.0]
+	_double = [0.0, 0.0, 1.0]
+	_rect.material = null
 	_strip.visible = false
 	_strip_on = false
 	if place != null:
@@ -392,6 +424,22 @@ func cast_of(id: String) -> String:
 		return c if c != "" else Voice.of(n)
 	var w := String(n).to_lower()
 	return "" if w.begins_with("look:") else VnBust.ALIAS.get(w, w)
+
+
+## A man with no name in the story: [as guard trooper arc sergeant 77], the
+## words after "trooper" in any order (a class, a rank, a regiment).
+static func nobody(id: String, words: Array) -> Dictionary:
+	var t := {"name": "Trooper", "rank": "private", "role": "", "cls": "infantry", "reg": "77", "uid": 5000 + absi(hash(id)) % 4000}
+	for w in words:
+		var x := String(w).to_lower()
+		if Classes.CLASSES.has(x):
+			t.cls = x
+			t.role = String(Classes.info(x).role)
+		elif x in ["private", "corporal", "sergeant", "lieutenant", "captain"]:
+			t.rank = x
+		else:
+			t.reg = x
+	return t
 
 
 func trooper_of(id: String) -> Dictionary:
@@ -480,9 +528,22 @@ func spot(word: String) -> Transform3D:
 func _paths() -> CrewPaths:
 	var now := hash([place.boxes, place.walls, place.circles])
 	if (_plan == null or now != _plan_of) and not place.boxes.is_empty():
-		_plan = CrewPaths.new(place.boxes, place.walls, place.circles)
+		_plan = CrewPaths.new(place.boxes + _corners(), place.walls, place.circles)
 	_plan_of = now
 	return _plan
+
+
+## The plan only reaches as far as what stands there: two posts further out than
+## any mark, so that whoever comes from there or goes there walks round things too.
+func _corners() -> Array:
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for m: Transform3D in place.marks.values():
+		lo = lo.min(Vector2(m.origin.x, m.origin.z))
+		hi = hi.max(Vector2(m.origin.x, m.origin.z))
+	if lo.x > hi.x or (hi - lo).length() > FARTHEST:
+		return []
+	return [[Transform2D(0.0, lo - Vector2(2, 2)), Vector2(0.01, 0.01)], [Transform2D(0.0, hi + Vector2(2, 2)), Vector2(0.01, 0.01)]]
 
 
 func way(a: Vector2, b: Vector2, who: LiveMan) -> PackedVector2Array:
@@ -491,8 +552,16 @@ func way(a: Vector2, b: Vector2, who: LiveMan) -> PackedVector2Array:
 		return PackedVector2Array([a, b])
 	var crowd := []
 	for m: LiveMan in men.values():
-		if m != who and m.doing == LiveMan.STAND and m.rig.visible and m.pos().distance_to(b) > 0.7 and not (m == me and view != "room"):
-			crowd.append([m.pos(), 0.5])
+		if m == who or not m.rig.visible or m == me and view != "room":
+			continue
+		# (one who's on his way somewhere: round where he'll be standing)
+		var at := m.pos()
+		if m.doing != LiveMan.STAND:
+			if not m.to.has("at"):
+				continue
+			at = Vector2((m.to.at as Vector3).x, (m.to.at as Vector3).z)
+		if at.distance_to(b) > 0.7 and at.distance_to(a) > 0.6:
+			crowd.append([at, 0.5])
 	var w := plan.way(a, b, crowd)
 	if w.size() > 0 and a.distance_to(w[0]) > 0.05:
 		w.insert(0, a)
@@ -541,8 +610,17 @@ func knows(what: String) -> bool:
 	return what in COMMANDS
 
 
+## "{lead_world}" in a script is what Game.flags has under that name.
+static func filled(text: String) -> String:
+	if text.contains("{"):
+		for k in Game.flags:
+			text = text.replace("{%s}" % k, str(Game.flags[k]))
+	return text
+
+
 ## One command of a script. The waiting ones are the story player's (waits).
 func run(what: String, words: Array) -> void:
+	words = words.map(func(w): return filled(String(w)))
 	var a0 := String(words[0]) if words.size() > 0 else ""
 	var a1 := String(words[1]) if words.size() > 1 else ""
 	match what:
@@ -567,7 +645,9 @@ func run(what: String, words: Array) -> void:
 			for id in a0.split(","):
 				var m := _man(id)
 				if m != null:
-					m.face(spot(a1).origin)
+					var x := spot(a1)
+					# (the place he's standing at: the way you stand there)
+					m.face(x.origin if x.origin.distance_to(m.rig.position) > 0.35 else m.rig.position + x.basis.z.normalized() * 3.0)
 					if m == me and view != "room":
 						m.look = spot(a1).origin + Vector3(0, 1.5, 0)
 		"look":
@@ -586,12 +666,28 @@ func run(what: String, words: Array) -> void:
 			var m := _man(a0)
 			if m != null and m.man != null:
 				m.man.wear(a1 != "off")
+				m.hat = a1 != "off"
 		"gun":
 			_gun(a0, a1 != "off")
 		"carry":
 			var m := _man(a0)
 			if m != null:
 				m.carry(a1, "up" in words)
+		"comms":
+			for id in a0.split(","):
+				var m := _man(id)
+				if m != null:
+					m.on_comms(a1 if a1 != "" else "on")
+		"prop":
+			var old := place.get_node_or_null("Prop_" + a0)
+			if old != null:
+				old.name = "gone"
+				old.queue_free()
+			var it := LiveThings.make(a0) if a1 != "off" else null
+			if it != null:
+				it.name = "Prop_" + a0
+				place.add_child(it)
+				it.transform = spot(a1)
 		"gone":
 			for id in a0.split(","):
 				if men.has(key(id)):
@@ -606,9 +702,12 @@ func run(what: String, words: Array) -> void:
 		"pace":
 			_pace = float(a0)
 		"as":
-			names[a0.to_lower()] = a1.to_lower()
+			names[a0.to_lower()] = nobody(a0, words.slice(2)) if a1 == "trooper" else a1.to_lower()
 		"keep":
 			kept = true
+		"double":
+			var secs := float(a0)
+			_double = [float(a1) if a1 != "" else 0.6, secs, maxf(secs, 0.05)]
 		"sound":
 			var m: LiveMan = men.get(key(a1)) if a1 != "" else null
 			if m != null:
@@ -623,7 +722,7 @@ func put(id: String, mark: String, armed := false) -> void:
 		var m := _man(who[i], armed)
 		if m == null:
 			continue
-		m.rig.visible = true
+		m.rig.visible = m != me or view == "room"
 		m.put(_round(spot(mark), i))
 		if m == me:
 			you.pos = m.rig.position
@@ -646,6 +745,42 @@ func _round(at: Transform3D, i: int) -> Transform3D:
 	return Transform3D(at.basis, p)
 
 
+## The same place, or one beside it if somebody stands there by the time he
+## comes (or is just ahead of him): two men sent to one mark don't stand in
+## each other.
+func _free(at: Transform3D, who: LiveMan) -> Transform3D:
+	var taken := PackedVector2Array()
+	for m: LiveMan in men.values():
+		if m == who or not m.rig.visible or m.boss != null:
+			continue
+		if m.doing != LiveMan.STAND and m.to.has("at"):
+			if _bound.has(m) and not bool(_bound[m][1]):
+				continue
+			taken.append(Vector2(m.to.at.x, m.to.at.z))
+		else:
+			taken.append(m.pos())
+	for i in ROUND.size():
+		var t := _round(at, i)
+		var clear := true
+		for p in taken:
+			clear = clear and p.distance_to(Vector2(t.origin.x, t.origin.z)) > 0.55
+		if clear:
+			return t
+	return at
+
+
+func _settle() -> void:
+	for m: LiveMan in _bound.keys():
+		if m.doing == LiveMan.STAND:
+			_bound.erase(m)
+		elif not bool(_bound[m][1]) and m.doing == LiveMan.GO and m.total - m.gone < 2.4:
+			_bound[m][1] = true
+			var end: Transform3D = _bound[m][0]
+			var t := _free(end, m)
+			if t.origin.distance_to(end.origin) > 0.1:
+				m.go([t.origin], CrewBody._yaw(t.basis), m.runs)
+
+
 ## Off to a mark, past the ones before it. Several men go as a squad: not in
 ## step, not in one line, and each to a spot of his own round it.
 func walk(id: String, marks: Array, fast := false) -> void:
@@ -666,6 +801,7 @@ func walk(id: String, marks: Array, fast := false) -> void:
 		m.wait = 0.0 if i == 0 else 0.22 * i + randf() * 0.25
 		var yaw: Variant = CrewBody._yaw(end.basis)
 		m.go(points, yaw, fast)
+		_bound[m] = [end, false]
 
 
 func follow(id: String, boss: String) -> void:
@@ -791,12 +927,21 @@ func say(id: String, text: String, far := false, shown := "", colour := Color.WH
 		var d := _display(who)
 		shown = d[0]
 		colour = d[1]
+	for o: LiveMan in men.values():
+		if o != m and o.comms != null:
+			o.comms.talk(false)
+	if far and m != null and m.rig.visible:
+		m.on_comms("on")
 	# (on the comlink, but the picture has cut to him: over his own head then)
-	if far and m != null and view == "room" and _cam_forced != "" and cam.position.distance_to(m.rig.position) < 9.0:
+	if far and m != null and view == "room" and place.cams.has(_cam_forced) and (place.cams[_cam_forced].at as Vector3).distance_to(m.rig.position) < 9.0:
 		far = false
-	if m == null or far or not m.rig.visible or (m == me and view != "room"):
+	# (a close look at a thing, with nobody in the picture: his words don't cover it)
+	var thing: bool = view == "room" and place.cams.has(_cam_forced) and place.cams[_cam_forced].get("thing", false)
+	if m == null or far or not m.rig.visible or thing or (m == me and view != "room"):
 		_strip_say(id, text, far or m == null and id != "", shown, colour)
 		_line = _strip
+		if thing and m != null and not far:
+			_talks(m, text)
 	else:
 		var b := _box_of(m)
 		b.hold = _pace
@@ -857,7 +1002,9 @@ func _strip_say(id: String, text: String, radio: bool, shown: String, colour: Co
 	_strip_name.text = shown + ("  ·  on the comm" if radio and id.to_lower() not in ["computer", "you"] else "")
 	_strip_name.visible = shown != ""
 	_strip_name.add_theme_color_override("font_color", colour.lerp(UITheme.TEXT, 0.25))
-	_strip_text.custom_minimum_size.x = clampf(text.length() * 8.6, 260.0, 700.0)
+	var wide := clampf(text.length() * 8.6, 260.0, 700.0)
+	_strip_text.custom_minimum_size.x = wide
+	_strip_text.size = Vector2(wide, 0.0)       # (or its first frame is one letter wide and a mile high)
 	if id == "":
 		_strip_line = Speech.type_out(_strip_text, "", "[i]%s[/i]" % text)
 	else:
@@ -921,6 +1068,8 @@ func _step_lines(delta: float) -> void:
 	_strip_fade = move_toward(_strip_fade, 1.0 if _strip_on else 0.0, delta / 0.16)
 	_strip.modulate.a = _strip_fade
 	_strip.visible = _strip_fade > 0.0 and not _ask.visible
+	if _strip.visible and _strip_t < 0.4:
+		_strip.reset_size()
 	if _line == null:
 		if _strip_on and _strip_t > 1.6:
 			_strip_on = false
@@ -936,6 +1085,9 @@ func _step_lines(delta: float) -> void:
 			(_line as LiveBox).over = true      # (it fades by itself)
 	if is_over:
 		_line = null
+		for m: LiveMan in men.values():
+			if m.comms != null:
+				m.comms.talk(false)
 		said.emit()
 
 
@@ -1065,6 +1217,7 @@ func step(delta: float) -> void:
 			_later.erase(e)
 			run(e[1], e[2])
 	place.tick(delta)
+	_settle()
 	for m: LiveMan in men.values():
 		if m == me and view in ["eyes", "free"]:
 			continue
@@ -1207,12 +1360,32 @@ func _step_view(delta: float) -> void:
 		_:
 			_corner(delta)
 	_light_men()
+	_see_double(delta)
 	if float(_shake[1]) > 0.0:
 		_shake[1] = float(_shake[1]) - delta
 		var k := pow(clampf(float(_shake[1]) / float(_shake[2]), 0.0, 1.0), 1.4) * float(_shake[0]) / 14.0
 		var t := _t * TAU
 		cam.transform *= Transform3D(Basis.from_euler(Vector3(sin(t * 6.3) + 0.6 * sin(t * 9.7 + 1.0), 0.6 * sin(t * 5.1 + 2.0), 0.9 * sin(t * 7.1 + 0.5)) * 0.011 * k),
 			Vector3(sin(t * 5.7), sin(t * 8.9 + 0.7), 0.0) * 0.014 * k)
+
+
+## It comes in a second, throbs, and lets go again.
+func _see_double(delta: float) -> void:
+	if float(_double[1]) <= 0.0:
+		_rect.material = null
+		return
+	_double[1] = float(_double[1]) - delta
+	if _rect.material == null:
+		var m := ShaderMaterial.new()
+		m.shader = Shader.new()
+		m.shader.code = DOUBLE
+		_rect.material = m
+	var gone := float(_double[2]) - float(_double[1])
+	var k := smoothstep(0.0, 0.7, gone) * smoothstep(0.0, 0.9, float(_double[1])) * float(_double[0])
+	var apart := k * (0.35 + 0.65 * (0.5 - 0.5 * cos(gone * 2.4))) * (1.0 if motion else 0.4)
+	var mat := _rect.material as ShaderMaterial
+	mat.set_shader_parameter("k", clampf(k, 0.0, 1.0))
+	mat.set_shader_parameter("off", Vector2(0.034, 0.007 * sin(gone * 1.7)) * apart)
 
 
 ## Their light comes round with every cut, and holds still in between.

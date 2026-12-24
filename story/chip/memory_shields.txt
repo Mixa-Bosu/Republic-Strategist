@@ -1,14 +1,21 @@
 # The second memory (v0.96): Cider puts a small current beside the chip on
 # purpose, a few turns into the patrols. Casper on riot control: "same with
 # the military police". Played by memories.gd. The words are placeholders for
-# Casper to write over.
-[bg mixoo_medbay cut]
+# Casper to write over. In real time since Dec 24: aboard in
+# scripts/live/places/ship.gd, the memory itself in memory_steps.gd, through
+# your own eyes only.
 [music stop]
-[show cider neutral right]
+[place ship medbay]
+[put you exam_lie]
+[put cider exam_right]
+[helmet cider off]
+[cam exam]
+[wait 0.6]
+[look cider you]
 Cider: Lie back, sir. It's the smallest current this thing can make. I tried it on Stew first.
 You: And?
+[clip cider gest/nod]
 Cider: He asked for more salt. Ready? Three. Two.
-[hide cider fade]
 [sfx chip_pain]
 [flash white 0.5]
 [tint red 0.16]
@@ -16,23 +23,66 @@ Cider: He asked for more salt. Ready? Three. Two.
 He never says one.
 [sfx memory_flash]
 [flash white 0.9]
-[bg memory_steps 1.2]
-[zoom 1.12 16 center]
-[wait 0.8]
-Shields. Yours, and the next man's, and the next, locked edge to edge along the top of some steps.
-Below them, more people than you have ever seen in one place, and all of them angry.
-[show guardsman neutral left fade]
+[place memory_steps]
+[tint off]
+[as m1 guardsman]
+[as m2 guardsman]
+[as m3 guardsman]
+[as m4 guardsman]
+[as m5 guardsman]
+[as sarge guardsman]
+[put you you_stand]
+[view seat line only]
+[do white 0.8 0.01]
+[do white 0 2.4]
+[put guardsman l1]
+[put m1 l2]
+[put m2 l3]
+[put m3 r1]
+[put m4 r2]
+[put m5 r3]
+[put sarge behind]
+[walk sarge behind2]
+[do uneasy 0.45]
+[after 1.4 walk shouts shield]
+[after 3.6 do push]
+More people than you have ever seen in one place, and all of them angry.
+[do uneasy 0.75]
+[after 0.6 walk hood up2]
+[look guardsman you]
 Guardsman: Hold the line. Nobody hits anybody. We just stand here.
+[look guardsman over_there]
+[do push]
+[run shouts back]
+[after 0.5 run shouts shield]
+[after 1.5 do push]
+[wait 1.2]
+[do throw]
+[after 0.75 do cover]
+[wait_cue throw]
 [sfx boom_grenade -20]
 [flash orange 0.4]
 [shake 10 0.4]
-[bump guardsman]
-Something burning comes over the top. The man beside you is looking the wrong way. You're already moving, and your shield is over both of you.
+[clip guardsman rescue/dodge_back]
+[after 0.3 look guardsman you]
+[after 0.2 run shouts back]
+[after 0.4 run hood 2.6,-5.2,0]
+[wait 1.4]
+The man beside you is looking the wrong way. You're already moving, and your shield is over both of you.
+[do white 1 1.4]
+[wait 1.2]
 [sfx memory_flash -3]
 [flash white 0.8]
-[bg mixoo_medbay 0.8]
+[fade out 0.05]
+[place ship medbay]
+[put you exam_sit]
+[put cider exam_chat]
+[helmet cider off]
+[cam exam]
+[fade in 0.5]
+[flash white 0.8]
+[look you cider]
 [wait 0.4]
-[show cider neutral right fade]
 Cider: And you're back. You had your arm up the whole time, sir. Like you were carrying a door.
 ? What do you say?
 - "Again. Turn it up." -> again
@@ -40,16 +90,20 @@ Cider: And you're back. You had your arm up the whole time, sir. Like you were c
 
 [label again]
 [set memory_shields again]
+[clip cider gest/shake]
 Cider: No, sir. That's as far as I go with a chip I don't understand.
 [jump on]
 
 [label enough]
 [set memory_shields enough]
+[clip cider gest/nod]
 Cider: Good. I was going to say that if you didn't.
 [jump on]
 
 [label on]
+[walk cider exam_foot]
 Cider: It isn't only sleeping in there, sir. It's sitting on things. I'd like to know what else.
-[hide cider fade]
+[walk cider med_out]
+[cam auto]
 Your arm still aches. You know exactly how heavy that shield was, and how to stand so it never feels it.
 [end]

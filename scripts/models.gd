@@ -27,8 +27,8 @@ static func load_model(paths: Array) -> Node3D:
 
 ## Your trooper model scaled to a height, feet on y = 0, facing +Z.
 ## Returns null when there's no model file.
-## variant: "" = a plain trooper, "scientist", or "unassigned:" and a look
-## (Bodygroups.encode).
+## variant: "" = a plain trooper, "scientist", "unassigned:" and a look
+## (Bodygroups.encode), or "general:" and one of yours (LiveLooks).
 static func make_trooper(height: float, variant := "") -> Node3D:
 	var scene := find_scene(SCIENTIST_MODELS if variant == "scientist" else UNASSIGNED_MODELS)
 	if variant.begins_with("unassigned:"):
@@ -37,12 +37,14 @@ static func make_trooper(height: float, variant := "") -> Node3D:
 		var all := find_scene([Bodygroups.file_of(kit)] + UNASSIGNED_ALL)
 		if all:
 			scene = all
+	if LiveLooks.is_general(variant):          # you, without armour
+		scene = load(LiveLooks.MODEL)
 	if scene == null:
 		return null
 	var model: Node3D = scene.instantiate()
 	var holder := Node3D.new()
 	holder.add_child(model)
-	var box := bounds(model, Transform3D.IDENTITY)
+	var box := bounds(model, Transform3D.IDENTITY) if not LiveLooks.is_general(variant) else LiveLooks.BOX
 	if box.size.y > 0.001:
 		var k := height / box.size.y
 		model.scale = Vector3.ONE * k
@@ -53,6 +55,8 @@ static func make_trooper(height: float, variant := "") -> Node3D:
 		Bodygroups.add_parts(model, b)
 		fix_materials(model, Bodygroups.tex_prefixes(b))
 		Bodygroups.apply(model, b)
+	elif LiveLooks.is_general(variant):
+		LiveLooks.dress(model, variant)
 	else:
 		fix_materials(model, "" if variant == "scientist" else "unassigned_")
 	# Bone poses only stick once the skeleton is in the scene.

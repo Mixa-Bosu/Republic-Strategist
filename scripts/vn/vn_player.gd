@@ -758,9 +758,7 @@ func _process(delta: float) -> void:
 ## over: his line comes in on the radio ("Finch (radio): ...").
 func _say(who: String, text: String, over := false) -> void:
 	# {flag} in a line is that story flag's value (v0.50: "{retaliate_from}").
-	if text.contains("{"):
-		for k in Game.flags:
-			text = text.replace("{%s}" % k, str(Game.flags[k]))
+	text = LiveStage.filled(text)
 	var info: Dictionary = _characters.get(who.to_lower(), {})
 	# A clone whose name you haven't learned yet is just "Trooper" (v0.53).
 	var cid: String = VnBust.ALIAS.get(who.to_lower(), who.to_lower())
@@ -813,7 +811,7 @@ func _hush() -> void:
 func _show_choice(step: Dictionary) -> void:
 	if live.on():
 		_picks = step.options.map(func(o): return [o.text, o.goto])
-		live.ask(step.text, step.options.map(func(o): return o.text), float(_timer[0]) if not _timer.is_empty() else 0.0)
+		live.ask(LiveStage.filled(step.text), step.options.map(func(o): return LiveStage.filled(o.text)), float(_timer[0]) if not _timer.is_empty() else 0.0)
 		_choices = live.options
 		return
 	_box_on(true)

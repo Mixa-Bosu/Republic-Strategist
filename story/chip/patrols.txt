@@ -4,28 +4,53 @@
 # building on them, and a NEW mechanic, assigning troopers to patrol a
 # planet, only ONE detachment can patrol a planet at a time, they act as the
 # first responders/first unit in defensive ground ops (MP role recommended)").
-[bg mixoo_command cut]
+[place ship command]
 [music crew]
-[show minks neutral left]
+[do globe on]
+[put you table_1]
+[put minks table_3]
+[put soi window_2]
+[put chime post_chime]
+[put rook rack]
+[put hunker desk]
+[put bell bank]
+[cam table]
+[look you minks]
+[after 0.5 walk soi table_5]
 Minks: Here's the plan, General. Anaxes has three big cities and a dozen little ones. Every one of them has spacers, dock crews, smugglers and old soldiers.
+[cam table_low]
+[clip minks gest/hands_forward]
 Minks: Somebody out there has seen that eye. On a crate, a hull, a jacket. We go and ask.
-[show soi neutral right]
+[cam table_far]
+[look you soi]
 Soi: A patrol, sir. One detachment on the streets of a world. They keep the peace, they show the logo round, and they listen.
 Soi: And if the droids ever land there, the patrol's already on the ground. They're first in.
+[cam table_low]
+[look you minks]
+[clip minks gest/shake]
 Minks: One detachment per world, though. Any more and the locals start calling it an occupation.
+[cam table]
+[after 1.5 walk rook table_7]
 Soi: Military Police are best at it, sir. It's what they're trained for. Order behind the lines, and holding the line when it comes to them.
-[hide soi]
-[show chime neutral right]
+[cam table_low]
+[look you chime]
+[face chime you]
+[clip chime gest/happy_hand]
 Chime: And while they ask, I'll make sure people want to answer. Walk the markets with you, sir, meet the officials, run a campaign on the holonet.
 Chime: Nobody tells a secret to a trooper they don't like. Everybody tells a secret to a trooper who fixed their water.
 Minks: That's Chime's office, sir. The people of every world we hold are his to win.
-[hide chime]
-[show rook neutral right]
+[cam war_low]
+[look you rook]
 Rook: And one world isn't enough to ask on, General. Whoever made that chip isn't hiding on Anaxes.
+[do map on]
+[cam table_far]
 Rook: We take more worlds. Every one we take is another city full of people to ask, and another place to build. Docks, infirmaries, whatever they need.
-[hide rook]
-[zoom 1.08 10 left]
+[cam table]
+[look you minks]
+[face minks you]
 Minks: So. Patrols on Anaxes first. Then we win the people over, we build, and we take the next world, and the next, and we keep asking.
+[cam table_low]
+[clip minks gest/hard_nod]
 Minks: Somebody will know that eye, sir. I'd bet my rank on it.
-[zoom 1 1]
+[wait 0.6]
 [end]

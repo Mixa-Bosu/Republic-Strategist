@@ -2,19 +2,36 @@
 # picked "Fight beside them once" for how you meet each regiment. Mixa, Whisk
 # and the 50th's own Bell were painted for him on Dec 19; the words are ours
 # until he writes his own.
-[bg mixoo_command cut]
+[place ship command]
 [music crew]
-[show starrs neutral left]
+[put starrs bank]
+[put minks table_3]
+[put chime post_chime]
+[put hunker desk]
+[put bell crate]
+[put you table_1]
+[cam war_low]
+[walk you -4.4,1.35,255]
+[after 0.6 face starrs you]
+[wait 1.0]
+[cam bank]
+[wait_for you]
 Starrs: Here we go, sir. Listen to that. Not a crackle on it.
+[face starrs bank]
 [sfx radio_static -14]
+[cam bank_2]
 Mixa: Republic ship, this is Sergeant Mixa, 50th Saberjowl Regiment, from the bottom of a very large hole on Utapau. Hope you're having a nicer day than we are.
 Whisk: Tell them about the brain, Sarge.
 Mixa: There's one tactical droid down here, TX-19. Every droid on Utapau does what it says. Take it down and they all stop.
+[cam bank]
+[look you starrs]
 Bell50: I've been looking at it for two days, sir. Even its guards have guards.
 Mixa: There are three of us and one rocket launcher. We'd love some company. Mixa out.
 [sfx radio_static -14]
+[face starrs you]
 Starrs: They've got a Bell too, sir. I haven't told ours.
-[show minks neutral right]
+[walk minks -4.2,2.6,235]
+[wait 1.4]
 Minks: One droid, and the whole planet goes quiet. That's worth a gunship, General.
 ? What do you say?
 - "Let's switch it off." -> off
@@ -22,6 +39,7 @@ Minks: One droid, and the whole planet goes quiet. That's worth a gunship, Gener
 
 [label off]
 [set starrs_mixa off]
+[clip starrs gest/happy_hand]
 Starrs: I'll tell him, sir! He'll say something polite, I bet.
 [jump plan]
 
@@ -31,6 +49,14 @@ Starrs: And he still says please on the net, sir.
 [jump plan]
 
 [label plan]
+[do map utapau]
+[walk minks table_7]
+[after 0.3 walk you table_8]
+[cam war_low]
+[wait_for minks]
+[look you minks]
 Minks: Send a ship with a detachment aboard to Utapau, General. When she gets there, choose RELIEVE. Captain Uro goes down with them.
+[cam table]
 Minks: Never mind the rest of the droids. Bring TX-19 down and they'll drop where they stand.
+[wait 0.4]
 [end]

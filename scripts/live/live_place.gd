@@ -71,6 +71,8 @@ func mark_yaw(called: String) -> float:
 ## A fixed camera. look: a point, or a man's id to turn after him. room: the
 ## space it belongs to. The corner cameras cut to the one whose room the man
 ## they follow is in, as the old games did.
+## (cams[NAME].thing = true: a close look at a thing. Whoever talks meanwhile
+## does it along the bottom.)
 func camera(called: String, at: Vector3, look: Variant, fov := 60.0, room: Variant = null) -> void:
 	cams[called] = {"at": at, "look": look, "fov": fov, "room": room}
 

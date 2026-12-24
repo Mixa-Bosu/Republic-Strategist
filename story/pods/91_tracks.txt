@@ -1,20 +1,33 @@
 # The other one's got no boots (v0.164, pods.gd and beside.gd): the 91st
 # Headhunters have found Lt. Looker and Pte. Crowe on Saleucami. In a campaign
 # from before that the 91st's own call plays instead (story/side/91_call.txt).
-[bg mixoo_command cut]
+[place ship command]
 [music crew]
-[fade in 0.6]
+[put chime bank]
+[put finch crate]
+[put minks table_3]
+[put vale post_vale]
+[put hunker desk]
+[put you table_1]
+[cam war_low]
+[walk you -4.4,1.35,255]
+[after 0.7 walk finch -4.7,-0.9,300]
+[wait 0.6]
 A new voice on the radio, and engines behind it.
-[show chime neutral right]
-[show finch neutral left]
+[cam bank]
+[wait_for you]
 Merrick: Any Republic ship over Saleucami. Sergeant Merrick, 91st Headhunters Company. We've been following some footprints for two days. One of them's an officer. You can see where he's stopped to wipe his boots.
+[look finch chime]
 Mellow: The other one's got no boots.
 [wait 0.5]
-[bump finch]
-[bump chime]
+[look finch you]
+[face chime finch]
+[clip finch life/fist_pump]
+[after 0.2 clip chime life/cheer]
 Everybody: CROWE!
 [music won]
 [sfx radio_static -10]
+[after 0.4 walk minks -4.2,2.6,235]
 Looker (radio): General. Lieutenant Looker. I should like it on record that I have walked across half a planet with this man.
 Crowe (radio): He carried me for some of it, sir. He doesn't want that on record.
 ? What do you ask?
@@ -32,7 +45,8 @@ Looker (radio): Only my armour, sir. Please don't look at it.
 [jump guns]
 
 [label guns]
-[hide finch]
+[cam war_low]
+[face chime bank]
 [jump_if 91_ours yes ours]
 Merrick: There are two big guns down here that shoot at anything trying to land. Your lads have been living underneath one of them. We're out of charges. Bring some, and they'll walk you in.
 [jump plan]
@@ -42,8 +56,15 @@ Merrick: You've got the planet, sir. Nobody's told the guns. There are two big o
 [jump plan]
 
 [label plan]
-[show minks neutral left]
+[do map saleucami]
+[cam bank]
+[face minks you]
+[look you minks]
 Minks: Send a ship with a detachment aboard to Saleucami, General. When she gets there, choose RELIEVE. Put a charge on both guns, then get clear.
+[face chime you]
 Chime: And BOOTS, sir! Should I put boots on the list?
+[look minks chime]
+[wait 0.4]
 Minks: ...He's got a pair, lad.
+[wait 0.5]
 [end]
