@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.155 (Dec 24): The ship's deck on the boarding card
+Casper, on the idea of a small deck plan there: "yeah draft that up and show me". The first draft was drawn as boxes on a dark plate ("looks very blocky and AI like", "it looks like a png slapped in there"). The second is this one, and he picked "Put it in the game".
+
+- **The Board card shows the deck you'd fight on**, the real one with the roof off, as a hologram on the card itself: amber while the card is picked, blue while it isn't. Your shuttle in the hangar on the left, the bridge on the right. A light runs in from the hangar, and another one now and then takes the way to the bridge.
+- **Room names:** point at the deck or press M, and a big version comes up where the ship was. M again puts it away.
+- **What you find out aboard stays off it:** droids, crates, barricades and strongboxes.
+- It is the layout of that very ship: her class, her commander's tactics, her own doors and rooms. The same before and after a failed try, and after loading.
+- The Board card is wider than the other two.
+- Help library, Boarding: "Deck plan".
+- Checked: 168 decks for names on top of each other, 48 cards against the deck of the fight, windows from 1024x768 to 2560x1080, stepping through ships faster than their pictures come, closing half-way, nobody there to send.
+
+- For other code: `DeckStage.shoot(d, host)` builds the deck of a derelict a few milliseconds a frame, takes one picture and throws the deck away. `DeckChart` shows it, `DeckChart.new(true)` with names. `ShipDeck.of(d)` is the plan of a derelict's deck (`battle.deck_plan` asks it too).
+
 ## v0.154 (Dec 24): Every class has two masteries
 Casper, on "Give the other nine classes a second mastery too?": "Yes, add nine new ones". So a new warrant officer picks one of two in every class.
 

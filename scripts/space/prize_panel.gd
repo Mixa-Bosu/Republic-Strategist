@@ -15,10 +15,13 @@ extends Control
 signal board_requested(id: int, army_id: int, squad_name: String)
 signal settled(card: Dictionary)          ## the dice or the cutters are done: the report to show
 
+const WIDE := Vector2(584, 290)           ## how wide the first card is, and the others
+const PLAN := Vector2(290, 150)           ## the deck's hologram on it
 const GUARD := 400                        ## ms before a key counts (you may still be hammering one)
 const HOLO := "
 shader_type canvas_item;
 render_mode blend_add;
+uniform float fade = 1.0;      // (its own: the colour below knows nothing of modulate)
 // Light on the air: her hull in blue with scanlines, and what burns stays hot.
 void fragment() {
 	float t = floor(TIME * 11.0);
@@ -28,7 +31,7 @@ void fragment() {
 	float hot = smoothstep(0.2, 0.45, c.r - c.b) * smoothstep(0.1, 0.3, c.r);
 	float lines = 0.78 + 0.22 * sin(UV.y * 560.0 - TIME * 5.0);
 	vec3 blue = mix(vec3(0.02, 0.16, 0.34), vec3(0.72, 0.94, 1.0), smoothstep(0.03, 0.75, light)) * smoothstep(0.004, 0.07, light);
-	COLOR = vec4(mix(blue * lines, vec3(1.0, 0.5, 0.15) * (0.5 + light), hot), 1.0);
+	COLOR = vec4(mix(blue * lines, vec3(1.0, 0.5, 0.15) * (0.5 + light), hot) * fade, 1.0);
 }
 "
 
@@ -57,6 +60,10 @@ var _team: HBoxContainer
 var _row: HBoxContainer
 var _speaker: HoloSpeaker
 var _standing: Button
+var _chart: DeckChart                     ## her deck plan on the first card ...
+var _big: DeckChart                       ## ... and with every room's name, over the hologram
+var _open := 0.0                          ## how far the big one has come up (0 to 1)
+var _pinned := false                      ## M keeps it up
 
 
 func _ready() -> void:
@@ -94,6 +101,16 @@ func _ready() -> void:
 	_view.material = hm
 	add_child(_view)
 	_build_stage()
+	_big = DeckChart.new(true)
+	_big.anchor_left = 0.5
+	_big.anchor_right = 0.5
+	_big.offset_left = -480
+	_big.offset_right = 480
+	_big.offset_top = 134
+	_big.offset_bottom = 340
+	_big.modulate.a = 0.0
+	_big.hide()
+	add_child(_big)
 
 	var head := VBoxContainer.new()
 	head.anchor_right = 1
@@ -215,8 +232,8 @@ func open(id := -1) -> bool:
 		return false
 	if not visible:
 		_at = Time.get_ticks_msec()
+	show()                 # (first: her deck is only taken for somebody who's looking)
 	_show(id if not Game.derelict_by_id(id).is_empty() else int(all[0].id))
-	show()
 	move_to_front()
 	return true
 
@@ -228,6 +245,7 @@ func close() -> void:
 		_line = null
 	_id = -1
 	_spoke = ""
+	DeckStage.let_go()
 
 
 func _next(by: int) -> void:
@@ -242,7 +260,9 @@ func _show(id: int) -> void:
 	_id = id
 	_party = 0
 	_pick = 0
+	_pinned = false
 	_fill()
+	_scan(Game.derelict_by_id(id))
 
 
 func _fill() -> void:
@@ -340,6 +360,8 @@ func _show_standing() -> void:
 # ================================================================ the three cards
 
 func _fill_cards(d: Dictionary) -> void:
+	if _chart != null and _chart.get_parent() != null:
+		_chart.get_parent().remove_child(_chart)
 	_clear(_row)
 	_cards.clear()
 	var problem: String = Game.prize_problem(d)
@@ -360,6 +382,8 @@ func _fill_cards(d: Dictionary) -> void:
 		var along := Cast.along_line(String(d.get("story", "")))
 		if along != "":
 			c.add_child(_chip("plus", along.trim_suffix("."), UITheme.MUTED, 15))
+
+	_add_plan()
 
 	# (The first one is yours to fight: Casper, Dec 23.)
 	var yours := "Not on your first boarding" if Game.must_board(d) else ""
@@ -407,6 +431,51 @@ func _fill_cards(d: Dictionary) -> void:
 	_mark()
 
 
+## Her deck as light on the right half of the first card, over a small disc.
+func _add_plan() -> void:
+	if _chart == null:
+		_chart = DeckChart.new()
+	var b: Button = _cards[0].button
+	var side := Control.new()
+	side.anchor_left = 1
+	side.anchor_right = 1
+	side.offset_left = -PLAN.x - 14
+	side.offset_right = -14
+	side.offset_top = 40
+	side.offset_bottom = 40 + PLAN.y
+	side.draw.connect(func(): DeckChart.floor_disc(side, _chart.warm))
+	b.add_child(side)
+	side.add_child(_chart)
+	UITheme.fill(_chart)
+	_chart.offset_bottom = -22
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_END
+	foot.anchor_left = 1
+	foot.anchor_right = 1
+	foot.anchor_top = 1
+	foot.anchor_bottom = 1
+	foot.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	foot.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	side.add_child(foot)
+	foot.add_child(UITheme.label("Room names", 15, UITheme.MUTED))
+	foot.add_child(UITheme.key_cap("M", Color("d8f3ff"), 13))
+	_quiet(side)
+
+
+## Her deck comes up when its picture has been taken (DeckStage).
+func _scan(d: Dictionary) -> void:
+	if d.is_empty():
+		return
+	_chart.put(DeckStage.ready_of(d))
+	_big.put(DeckStage.ready_of(d))
+	_chart.again()
+	var looking := func() -> bool: return is_visible_in_tree() and int(d.id) == _id
+	var shot: Dictionary = await DeckStage.shoot(d, self, looking)
+	if not shot.is_empty() and looking.call():
+		_chart.put(shot)
+		_big.put(shot)
+
+
 ## Men against droids, in big numbers.
 func _versus(men: int, droids: int) -> Control:
 	var h := HBoxContainer.new()
@@ -424,7 +493,7 @@ func _card(act: String, icon: String, text: String, sub: String, off: String) ->
 	var i := _cards.size()
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(342, 204)
+	b.custom_minimum_size = Vector2(WIDE.x if i == 0 else WIDE.y, 204)
 	b.disabled = off != ""
 	b.mouse_entered.connect(func():
 		if off == "":
@@ -504,6 +573,9 @@ func _mark() -> void:
 			(c.button as Button).add_theme_stylebox_override(st, sb)
 		(c.icon as TextureRect).modulate = UITheme.AMBER_TEXT if on else UITheme.LINE
 		(c.title as Label).add_theme_color_override("font_color", UITheme.AMBER_TEXT if on else UITheme.TEXT)
+	_chart.warm = 1.0 if _pick == 0 and _cards[0].off == "" else 0.0
+	_chart.power = 1.0 if _cards[0].off == "" else 0.55
+	(_chart.get_parent() as Control).queue_redraw()
 
 
 func _do(i: int) -> void:
@@ -566,13 +638,26 @@ func _process(delta: float) -> void:
 	if _rig != null:
 		_rig.rotate_y(delta * 0.16)
 		_rig.frame(_t, delta)
+	_turn_plan(delta)
 	_tick()
+
+
+## Point at the plan (or press M) and the big one takes the hologram's place, as
+## soon as there is one.
+func _turn_plan(delta: float) -> void:
+	var on := not _big.empty() and (_pinned or _chart != null and _chart.is_visible_in_tree() and _chart.get_global_rect().has_point(get_global_mouse_position()))
+	_open = move_toward(_open, 1.0 if on else 0.0, delta * 4.5)
+	var u := _open * _open * (3.0 - 2.0 * _open)
+	_big.visible = _open > 0.0
+	_big.modulate.a = u
+	(_view.material as ShaderMaterial).set_shader_parameter("fade", 1.0 - u)
+	_disc.modulate.a = 1.0 - u
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not (event is InputEventKey) or not event.pressed:
 		return
-	if not event.keycode in [KEY_ESCAPE, KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D, KEY_UP, KEY_W, KEY_DOWN, KEY_S, KEY_TAB, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_1, KEY_2, KEY_3]:
+	if not event.keycode in [KEY_ESCAPE, KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D, KEY_UP, KEY_W, KEY_DOWN, KEY_S, KEY_TAB, KEY_M, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_1, KEY_2, KEY_3]:
 		return
 	get_viewport().set_input_as_handled()
 	if event.keycode == KEY_ESCAPE:
@@ -594,6 +679,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_swap(1)
 		KEY_TAB:
 			_next(1)
+		KEY_M:
+			_pinned = not _pinned
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 			_do(_pick)
 		KEY_1, KEY_2, KEY_3:

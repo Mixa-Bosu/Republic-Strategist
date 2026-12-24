@@ -39,6 +39,16 @@ const ROOM_NAMES := {
 
 # ================================================================ layout
 
+## The inside of this drifting ship (Game's "prizes"): her class's own map, the
+## way her commander runs her, and the same again on every visit (DeckPlans).
+static func of(d: Dictionary) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = DeckPlans.seed_of(d)
+	var p := plan(String(d.get("kind", d.get("deck", "frigate"))), rng, DeckPlans.habit(d))
+	p.seed = DeckPlans.seed_of(d)      # (her crates look the same next time too)
+	return p
+
+
 ## Works out a deck. ship: her class (or a deck size: its first class). habit:
 ## DeckPlans.HABITS. The same rng seed gives the same ship. Everything is in
 ## tiles: grid[x][y], x along the ship (hangar first, bridge last), y across.

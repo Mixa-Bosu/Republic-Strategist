@@ -302,6 +302,7 @@ const TOPICS := [
 		"[b]Ships adrift[/b]\nWhich: crippled frigates and capital ships after a victory\nTime: 24 turns\nPrizes switch in battle: gunners disable instead of destroy",
 		"[b]Craft terminal[/b]\nLocation: hangar, beside the pad\nSwaps: gunship, attack shuttle. Time: 11 seconds\nBoarding: attack shuttle. Landing: gunship",
 		"[b]Options[/b]\nBoard: you command the squad\nSend Hunker: dice, odds on the card\nStrip for parts: safe, small reward, leader escapes\nNo decision: Hunker strips the ship",
+		"[b]Deck plan[/b]\nLocation: on the Board card. Hangar: left. Bridge: right\nRoom names: point at the deck, or M\nNot shown: droids, crates, barricades, strongboxes",
 		"[b]Squad size[/b]\nOne detachment: 4 soldiers. Research: 6, then 8\nTracker campaign: frigate 8, capital ship 10, battleship 12",
 		"[b]Objective[/b]\nNeutralise all hostiles, or take the helm",
 		"[b]Enemy leader[/b]\nWipes the computers: 3 to 6 rounds, then runs to the escape pods\nF: find the leader\nCaptured: brig, or 200 credits and intel",

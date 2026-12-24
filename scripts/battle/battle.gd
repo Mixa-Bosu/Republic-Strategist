@@ -3501,14 +3501,9 @@ func start_prize(d: Dictionary, a: Dictionary, squad: Dictionary) -> void:
 	_prize_brief()
 
 
-## The inside of this ship: her class's own map, the way her commander runs
-## her, and the same again on every visit (DeckPlans).
+## The inside of this ship (ShipDeck.of: the boarding card shows the same one).
 func deck_plan(d: Dictionary) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = DeckPlans.seed_of(d)
-	var plan := ShipDeck.plan(String(d.get("kind", d.get("deck", "frigate"))), rng, DeckPlans.habit(d))
-	plan.seed = DeckPlans.seed_of(d)      # (her crates look the same next time too)
-	return plan
+	return ShipDeck.of(d)
 
 
 ## Dev menu: a boarding action with made-up clones. Nothing is kept. ship: a
