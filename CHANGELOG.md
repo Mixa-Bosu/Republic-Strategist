@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.153 (Dec 24): The new blasters have their own sounds, and a droid's parts know what they land on
+Casper's picks from the fourth round of the listening page.
+
+- **DC-15A:** the clones' own blaster, deeper and with a kick.
+- **Clone snipers** have the heavy blast he liked for that ("Lets make D the sniper when we eventually use it"). The sharpshooter droids keep the shot he picked before, so you hear which side fired.
+- **Z-6:** a laser gun held down for as long as the barrels fire. They wind up for almost a second before it, loudest at the first bolt, and run out after the last one.
+- **A droid breaks** the way he picked, and its parts hit the floor. On a ship's deck, a compound's floor, a platform or a landing pad they ring on metal. Everywhere else they land muffled ("it sounds like they land on metal, so just muffle it a bit if the ground isnt metal").
+- For other code: `view.on_metal(place)` says if the ground is metal there. `view.gun_heard(u, i)` plays a gun; one with `"one"` in `Guns.LIST` has a sound for its whole burst. `Sfx.play_at` can start partway into a sound. `tools/gun_sfx.py` is gone, nothing needs it.
+- Checked: every gun fired and listened in on, droids broken on both kinds of ground, three whole battles.
 ## v0.152 (Dec 24): Casper's songs
 Casper: "Done music and sound". All thirteen of his picks off the "Music picks" page are in. The songs are by Scott Buckley (CC BY 4.0), two are by Luis Humanoide.
 

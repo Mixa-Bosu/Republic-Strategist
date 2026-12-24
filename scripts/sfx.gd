@@ -25,7 +25,7 @@ const DIR := "res://assets/audio/sfx/"
 ## (v0.134: the new clicks are made at that loudness, so they are not in here.)
 const VOLUME := {"text_blip": -16.0, "radio_open": -10.0, "reveal_rise": -7.0,
 	# (louder than their files can be without breaking up)
-	"stun_shot": 1.7, "boom_big": 0.3, "boom_orbital": 1.7, "bridge_fall": 1.2, "wind_snow": 7.2, "wind_ash": 1.1, "war_far": 0.6,
+	"stun_shot": 1.7, "rifle_long": 1.2, "sniper_rifle": 0.5, "boom_big": 0.3, "boom_orbital": 1.7, "bridge_fall": 1.2, "wind_snow": 7.2, "wind_ash": 1.1, "war_far": 0.6,
 	"turn_yours": 1.6, "turn_droids": 1.7, "contact": 0.7, "kill_slow": 1.2, "report_won": 1.7, "report_lost": 2.5}
 ## Every moment in the game has a sound of its own, by its own name. Until its
 ## file is in the folder, one the game already had stands in: [file, dB, pitch].
@@ -34,7 +34,7 @@ const STAND_INS := {}
 ## What comes in crowds (a squad's boots, the bolts of a burst) starts at most
 ## once in this many milliseconds, whoever makes it.
 const SPACING := {"step_ground": 60, "step_b1": 70, "step_b2": 90, "hit_ground": 70, "hit_metal": 70, "hit_armour": 70, "bolt_past": 110,
-	"shield_hit": 60, "boom_grenade": 60, "cover_smash": 120, "body_fall": 60, "droid_break": 60, "water_splash": 90, "charge_beep": 300,
+	"shield_hit": 60, "boom_grenade": 60, "cover_smash": 120, "body_fall": 60, "droid_break": 60, "droid_break_deck": 60, "water_splash": 90, "charge_beep": 300,
 	"fighter_guns": 320, "fighter_guns_droid": 320, "fighter_guns_pad": 320, "flak": 260, "ship_shield_hit": 420, "hull_hit": 460, "torpedo": 700, "torpedo_hit": 500, "boom_fighter": 220, "pod_launch": 350, "fighter_launch": 900, "fighter_pass": 5200,
 	"ui_hover": 40, "map_zoom": 45, "contact": 400}
 ## Played once, these are another file: radio_static.wav is the flat hiss that
@@ -211,7 +211,8 @@ static func _one_click(name: String, p: AudioStreamPlayer) -> bool:
 
 
 ## Plays a sound from a spot in the 3D world.
-static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitter: float = 0.08, pitch: float = 1.0) -> void:
+## from_s: how many seconds into it it starts.
+static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitter: float = 0.08, pitch: float = 1.0, from_s: float = 0.0) -> void:
 	if _crowded(name):
 		return
 	var from := source(name)
@@ -229,7 +230,7 @@ static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitt
 	at.get_tree().root.add_child(p)
 	p.global_position = at.global_position
 	p.finished.connect(p.queue_free)
-	p.play()
+	p.play(from_s)
 
 
 ## A looping background sound owned by a node (stops when it's freed or hidden).

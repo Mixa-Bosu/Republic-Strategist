@@ -339,7 +339,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
 - Mess hall sounds (`tray`, `ladle`): made for this game with a small Python synth (`tools/meal_sfx.py`).
 - The clones' work about the ship (`job_cloth`, `job_strings`): made for this game with a small Python synth (`tools/job_sfx.py`).
 - Droid radio and item unlocked sounds (`droid_radio_*`, `reveal_*`): made for this game with small Python synths (`tools/droid_radio_sfx.py`, `tools/reveal_sfx.py`).
-- Blaster bolt (`blaster_clone`) and ships' guns (`turbolaser`): ["Electrical Tape Pull - Fast"](https://freesound.org/s/361645/) and ["Electrical Tape Pull - Slow"](https://freesound.org/s/361643/) by harveyjnz, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut short; the fast one is soft-clipped to give it body.
+- Blaster bolt (`blaster_clone`, deeper in `rifle_long`) and ships' guns (`turbolaser`): ["Electrical Tape Pull - Fast"](https://freesound.org/s/361645/) and ["Electrical Tape Pull - Slow"](https://freesound.org/s/361643/) by harveyjnz, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut short; the fast one is soft-clipped to give it body.
 - Gunship and fighter fly-bys (`laat_pass`, `v19_pass`): ["Spaceship flyby"](https://freesound.org/s/703913/) by humanoide9000, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut and faded.
 - Lighter blaster (`blaster_light`): ["Sci Fi Gun Shot"](https://freesound.org/s/317136/) by Bird_man, CC0. A capital ship going by (`cruiser_pass`): ["This_is_explosive"](https://freesound.org/s/73538/) by Snipperbes, CC0, with its bang faded off.
 - Sounds from [Freesound](https://freesound.org), picked by Casper, cut, layered and set to one loudness for this game. Files in `assets/audio/sfx/`, several takes of one sound end in `_1`, `_2`...; [CC0](https://creativecommons.org/publicdomain/zero/1.0/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) or [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) as it says there. By their makers:
@@ -395,7 +395,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
   - goose_bumps: ["Door kick"](https://freesound.org/s/175679/) (`door_ram`; CC BY 4.0)
   - greyfeather: ["building collapse / demolition"](https://freesound.org/s/712918/) (`bridge_fall`; CC0)
   - guitarduane: ["SDL Jet Engine Spool Up"](https://freesound.org/s/788132/) (`laat_start`; CC BY 4.0)
-  - Headphaze: ["Fighter Jet Aircraft Fly by (synthesised)"](https://freesound.org/s/347795/) (`fighter_pass`; CC0)
+  - Headphaze: ["Sci-Fi Gunshot - Heavy Blast Weapon"](https://freesound.org/s/742583/) (`sniper_rifle`; CC BY 4.0), ["Fighter Jet Aircraft Fly by (synthesised)"](https://freesound.org/s/347795/) (`fighter_pass`; CC0)
   - Hybrid_V: ["Starship Landing Sequence"](https://freesound.org/s/381679/) (`shuttle_land`; CC BY 4.0), ["Sci-Fi Weapons Deploy"](https://freesound.org/s/321215/) (`build_start`; CC BY 4.0)
   - IneQuation: ["walkietalkie_eot"](https://freesound.org/s/27878/) (`turn_yours`, `turn_droids`, `call_in`, `report_won`, `report_lost`; CC BY 3.0)
   - InspectorJ: ["UI Confirmation Alert, B1"](https://freesound.org/s/403011/) (`goal_done`; CC BY 4.0), ["Ambience, Rain, Heavy, C"](https://freesound.org/s/321171/) (`rain_loop`; CC BY 4.0), ["Thunder, Very Close, No Rain, C"](https://freesound.org/s/321654/) (`thunder_near`; CC BY 4.0), ["Ambience, Airbus Plane, Interior, Loop, A"](https://freesound.org/s/321169/) (`shuttle_in`; CC BY 4.0), ["UI Confirmation Alert, B4"](https://freesound.org/s/403014/) (`game_saved`; CC BY 4.0)
@@ -408,7 +408,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
   - joshuaH628: ["Soldier running"](https://freesound.org/s/618542/) (`step_ground`; CC BY 3.0)
   - Jummit: ["Soft UI Button Click"](https://freesound.org/s/528561/) (`ui_click`, `clock_pause`; CC0)
   - juskiddink: ["Nearby explosion with debris"](https://freesound.org/s/108641/) (`boom_orbital`; CC BY 4.0), ["Cinematic boom"](https://freesound.org/s/130890/) (`lamp_green`; CC BY 4.0)
-  - kantouth: ["Flak_Exp"](https://freesound.org/s/104398/) (`flak`; CC BY 4.0)
+  - kantouth: ["Gatling Gun Wind Down"](https://freesound.org/s/104400/) (`z6_stop`; CC BY 4.0), ["Flak_Exp"](https://freesound.org/s/104398/) (`flak`; CC BY 4.0)
   - kev_durr: ["Electric Sparks"](https://freesound.org/s/396470/) (`shield_down`; CC0)
   - Kinoton: ["Computer Beeps and Signals"](https://freesound.org/s/351257/) (`hack_work`, `hack_done`, `cockpit_on`, `research_done`; CC0), ["Room Tone, Sci Fi, Large Hall"](https://freesound.org/s/353159/) (`room_war`; CC0)
   - klangfabrik: ["Laser Cannon 03"](https://freesound.org/s/232936/) (`blaster_sniper`; CC0)
@@ -452,8 +452,9 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
   - rhodesmas: ["Deep Space Vibrations Ambience Loop"](https://freesound.org/s/321723/) (`space_bed`; CC BY 4.0)
   - ryanconway: ["Grenade Throw"](https://freesound.org/s/161622/) (`grenade_arm`; CC BY 4.0)
   - RyanKingArt: ["Raining In the City Ambience"](https://freesound.org/s/607228/) (`street_rain`; CC0), ["Sci-Fi Doors-Airlock Sound Effect"](https://freesound.org/s/607265/) (`door_open`; CC0)
-  - SamsterBirdies: ["Auto Cannon 1"](https://freesound.org/s/581600/) (`fighter_guns_droid`; CC0), ["Astronomical Explosion"](https://freesound.org/s/760509/) (`boom_ship`; CC0), ["Jet engine startup"](https://freesound.org/s/491407/) (`shuttle_start`; CC0)
+  - SamsterBirdies: ["Auto Cannon 1"](https://freesound.org/s/581600/) (`rifle_long`, `fighter_guns_droid`; CC0), ["Scrap metal dropping / crashing"](https://freesound.org/s/587443/) (`droid_break`, `droid_break_deck`; CC0), ["Astronomical Explosion"](https://freesound.org/s/760509/) (`boom_ship`; CC0), ["Jet engine startup"](https://freesound.org/s/491407/) (`shuttle_start`; CC0)
   - Samulis: ["Plate Armor- Rustle 5"](https://freesound.org/s/209404/) (`drag_body`; CC BY 4.0)
+  - scorepion: ["minigun"](https://freesound.org/s/424917/) (`z6_spin`; CC0)
   - sevenbsb: ["Air Impact Wrench"](https://freesound.org/s/349398/) (`module_fit`; CC0)
   - sgossner: ["leather rustle 3"](https://freesound.org/s/209397/) (`shield_raise`; CC BY 4.0)
   - SilverIllusionist: ["Energy Pulse 2"](https://freesound.org/s/673555/) (`shield_down`; CC BY 4.0), ["Energy Burst"](https://freesound.org/s/668645/) (`ion_shot`; CC BY 4.0), ["Warp Core 1"](https://freesound.org/s/669566/) (`room_reactor`; CC BY 4.0), ["Cinematic Hit 3"](https://freesound.org/s/639310/) (`title_press`, `world_won`; CC BY 4.0), ["Horror Sting (Deep in the Void) 1"](https://freesound.org/s/655387/) (`new_campaign`, `world_lost`; CC BY 4.0)
@@ -471,11 +472,12 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
   - sturmankin: ["concrete_17a_boots_walk"](https://freesound.org/s/272253/) (`step_crew`; CC0)
   - Supakid13: ["Sniper Scope zoom in"](https://freesound.org/s/210018/) (`aim_in`; CC0)
   - synthy95: ["Plasma Rifle Gun Shots - Various"](https://freesound.org/s/331240/) (`blaster_pistol`, `blaster_b2`, `blaster_droideka`, `fighter_guns_pad`; CC0)
+  - TannerSound: ["Scifi Laser Gun Firing"](https://freesound.org/s/495054/) (`z6_shot`, `z6_one`; CC BY 4.0)
   - Taylor_Pro_Sounds: ["Machine Start Up:Power Down"](https://freesound.org/s/210333/) (`power_down`, `power_up`; CC0)
   - tec_studio: ["Alarm sound 003"](https://freesound.org/s/445457/) (`alert_red`, `warn_attack`, `space_alert`; CC0), ["Ominous_Horn"](https://freesound.org/s/385818/) (`klaxon`; CC0)
   - TheDonkey: ["Ship into hyperspace"](https://freesound.org/s/322882/) (`hyper_in`; CC0)
   - TheGeekRanger: ["Laser Gun Shot"](https://freesound.org/s/273497/) (`turret_shot`; CC BY 4.0)
-  - thehorriblejoke: ["Computer Breaking Sound"](https://freesound.org/s/505751/) (`droid_break`; CC0)
+  - thehorriblejoke: ["Computer Breaking Sound"](https://freesound.org/s/505751/) (`droid_break`, `droid_break_deck`; CC0)
   - Tim_Verberne: ["Spaceship Cockpit Ambience 03"](https://freesound.org/s/487414/) (`room_cockpit`; CC0)
   - unfa: ["unfa's Laser Weapon Sounds"](https://freesound.org/s/187119/) (`stun_shot`; CC0), ["Projectile Hit"](https://freesound.org/s/193429/) (`hit_metal`, `hit_ground`; CC0), ["Landing Forcefield"](https://freesound.org/s/584173/) (`shield_hit`, `ui_panel`; CC0), ["Grenade Explosion SFX (medium-sized, meaty, realistic)"](https://freesound.org/s/609587/) (`boom_grenade`; CC0), ["Tank Explosion"](https://freesound.org/s/231765/) (`boom_big`; CC0), ["Big Far Explosion"](https://freesound.org/s/156500/) (`boom_far`; CC0), ["PADsynth Forcefield Loop 03"](https://freesound.org/s/242108/) (`gen_hum`, `holo_hum`; CC0), ["Radar"](https://freesound.org/s/584179/) (`contact`, `overwatch_go`; CC0), ["Braam"](https://freesound.org/s/647712/) (`ship_lost`; CC0), ["MIG Welding"](https://freesound.org/s/264827/) (`weld_torch`; CC0), ["unfa's Menu Sounds"](https://freesound.org/s/244266/) (`fleet_course`; CC0)
   - viznoman: ["Spaceship starup and shutdown"](https://freesound.org/s/267308/) (`shuttle_start`; CC BY 3.0)
