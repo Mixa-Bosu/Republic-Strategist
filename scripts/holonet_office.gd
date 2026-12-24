@@ -509,6 +509,8 @@ func _rebuild() -> void:
 			tb.add_theme_color_override("font_color", UITheme.GOLD)
 	_status.text = ("Senate support %d · %s" % [Senate.support(), Senate.standing()]) if Envoy.unlocked() else ""
 	_status.set_meta("help", Senate.summary())
+	if is_visible_in_tree():
+		Sfx.visit_music("kamino" if mode == "kamino" else "", self)
 	match mode:
 		"worlds":
 			_worlds_page()

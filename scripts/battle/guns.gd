@@ -31,7 +31,7 @@ const LIST := {
 		"elbow": Vector3(-0.55, -0.85, -0.1), "elbow_o": Vector3(0.6, -0.85, -0.05)},
 	# The DC-15A, twice as long as the carbine. (`above`, `fore`: for the old
 	# ways of holding a rifle, a rider's in the gunship.)
-	"dc15a": {"file": "dc15a", "rifle": true, "across": true, "main": "grip", "burst": {"n": 2, "gap": 0.27, "big": 1.25}, "sound": ["blaster_clone", 3.0, 0.8], "follow": 23.0, "rise": 5.0, "back": 0.045, "time": 0.36, "raise": 0.46, "cheek": Vector3(5.0, 0.0, 15.0),
+	"dc15a": {"file": "dc15a", "rifle": true, "across": true, "main": "grip", "burst": {"n": 2, "gap": 0.27, "big": 1.25}, "sound": ["rifle_long", 0.0], "follow": 23.0, "rise": 5.0, "back": 0.045, "time": 0.36, "raise": 0.46, "cheek": Vector3(5.0, 0.0, 15.0),
 		"grip": Vector3(0.0, -0.033, 0.1065), "above": 0.071, "fore": [0.25, 0.36], "muzzle": Vector3(0.0, 0.038, -0.88),
 		"hands": {
 			"grip": {"at": Vector3(0.0, -0.033, 0.1065), "fingers": Vector3(0.0, -0.3, -0.954), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.75, "fire": 0.35},
@@ -46,7 +46,7 @@ const LIST := {
 		"elbow": Vector3(-0.6, -0.8, -0.3)},
 	# The Z-6: his right hand on the grip behind it, his left on the handle
 	# across its top, and all of its weight at his hip.
-	"z6": {"file": "z6", "main": "grip", "burst": {"n": 14, "gap": 0.06, "wait": 0.3, "big": 0.9}, "sound": ["blaster_clone", -2.0, 1.22], "follow": 17.0, "damp": 0.7, "rise": 1.6, "back": 0.03, "time": 0.5, "raise": 0.6, "pace": 0.78,
+	"z6": {"file": "z6", "main": "grip", "burst": {"n": 14, "gap": 0.06, "wait": 0.3, "big": 0.9}, "sound": ["z6_shot", 0.0], "one": "z6_one", "follow": 17.0, "damp": 0.7, "rise": 1.6, "back": 0.03, "time": 0.5, "raise": 0.6, "pace": 0.78,
 		"grip": Vector3(0.0, 0.034, 0.463), "muzzle": Vector3(0.0, 0.0, -0.80), "spins": "cgi_z6_barrel_smd", "strapped": true, "across": true, "reach": 1.3,
 		"hands": {
 			"grip": {"at": Vector3(0.0, 0.034, 0.463), "fingers": Vector3(0.0, 0.25, -0.97), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.6, "fire": 0.3},

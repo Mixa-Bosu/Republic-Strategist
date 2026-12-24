@@ -4271,6 +4271,11 @@ func _on_radio(kind: String, info: Dictionary) -> void:
 	_transmit.push(who, text, String(info.get("pid", "")), force, false, String(info.get("chan", "")), kind)
 	if not force and not _zoomed_in():
 		toast(String(info.get("text", text)))
+	# Droids on their way to one of your worlds: their march comes in.
+	if kind in ["launch", "counter"]:
+		var there := String(info.get("target", info.get("planet", "")))
+		if Game.planets.values().any(func(p): return String(p.name) == there and p.owner == Game.REPUBLIC):
+			Sfx.attack_music()
 
 
 ## One of yours wants you at the holotable: over the comm, after whoever is

@@ -132,8 +132,7 @@ func pin(u: Dictionary, what: Dictionary) -> float:
 			if not is_instance_valid(rig) or not is_instance_valid(on) or not rig.has_method("muzzle"):
 				return
 			rig.recoil()
-			var gun := _v.gun_sound(u)
-			Sfx.play_at(gun[0], _v.v_of(u), float(gun[1]) - (4.0 if i % 3 else 1.0), 0.12, float(gun[2]) if gun.size() > 2 else 1.0)
+			_v.gun_heard(u, i, false, -4.0 if i % 3 else -1.0, 0.12)
 			var from: Vector3 = rig.muzzle()
 			var side := (on.position - from).cross(Vector3.UP).normalized()
 			var to: Vector3 = on.position + side * randf_range(-0.95, 0.95) + Vector3(0, randf_range(0.05, 1.7), 0)

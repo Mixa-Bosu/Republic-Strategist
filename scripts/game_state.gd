@@ -2355,6 +2355,10 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 			_retreat(a)
 	if winner == REPUBLIC:
 		_pay_bounties(planet_id)
+	elif int(survivors.get("_landed", 0)) > 0 and enemies_at(planet_id).is_empty():
+		# (Your men left a prisoner there: the droids they ran from hold it now.)
+		add_army(make_droid_army(int(survivors["_landed"])), CIS, planet_id)
+		_log("Droid army landed: %s" % planets[planet_id].name)
 	changed.emit()
 
 

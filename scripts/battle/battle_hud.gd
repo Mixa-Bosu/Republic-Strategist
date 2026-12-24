@@ -71,6 +71,7 @@ var _sky: Label
 var _strike: Button
 var _auto: Button
 var _leave: Button
+var _leave_asked := false         # pressed once: it says what that costs
 var _end: Button
 # What changed since the last refresh (each change plays its animation once).
 var _pane_key := ""
@@ -440,7 +441,10 @@ func _build_turn() -> void:
 	_strike.custom_minimum_size.y = 42
 	_strike.tooltip_text = "Orbital strike\nDamage: %d (edge %d)\nArea: 3x3, hits allies\nDestroys cover\nUses: 1 per round" % [battle.STRIKE_CENTRE, battle.STRIKE_EDGE]
 	col.add_child(_strike)
-	_leave = UITheme.icon_button("left", "Fall back", func(): battle._on_withdraw())
+	_leave = UITheme.icon_button("left", "Fall back", _fall_back)
+	_leave.mouse_exited.connect(func():
+		_leave_asked = false
+		_leave.text = "Fall back")
 	col.add_child(_leave)
 	_auto = UITheme.button("Auto-resolve", func():
 		if not battle.busy:
@@ -673,9 +677,9 @@ func goals() -> Dictionary:
 			stats.append("[color=#%s]Rounds left: %d[/color]" % [UITheme.GOLD.to_html(false), maxi(1, int(job.rounds_left))])
 		stats.append_array(job.get("stats", []))
 	else:
-		var foes: Array = battle.fighters(Game.CIS)
-		steps = [{"text": "Destroy all droids" if foes.all(func(w): return w.t.get("droid", false) and not w.t.get("pirate", false)) else "Defeat all enemies", "done": foes.is_empty()}]
-		stats = battle._prize_lines() if not battle.deck.is_empty() else battle._compound_lines()
+		steps = [{"text": "Neutralise all hostiles", "done": battle.fighters(Game.CIS).is_empty()}]
+		steps.append_array(battle.compound_steps() if battle.deck.is_empty() else battle.prize_steps())
+		stats = battle._compound_lines() if battle.deck.is_empty() else battle._prize_lines()
 	stats.push_front("Remaining hostiles: %s" % (str(battle.fighters(Game.CIS).size()) if battle.foes_known() else "Unknown"))
 	if battle.air.line() != "":
 		stats.append(battle.air.line())
@@ -684,11 +688,20 @@ func goals() -> Dictionary:
 
 static func write_goals(into: RichTextLabel, g: Dictionary, box: int) -> void:
 	for l in g.steps:
-		var tint: Color = UITheme.GREEN if l.done else UITheme.TEXT
+		var tint: Color = UITheme.GREEN if l.done else (UITheme.MUTED if l.get("extra", false) else UITheme.TEXT)
 		var count := ": %d/%d" % [int(l.now), int(l.of)] if int(l.get("of", 0)) > 1 and not l.done else ""
 		into.add_image(UITheme.line_tex("done" if l.done else "todo"), box, box, tint, INLINE_ALIGNMENT_CENTER)
 		into.append_text(" [color=#%s]%s%s[/color]\n" % [tint.to_html(false), l.text, count])
 	into.append_text("\n".join(g.stats))
+
+
+## Off the field. Leaving somebody in a cell loses the mission: asked twice.
+func _fall_back() -> void:
+	if battle.mission != null and battle.mission.can_leave() and not _leave_asked:
+		_leave_asked = true
+		_leave.text = "Mission lost. Sure?"
+		return
+	battle._on_withdraw()
 
 
 func _fill_turn(_act_now: bool) -> void:
@@ -711,10 +724,11 @@ func _fill_turn(_act_now: bool) -> void:
 	_strike.visible = battle.strikes > 0
 	_strike.disabled = not free or battle.strike_used and not battle.aiming
 	_strike.text = "Cancel strike" if battle.aiming else ("Fire support  %d" % battle.strikes if not battle.strike_used else "Next round  %d" % battle.strikes)
-	var stay: bool = battle.mission != null and battle.mission.after      # (only the prisoner is left to get out)
+	var stay: bool = battle.mission != null and battle.mission.can_leave()      # (only the prisoner is left to get out)
 	_leave.visible = stay or not battle.deck.is_empty()
-	_leave.text = "Extract" if stay else "Fall back"
-	_leave.tooltip_text = "Extract now. Mission: won. Prisoner: left behind." if stay else "Leave the ship. Squad and captives get out. Ship: lost."
+	_leave_asked = _leave_asked and stay and free
+	_leave.text = "Mission lost. Sure?" if _leave_asked else "Fall back"
+	_leave.tooltip_text = "Leave the prisoner behind. Mission: lost." if stay else "Leave the ship. Squad and captives get out. Ship: lost."
 	_leave.disabled = not free
 	_auto.disabled = battle.busy or battle.by_hand()
 	_auto.tooltip_text = "Not on your first boarding" if battle.by_hand() else "Finish the battle automatically"

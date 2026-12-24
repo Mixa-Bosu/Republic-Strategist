@@ -25,7 +25,7 @@ const DIR := "res://assets/audio/sfx/"
 ## (v0.134: the new clicks are made at that loudness, so they are not in here.)
 const VOLUME := {"text_blip": -16.0, "radio_open": -10.0, "reveal_rise": -7.0,
 	# (louder than their files can be without breaking up)
-	"stun_shot": 1.7, "boom_big": 0.3, "boom_orbital": 1.7, "bridge_fall": 1.2, "wind_snow": 7.2, "wind_ash": 1.1, "war_far": 0.6,
+	"stun_shot": 1.7, "rifle_long": 1.2, "sniper_rifle": 0.5, "boom_big": 0.3, "boom_orbital": 1.7, "bridge_fall": 1.2, "wind_snow": 7.2, "wind_ash": 1.1, "war_far": 0.6,
 	"turn_yours": 1.6, "turn_droids": 1.7, "contact": 0.7, "kill_slow": 1.2, "report_won": 1.7, "report_lost": 2.5}
 ## Every moment in the game has a sound of its own, by its own name. Until its
 ## file is in the folder, one the game already had stands in: [file, dB, pitch].
@@ -34,7 +34,7 @@ const STAND_INS := {}
 ## What comes in crowds (a squad's boots, the bolts of a burst) starts at most
 ## once in this many milliseconds, whoever makes it.
 const SPACING := {"step_ground": 60, "step_b1": 70, "step_b2": 90, "hit_ground": 70, "hit_metal": 70, "hit_armour": 70, "bolt_past": 110,
-	"shield_hit": 60, "boom_grenade": 60, "cover_smash": 120, "body_fall": 60, "droid_break": 60, "water_splash": 90, "charge_beep": 300,
+	"shield_hit": 60, "boom_grenade": 60, "cover_smash": 120, "body_fall": 60, "droid_break": 60, "droid_break_deck": 60, "water_splash": 90, "charge_beep": 300,
 	"fighter_guns": 320, "fighter_guns_droid": 320, "fighter_guns_pad": 320, "flak": 260, "ship_shield_hit": 420, "hull_hit": 460, "torpedo": 700, "torpedo_hit": 500, "boom_fighter": 220, "pod_launch": 350, "fighter_launch": 900, "fighter_pass": 5200,
 	"ui_hover": 40, "map_zoom": 45, "contact": 400}
 ## Played once, these are another file: radio_static.wav is the flat hiss that
@@ -211,7 +211,8 @@ static func _one_click(name: String, p: AudioStreamPlayer) -> bool:
 
 
 ## Plays a sound from a spot in the 3D world.
-static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitter: float = 0.08, pitch: float = 1.0) -> void:
+## from_s: how many seconds into it it starts.
+static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitter: float = 0.08, pitch: float = 1.0, from_s: float = 0.0) -> void:
 	if _crowded(name):
 		return
 	var from := source(name)
@@ -229,7 +230,7 @@ static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitt
 	at.get_tree().root.add_child(p)
 	p.global_position = at.global_position
 	p.finished.connect(p.queue_free)
-	p.play()
+	p.play(from_s)
 
 
 ## A looping background sound owned by a node (stops when it's freed or hidden).
@@ -410,6 +411,9 @@ static func music(name: String, volume_db: float = -10.0, fade: float = 2.0) -> 
 	if _won != "" and _music_name == _won and _music != null and is_instance_valid(_music) and name != "music_menu":
 		_after = [name, volume_db, fade]      # after the victory track (see victory_music)
 		return
+	if name == "music_hub" and _first_song("hub") != "":
+		battle_music(false, "hub")       # (a scene of its own: its songs in turn)
+		return
 	_won = ""
 	if name == _music_name and _scene == "":
 		return
@@ -418,8 +422,21 @@ static func music(name: String, volume_db: float = -10.0, fade: float = 2.0) -> 
 	_start(name, volume_db, fade, true)
 
 
+## The table writes a song as "undertow", or "undertow@20" to have it come in
+## 20 seconds from its start. The song:
+static func song_name(entry: String) -> String:
+	return entry.get_slice("@", 0)
+
+
+## ...and where it comes in. (Your own file for it plays from its start: we
+## don't know what is in it.)
+static func song_from(entry: String) -> float:
+	return 0.0 if local_music_path(song_name(entry)) != "" else entry.get_slice("@", 1).to_float() if entry.contains("@") else 0.0
+
+
 ## Your file for a track or else the game's (see LOCAL_MUSIC_DIRS), or null.
 static func track_stream(name: String) -> AudioStream:
+	name = song_name(name)
 	if name == "":
 		return null
 	var s: AudioStream = local_music(name)
@@ -429,6 +446,7 @@ static func track_stream(name: String) -> AudioStream:
 
 
 static func has_track(name: String) -> bool:
+	name = song_name(name)
 	return name != "" and (local_music_path(name) != "" or ResourceLoader.exists(MUSIC_DIR + name + ".ogg"))
 
 
@@ -452,10 +470,13 @@ static func _start(name: String, volume_db: float, fade: float, loop: bool) -> v
 	var s: AudioStream = track_stream(name)
 	if s == null:
 		return
+	var from := song_from(name)
 	if s is AudioStreamOggVorbis:
 		(s as AudioStreamOggVorbis).loop = loop
+		(s as AudioStreamOggVorbis).loop_offset = from
 	elif s is AudioStreamMP3:
 		(s as AudioStreamMP3).loop = loop
+		(s as AudioStreamMP3).loop_offset = from
 	var p := AudioStreamPlayer.new()
 	p.stream = s
 	if loop:
@@ -470,7 +491,7 @@ static func _start(name: String, volume_db: float, fade: float, loop: bool) -> v
 	p.process_mode = Node.PROCESS_MODE_ALWAYS          # (it plays on while a fight is paused)
 	root.add_child.call_deferred(p)
 	p.ready.connect(func():
-		p.play()
+		p.play(from)
 		# (the level asked for last: a cutscene may have raised it meanwhile)
 		_fade_music(p, _music_db, _music_fade), CONNECT_ONE_SHOT)
 	_music = p
@@ -555,6 +576,7 @@ static func _music_bus() -> StringName:
 
 
 static var _held := false
+static var _holders := {}
 
 
 ## A story scene plays a song of its own, or wants quiet: the game's music
@@ -562,8 +584,14 @@ static var _held := false
 ## used to play on top of each other: the title's song ran all through the
 ## opening (Casper: "After the ship leaves after rescuing me, I can hear two
 ## songs at once"), and the hub's under every scene with a cue. Music asked
-## for meanwhile waits too.
-static func hold_music(on: bool) -> void:
+## for meanwhile waits too. who: whoever asks (a scene, a screen with a song of
+## its own); it comes back when the last of them is done.
+static func hold_music(on: bool, who := "story") -> void:
+	if on:
+		_holders[who] = true
+	else:
+		_holders.erase(who)
+	on = not _holders.is_empty()
 	if on == _held:
 		return
 	_held = on
@@ -602,37 +630,57 @@ const NEXT_IN := 1.4            # the next track of a scene comes up in this lon
 const THEME_DUCK := -12.0       # a cutscene's engines step back this far (dB) while the music is up
 const THEME_DUCK_FX := -5.0     # ...and its other sounds (clicks, the comlink, boots, thunder, rain) this far
 
-## Which tracks a kind of battle plays (data/music.json; these are the same,
-## for when that file is missing or broken). lead: plays first, loud over a
-## loading cutscene and then quiet. tracks: follow in turn at the quiet
-## level, then the lead again, so a long mission never loops one piece.
-## level: the quiet level, if not THEME_QUIET. story: what a story scene's
-## [music ...] asks for by name, and its track (the first one on disk).
+## Which songs play where (data/music.json; these are the same, for when that
+## file is missing or broken). A song is a file's name, "name@20" to come in 20
+## seconds from its start.
+## scenes: lead plays first, loud over a loading cutscene and then quiet.
+## tracks follow at the quiet level, then the lead again, so a long mission
+## never loops one piece. mixed: the tracks in a new order every time, each
+## once before any comes again (one that is written twice comes up twice as
+## often). lead_every: the lead comes back after so many of them. level: the
+## quiet level, if not THEME_QUIET.
+## story: what a story scene's [music ...] asks for by name, and its song (of a
+## list the first one on disk; of {"mixed": [...]} another one every time).
+## places: a screen or a world with a song of its own (see visit_music); in a
+## battle on that world it follows the lead.
 const MUSIC_TABLE := "res://data/music.json"
 const MUSIC_DEFAULT := {
 	"scenes": {
-		"ground": {"lead": "music_dawnbreaker", "tracks": ["battlefront", "troopers_march", "pursuit_and_escape"]},
-		"space": {"lead": "music_dawnbreaker", "tracks": ["the_chase", "chase_scherzo", "escape_from_the_empire", "millenium_falcon_chase"]},
+		"ground": {"lead": "music_dawnbreaker", "lead_every": 2, "mixed": true, "tracks": ["hunted", "legionnaire", "juggernaut@60", "battlefront", "troopers_march", "pursuit_and_escape"]},
+		"space": {"lead": "music_dawnbreaker", "lead_every": 3, "mixed": true, "tracks": ["pathfinder", "pathfinder", "hunted@26", "hunted@26", "terminus", "titan", "the_chase", "chase_scherzo", "escape_from_the_empire", "millenium_falcon_chase"]},
 		"boarding": {"lead": "", "tracks": ["dark_ruins_exploration", "the_ancient_sith_temple"], "level": -12.0},
+		"hub": {"lead": "", "mixed": true, "tracks": ["hiraeth", "the_distant_sun", "there_is_a_place", "permafrost"], "level": -10.0},
+		"attack": {"lead": "", "mixed": true, "tracks": ["invasion_march", "invasion_march", "march_of_midnight", "juggernaut"], "level": -9.0},
 		"title": {"lead": "", "tracks": ["secrets_of_the_jedi", "trust_only_in_the_force"], "level": -10.0},
 		"victory": {"lead": "", "tracks": ["space_adventures"], "level": -10.0},
 	},
 	"story": {
-		"mixoo": ["call_to_adventure", "music_command"],
-		"high_command": ["katabasis_i", "music_command"],
-		"crew": ["the_distant_sun", "music_command"],
-		"scan": ["the_vision", "music_command"],
+		"mixoo": ["the_rise", "music_command"],
+		"high_command": ["undertow@20", "music_command"],
+		"crew": {"mixed": ["permafrost@30", "the_distant_sun", "there_is_a_place@40", "hiraeth@60"]},
+		"scan": ["undertow", "music_command"],
 		"won": ["where_stars_fall", "music_command"],
-		"won_war": ["titan", "space_adventures"],
+		"won_war": ["call_to_adventure", "space_adventures"],
 		"lost": ["the_fall", "music_command"],
 		"fight": ["escape_from_the_empire", "music_battle"]
+	},
+	"places": {
+		"kamino": "mystical_underwater_city",
+		"high_command": "passage_of_time"
 	},
 }
 
 static var _table := {}
 static var _scene := ""          # the kind of battle whose music is running ("" = a plain looped track)
-static var _queue: Array = []    # the tracks that follow the one playing, in turn
+static var _queue: Array = []    # the tracks that follow the one playing, in turn (or mixed)
 static var _queue_at := 0
+static var _mixed := false       # they come in a new order every time
+static var _lead := ""           # ...and this one again
+static var _lead_every := 0      # after so many of them
+static var _since_lead := 0
+static var _bags := {}           # a list's name -> the songs of it that are still to come
+static var _heard := {}          # ...and the last few that came
+static var _dice := RandomNumberGenerator.new()      # (its own: a song mustn't change how a fight rolls)
 static var story_song: AudioStreamPlayer = null     # the song of the story scene that is on (StoryMusic)
 static var _quiet := THEME_QUIET
 
@@ -653,59 +701,224 @@ static func has_theme() -> bool:
 	return has_track(THEME)
 
 
+## The next song of a list that plays in a new order every time: each of them
+## once before any comes again, and at least half the list between a song and
+## its next turn. not_now: a song that is on already, somewhere else. "" if
+## none of them is on disk.
+static func draw_song(list_name: String, songs: Array, not_now := "") -> String:
+	var here: Array = songs.filter(func(t): return has_track(String(t)))
+	if here.is_empty():
+		return ""
+	var kinds := {}
+	for t in here:
+		kinds[song_name(String(t))] = true
+	var heard: Array = _heard.get(list_name, [])      # (the last few names, the newest at the end)
+	var bag: Array = (_bags.get(list_name, []) as Array).filter(func(t): return here.has(t))
+	var at := _pick(bag, heard, not_now)
+	if at < 0:
+		var all := here.duplicate()
+		while not all.is_empty():
+			bag.append(all.pop_at(_dice.randi_range(0, all.size() - 1)))
+		at = _pick(bag, heard, not_now)
+	if at < 0:
+		at = _pick(bag, heard.slice(-1), not_now)
+	if at < 0:      # (a list of one or two)
+		at = maxi(0, _pick(bag, heard.slice(-1), ""))
+	var song := String(bag.pop_at(at))
+	_bags[list_name] = bag
+	heard = heard + [song_name(song)]
+	_heard[list_name] = heard.slice(-maxi(1, kinds.size() >> 1))
+	return song
+
+
+## The first song of the bag that isn't one of these.
+static func _pick(bag: Array, heard: Array, not_now: String) -> int:
+	return bag.find_custom(func(t): return not heard.has(song_name(String(t))) and song_name(String(t)) != song_name(not_now))
+
+
+static func _scene_of(scene: String) -> Dictionary:
+	return (music_table().get("scenes", {}) as Dictionary).get(scene, {})
+
+
+## A song of this scene that is on disk, or "".
+static func _first_song(scene: String) -> String:
+	var sc := _scene_of(scene)
+	for t in [sc.get("lead", "")] + (sc.get("tracks", []) as Array):
+		if has_track(String(t)):
+			return String(t)
+	return ""
+
+
+## The song of a place (table: places), or "".
+static func place_song(place: String) -> String:
+	var t := String((music_table().get("places", {}) as Dictionary).get(place, ""))
+	return t if has_track(t) else ""
+
+
 ## Going into a battle. scene: "ground", "space" or "boarding" (the table
-## above). cutscene: a loading cutscene is about to play (the gunship ride,
-## the fleet pulling up), so the music fades in at full level;
-## mission_music() takes it down afterwards. No cutscene: it comes in at the
-## mission's level. With none of the scene's tracks on disk, battles play
-## our own music_battle as they always did.
-static func battle_music(cutscene: bool = false, scene: String = "ground") -> void:
-	var sc: Dictionary = (music_table().get("scenes", {}) as Dictionary).get(scene, {})
+## above; "hub" is the ship's own list). cutscene: a loading cutscene is about
+## to play (the gunship ride, the fleet pulling up), so the music fades in at
+## full level; mission_music() takes it down afterwards. No cutscene: it comes
+## in at the mission's level. world: where it is, if that has a song of its
+## own. defence: the droids came to us, so their march opens it and not the
+## lead. With none of the scene's tracks on disk, battles play our own
+## music_battle as they always did.
+static func battle_music(cutscene: bool = false, scene: String = "ground", world: String = "", defence: bool = false) -> void:
+	var sc := _scene_of(scene)
 	var lead := String(sc.get("lead", ""))
-	var list: Array = []          # the scene's tracks that are on disk, the lead first
-	for t in [lead] + (sc.get("tracks", []) as Array):
-		if has_track(String(t)) and not list.has(String(t)):
-			list.append(String(t))
-	if list.is_empty():
+	var list: Array = (sc.get("tracks", []) as Array).filter(func(t): return has_track(String(t)))
+	if scene == "hub" and local_music_path("music_hub") != "":
+		list.append("music_hub")       # (your own song for the ship comes round with ours)
+	if not has_track(lead):
+		lead = ""
+	if lead == "" and list.is_empty():
 		music("music_battle")
 		return
+	var own := place_song(world)
 	if _scene == scene and _music != null and is_instance_valid(_music):
+		_song_of_world(own)      # (a landing's scenes start the music before they say where to)
 		# The same battle's music is already running: only the level moves.
 		music_level(THEME_LOUD if cutscene else _quiet, THEME_UP if cutscene else THEME_DOWN)
 		return
+	var alarm := _won if _won != "" and (_scene_of("attack").get("tracks", []) as Array).has(_won) and _music != null and is_instance_valid(_music) else ""
 	_won = ""
 	_scene = scene
 	_quiet = float(sc.get("level", THEME_QUIET))
-	_queue = list
+	_mixed = bool(sc.get("mixed", false))
+	_lead = lead
+	_lead_every = int(sc.get("lead_every", 0))
+	_since_lead = 0
+	_queue = list if _mixed or lead == "" else [lead] + list.filter(func(t): return t != lead)
 	_queue_at = 1
-	_start(String(list[0]), THEME_LOUD if cutscene else _quiet, THEME_IN if cutscene else THEME_DOWN, list.size() == 1)
+	_song_of_world(own)
+	var opens := lead if lead != "" else draw_song(scene, _queue) if _mixed else String(_queue[0])
+	if defence and not cutscene:
+		if alarm != "":
+			# The droids' march is on already: it goes on under the fight.
+			_since_lead = _lead_every
+			music_level(_quiet, THEME_DOWN)
+			return
+		var theirs := draw_song("attack", _scene_of("attack").get("tracks", []))
+		if theirs != "":
+			opens = theirs
+			_since_lead = _lead_every
+	_start(opens, THEME_LOUD if cutscene else _quiet, THEME_IN if cutscene else THEME_DOWN, _queue.size() + int(_mixed and lead != "") == 1)
+
+
+## This world's own song joins the battle's, and is the first one after the lead.
+static func _song_of_world(song: String) -> void:
+	if song != "" and _mixed and not _queue.has(song):
+		_queue = [song] + _queue
+		_bags[_scene] = [song] + (_bags.get(_scene, []) as Array).filter(func(t): return t != song)
 
 
 ## A scene that isn't a battle but has a list of its own in the table (v0.55:
 ## the title screen): its tracks in turn at its level, or `fallback` looped
 ## if none of them is on disk.
 static func scene_music(scene: String, fallback: String) -> void:
-	var sc: Dictionary = (music_table().get("scenes", {}) as Dictionary).get(scene, {})
-	for t in [sc.get("lead", "")] + (sc.get("tracks", []) as Array):
-		if has_track(String(t)):
-			battle_music(false, scene)
-			return
-	music(fallback)
+	if _first_song(scene) != "":
+		battle_music(false, scene)
+	else:
+		music(fallback)
 
 
 ## A battle is won (v0.55): the victory track plays once through, wherever
 ## the game goes next; the music asked for meanwhile (the hub's) waits and
 ## follows it. Nothing happens if the table has no victory track on disk.
 static func victory_music() -> void:
-	var sc: Dictionary = (music_table().get("scenes", {}) as Dictionary).get("victory", {})
-	for t in [sc.get("lead", "")] + (sc.get("tracks", []) as Array):
-		if has_track(String(t)):
-			_scene = ""
-			_queue = []
-			_won = String(t)
-			_after = []
-			_start(_won, float(sc.get("level", -10.0)), 0.6, false)
-			return
+	_play_once(_first_song("victory"), float(_scene_of("victory").get("level", -10.0)), 0.6)
+
+
+## One song, once through, and then back to what the game wants (_after).
+static func _play_once(song: String, volume_db: float, fade: float) -> void:
+	if song == "":
+		return
+	_scene = ""
+	_queue = []
+	_won = song
+	_after = []
+	_start(_won, volume_db, fade, false)
+
+
+## The droids are on their way to one of your worlds, or already on it
+## (Casper, Dec 23, on the three songs for it: "All of these work ... add
+## all"): their march comes in over the ship's music, once through. Not on top
+## of a scene, a fight or a victory, and not again for every ship they send.
+const ALARM_AGAIN := 300.0       # seconds from one march to the next
+static var _alarm_at := -ALARM_AGAIN
+
+
+static func attack_music() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if _scene != "hub" or _held or now - _alarm_at < ALARM_AGAIN:
+		return
+	var sc := _scene_of("attack")
+	var song := draw_song("attack", sc.get("tracks", []))
+	if song != "":
+		_alarm_at = now
+		_play_once(song, float(sc.get("level", -10.0)), 1.5)
+
+
+## A screen with a song of its own (table: places): it plays while the screen
+## is open, and the ship's music waits where it was. A screen that closes, or
+## is hidden by a scene or a fight, needs to do nothing. A place without a song
+## leaves the music alone.
+static var _visit: AudioStreamPlayer
+static var _visit_by: Control
+static var _visit_song := ""
+static var _visit_tw: Tween
+
+
+static func visit_music(place: String, screen: Control) -> void:
+	var song := place_song(place)
+	if song == _visit_song and _visit_by == screen and _visit != null:
+		return
+	_leave_visit()
+	var root := _root()
+	if song == "" or root == null or not screen.is_visible_in_tree():
+		return
+	var s := goes_round(track_stream(song), song_from(song))
+	if s == null:
+		return
+	_visit = AudioStreamPlayer.new()
+	_visit.stream = s
+	_visit.bus = _music_bus()
+	_visit.volume_db = -60.0
+	_visit.process_mode = Node.PROCESS_MODE_ALWAYS
+	_visit_by = screen
+	_visit_song = song
+	root.add_child(_visit)
+	var p := _visit
+	p.finished.connect(p.play.bind(song_from(song)))      # (a file with no loop of its own)
+	p.play(song_from(song))
+	_visit_tw = p.create_tween()
+	_visit_tw.tween_method(func(a: float): p.volume_db = linear_to_db(maxf(a, 0.001)), 0.0, db_to_linear(VISIT_DB), 2.5).set_trans(Tween.TRANS_SINE)
+	hold_music(true, "visit")
+	(Engine.get_main_loop() as SceneTree).process_frame.connect(_visit_tick)
+
+
+const VISIT_DB := -10.0          # as loud as the ship's own
+
+
+static func _visit_tick() -> void:
+	if not is_instance_valid(_visit_by) or not _visit_by.is_visible_in_tree() or _holders.has("story"):
+		_leave_visit()
+
+
+static func _leave_visit() -> void:
+	if _visit == null:
+		return
+	(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_visit_tick)
+	if is_instance_valid(_visit):
+		var p := _visit
+		_visit_tw.kill()
+		var tw := p.create_tween()
+		tw.tween_property(p, "volume_db", -60.0, 1.5)
+		tw.tween_callback(p.queue_free)
+	_visit = null
+	_visit_by = null
+	_visit_song = ""
+	hold_music(false, "visit")
 
 
 ## A story scene starts music of its own: the victory track gives way.
@@ -733,11 +946,20 @@ static func _next_track() -> void:
 		_after = []
 		music(String(next[0]), float(next[1]), float(next[2]))
 		return
-	if _scene == "" or _queue.is_empty():
+	if _scene == "" or _queue.is_empty() and _lead == "":
 		return
-	var name := String(_queue[_queue_at % _queue.size()])
-	_queue_at += 1
-	_start(name, _music_db, NEXT_IN, _queue.size() == 1)
+	var name := ""
+	if _mixed:
+		if _lead != "" and (_since_lead >= _lead_every and _lead_every > 0 or _queue.is_empty()):
+			name = _lead
+			_since_lead = 0
+		else:
+			name = draw_song(_scene, _queue, _music_name)
+			_since_lead += 1
+	else:
+		name = String(_queue[_queue_at % _queue.size()])
+		_queue_at += 1
+	_start(name, _music_db, NEXT_IN, _queue.size() + int(_mixed and _lead != "") == 1)
 
 
 ## Engine sounds: a cutscene plays these lower while the music is up.
@@ -770,29 +992,36 @@ static func duck(settled: bool = false, fx: bool = false) -> float:
 	return (THEME_DUCK_FX if fx else THEME_DUCK) * clampf(inverse_lerp(_quiet, THEME_LOUD, at), 0.0, 1.0)
 
 
-## A story scene's [music ...] cue that the table gives to one of our
-## tracks (looped), or null to play the cue's own file. The table names one
-## track or a list, and the first that is on disk plays.
-static func story_stream(cue: String) -> AudioStream:
-	return goes_round(track_stream(story_track(cue)))
-
-
-static func story_track(cue: String) -> String:
+## The song for a story scene's [music ...] cue: the first of its list that is
+## on disk, or another one of a mixed list every time you ask. "": the table
+## has none, and the cue names a file of its own. The song the ship's music
+## stopped in isn't picked: it goes on from there after the scene.
+static func story_song_for(cue: String) -> String:
 	var t: Variant = (music_table().get("story", {}) as Dictionary).get(cue, "")
+	if t is Dictionary:
+		return draw_song("story " + cue, t.get("mixed", []), _music_name)
 	for name in (t if t is Array else [t]):
 		if has_track(String(name)):
 			return String(name)
 	return ""
 
 
-## A copy of a song that starts again when it ends. (Its own loop switch: a
-## battle may be playing the same track through.)
-static func goes_round(s: AudioStream) -> AudioStream:
+## Does this cue have a new song each time?
+static func story_mixed(cue: String) -> bool:
+	return (music_table().get("story", {}) as Dictionary).get(cue) is Dictionary
+
+
+## A copy of a song that starts again when it ends, from where it comes in
+## (again false: one that plays through). Its own loop switch: a battle may be
+## playing the same track.
+static func goes_round(s: AudioStream, from := 0.0, again := true) -> AudioStream:
 	if s == null:
 		return null
 	s = s.duplicate()
 	if s is AudioStreamOggVorbis:
-		(s as AudioStreamOggVorbis).loop = true
+		(s as AudioStreamOggVorbis).loop = again
+		(s as AudioStreamOggVorbis).loop_offset = from
 	elif s is AudioStreamMP3:
-		(s as AudioStreamMP3).loop = true
+		(s as AudioStreamMP3).loop = again
+		(s as AudioStreamMP3).loop_offset = from
 	return s

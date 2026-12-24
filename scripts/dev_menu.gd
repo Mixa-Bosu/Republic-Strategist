@@ -346,7 +346,7 @@ func _build_test() -> void:
 	var job := UITheme.button("Mission: %s" % (String(Mission.KINDS[kinds[_mission_i]].title) if kinds[_mission_i] != "" else "any"), func():
 		_mission_i += 1
 		_build_test())
-	job.tooltip_text = String(Mission.KINDS[kinds[_mission_i]].brief) if kinds[_mission_i] != "" else "What the fight is about. Attacking and defending have different ones."
+	job.tooltip_text = Mission.brief(Mission.KINDS[kinds[_mission_i]]) if kinds[_mission_i] != "" else "What the fight is about. Attacking and defending have different ones."
 	job.set_meta("help", job.tooltip_text)
 	rowx.add_child(job)
 	var n := 1 if _uro else 0

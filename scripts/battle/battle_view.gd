@@ -1580,6 +1580,20 @@ func ground_height(x: float, z: float) -> float:
 	return Terrain.height(_noise, x, z, _flat)
 
 
+## Is the ground metal there: a ship's deck, a compound's floor, a platform, a
+## plated yard or landing pad, the gangway over a canal? (The bridge is a road.)
+func on_metal(p: Vector3) -> bool:
+	if not _deck.is_empty():
+		return true
+	var c := Vector2i(floori(p.x / CELL + cols * 0.5), floori(p.z / CELL + rows * 0.5))
+	if _compound_cells.has(c) or _decks.any(func(d): return (d.all as Rect2).has_point(Vector2(p.x, p.z))):
+		return true
+	if goals == null:
+		return false
+	var map: Dictionary = goals.mission.map
+	return (map.get("plates", []) as Array).any(func(r): return (r as Rect2i).has_point(c)) or (map.get("catwalk", Rect2i()) as Rect2i).has_point(c)
+
+
 func cell_pos(c: Vector2i) -> Vector3:
 	var x := (c.x - (cols - 1) / 2.0) * CELL
 	var z := (c.y - (rows - 1) / 2.0) * CELL
@@ -2034,7 +2048,25 @@ func _shot_plan(u: Dictionary, target: Dictionary, stun := false) -> Dictionary:
 const BOLT_SPEED := 62.0
 
 
-## What his gun sounds like: [sound, dB].
+## How far into the sound of a Z-6 winding up its first bolt comes: it is at its
+## loudest there. Is he up sooner, it starts that much later in it.
+const WIND := 0.95
+
+
+## His gun is heard: `i` is which bolt of the burst it is (-1: the only one).
+## The Z-6's sound is a whole burst, so its first bolt has it for all of them.
+func gun_heard(u: Dictionary, i: int, stun := false, volume_db := 0.0, jitter := 0.08) -> void:
+	var v: Dictionary = _units[u.t.uid]
+	var gun := gun_sound(u, stun)
+	var made: Dictionary = Guns.LIST.get((v.rig as TrooperRig).gun, {}) if v.rig is TrooperRig and not stun else {}
+	if made.has("one") and i != 0:
+		if i > 0:
+			return
+		gun[0] = made.one
+	Sfx.play_at(gun[0], v.node, float(gun[1]) + volume_db, jitter, float(gun[2]) if gun.size() > 2 else 1.0)
+
+
+## What his gun sounds like: [sound, dB], and its pitch if that isn't the file's own.
 func gun_sound(u: Dictionary, stun := false) -> Array:
 	var rig: Variant = _units.get(u.t.uid, {}).get("rig")
 	if stun:
@@ -2048,9 +2080,9 @@ func gun_sound(u: Dictionary, stun := false) -> Array:
 	if rig is DroidRig and (rig as DroidRig).kind == "b2":
 		return ["blaster_b2", 0.0]
 	if String(u.get("weapon", "")) == "sniper":
-		return ["blaster_sniper", 0.0]
+		return ["blaster_sniper" if u.side == Game.CIS else "sniper_rifle", 0.0]
 	if rig is TrooperRig and Guns.LIST.has((rig as TrooperRig).gun):
-		return Guns.LIST[(rig as TrooperRig).gun].sound
+		return (Guns.LIST[(rig as TrooperRig).gun].sound as Array).duplicate()
 	# (Casper's own two, v0.55: a clone's rifle, a droid's E-5.)
 	return ["blaster_light", 0.0] if u.side == Game.CIS else ["blaster_clone", 2.0]
 
@@ -2094,12 +2126,13 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			tf.lean_out(u))
 	var z6: bool = not stun and v.rig is TrooperRig and (v.rig as TrooperRig).gun == "z6" and plan.boot == 0.0
 	if z6 and plan.get("winds", false):
-		tw.tween_interval(maxf(0.0, plan.lead - 0.55))
+		var wind := minf(WIND, plan.lead)
+		tw.tween_interval(plan.lead - wind)
 		tw.tween_callback(func():
 			if is_instance_valid(v.rig):
-				(v.rig as TrooperRig).wind_up(0.7)
-				Sfx.play_at("z6_spin", v.node, 0.0, 0.03))
-		tw.tween_interval(minf(0.55, plan.lead))
+				(v.rig as TrooperRig).wind_up(wind + 0.15)
+				Sfx.play_at("z6_spin", v.node, 0.0, 0.02, 1.0, WIND - wind))
+		tw.tween_interval(wind)
 	else:
 		tw.tween_interval(plan.lead - plan.boot)
 	for i in plan.n:
@@ -2109,8 +2142,7 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			if not pair.is_empty():
 				(v.rig as TrooperRig)._shots = int(pair[target.t.uid])
 			v.rig.recoil()
-			var gun := gun_sound(u, stun)
-			Sfx.play_at(gun[0], v.node, gun[1], 0.08, float(gun[2]) if gun.size() > 2 else 1.0)
+			gun_heard(u, i, stun)
 			var from: Vector3 = v.rig.muzzle() if v.rig.has_method("muzzle") else v.node.position + Vector3(0, 1.0, 0)
 			# A hit is the last bolt of the burst; the others may go wide.
 			var to: Vector3 = tv.node.position + Vector3(0, plan.up * (tv.rig as Node3D).scale.y, 0)
@@ -2739,7 +2771,7 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 		(v.fighter as Fighter).fall()
 	if not v.rig is TurretRig:
 		if u.t.get("droid", false):
-			Sfx.play_at("droid_break", v.node)
+			Sfx.play_at("droid_break_deck" if on_metal(v.node.position) else "droid_break", v.node)
 		else:
 			after(0.45, func(): Sfx.play_at("body_fall", v.node))      # (as he gets to the ground)
 	grunt(u, "down")

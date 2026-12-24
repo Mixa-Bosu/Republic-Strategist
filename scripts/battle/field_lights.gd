@@ -141,8 +141,7 @@ func out(rec: Dictionary, u: Dictionary) -> float:
 			return
 		if v.rig.has_method("recoil"):
 			v.rig.recoil()
-		var gun := view.gun_sound(u)
-		Sfx.play_at(gun[0], v.node, gun[1])
+		view.gun_heard(u, -1)
 		var from: Vector3 = v.rig.muzzle() if v.rig.has_method("muzzle") else v.node.position + Vector3(0, 1.2, 0)
 		var way := (at - from).normalized()
 		view.fx.muzzle(from, way, Color("4fc3ff"), 1.0)

@@ -3,6 +3,51 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.153 (Dec 24): The new blasters have their own sounds, and a droid's parts know what they land on
+Casper's picks from the fourth round of the listening page.
+
+- **DC-15A:** the clones' own blaster, deeper and with a kick.
+- **Clone snipers** have the heavy blast he liked for that ("Lets make D the sniper when we eventually use it"). The sharpshooter droids keep the shot he picked before, so you hear which side fired.
+- **Z-6:** a laser gun held down for as long as the barrels fire. They wind up for almost a second before it, loudest at the first bolt, and run out after the last one.
+- **A droid breaks** the way he picked, and its parts hit the floor. On a ship's deck, a compound's floor, a platform or a landing pad they ring on metal. Everywhere else they land muffled ("it sounds like they land on metal, so just muffle it a bit if the ground isnt metal").
+- For other code: `view.on_metal(place)` says if the ground is metal there. `view.gun_heard(u, i)` plays a gun; one with `"one"` in `Guns.LIST` has a sound for its whole burst. `Sfx.play_at` can start partway into a sound. `tools/gun_sfx.py` is gone, nothing needs it.
+- Checked: every gun fired and listened in on, droids broken on both kinds of ground, three whole battles.
+## v0.152 (Dec 24): Casper's songs
+Casper: "Done music and sound". All thirteen of his picks off the "Music picks" page are in. The songs are by Scott Buckley (CC BY 4.0), two are by Luis Humanoide.
+
+- **The fleet and the Mixoo-1:** The Rise. **High Command's call:** Undertow, and the start of the same song for the chip. **A mission won:** Where Stars Fall. **The war won:** the end of Call To Adventure. **The Bastion lost:** The Fall.
+- **Talks with the crew:** Permafrost, The Distant Sun, There Is A Place and Hiraeth, another one each time ("Can we get all 4 going randomly?").
+- **Aboard ship:** the same four in turn. They run on from one to the next, where one short loop played before. "Across the Stars" from your own `local_music` folder takes its turn with them.
+- **Ground battles:** Hunted, Legionnaire and Juggernaut join the rotation. **Space battles:** Pathfinder, Hunted, Terminus and Titan join theirs, the first two come up twice as often. The landing theme returns every now and then in both.
+- **Droids attack one of your worlds:** Invasion March, March of Midnight or Juggernaut, once through, when the call comes in. Defend that world and it plays on into the battle.
+- **Kamino:** Mystical Underwater City on its planet screen and in Chime's office. **High Command's orders screen:** Passage of Time ("a good track we should use for something else too").
+- **Tactical droids** speak deeper (his pick B). Over the radio they sound different from face to face, and both stay.
+- Songs come in a new order each time and never twice running.
+- For other code: `Sfx.attack_music()`, `Sfx.visit_music(place, screen)`. In `data/music.json`: "undertow@20" comes in 20 seconds into the song, `mixed` shuffles a list, `lead_every` brings the first song back, "places" gives a screen or a world its own song.
+- Checked: every place in the real game, the story's songs, all credits, and a recording of the opening with sound.
+
+## v0.151.2 (Dec 24): Shorter objective lists
+Casper, on the prisoner rescue's list: "I want the order of those objectives to be: Free Prisoner / Optional: Neutralise all hostiles / Extract detachment. And base other objective trackers like this one, a bit more simple and wording is nicer".
+
+- **Every ground mission's list** is one short line for each goal, with a count when there are several of the same: "Destroy cannons: 1/2", "Shut down generators: 0/3", "Capture buildings: 2/3". Optional goals are grey and say so. The way out is last.
+- **Prisoner rescue**: his three lines in his order. Breaching the cell is part of freeing him, not a line of its own. With a name: "Free Tread".
+- **Boarding and the droid outpost** follow it: "Neutralise all hostiles", then "Optional: Capture TX-88", "Optional: Search ship's computer", "Optional: Take helm". Their leader's line is shorter.
+- **Same words everywhere**: the landing screen has the optional goal on a line of its own, and the log, the regiments' missions, the big missions' plans and the help say what the list says.
+- Gone from the box: how a shield, a tank's armour or the command post's count works. The help and the aiming card have it.
+- The gunship's zone on a rescue or an escort is marked "Extraction".
+- For other code: a mission's row in `Mission.KINDS` can have `"optional"`; `Mission.brief(job)` is its text for a screen; `Mission.optional(text, done)` makes a grey line.
+
+## v0.151.1 (Dec 24): A prisoner mission is about the prisoner
+Casper, asked whether leaving him should still win: "no it shouldnt be a win. Main objective is getting him out, sub-objective is killing all the droids." And on the 4 rounds until reinforcements: "4 rounds are enough".
+
+- **Main objective: get him out.** Without him the mission is lost, on every mission with somebody in a cell. On cannon, landing zone and general missions "Free prisoner" is on the list from the start, with a mark on his cell.
+- **Optional: destroy all droids.** 60 credits on top on a prisoner rescue, once every droid on the field has been down.
+- **Fall back** is what the Extract button is now. It asks first: "Mission lost. Sure?"
+- **He stays in his cell** if you leave or lose. The next mission on that world is getting him out, the same man, and if you had cleared the field a new droid army holds it by then. Minks has something to say about it too.
+- Freed and bleeding: you have the usual 3 turns to stabilise him. Bled out, the mission is lost. Down but alive when it ends, he comes home.
+- Area clearance has nobody locked up any more, nor has a mission on your own world: a prisoner makes it a prisoner rescue, and those come up a little more often for it.
+- For other code: `Mission.can_leave()`, `leaving`, `swept` (the optional objective), `inmate`; `planets[pid].inmate` is the man still in there.
+
 ## v0.151 (Dec 24): The last of the sounds
 Casper: "Done music and sound". All fourteen of his picks are in, so everything he was asked about has its own sound. The new blasters (Z-6, DC-15A, the two pistols, RPS-6) still borrow another gun's; some for them are coming for him to hear.
 

@@ -25,6 +25,10 @@ const LOST_FIT := ["Everyone walked back aboard, sir. I'll take that over the fi
 const LOST_THEM := {"rescue": ["We didn't get him out, sir. That's on all of us, not just you."],
 	"escort": ["We'd promised that scientist a ride home. I'll make the call to the family, sir."]}
 
+# (They fell back, and one of ours is still in his cell.)
+const LEFT_HIM := ["He'll have heard the gunship leave, sir. We're going back for him.",
+	"One of ours is still in that cell. I'd like to be on the next gunship down, sir."]
+
 const WON_FIT := ["Not a scratch on them, sir. I could get used to that.",
 	"Everyone home, nobody hurt. Best kind of report there is.",
 	"Clean as you like. Rook will say it was too easy. Ignore him."]
@@ -130,6 +134,8 @@ static func ground(r: Dictionary, rows: Array) -> String:
 			lines = _no_field(lines)
 		return _say(lines, dead[0], dead.size())
 	if not r.won:
+		if r.get("left", false):
+			return _say(LEFT_HIM)
 		if r.get("vip_lost", false) and LOST_THEM.has(kind):
 			return _say(LOST_THEM[kind])
 		return _say(LOST_HURT if hurt.size() > 0 else [LOST_FIT[0]] if r.get("grazed", false) else LOST_FIT)

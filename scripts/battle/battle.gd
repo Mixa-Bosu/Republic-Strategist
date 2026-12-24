@@ -42,7 +42,6 @@ var animate := true           # false while auto-resolving
 var _ending := false
 var tutorial := false
 var layout := ""              # a hand-made map for the next battle ("outpost"); used once
-var _goal_word := "Objective: clear the corridor."
 var test := false             # a dev-menu test battle (throwaway clones, no results kept)
 var _tutorial_step := 0
 var _log_lines: Array = []
@@ -127,7 +126,7 @@ func start(pid: String) -> void:
 	var pool := _helped_pool(pid)
 	next_edge = {"armour": true} if help.get("tank", false) else {}
 	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, pool, _enemy_pool(pid))
-	_log_msg("Landed on %s. %s" % [Game.planets[pid].name, String(mission.info.brief)])
+	_log_msg("Landed on %s. %s" % [Game.planets[pid].name, Mission.brief(mission.info)])
 	if not help.is_empty():
 		_log_msg("%s." % Contacts.help_text(pid, [mission.kind]))
 		Contacts.aid_used()
@@ -160,7 +159,7 @@ func start_job(job: Dictionary) -> void:
 	next_mission = String(job.kind)
 	next_op = job
 	_begin(String(job.pid), String(job.pid), String(job.title), job.men, job.foes)
-	_log_msg("%s. %s" % [String(mission.info.title), String(mission.info.brief)])
+	_log_msg("%s. %s" % [String(mission.info.title), Mission.brief(mission.info)])
 	if mission.known != "":
 		_log_msg("[color=#ff8a6a]Droids alerted:[/color] %s." % mission.known)
 	if not mission.armour.is_empty():
@@ -196,7 +195,7 @@ func start_test(pid: String, rep: Array, cis: Array, sky := "") -> void:
 	var defending: bool = Game.planets[pid].owner == Game.REPUBLIC
 	next_mission = Mission.force if Mission.force != "" else Mission.pick("defend" if defending else "attack", false, ["", ""])
 	_begin(pid, pid, "Test battle: %s (%s)" % [Game.planets[pid].name, "defence" if defending else "siege"], rep, cis)
-	_log_msg("Test battle: no XP, no losses. %s" % String(mission.info.brief))
+	_log_msg("Test battle: no XP, no losses. %s" % Mission.brief(mission.info))
 	_orbit_setup(pid, sky)
 	_opening_barrage(pid)
 
@@ -240,10 +239,8 @@ func start_tutorial() -> void:
 		# The 5th Fleet opening (Casper, Dec 18): a droid outpost in the
 		# canyons of Anaxes, the survivors of the Bastion against its guard.
 		layout = "outpost"
-		_goal_word = "Objective: capture the outpost."
 		_begin("tutorial", "outpost", "Capture the droid outpost!", rep, cis)
 	else:
-		_goal_word = "Objective: clear the corridor."
 		_begin("tutorial", "ship", "Droids aboard Mixoo-1!", rep, cis)
 	_hint_next()
 
@@ -278,7 +275,7 @@ func start_boarding(a: Dictionary, e: Dictionary) -> void:
 		foes.append({"t": {"name": names[i % names.size()], "rank": "corporal" if i == 0 else "private", "role": "",
 			"droid": true, "pirate": true, "uid": -100 - i}, "army": -1})
 	_begin("boarding", "ship", "Boarders aboard %s!" % a.name, rep, foes)
-	_log_msg("Boarders: %s's crew. Objective: hold the corridors." % e.captain)
+	_log_msg("Boarders: %s's crew. Objective: Neutralise all hostiles" % e.captain)
 
 
 ## Beside another regiment (Soi's 496th, v0.52; beside.gd): one detachment of
@@ -968,7 +965,9 @@ func _make_field() -> void:
 			elif mission.kind == "rescue" and i == 0:
 				vault = "captive"
 			else:
-				vault = "loot" if mission.kind in ["rescue", "cells", "power"] or rng.randf() >= CAPTIVE_ODDS or props.any(func(p): return p.kind == "captive") else "captive"
+				# (Where the job is to clear the field, or to hold what is yours,
+				# nobody is locked up: a prisoner makes it a rescue.)
+				vault = "loot" if mission.kind in ["rescue", "cells", "power", "clear"] or not mission.attacking or rng.randf() >= CAPTIVE_ODDS or props.any(func(p): return p.kind == "captive") else "captive"
 		_build_compound(c, vault)
 	if not m.wall.is_empty():
 		_build_compound(m.wall, "")
@@ -1192,6 +1191,8 @@ func _add_terminal(c: Vector2i, kind: String) -> void:
 func _captive_trooper() -> Dictionary:
 	if not relief.is_empty() and _relief_row().has("prisoner"):
 		return Beside.prisoner(relief.reg, _relief_row())   # one of theirs (beside.gd)
+	if not test and Game.planets.has(planet_id) and Game.planets[planet_id].has("inmate"):
+		return Game.planets[planet_id].inmate.duplicate(true)      # the one you had to leave there
 	var classes := ["infantry", "infantry", "infantry", "medic", "arf", "sniper", "signaller", "ordnance", "mp"]
 	var cls: String = classes[randi() % classes.size()]
 	return {"name": "CT-%04d" % (1000 + randi() % 9000), "rank": ["private", "private", "lance", "corporal"][randi() % 4],
@@ -3111,9 +3112,6 @@ func auto_resolve() -> void:
 	mode = "move"
 	target = {}
 	for i in 60:
-		# (They stay for a prisoner until more droids come for them.)
-		if mission != null and mission.after and mission.relief_in() < 0 and mission.calls > 0:
-			mission.leaving = true
 		# Whoever holds the sky uses it, one salvo a round, where it pays.
 		if incoming.x >= 0:
 			var zone := incoming
@@ -3275,7 +3273,7 @@ func _finish(winner: String) -> void:
 	elif mission != null:
 		_log_msg("[b]%s[/b]" % mission.last_word(winner))
 	else:
-		_log_msg("[b]%s[/b]" % ("Victory! All droids destroyed." if winner == Game.REPUBLIC else "Defeat"))
+		_log_msg("[b]%s[/b]" % ("Victory! All hostiles neutralised." if winner == Game.REPUBLIC else "Defeat"))
 	if not tutorial:
 		_bleed_stops()
 	var longer := 0.0
@@ -3314,6 +3312,11 @@ func _finish(winner: String) -> void:
 		else:
 			Game.planets[planet_id].erase("beat_us")
 		Mission.done_at(planet_id)
+		_still_in_there(winner)
+	# (They left him in there and nobody guards him: their reinforcements do.)
+	var landed := 0
+	if mission != null and mission.leaving and fighters(Game.CIS).is_empty():
+		landed = clampi(roundi(mission.strength / 4.0), 1, 3)
 	# Service records: every clone who fought gets this battle on his record.
 	var where: String = planet_id if prize.is_empty() else "ship:the " + String(prize.get("name", "Separatist ship"))
 	for u in units:
@@ -3338,6 +3341,8 @@ func _finish(winner: String) -> void:
 			guard[u.army] = true
 	if not guard.is_empty():
 		survivors["_guard"] = guard
+	if landed > 0:
+		survivors["_landed"] = landed
 	hide()
 	view.hide()
 	if tutorial:
@@ -3365,17 +3370,35 @@ func _note_report(winner: String) -> void:
 		report.what = String(mission.info.title)
 		report.kind = String(mission.kind)
 		report.vip_lost = not mission.vip.is_empty() and int(mission.vip.hp) <= 0
+		report.left = mission.leaving
 		if mission.kind != "clear":
 			report.lines.append(["flag", mission.last_word(winner)])
 	for u in units:
 		if u.side != Game.REPUBLIC or u.get("turret", false) or u.get("thing", false) or u.get("vip", false) and not u.t.get("captive", false) or u.t.get("extra", false):
 			continue
 		if u.t.get("captive", false):
-			if u.hp > 0:
+			if _got_out(u):
 				report.freed.append(String(u.t.name))
 			continue
 		report.men.append({"t": u.t, "army": int(u.army), "kills": int(u.get("kills", 0)), "rank": String(u.t.rank), "down": u.hp <= 0 and not _lifted(u),
 			"dead": test and u.has("down") and String(u.down.out) == "dead", "ko": u.t.get("ally", false)})   # (a guest: his own regiment sees to him)
+
+
+## A prisoner nobody got to is still in his cell: the next fight there is
+## about him. (Once he's out, or dead, it's anybody's again.)
+func _still_in_there(winner: String) -> void:
+	var p: Dictionary = Game.planets[planet_id]
+	p.erase("inmate")
+	if winner == Game.REPUBLIC or not mission.attacking or not mission._locked_up():
+		return
+	Mission.make(planet_id, "rescue")
+	p.inmate = props.filter(func(o): return o.kind == "captive" and not o.used)[0].t.duplicate(true)
+
+
+## On his feet, or down and still alive when it was over (Casper, Dec 22: "if
+## we finish a mission while people are bleeding out, they live").
+func _got_out(u: Dictionary) -> bool:
+	return u.hp > 0 or u.has("down") and String(u.down.out) != "dead"
 
 
 ## The campaign side of what the squad did on the field: lockers, terminals
@@ -3386,7 +3409,7 @@ func _bring_home() -> void:
 	var freed := []
 	var army_id := -1
 	for u in units:
-		if u.hp > 0 and u.side == Game.REPUBLIC and u.t.get("captive", false) and not u.t.get("ally", false) and not Operation.keeps(u.t):
+		if u.side == Game.REPUBLIC and u.t.get("captive", false) and _got_out(u) and not u.t.get("ally", false) and not Operation.keeps(u.t):
 			freed.append(u.t)
 			army_id = int(u.army)
 	var squad_name := ""
@@ -4088,8 +4111,8 @@ func _on_withdraw() -> void:
 	if busy or not player_turn or _ending:
 		return
 	if deck.is_empty():
-		if mission != null and mission.after:
-			# The job is done: they go without the man in the cell.
+		if mission != null and mission.can_leave():
+			# They go without the man in the cell: the mission is lost.
 			mission.leaving = true
 			_check_end()
 		return
@@ -4113,33 +4136,38 @@ func _objectives() -> Array:
 	return out
 
 
-## The goal pane during a boarding: where their leader is and what's left to do.
+## The optional steps aboard a prize. (Locking the pods is how you catch him,
+## not a goal: that one is on the console and in Vale's lines.)
+func prize_steps() -> Array:
+	var out := []
+	if not leader.is_empty() and leader_state != "escaped":
+		out.append(Mission.optional("Capture %s" % Mission._short(leader.t.name), leader_state == "caught"))
+	if deck.poi.has("data"):
+		out.append(Mission.optional("Search ship's computer", data_used != ""))
+	if deck.poi.has("helm"):
+		out.append(Mission.optional("Take helm", helm_taken))
+	return out
+
+
+## The goal pane during a boarding: where their leader is.
 func _prize_lines() -> Array:
 	var out := []
 	if not leader.is_empty():
-		var nm: String = leader.t.name
+		var nm := Mission._short(leader.t.name)
 		var eta := leader_eta()
 		match leader_state:
 			"wipe":
-				out.append("[color=#ffd166]★ %s:[/color] wiping computers. Leaves in %d round%s" % [nm, leader_wait, "" if leader_wait == 1 else "s"])
+				out.append("[color=#ffd166]%s:[/color] wiping computers, %s" % [nm, Mission._rounds(leader_wait)])
 			"run":
-				out.append("[color=#ff6060]★ %s: heading for the pods[/color]%s" % [nm, ". Arrives in %d rounds" % eta if eta > 0 else ""])
+				out.append("[color=#ff6060]%s: running to the pods%s[/color]" % [nm, ", " + Mission._rounds(eta) if eta > 0 else ""])
 			"pod":
-				out.append("[color=#ff6060]★ %s: at the pods%s[/color]" % [nm, ". Lock: %d round%s" % [pods_locked, "" if pods_locked == 1 else "s"] if pods_locked > 0 else ". Launch: next round"])
+				out.append("[color=#ff6060]%s: at the pods%s[/color]" % [nm, ", locked %s" % Mission._rounds(pods_locked) if pods_locked > 0 else ". Launch: next round"])
 			"cornered":
-				out.append("[color=#ffd166]★ %s: cut off from the pods[/color]" % nm)
-			"caught":
-				out.append("[color=#7dff9a]★ Captured: %s[/color]" % nm)
+				out.append("[color=#ffd166]%s: cut off from the pods[/color]" % nm)
 			"escaped":
-				out.append("[color=#8796ab]★ Escaped: %s[/color]" % nm)
+				out.append("[color=#8796ab]Escaped: %s[/color]" % nm)
 	if pods_locked > 0 and leader_state != "pod":
-		out.append("[color=#6fd0ff]Escape pods: locked, %d rounds[/color]" % pods_locked)
-	elif not console_used and leader_state in ["wipe", "run", "pod", "cornered"]:
-		out.append("[color=#8796ab]Optional: lock pods (security console)[/color]")
-	if data_used == "" and deck.poi.has("data"):
-		out.append("[color=#8796ab]Optional: search the ship's computer[/color]")
-	if not helm_taken:
-		out.append("[color=#8796ab]Optional: shut down droids (helm)[/color]")
+		out.append("[color=#6fd0ff]Escape pods: locked, %s[/color]" % Mission._rounds(pods_locked))
 	return out
 
 
@@ -4180,7 +4208,7 @@ const HINTS := [
 	["interact", "Storeroom: locked. Move Chime next to the door, press 3 to open it.\nThe computer core works the same way.", true],
 	["util", "4: class ability\nCider: medkit. Soi: mark. Bell: RPS-6. Riflemen: thermal detonator.", true],
 	["end", "End turn: button, bottom right\nRed cones: droids on overwatch. Go around them.", false],
-	["", "{goal}\nCamera: WASD, Q and E", false],
+	["", "Objective: Neutralise all hostiles\nCamera: WASD, Q and E", false],
 ]
 
 
@@ -4190,7 +4218,7 @@ func _hint_next() -> void:
 		return
 	if String(HINTS[_tutorial_step][0]) == "interact" and not alive(Game.REPUBLIC).any(func(u): return u.get("slicer", false)):
 		_tutorial_step += 1      # (Chime stayed aboard: nobody here can open that lock)
-	hud.lesson(String(HINTS[_tutorial_step][1]).replace("{goal}", _goal_word))
+	hud.lesson(String(HINTS[_tutorial_step][1]))
 
 
 func _hint_event(kind: String) -> void:
@@ -4799,20 +4827,23 @@ func _status_text(u: Dictionary) -> String:
 	return "" if bits.is_empty() else " · " + ", ".join(bits)
 
 
-## The goal pane on an open field: what the compound still holds.
-func _compound_lines() -> Array:
+## The optional steps on a field without a mission of its own (the outpost).
+func compound_steps() -> Array:
 	var out := []
 	for p in props:
-		if p.used:
-			continue
-		match String(p.kind):
-			"terminal":
-				out.append("[color=#8796ab]Optional: slice %s[/color]" % p.name)
-			"captive":
-				if _vault_open():
-					out.append("[color=#7dff9a]Optional: free prisoner[/color]")
-	if doors.any(func(d): return d.vault and d.state == "locked"):
-		out.append("[color=#8796ab]Vault: locked. Needs: Signaller[/color]")
+		if p.kind == "terminal":
+			out.append(Mission.optional("Slice computer core" if p.term == "core" else "Slice terminal", p.used))
+	if doors.any(func(d): return d.vault):
+		out.append(Mission.optional("Open vault" if _vault_open() else "Open vault (Signaller)", _vault_open()))
+	if _vault_open():
+		for p in props:
+			if p.kind == "captive":
+				out.append(Mission.optional("Free prisoner", p.used))
+	return out
+
+
+func _compound_lines() -> Array:
+	var out := []
 	if units.any(func(u): return u.hp > 0 and u.get("turret", false) and u.side == Game.CIS):
 		out.append("[color=#ff8a6a]Enemy turret active[/color]")
 	return out

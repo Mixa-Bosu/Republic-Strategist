@@ -1,20 +1,26 @@
 {
-	"_about": "Which music a kind of battle plays. lead: plays first, loud over the gunship ride or the fleet's arrival, then quiet. tracks: follow in turn at the quiet level, then the lead again. level: the quiet level in dB (-17 if left out). title: the title screen's tracks in turn. victory: its first track plays once when a battle is won, then the hub's music comes back. story: the names a story scene asks for ([music mixoo]), each with its track; with more than one, the first that is on disk plays. mixoo: the ship and the fleet. high_command: the war room. crew: a talk aboard. scan: the chip. won: a fight won. won_war, lost: how it ends. fight: a fight. Names are files in assets/audio/music/ (or your own in local_music/). A name with no file is skipped.",
+	"_about": "Which song plays where. A name is a file in assets/audio/music/ (or your own in local_music/); a name with no file is skipped. name@20: it comes in 20 seconds from its start. SCENES. lead: plays first, loud over the gunship ride or the fleet's arrival, then quiet. tracks: follow at the quiet level, then the lead again. mixed: the tracks in a new order every time, each once before any comes again (one that is written twice comes up twice as often). lead_every: the lead comes back after so many of them. level: the quiet level in dB (-17 if left out). hub: the ship (your own music_hub in local_music/ comes round with them). attack: droids on their way to one of your worlds, or on it: one song, once through. title: the title screen. victory: its first track plays once when a battle is won. STORY: the names a story scene asks for ([music mixoo]), each with its song: of a list the first that is on disk, of mixed another one every time. mixoo: the ship and the fleet. high_command: the war room. crew: a talk aboard. scan: the chip. won: a fight won. won_war, lost: how it ends. fight: a fight. PLACES: a screen or a world with a song of its own. kamino: Kamino's planet screen, Chime's Kamino page, and first after the lead in a battle there. high_command: the generals' orders.",
 	"scenes": {
-		"ground": {"lead": "music_dawnbreaker", "tracks": ["battlefront", "troopers_march", "pursuit_and_escape"]},
-		"space": {"lead": "music_dawnbreaker", "tracks": ["the_chase", "chase_scherzo", "escape_from_the_empire", "millenium_falcon_chase"]},
+		"ground": {"lead": "music_dawnbreaker", "lead_every": 2, "mixed": true, "tracks": ["hunted", "legionnaire", "juggernaut@60", "battlefront", "troopers_march", "pursuit_and_escape"]},
+		"space": {"lead": "music_dawnbreaker", "lead_every": 3, "mixed": true, "tracks": ["pathfinder", "pathfinder", "hunted@26", "hunted@26", "terminus", "titan", "the_chase", "chase_scherzo", "escape_from_the_empire", "millenium_falcon_chase"]},
 		"boarding": {"lead": "", "tracks": ["dark_ruins_exploration", "the_ancient_sith_temple"], "level": -12.0},
+		"hub": {"lead": "", "mixed": true, "tracks": ["hiraeth", "the_distant_sun", "there_is_a_place", "permafrost"], "level": -10.0},
+		"attack": {"lead": "", "mixed": true, "tracks": ["invasion_march", "invasion_march", "march_of_midnight", "juggernaut"], "level": -9.0},
 		"title": {"lead": "", "tracks": ["secrets_of_the_jedi", "trust_only_in_the_force"], "level": -10.0},
 		"victory": {"lead": "", "tracks": ["space_adventures"], "level": -10.0}
 	},
 	"story": {
-		"mixoo": ["call_to_adventure", "music_command"],
-		"high_command": ["katabasis_i", "music_command"],
-		"crew": ["the_distant_sun", "music_command"],
-		"scan": ["the_vision", "music_command"],
+		"mixoo": ["the_rise", "music_command"],
+		"high_command": ["undertow@20", "music_command"],
+		"crew": {"mixed": ["permafrost@30", "the_distant_sun", "there_is_a_place@40", "hiraeth@60"]},
+		"scan": ["undertow", "music_command"],
 		"won": ["where_stars_fall", "music_command"],
-		"won_war": ["titan", "space_adventures"],
+		"won_war": ["call_to_adventure", "space_adventures"],
 		"lost": ["the_fall", "music_command"],
 		"fight": ["escape_from_the_empire", "music_battle"]
+	},
+	"places": {
+		"kamino": "mystical_underwater_city",
+		"high_command": "passage_of_time"
 	}
 }
