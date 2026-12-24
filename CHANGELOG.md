@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.171.2 (Dec 24): Text boxes keep off faces
+- **A text box looks for a free spot:** over the man's head, beside it when the camera is close, or along the edge of the picture when he is out of it. Long lines used to hang in front of the other men's faces, or his own.
+- A new text box doesn't flash up in the corner for a moment before it gets to whoever is talking.
+- Two boxes are never on top of each other while one fades.
+
 ## v0.171.1 (Dec 24): Nobody stands about while the Bastion burns
 Found while filming the new scenes.
 

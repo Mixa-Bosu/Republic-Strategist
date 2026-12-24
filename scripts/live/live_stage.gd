@@ -951,6 +951,9 @@ func say(id: String, text: String, far := false, shown := "", colour := Color.WH
 			_talks(m, text)
 	else:
 		var b := _box_of(m)
+		for o: LiveBox in _boxes:
+			if o.over:
+				o.visible = false       # (the one before it is still fading: two on top of each other can't be read)
 		b.hold = _pace
 		b.on_air = key(id) in place.on_air
 		b.say(m, cast_of(who), shown, colour, text, 2.0 if m.pose == "" else _head_high(m))
@@ -1062,9 +1065,25 @@ func hush() -> void:
 	_strip_on = false
 
 
+## Everybody's head in the picture but his: where, and how many pixels from the
+## middle of it to its edge.
+func _heads(but: LiveMan) -> PackedVector3Array:
+	var all := PackedVector3Array()
+	var into := cam.global_transform.affine_inverse()
+	for m: LiveMan in men.values():
+		if m == but or m.man == null or m.man.skeleton() == null or not m.rig.is_visible_in_tree():
+			continue
+		var h := m.man.bone_at("head") + Vector3(0, 0.08, 0)
+		var on := into * h
+		if on.z < -0.3:
+			var p := cam.unproject_position(h) * over.size / Vector2(_vp.size)
+			all.append(Vector3(p.x, p.y, 0.14 * over.size.y / 2.0 / tan(deg_to_rad(cam.fov * 0.5)) / -on.z))
+	return all
+
+
 func _step_lines(delta: float) -> void:
 	for b: LiveBox in _boxes:
-		b.tick(delta, cam, over.size, Vector2(_vp.size))
+		b.tick(delta, cam, over.size, Vector2(_vp.size), PackedVector3Array() if b.over else _heads(b.man))
 		if b != _line and not b.over and b.done():
 			b.hush()
 	if _strip_line != null and _strip_on:

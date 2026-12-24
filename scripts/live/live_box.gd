@@ -12,6 +12,10 @@ const OVER := 13.0           # how far over the point it hangs
 const HOLD := 1.15           # seconds a line stays once he's said it ...
 const HOLD_LETTER := 0.013   # ... and this much more for every letter
 const CPS := 32.0
+## Where it can hang: over his head, over it but off to the right or the left,
+## or beside it. The first is best, as long as it covers nobody's face.
+enum { OVER_HIM, OVER_R, OVER_L, BESIDE_R, BESIDE_L }
+const DEAR := [0.0, 12.0, 12.0, 26.0, 26.0]
 
 var man: LiveMan             # whose it is
 var line: Speech
@@ -28,6 +32,10 @@ var _at := Vector2.INF       # where it is now: it glides after him
 var _fade := 0.0
 var _off := false            # he's out of the picture
 var _tall := 1.98
+var _spot := -1              # where it hangs: SPOTS, or -1 for not known yet
+var _along := 0.0            # out of the picture: how far along the edge from where he is
+var _from := Vector3.INF     # where the camera was
+var _look := 0.0             # seconds until it looks for a better one
 
 
 func _init() -> void:
@@ -66,7 +74,11 @@ func say(his: LiveMan, voice: String, shown: String, colour: Color, text: String
 	t = 0.0
 	over = false
 	_at = Vector2.INF
+	_spot = -1
+	_along = 0.0
+	_look = 0.0
 	_fade = 0.0
+	modulate.a = 0.0         # (tick puts it over his head first: it showed in the corner for a frame)
 	visible = true
 
 
@@ -91,8 +103,8 @@ func hush() -> void:
 
 
 ## One frame. `cam` looks into the place, `shown` is how big its picture is
-## on the screen.
-func tick(delta: float, cam: Camera3D, shown: Vector2, picture: Vector2) -> void:
+## on the screen, `heads` where everybody else's head is in it (z: how big).
+func tick(delta: float, cam: Camera3D, shown: Vector2, picture: Vector2, heads := PackedVector3Array()) -> void:
 	if over:
 		if visible:
 			_fade = move_toward(_fade, 0.0, delta / 0.2)
@@ -108,6 +120,13 @@ func tick(delta: float, cam: Camera3D, shown: Vector2, picture: Vector2) -> void
 		t += delta
 	_fade = move_toward(_fade, 1.0, delta / 0.14)
 	modulate.a = _fade
+	if cam.global_position.distance_to(_from) > 1.5:
+		# (another camera: a new spot at once, he's somewhere else in the picture)
+		_at = Vector2.INF
+		_spot = -1
+		_along = 0.0
+		_look = 0.0
+	_from = cam.global_position
 	var head := man.rig.global_position + Vector3(0, _tall, 0)
 	var on := cam.global_transform.affine_inverse() * head
 	var behind := on.z > -0.15
@@ -117,13 +136,88 @@ func tick(delta: float, cam: Camera3D, shown: Vector2, picture: Vector2) -> void
 		p = Vector2(shown.x + 400.0 if on.x > 0.0 else -400.0, shown.y * 0.5)
 	_box.reset_size()
 	var s := _box.size
-	var to := Vector2(clampf(p.x - s.x * 0.5, EDGE, maxf(EDGE, shown.x - s.x - EDGE)),
-		clampf(p.y - OVER - s.y, 62.0, maxf(62.0, shown.y - s.y - 90.0)))
-	_off = behind or p.x < -20.0 or p.x > shown.x + 20.0 or p.y < 30.0
-	_at = to if _at == Vector2.INF or _at.distance_to(to) > 260.0 else _at.lerp(to, 1.0 - exp(-16.0 * delta))
+	var m := shown.y / 2.0 / tan(deg_to_rad(cam.fov * 0.5)) / maxf(0.2, -on.z)      # how many pixels a metre is
+	var face := p + Vector2(0, 0.3 * m)
+	_off = behind or p.x < -20.0 or p.x > shown.x + 20.0 or face.y < 40.0
+	var to: Vector2
+	if _off:
+		# (he's out of the picture: at the edge he's behind, up or down it to
+		# where nobody stands)
+		_spot = -1
+		var side := p.x < 0.0 or p.x > shown.x
+		_look -= delta
+		if _look <= 0.0:
+			_look = 0.35
+			var best := 0.0
+			var least := INF
+			for d: float in [0.0, -90.0, 90.0, -180.0, 180.0, -270.0, 270.0]:
+				var c := absf(d) * 0.1 + _faces(Rect2(_at_edge(p, s, shown, side, d), s), heads)
+				if c < least - 0.5:
+					least = c
+					best = d
+			if absf(_along) * 0.1 + _faces(Rect2(_at_edge(p, s, shown, side, _along), s), heads) > least + (45.0 if _at != Vector2.INF else 0.0):
+				_along = best
+		to = _at_edge(p, s, shown, side, _along)
+	else:
+		# Nobody's face behind it: his own in a close look at him, where there's no
+		# room over his head, or theirs when he says a lot and they stand round him.
+		_look -= delta
+		if _look <= 0.0:
+			_look = 0.35
+			var best := OVER_HIM
+			var least := INF
+			for i in DEAR.size():
+				var c := _cost(i, p, face, m, s, shown, heads)
+				if c < least - 0.5:
+					least = c
+					best = i
+			if _spot == -1 or _cost(_spot, p, face, m, s, shown, heads) > least + 45.0:
+				_spot = best
+		to = _hang(_spot, p, face, m, s, shown)
+		if _spot >= BESIDE_R:
+			p = face
+	_at = to if _at == Vector2.INF or _at.distance_to(to) > 460.0 else _at.lerp(to, 1.0 - exp(-(16.0 if _at.distance_to(to) < 60.0 else 9.0) * delta))
 	_box.position = _at.round()
 	_tip = p
 	queue_redraw()
+
+
+## Its corner in that spot. `p` is over his head, `face` in the middle of it,
+## `m` how many pixels a metre is there.
+func _hang(spot: int, p: Vector2, face: Vector2, m: float, s: Vector2, shown: Vector2) -> Vector2:
+	var at := Vector2(p.x - s.x * 0.5, p.y - OVER - s.y)
+	match spot:
+		OVER_R: at.x = p.x - 34.0
+		OVER_L: at.x = p.x + 34.0 - s.x
+		BESIDE_R: at = Vector2(face.x + 0.21 * m + 16.0, face.y - s.y * 0.6)
+		BESIDE_L: at = Vector2(face.x - 0.21 * m - 16.0 - s.x, face.y - s.y * 0.6)
+	return _inside(at, s, shown)
+
+
+func _at_edge(p: Vector2, s: Vector2, shown: Vector2, side: bool, along: float) -> Vector2:
+	return _inside(_inside(Vector2(p.x - s.x * 0.5, p.y - OVER - s.y), s, shown) + (Vector2(0, along) if side else Vector2(along, 0)), s, shown)
+
+
+func _inside(at: Vector2, s: Vector2, shown: Vector2) -> Vector2:
+	return Vector2(clampf(at.x, EDGE, maxf(EDGE, shown.x - s.x - EDGE)), clampf(at.y, 62.0, maxf(62.0, shown.y - s.y - 90.0)))
+
+
+func _faces(r: Rect2, heads: PackedVector3Array) -> float:
+	var c := 0.0
+	for h in heads:
+		if h.z > 7.0 and r.grow(h.z * 0.6 + 4.0).has_point(Vector2(h.x, h.y)):
+			c += 60.0 + minf(h.z, 60.0) * 2.0
+	return c
+
+
+## How bad a spot is: over somebody's face, worse for a face that's near, and
+## worst for his own.
+func _cost(spot: int, p: Vector2, face: Vector2, m: float, s: Vector2, shown: Vector2, heads: PackedVector3Array) -> float:
+	var r := Rect2(_hang(spot, p, face, m, s, shown), s)
+	var c: float = DEAR[spot]
+	if r.grow(0.13 * m).has_point(face):
+		c += 400.0
+	return c + _faces(r, heads)
 
 
 ## Is he done, and has it been up long enough to read?
@@ -137,11 +231,11 @@ func _draw_tip() -> void:
 	if _box.size.x < 20.0:
 		return
 	var r := Rect2(_box.position, _box.size)
-	if _off:
-		var left := _tip.x < r.get_center().x
+	if _off or _spot >= BESIDE_R:
+		var left := _tip.x < r.get_center().x if _off else _spot == BESIDE_R
 		var x := r.position.x if left else r.end.x
 		var d := -1.0 if left else 1.0
-		var y := r.get_center().y
+		var y := r.get_center().y if _off else clampf(_tip.y, r.position.y + 18.0, r.end.y - 18.0)
 		draw_colored_polygon(PackedVector2Array([Vector2(x, y - 9), Vector2(x, y + 9), Vector2(x + 12.0 * d, y)]), UITheme.LINE)
 		return
 	var x := clampf(_tip.x, r.position.x + 18.0, r.end.x - 18.0)
