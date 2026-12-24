@@ -163,6 +163,8 @@ const TABLE_FOV := 50.0
 const MOVE_TIME := 0.85        # seconds to glide between your eyes and the table view
 var walking := false           # on foot; false = at the holotable
 var _walk := HubWalk.new()
+var _talk_view := TalkView.new()   # how far your view has turned to whoever you talk to
+var _facing := ""                 # who that is ("medic": the one in Cider's place)
 var _table_xf := Transform3D() # where the holotable camera is
 var _from_xf := Transform3D()  # where the camera was when a glide started
 var _from_fov := TABLE_FOV
@@ -204,6 +206,8 @@ func _ready() -> void:
 	visibility_changed.connect(func():
 		_layer.visible = visible
 		if not visible:
+			_look_ahead()
+			_apply_view()   # (or the old view shows for a frame when you're back)
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
 	_layer.visible = visible
 	refresh()
@@ -1153,9 +1157,14 @@ func _walk_process(delta: float) -> void:
 		pass   # (you're sat at a table with your stew: PlayerMeal moves you)
 	elif walking and not _lifting:
 		_walk_obstacles()
+		if _facing != "":
+			input = _talk_view.back_off(_walk.yaw, _walk.pos, _facing_at())
+		elif input != Vector2.ZERO:
+			_walk.yaw += _talk_view.yours()
 		if _walk.step(input, delta):
 			Sfx.play("step_deck", 0.0, 0.05)
 	_glide(delta)
+	_face_talk(delta)
 	_side_door(delta)
 	_show_rooms(walking or _moving_view)
 	_wave_hello()
@@ -1196,7 +1205,7 @@ func _shudder() -> Transform3D:
 func _apply_view() -> void:
 	if _camera == null:
 		return
-	var to_xf := _walk.eye() if walking else _table_xf
+	var to_xf := eyes() if walking else _table_xf
 	var to_fov := WALK_FOV if walking else TABLE_FOV
 	if _moving_view:
 		var k := _view_p
@@ -1343,6 +1352,7 @@ func walk_from_door() -> void:
 	_walk.yaw = _dressing.spawn_yaw
 	_walk.pitch = -0.06
 	_walk.vel = Vector3.ZERO
+	_look_ahead()
 	_apply_view()
 	_set_mode_ui()
 
@@ -1995,6 +2005,7 @@ func _walk_input(event: InputEvent) -> void:
 	var busy := _ui_busy()
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_walk.yaw += _talk_view.yours()
 			_walk.look(event.relative)
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed:
@@ -2025,6 +2036,7 @@ func _walk_input(event: InputEvent) -> void:
 
 
 var speaking := Callable()        # is whoever you talk to still saying his line? (main: the dialogue panel)
+var text_box := Callable()        # and where on the screen the box with his words is, Rect2() when there's none
 var _talker: TrooperRig           # who that is
 var _talker_id := ""
 var _talk_with := ""              # and whose talk it is: the others only chime in
@@ -2052,6 +2064,60 @@ func _mind_talker() -> void:
 			rig.flow.watch = _walk.pos + Vector3(0, HubWalk.EYE, 0) if goes_on and walking else null
 		if not goes_on:
 			_watching.erase(id)
+
+
+## Your view turns to whoever you talk to, so that the text box doesn't hide his
+## hands, and back when you're done (TalkView).
+func _face_talk(delta: float) -> void:
+	var box: Rect2 = text_box.call() if text_box.is_valid() else Rect2()
+	if box.size == Vector2.ZERO or not walking or _moving_view or _lifting:
+		_facing = ""
+	var him := _facing_at() if _facing != "" else []
+	_talk_view.tick(delta, Vector2(_walk.yaw, _walk.pitch), _walk.pos + Vector3(0, _walk.tall, 0), him, box, get_viewport().get_visible_rect().size, WALK_FOV)
+
+
+## Your eyes, where they look right now (in a talk that isn't quite where you
+## look yourself).
+func eyes() -> Transform3D:
+	return _talk_view.over(_walk.eye(), Vector2(_walk.yaw, _walk.pitch))
+
+
+## Which way your body faces with them, and how much further down they look for
+## the talk's sake.
+func eyes_yaw() -> float:
+	return _walk.yaw + _talk_view.off.x
+
+
+func eyes_down() -> float:
+	return -_talk_view.off.y
+
+
+## You're somewhere else all at once: nothing is left of the last talk.
+func _look_ahead() -> void:
+	_facing = ""
+	_talk_view = TalkView.new()
+
+
+## The top of his head, and how low his hands come when he only stands or
+## sits there: what you want to see of him.
+func _facing_at() -> Array:
+	if _facing == "stew" and _cook != null:
+		return [_cook.global_position + Vector3(0, 1.95, 0), _cook.global_position + Vector3(0, 0.95, 0)]
+	var rig: TrooperRig = _med_stand_in if _facing == "medic" else crew_rig(_facing)
+	if rig == null or not is_instance_valid(rig) or not rig.visible:
+		return []
+	var bed := _roam.abed(_facing)
+	if bed != null:
+		return [bed.head() + Vector3(0, 0.25, 0), bed.middle()]
+	var sk := rig.skeleton()
+	if sk == null:
+		return []
+	var w := sk.global_transform
+	var head := w * sk.get_bone_global_pose(sk.find_bone("ValveBiped.Bip01_Head1")).origin
+	var hips := w * sk.get_bone_global_pose(sk.find_bone("ValveBiped.Bip01_Pelvis")).origin
+	var mid := (head + hips) * 0.5
+	var stands := smoothstep(0.62, 0.85, hips.y - rig.global_position.y)
+	return [Vector3(mid.x, head.y + 0.22, mid.z), Vector3(mid.x, lerpf(hips.y - 0.14, rig.global_position.y + 0.74, stands), mid.z)]
 
 
 ## Somebody else has the word, or the talk is over.
@@ -2190,6 +2256,7 @@ func _interact() -> void:
 				army_requested.emit()
 		"medic":
 			_talking_trooper = _med_stand_in
+			_facing = "medic"
 			# The medic who took over from Cider (v0.54): his own box.
 			medic_talk_requested.emit(_med_stand_in.get_meta("trooper", {}))
 		_:
@@ -2242,6 +2309,7 @@ func _talk_to(id: String) -> void:
 		return   # (let him sleep: he's on the next shift)
 	_roam.hold(id)
 	_talk_with = id
+	_facing = id
 	_chat.face_you(id)
 	var said := _chat.cut_in(id)
 	if said.is_empty():
@@ -3879,6 +3947,7 @@ func _stand_in(id: String, who: String) -> void:
 	_walk.yaw = atan2(-to.x, -to.y) if to.length() > 0.05 else _walk.yaw
 	_walk.pitch = -0.06
 	_walk.vel = Vector3.ZERO
+	_look_ahead()
 
 
 func _make_fade() -> void:

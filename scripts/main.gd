@@ -331,6 +331,7 @@ func _ready() -> void:
 		room.toast("Handbook received: %s. Next: research table." % Cast.short_of(Handbooks.BOOKS[id].who)))
 	dialogue.line_said.connect(room.crew_says)
 	room.speaking = dialogue.speaking
+	room.text_box = dialogue.covers
 	dialogue.tremor.connect(room.tremor)
 	dialogue.where_is = room.where_is
 	story_view.talk_requested.connect(talk_to)

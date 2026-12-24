@@ -245,7 +245,7 @@ func _grab() -> void:
 	caf = 1.0
 	_helps = 0
 	_took.clear()
-	_yaw = room._walk.yaw
+	_yaw = room.eyes_yaw()
 	MessHall.fill(_bowl, 0.0)
 	_go(TAKE)
 	Sfx.play("tray", -13.0, 0.06)
@@ -316,7 +316,7 @@ func tick(delta: float, input: Vector2) -> bool:
 			room.toast("Tray: leave it by the door")
 		return false
 	t += delta
-	_yaw = lerp_angle(_yaw, w.yaw, 1.0 - exp(-16.0 * delta))
+	_yaw = lerp_angle(_yaw, room.eyes_yaw(), 1.0 - exp(-16.0 * delta))
 	var near := w.resolve(Vector2(w.pos.x, w.pos.z) + Vector2(w.forward().x, w.forward().z) * 0.34)
 	var gap := near.distance_to(Vector2(w.pos.x, w.pos.z) + Vector2(w.forward().x, w.forward().z) * 0.34)
 	_pull = lerpf(_pull, clampf(gap, 0.0, 0.24), 1.0 - exp(-12.0 * delta))
@@ -466,7 +466,8 @@ func _me(yaw: float) -> Transform3D:
 func _held() -> Transform3D:
 	var eye: Vector3 = room._walk.eye().origin
 	var me := _me(_yaw)
-	return Transform3D(me.basis, eye + me.basis * (HELD - Vector3(0, 0, _pull)))
+	# (looking down at a seated man you talk to, you hold it lower: it isn't in front of his hands)
+	return Transform3D(me.basis, eye + me.basis * (HELD - Vector3(0, 0, _pull)).rotated(Vector3.RIGHT, room.eyes_down()))
 
 
 func _laid() -> Transform3D:
@@ -504,11 +505,11 @@ func _things() -> void:
 	if phase == TAKE:
 		bowl = _taken("bowl", _bowl, bowl, 0.35, 0.85)
 		mug = _taken("mug", _mug, mug, 0.7, 1.2)
-	var eye: Transform3D = room._walk.eye()
+	var eye: Transform3D = room.eyes()
 	if _sip >= 0.0:
 		var k := CrewMeal._ease(_sip, 0.0, 0.6) - CrewMeal._ease(_sip, 1.25, 1.8)
 		var tip := 0.8 * (CrewMeal._ease(_sip, 0.5, 0.9) - CrewMeal._ease(_sip, 1.1, 1.4))
-		var b := Basis(Vector3.UP, room._walk.yaw + PI) * Basis(Vector3.RIGHT, -tip - 0.1)
+		var b := Basis(Vector3.UP, room.eyes_yaw() + PI) * Basis(Vector3.RIGHT, -tip - 0.1)
 		mug = CrewMeal._mix(mug, Transform3D(b, eye * Vector3(0, -0.1, -0.13) - b * Vector3(0, 0.088, -0.036)), k)
 	_bowl.global_transform = bowl
 	_mug.global_transform = mug

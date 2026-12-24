@@ -410,6 +410,12 @@ func speaking() -> bool:
 	return visible and _line != null and _line.typing()
 
 
+## Where the box is on the screen, Rect2() when nobody is talking (the view
+## keeps whoever you talk to clear of it: TalkView).
+func covers() -> Rect2:
+	return _box.get_global_rect() if visible else Rect2()
+
+
 func _show_line() -> void:
 	var line: String = _lines[_line_i] if _line_i < _lines.size() else ""
 	# "!met chime vale": from here on you know their names (v0.53).

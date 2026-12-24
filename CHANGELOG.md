@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.161 (Dec 24): You see their hands when they talk
+Casper, on "turn the view a little when a talk opens, so the text box stops hiding their hands": "Sure".
+
+- **The view turns a little as a talk opens.** He stands to the right with his head and his hands clear of the text box, instead of behind it. When you're done it turns back.
+- **It turns the way you'd turn your head:** it sets off softly, takes about a second and never swings past. It follows him if he turns round or gets up, not every nod.
+- **Right in front of him** you take half a step back, or all you'd see is his helmet. Sat at dinner you stay in your seat.
+- **After a talk it's your view at once.** Walk on or move the mouse while it's still turning back and it stays where you have it.
+- It knows where he is: standing, on a bench, in bed in the medbay, in the cockpit, over the table or behind the mess counter. With more answers to choose from the text box is taller, and you look down a bit further.
+- On a very wide screen he stands beside the box, and you look down less.
+- **Your dinner tray** goes with the view, so it isn't held up in front of the man you talk to.
+- For other code: `TalkView` (`scripts/talk_view.gd`) lies on top of `HubWalk`'s own yaw and pitch, which stay as they are. `room.text_box` tells the room where the box is.
+
 ## v0.159 (Dec 24): The crew move like the commanders do
 Casper, on "The hub crew could move the way the commanders do": "yes please". And his standard for all of it: "I want super high effort, animations to be smooth and natural looking and everything".
 
