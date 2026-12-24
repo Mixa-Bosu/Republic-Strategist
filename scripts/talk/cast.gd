@@ -283,7 +283,23 @@ const ALLIES := {
 	# (the 50th have a Bell of their own)
 	"bell50": {"name": "Private Bell", "rank": "private", "role": "50th Saberjowl Regiment", "cls": "arf", "col": "a9b45c", "kit": "50_man",
 		"body": {"marks": "bell", "binos": "up", "back": "pack"}},
+	# Miasma Company of the 83rd (Casper, Dec 24: "the most involved with us
+	# out of all the regiments"). The names, ranks and looks are his; Creed's
+	# split armour (one stroke for every man he lost) and Hex's triangles (one
+	# for every gas leak he walked out of) are our paint on them. Not in the
+	# story yet: that part is Casper's to write.
+	"creed": {"name": "Lieutenant Creed", "rank": "lieutenant", "role": "83rd Chemical Warfare Regiment", "cls": "infantry", "col": "c8f52a", "kit": "83_man",
+		"body": {"marks": "creed", "back": "radio", "visor": true, "antenna": true}},
+	"hex": {"name": "Sergeant Hex", "rank": "sergeant", "role": "83rd Chemical Warfare Regiment", "cls": "arc", "col": "c8f52a", "kit": "83_ace",
+		"body": {"marks": "hex", "back": "radio", "shoulder": "arc", "kama": true, "chest": true, "holster": true}},
+	"litmus": {"name": "Corporal Litmus", "rank": "corporal", "role": "83rd Chemical Warfare Regiment", "cls": "infantry", "col": "c8f52a", "kit": "83_man",
+		"body": {"marks": "litmus", "back": "radio"}},
+	"acrid": {"name": "Lance Corporal Acrid", "rank": "lance", "role": "83rd Chemical Warfare Regiment", "cls": "infantry", "col": "c8f52a", "kit": "83_man",
+		"body": {"marks": "acrid", "back": "radio"}},
 }
+
+## Miasma Company, the four of the 83rd you deal with.
+const MIASMA := ["creed", "hex", "litmus", "acrid"]
 
 ## The regiments' commanders, on the channel Chime opens for you
 ## (contacts.gd, regiment_office.gd). Names and characters are Casper's (Dec

@@ -321,6 +321,9 @@ func _kits() -> Array:
 	for k in all:
 		if all[k].get("pick", true) and Regiments.unlocked(Bodygroups.reg_of(k)) and Handbooks.kit_ok(k, _t):
 			out.append([k, String(all[k].label), Bodygroups.outfit(k)])
+	var has := String(_value_of("armour"))
+	if all.has(has) and not all[has].get("pick", true):
+		out.append([has, String(all[has].label), Bodygroups.outfit(has)])      # (painted for him alone: it's in his list, in nobody else's)
 	return out
 
 
@@ -701,7 +704,7 @@ func _fill_kit() -> void:
 	if not shut.is_empty():
 		_lock_note("Research: %s" % ", ".join(shut.map(func(g): return String(Guns.SHORT[g]))))
 	var toggles := []
-	for key in ["kama", "visor", "comms", "comms2", "pads", "plate", "antenna", "holster", "straps", "cross", "clip", "gear", "chest", "kilt", "pouch"]:
+	for key in ["kama", "visor", "comms", "comms2", "pads", "plate", "antenna", "holster", "straps", "cross", "clip", "gear", "chest", "kilt", "pouch", "poncho"]:
 		if parts.has(key):
 			toggles.append(key)
 	if not toggles.is_empty():

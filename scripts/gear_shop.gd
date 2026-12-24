@@ -31,7 +31,7 @@ const PRICES := {
 	"visor": 20, "binos": 20, "range": 20, "antenna": 20, "straps": 20,
 	"comms": 25, "comms2": 25, "back_pack": 25,
 	"kama": 30, "shoulder": 30, "chest": 30, "back_arc": 30,
-	"gear": 40, "back_rocket": 50, "back_jet": 60, "back_cody": 60,
+	"gear": 40, "poncho": 40, "back_radio": 40, "back_rocket": 50, "back_jet": 60, "back_cody": 60,
 	"gun_dc15a": 80,
 }
 const OTHER := 20            # a part that isn't in the list yet
@@ -270,9 +270,18 @@ static func change(t: Dictionary, body: Dictionary, key: String, value) -> Dicti
 		"shoulder":
 			if not on and look.pouch:
 				out.pouch = false
+		"poncho":
+			if on:                      # it goes over his plain armour, under the radio backpack
+				for k in Bodygroups.UNDER_PONCHO:
+					if str(look.get(k)) != str(Bodygroups.DEFAULT[k]):
+						out[k] = Bodygroups.DEFAULT[k]
+				if not look.back in Bodygroups.OVER_PONCHO:
+					out.back = "none"
 		"hair", "face":
 			if not Bodygroups.helmet_locked(t):
 				out.helmet = false      # take it off so you can see the haircut
+	if on and look.get("poncho", false) and (key in Bodygroups.UNDER_PONCHO or (key == "back" and not value in Bodygroups.OVER_PONCHO)):
+		out.poncho = false              # nothing of that fits under it
 	return out
 
 

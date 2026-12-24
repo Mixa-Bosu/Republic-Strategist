@@ -143,7 +143,7 @@ const ORDER := ["pilot", "medic", "sniper", "recon", "signaller", "ordnance", "a
 ## isn't here is open to everyone (the trooper's).
 const KIT_CLASS := {"arc": ["arc"], "arf": ["arf", "recon"], "barc": ["barc"], "pilot": ["pilot"], "engineer": ["ordnance"],
 	"heavy": ["riot", "heavy"], "specops": ["commando"], "para": ["commando"]}
-const PAINT_CLASS := {"medic": "medic", "arc": "arc"}
+const PAINT_CLASS := {"medic": "medic", "arc": "arc", "arcoff": "arc"}
 
 
 static func _s() -> Dictionary:

@@ -64,6 +64,12 @@ const KITS := {
 	# respirator tubes (Casper, Dec 24: "make him a rare find and just rename
 	# him to the 83rd Contagion Company skin").
 	"contagion_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "contagion"},
+	# The 83rd Chemical Warfare Regiment (Casper's own, Dec 24), charcoal and
+	# acid green, all with the radio backpack and its tubes. Miasma Company's
+	# men are painted one by one.
+	"83_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "83"},
+	"83_man": {"label": "His own", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "83_", "like": "trooper"},
+	"83_ace": {"label": "ARC, his own", "file": "clone_unassigned_arc", "std": true, "pick": false, "tex": "83_", "like": "arc"},
 	# The Coruscant Guard you were one of: red, and only in your memories
 	# (Casper, Dec 22: "use a red coruscant guard that we make").
 	"cg_man": {"label": "Coruscant Guard", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "cg_", "like": "trooper"},
@@ -105,7 +111,7 @@ const CLASS_KIT := {
 ## (Finds), not a regiment you meet. "class": the classes any one of which
 ## opens its trooper (Handbooks), for a skin that is one class's. "backs": what
 ## they carry on their backs instead of the model's list (a pack picked for his
-## other armour stays with that).
+## other armour stays with that). "poncho": they have the poncho (PonchoCloth).
 const REGS := {
 	"77": {"name": "77th Expeditionary Fleet", "said": "77th", "tex": ["77_", "unassigned_"]},
 	"496": {"name": "496th Special Environment Battalion", "said": "496th", "tex": ["496_", "unassigned_"]},
@@ -115,6 +121,7 @@ const REGS := {
 		"commander": {"range": "up", "plate": true}},
 	"50": {"name": "50th Saberjowl Regiment", "said": "50th", "tex": ["50_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama"],
 		"commander": {"visor": true, "comms": true, "pads": true}},
+	"83": {"name": "83rd Chemical Warfare Regiment", "said": "83rd", "tex": ["83_", "unassigned_"], "backs": ["none", "pack", "radio", "rocket"], "poncho": true},
 	"9": {"name": "9th General Infantry Combat Corps", "said": "9th GICC", "tex": ["9_", "unassigned_"], "only": ["arf"], "painted": {"arf": {"antenna": true}}, "find": "9th"},
 	"sharp": {"name": "Sharpshooter", "said": "Sharpshooter", "tex": ["sharp_", "unassigned_"], "only": [], "painted": {"trooper": {"binos": "down", "antenna": true}},
 		"class": ["sniper"], "find": "sharp"},
@@ -157,7 +164,7 @@ const LABELS := {
 	"binos": "Binoculars", "back": "Back", "shoulder": "Pauldron", "kama": "Kama", "range": "Rangefinder",
 	"comms": "Comms", "visor": "Sun visor", "pads": "Helmet pads", "plate": "Rank plate", "antenna": "Arm antenna",
 	"holster": "Holsters", "straps": "Bandolier", "cross": "Chest strap", "chest": "Chest plate", "kilt": "Neck cloth", "pouch": "Ammo pouch",
-	"clip": "Shoulder clip", "gear": "Comm box", "comms2": "Comms, one aerial",
+	"clip": "Shoulder clip", "gear": "Comm box", "comms2": "Comms, one aerial", "poncho": "Poncho",
 }
 const VALUE_LABELS := {
 	"none": "None", "pack": "Pack", "jet": "Jetpack", "cody": "Jump pack", "arc": "ARC", "rocket": "RPS-6", "radio": "Radio pack",
@@ -168,7 +175,7 @@ const VALUE_LABELS := {
 const DEFAULT := {"armour": "trooper", "helmet": true, "binos": "none", "back": "none", "shoulder": "none",
 	"kama": false, "range": "none", "comms": false, "visor": false, "pads": false, "plate": false,
 	"antenna": false, "holster": false, "straps": false, "cross": false, "chest": false, "kilt": false, "pouch": false,
-	"clip": false, "gear": false, "comms2": false, "marks": "none", "hair": "hair", "face": "", "gun": ""}
+	"clip": false, "gear": false, "comms2": false, "poncho": false, "marks": "none", "hair": "hair", "face": "", "gun": ""}
 
 ## Rank markings (Casper's regiment textures, Dec 18): the same colours as the
 ## tracker's ranks. Texture prefix "unassigned_<value>_" (armor, helmet, pilot).
@@ -195,9 +202,13 @@ const PAINTS_9 := [["none", "Regular"]]
 const PAINTS_SHARP := [["none", "Regular"]]
 const PAINTS_341 := [["none", "Regular"]]
 const PAINTS_CONTAGION := [["none", "Regular"]]
+## The 83rd's: charcoal, green knees on an officer. An ARC officer's sheets lie
+## over the ARC's and the officer's.
+const PAINTS_83 := [["none", "Charcoal"], ["medic", "Medic"], ["off", "Officer"], ["arc", "ARC helmet"], ["arcoff", "ARC officer"]]
+const PAINT_83_BASE := {"arcoff": ["83_off_", "83_arc_"], "hex": ["83_arc_"]}
 ## Our own regiments' lists. Paint from any other list doesn't fit them.
 const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38, "91": PAINTS_91, "100": PAINTS_100, "50": PAINTS_50, "9": PAINTS_9,
-	"sharp": PAINTS_SHARP, "341": PAINTS_341, "contagion": PAINTS_CONTAGION}
+	"sharp": PAINTS_SHARP, "341": PAINTS_341, "contagion": PAINTS_CONTAGION, "83": PAINTS_83}
 ## A personal paint that only covers part of the kit borrows the rest from
 ## these (Cider wears the medic's armour under his own helmet).
 const PAINT_77_BASE := {"cider": ["77_medic_"], "mpoff": ["77_mp_"]}
@@ -244,8 +255,12 @@ const MESHES := {
 	"chest_strap": ["old_strap", true], "chest_pad_strap": ["old_strap", true], "bandolier": ["straps", true], "cross_strap": ["cross", true], "arc_chestplate": ["chest", true],
 	"arf_kilt": ["kilt", true, "*"], "ammo_pouch": ["pouch", true],
 	"shoulder_clip": ["clip", true], "comm_box": ["gear", true], "one_aerial": ["comms2", true, "*"], "rps6_launcher": ["back", "rocket"],
-	"radio_pack": ["back", "radio"], "radio_hoses": ["back", "radio", "*"],
+	"radio_pack": ["back", "radio"], "radio_hoses": ["back", "radio", "*"], "poncho_scarf": ["poncho", true], "poncho": ["poncho", true],
 }
+## What a poncho lies over: none of it goes under one.
+const UNDER_PONCHO := ["shoulder", "chest", "straps", "cross", "clip", "gear", "kilt", "pouch", "kama", "plate", "antenna", "holster"]
+## What he can carry over one: nothing, or the radio backpack.
+const OVER_PONCHO := ["none", "radio"]
 ## The old chest strap in the BARC, heavy and para files never shows: our own
 ## bandolier is the standard one for everybody (Casper, Dec 23: "make sure
 ## that bandoiler model is standard for our bodygroups from now on"), and so
@@ -256,12 +271,12 @@ const MESHES := {
 ## The regiments a company can be set to in the Armoury (v0.27). Another
 ## legion only needs its kits (KITS "reg"), textures and a line in REGS, plus
 ## a line here.
-const REGIMENTS := ["", "unassigned", "77", "496", "38", "91", "100", "50", "9", "341", "contagion"]
+const REGIMENTS := ["", "unassigned", "77", "496", "38", "91", "100", "50", "83", "9", "341", "contagion"]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
 ## The 327th, 212th and 5th Fleet have no armour in the game (Casper, Dec 23):
 ## those figures from the tracker wear the 77th's.
 const REGIMENT_TAGS := {"327": "77", "212": "77", "5th Fleet": "77", "77th": "77", "496": "496", "38th": "38", "91st": "91",
-	"100th": "100", "50th": "50"}
+	"100th": "100", "50th": "50", "83rd": "83"}
 
 
 ## His regiment: "77" for the story cast (Casper's recast, Dec 20: they're
@@ -395,6 +410,8 @@ static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 		return _open_paints(PAINTS_77, t) + police + ([[paint, "%s's own" % String(Cast.info(cast).get("short", cast))]] if paint != "" else [])
 	if OUR_PAINTS.has(reg_of(kit)):
 		return _open_paints(OUR_PAINTS[reg_of(kit)], t)
+	if kits().get(kit, {}).has("like") and String(picked(t).get("marks", "none")) != "none":
+		return [[String(picked(t).marks), "His own"]]      # (painted man by man)
 	return MARKS
 
 
@@ -414,9 +431,14 @@ static func parts(kit: String) -> Dictionary:
 	elif reg != "":
 		kit = kit.trim_prefix(reg + "_")
 	var have: Dictionary = KIT_PARTS.get(kit, KIT_PARTS.trooper)
-	if REGS.get(reg, {}).has("backs"):
+	if reg == "" and String(info.get("tex", "")).trim_suffix("_") in REGS:
+		reg = String(info.tex).trim_suffix("_")      # (one of theirs with a paint of his own)
+	var own: Dictionary = REGS.get(reg, {})
+	if own.has("backs") or own.get("poncho", false):
 		have = have.duplicate()
-		have.back = REGS[reg].backs
+		have.back = own.get("backs", have.back)
+		if own.get("poncho", false):
+			have.poncho = 1
 	return have
 
 
@@ -449,6 +471,8 @@ static func _prefixes(b: Dictionary) -> Array:
 			out.append("%s_%s_" % [reg, marks])
 			if reg == "77":
 				out.append_array(PAINT_77_BASE.get(marks, []))
+			elif reg == "83":
+				out.append_array(PAINT_83_BASE.get(marks, []))
 		out.append_array(REGS[reg].tex)
 		# A borrowed model: what the regiment has no sheet for stays unassigned.
 		if info.has("fill"):
@@ -540,6 +564,11 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		b.marks = "arc" if base_kit(kit) == "arc" else ("medic" if Classes.of(t) == "medic" else ("cmd" if r <= Ranks.order("commander") else "none"))
 		if kit == "91_trooper" and b.marks == "none" and r > Ranks.order("2lt") and r <= Ranks.order("sergeant"):
 			b.marks = "vet"   # the 91st's sergeants are its veterans
+	elif reg_of(kit) == "83":
+		b.marks = ("arc" if base_kit(kit) == "arc" else "") + ("off" if r <= Ranks.order("2lt") else "")
+		if b.marks == "":
+			b.marks = "medic" if Classes.of(t) == "medic" else "none"
+		b.back = "radio" if "radio" in parts(kit).back else b.back
 	else:
 		b.marks = marks_for(String(t.get("rank", "private")))
 	var our: Dictionary = REGS.get(reg_of(kit), {})
@@ -627,6 +656,11 @@ static func comms_rule(b: Dictionary) -> Dictionary:
 		b.comms = false
 	if b.get("pouch", false) and String(b.get("shoulder", "none")) == "none":
 		b.pouch = false
+	if b.get("poncho", false):
+		for k in UNDER_PONCHO:
+			b[k] = DEFAULT[k]
+		if not b.get("back", "none") in OVER_PONCHO:
+			b.back = "none"
 	return b
 
 
@@ -767,24 +801,34 @@ static func decode(code: String) -> Dictionary:
 ## meshes on one sheet ("contagion_radio_pack.jpg"). All the files have the
 ## same skeleton, so they sit and bend the same.
 const ADD_ONS := {"bandolier": "bandolier.scn", "cross_strap": "cross_strap.scn", "comm_box": "comm_box.scn", "shoulder_clip": "shoulder_clip.scn",
-	"one_aerial": "one_aerial.scn", "rps6_launcher": "rps6_back.scn", "radio_pack": "radio_pack.scn", "radio_hoses": "radio_hoses.scn"}
+	"one_aerial": "one_aerial.scn", "rps6_launcher": "rps6_back.scn", "radio_pack": "radio_pack.scn", "radio_hoses": "radio_hoses.scn", "poncho_scarf": "poncho_scarf_bare.scn"}
 ## The same bandolier and chest strap, lying over what is under them: "p" an
 ## officer's pauldron, "c" the chest strap (for the bandolier), "g" the
-## canister on the comm box (for the chest strap).
+## canister on the comm box (for the chest strap). "o": the radio backpack over
+## a poncho, "a" with its straps over an ARC's chest plate and collar; "r": the poncho's scarf over that backpack's straps.
 const FITS := {"bandolier": {"p": "bandolier_pauldron.scn", "c": "bandolier_cross.scn", "cp": "bandolier_both.scn"},
-	"cross_strap": {"p": "cross_strap_pauldron.scn", "g": "cross_strap_comm.scn", "gp": "cross_strap_comm_pauldron.scn"}}
+	"cross_strap": {"p": "cross_strap_pauldron.scn", "g": "cross_strap_comm.scn", "gp": "cross_strap_comm_pauldron.scn"},
+	"radio_pack": {"o": "radio_pack_over.scn", "a": "radio_pack_arc.scn"}, "poncho_scarf": {"r": "poncho_scarf.scn"}}
 
 static func add_parts(model: Node, b: Dictionary) -> void:
 	for mesh in ADD_ONS:
+		if mesh == "radio_hoses" and model.find_children("helmet_smd", "MeshInstance3D", true, false).is_empty():
+			continue   # (no other helmet has the holes for them)
 		if b.get(MESHES[mesh][0]) == MESHES[mesh][1]:
 			var under := ("c" if mesh == "bandolier" and b.cross else "g" if mesh == "cross_strap" and b.gear else "") + ("p" if b.shoulder != "none" else "")
-			_add(model, "res://assets/models/" + String(FITS.get(mesh, {}).get(under, ADD_ONS[mesh])))
+			if mesh == "radio_pack":
+				under = "o" if b.poncho else ("a" if b.chest or b.shoulder == "arc" else "")
+			elif mesh == "poncho_scarf":
+				under = "r" if b.back == "radio" else ""
+			for part in _add(model, "res://assets/models/" + String(FITS.get(mesh, {}).get(under, ADD_ONS[mesh]))):
+				if mesh == "poncho_scarf":
+					part.material_override = PonchoCloth.paint(b.back == "radio", false)
 
 
-static func _add(model: Node, path: String) -> void:
+static func _add(model: Node, path: String) -> Array:
 	var found := model.find_children("*", "Skeleton3D", true, false)
 	if found.is_empty() or not ResourceLoader.exists(path):
-		return
+		return []
 	var part: Node = (load(path) as PackedScene).instantiate()
 	var meshes: Array = [part] if part is MeshInstance3D else part.get_children()
 	for mi: MeshInstance3D in meshes:
@@ -795,6 +839,7 @@ static func _add(model: Node, path: String) -> void:
 		mi.skeleton = NodePath("..")
 	if not part in meshes:
 		part.free()
+	return meshes
 
 
 ## Is this mesh part of his helmet ("helmet": the bucket and what sits on it)

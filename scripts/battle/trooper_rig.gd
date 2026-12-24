@@ -332,6 +332,7 @@ func _ready() -> void:
 	if hold != null:
 		_add_layer()
 	KamaCloth.dress(self)
+	PonchoCloth.dress(self)
 	lies_down(0.0)
 	_ready_done = true
 

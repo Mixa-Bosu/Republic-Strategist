@@ -26,6 +26,11 @@ const HOME := "77"          ## the regiment your own men join (RankRules.join_up
 const STORY := {"496": "496th", "38": "38th", "91": "91st", "100": "100th", "50": "50th"}   # regiment -> the Game.flags key its story sets
 
 
+## Nothing in the story opens these yet: the 83rd's part is Casper's to write.
+## Until then only the dev menu does.
+const TO_COME := ["83"]
+
+
 ## A regiment's name as every screen shows it, in full (Casper, Dec 23).
 static func title(reg: String) -> String:
 	return String({"": "Auto", "unassigned": "Plain armour"}.get(reg, Bodygroups.REGS.get(reg, {}).get("name", reg)))
@@ -111,7 +116,7 @@ static func _put_on(t: Dictionary, reg: String) -> void:
 
 ## Is there armour you haven't unlocked yet? (A secret isn't let on about.)
 static func any_locked() -> bool:
-	return Bodygroups.REGS.keys().any(func(r): return not unlocked(r) and not Bodygroups.REGS[r].has("find"))
+	return Bodygroups.REGS.keys().any(func(r): return not unlocked(r) and not r in TO_COME and not Bodygroups.REGS[r].has("find"))
 
 
 ## A campaign was loaded: open what its story has already earned.

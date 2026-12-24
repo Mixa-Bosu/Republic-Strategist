@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.165 (Dec 24): The 83rd Chemical Warfare Regiment, and a poncho of real cloth
+Casper's own regiment, his list: "2 non ash boots is the trooper, 3 non ash boots is the officer", two named troopers, a custom ARC sergeant with "the red triangle on his helmet but we will paint it green", a lieutenant "with some unique paint", "ARC Trooper, ARC Officer, ARF Trooper, ARF Officer" and "a kind of dark cloth that goes over them. I want it to have proper cloth physics".
+
+- **The 83rd's armour:** charcoal with acid green, every class of it, with the radio backpack and its respirator tubes. Trooper, medic, officer, ARC, ARC officer, ARF, ARF officer, BARC, pilot, engineer, heavy, spec ops and paratrooper.
+- **The poncho** is a new attachment, theirs alone: 40 credits. It hangs under the backpack, swings as he runs, folds as he kneels, drapes over his arms and lies on the floor behind him. Torn hem, acid burns, a sewn-on patch. It goes over plain armour: a pauldron, kama or bandolier comes off for it.
+- **Miasma Company,** four men painted one by one: Lt Creed, Sgt Hex (ARC), Cpl Litmus and LCpl Acrid. They aren't in the story yet.
+- The backpack's straps lie over an ARC's chest plate and collar.
+- Nothing in the story opens the 83rd's armour yet. Developer menu: "Meet: 83rd Chemical Warfare Regiment", "Miasma Company aboard", and "Unlock every regiment" opens theirs too.
+- Checked: 641 checks of every kit, paint and rule, the poncho on every class's body running, aiming and kneeling, 23 moments of him moving measured for armour coming through the cloth, and eight men in ponchos in one fight (5 ms a frame together).
+- For other code: `PonchoCloth` (`scripts/battle/poncho_cloth.gd`) moves a net of 15 x 23 knots on another thread, `poncho.gdshader` lays the fine sheet through it, `tools/bake_poncho.gd` makes the sheet. `Bodygroups.REGS` `"poncho": true` gives a regiment ponchos, `UNDER_PONCHO` is what can't go under one. A kit of one man's own (`"tex"`, `"like"`) takes its backpacks from his regiment. `Regiments.TO_COME`: regiments the story doesn't open yet.
+
 ## v0.164 (Dec 24): Three escape pods, and a smaller crew
 Casper: "less clones would be better so you dont just think "ah well ive got a bunch of clones" when the one dies", "when the venator blew up they went to a different escape pod and we learn later that theyre alive, so we can go rescue their detachment", "Soi, Bell, Halves, Dumpling are the only survivors with you", "Lets make cider [C]", "you are forced to recruit 2 guys from Kamino", "find each of the regiments separately". And: "lets also add some dialogue which mentions some of these guys".
 

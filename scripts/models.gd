@@ -128,7 +128,7 @@ const MAT_ALIAS := {"right_eye": "face_clone", "ammopouch": "clone_attachments"}
 ## prefix: a texture prefix ("unassigned_") or a list of them, most specific first.
 static func fix_materials(n: Node, prefix: Variant = "") -> void:
 	var prefixes: Array = prefix if prefix is Array else ([prefix] if String(prefix) != "" else [])
-	if n is MeshInstance3D and n.mesh:
+	if n is MeshInstance3D and n.mesh and n.material_override == null:      # (a poncho's scarf has a cloth of its own)
 		for i in n.mesh.get_surface_count():
 			var m: Material = n.mesh.surface_get_material(i)
 			if m is BaseMaterial3D and m.albedo_texture == null:
