@@ -21,6 +21,7 @@ extends RefCounted
 ## `up` its top, `elbow` the way the gun hand's elbow goes and `elbow_o` the
 ## other one's, `both` whether the other hand is on it, `lean` his back's
 ## share (degrees: forward, round to his left, over to his left).
+## "hip" is where a pistol goes by on its way into a holster or out of it.
 ## `turned`: instead of the second of those, which way his chest faces in the
 ## end, whatever clip he runs to (degrees to his left).
 ##
@@ -51,7 +52,11 @@ extends RefCounted
 ## with his breath, `loose` how softly it comes after his chest there (less =
 ## later; else the gun's own `follow`), `nod` how far a pistol that is up tips
 ## over his fist with that, `steady` how little it goes round with his shoulders
-## in that hold. "step" is the hold for a step or two at a run past an edge.
+## in that hold. `hop` how far his shoulders ride up and down after his body
+## (a share of how far that goes; and with his breath), `pump` how far his elbows
+## go out with that, and back and forth with his stride. `eases`: standing
+## about, he has it a little lower, or tipped a little further, every few
+## seconds (how far; 1 = up to 4 cm and 17 degrees), each hand by itself.
 
 const K := 1.8 / 1.42            # the files' own size to a clone's
 
@@ -156,24 +161,35 @@ const HOLDS := {
 		"stand": {"at": Vector3(-0.38, -1.065, 0.09), "way": Vector3(-0.107, 1.0, -0.143), "up": Vector3(-0.13, 0.0, -0.99), "deck": Vector3(-0.363, 0.005, -0.024), "foot": Vector3(0.0, 0.045, 0.391), "main": "up", "both": 0.0, "elbow": Vector3(-0.52, -0.15, -0.84), "swap": 0.5, "out": 0.7},
 		"aim": {"at": Vector3(0.055, -0.045, 0.30), "way": Vector3(0.74, 0.0, 0.67), "elbow": Vector3(-0.85, -0.50, -0.20), "sway": 0.3},
 	},
+	# Both up, side by side, a fist either side of his chin: that is how a man
+	# has a pair of them whatever he does (Casper: "they usually hold them upright
+	# in parallel ... dont make them stiff", and then "make it so that's the
+	# default hold position / rest position": Rex and the ARCs in The Clone Wars).
+	# They come after his chest on a soft spring and nod over his fists, his
+	# shoulders bounce and his elbows go with his legs. The right one is a little
+	# higher than the left: no two hands are alike.
 	"twin": {
-		"rest": {"at": Vector3(-0.277, -0.412, 0.170), "way": Vector3(0.05, -0.66, 0.75)},
-		"walk": {"at": Vector3(-0.275, -0.40, 0.17), "way": Vector3(0.05, -0.60, 0.80), "swing": Vector3(0.02, 0.0, 0.07), "tip": 10.0},
-		# On the run both are up, side by side, a fist either side of his chin
-		# (Casper: "they usually hold them upright in parallel ... dont make them
-		# stiff": Rex and the ARCs in The Clone Wars). They come after his chest on
-		# a soft spring, nod over his fists as his boots land, and only half go
-		# round with his shoulders.
+		"rest": {"at": Vector3(-0.246, 0.026, 0.232), "way": Vector3(0.02, 0.985, 0.14), "up": Vector3(0.0, 0.14, -1.0), "elbow": Vector3(-0.42, -0.90, -0.10), "turned": -7.0, "steady": 0.2, "follow": 0.35, "time": 0.44, "out": 0.42,
+			"loose": 15.0, "nod": 160.0, "sway": 2.6, "eases": 1.0, "hop": 0.5, "pump": Vector2(3.0, 0.0),
+			"left": {"at": Vector3(0.240, -0.022, 0.250), "way": Vector3(-0.01, 0.975, 0.20), "up": Vector3(0.0, 0.20, -1.0), "elbow": Vector3(-0.46, -0.88, -0.08), "mine": true, "time": 0.48,
+				"loose": 14.0, "nod": 160.0, "sway": 2.6, "eases": 1.0, "hop": 0.5, "pump": Vector2(3.0, 0.0)}},
+		"walk": {"at": Vector3(-0.246, 0.036, 0.234), "way": Vector3(0.01, 0.99, 0.09), "up": Vector3(0.0, 0.09, -1.0), "elbow": Vector3(-0.40, -0.91, -0.10), "turned": -3.0, "steady": 0.3, "follow": 0.3, "time": 0.42, "out": 0.42,
+			"swing": Vector3(0.008, 0.012, 0.024), "tip": -3.0, "loose": 15.0, "nod": 170.0, "sway": 2.0, "hop": 0.5, "pump": Vector2(4.0, 0.18),
+			"left": {"at": Vector3(0.238, -0.006, 0.250), "way": Vector3(0.0, 0.985, 0.14), "up": Vector3(0.0, 0.14, -1.0), "elbow": Vector3(-0.42, -0.90, -0.10), "mine": true, "time": 0.44,
+				"swing": Vector3(0.008, 0.012, 0.024), "tip": -3.0, "loose": 14.5, "nod": 170.0, "sway": 2.0, "hop": 0.5, "pump": Vector2(4.0, 0.18)}},
 		"run": {"at": Vector3(-0.245, 0.055, 0.238), "way": Vector3(0.0, 1.0, 0.0), "up": Vector3(0.0, 0.0, -1.0), "elbow": Vector3(-0.35, -0.92, -0.15), "turned": 0.0, "steady": 0.36, "follow": 0.3, "time": 0.42, "out": 0.42,
-			"swing": Vector3(0.012, 0.022, 0.040), "tip": -4.0, "loose": 17.0, "nod": 160.0, "sway": 2.0,
+			"swing": Vector3(0.012, 0.022, 0.040), "tip": -4.0, "loose": 17.0, "nod": 160.0, "sway": 2.0, "hop": 0.55, "pump": Vector2(5.0, 0.27),
 			"left": {"at": Vector3(0.237, 0.02, 0.254), "way": Vector3(0.0, 1.0, 0.03), "up": Vector3(0.0, 0.03, -1.0), "elbow": Vector3(-0.35, -0.92, -0.15), "mine": true, "time": 0.42,
-				"swing": Vector3(0.012, 0.022, 0.040), "tip": -4.0, "loose": 17.0, "nod": 160.0, "sway": 2.0}},
-		# (A step or two at a run, out past an edge or back behind it.)
-		"step": {"at": Vector3(-0.24, -0.275, 0.205), "way": Vector3(0.10, -0.12, 1.0), "swing": Vector3(0.05, 0.05, 0.13), "tip": 22.0},
-		# (Down on his right knee: the left one is up, and that pistol over it.)
-		"low": {"at": Vector3(-0.21, -0.27, 0.27), "way": Vector3(0.06, -0.22, 1.0),
-			"left": {"at": Vector3(0.185, -0.155, 0.26), "way": Vector3(-0.10, 0.12, 1.0), "mine": true}},
-		"wall": {"at": Vector3(-0.20, -0.14, 0.20), "way": Vector3(0.0, 0.85, 0.5)},
+				"swing": Vector3(0.012, 0.022, 0.040), "tip": -4.0, "loose": 17.0, "nod": 160.0, "sway": 2.0, "hop": 0.55, "pump": Vector2(5.0, 0.27)}},
+		# (Down on his right knee: closer in, his left elbow off the one that is up.)
+		"low": {"at": Vector3(-0.236, 0.010, 0.232), "way": Vector3(0.02, 0.985, 0.12), "up": Vector3(0.0, 0.12, -1.0), "elbow": Vector3(-0.46, -0.88, -0.10), "follow": 0.35, "time": 0.42,
+			"loose": 15.0, "nod": 160.0, "sway": 2.2, "eases": 0.7, "hop": 0.5, "pump": Vector2(3.0, 0.0),
+			"left": {"at": Vector3(0.232, -0.028, 0.250), "way": Vector3(-0.01, 0.98, 0.17), "up": Vector3(0.0, 0.17, -1.0), "elbow": Vector3(-0.56, -0.82, -0.08), "mine": true, "time": 0.46,
+				"loose": 14.0, "nod": 160.0, "sway": 2.2, "eases": 0.7, "hop": 0.5, "pump": Vector2(3.0, 0.0)}},
+		# (His back to something high: in against his chest.)
+		"wall": {"at": Vector3(-0.215, 0.000, 0.205), "way": Vector3(0.0, 0.99, 0.10), "up": Vector3(0.0, 0.10, -1.0), "elbow": Vector3(-0.42, -0.90, -0.05), "follow": 0.35, "sway": 2.2, "eases": 0.6, "hop": 0.5, "nod": 160.0, "loose": 15.0},
+		# (On its way to its holster, or out of it: low at his side.)
+		"hip": {"at": Vector3(-0.277, -0.412, 0.170), "way": Vector3(0.05, -0.66, 0.75), "elbow": Vector3(-0.55, -0.22, -0.80), "time": 0.36},
 		"reload": {"at": Vector3(-0.15, -0.16, 0.25), "way": Vector3(0.30, 0.80, 0.45)},
 		"aim": {"at": Vector3(-0.155, -0.02, 0.47), "way": Vector3(0.0, 0.0, 1.0), "sight": Vector3(0.0, 0.0, 1.0)},
 	},

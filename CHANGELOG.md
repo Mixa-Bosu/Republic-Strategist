@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.170 (Dec 24): Both pistols up, always
+Casper on the v0.168 clip: "Nice can we make it a tad bouncier near the top of his arms too and can we make it so that's the default hold position / rest position for dual dc17 users".
+
+- **Bouncier shoulders:** an ARC's shoulders ride up and down as his boots land, about 4 cm on the run, and his elbows swing with his legs. Before, his shoulders didn't move against his chest at all.
+- **Both DC-17s upright is how he holds them now,** either side of his helmet: standing, walking, running, crouched and against a wall. This goes for everyone with two.
+- **Not a statue:** when he stands about, each hand moves a little by itself every few seconds.
+- After a shot the pistols go straight back up beside his helmet. When he throws a grenade he puts the right one away first, and when he points at something he does it with the left one in his hand.
+- On overwatch behind low cover he brings both up, turns, and only then aims. Before, they went through the rock as he turned.
+- **The shuttle landing:** ARCs knelt in the hangar with empty hands. Now they draw as they go down on a knee and keep both pistols up when they move on.
+- Checked: standing, walking, running, crouched, in cover, firing, a grenade, the spin, in and out of the holsters, the gunship and the shuttle landing, frame by frame; 81 gun checks, 254 perk checks, the boarding and the first mission from the hangar to the fight, every script loads.
+- For other code: new words for a hold in `Guns.HOLDS`: `hop` (his shoulders bounce), `pump` (his elbows swing) and `eases` (his hands shift when he stands about). "hip" is the hold two pistols pass through on their way into the holsters and out. The "step" hold of v0.168 is gone. `TrooperRig.points` is true while he points with a pistol in his hand.
+
 ## v0.169 (Dec 24): Soi turns in the air and lands facing his men
 Casper's notes on the v0.163 clips: "Sois hand movements finally look good!", "His jump is a little high and at around 0:10 his hips and body all contorts and look a bit weird", "as the officer is ponting the troopers as they enter, at around 0:09-0:10 his head snaps back and looks unnatural, not sure what that is".
 

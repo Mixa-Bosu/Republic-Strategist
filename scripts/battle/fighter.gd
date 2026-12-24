@@ -74,6 +74,7 @@ var _yaw := 0.0
 var _yaw_v := 0.0                   # (and how fast he is turning, and to where)
 var _yaw_to := 0.0
 var _till_down := 0.0               # how long he still keeps a long barrel up once it is round
+var _ups := false                  # two pistols: he has them up beside his head before he turns with them
 var _till_up := 0.0                 # how long he still takes to his feet with it before he aims
 
 
@@ -611,7 +612,13 @@ func throw(to: Vector3, let_go: Callable) -> float:
 	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": pos, "yaw": atan2(to.x - pos.x, to.z - pos.z), "wall": false}
 	_plan = pos
 	held = true
+	if clone and _made().get("two", false):       # (his right hand puts its pistol away first)
+		up = maxf(up, 0.18) + 0.30
 	var out := up + THROW_AT / THROW_SPEED if clone else up + 0.35
+	if clone and _made().get("two", false):
+		view.after(maxf(0.0, up * 0.75 - 0.30), func():
+			if not done:
+				(rig as TrooperRig).swap_hands(true))
 	view.after(up * 0.75, func():
 		if done or not clone:
 			return
@@ -1013,6 +1020,7 @@ func point(at: Vector3, wave := false) -> float:
 		lead = _shift(node.position, atan2(way.x, way.z), 0.28, false)
 		stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": node.position, "yaw": atan2(way.x, way.z), "wall": false}
 	held = true
+	(rig as TrooperRig).points = _made().get("two", false)
 	var b: BodyLayer = rig.body
 	var tw := view._tw()
 	tw.tween_interval(lead)
@@ -1028,6 +1036,7 @@ func point(at: Vector3, wave := false) -> float:
 		(rig as TrooperRig).one_hand_w = w, 0.0, 1.0, 0.95)
 	tw.tween_callback(func():
 		b.hands.erase("l")
+		(rig as TrooperRig).points = false
 		(rig as TrooperRig).one_hand_w = 0.0
 		held = false
 		settle())
@@ -1166,6 +1175,13 @@ func watch(dir) -> void:
 		(rig as SharpRig).watch(deg_to_rad(float(Abilities.CONE_SHARP[0])) if dir != null else 0.0)
 	if dir != null and clone and _made().get("across", false) and not _made().has("reach") and Guns.stance_of(_clip) == "low":
 		_till_up = _gets_up()      # (with a Z-6 he stays down there)
+	if dir != null and clone and _made().get("two", false) and stance.kind == LOW and _up() > 0.4 and not _ups:
+		_ups = true
+		view.after(0.3, func():
+			_ups = false
+			if not done:
+				settle())
+		return
 	settle()
 
 
@@ -1593,6 +1609,9 @@ func _eyes() -> void:
 			return
 		if clone and _made().get("across", false) and stance.kind == LOW and (_till_up > 0.0 or not _job.is_empty() and float(_job.t) < float(_job.time) * 0.6):
 			b.look_at = node.position + Vector3(cos(way) * 8.0, 1.3, sin(way) * 8.0)      # (up on his feet and round first: that barrel would go through the crate)
+			return
+		if clone and _made().get("two", false) and stance.kind == LOW and (_ups or not _job.is_empty() and absf(angle_difference(_yaw, atan2(cos(way), sin(way)))) > 0.35):
+			b.look_at = node.position + Vector3(cos(way) * 8.0, 1.3, sin(way) * 8.0)      # (two pistols: up beside his head while he turns, not through what he's behind)
 			return
 		if rig is SharpRig:
 			way += (rig as SharpRig).sweep(get_process_delta_time())

@@ -2138,6 +2138,10 @@ static func _land_frame(sc: Scene, dt: float) -> void:
 		var leg := _step(sc, m, dt)
 		# (a long gun comes down her bay and her ramp as it went up them)
 		CineMoves.carry(rig, "close" if t < float(m.from) + 0.55 else "")
+		if rig.gun == "twin" and t > float(m.t_knee) + 0.15:
+			# (pistols come out as he goes down on his knee to watch the bay,
+			# and they stay out, up beside his head, as he moves on)
+			rig.carry = "low" if t < float(m.t_up) + 0.5 else "walk"
 		if String((m.out as Dictionary).run) == JOG:
 			# (in one hand on that run, until both have it again as he stops)
 			_runs_with(rig, 1.0 - E(t, float(m.t_knee) + 0.04, float(m.t_knee) + 0.4))

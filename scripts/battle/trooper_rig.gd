@@ -91,6 +91,8 @@ const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "
 ## ... and through these a man with a Z-6 doesn't let go of it either.
 const KEEPS_HOLD := ["act/run", "act/walk", "gest/nod", "gest/hard_nod", "gest/weight_shift", "gest/idle_neutral", "rescue/knocked_back", "rescue/kick_door",
 	"rescue/dodge_left", "rescue/dodge_right", "rescue/dodge_back"]
+## ... nor does one with two pistols let them down for these.
+const UP_THROUGH := ["act/run", "act/walk", "gest/nod", "gest/hard_nod", "gest/weight_shift", "gest/idle_neutral"]
 ## Badly hurt in a battle: he limps (hurt pack), his rifle in one hand.
 const HURT_FOR := {IDLE: "hurt/idle", WALK: "hurt/walk", RUN: "hurt/run"}
 ## An officer with his DC-17 (pistol pack): it is always up in both hands.
@@ -188,6 +190,7 @@ var gun := ""                 ## what he carries: "" his DC-15S, or a key of Gun
 ## its muzzle on the deck, a hand on it; "trail": that one low at his side, on
 ## the way there. "away": pistols in their holsters. Not for a DC-15S.
 var carry := ""
+var points := false           ## he points at something with a pistol still in his left hand (he doesn't put it away for that)
 var hold: GunHold             ## and how he holds that (null: a rifle, held by the rifle's own clips)
 var _gesture_left := 0.0
 var _gesture := ""
@@ -2669,6 +2672,9 @@ var muzzle_high := false          ## ... and he swings it right round over that 
 
 ## For GunHold: which of its holds he is in, by what he is doing.
 func gun_stance(what: String, w: float) -> String:
+	# (Two pistols go straight up beside his head as he lets them down again.)
+	if w > 0.02 and body != null and body.aim_at == null and Guns.LIST[what].get("two", false):
+		w = 0.0
 	if carry != "" and w < 0.02 and (Guns.HOLDS[what] as Dictionary).has(carry):
 		return carry
 	if muzzle_up and (Guns.HOLDS[what] as Dictionary).has("over"):
@@ -2678,8 +2684,6 @@ func gun_stance(what: String, w: float) -> String:
 	var s := Guns.stance_of(String(_player.current_animation) if _player.current_animation != "" else _drive)
 	if w > 0.02:
 		return "aim_low" if s == "low" and (Guns.HOLDS[what] as Dictionary).has("aim_low") else "aim"
-	if s == "run" and "run_" in (_player.current_animation if _player.current_animation != "" else _drive) and (Guns.HOLDS[what] as Dictionary).has("step"):
-		return "step"
 	return "low_r" if s == "low" and turned < 0.0 and (Guns.HOLDS[what] as Dictionary).has("low_r") else s
 
 
@@ -2705,8 +2709,8 @@ func gun_hands(what: String) -> Dictionary:
 		return {"l": 0.0, "r": 0.0 if gun in ["twin", "dc17"] else 1.0}
 	var c := String(_player.current_animation)
 	var busy: bool = c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride", "board", "shuttle", "title"] and not BOTH_HANDS.has(c)
-	# (A man with two pistols runs that way with both of them up in front of him.)
-	if c == "act/run" and Guns.LIST[what].get("two", false):
+	# (A man with two pistols has both of them up through these.)
+	if c in UP_THROUGH and Guns.LIST[what].get("two", false):
 		return {"l": 0.0 if hand_busy("l") else 1.0, "r": 0.0 if hand_busy("r") else 1.0}
 	if busy and slung <= 0.4 and Guns.LIST[what].get("strapped", false):
 		# (A Z-6 can't hang from one fist: he keeps hold of it through whatever

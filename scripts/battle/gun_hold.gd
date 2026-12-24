@@ -21,6 +21,7 @@ const FORE_SHARE := 0.72
 const OVER := 0.27               # metres he can heave a gun up from his hip
 const MOST_LAG := 0.07           # metres it may trail behind his chest
 const NODS_AT := 13.0            # a pistol that stands up in his fist: how fast his wrist lets it nod and brings it back (radians a second)
+const HOPS_AT := 15.0            # ... and how fast his shoulders bounce on his body
 const NODS := 2.2                # how fast a gun with that much weight nods with his back (radians a second)
 const SPIN := TAU * 4.3          # how fast a Z-6's barrels go (any faster and they'd seem to go backwards)
 
@@ -79,6 +80,8 @@ var _tips := 0.0                 # how far it rocks under his other hand (degree
 var _pats := 0.0
 var _seen := -9.0                # when he was drawn last, by his own clock (a pause isn't time gone by)
 var _seen_at := 0                # ... and which frame that was
+var _high := 0.0                 # how high his body has been lately, as his shoulders feel it (metres), and how fast that goes
+var _high_v := 0.0
 var _stride := 0.0               # his feet: 1 with the left one furthest ahead, -1 with the right one
 
 
@@ -100,10 +103,19 @@ class Held:
 	var eases := 0.0             # how firmly it goes with his chest in this hold (`loose` there, else its `follow`)
 	var nod := Vector2.ZERO      # how far its muzzle nods over his fist with that: ahead, and to his left (degrees), and how fast that goes
 	var nod_v := Vector2.ZERO
+	var eased := Vector3.ZERO    # standing about he never has it quite where he had it: how far off it is (metres; ahead and out to his side, degrees), where that goes, and when he thinks of another
+	var eased_to := Vector3.ZERO
+	var eased_q := Vector2.ZERO
+	var eased_q_to := Vector2.ZERO
+	var eased_for := 0.0
+	var hop := 0.0               # how far his shoulder on that side is up just now (metres), and which way that swings his elbow (as in `elbow`)
+	var pump := Vector3.ZERO
 	var kick := 0.0              # a shot: back and up, a spring
 	var kick_v := 0.0
 	var swing := Vector4.ZERO    # how it goes with his stride now (metres, and w = degrees of tipping)
 	var stow := 0.0              # a pistol: 1 = in its holster
+	var hold := ""               # which of its holds it is in (`stance`, but on its way to its holster)
+	var down := false            # ... and it's down at his side, so that it can go there
 	var ready := 1.0             # ... and out of it, how far it goes with his aim yet (first it comes out, then up)
 	var spun := 0.0              # round his finger: how far through it (0 to 1), how often round, and how long it takes
 	var to_spin := 0.0
@@ -375,7 +387,7 @@ func _put_by(g: Held) -> bool:
 		return true
 	if rig.slung > 0.3 or rig.gun_side() == "l" and g.side == "r":
 		return true
-	return g.side == "l" and (rig.one_hand_w > 0.3 or rig.hand_busy("l"))
+	return g.side == "l" and not rig.points and (rig.one_hand_w > 0.3 or rig.hand_busy("l"))
 
 
 ## How long until the pistol in his right hand is out of its holster, seconds (0:
@@ -416,7 +428,14 @@ func step(sk: Skeleton3D, dt: float, w: float, aim: Vector3) -> void:
 		if led:
 			free[s] = own[s]
 		own[s] = float(free[s]) if _fresh else move_toward(float(own[s]), float(free[s]), dt * (1.3 * (1.0 + haste) * (2.0 if haste > 1.0 and float(own[s]) > OFF_IT_BY else 1.0) if guns.any(func(g): return g.side == s and g.stow >= 1.0) else 3.6))
+	var sides: Dictionary = (Guns.HOLDS[what] as Dictionary).get("hip", {})
 	for g: Held in guns:
+		if sides.is_empty() or _is_led(g) or _fresh:
+			g.down = true
+		elif not _put_by(g) and g.stow <= 0.0:
+			g.down = false
+		elif not g.down:             # (from beside his head it comes down before him first)
+			g.down = g.at.distance_to(_want(g, sides)[0]) < 0.17 * rig.size()
 		if not _put_by(g) and (_is_led(g) or g.stow <= 0.0 or float(free[g.side]) >= 0.5):
 			if _is_led(g):
 				g.stow = 0.0
@@ -428,7 +447,7 @@ func step(sk: Skeleton3D, dt: float, w: float, aim: Vector3) -> void:
 			g.stow = 0.0
 		elif g.stow < 1.0:           # into its holster, and only then the hand goes
 			own[g.side] = move_toward(float(was[g.side]), 1.0, dt * 6.0)
-			if float(own[g.side]) > 0.6:
+			if float(own[g.side]) > 0.6 and g.down:
 				# (in a hurry it slides home the faster: turning over the holster takes a wrist its time)
 				g.stow = minf(1.0, g.stow + dt * haste * (1.0 if haste <= 1.0 else lerpf(1.0, 1.5, smoothstep(0.38, 0.6, g.stow))) / ((INTO if rig.carry == "away" else INTO * 0.65) * (1.0 + 0.5 * g.round_him)))
 	if haste != 1.0 and guns.all(func(g): return g.stow >= 1.0 and float(own[g.side]) <= 0.0):
@@ -459,16 +478,21 @@ func step(sk: Skeleton3D, dt: float, w: float, aim: Vector3) -> void:
 	var to_rig := rig.global_transform.affine_inverse() * sk.global_transform
 	var foot := (to_rig * sk.get_bone_global_pose(rig._bone.l_foot).origin).z - (to_rig * sk.get_bone_global_pose(rig._bone.r_foot).origin).z
 	_stride = lerpf(_stride, clampf(foot / (0.62 * rig.size()), -1.2, 1.2), 1.0 - exp(-22.0 * dt))
+	_bounces(f.origin.y / rig.size(), dt)
 	for g: Held in guns:
 		var up := w
 		var as_is := stance
 		if Guns.LIST[what].get("small", false):
 			# (told to fire with it in its holster, he draws it to his side first:
 			# straight out at the man his elbow went over the top of his arm)
-			g.ready = move_toward(g.ready, 0.0 if g.stow > 0.2 else 1.0, dt / 0.16) if not _fresh else 1.0 if g.stow <= 0.2 else 0.0
+			var by := not sides.is_empty() and (g.stow > 0.0 or _put_by(g))
+			g.ready = move_toward(g.ready, 0.0 if g.stow > 0.2 or by and _put_by(g) else 1.0, dt / 0.16) if not _fresh else 1.0 if g.stow <= 0.2 else 0.0
 			up = w * TrooperRig.ease(g.ready)
 			if g.ready < 0.5 and stance.begins_with("aim"):
 				as_is = "low" if rig._player != null and Guns.stance_of(String(rig._player.current_animation)) == "low" else "rest"
+			if by and (g.ready < 0.5 or not stance.begins_with("aim")):
+				as_is = "hip"
+		g.hold = as_is
 		_carry(g, _hold(g.side, as_is), f, dt, up, aim)
 		if Guns.LIST[what].get("small", false) and not _is_led(g):
 			_off_legs(sk, to_rig, g, dt, up)
@@ -482,6 +506,29 @@ func step(sk: Skeleton3D, dt: float, w: float, aim: Vector3) -> void:
 	else:
 		_arms(sk, to_rig, f.basis, w)
 	_fresh = false
+
+
+## His shoulders are no part of a statue: as his body goes down on a boot they
+## stay up a moment, and go down as it comes up (`hop`, `pump` in a hold).
+func _bounces(high: float, dt: float) -> void:
+	if _fresh or absf(high - _high) > 0.2:
+		_high = high
+		_high_v = 0.0
+	var n := maxi(1, ceili(dt / 0.009))
+	for i in n:
+		_high_v += ((high - _high) * HOPS_AT * HOPS_AT - _high_v * 2.0 * 0.38 * HOPS_AT) * dt / n
+		_high += _high_v * dt / n
+	var up := _high - high
+	for g: Held in guns:
+		var h := _hold(g.side, g.hold if g.hold != "" else stance)
+		var hop := float(h.get("hop", 0.0))
+		var pump: Vector2 = h.get("pump", Vector2.ZERO)
+		var k := _stride * (1.0 if g.side == "r" else -1.0)
+		var to := clampf(up * hop + hop * 0.006 * sin(_time * 1.7 + 0.5) * float(h.get("sway", 1.0)) * 0.5 + (0.007 * k if pump.y > 0.0 else 0.0), -0.027, 0.031)
+		var way := Vector3(-clampf(up * hop * pump.x * 4.0, -0.2, 0.35), 0.0, pump.y * k)
+		var soft := 1.0 if _fresh else 1.0 - exp(-26.0 * dt)
+		g.hop = lerpf(g.hop, to, soft)
+		g.pump = g.pump.lerp(way, soft)
 
 
 ## Aiming, his face is on the man, whichever way his chest has had to turn for
@@ -555,6 +602,21 @@ func _carry(g: Held, h: Dictionary, f: Transform3D, dt: float, w: float, aim: Ve
 	var idle := float(h.get("sway", 1.0)) * (1.0 - 0.75 * w)
 	target += Vector3(0.35 * sin(_time * 0.83), sin(_time * 1.7), 0.5 * sin(_time * 1.13 + 1.0)) * 0.0035 * idle
 	tq = Quaternion(Vector3.RIGHT, 0.014 * idle * sin(_time * 1.31)) * Quaternion(Vector3.UP, 0.016 * idle * sin(_time * 0.71 + 2.0)) * tq
+	var eases := float(h.get("eases", 0.0)) * (1.0 - w)
+	if eases > 0.0 or g.eased != Vector3.ZERO:
+		g.eased_for -= dt
+		if g.eased_for <= 0.0:
+			g.eased_for = randf_range(1.6, 5.0)
+			g.eased_to = Vector3(randf_range(-0.012, 0.012), randf_range(-0.042, 0.016), randf_range(-0.016, 0.022))
+			g.eased_q_to = Vector2(randf_range(-3.0, 17.0), randf_range(-5.0, 9.0))
+		var bit := 1.0 - exp(-2.6 * dt)
+		g.eased = g.eased.lerp(g.eased_to * eases, bit)
+		g.eased_q = g.eased_q.lerp(g.eased_q_to * eases, bit)
+		if eases == 0.0 and g.eased.length() < 0.0005:
+			g.eased = Vector3.ZERO
+			g.eased_q = Vector2.ZERO
+		target += g.eased * rig.size()
+		tq = Quaternion(Vector3.BACK, deg_to_rad(-g.eased_q.y if g.side == "l" else g.eased_q.y)) * Quaternion(Vector3.RIGHT, deg_to_rad(g.eased_q.x)) * tq
 	if _fresh:
 		g.at = target
 		g.q = tq
@@ -606,7 +668,7 @@ func _carry(g: Held, h: Dictionary, f: Transform3D, dt: float, w: float, aim: Ve
 		lies = Quaternion(Vector3.RIGHT, -deg_to_rad(g.swing.w) * k) * lies
 	if made.get("small", false):        # (it needs room to go round in: clear of his legs and his holster)
 		g.room = move_toward(g.room, 1.0 if g.to_spin > 0.0 and g.spun < 0.9 and g.stow <= 0.0 else 0.0, dt / 0.28)
-		var clear_of: Vector3 = (TWIRLS_UP if stance in ["reload", "wall", "run"] else TWIRLS) * rig.size()
+		var clear_of: Vector3 = (TWIRLS_UP if (h.way as Vector3).y > 0.7 else TWIRLS) * rig.size()
 		if g.side == "r":
 			clear_of.x = -clear_of.x
 		at = at.lerp(clear_of, TrooperRig.ease(g.room) * (1.0 - w))
@@ -1213,8 +1275,8 @@ func _arms(sk: Skeleton3D, to_rig: Transform3D, facing: Basis, w: float) -> void
 				mine = smoothstep(0.0, OFF_IT_BY, on_it)
 				grip.origin += _off_grip(home, s, off)
 				hip_way = hip_way.slerp(OFF_IT.normalized(), off)
-			_shrug(sk, to_rig, s, facing, SHRUG * rig.size() * hip * mine)
-		var h := _hold(s)
+			_shrug(sk, to_rig, s, facing, (SHRUG * hip + g.hop * (1.0 - hip) * (1.0 - 0.8 * w)) * rig.size() * mine)
+		var h := _hold(s, g.hold)
 		# (one hold can have his hand somewhere else on it: it goes over to
 		# there from where it was)
 		var on := String(h.get("main", made.get("main", "grip")))
@@ -1225,7 +1287,7 @@ func _arms(sk: Skeleton3D, to_rig: Transform3D, facing: Basis, w: float) -> void
 			g.on = on
 		g.on_w = minf(1.0, g.on_w + _dt / maxf(float(h.get("swap", made.get("swap", 0.36))), _slowly * 0.8))
 		g.bend_by = _swung_to(g.bend_by, h.get("elbow", made.elbow), 11.0)
-		g.bend = _swung_to(g.bend, g.bend_by, 11.0) if made.has("lets") else _swung_to(g.bend, h.get("elbow", made.elbow))
+		g.bend = _swung_to(g.bend, g.bend_by, 11.0) if made.has("lets") else _swung_to(g.bend, h.get("elbow", made.elbow), 13.0 if g.hold == "hip" else 6.0)
 		var bends := g.bend
 		var there_on: Dictionary = made.hands[on]
 		var far := false
@@ -1242,6 +1304,8 @@ func _arms(sk: Skeleton3D, to_rig: Transform3D, facing: Basis, w: float) -> void
 			var round_it := maxf(float(there_on.get("round", 0.0)), float(was_on.get("round", 0.0))) if far else 0.0
 			there_on = _between(was_on, there_on, over, far)
 			there_on.at += Vector3(0.0, round_it * sin(PI * over), 0.0)     # (over the top of it, not through it)
+		if g.pump.length_squared() > 0.000001:
+			bends = (bends.normalized() + g.pump * (1.0 - w)).normalized()
 		if g.wing > 0.001:
 			bends = bends.slerp(g.wing_way, g.wing)
 		g.on_now = there_on
@@ -1424,7 +1488,7 @@ func _past_leather(sk: Skeleton3D, to_rig: Transform3D, s: String, home: Transfo
 ## his hip.
 func _shrug(sk: Skeleton3D, to_rig: Transform3D, s: String, facing: Basis, by: float) -> void:
 	var collar := sk.get_bone_parent(_arm[s][0])
-	if by < 0.0005 or collar == -1:
+	if absf(by) < 0.0005 or collar == -1:
 		return
 	var long := (to_rig * sk.get_bone_global_pose(_arm[s][0]).origin).distance_to(to_rig * sk.get_bone_global_pose(collar).origin)
 	var turn := by / maxf(long, 0.05) * (1.0 if s == "l" else -1.0)
@@ -1663,7 +1727,7 @@ func _elbow_over(sk: Skeleton3D, to_rig: Transform3D, s: String, facing: Basis, 
 	line = line.normalized()
 	# (his hand out the way his elbow is to go: then that is no way at all, and
 	# past it the elbow would be on the other side; behind him it is all right)
-	from = from.normalized().slerp(BEHIND.normalized(), smoothstep(0.55, 0.88, line.dot(from.normalized())))
+	from = from.normalized().slerp(BEHIND.normalized(), smoothstep(0.55, 0.88, line.dot(from.normalized())) * smoothstep(0.0, 0.3, k))
 	var a := from.normalized() - line * from.normalized().dot(line)
 	var b := to.normalized() - line * to.normalized().dot(line)
 	if a.length() < 0.1 or b.length() < 0.1:
