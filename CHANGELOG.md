@@ -6,7 +6,7 @@ one round of changes. The open items are in [TODO.md](TODO.md).
 ## v0.166 (Dec 24): LCpl Moth, who never takes his cloth off
 Casper: "can we make one custom trooper again", "lets make him permanantly wear the cloth, I want him to be a LCPL".
 
-- **LCpl Moth** is the fifth man of Miasma Company. A luna moth in acid green sits on his forehead, with the helmet's fin for its body. His armour never came as a set: one forearm and one shin are plain white from the stores, one boot is green up to the calf, one knee has warning bars and the other is ash grey, and there's a patch painted on his cheek.
+- **LCpl Moth** is the fifth man of Miasma Company. A luna moth in acid green sits on his forehead, with the helmet's fin for its body and its tails running down over the visor and his face plate to the jaw (v0.166.1, Casper: "make the tail of the moth on his helmet stretch down his helmet across it"). His armour never came as a set: one forearm and one shin are plain white from the stores, one boot is green up to the calf, one knee has warning bars and the other is ash grey.
 - **His own cloth:** browner and more torn than the regiment's, whole pieces of the hem gone, rips sewn shut, and 13 patches cut out of other men's gear, one of them in Creed's ash grey. He has a knitted scarf round his neck.
 - **It stays on him.** In the lockers there is no poncho to take off, and nothing to try on that doesn't fit under one. In any armour, class or rank he has it over that.
 - He isn't in the story yet. Developer menu: "Miasma Company aboard" brings all five.
