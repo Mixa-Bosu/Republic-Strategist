@@ -28,7 +28,7 @@ const EASES := 9.0           # and how softly it sets off
 const HITCH := 0.04          # a longer frame than this (a face loading as the box opens) counts as one of this
 const LET := 0.045           # radians he may drift before it follows him
 
-const NEAR := 1.35           # closer than this and you take half a step back, or he doesn't fit
+const NEAR := 1.5            # closer than this and you take half a step back, or he doesn't fit
 const STEP := 0.42           # how fast, as a part of how you walk
 const STEP_TIME := 1.4       # and for how long at most
 
