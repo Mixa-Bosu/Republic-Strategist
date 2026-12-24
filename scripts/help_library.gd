@@ -141,7 +141,7 @@ const TOPICS := [
 		"[b]Train a clone[/b]\nWhere: lockers > Classes > Train a clone, or his Class tab\nTime: 4 turns. ARF, BARC: 6. ARC: 12\nARC needs: sergeant or higher\nTeacher dead or wounded: +50% time\nDuring training: can still fight\nLearned classes: kept for good\nTracker roles: fixed class",
 	]],
 	["Classes and perks", "One of two per promotion", [
-		"[b]Perks[/b]\nEach promotion: pick 1 of 2\nLance corporal, corporal: passive bonus\nSergeant: new battle button\nWarrant officer: class mastery\n2nd lieutenant, lieutenant, captain: officer perks, same for every class\nWhere: after the battle, or his Class tab in the lockers",
+		"[b]Perks[/b]\nEach promotion: pick 1 of 2\nLance corporal, corporal: passive bonus\nSergeant: new battle button\nWarrant officer: class mastery, 2 per class\n2nd lieutenant, lieutenant, captain: officer perks, same for every class\nWhere: after the battle, or his Class tab in the lockers",
 		"[b]Swap a perk[/b]\nCost: 50 credits per step, 1 rank\nHis seat: kept",
 		"[b]All perks[/b]\nLockers > Classes. Left, right: next class",
 	]],

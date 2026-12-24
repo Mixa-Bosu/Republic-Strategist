@@ -10,8 +10,8 @@ extends RefCounted
 ##   lance corporal, corporal   something that always works
 ##   sergeant                   a new button on his action bar ("gives")
 ##   warrant officer            the mastery, the big thing only his class can
-##                              do. The three classes that were merged have
-##                              two, one from each half
+##                              do. Two of them, like every step, and each is
+##                              another way to play the class
 ##   second lieutenant          an officer's: what he does for his men
 ##   lieutenant                 a button, an order nobody else can give
 ##   captain                    the officers' mastery
@@ -41,7 +41,8 @@ const TREES := {
 		{"id": "inf_bandolier", "name": "Bandolier", "desc": "Thermal detonators or RPS-6 rockets: +1"}],
 		[{"id": "inf_suppress", "name": "Suppressing Fire", "gives": "suppress"},
 		{"id": "inf_double", "name": "Double Tap", "gives": "double"}],
-		[{"id": "inf_hold", "name": "Hold the Line", "desc": "First time down: stays up, 1 health, 3 actions next turn"}],
+		[{"id": "inf_hold", "name": "Hold the Line", "desc": "First time down: stays up, 1 health, 3 actions next turn"},
+		{"id": "inf_return", "name": "Return Fire", "desc": "Shot at on the enemy turn: fires back (2 per turn)"}],
 	],
 	"mp": [
 		[{"id": "mp_cq", "name": "Close Quarters", "desc": "Within 4 tiles: +1 damage"},
@@ -60,7 +61,8 @@ const TREES := {
 		{"id": "medic_pouch", "name": "Deep Pouches", "desc": "Medkits: +1, each heals +1"}],
 		[{"id": "medic_revive", "name": "Back on Your Feet", "gives": "revive"},
 		{"id": "medic_bacta", "name": "Bacta Bomb", "gives": "bacta"}],
-		[{"id": "medic_guardian", "name": "Not on My Watch", "desc": "First clone down: no bleeding out"}],
+		[{"id": "medic_guardian", "name": "Not on My Watch", "desc": "First clone down: no bleeding out"},
+		{"id": "medic_adrenaline", "name": "Adrenaline", "desc": "Medkits: +1 action for the healed clone"}],
 	],
 	"sniper": [
 		[{"id": "snip_steady", "name": "Steady Aim", "desc": "Without moving: +15 aim"},
@@ -79,7 +81,8 @@ const TREES := {
 		{"id": "sig_remote", "name": "Remote Slicer", "desc": "Slicing range: 4 tiles\nLocks: 1 action"}],
 		[{"id": "sig_slice", "name": "Slice Droid", "gives": "slice"},
 		{"id": "sig_fallin", "name": "On the Double", "gives": "fallin"}],
-		[{"id": "sig_blackout", "name": "Blackout", "gives": "blackout"}],
+		[{"id": "sig_blackout", "name": "Blackout", "gives": "blackout"},
+		{"id": "sig_focus", "name": "Concentrate Fire", "desc": "First shot each turn: 1 clone in range fires at the same droid"}],
 	],
 	"pilot": [
 		[{"id": "pil_suit", "name": "Flight Suit", "desc": "Health: +1\nExplosion damage taken: half"},
@@ -88,7 +91,8 @@ const TREES := {
 		{"id": "pil_rockets", "name": "Rockets Hot", "desc": "Strafing runs: +1 damage, destroy cover"}],
 		[{"id": "pil_supply", "name": "Supply Drop", "gives": "supply"},
 		{"id": "pil_dustoff", "name": "Dust-Off", "gives": "dustoff"}],
-		[{"id": "pil_station", "name": "Gunship on Station", "desc": "Gunship: 2 damage to a droid every 2nd turn\nNeeds: no enemy air control"}],
+		[{"id": "pil_station", "name": "Gunship on Station", "desc": "Gunship: 2 damage to a droid every 2nd turn\nNeeds: no enemy air control"},
+		{"id": "pil_wing", "name": "Wingman", "desc": "This clone and the nearest one (6 tiles): +10 aim, +10 crit\nEnemy aim against both: -10"}],
 	],
 	"ordnance": [
 		[{"id": "ord_arm", "name": "Strong Arm", "desc": "Throw range: +3"},
@@ -97,7 +101,8 @@ const TREES := {
 		{"id": "ord_safe", "name": "Danger Close", "desc": "Explosives: no friendly fire"}],
 		[{"id": "ord_popper", "name": "Droid Popper", "gives": "popper"},
 		{"id": "ord_rocket", "name": "Rocket", "gives": "rocket"}],
-		[{"id": "ord_chain", "name": "Chain Reaction", "desc": "Destroyed droids explode: 2 damage to adjacent droids"}],
+		[{"id": "ord_chain", "name": "Chain Reaction", "desc": "Destroyed droids explode: 2 damage to adjacent droids"},
+		{"id": "ord_quick", "name": "Quick Hands", "desc": "Detonators, rockets, droid poppers: cost 1 action"}],
 	],
 	"heavy": [
 		[{"id": "hvy_brace", "name": "Braced", "desc": "Without moving: +10 aim, +15 crit"},
@@ -106,7 +111,8 @@ const TREES := {
 		{"id": "hvy_chew", "name": "Chew Through", "desc": "Droids in cover: +1 damage\nShots destroy the target's half cover"}],
 		[{"id": "hvy_sweep", "name": "Sweep", "gives": "sweep"},
 		{"id": "hvy_wall", "name": "Wall of Fire", "gives": "wall"}],
-		[{"id": "hvy_hot", "name": "Barrels Hot", "desc": "Each turn firing without moving: +1 damage (max +3)"}],
+		[{"id": "hvy_hot", "name": "Barrels Hot", "desc": "Each turn firing without moving: +1 damage (max +3)"},
+		{"id": "hvy_nowhere", "name": "Nowhere to Run", "desc": "Every droid shot at: -1 action next turn"}],
 	],
 	"arc": [
 		[{"id": "arc_close", "name": "Close Assault", "desc": "Within 4 tiles: +10 aim, +20 crit"},
@@ -115,7 +121,8 @@ const TREES := {
 		{"id": "arc_evade", "name": "Hard to Pin", "desc": "After moving 4+ tiles: droids get -15 aim"}],
 		[{"id": "arc_run", "name": "Run and Gun", "gives": "rungun"},
 		{"id": "arc_fan", "name": "Fan the Pistols", "gives": "fan"}],
-		[{"id": "arc_untouch", "name": "Untouchable", "desc": "After a kill: next hit misses"}],
+		[{"id": "arc_untouch", "name": "Untouchable", "desc": "After a kill: next hit misses"},
+		{"id": "arc_both", "name": "One in Each Hand", "desc": "Every shot: a second droid gets shot too, -15 aim\nNeeds: two pistols"}],
 	],
 	"arf": [
 		[{"id": "arf_camo", "name": "Camouflage", "desc": "Droids 6+ tiles away: -15 aim against this clone"},
@@ -134,7 +141,8 @@ const TREES := {
 		{"id": "barc_drive", "name": "Drive-By", "desc": "Kill: +1 move (1 per turn)"}],
 		[{"id": "barc_cable", "name": "Tow Cable", "gives": "cable"},
 		{"id": "barc_sticky", "name": "Sticky Charge", "gives": "sticky"}],
-		[{"id": "barc_throttle", "name": "Full Throttle", "desc": "Dash: costs 1 action"}],
+		[{"id": "barc_throttle", "name": "Full Throttle", "desc": "Dash: costs 1 action"},
+		{"id": "barc_speed", "name": "Speed Kills", "desc": "After moving 4+ tiles: +2 damage"}],
 	],
 	"commando": [
 		[{"id": "cmdo_shield", "name": "Katarn Shield", "desc": "Personal shield: absorbs 3 damage per battle"},
@@ -143,7 +151,8 @@ const TREES := {
 		{"id": "cmdo_hard", "name": "Hard Target", "desc": "Enemies: -10 aim, no crits against this clone"}],
 		[{"id": "cmdo_armour", "name": "Anti-Armour Round", "gives": "antiarmour"},
 		{"id": "cmdo_loud", "name": "Go Loud", "gives": "loud"}],
-		[{"id": "cmdo_clear", "name": "Clear the Room", "desc": "Shooting: costs 1 action"}],
+		[{"id": "cmdo_clear", "name": "Clear the Room", "desc": "Shooting: costs 1 action"},
+		{"id": "cmdo_blade", "name": "Vibroblade", "gives": "blade"}],
 	],
 }
 

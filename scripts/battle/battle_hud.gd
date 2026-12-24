@@ -879,7 +879,14 @@ func _pane_shot(u: Dictionary, t: Dictionary, wpn: String, key: String) -> void:
 	if DroidKinds.shielded(t) and info.ok:
 		var near := maxi(absi(u.cell.x - t.cell.x), absi(u.cell.y - t.cell.y)) <= 1
 		rows.append(["Inside shield", "", GOOD] if near else ["Shield absorbs", "%d damage" % int(t.bubble), BAD])
-	var base := int(battle.perks.ability(u, "pistol").dmg) if wpn == "pistol" else int(u.get("dmg", 3))
+	var base: int = (int(battle.perks.ability(u, "pistol").dmg) if wpn == "pistol" else int(u.get("dmg", 3))) + (battle.perks.more_damage(u, t, int(info.cover)) if info.ok else 0)
+	if info.ok:
+		var other: Dictionary = battle.perks.second_target(u, t, false, wpn)
+		if not other.is_empty():
+			rows.append(["Second: %s" % other.t.name, "%d%%" % int(battle.shot_info(u, other, Vector2i(-99, -99), false, "second").hit), GOOD])
+		var mate: Dictionary = battle.perks.fires_along(u, t)
+		if not mate.is_empty() and wpn != "stun":
+			rows.append(["%s fires too" % mate.t.name, "%d%%" % int(battle.shot_info(mate, t, Vector2i(-99, -99), true).hit), GOOD])
 	var foot := [["%d-%d" % [base, base + 1], "damage"]]
 	match wpn:
 		"stun":
@@ -1034,6 +1041,8 @@ func _pane_util(u: Dictionary) -> void:
 					go = "Heal"
 					if got:
 						rows = [["Health", "%d of %d" % [int(t.hp), int(t.max_hp)], BAD if int(t.hp) * 5 <= int(t.max_hp) * 3 else GOOD]]
+						if perks.has(u, "medic_adrenaline"):
+							rows.append(["Adrenaline", "+1 action", GOOD])
 				"mark":
 					big = "+%d" % int(battle.MARK_AIM)
 					words = "aim and crit for the squad, 1 turn"
@@ -1050,6 +1059,8 @@ func _pane_util(u: Dictionary) -> void:
 					words = "aim for the target, 1 turn. Shot at if it moves."
 				"baton":
 					words = "damage, skips %s. Always hits." % turns
+				"blade":
+					words = "damage, always hits. Kill: +1 action."
 				"bash":
 					words = "damage, pushed %d tiles. Double on impact." % int(a.push)
 				"cable":

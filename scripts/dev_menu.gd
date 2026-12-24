@@ -278,7 +278,7 @@ func _build_test() -> void:
 	var rk := UITheme.button("Rank: %s" % Ranks.info(TEST_RANKS[_rank_i]).n, func():
 		_rank_i = (_rank_i + 1) % TEST_RANKS.size()
 		_build_test())
-	rk.tooltip_text = "Their rank decides their perks (one at lance corporal, corporal and sergeant, the mastery at warrant officer) and what their leader can do for them."
+	rk.tooltip_text = "Their rank decides their perks (one at lance corporal, corporal and sergeant, a mastery at warrant officer) and what their leader can do for them."
 	rk.set_meta("help", rk.tooltip_text)
 	row2.add_child(rk)
 	row2.add_child(UITheme.label("Droid squads", 14, UITheme.TEXT))

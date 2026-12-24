@@ -1946,10 +1946,25 @@ func _reaction(w: Dictionary, u: Dictionary, delay: float) -> float:
 	return 0.25 + shoot(w, u, true, delay + 0.25)
 
 
-## A shot. reaction: an overwatch shot (costs the shooter nothing, no crits).
+## A shot, and what comes with it: an ARC's other pistol at a second droid, a
+## clone who fires along, a man who fires back (BattlePerks).
+## reaction: an overwatch shot (costs the shooter nothing, no crits).
 ## wpn: the button it comes from ("pistol", "double"...), already paid for.
 ## delay: how long to wait before the animation; returns how long it takes after that.
 func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, wpn := "") -> float:
+	var other := perks.second_target(u, target, reaction, wpn)
+	var both: bool = not other.is_empty() and animate and view != null and view.at_once(u, target, other)
+	var t := _one_shot(u, target, reaction, delay, wpn)
+	if not other.is_empty():
+		if both:
+			t = maxf(t, 0.06 + _one_shot(u, other, false, delay + 0.06, "second"))
+			view._units[u.t.uid].erase("pair")
+		else:
+			t += _one_shot(u, other, false, delay + t, "second")
+	return t + perks.answered(u, target, reaction, delay + t)
+
+
+func _one_shot(u: Dictionary, target: Dictionary, reaction: bool, delay: float, wpn: String) -> float:
 	var info := shot_info(u, target, Vector2i(-99, -99), reaction, wpn)
 	var chance: int = info.hit
 	var had := int(u.ap)
@@ -2581,6 +2596,7 @@ func use_util(u: Dictionary, what = null, id := "") -> float:
 			t = _blast(u, what, int(info.dmg), int(info.edge))
 		"medkit":
 			t = heal(u, what)
+			perks.adrenaline(u, what)
 		"mark":
 			what.marked = 1
 			_log_msg("[color=#ffd166]%s marked %s: +%d aim and crit until your next turn[/color]" % [who, what.t.name, MARK_AIM])
@@ -2807,7 +2823,7 @@ func _ai_once(u: Dictionary) -> float:
 		time += move_unit(u, best_cell)
 	if _ending or u.hp <= 0:
 		return time
-	if (wheels or u.get("cut_off", false)) and int(u.ap) <= 0:
+	if (wheels or perks.one_action(u)) and int(u.ap) <= 0:
 		return time
 	if startled:
 		u.ap = 0
@@ -2920,7 +2936,7 @@ func _turn_start(side: String) -> float:
 			u.stunned = int(u.stunned) - 1
 			u.ap = 0
 			_log_msg("[color=#8fd0ff]%s is stunned: turn skipped[/color]" % u.t.name)
-		elif u.get("cut_off", false):
+		elif perks.one_action(u):
 			u.ap = mini(int(u.ap), 1)      # (Blackout)
 		if animate and view:
 			view.set_overwatch(u, false)
@@ -3974,7 +3990,7 @@ func _guard_act(u: Dictionary) -> float:
 	var time := 0.0
 	if best_cell != u.cell:
 		time += move_unit(u, best_cell)
-		if u.get("cut_off", false) and int(u.ap) <= 0:
+		if perks.one_action(u) and int(u.ap) <= 0:
 			return time
 	var after := _best_target(u, foes)
 	if after.chance > 0:
@@ -4768,10 +4784,12 @@ func _status_text(u: Dictionary) -> String:
 		bits.append("shield up")
 	if u.get("pinned", false):
 		bits.append("pinned down")
-	if u.get("cut_off", false):
-		bits.append("comms down")
+	if perks.one_action(u):
+		bits.append("1 action")
 	if u.get("untouch", false):
 		bits.append("untouchable")
+	if perks.winged(u, u.cell):
+		bits.append("wingman")
 	if int(u.get("ward", 0)) > 0:
 		bits.append("shield %d" % int(u.ward))
 	if perks.in_smoke(u.cell):

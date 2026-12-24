@@ -10,7 +10,9 @@ extends RefCounted
 ## cool {ability: the round it is ready again}, legs (extra moves, no good for
 ## anything else), steps (tiles he moved this turn), fired, quick (free uses
 ## spent this turn), plates, ward, loud, rush, untouch, pinned (on a droid),
-## spur (what gives him his extra aim this turn: an officer's perk).
+## spur (what gives him his extra aim this turn: an officer's perk),
+## answered (how often he has fired back this turn), called (somebody has fired along
+## with him this turn).
 
 const REMOTE := 4             # tiles a Remote Slicer works from
 const SMOKE := -25
@@ -27,6 +29,10 @@ const STATION_DMG := 2
 const CHAIN := 2
 const RATTLED := -15          # Heads Down: aim, for whoever a Heavy has shot at
 const HOT := 3                # Barrels Hot: the most it gets to
+const WING := 6.0             # Wingman: how near, and what it is worth
+const WING_AIM := 10
+const SECOND := -15           # One in Each Hand: the aim of the other pistol
+const SPEED := [4, 2]         # Speed Kills: tiles moved, damage
 const VOICE := 8.0            # Command Voice: tiles (BattleCommand.STEADY aim)
 const SPUR := 10              # Lead by Example and Payback: aim for the squad, one turn
 
@@ -37,6 +43,9 @@ const MORE := {"inf_bandolier": ["grenade", 1], "ord_satchel": ["detonators", 1]
 const CARRIED := ["grenade", "detonators", "rps6", "medkit", "stun", "bacta", "flare", "smoke", "popper", "rocket", "mine", "sticky",
 	"antiarmour", "probe"]
 const THROWN := ["grenade", "detonators", "popper", "smoke", "bacta"]
+const BACK := 2               # Return Fire: how often in a turn
+const EARLY := 0.6            # ...and how long before the other has finished he starts
+const BANGS := ["grenade", "detonators", "rps6", "popper", "rocket"]      # what Quick Hands is about
 
 var b                         # battle.gd (untyped: the two scripts know each other)
 var fx: PerkFx
@@ -134,6 +143,10 @@ func landed() -> void:
 		for u in _squad():
 			u.ap = 3
 		b._log_msg("%s: battle plan, squad 3 actions this turn" % officer.t.name)
+	for p in b.alive(Game.REPUBLIC):
+		var mate := wingman(p) if has(p, "pil_wing") else {}
+		if not mate.is_empty():
+			b._log_msg("Wingmen: %s and %s" % [p.t.name, mate.t.name])
 
 
 ## Your men who are up and can act on an officer's word.
@@ -158,11 +171,12 @@ func turn_began(side: String) -> float:
 			u.hot = mini(HOT, int(u.get("hot", 0)) + 1) if u.get("fired", false) and int(u.get("steps", 0)) == 0 else 0
 		u.erase("halt")
 		u.erase("cut_off")
+		u.erase("held_down")
 		if u.side != side or u.hp <= 0:
 			continue
 		for k in ["steps", "legs", "extra"]:
 			u[k] = 0
-		for k in ["fired", "slipped", "drove", "loud", "rush", "sprinted", "spur", "wall"]:
+		for k in ["fired", "slipped", "drove", "loud", "rush", "sprinted", "spur", "wall", "answered", "called"]:
 			u.erase(k)
 		u.quick = []
 		if u.get("third", false) and int(u.ap) > 0:
@@ -271,7 +285,13 @@ func aim(u: Dictionary, target: Dictionary, dist: float, out: Array, at: Vector2
 			out.append(["Squad of One", 15])
 		if u.has("spur"):
 			out.append([String(u.spur), SPUR])
+		if winged(u, at):
+			out.append(["Wingman", WING_AIM])
+		if wpn == "second":
+			out.append(["Second pistol", SECOND])
 	else:
+		if winged(target, target.cell):
+			out.append(["Wingman", -WING_AIM])
 		if not near("sig_jam", at, JAM).is_empty():
 			out.append(["Jammed", -10])
 	b.chain.aim(u, target, at, out)
@@ -312,10 +332,40 @@ func crits(u: Dictionary, target: Dictionary, dist: float, out: Array, at: Vecto
 		out.append(["Braced", 15])
 	if u.get("rush", false):
 		out.append(["Run and Gun", int(Abilities.info("rungun").crit)])
+	if winged(u, at):
+		out.append(["Wingman", WING_AIM])
 	for a in b.alive(Game.REPUBLIC):
 		if has(a, "arf_eyes") and _far(a.cell, target.cell) <= 14.0 and b.line_of_sight(a.cell, target.cell):
 			out.append(["Eyes of the Legion", 15])
 			break
+
+
+## Who flies with this pilot: the nearest of yours to him, or {}. `who` counts
+## as standing at `at` (a shot he is still thinking about).
+func wingman(p: Dictionary, who := {}, at := Vector2i.ZERO) -> Dictionary:
+	var here: Vector2i = at if is_same(p, who) else p.cell
+	var best := {}
+	var top := WING + 0.001
+	for m in b.units:
+		if m.hp <= 0 or m.side != Game.REPUBLIC or is_same(m, p) or not _squad_man(m):
+			continue
+		var d := _far(at if is_same(m, who) else m.cell, here)
+		if d < top:
+			top = d
+			best = m
+	return best
+
+
+## Is he one half of such a pair?
+func winged(u: Dictionary, at: Vector2i) -> bool:
+	if u.side != Game.REPUBLIC:
+		return false
+	for p in b.units:
+		if p.hp > 0 and p.side == Game.REPUBLIC and has(p, "pil_wing"):
+			var mate := wingman(p, u, at)
+			if not mate.is_empty() and (is_same(p, u) or is_same(mate, u)):
+				return true
+	return false
 
 
 ## He hasn't moved this turn, and fires from where he stands.
@@ -380,21 +430,32 @@ func dodges(target: Dictionary, reaction: bool) -> bool:
 	return false
 
 
+## What his perks put on top of his gun's damage against this one, whatever
+## the dice say (the aiming card counts it in).
+func more_damage(u: Dictionary, target: Dictionary, cov: int) -> int:
+	if u.side != Game.REPUBLIC:
+		return 0
+	var n := heat(u)
+	if has(u, "mp_cq") and _far(u.cell, target.cell) <= 4.0:
+		n += 1
+	if has(u, "cmdo_cells"):
+		n += 1
+	if has(u, "hvy_chew") and cov > 0:
+		n += 1
+	if has(u, "rec_flank") and cov == 0:
+		n += 1
+	if has(u, "barc_speed") and int(u.get("steps", 0)) >= int(SPEED[0]):
+		n += int(SPEED[1])
+	if int(target.get("marked", 0)) > 0 and not b._ally_perk(Game.REPUBLIC, "spot_weak").is_empty():
+		n += 1
+	return n
+
+
 ## More damage for a shot that hit.
 func damage(u: Dictionary, target: Dictionary, dmg: int, wpn: String, cov: int, reaction: bool) -> int:
 	if u.side != Game.REPUBLIC:
 		return dmg
-	if has(u, "mp_cq") and _far(u.cell, target.cell) <= 4.0:
-		dmg += 1
-	if has(u, "cmdo_cells"):
-		dmg += 1
-	dmg += heat(u)
-	if has(u, "hvy_chew") and cov > 0:
-		dmg += 1
-	if has(u, "rec_flank") and cov == 0:
-		dmg += 1
-	if int(target.get("marked", 0)) > 0 and not b._ally_perk(Game.REPUBLIC, "spot_weak").is_empty():
-		dmg += 1
+	dmg += more_damage(u, target, cov)
 	dmg += int(Abilities.info(wpn).get("more", 0)) if wpn != "" else 0
 	if target.get("tank", false) and not u.get("tank", false):
 		dmg = maxi(1, dmg - Mission.PLATE)      # (blasters. What goes off with a bang isn't slowed down by it)
@@ -460,6 +521,11 @@ func shot_fired(u: Dictionary, target: Dictionary, hit: bool, reaction: bool, wp
 		return
 	if has(u, "hvy_heads") and target.hp > 0 and not target.get("thing", false):
 		target.rattled = true
+	if has(u, "hvy_nowhere") and not reaction and target.hp > 0 and not target.get("thing", false) and not target.get("held_down", false):
+		target.held_down = true
+		b._log_msg("%s: -1 action next turn" % target.t.name)
+		if b.animate and b.view:
+			fx.word(target, "-1 action", b.view.shot_lands(u, target) + 0.7)
 	if has(u, "hvy_chew"):
 		_chew(u, target)
 	if hit and target.hp > 0:
@@ -483,6 +549,76 @@ func shot_fired(u: Dictionary, target: Dictionary, hit: bool, reaction: bool, wp
 				b._log_msg("One shot, one kill: %s, +1 action" % u.t.name)
 	if not reaction and wpn != "pistol" and had >= 2 and has(u, "inf_fire_move"):
 		u.legs = int(u.get("legs", 0)) + 1
+
+
+## One in Each Hand: who gets the other pistol when he shoots at `target`: the
+## one he is likeliest to hit, or {}.
+func second_target(u: Dictionary, target: Dictionary, reaction := false, wpn := "") -> Dictionary:
+	if reaction or wpn != "" or String(u.get("weapon", "")) != "twin" or not has(u, "arc_both"):
+		return {}
+	return _likeliest(b.alive(Game.CIS).filter(func(f): return not is_same(f, target) and b.in_sight(f) and not f.get("idle", false)),
+		func(f): return b.shot_info(u, f, Vector2i(-99, -99), false, "second"))
+
+
+## Concentrate Fire: which of yours fires at the droid this man has just shot
+## at (the one who is likeliest to hit it), or {}.
+func fires_along(u: Dictionary, target: Dictionary, reaction := false) -> Dictionary:
+	if reaction or not has(u, "sig_focus") or u.get("called", false):
+		return {}
+	return _likeliest(b.alive(Game.REPUBLIC).filter(func(m): return not is_same(m, u) and _squad_man(m) and not m.get("unarmed", false) and int(m.get("stunned", 0)) == 0),
+		func(m): return b.shot_info(m, target, Vector2i(-99, -99), true))
+
+
+## The one of these with the best shot (`shot` works it out), or {}.
+func _likeliest(list: Array, shot: Callable) -> Dictionary:
+	var best := {}
+	var top := 0
+	for x in list:
+		var s: Dictionary = shot.call(x)
+		if s.ok and int(s.hit) > top:
+			top = int(s.hit)
+			best = x
+	return best
+
+
+## What a shot brings about, once it has been fired: a clone who fires along,
+## or the man they shot at who fires back. delay: when the shot is over (he is
+## up while the first one still lowers his gun). Returns how much longer it
+## takes.
+func answered(u: Dictionary, target: Dictionary, reaction: bool, delay: float) -> float:
+	if reaction or u.hp <= 0 or target.hp <= 0:
+		return 0.0
+	var at := maxf(0.0, delay - EARLY)
+	if u.side == Game.REPUBLIC:
+		var mate := fires_along(u, target)
+		if mate.is_empty():
+			return 0.0
+		u.called = true
+		b._log_msg("[color=#7dff9a]%s: \"Same one, %s!\"[/color]" % [u.t.name, mate.t.name])
+		fx.word(mate, "Fires along", at)
+		return maxf(0.0, b.shoot(mate, target, true, at) - EARLY)
+	if has(target, "inf_return") and int(target.get("answered", 0)) < BACK and int(target.get("stunned", 0)) == 0 and b.in_sight(u) \
+			and b.shot_info(target, u, Vector2i(-99, -99), true).ok:
+		target.answered = int(target.get("answered", 0)) + 1
+		b._log_msg("[color=#7dff9a]%s fires back[/color]" % target.t.name)
+		fx.word(target, "Return fire", at)
+		return maxf(0.0, b.shoot(target, u, true, at) - EARLY)
+	return 0.0
+
+
+## Has this droid one action less this turn? (Blackout, which also cuts it off
+## from the others, or Nowhere to Run)
+func one_action(u: Dictionary) -> bool:
+	return u.get("cut_off", false) or u.get("held_down", false)
+
+
+## Adrenaline: whoever gets a medkit is good for one more thing this turn.
+func adrenaline(u: Dictionary, m: Dictionary) -> void:
+	if not has(u, "medic_adrenaline") or int(m.move) <= 0 or int(m.get("stunned", 0)) > 0:
+		return
+	m.ap = int(m.ap) + 1
+	b._log_msg("[color=#7dff9a]%s: +1 action[/color]" % m.t.name)
+	fx.word(m, "+1 action", 1.5)
 
 
 ## Chew Through: the crate or barrel between them doesn't survive it.
@@ -615,6 +751,8 @@ func ability(u: Dictionary, id: String) -> Dictionary:
 	a = a.duplicate()
 	if id in THROWN and has(u, "ord_arm"):
 		a.range += 3.0
+	if id in BANGS and has(u, "ord_quick"):
+		a.cost = 1
 	match id:
 		"medkit":
 			if has(u, "medic_reach"):
@@ -758,10 +896,10 @@ func _can_hit(u: Dictionary, f: Dictionary, id: String, reach: float) -> bool:
 	match id:
 		"suppress", "double", "headshot":
 			return b.shot_info(u, f, Vector2i(-99, -99), false, id if id != "suppress" else "").ok and (id != "suppress" or not f.get("thing", false))
-		"baton", "bash", "sticky":
+		"baton", "bash", "sticky", "blade":
 			# (A charge goes anywhere on a tank's hull.)
 			var near: bool = (f.rect as Rect2i).grow(1).has_point(u.cell) if id == "sticky" and f.has("rect") else b._cheb(f.cell, u.cell) <= 1
-			return near and not (id == "bash" and f.get("thing", false)) \
+			return near and not (id == "bash" and f.get("thing", false)) and not (id == "blade" and f.get("tank", false)) \
 				and not (id == "sticky" and charges.any(func(c): return is_same(c.on, f)))
 		"slice":
 			return d <= reach and is_droid(f) and not leads(f) and b.line_of_sight(u.cell, f.cell) and not _nearest_to(f).is_empty()
@@ -930,6 +1068,13 @@ func use(u: Dictionary, id: String, what) -> float:
 			_stun(u, what)
 			b._log_msg("[color=#8fd0ff]%s: baton on %s, %d damage%s[/color]" % [who, what.t.name, int(h.dmg), ", stunned" if what.hp > 0 else ", destroyed"])
 			return fx.baton(u, what, h)
+		"blade":
+			var h := _hit(u, what, int(a.dmg), true, "melee")
+			b.heard(u, what.cell)
+			if h.killed:
+				u.ap = int(u.ap) + 1
+			b._log_msg("%s: vibroblade on %s, %d damage%s" % [who, what.t.name, int(h.dmg), ", destroyed: +1 action" if h.killed else ""])
+			return fx.blade(u, what, h)
 		"bash":
 			return _bash(u, what, a)
 		"cable":
@@ -1210,7 +1355,28 @@ func ai(u: Dictionary, foes: Array, best: Dictionary) -> float:
 		var what = _ai_pick(u, id, foes, best)
 		if what != null:
 			return b.use_util(u, what if not what is bool else null, id)
-	return -1.0
+	return _ai_closes_in(u, foes)
+
+
+## A man with a blade walks up to a droid it would finish, if he has the
+## actions for both: the kill gives him one back. Returns how long the walk
+## takes, or -1: not now.
+func _ai_closes_in(u: Dictionary, foes: Array) -> float:
+	if not "blade" in abils(u) or int(u.ap) < 2:
+		return -1.0
+	var a := ability(u, "blade")
+	var at := Vector2i(-1, -1)
+	var least := INF
+	var ways: Dictionary = b.reachable(u, int(u.move))
+	for c in ways:
+		if not foes.any(func(f): return f.hp <= int(a.dmg) and b._cheb(f.cell, c) <= 1 and not f.get("tank", false) and not f.get("thing", false)):
+			continue
+		# (Where the fewest of the others can shoot him, then the shortest way.)
+		var eyes := foes.filter(func(f): return b.line_of_sight(f.cell, c)).size()
+		if eyes * 100.0 + float(ways[c]) < least:
+			least = eyes * 100.0 + float(ways[c])
+			at = c
+	return b.move_unit(u, at) if at.x >= 0 else -1.0
 
 
 ## The target or tile he'd use it on (true for himself), or null: not now.
@@ -1275,8 +1441,12 @@ func _ai_pick(u: Dictionary, id: String, foes: Array, best: Dictionary):
 		"headshot":
 			if best.chance >= 60 and best.target.hp >= 3 and targets(u, id).has(best.target):
 				return best.target
-		"baton", "bash":
+		"baton", "bash", "blade":
 			var list := targets(u, id)
+			if id == "blade":
+				for f in list:
+					if f.hp <= int(a.dmg):
+						return f
 			return list[0] if not list.is_empty() else null
 		"sticky":
 			for f in targets(u, id):

@@ -105,6 +105,9 @@ const UTIL := {
 		"desc": "Damage: 5 (edge 2), at end of turn\nRange: next tile\nCost: 1 action\nUses: 2"},
 	"antiarmour": {"name": "Anti-Armour Round", "short": "Anti-Armour", "icon": "antiarmour", "uses": 1, "cost": 2, "target": "enemy", "range": 12.0, "dmg": 7, "edge": 2, "go": "Fire",
 		"desc": "Damage: 7 (edge 2), always hits\nIgnores shields\nUses: 1"},
+	# ---- a commando's mastery: the blade in the back of his gauntlet
+	"blade": {"name": "Vibroblade", "short": "Blade", "icon": "blade", "uses": -1, "cost": 1, "target": "enemy", "range": 1.5, "dmg": 5, "go": "Strike",
+		"desc": "Damage: 5, always hits\nRange: next tile\nCost: 1 action\nKill: +1 action"},
 	# ---- a Heavy's, with the Z-6 (v0.150)
 	"sweep": {"name": "Sweep", "icon": "sweep", "uses": -1, "cool": 3, "cost": 2, "target": "cone", "aim": -10, "half": 32.0, "go": "Fire",
 		"desc": "Shots: 1 at every droid in the cone\nCone: 64 degrees, full range\nAim: -10\nCooldown: 3 turns"},

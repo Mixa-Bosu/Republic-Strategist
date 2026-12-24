@@ -10,6 +10,11 @@ const AMBER := Color("ffb347")
 const ZAP := Color("b8e4ff")
 const CELL := BattleView.CELL
 const SWING_AT := 0.42             # when a baton lands, seconds into the swing
+const STAB_CLIP := "melee/chop"    # a commando's blade: when it lands in the clip, where that starts, how fast, where it ends
+const STAB := [0.8, 0.3, 1.35, 1.6]
+const STAB_GAP := 0.95
+const STAB_STAY := 1.2
+const KNIFE := 0.34                # how far the blade comes out of the gauntlet
 const SHELLS := 6                  # in a fire mission
 const ROCKET_PACE := 26.0
 
@@ -240,6 +245,48 @@ func baton(u: Dictionary, what: Dictionary, h: Dictionary) -> float:
 	if not h.killed:
 		word(what, "Stunned", lead + SWING_AT + 0.35)
 	return lead + SWING_AT + 0.9
+
+
+## A commando's blade: it snaps out of the back of his gauntlet, goes in, and
+## is gone again.
+func blade(u: Dictionary, what: Dictionary, h: Dictionary) -> float:
+	if not _on():
+		return 0.0
+	var at := _v.v_of(what)
+	var lead := _step_up(u, what, STAB_GAP, STAB_STAY)
+	var land := lead * 0.6 + (STAB[0] - STAB[1]) / STAB[2]
+	var tr := _v._units[u.t.uid].rig as TrooperRig
+	if tr != null:
+		_v.after(maxf(0.0, lead * 0.6 - 0.12), func():
+			if not is_instance_valid(tr):
+				return
+			tr.swap_hands(true)
+			var knife := tr.hand_prop(_knife(), "r", 0.0)
+			Sfx.play_at("blade_clash", _v.v_of(u), -14.0, 0.05, 1.7)
+			if knife == null:
+				return
+			var tw := knife.create_tween()
+			tw.tween_method(func(k: float): (knife.get_child(0) as Node3D).position.z = lerpf(-KNIFE, 0.0, k), 0.0, 1.0, 0.09).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+			tw.tween_interval((STAB[3] - STAB[1]) / STAB[2] - 0.1)
+			tw.tween_method(func(k: float): (knife.get_child(0) as Node3D).position.z = lerpf(-KNIFE, 0.0, k), 1.0, 0.0, 0.14)
+			tw.tween_callback(func():
+				knife.get_parent().queue_free()
+				if is_instance_valid(tr):
+					tr.swap_hands(false)))
+		_v.after(lead * 0.6, func():
+			if is_instance_valid(tr):
+				tr.gesture(STAB_CLIP, 0.14, STAB[2], STAB[1], STAB[3]))
+	_v.grunt(u, "heave", 0.0, maxf(0.0, land - 0.2))
+	_v.after(maxf(0.0, land - 0.18), func(): Sfx.play_at("blade_swing", _v.v_of(u), 0.0, 0.06, 1.2))
+	_v.after(land, func():
+		Sfx.play_at("blade_hit", at, 1.0, 0.06)
+		var way := (at.position - _v.v_of(u).position).normalized()
+		_v.fx.sparks(_v.hit_place(what), way + Vector3.UP * 0.7, 26, AMBER, 1.6)
+		_v.fx.flash(_v.hit_place(what), AMBER, 2.5, 3.5, 0.14)
+		_struck(u, what, h, 1.9))
+	if h.killed:
+		word(u, "+1 action", land + 0.5)
+	return land + 0.95
 
 
 ## The shield goes into it, and it goes flying.
@@ -1108,4 +1155,42 @@ func _stick() -> Node3D:
 		m.position.x = -float(part[3])
 		m.material_override = Models.glow(part[2], 1.0) if part[4] else Models.mat(part[2], 0.5, 0.5)
 		n.add_child(m)
+	return n
+
+
+## The blade on the back of a gauntlet: a short flat thing, dark spine, edge
+## that hums (BladeRig), in the frame of TrooperRig.hand_prop (z along his
+## fingers, y out of his palm). Its own child slides in and out along z.
+func _knife() -> Node3D:
+	var n := Node3D.new()
+	var slide := Node3D.new()
+	n.add_child(slide)
+	slide.position.z = -KNIFE
+	var back := -0.062                 # (over his knuckles)
+	var steel := SurfaceTool.new()
+	var edge := SurfaceTool.new()
+	for t in [steel, edge]:
+		t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# [z, left edge, left bevel, right bevel, right edge, half its thickness]
+	var cut := [[-0.05, -0.019, -0.013, 0.013, 0.019, 0.0035], [KNIFE - 0.13, -0.017, -0.011, 0.011, 0.017, 0.003], [KNIFE - 0.05, -0.0005, 0.0, 0.0, 0.0005, 0.0006]]
+	for i in cut.size() - 1:
+		var a: Array = cut[i]
+		var c: Array = cut[i + 1]
+		for s: float in [1.0, -1.0]:
+			var quad := func(tool: SurfaceTool, x0: int, x1: int, y0: float, y1: float):
+				var p := [Vector3(a[x0], back + s * y0 * a[5], a[0]), Vector3(a[x1], back + s * y1 * a[5], a[0]),
+					Vector3(c[x1], back + s * y1 * c[5], c[0]), Vector3(c[x0], back + s * y0 * c[5], c[0])]
+				for v in ([0, 1, 2, 0, 2, 3] if s < 0.0 else [0, 2, 1, 0, 3, 2]):
+					tool.add_vertex(p[v])
+			quad.call(steel, 2, 3, 1.0, 1.0)
+			quad.call(edge, 1, 2, 0.0, 1.0)
+			quad.call(edge, 3, 4, 1.0, 0.0)
+	var am := ArrayMesh.new()
+	for t in [[steel, Models.mat(Color("5b626c"), 0.75, 0.32)], [edge, BladeRig._hum()]]:
+		(t[0] as SurfaceTool).generate_normals()
+		(t[0] as SurfaceTool).commit(am)
+		am.surface_set_material(am.get_surface_count() - 1, t[1])
+	var m := MeshInstance3D.new()
+	m.mesh = am
+	slide.add_child(m)
 	return n
