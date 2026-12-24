@@ -15,6 +15,21 @@ Casper, on "turn the view a little when a talk opens, so the text box stops hidi
 - **Your dinner tray** goes with the view, so it isn't held up in front of the man you talk to.
 - For other code: `TalkView` (`scripts/talk_view.gd`) lies on top of `HubWalk`'s own yaw and pitch, which stay as they are. `room.text_box` tells the room where the box is.
 
+## v0.160 (Dec 24): Unassigned privates from Kamino
+Casper: "I want the troopers we get from kamino to be unassigned, and theres a rank called PTE as well but its just not regimented, so you can get promoted from PTE to PTE, you dont get any perks but you get to change them to wear different armour (the regiment armour for example)".
+
+- **Clones from Kamino arrive unassigned:** private, infantry, plain armour, no regiment. The lockers, the Detachments terminal, the Ranks page and the order page on Kamino say so. No other armour or paint fits them yet, not even with their company set to a regiment. Helmet, attachments and hair work as before.
+- **First promotion: private to private of the 77th Expeditionary Fleet, after 1 battle.** Won or lost, played or auto-resolved, on the ground, in a boarding or in a fighter. A man who is carried home counts too.
+- **No perk with it.** His XP stays, so lance corporal comes as soon as before.
+- **You choose his armour** right after the battle report: he stands there and turns while you go through the list. The 77th's, plain, or any regiment you've unlocked that has armour for his class. "Same for the other 3" dresses them all. Keys: W and S or the arrows, Enter. "Later" leaves a gold "Choose his armour" button in the lockers and "New armour" on the comlink.
+- **Training:** an unassigned man can learn a class before his first battle. He wears that class's plain armour until then.
+- **The battle report** says "Joined: 77th Expeditionary Fleet", the list of promotions "Unassigned private > Private". Minks tells you when they come aboard and one of the crew when they join.
+- **When a place in a fight is short,** privates of the regiment go before unassigned ones.
+- Your saves: the clones you already have stay in the 77th, in what they wear. LEGO campaigns don't have any of this.
+- Developer menu: "4 new men aboard" and "New men: first battle".
+- Checked: 50 checks on arriving, saving, fights of each kind, the page, its keys and the lockers, and the older tests of ranks, pace, perks, the shop, regiments and squad sizes.
+- For other code: `t.unassigned` on the man, ask `RankRules.unassigned(t)`. `Game.log_fight` earns it (`RankRules.fought`), `RankRules.join_up()` hands it out, `t.new_armour` till he's been dressed. `RankRules.step(t)` is his rank with "unassigned" as a step of its own, `Ranks.named()` its name. The page is `ArmourPick`, inside `PromotionView`.
+
 ## v0.159 (Dec 24): The crew move like the commanders do
 Casper, on "The hub crew could move the way the commanders do": "yes please". And his standard for all of it: "I want super high effort, animations to be smooth and natural looking and everything".
 

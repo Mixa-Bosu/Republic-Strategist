@@ -390,6 +390,8 @@ static func _men(n: int) -> String:
 
 static func _job(t: Dictionary) -> String:
 	var n := String(Classes.info(Classes.of(t)).name)
+	if RankRules.unassigned(t):
+		n += ", unassigned"
 	if RankRules.limited(t) and Officers.style(t) != "":
 		n += ", %s officer" % String(Officers.info(Officers.style(t)).name).to_lower()
 	if t.get("wounded", false):
@@ -813,5 +815,5 @@ func _fill_promos() -> void:
 					continue
 				if Ranks.icon(String(k)) != null:
 					line.add_child(Ranks.badge(String(k), 26))
-				line.add_child(UITheme.label(String(Ranks.info(String(k)).n), 17, UITheme.TEXT if is_same(k, p.to) else UITheme.MUTED))
+				line.add_child(UITheme.label(Ranks.named(String(k)), 17, UITheme.TEXT if is_same(k, p.to) else UITheme.MUTED))
 	_promo.size.y = 0

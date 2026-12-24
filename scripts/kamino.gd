@@ -13,8 +13,9 @@ extends RefCounted
 ## 2. Online: the Kamino page in his holonet office orders clones, supplies
 ##    each. They're ready on Kamino READY_HOURS later.
 ## 3. Any ship of yours at Kamino takes aboard as many as she has room for.
-##    Each gets a nickname and a CT number, and wears the 77th's armour: they
-##    were ordered for Dawnbreaker. They're all infantry (Casper, Dec 22: he
+##    Each gets a nickname and a CT number. They're privates without a
+##    regiment, in plain armour, until they come home from a battle (Casper,
+##    Dec 24: RankRules.unassigned). They're all infantry (Casper, Dec 22: he
 ##    picked "All infantry, train aboard"): the crew trains them (Training).
 ## Tracker campaigns don't use it: their clones are your real ones, through
 ## the docks. State lives in Game.kamino (saved).
@@ -152,7 +153,7 @@ static func fresh_clone() -> Dictionary:
 	var pool := NICKNAMES.filter(func(n): return not used_names.has(n))
 	var num := "CT-%04d" % (1000 + randi() % 9000)
 	var nick: String = pool[randi() % pool.size()] if not pool.is_empty() else num
-	return {"name": nick, "num": num, "rank": "private", "role": "", "cls": "infantry", "reg": "77", "kamino": true}
+	return {"name": nick, "num": num, "rank": "private", "role": "", "cls": "infantry", "reg": "unassigned", "unassigned": true, "kamino": true}
 
 
 # ================================================================ actions

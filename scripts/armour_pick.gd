@@ -1,0 +1,139 @@
+class_name ArmourPick
+extends HBoxContainer
+## His first own armour: a man who has just joined the regiment (RankRules,
+## Casper, Dec 24: "you get to change them to wear different armour (the
+## regiment armour for example)"). He stands on the left in whatever you point
+## at, and the regiments whose armour you have are on the right. A page of the
+## PromotionView, after the battle that made him one of the 77th.
+
+signal chosen(reg: String, all: bool)
+
+const STAGE := Vector2(300, 416)
+const LIST_W := 372.0
+const ROW := 40.0
+
+var trooper := {}
+var more := 0                   ## how many others are waiting for theirs too
+var reg := ""                   ## the one he's standing in
+var all := false                ## the others get the same
+
+var _view: SubViewport
+var _rig: TrooperRig
+var _turn := 0.35
+var _drag := false
+var _rows := {}
+var _go: Button
+var _same: Button
+
+
+static func make(t: Dictionary, others := 0) -> ArmourPick:
+	var p := ArmourPick.new()
+	p.trooper = t
+	p.more = others
+	return p
+
+
+func _ready() -> void:
+	add_theme_constant_override("separation", 22)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.BLUE_DEEP, 0.35), Color(UITheme.LINE, 0.35), 10, 0))
+	add_child(frame)
+	var box := SubViewportContainer.new()
+	box.stretch = true
+	box.custom_minimum_size = STAGE
+	box.set_meta("help", "Drag: turn")
+	box.gui_input.connect(_on_him)
+	frame.add_child(box)
+	_view = SubViewport.new()
+	box.add_child(_view)
+	CastPortrait.light(_view)
+	for r in [0.62, 0.4]:            # (the same disc of light as in the lockers)
+		var ring := MeshInstance3D.new()
+		var tor := TorusMesh.new()
+		tor.inner_radius = r - 0.008
+		tor.outer_radius = r + 0.008
+		ring.mesh = tor
+		ring.material_override = Models.glow(Color(0.45, 0.8, 1.0), 0.7)
+		_view.add_child(ring)
+	var cam := Camera3D.new()
+	cam.fov = 30
+	_view.add_child(cam)
+	cam.look_at_from_position(Vector3(0, 1.12, 4.25), Vector3(0, 0.88, 0), Vector3.UP)
+
+	var col := VBoxContainer.new()
+	col.custom_minimum_size.x = LIST_W
+	col.add_theme_constant_override("separation", 6)
+	add_child(col)
+	col.add_child(UITheme.label("Armour: choose one", 16, UITheme.GOLD))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	scroll.add_child(list)
+	for id in Regiments.choices(trooper):
+		var b := UITheme.button(Regiments.title(id), show_in.bind(String(id)))
+		b.focus_mode = Control.FOCUS_NONE
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size.y = ROW
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		list.add_child(b)
+		_rows[String(id)] = b
+	if more > 0:
+		_same = UITheme.icon_button("todo", "Same for the other %d" % more if more > 1 else "Same for the other one", func():
+			all = not all
+			_tick())
+		_same.custom_minimum_size.y = 38
+		_same.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		col.add_child(_same)
+		_tick()
+	_go = UITheme.call_to(UITheme.button("Choose", take))
+	_go.focus_mode = Control.FOCUS_NONE
+	_go.custom_minimum_size.y = 48
+	col.add_child(_go)
+	# What his company wears comes first, if you've set it to something.
+	var first := Bodygroups.regiment_of(trooper)
+	show_in(first if first != "unassigned" and _rows.has(first) else Regiments.HOME, false)
+
+
+func _tick() -> void:
+	_same.icon = UITheme.line_tex("done" if all else "todo")
+
+
+## He puts it on, to look at.
+func show_in(id: String, blip := true) -> void:
+	if id == reg:
+		return
+	reg = id
+	for k in _rows:
+		UITheme.tab_style(_rows[k], k == id)
+		(_rows[k] as Button).add_theme_color_override("font_color", UITheme.AMBER_TEXT if k == id else UITheme.TEXT)
+	if _rig != null:
+		_rig.queue_free()
+	_rig = TrooperRig.create(1.8, Color.WHITE, TrooperRig.look_for(Regiments.dressed(trooper, id)), true)
+	_rig.anim_set = "loco"
+	_rig.rotation.y = _turn
+	_view.add_child(_rig)
+	if blip:
+		Sfx.play("armour_swap", 0.0, 0.03)
+
+
+## The arrow keys go through the list.
+func step(by: int) -> void:
+	var ids := _rows.keys()
+	show_in(String(ids[wrapi(ids.find(reg) + by, 0, ids.size())]))
+
+
+func take() -> void:
+	chosen.emit(reg, all)
+
+
+func _on_him(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_drag = event.pressed
+	elif event is InputEventMouseMotion and _drag:
+		_turn += event.relative.x * 0.012
+		_rig.rotation.y = _turn

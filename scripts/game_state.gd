@@ -2532,6 +2532,7 @@ func log_fight(t: Dictionary, planet_id: String, won: bool, kills: int, downed: 
 	if not t.has("battles"):
 		t.battles = []
 	t.battles.append({"p": place_name(planet_id), "won": won, "kills": kills, "hurt": downed, "at": _now()})
+	RankRules.fought(t)
 	var f := _note_fight(place_name(planet_id), won)
 	var cid := String(t.get("cast", ""))
 	if cid != "":
@@ -3124,17 +3125,23 @@ func promote(t: Dictionary) -> void:
 	var to := RankRules.next(t)
 	if to == "":
 		return
-	var old: String = t.rank
-	t.xp = maxi(0, int(t.get("xp", 0)) - RankRules.need_of(t))
+	var old := RankRules.step(t)
+	var joins := RankRules.unassigned(t)      # (from private to private of the regiment: RankRules.join_up tells)
+	if not joins:                             # (his first battle counts towards lance corporal too)
+		t.xp = maxi(0, int(t.get("xp", 0)) - RankRules.need_of(t))
 	GearShop.issue(t)        # (a new rank brings no attachments)
 	var kit_before := Bodygroups.of(t)
 	t.rank = to
 	t.erase("due")
 	t.erase("star")
+	if joins:
+		t.erase("unassigned")
+		t.new_armour = true
 	if RankRules.limited(t) and RankRules.next(t) != "":
 		# (Whatever he learned while he waited counts, but not for two ranks.)
 		t.xp = mini(int(t.xp), RankRules.need_of(t) - 1)
-	_kit_issued(t, kit_before)
+	if not joins:
+		_kit_issued(t, kit_before)
 	promotions.push_front({"name": t.name, "num": t.get("num", ""), "from": old, "to": t.rank,
 		"tracker_id": t.get("tracker_id", ""), "at": _now()})
 	# (A rank he has held before is no news for the tracker: see demote.)
@@ -3146,7 +3153,7 @@ func promote(t: Dictionary) -> void:
 		if promo_feed.size() > 500:
 			promo_feed.pop_front()
 		write_promo_file()
-	if not _quiet:
+	if not _quiet and not joins:
 		message.emit("⭐ %s promoted to %s!" % [t.name, rank_info(t.rank).n])
 
 
@@ -3230,7 +3237,7 @@ func promotions_text() -> String:
 	var lines := []
 	for p in promotions:
 		var who: String = p.name if p.num == "" else "%s %s" % [p.num, p.name]
-		lines.append("%s: %s -> %s" % [who, rank_info(p.from).n, rank_info(p.to).n])
+		lines.append("%s: %s -> %s" % [who, Ranks.named(p.from), Ranks.named(p.to)])
 	return "\n".join(lines)
 
 
@@ -5694,9 +5701,10 @@ func leader_of(sq: Dictionary) -> Dictionary:
 	return best
 
 
-## The order men go in: the leader you picked, then by rank.
+## The order men go in: the leader you picked, then by rank. (A private without
+## a regiment comes after the ones who have one.)
 func seniority(t: Dictionary) -> int:
-	return -1 if t.get("lead", false) else rank_order(String(t.get("rank", "private")))
+	return -1 if t.get("lead", false) else rank_order(String(t.get("rank", "private"))) + (1 if RankRules.unassigned(t) else 0)
 
 
 ## How many detachments he can lead in one mission.

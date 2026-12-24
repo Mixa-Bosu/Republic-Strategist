@@ -365,9 +365,11 @@ static func _men(men: Array) -> Dictionary:
 			hurt += 1
 		else:
 			fit += 1
-		if String(t.rank) != String(m.rank):
+		if RankRules.step(t) != String(m.rank):
 			row.note = "Now %s" % Game.rank_info(String(t.rank)).n
-			row.was = String(m.rank)     # (PromotionView: he may have a perk to pick)
+			if String(m.rank) == Ranks.UNASSIGNED and String(t.rank) == "private":
+				row.note = "Joined: %s" % Regiments.title(Regiments.HOME)
+			row.was = String(m.rank)     # (PromotionView: he may have armour or a perk to pick)
 		elif row.status != "Killed" and RankRules.waits(t):
 			row.note = "Waiting for a free rank"
 		rows.append(row)

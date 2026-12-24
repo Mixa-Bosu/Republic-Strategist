@@ -3,7 +3,8 @@ extends Control
 ## The moment after a fight when a clone moves up a rank: who he is, the old
 ## badge and the new one, what it gives him, and the two perks he can choose
 ## from (Perks). One man at a time, after the battle report. "Later" leaves the
-## choice on his Class tab in the Armoury.
+## choice on his Class tab in the Armoury. A man who has just joined the
+## regiment has no perk to pick: he gets his armour here (ArmourPick).
 
 signal closed
 
@@ -16,6 +17,7 @@ var _done := Callable()
 var _at := 0
 var _pane: PanelContainer
 var _cards: Array[PerkCard] = []
+var _armour: ArmourPick        # (a man joining the regiment)
 var _busy := false
 
 
@@ -37,14 +39,22 @@ func _init() -> void:
 	mid.add_child(_pane)
 
 
-## Everyone in a battle report who came out of it with a new rank and a perk
-## to pick.
+## Everyone in a battle report who came out of it with a new rank and armour or
+## a perk to pick. The men who joined the regiment first, together.
 static func from_report(card: Dictionary) -> Array:
 	var out := []
+	var joined := []
 	for r in card.get("rows", []):
-		if r.has("t") and r.has("was") and r.status != "Killed" and Perks.waiting(r.t) > 0:
-			out.append([r.t, String(r.was)])
-	return out
+		if not r.has("t") or not r.has("was") or r.status == "Killed":
+			continue
+		var was := String(r.was)
+		if was == Ranks.UNASSIGNED:
+			if r.t.get("new_armour", false):
+				joined.append([r.t, was])
+			was = "private"
+		if Perks.waiting(r.t) > 0:
+			out.append([r.t, was])
+	return joined + out
 
 
 ## men is from_report's list; done is called when the last one has chosen (or
@@ -74,6 +84,7 @@ func _show(t: Dictionary, was: String) -> void:
 		_pane.remove_child(c)
 		c.queue_free()
 	_cards = []
+	_armour = null
 	_at = Time.get_ticks_msec()
 	Sfx.play("promotion")
 	var tier := 0
@@ -97,6 +108,9 @@ func _show(t: Dictionary, was: String) -> void:
 	var now := Ranks.info(String(t.rank))
 	var old := Ranks.info(was)
 	words.add_child(UITheme.label("Promoted", 16, UITheme.MUTED))
+	if was == Ranks.UNASSIGNED:
+		_joined(t, col, top, words)
+		return
 	words.add_child(UITheme.title("%s %s" % [now.n, t.name], 32))
 	var got := []
 	if int(now.hp) > int(old.hp):
@@ -146,7 +160,11 @@ func _show(t: Dictionary, was: String) -> void:
 		c.taken.connect(_take.bind(t))
 		row.add_child(c)
 		_cards.append(c)
-	# ---- not now
+	_foot(col, "Or later: lockers, his Class tab")
+
+
+## The bottom row: how many are still to come, and "Later".
+func _foot(col: VBoxContainer, help: String) -> void:
 	var foot := HBoxContainer.new()
 	col.add_child(foot)
 	var left := UITheme.label("%d of %d" % [_of - _men.size() + 1, _of] if _of > 1 else "", 15, UITheme.MUTED)
@@ -154,12 +172,41 @@ func _show(t: Dictionary, was: String) -> void:
 	foot.add_child(left)
 	var later := UITheme.button("Later", _later)
 	later.focus_mode = Control.FOCUS_NONE
-	later.set_meta("help", "Or later: lockers, his Class tab")
+	later.set_meta("help", help)
 	foot.add_child(later)
 	show()
 	move_to_front()
 	_pane.modulate.a = 0.0
 	create_tween().tween_property(_pane, "modulate:a", 1.0, 0.25)
+
+
+## From private to private of the 77th: no perk, his own armour.
+func _joined(t: Dictionary, col: VBoxContainer, top: HBoxContainer, words: VBoxContainer) -> void:
+	words.add_child(UITheme.title("Private %s" % t.name, 32))
+	words.add_child(UITheme.label("Regiment: %s" % Regiments.title(Regiments.HOME), 17, UITheme.TEXT))
+	var where := String(Game.record_of(t).first)
+	if where != "":
+		words.add_child(UITheme.label("First battle: %s" % where, 15, UITheme.MUTED))
+	top.get_child(0).queue_free()       # (he stands there himself)
+	_armour = ArmourPick.make(t, _men.slice(1).filter(func(m): return m[1] == Ranks.UNASSIGNED).size())
+	_armour.chosen.connect(_dress)
+	col.add_child(_armour)
+	_foot(col, "Or later: lockers, his Kit tab")
+
+
+func _dress(reg: String, all: bool) -> void:
+	if _busy:
+		return
+	_busy = true
+	Sfx.play("perk_pick")
+	while not _men.is_empty() and _men[0][1] == Ranks.UNASSIGNED:
+		Regiments.dress(_men.pop_front()[0], reg)
+		if not all:
+			break
+	Game.changed.emit()
+	var tw := create_tween()
+	tw.tween_interval(0.35)
+	tw.tween_callback(_next)
 
 
 func _take(id: String, t: Dictionary) -> void:
@@ -199,5 +246,15 @@ func _input(event: InputEvent) -> void:
 	if event.keycode >= KEY_F1 and event.keycode <= KEY_F12:
 		return
 	get_viewport().set_input_as_handled()
-	if not event.echo and event.keycode == KEY_ESCAPE and Time.get_ticks_msec() - _at > GUARD:
+	if event.echo or Time.get_ticks_msec() - _at < GUARD:
+		return
+	if event.keycode == KEY_ESCAPE:
 		_later()
+	elif _armour != null and not _busy:
+		match event.keycode:
+			KEY_UP, KEY_W, KEY_LEFT, KEY_A:
+				_armour.step(-1)
+			KEY_DOWN, KEY_S, KEY_RIGHT, KEY_D:
+				_armour.step(1)
+			KEY_ENTER, KEY_KP_ENTER:
+				_armour.take()

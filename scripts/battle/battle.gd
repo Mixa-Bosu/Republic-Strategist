@@ -3380,7 +3380,7 @@ func _note_report(winner: String) -> void:
 			if _got_out(u):
 				report.freed.append(String(u.t.name))
 			continue
-		report.men.append({"t": u.t, "army": int(u.army), "kills": int(u.get("kills", 0)), "rank": String(u.t.rank), "down": u.hp <= 0 and not _lifted(u),
+		report.men.append({"t": u.t, "army": int(u.army), "kills": int(u.get("kills", 0)), "rank": RankRules.step(u.t), "down": u.hp <= 0 and not _lifted(u),
 			"dead": test and u.has("down") and String(u.down.out) == "dead", "ko": u.t.get("ally", false)})   # (a guest: his own regiment sees to him)
 
 

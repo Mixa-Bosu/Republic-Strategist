@@ -101,6 +101,11 @@ static func stage_officer(vp: SubViewport) -> void:
 	cam.look_at_from_position(Vector3(0.12, 1.78, 1.35), Vector3(0, 1.74, 0), Vector3.UP)
 
 
+## The same lights for whoever puts his own man and camera in (ArmourPick).
+static func light(vp: SubViewport) -> void:
+	_studio(vp)
+
+
 ## The lights a portrait is taken in.
 static func _studio(vp: SubViewport) -> void:
 	vp.own_world_3d = true

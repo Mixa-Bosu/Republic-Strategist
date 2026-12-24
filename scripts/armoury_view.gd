@@ -518,8 +518,13 @@ func _name_row(e: Dictionary) -> Button:
 	elif Perks.waiting(t) > 0:
 		sub = "Perk ready"
 		tone = UITheme.GOLD
+	elif t.get("new_armour", false):
+		sub = "New armour"
+		tone = UITheme.GOLD
 	elif Training.learning(t) != "":
 		sub = "Training as %s" % TrooperPanel._plain(Training.learning(t))
+	elif RankRules.unassigned(t):
+		sub += ", unassigned"
 	var sl := UITheme.label(sub, 14, tone)
 	sl.clip_text = true
 	sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -632,7 +637,7 @@ func _regiment_button(key: String) -> Button:
 		Sfx.play("text_blip")
 		_rebuild())
 	b.add_theme_font_size_override("font_size", 13)
-	b.set_meta("help", "Company armour. Auto: from tracker unit names, else plain. Unlocked at start: plain, 77th Expeditionary Fleet. Others: relations Trusted, or their story. Armour set by hand stays. Story clones: always 77th Expeditionary Fleet.")
+	b.set_meta("help", "Company armour. Auto: from tracker unit names, else plain. Unlocked at start: plain, 77th Expeditionary Fleet. Others: relations Trusted, or their story. Armour set by hand stays. Story clones: always 77th Expeditionary Fleet. Unassigned men: plain until their first battle.")
 	return b
 
 
@@ -683,7 +688,7 @@ func _about(e: Dictionary) -> String:
 		return "[b]%s[/b]. %s. Fell at %s. ...Good soldier." % [t.name, r.n, t.fell.p]
 	if String(t.get("cast", "")) != "":
 		return "[b]%s[/b]. One of ours from Mixoo-1. Want his story, talk to him in the command room." % t.name
-	var bits := ["[b]%s[/b], %s." % [t.name, r.n]]
+	var bits := ["[b]%s[/b], %s." % [t.name, r.n if not RankRules.unassigned(t) else "private, no regiment yet. One battle and he's in the 77th"]]
 	if String(t.get("role", "")) != "":
 		bits.append("%s." % Classes.trade(t))
 	var where := String(e.army.get("name", ""))
@@ -691,7 +696,7 @@ func _about(e: Dictionary) -> String:
 		where += " at %s" % Game.planets[e.army.planet].name
 	bits.append("Detachment: %s. Ship: %s." % [e.squad, where])
 	var xp := Game.xp_progress(t)
-	if xp != "":
+	if xp != "" and not RankRules.unassigned(t):
 		bits.append(xp + ".")
 	if t.get("wounded", false):
 		bits.append("[color=#ff7070]Wounded. Needs an Infirmary or med bay.[/color]")

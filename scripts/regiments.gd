@@ -22,6 +22,7 @@ extends RefCounted
 
 const START := ["", "unassigned", "77"]
 const STAND_IN := "77"
+const HOME := "77"          ## the regiment your own men join (RankRules.join_up)
 const STORY := {"496": "496th", "38": "38th", "91": "91st", "100": "100th", "50": "50th"}   # regiment -> the Game.flags key its story sets
 
 
@@ -33,6 +34,12 @@ static func title(reg: String) -> String:
 ## The same the way a man says it out loud: "the 38th". For spoken lines only.
 static func said(reg: String) -> String:
 	return String(Bodygroups.REGS[reg].said)
+
+
+## The regiment he's in, whatever armour he wears: "Unassigned" until his
+## first battle, his old one's name if he came over from it.
+static func his(t: Dictionary) -> String:
+	return "Unassigned" if RankRules.unassigned(t) else title(String(t.get("from", HOME)))
 
 
 static func unlocked(reg: String) -> bool:
@@ -61,6 +68,45 @@ static func kit(id: String) -> String:
 		return id
 	var same := "%s_%s" % [STAND_IN, Bodygroups.base_kit(id)]
 	return same if Bodygroups.kits().has(same) else STAND_IN + "_trooper"
+
+
+# ================================================================ a man's first armour
+
+## What he can choose from when he joins the regiment: the 77th's, plain, and
+## every other regiment's you have unlocked, as long as it comes in his class.
+static func choices(t: Dictionary) -> Array:
+	var out := [HOME, "unassigned"]
+	for reg in Bodygroups.REGIMENTS:
+		if reg != "" and not reg in out and unlocked(reg):
+			out.append(reg)
+	return out.filter(func(reg): return reg == "unassigned" or Bodygroups.reg_of(Bodygroups.kit_of(dressed(t, reg))) == reg)
+
+
+## The same man in this regiment's armour, to look at.
+static func dressed(t: Dictionary, reg: String) -> Dictionary:
+	var then := t.duplicate()
+	_put_on(then, reg)
+	return then
+
+
+## He wears this regiment's armour, his class's of it from now on. Attachments
+## stay what they were.
+static func dress(t: Dictionary, reg: String) -> void:
+	GearShop.issue(t)
+	_put_on(t, reg)
+	t.erase("new_armour")
+	Game.queue_save()
+
+
+static func _put_on(t: Dictionary, reg: String) -> void:
+	var body: Dictionary = t.get("body", {}).duplicate()
+	body.erase("armour")
+	body.erase("marks")
+	t.body = body
+	t.reg = reg
+	if Bodygroups.regiment_of(t) != reg:      # (his company is set to another one: this is for him alone)
+		var base := String(Bodygroups.CLASS_KIT.get(Classes.look(t), "trooper"))
+		body.armour = base if reg == "unassigned" else "%s_%s" % [reg, base]
 
 
 ## Is there armour you haven't unlocked yet? (A secret isn't let on about.)

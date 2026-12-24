@@ -61,6 +61,9 @@ static func list(room_of: Callable) -> Array:
 		var n := _perks()
 		if n != "":
 			out.append(_one("perks", "lockers", n, "", false))
+		n = _suits()
+		if n != "":
+			out.append(_one("armour", "lockers", n, "", false))
 	return out
 
 
@@ -122,6 +125,14 @@ static func _desk_free() -> bool:
 		if Game.lab.research_problem(id) == "":
 			return true
 	return false
+
+
+## Men who have joined the regiment and haven't got their own armour yet.
+static func _suits() -> String:
+	var new_men := RankRules.men().filter(func(t): return t.get("new_armour", false))
+	if new_men.is_empty():
+		return ""
+	return "New armour: %s" % new_men[0].name if new_men.size() == 1 else "New armour: %d clones" % new_men.size()
 
 
 ## "Finch has a perk to pick", or "3 clones have perks to pick".

@@ -12,6 +12,7 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 const PANE_W := 372.0
 const CALL_W := 208.0
 const WIDE_W := 556.0           ## ... on the Class tab
+const LOCKED_UNTIL := "after his first battle"      ## an unassigned man's (RankRules.unassigned)
 const TABS := [["record", "Record"], ["perks", "Class"], ["kit", "Kit"], ["notes", "Notes"]]
 
 var _e := {}
@@ -279,6 +280,8 @@ func _fill_calls() -> void:
 	if _guns().size() > 1:
 		_calls.add_child(_call("battle/shoot", "Blaster", "gun", _guns(), "hand"))
 	_calls.add_child(_call("person", "Armour", "armour", _kits(), "hip"))
+	if RankRules.unassigned(_t):
+		return      # (no paint either till he's in the regiment)
 	if not kit.begins_with("hc_"):
 		_calls.add_child(_call("paint", "Paint", "marks", Bodygroups.marks_list(kit, _t), "thigh"))
 
@@ -307,6 +310,8 @@ func _guns() -> Array:
 func _kits() -> Array:
 	var all := Bodygroups.kits()
 	var auto := Bodygroups.auto_kit(_t)
+	if RankRules.unassigned(_t):
+		return [["", String(all[auto].label), Bodygroups.outfit(auto)]]      # (nothing else until he joins)
 	var out := [["", "Auto: " + String(all[auto].label), Bodygroups.outfit(auto)]]
 	for k in all:
 		if all[k].get("pick", true) and Regiments.unlocked(Bodygroups.reg_of(k)) and Handbooks.kit_ok(k, _t):
@@ -358,11 +363,13 @@ func _call(icon: String, title: String, key: String, list: Array, spot: String) 
 	p.custom_minimum_size.x = CALL_W
 	p.add_theme_stylebox_override("panel", UITheme.btn_box(8))
 	p.set_meta("spot", spot)
-	p.set_meta("help", "%s (arrows: change)" % title)
+	var fixed := key == "armour" and list.size() == 1
+	p.set_meta("help", "%s (arrows: change)" % title if not fixed else "Other armour: %s" % LOCKED_UNTIL)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	p.add_child(row)
-	row.add_child(_arrow("left", _step.bind(key, list, -1)))
+	if not fixed:
+		row.add_child(_arrow("left", _step.bind(key, list, -1)))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", -2)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -387,7 +394,12 @@ func _call(icon: String, title: String, key: String, list: Array, spot: String) 
 		var u := UITheme.label(under, 13, UITheme.TEXT, true)
 		u.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(u)
-	row.add_child(_arrow("right", _step.bind(key, list, 1)))
+	if fixed:
+		var lock := UITheme.line_icon("lock", 18, UITheme.MUTED)
+		lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(lock)
+	else:
+		row.add_child(_arrow("right", _step.bind(key, list, 1)))
 	return p
 
 
@@ -455,8 +467,7 @@ func _fill_head() -> void:
 		nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_fill_tab_row()
 		return
-	var r := Ranks.info(t.rank)
-	_head.add_child(UITheme.label("%s, %s" % [String(r.n), _plain(Classes.of(t))], 16, UITheme.MUTED))
+	_head.add_child(UITheme.label("%s, %s" % [Ranks.named(RankRules.step(t)), _plain(Classes.of(t))], 16, UITheme.MUTED))
 	if t.has("fell"):
 		_head.add_child(UITheme.label("Killed in action: %s" % t.fell.p, 16, UITheme.ACCENT))
 	else:
@@ -485,6 +496,14 @@ func _fill_head() -> void:
 		go.custom_minimum_size.y = 44
 		go.set_meta("help", "Perk ready to pick")
 		_head.add_child(go)
+	elif t.get("new_armour", false) and _tab == "record" and not t.has("fell"):
+		var suit := UITheme.call_to(UITheme.icon_button("person", "Choose his armour", func():
+			_tab = "kit"
+			_fill_head()
+			_fill_tab()))
+		suit.custom_minimum_size.y = 44
+		suit.set_meta("help", "Joined: %s. All unlocked armour is open to him" % Regiments.title(Regiments.HOME))
+		_head.add_child(suit)
 
 
 ## The tabs. Returns how many perks he has to pick.
@@ -547,10 +566,13 @@ func _fill_record() -> void:
 		var row := HBoxContainer.new()
 		row.set_meta("help", "XP: 1 per battle, 1 per win, 1 per droid")
 		_info.add_child(row)
-		var l := UITheme.label("Next: %s" % String(Ranks.info(nx[0]).n), 15)
+		var first := RankRules.unassigned(t)
+		var l := UITheme.label("Next: %s" % (Regiments.title(Regiments.HOME) if first else String(Ranks.info(nx[0]).n)), 15)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
-		row.add_child(UITheme.label("%d of %d XP" % [nx[1], nx[2]], 15, UITheme.MUTED))
+		row.add_child(UITheme.label("%d of %d XP" % [nx[1], nx[2]] if not first else "1 battle", 15, UITheme.MUTED))
+		if first:
+			row.set_meta("help", "Come home from 1 battle: private of the regiment. Unlocks: armour, paint")
 		var b := UITheme.bar("blue", 8)
 		b.value = 100.0 * float(nx[1]) / maxf(1.0, float(nx[2]))
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -562,6 +584,14 @@ func _fill_record() -> void:
 	var how := Officers.style(t)
 	if how != "" and not t.has("fell") and not t.get("hero", false):
 		_info.add_child(UITheme.label("%s officer. %s." % [Officers.info(how).name, Officers.ship_words(t)], 15, UITheme.TEXT, true))
+	if RankRules.limited(t):
+		var in_it := HBoxContainer.new()
+		in_it.add_child(UITheme.label("Regiment", 15, UITheme.MUTED))
+		var nm := UITheme.label(Regiments.his(t), 15, UITheme.TEXT)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		in_it.add_child(nm)
+		_info.add_child(in_it)
 	var where := []
 	if String(t.get("num", "")) != "":
 		where.append(String(t.num))
@@ -641,10 +671,17 @@ func _fill_kit() -> void:
 	var kit := Bodygroups.kit_of(t)
 	var parts := Bodygroups.parts(kit)
 	var cur := _look()
+	var new_man := RankRules.unassigned(t)
+	if t.get("new_armour", false):      # (you've seen what there is now)
+		t.erase("new_armour")
+		Game.queue_save()
+		changed.emit()
 	_cycler("Armour", "armour", _kits())
-	if Regiments.any_locked():
+	if new_man:
+		_lock_note("Other armour, paint: %s" % LOCKED_UNTIL)
+	elif Regiments.any_locked():
 		_lock_note("Unlock more: learn classes, help regiments")
-	if not kit.begins_with("hc_"):
+	if not kit.begins_with("hc_") and not new_man:
 		_cycler("Paint", "marks", Bodygroups.marks_list(kit, t))
 	# Hunker never takes his helmet off (the burn), so no helmet row for him.
 	var locked := Bodygroups.helmet_locked(t)
@@ -757,7 +794,9 @@ func _cost_of(key: String, value) -> int:
 
 func _cycler(text: String, key: String, list: Array) -> void:
 	var row := _row(text)
-	row.add_child(UITheme.icon_button("left", "", _step.bind(key, list, -1), 14))
+	var fixed := key == "armour" and list.size() == 1
+	if not fixed:
+		row.add_child(UITheme.icon_button("left", "", _step.bind(key, list, -1), 14))
 	var v := UITheme.title(_name_in(key, list), 16)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -774,7 +813,8 @@ func _cycler(text: String, key: String, list: Array) -> void:
 		u.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(u)
 	row.add_child(col)
-	row.add_child(UITheme.icon_button("right", "", _step.bind(key, list, 1), 14))
+	if not fixed:
+		row.add_child(UITheme.icon_button("right", "", _step.bind(key, list, 1), 14))
 
 
 ## his = something he really has on changed, so the roster shows it too.

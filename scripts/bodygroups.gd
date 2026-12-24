@@ -273,6 +273,8 @@ const REGIMENT_TAGS := {"327": "77", "212": "77", "5th Fleet": "77", "77th": "77
 static func regiment_of(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
 		return "77"
+	if RankRules.unassigned(t):
+		return "unassigned"      # (plain, whatever his company is set to)
 	return Regiments.worn(_own_regiment(t))
 
 
@@ -307,7 +309,7 @@ static func company_setting(t: Dictionary) -> String:
 ## a class kit you haven't unlocked the trooper's (Handbooks).
 static func kit_of(t: Dictionary) -> String:
 	var picked := String(t.get("body", {}).get("armour", ""))
-	if not kits().has(picked):
+	if not kits().has(picked) or RankRules.unassigned(t):
 		return auto_kit(t)
 	if String(t.get("cast", "")) != "" and not Regiments.unlocked(reg_of(picked)):
 		return auto_kit(t)   # (a story clone goes back to his own)

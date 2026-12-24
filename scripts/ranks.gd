@@ -23,6 +23,17 @@ const LIST := [
 ]
 
 
+## The step under a private of a regiment: a private too, without one yet
+## (RankRules.unassigned). It isn't a rank of its own: everything else here
+## takes it for a private's.
+const UNASSIGNED := "unassigned"
+
+
+## A rank as a word on a screen: "Private", "Unassigned private".
+static func named(key: String) -> String:
+	return "Unassigned private" if key == UNASSIGNED else String(info(key).n)
+
+
 ## Ranks of High Command, who have no place in the list.
 const OTHERS := {"General": "Gen.", "Admiral": "Adm.", "Commodore": "Cmdre."}
 

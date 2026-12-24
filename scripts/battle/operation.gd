@@ -947,7 +947,7 @@ static func dice() -> void:
 	var went := "lost" if not ok else ("clean" if sure and ours.size() * 3 >= before * 2 else "messy")
 	if j.id == "lift" and ok:
 		went = "messy" if lost_one else "clean"      # (it's about the prisoners: Mission.clean)
-	var men: Array = going.map(func(t): return {"t": t, "kills": int(kills.get(t.uid, 0)), "rank": String(t.rank), "down": not up.has(t), "army": j.army})
+	var men: Array = going.map(func(t): return {"t": t, "kills": int(kills.get(t.uid, 0)), "rank": RankRules.step(t), "down": not up.has(t), "army": j.army})
 	var pay: Dictionary = set_up.own.get("pay", Mission.KINDS[set_up.kind].pay)
 	if not live.test:
 		for t in going:
