@@ -1980,22 +1980,23 @@ func shot_line(u: Dictionary, target: Dictionary) -> Dictionary:
 		return {"from": a[0], "to": target.at, "up": 0.0, "clear": true}
 	var b: Array = tf.hit_spots(u) if tf != null else [_units[target.t.uid].node.position]
 	var high: float = 1.24 * (tf.tall() if tf != null else 0.95 / 1.24)
-	var held: float = f.gun_up() if f != null else GUN_UP
+	var held: Array = f.guns_up() if f != null else [GUN_UP]
 	var out := {"from": a[0], "to": b[0], "up": high, "clear": false}
 	if solid == null:
 		return out
 	if _units[target.t.uid].rig is MissionView.ProjectorRig:
 		return out.merged({"clear": true}, true)      # (it is a solid thing itself)
 	var still: Vector3 = _units[target.t.uid].node.position
-	for sum in a.size() + b.size() - 1:
-		for j in mini(sum + 1, b.size()):
-			var i: int = sum - j
-			if i >= a.size():
-				continue
-			# Out from behind it he stands up; down behind it, his head shows.
-			for up in ([1.24] if still.distance_to(b[j]) > 0.12 else ([high] if high > 1.0 else [high, 1.02])):
-				if solid.between(a[i] + Vector3(0, held, 0), b[j] + Vector3(0, up, 0)).is_empty():
-					return {"from": a[i], "to": b[j], "up": up, "clear": true}
+	for gun: float in held:
+		for sum in a.size() + b.size() - 1:
+			for j in mini(sum + 1, b.size()):
+				var i: int = sum - j
+				if i >= a.size():
+					continue
+				# Out from behind it he stands up; down behind it, his head shows.
+				for up in ([1.24] if still.distance_to(b[j]) > 0.12 else ([high] if high > 1.0 else [high, 1.02])):
+					if solid.between(a[i] + Vector3(0, gun, 0), b[j] + Vector3(0, up, 0)).is_empty():
+						return {"from": a[i], "to": b[j], "up": up, "clear": true}
 	return out
 
 

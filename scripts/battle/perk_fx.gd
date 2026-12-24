@@ -17,6 +17,7 @@ const STAB_STAY := 1.2
 const KNIFE := 0.34                # how far the blade comes out of the gauntlet
 const SHELLS := 6                  # in a fire mission
 const ROCKET_PACE := 26.0
+const TAKES_AIM := 0.45          # seconds he holds still over a launcher's sight
 
 var b                              # battle.gd
 var _smoke := []                   # clouds on the field; each keeps its smoke in .node
@@ -171,7 +172,9 @@ func rocket(u: Dictionary, cell: Vector2i, hits: Array, straight := false) -> fl
 	# The launcher off his back and onto his shoulder, if he has one there (v0.150).
 	var tube: bool = f != null and f.clone and (f.rig as TrooperRig).has_tube()
 	if tube:
-		lead = f.tube(to, mark)
+		# (He takes aim before he fires. Casper: "needs a split second of
+		# aiming before he fires".)
+		lead = f.tube(to, mark) + TAKES_AIM
 	elif f != null and not mark.is_empty():
 		lead = f.aim_time(mark)
 		f.aim(mark)

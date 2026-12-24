@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.156 (Dec 24): Clones plant their boots, and the big blasters sit right
+Casper's notes on the clips of the new blasters: "the walk he slides", "for a second it clips into his shoulder", "make him step out of cover whenever its used", "actually attach it to his body, the RPS needs to be brought around his body", "needs a split second of "aiming" before he fires", "that seems really snappy on not smooth at all".
+
+- **Nobody slides any more.** A boot that's down stays where it is until its next step, on a walk, a run, a turn or stepping out of cover. Every clone in a battle, whatever he carries. Before, a boot slid 1.75 m a second on a walk; now it's 0.06.
+- **DC-15A:** its stock stays clear of his arm and shoulder, crouched and on the run. Its barrel goes over the edge of a crate or a rock on his way down behind it and up from it, not through it.
+- **Z-6:** he steps out beside his cover to fire it, low at his hip, and goes back behind it. It pushes him back and climbs while it fires.
+- **RPS-6, taking it out:** his carbine goes across his back on a strap over his chest, lies against him and sways with him. The launcher comes round his right side, across his front, and up onto his shoulder.
+- **RPS-6, firing:** he holds still over the sight for about half a second first. The rocket throws the muzzle up and rocks his shoulders back. On the run it points at the ground.
+- **Turning after a shot** takes longer and slows down at the end, for every clone.
+- **Off the wall:** the launcher goes from the rack straight round onto his back; it used to pop up to his face first. Then he takes his carbine off the wall; it used to come off his back. The Z-6's barrels stay out of the wall as he turns.
+- Checked: slip measured for each boot, frame by frame, for all four guns; a whole battle; the boarding, gunship and landing scenes; 81 gun checks, 254 perk checks.
+
+- For other code: `Boots` (`scripts/battle/boots.gd`) plants them, after the clip and before the gun. `Fighter.tube()` returns how long the launcher takes, `TrooperRig.stowing()` how long until it's away again. `TrooperRig.sling_tube()` puts a launcher on his back from in front of him, for a scene.
+
 ## v0.155 (Dec 24): The ship's deck on the boarding card
 Casper, on the idea of a small deck plan there: "yeah draft that up and show me". The first draft was drawn as boxes on a dark plate ("looks very blocky and AI like", "it looks like a png slapped in there"). The second is this one, and he picked "Put it in the game".
 

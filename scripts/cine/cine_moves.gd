@@ -119,7 +119,7 @@ class Rack extends RefCounted:
 		rig = of
 		slot = at
 		if rig.outfit.contains("back=rocket"):
-			grabs.append([LAUNCHER, float(CineMoves.note(LAUNCHER, "leaves"))])
+			grabs.append([LAUNCHER, SLUNG])
 		var clip := String(GRABS.get(rig.gun, "shuttle/rack_grab"))
 		grabs.append([clip, float(CineMoves.note(clip, "leaves", LEAVES))])
 
@@ -189,6 +189,7 @@ class Rack extends RefCounted:
 
 
 const LAUNCHER := "guns/grab_rps6"
+const SLUNG := 1.6             ## seconds until it is on his back and his hand is free for the next
 
 
 ## Where a gun is whose grip is at `x` (his own space, for a man of 1.8 m).
@@ -259,8 +260,8 @@ static func take(rig: TrooperRig, clip: String, t: float, hung: Array) -> bool:
 		hold.twirl(1)
 	if launcher:
 		if t >= float(note(clip, "sling")):
-			rig.tube_quick = 1.45
-			rig.shoulder_tube(false)
+			rig.tube_quick = 1.35
+			rig.sling_tube()
 		rig.carry = "port"
 	elif note(clip, "away") != null:
 		rig.carry = "away" if t >= float(note(clip, "away")) else ""

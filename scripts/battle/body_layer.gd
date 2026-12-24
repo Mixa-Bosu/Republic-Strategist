@@ -20,6 +20,7 @@ var rig: Node3D                  ## the TrooperRig or DroidRig it belongs to
 ## What he aims at (world space); null = nothing.
 var aim_at = null
 var aim_rate := 6.0              ## how fast the weapon comes up (1 / seconds, roughly)
+var lowers := 9.0                ## ... and at most how fast it goes down again
 ## What he keeps an eye on when he isn't aiming (world space); null = nothing.
 var look_at = null
 
@@ -283,6 +284,34 @@ func _ease_step(sk: Skeleton3D) -> void:
 	_seen += 1
 
 
+## Clips whose feet only stand, walk or run: over those his boots stay where
+## they are on the ground (Boots). Anything else (a roll, a kick, a man getting
+## up) has footwork of its own.
+const FOOTWORK := ["act/run", "act/walk", "gest/idle_neutral", "hurt/idle", "hurt/walk", "hurt/run", "fight/wall", "fight/wall_l", "fight/pwall", "fight/pwall_l", "fight/low", "fight/low_l"]
+var boots: Boots
+var stand_at = null              ## where he is about to stand (the rig's transform in the world), while a few steps take him there
+
+func _boots_step(sk: Skeleton3D) -> void:
+	var r := rig as TrooperRig
+	if r.anim_set != "loco" or r._player == null:
+		return
+	if boots == null:
+		boots = Boots.new(r)
+	var c := String(r._player.current_animation)
+	var goes := "walk" in c or "run" in c or "sprint" in c or "strafe" in c
+	var mine := limp == null and not r._dying and (not "/" in c or c.begins_with("pistol/") or c in FOOTWORK)
+	var hold := r.in_hands()
+	if hold != null:
+		var st: Array = hold.stand(TrooperRig.ease(aim_w))
+		boots.brace = st[0]
+		var back := rig.global_transform.basis * -_aim_dir
+		boots.shove = Vector3(back.x, 0.0, back.z).normalized() * float(st[1])
+	else:
+		boots.brace = 0.0
+		boots.shove = Vector3.ZERO
+	boots.step(sk, dt, c, goes, mine, stand_at)
+
+
 func _process_modification_with_delta(delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null or rig == null or not is_instance_valid(rig):
@@ -290,6 +319,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	dt = minf(delta, 0.05)
 	if rig is TrooperRig:
 		_ease_step(sk)
+		_boots_step(sk)
 	# The springs: stiff enough to be over in about a third of a second.
 	_kick_v += (-260.0 * _kick - 22.0 * _kick_v) * dt
 	_kick += _kick_v * dt
@@ -303,7 +333,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			var a := sk.find_bone(VB + s + "_UpperArm")
 			_pits.append(sk.global_transform * sk.get_bone_global_pose(a).origin + back * Vector3(0.05 if s == "L" else -0.05, -0.1, -0.07))
 		return
-	aim_w = move_toward(aim_w, 1.0 if aim_at != null else 0.0, dt * aim_rate * (1.0 if aim_at != null else 0.7))
+	aim_w = move_toward(aim_w, 1.0 if aim_at != null else 0.0, dt * (aim_rate if aim_at != null else minf(aim_rate * 0.7, lowers)))
 	_look_w = move_toward(_look_w, 1.0 if look_at != null and aim_at == null else 0.0, dt * 2.6)
 	var to_rig := (rig.global_transform.affine_inverse() * sk.global_transform)
 	var to_sk := to_rig.basis.orthonormalized().inverse()
@@ -311,6 +341,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	if rig is TrooperRig and (rig as TrooperRig).in_hands() != null:
 		w = aim_w * aim_w * aim_w * (aim_w * (aim_w * 6.0 - 15.0) + 10.0)      # (softer still at both ends: a heavy gun starts slowly)
 		(rig as TrooperRig).in_hands().back(sk, dt)
+	if rig is TrooperRig and (rig as TrooperRig).tube_done() != null:
+		(rig as TrooperRig).tube_done().back(sk, dt)
 
 	if w > 0.001 and rig.has_method("barrel"):
 		var hold: Array = rig.barrel(to_rig)          # [where the grip is, which way the clip points it]
