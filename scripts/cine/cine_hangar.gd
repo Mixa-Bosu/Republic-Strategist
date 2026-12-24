@@ -397,6 +397,8 @@ static func _actor(t: Dictionary, ship: Node3D) -> Dictionary:
 	var rig := TrooperRig.create(CineLaat.CLONE, Color.WHITE, TrooperRig.look_for(t))
 	rig.anim_set = "loco"
 	rig.head_free = 0.0
+	if rig.gun in ["twin", "dc17"]:      # (in their holsters from the first picture on)
+		CineMoves.carry(rig, "run")
 	for mi in rig.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).extra_cull_margin = 1.5
 	ship.add_child(rig)
@@ -823,7 +825,7 @@ static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary, 
 			var where := _along(leg, float(gone[0]))
 			var head := float(where[1])
 			if leg.has("head"):
-				head = lerp_angle(float(leg.head), head, TrooperRig.ease(t - float(leg.t0), 0.0, HEAD_T))
+				head = lerp_angle(float(leg.head), head, TrooperRig.ease(t - float(leg.t0), 0.0, float(leg.get("head_t", HEAD_T))))
 			# (At a run both his boots are off the deck between strides: he is
 			# not pulled down onto it then, only kept from going under it.)
 			# At a walk a boot comes down on its heel, its toe still in the

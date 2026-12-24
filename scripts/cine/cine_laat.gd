@@ -561,6 +561,8 @@ static func gunship(party: Array, lively := false) -> Node3D:
 			rig.position.y = FLOOR - SEAT
 			rig.anim_set = "hub"
 			rig.anim = "sitting_idle"
+			if rig.gun in ["twin", "dc17"]:      # (in their holsters from the first picture on)
+				rig.carry = "away"
 			var seat := DoorSeat.new()
 			seat.ship = ship
 			seat.rig = rig

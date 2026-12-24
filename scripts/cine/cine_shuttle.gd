@@ -57,19 +57,21 @@ const RACK_STEP := 0.72        ## a step of his out of the run
 const RACK_SHORT := 0.25
 const RACK_COMES := 0.36
 const RACK_IN := [3.0, 0.9]    ## his pace as he begins to brake, and as the grab takes him over (m/s)
-## ... and comes away from it with a quarter turn to his right, towards her
-## nose, stepping back off the wall (a recording of a man turning where he
-## stands; the about-turn he had walks half a metre on as it turns, and the
-## wall was there: "when they turn around some of them clip through the
-## wall"). The moments of the recording it is played from and to, how fast,
-## where it leaves him from where he stood (to his right, back from the
-## board; metres) and how far round (degrees), and the pace he is off at.
-const RACK_TURN := "board/turn_right"
-const RACK_TURN_CUT := [0.12, 1.26]
-const RACK_TURN_RATE := 1.6    ## (a man in a hurry)
-const RACK_AWAY := Vector2(0.14, 0.2)
-const RACK_ROUND := 104.0
-const RACK_OFF := 1.5
+## ... and is off with it in one go (Casper, Dec 24: they "go to attention for
+## a second after grabbing their weapon before they run ... make this more
+## smooth by just having them begin running"): his left boot, in at the board,
+## is the one he pushes off from, his right goes out and round to where he is
+## bound, and the turn is in those first strides. How far round he sets off
+## (degrees to his right), how long he takes to come round to that, the pace
+## he is off at, and his first strides: the moment of the run they begin at
+## (his left boot down, his right coming through) and how much of it goes to
+## a metre at first and at the end of them (seconds). The man nearest her nose
+## comes round RACK_NOSE further: the ramp is behind him, not off to his side.
+const RACK_ROUND := 138.0
+const RACK_NOSE := 18.0
+const RACK_PIVOT := 0.50
+const RACK_OFF := 1.0
+const RACK_STRIDE := [0.23, 1.0 / 1.35, 1.0 / 2.7]
 ## Up the ramp: the first man's boots are on it this long after the cut, the
 ## next every so often (no two gaps alike).
 const FOOT_FIRST := 1.2
@@ -608,20 +610,16 @@ static func _trooper(sc: Scene, m: Dictionary, cut: Dictionary, t_foot: float) -
 			legs.append(grab)
 			m.takes_t0[g[0]] = at
 		m["grab_t0"] = grab_t0
-		# ... and a quarter turn to his right, off the wall, towards her nose
-		var round := CineHangar._clip_leg(RACK_TURN, float(grab.t1), RACK_TURN_RATE, float(RACK_TURN_CUT[0]), float(RACK_TURN_CUT[1]), S, 0.3)
-		round["ends"] = _ends_at(RACK_TURN, float(RACK_TURN_CUT[1]), Transform3D(Basis(Vector3.UP, -deg_to_rad(RACK_ROUND)), Vector3(-RACK_AWAY.x, 0.0, -RACK_AWAY.y)))
-		round["warp"] = [0.25, float(RACK_TURN_CUT[1]) - 0.08]
-		legs.append(round)
-		m["t_rack_done"] = float(round.t1)
-		var ends := CineHangar._clip_at(round, float(RACK_TURN_CUT[1]))
-		start = Vector2(ends.origin.x, ends.origin.z)
+		# ... and straight off with it, round to his right and away from the wall
+		var board := CineHangar._clip_at(grab, float(grab.c1))
+		m["t_rack_done"] = float(grab.t1)
+		start = Vector2(board.origin.x, board.origin.z)
 		# ---- off at a run, the way he faces, and round to the bend. His first
 		# strides are short ones (the plain run's, whatever he carries his
 		# carbine like after), getting longer. He goes as soon as he has his
 		# carbine: a man who would tread on the one before him runs a little
 		# slower, he does not stand at the board waiting.
-		var heads := ends.basis.get_euler().y
+		var heads := board.basis.get_euler().y - deg_to_rad(RACK_ROUND + RACK_NOSE * clampf((-12.2 - start.y) / 1.4, 0.0, 1.0))
 		var reach := start.distance_to(bend)
 		var whole := {"pts": [start, start + Vector2(sin(heads), cos(heads)) * minf(1.3, reach * 0.3), bend - Vector2(reach * 0.32, 0.0), bend]}
 		CineHangar._measure(whole)
@@ -635,8 +633,11 @@ static func _trooper(sc: Scene, m: Dictionary, cut: Dictionary, t_foot: float) -
 		var on0 := RAMP_ON + Vector2(lane0, 0.0)
 		var eases := 1.0
 		for go in 5:
-			off = _run_leg("act/run", 1.0 / 2.7, parts[0], RACK_OFF, pace * eases * 0.8, 0.1 + 0.13 * float(k))
-			off["head"] = heads
+			off = _run_leg("act/run", float(RACK_STRIDE[1]), parts[0], RACK_OFF, pace * eases * 0.8, 0.0)
+			off["per1"] = float(RACK_STRIDE[2])
+			off["c1"] = float(RACK_STRIDE[0]) + float(off.len) * 0.5 * (float(off.per) + float(off.per1))
+			off["head"] = board.basis.get_euler().y
+			off["head_t"] = RACK_PIVOT
 			along = _run_leg(clip, per, parts[1], pace * eases * 0.8, turn * eases, _stride_on("act/run", float(off.c1), clip), 0.5)
 			along["peak"] = pace * eases
 			along["rise"] = 0.35
@@ -1578,7 +1579,8 @@ static func embark(opts := {}) -> CineShot:
 			_mix(lights, "rack")
 			var u := (t - float(cut.rack)) / RACK_CLOSE
 			s.cam.fov = 45.0
-			s.look(Vector3(-8.6, 1.7, -14.6).lerp(Vector3(-8.75, 1.68, -14.45), u), Vector3(-10.7, 1.35, -12.2))
+			# (the first of them has his and is off past us before we cut)
+			s.look(Vector3(-8.65, 1.72, -15.0).lerp(Vector3(-8.8, 1.7, -14.85), u), Vector3(-10.6, 1.33, -12.3))
 		elif t < float(cut.ramp):
 			# Close, along the board from its other end: the last carbine
 			# comes off its pegs.
@@ -2248,16 +2250,38 @@ static func _leads_with(rig: TrooperRig, m: Dictionary, clip: String, a: float) 
 				rig.hold.twirl(2)
 		elif a > 0.1 and a < CineSteps.length(clip) - 0.45:
 			rig.carry = "check" if rig.gun == "dc15a" else "reload"
+	elif rig.gun == "twin" and (clip == KNEE or clip == "loco/idle_crouching"):
+		# (An ARC's left hand is empty before he calls with it: that pistol
+		# goes home as he comes down on his knee, and it stays there until he
+		# has made his call too.)
+		rig.one_hand_w = 1.0 if clip != KNEE or a > CineSteps.length(KNEE) - 1.25 else 0.0
+		rig.hold.haste = 0.65 if clip == KNEE else 1.0      # (nobody waits for that hand yet)
+		_on_his_knee(rig, 1.0 if clip != KNEE else E(a, CineSteps.length(KNEE) - 0.45, CineSteps.length(KNEE) - 0.1))
 	elif clip == SIGNAL:
 		var off: Array = CineMoves.note(SIGNAL, "off")
 		rig.carry = "low"
-		rig.one_hand_w = 1.0 if a > float(off[0]) - 0.22 and a < float(off[1]) - 0.05 else 0.0
+		rig.one_hand_w = 1.0 if rig.gun == "twin" or (a > float(off[0]) - 0.22 and a < float(off[1]) - 0.05) else 0.0
+		if rig.gun == "twin":
+			_on_his_knee(rig, 1.0 - E(a, float(off[0]) - 0.05, float(off[0]) + 0.4) + E(a, float(off[1]) - 0.5, float(off[1]) - 0.1))
 	elif clip == RISE:
 		if a < float(CineMoves.note(RISE, "arms")):
 			rig.carry = "low"
+			rig.one_hand_w = 1.0 if rig.gun == "twin" else 0.0
+			if rig.gun == "twin":
+				_on_his_knee(rig, 1.0 - E(a, 0.12, 0.5))      # (and he pushes himself up off it)
 		else:
 			rig.carry = "one" if rig.gun == "dc15a" else "walk"
 			rig.one_hand_w = 1.0
+
+
+## An empty left hand has no gun to be on as he kneels: it lies on his knee.
+static func _on_his_knee(rig: TrooperRig, w: float) -> void:
+	var B := rig.global_transform.basis.orthonormalized()
+	var hip := rig.bone_pos("l_thigh")
+	var knee := rig.bone_pos("l_calf")
+	var along := (knee - hip).normalized()
+	var up := (B.y - along * B.y.dot(along)).normalized()
+	rig.lay_hand("l", knee - along * 0.03 + up * 0.095 * rig.size(), (along * 0.8 - B.y * 0.35 - B.x * 0.3).normalized(), -up, B * Vector3(0.85, -0.5, -0.2), 0.45, -1.0, w)
 
 
 ## The landing in the prize's hangar. opts: party (their leader first), kind,

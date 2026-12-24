@@ -73,6 +73,8 @@ var _wheel_t := 0.0                 # (for how long)
 var _yaw := 0.0
 var _yaw_v := 0.0                   # (and how fast he is turning, and to where)
 var _yaw_to := 0.0
+var _till_down := 0.0               # how long he still keeps a long barrel up once it is round
+var _till_up := 0.0                 # how long he still takes to his feet with it before he aims
 
 
 func setup(of: BattleView, unit: Dictionary, v: Dictionary) -> void:
@@ -151,6 +153,8 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 	out.kind = HIGH if tall else LOW
 	var gap: float = view.cover_gap(cell, out.dir)     # from the tile's middle to the face of the thing
 	var room := (0.34 if tall else 0.50) if moves else BODY
+	if clone and not tall and _made().get("across", false):      # (a long gun lies between him and it)
+		room = 0.64 if _made().has("reach") else 0.57
 	out.pos = view.fit(at, at + Vector3(d2.x, 0.0, d2.y) * clampf(gap - room, -0.3, 0.8))
 	var wall_yaw := atan2(d2.x, d2.y)
 	if out.wall:
@@ -166,6 +170,9 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 		# along the crate, unless the foe is well round on the other side.)
 		if absf(off) < 0.6 and clone and _made().get("across", false):
 			turned = 1.0
+			# (and with a Z-6 he doesn't change sides for nothing)
+			if _made().has("reach") and stance.kind == LOW and stance.dir == out.dir and stance.pos.distance_to(out.pos) < 0.3:
+				turned = float(stance.get("turned", 1.0))
 		out.turned = turned
 		out.yaw = wall_yaw + turned * LOW_TURN
 	return out
@@ -239,6 +246,8 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	var job := {"do": "run", "curve": curve, "len": length, "top": top, "s": 0.0, "stance": st, "going_on": going_on,
 		"clip": _bare("hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if strolls or b2 and not ball else ("sprint_forward" if dash and clone and pace > 0.95 else "run_forward")))),
 		"wall": clone and st.kind == HIGH and length > 1.6, "ball": ball, "curl": 0.0}
+	if clone and _made().get("across", false) and stance.kind == LOW and Guns.stance_of(_clip) == "low":
+		job.curl = _gets_up() * 0.8    # (up with it first, and then he goes)
 	if ball:
 		# It curls up first, unless it is rolling already or nobody sees it yet,
 		# and the wheel comes to rest the way it opens from: whole turns.
@@ -295,7 +304,7 @@ func aim(at: Dictionary, out_at = null) -> float:
 	_curled = false
 	_plan = spot.pos
 	_reach_over(spot.pos, spot.yaw)
-	if not _job.is_empty() and _job.do == "shift" and (_job.to as Vector3).distance_to(spot.pos) < 0.05:
+	if not _job.is_empty() and _job.do == "shift" and (_job.to as Vector3).distance_to(spot.pos) < 0.05 and not _turns_back():
 		_job.yaw1 = spot.yaw
 	else:
 		var way := Vector2(spot.pos.x - node.position.x, spot.pos.z - node.position.z).length()
@@ -303,13 +312,22 @@ func aim(at: Dictionary, out_at = null) -> float:
 	return time
 
 
+## An ARC who had only just begun to turn away and look about him is round to his
+## man as soon as that takes him, not when that turn would have been over: his
+## first bolt went into the deck.
+func _turns_back() -> bool:
+	return _made().get("two", false) and not bool(_job.aiming)
+
+
 ## How long a step or two take him, `way` metres and `round` radians: nobody
 ## spins on the spot. (Casper, v0.150: "at the end when he uses his DC-15s and
 ## turns that seems really snappy on not smooth at all": a quarter turn took
-## 0.16 seconds.)
+## 0.16 seconds.) With a Z-6 at his hip he takes his time over it.
 func _step_time(way: float, round: float, least: float, pace: float) -> float:
 	var t := least + way / _stride(pace)
-	return maxf(t, 0.24 + absf(round) * 0.28) if clone and absf(round) > 0.06 else t
+	if clone and absf(round) > 0.8 and _made().get("across", false) and Guns.stance_of(_clip) == "low":
+		t = maxf(t, 0.36 + absf(round) * 0.36)      # (up with a long gun first)
+	return (maxf(t, 0.24 + absf(round) * 0.28) if clone and absf(round) > 0.06 else t) / minf(1.0, self.pace)
 
 
 ## How long aim() would take from where he is now.
@@ -318,7 +336,7 @@ func aim_time(at: Dictionary) -> float:
 	var from := node.position if _job.is_empty() or _job.do == "shift" else _plan
 	var way := Vector2(spot.pos.x - from.x, spot.pos.z - from.z).length()
 	var time := 0.0
-	if not _job.is_empty() and _job.do == "shift" and (_job.to as Vector3).distance_to(spot.pos) < 0.05:
+	if not _job.is_empty() and _job.do == "shift" and (_job.to as Vector3).distance_to(spot.pos) < 0.05 and not _turns_back():
 		time = maxf(0.0, float(_job.time) - float(_job.t))
 	elif way >= 0.05 or absf(angle_difference(_yaw, float(spot.yaw))) >= 0.06:
 		time = _step_time(way, angle_difference(_yaw, float(spot.yaw)), 0.16, 2.9)
@@ -431,8 +449,20 @@ func settle() -> float:
 	var round := angle_difference(_yaw, float(st.yaw))
 	var time := _step_time(way, round, 0.2, 2.6)
 	if clone:      # (nothing hurries him now: the gun comes down and he turns with it)
-		time = maxf(time, 0.45 + absf(round) * 0.3)
-	return _shift(st.pos, st.yaw, time, false)
+		time = maxf(time, (0.45 + absf(round) * 0.3 + (0.3 if _made().get("two", false) and _up() > 0.35 else 0.0)) / minf(1.0, pace))      # (two pistols: he stands square to his man, his shoulders have twice as far to go)
+	var late := 0.0
+	if _over_it():                 # (up on his feet, and it up over the edge, and then round with it)
+		late = _gets_up() * (1.0 if Guns.stance_of(_clip) == "low" else 0.5)
+		time += late
+	_shift(st.pos, st.yaw, time, false)
+	if not _job.is_empty():
+		_job.late = late / time
+	return time
+
+
+## Seconds he takes from his knees to his feet with a long gun.
+func _gets_up() -> float:
+	return 0.45 if _made().has("reach") else 0.25
 
 
 ## How fast he takes a step or two (a droideka's legs are short).
@@ -1134,6 +1164,8 @@ func watch(dir) -> void:
 	watch_dir = dir
 	if rig is SharpRig:
 		(rig as SharpRig).watch(deg_to_rad(float(Abilities.CONE_SHARP[0])) if dir != null else 0.0)
+	if dir != null and clone and _made().get("across", false) and not _made().has("reach") and Guns.stance_of(_clip) == "low":
+		_till_up = _gets_up()      # (with a Z-6 he stays down there)
 	settle()
 
 
@@ -1203,6 +1235,11 @@ func _begin(job: Dictionary) -> void:
 	flat = false
 	if clone and (rig as TrooperRig).hold != null:
 		(rig as TrooperRig).hold.clear = 0.0
+	# (sent off with his last step still to finish: he goes from where he is, he
+	# doesn't hop to where that would have taken him)
+	var still: Vector3 = node.position - (job.curve as Curve3D).sample_baked(0.0)
+	still.y = 0.0
+	job.still = still if clone and not _job.is_empty() and _job.do == "shift" and still.length() < 1.6 else Vector3.ZERO
 	_job = job
 	_job.t = 0.0
 	_curled = false
@@ -1254,20 +1291,48 @@ func _process(delta: float) -> void:
 				_stand_at(node.position, _yaw_to)
 			else:
 				rig.body.stand_at = null
-	if clone and _made().get("across", false) and not _made().has("reach"):
-		(rig as TrooperRig).muzzle_up = _past_an_edge()
+	if clone and _made().get("across", false):
+		# (a rifle comes down when he does, not before)
+		_till_down = 0.24 if not _made().has("reach") and (_over_it() or _lowers_it()) else _till_down - delta
+		_till_up -= delta
+		(rig as TrooperRig).muzzle_up = (_past_an_edge() or maxf(_till_down, _till_up) > 0.0 and stance.kind == LOW and target.is_empty()) and (rig as TrooperRig).hold.clear == 0.0
+		(rig as TrooperRig).muzzle_high = target.is_empty()
 	_eyes()
 
 
 ## Is he getting down behind something, or up from there? A barrel a metre
-## long goes up and over it, not through it (the DC-15A).
+## long goes up and over it, not through it (the DC-15A). A Z-6 takes longer to
+## heave up, and swings over it until he has turned.
 func _past_an_edge() -> bool:
+	var heavy := _made().has("reach")
 	if _job.is_empty():
-		return false
+		return stance.kind == LOW and target.is_empty() and (heavy and absf(_yaw_v) > 0.4 or _over_it())
 	if _job.do == "run":
 		var left := float(_job.len) - float(_job.s)
-		return stance.kind == LOW and float(_job.t) < 0.3 or _job.stance.kind == LOW and not _job.going_on and left < 1.5 and left > 0.2
-	return stance.kind == LOW and float(_job.t) < float(_job.time) * 0.55
+		return stance.kind == LOW and float(_job.t) < 0.3 + float(_job.curl) or _job.stance.kind == LOW and not _job.going_on and left < (2.6 if heavy else 2.2) and left > 0.0
+	if target.is_empty():
+		return stance.kind == LOW and (float(_job.t) < 0.3 or _over_it())
+	return stance.kind == LOW and float(_job.t) < float(_job.time) * (0.7 if heavy else 0.55)
+
+
+## Has a long gun still to swing round over the edge of what he is behind? He is
+## on his feet as long as that takes, and only gets down once it lies along it
+## (on his knees, most of a Z-6 went through the crate).
+func _over_it() -> bool:
+	return clone and _made().get("across", false) and stance.kind == LOW and target.is_empty() and absf(angle_difference(_yaw, float(stance.yaw))) > 0.2
+
+
+## Two pistols are still out over the edge of what he is behind, one in each
+## fist: in with them first, and round, then down (they went through the rock
+## on his way down).
+func _brings_them_in() -> bool:
+	return clone and _made().get("two", false) and stance.kind == LOW and target.is_empty() and watch_dir == null and (_up() > 0.3 or not _job.is_empty() and _job.do == "shift" and absf(angle_difference(_yaw, float(stance.yaw))) > 0.5)
+
+
+## Has he still to lower a rifle that he watched over the edge with? (He gets
+## down after it: his knees are quicker, and it went through the crate.)
+func _lowers_it() -> bool:
+	return clone and _made().get("across", false) and not _made().has("reach") and stance.kind == LOW and target.is_empty() and watch_dir == null and _job.is_empty() and _up() > 0.35
 
 
 func _run(delta: float) -> void:
@@ -1280,18 +1345,21 @@ func _run(delta: float) -> void:
 		(rig as DroidekaRig).spin = lerpf(j.from_turn, j.to_turn, float(j.s) / maxf(0.01, float(j.len)))
 	var curve: Curve3D = j.curve
 	var at := curve.sample_baked(float(j.s), true)
+	at += (j.get("still", Vector3.ZERO) as Vector3) * (1.0 - smoothstep(0.0, minf(1.6, float(j.len)), float(j.s)))
 	_steps(at)
 	var left := float(j.len) - float(j.s)
 	var ahead := curve.sample_baked(minf(float(j.len), float(j.s) + 0.45), true) - at
 	node.position = Vector3(at.x, view.ground_height(at.x, at.z), at.z)
 	var st: Dictionary = j.stance
-	if left < (0.95 if j.wall else (0.85 if st.kind == LOW and clone and _made().get("across", false) else 0.5)) and not j.going_on:
+	if left < (0.95 if j.wall else ((1.25 if _made().has("reach") else 0.85) if st.kind == LOW and clone and _made().get("across", false) else 0.5)) and not j.going_on:
 		if clone and not j.wall:
 			_swing_to(float(st.yaw), 8.0, 5.5, delta)
 		else:
 			_yaw = lerp_angle(_yaw, float(st.yaw), 1.0 - exp(-9.0 * delta))
 	elif Vector2(ahead.x, ahead.z).length() > 0.05:
-		if clone:
+		if clone and _made().get("across", false) and stance.kind == LOW and float(j.t) < float(j.curl) + 0.8:
+			_swing_to(atan2(ahead.x, ahead.z) if float(j.t) > float(j.curl) * (0.7 if _made().has("reach") else 1.0) else _yaw, 9.0, 5.0 if _made().has("reach") else 6.5, delta)
+		elif clone:
 			_swing_to(atan2(ahead.x, ahead.z), 14.0, 9.0, delta)
 		else:
 			_yaw = lerp_angle(_yaw, atan2(ahead.x, ahead.z), 1.0 - exp(-13.0 * delta))
@@ -1311,6 +1379,8 @@ func _run(delta: float) -> void:
 		_dress(0.34 if st.kind == LOW else 0.26)
 		stance = was
 		_stand_at(st.pos, float(st.yaw))
+	elif clone and float(j.t) < float(j.curl):
+		_play("idle", 1.0, 0.35 if _made().has("reach") else 0.25)
 	else:
 		_play(j.clip, clampf(pace / (float(NATURAL.get(j.clip, 5.0)) * _hips), 0.55, 1.7), 0.2 if clone else 0.16)
 	if float(j.s) >= float(j.len) - 0.001 or float(j.t) > float(j.time) + 0.4:
@@ -1356,7 +1426,8 @@ func _shifting(delta: float) -> void:
 	_steps(at)
 	node.position = Vector3(at.x, view.ground_height(at.x, at.z), at.z)
 	var was := _yaw
-	_yaw = lerp_angle(float(j.yaw0), float(j.yaw1), TrooperRig.ease(x, 0.0, 0.94 if clone else 0.8))
+	var late := 0.18 if clone and _made().get("across", false) and aiming and stance.kind == LOW else float(j.get("late", 0.0))       # (a long gun has to be up first, over the edge)
+	_yaw = lerp_angle(float(j.yaw0), float(j.yaw1), TrooperRig.ease(x, late, 0.94 if clone else 0.8))
 	_yaw_v = angle_difference(was, _yaw) / maxf(delta, 0.001)
 	node.rotation.y = _yaw
 	var go := (j.to as Vector3) - (j.from as Vector3)
@@ -1365,8 +1436,8 @@ func _shifting(delta: float) -> void:
 	if float(j.way) > (OWN_STEPS if clone else 0.22) and x < (0.72 if clone else 0.86):
 		var step := _step_clip(go, float(j.way) / float(j.time))
 		_play(step, clampf(float(j.way) / float(j.time) / (float(NATURAL.get(step, 5.0)) * _hips), 0.55, 1.7) if rig is DroidekaRig else 1.0, 0.13)
-	else:
-		_dress(0.16 if aiming or not clone else EASES)
+	else:                          # (with a long gun he gets down when it's round, and up with it not all at once)
+		_dress((0.28 if clone and stance.kind == LOW and _made().get("across", false) else 0.16) if aiming or not clone else EASES)
 	if x >= 1.0:
 		node.position = Vector3(j.to.x, view.ground_height(j.to.x, j.to.z), j.to.z)
 		_job = {}
@@ -1391,7 +1462,7 @@ func _step_clip(go: Vector3, pace: float) -> String:
 	var way := "forward" if l.z > absf(l.x) else ("backward" if -l.z > absf(l.x) else ("left" if l.x > 0.0 else "right"))
 	if clone and (rig as TrooperRig).sidearm:
 		return {"forward": "pistol/walk", "backward": "pistol/walk_back"}.get(way, "pistol/strafe")
-	var low: bool = clone and stance.kind == LOW and target.is_empty()
+	var low: bool = clone and stance.kind == LOW and target.is_empty() and not _made().has("reach")
 	var first := ("walk_crouching_" if low else ("run_" if pace > 1.5 and not rig is DroidekaRig else "walk_")) + way
 	return _bare(first if rig.has_clip(first) else "walk_forward")
 
@@ -1457,6 +1528,8 @@ func _dress(blend: float) -> void:
 		c = "pistol/idle" if pistol else "idle_aiming"
 	elif stance.kind == HIGH and clone:
 		c = ("fight/pwall" if pistol else ("fight/low" if hunkered else "fight/wall")) + ("_l" if int(stance.side) > 0 else "")
+	elif _over_it() or _lowers_it() or _brings_them_in():
+		c = "idle"
 	elif stance.kind == LOW and not b2:
 		if hunkered and clone and not pistol:
 			c = "fight/low"
@@ -1511,6 +1584,9 @@ func _eyes() -> void:
 		var way := float(watch_dir)
 		if clone and stance.kind == LOW and _made().has("reach"):
 			b.look_at = node.position + Vector3(cos(way) * 8.0, 1.3, sin(way) * 8.0)
+			return
+		if clone and _made().get("across", false) and stance.kind == LOW and (_till_up > 0.0 or not _job.is_empty() and float(_job.t) < float(_job.time) * 0.6):
+			b.look_at = node.position + Vector3(cos(way) * 8.0, 1.3, sin(way) * 8.0)      # (up on his feet and round first: that barrel would go through the crate)
 			return
 		if rig is SharpRig:
 			way += (rig as SharpRig).sweep(get_process_delta_time())

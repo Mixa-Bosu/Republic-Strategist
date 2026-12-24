@@ -24,6 +24,8 @@ const STEP_ROUND := 0.42         # ... or this far round
 const STEP_TIME := 0.28
 const STEP_UP := 0.075           # how high he lifts it
 const STRIDE := 0.62             # one step takes his middle no further than this,
+const LEADS := 0.30              # ... and lands no further ahead of it than this, but for how fast he is going: a boot far out with his weight still behind it, and he'd fall over
+const WIDE := 0.86               # ... nor further from the boot that is on the ground: from there on that one goes first
 const ROUND := 1.15              # ... nor further round
 const VB := "ValveBiped.Bip01_"
 
@@ -31,7 +33,10 @@ var rig: TrooperRig
 var on := 0.0                    # how much of all this he shows (0 in a move whose clip has its own footwork)
 var _leg := {}                   # "l"/"r" -> One
 var _root := Vector3.INF
-var _going := 0.0                # how fast he moves over the ground
+var _going := 0.0                # how fast he moves over the ground, and which way he is to go
+var _way := Vector3.ZERO
+var _comes := false              # his clip walked or ran him here, and he hasn't stood still since
+var _home := {}                  # "l"/"r" -> where that boot would stand with him where he is just now
 var _sunk := 0.0                 # how far his hips are let down for a boot that is far off
 var brace := 0.0                 ## how far he bends his knees for what he is about to fire (metres)
 var shove := Vector3.ZERO        ## how far what he fires pushes him off his middle, his boots staying where they are (metres, in the world)
@@ -154,12 +159,18 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 	on = move_toward(on, 1.0 if mine else 0.0, dt * 7.0)
 	var world := sk.global_transform
 	var k := here.basis.get_scale().y
+	_comes = goes or (_comes and (_going > 0.25 or _leg.l.step >= 0.0 or _leg.r.step >= 0.0))
 	var ends := {}
 	if not goes and mine:
 		var next := here if goal == null else _toward(here, goal)
 		var feet := _stand(clip)
+		_way = Vector3.ZERO if goal == null else ((goal as Transform3D).origin - root) * Vector3(1.0, 0.0, 1.0)
+		_way = _way.normalized() if _way.length() > 0.05 else Vector3.ZERO
 		for s in feet:
 			ends[s] = next * (feet[s] as Transform3D)
+			_home[s] = here * (feet[s] as Transform3D).origin
+		if goal != null and not _comes and ends.size() == 2:
+			_no_splits(ends, k)
 	for s in _leg:
 		var it: One = _leg[s]
 		var fx := world * sk.get_bone_global_pose(it.foot)
@@ -233,14 +244,42 @@ func _toward(here: Transform3D, goal: Transform3D) -> Transform3D:
 	var way := goal.origin - here.origin
 	var round := angle_difference(here.basis.get_euler().y, goal.basis.get_euler().y)
 	var level := Vector2(way.x, way.z).length()
-	if level <= STRIDE and absf(round) <= ROUND:
+	var stride := minf(STRIDE, (LEADS + _going * 0.12) * here.basis.get_scale().y)
+	if level <= stride and absf(round) <= ROUND:
 		return goal
-	var x := minf(1.0, STRIDE / maxf(level, 0.001))
+	var x := minf(1.0, stride / maxf(level, 0.001))
 	return Transform3D(Basis(Vector3.UP, clampf(round, -ROUND, ROUND)) * here.basis, here.origin + way * x)
+
+
+## However far he has to go, a boot comes down no further from the one he
+## stands on than his legs like: the rest is for the step after it.
+func _no_splits(ends: Dictionary, k: float) -> void:
+	var own := ((ends.l as Transform3D).origin - (ends.r as Transform3D).origin) * Vector3(1.0, 0.0, 1.0)
+	var most := maxf(WIDE * k, own.length() * 1.02)
+	var pulled := {}
+	for s in ends:
+		var it: One = _leg[s]
+		var o := _other(s)
+		if o.fresh:
+			continue
+		# (both in the air: from where the other was, or where it is going)
+		var stands := o.at if o.step < 0.0 else (o.from if it.step > o.step else o.to)
+		var x: Transform3D = ends[s]
+		var way := (x.origin - stands) * Vector3(1.0, 0.0, 1.0)
+		if way.length() > most:
+			x.origin -= way.normalized() * (way.length() - most)
+			pulled[s] = x
+	ends.merge(pulled, true)
 
 
 func _other(s: String) -> One:
 	return _leg["r" if s == "l" else "l"]
+
+
+## How far a boot is out ahead of him, or will be, the way he is going (metres).
+func _out(s: String) -> float:
+	var it: One = _leg[s]
+	return ((it.to if it.step >= 0.0 else it.at) - (_home[s] as Vector3)).dot(_way)
 
 
 ## Is there a boot that ought to be somewhere else?
@@ -261,8 +300,16 @@ func _shuffle(ends: Dictionary, k: float, hurry: bool) -> void:
 		var end: Transform3D = ends[s]
 		var off := it.at - end.origin
 		off.y = 0.0
-		# (one after the other; sooner if it is far behind)
-		if _other(s).step >= 0.0 and _other(s).step < 0.6 - clampf((off.length() / k - 0.45) * 1.2, 0.0, 0.4):
+		# (one after the other; sooner if it is far behind, but not both in
+		# the air, unless a clip brought him: that is a jump)
+		var first := 0.6 - clampf((off.length() / k - 0.45) * 1.2, 0.0, 0.4)
+		if hurry and not _comes:
+			first = 0.8
+		if _other(s).step >= 0.0 and _other(s).step < first:
+			continue
+		# (and not before his weight is over the one that is out ahead of him)
+		var s2 := "r" if s == "l" else "l"
+		if hurry and _out(s2) > (LEADS + _going * 0.12) * k and _out(s2) > _out(s):
 			continue
 		var turn := angle_difference(_yaw_of(end.basis, it), it.clip_yaw + it.turn)
 		var bad := maxf(off.length() / (STEP_FAR * k), absf(turn) / STEP_ROUND) / slack
@@ -301,9 +348,9 @@ func _stepping(it: One, dt: float, clip: Vector3, yaw: float, ground: float, k: 
 	var x := it.step
 	var goes_to: Vector3 = (end as Transform3D).origin if end != null else clip
 	var points := _yaw_of((end as Transform3D).basis, it) if end != null else yaw
-	# (what he steps to may move while he does)
+	# (what he steps to may move while he does; less and less so as it comes down)
 	var f := 1.0 - exp(-22.0 * dt) if end != null else 1.0
-	it.to = it.to.lerp(goes_to, f)
+	it.to += ((goes_to - it.to) * f).limit_length((1.15 - x) * 6.0 * k * dt if end != null else INF)
 	it.to_yaw = lerp_angle(it.to_yaw, points, f)
 	var x2 := x * x
 	var x3 := x2 * x

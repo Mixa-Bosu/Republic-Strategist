@@ -104,7 +104,7 @@ static func rifle(rig: TrooperRig, clip: String, t := 0.0, leaves := -1.0, over 
 
 ## The clip that takes his gun off a rack. (A carbine's is "shuttle/rack_grab".)
 const GRABS := {"dc15a": "guns/grab_dc15a", "z6": "guns/grab_z6", "twin": "guns/grab_twin"}
-const LEAVES := 1.2            ## how far into "rack_grab" a man can turn away (the others say it themselves)
+const LEAVES := 0.52           ## how far into "rack_grab" a man can turn away (the others say it themselves)
 
 
 ## A man's own guns as they hang on a rack for him until he has them, and his
@@ -144,8 +144,9 @@ class Rack extends RefCounted:
 			parent.add_child(g)
 			g.transform = slot * (CineMoves.at_grip(rig, there) if rig.gun == "" else CineMoves._lying(rig, rig.gun, there))
 			own.append(g)
-			if rig.gun == "twin":      # (a pistol lies on one short peg, under its trigger guard)
-				_peg(parent, (there as Transform3D).origin + Vector3(0.0, 0.055, 0.0), 0.05)
+			if rig.gun == "twin":      # (a pistol is on a rod up its barrel, its butt to him)
+				var x := there as Transform3D
+				_peg(parent, x * ((Guns.LIST.twin.muzzle as Vector3) - (Guns.LIST.twin.grip as Vector3) + Vector3(0.0, 0.0, 0.05)), 0.014, 0.014)
 		if grabs.size() > 1:
 			tube = Guns.model("rps6", rig.tube_paint())
 			if tube != null:
@@ -153,13 +154,13 @@ class Rack extends RefCounted:
 				parent.add_child(tube)
 				tube.transform = slot * CineMoves._lying(rig, "rps6", there)
 				for up in [-0.22, 0.30]:
-					_peg(parent, there.origin + Vector3(0.0, up, 0.0), 0.13)
+					_peg(parent, there * Vector3(0.0, 0.082, -up), 0.13)      # (under its tube)
 		rig.tube_on_wall()
 
-	func _peg(parent: Node3D, at: Vector3, wide: float) -> void:
+	func _peg(parent: Node3D, at: Vector3, wide: float, high := 0.02) -> void:
 		var it := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		box.size = Vector3(wide, 0.02, ShipDecks.RACK_OUT + 0.02 - at.z)
+		box.size = Vector3(wide, high, ShipDecks.RACK_OUT + 0.02 - at.z)
 		it.mesh = box
 		it.material_override = Models.mat(RoomDressing.TRIM, 0.65, 0.4)
 		parent.add_child(it)
@@ -190,7 +191,7 @@ class Rack extends RefCounted:
 
 
 const LAUNCHER := "guns/grab_rps6"
-const SLUNG := 1.6             ## seconds until it is on his back and his hand is free for the next
+const SLUNG := 1.9             ## seconds until it is on his back and his hand is free for the next
 
 
 ## Where a gun is whose grip is at `x` (his own space, for a man of 1.8 m).
@@ -204,7 +205,7 @@ static func _lying(rig: TrooperRig, gun: String, x: Transform3D) -> Transform3D:
 ## handle; "direct" as he waves the others in.
 const CARRIES := {
 	"z6": {"run": "run", "close": "port", "down": "trail", "stand": "stand", "direct": "stand"},
-	"dc15a": {"run": "run", "close": "port", "down": "port", "stand": "stand", "direct": "stand"},
+	"dc15a": {"run": "run", "close": "port", "down": "trail", "stand": "stand", "direct": "stand"},
 }
 
 static func carry(rig: TrooperRig, how: String) -> void:
@@ -242,30 +243,35 @@ static func take(rig: TrooperRig, clip: String, t: float, hung: Array) -> bool:
 		rig.gun_away = not his
 	if hold == null:
 		return his
-	if t < float(note(clip, "free")):
+	if t < maxf(float(note(clip, "free")), float(note(clip, "free_l", 0.0))):
 		var hands := {}
 		var says: Dictionary = note(clip, "hands")
 		for s in says:
 			hands[s] = _line(says[s], t)
 		for n in hold.guns.size():
 			var which := "_l" if n == 1 else ""
+			if t >= float(note(clip, "free" + which, note(clip, "free"))):
+				continue
 			var from := float(note(clip, "grab" + which, note(clip, "grab")))
 			var at := _lying(rig, hold.what, _along(note(clip, "gun" + which), t))
 			if n < hung.size() and hung[n] != null:
 				var there := rig.global_transform.affine_inverse() * (hung[n] as Node3D).global_transform.orthonormalized()
 				at = at.interpolate_with(there, 1.0 - TrooperRig.ease(t, from, from + 0.22))
-			hold.lead(n, at, hands)
+			hold.lead(n, at, hands if hold.guns.size() == 1 else {hold.guns[n].side: hands[hold.guns[n].side]})
 	# What goes on in his hands meanwhile.
 	if note(clip, "spin") != null and t >= float(note(clip, "spin")) and not rig.has_meta("spun"):
 		rig.set_meta("spun", true)
-		hold.twirl(1)
+		hold.twirl(1, 0.38, float(note(clip, "spin_l", note(clip, "spin"))) - float(note(clip, "spin")))
 	if launcher:
 		if t >= float(note(clip, "sling")):
-			rig.tube_quick = 1.35
+			rig.tube_quick = 1.3
 			rig.sling_tube()
 		rig.carry = "port"
 	elif note(clip, "away") != null:
+		# (from there on it's GunHold that puts them in his holsters, whatever
+		# he does meanwhile: he is off before they are home)
 		rig.carry = "away" if t >= float(note(clip, "away")) else ""
+		hold.haste = float(note(clip, "haste", 1.0))
 	else:
 		rig.carry = "port"
 	return his

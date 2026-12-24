@@ -3,6 +3,22 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.167 (Dec 24): The big blasters off the wall and into the run
+Casper's notes on the v0.156 clips: "Walking with the z6 it clips through his leg, same with firing it", "when he does that thing at the start where his lifts his rifle up it clips through his arm, what is he doing there too?", "Would be good if the clone looked back at what hes doing when switching", "his hands do a full 360 snapping every bone in that mans wrist", "just having them begin running instead of going to attention first".
+
+- **Z-6:** it hangs low beside his right hip, his left arm straight down to the handle and his back leaning away from the weight. It stays clear of both legs, walking, running and firing.
+- **Z-6 and DC-15A in cover:** he stands up, lifts the barrel over the edge, turns, and only then gets down again. Before, it could go right through the crate as he turned on his knees.
+- **DC-15A:** what he does at the start is a check of his rifle. He looks down at it now and knocks the power pack home with his palm, and it stays off his arm.
+- **RPS-6:** he looks back over his shoulder at it as he takes it off and puts it away. His front hand comes up open from below and closes round the tube, in a battle and at the wall. His upper arm turns with it evenly.
+- **ARC's pistols off the wall:** only the pistols go round his fingers, his wrists stay straight. They go into the holsters over the back edge, right one first, and he's already running by then.
+- **Holsters with and without pistols:** an ARC's holsters are empty while he has the pistols out, and each one fills as its pistol goes home. They hang from his belt and give way when his thigh comes up, with the kama under them. Officers with one pistol have the same.
+- **Off the wall, everybody:** no standing to attention any more. His first step comes out of the grab itself, and the boarding is 1.3 seconds shorter for it.
+- An ARC has both pistols up before his first shot, turns away slower after his last one, and pulls them in before he kneels down (they went through some rocks).
+- **Out of cover and back:** everybody takes steps he can stand on now, one foot, the other after it, then the last. With a Z-6 it was nearly a split. A man who's told to run before he has finished stepping back sets off from where he is, where he used to hop a few centimetres.
+- A launcher man who falls with the launcher out doesn't leave its strap hanging in the air.
+- Checked: every gun walking, running, crouched, firing and at the wall, frame by frame, against his body and his cover; the gunship landing; the boarding; 81 gun checks, 254 perk checks, every script loads.
+- For other code: `Holsters` (`scripts/battle/holsters.gd`) lets an ARC's leather swing. The meshes in `holsters_dc17.scn` are `holster_open_l`, `holster_open_r`, `holster_pistol_l` and `holster_pistol_r`; `Bodygroups.open_holsters()` puts them on. In `CineMoves.note(clip, ...)` `"leaves"` is when a man can run off from a wall grab. `TrooperRig.stowing()` also counts a pistol that's still in its holster. Holds in `Guns.HOLDS` have a few new words, explained at the top of `guns.gd`.
+
 ## v0.166 (Dec 24): LCpl Moth, who never takes his cloth off
 Casper: "can we make one custom trooper again", "lets make him permanantly wear the cloth, I want him to be a LCPL".
 

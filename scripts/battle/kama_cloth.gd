@@ -25,6 +25,8 @@ const THIGH := 0.115            ## how thick his legs are to the cloth
 const CALF := 0.095
 const FLOOR := 0.012
 const CARRY := 0.7              ## how much of his hips' own movement takes it along at once
+const UNDER := -0.036           ## it stays under an ARC's holsters: so far out from the middle of one at most (their inner face)
+const CLOSE := Vector2(0.084, 0.110)     ## ... and lies close on his leg there: how thick that is to its side and to its front
 
 static var _made := {}          ## mesh and height -> what `_cut` works out
 
@@ -42,6 +44,8 @@ var _fresh := true
 var _stepped := -1
 var _owed := 0.0
 var _k := 1.0
+var _leather: Holsters          ## an ARC's, and the middles of the two just now (left, right; his own space)
+var _holds: Array[Transform3D] = []
 
 
 static func dress(rig: TrooperRig) -> void:
@@ -72,6 +76,8 @@ func _wear(rig: TrooperRig, mi: MeshInstance3D) -> bool:
 	_net = _made[key]
 	if _net.is_empty():
 		return false
+	if rig.hold != null:
+		_leather = rig.hold.leather
 	_p.resize(COLS * ROWS * 2)
 	_was.resize(COLS * ROWS * 2)
 	_rid = RenderingServer.skeleton_create()
@@ -293,6 +299,12 @@ func _hang() -> void:
 	for p in _net.belt:
 		belt.append(pelvis * p)
 	var goal := _goals(at, turn)
+	if _leather != null:
+		_leather.give()
+		_holds.clear()
+		for s in ["l", "r"]:
+			var home := pelvis * _rig._to_model * _leather.lies(s)
+			_holds.append(Transform3D(home.basis.orthonormalized(), home * GunHold.LEATHER))
 	var grav := (_rig.global_basis.orthonormalized().inverse() * Vector3.DOWN) * 9.8 * _k
 	if _fresh:
 		_fresh = false
@@ -331,12 +343,13 @@ func _hang() -> void:
 				RenderingServer.skeleton_bone_set_transform(_rid, 2 + i, to_mesh * _lie(_p, belt, side, r, c) * (_net.frames[i] as Transform3D))
 
 
-## Where each knot would like to be, how much, and which way is out of his
-## thigh and his calf there.
+## Where each knot would like to be, how much, which way is out of his thigh
+## there, and how thick that is under a holster.
 func _goals(at: Dictionary, turn: Dictionary) -> Array:
 	var goal := PackedVector3Array()
 	var pull := PackedFloat32Array()
 	var out_t := PackedVector3Array()
+	var thick := PackedFloat32Array()
 	var pelvis: Transform3D = turn.Pelvis
 	var hip_up := pelvis.basis.y.normalized()
 	var raised := []
@@ -367,7 +380,8 @@ func _goals(at: Dictionary, turn: Dictionary) -> Array:
 				goal.append((pelvis * rest).lerp(close, follow))
 				pull.append(lerpf(SHAPE, lerpf(0.16, 0.45, back), follow))
 				out_t.append(o.normalized())
-	return [goal, pull, out_t]
+				thick.append(lerpf(CLOSE.x, CLOSE.y, pow(thigh.basis.z.normalized().dot(out_t[i]), 2.0)))
+	return [goal, pull, out_t, thick]
 
 
 func _step(dt: float, at: Dictionary, belt: PackedVector3Array, goal: Array, grav: Vector3) -> void:
@@ -377,6 +391,7 @@ func _step(dt: float, at: Dictionary, belt: PackedVector3Array, goal: Array, gra
 	var want: PackedVector3Array = goal[0]
 	var pull: PackedFloat32Array = goal[1]
 	var outward: PackedVector3Array = goal[2]
+	var thick: PackedFloat32Array = goal[3]
 	var down: PackedFloat32Array = _net.down
 	var across: PackedFloat32Array = _net.across
 	for i in _p.size():
@@ -409,10 +424,19 @@ func _step(dt: float, at: Dictionary, belt: PackedVector3Array, goal: Array, gra
 					var i := row + c
 					var p := _p[i]
 					var touched := false
+					var wide := THIGH * _k
+					# Under his holster, not over it: that is strapped on top. (And his
+					# leg comes after that: nothing is ever pushed into it.)
+					if not _holds.is_empty():
+						var out := -1.0 if side == 0 else 1.0
+						var x := _holds[side]
+						var h := x.basis.inverse() * (p - x.origin) / _k
+						var by := Vector2(maxf(0.0, absf(h.y) - 0.025), maxf(0.0, absf(h.z) - 0.06)).length()
+						p -= x.basis.x * out * maxf(0.0, h.x * out - UNDER - by * 1.15) * _k
+						wide = lerpf(thick[i], THIGH, smoothstep(0.0, 0.09, by)) * _k
 					# Out of his leg.
 					var q := hip + thigh * clampf((p - hip).dot(thigh) / thigh.length_squared(), 0.0, 1.0)
 					var o := p - q
-					var wide := THIGH * _k
 					# Every knot has its own side of the thigh, and stays there.
 					var high := o.dot(outward[i])
 					var beside := (o - outward[i] * high).length()

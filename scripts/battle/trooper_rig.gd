@@ -385,6 +385,8 @@ func _setup_player() -> void:
 		body.lowers = 2.3       # (a droid drops its gun, a man lowers it)
 		if hold != null:
 			body.aim_rate = 1.0 / float(Guns.LIST[gun].get("raise", 0.17))
+			if Guns.LIST[gun].get("two", false):
+				body.lowers = 1.5
 	elif not anim_cycle.is_empty():
 		_cycle_i = randi() % anim_cycle.size()
 		_next_cycle(0.0)
@@ -787,6 +789,9 @@ func _drop_guns() -> void:
 		if h != null:
 			for g in h.guns:
 				g.node.visible = false
+	if _tube_out():           # (with his own gun goes the strap it hung by)
+		for bit in _sling:
+			bit.visible = false
 	if _tube_back != null:
 		_tube_back.visible = true
 
@@ -1752,6 +1757,8 @@ func _take_up(key: String) -> bool:
 		g.side = s
 		g.grip = made.grip
 		hold.guns.append(g)
+	if made.get("small", false) and outfit.begins_with("clone_unassigned:"):
+		Bodygroups.open_holsters(_model, Bodygroups.decode(outfit.trim_prefix("clone_unassigned:")))
 	_gun = hold.guns[0].node
 	_grip_at = (made.grip as Vector3) * (_height / 1.8)
 	_grip_rise = float(made.get("above", 0.0)) * (_height / 1.8)
@@ -2271,16 +2278,16 @@ func _sling_up(to_rig: Transform3D) -> void:
 # over his back. It has a weight: it swings after him and comes to rest.
 # (Casper: "the DC-15s hangs from his body and looks less like its slung
 # behind him, give it some sway and actually attach it to his body".)
-const ACROSS_AT := Vector3(0.045, -0.07, -0.152)      # the grip, from between his shoulders (his left, up, ahead)
+const ACROSS_AT := Vector3(0.045, -0.07, -0.168)      # the grip, from between his shoulders (his left, up, ahead)
 const ACROSS_WAY := Vector3(-0.60, -0.80, 0.11)       # the way its muzzle points
 const ACROSS_LONG := Vector3(0.10, 0.06, 0.0)         # (a long one hangs higher)
-var _across := 0.0                # how far it is round behind him (0 = at his right side)
 var _sway := Vector3.ZERO         # how far it trails its place there, and how fast that goes
 var _sway_v := Vector3.ZERO
 var _tilt := Vector3.ZERO         # ... and its lie (an axis times an angle)
 var _tilt_v := Vector3.ZERO
 var _hung_last := Transform3D.IDENTITY
 var _hung := false                # it was on its strap last frame too
+var _afoot := 0.0                 # he walks with it, or runs
 var _in_hand := {}                # how his hands were on it when he let go: "l"/"r" -> the hand, in the gun's space
 
 func _across_at() -> Transform3D:
@@ -2292,17 +2299,47 @@ func _across_at() -> Transform3D:
 	return Transform3D(b, mid + c.basis * (at * k) - b * _grip_at)
 
 
+# How it gets there, against his chest as in Guns.HOLDS: [how far through the
+# swap (GunHold.draw), the grip, the way its muzzle points, its top]. His hand
+# takes it down to his right hip and lets go of it there; it hangs till the
+# launcher is out of the way, and slides round behind him under his arm.
+const ROUND_BACK := [
+	[0.10, Vector3(-0.235, -0.35, 0.235), Vector3(0.14, -0.70, 0.70), Vector3(0.1, 0.7, 0.7)],
+	[0.18, Vector3(-0.29, -0.45, 0.11), Vector3(-0.02, -0.98, 0.20), Vector3(0.25, 0.0, 1.0)],
+	[0.54, Vector3(-0.28, -0.467, 0.05), Vector3(0.04, -0.99, 0.04), Vector3(0.0, 0.0, 1.0)],
+	[0.70, Vector3(-0.22, -0.30, -0.15), Vector3(-0.28, -0.95, 0.02), Vector3(-0.8, 0.15, 0.6)]]
+const BEHIND := 0.86              # ... and there it is across his back
+# ... And down on a knee: its muzzle ahead of him, clear of the ground and of the
+# launcher as that comes round him, and behind him in under his arm sooner.
+const ROUND_BACK_LOW := [
+	[0.1, Vector3(-0.128, -0.191, 0.253), Vector3(0.29, -0.49, 0.82), Vector3(0.30, 0.69, 0.66)],
+	[0.18, Vector3(-0.232, -0.344, 0.188), Vector3(-0.11, -0.64, 0.76), Vector3(0.18, 0.34, 0.92)],
+	[0.373, Vector3(-0.285, -0.478, 0.032), Vector3(-0.29, -0.74, 0.60), Vector3(-0.13, 0.61, 0.79)],
+	[0.59, Vector3(-0.178, -0.305, -0.150), Vector3(-0.39, -0.86, 0.33), Vector3(-0.99, -0.07, 0.08)]]
+# ... The same two for the long rifle, which hangs slantwise, its muzzle ahead
+# (but straight down as he walks: his thigh comes up there).
+const ROUND_BACK_LONG := [
+	[0.1, Vector3(-0.178, -0.309, 0.259), Vector3(0.29, -0.60, 0.75), Vector3(0.10, 0.69, 0.72)],
+	[0.18, Vector3(-0.266, -0.462, 0.162), Vector3(0.37, -0.75, 0.55), Vector3(0.61, 0.23, 0.75)],
+	[0.458, Vector3(-0.177, -0.498, 0.044), Vector3(-0.01, -0.80, 0.59), Vector3(0.09, 0.58, 0.81)],
+	[0.645, Vector3(-0.211, -0.349, -0.142), Vector3(-0.32, -0.95, 0.04), Vector3(-0.99, 0.02, 0.11)]]
+const ROUND_BACK_LONG_LOW := [
+	[0.1, Vector3(-0.170, -0.250, 0.250), Vector3(0.20, -0.52, 0.83), Vector3(0.06, 0.71, 0.70)],
+	[0.18, Vector3(-0.260, -0.330, 0.170), Vector3(0.10, -0.55, 0.83), Vector3(0.37, 0.21, 0.90)],
+	[0.418, Vector3(-0.180, -0.501, 0.048), Vector3(0.01, -0.80, 0.60), Vector3(0.05, 0.58, 0.82)],
+	[0.602, Vector3(-0.216, -0.351, -0.160), Vector3(-0.31, -0.95, -0.01), Vector3(-0.99, 0.02, 0.11)]]
+
+
 func _on_sling(dt: float) -> void:
 	if _gun == null or slung <= 0.001:
 		_hung = false
 		return
 	var to_rig := global_transform.affine_inverse() * _sk.global_transform
+	var goes := String(_player.current_animation)
+	_afoot = move_toward(_afoot, 1.0 if "walk" in goes or "run" in goes else 0.0, dt * 3.0)
 	# Where it belongs now: from his hands to his side, from there behind him.
-	var side := slung_at(to_rig)
-	var there := side.interpolate_with(_across_at(), _across)
-	var had := gun_free
-	var w := TrooperRig.ease(slung)
-	var place := had.interpolate_with(there, w)
+	var place := _round_back()
+	var w := TrooperRig.ease(tube.draw, GunHold.LETS_GO - 0.04, GunHold.LETS_GO + 0.08)      # (in his hand it doesn't swing)
 	if not _hung:
 		_sway = Vector3.ZERO
 		_sway_v = Vector3.ZERO
@@ -2325,88 +2362,134 @@ func _on_sling(dt: float) -> void:
 	var c := chest()
 	var off := c.basis.inverse() * _sway * 0.55
 	off.z = minf(off.z, 0.004)          # (his back is there)
+	off.y = minf(off.y, off.y * 0.3)    # (it hangs on that strap: it pulls down on it, and hardly ever hops up)
 	var turn := _tilt * 0.6 * w
 	var b := (Basis(turn.normalized(), turn.length()) if turn.length() > 0.0001 else Basis.IDENTITY) * place.basis
 	var grip := place * _grip_at + c.basis * off * w
+	b = _off_leg(to_rig, grip, b, -c.basis.x)
 	_gun.transform = Transform3D(b, grip - b * _grip_at)
-	_carry_round(to_rig)
 	_cross_strap(to_rig)
 
 
-## With no gun of his own to put by: his right hand comes back from the clamp
-## straight to where his clip wants it.
-func _reach_round() -> void:
-	_hung = false
-	tube.comes_from = []
-	var arm: Array = tube._arm.get("r", [])
-	if arm.is_empty() or tube_up:
-		return
-	var x := _sk.get_bone_global_pose(arm[2])
-	var elbow := _sk.get_bone_global_pose(arm[1]).origin
-	var bent := (elbow - _sk.get_bone_global_pose(arm[0]).origin).normalized()
-	tube.comes_from = [x.origin, x.basis.get_rotation_quaternion(), bent]
+## Down at his side it lies against his right leg as he walks, and goes out
+## with that, not through it. `out`: to his right.
+func _off_leg(to_rig: Transform3D, grip: Vector3, b: Basis, out: Vector3) -> Basis:
+	var w := TrooperRig.ease(tube.draw, 0.03, 0.09) * (1.0 - TrooperRig.ease(tube.draw, 0.62, 0.80))
+	if w <= 0.0 or not _bone.has("r_calf"):
+		return b
+	var at := ["r_thigh", "r_calf", "r_foot"].map(func(e): return to_rig * _sk.get_bone_global_pose(_bone[e]).origin)
+	var long := _own_long()
+	var way := -b.z.normalized()
+	var most := 0.0
+	for i in range(3, 11):
+		var far := long * i / 10.0
+		var p := grip + way * far
+		for leg in [[at[0], at[1], 0.115], [at[1], at[2], 0.10]]:
+			var off: Vector3 = p - Geometry3D.get_closest_point_to_segment(p, leg[0], leg[1])
+			var beside := off.dot(out)
+			var need: float = float(leg[2]) * size()
+			var past := need * need - (off - out * beside).length_squared()
+			if past > 0.0:
+				most = maxf(most, (sqrt(past) - beside) / far)
+	return Basis(way.cross(out).normalized(), minf(most, 0.6) * w) * b if most > 0.0 else b
 
 
-## His right hand takes it to his side and lets go of it there; his left one
-## keeps hold of the strap until the launcher needs it.
-func _carry_round(to_rig: Transform3D) -> void:
-	var back := to_rig.affine_inverse()
-	var arm: Array = tube._arm.get("r", [])
-	if arm.is_empty():
-		return
-	var with := 1.0 - TrooperRig.ease(tube.draw, GunHold.LEAVES, GunHold.LEAVES + 0.05)      # (by then his hand is on the launcher)
-	tube.comes_from = []
-	if _in_hand.has("r") and with > 0.001:
-		var h := _gun.transform * (_in_hand.r as Transform3D)
-		var wrist := back * h.origin
-		var q := (back.basis * h.basis).orthonormalized().get_rotation_quaternion()
-		var pole := (back.basis * (chest().basis * Vector3(-0.55, -0.85, -0.45))).normalized()
-		var bent := (_sk.get_bone_global_pose(arm[1]).origin - _sk.get_bone_global_pose(arm[0]).origin).normalized()      # (his elbow as the clip has it)
-		pole = bent.slerp(pole, TrooperRig.ease(slung, 0.0, 0.5))
-		GunHold.arm_to(_sk, arm, wrist, q, pole, tube._rest_q.r, with * TrooperRig.ease(slung, 0.0, 0.1))
-		if with > 0.999:
-			tube.comes_from = [wrist, q, pole]
-	var on := TrooperRig.ease(slung, 0.35, 0.9) * (1.0 - TrooperRig.ease(tube.draw, 0.46, 0.66))
-	if on > 0.001:
-		var c := chest()
-		var k := size()
-		var at := c.origin + c.basis * (tube._mid + Vector3(0.015, -0.145, 0.205) * k)
-		var fingers := c.basis * Vector3(-0.62, 0.62, 0.30)
-		var palm := c.basis * Vector3(-0.35, -0.10, -0.93)
-		var hb := Basis(fingers.normalized(), (palm - fingers.normalized() * palm.dot(fingers.normalized())).normalized(), Vector3.ZERO)
-		hb.z = hb.x.cross(hb.y)
-		hb = hb * (tube._hand_m.l as Basis).inverse()
-		var wrist := at - hb * ((tube._fist_at.l as Vector3) * to_rig.basis.get_scale().x)
-		GunHold.arm_to(_sk, tube._arm.l, back * wrist, (back.basis * hb).orthonormalized().get_rotation_quaternion(),
-				(back.basis * (c.basis * Vector3(0.75, -0.65, 0.0))).normalized(), tube._rest_q.l, on)
-		tube._shut("l", 0.95, 0.0, on)
+func _own_long() -> float:
+	return absf(float((Guns.LIST[gun].muzzle as Vector3).z if gun != "" else -0.45)) * size() + absf(_grip_at.z)
 
 
-## The strap across his chest.
+func _round_back() -> Transform3D:
+	var c := chest()
+	var k := size()
+	var mid := c.origin + c.basis * tube._mid
+	var ahead := c.basis.z
+	var upright := Basis(Vector3.UP, atan2(ahead.x, ahead.z))      # (it hangs, however he bends)
+	var long := _own_long()
+	var low := clampf((1.15 * k - mid.y) / (0.25 * k), 0.0, 1.0)
+	var ts := [0.0]
+	var ps := [gun_free * _grip_at]
+	var qs := [gun_free.basis.orthonormalized().get_rotation_quaternion()]
+	var stood: Array = ROUND_BACK
+	var knelt: Array = ROUND_BACK_LOW if gun == "" else ROUND_BACK_LONG_LOW
+	if gun != "" and _afoot < 0.999:
+		stood = range(stood.size()).map(func(i): return range(4).map(func(j): return lerp(ROUND_BACK_LONG[i][j], ROUND_BACK[i][j], TrooperRig.ease(_afoot))))
+	for i in stood.size():
+		var e: Array = stood[i]
+		var d: Array = knelt[i]
+		var at := mid + c.basis * ((e[1] as Vector3).lerp(d[1], low) * k)
+		var way := upright * (e[2] as Vector3).normalized().slerp((d[2] as Vector3).normalized(), low)
+		# (Its muzzle stays off the ground, whatever he does.)
+		var room := clampf((at.y - 0.05) / long, 0.15, 1.0)
+		if room < -way.y:
+			var flat := (way * Vector3(1.0, 0.0, 1.0) + upright.z * 0.05).normalized()
+			way = flat * sqrt(1.0 - room * room) + Vector3.DOWN * room
+		ts.append(lerpf(e[0], d[0], low))
+		ps.append(at)
+		qs.append(Basis.looking_at(way, upright * (e[3] as Vector3).lerp(d[3], low)).get_rotation_quaternion())
+	var over := _across_at()
+	ts.append(BEHIND)
+	ps.append(over * _grip_at)
+	qs.append(over.basis.orthonormalized().get_rotation_quaternion())
+	var t := clampf(tube.draw, 0.0, BEHIND)
+	var b := Basis(GunHold._way_turn(ts, qs, t))
+	return Transform3D(b, GunHold._way_at(ts, ps, t) - b * _grip_at)
+
+
+## For GunHold: his right hand while it is still on his own gun (or on it
+## again), on its way to his side; `as_clip` is where his clip has it.
+func hand_with_own(by: GunHold, facing: Basis, as_clip: Array) -> Array:
+	if not _in_hand.has("r"):
+		return as_clip
+	var h := _gun.transform * (_in_hand.r as Transform3D)
+	var hb := h.basis.orthonormalized()
+	var k := (global_transform.affine_inverse() * _sk.global_transform).basis.get_scale().x
+	var there := (facing * Vector3(-0.45, 0.10, -0.88)).normalized()
+	return [h.origin + hb * ((by._fist_at.r as Vector3) * k), (hb * (by._hand_m.r as Basis)).get_rotation_quaternion(), (as_clip[2] as Vector3).slerp(there, TrooperRig.ease(tube.draw, 0.0, 0.14))]
+
+
+## ... and his left one on the strap across his chest.
+func hand_on_strap(by: GunHold) -> Array:
+	var c := chest()
+	return [c.origin + c.basis * (by._mid + Vector3(-0.035, -0.18, 0.205) * size()),
+			(c.basis * GunHold._lies({"fingers": Vector3(-0.62, 0.62, 0.30), "palm": Vector3(-0.35, -0.10, -0.93), "side": "l"}, "l")).get_rotation_quaternion(), c.basis * Vector3(0.75, -0.65, 0.0)]
+
+
+## The strap across his chest: from the butt of it round behind him, over his
+## left shoulder, down his front to his right hip and on to its front end.
 func _cross_strap(to_rig: Transform3D) -> void:
-	var show := slung > 0.35 and _gun.visible
-	if not show:
+	if not _gun.visible:
 		for bit in _sling:
 			bit.visible = false
 		return
 	var c := chest()
 	var k := size()
 	var o := c.origin + c.basis * tube._mid
-	var by := []
-	by.append(_gun.transform * (_grip_at + Vector3(0, 0.03, 0.14) * k))
+	var on: Array = SLUNG_BY.get(gun, SLUNG_BY[""])
+	var butt := _gun.transform * ((on[0] as Vector3) * k)
+	var front := _gun.transform * ((on[1] as Vector3) * k)
+	var by := [butt]
+	# (Down at his side it goes round his back, not through it; across his back
+	# it is all there is of it.)
+	var side := 1.0 - TrooperRig.ease(tube.draw, 0.57, BEHIND)
+	var first := o + c.basis * ((CROSS[0] as Vector3) * k)
+	for i in ROUND.size():
+		by.append(butt.lerp(first, (i + 1.0) / (ROUND.size() + 1.0)).lerp(o + c.basis * ((ROUND[i] as Vector3) * k), side))
 	for p in CROSS:
 		by.append(o + c.basis * ((p as Vector3) * k))
-	by.append(_gun.transform * (_grip_at + Vector3(0, 0.02, -0.27) * k))
-	_strap(by, o + Vector3(0, -0.2, 0) * k)
+	by.append(front)
+	_strap(by, o + Vector3(0, -0.2, 0) * k, TrooperRig.ease(tube.draw, 0.0, 0.09))
 
 
-const CROSS := [Vector3(0.115, 0.045, -0.165), Vector3(0.12, 0.125, -0.06), Vector3(0.115, 0.115, 0.05), Vector3(0.095, 0.03, 0.135),
-	Vector3(0.03, -0.09, 0.185), Vector3(-0.06, -0.21, 0.175), Vector3(-0.145, -0.32, 0.12), Vector3(-0.185, -0.37, 0.02), Vector3(-0.165, -0.38, -0.09)]
+const SLUNG_BY := {"": [Vector3(0.0, 0.045, 0.205), Vector3(0.0, 0.022, -0.34)], "dc15a": [Vector3(0.0, 0.04, 0.35), Vector3(0.0, 0.0, -0.41)]}      # its two rings
+const ROUND := [Vector3(-0.14, -0.17, -0.095), Vector3(-0.02, -0.065, -0.147)]
+const CROSS := [Vector3(0.095, 0.041, -0.130), Vector3(0.098, 0.097, -0.043), Vector3(0.096, 0.095, 0.028), Vector3(0.079, 0.019, 0.104),
+	Vector3(0.031, -0.09, 0.196), Vector3(-0.062, -0.21, 0.185), Vector3(-0.15, -0.32, 0.135)]
 
 
 ## The strap over his shoulder, through these points (his own space).
-## `round`: the middle of what it goes round, for it to lie flat on that.
-func _strap(by: Array, round = null) -> void:
+## `round`: the middle of what it goes round, for it to lie flat on that;
+## `wide`: how much of its width there is of it yet.
+func _strap(by: Array, round = null, wide := 1.0) -> void:
 	for i in range(by.size() - 1, _sling.size()):
 		_sling[i].visible = false
 	while _sling.size() < by.size() - 1:
@@ -2424,8 +2507,8 @@ func _strap(by: Array, round = null) -> void:
 		var up := Vector3.UP if absf(way.normalized().y) < 0.9 else Vector3.BACK
 		if round != null:
 			up = (a + b) * 0.5 - (round as Vector3)
-		_sling[i].transform = Transform3D(Basis.looking_at(way, up) * Basis.from_scale(Vector3(1, 1, way.length() + 0.012)), (a + b) * 0.5)
-		_sling[i].visible = true
+		_sling[i].transform = Transform3D(Basis.looking_at(way, up) * Basis.from_scale(Vector3(maxf(wide, 0.01), 1, way.length() + 0.012)), (a + b) * 0.5)
+		_sling[i].visible = wide > 0.02
 
 
 ## Where his rifle would be in his hands, as he's posed now (his own space),
@@ -2537,6 +2620,8 @@ func weapon_layer(sk: Skeleton3D, dt: float) -> void:
 		return
 	if in_hands() != null:
 		in_hands().back(sk, dt)
+	if tube_done() != null:
+		tube_done().back(sk, dt)
 	_weapons(dt, 0.0, Vector3.BACK)
 
 
@@ -2568,9 +2653,10 @@ func in_hands() -> GunHold:
 
 
 ## How long until the launcher is back in its clamp and his own gun is in his
-## hands (seconds; 0: it is).
+## hands (seconds; 0: it is). Or his pistol out of its holster.
 func stowing() -> float:
-	return TUBE_IN / tube_quick * tube.draw if tube != null and not tube_up else 0.0
+	var out := hold.drawing() if hold != null and Guns.LIST[hold.what].get("small", false) else 0.0
+	return maxf(out, _stow_time() if tube != null and not tube_up else 0.0)
 
 
 ## The launcher, just back in its clamp, while his back still straightens.
@@ -2579,13 +2665,14 @@ func tube_done() -> GunHold:
 
 
 var muzzle_up := false            ## Fighter: there is an edge in the way of a long barrel just now
+var muzzle_high := false          ## ... and he swings it right round over that (a Z-6: "past" in Guns.HOLDS)
 
 ## For GunHold: which of its holds he is in, by what he is doing.
 func gun_stance(what: String, w: float) -> String:
 	if carry != "" and w < 0.02 and (Guns.HOLDS[what] as Dictionary).has(carry):
 		return carry
 	if muzzle_up and (Guns.HOLDS[what] as Dictionary).has("over"):
-		return "over"
+		return "past" if muzzle_high and (Guns.HOLDS[what] as Dictionary).has("past") else "over"
 	if _player == null:
 		return "stand" if (Guns.HOLDS[what] as Dictionary).has("stand") else "rest"
 	var s := Guns.stance_of(String(_player.current_animation) if _player.current_animation != "" else _drive)
@@ -2631,8 +2718,8 @@ func gun_hands(what: String) -> Dictionary:
 
 # ---------------------------------------------------------------- the launcher on his back (v0.150)
 
-const TUBE_OUT := 1.95            # seconds from his back onto his shoulder
-const TUBE_IN := 1.8             # ... and back again
+const TUBE_OUT := 2.25            # seconds from his back onto his shoulder
+const TUBE_IN := 2.1             # ... and back again (less haste once it hangs, and his own gun is in his hand)
 var tube: GunHold                 ## the RPS-6 off his back, once he has had it in his hands
 var tube_up := false
 var tube_away := false            ## it isn't on him at all yet (it hangs on a wall)
@@ -2660,7 +2747,23 @@ func shoulder_tube(on: bool) -> float:
 		tube_alone = false
 	if body != null:
 		body.aim_rate = 1.0 / float(Guns.LIST[tube.what if on else gun].get("raise", 0.17)) if on or gun != "" else 6.0
-	return TUBE_OUT * (1.0 - tube.draw) if on else TUBE_IN * tube.draw
+	return TUBE_OUT * (1.0 - tube.draw) if on else _stow_time()
+
+
+## It is heavy: he is slowest where he has it farthest out from him, and that arm
+## goes round under it. (It takes him as long all in all.)
+static func _tube_pace(draw: float) -> float:
+	return 1.05 * (1.0 - 0.35 * exp(-pow((draw - 0.5) / 0.06, 2.0)))
+
+
+## Off a wall he has it home on his back a little sooner, and that hand has as
+## much longer to get to the gun that still hangs there.
+static func _tube_haste(draw: float) -> float:
+	return lerpf(0.88, lerpf(1.20, 1.0, TrooperRig.ease(draw, 0.44, 0.52)), TrooperRig.ease(draw, 0.24, 0.32))
+
+
+func _stow_time() -> float:
+	return TUBE_IN / tube_quick * (tube.draw + (0.0 if tube_alone else 0.4 * minf(tube.draw, GunHold.LETS_GO)))
 
 
 ## Onto his back from in front of him, where he has just taken it off a wall:
@@ -2763,9 +2866,8 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 func _weapons(dt: float, w: float, aim: Vector3) -> void:
 	if _tube_out():
 		# His own gun goes on its sling first, and comes off it last.
-		tube.draw = move_toward(tube.draw, 1.0 if tube_up else 0.0, dt * tube_quick / (TUBE_OUT if tube_up else TUBE_IN))
+		tube.draw = move_toward(tube.draw, 1.0 if tube_up else 0.0, dt * tube_quick * _tube_pace(tube.draw) * (_tube_haste(tube.draw) if tube_alone else 1.0) / (TUBE_OUT if tube_up else TUBE_IN if tube_alone or tube.draw > GunHold.LETS_GO else TUBE_IN * 1.4))
 		slung = clampf(tube.draw / 0.24, 0.0, 1.0) if not tube_alone else 0.0
-		_across = TrooperRig.ease(tube.draw, 0.34, 0.62)
 		if _tube_back != null:
 			_tube_back.visible = tube.draw <= GunHold.LEAVES - 0.02
 		if hold != null and _held_by_layer():
@@ -2776,11 +2878,13 @@ func _weapons(dt: float, w: float, aim: Vector3) -> void:
 		else:
 			_place_gun()
 		if tube_alone:
-			_reach_round()
+			_hung = false
 		else:
 			_on_sling(dt)
 		tube.step(_sk, dt, w, aim)
 		return
+	if tube != null and tube.looking():
+		tube.look_up(_sk, dt)
 	if _held_by_layer():
 		hold.step(_sk, dt, w, aim)
 		return

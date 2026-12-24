@@ -21,8 +21,36 @@ extends RefCounted
 ## `up` its top, `elbow` the way the gun hand's elbow goes and `elbow_o` the
 ## other one's, `both` whether the other hand is on it, `lean` his back's
 ## share (degrees: forward, round to his left, over to his left).
+## `turned`: instead of the second of those, which way his chest faces in the
+## end, whatever clip he runs to (degrees to his left).
+##
+## Two hands on something long, and nothing of him in its way (measured
+## frame by frame on all of his clips): `main` and `other` in a hold which of
+## its places the hands are on there, `swap` the seconds his gun hand takes to
+## get to its one, `by` how a hand lies halfway from one place to another,
+## `round` how far it goes over the gun's top on the way, `wing` where his elbow
+## goes meanwhile, out of the way of the stock. `girth` the length of the gun
+## that keeps off his legs (GunHold._off_his_legs). `lift` how far the muzzle of
+## one with a "reach" goes up while he steps past an edge (1 = straight up; and
+## how far it rolls over with that, in degrees), "over" the hold for that as he
+## gets down behind it, "past" the one as he gets up there with no foe to aim
+## at and turns. `look` how far his head goes down to it.
+##
+## One he feels the weight of (the Z-6 most): `steady` how little it turns with
+## his shoulders from one step to the next, `heft` how much of its weight goes
+## into his knees as it comes down, `lets` how fast his other hand comes on
+## and off it (1 = in a second). In a hold: `out` the least it takes him to get
+## out of that one into the next (seconds), `about` where on it that turns it
+## (the hand that has it; else its grip), `till` how far one hand has to be
+## there before the other lets go. A pat on it: `pats` how far his other hand is
+## off it (seconds in the hold, metres), `tips` how that rocks it (degrees),
+## `knock` when it lands.
 
 const K := 1.8 / 1.42            # the files' own size to a clone's
+
+## The DC-15A: how his right hand lies halfway from its grip to its barrel, and
+## how far off the straight line it is there.
+const BY_BARREL := {"at": Vector3(-0.040, 0.070, 0.07), "fingers": Vector3(-0.51, -0.81, 0.31), "palm": Vector3(0.25, 0.20, 0.95)}
 
 const LIST := {
 	# The DC-17 in both hands: his right high up on the grip, his left closed
@@ -36,12 +64,19 @@ const LIST := {
 		"elbow": Vector3(-0.55, -0.85, -0.1), "elbow_o": Vector3(0.6, -0.85, -0.05)},
 	# The DC-15A, twice as long as the carbine. (`above`, `fore`: for the old
 	# ways of holding a rifle, a rider's in the gunship.)
-	"dc15a": {"file": "dc15a", "rifle": true, "across": true, "main": "grip", "burst": {"n": 2, "gap": 0.27, "big": 1.25}, "sound": ["rifle_long", 0.0], "follow": 23.0, "rise": 5.0, "back": 0.045, "time": 0.36, "raise": 0.46, "cheek": Vector3(5.0, 0.0, 15.0),
-		"grip": Vector3(0.0, -0.033, 0.1065), "above": 0.071, "fore": [0.25, 0.36], "muzzle": Vector3(0.0, 0.038, -0.88),
+	"dc15a": {"file": "dc15a", "rifle": true, "across": true, "main": "grip", "burst": {"n": 2, "gap": 0.27, "big": 1.25}, "sound": ["rifle_long", 0.0], "follow": 23.0, "rise": 5.0, "back": 0.045, "time": 0.36, "raise": 0.46, "lets": 3.0, "cheek": Vector3(5.0, 0.0, 15.0),
+		"grip": Vector3(0.0, -0.033, 0.1065), "above": 0.071, "fore": [0.25, 0.36], "muzzle": Vector3(0.0, 0.038, -0.88), "girth": [-0.20, -0.75, 0.078, -0.035],
 		"hands": {
-			"grip": {"at": Vector3(0.0, -0.033, 0.1065), "fingers": Vector3(0.0, -0.3, -0.954), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.75, "fire": 0.35},
-			"other": {"at": Vector3(0.0, 0.006, -0.15), "fingers": Vector3(0.8, 0.0, -0.6), "palm": Vector3(0.0, 1.0, 0.0), "side": "l", "curl": 0.75},
-			"up": {"at": Vector3(0.0, 0.0, -0.45), "fingers": Vector3(0.0, -1.0, 0.12), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 0.8, "rest": 0.8, "fire": 0.8}},
+			"grip": {"at": Vector3(0.0, -0.033, 0.1065), "fingers": Vector3(0.0, -0.3, -0.954), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.75, "fire": 0.35, "by": BY_BARREL},
+			"other": {"at": Vector3(0.0, 0.006, -0.125), "fingers": Vector3(0.8, 0.0, -0.6), "palm": Vector3(0.0, 1.0, 0.0), "side": "l", "curl": 0.75},
+			# (barrel up, his fist is further round it: his forearm goes past the stock)
+			"high": {"at": Vector3(0.0, -0.033, 0.1065), "fingers": Vector3(-0.395, -0.497, -0.773), "palm": Vector3(-0.914, 0.122, 0.388), "curl": 1.0, "rest": 0.75, "fire": 0.35, "wing": Vector3(-0.93, 0.15, 0.1), "by": BY_BARREL},
+			# (flat on the pack at its right side)
+			"pack": {"at": Vector3(0.105, 0.037, -0.07), "fingers": Vector3(0.0, -0.6, 0.8), "palm": Vector3(-1.0, 0.0, 0.0), "side": "l", "curl": 0.35,
+				"by": {"at": Vector3(-0.006, 0.043, 0.083), "fingers": Vector3(0.55, -0.35, -0.76), "palm": Vector3(0.57, -0.50, 0.65), "side": "l"}},
+			# (round it where it balances, and up under the muzzle)
+			"mid": {"at": Vector3(0.0, 0.0, -0.337), "fingers": Vector3(0.70, -0.56, 0.43), "palm": Vector3(0.62, 0.78, 0.0), "curl": 0.8, "rest": 0.9, "fire": 0.9},
+			"up": {"at": Vector3(0.0, 0.02, -0.477), "fingers": Vector3(0.77, 0.26, 0.58), "palm": Vector3(-0.32, 0.95, 0.0), "curl": 0.7, "rest": 0.8, "fire": 0.8}},
 		"elbow": Vector3(-0.6, -0.8, -0.2), "elbow_o": Vector3(0.45, -0.9, 0.0)},
 	# One in each hand.
 	"twin": {"file": "dc17", "small": true, "two": true, "main": "grip", "burst": {"n": 4, "gap": 0.115}, "sound": ["blaster_pistol", -1.0], "follow": 30.0, "rise": 14.0, "back": 0.045, "raise": 0.32, "pace": 1.05,
@@ -51,20 +86,28 @@ const LIST := {
 		"elbow": Vector3(-0.6, -0.8, -0.3)},
 	# The Z-6: his right hand on the grip behind it, his left on the handle
 	# across its top, and all of its weight at his hip.
-	"z6": {"file": "z6", "main": "grip", "burst": {"n": 14, "gap": 0.06, "wait": 0.3, "big": 0.9}, "sound": ["z6_shot", 0.0], "one": "z6_one", "follow": 17.0, "damp": 0.7, "kick": 15.0, "rise": 2.6, "back": 0.045, "shove": 0.045, "climb": 4.0, "brace": 0.07, "time": 0.5, "raise": 0.6, "pace": 0.78,
-		"grip": Vector3(0.0, 0.034, 0.463), "muzzle": Vector3(0.0, 0.0, -0.80), "spins": "cgi_z6_barrel_smd", "strapped": true, "across": true, "reach": 1.3,
+	"z6": {"file": "z6", "main": "grip", "burst": {"n": 14, "gap": 0.06, "wait": 0.3, "big": 0.9}, "sound": ["z6_shot", 0.0], "one": "z6_one", "follow": 17.0, "damp": 0.7, "kick": 15.0, "rise": 2.6, "back": 0.045, "shove": 0.045, "climb": 4.0, "brace": 0.07, "time": 0.5, "raise": 0.6, "pace": 0.78, "steady": 0.5, "heft": 0.6, "swap": 0.55, "lets": 3.0,
+		"grip": Vector3(0.0, 0.034, 0.463), "muzzle": Vector3(0.0, 0.0, -0.80), "spins": "cgi_z6_barrel_smd", "strapped": true, "across": true, "reach": 1.3, "lift": Vector2(0.20, -14.0), "girth": [0.30, -0.78, 0.113, -0.01],
 		"hands": {
-			"grip": {"at": Vector3(0.0, 0.034, 0.463), "fingers": Vector3(0.0, 0.25, -0.97), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.6, "fire": 0.3},
-			"other": {"at": Vector3(-0.02, 0.166, -0.012), "fingers": Vector3(0.0, -0.1, -1.0), "palm": Vector3(0.0, -1.0, 0.1), "side": "l", "curl": 1.0}},
+			"grip": {"at": Vector3(0.0, 0.034, 0.463), "fingers": Vector3(0.08, 0.06, -1.0), "palm": Vector3(-1.0, 0.06, -0.08), "curl": 1.0, "rest": 0.6, "fire": 0.3},
+			"other": {"at": Vector3(-0.05, 0.166, -0.012), "fingers": Vector3(0.41, -0.32, -0.86), "palm": Vector3(0.0, -0.94, 0.35), "side": "l", "curl": 1.0},
+			# (upright, his fist is over its grip from above; and his right hand
+			# alone on the handle on top)
+			"under": {"at": Vector3(0.0, 0.034, 0.463), "fingers": Vector3(-0.49, -0.84, 0.23), "palm": Vector3(-0.82, 0.36, -0.45), "curl": 1.0, "rest": 0.9, "fire": 0.9},
+			"top": {"at": Vector3(-0.037, 0.166, -0.012), "fingers": Vector3(0.10, 0.01, -1.0), "palm": Vector3(0.0, -1.0, -0.01), "curl": 1.0, "round": 0.05}},
 		"elbow": Vector3(-0.5, -0.3, -0.8), "elbow_o": Vector3(0.8, -0.55, -0.1), "over_elbow": Vector3(-0.55, -0.85, -0.45)},
 	# The RPS-6 on his right shoulder: a hand on the grip under it, the other
 	# under the tube ahead of that.
-	"rps6": {"file": "rps6", "main": "grip", "burst": {"n": 1, "gap": 0.1, "big": 1.6}, "sound": ["rocket_launch", 0.0], "follow": 20.0, "damp": 0.7, "kick": 26.0, "kick_k": 200.0, "kick_damp": 16.0, "rise": 12.0, "back": 0.10, "shove": 0.085, "rock": Vector3(-8.0, -7.0, 1.5), "climb": 5.0, "brace": 0.05, "time": 0.45, "raise": 0.5,
+	"rps6": {"file": "rps6", "main": "grip", "burst": {"n": 1, "gap": 0.1, "big": 1.6}, "sound": ["rocket_launch", 0.0], "follow": 20.0, "damp": 0.7, "kick": 26.0, "kick_k": 200.0, "kick_damp": 16.0, "rise": 12.0, "back": 0.10, "shove": 0.085, "rock": Vector3(-8.0, -7.0, 1.5), "climb": 5.0, "brace": 0.05, "time": 0.45, "raise": 0.5, "cheek": Vector3(0.0, 0.0, -5.0),
 		"grip": Vector3(0.0, -0.048, -0.162), "muzzle": Vector3(0.0, 0.035, -0.58),
 		"hands": {
-			"grip": {"at": Vector3(0.0, -0.048, -0.162), "fingers": Vector3(0.0, -0.5, -0.86), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.8, "fire": 0.4},
-			"other": {"at": Vector3(0.0, 0.008, -0.40), "fingers": Vector3(0.8, 0.0, -0.6), "palm": Vector3(0.0, 1.0, 0.0), "side": "l", "curl": 0.5}},
-		"elbow": Vector3(-0.35, -0.95, 0.15), "elbow_o": Vector3(0.45, -0.9, 0.1)},
+			"grip": {"at": Vector3(0.0, -0.048, -0.162), "fingers": Vector3(0.0, -0.17, -0.985), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.8, "fire": 0.4},
+			# (up on his shoulder his forearm comes to it from below and outside)
+			"shoulder": {"at": Vector3(0.0, -0.048, -0.162), "fingers": Vector3(-0.25, 0.17, -0.95), "palm": Vector3(-0.966, -0.13, 0.225), "curl": 1.0, "rest": 0.8, "fire": 0.4},
+			"other": {"at": Vector3(0.002, -0.002, -0.34), "fingers": Vector3(0.88, 0.21, -0.43), "palm": Vector3(-0.26, 0.97, -0.05), "side": "l", "curl": 0.3},
+			# (across his front that arm comes to it from behind it)
+			"across": {"at": Vector3(0.012, -0.004, -0.34), "fingers": Vector3(0.96, 0.26, -0.05), "palm": Vector3(-0.27, 0.95, -0.11), "side": "l", "curl": 0.3}},
+		"elbow": Vector3(-0.80, -0.60, 0.05), "elbow_o": Vector3(0.45, -0.9, 0.1)},
 }
 
 const HOLDS := {
@@ -82,57 +125,73 @@ const HOLDS := {
 	},
 	"dc15a": {
 		"rest": {"at": Vector3(-0.10, -0.27, 0.265), "way": Vector3(0.55, -0.46, 0.70)},
-		"walk": {"at": Vector3(-0.10, -0.26, 0.265), "way": Vector3(0.57, -0.42, 0.71)},
-		"run": {"at": Vector3(-0.09, -0.25, 0.275), "way": Vector3(0.66, -0.36, 0.66)},
-		"low": {"at": Vector3(0.01, -0.155, 0.30), "way": Vector3(0.77, 0.0, 0.64)},
+		"walk": {"at": Vector3(-0.095, -0.245, 0.243), "way": Vector3(0.57, -0.42, 0.71)},
+		"run": {"at": Vector3(-0.09, -0.25, 0.275), "way": Vector3(0.66, -0.36, 0.66), "swap": 1.0},
+		"low": {"at": Vector3(0.01, -0.155, 0.30), "way": Vector3(0.77, 0.0, 0.64), "elbow": Vector3(-0.48, -0.82, -0.32)},
 		# (with what he's behind on his left: the barrel past it, not into it)
 		"low_r": {"at": Vector3(-0.045, -0.195, 0.315), "way": Vector3(0.46, -0.16, 0.87), "lean": Vector3(0.0, -24.0, 0.0)},
 		# Up over the edge of what he gets down behind, or up from.
-		"over": {"at": Vector3(0.0, -0.15, 0.29), "way": Vector3(0.62, 0.48, 0.62), "time": 0.26},
-		"wall": {"at": Vector3(-0.12, -0.31, 0.20), "way": Vector3(0.24, 0.92, 0.30), "up": Vector3(0.0, 0.0, -1.0)},
+		"over": {"at": Vector3(-0.025, -0.140, 0.317), "way": Vector3(0.69, 0.52, 0.58), "up": Vector3(-0.09, 0.99, 0.12), "elbow": Vector3(-0.18, -0.84, -0.51), "elbow_o": Vector3(0.29, -0.83, 0.48), "time": 0.26},
+		"wall": {"at": Vector3(-0.111, -0.260, 0.276), "way": Vector3(0.476, 0.755, 0.450), "up": Vector3(0.29, 0.94, -0.20), "elbow": Vector3(-0.75, -0.65, 0.13), "elbow_o": Vector3(0.55, -0.80, -0.25), "main": "high"},
 		"one": {"at": Vector3(-0.25, -0.40, 0.08), "way": Vector3(-0.05, -0.60, 0.80), "both": 0.0},
-		# Upright before his chest, clear of everybody (just off the wall).
-		"port": {"at": Vector3(-0.12, -0.31, 0.20), "way": Vector3(0.24, 0.95, 0.14), "up": Vector3(0.0, 0.0, -1.0)},
-		# Across his chest, its top turned to his eyes: he looks it over.
-		"check": {"at": Vector3(-0.17, -0.31, 0.23), "way": Vector3(0.80, 0.34, 0.40), "up": Vector3(-0.30, 0.75, -0.60)},
-		# Its butt on the deck by his right boot, his hand round it under the
-		# muzzle.
-		"stand": {"at": Vector3(-0.29, -1.10, 0.09), "way": Vector3(0.02, 1.0, -0.03), "up": Vector3(0.0, 0.0, -1.0), "deck": Vector3(-0.29, 0.005, 0.10), "foot": Vector3(0.0, 0.045, 0.391), "main": "up", "both": 0.0,
-			"elbow": Vector3(-0.45, -0.1, -0.9)},
-		"aim": {"at": Vector3(0.055, -0.045, 0.30), "way": Vector3(0.74, 0.0, 0.67), "sway": 0.3},
+		# Out of a gunship, his other hand on her or out for balance: up before
+		# his chest in the one, or its muzzle is in the ground before he is.
+		"jump": {"at": Vector3(-0.150, -0.235, 0.290), "way": Vector3(0.40, 0.84, 0.36), "up": Vector3(0.31, 0.93, -0.20), "elbow": Vector3(-0.85, -0.48, -0.22), "main": "high", "both": 0.0, "swap": 0.45},
+		# Up across his chest, clear of everybody (just off the wall).
+		"port": {"at": Vector3(-0.128, -0.274, 0.268), "way": Vector3(0.411, 0.845, 0.342), "up": Vector3(0.31, 0.93, -0.20), "elbow": Vector3(-0.85, -0.48, -0.22), "elbow_o": Vector3(0.39, -0.86, 0.34), "main": "high", "time": 0.6, "swap": 0.45, "out": 0.6},
+		# Across him on its side: he looks down at its power pack and knocks it
+		# home with his left palm (Casper: "what is he doing there too?").
+		"check": {"at": Vector3(-0.121, -0.305, 0.254), "way": Vector3(0.850, 0.241, 0.468), "up": Vector3(0.55, 0.44, -0.71), "elbow": Vector3(-0.92, -0.35, 0.15), "elbow_o": Vector3(0.69, -0.55, 0.47), "main": "high", "other": "pack", "look": 0.9, "time": 0.62, "out": 0.62, "sway": 1.7,
+			"pats": [[0.62, 0.0], [0.82, 0.13], [0.92, -0.003], [1.16, 0.0]], "tips": [[0.66, 0.0], [0.88, 3.0], [0.98, -7.0], [1.22, -1.5], [1.45, 0.0]], "knock": 0.92},
+		# Upright at his side, his hand round it where it balances; and stood on
+		# its butt by his right boot: it slides down through that hand.
+		"trail": {"at": Vector3(-0.303, -0.819, 0.25), "way": Vector3(-0.258, 1.0, 0.292), "up": Vector3(-0.472, 0.0, -0.882), "main": "mid", "both": 0.0, "elbow": Vector3(-0.71, -0.18, 0.68), "time": 0.47, "swap": 0.39, "till": 0.2},
+		"stand": {"at": Vector3(-0.38, -1.065, 0.09), "way": Vector3(-0.107, 1.0, -0.143), "up": Vector3(-0.13, 0.0, -0.99), "deck": Vector3(-0.363, 0.005, -0.024), "foot": Vector3(0.0, 0.045, 0.391), "main": "up", "both": 0.0, "elbow": Vector3(-0.52, -0.15, -0.84), "swap": 0.5, "out": 0.7},
+		"aim": {"at": Vector3(0.055, -0.045, 0.30), "way": Vector3(0.74, 0.0, 0.67), "elbow": Vector3(-0.85, -0.50, -0.20), "sway": 0.3},
 	},
 	"twin": {
-		"rest": {"at": Vector3(-0.255, -0.415, 0.16), "way": Vector3(0.05, -0.66, 0.75)},
-		"walk": {"at": Vector3(-0.255, -0.40, 0.15), "way": Vector3(0.05, -0.60, 0.80), "swing": Vector3(0.02, 0.0, 0.07), "tip": 10.0},
-		"run": {"at": Vector3(-0.235, -0.285, 0.20), "way": Vector3(0.10, -0.12, 1.0), "swing": Vector3(0.05, 0.05, 0.13), "tip": 22.0},
-		"low": {"at": Vector3(-0.21, -0.27, 0.27), "way": Vector3(0.06, -0.22, 1.0)},
+		"rest": {"at": Vector3(-0.277, -0.412, 0.170), "way": Vector3(0.05, -0.66, 0.75)},
+		"walk": {"at": Vector3(-0.275, -0.40, 0.17), "way": Vector3(0.05, -0.60, 0.80), "swing": Vector3(0.02, 0.0, 0.07), "tip": 10.0},
+		"run": {"at": Vector3(-0.24, -0.275, 0.205), "way": Vector3(0.10, -0.12, 1.0), "swing": Vector3(0.05, 0.05, 0.13), "tip": 22.0},
+		# (Down on his right knee: the left one is up, and that pistol over it.)
+		"low": {"at": Vector3(-0.21, -0.27, 0.27), "way": Vector3(0.06, -0.22, 1.0),
+			"left": {"at": Vector3(0.185, -0.155, 0.26), "way": Vector3(-0.10, 0.12, 1.0), "mine": true}},
 		"wall": {"at": Vector3(-0.20, -0.14, 0.20), "way": Vector3(0.0, 0.85, 0.5)},
 		"reload": {"at": Vector3(-0.15, -0.16, 0.25), "way": Vector3(0.30, 0.80, 0.45)},
 		"aim": {"at": Vector3(-0.155, -0.02, 0.47), "way": Vector3(0.0, 0.0, 1.0), "sight": Vector3(0.0, 0.0, 1.0)},
 	},
+	# At his right hip, outside of it and ahead of it, the barrels across to his
+	# left: until v0.157 they lay in his thighs (Casper: "Walking with the z6 it
+	# clips through his leg, same with firing it"). His back leans away from it
+	# and turns after it, as a man's does with that much in his arms.
 	"z6": {
-		"rest": {"at": Vector3(-0.235, -0.37, 0.05), "way": Vector3(0.74, -0.22, 0.64)},
-		"walk": {"at": Vector3(-0.245, -0.315, 0.07), "way": Vector3(0.76, -0.12, 0.64), "lean": Vector3(-3.0, 0.0, 0.0)},
-		"run": {"at": Vector3(-0.25, -0.30, 0.075), "way": Vector3(0.80, 0.0, 0.60), "lean": Vector3(-4.0, 0.0, 0.0)},
-		"low": {"at": Vector3(-0.25, -0.25, 0.07), "way": Vector3(0.68, 0.0, 0.73)},
-		"low_r": {"at": Vector3(-0.25, -0.25, 0.04), "way": Vector3(-0.04, -0.20, 0.98)},
-		"wall": {"at": Vector3(-0.22, -0.32, 0.05), "way": Vector3(0.72, 0.42, 0.55)},
-		"port": {"at": Vector3(-0.21, -0.42, 0.145), "way": Vector3(0.36, 0.91, 0.21), "up": Vector3(-0.25, 0.3, -1.0)},
+		"rest": {"at": Vector3(-0.240, -0.369, 0.273), "way": Vector3(0.86, -0.35, 0.37), "up": Vector3(0.07, 0.98, -0.18), "lean": Vector3(-12.0, 2.0, -4.9), "elbow": Vector3(-0.92, -0.01, -0.38), "elbow_o": Vector3(0.23, -0.97, 0.11)},
+		"walk": {"at": Vector3(-0.241, -0.314, 0.276), "way": Vector3(0.85, -0.26, 0.46), "up": Vector3(0.07, 0.99, -0.14), "lean": Vector3(-20.3, -27.3, -1.5), "elbow": Vector3(-0.90, -0.31, -0.30), "elbow_o": Vector3(0.93, -0.27, -0.24), "swing": Vector3(0.014, -0.005, -0.011), "tip": -3.3},
+		"run": {"at": Vector3(-0.287, -0.321, 0.235), "way": Vector3(0.73, -0.18, 0.66), "up": Vector3(0.21, 0.95, -0.24), "lean": Vector3(-20.9, 0.0, -4.0), "elbow": Vector3(-0.57, 0.29, -0.77), "elbow_o": Vector3(0.12, -0.99, -0.01), "swing": Vector3(-0.007, -0.003, -0.027), "tip": -0.8, "swap": 0.9, "turned": -49.7},
+		"low": {"at": Vector3(-0.125, -0.253, 0.252), "way": Vector3(0.87, 0.05, 0.49), "up": Vector3(0.16, 0.95, -0.27), "lean": Vector3(-43.7, 1.3, 0.4), "elbow": Vector3(-0.76, -0.15, -0.64), "elbow_o": Vector3(0.17, -0.74, -0.66)},
+		"low_r": {"at": Vector3(-0.111, -0.291, 0.210), "way": Vector3(0.48, 0.31, 0.82), "up": Vector3(0.20, 0.97, -0.10), "lean": Vector3(-11.6, -33.5, -0.5), "elbow": Vector3(-0.34, -0.91, -0.24), "elbow_o": Vector3(0.57, -0.81, 0.13)},
+		"wall": {"at": Vector3(-0.185, -0.312, 0.161), "way": Vector3(0.60, 0.05, 0.80), "up": Vector3(0.26, 0.95, -0.19), "elbow": Vector3(-0.65, -0.38, -0.65), "elbow_o": Vector3(0.58, -0.81, -0.09)},
+		# Heaved up over the edge of what he gets down behind, or up from.
+		"over": {"at": Vector3(-0.096, -0.294, 0.256), "way": Vector3(0.74, 0.25, 0.62), "up": Vector3(0.17, 0.97, -0.19), "lean": Vector3(-24.4, -5.0, -2.2), "elbow": Vector3(-0.64, -0.67, -0.38), "elbow_o": Vector3(0.40, -0.81, -0.43), "time": 0.5},
+		# ... and right up, both elbows under it, as he swings it round over that.
+		"past": {"at": Vector3(-0.051, -0.270, 0.233), "way": Vector3(0.65, 0.45, 0.61), "up": Vector3(0.22, 0.96, -0.20), "lean": Vector3(-29.3, -4.2, -0.9), "elbow": Vector3(-0.23, -0.95, 0.21), "elbow_o": Vector3(0.51, -0.82, 0.27), "time": 0.5},
+		# Upright before his right side, his fist over the grip from above.
+		"port": {"at": Vector3(-0.235, -0.426, 0.208), "way": Vector3(0.06, 0.92, 0.39), "up": Vector3(0.345, 0.933, 0.105), "elbow": Vector3(-0.43, 0.21, -0.88), "elbow_o": Vector3(0.81, -0.54, 0.22), "main": "under", "out": 0.85},
 		# Low at his side by the handle on top, its muzzle just off the deck; and
 		# stood on that by his right boot.
-		"trail": {"at": Vector3(-0.35, -0.05, -0.08), "way": Vector3(0.0, -0.95, 0.32), "up": Vector3(0.0, 0.32, 0.95), "main": "other", "both": 0.0, "elbow": Vector3(-0.35, -0.2, -0.9)},
-		"stand": {"at": Vector3(-0.36, -0.10, 0.06), "way": Vector3(0.0, -1.0, 0.04), "up": Vector3(0.0, 0.0, 1.0), "deck": Vector3(-0.36, 0.005, 0.07), "main": "other", "both": 0.0,
-			"elbow": Vector3(-0.35, -0.2, -0.9)},
-		"reload": {"at": Vector3(-0.24, -0.30, 0.07), "way": Vector3(0.80, 0.34, 0.50), "up": Vector3(-0.35, 1.0, -0.2)},
-		"aim": {"at": Vector3(-0.24, -0.405, 0.0), "way": Vector3(0.62, 0.0, 0.78), "lean": Vector3(-5.0, 0.0, 0.0), "sway": 0.4},
+		"trail": {"at": Vector3(-0.423, -0.11, -0.238), "way": Vector3(0.07, -0.93, 0.37), "up": Vector3(-0.11, 0.0, 0.99), "main": "top", "both": 0.0, "elbow": Vector3(-0.74, 0.13, -0.66), "time": 0.8, "swap": 0.85, "till": 0.62, "about": Vector3(-0.037, 0.132, -0.475)},
+		"stand": {"at": Vector3(-0.32, -0.16, -0.18), "way": Vector3(-0.058, -1.0, 0.192), "up": Vector3(0.21, 0.0, 0.98), "deck": Vector3(-0.374, 0.005, -0.055), "main": "top", "both": 0.0,
+			"elbow": Vector3(-0.95, 0.19, -0.26), "out": 0.75},
+		"reload": {"at": Vector3(-0.170, -0.263, 0.285), "way": Vector3(0.78, 0.09, 0.62), "up": Vector3(0.17, 0.96, -0.21), "lean": Vector3(-20.6, -3.8, -1.1), "elbow": Vector3(-0.61, -0.04, -0.79), "elbow_o": Vector3(0.43, -0.90, 0.00)},
+		"aim": {"at": Vector3(-0.295, -0.283, 0.307), "way": Vector3(0.78, -0.25, 0.57), "up": Vector3(0.04, 1.00, -0.05), "lean": Vector3(-7.0, -0.5, -3.4), "elbow": Vector3(-0.77, 0.08, -0.64), "elbow_o": Vector3(0.29, -0.61, -0.73), "sway": 0.4},
 	},
 	"rps6": {
-		"rest": {"at": Vector3(-0.155, 0.075, 0.20), "way": Vector3(0.10, 0.12, 1.0)},
-		"walk": {"at": Vector3(-0.155, 0.075, 0.20), "way": Vector3(0.10, 0.12, 1.0)},
-		"run": {"at": Vector3(-0.20, -0.25, 0.24), "way": Vector3(0.52, -0.56, 0.62), "up": Vector3(0.25, 1.0, 0.15), "both": 1.0},
-		"low": {"at": Vector3(-0.155, 0.075, 0.20), "way": Vector3(0.10, 0.12, 1.0)},
-		"port": {"at": Vector3(-0.17, -0.27, 0.20), "way": Vector3(0.72, 0.25, 0.42), "up": Vector3(-0.3, 1.0, 0.0)},
-		"aim": {"at": Vector3(-0.155, 0.075, 0.20), "way": Vector3(0.0, 0.0, 1.0)},
+		"rest": {"at": Vector3(-0.195, 0.07, 0.27), "way": Vector3(0.05, 0.10, 1.0), "main": "shoulder"},
+		"walk": {"at": Vector3(-0.195, 0.07, 0.27), "way": Vector3(0.05, 0.10, 1.0), "main": "shoulder"},
+		"run": {"at": Vector3(-0.20, -0.25, 0.24), "way": Vector3(0.52, -0.56, 0.62), "up": Vector3(0.25, 1.0, 0.15), "both": 1.0, "elbow": Vector3(-0.75, -0.25, -0.60)},
+		"low": {"at": Vector3(-0.195, 0.07, 0.27), "way": Vector3(0.05, 0.10, 1.0), "main": "shoulder"},
+		"port": {"at": Vector3(-0.18, -0.11, 0.27), "way": Vector3(0.90, 0.02, 0.40), "up": Vector3(-0.03, 1.0, 0.0), "other": "across"},
+		"aim": {"at": Vector3(-0.195, 0.07, 0.27), "way": Vector3(0.0, 0.0, 1.0), "main": "shoulder"},
 	},
 }
 

@@ -1528,15 +1528,29 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 
 ## Anything but a carbine rides her down as the man on a strap can have it
 ## (v0.150): a Z-6 or a DC-15A stood on her deck by his boot, two pistols in
-## their holsters. As he sets off it comes into both hands; an ARC draws as
-## his boots are on the ground.
+## their holsters. As he sets off it comes into both hands; an ARC draws as he
+## lets go of her.
 func _bears(m: Dictionary, rig: TrooperRig, ab: String, grab: float, t: float) -> void:
 	if rig.gun == "twin":
-		rig.carry = "away" if t < float(m.t_land) + 0.05 and (ab in ["low", "high", "post"] or m.style in ["post", "vault"]) else ""
+		# (An ARC with no hand on her as he goes out has them up before his
+		# chest from there until he is down: low before him, they went through
+		# his knees as he got up and as he landed.)
+		var strap: bool = ab in ["low", "high"]
+		var up_from := float(m.t_move) if strap else float(m.t_out) - (1.1 if ab == "kneel" else 0.6)
+		if m.style in ["post", "vault"]:
+			rig.carry = "away" if t < float(m.t_land) + 0.05 else ""
+		elif strap and t < up_from:
+			rig.carry = "away"
+		else:
+			rig.carry = "wall" if t > up_from and t < float(m.t_land) + 0.25 else ""
 	elif ab in ["low", "high"] and grab > 0.75:
 		rig.carry = "stand"
 	else:
-		rig.carry = ""
+		rig.carry = "jump" if rig.gun == "dc15a" and rig.one_hand_w > 0.3 else ""
+	# (A Z-6 goes up as he drops, or gets down with a hand on her deck: his
+	# knees come up where its barrels were. And over his first stride.)
+	rig.muzzle_up = rig.gun == "z6" and t > float(m.t_out) - (0.7 if m.style == "vault" else 0.35) and t < float(m.t_land) + 0.6
+	rig.muzzle_high = rig.muzzle_up and m.style == "vault" and t < float(m.t_out)      # (bent over that hand it would point at the ground)
 
 
 ## Where the battle is played from (the view's own camera place).
@@ -1561,6 +1575,7 @@ func _finish() -> void:
 		(e.rig as TrooperRig).drive("")
 		(e.rig as TrooperRig).one_hand_w = 0.0
 		(e.rig as TrooperRig).carry = ""
+		(e.rig as TrooperRig).muzzle_up = false
 		if (e.rig as TrooperRig).body != null:
 			(e.rig as TrooperRig).body.look_at = null
 		e.label.visible = true

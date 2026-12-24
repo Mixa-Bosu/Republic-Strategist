@@ -253,6 +253,7 @@ const MESHES := {
 	"kama": ["kama", true], "clone_kama_gear": ["kama", true],
 	"commander_rankplate": ["plate", true], "arm_antenna_right": ["antenna", true],
 	"holsters": ["holster", true], "single_holster": ["holster", true],
+	"holster_open_l": ["holster", true], "holster_open_r": ["holster", true], "holster_pistol_l": ["holster", true], "holster_pistol_r": ["holster", true],
 	"chest_strap": ["old_strap", true], "chest_pad_strap": ["old_strap", true], "bandolier": ["straps", true], "cross_strap": ["cross", true], "arc_chestplate": ["chest", true],
 	"arf_kilt": ["kilt", true, "*"], "ammo_pouch": ["pouch", true],
 	"shoulder_clip": ["clip", true], "comm_box": ["gear", true], "one_aerial": ["comms2", true, "*"], "rps6_launcher": ["back", "rocket"],
@@ -843,7 +844,16 @@ const FITS := {"bandolier": {"p": "bandolier_pauldron.scn", "c": "bandolier_cros
 	"cross_strap": {"p": "cross_strap_pauldron.scn", "g": "cross_strap_comm.scn", "gp": "cross_strap_comm_pauldron.scn"},
 	"radio_pack": {"o": "radio_pack_over.scn", "a": "radio_pack_arc.scn"}, "poncho_scarf": {"r": "poncho_scarf.scn"}}
 
+## The holsters of a man whose DC-17s are real guns (tools/bake_holsters.gd):
+## the leather, and a pistol of the right size home in each, on their own so
+## that GunHold can take them out (Casper, Dec 24: "have the holsters but no
+## pistols in them ... swap ... once he puts them away"). Everybody else keeps
+## the ones in his armour's file, pistols and all.
+const HOLSTERS := "res://assets/models/holsters_dc17.scn"
+
 static func add_parts(model: Node, b: Dictionary) -> void:
+	if b.get("holster", false) and Guns.LIST.get(b.get("gun", ""), {}).get("small", false):
+		_add(model, HOLSTERS)
 	for mesh in ADD_ONS:
 		if mesh == "radio_hoses" and model.find_children("helmet_smd", "MeshInstance3D", true, false).is_empty():
 			continue   # (no other helmet has the holes for them)
@@ -856,6 +866,22 @@ static func add_parts(model: Node, b: Dictionary) -> void:
 			for part in _add(model, "res://assets/models/" + String(FITS.get(mesh, {}).get(under, ADD_ONS[mesh]))):
 				if mesh == "poncho_scarf":
 					part.material_override = PonchoCloth.paint(b.back == "radio", false, String(b.get("cloth", "")))
+
+
+## The same for a man who is handed his pistol later (an officer in a battle).
+static func open_holsters(model: Node, b: Dictionary) -> void:
+	if not b.get("holster", false) or model.find_child("holster_open_l", true, false) != null:
+		return
+	_add(model, HOLSTERS)
+	var open := model.find_children("holster_open_*", "MeshInstance3D", true, false)
+	if open.is_empty():      # (no such file, or nothing to hang them on: he keeps his old ones)
+		return
+	for it in open:
+		Models.fix_materials(it, tex_prefixes(b))
+	for old in ["holsters_smd", "single_holster_smd"]:
+		var it := model.find_child(old, true, false) as MeshInstance3D
+		if it != null:
+			it.visible = false
 
 
 static func _add(model: Node, path: String) -> Array:
@@ -892,6 +918,7 @@ static func comes_off(mi: MeshInstance3D, b: Dictionary, part: String) -> bool:
 
 ## Shows and hides the model's parts.
 static func apply(model: Node, b: Dictionary) -> void:
+	var open := model.find_child("holster_open_l", true, false) != null
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		if mi.get_parent() is BoneAttachment3D:
 			continue   # (what he has in his hand isn't his armour)
@@ -902,6 +929,8 @@ static func apply(model: Node, b: Dictionary) -> void:
 		elif MESHES.has(n):
 			var rule: Array = MESHES[n]
 			show = b.get(rule[0]) == rule[1] and (rule.size() < 3 or b.helmet)
+			if open and n in ["holsters", "single_holster"]:
+				show = false
 		elif n == "new_head":
 			show = not b.helmet
 		elif n.begins_with("fhair"):
