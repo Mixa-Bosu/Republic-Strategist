@@ -1,0 +1,87 @@
+class_name LivePlace
+extends Node3D
+## A place a scene can play in, in real time (Casper, Dec 24: "what if instead
+## of a visual novel style thing we had the scenes play out in real time with
+## text above their heads, and we're watching from either first person or a
+## locked camera in the corner of the room").
+##
+## It builds itself and hands over plain data. Whoever plays the scene (the
+## scene player, the pilot's run, a test) reads that and never has to know how
+## the place is made:
+##
+##   [place vet_lift red]     loads scripts/live/places/vet_lift.gd and calls
+##                            build(["red"]) once
+##   p.start                  the mark where you begin
+##   p.marks["door"]          where a man stands and which way he looks
+##   p.cams["corner"]         a camera of its own: {at, look, fov, room}
+##   p.walls / boxes / circles / floor_at      for HubWalk, as they are
+##   [do gas on]              cue("gas", ["on"]): something the place does
+##   [wait_cue gas]           holds the story until the place emits done("gas")
+##
+## Metres. y is up, the floor is y = 0 unless floor_at says otherwise. A mark
+## looks along its own +z, as a TrooperRig does. You (HubWalk) look along -z,
+## so use mark_yaw() to stand on one.
+
+signal done(what: String)              # a cue has run its course, for [wait_cue]
+
+var marks := {}                        # name -> Transform3D, in this node's space
+var start := ""                        # the mark where you begin
+var men := {}                          # id -> the figure standing here (TrooperRig, DroidRig ...)
+var cams := {}                         # name -> {at, look: Vector3 or a man's id, fov, room: AABB, a list of them, or null}
+var walls: Array = []                  # [Vector2 outward normal, float distance]
+var boxes: Array = []                  # [Transform2D, Vector2 half size]
+var circles: Array = []                # [Vector2 middle, float radius]
+var floor_at := Callable()             # floor height at (x, z), or empty: flat
+var env: Environment                   # its sky, light and haze
+var light: Node3D                      # its lamps, if whoever shows it wants them off
+
+
+## Build it, once. args: the words after the place's name, for a place that can
+## be in more than one state.
+func build(_args: Array) -> void:
+	pass
+
+
+## Its own life: lamps that flicker, a sign, rain. The player calls it.
+func tick(_delta: float) -> void:
+	pass
+
+
+## Something this place does when a scene says so. True if it knows the word.
+func cue(_what: String, _args := []) -> bool:
+	return false
+
+
+func mark(called: String, at: Vector3, yaw := 0.0) -> Transform3D:
+	marks[called] = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), at)
+	return marks[called]
+
+
+## The heading HubWalk needs to look the way a mark looks.
+func mark_yaw(called: String) -> float:
+	var z: Vector3 = (marks[called] as Transform3D).basis.z
+	return atan2(-z.x, -z.z)
+
+
+## A fixed camera. look: a point, or a man's id to turn after him. room: the
+## space it belongs to. The corner cameras cut to the one whose room the man
+## they follow is in, as the old games did.
+func camera(called: String, at: Vector3, look: Variant, fov := 60.0, room: Variant = null) -> void:
+	cams[called] = {"at": at, "look": look, "fov": fov, "room": room}
+
+
+## Something solid for the walker: a box by its middle, its full size and how
+## far it is turned.
+func solid(at: Vector3, size: Vector3, yaw := 0.0) -> void:
+	boxes.append(HubWalk.box_from(Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), at), size))
+
+
+func post(at: Vector3, r: float) -> void:
+	circles.append([Vector2(at.x, at.z), r])
+
+
+## A long wall between two points on the floor: a box as thick as `thick`.
+func wall_between(a: Vector2, b: Vector2, thick := 0.3) -> void:
+	var mid := (a + b) * 0.5
+	var way := b - a
+	boxes.append([Transform2D(way.angle(), mid), Vector2(way.length() * 0.5, thick * 0.5)])
