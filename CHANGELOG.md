@@ -3,6 +3,24 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.154 (Dec 24): Every class has two masteries
+Casper, on "Give the other nine classes a second mastery too?": "Yes, add nine new ones". So a new warrant officer picks one of two in every class.
+
+- **Infantry, Return Fire:** a clone who is shot at on the enemy turn fires back, twice a turn. Beside Hold the Line.
+- **Medic, Adrenaline:** a medkit also gives the clone it heals 1 more action. Beside Not on My Watch.
+- **Signaller, Concentrate Fire:** the first shot of a turn brings one clone in range along, at the same droid. Beside Blackout.
+- **Pilot, Wingman:** he and the clone nearest to him (6 tiles) aim and crit better, and are harder to hit. Works aboard ships too. Beside Gunship on Station.
+- **Ordnance, Quick Hands:** detonators, rockets and droid poppers cost 1 action. Beside Chain Reaction.
+- **Heavy, Nowhere to Run:** every droid he shoots at has 1 action less next turn. Beside Barrels Hot.
+- **ARC, One in Each Hand:** every shot is two, the other pistol at a second droid, both at once. Beside Untouchable.
+- **BARC, Speed Kills:** 2 more damage once he has moved 4 tiles. Beside Full Throttle.
+- **Commando, Vibroblade:** a button of its own. The blade comes out of his gauntlet, 5 damage to a droid next to him, never misses, and a kill gives him the action back. Beside Clear the Room.
+- The aiming card says who else will fire and how likely he is to hit ("Bell fires too 32%", "Second: B1-939 86%"), and counts what a perk adds to the damage. The medkit's card says "+1 action".
+- Warrant officers who have a mastery keep it. The other one is a perk swap away (his Class tab).
+- Checked: 254 small set-ups, every new one filmed in a fight, and about 350 fights without pictures: both masteries of a class win about as often.
+
+- For other code: `battle.shoot` is one order and everything that comes with it, `_one_shot` a single shot. `BattlePerks.answered` is who fires along or back. `BattlePerks.one_action(u)` says a droid has an action less (Blackout, Nowhere to Run). `Abilities.UTIL.blade`, `PerkFx.blade`. Auto-resolve walks a commando up to a droid his blade can finish.
+
 ## v0.153 (Dec 24): The new blasters have their own sounds, and a droid's parts know what they land on
 Casper's picks from the fourth round of the listening page.
 
