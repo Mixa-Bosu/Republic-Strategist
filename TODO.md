@@ -3,7 +3,7 @@
 What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
-## Waiting on Casper
+## 
 - [ ] **v0.172 the veteran and the elevator, my picks** (the story, the gas, one pack too few, who stays home, that you need a pilot, the chip, Vale's box and that they're gone for good are Casper's; the rest is his to change): the names Ferris Odom, Prism Court and Chaleydonia; how hard the top floor is; that Christophsis is shut until then; the songs under the lift and the fields (picked by reading about them, I can't hear them).
 - [ ] **A song for the lift.** It has a stand-in for now.
 - [ ] **Umbara** (approved, next): Bulwark and the 38th outside the prison, the way in, General Renn's escape, and Rook, Vale and Chime boarding his ship.
