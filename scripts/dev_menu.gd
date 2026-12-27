@@ -188,7 +188,7 @@ func _ready() -> void:
 		["Meet: 100th Clone Company", func(): return _meet("100"), "Their armour is in the lockers, as if you'd got Ante off Umbara. (The story itself doesn't move.)"],
 		["Meet: 50th Saberjowl Regiment", func(): return _meet("50"), "Their armour is in the lockers, as if you'd taken down TX-19 on Utapau. (The story itself doesn't move.)"],
 		["Meet: 83rd Chemical Warfare Regiment", func(): return _meet("83"), "Their armour is in the lockers, ponchos and radio backpacks too. (Nothing in the story opens it yet.)"],
-		["Miasma Company aboard", _miasma, "Creed, Hex, Litmus, Acrid and Moth on the first ship with room, in the reserves, to try out. Again: they leave."],
+		["Miasma Company aboard", _miasma, "Creed, Hex, Litmus, Acrid, Moth and Flamsley on the first ship with room, in the reserves, to try out. Again: they leave."],
 		["Unlock every regiment", func(): return _meet("*"), "Every regiment's armour opens in the Armoury, to look at."],
 		["Open the regiment channels", _channels.bind("open"), "All four commanders take your calls (the terminal behind Chime)."],
 		["Next commander calls", _channels.bind("call"), "The first one with nothing on calls right away."],
@@ -1387,7 +1387,7 @@ func _new_men() -> String:
 	return "No ship has room."
 
 
-## Miasma Company to try out: ordinary men on your roster, dressed as the four
+## Miasma Company to try out: ordinary men on your roster, dressed as the six
 ## of them. The story's own will be something else.
 func _miasma() -> String:
 	var here := _clones().filter(func(c): return c.t.has("tries"))
@@ -1412,8 +1412,8 @@ func _miasma() -> String:
 		Game._tag(sq)
 		Game._reserves_last(a)
 		Game.changed.emit()
-		return "Creed, Hex, Litmus, Acrid and Moth are aboard %s, in the reserves." % a.name
-	return "No ship has room for five."
+		return "Creed, Hex, Litmus, Acrid, Moth and Flamsley are aboard %s, in the reserves." % a.name
+	return "No ship has room for %d." % Cast.MIASMA.size()
 
 
 func _new_men_fight(kills: int) -> String:

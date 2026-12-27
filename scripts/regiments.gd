@@ -140,8 +140,11 @@ const GONE_KITS := {"kco": "trooper", "bly": "trooper", "commander": "trooper"}
 ## Which pieces a save knows. 2 (v0.146): the strap across the chest is one of
 ## its own. Before that the bandolier was all there was: who has it gets the
 ## strap with it (Casper: "the strap going across them should also be present
-## as well as the single strap").
-const PIECES := 2
+## as well as the single strap"). 3 (v0.178): a rider goes with only the strap
+## across (Casper, Dec 25: "The BARC only needs the strap that goes across"),
+## and Bell with only the bandolier his launcher hangs on. (What a man had in
+## his locker stays there.)
+const PIECES := 3
 
 
 static func carry_over(data: Dictionary) -> void:
@@ -150,7 +153,29 @@ static func carry_over(data: Dictionary) -> void:
 			data.regiments[company] = STAND_IN
 	for reg in GONE:
 		data.get("armour_open", {}).erase(reg)
-	_redress(data, int(data.get("pieces", 1)) < 2)
+	var knows := int(data.get("pieces", 1))
+	_redress(data, knows < 2)
+	if knows < 3:
+		_one_strap(data)
+
+
+## One strap for the riders and for Bell, wherever they are in the save.
+static func _one_strap(what: Variant) -> void:
+	for w in (what if what is Array else what.values()):
+		if w is Array or w is Dictionary:
+			_one_strap(w)
+	if not (what is Dictionary and what.has("rank") and what.get("body") is Dictionary):
+		return
+	var body: Dictionary = what.body
+	if String(what.get("cast", "")) == "torque":
+		body.erase("cross")
+	elif body.get("straps", false) and body.get("cross", "cross" in what.get("locker", ["cross"])) and _rides(what):
+		body.erase("straps")
+
+
+static func _rides(t: Dictionary) -> bool:
+	var kit := String(t.body.get("armour", ""))
+	return kit.ends_with("barc") if kit != "" else Classes.look(t) == "barc"
 
 
 ## Every trooper in the save, wherever he is kept (armies, the dock, the

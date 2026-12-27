@@ -9,7 +9,10 @@ extends SceneTree
 ## (NAME.json: points, normals, UVs, weights by bone name) are in the project's
 ## shared folder, strategist/bodygroups/json/.
 ## The radio backpack and its tubes: radio_pack.scn and radio_hoses.scn, from
-## strategist/radio_pack/json/, by name. The pack over a poncho and over an ARC's
+## strategist/radio_pack/json/, by name. The same pack over the strap across the
+## chest, over the bandolier, over both, and over both and a pauldron:
+## radio_pack_cross.scn, _sling.scn, _straps.scn and _pauldron.scn, same place.
+## The pack over a poncho and over an ARC's
 ## chest plate (radio_pack_over.scn, radio_pack_arc.scn) and the poncho's scarf
 ## (poncho_scarf.scn, poncho_scarf_bare.scn): strategist/chem_regiment/, by name.
 ## The paint is each regiment's "<reg>_<piece>.jpg".

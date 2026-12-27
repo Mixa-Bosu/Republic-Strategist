@@ -73,7 +73,9 @@ const OFF := 0.012               ## the net stays this far off them
 static var _paints := {}         ## the cloth's materials, with and without the backpack, and whose it is
 static var _hung := {}           ## how it hung on the last man it was put on (mesh -> knots), to start the next from
 
-var wind := Vector3.ZERO         ## in the world, metres a second
+var wind := Vector3.ZERO         ## in the world, metres a second; gusts come by themselves (set_wind)
+static var _clock := 0.0
+static var _clocked := -1
 
 var _rig: Node3D
 var _scarf: MeshInstance3D
@@ -397,9 +399,8 @@ func _go() -> void:
 		_settles = SETTLES_ON if _hung.has(_mi.mesh) else SETTLES
 		_start = _hung[_mi.mesh].duplicate() if _hung.has(_mi.mesh) else (_mi.mesh.get_meta("net").lies as PackedVector3Array).duplicate()
 	_t += _dt
-	var gust := 0.65 + 0.35 * sin(_t * 1.7) * sin(_t * 0.73 + 1.0) + 0.25 * sin(_t * 4.1 + 2.0)
 	_grav = turn * Vector3.DOWN * 9.8
-	_air = turn * (wind * gust - _speed)
+	_air = turn * (_blows(now.origin) - _speed)
 	# Far away, or behind you: fewer and rougher steps.
 	_ease_by = 0
 	var cam := get_viewport().get_camera_3d()
@@ -407,6 +408,33 @@ func _go() -> void:
 		var far := cam.global_position.distance_to(now.origin) * tan(deg_to_rad(cam.fov * 0.5)) * 2.0
 		_ease_by = 2 if far > 42.0 or (far > 4.0 and not cam.is_position_in_frustum(now * Vector3(0.0, _k, 0.0))) else (1 if far > 15.0 else 0)
 	_task = WorkerThreadPool.add_task(_work, true, "poncho")
+
+
+## The wind on him right now. Gusts and lulls come over the ground with the wind,
+## so men who stand apart get them one after another; and round every man it
+## swirls in its own way, at his own time (`_t` starts anywhere).
+func _blows(at: Vector3) -> Vector3:
+	var hard := wind.length()
+	if hard < 0.05:
+		return Vector3.ZERO
+	if Engine.get_process_frames() != _clocked:
+		_clocked = Engine.get_process_frames()
+		_clock += _dt
+	var dir := wind / hard
+	var aside := Vector3(dir.z, 0.0, -dir.x)
+	var g := _clock - (at.dot(dir) + at.dot(aside) * 0.35) / maxf(hard * 0.6, 0.8)
+	var gust := 0.5 + 0.5 * sin(g * 0.83 + 1.9 * sin(g * 0.31))
+	gust = 0.45 + 0.75 * gust * gust + 0.12 * sin(g * 2.9 + 1.3 * sin(g * 1.1))
+	var own := 0.16 * sin(_t * 3.7 + 1.6 * sin(_t * 0.9)) + 0.11 * sin(_t * 6.1 + 2.1 * sin(_t * 1.3))
+	var veer := 0.30 * sin(_t * 0.67) + 0.22 * sin(_t * 1.9 + 1.2 * sin(_t * 0.5))
+	return (dir * cos(veer) + aside * sin(veer) + Vector3.UP * (0.10 + 0.22 * own)) * hard * maxf(gust + own, 0.1)
+
+
+## The air round everybody (a man who's further off gets his gust later). About
+## 1.5 stirs the edges, 3 lifts them, 5 throws the cloth about.
+static func set_wind(under: Node, blows: Vector3) -> void:
+	for c in under.find_children("PonchoCloth", "PonchoCloth", true, false):
+		(c as PonchoCloth).wind = blows
 
 
 ## Beside the game: nothing in here may ask the scene for anything.

@@ -553,7 +553,9 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 			b.shoulder = "arc"; b.back = "arc"; b.kama = true; b.chest = true; b.holster = true; b.range = "up"
 		"arf":
 			b.kilt = true; b.holster = true; b.pouch = true
-		"barc", "heavy", "para":
+		"barc":
+			b.cross = true      # (Casper, Dec 25: "The BARC only needs the strap that goes across")
+		"heavy", "para":
 			b.straps = true; b.cross = true
 	# Officer gear by rank (Sergeant and up), heaviest at the top.
 	var r := Ranks.order(String(t.get("rank", "private")))
@@ -588,7 +590,8 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 			b.back = "arc"
 	if r <= Ranks.order("2lt"):
 		for k in our.get("officer", []):
-			b[k] = true
+			if not (k == "straps" and base_kit(kit) == "barc"):
+				b[k] = true
 	if r <= Ranks.order("sergeant"):
 		if b.shoulder == "none":
 			b.shoulder = "pauldron"
@@ -632,7 +635,7 @@ static func _strict(b: Dictionary, our: Dictionary, cls: String, base: String, r
 		b.antenna = false
 	if r <= Ranks.order("2lt"):
 		for k in our.get("officer", []):
-			if not (k == "visor" and base == "barc"):   # (a rider's officer has none)
+			if not (k in ["visor", "straps"] and base == "barc"):   # (a rider's officer has neither)
 				b[k] = true
 	if r <= Ranks.order("commander"):
 		b.merge(our.get("commander", {}), true)
@@ -847,10 +850,12 @@ const ADD_ONS := {"bandolier": "bandolier.scn", "cross_strap": "cross_strap.scn"
 ## The same bandolier and chest strap, lying over what is under them: "p" an
 ## officer's pauldron, "c" the chest strap (for the bandolier), "g" the
 ## canister on the comm box (for the chest strap). "o": the radio backpack over
-## a poncho, "a" with its straps over an ARC's chest plate and collar; "r": the poncho's scarf over that backpack's straps.
+## a poncho, "a" with its straps over an ARC's chest plate and collar, "c", "s"
+## and "cs" over the chest strap, the bandolier and both (Casper, Dec 25:
+## "make sure they dont clip over each others things"), "p" with them under an officer's pauldron; "r": the poncho's scarf over that backpack's straps.
 const FITS := {"bandolier": {"p": "bandolier_pauldron.scn", "c": "bandolier_cross.scn", "cp": "bandolier_both.scn"},
 	"cross_strap": {"p": "cross_strap_pauldron.scn", "g": "cross_strap_comm.scn", "gp": "cross_strap_comm_pauldron.scn"},
-	"radio_pack": {"o": "radio_pack_over.scn", "a": "radio_pack_arc.scn"}, "poncho_scarf": {"r": "poncho_scarf.scn"}}
+	"radio_pack": {"o": "radio_pack_over.scn", "a": "radio_pack_arc.scn", "p": "radio_pack_pauldron.scn", "s": "radio_pack_sling.scn", "c": "radio_pack_cross.scn", "cs": "radio_pack_straps.scn"}, "poncho_scarf": {"r": "poncho_scarf.scn"}}
 
 ## The holsters of a man whose DC-17s are real guns (tools/bake_holsters.gd):
 ## the leather, and a pistol of the right size home in each, on their own so
@@ -873,7 +878,7 @@ static func add_parts(model: Node, b: Dictionary) -> void:
 		if b.get(MESHES[mesh][0]) == MESHES[mesh][1]:
 			var under := ("c" if mesh == "bandolier" and b.cross else "g" if mesh == "cross_strap" and b.gear else "") + ("p" if b.shoulder != "none" else "")
 			if mesh == "radio_pack":
-				under = "o" if b.poncho else ("a" if b.chest or b.shoulder == "arc" else "")
+				under = "o" if b.poncho else ("a" if b.chest or b.shoulder == "arc" else ("p" if b.shoulder != "none" else ("c" if b.cross else "") + ("s" if b.straps else "")))
 			elif mesh == "poncho_scarf":
 				under = "r" if b.back == "radio" else ""
 			for part in _add(model, "res://assets/models/" + String(FITS.get(mesh, {}).get(under, ADD_ONS[mesh]))):

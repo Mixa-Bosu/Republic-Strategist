@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.178 (Dec 28): One strap for the riders, PTE Flamsley, and cloaks that blow in the wind
+Casper on the 83rd's BARC: "The BARC only needs the strap that goes across, make sure they dont clip over each others things as well", on Bell: "having the strap that goes across and the one that holds the RPS doesn't make sense, just give him the vertical strap that holds the RPS-6", and on the cloaks: "Every few seconds the cloaks they are wearing bob at the same time, and none of them are blowing in the wind."
+
+- **BARC troopers wear only the strap that goes across**, in every regiment and at every rank. If you want the bandolier on one of them too, it's still in his locker.
+- **Bell wears only the bandolier** his RPS-6 hangs on. Whisk from the 50th carries one the same way, so he goes without the other strap too.
+- **The radio backpack's straps lie on top** of whatever is on a man's chest, instead of through it. There's a fit for the strap across, for the bandolier, for both, and for a pauldron.
+- Older saves are put right the first time you load them. What you bought stays in the lockers.
+- **PTE Flamsley** joins Miasma Company, painted from Casper's drawing: fangs under his eyes, two bars on his shoulder, the hazard sign across his chest and green splashed up his arms and knees. The scar over his eye is cut down to the metal like Cpl Soi's. He comes aboard with the others in the dev menu ("Miasma Company aboard").
+- **The 83rd's cloaks blow in the wind.** Gusts and lulls come over the ground, so men who stand apart get them one after another, and round each man the air swirls in its own way. No two cloaks move the same.
+- For other code: `PonchoCloth.set_wind(node, wind)` sets the air round everybody under a node, in metres a second. 1.5 stirs the edges, 3 lifts them, 5 throws the cloth about.
+
 ## v0.177.2 (Dec 28): Your legs aboard the Mixoo-1
 - Look down on your walks through the ship and you see yourself there too, in every room, in that room's light. At the consoles, the holotable and the mess table you stay out of the picture.
 - Your shadow has a head.
