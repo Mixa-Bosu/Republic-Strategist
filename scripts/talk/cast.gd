@@ -385,7 +385,15 @@ static func along(mission: String) -> Array:
 
 ## Not here any more: he has fallen, or nobody knows where he is (Pods).
 static func gone(id: String) -> bool:
+	if Aboard.is_man(id):
+		return Aboard.trooper(id).is_empty()
 	return Game.cast_dead(id) or Pods.missing(id)
+
+
+## Off the ship for now: on an errand (Envoy), on a world's defence or aboard
+## another ship (Aboard).
+static func away(id: String) -> bool:
+	return Envoy.away(id) or Aboard.off(id)
 
 
 ## His name without the rank, as it stands on a roster ("Lance Corporal
@@ -432,6 +440,8 @@ static func safe(t: Dictionary) -> bool:
 ## Uro") is written here from his full name, so every rank is spelled the same
 ## way (Ranks.shorten); only a man with an odd one has it on his card.
 static func info(id: String) -> Dictionary:
+	if Aboard.is_man(id):
+		return Aboard.card(id)
 	if Envoy.promoted(id):
 		return _promoted(id)
 	if _cards.has(id):
@@ -454,7 +464,7 @@ static var _cards := {}
 ## you talk to them and find out their name".) Minks gave his in the opening;
 ## High Command call in by name.
 static func known(id: String) -> bool:
-	return id == "minks" or GUESTS.has(id) or ALLIES.has(id) and (not id in MIASMA or _miasma_met()) or COMMANDERS.has(id) or REMEMBERED.has(id) or Game.met.has("_all") or Game.met.has(id)
+	return id == "minks" or Aboard.is_man(id) or GUESTS.has(id) or ALLIES.has(id) and (not id in MIASMA or _miasma_met()) or COMMANDERS.has(id) or REMEMBERED.has(id) or Game.met.has("_all") or Game.met.has(id)
 
 
 ## The 83rd are strangers until Creed says who they are, by the wreck on

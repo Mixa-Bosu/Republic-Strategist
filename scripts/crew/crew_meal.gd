@@ -18,7 +18,6 @@ enum {TAKE, SERVE, CARRY, DROP, DOWN, PACK_OFF, HAT_OFF, EAT, HAT_ON, PACK_ON, U
 const SECS := {TAKE: 3.4, SERVE: 3.9, DROP: 1.4, DOWN: 0.8, PACK_OFF: 2.7, HAT_OFF: 1.8, HAT_ON: 1.6, PACK_ON: 2.7, UP: 0.85}
 const HELD := Vector3(0, 1.03, 0.36)         # a tray in both hands, standing
 const HELD_LOW := Vector3(0, 0.84, 0.4)      # and sitting
-const EDGE := Vector3(0.18, -0.018, -0.03)   # a palm under it, from its middle
 const TRAY_OUT := 0.44                       # how far ahead of him it is on the table
 const HAT_AT := Vector3(0.36, 0, 0.1)        # his helmet on the table, from his tray
 # His right hand with a strap of his pack in it (Casper: "he still bends his
@@ -542,7 +541,7 @@ func pose(delta: float) -> void:
 				_hands.on("l", "mug", _on_mug(inv), 0.42)
 			else:
 				_hands.on("l", "rest", _rest(1.0), 0.5)
-	_hands.apply(m.rig, delta, {"hat": Vector3(0.9, -0.3, 0.25), "strap": Vector3(0.45, -1.0, 0.1), "rest": Vector3(0.5, -0.75, -0.45), "pack": Vector3(0.45, -1.0, 0.1).slerp(Vector3(0.4, -0.35, -0.85), smoothstep(0.1, 0.6, _off())),
+	_hands.apply(m.rig, delta, {"tray": CrewHands.TRAY_ELBOW, "hat": Vector3(0.6, -1.0, -0.1), "strap": Vector3(0.45, -1.0, 0.1), "rest": Vector3(0.5, -0.75, -0.45), "pack": Vector3(0.45, -1.0, 0.1).slerp(Vector3(0.4, -0.35, -0.85), smoothstep(0.1, 0.6, _off())),
 		"mug": Vector3(0.85, -0.45, -0.3).slerp(Vector3(0.35, -1.0, 0.2).normalized(), _sip())})
 
 
@@ -551,15 +550,10 @@ func _both_on_tray(inv: Transform3D, takes: float) -> void:
 	_hands.on("r", "tray", _edge(inv, -1.0), takes)
 
 
-## Flat under the edge of his tray, his thumb over the rim (Casper: "Clones
-## hold their plate just a tad weird, their hands are currently going under").
-## Side 1 for his left.
+## Flat under the edge of his tray, his thumb over the rim, or by its sides
+## while it lies on something. Side 1 for his left.
 func _edge(inv: Transform3D, side: float) -> Array:
-	var x := inv * _tray.global_transform
-	var k := _rests()
-	return [x * Vector3(EDGE.x * side, EDGE.y, EDGE.z).lerp(Vector3(0.216 * side, 0.02, EDGE.z), k),
-		x.basis * Vector3(-0.3 * side, -0.2, 0.93).lerp(Vector3(0.05 * side, -0.3, 0.95), k),
-		x.basis * Vector3(-0.1 * side, 1.0, 0.2).slerp(Vector3(-1.0 * side, 0.1, 0.03).normalized(), k), -0.25, lerpf(0.8, 0.3, k)]
+	return CrewHands.on_tray(inv * _tray.global_transform, side, _rests())
 
 
 ## Is his tray lying on something (1), so that he has it by its sides?
@@ -608,7 +602,9 @@ func _on_spoon(inv: Transform3D) -> Array:
 func _on_hat(inv: Transform3D, side: float) -> Array:
 	var x := inv * _hat.global_transform if _hat != null else inv * m.body.worn_shape("helmet")
 	var size: Vector3 = _hat.get_meta("size") if _hat != null else Vector3(0.27, 0.3, 0.3)
-	return [x * Vector3(size.x * 0.47 * side, size.y * 0.4, 0.02), Vector3(-0.1 * side, 0.6, 0.55), Vector3(-1.0 * side, 0, 0), 0.12]
+	# (his fingers up while it's by his face, ahead when it goes down on the table)
+	var fingers := Vector3(-0.15 * side, 0.95, -0.28).lerp(Vector3(-0.12 * side, 0.1, 0.99), smoothstep(1.25, 0.95, x.origin.y))
+	return [x * Vector3(size.x * 0.47 * side, size.y * 0.4, 0.02), fingers, Vector3(-1.0 * side, 0, 0), 0.12]
 
 
 ## His fist round the strap of it: up at his chest, ahead as it passes his

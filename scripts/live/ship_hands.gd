@@ -69,6 +69,12 @@ static func on_rig(r: TrooperRig) -> ShipHands:
 	return h
 
 
+## That hand is shut already, round something he had before.
+func fist(s: String) -> void:
+	closed[s] = 1.0
+	_shut[s] = 1.0
+
+
 ## That hand to a place, or on along with it. `at` is asked every frame.
 func to(s: String, key: String, at: Callable, takes := 0.5, elbow := ELBOW) -> void:
 	_jobs[s] = [key + s, at, takes, elbow]
@@ -142,8 +148,17 @@ func _process_modification_with_delta(delta: float) -> void:
 			var g := sk.global_transform * sk.get_bone_global_pose(i)
 			g.origin += Vector3.DOWN * _sink - rig.global_basis.z.normalized() * _sink * 0.35
 			sk.set_bone_global_pose(i, sk.global_transform.affine_inverse() * g)
-			rig.put_foot("l", feet[0], 1.0, lies[0])
-			rig.put_foot("r", feet[1], 1.0, lies[1])
+			# (his legs go over to that softly: a knee isn't quite where his clip had it)
+			var w := smoothstep(0.0, 0.04, absf(_sink))
+			for k in 2:
+				var side: String = ["l", "r"][k]
+				var legs := {}
+				for part in ["_thigh", "_calf", "_foot"]:
+					var bone: int = rig._bone[side + part]
+					legs[bone] = sk.get_bone_pose_rotation(bone)
+				rig.put_foot(side, feet[k], 1.0, lies[k])
+				for bone: int in legs:
+					sk.set_bone_pose_rotation(bone, (legs[bone] as Quaternion).slerp(sk.get_bone_pose_rotation(bone), w))
 	if absf(_lean) > 0.05 or absf(_turn) > 0.05:
 		rig.nudge("spine", _lean * 0.55, _turn * 0.5)
 		rig.nudge("chest", _lean * 0.45, _turn * 0.5)
@@ -156,14 +171,15 @@ func _process_modification_with_delta(delta: float) -> void:
 		var j: Array = _jobs[s]
 		arms.on(s, j[0], (j[1] as Callable).call(), j[2])
 		_poles[j[0]] = j[3]
+	# (shut first, then on its way: a fist opens as slowly as his arm goes)
+	for s in ["l", "r"]:
+		_shut[s] = move_toward(float(_shut.get(s, 0.0)), float(closed.get(s, 0.0)), dt / 0.3)
+		if _shut[s] > 0.01:
+			rig.close_hand(s, _shut[s])
 	var hinged := rig.hinged
 	rig.hinged = {"l": true, "r": true}      # (an elbow bends the way an elbow does)
 	arms.apply(rig, dt, _poles)
 	rig.hinged = hinged
-	for s in ["l", "r"]:
-		_shut[s] = move_toward(float(_shut.get(s, 0.0)), float(closed.get(s, 0.0)), dt / 0.3)
-		if _shut[s] > 0.01 and not _jobs.has(s):
-			rig.close_hand(s, _shut[s])
 	for s in _palm:
 		seen[s] = palm(s)
 	for h: Held in _things:

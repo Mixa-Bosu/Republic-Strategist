@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.184 (Dec 28): The new men are aboard, and the clones on the ship put right
+Casper, from his playthrough: "Do the new unassigned guys show up around the ship? I cant see them", "I only want troopers to not appear if theyre doing defense on a planet or something where they actually aren't there, and they cant be used elsewhere", "The injured animation when they walk around the hub looks too goofy, they sway their arms everywhere", "When Cider carries the food trays his hands go through the tray", "Dumpling clips into cider as he stands in the corner of the barracks and he sits down into the wall, when he takes his helmet off theres also no animation" and "With the star jumps animation that they can do, in the lockers they clip into the actual lockers while doing it".
+
+- **Everybody on your roster who is aboard walks about the ship.** The numbers from Kamino in their plain armour, whoever has a name and the regiment's paint by now, and the men of the ships that fly with you. They have places of their own, most of them in the hangar, and they work, eat, sleep, lie in the medbay and pass the time like the crew. Bodies at once besides the crew: 12.
+- **You can talk to them.** Each has his own voice, walk and habits. They greet you as you go by, and what they say depends on whether they've fought yet, their class, their wounds and how the last battle went. A new man's card says "Unassigned. Battles: 1 of 2". Twelve new small talks, between new men and between a new man and one of the crew.
+- **Whoever is missing is really away:** on a world's defence or patrol, or aboard a ship of yours that is somewhere else. That goes for the crew too. His records say where he is ("Patrol: Anaxes"), he can't be lent to another regiment or picked for a mission, and he's back the moment he is relieved. Nobody whom the story is waiting for is ever away.
+- **The wounded walk like hurt men:** one with a hand pressed to his ribs, another careful of one leg, always the same one for the same man. Their arms stay close, and they stand that way too.
+- **Cider's trays:** a hand under each, fingers along the rim. He sets them down one after the other before he talks.
+- **Dumpling and Cider:** Cider sits clear of the corner, and Dumpling sits down beside him, not in him or in the wall. Dumpling and Halves put their bags down by their bunks and take their helmets off with both hands, and the ration bar goes from hand to hand. The same for Marker, when he gives Cider's bag back.
+- **Star jumps** have a spot behind the bench, clear of the lockers on both sides.
+- **Nobody walks through anybody.** Where there's room for one (a door, between two tables) one goes first and the other waits to the side of it. Two whose ways cross slow down for each other, a man lets the others by before he gets up from the table, and whoever waits for the lift stands beside its doors. In open rooms they used to dodge right even when they'd have passed on the left, straight into each other: not any more.
+- After Looker and Crowe come home, the shot of the locker room shows Looker and no longer an empty wall.
+- For other code: `Aboard` (`scripts/crew/aboard.gd`: who is here, `off(id)`, `where(id)`; men without a story name go by "ct_" and their uid, and `Cast.info`, `Game.cast_trooper`, `Voice` and the talk panel know those ids), `Cast.away(id)` for anybody not here, `MenLines` (what they say), `CrewPass` (who goes first). In scenes: `[do shelve ID]`, `[do settle ID bag|bar]`, `[do give ID ID]`, `[do nibble ID]`, and `[wait_cue NAME]` waits for the moment it happens.
 ## v0.183 (Dec 28): Christophsis again, from your playthrough
 Casper's long list of Dec 25, done scene by scene. What he said is in quotes.
 

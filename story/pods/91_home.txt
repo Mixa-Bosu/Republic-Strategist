@@ -53,11 +53,13 @@ Crowe: Yes, sir. ...In a minute, sir.
 [wait 0.4]
 [put looker mirror]
 [gun looker off]
+[lead looker]
 [cam lockers]
 In the locker room, somebody shouts.
 [clip looker gest/angry]
 Looker: Who's put a NUMBER on it?
 [wait 0.5]
+[lead you]
 [cam cards]
 [look you minks]
 Minks rubs out two more. There's one name left in pencil.

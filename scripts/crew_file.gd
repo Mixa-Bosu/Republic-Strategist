@@ -64,6 +64,8 @@ static func status(id: String) -> Array:
 		return ["Missing", "wait"]
 	if not Cast.known(id):
 		return ["Not met", "new"]
+	if Aboard.off(id):
+		return [Aboard.where(id), "wait"]      # (on a world's defence, or aboard another ship)
 	if Game.has_new_talk(id):
 		return [HubAlerts.topic(id), "now"]
 	var entries := list(id)
@@ -205,6 +207,8 @@ static func _chapters(id: String) -> Array:
 
 ## Why a chapter isn't open yet: [the tip, the short of it].
 static func _chapter_waits(id: String, c: Dictionary) -> Array:
+	if Aboard.off(id):
+		return [Aboard.where(id), Aboard.where(id)]
 	var after := String(c.get("after", ""))
 	if not SoFar.has(after):
 		for what in after.split(" ", false):

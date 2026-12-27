@@ -632,18 +632,16 @@ static func lent_to(reg: String) -> Dictionary:
 
 
 ## Who could go: [{t, army, squad}], the best for the job first. Not the
-## wounded, the story's own men, the pilots of a squadron or a world's patrol,
-## and nobody off a ship that is in a battle.
+## wounded, the story's own men, the pilots of a squadron or whoever is on a
+## world's defence (Casper, Dec 25: "they cant be used elsewhere"), and nobody
+## off a ship that is in a battle.
 static func lendable(j := {}) -> Array:
 	var all := []
 	for a in Game.armies:
-		if a.faction != Game.REPUBLIC or busy(a):
+		if a.faction != Game.REPUBLIC or not a.has("ship") or busy(a):
 			continue
 		var fly: Array = a.get("wing", {}).get("pilots", [])
-		var patrol: Dictionary = Game.patrol_of(String(a.planet))
 		for sq in a.squads:
-			if is_same(patrol.get("squad", {}), sq):
-				continue
 			for t in sq.troopers:
 				if t.get("wounded", false) or t.get("in_infirmary", false) or t.get("hero", false) or t.has("learn") \
 						or String(t.get("cast", "")) != "" or int(t.get("uid", 0)) in fly:

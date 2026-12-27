@@ -18,7 +18,8 @@ extends LiveSet
 ##              crate side_door mess_door
 ##   corridor   hall_1..4 (from the war room to the medbay) records
 ##   bunks      bunks_in bunks_1..5 bunk_ID (sits on the edge of his bed; who has
-##              the upper one stands in front of it) lie_ID card_1..4 stool_1
+##              the upper one stands in front of it) bunk_ID_2 (beside him) by_ID
+##              (before him as he sits there) lie_ID card_1..4 stool_1
 ##              stool_2 bench_1..3 boots
 ##   lockers    lockers_in lockers_1..3 lock_seat_1..3 mirror locker rifles
 ##   medbay     med_in med_1..3 exam_lie exam_sit exam_left exam_right exam_foot
@@ -38,7 +39,7 @@ extends LiveSet
 ##
 ## Cameras: one in the corner of every room, and for a talk
 ##   table table_low table_far war_low window desk bank bank_2 box call | hall_door | cards marker_bunk boots
-##   cider_bunk bunks_door | exam scan screen screen_men | cell cell_low cell_out cell_in | seats
+##   cider_bunk cider_side finch_bunk bunks_door | exam scan screen screen_men | cell cell_low cell_out cell_in | seats
 ##   seats_front yards | hatch mess_table
 ##
 ## What it does ([do ...]):
@@ -709,8 +710,15 @@ func _marks() -> void:
 				_spot("bunk_" + id, bed.at + (bed.face - bed.at).normalized() * 0.42 + xf.basis.x * 0.15, xf.origin)
 				xf.origin.y += 1.28
 			else:
-				_seat("bunk_" + id, bed.at, bed.face)
-				_seat("bunk_%s_2" % id, bed.at + xf.basis.x * 0.72, bed.face + xf.basis.x * 0.72)
+				# (the bunk in the corner: another one's end stands before its pillow, so
+				# whoever sits down beside him has the side by the ladder)
+				var by := Vector2(0.22, -0.46) if k == 2 else Vector2(0.0, 0.72)
+				_seat("bunk_" + id, bed.at + xf.basis.x * by.x, bed.face + xf.basis.x * by.x)
+				_seat("bunk_%s_2" % id, bed.at + xf.basis.x * by.y, bed.face + xf.basis.x * by.y)
+				# before him, and the mattress itself
+				var out: Vector3 = (bed.face - bed.at).normalized()
+				_spot("by_" + id, bed.at + xf.basis.x * (by.x - 0.30) + out * 1.06, bed.at + xf.basis.x * by.x)
+				marks["on_bunk_" + id] = Transform3D(xf.basis.orthonormalized(), xf.origin + Vector3(0, 0.035, 0))
 			_bed("lie_" + id, xf, bed)
 	var cards := ax(-1.65, 12.55)
 	_seat("stool_1", ax(-2.45, 12.4, 0.2), cards)
@@ -908,6 +916,8 @@ func _cameras() -> void:
 	camera("marker_bunk", ax(-1.55, 12.75, 1.9), ax(-0.35, 15.1, 1.45), 56.0)
 	camera("boots", ax(-3.0, 12.7, 1.6), ax(-1.72, 14.12, 2.25), 50.0)
 	camera("cider_bunk", ax(-4.75, 11.7, 1.85), ax(-6.65, 14.3, 1.0), 52.0)
+	camera("cider_side", ax(-4.45, 13.2, 1.6), ax(-6.6, 13.95, 1.02), 47.0)
+	camera("finch_bunk", ax(-3.75, 12.7, 1.72), ax(-2.4, 14.4, 1.15), 52.0)
 	camera("bunks_door", ax(-2.9, 11.5, 1.8), ax(0.8, 12.75, 1.35), 50.0)
 	camera("exam", ax(1.75, 18.75, 1.7), ax(-0.2, 17.72, 1.08), 50.0)
 	camera("scan", ax(2.75, 18.35, 1.9), ax(0.95, 19.75, 1.15), 52.0)

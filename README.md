@@ -294,7 +294,7 @@ scripts/holonet_office.gd Chime's holonet office screen (worlds, unclaimed, Sena
 scripts/senate.gd         Senate support, standing and holonet broadcasts
 scripts/envoy.gd          the council, Chime's requisition trips and orders
 scripts/talk/             story clones (cast.gd), their conversations (talks.gd), dialogue box, Story menu, difficulty screen
-scripts/crew/             the hub's clones walking the ship, their chats and greetings
+scripts/crew/             the hub's clones walking the ship (the crew, and every man of yours who is aboard), their chats and greetings
 scripts/ship_lesson.gd    Sgt. Hunker talks you through a ship's own screen, once
 scripts/armoury_view.gd   the Armoury (Rook) and Hangar (Hunker)
 scripts/trooper_panel.gd  one clone up close (slides in from the right)

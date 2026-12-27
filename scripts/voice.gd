@@ -59,6 +59,9 @@ static func table() -> Dictionary:
 
 ## The voice a name speaks with.
 static func id_of(who: String) -> String:
+	if Aboard.is_man(who):
+		var t := Aboard.trooper(who)
+		return of(t) if not t.is_empty() else PLAIN[0]      # (the voice he has in a fight)
 	var id := who.to_lower()
 	id = String(ALIAS.get(id, id))
 	if id == "" or (table().who as Dictionary).has(id):

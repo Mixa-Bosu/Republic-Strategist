@@ -450,6 +450,8 @@ func talk_to(id: String, where := "") -> void:
 	if Directives.is_officer(id):
 		high_command.open(id)       # (they have a screen of their own)
 		return
+	if Aboard.is_man(id):
+		where = String(Comlink.NAMES.get(room.room_with(id), "")).to_lower()
 	dialogue.open(id, where)
 
 

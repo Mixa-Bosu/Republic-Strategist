@@ -2545,9 +2545,7 @@ func log_fight(t: Dictionary, planet_id: String, won: bool, kills: int, downed: 
 	if kills < 0:
 		t.battles[-1].untold = true
 	var f := _note_fight(place_name(planet_id), won)
-	var cid := String(t.get("cast", ""))
-	if cid != "":
-		f.men[cid] = maxi(0, kills)
+	f.men[Aboard.id_of(t)] = maxi(0, kills)
 	if t.battles.size() > 40:
 		# The oldest fights are only kept as numbers.
 		var past := record_of({"past": t.get("past", {}), "battles": [t.battles[0]]})
@@ -2556,8 +2554,8 @@ func log_fight(t: Dictionary, planet_id: String, won: bool, kills: int, downed: 
 
 
 ## The last fight anybody aboard was in, which is what they talk about in the
-## mess hall afterwards (v0.93, CrewMood): {turn, place, won, men: {story clone
-## id: his kills}, space: true}.
+## mess hall afterwards (v0.93, CrewMood): {turn, place, won, men: {who, as
+## Aboard.id_of has it: his kills}, space: true}.
 const FIGHT_TALK := 2         # turns till they've talked it over
 
 func _note_fight(place: String, won: bool) -> Dictionary:
@@ -2620,6 +2618,8 @@ func unmourned() -> String:
 
 
 func cast_trooper(id: String) -> Dictionary:
+	if Aboard.is_man(id):
+		return Aboard.trooper(id)
 	for a in armies:
 		if a.faction != REPUBLIC:
 			continue
@@ -2834,6 +2834,8 @@ func add_rel(id: String, n: int) -> void:
 
 ## The next chapter of someone's storyline that is open now, or {}.
 func next_plot(id: String) -> Dictionary:
+	if Aboard.off(id):
+		return {}      # (on a world's defence: when he's back)
 	for c in Talks.plot(id):
 		if story.get("done", {}).has(c.id):
 			continue

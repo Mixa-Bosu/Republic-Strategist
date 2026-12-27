@@ -8,6 +8,12 @@ extends RefCounted
 ## fingers point, the way its palm faces, how far it's shut (0 to 1), and for a
 ## flat hand under something how far its thumb is hooked up round the edge].
 
+## Under a tray's short side: flat along the bottom of it, the thumb up round
+## the rim, so that no finger goes through it (from its middle, his left hand;
+## Casper: "his hands go through the tray"). Measured on the glove.
+const TRAY := [Vector3(0.204, -0.018, -0.03), Vector3(-0.49, 0.03, 0.9), Vector3(-0.38, 1.0, -0.41), -0.33, 0.5]
+const TRAY_ELBOW := Vector3(1.1, -0.3, -0.4)
+
 var _hands := {"l": Hand.new(), "r": Hand.new()}
 
 
@@ -21,6 +27,16 @@ class Hand:
 	var from_w := 0.0
 	var pole := Vector3.ZERO   # which way its elbow points, and which way it did for the thing before
 	var pole_from := Vector3.ZERO
+
+
+## Where a hand goes on a tray that lies like `x` (side: 1 for his left): under
+## it, or by the side of it while it lies on something (rests: 1).
+static func on_tray(x: Transform3D, side: float, rests := 0.0) -> Array:
+	var flip := Vector3(side, 1, 1)
+	return [x * ((TRAY[0] as Vector3).lerp(Vector3(0.216, 0.02, -0.03), rests) * flip),
+		x.basis * ((TRAY[1] as Vector3).normalized().lerp(Vector3(0.05, -0.3, 0.95), rests) * flip),
+		x.basis * ((TRAY[2] as Vector3).normalized().slerp(Vector3(-1.0, 0.1, 0.03).normalized(), rests) * flip),
+		lerpf(TRAY[3], -0.25, rests), lerpf(TRAY[4], 0.3, rests)]
 
 
 ## His hand (s: "l" or "r") to something, or staying on it as it moves.

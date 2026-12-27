@@ -27,6 +27,10 @@ extends Node
 ## list      degrees his hips drop on the free side
 ## lean      degrees his back tips forward; head: how far he looks down
 ## wide      metres his feet are further apart; toes: degrees turned out
+## limp      how much longer he stays on his good leg (the left) than on the
+##           other, of a cycle; dip: metres he sinks on the bad one
+## guard     degrees he's bent over to his right, over what hurts there; still:
+##           how much of the swing his right arm has left
 ## hands     "behind" his back ("at_ease" where he stands), on a "pad" (left hand), "carry" (both)
 const PLAIN := {"secs": 1.08, "stride": 0.8, "swing": 22.0, "mid": -5.0, "elbow": 16.0, "bend": 13.0, "out": 11.0,
 	"twist": 4.0, "sway": 0.022, "bob": 0.016, "list": 2.4, "lean": 1.5, "head": 1.0, "wide": 0.0, "toes": 0.0}
@@ -47,6 +51,13 @@ const WALKS := {
 	"stiff": {"secs": 1.06, "stride": 0.78, "swing": 15.0, "elbow": 13.0, "bend": 6.0, "out": 9.0, "twist": 2.0, "sway": 0.016, "list": 1.6, "lean": -1.5},
 	"tired": {"secs": 1.3, "stride": 0.68, "swing": 11.0, "mid": -3.0, "elbow": 14.0, "bend": 6.0, "twist": 3.0, "sway": 0.03, "bob": 0.012, "list": 3.0, "lean": 5.0, "head": 9.0},
 	"plain": {"secs": 1.1, "stride": 0.78, "swing": 18.0, "elbow": 20.0, "bend": 11.0, "out": 12.0, "sway": 0.02, "lean": 0.5},
+	# (the wounded: Casper on the pack's own injured walk, "looks too goofy, they
+	# sway their arms everywhere": its arms swung 167 degrees. A hand on his
+	# ribs, and one who favours a leg)
+	"sore": {"secs": 1.42, "stride": 0.56, "swing": 7.0, "mid": -1.0, "elbow": 22.0, "bend": 4.0, "out": 10.0, "twist": 1.8, "sway": 0.024, "bob": 0.01, "list": 1.6,
+		"lean": 10.0, "head": 8.0, "limp": 0.022, "dip": 0.01, "guard": 4.5, "hands": "ribs"},
+	"limp": {"secs": 1.36, "stride": 0.58, "swing": 11.0, "mid": -1.0, "elbow": 21.0, "bend": 6.0, "out": 12.0, "twist": 2.4, "sway": 0.026, "bob": 0.01, "list": 1.6,
+		"lean": 7.0, "head": 7.0, "limp": 0.055, "dip": 0.036, "guard": 2.0, "still": 0.45},
 }
 ## Standing about with something to do with his hands, off his idle clips.
 const STANDS := {
@@ -69,6 +80,8 @@ const STANDS := {
 	"chin": {"body": "gest/weight_shift", "hands": "chin", "head": 6.0},
 	"belt": {"body": "gest/idle_neutral", "hands": "belt", "head": 2.0},
 	"console": {"body": "hub/unarmed_idle", "hands": "console", "head": 12.0, "tap": 7.0},
+	"guarding": {"body": "gest/idle_neutral", "hands": "ribs", "head": 5.0, "lean": 9.0, "guard": 3.0},
+	"favouring": {"body": "gest/idle_neutral", "hands": "thigh", "head": 5.0, "lean": 8.0, "guard": 2.5},
 }
 const FPS := 30.0
 const VB := "ValveBiped.Bip01_"
@@ -99,6 +112,10 @@ const LAID := {
 	# (his hips are tipped as he stands there: the right one goes lower to be level)
 	"belt": {"l": [Vector3(0.125, 1.16, 0.195), Vector3(-0.8, -0.6, 0.05), Vector3(-0.4, -0.1, -0.9), Vector3(1, -0.6, -0.4), 0.5, "Pelvis"],
 		"r": [Vector3(0.155, 1.105, 0.2), Vector3(-0.8, -0.6, 0.05), Vector3(-0.4, -0.1, -0.9), Vector3(1, -0.6, -0.4), 0.5, "Pelvis"]},
+	# (pressed to his right side, under the edge of his chest plate)
+	"ribs": {"r": [Vector3(0.142, 1.165, 0.168), Vector3(-0.86, 0.06, 0.5), Vector3(-0.55, 0.0, -0.83), Vector3(0.42, -1.0, -0.9), 0.18, "Spine1"]},
+	# (on the thigh that hurts)
+	"thigh": {"r": [Vector3(0.145, 0.86, 0.125), Vector3(-0.3, -0.9, 0.12), Vector3(-0.25, 0.0, -0.97), Vector3(0.6, -0.35, -0.7), 0.2, "R_Thigh"]},
 	"pad": {"l": [Vector3(0.08, 1.14, 0.37), Vector3(-0.5, 0.25, 0.8), Vector3(0.0, 0.85, -0.5), Vector3(0.45, -1, -0.25), -0.35, "Spine4"]},
 	"chin": {"r": [Vector3(0.01, 1.45, 0.24), Vector3(-0.4, 0.85, 0.1), Vector3(-0.1, 0.2, -1), Vector3(0.25, -1, 0.35), 0.6, "Spine4"],
 		"l": ["elbow", Vector3(-1, 0.05, 0.25), Vector3(0, 1, 0), Vector3(0.4, -1, -0.1), 0.3, "Spine4"]},
@@ -142,7 +159,9 @@ func _ready() -> void:
 		for k in only:
 			if lib.has_animation(k):
 				lib.remove_animation(k)
-			lib.add_animation(k, _walk(WALKS[k])[0] if WALKS.has(k) else _stand(STANDS[k]))
+			var a: Array = _walk(WALKS[k]) if WALKS.has(k) else [_stand(STANDS[k]), 0.0]
+			print("WALK %s  %.2f m/s  (%.2f s)" % [k, a[1], (a[0] as Animation).length])
+			lib.add_animation(k, a[0])
 		print("saved assets/anims/walk.res err=%d" % ResourceSaver.save(lib, "res://assets/anims/walk.res", ResourceSaver.FLAG_COMPRESS))
 		get_tree().quit()
 		return
@@ -311,6 +330,11 @@ static func _wave(u: float, at := 0.0, times := 1.0) -> float:
 	return cos(TAU * times * (u - at))
 
 
+## How far through his two steps he is when `u` of the time is gone.
+static func _when(u: float, w: Dictionary) -> float:
+	return u - float(w.get("limp", 0.0)) * pow(sin(PI * u), 2.0)
+
+
 func _walk(more: Dictionary) -> Array:
 	var w := PLAIN.duplicate()
 	w.merge(more, true)
@@ -319,7 +343,7 @@ func _walk(more: Dictionary) -> Array:
 	var n := maxi(12, roundi(float(w.secs) * FPS))
 	var raw := []
 	for f in n:
-		raw.append(_pose(clip, fposmod(t0 + clip.length * f / n, clip.length)))
+		raw.append(_pose(clip, fposmod(t0 + clip.length * _when(float(f) / n, w), clip.length)))
 	# The middle of everything but his legs: his arms and back hang from there.
 	var mid := {}
 	for bone in raw[0]:
@@ -366,15 +390,16 @@ func _walk(more: Dictionary) -> Array:
 		frames.clear()
 		var short := 0.0
 		for f in n:
-			var u := float(f) / n
+			var u := _when(float(f) / n, w)
+			var bad := pow(0.5 + 0.5 * _wave(u, 0.7), 2.0)      # (on his bad leg)
 			var p: Dictionary = mid.duplicate()
 			# Hips: over the foot that carries him (the left from 0 to 0.5), low
 			# as both feet land, the left one ahead as his left heel lands.
-			var hip := Vector3(float(w.sway) * _wave(u, 0.27), -float(w.bob) * _wave(u, 0.02, 2.0) + lift, 0.006 * _wave(u, 0.2, 2.0))
+			var hip := Vector3(float(w.sway) * _wave(u, 0.27), -float(w.bob) * _wave(u, 0.02, 2.0) - float(w.get("dip", 0.0)) * bad + lift, 0.006 * _wave(u, 0.2, 2.0))
 			p.pos = (mid.pos as Vector3) + _xf.basis.inverse() * hip
 			_face(p, "Pelvis", _about(Vector3.UP, -float(w.twist) * 0.9 * _wave(u)) * _about(Vector3.BACK, float(w.list) * _wave(u, 0.2)) * hips)
 			# Shoulders against them, a little late, tipping the other way.
-			var chest := _about(Vector3.UP, float(w.twist) * _wave(u, 0.03)) * _about(Vector3.BACK, -float(w.list) * 0.45 * _wave(u, 0.24)) \
+			var chest := _about(Vector3.UP, float(w.twist) * _wave(u, 0.03)) * _about(Vector3.BACK, -float(w.list) * 0.45 * _wave(u, 0.24) + float(w.get("guard", 0.0)) + float(w.get("dip", 0.0)) * 90.0 * bad) \
 				* _about(Vector3.RIGHT, float(w.lean) + 0.8 * _wave(u, 0.08, 2.0)) * (sides.Spine4 as Quaternion)
 			_face(p, "Spine", chest * (sides.Spine4 as Quaternion).inverse() * _way(g_mid, "Spine"), 0.3)
 			_face(p, "Spine1", chest * (sides.Spine4 as Quaternion).inverse() * _way(g_mid, "Spine1"), 0.6)
@@ -401,6 +426,12 @@ func _walk(more: Dictionary) -> Array:
 		lift -= maxf(short, 0.004)
 	if w.has("hands"):
 		_hold(frames, String(w.hands))
+	# He's quicker over his bad leg than over the other: all of him gives with
+	# that, and his boots stay where they are on the deck.
+	for f in n:
+		var u := float(f) / n
+		var p: Dictionary = frames[f]
+		p.pos = (p.pos as Vector3) + _xf.basis.inverse() * Vector3(0, 0, 2.0 * 0.81 * stride * (_when(u, w) - u))
 	print("   hips %.3f of %.3f" % [top + lift, top])
 	return _bake(frames, float(w.secs))
 
@@ -411,7 +442,7 @@ func _arms(p: Dictionary, w: Dictionary, u: float) -> void:
 	for S in ["L", "R"]:
 		var side := 1.0 if S == "L" else -1.0
 		var ahead := 0.53 if S == "L" else 0.03     # when it's furthest forward
-		var much := 0.92 if S == "L" else 1.08      # (nobody's two arms are the same)
+		var much := 0.92 if S == "L" else 1.08 * float(w.get("still", 1.0))      # (nobody's two arms are the same)
 		var fore := deg_to_rad(float(w.mid) + float(w.swing) * 0.5 * much * (_wave(u, ahead) + 0.08 * _wave(u, ahead, 2.0)))
 		var out := deg_to_rad(float(w.out) + 1.2 * _wave(u, ahead + 0.5))
 		var bend := deg_to_rad(float(w.elbow) + float(w.bend) * much * (0.5 + 0.5 * _wave(u, ahead + 0.07)))
@@ -455,6 +486,9 @@ func _stand(w: Dictionary) -> Animation:
 		var p := _pose(body, f * 3.0 / FPS)
 		if w.has("head"):
 			_turn(p, "Head1", Quaternion(Vector3.RIGHT, deg_to_rad(float(w.head))))
+		for bone in ["Spine", "Spine1"]:
+			if w.has("lean"):
+				_turn(p, bone, _about(Vector3.BACK, float(w.guard) * 0.5) * _about(Vector3.RIGHT, float(w.lean) * 0.5))
 		frames.append(p)
 	if w.has("arms"):
 		# (another clip's arms, as they lie on his chest there)

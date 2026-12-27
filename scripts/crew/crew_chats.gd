@@ -20,7 +20,8 @@ extends RefCounted
 ##   after         only once that has happened (SoFar)
 ##   roles         names in `say` that stand for whoever fits (CrewTalk.fill_in):
 ##                 "vet" was in that fight, "home" wasn't, "hurt" is the man in
-##                 bed, "mate" is anybody
+##                 bed, "mate" is anybody, "new" is a man from Kamino who isn't
+##                 in the regiment yet, "old" is one who has been
 ##   walk          true: they have it on the way somewhere
 ##   soon          true: one of the first you'll hear
 ## Nobody says a name you haven't learned yet: CrewTalk checks that itself.
@@ -514,6 +515,66 @@ const CHATS := [
 		"cut": ["chime|Sir! I was asking the Commander about the tank.", "minks|There were several, sir."],
 		"you": [["\"How many tanks, Minks?\"", ["minks|I didn't count tanks, sir. I counted men.", "chime|...Wow."], 2], ["\"Leave him alone, Chime.\"", ["chime|Yes, sir. Sorry, sir.", "minks|He's all right, sir. Keeps the stories short."], 0]],
 		"again": "minks|He's on to the speeder, sir."},
+	# The new men from Kamino, and everybody else who has no part in the story
+	# (Aboard). {b} is what the man in role "b" is called.
+	{"id": "new_name", "room": "any", "roles": {"a": "new", "b": "old"}, "say": ["a|They say you get a name. After a fight or two.", "b|You do.", "a|What if it's a bad one?", "b|I knew a lad called Spoon.", "a|Was he any good?", "b|He was brilliant. He carried me out of a swamp.", "b|Halfway out he stopped and said, \"Say it.\" And I said, \"Thank you, Spoon.\"", "a|...I'd like a name like that."],
+		"cut": ["a|Sir! We were talking about names. I haven't got one.", "b|He's got a number, sir. It's a perfectly good number."],
+		"you": [["\"What would you like to be called?\"", ["a|I thought you'd tell me, sir.", "b|Careful, sir. He'll write it on everything he owns. He owns a helmet."], 1],
+			["\"A number will do for now.\"", ["a|Yes, sir. I'm quite attached to it.", "b|He says it in his sleep."], 0]],
+		"again": "b|Still no name, sir. We've got four bad ones."},
+	{"id": "new_seconds", "room": "mess", "roles": {"a": "new"}, "say": ["a|Is there a form for seconds?", "stew|You hold out the bowl.", "a|And then?", "stew|Then there is stew in it.", "a|On Kamino there was a form.", "stew|What did the form say?", "a|It said no.", "stew|Hold out the bowl."],
+		"cut": ["a|Sir! I'm having seconds, sir. He said there isn't a form.", "stew|He has asked me three times, sir."],
+		"you": [["\"Eat up. That's an order.\"", ["a|Yes, sir! ...How much of it, sir?", "stew|All of it. Roger roger."], 1],
+			["\"Leave some for me.\"", ["a|Sir! You have it, sir. I've only licked one side.", "stew|There is always more, sir. That is the trouble with it."], 1]],
+		"again": "stew|That is his fourth bowl, sir. There is still no form."},
+	{"id": "new_bunk", "room": "bunk", "roles": {"a": "new", "b": "old"}, "say": ["a|Which bunk's mine?", "b|Which one's empty?", "a|None of them.", "b|Then it's that one. In four hours.", "a|It's still warm when I get in.", "b|That's the best part. You wait till you get a cold one."],
+		"cut": ["a|Commander. I'm learning the bunks.", "b|There's two things to learn, sir. He's on the first."],
+		"you": [["\"Did you sleep?\"", ["a|A bit, sir. Somebody was talking the whole time.", "b|That was him."], 1],
+			["\"You'll get your own one day.\"", ["a|Really, sir?", "b|We've all been told that. I've nearly got a pillow."], 0]],
+		"again": "a|It's mine until six, sir. The left half."},
+	{"id": "new_door", "room": "hangar", "roles": {"a": "new", "b": "old"}, "say": ["a|What do you do first? When the ramp comes down?", "b|Get off the ramp.", "a|And then?", "b|Get behind something.", "a|And THEN?", "b|Look left. Look right. If there's one of us on each side, you're doing it right.", "a|That's not how they taught it.", "b|How did they teach it?", "a|There were slides."],
+		"cut": ["a|Sir. I was asking about ramps, sir.", "b|He's getting the short version. There's a long one, but it's mostly shouting."],
+		"you": [["\"Stay close to him out there.\"", ["a|Yes, sir! How close, sir?", "b|...Not that close."], 1],
+			["\"He's right about the ramp.\"", ["b|I've got off every single one, sir. That's the trick.", "a|Get off the ramp. Yes, sir."], 1]],
+		"again": "a|Off the ramp, sir. Then behind something. I've got it."},
+	{"id": "new_rain", "room": "reactor", "roles": {"a": "new", "b": "old"}, "say": ["a|It's too quiet up here.", "b|You're standing on a reactor.", "a|On Kamino it rained. The whole time. You slept to it.", "b|Come here. Put your ear by that pipe. Now shut your eyes.", "a|...Oh.", "b|There you go.", "a|Does everybody know about this?", "b|Nobody says so. But look how clean the floor is just here."],
+		"cut": ["b|He's listening to the pipe, sir.", "a|It sounds like rain, sir. If you've had a long enough day."],
+		"you": [["\"Move over. I'll listen too.\"", ["a|Of course, sir. It's best on the left.", "b|Now there's three of us listening to a pipe."], 2],
+			["\"You'll get used to the quiet.\"", ["a|I hope not, sir. Not all the way."], 0]],
+		"again": "a|Still raining, sir."},
+	{"id": "new_paint", "room": "lock", "roles": {"a": "new", "b": "old"}, "say": ["a|When I'm in the regiment, I get colours.", "b|You do.", "a|What if I paint it wrong?", "b|Everybody paints it wrong. That's how we tell each other apart.", "a|...I'm going to practise on my boots.", "b|Not on that bench. Somebody always sits in it."],
+		"cut": ["a|Sir. I was only looking at the paint. I didn't touch it.", "b|He touched it, sir. Look at his thumb."],
+		"you": [["\"White suits you.\"", ["a|Thank you, sir. It shows the stew.", "b|It does. That's the day before yesterday's."], 1],
+			["\"You'll earn them.\"", ["a|Yes, sir!", "b|He'll be up all night now, sir."], 1]],
+		"again": "b|It's on his other thumb now, sir."},
+	{"id": "new_nod", "room": "any", "roles": {"a": "new", "b": "mate"}, "say": ["a|The Commander nodded at me.", "b|When?", "a|Yesterday. By the lift.", "b|There's a light above the lift. You have to duck it.", "a|...It was a good nod.", "b|I'm sure it was."],
+		"cut": ["a|Sir! We were just... talking about the lift.", "b|He thinks you nodded at him, sir."],
+		"you": [["\"I did nod at you.\"", ["a|I KNEW it.", "b|...Sir? Have you ever nodded at me?"], 2],
+			["*Nod*", ["a|There! Did you see that?", "b|I'm standing right here. I saw it."], 1]],
+		"again": "b|He's told everyone about it, sir."},
+	{"id": "new_look", "room": "any", "roles": {"a": "new", "b": "new"}, "say": ["a|What if I don't look like a soldier?", "b|Look at me.", "a|Yes?", "b|Do I look like a soldier?", "a|Yes.", "b|Well, then.", "a|...Say it again, but slower."],
+		"cut": ["a|Sir. Do I look like a soldier, sir?", "b|Say yes, sir. We've been here all day."],
+		"you": [["\"Like a whole army of them.\"", ["a|Thank you, sir! ...Wait.", "b|It's a compliment. I think it's for me as well."], 1],
+			["\"Stand up straight.\"", ["a|Sir!", "b|Sir!", "a|...That did feel like it."], 0]],
+		"again": "a|I've got the chin now, sir. We've all got the chin."},
+	{"id": "new_pen", "room": "war", "roles": {"a": "new"}, "say": ["a|Am I allowed to touch anything in here?", "vale|You may touch the pen.", "chime|Not the green one.", "vale|...Not the green one.", "a|What happens if I touch the green one?", "chime|Nobody knows.", "vale|I know. I would be without it."],
+		"cut": ["vale|Commander. He is being shown the room.", "chime|He's been shown a pen, sir."],
+		"you": [["\"What's special about the green one?\"", ["vale|It is green, sir.", "chime|He's only got the one."], 1],
+			["\"Welcome to the command hub.\"", ["a|Thank you, sir! I've touched the pen."], 1]],
+		"again": "chime|He touched the green one, sir. We don't talk about it."},
+	{"id": "new_half", "room": "bunk", "roles": {"a": "new"}, "say": ["a|How did you sleep? Your first night out?", "halves|I didn't.", "a|And the second?", "halves|Like a brick.", "a|What changed?", "halves|Somebody gave me half his blanket. I never found out who.", "a|...Is that why you share everything?", "halves|That, and I can't cut straight."],
+		"cut": ["halves|Just telling him how to sleep, sir.", "a|You do it on the second night, sir."],
+		"you": [["\"It wasn't me, if you're wondering.\"", ["halves|I had wondered, sir.", "a|It's a good story, though."], 1],
+			["\"Get some sleep, both of you.\"", ["halves|Yes, sir. Half of us will.", "a|Sir."], 0]],
+		"again": "a|I've got half a blanket, sir. It's the good half."},
+	{"id": "mate_boots", "room": "lock", "roles": {"a": "mate", "b": "mate"}, "say": ["a|Are those my boots?", "b|No.", "a|They've got my name in them.", "b|...They were a bit tight."],
+		"cut": ["a|Sir. He's wearing my boots, sir.", "b|We're sharing, sir. I hadn't told him yet."],
+		"you": [["\"Give him his boots back.\"", ["b|Both of them, sir?", "a|BOTH of them."], 1], ["\"Do they fit?\"", ["b|They pinch, sir.", "a|Good."], 1]],
+		"again": "a|I've got one back, sir."},
+	{"id": "mate_bet", "room": "hangar", "roles": {"a": "mate", "b": "mate"}, "say": ["a|I bet you I can carry two of those crates.", "b|I bet you can't.", "a|What do I get?", "b|If you can't, you carry one.", "a|And if I can?", "b|Then you carry two.", "a|...Hang on."],
+		"cut": ["a|Commander. It's a question of strength, sir.", "b|It's a question of who's carrying it, sir."],
+		"you": [["\"I say two.\"", ["a|See? Two.", "b|Thank you, sir. That's all of them, then."], 1], ["\"There's a trolley.\"", ["a|There's a TROLLEY?", "b|I nearly had him, sir."], 1]],
+		"again": "b|He carried three, sir. I'm very proud."},
 ]
 
 ## When they start again after you've gone: whoever was talking says one.

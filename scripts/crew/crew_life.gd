@@ -14,6 +14,7 @@ const GAITS := {
 	"jaunty": [1.31, 1.0], "heavy": [1.09, 1.22], "prowl": [1.24, 1.1], "officer": [1.12, 1.16],
 	"pad": [1.11, 1.14], "carry": [1.09, 1.1], "waddle": [1.02, 1.04], "stiff": [1.27, 1.06],
 	"bounce": [1.32, 0.96], "swagger": [1.08, 1.24], "plain": [1.21, 1.1], "tired": [0.9, 1.3],
+	"sore": [0.68, 1.42], "limp": [0.73, 1.36],
 }
 ## The runs of assets/anims/run.res (tools/bake_free.gd), each off another real
 ## person: metres a second his boots cover at the clip's own speed, how long one
@@ -74,8 +75,11 @@ const RUNNERS := {
 }
 ## Somebody who isn't one of those has one of these, always the same.
 const ANYBODY := ["steady", "easy", "jog", "roll", "long", "wary", "drive", "across", "eager", "pump", "tight", "light", "spring", "low", "dash"]
-const HURT_WALK := "hurt/walk"
-const HURT_GAIT := [0.85, 1.6]
+## The wounded walk one of these two ways, always the same one: a hand pressed
+## to his ribs, or careful of a leg (Casper on the pack's own: "looks too
+## goofy, they sway their arms everywhere").
+const HURT_WALKS := ["sore", "limp"]
+const HURT_STANDS := {"sore": "walk/guarding", "limp": "walk/favouring"}
 
 ## gait, pace (m/s), the ways he stands, how much each room draws him, and
 ## how long he stays (seconds). To the hangar, the reactor and the cockpit
@@ -124,8 +128,12 @@ const PILES := ["the crates", "the crates by the gunship"]
 ## like a dance.
 const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/at_ease", "walk/hips", "walk/belt", "walk/folded"]
 
-## At most this many of the hub's clones are walking at once.
+## At most this many of the hub's clones are walking at once: more of them on
+## a full ship.
 const WALKERS := 3
+
+static func walkers(men: int) -> int:
+	return WALKERS + clampi((men - 12) / 5, 0, 2)
 
 
 ## How he runs. `taken`: the runs of whoever is about, for a man who has none
@@ -190,10 +198,13 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 			["the medbay desk", "med", 3.2, 16.9, 4.6, 16.4, "stand"]]:
 		out.append({"name": e[0], "room": e[1], "deck": "hub", "at": annex(float(e[2]), float(e[3])),
 			"face": annex(float(e[4]), float(e[5])), "kind": e[6]})
+	# (a man at his star jumps reaches 0.91 m to either side, at his push-ups
+	# 1.02 m ahead and 0.83 behind: Casper, "they clip into the actual lockers")
 	for e in [
-			["the deck by the lockers", "bunk", annex(-0.4, 10.98), annex(-1.8, 10.98), ["push_ups", "jacks", "stretch"]],
+			["the deck by the bunks", "bunk", annex(-3.4, 13.4), annex(0.0, 13.4), ["push_ups", "jacks", "stretch"]],
 			["the guitar", "bunk", annex(0.13, 13.95), annex(0.65, 14.2), ["guitar"], annex(-1.8, 12.3)],
-			["the deck by the bench", "lock", annex(5.8, 12.05), annex(5.8, 10.5), ["push_ups", "jacks", "stretch", "dance"]],
+			["the deck by the bench", "lock", annex(5.8, 12.05), annex(5.8, 10.5), ["push_ups", "stretch", "dance"]],
+			["the deck behind the bench", "lock", annex(5.8, 12.85), annex(4.0, 12.85), ["jacks", "stretch"]],
 			["the broom", "mess", mess(-3.55, 13.0), mess(-4.6, 13.0), ["sweep"], mess(2.0, 13.0)],
 			["the back of the mess", "mess", mess(-1.0, 16.95), mess(-1.0, 14.0), ["dance", "stretch"]]]:
 		out.append({"name": e[0], "room": e[1], "deck": "hub", "at": e[2], "face": e[3], "kind": "stand", "jobs": e[4], "work": e[5] if e.size() > 5 else e[3]})
@@ -248,6 +259,14 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 				["the systems panel", Vector3(1.32, cy, 0.62), Vector3(2.2, cy, 0.62)]]:
 			out.append({"name": e[0], "room": "cockpit", "deck": "cockpit", "at": e[1], "face": e[2], "kind": "console" if String(e[0]).begins_with("the ") else "stand"})
 	return out
+
+
+static func hurt_way(id: String) -> String:
+	return HURT_WALKS[posmod(hash(id), HURT_WALKS.size())]
+
+
+static func hurt_stand(id: String) -> String:
+	return HURT_STANDS[hurt_way(id)]
 
 
 ## A point in the corridor's rooms: `x` along its wall, `z` out from the

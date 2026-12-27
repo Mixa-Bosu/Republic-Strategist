@@ -110,6 +110,7 @@ var tools := {}                # what there is to work with (CrewTools.stock)
 var on := false
 var ask := true                # (a test may have them roam whatever they'd like to tell you)
 var guard: CrewGuard           # the Military Police and their rifles
+var polite: CrewPass           # who goes first where there's room for one
 var _plans := {}               # deck -> CrewPaths
 var _rider: Man                # who has the lift, till its doors shut behind him
 var _mine := {}                # deck -> true: its doors are open for one of them
@@ -130,6 +131,7 @@ func setup(r: Node3D) -> void:
 	places = CrewLife.places(r._dressing, r._decks)
 	tools = CrewTools.stock(r)
 	guard = CrewGuard.new(self, r._dressing, r._decks)
+	polite = CrewPass.new(self)
 	_plans["hub"] = CrewPaths.new(r._dressing.boxes, r._dressing.walls, [[Vector2.ZERO, 1.12]])
 	if r._decks.has("hangar"):
 		var h: Dictionary = r._decks.hangar
@@ -476,6 +478,7 @@ func tick(delta: float) -> void:
 				m.post = m.post.get("home", m.post)
 				_put(m, m.post)
 			_lay_tables()
+			room._refresh_men()
 	elif on and _last > 0 and now - _last > AWAY:
 		scatter()
 	_last = now
@@ -486,6 +489,7 @@ func tick(delta: float) -> void:
 		_send_somebody(delta)
 	_doors(delta)
 	guard.tick()
+	polite.tick()
 	for m: Man in men.values():
 		if m.rig == null:
 			continue
@@ -501,7 +505,7 @@ func tick(delta: float) -> void:
 ## Who's here, and the rig he wears now (the room swaps a clone's rig when
 ## his look changes).
 func _find_men() -> void:
-	for id in CrewLife.MEN:
+	for id in _all():
 		var rig: TrooperRig = room.crew_rig(id)
 		if rig != null and rig.is_queued_for_deletion():
 			rig = null
@@ -524,9 +528,11 @@ func _find_men() -> void:
 		if m == null:
 			m = Man.new()
 			m.id = id
-			m.life = CrewLife.MEN[id]
+			m.life = CrewLife.MEN[id] if CrewLife.MEN.has(id) else Aboard.life(id)
 			m.left = randf_range(10.0, 120.0)
 			men[id] = m
+		if Aboard.is_man(id) and (m.rig != rig or m.life.new != RankRules.unassigned(Aboard.trooper(id))):
+			m.life = Aboard.life(id)      # (another class, or he's one of the regiment now)
 		if m.rig == rig:
 			continue
 		# (his old rig may be long gone: the room swaps them while you're down
@@ -549,9 +555,22 @@ func _find_men() -> void:
 		m.away = false
 
 
-## Alive, and not off the ship on an errand.
+## The crew, the men who have a body in the room (command_room._refresh_men),
+## and whoever was here a moment ago.
+func _all() -> Array:
+	var out := CrewLife.MEN.keys()
+	for id in room._crew:
+		if Aboard.is_man(id):
+			out.append(id)
+	for id in men:
+		if Aboard.is_man(id) and not room._crew.has(id):
+			out.append(id)
+	return out
+
+
+## Alive, and not off the ship on an errand or a world's defence.
 func _aboard(id: String) -> bool:
-	return not Cast.gone(id) and not Envoy.away(id)
+	return not Cast.gone(id) and not Cast.away(id)
 
 
 func _learn_post(m: Man) -> void:
@@ -620,7 +639,7 @@ func _walking() -> int:
 
 func _send_somebody(delta: float) -> void:
 	# (fewer of them go anywhere while they mourn)
-	var most := CrewLife.WALKERS if Game.mourning() == "" else 1
+	var most := CrewLife.walkers(men.size()) if Game.mourning() == "" else 1
 	# (whoever has waited longest goes first)
 	var line := men.values()
 	line.sort_custom(func(a: Man, b: Man): return a.left < b.left)
@@ -653,7 +672,7 @@ func _send_somebody(delta: float) -> void:
 		if m.at_post() and room.bare_headed(m.id) and watched(m) and m.left > -40.0:
 			continue   # (he puts his helmet on when you aren't looking)
 		var to := _next_place(m)
-		if to.is_empty() or not go(m, to):
+		if to.is_empty() or polite.shut_off(m, to) or not go(m, to):
 			m.left = randf_range(6.0, 15.0)
 
 
@@ -768,7 +787,7 @@ func somebodys(p: Dictionary, by: Man = null) -> bool:
 		if o == by or o.rig == null:
 			continue
 		var room_for := maxf(_room_for(p), _room_for(o.place))
-		if o.place == p or o.next == p or (o.place.at as Vector3).distance_to(p.at) < room_for or (o.post.at as Vector3).distance_to(p.at) < room_for:
+		if o.place == p or o.next == p or polite.bars(p, o.place) or (o.place.at as Vector3).distance_to(p.at) < room_for or (o.post.at as Vector3).distance_to(p.at) < room_for:
 			return true
 	for id in room._crew:
 		var r: Node3D = room._crew[id]
@@ -784,7 +803,7 @@ func _taken(p: Dictionary, by: Man) -> bool:
 
 ## Somebody flat on the deck, or in the bunk you'd sit on, needs more of it.
 func _room_for(p: Dictionary) -> float:
-	return 1.25 if "push_ups" in p.get("jobs", []) or p.kind == "bunk" else 0.75
+	return 1.25 if "push_ups" in p.get("jobs", []) or p.kind == "bunk" else (1.1 if "jacks" in p.get("jobs", []) else 0.75)
 
 
 ## The free place in a room nearest to a point, but `least` metres off it.
@@ -1024,7 +1043,7 @@ func _first_foot(m: Man) -> float:
 ## they'll be.
 func _ready_clip(m: Man) -> String:
 	if hurt(m.id):
-		return "hurt/idle"
+		return CrewLife.hurt_stand(m.id)
 	if m.life.gait in ["officer", "pad"] and not _hands_full(m):
 		return "walk/at_ease" if m.life.gait == "officer" else "walk/reading"
 	var near := _clips_near(m)
@@ -1170,7 +1189,8 @@ func _step(m: Man, delta: float) -> void:
 	var b := m.body
 	if b != null:
 		b.walking = m.doing == RUN or m.doing == WALK and m.clip == _gait(m)
-		b.in_step = not hurt(m.id) and m.doing != RUN
+		b.in_step = m.doing != RUN
+		b.lands = 0.02 if hurt(m.id) else 0.0      # (he's a little longer on his good leg)
 		b.still = false
 		b.floor_at = RoomDressing.floor_at if m.deck == "hub" and m.doing in [WALK, TURN] else Callable()   # (the step round the holotable)
 		b.bow = 0.0
@@ -1343,6 +1363,8 @@ func _dine(m: Man, delta: float) -> void:
 		m.body.dip = m.meal.dip
 		m.body.after = _pose_hands.bind(m)
 	if not m.next.is_empty() and m.meal.packed() and not m.held:
+		if room._dressing.has("mess_line") and polite.let_by(m, room._dressing.mess_line.stops[2].at, delta):
+			return
 		var to := m.next
 		m.next = {}
 		if not go(m, to):
@@ -1486,7 +1508,12 @@ func _stop_taken(m: Man, stop: Dictionary) -> bool:
 	if room._dinner.at_stop(stop.what):
 		return true
 	for o: Man in men.values():
-		if o == m or o.rig == null or o.via.is_empty():
+		if o == m or o.rig == null:
+			continue
+		if o.deck == m.deck and o.doing in [WALK, TURN, SERVE] and o.pos().distance_to(_flat(stop.at)) < 0.5 \
+				and (o.doing == SERVE or o.speed > 0.08 or m.stuck < CrewPass.TIRED):
+			return true      # (he's done, but he isn't out of the way yet)
+		if o.via.is_empty():
 			continue
 		# (two pegs on a rack are too close for two men)
 		var same: bool = o.via[0] == stop or (stop.what == "rifle" and o.via[0].what == "rifle" and (o.via[0].at as Vector3).distance_to(stop.at) < 0.9)
@@ -1531,7 +1558,7 @@ func _face(m: Man, want: float, delta: float, takes := 1.0) -> float:
 			return absf(by)
 		if absf(by) > 2.7 and signf(by) != signf(m.spin) and absf(m.spin) > 0.3:
 			by -= TAU * signf(by)   # (he goes on round the way he's going)
-		var secs := (0.5 + 0.62 * absf(by) / (PI / 2.0)) * clampf(float(_gait_of(m)[1]) / 1.1, 0.88, 1.2) * takes
+		var secs := (0.5 + 0.62 * absf(by) / (PI / 2.0)) * clampf(float(_gait_of(m)[1]) / 1.1, 0.88, 1.2) * (1.2 if hurt(m.id) else 1.0) * takes
 		m.turn = {"from": m.yaw, "by": by, "to": want, "v": m.spin, "secs": secs, "t": 0.0}
 		if m.body != null:
 			m.body.turn(by, secs)
@@ -1629,6 +1656,8 @@ func _walk(m: Man, delta: float) -> void:
 		var to: Vector2 = e[0] - m.pos()
 		var ahead := to.dot(dir)
 		var beside := to.dot(right)
+		if m.brave > 0.0 and to.length() < 0.55:
+			m.brave = maxf(m.brave, 0.4)      # (not to stop halfway past him)
 		if ahead < -0.1 or ahead > 2.4:
 			continue
 		var moving: Vector2 = e[1]
@@ -1638,17 +1667,32 @@ func _walk(m: Man, delta: float) -> void:
 			if absf(beside) < 0.45 and ahead < 1.0 and not e[2]:
 				want = minf(want, along * clampf((ahead - 0.35) / 0.5, 0.0, 1.0))
 			continue
+		if absf(along) <= 0.35 * pace and CrewPass.yields(to, moving, dir * m.speed):
+			want = minf(want, 0.3 * pace if to.length() > 0.85 else 0.0)
+			continue
 		var clear := 0.62 if e[2] else 0.56
 		if absf(beside - (aside if aside != 0.0 else 0.0)) < clear + 0.1:
-			# Coming the other way, both keep right; round somebody standing,
-			# whichever side has the room.
-			var s := 1.0 if along < -0.35 * pace else (-1.0 if beside > 0.0 else 1.0)
+			# Coming the other way, both keep right, unless their ways lie
+			# apart already with the other's on the right; round somebody
+			# standing, whichever side has the room.
+			var apart: float = beside + m.side + e[3]
+			var s := (1.0 if apart < 0.25 else -1.0) if along < -0.35 * pace else (-1.0 if beside > 0.0 else 1.0)
 			if plan.room_beside(here, right * s * ASIDE) < 0.5:
-				s = -s
-			aside = s * ASIDE * plan.room_beside(here, right * s * ASIDE)
+				if absf(beside) > 0.12 and ahead < 1.2 and beside * s < 0.0:
+					aside = m.side      # (not into him: he's on the only side there is)
+					s = 0.0
+				else:
+					s = -s
+			if s != 0.0:
+				aside = s * ASIDE * plan.room_beside(here, right * s * ASIDE)
 		# (stood in the lift's doorway, you get squeezed past after a moment)
 		if ahead > 0.0 and absf(beside) < clear * 0.8 and (m.brave <= 0.0 or (e[2] and m.leg == "")):
 			want = minf(want, pace * clampf((ahead - 0.72) / 0.6, 0.0, 1.0))
+	var gap := polite.stop_in(m, delta)
+	if gap < INF and aside == 0.0:
+		aside = polite.beside(m)
+	if _queues(m) and m.total - m.gone < 4.0 and aside == 0.0:
+		aside = 0.72 if plan.room_beside(here, right * 0.72) >= 1.0 else -0.72      # (next to the doors, not in front of them)
 	if aside != 0.0 or m.side != 0.0:
 		aside *= plan.room_beside(here, right * aside)
 		# (a doorway coming up: back to the middle of his way before it)
@@ -1657,12 +1701,14 @@ func _walk(m: Man, delta: float) -> void:
 			aside = 0.0
 			m.side = move_toward(m.side, 0.0, 0.45 * delta)
 	m.drift += (12.0 * (aside - m.side) - 7.0 * m.drift) * minf(delta, 0.05)
-	m.side += m.drift * delta
+	m.side += m.drift * delta * clampf(m.speed / 0.35, 0.0, 1.0)      # (nobody slides sideways where he stands)
 	if m.held:
 		want = 0.0
-	var waits := _at_lift(m)
+	if gap < INF:
+		want = minf(want, sqrt(2.0 * BRAKE * maxf(0.0, gap - 0.02)))
+	var waits := _at_lift(m) or gap < 0.1
 	# (The stops are on one deck: the way to the lift is no line for them.)
-	if m.leg == "" and not m.via.is_empty() and m.via[0].deck == m.deck and m.total - m.gone < 1.15 and _stop_taken(m, m.via[0]):
+	if m.leg == "" and not m.via.is_empty() and m.via[0].deck == m.deck and m.total - m.gone < 4.0 and polite.in_line(m):
 		waits = true   # (he's next in the line)
 	if waits:
 		want = 0.0
@@ -1684,10 +1730,10 @@ func _walk(m: Man, delta: float) -> void:
 		m.stuck += delta
 		if m.clip == _gait(m):
 			_play(m, _ready_clip(m), 0.45)
-		if m.stuck > PATIENCE and not m.held and not waits:
+		if m.stuck > PATIENCE + polite.after_him(m) and not m.held and not waits:
 			m.stuck = 0.0
-			m.brave = 2.5
-			_think_again(m)
+			if not _think_again(m, polite.in_front(m)) or polite.had_enough(m):
+				m.brave = 2.5
 	else:
 		m.stuck = 0.0
 		if m.clip != _gait(m):
@@ -1717,7 +1763,7 @@ func _walk(m: Man, delta: float) -> void:
 ## Another way there: he has stood behind somebody for too long, or what's on
 ## the pad has changed. On the move he goes on for a step and bends off from
 ## there. False if there is none.
-func _think_again(m: Man) -> bool:
+func _think_again(m: Man, more := []) -> bool:
 	if m.leg != "":
 		return false
 	var plan: CrewPaths = _plans[m.deck]
@@ -1734,7 +1780,7 @@ func _think_again(m: Man) -> bool:
 		for k in [0.55, 0.3]:
 			if ahead == from and on.length() > 0.02 and plan.is_free(from + on.normalized() * m.speed * k):
 				ahead = from + on.normalized() * m.speed * k
-	var way := plan.way(ahead, end, _crowd(m))
+	var way := plan.way(ahead, end, _crowd(m) + more)
 	if way.is_empty():
 		return false
 	if ahead.distance_to(way[0]) > 0.05:
@@ -1770,7 +1816,12 @@ func _at_lift(m: Man) -> bool:
 		m.way = on
 		m.total += m.off
 		return false
-	return left < 1.3
+	return left < 1.7
+
+
+## Has somebody else got the lift he's walking to?
+func _queues(m: Man) -> bool:
+	return m.leg == "" and m.goal().deck != m.deck and (_rider != null and _rider != m or room._lifting)
 
 
 ## In the lift: he turns round, the doors shut, and a moment later they open
@@ -1870,20 +1921,21 @@ func lift_rider() -> String:
 	return "" if _rider == null else _rider.id
 
 
-## Everyone else on his deck: [where, velocity, is it you].
+## Everyone else on his deck: [where, velocity, is it you, how far he has
+## stepped to the right of his way].
 func _others(m: Man) -> Array:
 	var out := []
 	for o: Man in men.values():
 		if o == m or o.rig == null or o.deck != m.deck:
 			continue
 		var v := Vector2(sin(o.yaw), cos(o.yaw)) * o.speed if o.doing in [WALK, RUN] else Vector2.ZERO
-		out.append([o.pos(), v, false])
+		out.append([o.pos(), v, false, o.side if o.doing == WALK else 0.0])
 	for id in room._crew:
 		var r: Node3D = room._crew[id]
 		if not men.has(id) and r.visible and absf(r.position.y - m.rig.position.y) < 3.0:
-			out.append([Vector2(r.position.x, r.position.z), Vector2.ZERO, false])
+			out.append([Vector2(r.position.x, r.position.z), Vector2.ZERO, false, 0.0])
 	if room.walking and room._deck == m.deck and not room._lifting:
-		out.append([Vector2(room._walk.pos.x, room._walk.pos.z), Vector2(room._walk.vel.x, room._walk.vel.z), true])
+		out.append([Vector2(room._walk.pos.x, room._walk.pos.z), Vector2(room._walk.vel.x, room._walk.vel.z), true, 0.0])
 	return out
 
 
@@ -1912,6 +1964,7 @@ func _arrive(m: Man) -> void:
 		_play(m, _ready_clip(m), 0.5)
 	else:
 		_settled(m, 0.6)
+	polite.settled(m)
 
 
 func _sit_or_stand(m: Man) -> void:
@@ -2089,21 +2142,23 @@ func _clips_near(m: Man) -> Dictionary:
 
 
 func _gait(m: Man) -> String:
-	return CrewLife.HURT_WALK if hurt(m.id) else "walk/" + _way_he_walks(m)
+	return "walk/" + _way_he_walks(m)
 
 
 ## (with a tray in his hands nobody reads, or holds them behind his back)
 func _way_he_walks(m: Man) -> String:
+	if hurt(m.id):
+		return CrewLife.hurt_way(m.id)
 	return "plain" if _hands_full(m) and m.life.gait in ["officer", "pad"] else String(m.life.gait)
 
 
 func _gait_of(m: Man) -> Array:
-	return CrewLife.HURT_GAIT if hurt(m.id) else CrewLife.GAITS[_way_he_walks(m)]
+	return CrewLife.GAITS[_way_he_walks(m)]
 
 
 func _pace(m: Man) -> float:
 	if hurt(m.id):
-		return 0.75
+		return float(_gait_of(m)[0])
 	var p := float(m.life.pace)
 	if m.life.has("follows"):
 		# He keeps up with his friend.

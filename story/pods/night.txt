@@ -53,11 +53,10 @@ Minks: That's why it's in pencil, sir.
 Cider comes in with two trays. He stops, and looks at the second one. He puts it down on Marker's bunk.
 [wait_for cider]
 [cam marker_bunk]
+[wait 0.3]
+[do shelve cider]
+[wait_cue shelve]
 [wait 0.5]
-[sfx tray -14]
-[do things tray on]
-[do hold cider tray]
-[wait 1.2]
 [face cider you]
 Cider: He went back for my bag, sir. I've got a spare bag.
 ? Marker, at the door.
@@ -116,32 +115,32 @@ Nobody answers him. Dumpling looks at the boots on the ceiling. He doesn't ask.
 [look you halves]
 Halves: Our transport was nine hours late, sir. We sat on our bags on Coruscant, moaning about it the whole time.
 [after 0.3 walk halves bunk_marker]
+[after 0.6 do settle halves bag]
 [face dumpling you]
 [look you dumpling]
 Dumpling: If it had been on time, they'd have put us in with Uro's lot.
 [walk dumpling bunk_finch]
-[after 0.6 carry halves off]
-[cam bunks]
-[after 2.6 carry dumpling off]
-[after 3.6 do hold dumpling bar]
+[do settle dumpling bar]
+[cam finch_bunk]
 Dumpling unpacks one blanket and eleven ration bars. He takes one across to Cider, who hasn't touched his tray.
-[wait_for dumpling]
-[helmet dumpling off]
-[walk dumpling bunk_crowe]
-[wait 1.2]
-[cam cider_bunk]
+[wait_cue settle]
+[walk dumpling by_cider]
+[wait 1.9]
+[cam cider_side]
 [wait_for dumpling]
 [look cider dumpling]
 Dumpling: Have you eaten?
 [wait 0.9]
 Cider looks at him for a long time.
 Cider: ...No.
-[do hold dumpling off]
-[do hold cider off]
-[do hold cider bar]
+[do give dumpling cider]
+[wait_cue give]
 [look cider off]
+[cam cider_bunk]
 [walk dumpling bunk_cider_2]
-[wait 1.4]
+[wait 0.9]
+[do nibble cider]
+[wait 0.6]
 He eats it.
 [fade out 1.4]
 [end]

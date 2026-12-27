@@ -169,7 +169,7 @@ func _fresh(here: String) -> Array:
 	var by := hot.filter(func(c): return c.room in ["any", here])
 	if not by.is_empty() and randf() < 0.75:
 		return by
-	var fit := CrewChats.CHATS.filter(func(c): return not c.has("when") and SoFar.has(c.get("after", "")) and _names_known(c))
+	var fit := CrewChats.CHATS.filter(func(c): return not c.has("when") and SoFar.has(c.get("after", ""))).map(func(c): return fill_in(c)).filter(func(c): return not c.is_empty() and _names_known(c))
 	if fit.is_empty():
 		return hot
 	var least := {}   # room -> how often you've heard the ones for there
@@ -180,9 +180,10 @@ func _fresh(here: String) -> Array:
 
 
 ## A chat with its roles given to men who are about: "vet" fought in the last
-## fight, "home" didn't, "hurt" is the man in the medbay, "mate" anybody. {}
-## if there aren't enough of them. {place} is where they fought, {dead} whom
-## they lost.
+## fight, "home" didn't, "hurt" is the man in the medbay, "mate" anybody, "new"
+## a man from Kamino who isn't in the regiment yet, "old" anybody else. {} if
+## there aren't enough of them. {place} is where they fought, {dead} whom they
+## lost, and {a} what the man in role "a" is called.
 func fill_in(c: Dictionary, who := {}) -> Dictionary:
 	var roles: Dictionary = c.get("roles", {})
 	var words := {}
@@ -207,6 +208,8 @@ func fill_in(c: Dictionary, who := {}) -> Dictionary:
 		if not by.is_empty():
 			some = by
 		who[r] = some.pick_random()
+	for r in roles:
+		words["{%s}" % r] = Cast.short_of(who[r]).get_slice(" ", 1)
 	var said := func(l: String) -> String:
 		var by := l.get_slice("|", 0)
 		var text := l.substr(by.length() + 1)
@@ -230,8 +233,16 @@ func _who_could(role: String, f: Dictionary) -> Array:
 		var id := crew.patient()
 		return [id] if id != "" else []
 	var men: Dictionary = f.get("men", {})
-	return crew.men.keys().filter(func(id): return not id in ALOOF and _here(id) and crew.abed(id) == null and Cast.known(id) \
-		and (role == "mate" or men.has(id) == (role == "vet")))
+	return crew.men.keys().filter(func(id):
+		if id in ALOOF or not _here(id) or crew.abed(id) != null or not Cast.known(id):
+			return false
+		match role:
+			"mate":
+				return true
+			"new", "old":
+				var number := Aboard.is_man(id) and RankRules.unassigned(Aboard.trooper(id))
+				return number == (role == "new") and id != "chime"      # (he has never been out)
+		return men.has(id) == (role == "vet"))
 
 
 ## Whoever `id` is, as he stands there: a clone, or Stew behind his counter.
@@ -249,7 +260,7 @@ static func speakers(c: Dictionary) -> Array:
 
 
 func _here(id: String) -> bool:
-	return body(id) != null and not Cast.gone(id) and not Envoy.away(id) and not Game.cast_wounded(id)
+	return body(id) != null and not Cast.gone(id) and not Cast.away(id) and not Game.cast_wounded(id)
 
 
 ## The same for this chat: a wounded man is up to a word from his bed.
@@ -568,7 +579,7 @@ func _greet(delta: float, here: String) -> void:
 	var moving: bool = Vector2(room._walk.vel.x, room._walk.vel.z).length() > 0.5
 	var who := ""
 	var near := GREET_AT
-	for id in CrewChats.GREET:
+	for id in CrewChats.GREET.keys() + crew.men.keys().filter(Aboard.is_man):
 		var rig: Node3D = body(id)
 		if rig == null or not rig.visible or not _here_even_hurt(id) or Greetings.pending(id):
 			continue
@@ -638,7 +649,7 @@ func caught(id: String) -> void:
 
 
 func _here_even_hurt(id: String) -> bool:
-	return not Cast.gone(id) and not Envoy.away(id)
+	return not Cast.gone(id) and not Cast.away(id)
 
 
 ## His hello today: by how he is, then by how well he knows you.
@@ -650,6 +661,8 @@ func hello(id: String) -> String:
 	var m: CrewWalk.Man = crew.men.get(id)
 	if m != null and m.job != null and CrewChats.AT_WORK.has(m.job.kind) and randf() < 0.8:
 		return CrewChats.AT_WORK[m.job.kind].pick_random()
+	if Aboard.is_man(id):
+		return MenLines.hello(id)
 	var by: Array = CrewChats.GREET[id]
 	var r := Game.rel(id)
 	var lines: Array = SoFar.open(by[0 if r < 15 else (1 if r < 50 else 2)])      # (nothing to a man who isn't there)

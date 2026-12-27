@@ -589,6 +589,10 @@ func _process(delta: float) -> void:
 		_roam.release()   # (whoever you were talking to goes on his way)
 		_chat.let_go()
 	_mind_talker()
+	if _men_wait > 0.0:
+		_men_wait -= delta
+		if _men_wait <= 0.0:
+			_refresh_men()
 	_roam.tick(delta)
 	_chat.tick(delta)
 	if walking or _moving_view:
@@ -901,6 +905,7 @@ func _crate(at: Transform3D) -> void:
 
 ## Story clones killed in battle are gone from the hub.
 func _refresh_crew() -> void:
+	Aboard.forget()
 	_refresh_looks()
 	# Down in the canyon on Anaxes, the window shows the outside (v0.53).
 	RoomDressing.set_outside(_dressing, in_canyon())
@@ -910,15 +915,64 @@ func _refresh_crew() -> void:
 	_place_cook()
 	_place_finds()
 	_refresh_medbay()
+	_refresh_men()
 	EmptyBeds.refresh(self)
 	dress_channels()
 	for id in _crew:
 		# (Chime isn't in the hub while he's off on a requisition trip.)
-		var here: bool = not Cast.gone(String(id)) and not Envoy.away(String(id))
+		var here: bool = not Cast.gone(String(id)) and not Cast.away(String(id))
 		if not here or not _roam.has(String(id)):
-			(_crew[id] as Node3D).visible = here
+			(_crew[id] as Node3D).visible = here and not Aboard.is_man(String(id))
 	_apply_moods()
 	_refresh_hc()
+
+
+## The men without a name in the story (Aboard): a body for each who's here,
+## stood where he has his place, and CrewWalk does the rest. Only while they
+## roam. One who comes aboard isn't there all at once before your eyes: his
+## place is in a room you aren't in, or he waits till you've gone.
+var _lodge := {}                  # id -> which of Aboard.lodgings is his
+var _men_wait := 0.0              # seconds till somebody who waits is tried again
+
+func _refresh_men() -> void:
+	var here := Aboard.men(_med_stand_in_uid) if _roam != null and _roam.on else []
+	for id in _lodge.keys():
+		if not id in here:
+			_lodge.erase(id)
+			if _crew.has(id):
+				(_crew[id] as Node3D).queue_free()
+				_crew.erase(id)
+	_men_wait = 0.0
+	if here.is_empty():
+		return
+	var spots := Aboard.lodgings(_decks)
+	var you := CrewLife.room_at(_walk.pos) if walking and visible else ""
+	for id in here:
+		if _lodge.has(id):
+			continue
+		var k := -1
+		for i in spots.size():
+			if not i in _lodge.values() and (you == "" or CrewLife.room_at(spots[i].at) != you):
+				k = i
+				break
+		if k < 0:
+			_men_wait = 4.0
+			return
+		_lodge[id] = k
+		var look := Cast.look_of(id, true)
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Guns.plain(look), CrewGuard.carries(Aboard.trooper(id)))
+		rig.set_meta("look", look)
+		rig.anim_set = "hub"
+		rig.anim = "unarmed_idle"
+		rig.visible = false
+		rig.position = spots[k].at
+		add_child(rig)
+		var face: Vector3 = spots[k].face
+		rig.look_at(Vector3(face.x, rig.position.y, face.z), Vector3.UP, true)
+		_crew[id] = rig
+		if you != "":
+			_men_wait = 0.3      # (one at a time while you walk about: a body takes a moment to make)
+			return
 
 
 ## Marker with Cider about: talking his ear off. Without him: quiet (Casper:
@@ -967,7 +1021,7 @@ func _refresh_medbay() -> void:
 func _medbay_medic() -> Dictionary:
 	var best := {}
 	for a in Game.armies:
-		if a.faction != Game.REPUBLIC:
+		if a.faction != Game.REPUBLIC or not Aboard.with_you(a):
 			continue
 		for sq in a.squads:
 			for t in sq.troopers:
@@ -989,7 +1043,7 @@ var _base_moves := {}   # id -> [clip, cycle] before any mood
 ## until the call home goes through.
 func _mood_clip(id: String) -> String:
 	if Game.cast_wounded(id):
-		return "hurt/idle"
+		return CrewLife.hurt_stand(id)
 	if Game.mourning() != "":
 		return "gest/idle_sad"
 	if id == "minks" and Prologue.step() in ["outpost", "foothold"]:
@@ -1679,7 +1733,7 @@ func _build_bunkers() -> void:
 	for sp in spots:
 		var id := String(sp.get("who", ""))
 		var ci := Cast.info(id)
-		if ci.is_empty() or Cast.gone(id):
+		if ci.is_empty() or Cast.gone(id) or Cast.away(id):
 			continue
 		var t := aboard_as(id)
 		if ci.has("joins") and t.is_empty():
@@ -2213,7 +2267,7 @@ func crew_rig(id: String) -> TrooperRig:
 ## Which room somebody is in now ("mess", "war"...), or "" if he isn't aboard.
 func where_is(id: String) -> String:
 	var who: Node3D = _chat.body(id) if _chat != null else null
-	return CrewLife.room_at(who.position) if who != null and not Cast.gone(id) and not Envoy.away(id) else ""
+	return CrewLife.room_at(who.position) if who != null and not Cast.gone(id) and not Cast.away(id) else ""
 
 
 ## The first time you come close to someone you haven't met, he gives you a
@@ -2333,6 +2387,8 @@ func _talk_to(id: String) -> void:
 	_roam.hold(id)
 	_talk_with = id
 	_facing = id
+	if Aboard.is_man(id):
+		_talking_trooper = crew_rig(id)
 	_chat.face_you(id)
 	var said := _chat.cut_in(id)
 	if said.is_empty():
@@ -3808,7 +3864,7 @@ func _room_with(id: String) -> String:
 		return ""
 	# A man who walks about (_roam) is hidden while you couldn't see him
 	# anyway, on another deck or behind a door: he is still where he is.
-	if not rig.visible and (not _roam.has(id) or Cast.gone(id) or Envoy.away(id)):
+	if not rig.visible and (not _roam.has(id) or Cast.gone(id) or Cast.away(id)):
 		return ""
 	return _room_at(rig.global_position)
 

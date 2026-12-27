@@ -16,7 +16,7 @@ extends RefCounted
 ## Jobs that won't do with somebody dead.
 const CHEERFUL := ["guitar", "dance", "jacks"]
 ## And how much room one takes on the deck, when it's more than he does.
-const WIDE := {"push_ups": 1.0, "jacks": 0.8}
+const WIDE := {"push_ups": 1.0, "jacks": 0.95}
 const FUN := 5.0               # metres off when he sees you've seen him dance
 const HELD := Vector3(0, 0.93, 0.4)       # a crate in his arms
 const STRINGS := Vector3(-0.13, 1.0, 0.235)   # the guitar, on his model at rest

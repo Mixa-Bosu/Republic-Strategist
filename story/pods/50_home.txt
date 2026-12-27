@@ -103,19 +103,19 @@ Minks: Halves had that one. Dumpling had the one under it. You'd have liked them
 [wait 0.4]
 [put marker bunks_out]
 [carry marker bag]
-[walk marker bunks_in bunk_crowe]
+[walk marker bunks_in by_cider]
 [cam bunks_door]
 Marker's last. He's still got the bag.
 [look you marker]
 [wait 1.2]
-[cam cider_bunk]
+[cam cider_side]
 [wait_for marker]
 [look cider marker]
 [face marker cider]
 Marker: You left this.
-[wait 0.3]
-[carry marker off]
-[carry cider bag]
+[wait 0.2]
+[do give marker cider]
+[wait_cue give]
 Cider: I had a spare.
 Marker: I know.
 [wait 0.8]

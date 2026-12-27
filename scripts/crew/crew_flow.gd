@@ -20,7 +20,7 @@ extends PoseFlow
 ## The ways a man stands: from one to another of these his arms take their time.
 const STANDS := ["unarmed_idle", "standing", "bored", "gest/idle_neutral", "gest/idle_happy", "gest/idle_happy2", "gest/idle_sad", "gest/weight_shift",
 	"melee/idle", "melee/look", "melee/look2", "walk/at_ease", "walk/hips", "walk/belt", "walk/folded", "walk/chin", "walk/one_hip", "walk/akimbo", "walk/parade",
-	"walk/reading", "walk/console", "hurt/idle"]
+	"walk/reading", "walk/console", "walk/guarding", "walk/favouring", "hurt/idle"]
 ## And those with his arms hanging, free to do something.
 const HANGS := ["unarmed_idle", "standing", "bored", "gest/idle_neutral", "gest/idle_happy", "gest/idle_happy2", "gest/idle_sad", "gest/weight_shift",
 	"melee/idle", "melee/look", "melee/look2"]

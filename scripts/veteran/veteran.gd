@@ -139,13 +139,11 @@ static func _send_for_one() -> void:
 ## others the crew stand there by name, and the rest as a number.
 static func groups() -> Array:
 	var out := {"free": [], "flying": [], "aboard": [], "med": [], "away": []}
-	var base := Game.mixoo_ship()
 	var flies := pilot()
 	for a in Game.armies:
 		if a.faction != Game.REPUBLIC:
 			continue
-		var here: bool = not base.is_empty() and String(a.get("planet", "")) == String(base.planet) and (is_same(a, base) or not Game.in_transit(a))
-		var beat := String(Game.planets[a.planet].get("patrol", "")) if not a.has("ship") and Game.planets.has(String(a.get("planet", ""))) else ""
+		var here := Aboard.with_you(a)      # (a world's garrison and its patrol stay at their posts)
 		for sq in a.get("squads", []):
 			for t in sq.troopers:
 				if t.get("droid", false) or t.get("hero", false):
@@ -157,13 +155,13 @@ static func groups() -> Array:
 					out.aboard.append(t)
 				elif t.get("wounded", false):
 					out.med.append(t)
-				elif not here or beat == String(sq.name):
+				elif not here:
 					out.away.append(t)
 				else:
 					out.free.append(t)
 	# (The ones with a station aren't on any roster.)
 	for id in ["minks", "rook", "hunker", "chime", "vale", "pike", "tessek"]:
-		if not Cast.gone(id) and not Envoy.away(id) and not out.aboard.any(func(t): return String(t.get("cast", "")) == id):
+		if not Cast.gone(id) and not Cast.away(id) and not out.aboard.any(func(t): return String(t.get("cast", "")) == id):
 			out.aboard.append({"cast": id, "name": Cast.surname(id), "rank": String(Cast.info(id).get("rank", "private")), "uid": -1})
 	out.free.sort_custom(func(x, y): return _first(x) < _first(y))
 	return [{"id": "free", "title": "Free to pick", "men": out.free}, {"id": "flying", "title": "Flying", "men": out.flying},
@@ -187,7 +185,8 @@ static func pilot() -> Dictionary:
 		if want != 0 and int(t.get("uid", 0)) == want:
 			return t
 	var fit := all.filter(func(t): return not t.get("wounded", false))
-	return fit[0] if not fit.is_empty() else all[0]
+	var here := fit.filter(func(t): return not Aboard.off(Aboard.id_of(t)))
+	return (here + fit + all)[0]
 
 
 static func fly_with(t: Dictionary) -> void:
@@ -201,6 +200,8 @@ static func pick_problem(picked: Array) -> String:
 		return "Pilots: 0. Train one."
 	if p.get("wounded", false):
 		return "Pilot in the med bay: %s" % String(p.name)
+	if Aboard.off(Aboard.id_of(p)):
+		return "Pilot away: %s (%s)" % [p.name, Aboard.where(Aboard.id_of(p))]
 	if groups()[0].men.size() < 2:
 		return "Free to pick: %d of 2" % groups()[0].men.size()
 	return "" if picked.size() == 2 else "Picked: %d of 2" % picked.size()

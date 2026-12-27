@@ -373,6 +373,8 @@ func _middle_man(id: String) -> void:
 		col.add_child(_centred(CrewFile.GONE, 18, UITheme.GOLD))
 	else:
 		var bits := ["Location: %s" % (String(Comlink.NAMES.get(room, "Aboard")) if room != "" else "Away")]
+		if Aboard.off(id):
+			bits = [Aboard.where(id)]
 		if Game.cast_wounded(id):
 			bits.append("Wounded")
 		col.add_child(_centred("   ".join(bits), 16))

@@ -30,7 +30,7 @@ extends SkeletonModifier3D
 
 const VB := "ValveBiped.Bip01_"
 ## Clips with his hands on something: a small gesture leaves them there.
-const PLACED := ["walk/akimbo", "walk/hips", "walk/folded", "walk/chin", "walk/one_hip", "walk/belt", "walk/at_ease", "walk/parade"]
+const PLACED := ["walk/akimbo", "walk/hips", "walk/folded", "walk/chin", "walk/one_hip", "walk/belt", "walk/at_ease", "walk/parade", "walk/guarding", "walk/favouring"]
 const ON_HIPS := ["walk/akimbo", "walk/hips"]      ## both of them: he can open one and leave the other
 const BEHIND := ["walk/at_ease", "walk/parade"]    ## behind his back
 

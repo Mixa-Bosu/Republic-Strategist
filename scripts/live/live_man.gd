@@ -33,6 +33,7 @@ const TOGETHER := 4.5         # metres: men sent this near to each other run tog
 const KEEP := 1.05            # metres behind the man he follows
 const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/hips", "walk/belt", "walk/folded"]
 const AT_ARMS := ["rifle_idle", "gest/idle_rifle"]      # ... with a rifle in both hands
+const KNEES := Vector3(0, 0.652, 0.36)                 # where a tray lies on them
 const LOOSE := ["unarmed_idle", "gest/idle_neutral"]    # ... with nothing in his hands and nothing to do for them
 const ALERT := ["act/idle", "melee/look", "melee/look2", "unarmed_idle", "gest/weight_shift"]    # ... while the alarm goes: arms free, looking about him
 const ALIKE := [["walk/hips", "walk/belt", "walk/akimbo", "walk/one_hip"], ["melee/look", "melee/look2"]]   # ... that look the same from across a room
@@ -89,6 +90,7 @@ var arrived := true
 var talk := 0.0               # seconds left of his line
 var thing: Node3D             # what he has in his right hand (LiveThings)
 var held := ""
+var _laps := 0.0               # a tray in his hands (0) or on his knees (1)
 var _hugs := 0.0               # how close he holds a box, from hanging on his arms (0) to up against him
 var _arms := CrewHands.new()  # both hands, for what takes two
 var comms: LiveComms          # two fingers to his helmet, or a button on his wrist
@@ -734,6 +736,10 @@ func _stand(blend: float) -> void:
 	if comms != null and comms.talks:
 		_play(LOOSE.pick_random(), blend)
 		return
+	# (a kit bag hangs from his hand: no folded arms, and no hand in his belt)
+	if held != "" and not held in LiveThings.BOTH and thing != null:
+		_play(_rarest(LOOSE, near), blend)
+		return
 	var ways: Array = (life.get("stands", CALM) as Array).filter(func(c): return c in CALM and not _taken(c, near) and c != clip)
 	_play(ways.pick_random() if not ways.is_empty() else _rarest(CALM, near), blend)
 
@@ -810,6 +816,8 @@ func carry(what: String, lift := false) -> void:
 	thing.visible = not lift       # (he takes it from up there)
 	LiveStage.show_up(thing)
 	thing.global_position = man.palm_point("r")
+	if doing == STAND and pose == "" and not armed() and not clip in LOOSE and not clip in ALERT:
+		_stand(0.6)
 
 
 ## What his hands do, once everything else has posed him.
@@ -853,21 +861,30 @@ func _in_arms(delta: float) -> void:
 	# (on the run he holds it up against him: on arms that hang nearly straight
 	# his elbows jerk with every step)
 	_hugs = lerpf(_hugs, smoothstep(1.6, 3.0, speed), 1.0 - exp(-4.0 * clampf(delta, 0.0, 0.05)))
-	var to := Vector3(chest.x * 0.7, clampf(chest.y - lerpf(0.30, 0.17, _hugs), 0.55, 1.2), chest.z + lerpf(0.31, 0.28, _hugs))
+	var flat := held in ["tray", "trays"]       # (level, on two flat hands)
+	var to := Vector3(chest.x * 0.7, clampf(chest.y - lerpf(0.20 if flat else 0.30, 0.17, _hugs), 0.55, 1.2), chest.z + lerpf(0.31, 0.28, _hugs))
+	# (on his knees, while he sits: held out before his belt it would be in them)
+	var sat := flat and pose in ["sitting_idle", "life/sit_down"]
+	_laps = move_toward(_laps, 1.0 if sat else 0.0, delta / 0.5) if _hand != Vector3.INF else (1.0 if sat else 0.0)
+	var knees := smoothstep(0.0, 1.0, _laps)
+	to = to.lerp(KNEES, knees)
 	if _hand == Vector3.INF:
 		_hand = to
 		_sway = Vector3.ZERO
 	var dt := clampf(delta, 0.001, 0.05)
 	_hand = _hand.lerp(to, 1.0 - exp(-14.0 * dt))
 	# (it tips a little with every step, and he hugs it closer when he runs)
-	var tip := (to.y - _hand.y) * 2.2
-	var at := Transform3D(Basis(Vector3.RIGHT, -0.1 + tip) * Basis(Vector3.BACK, clampf((chest.x - _hand.x) * 1.5, -0.12, 0.12)), _hand)
+	var tip := (to.y - _hand.y) * 2.2 * (1.0 - knees)
+	var at := Transform3D(Basis(Vector3.RIGHT, (-0.04 * (1.0 - knees) if flat else -0.1) + tip * (0.5 if flat else 1.0)) * Basis(Vector3.BACK, clampf((chest.x - _hand.x) * 1.5, -0.12, 0.12) * (1.0 - knees)), _hand)
 	thing.global_transform = me * at
 	var grip: Vector2 = LiveThings.GRIP[held]
 	for s in [1.0, -1.0]:
+		if flat:
+			_arms.on("l" if s > 0.0 else "r", "tray", CrewHands.on_tray(at, s, knees), 0.4)
+			continue
 		var hold := at * Vector3(s * grip.x, grip.y, 0.03)
 		_arms.on("l" if s > 0.0 else "r", "both", [hold, at.basis * Vector3(-0.12 * s, -0.12, 0.95), at.basis * Vector3(-s, 0.12, 0), 0.35], 0.4)
-	_arms.apply(man, delta, {"both": Vector3(0.8, -0.75, -0.35)})
+	_arms.apply(man, delta, {"both": Vector3(0.8, -0.75, -0.35), "tray": CrewHands.TRAY_ELBOW})
 
 
 func _hands(delta: float) -> void:

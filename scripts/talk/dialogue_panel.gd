@@ -130,6 +130,10 @@ var _trooper := {}   # a plain clone of yours is talking (say_trooper)
 
 ## where: "armoury" / "hangar" when you talk to Rook or Hunker in their room.
 func open(char_id: String, where := "") -> void:
+	if Aboard.is_man(char_id):
+		if not Aboard.trooper(char_id).is_empty():
+			say_trooper(Aboard.trooper(char_id), MenLines.talk(char_id), where)
+		return
 	_gain.text = ""
 	_gain_t = 0.0
 	_trooper = {}
@@ -232,7 +236,8 @@ func walk_in(char_id: String, talk: Dictionary) -> void:
 
 
 ## One of your own clones says a few lines in the box (v0.54: the medic who
-## runs the medbay once Cider's gone). Not a cast member: no friendship bar.
+## runs the medbay once Cider's gone, and since v0.184 any man you stop on his
+## way). Not a cast member: no friendship bar.
 func say_trooper(t: Dictionary, lines: Array, where := "") -> void:
 	_gain.text = ""
 	_gain_t = 0.0
@@ -241,7 +246,7 @@ func say_trooper(t: Dictionary, lines: Array, where := "") -> void:
 	_speaking = "?"
 	var rank := String(t.get("rank", "private"))
 	var nm := String(t.get("name", "Trooper"))
-	_name.text = (("%s %s" % [Ranks.info(rank).n, nm]) if rank != "private" else nm)
+	_name.text = "%s %s" % [Ranks.info(rank).n, nm]
 	_name.add_theme_color_override("font_color", UITheme.TEXT)
 	for c in _pic_holder.get_children():
 		c.queue_free()
@@ -257,7 +262,7 @@ func say_trooper(t: Dictionary, lines: Array, where := "") -> void:
 		# No photo from the tracker: him as he stands, helmet off or on.
 		_pic_holder.add_child(CastPortrait.make_look(TrooperRig.look_for(t), PIC))
 	_rel_bar.visible = false
-	var trade := Classes.trade(t).capitalize() if t.has("role") else "Trooper"
+	var trade := String(Cast.info(Aboard.id_of(t)).get("role", "Trooper"))
 	_sub.text = "%s  ·  %s" % [trade, where] if where != "" else trade
 	_talk = {"id": "chat", "title": where, "nodes": {"start": {"say": lines, "opts": [["\"Carry on.\"", "", 0]]}}}
 	visible = true
@@ -390,7 +395,10 @@ func _set_speaker(who: String) -> void:
 
 func _refresh_plate() -> void:
 	var info := Cast.info(_id)
-	_rel_bar.visible = true
+	_rel_bar.visible = not Aboard.is_man(_id)
+	if Aboard.is_man(_id):
+		_sub.text = String(info.role)
+		return
 	var r := Game.rel(_id)
 	_rel_bar.value = r
 	var what := String(_talk.get("title", ""))
@@ -619,6 +627,8 @@ func _advance() -> void:
 
 
 func _gain_rel(n: int) -> void:
+	if Aboard.is_man(_id):
+		return
 	Game.add_rel(_id, n)
 	_gain.text = ("+%d" % n if n > 0 else "%d" % n) + " " + Cast.short_of(_id)
 	_gain.add_theme_color_override("font_color", Color("6fd07a") if n > 0 else UITheme.ACCENT)
