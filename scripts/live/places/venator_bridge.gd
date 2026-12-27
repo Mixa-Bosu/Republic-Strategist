@@ -379,6 +379,11 @@ func _key(col: Color, power: float) -> ShaderMaterial:
 
 const SIDES := [-9.1, -6.4, -3.2, 0.7]       # the stations along each wall
 
+## Somebody kneels or stands at that one with his tools (_wreck): its chair is gone.
+func _busy(side: float, i: int) -> bool:
+	return hit and side > 0.0 and i == 3 or taken and side < 0.0 and i == 2
+
+
 func _stations() -> void:
 	var blue := Vector3(0.35, 0.78, 1.0)
 	var green := Vector3(0.35, 0.95, 0.55)
@@ -388,12 +393,12 @@ func _stations() -> void:
 		for s: float in [-1.0, 1.0]:
 			var tint: Vector3 = [blue, green, blue, amber][(i + (1 if s > 0.0 else 0)) % 4]
 			var dead := hit and (rng.randf() < 0.55 or taken and i == 2)
-			_station(Vector3(s * 5.45, 0, SIDES[i]), -s * 90.0, 1.7, dead, tint if not hit else (red if not taken else amber), not (hit and i == 1 and s < 0.0))
+			_station(Vector3(s * 5.45, 0, SIDES[i]), -s * 90.0, 1.7, dead, tint if not hit else (red if not taken else amber), not (hit and i == 1 and s < 0.0 or _busy(s, i)))
 			if hit:
 				rng.randf()
 	# under the window: two at the wings, and hers in the middle, where the deck ends
 	for x: float in [-3.4, 3.4]:
-		_station(Vector3(x, 0, -10.5), 0.0, 1.9, hit and x > 0.0, blue if not hit else red)
+		_station(Vector3(x, 0, -10.5), 0.0, 1.9, hit and x > 0.0, blue if not hit else red, not (taken and x > 0.0))
 	var helm := _station(Vector3(0, UP, -10.55), 0.0, 2.6, hit and not taken, blue if not hit else amber, false)
 	if taken:
 		_crest(helm)
@@ -654,7 +659,7 @@ func _wreck() -> void:
 		smoke(Vector3(3.4, 1.3, -10.2), 0.9, Color(0.4, 0.38, 0.36, 0.3), 8, Vector3(0.03, 0.4, 0.05), Vector3(0.2, 0.1, 0.2), 4.0)
 		sparks(Vector3(-5.1, 1.2, -3.2), Vector3(0.6, 0.5, 0.2), 2.2)
 		# the welders are at it already
-		_man(["engineer"], Vector3(-4.45, 0, -3.0), -90.0, "life/fixing")
+		_man(["engineer"], Vector3(-4.34, 0, -3.0), -90.0, "life/fixing")
 		_man(["infantry"], Vector3(4.6, 0, 0.55), 80.0, "life/screwdriver")
 		_man(["engineer", "corporal"], Vector3(3.3, 0, -9.3), 170.0, "walk/console")
 		return
@@ -719,7 +724,7 @@ func _plan() -> void:
 	solid(Vector3(0, 1, -10.5), Vector3(2.6, 2, 0.7))
 	post(TABLE, 0.97)
 	if hit:
-		solid(Vector3(-3.5, 1, -4.6), Vector3(3.2, 2, 0.6), -24.0)
+		solid(Vector3(-2.1, 1, -4.78), Vector3(2.9, 2, 0.5), 27.0)      # the rib, as far as it hangs lower than a man
 		if not taken:
 			post(Vector3(1.5, 0, -6.4), 0.5)
 			post(Vector3(1.16, 0, -7.1), 0.35)

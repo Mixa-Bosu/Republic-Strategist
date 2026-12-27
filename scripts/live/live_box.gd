@@ -131,7 +131,10 @@ func tick(delta: float, cam: Camera3D, shown: Vector2, picture: Vector2, heads :
 		_look = 0.0
 	_from = cam.global_position
 	if _new > 0:
+		# (not shown until then: a long line's box stood there as tall as the screen for a moment)
 		_new -= 1
+		_fade = 0.0
+		modulate.a = 0.0
 		_at = Vector2.INF
 		_spot = -1
 		_look = 0.0

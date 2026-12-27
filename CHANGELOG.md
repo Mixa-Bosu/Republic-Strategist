@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.190 (Dec 28): Small things in the story scenes
+- A long line's text box no longer flashes up as tall as the screen when somebody starts to talk.
+- On the wrecked bridges nobody repairs a desk from inside its chair any more.
+- **Hunker's story, the last scene:** Minks no longer walks through the fallen beam, and Rook has room to pass him on the way out.
+
 ## v0.189 (Dec 28): Putting the helmet on, through his own eyes
 Casper, with a recording: "Attached is an animation of a first person POV, putting on a clone helmet, if we can perfectly recreate this it could be a good animation at our disposal."
 

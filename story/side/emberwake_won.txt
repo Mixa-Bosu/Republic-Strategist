@@ -52,9 +52,10 @@ Hunker: Let him run. I didn't come for him.
 [jump crew]
 
 [label crew]
-[put minks door]
+# (he has come up past the table by now: there's room for one at a time beside it, and Rook is on his way out)
+[put minks 1.35,-5.3,180]
 [after 9 gone rook]
-[walk minks fore3]
+[walk minks 1.3,-6.9 fore3]
 [cam corner]
 [wait 1.2]
 [face you minks]
