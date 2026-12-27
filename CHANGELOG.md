@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.177.1 (Dec 28): The new flashbacks and the opening load again
+- For an hour after v0.175 the game's opening and the new flashback scenes didn't load: two pieces of work used the same word for two things. They play through again.
+
 ## v0.177 (Dec 28): Life in cover, idle fire and better maps
 Casper: "When droids take cover they just stare at the rock theyre looking at, bit awkward", "The heads of all the troopers staring toward the enemy as they take cover looks a little awkward, can we have some looking forward, some looking at the enemy, and some idle fire that happens between the troopers and droids", "very occasionally one checks their rifle" and "I feel like the maps need a bit of rework to look a little better".
 

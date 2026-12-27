@@ -23,7 +23,7 @@ const POD_HI := 2.54
 const POD_HALF := 88.0            # degrees of it, to either side
 const ARC := 1.02                 # metres of glass to either side the wiping is drawn for
 
-var stage: LiveStage
+var _told := false                # does the scene know who shows it (`stage`, LivePlace)
 
 # ---------------------------------------------------------------- your head
 
@@ -55,8 +55,7 @@ func head_cut() -> void:
 
 
 func _head(delta: float) -> void:
-	if stage == null:
-		_find()
+	_find()
 	if stage == null:
 		return
 	var d := head_see - (head_at if not _set else _pos)
@@ -93,13 +92,14 @@ func _head(delta: float) -> void:
 
 
 func _find() -> void:
-	if stage != null:
+	if _told:
 		return
-	var n := get_parent()
+	var n: Node = stage if stage != null else get_parent()
 	while n != null and not n is LiveStage:
 		n = n.get_parent()
 	stage = n
 	if stage != null:
+		_told = true
 		_stage_is(stage)
 
 
