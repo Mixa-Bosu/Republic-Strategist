@@ -335,6 +335,8 @@ func _fill_stage(open: bool) -> void:
 		if _rig != null:
 			_rig.queue_free()
 			_rig = TrooperRig.create(1.8, Color.WHITE, look, true)
+			_rig.anim_set = "loco"      # (before he's in: or he flashes up with his arms out)
+			_rig.on_show = true
 			_view.add_child(_rig)
 		else:
 			_clear(_view)      # (the last visit's camera too, or the one found below is that one)
@@ -342,6 +344,7 @@ func _fill_stage(open: bool) -> void:
 			var cam := _view.find_children("*", "Camera3D", false, false)[0] as Camera3D
 			cam.look_at_from_position(Vector3(0.2, 1.35, 4.05), Vector3(0, 0.85, 0), Vector3.UP)     # (his front boot too)
 		_rig.anim_set = "loco"
+		_rig.on_show = true
 		_rig.rotation.y = _spin
 	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_stage.self_modulate = Color.WHITE if open else Color(0.34, 0.44, 0.58)      # (not yours yet: in the dark)

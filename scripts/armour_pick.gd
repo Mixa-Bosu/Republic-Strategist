@@ -204,6 +204,7 @@ func show_in(id: String, blip := true) -> void:
 	if _rig != null:
 		_rig.queue_free()
 	_rig = TrooperRig.create(1.8, Color.WHITE, TrooperRig.look_for(Regiments.dressed(trooper, id)), true)
+	_rig.on_show = true
 	_rig.anim_set = "loco"
 	_rig.rotation.y = _turn
 	_view.add_child(_rig)

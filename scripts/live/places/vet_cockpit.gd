@@ -20,6 +20,7 @@ extends VetPlace
 
 const SHIP_LAYER := 2                         # what is out in the sun
 const SEES := 26000.0
+const NEAREST := 0.15                          # and nothing nearer than this: with less, what is kilometres off flickers through itself
 const LANE := 58.0                            # metres a second they slide by
 const BOOK_AT := 0.62                         # where on his thighs the book lies (0 hip, 1 knee), how high, how far tipped to him
 const BOOK_UP := 0.115
@@ -84,6 +85,7 @@ var _from := {}                               # how she lay when she went down
 var _go := 0.0
 var _eye: Camera3D                            # the scene's camera sees 400 m: in here it's asked for more
 var _eye_far := 0.0
+var _eye_near := 0.0
 var _spark_in := 1.8
 var _dim := 0.0
 var _bit: Node3D
@@ -107,7 +109,7 @@ func build(args: Array) -> void:
 	add_child(_out)
 	# You are sat down: this mark lies that much under the deck.
 	mark("seat_you", VetCockpitKit.EYE - Vector3(0, HubWalk.EYE, 0), 180.0)
-	mark("eye_you", VetCockpitKit.EYE, 180.0)           # [view seat eye_you]
+	mark("eye_you", VetCockpitKit.EYE, 180.0)             # [view seat eye_you]: where your eyes really are
 	marks["start"] = marks["seat_you"]
 	start = "start"
 	mark("pilot", VetCockpitKit.SEAT + Vector3(-VetCockpitKit.HALF, 0, 0), 180.0)
@@ -142,12 +144,15 @@ func _see_far() -> void:
 	if c != _eye:
 		_eye = c
 		_eye_far = c.far
+		_eye_near = c.near
 	c.far = maxf(c.far, SEES)
+	c.near = maxf(c.near, NEAREST)
 
 
 func _exit_tree() -> void:
 	if is_instance_valid(_eye) and _eye_far > 0.0:
 		_eye.far = _eye_far
+		_eye.near = _eye_near
 	for p in [_hum, _low, _noise]:
 		if is_instance_valid(p):
 			p.queue_free()

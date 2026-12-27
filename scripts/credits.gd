@@ -87,7 +87,7 @@ const SECTIONS := [
 			["50th Saberjowl Regiment", "50th Saberjowl figures", "https://republiccustomsstore.com/products/50th-saberjowl-2020-style"],
 			["91st Headhunters Company", "91st Headhunters figures", "https://republiccustomsstore.com/products/91st-headhunters-2020-style"],
 		], "note": "From the shop's 2026 Design Invitational. Designers: not known yet."},
-		{"who": "Bit Reactor", "works": [["100th Clone Company", "Clones of Star Wars Zero Company", "https://www.ea.com/games/starwars/zero-company/news/introducing-star-wars-zero-company"]]},
+		{"who": "Bit Reactor", "works": [["100th Clone Company", "Paint inspired by Star Wars Zero Company", "https://www.ea.com/games/starwars/zero-company/news/introducing-star-wars-zero-company"]]},
 		{"who": "Artist not known yet", "works": [["Cpl. Soi", "Soy fish, claw marks and helmet pattern"]]},
 	]},
 

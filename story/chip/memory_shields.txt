@@ -45,10 +45,12 @@ He never says one.
 [walk sarge behind2]
 [do uneasy 0.45]
 [after 1.4 walk shouts shield]
+[after 3.0 clip shouts gest/angry]
 [after 3.6 do push]
 More people than you have ever seen in one place, and all of them angry.
 [do uneasy 0.75]
 [after 0.6 walk hood up2]
+[after 1.6 clip shouts life/arguing]
 [look guardsman you]
 Guardsman: Hold the line. Nobody hits anybody. We just stand here.
 [look guardsman over_there]
@@ -56,7 +58,9 @@ Guardsman: Hold the line. Nobody hits anybody. We just stand here.
 [run shouts back]
 [after 0.5 run shouts shield]
 [after 1.5 do push]
+[after 1.7 clip shouts gest/angry]
 [wait 1.2]
+[clip thrower rescue/grenade 1.6]
 [do throw]
 [after 0.75 do cover]
 [wait_cue throw]

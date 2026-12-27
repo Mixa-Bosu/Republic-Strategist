@@ -46,14 +46,14 @@ const CAST := {
 		"kit": "77_pilot", "paint": "hunker",
 		"body": {"shoulder": "none"},
 		"bio": "Pilot. Jokes, chaos, and never takes his helmet off. Knows ships better than anyone aboard."},
-	"tessek": {"tag": "CK", "name": "Corporal Soi", "rank": "corporal", "role": "ARF Trooper",
+	"tessek": {"tag": "CK", "name": "Corporal Soi", "rank": "corporal", "role": "Rifleman",
 		"col": "6fd07a", "start_rel": 10,
 		# Casper's sheet for Soi (Dec 20): grey and white helmet with blue and
 		# gold panels, the winged dagger on his chest, the soy fish on his
 		# left shoulder.
 		"kit": "77_trooper", "paint": "soi",
 		"body": {"hair": "hair3_reference", "face": "fhair_goatee"},
-		"bio": "A transfer from the 212th Attack Battalion: his platoon was disbanded and the Outer Rim needed men. Still the squad's eyes, never far from his macrobinoculars."},
+		"bio": "A transfer from the 212th Attack Battalion: his platoon was disbanded and the Outer Rim needed men. Infantry through and through, and never far from his macrobinoculars."},
 	"vale": {"tag": "C", "name": "Private Vale", "rank": "private", "role": "Command hub",
 		"col": "9fb4d0", "start_rel": 10,
 		"kit": "77_trooper", "paint": "vale", "body": {},   # his V's (77th, Dec 20)
@@ -227,7 +227,7 @@ const HUB := ["minks", "rook", "hunker", "pike", "vale", "chime", "tessek", "sul
 ## The tutorial squad aboard Mixoo-1 (besides you). Casper, Dec 24: "Soi, Bell,
 ## Halves, Dumpling are the only survivors with you" who fight.
 const TUTORIAL := [
-	{"id": "tessek", "num": "CT-5512", "rank": "corporal", "role": "ARF Trooper"},
+	{"id": "tessek", "num": "CT-5512", "rank": "corporal", "role": ""},     # Casper (Dec 25): "Corporal Soi is not the ARF trooper class, he is infantry"
 	{"id": "vale", "num": "CT-2087", "rank": "private", "role": ""},
 	{"id": "chime", "num": "CT-3341", "rank": "private", "role": "Signaller"},   # Casper (Dec 18): "hes a signaller"
 	{"id": "torque", "num": "CT-7719", "rank": "private", "role": ""},
@@ -346,6 +346,18 @@ const ALONG_PERKS := {"uro": ["inf_drilled", "inf_fire_move", "inf_suppress", "i
 const ALONG_CLASS := {"rook": "arc"}   # everyone else fights as infantry
 
 const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75, "Brother-in-arms"]]
+## How well you have to know one of the crew before he tells you his story
+## (Casper, Dec 25: "there needs to be a friendship level minimum before we can
+## start seeing the troopers stories"). STORY_REL: the first chapter after his
+## hello. MISSION_REL: the mission that is his own.
+const STORY_REL := 20
+const MISSION_REL := 30
+
+
+## Does he know you well enough for that? A man who isn't here any more can't
+## get to know you better: whoever speaks for him doesn't wait.
+static func close_enough(id: String, need: int) -> bool:
+	return gone(id) or Game.rel(id) >= need
 
 
 ## Who comes along on this mission, as troopers for the battle.

@@ -41,6 +41,9 @@ func refresh(men: Array, selected: Dictionary, status: Callable, boss := {}) -> 
 			_rows.append(m)
 		size = Vector2(WIDE, 0)
 	for i in _rows.size():
+		# (The same men in the next fight are new entries: he shows this
+		# fight's health, not what he had left in the last one.)
+		_rows[i].u = men[i]
 		_rows[i].show_state(is_same(men[i], selected), String(status.call(men[i])), not boss.is_empty() and is_same(men[i], boss))
 
 

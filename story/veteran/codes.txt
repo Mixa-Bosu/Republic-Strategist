@@ -2,14 +2,21 @@
 # plays these one after another). First and Second are the two men you
 # picked: First is the one who asks, Second the one who answers. {v1_...} and
 # {v2_...} are their own lines (scripts/veteran/vet_lines.gd).
+#
+# From outside first: the shuttle, the row of ships she goes in under. Then in
+# over their shoulders, then your own eyes in the second seat.
 [place vet_cockpit blockade]
-[view seat eye_you]
+[view room only]
+[cam outside]
 [music stop 2]
-[fade in 1.6]
-[wait 1.2]
 [do ships]
-[wait 2.4]
+[fade in 1.6]
+[wait 5]
+[cam behind]
+[wait 1.6]
 Vale (radio): Do not speak. I'm counting.
+[view seat eye_you]
+[wait 0.8]
 [sfx radio_static -10]
 [do lamp red]
 Control (radio): Unidentified shuttle. State your code.

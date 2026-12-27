@@ -4364,7 +4364,7 @@ const HINTS := [
 	["shoot", "Click a droid or press 1: aim\n1 again: fire. Tab: next droid.\nThe pane shows your hit chance.", false],
 	["overwatch", "2: Overwatch. Target: first droid that moves in the cone.\nMouse: turn the cone. Click: confirm.", true],
 	["interact", "Storeroom: locked. Move Chime next to the door, press 3 to open it.\nThe computer core works the same way.", true],
-	["util", "4: class ability\nSoi: mark. Bell: RPS-6. Riflemen: thermal detonator.\nEveryone: 1 bacta patch from Cider. Heal: 2.", true],
+	["util", "4: class ability\nBell: RPS-6. Riflemen: thermal detonator.\nEveryone: 1 bacta patch from Cider. Heal: 2.", true],
 	["end", "End turn: button, bottom right\nRed cones: droids on overwatch. Go around them.", false],
 	["", "Objective: Neutralise all hostiles\nCamera: WASD, Q and E", false],
 ]
@@ -4378,7 +4378,7 @@ func _hint_next() -> void:
 		_tutorial_step += 1      # (Chime stayed aboard: nobody here can open that lock)
 	var words := String(HINTS[_tutorial_step][1])
 	if String(HINTS[_tutorial_step][0]) == "util" and not perks.packed:
-		words = "4: class ability\nCider: medkit. Soi: mark. Bell: RPS-6. Riflemen: thermal detonator."   # (a campaign from before v0.164)
+		words = "4: class ability\nCider: medkit. Bell: RPS-6. Riflemen: thermal detonator."   # (a campaign from before v0.164)
 	hud.lesson(words)
 
 

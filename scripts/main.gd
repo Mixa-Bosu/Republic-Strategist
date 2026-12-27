@@ -330,6 +330,9 @@ func _ready() -> void:
 		office.close()
 		story_view.close()
 		channels.open())
+	dialogue.ship_requested.connect(func(id: int):
+		story_view.close()
+		_open_ship(id))
 	dialogue.book_taken.connect(func(id):
 		Sfx.play("ui_confirm")
 		room.toast("Handbook received: %s. Next: research table." % Cast.short_of(Handbooks.BOOKS[id].who)))
@@ -338,6 +341,7 @@ func _ready() -> void:
 	room.text_box = dialogue.covers
 	dialogue.tremor.connect(room.tremor)
 	dialogue.where_is = room.where_is
+	dialogue.call_over = room.call_over
 	story_view.talk_requested.connect(talk_to)
 	armoury.talk_requested.connect(func(id): talk_to(id, "hangar" if id == "hunker" else "armoury"))
 	dialogue.closed.connect(func():

@@ -10,7 +10,8 @@ extends LiveSet
 ##   [do white 1 1.5]     the edges burn white, that much, in so many seconds
 ##
 ## Seen through your own eyes only ([view eyes only]). The street runs down -z.
-## The people are coats, hats and umbrellas; only who comes near has a face.
+## The people are the ones of the Christophsis chapter (VetFolk), the many of
+## them as a FolkCrowd (v0.174).
 
 const HALF := 5.3                      # the middle of the street to the houses
 const ALLEY := [-7.6, -10.4]           # the gap between two of them, on the left
@@ -65,214 +66,6 @@ void fragment() {
 	float far = r + 0.16 * (n2(c * 5.0 + t * 0.5) - 0.5) + 0.05 * sin(t * 2.1);
 	s = mix(s, vec3(1.0, 0.985, 0.955), smoothstep(1.32 - white * 1.4, 1.75 - white * 1.4, far) * step(0.001, white));
 	COLOR = vec4(s, 1.0);
-}
-"
-
-## One of the people: a coat, two sleeves, two legs, and whatever keeps the rain
-## off him. The shader moves him: he shifts, turns his head, walks, runs, shakes
-## a fist, falls. INSTANCE_CUSTOM (or `own`): seed, kind, temper, walking.
-const FOLK := "
-shader_type spatial;
-render_mode cull_disabled;
-uniform vec4 own = vec4(0.5, 0.0, 0.0, 0.0);
-uniform float single = 0.0;
-uniform float going = 0.0;          // 0 stands, 1 walks, 2 runs
-uniform float step_at = 0.0;        // where in his step he is
-uniform float falls = 0.0;
-uniform float temper = 0.0;         // on top of his own
-uniform float now = 0.0;
-uniform vec3 paint = vec3(0.0);     // a coat you'd know again (0: any)
-uniform vec3 rim_col = vec3(0.45, 0.6, 1.0);
-uniform float rim = 0.5;
-uniform float dark = 1.0;
-varying vec3 v_col;
-varying float v_part;
-varying vec3 v_rest;
-varying float v_seed;
-varying float v_shout;
-float hash(float x) { return fract(sin(x * 91.7 + 3.1) * 43758.5453); }
-vec3 fw(vec3 p, vec3 o, float a) { p -= o; float c = cos(a); float s = sin(a); p.yz = vec2(c * p.y + s * p.z, -s * p.y + c * p.z); return p + o; }
-vec3 rz(vec3 p, vec3 o, float a) { p -= o; float c = cos(a); float s = sin(a); p.xy = vec2(c * p.x - s * p.y, s * p.x + c * p.y); return p + o; }
-vec3 ry(vec3 p, float a) { float c = cos(a); float s = sin(a); p.xz = vec2(c * p.x + s * p.z, -s * p.x + c * p.z); return p; }
-float slow(float x) { return sin(x) * 0.6 + sin(x * 1.73 + 1.3) * 0.4; }
-void vertex() {
-	vec4 me = mix(INSTANCE_CUSTOM, own, single);
-	float s = me.x;
-	float kind = me.y;
-	float hot = clamp(me.z + temper * (0.4 + 0.9 * hash(s + 0.7)), 0.0, 1.0);
-	float T = now * (0.75 + 0.5 * hash(s + 0.3)) + s * 60.0;
-	float w = mix(clamp(me.w, 0.0, 1.0), min(going, 1.0), single);
-	float r = mix(clamp(me.w - 1.0, 0.0, 1.0), clamp(going - 1.0, 0.0, 1.0), single);
-	float ph = mix(now * (5.4 + 5.0 * r) + s * 40.0, step_at, single);
-	int part = int(UV2.x + 0.5);
-	vec3 p = VERTEX;
-	vec3 rest = VERTEX;
-	vec3 n = NORMAL;
-	bool here = true;
-	if (part == 7) here = kind < 0.5;                        // a hood
-	if (part == 8) here = kind > 0.5 && kind < 1.5;          // a wide hat
-	if (part == 9) here = kind > 1.5 && kind < 2.5;          // an umbrella
-	if (part == 10) here = kind > 3.5 && kind < 4.5;         // a board on a stick
-	if (part == 11) here = single > 0.5 && own.w > 0.5;      // a scarf up over his nose
-	float holds = (kind > 1.5 && kind < 2.5 || kind > 3.5 && kind < 4.5) ? 1.0 : 0.0;
-	float swing = (0.42 * w + 0.34 * r);
-	if (part == 1 || part == 2) {
-		float side = part == 1 ? 1.0 : -1.0;
-		float f = -side * swing * sin(ph) * 0.9;
-		float bend = mix(0.14 + 1.15 * step(0.55, hash(s + side * 0.13 + 0.2)), 0.45, w);
-		bend = mix(bend, 1.6, r);
-		float in_ = 0.35 * step(0.6, bend) * (1.0 - w);
-		f += 0.07 * slow(T * 0.8 + side) + 0.25 * step(0.6, bend) * (1.0 - w);
-		float out_ = 0.05 + 0.04 * slow(T * 0.5);
-		if (part == 2 && holds > 0.5) { f = 0.62 + 0.03 * slow(T); bend = 1.75; in_ = 0.12; }
-		else {
-			// the angry ones: a fist going, or both hands out
-			float fist = step(0.45, hash(s + side * 0.37)) * hot * (1.0 - w * 0.6);
-			f = mix(f, 2.35 + 0.42 * sin(T * 5.2 + side), fist);
-			bend = mix(bend, 0.75 + 0.5 * sin(T * 5.2 + 0.7 + side), fist);
-			out_ = mix(out_, 0.3, fist);
-			in_ *= 1.0 - fist;
-		}
-		f = mix(f, 1.5 + side * 0.35, falls);
-		out_ = mix(out_, 0.8, falls);
-		vec3 el = vec3(side * 0.226, 1.13, 0.0);
-		vec3 sh = vec3(side * 0.185, 1.40, 0.0);
-		float k = smoothstep(1.17, 1.09, p.y);
-		p = fw(p, el, bend * k); n = fw(n, vec3(0.0), bend * k);
-		p = rz(p, el, -side * in_ * k);
-		p = fw(p, sh, f); n = fw(n, vec3(0.0), f);
-		p = rz(p, sh, side * out_); n = rz(n, vec3(0.0), side * out_);
-	} else if (part == 3 || part == 4) {
-		float side = part == 3 ? 1.0 : -1.0;
-		float q = ph + (side > 0.0 ? 0.0 : 3.14159);
-		float f = swing * 1.05 * sin(q);
-		float knee = (0.5 * w + 0.85 * r) * max(0.0, cos(q)) + 0.06;
-		float stand = (hash(s + 0.9 + side) - 0.5) * 0.18 * (1.0 - w);
-		f += stand;
-		f = mix(f, 0.5 + side * 0.25, falls); knee = mix(knee, 0.9 + side * 0.3, falls);
-		vec3 kn = vec3(side * 0.095, 0.5, 0.0);
-		vec3 hip = vec3(side * 0.09, 0.95, 0.0);
-		float k = smoothstep(0.54, 0.46, p.y);
-		p = fw(p, kn, -knee * k); n = fw(n, vec3(0.0), -knee * k);
-		p = fw(p, hip, f); n = fw(n, vec3(0.0), f);
-	} else if (part == 0) {
-		float k = clamp((1.0 - p.y) / 0.7, 0.0, 1.0);
-		p.z += k * k * (0.10 * swing * sin(ph * 2.0) - 0.16 * r) + k * 0.015 * slow(T * 1.3 + p.x * 9.0);
-		p.z *= 1.0 + k * swing * 0.75;
-		p.x += k * 0.02 * slow(T * 0.9 + p.z * 7.0);
-	} else if (part == 9 || part == 10) {
-		p.xz += (p.y - 1.2) * 0.05 * vec2(slow(T * 0.7), slow(T * 0.6 + 2.0));
-	}
-	if (part == 5 || part == 7 || part == 8 || part == 11) {
-		float a = (0.75 - 0.4 * w) * slow(T * 0.33) * (1.0 - r) + hot * 0.1 * sin(T * 6.0);
-		p = ry(p, a); n = ry(n, a);
-		p = fw(p, vec3(0.0, 1.5, 0.0), 0.12 + 0.1 * slow(T * 0.4 + 2.0));
-	}
-	// all of him: his weight from one foot to the other, and into a run
-	float up = clamp(p.y, 0.0, 2.2);
-	p.x += up * 0.022 * slow(T * 0.55) * (1.0 - w) + up * hot * 0.012 * sin(T * 4.4);
-	float lean = 0.05 * w + 0.2 * r + hot * 0.09 + 0.02 * slow(T * 0.45);
-	p = fw(p, vec3(0.0), -lean); n = fw(n, vec3(0.0), -lean);
-	p.y += (0.022 * w + 0.03 * r) * abs(sin(ph)) - 0.02 * w - 0.03 * r + hot * 0.03 * abs(sin(T * 4.4));
-	p = fw(p, vec3(0.0, 0.12, 0.0), 1.42 * falls); n = fw(n, vec3(0.0), 1.42 * falls);
-	p.y += 0.08 * falls;
-	if (!here) p = vec3(0.0, 1.45, 0.0);
-	VERTEX = p;
-	NORMAL = n;
-	// what he's wearing
-	float c = hash(s + 0.51);
-	vec3 coat = c < 0.2 ? vec3(0.10, 0.11, 0.14) : (c < 0.38 ? vec3(0.17, 0.13, 0.10) : (c < 0.54 ? vec3(0.09, 0.14, 0.17) : (c < 0.7 ? vec3(0.19, 0.17, 0.14) : (c < 0.85 ? vec3(0.14, 0.09, 0.12) : vec3(0.10, 0.13, 0.10)))));
-	coat *= 0.75 + 0.7 * hash(s + 0.11);
-	if (dot(paint, vec3(1.0)) > 0.01) coat = paint;
-	vec3 skin = mix(vec3(0.30, 0.19, 0.13), vec3(0.42, 0.33, 0.27), hash(s + 0.23));
-	float u = hash(s + 0.77);
-	vec3 brolly = u < 0.45 ? vec3(0.05, 0.06, 0.08) : (u < 0.65 ? vec3(0.26, 0.05, 0.07) : (u < 0.82 ? vec3(0.05, 0.2, 0.24) : vec3(0.3, 0.2, 0.06)));
-	v_col = part == 5 ? skin : ((part == 3 || part == 4) ? coat * 0.55 : (part == 8 ? coat * 1.25 : (part == 9 ? brolly : (part == 10 ? mix(vec3(0.42, 0.40, 0.36), brolly * 2.0, step(0.5, hash(s + 0.4))) : coat))));
-	if ((part == 1 || part == 2) && VERTEX.y != 0.0 && UV2.y > 0.9) v_col = skin * 0.8;
-	if (part == 11) v_col = brolly * 0.95 + 0.03;
-	if (part == 10 && UV2.y < 0.5) v_col = vec3(0.12, 0.10, 0.08);
-	v_part = UV2.x;
-	v_rest = rest;
-	v_seed = s;
-	v_shout = hot * (0.5 + 0.5 * sin(T * 9.0)) * step(0.35, hot);
-}
-float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + v_seed * 9.0) * 43758.5453); }
-float n2(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
-float fold(vec2 q) { return n2(q * 1.3) * 0.72 + n2(q * 3.1) * 0.28; }
-// a face: q from the middle of his head, x to one side, y up
-vec3 face(vec3 skin, vec3 q) {
-	float ax = abs(q.x);
-	vec3 c = skin;
-	float fro = smoothstep(0.02, 0.045, q.z);
-	vec2 e = vec2(ax - 0.031, q.y - 0.013);
-	c *= 1.0 - 0.45 * fro * exp(-dot(e * vec2(45.0, 60.0), e * vec2(45.0, 60.0)));                       // the hollow of the eye
-	float eye = smoothstep(1.15, 0.85, length(e / vec2(0.0125, 0.0055)));
-	vec3 ball = mix(vec3(0.42, 0.40, 0.37), vec3(0.03, 0.022, 0.018), smoothstep(0.0062, 0.0048, length(e)));
-	c = mix(c, ball, eye * fro);
-	c *= 1.0 - 0.6 * fro * smoothstep(0.0032, 0.0012, abs(q.y - 0.0195 + 18.0 * e.x * e.x)) * step(abs(e.x), 0.015);     // the lid
-	c = mix(c, vec3(0.03, 0.022, 0.018), 0.75 * fro * smoothstep(1.1, 0.7, length((e - vec2(0.001, 0.0185 - 0.12 * (0.016 - abs(e.x)))) / vec2(0.0175, 0.0036))));
-	c *= 1.0 - 0.45 * fro * smoothstep(1.2, 0.6, length((vec2(ax - 0.006, q.y + 0.033)) / vec2(0.008, 0.0045)));                 // under the nose
-	c = mix(c, c * vec3(0.78, 0.55, 0.52), fro * smoothstep(1.2, 0.8, length(vec2(q.x, q.y + 0.055) / vec2(0.024, 0.0095))));
-	c = mix(c, vec3(0.025, 0.012, 0.01), fro * smoothstep(1.15, 0.85, length(vec2(q.x, q.y + 0.055) / vec2(0.021, 0.0016 + 0.013 * v_shout))));
-	c *= mix(0.45, 1.0, smoothstep(-0.112, -0.075, q.y));                                            // his neck, in the shade of his chin
-	if (fract(v_seed * 13.7) > 0.55) c *= mix(vec3(1.0), vec3(0.55, 0.52, 0.52), fro * smoothstep(-0.03, -0.05, q.y) * (0.6 + 0.4 * h2(floor(q.xy * 900.0))));   // two days without a razor
-	return c;
-}
-void fragment() {
-	vec3 nn = normalize(NORMAL);         // (it faces you already, whichever side this is)
-	int part = int(v_part + 0.5);
-	vec3 c = v_col;
-	float around = atan(v_rest.x, v_rest.z);
-	if (part <= 2 || part == 7) {
-		// folds: long ones towards the hem, short ones across the sleeves
-		vec2 q = part == 0 ? vec2(around * 3.2 + 0.7 * n2(vec2(v_rest.y * 3.0, 1.0)), v_rest.y * 1.7) : vec2(v_rest.y * 15.0 + around, around * 1.3);
-		float a = fold(q);
-		if (single > 0.5) {
-			// (near enough to count them)
-			vec3 side = normalize(cross((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, nn) + vec3(0.0001));
-			vec3 along = cross(nn, side);
-			float dx = fold(q + vec2(0.09, 0.0)) - a;
-			float dy = fold(q + vec2(0.0, 0.09)) - a;
-			nn = normalize(nn - (part == 0 ? side * dx * 3.2 + along * dy * 1.4 : along * dx * 3.0 + side * dy * 1.4));
-		} else {
-			nn = normalize(nn + (dFdx(a) * vec3(-1.0, 0.0, 0.0) + dFdy(a) * vec3(0.0, 1.0, 0.0)) * 0.5 / max(length(fwidth(v_rest)) * 11.0, 0.02));
-		}
-		c *= 0.74 + 0.46 * a;
-		if (part == 0) {
-			float front = step(0.0, v_rest.z);
-			c *= 1.0 - 0.55 * front * smoothstep(0.012, 0.004, abs(v_rest.x - 0.025));
-			float belt = step(abs(v_rest.y - 1.035), 0.026) * step(0.35, fract(v_seed * 7.3));
-			c = mix(c, c * 0.35, belt);
-			c *= mix(0.55, 1.0, smoothstep(0.3, 0.75, v_rest.y));       // (wet to the knee)
-		}
-	}
-	if (part == 5) {
-		vec3 q = v_rest - vec3(0.0, 1.645, 0.012);
-		float low = step(0.62, fract(v_seed * 17.3)) * 0.06;        // (some of them wear it long)
-		float hair = max(smoothstep(0.058, 0.068, q.y - 0.16 * abs(q.x) + 0.009 * n2(q.xz * 160.0)), smoothstep(0.020, 0.008, q.z + 0.45 * max(0.0, 0.02 - q.y) - low * 0.5 + 0.007 * n2(q.yz * 160.0)) * smoothstep(-0.075 - low, -0.05 - low, q.y));
-		if (v_part > 5.1) hair = 0.0;
-		vec3 locks = mix(vec3(0.025, 0.020, 0.018), vec3(0.12, 0.075, 0.04), step(0.6, fract(v_seed * 5.1)) * 0.8) * (0.6 + 0.8 * n2(vec2(atan(q.x, q.z) * 22.0, q.y * 30.0)));
-		c = mix(v_part > 5.1 ? c * 0.75 : face(c, q), locks, hair);
-	}
-	if (part == 11) c *= 0.55 + 0.75 * n2(vec2(around * 2.0, v_rest.y * 42.0 + 2.0 * around));
-	if (part == 10 && v_rest.y > 1.88) {
-		// four big signs painted on it: no letters you know
-		vec2 b = vec2((v_rest.x + 0.13) / 0.33, (v_rest.y - 2.14) / 0.2) * vec2(2.4, 1.0) + vec2(2.0, 0.0);
-		float k = h2(vec2(floor(b.x), 3.0));
-		vec2 q = vec2((fract(b.x) - 0.5) * 2.3, b.y * 1.35);
-		float ink = smoothstep(0.24, 0.17, abs(length(q * vec2(1.0, 0.85)) - 0.62)) * step(k * 1.6 - 0.5, q.y + 0.5 * q.x);
-		ink = max(ink, smoothstep(0.24, 0.17, abs(q.x - 0.45 * (k - 0.5) * q.y)) * step(0.35, h2(vec2(floor(b.x), 8.0))));
-		ink = max(ink, smoothstep(0.24, 0.17, abs(q.y - 0.5 + k)) * step(0.5, h2(vec2(floor(b.x), 5.0))));
-		ink *= step(max(abs(q.x), abs(q.y)), 0.95) * step(0.0, b.x) * step(b.x, 4.0);
-		c = mix(c, vec3(0.05, 0.03, 0.03), ink * 0.9) * (0.75 + 0.35 * n2(v_rest.xy * 9.0));
-	}
-	if (part == 7 && !FRONT_FACING) c *= 0.25;
-	NORMAL = nn;
-	float f = pow(1.0 - clamp(abs(dot(nn, VIEW)), 0.0, 1.0), 2.6);
-	ALBEDO = c * (part == 10 ? min(dark, 1.0) * 0.8 : dark);
-	ROUGHNESS = part == 9 ? 0.3 : 0.6;
-	SPECULAR = 0.5;
-	EMISSION = rim_col * rim * f * (0.2 + 0.8 * clamp((mat3(INV_VIEW_MATRIX) * nn).y * 0.7 + 0.4, 0.0, 1.0)) * 0.3;
 }
 "
 
@@ -412,7 +205,6 @@ void vertex() {
 void fragment() { ALBEDO = col * v_a * (1.0 - abs(v_uv.y * 2.0 - 1.0)) * 0.5; }
 "
 
-var folk: Array = []              # the ones who move by themselves: Folk
 var glass: ShaderMaterial         # the veil
 var temper := 0.15
 var want_temper := 0.15
@@ -421,14 +213,13 @@ var _skip := 0.0
 var _white := 0.0
 var _want_white := 0.0
 var _white_in := 1.0
+var crowds: Array[FolkCrowd] = []            # all of them
 var _crowds: Array = []           # the same people, a moment later
 var _crowd_now := 0
 var _signs: Array = []            # [middle, half height, half width, colour] for the wet
 var _glows: Array = []            # [light, how bright, how unsteady, phase]
 var _search: SpotLight3D
 var _alley_t := 0.0
-
-static var _folk_meshes := {}
 
 
 # ================================================================ pieces for both memories
@@ -487,214 +278,61 @@ class Heap:
 			up.add_child(n)
 
 
-## Somebody out of the crowd who goes where the story sends him.
-class Folk:
-	extends Node3D
-	var mat: ShaderMaterial
-	var was := Vector3.INF
-	var speed := 0.0
-	var at := 0.0
-	var falls := 0.0
-	var goes_down := false
-	var temper := 0.0
-
-	func live(delta: float) -> void:
-		if was != Vector3.INF and delta > 0.0:
-			var v := minf(Vector2(position.x - was.x, position.z - was.z).length() / delta, 6.0)
-			speed = lerpf(speed, v, 1.0 - exp(-12.0 * delta))
-			at += speed * delta * (TAU / lerpf(1.35, 2.3, clampf(speed / 4.0, 0.0, 1.0)))
-		was = position
-		falls = move_toward(falls, 1.0 if goes_down else 0.0, delta / (0.55 if goes_down else 1.3))
-		mat.set_shader_parameter("going", clampf(speed / 1.1, 0.0, 1.0) + clampf((speed - 1.7) / 1.2, 0.0, 1.0))
-		mat.set_shader_parameter("step_at", at)
-		mat.set_shader_parameter("falls", falls * falls * (3.0 - 2.0 * falls))
-		mat.set_shader_parameter("temper", temper)
+## One of them you can send about ([run runner ...]). who, look: as in VetFolk.
+## clean: how much of the street's dust he keeps on him.
+func someone(id: String, at: Vector3, yaw: float, who: String, look := 0, dust := 0.12) -> TrooperRig:
+	var r := VetFolk.make(self, at, yaw, VetFolk.find(who), look)
+	r.name = id.to_pascal_case()
+	var m: MeshInstance3D = r.skeleton().get_node("town_mesh")
+	var cloth := m.get_surface_override_material(0).duplicate() as ShaderMaterial
+	cloth.set_shader_parameter("dust", dust)
+	cloth.set_shader_parameter("dust_col", DUST)
+	m.set_surface_override_material(0, cloth)
+	men[id] = r
+	return r
 
 
-## His figure: rings of points up a coat, a sleeve, a leg. `fine`: points round
-## each. UV2: which part of him it is, and how far along.
-static func folk_mesh(fine: int) -> ArrayMesh:
-	if _folk_meshes.has(fine):
-		return _folk_meshes[fine]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var part := func(id: int, rings: Array, seg: int, a0 := 0.0, a1 := TAU, folds := 0.0, group := 0) -> void:
-		st.set_smooth_group(group)
-		for i in rings.size() - 1:
-			for j in seg:
-				var q := []
-				for e in [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]:
-					var g: Array = rings[e[0]]
-					var a := lerpf(a0, a1, float(e[1]) / seg)
-					var y: float = (g[0] as Vector3).y
-					var k := 1.0 + folds * clampf((1.05 - y) / 0.75, 0.0, 1.0) * (0.10 * cos(a * 5.0 + 0.6) + 0.055 * cos(a * 9.0 + 2.0))
-					q.append([(g[0] as Vector3) + Vector3(sin(a) * float(g[1]) * k, 0, cos(a) * float(g[2]) * k), float(g[3]) if g.size() > 3 else 0.0])
-				for v in [0, 1, 2, 2, 1, 3]:
-					st.set_uv2(Vector2(id, q[v][1]))
-					st.set_uv(Vector2.ZERO)
-					st.add_vertex(q[v][0])
-	var c := func(x: float, y: float, z := 0.0) -> Vector3: return Vector3(x, y, z)
-	part.call(0, [[c.call(0, 0.33), 0.255, 0.20], [c.call(0, 0.60), 0.235, 0.18], [c.call(0, 0.86), 0.20, 0.155], [c.call(0, 1.03), 0.172, 0.13], [c.call(0, 1.2), 0.19, 0.14], [c.call(0, 1.34), 0.205, 0.135],
-			[c.call(0, 1.43), 0.185, 0.115], [c.call(0, 1.485), 0.115, 0.092], [c.call(0, 1.53), 0.07, 0.07], [c.call(0, 1.545), 0.05, 0.05]], fine, 0.0, TAU, 1.0, 1)
-	var few := maxi(6, fine / 2)
-	for s: float in [1.0, -1.0]:
-		var id := 1 if s > 0.0 else 2
-		part.call(id, [[c.call(s * 0.17, 1.455), 0.02, 0.02], [c.call(s * 0.185, 1.44), 0.055, 0.055], [c.call(s * 0.2, 1.36), 0.066, 0.066], [c.call(s * 0.222, 1.16), 0.055, 0.056], [c.call(s * 0.226, 1.10), 0.054, 0.055],
-				[c.call(s * 0.23, 0.92), 0.062, 0.062], [c.call(s * 0.23, 0.90), 0.04, 0.04], [c.call(s * 0.23, 0.885), 0.03, 0.036, 1.0], [c.call(s * 0.23, 0.83), 0.034 if fine < 18 else 0.019, 0.045 if fine < 18 else 0.043, 1.0], [c.call(s * 0.23, 0.78 if fine < 18 else 0.805), 0.018 if fine < 18 else 0.012, 0.024 if fine < 18 else 0.038, 1.0]], few, 0.0, TAU, 0.0, 2 + id)
-		if fine >= 18:
-			# fingers, a little bent, and a thumb
-			for i in 4:
-				var z := 0.030 - 0.020 * i
-				var end: float = [0.735, 0.722, 0.728, 0.748][i]
-				part.call(id, [[c.call(s * 0.23, 0.82, z), 0.0095, 0.0105, 1.0], [c.call(s * 0.227, 0.775, z), 0.0088, 0.0092, 1.0], [c.call(s * 0.214, end + 0.008, z), 0.0075, 0.0080, 1.0], [c.call(s * 0.211, end, z), 0.002, 0.002, 1.0]], 6, 0.0, TAU, 0.0, 30 + i + 5 * id)
-			part.call(id, [[c.call(s * 0.222, 0.878, 0.026), 0.012, 0.012, 1.0], [c.call(s * 0.212, 0.845, 0.050), 0.010, 0.011, 1.0], [c.call(s * 0.204, 0.808, 0.060), 0.008, 0.009, 1.0], [c.call(s * 0.203, 0.80, 0.061), 0.002, 0.002, 1.0]], 6, 0.0, TAU, 0.0, 34 + 5 * id)
-		id = 3 if s > 0.0 else 4
-		part.call(id, [[c.call(s * 0.09, 0.95), 0.085, 0.095], [c.call(s * 0.095, 0.5), 0.056, 0.062], [c.call(s * 0.095, 0.14, -0.01), 0.046, 0.05], [c.call(s * 0.095, 0.11, 0.0), 0.05, 0.062],
-				[c.call(s * 0.095, 0.07, 0.035), 0.05, 0.115], [c.call(s * 0.095, 0.0, 0.04), 0.052, 0.13]], few, 0.0, TAU, 0.0, 4 + id)
-	if fine >= 18:
-		_head(st)
-		# a collar turned up, a scarf that some of them have over their noses
-		part.call(0, [[c.call(0, 1.45), 0.112, 0.094], [c.call(0, 1.50, -0.004), 0.102, 0.094], [c.call(0, 1.565, -0.012), 0.110, 0.106], [c.call(0, 1.57, -0.012), 0.103, 0.099], [c.call(0, 1.50), 0.092, 0.084]], fine, 0.38, TAU - 0.38, 0.0, 21)
-		part.call(11, [[c.call(0, 1.445, 0.004), 0.112, 0.102], [c.call(0, 1.475, 0.006), 0.118, 0.112], [c.call(0, 1.505, 0.008), 0.098, 0.104], [c.call(0, 1.53, 0.010), 0.092, 0.106], [c.call(0, 1.57, 0.012), 0.086, 0.110], [c.call(0, 1.605, 0.013), 0.086, 0.116],
-				[c.call(0, 1.626, 0.012), 0.084, 0.112], [c.call(0, 1.625, 0.012), 0.076, 0.094]], fine, 0.0, TAU, 0.0, 22)
-	else:
-		var head := []
-		for i in 9:
-			var a := lerpf(-PI / 2.0, PI / 2.0, i / 8.0)
-			head.append([c.call(0, 1.645 + sin(a) * 0.122, 0.012), maxf(cos(a), 0.02) * (0.08 if a > -0.2 else 0.068), maxf(cos(a), 0.02) * 0.097])
-		part.call(5, head, maxi(8, fine * 2 / 3), 0.0, TAU, 0.0, 11)
-	# a hood: open to the front, its peak falling back
-	part.call(7, [[c.call(0, 1.44, -0.01), 0.17, 0.13], [c.call(0, 1.52, 0.0), 0.118, 0.115], [c.call(0, 1.64, 0.005), 0.112, 0.132], [c.call(0, 1.73, 0.0), 0.098, 0.125], [c.call(0, 1.785, -0.02), 0.062, 0.09], [c.call(0, 1.80, -0.05), 0.012, 0.03]],
-			maxi(8, fine * 2 / 3), 0.75, TAU - 0.75, 0.0, 12)
-	# a wide hat for the rain
-	part.call(8, [[c.call(0, 1.69), 0.255, 0.255], [c.call(0, 1.70), 0.262, 0.262], [c.call(0, 1.765), 0.13, 0.13], [c.call(0, 1.83), 0.085, 0.085], [c.call(0, 1.842), 0.01, 0.01]], fine, 0.0, TAU, 0.0, 13)
-	# an umbrella, over his right shoulder: eight ribs, the cloth hanging a little between them
-	var up := Vector3(-0.13, 0, 0.13)
-	part.call(9, [[up + Vector3(0, 1.0, 0), 0.011, 0.011], [up + Vector3(0, 2.17, 0), 0.011, 0.011]], 5, 0.0, TAU, 0.0, 14)
-	st.set_smooth_group(-1)
-	for j in 8:
-		var a := TAU * j / 8.0
-		var b := TAU * (j + 1) / 8.0
-		var m := (a + b) * 0.5
-		var tip := up + Vector3(0, 2.15, 0)
-		var last := [tip, tip, tip]
-		for e in [[0.24, 2.11, 2.10], [0.43, 2.03, 2.01], [0.56, 1.92, 1.94]]:
-			var row := [up + Vector3(sin(a) * e[0], e[1], cos(a) * e[0]), up + Vector3(sin(m) * e[0] * 0.93, e[2], cos(m) * e[0] * 0.93), up + Vector3(sin(b) * e[0], e[1], cos(b) * e[0])]
-			for q in [[last[0], row[0], last[1]], [last[1], row[0], row[1]], [last[1], row[1], last[2]], [last[2], row[1], row[2]]]:
-				for v in q:
-					st.set_uv2(Vector2(9, 0.4))
-					st.add_vertex(v)
-			last = row
-	# a board on a stick, with nothing on it you could read
-	part.call(10, [[c.call(-0.13, 1.05, 0.17), 0.013, 0.013], [c.call(-0.13, 2.0, 0.17), 0.013, 0.013]], 5, 0.0, TAU, 0.0, 15)
-	st.set_smooth_group(-1)
-	for z in [0.185, 0.2]:
-		var q := [Vector3(-0.47, 1.93, z), Vector3(0.21, 1.90, z), Vector3(0.2, 2.35, z), Vector3(-0.46, 2.38, z)]
-		for i in ([0, 1, 2, 0, 2, 3] if z > 0.19 else [0, 2, 1, 0, 3, 2]):
-			st.set_uv2(Vector2(10, 1.0))
-			st.add_vertex(q[i])
-	st.generate_normals()
-	_folk_meshes[fine] = st.commit()
-	return _folk_meshes[fine]
+## What the many of them can be doing: at ease, and once they've had enough;
+## with one hand full, and with both free.
+const CALM := ["gest/idle_neutral", "life/folded", "gest/weight_shift", "life/cold", "act/idle", "gest/idle_sad"]
+const CALM_HELD := ["gest/idle_neutral", "gest/weight_shift"]
+const HOT := ["gest/angry", "life/arguing", "life/fist_pump", "melee/battlecry", "gest/annoyed_shake"]
+const HOT_HELD := ["gest/angry", "gest/annoyed_shake"]
+const DUST := Color(0.30, 0.29, 0.28)
 
-
-## A head with a face on it, for the ones who come near: a ball pushed into
-## shape, closest together where he looks out of it. The paint in FOLK goes by
-## the same places.
-static func _head(st: SurfaceTool) -> void:
-	var ys := [-0.118, -0.112, -0.102, -0.092, -0.082, -0.072, -0.064, -0.057, -0.050, -0.043, -0.037, -0.031, -0.025, -0.018, -0.010, -0.002, 0.006, 0.013, 0.020, 0.027, 0.034, 0.042, 0.052, 0.064, 0.078, 0.092, 0.104, 0.113, 0.1195]
-	var many := 36
-	var at := []
-	for y: float in ys:
-		var row := []
-		var r := sqrt(maxf(0.0, 1.0 - pow(y / 0.12, 2.0)))
-		for j in many + 1:
-			var u := float(j) / many * 2.0 - 1.0
-			var th := PI * (0.36 * u + 0.64 * u * u * u)
-			var x := sin(th) * r * 0.074 * lerpf(1.0, 0.80, smoothstep(-0.02, -0.10, y))
-			var z := cos(th) * r * 0.094
-			var ax := absf(x)
-			if z > 0.0:
-				var f := func(px: float, w: float, py: float, h: float) -> float: return exp(-pow((ax - px) / w, 2.0) - pow((y - py) / h, 2.0))
-				z += 0.021 * exp(-pow(x / (0.0085 + 0.004 * smoothstep(0.0, -0.022, y)), 2.0)) * smoothstep(0.026, -0.020, y) * smoothstep(-0.036, -0.026, y)      # nose
-				z += 0.005 * f.call(0.026, 0.024, 0.033, 0.008) - 0.009 * f.call(0.031, 0.014, 0.013, 0.010)          # brow, eyes
-				z += 0.004 * f.call(0.042, 0.016, -0.012, 0.016) + 0.005 * f.call(0.0, 0.024, -0.053, 0.009)          # cheeks, lips
-				z += 0.010 * f.call(0.0, 0.026, -0.092, 0.018)                                                        # chin
-			var hair := maxf(smoothstep(0.052, 0.070, y - 0.16 * ax), smoothstep(0.020, 0.0, z + 0.45 * maxf(0.0, 0.02 - y)) * smoothstep(-0.078, -0.045, y))
-			var p := Vector3(x, y, z)
-			p += Vector3(x, y * 0.7, z).normalized() * hair * (0.011 + 0.003 * sin(th * 9.0 + y * 60.0))
-			row.append(p + Vector3(0, 1.645, 0.012))
-		at.append(row)
-	st.set_smooth_group(11)
-	for i in at.size() - 1:
-		for j in many:
-			for q in [at[i][j], at[i + 1][j], at[i][j + 1], at[i][j + 1], at[i + 1][j], at[i + 1][j + 1]]:
-				st.set_uv2(Vector2(5, 0))
-				st.set_uv(Vector2.ZERO)
-				st.add_vertex(q)
-	# ears
-	st.set_smooth_group(12)
-	for s: float in [1.0, -1.0]:
-		for i in 5:
-			for j in 8:
-				for e in [[i, j], [i + 1, j], [i, j + 1], [i, j + 1], [i + 1, j], [i + 1, j + 1]]:
-					var a := lerpf(-PI / 2.0, PI / 2.0, float(e[0]) / 5.0)
-					var b := TAU * float(e[1]) / 8.0
-					st.set_uv2(Vector2(5.3, 0))
-					st.add_vertex(Vector3(s * 0.078 + sin(b) * cos(a) * 0.009, 1.648 + sin(a) * 0.029, 0.008 + cos(b) * cos(a) * 0.016))
-
-
-## Paint for them, told the time every frame.
-func _folk_mat(rim_col: Color, rim_: float, dark := 1.0) -> ShaderMaterial:
-	var m := CineKit.shader_mat(FOLK, {"rim_col": Vector3(rim_col.r, rim_col.g, rim_col.b), "rim": rim_, "dark": dark})
-	_clocks.append(m)
-	return m
-
-
-## One of them you can send about ([run runner ...]). kind: 0 a hood, 1 a wide
-## hat, 2 an umbrella, 3 bareheaded, 4 a board. A colour if you should know him
-## again; `scarf`: up over his nose.
-func someone(id: String, at: Vector3, yaw: float, kind: float, paint := Color.BLACK, tall := 1.0, rim_col := Color("7fa0ff"), rim_ := 0.8, scarf := false) -> Folk:
-	var n := Folk.new()
-	n.name = id.to_pascal_case()
-	n.position = at
-	n.rotation_degrees.y = yaw
-	n.mat = _folk_mat(rim_col, rim_)
-	n.mat.set_shader_parameter("single", 1.0)
-	n.mat.set_shader_parameter("own", Vector4(fposmod(absf(hash(id)) * 0.000137, 1.0), kind, 0.0, 1.0 if scarf else 0.0))
-	n.mat.set_shader_parameter("paint", Vector3(paint.r, paint.g, paint.b))
-	var m := MeshInstance3D.new()
-	m.mesh = folk_mesh(22)
-	m.material_override = n.mat
-	m.scale = Vector3.ONE * tall
-	m.extra_cull_margin = 1.5
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.add_child(m)
-	add_child(n)
-	folk.append(n)
-	men[id] = n
-	return n
-
-
-## A crowd as one mesh: [where, which way (degrees), kind, temper, walking].
-func crowd(who: Array, mat: ShaderMaterial, fine := 12) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	mm.mesh = folk_mesh(fine)
-	mm.instance_count = who.size()
-	for i in who.size():
-		var e: Array = who[i]
-		var k := rng.randf_range(0.93, 1.07)
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, deg_to_rad(float(e[1]))).scaled(Vector3(k * rng.randf_range(0.93, 1.12), k, k * rng.randf_range(0.93, 1.1))), e[0]))
-		mm.set_instance_custom_data(i, Color(rng.randf(), float(e[2]), float(e[3]), float(e[4]) if e.size() > 4 else 0.0))
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = mm
-	n.material_override = mat
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.extra_cull_margin = 2.0
-	add_child(n)
-	return n
+## A crowd out of these figures, no two alike next to each other. those: [where, which way (degrees),
+## what he holds, temper].
+func crowd(those: Array, kinds: Array, paint: Dictionary, simple := 1.0) -> FolkCrowd:
+	var c := FolkCrowd.new(rng.randi())
+	add_child(c)
+	var bag := []
+	# (each figure does one thing at ease and one in anger: enough, there are so many figures)
+	var does := {}
+	for i in kinds.size():
+		does[kinds[i]] = [CALM[i % CALM.size()], HOT[i % HOT.size()], CALM_HELD[i % CALM_HELD.size()], HOT_HELD[i % HOT_HELD.size()]]
+	var placed := []
+	for e in those:
+		if bag.size() < kinds.size():
+			var more := kinds.duplicate()
+			for i in range(more.size() - 1, 0, -1):
+				var j := rng.randi_range(0, i)
+				var x = more[i]
+				more[i] = more[j]
+				more[j] = x
+			bag = more + bag
+		# (the next in the bag who hasn't a twin near here)
+		var k := bag.size() - 1
+		for i in range(bag.size() - 1, -1, -1):
+			if not placed.any(func(p): return p[0] == bag[i] and (p[1] as Vector3).distance_to(e[0]) < 3.2):
+				k = i
+				break
+		var who: String = bag.pop_at(k)
+		placed.append([who, e[0]])
+		var h := 2 if e[2] != "" else 0
+		c.add(who, e[0], e[1], {"holds": e[2], "temper": e[3], "calm": does[who][h], "hot": does[who][h + 1]})
+	c.lay(paint, simple)
+	crowds.append(c)
+	return c
 
 
 ## The veil over the picture. It lies on the place's own picture, under the words.
@@ -1083,7 +721,7 @@ func _line_across() -> void:
 
 
 func _people() -> void:
-	var m := _folk_mat(Color("8fa8ff"), 0.9, 1.0)
+	var kinds := VetFolk.WHO.map(func(w): return w.id).filter(func(w): return w not in ["per", "docker", "worker4", "worker1"])
 	for k in 2:
 		var who := []
 		var spots := []
@@ -1097,25 +735,26 @@ func _people() -> void:
 			# (room in front for the ones who move by themselves, and the way to the alley)
 			if z > -6.1 and x > -3.4 and x < 1.8 or z > -10.9 and z < -5.4 and x < -1.6 + (z + 5.4) * 0.2:
 				continue
-			if spots.any(func(p): return (p as Vector2).distance_to(Vector2(x, z)) < 0.62):
+			var with: String = ["", "", "umbrella", "", "umbrella"][rng.randi() % 5]
+			# (an umbrella wants room round it)
+			if spots.any(func(p): return Vector2(p.x, p.y).distance_to(Vector2(x, z)) < (0.92 if with != "" and p.z > 0.0 else 0.66)):
 				continue
-			spots.append(Vector2(x, z))
+			spots.append(Vector3(x, z, 1.0 if with != "" else 0.0))
 			var far := clampf((-z - 5.0) / 18.0, 0.0, 1.0)
-			var walks := 0.0
 			var yaw := rng.randf_range(-38.0, 38.0)
 			if far > 0.72 and rng.randf() < 0.4:
 				yaw = rng.randf_range(150.0, 210.0)
-			who.append([Vector3(x, 0.05 if absf(x) > HALF - 1.15 else 0.0, z), yaw, [0, 0, 1, 2, 2, 2, 3, 0][rng.randi() % 8], rng.randf_range(0.0, 0.32) if rng.randf() < 0.35 else 0.0, walks])
-		var n := crowd(who, m, 14)
+			who.append([Vector3(x, 0.12 if absf(x) > HALF - 1.15 else 0.0, z), yaw, with, rng.randf_range(0.0, 0.32) if rng.randf() < 0.35 else 0.0])
+		var n := crowd(who, kinds, {"rim_col": Color("8fa8ff"), "rim": 0.55, "dust": 0.1, "dust_col": DUST})
 		n.visible = k == 0
 		_crowds.append(n)
 	# the ones in front, each with his own mind
-	someone("runner", Vector3(-1.35, 0, -5.55), 12.0, 0.0, Color("4e3a10"), 1.0)
-	someone("pushed", Vector3(-2.3, 0, -6.15), 24.0, 1.0, Color("1b262c"), 1.03)
-	someone("woman", Vector3(0.55, 0, -5.35), -10.0, 2.0, Color("2a161b"), 0.94)
-	someone("loud", Vector3(1.6, 0, -5.0), -24.0, 3.0, Color("20222a"), 1.05)
-	someone("old", Vector3(-0.35, 0, -6.1), 4.0, 1.0, Color("2a2318"), 0.95)
-	someone("late", Vector3(2.9, 0, -5.4), -32.0, 0.0, Color("15231f"), 1.0, Color("7fa0ff"), 0.8, true)
+	someone("runner", Vector3(-1.35, 0, -5.55), 12.0, "youth", 1)
+	someone("pushed", Vector3(-2.3, 0, -6.15), 24.0, "docker", 0)
+	someone("woman", Vector3(0.55, 0, -5.35), -10.0, "woman", 0)
+	someone("loud", Vector3(1.6, 0, -5.0), -24.0, "worker4", 1)
+	someone("old", Vector3(-0.35, 0, -6.1), 4.0, "old", 0)
+	someone("late", Vector3(2.9, 0, -5.4), -32.0, "worker1", 1)
 
 
 func _plan() -> void:
@@ -1167,8 +806,9 @@ func cue(what: String, args := []) -> bool:
 		"uneasy":
 			want_temper = float(args[0]) if args.size() > 0 else 0.6
 		"shove":
-			if men.has("pushed"):
-				(men["pushed"] as Folk).goes_down = true
+			var stage := get_viewport().get_parent() as LiveStage if is_inside_tree() else null
+			if stage != null and stage.men.has("pushed"):
+				(stage.men["pushed"] as LiveMan).holds("loco/death_right")       # (off his feet: he only falls)
 		"white":
 			_want_white = float(args[0]) if args.size() > 0 else 1.0
 			_white_in = maxf(0.05, float(args[1]) if args.size() > 1 else 1.5)
@@ -1198,9 +838,8 @@ func _life(delta: float) -> void:
 	for m in _clocks:
 		m.set_shader_parameter("now", t)
 		m.set_shader_parameter("temper", temper)
-	for f: Folk in folk:
-		f.temper = temper * 0.8
-		f.live(delta)
+	for c in crowds:
+		c.clock(t, temper)
 	_skip = move_toward(_skip, 0.0, delta / 0.42)
 	_white = move_toward(_white, _want_white, delta / _white_in)
 	if glass != null:

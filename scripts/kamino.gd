@@ -11,7 +11,8 @@ extends RefCounted
 ##    has scrounged enough salvage for the array: his "!" in the hub. Building
 ##    it costs ARRAY_CREDITS and ARRAY_SUPPLIES and takes ARRAY_HOURS.
 ## 2. Online: the Kamino page in his holonet office orders clones, supplies
-##    each. They're ready on Kamino READY_HOURS later.
+##    each, MAX_ORDER of them in ORDER_TURNS turns. They're ready on Kamino
+##    READY_HOURS later.
 ## 3. Any ship of yours at Kamino takes aboard as many as she has room for.
 ##    Each has a CT number and nothing else: a private without a regiment, in
 ##    plain armour, until he has two battles behind him and you name him
@@ -29,7 +30,8 @@ const ARRAY_CREDITS := 150
 const ARRAY_SUPPLIES := 30
 const ARRAY_HOURS := 2.0
 const CLONE_SUPPLIES := 15        # each fresh trooper (see price)
-const MAX_ORDER := 6
+const MAX_ORDER := 6              # this many clones ...
+const ORDER_TURNS := 3            # ... in this many turns (Casper, Dec 25: "Lets put a limit on how many clones you can order per like 3 turns")
 const READY_HOURS := 1.0
 const OFFER_WORLDS := 2           # the array is offered once you hold this many worlds...
 const OFFER_TURNS := 72           # ...or after 12 hours of war (10-minute war steps)
@@ -206,11 +208,30 @@ static func start_array() -> void:
 	Game._log("Long-range array: construction started (%d credits, %d supplies%s)" % [money, goods, ", the rest from salvage" if money < ARRAY_CREDITS or goods < ARRAY_SUPPLIES else ""])
 
 
+## What went to Kamino in the last few turns, the oldest first: [turn, how many].
+## (The first two men are free and nobody ordered them: they don't count.)
+static func _lately() -> Array:
+	return (state().get("sent", []) as Array).filter(func(o): return Game.turn - int(o[0]) < ORDER_TURNS)
+
+
+## How many clones you can still order this turn.
+static func orders_left() -> int:
+	return maxi(0, MAX_ORDER - _lately().reduce(func(n, o): return n + int(o[1]), 0))
+
+
+## In how many turns you can order more (0 = nothing to wait for).
+static func orders_back_in() -> int:
+	var out := _lately()
+	return 0 if out.is_empty() else maxi(1, int(out[0][0]) + ORDER_TURNS - Game.turn)
+
+
 static func order_problem(n: int) -> String:
 	if not online():
 		return "Needs the long-range array"
 	if n < 1 or n > MAX_ORDER:
 		return "1 to %d at a time." % MAX_ORDER
+	if n > orders_left():
+		return "Orders left: %d. More in: %s" % [orders_left(), "1 turn" if orders_back_in() == 1 else "%d turns" % orders_back_in()]
 	if Game.econ.supplies() < n * price():
 		return "Needs %d supplies." % (n * price())
 	return ""
@@ -228,6 +249,7 @@ static func order(n: int) -> String:
 	var cost := n * price()
 	Game.econ.add_supplies(-cost)
 	state().orders.append({"n": n, "ready_at": Game._now() + READY_HOURS * 3600.0})
+	state().sent = _lately() + [[Game.turn, n]]
 	Game._log("Ordered: %d clones from Kamino (%d supplies). Ready in %s." % [n, cost, Game.duration_text(READY_HOURS * 3600.0)])
 	Game.queue_save()
 	Game.changed.emit()

@@ -32,14 +32,23 @@ const NEW_WORLDS := 2       # worlds to take once the hunt starts
 const PATROL_TURNS := 12    # turns of patrolling, all worlds added up
 const STORIES := {"full_scan": "res://story/chip/full_scan.txt", "scan_result": "res://story/chip/scan_result.txt",
 	"patrols": "res://story/chip/patrols.txt", "lead_scene": "res://story/veteran/lead.txt"}
-## What the patrols hear while they ask around (a line in the comms log now
-## and then).
+## What the patrols hear while they ask around: a line in the comms log now and
+## then. Each of them once in a campaign, and RUMOUR_GAP turns apart (Casper,
+## Dec 25: "A child on anaxes drew the eye... is repeated too often").
+const RUMOUR_GAP := 3
 const RUMOURS := [
 	"The patrol on %s showed the logo round a cantina. Nobody's seen it. One old spacer spat on the floor and left.",
 	"The patrol on %s asked the dock crews about the eye. A shrug from every one of them.",
 	"The patrol on %s left a picture of the logo with the market wardens. They'll ask around.",
 	"A child on %s drew the eye back at the patrol and ran off laughing. Probably nothing.",
 	"The patrol on %s checked the customs records for the mark. Nothing on any crate this year.",
+	"The patrol on %s bought a map to the people behind the logo. It's a map of the market.",
+	"Somebody on %s scratched an eye into a wall by the docks. Up close it's a face. A bad one.",
+	"The patrol on %s asked a tattooist about the logo. Half price, today only.",
+	"A mechanic on %s looked at the logo for a long time. Then he asked the patrol to hold his ladder.",
+	"The patrol on %s tried the scrap dealers. Four have never seen the logo. The fifth asked what it's worth.",
+	"A pilot on %s has seen the eye on a ship. Which ship, and which year: not sure.",
+	"The patrol on %s searched the old cargo yard for the logo. Found: one mouse droid. Angry.",
 ]
 
 
@@ -225,8 +234,21 @@ static func patrol_turn(pid: String) -> void:
 	s.patrol_turns = int(s.get("patrol_turns", 0)) + 1
 	if pid == Game.HOME:
 		s.patrol_home = true
-	if randf() < 0.25:
-		Game._log(RUMOURS[randi() % RUMOURS.size()] % Game.planets[pid].name, "patrol", {"planet": Game.planets[pid].name})
+	if Game.turn >= int(s.get("rumour_at", 0)) and randf() < 0.25:
+		_rumour(pid)
+
+
+## Something they haven't told you yet (nothing, once you have heard it all).
+static func _rumour(pid: String) -> void:
+	var s := state()
+	var told: Array = s.get("rumours", []).map(func(i): return int(i))
+	var new := range(RUMOURS.size()).filter(func(i): return not told.has(i))
+	if new.is_empty():
+		return
+	var i: int = new.pick_random()
+	s.rumours = told + [i]
+	s.rumour_at = Game.turn + RUMOUR_GAP
+	Game._log(RUMOURS[i] % Game.planets[pid].name, "patrol", {"planet": Game.planets[pid].name})
 
 
 static func _hunt_done() -> bool:

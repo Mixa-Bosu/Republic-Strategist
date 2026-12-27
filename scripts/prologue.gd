@@ -217,6 +217,11 @@ static func sync_roster() -> void:
 				sq.troopers = sq.troopers.filter(func(t): return not String(t.get("cast", "")) in out_of_it)
 				Game.reserves_of(a).troopers.append_array(stay)
 		a.squads = a.squads.filter(func(sq): return not sq.troopers.is_empty())
+	# (Soi was an ARF trooper up to v0.173. He is infantry: Casper, Dec 25. His
+	# ARF perks count for nothing now, and he has as many picks again.)
+	for t in RankRules.men() + RankRules.away():
+		if String(t.get("cast", "")) == "tessek" and String(t.get("role", "")) == "ARF Trooper":
+			t.role = ""
 
 
 ## Lt Looker's team reports for duty (Casper, Dec 22: Crowe, Plasma, Starrs,

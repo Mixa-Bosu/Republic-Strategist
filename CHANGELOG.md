@@ -3,6 +3,24 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.174 (Dec 28): Menus, rules and crew notes from Casper's playthrough
+The part of Casper's list of Dec 25 about menus, rules and the crew. His words are with each of them.
+
+- **Hunker talks you through a ship** ("SGT Hunker should talk you through upgrading ships and stuff at one point"). Once Anaxes is free and there's money for a fitting, he has something new to say ("Ship upgrades"). **Show me** opens the Mixoo-1's own screen with him on the comm: the three fittings, buying one, the padlock on the next level and Pte. Vale's desk, repairs, and her name. A light goes round whatever he means, and each line goes when you've done it. "Not right now": he asks again three turns later. After that you can ask him for it any time.
+- **The people in your flashbacks look like people** ("The people in your flashbacks look very AI generated"). The street and the Senate steps are full of the same people as Christophsis now: real faces, coats, robes and hoods, umbrellas and boards in their hands, and each of them moves in his own way. The man you push falls and stays down.
+- **The scene where Vale reads the code** ("our screen is glitched in space or something") opens from outside: your shuttle, going in under the row of Separatist ships. Then over your men's shoulders, then through your own eyes from the second seat. You used to look from the height of your belt at the back of the dashboard.
+- **Dumpling comes running** ("PTE Dumpling talks when you talk to the mess droid even if hes not in the mess"). If he's somewhere else when Stew brings him up, he runs in, says he didn't know the food was ready, and stays for the talk. Too far away: Stew talks without him. The same goes for Starrs.
+- **A pauldron takes a sergeant** ("Why can i buy a pauldron for any trooper below SGT"), and so does the ammo pouch that hangs from it. A corporal who already has one keeps it in his locker until he's promoted. The story crew keep what they're known by.
+- **6 clones in 3 turns** is what Kamino sends ("Lets put a limit on how many clones you can order per like 3 turns"). The order page shows how many are left and when there are more.
+- **Friendship first** ("there needs to be a friendship level minimum before we can start seeing the troopers stories"): 20 before a trooper tells you his story, 30 before Soi's own mission. The crew's records show how far you are and what helps.
+- **Cpl. Soi is infantry**, in his record, on his card, in what he says and in older saves.
+- **The 100th Clone Company** is only that: nobody calls it Zero Company any more. The credits say where its paint comes from.
+- **"A child on Anaxes drew the eye..." is heard once.** So is every other rumour: there are twelve now, at least three turns apart.
+- **The ARC in the class menu** stands in the middle with his legs under him.
+- **The Commando page shows an unassigned commando**, in Casper's own blank model.
+- **Your squad's health in a fight:** someone who healed himself (Bell) showed up on the left with no health at all. He shows what he has.
+- For other code: `ShipLesson` (`scripts/ship_lesson.gd`), `FolkCrowd` (`scripts/live/folk_crowd.gd`: a street full of VetFolk's people drawn in a few calls), `CrewDash` (`scripts/crew/crew_dash.gd`) with "!run id" in a talk, `Cast.close_enough(id, need)`, `GearShop.BY_RANK`, `Kamino.orders_left()`, and `TrooperRig.on_show` for a man who only stands there to be looked at.
+
 ## v0.173 (Dec 28): The rocket man gets his whole swap, and the ARC runs with his pistols up
 Casper on the boarding clips: "Shuttle and laat boarding animations are really good, happy with them just one change, the guy picking the RPS-6 off the wall, we made an animation where he puts it behind his back and grabs his DC-15S, can we make it so that animation is complete before we go to the next scene so its not a waste?" And from his playthrough: "When dismounting the Nu class shuttle, the arc trooper does the run as if he was holding a dc-15s, make sure the z6 doesn't do this too."
 

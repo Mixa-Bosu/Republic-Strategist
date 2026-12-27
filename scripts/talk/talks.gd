@@ -177,7 +177,7 @@ const PLOT := {
 	],
 	"tessek": [
 		{"id": "tessek_1", "title": "Eyes up", "turn": 0, "rel": 0, "nodes": {
-			"start": {"say": ["Corporal Soi, sir. ARF trooper. I see them first, you shoot them first. Works every time.",
+			"start": {"say": ["Corporal Soi, sir. Infantry. I see them first, we all shoot them first. Works every time.",
 				"Want a look through the macrobinoculars? Careful, they're calibrated to my eyes."],
 				"opts": [["\"Show me.\"", "show", 5], ["\"Maybe later.\"", "", 0]]},
 			"show": {"say": ["*Through the lenses, the bolts on the far wall are close enough to count.", "Beautiful, eh? Range finder, thermal, droid recognition. Saved my squad more times than I can count."],
@@ -217,7 +217,7 @@ const PLOT := {
 		}},
 		# (Casper heard this one at the start of a campaign, before there was
 		# an outpost, and from a man in the medbay cleaning his rifle)
-		{"id": "sully_2", "title": "Good call", "turn": 0, "rel": 0, "after": "outpost", "pods": false, "nodes": {
+		{"id": "sully_2", "title": "Good call", "turn": 0, "rel": 20, "after": "outpost", "pods": false, "nodes": {
 			"start": {"say": ["Sir. Been meaning to say something.", "Good call at the outpost. For someone a month out of a cell.",
 				"I had the ramp and the comm, see. That's my spot. You notice things from there.",
 				"Most days the lads go quiet when it gets loud. Waiting for whoever's going to tell them what to do.",

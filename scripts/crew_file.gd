@@ -205,13 +205,20 @@ static func _chapter_waits(id: String, c: Dictionary) -> Array:
 	var after := String(c.get("after", ""))
 	if not SoFar.has(after):
 		return ["Opens after: %s" % AFTER.get(after, "the main story"), "After %s" % AFTER.get(after, "the main story")]
-	var need := int(c.rel)
-	if Game.rel(id) < need:
-		var left := questions(id)
-		return ["Friendship needed: %d. Now: %d\n%s" % [need, Game.rel(id),
-			"New questions to ask: %d (+1 each)" % left if left > 0 else "Kind answers: friendship goes up"], "Needs friendship"]
+	var friend := _friend_waits(id, int(c.rel))
+	if friend != "":
+		return [friend, "Needs friendship"]
 	var turns := maxi(1, int(c.turn) - Game.turn)
 	return ["Opens in %s" % _turns(turns), "In %s" % _turns(turns)]
+
+
+## He doesn't know you well enough yet: how far off he is, and what helps.
+## "" = he does (Cast.close_enough).
+static func _friend_waits(id: String, need: int) -> String:
+	if Cast.close_enough(id, need):
+		return ""
+	var left := questions(id)
+	return "Friendship needed: %d. Now: %d\n%s" % [need, Game.rel(id), "New questions to ask: %d (+1 each)" % left if left > 0 else "Dinner in the mess, kind answers: friendship goes up"]
 
 
 ## How many of his questions you haven't asked yet (each is +1 the first time).
@@ -286,6 +293,10 @@ static func _missions(id: String) -> Array:
 				var why := _hunt_waits(int(f.after)) if not f.has("pod") else _pod_waits(reg)
 				if why == "" and not (reg in Beside.OWN or Beside.introduced()):
 					why = "Needs: introductions from %s" % Cast.short_of("uro")
+				var friend := _friend_waits(id, int(f.get("rel", 0)))
+				if friend != "":
+					out.append(_entry("Mission", f.title, "wait", friend, "", "Needs friendship"))
+					continue
 				out.append(_entry("Mission", f.title, "wait", why if why != "" else "Opens soon. One call at a time", "", "Mission later"))
 	return out
 

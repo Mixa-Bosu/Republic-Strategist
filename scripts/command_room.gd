@@ -2049,11 +2049,14 @@ var _watching := {}               # id -> rig: those who look round at you witho
 ## stand on their own feet for it (Chime over his map, the medic who took over
 ## from Cider) look round at you as well.
 func _mind_talker() -> void:
-	if _talker == null and _watching.is_empty():
+	if _talker == null and _watching.is_empty() and _came == "":
 		return
 	var here := _ui_busy()
 	if not here:
 		_hush_talker()
+		_came = ""
+	elif _came != "":
+		_roam.came(_came)      # (once he's there he turns to you)
 	elif _talker != null:
 		if is_instance_valid(_talker) and _talker.flow != null:
 			_talker.flow.talking = speaking.is_valid() and speaking.call()
@@ -2138,6 +2141,8 @@ func crew_says(who: String, text: String) -> void:
 		return
 	if who != _talker_id:
 		_hush_talker()
+	if _came != "" and who in [_came, _talk_with]:
+		_facing = who      # (you look round at the one who came running, and back)
 	if who == "stew" and _cook != null:
 		_cook.gesture(["nod", "shake", "dismissing"].pick_random())
 		return
@@ -2156,6 +2161,20 @@ func crew_says(who: String, text: String) -> void:
 	_roam.speaks(who)
 	if not rig.has_meta("job"):
 		rig.gesture(GesturePick.for_line(text))
+
+
+var _came := ""                   # who came running to join in the talk
+
+
+## He isn't here, and he has something to say to this: he comes over at a run
+## (CrewWalk.run_over). False if he can't. only_ask: would he?
+func call_over(id: String, only_ask := false) -> bool:
+	var at := _facing_at()
+	if at.is_empty() or not _roam.run_over(id, at[0], only_ask):
+		return false
+	if not only_ask:
+		_came = id
+	return true
 
 
 ## Only a clone on his own two feet gestures: not one sitting (a seat, a crate,

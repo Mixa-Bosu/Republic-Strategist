@@ -15,7 +15,7 @@ extends Node
 ## changes. Turned off (aboard the Bastion, or in the opening) everyone
 ## stays at his post.
 
-enum {STAY, RISE, TURN, WALK, SETTLE, RIDE, SERVE}
+enum {STAY, RISE, TURN, WALK, SETTLE, RIDE, SERVE, RUN}
 
 const RISE_TIME := 1.15       # getting up off a bench
 const SETTLE_TIME := 1.1      # and down onto one
@@ -83,6 +83,7 @@ class Man:
 	var away := false          # he was off the ship
 	var via: Array = []        # stops on the way: the mess hall's counter
 	var next := {}             # where he's off to once he's packed up his meal
+	var dash: CrewDash         # he's coming over at a run (run_over)
 	var meal: CrewMeal
 	var job: CrewJob           # what he's getting on with there
 	var idle := 2.0            # seconds till he starts on it (again)
@@ -492,7 +493,7 @@ func tick(delta: float) -> void:
 			guard.mind(m)
 			_step(m, delta)
 			if m.body != null:
-				m.body.walking = m.doing == WALK and m.clip == _gait(m)   # (he may just have stopped, or set off)
+				m.body.walking = m.doing == RUN or m.doing == WALK and m.clip == _gait(m)   # (he may just have stopped, or set off)
 		_show(m)
 		m.last = m.rig.transform
 
@@ -612,7 +613,7 @@ func hurt(id: String) -> bool:
 func _walking() -> int:
 	var n := 0
 	for m: Man in men.values():
-		if m.doing in [RISE, TURN, WALK, RIDE]:
+		if m.doing in [RISE, TURN, WALK, RIDE, RUN]:
 			n += 1
 	return n
 
@@ -927,6 +928,58 @@ func go(m: Man, to: Dictionary) -> bool:
 	return true
 
 
+## You're talking to somebody at `other`, and it's his business too: he comes
+## to you at a run, from wherever he is. From far away he's started off nearer,
+## where you don't see it. False if he can't (hurt, asleep, off the ship, or
+## there is no room beside you): then he stays out of the talk as well.
+## only_ask: could he?
+func run_over(id: String, other: Vector3, only_ask := false) -> bool:
+	var m: Man = men.get(id)
+	if not on or m == null or m.rig == null or m.body == null or m.busy or m.leg != "" or m.dash != null or hurt(id) or abed(id) != null or armed(m) \
+			or not room.walking or room._deck != "hub":
+		return false
+	var plan: CrewPaths = _plans.get("hub")
+	if plan == null:
+		return false
+	var from := m.pos() if m.deck == "hub" else _flat(room._lift_of("hub").step)
+	var to := CrewDash.place_for(plan, room._walk.pos, other, from)
+	if to.is_empty():
+		return false
+	if not plan.is_free(from):
+		from = plan.nearest(from)
+	var way := plan.way(from, _flat(to.at), _crowd(m))
+	if way.is_empty() or only_ask:
+		return not way.is_empty()
+	var skip := maxf(0.0, CrewPaths.length(way) - CrewDash.FROM)
+	if watched(m) and m.deck == "hub":
+		skip = 0.0
+	var start := CrewPaths.at(way, skip)
+	var ahead := CrewPaths.at(way, skip + 0.6)
+	_put(m, {"name": "on his way", "room": "", "deck": "hub", "at": Vector3(start.x, RoomDressing.floor_at(start), start.y),
+		"face": Vector3(ahead.x, 0.0, ahead.y), "kind": "stand"})
+	_wear(m, true)
+	m.idle = 60.0
+	_take_way(m, way)
+	m.gone = skip
+	m.place = to
+	m.place.other = Vector3(other.x, 0.0, other.z)
+	m.left = randf_range(45.0, 90.0)
+	m.doing = RUN
+	m.dash = CrewDash.new(self, m)
+	return true
+
+
+## He's there, and stands: from now on he turns to you while you talk (hold),
+## and to whoever you came for when you've gone.
+func came(id: String) -> bool:
+	var m: Man = men.get(id)
+	if m == null or m.doing != STAY:
+		return false
+	m.place.face = m.place.get("other", m.place.face)
+	hold(id)
+	return true
+
+
 func _take_way(m: Man, way: PackedVector2Array) -> void:
 	m.way = way
 	m.total = CrewPaths.length(way)
@@ -1044,6 +1097,7 @@ func _put(m: Man, to: Dictionary) -> void:
 	m.leg = ""
 	m.brisk = false
 	m.again = false
+	m.dash = null
 	m.doing = STAY
 	m.speed = 0.0
 	m.spin = 0.0
@@ -1115,8 +1169,8 @@ func _crowd(m: Man) -> Array:
 func _step(m: Man, delta: float) -> void:
 	var b := m.body
 	if b != null:
-		b.walking = m.doing == WALK and m.clip == _gait(m)
-		b.in_step = not hurt(m.id)
+		b.walking = m.doing == RUN or m.doing == WALK and m.clip == _gait(m)
+		b.in_step = not hurt(m.id) and m.doing != RUN
 		b.still = false
 		b.floor_at = RoomDressing.floor_at if m.deck == "hub" and m.doing in [WALK, TURN] else Callable()   # (the step round the holotable)
 		b.bow = 0.0
@@ -1207,6 +1261,10 @@ func _step(m: Man, delta: float) -> void:
 				_sit_or_stand(m)
 		WALK:
 			_walk(m, delta)
+		RUN:
+			if m.dash.tick(delta):
+				m.dash = null
+				_arrive(m)
 		RIDE:
 			_ride(m, delta)
 		SETTLE:
@@ -1818,7 +1876,7 @@ func _others(m: Man) -> Array:
 	for o: Man in men.values():
 		if o == m or o.rig == null or o.deck != m.deck:
 			continue
-		var v := Vector2(sin(o.yaw), cos(o.yaw)) * o.speed if o.doing == WALK else Vector2.ZERO
+		var v := Vector2(sin(o.yaw), cos(o.yaw)) * o.speed if o.doing in [WALK, RUN] else Vector2.ZERO
 		out.append([o.pos(), v, false])
 	for id in room._crew:
 		var r: Node3D = room._crew[id]
@@ -2194,7 +2252,7 @@ func at_door(at: Vector3) -> bool:
 	if not on:
 		return false
 	for m: Man in men.values():
-		if m.rig != null and m.doing == WALK and absf(m.rig.position.y - at.y) < 3.0 and m.pos().distance_to(Vector2(at.x, at.z)) < 1.9:
+		if m.rig != null and m.doing in [WALK, RUN] and absf(m.rig.position.y - at.y) < 3.0 and m.pos().distance_to(Vector2(at.x, at.z)) < 1.9:
 			return true
 	return false
 

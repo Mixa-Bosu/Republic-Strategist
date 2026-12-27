@@ -154,33 +154,58 @@ static func _paint(w: Dictionary, look: int) -> ShaderMaterial:
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = load(AT % "cloth.gdshader")
-		var p := PackedColorArray()
-		for c: String in w.looks[look]:
-			p.append(Color(c))
-		while p.size() < 12:
-			p.append(Color("50504c"))
-		m.set_shader_parameter("body", load(AT % w.id + "_a.webp"))
-		m.set_shader_parameter("body_n", load(AT % w.id + "_n.webp"))
-		m.set_shader_parameter("weave", load(AT % "weave.webp"))
-		m.set_shader_parameter("weave_n", load(AT % "weave_n.webp"))
-		m.set_shader_parameter("grime", load(VetKit.GRIME))
-		m.set_shader_parameter("pal", p)
-		m.set_shader_parameter("skin", w.get("skin", SKIN))
-		m.set_shader_parameter("dust", float(w.get("dust", 0.4)))
+		paint_on(m, w, look)
 		_mats[key] = m
 	return _mats[key]
+
+
+## His clothes on a material (look -1: every set he has, one after another, as
+## FolkCrowd wants them).
+static func paint_on(m: ShaderMaterial, w: Dictionary, look: int) -> void:
+	var p := PackedColorArray()
+	var sets: Array = [w.looks[look]] if look >= 0 else w.looks
+	for i in sets.size():
+		for c: String in sets[i]:
+			p.append(Color(c))
+		while p.size() < 12 * (i + 1):
+			p.append(Color("50504c"))
+	while look < 0 and p.size() < 24:
+		p.append(p[p.size() - 12])
+	m.set_shader_parameter("body", load(AT % w.id + "_a.webp"))
+	m.set_shader_parameter("body_n", load(AT % w.id + "_n.webp"))
+	m.set_shader_parameter("weave", load(AT % "weave.webp"))
+	m.set_shader_parameter("weave_n", load(AT % "weave_n.webp"))
+	m.set_shader_parameter("grime", load(VetKit.GRIME))
+	m.set_shader_parameter("pal", p)
+	m.set_shader_parameter("skin", w.get("skin", SKIN))
+	m.set_shader_parameter("dust", float(w.get("dust", 0.4)))
 
 
 static func _face(w: Dictionary) -> ShaderMaterial:
 	if not _mats.has(w.id):
 		var m := ShaderMaterial.new()
 		m.shader = load(AT % "face.gdshader")
-		m.set_shader_parameter("face", load(AT % w.id + "_h.webp"))
-		m.set_shader_parameter("face_n", load(AT % w.id + "_hn.webp"))
-		m.set_shader_parameter("skin", w.get("skin", SKIN))
-		m.set_shader_parameter("hair", w.get("hair", Vector3.ONE))
+		face_on(m, w)
 		_mats[w.id] = m
 	return _mats[w.id]
+
+
+static func face_on(m: ShaderMaterial, w: Dictionary) -> void:
+	m.set_shader_parameter("face", load(AT % w.id + "_h.webp"))
+	m.set_shader_parameter("face_n", load(AT % w.id + "_hn.webp"))
+	m.set_shader_parameter("skin", w.get("skin", SKIN))
+	m.set_shader_parameter("hair", w.get("hair", Vector3.ONE))
+
+
+## His figure and nothing else, as big as he is (free it when you're done).
+static func body_of(called: String) -> Node3D:
+	var w: Dictionary = WHO[maxi(0, find(called))]
+	if not _scenes.has(w.id):
+		_scenes[w.id] = load(AT % w.id + ".scn")
+	var body: Node3D = (_scenes[w.id] as PackedScene).instantiate()
+	var sk: Node3D = body.get_node("Skeleton3D")
+	sk.transform = Transform3D(Basis.from_scale(Vector3.ONE * float(w.get("size", 1.0))), Vector3.ZERO) * sk.transform
+	return body
 
 
 ## What moves by itself on every one of them: he blinks, his eyes wander, his

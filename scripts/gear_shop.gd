@@ -37,6 +37,9 @@ const PRICES := {
 const OTHER := 20            # a part that isn't in the list yet
 const NAMES := {"back_pack": "Backpack", "back_arc": "ARC backpack", "back_jet": "Jetpack", "back_cody": "Jump pack",
 	"back_rocket": "RPS-6 launcher", "back_radio": "Radio backpack", "gun_dc15a": "DC-15A rifle"}
+## A piece that comes with a rank. Casper (Dec 25): "Why can i buy a pauldron
+## for any trooper below SGT, please fix". The ammo pouch hangs off the pauldron.
+const BY_RANK := {"shoulder": "sergeant", "pouch": "sergeant"}
 const FREE_KEYS := ["armour", "helmet", "marks", "hair", "face", "cloth"]
 
 
@@ -103,6 +106,17 @@ static func plain(t: Dictionary, look: Dictionary) -> Dictionary:
 		if not k in FREE_KEYS and not keep.has(k) and not skin.has(k):
 			look[k] = Bodygroups.DEFAULT[k]
 	return look
+
+
+## The rank he still has to get for this piece ("" = nothing to wait for). What a
+## story clone or a found skin is known by is his at any rank, and the LEGO
+## tracker's clones wear what your figures wear. One he had before he lost the
+## rank, or from before this rule, waits in his locker.
+static func rank_for(t: Dictionary, id: String) -> String:
+	var need := String(BY_RANK.get(id, ""))
+	if need == "" or not pays(t) or Ranks.order(String(t.get("rank", "private"))) <= Ranks.order(need):
+		return ""
+	return "" if id in own(t, Bodygroups.kit_of(t)) else need
 
 
 ## The pieces nobody pays for: his own, if he's a story clone, or his skin's.
@@ -201,6 +215,9 @@ static func missing(t: Dictionary, look: Dictionary) -> Array:
 
 ## The look without what isn't his.
 static func strip(t: Dictionary, look: Dictionary) -> Dictionary:
+	if look.get("shoulder", "none") != "none" and rank_for(t, "shoulder") != "":
+		look.shoulder = "none"
+		look.pouch = false
 	if not t.has("locker"):
 		return look
 	for id in missing(t, look):
@@ -219,7 +236,7 @@ static func picks(t: Dictionary) -> Dictionary:
 	var out := {}
 	for k in body:
 		var id := item(k, body[k])
-		if id == "" or id in his:
+		if (id == "" or id in his) and rank_for(t, id) == "":
 			out[k] = body[k]
 	return out
 
@@ -235,6 +252,8 @@ static func look_in(t: Dictionary, body: Dictionary) -> Dictionary:
 static func change(t: Dictionary, body: Dictionary, key: String, value) -> Dictionary:
 	var look := look_in(t, body)
 	var out := body.duplicate()
+	if rank_for(t, item(key, value)) != "":
+		return out
 	if key == "armour" and String(value) == "":
 		out.erase("armour")
 	else:
@@ -346,6 +365,8 @@ static func problem(list: Array) -> String:
 static func buy(t: Dictionary, body: Dictionary) -> bool:
 	issue(t)
 	var need := missing(t, look_in(t, body))
+	if need.any(func(id): return rank_for(t, id) != ""):
+		return false
 	if need.is_empty() or t.has("fell") or problem(need) != "" or not Game.econ.spend(total(need), 0):
 		return false
 	t.locker.append_array(need)

@@ -73,7 +73,7 @@ static func _crew(room_of: Callable, out: Array) -> Array:
 	for id in Cast.CAST.keys() + Cast.BUNK.keys():
 		if Directives.is_officer(id):
 			continue
-		if not (Prologue.urgent(id) or Pods.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id) or Envoy.has_news(id)):
+		if not (Prologue.urgent(id) or Pods.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id) or ShipLesson.urgent(id) or Envoy.has_news(id)):
 			continue
 		var room := String(room_of.call(id))
 		if room == "":
@@ -93,6 +93,8 @@ static func story_of(id: String) -> String:
 		return "Main story"
 	if SideStories.urgent(id) or Kamino.urgent(id):
 		return "Side story"
+	if ShipLesson.urgent(id):
+		return "Ship upgrades"
 	if Greetings.pending(id):
 		return ""
 	if Envoy.has_news(id):

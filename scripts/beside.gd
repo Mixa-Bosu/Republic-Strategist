@@ -43,12 +43,13 @@ extends RefCounted
 ##            until that chapter gets there it can't start ("38": Umbara, the
 ##            hunt for General Renn. Not built yet)
 ##   mission  what the fight is about (Mission.KINDS), "" = the plain old one
+##   rel      the friendship he has to have with you first (his own old squad)
 ##   own      this fight's own title, brief, goal, won and lost for that
 ##            mission, the wreck it is about (landmark: Mission.LANDMARKS) and
 ##            how many of the droids are there when you land (first)
 
 const FIGHTS := {
-	"496": {"key": "soi", "world": "mygeeto", "after": 6, "who": "tessek", "men": ["piton", "drift", "ash"], "along": "relief",
+	"496": {"key": "soi", "world": "mygeeto", "after": 6, "rel": Cast.MISSION_REL, "who": "tessek", "men": ["piton", "drift", "ash"], "along": "relief",
 		"droids": [["B1", 5], ["B2", 2], ["OOM", 1]], "mission": "",
 		"call": "soi_call", "won": "soi_won",
 		"wants": "Cpl. Soi has been listening to an old frequency all morning. He'd like a word, sir.",
@@ -191,7 +192,7 @@ static func _time(reg: String, into: int) -> bool:
 	if FIGHTS[reg].has("story"):
 		return false
 	if not row(reg).has("pod"):
-		return into >= int(FIGHTS[reg].after) and (reg in OWN or introduced())
+		return into >= int(FIGHTS[reg].after) and (reg in OWN or introduced()) and Cast.close_enough(String(row(reg).who), int(FIGHTS[reg].get("rel", 0)))
 	if not Pods.is_lost(String(row(reg).pod)):
 		return false
 	if reg == "50":
@@ -539,7 +540,7 @@ const ASKS := {
 			"The 91st Headhunters Company, on Saleucami. They've found something they can't outrun.",
 			"You should hear this."],
 		"wait": ["Of course, Commander. They ride fast. They can wait fast."]},
-	"100": {"title": "100th Clone Company: a man missing", "say": ["The 100th Clone Company called in. Zero Company, they call themselves. They're on Umbara.",
+	"100": {"title": "100th Clone Company: a man missing", "say": ["The 100th Clone Company called in. They're on Umbara.",
 			"The droids have one of theirs.",
 			"Listen to it, sir."],
 		"wait": ["Don't take long."]},

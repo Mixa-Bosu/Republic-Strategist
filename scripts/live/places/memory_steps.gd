@@ -230,8 +230,9 @@ func _city() -> void:
 # ---------------------------------------------------------------- them
 
 func _them() -> void:
-	var near := _folk_mat(Color("ffbf80"), 0.75, 1.75)
-	var far := _folk_mat(Color("ffb070"), 0.6, 1.6)
+	var kinds := VetFolk.WHO.map(func(w): return w.id).filter(func(w): return w not in ["per", "old", "neighbour", "worker3", "hooded", "youth"])
+	var paint := {"rim_col": Color("ffbf80"), "rim": 0.45, "dark": 1.25, "dust": 0.2, "dust_col": Color(0.42, 0.36, 0.30)}
+	var what := ["", "", "", "board", "", "", ""]
 	var a := []
 	var spots := []
 	var tries := 0
@@ -239,21 +240,21 @@ func _them() -> void:
 		tries += 1
 		var z := EDGE - TREAD * 4.2 - pow(rng.randf(), 1.2) * 7.5
 		var x := rng.randf_range(-7.4, 7.4)
-		if spots.any(func(p): return (p as Vector2).distance_to(Vector2(x, z)) < 0.6) or absf(x) < 1.0 and z > EDGE - TREAD * 6.0:
+		if spots.any(func(p): return (p as Vector2).distance_to(Vector2(x, z)) < 0.64) or absf(x) < 1.0 and z > EDGE - TREAD * 6.0:
 			continue
 		spots.append(Vector2(x, z))
-		a.append([Vector3(x, _floor(Vector2(x, z)), z), rng.randf_range(-22.0, 22.0), [0, 3, 3, 3, 0, 4, 1, 3][rng.randi() % 8], rng.randf_range(0.1, 0.6), 0.0])
-	crowd(a, near, 14)
+		a.append([Vector3(x, _floor(Vector2(x, z)), z), rng.randf_range(-22.0, 22.0), what[rng.randi() % what.size()], rng.randf_range(0.1, 0.6)])
+	crowd(a, kinds, paint)
 	var b := []
 	for i in 330:
 		var z := EDGE - TREAD * STEPS - 3.0 - pow(rng.randf(), 0.85) * 34.0
 		var x := rng.randf_range(-1.0, 1.0) * (10.0 + absf(z) * 0.42)
-		b.append([Vector3(x, LOW, z), rng.randf_range(-24.0, 24.0), [0, 3, 3, 3, 0, 4, 1, 3, 3][rng.randi() % 9], rng.randf_range(0.0, 0.7), 0.0])
-	crowd(b, far, 8)
+		b.append([Vector3(x, LOW, z), rng.randf_range(-24.0, 24.0), what[rng.randi() % what.size()], rng.randf_range(0.0, 0.7)])
+	crowd(b, kinds.slice(0, 8), paint, 0.12)
 	# three with minds of their own, in front
-	someone("shouts", Vector3(-0.42, _floor(Vector2(0, -3.7)), -3.7), 6.0, 3.0, Color("5a3820"), 1.02, Color("ffc890"), 0.7).temper = 0.6
-	someone("hood", Vector3(1.5, _floor(Vector2(0, -3.9)), -3.9), -14.0, 0.0, Color("3c4a58"), 1.0, Color("ffc890"), 0.7, true)
-	someone("thrower", Vector3(2.6, _floor(Vector2(0, -7.2)), -7.2), -20.0, 0.0, Color("2f2b2c"), 1.04, Color("ffc890"), 0.7, true)
+	someone("shouts", Vector3(-0.42, _floor(Vector2(0, -3.7)), -3.7), 6.0, "worker3", 1, 0.25)
+	someone("hood", Vector3(1.5, _floor(Vector2(0, -3.9)), -3.9), -14.0, "hooded", 1, 0.25)
+	someone("thrower", Vector3(2.6, _floor(Vector2(0, -7.2)), -7.2), -20.0, "youth", 0, 0.25)
 	# their fires, and the smoke that goes with them
 	for e in [[-6.5, -17.0, 1.7], [7.5, -21.0, 1.9], [1.5, -33.0, 2.4], [-17.0, -29.0, 2.2]]:
 		var at := Vector3(e[0], LOW, e[1])
@@ -446,8 +447,6 @@ func cue(what: String, args := []) -> bool:
 			_to = Vector3(-0.32, 1.92, -0.52)
 			_bottle.visible = true
 			_trail.emitting = true
-			if men.has("thrower"):
-				(men["thrower"] as Folk).temper = 1.0
 		"cover":
 			_want_cover = 1.0
 		"lower":

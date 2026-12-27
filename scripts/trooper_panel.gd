@@ -252,6 +252,7 @@ func _swap_model(blip := true) -> void:
 		_rig.queue_free()
 	_rig = TrooperRig.create(1.8, Color.WHITE, _code(), true)
 	_rig.anim_set = "loco"   # rifle at ease from Casper's pack (v0.34)
+	_rig.on_show = true
 	_rig.rotation.y = _spin
 	_view.add_child(_rig)
 	if blip:
@@ -272,7 +273,7 @@ func _fill_calls() -> void:
 	var parts := Bodygroups.parts_for(_t, kit)
 	if not Bodygroups.helmet_locked(_t):
 		_calls.add_child(_call("helmet", "Helmet", "helmet", [[true, "On"], [false, "Off"]], "head"))
-	if parts.has("shoulder"):
+	if parts.has("shoulder") and GearShop.rank_for(_t, "shoulder") == "":
 		_calls.add_child(_call("shield", "Pauldron", "shoulder", _values(parts.shoulder), "shoulder"))
 	if parts.has("back"):
 		_calls.add_child(_call("crate", "Backpack", "back", _values(_backs(parts.back)), "back"))
@@ -689,7 +690,7 @@ func _fill_kit() -> void:
 	if parts.has("range"):
 		rows.append(["Rangefinder", "range", [["none", "None"], ["up", "Up"], ["down", "Down"]]])
 	for key in ["shoulder", "back"]:
-		if parts.has(key):
+		if parts.has(key) and GearShop.rank_for(t, key) == "":
 			rows.append(["Pauldron" if key == "shoulder" else "Backpack", key, _values(_backs(parts[key]) if key == "back" else parts[key])])
 	if _guns().size() > 1:
 		rows.append(["Blaster", "gun", _guns()])
@@ -704,13 +705,16 @@ func _fill_kit() -> void:
 	if not shut.is_empty():
 		_lock_note("Research: %s" % ", ".join(shut.map(func(g): return String(Guns.SHORT[g]))))
 	var toggles := []
+	var later := ["shoulder"].filter(func(key): return parts.has(key) and GearShop.rank_for(t, key) != "")
 	for key in ["kama", "visor", "comms", "comms2", "pads", "plate", "antenna", "holster", "straps", "cross", "clip", "gear", "chest", "kilt", "pouch", "poncho"]:
 		if parts.has(key):
-			toggles.append(key)
+			(toggles if GearShop.rank_for(t, key) == "" else later).append(key)
 	if not toggles.is_empty():
 		var flow := _flow("Gear")
 		for key in toggles:
 			flow.add_child(_part(String(Bodygroups.LABELS[key]), key, true, bool(cur[key]), not bool(cur[key])))
+	if not later.is_empty():
+		_lock_note("%s. Rank: %s" % [", ".join(later.map(func(key): return String(Bodygroups.LABELS[key]))), String(Ranks.info(GearShop.rank_for(t, later[0])).n)])
 	# Haircut and facial hair (helmet off to see them). The ARC kit only has
 	# the regulation cut and no facial hair.
 	if not locked:

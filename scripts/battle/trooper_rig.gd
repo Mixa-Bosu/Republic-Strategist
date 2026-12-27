@@ -104,6 +104,12 @@ const HANG := Vector3(0.05, -0.9, 0.35)
 
 var state := IDLE
 var anim_set := ""            ## "" = posed in code; "hub" or "loco" = Casper's animations
+## Only being looked at (the lockers, the class page). The rifle pack stands him
+## side on, and an ARC with a pistol in each fist has his chest square to you:
+## his body hung off his hips like somebody else's (Casper, Dec 25). There he
+## stands on both legs instead.
+var on_show := false
+const SHOWS := {"twin": "gest/idle_neutral"}
 var anim := ""                ## hub: the clip to loop
 var anim_cycle: Array = []    ## hub: [[clip, min secs, max secs], ...] played in turn, crossfaded
 var talk_turn := 0.0          ## hub: degrees he swivels round while a "...talking" clip plays
@@ -809,6 +815,8 @@ func _drop_guns() -> void:
 ## What a battle clone plays for his state (v0.53: limping when badly hurt,
 ## the pistol pack for an officer).
 func _loco_clip() -> String:
+	if on_show and state == IDLE and SHOWS.has(gun) and _player.has_animation(SHOWS[gun]):
+		return SHOWS[gun]
 	if sidearm and PISTOL_FOR.has(state):
 		return PISTOL_FOR[state]
 	if hurt and HURT_FOR.has(state):

@@ -142,7 +142,7 @@ const ORDER := ["pilot", "medic", "sniper", "recon", "signaller", "ordnance", "a
 ## Which class opens a kit and a paint, whatever the regiment. A kit that
 ## isn't here is open to everyone (the trooper's).
 const KIT_CLASS := {"arc": ["arc"], "arf": ["arf", "recon"], "barc": ["barc"], "pilot": ["pilot"], "engineer": ["ordnance"],
-	"heavy": ["riot", "heavy"], "specops": ["commando"], "para": ["commando"]}
+	"heavy": ["riot", "heavy"], "specops": ["commando"], "para": ["commando"], "commando": ["commando"]}
 const PAINT_CLASS := {"medic": "medic", "arc": "arc", "arcoff": "arc"}
 
 
@@ -246,7 +246,7 @@ static func paint_ok(marks: String, t: Dictionary) -> bool:
 ## What opens with a book: the armour's (or paint's) name. All of it is the
 ## 77th's at first.
 const ARMOUR_WORDS := {"medic": "medic paint", "mp": "Military Police paint", "arc": "ARC", "recon": "ARF", "arf": "ARF and BARC", "pilot": "pilot",
-	"ordnance": "engineer", "riot": "heavy", "heavy": "heavy", "commando": "spec ops and paratrooper"}
+	"ordnance": "engineer", "riot": "heavy", "heavy": "heavy", "commando": "commando, spec ops and paratrooper"}
 
 
 ## The same for the messages: "ARC (77th Expeditionary Fleet)" ("" = none).

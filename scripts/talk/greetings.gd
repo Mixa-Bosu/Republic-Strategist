@@ -130,6 +130,8 @@ const HELLO := {
 			"starrs|It's 573W on the plate, sir. Read it like letters. S, T, E, W. Best thing about him.",
 			"The Corporal is one of my regulars.",
 			"starrs|I'm one of your VICTIMS, clanker."],
+		"with": "starrs", "alone": 3,
+		"runs": ["!run starrs", "*Somebody is coming, fast.", "starrs|Sir! Don't eat it! Nobody's warned you yet."],
 		"reply": "\"...Carry on, Stew.\""},
 }
 
@@ -166,6 +168,8 @@ const POD_HELLO := {
 			"dumpling|I've had it four times today. It's never the same twice.",
 			"It is always the same, Private.",
 			"dumpling|...Is it?"],
+		"with": "dumpling", "alone": 3,
+		"runs": ["!run dumpling", "*Boots, coming this way at a run. Heavy ones.", "dumpling|Didn't know the food was ready! Should've said something, sir!"],
 		"reply": "\"...Carry on, Stew.\""},
 }
 
@@ -179,15 +183,31 @@ static func _pod_hello(id: String) -> bool:
 	return POD_HELLO.has(id) and (Pods.missing("starrs") if id == "stew" else Pods.used())
 
 
+## Who has a part in his hello, "" if it's his alone. ("alone": how many of its
+## lines are his own when that one isn't about. "runs": what comes before the
+## rest when he wasn't there and comes running: Casper, Dec 25, on Dumpling in
+## the cook's hello, "make him run over or something".)
+static func with(id: String) -> String:
+	return String(_hello(id).get("with", ""))
+
+
+static func _hello(id: String) -> Dictionary:
+	return REACTOR_HELLO if id == "plasma" and Cast.posted.has(id) else (POD_HELLO[id] if _pod_hello(id) else HELLO[id])
+
+
 ## His hello: the first time, or the second for one who held his name back.
-static func talk(id: String) -> Dictionary:
-	var e: Dictionary = REACTOR_HELLO if id == "plasma" and Cast.posted.has(id) else (POD_HELLO[id] if _pod_hello(id) else HELLO[id])
+## joins: how whoever has a part in it is there, "here", "runs" or "" (not).
+static func talk(id: String, joins := "here") -> Dictionary:
+	var e := _hello(id)
 	if e == REACTOR_HELLO:
 		Game.flags["plasma_reactor"] = true
 	var again: bool = e.has("held") and Game.met.has("~" + id)
 	var say: Array = (e.held if again else e.say).duplicate()
-	if id == "stew" and _pod_hello(id) and Cast.gone("dumpling"):
-		say = say.slice(0, 3)      # (the rest is the two of them)
+	if e.has("with"):
+		if joins == "" or Cast.gone(String(e.with)):
+			say = say.slice(0, int(e.alone))      # (the rest is the two of them)
+		elif joins == "runs":
+			say = say.slice(0, int(e.alone)) + (e.runs as Array) + say.slice(int(e.alone))
 	# (Nobody joins in who has fallen.)
 	say = say.filter(func(l): return not String(l).contains("|") or not Cast.gone(String(l).get_slice("|", 0)))
 	var reply: String = e.get("held_reply", e.reply) if again else e.reply

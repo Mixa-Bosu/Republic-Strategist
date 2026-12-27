@@ -362,7 +362,7 @@ const LINES := {
 	},
 	"deuce": {
 		"any": ["That's one. I only count in twos.", "Snake eyes.", "Nothing on me but zeros.", "Double or nothing?", "Second to none."],
-		"droid": ["Zero Company, one. Tinnies, zero."],
+		"droid": ["The 100th, one. Tinnies, zero."],
 	},
 	"ante": {
 		"any": ["He's out of the game.", "Stakes just went up.", "Cost him everything, that.", "I'm in. He's out.", "Pay up."],

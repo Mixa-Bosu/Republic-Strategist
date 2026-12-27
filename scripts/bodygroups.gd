@@ -21,6 +21,10 @@ const KITS := {
 	"para": {"label": "Paratrooper", "file": "clone_unassigned_para"},
 	"pilot": {"label": "Pilot", "file": "clone_unassigned_pilot"},
 	"specops": {"label": "Spec Ops", "file": "clone_unassigned_specops"},
+	# A Republic commando's own armour (Casper's model of Dec 19), unpainted:
+	# another suit altogether, so no regiment has a version of it and nothing
+	# off the clones' armour goes on it but the backpack it came with.
+	"commando": {"label": "Commando", "file": "commando_unassigned"},
 	# The 77th Expeditionary Fleet (our own paint, Dec 19-20): the story cast's
 	# regiment since Casper's recast (Dec 20). No models of its own: the
 	# unassigned files in the 77th's textures ("77_" names); the other classes
@@ -83,7 +87,7 @@ const KITS := {
 
 ## The kit each class wears unless the player picks another (Casper can change these).
 const CLASS_KIT := {
-	"arc": "arc", "arf": "arf", "barc": "barc", "pilot": "pilot", "commando": "specops",
+	"arc": "arc", "arf": "arf", "barc": "barc", "pilot": "pilot", "commando": "commando",
 	"ordnance": "engineer",
 	# (Classes.look: men from before riot control and recon went into others)
 	"heavy": "heavy", "riot": "heavy", "recon": "arf",   # Casper: recon wears the ARF
@@ -157,6 +161,7 @@ const KIT_PARTS := {
 	"pilot": {"back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1,
 		"antenna": 1, "holster": 1, "straps": 1, "cross": 1, "clip": 1, "gear": 1},
 	"specops": {"binos": 1, "back": ["none", "pack"], "straps": 1, "cross": 1},
+	"commando": {"back": ["none", "pack"]},
 }
 
 ## Armoury labels for the parts.
@@ -242,13 +247,14 @@ const FACE := [
 
 ## Kit helmets: any of these meshes is "the helmet".
 const HELMETS := ["helmet", "arfhelmet", "barc_helmet", "bacara_helmet", "helmet_engineer", "helmet_para",
-	"pilot_helmet", "helmet_spec"]
+	"pilot_helmet", "helmet_spec", "rc_unmarked_body2_model0"]
 ## Mesh -> [key, value that shows it]. Meshes marked "*" also need the helmet on.
 const MESHES := {
 	"helmet_binos_down": ["binos", "down", "*"], "helmet_binos_up": ["binos", "up", "*"],
 	"helmet_comms": ["comms", true, "*"], "helmet_pads": ["pads", true, "*"], "helmet_sunvisor": ["visor", true, "*"],
 	"rangefinder": ["range", "up", "*"], "rangefinder_down": ["range", "down", "*"],
 	"backpack": ["back", "pack"], "jetpack": ["back", "jet"], "cody_jetpack": ["back", "cody"], "arc_backpack": ["back", "arc"],
+	"rc_unmarked_body1_model0": ["back", "pack"],
 	"pauldron": ["shoulder", "pauldron"], "arc_pauldron": ["shoulder", "arc"],
 	"kama": ["kama", true], "clone_kama_gear": ["kama", true],
 	"commander_rankplate": ["plate", true], "arm_antenna_right": ["antenna", true],
@@ -356,7 +362,7 @@ static func auto_kit(t: Dictionary) -> String:
 		return String(Cast.info(String(t.cast)).get("kit", "77_trooper"))
 	var reg := regiment_of(t)
 	var base: String = CLASS_KIT.get(Classes.look(t), "trooper")
-	if not REGS.has(reg):
+	if not REGS.has(reg) or base == "commando":
 		return base
 	var id := "%s_%s" % [reg, base]
 	if not kits().has(id) and REGS[reg].has("only"):
@@ -414,6 +420,8 @@ static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 		return _open_paints(OUR_PAINTS[reg_of(kit)], t)
 	if kits().get(kit, {}).has("like") and String(picked(t).get("marks", "none")) != "none":
 		return [[String(picked(t).marks), "His own"]]      # (painted man by man)
+	if kit == "commando":
+		return [MARKS[0]]                                  # (no sheets in the rank colours)
 	return MARKS
 
 
@@ -572,7 +580,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 			b.marks = "medic" if Classes.of(t) == "medic" else "none"
 		b.back = "radio" if "radio" in parts(kit).back else b.back
 	else:
-		b.marks = marks_for(String(t.get("rank", "private")))
+		b.marks = "none" if kit == "commando" else marks_for(String(t.get("rank", "private")))
 	var our: Dictionary = REGS.get(reg_of(kit), {})
 	if our.get("bare", false) and Classes.of(t) != "medic":
 		b.back = "pack" if our.get("pack", false) and base_kit(kit) in ["trooper", "engineer"] else "none"
@@ -851,7 +859,12 @@ const FITS := {"bandolier": {"p": "bandolier_pauldron.scn", "c": "bandolier_cros
 ## the ones in his armour's file, pistols and all.
 const HOLSTERS := "res://assets/models/holsters_dc17.scn"
 
+## A commando's file has one haircut and no beards: his own comes off here.
+const HAIR_FROM := "res://assets/models/clone_unassigned_specops.fbx"
+
 static func add_parts(model: Node, b: Dictionary) -> void:
+	if b.get("armour", "") == "commando":
+		_add(model, HAIR_FROM, [b.hair, b.face])
 	if b.get("holster", false) and Guns.LIST.get(b.get("gun", ""), {}).get("small", false):
 		_add(model, HOLSTERS)
 	for mesh in ADD_ONS:
@@ -884,15 +897,19 @@ static func open_holsters(model: Node, b: Dictionary) -> void:
 			it.visible = false
 
 
-static func _add(model: Node, path: String) -> Array:
+## only: just the meshes of these names, of a file that has more.
+static func _add(model: Node, path: String, only := []) -> Array:
 	var found := model.find_children("*", "Skeleton3D", true, false)
 	if found.is_empty() or not ResourceLoader.exists(path):
 		return []
 	var part: Node = (load(path) as PackedScene).instantiate()
 	var meshes: Array = [part] if part is MeshInstance3D else part.get_children()
+	if not only.is_empty():
+		meshes = part.find_children("*", "MeshInstance3D", true, false).filter(func(m): return String(m.name).to_lower().trim_suffix("_smd") in only \
+			and model.find_child(String(m.name), true, false) == null)
 	for mi: MeshInstance3D in meshes:
 		if mi != part:
-			part.remove_child(mi)
+			mi.get_parent().remove_child(mi)
 			mi.owner = null
 		found[0].add_child(mi)
 		mi.skeleton = NodePath("..")

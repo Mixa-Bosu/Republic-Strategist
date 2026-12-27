@@ -10,6 +10,7 @@ signal closed
 signal book_taken(id: String)   # one of the crew gave you his handbook (Handbooks)
 signal office_requested   # Chime: "Let's see the holonet office."
 signal channels_requested # Chime: "Get me one of the regiments."
+signal ship_requested(id: int)              # Hunker: "Show me."
 signal tremor                              ## the ship shudders ("!tremor" in a talk)
 signal line_said(who: String, text: String)   # v0.53: the clone in the hub talks with his hands
 
@@ -18,6 +19,7 @@ const PIC := 192            # the portrait, in and out of its frame
 const TWO_COLUMNS := 5      # this many short answers stand in two columns
 
 var where_is := Callable()    # the room somebody is in: where_is.call(id) -> String
+var call_over := Callable()   # he comes to join in, at a run: call_over.call(id, only_ask) -> bool, false if he can't
 var _id := ""
 var _talk := {}              # the conversation being played ({id, nodes})
 var _node := ""
@@ -138,7 +140,7 @@ func open(char_id: String, where := "") -> void:
 	_speaking = ""
 	# A story talk comes first; he tells you who he is as he starts it
 	# (v0.53: otherwise your first talk with anyone is his hello).
-	var story_due := Prologue.urgent(char_id) or Pods.urgent(char_id) or ChipStory.urgent(char_id) or SideStories.urgent(char_id) or Kamino.urgent(char_id)
+	var story_due := Prologue.urgent(char_id) or Pods.urgent(char_id) or ChipStory.urgent(char_id) or SideStories.urgent(char_id) or Kamino.urgent(char_id) or ShipLesson.urgent(char_id)
 	if story_due and not Cast.known(char_id):
 		Cast.meet([char_id])
 	_set_speaker(char_id)
@@ -147,7 +149,7 @@ func open(char_id: String, where := "") -> void:
 		return
 	var idle := false   # an ordinary talk: room to ask him about his handbook
 	if Greetings.pending(char_id) and not story_due:
-		_talk = Handbooks.weave(Greetings.talk(char_id), char_id)    # your first word with him (v0.53)
+		_talk = Handbooks.weave(Greetings.talk(char_id, _joins(Greetings.with(char_id))), char_id)    # your first word with him (v0.53)
 	elif Prologue.urgent(char_id):
 		_talk = Prologue.talk(char_id)     # the first mission on Anaxes
 	elif Pods.urgent(char_id):
@@ -158,6 +160,8 @@ func open(char_id: String, where := "") -> void:
 		_talk = SideStories.talk(char_id)  # Soi's 496th (v0.52)
 	elif Kamino.urgent(char_id):
 		_talk = Kamino.talk(char_id)       # Chime's long-range array
+	elif ShipLesson.urgent(char_id):
+		_talk = ShipLesson.talk(char_id)   # Hunker shows you a ship's own screen
 	elif Envoy.urgent(char_id):
 		_talk = Envoy.talk(char_id)        # the council after a lost Venator, Chime's brief
 	elif Game.cast_wounded(char_id):
@@ -278,6 +282,7 @@ func _work_talk(where: String) -> Dictionary:
 	var opts := []
 	for i in asks.size():
 		opts.append([asks[i][0], "w%d" % i, 0])
+	opts.append_array(ShipLesson.ask(_id))
 	opts.append(["\"Carry on.\"", "", 0])
 	var nodes := {"start": {"say": [lines[randi() % lines.size()]], "opts": opts}}
 	for i in asks.size():
@@ -312,6 +317,7 @@ func _small_talk() -> Dictionary:
 		opts.push_front(["\"Let's see the holonet office.\"", "!office>", 0])
 		if Contacts.any_open():
 			opts.insert(1, ["\"Get me one of the regiments.\"", "!channels>", 0])
+	opts.append_array(ShipLesson.ask(_id))
 	opts.append(["\"That's all.\"", "", 0])
 	var pick: Variant = chat[randi() % chat.size()]
 	var said: Array = pick if pick is Array else [pick]   # one line, or an exchange
@@ -345,6 +351,14 @@ func _near_only(q: Array) -> Array:
 	var out := q.duplicate()
 	out[1] = q[1].filter(func(l): return _all_there([l]))
 	return out
+
+
+## Somebody else has a part in this talk: is he "here", or on his way ("runs"),
+## or out of it ("")?
+func _joins(who: String) -> String:
+	if who == "" or not where_is.is_valid() or String(where_is.call(who)) == String(where_is.call(_id)):
+		return "here"
+	return "runs" if call_over.is_valid() and call_over.call(who, true) else ""
 
 
 ## Is everyone who speaks in these lines near enough to say them? (Starrs used
@@ -422,9 +436,13 @@ func _show_line() -> void:
 	var line: String = _lines[_line_i] if _line_i < _lines.size() else ""
 	# "!met chime vale": from here on you know their names (v0.53).
 	# "!tremor": the ship shudders as the next line comes.
-	while (line.begins_with("!met ") or line == "!tremor") and _line_i < _lines.size() - 1:
+	# "!run dumpling": he sets off, to join in (Greetings "runs").
+	while (line.begins_with("!met ") or line.begins_with("!run ") or line == "!tremor") and _line_i < _lines.size() - 1:
 		if line == "!tremor":
 			tremor.emit()
+		elif line.begins_with("!run "):
+			if call_over.is_valid():
+				call_over.call(line.substr(5), false)
 		else:
 			Cast.meet(Array(line.substr(5).split(" ", false)))
 			_speaking = ""
@@ -550,6 +568,15 @@ func _choose(i: int) -> void:
 			var said := Kamino.act(what)
 			if next == "result" and said != "":
 				_talk.nodes["result"] = {"say": [said], "opts": [["\"Good work.\"", "", 0]]}
+		elif what == "ship_show":
+			ShipLesson.act(what)
+			_go(next)
+			var a := ShipLesson.ship()
+			if not a.is_empty():
+				ship_requested.emit(int(a.id))
+			return
+		elif what.begins_with("ship_"):
+			ShipLesson.act(what)
 		elif what == "channels":
 			_go(next)
 			channels_requested.emit()

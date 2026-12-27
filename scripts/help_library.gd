@@ -120,7 +120,7 @@ const TOPICS := [
 	["Clones from Kamino", "Array, orders, pickup", [
 		"[b]Long-range array[/b]\nStart: Pte. Vale's duty roster, after the defence of Anaxes\nCost: 150 credits, 30 supplies (short of it: salvage pays the rest)\nTime: 2 hours",
 		"[b]First 2 clones[/b]\nCost: none\nPick up: any ship, Kamino",
-		"[b]Orders[/b]\nWhere: Chime's holonet office > Kamino\nPrice: 15 supplies per clone\nOrder size: up to 6\nTime: 1 hour\nClass: infantry. Training: lockers\nRank: private, unassigned (see Ranks and leaders)\nArmour: plain while unassigned",
+		"[b]Orders[/b]\nWhere: Chime's holonet office > Kamino\nPrice: 15 supplies per clone\nLimit: 6 clones in 3 turns\nTime: 1 hour\nClass: infantry. Training: lockers\nRank: private, unassigned (see Ranks and leaders)\nArmour: plain while unassigned",
 		"[b]Pickup[/b]\nSend any ship to Kamino\nLimit: free berths",
 		"[b]Next chapter needs[/b]\nClones from Kamino: 2\nPilots: 1. Handbook: ask Sgt. Hunker about flying\nTraining: lockers (see Classes and handbooks)",
 	]],
@@ -128,7 +128,7 @@ const TOPICS := [
 		"[b]Armour unlocked[/b]\nStart: plain, 77th Expeditionary Fleet\n4 regiments with a channel: relations Trusted (see Regiment channels)\n100th Clone Company: win their mission (see Side stories)\nClass armour: comes with the class\nUnassigned privates: plain only",
 		"[b]Kits[/b]\nBy class: ARC, ARF, BARC, Pilot, Engineer, Heavy, Spec Ops, Trooper\nParatrooper: comes with Commando, picked by hand",
 		"[b]Rank colours (plain armour)[/b]\n[color=#43b05c]Green[/color]: sergeant\n[color=#3d82dc]Blue[/color]: lieutenant\n[color=#d64545]Red[/color]: captain, major\n[color=#e9b824]Yellow[/color]: commander",
-		"[b]Attachments[/b]\nVisor, antenna, pauldron, backpack...: 10 to 60 credits\nBought per trooper, once. On and off: free\nPromotion, new class, other armour: no parts included\nNew men: keep what they arrive in\nKilled: his attachments are lost\nComms: only with the sun visor\nAmmo pouch: only with the pauldron\nTracker campaign: free",
+		"[b]Attachments[/b]\nVisor, antenna, pauldron, backpack...: 10 to 60 credits\nBought per trooper, once. On and off: free\nPauldron, ammo pouch: sergeant and up\nPromotion, new class, other armour: no parts included\nNew men: keep what they arrive in\nKilled: his attachments are lost\nComms: only with the sun visor\nAmmo pouch: only with the pauldron\nTracker campaign: free",
 		"[b]Class and rank kit[/b]\nButton on the Kit tab: tries on the usual parts\nSergeant and up: pauldron\nPlain armour: holsters from warrant officer, kama from captain, sun visor with comms from major\nBuy all of it, or take it off and pick",
 		"[b]Change a clone[/b]\nLockers: pick a clone, click a part\nKit tab: all other parts\nPart with a price: he tries it on, then Buy or Take off\nStory clones: always 77th Expeditionary Fleet",
 		"[b]Change a company[/b]\nRegiment button in the list\nAuto: from the tracker unit name, else plain",

@@ -75,6 +75,7 @@ var _paper: PanelContainer
 var _page: VBoxContainer
 var _page_scroll: ScrollContainer
 var _thumbs: ShipThumbs
+var _lesson: ShipLesson       # Sgt. Hunker talks you through it, once
 
 
 func _ready() -> void:
@@ -172,6 +173,11 @@ func _ready() -> void:
 	_paper.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_paper.hide()
 	add_child(_paper)
+
+	# Sgt. Hunker, the first time (ShipLesson).
+	_lesson = ShipLesson.new()
+	add_child(_lesson)
+	research_requested.connect(func(_p): _lesson.went_to_vale())
 
 	Sfx.wire_buttons(self)
 	Game.changed.connect(func():
@@ -349,6 +355,7 @@ func _process(delta: float) -> void:
 		if _pulse[k] <= 0.0:
 			_pulse.erase(k)
 	_lines.queue_redraw()
+	_lesson.step(delta, self)
 	_tick += delta
 	if _tick >= 1.0:
 		_tick = 0.0
@@ -903,6 +910,7 @@ func _offer_button(a: Dictionary, fam: String, o: Dictionary, on: bool) -> Butto
 				b.icon = UITheme.line_tex("flask")
 				b.tooltip_text = "%s. Research: %s left" % [gives, GS.duration_text(Game.lab.research_left())]
 			b.pressed.connect(func(): research_requested.emit(pid))
+			b.set_meta("lock", fam)
 			_slim(b, false)
 			return b
 		_:

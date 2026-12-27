@@ -999,6 +999,10 @@ func _kamino_page() -> void:
 		return
 	var od := _section(col, "Order clones", "Price per clone in supplies. Class: infantry. Time: 1 hour.")
 	od.add_child(UITheme.label("Price: %d supplies per clone. Time: %s. Class: infantry." % [Kamino.price(), GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
+	var left := Kamino.orders_left()
+	od.add_child(UITheme.label("Orders left: %d/%d. Limit: %d clones in %d turns.%s" % [left, Kamino.MAX_ORDER, Kamino.MAX_ORDER, Kamino.ORDER_TURNS,
+		" More in: %s." % ("1 turn" if Kamino.orders_back_in() == 1 else "%d turns" % Kamino.orders_back_in()) if left < Kamino.MAX_ORDER else ""],
+		14, UITheme.GOLD if left < Kamino.MAX_ORDER else UITheme.TEXT, true))
 	od.add_child(UITheme.label("Rank: private, unassigned. Name: none, a number. Armour: plain.", 14, UITheme.TEXT, true))
 	od.add_child(UITheme.label("After %d battles (%d if he gets no kills in one): private, %s. Unlocks: a name, armour, paint." % [RankRules.BATTLES, RankRules.BATTLES_QUIET, Regiments.title(Regiments.HOME)], 14, UITheme.TEXT, true))
 	od.add_child(UITheme.label("Training: lockers, Classes" if Training.any_open() else "Training: no classes unlocked. Handbooks: ask the crew.", 14, UITheme.MUTED, true))
