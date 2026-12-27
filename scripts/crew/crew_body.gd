@@ -39,6 +39,11 @@ const NOD := [0.75, 0.16]     # a nod: seconds, and radians his head dips
 const LETS_GO := 10.0         # how quickly a boot that's up is back where his clip has it (a spring's pull)
 const HIPS := 18.0            # the same for his hips, to where his legs need them
 const KNEE := 0.2              # radians his knee may bend off its hinge before his whole leg turns with it
+const PICKS_UP := 0.05        # metres a boot is picked up for the first step of a walk
+const LANDS := 0.06           # metres off the deck a boot may be to be stood on at once as he stops
+const HEEL := 0.06            # metres from his ankle back to his heel, and on to his toes
+const TOES := 0.17
+const BALL := 0.11
 const NECK := [0.8, 0.25]     # radians his face turns off his chest freely, and how much further it gives after that
 const LOOKS := 7.0            # how quickly he looks round at something (a spring's pull: about half a second)
 const KEEPS := Vector3(0.92, 0.5, 0.7)   # how much of the looking about in his clip (to a side, down, tipped) he leaves out while he talks to somebody
@@ -49,7 +54,9 @@ const STOOD := 0.62           # how much his hips keep over his boots when he on
 
 var rig: TrooperRig
 var walking := false          # his clip takes the steps
-var in_step := true           # and it's one of tools/bake_walks.gd's: his left heel lands at 0
+var in_step := true           # and it's one whose steps we know: his left heel lands at `lands`
+var lands := 0.0              # (0 in tools/bake_walks.gd's walks)
+var runs_on: Array = []       # running: when in his clip (0 to 1) his left boot lands and leaves the deck, and his right
 var stride := 1.0             # of his clip's own
 var still := false            # no steps now (his weight's on a seat)
 var gaze := Vector3.INF       # what he looks at (world)
@@ -62,6 +69,7 @@ var afloor := false           # he's down on the deck, or jumping: his boots go 
 var lying: CrewRest           # he's in bed: that has the last word on him
 var over := 0.0               # metres high he lifts his boots: over a bench
 var loose := false            # his arms hang free, to swing as he turns
+var floor_at := Callable()    # how high the floor is at an (x, z), where it isn't level: a ramp, a step
 var after := Callable()       # what has his hands once he's posed: after.call(delta)
 var head := Transform3D.IDENTITY   # from his model at rest to where his head is now (world)
 var back := Transform3D.IDENTITY   # and his chest, with what's on his back
@@ -132,6 +140,18 @@ class Foot:
 	var wide := 1.0               # how far apart he lands them
 	var at := Vector3.ZERO        # where his ankle came out (world)
 	var was := Vector3.ZERO       # and where the clip had it a frame ago
+	var stops := false            # it's the one he had in the air as he stopped
+	var goes := Vector3.ZERO      # how fast his clip moves it over the deck
+	var low := 0.0                # how far off the deck his clip has it
+	var down := false             # it's on the deck, whether he stands on it yet or not
+	var stands := Vector3.ZERO    # where his ankle was when it came down
+	var spot := Vector3.ZERO      # where he sets that one down
+	var deck := 0.0               # how high the floor is under this one
+	var under_him := 0.0          # and under the man
+	var slope := 0.0              # and how much that has its toes up (radians)
+	var stood := true             # it was on the deck as he set off, and has yet to come down again
+	var up_at := -1.0             # how far through his walk it left it then
+	var up := 0.0                 # metres it's held higher for that
 
 
 static func on_rig(r: TrooperRig, old: CrewBody = null) -> CrewBody:
@@ -529,7 +549,6 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	var w := sk.global_transform
 	var world := w.basis.get_rotation_quaternion()
 	var deck := me.origin.y
-	var busy := (_feet[0] as Foot).step >= 0.0 or (_feet[1] as Foot).step >= 0.0
 	var dt := minf(delta, 0.05)
 	_long_v += (((stride if walking else 1.0) - _long) * 100.0 - _long_v * 20.0) * dt
 	_long += _long_v * dt
@@ -549,11 +568,41 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		var low := minf(minf(under[0].y, under[1].y), under[2].y) - deck
 		var yaw := _yaw(foot.basis * Basis(_rest_yaw(sk, f)))
 		var on := (0 if under[0].y < under[1].y - 0.012 else 1) if low < DOWN else -1
+		var clear := 0.0
+		if not walking:
+			f.stood = true
+			f.up_at = -1.0
 		if walking and in_step:
-			var u := fposmod(rig.clip_phase() - (0.0 if f.side > 0.0 else 0.5), 1.0)
+			var u := fposmod(rig.clip_phase() - lands - (0.0 if f.side > 0.0 else 0.5), 1.0)
 			on = -1 if u < 0.04 or u > 0.55 else (0 if u < 0.1 else 1)
+			if f.stood and on < 0 and f.step < 0.0:
+				# (from standing his first steps are short, and his clip's boot
+				# would hardly leave the deck: he picks it up)
+				u += 1.0 if u < 0.04 else 0.0
+				if f.up_at < 0.0:
+					f.up_at = minf(u, 0.9)
+				clear = PICKS_UP * up_and_down(pow(clampf((u - f.up_at) / (1.04 - f.up_at), 0.0, 1.0), 0.45))
+				clear *= 1.0 - smoothstep(0.0, clear * 1.5 + 0.001, low)
+			elif f.up_at >= 0.0 and on >= 0:
+				f.stood = false
+				f.up_at = -1.0
+		elif walking and runs_on.size() == 4:
+			var i := 0 if f.side > 0.0 else 2
+			var u := fposmod(rig.clip_phase() - float(runs_on[i]), 1.0)
+			var leaves := fposmod(float(runs_on[i + 1]) - float(runs_on[i]), 1.0)
+			on = 1 if u < leaves and low < 0.07 else -1
+			# (it comes down once the last of its swing is over, and goes as
+			# soon as his clip takes it on: held longer it jerks at his hip)
+			var fast := _flat(at - f.was).dot(_flat(_vel).normalized()) / delta
+			if on >= 0 and f.on < 0 and (u > leaves * 0.6 or fast > maxf(0.5, _vel.length() * 0.45)):
+				on = -1
+			elif on >= 0 and f.on >= 0 and (f.off.length() > 0.1 or u > leaves * 0.55 and (f.off.length() > 0.07 or fast > maxf(0.4, _vel.length() * 0.25))):
+				on = -1
 		elif walking and on >= 0 and (at - f.was).length() > maxf(0.5, _vel.length() * 0.45) * delta:
 			on = -1   # (it's low, but it's on its way forward)
+		f.up = lerpf(f.up, clear, 1.0 - exp(-40.0 * delta))
+		f.low = low
+		f.goes = f.goes.lerp((_flat(at - f.was) / maxf(delta, 0.001)).limit_length(3.0), 1.0 - exp(-25.0 * delta))
 		f.was = at
 		if afloor:
 			on = -1
@@ -563,11 +612,16 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			on = -1
 			if f.step >= 1.0:
 				f.step = -1.0
-				busy = false
 				on = 1
+		if on < 0 and low < LANDS and f.step < 0.0 and _walked and not walking and not still and not afloor and f.low <= _other(f).low:
+			# (the lower one of two that are both nearly there: he stands on that one)
+			on = 0 if under[0].y < under[1].y - 0.012 else 1
 		if _walked and not walking and not still and not afloor and f.on < 0 and f.step < 0.0:
 			# He stops with this one in the air: on it goes, to where it belongs.
-			_begin_step(f, 0.36, 0.02)
+			# (the further behind him it still is, the higher he brings it up)
+			var behind := maxf(0.0, -me.basis.z.dot(at - me.origin))
+			_begin_step(f, 0.36, 0.035 + 0.15 * minf(behind, 0.3))
+			f.stops = true
 		if f.step >= 0.0 and on >= 0:
 			on = -1
 		var off_was := f.off
@@ -600,11 +654,18 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			f.turn_v -= (f.turn * pull * pull + f.turn_v * 2.0 * pull) * dt
 			f.turn += f.turn_v * dt
 		if on >= 0 or f.step >= 0.0:
-			f.off_v = ((f.off - off_was) / delta).limit_length(1.5)
+			f.off_v = ((f.off - off_was) / delta).limit_length(3.5 if not runs_on.is_empty() else 1.5)
 			f.turn_v = clampf((f.turn - turn_was) / delta, -4.0, 4.0)
+		# (running, a boot is on the deck a frame or two before he stands on it)
+		var down := on >= 0 or f.down and f.step < 0.0 and low < DOWN + 0.01 and not in_step and runs_on.is_empty()
+		if not f.down or not down or _fresh or (at + f.off - f.stands).length() > 0.3:
+			f.stands = at + f.off
+		f.down = down
 		f.on = on
+		_floor_under(f, me, foot.basis * Basis(_rest_yaw(sk, f)), delta)
 		goal.append([at, foot.basis.get_rotation_quaternion(), under])
 	_walked = walking
+	var busy := (_feet[0] as Foot).step >= 0.0 or (_feet[1] as Foot).step >= 0.0
 	if not walking and not still and not busy and not afloor:
 		if _turn.is_empty():
 			_next_step()
@@ -621,6 +682,8 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		var lift := 0.0
 		if f.step >= 0.0:
 			lift = up_and_down(pow(f.step, 0.85)) * f.high
+			if f.stops:
+				lift = smoothstep(0.0, 0.3, f.step) * (1.0 - TrooperRig.ease(f.step, 0.55, 1.0)) * f.high
 			if f.high > 0.3:
 				lift = TrooperRig.ease(f.step, 0.0, 0.34) * (1.0 - TrooperRig.ease(f.step, 0.66, 1.0)) * f.high   # (up, across, and down)
 			# (his weight over the other one)
@@ -630,8 +693,12 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			low = minf(low, p.y)
 		if low < deck:
 			lift += deck - low
-		to.y += lift
+		lift += f.up
+		to.y += lift + f.deck - deck
 		var way := by * (goal[i][1] as Quaternion)
+		if absf(f.slope) > 0.001:
+			var flat := (me.basis.x * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, f.turn)
+			way = Quaternion(flat, -f.slope * (1.0 - smoothstep(0.04, 0.16, low - deck + lift))) * way
 		if f.round and f.step >= 0.0:
 			# Heel up first, down on the heel again or nearly.
 			var tip := 0.42 * up_and_down(f.step / 0.55) - 0.14 * up_and_down((f.step - 0.5) / 0.5)
@@ -700,6 +767,47 @@ func _rest_yaw(sk: Skeleton3D, f: Foot) -> Quaternion:
 	return _rest_way[f.foot]
 
 
+func _other(f: Foot) -> Foot:
+	return _feet[1] if f == _feet[0] else _feet[0]
+
+
+## How high the floor is under a boot, and how it lies: up a ramp the one ahead
+## is higher than he is, with its toes up.
+func _floor_under(f: Foot, me: Transform3D, foot: Basis, delta: float) -> void:
+	var deck := me.origin.y
+	# (high over the deck it needn't mind what's under it)
+	var soon := 1.0 if _fresh else 1.0 - exp(-(28.0 if f.down else lerpf(16.0, 2.0, smoothstep(0.06, 0.25, f.low))) * delta)
+	if not floor_at.is_valid() or afloor or still:
+		f.deck = deck + (0.0 if _fresh else (f.deck - f.under_him) * (1.0 - soon))
+		f.under_him = deck
+		f.slope *= 1.0 - soon
+		return
+	var ahead := _flat(foot.z).normalized().rotated(Vector3.UP, f.turn)
+	var at := f.stands
+	if not f.down and f.step < 0.0:
+		# (where it'll be by the time it has got there)
+		at += f.goes.limit_length(3.0) * 0.06
+	var h := []
+	for far: float in [-HEEL, (TOES - HEEL) * 0.5, TOES, BALL]:
+		var p := at + ahead * far
+		h.append(float(floor_at.call(Vector2(p.x, p.z))))
+	var lie := (float(h[2]) - float(h[0])) / (HEEL + TOES)
+	var y := float(h[0]) + lie * HEEL
+	if absf(float(h[1]) - (float(h[0]) + float(h[2])) * 0.5) > 0.02:
+		# The edge of a step. Up it goes on the ball of his foot, down it's what's
+		# under most of it, and while it's behind him it stays up till it's past.
+		y = maxf(h[1], h[3])
+		if not f.down and _flat(at - me.origin).dot(_flat(me.basis.z)) < 0.1:
+			y = maxf(maxf(h[0], h[1]), h[2])
+		lie = 0.0
+	if absf(y - deck) > 0.5:
+		y = deck
+		lie = 0.0
+	f.deck = lerpf(f.deck, y, soon)
+	f.under_him = deck
+	f.slope = lerpf(f.slope, atan(lie), soon)
+
+
 ## A point under his boot with the boot turned and moved as it is.
 static func _out(f: Foot, ankle: Vector3, p: Vector3) -> Vector3:
 	return ankle + f.off + (p - ankle).rotated(Vector3.UP, f.turn)
@@ -717,7 +825,17 @@ func _take_step(f: Foot, delta: float, me: Transform3D, at: Vector3) -> void:
 		var about := _flat(at - me.origin).rotated(Vector3.UP, f.turn) * (lerpf(1.0, f.wide, e) + 0.09 * sin(PI * e))
 		f.off = _flat(me.origin - at) + about + f.from_off * (1.0 - e) + lead * e
 		return
-	f.off = f.from_off.lerp(lead, e)
+	if f.stops:
+		# His clip still has it on the move when it comes down: he's over the
+		# spot it'll be at by then, and sets it down there.
+		if f.step < 0.7:
+			lead = f.goes * f.takes * (1.0 - f.step) * 0.8
+			f.off = f.from_off.lerp(lead, TrooperRig.ease(f.step, 0.0, 0.7))
+			f.spot = at + f.off
+		else:
+			f.off = _flat(f.spot - at)
+	else:
+		f.off = f.from_off.lerp(lead, e)
 	f.turn = lerpf(f.from_turn, clampf(_spin * 0.2, -0.45, 0.45), e)
 
 
@@ -731,6 +849,7 @@ func _next_of_turn(me: Transform3D, goal: Array) -> void:
 	var here := _yaw(me.basis)
 	f.step = 0.0
 	f.round = true
+	f.stops = false
 	f.takes = maxf(0.24, (float(s[2]) - float(_turn.t)) * float(_turn.secs))
 	f.from_way = here + f.turn
 	f.by = angle_difference(f.from_way, float(s[3]))
@@ -772,6 +891,7 @@ static func _begin_step(f: Foot, takes: float, high: float) -> void:
 	f.round = false
 	f.takes = takes
 	f.high = high
+	f.stops = false
 	f.from_off = f.off
 	f.from_turn = f.turn
 

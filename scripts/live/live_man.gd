@@ -34,9 +34,10 @@ const KEEP := 1.05            # metres behind the man he follows
 const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/hips", "walk/belt", "walk/folded"]
 const AT_ARMS := ["rifle_idle", "gest/idle_rifle"]      # ... with a rifle in both hands
 const LOOSE := ["unarmed_idle", "gest/idle_neutral"]    # ... with nothing in his hands and nothing to do for them
-const ALERT := ["act/idle", "act/idle2", "melee/look", "melee/look2", "unarmed_idle"]    # ... while the alarm goes: arms free, looking about him
-const ALIKE := [["walk/hips", "walk/belt", "walk/akimbo", "walk/one_hip"], ["act/idle", "act/idle2"], ["melee/look", "melee/look2"]]   # ... that look the same from across a room
+const ALERT := ["act/idle", "melee/look", "melee/look2", "unarmed_idle", "gest/weight_shift"]    # ... while the alarm goes: arms free, looking about him
+const ALIKE := [["walk/hips", "walk/belt", "walk/akimbo", "walk/one_hip"], ["melee/look", "melee/look2"]]   # ... that look the same from across a room
 const EYES := 1.62
+const CLIMBS := 16.0          # how quickly he's as high as the floor under him (a spring's pull)
 
 var id := ""
 var rig: Node3D               # TrooperRig, or something else that stands there
@@ -66,6 +67,9 @@ var drift := 0.0              # quicker or slower steps, to be out of another ma
 var was := 0.0                # his speed a frame ago
 var clip := ""
 var pose := ""                # what he holds until told otherwise ([pose])
+var _high := 0.0              # how high he was a frame ago, and how fast that was changing
+var _climb := 0.0
+var seated := false           # his place has him on a seat, a bed or a crate (it says so every frame)
 var stood := 6.0
 var look: Variant = null      # a point, a man, or nothing: his own business
 var looks := Vector3.INF      # what he's looking at now
@@ -271,9 +275,15 @@ func tick(delta: float) -> void:
 	_mind(delta)
 	if body != null:
 		body.walking = doing == GO and speed > 0.1
-		body.in_step = clip.begins_with("walk/")
+		body.in_step = clip.begins_with("walk/") or clip == WALK_GUN
+		body.runs_on = (CrewLife.RUNS[_run_of(clip)] as Array).slice(2) if clip.begins_with("run/") else []
+		body.lands = float(ARMED[2]) - 0.03 if clip == WALK_GUN else 0.0
 		body.afloor = false
 		body.still = false
+		# (a man on a seat has his boots where his clip has them)
+		var stands := not seated and (doing != STAND or pose == "")
+		body.floor_at = stage.floor_y if stands and stage.place != null and stage.place.floor_at.is_valid() else Callable()
+		seated = false
 		body.upright = doing == TURN or (doing == STAND and pose == "")
 		body.loose = clip in CrewWalk.HANGING
 		running.on = on_run and doing == GO
@@ -544,10 +554,22 @@ func _on(s: float) -> Vector2:
 	return sum / 11.0
 
 
-## The floor under him.
+## The floor under him. His boots find their own (CrewBody): he's on his way
+## up a step before he's on it, and down it, without a jolt.
 func _floor(delta: float) -> void:
 	var y := stage.floor_y(pos())
-	rig.position.y = lerpf(rig.position.y, y, 1.0 - exp(-14.0 * delta))
+	if doing == GO and speed > 0.1:
+		var dir := Vector2(sin(yaw), cos(yaw))
+		var on := pos() + dir * speed * 2.0 / CLIMBS
+		y = (stage.floor_y(on - dir * 0.2) + stage.floor_y(on) + stage.floor_y(on + dir * 0.2)) / 3.0
+	if absf(rig.position.y - _high) > 0.0005:
+		_climb = 0.0   # (somebody put him there)
+	var off := rig.position.y - y
+	var goes := (_climb + CLIMBS * off) * delta
+	var left := exp(-CLIMBS * delta)
+	_high = y + (off + goes) * left
+	_climb = (_climb - CLIMBS * goes) * left
+	rig.position.y = _high
 
 
 ## The man he follows has moved on: so does the way.
@@ -790,8 +812,8 @@ func carry(what: String, lift := false) -> void:
 
 ## What his hands do, once everything else has posed him.
 func _posed(delta: float) -> void:
-	if running != null and running.busy() and armed():
-		man.gun_held()       # (his run has moved his arms since: the rifle goes where they are now)
+	if armed():
+		man.gun_follow()     # (his back, his hips and his run have moved his arms since: the rifle goes where they are now)
 	if held in LiveThings.BOTH:
 		_in_arms(delta)
 	else:

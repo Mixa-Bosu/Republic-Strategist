@@ -3,15 +3,14 @@ extends RefCounted
 ## What people wear in the story's live scenes who the rest of the game never
 ## shows: you.
 
-## Which of the four looks without armour below you have: "a", "b", "c" or
-## "d". "" = none of them yet, the black and gold set.
-const PICKED := ""
+## What you wear without armour: hood, half mask and visor (Casper picked it
+## out of four on Dec 24). "" = the black and gold set.
+const PICKED := "c"
 
-## The four, on one body (assets/models/general.glb, on the clones' skeleton).
-## Every mesh in it ends in the letters of the looks that wear it, and its
-## material is the name of its picture: "general_a_<name>.jpg", or
-## "general_<name>.jpg" for all of them. Any of them works as a look
-## ("general:a") wherever a clone's does.
+## The model (assets/models/general.glb, on the clones' skeleton). Every mesh
+## in it ends in the letters of the looks that wear it, and its material is the
+## name of its picture: "general_c_<name>.jpg", or "general_<name>.jpg".
+## "general:c" works as a look wherever a clone's does.
 const MODEL := "res://assets/models/general.glb"
 ## The clones' own box, with all they can wear on their heads: with that he
 ## comes out as big as they are, and stands where they stand.

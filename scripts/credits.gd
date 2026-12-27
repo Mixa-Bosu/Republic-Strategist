@@ -105,6 +105,7 @@ const SECTIONS := [
 		{"who": "Pedro Valim", "works": [["Tactical droid", "ST Series Super Tactical Droid", SKM + "st-series-super-tactical-droid-a138edbf833248ccade9f5c885b437a4", BY4]]},
 		{"who": "DimitriDev", "works": [["Commando droid and droid blaster", "Commando Droid BX Series", SKM + "commando-droid-bx-series-a81e788ebf864caa87a678cb49f97744", BY4]]},
 		{"who": "Marcus Olsen", "works": [["Droideka", "Droideka", SKM + "droideka-9a1f91e4c4934386820542a7260776d4", BY4]]},
+		{"who": "tegnemaskin", "url": SK + "tegnemaskin", "works": [["Your overalls and boots", "Star Wars Rebel Technician (rigged)", SKM + "star-wars-rebel-technician-rigged-a0d4d80dad1e43d6b4ab1d78e79b2898", BY4]]},
 		{"who": "honky", "url": SK + "smartinius", "works": [["Scientist", "Scientist character", SKM + "scientist-character-c08ffddf36ea435e898f6493583aad59", BY4]]},
 		{"who": "ztrztr", "url": SK + "ztrztr3", "works": [["Older B1", "Star Wars B-1 droid", "https://skfb.ly/pGxED", BY4]]},
 	], "note": "Plain armour is in AussiWozzi's and Gateway Gaming's own paint. The other regiments' paint, the bandolier and the strap across the chest: our own."},

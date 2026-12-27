@@ -86,7 +86,7 @@ static var _libs := {}
 const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride", "board", "shuttle", "run", "guns"]
 ## The free clips that keep a rifle in both hands. In the others it hangs.
 const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle", "board/leap", "board/leap_2", "board/leap_in",
-	"shuttle/rack_grab", "shuttle/check_rifle", "shuttle/check_walk", "shuttle/walk_rifle", "shuttle/walk_to_run", "shuttle/run_to_knee", "title/guard", "title/shoulder",
+	"gest/idle_rifle", "shuttle/rack_grab", "shuttle/check_rifle", "shuttle/check_walk", "shuttle/walk_rifle", "shuttle/walk_to_run", "shuttle/run_to_knee", "title/guard", "title/shoulder",
 	"board/knee_signal", "board/rise_go", "board/rise_low", "board/rise_comms", "board/direct_on", "board/direct_off", "board/direct_off_low", "board/run_off", "board/run_off_low"]
 ## ... and through these a man with a Z-6 doesn't let go of it either.
 const KEEPS_HOLD := ["act/run", "act/walk", "gest/nod", "gest/hard_nod", "gest/weight_shift", "gest/idle_neutral", "rescue/knocked_back", "rescue/kick_door",
@@ -2528,6 +2528,16 @@ func gun_held() -> Transform3D:
 	return _gun.transform if _gun != null else Transform3D.IDENTITY
 
 
+## The same once somebody else (CrewBody) has moved his back, his hips or his
+## arms after his clip: it goes where his hands are now, and his other hand onto
+## its barrel. (Casper: "Why is his rifle in the air".)
+func gun_follow() -> void:
+	_place_gun()
+	if _gun == null or not _gun.visible or gun_rest != null or sidearm or _held_by_layer() or _one_handed():
+		return
+	_fore_hand((1.0 - _hang_w) * (1.0 - one_hand_w) * (1.0 - TrooperRig.ease(slung, 0.0, 0.4)))
+
+
 func gun_grip() -> Vector3:
 	return _grip_at
 
@@ -2931,6 +2941,12 @@ func _hold_rifle(w: float, aim: Vector3) -> void:
 		_gun.transform = Transform3D(b.scaled_local(t.basis.get_scale()), grip - b * (_grip_at) + b.z * 0.045 * k)
 	if sidearm or _hang_w > 0.5 or one_hand_w > 0.5 or not armed:
 		return
+	_fore_hand((1.0 - _hang_w) * (1.0 - one_hand_w) * (1.0 - TrooperRig.ease(slung, 0.0, 0.4)))
+
+
+## His other hand closes round it in front of the trigger, wherever his clip
+## has that hand.
+func _fore_hand(w: float) -> void:
 	var o := "l" if _gun_side == "r" else "r"
 	var to_rig := global_transform.affine_inverse() * _sk.global_transform
 	var fist := _fist(o, to_rig)
@@ -2939,7 +2955,7 @@ func _hold_rifle(w: float, aim: Vector3) -> void:
 	var ahead := -g.basis.z.normalized()
 	var along := clampf((fist - grip2).dot(ahead), float(_fore_at[0]), float(_fore_at[1]))
 	var want := grip2 + ahead * along + g.basis.y.normalized() * (_grip_rise - 0.03)
-	var shift := (want - fist) * (1.0 - _hang_w) * (1.0 - one_hand_w) * (1.0 - TrooperRig.ease(slung, 0.0, 0.4))
+	var shift := (want - fist) * w
 	if shift.length() < 0.004 or shift.length() > 0.45:
 		return
 	var hand := to_rig * _sk.get_bone_global_pose(_bone[o + "_hand"]).origin

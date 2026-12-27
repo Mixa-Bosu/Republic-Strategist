@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.172.1 (Dec 27): Boots on the ground, both hands on the rifle, and what you wear
+Casper: "let's check all these animations to see if they're smooth, bones and joints bend right and everything looks good".
+
+- **You have a look of your own:** a hood, half a mask and a visor with a faint blue light in it, with leather and plate over the flight suit. Casper picked it out of four.
+- **A rifle stays in both hands.** A man who shifts his weight or looks around used to leave his rifle where it was, so it hung in the air beside him. It goes with his shoulders and his back now, and his other hand stays on it.
+- **Boots follow the floor.** Each one finds its own height and tilt, on the convoy ship's ramp, a step, the war room's dais and the edges of the Bastion's gratings. On the ramp they hung up to a hand's width over it, or went into it.
+- **First and last steps:** as a man sets off he picks his boot up instead of dragging it, and as he stops the boot that's still in the air is set down where he'll be standing. Both used to slide 15 to 30 centimetres.
+- **Runners' boots** stay where they land and leave when the run says so, each run by its own footfalls.
+- **On his way up a step or down one** a man rises and sinks smoothly, without a jolt in his hips.
+- **While the alarm goes** nobody stands with his feet wide apart like somebody frozen in the middle of a run.
+- For other code: `CrewBody.floor_at` (how high the floor is at a place), `lands` and `runs_on` (when the boots of a clip are down), and `LiveMan.seated` for a man whose boots don't have to reach the deck.
+
 ## v0.172 (Dec 24): The veteran and the elevator
 The next chapter of the main story, as a script Casper read first ("Script seems fine so far, lets get started with it then, rewire the whole story to be based around it") and then built to play.
 

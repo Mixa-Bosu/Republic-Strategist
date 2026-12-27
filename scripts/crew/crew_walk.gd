@@ -1118,6 +1118,7 @@ func _step(m: Man, delta: float) -> void:
 		b.walking = m.doing == WALK and m.clip == _gait(m)
 		b.in_step = not hurt(m.id)
 		b.still = false
+		b.floor_at = RoomDressing.floor_at if m.deck == "hub" and m.doing in [WALK, TURN] else Callable()   # (the step round the holotable)
 		b.bow = 0.0
 		b.swing = 0.0
 		b.dip = 0.0

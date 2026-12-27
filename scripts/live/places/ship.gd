@@ -1831,6 +1831,7 @@ func _men_sit(delta: float) -> void:
 		_rise(id, delta)
 	for id in _stage.men:
 		var m: LiveMan = _stage.men[id]
+		m.seated = _sat.has(id) or _rising.has(id)
 		if m.free or m.man == null or m.rig.has_meta("holo") or _rising.has(id):
 			continue
 		var eyes := m == _stage.me and _stage.view in ["eyes", "free"]
