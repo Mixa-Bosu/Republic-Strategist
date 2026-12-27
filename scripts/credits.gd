@@ -59,6 +59,7 @@ const SECTIONS := [
 			["Missions won", "Where Stars Fall", SB + "where-stars-fall/", BY4],
 			["War won", "Call To Adventure", SB + "call-to-adventure/", BY4],
 			["The Bastion lost", "The Fall", SB + "the-fall/", BY4],
+			["The lift on Christophsis", "Katabasis I", SB + "katabasis/", BY4],
 		]},
 		{"who": "Luis Humanoide", "url": "https://www.youtube.com/channel/UCp7r4PJY4f81hQPAu_ghbjQ", "works": [
 			["Dawnbreaker Company", "Star Wars: Special Operations Theme"],

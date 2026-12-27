@@ -159,7 +159,7 @@ Creed: That gas was in the walls before you got back to the lift. Somebody told 
 Creed: There's a gap in the blockade, over the pole. Every night, till sunrise. That's all I can give you.
 [look creed off]
 [chat creed He weighed nothing, in there. They never do. | A year, General. You get used to being late. I haven't.]
-[chat hex Does it still hurt? The head. ...I'm asking for luck. | I've never hit a General before. I've hit a colonel. | Go on, knock on mine. We'd be even.]
+[chat hex Does it still hurt? The head. ...I'm asking for luck. | I've never hit a General before. I've hit a colonel. | Go on, knock on mine. We'd be even. | Like the teeth on her? Flamsley's. Four nights, that took him. If you ever meet him, sir, tell him you liked the bird.]
 [chat litmus Would you like to see it? It's asleep. I think. | I'm not to give them names. This one's Doris.]
 [chat acrid You had it in upside down. | Mind your head. ...He's right, that is odd to say to a General.]
 [chat mate They came for us, sir. Nobody told them to. | He keeps looking at my rifle. | A ladle.]

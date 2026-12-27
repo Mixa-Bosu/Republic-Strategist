@@ -73,7 +73,7 @@ Second: One brings the air in. The other one takes it away. You need both.
 First: We could swap it. Turn and turn about.
 Second: Pull the tubes out and there's two holes in your helmet. You'd get one breath, and it'd be that.
 First: Right. So it's one.
-[music farewell 6]
+[music last 5]
 [do offer]
 [look first you]
 [look second you]

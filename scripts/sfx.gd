@@ -667,7 +667,8 @@ const MUSIC_DEFAULT := {
 		"city": ["passage_of_time", "music_command"],
 		"odom": ["there_is_a_place@40", "music_command"],
 		"unease": ["dark_ruins_exploration", "undertow"],
-		"gas": ["the_ancient_sith_temple", "undertow"],
+		"gas": ["katabasis", "the_ancient_sith_temple"],
+		"last": ["katabasis@118", "hiraeth@60"],
 		"farewell": ["hiraeth@60", "music_command"],
 		"haze": ["undertow@20", "music_command"],
 		"page": ["the_distant_sun", "music_command"]
