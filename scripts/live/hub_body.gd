@@ -1,0 +1,47 @@
+class_name HubBody
+extends RefCounted
+## You, aboard the Mixoo-1, for your own eyes: LiveBody under the walk of the
+## command room. Made the first time you're on your feet there.
+##
+##   _feet.tick(delta)      every frame you walk, after the walk itself
+
+var room: Node3D              # the command room
+var own: LiveBody
+var _lit := 0
+
+
+func _init(r: Node3D) -> void:
+	room = r
+
+
+func tick(delta: float) -> void:
+	# (Not at a desk or on your way to one: the view isn't in your head then.
+	# And not at the table with your stew.)
+	var yours: bool = room.walking and not room._moving_view and room._desk_k <= 0.0 and not room._dinner.sits()
+	if own == null:
+		if not yours:
+			return
+		var rig := LiveStage.dressed("you", LiveLooks.you())
+		rig.name = "You"
+		room.add_child(rig)
+		if rig.skeleton() == null:
+			return
+		own = LiveBody.new(rig)
+	own.show(yours)
+	if not yours:
+		return
+	var you: HubWalk = room._walk
+	own.crew.floor_at = you.floor_at if you.floor_at.is_valid() and room._deck == "hub" else Callable()
+	own.walks(delta, you)
+	_light()
+
+
+## The rooms have lights of their own (CrewWalk.LIT).
+func _light() -> void:
+	var where: String = room._room_at(room._walk.pos)
+	var layers: int = CrewWalk.LIT.get({"medbay": "med", "lockers": "lock", "bunks": "bunk"}.get(where, where), 1)
+	if layers == _lit:
+		return
+	_lit = layers
+	for v: VisualInstance3D in own.rig.find_children("*", "VisualInstance3D", true, false):
+		v.layers = layers

@@ -164,6 +164,7 @@ const TABLE_FOV := 50.0
 const MOVE_TIME := 0.85        # seconds to glide between your eyes and the table view
 var walking := false           # on foot; false = at the holotable
 var _walk := HubWalk.new()
+var _feet := HubBody.new(self)       # (what you see of yourself when you look down)
 var _talk_view := TalkView.new()   # how far your view has turned to whoever you talk to
 var _facing := ""                 # who that is ("medic": the one in Cider's place)
 var _table_xf := Transform3D() # where the holotable camera is
@@ -1178,6 +1179,7 @@ func _walk_process(delta: float) -> void:
 		or (_intel_closed() and _holocall == null) or _deck != "hub"
 	if holo.visible == out:
 		holo.visible = not out
+	_feet.tick(delta)
 	_apply_view()
 	_update_walk_ui(delta)
 

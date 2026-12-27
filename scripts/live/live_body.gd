@@ -24,6 +24,7 @@ var crew: CrewBody
 var on := false
 var clip := ""
 var _off: Headless
+var _shade: MeshInstance3D
 var _turn := 0.0              # radians the hips are turned from where you look
 
 
@@ -38,6 +39,18 @@ func _init(r: TrooperRig, b: CrewBody = null) -> void:
 		_off.name = "Headless"
 		rig.skeleton().add_child(_off)
 	_off.active = false
+	# (your shadow keeps its head)
+	_shade = MeshInstance3D.new()
+	_shade.name = "HeadShade"
+	var ball := SphereMesh.new()
+	ball.radius = 0.135
+	ball.height = 0.33
+	ball.radial_segments = 12
+	ball.rings = 6
+	_shade.mesh = ball
+	_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_shade.visible = false
+	rig.add_child(_shade)
 
 
 func show(yes: bool) -> void:
@@ -45,6 +58,7 @@ func show(yes: bool) -> void:
 		return
 	on = yes
 	_off.active = yes
+	_shade.visible = yes
 	rig.visible = yes
 	clip = ""
 	# (the cloak hangs over all you'd see of yourself)
@@ -79,6 +93,9 @@ func walks(delta: float, you: HubWalk) -> void:
 	var back := BEHIND + BENDS * smoothstep(0.2, 1.1, -you.pitch)
 	rig.rotation = Vector3(0, yaw + _turn, 0)
 	rig.position = you.pos - Vector3(sin(yaw), 0, cos(yaw)) * back
+	var at := rig.bone_at("head")
+	if at != Vector3.INF:
+		_shade.global_position = at + Vector3(0, 0.13, 0)
 
 
 func _go(speed: float, runs: bool) -> void:
