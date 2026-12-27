@@ -109,13 +109,15 @@ static func _crowded(name: String) -> bool:
 
 
 ## A sound from a place where nobody stands (in the space of `on`).
-static func play_from(name: String, on: Node3D, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.08, pitch: float = 1.0) -> void:
+## most: a sound comes out at its own level 18 m away, and louder the nearer it is,
+## up to this (dB). Where you stand in the middle of a fight, ask for less.
+static func play_from(name: String, on: Node3D, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.08, pitch: float = 1.0, most: float = 3.0) -> void:
 	if on == null or not on.is_inside_tree() or muted:
 		return
 	var ear := Node3D.new()
 	on.add_child(ear)
 	ear.position = at
-	play_at(name, ear, volume_db, pitch_jitter, pitch)
+	play_at(name, ear, volume_db, pitch_jitter, pitch, 0.0, most)
 	ear.queue_free()
 
 
@@ -212,7 +214,7 @@ static func _one_click(name: String, p: AudioStreamPlayer) -> bool:
 
 ## Plays a sound from a spot in the 3D world.
 ## from_s: how many seconds into it it starts.
-static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitter: float = 0.08, pitch: float = 1.0, from_s: float = 0.0) -> void:
+static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitter: float = 0.08, pitch: float = 1.0, from_s: float = 0.0, most: float = 3.0) -> void:
 	if _crowded(name):
 		return
 	var from := source(name)
@@ -226,6 +228,7 @@ static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitt
 	p.stream = _one_shot(name, s)
 	p.volume_db = VOLUME.get(name, 0.0) + volume_db
 	p.unit_size = 18.0
+	p.max_db = most
 	p.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	# (in the world it happens in: a story scene has one of its own, LiveStage)
 	at.get_viewport().add_child(p)

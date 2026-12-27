@@ -3,11 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
-## v0.195 (Dec 28): Katabasis in the lift
+## v0.195 (Dec 28): Katabasis in the lift, and a quieter breach
 Casper: "as for the song id probably go with katabasis even though the vision works well too."
 
 - **The lift on Christophsis has a song: 'Katabasis I' by Scott Buckley.** It creeps in with the gas, from its first note. When there's one respirator left it comes back from its quiet middle, so the soft part lies under the goodbye, and it has all but died away by the time he has. If you take long over your answer it comes round again.
 - Before this the gas had the temple song from the boarding fights, and the goodbye had 'Hiraeth', which you hear aboard ship all the time.
+- **The breach out of the flat isn't deafening.** The shots in v0.194 came out about 15 dB louder than the voices and the fight after them, because you stand right between them. They're about 7 dB quieter now. For other code: `Sfx.play_from(..., most)` and `BattleFx.heard_most` put a ceiling on how loud a near sound gets.
 - **Hex tells you about Flamsley.** One more thing he says if you talk to him by their gunship in the crystal fields.
 - The credit is on the Credits page and in the README.
 

@@ -185,10 +185,14 @@ func bolt(from: Vector3, to: Vector3, col: Color, what := "air", size := 1.0) ->
 const HEARD := {"body": ["hit_armour", 0.0], "armour": ["hit_metal", 0.0], "shield": ["shield_hit", 0.0],
 	"cover": ["hit_ground", 0.0], "ground": ["hit_ground", 0.0]}
 
+## This much louder or quieter, in dB (a story scene: you stand among them).
+var heard := 0.0
+var heard_most := 3.0            # (Sfx.play_from)
+
 ## Where a bolt ends.
 func impact(at: Vector3, way: Vector3, what: String, col: Color, size := 1.0) -> void:
 	if HEARD.has(what):
-		Sfx.play_from(HEARD[what][0], self, at, float(HEARD[what][1]) + (4.0 if size > 2.0 else 0.0), 0.08)
+		Sfx.play_from(HEARD[what][0], self, at, heard + float(HEARD[what][1]) + (4.0 if size > 2.0 else 0.0), 0.08, 1.0, heard_most)
 	match what:
 		"air":
 			return

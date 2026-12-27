@@ -23,6 +23,8 @@ extends "res://scripts/live/places/vet_flat.gd"
 
 const Landing := preload("res://scripts/veteran/vet_breach_landing.gd")
 const EYES := 1.57
+const LOUD := -12.0        # the shooting, in dB: in here you stand in the middle of it
+const MOST := -5.0         # ...and no louder than this, however near
 ## Where they come from, and where they stand at the wall.
 const FROM_FIRST := Vector3(0.42, 0, 2.28)
 const FROM_SECOND := Vector3(2.36, 0, 0.30)
@@ -110,6 +112,8 @@ func build(_args: Array) -> void:
 	(parts.hall_lamp as Light3D).position = K.DOOR + Vector3(0.1, 2.25, 2.0)
 	_droids()
 	fx = BattleFx.new()
+	fx.heard = LOUD
+	fx.heard_most = MOST
 	add_child(fx)
 	fx.dust = Color("8d8172")
 
@@ -314,7 +318,7 @@ func _fire() -> void:
 		var end := _lands(a, to)
 		m.kicks()
 		fx.muzzle(a, (to - a).normalized(), BOLT_US, 0.95)
-		Sfx.play_from("blaster_clone", self, a, 0.0, 0.05)
+		Sfx.play_from("blaster_clone", self, a, LOUD, 0.05, 1.0, MOST)
 		fx.bolt(a, end[0], BOLT_US, end[1], 0.9)
 
 
@@ -335,7 +339,7 @@ func _bolt(who: String, at: Variant) -> void:
 	var way: Vector3 = ((end[0] as Vector3) - a).normalized()
 	d.recoil()
 	fx.muzzle(a, way, BOLT_THEM, 1.15 if big else 0.95)
-	Sfx.play_from("blaster_b2" if big else "blaster_light", self, a, 2.0, 0.06)
+	Sfx.play_from("blaster_b2" if big else "blaster_light", self, a, LOUD + 1.0, 0.06, 1.0, MOST)
 	var takes := fx.bolt(a, end[0], BOLT_THEM, end[1], 1.1 if big else 0.95)
 	if end[1] == "cover" and (end[0] as Vector3).x > 4.5:
 		var where: Vector3 = end[0]
@@ -345,7 +349,7 @@ func _bolt(who: String, at: Variant) -> void:
 	var near := eyes.distance_to(Geometry3D.get_closest_point_to_segment(eyes, a, end[0]))
 	if near < 2.2:
 		_in(takes * 0.9, func():
-			Sfx.play_from("bolt_past", self, eyes + way * 0.5, 0.0, 0.1)
+			Sfx.play_from("bolt_past", self, eyes + way * 0.5, -2.0, 0.1)
 			var k := clampf(1.5 - near * 0.6, 0.15, 1.0)
 			_jolt_v += Vector3(-0.9, rng.randf_range(-0.35, 0.35), rng.randf_range(-0.5, 0.5)) * k)
 
