@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.179 (Dec 28): The 83rd have a gunship of their own
+Casper: "Make the 83rd come in on a modified/painted LAAT."
+
+- **Miasma Company's LAAT/i**: charcoal with acid green on the cockpit, the engines and the wings, teeth on the nose like the ones on their helmets, a canary in a gas mask under the cockpit, warning bars round the doors and on the wingtips, 83 over the doors and MIASMA on the engines. The belly looks as if she had been set down in the stuff, the way Litmus's boots do.
+- **What they built onto her:** a tank and a spray bar under each wing, two big filters on the roof (the drums off a gas mask), hoses along the wings, wash pipes over the doors for whoever comes back aboard, and a mast that tastes the air, with cups that turn in the wind.
+- She does all that a gunship does: doors, straps, lamp, men and engines are as they were.
+- For other code: `LaatSkins.miasma(ship)` on a ship from `CineLaat.gunship()`, before anybody sees it. The scene she comes in on is the veteran chapter's.
+
 ## v0.178 (Dec 28): One strap for the riders, PTE Flamsley, and cloaks that blow in the wind
 Casper on the 83rd's BARC: "The BARC only needs the strap that goes across, make sure they dont clip over each others things as well", on Bell: "having the strap that goes across and the one that holds the RPS doesn't make sense, just give him the vertical strap that holds the RPS-6", and on the cloaks: "Every few seconds the cloaks they are wearing bob at the same time, and none of them are blowing in the wind."
 
