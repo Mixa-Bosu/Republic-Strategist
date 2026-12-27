@@ -66,14 +66,32 @@ const GROUND := {
 	"utapau": {"base": ["dense_sand", 7.0, "f4ece0", 0.15], "patch": ["coral_mud_01", 7.0, "c8c0b0", 0.4], "slope": ["rocky_terrain", 10.0, "e8dccc", 0.75], "path": ["dirt_floor", 4.0, "a8a498", 0.4], "patches": 0.33, "hills": 0.85},
 	"kashyyyk": {"base": ["forest_leaves_02", 5.0, "ccccac", 0.15], "patch": ["grass_ground", 6.0, "ffffff", 0.0], "slope": ["rocky_terrain", 10.0, "ffffff", 0.1], "path": ["muddy_tracks", 4.0, "a8a08c", 0.45], "patches": 0.5, "hills": 0.55},
 	"felucia": {"base": ["rocky_terrain_02", 7.0, "e0f8d0", 0.0], "patch": ["brown_mud_03", 5.0, "b0b088", 0.0], "slope": ["rocky_terrain", 10.0, "e8d8e8", 0.2], "path": ["muddy_tracks", 4.0, "a89c80", 0.3], "patches": 0.4, "hills": 0.5},
-	"christophsis": {"base": ["rock058", 6.0, "b0bcd8", 0.3], "patch": ["gravelly_sand", 7.0, "9aa8c0", 0.9], "slope": ["rock058", 9.0, "98a8c8", 0.4], "path": ["tarred_gravel", 4.0, "a0acc8", 0.5], "patches": 0.35, "hills": 0.7},
-	"umbara": {"base": ["ground031", 5.0, "6c6488", 0.7], "patch": ["rocky_terrain_02", 7.0, "8a84b0", 0.85], "slope": ["dark_rock", 9.0, "e0d4ff", 0.5], "path": ["tarred_gravel", 4.0, "787090", 0.4], "patches": 0.4, "hills": 0.8},
-	"mustafar": {"base": ["dark_rock", 8.0, "fff0e8", 0.5], "patch": ["rock035", 8.0, "c4b0a4", 0.0], "slope": ["dark_rock", 10.0, "a89890", 0.6], "path": ["tarred_gravel", 4.0, "c0a89c", 0.3], "patches": 0.35, "hills": 0.8, "lava": 1.0},
+	"christophsis": {"base": ["rock058", 6.0, "b0bcd8", 0.3], "patch": ["gravelly_sand", 7.0, "9aa8c0", 0.9], "slope": ["rock058", 9.0, "98a8c8", 0.4], "path": ["gravelly_sand", 4.0, "8c98b0", 0.9], "patches": 0.35, "hills": 0.7},
+	"umbara": {"base": ["ground031", 5.0, "6c6488", 0.7], "patch": ["rocky_terrain_02", 7.0, "8a84b0", 0.85], "slope": ["dark_rock", 9.0, "e0d4ff", 0.5], "path": ["dirt_floor", 4.0, "7c789c", 0.8], "patches": 0.4, "hills": 0.8},
+	"mustafar": {"base": ["rock035", 7.0, "fff0e8", 0.55], "patch": ["mud_cracked_dry_03", 5.0, "544c4a", 0.8], "slope": ["dark_rock", 10.0, "a89890", 0.6], "path": ["tarred_gravel", 4.0, "a89c98", 0.5], "patches": 0.45, "hills": 0.8, "lava": 1.0},
 	"tatooine": {"base": ["dense_sand", 8.0, "fff0d0", 0.0], "patch": ["mud_cracked_dry_03", 5.0, "c8b894", 0.1], "slope": ["rocky_terrain", 11.0, "f4dcb8", 0.6], "path": ["dirt_floor", 4.0, "b4b4a4", 0.15], "patches": 0.3, "hills": 0.6},
 	# The cities (v0.43.1): Kamino's rain-soaked platforms, Coruscant's streets.
-	"kamino": {"base": ["dirty_concrete", 7.0, "e8f0f8", 0.4], "patch": ["concrete_floor_damaged_01", 6.0, "a0acb8", 0.2], "slope": ["concrete_slab_wall", 9.0, "d8e0ec", 0.3], "patches": 0.3, "hills": 0.9, "wet": 0.6, "paving": 2},
-	"coruscant": {"base": ["concrete_tiles_02", 5.0, "a8a8b0", 0.2], "patch": ["concrete_floor_damaged_01", 6.0, "a4a4a8", 0.3], "slope": ["concrete_wall_006", 9.0, "e8e8e8", 0.3], "patches": 0.3, "hills": 0.9, "paving": 1},
+	"kamino": {"base": ["concrete_floor_damaged_01", 9.0, "f4faff", 0.75], "patch": ["dirty_concrete", 9.0, "b4bcc4", 0.85], "slope": ["concrete_slab_wall", 9.0, "d8e0ec", 0.3], "patches": 0.3, "hills": 0.9, "wet": 0.6, "paving": 2},
+	"coruscant": {"base": ["concrete_floor_damaged_01", 8.0, "e4e8f4", 0.6], "patch": ["hangar_concrete_floor", 6.0, "ffffff", 0.7], "slope": ["concrete_wall_006", 9.0, "e8e8e8", 0.3], "patches": 0.3, "hills": 0.9, "wet": 0.2, "paving": 1},
 	"mygeeto": {"base": ["snow_02", 7.0, "f4f8ff", 0.0], "patch": ["ice003", 7.0, "d8e4f4", 0.55], "slope": ["snow_field_aerial", 24.0, "ffffff", 0.0], "path": ["snow013", 4.0, "e8eef8", 0.0], "patches": 0.24, "hills": 0.9},
+}
+## Two shades of each world's ground (they come and go over the field, as
+## multipliers) and what gathers against rocks and walls: its colour over the
+## ground's own lightness, and how thick it lies (0-1).
+const SHADES := {
+	"geonosis": {"tones": ["f0c4b0", "ffecd4"], "lift": [0.95, 1.35], "drift": "f4c4a0", "thick": 0.75},
+	"outpost": {"tones": ["e8dcd0", "fff2da"], "lift": [0.95, 1.2], "drift": "f4dcb8", "thick": 0.7},
+	"ryloth": {"tones": ["ecdcd0", "fff4e0"], "lift": [0.95, 1.25], "drift": "ffe8c0", "thick": 0.75},
+	"utapau": {"tones": ["dcd8d8", "fff4e0"], "lift": [0.95, 1.2], "drift": "f4e8d4", "thick": 0.7},
+	"tatooine": {"tones": ["f4dcc0", "fff8e4"], "lift": [0.95, 1.15], "drift": "fff0cc", "thick": 0.85},
+	"kashyyyk": {"tones": ["f0d8b4", "d4f0b0"], "lift": [1.05, 1.5], "drift": "c8ac84", "thick": 0.65},
+	"felucia": {"tones": ["f0d8c8", "d8ffb8"], "lift": [0.95, 1.35], "drift": "b8a888", "thick": 0.6},
+	"christophsis": {"tones": ["c0d0f0", "f4eeec"], "lift": [1.4, 2.1], "drift": "c8d4e8", "thick": 0.6},
+	"umbara": {"tones": ["c4b8e4", "d4e4e4"], "lift": [1.25, 1.9], "drift": "a8a4d8", "thick": 0.6},
+	"mustafar": {"tones": ["e4d0cc", "e4e8f0"], "lift": [1.3, 2.2], "drift": "b8b0b0", "thick": 0.7},
+	"mygeeto": {"tones": ["d4e2fa", "ffffff"], "lift": [1.25, 1.55], "drift": "f8fbff", "thick": 0.9},
+	"coruscant": {"tones": ["d4dcf0", "fff8f0"], "lift": [1.3, 1.65], "drift": "8c8478", "thick": 0.3},
+	"kamino": {"tones": ["d8e6f4", "ffffff"], "lift": [1.75, 2.05], "drift": "788088", "thick": 0.15},
 }
 const GROUND_DIR := "res://assets/ground/"
 
@@ -196,7 +214,7 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
 	if not g.is_empty():
-		m.material_override = ground_material(g)
+		m.material_override = ground_material(g, key)
 		return m
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -229,8 +247,13 @@ static func ground_spec(key: String) -> Dictionary:
 static var _ground_mats := {}
 
 
-static func ground_material(g: Dictionary) -> ShaderMaterial:
-	var key := str(g)
+static func _rgb(html: String) -> Vector3:
+	var c := Color(html)
+	return Vector3(c.r, c.g, c.b)
+
+
+static func ground_material(g: Dictionary, world := "") -> ShaderMaterial:
+	var key := world + str(g)
 	if _ground_mats.has(key):
 		return _ground_mats[key]
 	var mat := ShaderMaterial.new()
@@ -246,6 +269,12 @@ static func ground_material(g: Dictionary) -> ShaderMaterial:
 		mat.set_shader_parameter(layer + "_desat", float(l[3]))
 		if layer == "patch" and l.size() > 4:
 			mat.set_shader_parameter("patch_angle", float(l[4]))
+	var sh: Dictionary = SHADES.get(world, {})
+	if not sh.is_empty():
+		for i in 2:
+			mat.set_shader_parameter(["tone_a", "tone_b"][i], _rgb(String(sh.tones[i])) * float(sh.lift[i]))
+		mat.set_shader_parameter("drift", _rgb(String(sh.drift)) / maxf(_rgb(String(sh.drift)).dot(Vector3.ONE / 3.0), 0.01) * 1.12)
+		mat.set_shader_parameter("drift_most", float(sh.thick))
 	mat.set_shader_parameter("wet", float(g.get("wet", 0.0)))
 	mat.set_shader_parameter("paving", int(g.get("paving", 0)))
 	mat.set_shader_parameter("lava", float(g.get("lava", 0.0)))

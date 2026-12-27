@@ -101,9 +101,12 @@ const LAND := {
 }
 ## What a pair of world and look changes further ("biome:look").
 const BOTH := {
-	"geonosis:sand": {"tint": "ffc090"},
+	"geonosis:sand": {"tint": "ffc090", "fill": "8c98b4", "fill_n": 0.55, "ambient": 0.8, "sat_all": 0.86},
 	"tatooine:sand": {"sky": "evening", "tint": "fff4e0", "sat": 0.85, "haze": "dcc49c", "fill": "a4b0c0"},
-	"kashyyyk:dusk": {"haze": "b08a74"},
+	"kashyyyk:dusk": {"haze": "b08a74", "sun": "ffc894", "ambient": 0.95, "fill": "8a9ac0"},
+	"christophsis:night": {"sat_all": 0.78, "fill": "7a90b4", "ambient": 1.85},
+	"mustafar:ash": {"sun": "ffd2b8", "fill": "8c8284", "sat_all": 0.95},
+	"umbara:umbara": {"sat_all": 0.78},
 }
 
 

@@ -282,6 +282,9 @@ func _play_state(blend: float) -> void:
 	_clip_state = state
 	var clip: String = _drive if _drive != "" else String(CLIP_FOR.get(state, "idle"))
 	if _player.has_animation(clip):
+		if body != null and blend > 0.0 and kind != "droideka":
+			body.ease_over(blend)          # (over on its own momentum, as a clone: TrooperRig._go)
+			blend = 0.0
 		_player.play(clip, blend)
 
 

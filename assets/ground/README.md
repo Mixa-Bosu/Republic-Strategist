@@ -57,6 +57,8 @@ cut out of those sets by us; `MapLand._marks` lays them over the ground.
 
 `scars.png` is ours: craters, burns and tread marks for `GroundScars`
 (red = burnt, green = height, blue = fresh earth, alpha = how much covers).
+Twelve tiles: fresh craters and burns, treads, and old ones the sand has half
+filled.
 
 Each set is three 1024 px JPEGs:
 

@@ -52,6 +52,7 @@ var _roots_mats := {}         # pine-root material name -> its cut-out version, 
 ## its places. `drop` is set while it plays; `landed` fires when it is over.
 signal landed
 var drop: DropOff
+var lull: Lull                 # v0.173: idle fire, a man who looks his rifle over
 var aim: AimCam               # v0.53.1: the over-the-shoulder aim view and the kill shot
 var _berth := Rect2()         # where their shuttle stands, out over the edge of the field (MissionView.berth)
 var _lz := {}                 # where she comes down (DropOff.zone), or {} for the old fly-over
@@ -108,6 +109,8 @@ func _ready() -> void:
 	fx = BattleFx.new()
 	close = CloseFx.new(self)
 	add_child(fx)
+	lull = Lull.new(self)
+	add_child(lull)
 	aim = AimCam.new()
 	aim.view = self
 	add_child(aim)
@@ -117,6 +120,8 @@ func _ready() -> void:
 # ================================================================ building
 
 func _clear() -> void:
+	if lull != null:
+		lull.reset()
 	_floors = {}
 	# Effects still running from the last battle would reach for nodes
 	# that are about to go.
@@ -205,7 +210,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	_dress = Terrain.dress(planet_id)
 	fx.dust = Color(b.ground[1]) if b.has("ground") else Color("8a7a66")
 	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	rng.seed = randi()
 	_noise = FastNoiseLite.new()
 	_noise.seed = rng.randi()
 	_noise.frequency = 0.035
@@ -365,6 +370,8 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		add_child(goals)
 		goals.build(self, mission)
 	_lay_solid()
+	if ground.material_override is ShaderMaterial:
+		_lay_feet(ground.material_override, rng)
 	for u in units:
 		_add_unit(u)
 	for u in units:
@@ -953,12 +960,17 @@ func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float, c := Vector2i(-9
 		var slab := _fort_tall(rng)
 		if slab != null:
 			return slab
-	if _dress.get("lab", false) and EnvProps.has_prop("lab") and rng.randf() < 0.6:
+	if _dress.get("lab", false) and EnvProps.has_prop("lab") and (field != null or rng.randf() < 0.6):
 		var tank := EnvProps.prop("lab", "Tank")
+		MapLand.clone_tank(tank)
 		EnvProps.fit_width(tank, rng.randf_range(1.4, 1.55))
 		tank.rotation.y = rng.randf() * TAU
 		return tank
 	if _dress.get("cover", "") == "kit" or not _floors.is_empty():
+		var own := field.cover(false, true, true) if field != null else null
+		if own != null:
+			own.rotation.y = PI / 2 * (rng.randi() % 4)
+			return own
 		if rng.randf() < 0.5:
 			var col := EnvProps.kit("Column_Pipes")
 			if col != null:
@@ -1251,6 +1263,7 @@ func _lab_scenery(rng: RandomNumberGenerator) -> void:
 		var tank := EnvProps.prop("lab", "Tank")
 		if tank == null:
 			return
+		MapLand.clone_tank(tank)
 		EnvProps.fit_height(tank, rng.randf_range(4.5, 7.0))
 		var at: Vector3
 		if i < 4:
@@ -1847,6 +1860,40 @@ func face(u: Dictionary, target_cell: Vector2i) -> void:
 		v.node.rotation.y = atan2(dir.x, dir.z)
 
 
+## Is he drawn, where anybody can look at him?
+func shows(u: Dictionary) -> bool:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	return not v.is_empty() and is_instance_valid(v.node) and (v.node as Node3D).visible
+
+
+## How many of that side have their eyes on the enemy just now (0 to 1).
+func share_on_foes(side: String) -> float:
+	var all := 0
+	var on := 0
+	for v: Dictionary in _units.values():
+		var f := v.get("fighter") as Fighter
+		if f == null or f.done or f.gaze == null or f.u.side != side:
+			continue
+		all += 1
+		if f.gaze.kind in [Gaze.FOE, Gaze.STIR]:
+			on += 1
+	return float(on) / maxf(1.0, all)
+
+
+## Something happens there: heads turn. `what`: a unit, or a place.
+func stir(what: Variant, chance := 0.7, seconds := 2.0) -> void:
+	var at: Vector3 = what if what is Vector3 else hit_place(what)
+	for v: Dictionary in _units.values():
+		var f := v.get("fighter") as Fighter
+		if f == null or f.done or f.gaze == null or what is Dictionary and is_same(f.u, what) or f.u.get("idle", false):
+			continue
+		if what is Dictionary and f.u.side != what.side and not f._foes().any(func(o): return is_same(o, what)):
+			continue
+		var far := f.node.position.distance_to(at)
+		if far < 26.0:
+			f.gaze.stir(what, chance * (1.0 - far / 52.0), seconds)
+
+
 ## Where a unit is hit: the middle of his chest, lower when he is crouched.
 func hit_place(u: Dictionary) -> Vector3:
 	if u.has("at"):
@@ -1910,6 +1957,18 @@ func _lay_solid() -> void:
 		if is_instance_valid(n) and n is Node3D and not n.has_meta("ground"):
 			solid.add(n)
 	solid.lay_floor([_scenery] + ([goals] if goals != null else []))
+
+
+## Shade, drifts and rubble where things stand on the ground (GroundFeet).
+func _lay_feet(gm: ShaderMaterial, rng: RandomNumberGenerator) -> void:
+	var drawn := DisplayServer.get_name() != "headless"
+	var feet := GroundFeet.new(solid, func(x: float, z: float) -> float: return Terrain.height(_noise, x, z, _flat), drawn)
+	if drawn:
+		gm.set_shader_parameter("feet", feet.texture)
+	gm.set_shader_parameter("feet_wide", GroundFeet.WIDE if drawn else 0.0)
+	MapLand.rubble(_scenery, _world, feet, rng, func(x: float, z: float) -> float:
+		var h := Terrain.height(_noise, x, z, _flat)
+		return h if absf(ground_height(x, z) - h) < 0.1 else NAN)
 
 
 ## How high the cover on a tile stands (metres).
@@ -2103,6 +2162,8 @@ func gun_sound(u: Dictionary, stun := false) -> Array:
 ## the delay). crit: the number flies bigger, in orange. stun: a blue stun round.
 ## soaked: what a droideka's shield took off it.
 func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool, crit := false, delay := 0.0, stun := false, soaked := 0) -> float:
+	if lull != null:
+		lull.stop()
 	var v: Dictionary = _units[u.t.uid]
 	var tv: Dictionary = _units[target.t.uid]
 	var bolt_col := Color("ff3b3b") if u.side == Game.CIS else Color("4fc3ff")
@@ -2135,7 +2196,8 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			face(u, target.cell)
 			v.rig.state = TrooperRig.AIM
 		if tf != null:
-			tf.lean_out(u))
+			tf.lean_out(u)
+		stir(u, 0.5, 1.6))
 	var z6: bool = not stun and v.rig is TrooperRig and (v.rig as TrooperRig).gun == "z6" and plan.boot == 0.0
 	if z6 and plan.get("winds", false):
 		var wind := minf(WIND, plan.lead)

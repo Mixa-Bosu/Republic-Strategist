@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.177 (Dec 28): Life in cover, idle fire and better maps
+Casper: "When droids take cover they just stare at the rock theyre looking at, bit awkward", "The heads of all the troopers staring toward the enemy as they take cover looks a little awkward, can we have some looking forward, some looking at the enemy, and some idle fire that happens between the troopers and droids", "very occasionally one checks their rifle" and "I feel like the maps need a bit of rework to look a little better".
+
+- **Droids in cover** stand with a shoulder to their rock, rifle along it, near the edge they shoot from. They used to have their noses against it.
+- **Everybody looks about.** Each man and droid makes up his own mind: one of the enemy, round the edge of his cover, straight ahead, out to a side, a mate (who may look back), his rifle. The more of them watch the enemy already, the less the next one does. Nobody looks into the rock he's behind. Shots, hits and orders turn heads.
+- **Idle fire:** while you think, somebody leans out now and then, fires one to three shots and ducks back, and sometimes he gets an answer. Damage: none. The longer you take, the rarer it gets, and it stops the moment you give an order. Snipers, the clone you have selected and droids who don't know of you stay out of it. Works aboard ships too.
+- **Passing the time:** every 9 to 24 seconds one of them does something: a trooper checks his rifle or taps his comlink, a droid nods, shakes its head, looks round or mumbles something to the next one.
+- **The ground of all twelve worlds:** two tones instead of one flat colour, sand and snow gathered at the foot of rocks, walls and crates, and a soft dark edge where they stand, so nothing floats any more. New craters, burns and tread marks. Mustafar, Christophsis, Umbara, Kamino and Coruscant have other ground.
+- **Rocks belong to their world:** scanned boulders take the colour of the cliffs behind them, with dust at the foot and sand, snow or moss on top. Broken stone lies round them.
+- **Crystals** on Christophsis and Mygeeto are dark and clear with light along their edges, no longer pale blue plastic. Felucia's pitchers lean and have mossy feet. Kamino's green tubes are cloning tanks with pale blue water.
+- **Light:** Christophsis, Umbara, Mustafar and Kashyyyk were so dark that droids got lost in them. You can see who stands where now, and night is still night.
+- Gone: the empty white boxes that stood about as cover, crates that were black or open at one end.
+- For other code: `Gaze` (what he looks at, `stir()` turns his head), `Lull` (idle fire and pastimes, `Lull.on`), `ClipMix`, `GroundFeet` (where things meet the ground), `Terrain.SHADES` and `MapLand.RUBBLE` per world.
+
 ## v0.176 (Dec 28): You shut the shuttle's hatch for Christophsis, and the Emberwake is in the picture
 Casper, from his playthrough: "When scenes load we see a black screen with some dialogue and i think its hunker talking about his hair, can we have proper loading screens? The cutscenes I made are supposed to be that, also where is the cutscene or at least parts of it such as just using the bit where the commanding officer, you in this case, closes the door to the Nu shuttle with the two other troopers in there when you go for the christophsis mission?"
 

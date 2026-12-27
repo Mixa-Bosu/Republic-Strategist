@@ -79,7 +79,7 @@ const WORLDS := {
 		"kit": ["sandbags", "durasteel", "drums", "engine", "pipes_low", "ammo", "scrap", "container", "shield", "genny", "silo", "rack", "wall_high"],
 		"sets": ["tanks", "racks", "yard", "depot", "tower", "camp", "vulture", "laat", "dead_tank", "dead_aat"]},
 	"mustafar": {"wild": 0.45, "land": ["low_ledge", "low_grey", "low_orange", "tall_block", "tall_crag", "tall_slab"],
-		"kit": ["durasteel", "pipes_low", "bank", "duct", "drums", "cargo", "tank", "genny", "silo", "shield", "stack"],
+		"kit": ["durasteel", "pipes_low", "bank", "drums", "cargo", "tank", "genny", "silo", "shield", "stack"],
 		"sets": ["yard", "depot", "racks", "pad", "vulture", "dead_aat"]},
 	"tatooine": {"wild": 0.5, "land": ["low_ledge", "low_cream", "low_orange", "tall_layer", "tall_slab", "tall_block"],
 		"kit": ["sandbags", "wood", "cases", "tarp_low", "drums", "scrap", "tarp_high", "container", "silo", "stack"],
@@ -88,7 +88,7 @@ const WORLDS := {
 		"kit": ["sandbags", "wood", "wall_low", "slab", "ammo", "rubble", "wall_high", "stack", "tarp_high", "container"],
 		"sets": ["camp", "armour", "ruin", "tower", "tanks", "vulture", "laat", "dead_tank"]},
 	"utapau": {"wild": 0.5, "land": ["low_ledge", "low_cream", "low_orange", "tall_layer", "tall_slab", "tall_crag"],
-		"kit": ["sandbags", "pipes_low", "wood", "cases", "duct", "tank", "silo", "stack", "container"],
+		"kit": ["sandbags", "pipes_low", "wood", "cases", "drums", "tank", "silo", "stack", "container"],
 		"sets": ["camp", "depot", "yard", "pad", "tanks", "v19", "vulture", "dead_aat"]},
 	"kashyyyk": {"wild": 0.6, "land": ["low_mossy", "low_grey", "low_ledge", "stump", "log", "tall_cube", "tall_grey", "stump_high"],
 		"kit": ["sandbags", "wood", "ammo", "cases", "tarp_low", "tarp_high", "stack", "container"],
@@ -103,13 +103,13 @@ const WORLDS := {
 		"kit": ["sandbags", "durasteel", "cargo", "cases", "ammo", "container", "genny", "shield", "stack"],
 		"sets": ["camp", "armour", "yard", "depot", "tower", "vulture", "laat", "dead_aat"]},
 	"umbara": {"wild": 0.45, "land": ["low_grey", "low_ledge", "low_orange", "tall_pale", "tall_pale2", "tall_block"],
-		"kit": ["durasteel", "power", "cargo", "cases", "duct", "genny", "shield", "silo", "tank", "stack"],
+		"kit": ["durasteel", "power", "cargo", "cases", "drums", "genny", "shield", "silo", "tank", "stack"],
 		"sets": ["racks", "depot", "tanks", "camp", "v19", "laat", "dead_tank"]},
 	"outpost": {"wild": 0.3, "land": ["low_orange", "low_ledge", "low_grey", "tall_slab", "tall_block"],
 		"kit": ["sandbags", "slab", "wall_low", "ammo", "cases", "durasteel", "drums", "wall_high", "container", "stack", "genny", "tarp_high"],
 		"sets": ["camp", "armour", "tower", "pad", "ruin", "vulture", "v19", "dead_aat"]},
 	"kamino": {"wild": 0.0, "land": [],
-		"kit": ["durasteel", "cases", "power", "cargo", "duct", "shield", "container", "silo", "genny", "stack"], "sets": ["pad", "armour", "v19", "dead_tank"]},
+		"kit": ["durasteel", "cases", "power", "cargo", "bank", "shield", "container", "silo", "genny", "stack"], "sets": ["pad", "armour", "v19", "dead_tank"]},
 	"coruscant": {"wild": 0.0, "land": [],
 		"kit": ["road", "slab", "durasteel", "power", "cases", "cargo", "rubble", "container", "shield", "wall_high", "genny", "stack"],
 		"sets": ["yard", "ruin", "camp", "armour", "pad", "vulture", "dead_aat"]},
@@ -178,6 +178,7 @@ var _tall := []
 var _used := {}
 
 static var _halves := {}
+static var _open := {}
 
 
 static func has(key: String) -> bool:
@@ -238,14 +239,23 @@ func make(kind: String, two: bool) -> Node3D:
 	var n := model(String(what[0]), String(what[1]) if what.size() > 1 else "", Color.WHITE)
 	if n == null:
 		return null
-	if what.size() > 2:
-		_cut(n, String(what[0]))
 	var rock: bool = k.get("rock", false)
 	if rock:
 		EnvProps.tint(n, tint)
 		MapLand.dress_rock(world, n)
+	elif kind.begins_with("crystal") and MapLand.WORLDS[world].has("crystal"):
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = MapLand.crystal_mat(world, true)
 	else:
 		EnvProps.tint(n, _shade())
+		# (bare metal mirrors the sky: under a dark one a crate's far side went black)
+		for m in n.find_children("*", "MeshInstance3D", true, false):
+			for i in (m as MeshInstance3D).mesh.get_surface_count():
+				var own := (m as MeshInstance3D).get_surface_override_material(i) as BaseMaterial3D
+				if own != null:
+					own.metallic = minf(own.metallic, 0.35)
+	if what.size() > 2:
+		_cut(n, String(what[0]))
 	var s := EnvProps.size_of(n)
 	var tall: bool = k.get("tall", false)
 	var long := (CELL * 2.0 - 0.06) if two else CELL
@@ -280,6 +290,7 @@ static func _cut(n: Node3D, key: String) -> void:
 			var order := []
 			var keep := PackedInt32Array()
 			var at := {}
+			var cuts := []
 			for i in range(0, idx.size(), 3):
 				var poly := []
 				for q in 3:
@@ -291,6 +302,9 @@ static func _cut(n: Node3D, key: String) -> void:
 						poly.append([v0, v0, 0.0])
 					if (x0 <= mid) != (x1 <= mid):
 						poly.append([v0, v1, (mid - x0) / (x1 - x0)])
+				var ends := poly.filter(func(c): return c[0] != c[1])
+				if ends.size() == 2:
+					cuts.append(ends)
 				for q in range(1, poly.size() - 1):
 					for corner in [poly[0], poly[q], poly[q + 1]]:
 						if not at.has(corner):
@@ -310,13 +324,77 @@ static func _cut(n: Node3D, key: String) -> void:
 					for q in w:
 						to[i * w + q] = lerp(a[t][order[i][0] * w + q], a[t][order[i][1] * w + q], order[i][2])
 				b[t] = to
+			_cap(b, vs, a[Mesh.ARRAY_TEX_UV], cuts)
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
 			out.surface_set_material(s, mi.mesh.surface_get_material(s))
 		_halves[key] = out
 	mi.mesh = _halves[key]
+	# (the end that stood against its twin lies in shade in the model's own picture)
+	for s in mi.mesh.get_surface_count():
+		var m := mi.get_active_material(s) as BaseMaterial3D
+		if m != null and m.ao_enabled:
+			if not _open.has(m):
+				_open[m] = m.duplicate()
+				(_open[m] as BaseMaterial3D).ao_enabled = false
+			mi.set_surface_override_material(s, _open[m])
 	var box := mi.mesh.get_aabb()
 	mi.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z)
 	n.set_meta("size", box.size)
+
+
+## Close what the cut has opened: every loop of cut edges gets a lid in the paint
+## round it. cuts: pairs of [corner, corner, how far between them].
+static func _cap(b: Array, vs: PackedVector3Array, uv: PackedVector2Array, cuts: Array) -> void:
+	var loop := {}                 # a point on the cut -> the loop it belongs to
+	var root := func(k: Vector2i) -> Vector2i:
+		while loop[k] != k:
+			k = loop[k]
+		return k
+	var lines := []
+	for c in cuts:
+		var ends := []
+		for e in c:
+			var p := vs[e[0]].lerp(vs[e[1]], e[2])
+			ends.append([p, uv[e[0]].lerp(uv[e[1]], e[2]), Vector2i(roundi(p.y * 500.0), roundi(p.z * 500.0))])
+		if ends[0][2] == ends[1][2]:
+			continue
+		for e in ends:
+			if not loop.has(e[2]):
+				loop[e[2]] = e[2]
+		loop[root.call(ends[0][2])] = root.call(ends[1][2])
+		lines.append(ends)
+	var mids := {}
+	for l in lines:
+		var k: Vector2i = root.call(l[0][2])
+		var m: Array = mids.get(k, [Vector3.ZERO, 0, l[0][1]])
+		mids[k] = [m[0] + l[0][0] + l[1][0], m[1] + 2, m[2]]
+	var v: PackedVector3Array = b[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = b[Mesh.ARRAY_NORMAL]
+	var t = b[Mesh.ARRAY_TANGENT]
+	var u: PackedVector2Array = b[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = b[Mesh.ARRAY_INDEX]
+	for l in lines:
+		var m: Array = mids[root.call(l[0][2])]
+		var mid: Vector3 = m[0] / m[1]
+		# (one patch of paint for the whole lid: the edges' own would smear across it)
+		var flat := func(p: Vector3) -> Array: return [p, m[2] + Vector2(p.z - mid.z, mid.y - p.y) * 0.012]
+		var tri := [flat.call(l[0][0]), flat.call(l[1][0]), flat.call(mid)]
+		# (front faces run clockwise: seen from +x, where the other half was)
+		if ((tri[1][0] - tri[0][0]) as Vector3).cross(tri[2][0] - tri[0][0]).x > 0.0:
+			tri = [tri[1], tri[0], tri[2]]
+		for q in tri:
+			idx.append(v.size())
+			v.append(q[0])
+			n.append(Vector3.RIGHT)
+			u.append(q[1])
+			if t != null:
+				t.append_array([0.0, 0.0, -1.0, 1.0])
+	b[Mesh.ARRAY_VERTEX] = v
+	b[Mesh.ARRAY_NORMAL] = n
+	b[Mesh.ARRAY_TEX_UV] = u
+	b[Mesh.ARRAY_INDEX] = idx
+	if t != null:
+		b[Mesh.ARRAY_TANGENT] = t
 
 
 # ================================================================ beside the field

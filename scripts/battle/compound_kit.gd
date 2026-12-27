@@ -22,19 +22,19 @@ const PLATE := ["metal_plates_015", 1.75, "b0a494", 0.2, 1.0, 0.1, 1.0]
 const SCUFF := "blue_metal_plate"
 const SCUFF_LIFT := 2.0
 const SKINS := {
-	"geonosis": {"wall": ["clay_block_wall", 3.0, "e4c0aa", 0.5, 1.0, 0.0, 1.15], "fort": ["concrete_wall_004", 3.5, "ecc4a8", 0.35, 1.0, 0.0, 1.05], "trim": RUST, "floor": ["metal_plates_015", 1.75, "c4a08a", 0.1, 1.0, 0.1, 1.0], "worn": "e0b498", "paint": "4e5666", "top": ["b8683c", 0.5]},
+	"geonosis": {"wall": ["clay_block_wall", 3.0, "e4c0aa", 0.5, 1.0, 0.0, 1.15], "fort": ["concrete_wall_004", 3.5, "ecc4a8", 0.35, 1.0, 0.0, 1.05], "trim": RUST, "floor": ["metal_plates_015", 1.75, "b8aca0", 0.45, 1.0, 0.1, 1.0], "worn": "e0b498", "paint": "4e5666", "top": ["b07850", 0.4]},
 	"tatooine": {"wall": ["clay_block_wall", 3.0, "fff0d8", 0.55, 1.0, 0.0, 1.25], "fort": ["concrete_wall_004", 3.5, "f8e4c4", 0.3, 1.0, 0.0, 1.2], "trim": RUST, "floor": PLATE, "worn": "f0dcb8", "paint": "5a6474", "top": ["d4b888", 0.6]},
 	"ryloth": {"wall": ["old_stone_wall", 3.0, "fff0d8", 0.1, 1.0, 0.0, 1.0], "fort": ["concrete_wall_004", 3.5, "f0e0c0", 0.3, 1.0, 0.0, 1.1], "trim": STEEL, "floor": PLATE, "worn": "e4d4b0", "paint": "505c70", "top": ["c0a878", 0.45]},
 	"utapau": {"wall": ["old_stone_wall", 3.0, "f4ece4", 0.45, 1.0, 0.0, 1.1], "fort": ["concrete_wall_004", 3.5, "e8dccc", 0.4, 1.0, 0.0, 1.1], "trim": RUST, "floor": PLATE, "worn": "dcd4c4", "paint": "505c70", "top": ["b8a890", 0.45]},
-	"kashyyyk": {"wall": ["wood_trunk_wall", 2.6, "f4e4d0", 0.15, 1.0, 0.0, 1.35], "fort": ["concrete_wall_004", 3.5, "c0bca4", 0.35, 1.0, 0.0, 1.0], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "8c8878", 0.2, 1.0, 0.1, 1.0], "worn": "b09878", "paint": "4a5a48", "top": ["4e6230", 0.75]},
-	"felucia": {"wall": ["blue_metal_plate", 3.0, "c4ccb0", 0.8, 1.6, 0.15, 1.6], "trim": RUST, "floor": ["metal_plates_015", 1.75, "98a084", 0.2, 1.0, 0.1, 1.0], "worn": "c8ccb8", "paint": "6e4c62", "top": ["567a34", 0.8]},
+	"kashyyyk": {"wall": ["wood_trunk_wall", 2.6, "f4e4d0", 0.15, 1.0, 0.0, 1.35], "fort": ["concrete_wall_004", 3.5, "c0bca4", 0.35, 1.0, 0.0, 1.0], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "9c988c", 0.4, 1.0, 0.1, 1.0], "worn": "b09878", "paint": "4a5a48", "top": ["4e5c34", 0.4]},
+	"felucia": {"wall": ["blue_metal_plate", 3.0, "c4ccb0", 0.8, 1.6, 0.15, 1.6], "trim": RUST, "floor": ["metal_plates_015", 1.75, "a4a298", 0.5, 1.0, 0.1, 1.0], "worn": "c8ccb8", "paint": "6e4c62", "top": ["52643a", 0.4]},
 	"outpost": {"wall": ["concrete_wall_004", 3.5, "f4dcc0", 0.2, 1.0, 0.0, 1.15], "trim": RUST, "floor": PLATE, "worn": "e4d0b8", "paint": "505c70", "top": ["b8886a", 0.4]},
 	"coruscant": {"wall": ["concrete_wall_004", 3.5, "dcdce4", 0.6, 1.0, 0.0, 1.1], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "a0a0a8", 0.4, 1.0, 0.1, 1.0], "worn": "dcdcdc", "paint": "7a463c", "top": ["808080", 0.0]},
 	"kamino": {"wall": ["blue_metal_plate", 3.0, "eceef0", 1.0, 0.9, 0.1, 2.0], "trim": ["blue_metal_plate", 3.0, "a0a4a8", 0.95, 0.9, 0.25, 1.4], "floor": ["metal_plates_015", 1.75, "a8b4c4", 0.3, 0.7, 0.1, 1.1], "worn": "e8f0f8", "paint": "4c6c88", "top": ["808890", 0.0]},
-	"christophsis": {"wall": ["blue_metal_plate", 3.0, "c0cce0", 0.5, 1.3, 0.15, 1.7], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "8c9cb8", 0.2, 1.0, 0.1, 1.0], "worn": "d0dcf0", "paint": "8a6444", "top": ["8898b0", 0.2]},
-	"mygeeto": {"wall": ["concrete_wall_004", 3.5, "d4e0f0", 0.5, 1.0, 0.0, 1.1], "trim": ["blue_metal_plate", 3.0, "98a4b4", 0.5, 1.5, 0.2, 1.4], "floor": ["metal_plates_015", 1.75, "a0acbc", 0.3, 1.0, 0.1, 1.0], "worn": "e8f0f8", "paint": "505c70", "top": ["f0f6ff", 1.0]},
-	"umbara": {"wall": ["blue_metal_plate", 3.0, "a49ec0", 0.6, 1.2, 0.2, 1.8], "trim": ["metal_plates_013", 4.0, "8c88a4", 0.7, 1.0, 0.25, 1.3], "floor": ["metal_plates_015", 1.75, "706c88", 0.4, 1.0, 0.1, 1.2], "worn": "b0a8cc", "paint": "3c6a74", "top": ["4a4660", 0.3]},
-	"mustafar": {"wall": ["metal_plates_013", 4.0, "b8a498", 0.15, 1.0, 0.2, 1.3], "trim": ["blue_metal_plate", 3.0, "7c7068", 0.8, 1.6, 0.25, 1.4], "floor": ["metal_plates_015", 1.75, "786a62", 0.3, 1.0, 0.1, 1.1], "worn": "c0a898", "paint": "7a4030", "top": ["2c2420", 0.6]},
+	"christophsis": {"wall": ["blue_metal_plate", 3.0, "c0cce0", 0.5, 1.3, 0.15, 1.7], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "98a2b2", 0.4, 1.0, 0.1, 1.0], "worn": "d0dcf0", "paint": "8a6444", "top": ["8898b0", 0.2]},
+	"mygeeto": {"wall": ["concrete_wall_004", 3.5, "d4e0f0", 0.5, 1.0, 0.0, 1.1], "trim": ["blue_metal_plate", 3.0, "98a4b4", 0.5, 1.5, 0.2, 1.4], "floor": ["metal_plates_015", 1.75, "c0c8d2", 0.4, 1.0, 0.1, 1.4], "worn": "e8f0f8", "paint": "505c70", "top": ["f0f6ff", 1.0]},
+	"umbara": {"wall": ["blue_metal_plate", 3.0, "a49ec0", 0.6, 1.2, 0.2, 1.8], "trim": ["metal_plates_013", 4.0, "8c88a4", 0.7, 1.0, 0.25, 1.3], "floor": ["metal_plates_015", 1.75, "888698", 0.5, 1.0, 0.1, 1.2], "worn": "b0a8cc", "paint": "3c6a74", "top": ["4a4660", 0.3]},
+	"mustafar": {"wall": ["metal_plates_013", 4.0, "b8a498", 0.15, 1.0, 0.2, 1.3], "trim": ["blue_metal_plate", 3.0, "7c7068", 0.8, 1.6, 0.25, 1.4], "floor": ["metal_plates_015", 1.75, "8c8480", 0.5, 1.0, 0.1, 1.1], "worn": "c0a898", "paint": "7a4030", "top": ["2c2420", 0.6]},
 }
 
 static var _mats := {}
@@ -103,7 +103,8 @@ static func _dirty(m: ShaderMaterial, key: String, p: Array, which: String) -> v
 	m.set_shader_parameter("wear", 0.45 if which in ["wall", "deck"] else 0.7)
 	m.set_shader_parameter("paint", _v(s.paint))
 	var g: Array = Terrain.BIOMES.get(key, Terrain.BIOMES.outpost).ground
-	m.set_shader_parameter("earth", _v(g[0]))
+	# (where it is green, what splashes up a wall is still mud)
+	m.set_shader_parameter("earth", _v({"felucia": "4c4232", "kashyyyk": "4a4032"}.get(key, g[0])))
 	m.set_shader_parameter("foot", 0.35 if key in ["kamino", "coruscant"] else 0.8)
 	m.set_shader_parameter("top_col", _v(s.top[0]))
 	m.set_shader_parameter("top_much", float(s.top[1]) * (0.55 if which == "floor" else 1.0))

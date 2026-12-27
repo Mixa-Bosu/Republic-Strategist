@@ -41,6 +41,9 @@ var _reached := 0.0              # the straighter of the arms at work, 0 to 1
 ## How far down he may bend his head to look (degrees; more when he has a man
 ## by the shoulders).
 var look_down := LOOK_PITCH
+## How quickly his head goes round to it, as a spring (radians a second at its
+## stiffest): it sets off gently and comes to rest. 0 = straight at it, the old way.
+var look_quick := 0.0
 
 ## A man who can't stand (v0.78.2): he lies on his back whatever clip he fell
 ## in, and somebody may have him under the arms. null = he can. Else:
@@ -59,6 +62,7 @@ var _last: Array[Transform3D] = []
 var _look_w := 0.0
 var _aim_dir := Vector3.FORWARD  # the way the barrel points now, in the rig's space (it swings, it doesn't snap)
 var _look_dir := Vector3.BACK
+var _look_v := Vector2.ZERO            # (how fast it is going round, and up)
 var _kick := 0.0                 # the shot: back and up, a spring
 var _kick_v := 0.0
 var _time := 0.0
@@ -184,6 +188,14 @@ func kicked() -> float:
 	return clampf(_kick, -0.2, 1.4)
 
 
+## Where his eyes are (world space).
+func eyes() -> Vector3:
+	var sk := get_skeleton()
+	if _head == -1 or sk == null:
+		return rig.global_position + Vector3(0, 1.6, 0)
+	return sk.global_transform * last_pose(_head).origin + Vector3(0, 0.08, 0)
+
+
 ## Which way his chest faces against the way the clip's rest does, about the
 ## upright (radians, in the rig's space): half a turn with his back to a wall.
 func chest_yaw() -> float:
@@ -194,6 +206,11 @@ func chest_yaw() -> float:
 	var to_rig := (rig.global_transform.affine_inverse() * sk.global_transform).basis.orthonormalized()
 	var f := to_rig * (turn * (to_rig.inverse() * Vector3(0, 0, 1)))
 	return atan2(f.x, f.z)
+
+
+## Which way his head is turned now (radians, in the rig's space).
+func looks_yaw() -> float:
+	return atan2(_look_dir.x, _look_dir.z)
 
 
 ## From one clip into the next (v0.150): he keeps the speed he had, slows
@@ -299,7 +316,7 @@ func _boots_step(sk: Skeleton3D) -> void:
 		boots = Boots.new(r)
 	var c := String(r._player.current_animation)
 	var goes := "walk" in c or "run" in c or "sprint" in c or "strafe" in c
-	var mine := limp == null and not r._dying and (not "/" in c or c.begins_with("pistol/") or c in FOOTWORK)
+	var mine := limp == null and not r._dying and (not "/" in c or c.begins_with("pistol/") or c.begins_with("mix/") or c in FOOTWORK)
 	var hold := r.in_hands()
 	if hold != null:
 		var st: Array = hold.stand(TrooperRig.ease(aim_w))
@@ -320,6 +337,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	if rig is TrooperRig:
 		_ease_step(sk)
 		_boots_step(sk)
+	elif rig is DroidRig and (rig as DroidRig).kind != "droideka":
+		_ease_step(sk)
 	# The springs: stiff enough to be over in about a third of a second.
 	_kick_v += (-260.0 * _kick - 22.0 * _kick_v) * dt
 	_kick += _kick_v * dt
@@ -378,8 +397,21 @@ func _process_modification_with_delta(delta: float) -> void:
 				round -= TAU * signf(round)
 			round = clampf(round, -deg_to_rad(LOOK_YAW), deg_to_rad(LOOK_YAW))
 			now = clampf(now, -deg_to_rad(LOOK_YAW), deg_to_rad(LOOK_YAW))
-			round = at + now + clampf((round - now) * (1.0 - exp(-7.0 * dt)), -7.0 * dt, 7.0 * dt)
-			var high := lerpf(asin(clampf(_look_dir.y, -1.0, 1.0)), asin(clampf(want.y, -1.0, 1.0)), 1.0 - exp(-7.0 * dt))
+			var high := asin(clampf(_look_dir.y, -1.0, 1.0))
+			var to := asin(clampf(want.y, -1.0, 1.0))
+			if look_quick > 0.0:
+				if _look_w < 0.02:
+					_look_v = Vector2.ZERO
+				var n := maxi(1, ceili(dt / 0.012))
+				var d := dt / n
+				for i in n:
+					_look_v += (Vector2(round - now, to - high) * look_quick * look_quick - _look_v * 2.0 * look_quick) * d
+					now += _look_v.x * d
+					high += _look_v.y * d
+				round = at + now
+			else:
+				round = at + now + clampf((round - now) * (1.0 - exp(-7.0 * dt)), -7.0 * dt, 7.0 * dt)
+				high = lerpf(high, to, 1.0 - exp(-7.0 * dt))
 			_look_dir = Vector3(sin(round) * cos(high), sin(high), cos(round) * cos(high))
 		var lw := TrooperRig.ease(_look_w) * (1.0 - w)
 		var turn := (sk.get_bone_global_pose(_head).basis.orthonormalized() * sk.get_bone_global_rest(_head).basis.orthonormalized().inverse())

@@ -52,6 +52,11 @@ func add(thing: Node3D) -> void:
 		cs.global_transform = mi.global_transform
 
 
+## The shapes of everything that stands here, one list for each thing.
+func standing() -> Array:
+	return _of.values().filter(is_instance_valid).map(func(b): return (b as Node).get_children())
+
+
 ## The ground, floors, steps and whatever else is too low to stop a man, as
 ## they are drawn: a droid's pieces come to rest on them (DroidWreck).
 func lay_floor(roots: Array) -> void:

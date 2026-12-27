@@ -11,6 +11,8 @@ extends RefCounted
 ## rock: [texture in assets/ground, metres per tile, tint, desaturate];
 ## level: how light that rock is (0-1).
 ## shape / high: the far country. spires: [style, how many, from, to metres].
+## boulder, stone: the rocks on the field, where they are not the cliffs' own
+## (as rock and level); settle, dust: how much lies on them (scan_rock.gdshader).
 ## clutter: [file, how many, smallest, biggest scale, where] with where =
 ## "all" (the field too) or "edge" (outside it); a tint as a sixth.
 ## v0.87, scans in assets/env/nature:
@@ -23,22 +25,22 @@ extends RefCounted
 ## marks: [what (puddle, crack, pitted, stripes), how many, smallest, biggest
 ## size in metres]: what lies on the ground itself.
 const WORLDS := {
-	"geonosis": {"level": 0.36, "rock": ["cliff_side", 13.0, "ffd2b4", 0.0], "shape": "mesas", "high": 30.0, "spires": ["hoodoo", 15, 7.0, 24.0],
+	"geonosis": {"level": 0.36, "stone": 0.25, "boulder": ["cliff_side", 13.0, "f0a488", 0.0], "rock": ["cliff_side", 13.0, "ffd2b4", 0.0], "shape": "mesas", "high": 30.0, "spires": ["hoodoo", 15, 7.0, 24.0],
 		"cliffs": [["cliff_red", "cliff_boulders", "cliff_strata_a"], 3, "", 1.45], "hero": [["rock_arch", 1, 2.2, 3.2, ""], ["vent", 5, 0.8, 1.8, ""]],
 		"grow": [["tree_dead", 9, 0.7, 1.2, "edge", "c0a898"], ["low_columns", 10, 0.8, 1.5, "edge", "e8b098"]],
 		"clutter": [["stones", 900, 0.8, 3.4, "all", "e8a888"], ["driftwood", 26, 0.8, 1.6, "edge", "d8b8a0"]]},
-	"mustafar": {"level": 0.2, "rock": ["dark_rock", 11.0, "c0a89c", 0.5], "shape": "ridges", "high": 40.0, "spires": ["hoodoo", 12, 6.0, 20.0],
+	"mustafar": {"level": 0.2, "stone": 0.17, "boulder": ["dark_rock", 11.0, "d8d0cc", 0.8], "rock": ["dark_rock", 11.0, "c0a89c", 0.5], "shape": "ridges", "high": 40.0, "spires": ["hoodoo", 12, 6.0, 20.0],
 		"cliffs": [["cliff_face", "cliff_strata_b", "cliff_boulders"], 3, "", 1.3], "hero": [["vent", 9, 1.0, 3.0, ""], ["rock_arch", 1, 1.8, 2.6, ""]],
 		"clutter": [["stones", 900, 0.9, 3.8, "all", "6a5c58"]]},
-	"tatooine": {"level": 0.52, "rock": ["marble_cliff_03", 15.0, "fff0d4", 0.3], "shape": "mesas", "high": 20.0, "spires": ["butte", 8, 5.0, 12.0],
+	"tatooine": {"level": 0.52, "stone": 0.44, "rock": ["marble_cliff_03", 15.0, "fff0d4", 0.3], "shape": "mesas", "high": 20.0, "spires": ["butte", 8, 5.0, 12.0],
 		"cliffs": [["cliff_boulders", "cliff_face"], 2, "", 1.2], "hero": [["rock_arch", 1, 1.4, 2.0, ""], ["giant_shell", 1, 0.8, 1.1, "e8dcc8"]],
 		"grow": [["tree_dead", 7, 0.6, 1.0, "edge", "d8ccb8"], ["dead_trunk", 6, 0.7, 1.2, "edge", "e0d4c0"], ["low_columns", 8, 0.8, 1.4, "edge", "f0dcb8"]],
 		"clutter": [["stones", 700, 0.8, 3.2, "all", "f0dcb8"], ["bush", 30, 0.7, 1.4, "edge", "d8cc98"], ["driftwood", 14, 0.8, 1.5, "edge"]]},
-	"ryloth": {"level": 0.5, "rock": ["marble_cliff_03", 15.0, "ffe6c0", 0.35], "shape": "mesas", "high": 26.0, "spires": ["butte", 9, 5.0, 14.0],
+	"ryloth": {"level": 0.5, "stone": 0.42, "rock": ["marble_cliff_03", 15.0, "ffe6c0", 0.35], "shape": "mesas", "high": 26.0, "spires": ["butte", 9, 5.0, 14.0],
 		"cliffs": [["cliff_boulders", "cliff_strata_a", "cliff_strata_b"], 3, "", 1.3], "hero": [["rock_arch", 2, 1.7, 3.0, ""], ["rock_tree", 3, 0.9, 1.4, "f0ecc8"]],
 		"grow": [["tree_quiver", 14, 0.9, 1.6, "edge", "f0e8d0"], ["tree_aloe", 20, 0.7, 1.4, "edge", "e8e0c8"], ["dead_trunk", 6, 0.7, 1.3, "edge"]],
 		"clutter": [["stones", 800, 0.8, 3.4, "all", "f0dcb8"], ["bush", 90, 0.8, 1.9, "edge", "d8d0a0"], ["grass", 260, 0.6, 1.3, "all", "f0dc9c"], ["driftwood", 24, 0.8, 1.6, "edge"], ["branch", 24, 0.7, 1.2, "all"]]},
-	"utapau": {"level": 0.5, "rock": ["marble_cliff_03", 17.0, "f0e6d8", 0.6], "shape": "mesas", "high": 30.0, "spires": ["hoodoo", 11, 6.0, 18.0],
+	"utapau": {"level": 0.5, "stone": 0.4, "rock": ["marble_cliff_03", 17.0, "f0e6d8", 0.6], "shape": "mesas", "high": 30.0, "spires": ["hoodoo", 11, 6.0, 18.0],
 		"cliffs": [["cliff_strata_b", "cliff_strata_a", "cliff_boulders"], 3, "", 1.3], "hero": [["rock_arch", 2, 1.6, 3.2, ""], ["giant_shell", 2, 0.9, 1.5, "e8dcc8"]],
 		"grow": [["tree_aloe", 14, 0.7, 1.3, "edge", "d8d4c0"], ["tree_dead", 7, 0.7, 1.1, "edge", "d0c8b8"], ["low_columns", 10, 0.8, 1.5, "edge", "e8dcc8"]],
 		"clutter": [["stones", 900, 0.8, 3.6, "all", "e8dcc8"], ["bush", 40, 0.7, 1.5, "edge", "c8c0a0"], ["driftwood", 30, 0.8, 1.7, "edge"]]},
@@ -46,23 +48,23 @@ const WORLDS := {
 		"cliffs": [["cliff_red", "cliff_strata_a", "cliff_strata_b"], 3, "", 1.35], "hero": [["rock_arch", 1, 1.8, 2.8, ""]],
 		"grow": [["tree_small", 7, 0.7, 1.1, "edge", "c8c090"], ["tree_dead", 8, 0.7, 1.2, "edge", "d0bca8"], ["low_columns", 8, 0.8, 1.4, "edge", "e8b898"]],
 		"clutter": [["stones", 900, 0.8, 3.4, "all", "d8c8b4"], ["bush", 110, 0.8, 1.9, "edge", "b8bc94"], ["branch", 26, 0.7, 1.2, "all"], ["grass", 420, 0.7, 1.4, "all", "f0dca0"]]},
-	"kashyyyk": {"level": 0.27, "rock": ["bark_brown_02", 5.0, "e8d8c0", 0.15], "far": ["rocky_terrain", 12.0, "d8e0c0", 0.2], "shape": "hills", "high": 26.0, "spires": ["trunk", 13, 34.0, 52.0],
+	"kashyyyk": {"level": 0.27, "stone": 0.33, "settle": 0.8, "boulder": ["rocky_terrain", 12.0, "d8dcd0", 0.8], "rock": ["bark_brown_02", 5.0, "e8d8c0", 0.15], "far": ["rocky_terrain", 12.0, "d8e0c0", 0.2], "shape": "hills", "high": 26.0, "spires": ["trunk", 13, 34.0, 52.0],
 		"war": [7, 6, 2], "cliffs": [["cliff_grey_a", "cliff_grey_b", "cliff_plate"], 2, "b8bca0", 1.2], "hero": [["tree_great", 4, 0.8, 1.3, "d8e0b0"], ["roots:root_arch", 5, 1.0, 2.6, "c8c0a8"], ["roots:root_wall", 5, 0.9, 1.8, "c8c0a8"], ["root_bank", 6, 0.9, 1.6, "a8987c"]],
 		"grow": [["fern_big:fern_tree", 26, 0.9, 1.9, "edge", "c0d498"], ["fern_big:fern_big", 60, 0.7, 1.3, "edge", "b8cc90"], ["fern_big:fern_mid", 60, 0.5, 0.9, "all", "b8cc90"], ["tree_jungle", 11, 0.9, 1.6, "edge", "c8d8a0"], ["tree_small", 9, 0.8, 1.5, "edge", "b8c890"]],
 		"marks": [["puddle", 9, 1.6, 4.2]],
 		"clutter": [["grass", 3600, 0.7, 1.7, "all", "e8f0b8"], ["fern", 230, 0.9, 1.9, "edge", "c8dca0"], ["stones", 260, 1.0, 3.4, "all", "a8a898"], ["log", 7, 1.2, 2.1, "edge"], ["branch", 60, 0.7, 1.4, "all"]]},
-	"felucia": {"level": 0.36, "rock": ["rocky_terrain", 11.0, "e0d8d0", 0.3], "shape": "hills", "high": 20.0, "fungus": 26,
+	"felucia": {"level": 0.36, "stone": 0.33, "settle": 0.85, "boulder": ["rocky_terrain", 11.0, "d0d8d0", 0.8], "rock": ["rocky_terrain", 11.0, "e0d8d0", 0.3], "shape": "hills", "high": 20.0, "fungus": 26,
 		"war": [7, 6, 0], "cliffs": [["cliff_grey_b", "cliff_grey_a"], 1, "b8c8a8", 1.2], "hero": [["root_bank", 5, 0.9, 1.5, "9c8c78"], ["roots:root_arch", 3, 1.0, 2.2, "a8b898"]],
 		"grow": [["fel_tree", 14, 0.9, 1.9, "edge"], ["fel_caladium", 26, 0.6, 1.5, "edge"], ["fel_orbifolia", 24, 0.7, 1.7, "edge", "d8d0e0"], ["fel_fleshy", 20, 0.4, 1.3, "edge"], ["fern_big:fern_mid", 40, 0.5, 1.0, "all", "b0dc98"], ["fern_big:fern_tree", 12, 1.0, 2.0, "edge", "b0e0a0"], ["tree_jungle", 5, 0.9, 1.4, "edge", "b8e0a0"]],
 		"marks": [["puddle", 12, 1.6, 4.2]],
 		"clutter": [["grass", 3200, 0.8, 1.9, "all", "d0f090"], ["broadleaf", 170, 1.0, 2.4, "edge", "c0f0a8"], ["fern", 160, 1.0, 2.2, "edge", "a8e890"], ["stones", 200, 1.0, 3.0, "all", "b8b0a8"]]},
-	"christophsis": {"level": 0.32, "rock": ["rocky_terrain", 12.0, "a8b8d8", 0.9], "shape": "ridges", "high": 18.0, "crystals": [30, 5.0, 17.0, 60, 18.0, 62.0],
+	"christophsis": {"level": 0.32, "stone": 0.4, "rock": ["rocky_terrain", 12.0, "a8b8d8", 0.9], "shape": "ridges", "high": 18.0, "crystals": [30, 5.0, 17.0, 60, 18.0, 62.0],
 		"crystal": ["0c3a66", "8fe4ff", 0.75], "cliffs": [["cliff_boulders", "cliff_strata_a", "cliff_strata_b"], 2, "", 1.25],
 		"clutter": [["stones", 700, 0.9, 3.6, "all", "98a8c8"]]},
 	"mygeeto": {"level": 0.46, "war": [12, 5, 3], "rock": ["rocky_terrain", 11.0, "a4b4cc", 0.9], "shape": "ridges", "high": 46.0, "crystals": [12, 4.0, 12.0, 26, 14.0, 44.0],
 		"crystal": ["5e8fb8", "dcf4ff", 0.3], "cliffs": [["cliff_boulders", "cliff_strata_a", "cliff_strata_b"], 3, "", 1.25], "hero": [["rock_arch", 1, 1.8, 3.0, ""]],
 		"clutter": [["stones", 500, 0.9, 3.4, "all", "c0ccd8"]]},
-	"umbara": {"level": 0.18, "rock": ["dark_rock", 9.0, "6a6684", 0.7], "shape": "ridges", "high": 30.0, "dim": 0.45, "spires": ["needle", 15, 8.0, 26.0], "lanterns": 90,
+	"umbara": {"level": 0.18, "stone": 0.3, "rock": ["dark_rock", 9.0, "6a6684", 0.7], "shape": "ridges", "high": 30.0, "dim": 0.45, "spires": ["needle", 15, 8.0, 26.0], "lanterns": 90,
 		"cliffs": [["cliff_boulders", "cliff_strata_a"], 2, "", 1.25], "hero": [["rock_arch", 1, 1.6, 2.4, ""]],
 		"grow": [["umbara_aloe", 16, 0.8, 2.0, "edge"], ["umbara_caladium", 34, 0.5, 1.5, "edge"], ["tree_dead", 10, 0.8, 1.6, "edge", "383448"]],
 		"marks": [["puddle", 10, 1.6, 4.2]],
@@ -244,13 +246,45 @@ static func rock_mat(key: String, which := "rock") -> ShaderMaterial:
 	return m
 
 
-## On these worlds the scanned boulders wear the world's own rock too (their
-## photo is a sun-baked brown).
+## The scanned boulders come from ten places on Earth: each keeps its own
+## cracks and edges, and takes the colour of this world's cliffs, its dust round
+## the foot and its sand or snow on top (scan_rock.gdshader).
 static func dress_rock(key: String, n: Node3D) -> void:
-	if n == null or not key in ["mygeeto", "umbara", "christophsis", "mustafar"]:
+	if n == null or not WORLDS.get(key, {}).has("rock"):
 		return
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).material_override = rock_mat(key, "boulder")
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var base := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if base != null and base.albedo_texture != null:
+				mi.set_surface_override_material(s, _scan_mat(key, base))
+
+
+static func _scan_mat(key: String, base: BaseMaterial3D) -> ShaderMaterial:
+	var id := "scan_%s_%d" % [key, base.get_instance_id()]
+	if _mats.has(id):
+		return _mats[id]
+	var w: Dictionary = WORLDS[key]
+	var r: Array = w.get("boulder", w.get("far", w.rock))
+	var g: Array = Terrain.GROUND[key].base
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/battle/scan_rock.gdshader")
+	m.set_shader_parameter("scan_albedo", base.albedo_texture)
+	m.set_shader_parameter("scan_normal", base.normal_texture)
+	m.set_shader_parameter("rock_albedo", load("%s%s_albedo.jpg" % [Terrain.GROUND_DIR, r[0]]))
+	m.set_shader_parameter("top_albedo", load("%s%s_albedo.jpg" % [Terrain.GROUND_DIR, g[0]]))
+	m.set_shader_parameter("rock_tint", _v(String(r[2])))
+	m.set_shader_parameter("rock_desat", float(r[3]))
+	m.set_shader_parameter("top_size", float(g[1]))
+	m.set_shader_parameter("top_tint", _v(String(g[2])))
+	m.set_shader_parameter("top_desat", float(g[3]))
+	m.set_shader_parameter("level", float(w.get("stone", w.get("level", 0.3))))
+	m.set_shader_parameter("settle", float(w.get("settle", 0.5)))
+	m.set_shader_parameter("dust", float(w.get("dust", 0.75)))
+	_mats[id] = m
+	return m
 
 
 static func _v(html: String) -> Vector3:
@@ -426,8 +460,8 @@ static func crystal_mesh(n: int) -> ArrayMesh:
 	return _meshes[id]
 
 
-static func crystal_mat(key: String) -> ShaderMaterial:
-	var id := key + "crystal"
+static func crystal_mat(key: String, cover := false) -> ShaderMaterial:
+	var id := key + "crystal" + ("_low" if cover else "")
 	if _mats.has(id):
 		return _mats[id]
 	var c: Array = WORLDS.get(key, {}).get("crystal", ["0c3a66", "8fe4ff", 0.7])
@@ -435,7 +469,9 @@ static func crystal_mat(key: String) -> ShaderMaterial:
 	m.shader = load("res://scripts/battle/crystal.gdshader")
 	m.set_shader_parameter("deep", _v(String(c[0])))
 	m.set_shader_parameter("bright", _v(String(c[1])))
-	m.set_shader_parameter("glow", float(c[2]))
+	m.set_shader_parameter("glow", maxf(float(c[2]) * 0.55, 0.36) if cover else float(c[2]))
+	if cover:                      # (the field's own clumps, FieldProps)
+		m.set_shader_parameter("high", 1.5)
 	_mats[id] = m
 	return m
 
@@ -543,7 +579,7 @@ static func fungus_mesh(kind: int, n: int) -> ArrayMesh:
 	var vs := PackedVector3Array()
 	var cs := PackedColorArray()
 	var idx := PackedInt32Array()
-	var segs := 40
+	var segs := 42
 	# [radius, height, colour, light through it, how wavy] from the ground up,
 	# over the cap and back underneath to the stalk.
 	var line := []
@@ -565,10 +601,11 @@ static func fungus_mesh(kind: int, n: int) -> ArrayMesh:
 			var t := k / 15.0
 			var r := 0.1 + 0.2 * pow(sin(minf(t * 1.12, 1.0) * PI * 0.86 + 0.16), 1.4)
 			line.append([r, t * 0.86, (c[2] as Color).lerp(c[3], t).lerp(c[0], 0.35 * (1.0 - t)), 0.25 + 0.3 * t, 0.07])
-		line.append([0.2, 0.93, c[3], 0.7, 0.16])
-		line.append([0.255, 0.985, c[4], 0.9, 0.2])
-		line.append([0.2, 0.95, c[4], 1.0, 0.16])
-		line.append([0.12, 0.78, c[4], 1.4, 0.05])
+		line.append([0.135, 0.91, c[3], 0.6, 0.12])
+		line.append([0.15, 0.965, (c[3] as Color).lerp(c[4], 0.5), 0.9, 0.3])
+		line.append([0.19, 0.99, c[4], 0.9, 0.34])
+		line.append([0.13, 0.955, c[4], 1.0, 0.2])
+		line.append([0.09, 0.78, c[2], 1.4, 0.05])
 		line.append([0.0, 0.55, c[4], 1.6, 0.0])
 	else:                 # shelves one over another up a stalk
 		for k in 4:
@@ -586,7 +623,11 @@ static func fungus_mesh(kind: int, n: int) -> ArrayMesh:
 		for i in segs + 1:
 			var a := TAU * (i % segs) / segs
 			var wave := 1.0 + float(q[4]) * (sin(a * 5.0 + ph) * 0.6 + sin(a * 3.0 + ph * 2.0) * 0.6 + sin(a * 11.0) * 0.15)
-			vs.append(Vector3(sin(a) * q[0] * wave, float(q[1]) + (wave - 1.0) * 0.12 * float(q[0]) * 4.0, cos(a) * q[0] * wave))
+			var bend := Vector2.ZERO
+			if kind == 1:        # (swollen between its ribs, and leaning over)
+				wave *= 1.0 - 0.17 * pow(absf(cos(a * 3.5 + ph)), 7.0) * sin(clampf(float(q[1]), 0.0, 1.0) * PI)
+				bend = Vector2(sin(ph), cos(ph)) * 0.13 * pow(float(q[1]), 2.0)
+			vs.append(Vector3(sin(a) * q[0] * wave + bend.x, float(q[1]) + (wave - 1.0) * 0.12 * float(q[0]) * 4.0, cos(a) * q[0] * wave + bend.y))
 			var col: Color = q[2]
 			cs.append(Color(col.r, col.g, col.b, q[3]))
 	for k in line.size() - 1:
@@ -940,6 +981,39 @@ static func _ocean(root: Node3D, rng: RandomNumberGenerator) -> void:
 	_lamp_posts(root, rng, Color("c8ecff"))
 
 
+## The laboratory pack's tank as the Kaminoans would have it: white metal, and
+## pale water with a light in it.
+static func clone_tank(n: Node3D) -> void:
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var base := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if base == null:
+				continue
+			var id := "tank_" + base.resource_name
+			if not _mats.has(id):
+				var own := base.duplicate() as BaseMaterial3D
+				if "Trim" in base.resource_name:
+					var img := base.albedo_texture.get_image()
+					if img.is_compressed():
+						img.decompress()
+					img.adjust_bcs(1.0, 1.0, 0.1)
+					own.albedo_texture = ImageTexture.create_from_image(img)
+					own.albedo_color = Color(0.86, 0.92, 0.97)
+				elif "Liquid" in base.resource_name:
+					own.albedo_texture = null
+					own.albedo_color = Color(0.42, 0.62, 0.70, 0.62)
+					own.emission_texture = null
+					own.emission = Color(0.36, 0.66, 0.78)
+					own.emission_energy_multiplier = 0.45
+				elif "Bubble" in base.resource_name:
+					own.emission_texture = null
+					own.emission = Color(0.7, 0.9, 1.0)
+					own.emission_energy_multiplier = 0.6
+				_mats[id] = own
+			mi.set_surface_override_material(s, _mats[id])
+
+
 static func _dome_mesh() -> ArrayMesh:
 	if _meshes.has("dome"):
 		return _meshes["dome"]
@@ -1089,6 +1163,112 @@ static func _scatter(root: Node3D, c: Array, noise: FastNoiseLite, flat: Vector2
 		left -= 1
 	for k in meshes.size():
 		_many(root, meshes[k], _clutter_mat(file, meshes[k], String(c[5]) if c.size() > 5 else "ffffff", 1.0), sets[k], not low)
+
+
+## Three chips of stone, a centimetre or two across at scale 1 / 10: a hundred
+## of them cost what one scanned stone does.
+static func _chip(k: int) -> ArrayMesh:
+	var id := "chip%d" % k
+	if _meshes.has(id):
+		return _meshes[id]
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 7
+	ball.rings = 3
+	var arr := ball.get_mesh_arrays()
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns := FastNoiseLite.new()
+	ns.seed = 61 + k * 7
+	ns.frequency = 0.9
+	for i in vs.size():
+		var v := vs[i]
+		v *= 1.0 + ns.get_noise_3dv(v * 2.0) * 0.9
+		vs[i] = v * [Vector3(1.0, 0.62, 0.8), Vector3(1.25, 0.5, 0.75), Vector3(0.8, 0.8, 0.85)][k]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)          # (chips have edges)
+	for i in arr[Mesh.ARRAY_INDEX]:
+		st.add_vertex(vs[i])
+	st.generate_normals()
+	_meshes[id] = st.commit()
+	return _meshes[id]
+
+
+## How much lies at the foot of things, per metre of their outline: chips of
+## the world's own rock (or of its pavement), and tufts where grass grows.
+const RUBBLE := {
+	"geonosis": [5.0, 0.0], "mustafar": [6.0, 0.0], "tatooine": [3.0, 0.0], "ryloth": [4.0, 1.0], "utapau": [4.5, 0.0], "outpost": [4.0, 1.2],
+	"kashyyyk": [2.0, 3.0], "felucia": [2.0, 3.0], "christophsis": [5.0, 0.0], "mygeeto": [2.0, 0.0], "umbara": [4.5, 0.0], "coruscant": [1.5, 0.0],
+}
+
+
+## feet: where everything on the field meets the ground. ground:
+## ground.call(x, z) = the height there, NAN where a floor lies over it.
+static func rubble(root: Node3D, key: String, feet: GroundFeet, rng: RandomNumberGenerator, ground: Callable) -> void:
+	var much: Array = RUBBLE.get(key, [])
+	if much.is_empty():
+		return
+	var chips := [[], [], []]
+	var tufts := [[], [], [], []]
+	var lay := func(kind: int, p: Vector2) -> void:
+		var h: float = ground.call(p.x, p.y)
+		if is_nan(h):
+			return
+		if kind == 0:
+			var s := lerpf(0.035, 0.2, pow(rng.randf(), 3.5))
+			chips[rng.randi() % 3].append(_stand(Vector3(p.x, h - s * 0.12, p.y), s, rng, 0.5))
+		else:
+			tufts[rng.randi() % 4].append(_stand(Vector3(p.x, h - 0.02, p.y), rng.randf_range(0.6, 1.25), rng, 0.2))
+	for i in range(0, feet.lines.size(), 2):
+		var a := feet.lines[i]
+		var b := feet.lines[i + 1]
+		for kind in 2:
+			var n := a.distance_to(b) * float(much[kind]) * 0.5
+			for q in mini(int(n) + (1 if rng.randf() < n - floorf(n) else 0), 40):
+				lay.call(kind, a.lerp(b, rng.randf()) + (b - a).normalized().orthogonal() * (0.1 + 0.6 * pow(rng.randf(), 2.0)) * (1.0 if rng.randf() < 0.5 else -1.0))
+	for hull in feet.outlines:
+		var mid := Vector2.ZERO
+		for i in hull.size() - 1:
+			mid += hull[i] / (hull.size() - 1)
+		for i in hull.size() - 1:
+			var a := hull[i]
+			var b := hull[i + 1]
+			for kind in 2:
+				var n := a.distance_to(b) * float(much[kind])
+				var count := int(n) + (1 if rng.randf() < n - floorf(n) else 0)
+				for q in mini(count, 40):
+					var p := a.lerp(b, rng.randf())
+					var out := (p - mid).normalized()
+					lay.call(kind, p + out * (0.02 + 0.75 * pow(rng.randf(), 2.2)))
+	for k in 3:
+		if not chips[k].is_empty():
+			_many(root, _chip(k), chip_mat(key), chips[k], false)
+	var row: Dictionary = WORLDS[key]
+	for c in row.clutter:
+		if String(c[0]) == "grass":
+			var kinds := _pieces("grass")
+			for k in kinds.size():
+				if not tufts[k].is_empty():
+					_many(root, kinds[k], _clutter_mat("grass", kinds[k], String(c[5]) if c.size() > 5 else "ffffff", 1.0), tufts[k], false)
+
+
+static func chip_mat(key: String) -> Material:
+	var id := "chip_" + key
+	if _mats.has(id):
+		return _mats[id]
+	if paved(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.3, 0.3, 0.31)
+		m.roughness = 0.95
+		_mats[id] = m
+	else:
+		var m := rock_mat(key, "boulder").duplicate() as ShaderMaterial
+		m.set_shader_parameter("rock_size", 0.9)
+		m.set_shader_parameter("top_from", 1.3)
+		m.set_shader_parameter("top_full", 1.5)
+		_mats[id] = m
+	return _mats[id]
 
 
 # ---------------------------------------------------------------- cliffs, arches, trees and tall plants (v0.87)
@@ -1376,9 +1556,10 @@ static func _marks(root: Node3D, c: Array, noise: FastNoiseLite, flat: Vector2, 
 	m.metallic = 0.0
 	match what:
 		"puddle":
-			m.albedo_color = Color(0.34, 0.36, 0.4)
+			# (the mud shows through: under a black sky it was a hole in the ground)
+			m.albedo_color = Color(0.36, 0.38, 0.42, 0.74)
 			m.roughness = 0.03
-			m.metallic = 0.55
+			m.metallic = 0.4
 			m.metallic_specular = 1.0
 		"stripes":
 			m.albedo_color = Color(0.8, 0.76, 0.7, 0.5)

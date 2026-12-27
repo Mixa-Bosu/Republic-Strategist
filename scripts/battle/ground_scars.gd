@@ -11,7 +11,8 @@ const PIX := 1024                 # the picture, square
 const WIDE := 66.0                # metres it covers, centred on the field
 const TILE := 256
 ## Kind -> which tiles of the sheet.
-const KINDS := {"crater": [0, 1, 2], "scorch": [3, 4], "treads": [5]}
+## (the old ones have had wind and rain on them: shallower, paler, no edge)
+const KINDS := {"crater": [0, 1, 2], "scorch": [3, 4], "treads": [5], "old_crater": [6, 7, 8], "old_scorch": [9, 10, 11]}
 
 static var _tiles := []
 
@@ -43,7 +44,8 @@ func stamp(p: Vector3, size: float, kind := "scorch", turn := -1, now := true) -
 	if _tiles.is_empty():
 		return
 	var pick: Array = KINDS.get(kind, KINDS.scorch)
-	var t := (_tiles[pick[randi() % pick.size()]] as Image).duplicate() as Image
+	var which: int = pick[randi() % pick.size()]
+	var t := (_tiles[which if which < _tiles.size() else which % 5] as Image).duplicate() as Image
 	var q := turn if turn >= 0 else randi() % 4
 	for i in q % 4:
 		t.rotate_90(CLOCKWISE)
@@ -70,7 +72,7 @@ func old_war(rng: RandomNumberGenerator, half: Vector2, craters: int, burns: int
 		# (big ones off the field: on it a man has to look like he can cross)
 		var p := Vector3(rng.randf_range(-1.5, 1.5) * half.x, 0, rng.randf_range(-1.5, 1.5) * half.y)
 		var inside := absf(p.x) < half.x and absf(p.z) < half.y
-		stamp(p, rng.randf_range(1.3, 2.4) if inside else rng.randf_range(2.6, 6.5), "crater", -1, false)
+		stamp(p, rng.randf_range(1.3, 2.4) if inside else rng.randf_range(2.6, 6.5), "crater" if i % 4 == 0 else "old_crater", -1, false)
 	for i in burns:
-		stamp(Vector3(rng.randf_range(-1.3, 1.3) * half.x, 0, rng.randf_range(-1.3, 1.3) * half.y), rng.randf_range(1.0, 3.4), "scorch", -1, false)
+		stamp(Vector3(rng.randf_range(-1.3, 1.3) * half.x, 0, rng.randf_range(-1.3, 1.3) * half.y), rng.randf_range(1.4, 4.2), "scorch" if i % 4 == 0 else "old_scorch", -1, false)
 	_tex.update(_img)

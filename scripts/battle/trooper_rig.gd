@@ -829,7 +829,7 @@ func _one_handed() -> bool:
 	var c := String(_player.current_animation) if _player != null else ""
 	if not armed or sidearm or both_hands:
 		return false
-	return c == "fight/throw" or (c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride", "board", "shuttle", "title"] and not BOTH_HANDS.has(c))
+	return c == "fight/throw" or c.begins_with("mix/comm") or (c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride", "board", "shuttle", "title"] and not BOTH_HANDS.has(c))
 
 
 func _run_player(delta: float) -> void:

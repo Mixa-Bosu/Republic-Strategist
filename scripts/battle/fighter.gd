@@ -38,6 +38,8 @@ const BODY := 0.30                  # half his width
 const STEP_OUT := 1.02              # how far to the side he steps to clear a wall
 const LOW_TURN := 0.98              # how far he sits turned from a crate (radians)
 const LEAN := 0.62                  # and how far he shows himself when he is the one shot at
+const ALONG := 1.45                 # how far a droid stands turned from a tall thing: its shoulder to it (radians)
+const EDGE := 0.38                  # and how far it goes along it, to the side it looks out from (metres)
 
 var view: BattleView
 var u: Dictionary
@@ -54,6 +56,10 @@ var eyes_on = null                  # what he is busy with and looks at (world s
 var free := false                   # he has the free clips (TrooperRig "rescue"); not with a pistol in both hands
 var flat := false                   # on his back, or getting up from it
 var pace := 1.0                     # how fast he gets about with what he carries (Guns)
+var gaze: Gaze                      # what he looks at when nobody wants anything of him
+var small := ""                     # a droid's own small move just now (a clip that goes on over how it stands), or ""
+var _small_over := ""               # (which stand that was made for,
+var _small_left := 0.0              # and for how long yet)
 var _shots := 0                     # since he last changed his power pack
 
 ## Where he has settled: {kind, dir (tile direction to the cover), side (+1 =
@@ -102,6 +108,8 @@ func setup(of: BattleView, unit: Dictionary, v: Dictionary) -> void:
 		var i := sk.find_bone("ValveBiped.Bip01_Pelvis")
 		if i != -1:
 			_hips = clampf((rig.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_rest(i)).origin.y * rig.scale.y, 0.5, 2.0)
+		if rig.body != null:
+			gaze = Gaze.new(self)
 
 
 # ================================================================ where to stand
@@ -124,6 +132,14 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 		out.yaw = atan2(near.x, near.y)
 	if view.rules == null or b2 and not clone:
 		out.pos = view.fit(at, at)
+		if near == Vector2.ZERO:
+			out.yaw = _open_yaw(cell, float(out.yaw))
+		return out
+	if not clone and near == Vector2.ZERO:
+		# (A droid on guard who knows of nobody: out in the open, and not with
+		# its nose to a rock.)
+		out.pos = view.fit(at, at)
+		out.yaw = _open_yaw(cell, float(out.yaw))
 		return out
 	# The side of his cover the danger comes from: every foe pulls, the near
 	# ones harder.
@@ -154,13 +170,28 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 	out.kind = HIGH if tall else LOW
 	var gap: float = view.cover_gap(cell, out.dir)     # from the tile's middle to the face of the thing
 	var room := (0.34 if tall else 0.50) if moves else BODY
+	if tall and moves and not clone:                             # (its shoulder, and the elbow of the arm that has the gun)
+		room = 0.46
 	if clone and not tall and _made().get("across", false):      # (a long gun lies between him and it)
 		room = 0.64 if _made().has("reach") else 0.57
 	out.pos = view.fit(at, at + Vector3(d2.x, 0.0, d2.y) * clampf(gap - room, -0.3, 0.8))
 	var wall_yaw := atan2(d2.x, d2.y)
 	if out.wall:
 		out.side = _step_side(cell, out.dir, near)
-	if tall:
+	if tall and moves and not clone:
+		# A droid has no way to stand with its back to a wall: it had its nose to
+		# the rock. (Casper: "When droids take cover they just stare at the rock
+		# theyre looking at".) Its shoulder to it, near the edge, looking out.
+		var round := int(out.side)
+		if round == 0:
+			var off := angle_difference(wall_yaw, float(out.yaw))
+			round = (1 if off > 0.0 else -1) if absf(off) > 0.12 else (1 if int(u.t.uid) % 2 == 0 else -1)
+		else:
+			var o := _beside(out.dir, round)
+			out.pos = view.fit(at, (out.pos as Vector3) + Vector3(o.x, 0.0, o.y) * EDGE)
+		out.turned = float(round)
+		out.yaw = wall_yaw + round * ALONG
+	elif tall:
 		out.yaw = wall_yaw
 	else:
 		# His shoulder to it, turned the way the foe is: straight on, his
@@ -177,6 +208,18 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 		out.turned = turned
 		out.yaw = wall_yaw + turned * LOW_TURN
 	return out
+
+
+## The way nearest to `yaw` in which nothing tall stands on the next tile.
+func _open_yaw(cell: Vector2i, yaw: float) -> float:
+	if view.rules == null:
+		return yaw
+	for k: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.57, -1.57, 2.3, -2.3, PI]:
+		var way := Vector2(sin(yaw + k), cos(yaw + k))
+		var c := cell + Vector2i(roundi(way.x), roundi(way.y))
+		if view.rules.cover_at(c) <= 0 or view.cover_top(c) < 1.2:
+			return yaw + k
+	return yaw
 
 
 ## Which side of a tall thing he would step out to: where there is room, on
@@ -274,6 +317,7 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 		view.after(delay, func(): _begin(job))
 	else:
 		_begin(job)
+	view.after(delay + 0.1, func(): view.stir(u, 0.55, minf(time, 3.0)))
 	return time + (0.12 if going_on else (DroidekaRig.OPEN + 0.05 if ball else 0.3))
 
 
@@ -1080,10 +1124,77 @@ func fired() -> void:
 			me.hold.show("reload", 1.0)
 			view.after(0.4, func(): Sfx.play_at("gun_reload", node, 0.0, 0.03, 1.25 if Guns.LIST[me.gun].get("small", false) else 0.8))
 			return
-		var c := "rescue/reload_low" if stance.kind == LOW else "rescue/reload"
+		# (with his back to the wall he stays that way: he used to turn round to it)
+		var c := "rescue/reload_low" if stance.kind == LOW else (ClipMix.clip(me._player, _clip, "rescue/reload") if stance.kind == HIGH else "rescue/reload")
 		if (rig as TrooperRig).gesture(c, 0.25, 1.15):
 			_shots = 0
 			view.after(0.55, func(): Sfx.play_at("gun_reload", node, 0.0, 0.03)))
+
+
+const COOK := "res://assets/anims/droid_cook.res"      # (a B1's clips with empty hands: its head and back are good for any of them)
+
+## Something small while nothing else is going on (Lull): he looks his rifle
+## over, a hand to his comlink, a pistol round his finger. A droid nods, shakes
+## its head or has a word with the next one. False if there is nothing for him.
+func pass_time(rng: RandomNumberGenerator) -> bool:
+	if not idle() or not moves or small != "":
+		return false
+	if not clone:
+		return _droid_time(rng)
+	var me := rig as TrooperRig
+	if me.is_gesturing() or not me.armed or me._tube_out() or me.hurt and stance.kind == OPEN:
+		return false
+	if me.hold != null:
+		var long := rng.randf_range(1.2, 2.0)
+		if _made().get("two", false) and stance.kind != LOW and rng.randf() < 0.5:
+			me.hold.twirl(1)
+			return true
+		me.hold.show("reload", long)
+		if gaze != null:
+			gaze.duck(long)
+		return true
+	if me.sidearm:
+		return false
+	var up := "shuttle/check_rifle" if rng.randf() < 0.68 else "shuttle/comm_press"
+	var c := up if stance.kind == OPEN and _clip == "idle" else ClipMix.clip(me._player, _clip, up)
+	if c == "" or not me.gesture(c, 0.5, rng.randf_range(0.9, 1.05)):
+		return false
+	if gaze != null:
+		gaze.rest(me._gesture_left + 0.1)
+	if up == "shuttle/check_rifle":
+		view.after(1.6, func():
+			if not done and me.is_gesturing() and view.shows(u):
+				Sfx.play_at("gun_reload", node, -9.0, 0.05, 1.12))
+	return true
+
+
+func _droid_time(rng: RandomNumberGenerator) -> bool:
+	if rig is DroidekaRig or not rig._player.has_animation(_clip) or _hand_busy():
+		return false
+	var lib: AnimationLibrary = DroidRig._lib(COOK)
+	if lib == null:
+		return false
+	var what: String = ["nod", "shake", "look", "sigh"][rng.randi() % 4]
+	var a := lib.get_animation(what)
+	small = ClipMix.clip(rig._player, _clip, a, ClipMix.HEAD)
+	if small == "":
+		return false
+	_small_over = _clip
+	_small_left = minf(a.length - 0.4, 4.2)
+	if gaze != null:
+		if what in ["nod", "shake"]:
+			var to := gaze.mate()              # (it says something to the next one)
+			if not to.is_empty() and rng.randf() < 0.6:
+				view.grunt(u, "chat", -8.0, 0.2)
+				if rng.randf() < 0.6:
+					view.grunt(to, "chat", -8.0, 1.6)
+			return true
+		gaze.rest(_small_left)
+	return true
+
+
+func _hand_busy() -> bool:
+	return rig is RadioRig and (rig as RadioRig).calling or int(u.get("stunned", 0)) > 0
 
 
 const KICK_AT := 0.8                 # when his boot lands, in seconds of the clip
@@ -1288,6 +1399,10 @@ func _process(delta: float) -> void:
 			rig.body.look_at = null
 			rig.body.aim_at = null
 		return
+	if small != "":
+		_small_left -= delta
+		if _small_left <= 0.0:
+			small = ""
 	if not _job.is_empty():
 		if _job.do == "run":
 			_run(delta)
@@ -1571,6 +1686,12 @@ func _dress(blend: float) -> void:
 		c = "pistol/kneel" if pistol else "idle_crouching_aiming"
 	elif clone and (rig as TrooperRig).hurt and not pistol:
 		c = "hurt/idle"
+	if small != "":
+		if c == _small_over and _job.is_empty():
+			c = small
+			blend = maxf(blend, 0.4)
+		else:
+			small = ""
 	_play(_bare(c), 1.0, blend)
 
 
@@ -1604,6 +1725,7 @@ func _eyes() -> void:
 		return
 	b.aim_at = null
 	if eyes_on != null:
+		b.look_quick = 9.0
 		b.look_at = eyes_on
 		return
 	if watch_dir != null and stance.kind != HIGH:
@@ -1624,14 +1746,7 @@ func _eyes() -> void:
 	if not _job.is_empty() and _job.do == "run":
 		b.look_at = null
 		return
-	var near := {}
-	var best := INF
-	for f in _foes():
-		var d := Vector2(f.cell - u.cell).length()
-		if d < best:
-			best = d
-			near = f
-	b.look_at = view.hit_place(near) if not near.is_empty() else null
+	b.look_at = gaze.at(get_process_delta_time()) if gaze != null else null
 
 
 func _up() -> float:

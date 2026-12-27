@@ -59,6 +59,16 @@ uniform float macro = 0.45;
 uniform sampler2D scars : filter_linear, repeat_disable, hint_default_black;
 uniform float scars_wide = 0.0;          // metres it covers; 0 = none
 uniform vec3 earth = vec3(0.42, 0.34, 0.27);   // what a shell throws up
+// Where things meet the ground (GroundFeet): red = at the foot of something,
+// green = the metre round it. Shade lies there, and what the wind carries.
+uniform sampler2D feet : filter_linear, repeat_disable, hint_default_black;
+uniform float feet_wide = 0.0;           // metres it covers; 0 = none
+uniform vec3 drift = vec3(1.0);          // the colour of what gathers there, over the ground's own
+uniform float drift_most = 0.0;          // how thick it lies
+// Two shades of the same ground, in patches as wide as the field's own hills
+// (multipliers): one colour from end to end reads as painted.
+uniform vec3 tone_a = vec3(1.0);
+uniform vec3 tone_b = vec3(1.0);
 // Paving (v0.62): 1 = Coruscant's square, 2 = Kamino's landing platform,
 // 3 = a town's (v0.118): slabs without paint, and only where they show.
 uniform int paving = 0;
@@ -138,7 +148,7 @@ void fragment() {
 	// The track: trodden flat, its edge ragged, a stone of the ground here and there.
 	if (path_wide > 0.0) {
 		float ragged = (noise2(p * 0.7) - 0.5) * 1.5 + (noise2(p * 3.1) - 0.5) * 0.5;
-		float wt = 1.0 - smoothstep(path_wide - 0.7, path_wide + 0.9, abs(UV2.x) + ragged);
+		float wt = 1.0 - smoothstep(path_wide - 1.0, path_wide + 1.5, abs(UV2.x) + ragged);
 		wt *= 0.62 + 0.38 * noise2(p * 0.13 + 5.0);
 		wt = height_blend(rh.g, 0.55, wt * 0.95);
 		vec2 uv_t = UV2 / path_size;
@@ -162,6 +172,8 @@ void fragment() {
 	vec3 avg = textureLod(base_albedo, vec2(0.5), 10.0).rgb;
 	float wash = dot(far, vec3(0.333)) / max(dot(avg, vec3(0.333)), 1e-3);
 	alb *= mix(1.0, wash, macro) * COLOR.r * albedo_scale;
+	float tone = noise2(p * 0.052 + 31.0) * 0.6 + noise2(p * 0.17 + 7.0) * 0.27 + noise2(p * 0.61) * 0.13;
+	alb *= mix(tone_a, tone_b, smoothstep(0.34, 0.66, tone + (rh.g - 0.5) * 0.16));
 
 	float rough = rh.r;
 	float metal = 0.0;
@@ -221,6 +233,28 @@ void fragment() {
 		alb *= 1.0 - 0.7 * ember;
 	}
 
+	if (feet_wide > 0.0) {
+		vec2 fuv = p / feet_wide + 0.5;
+		if (all(greaterThan(fuv, vec2(0.0))) && all(lessThan(fuv, vec2(1.0)))) {
+			vec2 ft = texture(feet, fuv).rg;
+			// What has gathered: thick at the foot, ragged where it runs out.
+			float gather = ft.g * 1.5 + (noise2(p * 1.7) - 0.5) * 0.34 + (noise2(p * 6.3) - 0.5) * 0.22;
+			gather = smoothstep(0.22, 0.72, gather) * drift_most;
+			float grain = 0.86 + 0.28 * noise2(p * 23.0);
+			alb = mix(alb, dot(alb, vec3(0.3333)) * drift * grain, gather);
+			rough = mix(rough, 0.96, gather);
+			// (a bank has a slope, and lies over the cracks)
+			vec2 one = vec2(1.0 / 256.0, 0.0);
+			float bx = texture(feet, fuv + one.xy).g - texture(feet, fuv - one.xy).g;
+			float bz = texture(feet, fuv + one.yx).g - texture(feet, fuv - one.yx).g;
+			nrm = mix(nrm, vec3(0.5, 0.5, 1.0), gather * 0.6);
+			nrm.xy += vec2(-bx, bz) * 0.9 * gather;
+			// The shade under it: deep at the edge, gone a step away.
+			float shade = ft.r * 0.62 + ft.g * 0.38;
+			alb *= 1.0 - 0.62 * smoothstep(0.02, 0.62, shade);
+		}
+	}
+
 	if (scars_wide > 0.0) {
 		vec2 suv = p / scars_wide + 0.5;
 		if (all(greaterThan(suv, vec2(0.0))) && all(lessThan(suv, vec2(1.0)))) {
@@ -231,11 +265,14 @@ void fragment() {
 			float grit = 0.65 + 0.7 * noise2(p * 9.0);
 			float hard = paving > 0 ? 0.25 : 1.0;      // stone takes the burn, not the hole
 			alb = mix(alb, earth * (0.5 + 0.6 * dot(alb, vec3(0.333)) / 0.3) * grit, sc.b * 0.55 * hard);
-			alb *= 1.0 - 0.42 * clamp((0.5 - sc.g) * 2.0, 0.0, 1.0) * hard;
-			float burn = clamp(sc.r * (0.75 + 0.5 * grit), 0.0, 1.0);
-			alb = mix(alb, vec3(0.018, 0.016, 0.015), burn * 0.8);
+			alb *= 1.0 - 0.3 * clamp((0.5 - sc.g) * 2.0, 0.0, 1.0) * hard;
+			// Soot lies on the ground's own colour: its grain and its stones show
+			// through, and only the middle of a fresh burn is black.
+			float burn = clamp(sc.r * (0.55 + 0.75 * noise2(p * 4.3)) * (0.7 + 0.5 * grit), 0.0, 1.0);
+			alb = mix(alb, alb * vec3(0.30, 0.28, 0.27) + vec3(0.004), burn);
+			alb = mix(alb, vec3(0.018, 0.016, 0.015), smoothstep(0.55, 1.0, burn) * 0.7);
 			rough = mix(rough, 1.0, burn);
-			nrm.xy += vec2(-hx, hz) * 2.6 * hard;
+			nrm.xy += vec2(-hx, hz) * 2.0 * hard;
 			glow *= 1.0 - burn * 0.5;
 		}
 	}
