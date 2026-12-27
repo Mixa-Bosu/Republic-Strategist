@@ -14,11 +14,11 @@ const NAMES := {"pass": "Pass through", "scout": "Scout", "siege": "Siege", "wai
 
 
 ## The orders on offer for this ship: a regiment that called for help adds
-## RELIEVE on its world (Soi's 496th on Mygeeto, v0.52; the rest in beside.gd),
-## and a commander whose mission you took ASSIST (contacts.gd).
+## RELIEVE on its world (beside.gd), a commander whose mission you took ASSIST
+## (contacts.gd), and Corporal Soi LAND on Umbara (soi.gd).
 static func orders_for(a: Dictionary) -> Array:
 	var out: Array = ORDERS.duplicate()
-	if Beside.here(a) != "" or Contacts.here(a) != "":
+	if Beside.here(a) != "" or Contacts.here(a) != "" or Soi.here(a):
 		out.insert(3, "relief")
 	return out
 
@@ -91,6 +91,8 @@ static func blurb(a: Dictionary, order: String) -> String:
 				fleet = "Warships: unknown. Scout or buy intel."
 			return "Attack. 1: space battle. 2: landing. 3: hold against counter-attack. %s" % fleet
 		"relief":
+			if Beside.here(a) == "" and Contacts.here(a) == "":
+				return "%s %s Detachment: your pick, at the gunship. Space battle: none." % [SoiDiscs.ROW.title + ".", Soi.JOB.card]
 			return Beside.card(a) if Beside.here(a) != "" else Contacts.order_card(a)
 		"wait":
 			return "Hold position. No more order alerts. Can still be detected."
@@ -147,7 +149,7 @@ func _build() -> void:
 		var card := _Card.new()
 		card.order = o
 		card.key = i + 1
-		card.title = "Assist" if o == "relief" and Beside.here(army) == "" else NAMES[o]
+		card.title = ("Assist" if Contacts.here(army) != "" else "Land") if o == "relief" and Beside.here(army) == "" else NAMES[o]
 		card.text = blurb(army, o)
 		card.why = why_not(army, o)
 		if o == "siege":
@@ -156,6 +158,8 @@ func _build() -> void:
 			if not odds.is_empty() and not Game.enemy_ships_at(pid).is_empty():
 				card.note = "Hunker's read: %s\n\"%s\"" % [odds.word, odds.text]
 				card.note_col = odds.col
+				if not Soi.beside(pid).is_empty():
+					card.note += "\nAllies: 496th, %d ships" % Soi.beside(pid).size()
 		card.picked.connect(_pick)
 		row.add_child(card)
 		_cards[o] = card

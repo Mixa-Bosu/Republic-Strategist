@@ -288,6 +288,9 @@ static func _missions(id: String) -> Array:
 		var f: Dictionary = Beside.row(reg)
 		if String(f.who) != id:
 			continue
+		if reg == "496":
+			out.append_array(_soi(String(f.title)))
+			continue
 		match Beside.step(reg):
 			"done", "won":
 				out.append(_entry("Mission", f.title, "done"))
@@ -309,6 +312,34 @@ static func _missions(id: String) -> Array:
 					out.append(_entry("Mission", f.title, "wait", friend, "", "Needs friendship"))
 					continue
 				out.append(_entry("Mission", f.title, "wait", why if why != "" else "Opens soon. One call at a time", "", "Mission later"))
+	return out
+
+
+## Corporal Soi's own story (Soi), and what comes after it.
+static func _soi(title: String) -> Array:
+	var e := Soi.entry()
+	var out := []
+	if e.state == "done":
+		out.append(_entry("Mission", title, "done"))
+		match String(Soi.state().get("discs", "")):
+			"open":
+				var hurt := Game.cast_wounded("tessek")
+				var ship := not Soi.ship_there().is_empty()
+				if hurt:
+					out.append(_shown(_entry("Mission", "2 Platoon's discs", "wait", "Waits for: Soi, wounded", "", "Soi: wounded"), "2 Platoon's discs"))
+				else:
+					out.append(_entry("Mission", "2 Platoon's discs", "now", "Land on Umbara" if ship else "Reach Umbara", "soi_discs" if ship else "world_" + Soi.UMBARA))
+			"won", "done":
+				out.append(_entry("Mission", "2 Platoon's discs", "done"))
+	elif e.state == "now":
+		out.append(_entry("Mission", title, "now", e.line, e.act))
+	else:
+		var why := _hunt_waits(Soi.AFTER)
+		var friend := _friend_waits("tessek", Cast.MISSION_REL)
+		if friend != "":
+			out.append(_entry("Mission", "", "wait", friend, "", "Needs friendship"))
+		else:
+			out.append(_entry("Mission", "", "wait", why if why != "" else "Opens next turn", "", "Mission later"))
 	return out
 
 

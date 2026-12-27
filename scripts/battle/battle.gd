@@ -311,6 +311,12 @@ func start_landing(args := {}) -> void:
 	VetLanding.start(self, args)
 
 
+## A fight of Soi's story (SoiFight): "tower", "hold" or "guns". `finished`
+## says "soi", and how it went is in SoiFight.out.
+func start_soi(which: String, args := {}) -> void:
+	SoiFight.start(self, which, args)
+
+
 ## What the fight beside another regiment is about: its row in Beside.FIGHTS,
 ## or the job their commander gave you.
 func _relief_row() -> Dictionary:
@@ -333,6 +339,8 @@ func relief_pool(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> Array
 		if mine.any(func(e): return e.t.name == t.name):
 			t.name = "%s (%s)" % [t.name, Regiments.said(reg)]
 	var guests := _guests(String(f.along))
+	if f.has("discs"):
+		guests += Soi.comes(mine)      # (it's his)
 	var room := mini(TeamSize.limit(), MAX_DEPLOY - theirs.size() - guests.size())
 	var rep := guests
 	for i in mine.size():
@@ -622,7 +630,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	next_op = {}
 	air = FieldAir.new(self)
 	if next_mission != "" and deck.is_empty() and Game.planets.has(pid) and not Terrain.biome(biome).get("indoor", false):
-		mission = Mission.new(next_mission, self, Game.planets[pid].owner != Game.REPUBLIC or not op.is_empty())
+		mission = SoiDiscs.new(self) if relief.get("job", {}).has("discs") else Mission.new(next_mission, self, Game.planets[pid].owner != Game.REPUBLIC or not op.is_empty())
 		if not relief.is_empty():
 			mission.known = String(_relief_row().get("known", "attack already under way"))
 			mission.edge = _relief_row().get("edge", {})
@@ -636,9 +644,13 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 			mission.edge = next_edge
 	if pid == VetLanding.PID:
 		mission = VetLanding.new(self)
+	elif not SoiFight.next.is_empty():
+		mission = SoiFight.new(self)
+	else:
+		SoiFight.stop()
 	next_mission = ""
 	next_edge = {}
-	heads = _heads(rep)
+	heads = _heads(rep) if not SoiFight.on(self) else mission.heads()
 	aside = []
 	if mission != null and not relief.is_empty():
 		mission.info.merge(_relief_row().get("own", {}), true)
@@ -656,7 +668,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		_place_pod()
 		air.set_up()
 		sight = FieldSight.new(self)
-		radio.pick(DroidRadio.force == 1 if test else relief.is_empty() and op.is_empty() and DroidRadio.at(pid))
+		radio.pick(DroidRadio.force == 1 if test else not SoiFight.on(self) and relief.is_empty() and op.is_empty() and DroidRadio.at(pid))
 	elif deck.is_empty():
 		_make_map()
 		_deploy(Game.REPUBLIC, rep)
@@ -1115,7 +1127,7 @@ func _make_field() -> void:
 			else:
 				# (Where the job is to clear the field, or to hold what is yours,
 				# nobody is locked up: a prisoner makes it a rescue.)
-				vault = "loot" if mission.kind in ["rescue", "cells", "power", "clear"] or not mission.attacking or rng.randf() >= CAPTIVE_ODDS or props.any(func(p): return p.kind == "captive") else "captive"
+				vault = "loot" if mission.kind in ["rescue", "cells", "power", "clear"] or not mission.attacking or SoiFight.on(self) or rng.randf() >= CAPTIVE_ODDS or props.any(func(p): return p.kind == "captive") else "captive"
 		_build_compound(c, vault)
 	if not m.wall.is_empty():
 		_build_compound(m.wall, "")
@@ -1182,7 +1194,7 @@ func _deploy_field(rep: Array, cis: Array) -> void:
 ## The droids this fight is against. (An operation has shared them out over its
 ## jobs already.)
 func _enough(cis: Array) -> Array:
-	if not op.is_empty():
+	if not op.is_empty() or SoiFight.on(self):
 		return cis
 	var who := TeamSize.pick(cis, heads)
 	for e in who[1]:
@@ -2281,7 +2293,7 @@ func _bleed_sweep() -> void:
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is down[/color]" % u.t.name)
 			continue
-		if (Cast.safe(u.t) or u.get("holding", false) or VetLanding.on(self)) and not tutorial:
+		if (Cast.safe(u.t) or u.get("holding", false) or VetLanding.on(self) or SoiFight.on(self)) and not tutorial:
 			# A [C] (Casper, Dec 22): he can't be killed. Out of this fight, no more.
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is unconscious.[/color] Survives." % u.t.name)
@@ -2581,7 +2593,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 			t += _stabilise(u, opt.who)
 		"drag":
 			t += _drag(u, opt.who, opt.to)
-		"plant", "breach", "cut", "blow", "off", "wreck", "charge", "disarm", "sticky":
+		"plant", "breach", "cut", "blow", "off", "wreck", "charge", "disarm", "sticky", "take", "discs":
 			t += mission.use(u, opt)
 		"lamp_off", "lamp_shot":
 			t += air.use(u, opt)
@@ -3345,6 +3357,7 @@ func _left(fight: int) -> bool:
 ## never ends, and nothing comes of it.
 func drop() -> void:
 	boarding = {}
+	SoiFight.stop()
 	if not visible:
 		return
 	_ending = true
@@ -3368,7 +3381,7 @@ func standing() -> Dictionary:
 ## landing force breaks contact and is lifted out. It counts as a lost
 ## fight; anyone already down is wounded.
 func pull_out() -> void:
-	if not visible or _ending or tutorial or test or not Game.planets.has(planet_id):
+	if not visible or _ending or tutorial or test or SoiFight.on(self) or not Game.planets.has(planet_id):
 		return
 	_ending = true
 	busy = true
@@ -3428,7 +3441,7 @@ func power_down(all := false) -> void:
 
 
 func _finish(winner: String) -> void:
-	if VetLanding.on(self):
+	if VetLanding.on(self) or SoiFight.on(self):
 		mission.wrap_up(winner)
 		return
 	if not deck.is_empty():

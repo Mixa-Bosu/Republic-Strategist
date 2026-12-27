@@ -1,0 +1,99 @@
+# Soi's story: the attack is over, and now the cannons. "Once complete they need
+# to retake the republic cannons that were seized."
+# first, second: the two from the tower, who came in on their gunship during the
+# fight. b1 to b7: the others who are still on their feet. Flags: soi_team
+# (a, b, none), soi_at.
+[place soi_hold after]
+[view room only]
+[fade out 0.0]
+[put drift scope gun]
+[put piton by_post gun]
+[put ash nurse]
+[put b2 bench]
+[pose b2 life/sit_chat]
+[put b1 p_s gun]
+[put b3 wall5 gun]
+[put b4 p_far gun]
+[put b5 wall1 gun]
+[put first ship_1 gun]
+[put second ship_2 gun]
+[music crew]
+[cam wide]
+[fade in 1.2]
+[after 0.4 walk first p_se]
+[after 1.2 walk second p_far3]
+[after 0.9 walk b4 p_far2]
+[wait 1.8]
+Drift: They've stopped coming.
+[clip piton gest/look_away]
+Piton: Say that quietly.
+[jump_if soi_at dead dead]
+[jump_if soi_team a brothers]
+[jump cannons]
+
+# He came in over the roofs with a rifle in each door, so this is where he sees
+# them again.
+[label brothers]
+[cam post]
+[walk first p_s]
+[after 0.1 walk b1 p_w]
+[after 0.3 walk piton p_e]
+[wait_for first]
+[look first piton]
+[look piton first]
+Piton: Soi.
+First: Corporal.
+[clip piton gest/hard_nod]
+[wait 1.0]
+Piton: You've got taller.
+First: I can't have.
+Ash (radio): Is that Soi? Tell him to come here. I've got a hand in somebody.
+[look first stove]
+First: Hello, Ash.
+[look first piton]
+Piton: You climbed that?
+First: It was going the right way.
+[jump cannons]
+
+[label dead]
+[cam post]
+[after 0.1 walk piton p_e]
+[wait 1.6]
+[look piton b1]
+[look b1 piton]
+Piton: Soi. Were you there?
+B1: ...He was doing his job.
+[wait 0.8]
+Piton: Yes. That's him.
+
+[label cannons]
+[music unease]
+Drift: Piton. The ledge.
+[cam ledge]
+[after 0.1 look piton,b1,b3,b4,b5,first,second ledge]
+[walk piton gap]
+[wait 1.4]
+Drift: They're at our cannons. They're turning them round.
+Piton: They've had those a week, and they still can't park them.
+[cam post]
+[look piton b1]
+Piton: Get me those two back, and their command hub's in range. It's been in range of us all week. It's only fair.
+[wait_for piton]
+[cam stove]
+[look ash b2]
+Ash: You're done. Don't get it wet. Don't get shot in it.
+[pose b2 off]
+[after 0.4 gun b2 on]
+[wait 1.4]
+[music fight]
+[cam wide]
+[run piton out1]
+[after 0.3 run first out2]
+[after 0.8 run second out3]
+[after 0.6 run b1 out3]
+[after 1.1 run b3 out1]
+[after 1.5 run b4 out2]
+[after 1.9 run b5 out1]
+[wait 3.6]
+[fade out 0.4]
+[end]

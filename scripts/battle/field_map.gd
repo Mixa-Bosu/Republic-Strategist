@@ -145,7 +145,7 @@ func _make(spec: Dictionary) -> Dictionary:
 	# Your side: the gunship puts you down on the left, everyone together.
 	var at_y := clampi(mid + _rng.randi_range(-2, 2), 4, rows - 5)
 	var city := String(spec.get("city", ""))
-	if city in ["streets", "square"]:
+	if city in ["streets", "square", "hold"]:
 		at_y = mid               # (you land on the street)
 	var mark: Vector2i = spec.get("landmark", Vector2i.ZERO)
 	_place_zone(String(spec.get("zone", "")), maxi(at_y, mark.y + 3))
@@ -175,6 +175,8 @@ func _make(spec: Dictionary) -> Dictionary:
 		_place_guns()
 	if int(spec.get("gens", 0)) > 0:
 		_place_gens()
+	if int(spec.get("discs", 0)) > 0:
+		_place_discs()
 	if bool(spec.get("core", false)):
 		_place_core()
 	if bool(spec.get("big", false)):
@@ -186,6 +188,8 @@ func _make(spec: Dictionary) -> Dictionary:
 			_place_streets(mid, int(spec.get("tanks", 2)))
 		"square":
 			_place_square(mid, int(spec.get("tanks", 0)))
+		"hold":
+			_place_hold(mid, int(spec.get("tanks", 3)))
 	for s in spec.get("sites", []):
 		_place_site(s)
 	for i in int(spec.get("hills", 0)):
@@ -203,9 +207,11 @@ func _make(spec: Dictionary) -> Dictionary:
 		_ring_of_cover(Rect2i(relay - Vector2i.ONE, Vector2i(3, 3)))
 	if String(spec.get("zone", "")) == "docks":
 		_ring_of_cover(zone)
-	if city == "square":
+	if city in ["square", "hold"]:
 		_ring_of_cover(zone)
-	if String(spec.get("start", "left")) == "left":
+	if city == "hold":
+		_defences()
+	elif String(spec.get("start", "left")) == "left":
 		_first_cover(at_y)
 	_scatter()
 	return {"cols": cols, "rows": rows, "grid": grid, "sites": sites, "mounds": mounds, "lift": lift, "decks": decks, "ramps": ramps, "start": start,
@@ -327,6 +333,19 @@ func _place_gens() -> void:
 	gens.append(Rect2i(_rng.randi_range(cols - 9, cols - 6), _rng.randi_range(rows - 4, rows - 3), 2, 2))
 	for g in gens:
 		_stand_on(g)
+
+
+## The four places on the ridge where 2 Platoon lies (SoiDiscs): mounds you can
+## kneel behind, one of them not far from where you come in.
+func _place_discs() -> void:
+	gens.append(Rect2i(_rng.randi_range(7, 8), _rng.randi_range(1, 3), 2, 2))
+	gens.append(Rect2i(_rng.randi_range(cols - 6, cols - 5), _rng.randi_range(1, 3), 2, 2))
+	gens.append(Rect2i(_rng.randi_range(9, 11), _rng.randi_range(rows - 4, rows - 3), 2, 2))
+	gens.append(Rect2i(_rng.randi_range(cols - 7, cols - 5), _rng.randi_range(rows - 5, rows - 4), 2, 2))
+	for g in gens:
+		_stand_on(g)
+		for c in _cells(g):
+			grid[c.x][c.y] = CRATE
 
 
 ## A shield projector: its foot is three tiles wide and low enough to shoot
@@ -466,6 +485,67 @@ func _place_square(mid: int, n: int) -> void:
 	var low := _rng.randf() < 0.5
 	_place_in(START_W + 1, zone.position.x, low, names)
 	_place_in(zone.position.x + 1, cols - 2, not low, names)
+
+
+## The square is yours and they want it (SoiFight "hold"): the command post in
+## the middle of the crossing, a street in from every side with a tank at the end
+## of it (the far one first), a building in each corner. You start round the post.
+func _place_hold(mid: int, n: int) -> void:
+	var at := Vector2i(9, mid)
+	zone = Rect2i(at - Vector2i(2, 2), Vector2i(5, 5))
+	landmark = Rect2i(at, Vector2i.ONE)
+	var x := cols - 9
+	roads.append(Rect2i(0, mid - 1, zone.position.x - 1, 3))
+	roads.append(Rect2i(zone.end.x + 1, mid - 1, cols - zone.end.x - 1, 3))
+	roads.append(Rect2i(x, 0, 3, rows))
+	grid[at.x][at.y] = CRATE
+	for c in _cells(zone.grow(1)):
+		_keep[c] = true
+	for c in _cells(Rect2i(x, 0, 3, rows)):
+		_keep[c] = true
+	must.append(at + Vector2i(-2, 0))
+	must.append(at + Vector2i(2, 0))
+	var spots := [[Rect2i(cols - TANK.x, mid - 1, TANK.x, TANK.y), Vector2i.LEFT], [Rect2i(x, 0, TANK.y, TANK.x), Vector2i.DOWN], [Rect2i(x, rows - TANK.x, TANK.y, TANK.x), Vector2i.UP]]
+	for e in spots.slice(0, n):
+		_place_tank(e[0], e[1])
+	var names := LOT_PLANS.duplicate()
+	_shuffle(names)
+	for low in [false, true]:
+		_place_in(1, x - PAVED - 1, low, names)
+		_place_in(x + 3 + PAVED, cols - 1, low, names)
+	start = _cells(zone.grow(1)).filter(func(c): return c != at)
+	# Behind something, towards where they come from, and not in a heap.
+	start.sort_custom(func(p, q): return absi(p.y - mid) + absi(p.x - zone.end.x) < absi(q.y - mid) + absi(q.x - zone.end.x))
+
+
+## Barricades across the streets into the square, and behind them the men who
+## hold it (the tiles they start on).
+func _defences() -> void:
+	var mid := zone.get_center().y
+	_barricades(Rect2i(zone.end.x + 1, mid - 1, 6, 3), [1, 4])
+	for y in [zone.position.y - 1, zone.end.y]:
+		for k in [0, 1, 3, 4]:
+			var c := Vector2i(zone.position.x + k, y)
+			if grid[c.x][c.y] == FLOOR and _rng.randf() < 0.55:
+				grid[c.x][c.y] = CRATE
+				_taken[c] = true
+	var spots := _cells(zone.grow(1)).filter(func(c): return _free(c))
+	var worth := func(c: Vector2i) -> float:
+		var w := _rng.randf() * 0.4 - 0.12 * c.x
+		for d in DIRS4:
+			var o: Vector2i = c + d
+			if d != Vector2i.LEFT and _in(o) and grid[o.x][o.y] in [CRATE, WALL]:
+				w -= 1.6 if d == Vector2i.RIGHT else 0.8
+		return w
+	var by := {}
+	for c in spots:
+		by[c] = worth.call(c)
+	spots.sort_custom(func(p, q): return by[p] < by[q])
+	start = []
+	for near in [2, 1]:
+		for c in spots:
+			if not start.has(c) and not start.any(func(g): return maxi(absi(g.x - c.x), absi(g.y - c.y)) < near):
+				start.append(c)
 
 
 ## A tank fills 4x3 tiles, low enough to shoot over. The unit stands on the

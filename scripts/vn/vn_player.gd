@@ -428,6 +428,8 @@ func _advance() -> void:
 		var step: Dictionary = _steps[_i]
 		_i += 1
 		match step.type:
+			"say" when live.on() and live.out(step.who):
+				live._meanwhile = false
 			"say":
 				var goes_on := live.on() and live._meanwhile       # ([meanwhile]: he says it as the story goes on)
 				_say(step.who, step.text, step.get("radio", false))

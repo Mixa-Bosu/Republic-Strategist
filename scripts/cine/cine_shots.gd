@@ -737,6 +737,8 @@ static func wave_scenes(b: Dictionary, wave: int) -> Array:
 		for w in b.get("waves", []):
 			if int(w.id) == wave and int(w.get("fleet", -1)) != -1 and ours.size() > 1:
 				title = String(Game.fleets.get(str(int(w.fleet)), {}).get("name", title))
+			elif int(w.id) == wave and w.has("title"):
+				title = String(w.title)          # (another regiment's ships: Soi.allies)
 		seq.append({"shot": "arrival", "opts": first, "secs": stay - (1.4 if ours.size() == 1 else 0.6), "dip": true,
 			"title": title, "sub": ("Joining the battle over %s" % place) if b.get("planet", false) else "Joining the battle"})
 		return seq

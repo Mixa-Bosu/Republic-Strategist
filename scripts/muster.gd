@@ -74,6 +74,8 @@ static func relief_row(a: Dictionary) -> Dictionary:
 	reg = Contacts.here(a)
 	if reg != "":
 		return Contacts.row(reg)
+	if Soi.here(a):
+		return Soi.row()
 	return Emberwake.row() if Emberwake.here(a) else {}
 
 

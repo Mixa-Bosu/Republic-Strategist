@@ -491,6 +491,7 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 	_apply_admiral(b, adm)
 	_tag_waves(b, defending)
 	Emberwake.opening(b)
+	Soi.allies(b)
 	g.battles[pid] = b
 	return b
 
@@ -1008,8 +1009,8 @@ func auto_budget() -> int:
 ## flight officers while AUTO is on (inside the supply budget you set).
 func _hangar_ai(b: Dictionary, u: Dictionary) -> void:
 	var h: Dictionary = u.hangar
-	if b.has("routed") or not h.queue.is_empty() or not can_launch(u) or hangar_free(b, u) <= 0:
-		return
+	if b.has("routed") or not h.queue.is_empty() or not can_launch(u) or hangar_free(b, u) <= 0 or u.has("ally"):
+		return   # (another regiment's ship has the flights she came with: yours aren't hers to pay for)
 	if u.get("crippled", false) or not _foe_near(b, u, 1500.0):
 		return
 	var types: Array = h.get("types", CARRIERS[u.kind].types)
@@ -1426,7 +1427,12 @@ func alive(b: Dictionary, side: String = "") -> Array:
 ## squadrons based on the planet. Squadrons off a carrier don't count: with
 ## no deck left to land on, they're finished.
 func _ships_left(b: Dictionary, side: String) -> Array:
-	return alive(b, side).filter(func(u): return not u.has("carrier"))
+	var left := alive(b, side).filter(func(u): return not u.has("carrier"))
+	# Another regiment's ships (Soi.allies) fight beside yours, not for you:
+	# over a world that isn't yours the battle is lost with your last ship.
+	if side == g.REPUBLIC and (b.get("rep_top", false) or b.get("kind", "") == "relief") and left.all(func(u): return u.has("ally")):
+		return []
+	return left
 
 
 ## Crippled ships drifting on the map (boardable wrecks, later).
@@ -2328,6 +2334,10 @@ func odds(pid: String, ships: Array) -> Dictionary:
 		var hull: float = minf(float(a.get("hull", full)), full)
 		mine[0] += hull + float(stats(kind).shield) * maxf(0.2, 1.0 + float(fx.get("shield", 0.0))) + (float(w[0]) - float(stats(kind).hull) - float(stats(kind).shield))
 		mine[1] += float(w[1]) * (1.0 + 0.15 * g.ship_rep_level(a)) * (1.0 + float(fx.get("dmg", 0.0)))
+	for s: Array in Soi.beside(pid):
+		var w := _weight(s[0])
+		mine[0] += float(w[0])
+		mine[1] += float(w[1])
 	var foes := [0.0, 0.0]
 	var heavy: bool = g.defence_tier(pid) == "heavy"
 	for e in g.enemy_ships_at(pid):
@@ -2375,7 +2385,7 @@ func _break_off(b: Dictionary, mine: Array, lead: Dictionary) -> void:
 			if u.has("carrier") and not _home_carrier(b, u).is_empty():
 				u.order = {"type": "dock"}
 			continue
-		if u.has("army_id") or b.get("test", false):
+		if u.has("army_id") or u.has("ally") or b.get("test", false):
 			u.order = {"type": "retreat"}
 
 
@@ -2428,7 +2438,7 @@ func _commander_rep(b: Dictionary, now: float) -> void:
 				u.order = {"type": "attack"}
 			continue
 		# Badly hurt: pull out before she's lost.
-		if u.hull < u.max_hull * PULL_OUT and big.size() > 1 and u.has("army_id"):
+		if u.hull < u.max_hull * PULL_OUT and big.size() > 1 and (u.has("army_id") or u.has("ally")):
 			if o != "retreat":
 				u.order = {"type": "retreat"}
 				_log(b, "%s: critical, falling back" % u.name)

@@ -59,6 +59,7 @@ var ears := 1.0                  ## how well it hears (0 = deaf)
 var far := FAR
 var alone := false               ## nobody wakes it
 var tag := ""
+var held := false                ## somebody has a hand at its neck: it does nothing any more
 
 var _way: Array = []             # [{at, wait, look}]
 var _loop := true
@@ -81,6 +82,10 @@ func setup(what := "b1", paint := "") -> SoiWatch:
 	kind = what
 	rig = DroidRig.create(what == "oom", false, false, "b1" if what == "oom" else what, paint)
 	add_child(rig)
+	if rig._sk != null:
+		var s := Slump.new()
+		s.who = self
+		rig._sk.add_child(s)
 	return self
 
 
@@ -155,12 +160,43 @@ void fragment() {
 "
 
 
+## Switched off, everything in it sinks: its back a little, its neck, and its
+## head onto its chest. After whatever else moves it.
+class Slump extends SkeletonModifier3D:
+	const SINKS := {"Spine1": 0.10, "Spine2": 0.12, "Neck1": 0.42, "Head1": 0.62}
+	var who: SoiWatch
+	var _b := []
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		if who == null or who._slump <= 0.0:
+			return
+		var sk := get_skeleton()
+		if _b.is_empty():
+			for k in SINKS:
+				_b.append([sk.find_bone("ValveBiped.Bip01_" + String(k)), float(SINKS[k])])
+		# (it drops, and hangs there with a nod)
+		var k := smoothstep(0.0, 0.8, who._slump) * (1.0 + 0.18 * sin(clampf((who._slump - 0.55) / 0.45, 0.0, 1.0) * PI))
+		if who.state == OFF and who._slump >= 1.0:
+			k = 1.0
+		var x := (sk.global_transform.basis.orthonormalized().inverse() * who.rig.global_basis.x).normalized()
+		for e in _b:
+			if int(e[0]) != -1:
+				BodyLayer._turn(sk, e[0], Quaternion(x, float(e[1]) * k))
+
+
 # ================================================================ a frame
 
 func tick(dt: float) -> void:
 	if dt <= 0.0:
 		return
 	t += dt
+	if held and state != OFF:
+		# (it stops where it is, and has no time to turn round)
+		speed = move_toward(speed, 0.0, 9.0 * dt)
+		_yaw_v = 0.0
+		_head_to = 0.0
+		_pose(dt)
+		return
 	if state == OFF:
 		_slump = move_toward(_slump, 1.0, dt * 1.8)
 		_pose(dt)
@@ -295,8 +331,15 @@ func hears(at: Vector3) -> void:
 		_notice(at, DOUBT_AT + 0.05)
 
 
+## Somebody has got to it from behind. Next is off().
+func grab() -> void:
+	held = true
+	_path = []
+
+
 ## Somebody has switched it off from behind.
 func off() -> void:
+	held = false
 	seen = 0.0
 	speed = 0.0
 	_path = []
@@ -334,6 +377,7 @@ func ahead() -> Vector3:
 ## As it was at the start of its round (a new try).
 func reset(from := 0) -> void:
 	seen = 0.0
+	held = false
 	head = 0.0
 	_head_to = 0.0
 	_slump = 0.0
@@ -445,10 +489,9 @@ func _pose(dt: float) -> void:
 		rig.drive("", 1.0, 0.35)
 	if rig.body != null:
 		if state == OFF or _slump > 0.02:
-			# Its head sinks onto its chest.
+			# (the rest is Slump's)
 			rig.body.aim_at = null
-			rig.body.look_down = 62.0
-			rig.body.look_at = global_position + Vector3(sin(yaw), 0, cos(yaw)) * lerpf(3.0, 0.42, _slump) + Vector3.UP * lerpf(1.6, 0.2, _slump)
+			rig.body.look_at = global_position + Vector3(sin(yaw), 0, cos(yaw)) * 4.0 + Vector3.UP * 1.5
 		elif state == SEEN:
 			rig.body.aim_at = spot
 			rig.body.look_at = spot

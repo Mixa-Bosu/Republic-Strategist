@@ -927,6 +927,8 @@ func _describe(b: Dictionary, u: Dictionary) -> void:
 		var home: Dictionary = Game.space.unit_by_id(b, int(u.get("carrier", -1)))
 		if not home.is_empty():
 			what += ". Carrier: %s" % home.name
+	elif u.has("ally"):
+		what = Regiments.title(String(u.ally))
 	elif u.has("army_id"):
 		var a: Dictionary = Game.army_by_id(u.army_id)
 		if not a.is_empty():

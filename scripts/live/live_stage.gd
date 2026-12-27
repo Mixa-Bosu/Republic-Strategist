@@ -355,7 +355,7 @@ func show_place(p: LivePlace, words := []) -> void:
 	you.circles = p.circles
 	you.floor_at = p.floor_at
 	me = _man("you")
-	if p.start != "" and p.marks.has(p.start):
+	if me != null and p.start != "" and p.marks.has(p.start):
 		me.put(p.marks[p.start])
 	visible = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -449,6 +449,8 @@ func key(word: String) -> String:
 ## who is nobody of the story is himself (trooper_of).
 func cast_of(id: String) -> String:
 	var n: Variant = names.get(id, id)
+	if n == null:
+		return ""
 	if n is Dictionary:
 		var c := String(n.get("cast", ""))
 		return c if c != "" else Voice.of(n)
@@ -477,6 +479,13 @@ func trooper_of(id: String) -> Dictionary:
 	return n if n is Dictionary else {}
 
 
+## Somebody the story has lines for who isn't in it this time (names["soi"] =
+## null): whatever he would do or say is left out.
+func out(word: String) -> bool:
+	var w := word.to_lower()
+	return names.has(w) and names[w] == null
+
+
 func has_man(word: String) -> bool:
 	return men.has(key(word))
 
@@ -484,6 +493,8 @@ func has_man(word: String) -> bool:
 ## The man of that name, made and dressed if he isn't here yet.
 func _man(word: String, armed := false) -> LiveMan:
 	var id := key(word)
+	if out(word):
+		return null
 	if men.has(id):
 		var m: LiveMan = men[id]
 		if m.free:
@@ -1095,7 +1106,7 @@ func say(id: String, text: String, far := false, shown := "", colour := Color.WH
 		shown = d[0]
 		colour = d[1]
 	for o: LiveMan in men.values():
-		if o != m and o.comms != null:
+		if o != m and o.comms != null and not o.comms.listens:
 			o.comms.talk(false)
 	if far and m != null and m.rig.visible:
 		m.on_comms("on")
@@ -1668,6 +1679,8 @@ func _light_men() -> void:
 ## follows, and when he's through the door the next room's takes over.
 func _corner(delta: float) -> void:
 	var who: LiveMan = men.get(_lead, me)
+	if who == null and not men.is_empty():
+		who = men.values()[0]      # (you aren't in this one)
 	if who == null or place.cams.is_empty():
 		return
 	var p := who.rig.position + Vector3(0, 0.4, 0)

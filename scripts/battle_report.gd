@@ -412,13 +412,15 @@ static func space(b: Dictionary, result: Dictionary) -> Dictionary:
 			row.status = "Lost"
 			row.tone = UITheme.ACCENT
 			row.hp = 0.0
-			lost += 1
+			lost += 0 if u.has("ally") else 1
 		elif u.get("crippled", false) or u.get("disabled", false):
 			row.status = "Crippled"
 			row.tone = UITheme.ACCENT
 		elif u.gone:
 			row.status = "Pulled out"
 			row.tone = UITheme.MUTED
+		if u.has("ally"):
+			row.note = "Ally: " + Regiments.title(String(u.ally)).get_slice(" ", 0)      # ("Ally: 496th": there isn't room for more)
 		if String(result.get("award", "")) == String(u.name):
 			row.best = true
 			row.note = "Best ship"

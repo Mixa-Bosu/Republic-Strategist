@@ -84,6 +84,8 @@ var flares: Array = []        # [{"cell", "cells", "until" (round)}]
 static func at(pid: String) -> String:
 	if force != "":
 		return "" if force == "clear" else can(pid, force)
+	if SoiFight.live:
+		return can(pid, SoiFight.hour) if SoiFight.hour != "" else ""
 	if not Game.planets.has(pid) or Prologue.active() or int(Game.flags.get("fights", 0)) < DroidKinds.QUIET:
 		return ""
 	if not Game.flags.has("air_seed"):

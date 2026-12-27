@@ -4,7 +4,7 @@ extends RefCounted
 ## beside them once" for how you meet each one: a call for help, a detachment
 ## of yours landed beside three of theirs. If you win, their commander takes
 ## your calls from then on (Contacts), and his armour comes when he trusts you. Soi's 496th on Mygeeto (v0.52) was
-## the first, and runs on the same rails. Worlds, words and who asks are ours
+## the first; it is a chapter of its own now (Soi). Worlds, words and who asks are ours
 ## to pick; the regiments and their named men are Casper's own.
 ##
 ## Every fight goes through the same steps (state(reg).step):
@@ -41,7 +41,8 @@ extends RefCounted
 ##   prisoner the one of theirs who sits in the cell (mission "rescue")
 ##   story    the chapter it comes out of. Nobody comes to you about it, and
 ##            until that chapter gets there it can't start ("38": Umbara, the
-##            hunt for General Renn. Not built yet)
+##            hunt for General Renn. Not built yet. "496": Corporal Soi's own
+##            story, scripts/soi/soi.gd, and only the men's names are used here)
 ##   mission  what the fight is about (Mission.KINDS), "" = the plain old one
 ##   rel      the friendship he has to have with you first (his own old squad)
 ##   own      this fight's own title, brief, goal, won and lost for that
@@ -49,15 +50,9 @@ extends RefCounted
 ##            how many of the droids are there when you land (first)
 
 const FIGHTS := {
-	"496": {"key": "soi", "world": "mygeeto", "after": 6, "rel": Cast.MISSION_REL, "who": "tessek", "men": ["piton", "drift", "ash"], "along": "relief",
-		"droids": [["B1", 5], ["B2", 2], ["OOM", 1]], "mission": "",
-		"call": "soi_call", "won": "soi_won",
-		"wants": "Cpl. Soi has been listening to an old frequency all morning. He'd like a word, sir.",
-		"goal": "Soi: help the 496th Special Environment Battalion on Mygeeto (send a detachment, order: Relieve)",
-		"card": "Allies: 496th Special Environment Battalion, pinned down on a ridge.",
-		"title": "Relieve the 496th Special Environment Battalion: Mygeeto",
-		"down": "Landed: Mygeeto, 496th Special Environment Battalion. Piton: \"About time, 77th! They're all round the ridge!\"",
-		"holding": "496th Special Environment Battalion on Mygeeto: still holding"},
+	"496": {"key": "soi", "world": "mygeeto", "story": "soi", "who": "tessek", "men": ["piton", "drift", "ash"], "along": "",
+		"droids": [], "mission": "", "call": "", "won": "", "wants": "", "goal": "", "card": "", "down": "", "holding": "",
+		"title": "2 Platoon: Mygeeto"},
 	"38": {"world": "umbara", "story": "veteran", "who": "hunker", "men": ["hatch", "tread", "gauge"], "along": "beside_38",
 		"droids": [["B1", 6], ["B2", 3], ["OOM", 1], ["BX", 2]], "mission": "rescue",
 		"own": {"title": "Cold Store Nine", "brief": "Objective: Free the tank crews, extract detachment",
@@ -128,7 +123,7 @@ const POD_THANKS := 3         # what it's worth to their commander that nobody f
 const GAP := 4                # turns between one call for help and the next
 const OPEN := 2               # this many can be waiting for you at once
 const INTRO_AFTER := 10       # turns into the hunt: Captain Uro has a word with you
-const OWN := ["496"]          # Soi's: nobody has to introduce his brothers
+const OWN := ["496"]          # Soi's: a story of its own (Soi), and nobody has to introduce his brothers
 const URO := {"name": "Uro", "num": "CC-7706", "rank": "captain", "role": "", "cast": "uro", "cls": "infantry"}
 const RANKS := {"OOM": "sergeant", "BX": "corporal", "DDK": "corporal"}
 const MODELS := {"B2": "b2", "BX": "commando", "DDK": "droideka"}
@@ -157,6 +152,8 @@ static func state(reg: String) -> Dictionary:
 
 
 static func step(reg: String) -> String:
+	if reg == "496":
+		return "done" if Soi.linked() else ""      # (his story has its own steps: scripts/soi/soi.gd)
 	return String(state(reg).get("step", ""))
 
 
@@ -170,7 +167,7 @@ static func introduced() -> bool:
 static func needs(id: String) -> bool:
 	if id == "uro" and not Pods.used():
 		return FIGHTS.keys().any(func(reg): return step(reg) != "done")
-	return FIGHTS.keys().any(func(reg): return String(row(reg).who) == id and step(reg) != "done")
+	return FIGHTS.keys().any(func(reg): return not reg in OWN and String(row(reg).who) == id and step(reg) != "done")
 
 
 static func world_name(reg: String) -> String:
@@ -532,10 +529,6 @@ const POD_ASKS := {
 
 ## What each of them says when he comes to you about it.
 const ASKS := {
-	"496": {"title": "Soi's brothers", "say": ["Sir. Sorry. I've had the old 212th frequency on all morning, and I've just heard my brothers on it.",
-			"The lads who went to the 496th Special Environment Battalion. They're on Mygeeto, and they're in trouble. Pinned down on a ridge, sir.",
-			"Can I play you what they sent?"],
-		"wait": ["Yes, sir. They've held this long. They'll hold a bit longer."]},
 	"91": {"title": "Riders on Saleucami", "say": ["Commander. I've had riders on the net all morning. You can hear the engines behind them. Lovely.",
 			"The 91st Headhunters Company, on Saleucami. They've found something they can't outrun.",
 			"You should hear this."],

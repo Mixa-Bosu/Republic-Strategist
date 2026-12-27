@@ -1,0 +1,98 @@
+# Soi's story (Casper, Dec 26), the first of it: he tells you. "CPL Soi is a
+# former 212th member who transferred to the 77th after his platoon (212th
+# Attack Battalion, Aurek Company, 2 Platoon) was disbanded after a failed
+# mission on the battle of Umbara ... the only ones to survive were his former
+# Corporal (this was when Soi was a LCPL) Piton, their platoon's sniper Drift,
+# who had lost his spotter during the battle, and Ash, the platoon medic".
+# Flags: soi_met = yes when you've been over Mygeeto already.
+[place ship command]
+[music farewell]
+[put soi bank]
+[put you table_1]
+[cam war_low]
+[walk you -4.4,1.35,255]
+[sfx radio_static -14]
+[wait 1.4]
+[cam bank]
+[wait_for you]
+Soi: That's 2 Platoon's channel, sir. Aurek Company, 212th.
+Soi: There's nobody on it. There hasn't been since Umbara. I just like to know it's still there.
+? He hasn't turned round yet.
+- "What happened on Umbara?" -> what
+- "Take your time, Soi." -> time
+
+[label time]
+Soi: I've had plenty of that, sir.
+[label what]
+[face soi you]
+[cam bank_2]
+[wait 0.8]
+Soi: Thirty-six of us went down. I was a lance corporal. We had to hold a ridge until sunrise.
+[wait 0.9]
+Soi: There isn't a sunrise on Umbara, sir. Somebody hadn't read that far.
+[clip soi gest/look_away]
+[wait 1.0]
+Soi: Four of us walked back.
+Soi: Piton. He was my corporal. He went up there again twice, for anybody who was still talking.
+Soi: Drift, the platoon's sniper. He'd lost his spotter. He walked the whole way down leaving room for him.
+Soi: And Ash. Our medic. Ash can tell you what every one of the others needed.
+[face soi bank]
+[wait 0.8]
+[cam bank]
+Soi: Four isn't a platoon. So they took our number off the door. Those three went to the 496th, and I came here.
+? He looks at the scopes, not at you.
+- "Do you hear from them?" -> hear
+- "Why didn't you go with them?" -> why
+
+[label why]
+[clip soi gest/sigh]
+Soi: I thought it would be easier, sir. Not seeing them.
+[wait 0.9]
+Soi: It isn't.
+[label hear]
+[face soi you]
+[cam bank_2]
+[wait 0.5]
+Soi: You don't hear from people. You get the channels you need for the job, sir, and "how are you" isn't a job.
+[jump_if soi_met yes met]
+[do map mygeeto]
+[walk soi table_4]
+[after 0.5 walk you table_6]
+[cam war_low]
+[wait_for soi]
+Soi: The 496th go where nobody else will. Too hot, too cold, no air. So I look for bad weather.
+[cam table]
+Soi: There's been a lot of it over Mygeeto. It's all Separatist space out there. But somebody keeps annoying them.
+[jump names]
+
+[label met]
+[do map mygeeto]
+[walk soi table_4]
+[after 0.5 walk you table_6]
+[cam war_low]
+[wait_for soi]
+Soi: And now I know where they are, sir. That's worse.
+[label names]
+[cam war_low]
+[look soi you]
+Soi: I'm not asking for anything. I just thought somebody else should have the names.
+? What do you tell him?
+- "Piton. Drift. Ash." -> three
+- "Then we'll go and ask them how they are." -> go
+
+[label three]
+[wait 0.6]
+[clip soi gest/long_nod]
+Soi: ...Yes, sir. That's them.
+[jump over]
+[label go]
+[wait 0.6]
+Soi: That's a long way to go for a "how are you", sir.
+[clip soi gest/long_nod]
+Soi: ...I'll keep the scopes on it.
+[label over]
+[walk soi bank]
+[wait 1.6]
+[sfx radio_static -16]
+[wait 1.2]
+[end]

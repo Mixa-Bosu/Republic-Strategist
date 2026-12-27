@@ -1,0 +1,215 @@
+# Soi's story (Casper, Dec 26), the call. "On the ground during one of your
+# ground missions on the planet ... you get some comms come in passed through
+# the command hub on board the Mixoo, where the three boys I mentioned before
+# are raising comms to ask for a bit of help as they are pinned down".
+# After any ground mission won on Mygeeto, with the men who are still on their
+# feet. Flags (Soi.set_flags): soi_at = with, ship, hurt or dead.
+# m1 to m5: your men there, senior first. r1 to r3: who comes down to help out.
+[place soi_lz]
+[view room only]
+[music stop 1.0]
+[fade out 0.0]
+[put m1 door1 gun]
+[put m2 guard gun]
+[put m3 drums]
+[put m4 guard2 gun]
+[put m5 tank gun]
+[put soi walk2 gun]
+[pose m3 life/drink]
+[cam wide]
+[fade in 1.4]
+[after 0.4 walk m1 walk1]
+[after 1.6 walk m5 crate_far]
+[wait 1.6]
+M2: That's the last of them. I counted.
+M1: Gunship's warm. Pack it up.
+M3: Warm. I remember warm.
+[pose m3 off]
+[sfx call_in -3]
+[cam first]
+[comms m1 hold]
+Chime (radio): Ground team, this is the Mixoo! It's Chime! You did really well. Um. I've got something for you, and I don't know what it is.
+Chime (radio): It's on an old 212th code. Nobody's used that one since Umbara. I'm sending it down through the command hub now.
+[comms m1 tap]
+[walk m1 crate_nw]
+[after 0.3 walk soi crate_n]
+[after 0.7 walk m3 crate_sw]
+[after 0.9 walk m2 crate_w]
+[after 1.3 walk m4 crate_e]
+[cam talk]
+[wait 2.6]
+[music unease]
+[do holo piton]
+[cam holo]
+[wait 0.7]
+Piton: ...anybody on this net. Say again, anybody. This is Corporal Piton, 496th.
+[meet piton]
+Piton: There's three of us, holding Jygat. We could use a bit of help down here.
+Drift (radio): A bit?
+Piton: A lot of help. Drift wants me to say a lot.
+[meet drift]
+[jump_if soi_at ship from_ship]
+[jump_if soi_at hurt from_bed]
+[jump_if soi_at dead gone]
+
+# He's here, with his rifle still warm.
+[cam talk]
+[look soi piton]
+Soi: Piton?
+Piton: Who's that?
+Soi: It's Soi.
+[cam holo]
+[wait 0.6]
+Piton: ...Lance Corporal Soi?
+[cam talk]
+Soi: Corporal.
+Piton: They made you a CORPORAL?
+Ash (radio): Is that Soi? Is Soi eating? Ask if Soi's eating.
+[meet ash]
+[clip soi gest/sigh]
+Soi: Hello, Ash.
+[jump plan]
+
+# He heard it aboard the Mixoo, and was in the hangar before it was over.
+[label from_ship]
+[wait 0.4]
+[cam holo]
+Soi (radio): Piton. It's Soi.
+[wait 0.6]
+Piton: ...Lance Corporal Soi?
+Soi (radio): Corporal.
+Piton: They made you a CORPORAL?
+Ash (radio): Is that Soi? Is Soi eating? Ask if Soi's eating.
+[meet ash]
+Soi (radio): Hello, Ash. ...General. There's a gunship warm in the hangar. I'd like to be on it.
+? Your answer, over the comms
+- "Go." -> go
+- "You're already on it, aren't you?" -> on_it
+[label go]
+Soi (radio): Thank you, sir. We're off the deck.
+[jump plan]
+[label on_it]
+Soi (radio): ...Yes, sir.
+[jump plan]
+
+# He'd have given anything to be here.
+[label from_bed]
+[cam talk]
+[look m1 piton]
+M1: 77th Expeditionary Fleet, Corporal. We're on the ice, south of you.
+[cam holo]
+Piton: 77th? You've got a brother of ours. Soi. Is he down there with you?
+[cam talk]
+[clip m1 gest/shake]
+M1: In the medbay. Took a hit. He'll be up again soon.
+Ash (radio): What sort of hit? Who's looking after it? What have they given him?
+[meet ash]
+[cam holo]
+Piton: Later, Ash. ...He'll be sorry he missed this.
+[jump plan]
+
+[label gone]
+[cam talk]
+[look m1 piton]
+M1: 77th Expeditionary Fleet, Corporal. We're on the ice, south of you.
+[cam holo]
+Piton: 77th? You've got a brother of ours. Soi. Tell him Piton says hello.
+[cam talk]
+[look m2,m3 m1]
+[wait 1.2]
+[clip m1 gest/shake 0.8]
+M1: ...Corporal Soi's gone, Piton. I'm sorry.
+[cam holo]
+[wait 1.6]
+Piton: Right.
+Ash (radio): Piton? What did they say? Is he there?
+[meet ash]
+Piton: Later, Ash.
+[jump plan]
+
+# "The guys mention how the separatists have armoured vehicles, and they're the
+# last three defending the large position, however they've fooled the
+# separatists so far into thinking that there is a much larger force here."
+[label plan]
+[wait 0.3]
+[cam holo]
+Piton: Here's how it is. There are three of us in this city, and the droids think there's a battalion.
+[do map city]
+[cam plan]
+Piton (radio): We've got helmets on poles. We've got lamps on in empty houses. Every hour Ash walks round the wall with somebody else's kit on.
+Ash (radio): I've been nine people today. I'm very tired.
+[cam talk]
+[look m3 m2]
+M3: How long have you been doing that?
+Piton (radio): Four days. It won't work for a fifth.
+[do map army]
+[cam plan]
+Piton (radio): They've got armour now, and they're bringing a proper army together in the pass. They'll come at first light. Then they'll find out how many of us there are.
+Drift (radio): I stopped counting at three hundred.
+[cam talk]
+[look m1 holo]
+M1: What do you need?
+[do map array]
+[cam plan]
+Piton (radio): Two men up there. That's where their orders come from. The tower goes right up through the clouds, so nobody can shoot the array off it. Somebody has to climb.
+Drift (radio): Two. Any more than that and the wall will see them.
+[do map city]
+Piton (radio): Everybody else comes here and stands behind a barricade with us. If their array's gone, the army's half as clever. If it isn't, it's the whole lot.
+[do map guns]
+Piton (radio): And those two cannons on the ledge are ours. They took them off us. I'd like them back.
+[do map all]
+[jump_if soi_at ship he_lands]
+
+# A second gunship, for the second team.
+[cam talk]
+Chime (radio): There's another gunship on its way down to you! It's got everything in it that wasn't nailed down.
+[do lands]
+[cam lands]
+[after 1.0 look m1,m2,m3,m4,m5,soi 9,-2.2]
+[wait_cue lands]
+[put r1 two_in gun]
+[after 0.1 run r1 two_1 crate_e]
+[put r2 two_in gun]
+[after 1.1 run r2 two_3 crate_se]
+[put r3 two_in gun]
+[after 2.0 run r3 two_2 walk2]
+[wait 2.2]
+[jump split]
+
+[label he_lands]
+[cam talk]
+[sfx gunship_ride -14]
+M2: Who's that?
+[do lands]
+[cam lands]
+[after 1.0 look m1,m2,m3,m4,m5 9,-2.2]
+[wait_cue lands]
+[put soi two_in gun]
+[after 0.1 run soi two_1 crate_ne]
+[put r1 two_in gun]
+[after 1.3 run r1 two_3 crate_e]
+[put r2 two_in gun]
+[after 2.1 run r2 two_2 crate_se]
+[put r3 two_in gun]
+[after 2.9 run r3 two_1 walk2]
+[cam door2]
+[wait 1.8]
+[do holo piton]
+[cam talk]
+[wait_for soi]
+[look soi piton]
+[wait 0.4]
+Piton: You look well.
+Soi: You look blue.
+[jump split]
+
+# "You need to split your forces, 2 soldiers are to go on one mission and the
+# rest on another."
+[label split]
+[do holo]
+[do map all]
+[cam talk]
+[look m1,m2,m3,m4,m5,soi,r1,r2,r3 off]
+M1: Two for the tower, the rest for the city. General, who goes up?
+[keep]
+[end]

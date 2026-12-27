@@ -243,7 +243,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	# Where the gunship lands the detachment (v0.47): beside the field, level
 	# with their places. Nothing is built or grown on that ground.
 	_grid = grid
-	if not indoor and CineLaat.style() == "full":
+	if not indoor and CineLaat.style() == "full" and not SoiFight.on(rules):
 		var sum := 0.0
 		var n := 0
 		for u in units:
@@ -409,7 +409,8 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 				return
 			drop.queue_free()
 			drop = null
-		_fly_in(units)
+		if not SoiFight.on(rules):       # (they walked)
+			_fly_in(units)
 	# Swoop down onto the field.
 	var start_d := _cam_dist + 14.0
 	var tw := _tw().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -2801,7 +2802,7 @@ func use_at(u: Dictionary, c: Vector2i, act := "") -> float:
 				fx.puff(cell_pos(c) + Vector3(0, 0.4, 0), 5, Color(fx.dust.lightened(0.1), 0.5), 0.7, 0.4))
 			return boot
 	var at: Vector3 = (_units[u.t.uid].node as Node3D).position + way.normalized() * minf(0.62, way.length()) + Vector3(0, 1.12, 0)
-	var long := 0.9 if act in ["slice", "core", "intel", "turret_turn", "turret_off", "plant", "records", "track"] else 0.45
+	var long := 0.9 if act in ["slice", "core", "intel", "turret_turn", "turret_off", "plant", "records", "track", "discs"] else 0.45
 	var t := f.work(at, long)
 	var hear: Array = WORK.get(act, ["", ""])
 	for i in 2:

@@ -20,9 +20,11 @@ const TOPICS := [
 		"[b]The logo[/b]\nStart: talk to Commander Minks\nNeeds: patrol on Anaxes, visit or campaign (Chime), 1 building (pad or orbit slot), 2 more worlds, 12 patrol turns\nReward: a lead. End of the story for now",
 		"[b]Patrols[/b]\nSet in: Open planet > Patrol\nLimit: 1 detachment per world\nEffect: less sabotage, theft and protest. Reputation up, max Friendly\nDroid landing: the patrol fights first\nBest: Military Police\nEnd patrol: same tab",
 	]],
-	["Side stories", "Emberwake, other regiments", [
+	["Side stories", "Emberwake, 2 Platoon, other regiments", [
 		"[b]Hunker's Emberwake[/b]\nStart: Hunker's personal story, long-range array online\n1: ask on Carida (any ship)\n2: shut down the droid relay on Chandrila (a detachment)\n3: find the ship at Kuat, disable it, board it\nFaulty shields: down for 12 seconds every now and then (Normal speed)\nCan't be stripped\nReward: the Emberwake joins your fleet. Shields after Hunker's repairs: +25%",
-		"[b]Soi: 496th Special Environment Battalion[/b]\nLocation: Mygeeto\nOrder: Relieve (ship with a detachment)\nSpace battle: none\nReward: their commander's channel, regular intel\nDefeat: men wounded, can be tried again",
+		"[b]Soi: 2 Platoon[/b]\nStart: friendship with Soi (30), during the hunt for the logo\n1: reach Mygeeto, meet the 496th\n2: win a ground mission there, answer the call\n3: two teams. Team A (2 soldiers): sabotage. Team B: defence\n4: bring home 32 discs from Umbara (Soi alive)\nDefeat: try the same part again. Downed men: wounded\nReward: the 496th's channel, regular intel",
+		"[b]Team A: the fortress[/b]\nC or Ctrl: crouch. Shift: run, loud\nLamplight: seen from further off\nE: switch off a B1 from behind, pull the grate, rig a tank, climb\nMeter over a droid: how much it has noticed\nSeen: a ground fight at the tower, and more waves for Team B\nTanks rigged: fewer tanks for Team B",
+		"[b]Mygeeto[/b]\n496th Special Environment Battalion: 2 ships in every space battle there, once met. They cost nothing\nThe Separatists come back sooner, with more ships, as long as they hold a world next door",
 		"[b]Other regiments[/b]\nStart: a call for help, during the hunt for the logo\n100th Clone Company, Umbara: rescue Pte. Ante\n38th Armoured Division, Umbara: main story, after the docket\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nShortcut: capture the whole world",
 	]],
 	["Around the ship", "Rooms, controls, comlink", [

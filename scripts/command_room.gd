@@ -31,6 +31,7 @@ signal planet_requested(pid: String)
 signal patrol_requested(pid: String)        # a world's Patrol tab (v0.51)
 signal build_requested(pid: String, tab: String)   # ... or its Surface or Orbit tab, for a goal
 signal chapter_requested                   # on with the way to Christophsis (VetRun)
+signal soi_answered                        # you answer the call from Mygeeto (Soi)
 signal relief_requested(army_id: int)       # RELIEVE: a detachment lands beside another regiment (beside.gd)
 signal brig_requested
 signal call_requested    # Sgt. Hunker is waiting for a decision in a space battle (part 5)
@@ -3660,7 +3661,7 @@ func _refresh_mission() -> void:
 		if act == "":
 			continue
 		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "open_orbit": "Open", "open_build": "Open", "watch": "Watch", "platform": "Watch" if Game.battles.has(Game.HOME) else "Attack", "prizes": "Prizes", "defence_plan": "Plan",
-			"patrol_home": "Patrol", "office": "Office", "ember_relay": "Land", "ember_yards": "Search", "next_turn": "Next turn"}.get(act, "Show" if act.begins_with("world_") else ("Land" if act.begins_with("regiment_") or act.begins_with("relieve_") else "Go"))
+			"patrol_home": "Patrol", "office": "Office", "ember_relay": "Land", "ember_yards": "Search", "soi_answer": "Answer", "soi_discs": "Land", "next_turn": "Next turn"}.get(act, "Show" if act.begins_with("world_") else ("Land" if act.begins_with("regiment_") or act.begins_with("relieve_") else "Go"))
 		var b := UITheme.call_to(UITheme.button(what, func(): _mission_act(act)))
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3725,6 +3726,12 @@ func _mission_act(act: String) -> void:
 				relief_requested.emit(int(there.id))
 		"ember_yards":
 			search_yards()
+		"soi_answer":
+			soi_answered.emit()
+		"soi_discs":
+			var over := Soi.ship_there()
+			if not over.is_empty():
+				relief_requested.emit(int(over.id))
 
 
 ## Hunker's Emberwake, over Kuat (Emberwake.search).
@@ -4780,7 +4787,7 @@ func _ship_controls(a: Dictionary, into: Container) -> void:
 		# there all the same, with the droids that were left.)
 		var f := Muster.relief_row(a)
 		into.add_child(UITheme.label(String(f.title), 14, UITheme.ORANGE, true))
-		var land := UITheme.call_to(UITheme.button("Relieve" if Beside.here(a) != "" else ("Land" if f.has("ember") else "Assist"), func(): relief_requested.emit(int(a.id))))
+		var land := UITheme.call_to(UITheme.button("Relieve" if Beside.here(a) != "" else ("Land" if f.has("ember") or f.has("discs") else "Assist"), func(): relief_requested.emit(int(a.id))))
 		land.set_meta("help", "A detachment lands. Pick it at the gunship.")
 		into.add_child(land)
 	elif Emberwake.step() == "kuat" and Emberwake.warships().any(func(w): return is_same(w, a)):

@@ -834,7 +834,7 @@ func _posed(delta: float) -> void:
 		comms.apply(delta)
 
 
-## [comms id on|off|tap], and whoever talks over the radio.
+## [comms id on|off|hold|tap] (hold: he listens, whoever is talking), and whoever talks over the radio.
 func on_comms(what: String) -> void:
 	if man == null or body == null:
 		return
@@ -844,6 +844,7 @@ func on_comms(what: String) -> void:
 		"tap", "cut":
 			comms.tap()
 		_:
+			comms.listens = what == "hold"
 			comms.talk(what != "off")
 			# (nobody stands with folded arms and one hand at his ear)
 			if what != "off" and doing == STAND and pose == "" and not armed() and not clip in LOOSE and not clip in ALERT:

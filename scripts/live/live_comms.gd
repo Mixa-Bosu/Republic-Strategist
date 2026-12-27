@@ -37,6 +37,7 @@ var m: LiveMan
 var u := 0.0                  # how far his fingers are on their way to his helmet
 var arm := 0.0                # ... and his forearm to his mouth
 var talks := false
+var listens := false          # he keeps them there while somebody else talks to him ([comms id hold])
 var stays := 0.0              # he keeps it there a moment, in case he goes on
 var press := 9.0              # seconds since his fingers got there
 var t := 99.0                 # into tap()
@@ -59,6 +60,7 @@ func talk(yes: bool) -> void:
 
 func tap() -> void:
 	talks = false
+	listens = false
 	stays = 0.0
 	t = 0.0
 	if _kit == null and m.man != null:

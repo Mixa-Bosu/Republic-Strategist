@@ -1,0 +1,118 @@
+# Soi's story (Casper, Dec 26): "it came as a bit of a shock that when you go
+# over the space of a separatist controlled planet that has a harsh environment
+# the 496th welcome you to their area of operations, and how they're posted on
+# this planet for the time being. It is contested space where the separatists
+# fight REALLY hard to retake it every time the 496th take it, and the ground
+# is no better." The first ship of yours over Mygeeto (Soi.take_due).
+# Flags: soi_at (with, hurt, dead), soi_close (he knows you well enough),
+# soi_told (he's told you about them), soi_linked (a campaign from before this
+# story, in which you've met Greystar).
+[place ship command nomap]
+[music unease]
+[put chime post_chime]
+[put minks table_3]
+[put soi bank]
+[put you table_1]
+[cam war_low]
+[after 0.8 look minks you]
+[wait 1.6]
+[sfx call_in -4]
+Chime: Sir! Somebody's calling us, over Mygeeto! And they're... um. They're OURS.
+[look minks chime]
+Minks: Out here?
+[after 0.2 walk you table_2]
+[do call greystar]
+[cam table_far]
+[wait 1.4]
+[cam call]
+[jump_if soi_linked yes again]
+Greystar: This is Commander Greystar, 496th Special Environment Battalion. Welcome to Mygeeto, General. Keep your coat on.
+[meet greystar]
+[cam table_far]
+Minks: Commander. Nobody told us there was anybody out here.
+[cam call]
+Greystar: Nobody tells anybody. We're posted here for the time being. They said that eleven months ago.
+[jump sky]
+[label again]
+Greystar: General. Greystar, 496th. Welcome back to Mygeeto. We've lost it again.
+[label sky]
+Greystar: I've taken this planet six times. So have they.
+[cam table_far]
+[look chime greystar]
+Chime: SIX?
+[cam call]
+Greystar: They fight for it like it's the last rock in the galaxy. Every time I put a flag on it, they come back with more ships. And the ground is worse. That's where they keep the cold.
+Greystar: So here's my offer. As long as you're in my sky, my ships are beside yours. I don't get many visitors.
+[jump_if soi_at hurt nobody]
+[jump_if soi_at dead nobody]
+[jump_if soi_close no quiet_]
+
+# He's been listening to this from the scopes.
+[walk soi table_7]
+[after 0.6 look minks,you soi]
+[cam table_far]
+[wait_for soi]
+[look soi greystar]
+Soi: Commander, sir. You had three men come over from the 212th. Piton, Drift and Ash.
+[cam call]
+Greystar: I've still got them. Who's asking?
+[cam table_far]
+Soi: Corporal Soi, sir. Same platoon.
+[cam call]
+[wait 0.7]
+Greystar: I pulled everybody else off the ice to hold the sky. Those three stayed in Jygat, to keep the lamps on in an empty city. Then the wind got up. I haven't heard a word from the ground in four days.
+[cam table_far]
+[clip soi gest/look_away]
+[wait 0.9]
+Soi: ...They'll have kept them on, sir.
+[cam call]
+Greystar: I'd put money on it, Corporal.
+[jump ask]
+
+# He doesn't know you well enough to say more than this.
+[label quiet_]
+[cam bank]
+[face soi you]
+[wait 1.0]
+Soi: The 496th...
+[look minks soi]
+Minks: Something wrong, Corporal?
+[clip soi gest/shake]
+Soi: No, sir. I used to know some of them.
+[face soi bank]
+[look minks greystar]
+[label nobody]
+[cam call]
+Greystar: I pulled nearly everybody off the ice to hold the sky. Three men stayed in Jygat, to keep the lamps on in an empty city. Then the wind got up. I haven't heard a word from the ground in four days.
+
+[label ask]
+[cam call]
+Greystar: Take the ground back, General, and then listen. If they're still there, they'll make a noise about it.
+? What do you tell him?
+- "We'll take it back, Commander." -> take
+- "Seventh time lucky." -> lucky
+[label take]
+Greystar: That's what I like to hear. It's what I always say.
+[jump out]
+[label lucky]
+Greystar: That's what I said the fourth time.
+[label out]
+Greystar: Greystar out.
+[do call off]
+[cam war_low]
+[wait 0.8]
+[look minks you]
+Minks: Six times, General. And they're still being polite about it.
+[jump_if soi_at hurt over]
+[jump_if soi_at dead over]
+[jump_if soi_close no over]
+[walk soi bank]
+[cam bank]
+[wait_for soi]
+[face soi you]
+Soi: I'll leave the old channel open, sir. The 212th's. In case.
+[face soi bank]
+[wait 1.4]
+[label over]
+[wait 0.4]
+[end]

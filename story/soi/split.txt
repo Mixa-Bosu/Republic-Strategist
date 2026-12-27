@@ -1,0 +1,74 @@
+# Soi's story: the two teams part. "I want the teams to have animations where
+# the LAAT lands and they split up into the LAATs on the ground ... each of the
+# troopers are given detonators before going in the LAAT". The take-off itself
+# is a cutscene after this. first, second: Team A. b1 to b7: Team B. Soi is
+# first in his team, whichever it is.
+# Flags: soi_team = a, b or none.
+[place soi_lz two]
+[view room only]
+[put b1 crate_nw gun]
+[put b2 crate_w gun]
+[put b3 crate_sw]
+[put b4 crate_e gun]
+[put b5 crate_se gun]
+[put b6 crate_far gun]
+[put b7 walk2]
+[put first crate_n gun]
+[put second crate_ne gun]
+[do map array]
+[cam talk]
+[look b1 first]
+[after 0.2 look first,second b1]
+[after 0.6 look b2,b3,b4,b5,b6,b7 first]
+[wait 0.5]
+B1: {first} and {second}. Over here.
+[after 0.1 walk b1 case_by]
+[after 0.4 walk first case_a]
+[after 0.9 walk second case_b]
+[wait 1.3]
+[do map off]
+[cam case]
+[after 1.6 do case]
+[wait_for first]
+[wait_for second]
+B1: Detonators. Press it once and it sticks. Press it twice and you leave.
+[do take first]
+[after 1.4 do take second]
+[wait 2.7]
+[comms first hold]
+Drift (radio): Walk when they walk. Stop when they stop. The lamps on that wall don't look up.
+[comms first tap]
+[jump_if soi_team a soi_goes]
+[jump_if soi_team b soi_stays]
+[look first b1]
+First: And if somebody sees us?
+[comms first hold]
+Drift (radio): Then you'll have a lot of company at the foot of that tower. So don't be seen.
+[comms first off]
+[jump off]
+[label soi_goes]
+Piton (radio): Soi. You were always the quiet one.
+First: Somebody had to be.
+[jump off]
+[label soi_stays]
+[look b1 first]
+B1: Take your time. We'll keep them looking at us.
+[look first,second b1]
+Second: How?
+[clip b1 gest/sigh]
+B1: I don't know yet. Loudly.
+[label off]
+[music fight]
+[cam wide]
+[run first one_1]
+[after 0.35 run second one_3]
+[after 0.5 run b1 two_2]
+[after 0.1 run b2 two_4]
+[after 0.7 run b3 two_1]
+[after 0.3 run b4 two_3]
+[after 0.9 run b5 two_5]
+[after 0.6 run b6 two_2]
+[after 1.1 run b7 two_1]
+[wait 3.4]
+[fade out 0.4]
+[end]

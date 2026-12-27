@@ -18,6 +18,10 @@ static func make(called: String) -> Node3D:
 			return dinner(called)
 		"bar":
 			return bar()
+		"discs":
+			var box := SoiKit.discs()                # (as it stands on a table in the mess)
+			LiveStage.show_up(box)
+			return box
 		"boots":
 			# Crowe's, by the cord he hung them up with.
 			var n := Node3D.new()

@@ -865,7 +865,8 @@ func _enemy_arrives(a: Dictionary, path: Array) -> void:
 			a.hop = lane_turns(a.planet, path[0])
 		return
 	# A world of yours with guns in orbit fights back, ships or no ships.
-	var guns: bool = not a.get("ships", []).is_empty() and orbital_guard(a.planet)
+	# (So do the 496th's ships over Mygeeto, whether you're there or not.)
+	var guns: bool = not a.get("ships", []).is_empty() and (orbital_guard(a.planet) or (planets[a.planet].owner == REPUBLIC and not Soi.beside(a.planet).is_empty()))
 	if not armies_at(a.planet, REPUBLIC).is_empty():
 		path.clear()
 		var rep_ships := republic_ships_at(a.planet)
@@ -3081,6 +3082,7 @@ func load_data(data) -> bool:
 	Perks.sync_all()
 	Finds.sync()
 	Emberwake.sync()
+	Soi.sync()
 	Beside.sync()
 	Veteran.sync()
 	Contacts.sync()
@@ -4478,7 +4480,7 @@ func fleet_name(a: Dictionary) -> String:
 # ---------------------------------------------------------------- stage 3: counter-attacks
 
 func _plan_counter_attack(pid: String) -> void:
-	planets[pid].counter_at = _now() + randf_range(3600.0, 3.0 * 3600.0)
+	planets[pid].counter_at = _now() + randf_range(3600.0, 3.0 * 3600.0) * Soi.wait_for(pid)
 
 
 func _run_counter_attacks() -> void:
@@ -4498,7 +4500,9 @@ func _run_counter_attacks() -> void:
 			continue
 		var droids := make_droid_army(2)
 		var f := add_army({"name": "Counter-attack Fleet", "squads": droids.squads,
-			"ships": [{"kind": "munificent"}, {"kind": "vulture"}]}, CIS, from)
+			"ships": Soi.they_send(pid, [{"kind": "munificent"}, {"kind": "vulture"}])}, CIS, from)
+		if Soi.never_let_go(pid):
+			_plan_counter_attack(pid)
 		f.path = [pid]
 		f.hop = lane_turns(from, pid)
 		_report("Stage 3: counter-attack on %s, from %s. ETA: %s." % [p.name, planets[from].name, _turns(f.hop)], "counter", {"planet": p.name, "staging": planets[from].name})

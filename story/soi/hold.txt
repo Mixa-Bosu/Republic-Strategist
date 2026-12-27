@@ -1,0 +1,151 @@
+# Soi's story: Team B gets to the city. The three of them have seen the array
+# come down. "They've fooled the separatists so far into thinking that there is
+# a much larger force here ... the separatists are massing an even bigger force
+# to come take the city they're in."
+# b1 to b7: Team B, Soi first if he's in it. Flags: soi_team (a, b, none),
+# soi_at, soi_caught (yes, no), soi_rigged (0 to 3 tanks).
+[place soi_hold]
+[view room only]
+[fade out 0.0]
+[put drift scope gun]
+[put piton by_post gun]
+[put ash beat_w gun]
+[cam wall]
+[music unease]
+[fade in 1.2]
+[after 0.2 walk ash wall3]
+[wait 1.4]
+Ash: That's number ten. I'd like to stop being people now.
+Drift: Quiet. Look at the tower.
+[after 0.1 walk piton wall1]
+[cam far]
+[wait 1.2]
+[do array]
+[wait 2.6]
+Piton: ...Is that what it's meant to do?
+Drift: It isn't meant to lie down.
+[jump_if soi_caught yes heard]
+Drift: Nobody's running over there. Nobody saw them.
+[jump rigged]
+[label heard]
+Drift: There's fighting at the foot of it. They know we've got friends now.
+Piton: They thought we had a battalion. It's hardly news.
+[label rigged]
+[jump_if soi_rigged 0 lands]
+[do tank]
+[wait 1.6]
+Drift: One of their tanks just blew up in its own yard.
+[jump_if soi_rigged 1 lands]
+Drift: ...And another. I'd like to meet whoever did that.
+[label lands]
+[cam yard]
+[do lands]
+[after 0.6 look ash,piton,drift 7.6,4.6]
+[wait 2.0]
+Ash: That's ours. That's one of OURS.
+[after 0.4 walk piton p_e]
+[after 1.4 walk ash stove2]
+[wait_cue lands]
+[put b1 ship_in gun]
+[after 0.1 run b1 ship_1 p_s]
+[put b2 ship_in gun]
+[after 1.0 run b2 ship_3 p_se]
+[put b3 ship_in gun]
+[after 1.8 run b3 ship_2 p_far]
+[put b4 ship_in gun]
+[after 2.7 run b4 ship_4 p_far3]
+[put b5 ship_in gun]
+[after 3.5 run b5 ship_1 p_far2]
+[put b6 ship_in gun]
+[after 4.3 run b6 ship_5 wall5]
+[put b7 ship_in gun]
+[after 5.1 run b7 ship_3 wall3]
+[after 1.2 look piton b1]
+[after 3.0 do away]
+[wait 2.4]
+[cam post]
+[wait_for b1]
+[music crew]
+[look b1 piton]
+[jump_if soi_team b brothers]
+
+# Strangers: he shows them round.
+Piton: Corporal Piton, 496th. That's Drift, by the scope. That's Ash, by the soup.
+[after 0.2 walk piton by_post]
+[wait 0.8]
+Piton: And this is Sergeant Post. Best man we've got. Never sits down.
+[after 0.2 walk b1 salute]
+[wait 1.6]
+[look b1 post]
+[cam face]
+[clip b1 life/salute]
+B1: Sergeant.
+[wait 0.7]
+B1: ...Sergeant's on a pole.
+Piton: They're all on poles.
+[cam post]
+[jump_if soi_at hurt asks]
+[jump enough]
+[label asks]
+Ash: How's Soi? Is he eating?
+[jump enough]
+
+# Four of them walked away from Umbara, and here they are.
+[label brothers]
+[wait 0.5]
+Piton: Soi.
+B1: Corporal.
+[clip piton gest/hard_nod]
+[wait 1.1]
+Piton: You've got taller.
+B1: I can't have.
+[walk ash p_sw]
+[wait_for ash]
+[look ash b1]
+Ash: He's thin. Is he thin? Hold still. When did you last sleep?
+B1: Hello, Ash.
+[look drift b1]
+Drift (radio): Who taught them to land like that?
+[look b1 drift]
+B1: Hello, Drift.
+[walk piton by_post]
+[wait 0.8]
+Piton: You haven't met Sergeant Post. Best man we've got. Never sits down.
+[after 0.1 walk b1 salute]
+[wait 1.2]
+[look b1 post]
+[cam face]
+[clip b1 life/salute]
+B1: Sergeant.
+[wait 0.9]
+
+[label enough]
+[cam post]
+[look piton b1]
+Piton: There's more of you than there are of us. That's never happened before.
+[music fight]
+Drift (radio): Piton. The pass.
+[do army]
+[cam army]
+[after 0.1 look piton,b1,b2,b3,b4,b5,ash scope]
+[wait 1.8]
+[jump_if soi_caught yes angry]
+Drift: They've stopped talking to each other. Half of them are going the wrong way.
+[jump last]
+[label angry]
+Drift: That's all of them. And they're not lost.
+[label last]
+[cam north]
+[wait 0.5]
+Piton: Everybody find something to stand behind. Not Sergeant Post.
+[cam wide]
+[run b1 wall6]
+[after 0.3 run b2 wall1]
+[after 0.6 run b3 wall2]
+[after 0.2 run b4 wall7]
+[after 0.8 run b5 wall4]
+[after 0.4 run piton p_e wall3]
+[after 0.5 run ash p_w]
+[wait 2.8]
+[fade out 0.4]
+[end]

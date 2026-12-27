@@ -72,6 +72,7 @@ var _after_vn := Callable()
 var _no_tracker: Control   # "Play without a tracker?" on the title screen
 var vet_pick: VetPick       # which two come along to Christophsis
 var vet_run: VetRun         # ... and the way there and back while it plays
+var soi_run: SoiRun         # Corporal Soi's story on Mygeeto, while it plays
 var _warm: RoomWarm        # the note while the ship is got ready (v0.81)
 
 
@@ -104,7 +105,7 @@ func _ready() -> void:
 		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, muster, vet_pick, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
-		return vet_run != null
+		return vet_run != null or soi_run != null
 
 	# On foot in the war room, the walker lets go of the mouse for these too.
 	room.needs_cursor = func() -> bool:
@@ -365,6 +366,7 @@ func _ready() -> void:
 	vet_pick.picked.connect(func(a: Dictionary, b: Dictionary): Veteran.take(a, b))
 	vet_pick.closed.connect(func(): room.refresh())
 	room.chapter_requested.connect(_run_chapter)
+	room.soi_answered.connect(answer_soi)
 	system_menu = SystemMenu.new()
 	_ui.add_child(system_menu)
 	system_menu.visibility_changed.connect(_scene_waits)
@@ -373,7 +375,7 @@ func _ready() -> void:
 	room.menu_requested.connect(func(): system_menu.open())
 	battle.pause_requested.connect(func():
 		if not system_menu.visible and not (_alert != null and _alert.visible):
-			system_menu.open("main", true, vet_run if vet_run != null else battle))
+			system_menu.open("main", true, vet_run if vet_run != null else (soi_run if soi_run != null else battle)))
 	system_menu.help_requested.connect(func(): room.help_requested.emit())
 	system_menu.sync_requested.connect(func(): room.import_requested.emit())
 	system_menu.dev_requested.connect(func(): room.dev_requested.emit())
@@ -796,6 +798,9 @@ func _close_all() -> void:
 	if vet_run != null:
 		vet_run.stop()
 		vet_run = null
+	if soi_run != null:
+		soi_run.stop()
+		soi_run = null
 	battle.drop()
 	Operation.live = {}
 	if muster != null and muster.visible:
@@ -1343,6 +1348,7 @@ func _job_over(winner: String) -> void:
 func _op_over() -> void:
 	var was_test: bool = Operation.live.test
 	var place := String(Operation.live.pid)
+	var men: Array = Operation.live.men.duplicate()
 	var card := Operation.finish()
 	room.visible = true
 	room.make_camera_current()
@@ -1351,6 +1357,8 @@ func _op_over() -> void:
 			if dev_menu:
 				dev_menu.toggle())
 		return
+	if card.won:
+		_ground_won(place, men)
 	_autosave_soon("After %s" % Game.place_name(place))
 	_show_report(card, _next_battle)
 
@@ -1380,6 +1388,10 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		if vet_run != null:
 			vet_run.fought(winner == Game.REPUBLIC)
 		return
+	if pid == SoiFight.PID:
+		if soi_run != null:
+			soi_run.fought(winner == Game.REPUBLIC)
+		return
 	if pid == "relief":
 		# Beside another regiment: the ground rule for the men who went down
 		# (wounded, as aboard ship), then the story.
@@ -1406,6 +1418,9 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 			battle.report.title = String(job.own.won if winner == Game.REPUBLIC else job.own.lost)
 			if winner == Game.REPUBLIC:
 				more = [["comm", "The Emberwake: %s" % ("warned by the relay" if loud else "not warned")]]
+		elif job.has("discs"):
+			more = Soi.discs_over(winner == Game.REPUBLIC, battle.mission != null and battle.mission.loud, survivors.values().filter(func(v): return v is Array).reduce(func(all, v): return all + v, []))
+			battle.report.title = SoiDiscs.ROW.title if winner == Game.REPUBLIC else String(SoiDiscs.ROW.lost)
 		else:
 			# What their commander asked for (Contacts): what he makes of it.
 			var tank: Dictionary = battle.mission.armour if battle.mission != null else {}
@@ -1457,6 +1472,8 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		return
 	Game.apply_battle(pid, survivors, winner)
 	RankRules.home(battle.report)
+	if winner == Game.REPUBLIC:
+		_ground_won(pid, battle.report.men)
 	room.visible = true
 	room.make_camera_current()
 	_autosave_soon("After %s" % Game.place_name(pid))
@@ -1492,6 +1509,8 @@ func _auto_fight(pid: String) -> void:
 	var left: int = 0 if won else maxi(0, foes.call() - (all - before))
 	var r := {"won": won, "place": Game.planets[pid].name, "foes": before - left, "foes_left": left, "droids": droids, "men": men}
 	RankRules.home(r)
+	if won:
+		_ground_won(pid, men)
 	_show_report(BattleReport.ground(r), _next_battle)
 
 
@@ -1713,6 +1732,7 @@ func toggle_dev_menu() -> void:
 			dev_menu.toggle()
 			promotion.open(men))
 		dev_menu.relief_requested.connect(_start_relief)
+		dev_menu.soi_requested.connect(_run_soi)
 		dev_menu.chapter_requested.connect(func(what: String):
 			if what == "":
 				_run_chapter()
@@ -1993,6 +2013,7 @@ func _prologue_poll() -> void:
 		_chip_poll()
 		_pods_poll()
 		_vet_poll()
+		_soi_poll()
 		_side_poll()
 		return
 	if Pods.night_due():
@@ -2137,6 +2158,57 @@ func _set_off() -> void:
 	_shuttle_leaves([Veteran.man("first"), Veteran.man("second")], VetMen.look("pilot"), "Christophsis", _run_chapter)
 
 
+## A ground mission is won there: who's still on his feet (Corporal Soi's story
+## begins with the men who have just taken Mygeeto).
+func _ground_won(pid: String, men: Array) -> void:
+	Soi.landed(pid, men.filter(func(m): return not m.get("down", false) and not m.t.get("wounded", false)).map(func(m): return m.t))
+
+
+## Corporal Soi's story on Mygeeto (Soi): the call the three of the 496th send,
+## which you can answer now or from the checklist, and SoiRun once you have.
+func _soi_poll() -> void:
+	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or soi_run != null or vet_run != null or vet_pick.visible:
+		return
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible or not Game.ground_call.is_empty():
+		return
+	if Soi.step() == "run":
+		_run_soi()
+	elif Soi.step() == "call" and Soi.state().get("ring", false):
+		Soi.state().erase("ring")
+		Game.auto_pause()
+		Sfx.play("call_in")
+		var no := Soi.problem()
+		_show_alert("Incoming call: Mygeeto", "Sender: unknown. Code: 212th Attack Battalion, out of use." + ("" if no == "" else "\n%s." % no),
+			[["Answer", answer_soi], ["Later", room.refresh]] if no == "" else [["Later", room.refresh]])
+
+
+func answer_soi() -> void:
+	if soi_run != null or Soi.step() != "call":
+		return
+	var no := Soi.problem()
+	if no != "":
+		room.toast(no)
+		return
+	Soi.answer()
+	_run_soi()
+
+
+func _run_soi() -> void:
+	if soi_run != null:
+		return
+	Game.auto_pause()
+	soi_run = SoiRun.new()
+	add_child(soi_run)
+	soi_run.over.connect(func(card: Dictionary):
+		soi_run.queue_free()
+		soi_run = null
+		RankRules.home(card)
+		_autosave_soon("Mygeeto")
+		_enter_room(false)
+		_show_report(BattleReport.ground(card)))
+	soi_run.start(self)
+
+
 ## The side stories' scenes (Hunker's, Soi's and the calls for help), same rules.
 func _side_poll() -> void:
 	if Game.phase != "campaign" or Game.game_over != "" or vn.visible:
@@ -2151,7 +2223,10 @@ func _side_poll() -> void:
 		Veteran.set_flags()
 	elif path.contains("/pods/"):
 		Pods.set_flags()
+	elif path.contains("/soi/"):
+		vn.live.names = Soi.names()
 	_play_story(path, func():
+		vn.live.names = {}
 		SideStories.after_story(what)
 		Game.queue_save()
 		_enter_room(false), Beside.stand_in(what))
@@ -2187,6 +2262,9 @@ func _start_relief(army_id: int, from := -1, squad_name := "") -> void:
 	if reg == "" and not a.is_empty() and Emberwake.here(a):
 		reg = "77"                     # (only your own men: Hunker's droid relay)
 		job = Emberwake.row()
+	if reg == "" and not a.is_empty() and Soi.here(a):
+		reg = "496"                    # (Soi, and the three who walked back with him)
+		job = Soi.row()
 	if reg == "":
 		return
 	var party := Beside.party(a)

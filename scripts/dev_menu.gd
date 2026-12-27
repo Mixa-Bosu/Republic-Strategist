@@ -11,6 +11,7 @@ signal prize_test_requested(ship: String, rep: Array, organic: bool, habit: Stri
 signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v0.109: a mission with several detachments
 signal catch_up_requested
 signal promotion_requested(men: Array)   # v0.160: PromotionView's list, [[man, the rank he had]]
+signal soi_requested                    # v0.185: Soi's chapter, from the part that Soi.try_out has set
 signal relief_requested(army_id: int)   # v0.89: down beside the regiment that called from the world this ship is at
 signal chapter_requested(what: String)   # v0.168: the veteran's chapter from this part on ("" = where it stands), or one of its scenes
 signal space_test_requested   # v0.22: open the battle map on Game.battles["test"]
@@ -182,7 +183,7 @@ func _ready() -> void:
 		["Dock arrivals now", _docks, "Docks and infirmaries finish whatever they're working on."],
 	])
 	_section(body, "ARMOUR (v0.80)", [
-		["Meet: 496th Special Environment Battalion", func(): return _meet("496"), "Their armour is in the lockers, as if Soi's rescue on Mygeeto were won. (The story itself doesn't move.)"],
+		["Meet: 496th Special Environment Battalion", func(): return _meet("496"), "Their armour is in the lockers, as if they'd welcomed you over Mygeeto. (The story itself doesn't move.)"],
 		["Meet: 38th Armoured Division", func(): return _meet("38"), "Their armour is in the lockers, as if you'd met them on Umbara. (The story itself doesn't move.)"],
 		["Meet: 91st Headhunters Company", func(): return _meet("91"), "Their armour is in the lockers, as if you'd blown the guns on Saleucami with them. (The story itself doesn't move.)"],
 		["Meet: 100th Clone Company", func(): return _meet("100"), "Their armour is in the lockers, as if you'd got Ante off Umbara. (The story itself doesn't move.)"],
@@ -231,6 +232,20 @@ func _ready() -> void:
 		["Emberwake taken", func(): return _ember("won"), "The last scenes: Hunker's ship is ours."],
 		["Shields repaired", func(): return _ember("done"), "Hunker's repairs on the Emberwake finish now."],
 		["Not told yet", func(): return _ember(""), "Back to before the broadcast. What Hunker has told you stays told."],
+	])
+	_section(body, "SOI AND THE 496TH (v0.185)", [
+		["Soi wants a word", func(): return _soi_part("ask"), "The start of Soi's own story, friends or not: talk to him at the scopes."],
+		["Over Mygeeto", func(): return _soi_part("met"), "Your first ship is over Mygeeto and Commander Greystar calls. Close this menu to see it. From then on two ships of the 496th are in every battle there."],
+		["The call", func(): return _soi_part("call"), "Mygeeto is yours, your men are on the ice, and three men need help. The whole chapter from here."],
+		["The fortress", func(): return _soi_part("sneak"), "Team A, seen from behind: through the walls to the foot of the tower. C to crouch."],
+		["Caught: the fight", func(): return _soi_part("tower"), "The alarm went: Team A fights its way to the tower."],
+		["The tower", func(): return _soi_part("climb"), "The climb up through the clouds, and the array."],
+		["The stronghold", func(): return _soi_part("hold"), "Team B in Jygat: the waves."],
+		["The cannons", func(): return _soi_part("guns"), "Team B takes the cannons back."],
+		["The command hub", func(): return _soi_part("shot"), "One shot over the valley, and the ledge after it."],
+		["Umbara: land", func(): return _soi_part("discs"), "Soi's extra mission: a detachment lands with Soi, Piton, Drift and Ash. 32 discs, and droids that don't know yet."],
+		["The discs come home", func(): return _soi_part("home"), "The last scene. Close this menu to see it."],
+		["Not told yet", func(): return _soi_part(""), "Back to before all of it."],
 	])
 	_section(body, "CLASSES (v0.86)", [
 		["Next memory", _next_memory, "The next thing you remember comes back to you now, scene and all: Military Police, then the shield line and its heavy armour. Close this menu to see it."],
@@ -704,6 +719,35 @@ func _ember(what: String) -> String:
 				return "The Emberwake's shields hold."
 	Game.changed.emit()
 	return "Close this menu." if what != "" else "Nobody has heard of the Emberwake yet."
+
+
+## Corporal Soi's story, any part of it (Soi.try_out has the campaign's side).
+func _soi_part(what: String) -> String:
+	if _vet_problem() != "":
+		return _vet_problem()
+	if Game.battles.has(Soi.WORLD) and what in ["met", "call", "sneak", "tower", "climb", "hold", "cannons", "guns", "shot"]:
+		return "There's a space battle over Mygeeto. Finish that one first."
+	if not what in ["", "ask", "home"]:
+		if _ember_ship(Soi.UMBARA if what == "discs" else Soi.WORLD, true).is_empty():
+			return "No ship of yours carries a detachment that's fit to fight."
+	var no := Soi.try_out(what)
+	Game.changed.emit()
+	if no != "":
+		return no
+	match what:
+		"":
+			return "Soi hasn't told you anything yet."
+		"ask":
+			return "Soi wants a word: at the scopes."
+		"met", "call", "home":
+			return "Close this menu."
+		"discs":
+			hide()
+			relief_requested.emit(int(Soi.ship_there().id))
+			return ""
+	hide()
+	soi_requested.emit()
+	return ""
 
 
 ## A ship of yours, there now. men: with a detachment. Else a warship (a new

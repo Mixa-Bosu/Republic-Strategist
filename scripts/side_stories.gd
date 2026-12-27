@@ -3,15 +3,15 @@ extends RefCounted
 ## The side stories' front door: what is due, what is said, what plays. Each
 ## has a script of its own:
 ##   Emberwake   Sergeant Hunker's, and the Venator in it (Casper, Dec 26)
-##   Beside      the fights beside another regiment (v0.89), Soi's 496th first
+##   Soi         Corporal Soi's, and the 496th on Mygeeto (Casper, Dec 26)
+##   Beside      the fights beside another regiment (v0.89)
 ## They wait until the chip story's hunt has begun (ChipStory step "hunt" or
 ## later), so the opening and the scan aren't crowded; what Hunker tells you in
 ## the cockpit doesn't have to.
 ##
-## "CPL Soi: ex-212th, transferred to the 77th after his platoon was disbanded.
-## His brothers who went to the 496th are in trouble on the ground. Helping them
-## opens links with the 496th." (Casper, Dec 21) What is Soi's alone is that
-## link: they share what they see every LINK_TURNS turns once they're relieved.
+## "Helping them opens links with the 496th." (Casper, Dec 21) What is Soi's
+## alone is that link: the 496th share what they see every LINK_TURNS turns
+## once Jygat has been held.
 ##
 ## Game.sides = {"ember": {...}, "soi": {...}, "hunt_turn": n}
 
@@ -21,17 +21,12 @@ const LINK_INTEL := 25         # ... this much on one Separatist world
 
 static func state() -> Dictionary:
 	Emberwake.state()
-	if not Game.sides.has("soi"):
-		Game.sides.soi = {"step": ""}
+	Soi.state()
 	return Game.sides
 
 
 static func soi() -> Dictionary:
 	return state().soi
-
-
-static func soi_step() -> String:
-	return String(soi().get("step", ""))
 
 
 ## The chip story's hunt has begun (side stories wait for it).
@@ -51,9 +46,10 @@ static func tick() -> void:
 	var into := Game.turn - int(s.hunt_turn)
 	Emberwake.tick(into)
 	# Soi's 496th, and every other regiment's call for help.
+	Soi.tick(into)
 	Beside.tick(into)
 	# The 496th's link: intel now and then.
-	if soi_step() == "done" and Game.turn >= int(soi().get("next_intel", 0)):
+	if Soi.linked() and Game.turn >= int(soi().get("next_intel", 0)):
 		soi().next_intel = Game.turn + LINK_TURNS
 		_link_intel()
 
@@ -73,10 +69,17 @@ static func take_due() -> String:
 	if d != "":
 		Emberwake.set_flags(d)
 		return d
+	if open:
+		d = Soi.take_due()
+	if d != "":
+		Soi.set_flags()
+		return d
 	return Beside.take_due() if open else ""
 
 
 static func story_path(what: String) -> String:
+	if Soi.STORIES.has(what):
+		return Soi.story_path(what)
 	return Beside.story_path(what) if Beside.is_story(what) else String(Emberwake.STORIES.get(what, ""))
 
 
@@ -84,6 +87,8 @@ static func story_path(what: String) -> String:
 static func after_story(what: String) -> void:
 	if Emberwake.STORIES.has(what):
 		Emberwake.after(what)
+	elif Soi.STORIES.has(what):
+		Soi.after_story(what)
 	else:
 		Beside.after_story(what)
 	Game.queue_save()
@@ -96,7 +101,7 @@ static func after_story(what: String) -> void:
 static func _link_intel() -> void:
 	var best := ""
 	var bd := INF
-	var at: Vector2 = Game.planets[Beside.FIGHTS["496"].world].pos
+	var at: Vector2 = Game.planets[Soi.WORLD].pos
 	for pid in Game.planets:
 		var p: Dictionary = Game.planets[pid]
 		if p.owner != Game.CIS or Game.is_station(pid) or Game.intel_level(pid) >= 100:
@@ -119,19 +124,25 @@ static func _link_intel() -> void:
 static func objectives() -> Array:
 	var out := []
 	out.append_array(Emberwake.objectives())
+	out.append_array(Soi.objectives())
 	out.append_array(Beside.objectives())
 	out.append_array(Contacts.objectives())     # what you promised another regiment
 	return out
 
 
 static func urgent(id: String) -> bool:
-	return Beside.asking("tessek" if id == "soi" else id) != ""
+	id = "tessek" if id == "soi" else id
+	return Soi.asking(id) or Beside.asking(id) != ""
 
 
 static func talk(id: String) -> Dictionary:
-	return Beside.talk("tessek" if id == "soi" else id)
+	id = "tessek" if id == "soi" else id
+	return Soi.talk() if Soi.asking(id) else Beside.talk(id)
 
 
-## "side_<regiment>" and "side_intro".
+## "side_<regiment>", "side_intro" and "side_soi".
 static func act(what: String) -> void:
-	Beside.act(what.trim_prefix("side_"))
+	if what == "side_soi":
+		Soi.act()
+	else:
+		Beside.act(what.trim_prefix("side_"))

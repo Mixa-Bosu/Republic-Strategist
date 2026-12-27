@@ -1,0 +1,180 @@
+# Soi's story, the end of it: the thirty-two are off Umbara, and the four who
+# walked down that ridge have one evening aboard before three of them go back to
+# Mygeeto. Then the channel nobody has been on since (ask.txt) has somebody on
+# it. Flags: soi_at (with, dead), soi_seen (the droids' alarm went, up there).
+[place ship mess]
+[view room]
+[music farewell]
+[prop discs mess_box]
+[put piton mess_23]
+[put drift mess_19]
+[put soi mess_21]
+[put ash hatch_1]
+[put you mess_in]
+[helmet piton off]
+[helmet drift off]
+[helmet ash off]
+[helmet soi off]
+[look piton,drift,soi mess_box]
+[do hold ash tray]
+[cam roll]
+[fade in 1.6]
+[jump_if soi_at dead dinner_2]
+[after 0.3 walk ash mess_serve]
+[after 0.8 walk you mess_22]
+[jump_if soi_seen yes seen]
+[after 1.8 look drift you]
+[wait 2.4]
+Drift: Not one of them turned round, sir. Not once.
+[jump dinner]
+[label seen]
+[after 1.8 look drift you]
+[wait 2.4]
+Drift: They heard us, that time. I don't mind that they heard, sir.
+[label dinner]
+[wait_for ash]
+[look soi ash]
+[do dinner soi ash]
+Ash: Same order as last time.
+Soi: Yes, Ash.
+[walk ash mess_24]
+[jump table]
+[label dinner_2]
+[after 0.3 walk ash mess_24]
+[after 0.8 walk you mess_22]
+[wait 2.6]
+[label table]
+[wait_for ash,you]
+[look drift,ash,soi piton]
+[look piton you]
+[cam roll_piton]
+Piton: When a platoon comes in, its corporal reads the roll. I never read ours. There was nobody to read it to.
+[look piton mess_box]
+[wait 0.5]
+Piton: It's thirty-two names, sir. You don't have to stay for it.
+? What do you tell him?
+- "Read it, Corporal." -> read
+- "I'm not going anywhere." -> read
+
+[label read]
+[clip piton gest/long_nod]
+[wait 0.8]
+[cam roll_discs]
+[look you,ash,soi,drift mess_box]
+[wait 1.8]
+Piton: 2 Platoon. Lieutenant Sorrel.
+[cam roll]
+Ash: Here.
+Piton: Lantern.
+[jump_if soi_at dead lantern]
+Soi: Here.
+[jump cups]
+[label lantern]
+Drift: Here.
+[label cups]
+Piton: Two-Cups.
+Ash: Here.
+[wait 0.4]
+[cam roll_piton]
+Piton: Breeze.
+[look drift mess_20]
+[cam roll_men]
+[wait 2.4]
+Drift: ...Here.
+[wait 1.4]
+[fade out 0.8]
+[cam roll_discs]
+[fade in 0.8]
+Thirty-two names. Somebody answered for every one of them.
+[wait 0.8]
+[look drift,ash,soi piton]
+[look piton drift]
+[cam roll]
+[wait 0.6]
+Piton: Drift.
+Drift: Here.
+[look piton ash]
+Piton: Ash.
+Ash: Here.
+[look piton mess_21]
+Piton: Soi.
+[jump_if soi_at dead for_him]
+[wait 0.5]
+Soi: Here.
+[jump all]
+[label for_him]
+[look drift,ash mess_21]
+[wait 2.4]
+Drift: Here.
+[label all]
+[wait 0.7]
+[cam roll_piton]
+[look piton you]
+Piton: Piton. Here. That's thirty-six. 2 Platoon, all present, General.
+? Your answer
+- "Thank you, Corporal. Fall out." -> out
+- "It's good to have you all back." -> out
+
+[label out]
+[clip piton gest/long_nod]
+[wait 0.5]
+Piton: Yes, sir.
+[cam roll]
+[wait 2.4]
+[fade out 1.6]
+[jump_if soi_at dead over]
+
+# Later that night. He's where he was when he told you.
+[place ship command]
+[put soi bank]
+[put you table_1]
+[cam war_low]
+[fade in 1.4]
+[after 0.5 walk you -4.4,1.35,255]
+[wait 1.6]
+[cam bank]
+[wait_for you]
+Soi: That's their gunship away, sir. Back to Mygeeto.
+[wait 0.6]
+Soi: They hand their comms in when they land. You get the channels you need for the job.
+? He hasn't turned round yet.
+- "You need that one, Corporal." -> need
+- "Then asking how they are is a job now." -> job
+
+[label job]
+[face soi you]
+[cam bank_2]
+[wait 0.8]
+Soi: ...Is it, sir?
+[clip soi gest/long_nod]
+[wait 1.0]
+[jump call]
+[label need]
+[face soi you]
+[cam bank_2]
+[wait 0.8]
+Soi: ...Yes, sir. I do.
+[label call]
+[comms soi tap]
+[wait 1.2]
+[sfx radio_static -14]
+[comms soi]
+Soi: Soi to 2 Platoon.
+[wait 2.2]
+[comms soi hold]
+Piton (radio): 2 Platoon. Go ahead.
+[wait 1.0]
+[comms soi]
+Soi: How are you?
+[comms soi hold]
+[wait 1.8]
+Ash (radio): Is that an order?
+Drift (radio): Cold.
+Piton (radio): All present, Soi.
+[wait 1.6]
+[face soi bank]
+[after 0.6 cam bank]
+[wait 3.0]
+[fade out 1.6]
+[label over]
+[end]

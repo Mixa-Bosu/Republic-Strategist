@@ -1,0 +1,132 @@
+# Soi's story: the end of it, on the ledge, with their command hub in pieces
+# across the valley. Flags: soi_at (with, ship, hurt, dead), soi_team.
+# soi: he, when he's there. t1 to t4: others of ours.
+[place soi_ridge after]
+[view room only]
+[fade out 0.0]
+[put drift scope gun]
+[pose drift life/kneel]
+[put piton up1 gun]
+[put ash up2]
+[put soi talk_d gun]
+[put t1 far_a gun]
+[put t2 far_c gun]
+[put t3 far_d gun]
+[put t4 sit]
+[music unease]
+[cam wide]
+[fade in 1.6]
+[after 0.6 walk piton talk_p]
+[after 1.4 walk ash talk_a]
+[after 0.9 walk t2 far_b]
+[wait 2.6]
+Drift: Nothing's moving.
+[cam far]
+[wait 1.8]
+Drift: Their hub's gone. Their gate's gone. There's one of them walking round in a circle.
+Piton: Leave him to it.
+[cam talk]
+[wait_for ash]
+Ash: It's quiet. I'd forgotten quiet.
+[sfx call_in -4]
+[comms piton hold]
+Greystar (radio): Corporal Piton. This is Commander Greystar.
+[meet greystar]
+Piton: Sir.
+Greystar (radio): I've had a droid commander on an open channel, asking me to call off my battalion in Jygat. I haven't got a battalion in Jygat.
+[clip piton gest/look_away]
+Piton: No, sir. You've got Sergeant Post, sir.
+Greystar (radio): ...How many of you are there, Corporal?
+Piton: Three, sir.
+Ash: And ten of me.
+[cam far]
+Greystar (radio): General. That city has been lost six times. Today it was held by three men and your people. The 496th won't forget it.
+Greystar (radio): What my scouts hear, you'll hear. And there'll be a gunship up there for those three within the hour. Greystar out.
+[cam talk]
+[comms piton tap]
+[wait 1.4]
+[music farewell]
+[jump_if soi_at hurt from_bed]
+[jump_if soi_at dead gone]
+
+# Drift has left room beside him since Umbara. That's where the spotter lies.
+[cam back]
+[look piton,ash drift]
+[walk soi beside]
+[wait_for soi]
+[pose soi life/kneel]
+[wait 1.4]
+[cam pair]
+Soi: Wind's gone round to the west. Two left.
+[wait 1.2]
+Drift: ...Two left.
+[wait 1.6]
+Drift: Nobody's told me the wind since Umbara.
+Soi: Somebody should.
+[look piton,ash soi]
+Piton: Thirty-two of us are still down there. Their discs, anyway. Nobody ever gave us a ship to go and fetch them.
+[look soi piton]
+[wait 0.6]
+Soi: ...General?
+? Your answer, over the comms
+- "You've got a ship." -> ship
+- "We'll go and get them." -> fetch
+[label ship]
+[cam talk]
+[clip piton gest/long_nod]
+Piton: Yes, sir. It looks like we have.
+[jump last]
+[label fetch]
+[cam talk]
+[clip piton gest/long_nod]
+Piton: All of them, sir. We counted.
+[label last]
+[pose soi off]
+[look soi ash]
+[wait 0.6]
+[cam pair]
+Ash: Soi. Are you staying?
+Soi: They'd only get lost without me.
+Ash: Then eat something. That's an order. I'm a private, but it's an order.
+Soi: Yes, Ash.
+[look piton soi]
+Piton: And take Sergeant Post. He's wasted here.
+[jump over]
+
+[label from_bed]
+[cam talk]
+[look ash,drift piton]
+Ash: Somebody tell Soi he missed it. And tell him to eat.
+Piton: I'll tell him myself. General, with your leave, we'll keep this channel.
+Drift: Tell him about the discs.
+Piton: ...There's thirty-two of us still on Umbara. Their discs, anyway. Nobody ever gave us a ship to go and fetch them. Soi knows where.
+? Your answer, over the comms
+- "He's got a ship." -> ship2
+- "We'll go and get them." -> ship2
+[label ship2]
+[clip piton gest/long_nod]
+Piton: Thank you, sir. And take Sergeant Post back with you. Soi could use the company.
+[jump over]
+
+# He isn't coming. They'd like something of his to stand on the wall.
+[label gone]
+[cam talk]
+[look ash,drift piton]
+[wait 0.8]
+Piton: General. Soi's helmet. Have you still got it?
+? Your answer, over the comms
+- "We have." -> have
+- "It's yours." -> have
+[label have]
+[wait 0.6]
+Piton: Send it to us, when you can. We'll put it on a pole. Front of the wall.
+Drift: He'd hate that.
+Ash: He'd stand there all night and not say a word.
+[wait 0.8]
+Piton: That's him.
+[wait 1.0]
+[label over]
+[cam wide]
+[wait 2.6]
+[fade out 1.6]
+[end]

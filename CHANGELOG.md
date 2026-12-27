@@ -3,6 +3,42 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.185 (Dec 28): Corporal Soi's story, Casper's own
+Casper wrote Soi's whole story (Dec 26) and this is it, in place of the short one from v0.52. What he said is in quotes.
+
+**How it begins**
+- Soi has to like you first: friendship 30. Then he asks for a word at the scopes and tells you about the 212th, Aurek Company, 2 Platoon, and the four who walked down from a ridge on Umbara: himself, his old corporal **Piton**, the sniper **Drift** who lost his spotter, and **Ash** the medic.
+- "it came as a bit of a shock": your first ship over **Mygeeto** gets a call. Commander Greystar and the 496th are posted there, and Soi hears that the three of them are down on the ice.
+- "In the space for this planet the 496th is always there to support your efforts": two ships of theirs, the Venator *Cold Comfort* and the frigate *Last Lamp*, stand beside yours in every battle over Mygeeto. They cost you nothing, and they'll defend it when none of your ships are there.
+- "the separatists fight REALLY hard to retake it": they come back for Mygeeto sooner, with more ships, again and again, for as long as they hold a world next door.
+
+**The call**
+- Win a ground mission there and a comm comes in through the command hub. Your men are still standing in the snow when Piton comes up on the projector: three men, a whole city, helmets on poles and lamps in empty houses, and the droids think it's a battalion. Soi flies in on a gunship if he wasn't with them.
+- **You split your force:** two soldiers for Team A, everybody else in Team B. Two gunships stand on the ground, they're given their detonators, they climb aboard and both ships take off from the ground.
+
+**Team A**
+- **The fortress**, seen from behind like Christophsis, but quiet: two men through a walled base by night. Lamps, patrols, a hall with droids asleep in it, tanks you can rig, B1s you can switch off from behind. A meter over a droid shows what it has noticed.
+- **Caught?** Then it's a ground battle to the foot of the tower.
+- **The tower:** up the ladders through the clouds to the array, which hangs in the sky above them. Charges on it, a jump onto a gunship in the air, and you press the button.
+
+**Team B**
+- **The stronghold:** waves of droids from three sides with tanks up the streets. More of them if Team A was caught, fewer tanks if they rigged some.
+- **The cannons:** take the Republic guns back from the droids.
+- **One shot** at the command hub across the valley, aimed by you.
+- The ledge afterwards: Greystar finds out how many men held his city.
+
+**His extra mission** (only if Soi is alive)
+- 2 Platoon's thirty-two identity discs are still on Umbara. Land there with Soi, Piton, Drift and Ash, pick them up at four places between droids who don't know you've come, and get everybody back to the gunship.
+- When the discs come home the roll gets read. What happens on 2 Platoon's old channel after that you'll have to see.
+
+**What it's like to play**
+- Nobody dies in the chapter. Whoever goes down is wounded afterwards, and a lost fight starts again at the same part. The game saves at every part.
+- All of it changes with Soi: with your team, flown in, wounded aboard, or gone.
+- Rewards: experience and a line in the record for everybody in it, the 496th's channel, intel from their scouts every 8 turns.
+- Old saves: whoever had finished the old story keeps the channel and can play the new one.
+- Test menu (F10): SOI AND THE 496TH jumps to any part.
+- Fixed on the way: "Retake cannon" in a ground battle did nothing when you pressed it.
+
 ## v0.184 (Dec 28): The new men are aboard, and the clones on the ship put right
 Casper, from his playthrough: "Do the new unassigned guys show up around the ship? I cant see them", "I only want troopers to not appear if theyre doing defense on a planet or something where they actually aren't there, and they cant be used elsewhere", "The injured animation when they walk around the hub looks too goofy, they sway their arms everywhere", "When Cider carries the food trays his hands go through the tray", "Dumpling clips into cider as he stands in the corner of the barracks and he sits down into the wall, when he takes his helmet off theres also no animation" and "With the star jumps animation that they can do, in the lockers they clip into the actual lockers while doing it".
 
@@ -16,6 +52,7 @@ Casper, from his playthrough: "Do the new unassigned guys show up around the shi
 - **Nobody walks through anybody.** Where there's room for one (a door, between two tables) one goes first and the other waits to the side of it. Two whose ways cross slow down for each other, a man lets the others by before he gets up from the table, and whoever waits for the lift stands beside its doors. In open rooms they used to dodge right even when they'd have passed on the left, straight into each other: not any more.
 - After Looker and Crowe come home, the shot of the locker room shows Looker and no longer an empty wall.
 - For other code: `Aboard` (`scripts/crew/aboard.gd`: who is here, `off(id)`, `where(id)`; men without a story name go by "ct_" and their uid, and `Cast.info`, `Game.cast_trooper`, `Voice` and the talk panel know those ids), `Cast.away(id)` for anybody not here, `MenLines` (what they say), `CrewPass` (who goes first). In scenes: `[do shelve ID]`, `[do settle ID bag|bar]`, `[do give ID ID]`, `[do nibble ID]`, and `[wait_cue NAME]` waits for the moment it happens.
+
 ## v0.183 (Dec 28): Christophsis again, from your playthrough
 Casper's long list of Dec 25, done scene by scene. What he said is in quotes.
 

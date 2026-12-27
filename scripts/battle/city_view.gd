@@ -52,7 +52,8 @@ var _t := 0.0
 
 
 static func town(m: Mission) -> String:
-	return String(m.info.get("city", "")) if m != null else ""
+	var k := String(m.info.get("city", "")) if m != null else ""
+	return "square" if k == "hold" else k      # (the same square, and yours)
 
 
 static func style_of(world: String) -> Dictionary:

@@ -779,6 +779,7 @@ func _marks() -> void:
 		_seat("mess_%d" % (i + 1), ms(s[0].x, s[0].z, s[0].y), ms(s[1].x, s[1].z))
 	for i in 3:
 		_spot("hatch_%d" % (i + 1), ms(3.08, [12.3, 11.4, 13.3][i]), ms(4.4, [12.3, 11.4, 13.3][i]))
+	_spot("mess_box", ms(0.62, 15.15), ms(1.31, 15.15))                          # the middle of the last table (home.txt)
 	_spot("cook", info.cook.at, info.cook.face)
 	_spot("mess_serve", ms(-1.15, 17.0), ms(0.2, 15.9))
 	_spot("drinks", ms(2.4, 16.45), ms(3.65, 16.45))
@@ -909,6 +910,11 @@ func _cameras() -> void:
 	camera("lift_work", Vector3(-1.1, 1.65, 4.6), Vector3(1.35, 0.85, 7.4), 40.0)
 	camera("trays", ms(2.35, 13.75, 1.62), ms(-0.05, 15.25, 0.92), 48.0)
 	camera("trays_close", ms(1.45, 14.25, 1.45), ms(-0.25, 15.15, 0.98), 42.0)
+	camera("roll", ms(-1.55, 13.05, 1.95), ms(0.75, 15.6, 0.98), 52.0)
+	camera("roll_men", ms(1.95, 14.55, 1.52), ms(-0.4, 15.2, 1.02), 50.0)
+	camera("roll_piton", ms(-0.75, 14.62, 1.42), ms(1.3, 15.62, 1.06), 46.0)
+	camera("roll_discs", ms(0.98, 14.72, 1.24), ms(0.62, 15.17, 0.77), 40.0)
+	cams["roll_discs"].thing = true
 	camera("bar", ms(1.05, 14.75, 1.44), ms(-0.16, 15.13, 1.02), 34.0)
 	camera("rifle_two", ax(3.95, 13.75, 1.62), ax(4.62, 12.3, 0.82), 46.0)
 	camera("hall_door", ax(1.35, 10.9, 1.75), ax(2.0, 14.6, 1.35), 50.0)
