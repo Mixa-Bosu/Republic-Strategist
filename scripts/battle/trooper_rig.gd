@@ -274,7 +274,9 @@ static func create(height: float, team: Color, look: String = "", with_gun: bool
 	rig._height = height
 	rig.outfit = LiveLooks.full(look)
 	rig.gun = Guns.in_look(look)
-	if look in ["", "scientist"] or look.begins_with("clone_unassigned") or LiveLooks.is_general(look):
+	if VetFolk.OTHERS.has(look):
+		rig._model = VetFolk.figure(rig, VetFolk.OTHERS[look])
+	elif look == "" or look.begins_with("clone_unassigned") or LiveLooks.is_general(look):
 		rig._model = Models.make_trooper(height, look.trim_prefix("clone_"))
 	if rig._model == null:
 		rig._model = Figure.build(look, height, team)
@@ -1949,9 +1951,13 @@ var _tip_at := {}                 # "l"/"r" -> the same, for this rig
 ## own), so the bone alone puts a "fingertip" a button's width away from the
 ## one you can see. (v0.47.2; Casper: "he's missing the buttons".)
 func _tip_local(s: String) -> Vector3:
-	if _tip_at.has(s):
-		return _tip_at[s]
-	var bone: int = (_index_chain[s] as Array)[2]
+	if not _tip_at.has(s):
+		_tip_at[s] = tip_of((_index_chain[s] as Array)[2])
+	return _tip_at[s]
+
+
+## The same for the last bone of any finger.
+func tip_of(bone: int) -> Vector3:
 	var bone_name := _sk.get_bone_name(bone)
 	var at := Vector3.ZERO
 	for mi in find_children("*", "MeshInstance3D", true, false):
@@ -1971,7 +1977,6 @@ func _tip_local(s: String) -> Vector3:
 		if got[0]:
 			at = got[1]
 			break
-	_tip_at[s] = at
 	return at
 
 

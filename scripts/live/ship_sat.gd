@@ -332,7 +332,7 @@ func _bends(x: float) -> float:
 
 
 func _start() -> void:
-	_pencil = _put(_make_pencil())
+	_pencil = _put(make_pencil())
 	_ink = MeshInstance3D.new()
 	_ink.material_override = _lead(LEAD)
 	_page.add_child(_ink)
@@ -345,6 +345,7 @@ func _start() -> void:
 			_long += s[i].distance_to(s[i + 1])
 		was = s[s.size() - 1]
 	h.keep(_pencil, _pencil_at)
+	h.pen["r"] = 1.0
 	h.to("r", "pencil", _writing, 0.8, Vector3(0.85, -0.55, -0.25))
 	if what != "book":
 		h.to("l", "sheet", func():
@@ -354,7 +355,7 @@ func _start() -> void:
 	m.look = _page.global_position
 
 
-static func _make_pencil() -> Node3D:
+static func make_pencil() -> Node3D:
 	var n := Node3D.new()
 	n.name = "Pencil"
 	VetKit.lathe(n, [[0.0003, 0.0], [0.0009, 0.004]], Models.mat(Color("2b2a2c"), 0.0, 0.8), Vector3.ZERO, 8)
@@ -492,30 +493,13 @@ var _lies := Transform3D.IDENTITY          # the book on his knee
 
 ## In his fingers, and its point on the line.
 func _pencil_at() -> Transform3D:
-	var r := h.rig
-	var me := m.rig.global_transform
-	var tip := r.finger_tip("r")
-	var knuckle := r.skeleton().global_transform * r._bone_global(r._fingers["r_index"]).origin
-	var wrist := r.bone_pos("r_hand")
-	var palm := r.palm_point("r")
-	var fore := (knuckle - wrist).normalized()
-	var out := palm - (knuckle + wrist) * 0.5
-	out = (out - fore * out.dot(fore)).normalized()
-	var a := tip + out * 0.009
-	var way := (knuckle.lerp(wrist, 0.18) + out * 0.022 - a).normalized()
-	var in_hand := a - way * 0.026
-	_tip = _tip.lerp(me.basis.orthonormalized().inverse() * (in_hand - palm), 0.2)
+	var held := PenHand.lies(h.rig)
+	_tip = _tip.lerp(m.rig.global_transform.basis.orthonormalized().inverse() * (held.origin - h.rig.palm_point("r")), 0.2)
 	var nib := _page.global_transform * _nib()
-	_far = nib.distance_to(in_hand)
+	_far = nib.distance_to(held.origin)
 	var on := 1.0 - smoothstep(0.02, 0.07, _far)
-	in_hand = in_hand.lerp(nib, on)
-	return _along(in_hand, (a + way * 0.07 - in_hand))
-
-
-static func _along(tip: Vector3, way: Vector3) -> Transform3D:
-	var y := way.normalized()
-	var x := y.cross(Vector3.FORWARD).normalized()
-	return Transform3D(Basis(x, y, x.cross(y)), tip)
+	var tip := held.origin.lerp(nib, on)
+	return PenHand.along(tip, held * Vector3(0, 0.07, 0) - tip)
 
 
 # ---------------------------------------------------------------- half of it each

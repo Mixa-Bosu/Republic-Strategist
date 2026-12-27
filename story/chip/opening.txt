@@ -51,7 +51,7 @@ Droid: The officer is aboard. Take him alive. He is worth more than the ship.
 [fade out 0.9]
 # The lab, from the table they had you on.
 [place sep_lab]
-[as prof look:scientist]
+[as prof look:doctor]
 [put prof console]
 [pose prof life/typing]
 [view seat eyes only]
@@ -69,7 +69,7 @@ So they built it for you. A chip, no bigger than a fingernail.
 [wait 1.4]
 [do read]
 It does two things at once. It reads you: every memory, every code, uploaded for them to look through at their leisure.
-[after 0.6 walk prof lean]
+[after 0.6 walk prof round_foot round_foot2 lean]
 [do willing]
 And it makes you willing. One day, someone will tell you to talk, or to open a door, or to give an order. And you will.
 [sfx chip_pain]
@@ -86,7 +86,7 @@ Then it went quiet. No signal. No voice. Sleeping, for now.
 [fade out 1.2]
 # The pod: the glass comes round, and the cold.
 [place stasis]
-[as prof look:scientist]
+[as prof look:doctor]
 [put prof desk]
 [view seat eyes only]
 [fade in 1.0]
@@ -215,6 +215,7 @@ Jorgensen: Coruscant has been asking about you every hour since we jumped. Go an
 Back aboard the Mixoo-1, Hunker raises the Bastion's comms. The Bastion passes you to sector command. Sector command passes you to Coruscant.
 [cam table_far]
 [wait_near table_1 8]
+[wait_for minks]
 And Coruscant passes you to the war room.
 [do call hc_army hc_navy]
 [cam call]

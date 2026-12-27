@@ -71,6 +71,17 @@ const WHO := [
 		["42403e", "35322f", "2c241d", "6b6354", "4a3b2c", "4b4338", "45484a", "42403e", "2b231c"]]},
 ]
 
+## Two who aren't from there, by the look TrooperRig makes them for: the man
+## in the Separatists' lab (the story's opening), and the one an escort
+## mission brings home (the clerk, in a coat nobody on Christophsis can keep
+## that clean).
+const OTHERS := {
+	"doctor": {"id": "scientist", "size": 0.99, "dust": 0.12, "looks": [
+		["a0a59c", "34373a", "1f1f1e", "6e736c", "232423", "a0a59c", "2a2f2f", "1c1d1d", "868c84", "1f1f1e"]]},
+	"scientist": {"id": "clerk", "size": 0.985, "dust": 0.1, "looks": [
+		["9a9a92", "3c4248", "26211d", "8d897c", "4a3b2c", "aaa89c", "565d62", "7c786c", "3f3529"]]},
+}
+
 const SKIN := Vector3(1.0, 0.94, 0.87)      ## (everything is lit blue: a little warmth over their pictures)
 
 const NEIGHBOUR := 0
@@ -113,7 +124,21 @@ static func looks(which: int) -> int:
 ## One of them. which: his place in WHO (see the names above); look: which of
 ## his sets of clothes. The same two numbers always give the same person.
 static func make(up: Node3D, at: Vector3, yaw := 0.0, which := 0, look := 0) -> TrooperRig:
-	var w: Dictionary = WHO[posmod(which, WHO.size())]
+	var r := TrooperRig.new()
+	r.armed = false
+	r.outfit = "scientist"
+	r._model = figure(r, WHO[posmod(which, WHO.size())], look)
+	r.add_child(r._model)
+	r.anim_set = "hub"
+	r.anim = "unarmed_idle"
+	up.add_child(r)
+	r.position = at
+	r.rotation_degrees.y = yaw
+	return r
+
+
+## His body, dressed, for this rig. It's as tall as he is.
+static func figure(r: TrooperRig, w: Dictionary, look := 0) -> Node3D:
 	if not _scenes.has(w.id):
 		_scenes[w.id] = load(AT % w.id + ".scn")
 	var body: Node3D = (_scenes[w.id] as PackedScene).instantiate()
@@ -122,27 +147,16 @@ static func make(up: Node3D, at: Vector3, yaw := 0.0, which := 0, look := 0) -> 
 	# straight and unscaled, the hands and feet that are put somewhere count on it)
 	var sk: Node3D = body.get_node("Skeleton3D")
 	sk.transform = Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO) * sk.transform
-	var r := TrooperRig.new()
-	r.armed = false
-	r.outfit = "scientist"
 	# (as tall as a clone with legs as long as his: that is what a clip and a seat go by)
 	r._height = 1.83 * float(body.get_meta("k")) * k
-	r._model = body
-	r.add_child(body)
-	r.anim_set = "hub"
-	r.anim = "unarmed_idle"
 	var m: MeshInstance3D = body.get_node("Skeleton3D/town_mesh")
-	var n := posmod(look, (w.looks as Array).size())
-	m.set_surface_override_material(0, _paint(w, n))
+	m.set_surface_override_material(0, _paint(w, posmod(look, (w.looks as Array).size())))
 	m.set_surface_override_material(1, _face(w))
-	up.add_child(r)
-	r.position = at
-	r.rotation_degrees.y = yaw
 	var f := Face.new()
 	f.name = "TownFace"
 	f.rig = r
-	body.get_node("Skeleton3D").add_child(f)
-	return r
+	sk.add_child(f)
+	return body
 
 
 static func face(r: TrooperRig) -> Face:

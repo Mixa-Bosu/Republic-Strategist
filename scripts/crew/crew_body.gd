@@ -45,6 +45,11 @@ const HEEL := 0.06            # metres from his ankle back to his heel, and on t
 const TOES := 0.17
 const BALL := 0.11
 const NECK := [0.8, 0.25]     # radians his face turns off his chest freely, and how much further it gives after that
+## A shake of his head that's meant to be seen, by the clip it goes with: degrees
+## to a side, seconds, how many times there and back. (Casper, Dec 25: "Needs a
+## bit more shake when Minks does the shake animation": the clips turn a head
+## three to eight degrees, and once.)
+const SHAKES := {"gest/annoyed_shake": [17.0, 2.1, 2.5], "gest/shake": [13.0, 1.5, 2.0], "gest/thoughtful_shake": [10.0, 2.2, 2.0]}
 const LOOKS := 7.0            # how quickly he looks round at something (a spring's pull: about half a second)
 const KEEPS := Vector3(0.92, 0.5, 0.7)   # how much of the looking about in his clip (to a side, down, tipped) he leaves out while he talks to somebody
 const BENDS := 16.0           # how quickly his back follows (`bow`)
@@ -84,6 +89,7 @@ var _around := 0.0            # radians his shoulders have come round with it, a
 var _around_v := 0.0
 var _came := 0.0              # radians he turned in this frame
 var _nod := 0.0               # what's left of a nod, 1 to 0
+var _shake: Array = []        # [how far, how long, how often, seconds he's been at it]
 var _long := 1.0              # how long his strides are now (`stride`, eased), and how fast that's changing
 var _long_v := 0.0
 var _walked := false          # his clip took the steps a frame ago
@@ -239,6 +245,20 @@ func reset() -> void:
 	still = false
 
 
+## What he stands on has moved, and he with it (somebody moved his rig as well):
+## his boots go along, he didn't take a step.
+func carried(by: Vector3) -> void:
+	_was.origin += by
+	for f: Foot in _feet:
+		f.pin += by
+		f.stands += by
+		f.spot += by
+		f.was += by
+		f.at += by
+		f.deck += by.y
+		f.under_him += by.y
+
+
 ## The middle of his two feet on the deck (world), where he'd stand up.
 func over_feet() -> Vector3:
 	var a := rig.global_position + rig.global_basis.z.normalized() * 0.38
@@ -387,6 +407,27 @@ func nod() -> void:
 		_nod = 1.0
 
 
+## No, with his head: SHAKES has how.
+func shake(clip: String) -> void:
+	if SHAKES.has(clip) and _shake.is_empty():
+		_shake = (SHAKES[clip] as Array).duplicate()
+		_shake.append(0.0)
+
+
+## Where that has his face now, radians to his left: it gets going, the second
+## time is the widest, and it dies away.
+func _shaken(delta: float) -> float:
+	if _shake.is_empty():
+		return 0.0
+	_shake[3] += delta
+	var u: float = _shake[3] / _shake[1]
+	if u >= 1.0:
+		_shake = []
+		return 0.0
+	var part := smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.45, 1.0, u))
+	return deg_to_rad(_shake[0]) * part * sin(TAU * float(_shake[2]) * u)
+
+
 ## Turn a bone and all it carries about an axis of the world.
 func _twist(sk: Skeleton3D, world: Quaternion, bone: int, by: Quaternion) -> void:
 	var up := sk.get_bone_parent(bone)
@@ -450,7 +491,7 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	_nod = maxf(0.0, _nod - delta / float(NOD[0]))
 	# (a clip that looks about does so round whoever he's talking to)
 	var keeps := rig.flow.strays.clampf(-1.2, 1.2) * KEEPS if rig.flow != null else Vector3.ZERO
-	var yaws := _look.x - keeps.x
+	var yaws := _look.x - keeps.x + _shaken(delta)
 	var nod := _look.y - keeps.y - deg_to_rad(_bent) * 0.55 + float(NOD[1]) * up_and_down(_nod)
 	if absf(yaws) + absf(nod) + absf(keeps.z) < 0.01:
 		return

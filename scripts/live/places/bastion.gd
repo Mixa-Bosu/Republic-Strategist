@@ -24,6 +24,7 @@ const DOOR_Z := -6.0 * M - 4.5 * K      # the bulkhead's own line
 const DROP := 4.05                      # how far up it hangs
 const SLOT := 1.66                      # the middle of its slot of glass
 const POD_X := -M - 2.6 * K             # the pod bay's outer wall
+const NINE := Vector3(-46.0, 0, 0)       # deck nine, by its lift
 const PODS := [-5.0 * M - 0.4 * K, -5.0 * M - 4.6 * K, -5.0 * M - 8.8 * K]      # and where its hatches are
 
 var day := 1.0            # the ship's own light
@@ -59,6 +60,7 @@ func build(args: Array) -> void:
 	_bulkhead()
 	_beyond()
 	_signals()
+	_deck_nine()
 	_plan()
 	_cameras()
 	floor_at = _floor
@@ -192,6 +194,46 @@ func _arm_down() -> void:
 		((f.at as Node3D).get_child(0) as CPUParticles3D).emitting = _down > 0.2
 
 
+## Deck nine, for the Admiral (Casper, Dec 25: "The way the admiral is, its a
+## dead end and doesn't make sense", and "Admiral and his clones flat out
+## magically disappear after the scene": he stood in a blind arm of deck six).
+## The lift that brought him down is behind him; the corridor runs from it to
+## where the reactor burns, round a corner to the left, and that's the way he
+## and his men go, until the corner hides them.
+func _deck_nine() -> void:
+	var at := func(i: float, j: float) -> Vector3: return NINE + cell(i, j)
+	hall("Hall_Door_End", at.call(0, 0), 180.0, Color("a4adb8"), 0)
+	_door_leaves(NINE + Vector3(0, 0, 4.5 * K), 0.0, false)
+	hall("Hall_Light", at.call(0, -1), 0.0, Color("a4adb8"), 1)
+	hall("Hall_NoLight__90Turn", at.call(0, -2), 0.0, Color("9aa1aa"), 2)
+	hall("Hall_NoLight", at.call(-1, -2), 90.0, Color("7d7f84"), 0)
+	hall("Hall_End", at.call(-2, -2), 90.0, Color("6d6c6e"), 0)
+	lamp_pair(at.call(0, 0) + Vector3(0, 4.35, -0.4), 3.2, 2.5, 1, Color("ff6a48"))
+	lamp_pair(at.call(0, -1) + Vector3(0, 4.35, 0), 3.0, 1.7, 2, Color("ff2614"), 6.2, false)
+	_beacon(NINE + Vector3(2.25, 3.35, -0.85 * M), 1.0)
+	_beacon(NINE + Vector3(-2.25, 3.35, -0.35 * M), -1.0)
+	# what burns, out of sight: its light on the far wall, and its smoke
+	fire(at.call(-1, -2) + Vector3(-1.2, 0.1, 0.5), 1.5, 7.0, 5.5)
+	fire(at.call(-1, -2) + Vector3(-2.6, 0.1, -0.7), 1.2, 5.0, 3.0)
+	ShipKit.spot(self, at.call(-1, -2) + Vector3(-0.6, 1.3, 0.2), at.call(0, -2) + Vector3(2.3, 1.7, -0.3), Color("ff7a30"), 13.0, 50.0, 9.0, false)
+	smoke(at.call(-0.6, -2) + Vector3(0, 2.6, 0), 2.4, Color(0.22, 0.17, 0.15, 0.42), 12, Vector3(0.34, 0.1, 0.12), Vector3(1.0, 0.5, 1.0), 6.0)
+	smoke(at.call(0, -1.3) + Vector3(0, 3.5, 0), 2.1, Color(0.42, 0.36, 0.35, 0.18), 7, Vector3(0.02, 0.02, 0.2), Vector3(1.2, 0.4, 2.0), 9.0)
+	sparks(NINE + Vector3(-0.8, 3.1, -1.72 * M), Vector3(0.2, -0.5, 0.3), 1.9)
+	cable([NINE + Vector3(-0.8, 4.8, -1.72 * M), NINE + Vector3(-0.7, 4.0, -1.71 * M), NINE + Vector3(-0.95, 3.5, -1.7 * M), NINE + Vector3(-0.8, 3.1, -1.72 * M)], 0.021)
+	# where he is, and which way it is
+	var plate := worn(Color("23282e"), 1.0, 0.5, 0.5, 0.4, 0.2)
+	var wall := -12.25
+	box(Vector3(2.0, 0.58, 0.05), NINE + Vector3(0.1, 2.40, wall - 0.025), plate)
+	for y in [2.645, 2.155]:
+		box(Vector3(1.9, 0.045, 0.006), NINE + Vector3(0.1, y, wall + 0.002), hazard(0.1))
+	sign_("REACTOR", NINE + Vector3(0.32, 2.40, wall + 0.006), 0.0, Color("ffb46a"), 0.30)
+	for i in 2:
+		for e in [1.0, -1.0]:
+			box(Vector3(0.21, 0.045, 0.006), NINE + Vector3(-0.68 + i * 0.16, 2.40 + e * 0.065, wall + 0.004), RoomDressing._emit(Color("ffb46a"), 1.0), null, Vector3(0, 0, e * 45.0))
+	box(Vector3(0.05, 0.42, 1.15), NINE + Vector3(-2.355, 2.42, -0.62 * M), plate)
+	sign_("DECK 9", NINE + Vector3(-2.324, 2.42, -0.62 * M), 90.0, Color("cfe6ff"), 0.26)
+
+
 ## Signals: a small room with a switch in it, and a pod behind the chair.
 func _signals() -> void:
 	var at := Vector3(34.0, 0, 0)
@@ -224,7 +266,7 @@ func _signals() -> void:
 		box(Vector3(0.16, 0.05, 0.03), Vector3(s * 0.45, 2.3, 0.16), CineKit.shader_mat(PANE, {"glow": Vector3(0.3, 1.0, 0.45), "power": 1.8}), n)
 	box(Vector3(1.57, 0.3, 0.3), Vector3(0, 2.3, 0), steel, n)
 	box(Vector3(1.24, 2.16, 0.12), Vector3(0, 1.08, -0.06), worn(Color("858e97"), 1.4, 0.5, 0.45, 0.45, 0.25), n)
-	lathe([[0.25, -0.03], [0.25, 0.05], [0.34, 0.05], [0.34, -0.03]], dark, Vector3(0, 1.4, 0.01), 0, 360, 28, n).rotation_degrees.x = 90.0
+	lathe([[0.34, -0.03], [0.34, 0.05], [0.25, 0.05], [0.25, -0.03]], dark, Vector3(0, 1.4, 0.01), 0, 360, 28, n).rotation_degrees.x = 90.0
 	sign_("POD", Vector3(0, 2.3, 0.156), 0.0, Color("d8ecff"), 0.13, n)
 	lamp_pair(at + Vector3(0, 3.6, 0.2), 2.6, 1.7, 2, Color("ff3a1c"), 5.0, true)
 	ShipKit.lamp(self, at + Vector3(0, 1.35, 0.95), Color("8fd0ff"), 1.1, 2.2, false)
@@ -294,7 +336,7 @@ func _pod(j: int, here: bool) -> void:
 	box(Vector3(1.42, 0.62, 0.1), Vector3(0, 1.94, -0.12), steel, hatch)
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.46, 0.66, 0.1), Vector3(s * 0.48, 1.31, -0.12), steel, hatch)
-	var ring := lathe([[0.25, -0.03], [0.25, 0.05], [0.35, 0.05], [0.35, -0.03]], dark, Vector3(0, 1.31, -0.07), 0, 360, 28, hatch)
+	var ring := lathe([[0.43, -0.03], [0.43, 0.035], [0.27, 0.055], [0.25, 0.04], [0.25, -0.03]], dark, Vector3(0, 1.31, -0.07), 0, 360, 28, hatch)
 	ring.rotation_degrees.x = 90.0
 	for y in [0.72, 1.85]:
 		box(Vector3(1.1, 0.055, 0.03), Vector3(0, y, -0.06), hazard_, hatch)
@@ -465,7 +507,7 @@ func _plan() -> void:
 	# the bunk rooms' doorways
 	for s in [-1.0, 1.0]:
 		for e in [-1.0, 1.0]:
-			solid(cell(0, -2) + Vector3(s * 4.2 * K, 1.0, e * 2.65 * K), Vector3(3.2 * K, 2.0, 2.7 * K))
+			solid(cell(0, -2) + Vector3(s * 4.2 * K, 1.0, e * 2.65 * K), Vector3(3.2 * K, 2.0, 3.1 * K))        # (0.82 m to a side it is: room for his elbows too)
 			solid(cell(0, -2) + Vector3(s * 10.0 * K, 1.0, e * 1.72), Vector3(4.2, 2.0, 1.1))
 		solid(cell(0, -2) + Vector3(s * 14.0 * K, 1.0, 0), Vector3(1.6, 2.0, 5.0))
 	# the junction: its corners, and the arms
@@ -478,7 +520,7 @@ func _plan() -> void:
 	# the way into the pod bay, and the bay
 	for e in [-1.0, 1.0]:
 		solid(cell(0, -5) + Vector3(-3.6 * K, 1.0, e * 3.6 * K), Vector3(1.0 * K, 2.0, 1.0 * K))
-		solid(Vector3(-M + 4.2 * K, 1.0, -5.0 * M + e * 2.65 * K), Vector3(1.7 * K, 2.0, 2.7 * K))
+		solid(Vector3(-M + 4.2 * K, 1.0, -5.0 * M + e * 2.65 * K), Vector3(1.7 * K, 2.0, 3.1 * K))
 	solid(Vector3(-M + 3.9 * K, 1.0, -5.0 * M - 8.2 * K), Vector3(2.4 * K, 2.0, 9.0 * K))
 	solid(Vector3(-M, 1.0, -5.0 * M + 3.3 * K), Vector3(7.0 * K, 2.0, 1.4 * K))
 	solid(Vector3(-M, 1.0, -5.0 * M - 11.8 * K), Vector3(7.0 * K, 2.0, 1.4 * K))
@@ -493,22 +535,26 @@ func _plan() -> void:
 	for s in [-1.0, 1.0]:
 		solid(Vector3(POD_X - 1.75, 1.0, float(PODS[2]) + s * 0.95), Vector3(2.9, 2.0, 0.85))
 	solid(Vector3(POD_X - 3.4, 1.0, float(PODS[2])), Vector3(0.5, 2.0, 2.0))
+	# deck nine: its two walls, and round the corner
+	for s in [-1.0, 1.0]:
+		solid(NINE + Vector3(s * 3.35 * K, 1.0, -0.5 * M if s > 0.0 else -0.25 * M), Vector3(1.5 * K, 2.0, (4.0 if s > 0.0 else 2.4) * M))
+	solid(NINE + Vector3(-1.2 * M, 1.0, -2.0 * M + 3.35 * K), Vector3(1.6 * M, 2.0, 1.5 * K))
+	solid(NINE + Vector3(-1.0 * M, 1.0, -2.0 * M - 3.35 * K), Vector3(3.0 * M, 2.0, 1.5 * K))
 	# both ends, and the wall round Bulkhead 7
 	solid(Vector3(0, 1.0, 4.4 * K), Vector3(6.0 * K, 2.0, 1.0 * K))
 	solid(Vector3(0, 1.0, -8.0 * M - 1.5), Vector3(6.0 * K, 2.0, 1.0))
 	for s in [-1.0, 1.0]:
-		solid(Vector3(s * 2.7 * K, 1.0, DOOR_Z + 0.2 * K), Vector3(2.8 * K, 2.0, 1.7 * K))
+		solid(Vector3(s * 2.7 * K, 1.0, DOOR_Z + 0.2 * K), Vector3(3.2 * K, 2.0, 1.7 * K))
 
 
 func _floor(p: Vector2) -> float:
-	# (the gratings along both sides of the hall are a step up)
-	if absf(p.x) > 1.6 * K and absf(p.x) < 2.7 * K:
-		var j := -p.y / M
-		if (j < 2.5 or absf(j - 4.0) < 0.5 or j > 5.5) and absf(p.x) > 1.6 * K:
-			return 0.155
-	if p.x < POD_X - 0.3:
-		return 0.08
-	return 0.0
+	if p.x < POD_X + 0.4 and p.x > POD_X - 4.0:
+		# (the pods' floors, and the sills of their hatches)
+		if p.x < POD_X - 0.35:
+			return 0.08
+		if PODS.any(func(z: float) -> bool: return absf(p.y - z) < 0.71):
+			return 0.055 if p.x < POD_X + 0.25 else 0.0
+	return kit_floor(p)
 
 
 func _cameras() -> void:
@@ -529,19 +575,22 @@ func _cameras() -> void:
 	camera("pods", Vector3(-M - 0.3, 3.05, -5.0 * M - 10.6 * K), Vector3(-M + 0.25, 1.0, -5.0 * M - 1.5 * K), 60.0, AABB(Vector3(-M - 6, -1, -5.0 * M - 12.4 * K), Vector3(8.4, 6, 16.6 * K)))
 	camera("pod", Vector3(-M + 1.3, 1.9, float(PODS[2]) + 1.9), Vector3(POD_X - 0.4, 1.25, float(PODS[2])), 52.0)
 	# only for the camera
-	camera("nine", cell(1, -3) + Vector3(-2.75, 1.8, 0.2), cell(1, -3) + Vector3(0.9, 1.3, 0.12), 50.0)
+	camera("nine", NINE + Vector3(1.5, 2.35, 1.75), NINE + Vector3(-0.35, 1.35, -3.2), 52.0)
 	camera("cushions", Vector3(POD_X - 3.05, 1.72, float(PODS[2]) + 0.12), Vector3(POD_X - 0.6, 1.0, float(PODS[2])), 68.0)
 	camera("signals", Vector3(34.0 + 1.5, 1.75, 1.05), Vector3(34.0 - 0.1, 1.15, -0.2), 58.0)
 	# where they stand and run
 	mark("walk_in", Vector3(-0.35, 0, 0.32 * M), 180.0)
 	mark("walk_in2", Vector3(0.5, 0, 0.26 * M), 180.0)
-	mark("nine", cell(1, -3) + Vector3(0.35, 0, -0.1), -86.0)
-	mark("nine2", cell(1, -3) + Vector3(2.0, 0, 0.8), -80.0)
-	mark("nine3", cell(1, -3) + Vector3(2.3, 0, -0.75), -70.0)
-	mark("nine4", cell(1, -3) + Vector3(2.6, 0, 0.1), 90.0)
-	mark("nine_ahead", cell(1, -3) + Vector3(0.0, 0, 0.98), -100.0)      # past the Admiral, to the corner
-	mark("nine_by", cell(1, -3) + Vector3(0.95, 0, -0.8), -60.0)
-	mark("nine_on", cell(1, -3) + Vector3(-3.4, 0, 0.3), -90.0)
+	mark("nine", NINE + Vector3(0.15, 0, -1.55), -20.0)
+	mark("nine2", NINE + Vector3(-0.75, 0, -3.3), 180.0)
+	mark("nine3", NINE + Vector3(1.05, 0, -3.0), 175.0)
+	mark("nine4", NINE + Vector3(-1.2, 0, -0.75), 20.0)
+	mark("nine_ahead", NINE + Vector3(-1.0, 0, -6.6), -165.0)      # to the corner
+	mark("nine_by", NINE + Vector3(0.95, 0, -5.4), -170.0)
+	mark("nine_on", NINE + Vector3(-1.05 * M, 0, -2.0 * M - 0.25), -90.0)
+	mark("nine_on2", NINE + Vector3(-0.95 * M, 0, -2.0 * M + 0.7), -90.0)
+	mark("nine_on3", NINE + Vector3(-0.70 * M, 0, -2.0 * M - 0.6), -90.0)
+	mark("nine_on4", NINE + Vector3(-0.62 * M, 0, -2.0 * M + 0.35), -90.0)
 	mark("cushion", Vector3(POD_X - 1.75, 0.08, float(PODS[2]) + 0.52), 180.0)
 	mark("cushion2", Vector3(POD_X - 0.95, 0.08, float(PODS[2]) - 0.1), -90.0)
 	mark("switch", Vector3(34.0, 0, 0.2), 0.0)
@@ -563,7 +612,7 @@ func _cameras() -> void:
 	mark("on", Vector3(0, 0, -7.6 * M), 180.0)
 	mark("hangar", Vector3(0, 0, -7.95 * M), 180.0)
 	mark("slot", Vector3(0.02, 0, DOOR_Z + 0.66), 180.0)
-	mark("slot_bag", Vector3(-0.2, 0, DOOR_Z + 0.64), 180.0)
+	mark("slot_bag", Vector3(-0.2, 0, DOOR_Z + 0.80), 180.0)
 	mark("slot2", Vector3(-0.62, 0, DOOR_Z + 1.7), 160.0)
 	mark("slot3", Vector3(0.62, 0, DOOR_Z + 2.0), 200.0)
 	mark("bunk_l", cell(0, -2) + Vector3(-10.4 * K, 0, 0.1), 90.0)
@@ -612,7 +661,7 @@ func cue(what: String, args := []) -> bool:
 			for p in _leaves:
 				Sfx.play_at("door_open", p[0], 0.0)
 		"door":
-			_fall = 0.0
+			_held = 0.0
 		"pod":
 			if a == "shut":
 				_pod_t = 0.0
@@ -684,8 +733,31 @@ func tick(delta: float) -> void:
 		(_hatch[2] as Light3D).light_energy = 2.2 * maxf(0.0, 1.0 - _away)
 
 
+## Is somebody under the door, or still on his way through it? (Casper, Dec 25:
+## "when the door shuts a trooper clips through and gets to the other side".)
+func _in_the_way() -> bool:
+	var stage := get_parent().get_parent() as LiveStage
+	if stage == null:
+		return false
+	for m: LiveMan in stage.men.values():
+		if not m.rig.visible or absf(m.pos().x) > 2.5 or (m == stage.me and (stage.view != "room" or m.led > 0.0)):
+			continue
+		var z := m.pos().y - DOOR_Z
+		if absf(z) < 0.62 or (z > 0.0 and z < 6.0 and m.to.get("at") != null and (m.to.at as Vector3).z < DOOR_Z):
+			return true
+	return false
+
+
+var _held := -1.0         # seconds she has waited for them
+
 ## Four tons of door: it lets go, falls, lands and sits down.
 func _fall_on(delta: float) -> void:
+	if _held >= 0.0 and _fall < 0.0:
+		_held += delta
+		if _held < 5.0 and _in_the_way():
+			return
+		_held = -1.0
+		_fall = 0.0
 	if _fall < 0.0:
 		return
 	var was := _fall
@@ -700,7 +772,7 @@ func _fall_on(delta: float) -> void:
 		if was < lands:
 			# (you may have run back on your own legs: the story goes on on the far side)
 			var stage := get_parent().get_parent() as LiveStage
-			if stage != null and stage.view != "room" and stage.you_at().y > DOOR_Z - 0.5:
+			if stage != null and stage.me != null and stage.you_at().y > DOOR_Z - 0.5:
 				stage.put("you", "through")
 			solid(Vector3(0, 1.0, DOOR_Z), Vector3(2.4 * K, 2.0, 0.34))
 			Sfx.play_at("hit_metal", _slab, 6.0)

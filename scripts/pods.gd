@@ -298,7 +298,7 @@ static func set_flags() -> void:
 static func stand_in() -> Dictionary:
 	var out := {}
 	for e in [["soi", "tessek", ["bell", "chime"]], ["bell", "torque", ["soi", "chime"]], ["halves", "halves", ["dumpling", "chime"]],
-			["dumpling", "dumpling", ["halves", "cider"]], ["uro", "uro", ["rook"]], ["finch", "finch", ["cider"]], ["marker", "sully", ["cider"]]]:
+			["dumpling", "dumpling", ["halves", "chime"]], ["uro", "uro", ["rook"]], ["finch", "finch", ["cider"]], ["marker", "sully", ["cider"]]]:
 		if Game.cast_dead(String(e[1])):
 			for w in e[2]:
 				if not Game.cast_dead(String(VnBust.ALIAS.get(w, w))):

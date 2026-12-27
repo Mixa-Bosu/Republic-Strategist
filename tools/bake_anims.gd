@@ -62,6 +62,7 @@ const COOK := {
 ## Run: ... -s res://tools/bake_anims.gd -- officer
 const OFFICER := {
 	"stand": ["hub:standing", true], "shake": ["gest:shake", false], "forward": ["gest:hands_forward", false],
+	"walk": ["walk:officer", true],
 }
 ## A commando droid with a vibrosword (the boarding fights'), beside the clips it
 ## has already. Run: ... -s res://tools/bake_anims.gd -- blade

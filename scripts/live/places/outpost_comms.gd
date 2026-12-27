@@ -326,7 +326,7 @@ func _rest() -> void:
 	if seat != null:
 		seat.rotation_degrees = Vector3(-88, 52, 0)
 	wreck(3, 1.75, 1.35, 205.0, "geonosis")
-	wreck(4, -1.75, 1.75, 40.0, "", false)
+	wreck(4, 2.35, 2.05, 100.0, "", false)      # (not in the doorway: people come in there)
 	# The projector.
 	var dark := worn(Color("2c2a29"), 0.8, 0.7, 0.5, 0.3, 0.0)
 	lathe([[0.0, 0.0], [0.46, 0.0], [0.46, 0.09], [0.4, 0.13], [0.36, 0.12], [0.0, 0.12]], dark, PLATE, 0, 360, 36)
@@ -435,9 +435,11 @@ func _lights() -> void:
 
 func _marks() -> void:
 	start = "door"
+	# (whoever stands on the projector stands on it, not in it)
+	floor_at = func(p: Vector2) -> float: return 0.128 if p.distance_to(Vector2(PLATE.x, PLATE.z)) < 0.44 else 0.0
 	for e in [["door", -1.8, 2.1, 170.0], ["hall", -1.8, SOUTH + 2.6, 180.0], ["you", PLATE.x, PLATE.z, 230.0], ["console", -0.1, -1.72, 180.0], ["console2", 1.3, -1.72, 180.0], ["console3", -1.5, -1.72, 180.0],
 			["lever", TX.x + 1.15, TX.z + 0.05, 270.0], ["mid", -0.35, -0.55, 60.0], ["mid2", -1.3, 0.95, 103.0], ["lean", 2.0, -0.5, 300.0], ["back", 0.6, 1.75, 215.0]]:
-		mark(e[0], Vector3(e[1], 0.0 if e[0] != "you" else 0.12, e[2]), e[3])
+		mark(e[0], Vector3(e[1], 0.0 if e[0] != "you" else 0.128, e[2]), e[3])
 
 
 func _cameras() -> void:

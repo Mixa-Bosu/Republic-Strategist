@@ -50,6 +50,11 @@ shader_type spatial;
 uniform vec3 col = vec3(0.6);
 uniform sampler2D grime : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float metal = 0.15;
+// what is stencilled on her side: her name (the upper half of the picture) and
+// the 77th's number (the lower), each at z, y and so many metres wide and high
+uniform sampler2D names : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 name_at = vec4(0.0, 0.0, 0.0, 0.0);
+uniform vec4 number_at = vec4(0.0, 0.0, 0.0, 0.0);
 varying vec3 p;
 varying vec3 n;
 void vertex() { p = VERTEX; n = NORMAL; }
@@ -63,6 +68,11 @@ float seam(vec2 q, vec2 s, float wide) {
 	vec2 w = fwidth(q) + 0.002;
 	vec2 l = (1.0 - smoothstep(vec2(wide), vec2(wide) + w * 1.4, f)) * clamp(wide / w * 2.0, 0.0, 1.0);
 	return max(l.x, l.y);
+}
+float stencil(vec4 at, float half_) {
+	vec2 u = (p.zy - at.xy) / max(at.zw, vec2(0.001));
+	float on = step(abs(u.x), 0.499) * step(abs(u.y), 0.49) * step(0.01, at.z);
+	return texture(names, vec2(u.x + 0.5, clamp(0.25 - u.y * 0.5, 0.004, 0.496) + half_)).r * on;
 }
 void fragment() {
 	vec3 w = pow(abs(normalize(n)), vec3(8.0));
@@ -78,7 +88,12 @@ void fragment() {
 	float s2 = seam(q + 0.4, vec2(1.23, 3.1), 0.006) * step(0.5, cell(q, vec2(3.7, 1.55)));
 	k *= (1.0 - 0.62 * s) * (1.0 - 0.35 * s2);
 	k *= mix(1.0, 0.62, smoothstep(-4.4, -9.0, p.y));
-	ALBEDO = col * k;
+	// (thin where years of dirt and doors have rubbed at it)
+	float worn = smoothstep(0.55, 0.95, a) * mix(0.55, 1.0, smoothstep(0.7, 1.1, c));
+	float side = smoothstep(0.12, 0.35, -normalize(n).x) * step(p.x, 0.0) * mix(0.62, 1.0, worn) * (1.0 - 0.6 * s);
+	vec3 paint = mix(col, vec3(0.075, 0.085, 0.10), 0.88 * side * stencil(name_at, 0.0));
+	paint = mix(paint, vec3(0.42, 0.075, 0.05), 0.88 * side * stencil(number_at, 0.5));
+	ALBEDO = paint * k;
 	ROUGHNESS = clamp(0.62 + 0.3 * (1.0 - k), 0.3, 1.0);
 	METALLIC = metal;
 	SPECULAR = 0.4;
@@ -221,23 +236,6 @@ func _room(called: String, z: float, holes: Array) -> void:
 		add_child(n)
 
 
-## Many boxes of one paint as one mesh: [size, where, how it is turned].
-func lump(parts: Array, mat: Material, up: Node3D = null, shade := true) -> MeshInstance3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for p in parts:
-		var turn := Vector3.ZERO if p.size() < 3 else p[2] as Vector3
-		var b := Basis.from_euler(turn * (PI / 180.0))
-		st.append_from(ShipKit.box(p[0]), 0, Transform3D(b, p[1]))
-	var n := MeshInstance3D.new()
-	n.mesh = st.commit()
-	n.material_override = mat
-	if not shade:
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	(up if up != null else self).add_child(n)
-	return n
-
-
 ## A bar of light.
 func _glow(size: Vector3, at: Vector3, group := 0, up: Node3D = null) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
@@ -245,18 +243,6 @@ func _glow(size: Vector3, at: Vector3, group := 0, up: Node3D = null) -> MeshIns
 	m.size = size
 	n.mesh = m
 	n.material_override = panes[group % panes.size()]
-	n.position = at
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	(up if up != null else self).add_child(n)
-	return n
-
-
-func _lit(size: Vector3, at: Vector3, col: Color, power: float, up: Node3D = null) -> MeshInstance3D:
-	var n := MeshInstance3D.new()
-	var m := BoxMesh.new()
-	m.size = size
-	n.mesh = m
-	n.material_override = RoomDressing._emit(col, power)
 	n.position = at
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(up if up != null else self).add_child(n)
@@ -277,10 +263,11 @@ func _hall() -> void:
 	# (the wall between the halves is gone, and the right side is open to the dock)
 	var z0 := (RIBS[0] - A_Z) / KH
 	var z1 := (RIBS[4] - B_Z) / KH
-	_room("bastion_hall_a", A_Z, [AABB(Vector3(-20, -2, -22), Vector3(40, 14, 3.1)),
+	# (and the foot of that wall with it, which comes further into the room)
+	_room("bastion_hall_a", A_Z, [AABB(Vector3(-20, -2, -22), Vector3(40, 14, 3.1)), AABB(Vector3(-9.4, -2, -19.2), Vector3(18.8, 5, 1.8)),
 			AABB(Vector3(8.6, -2, -22), Vector3(9, 8.2, 22.0 + z0)),
 			AABB(Vector3((DOOR - 2.9) / KH, -2, 2.0), Vector3(5.8 / KH, 2.0 + 4.7 / KH, 6))])
-	_room("bastion_hall_b", B_Z, [AABB(Vector3(-20, -2, 3.05), Vector3(40, 14, 4)),
+	_room("bastion_hall_b", B_Z, [AABB(Vector3(-20, -2, 3.05), Vector3(40, 14, 4)), AABB(Vector3(-9.4, -2, 1.5), Vector3(18.8, 5, 1.8)),
 			AABB(Vector3(8.6, -2, z1), Vector3(9, 8.2, 12)),
 			AABB(Vector3(-MOUTH.x / KH, -2, -22), Vector3(MOUTH.x * 2.0 / KH, 2.0 + MOUTH.y / KH, 5))])
 
@@ -386,7 +373,7 @@ func _deck() -> void:
 			continue
 		box(Vector3(0.5, 0.02, a - b - 1.3), Vector3(EDGE - 0.12, 0.008, m), hazard(1.1, Color("a87a1c"))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var rail := []
-		var from := [[a - 0.7, b + 0.7]] if i != 2 else [[a - 0.7, GATE.z + 1.9], [GATE.z - 1.9, b + 0.7]]
+		var from := [[a - 0.7, b + 0.7]] if GATE.z > a or GATE.z < b else [[a - 0.7, GATE.z + 1.9], [GATE.z - 1.9, b + 0.7]]
 		for e in from:
 			var l: float = e[0] - e[1]
 			var c: float = (e[0] + e[1]) / 2.0
@@ -398,7 +385,7 @@ func _deck() -> void:
 			rail.append([Vector3(0.05, 0.22, l), Vector3(EDGE + 0.3, 0.12, c)])
 		lump(rail, worn(Color("a5781e"), 0.9, 0.9, 0.6, 0.2, 0.0))
 		for k in 4:
-			_lit(Vector3(0.12, 0.03, 0.34), Vector3(EDGE - 0.55, 0.012, lerpf(a - 1.6, b + 1.6, k / 3.0)), Color("ffcf6a"), 1.3)
+			shiny(Vector3(0.12, 0.03, 0.34), Vector3(EDGE - 0.55, 0.012, lerpf(a - 1.6, b + 1.6, k / 3.0)), Color("ffcf6a"), 1.3)
 
 
 ## The way in: the big door of deck six's corridor, open, and a piece of the
@@ -556,7 +543,8 @@ static func _hull() -> Array:
 	for paint in tools:
 		(tools[paint] as SurfaceTool).index()
 		var c: Color = cols.get(paint, Color("8a8c8c"))
-		list.append([(tools[paint] as SurfaceTool).commit(), CineKit.shader_mat(PAINT, {"col": Vector3(c.r, c.g, c.b), "grime": load(GRIME), "metal": 0.4 if paint == "Back" else 0.12})])
+		list.append([(tools[paint] as SurfaceTool).commit(), CineKit.shader_mat(PAINT, {"col": Vector3(c.r, c.g, c.b), "grime": load(GRIME), "metal": 0.4 if paint == "Back" else 0.12, "names": load("res://assets/ground/hull_names.webp"),
+				"name_at": Vector4(at.z - 3.9, at.y + 1.95, 2.4, 0.60), "number_at": Vector4(at.z - 10.2, at.y + 1.9, 7.2, 1.8)})])
 	_kept["mixoo"] = list
 	return list
 
@@ -579,11 +567,6 @@ func _mixoo(shut: bool) -> void:
 	_hatch(gate)
 	_lock(gate)
 	_ramp(gate)
-	# her name, on the plates forward of the hatch
-	for e in [["MIXOO-1", Vector3(-0.13, 1.8, 3.45), 0.5], ["77", Vector3(-0.05, 1.7, -10.2), 1.5]]:
-		var w := sign_(e[0], e[1], -90.0, Color("24272b") if e[0] == "MIXOO-1" else Color("8a2a20"), e[2], gate)
-		w.shaded = true
-		w.layers = HULL
 	# what holds her, and what feeds her
 	var steel := _steel_grey()
 	for z in [-15.6, -39.6]:
@@ -630,48 +613,16 @@ func _hatch(gate: Node3D) -> void:
 	lump([[Vector3(0.16, 3.0, 0.16), Vector3(-0.2, 1.4, -1.9)], [Vector3(0.16, 3.0, 0.16), Vector3(-0.2, 1.4, 1.9)], [Vector3(0.7, 0.24, 1.9), Vector3(-0.2, 3.42, 0)]], dark, gate)
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.03, 2.5, 0.2), Vector3(-0.145, 1.3, s * 1.62), hazard(0.4, Color("b8841e")), gate).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_lit(Vector3(0.05, 2.3, 0.05), Vector3(0.05, 1.3, s * 1.385), Color("ffe2b6"), 1.6, gate)
+		shiny(Vector3(0.05, 2.3, 0.05), Vector3(0.05, 1.3, s * 1.385), Color("ffe2b6"), 1.6, gate)
 		# her own floodlights, over the ramp
 		lump([[Vector3(0.45, 0.34, 0.5), Vector3(-0.35, 3.62, s * 0.7), Vector3(0, 0, 35)]], dark, gate)
-		_lit(Vector3(0.05, 0.22, 0.4), Vector3(-0.54, 3.5, s * 0.7), Color("fff0d8"), 3.0, gate).rotation_degrees.z = 35
+		shiny(Vector3(0.05, 0.22, 0.4), Vector3(-0.54, 3.5, s * 0.7), Color("fff0d8"), 3.0, gate).rotation_degrees.z = 35
 
 
-## Behind it: a narrow room with lockers, a bench and a shut door at the end.
+## Behind it: her lock (LiveSet.hatch_room).
 func _lock(gate: Node3D) -> void:
 	var was := gate.get_child_count()
-	var pale := worn(Color("8d949b"), 1.5, 0.6, 0.6, 0.15, 0.0)
-	var red_ := worn(Color("7b2b24"), 1.2, 0.7, 0.6, 0.1, 0.0)
-	var dark := worn(Color("2b3037"), 1.3, 0.7, 0.55, 0.3, 0.0)
-	lump([[Vector3(7.3, 0.2, 3.7), Vector3(4.6, -0.11, 0)]], dark, gate)
-	for i in 5:
-		var p := ShipKit.put(gate, "Platform_Metal2", Vector3(1.65 + i * 1.5, 0.0, 0), 0.0, Vector3(0.375, 1.0, 0.8), "bunk_deck")
-		for m in p.get_children():
-			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for s in [-1.0, 1.0]:
-		ShipKit.wall(gate, ["WallAstra_Straight_Flat"], Vector3(0.95, 0, s * 1.66), Vector3(8.0, 0, s * 1.66), Vector3(0, 0, -s), "bunk", 2.6, 2.35)
-		var ribs := []
-		for i in 4:
-			ribs.append([Vector3(0.14, 2.6, 0.2), Vector3(1.0 + i * 2.33, 1.3, s * 1.62)])
-		lump(ribs, dark, gate)
-		lump([[Vector3(7.0, 0.3, 0.16), Vector3(4.5, 0.15, s * 1.64)], [Vector3(7.0, 0.1, 0.42), Vector3(4.5, 2.52, s * 1.6), Vector3(s * -40.0, 0, 0)]], dark, gate)
-		# a rail to hold, a bench folded down
-		rod(Vector3(1.2, 1.12, s * 1.56), Vector3(4.0, 1.12, s * 1.56), 0.02, _steel_grey(), gate)
-		lump([[Vector3(2.4, 0.08, 0.42), Vector3(6.2, 0.46, s * 1.46)], [Vector3(2.4, 0.5, 0.06), Vector3(6.2, 0.85, s * 1.62)]], red_, gate)
-		_lit(Vector3(5.8, 0.03, 0.09), Vector3(4.4, 2.46, s * 1.36), Color("ffe6c4"), 1.7, gate)
-		_lit(Vector3(6.6, 0.025, 0.03), Vector3(4.6, 0.03, s * 1.6), Color("6fb7ff"), 1.0, gate)
-	lump([[Vector3(7.3, 0.16, 3.7), Vector3(4.6, 2.66, 0)], [Vector3(0.2, 0.2, 3.4), Vector3(2.4, 2.5, 0)], [Vector3(0.2, 0.2, 3.4), Vector3(5.2, 2.5, 0)]], dark, gate)
-	# the door further in
-	lump([[Vector3(0.2, 2.7, 0.95), Vector3(8.1, 1.3, -1.35)], [Vector3(0.2, 2.7, 0.95), Vector3(8.1, 1.3, 1.35)], [Vector3(0.2, 0.5, 2.0), Vector3(8.1, 2.45, 0)]], pale, gate)
-	lump([[Vector3(0.08, 2.25, 0.9), Vector3(8.16, 1.1, -0.46)], [Vector3(0.08, 2.25, 0.9), Vector3(8.16, 1.1, 0.46)], [Vector3(0.12, 0.14, 1.7), Vector3(8.12, 1.5, 0)], [Vector3(0.12, 0.14, 1.7), Vector3(8.12, 0.7, 0)]], red_, gate)
-	_lit(Vector3(0.03, 0.06, 0.7), Vector3(8.0, 2.31, 0), Color("7dffa0"), 1.4, gate)
-	var pad := ShipKit.control(gate, Vector3(1.0, 1.32, 1.52), 0.0, Color("5b6878"), Color("ffb060"), 1, 4.0)
-	pad.rotation.y = 0.0
-	# cases, lashed down
-	for e in [["case", "Case", Vector3(7.3, 0.0, 0.9), 0.2, 0.8], ["ammo", "Ammo", Vector3(7.45, 0.0, -1.0), 1.4, 0.7]]:
-		ShipKit.prop(gate, e[0], e[1], e[2], e[3], Color("aab2ba"), e[4])
-	for i in 2:
-		var l := ShipKit.lamp(gate, Vector3(2.4 + i * 3.4, 2.15, 0), Color("ffdcb0"), 2.0, 4.6, false)
-		l.set_meta("own", true)
+	hatch_room(gate)
 	# (no lamp of the hall's shines through her side; what comes in at the hatch does)
 	for n in gate.get_children():
 		if n.get_index() >= was:
@@ -708,7 +659,7 @@ func _ramp(gate: Node3D) -> void:
 	box(Vector3(0.3, 0.06, 2.4), Vector3(-RAMP - 0.12, -0.08, 0), hazard(0.5, Color("b8841e")), _tip, Vector3(0, 0, 8))
 	for i in 4:
 		for s in [-1.0, 1.0]:
-			_lit(Vector3(0.16, 0.02, 0.04), Vector3(-0.4 - i * 0.72, 0.055, s * 1.29), Color("ffcf8a"), 1.6, ramp)
+			shiny(Vector3(0.16, 0.02, 0.04), Vector3(-0.4 - i * 0.72, 0.055, s * 1.29), Color("ffcf8a"), 1.6, ramp)
 	for s in [-1.0, 1.0]:
 		var body := rod(Vector3.ZERO, Vector3(0, 1, 0), 0.075, dark, gate)
 		var thin := rod(Vector3.ZERO, Vector3(0, 1, 0), 0.042, worn(Color("b9bfc4"), 0.6, 0.3, 0.25, 0.7, 0.0), gate)
@@ -1038,6 +989,7 @@ func _wrecked() -> void:
 			if part == 0 and i % 3 == 0:
 				x = rng.randf_range(16.0, 21.0)
 				z = rng.randf_range(-20.0, -8.0)
+				x = maxf(x, 15.4 - (z + 13.2) * 0.32 + 1.5)
 			heap.append([Vector3(rng.randf_range(0.12, 1.1), rng.randf_range(0.03, 0.12), rng.randf_range(0.1, 0.8)), Vector3(x, rng.randf_range(0.03, 0.1), z), Vector3(rng.randf_range(-12, 12), rng.randf_range(0, 180), rng.randf_range(-12, 12))])
 		lump(heap, dark if part % 2 == 0 else steel)
 	for e in [[Vector3(-9.6, 0.1, -17.4), 3.4, 10.0, 7.0], [Vector3(2.0, 0.1, -35.6), 3.0, 10.0, 6.5], [Vector3(18.9, 0.1, -46.0), 2.6, 9.0, 5.0], [Vector3(-12.0, 0.1, -57.0), 5.0, 13.0, 8.0], [Vector3(6.4, 0.7, -1.7), 1.8, 7.0, 4.2], [Vector3(9.8, 0.1, -70.0), 5.0, 13.0, 8.0]]:
@@ -1205,11 +1157,16 @@ func _on(p: Vector3) -> Vector3:
 
 
 func _floor(p: Vector2) -> float:
+	if _gone >= 0.0:
+		# (she's off, and leans as she goes: her deck where it is by now)
+		var on := ship.transform.affine_inverse() * Vector3(p.x, ship.position.y, p.y) + SHIP - GATE
+		if on.x > -0.4 and on.x < 9.0 and absf(on.z) < 1.9:
+			return (ship.transform * Vector3(on.x + GATE.x - SHIP.x, GATE.y - SHIP.y, on.z + GATE.z - SHIP.z)).y
 	var x := p.x - GATE.x
 	if absf(p.y - GATE.z) > 1.9 or x < -RAMP - 0.5 or x > 9.0:
-		return 0.0
-	if _gone >= 0.0 or x >= 0.0:
-		return ship.position.y - SHIP.y + GATE.y if x >= -0.4 else 0.0
+		return kit_floor(p) if p.y > -6.0 else 0.0       # (the sill of the way in)
+	if x >= 0.0:
+		return GATE.y if _gone < 0.0 else 0.0
 	if _open < 0.5:
 		return 0.0
 	return maxf(0.0, GATE.y + x * tan(FOOT))
@@ -1434,10 +1391,19 @@ func _fly(delta: float) -> void:
 	if aboard.any(func(n: Node) -> bool: return not (n as Node3D).visible):
 		to = at
 	var by := to - at
+	var was := ship.transform
 	ship.position = to
 	ship.rotation = Vector3(0, 0, -0.022 * smoothstep(1.6, 3.2, _gone))
-	for n in aboard:
-		(n as Node3D).position += by
+	var takes := ship.transform * was.affine_inverse()
+	for n: Node3D in aboard:
+		var along := takes * n.position - n.position
+		var m: LiveMan = null
+		for o: LiveMan in (stage.men.values() if stage != null else []):
+			m = o if o.rig == n else m
+		if m != null:
+			m.carried(along)
+		else:
+			n.position += along
 	for c in _eyes:
 		cams[c].at += by
 		if cams[c].room is AABB:

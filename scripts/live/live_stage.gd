@@ -298,7 +298,7 @@ func _hints() -> void:
 	var row := []
 	if not locked:
 		row.append(["V", "Corner camera" if view == "eyes" else "First person"])
-	if view in ["eyes", "free"]:
+	if view in ["eyes", "free"] or view == "room" and not locked:
 		row.append(["WASD", "Walk"])
 		if walkabout.sneak:
 			row.append(["C", "Crouch"])
@@ -383,6 +383,9 @@ func _down() -> void:
 		b.queue_free()
 	_boxes = []
 	_later = []
+	_sent = {}
+	_keys_t = 0.0
+	_lead_keys = Vector2.ZERO
 	_bound = {}
 	_done = {}
 	men = {}
@@ -564,7 +567,12 @@ func _of_him(word: String, who: LiveMan) -> Transform3D:
 ## Where a word in the script is: a mark, a man, or "x,z,degrees".
 func spot(word: String) -> Transform3D:
 	if place.marks.has(word):
-		return place.marks[word]
+		var at: Transform3D = place.marks[word]
+		# (a mark lies on the floor plan: he stands on what's really there)
+		var y := floor_y(Vector2(at.origin.x, at.origin.z))
+		if is_zero_approx(at.origin.y) or at.origin.y < y and y - at.origin.y < 0.3:
+			at.origin.y = y
+		return at
 	if word.contains(","):
 		var n := word.split_floats(",")
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(n[2] if n.size() > 2 else 0.0)), Vector3(n[0], floor_y(Vector2(n[0], n[1])), n[1]))
@@ -1176,6 +1184,8 @@ func _talks(m: LiveMan, text: String) -> void:
 	var g := GesturePick.for_line(text)
 	if g != "" and m.doing != LiveMan.GO and not m.man.is_gesturing():
 		m.man.gesture(g, 0.35)
+		if m.body != null:
+			m.body.shake(g)
 
 
 ## Whoever stands near looks round at him, one after the other; he looks at
@@ -1359,6 +1369,8 @@ func set_view(mode: String, only := false, at := "", sits := false) -> void:
 
 func _go_view(mode: String) -> void:
 	var was := view
+	if was == "room" and mode != "room":
+		_give_back()
 	view = mode
 	if me != null:
 		if was == "room" and mode in ["eyes", "free"]:
@@ -1442,6 +1454,8 @@ func step(delta: float) -> void:
 			run(e[1], e[2])
 	place.tick(delta)
 	_settle()
+	if me != null and view == "room":
+		_lead_you(delta)
 	for m: LiveMan in men.values():
 		if m == me and view in ["eyes", "free"]:
 			continue
@@ -1469,14 +1483,109 @@ func _mouse() -> void:
 		Input.mouse_mode = want
 
 
+## Which way you're pressing: x to the right, y ahead. (`arrows`: those too,
+## when there's no answer to pick with them.)
+func _pressed(arrows := true) -> Vector2:
+	if pad.is_valid():
+		return pad.call()
+	if get_viewport().gui_get_focus_owner() is LineEdit or not get_window().has_focus():
+		return Vector2.ZERO
+	return Vector2(float(Input.is_key_pressed(KEY_D) or (arrows and Input.is_key_pressed(KEY_RIGHT))) - float(Input.is_key_pressed(KEY_A) or (arrows and Input.is_key_pressed(KEY_LEFT))),
+			float(Input.is_key_pressed(KEY_W) or (arrows and Input.is_key_pressed(KEY_UP))) - float(Input.is_key_pressed(KEY_S) or (arrows and Input.is_key_pressed(KEY_DOWN))))
+
+
+var _lead_by := Transform2D()        # what "ahead" and "right" are on the floor while you hold a key
+var _lead_keys := Vector2.ZERO
+var _sent := {}                      # where the scene had sent you when you took over: {at, yaw or see, runs}
+
+## Seen from the corner of the room you walk yourself as well (Casper, Dec 25:
+## "When i press V i want to still be able to move"): ahead is into the picture.
+## Let go, and the scene takes you on to where it wants you.
+func _lead_you(delta: float) -> void:
+	var keys := Vector2.ZERO if locked or me.free or me.seated or me.hidden or not me.rig.visible else _pressed(not asking)
+	if keys == Vector2.ZERO:
+		_lead_keys = keys
+		if me.led > 0.0:
+			me.stay()
+			_keys_t = TAKES_OVER
+		elif _keys_t > 0.0:
+			_keys_t -= delta
+			if _keys_t <= 0.0 and not _sent.is_empty():
+				if me.arrived or me.to.has("halt"):       # (else the scene has sent you somewhere since)
+					me.go([_sent.at], _sent.get("yaw"), _sent.runs)
+					if _sent.has("see"):
+						me.to["see"] = _sent.see
+				_sent = {}
+		return
+	if not me.to.has("led"):
+		# (sent somewhere just now, or on his way there when you took over)
+		if me.to.has("at") and not me.arrived and not me.to.has("halt"):
+			_sent = {"at": me.to.at, "yaw": me.to.get("yaw"), "runs": me.runs}
+			if me.to.has("see"):
+				_sent["see"] = me.to.see
+		elif me.led <= 0.0 and _keys_t <= 0.0:
+			_sent = {}
+	# (a cut to another camera doesn't turn you round: not until you press something else)
+	if keys != _lead_keys:
+		_lead_keys = keys
+		var b := cam.global_basis
+		var right := Vector2(b.x.x, b.x.z).normalized()
+		_lead_by = Transform2D(right, Vector2(right.y, -right.x), Vector2.ZERO)
+	var dir := (_lead_by.x * keys.x + _lead_by.y * keys.y).normalized()
+	var circles := []
+	for m: LiveMan in men.values():
+		if m != me and m.rig.visible and m.boss != me and not _aside.has(m):
+			circles.append([m.pos(), 0.27])
+	you.circles = place.circles + place.movers + circles
+	you.pos = me.rig.position
+	you.yaw = atan2(-dir.x, -dir.y)
+	_make_way(Vector2(0, 1), delta)
+	# along a wall he goes beside it, and before one he stands
+	var here := me.pos()
+	var fast := Input.is_key_pressed(KEY_SHIFT) or (not _sent.is_empty() and bool(_sent.runs))
+	var probe := 0.8 if fast else 0.42
+	var free_ := you.resolve(here + dir * probe) - here
+	# (between a man and the table there may be no room for you at all)
+	you.circles = place.circles
+	var tight := you.resolve(here + free_).distance_to(here + free_) > 0.05
+	if tight or free_.length() < probe * 0.35 or free_.normalized().dot(dir) < 0.1:
+		if me.led > 0.0:
+			var most := 0.0
+			while most < probe and you.resolve(here + dir * (most + 0.03)).distance_to(here + dir * (most + 0.03)) < 0.01:
+				most += 0.03
+			me.stay(most)
+		_keys_t = TAKES_OVER
+		return
+	me.leads(free_.normalized(), RUN_LED if fast else WALK_LED, fast)
+	# (out of a picture that was made for the talk at the table: the room's own camera has you again)
+	if _cam_forced != "" and not cam.is_position_in_frustum(me.rig.position + Vector3(0, 1.2, 0)):
+		_cam_forced = ""
+	me.arrived = _sent.is_empty() or here.distance_to(Vector2(_sent.at.x, _sent.at.z)) < 1.2
+
+
+## The scene has you again as it had you before you took over.
+func _give_back() -> void:
+	if me == null or not (me.led > 0.0 or me.to.has("halt") or not _sent.is_empty()):
+		return
+	var sent := _sent
+	_sent = {}
+	_keys_t = 0.0
+	_lead_keys = Vector2.ZERO
+	me.put(Transform3D(Basis(Vector3.UP, me.yaw), me.rig.position))
+	me.led = 0.0
+	if not sent.is_empty():
+		me.go([sent.at], sent.get("yaw"), sent.runs)
+		if sent.has("see"):
+			me.to["see"] = sent.see
+
+
+const WALK_LED := 1.75
+const RUN_LED := 3.4
+
+
 ## In your own eyes: the scene walks you along, until you walk yourself.
 func _walk_you(delta: float) -> void:
-	var keys := Vector2.ZERO
-	if pad.is_valid():
-		keys = pad.call()
-	elif not (get_viewport().gui_get_focus_owner() is LineEdit) and get_window().has_focus():
-		keys.x = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
-		keys.y = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
+	var keys := _pressed()
 	_mouse_t -= delta
 	var going := not me.arrived and view == "eyes"
 	if keys != Vector2.ZERO:

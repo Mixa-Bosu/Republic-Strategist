@@ -61,6 +61,39 @@ func cue(_what: String, _args := []) -> bool:
 	return false
 
 
+## The same word, some time before it's said: right after the place is built,
+## behind the black. What would hold the picture up is made here.
+func get_ready(_what: String, _args: Array) -> void:
+	pass
+
+
+## A few small pictures of something from close by, that nobody sees: the first
+## time a thing is drawn takes long, and this is when it may.
+func warm(from: Vector3, to: Vector3, then := Callable()) -> void:
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		if then.is_valid():
+			then.call()
+		return
+	var v := SubViewport.new()
+	v.size = Vector2i(96, 96)
+	v.world_3d = get_world_3d()
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var c := Camera3D.new()
+	c.fov = 60.0
+	c.cull_mask = 0xFFFFF
+	v.add_child(c)
+	add_child(v)
+	c.look_at_from_position(from, to)
+	c.current = true
+	for i in 3:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	v.queue_free()
+	if then.is_valid():
+		then.call()
+
+
 func mark(called: String, at: Vector3, yaw := 0.0) -> Transform3D:
 	marks[called] = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), at)
 	return marks[called]
@@ -85,6 +118,46 @@ func camera(called: String, at: Vector3, look: Variant, fov := 60.0, room: Varia
 ## far it is turned.
 func solid(at: Vector3, size: Vector3, yaw := 0.0) -> void:
 	boxes.append(HubWalk.box_from(Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), at), size))
+
+
+## A hand at work on a panel: where a man's palm is (CrewHands.on, but in the
+## place's own space). `top`: the panel's face, y out of it and z towards him, its middle under his two hands. He
+## presses a few keys, reads what it says with his fingers on them, goes on.
+static func keys(top: Transform3D, side: String, t: float) -> Array:
+	var way := -1.0 if side == "l" else 1.0
+	var beat := 0.37 if side == "l" else 0.41
+	var at := t / beat + (0.0 if side == "l" else 5.3)
+	var i := floori(at)
+	var spot := func(j: int) -> Vector3:
+		# (every so often he stays on the key he's on)
+		var h := hash([side, j / 9])
+		var k := j if (j % 9) < 3 + h % 5 else (j / 9) * 9 + 3 + h % 5
+		var r := hash([side, k])
+		return Vector3(way * (0.115 + 0.045 * (r % 4)), 0.0, 0.05 * ((r / 7) % 3) - 0.045)
+	var a: Vector3 = spot.call(i)
+	var b: Vector3 = spot.call(i + 1)
+	var u := at - i
+	var on := a.lerp(b, smoothstep(0.3, 0.9, u))
+	var up := 0.034 + (0.026 * sin(PI * smoothstep(0.15, 1.0, u)) if a != b else 0.0)
+	var f := top.basis.orthonormalized()
+	return [top.origin + f * (on + Vector3(0, up, 0.06)), f * Vector3(-0.16 * way, -0.30, -1.0).normalized(), f * Vector3(0, -1.0, 0.30).normalized(), 0.24]
+
+
+## The floor between two corners is this high (a ledge, a deck laid over the
+## kit's own). Where two of them lie on each other the last one counts.
+func level(a: Vector2, b: Vector2, y: float) -> void:
+	_levels.append([Rect2(a, Vector2.ZERO).expand(b), y])
+	floor_at = _level_at
+
+
+var _levels: Array = []
+
+func _level_at(p: Vector2) -> float:
+	var y := 0.0
+	for g in _levels:
+		if (g[0] as Rect2).has_point(p):
+			y = g[1]
+	return y
 
 
 func post(at: Vector3, r: float) -> void:

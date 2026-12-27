@@ -176,7 +176,197 @@ func hall(called: String, at: Vector3, yaw := 0.0, tint := Color("aeb6c0"), grou
 	n.position = at
 	n.rotation_degrees.y = yaw
 	add_child(n)
+	if not called.begins_with("Door"):
+		var b: AABB = n.transform * mesh.get_aabb()
+		_kit_lies.append([Rect2(b.position.x, b.position.z, b.size.x, b.size.z), n.transform.affine_inverse(), called, k])
 	return n
+
+
+# ---------------------------------------------------------------- the Mixoo-1's way in
+
+## Many boxes of one paint as one mesh: [size, where, how it is turned].
+func lump(parts: Array, mat: Material, up: Node3D = null, shade := true) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in parts:
+		var turn := Vector3.ZERO if p.size() < 3 else p[2] as Vector3
+		var b := Basis.from_euler(turn * (PI / 180.0))
+		st.append_from(ShipKit.box(p[0]), 0, Transform3D(b, p[1]))
+	var n := MeshInstance3D.new()
+	n.mesh = st.commit()
+	n.material_override = mat
+	if not shade:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(up if up != null else self).add_child(n)
+	return n
+
+
+## A small thing that shines.
+func shiny(size: Vector3, at: Vector3, col: Color, power: float, up: Node3D = null) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	var m := BoxMesh.new()
+	m.size = size
+	n.mesh = m
+	n.material_override = RoomDressing._emit(col, power)
+	n.position = at
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(up if up != null else self).add_child(n)
+	return n
+
+
+## What's behind the Mixoo-1's hatch: a narrow room with lockers, a bench and a
+## shut door at the end. `gate`: x into her, from the sill, 3.4 wide.
+func hatch_room(gate: Node3D) -> void:
+	var pale := worn(Color("8d949b"), 1.5, 0.6, 0.6, 0.15, 0.0)
+	var red_ := worn(Color("7b2b24"), 1.2, 0.7, 0.6, 0.1, 0.0)
+	var dark := worn(Color("2b3037"), 1.3, 0.7, 0.55, 0.3, 0.0)
+	lump([[Vector3(7.3, 0.2, 3.7), Vector3(4.6, -0.11, 0)]], dark, gate)
+	for i in 5:
+		var p := ShipKit.put(gate, "Platform_Metal2", Vector3(1.65 + i * 1.5, 0.0, 0), 0.0, Vector3(0.375, 1.0, 0.8), "bunk_deck")
+		for m in p.get_children():
+			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for s in [-1.0, 1.0]:
+		ShipKit.wall(gate, ["WallAstra_Straight_Flat"], Vector3(0.95, 0, s * 1.66), Vector3(8.0, 0, s * 1.66), Vector3(0, 0, -s), "bunk", 2.6, 2.35)
+		var ribs := []
+		for i in 4:
+			ribs.append([Vector3(0.14, 2.6, 0.2), Vector3(1.0 + i * 2.33, 1.3, s * 1.62)])
+		lump(ribs, dark, gate)
+		lump([[Vector3(7.0, 0.3, 0.16), Vector3(4.5, 0.15, s * 1.64)], [Vector3(7.0, 0.1, 0.42), Vector3(4.5, 2.52, s * 1.6), Vector3(s * -40.0, 0, 0)]], dark, gate)
+		# a rail to hold, a bench folded down
+		rod(Vector3(1.2, 1.12, s * 1.56), Vector3(4.0, 1.12, s * 1.56), 0.02, worn(Color("4f5b67"), 3.4, 0.5, 0.52, 0.3, 0.12), gate)
+		lump([[Vector3(2.4, 0.08, 0.42), Vector3(6.2, 0.46, s * 1.46)], [Vector3(2.4, 0.5, 0.06), Vector3(6.2, 0.85, s * 1.62)]], red_, gate)
+		shiny(Vector3(5.8, 0.03, 0.09), Vector3(4.4, 2.46, s * 1.36), Color("ffe6c4"), 1.7, gate)
+		shiny(Vector3(6.6, 0.025, 0.03), Vector3(4.6, 0.03, s * 1.6), Color("6fb7ff"), 1.0, gate)
+	lump([[Vector3(7.3, 0.16, 3.7), Vector3(4.6, 2.66, 0)], [Vector3(0.2, 0.2, 3.4), Vector3(2.4, 2.5, 0)], [Vector3(0.2, 0.2, 3.4), Vector3(5.2, 2.5, 0)]], dark, gate)
+	# the door further in
+	lump([[Vector3(0.2, 2.7, 0.95), Vector3(8.1, 1.3, -1.35)], [Vector3(0.2, 2.7, 0.95), Vector3(8.1, 1.3, 1.35)], [Vector3(0.2, 0.5, 2.0), Vector3(8.1, 2.45, 0)]], pale, gate)
+	lump([[Vector3(0.08, 2.25, 0.9), Vector3(8.16, 1.1, -0.46)], [Vector3(0.08, 2.25, 0.9), Vector3(8.16, 1.1, 0.46)], [Vector3(0.12, 0.14, 1.7), Vector3(8.12, 1.5, 0)], [Vector3(0.12, 0.14, 1.7), Vector3(8.12, 0.7, 0)]], red_, gate)
+	shiny(Vector3(0.03, 0.06, 0.7), Vector3(8.0, 2.31, 0), Color("7dffa0"), 1.4, gate)
+	var pad := ShipKit.control(gate, Vector3(1.0, 1.32, 1.52), 0.0, Color("5b6878"), Color("ffb060"), 1, 4.0)
+	pad.rotation.y = 0.0
+	# cases, lashed down
+	for e in [["case", "Case", Vector3(7.3, 0.0, 0.9), 0.2, 0.8], ["ammo", "Ammo", Vector3(7.45, 0.0, -1.0), 1.4, 0.7]]:
+		ShipKit.prop(gate, e[0], e[1], e[2], e[3], Color("aab2ba"), e[4])
+	for i in 2:
+		var l := ShipKit.lamp(gate, Vector3(2.4 + i * 3.4, 2.15, 0), Color("ffdcb0"), 2.0, 4.6, false)
+		l.set_meta("own", true)
+
+
+## Cuts a box out of whatever is under `top`: a doorway in a hull that hasn't
+## got one. `hole`: the middle of the box and how it's turned, in this place's
+## space.
+func cut(top: Node3D, hole: Transform3D, size: Vector3) -> void:
+	var box_ := AABB(-size * 0.5, size)
+	for m: MeshInstance3D in top.find_children("*", "MeshInstance3D", true, false):
+		var to := m.transform
+		var up := m.get_parent()
+		while up != self and up is Node3D:
+			to = (up as Node3D).transform * to
+			up = up.get_parent()
+		to = hole.affine_inverse() * to
+		if m.mesh == null or not (to * m.mesh.get_aabb()).intersects(box_):
+			continue
+		var out := ArrayMesh.new()
+		for s in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_arrays(s)
+			if m.mesh.surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES:
+				_cut_out(a, to, box_)
+			out.add_surface_from_arrays(m.mesh.surface_get_primitive_type(s), a)
+			out.surface_set_material(s, m.mesh.surface_get_material(s))
+		m.mesh = out
+
+
+static func _cut_out(a: Array, to: Transform3D, box_: AABB) -> void:
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+	var ts: PackedFloat32Array = a[Mesh.ARRAY_TANGENT] if a[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+	var cs: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
+	var there := to * vs
+	var back := to.affine_inverse()
+	var near := box_.grow(0.001)
+	var lo := near.position
+	var hi := near.end
+	var kept := PackedInt32Array()
+	for i in range(0, idx.size(), 3):
+		var p := there[idx[i]]
+		var q := there[idx[i + 1]]
+		var r := there[idx[i + 2]]
+		if p.x < lo.x and q.x < lo.x and r.x < lo.x or p.x > hi.x and q.x > hi.x and r.x > hi.x \
+				or p.y < lo.y and q.y < lo.y and r.y < lo.y or p.y > hi.y and q.y > hi.y and r.y > hi.y \
+				or p.z < lo.z and q.z < lo.z and r.z < lo.z or p.z > hi.z and q.z > hi.z and r.z > hi.z:
+			kept.append_array([idx[i], idx[i + 1], idx[i + 2]])
+			continue
+		var poly := []
+		for k in 3:
+			var v := idx[i + k]
+			poly.append([there[v], ns[v], uv[v] if v < uv.size() else Vector2.ZERO])
+		for part: Array in ShipDeck._outside(poly, box_):
+			var first := vs.size()
+			for c in part:
+				vs.append(back * (c[0] as Vector3))
+				ns.append((c[1] as Vector3).normalized())
+				if not uv.is_empty():
+					uv.append(c[2])
+				if not cs.is_empty():
+					cs.append(cs[idx[i]])
+				if not ts.is_empty():
+					ts.append_array(ts.slice(idx[i] * 4, idx[i] * 4 + 4))
+			for k in range(1, part.size() - 1):
+				kept.append_array([first, first + k, first + k + 1])
+	for k in a.size():
+		a[k] = null
+	a[Mesh.ARRAY_VERTEX] = vs
+	a[Mesh.ARRAY_NORMAL] = ns
+	if not uv.is_empty():
+		a[Mesh.ARRAY_TEX_UV] = uv
+	if not ts.is_empty():
+		a[Mesh.ARRAY_TANGENT] = ts
+	if not cs.is_empty():
+		a[Mesh.ARRAY_COLOR] = cs
+	a[Mesh.ARRAY_INDEX] = kept
+
+
+# ---------------------------------------------------------------- what they stand on
+
+## The kit's halls have gratings along both sides, a hand's breadth over the
+## deck, and no two pieces have them alike. How high the floor is, off the
+## pieces themselves (Casper, Dec 25: "Watch clipping of feet again in the
+## escape bit"). For a place's floor_at.
+func kit_floor(p: Vector2) -> float:
+	var y := 0.0
+	for e in _kit_lies:
+		if (e[0] as Rect2).has_point(p):
+			y = maxf(y, _kit_height(e[2], (e[1] as Transform3D) * Vector3(p.x, 0, p.y)) * float(e[3]))
+	return y
+
+
+const KIT_STEP := 0.11                 # how fine that is, in the kit's own units (about 7 cm)
+const KIT_WALL := 0.62                 # over this it isn't something to stand on
+var _kit_lies: Array = []               # [where it is, into its own space, which piece, how big]
+static var _kit_heights := {}          # piece -> [corner, how many each way, heights]
+
+static func _kit_height(called: String, at: Vector3) -> float:
+	if not _kit_heights.has(called):
+		var mesh: Mesh = ShipDeck._meshes[called]
+		var b := mesh.get_aabb()
+		var n := Vector2i(ceili(b.size.x / KIT_STEP) + 1, ceili(b.size.z / KIT_STEP) + 1)
+		var hs := PackedFloat32Array()
+		hs.resize(n.x * n.y)
+		var tris := mesh.generate_triangle_mesh()
+		for i in n.x:
+			for j in n.y:
+				var o := Vector3(b.position.x + i * KIT_STEP, KIT_WALL, b.position.z + j * KIT_STEP)
+				var hit := tris.intersect_segment(o, o + Vector3.DOWN * 1.2)
+				var h: float = (hit.position as Vector3).y if not hit.is_empty() else 0.0
+				hs[i * n.y + j] = h if h > 0.012 and h < KIT_WALL - 0.02 else 0.0
+		_kit_heights[called] = [b.position, n, hs]
+	var g: Array = _kit_heights[called]
+	var n: Vector2i = g[1]
+	var i := roundi((at.x - (g[0] as Vector3).x) / KIT_STEP)
+	var j := roundi((at.z - (g[0] as Vector3).z) / KIT_STEP)
+	return (g[2] as PackedFloat32Array)[i * n.y + j] if i >= 0 and j >= 0 and i < n.x and j < n.y else 0.0
 
 
 static func _kit_paint(m: BaseMaterial3D, tint: Color) -> ShaderMaterial:

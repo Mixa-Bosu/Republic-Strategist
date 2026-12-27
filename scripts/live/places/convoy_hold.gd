@@ -17,6 +17,7 @@ extends "res://scripts/live/places/stasis.gd"
 ## says when.
 
 const MY_POD := Vector3(0.55, 0, -4.6)
+const PANEL_A := deg_to_rad(44.0)  # the pod's own panel stands to its left, out of the pane's way
 const BLUE := Color("4aa8ff")
 const RED := Color("ff3a20")
 const HOT := Color("ffb067")
@@ -40,6 +41,9 @@ var _chains: Array = []
 var _open_t := -1.0
 var _wiping := -1.0
 var _sees := false                # he has seen you
+var _keys_t := -1.0               # Cider at the pod's panel
+var _panel: Node3D
+var _panel_m: ShaderMaterial
 
 
 func build(_args: Array) -> void:
@@ -63,6 +67,7 @@ func build(_args: Array) -> void:
 	_air = cold(mine.node, Vector3(0, 2.44, 0.42))
 	look_through(mine)
 	_solid_pod()
+	_panel = panel(MY_POD + Vector3(sin(PANEL_A) * 0.98, 0.03, cos(PANEL_A) * 0.98), rad_to_deg(PANEL_A))
 	mark("you", MY_POD, 0.0)
 	mark("eyes", MY_POD + Vector3(0, 1.97, -0.06), 0.0)
 	start = "you"
@@ -76,7 +81,7 @@ func build(_args: Array) -> void:
 	breath_every = 4.6
 	breath_deep = 0.6
 	# who's here from the start: two droids with their backs to you
-	_soldier("g1", "b1", Vector3(1.35, 0, -2.35), 4.0, "security")
+	_soldier("g1", "b1", Vector3(1.35, 0, -2.10), 4.0, "security")
 	_soldier("g2", "b1", Vector3(-0.75, 0, -2.0), -6.0, "")
 	_soldier("minks", "minks", Vector3(-0.5, 0, 7.4), 180.0)
 	_soldier("rook", "rook", Vector3(0.5, 0, 6.9), 180.0)
@@ -144,8 +149,8 @@ func _hold() -> void:
 func _cargo() -> void:
 	var tint := Color("b9ad96")
 	for e in [["crate", Vector3(2.55, 0, -0.55), 14.0, 1.2], ["crate", Vector3(3.85, 0, -0.35), -5.0, 1.2], ["crate", Vector3(3.3, 1.23, -0.5), 34.0, 0.95],
-			["crate", Vector3(-1.95, 0, -0.85), -12.0, 1.0], ["crate", Vector3(1.95, 0, 1.55), 4.0, 0.95], ["crate", Vector3(-1.75, 0, 1.75), -20.0, 1.05],
-			["case", Vector3(2.35, 0, -3.6), 62.0, 1.0], ["ammo", Vector3(-1.05, 0, -3.95), 25.0, 0.9],
+			["crate", Vector3(-2.10, 0, -0.80), -12.0, 1.0], ["crate", Vector3(2.12, 0, 1.42), 4.0, 0.95], ["crate", Vector3(-1.75, 0, 1.75), -20.0, 1.05],
+			["case", Vector3(2.75, 0, -3.75), 62.0, 1.0], ["ammo", Vector3(-1.05, 0, -3.95), 25.0, 0.9],
 			["crate", Vector3(-3.3, 0, -3.2), 10.0, 1.2], ["crate", Vector3(-3.45, 1.23, -3.3), -16.0, 1.0], ["crate", Vector3(-3.1, 0, 1.9), 7.0, 1.2]]:
 		var p := ShipKit.prop(self, e[0], {"crate": "Crate", "case": "Case", "ammo": "Ammo"}[e[0]], e[1], deg_to_rad(e[2]), tint if e[0] == "crate" else Color.WHITE, e[3])
 		if p != null:
@@ -339,6 +344,7 @@ class Soldier:
 			rig.position += dir * minf(speed * delta, left)
 		var see: Variant = at()
 		var look: Variant = face if face != null else see
+		rig.position.y = lerpf(rig.position.y, 0.03 if rig.position.z < 2.9 else 0.0, 1.0 - exp(-12.0 * delta))      # (the deck in here lies on the hall's floor)
 		var to := yaw
 		if look != null:
 			var d: Vector3 = (look as Vector3) - rig.position
@@ -540,12 +546,12 @@ func _breach() -> void:
 	# Rook first, then Minks, then Cider: out of the smoke and to the sides
 	later(0.75, func():
 		rook.aim = g1
-		rook.go([Vector3(0.45, 0, 2.6), Vector3(1.55, 0, 2.35)]))
+		rook.go([Vector3(0.34, 0, 2.6), Vector3(0.40, 0, 1.6), Vector3(1.05, 0, 0.85)]))
 	later(1.15, func():
 		minks.aim = g2
 		minks.go([Vector3(-0.35, 0, 2.7), Vector3(-1.0, 0, 1.0)]))
 	later(1.9, func():
-		cider.go([Vector3(0.1, 0, 2.8), Vector3(0.45, 0, 0.9)])
+		cider.go([Vector3(0.05, 0, 2.8), Vector3(0.12, 0, 0.55)])
 		cider.aim = all.g3)
 	later(1.35, _shoot.bind("rook", false, Vector3(0.25, 0.3, 0)))
 	later(1.62, _shoot.bind("rook", true))
@@ -562,7 +568,7 @@ func _breach() -> void:
 		noise("hull_hit", null, -3.0, 1.2))
 	# two more, from the sides
 	later(2.2, func():
-		_enter("g3", Vector3(4.2, 0, -1.4), -30.0).go([Vector3(2.7, 0, -1.55)])
+		_enter("g3", Vector3(4.15, 0, -1.75), -60.0).go([Vector3(2.7, 0, -1.95)])
 		all.g3.aim = rook)
 	later(2.9, _shoot.bind("g3", false, Vector3(0.5, 0.3, 0)))
 	later(3.3, _shoot.bind("g3", false, Vector3(-0.4, -0.2, 0)))
@@ -577,7 +583,7 @@ func _breach() -> void:
 	# and Minks is at the glass
 	later(4.2, func():
 		minks.aim = null
-		minks.go([Vector3(-0.55, 0, -2.0), MY_POD + Vector3(-0.05, 0, 1.02)]))
+		minks.go([Vector3(-0.55, 0, -2.0), MY_POD + Vector3(-0.10, 0, 1.08)]))
 	later(4.9, func():
 		rook.aim = null
 		cider.aim = null
@@ -641,7 +647,7 @@ func _wipes(delta: float) -> void:
 	# in, four strokes, off again
 	var hold := smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(over, over + 0.45, u))
 	var s := clampf((u - 0.25) / (over - 0.35), 0.0, 1.0)
-	var g := Vector2(0.23 * cos(s * TAU * 2.3) * (1.0 - 0.2 * s) + 0.02, 2.10 - 0.56 * s + 0.06 * sin(s * TAU * 2.3))
+	var g := Vector2(0.23 * cos(s * TAU * 2.3) * (1.0 - 0.2 * s) + 0.02, 2.02 - 0.52 * s + 0.06 * sin(s * TAU * 2.3))
 	var a := g.x / POD_R
 	var n: Node3D = mine.node
 	var out := n.global_basis * Vector3(sin(a), 0, cos(a))
@@ -653,6 +659,60 @@ func _wipes(delta: float) -> void:
 	r.body.hands = {} if hold <= 0.0 else {"l": [at + out * 0.035, hold, 0.0, {"fingers": Vector3(-0.25, 1.0, 0).normalized(), "palm": -out, "elbow": n.global_basis * Vector3(0.6, -0.8, 0.3), "grip": 0.05}]}
 	if _sees:
 		r.body.look_at = _pos
+
+
+## A small panel on a post: its keys, its light, its cable to the pod's foot.
+func panel(at: Vector3, yaw: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = at
+	n.rotation_degrees.y = yaw
+	add_child(n)
+	var steel := worn(Color("5d666e"), 1.2, 0.9, 0.5, 0.45, 0.25)
+	var dark := worn(Color("20252b"), 1.2, 0.8, 0.55, 0.3, 0.2)
+	lathe([[0.0, 0.0], [0.15, 0.0], [0.15, 0.025], [0.12, 0.05], [0.045, 0.07], [0.038, 0.10], [0.038, 0.84], [0.0, 0.84]], dark, Vector3.ZERO, 0, 360, 20, n)
+	lathe([[0.050, 0.50], [0.056, 0.52], [0.056, 0.60], [0.050, 0.62]], steel, Vector3.ZERO, 0, 360, 20, n)
+	var top := Node3D.new()
+	top.position = Vector3(0, 0.90, 0.01)
+	top.rotation_degrees.x = 38
+	n.add_child(top)
+	box(Vector3(0.36, 0.055, 0.27), Vector3.ZERO, dark, top)
+	box(Vector3(0.39, 0.03, 0.30), Vector3(0, -0.022, 0), steel, top)
+	var scr := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.30, 0.10)
+	scr.mesh = q
+	scr.material_override = CineKit.shader_mat(BODY, {"seed": 4.0})
+	scr.position = Vector3(0, 0.0295, -0.065)
+	scr.rotation_degrees.x = -90
+	top.add_child(_quiet(scr))
+	_panel_m = CineKit.shader_mat(PANE, {"glow": Vector3(0.55, 0.88, 1.0), "power": 0.75})
+	var warm := CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.62, 0.22), "power": 0.8})
+	for i in 10:
+		_quiet(box(Vector3(0.036, 0.012, 0.026), Vector3(-0.12 + 0.06 * (i % 5), 0.030, 0.022 + 0.045 * int(i / 5.0)), warm if i in [4, 5] else _panel_m, top))
+	cable([Vector3(0, 0.07, -0.05), Vector3(0.05, 0.05, -0.12), Vector3(0.0, 0.09, -0.24)], 0.022, dark, n)
+	return n
+
+
+## His left hand on its keys.
+func _types(delta: float) -> void:
+	if _keys_t < 0.0:
+		return
+	var was := _keys_t
+	_keys_t += delta
+	var top: Node3D = _panel.get_child(2)
+	var beat := 0.34
+	var i := int(_keys_t / beat)
+	var u := fposmod(_keys_t, beat) / beat
+	var spot := func(j: int) -> Vector3: return Vector3(-0.09 + 0.06 * ((j * 3 + j / 4) % 4), 0.0, 0.022 + 0.045 * ((j * 7 / 3) % 2))
+	var on: Vector3 = (spot.call(i) as Vector3).lerp(spot.call(i + 1), smoothstep(0.35, 0.95, u))
+	var up := 0.030 + 0.030 * sin(PI * smoothstep(0.2, 1.0, u))
+	var b := top.global_basis.orthonormalized()
+	var body: BodyLayer = (all.cider as Soldier).rig.body
+	# (the palm is what's placed: it's behind the fingertips)
+	body.hands = {"l": [top.global_position + b * (on + Vector3(-0.02, up + 0.020, 0.085)), smoothstep(0.0, 0.5, _keys_t), 0.0,
+			{"fingers": (b * Vector3(0.12, -0.42, -1.0)).normalized(), "palm": (b * Vector3(0, -1, 0.35)).normalized(), "elbow": b * Vector3(-0.7, -0.6, 0.6), "grip": 0.22}]}
+	if int(was / beat) != i and _keys_t > 0.5:
+		noise("switches", _panel.position + Vector3(0, 0.9, 0), -10.0, 1.1 + 0.08 * (i % 3))
 
 
 # ---------------------------------------------------------------- the pod opens
@@ -674,13 +734,12 @@ func _orders() -> void:
 		rook.aim = Vector3(0.0, 1.3, 5.0))
 	later(0.7, func():
 		cider.face = null
-		cider.go([Vector3(1.15, 0, -1.6), MY_POD + Vector3(0.62, 0, 1.12)])
+		cider.go([Vector3(0.95, 0, -1.6), MY_POD + Vector3(sin(PANEL_A) * 1.50 + 0.10, 0, cos(PANEL_A) * 1.50)])
 	)
 	later(2.4, func():
-		cider.face = MY_POD + Vector3(0, 0, 0.6)
+		cider.face = _panel.position + Vector3(-0.12, 0, 0)
 		cider.low = true
-		var at := MY_POD + Vector3(0.08, 0.42, 0.84)
-		cider.rig.body.hands = {"l": [at, 1.0, 0.25]})
+		_keys_t = 0.0)
 
 
 func _opens() -> void:
@@ -736,15 +795,15 @@ func _fight() -> void:
 	head_quick = 3.0
 	breath_every = 1.9
 	# they come down the corridor, two and two
-	_enter("a1", Vector3(0.35, 0, 5.2)).go([Vector3(0.3, 0, 3.0), Vector3(-0.6, 0, 0.55)])
+	_enter("a1", Vector3(0.35, 0, 5.2)).go([Vector3(0.2, 0, 3.0), Vector3(-0.45, 0, 0.75)])
 	a1.aim = minks
-	_enter("a2", Vector3(-0.35, 0, 6.7)).go([Vector3(-0.1, 0, 3.0), Vector3(0.85, 0, 0.35)])
+	_enter("a2", Vector3(-0.35, 0, 6.7)).go([Vector3(-0.1, 0, 3.0), Vector3(0.28, 0, 1.35)])
 	a2.aim = rook
 	later(0.25, _shoot.bind("a1", false, Vector3(0.6, 0.5, 0)))
 	later(0.4, func():
 		minks.face = null
 		minks.aim = a1
-		minks.go([Vector3(-1.55, 0, -2.0)]))
+		minks.go([Vector3(-1.26, 0, -2.0)]))
 	later(0.55, func(): rook.aim = a1)
 	later(0.8, _shoot.bind("rook", false, Vector3(-0.25, 0.2, 0)))
 	later(0.95, _shoot.bind("a1", false, Vector3(0.0, 1.55, 0)))      # (into the lid over your head)
@@ -757,6 +816,7 @@ func _fight() -> void:
 	later(1.75, _shoot.bind("a2", false, Vector3(-0.2, -0.5, 0)))
 	# Cider leaves your pod alone for a moment
 	later(1.5, func():
+		_keys_t = -1.0
 		cider.rig.body.hands = {}
 		cider.aim = a2)
 	later(2.05, _shoot.bind("cider"))
@@ -765,7 +825,7 @@ func _fight() -> void:
 	later(1.9, func():
 		_enter("a3", Vector3(-0.3, 0, 5.6)).go([Vector3(-0.15, 0, 3.0), Vector3(-0.35, 0, 1.25)])
 		a3.aim = rook
-		_enter("a4", Vector3(0.4, 0, 6.9)).go([Vector3(0.25, 0, 3.1), Vector3(0.9, 0, 2.5), Vector3(2.9, 0, 0.75)])
+		_enter("a4", Vector3(0.4, 0, 6.9)).go([Vector3(0.25, 0, 3.1), Vector3(0.40, 0, 1.95)])
 		a4.aim = rook)
 	later(2.7, func(): minks.aim = a3)
 	later(2.9, _shoot.bind("a3", false, Vector3(0.4, 0.2, 0)))
@@ -793,20 +853,20 @@ func _fight() -> void:
 		later(x[0], _shoot.bind("big", false, Vector3(x[1], -0.35, 0), 1.25))
 	later(5.75, func():
 		# (that crate won't stop another one)
-		_bits_off(Vector3(1.95, 0.9, 1.55), 8)
+		_bits_off(Vector3(2.12, 0.9, 1.42), 8)
 		rook.low = false
-		rook.go([Vector3(2.05, 0, -0.9), Vector3(1.75, 0, -2.1)]))
-	later(6.2, func(): big.aim = minks)
+		rook.go([Vector3(1.38, 0, -0.9), Vector3(1.72, 0, -2.35)]))
+	later(6.2, func():
+		big.aim = minks
+		minks.low = false)      # (it's close and tall by now: nobody shoots up at it from his knee)
 	later(6.5, _shoot.bind("big", false, Vector3(0.3, -0.3, 0), 1.25))
 	later(6.62, _shoot.bind("big", false, Vector3(-0.2, -0.5, 0), 1.25))
-	later(6.95, func(): rook.low = true)
 	# it has seen you
 	later(7.0, func():
 		big.aim = _pos + Vector3(0, -0.05, 0)
 		head_see = big.pos() + Vector3(0, 1.75, 0))
 	later(7.55, func():
-		minks.low = false
-		minks.go([Vector3(-1.45, 0, -2.35)], false))
+		minks.go([Vector3(-1.32, 0, -2.35)], false))
 	for x in [[7.5, "rook"], [7.72, "minks"], [7.9, "rook"], [8.05, "minks"], [8.16, "cider"]]:
 		later(x[0], _shoot.bind(x[1]))
 	later(8.22, _shoot.bind("minks"))
@@ -875,29 +935,32 @@ func _gathers() -> void:
 	minks.rig.body.look_at = _pos
 	rook.low = false
 	rook.aim = null
-	rook.go([Vector3(1.75, 0, -1.3)], false)
+	rook.go([Vector3(1.48, 0, -1.45)], false)
 	rook.face = Vector3(0, 1, 5)
 	cider.aim = null
 	cider.low = false
-	cider.go([MY_POD + Vector3(0.30, 0, 1.20)], false)
+	cider.go([Vector3(1.55, 0, -2.95), MY_POD + Vector3(0.40, 0, 1.44)], false)
 	cider.face = MY_POD + Vector3(0, 1, 0)
 	cider.rig.body.look_at = _pos
-	head_see = MY_POD + Vector3(0.30, 1.22, 1.2)
+	head_see = MY_POD + Vector3(0.40, 1.20, 1.40)
 	head_quick = 2.0
 	later(1.6, func(): goes("zoom", 0.84, 2.0))
 	later(0.8, func():
 		cider.clip = "idle_crouching"
 		cider.low = true)
 	later(1.5, func():
-		cider.rig.body.hands = {"l": [_pos + Vector3(0.14, -0.22, 0.2), 0.0, 0.1]}
-		create_tween().tween_method(func(k): cider.rig.body.hands = {"l": [_pos + Vector3(0.13, -0.20, 0.16), k, 0.08]}, 0.0, 1.0, 0.8))
+		# (a hand held out to you, no further than his arm goes)
+		var to := _pos - cider.pos()
+		var at := cider.pos() + Vector3(0, 0.80, 0) + Vector3(to.x, 0, to.z).normalized() * 0.52 + Vector3(-0.20, 0, 0)
+		var how := {"fingers": Vector3(to.x, 0.16, to.z).normalized(), "palm": Vector3(0.30, 0.95, 0).normalized(), "elbow": Vector3(-0.45, -0.85, 0.2), "grip": 0.12}
+		create_tween().tween_method(func(k): cider.rig.body.hands = {"l": [at + Vector3(0, -0.16 * (1.0 - k), 0), k, 0.0, how]}, 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT))
 	later(2.2, func():
 		rook.face = Vector3(0.3, 1.2, -4)
 		done.emit("gather"))
 	later(4.2, func():
 		rook.face = Vector3(0, 1, 5)
 		head_see = MY_POD + Vector3(-0.5, 1.6, 1.8))
-	later(6.2, func(): head_see = MY_POD + Vector3(0.28, 1.22, 1.2))
+	later(6.2, func(): head_see = MY_POD + Vector3(0.38, 1.20, 1.40))
 
 
 # ---------------------------------------------------------------- a frame
@@ -906,6 +969,7 @@ func _life(delta: float) -> void:
 	for s: Soldier in all.values():
 		s.tick(delta)
 	_wipes(delta)
+	_types(delta)
 	_step_open(delta)
 	_fly(delta)
 	_door_on = move_toward(_door_on, _door_want, delta * 1.6)

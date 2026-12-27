@@ -130,6 +130,8 @@ static func flare() -> Node3D:
 	return n
 
 
+const LOOP := 0.125               # from the middle of the parcel to where a hand has it by its string
+
 ## Something to eat, wrapped in paper and tied up.
 static func lunch() -> Node3D:
 	var n := Node3D.new()
@@ -142,6 +144,11 @@ static func lunch() -> Node3D:
 		VetKit.box(n, Vector3(0.05, 0.034, 0.02), Vector3(0.0, 0.0, s * 0.078), paper, Vector3(s * 14, 0, 0))
 	VetKit.box(n, Vector3(0.121, 0.074, 0.004), Vector3(0, 0.004, 0.012), string)
 	VetKit.box(n, Vector3(0.004, 0.074, 0.157), Vector3(0.008, 0.004, 0), string)
+	var loop := Node3D.new()          # (what he carries it by)
+	loop.name = "Loop"
+	loop.visible = false
+	n.add_child(loop)
+	VetKit.cable(loop, [Vector3(-0.030, 0.004, -0.078), Vector3(-0.026, 0.002, -0.106), Vector3(-0.012, 0.0, -LOOP), Vector3(0.012, 0.0, -LOOP), Vector3(0.026, 0.002, -0.106), Vector3(0.030, 0.004, -0.078)], 0.0022, string)
 	return n
 
 

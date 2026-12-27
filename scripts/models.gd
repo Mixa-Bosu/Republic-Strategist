@@ -7,7 +7,6 @@ const UNASSIGNED_MODELS := ["res://assets/models/clone_unassigned.glb", "res://a
 ## Casper's one-file trooper with every attachment as its own mesh: bodygroups
 ## are shown and hidden in code (see Bodygroups).
 const UNASSIGNED_ALL := ["res://assets/models/clone_unassigned_all.glb", "res://assets/models/clone_unassigned_all.fbx"]
-const SCIENTIST_MODELS := ["res://assets/models/scientist.glb"]   # the man we escort (honky / smartinius), on the clones' skeleton
 const TROOPER_TURN := 0.0     # degrees to spin your trooper model if it faces the wrong way
 
 
@@ -27,10 +26,10 @@ static func load_model(paths: Array) -> Node3D:
 
 ## Your trooper model scaled to a height, feet on y = 0, facing +Z.
 ## Returns null when there's no model file.
-## variant: "" = a plain trooper, "scientist", "unassigned:" and a look
+## variant: "" = a plain trooper, "unassigned:" and a look
 ## (Bodygroups.encode), or "general:" and one of yours (LiveLooks).
 static func make_trooper(height: float, variant := "") -> Node3D:
-	var scene := find_scene(SCIENTIST_MODELS if variant == "scientist" else UNASSIGNED_MODELS)
+	var scene := find_scene(UNASSIGNED_MODELS)
 	if variant.begins_with("unassigned:"):
 		# The unassigned regiment (Casper, Dec 18): one file per kit.
 		var kit := String(Bodygroups.decode(variant.get_slice(":", 1)).armour)
@@ -58,7 +57,7 @@ static func make_trooper(height: float, variant := "") -> Node3D:
 	elif LiveLooks.is_general(variant):
 		LiveLooks.dress(model, variant)
 	else:
-		fix_materials(model, "" if variant == "scientist" else "unassigned_")
+		fix_materials(model, "unassigned_")
 	# Bone poses only stick once the skeleton is in the scene.
 	model.ready.connect(relax_arms.bind(model), CONNECT_ONE_SHOT)
 	return holder

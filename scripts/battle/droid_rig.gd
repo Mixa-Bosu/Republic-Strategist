@@ -295,6 +295,26 @@ func drive(clip: String, speed := 1.0, blend := 0.2) -> void:
 	_drive_blend = blend
 
 
+## No blaster: he stands and walks with his hands folded (the clones' clips,
+## baked onto him: tools/bake_anims.gd "officer"). Only the tactical droid.
+const OFFICER := "res://assets/anims/droid_officer.res"
+var unarmed := false
+
+func lays_down_arms() -> void:
+	var lib := _lib(OFFICER)
+	if _player == null or lib == null:
+		return
+	unarmed = true
+	if _gun != null:
+		_gun.visible = false
+	if body != null:
+		body.active = false
+	if not _player.has_animation_library("officer"):
+		_player.add_animation_library("officer", lib)
+	drive("officer/stand")
+	_player.play("officer/stand")
+
+
 func has_clip(clip: String) -> bool:
 	return _player != null and _player.has_animation(clip)
 

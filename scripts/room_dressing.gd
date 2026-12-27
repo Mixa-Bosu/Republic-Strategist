@@ -1200,7 +1200,7 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	# A bench at the far end, a box of kit by the door.
 	var bench := Vector3(-5.35, 0, 12.75)
 	ShipKit.prop(root, "mess_table", "Bench", bench, PI / 2.0, Color(1.6, 1.6, 1.6)).scale *= Vector3(0.7, 1, 1.25)
-	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, bench)), Vector3(2.0, 0, 0.6))
+	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, bench)), Vector3(0.62, 0, 1.75))
 	ShipKit.prop(root, "ammo", "Ammo", Vector3(0.18, 0, 10.45), 0.05, Color.WHITE, 0.8)
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(0.18, 0, 10.42))), Vector3(0.9, 0, 0.5))
 	# The rota by the door: there are never enough beds for everybody.
@@ -1316,7 +1316,8 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	var rig := EnvProps.scene_part("props/ship/surgery.glb", "Rig")
 	if rig:
 		root.add_child(rig)
-		rig.transform = Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis.from_scale(Vector3(0.86, 0.86, 0.86)), beds[1] + Vector3(0, ANNEX_H - 0.12 - 2.706 * 0.86, 0))
+		# (its arms folded up: whoever works at the table walks under them. Casper: "Cider clips through the medical thing hanging from the ceiling")
+		rig.transform = Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis.from_scale(Vector3(0.86, 0.58, 0.86)), beds[1] + Vector3(0, ANNEX_H - 0.12 - 2.706 * 0.58, 0))
 	var over := ShipKit.spot(root, beds[1] + Vector3(0, ANNEX_H - 0.2, 0), beds[1], Color("dff4ff"), 3.0, 34.0, 3.6)
 	over.light_specular = 0.6
 	# (v0.81: by the cabinets, clear of the desk it used to stand in)

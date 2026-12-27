@@ -30,6 +30,9 @@ const UNDER := 2.15                        # how far her belly is off the ground
 const OVER := Vector3(-66.0, 94.0, 48.0)   # where she comes over the ridge, from BOAT
 const GANG_AT := 3.4                       # her ramp: from here on out from her middle,
 const GANG := 4.6                          # and this far
+const HOLD := 5.6                          # how far in behind it her hold goes
+const SILL := 0.055                        # her deck in there is that much over the top of the ramp
+const LIFTS := 2.1                         # seconds from [do shuttle out] till she's off the ground: her ramp comes up first
 const PILE := Vector2(-9.7, 3.3)           # where they put what she brought
 
 var _cn := FastNoiseLite.new()
@@ -48,7 +51,8 @@ var _boat_does := ""                       # "in", "out", "down" or ""
 var _boat_was := Vector3.ZERO
 var _wings: Array = []
 var _legs: Node3D
-var _well: Node3D                          # the way into her
+var _well: Node3D                          # the way into her, and her hold
+var _hull: Array = []                      # [a piece of her hull, it whole, it with a way in]
 var _gang: Node3D                          # her ramp
 var _gang_k := 0.0
 var _gang_to := 0.0
@@ -56,7 +60,7 @@ var _burn: Array = []                      # her engines
 var _wash: Array = []                      # the dust she throws up
 var _hold_light: OmniLight3D
 var _tins: Node3D
-var _piled := 0
+var acts := ShipActs.new(self)             # what people do with their hands
 
 
 ## The canyon runs on past her both ways, and bends: a wall 64 metres off
@@ -82,11 +86,11 @@ func lie(x: float, z: float) -> float:
 	if s > -0.05 and s < RAMP + 0.6 and absf((Vector2(x, z) - FOOT).dot(BOW)) < WIDE * 0.5:
 		h = maxf(h, _foot_y + RISE * minf(s / RAMP, 1.0))
 	# (and the shuttle's, while it's down)
-	if _boat_does == "down":
+	if _boat_does == "down" or _boat_does == "out" and _boat_t < LIFTS:
 		var q := Vector2(x, z) - BOAT
 		var a := q.dot(BOAT_WAY)
-		if absf(q.dot(BOAT_WAY.orthogonal())) < 1.3 and a > 1.0 and a < GANG_AT + GANG:
-			h = maxf(h, _boat_y - 0.45 * BOAT_K - (UNDER + 0.05) * clampf((a - GANG_AT) / GANG, 0.0, 1.0))
+		if absf(q.dot(BOAT_WAY.orthogonal())) < 1.3 and a > GANG_AT - HOLD and a < GANG_AT + GANG:
+			h = maxf(h, _boat_y - 0.45 * BOAT_K - (UNDER + 0.05) * clampf((a - GANG_AT) / GANG, 0.0, 1.0) + SILL * smoothstep(GANG_AT + 0.25, GANG_AT, a))
 	return h
 
 var _foot_y := 0.0
@@ -139,6 +143,16 @@ func _runner() -> void:
 	var steel := worn(Color("8d9296"), 1.4, 0.8, 0.5, 0.4, 0.0)
 	var dark := worn(Color("34383c"), 1.4, 0.8, 0.55, 0.35, 0.0)
 	var belly := -0.45 * BOAT_K
+	# The way into her. Her hull has none, so there's one with and one without,
+	# and she wears the whole one in the air. (Casper, Dec 25: "the troopers
+	# grabbing stuff from it clip inside the shuttle".)
+	for m: MeshInstance3D in _boat.find_children("*", "MeshInstance3D", true, false):
+		_hull.append([m, m.mesh])
+	cut(_boat, _boat.transform * Transform3D(Basis.IDENTITY, Vector3(0, belly + 0.98, -GANG_AT - GANG * 0.5 + 0.75)), Vector3(2.7, 2.6, GANG + 1.5))
+	_hull = _hull.filter(func(e: Array) -> bool: return (e[0] as MeshInstance3D).mesh != e[1])
+	for e in _hull:
+		e.append((e[0] as MeshInstance3D).mesh)
+		(e[0] as MeshInstance3D).mesh = e[1]
 	_legs = Node3D.new()
 	_legs.position.y = belly + 0.1
 	_boat.add_child(_legs)
@@ -149,23 +163,34 @@ func _runner() -> void:
 		rod(foot + Vector3(0, 0.9, 0), top, 0.2, dark, _legs)
 		rod(foot + Vector3(0, 0.3, 0.05), top + Vector3(0, 0, 0.95), 0.07, dark, _legs)
 		lathe([[0.0, 0.2], [0.2, 0.2], [0.5, 0.08], [0.52, 0.0]], dark, foot, 0, 360, 14, _legs)
-	# The way into her: a dark well with a lit rim, and the ramp out of it.
+	# Over the ramp a way up between two walls, and behind it her hold.
 	var glow := RoomDressing._emit(Color("ffe0b4"), 1.7)
-	var well := Models.mat(Color("0c0d0f"), 0.0, 1.0)
 	_well = Node3D.new()
 	_well.position = Vector3(0, belly, -GANG_AT)
 	_boat.add_child(_well)
-	box(Vector3(2.7, 0.05, 3.6), Vector3(0, -0.02, 1.6), well, _well)
+	var gate := Node3D.new()
+	gate.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5) * Basis.from_scale(Vector3(0.86, 0.9, 0.82)), Vector3(0, SILL, 0.5))
+	_well.add_child(gate)
+	hatch_room(gate)
+	var up := GANG + 0.35
+	lump([[Vector3(2.8, 0.14, 1.65), Vector3(0, SILL - 0.078, 0.8)]], steel, _well)
+	for e in [["rations", 1.02, 2.4, 0.0], ["cells", 1.02, 2.95, 0.0], ["med", 1.02, 2.65, 0.27], ["cells", -1.02, 3.4, 0.0], ["cells", -1.02, 3.92, 0.0], ["rations", -1.02, 3.6, 0.27]]:
+		var tin := _tin(e[0])
+		_well.add_child(tin)
+		tin.transform = Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.1 * sin(float(e[2]) * 9.0)), Vector3(e[1], SILL + float(e[3]), e[2]))
+	for s in [-1.0, 1.0]:              # (her belly is half a metre higher out there)
+		lump([[Vector3(0.14, 2.5, 1.2), Vector3(s * 1.42, 1.08, -0.25)], [Vector3(0.14, 1.82, up - 1.2), Vector3(s * 1.42, 1.43, -0.85 - (up - 1.2) * 0.5)]], dark, _well)
+	lump([[Vector3(3.0, 0.14, up + 0.5), Vector3(0, 2.34, -up * 0.5 + 0.5)], [Vector3(2.7, 1.75, 0.12), Vector3(0, 1.55, -GANG - 0.02)]], dark, _well)
 	for s in [-1.0, 1.0]:
-		box(Vector3(0.12, 0.14, 3.7), Vector3(s * 1.4, -0.04, 1.6), steel, _well)
-		box(Vector3(0.05, 0.03, 3.2), Vector3(s * 1.27, -0.06, 1.6), glow, _well)
+		lump([[Vector3(0.10, 0.12, up - 0.3), Vector3(s * 1.33, 1.05, -up * 0.5 + 0.2)], [Vector3(0.22, 2.4, 0.22), Vector3(s * 1.30, 1.1, 0.42)]], steel, _well)
+		shiny(Vector3(0.03, 0.05, up - 0.9), Vector3(s * 1.34, 2.1, -up * 0.5 + 0.2), Color("ffe0b4"), 1.7, _well)
 	_gang = Node3D.new()
 	_gang.position = Vector3(0, belly, -GANG_AT)
 	_boat.add_child(_gang)
 	var long := Vector2(GANG, UNDER + 0.05).length()
 	box(Vector3(2.6, 0.14, long), Vector3(0, -0.07, -long * 0.5), steel, _gang)
 	for i in 8:
-		box(Vector3(2.2, 0.035, 0.08), Vector3(0, 0.015, -long * (i + 0.6) / 8.4), dark, _gang)
+		box(Vector3(2.2, 0.03, 0.08), Vector3(0, -0.004, -long * (i + 0.6) / 8.4), dark, _gang)
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.1, 0.2, long), Vector3(s * 1.27, 0.0, -long * 0.5), dark, _gang)
 		for i in 4:
@@ -190,8 +215,8 @@ func _runner() -> void:
 	# (she's in the way of whoever walks there, down or not)
 	var way := func(a: float, b: float) -> Vector2: return BOAT + BOAT_WAY * a + BOAT_WAY.orthogonal() * b
 	for s in [-1.0, 1.0]:
-		wall_between(way.call(GANG_AT - 2.6, s * 1.45), way.call(GANG_AT + GANG, s * 1.45), 0.2)
-	wall_between(way.call(GANG_AT - 2.6, -1.5), way.call(GANG_AT - 2.6, 1.5), 0.2)
+		wall_between(way.call(GANG_AT - HOLD, s * 1.45), way.call(GANG_AT + GANG, s * 1.45), 0.2)
+	wall_between(way.call(GANG_AT - HOLD, -1.5), way.call(GANG_AT - HOLD, 1.5), 0.2)
 	for e in [[7.4, 1.95], [7.4, -1.95], [-4.4, 3.4], [-4.4, -3.4]]:
 		var p: Vector2 = way.call(e[0], e[1])
 		post(Vector3(p.x, 0, p.y), 0.55)
@@ -237,7 +262,7 @@ func _boat_frame(delta: float) -> void:
 				Sfx.play_at("ramp_move", _gang, -6.0)
 				done.emit("shuttle")
 		"out":
-			var u := clampf((_boat_t - 0.9) / AWAY, 0.0, 1.0)
+			var u := clampf((_boat_t - LIFTS) / AWAY, 0.0, 1.0)
 			k = 1.0 - pow(u, 1.9)
 			if u >= 1.0:
 				_boat_does = ""
@@ -258,10 +283,13 @@ func _boat_frame(delta: float) -> void:
 	for w: CPUParticles3D in _wash:
 		w.emitting = _boat_does != "down" and high < 8.5
 	_gang_k = move_toward(_gang_k, _gang_to, delta / 1.5)
-	_gang.rotation.x = -atan2(UNDER + 0.05, GANG) * smoothstep(0.0, 1.0, _gang_k)
-	_well.visible = _gang_k > 0.02
-	_well.scale.z = maxf(smoothstep(0.0, 0.35, _gang_k), 0.02)
-	_gang.visible = _well.visible
+	# (shut it lies along her belly, which rises towards her nose)
+	_gang.rotation.x = lerpf(0.15, -atan2(UNDER + 0.05, GANG), smoothstep(0.0, 1.0, _gang_k))
+	if _well.visible != (_gang_k > 0.005):
+		_well.visible = not _well.visible
+		_gang.visible = _well.visible
+		for e in _hull:
+			(e[0] as MeshInstance3D).mesh = e[2 if _well.visible else 1]
 	_hold_light.light_energy = 2.2 * _gang_k
 
 
@@ -339,19 +367,19 @@ func _load(who: String, kind: String) -> void:
 			LiveStage.show_up(th)
 
 
-## He puts it with the rest.
+## He puts it down with the rest, right before him.
 func _drop(who: String) -> void:
-	var man := figure(who)
-	var th := man.find_child("Tin", true, false) if man != null else null
+	var m := acts.man(who)
+	var th := m.rig.find_child("Tin", true, false) if m != null and m.thing != null else null
 	if th == null:
 		return
 	var n := _tin(String(th.get_meta("kind")))
-	var p := Vector2(PILE.x + 0.35 + (_piled % 3) * 0.5, PILE.y + 0.35 + (_piled % 2) * 0.12)
-	n.position = on(p.x, p.y, 0.27 * int(_piled / 3.0) - 0.01)
-	n.rotation.y = 0.2 + sin(_piled * 2.3) * 0.16
-	add_child(n)
-	_piled += 1
-	Sfx.play_at("crate_land", n, -10.0)
+	var way := Vector2(sin(m.rig.rotation.y), cos(m.rig.rotation.y))
+	var p := m.pos() + way * 0.56
+	var yaw := m.rig.rotation.y + 0.12
+	solid(on(p.x, p.y), Vector3(0.42, 1.0, 0.32), rad_to_deg(yaw))
+	await acts.set_down(m, n, global_transform * Transform3D(Basis(Vector3.UP, yaw), on(p.x, p.y, -0.01)))
+	done.emit("drop")
 
 
 # ---------------------------------------------------------------- the land
@@ -441,26 +469,28 @@ func _ramp(steel: Material, dark: Material) -> void:
 		for i in 6:
 			var k := (i + 0.6) / 6.6
 			box(Vector3(0.03, 0.05, 0.5), Vector3(s * (WIDE * 0.5 - 0.075), RISE * k + 0.12, -RAMP * k), glow, n, Vector3(tilt, 0, 0))
-		rod(Vector3(s * (WIDE * 0.5 + 0.35), RISE * 0.42, -RAMP * 0.44), Vector3(s * (WIDE * 0.5 + 0.35), RISE + 1.0, -RAMP * 0.72), 0.09, steel, n)
-		rod(Vector3(s * (WIDE * 0.5 + 0.35), RISE * 0.42, -RAMP * 0.44), Vector3(s * (WIDE * 0.5 + 0.35), RISE * 0.42 + 1.6, -RAMP * 0.53), 0.14, dark, n)
+		rod(Vector3(s * (WIDE * 0.5 + 0.35), RISE * 0.42, -RAMP * 0.44), Vector3(s * (WIDE * 0.5 + 0.35), RISE + 2.6, -RAMP + 0.85), 0.09, steel, n)
+		rod(Vector3(s * (WIDE * 0.5 + 0.35), RISE * 0.42, -RAMP * 0.44), Vector3(s * (WIDE * 0.5 + 0.35), RISE * 0.42, -RAMP * 0.44).lerp(Vector3(s * (WIDE * 0.5 + 0.35), RISE + 2.6, -RAMP + 0.85), 0.45), 0.14, dark, n)
 	for i in 17:
 		var k := (i + 0.7) / 17.4
 		box(Vector3(WIDE - 0.4, 0.05, 0.1), Vector3(0, RISE * k + 0.02, -RAMP * k), dark, n, Vector3(tilt, 0, 0))
-	# The hold behind it.
-	var y := RISE
-	box(Vector3(WIDE + 1.0, 0.3, 7.0), Vector3(0, y - 0.15, -RAMP - 3.4), plate, n)
-	box(Vector3(WIDE + 1.4, 0.4, 7.4), Vector3(0, y + 3.1, -RAMP - 2.6), dark, n)
+	# Her hull has no way in there, so one is cut (Casper, Dec 25: "the ramp
+	# leads to nothing"), and behind it is the room behind her hatch.
+	cut(_ship, n.transform * Transform3D(Basis.IDENTITY, Vector3(0, RISE + 1.42, -RAMP - 3.0)), Vector3(4.2, 3.2, 12.4))
+	var gate := Node3D.new()
+	n.add_child(gate)
+	gate.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(1.0, 1.1, 1.18)), Vector3(0, RISE, -RAMP + 0.12))
+	hatch_room(gate)
+	lump([[Vector3(0.36, 3.5, 9.4), Vector3(2.22, RISE + 1.4, -RAMP - 3.7)], [Vector3(0.36, 3.5, 9.4), Vector3(-2.22, RISE + 1.4, -RAMP - 3.7)],
+			[Vector3(4.8, 0.36, 9.4), Vector3(0, RISE + 3.04, -RAMP - 3.7)], [Vector3(4.8, 0.3, 9.0), Vector3(0, RISE - 0.38, -RAMP - 4.1)]], dark, n)
 	for s in [-1.0, 1.0]:
-		box(Vector3(0.4, 3.4, 7.4), Vector3(s * (WIDE * 0.5 + 0.5), y + 1.4, -RAMP - 2.6), dark, n)
-		box(Vector3(0.06, 2.3, 0.12), Vector3(s * (WIDE * 0.5 + 0.28), y + 1.4, -RAMP + 0.6), glow, n)
-	box(Vector3(WIDE + 1.0, 3.2, 0.3), Vector3(0, y + 1.5, -RAMP - 6.2), worn(Color("6a5c50"), 2.0, 0.8, 0.6, 0.2, 0.2), n)
-	box(Vector3(1.6, 0.1, 0.4), Vector3(0, y + 2.86, -RAMP - 2.4), RoomDressing._emit(Color("ffe2b8"), 2.6), n)
-	var l := ShipKit.lamp(n, Vector3(0, y + 2.3, -RAMP - 1.6), Color("ffd2a0"), 5.0, 9.0, false)
+		shiny(Vector3(0.05, 2.3, 0.12), Vector3(s * 2.02, RISE + 1.4, -RAMP + 0.75), Color("ffd9a8"), 1.5, n)
+	var l := ShipKit.lamp(n, Vector3(0, RISE + 2.3, -RAMP + 0.4), Color("ffd2a0"), 3.0, 7.0, false)
 	l.distance_fade_enabled = false
 	# (nobody walks off the side of it)
 	for s in [-1.0, 1.0]:
-		var a: Vector2 = FOOT - OUT * 1.6 + BOW * float(s) * (WIDE * 0.5 + 0.15)
-		wall_between(a, a - OUT * (RAMP + 1.0), 0.2)
+		var a: Vector2 = FOOT - OUT * 0.3 + BOW * float(s) * (WIDE * 0.5 + 0.15)
+		wall_between(a, a - OUT * (RAMP + 2.3), 0.2)
 	var e := FOOT - OUT * (RAMP + 0.5)
 	wall_between(e - BOW * 2.2, e + BOW * 2.2, 0.3)
 
@@ -473,7 +503,7 @@ func _camp() -> void:
 	thing("full_crate_stack", -10.6, -5.8, 20.0, 0.95, 1.0, d)
 	thing("half_cargo_crate", -7.6, -5.9, 30.0, 0.95, 1.0, d)
 	thing("camp/MapDesk", -8.4, -3.4, 200.0, 1.0, 1.0, d)
-	thing("camp/Stool", -7.7, -2.5, 30.0, 1.0, 0.0, d)
+	thing("camp/Stool", -9.8, -2.5, 30.0, 1.0, 1.0, d)
 	thing("camo_net/NetSand", 9.0, 1.6, -58.0, 1.1, 0.0, Color("ead0b0"))
 	thing("workshop/Generator", 9.8, 2.6, 30.0, 1.2, 1.0, d)
 	thing("half_drums", 8.0, 0.4, -60.0, 0.95, 1.0, d)
@@ -544,12 +574,12 @@ func _holo(col: Color, power: float) -> ShaderMaterial:
 
 func _marks() -> void:
 	start = "you"
-	for e in [["you", -1.3, 1.5, 225.0], ["ring1", -4.2, 0.6, 105.0], ["ring2", -3.3, -1.2, 25.0], ["ring3", -1.4, -1.0, 315.0], ["ring4", -2.9, 1.8, 170.0], ["ring5", -0.9, 0.3, 270.0],
-			["foot", 0.6, -3.6, 330.0], ["foot2", 2.6, -3.4, 340.0], ["cart", 4.7, 1.3, 110.0], ["desk", -7.7, -2.7, 200.0], ["stack", -7.4, -5.0, 210.0], ["gen", 9.0, 3.2, 40.0],
+	for e in [["you", -1.1, 1.72, 225.0], ["ring1", -4.2, 0.6, 105.0], ["ring2", -3.3, -1.2, 25.0], ["ring3", -1.4, -1.0, 315.0], ["ring4", -2.9, 1.8, 170.0], ["ring5", -0.9, 0.3, 270.0],
+			["foot", 0.6, -3.6, 330.0], ["foot2", 2.82, -3.0, 340.0], ["cart", 4.5, 1.39, 110.0], ["desk", -7.7, -2.7, 200.0], ["stack", -7.4, -5.0, 210.0], ["gen", 9.0, 3.2, 40.0],
 			["off", -14.0, 8.0, 300.0], ["off2", -15.2, 7.2, 300.0], ["off3", -13.2, 9.2, 300.0], ["off4", -14.4, 8.9, 300.0], ["out", -20.0, 11.0, 300.0],
-			["projector", TABLE.x, TABLE.y, 0.0], ["beside", 0.6, 0.9, 262.0], ["guard", 3.6, -2.6, 330.0],
+			["projector", TABLE.x, TABLE.y, 0.0], ["beside", 0.6, 0.9, 262.0], ["guard", 3.6, -2.6, 330.0], ["guard2", -1.5, -5.3, 330.0],
 			["watch1", -6.6, 3.4, 300.0], ["watch2", -5.6, 4.7, 300.0], ["watch3", -7.6, 1.7, 300.0], ["watch4", -4.4, 3.4, 300.0], ["watch5", -7.9, 5.2, 300.0], ["watch6", -6.6, 6.2, 300.0],
-			["pile1", -8.6, 4.6, 215.0], ["pile2", -9.6, 4.8, 180.0], ["pile3", -8.1, 3.4, 270.0], ["pile4", -12.2, 4.9, 120.0], ["pile5", -7.5, 4.3, 270.0],
+			["pile1", -8.6, 4.6, 215.0], ["pile2", -9.6, 4.8, 180.0], ["pile3", -7.9, 3.3, 280.0], ["pile4", -12.2, 4.9, 120.0], ["pile5", -7.5, 4.3, 270.0],
 			["tins", -8.7, 1.2, 332.0], ["tins2", -10.3, 1.0, 44.0], ["tins_at", -9.2, 2.15, 0.0], ["meet1", -12.0, 2.3, 122.0], ["meet2", -13.2, 2.0, 105.0], ["meet3", 0.2, -0.6, 325.0]]:
 		mark(e[0], on(e[1], e[2]), e[3])
 	var yaw := rad_to_deg(atan2(OUT.x, OUT.y))
@@ -564,7 +594,7 @@ func _marks() -> void:
 ## Her ramp: up in her, half way, at its foot, and beside that. As high as it is
 ## when it's down (nobody stands on the sand under it).
 func _ramp_marks() -> void:
-	for e in [["hold", 3.6, 0.0], ["hold2", 2.5, 0.35], ["gang", 6.0, 0.0], ["gang_foot", GANG_AT + GANG + 1.0, 0.0], ["gang_foot2", GANG_AT + GANG + 1.7, 1.1], ["gang_foot3", GANG_AT + GANG + 1.4, -1.2]]:
+	for e in [["hold", 0.2, -0.35], ["hold2", 1.2, 0.40], ["hold3", -0.9, 0.3], ["gang", 6.0, 0.0], ["gang_foot", GANG_AT + GANG + 1.0, 0.0], ["gang_foot2", GANG_AT + GANG + 1.7, 1.1], ["gang_foot3", GANG_AT + GANG + 1.4, -1.2]]:
 		var p: Vector2 = BOAT + BOAT_WAY * float(e[1]) + BOAT_WAY.orthogonal() * float(e[2])
 		mark(e[0], on(p.x, p.y), rad_to_deg(atan2(BOAT_WAY.x, BOAT_WAY.y)))
 
@@ -619,8 +649,13 @@ func cue(what: String, args := []) -> bool:
 	return false
 
 
+func _enter_tree() -> void:
+	acts.stage = get_parent().get_parent() as LiveStage if get_parent() != null else null
+
+
 func tick(delta: float) -> void:
 	super(delta)
+	acts.tick(delta)
 	for l in _lamps:
 		l.frame(t)
 	_boat_frame(delta)

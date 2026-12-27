@@ -3,6 +3,50 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.186 (Dec 28): The story scenes, put right after your playthrough
+Casper's list of Dec 25, for the scenes of the story in real time. What he said is in quotes.
+
+**The start: High Command and the lab**
+- "there are clones whos feet are clipping through the floor", "Watch it everywhere": boots stand on what's really there, gratings, sills and ledges too, in the command hall, the lab, the rescue, deck nine and the outpost.
+- "Need a new scientist model": a new man, in a coat, for the lab and for the one you bring home from an escort mission. The old model is gone from the game.
+- "tactical droid has a gun in the interrogation scene": he hasn't, he folds his hands. The B1s with him are the red security droids.
+- The rescue: the ARC doesn't go through the wall or the box, and doesn't lean back so far when he fires. Cider types on a panel of its own, and his arm reaches out to you like an arm.
+- The Mixoo-1's name is painted on her hull, not floating before it. The yellow rail that ran straight across her ramp has its gap where the ramp is, and behind her hatch there's a room.
+- The call from Coruscant: Minks walks to the table, he doesn't jump there, and there's no hitch when the hologram comes up (it is made while the picture is still black). Chime's hands work the table's keys. Nobody stands in anybody.
+- "Needs a bit more shake when Minks does the shake animation": he shakes his head so that you can see it from across the room.
+
+**"When i press V i want to still be able to move"**
+- With the camera in the corner you walk with WASD as well: ahead is into the picture, Shift runs. Let go and the scene takes you on to where it wants you.
+
+**The run to the pods**
+- "The way the admiral is, its a dead end", "Admiral and his clones flat out magically disappear": he stands on deck nine now, a place of its own with the lift behind him and a corridor that goes round a corner to the reactor. That's where he and his men run off to.
+- "when the door shuts a trooper clips through": the door waits until nobody is under it.
+- "the running looks goofy on everyone": everybody runs upright and naturally. What's each man's own is small.
+- Soi has his rifle when he waves you aboard, and nobody sinks into the deck when the ship takes off.
+
+**Aboard**
+- Cider goes round the arm that hangs from the medbay's ceiling. Nobody stands on air behind Minks and Vale.
+- Whoever works close up at the holotable steps back from it when he turns round to you.
+- "When Minks is writing in his book, his book is floating": it lies on his knee, the pen is in his fingers, and the names appear as he writes them and go as he rubs them out.
+- Vale puts the box down on the table, not over it. Hunker takes his handbook back from the pilot without it going through him.
+- Looker has his shot at his own mirror. In the bunk room nobody stands in the bench or in a bed.
+
+**Anaxes**
+- "can we make it so that the LAAT is on the ground and we just load up": she's parked at the camp from the start, and you walk to her. Everybody at the camp has real work: Bell carries power cells to her, Chime kneels at the generator, Halves and Cider at their own.
+- A gunship that stands on the ground has skids under her now.
+- The ramp leads into the ship. Hunker stands clear of the barricades.
+- After the battle: the man at the wall kneels before it, not in it. The crate is pushed with both hands at the pace of his boots, and he lets go when it stands.
+- The resupply shuttle has a hold: they walk in, come out with a crate and put it down. Hunker comes down the ramp when there's room on it.
+- In the call from the outpost you stand on the projector, and nobody walks through the broken droid.
+
+**The new clones**
+- "make them salute a private walking by or something, and then they explain how theyve never seen our regiment": they walk past you and salute Dumpling with his two bowls. Hunker puts them right, they explain, and Minks tells them about the 77th.
+- "that rule of them being Trooper until theyre introduced": it holds for them too.
+
+**Checked:** all 58 scenes were played and measured for boots in the floor, limbs in walls and people in each other.
+
+For other code: `LivePlace.level`, `kit_floor`, `get_ready` and `warm`, `LiveMan.carried`, `PenHand` and `HoldHand` (a pen or a book in a hand), `NamesBook`, `LaatSkids.put(ship)`, the place `camp`.
+
 ## v0.185 (Dec 28): Corporal Soi's story, Casper's own
 Casper wrote Soi's whole story (Dec 26) and this is it, in place of the short one from v0.52. What he said is in quotes.
 

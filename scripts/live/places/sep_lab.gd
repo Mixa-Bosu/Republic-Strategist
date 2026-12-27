@@ -23,6 +23,7 @@ extends "res://scripts/live/places/stasis.gd"
 ##                             you're lying in it, and the droid finds you
 ##                             ([do taken], [wait_cue taken])
 
+const WET_Y := 0.045                      # the wet floor
 const EYE := Vector3(0, 0.80, 0.20)      # where your eyes are on the table
 const TABLE := Vector3(X, 0.85, -0.2)
 const ZF := -5.7                          # the cells' front
@@ -89,6 +90,7 @@ func build(args: Array) -> void:
 	env.fog_density = 0.022
 	rim = 0.42
 	rim_col = Color("b6ffd6")
+	level(Vector2(-2.5, -7.4), Vector2(7.6, 2.4), WET_Y)
 	_lab()
 	_cells()
 	_tanks()
@@ -100,17 +102,19 @@ func build(args: Array) -> void:
 	start = "you"
 	mark("ask", Vector3(X - 0.32, 0, -1.72), 10.0)
 	mark("ask2", Vector3(X + 0.95, 0, -1.55), -32.0)
-	mark("ask3", Vector3(X - 0.10, 0, -1.06), 5.0)
+	mark("ask3", Vector3(X - 0.08, 0, -1.42), 4.0)
 	mark("aside", Vector3(X - 1.35, 0, -2.5), 30.0)
 	mark("console", Vector3(X + 1.42, 0, -1.92), 140.0)
-	mark("lean", Vector3(X + 0.70, 0, -0.42), -42.0)
-	mark("watch", Vector3(X - 0.85, 0, -1.35), 28.0)
+	mark("lean", Vector3(X + 0.90, 0, -0.38), -62.0)
+	mark("round_foot", Vector3(X + 0.10, 0, -1.72), 90.0)
+	mark("round_foot2", Vector3(X + 0.86, 0, -1.14), 30.0)
+	mark("watch", Vector3(X - 1.02, 0, -0.98), 46.0)
 	mark("out", Vector3(X - 1.9, 0, -4.2), 200.0)
 	mark("cells", Vector3(X - 1.5, 1.2, ZF), 0.0)
 	mark("screens", Vector3(X + 1.95, 1.75, -2.6), 0.0)
 	droid("droid", "tactical", marks["ask"])
 	droid("guard", "b1", mark("guard", Vector3(X + 3.4, 0, -4.4), -35.0), "security")
-	var g := droid("", "b1", Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(X - 2.4, 0, -4.55)))
+	var g := droid("", "b1", Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(X - 2.4, 0, -4.55)), "security")
 	walkers["round"] = {"rig": g, "was": g.position, "yaw": g.rotation.y, "speed": 0.0, "turn": 0.0, "steps": 0.0, "kind": "b1", "way": 1.0}
 	head_at = _eye()
 	head_see = Vector3(X + 0.1, 3.2, -1.5)
@@ -228,7 +232,7 @@ func _cells() -> void:
 		ShipKit.lamp(self, Vector3(x, 2.3, ZF - 0.7), Color("ff6a4a"), 1.3, 2.8, false)
 	_middle = _captive(bare("clone_hair_irok"), Vector3(X - 1.5, 0.02, ZF - 0.75), 12, "life/sad_floor")
 	_captive(bare("hair4_reference", "fhair_beard"), Vector3(X + 1.35, 0.02, ZF - 0.62), -14, "gest/idle_sad")
-	_captive(bare("hair_slick"), Vector3(X + 3.5, 0.02, ZF - 0.8), -34, "life/kneel")
+	_captive(bare("hair_slick"), Vector3(X + 3.55, 0.02, ZF - 0.40), -16, "life/kneel")
 
 
 func _captive(look: String, at: Vector3, yaw: float, clip: String) -> TrooperRig:
@@ -758,7 +762,7 @@ func _floor() -> void:
 	q.size = Vector2(10.1, 9.7)
 	var n := MeshInstance3D.new()
 	n.mesh = q
-	n.position = Vector3(X, 0.062, -2.55)
+	n.position = Vector3(X, WET_Y, -2.55)
 	n.material_override = _wet
 	add_child(_quiet(n))
 	_glows()
@@ -1082,7 +1086,7 @@ func _patrol(delta: float) -> void:
 		w["stop"] = stop - delta
 	else:
 		d.position.x += float(w.way) * 0.85 * delta
-		if d.position.x * float(w.way) > (X + 2.6 if float(w.way) > 0.0 else -(X - 2.4)):
+		if d.position.x * float(w.way) > (X + 2.2 if float(w.way) > 0.0 else -(X - 2.4)):
 			w.way = -float(w.way)
 			w["stop"] = 1.6
 	d.rotation.y = lerp_angle(d.rotation.y, PI / 2.0 * float(w.way), 1.0 - exp(-3.0 * delta))
@@ -1193,6 +1197,10 @@ func _deck() -> void:
 	hall("Hall_Door_End", Vector3(0, 0, -2.2), 0.0, paint, 0)
 	hall("Hall_Light", Vector3(0, 0, -2.2 + M), 0.0, paint, 1)
 	hall("Hall_NoLight", Vector3(0, 0, -5.3 - M * 0.5), 0.0, Color("8d959e"), 2)
+	# (the deck, and the ledge the walls stand on, along both its sides)
+	level(Vector2(-0.98, -14), Vector2(0.98, 18), 0.03)
+	for x in [-1.0, 1.0]:
+		level(Vector2(x * 0.98, -3.95), Vector2(x * 1.75, 18), 0.154)
 	if _calm:
 		_corvette(paint)
 		return
@@ -1204,11 +1212,13 @@ func _deck() -> void:
 	var dark := worn(Color("1b2024"), 1.2, 0.8, 0.5, 0.35, 0.0)
 	var white := worn(Color("a9b0b6"), 1.6, 0.95, 0.55, 0.25, 0.2)
 	# what's left of the door
-	for e in [[Vector3(-0.92, 0.55, -4.75), Vector3(4, 8, 24)], [Vector3(1.0, 0.35, -4.4), Vector3(-70, 20, 8)], [Vector3(0.75, 0.10, -3.0), Vector3(-88, 40, 0)]]:
+	for e in [[Vector3(-1.70, 0.72, -3.5), Vector3(30, -88, 0)], [Vector3(1.22, 0.42, -4.35), Vector3(-66, 20, 8)], [Vector3(1.70, 0.72, -2.9), Vector3(30, 86, 0)]]:
 		var b := box(Vector3(0.75, 1.3, 0.09), e[0], white, null, e[1])
 		box(Vector3(0.55, 0.16, 0.10), Vector3(0, 0.2, 0), worn(Color("8a2418"), 1.0, 0.9, 0.6, 0.2, 0.0), b)
 	for i in 16:
-		var at := Vector3(rng.randf_range(-1.7, 1.7), 0.07, rng.randf_range(-4.4, -0.3))
+		# (it lies along the walls, on the ledges: they walk down the middle)
+		var on := -1.0 if rng.randf() < 0.5 else 1.0
+		var at := Vector3(on * rng.randf_range(1.08, 1.62), 0.175, rng.randf_range(-3.8, -0.3))
 		box(Vector3(rng.randf_range(0.05, 0.28), rng.randf_range(0.02, 0.07), rng.randf_range(0.05, 0.2)), at, [white, dark][i % 2], null, Vector3(rng.randf_range(-14, 14), rng.randf_range(0, 180), rng.randf_range(-14, 14)))
 	# a ceiling panel hanging by its cables
 	var hang := Node3D.new()
@@ -1237,10 +1247,10 @@ func _deck() -> void:
 	_alarm_m = CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.13, 0.06), "power": 0.1})
 	_quiet(box(Vector3(0.10, 0.14, 0.42), Vector3(-2.18, 2.95, -0.4), _alarm_m))
 	# they come in through the smoke
-	for e in [["one", Vector3(0.35, 0, -6.6), 0.0, "security"], ["two", Vector3(-0.4, 0, -8.4), 0.0, ""], ["three", Vector3(0.3, 0, -10.4), 0.0, ""]]:
+	for e in [["one", Vector3(0.40, 0, -6.4), 0.0, "security"], ["two", Vector3(-0.48, 0, -7.4), 0.0, "security"], ["three", Vector3(0.45, 0, -8.6), 0.0, "security"]]:
 		var d := droid("", "b1", Transform3D(Basis.IDENTITY, e[1]), e[3])
 		walkers[e[0]] = {"rig": d, "was": d.position, "yaw": 0.0, "speed": 0.0, "turn": 0.0, "steps": 0.0, "kind": "b1"}
-	droid("droid", "tactical", mark("far", Vector3(0.05, 0, -9.4), 0.0))
+	droid("droid", "tactical", mark("far", Vector3(-0.05, 0, -10.0), 0.0))
 	mark("near", Vector3(0.10, 0, -2.6), 0.0)
 	mark("over", Vector3(-0.12, 0, -1.28), -3.0)
 	mark("you", Vector3(-0.35, 0, 0.72), 180.0)
@@ -1268,7 +1278,7 @@ func _find_you() -> void:
 	goes("twice", 0.0, 3.6)
 	goes("edge", 0.35, 4.5)
 	goes("dull", 0.12, 4.2)
-	_by = [["one", [Vector3(0.52, 0, -2.6), Vector3(0.42, 0, 0.3), Vector3(0.5, 0, 3.4)], 1.7], ["two", [Vector3(-0.5, 0, -4.0), Vector3(-1.15, 0, -1.9)], 1.45], ["three", [Vector3(0.35, 0, -4.0), Vector3(1.10, 0, -2.4)], 1.35]]
+	_by = [["one", [Vector3(0.52, 0, -2.6), Vector3(0.42, 0, 0.3), Vector3(0.5, 0, 3.4)], 1.7], ["two", [Vector3(-0.52, 0, -4.4), Vector3(-0.72, 0, -2.7)], 1.45], ["three", [Vector3(0.50, 0, -4.4), Vector3(0.74, 0, -2.2)], 1.45]]
 	later(0.8, func(): stage.walk("droid", ["near", "over"]))
 	# a boot goes down next to your face
 	later(3.0, func(): _jolt = 0.35)
@@ -1389,15 +1399,15 @@ void fragment() {
 		rod(Vector3(1.72, 1.02, z), Vector3(2.0, 0.85, z), 0.02, grey)
 	for x in [-1.75, 1.75]:
 		rod(Vector3(x, 3.42, 14.8), Vector3(x, 3.42, -4.7), 0.05, grey)
-	ShipKit.prop(self, "crate", "Crate", Vector3(-1.12, 0.03, 3.1), 0.05, Color("aeb6be"), 0.62)
-	ShipKit.prop(self, "case", "Case", Vector3(-1.12, 0.03, 4.1), 1.62, Color("aeb6be"), 0.72)
+	ShipKit.prop(self, "crate", "Crate", Vector3(-1.36, 0.154, 3.1), 0.05, Color("aeb6be"), 0.62)
+	ShipKit.prop(self, "case", "Case", Vector3(-1.36, 0.154, 4.1), 1.62, Color("aeb6be"), 0.72)
 	ShipKit.control(self, Vector3(1.28, 1.35, -4.55), 0.0, Color("6d7680"), Color("7fd0ff"), 0, 2.0)
-	mark("door_l", Vector3(-1.04, 0, -4.0), 10.0)
-	mark("door_r", Vector3(1.04, 0, -4.0), -10.0)
-	mark("window", Vector3(1.16, 0, 6.9), 90.0)
+	mark("door_l", Vector3(-1.36, 0, -3.3), 16.0)
+	mark("door_r", Vector3(1.36, 0, -3.3), -16.0)
+	mark("window", Vector3(1.38, 0, 6.9), 90.0)
 	mark("pads", Vector3(-0.35, 0, -2.4), 0.0)
 	mark("past", Vector3(-0.62, 0, 14.0), 0.0)
-	mark("crates", Vector3(-1.10, 0, 2.05), 5.0)
+	mark("crates", Vector3(-0.74, 0, 2.25), 40.0)
 	mark("you", Vector3(0.42, 0, START_Z), 180.0)
 	mark("eyes", Vector3(0.42, 1.72, START_Z), 180.0)
 	start = "you"

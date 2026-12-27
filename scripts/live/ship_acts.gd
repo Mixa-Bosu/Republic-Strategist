@@ -19,10 +19,14 @@ extends RefCounted
 ##                             beside it (bag: not that), a ration bar out of the bag (bar)   [wait_cue settle]
 ##   [do nibble ID]            a bite of what he holds
 ##   [do switch ID on|off]     his hand goes out to the switch by him, and comes back
+##   [do names ID write|rub WHO|off]   Minks with his book of names on his knees: ShipNames
 ##   [do free ID]              his hands are his own again
 ##   [do dinner|letter|form|margin|halve|clean ID ...]   what he does sat down: ShipSat
 
-const HUG := [Vector3(-0.04, -0.01, 0.225), Vector3(0.90, 0.20, 0.30), Vector3(0.30, 0.05, -0.95), 0.45]      # from his chest: point, fingers, palm, how shut
+const HUG := [Vector3(-0.04, -0.01, 0.245), Vector3(0.93, 0.20, 0.12), Vector3(0.12, 0.05, -0.98)]      # from his chest: point, fingers, palm
+const LOW := [Vector3(-0.145, -0.10, 0.30), Vector3(0.30, 0.02, 0.95), Vector3(0.12, 1.0, 0.0)]
+const LOW_ELBOW := Vector3(0.45, -1.0, -0.35)
+const LEG := 0.105                # from the middle of his leg to the outside of its plates
 const HUG_ELBOW := Vector3(0.5, -1.0, -0.1)
 
 const HAT_ELBOW := Vector3(0.62, -0.9, 0.3)      # both hands at his helmet: elbows down and ahead
@@ -35,9 +39,11 @@ var stage: LiveStage
 var t := 0.0
 var things := {}                 # man's id -> [what, the node]
 var spare := {}                  # what he has in his left hand, besides
+var _round := {}                 # things that lie in a hand the other way round: a book, for him who has just been given it
 var _how := {}                   # man's id -> how he holds it
 var _fold := {}                  # book -> [now, wanted]
 var _sat := {}                   # man's id -> ShipSat
+var names := {}                  # man's id -> ShipNames
 
 
 func _init(p: LivePlace) -> void:
@@ -56,12 +62,24 @@ func tick(delta: float) -> void:
 			VetAboardThings.fold(b, smoothstep(0.0, 1.0, f[0]))
 	for id in _how:
 		if _how[id] == "side" and man(id) != null:
-			_at_side(man(id), hands(id))
+			_at_side(man(id), hands(id), "r", things[id][0])
+	for id in spare:
+		if man(id) != null and is_instance_valid(spare[id][1]) and spare[id][2]:
+			_at_side(man(id), hands(id), "l", spare[id][0])
 	for id in _sat.keys():
 		if man(id) == null or not is_instance_valid((_sat[id] as ShipSat).m.rig):
 			_sat.erase(id)
 		else:
 			(_sat[id] as ShipSat).tick(delta)
+	for id in names.keys():
+		var b: ShipNames = names[id]
+		if man(id) == null or not is_instance_valid(b.m.rig):
+			names.erase(id)
+		elif b.m.speed > 0.2:              # (he's got up: it's back on his belt)
+			b.gone()
+			names.erase(id)
+		else:
+			b.tick(delta)
 	ticked.emit(delta)
 
 
@@ -119,6 +137,16 @@ func cue(what: String, args: Array) -> bool:
 			if not _sat.has(m.id):
 				_sat[m.id] = ShipSat.new(self, m)
 			(_sat[m.id] as ShipSat).cue(what, b)
+		"names":
+			var m := man(a)
+			if b == "off":
+				if names.has(m.id):
+					(names[m.id] as ShipNames).gone()
+					names.erase(m.id)
+				return true
+			if not names.has(m.id):
+				names[m.id] = ShipNames.new(self, m)
+			(names[m.id] as ShipNames).cue(b, String(args[2]).to_lower() if args.size() > 2 else "")
 		"free":
 			if _sat.has(man(a).id):
 				(_sat[man(a).id] as ShipSat).gone()
@@ -155,7 +183,7 @@ func _has(id: String, what: String) -> Node3D:
 	LiveStage.show_up(n)
 	things[id] = [what, n]
 	_loose(man(id), true)
-	hands(id).keep(n, "r", lies(what))
+	_lay(id, n, what, "low")
 	return n
 
 
@@ -179,6 +207,9 @@ func _lose(id: String) -> void:
 	h.drop(n)
 	h.free_up()
 	h.closed = {}
+	h.grips("r")
+	h.grips("l")
+	_round.erase(n)
 	n.queue_free()
 	things.erase(id)
 	_how.erase(id)
@@ -189,22 +220,78 @@ func sits(m: LiveMan) -> bool:
 	return m.pose in SEATED
 
 
-## How a thing lies in a palm: z along the fingers, y out of the palm.
-static func lies(what: String) -> Transform3D:
-	match what:
-		"permits":
-			return Transform3D(Basis.IDENTITY, Vector3(0.0, 0.016, 0.045))
-		"pad", "bar":
-			return Transform3D(Basis.IDENTITY, Vector3(0.0, 0.014 if what == "pad" else 0.03, 0.03))
-		"lunch":
-			return Transform3D(Basis(Vector3.UP, 0.2), Vector3(0.0, 0.036, 0.055))
-	return Transform3D(Basis.IDENTITY, Vector3(0.012, VetAboardThings.THICK / 2.0 + 0.008, 0.075))
+## How big what they hold is: across the hand, how thick, along the fingers.
+const SIZE := {
+	"book": Vector3(0.159, VetAboardThings.THICK, 0.221),
+	"pad": Vector3(0.15, 0.014, 0.21),
+	"permits": Vector3(0.11, 0.010, 0.11),
+	"lunch": Vector3(0.121, 0.064, 0.157),
+	"bar": Vector3(0.045, 0.021, 0.16),
+}
+
+
+## How his fingers are round it, and how it lies in that palm then (HoldHand):
+## z along the fingers, y out of the palm.
+func _grip(what: String, how: String, s := "r", turned := false) -> Array:
+	var size: Vector3 = SIZE.get(what, SIZE.book)
+	var q := -1.0 if s == "l" else 1.0
+	var shape := "under"
+	var x := Transform3D(Basis(Vector3.UP, PI) if turned else Basis.IDENTITY, Vector3.ZERO)
+	match how:
+		"side":
+			shape = "hang"
+			if what == "lunch":        # (by its string)
+				return ["", 0.0, x * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.022, VetAboardThings.LOOP + 0.028)), 0.85]
+		"hug":                         # (upright against him, his hand across it)
+			shape = "flat"
+			x.origin = Vector3(0.012 * q, HoldHand.SKIN + size.y * 0.5, 0.040)
+			x.basis = Basis(Vector3.UP, -PI / 2.0 * q)
+			return [shape, 0.0, x, 0.0]
+	if what == "bar":
+		return ["", 0.0, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.03, 0.03)), 0.42]
+	if what == "lunch":
+		shape = "beside"
+	x.origin = HoldHand.lies(shape, size, s)
+	if what == "permits":
+		x.origin.z -= 0.03
+	return [shape, size.y, x, 0.0]
+
+
+## ... and there it goes, in so many seconds.
+func _lay(id: String, n: Node3D, what: String, how: String, takes := 0.0, s := "r") -> void:
+	var h := hands(id)
+	var g := _grip(what, how, s, _round.get(n, false))
+	h.keep(n, s, g[2], takes)
+	h.grips(s, g[0], g[1])
+	if float(g[3]) > 0.0:
+		h.closed[s] = g[3]
+	else:
+		h.closed.erase(s)
+	var loop := n.get_node_or_null("Loop") as Node3D
+	if loop != null:
+		loop.visible = how == "side"
 
 
 ## Where his chest is, in his own frame: what he holds against himself goes
 ## up and down with it.
 static func chest(m: LiveMan) -> Vector3:
 	return m.rig.global_transform.affine_inverse() * m.man.bone_pos("chest")
+
+
+## The same with the way his chest is turned: when he turns round his feet and
+## his chest don't turn as one, and what he holds before himself goes with his
+## chest. (Casper, Dec 25: "he clips it through his body".)
+static func front(m: LiveMan, across := 0.6) -> Transform3D:
+	var c := chest(m)
+	var f := m.rig.global_basis.orthonormalized().inverse() * m.man.chest_faces()
+	var yaw := atan2(f.x, f.z) if Vector2(f.x, f.z).length() > 0.3 else 0.0
+	return Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x * across, c.y, c.z))
+
+
+## A place for a hand, as seen from his chest.
+static func _before(m: LiveMan, at: Vector3, fingers: Vector3, palm: Vector3, shut := 0.0) -> Array:
+	var x := front(m)
+	return [x * at, x.basis * fingers, x.basis * palm, shut]
 
 
 func holds(id: String, how: String) -> void:
@@ -218,47 +305,85 @@ func holds(id: String, how: String) -> void:
 	_how[id] = how
 	if _fold.has(n):
 		_fold[n][1] = 1.0 if how == "read" else 0.0
-	if how != "read" and was == "read":
+	if was == "read" and how != "read":
+		_round[n] = true          # (he had it the right way up for himself)
 		h.free_up("l")
-		h.keep(n, "r", lies(what), 0.7)
+		h.grips("l")
+	if how == "read":
+		_read(m, h, n)
+		return
+	_lay(id, n, what, how, 0.7 if was != "" else 0.0)
 	match how:
 		"hug":
-			h.to("r", "hug", func(): return [chest(m) * Vector3(0.6, 1, 1) + HUG[0], HUG[1], HUG[2], HUG[3]], 0.75, HUG_ELBOW)
+			h.to("r", "hug", func(): return _before(m, HUG[0], HUG[1], HUG[2]), 0.75, HUG_ELBOW)
 		"side":
-			h.closed["r"] = 0.55
-			_at_side(m, h)
-		"read":
-			_read(m, h, n)
+			_at_side(m, h, "r", what)
 		_ when sits(m):
 			# (over his right knee, clear of what may lie on them)
-			h.to("r", "lap", func(): return [chest(m) * Vector3(0.5, 1, 1) + Vector3(-0.245, 0.13, 0.20), Vector3(0.42, 0.10, 0.90), Vector3(0.75, 0.65, -0.1), 0.45], 0.8, Vector3(0.55, -1.0, -0.35))
+			h.to("r", "lap", func(): return [chest(m) * Vector3(0.5, 1, 1) + Vector3(-0.245, 0.13, 0.20), Vector3(0.42, 0.10, 0.90), Vector3(0.75, 0.65, -0.1), 0.0], 0.8, Vector3(0.55, -1.0, -0.35))
 		_:
-			h.to("r", "low", func(): return [chest(m) * Vector3(0.5, 1, 1) + Vector3(-0.145, -0.10, 0.30), Vector3(0.30, 0.02, 0.95), Vector3(0.12, 1.0, 0.0), 0.42], 0.6, Vector3(0.45, -1.0, -0.35))
+			var bow := _bow(-1.0) if was == "side" else _cover.bind(n)
+			h.to("r", "low", func(): return _before(m, LOW[0] + bow.call(), LOW[1], LOW[2]), 0.7, LOW_ELBOW)
 
 
-## Down beside him: while he walks that arm swings with his steps.
-func _at_side(m: LiveMan, h: ShipHands) -> void:
-	if m.speed > 0.25:
-		if h.busy("r"):
-			h.free_up("r")
-	else:
-		h.to("r", "side", func(): return [Vector3(chest(m).x * 0.7 - 0.255, 0.80, 0.055), Vector3(0.05, -0.97, 0.22), Vector3(0.97, 0.05, 0.05), 0.55], 0.6, Vector3(0.18, -0.2, -1.0))
+## A cover that opens or shuts comes up towards him: the book is a little
+## further out as long as it does.
+func _cover(n: Node3D) -> Vector3:
+	return Vector3(0, 0, 0.10) * sin(PI * smoothstep(0.0, 1.0, float(_fold[n][0]))) if _fold.has(n) else Vector3.ZERO
+
+
+## Between his side and his front a hand with something in it goes round his
+## hip, not through it: how far out of the straight way it is by now.
+func _bow(q: float, takes := 0.7) -> Callable:
+	var began := t
+	return func() -> Vector3:
+		var u := clampf((t - began) / takes, 0.0, 1.0)
+		return Vector3(q * 0.17, 0.02, 0.10) * sin(PI * TrooperRig.ease(u))
+
+
+## Down beside him, clear of his leg: while he walks that arm swings with his
+## steps.
+func _at_side(m: LiveMan, h: ShipHands, s: String, what: String) -> void:
+	var q := -1.0 if s == "r" else 1.0
+	var thick: float = HoldHand.SKIN + (SIZE.get(what, SIZE.book) as Vector3).y + 0.022
+	var walks := m.speed > 0.25
+	var key := "swing" if walks else "side"
+	if h.does(s) == key:
+		return
+	var bow := _bow(q, 0.6) if not h.does(s) in ["side", "swing"] else func() -> Vector3: return Vector3.ZERO
+	h.to(s, key, func() -> Array:
+		var x := m.rig.global_transform.affine_inverse()
+		var at := Vector3(chest(m).x * 0.7 + q * 0.255, 0.80, 0.055)
+		var fingers := Vector3(-q * 0.03, -0.97, 0.20)
+		if walks:
+			at = x * h.palm(s).origin
+			fingers = x.basis.orthonormalized() * (m.man.bone_pos(s + "_hand") - m.man.bone_pos(s + "_fore")).normalized()
+			fingers = Vector3(-q * 0.03, minf(fingers.y, -0.5), fingers.z)
+		# (its lower end is by his knee)
+		var hip := x * m.man.bone_pos(s + "_thigh")
+		var knee := x * m.man.bone_pos(s + "_calf")
+		var least := maxf(q * hip.x, q * hip.lerp(knee, 0.7).x) + LEG + thick
+		at.x = q * maxf(q * at.x, least)
+		at += bow.call()
+		return [at, fingers, Vector3(-q, 0.02, 0.0), 0.0], 0.6, Vector3(0.18, -0.2, -1.0))
 
 
 ## Open before him, a hand under each side.
 func _read(m: LiveMan, h: ShipHands, n: Node3D) -> void:
 	var at := func() -> Transform3D:
-		var c := chest(m)
-		return m.rig.global_transform * Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, 0.62), Vector3(c.x * 0.6, c.y + 0.02, c.z + 0.31))
+		var x := front(m)
+		return m.rig.global_transform * Transform3D(x.basis * Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, 0.62), x * (Vector3(0, 0.02, 0.33) + _cover(n)))
 	# (the hinge is the middle of an open book, the back of it is on his palms)
 	var shift := Transform3D(Basis.IDENTITY, Vector3(VetAboardThings.WIDE / 2.0, 0, 0))
 	h.keep(n, func() -> Transform3D: return (at.call() as Transform3D) * shift, Transform3D.IDENTITY, 0.75)
+	h.closed.erase("r")
 	var me := func() -> Transform3D: return m.rig.global_transform.affine_inverse() * (at.call() as Transform3D)
 	for s in [1.0, -1.0]:
 		var side := "l" if s > 0.0 else "r"
+		h.grips(side, "under", 0.017)
 		h.to(side, "read", func():
 			var x: Transform3D = me.call()
-			return [x * Vector3(-s * 0.105, -0.030, 0.045), x.basis * Vector3(s * 0.26, -0.38, -0.90), x.basis * Vector3(s * 0.10, 0.92, -0.38), 0.38, 0.6], 0.75, Vector3(0.40, -1.0, -0.30))
+			return [x * Vector3(-s * 0.112, -0.026, 0.050), x.basis * Vector3(s * 0.10, -0.10, -0.99), x.basis * Vector3(s * 0.17, 0.98, -0.10), 0.0], 0.75, Vector3(0.40, -1.0, -0.30))
 
 
 ## The handbook out from behind his back.
@@ -282,25 +407,57 @@ func _draw(id: String) -> void:
 
 # ---------------------------------------------------------------- from one to the other
 
-## His right hand is wanted: what's in it goes down at his left side.
+## His right hand is wanted: what's in it goes over into his left, before him,
+## and down at that side.
 func _other_hand(id: String) -> void:
 	if not things.has(id):
 		return
+	var m := man(id)
 	var h := hands(id)
+	var what: String = things[id][0]
 	var n: Node3D = things[id][1]
-	var how := lies(things[id][0])
 	if _how.get(id, "") == "read":
 		h.free_up("l")
-	if spare.has(id) and is_instance_valid(spare[id]):
-		(spare[id] as Node3D).queue_free()
-	spare[id] = n
-	h.keep(n, "l", Transform3D(how.basis, how.origin * Vector3(-1, 1, 1)), 0.55)
-	h.closed["l"] = 0.55
+		h.grips("l")
+	if spare.has(id) and is_instance_valid(spare[id][1]):
+		(spare[id][1] as Node3D).queue_free()
+	if _how.get(id, "") != "low":
+		holds(id, "low")
+	var mirror := Vector3(-1, 1, 1)
+	h.grips("l", "under", (SIZE.get(what, SIZE.book) as Vector3).y)
+	# (his left comes in under the other end of it)
+	h.to("l", "over", func(): return _before(m, LOW[0] * mirror + Vector3(-0.02, -0.004, 0.02), Vector3(-0.72, 0.02, 0.70), LOW[2] * mirror), 0.6, LOW_ELBOW)
+	await wait(0.62)
+	if not is_instance_valid(n) or not things.has(id) or things[id][1] != n:
+		return
 	things.erase(id)
 	_how.erase(id)
+	_lay(id, n, what, "low", 0.4, "l")
+	h.grips("r")
+	h.free_up("r")
+	await wait(0.34)
+	if not is_instance_valid(n):
+		return
+	spare[id] = [what, n, true]
+	_lay(id, n, what, "side", 0.6, "l")
+	_at_side(m, h, "l", what)
 
 
-## Between them, at the height of their belts, a little nearer to him who gives.
+## Till he has turned round to that man. An arm that sets off for where he will
+## be looking goes through himself. (Casper, Dec 25: "When the pilot hands the
+## book back to Hunker he clips it through his body".)
+func _turned(m: LiveMan, to: Callable, least := 0.5) -> void:
+	var till := t + 2.5
+	while t < till and is_instance_valid(m.rig):
+		var d: Vector3 = (to.call() as Vector3) - m.rig.global_position
+		var off := Vector2(d.x, d.z).angle_to(Vector2(m.rig.global_basis.z.x, m.rig.global_basis.z.z))
+		if absf(off) < least or d.length() < 0.05:
+			return
+		await ticked
+
+
+## Between them, at the height of their belts. Each has it by his own end, his
+## right hand beside the other's: nothing turns or slides when one lets go.
 func _give(from: String, by: String) -> void:
 	var a := man(from)
 	var b := man(by)
@@ -313,55 +470,72 @@ func _give(from: String, by: String) -> void:
 		return
 	var what: String = things[from][0]
 	var n: Node3D = things[from][1]
-	if _how.get(from, "") == "read":
+	if things.has(by):
+		await _other_hand(by)
+	if _how.get(from, "") != "low":
 		holds(from, "low")
-		await wait(0.75)
+		await wait(0.75 if _fold.has(n) else 0.4)
+	await _turned(a, func(): return b.rig.global_position)
+	if not sits(b):
+		await _turned(b, func(): return a.rig.global_position)
+	if not is_instance_valid(n):
+		return
 	var ha := ShipHands.of(a)
 	var hb := ShipHands.of(b)
-	_other_hand(by)
 	var way := func() -> Vector3:
 		var d := b.rig.global_position - a.rig.global_position
 		return Vector3(d.x, 0, d.z).normalized()
-	var mid := func() -> Vector3:
-		# (each reaches with his right: the middle lies a little to the side)
-		var p := a.rig.global_position.lerp(b.rig.global_position, 0.5)
+	# the middle of the thing, and from there his palm: x to his left, y up, z towards the other man
+	var middle := func() -> Vector3:
+		var p := a.rig.global_position.lerp(b.rig.global_position, 0.5) - (way.call() as Vector3) * 0.02
 		# (to somebody who sits it's lower, and nearer to him: he doesn't get up for it)
 		if sits(b):
 			var c := b.rig.global_transform * Vector3(-0.10, 0, 0.54)
 			return Vector3(c.x, b.man.bone_pos("chest").y + 0.22, c.z)
 		return Vector3(p.x, (a.rig.global_position.y + b.rig.global_position.y) * 0.5 + 1.10, p.z)
-	var inside := func(m: LiveMan, v: Vector3) -> Vector3: return m.rig.global_basis.orthonormalized().inverse() * v
-	var place_of := func(m: LiveMan, back: float, low: float) -> Array:
-		var w: Vector3 = way.call()
-		var toward := w if m == a else -w
-		var side := toward.cross(Vector3.UP)
-		var p: Vector3 = (mid.call() as Vector3) - toward * back - Vector3.UP * low
-		return [m.rig.global_transform.affine_inverse() * p, inside.call(m, toward + Vector3.UP * 0.06), inside.call(m, Vector3.UP - side * 0.15), 0.4]
+	var la: Transform3D = _grip(what, "low", "r", _round.get(n, false))[2]
+	var lb := Vector3(maxf(la.origin.x, 0.078 - la.origin.x), la.origin.y, la.origin.z)
+	var palm := func(m: LiveMan, lies: Vector3) -> Array:
+		var z: Vector3 = (way.call() as Vector3) * (1.0 if m == a else -1.0)
+		var x := Basis(Vector3.UP.cross(z), Vector3.UP, z)
+		var me := m.rig.global_transform.affine_inverse()
+		var mine := m.rig.global_basis.orthonormalized().inverse()
+		return [me * ((middle.call() as Vector3) - x * lies), mine * z, mine * Vector3.UP, 0.0]
 	_loose(b, true)
 	a.hears(b.eyes(), 0.0)
-	ha.to("r", "give", func(): return place_of.call(a, 0.115, 0.0), 0.75, Vector3(0.7, -1.0, -0.2))
+	ha.to("r", "give", func(): return palm.call(a, la.origin), 0.75, Vector3(0.7, -1.0, -0.2))
 	ha.lean = 20.0 if sits(b) else 3.0
 	await wait(0.5)
 	b.hears(n.global_position, 0.0)
-	hb.to("r", "take", func(): return place_of.call(b, 0.085, 0.006), 0.7, Vector3(0.7, -1.0, -0.2))
+	hb.grips("r", "flat")
+	hb.to("r", "take", func(): return palm.call(b, lb + Vector3.UP * 0.004), 0.7, Vector3(0.7, -1.0, -0.2))
 	hb.lean = 3.0
-	await wait(0.78)
+	await wait(0.62)
 	if not is_instance_valid(n):
 		return
-	hb.keep(n, "r", lies(what), 0.5)
+	var g := _grip(what, "low")
+	hb.grips("r", g[0], g[1])
+	await wait(0.26)
+	if not is_instance_valid(n):
+		return
 	ha.drop(n)
 	things.erase(from)
 	_how.erase(from)
 	things[by] = [what, n]
+	_how[by] = "low"
+	_round[n] = not _round.get(n, false)
+	_lay(by, n, what, "low", 0.35)
+	ha.grips("r")
 	_loose(a, false)
 	_loose(b, true)
 	Sfx.play_at("job_cloth", n, -14.0)
-	await wait(0.16)
+	await wait(0.22)
 	ha.free_up("r")
 	ha.lean = 0.0
 	await wait(0.18)
 	hb.lean = 0.0
-	holds(by, "low")
+	if _how.get(by, "") == "low":
+		holds(by, "low")
 	b.hears(a.eyes(), 0.5)
 	place.done.emit("give")
 
@@ -430,8 +604,10 @@ func _point(id: String, at: String, secs: float) -> void:
 		return [sh + way * 0.545, way, Vector3(-0.35 if s == "l" else 0.35, -0.9, 0.05), 0.24], 0.75, Vector3(0.9, -0.6, -0.3))
 	m.look = goal
 	await wait(secs)
-	if h._jobs.has(s) and String(h._jobs[s][0]).begins_with("point"):
+	if h.does(s) == "point":
 		h.free_up(s)
+		if s == "r" and things.has(id):       # (what he pointed with goes back where he had it)
+			holds(id, _how.get(id, "low"))
 	if m.look is Vector3 and (m.look as Vector3) == goal:
 		m.look = null
 
@@ -444,6 +620,7 @@ func _shoulder(id: String, on: String) -> void:
 		h.lean = 0.0
 		return
 	var o := man(on)
+	await _turned(m, func(): return o.rig.global_position)
 	h.lean = 2.0
 	h.to("r", "shoulder", func() -> Array:
 		# (the one across from him: his left)
@@ -746,12 +923,19 @@ func _lift(id: String) -> void:
 
 func _lower(id: String, at: String) -> void:
 	var m := man(id)
-	var h := hands(id)
 	if m.held != "box" or m.thing == null:
 		place.done.emit("lower")
 		return
 	var box := LiveThings.make("box")
 	box.name = "Prop_box"
+	await set_down(m, box, place.global_transform * stage.spot(at))
+	place.done.emit("lower")
+
+
+## What he has in his arms, down there: with bent knees, a hand under each side
+## until it stands. `box` takes the place of what he carried.
+func set_down(m: LiveMan, box: Node3D, to: Transform3D) -> void:
+	var h := ShipHands.of(m)
 	var from := m.thing.global_transform
 	place.add_child(box)
 	LiveStage.show_up(box)
@@ -763,17 +947,18 @@ func _lower(id: String, at: String) -> void:
 			return [x * Vector3(s * grip.x, grip.y, 0.03), x.basis * Vector3(-0.12 * s, -0.12, 0.95), x.basis * Vector3(-s, 0.12, 0), 0.35], 0.05, Vector3(0.8, -0.75, -0.35))
 	await wait(0.08)
 	m.carry("off")
-	var to := place.global_transform * stage.spot(at)
 	if m.rig.global_basis.x.dot(to.basis.x) < 0.0:
 		to.basis = to.basis * Basis(Vector3.UP, PI)
 	var low := maxf(0.0, 1.02 - (to.origin.y - m.rig.global_position.y))
 	h.sink = clampf(low * 0.42, 0.0, 0.34)
-	h.lean = clampf(low * 48.0, 0.0, 34.0)
+	# (and over, if it isn't right in front of him)
+	var out := Vector2(to.origin.x - m.rig.global_position.x, to.origin.z - m.rig.global_position.z).length() - 0.42
+	h.lean = clampf(low * 48.0 + maxf(out, 0.0) * 62.0, 0.0, 36.0)
 	m.look = to.origin
 	var u := 0.0
 	while u < 1.0:
 		var x := from.interpolate_with(to, TrooperRig.ease(u))
-		x.origin.y += 0.03 * sin(PI * u)
+		x.origin.y += 0.05 * sin(PI * u)
 		box.global_transform = x
 		u += (await ticked) / 1.05
 	box.global_transform = to
@@ -783,4 +968,3 @@ func _lower(id: String, at: String) -> void:
 	await wait(0.12)
 	h.free_up()
 	m.look = null
-	place.done.emit("lower")

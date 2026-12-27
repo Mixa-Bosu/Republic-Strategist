@@ -80,6 +80,7 @@ var boss: LiveMan             # the man he follows
 var lane := 0.0               # and on which side of him
 var keep := KEEP              # and how far behind (men who follow the same one: each his own place)
 var trail_at := Vector2.INF
+var led := 0.0                # m/s somebody leads him at, key by key (LiveStage._lead_you); 0: he goes by himself
 var free := false             # his own code drives him (LiveStage.let_go)
 var hidden := false
 var vel := Vector2.ZERO
@@ -200,6 +201,7 @@ func go(points: Array, face: Variant, fast := false) -> bool:
 	if pts.size() < 2:
 		pts = PackedVector2Array([pos(), pos()])
 	boss = null
+	led = 0.0
 	to = {"at": points[-1], "yaw": face}
 	runs = fast
 	if fast:
@@ -234,8 +236,36 @@ func follow(who: LiveMan, on_side: float, back := KEEP) -> void:
 	gone = 0.0
 
 
-func stay() -> void:
+## Off that way, for as long as this goes on being said each frame.
+func leads(dir: Vector2, at_pace: float, fast: bool) -> void:
+	var from := pos()
+	var far := 3.0 if fast else 1.7
 	boss = null
+	led = at_pace
+	to = {"led": true}
+	runs = fast
+	if fast:
+		_his_run()
+	way = PackedVector2Array([from, from + dir * far])
+	total = far
+	gone = 0.0
+	wait = 0.0
+	arrived = false
+	if doing == STAND:
+		doing = TURN if absf(angle_difference(yaw, atan2(dir.x, dir.y))) > 0.9 else GO
+		turn = {}
+
+
+func stay(most := INF) -> void:
+	var was_led := led > 0.0
+	led = 0.0
+	boss = null
+	if was_led:
+		var on := 0.10 + speed * speed * 0.5 / (BRAKE_RUN if on_run else BRAKE * 1.6) if doing == GO else 0.0
+		total = minf(total, gone + minf(on, most))
+		var end := _on(total)
+		to = {"at": Vector3(end.x, rig.position.y, end.y), "yaw": null, "halt": true}
+		return
 	if doing == GO:
 		# (he stops within a step, not dead)
 		total = minf(total, gone + 0.15 + speed * speed * 0.5 / (BRAKE_RUN if on_run else BRAKE))
@@ -330,7 +360,7 @@ func _turning(delta: float) -> void:
 		if wait > 0.0:
 			wait -= delta
 			return
-		var off := _face(_heading(), delta, 0.75 if runs else 0.85)
+		var off := _face(_heading(), delta, 0.5 if led > 0.0 else (0.75 if runs else 0.85))
 		if off < (1.1 if runs else 0.95):
 			doing = GO
 			turn = {}
@@ -362,8 +392,8 @@ func _going(delta: float) -> void:
 		wait -= delta
 		return
 	var fast := runs
-	var want := pace if pace > 0.0 else (RUN_PACE * float(run.get("pace", 1.0)) * _together() if runs else float(life.pace))
-	var push := PUSH_RUN if runs else PUSH
+	var want := led if led > 0.0 else pace if pace > 0.0 else (RUN_PACE * float(run.get("pace", 1.0)) * _together() if runs else float(life.pace))
+	var push := PUSH_RUN if runs or led > 0.0 else PUSH
 	var brake := BRAKE_RUN if on_run else BRAKE
 	var end := total
 	if boss != null:
@@ -404,7 +434,7 @@ func _going(delta: float) -> void:
 	var fades := clampf((end - gone) / 1.2, 0.0, 1.0) if boss == null else 1.0
 	fades *= clampf(gone / 0.8, 0.0, 1.0)
 	side_now = move_toward(side_now, aside * room * fades, (0.9 if on_run else 0.45) * delta)
-	var off := _turn_to(atan2(dir.x, dir.y), delta, VEER_RUN if on_run else VEER)
+	var off := _turn_to(atan2(dir.x, dir.y), delta, VEER_RUN if on_run or led > 0.0 else VEER)
 	var on_it := speed * clampf(1.25 - off / 1.1, 0.08, 1.0)
 	gone = minf(gone + on_it * delta, total)
 	var p := _on(gone) + right * side_now
@@ -574,6 +604,14 @@ func _floor(delta: float) -> void:
 	_high = y + (off + goes) * left
 	_climb = (_climb - CLIMBS * goes) * left
 	rig.position.y = _high
+
+
+## What he stands on moved, and took him along.
+func carried(by: Vector3) -> void:
+	rig.position += by
+	_high += by.y
+	if body != null:
+		body.carried(by)
 
 
 ## The man he follows has moved on: so does the way.
@@ -786,6 +824,8 @@ func _play(c: String, blend: float, at := -1.0) -> void:
 func once(c: String, pace_ := 1.0) -> void:
 	if man != null:
 		man.gesture(c, 0.3, pace_)
+	if body != null:
+		body.shake(c)
 
 
 ## [carry id bag]: it hangs from his right hand; `lift`: he holds it up in

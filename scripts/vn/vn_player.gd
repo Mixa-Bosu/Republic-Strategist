@@ -591,6 +591,13 @@ func _go_live(args: Array) -> bool:
 	_name_plate.visible = false
 	if not live.open(String(args[0]), args.slice(1)):
 		return false
+	# (what this scene will ask of the place, told to it while it's still black)
+	for k in range(_i, mini(_i + 200, _steps.size())):
+		var st: Dictionary = _steps[k]
+		if st.type in ["place", "cine"]:
+			break
+		if st.type == "do" and not (st.args as Array).is_empty():
+			live.place.get_ready(String(st.args[0]), (st.args as Array).slice(1))
 	live.motion = _motion
 	live.paused = paused
 	_music.mood("talk")
@@ -770,8 +777,8 @@ func _say(who: String, text: String, over := false) -> void:
 	# A clone whose name you haven't learned yet is just "Trooper" (v0.53).
 	var cid: String = VnBust.ALIAS.get(who.to_lower(), who.to_lower())
 	var display: String = info.get("name", Cast.info(cid).get("short", who))
-	if display != "" and not Cast.info(cid).is_empty() and not Cast.known(cid):
-		display = "Trooper"
+	if display != "" and (not Cast.info(cid).is_empty() and not Cast.known(cid) or cid.begins_with("lad")):
+		display = "Trooper"      # (nor has a man who only has a number: the first two from Kamino)
 	if live.on():
 		# Over his head, or along the bottom if he isn't here.
 		_hush()

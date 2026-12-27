@@ -65,9 +65,9 @@ Bell: Not enough to jump anywhere, mind you. But enough to fly.
 Minks: Good work. All of you. Good work, sir.
 [walk minks wall_e]
 [after 0.7 walk you wall_e2]
-[after 1.0 pose hand off]
-[after 1.2 clip hand life/wiping]
-[after 1.4 look cider hand]
+[after 1.0 face hand cider]
+[after 1.6 clip hand gest/sigh]
+[after 1.6 look cider hand]
 [wait 1.2]
 Minks: This canyon, this outpost... it's a foothold. The first ground we've held since the Bastion.
 [cam vista]

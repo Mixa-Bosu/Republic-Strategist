@@ -10,6 +10,8 @@ extends SkeletonModifier3D
 ##   h.free_up("r")                             back to what his clip does with it
 ##   h.keep(thing, "r", at)                     it stays in that hand
 ##   h.lean = 12.0                              degrees forward from his middle
+##   h.pen["r"] = 1.0                           a pen in those fingers
+##   h.grips("r", "under", 0.036)               his fingers round something flat (HoldHand); "" lets go
 ##
 ## A place for a hand is CrewHands': the point its palm lies on, the way its
 ## fingers point, the way its palm faces, how far it is shut. All in his own
@@ -22,6 +24,9 @@ var arms := CrewHands.new()
 var lean := 0.0                # how far he bends, asked for
 var turn := 0.0                # and turns from the middle, to his left
 var closed := {}               # side -> how far that hand stays shut round what's in it
+var pen := {}                  # side -> 1.0: his fingers hold a pen in it (PenHand)
+var _grip := {}                # side -> how his fingers are round something flat: bone -> rotation (HoldHand)
+var _grip_now := {}            # side -> [how much of it isn't his clip's, bone -> rotation now]
 var head := Vector2.ZERO       # degrees his head turns to his left, and nods, besides
 var _head := Vector2.ZERO
 var _head_v := Vector2.ZERO
@@ -36,6 +41,7 @@ var _palm := {}                # side -> [bone, how the palm lies in it]
 var _things: Array = []        # Held
 var seen := {}                 # side -> his palm as he was last seen (his bones are his clip's again outside of here)
 var _shut := {}
+var _pen := {}
 var _last := 0
 
 
@@ -84,6 +90,24 @@ func free_up(s := "") -> void:
 	for k in (["l", "r"] if s == "" else [s]):
 		_jobs.erase(k)
 		arms.free_up([k])
+
+
+## His fingers round something flat, `high` thick ("under", "hang", "flat",
+## "beside": HoldHand), or his own again.
+func grips(s: String, shape := "", high := 0.0) -> void:
+	var key := "%s %.3f" % [shape, high]
+	if _grip.has(s) and _grip[s][0] == key:
+		return
+	if shape == "" or not _palm.has(s):
+		_grip.erase(s)
+		return
+	var x := rig._bone_global(_palm[s][0]).basis * (_palm[s][1] as Transform3D).basis
+	_grip[s] = [key, PenHand.turns(rig, s, HoldHand.ways(shape, high, s), x.orthonormalized())]
+
+
+## What that hand is at: the word it was sent with, "" for nothing.
+func does(s: String) -> String:
+	return String(_jobs[s][0]).trim_suffix(s) if _jobs.has(s) else ""
 
 
 func busy(s: String) -> bool:
@@ -169,7 +193,9 @@ func _process_modification_with_delta(delta: float) -> void:
 		rig.nudge("head", _head.y, _head.x)
 	for s in _jobs:
 		var j: Array = _jobs[s]
-		arms.on(s, j[0], (j[1] as Callable).call(), j[2])
+		var at: Array = (j[1] as Callable).call()
+		at[3] = maxf(at[3], float(closed.get(s, 0.0)))      # (round what's in it)
+		arms.on(s, j[0], at, j[2])
 		_poles[j[0]] = j[3]
 	# (shut first, then on its way: a fist opens as slowly as his arm goes)
 	for s in ["l", "r"]:
@@ -180,6 +206,10 @@ func _process_modification_with_delta(delta: float) -> void:
 	rig.hinged = {"l": true, "r": true}      # (an elbow bends the way an elbow does)
 	arms.apply(rig, dt, _poles)
 	rig.hinged = hinged
+	for s in ["l", "r"]:
+		_hold_flat(s, dt)
+		_pen[s] = move_toward(float(_pen.get(s, 0.0)), float(pen.get(s, 0.0)), dt / 0.35)
+		PenHand.hold(rig, TrooperRig.ease(_pen[s]), s)
 	for s in _palm:
 		seen[s] = palm(s)
 	for h: Held in _things:
@@ -194,3 +224,22 @@ func _process_modification_with_delta(delta: float) -> void:
 			var e := TrooperRig.ease(h.u)
 			x = x * h.from.interpolate_with(Transform3D.IDENTITY, e)
 		h.node.global_transform = x
+
+
+## His fingers go from one hold to the next, and back to his clip's.
+func _hold_flat(s: String, dt: float) -> void:
+	var want: Dictionary = _grip[s][1] if _grip.has(s) else {}
+	if want.is_empty() and not _grip_now.has(s):
+		return
+	if not _grip_now.has(s):
+		_grip_now[s] = [0.0, want.duplicate()]
+	var g: Array = _grip_now[s]
+	g[0] = move_toward(g[0], 0.0 if want.is_empty() else 1.0, dt / 0.35)
+	if g[0] <= 0.0:
+		_grip_now.erase(s)
+		return
+	var sk := rig.skeleton()
+	for i in g[1]:
+		if want.has(i):
+			g[1][i] = (g[1][i] as Quaternion).slerp(want[i], 1.0 - exp(-dt * 9.0))
+		sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i).slerp(g[1][i], TrooperRig.ease(g[0])))

@@ -106,7 +106,6 @@ const SECTIONS := [
 		{"who": "DimitriDev", "works": [["Commando droid and droid blaster", "Commando Droid BX Series", SKM + "commando-droid-bx-series-a81e788ebf864caa87a678cb49f97744", BY4]]},
 		{"who": "Marcus Olsen", "works": [["Droideka", "Droideka", SKM + "droideka-9a1f91e4c4934386820542a7260776d4", BY4]]},
 		{"who": "tegnemaskin", "url": SK + "tegnemaskin", "works": [["Your overalls and boots", "Star Wars Rebel Technician (rigged)", SKM + "star-wars-rebel-technician-rigged-a0d4d80dad1e43d6b4ab1d78e79b2898", BY4]]},
-		{"who": "honky", "url": SK + "smartinius", "works": [["Scientist", "Scientist character", SKM + "scientist-character-c08ffddf36ea435e898f6493583aad59", BY4]]},
 		{"who": "ztrztr", "url": SK + "ztrztr3", "works": [["Older B1", "Star Wars B-1 droid", "https://skfb.ly/pGxED", BY4]]},
 	], "note": "Plain armour is in AussiWozzi's and Gateway Gaming's own paint. The other regiments' paint, the bandolier and the strap across the chest: our own."},
 
@@ -222,7 +221,7 @@ const SECTIONS := [
 		{"who": "Berk Gedik", "url": SK + "berkgedik", "works": [["Food cart", "Street Food Vendor Challenge - Kokorec", SKM + "street-food-vendor-challenge-kokorec-141db37d07fc4ccba84ab5f38a8181b5", BY4]]},
 		{"who": "SebastianSosnowski", "url": SK + "SebastianSosnowski", "works": [["Crystals", "Crystal", SKM + "crystal-dc521f0925fb4f67b969d53e001d5bfe", BY4]]},
 		{"who": "Mehdi Shahsavan", "url": SK + "ahmagh2e", "works": [["Lift doors", "Elevator room Building", SKM + "elevator-room-building-d1894b85f52746058865a44bc4253dc7", BY4]]},
-		{"who": "Microsoft Rocketbox", "url": "https://github.com/microsoft/Microsoft-Rocketbox", "works": [["Townspeople, in our own clothes", "Microsoft Rocketbox avatars", "https://github.com/microsoft/Microsoft-Rocketbox", MIT]]},
+		{"who": "Microsoft Rocketbox", "url": "https://github.com/microsoft/Microsoft-Rocketbox", "works": [["Townspeople and scientists, in our own clothes", "Microsoft Rocketbox avatars", "https://github.com/microsoft/Microsoft-Rocketbox", MIT]]},
 		{"who": "vrimen", "url": SK + "vrimen", "works": [["A port worker", "Just man", SKM + "just-man-e77a26778dc14b3c8f4838fe6a827dc3", BY4]]},
 		{"who": "DEYMAR", "url": SK + "deymar", "works": [["A port worker's clothes", "working sci-fi uniform+rig metahuman", SKM + "working-sci-fi-uniformrig-metahuman-3d473cb93b42434e984616279086281f", BY4]]},
 		{"who": "tegnemaskin", "url": SK + "tegnemaskin", "works": [["Comms mast", "Star Wars Short-Range Antenna", SKM + "star-wars-short-range-antenna-89f338998ae84e318aa36bbf1d29d255", BY4]]},

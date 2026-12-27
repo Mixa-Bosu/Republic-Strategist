@@ -54,7 +54,8 @@ Crowe: Yes, sir. ...In a minute, sir.
 [put looker mirror]
 [gun looker off]
 [lead looker]
-[cam lockers]
+[helmet looker off]
+[cam mirror]
 In the locker room, somebody shouts.
 [clip looker gest/angry]
 Looker: Who's put a NUMBER on it?

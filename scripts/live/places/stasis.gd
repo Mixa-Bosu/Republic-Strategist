@@ -508,10 +508,18 @@ func droid(id: String, kind: String, at: Transform3D, paint := "") -> DroidRig:
 	var d := DroidRig.create(false, false, false, kind, paint)
 	add_child(d)
 	d.transform = at
+	d.position.y = _under(at.origin)
+	if kind == "tactical":
+		# (he has others to shoot for him)
+		d.lays_down_arms()
 	if id != "":
 		men[id] = d
 		walkers[id] = {"rig": d, "was": at.origin, "yaw": at.basis.get_euler().y, "speed": 0.0, "turn": 0.0, "steps": 0.0, "kind": kind}
 	return d
+
+
+func _under(p: Vector3) -> float:
+	return float(floor_at.call(Vector2(p.x, p.z))) if floor_at.is_valid() else 0.0
 
 
 func _droids_walk(delta: float) -> void:
@@ -520,6 +528,8 @@ func _droids_walk(delta: float) -> void:
 	for id in walkers:
 		var w: Dictionary = walkers[id]
 		var d: DroidRig = w.rig
+		if stage == null or not stage.men.has(id):
+			d.position.y = lerpf(d.position.y, _under(d.position), 1.0 - exp(-9.0 * delta))
 		var v := d.position.distance_to(w.was) / delta
 		if v > 9.0:
 			v = 0.0           # (he was put there)
@@ -529,11 +539,17 @@ func _droids_walk(delta: float) -> void:
 		w.speed = lerpf(float(w.speed), v, 1.0 - exp(-14.0 * delta))
 		w.turn = lerpf(float(w.turn), spin, 1.0 - exp(-10.0 * delta))
 		if float(w.speed) > 0.18:
-			d.drive("walk_forward", clampf(float(w.speed) / 1.5, 0.45, 1.6), 0.3)
+			if d.unarmed:
+				d.drive("officer/walk", clampf(float(w.speed) / 1.31, 0.45, 1.6), 0.4)
+			else:
+				d.drive("walk_forward", clampf(float(w.speed) / 1.5, 0.45, 1.6), 0.3)
 			w.steps = float(w.steps) + v * delta
 			if float(w.steps) > 0.72:
 				w.steps = 0.0
 				noise("step_b2" if w.kind != "b1" else "step_b1", d.position, -5.0, 1.0)
+		elif d.unarmed:
+			# (he turns as he walks: small steps on the spot)
+			d.drive("officer/walk" if absf(float(w.turn)) > 0.35 else String(w.get("clip", "officer/stand")), clampf(absf(float(w.turn)) * 0.6, 0.6, 1.2) if absf(float(w.turn)) > 0.35 else 1.0, 0.45)
 		elif absf(float(w.turn)) > 0.45 and not bool(w.get("aims", false)):
 			d.drive("turn_90_left" if float(w.turn) > 0.0 else "turn_90_right", clampf(absf(float(w.turn)) / 1.5, 0.6, 1.5), 0.3)
 		else:
@@ -796,14 +812,15 @@ func build(_args: Array) -> void:
 	rim = 0.45
 	rim_col = Color("9fd8ff")
 	open_eyes()
+	level(Vector2(-2.5, -7.4), Vector2(7.6, 2.4), 0.03)
 	_room()
 	mine = pod(MINE, 180.0, 1.0)
 	pane_to(mine, 1.0)
 	_air = cold(mine.node, Vector3(0, 2.44, 0.42))
 	look_through(mine)
 	droid("droid", "tactical", mark("tac", MINE + Vector3(-0.35, 0, -2.15), 10.0))
-	droid("guard", "b1", mark("guard", Vector3(X - 2.6, 0, -1.7), 60.0))
-	droid("guard2", "b1", mark("guard2", Vector3(X + 2.9, 0, -2.5), -70.0))
+	droid("guard", "b1", mark("guard", Vector3(X - 2.6, 0, -1.7), 60.0), "security")
+	droid("guard2", "b1", mark("guard2", Vector3(X + 2.9, 0, -2.5), -70.0), "security")
 	mark("desk", MINE + Vector3(0.50, 0, -1.30), -20.0)
 	mark("desk_back", Vector3(X + 1.75, 0, -1.9), 200.0)
 	mark("tac_go", Vector3(X - 1.7, 0, -3.1), 205.0)

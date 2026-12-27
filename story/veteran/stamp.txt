@@ -43,7 +43,7 @@ Vale: ...Sir. I know where the other half is.
 [wait_for vale]
 [do pick vale]
 [wait_cue pick]
-[walk vale table_7]
+[walk vale over_table]
 [after 1.1 cam papers_back]
 [wait_for vale]
 [face vale you]

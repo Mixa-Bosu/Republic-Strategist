@@ -109,23 +109,3 @@ static func flour(r: Node3D, k := 0.8) -> void:
 			c.next_pass = CineKit.shader_mat(FLOUR, {"g": load(VetKit.GRIME), "own": (o as BaseMaterial3D).albedo_texture, "k": k,
 				"sc": 1.4 / maxf(m.get_aabb().size.y, 0.01)})
 			m.set_surface_override_material(i, c)
-
-
-## Somebody of the town (the one civilian figure the game has), in clothes of
-## his own colour. which: 0 to 5.
-const CLOTHES := ["8f8a92", "a08a78", "6d7a86", "8a7f6c", "7b6a72", "9a948a"]
-
-static func civilian(up: Node3D, at: Vector3, yaw := 0.0, which := 0) -> TrooperRig:
-	var r := TrooperRig.create(1.72 + 0.03 * (which % 3), Color.WHITE, "scientist", false)
-	r.anim_set = "hub"
-	up.add_child(r)
-	r.position = at
-	r.rotation_degrees.y = yaw
-	for m in r.find_children("*", "MeshInstance3D", true, false):
-		for i in m.mesh.get_surface_count():
-			var q := m.get_active_material(i) as BaseMaterial3D
-			if q and q.albedo_texture and q.albedo_texture.resource_path.ends_with("scientist_0.jpg"):
-				var n := q.duplicate() as BaseMaterial3D
-				n.albedo_color = Color(CLOTHES[which % CLOTHES.size()])
-				m.set_surface_override_material(i, n)
-	return r

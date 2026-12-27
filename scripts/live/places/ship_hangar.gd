@@ -368,7 +368,6 @@ func _marks() -> void:
 	mark("rack3", ShipDecks.RACK_AT + Vector3(0.85, 0, 1.3), -90.0)
 	mark("lockers", ShipDecks.RACK_AT + Vector3(2.0, 0, 2.2), 110.0)
 	mark("workshop", Vector3(-13.6, 0, 3.4), -90.0)
-	mark("pump", Vector3(15.6, 1.35, -13.4), -90.0)                              # the fuel pump by her tank, to look at
 	mark("cargo", Vector3(14.6, 0, 6.2), 90.0)
 	mark("aft", Vector3(1.6, 0, 11.0), 180.0)
 	mark("aft2", Vector3(3.4, 0, 10.6), 200.0)
@@ -438,6 +437,13 @@ func _marks() -> void:
 	for i in 6:
 		var p := AttackShuttle.spot(ship, "Seat%d" % (i + 1))
 		on.call("seat%d" % (i + 1), p.origin.x, p.origin.z, rad_to_deg(atan2(p.basis.z.x, p.basis.z.z)), AttackShuttle.FLOOR)
+	# the first two from Kamino, and the private they take for the General (pods/plain_white)
+	mark("white_1", Vector3(-4.0, 0, -17.75), 268.0)
+	mark("white_2", Vector3(-3.85, 0, -18.95), 272.0)
+	mark("white_by", Vector3(-5.75, 0, -18.25), 88.0)
+	mark("white_near", Vector3(-5.35, 0, -18.25), 88.0)
+	mark("white_back", Vector3(-10.5, 1.5, -17.6), 0.0)             # what is behind him: nothing much
+	mark("white_sgt", Vector3(-4.75, 0, -20.35), 22.0)
 	var press := AttackShuttle.hatch_place(ship)
 	mark("hatch", AT + press.origin, 90.0)              # at the button that shuts it
 
@@ -456,9 +462,10 @@ func _cameras() -> void:
 		_eyes = ["hold", "hold_in", "hatch", "cockpit"]
 		camera("ramp", AT + Vector3(4.3, 2.9, -16.6), AT + Vector3(-0.1, 1.35, -11.6), 50.0, AABB(Vector3(-8, -1, -24), Vector3(16, 4, 24.0 + nose + 1.4)))
 		camera("ramp_low", AT + Vector3(-2.5, 1.45, -16.2), AT + Vector3(0.1, 1.5, -11.4), 46.0)
+		camera("white", Vector3(-1.45, 1.85, -22.3), Vector3(-4.15, 1.2, -18.4), 46.0)
+		camera("white_2", Vector3(-7.6, 1.85, -21.2), Vector3(-4.1, 1.3, -17.9), 50.0)
+		camera("white_3", Vector3(-5.75, 1.72, -15.5), Vector3(-2.75, 1.32, -16.95), 50.0)
 		camera("engine", Vector3(10.6, 3.0, 11.6), "lead", 50.0, span.call(2.0, 15.0, 1.0, 9.5))
-		camera("pump", Vector3(9.2, 2.1, -8.7), Vector3(13.3, 1.15, -14.0), 50.0)
-		camera("pump_2", Vector3(15.0, 2.3, -8.9), Vector3(12.0, 1.1, -14.2), 52.0)
 		camera("leaves", Vector3(-8.0, 1.7, -25.0), AT + Vector3(0, 4.0, -4.0), 56.0)
 	else:
 		camera("door", Vector3(4.3, 1.9, 2.1), Vector3(1.75, 1.15, -3.2), 54.0, span.call(0.5, 9.0, -9.0, 3.4))      # (from under her wing)

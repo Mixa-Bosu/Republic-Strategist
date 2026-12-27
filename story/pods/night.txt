@@ -8,7 +8,7 @@
 [do things bar off]
 [put minks stool_2]
 [helmet minks off]
-[do hold minks book]
+[do names minks write]
 [put you bunks_out]
 [walk you bunks_in card_1]
 [cam bunks]
@@ -19,13 +19,17 @@ The Mixoo-1's bunk room, the first night on Anaxes. Seven bunks are made up, and
 [cam boots]
 A pair of boots hangs from the warm pipe on the ceiling. They're Crowe's.
 [music lost 6]
-[cam cards]
+[cam book]
 [look you minks]
 Minks has his book open on his knee. It's the one with the names.
 [look minks you]
+[after 0.5 cam cards]
 Minks: Name, number, what he was good at. I do it the same day, sir. That way I don't forget one.
 [do hold minks book]
+[cam names]
 There are seven names on the page. They're in pencil.
+[cam cards]
+[look minks you]
 ? What do you say?
 - "Why pencil?" -> pencil
 - "They might have got out." -> might

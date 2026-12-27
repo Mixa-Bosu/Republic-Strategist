@@ -17,9 +17,14 @@ const HIGH := 2.75                 # the core's walls
 const DOOR := Vector2(1.0, -6.0)
 const MAST := Vector2(-8.4, -6.6)
 const HATCH := Vector2(5.6, -1.3)
+const CABINET := Vector2(-4.55, -5.4)
 const PAD := Vector2(24.5, -7.0)
 const CRATE := [Vector2(9.6, 1.5), Vector2(4.6, 1.15)]     # it goes from there to there
-const PUSH := 1.02                 # his feet behind the middle of it
+const PUSH := 1.53                 # his feet behind the middle of it, and how far to his left that is
+const ASIDE := 0.24
+const TREADS := 0.2                # metres a second the clip's boots go
+const PUSHES := 0.27               # and what he does
+const TALL := 1.24                 # how high it is: he leans on the side of it, not on its top
 const LAST := Vector2(1.6, -2.6)   # where the last droid stands
 
 var _noise := FastNoiseLite.new()
@@ -34,7 +39,7 @@ var _hatch_smoke: CPUParticles3D
 var _lid: Node3D
 var _load: Node3D                  # the crate he pushes, and he himself
 var _load_box: Array = []
-var _pusher: Node3D
+var _pusher: LiveMan
 var _push_t := 0.0
 var _push_k := 0.0
 
@@ -43,7 +48,13 @@ func land(x: float, z: float) -> float:
 	return Terrain.height(_noise, x, z, FLAT)
 
 
+## The command post has a floor of its own, and a sill.
+func _floor(p: Vector2) -> float:
+	return maxf(lie(p.x, p.y), 0.065 if p.x > -1.6 and p.x < 3.42 and p.y < -5.05 and p.y > -10.0 else 0.0)
+
+
 func build(args: Array) -> void:
+	floor_at = _floor
 	var far := "far" in args
 	_quiet = far
 	add_child(_fx)
@@ -164,10 +175,12 @@ func _mast() -> void:
 	k.box(wall, Vector3(MAST.x, y + 0.08, MAST.y), Vector3(3.6, 0.4, 3.2), 0.4)
 	k.box(trim, Vector3(MAST.x, y + 0.3, MAST.y), Vector3(3.7, 0.08, 3.3), 0.9)
 	k.commit(self)
-	stand(FieldProps.model("cabinets", "CabinetWide", Color("d0b4a0")), MAST.x + 2.5, MAST.y + 0.9, 90.0, 1.25)
+	# (against the front wall, its doors to the yard: whoever works at it kneels
+	# clear of the building)
+	stand(FieldProps.model("cabinets", "CabinetWide", Color("d0b4a0")), CABINET.x, CABINET.y, 0.0, 1.25)
 	var c := worn(Color("191817"), 0.8, 0.5, 0.7, 0.1, 0.0)
 	for i in 3:
-		cable([Vector3(MAST.x + 2.4, y + 1.0 - i * 0.2, MAST.y + 0.7), Vector3(MAST.x + 1.9, y + 0.35, MAST.y + 0.5 + i * 0.1), Vector3(MAST.x + 0.7, y + 0.45, MAST.y + 0.3 + i * 0.1)], 0.028, c)
+		cable([Vector3(CABINET.x - 0.5, y + 1.0 - i * 0.2, CABINET.y), Vector3(CABINET.x - 1.2, y + 0.25, CABINET.y - 0.1 + i * 0.1), Vector3(MAST.x + 1.9, y + 0.35, MAST.y + 0.7 + i * 0.1), Vector3(MAST.x + 0.7, y + 0.45, MAST.y + 0.3 + i * 0.1)], 0.028, c)
 	cable([Vector3(MAST.x + 0.3, 5.6, MAST.y), Vector3(-6.4, 3.9, -7.2), Vector3(-4.6, HIGH + 0.2, -7.6)], 0.03, c)
 
 
@@ -245,7 +258,7 @@ func _yard() -> void:
 	if _load == null:
 		_load = Node3D.new()
 		add_child(_load)
-	_load.scale = Vector3(1.2 / size.x, 0.98 / size.y, 1.2 / size.z)
+	_load.scale = Vector3(1.2 / size.x, TALL / size.y, 1.2 / size.z)
 	_load.rotation.y = (CRATE[1] - CRATE[0]).angle_to(Vector2.RIGHT)
 	solid(_load.position, Vector3(1.2, 1, 1.2), rad_to_deg(_load.rotation.y))
 	_load_box = boxes[-1]
@@ -283,10 +296,10 @@ func _burning() -> void:
 func _marks() -> void:
 	start = "path"
 	for e in [["path", 0.6, 13.6, 180.0], ["path2", 1.7, 14.6, 180.0], ["gate", 0.8, 8.6, 180.0], ["yard", 0.7, 2.4, 195.0], ["yard2", 1.9, 3.3, 200.0], ["mid", 1.2, -0.4, 10.0], ["mid2", 1.7, 0.7, 340.0],
-			["door", 1.0, -5.2, 0.0], ["door_in", 1.0, -7.8, 0.0], ["step", 1.4, -3.6, 0.0], ["mast", -5.1, -5.7, 270.0], ["tank", 8.0, -3.3, 180.0], ["valve", 7.3, -3.0, 180.0],
-			["hatch", 5.4, -0.2, 170.0], ["hatch2", 6.6, -0.4, 215.0], ["crate_a", 10.9, 1.6, 266.0], ["crate_b", 5.9, 1.24, 266.0], ["rubble", -11.8, 2.6, 270.0],
-			["wreck", -1.3, 0.9, 210.0], ["wall_e", 13.3, 0.2, 100.0], ["wall_e2", 12.9, 1.6, 100.0], ["wall_e3", 11.6, 0.1, 80.0], ["scrape", 9.2, 2.9, 200.0], ["aim", 0.4, -0.2, 160.0]]:
-		mark(e[0], on(e[1], e[2]), e[3])
+			["door", 1.0, -5.2, 0.0], ["door_in", 1.0, -7.8, 0.0], ["step", 1.4, -3.6, 0.0], ["mast", CABINET.x - 0.05, CABINET.y + 1.05, 180.0], ["tank", 8.0, -3.3, 180.0], ["valve", 7.3, -3.0, 180.0],
+			["hatch", 5.4, 0.3, 170.0], ["hatch2", 6.6, -0.4, 215.0], ["crate_a", 10.9, 1.6, 266.0], ["crate_b", 5.9, 1.24, 266.0], ["rubble", -11.8, 2.6, 270.0],
+			["wreck", -1.3, 0.9, 210.0], ["wall_e", 13.3, 0.2, 100.0], ["wall_e2", 12.9, 1.6, 100.0], ["wall_e3", 11.3, 1.95, 80.0], ["scrape", 9.2, 2.9, 200.0], ["aim", 0.4, -0.2, 160.0]]:
+		mark(e[0], Vector3(e[1], _floor(Vector2(e[1], e[2])), e[2]), e[3])
 
 
 func _cameras() -> void:
@@ -323,31 +336,55 @@ func cue(what: String, args := []) -> bool:
 			up.restart()
 			return true
 		"push":
-			_pusher = figure(String(args[0])) if args.size() > 0 and not "off" in args else null
+			_leave_it()
+			if args.size() > 0 and not "off" in args and stage != null and stage.has_man(String(args[0])):
+				_pusher = stage.men[stage.key(String(args[0]))]
 			return true
 	return false
 
 
-## Shoulder to it: it goes in heaves, his boots with it.
+## His hands on the side of it, his weight behind them, and it goes as fast as
+## his boots do (Casper, Dec 25: "the guy pushing the box has his hands above
+## the box and ends up pushing air once it stops"). There it stands, he lets go.
 func _pushing(delta: float) -> void:
-	if _pusher == null or not is_instance_valid(_pusher):
+	if _pusher == null:
 		return
-	_push_t += delta
-	var heave := pow(maxf(sin(_push_t * 1.9), 0.0), 0.6)
-	_push_k = minf(_push_k + delta * 0.8 * heave / CRATE[0].distance_to(CRATE[1]), 1.0)
+	if not is_instance_valid(_pusher.rig) or _pusher.pose != "life/push_crate":
+		_leave_it()
+		return
+	var far: float = CRATE[0].distance_to(CRATE[1])
 	var way: Vector2 = (CRATE[1] - CRATE[0]).normalized()
+	_push_t += delta
+	var v := PUSHES * smoothstep(0.0, 1.2, _push_t) * clampf((1.0 - _push_k) * far / 0.25, 0.12, 1.0)
+	_push_k = minf(_push_k + delta * v / far, 1.0)
 	var p: Vector2 = CRATE[0].lerp(CRATE[1], _push_k)
 	_load.position = on(p.x, p.y, -0.02)
-	_load.rotation.x = 0.012 * sin(_push_t * 9.0) * heave
+	_load.rotation.x = 0.004 * sin(_push_t * 9.0) * v / PUSHES
 	_load_box[0] = Transform2D((_load_box[0] as Transform2D).get_rotation(), p)
-	if heave > 0.0 and fposmod(_push_t * 1.9, TAU) < delta * 1.9:
-		Sfx.play_at("drag_body", _load, -4.0, 0.1)
-	var q := p - way * PUSH
-	_pusher.position = on(q.x, q.y)
-	_pusher.rotation.y = atan2(way.x, way.y)
+	if fposmod(_push_t, 1.7) < delta:
+		Sfx.play_at("drag_body", _load, -6.0, 0.1)
+	var left := Vector2(way.y, -way.x)
+	var q := p - way * PUSH - left * ASIDE
+	_pusher.rig.position = on(q.x, q.y)
+	_pusher.yaw = atan2(way.x, way.y)
+	_pusher.rig.rotation = Vector3(0, _pusher.yaw, 0)
+	_pusher.man.clip_speed(v / TREADS)
+	var face := PUSH - 0.6 - 0.035
+	for side in ["l", "r"]:
+		var out := 1.0 if side == "l" else -1.0
+		_pusher._arms.on(side, "crate", [Vector3(ASIDE + out * 0.2, 1.06 if side == "l" else 1.09, face), Vector3(out * 0.12, 1.0, 0.1).normalized(), Vector3(0, 0, 1), 0.1], 0.3)
 	if _push_k >= 1.0:
-		_pusher = null
+		var m := _pusher
+		_leave_it()
+		m.holds("")
 		done.emit("push")
+
+
+func _leave_it() -> void:
+	if _pusher != null and is_instance_valid(_pusher.rig):
+		_pusher._arms.free_up()
+		_pusher.man.clip_speed(1.0)
+	_pusher = null
 
 
 func _last_one() -> void:
