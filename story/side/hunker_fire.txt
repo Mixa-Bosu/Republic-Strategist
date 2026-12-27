@@ -1,0 +1,360 @@
+# Hunker's gun deck (Casper, Dec 26): "he was in the side cannons area when the
+# venator was struck and the cannons went ablaze, a lot of good men were lost
+# and Hunker barely made it out with his life. Before any of this had happened
+# he had been a bit of a comedian, had a handlebar moustache which he was
+# consistently grilled for it by his higher ups ... When the explosion happened
+# he made it out unscathed but had to run back in there to stop fuel cells
+# rolling toward the fire and prevent it from spreading, in doing so he also
+# noticed a trooper burning in the flames, he ran in and dragged the trooper
+# out, and the fire caught him, taking his helmet off and being hosed down".
+# It follows on from what he says in the cockpit (Talks, "Number four gun").
+# He doesn't say the ship's name yet: that is a chapter of its own.
+[music stop 2]
+[place ship cockpit]
+[put hunker pilot]
+[put you copilot]
+[do seat pilot front]
+[cam seats_front]
+[wait 0.8]
+[look you hunker]
+Hunker: Number four gun, sir. Port side. I was a corporal.
+[after 0.4 look hunker you]
+Hunker: And I had the finest moustache in the fleet. That part's always been true.
+[wait 0.4]
+[fade out 0.9]
+[place gun_deck]
+[view room only]
+[gone you]
+[as hunker young_hunker]
+[as wick young_wick]
+[as gun1 trooper unassigned]
+[as gun2 trooper unassigned]
+[as gun3 trooper corporal unassigned]
+[as gun4 trooper unassigned]
+[music crew 3]
+[put hunker line_2]
+[put gun1 line_1]
+[put gun2 line_3]
+[put gun3 line_4]
+[put wick line_5]
+[put gun4 rack]
+[pose gun4 life/fixing]
+[helmet gun1 off]
+[helmet gun2 off]
+[helmet gun3 off]
+[helmet gun4 off]
+[do moustache hunker on]
+[put starch hall_2]
+[walk starch turn in_1 front_1]
+[cam gallery]
+[lead starch]
+[fade in 0.9]
+[wait 1.2]
+Starch: Number four gun! Stand to for inspection!
+[pose gun4 off]
+[after 0.2 walk gun4 line_6]
+[walk starch front_2]
+[cam line]
+[wait_for starch]
+[wait 0.5]
+[face starch hunker]
+[look starch hunker]
+Starch: ...Corporal. What is that?
+[cam grill]
+[look hunker starch]
+Hunker: What's what, sir?
+Starch: On your face.
+? What does the corporal tell him?
+- "That's morale, sir." -> morale
+- "It came with the helmet, sir." -> helmet
+
+[label morale]
+[set hunker_said morale]
+Hunker: That's morale, sir.
+[jump regs]
+
+[label helmet]
+[set hunker_said helmet]
+Hunker: It came with the helmet, sir. I didn't like to say anything.
+[jump regs]
+
+[label regs]
+[look gun1 hunker]
+[look gun2 hunker]
+[after 0.8 clip gun2 gest/look_away]
+Starch: It is four centimetres past regulation. Each side.
+Hunker: Thank you, sir. It's been a lot of work.
+[cam line]
+[after 0.4 look gun3 0,-4]
+[clip starch gest/sigh]
+Starch: This is your eleventh written warning.
+Hunker: I'm collecting them, sir. I heard you get a prize with the twelfth.
+Starch: You get a razor with the twelfth. Next inspection, Corporal.
+[walk starch in_1 turn hall_2]
+[look gun1,gun2,gun3 off]
+[wait 1.8]
+[clip hunker life/salute]
+[cam grill]
+Hunker: Which half, sir? Left or right?
+[cam gallery]
+[clip gun1 life/laughing]
+[after 0.5 clip gun3 life/laughing]
+[after 0.3 clip gun2 gest/nod]
+[wait 1.5]
+[look hunker wick]
+[after 0.3 face hunker wick]
+[after 0.9 walk hunker 2.05,-2.45,0 by_wick]
+[walk gun4 rack]
+[wait_for hunker]
+[cam wick]
+[face wick hunker]
+[look wick hunker]
+Hunker: You didn't laugh.
+Wick: It wasn't that funny, Corporal.
+Hunker: You're the new loader.
+Wick: Wick. Third day, Corporal.
+Hunker: Everybody laughs by the third day.
+[clip wick gest/shake]
+Wick: Then I'm behind.
+[clip hunker gest/cocky]
+Hunker: I'll get you one day, Wick.
+[music stop 1]
+[alarm on]
+[do alarm on]
+[wait 0.5]
+[cam gallery]
+[look hunker,wick,gun1,gun2,gun3,gun4 gun]
+Computer: Battle stations. Battle stations. Separatist destroyer on the port side.
+[run gun3 0.3,-1.8,-90 seat]
+[run gun1 side_l]
+[after 0.55 run gun2 0.75,-0.1,-60 side_r]
+[after 0.2 run gun4 cell_b]
+[after 0.4 run wick cell_a]
+[after 1.2 run hunker order]
+[music fight 1]
+[wait 0.8]
+Hunker: Helmets on! Wick, cells! The rest of you, make some noise!
+[fade out 0.25]
+[helmet hunker on]
+[helmet wick on]
+[helmet gun1 on]
+[helmet gun2 on]
+[helmet gun3 on]
+[helmet gun4 on]
+[do moustache hunker off]
+[put gun3 seat]
+[put gun1 side_l]
+[put gun2 side_r]
+[put hunker order]
+[put wick cell_a]
+[put gun4 cell_b]
+[face hunker gun]
+[pose gun3 rescue/use_panel]
+[cam order]
+[fade in 0.25]
+[wait 0.4]
+[clip hunker board/wave_on]
+Hunker: Fire!
+[do fire]
+[shake 16 0.5]
+[wait 1.0]
+[run wick feed]
+[after 0.4 run gun4 rack]
+[cam breech]
+[do fire]
+[shake 14 0.5]
+[wait 0.8]
+Hunker: Again! She's got a very big nose, you can't miss it!
+[do fire]
+[shake 14 0.5]
+[wait 0.7]
+[do shields flicker]
+[cam port]
+[wait 1.3]
+The blue over the gun port blinks. Off. On. Off. Like a bad lamp.
+[cam order]
+[look hunker port]
+Hunker: Who's touching the shields?
+Starch (radio): Nobody's touching the shields! Port side is down! Port side is...
+[do shields off]
+[cam port]
+[wait 0.5]
+[cam order]
+Hunker: DOWN! GET DOWN!
+[do hit]
+[sfx boom_big]
+[sfx hull_quake]
+[flash white 0.7]
+[shake 40 1.0]
+[wait 0.35]
+[fade out 0.12]
+[music stop 0.2]
+[wait 0.9]
+[do blaze]
+[gone gun2]
+[put wick lies]
+[do limp wick]
+[put starch in_3]
+[helmet starch on]
+[put gun3 deck_1]
+[put gun1 deck_2]
+[put gun4 hall_5]
+[pose gun3,gun1 off]
+[put hunker deck_3]
+[clip hunker rescue/up_from_front]
+[cam blaze]
+[lead hunker]
+[after 0.6 run gun1 in_1 hall_3]
+[after 1.5 run gun3 in_1 hall_4]
+[fade in 0.7]
+[sfx fire_loop -8]
+[wait 1.2]
+[clip starch board/wave_on]
+Starch: Out! Everybody out! Seal the deck!
+[wait 1.4]
+[run hunker in_1 out]
+[after 1.2 run starch in_1 turn hall_2]
+[wait_for hunker]
+[cam hall]
+[face hunker in_1]
+[pose gun1 hurt/idle]
+[after 0.4 pose gun3 life/kneel]
+Not a scratch on him. Not one.
+[look hunker gun1]
+Hunker: One. Two. Three... Twelve. There's twelve of us. Where's everybody?
+[do roll]
+[sfx hit_metal]
+[cam cells]
+[wait 1.6]
+[cam hall]
+[look hunker,starch,gun1,gun4 in_1]
+Starch: The rack's gone. That's the fuel cells. If those reach the fire...
+[cam cells]
+[wait 0.8]
+[cam hall]
+Hunker: Hold that door.
+Starch: Corporal, NO!
+[run hunker in_1 lever]
+[after 0.6 run starch turn in_1 in_3]
+[after 1.1 run gun4 hose]
+[cam lever]
+[wait_for hunker]
+[clip hunker rescue/use_panel]
+[wait 0.8]
+[do stop]
+[sfx hit_metal]
+[shake 5 0.2]
+[wait 0.7]
+Hunker: Ha! Got you. All four of you.
+[do burn wick on]
+[wait 0.5]
+[look hunker wick]
+[cam lies]
+[wait 1.2]
+Something moves in the fire. Something with a helmet on.
+[cam lever]
+Hunker: ...Wick.
+[run hunker at_wick]
+[cam lies]
+[wait_for hunker]
+[do hold hunker wick]
+[wait 0.3]
+Hunker: I've got you! I've got you, Wick, don't you dare...
+[do drag hunker wick]
+[after 1.5 do burn hunker on]
+[wait 1.8]
+[cam smoke]
+[clip starch board/wave_on]
+Starch: HOSE! Get the hose on them!
+[wait_cue drag]
+[do hose on]
+[cam hosed]
+[do burn wick off]
+[after 1.1 do burn hunker off]
+[wait 2.2]
+[fade out 0.4]
+[do hose off]
+[helmet hunker off]
+[helmet gun1 off]
+[helmet gun3 off]
+[do burnt hunker]
+[put wick saved]
+[do lies wick]
+[put hunker knee]
+[pose hunker life/on_floor]
+[put starch over]
+[pose starch life/kneel]
+[put gun4 hose_2]
+[put gun1 by_1]
+[put gun3 by_2]
+[pose gun3 life/sad_floor]
+[face gun4,gun1 hunker]
+[look starch wick]
+[look gun4,gun1 hunker]
+[alarm off]
+[do alarm off]
+[music lost 4]
+[cam after]
+[wait 0.7]
+[fade in 0.8]
+[wait 1.0]
+[look hunker wick]
+Hunker: Is he breathing?
+Starch: He's breathing, Corporal. You got him out.
+[look starch hunker]
+[wait 0.6]
+[cam after_close]
+Hunker: Good. That's... good.
+[wait 0.5]
+Hunker: Is it gone?
+[look hunker starch]
+[look gun1,gun3 off]
+Nobody says anything. For once, nobody laughs.
+[cam after]
+Starch: ...It was a very fine moustache, Corporal.
+[wait 0.9]
+[cam after_close]
+Hunker: That ship out there. The one that hit us.
+Hunker: Somebody get me her name.
+[wait 0.6]
+[fade out 1.4]
+[as hunker hunker]
+[place ship cockpit]
+[put hunker pilot]
+[put you copilot]
+[do seat pilot cabin]
+[cam seats]
+[look you hunker]
+[look hunker you]
+[fade in 1.0]
+[wait 0.6]
+Hunker: Twelve of us on number four gun, sir. Six came out.
+Hunker: And the man on the floor was Wick.
+? What do you say?
+- "You went back for him." -> back
+- "Did he laugh, after that?" -> laugh
+
+[label back]
+[set fire_said back]
+[clip hunker gest/nod]
+Hunker: I went back for the cells, sir. He was a surprise.
+Hunker: Best surprise I ever had.
+[jump last]
+
+[label laugh]
+[set fire_said laugh]
+Hunker: You'd think so, wouldn't you? I pull the man out of a burning ship. I thought, he owes me one now. One laugh.
+Hunker: Nothing. Not once.
+[jump last]
+
+[label last]
+[look hunker off]
+[do seat pilot front]
+[wait 1.0]
+[cam seats_front]
+Hunker: So when the Bastion went, and he was on the wrong side of it...
+[wait 0.7]
+Hunker: I pulled him out of one burning ship, sir. I couldn't get back for the second.
+[wait 1.6]
+[fade out 1.2]
+[end]

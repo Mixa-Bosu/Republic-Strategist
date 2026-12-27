@@ -657,7 +657,7 @@ func _goal_list(b: Dictionary) -> Array:
 		var fl: Dictionary = Game.space.unit_by_id(b, fid)
 		var row := {"kind": "flag", "icon": "flagship", "title": "Destroy flagship", "done": goals.get("flag_down", false), "bar": 0.0, "note": "", "col": UITheme.ACCENT}
 		if row.done:
-			row.tip = "Flagship destroyed. Enemy fleet retreating."
+			row.tip = "%s Enemy fleet retreating." % ("Ship disabled." if fl.has("story") else "Flagship destroyed.")
 		elif fl.is_empty() or fl.gone:
 			row.note = "Escaped"
 			row.tip = "Flagship escaped"
@@ -679,6 +679,8 @@ func _goal_list(b: Dictionary) -> Array:
 			var scr: float = Game.space.screen(b, fl)
 			if scr > 0.0:
 				row.tip += " Escort protection: %d%%." % int(scr * 100)
+		if fl.has("story"):
+			row.title = "Disable the %s" % fl.name      # (Hunker's: she stays in one piece whatever hits her)
 		out.append(row)
 	if goals.has("orbit"):
 		var st: Dictionary = view._orbit_state(b)

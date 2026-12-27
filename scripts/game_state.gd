@@ -2837,6 +2837,8 @@ func next_plot(id: String) -> Dictionary:
 	for c in Talks.plot(id):
 		if story.get("done", {}).has(c.id):
 			continue
+		if String(story.get("early", "")) == c.id:
+			return c   # (the dev menu wants it now)
 		if not SoFar.has(String(c.get("after", ""))):
 			continue   # not till that's happened
 		if turn >= int(c.turn) and rel(id) >= int(c.rel):
@@ -2867,6 +2869,7 @@ func finish_talk(talk_id: String) -> void:
 		story.checkin_at = _now() + float(Talks.CHECKIN.every)
 	else:
 		story.done[talk_id] = true
+		Emberwake.told(talk_id)
 	queue_save()
 
 
@@ -3075,6 +3078,7 @@ func load_data(data) -> bool:
 	Handbooks.sync()
 	Perks.sync_all()
 	Finds.sync()
+	Emberwake.sync()
 	Beside.sync()
 	Veteran.sync()
 	Contacts.sync()
@@ -3951,6 +3955,7 @@ func space_battle_over(b: Dictionary, won: bool) -> void:
 			_report("Attack broken off: %s. Fleet falling back for repairs." % pname, "space_lost", {"planet": pname})
 		else:
 			_report("Space battle lost: %s" % pname, "space_lost", {"planet": pname})
+	Emberwake.fought(b, won)
 	changed.emit()
 
 
@@ -4990,7 +4995,7 @@ func add_derelict(b: Dictionary, u: Dictionary, admiral := "", how := "") -> Dic
 	else:
 		d.leader = _tactical_droid()
 	if String(u.get("story", "")) != "":
-		SideStories.dress_prize(d)   # Hunker's Emberwake (v0.52)
+		Emberwake.dress_prize(d)   # Hunker's
 	d.habit = DeckPlans.habit(d)
 	if d.habit == "bridge" and prize_green(d):
 		d.habit = "book"         # (one heavy at the bridge is enough on your first two)
@@ -5275,7 +5280,7 @@ func _leader_slips(d: Dictionary, when: String) -> void:
 func _prize_lost(d: Dictionary, why: String) -> void:
 	if d.has("story"):
 		_prize_gone(d)
-		SideStories.prize_lost(d)   # towed back to their yards, to be fought again
+		Emberwake.prize_lost(d)   # (to be fought again)
 		return
 	var pname: String = planets[d.pid].name
 	_report(why % [prize_title(d), pname], "prize_lost", {"ship": prize_title(d), "planet": pname})
@@ -5392,6 +5397,7 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 	var adm_id := String(d.get("admiral", ""))
 	if has_leader and who == "caught":
 		d.leader_gone = true
+		d.caught = true
 		if adm_id != "":
 			admiral_fate(adm_id, "captured", {"label": pname})
 			lines.append("In the brig: %s. +%d credits." % [String(d.leader.name), Admirals.CAPTURE_BOUNTY])
@@ -5446,7 +5452,7 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 			if has_leader and who == "aboard":
 				_leader_slips(d, "before the prize crew got in")
 				who = "escaped"
-			lines.append_array(SideStories.prize_taken(d, who))
+			lines.append_array(Emberwake.prize_taken(d, who))
 		else:
 			Senate.add(sen, "Captured the %s" % String(d.name))
 			lines.append("Hull sold to the Republic. Senate support: +%d." % sen)
@@ -5516,6 +5522,8 @@ func ship_fx(a: Dictionary) -> Dictionary:
 		fx["dmg"] = float(fx.get("dmg", 0.0)) + more
 	if lab.has_perk("reactor_2"):
 		fx["shield"] = float(fx.get("shield", 0.0)) + 0.05
+	if a.get("mended", false):
+		fx["shield"] = float(fx.get("shield", 0.0)) + Emberwake.MENDED      # Hunker's own work (the Emberwake)
 	return fx
 
 

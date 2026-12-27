@@ -1,0 +1,91 @@
+# The Emberwake's trail, 1: the freighter captain on Carida, on the holotable
+# ([do call toll]: ShipToll). What he saw is what to look for at Kuat: her port
+# shields go out, and that is HER left. His names and words are ours.
+[place ship command]
+[music crew]
+[put chime post_chime]
+[put vale post_vale]
+[put minks table_3]
+[put hunker table_5]
+[put you table_8]
+[look minks,hunker,you 0,0]
+[cam war_low]
+[wait 0.5]
+[face chime you]
+Chime: That's him, sir. The Patient Bantha. He's very keen to talk.
+[wait 0.3]
+[do call toll]
+[cam call]
+[look minks,hunker,you,chime toll]
+[wait 0.9]
+Toll: Is it on? Have I... oh, look at you all. You're tiny!
+[cam table_low]
+Chime: That's you, Captain. You're the hologram.
+[cam call]
+Toll: Am I? Well, well. Toll's the name. Forty years on this run and never a scratch on her. One scratch.
+[cam table]
+[clip hunker gest/hands_forward]
+Hunker: Captain, the Venator. You waved at her.
+[cam call]
+Toll: I wave at everybody. Costs nothing. She comes out of the dark, nose to nose with me, big grey lady in Republic paint. So I give her the lamps. Flash, flash. And do you know what she did?
+[cam table_low]
+Hunker: She blinked.
+[cam call_close]
+Toll: She BLINKED at me! How did you know that?
+[wait 0.4]
+Toll: All down the one side. Shields off, shields on, shields off. Like she'd got something in her eye.
+[cam table_low]
+[look hunker toll]
+Hunker: Which side? Captain, this matters. Which side?
+[cam call_close]
+Toll: My right. No, hang on. She was coming at me, wasn't she? So that's... HER left.
+[wait 0.5]
+[cam table_low]
+[look hunker you]
+Hunker: Port side. That's my gun deck, sir. That's her.
+[cam call]
+Toll: And here's the funny part. I look down to see who I'm waving at, and she's the Vigilant. I look up. I look down. Now she's somebody else. Names going round like a sabacc table.
+[cam table]
+[look chime you]
+Chime: She's changing her codes. You can't do that from the ship, sir. Somebody's sending them to her. There'd have to be a relay.
+[cam call]
+Toll: Oh, like the one on Chandrila? On the old weather station. Went up last month. Ever so many droids. I said to myself, that's a lot of droids for the weather.
+[cam table_low]
+[look minks toll]
+Minks: And you didn't tell anybody?
+[cam call]
+Toll: I told everybody! But nobody listens to a man who carries bantha feed.
+[cam table_low]
+[clip minks gest/sigh]
+[look minks you]
+Minks: Chandrila. Send a detachment, General, and do it quietly. If those droids get a call out, she'll know we're coming.
+[cam call]
+[look you toll]
+? What do you tell the captain?
+- "You've been a great help, Captain." -> help
+- "Keep waving." -> wave
+
+[label help]
+[set toll help]
+Toll: Have I? Well. You're the first that's said so.
+[jump bye]
+
+[label wave]
+[set toll wave]
+Toll: Always do. Always do.
+[jump bye]
+
+[label bye]
+Toll: Now, how do I turn this off? Is it the red one, or is that the cargo d...
+[do call off]
+[sfx radio_static -8]
+[wait 0.7]
+[cam table_low]
+[look minks,hunker,you off]
+[do map chandrila]
+[wait 0.4]
+Vale: ...Was that the cargo doors?
+[clip hunker gest/nod]
+Hunker: That was the cargo doors.
+[wait 0.8]
+[end]

@@ -39,7 +39,7 @@ extends LiveSet
 ## Cameras: one in the corner of every room, and for a talk
 ##   table table_low table_far war_low window desk bank bank_2 box call | hall_door | cards marker_bunk boots
 ##   cider_bunk bunks_door | exam scan screen screen_men | cell cell_low cell_out cell_in | seats
-##   seats_front | hatch mess_table
+##   seats_front yards | hatch mess_table
 ##
 ## What it does ([do ...]):
 ##   lights day|quiet|red|low|off       the whole ship (a word more: at once)
@@ -59,6 +59,9 @@ extends LiveSet
 ##   show stamp|form|off                Odom's docket over the table and half a stamp, then the tag
 ##                                      with the other half (ShipPapers)          [wait_cue show]
 ##   call odom                          Ferris Odom, as the patrol's set sends him; [do switch odom on|off]
+##   call toll                          an old freighter captain, for the Emberwake (ShipToll)
+##   yards on                           the queue over Kuat outside the cockpit; then yards talks|test|
+##                                      pick|caught|fires (ShipYards, camera `yards`) [wait_cue yards]
 ##   cell ID                            who sits in there by nobody's name: [do cell renn]
 ##   (and what people do with their hands: ShipActs)
 ##   meal MARK                 a tray with a dinner on it before that seat, and nobody there
@@ -237,6 +240,7 @@ var _planet_at := Vector3.ZERO
 var _pilots := {}              # seat -> {node, yaw, want, mark}
 var acts := ShipActs.new(self)
 var papers: ShipPapers
+var yards: ShipYards
 var switch_at := []            # where Odom's hand goes for the switch (his own frame)
 
 
@@ -917,6 +921,8 @@ func _cameras() -> void:
 	camera("cell_in", BRIG_AT + CELL + Vector3(0.4, 1.98, -0.55), BRIG_AT + Vector3(0.0, 1.3, 1.2), 54.0)
 	camera("seats", COCKPIT_AT + Vector3(0.1, 1.75, 0.55), COCKPIT_AT + Vector3(-0.35, 1.15, -2.2), 60.0)
 	camera("seats_front", COCKPIT_AT + Vector3(0.62, 1.72, -2.85), COCKPIT_AT + Vector3(-0.1, 1.12, -1.0), 58.0)
+	camera("yards", COCKPIT_AT + Vector3(0.0, 1.95, -3.45), COCKPIT_AT + Vector3(0.0, -3.6, -118.0), 36.0)
+	cams["yards"].thing = true
 	camera("hatch", ms(0.9, 11.1, 1.8), ms(3.6, 12.7, 1.3), 52.0)
 	camera("mess_table", ms(-1.1, 12.9, 1.75), ms(0.45, 10.7, 0.95), 52.0)
 
@@ -1224,6 +1230,8 @@ func _call_up(ids: Array) -> void:
 		var rig: TrooperRig
 		if id == "odom":
 			rig = ShipOdom.make()
+		elif id == "toll":
+			rig = ShipToll.make(tall)
 		else:
 			var look := _stage.look_of(id) if _stage != null else VnBust.look_of(id)
 			if look == "":
@@ -1234,6 +1242,8 @@ func _call_up(ids: Array) -> void:
 		add_child(rig)
 		if id == "odom":
 			switch_at = ShipOdom.settle(rig)
+		elif id == "toll":
+			ShipToll.settle(rig)
 		for g: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			g.extra_cull_margin = 2.0
@@ -1451,6 +1461,8 @@ func cue(what: String, args := []) -> bool:
 				_ring_k = _ring_want
 		"outside":
 			outside(a)
+		"yards":
+			_see_yards(args)
 		"lift":
 			for l in _lifts:
 				l.want = {"open": 1, "shut": 0}.get(a, -1)
@@ -1619,6 +1631,8 @@ func _enter_tree() -> void:
 func tick(delta: float) -> void:
 	super(delta)
 	acts.tick(delta)
+	if yards != null:
+		yards.step(delta)
 	if papers != null and papers.what != "":
 		papers.tick(delta)
 		if papers.what == "" and _above == "papers":
@@ -1745,12 +1759,25 @@ func _show() -> void:
 		for e in _lamps:
 			(e.l as Light3D).shadow_enabled = e.shadow and e.in == here
 	# (the sky goes where you go)
-	var out: bool = here in ["cockpit", "mess"] or see.war
+	var out: bool = (here in ["cockpit", "mess"] or see.war) and yards == null
+	if yards != null:
+		yards.visible = here == "cockpit"
+		room.visible = here != "cockpit"       # (out there now, where nobody sees it otherwise)
 	(info.window_dome as Node3D).visible = out
 	(info.window_planet as Node3D).visible = out and _out == "space"
 	var off := Vector3(COCKPIT_AT.x + 9.0, 0.0, COCKPIT_AT.z) if here == "cockpit" else Vector3.ZERO
 	(info.window_dome as Node3D).position = _dome_at + off
 	(info.window_planet as Node3D).position = _planet_at + off
+
+
+## What hangs over Kuat instead of the painted dome.
+func _see_yards(args: Array) -> void:
+	if yards == null:
+		yards = ShipYards.make(env)
+		yards.position = COCKPIT_AT + Vector3(0, 1.7, 0)
+		add_child(yards)
+		yards.over.connect(func(): done.emit("yards"))
+	yards.cue(args)
 
 
 func _dress_men() -> void:

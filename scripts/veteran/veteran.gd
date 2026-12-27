@@ -524,20 +524,12 @@ static func retake() -> void:
 
 
 ## Nobody can ask you to go there meanwhile: what somebody asked for before is
-## called off, and the Emberwake hides over another world.
+## called off.
 static func _call_off() -> void:
 	for reg in Contacts.PEOPLE:
 		if String(Contacts.offer(reg).get("pid", "")) == WORLD:
 			Contacts.state(reg).offer = {}
 			Contacts._rest(reg)
-	var e := SideStories.ember()
-	if String(e.get("pid", "")) == WORLD and String(e.get("step", "")) in ["news", "hunt"]:
-		var to := SideStories.behind_the_lines()
-		var ship := SideStories.ember_army()
-		e.pid = to
-		Game.flags["ember_world"] = String(Game.planets[to].name)
-		if not ship.is_empty():
-			ship.planet = to
 
 
 ## Ships of yours on their way there turn round; one that is there already goes

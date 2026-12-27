@@ -34,7 +34,7 @@ const TYPES := {
 	"win_space": {"by": "hc_navy", "title": "Win the orbit: {target}", "target": "enemy", "events": ["space_won"],
 		"need": 1, "hours": 72, "credits": 550, "supplies": 40,
 		"brief": "The Navy needs the orbit over {target}. Win the space battle there within {time}."},
-	"flagship": {"by": "hc_navy", "title": "Destroy a flagship", "events": ["flagship_down"],
+	"flagship": {"by": "hc_navy", "title": "Destroy a flagship", "events": ["flagship_down", "ember_down"],
 		"need": 1, "hours": 120, "credits": 800, "supplies": 50,
 		"brief": "Separatist fleets fall apart without their flagships. Bring one down within {time}. Any one will do."},
 	"hold_skies": {"by": "hc_navy", "title": "Hold an orbit", "events": ["space_held", "orbit_held", "space_won"],

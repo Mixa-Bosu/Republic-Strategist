@@ -1,91 +1,178 @@
-# Hunker's side story, part 1 (v0.52). Casper (Dec 21): "SGT Hunker: a stolen
-# Republic ship that burnt his hair (he couldn't hit back, she was Republic).
-# News comes over the long-range comms (only after that's built): the Seps
-# took her and secretly use her against the Republic. He wants to go behind
-# enemy lines, take the ship's commander and reclaim her for the 77th."
-# She's a Venator (Casper); the name, the Emberwake, is ours.
-# {ember_world}: the Separatist world she's over (SideStories.behind_the_lines).
-[place ship command]
-[music crew]
-[put chime post_chime]
-[put hunker desk]
-[put you lift]
-[put soi bank]
-[put rook window_1]
-[walk you table_1]
-[cam war]
-[sfx call_in 3]
-[wait 1.2]
-[cam table]
-[face chime you]
-Chime: Sir? The long-range array hears a lot more than Kamino. Convoy reports, distress calls, Separatist chatter, all of it.
-[cam table]
-[do map {ember_world}]
-Chime: This one came in an hour ago. A Republic supply convoy was hit near {ember_world}. The survivors say a Venator dropped out of hyperspace beside them.
-Chime: Republic colours. Republic codes. They flashed her a hello. Then she opened fire.
-[cam desk]
-[face hunker chime]
-[wait 0.6]
-Hunker: Did they give her name, Chime?
-[cam table_low]
-Chime: The... Emberwake, Sergeant. Do you know her?
-[cam desk]
-Hunker: I know her.
-[wait 0.5]
-[fade out 0.4]
+# The broadcast (Casper, Dec 26): "Hunker is talking to Chime and Vale in the
+# command hub, in the background the republic all station comms are playing, and
+# Hunker overhears the name of the venator he hates ... seized by the
+# separatists and was being used to fool republic forces into believing its a
+# friendly, before opening fire ... now that it's owned by the separatists he is
+# "legally" allowed to open fire on it, however Minks butts in and tells him
+# that will not be happening ... Reluctantly, Hunker agrees ... and talks himself
+# through his thoughts eventually being satisfied if he claims it back for the
+# republic, he just wants to fix the venator himself". Then the first lead.
+# It opens where she did it last: over Umbara, on the 38th's own radio.
+[music stop 1]
 [cine hail ship=venator]
-[fade in 0.4]
-Hunker: Two years back, she went missing out of the yards. Nobody said a word about it. A paperwork error, they told us.
-Hunker: Then one day she drops in on my squadron. Republic paint, Republic codes, right where a friendly should be. We waved.
+[fade in 0.8]
+[wait 1.2]
+Officer (radio): Unknown Venator, this is the 38th, over Umbara. You're a long way from home.
+Venator (radio): Good evening, 38th. We're the Vigilant. We heard you could use a hand.
+Officer (radio): Vigilant, you have no idea. Come alongside. Somebody put the caf on!
+[wait 0.6]
+Venator (radio): That's very kind of you.
 [sfx turbolaser -8]
 [shake 10 0.4]
 [flash orange 0.4]
-Hunker: She opened up on us. And I couldn't fire back, sir. Every rule I had said she was one of ours, right up until my canopy cooked.
-Hunker: That's where my hair went, before anybody asks. Never grew back right.
+Officer (radio): She's firing! Vigilant, you're firing on... ALL SHIPS, SHE'S FIRING ON US!
+[wait 1.4]
 [fade out 0.4]
+[wait 0.6]
 [place ship command]
-[put you table_1]
-[put minks table_3]
-[put hunker table_5]
+[music crew]
 [put chime post_chime]
-[put soi table_7]
-[put rook window_1]
-[do map {ember_world}]
-[look you,minks hunker]
-[cam table_low]
-[fade in 0.4]
-Minks: So the Separatists have a Venator, and they fly her in our colours. Nobody shoots at her until it's far too late.
-[cam table_far]
-[clip hunker gest/shake]
-Hunker: Not for much longer, Commander. She's over {ember_world}, behind their lines. Let me go and get her, sir.
-Hunker: We knock her out in orbit. Not to pieces, just enough that she can't run. Then a detachment boards her, and I want her captain.
+[put vale -0.42,-1.98,24]
+[put hunker 1.05,-2.0,250]
+[put minks 5.3,-4.4,150]
+[pose minks walk/reading]
+[put you lift]
+[face chime,vale hunker]
+[look chime,vale hunker]
+[walk you table_1]
+[cam vale_says]
+[clip hunker gest/hands_forward]
+[fade in 0.6]
+[wait 0.4]
+Hunker: So the Hutt looks up, and he says, "That's not my ladder."
+[wait 0.9]
+[clip hunker gest/cocky]
+Vale: ...Is that the end?
+Hunker: That's the end, Vale.
+[clip chime gest/thoughtful_shake]
+Chime: I don't think I followed the ladder.
+[sfx radio_static -12]
+[meanwhile]
+Announcer (radio): All stations, all stations. Republic fleet traffic. Convoy nine-four is running late...
+Vale: Does the Hutt get the ladder back?
+[after 0.3 clip hunker gest/annoyed_shake]
+Hunker: It's not about the ladder, it's about the...
 [cam table]
+Announcer (radio): ...warning to all space operatives in this sector. A Republic Venator has been seized by the Separatists. She is flying our colours and sending our codes.
+[look hunker off]
+[clip hunker gest/look_away]
+Hunker: ...it's about the Hutt.
+Announcer (radio): She answers as a friendly. Then she opens fire. The 38th Armoured Division have lost ships over Umbara. She has since slipped behind our own lines, heading for the Core.
+[cam vale_says]
+Vale: That's a bit close.
+Announcer (radio): Her name is the Emberwake. I say again, the Emberwake. Do not...
+[face hunker post_chime]
+[look hunker post_chime]
+[look vale,chime hunker]
+[music stop 1]
+[wait 0.8]
+Hunker: Turn that up.
+Chime: Sergeant?
+[walk hunker 0.85,-1.5,235]
+Hunker: Turn it UP, Chime!
+[sfx radio_static -8]
+[cam table_low]
+Announcer (radio): ...the Emberwake. If you can't see who is on her bridge, keep your distance. All stations, message ends.
+[after 0.4 look you hunker]
+[after 0.2 pose minks off]
+[after 0.6 face minks hunker]
+[wait 0.9]
+[face hunker vale]
+[clip hunker life/laughing]
+[cam table]
+Hunker: She's theirs. Vale. She's THEIRS!
+Vale: Sergeant, that sounds like bad news.
+[after 2.5 walk vale post_vale]
+[clip hunker gest/hands_forward]
+Hunker: All those years I couldn't lay a finger on her. She was Republic property! There's a form for scratching Republic property, Vale. I've filled it in twice.
 [face hunker you]
-Hunker: Somebody on that bridge knows who signed her over. And then she flies for the 77th, the way she should have all along.
-? What do you tell him?
-- "Go and get her, Sergeant." -> go
-- "Revenge makes bad pilots, Hunker." -> careful
-
-[label go]
-[set ember_order go]
-[clip hunker life/salute]
-Hunker: Sir. Yes, sir.
-[jump plan]
-
-[label careful]
-[set ember_order careful]
-[clip hunker gest/sigh]
-Hunker: It's not revenge, sir. Well. It's not only revenge.
-Hunker: She's killing our people in our own colours. Every day she flies, somebody else waves at her.
-[look minks you]
-Minks: He's right, General. And a Venator is a Venator. We could use one.
-[jump plan]
-
-[label plan]
+[look hunker you]
+[look chime hunker]
+[cam war_low]
+Hunker: And now she isn't. I'm legally allowed to shoot her!
+[walk hunker table_4]
+[music crew 4]
+Hunker: Give me eight bombers, sir. Give me four. Give me one, and a run-up.
+[walk minks table_5]
+Minks: That will not be happening.
+[after 0.3 face hunker minks]
+[after 0.2 look hunker,you minks]
+[wait 1.0]
+Hunker: ...Commander.
+[wait_for minks]
+[face minks hunker]
 [cam table_low]
-Hunker: She doesn't run, sir. Never has. Her captain thinks nobody would dare. Bring enough ships to {ember_world} to win the fight in orbit, and she'll still be there at the end of it.
+Minks: A Republic asset doesn't stop being one because the wrong people are sitting in it. That's a Venator, Sergeant. Do you know what I'd do for another Venator?
+Hunker: She's cursed, Commander.
+[clip minks gest/shake]
+Minks: I can live with cursed. We take her back. In one piece.
+Hunker: In one...
+[clip hunker gest/sigh]
+[wait 0.8]
+[face hunker you]
+[look hunker you]
+Hunker: Sir?
+? What do you tell him?
+- "She'd be your ship to fix, Sergeant." -> fix
+- "Can you keep your finger off the trigger?" -> trigger
+
+[label fix]
+[set ember_order fix]
+[clip hunker gest/look_away]
+Hunker: ...Mine to fix.
+[jump window]
+
+[label trigger]
+[set ember_order trigger]
+Hunker: My finger, sir? Yes. The rest of me might need a minute.
+[jump window]
+
+[label window]
+[walk hunker window_2]
+[look you,minks hunker]
+[after 0.6 look vale,chime hunker]
+[wait_for hunker]
+[cam window]
+[wait 0.6]
+He talks to the window. Mostly to himself.
+Hunker: Fine. That's fine. I don't get to blow her up.
+[clip hunker gest/dismissing]
+Hunker: It's not as if it's her fault. They pushed her out of the yard half finished, with a hole in her side nobody would look at. That's not her fault.
+[wait 0.4]
+Hunker: ...It's a bit her fault.
+[clip hunker gest/thoughtful_shake]
+Hunker: But if I blow her up, that's it. She stays broken. If I get her back, I can open up that panel and mend the one thing I ever asked them to mend.
+[wait 0.6]
+[face hunker you]
+[look hunker you]
+[clip hunker gest/hard_nod]
+Hunker: Right. I'll take her back, sir. And I'm doing those shields myself. If anybody says "too expensive", I want Lieutenant Rook stood behind me.
+[cam table_low]
+[clip minks gest/nod]
+Minks: Good man.
+[cam chime]
+[face chime you]
+[look chime you]
+[clip chime gest/hands_forward]
+Chime: Sir? There might be something on her already. A freighter captain, on the open band. He's been telling everybody on Carida that he waved at a Venator.
+[walk hunker table_4]
+Chime: He says she blinked at him.
+[wait 0.5]
+[cam table_low]
+[look hunker chime]
+Hunker: ...She blinks.
+[look hunker you]
+Hunker: That's her, sir. That's her!
+[do map carida]
+[cam war_low]
+[face minks,you table_8]
+Minks: Carida's one of ours. Any ship of yours can go and ask him, General.
+[wait 0.6]
+[cam table_low]
+[look vale hunker]
+Vale: Sergeant? Did he get the ladder back?
 [cam table]
-[after 2.0 walk hunker desk]
-Hunker: Then it's the Prizes board, like any ship adrift. Except nobody strips her. We take her whole.
+[clip hunker gest/shake]
+Hunker: No, Vale. Nobody gets the ladder back.
 [wait 0.8]
 [end]

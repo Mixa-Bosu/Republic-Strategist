@@ -1398,6 +1398,12 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		if job.is_empty():
 			Beside.over(reg, winner == Game.REPUBLIC, battle.pod_unhurt())
 			battle.report.title = "Relieved: %s" % Regiments.title(reg) if winner == Game.REPUBLIC else "Relief force back aboard"
+		elif job.has("ember"):
+			var loud: bool = battle.mission != null and battle.mission.loud
+			Emberwake.relay_over(winner == Game.REPUBLIC, loud)
+			battle.report.title = String(job.own.won if winner == Game.REPUBLIC else job.own.lost)
+			if winner == Game.REPUBLIC:
+				more = [["comm", "The Emberwake: %s" % ("warned by the relay" if loud else "not warned")]]
 		else:
 			# What their commander asked for (Contacts): what he makes of it.
 			var tank: Dictionary = battle.mission.armour if battle.mission != null else {}
@@ -2156,7 +2162,7 @@ func _call_relief(army_id: int) -> void:
 	var a := Game.army_by_id(army_id)
 	if a.is_empty() or Muster.relief_row(a).is_empty():
 		return
-	var no: String = Beside.problem(a) if Beside.here(a) != "" else Contacts.problem(a)
+	var no: String = Beside.problem(a) if Beside.here(a) != "" else (Emberwake.problem(a) if Emberwake.here(a) else Contacts.problem(a))
 	if no != "":
 		room.toast(no)
 		return
@@ -2176,6 +2182,9 @@ func _start_relief(army_id: int, from := -1, squad_name := "") -> void:
 	if reg == "" and not a.is_empty():
 		reg = Contacts.here(a)
 		job = Contacts.row(reg) if reg != "" else {}
+	if reg == "" and not a.is_empty() and Emberwake.here(a):
+		reg = "77"                     # (only your own men: Hunker's droid relay)
+		job = Emberwake.row()
 	if reg == "":
 		return
 	var party := Beside.party(a)

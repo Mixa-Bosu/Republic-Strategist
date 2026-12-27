@@ -3,6 +3,22 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.181 (Dec 28): Sergeant Hunker, his moustache and the ship he hates
+Casper wrote Hunker's story: "SGT Hunker talks about his days the more you get to know him and eventually says the name of the venator which had burnt his hair, he was in the side cannons area when the venator was struck and the cannons went ablaze". It takes the place of the short Emberwake story of v0.52.
+
+- **Five new talks in the cockpit**, one after the other as he gets to trust you: the handlebar, number four gun, the bombing run, the cursed ship and, at the very end, port side.
+- **The gun deck, years ago:** Corporal Hunker, twelve men, one very big cannon and an inspection he doesn't take seriously. Then the shields go out. The deck burns, the fuel cells roll for the fire, he goes back in to stop them and comes out with a man he drags by his armour. You see him without his helmet, before and after. It's a new place, built in 3D: the guns and the hull port, the cell rack, the corridor outside.
+- **The broadcast** opens over Umbara, on the 38th's own radio, with the shot of her from v0.176: they ask her to come alongside. With the long-range array up, the all-station channel is on in the war room while Hunker talks to Chime and Vale. The Separatists have her, and she waves at Republic ships before she fires. He wants to shoot, Commander Minks wants her back, and Hunker talks himself round.
+- **Finding her** takes three steps now, all in the Core: a freighter captain on **Carida** who waved back (any ship of yours), a **droid relay on Chandrila** that feeds her the codes (a detachment lands: three generators, and if they get a call out she'll be warned), and **Kuat**, where she waits in the repair queue between two Venators that belong there.
+- **Which one is she?** The yards test the shields of all three, and only Hunker's fault is on the port side. Pick the right one and she starts the battle with that side open. Pick the wrong one and she fires first.
+- **The battle of Kuat:** her port shields go out every now and then, for a few seconds, and whatever hits her then goes in deep. She's never destroyed. If you lose she's still in the queue, with the damage you did.
+- **Aboard:** Captain Teske to catch, as before. Then Hunker goes to look at the gun deck again, and at a panel nobody has opened since the yards closed it.
+- **She joins the 77th Expeditionary Fleet** badly damaged and still blinking. Hunker mends her shields in 15 turns, and after that they're 25% better than any Venator's.
+- **Text boxes** keep clear of everybody's whole helmet in every scene. When they stand shoulder to shoulder, a box hangs under the speaker's chin.
+- An older save: if you were still looking for her, the story starts at Hunker's talks. If she's adrift or yours already, that stands, he tells you his side of it all the same, and he mends her.
+- The dev menu has a section for all of it: his next talk, each scene, the relay, the battle.
+- For other code: `scripts/emberwake.gd` (the steps are listed at the top), `scripts/live/places/gun_deck.gd`, `scripts/live/handlebar.gd` (the moustache, and a burnt face), `scripts/live/live_drag.gd` (one man drags another), `scripts/live/ship_yards.gd` and `scripts/live/ship_toll.gd`. Lines about her can wait for `fire`, `named`, `unfound`, `hunting`, `ember` and `mended` (`SoFar`).
+
 ## v0.180 (Dec 28): The gunship waits on the sand at the camp
 Casper, from his playthrough, about the first mission on Anaxes: "The soldiers also then walk off and then we cut to being on board with an LAAT? For the starting mission here can we make it so that the LAAT is on the ground and we just load up and do the cutscene from there?"
 

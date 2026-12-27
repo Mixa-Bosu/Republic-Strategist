@@ -314,7 +314,7 @@ func start_landing(args := {}) -> void:
 ## What the fight beside another regiment is about: its row in Beside.FIGHTS,
 ## or the job their commander gave you.
 func _relief_row() -> Dictionary:
-	return relief.get("job", Beside.row(relief.reg))
+	return relief.job if relief.has("job") else Beside.row(relief.reg)
 
 
 ## Who fights the relief: the detachment's fittest (room left for the three

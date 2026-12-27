@@ -1,0 +1,97 @@
+# The Emberwake's trail, 2: what the droids' relay on Chandrila had been
+# sending her. {ember_warned}: "yes" if the droids there got a call out
+# (Emberwake.relay_over), and then she's ready for you at Kuat. Casper, Dec 26:
+# he asked "that while the venator was being repaired that they look at the
+# shields, but this was too expensive and he was told to mind his own business".
+[place ship command]
+[music crew]
+[put chime post_chime]
+[put vale desk]
+[put hunker table_5]
+[put minks table_3]
+[put you table_1]
+[look minks,you,hunker chime]
+[face chime table_1]
+[cam table]
+[wait 0.5]
+Chime: The relay's off, sir. And the droids kept everything. Fourteen names. All ours, all real ships. She's been every single one of them.
+[cam table_low]
+Minks: Can you tell us which one she is now?
+[clip chime gest/shake]
+Chime: No, Commander. She picks a new one every few hours. But there's something else in here, and I don't understand it.
+[cam desk]
+[look minks,you,hunker vale]
+Vale: I do. It's a booking.
+[walk vale -1.72,-0.66,75]
+[wait_for vale]
+[cam table]
+[face vale minks]
+Minks: A what?
+Vale: A booking, Commander. Kuat Drive Yards. One Venator, for repairs.
+[wait 0.4]
+Vale: It says, "port shields".
+[look minks,you hunker]
+[after 0.5 clip hunker gest/look_away]
+[wait 1.0]
+[cam table_low]
+Hunker: ...She's going to get them fixed.
+[face vale hunker]
+[look vale hunker]
+Vale: They said yes the same day, Sergeant. There's a very good form with it. "Please look at the port shields while she's open."
+[wait 0.6]
+[face hunker vale]
+[look hunker vale]
+[clip hunker gest/annoyed_shake]
+Hunker: That's my form.
+Vale: Sorry?
+Hunker: That's MY FORM! They've copied it out! Word for word! That's how I spell "negligence"!
+Vale: I did wonder.
+[cam table]
+[clip hunker gest/hands_forward]
+Hunker: I got "mind your own business". The Separatists fill in the same form, and they get a dock and a date!
+[cam table_low]
+[clip minks gest/thoughtful_shake]
+[look minks you]
+[look hunker minks]
+Minks: She isn't there for her shields, Sergeant. Think about it. A warship in our paint, in the middle of the biggest shipyard we have, and everybody holding the door for her.
+[wait 0.5]
+[look hunker you]
+Hunker: ...She'd take the whole yard with her.
+[do map kuat]
+[cam war_low]
+[face minks you]
+Minks: Then we're there first. Warships, General. Enough of them to win, and men to board her afterwards.
+[jump_if ember_warned yes warned]
+[cam table]
+Chime: They never got a word out, sir. She has no idea we're coming.
+[jump plan]
+
+[label warned]
+[cam table]
+[clip chime gest/sigh]
+Chime: They got a call out before it went down, sir. She knows somebody's coming. She doesn't know it's us.
+[jump plan]
+
+[label plan]
+? What do you tell Hunker?
+- "Bring the form, Sergeant." -> form
+- "One piece. Remember?" -> piece
+
+[label form]
+[set ember_form yes]
+[clip hunker gest/hard_nod]
+Hunker: I never go anywhere without it, sir.
+[jump last]
+
+[label piece]
+[set ember_form no]
+[clip hunker gest/nod]
+Hunker: One piece, sir. I've written it on my glove.
+[jump last]
+
+[label last]
+[face vale you]
+[walk vale desk]
+[walk hunker lift]
+[wait 1.4]
+[end]

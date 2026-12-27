@@ -218,6 +218,20 @@ func _ready() -> void:
 	vet.append(["The docket", func(): return _vet_scene("stamp"), "The scene after it: the other half of the stamp is in Vale's box."])
 	vet.append(["General Renn in the brig", func(): return _vet_scene("brig"), "The end of the hunt on Umbara. The hunt itself isn't built yet."])
 	_section(body, "THE VETERAN ON CHRISTOPHSIS (v0.168)", vet)
+	_section(body, "HUNKER'S VENATOR (v0.181)", [
+		["His next talk", _ember_talk, "The next part of Hunker's own story is open now, friends or not: talk to him in the cockpit."],
+		["The gun deck", func(): return _ember("fire"), "The scene from years ago: CPL Hunker, his moustache and the fire. Close this menu to see it."],
+		["The broadcast", func(): return _ember("news"), "The war room hears that the Separatists have the Emberwake. Close this menu to see it, and so on for the rest."],
+		["The freighter captain", func(): return _ember("carida_call"), "A call from Carida: a man who waved at the ship."],
+		["Droid relay: land", func(): return _ember("relay"), "The detachment lands at the droid relay on Chandrila right away. Don't let them raise the alarm."],
+		["After the relay", func(): return _ember("relay_won"), "What was on it: the ship is booked in at Kuat."],
+		["The queue at Kuat", func(): return _ember("yards"), "Three Venators, and one of them is the Emberwake. The battle comes after it. Your first warship is moved there."],
+		["Battle of Kuat", func(): return _ember("fight"), "Straight to the battle, with the ship found out already."],
+		["Emberwake adrift", func(): return _ember("adrift"), "The ship is crippled over Kuat: board it (Prizes)."],
+		["Emberwake taken", func(): return _ember("won"), "The last scenes: Hunker's ship is ours."],
+		["Shields repaired", func(): return _ember("done"), "Hunker's repairs on the Emberwake finish now."],
+		["Not told yet", func(): return _ember(""), "Back to before the broadcast. What Hunker has told you stays told."],
+	])
 	_section(body, "CLASSES (v0.86)", [
 		["Next memory", _next_memory, "The next thing you remember comes back to you now, scene and all: Military Police, then the shield line and its heavy armour. Close this menu to see it."],
 		["Get every handbook", func(): return _books("got"), "Every handbook is yours, as if you'd asked everyone and fought beside the 91st Headhunters Company. Hand them in at the research table, Classes tab."],
@@ -618,6 +632,96 @@ func _vet_scene(what: String) -> String:
 	hide()
 	chapter_requested.emit(what)
 	return ""
+
+
+# ---------------------------------------------------------------- Hunker's Venator
+
+## The next chapter he hasn't told you, whatever it waits for.
+func _ember_talk() -> String:
+	for ch in Talks.PLOT.hunker:
+		if Game.story.get("done", {}).has(ch.id):
+			continue
+		if String(ch.get("after", "")) == "mended" and Emberwake.step() != "done":
+			return "The last one waits for the ship: Shields repaired."
+		Game.story.early = ch.id
+		Game.changed.emit()
+		return "Talk to Sergeant Hunker: \"%s\"." % String(ch.get("title", ch.id))
+	return "Hunker has told you all of it."
+
+
+## His story at this point: a scene of it plays once the menu is closed.
+func _ember(what: String) -> String:
+	if _vet_problem() != "":
+		return _vet_problem()
+	var s := Emberwake.state()
+	if what == "fire":
+		s.fire = "due"
+		Game.changed.emit()
+		return "Close this menu."
+	if Game.battles.has(Emberwake.KUAT):
+		return "There's a space battle over Kuat. Finish that one first."
+	# (as if it had all come to this by itself: the hunt is on, he has said her name)
+	Game.story.done[Emberwake.NAMED] = true
+	if not SideStories._open():
+		Game.chip.step = "hunt"
+		Game.chip.due = ""
+	for d in Game.derelicts().filter(func(x): return x.has("story")):
+		Game._prize_gone(d)
+	Game.armies.erase(Emberwake.army())
+	for k in ["adrift", "seen", "hull", "warned"]:
+		s.erase(k)
+	s.pid = Emberwake.KUAT
+	s.step = what
+	match what:
+		"relay":
+			var a := _ember_ship(Emberwake.CHANDRILA, true)
+			if a.is_empty():
+				return "No ship of yours carries a detachment that's fit to fight."
+			hide()
+			relief_requested.emit(int(a.id))
+			return ""
+		"yards":
+			_ember_ship(Emberwake.KUAT, false)
+		"fight":
+			_ember_ship(Emberwake.KUAT, false)
+			Game.flags["ember_first"] = "ours"
+			Emberwake.engage()
+			Game.changed.emit()
+			return "The battle over Kuat is on."
+		"adrift":
+			_ember_ship(Emberwake.KUAT, true)
+			Game.add_derelict({"pid": Emberwake.KUAT}, Emberwake.ship(), "", "guns")
+			Game.changed.emit()
+			Game.prize_adrift.emit(Emberwake.KUAT)
+			return "The Emberwake is adrift over Kuat. Open the Prizes."
+		"won", "done":
+			if Emberwake.flies().is_empty():
+				Emberwake.prize_taken({"pid": Emberwake.KUAT}, "caught")
+			if what == "done":
+				s.step = "refit"
+				Emberwake._mended()
+				Game.changed.emit()
+				return "The Emberwake's shields hold."
+	Game.changed.emit()
+	return "Close this menu." if what != "" else "Nobody has heard of the Emberwake yet."
+
+
+## A ship of yours, there now. men: with a detachment. Else a warship (a new
+## Venator if you have none).
+func _ember_ship(pid: String, men: bool) -> Dictionary:
+	for a in Game.armies:
+		if a.faction != Game.REPUBLIC or not a.has("ship") or Game.battles.has(a.planet):
+			continue
+		if Beside.party(a).is_empty() if men else not String(a.ship) in ["venator", "frigate", "mixoo", "command"]:
+			continue
+		if a.has("fleet"):
+			Game.leave_fleet(a)
+		a.planet = pid
+		a.path = []
+		for k in ["stance", "waiting", "pending_path", "hop"]:
+			a.erase(k)
+		return a
+	return {} if men else Game.add_army({"name": "Venator Trial", "ship": "venator", "squads": []}, Game.REPUBLIC, pid)
 
 
 ## The first regiment you haven't fought beside yet ("" = you've met them all).

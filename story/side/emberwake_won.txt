@@ -1,7 +1,7 @@
-# Hunker's side story, part 2 (v0.52): the Emberwake is taken.
-# {ember_captain}: "caught" (her captain is in your brig) or "gone".
-# In real time since Dec 24: scripts/live/places/venator_bridge.gd, the morning
-# after, by work lamps.
+# The Emberwake is taken (Casper, Dec 26): "the 77th claims it as another
+# addition to their fleet". First her bridge, the morning after, then the gun
+# deck. {ember_captain}: "caught" (her captain is in your brig) or "gone".
+# scripts/live/places/venator_bridge.gd and gun_deck.gd.
 [place venator_bridge damaged taken]
 [music won]
 [put you aft_right]
@@ -10,14 +10,14 @@
 [look hunker 0,-10.6]
 [pose hunker walk/console]
 [wait 0.6]
-The Emberwake's bridge smells of smoke and old coolant. Somebody scratched the Republic crest off the main console. Somebody else painted it back on, badly.
+The Emberwake's bridge smells of smoke and old coolant. There's a droid's boot print on the captain's chair.
 [cam auto]
 [pose hunker off]
 [walk you fore2]
 [wait 0.7]
 [face hunker you]
 [look hunker you]
-Hunker: She's ours, sir. Took a lot of hitting, but her keel's sound. Get her into a dock and she'll fly like she was built to.
+Hunker: One piece, sir. As promised. I'm counting it as one piece.
 [jump_if ember_captain caught caught]
 [jump gone]
 
@@ -28,13 +28,12 @@ Hunker: She's ours, sir. Took a lot of hitting, but her keel's sound. Get her in
 [wait 0.9]
 [face hunker rook]
 [after 0.6 face you rook]
-Rook: Her captain's in the brig. Teske. Human, Republic-trained, by the look of him. He hasn't said a word.
+Rook: Her captain's in the brig. Teske. He wants to make a complaint.
 [cam window]
-Hunker: He will. He was on that bridge the day she burnt my canopy. He knows who signed her over to them.
-[cam auto]
-Rook: Then we'll find out together, Sergeant. Slowly. And by the book.
-Hunker: ...By the book. Yes, sir.
-[clip rook gest/nod]
+Hunker: About what?
+Rook: The queue.
+[clip hunker gest/nod]
+Hunker: ...He can have a form.
 [walk rook door2]
 [jump crew]
 
@@ -45,10 +44,10 @@ Hunker: ...By the book. Yes, sir.
 [wait 0.9]
 [face hunker rook]
 [after 0.6 face you rook]
-Rook: Her captain got away. Teske, the droids called him. A pod went out of the aft bay before we reached it.
+Rook: Teske got away. A pod went out of the aft bay before we reached it.
 [cam window]
-Hunker: Then next time. He can run as far as he likes. I know his face now.
-[cam auto]
+[clip hunker gest/dismissing]
+Hunker: Let him run. I didn't come for him.
 [walk rook door2]
 [jump crew]
 
@@ -61,27 +60,129 @@ Hunker: Then next time. He can run as far as he likes. I know his face now.
 [face you minks]
 [face hunker minks]
 [look hunker minks]
-Minks: The 77th's second Venator, General. Two years flying for the other side, and she's still a Republic ship underneath.
+Minks: Another Venator for the 77th, General. I've waited a long time to say that.
 [wait_for minks]
-[cam auto]
+[cam window]
 [face minks you]
-Minks: She'll need a crew, a squadron on her deck and a lot of welding. But she's ours.
-[cam window]
-Hunker: Permission to fly her home myself, sir?
-Minks: Hunker, you're a pilot. Not a captain.
+Minks: She'll need a dock, a crew, and somebody who knows what's wrong with her shields.
+Hunker: That's a short list, Commander.
+[face minks hunker]
+[look minks hunker]
 [cam close]
-Hunker: Just to the dock, Commander. Just the once. She owes me that much.
+Minks: Then get on with it, Sergeant. Fix your ship.
+[wait 0.8]
+Hunker: ...Could you say that again, sir? Slowly?
 [clip minks gest/sigh]
+Minks: That's an order.
 [cam window]
-[after 1.4 walk minks door2]
-[wait 0.6]
-[walk you 0.5,-8.5 1.3,-9.2,-105]
-[wait 1.8]
+[after 0.6 walk minks door2]
+[clip hunker life/salute]
+[wait 2.0]
 [face hunker you]
 [look hunker you]
-[cam console]
-[do push console -1.35,1.55,-7.9 7]
-Hunker: Thank you, sir. For letting me go and get her.
-[face hunker 0.2,-12]
-[wait 1.6]
+Hunker: Come with me, sir. There's something I have to look at first.
+[wait 0.4]
+[fade out 0.9]
+# The gun deck, years later: new gun, new paint, and nobody aboard.
+[music stop 3]
+[place gun_deck later]
+[put hunker hall_2]
+[put you hall_3]
+[walk hunker turn in_1 by_scar]
+[after 0.7 walk you in_1 in_3]
+[cam gallery]
+[lead hunker]
+[fade in 1.2]
+[wait_for hunker]
+[wait 0.8]
+[cam scar]
+[look hunker scar]
+[look you scar]
+Hunker: New gun. New plating. They painted right over it, look.
+[wait 0.7]
+[cam gallery]
+[look hunker,you off]
+[walk hunker side_l]
+[walk you 1.25,-0.7,-90 side_r]
+[wait_for hunker]
+[music lost 6]
+[cam breech_two]
+[face hunker you]
+Hunker: Wick stood over there, by the rack. Not laughing.
+[wait 0.6]
+[look hunker breech]
+[face hunker breech]
+[clip hunker rescue/use_panel]
+[after 1.2 do tin]
+[wait 2.2]
+[cam tin]
+He puts something down on the breech. A small dented tin of moustache wax. It has been empty for years.
+[cam breech_two]
+[look hunker you]
+[look you hunker]
+Hunker: I had a speech for her, sir. I've been working on it for years. There's some language in it.
+? What do you say?
+- "Go on, then. I won't tell Minks." -> speech
+- "It was never the ship, was it?" -> never
+
+[label speech]
+[set ember_speech yes]
+[look hunker breech]
+[wait 1.4]
+Hunker: ...No. It's gone.
+[wait 0.6]
+Hunker: It was never her, was it?
+[jump truth]
+
+[label never]
+[set ember_speech no]
+[look hunker breech]
+[wait 1.4]
+Hunker: ...No.
+[jump truth]
+
+[label truth]
+Hunker: She got us home that day. On fire, one side of her dark, and she still got us home. I never tell people that part.
+[wait 0.6]
+[look hunker off]
+[walk hunker 0.3,-1.9,90 panel]
+[cam panel]
+[wait_for hunker]
+Hunker: Right. Let's have a look at you.
+[clip hunker rescue/use_panel]
+[after 1.0 do panel]
+[wait 2.0]
+[after 0.4 walk you by_panel]
+Hunker: Huh. Somebody's written in here.
+[wait_for you]
+[look you hunker]
+[cam note]
+[wait 0.6]
+Hunker: "Third test not run. They wouldn't let me. Sorry."
+[wait 1.4]
+[cam panel]
+Hunker: ...Somebody in that yard was sorry.
+[wait 1.2]
+[look hunker you]
+[face hunker you]
+Hunker: Pass me that wrench, sir. This is going to take a while.
+[wait 0.8]
+Hunker: And I'm growing it back, you know. The moustache.
+? What do you say?
+- "Nobody will see it under there." -> see
+- "Starch would write you up." -> starch
+
+[label see]
+Hunker: I'll know it's there, sir.
+[jump last]
+
+[label starch]
+Hunker: Twelfth warning, sir. I'm owed a prize.
+[jump last]
+
+[label last]
+[face hunker panel]
+[clip hunker rescue/use_panel]
+[wait 1.8]
+[fade out 1.4]
 [end]

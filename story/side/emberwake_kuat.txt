@@ -1,0 +1,174 @@
+# The Emberwake's trail, 3: three Venators in the queue for a dock over Kuat,
+# and one of them is she. {ember_berth}: which (1 the left one, 2 the middle, 3
+# the right one), {ember_decoy}: which of the others blinks on its wrong side
+# (Emberwake.set_flags). Two things give her away: her port shields, and that
+# she's the only one who doesn't mind waiting. Whoever you point at,
+# {ember_first} says who shoots first (Emberwake.opening). The guns speak as
+# soon as this is over.
+[place ship cockpit space]
+[music scan]
+[do yards on]
+[put hunker pilot]
+[put you copilot]
+[put minks behind_pilot]
+[put chime nav]
+[look minks 14,-60]
+[cam cockpit]
+[wait 0.8]
+Hunker: Kuat Drive Yards, sir. This is where they built her. Well. Most of her.
+[cam yards]
+[sfx radio_static -10]
+Kuat control (radio): 77th, this is Kuat control. Dock seven has a four day queue. Please don't flash your lamps at it.
+[cam seats_front]
+[comms hunker]
+Hunker: Control, this is the 77th. How many Venators are in that queue?
+[cam yards]
+Kuat control (radio): Three. All for dock seven. All with their papers in order.
+[cam cockpit]
+[look you,minks hunker]
+Minks: Then we ask them. Open channel, Sergeant.
+[cam seats_front]
+[comms hunker tap]
+[wait 0.6]
+[comms hunker]
+Hunker: Venators at dock seven, this is the 77th. Just saying hello. How's the wait?
+[look you 14,-60]
+[cam yards]
+[jump_if ember_berth 1 berth_1]
+[jump_if ember_berth 2 berth_2]
+[jump berth_3]
+
+[label berth_1]
+[do yards talks 1]
+Left ship (radio): No trouble at all, 77th. We are quite comfortable. Take all the time you need.
+[do yards talks 2]
+Middle ship (radio): Four DAYS! I've got nine hundred men aboard and one working shower!
+[do yards talks 3]
+Right ship (radio): Is that dock seven? You tell dock seven I'm coming down there myself!
+[jump test]
+
+[label berth_2]
+[do yards talks 1]
+Left ship (radio): Four DAYS! I've got nine hundred men aboard and one working shower!
+[do yards talks 2]
+Middle ship (radio): No trouble at all, 77th. We are quite comfortable. Take all the time you need.
+[do yards talks 3]
+Right ship (radio): Is that dock seven? You tell dock seven I'm coming down there myself!
+[jump test]
+
+[label berth_3]
+[do yards talks 1]
+Left ship (radio): Four DAYS! I've got nine hundred men aboard and one working shower!
+[do yards talks 2]
+Middle ship (radio): Is that dock seven? You tell dock seven I'm coming down there myself!
+[do yards talks 3]
+Right ship (radio): No trouble at all, 77th. We are quite comfortable. Take all the time you need.
+[jump test]
+
+[label test]
+[do yards talks 0]
+[cam seats_front]
+[look hunker you]
+Hunker: One of those is a very good liar, sir. Let's see her blink.
+[look hunker off]
+[comms hunker]
+Hunker: Control, can you ask all three of them for a shield test?
+[cam yards]
+Kuat control (radio): If it stops them calling me. All ships at dock seven, shields up, please.
+[jump show]
+
+[label show]
+[cam yards]
+[do yards test {ember_berth} {ember_decoy}]
+[wait_cue yards]
+[cam cockpit]
+[look hunker,you,minks 14,-60]
+[jump_if ember_seen_test yes twice]
+[set ember_seen_test yes]
+Hunker: There! She blinked! Did you see that? She blinked!
+[look chime hunker]
+Chime: Two of them blinked, Sergeant.
+[look hunker you]
+Hunker: Port side, sir. HER left, not ours. She's looking at us, so it's the other way round.
+[jump which]
+
+[label twice]
+Hunker: Her left, sir. Not ours. The side with the red lamp.
+[jump which]
+
+[label which]
+[cam yards]
+[jump_if ember_warned yes hurry]
+? Which one is the Emberwake?
+- "The one on the left." -> pick_1
+- "The one in the middle." -> pick_2
+- "The one on the right." -> pick_3
+- "Ask for another test." -> show
+
+[label hurry]
+Minks: They've been warned, General. We won't get a second look.
+? Which one is the Emberwake?
+- "The one on the left." -> pick_1
+- "The one in the middle." -> pick_2
+- "The one on the right." -> pick_3
+
+[label pick_1]
+[do yards pick 1]
+[jump_if ember_berth 1 found]
+[jump wrong]
+
+[label pick_2]
+[do yards pick 2]
+[jump_if ember_berth 2 found]
+[jump wrong]
+
+[label pick_3]
+[do yards pick 3]
+[jump_if ember_berth 3 found]
+[jump wrong]
+
+[label found]
+[set ember_first ours]
+[music stop 0.5]
+[cam seats_front]
+[look hunker off]
+[comms hunker]
+Hunker: Hello, Emberwake. Corporal Hunker, number four gun. You owe me a moustache.
+[cam yards]
+[wait 0.8]
+Teske (radio): ...All guns. ALL GUNS!
+[do yards caught {ember_berth}]
+[wait 0.9]
+[music fight 1]
+[cam cockpit]
+Hunker: Her shields are out! Port side, sir! NOW!
+[look hunker minks]
+Minks: One piece, Sergeant!
+[look hunker off]
+Hunker: One big piece! I promise!
+[wait 0.3]
+[end]
+
+[label wrong]
+[set ember_first hers]
+[music stop 0.5]
+[cam seats_front]
+[look hunker off]
+[comms hunker]
+Hunker: Hello, Emberwake. We know it's you.
+[cam yards]
+Angry captain (radio): The WHAT? I have been in this queue for four days, and I will not be called names by a...
+[do yards caught {ember_berth}]
+[do yards fires {ember_berth}]
+[sfx turbolaser]
+[wait 0.35]
+[sfx turbolaser -3]
+[flash orange 0.4]
+[shake 26 0.9]
+[music fight 1]
+[wait 0.5]
+[cam cockpit]
+Hunker: Wrong one! Wrong one! It's THAT one! The one shooting at us!
+Minks: Shields, Sergeant! And I still want her in one piece!
+[wait 0.3]
+[end]

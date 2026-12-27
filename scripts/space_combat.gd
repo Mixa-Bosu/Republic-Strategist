@@ -353,6 +353,8 @@ func _republic_units(armies: Array, top: bool, formation := "line", layout := {}
 		u.shield = minf(float(a.get("shield", u.max_shield)), u.max_shield)
 		if stats(kind).get("rescue", false) or g.ship_has(a, "recovery"):
 			u.rescue = true
+		if a.get("fault", false):
+			u.fault = {"in": Emberwake.BLINK_EVERY * randf_range(0.6, 1.0), "out": 0.0, "kept": 0.0}
 		_fit_hangar(u, a)
 		out.append(u)
 		i += 1
@@ -488,6 +490,7 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 		_log(b, "Charts show: %s." % ST.describe(b.terrain).to_lower())
 	_apply_admiral(b, adm)
 	_tag_waves(b, defending)
+	Emberwake.opening(b)
 	g.battles[pid] = b
 	return b
 
@@ -1212,8 +1215,8 @@ func _check_goals(b: Dictionary, dt: float) -> void:
 			var adm := admiral_of(b)
 			if not adm.is_empty():
 				_log(b, "%s: \"%s\"" % [adm.short, adm.down])
-			_rout(b, "enemy", "Flagship destroyed: %s. The %s fleet is retreating." % [how, "droid" if f.get("side", "") == g.CIS else "enemy"])
-			_radio(b, "flagship_down")
+			_rout(b, "enemy", "%s: disabled. The droid fleet is retreating." % f.name if f.has("story") else "Flagship destroyed: %s. The %s fleet is retreating." % [how, "droid" if f.get("side", "") == g.CIS else "enemy"])
+			_radio(b, "ember_down" if f.has("story") else "flagship_down")
 			return
 		if f.gone and f.get("escaped", false):
 			# Their flagship ran: the rest lose heart and follow it out.
@@ -1701,9 +1704,15 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 	u.in_rock = not terr.is_empty() and ST.at(terr, u.pos, "asteroids")
 	u.in_neb = not terr.is_empty() and ST.at(terr, u.pos, "nebula")
 	var stunned: bool = float(u.get("ion_until", 0.0)) > b.last
+	# Hunker's Emberwake: her port shields fail every now and then.
+	if u.has("fault") and Emberwake.blink(u, dt):
+		_log(b, "%s: port shields down for %s" % [u.name, real_text(b, Emberwake.BLINK_FOR)])
+		if u.side != g.REPUBLIC and not u.fault.has("said"):
+			u.fault.said = true
+			_radio(b, "ember_blink")
 	# Shields come back slowly (much faster with power diverted to them),
 	# never once the shield generator is gone.
-	if u.get("no_shield", false):
+	if u.get("no_shield", false) or Emberwake.dark(u):
 		u.shield = 0.0
 	elif not stunned:
 		var regen := 0.32 if _active(b, u, "shields") else 0.08
@@ -1806,8 +1815,8 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 	if order.type == "focus":
 		target = unit_by_id(b, order.target)
 		# A crippled ship can still be finished off if you order it (on a route
-		# they leave her adrift and fly on).
-		if target.is_empty() or target.hull <= 0.0 or target.gone \
+		# they leave her adrift and fly on; and nobody finishes off the Emberwake).
+		if target.is_empty() or target.hull <= 0.0 or target.gone or (target.get("crippled", false) and target.has("story")) \
 				or (target.get("crippled", false) and not order.get("then", []).is_empty() and not order.get("finish", false)):
 			_next_order(u, {"type": "attack"})
 			target = {}
@@ -2016,11 +2025,14 @@ func screen(b: Dictionary, flag: Dictionary) -> float:
 ## Damage lands: shields soak it first, what gets through hits the hull and
 ## (aimed, or by luck) a hardpoint.
 func _hit(b: Dictionary, src: Dictionary, target: Dictionary, dmg: float, aim: int, bypass := 0.0) -> void:
+	if target.has("story") and target.get("crippled", false):
+		return   # (Hunker called cease fire: the Emberwake is never destroyed)
 	if target.get("no_shield", false):
 		target.shield = 0.0
 	if src.get("side", "") == g.REPUBLIC and prize_fire(target) and not target.get("crippled", false) \
 			and target.hull < float(target.max_hull) * PRIZE_FIRE_BELOW:
 		dmg *= PRIZE_FIRE_COST   # shooting to cripple, not to kill
+	dmg *= Emberwake.open_side(target)      # (Hunker's: her port side is open)
 	# Ion cannons strip shields faster: each point of their damage takes off
 	# more shield, so less of the volley is wasted on it.
 	var ion: float = maxf(1.0, float(src.get("fx", {}).get("vs_shield", 1.0)))

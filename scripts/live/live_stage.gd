@@ -1246,7 +1246,7 @@ func _heads(but: LiveMan) -> PackedVector3Array:
 	for m: LiveMan in men.values():
 		if m == but or m.man == null or m.man.skeleton() == null or not m.rig.is_visible_in_tree():
 			continue
-		var h := m.man.bone_at("head") + Vector3(0, 0.08, 0)
+		var h := m.man.bone_at("head") + Vector3(0, 0.12, 0)         # (the middle of a helmet)
 		var on := into * h
 		if on.z < -0.3:
 			var p := cam.unproject_position(h) * over.size / Vector2(_vp.size)

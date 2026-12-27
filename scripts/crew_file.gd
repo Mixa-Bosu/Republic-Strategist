@@ -34,7 +34,8 @@ const MAIN := [
 
 ## What a chapter's "after" waits for (SoFar), in words.
 const AFTER := {"lost": "the Bastion", "outpost": "the outpost on Anaxes", "shuttle": "the supply shuttle", "space": "the first space battle",
-	"free": "the defence of Anaxes", "venator": "the first Venator", "array": "the long-range array"}
+	"free": "the defence of Anaxes", "venator": "the first Venator", "array": "the long-range array",
+	"fire": "number four gun", "mended": "the Emberwake's shield repairs"}
 
 
 # ================================================================ who
@@ -184,6 +185,8 @@ static func _chapters(id: String) -> Array:
 	var next := true
 	var n := 0
 	for c in Talks.plot(id):
+		if c.id == "hunker_mended" and Emberwake.lost() and not Game.story.get("done", {}).has(c.id):
+			continue      # (the ship he'd show you is gone)
 		n += 1
 		var kind := "Chapter %d" % n
 		if Game.story.get("done", {}).has(c.id):
@@ -204,6 +207,10 @@ static func _chapters(id: String) -> Array:
 static func _chapter_waits(id: String, c: Dictionary) -> Array:
 	var after := String(c.get("after", ""))
 	if not SoFar.has(after):
+		for what in after.split(" ", false):
+			if not SoFar.has(what):
+				after = what       # (the first of them that hasn't happened)
+				break
 		return ["Opens after: %s" % AFTER.get(after, "the main story"), "After %s" % AFTER.get(after, "the main story")]
 	var friend := _friend_waits(id, int(c.rel))
 	if friend != "":
@@ -342,23 +349,35 @@ static func _uro() -> Array:
 	return out
 
 
-## Sergeant Hunker's stolen ship (SideStories).
+## Sergeant Hunker's cursed Venator (Emberwake). Her name isn't said here before
+## he has said it.
 static func _ember() -> Dictionary:
 	var title := "Recover the Emberwake"
-	match SideStories.ember_step():
-		"done", "won":
+	match Emberwake.step():
+		"won", "done":
 			return _entry("Mission", title, "done")
-		"news":
+		"refit":
+			if Emberwake.lost():
+				return _entry("Mission", title, "done")
+			return _shown(_entry("Mission", title, "wait", "Shield repairs: %s left" % _turns(maxi(1, int(Emberwake.state().get("refit_at", 0)) - Game.turn)), "", "Shield repairs"), title)
+		"news", "carida_call", "relay_won", "yards":
 			return _shown(_entry("Mission", title, "wait", "Call incoming", "", "Call incoming"), title)
-		"hunt":
-			var where := String(Game.flags.get("ember_world", "their world"))
-			if SideStories.ember().get("adrift", false):
-				return _entry("Mission", title, "now", "Board the ship over %s. Capture the captain" % where, "prizes")
-			return _entry("Mission", title, "now", "Disable the ship over %s, then board" % where, "ember_world")
-	var why := _hunt_waits(0 if Kamino.used() and not Pods.used() else SideStories.EMBER_TRACKER_TURNS)
+		"carida":
+			return _entry("Mission", title, "now", "Ask on Carida. Needed: any ship", "world_" + Emberwake.CARIDA)
+		"relay":
+			return _entry("Mission", title, "now", "Shut down the droid relay on Chandrila. Needed: a detachment", "world_" + Emberwake.CHANDRILA if Emberwake.ship_there().is_empty() else "ember_relay")
+		"kuat":
+			return _entry("Mission", title, "now", "Find the ship at Kuat. Needed: warships, a boarding party", "world_" + Emberwake.KUAT if Emberwake.warships().is_empty() else "ember_yards")
+		"fight":
+			return _entry("Mission", title, "now", "Disable the ship over %s" % Emberwake.where(), "world_" + String(Emberwake.state().get("pid", Emberwake.KUAT)))
+		"adrift":
+			return _entry("Mission", title, "now", "Board the ship over %s. Capture the captain" % Emberwake.where(), "prizes")
+	if not Emberwake.named():
+		return _entry("Mission", "", "wait", "Opens after: his personal story", "", "Mission later")
+	var why := _hunt_waits(0)
 	if why == "":
-		why = "Needs: long-range array (%s)" % Cast.short_of("chime") if Kamino.used() and not Kamino.online() else "Opens next turn"
-	return _entry("Mission", title, "wait", why, "", "Mission later")
+		why = Emberwake.waits(Game.turn - int(Game.sides.get("hunt_turn", Game.turn)))
+	return _entry("Mission", title, "wait", why if why != "" else "Opens next turn", "", "Mission later")
 
 
 ## Chime's long-range array (Kamino).

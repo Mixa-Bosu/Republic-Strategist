@@ -89,6 +89,7 @@ class Heap:
 			var q := x * cos(TAU * (i + 1) / seg) + z * sin(TAU * (i + 1) / seg)
 			for e in [[a, p], [c, q], [c, p], [a, p], [a, q], [c, q]]:
 				s.set_normal(e[1])
+				s.set_uv(Vector2.ZERO)
 				s.add_vertex((e[0] as Vector3) + (e[1] as Vector3) * r)
 
 	func lay(up: Node3D, shadow := false) -> void:

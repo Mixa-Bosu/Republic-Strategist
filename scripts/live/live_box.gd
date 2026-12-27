@@ -13,9 +13,10 @@ const HOLD := 1.15           # seconds a line stays once he's said it ...
 const HOLD_LETTER := 0.013   # ... and this much more for every letter
 const CPS := 32.0
 ## Where it can hang: over his head, over it but off to the right or the left,
-## or beside it. The first is best, as long as it covers nobody's face.
-enum { OVER_HIM, OVER_R, OVER_L, BESIDE_R, BESIDE_L }
-const DEAR := [0.0, 12.0, 12.0, 26.0, 26.0]
+## beside it, level with his face or higher up, or under his chin when they stand
+## shoulder to shoulder. The first is best, as long as it covers nobody's face.
+enum { OVER_HIM, OVER_R, OVER_L, BESIDE_R, BESIDE_L, HIGH_R, HIGH_L, UNDER }
+const DEAR := [0.0, 12.0, 12.0, 26.0, 26.0, 30.0, 30.0, 44.0]
 
 var man: LiveMan             # whose it is
 var line: Speech
@@ -36,6 +37,7 @@ var _spot := -1              # where it hangs: SPOTS, or -1 for not known yet
 var _along := 0.0            # out of the picture: how far along the edge from where he is
 var _from := Vector3.INF     # where the camera was
 var _look := 0.0             # seconds until it looks for a better one
+var _new := 0                # frames until its words have settled in it (it's far too tall in the first)
 
 
 func _init() -> void:
@@ -77,6 +79,7 @@ func say(his: LiveMan, voice: String, shown: String, colour: Color, text: String
 	_spot = -1
 	_along = 0.0
 	_look = 0.0
+	_new = 3
 	_fade = 0.0
 	modulate.a = 0.0         # (tick puts it over his head first: it showed in the corner for a frame)
 	visible = true
@@ -127,6 +130,11 @@ func tick(delta: float, cam: Camera3D, shown: Vector2, picture: Vector2, heads :
 		_along = 0.0
 		_look = 0.0
 	_from = cam.global_position
+	if _new > 0:
+		_new -= 1
+		_at = Vector2.INF
+		_spot = -1
+		_look = 0.0
 	var head := man.rig.global_position + Vector3(0, _tall, 0)
 	var on := cam.global_transform.affine_inverse() * head
 	var behind := on.z > -0.15
@@ -191,6 +199,9 @@ func _hang(spot: int, p: Vector2, face: Vector2, m: float, s: Vector2, shown: Ve
 		OVER_L: at.x = p.x + 34.0 - s.x
 		BESIDE_R: at = Vector2(face.x + 0.21 * m + 16.0, face.y - s.y * 0.6)
 		BESIDE_L: at = Vector2(face.x - 0.21 * m - 16.0 - s.x, face.y - s.y * 0.6)
+		HIGH_R: at = Vector2(face.x + 0.21 * m + 16.0, face.y - s.y * 0.95)
+		HIGH_L: at = Vector2(face.x - 0.21 * m - 16.0 - s.x, face.y - s.y * 0.95)
+		UNDER: at.y = face.y + 0.3 * m + 16.0
 	return _inside(at, s, shown)
 
 
@@ -205,7 +216,7 @@ func _inside(at: Vector2, s: Vector2, shown: Vector2) -> Vector2:
 func _faces(r: Rect2, heads: PackedVector3Array) -> float:
 	var c := 0.0
 	for h in heads:
-		if h.z > 7.0 and r.grow(h.z * 0.6 + 4.0).has_point(Vector2(h.x, h.y)):
+		if h.z > 7.0 and r.grow(h.z * 0.85 + 4.0).has_point(Vector2(h.x, h.y)):
 			c += 60.0 + minf(h.z, 60.0) * 2.0
 	return c
 
@@ -231,14 +242,15 @@ func _draw_tip() -> void:
 	if _box.size.x < 20.0:
 		return
 	var r := Rect2(_box.position, _box.size)
-	if _off or _spot >= BESIDE_R:
-		var left := _tip.x < r.get_center().x if _off else _spot == BESIDE_R
+	if _off or _spot >= BESIDE_R and _spot != UNDER:
+		var left := _tip.x < r.get_center().x if _off else _spot == BESIDE_R or _spot == HIGH_R
 		var x := r.position.x if left else r.end.x
 		var d := -1.0 if left else 1.0
 		var y := r.get_center().y if _off else clampf(_tip.y, r.position.y + 18.0, r.end.y - 18.0)
 		draw_colored_polygon(PackedVector2Array([Vector2(x, y - 9), Vector2(x, y + 9), Vector2(x + 12.0 * d, y)]), UITheme.LINE)
 		return
 	var x := clampf(_tip.x, r.position.x + 18.0, r.end.x - 18.0)
-	var y := r.end.y - 1.0
-	draw_colored_polygon(PackedVector2Array([Vector2(x - 9, y), Vector2(x + 9, y), Vector2(x, y + 13)]), UITheme.LINE)
-	draw_colored_polygon(PackedVector2Array([Vector2(x - 6.5, y - 1.5), Vector2(x + 6.5, y - 1.5), Vector2(x, y + 9.5)]), Color(UITheme.PANEL, 1.0))
+	var up := -1.0 if not _off and _spot == UNDER else 1.0
+	var y := r.position.y + 1.0 if up < 0.0 else r.end.y - 1.0
+	draw_colored_polygon(PackedVector2Array([Vector2(x - 9, y), Vector2(x + 9, y), Vector2(x, y + 13 * up)]), UITheme.LINE)
+	draw_colored_polygon(PackedVector2Array([Vector2(x - 6.5, y - 1.5 * up), Vector2(x + 6.5, y - 1.5 * up), Vector2(x, y + 9.5 * up)]), Color(UITheme.PANEL, 1.0))

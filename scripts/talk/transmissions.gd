@@ -73,6 +73,11 @@ const SPEAKERS := {
 	"prize_failed": ["rook", "hunker", "minks"],
 	"prize_lost": ["hunker", "minks"],
 	"prize_stripped": ["hunker", "minks"],
+	# Hunker's Emberwake
+	"ember_blink": ["hunker"],
+	"ember_down": ["hunker"],
+	"ember_lost": ["hunker"],
+	"ember_mended": ["hunker"],
 	# v0.39 Kamino reinforcements (kamino.gd)
 	"kamino_offer": ["chime", "minks"],
 	"kamino_online": ["chime", "vale", "minks"],
@@ -401,6 +406,24 @@ const LINES := {
 		],
 		"minks": ["Sir, the fleet over {planet} needs your decision: {title}. Ten minutes."],
 		"*": ["The fleet over {planet} needs a decision: {title}."],
+	},
+	"ember_blink": {
+		"hunker": ["There! Port side's out! That's the fault, sir! Hit her now, before they come back!",
+			"She blinked! Port shields down! Everything you've got, sir, right now!"],
+		"*": ["Emberwake: port shields down."],
+	},
+	"ember_down": {
+		"hunker": ["She's dead in space! Cease fire! All of you, cease fire, that's my ship!",
+			"That's it, sir, she's adrift! Everybody stop shooting! I have to fix all of that!"],
+		"*": ["The Emberwake is disabled over {planet}. Cease fire."],
+	},
+	"ember_lost": {
+		"hunker": ["We left her on her own, sir, and the droids got her going again. She's still at Kuat. She'll still be there tomorrow. The queue's four days long."],
+		"*": ["The Emberwake is under way again, at Kuat."],
+	},
+	"ember_mended": {
+		"hunker": ["They hold, sir. Port side, starboard side, all of it. I had Vale throw a wrench at them. Come up and see me when you've got a minute."],
+		"*": ["{ship}: shields repaired."],
 	},
 	"hunker_auto": {
 		"hunker": [

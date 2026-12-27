@@ -114,10 +114,12 @@ const PLOT := {
 		{"id": "hunker_1", "title": "The helmet", "turn": 0, "rel": 0, "after": "lost", "nodes": {
 			"start": {"say": ["General! Welcome aboard the best-flown ship in the sector, by me, the best pilot in the sector, also by me.",
 				"You're staring at the helmet. Everyone stares at the helmet. It stays on, sir. Medical reasons. Beauty reasons.",
-				"I used to have a moustache, you know. Shaped. Waxed. Six years of work. Gone in one engine fire."],
+				"I used to have a moustache, you know. A handlebar. Waxed. Six years of work. Gone in one afternoon."],
 				"opts": [["\"Sorry about the moustache.\"", "sorry", 6], ["\"What happened?\"", "what", 3], ["\"Tell me about the ship.\"", "ship", 4]]},
 			"sorry": {"say": ["Thank you! Finally! Someone who understands loss!", "Rook just said 'it was hair'. Monster."], "opts": [["\"A monster.\"", "", 2]]},
-			"what": {"say": ["Reactor vented into the cockpit over Ryloth. I landed it anyway.", "Face didn't come out of it great. Ship did. Priorities, sir."], "opts": [["\"That was brave.\"", "", 3], ["\"That was mad.\"", "", 3]]},
+			"what": {"say": ["Reactor vented into the cockpit over Ryloth. Or was it Rodia? I landed it on one engine. Everybody clapped.",
+				"*He turns back to a panel that doesn't need him.*"], "opts": [["\"That was brave.\"", "", 3], ["\"That's not what happened, is it?\"", "dodge", 4]]},
+			"dodge": {"say": ["It's what I tell people, sir.", "Ask me again when we know each other better. Bring caf."], "opts": [["\"I'll bring caf.\"", "", 3]]},
 			"ship": {"say": ["Ooh, you asked the right man. Mixoo-1's a Pelta-pattern frigate with a bad attitude and a worse hyperdrive.",
 				"Get me a Kessar hyperdrive and I'll get you anywhere in the sector twenty percent faster. Twenty-five if I'm allowed to do the thing.", "You're not allowed to do the thing."],
 				"opts": [["\"What's the thing?\"", "", 2]]},
@@ -131,13 +133,81 @@ const PLOT := {
 			"paint": {"say": ["...", "General. You are a genius. You are wasted on strategy.", "*By evening, his helmet has a magnificent painted moustache."], "opts": [["\"Looks good.\"", "", 3]]},
 			"cost": {"say": ["Less than a hyperdrive, more than my dignity. Fair trade."], "opts": [["*Laugh.", "", 2]]},
 		}},
-		{"id": "hunker_3", "title": "The ship he lost", "turn": 150, "rel": 45, "nodes": {
-			"start": {"say": ["You know the ship from Ryloth? The one I landed on fire?", "They scrapped her. Twelve men walked off that wreck because she held together.",
-				"Sometimes I sit in the cockpit at night and talk to Mixoo like she's that ship. That's weird, right? Tell me that's weird."],
-				"opts": [["\"It's not weird.\"", "fine", 6], ["\"It's a bit weird.\"", "weird", 4], ["\"What do you tell her?\"", "tell", 8]]},
-			"fine": {"say": ["...Thanks, sir. Don't tell Rook."], "opts": [["\"Never.\"", "", 2]]},
-			"weird": {"say": ["Ha! Honest. I like that.", "Still doing it though."], "opts": [["*Grin.", "", 2]]},
-			"tell": {"say": ["That she did good. That we're still flying.", "*For once, he doesn't make a joke."], "opts": [["\"You both did good.\"", "", 3]]},
+		# His own story (Casper, Dec 26): the days of the handlebar, the gun deck
+		# (its last line goes on into story/side/hunker_fire.txt: Emberwake.told),
+		# the bombing run, and the ship he can't forgive. Emberwake has the rest.
+		{"id": "hunker_days", "title": "The handlebar", "turn": 36, "rel": 20, "after": "outpost", "nodes": {
+			"start": {"say": ["You want to see something, sir? Promise not to laugh. No. Promise you will.",
+				"*He holds up a small dented tin. Moustache wax. It has been empty for a long time.*",
+				"Corporal Hunker, number four gun, port side battery. Twelve men, one very big cannon, and the finest handlebar in the fleet."],
+				"opts": [["\"You weren't a pilot?\"", "gun", 4], ["\"A handlebar?\"", "bar", 5], ["\"They let you keep it?\"", "brass", 5]]},
+			"gun": {"say": ["Not then. I loaded fuel cells for the side guns on a Venator. Carry one, drop one on your foot, carry the next.",
+				"People ask what a side gun does. It goes boom, sir. We were the men behind the boom."],
+				"opts": [["\"And the moustache?\"", "bar", 2]]},
+			"bar": {"say": ["Out to here, sir. Curled. You could hang a helmet on each end. I did, once, for a bet.", "Twenty credits. Worth every one."],
+				"opts": [["\"What did your officers say?\"", "brass", 3]]},
+			"brass": {"say": ["Lieutenant Starch wrote me up at every inspection. Eleven written warnings. Number six only says 'why'. I kept that one.",
+				"He'd shout, I'd salute, and behind me there'd be eleven men biting their gloves. Long shifts on a gun deck, sir. They needed something to laugh at.",
+				"I was happy to be it."],
+				"opts": [["\"You were good for them.\"", "good", 5], ["\"What happened to it?\"", "later", 3]]},
+			"good": {"say": ["*He turns the tin over in his hand.*", "They were good for me, sir. Best crew I ever had."], "opts": [["\"What happened?\"", "later", 2], ["*Leave him the tin.", "", 3]]},
+			"later": {"say": ["That's a longer one. And I'm not funny in it."], "opts": [["\"Another time, then.\"", "", 3]]},
+		}},
+		{"id": "hunker_fire", "title": "Number four gun", "turn": 48, "rel": 22, "after": "outpost", "nodes": {
+			"start": {"say": ["*There's no music in the cockpit today. Hunker doesn't look round.*",
+				"I tell people it was an engine fire, sir. Over Ryloth. I land on one engine and everybody claps. It's a good story.",
+				"It wasn't Ryloth. There weren't any engines."],
+				"opts": [["\"You don't have to tell me.\"", "have", 4], ["*Sit down in the other seat.", "seat", 5]]},
+			"have": {"say": ["I know, sir. That's why it's you."], "opts": [["*Sit down in the other seat.", "seat", 3]]},
+			"seat": {"say": ["That's Wick's chair.", "...No, stay there. He'd want you to hear this one."], "opts": [["\"I'm listening.\"", "", 3]]},
+		}},
+		{"id": "hunker_run", "title": "The bombing run", "turn": 60, "rel": 25, "after": "fire", "nodes": {
+			"start": {"say": ["They split us up after the fire, sir. What was left of number four. Freight haulers, gunships, fighters. Anything small, anywhere far away.",
+				"Me and Wick drew a Y-wing. He read the manual. I read the good bits."],
+				"opts": [["\"You and Wick?\"", "wick", 4], ["\"What about the ship that hit you?\"", "ship", 4]]},
+			"wick": {"say": ["Six weeks in the same medbay, beds next to each other. He had one good hand and I had no eyebrows.",
+				"You'd be surprised how quickly that makes a crew."], "opts": [["\"And the ship that hit you?\"", "ship", 3]]},
+			"ship": {"say": ["It took me months. I got good because I was angry, and somebody noticed the first part and made me squadron leader.",
+				"Then one morning the board lights up, and there she is. Same hull. Same scorch mark down the bow. Eight bombers, one destroyer."],
+				"opts": [["\"What did you do?\"", "run", 4]]},
+			"run": {"say": ["Lined her up. Held it steady. Wick's reading out the range like it's a shopping list.",
+				"I'd been saving a line for months, sir. Something clever. I pressed the button and said, 'That's for the moustache.'",
+				"*He laughs. It doesn't last.*",
+				"She broke in half. Everybody cheered. I flew home, and I was still angry."],
+				"opts": [["\"Angry at who?\"", "who", 5], ["\"It doesn't always help.\"", "who", 5]]},
+			"who": {"say": ["That's just it, sir. The ship that hit us was gone. I had nobody left to be angry at.",
+				"So I started looking at the one we'd been standing in."], "opts": [["\"And?\"", "and", 2]]},
+			"and": {"say": ["And I wish I hadn't. Next time, sir. I need to find the paperwork."], "opts": [["\"Next time.\"", "", 3]]},
+		}},
+		{"id": "hunker_ship", "title": "The cursed ship", "turn": 72, "rel": 30, "after": "fire unfound", "nodes": {
+			"start": {"say": ["Shut the hatch, sir. This one isn't for the corridor.",
+				"Our Venator. She's cursed, sir. Her port shields went out before we were hit. Think about that. Before.",
+				"I heard it from a dock hand first. 'Oh, that one', he says. 'She blinks.' So I went digging."],
+				"opts": [["\"What did you find?\"", "found", 4], ["\"Who did you tell?\"", "told", 4]]},
+			"found": {"say": ["The front was screaming for ships, so the yards rushed her out early. She failed her shield test. Twice. The third time they didn't run it.",
+				"Somebody signed for it, and off she went. With us on her."], "opts": [["\"Did you report it?\"", "told", 3]]},
+			"told": {"say": ["She went in for repairs after the battle. New guns, new plating, new paint where my crew used to stand. I sent in a form. 'Please look at the port shields while she's open.'",
+				"It came back the next day. 'Too expensive.' And under that, by hand, 'Mind your own business.'",
+				"*He has it with him. It's been folded so often it's coming apart.*"],
+				"opts": [["\"That isn't a curse. That's Command being slack.\"", "curse", 5], ["\"Where is she now?\"", "now", 4]]},
+			"curse": {"say": ["I know, sir. But I can't be angry at a whole department. I tried. They're never in.",
+				"I can be angry at a ship."], "opts": [["\"Where is she now?\"", "now", 3]]},
+			"now": {"say": ["Still flying. Some other crew at number four gun, and nobody's told them. I look her up every month or so.",
+				"*He lowers his voice, as if she might hear.*",
+				"The Emberwake, sir. That's her name. She's cursed, and nobody believes me."],
+				"opts": [["\"I believe you.\"", "", 8], ["\"I'll remember the name.\"", "", 5]]},
+		}},
+		{"id": "hunker_mended", "title": "Port side", "turn": 0, "rel": 30, "after": "mended", "nodes": {
+			"start": {"say": ["Go on, sir. Hit her. Port side. Anything you like.",
+				"I had Vale throw a wrench at her this morning. It bounced, and he said sorry to her. Best sound I've heard in years."],
+				"opts": [["\"Good work, Sergeant.\"", "work", 5], ["\"What did it cost?\"", "cost", 5]]},
+			"cost": {"say": ["Four hundred credits, sir. A coupling and some wire. That's what was too expensive.",
+				"I sent them the bill. It came back approved. I don't think anybody read it."], "opts": [["\"And the gun deck?\"", "work", 3]]},
+			"work": {"say": ["I put a plate up by number four gun. Seven names. Six from that day, and Wick. He wasn't lost there, but it's where he started.",
+				"The new gun crew asked me who they were. So I told them about the moustache."],
+				"opts": [["\"Did they laugh?\"", "laugh", 6], ["\"Is she still cursed?\"", "still", 6]]},
+			"laugh": {"say": ["All of them, sir. Except one. New lad, right at the back.", "...I'll get him one day."], "opts": [["*Smile.", "", 4]]},
+			"still": {"say": ["No, sir. She only needed somebody to mind her business."], "opts": [["*Smile.", "", 4]]},
 		}},
 	],
 	"vale": [
@@ -254,7 +324,19 @@ const PLOT := {
 ## His chapters in this campaign. ("pods": one that only happens with, or
 ## without, the escape pods.)
 static func plot(id: String) -> Array:
-	return PLOT.get(id, []).filter(func(c): return bool(c.get("pods", Pods.used())) == Pods.used())
+	var all: Array = PLOT.get(id, []).filter(func(c): return bool(c.get("pods", Pods.used())) == Pods.used())
+	if id == "hunker" and Emberwake.old():
+		# (an older save: you'd found her before he ever told you her name)
+		return all.map(func(c): return _known_ship(c) if c.id == Emberwake.NAMED else c)
+	return all
+
+
+static func _known_ship(c: Dictionary) -> Dictionary:
+	var out := c.duplicate(true)
+	out.nodes.now = {"say": ["You know where, sir. You found her.", "*He lowers his voice, as if she might hear.*",
+		"The Emberwake. She's the one. I should have told you the day her name came up."],
+		"opts": [["\"I'm glad you told me.\"", "", 8], ["\"Then you'd better fix her.\"", "", 5]]}
+	return out
 
 
 ## Minks checks in on you every so often (Casper: "checks in on you to see if you're doing okay").

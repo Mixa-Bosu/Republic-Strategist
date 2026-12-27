@@ -3604,7 +3604,7 @@ func _refresh_mission() -> void:
 		if act == "":
 			continue
 		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "open_orbit": "Open", "open_build": "Open", "watch": "Watch", "platform": "Watch" if Game.battles.has(Game.HOME) else "Attack", "prizes": "Prizes", "defence_plan": "Plan",
-			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show", "next_turn": "Next turn"}.get(act, "Show" if act.begins_with("world_") else ("Land" if act.begins_with("regiment_") or act.begins_with("relieve_") else "Go"))
+			"patrol_home": "Patrol", "office": "Office", "ember_relay": "Land", "ember_yards": "Search", "next_turn": "Next turn"}.get(act, "Show" if act.begins_with("world_") else ("Land" if act.begins_with("regiment_") or act.begins_with("relieve_") else "Go"))
 		var b := UITheme.call_to(UITheme.button(what, func(): _mission_act(act)))
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3663,8 +3663,19 @@ func _mission_act(act: String) -> void:
 			go_to_room("lockers")
 		"research":
 			research_requested.emit()
-		"ember_world":
-			fly_to(String(SideStories.ember().get("pid", Game.HOME)))
+		"ember_relay":
+			var there := Emberwake.ship_there()
+			if not there.is_empty():
+				relief_requested.emit(int(there.id))
+		"ember_yards":
+			search_yards()
+
+
+## Hunker's Emberwake, over Kuat (Emberwake.search).
+func search_yards() -> void:
+	var no := Emberwake.search()
+	if no != "":
+		toast(no)
 
 
 ## Talk to someone from the checklist: right away if he's in the room with
@@ -4713,9 +4724,15 @@ func _ship_controls(a: Dictionary, into: Container) -> void:
 		# there all the same, with the droids that were left.)
 		var f := Muster.relief_row(a)
 		into.add_child(UITheme.label(String(f.title), 14, UITheme.ORANGE, true))
-		var land := UITheme.call_to(UITheme.button("Relieve" if Beside.here(a) != "" else "Assist", func(): relief_requested.emit(int(a.id))))
+		var land := UITheme.call_to(UITheme.button("Relieve" if Beside.here(a) != "" else ("Land" if f.has("ember") else "Assist"), func(): relief_requested.emit(int(a.id))))
 		land.set_meta("help", "A detachment lands. Pick it at the gunship.")
 		into.add_child(land)
+	elif Emberwake.step() == "kuat" and Emberwake.warships().any(func(w): return is_same(w, a)):
+		# Hunker's Venator is somewhere among these: you say when.
+		into.add_child(UITheme.label("Emberwake: " + ("holding at Kuat" if Emberwake.state().get("seen", false) else "somewhere in the queue"), 14, UITheme.ORANGE, true))
+		var seek := UITheme.call_to(UITheme.button("Attack" if Emberwake.state().get("seen", false) else "Search the yards", search_yards))
+		seek.set_meta("help", "Every warship of yours at Kuat fights. Then a boarding party.")
+		into.add_child(seek)
 	match a.get("stance", ""):
 		"scout":
 			into.add_child(UITheme.label("🔭 Scouting %s: intel %d%%" % [Game.planets[a.planet].name, Game.intel_level(a.planet)], 14, UITheme.GOLD, true))

@@ -437,6 +437,8 @@ static func space(b: Dictionary, result: Dictionary) -> Dictionary:
 		next = "Anaxes orbit: ours" if result.won else "Gun platform still active"
 	elif b.kind == "siege":
 		next = "Orbit: ours. Next: land troops." if result.won else "Fleet falling back for repairs"
+	elif not Emberwake.her(b).is_empty():
+		next = "Next: board the Emberwake" if result.won else "Emberwake: still at Kuat"
 	elif b.kind == "defence":
 		next = "Enemy fleet retreating" if result.won else "Enemy troops landing"
 	var place := String(b.label).trim_prefix("Test · ")

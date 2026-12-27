@@ -50,6 +50,18 @@ static func _is(what: String) -> bool:
 			return Veteran.over() and String(Veteran.state().get("step", "")) == "general"
 		"free":           # Anaxes is free, the opening's over
 			return not Prologue.active()
+		"fire":           # Hunker has told you what happened on the gun deck
+			return String(Emberwake.state().get("fire", "")) == "seen"
+		"named":          # ... and the name of the ship
+			return Emberwake.named()
+		"unfound":        # nobody has heard of her since
+			return Emberwake.step() == "" or Emberwake.old()
+		"hunting":        # you're after her
+			return Emberwake.hunting()
+		"ember":          # she flies for you
+			return not Emberwake.flies().is_empty()
+		"mended":         # and her shields hold
+			return bool(Emberwake.flies().get("mended", false))
 		"venator":        # there's a Venator with you
 			return Game.armies.any(func(a): return a.faction == Game.REPUBLIC and a.get("ship", "") == "venator")
 		"array":          # the Mixoo-1 can call Kamino and Coruscant

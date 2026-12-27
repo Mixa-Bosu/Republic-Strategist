@@ -236,7 +236,7 @@ Ships in a battle (a siege, say) can be sent somewhere else: they need 15 minute
 
 ## Write story scenes
 
-Stories are plain text files in `story/`: `chip/` is the main story, `pods/` the men who went in the escape pods, `side/` the regiments' calls and the Emberwake; `victory.txt` and `defeat.txt` play at the end. (`intro.txt`, `tutorial_end.txt` and `arrival.txt` are the old opening, kept for old saves.)
+Stories are plain text files in `story/`: `chip/` is the main story, `pods/` the men who went in the escape pods, `side/` the regiments' calls and Sergeant Hunker's own story (the gun deck, and the Venator *Emberwake*); `victory.txt` and `defeat.txt` play at the end. (`intro.txt`, `tutorial_end.txt` and `arrival.txt` are the old opening, kept for old saves.)
 
 A scene plays in **real time in a place**: `[place ship command]` builds the Mixoo-1 round you, and people walk, run, turn, sit down, work and talk in it with their words over their heads. A camera in the corner of the room watches and cuts to the next one as you walk from room to room; the **V** key changes to first person, where you can walk about yourself. Somebody far away talks over his helmet's comms, two fingers to it, and works them with the buttons on his wrist.
 

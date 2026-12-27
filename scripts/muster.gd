@@ -72,7 +72,9 @@ static func relief_row(a: Dictionary) -> Dictionary:
 	if reg != "":
 		return Beside.row(reg)
 	reg = Contacts.here(a)
-	return Contacts.row(reg) if reg != "" else {}
+	if reg != "":
+		return Contacts.row(reg)
+	return Emberwake.row() if Emberwake.here(a) else {}
 
 
 ## Does a fight on this world start in the hangar? Wherever the men who go

@@ -18,7 +18,7 @@ const TOP := 84.0
 const COLS := 3
 const TILE := Vector2(120, 112)
 const MAIN := "main"
-const ACTS := {"talk": "Talk", "world": "Show", "ember": "Show", "research": "Open", "prizes": "Prizes", "platform": "Show", "watch": "Watch",
+const ACTS := {"talk": "Talk", "world": "Show", "ember": "Go", "research": "Open", "prizes": "Prizes", "platform": "Show", "watch": "Watch",
 	"open": "Open", "next": "Next turn", "defence": "Plan", "patrol": "Patrol", "office": "Office", "hangar": "Go", "relieve": "Land", "regiment": "Land"}
 const BACKDROPS := "res://assets/vn/backgrounds/"
 

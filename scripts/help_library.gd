@@ -21,7 +21,7 @@ const TOPICS := [
 		"[b]Patrols[/b]\nSet in: Open planet > Patrol\nLimit: 1 detachment per world\nEffect: less sabotage, theft and protest. Reputation up, max Friendly\nDroid landing: the patrol fights first\nBest: Military Police\nEnd patrol: same tab",
 	]],
 	["Side stories", "Emberwake, other regiments", [
-		"[b]Hunker's Emberwake[/b]\nUnlocks: long-range array online\n1: disable her in orbit. 2: board her. 3: capture the captain\nLocation: behind enemy lines\nCan't be stripped\nReward: the Emberwake joins your fleet, badly damaged",
+		"[b]Hunker's Emberwake[/b]\nStart: Hunker's personal story, long-range array online\n1: ask on Carida (any ship)\n2: shut down the droid relay on Chandrila (a detachment)\n3: find the ship at Kuat, disable it, board it\nFaulty shields: down for 12 seconds every now and then (Normal speed)\nCan't be stripped\nReward: the Emberwake joins your fleet. Shields after Hunker's repairs: +25%",
 		"[b]Soi: 496th Special Environment Battalion[/b]\nLocation: Mygeeto\nOrder: Relieve (ship with a detachment)\nSpace battle: none\nReward: their commander's channel, regular intel\nDefeat: men wounded, can be tried again",
 		"[b]Other regiments[/b]\nStart: a call for help, during the hunt for the logo\n100th Clone Company, Umbara: rescue Pte. Ante\n38th Armoured Division, Umbara: main story, after the docket\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nShortcut: capture the whole world",
 	]],

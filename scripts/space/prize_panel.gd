@@ -325,7 +325,7 @@ func _speak(d: Dictionary) -> void:
 	var who := Debrief.flier()
 	var line := "She's dead in space and full of droids, sir. Say the word and I'll put a shuttle in her hangar."
 	if d.has("story"):
-		line = "There she is, sir. The Emberwake. We take her whole."
+		line = "There she is, sir. Number four gun's on the port side. Please don't let anybody shoot it."
 	elif Game.must_board(d) and int(d.get("tried", 0)) > 0:
 		line = "She's not going anywhere, sir, and the medics have patched the lads up. Have another go."
 	elif Game.must_board(d) and Game.prize_problem(d) == "":

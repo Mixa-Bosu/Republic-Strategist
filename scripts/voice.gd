@@ -26,7 +26,8 @@ const PLAIN := ["clone1", "clone2", "clone3", "clone4", "clone5"]
 ## Names the story scripts use for the same people.
 const ALIAS := {"stew": "b1", "soi": "tessek", "cider": "pike", "marker": "sully", "bell": "torque", "vulpes": "halves",
 	"husk": "dumpling", "cross": "hc_army", "tallis": "hc_navy", "piton": "clone4",
-	"control": "oom", "droid1": "b1", "droid2": "b1", "loudhailer": "oom", "friend": "woman", "neighbour": "woman", "step_man": "odom", "hawker": "odom"}
+	"control": "oom", "droid1": "b1", "droid2": "b1", "loudhailer": "oom", "friend": "woman", "neighbour": "woman", "step_man": "odom", "hawker": "odom",
+	"young_hunker": "hunker", "starch": "clone3", "young_wick": "clone4", "toll": "odom", "announcer": "clone2"}
 ## The Voices button in the game menu.
 const LEVELS := ["Off", "Quiet", "On"]
 const LEVEL_DB := [-80.0, -9.0, 0.0]

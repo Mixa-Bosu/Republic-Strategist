@@ -335,6 +335,14 @@ const COMMANDERS := {
 ## roster, no name of their own.
 const REMEMBERED := {
 	"guardsman": {"name": "Coruscant Guard", "short": "Guard", "rank": "private", "role": "Coruscant Guard", "cls": "mp", "col": "d64545", "kit": "cg_man", "body": {"holster": true}},
+	# Sergeant Hunker's memory of the gun deck (story/side/hunker_fire.txt): he
+	# was a corporal, and had a moustache you could hang a helmet on (Handlebar).
+	"young_hunker": {"name": "Corporal Hunker", "rank": "corporal", "role": "Gunner", "col": "4f9ae8", "kit": "trooper",
+		"body": {"helmet": false, "hair": "hair4_reference", "face": ""}},
+	"young_wick": {"name": "Private Wick", "short": "Wick", "rank": "private", "role": "Gunner", "col": "8fd3c8", "kit": "trooper",
+		"body": {"helmet": false, "hair": "hair3_reference", "face": ""}},
+	"starch": {"name": "Lieutenant Starch", "rank": "lieutenant", "role": "Gunnery officer", "col": "d9c07a", "kit": "trooper",
+		"body": {"helmet": false, "hair": "hair_slick", "face": "", "shoulder": "pauldron", "kama": true}},
 }
 
 ## The men who aren't on your roster but come along on a mission, and which ones: "relief" (Soi's
@@ -344,8 +352,8 @@ const REMEMBERED := {
 ## and if he goes down he is only knocked out. Once Uro is on your roster you
 ## bring him yourself. While he is missing (Pods) Lt. Rook goes on those in
 ## COVERS for him.
-const COVERS := ["relief", "beside_38", "emberwake"]
-const ALONG := {"uro": ["relief", "beside_38", "beside_50", "emberwake"], "rook": ["beside_100"]}
+const COVERS := ["relief", "beside_38", "emberwake", "ember_relay"]
+const ALONG := {"uro": ["relief", "beside_38", "beside_50", "emberwake", "ember_relay"], "rook": ["beside_100"]}
 const ALONG_PERKS := {"uro": ["inf_drilled", "inf_fire_move", "inf_suppress", "inf_hold"],   # (a captain has all four steps, and so has a lieutenant)
 	"rook": ["arc_lead", "arc_ready", "arc_run", "arc_untouch"]}
 const ALONG_CLASS := {"rook": "arc"}   # everyone else fights as infantry
