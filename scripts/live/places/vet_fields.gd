@@ -1374,8 +1374,8 @@ var _case_gun: Node3D
 func _puts_rifle_down(m: VetFieldsMan) -> void:
 	var r := m.rig
 	var c: Transform3D = marks.case
-	var top := c.origin + Vector3(0, CASE + 0.036, 0)
-	var stand := c.origin + Vector3(0.62, 0, 0.0)
+	var top := c.origin + Vector3(0.09, CASE + 0.036, 0)
+	var stand := c.origin + Vector3(0.72, 0, 0.0)      # (any nearer and the boot he has forward is in the case)
 	m.go([stand], -PI / 2)
 	while m.busy():
 		await ticked

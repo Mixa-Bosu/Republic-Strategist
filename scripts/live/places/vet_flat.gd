@@ -36,6 +36,7 @@ const DIES := "loco/death_front_head"
 
 var state := "tea"
 var cloaks := {}              ## id -> the cloak he came in
+var cloaks_down := {}         ## and whose is over the chair
 var _landing := false          ## the landing itself is outside his door (vet_breach)
 var man := {}                  ## id -> VetLiftMan: hands, seats, looks
 var legs := {}                 ## id -> VetFieldsMan: walks
@@ -810,7 +811,9 @@ func _in_his_cloak(role: String) -> TrooperRig:
 ## Off with them, and over the chair nobody sits in.
 func _do_cloaks() -> void:
 	var c := _third()
-	_cloak_off("second", 0.0, "right", [Vector3(0.6, 0, 1.85), Vector3(-0.35, 0, 1.55), c * Vector3(-0.36, 0, -0.93)], K.THIRD_YAW)
+	# (the first waits till the other has laid his down: on their ways there
+	# and back they'd brush through each other)
+	_cloak_off("second", 0.0, "right", [Vector3(0.6, 0, 1.62), Vector3(-0.35, 0, 1.45), c * Vector3(-0.36, 0, -0.93)], K.THIRD_YAW)
 	await _cloak_off("first", 2.5, "left", [Vector3(-0.75, 0, 1.95), c * Vector3(0.36, 0, -0.95)], K.THIRD_YAW)
 
 
@@ -824,6 +827,8 @@ func _cloak_off(id: String, wait: float, how: String, way: Array, yaw: float) ->
 	var c: VetFlatCloak = cloaks.get(id)
 	if c == null:
 		return
+	if id == "first" and cloaks_down.is_empty():
+		await _until(func(): return not cloaks_down.is_empty(), 8.0)
 	var home := id
 	var m := _have(id)
 	var r: TrooperRig = men[id]
@@ -859,6 +864,7 @@ func _cloak_off(id: String, wait: float, how: String, way: Array, yaw: float) ->
 		m.hand(s, _on_chair.bind(m, chair, how, s), 0.65, Vector3(0, 0.10, 0))
 	await _wait(0.28)
 	c.lay(chair, how, 0.85)
+	cloaks_down[home] = true
 	Sfx.play_from("job_cloth", self, chair.origin + Vector3(0, 0.8, 0), -8.0, 0.05, 0.9)
 	await _wait(0.95)
 	c.queue_free()
@@ -872,7 +878,7 @@ func _cloak_off(id: String, wait: float, how: String, way: Array, yaw: float) ->
 func _back_to_the_door(id: String) -> void:
 	await _wait(0.5)
 	var at: Transform3D = marks["door_" + id]
-	await _go(id, [Vector3(-0.9, 0, 1.85), at.origin] if id == "first" else [Vector3(0.6, 0, 1.7), at.origin], rad_to_deg(at.basis.get_euler().y), 0.95)
+	await _go(id, [Vector3(-0.9, 0, 1.85), at.origin] if id == "first" else [Vector3(0.45, 0, 1.45), at.origin], rad_to_deg(at.basis.get_euler().y), 0.95)
 	await _let_go(id, 0.5)
 
 

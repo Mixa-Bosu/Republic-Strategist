@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.188 (Dec 28): Christophsis, your own body in the cockpit
+Casper: "Id also like to be able to see my own legs in person". The cockpit was the one place that still didn't have them.
+
+- **In the shuttle's second seat you have a body:** look down and there are your legs, your boots on the pedals and your hands on the stick, on the way in through the blockade, on the flight home and on the last stretch to the Mixoo-1. Your hands move with the stick when the two of you fly her.
+- When the camera is behind the seats you sit in yours like a person. You used to stand in it up to your belt.
+- In Ferris Odom's flat your two men take turns at the chair with their cloaks. They brushed through each other on the way there and back.
+- On the crystal fields your man stands a step further from the crate as he lays his rifle on it. His boot was in it.
+
 ## v0.187 (Dec 28): Christophsis, joints and boots
 Casper: "let's check all these animations to see if they're smooth, bones and joints bend right and everything looks good". All seventeen scenes of the chapter went through the movement checker, frame by frame, and this is what it found.
 

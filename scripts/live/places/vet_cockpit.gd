@@ -134,6 +134,53 @@ func build(args: Array) -> void:
 		"home": _home()
 		"flight": _flight()
 		_: _blockade()
+	_yours()
+
+
+## Your own body in the other seat. For your own eyes it has no head and no
+## cloak over it, and leans back further than the seat does, as your eyes are
+## where the picture wants them: look down and there
+## are your legs, your boots on the pedals and your hands on the stick. For a
+## camera in the cockpit it's all of you.
+const YOURS_BACK := 0.04
+const YOURS_LEANS := 19.0          # degrees (moved back instead, your knees go down into the seat)
+var yours: PilotSeat
+var _yours_at := Transform3D.IDENTITY
+var _headless: LiveBody.Headless
+var _through_eyes := false
+
+func _yours() -> void:
+	var r := LiveStage.dressed("you", LiveLooks.you())
+	r.name = "Yours"
+	yours = cab.sit("r", r, false, true)
+	_yours_at = r.transform
+	_headless = LiveBody.Headless.new()
+	_headless.name = "Headless"
+	r.skeleton().add_child(_headless)
+	_your_eyes(true)
+
+
+func _your_eyes(yes: bool) -> void:
+	var r := yours.rig
+	_through_eyes = yes
+	_headless.active = yes
+	if not yes:
+		r.skeleton().set_bone_pose_scale(r._bone.head, Vector3.ONE)
+	r.transform = _yours_at.translated_local(Vector3(0, 0, -YOURS_BACK if yes else 0.0))
+	yours.sway = Vector2(0.0, -YOURS_LEANS if yes else 0.0)
+	for m: MeshInstance3D in r.find_children("poncho*", "MeshInstance3D", true, false):
+		m.visible = not yes
+
+
+func _your_seat() -> void:
+	if yours == null or not is_instance_valid(yours) or not is_instance_valid(yours.rig):
+		return
+	var on := stage as LiveStage if stage != null and is_instance_valid(stage) else null
+	var eyes := on == null or on.view != "room"
+	if eyes != _through_eyes:
+		_your_eyes(eyes)
+	if on != null and on.me != null and is_instance_valid(on.me.rig):
+		on.me.rig.visible = false      # (the one the scene moves would stand up to his belt in the seat)
 
 
 ## Whoever looks out of here has to see a planet.
@@ -473,6 +520,7 @@ func tick(delta: float) -> void:
 	super(delta)
 	_t += delta
 	_see_far()
+	_your_seat()
 	for k in _run:
 		_run[k] += delta
 	match mode:
