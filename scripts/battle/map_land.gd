@@ -1561,6 +1561,10 @@ static func _marks(root: Node3D, c: Array, noise: FastNoiseLite, flat: Vector2, 
 			m.roughness = 0.03
 			m.metallic = 0.4
 			m.metallic_specular = 1.0
+			# (and at night there is still some sky in it)
+			m.emission_enabled = true
+			m.emission = Color("4a5c7c")
+			m.emission_energy_multiplier = 0.3
 		"stripes":
 			m.albedo_color = Color(0.8, 0.76, 0.7, 0.5)
 			m.roughness = 0.9
