@@ -14,7 +14,7 @@ Casper: "When droids take cover they just stare at the rock theyre looking at, b
 - **Idle fire:** while you think, somebody leans out now and then, fires one to three shots and ducks back, and sometimes he gets an answer. Damage: none. The longer you take, the rarer it gets, and it stops the moment you give an order. Snipers, the clone you have selected and droids who don't know of you stay out of it. Works aboard ships too.
 - **Passing the time:** every 9 to 24 seconds one of them does something: a trooper checks his rifle or taps his comlink, a droid nods, shakes its head, looks round or mumbles something to the next one.
 - **The ground of all twelve worlds:** two tones instead of one flat colour, sand and snow gathered at the foot of rocks, walls and crates, and a soft dark edge where they stand, so nothing floats any more. New craters, burns and tread marks. Mustafar, Christophsis, Umbara, Kamino and Coruscant have other ground.
-- **Rocks belong to their world:** scanned boulders take the colour of the cliffs behind them, with dust at the foot and sand, snow or moss on top. Broken stone lies round them.
+- **Rocks belong to their world:** scanned boulders take the colour of the cliffs behind them, with dust at the foot and sand, snow or moss on top. Broken stone lies round them. (v0.177.2: the dust ran down the big ones in streaks, like wood.)
 - **Crystals** on Christophsis and Mygeeto are dark and clear with light along their edges, no longer pale blue plastic. Felucia's pitchers lean and have mossy feet. Kamino's green tubes are cloning tanks with pale blue water.
 - **Light:** Christophsis, Umbara, Mustafar and Kashyyyk were so dark that droids got lost in them. You can see who stands where now, and night is still night.
 - Gone: the empty white boxes that stood about as cover, crates that were black or open at one end.
@@ -30,6 +30,7 @@ Casper, from his playthrough: "When scenes load we see a black screen with some 
 - **The "black screen" with Hunker's hair was not a loading screen.** It was the picture for his memory of the Emberwake in "News of the Emberwake": a small unlit ship in empty space, which looked like nothing at all behind the text. Now the Emberwake hangs close ahead of you, lit, and when the story reaches the moment she fires, her turbolasers open up on you: blue bolts past the camera, hits around you, the picture shakes.
 - Not one word of the story is changed. Only its picture.
 - For other code: `CineShuttle.embark` takes `aboard` (the men are in her already), `alarm` (false: a quiet hangar) and `pilot` (a look); `main._set_off()` plays it and then calls `_run_chapter()`, which is as it was; `main._shuttle_leaves(men, pilot_look, where, then)` is there for any other departure. The new story shot is `[cine hail ship=venator]` (`CineShots.hail`). A shot can now be told what the story does: `[flash]` calls `CineShot.cue("flash")`, and the shot reads `cues`.
+
 ## v0.175 (Dec 28): You have legs, and the Christophsis screens look like the rest of the game
 The second part of Casper's notes on the chapter.
 
@@ -446,6 +447,7 @@ Casper's picks from the fourth round of the listening page.
 - **A droid breaks** the way he picked, and its parts hit the floor. On a ship's deck, a compound's floor, a platform or a landing pad they ring on metal. Everywhere else they land muffled ("it sounds like they land on metal, so just muffle it a bit if the ground isnt metal").
 - For other code: `view.on_metal(place)` says if the ground is metal there. `view.gun_heard(u, i)` plays a gun; one with `"one"` in `Guns.LIST` has a sound for its whole burst. `Sfx.play_at` can start partway into a sound. `tools/gun_sfx.py` is gone, nothing needs it.
 - Checked: every gun fired and listened in on, droids broken on both kinds of ground, three whole battles.
+
 ## v0.152 (Dec 24): Casper's songs
 Casper: "Done music and sound". All thirteen of his picks off the "Music picks" page are in. The songs are by Scott Buckley (CC BY 4.0), two are by Luis Humanoide.
 

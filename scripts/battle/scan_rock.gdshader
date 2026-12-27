@@ -60,9 +60,13 @@ void fragment() {
 	vec3 t = grey(texture(top_albedo, v_world.xz / top_size).rgb, top_desat) * top_tint * shade_scale;
 	float up = smoothstep(0.62, 0.95, n.y + (l - 1.0) * -0.25 + (noise2(v_world.xz * 2.6) - 0.5) * 0.3) * settle;
 	float h = v_world.y - v_foot;
-	float low = 1.0 - smoothstep(0.0, dust_high, h - 0.05 + (noise2(vec2(v_world.x + v_world.z, v_world.y) * 3.4) - 0.5) * dust_high * 0.9 + (l - 1.0) * 0.12);
+	float low = 1.0 - smoothstep(-0.1, dust_high * 1.3, h - 0.05 + (noise2(vec2(v_world.x + v_world.z, v_world.y) * 3.4) - 0.5) * dust_high * 0.9 + (l - 1.0) * 0.12);
+	low = low * low * (3.0 - 2.0 * low);
+	// (Dust on a steep face: seen from that side, or the photo runs down it in
+	// streaks like wood. The rock's own light and dark comes through.)
+	vec3 td = mix(grey(texture(top_albedo, side / top_size).rgb, top_desat) * top_tint * shade_scale, t, smoothstep(0.55, 0.85, n.y));
 	alb = mix(alb, t, up);
-	alb = mix(alb, t * dust_tint, low * dust);
+	alb = mix(alb, td * dust_tint * mix(1.0, l, 0.7), low * dust);
 	// (and the shade between a rock and the ground)
 	alb *= mix(0.62, 1.0, smoothstep(-0.02, 0.22, h));
 
