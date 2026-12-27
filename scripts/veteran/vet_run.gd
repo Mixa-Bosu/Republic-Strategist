@@ -42,7 +42,7 @@ var part: VetPart              ## the playable part that is up now
 var at := ""                   ## the part's name
 var _layer: CanvasLayer
 var _sheet: ColorRect
-var _again: Control            ## "Both men down": once more
+var _again: Control            ## "Halves is down": once more
 var _mouse := Input.MOUSE_MODE_VISIBLE
 var _ended := false
 
@@ -212,7 +212,7 @@ func fought(won: bool) -> void:
 	main.battle.hide()
 	var l: Dictionary = main.battle.landing
 	if not won:
-		_once_more()
+		_once_more(l.get("down", []))
 		return
 	Veteran.state().hurt = l.get("hurt", {})
 	var k: Dictionary = l.get("kills", {})
@@ -221,8 +221,9 @@ func fought(won: bool) -> void:
 	_next()
 
 
-## Both of them went down. It never happened: the landing again, or a break.
-func _once_more() -> void:
+## One of them went down (or both), and it takes two in that lift. It never
+## happened: the landing again, or a break.
+func _once_more(down: Array) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_again = CenterContainer.new()
 	UITheme.fill(_again)
@@ -230,9 +231,12 @@ func _once_more() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 14)
 	_again.add_child(col)
-	var t := UITheme.title("Both men down", 34)
+	var t := UITheme.title("Both men down" if down.size() != 1 else "%s is down" % Veteran.name_of(String(down[0])), 34)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(t)
+	var why := UITheme.label("Both men have to reach the lift", 19, UITheme.MUTED)
+	why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(why)
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	foot.add_theme_constant_override("separation", 12)

@@ -57,7 +57,7 @@ static func _shoot(look: String) -> void:
 		_waiting.erase(look)
 		return
 	img.convert(Image.FORMAT_RGBA8)
-	img.adjust_bcs(1.25 if look != DROID else 1.9, 1.1, 0.0)
+	img.adjust_bcs(1.9 if look == DROID else (3.0 if LiveLooks.is_general(look) else 1.25), 1.1, 0.0)      # (dark cloth, white armour)
 	_done[look] = ImageTexture.create_from_image(img)
 	for r in _waiting.get(look, []):
 		if is_instance_valid(r):

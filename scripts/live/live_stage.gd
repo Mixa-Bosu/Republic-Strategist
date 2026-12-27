@@ -37,6 +37,9 @@ extends Control
 ##   [as first halves]          "first" is Halves in this scene
 ##   [as guard trooper arc sergeant 77]   "guard" is nobody by name: a class,
 ##                              a rank and a regiment, in any order, or none
+##   [chat ID line | line]      E: talk to him, while you can walk about
+##   [sneak on|off]             C or Ctrl gets you down low
+##   [pull ID MARK line]        he takes you by the shoulder, back to there
 ##   [keep]                     the place stays when the story ends
 ##   [double SECS 0.6]          a headache: you see everything twice, sliding apart
 ##                              and back together; how bad, 0 to 1  ([double off])
@@ -55,8 +58,8 @@ const PLACES := "res://scripts/live/places/%s.gd"
 const PREFS := "user://ui.cfg"
 const FOV_EYES := 72.0
 const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "follow", "stay", "face", "look", "clip", "pose", "helmet", "gun", "carry", "prop", "comms", "gone",
-	"do", "after", "meanwhile", "pace", "as", "keep", "sound", "double"]
-const OF_MEN := ["put", "walk", "run", "follow", "stay", "face", "look", "clip", "pose", "helmet", "gun", "carry", "comms", "gone"]      # (his name comes first)
+	"do", "after", "meanwhile", "pace", "as", "keep", "sound", "double", "chat", "sneak", "pull"]
+const OF_MEN := ["put", "walk", "run", "follow", "stay", "face", "look", "clip", "pose", "helmet", "gun", "carry", "comms", "gone", "chat", "pull"]      # (his name comes first)
 const CLONE := 1.8
 const MEN_LAYER := 1 << 9            # what the men are drawn on besides the first layer
 const TAKES_OVER := 1.1              # seconds after you let go of the keys that the scene walks you again
@@ -73,6 +76,8 @@ var names := {}                      # "first" -> "halves", or a trooper of your
 var men := {}                        # id -> LiveMan
 var me: LiveMan                      # you
 var you := HubWalk.new()             # and your own eyes
+var own: LiveBody                    # and the body under them
+var walkabout: LiveTalk              # what you can do while you walk about: talk, crouch
 var pad := Callable()                ## a test walks: () -> Vector2 (x right, y forward)
 var view := "room"
 var locked := false                  # V does nothing here
@@ -278,6 +283,7 @@ func _build_over() -> void:
 	rows.add_child(_ask_bar)
 	_ask.visible = false
 
+	walkabout = LiveTalk.new(self)
 	_hint = HBoxContainer.new()
 	_hint.add_theme_constant_override("separation", 7)
 	_hint.position = Vector2(18, 18)
@@ -293,6 +299,8 @@ func _hints() -> void:
 		row.append(["V", "Corner camera" if view == "eyes" else "First person"])
 	if view in ["eyes", "free"]:
 		row.append(["WASD", "Walk"])
+		if walkabout.sneak:
+			row.append(["C", "Crouch"])
 	if view != "room":
 		row.append(["Right click", "Mouse"])
 	for e in row:
@@ -334,6 +342,7 @@ func show_place(p: LivePlace, words := []) -> void:
 	_down()
 	place = p
 	_vp.add_child(p)
+	p.stage = self
 	p.build(words)
 	p.done.connect(_cue_done)
 	var e := p.env if p.env != null else Environment.new()
@@ -377,6 +386,8 @@ func _down() -> void:
 	_done = {}
 	men = {}
 	_aside = {}
+	walkabout.clear()
+	own = null
 	me = null
 	_spoke = null
 	_plan = null
@@ -739,6 +750,14 @@ func run(what: String, words: Array) -> void:
 			names[a0.to_lower()] = nobody(a0, words.slice(2)) if a1 == "trooper" else a1.to_lower()
 		"keep":
 			kept = true
+		"chat":
+			for id in a0.split(","):
+				walkabout.chat(id, " ".join(words.slice(1)))
+		"sneak":
+			walkabout.sneak = a0 != "off"
+			_hints()
+		"pull":
+			pulled(a0, a1, " ".join(words.slice(2)))
 		"double":
 			var secs := float(a0)
 			_double = [float(a1) if a1 != "" else 0.6, secs, maxf(secs, 0.05)]
@@ -1105,6 +1124,17 @@ func say(id: String, text: String, far := false, shown := "", colour := Color.WH
 		_line = null
 
 
+## A line from a place's own code, over his head: the story goes on under it.
+func aside(id: String, text: String) -> void:
+	_meanwhile = true
+	say(id, text)
+
+
+## Somebody takes you by the shoulder and brings you back (LiveTalk).
+func pulled(id: String, mark: String, text := "") -> void:
+	walkabout.pulled(id, mark, text)
+
+
 ## How far over the deck his words hang: he may be sat down, or on his knees.
 func _head_high(m: LiveMan) -> float:
 	return m.man.bone_at("head").y - m.rig.global_position.y + 0.34 if m.man != null and m.man.skeleton() != null else 2.0
@@ -1333,12 +1363,23 @@ func _go_view(mode: String) -> void:
 			if not there and to.has("at"):
 				me.go([to.at], to.get("yaw"), fast)
 		me.rig.visible = mode == "room"
+		_own_body()
 	_free_mouse = false
 	_yaw_v = 0.0
 	_pitch_v = 0.0
 	_cam_is = ""
 	_hints()
 	viewed.emit(mode)
+
+
+## Your legs under your own eyes: always on your feet, in a seat when you sit
+## there for the others too.
+func _own_body() -> void:
+	if me.man == null or me.man.skeleton() == null:
+		return
+	if own == null or own.rig != me.man:
+		own = LiveBody.new(me.man, me.body)
+	own.show(view in ["eyes", "free"] or view == "seat" and (me.seated or me.pose.contains("sit")))
 
 
 ## V: the corner of the room, or your own eyes.
@@ -1395,6 +1436,7 @@ func step(delta: float) -> void:
 		m.tick(delta)
 	if me != null and view in ["eyes", "free"]:
 		_walk_you(delta)
+	walkabout.tick(delta)
 	_step_view(delta)
 	_step_lines(delta)
 	if asking and _ask_all > 0.0:
@@ -1433,6 +1475,7 @@ func _walk_you(delta: float) -> void:
 			me.go([me.to.at], me.to.get("yaw"), me.runs)      # (from where you are now)
 			me.doing = LiveMan.GO
 	you.fast = 1.0
+	keys = walkabout.keys(keys, delta)
 	_make_way(keys, delta)
 	var circles := []
 	for m: LiveMan in men.values():
@@ -1447,7 +1490,9 @@ func _walk_you(delta: float) -> void:
 		input = _along(delta)
 	else:
 		you.circles = place.circles + place.movers + circles
-	if you.step(input, delta):
+	if walkabout.low:
+		you.fast = minf(you.fast, 1.0) * 0.5
+	if walkabout.held.is_empty() and you.step(input, delta):
 		Sfx.play("step_deck", 2.0 if you.vel.length() > 2.8 else 0.0, 0.05)
 	if you.floor_at.is_valid() == false:
 		you.pos.y = 0.0
@@ -1457,6 +1502,11 @@ func _walk_you(delta: float) -> void:
 	me.rig.rotation.y = me.yaw
 	me.speed = Vector2(you.vel.x, you.vel.z).length()
 	me.doing = LiveMan.GO if me.speed > 0.15 else LiveMan.STAND
+	if own != null and own.on:
+		if me.body != null:
+			me.body.floor_at = floor_y if place.floor_at.is_valid() else Callable()
+		own.crew = me.body
+		own.walks(delta, you)
 	if going and me.to.has("at"):
 		var left := Vector2(me.to.at.x - you.pos.x, me.to.at.z - you.pos.z).length()
 		if left < (1.2 if _keys_t > 0.0 else 0.25) or (_keys_t <= 0.0 and me.gone >= me.total - 0.05):
@@ -1704,6 +1754,8 @@ func key_pressed(e: InputEvent) -> bool:
 		_free_mouse = not _free_mouse
 		return true
 	if e is InputEventKey and e.pressed and not e.echo:
+		if walkabout.key_pressed(e):
+			return true
 		if e.keycode == KEY_V and not locked:
 			swap_view()
 			return true

@@ -1,39 +1,48 @@
 class_name VetHud
 extends CanvasLayer
-## What is on the glass in the playable parts of the Christophsis chapter: the
-## goal at the top left, the filters at the bottom left, the sniper at the
-## bottom right, radio lines at the bottom, one prompt over them, and what
-## happens to the whole picture (a hit, a black-out, a fade).
+## What is on the glass in the playable parts of the Christophsis chapter, in
+## the game's blue glass (Casper, Dec 25: "the filter UI, the UI for the sniper
+## run timing and the objective need to be redone to fit with the UI style"):
+## the goal at the top left, as in a ground battle; the filters at the bottom
+## left, a leaning pane with each man's bust; the sniper at the bottom right, a
+## sight that runs empty; radio lines at the bottom, one prompt over them, and
+## what happens to the whole picture (a hit, a black-out, a fade).
 ##
 ##   hud.goal("Reach the lift", "12 m")
-##   hud.filters([["GENERAL", 71], ["HALVES", 66]])
+##   hud.filters([["You", 71], ["Halves", 66]])
+##   hud.clock("Roof", 95.0)                                   under the filters: minutes and seconds, or hud.clock() for none
 ##   hud.radio("pilot", "Pilot", "Just stretching my legs!")   queued, one after another
-##   hud.sniper("RUN", 0.7, "2.1 s", UITheme.GREEN)            or hud.sniper() for none
+##   hud.sniper("Run", 0.7, "2.1 s", UITheme.GREEN)            or hud.sniper() for none
 ##   hud.prompt("E", "Take the docket")                        or hud.prompt() for none
 ##   hud.hit(); hud.flash(Color.WHITE); await hud.fade_out(); hud.fade_in()
 
 const LOW := 40.0              # a filter under this is gold, under VERY_LOW red
 const VERY_LOW := 15.0
 const HOLD := 1.1              # seconds a radio line stays once it is said
+const EDGE := 24.0             # from the edge of the screen, as in a ground battle
 
 var _root: Control
-var _goal: VBoxContainer
+var _goal: PanelContainer
+var _goal_icon: TextureRect
 var _goal_text: Label
 var _goal_more: Label
+var _goal_col: VBoxContainer
 var _goals: Array = []
-var _filters: VBoxContainer
-var _rows := {}
-var _shot: VBoxContainer
-var _shot_word: Label
-var _shot_more: Label
-var _shot_bar: ProgressBar
+var _filters: GlassPane
+var _air_col: VBoxContainer
+var _rows := {}                # name -> _Air
+var _clock: HBoxContainer
+var _clock_text: Label
+var _clock_left: Label
+var _shot: _Sight
 var _strip: PanelContainer
 var _strip_who: Label
 var _strip_text: Label
 var _queue: Array = []
 var _line: Speech
 var _left := 0.0
-var _prompt: HBoxContainer
+var _prompt: PanelContainer
+var _prompt_row: HBoxContainer
 var _prompt_sig := ""
 var _tint: ColorRect
 var _edge: ColorRect
@@ -46,6 +55,7 @@ var _t := 0.0
 func _init() -> void:
 	layer = 40
 	_root = Control.new()
+	_root.theme = UITheme.build()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
@@ -55,71 +65,110 @@ func _init() -> void:
 	_edge.material = CineKit.shader_mat("shader_type canvas_item; uniform float k = 0.0; uniform vec3 c = vec3(0.9, 0.08, 0.05); void fragment() { vec2 p = UV * 2.0 - 1.0; float r = smoothstep(0.55, 1.45, length(p)); COLOR = vec4(c, r * k); }")
 	_root.add_child(_edge)
 	_tint = _sheet(Color(1, 1, 1, 0))
-	_goal = VBoxContainer.new()
-	_goal.position = Vector2(46, 38)
-	_goal.add_theme_constant_override("separation", 0)
-	_goal.add_child(_small("OBJECTIVE"))
-	_goal_text = _lab("", 25)
-	_goal.add_child(_goal_text)
-	_goal_more = _lab("", 18, UITheme.GOLD)
-	_goal.add_child(_goal_more)
-	_goal.visible = false
-	_root.add_child(_goal)
-	_filters = VBoxContainer.new()
-	_filters.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_filters.offset_left = 46
-	_filters.offset_top = -40
-	_filters.offset_bottom = -40
-	_filters.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_filters.add_theme_constant_override("separation", 2)
-	_filters.add_child(_small("FILTER"))
-	_filters.visible = false
-	_root.add_child(_filters)
-	_shot = VBoxContainer.new()
+	_build_goal()
+	_build_filters()
+	_shot = _Sight.new()
 	_shot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	_shot.offset_right = -46
-	_shot.offset_left = -236
-	_shot.offset_top = -40
-	_shot.offset_bottom = -40
-	_shot.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_shot.add_theme_constant_override("separation", 2)
-	_shot.add_child(_small("SNIPER"))
-	_shot_word = _lab("", 30)
-	_shot.add_child(_shot_word)
-	_shot_bar = _bar()
-	_shot.add_child(_shot_bar)
-	_shot_more = _lab("", 18)
-	_shot.add_child(_shot_more)
+	_shot.offset_left = -EDGE - _Sight.WIDE
+	_shot.offset_top = -EDGE - _Sight.HIGH
+	_shot.offset_right = -EDGE
+	_shot.offset_bottom = -EDGE
 	_shot.visible = false
 	_root.add_child(_shot)
 	_strip = PanelContainer.new()
-	_strip.add_theme_stylebox_override("panel", UITheme.box(Color(0.016, 0.063, 0.11, 0.72), Color(0.62, 0.88, 1.0, 0.25), 3, 12))
+	_strip.add_theme_stylebox_override("panel", UITheme.speech_box(13))
 	_strip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_strip.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_strip.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_strip.offset_bottom = -34
-	_strip.offset_top = -34
+	_strip.offset_bottom = -26
+	_strip.offset_top = -26
 	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_strip.visible = false
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 0)
 	_strip.add_child(words)
-	_strip_who = _lab("", 15, UITheme.GOLD)
+	_strip_who = UITheme.title("", 15, UITheme.MUTED)
 	words.add_child(_strip_who)
 	_strip_text = _lab("", 20)
 	_strip_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_strip_text.custom_minimum_size.x = 500
 	words.add_child(_strip_text)
 	_root.add_child(_strip)
-	_prompt = HBoxContainer.new()
+	_prompt = PanelContainer.new()
+	var smoke := StyleBoxFlat.new()
+	smoke.bg_color = Color(0.01, 0.07, 0.13, 0.62)
+	smoke.set_corner_radius_all(8)
+	smoke.content_margin_left = 10
+	smoke.content_margin_right = 14
+	smoke.content_margin_top = 6
+	smoke.content_margin_bottom = 7
+	_prompt.add_theme_stylebox_override("panel", smoke)
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_prompt.offset_top = -176
+	_prompt.offset_top = -184
 	_prompt.offset_bottom = -146
-	_prompt.add_theme_constant_override("separation", 10)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt.visible = false
+	_prompt_row = HBoxContainer.new()
+	_prompt_row.add_theme_constant_override("separation", 10)
+	_prompt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt.add_child(_prompt_row)
 	_root.add_child(_prompt)
 	_black = _sheet(Color(0, 0, 0, 0))
+
+
+## The same box as in a ground battle: an amber icon, the goal, what's left.
+func _build_goal() -> void:
+	_goal = PanelContainer.new()
+	_goal.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.88), UITheme.LINE, 12))
+	_goal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal.position = Vector2(EDGE, 20)
+	_goal.custom_minimum_size.x = 220
+	_goal.visible = false
+	_root.add_child(_goal)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_goal.add_child(row)
+	_goal_icon = UITheme.line_icon("mark", 30, UITheme.GOLD)
+	row.add_child(_goal_icon)
+	_goal_col = VBoxContainer.new()
+	_goal_col.add_theme_constant_override("separation", 1)
+	_goal_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_goal_col)
+	_goal_text = UITheme.title("", 19)
+	_goal_col.add_child(_goal_text)
+	_goal_more = UITheme.label("", 15, UITheme.MUTED)
+	_goal_col.add_child(_goal_more)
+
+
+func _build_filters() -> void:
+	_filters = GlassPane.new(0.06, false, 12)
+	_filters.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_filters.offset_left = EDGE
+	_filters.offset_top = -EDGE
+	_filters.offset_bottom = -EDGE
+	_filters.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_filters.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_filters.visible = false
+	_root.add_child(_filters)
+	_air_col = VBoxContainer.new()
+	_air_col.add_theme_constant_override("separation", 5)
+	_filters.add_child(_air_col)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 7)
+	top.add_child(UITheme.line_icon("filter", 18, UITheme.MUTED))
+	top.add_child(UITheme.label("Filters", 15, UITheme.MUTED))
+	_air_col.add_child(top)
+	_clock = HBoxContainer.new()
+	_clock.add_theme_constant_override("separation", 7)
+	_clock.add_child(UITheme.line_icon("cutter", 18, UITheme.GOLD))
+	_clock_text = UITheme.label("", 16)
+	_clock_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_clock.add_child(_clock_text)
+	_clock_left = UITheme.title("", 20, UITheme.GOLD)
+	_clock.add_child(_clock_left)
+	_clock.visible = false
+	_air_col.add_child(_clock)
 
 
 func _sheet(col: Color) -> ColorRect:
@@ -133,16 +182,9 @@ func _sheet(col: Color) -> ColorRect:
 
 static func _lab(text: String, size: int, col := UITheme.TEXT) -> Label:
 	var l := UITheme.label(text, size, col)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0.03, 0.06, 0.85))
-	l.add_theme_constant_override("shadow_offset_x", 1)
-	l.add_theme_constant_override("shadow_offset_y", 1)
-	l.add_theme_constant_override("shadow_outline_size", 4)
+	l.add_theme_font_override("font", UITheme.font(600))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
-
-
-static func _small(text: String) -> Label:
-	return _lab(text, 16, UITheme.MUTED)
 
 
 static func _bar(wide := 128.0) -> ProgressBar:
@@ -153,77 +195,107 @@ static func _bar(wide := 128.0) -> ProgressBar:
 	b.custom_minimum_size = Vector2(wide, 8)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_theme_stylebox_override("background", UITheme.box(Color(0.03, 0.16, 0.29, 0.7), Color(0, 0, 0, 0), 0, 0))
+	b.add_theme_stylebox_override("background", UITheme.box(Color(UITheme.LINE, 0.16), Color(0, 0, 0, 0), 0, 0))
 	b.add_theme_stylebox_override("fill", UITheme.box(UITheme.TEXT, Color(0, 0, 0, 0), 0, 0))
 	return b
+
+
+## Words as the rest of the game writes them ("STAY LOW" comes out as "Stay
+## low", a number stays a number).
+static func _plain(text: String) -> String:
+	if text != text.to_upper() or text.length() < 2 or text.contains("-") or text.contains("/") or text == "WASD":
+		return text
+	return text.left(1) + text.substr(1).to_lower()
 
 
 # ================================================================ the corners
 
 ## The goal, and what is left of it ("12 m"). "" = none.
 func goal(text: String, more := "") -> void:
-	if text != _goal_text.text and text != "" and _goal.visible:
-		Sfx.play("ui_tab", -8.0)
+	if text != _goal_text.text and text != "":
+		if _goal.visible:
+			Sfx.play("ui_tab", -8.0)
+		_goal.modulate.a = 0.0
+		create_tween().tween_property(_goal, "modulate:a", 1.0, 0.35)
 	_goal.visible = text != ""
 	_goal_text.text = text
 	_goal_more.text = more
 	_goal_more.visible = more != ""
+	_goal_icon.texture = UITheme.line_tex(_goal_pic(text))
+	_goal.size = Vector2.ZERO
+
+
+static func _goal_pic(text: String) -> String:
+	var t := text.to_lower()
+	for e in [["lift", "lift"], ["door", "door"], ["get in", "door"], ["go in", "door"], ["pilot", "person"], ["stay with", "person"], ["aboard", "ship"], ["ship", "ship"], ["fly", "ship"], ["engine", "ship"], ["climb", "ship"], ["droid", "droid"], ["docket", "book"], ["1140", "map"]]:
+		if t.contains(e[0]):
+			return e[1]
+	return "mark"
 
 
 ## Several goals: [["Get the docket", true], ["Get to the door", false], ...]
 func goals(rows: Array) -> void:
-	for l: Label in _goals:
+	for l: Control in _goals:
+		_goal_col.remove_child(l)
 		l.queue_free()
 	_goals.clear()
 	_goal.visible = not rows.is_empty()
+	_goal_more.visible = false
 	_goal_text.visible = rows.is_empty()
+	_goal_icon.texture = UITheme.line_tex("mark")
 	for r in rows:
-		var l := _lab(String(r[0]), 23, UITheme.GREEN if r[1] else UITheme.TEXT)
-		if String(r[0]).begins_with("Optional") and not r[1]:
-			l.add_theme_color_override("font_color", UITheme.MUTED)
-		_goal.add_child(l)
-		_goals.append(l)
-	_goal.move_child(_goal_more, -1)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		var extra := String(r[0]).begins_with("Optional")
+		h.add_child(UITheme.line_icon("done" if r[1] else "todo", 18, UITheme.GREEN if r[1] else (UITheme.MUTED if extra else UITheme.TEXT)))
+		var l := UITheme.title(String(r[0]), 17)
+		l.add_theme_color_override("font_color", UITheme.GREEN if r[1] else (UITheme.MUTED if extra else UITheme.TEXT))
+		h.add_child(l)
+		_goal_col.add_child(h)
+		_goals.append(h)
+	_goal_col.move_child(_goal_more, -1)
+	_goal.size = Vector2.ZERO
 
 
 ## What is left in each helmet: [[name, 0-100], ...]. [] = none.
 func filters(rows: Array) -> void:
-	_filters.visible = not rows.is_empty()
 	for who in _rows.keys():
-		if not rows.any(func(r): return r[0] == who):
-			(_rows[who][0] as Control).queue_free()
+		if not rows.any(func(r): return _plain(String(r[0])) == who):
+			_air_col.remove_child(_rows[who])
+			(_rows[who] as Control).queue_free()
 			_rows.erase(who)
 	for r in rows:
-		var who := String(r[0])
+		var who := _plain(String(r[0]))
 		if not _rows.has(who):
-			var h := HBoxContainer.new()
-			h.add_theme_constant_override("separation", 10)
-			var n := _lab(who, 19)
-			n.custom_minimum_size.x = 104
-			h.add_child(n)
-			var b := _bar()
-			h.add_child(b)
-			var v := _lab("", 19)
-			h.add_child(v)
-			_filters.add_child(h)
-			_rows[who] = [h, b, v]
-		var k := clampf(float(r[1]), 0.0, 100.0)
-		var col := UITheme.TEXT if k > LOW else (UITheme.GOLD if k > VERY_LOW else UITheme.ACCENT)
-		(_rows[who][1] as ProgressBar).value = k / 100.0
-		(_rows[who][1] as ProgressBar).self_modulate = col
-		(_rows[who][2] as Label).text = str(ceili(k))
-		(_rows[who][2] as Label).add_theme_color_override("font_color", col)
+			var a := _Air.new(who)
+			_air_col.add_child(a)
+			_rows[who] = a
+		(_rows[who] as _Air).left(float(r[1]))
+	_air_col.move_child(_clock, -1)
+	_panes()
 
 
-## The man with the rifle: a word (RUN, WAIT), how full the bar is, a number.
+## How long till something happens ("Roof", 95 s), under the filters.
+func clock(what := "", secs := 0.0) -> void:
+	_clock.visible = what != ""
+	_clock_text.text = what
+	var s := maxi(0, ceili(secs))
+	_clock_left.text = "%d:%02d" % [floori(s / 60.0), s % 60]
+	_clock_left.add_theme_color_override("font_color", UITheme.GOLD if s > 20 else UITheme.ACCENT)
+	_panes()
+
+
+func _panes() -> void:
+	_filters.visible = not _rows.is_empty() or _clock.visible
+	(_air_col.get_child(0) as Control).visible = not _rows.is_empty()
+	_filters.size = Vector2.ZERO
+
+
+## The man with the rifle: a word (Run, Wait), how full the ring is, a number.
 func sniper(word := "", k := 0.0, more := "", col := UITheme.TEXT) -> void:
 	_shot.visible = word != ""
-	_shot_word.text = word
-	_shot_word.add_theme_color_override("font_color", col)
-	_shot_bar.value = k
-	_shot_bar.self_modulate = col
-	_shot_more.text = more
-	_shot_more.add_theme_color_override("font_color", col)
+	if word != "":
+		_shot.tell(_plain(word), k, more, col)
 
 
 ## One key and what it does, over the radio strip. No key = just the words.
@@ -231,12 +303,127 @@ func prompt(key := "", text := "") -> void:
 	if _prompt_sig == key + "|" + text:
 		return
 	_prompt_sig = key + "|" + text
-	for c in _prompt.get_children():
+	for c in _prompt_row.get_children():
+		_prompt_row.remove_child(c)
 		c.queue_free()
+	_prompt.visible = key != "" or text != ""
 	if key != "":
-		_prompt.add_child(UITheme.key_cap(key))
+		_prompt_row.add_child(UITheme.key_cap(_plain(key)))
 	if text != "":
-		_prompt.add_child(_lab(text, 20))
+		_prompt_row.add_child(_lab(text, 19))
+	_prompt.size = Vector2.ZERO
+
+
+## One man's filter: his bust, his name, ten lamps and the number.
+class _Air extends Control:
+	const HIGH := 44.0
+	const WIDE := 214.0
+	var _name := ""
+	var _k := 100.0
+	var _bust: TextureRect
+	var _t := 0.0
+
+	func _init(who: String) -> void:
+		_name = who
+		custom_minimum_size = Vector2(WIDE, HIGH)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var him := _who(who)
+		_bust = HoloHeads.bust(him, 42) if not him.is_empty() else UITheme.line_icon("person", 30, UITheme.LINE)
+		_bust.position = Vector2(0, 1) if not him.is_empty() else Vector2(6, 7)
+		_bust.size = Vector2(42, 42) if not him.is_empty() else Vector2(30, 30)
+		add_child(_bust)
+
+	static func _who(called: String) -> Dictionary:
+		if called in ["You", "General"]:
+			return {"look": LiveLooks.you()}
+		for r in ["first", "second", "pilot"]:
+			if Veteran.name_of(r) == called:
+				return Veteran.man(r)
+		return {}
+
+	func left(k: float) -> void:
+		k = clampf(k, 0.0, 100.0)
+		if not is_equal_approx(k, _k):
+			_k = k
+			queue_redraw()
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _k <= VetHud.VERY_LOW:
+			queue_redraw()
+
+	func _draw() -> void:
+		var col := UITheme.LINE if _k > VetHud.LOW else (UITheme.GOLD if _k > VetHud.VERY_LOW else UITheme.ACCENT)
+		if _k <= VetHud.VERY_LOW:
+			col = col.lerp(Color.WHITE, 0.35 * (0.5 + 0.5 * sin(_t * 7.0)))
+		if _k <= VetHud.VERY_LOW and _bust.texture is ImageTexture:
+			_bust.modulate = HoloHeads.HURT
+		var f := UITheme.font(600)
+		draw_string(f, Vector2(52, 17), _name, HORIZONTAL_ALIGNMENT_LEFT, 116, 17, UITheme.TEXT)
+		draw_string(UITheme.font(700), Vector2(WIDE - 46, 19), "%d%%" % ceili(_k), HORIZONTAL_ALIGNMENT_RIGHT, 46, 19, UITheme.TEXT if _k > VetHud.LOW else col)
+		var w := (WIDE - 52.0 - 9 * 3.0) / 10.0
+		for i in 10:
+			var full := clampf(_k / 10.0 - i, 0.0, 1.0)
+			var r := Rect2(52 + i * (w + 3.0), 27, w, 9)
+			draw_rect(r, Color(UITheme.LINE, 0.16))
+			if full > 0.0:
+				draw_rect(Rect2(r.position, Vector2(w * full, 9)), col)
+
+
+## The sniper: his sight. The ring runs empty (your time to run), or fills up
+## (his time to aim), the word in it says what to do.
+class _Sight extends Control:
+	const WIDE := 196.0
+	const HIGH := 196.0
+	var _word := ""
+	var _k := 0.0
+	var _more := ""
+	var _col := UITheme.TEXT
+	var _t := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func tell(word: String, k: float, more: String, col: Color) -> void:
+		if word != _word:
+			_t = 0.0
+		_word = word
+		_k = clampf(k, 0.0, 1.0)
+		_more = more
+		_col = col
+
+	func _process(delta: float) -> void:
+		if visible:
+			_t += delta
+			queue_redraw()
+
+	func _draw() -> void:
+		var c := Vector2(WIDE, HIGH) / 2.0
+		var r := 80.0
+		draw_circle(c, r + 10.0, Color(UITheme.PANEL, 0.80))
+		draw_arc(c, r + 10.0, 0, TAU, 72, Color(UITheme.LINE, 0.85), 2.0, true)
+		# his cross hairs, not through the words
+		for i in 4:
+			var d := Vector2.RIGHT.rotated(i * PI / 2.0)
+			draw_line(c + d * (r - 14.0), c + d * (r + 18.0), Color(UITheme.LINE, 0.9), 2.0, true)
+		for i in 60:
+			if i % 15 == 0:
+				continue
+			var d := Vector2.UP.rotated(i * TAU / 60.0)
+			var on := i / 60.0 < _k
+			draw_line(c + d * (r - 7.0), c + d * (r + 3.0), _col if on else Color(UITheme.LINE, 0.22), 3.0, true)
+		# a beat when the word changes, and while he has you
+		var big := 1.0 + 0.22 * exp(-_t * 9.0)
+		if _col == UITheme.ACCENT:
+			big += 0.05 * sin(_t * 16.0)
+		var f := UITheme.font(700)
+		var px := int((38 if _word.length() < 6 else 27) * big)
+		var wide := f.get_string_size(_word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		draw_string(f, c + Vector2(-wide / 2.0, px * 0.34 - (7.0 if _more != "" else 0.0)), _word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, _col)
+		if _more != "":
+			var w2 := f.get_string_size(_more, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+			draw_string(f, c + Vector2(-w2 / 2.0, 31), _more, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UITheme.TEXT)
+		draw_string(UITheme.font(600), c + Vector2(-60, -34), "Sniper", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, UITheme.MUTED)
 
 
 # ================================================================ the radio

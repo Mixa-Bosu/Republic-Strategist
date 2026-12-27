@@ -39,6 +39,8 @@ var light: Node3D                      # its lamps, if whoever shows it wants th
 var on_air := []                       # ids of whoever is here as a hologram: they sound like a comlink
 var sound := ""                        # what you hear of it (a loop of Sfx's), and how loud
 var sound_db := -10.0
+var stage: LiveStage                   # who shows it (null: nobody does, a test has it)
+var you_low := false                   # you're down low ([sneak on], C)
 var rim := 0.7                         # how much the men stand out of the dark (a light only they get), and its colour
 var rim_col := Color("bcd0ff")
 

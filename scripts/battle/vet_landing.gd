@@ -18,8 +18,10 @@ extends Mission
 ##   two men stands in line with it when your turn ends is shot at, once.
 ##   The neighbour's door opens in round 3, or when one of you stands near it:
 ##   her kitchen comes out by the lift.
-##   A man who goes down is out cold and can be dragged. The lift only leaves
-##   with everybody in it.
+##   The lift only leaves with everybody in it, on his feet: if either of your
+##   two men goes down it is lost, and VetRun has it played again (Casper, Dec
+##   25: "if someone dies you restart the mission where you try to get to the
+##   elevator, as we need two troopers in there").
 ##   Nobody shoots at YOU, ever. Nothing on the screen says so (it is explained
 ##   at the very end of the chapter), so nothing here may either.
 
@@ -63,14 +65,18 @@ const NEVER := -1000           # how much a droid wants to shoot at you
 
 ## By how hard the campaign is: B1s at the start, how many come up each time
 ## (the longer you stay, the more) and up to how many at once, what it does to
-## their aim, how well the one across the street shoots, and the health a B2
-## has more or less.
+## their aim, how well the one across the street shoots, the health a B2 has
+## more or less, and how much more your two men can take (or TOUGH).
 const HARD := {
-	"acolyte": {"b1": 1, "waves": [1, 1, 1, 2], "most": 4, "aim": -10, "sniper": 60, "b2": -1},
-	"warrior": {"b1": 1, "waves": [1, 1, 2, 3], "most": 5, "aim": -6, "sniper": 70, "b2": 0},
+	"acolyte": {"b1": 1, "waves": [1, 1, 1, 2], "most": 4, "aim": -10, "sniper": 60, "b2": -1, "tough": 4},
+	"warrior": {"b1": 1, "waves": [1, 1, 2, 3], "most": 5, "aim": -6, "sniper": 70, "b2": 0, "tough": 3},
 	"master": {"b1": 1, "waves": [1, 1, 2, 3], "most": 6, "aim": -8, "sniper": 75, "b2": 0},
 	"lord": {"b1": 1, "waves": [1, 2, 2, 3], "most": 6, "aim": -10, "sniper": 80, "b2": -1},
 }
+
+## Both of them have to be on their feet at the end, so they can take more
+## here than anywhere else.
+const TOUGH := 2
 
 static var args := {}          # what start_landing was given
 static var trial := {}         # a test tries other numbers than HARD's
@@ -133,7 +139,7 @@ static func trooper(role: String) -> Dictionary:
 func _init(battle: Node) -> void:
 	super("clear", battle, true)
 	kind = PID
-	info = {"title": "Prism Court", "won": "Lift reached", "lost": "Both men down", "pay": {}, "brief": "Objective: Reach the lift"}
+	info = {"title": "Prism Court", "won": "Lift reached", "lost": "Man down", "pay": {}, "brief": "Objective: Reach the lift"}
 	guards = false
 	step = HARD.get(Game.difficulty, HARD.warrior).duplicate()
 	step.merge(trial, true)
@@ -165,15 +171,16 @@ func set_up() -> void:
 	for role in ["first", "second"]:
 		var u: Dictionary = b._make_unit(trooper(role), -3, REP, START[role])
 		var hurt := clampi(int(args.get("hurt", {}).get(role, 0)), 0, 3)
+		u.max_hp = int(u.max_hp) + int(step.get("tough", TOUGH))
 		u.hp = maxi(1, roundi(int(u.max_hp) * (1.0 - WOUND * hurt)))
 		u.role_here = role
 		u.came_with = int(u.hp)
 		men[role] = u
 		b.units.append(u)
-	# You: in your own armour, a pistol out of the long case, and one order that
+	# You: as you came, a pistol out of the long case, and one order that
 	# you can give twice. (hero: he leads, and no record is kept of him.)
 	you = b._make_unit({"name": "General", "rank": "commander", "role": "", "cls": "infantry", "uid": -9001, "hero": true, "perks": [],
-		"look": Cast.look_of("hc_you", true), "style": "careful"}, -3, REP, START.you)
+		"look": LiveLooks.full(LiveLooks.you()) + "|gun=dc17", "style": "careful"}, -3, REP, START.you)
 	you.merge({"weapon": "pistol", "range": 7, "abils": ["order_dig"], "left": {"order_dig": 2}, "util": "order_dig"}, true)
 	b.units.append(you)
 	for c in POSTS.b1.slice(0, int(step.b1)):
@@ -421,7 +428,7 @@ func _missing() -> Array:
 
 func result() -> String:
 	_look_about()
-	if up().is_empty():
+	if not down().is_empty():
 		return CIS
 	return REP if _missing().is_empty() else ""
 
@@ -464,7 +471,7 @@ func thank_her() -> void:
 
 func goal_state() -> Dictionary:
 	var of := 1 + men.size()
-	return {"title": "Prism Court", "lines": [Mission._line("Reach the lift", of - _missing().size(), of), Mission.optional("Nobody wounded", b._ending and result() == REP and _unhurt())],
+	return {"title": "Prism Court", "lines": [Mission._line("Reach the lift", of - _missing().size(), of), Mission._line("Both men on their feet", men.size() - down().size(), men.size()), Mission.optional("Nobody wounded", b._ending and result() == REP and _unhurt())],
 		"stats": ["Stairs: more every 2 rounds"], "rounds_left": -1, "warn": "Sniper. Red zone: hit at the end of your turn" if aimed >= 0 and b.player_turn else ""}
 
 
@@ -478,7 +485,10 @@ func marks() -> Array:
 
 
 func last_word(winner: String) -> String:
-	return String(info.won if winner == REP else info.lost)
+	if winner == REP:
+		return String(info.won)
+	var who := down()
+	return "%s is down" % who[0].t.name if who.size() == 1 else "Both men down"
 
 
 func pay(_spoils: Dictionary) -> void:

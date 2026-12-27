@@ -124,5 +124,5 @@ func _show_air() -> void:
 	var rows := []
 	for i in 3:
 		if _who[i]:
-			rows.append(["YOU" if i == 0 else Veteran.name_of("first" if i == 1 else "second").to_upper(), _air[i]])
+			rows.append(["You" if i == 0 else Veteran.name_of("first" if i == 1 else "second"), _air[i]])
 	hud.filters(rows)

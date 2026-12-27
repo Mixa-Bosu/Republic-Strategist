@@ -534,7 +534,7 @@ func _breathe(dt: float) -> void:
 
 
 func _filters() -> void:
-	hud.filters([["GENERAL", air[0]], [Veteran.name_of("first").to_upper(), air[1]], [Veteran.name_of("second").to_upper(), air[2]]])
+	hud.filters([["General", air[0]], [Veteran.name_of("first"), air[1]], [Veteran.name_of("second"), air[2]]])
 
 
 func _say_goal(text: String, more := "") -> void:

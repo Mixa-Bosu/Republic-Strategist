@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.175 (Dec 28): You have legs, and the Christophsis screens look like the rest of the game
+The second part of Casper's notes on the chapter.
+
+- **Look down and you're there.** In every first-person scene you see your own body: legs that walk as you walk, turn with you, and sit when you sit.
+- **The screens on Christophsis are redone** in the game's blue glass: the objective, the filters (a leaning pane with everybody's head and ten lamps each) and the sniper (a round sight that closes). Two new icons, a filter and a cutter.
+- **Both men have to reach the lift.** If either goes down on the top floor, that fight starts again from its beginning. They can take more than an ordinary trooper there, so it isn't thrown away by one bad burst.
+- You wear in that fight what you wear in the scenes around it.
+- Ready for the rest of the chapter: men you walk with can be spoken to (E), you can crouch (C, or hold Ctrl), and a trooper can take you by the shoulder and pull you back.
+- For other code: `scripts/live/live_body.gd` (your own body in any first-person walk), `scripts/live/live_talk.gd` (`[chat ID line | line]`, `[sneak on]`, `[pull ID MARK line]`), and `VetHud.clock(what, seconds)`.
+
 ## v0.174 (Dec 28): Menus, rules and crew notes from Casper's playthrough
 The part of Casper's list of Dec 25 about menus, rules and the crew. His words are with each of them.
 
