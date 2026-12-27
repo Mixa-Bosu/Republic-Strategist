@@ -24,7 +24,7 @@ const JUMP_BOOM := 0.6   ## seconds into hyper_in until she slams to a stop
 
 
 static func names() -> Array:
-	return ["arrival", "engines", "flyby", "approach", "ambush", "hail", "wreck", "orbit", "descent", "drop", "embark", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land"]
+	return ["arrival", "engines", "flyby", "approach", "ambush", "hail", "wreck", "orbit", "descent", "drop", "embark", "ground_embark", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land"]
 
 
 static func make(shot_name: String, opts := {}) -> CineShot:
@@ -51,6 +51,12 @@ static func make(shot_name: String, opts := {}) -> CineShot:
 			return CineLaat.drop(opts)
 		"embark":
 			return CineHangar.embark(opts)
+		"ground_embark":
+			# (the same loading scene with the gunship stood on the ground:
+			# outside is the ground here, "canyon" or a world)
+			var on_ground := opts.duplicate()
+			on_ground["ground"] = String(opts.get("outside", "canyon"))
+			return CineHangar.embark(on_ground)
 		"adrift":
 			return CineBreach.adrift(opts)
 		"breach":

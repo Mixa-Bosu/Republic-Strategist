@@ -77,6 +77,135 @@ static func _outside(s: CineShot, outside: String, opts: Dictionary) -> void:
 		s.env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 
 
+## ---------------------------------------------------------------- out of doors
+
+## How much dust she throws up from the ground: two clouds of it, as the
+## canyon's supply shuttle has them, at her size (how big a puff is, how
+## many, how long each lives), and how high she is when it stops.
+const WASH := [[4.4, 44, 3.4, Color(0.80, 0.58, 0.42, 0.6)], [2.7, 32, 2.2, Color(0.86, 0.66, 0.50, 0.48)]]
+const WASH_OUT := 6.5
+const WASH_UNTIL := 9.0
+## A world's dust, where it isn't the canyon's sand.
+const DUST := {"mygeeto": Color(0.90, 0.93, 0.97, 0.5), "kamino": Color(0.75, 0.80, 0.86, 0.35), "felucia": Color(0.62, 0.58, 0.40, 0.5), "kashyyyk": Color(0.55, 0.47, 0.34, 0.5),
+	"umbara": Color(0.34, 0.34, 0.40, 0.5), "mustafar": Color(0.30, 0.25, 0.23, 0.6), "coruscant": Color(0.62, 0.62, 0.64, 0.35), "christophsis": Color(0.70, 0.80, 0.86, 0.45)}
+
+
+## She stands on the ground of a world, not in the hangar (Casper, Dec 25, of
+## the first mission on Anaxes: "can we make it so that the LAAT is on the
+## ground and we just load up and do the cutscene from there?"). In the
+## shot's own space she stands where she stands in the hangar, and the ground
+## is the deck: everything the loading scene knows of her holds.
+## look: "canyon" is the camp by the Mixoo-1 on Anaxes, the story's own place
+## (CineCamp: its sand levelled under her). Anything else is a world of the
+## battle maps, under the sky it has today: see Open.
+## {root, ship, land, wash: her dust, also: the other gunships}
+static func field(s: CineShot, party: Array, look: String, opts := {}) -> Dictionary:
+	var land: LiveLand
+	var mid := Vector2.ZERO
+	var nose := Vector2(0.0, -1.0)
+	var low := 0.0
+	var dust: Color = WASH[0][3]
+	if look == "canyon":
+		var camp = load("res://scripts/cine/cine_camp.gd").new()
+		s.add_child(camp)
+		camp.build([])
+		land = camp
+		mid = camp.PAD
+		nose = camp.BOW
+		low = camp.land(mid.x, mid.y)
+	else:
+		var open := Open.new()
+		s.add_child(open)
+		open.build([look, String(opts.get("hour", ""))])
+		land = open
+		dust = DUST.get(open.key, dust)
+	# Her nose is the shot's -z: the place turns under her.
+	var turn := atan2(nose.x, -nose.y)
+	var b := Basis(Vector3.UP, turn)
+	land.transform = Transform3D(b, Vector3(PARK.x, -low, PARK.z) - b * Vector3(mid.x, 0.0, mid.y))
+	if land.has_method("stood"):
+		land.call("stood")
+	# The place's own sky and sun (the sky turned as the place is).
+	for c in s.get_children():
+		if c is WorldEnvironment:
+			(c as WorldEnvironment).environment = land.env
+	s.env = land.env
+	s.env.sky_rotation = Vector3(0.0, turn, 0.0)
+	s.sun.visible = false
+	s.fill.visible = false
+	s.cam.near = 0.1
+	s.cam.far = 4000.0
+	var ship := CineLaat.gunship(party)
+	ship.position = PARK
+	s.add_child(ship)
+	CineKit.throttle(ship, 0.0)
+	# What her engines blow about, from under her.
+	var wash := []
+	for i in WASH.size():
+		var w: CPUParticles3D = land.smoke(Vector3(mid.x, low + 0.25, mid.y), float(WASH[i][0]), Color(dust.r, dust.g, dust.b, dust.a * float(WASH[i][3].a) / float(WASH[0][3].a)),
+			int(WASH[i][1]), Vector3(WASH_OUT, 0.0, 0.0), Vector3(2.2, 0.2, 3.4), float(WASH[i][2]))
+		w.spread = 180.0
+		w.flatness = 0.92
+		w.damping_min = 1.2
+		w.damping_max = 2.4
+		w.preprocess = 0.0
+		w.emitting = false
+		wash.append(w)
+	# The others that go with her (opts.also: how many), off her port side
+	# and astern, in a row.
+	var also := []
+	for i in int(opts.get("also", 0)):
+		var other := CineLaat.gunship([])
+		other.position = PARK + Vector3(-ALSO_ROW.x * float(i + 1), 0.0, ALSO_ROW.y * float(i + 1))
+		s.add_child(other)
+		CineKit.throttle(other, 0.0)
+		also.append(other)
+	return {"root": land, "ship": ship, "land": land, "wash": wash, "also": also}
+
+
+## The others stand this far to port of her and this far astern, each of the
+## one before, and lift this long after it.
+const ALSO_ROW := Vector2(21.0, 9.0)
+const ALSO_LATE := 0.45
+
+
+## Open ground on a world of the battle maps: its own earth and stones under
+## its own sky, level where she stands and rolling away from there to low
+## hills. build([world or biome, hour]): the hour is a look of MapLook's
+## ("" = what the world has today, as the ride down has it).
+class Open extends LiveLand:
+	var key := "geonosis"
+	var _roll := FastNoiseLite.new()
+
+	func land(x: float, z: float) -> float:
+		var d := Vector2(x, z).length()
+		return _roll.get_noise_2d(x, z) * (1.3 * smoothstep(13.0, 44.0, d) + 30.0 * smoothstep(70.0, 260.0, d))
+
+	func build(args: Array) -> void:
+		var world := String(args[0])
+		key = Terrain.biome_key(world)
+		var hour := String(args[1]) if args.size() > 1 else ""
+		if hour == "":
+			hour = CineWeather.look_for(world)
+		if not MapLook.LOOKS.has(hour):
+			hour = "day"
+		_roll.seed = 11 + absi(hash(key)) % 97
+		_roll.frequency = 0.011
+		_roll.fractal_octaves = 4
+		sky(key, hour, {}, 85.0)
+		sound = "wind_light"
+		sound_db = -11.0
+		var g := Terrain.ground_material(Terrain.ground_spec(key)).duplicate() as ShaderMaterial
+		g.set_shader_parameter("path_wide", 0.0)
+		var near := Rect2(-38, -38, 76, 76)
+		sheet(lines(-300.0, 300.0, 0.0, 1.9, 1.04, 46.0), lines(-300.0, 300.0, 0.0, 1.9, 1.04, 46.0), g, near.grow(-15.0))
+		near_ground(Vector2.ZERO, 38.0, 0.95, g)
+		var about := func() -> Vector2:
+			var a := rng.randf() * TAU
+			return Vector2(sin(a), cos(a)) * (4.0 + 44.0 * sqrt(rng.randf()))
+		strew("stones", 500, "ffffff", 0.7, 2.6, about)
+
+
 ## ---------------------------------------------------------------- the loading scene
 
 ## The deck, in the gunship's own space (she stands on it), her door's sill,
@@ -361,6 +490,28 @@ const LEAVE_FOV := 50.0
 const PULL_BACK := [0.5, 0.5]
 ## Her engines start as he runs (seconds after he goes: from, to).
 const SPOOL := [0.3, 1.5]
+## The same from the ground (Casper, Dec 26, of the gunships on a world: "it
+## plays the take off animation but this time its from ground to sky instead
+## of hangar to sky"): how long until the picture is lost, how high she
+## hangs over her own dust before she goes, how hard she then climbs and
+## runs (metres a second, each second), how much of her going we follow with
+## our eyes (the rest of it she moves up the picture), and where we watch
+## from, off her starboard quarter (her own space where she stood, metres
+## over the ground).
+const UP_AWAY := 6.2
+const UP_RISE := 2.3
+const UP_CLIMB := 1.9
+const UP_RUN := 3.3
+const UP_FOLLOW := 0.84
+const UP_LEAVE := Vector3(9.9, 1.25, 10.9)
+## Out of doors we first see her whole, standing where she stands, from low
+## off her starboard bow (the camp and whatever lies beyond her behind her):
+## for how long, from where to where we creep in meanwhile, at what, and how
+## wide. Then we cut in to their leader as in the hangar.
+const UP_WIDE_T := 1.9
+const UP_WIDE := [Vector3(12.0, 1.5, -8.5), Vector3(10.9, 1.45, -7.3)]
+const UP_WIDE_AT := Vector3(0.5, 2.4, 0.5)
+const UP_WIDE_FOV := 44.0
 
 
 ## One of the scenes' clocks: where each man is and what he plays at any
@@ -1143,16 +1294,41 @@ static func _sitter(b: Boarding) -> void:
 	rig.position = b.sit_at + rig.transform.basis.x.normalized() * by
 
 
+## Where a gunship is as she leaves the ground: `tb` seconds after the last
+## man is nearly in (she hangs over her dust from 0.8, and goes at GO), in
+## the shot's space, for one that stood at PARK. which: 0 is ours; the others
+## rock and bank their own way.
+static func _lift_off(tb: float, which: float) -> Transform3D:
+	var go := maxf(tb - GO, 0.0)
+	var up := TrooperRig.ease(tb, 0.8, GO + 0.9)
+	var hover := up * (1.0 - TrooperRig.ease(go, 0.3, 1.6))
+	var ph := which * 1.7
+	var climb := maxf(go - 0.35, 0.0)
+	var at := PARK + Vector3(0.06 * sin(tb * 1.9 + ph) * hover,
+		UP_RISE * up + 0.05 * sin(tb * 2.6 + 1.0 + ph) * hover + UP_CLIMB * climb * climb * TrooperRig.ease(go, 0.35, 1.5),
+		-UP_RUN * go * go * TrooperRig.ease(go, 0.0, 0.9))
+	# (her nose goes down as she gathers way and comes up again as she climbs)
+	var nose := -6.5 * TrooperRig.ease(go, 0.0, 0.9) * (1.0 - 1.9 * TrooperRig.ease(go, 1.3, 3.2)) + 0.8 * sin(tb * 2.2 + ph) * hover
+	var roll := 1.2 * sin(tb * 1.7 + 0.5 + ph) * hover
+	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(nose), 0.0, deg_to_rad(roll))), at)
+
+
 ## The loading scene. opts: party (troopers, most senior first), outside
-## ("space" or "canyon").
+## ("space" or "canyon": what the hangar's mouth looks out on), or ground (she
+## stands out of doors: "canyon" is the camp on Anaxes, anything else a world
+## of the battle maps, see `field`) with also (how many more gunships go with
+## her) and hour (a look of MapLook's for that world, "" = today's).
 static func embark(opts := {}) -> CineShot:
 	var s := CineShot.new()
 	s.holds = false
 	var party: Array = opts.get("party", [])
-	var st := stage(s, party, String(opts.get("outside", "space")), opts)
+	# (opts.ground: she stands out of doors on that ground, see `field`)
+	var ground := String(opts.get("ground", ""))
+	var st := field(s, party, ground, opts) if ground != "" else stage(s, party, String(opts.get("outside", "space")), opts)
 	var ship: Node3D = st.ship
+	var tread := "step_ground" if ground != "" else "step_deck"
 	# (the cart that fuels her is out of the men's way, by the wall)
-	var cart: Node3D = (st.root as Node3D).find_child("FuelCart", false, false)
+	var cart: Node3D = (st.root as Node3D).find_child("FuelCart", false, false) if ground == "" else null
 	if cart != null:
 		cart.position = Vector3(8.4, 0.0, -9.2)
 		cart.rotation.y = 0.25
@@ -1177,11 +1353,17 @@ static func embark(opts := {}) -> CineShot:
 	b.until = cut
 	ship.add_child(b)
 	ship.move_child(b, (ship.get_meta("straps") as Node).get_index())
-	s.length = cut + AWAY
+	s.length = cut + (UP_AWAY if ground != "" else AWAY)
 	var engines := []
 	for e in ship.get_children():
 		if "engine" in String(e.name):
 			engines.append(e)
+	var others: Array = st.get("also", [])
+	var others_burn := []
+	for o in others:
+		for e in (o as Node).get_children():
+			if "engine" in String(e.name):
+				others_burn.append(e)
 	# Boots: each man's last strides across the deck, his coming aboard (a
 	# leap lands with both boots' weight, a step up is two treads), and a
 	# step or two in her bay.
@@ -1192,7 +1374,7 @@ static func embark(opts := {}) -> CineShot:
 		for k in 7:
 			var at := t_a - 0.1 - stride * float(k)
 			if at > float(m.t_in) + 0.3:
-				s.sounds.append([at, "step_deck", 0.0 - 0.8 * float(k)])
+				s.sounds.append([at, tread, 0.0 - 0.8 * float(k)])
 		if String(m.held) == "port":
 			s.sounds.append([float(m.t_land), "boots_land", -3.0])
 		else:
@@ -1208,7 +1390,7 @@ static func embark(opts := {}) -> CineShot:
 		for side in trod:
 			for span in trod[side]:
 				if float(span[0]) > 0.0:
-					s.sounds.append([t_go + float(span[0]), "step_deck", 1.0])
+					s.sounds.append([t_go + float(span[0]), tread, 1.0])
 		var way: Dictionary = WAYS_IN[m.way]
 		s.sounds.append([float(m.t_a) + (float(way.down) - float(way.from)) / float(m.legs[2].rate), "step_deck", 2.0])
 		s.sounds.append([float(m.t_land), "boots_land", -2.0])
@@ -1217,6 +1399,9 @@ static func embark(opts := {}) -> CineShot:
 	var spool := [t_go + float(SPOOL[0]), t_go + float(SPOOL[1])] if not party.is_empty() else [cut + 0.1, cut + 1.3]
 	s.sounds.append([float(spool[0]) + 0.05, "laat_start", 0.0])
 	s.beds = [[0.0, -1.0, "room_hangar", -3.0, 0.8]]
+	if ground != "":
+		var land: LivePlace = st.land
+		s.beds = [[0.0, -1.0, land.sound, land.sound_db + 5.0, 0.8]] if land.sound != "" else []
 	s.sounds.append([cut + GO - 0.3, "laat_pass", -4.0])
 	# We go back to where we watch her leave from as he goes in.
 	var back := [t_go + float(PULL_BACK[0]), cut + GO + float(PULL_BACK[1])] if not party.is_empty() else [cut - 0.5, cut + 0.5]
@@ -1229,8 +1414,34 @@ static func embark(opts := {}) -> CineShot:
 				var mat := (part as MeshInstance3D).material_override as ShaderMaterial
 				if mat:
 					mat.set_shader_parameter("power", 0.75 * TrooperRig.ease(t, float(spool[0]), float(spool[1])) + 0.25 * TrooperRig.ease(tb, GO, GO + 1.0))
-		# ---- she lifts off her blocks, and goes out through the mouth
 		var go := maxf(tb - GO, 0.0)
+		var wide := TrooperRig.ease(t, float(OPEN_T[0]), float(OPEN_T[1]))
+		var away := TrooperRig.ease(t, float(back[0]), float(back[1]))
+		var eye := PARK + OPEN.lerp(WATCH, wide)
+		var aim := PARK + OPEN_AT.lerp(WATCH_AT, wide)
+		if ground != "":
+			# ---- she lifts out of her own dust, puts her nose down and
+			# climbs away over the land
+			(st.land as LivePlace).tick(_dt)
+			ship.transform = _lift_off(tb, 0.0)
+			for w: CPUParticles3D in st.wash:
+				w.emitting = t > float(spool[0]) + 0.5 and ship.position.y - PARK.y < WASH_UNTIL
+			for i in others.size():
+				(others[i] as Node3D).transform = _lift_off(tb - ALSO_LATE * float(i + 1), float(i + 1)).translated(Vector3(-ALSO_ROW.x, 0.0, ALSO_ROW.y) * float(i + 1))
+			for e in others_burn:
+				(e as Node3D).visible = t > float(spool[0])
+			s.shake = 0.12 * TrooperRig.ease(t, float(spool[0]) + 0.2, float(spool[1])) * (1.0 - TrooperRig.ease(go, 0.8, 2.6))
+			var gone := ship.position - PARK
+			var out_g := PARK + Vector3(0.0, 0.6, 0.0) + gone * UP_FOLLOW
+			var stood := Vector3(PARK.x, 0.0, PARK.z)
+			if t < UP_WIDE_T:
+				s.cam.fov = UP_WIDE_FOV
+				s.look(stood + (UP_WIDE[0] as Vector3).lerp(UP_WIDE[1], t / UP_WIDE_T), stood + UP_WIDE_AT)
+				return
+			s.cam.fov = lerpf(lerpf(OPEN_FOV, WATCH_FOV, wide), LEAVE_FOV, away)
+			s.look(eye.lerp(stood + UP_LEAVE + Vector3(-0.4, 0.1, -0.3) * TrooperRig.ease(tb, 0.0, UP_AWAY), away), aim.lerp(out_g, away))
+			return
+		# ---- she lifts off her blocks, and goes out through the mouth
 		var up := TrooperRig.ease(tb, 0.8, GO + 0.5)
 		var run := 4.2 * go * go * TrooperRig.ease(go, 0.0, 0.8)
 		var hover := up * (1.0 - TrooperRig.ease(go, 0.2, 1.2))
@@ -1241,10 +1452,6 @@ static func embark(opts := {}) -> CineShot:
 		s.shake = 0.1 * TrooperRig.ease(t, float(spool[0]) + 0.2, float(spool[1])) * (1.0 - TrooperRig.ease(go, 0.6, 2.2))
 		# ---- we open on their leader, swing to her door as his arm goes out
 		# at it, and go back to her quarter as he gets in himself
-		var wide := TrooperRig.ease(t, float(OPEN_T[0]), float(OPEN_T[1]))
-		var away := TrooperRig.ease(t, float(back[0]), float(back[1]))
-		var eye := PARK + OPEN.lerp(WATCH, wide)
-		var aim := PARK + OPEN_AT.lerp(WATCH_AT, wide)
 		var out := (ship.position + Vector3(0.0, 0.6, 0.0)).lerp(Vector3(0.0, 3.3, ShipDecks.HG_FRONT), TrooperRig.ease(go, 0.5, 2.6))
 		s.cam.fov = lerpf(lerpf(OPEN_FOV, WATCH_FOV, wide), LEAVE_FOV, away)
 		s.look(eye.lerp(LEAVE + Vector3(-0.5, 0.1, -0.4) * TrooperRig.ease(tb, 0.0, AWAY), away), aim.lerp(out, away)))

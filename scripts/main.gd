@@ -564,7 +564,28 @@ func _play_sabotage() -> void:
 		Prologue.state().step = "outpost"
 		Pods.lose()      # (Capt. Uro, Marker, Plasma, Finch, Looker, Crowe and Starrs)
 		Game.queue_save()
-		_aboard_for_outpost())
+		_camp_go())
+
+
+## The first mission leaves from the camp itself (Casper, Dec 25: "The
+## soldiers also then walk off and then we cut to being on board with an
+## LAAT? For the starting mission here can we make it so that the LAAT is on
+## the ground and we just load up and do the cutscene from there?"): the
+## gunship stands on the sand by the camp, the rescue team runs aboard, she
+## lifts out of the canyon, and the ride and the fight follow as they do out
+## of the hangar. Without the cutscenes it is the hub and the pick at the
+## gunship (a lost fight and a save from here come back that way too).
+func _camp_go() -> void:
+	var teams: Array = Muster.teams()
+	var party: Array = []
+	if not teams.is_empty():
+		battle.first_team = String(teams[0].sq.name)
+		party = battle.tutorial_party()
+	if party.is_empty() or cinematic == null or CineLaat.style() != "full":
+		_aboard_for_outpost()
+		return
+	room.visible = false
+	_embark(party, battle.first_team, [], CineWeather.look(CineWeather.look_for("anaxes")).veil, func(): start_tutorial(true), "ground", "canyon")
 
 
 ## Aboard the Mixoo-1 in the canyon, on your feet by the war room's door: the
@@ -653,12 +674,15 @@ func _fly_down(party: Array, team: String, pid: String, begin: Callable) -> void
 ## and the LAAT takes off out of the ship"): `party` in the ship's own
 ## hangar, then `more` shots, then `then` behind the last frame. veil: the
 ## colour the last shot is lost in (the ride's cloud), or null for black.
-func _embark(party: Array, team: String, more: Array, veil, then: Callable, scene := "ground") -> void:
+func _embark(party: Array, team: String, more: Array, veil, then: Callable, scene := "ground", on_ground := "") -> void:
 	if party.is_empty() or cinematic == null or CineLaat.style() != "full":
 		then.call()
 		return
 	Sfx.battle_music(true, scene)
 	var seq: Array = [{"shot": "embark", "opts": {"party": party, "outside": "canyon" if room.in_canyon() else "space"}}]
+	if on_ground != "":
+		# (she stands out of doors: "canyon" is the camp on Anaxes, see CineHangar.field)
+		seq = [{"shot": "ground_embark", "opts": {"party": party, "outside": on_ground}}]
 	seq.append_array(more)
 	if veil != null:
 		seq[-1]["veil"] = veil

@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.180 (Dec 28): The gunship waits on the sand at the camp
+Casper, from his playthrough, about the first mission on Anaxes: "The soldiers also then walk off and then we cut to being on board with an LAAT? For the starting mission here can we make it so that the LAAT is on the ground and we just load up and do the cutscene from there?"
+
+- **The first mission leaves from the camp.** When the talk at the canyon camp ends you see the gunship standing on the sand beside the camp, under the Mixoo-1. Cpl. Soi waves the rescue team aboard and runs in after them, she lifts out of her own dust and climbs away down the canyon. Then the ride and the fight, as before.
+- You are not put aboard the ship in between any more. There was nothing to choose there: the rescue team is the only team you have at that point. Your first walk round the Mixoo-1 comes after the fight now.
+- If the fight is lost, or you load a save from that point, you are aboard the Mixoo-1 and go by the hangar, as before. With the cutscenes turned off it is also as before.
+- It is the hangar's loading scene moved out of doors: the same men, the same run, the same leap. New for the ground: a first wide view of her standing there, dust from under her as her engines start, boots on sand, the canyon's wind, and a climb into the sky.
+- **It works on any world, with more gunships beside her**, for the stories to come ("it plays the take off animation but this time its from ground to sky instead of hangar to sky"): `[cine ground_embark outside=mygeeto also=2]` stands her on that world's own ground under its own sky.
+- **Both of the gunship's engines start together.** One of the two burned at full power all through the loading scene, in the hangar too. It was never in the picture from where the camera stood.
+- For other code: `CineHangar.embark` takes `ground` ("canyon" or a world), `also` and `hour`; `CineHangar.field` builds the outdoor stage, `CineHangar.Open` the open ground of a world, and `scripts/cine/cine_camp.gd` is the story's canyon camp with a patch of sand levelled for her (a subclass: `scripts/live/places/canyon.gd` is not changed). In the game: `main._camp_go()` after the sabotage story, and `main._embark(..., on_ground)`.
+
 ## v0.179 (Dec 28): The 83rd have a gunship of their own
 Casper: "Make the 83rd come in on a modified/painted LAAT."
 

@@ -524,7 +524,11 @@ static func gunship(party: Array, lively := false) -> Node3D:
 	var n := 0
 	for at in NOZZLES:
 		n += 1
-		ship.add_child(CineKit.engine(at, 0.4, Color(0.62, 0.84, 1.0), float(n) * 2.3))
+		# (each by its own name: a second "engine" is renamed to something
+		# no throttle finds, and burned all through the loading scene)
+		var burn := CineKit.engine(at, 0.4, Color(0.62, 0.84, 1.0), float(n) * 2.3)
+		burn.name = "engine%d" % n
+		ship.add_child(burn)
 	# The bay's lamp: red on the way in, green when it's time to go.
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0, ROOF - 0.25, 1.2)
