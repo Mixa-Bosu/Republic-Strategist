@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.187 (Dec 28): Christophsis, joints and boots
+Casper: "let's check all these animations to see if they're smooth, bones and joints bend right and everything looks good". All seventeen scenes of the chapter went through the movement checker, frame by frame, and this is what it found.
+
+- **Arms go the short way.** After a call on the wrist, or when a man lets go of a rail or a rifle, his arm could swing round the wrong side of him or flip over halfway. It goes back the way it came now. This is for every live scene and for battles too.
+- Carrying the wounded man over the crystals, his wrist turned half a circle in one frame. Fixed.
+- **Under their cloaks your men walk with free hands.** They used the walk of a man with his rifle up, and their boots slid half a metre with every step.
+- **The man who pulls you back into hiding walks there with you**, backwards, his face to you. He used to glide. Looking about while he does it no longer swings him round you.
+- When the lift's doors are prised open the second man leaves his rifle in its corner until his hands are free.
+- The page that asks if you want to try a fight again looks like the rest of the game.
+
 ## v0.186 (Dec 28): The story scenes, put right after your playthrough
 Casper's list of Dec 25, for the scenes of the story in real time. What he said is in quotes.
 

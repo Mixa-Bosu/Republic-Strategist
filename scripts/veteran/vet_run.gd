@@ -241,6 +241,7 @@ func fought(won: bool) -> void:
 func _once_more(down: Array) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_again = CenterContainer.new()
+	_again.theme = UITheme.build()
 	UITheme.fill(_again)
 	_layer.add_child(_again)
 	var col := VBoxContainer.new()

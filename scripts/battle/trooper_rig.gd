@@ -983,7 +983,26 @@ func lay_hand(s: String, point_world: Vector3, fingers_world: Vector3, palm_worl
 		to += point_world - palm_point(s)
 	_grip(s, grip, 0.0, thumb_hook)
 	for i in keep:
-		_sk.set_bone_pose_rotation(i, (keep[i] as Quaternion).slerp(_sk.get_bone_pose_rotation(i), weight))
+		_sk.set_bone_pose_rotation(i, _part_way(i, keep[i], _sk.get_bone_pose_rotation(i), weight))
+
+
+## A joint `w` of the way from one turn to another. There are two ways round:
+## it sets out on the short one and stays on it for as long as it's on its way.
+## (The short one picked anew in every frame, his elbow jumped from one side of
+## his arm to the other as soon as the two lay half a turn apart.)
+func _part_way(i: int, from: Quaternion, to: Quaternion, w: float) -> Quaternion:
+	var now := Engine.get_process_frames()
+	var was: Array = _on_way.get(i, [])
+	var goes_on: bool = was.size() == 3 and now - int(was[2]) < 3 and w < 0.995 and absf(from.dot(was[0])) > 0.9 and absf(to.dot(was[1])) > 0.9
+	if goes_on:
+		if from.dot(was[0]) < 0.0:
+			from = -from
+		if to.dot(was[1]) < 0.0:
+			to = -to
+	elif from.dot(to) < 0.0:
+		to = -to
+	_on_way[i] = [from, to, now]
+	return from.slerpni(to, w).normalized()
 
 
 ## Put a boot somewhere (world space: where its ankle goes) whatever his clip
@@ -1439,6 +1458,7 @@ func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO, elb
 ## the door beside him: "his arm is bent backwards, literally just bend his
 ## elbow the other way".) Off for everybody who does not ask for it.
 var hinged := {}
+var _on_way := {}              # (_part_way: joint -> [from, to, the frame it was])
 
 
 ## Roll an upper arm about its own length until its elbow's hinge lies

@@ -43,7 +43,7 @@ var press := 9.0              # seconds since his fingers got there
 var t := 99.0                 # into tap()
 var clock := 0.0
 var _kit: CineLaat.Kit
-var _was := {}                # how each joint was a frame ago
+var _was := {}                # each joint's two ends as they were a frame ago, and when
 
 
 func _init(who: LiveMan) -> void:
@@ -153,19 +153,23 @@ func _ear(w: float) -> void:
 
 
 ## A joint `w` of the way from how it was to how it is now. There are two ways
-## round from one to the other: it keeps to the one it took a frame ago.
+## round from one to the other: it sets out on the short one and stays on it,
+## and only picks again when it's all the way there.
 func _part_way(what: String, i: int, from: Quaternion, w: float) -> void:
 	var sk := m.man.skeleton()
 	var to := sk.get_bone_pose_rotation(i)
-	var q := from.slerp(to, w)
 	var k := what + str(i)
 	var last: Array = _was.get(k, [])
-	if not last.is_empty() and clock - float(last[1]) < 0.12 and absf(from.dot(to)) < 0.6:
-		var other := from.slerpni(to if from.dot(to) < 0.0 else -to, w).normalized()
-		if absf(other.dot(last[0])) > absf(q.dot(last[0])):
-			q = other
-	_was[k] = [q, clock]
-	sk.set_bone_pose_rotation(i, q)
+	if last.is_empty() or clock - float(last[2]) > 0.12 or w > 0.995:
+		if from.dot(to) < 0.0:
+			to = -to
+	else:
+		if from.dot(last[0]) < 0.0:
+			from = -from
+		if to.dot(last[1]) < 0.0:
+			to = -to
+	_was[k] = [from, to, clock]
+	sk.set_bone_pose_rotation(i, from.slerpni(to, w).normalized())
 
 
 ## The first two fingers of his left hand out, the others in his palm.

@@ -335,6 +335,7 @@ func let_go(s: String, secs := 0.6) -> void:
 	if careful:
 		h.own = _to_own(now)
 	h.from_w = h.w
+	h.erase("round")
 	h.goal = 0.0
 	h.u = 0.0
 	h.secs = maxf(secs, 0.01)
@@ -386,8 +387,29 @@ func _careful_hand(h: Dictionary, s: String) -> Array:
 		h.w = float(h.from_w) * (1.0 - smoothstep(0.45, 1.0, float(h.u)))
 	if e >= 1.0:
 		return b
-	var lies := _lie(a).slerp(_lie(b), e)
+	# (there are two ways round: he takes the one his wrist can go, and stays on it)
+	var qa := _lie(a)
+	var qb := _lie(b)
+	if h.has("round"):
+		qa = -qa if qa.dot(h.round[0]) < 0.0 else qa
+		qb = -qb if qb.dot(h.round[1]) < 0.0 else qb
+	else:
+		if qa.dot(qb) < 0.0:
+			qb = -qb
+		if _worst(s, a, b, qa, -qb) + 0.35 < _worst(s, a, b, qa, qb):
+			qb = -qb
+	h.round = [qa, qb]
+	var lies := qa.slerpni(qb, e).normalized()
 	return [(a[0] as Vector3).lerp(b[0], e) + (h.arc as Vector3) * sin(PI * e) * (1.0 if float(h.goal) > 0.0 else 0.0), lies * Vector3.RIGHT, lies * Vector3.UP, (a[3] as Vector3).lerp(b[3], e), lerpf(a[4], b[4], e)]
+
+
+## How far his wrist would be rolled at its worst, that way round.
+func _worst(s: String, a: Array, b: Array, qa: Quaternion, qb: Quaternion) -> float:
+	var most := 0.0
+	for e: float in [0.3, 0.5, 0.7]:
+		var q := qa.slerpni(qb, e).normalized()
+		most = maxf(most, absf(Wrist.roll_at(rig, s, [(a[0] as Vector3).lerp(b[0], e), q * Vector3.RIGHT, q * Vector3.UP, 0.0, (a[3] as Vector3).lerp(b[3], e)])))
+	return most
 
 
 ## Which way a hand lies, as one turn: +x its fingers, +y where its palm looks.

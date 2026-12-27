@@ -82,6 +82,7 @@ var keep := KEEP              # and how far behind (men who follow the same one:
 var trail_at := Vector2.INF
 var led := 0.0                # m/s somebody leads him at, key by key (LiveStage._lead_you); 0: he goes by himself
 var free := false             # his own code drives him (LiveStage.let_go)
+var backs := -1.0             # m/s he goes backwards at with you by the shoulder (LiveTalk moves him; below 0: he doesn't)
 var hidden := false
 var vel := Vector2.ZERO
 var foot: AudioStreamPlayer3D
@@ -143,6 +144,10 @@ func take_over() -> void:
 	speed = 0.0
 	if man != null and man._player != null:
 		clip = man.playing()
+		if body != null and not is_instance_valid(body):
+			_find_body()
+			if body != null:
+				body.after = _posed
 	if body != null:
 		body.reset()
 		running.off()
@@ -183,6 +188,61 @@ func put(at: Transform3D) -> void:
 		body.reset()
 		running.off()
 	_stand(0.0)
+
+
+## Backwards, with you by the shoulder: his own walk the other way round, as
+## fast as he's moved.
+func _backing() -> void:
+	_find_body()
+	if running != null and is_instance_valid(running):
+		running.on = false
+	on_run = false
+	yaw = rig.rotation.y
+	var c := _gait()
+	if clip != c or man.anim != c:
+		_play(c, 0.25, 0.1)
+	var k := maxf(backs, 0.1) / float(_gait_of()[0])
+	var stride := clampf(sqrt(k), 0.35, 1.12)
+	man.clip_speed(-clampf(k / stride, 0.3, 2.1))
+	if body == null:
+		return
+	body.walking = backs > 0.15
+	body.in_step = true
+	body.stride = stride
+	body.runs_on = []
+	body.lands = float(ARMED[2]) - 0.03 if c == WALK_GUN else 0.0
+	body.still = false
+	body.afloor = false
+
+
+## And there he stops, on his feet as they are.
+func backs_done() -> void:
+	backs = -1.0
+	yaw = rig.rotation.y
+	doing = STAND
+	arrived = true
+	speed = 0.0
+	spin = 0.0
+	turn = {}
+	to = {}
+	total = 0.0
+	gone = 0.0
+	_find_body()
+	if body != null:
+		body.walking = false
+		body.stride = 1.0
+		body.upright = true
+	_stand(0.4)
+
+
+## (a man his place drives has another CrewBody than the one he came with)
+func _find_body() -> void:
+	if body != null and is_instance_valid(body):
+		return
+	body = null
+	for c in man.skeleton().get_children():
+		if c is CrewBody:
+			body = c
 
 
 ## Walk or run there, past the marks in between. `face`: which way he looks
@@ -296,6 +356,9 @@ func _heading() -> float:
 # ---------------------------------------------------------------- a frame
 
 func tick(delta: float) -> void:
+	if backs >= 0.0 and man != null and is_instance_valid(rig):
+		_backing()
+		return
 	if free or rig == null or not is_instance_valid(rig):
 		if free and running != null and is_instance_valid(running):
 			running.on = false
@@ -700,7 +763,12 @@ func _mind(delta: float) -> void:
 
 # ---------------------------------------------------------------- his clips
 
+## With a rifle in his hands. (On his back or under a cloak it leaves them to him.)
 func armed() -> bool:
+	return _has_gun() and man.slung < 0.5
+
+
+func _has_gun() -> bool:
 	return man != null and man.armed and man.gun_node() != null and man.gun_node().visible
 
 
@@ -862,7 +930,7 @@ func carry(what: String, lift := false) -> void:
 
 ## What his hands do, once everything else has posed him.
 func _posed(delta: float) -> void:
-	if armed():
+	if _has_gun():
 		man.gun_follow()     # (his back, his hips and his run have moved his arms since: the rifle goes where they are now)
 	if held in LiveThings.BOTH:
 		_in_arms(delta)

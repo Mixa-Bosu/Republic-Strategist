@@ -67,6 +67,29 @@ static func within(rig: TrooperRig, s: String, to: Array, shoulder := Vector3.IN
 	return out
 
 
+## How far his palm is rolled about his forearm there (radians, 0 = as it hangs):
+## past half a turn there's no hand that goes that way.
+static func roll_at(rig: TrooperRig, s: String, to: Array) -> float:
+	var a := rig.bone_pos(s + "_upper").distance_to(rig.bone_pos(s + "_fore"))
+	var b := rig.bone_pos(s + "_fore").distance_to(rig.bone_pos(s + "_hand"))
+	var sh := rig.bone_pos(s + "_upper")
+	var fingers := (to[1] as Vector3).normalized()
+	var palm: Vector3 = to[2]
+	palm = (palm - fingers * palm.dot(fingers)).normalized()
+	var d := (to[0] as Vector3) - fingers * PALM - sh
+	var dir := d.normalized()
+	var far := clampf(d.length(), absf(a - b) + 0.01, (a + b) * 0.99)
+	var hint: Vector3 = rig.global_basis.orthonormalized() * (to[4] as Vector3)
+	var pole := (hint - dir * hint.dot(dir)).normalized()
+	var ang := acos(clampf((a * a + far * far - b * b) / (2.0 * a * far), -1.0, 1.0))
+	var elbow := sh + (dir * cos(ang) + pole * sin(ang)) * a
+	var fore := (sh + dir * far - elbow).normalized()
+	var in_ := ((elbow - sh).cross(fore) * (1.0 if s == "l" else -1.0)).normalized().rotated(fore, _rest(rig, s))
+	var over := Quaternion(fore, fingers) if fore.dot(fingers) > -0.999 else Quaternion(in_, PI)
+	var lies := over.inverse() * palm
+	return in_.signed_angle_to(lies - fore * lies.dot(fore), fore)
+
+
 ## x, but it comes up against `most` softly.
 static func _soft(x: float, most: float) -> float:
 	var free := most * 0.7

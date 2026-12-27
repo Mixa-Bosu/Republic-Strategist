@@ -180,12 +180,16 @@ func pulled(id: String, mark: String, text := "") -> void:
 		all += way[i].distance_to(way[i + 1])
 	var follows := m.boss == stage.me
 	m.stay()
-	held = {"man": m, "id": id, "way": way, "all": all, "secs": clampf(all / 2.7, 0.8, 2.0), "t": 0.0, "text": text, "follows": follows, "yaw": stage.you.yaw, "dark": all > FAR}
+	held = {"man": m, "id": id, "way": way, "all": all, "secs": clampf(all / 2.1, 0.8, 2.6), "t": 0.0, "text": text, "follows": follows, "yaw": stage.you.yaw, "dark": all > FAR}
 	# (he comes from behind you: out of your sight he is there at once)
 	var back := Vector2(sin(stage.you.yaw), cos(stage.you.yaw))
 	var at := here + back * 0.72 + Vector2(back.y, -back.x) * 0.3
 	if (m.pos() - here).normalized().dot(-back) < 0.3 or m.pos().distance_to(here) > 3.0:
 		m.put(Transform3D(Basis(Vector3.UP, atan2(-back.x, -back.y)), Vector3(at.x, stage.floor_y(at), at.y)))
+	var from := m.pos() - here
+	held["dir"] = from.normalized() if from.length() > 0.2 else back      # (where he is, seen from you)
+	held["at"] = m.pos()
+	m.backs = 0.0
 	stage._aside.erase(m)
 	Sfx.play("armour_move_1", -6.0)
 	stage.shake(0.9, 0.35)
@@ -202,21 +206,17 @@ func _pull(delta: float) -> void:
 		var p := _on(held.way, k * float(held.all))
 		if held.dark:
 			_dark.modulate.a = clampf(1.0 - absf(u - 0.5) * 3.6 + 0.6, 0.0, 1.0)
-			p = held.way[0].lerp(held.way[1], minf(1.0, 1.2 / maxf(0.1, held.way[0].distance_to(held.way[1])))) if u < 0.5 else _on(held.way, float(held.all))
+			p = held.way[0].lerp(held.way[1], minf(1.0, 1.2 / maxf(0.1, held.way[0].distance_to(held.way[1]))) * smoothstep(0.0, 0.5, u)) if u < 0.5 else _on(held.way, float(held.all))
 		you.pos = Vector3(p.x, stage.floor_y(p), p.y)
 		you.vel = (you.pos - was) / maxf(delta, 0.001) if not held.dark else Vector3.ZERO
 		you.pitch = lerpf(you.pitch, -0.05, 1.0 - exp(-5.0 * delta))
-		# he goes with you, his hand on you, and looks past you
-		var back := Vector2(sin(you.yaw), cos(you.yaw))
-		var at := p + back * 0.72 + Vector2(back.y, -back.x) * 0.3
-		at = you.resolve(at)
-		m.rig.position = Vector3(at.x, stage.floor_y(at), at.y)
+		_backs_off(m, p, k * float(held.all) if not held.dark else (0.0 if u < 0.5 else float(held.all)), was.distance_to(you.pos) > 1.0, delta)
 		return
 	_dark.modulate.a = move_toward(_dark.modulate.a, 0.0, delta * 3.0)
 	if not held.has("said"):
 		held["said"] = true
 		you.vel = Vector3.ZERO
-		m.put(Transform3D(m.rig.basis, m.rig.position))
+		m.backs_done()
 		m.hears(you.eye().origin, 0.0)
 		if String(held.text) != "":
 			stage.aside(held.id, held.text)
@@ -229,6 +229,28 @@ func _pull(delta: float) -> void:
 			stage.follow(held.id, "you")
 		held = {}
 		_dark.modulate.a = 0.0
+
+
+## He goes ahead of you on the way there, backwards, his face to you, wherever
+## you look meanwhile. `there`: at a stroke (it was dark).
+func _backs_off(m: LiveMan, p: Vector2, s: float, there: bool, delta: float) -> void:
+	var on := _on(held.way, minf(s + 0.8, float(held.all))) - _on(held.way, maxf(0.0, minf(s + 0.8, float(held.all)) - 0.8))
+	var dir: Vector2 = held.dir
+	if on.length() > 0.05:
+		dir = on.normalized() if there else dir.rotated(clampf(dir.angle_to(on), -3.0 * delta, 3.0 * delta))
+	held.dir = dir
+	# (out of the walls and off the others: his own circle would push him away from himself)
+	var was: Vector2 = held.at
+	var rings := stage.you.circles
+	stage.you.circles = rings.filter(func(c: Array) -> bool: return (c[0] as Vector2).distance_to(was) > 0.25)
+	var want := stage.you.resolve(p + dir * 0.72 + Vector2(dir.y, -dir.x) * 0.3)
+	stage.you.circles = rings
+	var at := want if there else was.move_toward(want, 4.2 * delta)
+	held.at = at
+	m.rig.position = Vector3(at.x, stage.floor_y(at), at.y)
+	m.rig.rotation.y = rotate_toward(m.rig.rotation.y, atan2(-dir.x, -dir.y), TAU if there else 7.0 * delta)
+	if not there:
+		m.backs = lerpf(m.backs, was.distance_to(at) / maxf(delta, 0.001), 1.0 - exp(-14.0 * delta))
 
 
 static func _on(way: PackedVector2Array, s: float) -> Vector2:

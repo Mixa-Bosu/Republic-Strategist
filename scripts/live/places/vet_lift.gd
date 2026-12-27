@@ -846,7 +846,7 @@ func _do_drop(_a: Array) -> void:
 	b.turn("chest", Vector3(6, 12, 9), 0.30)
 	b.turn("head", Vector3(-6, 0, -6), 0.3)
 	var rail := _rail(b, 0.14)
-	b.hand(rail[0], rail[1], 0.30, Vector3(0.03, 0.10, 0.05))
+	b.hand(rail[0], rail[1], 0.46, Vector3(0.24, 0.02, 0.24))
 	var bt := b.rig.global_transform
 	b.foot("r", bt * Vector3(-0.30, 0, 0.12) - Vector3(0, global_position.y, 0), b.yaw_now() - 16.0, 0.30, 0.06)
 	_red.go(Vector3(0.75, 0.0, 0), 0.10, 0.04)       # (the red one's on before they've hit the floor)
@@ -956,10 +956,8 @@ func _do_pry(_a: Array) -> void:
 	m.turn("chest", Vector3.ZERO, 0.6)
 	m.sink(Vector3.ZERO, 0.6)
 	await _sleep(0.45)
-	if arms != null:
-		arms.fetch("second")
-	else:
-		_home("second")
+	# (his rifle stays in its corner: he needs both hands for the wrist set next)
+	_home("second")
 	_home("first")
 	Sfx.play_from("lift_doors", self, Vector3(0, 1.2, -1.2), -9.0, 0.0, 0.9)
 	await _sleep(1.05)
