@@ -304,7 +304,10 @@ const ALLIES := {
 		"poncho_locked": true,   # never takes it off
 		"body": {"marks": "moth", "back": "radio", "poncho": true, "cloth": "moth"}},
 	# Casper's own drawing (Dec 26): "Can we add this to the 83rd, this will be
-	# PTE Flamsley". The scar over his eye is Soi's kind.
+	# PTE Flamsley". The scar over his eye is Soi's kind. "I want him to be a very
+	# capable and very kind person, he does most of the guys paintjobs as he is a
+	# pretty good artist and did the LAAT himself, hes super proud of it" (Dec
+	# 27): LaatSkins.miasma is his work, and signed.
 	"flamsley": {"name": "Private Flamsley", "rank": "private", "role": "83rd Chemical Warfare Regiment", "cls": "infantry", "col": "c8f52a", "kit": "83_man",
 		"body": {"marks": "flamsley", "back": "radio"}},
 }
@@ -433,6 +436,14 @@ static func has_part(id: String) -> bool:
 ## Is he a [C]? Nothing in the game may kill one.
 static func safe(t: Dictionary) -> bool:
 	return tag(String(t.get("cast", ""))) == "C"
+
+
+## Whose card a trooper of yours has: one of the crew, or one of the other
+## regiments' men who is only aboard to try out (the dev menu: "tries").
+## "" = nobody the story knows.
+static func id_in(t: Dictionary) -> String:
+	var id := String(t.get("cast", ""))
+	return id if id != "" else String(t.get("tries", ""))
 
 
 ## His card. "short" (how he's named over his head and in the lists: "Capt.

@@ -16,7 +16,8 @@ static var _mats := {}                  # material name -> ours (every ship shar
 ## The 83rd's: charcoal, acid green, teeth on the nose and a canary in a gas mask
 ## under the cockpit, with a tank and a spray bar under each wing, two filters
 ## on the roof, hoses along the wings, wash pipes over the doors and a mast
-## that tastes the air.
+## that tastes the air. Private Flamsley painted her himself (Casper, Dec 27),
+## and his name is under the bird.
 static func miasma(ship: Node3D) -> void:
 	if ship == null or ship.has_node("miasma_rig"):
 		return

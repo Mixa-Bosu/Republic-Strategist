@@ -421,6 +421,7 @@ const SECTIONS := [
 		{"who": "The Saira Project Authors (Omnibus-Type)", "works": [["Menus and text", "Saira Condensed", "https://fonts.google.com/specimen/Saira+Condensed", OFL]]},
 		{"who": "Carrois Type Design, Ralph du Carrois", "works": [["War room console", "Share Tech Mono", "https://fonts.google.com/specimen/Share+Tech+Mono", OFL]]},
 		{"who": "The Oswald Project Authors", "works": [["Older menu font", "Oswald", "https://github.com/googlefonts/OswaldFont", OFL]]},
+		{"who": "Google Inc.", "works": [["Flamsley's name on his gunship", "Caveat Brush", "https://fonts.google.com/specimen/Caveat+Brush", OFL]]},
 		{"who": "Kenney", "url": "https://kenney.nl", "works": [
 			["Muzzle flashes, smoke, sparks", "Particle Pack", "https://kenney.nl/assets/particle-pack", CC0],
 			["Mouse pointer", "UI Pack: Sci-fi", "https://kenney.nl/assets/ui-pack-sci-fi", CC0],

@@ -101,7 +101,7 @@ static func of(t: Dictionary) -> String:
 			"sharp":
 				return "b1"
 		return "oom" if String(t.get("rank", "private")) != "private" else "b1"
-	var c := String(t.get("cast", ""))
+	var c := Cast.id_in(t)
 	if c != "":
 		return id_of(c)
 	# (A man from Kamino keeps the voice he had as a number: CloneNames.give.)

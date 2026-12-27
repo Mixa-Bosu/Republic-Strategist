@@ -215,7 +215,9 @@ func _draw_tip() -> void:
 
 ## Which row of KillLines is his ("": he's one of the many).
 static func id_of(t: Dictionary) -> String:
-	var id := String(t.get("cast", t.get("id", "")))
+	var id := Cast.id_in(t)
+	if id == "":
+		id = String(t.get("id", ""))
 	return id if KillLines.LINES.has(id) else ""
 
 

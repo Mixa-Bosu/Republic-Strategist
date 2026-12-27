@@ -380,4 +380,8 @@ const LINES := {
 		"any": ["Ding!", "Does that ring one?", "Spotted. Dropped.", "The other Bell can't do that!", "Clear as a bell, sir!"],
 		"droid": ["Heard that one ring from here."],
 	},
+	"flamsley": {
+		"any": ["Got him. You all right over there?", "Mind the paintwork!", "One coat's enough for that one.", "Clean edges. That's how you do it.", "Behind me, mate. I've got this side."],
+		"droid": ["You'd have looked better in green."],
+	},
 }

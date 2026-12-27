@@ -92,6 +92,29 @@ const WON := [
 	["They're telling the one about {place} in the mess again, sir.", "I'm in it this time. I fall over."],
 ]
 
+## A man with a character of his own, by his id in Cast: what he says instead of
+## the rest (hello, talk, hurt), and on top of it after a fight he was in and
+## you won (won).
+##   flamsley  Casper, Dec 27: "a very capable and very kind person, he does
+##             most of the guys paintjobs as he is a pretty good artist and did
+##             the LAAT himself, hes super proud of it"
+const OWN := {
+	"flamsley": {
+		"hello": ["Evening, sir. Don't lean on anything green.", "Hello, sir. Have you eaten?", "Commander! You look well, sir.",
+			"Sir. You've got a scuff there. Bring it by, it'll take me a minute.", "Sir! It's only paint. It washes off. Mostly."],
+		"talk": [
+			["You've seen our gunship, sir? The teeth are mine. And the bird.", "Four nights. I'd have done it in three, but I kept standing back to look at it."],
+			["I do most of the lads' armour, sir. They tell me what they want and that's what they get.", "And one small thing they didn't ask for. Nobody's ever told me to take it off."],
+			["Hex wants his triangle done again before every drop, sir. Same place, same green.", "It never needs it. But he sleeps better, and it's only a small triangle."],
+			["The strokes on the Lieutenant's armour are mine, sir. One for each man.", "He told me their names while I did it. I took my time."],
+			["One of your lads asked me what he should have on his armour, sir. I said there's no hurry.", "You get to know a man first. After that it's easy. I've mixed some gold for him, for when it's time."],
+			["Somebody left his helmet by my paints last night, sir. No name on it.", "There's only one man aboard who dents them on that side. It was back on his bunk by breakfast."],
+		],
+		"hurt": [["It's only my left, sir. I paint with the other one.", "...I did try it with this one, to see. It wasn't awful."]],
+		"won": [["Quite a few scratches this time, sir. I've had a look round.", "That's all right. Scratches I can do something about."]],
+	},
+}
+
 static var _last := {}        # id -> what he told you last time (so it's something else today)
 
 
@@ -101,6 +124,9 @@ static func hello(id: String) -> String:
 		return HELLO_HURT.pick_random()
 	if Game.mourning() != "":
 		return HELLO_SAD.pick_random()
+	var own: Dictionary = OWN.get(Cast.id_in(t), {})
+	if own.has("hello"):
+		return (own.hello as Array).pick_random()
 	if RankRules.unassigned(t):
 		return (HELLO_BLOODED if int(RankRules.battles(t)[0]) > 0 and randf() < 0.6 else HELLO_NEW).pick_random()
 	var cls := Classes.of(t)
@@ -127,10 +153,13 @@ static func could_say(id: String) -> Array:
 	var t := Aboard.trooper(id)
 	var f := Game.last_fight()
 	var out := []
+	var own: Dictionary = OWN.get(Cast.id_in(t), {})
 	if t.get("wounded", false):
-		out = HURT
+		out = own.get("hurt", HURT)
 	elif Game.mourning() != "":
 		out = SAD
+	elif own.has("talk"):
+		out = own.talk + (own.get("won", []) if not f.is_empty() and bool(f.won) and (f.men as Dictionary).has(id) else [])
 	elif RankRules.unassigned(t):
 		out = BLOODED if int(RankRules.battles(t)[0]) > 0 else NEW
 	else:

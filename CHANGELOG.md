@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.193 (Dec 28): Who PTE Flamsley is
+Casper: "PTE Flamsley, I want him to be a very capable and very kind person, he does most of the guys paintjobs as he is a pretty good artist and did the LAAT himself, hes super proud of it."
+
+- **He has his own things to say aboard.** He used to say what any trooper says. Now he talks about whose armour he painted and why, notices whose paint needs doing again and offers to do it, and tells you about the gunship if you let him. After a fight he looks after others first.
+- **Calls of his own in a fight** when he brings somebody down.
+- **His own voice.** A hum of his own: light, warm and in no hurry.
+- **He signed the gunship.** "Flamsley" is painted by hand in pale grey under the canary, on both sides of her nose. A smudge of the old gunship's own nose art behind the canary is gone.
+- For other code: `Cast.id_in(t)` gives a trooper's name in the cast, also for a man who is only aboard to be tried out. A named man's own words aboard go into `MenLines.OWN`, his calls in a fight into `KillLines`.
 ## v0.192 (Dec 28): The commando class waits for Tryouts
 Casper: "Locked until we have one of the commandos from our old squad, and it will be the squad leader that teaches us, he can run Tryouts."
 
