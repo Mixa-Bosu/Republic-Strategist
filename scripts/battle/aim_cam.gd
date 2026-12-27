@@ -80,6 +80,37 @@ const WATCH_SPOTS := [
 	[90.0, 3.0, 2.6], [-90.0, 3.0, 2.6], [170.0, 3.0, 2.6], [30.0, 2.4, 3.2], [-60.0, 2.4, 3.2],
 ]
 const DUEL_IN := 0.32
+## A man firing a launcher off his shoulder (launch()), as WATCH_SPOTS: first
+## in front of him while he shoulders it, his right front first because the
+## tube is on his right shoulder...
+const LAUNCH_SPOTS := [
+	[-32.0, 2.7, 1.5], [-55.0, 2.8, 1.55], [-14.0, 2.9, 1.45], [30.0, 2.8, 1.5], [55.0, 2.9, 1.55],
+	[-80.0, 2.9, 1.6], [80.0, 2.9, 1.6], [-35.0, 2.6, 2.3], [35.0, 2.6, 2.3], [-110.0, 3.0, 1.7], [110.0, 3.0, 1.7], [0.0, 2.4, 3.0],
+]
+## ...and then a cut to see it land. Out in the field beside its way if it
+## goes far: [metres to the side of its way (+ = his left), metres short of
+## where it lands, height over the ground there].
+## Above head height first: over the crates, and what is hit is all in view.
+const LAUNCH_HIT := [
+	[2.4, 7.0, 3.6], [-2.4, 7.0, 3.6], [1.4, 8.0, 4.2], [-1.4, 8.0, 4.2], [4.0, 5.5, 3.8], [-4.0, 5.5, 3.8],
+	[1.7, 8.0, 2.6], [-1.7, 8.0, 2.6], [0.0, 6.5, 5.2], [3.0, 6.0, 5.6], [-3.0, 6.0, 5.6],
+]
+const LAUNCH_HIT_FROM := 9.0     # metres from him to where it lands: nearer than this it is seen from behind him
+const LAUNCH_HIT_ROOM := 2.6     # metres up and down round that place the view out in the field takes in
+const LAUNCH_HIT_FOV := Vector2(28.0, 50.0)
+## Behind him, over his left shoulder first (as WATCH_SPOTS).
+const LAUNCH_AFTER := [
+	[155.0, 2.7, 2.0], [-158.0, 2.9, 2.1], [140.0, 2.9, 2.0], [172.0, 3.0, 2.3], [-140.0, 3.0, 2.1],
+	[160.0, 2.3, 2.7], [-160.0, 2.3, 2.7], [125.0, 3.0, 2.2], [-125.0, 3.0, 2.2], [180.0, 2.0, 3.3],
+]
+const LAUNCH_PUSH := 0.45        # metres the camera closes on him while he takes aim
+const LAUNCH_IN := 0.55          # seconds for the camera to come in on him
+const LAUNCH_CUT := 0.12         # game seconds after it leaves the tube: the cut to behind him
+const LAUNCH_SEEN := 0.4         # ... and after it lands the camera starts home (it is home as his turn ends)
+const LAUNCH_STAYS := 0.4        # no room behind him: it stays in front of him this long after it leaves
+const LAUNCH_AT := Vector2(0.45, 0.31)    # where the place it lands on sits on screen from behind him
+const LAUNCH_ROOM := 4.5         # metres up and down round that place the view from behind takes in
+const LAUNCH_FOV := Vector2(36.0, 52.0)
 ## The kill shot's clock, in game seconds either side of the moment the droid
 ## is hit (death_at): the cut to the droid, slow motion until just after the
 ## hit, back up to full speed, then home.
@@ -115,6 +146,9 @@ var _cut_done := false
 var _ends := 0.0               # a duel: when the camera goes home
 var _mortal := false           # ... and whether somebody dies of it
 var _alone := false            # one droid, not two men: watch()
+var _tube := false             # one man and his launcher: launch()
+var _eye: Node3D               # ... whom the camera keeps its eye on while he steps out
+var _then := {}                # ... and the view from behind him it cuts to: {at, pose, drift, ends}
 var _bare: Array = []          # ... and whose tags and rings are away until then
 var _kill_pose := {}           # where the kill shot looks from
 var _kill_drift := Vector3.ZERO
@@ -139,7 +173,7 @@ func playing() -> bool:
 
 
 func cinematic() -> bool:
-	return _state == KILL or watching()
+	return _state == KILL or watching() or (_state == DUEL and _tube)
 
 
 ## In front of one droid that is up to something (watch)?
@@ -161,6 +195,9 @@ func reset() -> void:
 	_turn = {}
 	_hid = {}
 	_bare = []
+	_tube = false
+	_eye = null
+	_then = {}
 
 
 func _exit_tree() -> void:
@@ -267,6 +304,9 @@ func _go_home() -> void:
 ## The shot is over: the pair is spent (the shot's own animation rests him).
 func _spent() -> void:
 	_show_label()
+	_tube = false
+	_eye = null
+	_then = {}
 	_u = {}
 	_target = {}
 	_aimer = {}
@@ -353,6 +393,7 @@ func duel(u: Dictionary, who: Dictionary, a: Vector3, land: float, secs: float, 
 		_mortal = killed
 		_state = DUEL
 		_alone = false
+		_tube = false
 		for one in [u, who]:
 			var v: Dictionary = view._units[one.t.uid]
 			for n in [v.label, v.ring]:
@@ -401,11 +442,111 @@ func watch(u: Dictionary, secs: float) -> bool:
 		_mortal = false
 		_state = DUEL
 		_alone = true
+		_tube = false
 		if is_instance_valid(v.ring) and (v.ring as Node3D).visible:
 			(v.ring as Node3D).visible = false
 			_bare.append([v, v.ring])
 		return true
 	return false
+
+
+## The little cutscene of a man firing a launcher off his shoulder (Casper,
+## Dec 25: "when they fire the RPS-6 I want it to zoom in on them like a
+## little cutscene"). The camera comes in on him while he takes it off his
+## back, and keeps its eye on him as he steps out to `from`, where he fires
+## from. Time runs slow for a moment as it leaves the tube, `fires` game
+## seconds from now. Then a cut: from behind him it is seen to land on
+## `toward` at `lands`, and the camera goes home. False if there is no clear
+## spot by him (the tactical camera stays).
+func launch(u: Dictionary, toward: Vector3, from: Vector3, fires: float, lands: float) -> bool:
+	if _state != OFF or not kill_shots or view.landing():
+		return false
+	_grid = view._grid
+	var v: Dictionary = view._units[u.t.uid]
+	var n: Node3D = v.node
+	var front := (toward - from) * Vector3(1, 0, 1)
+	front = front.normalized() if front.length() > 0.05 else Vector3.BACK
+	var up := Vector3(0, 1.4, 0)
+	var look := from + up
+	var now := n.global_position + up
+	var skip_ := {u.t.uid: true}
+	# All of him in the clear, where he is and where he will stand. If there
+	# is no such spot the middle of him at both, and then where he fires from.
+	var many := LAUNCH_SPOTS.size()
+	for i in many * 3:
+		var s: Array = LAUNCH_SPOTS[i % many]
+		var out := front.rotated(Vector3.UP, deg_to_rad(float(s[0])))
+		var pos := from + out * float(s[1]) + Vector3(0, float(s[2]), 0)
+		if not _spot_ok(pos, look, look, skip_) or not _sees(pos, look, true):
+			continue
+		if i < many * 2 and not _sees(pos, now, true):
+			continue
+		var wide := out.cross(Vector3.UP) * 0.75
+		if i < many and not (_sees(pos, look + wide - Vector3(0, 0.5, 0), true) and _sees(pos, look - wide - Vector3(0, 0.5, 0), true)):
+			continue
+		_kill_drift = -out * LAUNCH_PUSH
+		_from = _now()
+		_to = _pose(pos, now, FOV_KILL, DUEL_AT)
+		_bend = (_from.pos as Vector3).lerp(pos, 0.5) + Vector3.UP * 0.6
+		_round = {}
+		_t = 0.0
+		_dur = LAUNCH_IN
+		_g = 0.0
+		_clock = 0.0
+		_death = fires                # (time runs slow as it leaves)
+		_ends = fires + LAUNCH_STAYS
+		_mortal = false
+		_state = DUEL
+		_alone = false
+		_tube = true
+		_eye = n
+		_then = _launch_after(front, toward, from, fires, lands, skip_)
+		for x in [v.label, v.ring]:
+			if is_instance_valid(x) and (x as Node3D).visible:
+				(x as Node3D).visible = false
+				_bare.append([v, x])
+		return true
+	return false
+
+
+## The view launch() cuts to as it leaves, to see it land: out in the field
+## beside its way, or from behind him if it doesn't go far. {} if there is no
+## room for either.
+func _launch_after(front: Vector3, toward: Vector3, from: Vector3, fires: float, lands: float, skip_: Dictionary) -> Dictionary:
+	var look := toward + Vector3(0, 0.6, 0)
+	var far := ((toward - from) * Vector3(1, 0, 1)).length()
+	var spots: Array = []
+	if far >= LAUNCH_HIT_FROM:
+		var left := front.rotated(Vector3.UP, PI * 0.5)
+		for s: Array in LAUNCH_HIT:
+			var at := toward - front * float(s[1]) + left * float(s[0])
+			spots.append(Vector3(at.x, view.ground_height(at.x, at.z) + float(s[2]), at.z))
+	var field := spots.size()
+	for s: Array in LAUNCH_AFTER:
+		spots.append(from + front.rotated(Vector3.UP, deg_to_rad(float(s[0]))) * float(s[1]) + Vector3(0, float(s[2]), 0))
+	# (The place and a way to both sides of it in the clear, over the crates
+	# too. If there is no such spot, the place itself over the walls will do.)
+	for i in spots.size() * 2:
+		var k := i % spots.size()
+		var pos: Vector3 = spots[k]
+		var ahead := (look - pos).normalized()
+		if not _spot_ok(pos, look, pos + ahead * 1.6, skip_) or not _sees(pos, look, i < spots.size()):
+			continue
+		var wide := ahead.cross(Vector3.UP).normalized() * 1.4
+		if i < spots.size() and not (_sees(pos, look + wide, true) and _sees(pos, look - wide, true)):
+			continue
+		# (Near, it takes in the blast and what is round it; far, it looks closer.)
+		var d := maxf(pos.distance_to(look), 1.0)
+		var fov := clampf(rad_to_deg(2.0 * atan(LAUNCH_ROOM / d)), LAUNCH_FOV.x, LAUNCH_FOV.y)
+		if k < field:
+			fov = clampf(rad_to_deg(2.0 * atan(LAUNCH_HIT_ROOM / d)), LAUNCH_HIT_FOV.x, LAUNCH_HIT_FOV.y)
+		# (It goes a little way after the rocket.)
+		var drift := ahead * 0.5
+		if blocked(pos + drift, LENS, skip_):
+			drift = Vector3.ZERO
+		return {"at": fires + LAUNCH_CUT, "pose": _pose(pos, look, fov, DUEL_AT if k < field else LAUNCH_AT),
+			"drift": drift, "ends": lands + LAUNCH_SEEN, "field": k < field}
+	return {}
 
 
 ## Can a camera there see that point over the walls?
@@ -415,12 +556,23 @@ func clear_to(pos: Vector3, point: Vector3) -> bool:
 
 
 func _duel_step(real: float) -> void:
+	# (launch(): its eye stays on him as he steps out, and then the cut.)
+	if _eye != null and is_instance_valid(_eye):
+		_to.look = (_to.look as Vector3).lerp(_eye.global_position + Vector3(0, 1.4, 0), 1.0 - exp(-real * 5.0))
+	if not _then.is_empty() and _g >= float(_then.at):
+		_to = _then.pose
+		_kill_drift = _then.drift
+		_ends = float(_then.ends)
+		_eye = null
+		_then = {}
+		_t = _dur
+		_clock = _dur
 	if _t < _dur:
 		_move(real)
 	else:
 		var p := _to.duplicate()
 		p.pos = (p.pos as Vector3) + _kill_drift * TrooperRig.ease(_clock, _dur, _dur + 2.4)
-		p.quat = _looking(p.pos as Vector3, p.look as Vector3, FOV_KILL, DUEL_AT)
+		p.quat = _looking(p.pos as Vector3, p.look as Vector3, float(p.fov), p.at as Vector2)
 		_put(_alive(p, _clock, 0.5))
 	# Slow for a moment as it lands, longer if it is the last of him.
 	var at := _g - _death

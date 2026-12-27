@@ -182,6 +182,9 @@ func rocket(u: Dictionary, cell: Vector2i, hits: Array, straight := false) -> fl
 		_v.face(u, cell)
 	var from0: Vector3 = _v.hit_place(u) + Vector3(0, 0.3, 0)
 	var fly := maxf(0.18, from0.distance_to(to) / ROCKET_PACE)
+	if tube:
+		# (The camera comes in on him for it: AimCam.launch.)
+		_v.aim.launch(u, to, f._plan, lead + 0.15, lead + 0.15 + fly)
 	_v.after(lead + 0.15, func():
 		var rig: Node3D = _v._units[u.t.uid].rig
 		var from: Vector3 = rig.muzzle() if rig.has_method("muzzle") else from0

@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.182 (Dec 28): The camera goes in on a man who fires the RPS-6
+Casper, from his playthrough: "Also in ground combnat when they fire the RPS-6 I want it to zoom in on them like a little cutscene"
+
+- **A little cutscene each time a launcher is fired off a man's shoulder.** The camera comes down in front of him while he takes the RPS-6 off his back, and closes on him as he takes aim. If he's behind a wall it keeps him in the middle of the picture while he steps out. Time runs slow for a moment as the rocket leaves the tube.
+- **Then a cut to where it lands.** A rocket that goes far is seen from out in the field, above the crates, so the blast and the droids it throws are all in view. A near one is seen from behind his shoulder. Then the camera goes home, and it's there as his turn ends.
+- The fight's panels and his own tag and ring are away while it plays, as in a kill shot. A click or a key skips it. It's under the same switch as the kill shots, and where there's no clear spot by him the camera stays where it is.
+- It plays for the rocket and for the anti-armour round, for anyone with the launcher on his back.
+- For other code: `AimCam.launch(u, toward, from, fires, lands)`, called once from `PerkFx.rocket`. Where it looks from: `LAUNCH_SPOTS` (in front of him), `LAUNCH_HIT` (out in the field) and `LAUNCH_AFTER` (behind him) in `scripts/battle/aim_cam.gd`.
 ## v0.181 (Dec 28): Sergeant Hunker, his moustache and the ship he hates
 Casper wrote Hunker's story: "SGT Hunker talks about his days the more you get to know him and eventually says the name of the venator which had burnt his hair, he was in the side cannons area when the venator was struck and the cannons went ablaze". It takes the place of the short Emberwake story of v0.52.
 
