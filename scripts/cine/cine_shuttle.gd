@@ -41,6 +41,15 @@ const GRABS := [-0.32, 0.0, 0.55, 1.2]
 ## near one, which the close-up is on, and the last of those times (a team of
 ## four left it an empty board; v0.150).
 const RACK_FILE := [[], [3], [1, 3], [0, 2, 3], [0, 1, 2, 3]]
+## A man with a launcher to sling is first to the board, and seen from his
+## reaching up for it: he starts on it this much later than the first man
+## starts on a carbine (who has his hand on it as we cut). The close-up
+## begins this long into his taking his carbine after it.
+const SWAP_LATE := 0.27
+const SWAP_CLOSE := 0.1
+const SWAP_FOV := 50.0
+const SWAP_SLOTS := [3, 1, 2, 0]   ## where the men with launchers stand, the first of them furthest along the board
+const SWAP_CLEAR := 0.3        ## how much later a man comes who stands between two of them
 const LOWERS := [1.2, 0.35]    ## a long gun comes down this long before he is at his place (a Z-6 while he still faces along the bay: it is as long as she is wide), and is stood on the deck
 const HEAVY := 0.86            ## the pace of a man with a Z-6 in his arms
 ## He comes to the board at a run, and takes two steps to stop at it: a man
@@ -326,19 +335,72 @@ static func _plan(sc: Scene, party: Array) -> Dictionary:
 	var cut := {"alarm": 0.0, "rack": T_RACK, "rack2": T_RACK + RACK_CLOSE * racks, "ramp": T_RACK + RACK_T * racks}
 	var n := troopers.size()
 	# The first four have a gun to take down; any more of them come from
-	# further aft with theirs, behind those four. Whoever has the most to take
-	# down (a launcher and then his carbine) goes last of the four, so that
-	# nobody waits behind him.
+	# further aft with theirs, behind those four. A man with a launcher to
+	# sling is one of the four whoever he is in the party: it is the most
+	# there is to see at the board.
 	var order := []
 	var file: Array = RACK_FILE[mini(n, 4)]
+	var at_board := []
+	for i in n:
+		if at_board.size() < file.size() and TrooperRig.look_for(troopers[i]).contains("back=rocket"):
+			at_board.append(i)
+	for i in n:
+		if at_board.size() < file.size() and not at_board.has(i):
+			at_board.append(i)
 	for i in n:
 		var m := _actor(troopers[i], ship)
-		if i < file.size():
+		if at_board.has(i):
 			m["rack"] = CineMoves.Rack.new(m.rig, Transform3D.IDENTITY)
 		m["last"] = Vector2((m.rack as CineMoves.Rack).takes() if m.has("rack") else 99.0, float(i))
 		m["ride"] = _rider(troopers[i], ship, BAY_FROM)
 		order.append(m)
+	# Whoever has the most to take down goes up her ramp last of the four.
 	order.sort_custom(func(a, b): return a.last < b.last)
+	# ---- who is at the board when. As a rule that is the order they leave it
+	# in, the last of them at its near end, which the close-up is on. A man with
+	# a launcher is the other way about (Casper, Dec 24: "we made an animation
+	# where he puts it behind his back and grabs his DC-15S, can we make it so
+	# that animation is complete before we go to the next scene so its not a
+	# waste?"; he came last and we had left before it was on his back): he is
+	# the first at it, at its far end, right before us, the others come in
+	# behind him for theirs and are off, and the close-up is on his carbine
+	# as he takes that. We go to the ramp as he turns from the board.
+	var comes := []
+	for j in order.size():
+		if order[j].has("rack") and (order[j].rack as CineMoves.Rack).grabs.size() > 1:
+			comes.append(j)
+	var swaps := comes.size()
+	for j in order.size():
+		if order[j].has("rack") and not comes.has(j):
+			comes.append(j)
+	var free := [0, 1, 2, 3]
+	var gun_at := -1.0
+	for a in comes.size():
+		var m: Dictionary = order[comes[a]]
+		# (the men with launchers the first times and the far slots, however
+		# few they all are: a man by himself is not at the near end, the
+		# furthest from us, with an empty board before him. Two of them are
+		# not side by side: the tube comes round a man's right at arm's
+		# length, into whoever stood at the next slot. Whoever does stand
+		# between them comes last, when both are on their backs.)
+		var when := a if a < swaps else int(file[a])
+		var slot := int(SWAP_SLOTS[a]) if a < swaps else 3 - when
+		if not free.has(slot):
+			slot = int(free[0])
+		free.erase(slot)
+		m["grabs"] = when
+		m["slot"] = slot
+		m["grab_late"] = SWAP_LATE if a < swaps else (SWAP_CLEAR if swaps > 1 and slot == 2 else 0.0)
+		if a < swaps:
+			var rack: CineMoves.Rack = m.rack
+			var at := float(cut.rack) + float(GRABS[when]) + SWAP_LATE + rack.takes() - float(rack.grabs[-1][1])
+			if at > gun_at:
+				gun_at = at
+				cut["close"] = float(ShipDecks.RACK_SLOTS[slot]) - float(ShipDecks.RACK_SLOTS[0])
+	if swaps > 0:
+		cut["rack2"] = gun_at + SWAP_CLOSE
+		cut["ramp"] = float(cut.rack2) + RACK_T - RACK_CLOSE
+		cut["swaps"] = swaps
 	var t_foot := float(cut.ramp) + FOOT_FIRST
 	var last_foot := t_foot
 	var in_slot := Transform3D(Basis.IDENTITY, -PARK)
@@ -349,8 +411,6 @@ static func _plan(sc: Scene, party: Array) -> Dictionary:
 		m["carry"] = {"z6": "port", "dc15a": "port", "twin": "trail"}.get((m.rig as TrooperRig).gun, CARRY[j % CARRY.size()])
 		(m.ride as Node3D).transform = place(ship, int(m.place))
 		if m.has("rack"):
-			m["grabs"] = int(file[j])
-			m["slot"] = 3 - int(file[j])
 			m["slot_at"] = in_slot * ShipDecks.rack_slot(int(m.slot))
 			(m.rack as CineMoves.Rack).slot = m.slot_at
 		t_foot = _trooper(sc, m, cut, t_foot)
@@ -563,7 +623,7 @@ static func _trooper(sc: Scene, m: Dictionary, cut: Dictionary, t_foot: float) -
 	if racks:
 		var S: Transform3D = m.slot_at
 		var slot := Vector2(S.origin.x, S.origin.z)
-		var grab_t0 := float(cut.rack) + float(GRABS[int(m.grabs)])
+		var grab_t0 := float(cut.rack) + float(GRABS[int(m.grabs)]) + float(m.get("grab_late", 0.0))
 		# (down the lane between her and the cargo by the wall, and in at a
 		# run. He brakes over two short strides of it, comes out of the run
 		# into a brisk step or two, his arms still swinging, and his last
@@ -1598,8 +1658,9 @@ static func embark(opts := {}) -> CineShot:
 			# The rack, from forward of it: the men in at a run, hands on
 			# carbines.
 			_mix(lights, "rack")
-			var u := (t - float(cut.rack)) / RACK_CLOSE
-			s.cam.fov = 45.0
+			var u := (t - float(cut.rack)) / (float(cut.rack2) - float(cut.rack))
+			# (a little wider on a man with a launcher: it is as long as he is tall, and it comes right round him)
+			s.cam.fov = 45.0 if not cut.has("swaps") else SWAP_FOV
 			# (the first of them has his and is off past us before we cut)
 			s.look(Vector3(-8.65, 1.72, -15.0).lerp(Vector3(-8.8, 1.7, -14.85), u), Vector3(-10.6, 1.33, -12.3))
 		elif t < float(cut.ramp):
@@ -1609,7 +1670,9 @@ static func embark(opts := {}) -> CineShot:
 			var u := (t - float(cut.rack2)) / (RACK_T - RACK_CLOSE)
 			s.cam.fov = 50.0
 			# (we go with it a little as it comes off the board to him)
-			s.look(Vector3(-10.5, 1.5, -10.75).lerp(Vector3(-10.49, 1.49, -10.8), u), Vector3(-10.68, 1.4, -11.26).lerp(Vector3(-10.5, 1.36, -11.26), E(u, 0.35, 0.95)))
+			# (at whichever slot the last carbine hangs: "close" is how far along the board from the near one)
+			var along := Vector3(0.0, 0.0, float(cut.get("close", 0.0)))
+			s.look(along + Vector3(-10.5, 1.5, -10.75).lerp(Vector3(-10.49, 1.49, -10.8), u), along + Vector3(-10.68, 1.4, -11.26).lerp(Vector3(-10.5, 1.36, -11.26), E(u, 0.35, 0.95)))
 		elif t < float(cut.inside):
 			# By the foot of the ramp: their leader waving them round and up.
 			_mix(lights, "ramp")
@@ -1939,6 +2002,16 @@ const UPS := {
 	"go": {"clip": "board/rise_go", "walk": "loco/walk_forward", "pace": 1.65, "v": 1.5, "treads": {"len": 1.0, "l": [0.29, 0.8], "r": [0.79, 1.36]}},
 	"low": {"clip": "board/rise_low", "walk": "loco/walk_crouching_forward", "pace": 1.9, "v": 1.55, "treads": {"len": 1.0, "l": [0.28, 0.82], "r": [0.79, 1.4]}},
 }
+## How a man runs out who has no carbine (Casper, Dec 25: "the arc trooper does
+## the run as if he was holding a dc-15s, make sure the z6 doesn't do this
+## too"): the run, the pace it is made for, and how much slower he is with it.
+## Two pistols: the plain run, shoulders square, and GunHold has them up beside
+## his head. A Z-6: never the sprint, and a little behind the others' pace (not
+## the boarding's HEAVY: the man behind him would be on his heels by the knee).
+const L_RUN_AS := {
+	"twin": {"run": "act/run", "pace": 4.0},
+	"z6": {"run": "loco/run_forward", "pace": 4.5, "slower": 0.92},
+}
 const SCANS := [0.6, 0.75]     ## how long his eyes take to get somewhere, and to come back
 const ON_AHEAD := 11.0         ## how far down the bay each is bound: further than he gets before we leave them (metres)
 
@@ -1978,6 +2051,16 @@ static func _land_plan(sc: Scene, party: Array) -> Dictionary:
 	for j in troopers.size():
 		var m := _actor(troopers[j], pad)
 		var o: Dictionary = OUTS[j % OUTS.size()]
+		# (what he has in his hands says how he runs, not his place in the file)
+		var gun := (m.rig as TrooperRig).gun
+		if L_RUN_AS.has(gun):
+			var as_he: Dictionary = L_RUN_AS[gun]
+			o = o.duplicate()
+			o["run"] = as_he.run
+			o["pace"] = as_he.pace
+			o["v"] = float(o.v) * float(as_he.get("slower", 1.0))
+		if gun == "twin":
+			(m.rig as TrooperRig).carry = "run"
 		var clip := String(o.run)
 		var cover: Array = COVER[j % COVER.size()]
 		var a := deg_to_rad(float(cover[0]))
@@ -2138,10 +2221,13 @@ static func _land_frame(sc: Scene, dt: float) -> void:
 		var leg := _step(sc, m, dt)
 		# (a long gun comes down her bay and her ramp as it went up them)
 		CineMoves.carry(rig, "close" if t < float(m.from) + 0.55 else "")
-		if rig.gun == "twin" and t > float(m.t_knee) + 0.15:
-			# (pistols come out as he goes down on his knee to watch the bay,
-			# and they stay out, up beside his head, as he moves on)
-			rig.carry = "low" if t < float(m.t_up) + 0.5 else "walk"
+		if rig.gun == "twin":
+			# (his pistols are out before he is down her ramp, up beside his
+			# head as he has them wherever he runs, and they stay there on
+			# his knee and as he moves on. Until v0.173 they were in their
+			# holsters until he knelt, and his empty hands ran as the men
+			# with carbines do.)
+			rig.carry = "run" if t <= float(m.t_knee) + 0.15 else ("low" if t < float(m.t_up) + 0.5 else "walk")
 		if String((m.out as Dictionary).run) == JOG:
 			# (in one hand on that run, until both have it again as he stops)
 			_runs_with(rig, 1.0 - E(t, float(m.t_knee) + 0.04, float(m.t_knee) + 0.4))

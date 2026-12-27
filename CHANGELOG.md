@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.173 (Dec 28): The rocket man gets his whole swap, and the ARC runs with his pistols up
+Casper on the boarding clips: "Shuttle and laat boarding animations are really good, happy with them just one change, the guy picking the RPS-6 off the wall, we made an animation where he puts it behind his back and grabs his DC-15S, can we make it so that animation is complete before we go to the next scene so its not a waste?" And from his playthrough: "When dismounting the Nu class shuttle, the arc trooper does the run as if he was holding a dc-15s, make sure the z6 doesn't do this too."
+
+- **The whole swap is in the picture.** The man with the RPS-6 was the last at the board, and we cut to the ramp 1.6 seconds before he had finished. He's the first at it now, right in front of the camera: he takes the launcher down, swings it round onto his back, looks over his shoulder at it and reaches for his DC-15S. The close-up is his carbine coming off its pegs, and we go to the ramp as he turns away.
+- The others come in behind him, take their carbines and go, so the board is never empty. He still goes up the ramp last of the four. The scene is 0.65 seconds longer with a launcher in the team.
+- **Two launchers in one team** never stand side by side, because the tube comes round at arm's length. Whoever stands between them comes last.
+- **Off the Nu shuttle, an ARC** comes down the ramp with both DC-17s up beside his helmet, in the run he has in a fight. He used to run with his pistols holstered and his hands where a carbine would be.
+- **The man with the Z-6** carried the cannon at his hip already. He doesn't sprint with it any more, and he's a little slower than the others.
+- A team without a launcher boards exactly as before.
+- For other code: `SWAP_LATE`, `SWAP_CLOSE`, `SWAP_FOV`, `SWAP_SLOTS` and `SWAP_CLEAR` at the top of `scripts/cine/cine_shuttle.gd`, and `L_RUN_AS` by the landing.
+
 ## v0.172.2 (Dec 27): Christophsis can be finished
 The first part of Casper's notes on the chapter: the things that stopped him.
 
