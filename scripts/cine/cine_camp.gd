@@ -52,6 +52,22 @@ func boulder(kind: String, x: float, z: float, high: float, tint := Color("f0a07
 ## The dust on a hull is laid in her own space, and the place isn't where it
 ## will be while it is built (it is turned under the gunship afterwards):
 ## `stood` tells every dusted hull where she is then.
+## [do bare ID] in a story: he has his helmet off here, hung at his belt. It
+## is for the briefing before the first fight, where Soi puts his on as the
+## gunship loads (CineHelmet.AT_CAMP; with that off, this does nothing and
+## he keeps it on). Said again after he has taken up his rifle, it hangs the
+## helmet on him as he is then.
+func cue(what: String, args := []) -> bool:
+	if what != "bare":
+		return super(what, args)
+	if CineHelmet.AT_CAMP and stage != null and args.size() > 0:
+		var m: LiveMan = stage._man(String(args[0]))
+		if m != null and m.man != null and m.man.find_children("*", "Node3D", false, false).filter(func(n): return n is CineHelmet.Hip).is_empty():
+			if CineHelmet.at_hip(m.man) != null:
+				m.hat = false
+	return true
+
+
 var _dusted: Array = []
 
 

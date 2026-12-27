@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.191 (Dec 28): Anaxes: Soi puts his helmet on, and the gunship's landing legs
+The helmet move from v0.189 has its first place in the game. Casper was asleep when it went in, so where it sits is my pick, and one switch takes it out again.
+
+- **Before the first drop you see Soi put his helmet on, through his eyes.** When the briefing in the canyon camp ends, the loading scene opens where he stands by the gunship's door: the canyon ahead, her ball turret at the edge of his sight, and his own hands bringing the helmet up and on. The picture goes dark as it seals. It comes up again on the whole gunship, with him helmeted at her door, and his men come running as before. The scene is 2 seconds longer for it, and the "Rescue team" title in the corner waits for the gunship.
+- **He's bare-headed in the briefing.** Soi stands at the holotable without his helmet, and it hangs at his belt behind his left hip. It stays there when he takes his rifle and walks his men to the gunship. Everybody else is as they were.
+- **It plays in the scene's own light.** In v0.189 the move had a plain colour behind it. Here it's the camp's sun and sky, and the same camera carries on into the scene.
+- **One switch puts it all back:** `CineHelmet.AT_CAMP` in `scripts/cine/cine_helmet.gd`. Set to false, Soi wears his helmet in the briefing and the loading scene opens on the gunship as it did.
+- **The parked gunship stands on her landing legs.** In the loading scene on the ground she now has the same skids under her as in the camp briefing, so she doesn't change between the two. They fold up under her belly as she lifts. The second gunship in Soi's story has them too.
+- For other code: `CineHelmet.cut_in(shot, who, at, real, unseen)` puts the move into any scene at a moment of your choosing and makes the scene that much longer; `CineHelmet.at_hip(rig)` hangs a man's helmet at his belt and `back_on(rig, hip)` puts it back on him. In a story at the camp: `[do bare ID]`. The loading scene takes `helmet = true`.
+
 ## v0.190 (Dec 28): Small things in the story scenes
 - A long line's text box no longer flashes up as tall as the screen when somebody starts to talk.
 - On the wrecked bridges nobody repairs a desk from inside its chair any more.

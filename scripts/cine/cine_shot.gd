@@ -13,6 +13,7 @@ var sun: DirectionalLight3D
 var fill: DirectionalLight3D
 var steps: Array[Callable] = []   ## func(t: float, dt: float)
 var caption := ""                 ## a line of small print for the corner of the screen
+var words_wait := 0.0            ## the title in the corner comes up this much later (the scene opens on something else first)
 var white := 0.0                  ## 0-1: how much of the picture is lost in cloud (the stage whites it out)
 var veil := Color(0.93, 0.95, 0.98)   ## ...and the colour of that cloud (dark at night: see CineWeather)
 var dark := 0.0                   ## 0-1: fade to black

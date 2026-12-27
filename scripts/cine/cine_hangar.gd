@@ -138,6 +138,9 @@ static func field(s: CineShot, party: Array, look: String, opts := {}) -> Dictio
 	var ship := CineLaat.gunship(party)
 	ship.position = PARK
 	s.add_child(ship)
+	# (Out of doors she stands on her skids, as in the camp scene before this
+	# one: the hangar's deck has blocks for her, the ground has nothing.)
+	LaatSkids.put(ship)
 	CineKit.throttle(ship, 0.0)
 	# What her engines blow about, from under her.
 	var wash := []
@@ -158,6 +161,7 @@ static func field(s: CineShot, party: Array, look: String, opts := {}) -> Dictio
 		var other := CineLaat.gunship([])
 		other.position = PARK + Vector3(-ALSO_ROW.x * float(i + 1), 0.0, ALSO_ROW.y * float(i + 1))
 		s.add_child(other)
+		LaatSkids.put(other)
 		CineKit.throttle(other, 0.0)
 		also.append(other)
 	return {"root": land, "ship": ship, "land": land, "wash": wash, "also": also}
@@ -499,6 +503,7 @@ const SPOOL := [0.3, 1.5]
 ## from, off her starboard quarter (her own space where she stood, metres
 ## over the ground).
 const UP_AWAY := 6.2
+const SKIDS_UP := [1.5, 3.1]             # her skids come up between these seconds of her lift (she is clear of the ground by the first)
 const UP_RISE := 2.3
 const UP_CLIMB := 1.9
 const UP_RUN := 3.3
@@ -523,6 +528,7 @@ class Boarding extends Node3D:
 	var cuts := true          ## (false: there is none, the men we watched get in stay)
 	var aboard := 1e9         ## when the last of them is in (the man sat in her door has nobody left to watch)
 	var boss := {}            ## their leader (he goes himself, once the others are in)
+	var unseen := false       ## he is not drawn, we look through his eyes (CineHelmet.cut_in); nor are the men who haven't set out
 	var runners: Array = []   ## see CineHangar._plan
 	var riders: Array = []    ## the gunship's own men, hidden until the cut
 	var sitter: TrooperRig    ## the man sat in her door: he is there all along
@@ -542,9 +548,9 @@ class Boarding extends Node3D:
 		for h in straps.holds:
 			h["free"] = not cut
 		if not boss.is_empty():
-			(boss.rig as Node3D).visible = not cut
+			(boss.rig as Node3D).visible = not cut and not unseen
 		for m in runners:
-			(m.rig as Node3D).visible = not cut and t >= float(m.t_in)
+			(m.rig as Node3D).visible = not cut and not unseen and t >= float(m.t_in)
 		if sitter != null:
 			CineHangar._sitter(self)
 		if cut:
@@ -1313,11 +1319,25 @@ static func _lift_off(tb: float, which: float) -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(nose), 0.0, deg_to_rad(roll))), at)
 
 
+## Her skids (LaatSkids) come up under her belly once she is off the ground:
+## `tb` as _lift_off has it. In the air she is as she is in the ride.
+static func _skids_up(ship: Node3D, tb: float) -> void:
+	var skids := ship.get_node_or_null("Skids") as Node3D
+	if skids == null:
+		return
+	var up := TrooperRig.ease(tb, float(SKIDS_UP[0]), float(SKIDS_UP[1]))
+	skids.visible = up < 0.999
+	# (drawn up towards her belly, and flat against it at the last)
+	skids.scale = Vector3(1.0, 1.0 - 0.94 * up, 1.0)
+	skids.position.y = LaatSkids.BELLY * 0.94 * up + 0.05 * up
+
+
 ## The loading scene. opts: party (troopers, most senior first), outside
 ## ("space" or "canyon": what the hangar's mouth looks out on), or ground (she
 ## stands out of doors: "canyon" is the camp on Anaxes, anything else a world
 ## of the battle maps, see `field`) with also (how many more gunships go with
-## her) and hour (a look of MapLook's for that world, "" = today's).
+## her), hour (a look of MapLook's for that world, "" = today's) and helmet
+## (true: their leader puts his helmet on first, through his own eyes).
 static func embark(opts := {}) -> CineShot:
 	var s := CineShot.new()
 	s.holds = false
@@ -1424,10 +1444,12 @@ static func embark(opts := {}) -> CineShot:
 			# climbs away over the land
 			(st.land as LivePlace).tick(_dt)
 			ship.transform = _lift_off(tb, 0.0)
+			_skids_up(ship, tb)
 			for w: CPUParticles3D in st.wash:
 				w.emitting = t > float(spool[0]) + 0.5 and ship.position.y - PARK.y < WASH_UNTIL
 			for i in others.size():
 				(others[i] as Node3D).transform = _lift_off(tb - ALSO_LATE * float(i + 1), float(i + 1)).translated(Vector3(-ALSO_ROW.x, 0.0, ALSO_ROW.y) * float(i + 1))
+				_skids_up(others[i], tb - ALSO_LATE * float(i + 1))
 			for e in others_burn:
 				(e as Node3D).visible = t > float(spool[0])
 			s.shake = 0.12 * TrooperRig.ease(t, float(spool[0]) + 0.2, float(spool[1])) * (1.0 - TrooperRig.ease(go, 0.8, 2.6))
@@ -1455,4 +1477,9 @@ static func embark(opts := {}) -> CineShot:
 		var out := (ship.position + Vector3(0.0, 0.6, 0.0)).lerp(Vector3(0.0, 3.3, ShipDecks.HG_FRONT), TrooperRig.ease(go, 0.5, 2.6))
 		s.cam.fov = lerpf(lerpf(OPEN_FOV, WATCH_FOV, wide), LEAVE_FOV, away)
 		s.look(eye.lerp(LEAVE + Vector3(-0.5, 0.1, -0.4) * TrooperRig.ease(tb, 0.0, AWAY), away), aim.lerp(out, away)))
+	# (opts.helmet, out of doors: it begins with their leader putting his
+	# helmet on where he stands by her door, seen through his eyes. Then we
+	# see her whole, and the men come.)
+	if opts.get("helmet", false) and ground != "" and not b.boss.is_empty():
+		CineHelmet.cut_in(s, party[0], 0.0, b.boss.rig, func(on: bool): b.unseen = on)
 	return s

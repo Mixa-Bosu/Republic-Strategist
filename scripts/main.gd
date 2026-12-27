@@ -685,8 +685,11 @@ func _embark(party: Array, team: String, more: Array, veil, then: Callable, scen
 	Sfx.battle_music(true, scene)
 	var seq: Array = [{"shot": "embark", "opts": {"party": party, "outside": "canyon" if room.in_canyon() else "space"}}]
 	if on_ground != "":
-		# (she stands out of doors: "canyon" is the camp on Anaxes, see CineHangar.field)
-		seq = [{"shot": "ground_embark", "opts": {"party": party, "outside": on_ground}}]
+		# (she stands out of doors: "canyon" is the camp on Anaxes, see CineHangar.field.
+		# There Soi was bare-headed in the briefing and puts his helmet on first,
+		# through his own eyes: CineHelmet.AT_CAMP.)
+		var seals: bool = on_ground == "canyon" and CineHelmet.AT_CAMP and String(party[0].get("name", "")) == "Soi"
+		seq = [{"shot": "ground_embark", "opts": {"party": party, "outside": on_ground, "helmet": seals}}]
 	seq.append_array(more)
 	if veil != null:
 		seq[-1]["veil"] = veil

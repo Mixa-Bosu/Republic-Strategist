@@ -532,6 +532,7 @@ Hunker drops the Mixoo-1 into a canyon behind the Separatist lines with nothing 
 [put you 1.9,-1.2,320]
 [put minks ramp2]
 [put soi desk]
+[do bare soi]
 [pose soi life/briefing]
 [put chime 8.82,3.61,133]
 [pose chime life/fixing]
@@ -596,6 +597,7 @@ Soi: Chime, Bell, Halves: on me. Vale, Dumpling: nobody touches this ship.
 
 [label go]
 [gun soi on]
+[do bare soi]
 [pose chime off]
 [pose halves off]
 [after 0.2 walk soi -3.4,-2.5 -5.2,-0.8 off]

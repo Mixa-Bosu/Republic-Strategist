@@ -138,13 +138,7 @@ static func _shot(opts: Dictionary, backwards: bool) -> CineShot:
 		who = opts.who
 	elif opts.get("party") is Array and not (opts.party as Array).is_empty():
 		who = opts.party[0]
-	var rig := TrooperRig.create(CineLaat.CLONE, Color.WHITE, TrooperRig.look_for(who), false)
-	rig.anim_set = "hub"
-	rig.anim = "unarmed_idle"
-	rig.head_free = 0.0
-	rig.hinged = {"l": true, "r": true}
-	for mi in rig.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).extra_cull_margin = 2.0
+	var rig := _body(who)
 	s.add_child(rig)
 	var hold := Hold.new()
 	hold.rig = rig
@@ -156,6 +150,163 @@ static func _shot(opts: Dictionary, backwards: bool) -> CineShot:
 		hold.u = clampf(LENGTH - t if backwards else t, 0.0, LENGTH)
 		s.dark = smoothstep(DARK.x, DARK.y, hold.u))
 	return s
+
+
+## ---- His helmet off his head, hung at his belt ----
+
+## Where it hangs: [its middle from his pelvis, in his own frame (he faces
+## +z, his left is +x), how it is turned there (degrees about x, y, z)].
+## Behind his left hip, its crown down and back, clear of his arms.
+const HIP := [Vector3(0.105, -0.055, -0.175), Vector3(-118.0, 14.0, 6.0)]
+
+
+## Takes his helmet off his head and hangs it at his belt. What this gives is
+## for `back_on`. null: he has no helmet that comes off.
+static func at_hip(rig: TrooperRig) -> Node3D:
+	if rig == null or rig._sk == null or not rig._bone.has("pelvis"):
+		return null
+	var hat := rig.take_off("helmet")
+	if hat == null:
+		return null
+	rig.wear(false)
+	var size: Vector3 = hat.get_meta("size")
+	hat.position = Vector3(0.0, -size.y * 0.5, 0.0)
+	var hip := Hip.new()
+	hip.rig = rig
+	hip.add_child(hat)
+	rig.add_child(hip)
+	return hip
+
+
+## His helmet on his head again (`hip`: what at_hip gave).
+static func back_on(rig: TrooperRig, hip: Node3D) -> void:
+	if hip != null and is_instance_valid(hip):
+		hip.queue_free()
+	if rig != null and is_instance_valid(rig):
+		rig.wear(true)
+
+
+## The helmet at his belt: it goes with his pelvis, after his clip has posed him.
+class Hip extends Node3D:
+	var rig: TrooperRig
+	var _fix := Transform3D.IDENTITY
+	var _set := false
+
+	func _init() -> void:
+		process_priority = 9
+
+	func _process(_delta: float) -> void:
+		if rig == null or rig._sk == null or not rig.is_inside_tree():
+			return
+		# (in his own frame, in metres: the skeleton has a scale of its own)
+		var pelvis: Transform3D = rig.global_transform.affine_inverse() * rig._sk.global_transform * rig._sk.get_bone_global_pose(rig._bone["pelvis"])
+		var frame := Transform3D(pelvis.basis.orthonormalized(), pelvis.origin)
+		if not _set:
+			_set = true
+			var turn: Vector3 = HIP[1]
+			# (his pelvis as he stands: the rest of him may be leaning already)
+			var up := Transform3D(Basis.IDENTITY, frame.origin)
+			_fix = frame.affine_inverse() * up * Transform3D(Basis.from_euler(Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z))), (HIP[0] as Vector3) * rig.size())
+		transform = frame * _fix
+
+
+## The man whose eyes we look through: his arms and his helmet are all we see of him.
+static func _body(who: Dictionary) -> TrooperRig:
+	var rig := TrooperRig.create(CineLaat.CLONE, Color.WHITE, TrooperRig.look_for(who), false)
+	rig.anim_set = "hub"
+	rig.anim = "unarmed_idle"
+	rig.head_free = 0.0
+	rig.hinged = {"l": true, "r": true}
+	for mi in rig.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).extra_cull_margin = 2.0
+	return rig
+
+
+## ---- The move cut into another scene ----
+
+## Anaxes, the camp before the first fight: Corporal Soi stands bare-headed in
+## the briefing, his helmet at his belt, and puts it on as the gunship loads,
+## seen through his eyes. false: he keeps it on throughout as before, and the
+## loading scene has no such moment. (A pick made while Casper slept, Dec 28:
+## his to keep, move or drop.)
+const AT_CAMP := true
+## The picture stays dark so long after it has sealed, and the scene comes up
+## out of the dark again in so long.
+const CUT_DARK := 0.22
+const CUT_UP := 0.4
+## Through his eyes he looks this far to his left of where he faces in the
+## scene, degrees: by a gunship's door it keeps the dark of her open door
+## out of the picture's edge.
+const CUT_TURN := 7.0
+
+
+## Cuts the move into shot `s` at its second `at`. Until then `real` (the man
+## of that scene who puts it on; `who` is his trooper) is bare-headed, his
+## helmet at his belt. Then the scene stands still while we look through his
+## eyes from where he stands, and when it goes on, everything in it that much
+## later, he has it on. `unseen`: func(bool), the scene's way of not drawing
+## him meanwhile (nor anybody who would stand frozen in his sight). Call it
+## last, when the scene has all its steps and sounds.
+static func cut_in(s: CineShot, who: Dictionary, at: float, real: TrooperRig, unseen: Callable) -> void:
+	var takes := LENGTH + CUT_DARK
+	var own: Array[Callable] = s.steps.duplicate()
+	s.steps.clear()
+	for snd: Array in s.sounds:
+		if float(snd[0]) >= at:
+			snd[0] = float(snd[0]) + takes
+	for bed: Array in s.beds:
+		if float(bed[0]) > 0.0 and float(bed[0]) >= at:
+			bed[0] = float(bed[0]) + takes
+		if float(bed[1]) >= at:
+			bed[1] = float(bed[1]) + takes
+	s.sounds.append([at + SEALS, "helmet_on", -5.0])
+	s.length += takes
+	if at < 0.9:
+		s.words_wait += takes      # (the title in the corner hadn't come up yet: it waits for the scene)
+	var rig := _body(who)
+	rig.visible = false
+	s.add_child(rig)
+	var hold := Hold.new()
+	hold.rig = rig
+	hold.live = false
+	hold.visible = false
+	hold.stands_in = real
+	hold.turned = deg_to_rad(CUT_TURN)
+	hold.process_priority = 10      # (after the scene has put its man where he stands)
+	s.add_child(hold)
+	var state := {"was": -1, "hip": null, "near": 0.1, "fov": 60.0}
+	s.step(func(t: float, dt: float):
+		var part := 0 if t < at else (1 if t < at + takes else 2)
+		for f in own:
+			f.call(t if part == 0 else (at if part == 1 else t - takes), 0.0 if part == 1 else dt)
+		if part != int(state.was):
+			if part == 0:
+				state.hip = at_hip(real)
+			elif part == 1:
+				unseen.call(true)
+				rig.visible = true
+				hold.visible = true
+				hold.live = true
+				hold.cam = s.cam
+				state.near = s.cam.near
+				state.fov = s.cam.fov
+				s.cam.near = 0.02
+			else:
+				back_on(real, state.hip)
+				state.hip = null
+				unseen.call(false)
+				hold.live = false
+				hold.cam = null
+				hold.visible = false
+				rig.visible = false
+				s.cam.near = float(state.near)
+				s.cam.fov = float(state.fov)
+			state.was = part
+		if part == 1:
+			hold.u = minf(t - at, LENGTH)
+			s.dark = smoothstep(DARK.x, DARK.y, hold.u)
+		elif part == 2 and t - at - takes < CUT_UP + 0.2:
+			s.dark = 1.0 - smoothstep(0.0, CUT_UP, t - at - takes))
 
 
 ## The helmet in his hands (this is its middle), and his eyes. It goes after
@@ -171,6 +322,9 @@ class Hold extends Node3D:
 	var palm_x := 0.0          ## how far from its middle his palms lie
 	var _curl := {}            ## "l4" (side, finger * 3 + joint) -> how far that joint is bent
 	var _out := {}             ## "l"/"r" -> how far his palm stands off for the ball of his thumb
+	var live := true           ## false: it makes itself ready and waits (CineHelmet.cut_in)
+	var stands_in: Node3D      ## he stands where this man of a scene stands (CineHelmet.cut_in)
+	var turned := 0.0          ## and looks this far to his left of where that man faces, radians
 	var _set := false
 
 	func _init() -> void:
@@ -203,6 +357,10 @@ class Hold extends Node3D:
 			# (His eyes stay where they are at the start: the picture doesn't
 			# breathe with him.)
 			eye = rig.global_transform.affine_inverse() * rig.bone_pos("head") + EYE * rig.size()
+		if not live:
+			return
+		if stands_in != null and is_instance_valid(stands_in):
+			rig.global_transform = Transform3D(stands_in.global_transform.basis.orthonormalized().rotated(Vector3.UP, turned), stands_in.global_position)
 		# His own face is not in his own way.
 		rig.head_size(0.02)
 		var X := rig.global_transform

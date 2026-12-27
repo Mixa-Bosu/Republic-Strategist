@@ -220,7 +220,8 @@ func _process(delta: float) -> void:
 				black = maxf(black, CineKit.ramp(float(_shots[_i][1]) - _shot_t, 0.35, 0.0))
 			_curtain.color.a = black
 			_words_t += dt
-			var words := CineKit.ramp(_words_t, 0.9, 1.5) * (1.0 - CineKit.ramp(_words_t, 2.7, 3.3))
+			var words_t: float = _words_t - (_shots[_i][0] as CineShot).words_wait
+			var words := CineKit.ramp(words_t, 0.9, 1.5) * (1.0 - CineKit.ramp(words_t, 2.7, 3.3))
 			_title.modulate.a = words
 			_sub.modulate.a = words
 			_hint.modulate.a = CineKit.ramp(_t, 1.2, 1.8) * 0.9
