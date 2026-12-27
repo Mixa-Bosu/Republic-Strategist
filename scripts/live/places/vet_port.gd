@@ -11,7 +11,7 @@ extends VetPlace
 ##   [do dumpling second]    the hawker lifts the lid and hands him one; he bites it, and stands very still (done, 8 s)
 ##   [do wrap]               and buys another one, in paper, for later (done, 5 s)
 ##   [do dumpling second wrap]    only that one (done, 6 s)
-##   [do look1140]           from now on: done("look1140") when you look straight at the number, or have stood by the house for 14 s
+##   [do look1140]           from now on: done("look1140") when you look straight at the number, or walk up to it, or have stood by the house for 14 s
 ##
 ## What stands where is in VetPortTown, who lives there in VetPortLife, the
 ## business at the cart in VetPortCart.
@@ -372,6 +372,8 @@ func _look_for_it(delta: float) -> void:
 		hit = absf(at.x) < 3.9 and absf(at.y - VetFront.NUMBER_Y) < 2.1 and Vector2(o.x, o.z).length() < 25.0
 	_stare = _stare + delta if hit else 0.0
 	_near_it += delta if o.z < 22.0 else 0.0
+	# (and whoever walks right up to the house has found it, wherever he looks: the door is no wall)
+	if Vector2(o.x, o.z).length() < 9.0: _near_it = 99.0
 	# (whoever looks at everything but the number is told after a while all the same)
 	if _stare > 0.3 or _near_it > 14.0:
 		_armed = false

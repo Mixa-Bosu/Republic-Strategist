@@ -21,10 +21,11 @@ Odom: I've never had one of you indoors. I always thought you'd be taller.
 Odom: That's the good one. That was my wife's.
 [wait_near good_chair 30]
 [do goal]
-[view seat]
 [put you good_chair]
-[wait 0.8]
+[view seat good_eyes sit]
+[wait 1.9]
 [look odom view]
+[look you view]
 Odom: Look at that. You can see the port from there. You can see my old desk, nearly.
 [wait 0.8]
 [walk odom kettle]
@@ -47,6 +48,7 @@ Odom: Isn't it? That's the old exchange. That's the glassworks. That one's just 
 Odom: In a minute. In a minute. The water isn't hot.
 
 [label sits]
+[look you odom]
 [walk odom odom_chair]
 [wait_for odom]
 [wait 1]
@@ -94,11 +96,13 @@ Odom: They've got him building things. And not for all of them. For one man. One
 [wait_cue tin]
 [do docket]
 [wait_cue docket]
+[look you paper]
 [do double 9 bad]
 [wait 1.4]
 Odom: There. That's his name. And that's the general's. It's...
 [do hole]
 [wait_cue hole]
+[look you odom]
 [do glass]
 [wait_cue glass]
 [fade out 0.15]

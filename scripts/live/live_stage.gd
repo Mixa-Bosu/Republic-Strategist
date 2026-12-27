@@ -14,6 +14,8 @@ extends Control
 ##   [view room|eyes|free|seat] a camera in the corner / your own eyes, walked
 ##                              along unless you take over / your own legs only /
 ##                              sat or held, looking round. `only`: V does nothing
+##                              [view seat MARK sit]: from where you stood, down
+##                              into it (MARK is where your eyes are then)
 ##   [cam NAME] [cam auto]      this camera, or the one of the room he's in
 ##   [lead ID]                  who the corner cameras follow (you)
 ##   [put ID MARK]              [walk ID MARK...]  [run ID MARK...]
@@ -71,6 +73,7 @@ var names := {}                      # "first" -> "halves", or a trooper of your
 var men := {}                        # id -> LiveMan
 var me: LiveMan                      # you
 var you := HubWalk.new()             # and your own eyes
+var pad := Callable()                ## a test walks: () -> Vector2 (x right, y forward)
 var view := "room"
 var locked := false                  # V does nothing here
 var cam: Camera3D
@@ -142,6 +145,11 @@ var _seat := Transform3D.IDENTITY    # where your head is when you can't move it
 var _seat_look := Vector2.ZERO
 var _seat_wide := Vector2(1.35, 0.8)
 var _seat_v := Vector2.ZERO          # how fast your head turns there by itself ([look you X])
+const BEHIND: Array[Vector2] = [Vector2(0.5, 1.45), Vector2(-0.55, 2.0), Vector2(0.45, 3.0), Vector2(-0.5, 3.5)]    # to which side of the man you follow, and how far behind him
+var _aside := {}                     # who has got out of your way -> seconds
+const SIT_SECS := 1.7                # [view seat MARK sit]: down into it from where you stood
+var _sit_from := Transform3D.IDENTITY
+var _sit_t := 1.0
 var _ask: PanelContainer
 var _ask_text: Label
 var _ask_bar: ProgressBar
@@ -368,6 +376,7 @@ func _down() -> void:
 	_bound = {}
 	_done = {}
 	men = {}
+	_aside = {}
 	me = null
 	_spoke = null
 	_plan = null
@@ -646,9 +655,12 @@ func run(what: String, words: Array) -> void:
 	words = words.map(func(w): return filled(String(w)))
 	var a0 := String(words[0]) if words.size() > 0 else ""
 	var a1 := String(words[1]) if words.size() > 1 else ""
+	if what in ["put", "walk", "run", "stay", "clip", "pose", "gone"]:
+		for id in a0.split(","):
+			_aside.erase(men.get(key(id)))      # (sent somewhere: he doesn't fall in behind you again)
 	match what:
 		"view":
-			set_view(a0, "only" in words, a1 if a1 != "only" else "")
+			set_view(a0, "only" in words, a1 if a1 != "only" else "", "sit" in words)
 		"cam":
 			camera("" if a0 == "auto" else a0)
 		"lead":
@@ -859,10 +871,73 @@ func follow(id: String, boss: String) -> void:
 	var who := id.split(",")
 	for i in who.size():
 		var m := _man(who[i])
-		if m != null and b != null and m != b:
-			m.look = null
-			m.follow(b, [0.4, -0.4, 0.15, -0.6][i % 4])
-			b = m if i % 2 == 1 else b
+		if m == null or b == null or m == b:
+			continue
+		m.look = null
+		_aside.erase(m)
+		# (each his own place behind him, also when they're told one by one)
+		var taken := []
+		for o: LiveMan in men.values():
+			if o != m and (o.boss == b or _aside.has(o)):
+				taken.append(int(o.get_meta("place_behind", 0)))
+		var at := 0
+		while at in taken:
+			at += 1
+		m.set_meta("place_behind", at)
+		m.follow(b, BEHIND[at % BEHIND.size()].x, BEHIND[at % BEHIND.size()].y)
+
+
+## You walk at a man who follows you: he gets out of your way, and falls in
+## again once you're past. He never holds you up himself.
+func _make_way(keys: Vector2, delta: float) -> void:
+	var here := Vector2(you.pos.x, you.pos.z)
+	var f := you.forward()
+	var push := Vector2(f.x, f.z) * keys.y + Vector2(cos(you.yaw), -sin(you.yaw)) * keys.x
+	for m: LiveMan in men.values():
+		if m == me or not m.rig.visible:
+			continue
+		var by := m.pos() - here
+		if _aside.has(m):
+			_aside[m] += delta
+			if (m.arrived and by.length() > 1.5 and (_aside[m] > 1.6 or by.length() > 2.6)) or _aside[m] > 9.0:
+				_aside.erase(m)
+				var b: Vector2 = BEHIND[int(m.get_meta("place_behind", 0)) % BEHIND.size()]
+				m.follow(me, b.x, b.y)
+			continue
+		if m.boss != me or push == Vector2.ZERO or by.length() > 0.95 or by.normalized().dot(push.normalized()) < 0.35:
+			continue
+		var to := _out_of_way(m, here, push.normalized())
+		if to != Vector2.INF:
+			var place_ := int(m.get_meta("place_behind", 0))
+			m.go([Vector3(to.x, m.rig.position.y, to.y)], atan2(here.x - to.x, here.y - to.y))
+			m.set_meta("place_behind", place_)
+			_aside[m] = 0.0
+
+
+func _out_of_way(m: LiveMan, here: Vector2, push: Vector2) -> Vector2:
+	var plan := _paths()
+	var side := Vector2(-push.y, push.x)
+	if side.dot(m.pos() - here) < 0.0:
+		side = -side
+	for p: Vector2 in [m.pos() + side * 0.9, m.pos() + side * 0.8 - push * 0.5, here + side * 1.15 - push * 0.4, here + side * 1.0 - push * 1.0,
+			here - side * 1.1 - push * 0.7, here - push * 1.5, m.pos() + push * 1.6 + side * 0.5]:
+		var q := p
+		if plan != null:
+			q = plan.nearest(p, m.pos())
+			if q == Vector2.INF or q.distance_to(p) > 0.3:
+				continue
+			var w := way(m.pos(), q, m)
+			if w.size() > 1 and CrewPaths.length(w) > 3.4:
+				continue
+		if q.distance_to(here) < 0.75:
+			continue
+		var free := true
+		for o: LiveMan in men.values():
+			if o != m and o != me and o.rig.visible and o.pos().distance_to(q) < 0.6:
+				free = false
+		if free:
+			return q
+	return Vector2.INF
 
 
 func look(id: String, at: String) -> void:
@@ -1226,7 +1301,9 @@ func _clear_ask() -> void:
 
 ## The view the script asks for. The one you picked with V goes before it,
 ## where V does something.
-func set_view(mode: String, only := false, at := "") -> void:
+func set_view(mode: String, only := false, at := "", sits := false) -> void:
+	_sit_from = cam.transform
+	_sit_t = 0.0 if sits and view in ["eyes", "free"] else 1.0
 	locked = only or mode in ["free", "seat"]
 	if not locked and mode in ["room", "eyes"]:
 		var mine := _pref()
@@ -1341,7 +1418,9 @@ func _mouse() -> void:
 ## In your own eyes: the scene walks you along, until you walk yourself.
 func _walk_you(delta: float) -> void:
 	var keys := Vector2.ZERO
-	if not (get_viewport().gui_get_focus_owner() is LineEdit) and get_window().has_focus():
+	if pad.is_valid():
+		keys = pad.call()
+	elif not (get_viewport().gui_get_focus_owner() is LineEdit) and get_window().has_focus():
 		keys.x = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 		keys.y = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
 	_mouse_t -= delta
@@ -1354,9 +1433,10 @@ func _walk_you(delta: float) -> void:
 			me.go([me.to.at], me.to.get("yaw"), me.runs)      # (from where you are now)
 			me.doing = LiveMan.GO
 	you.fast = 1.0
+	_make_way(keys, delta)
 	var circles := []
 	for m: LiveMan in men.values():
-		if m != me and m.rig.visible:
+		if m != me and m.rig.visible and m.boss != me and not _aside.has(m):
 			circles.append([m.pos(), 0.27])
 	var input := keys
 	if _keys_t > 0.0 or view == "free":
@@ -1479,6 +1559,9 @@ func _step_view(delta: float) -> void:
 		"seat":
 			_seat_turns(delta)
 			cam.transform = _seat * Transform3D(Basis.from_euler(Vector3(_seat_look.y, _seat_look.x + PI, 0.0)), Vector3.ZERO)
+			if _sit_t < 1.0:
+				_sit_t = minf(1.0, _sit_t + delta / SIT_SECS)
+				cam.transform = _sit_from.interpolate_with(cam.transform, _sit_t * _sit_t * _sit_t * (_sit_t * (_sit_t * 6.0 - 15.0) + 10.0))
 			cam.fov = FOV_EYES
 		_:
 			_corner(delta)

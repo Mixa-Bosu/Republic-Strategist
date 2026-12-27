@@ -1,6 +1,6 @@
 # Scene 21: page forty-one.
 [place vet_cockpit home]
-[view seat]
+[view seat eye_you]
 [fade in 2]
 [wait 2]
 [sfx radio_static -14]

@@ -77,6 +77,7 @@ var look_in := 0.0            # seconds till he notices who is talking
 var next_look := Vector3.INF
 var boss: LiveMan             # the man he follows
 var lane := 0.0               # and on which side of him
+var keep := KEEP              # and how far behind (men who follow the same one: each his own place)
 var trail_at := Vector2.INF
 var free := false             # his own code drives him (LiveStage.let_go)
 var hidden := false
@@ -216,8 +217,9 @@ func go(points: Array, face: Variant, fast := false) -> bool:
 
 
 ## Half a step behind him, wherever he goes.
-func follow(who: LiveMan, on_side: float) -> void:
+func follow(who: LiveMan, on_side: float, back := KEEP) -> void:
 	boss = who
+	keep = back
 	lane = on_side
 	arrived = true
 	to = {}
@@ -306,10 +308,10 @@ func _standing(delta: float) -> void:
 	speed = 0.0
 	if boss != null:
 		var gap := total - gone
-		if gap > KEEP + 0.55:
+		if gap > keep + 0.55:
 			doing = GO
 			return
-		if gap < KEEP + 0.4 and boss.doing == STAND and turn.is_empty() and boss.arrived and looks == Vector3.INF:
+		if gap < keep + 0.4 and boss.doing == STAND and turn.is_empty() and boss.arrived and looks == Vector3.INF:
 			pass
 	if pose != "":
 		return
@@ -364,11 +366,11 @@ func _going(delta: float) -> void:
 	var end := total
 	if boss != null:
 		# As fast as he goes, and a little faster while he's behind.
-		var gap := total - gone - KEEP
+		var gap := total - gone - keep
 		want = clampf(boss.speed + gap * 1.3, 0.0, 4.6)
 		fast = want > FROM_RUN + (0.0 if on_run else 0.3)
 		push = PUSH_RUN
-		end = total - KEEP
+		end = total - keep
 		if gap < 0.12 and boss.speed < 0.15:
 			want = 0.0
 		if want < 0.12 and speed < 0.16:

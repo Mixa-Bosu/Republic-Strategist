@@ -3,7 +3,7 @@
 # picked: First is the one who asks, Second the one who answers. {v1_...} and
 # {v2_...} are their own lines (scripts/veteran/vet_lines.gd).
 [place vet_cockpit blockade]
-[view seat]
+[view seat eye_you]
 [music stop 2]
 [fade in 1.6]
 [wait 1.2]

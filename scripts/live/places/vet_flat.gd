@@ -101,9 +101,11 @@ func _marks() -> void:
 	mark("odom_chair", K.HIS + Vector3(sin(deg_to_rad(K.HIS_YAW)), 0, cos(deg_to_rad(K.HIS_YAW))) * 0.38, K.HIS_YAW)
 	mark("hold", HOLD, HOLD_YAW)
 	mark("fallen", HOLD, FALL_YAW)
+	mark("paper", PAPER, 0)
 	mark("view", Vector3(-6, 1.0, -60), 0)
 	# (you sit: your eyes are 1.16 over the floor)
 	mark("good_chair", K.GOOD + Vector3(-0.02, 1.16 - HubWalk.EYE, 0.02), -139)
+	mark("good_eyes", K.GOOD + Vector3(-0.02, 1.16, 0.02), -139)      # [view seat good_eyes sit]
 	mark("floor", Vector3(1.60, 0, -0.32), -150)
 	mark("low_first", Vector3(0.45, 0, 1.15), 170)
 	mark("low_second", Vector3(2.32, 0, 0.12), -150)

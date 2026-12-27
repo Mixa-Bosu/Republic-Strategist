@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.172.2 (Dec 27): Christophsis can be finished
+The first part of Casper's notes on the chapter: the things that stopped him.
+
+- **No more endless loop.** Whoever skipped ahead with the dev menu while the story stood at the street was sent back to the landing pad at the end, for ever. The story goes on from the part you skipped to now, and a save that is already in that loop gets out by itself the next time you finish.
+- **The name page takes clicks.** The story lay over it and swallowed every one, so nothing happened when Minks asked for a name.
+- **1140 lets you in.** The way in only opened when you looked straight at the number. Walking up to the house is enough now.
+- **Your two men don't stand in each other** any more. Each has his own place behind you, half a step further back, and when you walk at one of them he steps aside, so nobody can shut you in a corner.
+- In Ferris Odom's flat you now really sit down in the good chair by the window: from where you stood, down into it, in one movement. Before, your view stayed behind the chair and Odom walked out of the picture with nobody turning a head.
+- If you don't touch the mouse, your eyes go to the city, then to Odom, and stay with him when he fetches the tin and holds the paper up.
+- In the shuttle's cockpit, on the way there and on the way home, your eyes sat a third of a metre too low. They're at the height of a man in that seat now.
+- For other code: `[view seat MARK sit]` is a view that sits down from where you stand.
+
 ## v0.172.1 (Dec 27): Boots on the ground, both hands on the rifle, and what you wear
 Casper: "let's check all these animations to see if they're smooth, bones and joints bend right and everything looks good".
 

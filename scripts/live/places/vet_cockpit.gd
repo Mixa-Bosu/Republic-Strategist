@@ -107,6 +107,7 @@ func build(args: Array) -> void:
 	add_child(_out)
 	# You are sat down: this mark lies that much under the deck.
 	mark("seat_you", VetCockpitKit.EYE - Vector3(0, HubWalk.EYE, 0), 180.0)
+	mark("eye_you", VetCockpitKit.EYE, 180.0)           # [view seat eye_you]
 	marks["start"] = marks["seat_you"]
 	start = "start"
 	mark("pilot", VetCockpitKit.SEAT + Vector3(-VetCockpitKit.HALF, 0, 0), 180.0)

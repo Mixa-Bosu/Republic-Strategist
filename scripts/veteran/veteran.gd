@@ -448,6 +448,11 @@ static func nameless() -> Array:
 
 ## The last page is written: the days after it.
 static func run_over() -> void:
+	# (a part picked in the dev menu when you were really on your way: then this
+	# was the way, or you'd be back at that part for ever)
+	if String((state().get("trial", {}) as Dictionary).get("step", "")) == "run":
+		state().erase("trial")
+		come_home()
 	if state().has("trial"):
 		Game.sides.veteran = state().trial
 		if Game.sides.veteran.is_empty():
@@ -463,6 +468,10 @@ static func run_over() -> void:
 ## picked (or the script's own). Nobody dies of it, and where the story stood
 ## is put back at the end.
 static func try_out(part: String) -> void:
+	if step() == "run" and state().has("men") and not state().has("trial"):
+		state().part = part         # (you're on your way already: on from there)
+		Game.changed.emit()
+		return
 	var was: Dictionary = state().get("trial", state().duplicate(true))
 	var s := {"step": "run", "part": part, "trial": was, "gives": "first", "lost": String(was.get("lost", "first"))}
 	for k in ["men", "sets"]:

@@ -256,10 +256,15 @@ func _names(left: Array) -> void:
 		_next()
 		return
 	var t: Dictionary = left.pop_front()
+	# (over the story too: its room stands behind this page, and it takes every
+	# click that gets as far as it)
+	var over_it := CanvasLayer.new()
+	over_it.layer = 11
+	add_child(over_it)
 	var page := VetName.new()
-	_layer.add_child(page)
+	over_it.add_child(page)
 	page.done.connect(func():
-		page.queue_free()
+		over_it.queue_free()
 		_names(left), CONNECT_ONE_SHOT)
 	page.open(t)
 
