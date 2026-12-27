@@ -1,8 +1,10 @@
 # Scene 16, and the first half of 17: two respirators, three men. What you say
 # here is for good. Mate is the one who has the respirator in the end, Lost the
 # one who stays: [do chose ...] settles which is which (Veteran.chose).
+# There are two torches at work: his, under your feet, and theirs, over your
+# head. The clock on the glass is theirs.
 [place vet_lift red]
-[view free]
+[view eyes only]
 [do gas on 0.55]
 [do filter 19 14 16]
 [fade in 0.5]
@@ -10,6 +12,7 @@
 [wait 3]
 [look first hole]
 [look second hole]
+[look you low]
 [wait_cue cut]
 [do hole]
 [wait_cue hole]
@@ -23,19 +26,41 @@ Second: Next one.
 [wait 1.8]
 Second: ...Next one.
 [wait 0.6]
+[look you low]
 Pilot: It's a two-seat cockpit.
 First: Where's yours, then?
 Pilot: I don't need one! I've only just got here, mine's nearly full!
 First: His helmet's fresh. We could have that.
 Second: Then who does the cutting?
-[do cut 900]
+[do cut 170 on]
 Pilot: I can make it bigger! I can. It's thick, that's all it is. I need six minutes!
+[look you first]
 [do arm]
 [wait_cue arm]
+[do droids land]
+[wait 0.35]
+[look you roof]
+[wait_cue droids]
+[sfx droid_radio_answer -10]
+Droid: They are in here. All of them.
+Droid: Bring the cutter.
+[do droids cut 125]
+[wait 1.6]
+First: That's not him. He's down there.
+Second: They're through the doors up there.
+[look you low]
+Pilot: What's that? What's that noise?
+[look second hole]
+Second: That's company, lad. You haven't got six minutes. You've got two.
+Pilot: Two. ...Two. Right. I can do two!
 [do filter 17 12 14 6]
-First: What have we got?
+[look first second]
+First: What have we got in the filters?
+[look second first]
 Second: Three.
+First: Oh, good. Then we'll be shot first.
 [look second you]
+[look you second]
 [do wear you]
 [wait_cue wear]
 [do filter men 12 14]
@@ -54,7 +79,7 @@ First: Right. So it's one.
 [look second you]
 [wait 0.8]
 [label choose]
-[timer 40 cant]
+[timer 22 cant]
 ? One respirator
 - "{v_first}." -> give1
 - "{v_second}." -> give2
@@ -62,12 +87,6 @@ First: Right. So it's one.
 - "Take mine." -> mine
 
 [label mine]
-[jump_if v_who_second dumpling mine_d]
-Second: No, sir.
-First: No, sir. ...That's the first order I've ever refused. Did I do it right?
-Second: You did it right.
-[jump choose]
-[label mine_d]
 Second: No, sir.
 First: No, sir. ...That's the first order I've ever refused. Did I do it right?
 Second: You did it right.
@@ -154,9 +173,11 @@ Second: No. No, sir, give it to him, he's...
 First: There. That's done.
 Second: Take it off. Halves. Take it OFF me.
 First: Can't. There's two holes in your helmet now. You'd only let it in.
+[do droids clock off]
+[look you him]
 [do sit]
 [wait_cue sit]
-[wait 1]
+[wait 0.6]
 [do letter]
 [wait_cue letter]
 [do give]
@@ -181,6 +202,9 @@ You tell him he did.
 First: Don't be, sir. We should've been on the Bastion, him and me. Our transport was late. All of this was extra.
 [jump last_h]
 [label sit_h]
+[view seat sit_you sit]
+[look you lost]
+[wait 1.2]
 [do hand]
 [wait_cue hand]
 
@@ -190,6 +214,7 @@ First: Don't be, sir. We should've been on the Bastion, him and me. Our transpor
 First: It doesn't hurt. Tell them that. It's like when you're half asleep, and...
 [do sleep]
 [wait_cue sleep]
+[do filter off]
 [wait 2.2]
 [jump open]
 
@@ -204,6 +229,8 @@ First: Me? No. Why me? I'll only lose it.
 Second: You eat. Every day. I've told Stew to watch you.
 First: When did you tell Stew?
 Second: First day.
+[do droids clock off]
+[look you him]
 [do sit]
 [wait_cue sit]
 [do dumpling]
@@ -224,6 +251,9 @@ Second: He'll show you how, if you ask him nicely. ...Get his name for me, sir. 
 Second: We sat on our kit bags for nine hours, sir. Moaning about a late transport. ...I'd sit there again.
 [jump last_d]
 [label sit_d]
+[view seat sit_you sit]
+[look you lost]
+[wait 1.2]
 [do lean]
 [wait_cue lean]
 
@@ -235,6 +265,7 @@ Second: Finish the letter.
 First: I will. I'll finish it. I'll finish it tonight.
 [do sleep]
 [wait_cue sleep]
+[do filter off]
 [wait 2.2]
 [jump open]
 
@@ -242,14 +273,16 @@ First: I will. I'll finish it. I'll finish it tonight.
 
 [label stays]
 [do filter own 6 1]
+[do droids clock off]
+[look you him]
 [do sit]
 [wait_cue sit]
-[wait 0.6]
+[wait 0.4]
 [jump_if v_who_lost bell bell_stays]
 [jump_if v_who_lost halves letter_stays]
 [jump_if v_who_lost dumpling bar_stays]
-[look lost you]
-{vl_does}
+[do does]
+[wait_cue does]
 [jump says]
 [label bell_stays]
 [do plate]
@@ -260,8 +293,8 @@ First: I will. I'll finish it. I'll finish it tonight.
 [wait_cue letter]
 [jump says]
 [label bar_stays]
-[clip lost gest/pat_pocket]
-[wait 1]
+[do pat]
+[wait_cue pat]
 [label says]
 [look lost you]
 Lost: {vl_stays}
@@ -279,6 +312,9 @@ Lost: {vl_stays}
 Lost: Don't be, sir.
 [jump last]
 [label sit]
+[view seat sit_you sit]
+[look you lost]
+[wait 1.2]
 [do hand]
 [wait_cue hand]
 
@@ -289,31 +325,56 @@ Lost: Don't be, sir.
 [wait_cue lean]
 [do sleep]
 [wait_cue sleep]
+[do filter off]
 [wait 2.2]
 
 # ---------------------------------------------- scene 17: the floor opens
 
 [label open]
-[do filter off]
+[view eyes only]
+[look you low]
 [do open]
 [wait_cue open]
-[sfx step_b1_2 -14]
-[wait 0.8]
+[look you roof]
+[sfx step_b1_2 -10]
+[wait 0.9]
 ? Four of you. Three breathing.
 - "We're taking him with us." -> with
 - "Go. Go!" -> go
 
 [label with]
+[look you him]
 Pilot: Sir. He's still out there with that rifle. I can get three people over that lobby. I can't get four.
 [do rifle]
 Mate: Leave him. ...LEAVE him, sir. He'd never forgive me if I got you shot.
 [jump rifle]
 
 [label go]
+[look you him]
 [do rifle]
 [label rifle]
+[wait 6]
+Pilot: Sir! It's nearly off, that roof!
 [wait_cue rifle]
-[wait 0.6]
+[look you mate]
+Mate: After you, sir.
 [music stop 3]
 [fade out 0.8]
+
+# You're gone. They're through.
+[do droids stop]
+[wait 1.2]
+[sfx hit_metal_2 -2]
+[sfx crate_land 0]
+[wait 0.5]
+[sfx step_b1_1 -2]
+[wait 0.4]
+[sfx step_b1_3 -2]
+[wait 0.6]
+Droid: Drop your weapon.
+[wait 1.5]
+Droid: ...Drop your weapon.
+[wait 1.8]
+Droid: He is not listening.
+[wait 1]
 [end]

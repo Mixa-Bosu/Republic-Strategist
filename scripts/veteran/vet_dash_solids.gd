@@ -105,6 +105,58 @@ func inside(p: Vector3, grow := 0.0) -> bool:
 
 ## The floor plan for HubWalk, into the same Array every time (whoever walks
 ## keeps hold of it).
+## The way from a to b round the first thing that stands in it: b itself, or
+## the corner to go by first. r: how wide he is.
+func around(a: Vector3, b: Vector3, r := 0.42) -> Vector3:
+	var hit: Box = null
+	var first := 1.0
+	for x in list:
+		if not x.walk or x.half.y < 0.2 or absf(x.xf.origin.y - a.y) > x.half.y + 1.2:
+			continue
+		var u := _cuts(x, a, b, r - 0.15)
+		if u >= 0.0 and u < first:
+			first = u
+			hit = x
+	if hit == null:
+		return b
+	var best := b
+	var least := INF
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var c := hit.xf * Vector3(sx * (hit.half.x + r + 0.05), 0, sz * (hit.half.z + r + 0.05))
+			c.y = a.y
+			var near := Vector2(c.x - a.x, c.z - a.z).length()
+			if near < 0.12 or _cuts(hit, a, c, r - 0.15) >= 0.0:
+				continue
+			var far := near + Vector2(b.x - c.x, b.z - c.z).length()
+			if _cuts(hit, c, b, r - 0.15) >= 0.0:
+				far += 1.5
+			if far < least:
+				least = far
+				best = c
+	return best
+
+
+## How far along a to b (0 to 1) that enters the box seen from above, or -1.
+static func _cuts(x: Box, a: Vector3, b: Vector3, r: float) -> float:
+	var p := x.inv * a
+	var q := x.inv * b
+	var lo := 0.0
+	var hi := 1.0
+	for k in [0, 2]:
+		var h := x.half[k] + r
+		var d := q[k] - p[k]
+		if absf(d) < 0.0001:
+			if absf(p[k]) > h:
+				return -1.0
+			continue
+		var t0 := (-h - p[k]) / d
+		var t1 := (h - p[k]) / d
+		lo = maxf(lo, minf(t0, t1))
+		hi = minf(hi, maxf(t0, t1))
+	return lo if lo < hi else -1.0
+
+
 func plan(boxes: Array) -> void:
 	boxes.clear()
 	for b in list:

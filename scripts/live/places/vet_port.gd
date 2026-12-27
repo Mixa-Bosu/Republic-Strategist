@@ -1,30 +1,64 @@
 extends VetPlace
 ## The port of Chaleydonia, late evening, and the walk to 1140 Prism Court:
-## the pad with the shuttle, the gate, the street, the square, the court. One
-## walk without a cut, about 150 metres. (Scene 8.)
+## the pad with the shuttle, the way round the gate (behind the tanks, through
+## the fence, down the lane), the street, the square, the court. One walk
+## without a cut, about 190 metres. (Scene 8.)
 ##
 ##   [place vet_port evening]
-##   [do permits]            the droid at the gate looks them over, turns them the right way up, gives them back (done, 9 s)
-##   [do gate]               the barrier lifts; before that you can't pass (done, 2.6 s)
+##   [do permits]            the droid at the gate goes through the docker's papers, turns them the right way up, gives them back (done, 11 s)
+##   [do gate]               the bar lifts for the docker and comes down behind him (done when it's up, 3 s)
+##   [do way second first]   off round the back: the first of these goes ahead and waves, the other one comes behind (VetWay)
+##   [do way_done]           and they're the story's again
+##   [do patrol]             three droids come up the street from the square
+##   [do walls]              and your two look for a piece of wall near you: marks wall1, wall2 (wall0 is yours)
+##   [do chat pad|low|lane|street|court]   what the three say when you talk to them, from here on (VetWayLines)
 ##   [do hail]               the loudhailer hums and crackles (done, 1.2 s)
 ##   [do thunder]            light behind the towers, the rumble a second later, dust falls from an awning (done, 4 s)
 ##   [do dumpling second]    the hawker lifts the lid and hands him one; he bites it, and stands very still (done, 8 s)
 ##   [do wrap]               and buys another one, in paper, for later (done, 5 s)
 ##   [do dumpling second wrap]    only that one (done, 6 s)
-##   [do look1140]           from now on: done("look1140") when you look straight at the number, or walk up to it, or have stood by the house for 14 s
+##   [do look1140]           from now on they look for the number (see `found`)
 ##
-## What stands where is in VetPortTown, who lives there in VetPortLife, the
-## business at the cart in VetPortCart.
+## Things to wait for that aren't a place: marks that come to you when it's so.
+##   [wait_near cargo]       you're about to come out from behind the boxes
+##   [wait_near lane]        you're through, in the lane behind the houses
+##   [wait_near alley]       ... and out in the street
+##   [wait_near patrol]      the patrol is near enough to talk about
+##   [wait_near passed]      the patrol is past
+##   [wait_near n1134]  [wait_near n1138]     you've got as far as that house
+##   [wait_near found]       you have looked straight at 1140's number, or walked up to it, or stood about before it
+##   [wait_near door]        you're on its steps
+##
+## Where nobody should see you one of your men fetches you back: the droids on
+## the pad (VetWay), the barricade behind 1140, the gate from its other side,
+## the patrol if you walk up to it.
+##
+## What stands where is in VetPortTown (VetWayYard, VetWayCourt), who lives
+## there in VetPortLife, the business at the cart in VetPortCart, the one at the
+## gate in VetWayGate.
 
-const PERMIT_SECS := 9.0
-const LIFT_SECS := 2.6
+const NOT_THAT_WAY := ["Not that way, sir. We don't want to be seen.", "That's five of them and a lamp, sir. Back this way.", "They've shut the street, sir. We won't ask why.",
+	"No further, sir. They've got nothing to do but look.", "Sir. Wrong end of the street."]
+const NOT_THE_GATE := ["That's the gate again, sir. From the wrong side.", "We've only just got round them, sir.", "Town's the other way, sir."]
+const NOT_THEM := ["Let them by, sir. By the wall.", "Out of the road, sir. Nobody else is standing in it."]
+## Free pieces of wall in the street: where he can stand with his back to it.
+const WALLS := {-1.0: [-59.3, -65.2, -69.9, -75.6, -79.9, -83.6, -86.6, -100.2], 1.0: [-52.4, -63.4, -65.0, -69.9, -74.4, -79.2, -82.6, -86.3, -94.6, -99.0]}
 const AMBIENT := 1.0
-const HORNS := [Vector3(-5.6, 5.1, -48.9), Vector3(5.6, 5.3, -66.3), Vector3(-5.6, 5.2, -88.4), Vector3(15.6, 5.6, -122.6), Vector3(26.5, 5.4, -121.0)]
+const HORNS := [Vector3(-5.6, 5.1, -48.9), Vector3(5.6, 5.3, -66.3), Vector3(-5.6, 5.2, -88.4), Vector3(15.6, 5.6, -122.6), Vector3(26.5, 5.4, -121.0), Vector3(55.4, 5.4, -120.9)]
 
 var town: VetPortTown
 var life: VetPortLife
 var cart: VetPortCart
 var flying: VetPortFly
+var way: VetWay
+var gate: VetWayGate
+var patrol: VetWayPatrol
+var _when := {}                      # mark -> () -> bool: it comes to you when that's so
+var _met := {}                       # which of them have come
+var _pull_at := 0.0
+var _said_last := {}
+var _droid_line := 0.0               # seconds till what a droid said goes from the screen
+var _found := false
 var ship: Node3D
 var _sky: ShaderMaterial
 var _haze: Array = []
@@ -34,27 +68,23 @@ var _t := 0.0
 var _look_round := 0.0
 var _seen_from := Vector3.INF
 var _run := {}                       # the cue that is running -> seconds
-var _permits: Array = []
-var _stack: Node3D
-var _to_you := Vector3.ZERO          # where the papers go when you have them
 var _armed := false
 var _stare := 0.0
 var _near_it := 0.0
-var _gate_at := -1
 var _dust: Array = []
 var _sounds: Array = []
-var _droid_look := 0.0
-var _case: Node3D
 var _late: Array = []                # people who come once the place is there: far off, one a frame
 
 
 func build(_args: Array) -> void:
 	town = VetPortTown.new(self, false)
 	town.pad()
+	town.cargo()
 	town.gate()
 	town.street()
 	town.square()
 	town.court()
+	town.barricade()
 	town.finish()
 	light = town.root
 	VetPortKit.city(self, 1140, Vector2(12, -70), 235.0, VetPortTown.clear())
@@ -67,6 +97,7 @@ func build(_args: Array) -> void:
 	_ship()
 	_floor()
 	_marks()
+	_whens()
 	_people()
 	_cameras()
 	_noise()
@@ -126,8 +157,6 @@ func _ship() -> void:
 func _floor() -> void:
 	floor_at = town.floor_at
 	for i in town.solids.size():
-		if i == town.gate_box:
-			_gate_at = boxes.size()
 		solid(town.solids[i][0], town.solids[i][1], town.solids[i][2])
 	for e in town.posts:
 		post(e[0], e[1])
@@ -139,7 +168,7 @@ func _floor() -> void:
 	walls.append([Vector2(0, 1), 14.6])
 	walls.append([Vector2(-1, 0), 18.6])
 	walls.append([Vector2(0, -1), 126.9])
-	walls.append([Vector2(1, 0), 62.2])
+	walls.append([Vector2(1, 0), 71.2])
 
 
 func _marks() -> void:
@@ -149,6 +178,15 @@ func _marks() -> void:
 	mark("first", Vector3(-1.5, 0, -12.7), 172.0)
 	mark("second", Vector3(-2.6, 0, -13.5), 164.0)
 	mark("gate", Vector3(0.1, 0, -34.7), 180.0)
+	mark("docker", Vector3(-1.10, 0, -35.86), 215.0)
+	mark("look1", Vector3(1.55, 0, -19.35), 180.0)
+	mark("look2", Vector3(-1.35, 0, -19.55), 180.0)
+	mark("wall1", Vector3(-5.5, 0.12, -59.3), 90.0)
+	mark("wall2", Vector3(-5.5, 0.12, -65.2), 90.0)
+	mark("town", Vector3(-4.6, 0.12, -53.6), 180.0)
+	mark("this_side", Vector3(61.4, 0, -113.2), 250.0)
+	for h: Array in VetWayYard.HIDES:
+		mark("hide_" + String(h[0]), h[1], h[2])
 	mark("droid1", Vector3(-1.72, 0, -36.75), 34.0)
 	mark("droid2", Vector3(1.95, 0, -36.95), -14.0)
 	mark("mast", Vector3(0, 0, -43.4), 180.0)
@@ -157,8 +195,8 @@ func _marks() -> void:
 	mark("step_man", Vector3(-5.515, 0.12, -61.05), 90.0)
 	mark("square", Vector3(0.6, 0, -106.2), 180.0)
 	mark("corner", Vector3(6.4, 0, -109.6), 120.0)
-	mark("court", Vector3(49.6, 0, VetPortTown.COURT_Z), 90.0)
-	mark("door", Vector3(56.4, 0, VetPortTown.COURT_Z), 90.0)
+	mark("court", Vector3(36.0, 0, VetPortTown.COURT_Z + 1.0), 90.0)
+	mark("front", Vector3(62.1, 0, -116.6), 180.0)
 	var c := VetPortKit.put(VetPortTown.CART_AT, VetPortTown.CART_YAW)
 	marks["cart"] = c * Transform3D(Basis(Vector3.UP, PI), VetPortCart.BUYER)
 	marks["hawker"] = c * Transform3D(Basis.IDENTITY, VetPortCart.SELLER)
@@ -168,24 +206,25 @@ func _marks() -> void:
 
 func _people() -> void:
 	for r in ["pilot", "first", "second"]:
-		var man := person(r, r, {"flour": 0.42})
+		var man := VetWayCloak.man(self, r, r, {"gun": r != "pilot"})
 		CrewBody.on_rig(man).upright = true
 		man.play_anim("gest/idle_neutral", 0.0)
 		# the shape of his suit throws the same shadow for a third of the price
-		for g in man.find_children("clone_armor*", "GeometryInstance3D", true, false):
-			VetPortTown.no_shadow(g)
+		# (and what's small on him, or under the cloth, throws none)
+		for g: GeometryInstance3D in man.find_children("*", "GeometryInstance3D", true, false):
+			var n := String(g.name)
+			if ["clone_armor", "body_smd", "radio_hoses", "poncho_scarf"].any(func(b: String) -> bool: return n.begins_with(b)) or n.contains("visor"):
+				VetPortTown.no_shadow(g)
+			g.lod_bias = 0.6
 		_feet.append(man)
-	_case = VetPortCase.give(men.first)
-	for i in 2:
-		var d := DroidRig.create(false)
-		add_child(d)
-		d.transform = marks["droid%d" % (i + 1)]
-		men["droid%d" % (i + 1)] = d
-		circles.append([Vector2(d.position.x, d.position.z), 0.34])
-		_feet.append(d)
-	(men.droid1 as DroidRig)._gun.visible = false
-	_papers()
-	VetPortAfter.on(men.droid1, _droid_reads)
+	gate = VetWayGate.new(self, town)
+	_feet.append_array([men.droid1, men.droid2, gate.docker.rig])
+	way = VetWay.new(self, town)
+	way.eye = you
+	for w in way.droids:
+		_feet.append(w)
+	patrol = VetWayPatrol.new(self, town)
+	patrol.says = func(line: String, i: int) -> void: _droid_says(line, i)
 
 	life = VetPortLife.new(self, town)
 	life.others = [men.first, men.second]
@@ -212,7 +251,7 @@ func _people() -> void:
 	_crowd(talk)
 	for m in life.men:
 		_feet.append(m.rig)
-	_blots = VetPortKit.blots(self, 40)
+	_blots = VetPortKit.blots(self, 48)
 
 
 ## Everybody who isn't in the story. They are all past the gate, so they come
@@ -259,7 +298,7 @@ func _cameras() -> void:
 	camera("square", Vector3(-8.6, 6.0, -124.8), Vector3(4.6, 0.6, -110.6), 58.0, AABB(Vector3(-11, -1, -128), Vector3(27.5, 9, 24)))
 	camera("cart", Vector3(3.2, 2.7, -110.6), Vector3(9.6, 1.25, -107.6), 48.0, AABB(Vector3(6.2, -1, -111.0), Vector3(6.4, 5, 6.0)))
 	camera("court", Vector3(18.4, 5.8, -120.6), Vector3(44.0, 2.4, -113.2), 54.0, AABB(Vector3(16.5, -1, -122), Vector3(24, 9, 16)))
-	camera("front", Vector3(41.4, 1.0, -119.2), Vector3(59.6, 4.9, -113.4), 58.0, AABB(Vector3(40.5, -1, -122), Vector3(24, 12, 16)))
+	camera("front", Vector3(49.4, 3.4, -108.4), Vector3(62.6, 2.0, -119.6), 60.0, AABB(Vector3(40.5, -1, -125), Vector3(32, 12, 19)))
 
 
 # ================================================================ sounds
@@ -295,16 +334,64 @@ func tick(delta: float) -> void:
 	life.tick(delta)
 	flying.tick(delta)
 	cart.tick(delta)
+	gate.tick(delta)
+	if way != null:
+		way.tick(delta)
+	patrol.tick(delta, you().origin)
+	_far_off()
+	_too_near()
+	_marks_come()
+	_not_there(delta)
+	if _droid_line > 0.0 and stage != null:
+		_droid_line -= delta
+		if _droid_line <= 0.0 and (stage as LiveStage)._line != (stage as LiveStage)._strip:
+			(stage as LiveStage)._strip_on = false
+	if stage != null and (stage as LiveStage).walkabout.sneak:
+		VetWayLow.of(stage as LiveStage)
 	_look_round -= delta
 	for k: String in _run.keys():
 		_run[k] += delta
 		call("_go_" + k, float(_run[k]), delta)
 	for i in _feet.size():
+		if not is_instance_valid(_feet[i]):
+			continue
 		var r: Node3D = _feet[i]
 		var y := town.floor_at(Vector2(r.position.x, r.position.z)) if r.position.y < 0.8 else r.position.y
 		_blots.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(0.95, 1, 0.95)), Vector3(r.position.x, y + 0.012, r.position.z)))
 	if _armed:
 		_look_for_it(delta)
+
+
+## They go the way you went, so where you turned back on yourself one of them can
+## end up where you stand: he steps aside.
+func _too_near() -> void:
+	var s := stage as LiveStage
+	if s == null or not s.view in ["eyes", "free"] or s.me == null or s.me.speed > 0.15 or not s.walkabout.held.is_empty():
+		return
+	for id in ["first", "second"]:
+		var m: LiveMan = s.men.get(id)
+		if m == null or m.boss != s.me:
+			continue
+		var by := m.pos() - s.you_at()
+		if by.length() < 0.75 and by.length() > 0.01:
+			var f := s.you.forward()
+			var right := Vector2(cos(s.you.yaw), -sin(s.you.yaw))
+			by = by.normalized()
+			s._make_way(Vector2(by.dot(right), by.dot(Vector2(f.x, f.z))), 0.0)
+			return
+
+
+## The pilot and the two at the gate stand still when you're a street away.
+func _far_off() -> void:
+	var eye := you().origin
+	for id in ["pilot", "droid1", "droid2"]:
+		var r: Node3D = men[id]
+		var d := r.position.distance_to(eye)
+		var awake := d < (34.0 if r.process_mode == Node.PROCESS_MODE_DISABLED else 38.0)
+		if awake != (r.process_mode != Node.PROCESS_MODE_DISABLED):
+			r.process_mode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
+		if id != "pilot":
+			r.visible = d < 60.0
 
 
 ## Which lamps burn and which throw shadows goes by where the picture is taken
@@ -334,11 +421,22 @@ func cue(what: String, args := []) -> bool:
 	if super(what, args):
 		return true
 	match what:
-		"permits":
-			_run["permits"] = 0.0
-		"gate":
-			_run["gate"] = 0.0
-			Sfx.play_at("servo_turn", _spot(Vector3(3.36, 1.1, -38)), 0.0, 0.0, 0.8)
+		"permits", "gate":
+			gate.start(what)
+		"way":
+			way.go(String(args[0]) if args.size() > 0 else "second", String(args[1]) if args.size() > 1 else "first")
+		"way_done":
+			way.let_go()
+		"patrol":
+			patrol.start(1.0 if you().origin.x < 0.0 else -1.0)
+			for w in patrol.droids:
+				_feet.append(w)
+		"walls":
+			_walls_near()
+		"chat":
+			if stage != null:
+				for id in ["pilot", "first", "second"]:
+					(stage as LiveStage).walkabout.chat(id, VetWayLines.of(id, String(args[0]) if args.size() > 0 else "pad"))
 		"thunder":
 			_run["thunder"] = 0.0
 		"hail":
@@ -360,148 +458,113 @@ func cue(what: String, args := []) -> bool:
 	return true
 
 
-## You look straight at the number, from less than 25 metres.
+## You look straight at the number from less than fifteen metres. It is one of
+## many, and no bigger: from further off nobody can say that it was this one.
 func _look_for_it(delta: float) -> void:
 	var e := you()
-	var h := Transform3D(Basis(Vector3.UP, deg_to_rad(-90)), VetPortTown.HOUSE)
-	var o := h.affine_inverse() * e.origin
-	var d := h.basis.inverse() * -e.basis.z
+	var o := e.origin - VetPortTown.HOUSE
+	var d := -e.basis.z
 	var hit := false
-	if d.z < -0.05 and o.z > 0.5:
-		var at := o + d * (o.z - 0.3) / -d.z
-		hit = absf(at.x) < 3.9 and absf(at.y - VetFront.NUMBER_Y) < 2.1 and Vector2(o.x, o.z).length() < 25.0
+	var near := Vector2(o.x, o.z).length()
+	if d.z < -0.05 and o.z > VetFront.ROW + 0.5:
+		var at := o + d * (o.z - VetFront.ROW) / -d.z
+		hit = absf(at.x) < 1.6 and absf(at.y - VetFront.NUMBER_Y) < 1.2 and near < 15.0
 	_stare = _stare + delta if hit else 0.0
-	_near_it += delta if o.z < 22.0 else 0.0
-	# (and whoever walks right up to the house has found it, wherever he looks: the door is no wall)
-	if Vector2(o.x, o.z).length() < 9.0: _near_it = 99.0
-	# (whoever looks at everything but the number is told after a while all the same)
-	if _stare > 0.3 or _near_it > 14.0:
+	_near_it += delta if near < 14.0 else 0.0
+	# (and whoever walks right up to the house has found it, wherever he looks)
+	if near < 7.6 or (absf(o.x) < 6.0 and o.z < 5.6): _near_it = 99.0
+	# (whoever stands about before it and looks at everything else is told after a while)
+	if _stare > 0.3 or _near_it > 9.0:
 		_armed = false
+		_found = true
 		done.emit("look1140")
 
 
-# ================================================================ the gate
+# ================================================================ marks that come to you, and where you shouldn't be
 
-func _papers() -> void:
-	_stack = Node3D.new()
-	_stack.name = "Permits"
-	add_child(_stack)
-	var s := VetPortPile.new()
-	var blue := VetPortKit.paint("8fb4cc", 0.7)
+func _whens() -> void:
+	_when = {
+		"cargo": func(p: Vector3) -> bool: return p.z < -16.9 or absf(p.x) > 7.5,
+		"lane": func(_p: Vector3) -> bool: return way == null or way.done,
+		"alley": func(p: Vector3) -> bool: return p.x > -7.6 and p.z < -48.0,
+		"patrol": func(p: Vector3) -> bool: return patrol.over or patrol.walking and (patrol.near(p) < 19.0 or patrol.droids[0].position.z > p.z - 10.0),
+		"passed": func(p: Vector3) -> bool: return patrol.over or patrol.walking and patrol.droids[-1].position.z > p.z + 6.0,
+		"n1134": func(p: Vector3) -> bool: return p.x > 26.5 and p.z < -100.0,
+		"n1138": func(p: Vector3) -> bool: return p.x > 45.0 and p.z < -100.0,
+		"found": func(_p: Vector3) -> bool: return _found,
+		"door": func(p: Vector3) -> bool: return absf(p.x - VetPortTown.HOUSE.x) < 6.0 and p.z < VetPortTown.HOUSE.z + 4.0}
+	# (till then they are where you'd be when it's so, or a little past it)
+	for e in [["cargo", 0.35, -18.9], ["lane", -14.55, -49.0], ["alley", -5.0, -55.6], ["patrol", -4.4, -190.0], ["passed", -4.4, -190.0], ["n1134", 29.4, -113.0], ["n1138", 47.6, -113.0], ["found", 62.1, -118.4], ["door", 62.1, -121.6]]:
+		marks[e[0]] = Transform3D(Basis.IDENTITY, Vector3(e[1], 0, e[2]))
+
+
+func _marks_come() -> void:
+	var p := Vector3(you().origin.x, 0, you().origin.z)
+	if stage != null:
+		if not (stage as LiveStage).view in ["eyes", "free"]:
+			return
+		var feet: Vector2 = (stage as LiveStage).you_at()
+		p = Vector3(feet.x, 0, feet.y)
+	for k: String in _when:
+		if not _met.has(k) and (_when[k] as Callable).call(p):
+			_met[k] = true
+		if _met.has(k):
+			marks[k] = Transform3D(Basis.IDENTITY, p)
+
+
+## One of your two, to fetch you back: whoever is with you.
+func _by() -> String:
+	if stage != null:
+		for id in ["first", "second"]:
+			var m: LiveMan = (stage as LiveStage).men.get(id)
+			if m != null and m.boss == (stage as LiveStage).me:
+				return id
+	return "first"
+
+
+## Another line than the one before.
+func _one_of(lines: Array) -> String:
+	var key: int = lines.hash()
+	var i := randi() % lines.size()
+	if _said_last.get(key, -1) == i:
+		i = (i + 1) % lines.size()
+	_said_last[key] = i
+	return lines[i]
+
+
+func _not_there(delta: float) -> void:
+	_pull_at = maxf(0.0, _pull_at - delta)
+	if stage == null or _pull_at > 0.0 or not (stage as LiveStage).walkabout.held.is_empty():
+		return
+	var p := you().origin
+	if p.x > 66.4:
+		_pull_at = 3.0
+		(stage as LiveStage).pulled(_by(), "this_side", _one_of(NOT_THAT_WAY))
+	elif absf(p.x) < 6.7 and p.z > -46.8 and p.z < -38.0:
+		_pull_at = 3.0
+		(stage as LiveStage).pulled(_by(), "town", _one_of(NOT_THE_GATE))
+	elif patrol.walking and absf(p.x) < 3.3 and p.z < -47.0 and p.z > -104.0 and patrol.near(p) < 9.0:
+		_pull_at = 3.0
+		(stage as LiveStage).pulled(_by(), "wall0", _one_of(NOT_THEM))
+
+
+## Where the three of you can stand by a wall, nearest first. (And they pass on
+## the other side of the street.)
+func _walls_near() -> void:
+	var p := you().origin
+	var side := -1.0 if p.x < 0.0 else 1.0
+	patrol.over_to(-side)
+	var all: Array = (WALLS[side] as Array).duplicate()
+	all.sort_custom(func(a: float, b: float) -> bool: return absf(a - p.z) < absf(b - p.z))
 	for i in 3:
-		var y := -0.0022 * i
-		s.box(Vector3(0.15, 0.215, 0.0016), Vector3(0.004 * i, 0.003 * i, y), VetPortKit.PAPER if i else VetPortKit.paint("e9e2cd", 0.8), Vector3(0, 0, i * 1.6), 0.0)
-	# (the back is what you see of them: a crest, a bar, a line that says which way is up)
-	s.box(Vector3(0.13, 0.024, 0.0006), Vector3(0, 0.084, -0.0058), VetPortKit.paint("2f5f86", 0.7), Vector3.ZERO, 0.0)
-	s.box(Vector3(0.05, 0.062, 0.0006), Vector3(-0.036, 0.022, 0.0012), blue, Vector3.ZERO, 0.0)
-	for i in 5:
-		s.box(Vector3(0.056 if i % 2 else 0.044, 0.004, 0.0006), Vector3(0.035, 0.044 - i * 0.011, 0.0012), VetPortKit.DARK, Vector3.ZERO, 0.0)
-	s.box(Vector3(0.13, 0.02, 0.0006), Vector3(0, 0.084, 0.0012), VetPortKit.paint("2f5f86", 0.7), Vector3.ZERO, 0.0)
-	s.commit(_stack, VetPortKit.own(0.05), true, "Papers")
-	VetKit.words(_stack, "PERMIT", Vector3(0, 0.02, -0.0062), 180, 0.00055, Color("26475f"), 48, 0.8)
-	VetKit.words(_stack, "3", Vector3(0, -0.055, -0.0062), 180, 0.0009, Color("a83a28"), 48, 0.8)
-	_stack.visible = false
+		marks["wall%d" % [1, 2, 0][i]] = Transform3D(Basis(Vector3.UP, -side * PI / 2.0), Vector3(side * (5.45 if i < 2 else 5.2), VetPortTown.PAVE, all[i]))
 
 
-func _go_permits(t: float, _delta: float) -> void:
-	if t > PERMIT_SECS:
-		_stack.visible = false
-		_finish("permits")
-
-
-## The papers in the droid's hand, and the hand under them. He gets them from
-## you, reads them upside down, turns them round, reads them again and gives
-## them back.
-func _droid_reads(delta: float) -> void:
-	var d: DroidRig = men.droid1
-	var t := float(_run.get("permits", -1.0))
-	if d._sk == null:
-		return
-	# (his clip has him stand sideways, for a rifle he hasn't got)
-	var spine := d._sk.find_bone("ValveBiped.Bip01_Spine")
-	if spine != -1:
-		var here := d.global_transform.affine_inverse() * d._sk.global_transform
-		var across := here.basis * (d._sk.get_bone_global_pose(d._arm_l[0]).origin - d._sk.get_bone_global_pose(d._arm_r[0]).origin)
-		var off := atan2(-across.z, across.x)
-		var b := d._sk.get_bone_global_pose(spine).basis.orthonormalized()
-		var up := (here.basis.inverse() * Vector3.UP).normalized()
-		BodyLayer._set_global(d._sk, spine, (Basis(up, -off * 0.85) * b).get_rotation_quaternion())
-	if t < 0.0:
-		return
-	var A := VetPortAfter
-	var inv := d.global_transform.affine_inverse() * global_transform
-	var y := you()
-	var yours := inv * (y.origin - y.basis.z * 0.42 - y.basis.y * 0.52 + y.basis.x * 0.12)
-	# (you're a step away: the papers come across the last bit by themselves)
-	var give := Vector3(clampf(yours.x * 0.35, -0.22, 0.22), 1.16, 0.56)
-	var read := Vector3(-0.035, 1.30, 0.37)
-	var got := A.ease_(t, 0.35, 0.95)
-	var up := A.ease_(t, 1.0, 1.8) * (1.0 - A.ease_(t, 7.0, 7.7))
-	var gone := A.ease_(t, 8.0, 8.55)
-	var at := give.lerp(read, up)
-	at.y += 0.006 * sin(t * 2.3) * up
-	var tip := lerpf(-52.0, -14.0, up)
-	var spin := 180.0 * (1.0 - A.ease_(t, 3.7, 5.2))        # upside down until then
-	var lean := 5.0 * sin(t * 1.3) * up
-	var face := Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, deg_to_rad(tip))
-	var card := Transform3D(face * Basis(Vector3.BACK, deg_to_rad(spin + lean)), at)
-	var held := card
-	if got < 1.0 or gone > 0.0:
-		var k := (1.0 - got) if got < 1.0 else gone
-		card = Transform3D(card.basis.slerp(inv.basis * y.basis * Basis(Vector3.RIGHT, deg_to_rad(-60)), k), card.origin.lerp(yours, k) + Vector3(0, 0.05 * sin(PI * k), 0))
-	_stack.visible = t > 0.35 and t < 8.52
-	_stack.global_transform = d.global_transform * card
-	# His right hand holds the edge that is down when he gets them, and goes
-	# round with it; his left one takes over at the bottom.
-	var to_rig := d.global_transform.affine_inverse() * d._sk.global_transform
-	var w := A.ease_(t, 0.0, 0.7) * (1.0 - A.ease_(t, 8.3, 9.0))
-	var a := deg_to_rad(180.0 - spin)
-	var rim := face * Vector3(sin(a) * -0.085, -cos(a) * 0.112, 0.0)
-	var n := face * Vector3(0, 0, -1)                       # towards you
-	var free_r := Vector3(-0.24, 1.0, 0.2)
-	var r_at := free_r.lerp(held.origin + rim, w)
-	_droid_hand(d, to_rig, "R", r_at, (n * 0.25 - rim.normalized() * 0.9 + Vector3(0.25, 0, 0)).normalized(), n, w)
-	var l_w := A.ease_(t, 4.5, 5.3) * (1.0 - A.ease_(t, 8.1, 8.8))
-	var l_near := A.ease_(t, 2.9, 3.6) * (1.0 - A.ease_(t, 8.1, 8.8))
-	var l_edge := face * Vector3(0.082, -0.03 - 0.075 * l_w, 0.0)
-	var free_l := Vector3(0.24, 0.98, 0.16)
-	_droid_hand(d, to_rig, "L", free_l.lerp(held.origin + l_edge, l_near), (n * 0.25 + Vector3(-0.6, 0.55, 0)).normalized(), n, w)
-	# He looks from the one line to the next, puts his head on one side, and
-	# shows it to the other one.
-	var head := d._sk.find_bone("ValveBiped.Bip01_Head1")
-	if head != -1:
-		var nod := 14.0 * up + 4.0 * sin(t * 1.9) * up
-		var side := 13.0 * A.hump(t, 2.6, 3.2, 4.4, 5.0) - 9.0 * A.hump(t, 5.6, 6.1, 6.6, 7.0)
-		var q := Quaternion(Vector3.RIGHT, deg_to_rad(nod)) * Quaternion(Vector3.BACK, deg_to_rad(side))
-		var g := to_rig * d._sk.get_bone_global_pose(head)
-		BodyLayer._set_global(d._sk, head, (to_rig.basis.orthonormalized().inverse() * Basis(q) * g.basis.orthonormalized()).get_rotation_quaternion())
-
-
-func _droid_hand(d: DroidRig, to_rig: Transform3D, s: String, at: Vector3, fingers: Vector3, back: Vector3, w: float) -> void:
-	if w <= 0.001:
-		return
-	var arm: Array = d._arm_r if s == "R" else d._arm_l
-	var hand := d._hand_r if s == "R" else d._hand_l
-	var keep := {}
-	for i in [arm[0], arm[1], hand]:
-		keep[i] = d._sk.get_bone_pose_rotation(i)
-	d._grasp(to_rig, arm, hand, at, Basis(fingers, back, Vector3.ZERO), s, [[30.0, 70.0, 95.0], [34.0, 76.0, 100.0]])
-	if w < 0.999:
-		for i in keep:
-			d._sk.set_bone_pose_rotation(i, (keep[i] as Quaternion).slerp(d._sk.get_bone_pose_rotation(i), w))
-
-
-func _go_gate(t: float, _delta: float) -> void:
-	var u := VetPortAfter.ease_(t, 0.15, LIFT_SECS - 0.25)
-	# (it bounces once on its stop)
-	var k := u + 0.012 * sin((t - LIFT_SECS + 0.3) * 16.0) * exp(-(t - LIFT_SECS + 0.3) * 6.0) * float(t > LIFT_SECS - 0.3)
-	town.raise_arm(k)
-	if u > 0.62 and _gate_at >= 0:
-		boxes[_gate_at] = [Transform2D(0.0, Vector2(9999, 9999)), Vector2.ZERO]
-		_gate_at = -1
-	if t > LIFT_SECS + 0.5:
-		town.raise_arm(1.0)
-		_finish("gate")
+## Said by one of them, over there. (It goes again by itself, whoever talks on.)
+func _droid_says(line: String, _i := 0) -> void:
+	if stage != null and not (stage as LiveStage).talking():
+		_droid_line = 1.8 + line.length() / 18.0
+		(stage as LiveStage)._strip_say("droid1" if _i % 2 == 0 else "droid2", line, false, "Droid", Color("#b98a4b"))
 
 
 # ================================================================ guns, a long way off

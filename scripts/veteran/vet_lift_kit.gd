@@ -492,6 +492,11 @@ class Pack extends RefCounted:
 		((tubes[s] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("hot", k)
 
 
+## The pilot, with his DC-17 on his hip.
+static func pilot(up: Node3D, flour := 0.45) -> TrooperRig:
+	return VetMen.make(up, "pilot", {"flour": flour, "pistol": true})
+
+
 static func pack(up: Node3D) -> Pack:
 	var p := Pack.new()
 	p.node = VetMen.pack(up)

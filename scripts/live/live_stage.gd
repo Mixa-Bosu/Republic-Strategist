@@ -85,6 +85,7 @@ var cam: Camera3D
 var over := Control.new()            # the words: the story player puts it over its black curtain
 var motion := true
 var paused := false
+var page_over := false               ## a page of the game's lies over the scene (a name for Minks's book): the mouse is the page's
 var asking := false
 var options := VBoxContainer.new()   # the buttons of a choice
 
@@ -1451,7 +1452,7 @@ func step(delta: float) -> void:
 
 func _mouse() -> void:
 	var want := Input.MOUSE_MODE_VISIBLE
-	if view != "room" and not _free_mouse and not asking and not paused and get_window().has_focus():
+	if view != "room" and not _free_mouse and not asking and not paused and not page_over and get_window().has_focus():
 		want = Input.MOUSE_MODE_CAPTURED
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
@@ -1740,7 +1741,7 @@ func _room_cam(p: Vector3) -> String:
 
 ## True if it was for the scene. The story player passes on what it gets.
 func key_pressed(e: InputEvent) -> bool:
-	if place == null or not visible or paused:
+	if place == null or not visible or paused or page_over:
 		return false
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_mouse_t = 2.2

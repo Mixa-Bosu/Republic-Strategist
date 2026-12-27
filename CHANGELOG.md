@@ -3,6 +3,47 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.183 (Dec 28): Christophsis again, from your playthrough
+Casper's long list of Dec 25, done scene by scene. What he said is in quotes.
+
+**The way in**
+- "the fact that we are clones and droids let us along is weird": nobody lets you along any more. Your two men see the droids on the gate first, and the three of you go round behind the cargo, the tanks and the fence. Hold C or Ctrl to stay low. Walk out where the patrol can see you and a man pulls you back.
+- Your men wear cloaks from the ship's locker until they're inside the flat, where they take them off.
+- **1140 is a plain house in the row**, a number like the others. The end of the street is a droid barricade with five droids. Go too near and you're pulled back and told you don't want to be seen.
+- Every droid on the gate holds his blaster.
+- You can talk to your men and to the pilot (E), in every place where you walk.
+- **Less for the computer to do:** the port took 8.8 ms a frame and takes 4.6 now, and a sixth fewer triangles. That's measured on our machine without a graphics card, so Casper's PC has the last word.
+
+**The flat**
+- Ferris Odom's room is built again: a tall window in a bronze frame, a sunken seat, a droid's workbench, holo pictures, plants under glass, lamps in the walls.
+- You sit down on the seat, from where you stand. His cup goes on the table and comes back off it without passing through him or the wood. Sitting down, nobody's arms go through his body.
+- There's one of each man. A second one stood up when the talk started.
+- When he's shot he falls back against the wall and slides down it, and stays there.
+- **You leave the flat the way the shuttle's teams do:** two men at the door, a nod, the door goes and they're out with their rifles up.
+
+**The lift**
+- Your men keep their weapons, and each has his own way to brace when it stops.
+- **Droids on the roof cut their way in from above** while your pilot cuts the floor, and the clock shows the time you have left.
+- The packs come up into real hands: he reaches down for each one and takes it by its frame. The pilot holds the cutting rod at both ends of his grip and moves it along the cut.
+- You aren't standing at the bottom of the shaft already when he gets there, and nobody passes through a black floor on the way up.
+
+**The pilot's way back**
+- **He has a pistol and takes the main street**, and you play him: five groups of droids from the port to the house, cover to cover, right mouse to aim and left to fire. Fall and you start again at the last group. The sooner you're through, the more air the men in the lift have left. The last stretch across the court is still the sniper's.
+- He carries the packs by the handle, and the hand stays on it.
+- On the way to the ship he runs with you, ahead of you, and looks back. He doesn't dance on the spot.
+
+**The flight, the crash and the 83rd**
+- **No more pages on the screen.** The man beside you reads the pilot's handbook to you, each in his own way.
+- The rifle is in his hands when you climb out of the wreck. The pilot sits strapped into a seat, slumped, one hand in his lap.
+- **The 83rd come in their own gunship.** She finds you with her lamp, blows the dust about and lands, two men jump off and two walk up. It's their sector: one of their outposts saw a Republic ship come down and they came as fast as they could.
+- They're Troopers until Creed says who they are, and **they don't know who you are either.** Your man tells them, and all four take it differently.
+- Creed lays the wounded man on the ground, and your man lifts him again and carries him aboard, with arms that hold him up. Their cloaks blow in the wind there, each on its own.
+
+**Back aboard**
+- The page where you name a fallen pilot in Minks's book gets the mouse again. The scene behind it kept taking it, so you could only type and press Enter.
+
+For other code: `LiveStage.page_over` gives the mouse to a page of yours that lies over a scene. The pistol fight is `VetMain` (`scripts/veteran/vet_main.gd`), his gun arm `VetGunMan`, the street `scripts/live/places/vet_street.gd`. `VetDashSolids.around(a, b, r)` gives a way round what stands between two points. Carrying a man: `VetFieldsCarry`. The breach: `vet_breach*.gd`. Lifting the packs: `vet_lift_arms.gd`.
+
 ## v0.182 (Dec 28): The camera goes in on a man who fires the RPS-6
 Casper, from his playthrough: "Also in ground combnat when they fire the RPS-6 I want it to zoom in on them like a little cutscene"
 
@@ -11,6 +52,7 @@ Casper, from his playthrough: "Also in ground combnat when they fire the RPS-6 I
 - The fight's panels and his own tag and ring are away while it plays, as in a kill shot. A click or a key skips it. It's under the same switch as the kill shots, and where there's no clear spot by him the camera stays where it is.
 - It plays for the rocket and for the anti-armour round, for anyone with the launcher on his back.
 - For other code: `AimCam.launch(u, toward, from, fires, lands)`, called once from `PerkFx.rocket`. Where it looks from: `LAUNCH_SPOTS` (in front of him), `LAUNCH_HIT` (out in the field) and `LAUNCH_AFTER` (behind him) in `scripts/battle/aim_cam.gd`.
+
 ## v0.181 (Dec 28): Sergeant Hunker, his moustache and the ship he hates
 Casper wrote Hunker's story: "SGT Hunker talks about his days the more you get to know him and eventually says the name of the venator which had burnt his hair, he was in the side cannons area when the venator was struck and the cannons went ablaze". It takes the place of the short Emberwake story of v0.52.
 
@@ -57,7 +99,7 @@ Casper on the 83rd's BARC: "The BARC only needs the strap that goes across, make
 - **The 83rd's cloaks blow in the wind.** Gusts and lulls come over the ground, so men who stand apart get them one after another, and round each man the air swirls in its own way. No two cloaks move the same.
 - For other code: `PonchoCloth.set_wind(node, wind)` sets the air round everybody under a node, in metres a second. 1.5 stirs the edges, 3 lifts them, 5 throws the cloth about.
 
-## v0.177.2 (Dec 28): Your legs aboard the Mixoo-1
+## v0.177.3 (Dec 28): Your legs aboard the Mixoo-1
 - Look down on your walks through the ship and you see yourself there too, in every room, in that room's light. At the consoles, the holotable and the mess table you stay out of the picture.
 - Your shadow has a head.
 - For other code: `HubBody` (`scripts/live/hub_body.gd`), ticked by the command room after the walk.
@@ -638,7 +680,6 @@ Casper: "can you go find star wars themed free to use music that we can implemen
 - **You hear the song come in with the Mixoo-1 now** (Casper: "The music doesn't really fade in when the Mixoo-1 comes into the cutscene during the opening"). v0.143 made it fade, but her engines were 15 to 20 dB over it. In every story scene the engines step back 12 dB while a song plays, and the other effects 5 dB, as they do in the landing. The song comes up in four seconds and swells as she passes, and songs play 3 dB louder over a picture.
 - **Videos of the game** need the credit from the README in their description, or YouTube may claim them.
 - For other code: `Sfx.duck()` counts a story scene's song too (`Sfx.story_song`, set by `StoryMusic`). Which song plays where is the "story" table in `data/music.json`: the first track that is on disk plays.
-
 
 ## v0.148 (Dec 24): One bigger hangar, a terminal that swaps the craft, and every landing starts there
 Casper, after playing: "The Nu is way too big for the hangar, we either need to make the hangar bigger, or make a second hangar", "If we end up going for just the larger hangar, I want a terminal where I can swap the LAAT and the Nu class shuttle, and the holograms will fade the ships in", and "When I invade the ground of christopshis i still want to go to the hangar first instead of selecting from the holotable".

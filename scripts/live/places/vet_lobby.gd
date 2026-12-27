@@ -237,7 +237,7 @@ func _solid(night: bool) -> void:
 		else:
 			solids.add(Vector3(at.x, 4.5, at.z), Vector3(size.x, 9.0, size.z), e[2], "front")
 	solids.add(Vector3(0, 6.5, 0), Vector3(8.4, 5.4, 0.5), 0.0, "front", false)
-	solids.add(Vector3(0, 4.12, 0.95), Vector3(9.8, 0.5, 1.9), 0.0, "front", false)
+	solids.add(Vector3(0, 5.3, 1.5), Vector3(13.0, 3.7, 3.0), 0.0, "front", false)
 	solids.add(Vector3(0, 1.9, 0.0), Vector3(2.1, 3.8, 0.16), 0.0, "door", state != "night", state == "dash")
 	# Things.
 	for i in 4:

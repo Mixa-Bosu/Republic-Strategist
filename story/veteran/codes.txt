@@ -78,6 +78,12 @@ Pilot: Nearly. Nobody look at them.
 Vale (radio): That's the last I can say to you. Good luck, sir. I've logged the good luck.
 [comms first tap]
 [sfx radio_static -10]
-[wait 1.6]
+[wait 1.2]
+Pilot: There's cloaks under your seats. Put them on before we're down.
+First: Whose are they?
+Pilot: Some other regiment's. They were in the locker when we got her.
+[wait 1.4]
+Second: This one smells.
+[wait 0.8]
 [fade out 1.4]
 [end]

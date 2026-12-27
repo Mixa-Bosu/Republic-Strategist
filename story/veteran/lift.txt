@@ -4,8 +4,10 @@
 [music stop 1]
 [do tune on]
 [fade in 0.4]
-[do floor 40 5 13]
-[wait 9]
+[chat first It's only a lift. I keep telling my legs. | Same tune as on the way up. I've missed it. | What floor is this? I've stopped looking.]
+[chat second Nobody's shot at us for a whole minute. | Stay off the doors, sir. Just till they open. | Breathe out. ...Not you, sir. Him.]
+[do floor 40 5 19]
+[wait 14]
 [look first second]
 First: Did we make it? I think we made it.
 [look second first]
@@ -13,6 +15,8 @@ Second: Don't say that till it goes ding.
 [wait_cue floor]
 [look first off]
 [look second off]
+[chat first off]
+[chat second off]
 [do floor 4 2 2.2]
 [wait_cue floor]
 [do tune off]
@@ -92,7 +96,7 @@ Second: Ten minutes. If we breathe slow.
 Pilot (radio): The respirators. The ones for space. They don't filter anything, they bring their own air. ...The General first. I'm coming to get you, sir. Stay where you are.
 [do filter 76 71 73 9]
 [comms second]
-Second: Eleven forty, Prism Court. It's over the door. You can't miss it.
+Second: Eleven forty, Prism Court. It looks like every other door in the row. Read the numbers.
 [look first second]
 First: "Stay where you are." Where does he think we're going?
 [wait 1.4]

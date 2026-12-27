@@ -50,6 +50,8 @@ class Man:
 	var work := Vector3.INF             # what his hands are at (world)
 	var held := false                   # stands still for you
 	var waits := 0.0                    # ... and for how long already
+	var rests := 1                      # posed every so many frames
+	var owed := 0.0                     # seconds he hasn't been posed for
 	var wide := 0.24
 
 var place: Node3D
@@ -59,6 +61,8 @@ var others: Array = []                  # rigs they make way for (your two)
 var story := {}                         # id -> Man: those the scene player may speak through
 var _rng := RandomNumberGenerator.new()
 var _eye := Vector3.ZERO
+var _ahead := Vector3.FORWARD
+var _frame := 0
 var _kinds := {}                         # how many of a kind there are: the second one wears other colours
 
 
@@ -82,6 +86,8 @@ func _make(kind: String, at: Vector3, yaw: float) -> Man:
 
 func _known(m: Man, r := 0.24) -> void:
 	_body(m)
+	for g: GeometryInstance3D in m.rig.find_children("*", "GeometryInstance3D", true, false):
+		g.lod_bias = 0.6
 	VetPortAfter.clear(m.rig, func() -> bool: return m.sits)
 	m.circle = [Vector2(m.rig.position.x, m.rig.position.z), r]
 	m.wide = r
@@ -266,6 +272,8 @@ func tick(delta: float) -> void:
 	var cam := place.get_viewport().get_camera_3d() if place.is_inside_tree() else null
 	if cam != null:
 		_eye = place.to_local(cam.global_position)
+		_ahead = -cam.global_basis.z
+	_frame += 1
 	if not story.is_empty() and place.is_inside_tree():
 		var stage := place.get_viewport().get_parent() as LiveStage
 		if stage != null:
@@ -275,16 +283,56 @@ func tick(delta: float) -> void:
 					(story[id] as Man).stage = stage.men[id]
 					(stage.men[id] as LiveMan).free = true
 			story = {}
-	for m in men:
+	for i in men.size():
+		var m := men[i]
+		var n := _rests(m)
+		if n != m.rests:
+			_wakes(m, n)
+		m.owed += delta
+		if n > 1 and (_frame + i) % n != 0:
+			continue
+		var by := m.owed
+		m.owed = 0.0
+		if n > 1:
+			# (awake while it's his turn, or what carries him from one clip into the next lets go)
+			m.rig.process_mode = Node.PROCESS_MODE_INHERIT
 		if m.path != null:
-			_step(m, delta)
+			_step(m, by)
 		(m.circle as Array)[0] = Vector2(m.rig.position.x, m.rig.position.z)
-		if _his_own(m, delta):
+		if _his_own(m, by):
 			if not m.cycle.is_empty():
-				m.left -= delta
+				m.left -= by
 				if m.left <= 0.0:
 					_does_next(m, 0.7)
-			_head(m, delta)
+			_head(m, by)
+		if n > 1:
+			_pose(m, by)
+			m.rig.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## Every how many frames it's worth posing him.
+func _rests(m: Man) -> int:
+	if m.stage != null and not (m.stage as LiveMan).free:
+		return 1
+	var d := m.rig.position - _eye
+	var far := d.length()
+	if far > 7.0 and _ahead.dot(d) < far * 0.35:
+		return 5
+	return 1 if far < 13.0 else (2 if far < 23.0 else (3 if far < 45.0 else 5))
+
+
+## From now on he's posed by himself (1), or by _pose().
+func _wakes(m: Man, n: int) -> void:
+	m.rests = n
+	m.rig.process_mode = Node.PROCESS_MODE_INHERIT if n == 1 else Node.PROCESS_MODE_DISABLED
+
+
+## All that would have happened to him in the frames since, at once.
+func _pose(m: Man, delta: float) -> void:
+	m.rig._process(delta)
+	if m.rig._player != null:
+		m.rig._player.advance(delta)
+	m.rig.skeleton().advance(delta)
 
 
 ## Is he doing his evening's business, or has the story got him? A command of

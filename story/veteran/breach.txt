@@ -1,0 +1,13 @@
+# Scene 12: out of the flat. Both at the door, a nod, and out.
+[place vet_breach]
+[view seat you_eyes only]
+[do go]
+[fade in 0.5]
+[wait_cue first_out]
+[wait 0.9]
+first: Two at the lift.
+[wait_cue second_out]
+second: Stairs. They're still coming up.
+[wait_cue go]
+[fade out 0.4]
+[end]

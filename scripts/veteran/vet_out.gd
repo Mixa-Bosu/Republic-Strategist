@@ -57,6 +57,7 @@ var _chest := 0.0                # which way that faces
 var _said := 0
 var _low := 0.0
 var _leaving := false
+var _rushed := false
 
 
 func begin(what := {}) -> void:
@@ -235,7 +236,9 @@ func _pilot(dt: float) -> void:
 		if not left.is_empty():
 			if to.length() < 0.7:
 				left.pop_front()
-			pilot.want = to.normalized()
+			pilot.want = _round(pilot, left[0] if not left.is_empty() else pilot.pos + to)
+		elif to.length() < 2.4 and pilot.mode == VetDashMan.FREE and _you_run():
+			_now(true)                     # (you run on, so does he)
 		else:
 			var slot := _slot_of(s)
 			if slot.is_empty():
@@ -250,10 +253,20 @@ func _pilot(dt: float) -> void:
 				_there()
 	else:
 		pilot.want = Vector3.ZERO
+		if _you_run():
+			_now(true)
 	# He looks back for you, and at the window when it glints.
 	pilot.look = walk.pos + Vector3.UP * 1.4 if not going else pilot.pos + pilot.want * 6.0 + Vector3.UP * 1.4
 	pilot.tick(dt)
 	_signs(dt)
+
+
+## You don't wait for his hand: then he runs too, beside you, and no more signs.
+func _you_run() -> bool:
+	if stop >= STOPS.size() - 1 or Vector2(walk.vel.x, walk.vel.z).length() < 1.6:
+		return false
+	var next: Vector3 = STOPS[stop + 1].you
+	return (walk.pos.distance_to(STOPS[stop].you) > 1.5 or going) and walk.pos.distance_to(next) < pilot.pos.distance_to(next) + 0.4
 
 
 func _there() -> void:
@@ -362,17 +375,21 @@ func _with_him() -> bool:
 	return ahead or walk.pos.distance_to(here) < 4.0
 
 
-func _now() -> void:
-	_say("...NOW.")
+func _now(with_you := false) -> void:
+	if not with_you:
+		_say("...NOW.")
+	elif not _rushed:
+		_rushed = true
+		_say("Or now. Now is good!")
 	# (one who isn't here yet still comes round the way he was on, not straight
 	# on through what stands between)
 	var late: Array = _path.get("mate", []) if stop > 0 else []
-	if stop > 0 and mate.pos.distance_to(STOPS[stop].mate) > 1.2:
+	if stop > 0 and not with_you and mate.pos.distance_to(STOPS[stop].mate) > 1.2:
 		late = late + [STOPS[stop].mate]
 	stop += 1
 	going = true
-	_wave = 1.0
-	_note("now %d" % stop)
+	_wave = 1.0 if not with_you else 0.5
+	_note(("with you %d" if with_you else "now %d") % stop)
 	_path.pilot = (STOPS[stop].way as Array).duplicate()
 	_path.mate = late + (STOPS[stop].way as Array)
 	_mate_wait = 0.25
@@ -391,6 +408,8 @@ func _mate(dt: float) -> void:
 	var s: Dictionary = STOPS[stop]
 	_mate_wait = maxf(0.0, _mate_wait - dt)
 	var left: Array = _path.get("mate", [])
+	while not left.is_empty() and Vector2(left[0].x - mate.pos.x, left[0].z - mate.pos.z).length() < 0.8:
+		left.pop_front()
 	var to: Vector3 = (left[0] if not left.is_empty() else _his_place(s)) - mate.pos
 	to.y = 0.0
 	mate.want = Vector3.ZERO
@@ -403,11 +422,9 @@ func _mate(dt: float) -> void:
 		if k < 0.12:
 			k = 0.0
 		if not left.is_empty():
-			if to.length() < 0.8:
-				left.pop_front()
-			mate.want = to.normalized() * k
+			mate.want = _round(mate, mate.pos + to) * k
 		else:
-			mate.want = to.normalized() * minf(k, clampf(to.length() / 0.7, 0.12, 1.0))
+			mate.want = _round(mate, mate.pos + to) * minf(k, clampf(to.length() / 0.7, 0.12, 1.0))
 	# He runs beside you, not through you or in front of your eyes; nor through him.
 	# (the last steps to his place he just takes)
 	var room := 1.0 if not left.is_empty() else clampf((to.length() - 0.4) / 1.2, 0.0, 1.0)
@@ -427,6 +444,13 @@ func _mate(dt: float) -> void:
 	mate.low_idle = not (open_() and _in_open(mate))
 	mate.look = pilot.pos + Vector3.UP * 1.3 if gun.state != VetShooter.AIM else null
 	mate.tick(dt)
+
+
+## Which way to run for a place: round what stands before it.
+func _round(m: VetDashMan, to: Vector3) -> Vector3:
+	var by: Vector3 = place.solids.around(m.pos, to) - m.pos
+	by.y = 0.0
+	return by.normalized()
 
 
 ## Where he waits: beside the way to your own place, as long as you aren't past.

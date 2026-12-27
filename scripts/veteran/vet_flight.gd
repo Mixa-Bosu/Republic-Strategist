@@ -9,8 +9,9 @@ extends VetPart
 ##   0  out of the city, between the towers       A/D or the mouse, W/S the nose
 ##   1  the port's guns: call it before he fires   A "Left!"  D "Right!"
 ##   2  one engine, over the last roofs, down on the plain
-## A page of the book comes up at each hard bit (VetFlightPages), and time goes
-## slow while you read it: Breathe / Away from the light / the three things.
+## At each hard bit he finds the page and reads it out to you (VetFlightReads),
+## and time goes a little slower while he does: Breathe / Away from the light /
+## the three things. On the glass there's only which key (VetFlightPages).
 ##
 ## Whatever you touch costs hull. No hull: the same stretch again, with a bit
 ## more hull and a bit more of a clue about him each time.
@@ -32,6 +33,7 @@ const AIM := 1.15                ## from a gun's light to its shot
 const YOURS := 0.8              ## how much of the stick is yours
 const DRAG := 0.95
 const LURCH := 2.0              ## how hard he pulls her about for nothing
+const SLOWS := {"breathe": 0.42, "guns": 0.30, "engine": 0.40}   ## how fast it all goes while he reads that
 const LEAST := 60.0              ## what you begin a stretch again with, at least
 
 var city: VetFlightCity
@@ -99,11 +101,13 @@ var _name := ""
 var _black_t := 0.0
 var _out_t := -1.0
 var _beats := {}
+var _reads := 0.0                    # seconds he's still looking at the book
 
 
 func begin(what := {}) -> void:
 	args = what
 	set_up("vet_cockpit", ["flight"])
+	VetFieldsGunship.ahead()
 	_voice = String(Veteran.man("mate").get("cast", "mate"))
 	if _voice == "":
 		_voice = "mate"
@@ -201,6 +205,21 @@ func _say(text: String, after := 0.0) -> void:
 	_queue.append([now + after, text])
 
 
+## He reads that bit to you, and says what he thinks of it. at_once: whatever he
+## was saying can wait.
+func _read(moment: String, at_once := false, once := true) -> void:
+	if args.get("quiet", false) or once and _said.has("read " + moment):
+		return
+	_said["read " + moment] = true
+	if at_once:
+		_queue.clear()
+		hud.hush()
+	for l: String in VetFlightReads.of(moment):
+		hud.radio(_voice, _name, l)
+		_reads = maxf(_reads, 0.0) + 1.0 + l.length() / 17.0
+	_note("reads " + moment)
+
+
 # ================================================================ the hand
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -261,6 +280,7 @@ func step(dt: float) -> void:
 	var sim := dt * rate
 	t += sim
 	_safe -= sim
+	_reads = maxf(0.0, _reads - dt)
 	while not _queue.is_empty() and now >= float(_queue[0][0]):
 		hud.radio(_voice, _name, _queue.pop_front()[1])
 	_talk(h, dt)
@@ -387,11 +407,20 @@ func _course(_h: Dictionary, dt: float) -> void:
 	if stretch == 0:
 		var from := pow(0.8, float(_tries[0]))
 		wild = from * (0.78 if calm else lerpf(0.25, 1.25, smoothstep(100.0, 620.0, s)))
+		if s > 330.0 and s < 480.0 and _tries[0] == 0 and not hud.talking() and _asked == "":
+			_read("stick")
 		if s > 585.0 and not calm and not _said.has("breathe"):
 			_said.breathe = true
 			_open("breathe")
+			_read("breathe", true)
+		if pages.up == "breathe":
+			wild *= 0.7
+		if s > VetFlightCity.GUNS - 330.0:
+			_read("shoot")
 	elif stretch == 1:
 		wild = 0.5
+		if s > VetFlightCity.ENGINE - 330.0 and not hud.talking():
+			_read("seven")
 	else:
 		wild = pow(0.8, float(_tries[2])) * (0.75 if _steps[2] < 1.0 else 0.55)
 		if s > VetFlightCity.ENGINE + 40.0 and not _said.has("engine"):
@@ -402,6 +431,7 @@ func _course(_h: Dictionary, dt: float) -> void:
 			if not _said.has("three") and now > float(_beats.engine) + 0.75:
 				_said.three = true
 				_open("engine")
+				_read("one", true, false)
 		if s > VetFlightCity.PLAIN - 330.0 and _said.get("which", "") == "":
 			_said.which = "asked"
 			_say("Which chapter's landing?")
@@ -419,7 +449,8 @@ func _course(_h: Dictionary, dt: float) -> void:
 func _open(page: String) -> void:
 	pages.open(page)
 	_page_t = 0.0
-	_want_rate = 0.14
+	_want_rate = float(SLOWS.get(page, 0.4))
+	Sfx.play("job_cloth", -9.0)
 	_note("page " + page)
 
 
@@ -451,11 +482,15 @@ func _page(h: Dictionary, dt: float, _sim: float) -> void:
 			if _breaths >= 2:
 				calm = true
 				_close("breathe")
+				_read("better")
 				Sfx.play("goal_done", -10.0)
 			elif _page_t > 14.0:
 				_close("breathe")
 		"guns":
-			pages.keys([["A", "\"Left!\"", 0.0], ["D", "\"Right!\"", 0.0]])
+			pages.keys([["A", "Left!", -1.0], ["D", "Right!", -1.0]])
+			if _page_t > 10.0:               # (and he fires)
+				_close("guns")
+				_shot.t = maxf(_shot.t, float(_shot.secs) - 0.1)
 		"engine":
 			_three(h, dt, ready_)
 
@@ -513,6 +548,7 @@ func _aim() -> void:
 	if _shots == 0 and not _said.has("guns"):
 		_said.guns = true
 		_open("guns")
+		_read("guns", true)
 	_shots += 1
 
 
@@ -542,6 +578,8 @@ func _lands() -> void:
 		place.rattle(0.35)
 		Sfx.play("bolt_past_%d" % (1 + _shots % 3), -3.0)
 		_note("dodged")
+		if not hud.talking():
+			_read("dodged")
 	else:
 		fx.burst(_shot.at, 6.0, 1.0)
 		_hurt(13.0, float(g.side), "flak" if int(_shot.call) != 0 else "flak (no call)")
@@ -583,6 +621,10 @@ func _three(h: Dictionary, dt: float, ready_: bool) -> void:
 				_wrong = 0.7                     # (your hand is still on it)
 				Sfx.play("switches_%d" % (i + 1), -2.0)
 				_note(THREE[i])
+				if i < 2:
+					_read(["two", "three"][i], true, false)
+				else:
+					_read("lost_one", true)
 				if i == 0:
 					fx.fire(0.0)
 					Sfx.play("power_down", -8.0)
@@ -598,7 +640,7 @@ func _three(h: Dictionary, dt: float, ready_: bool) -> void:
 					_wrong = 0.9
 					Sfx.play("ui_refused", -4.0)
 					_hurt(4.0, -1.0, "wrong order")
-	pages.keys([["D", THREE[2], _steps[2]], ["E", THREE[0], _steps[0]], ["S", THREE[1], _steps[1]]])
+	pages.keys([["E", THREE[0], _steps[0], i == 0], ["S", THREE[1], _steps[1], i == 1], ["D", THREE[2], _steps[2], i == 2]])
 	if _page_t > 16.0:
 		_close("engine")
 		_steps = [1.0, 1.0, 1.0]
@@ -634,7 +676,10 @@ func _talk(h: Dictionary, dt: float) -> void:
 	_note("%s: %d" % [_asked, pick])
 	match _asked:
 		"hands":
-			_say("Which one's the stick?" if pick == 1 else "\"If you are reading this in the air, well done. Now stop reading.\"", 0.25)
+			if pick == 1:
+				_say("Which one's the stick?", 0.25)
+			else:
+				_read("hands")
 		"which":
 			if pick == 2:
 				_say("It does to ME, sir!", 0.2)
@@ -778,7 +823,8 @@ func _picture(dt: float, sim: float) -> void:
 	if _crash >= 0.0:
 		place.heed = Vector2(0.0, 6.0) if _crash < 7.6 else Vector2(-34.0, 4.0)
 		place.bow = 7.0 * (1.0 - smoothstep(7.2, 8.4, _crash))
-	elif pages.up != "" or (stretch == 0 and s < -120.0):
+	elif (_reads > 0.0 or pages.up != "") and fposmod(now, 2.9) < 2.0 or (stretch == 0 and s < -120.0):
+		# (a line, and up at what's coming, and down for the next)
 		place.heed = Vector2(0.0, 26.0)
 		place.bow = 3.0
 	else:
@@ -792,10 +838,12 @@ func _picture(dt: float, sim: float) -> void:
 	fx.tick(sim, s, x, v, Vector2(vx, vy) / maxf(v, 20.0) * 0.4, 1.0)
 	# ---- you
 	var hurry := smoothstep(40.0, 85.0, v)
-	cam.fov = lerpf(cam.fov, 70.0 + 5.0 * hurry - 7.0 * float(pages.up != ""), 1.0 - exp(-3.0 * dt))
+	cam.fov = lerpf(cam.fov, 70.0 + 5.0 * hurry - 3.0 * float(pages.up != ""), 1.0 - exp(-3.0 * dt))
 	if _crash < 0.0:
 		if stretch == 0 and s < -205.0 and args.get("stretch", 0) == 0 and restarts == 0:
 			_look_to = Vector2(-50.0, -10.0)
+		elif pages.up == "breathe" and _page_t < 1.7:
+			_look_to = Vector2(-30.0, -12.0)      # (what has he got there?)
 		elif not pages.asked.is_empty():
 			_look_to = Vector2(-13.0, -3.0)
 		else:

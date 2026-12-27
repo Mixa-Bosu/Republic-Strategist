@@ -5,7 +5,12 @@
 [fade in 0.5]
 [do goal Get aboard]
 [do up]
-Pilot: Up, sir! Up, up, up!
+[meanwhile]
+Pilot: She's warm, sir! Run!
+[wait_cue hit]
+[meanwhile]
+Mate: Shooter! On the roofs! Get in, sir, get IN!
+[wait_cue past]
 [wait_near ramp_top]
 [do goal]
 [stay mate]

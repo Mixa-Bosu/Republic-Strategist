@@ -4,7 +4,8 @@ extends RefCounted
 ## from the corner to the steps, parked speeders, a low wall, the food cart
 ## with its shutters down, and across it the houses, one of them with a window
 ## open. In the front's own space (VetFront): it runs along x, the front is on
-## its -z side.
+## its -z side. The houses are the ones of the evening (VetWayCourt builds
+## both), only shut and dark; so is the barricade at the end.
 
 const Y := VetLobbyKit.STREET_Y
 const FAR_Z := 17.4              # the houses across
@@ -35,8 +36,7 @@ static func build(up: Node3D, rng: RandomNumberGenerator, night: bool) -> Dictio
 		for k in 7:
 			VetKit.box(c, Vector3(rng.randf_range(0.1, 0.24), 0.003, rng.randf_range(0.1, 0.3)), Vector3(x + rng.randf_range(-5, 5), Y + 0.006, rng.randf_range(6.3, 14.0)), kit.paint("paper"), Vector3(0, rng.randf() * 180.0, 0))
 		VetKit.weld(c)
-	_houses(up, rng, night)
-	_nest(up, night)
+	_houses(up, night)
 	# Lamps of crystal along the kerb, some of them out.
 	var lamps := []
 	for e in [[-26.5, 6.7, true], [-15.5, 14.2, true], [-8.4, 6.7, true], [7.4, 6.7, true], [2.5, 14.2, false], [-31.5, 14.2, false], [11.5, 14.2, true]]:
@@ -44,9 +44,6 @@ static func build(up: Node3D, rng: RandomNumberGenerator, night: bool) -> Dictio
 		if e[2]:
 			lamps.append(Vector3(e[0], Y + 2.7, e[1]))
 	out.lamps = lamps
-	# The barriers that shut the far end, and the notice about it.
-	for i in 3:
-		barrier(up, Vector3(10.2 + (i % 2) * 0.35, Y, 7.6 + i * 2.5), 90.0 + i * 5.0)
 	out.speeders = [speeder(up, SPEEDERS[0][0], SPEEDERS[0][1], "speeder_b"), speeder(up, SPEEDERS[1][0], SPEEDERS[1][1], "speeder_c")]
 	speeder(up, Vector3(6.0, Y, 12.6), 178.0, "speeder_f")
 	speeder(up, Vector3(-31.8, Y, 12.7), 3.0, "speeder_e")
@@ -61,129 +58,21 @@ static func build(up: Node3D, rng: RandomNumberGenerator, night: bool) -> Dictio
 	return out
 
 
-## Shops with their shutters down, and the crystal towers they are the foot of.
-static func _houses(up: Node3D, rng: RandomNumberGenerator, night: bool) -> void:
-	var kit := VetLobbyKit
-	var near := [[-32.6, 5.8, 0], [-26.0, 5.6, 1], [-19.4, 7.4, 2], [-10.8, 7.6, 3], [9.4, 5.4, 4], [14.6, 4.6, 5]]
-	for e in near:
-		_shop(up, Vector3(e[0], Y, NEAR_Z), 0.0, e[1], int(e[2]), night, rng)
-	for e in [[-31.0, 7.0, 6], [-23.2, 8.0, 7], [-14.6, 8.4, 8], [11.6, 8.0, 9]]:
-		_shop(up, Vector3(e[0], Y + 0.13, FAR_Z), 180.0, e[1], int(e[2]), night, rng)
-	var t := VetLobbyKit._node(up, "Towers")
-	var lit := 0.85 if night else 1.0
-	# [x, z, how thick, how high, where it begins]: those over the lobby begin
-	# above its roof.
-	for e in [[-34.0, -9.0, 6.6, 64, Y], [-23.8, -8.6, 7.2, 88, Y], [-13.4, -9.4, 5.2, 58, 7.4], [14.6, -8.4, 6.2, 74, 7.4],
-			[-30.0, 29.4, 7.2, 72, Y], [-14.4, 30.0, 7.6, 96, Y], [1.0, 30.6, 7.0, 60, Y], [15.0, 29.6, 7.4, 84, Y],
-			[-47.0, 2.0, 9.0, 70, Y], [-52.0, 18.0, 9.0, 110, Y], [28.0, 3.0, 8.0, 64, Y], [34.0, 16.0, 9.0, 120, Y], [-70.0, 8.0, 12.0, 150, Y], [60.0, 10.0, 12.0, 160, Y]]:
-		VetKit.tower(t, rng, Vector3(e[0], e[4], e[1]), e[2], e[3], 5 + rng.randi() % 3, 0.0, lit, absf(float(e[0]) + 10.0) > 30.0)
-	VetKit.weld(t)
-	for m in t.get_children():
-		if m is GeometryInstance3D:
-			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Crystal growing out of the walls, lit from inside.
-	for e in [[-29.4, 3.6, 2.6], [-15.4, 3.3, 3.4], [-7.3, 3.4, 2.2], [7.5, 3.6, 2.8], [-26.9, 16.6, 3.0], [-19.0, 16.7, 2.4], [-9.6, 16.6, 3.6], [7.2, 16.6, 2.6]]:
-		var here := float(e[1]) < 10.0
-		var tall := float(e[2])
-		var c := VetProps.put(up, "crystal_c" if tall > 2.5 else "crystal_b", Vector3(e[0], Y - 0.06, float(e[1]) + (-0.3 if here else 0.3)), rng.randi() % 6 * 60.0, tall / (4.0 if tall > 2.5 else 1.85))
-		c.basis = Basis(Vector3.RIGHT, 0.09 if here else -0.09) * c.basis      # (out from the wall)
-		VetProps.put(up, "crystal_a", Vector3(float(e[0]) + 1.0, Y - 0.03, float(e[1]) + (-0.2 if here else 0.2)), rng.randi() % 6 * 60.0, rng.randf_range(0.8, 1.15))
-
-
-const SHUT := ["7a3b34", "2d5570", "6d6332", "5a3550", "3d5a46", "6b4a2c"]
-
-## yaw 0 looks to +z.
-static func _shop(up: Node3D, at: Vector3, yaw: float, w: float, which: int, night: bool, rng: RandomNumberGenerator) -> void:
-	var kit := VetLobbyKit
-	var n := VetLobbyKit._node(up, "Shop%d" % which, at, yaw)
-	var skin := kit.paint("house" if which % 2 else "house2")
-	var h := 4.2 + float(which % 3) * 0.7
-	VetKit.box(n, Vector3(w, h, 2.4), Vector3(0, h / 2.0, -1.3), skin)
-	VetKit.box(n, Vector3(w + 0.16, 0.24, 2.6), Vector3(0, h + 0.05, -1.3), kit.paint("dark"))
-	for s in [-1.0, 1.0]:
-		VetKit.box(n, Vector3(0.34, h, 0.4), Vector3(s * (w / 2.0 - 0.17), h / 2.0, 0.02), kit.paint("dark"))
-	var sh := VetKit.worn(Color(SHUT[which % SHUT.size()]).lerp(Color("4a5868"), 0.45), 1.2, 0.8, 0.5, 0.4, 0.3, Y)
-	# A shutter in slats, a door beside it, the sign over them.
-	var sw := w * 0.56
-	var sx := -w * 0.13
-	VetKit.box(n, Vector3(sw + 0.16, 2.5, 0.14), Vector3(sx, 1.35, -0.06), kit.paint("dark"))
-	for i in 15:
-		VetKit.box(n, Vector3(sw, 0.13, 0.05), Vector3(sx, 0.2 + i * 0.155, 0.04 + (0.012 if i % 2 else 0.0)), sh)
-	var dx := w * 0.31
-	VetKit.box(n, Vector3(1.06, 2.3, 0.1), Vector3(dx, 1.15, -0.02), kit.paint("dark"))
-	VetKit.box(n, Vector3(0.9, 2.1, 0.08), Vector3(dx, 1.08, 0.02), sh)
-	VetKit.box(n, Vector3(0.04, 0.16, 0.05), Vector3(dx - 0.34, 1.05, 0.08), kit.paint("trim"))
-	if which % 3 == 0:
-		kit.lightbox(n, Vector3(0.5, 0.34, 0.03), Vector3(dx, 1.62, 0.055), Color("ffb868"), 0.8)
-	VetKit.box(n, Vector3(w * 0.7, 0.42, 0.08), Vector3(sx, 3.0, 0.06), kit.paint("dark"))
-	# The awning, folded back against the wall, and windows over it.
-	VetKit.rod(n, Vector3(sx - sw / 2.0 - 0.1, 2.72, 0.2), Vector3(sx + sw / 2.0 + 0.1, 2.72, 0.2), 0.09, VetKit.worn(Color(SHUT[(which + 2) % SHUT.size()]), 0.7, 0.6, 0.9, 0.0, 0.0))
-	if h > 4.4:
-		for i in int(w / 1.5):
-			var x := -w / 2.0 + 0.95 + i * 1.5
-			VetKit.box(n, Vector3(0.86, 0.9, 0.06), Vector3(x, h - 0.72, -0.08), kit.paint("trim"))
-			if rng.randf() < (0.3 if night else 0.6):
-				kit.lightbox(n, Vector3(0.72, 0.76, 0.03), Vector3(x, h - 0.72, -0.045), Color("ffc27c"), 0.75)
-			else:
-				VetKit.box(n, Vector3(0.72, 0.76, 0.03), Vector3(x, h - 0.72, -0.045), kit.paint("void"))
-	VetKit.weld(n)
-
-
-## The house across from the door. One window of the first floor stands open.
-static func _nest(up: Node3D, night: bool) -> void:
-	var kit := VetLobbyKit
-	var n := VetLobbyKit._node(up, "Across", Vector3(0.5, Y + 0.13, FAR_Z), 180.0)
-	var w := 14.0
-	var h := 12.0
-	var skin := kit.paint("house")
-	var wy: float = kit.NEST.y - (Y + 0.13)          # the height of the open window here
-	# Stone round the open window, so that there is a hole.
-	var hw := 0.62
-	var hh := 0.62
-	VetKit.box(n, Vector3(w / 2.0 - hw, h, 0.5), Vector3(-(w / 4.0 + hw / 2.0), h / 2.0, -0.25), skin)
-	VetKit.box(n, Vector3(w / 2.0 - hw, h, 0.5), Vector3(w / 4.0 + hw / 2.0, h / 2.0, -0.25), skin)
-	VetKit.box(n, Vector3(hw * 2.0, wy - hh, 0.5), Vector3(0, (wy - hh) / 2.0, -0.25), skin)
-	VetKit.box(n, Vector3(hw * 2.0, h - wy - hh, 0.5), Vector3(0, (h + wy + hh) / 2.0, -0.25), skin)
-	VetKit.box(n, Vector3(3.0, 3.0, 0.1), Vector3(0, wy, -2.6), kit.paint("void"))
-	for s in [-1.0, 1.0]:
-		VetKit.box(n, Vector3(0.1, 3.0, 2.2), Vector3(s * 1.4, wy, -1.5), kit.paint("void"))
-		VetKit.box(n, Vector3(3.0, 0.1, 2.2), Vector3(0, wy + s * 1.4, -1.5), kit.paint("void"))
-	VetKit.box(n, Vector3(w + 0.3, 0.3, 0.8), Vector3(0, h + 0.1, -0.3), kit.paint("dark"))
-	for y in [3.3, 6.7, 10.0]:
-		VetKit.box(n, Vector3(w + 0.1, 0.16, 0.62), Vector3(0, y, -0.25), kit.paint("dark"))
-	for s in [-1.0, 1.0]:
-		VetKit.box(n, Vector3(0.5, h, 0.7), Vector3(s * (w / 2.0 - 0.1), h / 2.0, -0.25), kit.paint("dark"))
-	# The door and the shop windows, shut.
-	VetKit.box(n, Vector3(1.3, 2.5, 0.1), Vector3(0.0, 1.25, 0.02), kit.paint("dark"))
-	VetKit.box(n, Vector3(1.05, 2.3, 0.08), Vector3(0.0, 1.15, 0.06), kit.paint("wood"))
-	for x in [-4.4, 4.4]:
-		VetKit.box(n, Vector3(4.0, 2.1, 0.08), Vector3(x, 1.55, 0.02), kit.paint("dark"))
-		for i in 13:
-			VetKit.box(n, Vector3(3.8, 0.13, 0.05), Vector3(x, 0.62 + i * 0.155, 0.07 + (0.012 if i % 2 else 0.0)), VetKit.worn(Color("4a5560"), 1.2, 0.8, 0.5, 0.4, 0.3, Y))
-	# The other windows: a few lit, one with somebody's washing.
-	for row in 2:
-		for i in 7:
-			var x := -6.0 + i * 2.0
-			var y := wy + row * 3.4
-			if row == 0 and i == 3:
-				continue
-			VetKit.box(n, Vector3(1.24, 1.34, 0.08), Vector3(x, y, 0.01), kit.paint("trim"))
-			var on := [[0, 5], [1, 1], [1, 6]].has([row, i])
-			if on:
-				kit.lightbox(n, Vector3(1.06, 1.16, 0.04), Vector3(x, y, 0.05), Color("ffc27c"), 0.7 if night else 0.9)
-			else:
-				VetKit.box(n, Vector3(1.06, 1.16, 0.04), Vector3(x, y, 0.05), kit.paint("void"))
-			VetKit.box(n, Vector3(0.05, 1.16, 0.05), Vector3(x, y, 0.07), kit.paint("trim"))
-			VetKit.box(n, Vector3(1.4, 0.08, 0.24), Vector3(x, y - 0.7, 0.08), kit.paint("dark"))
-	# His: frame, sill, a curtain that blows.
-	for s in [-1.0, 1.0]:
-		VetKit.box(n, Vector3(0.09, hh * 2.0 + 0.1, 0.2), Vector3(s * (hw + 0.03), wy, 0.0), kit.paint("trim"))
-	VetKit.box(n, Vector3(hw * 2.0 + 0.2, 0.09, 0.2), Vector3(0, wy + hh + 0.03, 0.0), kit.paint("trim"))
-	VetKit.box(n, Vector3(1.5, 0.09, 0.3), Vector3(0, wy - hh - 0.04, 0.05), kit.paint("dark"))
-	VetKit.weld(n)
-	for m in n.get_children():
-		if m is GeometryInstance3D:
-			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## The two rows of houses, with their crystal and towers, and what shuts the
+## far end. The town's own space has its zero at the shuttle's ramp; here it is
+## the door.
+static func _houses(up: Node3D, night: bool) -> void:
+	var n := Node3D.new()
+	n.name = "StreetHouses"
+	up.add_child(n)
+	n.position = -VetPortTown.HOUSE
+	var t := VetPortTown.new(n, night)
+	VetWayCourt.rows(t)
+	VetWayCourt.bars(t)
+	t.finish()
+	VetPortKit.city(n, 1140, Vector2(48, -114), 170.0, [Rect2(-10, -146, 128, 62)], 0.0, 0.6 if night else 1.0, 26.0)
+	for m in n.find_children("*", "GeometryInstance3D", true, false):
+		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func lamp_post(up: Node3D, at: Vector3, rng: RandomNumberGenerator, on: bool) -> void:

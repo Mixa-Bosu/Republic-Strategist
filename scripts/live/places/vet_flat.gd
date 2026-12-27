@@ -12,6 +12,8 @@ extends VetPlace
 ## Cues, each says done(name) when it has run:
 ##   feet      the two wipe their feet, the second one twice
 ##   case      the long case goes down by the door
+##   chat on|off  the two have something to say when you talk to them (VetFlatLines)
+##   cloaks    they take their cloaks off and lay them over the third chair
 ##   pour      tea; he brings you a cup
 ##   cups      the guns out on the plains, and the cups rattle
 ##   cup       he gets up and moves a cup that didn't need moving
@@ -30,8 +32,11 @@ const PAPER_YAW := 26.0
 const LIES := Vector3(0.14, 0.014, -1.46)      ## and where it comes down
 const STAND := "gest/idle_neutral"
 const EASE := "walk/at_ease_front"
+const DIES := "loco/death_front_head"
 
 var state := "tea"
+var cloaks := {}              ## id -> the cloak he came in
+var _landing := false          ## the landing itself is outside his door (vet_breach)
 var man := {}                  ## id -> VetLiftMan: hands, seats, looks
 var legs := {}                 ## id -> VetFieldsMan: walks
 var parts := {}
@@ -46,6 +51,7 @@ var _beat := 0.0
 var _stopped := false          ## the clock on the wall has stopped
 var _held := {}                ## node -> how it sits in whose hand
 var _busy := {}                ## id -> a cue has him
+var _gone := {}                ## and who is dead: nothing moves him any more
 var _sat := false
 var _still := 0.0
 var _was := {}
@@ -71,7 +77,7 @@ func build(args: Array) -> void:
 	state = String(args[0]) if not args.is_empty() else "tea"
 	var shot := state == "shot"
 	out_there = K.city(self, env, rng)
-	parts = K.build(self, self, state, rng)
+	parts = K.build(self, self, state, rng, not _landing)
 	glass = VetFlatGlass.make(self, rng, shot)
 	_marks()
 	_door()
@@ -114,7 +120,7 @@ func _marks() -> void:
 
 func _people(shot: bool) -> void:
 	for role in ["first", "second"]:
-		var r := person(role, role if not shot else "low_" + role, {"set": "loco", "gun": true} if shot else {})
+		var r := person(role, "low_" + role, {"set": "loco", "gun": true}) if shot else _in_his_cloak(role)
 		if not shot:
 			_own(role, r, "plain", EASE)
 	var o := Odom.make(self)
@@ -154,16 +160,8 @@ func _own(id: String, r: TrooperRig, gait: String, stand: String) -> void:
 
 ## His front door slides, as they all do up here, and shuts by itself.
 func _door() -> void:
-	var leaf := Node3D.new()
-	leaf.name = "Door"
-	add_child(leaf)
-	var steel := VetKit.worn(Color("6e747c"), 3.0, 0.5, 0.4, 0.4, 0.2)
-	VetKit.box(leaf, Vector3(1.06, 2.12, 0.05), Vector3(0, 1.06, 0), steel)
-	VetKit.box(leaf, Vector3(0.05, 0.16, 0.08), Vector3(-0.42, 1.05, 0), VetKit.worn(Color("a07a36"), 1.5, 0.5, 0.3, 0.7, 0.0))
-	for y in [0.45, 1.65]:
-		VetKit.box(leaf, Vector3(0.86, 0.62, 0.062), Vector3(0, y, 0), VetKit.worn(Color("5d646e"), 2.0, 0.6, 0.45, 0.4, 0.2))
-	VetKit.weld(leaf)
-	leaf.position = K.DOOR + Vector3(1.04 if state != "shot" else 0.0, 0, 0.10)
+	var leaf := VetFlatRoom.door_leaf(self)
+	leaf.position = K.DOOR + Vector3(1.10 if state != "shot" else 0.0, 0, 0.10)
 	parts["door"] = leaf
 	_door_open = state != "shot"
 
@@ -179,38 +177,32 @@ func _doors(delta: float) -> void:
 	var to := 1.0 if _door_open else 0.0
 	if state != "shot" and not is_equal_approx(_door_k, to):
 		_door_k = move_toward(_door_k, to, delta / 0.9)
-		(parts.door as Node3D).position.x = K.DOOR.x + 1.04 * TrooperRig.ease(_door_k)
+		(parts.door as Node3D).position.x = K.DOOR.x + 1.10 * TrooperRig.ease(_door_k)
 
 
 func _small_things(shot: bool) -> void:
-	_steam_from(K.KETTLE + Vector3(-0.09, 0.22, -0.05), 6, 0.10, "kettle")
 	if shot:
 		return
-	# The tray by the kettle: your cup on its saucer, and the pot.
-	var pot := VetProps.put(self, "teapot", K.POT, 180)
-	_tea["pot"] = pot
-	_tea["cup"] = _cup("cup", K.CUP, -60)
+	_steam_from(K.BOILER + Vector3(0, 0.45, 0), 5, 0.085, "kettle")
+	# Under the spout: your cup.
+	_tea["cup"] = _cup(CREAM, K.CUP, -60, false)
 	# On the table: two more, that nobody has asked to move.
 	var on := Vector3(0, K.TABLE_TOP, 0)
-	_tea["blue"] = _cup("cup_blue", K.TABLE + on + Vector3(-0.10, 0, -0.16), 30)
-	_tea["third"] = _cup("cup", K.TABLE + on + Vector3(-0.16, 0, 0.17), 200)
-	var s := VetProps.put(self, "pot_sugar", K.TABLE + on + Vector3(0.14, 0, 0.06), 50)
+	_tea["blue"] = _cup(BLUE, K.TABLE + on + Vector3(-0.10, 0, -0.17), 30, true)
+	_tea["third"] = _cup(CREAM, K.TABLE + on + Vector3(-0.17, 0, 0.17), 200, true)
+	var s := VetFlatThings.sweet(self, K.TABLE + on + Vector3(0.14, 0, 0.06))
 	_cups.append([s, s.position, 3.7])
-	# His own is on the stool.
-	_tea["his"] = _cup("cup_tea", K.HIS_STOOL + Vector3(0.0, 0.464, -0.02), -20)
+	# His own is on the little table at his right hand.
+	_tea["his"] = _cup(BLUE, K.HIS_STOOL + Vector3(0.0, K.HIS_TOP, -0.02), -20, true)
 	_tin()
 
+const CREAM := "a99a7c"
+const BLUE := "3c5f68"
 
-## A cup on a saucer, as one thing you can pick up.
-func _cup(kind: String, at: Vector3, yaw: float) -> Node3D:
-	var n := Node3D.new()
-	n.name = "Cup"
-	add_child(n)
-	n.position = at
-	n.rotation_degrees.y = yaw
-	VetProps.put(n, "saucer", Vector3.ZERO)
-	VetProps.put(n, kind, Vector3(0, 0.007, 0)).name = "On"
-	_cups.append([n.get_node("On"), Vector3(0, 0.007, 0), rng.randf() * 9.0])
+
+func _cup(col: String, at: Vector3, yaw: float, full: bool) -> Node3D:
+	var n := VetFlatThings.cup(self, at, yaw, col, full)
+	_cups.append([n.get_node("On"), Vector3.ZERO, rng.randf() * 9.0])
 	return n
 
 
@@ -254,7 +246,8 @@ func _after_it() -> void:
 	_stopped = true
 	var o: TrooperRig = men.odom
 	o.transform = marks["fallen"]
-	o.play_anim("loco/death_front_head", 0.0, 2.7)
+	_dead("odom")
+	o.play_anim(DIES, 0.0, 0.985)
 	o.clip_speed(0.0)
 	Odom.face(o).stare = true
 	_no_more_standing(0.0)
@@ -265,12 +258,16 @@ func _after_it() -> void:
 	docket.basis = Basis(Vector3.UP, deg_to_rad(24)) * Basis(Vector3.RIGHT, deg_to_rad(-90))
 	docket.shine(0.16)
 	var t: Node3D = parts.table
-	t.position = Vector3(-0.05, 0.40, -0.42)
-	t.rotation_degrees = Vector3(0, 25, 96)
-	for e in [["cup", Vector3(0.30, 0.03, 0.12), 80], ["saucer", Vector3(0.62, 0.004, -0.42), 0], ["cup_blue", Vector3(0.75, 0.035, 0.30), -84], ["teapot", Vector3(2.62, 0.07, 1.12), 74], ["pot_sugar", Vector3(-0.5, 0.045, -0.95), 88]]:
-		var c := VetProps.put(self, e[0], e[1], rng.randf() * 360.0)
-		c.rotation_degrees.z = e[2]
+	# (on the rim of its top and the ends of its feet)
+	t.position = Vector3(-0.05, 0.312, -0.42)
+	t.rotation_degrees = Vector3(0, 25, 80)
+	for e in [[CREAM, Vector3(0.30, 0.037, 0.12)], [BLUE, Vector3(0.75, 0.037, 0.30)], [BLUE, Vector3(-0.42, 0.037, -0.78)]]:
+		var c := VetFlatThings.cup(self, e[1], rng.randf() * 360.0, e[0], false)
+		c.rotation_degrees.z = 90
+	VetFlatThings.sweet(self, Vector3(-0.5, 0.05, -0.35)).rotation_degrees = Vector3(0, 40, 90)
 	_throw_sheets(true)
+	for how in ["left", "right"]:
+		VetFlatCloak.lying(self, _third(), how, _whose("first" if how == "left" else "second"))
 	_swing = Vector2(0.16, 0.10)
 	_blow()
 
@@ -312,6 +309,9 @@ func tick(delta: float) -> void:
 	_steaming(delta)
 	_blowing(delta)
 	_ticking(delta)
+	(parts.helper as VetFlatHelper).tick(delta, men.odom.position + Vector3(0, 1.5, 0) if _busy.has("odom") else _you())
+	if parts.holo.has("turn"):
+		(parts.holo.turn as Node3D).rotation.y = _clock * 0.30
 
 
 ## His legs, his hands; and if the story has walked him off, they're his again.
@@ -455,7 +455,7 @@ func _ticking(delta: float) -> void:
 	if _stopped:
 		return
 	_beat += delta
-	VetProps.clock_at(parts.clock, 7.3 + _clock / 5000.0)
+	VetFlatThings.chrono_at(parts.chrono, 26280.0 + _clock)
 	if _beat >= 1.0:
 		_beat -= 1.0
 		Sfx.play_from("ui_tab", self, Vector3(-2.55, 1.7, 2.6), -27.0, 0.02, 0.62)
@@ -545,6 +545,66 @@ func _carry(id: String) -> void:
 			thing.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_euler(t), at)
 		else:
 			thing.global_transform = h * (e.off as Transform3D)
+
+
+## A hand round a cup, from the side of it. c: says where the middle of the cup
+## is now. off: how far the hand still is from it: [out to its side, back
+## towards him, up].
+func _round(m: VetLiftMan, s: String, c: Callable, grip := 0.62, off := Vector3.ZERO, tilt := -0.18) -> Callable:
+	var side := 1.0 if s == "l" else -1.0
+	return func() -> Array:
+		var p: Vector3 = c.call()
+		var f := p - m.on_him("chest", Vector3(side * 0.19, 1.42, 0.0))
+		f.y = 0.0
+		f = Basis(Vector3.UP, deg_to_rad(-side * 14.0)) * f.normalized()
+		var n := Vector3.UP.cross(f) * -side
+		var at := p - n * (GRASP + off.x) - f * (0.022 + off.y) + Vector3(0, off.z - 0.022, 0)
+		return [at, (f + Vector3(0, tilt, 0)).normalized(), n, grip, Vector3(side * 0.55, -0.85, -0.2)]
+
+const GRASP := 0.045           ## from his palm to the middle of a cup
+const NEAR := Vector3(0.045, 0.075, 0.075)     ## where a hand is before it goes round a cup ...
+const BY := Vector3(0.016, 0.030, 0.004)       ## ... on its way in, its fingers past it ...
+const OFF := Vector3(0.055, 0.085, 0.060)      ## ... and when it has let go of it
+
+## The middle of a cup that stands there.
+static func _mid(at: Vector3) -> Vector3:
+	return at + Vector3(0, VetFlatThings.CUP_MID, 0)
+
+
+## His hand comes to the side of the cup, in along it, and shuts.
+func _grasp(m: VetLiftMan, s: String, c: Callable, secs := 1.0) -> void:
+	m.hand(s, _round(m, s, c, 0.10, NEAR), secs * 0.60)
+	await _wait(secs * 0.50)
+	m.hand(s, _round(m, s, c, 0.10, BY), secs * 0.30)
+	await _wait(secs * 0.25)
+	m.hand(s, _round(m, s, c, 0.62), secs * 0.24)
+	await _wait(secs * 0.25)
+
+
+## His fingers open, and only then his hand goes: back the way it came.
+func _ungrasp(m: VetLiftMan, s: String, c: Callable) -> void:
+	m.hand(s, _round(m, s, c, 0.06, Vector3(0.012, 0.010, 0.0)), 0.20)
+	await _wait(0.17)
+	m.hand(s, _round(m, s, c, 0.10, OFF), 0.42)
+	await _wait(0.34)
+
+
+## From then on it goes where his hand goes.
+func _pick_up(m: VetLiftMan, id: String, s: String, cup: Node3D, secs := 1.0) -> void:
+	await _grasp(m, s, func(): return _mid(cup.global_position), secs)
+	_take(cup, id, s)
+
+
+## And down: over where it goes, onto it, and he lets go.
+func _set_down(m: VetLiftMan, s: String, cup: Node3D, at: Vector3, yaw: float, secs := 1.1, loud := -19.0) -> void:
+	var c := func(): return _mid(at)
+	m.hand(s, _round(m, s, c, 0.62, Vector3(0, 0, 0.085)), secs * 0.62)
+	await _wait(secs * 0.55)
+	m.hand(s, _round(m, s, c), secs * 0.42)
+	await _wait(secs * 0.43)
+	await _put_down(cup, Transform3D(Basis(Vector3.UP, yaw), at), 0.08)
+	Sfx.play_from("spoon_bowl_2", self, at, loud, 0.05, 1.5)
+	await _ungrasp(m, s, c)
 
 
 ## He's ours for a cue.
@@ -705,6 +765,11 @@ func _rise() -> void:
 func cue(what: String, args := []) -> bool:
 	if super(what, args):
 		return true
+	if what == "chat":
+		for id in ["first", "second"]:
+			if stage != null:
+				stage.walkabout.chat(id, VetFlatLines.of(id) if args.is_empty() or String(args[0]) != "off" else "off")
+		return true
 	if not has_method("_do_" + what):
 		return false
 	_cue(what, args)
@@ -714,6 +779,129 @@ func cue(what: String, args := []) -> bool:
 func _cue(what: String, _args: Array) -> void:
 	await call("_do_" + what)
 	done.emit(what)
+
+
+# ---------------------------------------------------------------- their cloaks
+
+func _third() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(K.THIRD_YAW)), K.THIRD)
+
+
+## A man's own cloth, if he has one ("" the regiment's).
+func _whose(role: String) -> String:
+	var l := VetMen.look(role)
+	return String(Bodygroups.decode(l.trim_prefix("clone_unassigned:")).get("cloth", "")) if l.begins_with("clone_unassigned:") else ""
+
+
+## One of the two as he comes in: the cloak on, all his own kit under it.
+func _in_his_cloak(role: String) -> TrooperRig:
+	var r := TrooperRig.create(VetMen.TALL, Color.WHITE, VetFlatCloak.look(role), true)
+	r.anim_set = "hub"
+	add_child(r)
+	r.transform = marks[role]
+	men[role] = r
+	VetMen.dress(r)
+	r.slung = 1.0
+	r.armed = false      # (his hands don't know about it)
+	cloaks[role] = VetFlatCloak.on(r)
+	return r
+
+
+## Off with them, and over the chair nobody sits in.
+func _do_cloaks() -> void:
+	var c := _third()
+	_cloak_off("second", 0.0, "right", [Vector3(0.6, 0, 1.85), Vector3(-0.35, 0, 1.55), c * Vector3(-0.36, 0, -0.93)], K.THIRD_YAW)
+	await _cloak_off("first", 2.5, "left", [Vector3(-0.75, 0, 1.95), c * Vector3(0.36, 0, -0.95)], K.THIRD_YAW)
+
+
+## How the collar goes, from beside his neck over his helmet and down before
+## him: his own space, out to that hand's side, up, ahead.
+const OVER_HEAD := [Vector3(0.13, 1.50, 0.03), Vector3(0.215, 1.74, 0.05), Vector3(0.185, 1.95, 0.13), Vector3(0.18, 1.80, 0.40), Vector3(0.16, 1.40, 0.44), Vector3(0.13, 1.16, 0.37)]
+
+func _cloak_off(id: String, wait: float, how: String, way: Array, yaw: float) -> void:
+	await _wait(wait)
+	await _until(func(): return not _busy.has(id), 14.0)
+	var c: VetFlatCloak = cloaks.get(id)
+	if c == null:
+		return
+	var home := id
+	var m := _have(id)
+	var r: TrooperRig = men[id]
+	cloaks.erase(id)
+	m.look(func(): return r.global_transform * Vector3(0, 0.9, 1.0), 0.5)
+	# both hands to his collar
+	for s in ["l", "r"]:
+		m.hand(s, _at_collar.bind(m, c, s), 0.62, Vector3(0.10 if s == "l" else -0.10, 0, 0.10))
+	await _wait(0.66)
+	# up over his helmet, and down before him
+	c.grab()
+	Sfx.play_from("job_cloth", self, r.position + Vector3(0, 1.5, 0), -9.0)
+	var began := _clock
+	var secs := 1.55
+	for s in ["l", "r"]:
+		m.hand(s, _over_head.bind(m, s, func(): return clampf((_clock - began) / secs, 0.0, 1.0)), 0.12)
+	m.turn("chest", Vector3(9, 0, 0), 0.5)
+	m.turn("chest", Vector3.ZERO, 0.6, 1.0)
+	await _wait(secs * 0.36)
+	c.scarf_off()
+	await _wait(secs * 0.14)
+	c.bare()
+	await _wait(secs * 0.32)
+	c.bunch(0.42, 0.5)
+	await _wait(secs * 0.18)
+	m.look_free(0.5)
+	# over to the chair with it
+	await _go(id, way, yaw, 1.05)
+	var chair := _third()
+	m.look(func(): return chair * Vector3(0.16 if how == "left" else -0.17, 0.92, -0.47), 0.4)
+	m.turn("spine", Vector3(20, 0, 0), 0.6)
+	for s in ["l", "r"]:
+		m.hand(s, _on_chair.bind(m, chair, how, s), 0.65, Vector3(0, 0.10, 0))
+	await _wait(0.28)
+	c.lay(chair, how, 0.85)
+	Sfx.play_from("job_cloth", self, chair.origin + Vector3(0, 0.8, 0), -8.0, 0.05, 0.9)
+	await _wait(0.95)
+	c.queue_free()
+	m.let_go("l", 0.7)
+	m.let_go("r", 0.75)
+	m.turn("spine", Vector3.ZERO, 0.8)
+	m.look_free(0.6)
+	_back_to_the_door(home)
+
+
+func _back_to_the_door(id: String) -> void:
+	await _wait(0.5)
+	var at: Transform3D = marks["door_" + id]
+	await _go(id, [Vector3(-0.9, 0, 1.85), at.origin] if id == "first" else [Vector3(0.6, 0, 1.7), at.origin], rad_to_deg(at.basis.get_euler().y), 0.95)
+	await _let_go(id, 0.5)
+
+
+func _at_collar(m: VetLiftMan, c: VetFlatCloak, s: String) -> Array:
+	var k := 1.0 if s == "l" else -1.0
+	var b := m.rig.global_basis.orthonormalized()
+	return [c.collar(s) + b * Vector3(k * 0.012, 0.018, 0.02), b * Vector3(-k * 0.45, 0.10, -0.88), b * Vector3(-k * 0.35, -0.92, -0.10), 0.55, Vector3(k * 0.75, -0.60, 0.35)]
+
+
+func _over_head(m: VetLiftMan, s: String, u: Callable) -> Array:
+	var k := 1.0 if s == "l" else -1.0
+	var t: float = TrooperRig.ease(u.call()) * (OVER_HEAD.size() - 1)
+	var i := mini(int(t), OVER_HEAD.size() - 2)
+	var p := func(j: int) -> Vector3: return OVER_HEAD[clampi(j, 0, OVER_HEAD.size() - 1)]
+	var at: Vector3 = (p.call(i) as Vector3).cubic_interpolate(p.call(i + 1), p.call(i - 1), p.call(i + 2), t - i)
+	var e := clampf(t / 3.0, 0.0, 1.0)      # (his hands turn over with it)
+	var f := Vector3(-0.45, 0.10, -0.88).slerp(Vector3(-0.25, 0.45, 0.86), e).normalized()
+	var n := Vector3(-0.35, -0.92, -0.10).slerp(Vector3(-0.95, 0.15, -0.20), e).normalized()
+	var b := m.rig.global_basis.orthonormalized()
+	var flip := Vector3(k, 1, 1)
+	return [m.rig.global_transform * (at * flip), b * (f * flip), b * (n * flip), 0.9, Vector3(k * 0.80, -0.35 - 0.35 * absf(e - 0.5), 0.35)]
+
+
+## Down onto the back of the chair with both.
+func _on_chair(m: VetLiftMan, chair: Transform3D, how: String, s: String) -> Array:
+	var k := 1.0 if s == "l" else -1.0
+	var b := m.rig.global_basis.orthonormalized()
+	var at := chair * Vector3((0.16 if how == "left" else -0.17) + k * 0.11, 0.985, -0.485)
+	return [at, b * Vector3(-k * 0.2, -0.15, 0.95), b * Vector3(0, -1, -0.1), 0.35, Vector3(k * 0.7, -0.6, -0.2)]
 
 
 # ---------------------------------------------------------------- the two at the door
@@ -796,67 +984,96 @@ func _step_aside() -> void:
 
 func _do_pour() -> void:
 	var m := _have("odom")
-	var pot: Node3D = _tea.pot
 	var cup: Node3D = _tea.cup
-	var base := pot.transform
+	var lever: Node3D = parts.lever
 	if m.rig.position.distance_to(marks.kettle.origin) > 0.35:
 		await _go("odom", [marks.kettle.origin], 90.0, 1.1)
 	m.walk(marks.kettle.origin, 90, 0.7)
 	m.look(func(): return cup.global_position, 0.5)
 	m.turn("spine", Vector3(9, 0, 0), 0.8)
-	# his right hand on the pot, his left by the cup
-	m.hand("r", func(): return [pot.global_transform * Vector3(0, 0.095, -0.145), Vector3(1.0, -0.12, -0.25), Vector3(-0.1, 0.05, -1.0), 0.72, Vector3(-0.6, -0.8, -0.1)], 0.8, Vector3(0, 0.05, 0))
-	m.hand("l", func(): return [cup.global_position + Vector3(-0.03, 0.045, -0.085), Vector3(1.0, -0.2, 0.25), Vector3(0.0, -0.25, 1.0), 0.3, Vector3(0.7, -0.7, -0.1)], 0.9)
-	await _wait(0.95)
-	Sfx.play_from("tray", self, K.POT, -20.0, 0.1, 1.5)
-	var up := Transform3D(base.basis, Vector3(3.10, 1.06, 1.06))
-	var tip := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-38)) * base.basis, Vector3(3.10, 1.058, 1.048))
-	await _slide(pot, up, 0.6)
-	await _slide(pot, tip, 0.42)
-	var tea := VetKit.rod(self, Vector3(3.10, 1.052, 0.862), Vector3(3.10, 0.965, 0.856), 0.0035, _tea_paint())
-	tea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Sfx.play_from("water_splash_1", self, K.CUP, -27.0, 0.05, 1.9)
-	await _wait(0.55)
-	(cup.get_node("On") as MeshInstance3D).mesh = VetProps.mesh_of("cup_tea")
-	_steam_from(K.CUP, 5, 0.055, "cup")
-	await _wait(0.6)
-	tea.queue_free()
-	await _slide(pot, up, 0.32)
-	await _slide(pot, base, 0.5)
-	m.let_go("r", 0.45)
-	await _wait(0.2)
-	# the saucer in his right hand, and round with it to you
-	m.hand("r", func(): return [cup.global_position + Vector3(-0.055, 0.004, 0.03), Vector3(0.85, 0.0, -0.45), Vector3(-0.1, 1.0, 0.0), 0.35, Vector3(-0.5, -0.8, -0.2)], 0.6, Vector3(0, 0.03, 0.05))
-	await _wait(0.62)
-	_take(cup, "odom", "r")
+	# his right hand round the cup under the spout, his left on the lever
+	m.hand("l", _on_lever, 0.85, Vector3(0.05, 0, 0))
+	await _grasp(m, "r", func(): return _mid(cup.global_position), 1.1)
+	Sfx.play_from("job_ratchet" if Sfx.has("job_ratchet") else "ui_tab", self, K.BOILER, -22.0, 0.05, 0.8)
+	await _pull(lever, 0.0, 0.9, 0.35)
+	await _fill(cup)
+	await _pull(lever, 0.9, 0.0, 0.3)
 	m.let_go("l", 0.6)
+	await _wait(0.15)
+	# up with it (it's full), and round with it to you
+	_take(cup, "odom", "r")
+	m.hand("r", _round(m, "r", func(): return Vector3(2.99, 1.075, 1.10)), 0.55)
+	await _wait(0.4)
 	m.turn("spine", Vector3.ZERO, 0.8)
-	m.hand("r", func(): return [m.on_him("chest", Vector3(-0.13, 1.09, 0.36)), m.way_on_him("chest", Vector3(0.35, 0.05, 0.9)), Vector3(0, 1, 0), 0.35, Vector3(-0.45, -0.85, -0.2)], 0.7)
-	await _wait(0.35)
-	await _go("odom", [Vector3(2.15, 0, 0.25), Vector3(1.42, 0, -0.95), Vector3(1.16, 0, -1.7), Vector3(1.14, 0, -2.08)], 66.0, 1.2)
-	# "Here." ... and as you've got your hands full of helmet, on the sill by you
+	m.hand("r", _round(m, "r", func(): return m.on_him("chest", Vector3(-0.07, 1.14, 0.335)), 0.62, Vector3.ZERO, -0.05), 0.75)
+	await _wait(0.4)
+	m.look(func(): return cup.global_position + m.rig.global_basis.z * 0.5, 0.5)
+	await _go("odom", [Vector3(2.15, 0, 0.25), Vector3(1.60, 0, -0.70), Vector3(1.20, 0, -1.20)], 118.0, 1.2)
 	m.look(_you, 0.4)
-	m.hand("r", func(): return [Vector3(1.60, 1.0, -1.90), Vector3(0.9, 0.05, 0.4), Vector3(0, 1, 0), 0.3, Vector3(-0.45, -0.85, -0.2)], 0.7)
-	await _wait(1.25)
-	var there := Vector3(K.YOUR_CUP.x, K.YOUR_CUP.y, K.YOUR_CUP.z)
+	await _wait(0.5)
+	# there's a tray on the chair's arm. It was hers
+	var there := K.your_cup()
 	m.look(there, 0.5)
-	m.walk(Vector3(1.28, 0, -2.26), 140, 1.15)
-	m.hand("r", func(): return [there + Vector3(-0.05, 0.05, 0.05), Vector3(0.62, -0.05, -0.75), Vector3(0, 1, 0), 0.35, Vector3(-0.45, -0.85, -0.2)], 1.15, Vector3(0, 0.12, 0))
-	m.turn("spine", Vector3(20, 0, 0), 1.0)
-	m.sink(Vector3(0, -0.07, -0.05), 1.0)
+	m.walk(Vector3(1.17, 0, -1.27), 118, 0.6)
+	m.turn("spine", Vector3(27, 0, -3), 1.1)
+	m.turn("chest", Vector3(6, 0, -5), 1.1)
+	m.sink(Vector3(0, -0.13, -0.09), 1.1)
 	m.hand("l", _on_his_thigh.bind(m), 0.95, Vector3(0.04, 0, 0.06))
-	await _wait(1.17)
-	await _put_down(cup, Transform3D(Basis(Vector3.UP, 0.4), there), 0.2)
-	Sfx.play_from("spoon_bowl_2", self, there, -20.0, 0.05, 1.4)
+	await _wait(0.25)
+	await _set_down(m, "r", cup, there, 0.4, 1.3)
 	m.let_go("r", 0.7)
 	m.let_go("l", 0.8, 0.15)
-	m.sink(Vector3.ZERO, 0.8)
-	m.turn("spine", Vector3.ZERO, 0.8)
+	m.sink(Vector3.ZERO, 0.9)
+	m.turn("chest", Vector3.ZERO, 0.8)
+	m.turn("spine", Vector3.ZERO, 0.9)
 	m.look(_you, 0.6)
-	await _wait(0.4)
+	await _wait(0.75)
 	m.walk(marks.window.origin, 62, 1.75)
 	await _wait(1.8)
 	_ease_off("odom", 0.7)
+
+
+func _on_lever() -> Array:
+	var knob := (parts.lever as Node3D).global_transform * VetFlatThings.LEVER
+	var n := Vector3(0.86, -0.50, 0.05).normalized()
+	return [knob - n * 0.036 - Vector3(0.01, 0.03, 0), Vector3(0.50, 0.85, 0.10), n, 0.55, Vector3(0.7, -0.7, -0.1)]
+
+
+func _pull(lever: Node3D, from: float, to: float, secs: float) -> void:
+	var began := _clock
+	while _clock < began + secs:
+		await _went
+		lever.rotation.x = lerpf(from, to, TrooperRig.ease(minf(1.0, (_clock - began) / secs)))
+	lever.rotation.x = to
+
+
+## Tea runs out of the spout and rises in the cup.
+func _fill(cup: Node3D) -> void:
+	var top := K.BOILER + Vector3(K.CUP.x - K.BOILER.x, 0.188, 0)
+	var tea := cup.get_node("On/Tea") as Node3D
+	var run := VetKit.rod(self, top, K.CUP + Vector3(0, 0.014, 0), 0.0032, _tea_paint())
+	run.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var long := top.y - K.CUP.y - 0.014
+	Sfx.play_from("water_splash_1", self, K.CUP, -27.0, 0.05, 1.9)
+	tea.visible = true
+	_steam_from(K.CUP, 5, 0.055, "cup")
+	var began := _clock
+	var secs := 2.1
+	while _clock < began + secs + 0.12:
+		var t := _clock - began
+		var level := lerpf(0.013, 0.062, minf(1.0, t / secs))
+		tea.position.y = level
+		tea.scale = Vector3(lerpf(0.80, 1.0, minf(1.0, t / secs)), 1, 0)
+		tea.scale.z = tea.scale.x
+		# (it falls at first, and breaks off at the end)
+		var high := top.y if t < secs else lerpf(top.y, K.CUP.y + level, (t - secs) / 0.12)
+		var low := lerpf(top.y, K.CUP.y + level, minf(1.0, t / 0.10))
+		run.scale.y = maxf(0.001, (high - low) / long)
+		run.position.y = (high + low) * 0.5
+		await _went
+	tea.position.y = 0.062
+	tea.scale = Vector3.ONE
+	run.queue_free()
 
 
 ## An old back: when he bends down to something he leans on himself.
@@ -920,35 +1137,49 @@ func _do_cup() -> void:
 	m.walk(marks.table.origin, 34, 1.0)
 	await _wait(0.7)
 	var by := cup.position
-	m.turn("spine", Vector3(26, 0, 0), 0.8)
-	m.sink(Vector3(0, -0.05, -0.04), 0.8)
+	m.turn("spine", Vector3(36, 0, -3), 0.95)
+	m.turn("chest", Vector3(9, 0, -5), 0.95)
+	m.sink(Vector3(0, -0.16, -0.10), 0.95)
 	m.hand("l", _on_his_thigh.bind(m), 0.8, Vector3(0.04, 0, 0.06))
-	m.hand("r", func(): return [cup.global_position + Vector3(-0.045, 0.03, -0.04), Vector3(0.45, -0.55, 0.6), Vector3(0.55, -0.35, 0.6), 0.5], 0.75, Vector3(0, 0.06, 0))
-	await _wait(0.82)
+	var c := func(): return _mid(cup.global_position)
+	await _grasp(m, "r", c, 1.0)
 	Sfx.play_from("spoon_bowl_1", self, by, -22.0, 0.05, 1.5)
 	await _slide(cup, Transform3D(Basis(Vector3.UP, 1.1), by + Vector3(0.085, 0, 0.05)), 0.6)
 	await _wait(0.22)
 	await _slide(cup, Transform3D(Basis(Vector3.UP, 0.75), by + Vector3(0.07, 0, 0.045)), 0.35)      # (no. There.)
+	await _ungrasp(m, "r", c)
+	m.turn("chest", Vector3.ZERO, 0.8)
+	m.turn("spine", Vector3.ZERO, 1.0)
+	m.sink(Vector3.ZERO, 0.9)
 	m.let_go("r", 0.7)
 	m.let_go("l", 0.8, 0.1)
-	m.turn("spine", Vector3.ZERO, 0.8)
-	m.sink(Vector3.ZERO, 0.7)
-	await _wait(0.5)
+	await _wait(0.4)
 	m.look_free(0.6)
 	m.walk(marks.odom_chair.origin, K.HIS_YAW, 1.25)
 	await _wait(1.15)
 	await _sit()
-	# his own cup, from the stool
+	# his own cup, from the little table
 	var his: Node3D = _tea.his
 	m.look(func(): return his.global_position, 0.4)
-	m.hand("r", func(): return [his.global_position + Vector3(0.05, 0.012, -0.05), Vector3(-0.45, -0.1, 0.85), Vector3(-0.1, 1.0, 0.0), 0.35, Vector3(-0.7, -0.6, -0.4)], 0.7, Vector3(-0.05, 0.05, 0))
-	await _wait(0.72)
-	_take(his, "odom", "r")
-	m.hand("r", func(): return [m.on_him("chest", Vector3(-0.05, 1.19, 0.31)), m.way_on_him("chest", Vector3(0.75, 0.0, 0.65)), Vector3(0, 1, 0), 0.35, Vector3(-0.6, -0.8, -0.1)], 0.8, Vector3(0, 0.03, 0))
+	m.turn("chest", Vector3(6, 0, -6), 0.8)
+	await _pick_up(m, "odom", "r", his, 1.0)
+	m.turn("chest", Vector3.ZERO, 0.9)
+	m.hand("r", _round(m, "r", func(): return _mid(_his_place()) + Vector3(0, 0.09, 0)), 0.35)
+	await _wait(0.22)
+	m.hand("r", _round(m, "r", _before_him.bind(m), 0.62, Vector3.ZERO, -0.05), 0.8)
 	await _wait(0.5)
 	m.look(_you, 0.5)
 	await _wait(0.4)
 	_busy.erase("odom")
+
+
+## Where his own cup stands, and where he holds it.
+func _his_place() -> Vector3:
+	return K.HIS_STOOL + Vector3(0.0, K.HIS_TOP, -0.02)
+
+
+func _before_him(m: VetLiftMan) -> Vector3:
+	return m.on_him("chest", Vector3(-0.04, 1.17, 0.32))
 
 
 func _do_shake() -> void:
@@ -960,11 +1191,9 @@ func _do_shake() -> void:
 		Sfx.play_from(["spoon_bowl_3", "spoon_bowl_1"][i % 2], self, his.position, -24.0, 0.2, 2.0)
 		await _wait(0.2)
 	if _held.has(his):
-		var at := K.HIS_STOOL + Vector3(0.0, 0.464, -0.02)
-		m.hand("r", func(): return [at + Vector3(0.05, 0.03, -0.05), Vector3(-0.45, -0.1, 0.85), Vector3(-0.1, 1.0, 0.0), 0.35, Vector3(-0.7, -0.6, -0.4)], 1.0, Vector3(0, 0.04, 0))
-		await _wait(1.02)
-		await _put_down(his, Transform3D(Basis(Vector3.UP, -0.35), at), 0.16)
-		Sfx.play_from("spoon_bowl_2", self, at, -17.0, 0.1, 1.5)
+		m.turn("chest", Vector3(6, 0, -6), 0.8)
+		await _set_down(m, "r", his, _his_place(), -0.35, 1.25, -17.0)
+		m.turn("chest", Vector3.ZERO, 0.8)
 	# one hand over the other, so that you don't see it
 	m.hand("r", func(): return [m.on_him("pelvis", Vector3(-0.02, 0.995, 0.30)), m.way_on_him("pelvis", Vector3(0.7, -0.25, 0.6)), Vector3(0, -1, 0.1), 0.55], 0.8, Vector3(0, 0.08, 0))
 	m.hand("l", func(): return [m.palm("r") + Vector3(0, 0.055, 0), m.way_on_him("pelvis", Vector3(-0.7, -0.25, 0.6)), Vector3(0, -1, 0.1), 0.6], 0.9, Vector3(0, 0.05, 0))
@@ -1261,6 +1490,7 @@ func _fall(m: VetLiftMan) -> void:
 			m._hands[s].aim = func() -> Array:
 				var c := m.moved("chest")
 				return [c * (x * (a[0] as Vector3)), c.basis * (x.basis * a[1]), c.basis * (x.basis * a[2]), a[3], a[4]]
+	_dead("odom")
 	m.let_go("l", 0.78)
 	m.let_go("r", 0.88)
 	m.look_free(0.35)
@@ -1268,8 +1498,8 @@ func _fall(m: VetLiftMan) -> void:
 	m.turn("spine", Vector3.ZERO, 0.6)
 	m.turn("chest", Vector3.ZERO, 0.6)
 	_no_more_standing()
-	m.rig.play_anim("loco/death_front_head", 0.3, 0.12)
-	m.rig.clip_speed(1.12)
+	m.rig.play_anim(DIES, 0.26, 0.15)
+	m.rig.clip_speed(1.16)
 	# it turns him, and his boots go along with him for a step or two; then they don't
 	m.walk(HOLD, FALL_YAW, 0.6)
 	await _wait(0.45)
@@ -1278,9 +1508,24 @@ func _fall(m: VetLiftMan) -> void:
 	m.foot_free("r", 0.4)
 	await _wait(0.80)
 	Sfx.play_from("body_fall_1", self, HOLD + Vector3(-0.2, 0, 0.5), -5.0)
-	await _wait(1.3)
-	m.done_with()
-	m.rig.clip_speed(0.0) if m.rig.clip_time() > 2.6 else null
+	# (as long as his clip has left, and there he stays)
+	await _until(func(): return m.rig.clip_left() < 0.05, 2.5)
+	m.rig.clip_speed(0.0)
+	# (no done_with() here: as that let go of him his back came up off the floor and
+	# went round once, half a second, just as the picture went dark. Casper: "After
+	# he gets shot he stands up a bit")
+
+
+## He won't get up again: the scene player, who gives a man who has stood long
+## enough another way of standing, has no more to say about him.
+func _dead(id: String) -> void:
+	_gone[id] = true
+	var stage := get_parent().get_parent() as LiveStage if get_parent() != null else null
+	if stage != null and stage.men.has(id):
+		var lm: LiveMan = stage.men[id]
+		lm.pose = DIES
+		lm.looks = Vector3.INF
+		lm.stood = INF
 
 
 ## He's off his feet for good: nothing holds his back up straight, or his boots
@@ -1326,7 +1571,7 @@ func _docket_flies() -> void:
 
 ## The cups on the sill and the table go where the glass goes.
 func _topple() -> void:
-	for e in [[_tea.get("cup"), Vector3(0.5, 0.02, 1.6), 0.0, K.SILL], [_tea.get("blue"), Vector3(-0.15, 0.03, 0.9), 0.12, 0.0], [_tea.get("third"), Vector3(-0.3, 0.03, 0.7), 0.16, 0.0], [_tea.get("his"), Vector3(-0.3, 0.03, 0.8), 0.10, 0.0]]:
+	for e in [[_tea.get("cup"), Vector3(-0.5, 0.02, 1.6), 0.0, 0.0], [_tea.get("blue"), Vector3(-0.15, 0.03, 0.9), 0.12, 0.0], [_tea.get("third"), Vector3(-0.3, 0.03, 0.7), 0.16, 0.0], [_tea.get("his"), Vector3(-0.3, 0.03, 0.8), 0.10, 0.0]]:
 		if e[0] != null:
 			_thrown(e[0], e[1], e[2])
 

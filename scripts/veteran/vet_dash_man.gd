@@ -220,6 +220,7 @@ func tick(dt: float) -> void:
 			_pull(dt)
 	if _loose:
 		_hands_back(dt)
+	sway.holds_to = 1.0 if mode in [FREE, TAKE, COVER] and not _loose else 0.0
 	speed = Vector2(pos.x - before.x, pos.z - before.z).length() / dt
 	var g := _ground(pos)
 	_y = lerpf(_y, g, 1.0 - exp(-(22.0 if speed > 2.0 else 14.0) * dt))
@@ -900,6 +901,9 @@ class Sway extends SkeletonModifier3D:
 	var _swing_v := Vector3.ZERO
 	var _hung := Vector3.INF
 	var _drop := 0.36
+	var bar: Node3D                  # its handle, and how much of his left hand is on it
+	var holds := 0.0
+	var holds_to := 0.0
 
 	func setup(r: TrooperRig) -> void:
 		var sk := get_parent() as Skeleton3D
@@ -943,6 +947,7 @@ class Sway extends SkeletonModifier3D:
 		_watch(sk, sb, dt)
 		if pack != null:
 			_hang(sk, dt)
+			_hold_bar(dt)
 
 	## His head goes after what he watches. All of it is measured from his chest,
 	## so it can't turn further than a neck does, and it has a weight: it sets
@@ -1026,6 +1031,27 @@ class Sway extends SkeletonModifier3D:
 			var up := along.normalized()
 			var zz := (o - up * o.dot(up)).normalized()
 			n.global_transform = Transform3D(Basis(up.cross(zz).normalized(), along, zz), mid)
+
+
+	## His left hand round the handle of the one at his hip, whenever it has
+	## nothing else to do (Casper: "they kind of just clip to him instead of
+	## holding").
+	func _hold_bar(dt: float) -> void:
+		var b := man.rig.body
+		if b == null or bar == null:
+			return
+		var others: bool = b.hands.has("l") and float(b.hands.l[1]) > 0.05
+		holds = move_toward(holds, 0.0 if others else holds_to, dt * (3.4 if holds_to > holds and not others else 5.0))
+		if holds <= 0.001:
+			if b.hands.has("l") and b.hands.l.size() == 5:
+				b.hands.erase("l")
+			return
+		if not others:
+			# (so that nobody else thinks this hand is free: it is put there below)
+			b.hands["l"] = [bar.global_position, 0.02, 0.0, {"fingers": Vector3.DOWN, "palm": Vector3.RIGHT, "grip": 0.8}, "bar"]
+		var x := bar.global_transform.basis
+		var out := x.z.normalized()              # (away from him)
+		man.rig.lay_hand("l", bar.global_position, (-x.y.normalized() + out * 0.25).normalized(), (-out - x.y.normalized() * 0.2).normalized(), Vector3(0.8, 0.15, -0.6), 0.92, -1.0, TrooperRig.ease(holds))
 
 
 ## His boots (Boots), told about the moves that only he makes: what is on the
@@ -1238,6 +1264,7 @@ func load_up(up: Node3D) -> void:
 		var hoses := rig.find_children("radio_hoses*", "MeshInstance3D", true, false).map(func(m): return m.mesh)
 		for m: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false):
 			m.visible = not m.mesh in hoses
+		sway.bar = handle(p)
 	var dark := VetKit.worn(Color("24272c"), 0.5, 0.6, 0.8, 0.0, 0.0)
 	for i in 2:
 		var s := VetKit.box(up, Vector3(0.038, 1.0, 0.008), Vector3.ZERO, dark)
@@ -1251,6 +1278,38 @@ func load_up(up: Node3D) -> void:
 	var i := rig._sk.find_bone(VB + "Pelvis")
 	var bone := rig._to_model * rig._sk.get_bone_global_rest(i)
 	tool.transform = bone.affine_inverse() * Transform3D(Basis(Vector3.BACK, 0.12) * Basis(Vector3.RIGHT, 0.25), bone.origin + Vector3(-0.215, -0.02, 0.0))
+
+
+## Something to carry it by: a bar on two short straps over the top of it.
+static func handle(p: Node3D) -> Node3D:
+	# The top of the box itself: the aerial on it is thin, so it doesn't count.
+	var rows := {}
+	for m: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false):
+		if not m.visible or m.mesh == null:
+			continue
+		var to := p.global_transform.affine_inverse() * m.global_transform
+		for i in m.mesh.get_surface_count():
+			for v: Vector3 in m.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				var w := to * v
+				var k := int(floor(w.y / 0.02))
+				rows[k] = (rows[k] as AABB).expand(w) if rows.has(k) else AABB(w, Vector3.ZERO)
+	var box := AABB(Vector3.ZERO, Vector3.ZERO)
+	var keys := rows.keys()
+	keys.sort()
+	keys.reverse()
+	for k in keys:
+		if (rows[k] as AABB).size.x > 0.16 and (rows[k] as AABB).size.z > 0.05:
+			box = rows[k]
+			break
+	var n := Node3D.new()
+	n.name = "Handle"
+	p.add_child(n)
+	n.position = Vector3(box.get_center().x, box.end.y + 0.045, box.get_center().z)
+	var dark := VetKit.worn(Color("24272c"), 0.5, 0.6, 0.8, 0.0, 0.0)
+	VetKit.rod(n, Vector3(-0.075, 0, 0), Vector3(0.075, 0, 0), 0.013, dark)
+	for e: float in [-1.0, 1.0]:
+		VetKit.rod(n, Vector3(e * 0.072, 0, 0), Vector3(e * 0.095, -0.085, 0), 0.007, dark)
+	return n
 
 
 ## The torch he cuts the lift's floor with: a grip, a bottle, a brass nozzle.

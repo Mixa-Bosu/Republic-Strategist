@@ -1,6 +1,7 @@
-# Scene 15: the bottom of the lift shaft.
+# Scene 15: the bottom of the lift shaft. (You're up there in the lift: nobody but him is down here.)
 [place vet_shaft]
 [view room only]
+[gone you]
 [cam fall]
 [fade in 0.3]
 [do fall]
@@ -24,6 +25,9 @@ First (radio): Whose left?
 [wait_cue kit]
 [cam cut]
 [do cutter]
+[wait_cue cutter]
+[wait 0.8]
+Pilot: Mine!
 [wait 2.6]
 [fade out 0.4]
 [end]

@@ -38,6 +38,7 @@ var breath := 0.6              ## how deep he breathes, and how many times a min
 var pace := 15.0
 var shiver := 0.0              ## metres his hands shake
 var gives := 1.0               ## how much of his back helps his arms (0: it's told where to be, and stays there)
+var gun_way := Vector3(0.30, -0.66, 0.68)     ## which way his rifle points while he has it in his right hand alone (his own space)
 var idle := true               ## he looks about a little when nobody asks for his eyes
 var far_moved := {"hand": 0.0, "foot": 0.0, "hips": 0.0, "head": 0.0}      ## the most any of them moved in one frame (tests)
 var far_when := {}
@@ -432,8 +433,12 @@ func hand(s: String, aim: Callable, secs := 0.6, arc := Vector3.ZERO) -> void:
 		h.vel = Vector3.ZERO
 		h.grip.jump(Vector3(0.2, 0, 0))
 		h.elbow = seen.get(s + "_bent", Vector3.ZERO)
+	elif h.w.at.x < 0.98:
+		# (half let go: from where it is by now it's the hand's again)
+		now = [mine * (seen.get(s + "_palm", to[0]) as Vector3), (mine.basis.orthonormalized() * (seen.get(s + "_lie", Basis.IDENTITY) as Basis)).get_rotation_quaternion()]
+		h.elbow = seen.get(s + "_bent", h.elbow)
+		h.w.jump(Vector3.RIGHT)
 	else:
-		# (half let go: from there on it's the hand's again)
 		h.w.jump(Vector3.RIGHT)
 	h.elbow_from = h.elbow
 	h.aim = aim

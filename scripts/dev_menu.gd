@@ -213,7 +213,7 @@ func _ready() -> void:
 		["Pick your two men", _vet_pick, "The shuttle, the book and the pilot are behind you: talk to Minks and pick who comes along. Three men from Kamino come aboard if you're short."],
 	]
 	for p in VetRun.PARTS:
-		if p[1] != "name":
+		if p[1] != "name" and VetRun.here(p):
 			vet.append([String(p[3]) + (" (2)" if p[0] == "ink2" else ""), func(): return _vet_part(String(p[0])), "Scene or part \"%s\", and everything after it. A try-out: nobody dies, and the story goes back to where it was." % p[0]])
 	vet.append(["The docket", func(): return _vet_scene("stamp"), "The scene after it: the other half of the stamp is in Vale's box."])
 	vet.append(["General Renn in the brig", func(): return _vet_scene("brig"), "The end of the hunt on Umbara. The hunt itself isn't built yet."])
@@ -1504,6 +1504,7 @@ func _miasma() -> String:
 		if Game.ship_capacity(a) - Game.army_size(a) < Cast.MIASMA.size():
 			continue
 		Regiments.meet("83", true)
+		Cast.meet(Cast.MIASMA)
 		var sq: Dictionary = Game.reserves_of(a)
 		for id in Cast.MIASMA:
 			var ci := Cast.info(id)

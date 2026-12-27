@@ -63,7 +63,8 @@ func begin(what := {}) -> void:
 	set_up("vet_lobby", ["dash"])
 	for i in 3:
 		air[i] = float((what.get("filters", [71, 66, 68]) as Array)[i])
-	var r := VetMen.make(place, "pilot", {"set": "loco", "pack": true, "hoses": false, "flour": 0.3})
+	var r := VetMen.make(place, "pilot", {"set": "loco", "pack": true, "hoses": false, "flour": 0.3, "gun": true, "pistol": true})
+	r.carry = "away"                     # (it is on his thigh: a pistol is no use against that rifle)
 	man = VetDashMan.new().setup(r, place, place.solids, place.marks.street_from)
 	man.load_up(place)
 	man.on_step = _step

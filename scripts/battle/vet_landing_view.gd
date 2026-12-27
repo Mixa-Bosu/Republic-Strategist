@@ -230,7 +230,12 @@ func _sky() -> void:
 	# Our own house below us.
 	var under := Node3D.new()
 	add_child(under)
-	for r in [[Vector3(-20.6, FOOT, -0.2), Vector3(20.6, -0.32, 8.75)], [Vector3(-1.95, FOOT, -8.75), Vector3(15.55, -0.32, -0.2)], [Vector3(-31.4, FOOT, 1.4), Vector3(-20.6, DEEP - 0.3, 7.1)]]:
+	# (not in the lift's shaft: the car goes down there, with three men in it)
+	for r in [[Vector3(-20.6, FOOT, -0.2), Vector3(RIGHT, -0.32, 8.75)],
+			[Vector3(RIGHT, FOOT, -0.2), Vector3(20.6, -0.32, ez(7) - 0.2)],
+			[Vector3(RIGHT, FOOT, ez(9) + 0.2), Vector3(20.6, -0.32, 8.75)],
+			[Vector3(RIGHT, FOOT, ez(7) - 0.2), Vector3(20.6, -7.0, ez(9) + 0.2)],
+			[Vector3(-1.95, FOOT, -8.75), Vector3(15.55, -0.32, -0.2)], [Vector3(-31.4, FOOT, 1.4), Vector3(-20.6, DEEP - 0.3, 7.1)]]:
 		var m := VetKit.box(under, (r[1] - r[0]).abs(), (r[0] + r[1]) * 0.5, wall)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

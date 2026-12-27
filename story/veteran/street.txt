@@ -1,8 +1,11 @@
-# Scene 8: the port at Chaleydonia, late evening, and the street to 1140. You
-# walk it, and they walk half a step behind you.
+# Scene 8: the port at Chaleydonia, late evening, and the way to 1140. You
+# walk it, and they walk half a step behind you, in the 83rd's cloaks. The gate
+# is shut to people like you: you go round the back of it (vet_port.gd says
+# which marks come to you when something is so).
 [place vet_port evening]
-[view free]
+[view free only]
 [music city 3]
+[do chat pad]
 [fade in 1.4]
 [wait 0.6]
 [look pilot you]
@@ -11,20 +14,41 @@ Pilot: I'll stay with her, sir. If anybody asks, we're waiting on a drill bit.
 [follow first you]
 [follow second you]
 [do goal Find 1140 Prism Court]
-[wait_near gate]
-[look droid1 you]
-[look droid2 you]
+[wait_near cargo]
+Second: Sir. Stop. Droids on the gate.
+[walk first look1]
+[walk second look2]
 [do permits]
+[wait 1.2]
 Droid1: These are in order.
 Droid2: They are never in order.
 Droid1: I know. It is suspicious.
 Droid2: Should we report that everything is in order?
 [wait 0.5]
 Droid1: ...Move along.
-[look droid1 off]
-[look droid2 off]
 [do gate]
-[wait_near mast]
+[look first second]
+First: Have we got permits?
+[look second first]
+Second: We've got a drill bit.
+[wait 0.5]
+[look first off]
+[look second you]
+Second: There's a hole in the fence, sir. Behind those tanks. I'll go ahead. You come when I wave.
+[look second off]
+[do goal Get round the gate]
+[sneak on]
+[do chat low]
+[do way second first]
+[wait_near lane]
+[do way_done]
+[sneak off]
+[do goal]
+[sfx goal_done -8]
+[do chat lane]
+[follow first you]
+[follow second you]
+[do goal Find 1140 Prism Court]
 [do double 5]
 [wait 1.2]
 [look second you]
@@ -46,14 +70,30 @@ First: Walking, sir. We're walking.
 
 [label town]
 [look second off]
+Second: Keep to the walls out there. Walk like you're tired.
+First: I am tired.
+[wait_near alley]
+[do chat street]
 [wait_near woman 26]
 Woman: They've had the water off again.
 [wait_near step_man 20]
+[do patrol]
 Step_man: Don't stare at them, Per.
 [do hail]
 Loudhailer (radio): Curfew is at ten. The Confederacy thanks you for your silence.
-[jump_if v_pair halves_dumpling guns]
+[wait_near patrol 20]
+Second: Patrol. By the wall, sir. Don't look up.
+[do walls]
+[walk first wall1]
+[walk second wall2]
+[wait_near passed 45]
 [wait 1.5]
+First: ...Can I look up?
+Second: You can look up.
+[follow first you]
+[follow second you]
+[jump_if v_pair halves_dumpling guns]
+[wait 2.5]
 First: {v1_street}
 [wait 3]
 [jump_if v_who_second dumpling guns]
@@ -109,10 +149,20 @@ Second: On the way back. Right, sir.
 [label court]
 [look second off]
 [do look1140]
-[wait_cue look1140]
+[do chat court]
+[wait_near n1134]
+First: Eleven thirty-two... thirty-four. It's this side.
+[wait_near n1138]
+First: Thirty-six, thirty-eight.
+[wait_near found]
+[look first 62,-121]
+[look second 62,-121]
 [sfx goal_done -4]
 [do goal]
-[wait 1.4]
+First: That's it? I thought it'd be bigger.
+Second: That's the idea, I think.
+[look first off]
+[look second off]
 [do goal Go in]
 [wait_near door]
 [fade out 0.7]

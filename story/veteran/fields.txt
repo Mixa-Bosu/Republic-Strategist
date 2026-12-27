@@ -1,47 +1,86 @@
 # Scene 20: the crystal fields, in the middle of the night. The 83rd, met for
-# the first time. They don't join you, and they don't say where they're from.
+# the first time: their gunship saw a Republic ship go down. They don't know
+# who you are, and they don't join you.
 [place vet_fields]
 [view free]
 [fade in 2]
+[chat mate You get her going, sir. I'll watch the dark. | Nothing yet. I don't like the nothing. | I'm cold, sir. Don't write that down.]
 [wait 1.6]
 [do goal Start the engine]
-[wait_near engine 20]
-[wait 2]
+[wait_near engine 24]
+[wait 1.4]
+[look mate engine]
+Mate: Still dead? ...I'd kick it, sir.
+[look mate off]
+[chat mate You're holding the torch wrong. Sir. | An hour. He'd have had it going in ten minutes.]
+[wait 5]
 [do goal]
-[look mate haze_creed]
+[chat mate off]
 [do come]
-[wait 2]
+[wait_cue heard]
+[look mate air]
+Mate: ...You hear that?
 [music haze 6]
-[gun mate on]
-[face mate haze_acrid]
+[wait_cue lamp]
 [pose mate loco/idle_aiming]
+Mate: Engines. Get behind me, sir. I can't see what she is!
+[wait_cue turns]
+[look mate pad]
+Mate: That's a gunship. ...That's one of OURS!
 [wait_cue come]
 [look acrid mate]
+[look mate acrid]
 Acrid: Lower that. You're holding it like a ladle.
 [pose mate off]
 [look hex you]
-Hex: Lads. LADS. They walked out of that!
 [do tap]
+[meanwhile]
+Hex: Lads. LADS. They walked out of that!
+[wait_cue tapped]
+[meanwhile]
+Mate: ...Did he just knock on my head?
 [wait_cue tap]
-Hex: That's luck, that is. You're welcome.
+Hex: That's luck, that is. You're welcome, shiny.
 Litmus: Don't move! Don't brush it off!
 [do scrape]
 [look litmus you]
-Litmus: Oh, look at you. Look at YOU. It's still working! ...And those are respirators. Proper ones. Where did you get those?
+Litmus: Oh, look at you. Look at YOU. It's still working! ...Hold still, lad. Good lad.
+[look litmus mate]
+Litmus: And those are respirators. Proper ones. Where did you get those?
+[look mate litmus]
 Mate: Out of the shuttle.
-[look acrid you]
+[look acrid mate]
 Acrid: Clever. Whoever thought of that saved your lives.
-[look mate engine]
+[look mate ramp]
 Mate: He's in the back.
-[wait 2.4]
+[wait 2.2]
+[look mate acrid]
+Acrid: Who are you with?
+Mate: The fleet. We came down for some papers.
+[look acrid you]
+Acrid: And him? He doesn't say much.
+[look mate you]
+Mate: That's the General.
+[do general]
+[wait_cue general]
+Hex: The... I hit him on the HEAD. Kriff. Sorry. Sir. Sorry, sir.
+Litmus: ...I called him lad.
+[look acrid intake]
+Acrid: Good for him. Is that the engine?
+[walk acrid mend]
+[look hex you]
 [look mate creed]
+Creed: General.
+[wait 0.6]
+Creed: This one's yours. We were too late for him. I'm sorry.
 [do lay]
 [wait_cue lay]
-[wait 0.6]
 [look creed you]
-Creed: This one's yours. We were too late for him. I'm sorry.
-[wait 0.8]
 Creed: I don't leave men in there.
+[wait_for creed]
+[do mend]
+[look creed you]
+Creed: This sector's ours, sir. One of our outposts saw a Republic ship come down out here. We were in the city, for the gas. We came as fast as we could.
 ? The one who carried him
 - "Who are you?" -> who
 - "Thank you." -> thanks
@@ -52,11 +91,14 @@ Creed: Creed. 83rd Chemical Warfare, Miasma Company. That's Hex. Acrid. Litmus i
 [jump patrol]
 [label thanks]
 [meet creed hex acrid litmus]
-Creed: Don't. We should have been there an hour ago. ...Creed. 83rd Chemical Warfare, Miasma Company.
+Creed: Don't. We should have been here an hour ago. ...Creed. 83rd Chemical Warfare, Miasma Company. Hex, Acrid, Litmus.
 
 [label patrol]
 Creed: There was a patrol coming out here for you. There isn't now.
+[look acrid hex]
 Acrid: I went in first. He'll tell you he did.
+[look acrid intake]
+[look hex acrid]
 Creed: Nobody goes in alone. That's the only rule we've got.
 [jump_if v_skulls yes skulls]
 [jump gene]
@@ -64,8 +106,9 @@ Creed: Nobody goes in alone. That's the only rule we've got.
 Acrid: Contagion Company's the other lot. The ones with the skulls. Don't mix us up.
 
 [label gene]
+[look hex you]
 [look litmus you]
-Litmus: It's clever stuff, sir. It walks through a clone's filter like it's got a key. And there's an old lady on the top floor with a sore throat. That's all she's got! It walked right past her!
+Litmus: It's clever stuff, sir. General. It walks through a clone's filter like it's got a key. And there's an old lady on the top floor with a sore throat. That's all she's got! It walked right past her!
 Litmus: What about you, sir? How's your chest?
 ? Your chest
 - "Fine. I had the pack on." -> fine
@@ -81,11 +124,10 @@ Litmus: You'd have to know genes to build that. You'd have to be the best there 
 [look creed litmus]
 Creed: It's the same one, Litmus?
 Litmus: ...Yes, sir. It's the same one.
-[look creed haze_creed]
+[look creed pad]
 [look hex off]
-[look acrid off]
 [look litmus off]
-[wait 3]
+[wait 2.6]
 ? Creed
 - Show him what's left of the docket. -> docket
 - "We're looking for the man who made it." -> man
@@ -106,6 +148,7 @@ Creed: When we find him, General, you might not want the same thing from him tha
 Creed: No.
 [look acrid you]
 Acrid: No offence. I wouldn't get on your ship either. You lost two men for a piece of paper. But you kept your head in there, and most don't. I'll give you that.
+[look acrid intake]
 [jump door]
 [label what]
 [wait 2.6]
@@ -114,19 +157,47 @@ Acrid: No offence. I wouldn't get on your ship either. You lost two men for a pi
 Creed: That gas was in the walls before you got back to the lift. Somebody told them which door. I'd find out who, before you ask anybody else aboard.
 [wait 0.8]
 Creed: There's a gap in the blockade, over the pole. Every night, till sunrise. That's all I can give you.
-[walk acrid intake]
-[wait_for acrid]
+[look creed off]
+[chat creed He weighed nothing, in there. They never do. | A year, General. You get used to being late. I haven't.]
+[chat hex Does it still hurt? The head. ...I'm asking for luck. | I've never hit a General before. I've hit a colonel. | Go on, knock on mine. We'd be even.]
+[chat litmus Would you like to see it? It's asleep. I think. | I'm not to give them names. This one's Doris.]
+[chat acrid You had it in upside down. | Mind your head. ...He's right, that is odd to say to a General.]
+[chat mate They came for us, sir. Nobody told them to. | He keeps looking at my rifle. | A ladle.]
+[do goal See about the engine]
+[wait_near intake 20]
+[wait 2]
+[do goal]
+[chat creed off]
+[chat hex off]
+[chat litmus off]
+[chat acrid off]
+[chat mate off]
+[look acrid you]
+Acrid: Stand back.
 [do kick]
 [wait_cue kick]
+[look acrid you]
 Acrid: Try it now.
 [do engine]
 [wait 1.6]
-Hex: We'll see each other again. I've got a feeling. My feelings are never wrong.
+[look mate you]
+Mate: I said kick it. An hour ago I said it.
+[look hex you]
+Hex: We'll see each other again, sir. I've got a feeling. My feelings are never wrong.
+[look acrid hex]
 Acrid: They're wrong all the time.
+[look hex acrid]
 Hex: I'm still here, aren't I?
+[look hex off]
+[wait 0.8]
+[look mate creed]
+Mate: I'll take him from here, sir.
+[look mate off]
 [do bear]
-[wait_cue bear]
 [look creed mate]
+[wait_cue kneels]
+Creed: Under the shoulders. That's it. Slow.
+[wait_cue bear]
 Creed: What was his name?
 [look mate creed]
 [jump_if v_lost_named no number]
@@ -141,9 +212,16 @@ Creed: Then see that he gets one.
 
 [label away]
 [wait 1.2]
+[look creed you]
+Creed: Get them home, General.
+[do aboard]
+[wait 0.8]
 [do leave]
-[wait 5]
-[music stop 4]
+[do goal Get aboard]
 [wait_cue leave]
+[music stop 5]
+[wait_near ramp 26]
+[do goal]
+[wait 0.6]
 [fade out 1.6]
 [end]

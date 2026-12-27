@@ -2,16 +2,15 @@ extends VetPlace
 ## Scene 20: the crystal plain outside Chaleydonia, in the middle of the
 ## night. The shuttle lies with her nose in the ground, one engine smoking, a
 ## torch on a box shines on what you've been trying to mend for an hour. Far
-## behind stands the city, under a pale haze that drifts this way; and out of
-## the haze come four men of the 83rd, who aren't in a hurry.
+## behind stands the city, under a pale haze that drifts this way; and over the
+## haze comes the gunship of the 83rd, who saw her go down.
 ##
 ## Metres, y up. The city and the haze lie at -z. She came down from there, so
 ## her nose points at +z and her right-hand side, with the open intake, is
 ## where you stand.
 ##
-## Cues: come · tap · scrape · lay · kick · engine · leave · bear. `bear` cuts to
-## the corner cameras by itself, and back to your own eyes: you're one of the two
-## who carry him.
+## Cues: come (and on the way: heard, lamp, turns, down, creed) · tap · scrape ·
+## general · lay · mend · kick · engine · bear · aboard · leave.
 
 const MIASMA := ["acrid", "hex", "litmus", "creed"]
 const PALE := Color("b9c4a2")            # the gas, by the light there is
@@ -22,6 +21,15 @@ const ROLL := 2.6                        # and over to the wing that touched fir
 const HINGE := Vector3(0, 0.94, -9.29)   # of the hatch, in her own space
 const INTAKE := Vector3(5.74, 1.22, -0.9) # the middle of it, in her right flank
 
+const LAND_AT := Vector3(-5.0, 0.0, -15.2)   # where the gunship sits down, her open side to you
+const CASE := 0.60                       # how high the two cases beside your man are
+const COVERS := {"acrid": "cover_l", "hex": "cover_r"}
+## Where they stand in her bay: to starboard, aft, and which way (degrees, 90 is out of her door).
+const BAY := {"acrid": [1.05, 0.0, 80.0], "hex": [0.95, 1.95, 99.0], "creed": [-0.50, 1.15, 90.0], "litmus": [0.10, 2.95, 74.0]}
+const LIES := [Vector2(0.25, -2.35), Vector2(0.05, -1.05), Vector2(-0.95, -3.0)]     # where there's room to lay a man down
+const WIND := 3.4                        # metres a second: it lifts a cloak, and lets it fall again
+const WINDS := Vector2(0.26, 0.97)       # which way the wind goes: from the city
+
 signal ticked(delta: float)
 
 var ship: Node3D
@@ -31,16 +39,11 @@ var haze: VetHaze
 var far_haze: VetHaze
 var _bits: Array = []                    # every bank of haze and smoke
 var _smoke: VetHaze
-var _lie := {}                           # bone -> rotation: how the lost one lies
-var _borne := ""                         # who has him in his arms: "creed", "mate" (with you) or nobody
-var _down := 0.0                         # 0 in Creed's arms, 1 on the ground
-var _limp := {"legs": 1.0, "back": 1.0, "arm": 1.0, "head": 1.0}   # how much of him still hangs
-var _tip := Vector3(0, 0, 14)            # how his helmet sits: straight is nothing
-var _at := Vector3.ZERO                  # where Creed's arms have him now (they give a little)
-var _at_v := Vector3.ZERO
-var _ground_at := Transform3D.IDENTITY   # where he's put down
-var _swing := Vector2.ZERO               # the arm that hangs, and how fast it swings
-var _swing_v := Vector2.ZERO
+var gunship: VetFieldsGunship
+var carry: VetFieldsCarry                # who has him in his arms, or had: Creed, and later your own man
+var _aboard := {}                        # who stands in the gunship's bay now
+var _laid := false
+var _cloaks := {}                        # id -> the cloth on his shoulders
 var _fan: Node3D
 var _fan_v := 0.0
 var _runs := 0.0                         # how far the engine is up
@@ -60,12 +63,8 @@ func build(_args: Array) -> void:
 	_rough.fractal_octaves = 3
 	_hills.seed = 5
 	_hills.frequency = 0.011
-	var t0 := Time.get_ticks_msec()
-	for f in [_put_ship, _sky, _land, _crystals, _wreckage, _marks, _people, _air_]:
+	for f in [_put_ship, _sky, _land, _crystals, _wreckage, _marks, _gunship, _people, _air_]:
 		f.call()
-		if OS.get_environment("TIMES") != "":
-			print("  ", f.get_method(), " ", Time.get_ticks_msec() - t0)
-			t0 = Time.get_ticks_msec()
 	_cams()
 	_solids()
 	floor_at = floor_y
@@ -78,7 +77,9 @@ func build(_args: Array) -> void:
 ## she ploughed, and the earth she pushed up in front of her.
 func _ground(x: float, z: float) -> float:
 	var out := Vector2((x + 1.0) / 8.0, (z + 5.0) / 14.0).length()
-	var y := _rough.get_noise_2d(x, z) * lerpf(0.03, 0.75, smoothstep(0.75, 2.6, out))
+	# (and flat where the gunship can sit)
+	var pad := Vector2((x - LAND_AT.x) / 13.0, (z - LAND_AT.z) / 9.5).length()
+	var y := _rough.get_noise_2d(x, z) * lerpf(0.03, 0.75, smoothstep(0.75, 2.6, out) * smoothstep(0.8, 1.6, pad))
 	var far := Vector2(x, z).length()
 	y += smoothstep(38.0, 110.0, far) * (1.0 - absf(_hills.get_noise_2d(x, z)) * 2.2) * 7.0
 	var p := _to_ship * Vector3(x, 0, z)
@@ -96,6 +97,11 @@ func _ground(x: float, z: float) -> float:
 ## Where you and they walk: the ground, her ramp, the floor of her bay.
 func floor_y(p: Vector2) -> float:
 	var low := _ground(p.x, p.y)
+	if gunship != null and gunship.landed:
+		# (the floor of the gunship's bay, a step up)
+		var g := gunship.ship.transform.affine_inverse() * Vector3(p.x, low, p.y)
+		if absf(g.x) < 1.42 and g.z > -0.9 and g.z < 3.7:
+			return maxf(low, gunship.ship.position.y + VetFieldsGunship.FLOOR)
 	var q := _to_ship * Vector3(p.x, low, p.y)
 	if absf(q.x) > 1.05 or q.z < -12.8 or q.z > -2.7:
 		return low
@@ -169,6 +175,8 @@ func _land() -> void:
 func _free(p: Vector3, r: float) -> bool:
 	if Vector2((p.x + 1.0) / (6.5 + r), (p.z + 7.0) / (13.0 + r)).length() < 1.0:
 		return false
+	if Vector2((p.x - LAND_AT.x) / (12.5 + r), (p.z - LAND_AT.z) / (8.5 + r)).length() < 1.0:
+		return false
 	var q := _to_ship * p
 	return absf(q.x) > 7.0 + r or q.z > 13.0 + r or q.z < -15.0 - r
 
@@ -178,7 +186,7 @@ func _free(p: Vector3, r: float) -> bool:
 func _crystals() -> void:
 	var sets := [[], [], [], []]
 	# The ones that stand round the place: x, z, how tall.
-	for e in [[-11.5, -7.5, 5.6], [-13.5, 0.5, 7.5], [-10.4, 5.6, 3.6], [-8.6, 10.2, 5.2], [-15.0, -14.0, 9.0], [-9.4, -17.5, 4.4], [-2.0, 14.5, 4.0], [2.6, 17.5, 7.0],
+	for e in [[-11.5, -7.5, 5.6], [-13.5, 0.5, 7.5], [-10.4, 5.6, 3.6], [-8.6, 10.2, 5.2], [-20.5, -9.5, 9.0], [-18.6, -3.0, 4.4], [-2.0, 14.5, 4.0], [2.6, 17.5, 7.0],
 			[-19.0, 8.0, 12.0], [-6.8, 13.4, 2.2], [-12.4, -3.4, 2.4], [-10.6, 2.9, 1.7], [15.5, -7.0, 8.0], [17.0, 4.0, 10.0], [13.8, 12.0, 6.0]]:
 		sets[rng.randi() % 4].append(MapLand._stand(Vector3(e[0], _ground(e[0], e[1]) - float(e[2]) * 0.03, e[1]), e[2], rng, 0.14))
 	for i in 70:
@@ -188,6 +196,8 @@ func _crystals() -> void:
 		if not _free(p, 3.0) or (absf(p.x) < 9.0 and p.z < -20.0 and p.z > -46.0):
 			continue
 		var h := rng.randf_range(4.0, 15.0) * (0.55 + d / 110.0)
+		if p.z < -10.0 and p.z > -70.0 and absf(p.x + 9.0) < 17.0:
+			h *= 0.4                      # (nor do these stand in the gunship's way)
 		if absf(p.x / maxf(-p.z, 1.0)) < 0.34 and p.z < 0.0:
 			h *= 0.42                     # (the city shows over these)
 		p.y = _ground(p.x, p.z) - h * 0.03
@@ -279,6 +289,7 @@ func _air_() -> void:
 	var rags := VetHaze.make(self, AABB(Vector3(-13, -0.05, -17), Vector3(20, 0.9, 20)), 60, 2.2, PALE.darkened(0.5), 0.05)
 	rags.flow = Vector3(0.1, 0, 0.35)
 	rags.near = Vector2(0.8, 3.0)
+	_rags = rags
 	_bits = [haze, far_haze, rags]
 	# Light behind them, in the haze.
 	ShipKit.spot(light, Vector3(-4, 7, -22), Vector3(-0.6, 0.6, -6), Color("c9dca8"), 9.0, 38, 34, false)
@@ -369,6 +380,15 @@ func _wreckage() -> void:
 	var off: Vector3 = _intake() + Vector3(-0.5, 0, 1.3)
 	VetKit.box(things, Vector3(0.62, 0.02, 0.44), Vector3(off.x, _ground(off.x, off.z) + 0.05, off.z), VetKit.worn(Color("b9b4a6"), 0.7, 0.9, 0.5, 0.3, 0.0), Vector3(6, 33, 4))
 	VetKit.cable(things, [ship.transform * (INTAKE + Vector3(0.1, -0.3, -0.75)), _intake() + Vector3(-0.3, -_intake().y + 0.05, 1.0), Vector3(by.x + 0.5, by.y + 0.04, by.z - 0.6), Vector3(by.x + 0.12, by.y + 0.16, by.z + 0.05)], 0.013)
+	# Two cases one on the other, where your man stands.
+	var by2 := Vector3(-2.02, 0, 0.62)
+	by2.y = _ground(by2.x, by2.z) - 0.02
+	var green := VetKit.worn(Color("4a5148"), 0.6, 0.8, 0.6, 0.2, 0.0)
+	for e in [[0.0, 0.34, 0.0, box], [0.34, 0.28, 7.0, green]]:
+		VetKit.box(things, Vector3(0.46, float(e[1]) - 0.035, 0.98), by2 + Vector3(0, float(e[0]) + float(e[1]) * 0.5 - 0.0175, 0), e[3], Vector3(0, e[2], 0))
+		VetKit.box(things, Vector3(0.48, 0.035, 1.0), by2 + Vector3(0, float(e[0]) + float(e[1]) - 0.0175, 0), dark, Vector3(0, e[2], 0))
+		for z in [-0.3, 0.3]:
+			VetKit.box(things, Vector3(0.03, 0.07, 0.06), by2 + Basis(Vector3.UP, deg_to_rad(float(e[2]))) * Vector3(0.24, float(e[0]) + float(e[1]) - 0.05, z), steel, Vector3(0, e[2], 0))
 	VetKit.weld(things)
 	_torch(by + Vector3(-0.05, 0.31, -0.04))
 	# Her own lamps still work: one in the bay.
@@ -428,19 +448,24 @@ func _marks() -> void:
 		mark(called, Vector3(x, floor_y(Vector2(x, z)), z), yaw)
 	at.call("start", 0.15, 1.7, 182.0)
 	at.call("mate", -1.25, 1.05, 176.0)
-	at.call("acrid", -2.45, -2.15, 32.0)
-	at.call("hex", -1.15, -2.55, 14.0)
-	at.call("litmus", 1.45, -2.2, -20.0)
+	at.call("acrid", -2.35, -1.15, 24.0)
+	at.call("hex", -3.3, -2.3, 40.0)
+	at.call("litmus", -1.25, -3.75, 22.0)
 	at.call("creed", 0.25, -3.6, 0.0)
-	at.call("lay", 0.25, -2.2, 90.0)
-	at.call("hex_near", -1.75, -0.7, 38.0)       # where they stay once they've been up to you
-	at.call("litmus_near", 1.62, -0.85, -28.0)
-	at.call("haze_acrid", -3.6, -19.0, 6.0)
-	at.call("haze_hex", -1.9, -20.5, 3.0)
-	at.call("haze_litmus", 0.6, -20.0, 0.0)
-	at.call("haze_creed", -0.7, -23.0, 3.0)
+	at.call("lay", 0.25, -2.35, -90.0)
+	at.call("creed_by", 1.55, -2.55, -24.0)      # once he has put him down: at his feet
+	at.call("hex_near", -2.95, -2.45, 38.0)      # where they stay once they've been up to you
+	at.call("litmus_near", 1.75, -0.75, -36.0)
+	at.call("cover_l", -8.1, -7.6, -42.0)
+	at.call("cover_r", -1.6, -9.4, 118.0)
+	at.call("air", -10.0, -46.0, 0.0)
+	marks["air"].origin.y = 13.0
+	at.call("pad", LAND_AT.x, LAND_AT.z, 0.0)
+	marks["pad"].origin.y += 2.0
+	at.call("case", -2.02, 0.62, 90.0)
 	var i := _intake()
 	at.call("intake", i.x - 1.0, i.z + 0.07, 88.0)
+	at.call("mend", i.x - 0.70, i.z + 0.05, 88.0)       # (as near as his hand needs it)
 	at.call("engine", i.x - 0.8, i.z + 0.9, 118.0)
 	var ramp: Vector3 = ship.transform * Vector3(0, 1.0, -13.2)
 	at.call("ramp", ramp.x, ramp.z, SHIP_YAW + 180.0)
@@ -450,27 +475,32 @@ func _marks() -> void:
 	start = "start"
 
 
+func _gunship() -> void:
+	gunship = VetFieldsGunship.new()
+	add_child(gunship)
+	gunship.set_up(LAND_AT, func(p: Vector2) -> float: return _ground(p.x, p.y))
+
+
 func _miasma(id: String) -> TrooperRig:
 	var b: Dictionary = Bodygroups.decode(Cast.look_of(id, true).trim_prefix("clone_unassigned:"))
 	b.helmet = true
 	b.back = "radio"
 	b.poncho = true
 	b = Bodygroups.comms_rule(b)
-	var r := TrooperRig.create(VetMen.TALL, Color.WHITE, "clone_unassigned:" + Bodygroups.encode(b), false)
+	var r := TrooperRig.create(VetMen.TALL, Color.WHITE, "clone_unassigned:" + Bodygroups.encode(b), COVERS.has(id))
 	r.anim_set = "hub"
-	r.anim = "gest/idle_neutral"
+	r.anim = "gest/idle_rifle" if id == "acrid" else "gest/idle_neutral"
 	add_child(r)
-	r.transform = marks["haze_" + id]
 	men[id] = r
-	for c in r.get_children():
-		if c is PonchoCloth:
-			(c as PonchoCloth).wind = Vector3(0.35, 0, 0.7)
+	if id == "hex":
+		r.carry = "away"
+	_cloaks[id] = r.get_children().filter(func(c): return c is PonchoCloth)
 	return r
 
 
 func _people() -> void:
-	var gaits := {"acrid": ["heavy", 1.10], "hex": ["easy", 1.16], "litmus": ["bounce", 1.12], "creed": ["carry", 0.98]}
-	var stands := {"acrid": "walk/belt", "hex": "gest/idle_happy2", "litmus": "gest/idle_neutral", "creed": "gest/idle_neutral"}
+	var gaits := {"acrid": ["heavy", 1.10], "hex": ["easy", 1.38], "litmus": ["bounce", 1.12], "creed": ["carry", 0.98]}
+	var stands := {"acrid": "gest/idle_rifle", "hex": "gest/idle_happy2", "litmus": "gest/idle_neutral", "creed": "gest/idle_neutral"}
 	for id: String in MIASMA:
 		var m := VetFieldsMan.new(_miasma(id), floor_y)
 		m.gait = gaits[id][0]
@@ -478,30 +508,30 @@ func _people() -> void:
 		m.stand = stands[id]
 		m.careful = true
 		crew[id] = m
+		_aboard[id] = true
+	# Your own man: his rifle in both his hands, and a case beside him to lay it on.
 	var mate := person("mate", "mate", {"pack": true, "gun": true, "flour": 0.5})
-	mate.anim = "gest/idle_neutral"
+	mate.anim = "gest/idle_rifle"
 	crew.mate = VetFieldsMan.new(mate, floor_y)
 	crew.mate.pace = 1.0
 	crew.mate.careful = true
-	crew.mate.play("gest/idle_neutral", 0.0)
-	mate.slung = 1.0
+	crew.mate.play("gest/idle_rifle", 0.0)
 	# The one who stayed in the lift, in Creed's arms.
 	lost = VetMen.make(self, "lost", {"flour": 0.6})
-	lost.anim = "life/sleeping"
 	lost.hinged = {"l": true, "r": true}
 	men["lost"] = lost
-	crew.creed.over = _creed_holds
-	_borne = "creed"
-	crew.creed.hand("r", _under_back, 0.01)
-	crew.creed.hand("l", _under_knees, 0.01)
+	carry = VetFieldsCarry.new(crew.creed, lost, floor_y)
+	carry.hold()
 	# And the pilot, in the back of her.
 	var p := VetMen.make(self, "pilot", {"flour": 0.0})
-	p.anim = "life/sleeping"
-	p.transform = ship.transform * Transform3D(Basis.IDENTITY, Vector3(-0.55, 0.98, -4.9))
-	p.set_meta("still", true)
 	men["pilot"] = p
+	VetFieldsPilot.sit(self, ship, p, 6)
 	for r: TrooperRig in men.values():
 		_thin_shadow(r, r == p)
+	for id: String in MIASMA:
+		(men[id] as TrooperRig).visible = false
+	lost.visible = false
+	_in_her_bay()
 
 
 ## What throws no shadow of its own: what lies under his plates or his cloth,
@@ -520,9 +550,7 @@ func _cams() -> void:
 	camera("wide", Vector3(-6.6, 2.7, 4.6), Vector3(0.6, 0.9, -2.6), 58, all)
 	camera("beside", Vector3(2.05, 1.55, -0.35), Vector3(-0.35, 1.32, 1.25), 52, null)     # (you and whoever is with you, from the side)
 	camera("engine", _intake() + Vector3(-2.5, 0.75, 1.9), _intake() + Vector3(-0.45, -0.25, 0.0), 50, null)
-	camera("lift", Vector3(-1.0, 1.30, 0.75), Vector3(0.28, 0.62, -2.2), 40, null)
 	camera("hatch", ship.transform * Vector3(3.4, 3.6, -14.8), ship.transform * Vector3(-0.2, 1.4, -9.8), 58, AABB(Vector3(2.4, -2, 4.4), Vector3(9, 6, 10)))
-	camera("laid", ship.transform * Vector3(-0.50, 2.70, -7.5), ship.transform * Vector3(0.10, 1.20, -4.9), 60, null)
 	camera("bay", ship.transform * Vector3(0.72, 3.0, -3.1), ship.transform * Vector3(-0.25, 1.4, -8.2), 72, AABB(ship.transform * Vector3(0, 1, -6.0) - Vector3(1.6, 1.5, 3.3), Vector3(3.2, 4, 6.6)))
 
 
@@ -538,6 +566,7 @@ func _solids() -> void:
 	put.call(-2.6, -1.05, -9.9, -2.7)
 	put.call(-14.0, -2.6, -4.0, 9.0)
 	post(Vector3(1.55, 0, 1.0), 0.34)
+	solid((marks.case as Transform3D).origin, Vector3(0.5, 1.0, 1.02))
 
 
 # ================================================================ every frame
@@ -552,15 +581,57 @@ func tick(delta: float) -> void:
 	for h: VetHaze in _bits:
 		h.tick(delta)
 	_with_stage()
+	gunship.tick(delta, _you().origin)
+	_in_her_bay()
 	for m: VetFieldsMan in crew.values():
 		m.tick(delta)
-	if _borne == "pair":
-		_between(delta)
-	_still()
+	carry.tick(delta)
+	_blow(delta)
 	ticked.emit(delta)
-	if _borne == "":
-		_pose_lost(delta)
 	_engine(delta)
+
+
+## The wind from the city, over all of them: the cloth has its own gusts and
+## lulls (PonchoCloth), each man's at his own moment. Under the gunship there's
+## hers on top of it, stronger the nearer he stands.
+func _blow(delta: float) -> void:
+	for id: String in _cloaks:
+		var r: TrooperRig = men[id]
+		if not r.visible:
+			continue
+		var v := Vector3(WINDS.x, 0.0, WINDS.y) * WIND
+		if _aboard.has(id):
+			v *= 0.35                    # (she keeps most of it off them)
+		else:
+			v += gunship.wind(r.position)
+		for c: PonchoCloth in _cloaks[id]:
+			c.wind = v
+	# She drives the gas off the plain, and it comes back once she's quiet.
+	var b := gunship.blast
+	haze.level = move_toward(haze.level, lerpf(1.0, 0.42, smoothstep(0.1, 0.7, b)), delta * (0.22 if b > 0.1 else 0.03))
+	haze.flow = haze.flow.lerp(Vector3(0.12, 0.0, 0.5).lerp(Vector3(-0.8, 0.5, -5.5), b), 1.0 - exp(-1.5 * delta))
+	_rags.flow = _rags.flow.lerp(Vector3(0.1, 0.0, 0.35).lerp(Vector3(1.0, 0.0, 6.5), b), 1.0 - exp(-2.5 * delta))
+
+
+var _rags: VetHaze
+
+## Whoever is in her bay goes where she goes.
+func _in_her_bay() -> void:
+	for id: String in _aboard:
+		var m: VetFieldsMan = crew[id]
+		var at: Array = BAY[id]
+		var spot := Transform3D(Basis(Vector3.UP, deg_to_rad(float(at[2]))), Vector3(at[0], VetFieldsGunship.FLOOR, at[1]))
+		if _aboard[id] is Array:             # (he has just got in: from where he stands to his place)
+			_aboard[id][1] = minf(1.0, float(_aboard[id][1]) + 0.02)
+			spot = (_aboard[id][0] as Transform3D).interpolate_with(spot, TrooperRig.ease(_aboard[id][1]))
+		m.rig.transform = gunship.ship.transform * spot
+		m.yaw = atan2(m.rig.basis.z.x, m.rig.basis.z.z)
+		m._last = m.rig.transform
+		if m.body != null and is_instance_valid(m.body):
+			m.body.upright = false
+			m.body.loose = false
+			m.body.walking = false
+			m.body.afloor = true
 
 
 ## The scene player that shows this place (none in a test).
@@ -593,7 +664,7 @@ func _with_stage() -> void:
 		var lm: LiveMan = stage.men.get(id)
 		if lm == null:
 			continue
-		lm.stood = maxf(lm.stood, 2.5)
+		lm.free = true
 		lm.yaw = lm.rig.rotation.y
 		if not _eyes.has(id):
 			lm._mind(0.0)
@@ -605,9 +676,15 @@ func _share(id: String, lm: LiveMan) -> void:
 		return
 	var m: VetFieldsMan = crew[id]
 	m.body = lm.body
-	m.body.after = m._after
+	m.body.after = func(delta: float) -> void:
+		if not lm.free:
+			lm._posed(delta)
+		m._after(delta)
+	if _own.has(id):
+		lm.free = true
 
 
+const KEEPS := ["_fresh", "_look", "_look_v", "_around", "_around_v", "_turn", "_lead", "_drag", "_drag_v", "_tall", "_once", "_centre", "bow", "swing", "dip", "over"]
 var _eyes := {}
 
 ## A cue has him, or has done with him.
@@ -622,18 +699,22 @@ func _mine(id: String, yes: bool) -> void:
 	var lm: LiveMan = stage.men.get(id) if stage != null else null
 	if lm == null:
 		return
-	if yes and lm.body != null:
-		m.body = lm.body
-		m.body.after = m._after
-		m.body.upright = true
-		m.body.loose = true
-		lm.body = null
+	if yes:
+		lm.free = true
+		if is_instance_valid(m.body):
+			m.body.upright = true
+			m.body.loose = true
 		if lm.rig.flow != null:
 			lm.rig.flow.minds = false
-	elif not yes and lm.body == null and is_instance_valid(m.body):
-		lm.body = m.body
-		lm.yaw = lm.rig.rotation.y
-		lm.clip = lm.rig.playing()
+	elif lm.free:
+		# (his back and his hips go on from where they are, he doesn't start anew)
+		var kept := {}
+		if is_instance_valid(m.body):
+			for k in KEEPS:
+				kept[k] = m.body.get(k)
+		lm.take_over()
+		for k: String in kept:
+			m.body.set(k, kept[k])
 		lm.stood = maxf(lm.stood, 4.0)
 
 
@@ -647,17 +728,6 @@ func _look_free(id: String) -> void:
 	(crew[id] as VetFieldsMan).look(Vector3.INF)
 
 
-## Those who don't move any more.
-func _still() -> void:
-	for id in ["pilot", "lost"]:
-		var r: TrooperRig = men[id]
-		if r._player != null and r._player.active and r._player.speed_scale != 0.0:
-			r.play_anim("life/sleeping", 0.0, 0.5)
-			r._player.speed_scale = 0.0
-		elif id == "lost" and _lie.is_empty() and r._player != null:
-			_learn_lost()
-
-
 func _engine(delta: float) -> void:
 	_fan_v = move_toward(_fan_v, _runs * 26.0, delta * 7.0)
 	_fan.rotation.z += _fan_v * delta
@@ -669,114 +739,6 @@ func _engine(delta: float) -> void:
 		(_glow[1] as OmniLight3D).light_energy = 1.5 * smoothstep(3.0, 24.0, _fan_v) * (1.0 + 0.08 * sin(_t * 31.0))
 
 
-# ================================================================ the one who stayed in the lift
-
-## The middle of what holds him: between his shoulder blades and his knees, in
-## his own space as he lies on his back, his head at +z.
-const MIDDLE := Vector3(0.0, 0.20, 0.13)
-
-func _learn_lost() -> void:
-	var sk := lost.skeleton()
-	for i in sk.get_bone_count():
-		_lie[i] = sk.get_bone_pose_rotation(i)
-	lost.set_process(false)
-	lost._player.active = false
-
-
-## All of him, by how much of him still hangs. Called after whoever carries him
-## has moved, or by himself.
-func _pose_lost(delta: float) -> void:
-	if _lie.is_empty():
-		return
-	var sk := lost.skeleton()
-	for i: int in _lie:
-		sk.set_bone_pose_rotation(i, _lie[i])
-	var legs := float(_limp.legs)
-	var back := float(_limp.back)
-	var head := float(_limp.head)
-	lost.nudge("l_thigh", -46.0 * legs)
-	lost.nudge("r_thigh", -38.0 * legs, 0.0, 0.0)
-	lost.nudge("l_calf", 74.0 * legs)
-	lost.nudge("r_calf", 66.0 * legs)
-	lost.nudge("chest", -7.0 * back)
-	lost.nudge("head", -14.0 * head + _tip.x, _tip.y, _tip.z + 10.0 * head)
-	# The arm on the far side hangs, and swings with his steps.
-	var arm := float(_limp.arm)
-	var b := lost.global_basis.orthonormalized()
-	var up := lost.bone_pos("r_upper")
-	var push := (up - _swing_at) / maxf(delta, 0.001)
-	_swing_at = up
-	push = push.limit_length(3.0)
-	var g := global_basis.inverse() * push
-	_swing_v += (-Vector2(g.x, g.z) * 3.2 - _swing * 30.0 - _swing_v * 2.2) * minf(delta, 0.05)
-	_swing += _swing_v * minf(delta, 0.05)
-	_swing = _swing.limit_length(0.22)
-	# (in the bay there's a wall beside him: along him, then)
-	var in_bay := smoothstep(HINGE.z - 0.6, HINGE.z + 0.6, (_to_ship * up).z) if _borne != "creed" and absf((_to_ship * up).x) < 1.2 else 0.0
-	# (and once his shoulder is near the ground, the hand lies further out)
-	var ground := floor_y(Vector2(up.x, up.z)) + 0.09
-	var drop := clampf(up.y - ground, 0.05, 0.44)
-	var hangs := up + Vector3(_swing.x, -drop, _swing.y) + _flat(b.x * (1.0 - 0.95 * in_bay) - b.z * maxf(0.9 * (1.0 - drop / 0.44), in_bay)) * sqrt(maxf(0.0, 0.56 * 0.56 - drop * drop))
-	var lies := lost.global_transform * Vector3(lerpf(0.33, 0.26, in_bay), 0.085, 0.02)
-	var down := clampf(drop / 0.44, 0.0, 1.0)
-	_lay_lost("r", lies.lerp(hangs, arm), _way(-b.z, _way(b.x, Vector3.DOWN, down), arm), _way(-b.y, _way(-b.y, -b.x, down), arm), Vector3(0.35, -0.6, 0.0).lerp(Vector3(-0.2, -0.2, 0.6), arm * down), 0.35)
-	# The other one lies on him.
-	_lay_lost("l", lost.bone_moved("chest") * Vector3(0.02, 1.13, 0.19), (b.x - b.z * 0.25).normalized(), -b.y, Vector3(0.7, -0.2, 0.0), 0.3)
-
-
-func _flat(v: Vector3) -> Vector3:
-	return Vector3(v.x, 0, v.z).normalized()
-
-
-func _lay_lost(s: String, at: Vector3, fingers: Vector3, palm: Vector3, elbow: Vector3, grip: float) -> void:
-	var can: Array = VetFieldsMan.Wrist.within(lost, s, [at, fingers, palm, grip, elbow])
-	lost.lay_hand(s, can[0], can[1], can[2], can[4], can[3])
-
-
-var _swing_at := Vector3.ZERO
-
-func _way(a: Vector3, b: Vector3, k: float) -> Vector3:
-	return a.normalized().slerp(b.normalized(), k) if absf(a.normalized().dot(b.normalized())) < 0.98 else a.lerp(b, k).normalized()
-
-
-## Creed, once he's posed for this frame: the other one goes where his chest
-## takes him, and his hands go under him.
-func _creed_holds(delta: float) -> void:
-	if _borne != "creed" or _lie.is_empty():
-		return
-	var r: TrooperRig = men.creed
-	var c := r.chest().origin
-	var want := Vector3(0.02, c.y - 0.13, maxf(0.38, c.z + 0.33))
-	if _at == Vector3.ZERO:
-		_at = want
-	var dt := minf(delta, 0.04)
-	_at_v += ((want - _at) * 420.0 - _at_v * 34.0) * dt
-	_at += _at_v * dt
-	var lean := Basis(Vector3.UP, -PI / 2) * Basis(Vector3.RIGHT, deg_to_rad(-13.0))
-	var held := r.global_transform.orthonormalized() * Transform3D(lean, _at) * Transform3D(Basis.IDENTITY, -MIDDLE)
-	var k := TrooperRig.ease(_down)
-	var now := held.interpolate_with(_ground_at, k)
-	lost.global_transform = now
-	_pose_lost(delta)
-
-
-## Where Creed's hands go: under his shoulder blades, and under his knees.
-func _under_back() -> Array:
-	var r: TrooperRig = men.creed
-	var t := lost.global_transform
-	var b := t.basis.orthonormalized()
-	var z := r.global_basis.z.normalized()
-	return [t * Vector3(lerpf(0.05, -0.08, TrooperRig.ease(_down)), lerpf(0.02, 0.05, _down), 0.38), (z + b.z * 0.25 + Vector3.UP * 0.15).normalized(), Vector3.UP, Vector3(-0.7, -0.75, -0.2), 0.45]
-
-
-func _under_knees() -> Array:
-	var r: TrooperRig = men.creed
-	var knees := (lost.bone_pos("l_calf") + lost.bone_pos("r_calf")) * 0.5
-	var z := r.global_basis.z.normalized()
-	var under := lost.global_basis.y.normalized() * -0.055 + Vector3.DOWN * 0.035
-	return [knees + under + z * 0.05, (z + Vector3.UP * 0.25).normalized(), Vector3.UP, Vector3(0.7, -0.75, -0.2), 0.45]
-
-
 # ================================================================ cues
 
 func cue(what: String, args := []) -> bool:
@@ -785,12 +747,15 @@ func cue(what: String, args := []) -> bool:
 	match what:
 		"come": _come()
 		"tap": _tap()
+		"general": _general()
+		"mend": _mend()
 		"scrape": _scrape()
 		"lay": _lay()
 		"kick": _kick()
 		"engine": _start()
 		"leave": _leave()
 		"bear": _bear()
+		"aboard": _bear_aboard()
 		_: return false
 	return true
 
@@ -809,17 +774,129 @@ func _during(secs: float, fn: Callable) -> void:
 		fn.call(clampf(t / secs, 0.0, 1.0))
 
 
+var _pad_box: Variant = null
+
 func _come() -> void:
+	gunship.come()
+	# (nobody stands where she sits down)
+	solid(LAND_AT + Vector3(-2.0, 0, 0), Vector3(16.6, 1.0, 3.6))
+	_pad_box = boxes[-1]
 	for id: String in MIASMA:
-		var m: VetFieldsMan = crew[id]
-		var to: Transform3D = marks[id]
 		_mine(id, true)
-		m.go([to.origin], to.basis.get_euler().y)
-	while MIASMA.any(func(id): return crew[id].busy()):
+		(men[id] as TrooperRig).visible = true
+		_aboard[id] = true
+	lost.visible = true
+	(crew.acrid as VetFieldsMan).play("gest/idle_rifle", 0.0)
+	for e in [[1.8, "heard"], [6.3, "lamp"], [11.6, "turns"], [VetFieldsGunship.DOWN, "down"]]:
+		_later(e[0], func() -> void: done.emit(e[1]))
+	while gunship.age < 14.15:
 		await ticked
-	for id: String in ["acrid", "hex", "litmus"]:
+	_covers("hex", Vector2(0.4, 1.0))
+	while gunship.age < 14.6:
+		await ticked
+	_covers("acrid", Vector2(-0.25, 1.05))
+	while not gunship.landed:
+		await ticked
+	await _secs(0.9)
+	_walks_off("creed", [Vector3(-4.6, 0, -11.6), (marks.creed as Transform3D).origin], "creed")
+	await _secs(2.6)
+	_walks_off("litmus", [Vector3(-5.2, 0, -11.2), (marks.litmus as Transform3D).origin], "litmus")
+
+
+## Off her sill while she's still in the air, down on his heels, off at a run,
+## and on a knee with his back to you: first one side of her, then the other.
+func _covers(id: String, off: Vector2) -> void:
+	var m: VetFieldsMan = crew[id]
+	_covering[id] = true
+	var r := m.rig
+	_aboard.erase(id)
+	var from := r.position
+	var yaw := r.rotation.y
+	yaw = atan2(r.basis.z.x, r.basis.z.z)
+	r.rotation = Vector3(0, yaw, 0)
+	var to := from + Vector3(off.x, 0, off.y)
+	to.y = floor_y(Vector2(to.x, to.z))
+	Sfx.play_at("armour_move_2", r, -6.0)
+	m.rig.play_anim("rescue/land", 0.16, 0.355)
+	m.rig.clip_speed(0.9)
+	await _during(0.55, func(u: float) -> void:
+		var k := smoothstep(0.0, 0.42, u)
+		r.position = Vector3(lerpf(from.x, to.x, minf(u * 1.05, 1.0)), lerpf(from.y, to.y, k), lerpf(from.z, to.z, minf(u * 1.05, 1.0)))
+		m._last = r.transform)
+	Sfx.play_at("boots_land_%d" % (1 if id == "hex" else 3), r, -3.0)
+	await _secs(0.62 if id == "hex" else 0.5)
+	_mine(id, false)
+	_told("run", [id, COVERS[id]])
+	if id == "hex":
+		await _secs(0.4)
+	while _still_going(id):
+		await ticked
+	_told("pose", [id, "loco/idle_crouching_aiming"])
+	await _secs(1.9 if id == "acrid" else 3.0)
+	_told("pose", [id, "off"])
+	await _secs(0.5)
+	_told("run", [id, id])
+	while _still_going(id):
+		await ticked
+	_covering.erase(id)
+	if id == "acrid":
+		done.emit("come")
+
+
+var _covering := {}
+
+func _still_going(id: String) -> bool:
+	var stage := _stage()
+	return stage != null and stage.men.has(id) and not (stage.men[id] as LiveMan).arrived
+
+
+## A command of the story's, from here.
+func _told(what: String, words: Array) -> void:
+	var stage := _stage()
+	if stage != null:
+		stage.run(what, words)
+
+
+## Out of her side door when she's down, a step onto the ground, and on.
+func _walks_off(id: String, points: Array, called: String) -> void:
+	var m: VetFieldsMan = crew[id]
+	_aboard.erase(id)
+	m.rig.rotation = Vector3(0, m.yaw, 0)
+	if is_instance_valid(m.body):
+		m.body.afloor = false
+		m.body.upright = true
+		m.body.reset()
+	var to: Transform3D = marks[id]
+	var way := [gunship.bay(Vector3(1.0, 0, 1.15 if id == "creed" else 1.6)), gunship.bay(Vector3(2.4, 0, 1.0))]
+	_goes(id, way + points, to.basis.get_euler().y, way.size() + 1)
+	while m.busy():
+		await ticked
+	if id != "creed":
 		_mine(id, false)
-	done.emit("come")
+	done.emit(called)
+
+
+## A cue's own man on his way, round what stands there and round whoever stands
+## there, you as well. The first `plain` points and the last `tail` ones are
+## gone to straight (out of a door, up a ramp).
+func _goes(id: String, points: Array, then := NAN, plain := 0, tail := 0) -> void:
+	var m: VetFieldsMan = crew[id]
+	var stage := _stage()
+	var out := []
+	var from := Vector2(m.at().x, m.at().z)
+	for i in points.size():
+		var p := Vector2(points[i].x, points[i].z)
+		if stage != null and i >= plain and i < points.size() - tail and from.distance_to(p) > 0.6:
+			var others := movers
+			var y := _you_stand().origin
+			movers = others + [[Vector2(y.x, y.z), 0.4]]
+			var round_them := stage.way(from, p, stage.men.get(id))
+			movers = others
+			for k in range(1, round_them.size() - 1):
+				out.append(round_them[k])
+		out.append(p)
+		from = p
+	m.go(out, then)
 
 
 ## Up to somebody, wherever he is by the time he gets there. near: how far from
@@ -833,7 +910,7 @@ func _up_to(id: String, whom: Callable, near: float, side := 0.0) -> void:
 		if Vector2(to.x - m.at().x, to.z - m.at().z).length() < (0.10 if i == 0 else 0.30):
 			break
 		var d := w.origin - to
-		m.go([to], atan2(d.x, d.z))
+		_goes(id, [to], atan2(d.x, d.z))
 		while m.busy():
 			await ticked
 	var now := (whom.call() as Transform3D).origin - m.at()
@@ -876,15 +953,18 @@ func _knock(m: VetFieldsMan, top: Callable, hit: Callable) -> void:
 func _tap() -> void:
 	var h: VetFieldsMan = crew.hex
 	var mate: VetFieldsMan = crew.mate
+	while _covering.has("hex"):
+		await ticked
 	_mine("hex", true)
 	var crown := func() -> Vector3: return mate.rig.bone_moved("head") * Vector3(0.0, 1.862, 0.050)
 	_look_at("hex", mate.at() + Vector3(0, 1.62, 0))
-	await _up_to("hex", func() -> Transform3D: return mate.rig.transform, 0.66, -0.10)
+	await _up_to("hex", func() -> Transform3D: return mate.rig.transform, 0.56, -0.42)
 	await _knock(h, crown, func() -> void:
 		Sfx.play_at("hit_armour_2", mate.rig, -21.0)
 		mate.turn_bone("head", Vector3(5, 0, 0), 0.07)
 		_later(0.09, func() -> void: mate.turn_bone("head", Vector3.ZERO, 0.24)))
-	await _secs(0.55)
+	done.emit("tapped")
+	await _secs(0.2)
 	_look_at("hex", _you().origin)
 	await _up_to("hex", _you_stand, 0.74, 0.12)
 	_look_at("hex", _you().origin)
@@ -897,14 +977,12 @@ func _tap() -> void:
 		var stage := _stage()
 		if stage != null:
 			stage.shake(2.2, 0.22))
+	_look_free("hex")
+	_mine("hex", false)
+	_told("look", ["hex", "you"])
 	done.emit("tap")
 	await _secs(1.1)
-	_look_free("hex")
-	var to: Transform3D = marks.hex_near
-	h.go([to.origin], to.basis.get_euler().y)
-	while h.busy():
-		await ticked
-	_mine("hex", false)
+	_told("walk", ["hex", "hex_near"])
 
 
 func _later(secs: float, fn: Callable) -> void:
@@ -980,93 +1058,119 @@ func _scrape() -> void:
 			stroke[0] = TrooperRig.ease(u)
 			_dust.scale.y = maxf(_dust.scale.y, 0.05 + 0.24 * (i + u)))
 		await _during(0.20, func(u: float) -> void: stroke[0] = 1.0 - TrooperRig.ease(u))
+	_look_free("litmus")
+	_mine("litmus", false)
 	done.emit("scrape")
 	# He holds it up between you, and has eyes for nothing else.
 	m.bow(0.0, 0.9)
-	var held := func() -> Vector3: return mine.call(Vector3(0.05, 1.42, 0.36))
+	var held := func() -> Vector3: return mine.call(Vector3(0.10, 1.27, 0.42))
 	m.hand("l", func() -> Array: return [held.call(), way.call(Vector3(-0.55, 0.45, 0.70)), way.call(Vector3(-0.70, 0.10, -0.70)), Vector3(0.7, -0.8, 0.0), 0.62], 0.9)
 	m.hand("r", func() -> Array: return [mine.call(Vector3(-0.16, 1.05, 0.26)), way.call(Vector3(0.55, 0.10, 0.80)), way.call(Vector3(0.75, -0.45, -0.35)), Vector3(-0.6, -0.8, -0.2), 0.62], 0.9)
-	_look_at("litmus", held.call())
+	m.turn_bone("head", Vector3(11, 9, 0), 0.8)
 	await _secs(2.6)
-	_look_free("litmus")
+	m.turn_bone("head", Vector3.ZERO, 0.9)
 	await _secs(1.2)
-	var to: Transform3D = marks.litmus_near
 	m.hand("l", func() -> Array: return [mine.call(Vector3(0.10, 1.14, 0.30)), way.call(Vector3(-0.72, 0.10, 0.60)), way.call(Vector3(-0.55, 0.05, -0.80)), Vector3(0.6, -0.8, -0.2), 0.62], 0.9)
-	m.go([to.origin], to.basis.get_euler().y)
+	_told("walk", ["litmus", "litmus_near"])
 	await _secs(0.4)
 	_blade.visible = false                  # (in his belt again)
 	m.let_go("r", 0.7)
-	while m.busy():
-		await ticked
-	_mine("litmus", false)
 
 
-const PICKS := "rescue/pick_up"          # down on his heels, his hands at the ground: from here to standing
-const PICK_LOW := 0.85
-const PICK_UP := 2.2
+## Your man has said who you are. Each of them takes it his own way: Creed
+## stands up straight, as far as that goes with a man in his arms; Hex has his
+## hand on his own helmet; Litmus puts the jar down out of sight. Acrid has
+## found the engine by now.
+func _general() -> void:
+	var c: VetFieldsMan = crew.creed
+	_told("look", ["creed", "you"])
+	c.turn_bone("chest", Vector3(-6.0, 0, 0), 0.55)
+	c.turn_bone("spine", Vector3(-4.0, 0, 0), 0.55)
+	_later(0.35, _oh_no)
+	_later(0.8, _goes_quiet)
+	await _secs(1.0)
+	done.emit("general")
+	await _secs(3.0)
+	c.turn_bone("chest", Vector3.ZERO, 1.6)
+	c.turn_bone("spine", Vector3.ZERO, 1.6)
 
+
+func _oh_no() -> void:
+	var h: VetFieldsMan = crew.hex
+	_told("look", ["hex", "you"])
+	var r := h.rig
+	h.hand("r", func() -> Array:
+		var t := r.bone_moved("head")
+		var b := t.basis.orthonormalized()
+		return [t * Vector3(-0.045, 1.835, 0.115), (b.x * 0.75 + b.y * 0.45 - b.z * 0.25).normalized(), (-b.z * 0.65 - b.y * 0.75).normalized(), Vector3(-0.85, -0.35, 0.25), 0.15], 0.75, Vector3(-0.05, 0, 0.12))
+	h.turn_bone("head", Vector3(9, 0, 0), 0.7)
+	await _secs(3.4)
+	h.turn_bone("head", Vector3.ZERO, 0.6)
+	h.let_go("r", 0.8)
+
+
+func _goes_quiet() -> void:
+	var m: VetFieldsMan = crew.litmus
+	_told("look", ["litmus", "you"])
+	var mine := func(p: Vector3) -> Vector3: return m.rig.global_transform.orthonormalized() * p
+	var way := func(p: Vector3) -> Vector3: return (m.rig.global_basis.orthonormalized() * p).normalized()
+	await _secs(1.1)
+	if _jar != null:
+		m.hand("l", func() -> Array: return [mine.call(Vector3(0.20, 0.94, 0.13)), way.call(Vector3(-0.30, -0.45, 0.80)), way.call(Vector3(-0.90, 0.05, -0.35)), Vector3(0.6, -0.6, -0.5), 0.62], 1.3)
+	m.turn_bone("head", Vector3(15, 0, 0), 1.0)
+	await _secs(3.6)
+	m.turn_bone("head", Vector3.ZERO, 1.2)
+
+
+## Down on a knee with him, and onto the ground (VetFieldsCarry); then Creed is
+## up again, and goes to stand at his head.
 func _lay() -> void:
 	var c: VetFieldsMan = crew.creed
 	_mine("creed", true)
+	_clear_ground()
 	var lie: Transform3D = marks.lay
-	var spot := lie.origin
-	# Up to the place, and down on his heels with him.
-	c.go([spot + Vector3(0, 0, -0.56)], 0.0)
+	var to := carry.stand(lie)
+	_goes("creed", [to.origin], to.basis.get_euler().y)
 	while c.busy():
 		await ticked
-	await _secs(0.35)
-	_ground_at = _laid(spot)
-	_look_at("creed", spot + Vector3(-0.35, 0.1, 0.45))
-	c.rig.play_part(PICKS, PICK_LOW, PICK_UP, 0.5, -0.52)
-	c.bow(48.0, 2.8)
-	await _during(3.0, func(u: float) -> void:
-		_down = clampf((u - 0.18) / 0.74, 0.0, 1.0)
-		_limp.legs = 1.0 - TrooperRig.ease(u, 0.50, 0.97)
-		_limp.back = 1.0 - TrooperRig.ease(u, 0.45, 0.95)
-		_limp.head = 1.0 - TrooperRig.ease(u, 0.62, 1.0)
-		_limp.arm = 1.0 - TrooperRig.ease(u, 0.55, 0.92))
-	_borne = ""
-	Sfx.play_at("armour_move_1", lost, -10.0)
-	# His hands out from under him, round to his head; then his helmet, straight.
-	c.hand("l", _on_chest, 1.3, Vector3(0, 0.14, -0.10))
-	await _secs(0.2)
-	c.face(-0.38)
-	c.bow(52.0, 1.4)
-	c.hand("r", _by_helmet.bind("r"), 1.3, Vector3(0, 0.12, -0.10))
-	await _secs(1.55)
-	var was := _tip
-	Sfx.play_at("armour_move_2", lost, -12.0)
-	await _during(1.3, func(u: float) -> void: _tip = was * (1.0 - TrooperRig.ease(u)))
-	await _secs(1.5)
-	c.let_go("r", 1.2)
-	await _secs(0.25)
-	c.let_go("l", 1.2)
-	c.bow(0.0, 1.7)
+	await _secs(0.3)
+	_look_at("creed", lie.origin + Vector3(-0.3, 0.15, 0))
+	_lies_there()
+	await carry.lay(lie)
 	_look_at("creed", _you().origin)
-	c.play("gest/idle_neutral", 1.5)
-	await _secs(1.9)
+	await _secs(0.5)
+	_look_free("creed")
 	_mine("creed", false)
 	done.emit("lay")
+	_told("walk", ["creed", "creed_by"])
 
 
-## How he lies on the ground, the middle of him at that spot.
-func _laid(spot: Vector3) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, -PI / 2), spot) * Transform3D(Basis.IDENTITY, -MIDDLE * Vector3(1, 0, 1))
+## Where he can lie: not where you're standing, and nobody has to step over you.
+func _clear_ground() -> void:
+	var y := _you_stand().origin
+	var best := -1.0
+	for spot: Vector2 in LIES:
+		var on := Vector2(clampf(y.x, spot.x - 0.95, spot.x + 0.95), clampf(y.z, spot.y - 0.95, spot.y + 0.1))
+		var room := minf(on.distance_to(Vector2(y.x, y.z)), 1.0)
+		if room > best + 0.05:
+			best = room
+			mark("lay", Vector3(spot.x, floor_y(spot), spot.y), -90.0)
+	# He himself: at the other one's feet then, or if you're there, where he knelt.
+	var l: Vector3 = (marks.lay as Transform3D).origin
+	var by := l + Vector3(1.30, 0, -0.40)
+	if Vector2(by.x - y.x, by.z - y.z).length() < 0.95:
+		by = l + Vector3(0.0, 0, -1.15)
+	mark("creed_by", Vector3(by.x, floor_y(Vector2(by.x, by.z)), by.z), rad_to_deg(atan2(y.x - by.x, y.z - by.z)))
 
 
-func _by_helmet(s: String) -> Array:
-	var h := lost.bone_moved("head")
-	var side := 1.0 if s == "r" else -1.0          # (he kneels at his left: his right hand is nearer the crown)
-	var b := h.basis.orthonormalized()
-	var at := h * Vector3(0.0, 1.66, 0.02)
-	var across: Vector3 = b.x * side
-	return [at + across * 0.128 + b.z * 0.02, (b.y * 0.55 + -b.z * 0.4 + across * 0.05).normalized(), -across, Vector3(-0.7 if s == "r" else 0.7, -0.4, -0.2), 0.3]
+## Nobody walks through him while he lies there.
+func _lies_there() -> void:
+	_laid = true
+	solid((marks.lay as Transform3D).origin + Vector3(0.05, 0, 0), Vector3(1.8, 1.0, 0.5))
+	_lost_box = boxes[-1]
 
 
-func _on_chest() -> Array:
-	var h := lost.bone_moved("chest")
-	var b := h.basis.orthonormalized()
-	return [h * Vector3(0.04, 1.27, 0.19), (-b.x + b.y * 0.55).normalized(), -b.z, Vector3(0.8, -0.3, -0.3), 0.2]
+var _lost_box: Variant = null
 
 
 ## Where your head is and which way you look: the camera, if it's a man's eyes
@@ -1090,15 +1194,66 @@ func _eyes_ok(at: Vector3) -> bool:
 	return true
 
 
+## Acrid has a look at it first: bent down to it, his hand on the rim, his head
+## going from one side of it to the other.
+func _mend() -> void:
+	var m: VetFieldsMan = crew.acrid
+	while _still_going("acrid"):
+		await ticked
+	_mends = true
+	_told("look", ["acrid", "intake"])
+	var rim := func() -> Array:
+		var hub: Transform3D = _fan.get_parent().global_transform
+		var out := hub.basis.z.normalized()           # (into her)
+		return [hub * Vector3(0.39, 0.27, -0.13), (Vector3.UP + hub.basis.x.normalized() * 0.35).normalized(), out, Vector3(0.7, -0.7, 0.0), 0.12]
+	await _secs(0.4)
+	var stage := _stage()
+	var lm: LiveMan = stage.men.get("acrid") if stage != null else null
+	var at_it := false
+	var next := 0.0
+	var i := 0
+	while _mends:
+		# (when he says something to somebody he stands up for it)
+		var wants := lm == null or lm.looks == Vector3.INF or lm.looks.distance_to(_intake()) < 1.6
+		if wants != at_it:
+			at_it = wants
+			next = 0.0
+			if at_it:
+				m.bow(19.0, 1.4)
+				m.hand("l", rim, 1.1, Vector3(0, 0.05, 0))
+			else:
+				m.bow(0.0, 0.8)
+				m.let_go("l", 0.8)
+				m.turn_bone("spine", Vector3.ZERO, 0.8)
+				m.turn_bone("head", Vector3.ZERO, 0.8)
+		next -= await ticked
+		if at_it and next <= 0.0:
+			i += 1
+			next = rng.randf_range(1.6, 3.4)
+			m.turn_bone("head", Vector3(6.0 * sin(i * 2.4), 11.0 * cos(i * 1.7), 0), 0.9)
+			m.turn_bone("spine", Vector3(3.0 * sin(i * 1.3), 7.0 * sin(i * 2.1), 5.0 * cos(i * 2.9)), 1.3)
+	m.turn_bone("head", Vector3.ZERO, 0.6)
+	m.turn_bone("spine", Vector3.ZERO, 0.6)
+	m.let_go("l", 0.6)
+	m.bow(0.0, 0.7)
+
+
+var _mends := false
+
 ## Acrid mends it: his boot, twice.
 func _kick() -> void:
 	var m: VetFieldsMan = crew.acrid
+	if _mends:
+		_mends = false
+		await _secs(0.8)
 	_mine("acrid", true)
 	var at: Transform3D = marks.intake
 	if m.at().distance_to(at.origin) > 0.12 or absf(angle_difference(m.yaw, at.basis.get_euler().y)) > 0.15:
+		m.back_first = m.at().distance_to(at.origin) < 0.6       # (a step back from it)
 		m.go([at.origin], at.basis.get_euler().y)
 		while m.busy():
 			await ticked
+		m.back_first = false
 	_look_at("acrid", _intake())
 	await _secs(0.7)
 	for i in 2:
@@ -1169,219 +1324,152 @@ func _start() -> void:
 	Sfx.loop_at("engine_deep", _fan, -16.0, 6.0, 40.0)
 
 
-## Back into it: Acrid in front, the other three one step behind him.
+## Back aboard her, one after the other, and up. Creed is the last.
 func _leave() -> void:
-	var a: Transform3D = marks.haze_acrid
-	var goal := Vector3(-1.6, 0, a.origin.z - 3.0)
-	var paces := {"acrid": 1.14, "hex": 1.14, "creed": 1.12, "litmus": 1.15}
-	for id: String in MIASMA:
-		_look_free(id)
-		_mine(id, true)
-		(crew[id] as VetFieldsMan).pace = paces[id]
-	crew.creed.gait = "tired"
-	crew.creed.gait = "plain"
-	var lead: VetFieldsMan = crew.acrid
-	lead.go([Vector3(-0.3, 0, -8.2), goal])
-	var step := {"hex": Vector2(-1.35, 1.15), "creed": Vector2(0.10, 1.45), "litmus": Vector2(1.45, 1.05)}
-	for id: String in ["creed", "hex", "litmus"]:
-		var by: Vector2 = step[id]
-		_later(rng.randf_range(0.5, 1.6), func() -> void:
-			var m: VetFieldsMan = crew[id]
-			# (nobody walks beside him: whoever is ahead waits for him to pass)
-			while lead.at().z > m.at().z - 0.9 and lead.busy():
-				await ticked
-			m.go([Vector3(-0.3 + by.x, 0, -8.2 + by.y), goal + Vector3(by.x, 0, by.y)]))
-	while lead.busy() and lead.at().z > -15.5:
+	var left := {}
+	for e in [["acrid", 0.0], ["hex", 0.9], ["litmus", 1.5], ["creed", 2.6]]:
+		left[e[0]] = true
+		_later(e[1], func() -> void:
+			await _back_aboard(e[0])
+			left.erase(e[0]))
+	while not left.is_empty():
 		await ticked
+	await _secs(0.7)
+	done.emit("aboard83")
+	gunship.go()
+	if _pad_box != null:
+		boxes.erase(_pad_box)
+	await _secs(6.0)
 	done.emit("leave")
 
 
-# ---------------------------------------------------------------- the two of you carry him in
-
-const APART := {"pits": 0.44, "legs": 0.44}    # from who carries to where his hands are on him
-var _lifted := 0.0
-var _cut_to := ""
-
-func _bear() -> void:
+func _back_aboard(id: String) -> void:
+	var m: VetFieldsMan = crew[id]
+	var at: Array = BAY[id]
+	var door := gunship.bay(Vector3(2.55, 0, clampf(float(at[1]), 0.3, 2.6)))
 	var stage := _stage()
-	var you := _your_man()
-	var mate: VetFieldsMan = crew.mate
+	_look_free(id)
+	if stage != null:
+		if _own.has(id):
+			_mine(id, false)
+		_told("look", [id, "off"])
+		_told("walk" if id == "creed" else "run", [id, "%.2f,%.2f,180" % [door.x, door.z]])
+		while _still_going(id):
+			await ticked
+	_mine(id, true)
+	m.pace = 1.35
+	m.gait = "plain"
+	m.go([door, gunship.bay(Vector3(1.0, 0, clampf(float(at[1]), 0.3, 2.6))), gunship.bay(Vector3(at[0], 0, at[1]))], gunship.yaw() + deg_to_rad(float(at[2])))
+	while m.busy():
+		await ticked
+	var here := gunship.ship.transform.affine_inverse() * m.rig.transform
+	_aboard[id] = [here, 0.0]
+
+
+# ---------------------------------------------------------------- your man carries him in
+
+var _case_gun: Node3D
+
+## His rifle, laid down on the case beside him: his hands stay on it till it lies.
+func _puts_rifle_down(m: VetFieldsMan) -> void:
+	var r := m.rig
+	var c: Transform3D = marks.case
+	var top := c.origin + Vector3(0, CASE + 0.036, 0)
+	var stand := c.origin + Vector3(0.62, 0, 0.0)
+	m.go([stand], -PI / 2)
+	while m.busy():
+		await ticked
+	_look_at("mate", top)
+	m.play("gest/idle_rifle", 0.4)
+	await _secs(0.45)
+	var gun := r.gun_node()
+	if gun == null:
+		return
+	var from := gun.global_transform
+	var size := from.basis.get_scale()
+	from = from.orthonormalized()
+	var hands := {}
+	for s in ["l", "r"]:
+		var a: Array = m._as_clip(s)
+		var inv := from.affine_inverse()
+		hands[s] = [inv * (a[0] as Vector3), inv.basis * (a[1] as Vector3), inv.basis * (a[2] as Vector3), a[3], 0.55]
+	# On its side along the case, its barrel away to his left.
+	var d := Vector3(0.06, 0, 1).normalized()
+	var way := Basis(Vector3.UP, (-d).cross(Vector3.UP).normalized(), -d).orthonormalized()
+	var to := Transform3D(way, top - way * Vector3(0, 0.02, -0.22))
+	var now := [from]
+	r.gun_rest = r.global_transform.affine_inverse() * from.scaled_local(size)
+	for s: String in ["l", "r"]:
+		m.hand(s, func() -> Array:
+			var t: Transform3D = now[0]
+			var a: Array = hands[s]
+			return [t * (a[0] as Vector3), t.basis * (a[1] as Vector3), t.basis * (a[2] as Vector3), a[3], a[4]], 0.05)
+	m.bow(33.0, 1.1)
+	await _during(1.25, func(u: float) -> void:
+		var k := TrooperRig.ease(u)
+		var t := from.interpolate_with(to, k)
+		t.origin += Vector3(0.10, 0.10, 0) * sin(PI * k)
+		now[0] = t
+		r.gun_rest = r.global_transform.affine_inverse() * t.scaled_local(size))
+	Sfx.play_at("hit_metal_2", r, -22.0)
+	# It lies there by itself from here on.
+	_case_gun = gun.duplicate(0) as Node3D
+	add_child(_case_gun)
+	_case_gun.global_transform = to.scaled_local(size)
+	_case_gun.visible = true
+	r.gun_away = true
+	r.gun_rest = null
+	m.stand = "gest/idle_neutral"
+	m.let_go("l", 0.8)
+	await _secs(0.12)
+	m.let_go("r", 0.9)
+	m.bow(0.0, 1.0)
+	m.play("gest/idle_neutral", 0.9)
+	await _secs(0.8)
+
+
+## Your own man goes to the one who stayed in the lift, down on a knee, and
+## takes him up in both arms.
+func _bear() -> void:
+	var m: VetFieldsMan = crew.mate
 	_mine("mate", true)
-	_mine("you", true)
-	if _borne == "creed":                  # (nobody has laid him down: a test)
+	if not _laid:                          # (nobody has laid him down: a test)
 		(crew.creed as VetFieldsMan).let_go("l", 0.1)
 		(crew.creed as VetFieldsMan).let_go("r", 0.1)
-		_borne = ""
-		_ground_at = _laid((marks.lay as Transform3D).origin)
-		lost.global_transform = _ground_at
-		for k in _limp:
-			_limp[k] = 0.0
-		_tip = Vector3.ZERO
-	var was: String = stage.view if stage != null else ""
-	mate.gait = "plain"
-	you.gait = "plain"
-	# One at his head, one at his feet, and down to him.
-	var b := _ground_at.basis.orthonormalized()
-	var head_end := _ground_at * Vector3(0, 0, 0.50) + b.z * 0.44
-	var foot_end := _ground_at * Vector3(0, 0, -0.66) - b.z * 0.44
-	# (Litmus out of your way, if he's still where he stopped)
-	var l: VetFieldsMan = crew.litmus
-	if l.at().distance_to(foot_end) < 1.3:
-		_mine("litmus", true)
-		_stand_at(l, (marks.litmus_near as Transform3D).origin, (marks.litmus_near as Transform3D).basis.get_euler().y)
-		_mine("litmus", false)
-	_stand_at(mate, head_end + b.z * 0.75 + b.x * 0.40, atan2(-b.z.x, -b.z.z))
-	_stand_at(you, foot_end - b.z * 0.85 + b.x * 0.35, atan2(b.z.x, b.z.z))
-	_shot(stage, "lift", true)
-	mate.go([head_end], atan2(-b.z.x, -b.z.z))
-	await _secs(0.25)
-	you.go([foot_end], atan2(b.z.x, b.z.z))
-	while mate.busy() or you.busy():
+		(crew.creed as VetFieldsMan).over = Callable()
+		_lies_there()
+	await _puts_rifle_down(m)
+	var c := VetFieldsCarry.new(m, lost, floor_y, carry)
+	c.lying(marks.lay)
+	carry = c
+	var to := c.stand(marks.lay)
+	_look_at("mate", lost.global_position + Vector3(0, 0.2, 0))
+	m.gait = "plain"
+	var head := (marks.lay as Transform3D).origin + Vector3(-1.45, 0, 0)       # (round his head)
+	_goes("mate", [head, to.origin], to.basis.get_euler().y)
+	while m.busy():
 		await ticked
-	await _down_to_him(mate, you)
-	_from = lost.global_transform
-	_lifted = 0.0
-	_borne = "pair"
-	mate.rig.play_part(PICKS, PICK_LOW, PICK_UP, 0.25, 0.62)
-	_later(0.08, func() -> void: you.rig.play_part(PICKS, PICK_LOW, PICK_UP, 0.25, 0.62))
-	mate.bow(13.0, 2.0)
-	you.bow(11.0, 2.0)
-	Sfx.play_at("armour_move_1", lost, -10.0)
-	await _during(2.2, func(u: float) -> void:
-		_lifted = TrooperRig.ease(u, 0.0, 0.88)
-		_hangs(_lifted))
-	mate.gait = "carry"
-	you.gait = "carry"
-	mate.pace = 0.95                       # (in step, or the one between them is pulled apart)
-	you.pace = 0.95
-	mate.back_first = true
-	mate.go([mate.at() + b.z * 1.9])
-	await _secs(0.12)                      # (he first: his head hangs clear of him then)
-	you.go([you.at() + b.z * 1.9])
-	await _secs(0.45)
-	_shot(stage, "wide")
-	await _secs(1.9)
-	# Up her ramp, he first, with his back to it.
-	var deck := func(x: float, z: float) -> Vector3:
-		var p := ship.transform * Vector3(x, 1.0, z)
-		return Vector3(p.x, floor_y(Vector2(p.x, p.z)), p.z)
-	var in_ := deg_to_rad(SHIP_YAW)
-	var long := mate.at().distance_to(you.at())
-	_stand_at(mate, deck.call(0.40, -11.6), in_ + PI)
-	_stand_at(you, deck.call(0.40, -11.6 - long), in_)
-	_shot(stage, "hatch")
-	mate.go([deck.call(0.40, -7.0)])
-	you.go([deck.call(0.40, -7.0 - long)])
-	await _secs(4.3)
-	# And down, beside the pilot.
-	var lie := Vector3(0.48, 0.985, -4.98)
-	_stand_at(mate, deck.call(0.42, lie.z + 0.50 + 0.44 - 0.75), in_ + PI)
-	_stand_at(you, deck.call(0.42, lie.z + 0.50 + 0.44 - 0.75 - long), in_)
-	_shot(stage, "laid")
-	mate.go([deck.call(0.42, lie.z + 0.50 + 0.44)])
-	you.go([deck.call(0.42, lie.z + 0.50 + 0.44 - long)])
-	while mate.busy() or you.busy():
-		await ticked
-	mate.back_first = false
-	await _secs(0.3)
-	_from = Transform3D(ship.basis.orthonormalized(), ship.transform * lie)
-	_look_at("mate", _from * Vector3(0, 0.1, -0.35))
-	_look_at("you", _from * Vector3(0, 0.1, 0.45))
-	mate.rig.play_part(PICKS, PICK_LOW, PICK_UP, 0.45, -0.58)
-	mate.bow(50.0, 2.5)
-	_later(0.1, func() -> void:
-		you.rig.play_part(PICKS, PICK_LOW, PICK_UP, 0.45, -0.58)
-		you.bow(50.0, 2.5))
-	await _during(2.6, func(u: float) -> void:
-		_lifted = 1.0 - TrooperRig.ease(u, 0.0, 0.94)
-		_hangs(_lifted))
-	_borne = ""
-	lost.global_transform = _from
-	Sfx.play_at("armour_move_2", lost, -12.0)
-	for m: VetFieldsMan in [mate, you]:
-		m.let_go("l", 0.8)
-		m.let_go("r", 0.9)
-	await _secs(1.9)
-	# Outside again: you on your own feet, him beside you.
-	for m: VetFieldsMan in [mate, you]:
-		m.bow(0.0, 0.01)
-		m.play("gest/idle_neutral", 0.0)
-	mate.gait = "plain"
-	mate.pace = 1.0
-	_stand_at(mate, (marks.back as Transform3D).origin + Vector3(1.0, 0, 0.15), deg_to_rad(188.0))
-	_stand_at(you, (marks.back as Transform3D).origin, (marks.back as Transform3D).basis.get_euler().y)
+	await _secs(0.35)
+	if _lost_box != null:
+		boxes.erase(_lost_box)
+	done.emit("kneels")
+	await c.take()
+	_look_free("mate")
 	_mine("mate", false)
-	_mine("you", false)
-	if stage != null:
-		stage.camera("")
-		stage.set_view(was if was != "" else "free")
-	else:
-		you.rig.visible = false
 	done.emit("bear")
 
 
-## Both down on a knee, their hands under him.
-func _down_to_him(mate: VetFieldsMan, you: VetFieldsMan) -> void:
-	_look_at("mate", lost.global_transform * Vector3(0, 0.1, -0.35))
-	_look_at("you", lost.global_transform * Vector3(0, 0.1, 0.45))
-	mate.rig.play_part(PICKS, 0.0, PICK_LOW, 0.45, 0.72)
-	mate.bow(50.0, 1.7)
-	_later(0.15, func() -> void:
-		you.rig.play_part(PICKS, 0.0, PICK_LOW, 0.45, 0.70)
-		you.bow(50.0, 1.7))
-	await _secs(0.55)
-	for s in ["l", "r"]:
-		mate.hand(s, _under_arms.bind(s), 1.1 if s == "l" else 1.2, Vector3(0, 0.05, 0))
-		you.hand(s, _under_calves.bind(s), 1.2 if s == "l" else 1.05, Vector3(0, 0.05, 0))
-	await _secs(1.5)
-
-
-## How much of him hangs between the two of them.
-func _hangs(k: float) -> void:
-	_limp.legs = 0.14 * k
-	_limp.back = -0.9 * k
-	_limp.head = -2.4 * k                  # (forward, on his own chest: behind it stands who carries him)
-	_limp.arm = k
-
-
-var _from := Transform3D.IDENTITY          # how he lies, before and after
-
-## He hangs from the hands of the one and lies over the hands of the other.
-func _between(delta: float) -> void:
-	var a := (crew.mate as VetFieldsMan).at()
-	var b := (crew.you as VetFieldsMan).at()
-	var way := (a - b) * Vector3(1, 0, 1)
-	way = way.normalized()
-	var pits := a - way * (float(APART.pits) + 0.07 * _lifted) + Vector3(0, 0.95, 0)
-	var knees := b + way * float(APART.legs) + Vector3(0, 0.79, 0)
-	var z := (pits - knees).normalized()
-	var x := Vector3.UP.cross(z).normalized()
-	var held := Transform3D(Basis(x, z.cross(x), z), pits)
-	held.origin -= held.basis * Vector3(0, 0.09, 0.50)
-	lost.global_transform = _from.interpolate_with(held, _lifted)
-	_pose_lost(delta)
-
-
-func _under_arms(s: String) -> Array:
-	var t := lost.global_transform.orthonormalized()
-	# (he's behind his head: his left hand is at the other one's right shoulder)
-	var side := -1.0 if s == "l" else 1.0
-	var up := lost.bone_pos("r_upper" if s == "l" else "l_upper")
-	var m: TrooperRig = men.mate
-	var f := m.global_basis.z.normalized()
-	# (at his sides while he lies on the ground, under him once he's off it)
-	var under := smoothstep(0.05, 0.5, _lifted)
-	return [up - t.basis.z * lerpf(0.08, 0.02, under) - t.basis.y * lerpf(0.04, 0.145, under) - t.basis.x * side * lerpf(0.05, 0.015, under), (f + Vector3.UP * 0.12 - t.basis.x * side * 0.22).normalized(), (Vector3.UP * 0.9 - t.basis.x * side * 0.45).normalized(), Vector3(0.7 if s == "l" else -0.7, -0.6, -0.3), 0.45]
-
-
-func _under_calves(s: String) -> Array:
-	var side := 1.0 if s == "l" else -1.0
-	var t := lost.global_transform.orthonormalized()
-	var k := lost.bone_pos("l_calf" if s == "l" else "r_calf")
-	var foot := lost.bone_pos("l_foot" if s == "l" else "r_foot")
-	var y: TrooperRig = (crew.you as VetFieldsMan).rig
-	var f := y.global_basis.z.normalized()
-	return [k.lerp(foot, lerpf(0.84, 0.98, _lifted)) - t.basis.y * lerpf(0.01, 0.075, smoothstep(0.05, 0.5, _lifted)) + t.basis.x * side * 0.03, (f + Vector3.UP * 0.12 - t.basis.x * side * 0.25).normalized(), (Vector3.UP * 0.85 - t.basis.x * side * 0.5).normalized(), Vector3(0.7 if s == "l" else -0.7, -0.6, -0.3), 0.5]
+## And round her nose with him, up the ramp and in.
+func _bear_aboard() -> void:
+	var m: VetFieldsMan = crew.mate
+	_mine("mate", true)
+	var deck := func(x: float, z: float) -> Vector3: return ship.transform * Vector3(x, 1.0, z)
+	m.gait = "carry"
+	m.pace = 0.92
+	m.go([Vector3(0.1, 0, -1.2), Vector3(-0.35, 0, 2.4), Vector3(1.6, 0, 6.6), deck.call(-1.0, -15.0), deck.call(0.10, -12.6), deck.call(0.10, -9.4), deck.call(0.10, -6.6)])
+	while m.busy():
+		await ticked
+	done.emit("aboard")
 
 
 ## Stand somebody somewhere at once (the picture cuts in the same moment).
@@ -1402,33 +1490,3 @@ func _stand_at(m: VetFieldsMan, at: Vector3, yaw: float) -> void:
 		m.body._fresh = true
 
 
-func _shot(stage: LiveStage, called: String, first := false) -> void:
-	_cut_to = called
-	if stage == null:
-		return
-	if first:
-		stage.set_view("room", true)
-	stage.camera(called)
-
-
-## You, as others see you: the scene player's own figure of you, or one for a test.
-func _your_man() -> VetFieldsMan:
-	var stage := _stage()
-	var rig: TrooperRig = stage.me.rig as TrooperRig if stage != null and stage.me != null else null
-	if rig == null:
-		rig = men.get("you")
-	if rig == null:
-		rig = TrooperRig.create(VetMen.TALL, Color.WHITE, LiveLooks.you(), false)
-		rig.anim_set = "hub"
-		rig.anim = "gest/idle_neutral"
-		add_child(rig)
-		men["you"] = rig
-	rig.visible = true
-	if not crew.has("you") or (crew.you as VetFieldsMan).rig != rig:
-		var m := VetFieldsMan.new(rig, floor_y)
-		m.careful = true
-		m.stand = "gest/idle_neutral"
-		crew["you"] = m
-		if stage != null:
-			_share("you", stage.me)
-	return crew.you

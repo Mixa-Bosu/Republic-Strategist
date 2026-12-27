@@ -12,15 +12,21 @@ Odom: You came. You actually came. ...Feet.
 [do case]
 [wait 1]
 [look odom first]
+Odom: And the cloaks. Over the chair, there. Nobody sits in that one.
+[do cloaks]
+[wait 2.6]
 Odom: I've never had one of you indoors. I always thought you'd be taller.
+[wait 1.2]
 [look first off]
 [look second off]
+[after 7 do chat on]
 [look odom you]
 [walk odom window]
 [do goal The chair by the window]
 Odom: That's the good one. That was my wife's.
 [wait_near good_chair 30]
 [do goal]
+[do chat off]
 [put you good_chair]
 [view seat good_eyes sit]
 [wait 1.9]

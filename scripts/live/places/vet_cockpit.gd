@@ -560,7 +560,6 @@ func _blockade_tick(delta: float) -> void:
 		r.x += LANE * _sliding * delta
 		n.position = Vector3(r.x, r.y, r.z)
 		var gap: float = maxf(absf(r.x) - 400.0, 0.0)
-		if OS.get_environment("VCDBG") != "" and int(_t * 30) % 60 == 0: print("row ", r.i, " x ", r.x, " at ", n.global_position, " vis ", n.is_visible_in_tree(), " slid ", _sliding)
 		cover = maxf(cover, 1.0 - smoothstep(-40.0, 60.0, gap))
 		if r.x > 1700.0:
 			n.visible = false

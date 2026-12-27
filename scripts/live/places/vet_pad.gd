@@ -4,10 +4,11 @@ extends VetPlace
 ## 18, and the end of 17.)
 ##
 ##   [place vet_pad night]
-##   [do up]          the pilot waves you up from the foot of the ramp
-##   [do shot]        he turns to come in; one shot out of the city; he stands a moment, looks down at himself, and walks
-##                    up past you (done "hit", 1.9 s; done "past", 7 s). As soon as you are in your seat he comes up from
-##                    below, moves the book off his, climbs in, belts up (done "shot", 9 s after that)
+##   [do up]          the pilot runs for her with you, a few steps ahead, and looks round for you; at the foot of the
+##                    ramp he waits if you're far behind. On the ramp there's one shot out of the city (done "hit"). He
+##                    stands a moment, looks down at himself, and goes on in (done "past")
+##   [do shot]        you're in your seat: he comes up from below, moves the book off his, climbs in, belts up (done
+##                    "shot", 9 s after that). Without [do up] before it he turns, goes up and is shot first
 ##   [do ramp]        it shuts (done, 3 s)
 ##   [do switches]    his hands go over them, one after the other; her engines rise (done, 5.6 s)
 ##   [do lift]        she lifts, the port drops away under the glass (done, 10 s)
@@ -182,7 +183,7 @@ func _marks() -> void:
 	mark("mate", Vector3(-1.15, 0, -37.6), 0.0)
 	mark("first", Vector3(-1.15, 0, -37.6), 0.0)
 	mark("second", Vector3(1.15, 0, -37.9), 0.0)
-	mark("pilot", Vector3(1.25, 0, -13.7), 188.0)
+	mark("pilot", Vector3(0.95, 0, -34.2), 12.0)
 	mark("ramp_foot", Vector3(0, 0, -13.4), 0.0)
 	mark("ramp_top", Vector3(0, 1.0, -8.6), 0.0)
 	mark("strap", Vector3(0.38, 1.0, -7.75), 183.0)
@@ -322,13 +323,15 @@ func cue(what: String, args := []) -> bool:
 	match what:
 		"up":
 			if _p == "":
-				_do("wave")
+				_do("run" if _live() != null else "turn")
 		"shot":
 			# (you were sat down in the second seat: that is where you look from)
 			var stage := get_viewport().get_parent() as LiveStage if is_inside_tree() else null
 			if stage != null and stage.view == "seat" and not in_seat():
 				stage.set_view("seat", stage.locked, "eye_you")
-			_do("turn")
+			if _p in ["", "run", "waits", "up"]:       # (he hasn't been up the ramp yet)
+				(men.pilot as Node3D).position = Vector3(0.9, 0, -13.75)
+				_do("aboard")
 		"ramp":
 			_run["ramp"] = 0.0
 			Sfx.play_at("ramp_move", ship, 0.0)
@@ -351,8 +354,14 @@ func _do(what: String) -> void:
 	_pt = 0.0
 	var r: TrooperRig = men.pilot
 	match what:
-		"wave":
-			r.play_anim("board/wave_on", 0.35, 0.0)
+		"run":
+			var lm := _live()
+			lm.go([Vector3(0.75, 0, -21.0), FOOT], null, true)
+			lm.wait = 0.0
+		"waits":
+			_waited = 0.0
+		"up":
+			_live().go([Vector3(0.12, 0, -12.7), Vector3(0.05, 0, -8.6)], null, true)
 		"turn":
 			# (first round to the ramp, on the spot, and then up it)
 			var to := Vector3(0.9, 0, -13.75) - r.position
@@ -366,7 +375,8 @@ func _do(what: String) -> void:
 			_go_to([Vector3(0.9, 0, -13.75), Vector3(0.10, 0, -12.9), Vector3(0.05, 0, -10.75)], "walk/march", 1.42)
 		"hit":
 			_shoot()
-			r.play_anim("rescue/hit_chest", 0.16, 0.0)
+			r.play_anim("rescue/hit_chest", 0.12, 0.0)
+			r.clip_speed(1.0)
 		"stand":
 			r.play_anim("gest/idle_neutral", 0.45)
 		"in":
@@ -450,9 +460,8 @@ func _steps(delta: float) -> void:
 		_hit += delta
 	_boots(r)
 	match _p:
-		"wave":
-			if _pt > 4.2:
-				_do("wave")
+		"run", "waits", "up":
+			_runs_with_you(delta)
 		"turn":
 			var u := clampf(_pt / float(_round[2]), 0.0, 1.0)
 			r.rotation.y = float(_round[0]) + float(_round[1]) * u * u * (3.0 - 2.0 * u)
@@ -462,8 +471,8 @@ func _steps(delta: float) -> void:
 			if _walks(delta):
 				_do("hit")
 		"hit":
-			# (it throws him half a step up the ramp)
-			r.position.z += 0.34 * delta * (1.0 - VetPortAfter.ease_(_pt, 0.05, 0.5))
+			# (it throws him half a step up the ramp, or he runs on into it)
+			r.position.z += _shove * delta * (1.0 - VetPortAfter.ease_(_pt, 0.05, 0.5))
 			r.position.y = lerpf(r.position.y, _under(r), 1.0 - exp(-16.0 * delta))
 			if _pt > 0.55:
 				_tell("hit")
@@ -501,6 +510,54 @@ func _steps(delta: float) -> void:
 				_do("flies")
 
 
+const FOOT := Vector3(0.45, 0, -14.1)    # where he'd wait for you
+const HIT_AT := -11.25                   # on the ramp, and he's in the light
+var _waited := 0.0
+var _shove := 0.34
+var _glance := 1.2                       # seconds till he looks round for you
+
+func _live() -> LiveMan:
+	return stage.men.get("pilot") if stage != null else null
+
+
+## He runs a few steps ahead of you, as fast as you make him: when you fall
+## back he slows and looks over his shoulder. The scene player's own runner has
+## him till the shot does.
+func _runs_with_you(delta: float) -> void:
+	var lm := _live()
+	var r: TrooperRig = men.pilot
+	var you := stage.you_at()
+	var behind := Vector2(r.position.x, r.position.z).distance_to(you) if r.position.z > you.y else -Vector2(r.position.x, r.position.z).distance_to(you)
+	lm.pace = clampf(3.0 + (3.4 - behind) * 0.55, 2.0, 4.4)
+	_glance -= delta
+	if _glance < 0.0:
+		# (a look over his shoulder, and ahead again)
+		var looks := lm.look == null
+		stage.look("pilot", "you" if looks else "off")
+		_glance = (1.5 if behind > 5.0 else 0.95) if looks else randf_range(1.5, 2.6)
+	match _p:
+		"run":
+			if lm.total - lm.gone < 1.7 and behind < 7.5:
+				_do("up")
+			elif lm.arrived:
+				lm.face(Vector3(you.x, 0, you.y))
+				stage.look("pilot", "you")
+				_glance = 9.0
+				_do("waits")
+		"waits":
+			_waited += delta
+			_glance = 9.0
+			if _waited > 1.6 and _waited - delta <= 1.6:
+				stage.aside("pilot", "Come on, sir!")
+			if behind < 5.0 or _waited > 16.0:
+				stage.look("pilot", "off")
+				_do("up")
+		"up":
+			if r.position.z > HIT_AT:
+				_shove = clampf(lm.speed, 0.34, 2.6)
+				_do("hit")
+
+
 var _round := [0.0, 0.0, 1.0]        # his turn to the ramp: from where, how far, how long
 var _now_v := 0.0
 var _pace := [1.0, 1.0]
@@ -510,6 +567,8 @@ var _lift := [0.0, 0.0]
 ## about: he is ours until he sits.
 func _boots(r: TrooperRig) -> void:
 	var stage := get_viewport().get_parent() as LiveStage if is_inside_tree() else null
+	if _p in ["run", "waits", "up"]:
+		return
 	if stage != null and stage.men.has("pilot"):
 		(stage.men["pilot"] as LiveMan).free = true
 	var b: CrewBody = null
@@ -522,13 +581,8 @@ func _boots(r: TrooperRig) -> void:
 	b.walking = _p in ["aboard", "in"] and not _way.is_empty()
 	b.afloor = _p in ["climb", "over"]
 	b.upright = _p in ["turn", "stand", "below"]
-	var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
 	b.gaze = Vector3.INF
-	if _p == "wave" and eye != null:
-		# (his wave turns his head as well: he looks at you only while you're before him)
-		var to := r.global_basis.inverse() * (eye.global_position - r.global_position)
-		if absf(atan2(to.x, to.z)) < 0.85:
-			b.gaze = eye.global_position
+	b.runs_on = []
 
 
 ## From the street, at the back of him: a crack, a line of light, sparks.
@@ -589,7 +643,7 @@ func _pilot_does(delta: float) -> void:
 	var r: TrooperRig = men.pilot
 	var g := r.global_transform
 	var k := r.size()
-	if _p in ["wave", "turn", "aboard", "hit", "stand", "in"] and r.position.z < -6.0:
+	if _p in ["turn", "aboard", "hit", "stand", "in"] and r.position.z < -6.0:
 		A.treads(r, _lift, func(p: Vector3) -> float: return _ground(to_local(p)), delta)
 	if _hit >= 0.0:
 		_wound_on(r)

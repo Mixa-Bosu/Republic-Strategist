@@ -513,7 +513,15 @@ static func _gather(n: Node, xf: Transform3D, keep: Array, bags: Dictionary, gon
 				var st := SurfaceTool.new()
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
 				bags[key] = {"st": st, "mat": mats[i], "shadow": mi.cast_shadow, "layers": mi.layers}
-			(bags[key].st as SurfaceTool).append_from(mi.mesh, i, at)
+			# (one with no list of corners is dropped when it is joined to those
+			# that have one: it gets a list first)
+			if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_array_index_len(i) == 0:
+				var own := SurfaceTool.new()
+				own.create_from(mi.mesh, i)
+				own.index()
+				(bags[key].st as SurfaceTool).append_from(own.commit(), 0, at)
+			else:
+				(bags[key].st as SurfaceTool).append_from(mi.mesh, i, at)
 		gone.append(mi)
 
 

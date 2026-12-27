@@ -34,11 +34,16 @@ const TABLE_TOP := 0.529
 const SHELF := Vector3(-3.3, 0, -1.45)
 const TIN := Vector3(-3.24, 1.238, -1.78)      ## on the shelf by the window
 const COUNTER := 0.934
-const POT := Vector3(3.12, COUNTER, 1.22)      ## the teapot on the worktop
-const CUP := Vector3(3.10, COUNTER, 0.86)      ## and your cup
-const KETTLE := Vector3(3.2, COUNTER + 0.03, 0.42)
-const YOUR_CUP := Vector3(1.78, SILL + 0.035, -2.86)     ## where he puts it down for you
-const HIS_STOOL := Vector3(-0.52, 0, -1.62)
+const KITCHEN := Vector2(0.14, 2.04)           ## the worktop: from this z to that
+const BOILER := Vector3(3.28, COUNTER, 1.06)   ## the tea machine; its spout is over the cup
+const CUP := Vector3(3.044, COUNTER + 0.0125, 1.06)
+const TRAY := Vector3(0.498, 0.655, 0.165)     ## on the good chair's left arm (its own space): where he puts your cup
+const HIS_STOOL := Vector3(-0.52, 0, -1.60)    ## the little table at his right hand, and how high it is
+const HIS_TOP := 0.56
+const PANEL := Vector3(2.20, 1.18, 3.0)        ## the switch of his front door
+const PEGS := Vector3(2.86, 1.72, 2.95)
+const HOLO := Vector3(-3.20, 0.932, 0.20)      ## his wife
+const HELPER := Vector3(-3.06, 0, 1.86)
 const CASE := Vector3(-0.35, 0.137, 2.68)
 const LAMP := Vector3(0.4, H, -0.95)           ## over the table
 
@@ -48,15 +53,21 @@ static func far_man() -> Vector3:
 	return HOLE - SHOT * FAR
 
 
-static func build(up: Node3D, place: LivePlace, state: String, rng: RandomNumberGenerator) -> Dictionary:
+## Where your cup stands.
+static func your_cup() -> Vector3:
+	return GOOD + Basis(Vector3.UP, deg_to_rad(GOOD_YAW)) * TRAY
+
+
+## hall: what little of the landing his doorway shows (not when the landing itself is there).
+static func build(up: Node3D, place: LivePlace, state: String, rng: RandomNumberGenerator, hall := true) -> Dictionary:
 	var out := {}
 	var room := Node3D.new()
 	room.name = "Room"
 	up.add_child(room)
-	_shell(room, rng)
-	_hall(room)
-	_things(room, place, state, rng, out)
-	_no_shadows(room, ["Jar", "Books", "Plate", "Pan", "Pot", "Jug", "Thermos", "Tin", "Kettle", "Radio", "Suitcase"])
+	VetFlatRoom.shell(room, rng, out, state == "shot")
+	if hall:
+		VetFlatRoom.hall(room)
+	_things(room, state, rng, out)
 	VetKit.weld(room)
 	_window(up, out)
 	_lights(up, out, state)
@@ -64,193 +75,36 @@ static func build(up: Node3D, place: LivePlace, state: String, rng: RandomNumber
 	return out
 
 
-## Small things cast none: nobody misses them, and each costs as much as a chair.
-static func _no_shadows(p: Node3D, names: Array) -> void:
-	for m in p.find_children("*", "MeshInstance3D", true, false):
-		for n: String in names:
-			if String(m.name).begins_with(n):
-				(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-# ================================================================ walls, floor, ceiling
-
-static func _shell(p: Node3D, rng: RandomNumberGenerator) -> void:
-	var wall := VetKit.worn(Color("9a7f5e"), 3.0, 0.35, 0.8, 0.0, 0.15)
-	var wood := VetKit.worn(Color("5b3a22"), 0.9, 0.7, 0.45, 0.05, 0.1)
-	var dark := VetKit.worn(Color("2a221c"), 2.0, 0.6, 0.6, 0.1, 0.1)
-	var brass := VetKit.worn(Color("a07a36"), 1.5, 0.5, 0.3, 0.7, 0.0)
-	VetKit.box(p, Vector3(W, 0.1, D), Vector3(0, -0.05, 0), wood)
-	for i in 17:
-		VetKit.box(p, Vector3(0.012, 0.004, D), Vector3(-W / 2 + i * W / 17 + 0.2, 0.002, 0), dark)
-		VetKit.box(p, Vector3(W / 17, 0.004, 0.010), Vector3(-W / 2 + (i - 0.5) * W / 17 + 0.2, 0.002, rng.randf_range(-2.4, 2.4)), dark)
-	# the rug
-	VetKit.box(p, Vector3(3.9, 0.012, 2.9), Vector3(0.45, 0.006, -0.85), VetKit.worn(Color("56251f"), 0.5, 0.8, 0.95, 0.0, 0.0))
-	VetKit.box(p, Vector3(3.55, 0.013, 2.55), Vector3(0.45, 0.008, -0.85), VetKit.worn(Color("70482e"), 0.5, 0.8, 0.95, 0.0, 0.0))
-	VetKit.box(p, Vector3(3.2, 0.014, 2.2), Vector3(0.45, 0.009, -0.85), VetKit.worn(Color("5a2d25"), 0.5, 0.8, 0.95, 0.0, 0.0))
-	# the mat inside the door
-	VetKit.box(p, Vector3(1.72, 0.022, 0.62), Vector3(1.3, 0.011, 2.4), VetKit.worn(Color("5c4a33"), 0.25, 1.0, 0.98, 0.0, 0.0))
-	VetKit.box(p, Vector3(1.6, 0.024, 0.5), Vector3(1.3, 0.012, 2.4), VetKit.worn(Color("443726"), 0.2, 1.0, 0.98, 0.0, 0.0))
-	VetKit.box(p, Vector3(W, 0.1, D), Vector3(0, H + 0.05, 0), VetKit.worn(Color("6f604c"), 3.0, 0.4, 0.9, 0.0, 0.0))
-	for z in [-1.6, 0.4, 2.2]:
-		VetKit.box(p, Vector3(W, 0.10, 0.14), Vector3(0, H - 0.05, z), wood)
-	for s in [-1.0, 1.0]:
-		VetKit.box(p, Vector3(0.12, H, D + 0.3), Vector3(s * (W / 2 + 0.06), H / 2, 0), wall)
-		VetKit.box(p, Vector3(0.05, 0.12, D), Vector3(s * (W / 2 - 0.02), 0.06, 0), wood)
-		VetKit.box(p, Vector3(0.05, 0.06, D), Vector3(s * (W / 2 - 0.02), 1.05, 0), wood)
-	# the wall with the front door in it
-	var l := DOOR.x - 0.55
-	var r := DOOR.x + 0.55
-	for e in [[-W / 2, l], [r, W / 2]]:
-		var mid: float = (e[0] + e[1]) / 2
-		var wide: float = e[1] - e[0]
-		VetKit.box(p, Vector3(wide, H, 0.12), Vector3(mid, H / 2, D / 2 + 0.06), wall)
-		VetKit.box(p, Vector3(wide, 0.06, 0.05), Vector3(mid, 1.05, D / 2 - 0.02), wood)
-		VetKit.box(p, Vector3(wide, 0.12, 0.05), Vector3(mid, 0.06, D / 2 - 0.02), wood)
-	VetKit.box(p, Vector3(1.1, H - 2.14, 0.12), Vector3(DOOR.x, 2.14 + (H - 2.14) / 2, D / 2 + 0.06), wall)
-	for s in [-1.0, 1.0]:
-		VetKit.box(p, Vector3(0.09, 2.14, 0.16), Vector3(DOOR.x + s * 0.55, 1.07, D / 2 + 0.03), wood)
-	VetKit.box(p, Vector3(1.2, 0.09, 0.16), Vector3(DOOR.x, 2.16, D / 2 + 0.03), wood)
-	# under and over the window
-	VetKit.box(p, Vector3(W, SILL - 0.02, 0.24), Vector3(0, (SILL - 0.02) / 2, GLASS - 0.02), wood)
-	VetKit.box(p, Vector3(W, 0.035, 0.46), Vector3(0, SILL - 0.0175 + 0.018, GLASS + 0.17), wood)
-	VetKit.box(p, Vector3(W, H - TOP, 0.2), Vector3(0, (H + TOP) / 2, GLASS), dark)
-	for x in POSTS:
-		VetKit.box(p, Vector3(0.07, TOP - SILL, 0.09), Vector3(x, (TOP + SILL) / 2, GLASS), brass)
-	VetKit.box(p, Vector3(W, 0.03, 0.05), Vector3(0, SILL + 0.03, GLASS), brass)
-	VetKit.box(p, Vector3(W, 0.03, 0.05), Vector3(0, TOP - 0.01, GLASS), brass)
-	VetKit.rod(p, Vector3(-W / 2, TOP + 0.03, GLASS + 0.17), Vector3(W / 2, TOP + 0.03, GLASS + 0.17), 0.013, brass)
-
-
-## What there is of the landing behind his door: a runner, a lamp, and the door
-## of the woman across the hall.
-static func _hall(p: Node3D) -> void:
-	var wall := VetKit.worn(Color("4d5a6b"), 2.4, 0.6, 0.7, 0.05, 0.3)
-	var floor_mat := VetKit.worn(Color("33404f"), 1.8, 0.6, 0.45, 0.1, 0.1)
-	var dark := VetKit.worn(Color("20262e"), 1.6, 0.6, 0.5, 0.3, 0.2)
-	var z := D / 2 + 0.12
-	VetKit.box(p, Vector3(4.4, 0.1, 2.2), Vector3(DOOR.x, -0.05, z + 1.1), floor_mat)
-	VetKit.box(p, Vector3(4.4, 0.012, 1.0), Vector3(DOOR.x, 0.006, z + 1.05), VetKit.worn(Color("5c2f2e"), 0.5, 0.8, 0.95, 0.0, 0.0))
-	VetKit.box(p, Vector3(4.4, 0.1, 2.2), Vector3(DOOR.x, H + 0.05, z + 1.1), dark)
-	VetKit.box(p, Vector3(4.4, H, 0.1), Vector3(DOOR.x, H / 2, z + 2.2), wall)
-	VetKit.box(p, Vector3(4.4, 0.10, 0.04), Vector3(DOOR.x, 0.9, z + 2.14), dark)
-	for s in [-1.0, 1.0]:
-		VetKit.box(p, Vector3(0.1, H, 2.2), Vector3(DOOR.x + s * 2.2, H / 2, z + 1.1), wall)
-	VetKit.box(p, Vector3(1.0, 2.1, 0.06), Vector3(DOOR.x + 0.25, 1.05, z + 2.14), VetKit.worn(Color("5b5148"), 2.0, 0.6, 0.5, 0.1, 0.2))
-	for s in [-1.0, 1.0]:
-		VetKit.box(p, Vector3(0.08, 2.14, 0.1), Vector3(DOOR.x + 0.25 + s * 0.54, 1.07, z + 2.12), dark)
-	VetKit.box(p, Vector3(1.16, 0.08, 0.1), Vector3(DOOR.x + 0.25, 2.15, z + 2.12), dark)
-	VetKit.glow_box(p, Vector3(0.5, 0.04, 0.1), Vector3(DOOR.x + 0.25, 2.42, z + 2.1), Color("a9ccff"), 1.6)
-
-
 # ================================================================ what he has
 
-static func _book_row(p: Node3D, rng: RandomNumberGenerator, at: Vector3, wide: float, tall := 0.26) -> void:
-	# (books standing in a row along z, their backs to the room)
-	var z := at.z - wide / 2
-	while z < at.z + wide / 2 - 0.05:
-		var w := rng.randf_range(0.022, 0.055)
-		var h := rng.randf_range(0.66, 1.0) * tall
-		if rng.randf() < 0.86:
-			var col := Color(["6b3b2a", "35506a", "7a6a3a", "4a5a42", "8a7a62", "513040", "2f3f3c"][rng.randi() % 7])
-			VetKit.box(p, Vector3(0.17, h, w), Vector3(at.x, at.y + h / 2, z + w / 2), VetKit.worn(col, 0.4, 0.5, 0.8, 0.0, 0.0), Vector3(rng.randf_range(-2.5, 2.5), 0, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		else:
-			z += rng.randf_range(0.04, 0.12)
-		z += w + 0.003
-
-
-static func _picture(p: Node3D, which: int, at: Vector3, yaw: float, size: Vector2) -> void:
-	var n := Node3D.new()
-	p.add_child(n)
-	n.position = at
-	n.rotation_degrees.y = yaw
-	VetKit.box(n, Vector3(size.x + 0.06, size.y + 0.06, 0.022), Vector3(0, 0, 0.011), VetKit.worn(Color("5a4120"), 0.6, 0.6, 0.45, 0.3, 0.0))
-	var q := QuadMesh.new()
-	q.size = size
-	var m := MeshInstance3D.new()
-	m.mesh = q
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = load("res://assets/models/vet_flat_frames.jpg")
-	mat.uv1_scale = Vector3(0.5, 0.5, 1)
-	mat.uv1_offset = Vector3(0.5 * (which % 2), 0.5 * (which / 2), 0)
-	mat.roughness = 0.35
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.add_child(m)
-	m.position.z = 0.0235
-
-
-static func _things(p: Node3D, place: LivePlace, state: String, rng: RandomNumberGenerator, out: Dictionary) -> void:
+static func _things(p: Node3D, state: String, rng: RandomNumberGenerator, out: Dictionary) -> void:
+	var T := VetFlatThings
 	var shot := state == "shot"
-	var brass := VetKit.worn(Color("a07a36"), 1.5, 0.5, 0.3, 0.7, 0.0)
-	var wood := VetKit.worn(Color("5b3a22"), 0.9, 0.7, 0.45, 0.05, 0.1)
+	var up := p.get_parent() as Node3D
 	# ---- three chairs, no two the same, and the tea table
-	out["good"] = VetProps.put(p.get_parent(), "chair_good", GOOD, GOOD_YAW)
-	VetProps.put(p, "chair_wood", HIS, HIS_YAW)
-	VetProps.put(p, "chair_arm", THIRD, THIRD_YAW)
-	VetProps.put(p, "stool_wood", HIS_STOOL, 20)
-	var table := VetProps.put(p.get_parent(), "tea_table", TABLE, 15)
-	table.name = "Table"
-	out["table"] = table
-	# ---- the shelf by the window: books, a jar, and the tin
-	VetProps.put(p, "shelf_worn", SHELF, 90)
-	var tops := VetProps.tops_of("shelf_worn")
-	for e in [[2, 0.02, 1.0], [3, -0.1, 0.8], [4, 0.0, 1.02], [5, 0.17, 0.62], [6, -0.18, 0.66]]:
-		_book_row(p, rng, Vector3(SHELF.x + 0.02, tops[e[0]] + 0.003, SHELF.z + e[1]), e[2], 0.22 if int(e[0]) < 5 else 0.27)
-	VetProps.put(p, "jar", Vector3(SHELF.x, tops[6], SHELF.z + 0.40), 0, 0.85)
-	VetProps.put(p, "books_pile", Vector3(SHELF.x, tops[3], SHELF.z + 0.43), 80, 0.9)
-	VetProps.put(p, "suitcase", Vector3(SHELF.x + 0.04, tops[7], SHELF.z + 0.1), 96)
-	# ---- his old card cabinet from the customs office, with the radio on it
-	VetProps.put(p, "drawers", Vector3(-3.2, 0, 0.55), 90)
-	VetProps.put(p, "radio", Vector3(-3.2, 0.932, 0.85), 76)
-	VetProps.put(p, "books_few", Vector3(-3.24, 0.932, 0.12), 90)
-	_picture(p, 0, Vector3(-3.485, 1.62, 0.36), 90, Vector2(0.34, 0.42))
-	_picture(p, 2, Vector3(-3.485, 1.70, 0.92), 90, Vector2(0.42, 0.32))
+	out["good"] = T.chair_good(up, GOOD, GOOD_YAW)
+	VetKit.weld(out.good)
+	T.chair_his(p, HIS, HIS_YAW)
+	T.chair_third(p, THIRD, THIRD_YAW)
+	T.side_table(p, HIS_STOOL, HIS_TOP)
+	out["table"] = T.tea_table(up, TABLE, 15)
+	VetKit.weld(out.table)
+	# ---- along the left wall: the rack with the tin, his cards from the customs office
+	T.rack(p, SHELF, 90, VetProps.tops_of("shelf_worn"), rng)
+	T.cards(p, Vector3(-3.2, 0, 0.55), 90)
+	T.radio(p, Vector3(-3.2, 0.932, 0.86), 76)
+	out["holo"] = T.holo(up, HOLO, not shot)
 	# ---- the wall by the door
-	out["clock"] = VetProps.put(p.get_parent(), "clock", Vector3(-2.55, 0, 2.76), 180)
-	VetProps.put(p, "cabinet_blue", Vector3(-1.55, 0, 2.68), 180)
-	_picture(p, 1, Vector3(-0.35, 1.62, 2.99), 180, Vector2(0.62, 0.46))
-	# (hooks, and his old cap on one of them)
-	VetKit.box(p, Vector3(0.62, 0.07, 0.03), Vector3(2.42, 1.72, 2.97), wood)
-	for i in 4:
-		VetKit.rod(p, Vector3(2.18 + i * 0.16, 1.70, 2.96), Vector3(2.18 + i * 0.16, 1.73, 2.89), 0.008, brass)
-	_cap(p, Vector3(2.34, 1.62, 2.945))
+	out["chrono"] = T.chrono(up, Vector3(-2.55, 0, 2.77), 180)
+	T.locker(p, Vector3(-1.55, 0, 2.68), 180)
+	T.pegs(p)
+	T.tank(p, Vector3(3.16, 0, 2.60))
 	# ---- the kitchen corner
-	for z in [0.62, 1.565]:
-		VetProps.put(p, "cabinet_kitchen", Vector3(3.24, 0, z), -90)
-	VetKit.box(p, Vector3(0.34, 0.03, 0.32), Vector3(3.2, COUNTER + 0.015, 0.42), VetKit.worn(Color("22262b"), 0.5, 0.6, 0.35, 0.6, 0.0))
-	VetKit.lathe(p, [[0.05, 0.0], [0.10, 0.0], [0.10, 0.004], [0.05, 0.004]], VetKit.lit(Color("ff5a20"), 1.6), Vector3(3.2, COUNTER + 0.029, 0.42), 24)
-	VetProps.put(p, "kettle", KETTLE + Vector3(0, 0.004, 0), 150)
-	VetKit.box(p, Vector3(0.24, 0.03, 1.7), Vector3(3.37, 1.50, 1.1), wood)
-	for z in [0.4, 1.8]:
-		VetKit.box(p, Vector3(0.2, 0.12, 0.02), Vector3(3.39, 1.43, z), wood)
-	for e in [["jar", 0.42, 0.7], ["pot", 0.72, 0.62], ["jug", 0.98, 0.6], ["pot_sugar", 1.18, 1.2], ["tin_oil", 1.36, 0.9], ["jar", 1.6, 0.55], ["thermos", 1.8, 0.7]]:
-		VetProps.put(p, e[0], Vector3(3.37, 1.515, e[1]), rng.randf_range(-40, 40), e[2])
-	VetProps.put(p, "plate", Vector3(3.3, COUNTER, 1.9), 0)
-	VetProps.put(p, "plate", Vector3(3.3, COUNTER + 0.013, 1.9), 40)
-	VetProps.put(p, "pan", Vector3(3.24, COUNTER, 1.56), 70)
-	VetProps.put(p, "stool_high", Vector3(3.15, 0, 2.6), 200)
-	# ---- the lamp in the corner by the window
-	VetKit.rod(p, Vector3(-3.05, 0, -2.6), Vector3(-3.05, 1.5, -2.6), 0.014, brass)
-	VetKit.lathe(p, [[0.0, 0.02], [0.13, 0.02], [0.13, 0.0]], brass, Vector3(-3.05, 0, -2.6), 24)
-	if not shot:
-		VetKit.lathe(p, [[0.17, 1.45], [0.11, 1.72]], VetKit.lit(Color("ffc981"), 1.5), Vector3(-3.05, 0, -2.6), 24, true)
-	else:
-		VetKit.lathe(p, [[0.17, 1.45], [0.11, 1.72]], VetKit.worn(Color("8a7450"), 0.5, 0.6, 0.9, 0.0, 0.0), Vector3(-3.05, 0, -2.6), 24, true)
-	# ---- a stool with what he's reading, by the good chair
-	VetProps.put(p, "nightstand", Vector3(3.15, 0, -1.35), -110)
-	VetProps.put(p, "books_pile", Vector3(3.14, 0.585, -1.38), 24)
-
-
-## The cap he had when he was an officer. The badge has been picked off it.
-static func _cap(p: Node3D, at: Vector3) -> void:
-	var cloth := VetKit.worn(Color("2b3a33"), 0.4, 0.7, 0.9, 0.0, 0.0)
-	var n := Node3D.new()
-	p.add_child(n)
-	n.position = at
-	n.rotation_degrees = Vector3(-72, 180, 8)
-	VetKit.lathe(n, [[0.092, 0.0], [0.094, 0.045], [0.135, 0.075], [0.128, 0.092], [0.0, 0.105]], cloth, Vector3.ZERO, 28, true)
-	VetKit.lathe(n, [[0.0955, 0.004], [0.0965, 0.036]], VetKit.worn(Color("15181a"), 0.4, 0.6, 0.5, 0.0, 0.0), Vector3.ZERO, 28, true)
-	VetKit.lathe(n, [[0.09, 0.010], [0.135, -0.012]], VetKit.worn(Color("15181a"), 0.4, 0.4, 0.3, 0.1, 0.0), Vector3.ZERO, 20, true, -62.0, 62.0)
+	T.kitchen(p, out)
+	# ---- the lamp by the window, and what he's reading
+	T.lamp(p, Vector3(-3.05, 0, -2.6), not shot)
+	T.drum(p, Vector3(3.14, 0, -1.36))
+	out["helper"] = VetFlatHelper.make(up, HELPER, 112.0, shot)
 
 
 # ================================================================ the window and what is out there
@@ -300,7 +154,7 @@ static func curtain(up: Node3D, side: float) -> MeshInstance3D:
 	m.name = "Curtain"
 	m.mesh = st.commit()
 	m.custom_aabb = AABB(Vector3(-1.2, -2.3, -0.5), Vector3(2.4, 2.6, 2.4))
-	m.material_override = CineKit.shader_mat(CLOTH, {"col": Vector3(0.40, 0.11, 0.075), "grime": load(VetKit.GRIME), "side": side})
+	m.material_override = CineKit.shader_mat(CLOTH, {"col": Vector3(0.17, 0.095, 0.055), "grime": load(VetKit.GRIME), "side": side})
 	up.add_child(m)
 	m.position = Vector3(side * (W / 2 - 0.05), TOP + 0.03, GLASS + 0.17)
 	return m
@@ -365,10 +219,7 @@ static func _lights(up: Node3D, out: Dictionary, state: String) -> void:
 	hang.name = "Lamp"
 	up.add_child(hang)
 	hang.position = LAMP
-	VetKit.rod(hang, Vector3.ZERO, Vector3(0, -0.52, 0), 0.007, VetKit.worn(Color("2a221c"), 2.0, 0.6, 0.6, 0.1, 0.1))
-	VetKit.lathe(hang, [[0.05, -0.50], [0.09, -0.52], [0.24, -0.67]], VetKit.worn(Color("7c3b31"), 0.7, 0.5, 0.7, 0.0, 0.0), Vector3.ZERO, 28, true)
-	var bulb := VetKit.ball(hang, Vector3(0, -0.62, 0), 0.05, VetKit.lit(Color("ffe0a8"), 3.0), 12)
-	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bulb := VetFlatThings.hanging(hang)
 	for m in hang.get_children():
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# (its shade sends most of it down, and that part throws the shadows: one
@@ -480,11 +331,12 @@ static func _solids(place: LivePlace, state: String) -> void:
 	place.solid(Vector3(-2.55, 0, 2.76), Vector3(0.62, 2, 0.44), 0)
 	place.solid(Vector3(-1.55, 0, 2.68), Vector3(0.84, 2, 0.62), 0)
 	place.solid(Vector3(3.24, 0, 1.09), Vector3(0.5, 1, 1.94), 0)
-	place.solid(Vector3(3.15, 0, -1.35), Vector3(0.48, 1, 0.48), -110)
-	place.solid(Vector3(3.15, 0, 2.6), Vector3(0.46, 1, 0.46), 0)
+	place.post(Vector3(3.14, 0, -1.36), 0.22)
+	place.post(Vector3(3.16, 0, 2.60), 0.24)
 	place.solid(CASE, Vector3(1.05, 0.3, 0.2), 0)
 	place.post(Vector3(-3.05, 0, -2.6), 0.12)
-	place.post(HIS_STOOL, 0.16)
+	place.post(HIS_STOOL, 0.18)
+	place.post(HELPER, 0.27)
 	place.floor_at = func(_p): return 0.0
 	if state != "shot":
 		place.post(TABLE, 0.42)

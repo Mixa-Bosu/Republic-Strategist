@@ -22,8 +22,10 @@ const PARTS := [
 	["up", "story", "", "1140 Prism Court", false],
 	["flat", "story", "", "Three chairs", false],
 	["floor", "part", "vet_floor", "The floor", true],
+	["breach", "story", "", "Out of the flat", false],
 	["landing", "fight", "", "The landing", true],
 	["lift", "story", "", "The lift", false],
+	["main", "part", "vet_main", "The main street", true],
 	["dash", "part", "vet_dash", "The pilot", true],
 	["shaft", "story", "", "Under the lift", false],
 	["two", "story", "", "Two respirators", true],
@@ -52,6 +54,16 @@ static func row(called: String) -> Array:
 		if r[0] == called:
 			return r
 	return PARTS[0]
+
+
+## Has this part been built yet?
+static func here(r: Array) -> bool:
+	match String(r[1]):
+		"story":
+			return FileAccess.file_exists(Veteran.story_path(r[0]))
+		"part":
+			return ResourceLoader.exists("res://scripts/veteran/%s.gd" % r[2])
+	return true
 
 
 static func after(called: String) -> String:
@@ -109,6 +121,9 @@ func _play(called: String) -> void:
 		over.emit()
 		return
 	var r := row(called)
+	if not here(r):
+		_play(after(called))
+		return
 	Veteran.state().part = called
 	Veteran.set_flags()
 	Game.queue_save()
@@ -169,7 +184,7 @@ func _args() -> Dictionary:
 	var s := Veteran.state()
 	var h: Dictionary = s.get("hurt", {})
 	match at:
-		"dash":
+		"main", "dash":
 			return {"filters": s.get("air", [71, 66, 68])}
 		"out", "flight", "floor":
 			return {"hurt": h}
@@ -265,10 +280,12 @@ func _names(left: Array) -> void:
 	var over_it := CanvasLayer.new()
 	over_it.layer = 11
 	add_child(over_it)
+	main.vn.live.page_over = true      # (or the scene, seen through your eyes, takes the mouse back every frame)
 	var page := VetName.new()
 	over_it.add_child(page)
 	page.done.connect(func():
 		over_it.queue_free()
+		main.vn.live.page_over = false
 		_names(left), CONNECT_ONE_SHOT)
 	page.open(t)
 

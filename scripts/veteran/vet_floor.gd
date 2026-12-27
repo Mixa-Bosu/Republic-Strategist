@@ -70,23 +70,23 @@ var _head := Vector3.ZERO        # his
 ## which way that side faces, what it is made of (worked out against the flat's
 ## own triangles: ztest/vet_floor_rays).
 const THINGS := [
-	["lamp", Vector3(-2.989, 1.615, -2.718), Vector3(0.37, 0.21, -0.90), "lamp"],
+	["lamp", Vector3(-3.017, 1.599, -2.663), Vector3(0.54, 0.05, -0.84), "lamp"],
 	["sill", Vector3(1.514, 0.518, -2.847), Vector3(0, 0.95, -0.3), "wood"],
 	["shelf", Vector3(-3.149, 1.238, -1.361), Vector3(0.75, 0.6, -0.2), "books"],
-	["table", Vector3(-0.132, 0.567, -0.245), Vector3(0.90, -0.06, -0.42), "wood"],
-	["third", Vector3(-0.842, 0.593, 0.470), Vector3(0.61, -0.05, -0.79), "cloth"],
-	["his", Vector3(-0.655, 0.462, -2.284), Vector3(0, 1, 0), "wood"],
+	["table", Vector3(-0.460, 0.606, -0.261), Vector3(0.89, -0.17, -0.42), "wood"],
+	["third", Vector3(-0.879, 0.569, 0.549), Vector3(0.64, 0.33, -0.69), "cloth"],
+	["his", Vector3(-0.641, 0.471, -2.312), Vector3(0.17, 0.95, -0.25), "wood"],
 	["floor", Vector3(0.777, 0.0, 1.202), Vector3(0, 1, 0), "wood"],
-	["cabinet", Vector3(-1.453, 0.898, 2.426), Vector3(0, 0, -1), "wood"],
-	["drawers", Vector3(-2.978, 0.633, 0.656), Vector3(1, 0, 0), "wood"],
-	["shelf", Vector3(-3.132, 1.589, -1.632), Vector3(0.75, 0.6, -0.2), "books"],
-	["clock", Vector3(-2.526, 0.734, 2.655), Vector3(0, 0, -1), "wood"],
+	["cabinet", Vector3(-1.431, 0.911, 2.380), Vector3(0, 0, -1), "wood"],
+	["drawers", Vector3(-2.935, 0.659, 0.570), Vector3(1, 0, 0), "wood"],
+	["shelf", Vector3(-3.122, 1.595, -1.651), Vector3(0.75, 0.6, -0.2), "books"],
+	["clock", Vector3(-2.522, 0.736, 2.647), Vector3(0, 0, -1), "wood"],
 	["floor", Vector3(-1.9, 0.0, -0.6), Vector3(0, 1, 0), "wood"],
-	["shelf", Vector3(-3.221, 0.676, -1.541), Vector3(0.75, 0.6, -0.2), "books"],
+	["shelf", Vector3(-3.170, 0.707, -1.641), Vector3(0.71, 0.3, -0.6), "books"],
 	["floor", Vector3(0.2, 0.0, 1.9), Vector3(0, 1, 0), "wood"],
 ]
-const GOOD_AT := Vector3(2.045, 0.663, -1.509)          ## ... and the good chair
-const GOOD_OUT := Vector3(-0.46, 0.57, -0.68)
+const GOOD_AT := Vector3(2.239, 0.822, -1.348)          ## ... and the good chair
+const GOOD_OUT := Vector3(-0.47, 0.20, -0.86)
 
 
 # ================================================================ the start
@@ -1151,8 +1151,6 @@ func _pistol_on(dt: float) -> void:
 
 func _go_dark() -> void:
 	_note("dark")
-	Sfx.play_from("door_ram", place, K.DOOR + Vector3(0, 1.2, 0), 2.0, 0.04)
-	fx.shake = maxf(fx.shake, 0.3)
 	if DisplayServer.get_name() != "headless":
 		await hud.fade_out(0.55)
 	_over()
