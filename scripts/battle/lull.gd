@@ -54,7 +54,7 @@ func _process(delta: float) -> void:
 func _quiet() -> bool:
 	var b: Node = view.rules
 	if b == null or not view.is_visible_in_tree() or not b.animate or not b.player_turn or b.busy or b._ending or b.mode != "move" \
-			or view.landing() or view.aim.active() or VetLanding.by_hand(b):
+			or view.landing() or view.aim.active():
 		return false
 	for v: Dictionary in view._units.values():
 		if int(v.get("volley", 0)) > 0:
@@ -65,6 +65,12 @@ func _quiet() -> bool:
 		if f.held or not f.target.is_empty() or not f._job.is_empty() and f._job.do == "run":
 			return false
 	return true
+
+
+## They were at it already as this field came up (the breach: VetRun).
+func at_once() -> void:
+	_calm = CALM
+	_fire_in = 0.25
 
 
 ## Another field: nothing of the last one is left.
@@ -126,6 +132,8 @@ func _worth(f: Fighter, o: Dictionary) -> float:
 	var him := view.fighter(o)
 	if him == null or him.done or int(o.hp) <= 0 or not view.shows(o) or not him._foes().any(func(x): return is_same(x, f.u)):
 		return 0.0                    # (nobody shoots at a man who doesn't know of him)
+	if VetLanding.spares(view.rules, o):
+		return 0.0                    # (they never do there)
 	var far := Vector2(o.cell).distance_to(Vector2(f.u.cell))
 	if far > FAR or not view.rules.sight_line(f.u.cell, o.cell).ok:
 		return 0.0

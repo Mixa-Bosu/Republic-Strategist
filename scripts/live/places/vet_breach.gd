@@ -1,49 +1,89 @@
 extends "res://scripts/live/places/vet_flat.gd"
 ## Out of the flat (Casper, Dec 25: "when we leave the apartment door, much like
 ## the Nu class shuttle animation I would like a breaching animation where they
-## open the door and walk out rifles pointed up"): the flat as the floor part
-## left it, and the real landing outside its door (VetBreachLanding).
+## open the door and walk out rifles pointed up", and Dec 28: "When they breach
+## out of the flat I want there to be some idle fire and the troopers dash to
+## cover, and they dont pose up at the door at the same time, make it look
+## natural by having their timing off. And then when they take cover it cuts to
+## the combat"): the flat as the floor part left it, and the real landing
+## outside its door (VetBreachLanding).
 ##
 ##   [place vet_breach]
 ##   [view seat you_eyes only]     your eyes; the place walks you
-##   [do go]                       all of it, ten seconds. On the way it says
+##   [do go]                       all of it, nine seconds. On the way it says
 ##                                 done("first_out") and done("second_out")
 ##
-## The two come up to the wall left and right of the door, rifles up. A look, a
-## nod. The one by the switch puts his hand on it, the door slides, the other is
-## through it with his rifle in his shoulder; you after him, and the last one
-## after you. It ends where the fight on the landing begins (VetLanding.START).
+## One of them is at the wall already, listening, and goes down on a knee. The
+## other comes up late and goes straight for the switch. The door slides and they
+## are shot at through it. The first one waits for a gap and runs for the sofa,
+## and shoots over it while the other one runs for the armchair. You are in the
+## doorway by then. As he gets down something hits the frame by your head, and
+## with that it cuts: the fight on the landing begins with both of them where
+## they are (VetLanding.START, VetRun.cut_on).
 
 const Landing := preload("res://scripts/veteran/vet_breach_landing.gd")
 const EYES := 1.57
 ## Where they come from, and where they stand at the wall.
-const FROM_FIRST := Vector3(-0.35, 0, 1.75)
-const FROM_SECOND := Vector3(2.62, 0, 1.55)
-const WALL_FIRST := Vector3(0.30, 0, 2.52)
-const WALL_SECOND := Vector3(2.44, 0, 2.55)
-const YOU_AT := Vector3(1.30, 0, 0.92)
+const FROM_FIRST := Vector3(0.42, 0, 2.28)
+const FROM_SECOND := Vector3(2.36, 0, 0.30)
+const WALL_SECOND := Vector3(2.46, 0, 2.52)
+const YOU_AT := Vector3(1.22, 0, 0.92)
+## Where the fight has them (VetLandingView puts a man half a metre nearer to
+## what he's behind than the middle of his tile), and which way they are turned.
+const COVER_FIRST := [Vector3(3.5, 0, 5.87), 34.0]
+const COVER_SECOND := [Vector3(3.5, 0, 9.27), 146.0]
 
 # seconds
-const NOD := 1.75
-const NOD_BACK := 2.2
-const HAND := 2.35
-const PRESS := 3.0
-const FIRST_GOES := 3.35
-const YOU_GO := 4.1
-const SECOND_GOES := 5.45
-const OVER := 10.6
+const COMES := 0.15           # the second one is on his way
+const HEARS := 0.95           # the first one looks round at him, ...
+const KNEEL := 1.35           # ... and goes down on a knee
+const HAND := 1.55
+const PRESS := 2.6
+const FIRST_GOES := 3.85
+const FIRST_FIRES := 5.45
+const FIRST_DOWN := 7.86
+const SECOND_GOES := 5.65
+const AT_YOU := 8.24          # what hits the frame by your head, a fifth of a second later
+const OVER := 8.48
+
+## (no two of them move in step)
+const NOT_ALIKE := {"commando": 0.0, "b2a": 0.35, "b2b": 0.7}
+const BOLT_THEM := Color("ff4a2a")
+const BOLT_US := Color("4aa8ff")
+const WALL := 3.32            # z: the landing's side of the wall his door is in
+const JAMB := Vector3(0.77, 1.5, 3.16)
+## Who shoots when, and at what: a place, or "first"/"second" (just behind him as
+## he runs). No two gaps are the same.
+const SHOTS := [
+	[2.93, "commando", JAMB], [3.12, "commando", Vector3(1.05, 1.2, 3.62)], [3.30, "b2a", Vector3(1.55, 0.0, 4.5)],
+	[3.62, "commando", JAMB + Vector3(0, 0.26, 0.05)],
+	[4.24, "commando", "first"], [4.46, "b2b", "first"], [4.68, "commando", "first"], [4.97, "b2a", "first"],
+	[5.16, "commando", Vector3(5.12, 0.52, 5.66)], [5.42, "b2a", Vector3(5.12, 0.70, 6.2)], [5.74, "commando", Vector3(3.9, 1.75, 5.7)],
+	[6.05, "b2b", JAMB + Vector3(0.05, 0.1, 0.1)], [6.26, "commando", Vector3(5.12, 0.40, 5.95)], [6.52, "commando", "second"],
+	[6.78, "b1", "second"], [6.90, "commando", "second"], [7.06, "b2a", Vector3(5.12, 0.74, 5.5)], [7.25, "commando", "second"],
+	[7.42, "b1", "second"], [7.62, "commando", Vector3(5.10, 0.50, 9.1)], [7.80, "b2b", Vector3(5.12, 0.66, 5.8)],
+	[8.02, "b2a", Vector3(5.10, 0.66, 9.45)], [AT_YOU, "commando", Vector3(0.77, 1.62, 3.12)], [8.36, "b1", Vector3(2.9, 0.0, 6.9)],
+]
+## The first one's, over the sofa.
+const OURS := [6.04, 6.22, 6.40, 6.92, 7.11, 7.53, 7.70]
 
 var go := {}                   ## role -> VetBreachMan
 var outside := {}
-var droids: Array = []         ## [rig, from, to, when he's there]
+var droids := {}               ## name -> [rig, from, to, when he's there]
+var fx: BattleFx
 var _t := -1.0
 var _at := {}
+var _shot := 0
+var _ours := 0
 var _walked := 0.0
-var _you_z := 0.0
+var _here := YOU_AT
+var _here_v := Vector3.ZERO
 var _yaw := 0.0
 var _yaw_v := 0.0
 var _pitch := 0.0
 var _pitch_v := 0.0
+var _jolt := Vector3.ZERO      # what a near one does to your eyes: down, to a side, tipped
+var _jolt_v := Vector3.ZERO
 var _pistol: Node3D
 var _taken := false
 var _steps_next := 0.3
@@ -69,20 +109,24 @@ func build(_args: Array) -> void:
 		Odom.face(men.odom).stare = false
 	(parts.hall_lamp as Light3D).position = K.DOOR + Vector3(0.1, 2.25, 2.0)
 	_droids()
-	_you_z = YOU_AT.z
+	fx = BattleFx.new()
+	add_child(fx)
+	fx.dust = Color("8d8172")
 
 
-func _people(shot: bool) -> void:
-	mark("from_first", FROM_FIRST, 42)
-	mark("from_second", FROM_SECOND, 0)
+func _people(_shot_: bool) -> void:
+	mark("from_first", FROM_FIRST, 78)
+	mark("from_second", FROM_SECOND, 4)
 	for role in ["first", "second"]:
 		var r := person(role, "from_" + role, {"gun": true})
-		r.play_anim(VetBreachMan.STANDS, 0.0, 0.3)
+		r.play_anim(VetBreachMan.STANDS, 0.0, 0.3 if role == "first" else 0.75)
 		var m := VetBreachMan.new(r)
-		m.ready = 1.0
-		m._ready_is = 1.0
 		go[role] = m
 		legs[role] = m
+	# (the late one has his up out of everybody's way)
+	var late: VetBreachMan = go.second
+	late.ready = 1.0
+	late._ready_is = 1.0
 	var o := Odom.make(self)
 	o.transform = marks["odom"]
 	men["odom"] = o
@@ -91,24 +135,24 @@ func _people(shot: bool) -> void:
 	parts["case"] = K.case_that_opens(self)
 
 
-## Those who are out there when the fight begins (VetLanding.POSTS): the ones on
-## the stairs still coming up.
+## Those who are out there when the fight begins (VetLanding.POSTS): the one on
+## the stairs is still coming up.
 func _droids() -> void:
-	for e in [["b1", Vector2i(2, 9), 9.2], ["b1", Vector2i(2, 7), 8.1], ["b1", Vector2i(3, 10), 10.2]]:
-		var to := Landing.cell(e[1])
-		_droid(e[0], to - Vector3(3.6, 0, 0), to, e[2])
-	for c in VetLanding.POSTS.commando:
-		_droid("commando", Landing.cell(c), Landing.cell(c), 0.0)
-	for c in VetLanding.POSTS.b2:
-		_droid("b2", Landing.cell(c), Landing.cell(c), 0.0)
+	var up := Landing.cell(VetLanding.POSTS.b1[0])
+	_droid("b1", "b1", up - Vector3(5.2, 0, 0), up, 6.35)
+	var at := Landing.cell(VetLanding.POSTS.commando[0])
+	_droid("commando", "commando", at, at, 0.0)
+	for i in 2:
+		at = Landing.cell(VetLanding.POSTS.b2[i])
+		_droid(["b2a", "b2b"][i], "b2", at, at, 0.0)
 
 
-func _droid(kind: String, from: Vector3, to: Vector3, when: float) -> void:
+func _droid(called: String, kind: String, from: Vector3, to: Vector3, when: float) -> void:
 	var d := DroidRig.create(false, false, false, kind)
 	add_child(d)
 	d.position = from
 	d.rotation.y = PI / 2 if to.x < 0.0 else -PI / 2
-	droids.append([d, from, to, when])
+	droids[called] = [d, from, to, when]
 
 
 # ================================================================ every frame
@@ -134,7 +178,9 @@ func _mine_now() -> void:
 	_taken = true
 	for role in go:
 		_mine(role, true)
-		(stage.men[role] as LiveMan).free = true
+		var l: LiveMan = stage.men[role]
+		l.free = true
+		l.running = null                      # (he'd turn it off again every frame)
 	_dead("odom")                             # (the scene player has him only now: he'd have got up for it)
 	_pistol = Guns.model("dc17")
 	if _pistol != null:
@@ -150,6 +196,9 @@ func _exit_tree() -> void:
 func _do_go() -> void:
 	_t = 0.0
 	await _until(func(): return _t >= OVER, OVER + 5.0)
+	# (what you see now stays till the fight is there: VetRun)
+	if stage != null and DisplayServer.get_name() != "headless":
+		VetRun.cut_on = stage._vp.get_texture().get_image()
 
 
 func _once(k: String, when: float) -> bool:
@@ -162,52 +211,83 @@ func _once(k: String, when: float) -> bool:
 func _plan() -> void:
 	var first: VetBreachMan = go.first
 	var second: VetBreachMan = go.second
-	if _once("up", 0.05):
-		first.go([Vector3(0.0, 0, 2.30), WALL_FIRST], deg_to_rad(86))
-		second.go([Vector3(2.60, 0, 2.1), WALL_SECOND], deg_to_rad(-86))
-	# a look, a nod, and the same back
-	if _once("sees", 1.25):
-		first.looks(-4, 2)
-		second.looks(4, 0)
-	if _once("nod", NOD):
-		second.nod()
-	if _once("nod_back", NOD_BACK):
-		first.nod()
+	# One is there already, his ear to the door, his rifle low ...
+	if _once("listens", 0.02):
+		first.looks(10, 13)
+		first.bow(7, 0.05)
+	# ... and one isn't.
+	if _once("comes", COMES):
+		second.speed = 0.7
+		second.go([Vector3(2.40, 0, 1.4), WALL_SECOND], deg_to_rad(-46), 1.36)
+		second.looks(-6, 4)
+	if _once("hears", HEARS):
+		first.looks(-2, 2)
+		first.look(second.at() + Vector3(0, 1.5, 0))
+		first.bow(2, 0.5)
+	if _once("kneels", KNEEL):
+		first.stand = VetBreachMan.COVER
+		first.play(VetBreachMan.COVER, 0.55)
 	if _once("hand", HAND):
 		second.free_hand(true)
-		second.looks(52, 8)
-		second.hand("l", _on_switch, 0.62, Vector3(0, 0.02, -0.05))
+		second.looks(16, 10)
+		second.hand("l", _on_switch, 0.72, Vector3(0, 0.02, -0.05))
+	# (one nod, and he doesn't wait for it)
+	if _once("nod", PRESS - 0.38):
+		first.looks(6, 0)
+		first.nod()
+	if _once("ahead", PRESS - 0.05):
+		first.look(Vector3.INF)
 	if _once("press", PRESS):
 		Sfx.play_from("ui_tab", self, K.PANEL, -4.0, 0.03, 0.8)
-		Sfx.play_from("field_door", self, K.DOOR + Vector3(0, 1.2, 0), -5.0, 0.03, 1.15)
-	(parts.door as Node3D).position.x = K.DOOR.x + 1.10 * TrooperRig.ease((_t - PRESS - 0.08) / 0.5)
-	if _once("off", PRESS + 0.4):
-		second.takes_it(0.8)
-		second.looks(0, 0)
-	if _once("on", PRESS + 1.3):
-		second.let_go("l", 0.2)
-	# out: his rifle comes down into his shoulder as he goes
+		Sfx.play_from("field_door", self, K.DOOR + Vector3(0, 1.2, 0), -3.0, 0.03, 1.35)
+	(parts.door as Node3D).position.x = K.DOOR.x + 1.10 * TrooperRig.ease((_t - PRESS - 0.06) / 0.38)
+	# They were waiting for that.
+	if _once("flinch", 2.97):
+		first.flinch(1.35, 24, 0.42)
+		first.looks(12, 6)
+	if _once("flinch_b", 3.10):
+		second.flinch(0.8, 14, 0.24)
+		second.let_go("l", 0.3)
+	if _once("again", 3.65):
+		first.flinch(0.7, 10, 0.16)
+	if _once("both", 3.75):
+		second.takes_it(0.7)
+		second.looks(-24, 0)
+	# A gap: he goes.
 	if _once("first", FIRST_GOES):
-		first.ready = 0.0
-		first.eye = 0.75
-		first.go([Vector3(0.88, 0, 2.62), Vector3(1.26, 0, 3.25), Vector3(1.62, 0, 4.25), Vector3(2.45, 0, 5.35), Landing.cell(VetLanding.START.first) + Vector3(-0.2, 0, -0.1)], deg_to_rad(68))
-	if _once("first_r", FIRST_GOES + 1.35):
+		first.looks(12, 0)
+		first.bow(9, 0.3)
+		first.dashes([Vector3(1.05, 0, 2.50), Vector3(1.44, 0, 3.24), Vector3(2.12, 0, 4.62), COVER_FIRST[0]], deg_to_rad(COVER_FIRST[1]), {"run": "drive", "pace": 4.9, "lean": 3.0, "fold": 4.0})
+	if _once("first_r", FIRST_GOES + 0.75):
 		done.emit("first_out")
-		first.aims(-44)
-	if _once("first_l", FIRST_GOES + 2.35):
-		first.aims(30)
-	if _once("first_on", FIRST_GOES + 4.0):
-		first.stand = VetBreachMan.AIMING
-		first.aims(12)
+	if _once("first_in", FIRST_GOES + 1.35):
+		first.bow(4, 0.4)
+		first.looks(34, 4)
+	if _once("edges", 4.6):
+		second.go([Vector3(2.14, 0, 2.40)], deg_to_rad(-58), 0.8)
+		second.looks(8, 0)
+	if _once("fires", FIRST_FIRES):
+		first.looks(0, 0)
+		first.bow(0, 0.3)
+		first.rises((droids.commando[0] as Node3D).position + Vector3(0, 1.15, 0))
+	# The other one the other way round, as soon as he hears that.
 	if _once("second", SECOND_GOES):
+		second.let_go("l", 0.14)
 		second.ready = 0.0
-		second.eye = 0.85
-		second.go([Vector3(1.90, 0, 2.62), Vector3(1.46, 0, 3.12), Vector3(1.95, 0, 4.1), Vector3(2.12, 0, 6.2), Vector3(2.2, 0, 8.0), Landing.cell(VetLanding.START.second)], deg_to_rad(-70))
-	if _once("second_l", SECOND_GOES + 1.5):
-		second.aims(34)
-	if _once("second_r", SECOND_GOES + 2.5):
+		second.looks(16, 0)
+		second.bow(12, 0.3)
+		second.dashes([Vector3(1.72, 0, 2.58), Vector3(1.46, 0, 3.30), Vector3(1.86, 0, 4.7), Vector3(2.36, 0, 7.2), COVER_SECOND[0]], deg_to_rad(COVER_SECOND[1]), {"run": "steady", "pace": 5.2, "step": 1.05, "lean": 5.0})
+	if _once("second_r", SECOND_GOES + 0.85):
 		done.emit("second_out")
-		second.aims(-50)
+	if _once("down", FIRST_DOWN):
+		first.down()
+		first.flinch(0.6, -8, 0.2)
+	if _once("watches", FIRST_DOWN + 0.45):
+		first.looks(20, 2)
+	if _once("second_in", 7.8):
+		second.bow(2, 0.4)
+		second.looks(-24, 3)
+	_fire()
 
 
 ## His left hand on the switch: flat, its fingers up.
@@ -217,71 +297,170 @@ func _on_switch() -> Array:
 	return [K.PANEL + Vector3(0.0, -0.05, -0.062 + in_), Vector3(-0.35, 0.9, 0.12), Vector3(0, 0, 1), m.rig.global_basis.inverse() * Vector3(0.75, -0.6, -0.4), 0.12]
 
 
+# ================================================================ what flies about
+
+func _fire() -> void:
+	while _shot < SHOTS.size() and _t >= float(SHOTS[_shot][0]):
+		var s: Array = SHOTS[_shot]
+		_shot += 1
+		_bolt(String(s[1]), s[2])
+	while _ours < OURS.size() and _t >= float(OURS[_ours]):
+		_ours += 1
+		var m: VetBreachMan = go.first
+		if not m.on_it():
+			continue
+		var a: Vector3 = m.rig.muzzle()
+		var to: Vector3 = m.at_what + Vector3(0, rng.randf_range(-0.2, 0.45), rng.randf_range(0.5, 0.95) * (1.0 if _ours % 2 == 0 else -1.0))
+		var end := _lands(a, to)
+		m.kicks()
+		fx.muzzle(a, (to - a).normalized(), BOLT_US, 0.95)
+		Sfx.play_from("blaster_clone", self, a, 0.0, 0.05)
+		fx.bolt(a, end[0], BOLT_US, end[1], 0.9)
+
+
+func _bolt(who: String, at: Variant) -> void:
+	var d: DroidRig = droids[who][0]
+	var a := d.muzzle()
+	var big := who.begins_with("b2")
+	var end := []
+	if at is Vector3:
+		end = [at, "ground" if (at as Vector3).y < 0.05 else "cover"]
+		if at == SHOTS[1][2] or (at as Vector3).x < 4.5 and (at as Vector3).y > 1.7 and (at as Vector3).z > 4.0:
+			end = _lands(a, at)            # (that one only goes by there)
+	else:
+		# (where he was a moment ago)
+		var m: VetBreachMan = go[at]
+		var ahead := Vector3(sin(m.yaw), 0, cos(m.yaw))
+		end = _lands(a, m.at() - ahead * rng.randf_range(0.45, 0.7) + Vector3(0, rng.randf_range(0.55, 1.35), 0))
+	var way: Vector3 = ((end[0] as Vector3) - a).normalized()
+	d.recoil()
+	fx.muzzle(a, way, BOLT_THEM, 1.15 if big else 0.95)
+	Sfx.play_from("blaster_b2" if big else "blaster_light", self, a, 2.0, 0.06)
+	var takes := fx.bolt(a, end[0], BOLT_THEM, end[1], 1.1 if big else 0.95)
+	if end[1] == "cover" and (end[0] as Vector3).x > 4.5:
+		var where: Vector3 = end[0]
+		_in(takes, func(): fx.puff(where, 5, Color(0.72, 0.68, 0.6, 0.55), 0.3, 0.5, 0.9))      # (what's in the furniture)
+	# How near to you did it go by, or end?
+	var eyes := _here + Vector3(0, EYES, 0)
+	var near := eyes.distance_to(Geometry3D.get_closest_point_to_segment(eyes, a, end[0]))
+	if near < 2.2:
+		_in(takes * 0.9, func():
+			Sfx.play_from("bolt_past", self, eyes + way * 0.5, 0.0, 0.1)
+			var k := clampf(1.5 - near * 0.6, 0.15, 1.0)
+			_jolt_v += Vector3(-0.9, rng.randf_range(-0.35, 0.35), rng.randf_range(-0.5, 0.5)) * k)
+
+
+func _in(secs: float, what: Callable) -> void:
+	create_tween().tween_callback(what).set_delay(secs)
+
+
+## Where a bolt from `a` that goes by `by` ends: [there, what it hits].
+func _lands(a: Vector3, by: Vector3) -> Array:
+	var way := (by - a).normalized()
+	var best := 40.0
+	var what := "air"
+	# (the floor, the wall his door is in, the end by the stairs, the lift's end, the ceiling)
+	for p: Array in [[Vector3.UP, 0.0, "ground"], [Vector3.BACK, WALL, "cover"], [Vector3.RIGHT, -9.75, "cover"], [Vector3.LEFT, -27.6, "cover"], [Vector3.DOWN, -Landing.TOP, "cover"]]:
+		var n: Vector3 = p[0]
+		var k := way.dot(n)
+		if k > -0.0001:
+			continue
+		var far := (float(p[1]) - a.dot(n)) / k
+		if far > 0.3 and far < best:
+			best = far
+			what = p[2]
+	return [a + way * best, what]
+
+
 # ================================================================ you
 
-## Between them: you wait two steps back, and go when the first one is through.
+## You wait two steps back till the first one is gone, come up behind the other
+## one, and are in the doorway as he runs.
 func _you_walk(delta: float) -> void:
 	if stage == null or stage.view != "seat":
 		return
-	var to := YOU_AT.z
-	var speed := 0.0
-	if _t > YOU_GO:
-		var u := _t - YOU_GO
-		var was := _you_z
-		_you_z = move_toward(_you_z, 4.05, 1.18 * TrooperRig.ease(u / 0.7) * TrooperRig.ease((4.05 - _you_z) / 0.55 + 0.12) * delta)
-		speed = (_you_z - was) / maxf(delta, 0.001)
-		to = _you_z
-	_walked += speed * delta
-	_my_step += speed * delta
+	var dt := minf(delta, 0.05)
+	var to := YOU_AT
+	var top := 1.5
+	if _t > SECOND_GOES + 0.55:
+		to = Vector3(1.02, 0, 2.98)
+		top = 2.0
+	elif _t > FIRST_GOES + 0.35:
+		to = Vector3(0.70, 0, 2.20)
+	_here_v = _here_v.move_toward(((to - _here) * 5.0).limit_length(top), 4.5 * dt)
+	_here += _here_v * dt
+	var speed := _here_v.length()
+	_walked += speed * dt
+	_my_step += speed * dt
 	if _my_step > 0.68:
 		_my_step = 0.0
-		Sfx.play_from("step_ground", self, Vector3(YOU_AT.x, 0.1, to), -11.0, 0.08)
+		Sfx.play_from("step_ground", self, _here + Vector3(0, 0.1, 0), -9.0, 0.08)
 	# where you look
-	var look := Vector3(1.32, 1.42, 3.0)
-	if _t > SECOND_GOES - 0.9:
-		look = Vector3(1.9, 1.35, 7.0)
-	if _t > SECOND_GOES + 0.7:
-		look = Vector3(1.25, 1.35, 8.0)
-	if _t > SECOND_GOES + 2.6:
-		look = Vector3(-0.6, 1.3, 8.0)
-	# (out of the doorway you step to the right of it: he has to get by)
-	var eyes := Vector3(YOU_AT.x - 0.42 * TrooperRig.ease((to - 2.95) / 1.05), EYES, to)
+	var eyes := _here + Vector3(0, EYES, 0)
+	var look := Vector3(1.32, 1.38, 3.0)
+	if _t > HEARS + 0.35 and _t < PRESS - 0.2:
+		look = Vector3(1.75, 1.35, 3.0)
+	if _t > FIRST_GOES + 0.3:
+		look = Vector3(2.0, 1.25, 5.0)
+	if _t > FIRST_FIRES - 0.4:
+		look = Vector3(3.0, 1.1, 5.9)
+	if _t > SECOND_GOES + 0.75:
+		look = Vector3(3.6, 1.0, 8.2)
 	var d := look - eyes
 	var yaw := atan2(d.x, d.z)
 	var pitch := -atan2(d.y, Vector2(d.x, d.z).length())
-	var dt := minf(delta, 0.05)
-	_yaw_v += (angle_difference(_yaw, yaw) * 9.0 - _yaw_v * 6.0) * dt
+	var pull := 16.0 if _t > FIRST_GOES else 9.0
+	_yaw_v += (angle_difference(_yaw, yaw) * pull - _yaw_v * 2.0 * sqrt(pull)) * dt
 	_yaw += _yaw_v * dt
-	_pitch_v += ((pitch - _pitch) * 9.0 - _pitch_v * 6.0) * dt
+	_pitch_v += ((pitch - _pitch) * pull - _pitch_v * 2.0 * sqrt(pull)) * dt
 	_pitch += _pitch_v * dt
 	var k := clampf(speed / 1.2, 0.0, 1.0) if stage.motion else 0.0
 	var phase := _walked / 0.68 * PI
-	eyes += Vector3(0.012 * sin(phase), 0.016 * absf(sin(phase)) - 0.008, 0) * k
-	stage._seat = Transform3D(Basis.from_euler(Vector3(_pitch, _yaw, 0.0)), eyes)
+	eyes += _you_right() * 0.012 * sin(phase) * k + Vector3(0, 0.016 * absf(sin(phase)) - 0.008, 0) * k
+	_jolt_v += (-_jolt * 150.0 - _jolt_v * 17.0) * dt
+	_jolt += _jolt_v * dt
+	var j := _jolt if stage.motion else Vector3.ZERO
+	# (you make yourself small from the first one on)
+	eyes.y += j.x - 0.14 * smoothstep(PRESS + 0.35, PRESS + 0.75, _t)
+	stage._seat = Transform3D(Basis.from_euler(Vector3(_pitch - j.x * 0.5, _yaw + j.y * 0.5, j.z * 0.4)), eyes)
 	if _pistol != null:
-		var bob := Vector3(0.002 * sin(_clock * 1.1) + 0.006 * sin(phase) * k, 0.003 * sin(_clock * 1.9) - 0.007 * absf(cos(phase)) * k, 0)
+		var bob := Vector3(0.002 * sin(_clock * 1.1) + 0.006 * sin(phase) * k, 0.003 * sin(_clock * 1.9) - 0.007 * absf(cos(phase)) * k - j.x * 0.25, 0)
 		_pistol.transform = Transform3D(Basis.from_euler(Vector3(0.05, 0.10, -0.03)), VetFloor.RACK + bob)
+
+
+func _you_right() -> Vector3:
+	return Vector3(-cos(_yaw), 0, sin(_yaw))
 
 
 ## Metal feet out there: louder once the door is open. Then they've seen you.
 func _them(delta: float) -> void:
 	var t := maxf(_t, 0.0)
 	_steps_next -= delta
-	if _steps_next <= 0.0 and t < 9.5:
+	if _steps_next <= 0.0:
 		_steps_next = rng.randf_range(0.14, 0.28)
 		Sfx.play_from("step_b1", self, Vector3(lerpf(-9.0, -6.5, rng.randf()), 0.2, rng.randf_range(6.0, 10.0)), -8.0 if t < PRESS else -2.0, 0.12)
-	for e in droids:
-		var d: DroidRig = e[0]
-		var from: Vector3 = e[1]
-		var to: Vector3 = e[2]
-		var there: float = e[3]
+	for called: String in droids:
+		var d: DroidRig = droids[called][0]
+		var from: Vector3 = droids[called][1]
+		var to: Vector3 = droids[called][2]
+		var there: float = droids[called][3]
+		var at := Vector3(1.4, 0, 3.4)
+		if t > SECOND_GOES + 0.7 and called != "b2a":
+			at = (go.second as VetBreachMan).at()
+		elif t > FIRST_GOES + 0.3:
+			at = (go.first as VetBreachMan).at()
+		var way := atan2(at.x - d.position.x, at.z - d.position.z)
 		if from.is_equal_approx(to):
-			d.state = DroidRig.AIM if t > PRESS + 1.9 else DroidRig.IDLE
-			continue
-		var gone := clampf((t - there) * 1.25 + from.distance_to(to), -2.0, from.distance_to(to))
-		d.position = from + (to - from).normalized() * maxf(gone, 0.0)
-		# (up the last of the stairs)
-		d.position.y = minf(0.0, (d.position.x + 9.75) * 0.53)
-		d.drive("walk_forward" if t < there else "idle_aiming", 0.85 if t < there else 1.0, 0.3)
-		var way := atan2(YOU_AT.x - d.position.x, 5.0 - d.position.z)
-		d.rotation.y = lerp_angle(PI / 2, way, TrooperRig.ease((t - there + 0.6) / 0.8))
+			d.drive("idle_aiming" if t > PRESS - 1.2 + float(NOT_ALIKE[called]) else "idle", 1.0 - float(NOT_ALIKE[called]) * 0.4, 0.3)
+		else:
+			var far := from.distance_to(to)
+			var gone := clampf(far - (there - t) * 1.25, 0.0, far)
+			d.position = from + (to - from).normalized() * gone
+			# (up the last of the stairs)
+			d.position.y = minf(0.0, (d.position.x + 9.75) * 0.53)
+			if t < there:
+				d.drive("walk_forward", 0.62, 0.3)
+				way = PI / 2
+			else:
+				d.drive("idle_aiming", 1.0, 0.25)
+		d.rotation.y = rotate_toward(d.rotation.y, way, 2.6 * delta)

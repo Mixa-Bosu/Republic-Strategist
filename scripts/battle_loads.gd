@@ -21,6 +21,7 @@ extends RefCounted
 
 const BAKED := "res://data/battle_loads.json"
 const LEARNED := "user://battle_loads/%s.json"
+const BY_ITSELF := ["landing"]      ## ... but a fight with a map of its own reads only its own (the top floor of Prism Court)
 const AT_ONCE := 2            ## files being read at one time
 const A_FRAME := 24           ## files looked at in one frame, at the most
 const MOST := 1200            ## files remembered for one world
@@ -69,8 +70,9 @@ static func listed(world: String) -> Array:
 		_baked_read = true
 		_baked = _read(BAKED)
 	var out := {}
-	for p in _baked.get("all", []):
-		out[String(p)] = true
+	if not world in BY_ITSELF:
+		for p in _baked.get("all", []):
+			out[String(p)] = true
 	for p in _baked.get(world, []):
 		out[String(p)] = true
 	for p in _read(_file(world)).get("files", []):
@@ -90,7 +92,7 @@ static func ahead(world: String) -> void:
 	_known = {}
 	_queue = listed(world)
 	# (The list knows the sky of other days: tonight's may be another.)
-	var sky := MapLook.sky_of(world)
+	var sky := MapLook.sky_of(world) if not world in BY_ITSELF else ""
 	if sky != "" and not _queue.has(sky):
 		_queue.push_front(sky)
 	for p in _queue:

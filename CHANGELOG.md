@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.194 (Dec 28): Out of the flat under fire, and the pilot's bandolier
+Casper: "When they breach out of the flat I want there to be some idle fire and the troopers dash to cover, and they dont pose up at the door at the same time, make it look natural by having their timing off. And then when they take cover it cuts to the combat." And: "As for the pilot running, the bandoiler hes wearing clips through his backpack."
+
+- **The two at the door have their own timing.** One is there already, listening, and goes down on a knee by the frame. The other comes up late and goes straight for the switch. No matching poses, one nod, and he doesn't wait for it.
+- **They're shot at as soon as the door slides.** The first bolts hit the frame right by the kneeling man and both flinch, one after the other. Twenty-odd shots come down the hall over the next five seconds, with no two gaps the same: into the frame, the wall, the sofa, the floor behind whoever is running.
+- **They dash to cover, one at a time.** The first waits for a gap and runs for the sofa. He gets up behind it and shoots back, and that's when the other one runs, further out, to the armchair. Each has his own run and his own way there. You come up into the doorway behind them.
+- **It cuts to the combat the moment the second one is down.** A bolt hits the frame beside your head, and the next picture is the fight, with both men where they just went down. No fade and no black. The fight's files are read while the scene plays, so it's there in half the time.
+- **The shooting goes on in that fight.** The top floor was the one battle without idle fire between your turns. It has it now. As with the real shots there, none of it is ever at you.
+- The two lines are shouted now ("Two at the lift!", "Stairs! They're still coming up!") and don't hold the scene up.
+- **The bandolier goes in under a backpack.** The end of it that hangs down the right shoulder blade ran through the edge of the pilot's space respirator. It bends in and lies flat under the pack now. The ordinary backpack and the jetpack had the same fault, on every trooper with a bandolier, and so did the chest strap under a jetpack.
+- For other code: `VetBreachMan.dashes()`, `rises()`, `down()`, `kicks()` and `flinch()` for a man under fire in a story scene; `VetRun.cut_on` holds a scene's last picture until the next part is there; `tools/tuck_bandolier.gd` makes the straps that go under a pack.
+
 ## v0.193 (Dec 28): Who PTE Flamsley is
 Casper: "PTE Flamsley, I want him to be a very capable and very kind person, he does most of the guys paintjobs as he is a pretty good artist and did the LAAT himself, hes super proud of it."
 
@@ -11,6 +23,7 @@ Casper: "PTE Flamsley, I want him to be a very capable and very kind person, he 
 - **His own voice.** A hum of his own: light, warm and in no hurry.
 - **He signed the gunship.** "Flamsley" is painted by hand in pale grey under the canary, on both sides of her nose. A smudge of the old gunship's own nose art behind the canary is gone.
 - For other code: `Cast.id_in(t)` gives a trooper's name in the cast, also for a man who is only aboard to be tried out. A named man's own words aboard go into `MenLines.OWN`, his calls in a fight into `KillLines`.
+
 ## v0.192 (Dec 28): The commando class waits for Tryouts
 Casper: "Locked until we have one of the commandos from our old squad, and it will be the squad leader that teaches us, he can run Tryouts."
 
@@ -46,6 +59,7 @@ Casper, with a recording: "Attached is an animation of a first person POV, putti
 - What's different from the recording: our helmet has no fin and no dark lip round its opening, so those aren't there. The recording has no sound, so when the click comes is my pick.
 - It isn't in any scene yet. In a story: `[cine helmet_on]` and `[cine helmet_off]`, with `who` (the man), `back` (the colour behind him) and `free` (the shot leaves the camera alone, to watch him from outside).
 - For other code: `CineHelmet` in `scripts/cine/cine_helmet.gd`; the move is the table `WAY`. `TrooperRig` has two new helpers: `curl_finger` (one finger, or one joint of it, by itself) and `finger_skin` (where a finger's skin really is, read off the mesh).
+
 ## v0.188 (Dec 28): Christophsis, your own body in the cockpit
 Casper: "Id also like to be able to see my own legs in person". The cockpit was the one place that still didn't have them.
 
