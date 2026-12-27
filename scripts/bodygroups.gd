@@ -853,9 +853,17 @@ const ADD_ONS := {"bandolier": "bandolier.scn", "cross_strap": "cross_strap.scn"
 ## a poncho, "a" with its straps over an ARC's chest plate and collar, "c", "s"
 ## and "cs" over the chest strap, the bandolier and both (Casper, Dec 25:
 ## "make sure they dont clip over each others things"), "p" with them under an officer's pauldron; "r": the poncho's scarf over that backpack's straps.
-const FITS := {"bandolier": {"p": "bandolier_pauldron.scn", "c": "bandolier_cross.scn", "cp": "bandolier_both.scn"},
-	"cross_strap": {"p": "cross_strap_pauldron.scn", "g": "cross_strap_comm.scn", "gp": "cross_strap_comm_pauldron.scn"},
+## "k" (and "ck" ...): the bandolier's end on his shoulder blade goes in under
+## a pack, "j": the chest strap lies flat under a jetpack
+## (tools/tuck_bandolier.gd; Casper, Dec 28).
+const FITS := {"bandolier": {"p": "bandolier_pauldron.scn", "c": "bandolier_cross.scn", "cp": "bandolier_both.scn",
+		"k": "bandolier_k.scn", "pk": "bandolier_pk.scn", "ck": "bandolier_ck.scn", "cpk": "bandolier_cpk.scn"},
+	"cross_strap": {"p": "cross_strap_pauldron.scn", "g": "cross_strap_comm.scn", "gp": "cross_strap_comm_pauldron.scn",
+		"j": "cross_strap_j.scn", "pj": "cross_strap_pj.scn", "gj": "cross_strap_gj.scn", "gpj": "cross_strap_gpj.scn"},
 	"radio_pack": {"o": "radio_pack_over.scn", "a": "radio_pack_arc.scn", "p": "radio_pack_pauldron.scn", "s": "radio_pack_sling.scn", "c": "radio_pack_cross.scn", "cs": "radio_pack_straps.scn"}, "poncho_scarf": {"r": "poncho_scarf.scn"}}
+
+## The packs that reach out over the bandolier's end.
+const TUCKS := ["radio", "pack", "jet"]
 
 ## The holsters of a man whose DC-17s are real guns (tools/bake_holsters.gd):
 ## the leather, and a pistol of the right size home in each, on their own so
@@ -876,7 +884,8 @@ static func add_parts(model: Node, b: Dictionary) -> void:
 		if mesh == "radio_hoses" and model.find_children("helmet_smd", "MeshInstance3D", true, false).is_empty():
 			continue   # (no other helmet has the holes for them)
 		if b.get(MESHES[mesh][0]) == MESHES[mesh][1]:
-			var under := ("c" if mesh == "bandolier" and b.cross else "g" if mesh == "cross_strap" and b.gear else "") + ("p" if b.shoulder != "none" else "")
+			var under := ("c" if mesh == "bandolier" and b.cross else "g" if mesh == "cross_strap" and b.gear else "") + ("p" if b.shoulder != "none" else "") \
+				+ ("k" if mesh == "bandolier" and b.back in TUCKS else "j" if mesh == "cross_strap" and b.back == "jet" else "")
 			if mesh == "radio_pack":
 				under = "o" if b.poncho else ("a" if b.chest or b.shoulder == "arc" else ("p" if b.shoulder != "none" else ("c" if b.cross else "") + ("s" if b.straps else "")))
 			elif mesh == "poncho_scarf":
