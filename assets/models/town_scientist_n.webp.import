@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://1fr0723sr7v7"
+path.s3tc="res://.godot/imported/town_scientist_n.webp-cffea7c16b1a3856904d00bda92e4098.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/models/town_scientist_n.webp"
+dest_files=["res://.godot/imported/town_scientist_n.webp-cffea7c16b1a3856904d00bda92e4098.s3tc.ctex"]
 
 [params]
 
