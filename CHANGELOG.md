@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.176 (Dec 28): You shut the shuttle's hatch for Christophsis, and the Emberwake is in the picture
+Casper, from his playthrough: "When scenes load we see a black screen with some dialogue and i think its hunker talking about his hair, can we have proper loading screens? The cutscenes I made are supposed to be that, also where is the cutscene or at least parts of it such as just using the bit where the commanding officer, you in this case, closes the door to the Nu shuttle with the two other troopers in there when you go for the christophsis mission?"
+
+- **Leaving for Christophsis has its cutscene.** When the flour story ends you see the attack shuttle in the hangar with her ramp down and your two men already aboard, holding on. You walk up the ramp, they turn their heads as you come in, you press the button and the hatch folds shut behind you. Then the pilot, your hand on the handle, the bay, and she lifts and leaves. After that the way there begins as before.
+- It is the boarding scene's own second half, so it looks and sounds like it. There is no alarm this time: the hangar is lit as on a quiet day, no red lamps and no klaxon. You wear your own hood and mask, so the helmet close-up is left out, and nobody takes a carbine off the wall.
+- The pilot at the controls is the chapter's own pilot.
+- A save from the middle of the chapter goes straight on, with no cutscene.
+- **The "black screen" with Hunker's hair was not a loading screen.** It was the picture for his memory of the Emberwake in "News of the Emberwake": a small unlit ship in empty space, which looked like nothing at all behind the text. Now the Emberwake hangs close ahead of you, lit, and when the story reaches the moment she fires, her turbolasers open up on you: blue bolts past the camera, hits around you, the picture shakes.
+- Not one word of the story is changed. Only its picture.
+- For other code: `CineShuttle.embark` takes `aboard` (the men are in her already), `alarm` (false: a quiet hangar) and `pilot` (a look); `main._set_off()` plays it and then calls `_run_chapter()`, which is as it was; `main._shuttle_leaves(men, pilot_look, where, then)` is there for any other departure. The new story shot is `[cine hail ship=venator]` (`CineShots.hail`). A shot can now be told what the story does: `[flash]` calls `CineShot.cue("flash")`, and the shot reads `cues`.
 ## v0.175 (Dec 28): You have legs, and the Christophsis screens look like the rest of the game
 The second part of Casper's notes on the chapter.
 

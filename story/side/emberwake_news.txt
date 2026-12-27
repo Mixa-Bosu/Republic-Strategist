@@ -33,7 +33,7 @@ Chime: The... Emberwake, Sergeant. Do you know her?
 Hunker: I know her.
 [wait 0.5]
 [fade out 0.4]
-[cine flyby ship=venator planet=none]
+[cine hail ship=venator]
 [fade in 0.4]
 Hunker: Two years back, she went missing out of the yards. Nobody said a word about it. A paperwork error, they told us.
 Hunker: Then one day she drops in on my squadron. Republic paint, Republic codes, right where a friendly should be. We waved.

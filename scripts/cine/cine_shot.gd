@@ -20,6 +20,8 @@ var shake := 0.0                  ## camera shake, in degrees
 var sounds: Array = []            ## [[seconds, sfx name, dB], ...]: played once each by the stage
 var beds: Array = []              ## [[from, till, sfx name, dB, fade in, fade out, begun], ...]: a loop under a stretch of it (till -1: as long as the shot is on; begun: when its first round began, if that wasn't at `from`, so that one stretch goes on where the last one left off)
 var says: Array = []              ## lines said in it, in a box over the speaker: see CineSay
+var cues := {}                    ## what the story has told it happened, by name -> the shot's second it was told (see `cue`)
+var clock := 0.0                  ## the second of the last frame
 var _shake_at := Vector3.ZERO
 var _seed := randf() * 100.0
 var _lamps: Array = []            ## every ship's running lights (CineKit.Lamps)
@@ -72,7 +74,16 @@ func step(f: Callable) -> void:
 	steps.append(f)
 
 
+## Something happens that the picture should show, at the story's own moment
+## and not the shot's: a story's [flash ...] over a [cine ...] says "flash".
+## The shot's steps look in `cues` for when. Only the first time counts.
+func cue(what: String) -> void:
+	if not cues.has(what):
+		cues[what] = clock
+
+
 func frame(t: float, dt: float) -> void:
+	clock = t
 	for s in steps:
 		s.call(t, dt)
 	# The ships' running lights blink on the shot's clock.

@@ -10,6 +10,7 @@ extends RefCounted
 ##   flyby      a ship comes past the camera and on towards the planet
 ##   approach   behind a ship as she runs in on a world
 ##   ambush     a ship drops out of hyperspace into waiting guns
+##   hail       one of our own hangs close ahead, and then her guns open up on us
 ##   wreck      a capital ship breaks up astern as a small ship runs clear
 ##   orbit      the fleet at rest over a world that is theirs
 ##   descent    a ship comes down through the cloud tops
@@ -23,7 +24,7 @@ const JUMP_BOOM := 0.6   ## seconds into hyper_in until she slams to a stop
 
 
 static func names() -> Array:
-	return ["arrival", "engines", "flyby", "approach", "ambush", "wreck", "orbit", "descent", "drop", "embark", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land"]
+	return ["arrival", "engines", "flyby", "approach", "ambush", "hail", "wreck", "orbit", "descent", "drop", "embark", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land"]
 
 
 static func make(shot_name: String, opts := {}) -> CineShot:
@@ -38,6 +39,8 @@ static func make(shot_name: String, opts := {}) -> CineShot:
 			return approach(opts)
 		"ambush":
 			return ambush(opts)
+		"hail":
+			return hail(opts)
 		"wreck":
 			return wreck(opts)
 		"orbit":
@@ -373,6 +376,84 @@ static func ambush(opts := {}) -> CineShot:
 		s.look(eye, here + Vector3(-L * 0.5, L * 0.22, -L * 3.0), 6.0)
 		s.cam.fov = 44.0
 		s.shake = 0.7 * CineKit.bump(t, at - 0.1, at + 0.02, at + 0.1, at + 0.9) + 0.5 * (CineKit.bump(t, 1.85, 1.95, 2.0, 2.6) + CineKit.bump(t, 3.05, 3.15, 3.2, 3.9) + CineKit.bump(t, 4.35, 4.45, 4.5, 5.4)))
+	return s
+
+
+## One of our own, close ahead where a friend should be: she fills the view,
+## in the light, coming slowly on. Then her guns open up on us, when the
+## story says so (its [flash ...]: CineShot.cue) or `fires` seconds in, and go
+## on for as long as the shot is up: bolts past us on every side, and the
+## ships beside us going up. (Casper, Dec 25: "When scenes load we see a black
+## screen with some dialogue and i think its hunker talking about his hair".
+## That was no loading screen: it was this memory of his, told over a flyby
+## in deep space, a ship as big as a thumbnail going away into the dark.)
+## opts: ship, sky, planet (none by default), fires (seconds until she opens
+## fire by herself; 0 = only when told).
+const HAIL_BLUE := Color(0.38, 0.62, 1.0)
+static func hail(opts := {}) -> CineShot:
+	var o := opts.duplicate()
+	if not o.has("planet"):
+		o["planet"] = "none"
+	if not o.has("sky_energy"):
+		o["sky_energy"] = 1.25
+	# (the sun over our left shoulder: her decks and her port side in the light)
+	var s := _space(o, Vector3(-34.0, 32.0, 0.0))
+	s.sun.light_energy = 2.1
+	s.fill.light_energy = 0.6
+	s.env.ambient_light_energy = 0.42
+	s.length = 6.0
+	var ship := CineKit.ship(String(o.get("ship", "venator")))
+	var L := float(ship.get_meta("length"))
+	s.add_child(ship)
+	_planet(s, o, Vector3(-L * 30.0, -L * 34.0, -L * 90.0), L * 40.0)
+	var bolts := CineKit.Bolts.new()
+	s.add_child(bolts)
+	var blasts := CineKit.Blasts.new()
+	s.add_child(blasts)
+	var fires := float(o.get("fires", 0.0))
+	var st := {"armed": false, "t0": -1.0}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	# She comes on bow first, a little across us, and a little under.
+	var yaw := PI - deg_to_rad(31.0)
+	var way := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var from := Vector3(L * 0.2, -L * 0.07, -L * 1.0)
+	s.step(func(t: float, _dt: float):
+		# (she never stops coming: slower and slower, as close as fills the view)
+		var gone := L * 0.2 * (1.0 - exp(-t / 9.0))
+		ship.position = from + way * gone + Vector3(0.0, L * 0.004 * sin(t * 0.5), 0.0)
+		ship.rotation = Vector3(deg_to_rad(1.5), yaw + deg_to_rad(2.5 * sin(t * 0.21)), deg_to_rad(-5.0 + 1.2 * sin(t * 0.33 + 1.0)))
+		if st.t0 < 0.0 and (s.cues.has("flash") or (fires > 0.0 and t >= fires)):
+			st.t0 = float(s.cues.get("flash", t))
+		if st.t0 >= 0.0 and not st.armed:
+			st.armed = true
+			var X := ship.transform
+			# Her batteries along both sides of her tower: each fires again and
+			# again. Most go by us, close; a few find the ships at our side.
+			for k in 44:
+				var gun := X * (Vector3(rng.randf_range(-0.09, 0.09), rng.randf_range(0.03, 0.07), rng.randf_range(-0.28, 0.2)) * L)
+				var past := Vector3(rng.randf_range(-0.32, 0.32), rng.randf_range(-0.2, 0.2), rng.randf_range(0.5, 1.1)) * L
+				if absf(past.x) < 0.06 * L and absf(past.y) < 0.05 * L:
+					past.x += 0.1 * L
+				bolts.add(gun, past, float(st.t0) + 0.05 + rng.randf() * 2.4, L * rng.randf_range(1.5, 2.1), HAIL_BLUE, L * 0.0075, rng.randf_range(1.9, 3.3))
+			for b in [[0.75, Vector3(-0.15, -0.05, -0.45), 0.1], [1.9, Vector3(0.2, -0.02, -0.5), 0.08], [3.3, Vector3(-0.07, -0.01, -0.6), 0.12], [5.2, Vector3(0.13, -0.09, -0.4), 0.09]]:
+				blasts.add((b[1] as Vector3) * L, float(st.t0) + float(b[0]), L * float(b[2]))
+				s.sounds.append([float(st.t0) + float(b[0]), "boom_big", -15.0])
+			s.sounds.append([float(st.t0) + 0.1, "turbolaser", -11.0])
+			s.sounds.append([float(st.t0) + 1.3, "turbolaser", -13.0])
+			s.sounds.append([float(st.t0) + 2.6, "turbolaser", -12.0])
+		bolts.frame(t)
+		blasts.frame(t)
+		# Our own cockpit's eye: all but still, on her.
+		var eye := Vector3(L * 0.012 * sin(t * 0.37), L * 0.008 * sin(t * 0.29 + 2.0), 0.0)
+		# (She sits in the upper two thirds of the picture: a story's lines are
+		# along the bottom of it.)
+		s.look(eye, ship.position + Vector3(0.0, -L * 0.1, 0.0), -3.0 + 1.5 * sin(t * 0.17))
+		s.cam.fov = 38.0
+		var since := t - float(st.t0) if st.t0 >= 0.0 else -1.0
+		s.shake = 0.0
+		if since >= 0.0:
+			s.shake = 0.25 + 0.6 * (CineKit.bump(since, 0.7, 0.8, 0.9, 1.6) + CineKit.bump(since, 1.85, 1.95, 2.0, 2.7) + CineKit.bump(since, 3.25, 3.35, 3.4, 4.1) + CineKit.bump(since, 5.15, 5.25, 5.3, 6.0)))
 	return s
 
 

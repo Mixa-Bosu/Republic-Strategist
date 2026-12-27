@@ -467,6 +467,9 @@ func _advance() -> void:
 				_shake(_num(step, 0, 14.0), _num(step, 1, 0.5))
 			"flash":
 				_flash_now(_tint(_arg(step, 0, "white")), _num(step, 1, 0.5))
+				# (over a [cine ...] the picture is told: guns that open up as the line says so)
+				if _cine != null and _cine.shot != null:
+					_cine.shot.cue("flash")
 			"fade":
 				# [fade out 0.8] waits for the dark, so the next [bg] is a
 				# clean cut behind it; [fade in 1.2] carries on at once.

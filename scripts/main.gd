@@ -702,6 +702,23 @@ func _shuttle_out(party: Array, team: String, d: Dictionary, begin: Callable) ->
 	room.craft_check(true)
 
 
+## The Nu shuttle leaves with nobody running for her (Casper, Dec 25: "where is
+## the cutscene or at least parts of it such as just using the bit where the
+## commanding officer, you in this case, closes the door to the Nu shuttle with
+## the two other troopers in there when you go for the christophsis mission?"):
+## `men` stand in her bay already, you come up her ramp to them and shut the
+## hatch, `pilot_look` takes her out of the hangar. No alarm, no battle music.
+## `then` behind black when she is gone (or it was skipped).
+func _shuttle_leaves(men: Array, pilot_look: String, where: String, then: Callable) -> void:
+	if cinematic == null or CineLaat.style() != "full":
+		then.call()
+		return
+	var party: Array = [{"name": "General", "rank": "general", "look": LiveLooks.you(), "hero": true}]
+	party.append_array(men)
+	cinematic.play([{"shot": "shuttle_embark", "opts": {"party": party, "aboard": true, "alarm": false, "pilot": pilot_look,
+		"outside": "canyon" if room.in_canyon() else "space"}}], where, "%d aboard" % party.size(), then)
+
+
 func continue_game() -> void:
 	var newest := Saves.newest()
 	if newest.is_empty():
@@ -2036,7 +2053,7 @@ func _vet_poll() -> void:
 		vet_pick.open()
 		return
 	if Veteran.step() == "run":
-		_run_chapter()
+		_set_off()
 		return
 	var what := Veteran.take_due()
 	if what == "":
@@ -2047,7 +2064,7 @@ func _vet_poll() -> void:
 		Veteran.after_story(what)
 		Game.queue_save()
 		if Veteran.step() == "run":
-			_run_chapter()      # (from the hangar straight into the blockade)
+			_set_off()          # (from the hangar straight into the blockade)
 		else:
 			_enter_room(false), Veteran.stand_in())
 
@@ -2070,6 +2087,22 @@ func _run_chapter() -> void:
 		_autosave_soon("Christophsis")
 		_enter_room(false))
 	vet_run.start(self)
+
+
+## Off to Christophsis. The first time, straight from the hangar, you go up
+## her ramp after your two men and shut the hatch (_shuttle_leaves); a save
+## that comes back in the middle of the way there doesn't see it again. The
+## way itself is only made behind the cutscene's last frame: VetRun's black
+## sheet lies over everything.
+func _set_off() -> void:
+	if vet_run != null or Veteran.step() != "run":
+		return
+	if String(Veteran.state().get("part", "")) != "" or cinematic == null or cinematic.visible:
+		_run_chapter()
+		return
+	Game.auto_pause()
+	room.visible = false
+	_shuttle_leaves([Veteran.man("first"), Veteran.man("second")], VetMen.look("pilot"), "Christophsis", _run_chapter)
 
 
 ## The side stories' scenes (Hunker's, Soi's and the calls for help), same rules.

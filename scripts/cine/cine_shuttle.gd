@@ -257,6 +257,7 @@ class Scene extends Node3D:
 	var sway := 0.0           ## how much the men aboard are thrown about (0 parked, 1 flying)
 	var flown := 0.0          ## the clock of that
 	var landing := false      ## the scene in the prize's bay: `pad` is where she stands there, the men are its children
+	var quiet := false        ## nobody has sounded the alarm: she leaves on an ordinary watch
 	var pad: Node3D
 	var _was := -1.0
 	var _set := false
@@ -327,9 +328,11 @@ static func _run_leg(clip: String, per: float, pts: Array, v0: float, v1: float,
 
 
 ## Plan the scene: who does what when. Returns the cuts.
-static func _plan(sc: Scene, party: Array) -> Dictionary:
+static func _plan(sc: Scene, party: Array, aboard := false) -> Dictionary:
 	var ship := sc.ship
 	var troopers: Array = party.slice(1, MOST)
+	if aboard:
+		return _plan_aboard(sc, party)
 	# (A leader by himself: nobody is at the rack, so we go from the alarm to her ramp.)
 	var racks := 0.0 if troopers.is_empty() else 1.0
 	var cut := {"alarm": 0.0, "rack": T_RACK, "rack2": T_RACK + RACK_CLOSE * racks, "ramp": T_RACK + RACK_T * racks}
@@ -428,8 +431,16 @@ static func _plan(sc: Scene, party: Array) -> Dictionary:
 		cut["inside"] = float(cut.ramp) + 2.0
 		cut["hatch"] = float(cut.inside) + 1.0
 		cut["pilot"] = float(cut.inside) + 2.0
+	return _plan_on(sc, cut)
+
+
+## ... and from the hatch shut on: the pilot, their leader at his place, and
+## she goes.
+static func _plan_on(sc: Scene, cut: Dictionary) -> Dictionary:
+	# (Somebody with no helmet on has none to seat: you, since the lab.)
+	var bare: bool = not sc.boss.is_empty() and LiveLooks.is_general((sc.boss.rig as TrooperRig).outfit)
 	cut["helmet"] = float(cut.pilot) + PILOT_1
-	cut["handle"] = float(cut.helmet) + HELMET
+	cut["handle"] = float(cut.helmet) + (0.0 if bare else HELMET)
 	cut["pilot2"] = float(cut.handle) + HANDLE
 	cut["lift"] = float(cut.pilot2) + LIFT_AT
 	cut["sway"] = float(cut.pilot2) + PILOT_2
@@ -439,6 +450,38 @@ static func _plan(sc: Scene, party: Array) -> Dictionary:
 	if not sc.boss.is_empty():
 		_boss_aboard(sc, sc.boss, cut)
 	return cut
+
+
+## She leaves with nobody running for her (Casper, Dec 25: "where is the
+## cutscene or at least parts of it such as just using the bit where the
+## commanding officer, you in this case, closes the door to the Nu shuttle
+## with the two other troopers in there when you go for the christophsis
+## mission?"): the men stand in her bay already, each on his handle, and their
+## leader comes up her ramp to them and shuts her hatch. We begin by the
+## foot of the ramp.
+const ABOARD_LOOKS := 1.4      ## he stands looking back down the hangar this long before he goes
+const ABOARD_INSIDE := 1.25    ## we are in her bay this long after he sets off: the men waiting, him coming up to them
+const ABOARD_BEFORE := 0.55    ## ... and at the hatch this long before he is in over its sill
+const ABOARD_EYES := [38.0, -4.0]   ## where the men's heads go as he comes in: round to the hatch, and up from what they were looking at (degrees)
+static func _plan_aboard(sc: Scene, party: Array) -> Dictionary:
+	var ship := sc.ship
+	var cut := {"alarm": 0.0, "rack": 0.0, "rack2": 0.0, "ramp": 0.0, "aboard": true}
+	var troopers: Array = party.slice(1, MOST)
+	for j in troopers.size():
+		sc.men.append({"ride": _rider(troopers[j], ship, BAY_FROM + j), "k": j, "place": BAY_FROM + j, "times": [], "aboard": true})
+	if party.is_empty():
+		cut["inside"] = 1.0
+		cut["hatch"] = 2.0
+		cut["pilot"] = 3.0
+		return _plan_on(sc, cut)
+	var b := _actor(party[0], ship, Guns.carried(party[0]) == "twin")
+	CineMoves.carry(b.rig, "stand")
+	b["ride"] = _rider(party[0], ship, BOSS_PLACE)
+	sc.boss = b
+	_boss(sc, b, cut, ABOARD_LOOKS - 1.0, false)
+	cut["inside"] = float(b.t_go) + ABOARD_INSIDE
+	cut["hatch"] = maxf(float(b.t_top) - ABOARD_BEFORE, float(cut.inside) + 0.9)
+	return _plan_on(sc, cut)
 
 
 ## The walks a man is slid along a line with here: CineHangar's own
@@ -825,7 +868,7 @@ static func _boss(sc: Scene, m: Dictionary, cut: Dictionary, last_foot: float, w
 		legs.append_array(CineHangar.directs(here, t_go, float(cut.ramp), false))
 	else:
 		legs.append({"kind": "stand", "clip": "unarmed_idle", "t0": 0.0, "at": here, "phase": 1.3, "blend": 0.3})
-		t_go = float(cut.ramp) + 1.0
+		t_go = float(cut.ramp) + 1.0 + maxf(last_foot, 0.0) * float(cut.has("aboard"))
 	here.origin.y = 0.0
 	# Where he stands to press it: the button is where the move has it.
 	var button: Vector3 = CineMoves.note(PRESS, "button")
@@ -884,7 +927,7 @@ static func _boss(sc: Scene, m: Dictionary, cut: Dictionary, last_foot: float, w
 	# We go inside as the second of them comes in over the sill: the first
 	# is nearly at his place, the rest are still to come.
 	cut["inside"] = float(cut.ramp) + 2.0
-	if not sc.men.is_empty():
+	if not sc.men.is_empty() and not cut.has("aboard"):
 		cut["inside"] = maxf(float(sc.men[mini(1, sc.men.size() - 1)].t_top) + INSIDE_AFTER, float(cut.ramp) + 2.0)
 	# ... and to the hatch as their leader comes in over its sill.
 	cut["hatch"] = float(m.t_top) - HATCH_BEFORE
@@ -897,10 +940,14 @@ static func _boss(sc: Scene, m: Dictionary, cut: Dictionary, last_foot: float, w
 static func _boss_aboard(sc: Scene, m: Dictionary, cut: Dictionary) -> void:
 	var to := place(sc.ship, BOSS_PLACE)
 	var legs: Array = m.legs
-	var hat := CineHangar._clip_leg(SEAT, float(cut.helmet), 1.0, HELMET_FROM, CineSteps.length(SEAT), to, 0.0)
-	hat["cut"] = true
-	legs.append(hat)
-	var up := CineHangar._clip_leg(TAKE, float(cut.handle) - 0.12, 1.0, 0.0, CineSteps.length(TAKE), to, 0.25)
+	var seats: bool = float(cut.handle) > float(cut.helmet)
+	if seats:
+		var hat := CineHangar._clip_leg(SEAT, float(cut.helmet), 1.0, HELMET_FROM, CineSteps.length(SEAT), to, 0.0)
+		hat["cut"] = true
+		legs.append(hat)
+	var up := CineHangar._clip_leg(TAKE, float(cut.handle) - 0.12, 1.0, 0.0, CineSteps.length(TAKE), to, 0.25 if seats else 0.0)
+	if not seats:
+		up["cut"] = true
 	legs.append(up)
 	legs.append({"kind": "stand", "clip": HOLD, "t0": float(up.t1), "at": to, "rate": 1.0, "phase": -float(up.t1), "blend": 0.3})
 
@@ -924,9 +971,12 @@ static func _step(sc: Scene, m: Dictionary, dt: float) -> Dictionary:
 static func _frame(sc: Scene, dt: float) -> void:
 	var t := sc.t
 	var cut := sc.cut
-	var aboard: bool = t >= float(cut.pilot)       # the men are riders from the first cut to the pilot on
+	var aboard: bool = t >= float(cut.pilot) or cut.has("aboard")      # the men are riders from the first cut to the pilot on
 	var X := sc.ship.global_transform
 	for m in sc.men:
+		if m.get("aboard", false):
+			(m.ride as Node3D).visible = true
+			continue
 		var rig: TrooperRig = m.rig
 		rig.visible = not aboard and t >= float(m.get("from", -1.0))
 		(m.ride as Node3D).visible = aboard
@@ -996,7 +1046,7 @@ static func _boss_frame(sc: Scene, dt: float) -> void:
 	if t < float(cut.pilot):
 		# (what turns his head, for the one nudge it gets a frame: down, to his left)
 		var head_to := Vector2.ZERO
-		if t < float(m.t_go) + WATCH_ON and not sc.men.is_empty():
+		if t < float(m.t_go) + WATCH_ON and not sc.men.is_empty() and not cut.has("aboard"):
 			# His eyes on the man coming, and on the last of them still as he
 			# sets off after him: his head is round to the ramp before his
 			# body is, and what it is turned by is used up as he comes round
@@ -1149,6 +1199,14 @@ static func _riders(sc: Scene, _dt: float) -> void:
 			var own := rig.position.x * 5.0 + rig.position.z * 3.0
 			round += 3.5 * sin(sc.t * 0.9 + own) + 1.5 * sin(sc.t * 2.1 + own * 1.7)
 			nods += 2.0 * sin(sc.t * 0.7 + own * 2.3)
+		# Men who were aboard before their leader look round to the hatch as
+		# he comes up to it, one a moment after the other, and back to
+		# whatever they were looking at once it is shut.
+		if sc.cut.has("aboard") and not sc.boss.is_empty() and h.rig != sc.boss.ride:
+			var late := 0.28 * float(int(h.n) % 3)
+			var his := E(sc.t, float(sc.boss.t_go) + 0.5 + late, float(sc.boss.t_go) + 1.3 + late) * (1.0 - E(sc.t, float(sc.boss.t_shut) - 0.6 + late, float(sc.boss.t_shut) + 0.5 + late))
+			round += (float(ABOARD_EYES[0]) - float(st.head[0])) * his
+			nods += (float(ABOARD_EYES[1]) - float(st.head[1])) * his
 		rig.head_turn += round * me
 		rig.head_nod = float(st.head[1]) + float(h.get("nod", 0.0)) + nods
 		rig.head_tilt = float(st.head[2]) * me
@@ -1410,6 +1468,8 @@ const MIX := {
 }
 
 
+const CALM_LAMPS := 3.0        ## how much more the roof lamps give on an ordinary watch than under the alarm
+
 ## The hangar with her standing in it: {root, ship, lights}.
 static func stage(s: CineShot, outside := "space", opts := {}) -> Dictionary:
 	var st := CineHangar.stage(s, [], outside, opts, false)
@@ -1515,9 +1575,16 @@ static func stage(s: CineShot, outside := "space", opts := {}) -> Dictionary:
 
 static func _mix(lights: Dictionary, called: String, alarm := 1.0) -> void:
 	var mix: Dictionary = MIX[called]
+	# (`calm`: nobody has sounded the alarm. The roof lamps are as on any
+	# watch, and nothing is red.)
+	var calm: bool = lights.get("calm", false)
+	if calm:
+		alarm = 0.0
 	for key in ["far", "fore", "aft", "mouth", "red", "rack"]:
 		for l in lights[key]:
 			var k := float(mix[key]) * (alarm if key == "red" else 1.0)
+			if calm and key in ["far", "fore", "aft"]:
+				k = minf(k * CALM_LAMPS, 1.0)
 			(l as Light3D).visible = k > 0.001
 			(l as Light3D).light_energy = float((l as Light3D).get_meta("full")) * k
 	for i in (lights.bay as Array).size():
@@ -1525,7 +1592,7 @@ static func _mix(lights: Dictionary, called: String, alarm := 1.0) -> void:
 		l.visible = float(mix.bay[i]) > 0.001
 		l.light_energy = float(l.get_meta("full")) * float(mix.bay[i])
 	for g in lights.glow:
-		(g as Node3D).visible = float(mix.red) > 0.001
+		(g as Node3D).visible = float(mix.red) * alarm > 0.001
 
 
 static func _engines(engines: Array, power: float) -> void:
@@ -1540,7 +1607,10 @@ static func _engines(engines: Array, power: float) -> void:
 # ================================================================ the boarding
 
 ## The boarding sequence. opts: party (troopers, their leader first),
-## outside ("space" or "canyon").
+## outside ("space" or "canyon"); aboard (true: the men stand in her bay
+## already and we begin at the foot of her ramp, their leader on his way up
+## to shut the hatch), alarm (false: an ordinary watch, no beacons and no
+## klaxon), pilot (a look for whoever flies her).
 static func embark(opts := {}) -> CineShot:
 	var s := CineShot.new()
 	s.holds = false
@@ -1551,7 +1621,12 @@ static func embark(opts := {}) -> CineShot:
 	var engines: Array = st.engines
 	var sc := Scene.new()
 	sc.ship = ship
-	var cut := _plan(sc, party)
+	sc.quiet = not bool(opts.get("alarm", true))
+	if sc.quiet:
+		lights["calm"] = true
+		for b in st.beacons:
+			(b[0] as Node3D).visible = false
+	var cut := _plan(sc, party, bool(opts.get("aboard", false)))
 	sc.cut = cut
 	ship.add_child(sc)
 	s.length = float(cut.end)
@@ -1569,13 +1644,15 @@ static func embark(opts := {}) -> CineShot:
 	# pistols, if he is an ARC, are in their holsters).
 	var his := "" if sc.boss.is_empty() else String((sc.boss.rig as TrooperRig).gun)
 	var gun: Node3D = TrooperRig.blaster_model(CLONE) if his == "" else (null if his in ["twin", "dc17"] else Guns.model(his))
-	if gun != null and not sc.boss.is_empty():
+	# (you carry none)
+	if gun != null and not sc.boss.is_empty() and not LiveLooks.is_general((sc.boss.rig as TrooperRig).outfit):
 		gun.transform = Transform3D(Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, -1, 0)), Vector3(0.99, 2.25, -7.75))
 		ship.add_child(gun)
 		sc.wall_rifle = gun
 	# ---- the pilot
 	var cab := ShuttleCockpit.on(ship)
-	var flier := TrooperRig.create(CLONE, Color.WHITE, TrooperRig.look_for({"role": "Pilot", "rank": "private", "reg": "77", "name": "CT-7712", "uid": 912}), false)
+	var flies := String(opts.get("pilot", ""))
+	var flier := TrooperRig.create(CLONE, Color.WHITE, flies if flies != "" else TrooperRig.look_for({"role": "Pilot", "rank": "private", "reg": "77", "name": "CT-7712", "uid": 912}), false)
 	var crew := {"seat": null}     # (he is sat once she is in the picture)
 	var taps_1 := ["Over4", "Over5", "Over6"]
 	var taps_2 := ["Dash2", "Dash3"]
@@ -1764,6 +1841,8 @@ static func embark(opts := {}) -> CineShot:
 static func _sounds(s: CineShot, sc: Scene) -> void:
 	var cut := sc.cut
 	for m in sc.men:
+		if m.get("aboard", false):
+			continue
 		if m.has("rack"):
 			for clip in m.takes_t0:
 				s.sounds.append([float(m.takes_t0[clip]) + float(CineMoves.note(clip, "grab", 0.3)), "rack_grab", 0.0])
@@ -1787,7 +1866,8 @@ static func _sounds(s: CineShot, sc: Scene) -> void:
 	for k in 2:
 		s.sounds.append([float(cut.pilot2) + 0.7 + 0.6 * float(k), "switches", 0.0])
 	# (his helmet is on already: he seats it, which is less to hear than putting it on)
-	s.sounds.append([float(cut.helmet) + float(CineMoves.note(SEAT, "on")) - HELMET_FROM + 0.14, "helmet_on", -4.0])
+	if float(cut.handle) > float(cut.helmet):
+		s.sounds.append([float(cut.helmet) + float(CineMoves.note(SEAT, "on")) - HELMET_FROM + 0.14, "helmet_on", -4.0])
 	s.sounds.append([float(cut.handle) + 0.5, "armour_move", 14.0])
 	# (Its loudest is where she comes off the deck, and the other one's where she is over us.)
 	s.sounds.append([float(cut.lift) - 4.6, "shuttle_start", 0.0])
@@ -1796,6 +1876,8 @@ static func _sounds(s: CineShot, sc: Scene) -> void:
 	# The alarm blows once every four turns of the beacons (klaxon.ogg is as long
 	# as that), one alarm the whole time: on the deck, from inside her bay,
 	# through her hull once the hatch is shut, and on the deck again as she goes.
+	if sc.quiet:
+		return
 	s.beds.append_array([[0.0, float(cut.inside) + 0.1, "klaxon", 0.0, 0.01, 0.2, 0.0], [float(cut.inside) - 0.1, float(cut.pilot) + 0.2, "klaxon", -4.0, 0.2, 0.4, 0.0],
 		[float(cut.pilot), float(cut.leave) + 0.1, "klaxon", -17.0, 0.2, 0.2, 0.0], [float(cut.leave) - 0.1, float(cut.end), "klaxon", -6.0, 0.2, 1.2, 0.0]])
 
