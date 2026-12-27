@@ -1,0 +1,474 @@
+class_name SoiWatch
+extends Node3D
+## A droid on watch, for the parts where nobody may see you (Soi's story: the
+## fortress on Mygeeto; made so that other chapters can use it). It walks its
+## round, stops, looks about, and has eyes and ears:
+##
+##   var w := SoiWatch.new().setup("b1", "snow")
+##   place.add_child(w)
+##   w.round_of([{"at": Vector3(..), "wait": 2.0, "look": 90.0}, Vector3(..)])
+##   w.sees = func(from, to) -> bool: ...     nothing stands between the two
+##   w.route = func(from, to) -> Array: ...   the way there on foot (optional)
+##   w.whom = func() -> Array: ...            [{"at": his chest, "head": .., "low": bool, "noise": metres}]
+##   w.tick(dt)                               every frame, by whoever owns it
+##
+## What it notices fills `seen` (0 to 1): fast near by and right ahead, slowly
+## far off, at the edge of its sight or when you are low. At DOUBT it stops and
+## looks, at 1 it has you: alarm. Something it only heard it goes to look at.
+## From behind it can be switched off (off): it stays on its feet, its head on
+## its chest, until another one finds it and wakes it (wake).
+##
+## It never moves by itself between ticks, has no opinion on walls (sees and
+## route do) and fires at nobody.
+
+signal noticed(who: SoiWatch, at: Vector3)      ## it stops and looks that way
+signal lost(who: SoiWatch)                      ## nothing there. Back to its round
+signal alarm(who: SoiWatch, at: Vector3)        ## it has seen you
+signal stepped(who: SoiWatch)                   ## a foot put down, for the sound
+
+enum {ROUND, STOP, DOUBT, CHECK, SEARCH, BACK, SEEN, OFF, FIXED}
+
+const PACE := 1.15               ## metres a second on its round, and when it goes to look
+const HURRY := 1.7
+const EYES := 1.72               ## how high it looks from
+const FAR := 15.0                ## metres it can see a man who stands, and one who is low
+const FAR_LOW := 9.5
+const WIDE := 34.0               ## degrees to each side it sees well, and barely
+const EDGE := 62.0
+const NEAR := 1.5                ## this close it notices you from any side but behind
+const QUICK := 0.32              ## seconds to be seen at two metres, and at the end of its sight
+const SLOW := 2.3
+const DOUBT_AT := 0.34
+const FORGETS := 0.16            ## of `seen` a second, when nothing is there any more
+
+var kind := "b1"
+var rig: DroidRig
+var state := ROUND
+var t := 0.0                     ## seconds in it
+var seen := 0.0
+var spot := Vector3.ZERO         ## where it thinks something is
+var yaw := 0.0                   ## which way its body faces (radians, 0 looks along +z)
+var head := 0.0                  ## and its head, from there (+ to its left)
+var speed := 0.0
+var sees := Callable()
+var route := Callable()
+var whom := Callable()
+var lamp: Node3D                 ## the light on its shoulder (beam)
+var floor_at := Callable()        ## (Vector2) -> how high the ground is there (empty: it stays as high as it is)
+var ears := 1.0                  ## how well it hears (0 = deaf)
+var far := FAR
+var alone := false               ## nobody wakes it
+var tag := ""
+
+var _way: Array = []             # [{at, wait, look}]
+var _loop := true
+var _i := 0
+var _dir := 1
+var _path: Array = []            # Vector3s still to walk
+var _wait := 0.0
+var _head_to := 0.0
+var _scan := randf() * TAU
+var _look: Variant = null        # radians, where it turns to while it waits
+var _yaw_v := 0.0
+var _foot := 0.0
+var _slump := 0.0
+var _beam: MeshInstance3D
+var _spot: SpotLight3D
+var _col := Color("ffe2b0")
+
+
+func setup(what := "b1", paint := "") -> SoiWatch:
+	kind = what
+	rig = DroidRig.create(what == "oom", false, false, "b1" if what == "oom" else what, paint)
+	add_child(rig)
+	return self
+
+
+## The round it walks: points or {at, wait (seconds there), look (degrees, as a
+## mark's yaw)}. loop: from the last on to the first, else back the way it came.
+func round_of(points: Array, loop := true, from := 0) -> SoiWatch:
+	_way = points.map(func(p): return p if p is Dictionary else {"at": p})
+	_loop = loop
+	_i = clampi(from, 0, _way.size() - 1)
+	position = _way[_i].at
+	if _way.size() == 1:
+		state = FIXED
+		yaw = deg_to_rad(float(_way[0].get("look", 0.0)))
+	else:
+		state = ROUND
+		_next()
+		var d := _to(_way[_i].at)
+		yaw = atan2(d.x, d.z)
+	_place()
+	return self
+
+
+## The light it carries: a beam you can see in the snow, and what it falls on.
+## lit: with a real light (a few of them, no more).
+func beam(lit := true, col := Color("ffe2b0")) -> SoiWatch:
+	_col = col
+	lamp = Node3D.new()
+	add_child(lamp)
+	lamp.position = Vector3(-0.17, 1.62, 0.1)
+	var m := CylinderMesh.new()
+	m.top_radius = 0.03
+	m.bottom_radius = 1.0
+	m.height = 1.0
+	m.radial_segments = 28
+	m.rings = 1
+	m.cap_top = false
+	m.cap_bottom = false
+	_beam = MeshInstance3D.new()
+	_beam.mesh = m
+	_beam.material_override = CineKit.shader_mat(BEAM, {"col": Vector3(col.r, col.g, col.b), "k": 0.07})
+	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# (its narrow end at the lamp, the wide one ahead)
+	_beam.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0).scaled_local(Vector3(1.9, 7.6, 1.9)), Vector3(0, 0, 3.8))
+	lamp.add_child(_beam)
+	if lit:
+		_spot = SpotLight3D.new()
+		_spot.rotation.y = PI
+		_spot.light_color = col
+		_spot.light_energy = 2.6
+		_spot.spot_range = 14.0
+		_spot.spot_angle = 17.0
+		_spot.spot_attenuation = 0.8
+		_spot.shadow_enabled = false
+		lamp.add_child(_spot)
+	return self
+
+
+const BEAM := "
+shader_type spatial;
+render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 col = vec3(1.0, 0.9, 0.7);
+uniform float k = 0.07;
+void fragment() {
+	float rim = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.6);
+	float u = clamp(UV.y, 0.0, 1.0);
+	float fade = pow(1.0 - u, 1.5) * smoothstep(0.0, 0.04, u);
+	// (thin where the camera stands close to it, or in it)
+	fade *= smoothstep(0.6, 3.5, -VERTEX.z);
+	ALBEDO = col;
+	ALPHA = clamp(k * rim * fade, 0.0, 1.0);
+}
+"
+
+
+# ================================================================ a frame
+
+func tick(dt: float) -> void:
+	if dt <= 0.0:
+		return
+	t += dt
+	if state == OFF:
+		_slump = move_toward(_slump, 1.0, dt * 1.8)
+		_pose(dt)
+		return
+	_slump = move_toward(_slump, 0.0, dt * 1.6)
+	_senses(dt)
+	match state:
+		ROUND:
+			if _go(PACE, dt):
+				_wait = float(_way[_i].get("wait", 0.0))
+				_look = deg_to_rad(float(_way[_i].look)) if _way[_i].has("look") else null
+				_to_state(STOP if _wait > 0.0 else ROUND)
+				if _wait <= 0.0:
+					_next()
+		STOP, FIXED:
+			_slow(dt)
+			if _look != null:
+				_swing(float(_look), dt)
+			# (it looks about while it stands, not from the first moment)
+			_scan += dt * 0.75
+			_head_to = 0.62 * sin(_scan) * smoothstep(0.5, 1.4, t)
+			if state == STOP and t > _wait:
+				_look = null
+				_next()
+				_to_state(ROUND)
+		DOUBT:
+			_slow(dt)
+			_face(spot, dt)
+			if t > 1.5 and seen < DOUBT_AT * 0.7 or t > 2.6:
+				_path = _road(spot)
+				_to_state(CHECK if not _path.is_empty() else SEARCH)
+		CHECK:
+			if _go(HURRY if seen > 0.5 else PACE * 1.1, dt) or t > 14.0:
+				_to_state(SEARCH)
+		SEARCH:
+			_slow(dt)
+			_head_to = 0.95 * sin(t * 1.5)
+			_swing(yaw + 0.35 * cos(t * 0.8) * dt * 6.0, dt)
+			if t > 4.6:
+				_path = _road(_way[_i].at)
+				_to_state(BACK)
+				lost.emit(self)
+		BACK:
+			if _path.is_empty() or _go(PACE, dt):
+				if _way.size() == 1:
+					_look = deg_to_rad(float(_way[0].get("look", 0.0)))
+					_to_state(FIXED)
+				else:
+					_to_state(ROUND)
+					_next()
+		SEEN:
+			_slow(dt)
+			_face(spot, dt)
+	_place()
+	_pose(dt)
+
+
+func _to_state(s: int) -> void:
+	state = s
+	t = 0.0
+
+
+## What it sees and hears of whoever is about.
+func _senses(dt: float) -> void:
+	if state == SEEN or not whom.is_valid():
+		return
+	var most := 0.0
+	var at := Vector3.ZERO
+	var eye := eyes()
+	for w: Dictionary in whom.call():
+		var k := sight_of(w, eye)
+		if k > most:
+			most = k
+			at = w.at
+		# A noise: it doesn't see anybody by it, it goes to look.
+		var loud := float(w.get("noise", 0.0)) * ears
+		if loud > 0.0 and k <= 0.0 and global_position.distance_to(w.at) < loud and seen < DOUBT_AT + 0.02:
+			_notice(w.at, DOUBT_AT + 0.02)
+	if most > 0.0:
+		seen = minf(1.0, seen + most * dt)
+		if seen >= DOUBT_AT:
+			_notice(at, seen)
+		if seen >= 1.0:
+			spot = at
+			_to_state(SEEN)
+			alarm.emit(self, at)
+	else:
+		seen = maxf(0.0, seen - (FORGETS if not state in [DOUBT, CHECK] else FORGETS * 0.4) * dt)
+
+
+## How fast it is filling up with him: `seen` a second, 0 = not at all.
+func sight_of(w: Dictionary, eye := eyes()) -> float:
+	var low := bool(w.get("low", false))
+	var d: Vector3 = (w.at as Vector3) - eye
+	var flat := Vector2(d.x, d.z).length()
+	var reach := (far if not low else far * FAR_LOW / FAR) * float(w.get("shows", 1.0))
+	if flat > reach or absf(d.y) > 4.0 + flat * 0.4:
+		return 0.0
+	var off := absf(rad_to_deg(angle_difference(yaw + head, atan2(d.x, d.z))))
+	var angle := 1.0 if off < WIDE else 1.0 - smoothstep(WIDE, EDGE, off)
+	if flat < NEAR and off < 105.0:
+		angle = maxf(angle, 0.7)
+	if angle <= 0.01:
+		return 0.0
+	# (his head, or all of him)
+	var shown := 0.0
+	for p in ["at", "head"]:
+		if w.has(p) and (not sees.is_valid() or bool(sees.call(eye, w[p]))):
+			shown += 0.5
+	if shown <= 0.0:
+		return 0.0
+	var secs := lerpf(QUICK, SLOW, clampf((flat - 2.0) / maxf(reach - 2.0, 0.1), 0.0, 1.0))
+	return angle * (0.45 + 0.55 * shown) * (0.75 if low else 1.0) / secs
+
+
+## Something over there.
+func _notice(at: Vector3, how: float) -> void:
+	seen = maxf(seen, how)
+	spot = at
+	if state in [ROUND, STOP, FIXED, BACK]:
+		_path = []
+		_to_state(DOUBT)
+		noticed.emit(self, at)
+	elif state == SEARCH or state == CHECK and _path.size() <= 1:
+		_path = _road(at)
+		state = CHECK
+
+
+## A bang, a droid that shouts: come and look.
+func hears(at: Vector3) -> void:
+	if state != OFF and state != SEEN:
+		_notice(at, DOUBT_AT + 0.05)
+
+
+## Somebody has switched it off from behind.
+func off() -> void:
+	seen = 0.0
+	speed = 0.0
+	_path = []
+	_to_state(OFF)
+
+
+func is_off() -> bool:
+	return state == OFF
+
+
+## Another one has woken it. It has no idea what happened, and has a look round.
+func wake() -> void:
+	if state == OFF:
+		_to_state(SEARCH)
+
+
+## Can he be got at from there (metres off, and it has its back to him)?
+func behind(p: Vector3, reach := 1.25) -> bool:
+	if state == OFF or state == SEEN:
+		return false
+	var d := p - global_position
+	if absf(d.y) > 0.8 or Vector2(d.x, d.z).length() > reach:
+		return false
+	return absf(rad_to_deg(angle_difference(yaw, atan2(d.x, d.z)))) > 100.0
+
+
+func eyes() -> Vector3:
+	return global_position + Vector3.UP * EYES + ahead() * 0.12
+
+
+func ahead() -> Vector3:
+	return Vector3(sin(yaw + head), 0, cos(yaw + head))
+
+
+## As it was at the start of its round (a new try).
+func reset(from := 0) -> void:
+	seen = 0.0
+	head = 0.0
+	_head_to = 0.0
+	_slump = 0.0
+	_look = null
+	t = 0.0
+	round_of(_way, _loop, from)
+
+
+# ================================================================ on its feet
+
+func _to(p: Vector3) -> Vector3:
+	var d := p - position
+	d.y = 0.0
+	return d
+
+
+func _next() -> void:
+	if _way.size() < 2:
+		return
+	if _loop:
+		_i = (_i + 1) % _way.size()
+	else:
+		if _i + _dir < 0 or _i + _dir >= _way.size():
+			_dir = -_dir
+		_i += _dir
+	_path = [_way[_i].at]
+
+
+## The way there: round what stands about, if somebody knows it.
+func _road(p: Vector3) -> Array:
+	if route.is_valid():
+		return route.call(global_position, p)
+	return [p]
+
+
+## One frame along its path. True: there.
+func _go(pace: float, dt: float) -> bool:
+	if _path.is_empty():
+		_slow(dt)
+		return true
+	var d := _to(_path[0])
+	if d.length() < (0.12 if _path.size() == 1 else 0.45):
+		_path.pop_front()
+		if _path.is_empty():
+			return true
+		d = _to(_path[0])
+	var want := atan2(d.x, d.z)
+	var off := absf(angle_difference(yaw, want))
+	_swing(want, dt)
+	_head_to = clampf(angle_difference(yaw, want), -0.7, 0.7) * 0.8 + 0.22 * sin(_scan)
+	_scan += dt * 0.9
+	# (round a corner it goes slower, and on the spot when that is behind it)
+	var v := pace * clampf(1.25 - off / 1.1, 0.0, 1.0) * clampf(0.35 + d.length() / 0.9 if _path.size() == 1 else 1.0, 0.35, 1.0)
+	speed = move_toward(speed, v, 3.2 * dt)
+	var by := Vector3(sin(yaw), 0, cos(yaw)).lerp(d.normalized(), 0.35).normalized() * speed * dt
+	position += by.limit_length(d.length())
+	return false
+
+
+func _slow(dt: float) -> void:
+	speed = move_toward(speed, 0.0, 4.0 * dt)
+	if speed > 0.01 and state in [STOP, DOUBT]:
+		position += Vector3(sin(yaw), 0, cos(yaw)) * speed * dt * 0.5
+
+
+func _swing(to: float, dt: float) -> void:
+	var off := angle_difference(yaw, to)
+	_yaw_v += (off * 30.0 - _yaw_v * 11.0) * dt
+	_yaw_v = clampf(_yaw_v, -2.5, 2.5)
+	yaw += _yaw_v * dt
+
+
+func _face(p: Vector3, dt: float) -> void:
+	var d := _to(p)
+	if d.length() < 0.2:
+		return
+	var off := angle_difference(yaw, atan2(d.x, d.z))
+	# Its head is there first, and then the rest of it.
+	_head_to = clampf(off, -1.1, 1.1)
+	if t > 0.35:
+		_swing(atan2(d.x, d.z), dt)
+
+
+func _place() -> void:
+	if floor_at.is_valid():
+		var h := float(floor_at.call(Vector2(position.x, position.z)))
+		position.y = h if t == 0.0 else lerpf(position.y, h, 0.25)
+	if rig != null:
+		rig.rotation.y = yaw
+
+
+func _pose(dt: float) -> void:
+	head = lerpf(head, _head_to if state != OFF else 0.0, 1.0 - exp(-5.0 * dt))
+	if rig == null:
+		return
+	var turning := absf(_yaw_v)
+	if state == OFF:
+		# (whatever it was doing it stops doing)
+		rig.state = DroidRig.IDLE
+		rig.drive("idle", 0.0 if t > 0.5 else 1.0 - t * 2.0, 0.3)
+	elif state == SEEN:
+		rig.state = DroidRig.AIM
+		rig.drive("", 1.0, 0.25)
+	elif speed > 0.12 or turning > 0.5 and state != OFF:
+		rig.state = DroidRig.IDLE
+		rig.drive("walk_forward", clampf(maxf(speed, turning * 0.32) / 1.55, 0.4, 1.4), 0.25)
+	else:
+		rig.state = DroidRig.IDLE
+		rig.drive("", 1.0, 0.35)
+	if rig.body != null:
+		if state == OFF or _slump > 0.02:
+			# Its head sinks onto its chest.
+			rig.body.aim_at = null
+			rig.body.look_down = 62.0
+			rig.body.look_at = global_position + Vector3(sin(yaw), 0, cos(yaw)) * lerpf(3.0, 0.42, _slump) + Vector3.UP * lerpf(1.6, 0.2, _slump)
+		elif state == SEEN:
+			rig.body.aim_at = spot
+			rig.body.look_at = spot
+		else:
+			rig.body.aim_at = null
+			rig.body.look_down = BodyLayer.LOOK_PITCH
+			rig.body.look_at = eyes() + ahead() * 6.0 - Vector3.UP * 0.35
+	if speed > 0.2:
+		_foot += speed * dt
+		if _foot > 0.62:
+			_foot = 0.0
+			stepped.emit(self)
+	if lamp != null:
+		lamp.rotation.y = yaw + head * 0.85
+		lamp.rotation.x = 0.07 + 0.6 * _slump
+		lamp.position = Vector3(0, 1.62, 0) + Basis(Vector3.UP, yaw) * Vector3(-0.17, 0, 0.1)
+		var c := _col.lerp(Color("ffb43a"), smoothstep(0.15, 0.5, seen)).lerp(Color("ff3a24"), smoothstep(0.6, 1.0, seen))
+		var k := 1.0 - _slump
+		(_beam.material_override as ShaderMaterial).set_shader_parameter("col", Vector3(c.r, c.g, c.b))
+		(_beam.material_override as ShaderMaterial).set_shader_parameter("k", (0.07 + 0.07 * seen) * k)
+		if _spot != null:
+			_spot.light_color = c
+			_spot.light_energy = 2.6 * k
