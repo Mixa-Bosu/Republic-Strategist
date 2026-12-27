@@ -125,8 +125,12 @@ const BOOKS := {
 ## Classes no book opens. memory: you knew the trade yourself, before the chip
 ## (Casper, Dec 22: "your time as a Coruscant Guard trooper beforehand will
 ## come back to you and this is how you unlock it"), and it's open the moment
-## you remember it (memories.gd). none: nobody to learn it from yet (Casper on
-## the commando: "we will have our commandos join later so leave this blank").
+## you remember it (memories.gd). tryouts: no book, a commando squad leader runs
+## them aboard, and he's the teacher from then on (Casper, Dec 28: "Locked until
+## we have one of the commandos from our old squad, and it will be the squad
+## leader that teaches us, he can run Tryouts"). Whoever builds the squad's
+## arrival calls open("commando") once the first Tryouts are run, and gives the
+## row his "who", which puts his name in the training lines.
 ## project: a project at Vale's desk opens it (the Heavy comes with the Z-6).
 const OTHERS := {
 	"mp": {"memory": "guard", "opens": ["mp"], "title": "The beat", "part": "patrol",
@@ -135,7 +139,7 @@ const OTHERS := {
 		"about": "Memory: the Senate shield line"},
 	"heavy": {"project": "g_z6", "opens": ["heavy"], "title": "The Z-6",
 		"about": "Research project: Z-6 rotary cannon"},
-	"commando": {"none": true, "opens": ["commando"], "title": "Commando", "about": ""},
+	"commando": {"tryouts": true, "opens": ["commando"], "title": "Tryouts", "about": "Run by: commando squad leader"},
 }
 const ORDER := ["pilot", "medic", "sniper", "recon", "signaller", "ordnance", "arf", "arc", "mp", "riot", "heavy", "commando"]
 
@@ -401,7 +405,7 @@ static func _how(id: String) -> String:
 	if OTHERS.has(id):
 		if OTHERS[id].has("project"):
 			return "Research: %s" % Research.NODES[OTHERS[id].project].name
-		return Memories.hint(String(OTHERS[id].memory)) if OTHERS[id].has("memory") else "Teacher: none aboard"
+		return Memories.hint(String(OTHERS[id].memory)) if OTHERS[id].has("memory") else "Tryouts: run by a commando squad leader (not met yet)"
 	var b: Dictionary = BOOKS[id]
 	if holding(id):
 		return "Handbook ready. Hand in: research table"

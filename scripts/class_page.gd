@@ -58,7 +58,7 @@ func _build_stage() -> void:
 	var disc := Control.new()
 	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UITheme.fill(disc)
-	disc.draw.connect(func(): GlassPane.draw_disc(disc, Vector2(_mid(), disc.size.y - 206.0), 140.0))
+	disc.draw.connect(func(): GlassPane.draw_disc(disc, Vector2(_mid(), disc.size.y - 225.0), 140.0, 0.3))     # (as steep as his camera looks: both boots on it)
 	disc.resized.connect(disc.queue_redraw)
 	add_child(disc)
 	_stage = SubViewportContainer.new()
@@ -334,17 +334,17 @@ func _fill_stage(open: bool) -> void:
 		_shown = look
 		if _rig != null:
 			_rig.queue_free()
-			_rig = TrooperRig.create(1.8, Color.WHITE, look, true)
-			_rig.anim_set = "loco"      # (before he's in: or he flashes up with his arms out)
-			_rig.on_show = true
-			_view.add_child(_rig)
 		else:
-			_clear(_view)      # (the last visit's camera too, or the one found below is that one)
-			_rig = CastPortrait.stage(_view, look, "full")
-			var cam := _view.find_children("*", "Camera3D", false, false)[0] as Camera3D
+			_clear(_view)      # (the last visit's camera too)
+			CastPortrait.light(_view)
+			var cam := Camera3D.new()
+			_view.add_child(cam)
+			cam.fov = 30
 			cam.look_at_from_position(Vector3(0.2, 1.35, 4.05), Vector3(0, 0.85, 0), Vector3.UP)     # (his front boot too)
-		_rig.anim_set = "loco"
+		_rig = TrooperRig.create(1.8, Color.WHITE, look, true)
+		_rig.anim_set = "loco"      # (before he's in: or he flashes up with his arms out)
 		_rig.on_show = true
+		_view.add_child(_rig)
 		_rig.rotation.y = _spin
 	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_stage.self_modulate = Color.WHITE if open else Color(0.34, 0.44, 0.58)      # (not yours yet: in the dark)

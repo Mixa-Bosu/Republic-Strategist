@@ -117,7 +117,7 @@ static func with_whom(cls: String) -> String:
 		return "with the handbook of the %s" % Regiments.title(way.gift)
 	var who := teachers(cls)
 	if who.is_empty():
-		return "with the handbook"
+		return "with the commando squad leader" if way.has("tryouts") else "with the handbook"
 	var names := who.filter(func(w): return Cast.known(w)).map(func(w): return Cast.short_of(w))
 	return "with " + (" and ".join(names) if not names.is_empty() else "a crew member")
 

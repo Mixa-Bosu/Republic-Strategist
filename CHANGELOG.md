@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.192 (Dec 28): The commando class waits for Tryouts
+Casper: "Locked until we have one of the commandos from our old squad, and it will be the squad leader that teaches us, he can run Tryouts."
+
+- **The Commando class says how it opens.** It stays locked, and Armoury > Classes and the research table's Classes tab now read "Tryouts: run by a commando squad leader (not met yet)", where they used to say there was no teacher. No handbook for this one. The help library says the same, and that a commando has to be a sergeant or higher.
+- **The clone on the Classes page has his rifle from the start.** The first one you saw when you opened the page held his hands up around nothing.
+- **He stands on the ring.** It was drawn too flat for the angle you look at him from, so his back foot seemed to float behind it.
+- For other code: in `Handbooks.OTHERS` the commando row is `tryouts` now. Whoever builds the squad's arrival calls `Handbooks.open("commando")` once the first Tryouts are run, and gives the row a `who`. `GlassPane.draw_disc` takes how flat the ring is.
+
 ## v0.191 (Dec 28): Anaxes: Soi puts his helmet on, and the gunship's landing legs
 The helmet move from v0.189 has its first place in the game. Casper was asleep when it went in, so where it sits is my pick, and one switch takes it out again.
 

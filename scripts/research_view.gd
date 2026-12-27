@@ -609,8 +609,8 @@ func _book_state(id: String) -> Array:
 	var b := Handbooks.info(id)
 	if Handbooks.done(id):
 		return ["Remembered" if b.has("memory") else "Unlocked", UITheme.GREEN]
-	if b.has("none"):
-		return ["Teacher: none yet", UITheme.MUTED]
+	if b.has("tryouts"):
+		return ["Teacher: commando squad leader", UITheme.MUTED]
 	if b.has("project"):
 		return ["Ground project", UITheme.TEXT if Game.lab.active().get("id", "") != b.project else UITheme.GOLD]
 	if b.has("memory"):

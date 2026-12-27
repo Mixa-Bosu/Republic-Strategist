@@ -56,8 +56,7 @@ func _draw() -> void:
 
 
 ## The projector disc under a pane: two flat rings of light.
-static func draw_disc(ci: CanvasItem, at: Vector2, r: float) -> void:
-	var flat := 0.17
+static func draw_disc(ci: CanvasItem, at: Vector2, r: float, flat := 0.17) -> void:
 	for ring in [[1.0, 2.0, 0.75], [0.6, 1.4, 0.5]]:
 		var pts := PackedVector2Array()
 		for i in 49:
