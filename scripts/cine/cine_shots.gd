@@ -24,7 +24,7 @@ const JUMP_BOOM := 0.6   ## seconds into hyper_in until she slams to a stop
 
 
 static func names() -> Array:
-	return ["arrival", "engines", "flyby", "approach", "ambush", "hail", "wreck", "orbit", "descent", "drop", "embark", "ground_embark", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land"]
+	return ["arrival", "engines", "flyby", "approach", "ambush", "hail", "wreck", "orbit", "descent", "drop", "embark", "ground_embark", "helmet_on", "helmet_off", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land"]
 
 
 static func make(shot_name: String, opts := {}) -> CineShot:
@@ -61,6 +61,10 @@ static func make(shot_name: String, opts := {}) -> CineShot:
 			return CineBreach.adrift(opts)
 		"breach":
 			return CineBreach.breach(opts)
+		"helmet_on":
+			return CineHelmet.on(opts)
+		"helmet_off":
+			return CineHelmet.off(opts)
 		"shuttle_embark":
 			return CineShuttle.embark(opts)
 		"shuttle_transit":

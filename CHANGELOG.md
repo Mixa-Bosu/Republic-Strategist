@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.189 (Dec 28): Putting the helmet on, through his own eyes
+Casper, with a recording: "Attached is an animation of a first person POV, putting on a clone helmet, if we can perfectly recreate this it could be a good animation at our disposal."
+
+- **A new shot, `helmet_on`: you see it the way he does.** Two gloved hands bring the helmet up from below with its back to you, tip its crown away until you look into it, and bring it on over your eyes. The picture goes dark as it seals, with the click and hiss from the shuttle scene. `helmet_off` is the same move backwards: out of the dark, the helmet goes away and down. Each takes 1.75 seconds.
+- **Matched to the recording moment by moment.** I can't watch a video, so it was matched against the recording's stills, twelve of them an eighth of a second apart: where the helmet is, how big it is, how far it's tipped. The outline of my picture was drawn over each still until the two agreed.
+- **It's the man's own helmet and his own arms.** Whoever you name is the one putting it on: his paint, his rangefinder or visor, his forearm plates.
+- **A helmet has an inside now.** The model's helmet was closed off just inside the neck. In this shot it's hollow, with a dark lining: three rings round it, ribs between the first two and a pad in the crown, as in the recording. The lining is fitted to each helmet's own shell, so it never shows through from outside.
+- **His hands lie on it.** Each finger is laid on the helmet's side joint by joint, measured against the helmet's own surface. No finger sinks into it and none hovers. His elbows come out as it goes on.
+- A torn edge where the glove meets the forearm plate only showed this near. It's mended for this shot.
+- What's different from the recording: our helmet has no fin and no dark lip round its opening, so those aren't there. The recording has no sound, so when the click comes is my pick.
+- It isn't in any scene yet. In a story: `[cine helmet_on]` and `[cine helmet_off]`, with `who` (the man), `back` (the colour behind him) and `free` (the shot leaves the camera alone, to watch him from outside).
+- For other code: `CineHelmet` in `scripts/cine/cine_helmet.gd`; the move is the table `WAY`. `TrooperRig` has two new helpers: `curl_finger` (one finger, or one joint of it, by itself) and `finger_skin` (where a finger's skin really is, read off the mesh).
 ## v0.188 (Dec 28): Christophsis, your own body in the cockpit
 Casper: "Id also like to be able to see my own legs in person". The cockpit was the one place that still didn't have them.
 

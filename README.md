@@ -336,7 +336,7 @@ scripts/models.gd         loads and prepares your 3D models
 scripts/army_import.gd    reads clone army tracker exports
 scripts/vn/               story reader and player
 scripts/live/             the story's real-time scenes: the stage, the men, and places/ to play them in
-scripts/cine/             cutscenes: 3D shots, the loading scene in the hangar, the gunship ride before ground battles (one gunship a detachment), lines said in a shot (cine_say.gd), men who go where a recording went with their boots held to the deck (cine_steps.gd), the flight to a prize (cine_breach.gd), the space battle intro
+scripts/cine/             cutscenes: 3D shots, the loading scene in the hangar, the gunship ride before ground battles (one gunship a detachment), lines said in a shot (cine_say.gd), men who go where a recording went with their boots held to the deck (cine_steps.gd), the flight to a prize (cine_breach.gd), the helmet going on through his own eyes (cine_helmet.gd), the space battle intro
 scripts/hangar_bay.gd     the hangar's shell: walls, roof, mouth, floor markings, beacons, stores and workshop corner (what stands on the pad is ship_decks.gd)
 scripts/craft_swap.gd     the craft terminal's swap: one craft fades out as a hologram and the other fades in
 scripts/muster.gd         what waits at the gunship in the hangar (the first mission, a landing, a boarding party, another regiment's fight), who can go and who leads them aboard (the pick, a row per detachment, is muster_panel.gd)

@@ -1707,6 +1707,7 @@ var _fist_open := {}              # "l"/"r" -> {bone: rotation} as the model hol
 var _fist_shut := {}              # "l"/"r" -> {bone: rotation} closed round a grip
 var _index_chain := {}            # "l"/"r" -> the index finger's three bones
 var _thumb_hook := {}             # "l"/"r" -> {thumb bone: its rotation when hooked round an edge}
+var _finger_chains := {}          # "l"/"r" -> {0 (thumb) to 4 (little finger): its three bones}
 var _leg := {}                    # "l"/"r" -> his leg as it stands at rest, in the model's space: {a, b (thigh and shin, metres), hip, ankle, toe, side}
 var _hip_width := 0.2
 var _nudged := {}               ## nudge(): bone key -> [what it left the bone at, what the clip had]
@@ -1851,6 +1852,7 @@ func _make_fists() -> void:
 		var src: String = "_" + s + "_finger"
 		var mix: String = ("left" if s == "l" else "right") + "hand"
 		var chains := []
+		var by_finger := {}
 		for f in [["1", "index"], ["2", "middle"], ["3", "ring"], ["4", "pinky"]]:
 			var chain := []
 			for j in 3:
@@ -1863,6 +1865,7 @@ func _make_fists() -> void:
 						break
 			if chain.size() == 3:
 				chains.append(chain)
+				by_finger[int(f[0])] = chain
 		if chains.size() < 2:
 			continue
 		var k := (_bone_global(chains[0][0]).origin - _bone_global(chains[-1][0]).origin).normalized()
@@ -1883,6 +1886,9 @@ func _make_fists() -> void:
 					break
 		for i in thumb:
 			open[i] = _sk.get_bone_pose_rotation(i)
+		if thumb.size() == 3:
+			by_finger[0] = thumb
+		_finger_chains[s] = by_finger
 		for chain in chains:
 			for i in chain:
 				open[i] = _sk.get_bone_pose_rotation(i)
@@ -1947,6 +1953,137 @@ func _grip(s: String, amount: float, point := 0.0, hook := -1.0) -> void:
 		if point > 0.0 and index.has(i):
 			a *= 1.0 - clampf(point, 0.0, 1.0)
 		_sk.set_bone_pose_rotation(i, (_fist_open[s][i] as Quaternion).slerp(_fist_shut[s][i], a))
+
+
+## One finger by itself, once lay_hand or reach_hand has set the whole hand
+## (v0.189: a hand flat on a helmet's side, every finger on its wall by its
+## own amount). `finger`: 0 = the thumb, 1 = the index ... 4 = the little
+## finger. `amount` as the whole hand's: 0 = as the model holds it, 1 = shut,
+## a little below 0 = held out flat. `joint` (0 = its knuckle, 1, 2): only
+## that joint of it; left out, all three.
+func curl_finger(s: String, finger: int, amount: float, joint := -1) -> void:
+	if _sk == null or not _fist_shut.has(s):
+		return
+	var chain: Array = (_finger_chains.get(s, {}) as Dictionary).get(finger, [])
+	var a := clampf(amount, -0.4, 1.0)
+	for j in chain.size():
+		var i: int = chain[j]
+		if (joint == -1 or joint == j) and _fist_shut[s].has(i):
+			_sk.set_bone_pose_rotation(i, (_fist_open[s][i] as Quaternion).slerp(_fist_shut[s][i], a))
+
+
+## Where the part of a finger past one of its joints ends, in world space,
+## read off the mesh (the fingers of these models do not lie along their
+## bones): [the middle of the finger there, half its thickness]. `joint` 0:
+## at its second joint, 1: at its last joint, 2: its tip (the middle of the
+## fingertip, as finger_tip). Empty when his model hasn't got that finger.
+func finger_skin(s: String, finger: int, joint: int) -> Array:
+	var chain: Array = (_finger_chains.get(s, {}) as Dictionary).get(finger, [])
+	if _sk == null or chain.size() < 3:
+		return []
+	if _finger_ends.is_empty():
+		_read_finger_ends()
+	var end: Array = ((_finger_ends.get(s, {}) as Dictionary).get(finger, []) as Array)[joint]
+	var X := _sk.global_transform
+	return [X * (_bone_global(chain[joint]) * (end[0] as Vector3)), float(end[1]) * X.basis.get_scale().y]
+
+
+static var _ends_cache := {}      # mesh + skin -> {bind: [its vertices' box in the bone's own space: low corner, high corner]}
+var _finger_ends := {}            # "l"/"r" -> {finger: [[the end of each bone's skin in its own space, half its thickness], x 3]}
+
+## Every finger bone's skin, read off the mesh once for each model.
+func _read_finger_ends() -> void:
+	var want := {}
+	for s in _finger_chains:
+		for f in _finger_chains[s]:
+			for i in _finger_chains[s][f]:
+				want[i] = true
+	var boxes := {}               # bone -> [low corner, high corner]
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or m.skin == null or not m.visible:
+			continue
+		var binds := {}           # bind -> bone
+		for b in m.skin.get_bind_count():
+			var bone := m.skin.get_bind_bone(b)
+			if bone == -1:
+				bone = _sk.find_bone(m.skin.get_bind_name(b))
+			if want.has(bone):
+				binds[b] = bone
+		if binds.is_empty():
+			continue
+		var key := "%d/%d" % [m.mesh.get_instance_id(), m.skin.get_instance_id()]
+		if not _ends_cache.has(key):
+			_ends_cache[key] = _mesh_boxes(m.mesh, m.skin, binds.keys())
+		var got: Dictionary = _ends_cache[key]
+		for b in binds:
+			if got.has(b) and not boxes.has(binds[b]):
+				boxes[binds[b]] = got[b]
+	for s in _finger_chains:
+		var hand := {}
+		for f in _finger_chains[s]:
+			var chain: Array = _finger_chains[s][f]
+			var row := []
+			var along := Vector3.RIGHT
+			for j in chain.size():
+				var i: int = chain[j]
+				# (which way the finger runs in this bone's own space: towards
+				# the next bone; the last bone runs as the one before it)
+				if j + 1 < chain.size():
+					var to: Vector3 = _sk.get_bone_rest(chain[j + 1]).origin
+					var axis := to.abs().max_axis_index()
+					along = Vector3.ZERO
+					along[axis] = signf(to[axis])
+				if not boxes.has(i):
+					row.append([along * (_sk.get_bone_rest(chain[mini(j + 1, chain.size() - 1)]).origin.length()), FINGER_R])
+					continue
+				var lo: Vector3 = boxes[i][0]
+				var hi: Vector3 = boxes[i][1]
+				var wide := (hi - lo) * (Vector3.ONE - along.abs())
+				var r := (wide.x + wide.y + wide.z) * 0.25
+				var at := (lo + hi) * 0.5 * (Vector3.ONE - along.abs())
+				var far := (hi if along.x + along.y + along.z > 0.0 else lo) * along.abs()
+				# (a tip: the middle of its round end; a joint: where the bone's skin ends)
+				row.append([at + far - along * (r if j == chain.size() - 1 else 0.0), r])
+			hand[f] = row
+		_finger_ends[s] = hand
+
+
+## The boxes round the vertices skinned to some bones of a mesh (by their
+## binds), each in its bone's own space: {bind: [low corner, high corner]}.
+static func _mesh_boxes(mesh: Mesh, skin: Skin, binds: Array) -> Dictionary:
+	var slot := {}
+	var poses: Array[Transform3D] = []
+	var lo: Array[Vector3] = []
+	var hi: Array[Vector3] = []
+	var n: Array[int] = []
+	for b in binds:
+		slot[int(b)] = poses.size()
+		poses.append(skin.get_bind_pose(b))
+		lo.append(Vector3(INF, INF, INF))
+		hi.append(Vector3(-INF, -INF, -INF))
+		n.append(0)
+	for sf in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(sf)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bones = arr[Mesh.ARRAY_BONES]
+		var ws = arr[Mesh.ARRAY_WEIGHTS]
+		if bones == null or ws == null or vs.is_empty():
+			continue
+		var per: int = bones.size() / vs.size()
+		for v in vs.size():
+			for k in per:
+				if float(ws[v * per + k]) > 0.5 and slot.has(int(bones[v * per + k])):
+					var i: int = slot[int(bones[v * per + k])]
+					var p := poses[i] * vs[v]
+					lo[i] = lo[i].min(p)
+					hi[i] = hi[i].max(p)
+					n[i] += 1
+	var out := {}
+	for b in slot:
+		if n[slot[b]] >= 4:
+			out[b] = [lo[slot[b]], hi[slot[b]]]
+	return out
 
 
 ## The tip of a hand's index finger, in world space: the middle of the
