@@ -73,6 +73,7 @@ var sat := false              # he sits, and somebody talks to him: if that's be
 var afloor := false           # he's down on the deck, or jumping: his boots go where his clip has them
 var lying: CrewRest           # he's in bed: that has the last word on him
 var over := 0.0               # metres high he lifts his boots: over a bench
+var legs: RefCounted          # what has his hips and his legs instead: sweeping (CrewBroom)
 var loose := false            # his arms hang free, to swing as he turns
 var floor_at := Callable()    # how high the floor is at an (x, z), where it isn't level: a ramp, a step
 var after := Callable()       # what has his hands once he's posed: after.call(delta)
@@ -181,6 +182,7 @@ static func on_rig(r: TrooperRig, old: CrewBody = null) -> CrewBody:
 		b._bent_v = old._bent_v
 		b._fresh = old._fresh
 		b.walking = old.walking
+		b.legs = old.legs
 		b._turn = old._turn
 	for c in sk.get_children():
 		if c is CrewBody:
@@ -243,6 +245,7 @@ func reset() -> void:
 	swing = 0.0
 	dip = 0.0
 	over = 0.0
+	legs = null
 	still = false
 
 
@@ -319,6 +322,11 @@ func stepping() -> bool:
 	return _feet.any(func(f: Foot): return f.step >= 0.0)
 
 
+## ... or are his hips still coming to rest after it?
+func settled() -> bool:
+	return not stepping() and _hip_v.length() < 0.1
+
+
 func _process_modification_with_delta(delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null or rig == null or _feet.is_empty() or delta <= 0.0:
@@ -366,7 +374,12 @@ func _process_modification_with_delta(delta: float) -> void:
 		_tall = 1.0
 		_centre = STOOD
 	_bend(sk, me, delta)
-	_legs(sk, me, delta)
+	if legs != null:
+		legs.pose(sk, self, delta)
+		_over = _flat(sk.global_transform * sk.get_bone_global_pose(_pelvis).origin)
+		_walked = false
+	else:
+		_legs(sk, me, delta)
 	_fresh = false
 	head = rig.bone_moved("head")
 	back = rig.bone_moved("chest")
@@ -642,7 +655,7 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 				on = -1
 		elif walking and on >= 0 and (at - f.was).length() > maxf(0.5, _vel.length() * 0.45) * delta:
 			on = -1   # (it's low, but it's on its way forward)
-		f.up = lerpf(f.up, clear, 1.0 - exp(-40.0 * delta))
+		f.up = lerpf(f.up, clear, 1.0 - exp((-40.0 if walking else -12.0) * delta))
 		f.low = low
 		f.goes = f.goes.lerp((_flat(at - f.was) / maxf(delta, 0.001)).limit_length(3.0), 1.0 - exp(-25.0 * delta))
 		f.was = at
@@ -798,7 +811,8 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	for i in 2:
 		var f: Foot = _feet[i]
 		f.at = outs[i][0]
-		if _hip.length() < 0.0005 and f.off.length() < 0.0005 and absf(f.turn) < 0.002 and (outs[i][0] as Vector3).distance_to(w * sk.get_bone_global_pose(f.foot).origin) < 0.0005:
+		# (on his feet it's this way all the time, or his knees jump as he sets off)
+		if not upright and _hip.length() < 0.0005 and f.off.length() < 0.0005 and absf(f.turn) < 0.002 and (outs[i][0] as Vector3).distance_to(w * sk.get_bone_global_pose(f.foot).origin) < 0.0005:
 			continue
 		var aside := 0.0
 		if f.step >= 0.0 and f.high > 0.3:
@@ -947,7 +961,7 @@ static func _begin_step(f: Foot, takes: float, high: float) -> void:
 
 
 ## Bend his leg so his ankle's at `to`, his boot turned as asked.
-func _reach(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, to: Vector3, way: Quaternion, aside := 0.0) -> void:
+func _reach(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, to: Vector3, way: Quaternion, aside := 0.0, knee := Vector3.ZERO, sure := 1.0) -> void:
 	var h := w * sk.get_bone_global_pose(f.thigh).origin
 	var k := w * sk.get_bone_global_pose(f.calf).origin
 	var a := w * sk.get_bone_global_pose(f.foot).origin
@@ -961,6 +975,8 @@ func _reach(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, to: Vect
 		var front := world * sk.get_bone_global_pose(f.thigh).basis.get_rotation_quaternion() * f.front
 		pole = ((front - was * front.dot(was)).normalized() * 0.09).lerp(pole, bent)
 	pole = pole.rotated(Vector3.UP, f.turn * 0.55 + aside)
+	if knee != Vector3.ZERO:
+		pole = pole.normalized().slerp(knee, sure)
 	var d := to - h
 	# (nearly straight, a knee would snap the last of the way: it gets there more and more slowly)
 	var easy := l1 + l2 - NOT_STRAIGHT
@@ -970,8 +986,7 @@ func _reach(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, to: Vect
 	var dir := d.normalized()
 	pole = (pole - dir * pole.dot(dir)).normalized()
 	var ang := acos(clampf((l1 * l1 + r * r - l2 * l2) / (2.0 * l1 * r), -1.0, 1.0))
-	var knee := h + (dir * cos(ang) + pole * sin(ang)) * l1
-	var t1 := (knee - h).normalized()
+	var t1 := (dir * cos(ang) + pole * sin(ang)).normalized()
 	_twist(sk, world, f.thigh, Quaternion(t1, -f.turn * 0.4) * Quaternion((k - h).normalized(), t1))
 	k = w * sk.get_bone_global_pose(f.calf).origin
 	var t2 := (h + dir * r - k).normalized()

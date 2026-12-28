@@ -3,6 +3,26 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.205 (Dec 28): Sweeping without the shakes, and "Sir, could you move?"
+Casper: "When a trooper is sweeping in the mess they start shaking and clipping through themselves, looks real awkward." And: "if you stand still for too long blocking someone they will start asking stuff like 'Sir, sorry to be a pain but could you move?' 'Sir, excuse me.'"
+
+**Sweeping, made anew**
+- The old one was a ready-made clip for some other broom. He slid along on it, and in every frame his hands were pulled over to ours. His left elbow snapped straight and back with every stroke, his boots slid, his knees flipped.
+- Now he takes the broom off the wall, turns, **sets his feet half side-on, pushes, brings it back over the deck and takes a step after it**, six times. Then he turns round, sweeps back to the wall in four and stands it where it was. His hips, back, head and both arms go with every push. Every man does it a little differently in time.
+- The broom's handle is 10 cm longer and its head lies flat on the deck, however he holds it.
+- His left hand goes round his belt to the broom, not through it. And nobody holds his own chin or belt any more with a broom in his other hand.
+
+**"Sir, excuse me."**
+- Stand where somebody wants to go, and he stops, looks at you and **asks after a good two seconds**. If you stay he asks again, a little less politely, and after the third time he takes the long way round if there is one, or thinks of something else to do. Get out of his way and you'll mostly get a thank you.
+- About 80 lines. Everybody has two or three of his own ("Commander. I am now forty seconds behind. I have made a note of it."), and there are others for a man with a tray, a crate or a broom, for the wounded, and for the days after somebody died.
+- If it's hardly any further round you he goes round you without a word. A man who's sweeping waits with his broom till you're out of the pile.
+- He asks in doorways too, and if you keep walking against him.
+
+**On the way**
+- **When a man stopped walking, his foot jumped 2 cm** in a single frame. That was so for everybody, at every stop. Gone.
+- With a man right in front of you, his words hung above the edge of your view. They come down to his helmet now, and don't grow any more when you're nearer than 80 cm.
+- For other code: `CrewBroom` (the sweep), `CrewAsk` (who asks, what and when), `CrewKeys` (smooth keys for a movement worked out in code), `CrewBody.legs` (anything that poses a man's legs instead of his clip), `CrewHands.on(..., past)` (the way round for a hand).
+
 ## v0.204 (Dec 28): Dumpling waits his turn
 Casper: "Still confused as to why Dumpling gets promoted on the first ground mission we get. lets fix this bug."
 

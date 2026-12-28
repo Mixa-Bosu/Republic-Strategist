@@ -23,8 +23,10 @@ const STRINGS := Vector3(-0.13, 1.0, 0.235)   # the guitar, on his model at rest
 const NECK := Vector3(0.955, 0.27, 0.1)
 const STRUM := -5.0            # dB
 const SEAM := Vector3(0.05, 0.3, 0.92)    # what he's welding
-const SWEEP := 0.17            # m/s he works his way along
-const SWEEP_TO := 1.5          # and how far
+const LOOSE := ["gest/idle_neutral", "gest/weight_shift", "unarmed_idle"]     # ways to stand with a hand free
+const ROUND := Vector3(0.24, 0.0, 0.2)      # his left hand to the broom: round his belt, not through it
+const UPRIGHT := [Vector3(-0.33, 0.15, 0.40), Vector3(-0.29, 1.2, 0.37)]     # the broom at his side: where its handle goes in, and his hand
+const PUSHES := [6, 4]         # of the broom, on his way out and on his way back (there's the wall)
 
 var walk: CrewWalk
 var m: CrewWalk.Man
@@ -33,6 +35,7 @@ var on_the_way := false        # he's off with it to the other end of his job
 var leaving := false
 var afloor := false            # his boots do what his clip does
 var lean := 0.0
+var swing := 0.0               # and how far his shoulders come round (CrewBody.swing)
 var _way := Vector3.ZERO       # which way round the thing turns between its place and his hands (an axis times its angle), in which beat
 var _way_of := ""
 var beats := []
@@ -53,8 +56,10 @@ var _stream: AudioStream         # what it plays, and its name
 var _heard := ""
 var _last := 0.0               # where his clip was a frame ago
 var _seen := false
-var _slid := 0.0
+var _broom: CrewBroom          # how he sweeps: that has his legs, his hips and the broom
+var _back := false             # he's on his way back
 var _at_it := 0.0              # the broom: at his side (0) or sweeping (1)
+var _swept := UPRIGHT          # and where he last had it for that, from him
 
 
 func _init(w: CrewWalk, man: CrewWalk.Man, what: String) -> void:
@@ -112,8 +117,12 @@ func _plan() -> Array:
 				out.append(_b("look", stand, 0.0, 0.0, 0.6, randf_range(1.8, 3.6)))
 			out.append(_b("stow", stand, 0.0, 0.0, 0.5, 0.7))
 		"sweep":
-			out = [_b("take", stand, 0.0, 0.0, 0.5, 1.5), _b("work", "life/sweeping", 0.0, 5.93, 0.6, 2.0 * SWEEP_TO / SWEEP + 7.0),
-				_b("home", stand, 0.0, 0.0, 0.5, 0.8), _b("put", stand, 0.0, 0.0, 0.5, 1.85)]      # (as long as his hand needs to come off it)
+			# (his left arm hangs while his right has the broom: no chin, no belt)
+			if not stand in LOOSE:
+				var ways := LOOSE.filter(func(c): return not walk._clips_near(m).has(c))
+				stand = LOOSE[0] if ways.is_empty() else ways[0]
+			out = [_b("take", stand, 0.0, 0.0, 0.5, 1.5), _b("work", stand, 0.0, 0.0, 0.6, 90.0),      # (till he's back)
+				_b("home", stand, 0.0, 0.0, 0.5, 1.5), _b("put", stand, 0.0, 0.0, 0.5, 1.85)]      # (as long as his hand needs to come off it)
 		"guitar":
 			out = [_b("take", stand, 0.0, 0.0, 0.5, 1.6), _b("turn", stand, 0.0, 0.0, 0.5, 1.8), _b("work", "life/guitar", 0.0, 4.0, 0.7, 23.04 * randi_range(1, 2)),
 				_b("home", stand, 0.0, 0.0, 0.6, 1.9), _b("put", stand, 0.0, 0.0, 0.5, 1.95)]
@@ -185,7 +194,9 @@ func tick(delta: float) -> bool:
 	t += delta
 	var b := beat()
 	_work(b, delta)
-	if leaving and not b.whole:
+	if leaving and _broom != null:
+		_broom.leave()
+	elif leaving and not b.whole:
 		for k in range(i + 1, beats.size()):
 			if beats[k].out and (kind != "haul" or _crate != null):
 				return _start(k)
@@ -225,6 +236,8 @@ func _start(k: int, midway := false) -> bool:
 			if b.do == "work":
 				if midway:
 					t = randf() * float(b.secs) * 0.6
+					if kind == "sweep":
+						_sweeps(true)
 					for key in ["broom", "guitar"]:
 						if key == {"sweep": "broom", "guitar": "guitar"}.get(kind, ""):
 							_things = walk.tools[key]
@@ -316,11 +329,11 @@ func _take_tool() -> void:
 func _start_work() -> void:
 	_burst = randf_range(0.2, 0.8)
 	_last = 0.0
-	_slid = 0.0
 
 
 func _stop_work() -> void:
 	_torch(false)
+	_no_broom()
 	if _sound != null and is_instance_valid(_sound) and _sound.playing and kind in ["guitar", "fix"]:
 		var s := _sound
 		_sound = null
@@ -410,8 +423,10 @@ func _work(b: Dictionary, delta: float) -> void:
 		"sweep":
 			if b.do == "work":
 				_sweep(delta)
-				to = 7.0
-			elif b.do in ["take", "put"]:
+				to = _broom.bow() if _broom != null else 0.0
+			elif b.do == "home":
+				walk._face(m, CrewWalk._yaw_to(m.place.at, m.place.face), delta)
+			else:
 				to = 4.0
 		"guitar":
 			to = 8.0 if b.do in ["take", "put"] and t < 1.1 else 0.0
@@ -437,6 +452,7 @@ func _work(b: Dictionary, delta: float) -> void:
 				_seen = true
 				b.secs = t + randf_range(0.7, 1.3)
 	lean = lerpf(lean, to, 1.0 - exp(-6.0 * delta))
+	swing = lerpf(swing, _broom.swing() if _broom != null else 0.0, 1.0 - exp(-8.0 * delta))
 
 
 ## The crate's on its pile.
@@ -455,25 +471,64 @@ func caught() -> bool:
 	return _seen
 
 
-## Up the room and back again, a stroke at a time.
+## Up the room and back again, a push at a time.
 func _sweep(delta: float) -> void:
-	var ahead := (m.place.work - m.place.at as Vector3)
-	ahead.y = 0.0
-	ahead = ahead.normalized()
-	var along := SWEEP * maxf(0.0, t - 2.5)
-	var back := along > SWEEP_TO + 0.35
-	var way := ahead if not back else -ahead
-	var off := walk._face(m, atan2(way.x, way.z), delta)
-	if t < 2.5 or off > 0.4:
+	if _broom == null:
+		# (round to the way he'll go, the broom at his side)
+		if t < 0.35 or walk._face(m, _way_on() + CrewBroom.AWAY, delta) > 0.02 or not m.turn.is_empty() or (m.body != null and not m.body.settled()):
+			return
+		_sweeps()
+	var u := _broom.stroke()
+	if _broom.sets_out(delta) and _in_the_pile():
+		# (he waits with his next push till you're off it)
+		walk.asks.held_up(m, delta)
 		return
-	var goal := minf(along, SWEEP_TO) if not back else maxf(0.0, SWEEP_TO - (along - SWEEP_TO - 0.35) * 1.35)
-	_slid = move_toward(_slid, goal, delta * 0.3)
-	m.rig.position = m.place.at + ahead * _slid
-	# A stroke of the broom, and the sound of it.
-	var u := fmod(t, 1.9) / 1.9
-	if u >= 0.1 and _last < 0.1:
+	var over := _broom.tick(delta)
+	m.rig.position = _broom.root()
+	# A push of the broom, and the sound of it.
+	if _broom.stroke() >= 0.04 and (u < 0.04 or u > _broom.stroke()):
 		_play_sound("broom_sweep", 0.0, 2.0)
-	_last = u
+	if over:
+		_no_broom()
+		if _back:
+			beats[i].secs = t
+		_back = true
+
+
+## Do you stand where the broom goes next?
+func _in_the_pile() -> bool:
+	if leaving or not walk.room.walking or walk.room._deck != m.deck:
+		return false
+	var you := _broom.frame().affine_inverse() * (walk.room._walk.pos as Vector3)
+	var on := CrewBroom.ON * _broom.done()
+	return absf(you.x) < 0.5 and you.z > on - 0.2 and you.z < on + 1.35 + HubWalk.BODY
+
+
+## Which way he's going (radians).
+func _way_on() -> float:
+	return CrewWalk._yaw_to(m.place.at, m.place.work) + (PI if _back else 0.0)
+
+
+## He sets to with it. midway: he's been at it a while.
+func _sweeps(midway := false) -> void:
+	if midway:
+		_back = randf() < 0.4
+	var ahead := (m.place.work - m.place.at) * Vector3(1, 0, 1) as Vector3
+	var at: Vector3 = m.place.at + (ahead.normalized() * CrewBroom.ON * PUSHES[0] if _back else Vector3.ZERO)
+	_broom = CrewBroom.new(at, _way_on(), PUSHES[1 if _back else 0])
+	if midway:
+		_broom.midway()
+		m.yaw = wrapf(_way_on() + CrewBroom.AWAY, -PI, PI)
+		m.rig.rotation = Vector3(0, m.yaw, 0)
+		m.rig.position = _broom.root()
+	if m.body != null:
+		m.body.legs = _broom
+
+
+func _no_broom() -> void:
+	if m.body != null and is_instance_valid(m.body) and m.body.legs == _broom:
+		m.body.legs = null
+	_broom = null
 
 
 ## What he looks at while he does it (world), or Vector3.INF.
@@ -489,7 +544,13 @@ func gaze() -> Vector3:
 		"work":
 			match kind:
 				"fix": return _tool.global_position if _tool != null else Vector3.INF
-				"sweep": return me * Vector3(0, 0, 0.9)
+				"sweep":
+					if walk.asks.waits_for_you(m):
+						return walk.room._walk.pos + Vector3(0, 1.62, 0)
+					# (what he's after, and now and then where he's going)
+					if _broom == null:
+						return m.rig.position + Vector3(sin(_way_on()), 0, cos(_way_on())) * 1.6 + Vector3(0, 0.6, 0)
+					return _broom.frame() * Vector3(0, 1.3, 4.0) if _broom.done() % 3 == 2 and _broom.stroke() > 0.5 else _broom.eyes()
 				"guitar":
 					# (his fingers, then nothing in particular)
 					return me * Vector3(0.5, 0.95, 0.7) if fmod(t, 9.0) < 3.5 else me * Vector3(0.4 * sin(t * 0.4), 1.25, 3.0)
@@ -564,28 +625,28 @@ func _with_broom(me: Transform3D, inv: Transform3D, delta: float) -> void:
 	if _things.is_empty():
 		return
 	var n: Node3D = _things.node
-	var u := fmod(t, 1.9) / 1.9
-	# The stroke: out to his right, across in front of him, lifted a little on
-	# its way back. Otherwise it's upright at his side.
-	_at_it = move_toward(_at_it, 1.0 if doing() == "work" and t > 0.4 else 0.0, delta / 0.7)
-	var s := -cos(PI * u / 0.62) if u < 0.62 else cos(PI * (u - 0.62) / 0.38)
-	var up := 0.05 * sin(PI * (u - 0.62) / 0.38) if u >= 0.62 else 0.0
-	var foot := Vector3(0.1 + 0.3 * s, up + 0.004, 0.66 - 0.1 * s * s)
-	var top := Vector3(-0.13 - 0.05 * s, 1.24, 0.35 + 0.02 * s)
-	var e := TrooperRig.ease(_at_it)
-	var held := me * CrewTools.along(Vector3(-0.3, 0.05, 0.34).lerp(foot, e), Vector3(-0.27, 1.2, 0.3).lerp(top, e), Vector3(0.35, 0, 1.0))
+	# As he sweeps with it, or upright at his side.
+	_at_it = _broom.at_it() if _broom != null else move_toward(_at_it, 0.0, delta / 0.9)
+	if _broom != null:
+		_swept = _broom.stick().map(func(p): return inv * (p as Vector3))
+	var foot := (UPRIGHT[0] as Vector3).lerp(_swept[0], _at_it)
+	var top := (UPRIGHT[1] as Vector3).lerp(_swept[1], _at_it)
+	var up := foot.direction_to(top)
+	var high := foot.distance_to(top) + CrewTools.NECK
+	var held := me * CrewTools.along(foot - up * CrewTools.NECK, top, Vector3(0.35, 0, 1.0).slerp(Vector3(1, 0, 0).rotated(Vector3.UP, -CrewBroom.AWAY), _at_it))
 	n.global_transform = _between(_things.home, held, 0.45, 1.25) if doing() in ["take", "put"] else held
+	CrewTools.flat(n)
 	var x := inv * n.global_transform
 	var d := x.basis.y.normalized()
 	var ahead := Vector3(0.25, 0, 1.0)
 	for side in ["r", "l"]:
 		var away := -1.0 if side == "r" else 1.0
-		if (side == "l" and _at_it < 0.05 and doing() != "work") or (doing() == "put" and t > 1.35):
+		if (side == "l" and _at_it < (0.3 if _broom != null and _broom.done() == 0 else 0.7)) or (doing() == "put" and t > 1.35):
 			_hands.free_up([side])
 			continue
 		var fingers := (ahead * Vector3(-away, 1, 1) - d * d.dot(ahead * Vector3(-away, 1, 1))).normalized()
 		var palm := (Vector3(-away, 0, 0) - d * d.dot(Vector3(-away, 0, 0))).normalized()
-		_hands.on(side, "broom", [x * Vector3(0, 1.22 if side == "r" else 1.0, 0) - palm * 0.013, fingers, palm, 0.9], 0.45)
+		_hands.on(side, "broom", [x * Vector3(0, high if side == "r" else high - CrewBroom.GRIP, 0) - palm * 0.013, fingers, palm, 0.9], 0.45 if side == "r" else 0.65, Vector3.ZERO if side == "r" else ROUND)
 
 
 func _with_guitar(inv: Transform3D) -> void:

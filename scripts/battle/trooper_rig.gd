@@ -1429,6 +1429,8 @@ func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO, elb
 	var t := _model.global_transform.affine_inverse() * target_world
 	var d := t - sh
 	var dist := clampf(d.length(), absf(a - b) + 0.01, a + b - 0.002)
+	if easy_reach > 0.0 and d.length() > a + b - 0.002 - easy_reach:
+		dist = a + b - 0.002 - easy_reach * exp((a + b - 0.002 - easy_reach - d.length()) / easy_reach)
 	var dir := d.normalized()
 	var ang := acos(clampf((a * a + dist * dist - b * b) / (2.0 * a * dist), -1.0, 1.0))
 	var pole_hint := elbow_hint if elbow_hint != Vector3.ZERO else Vector3(float(_side.get(s, 1.0)) * 0.9, 0.1, -0.55)
@@ -1458,6 +1460,10 @@ func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO, elb
 ## the door beside him: "his arm is bent backwards, literally just bend his
 ## elbow the other way".) Off for everybody who does not ask for it.
 var hinged := {}
+## Metres short of a straight arm from where on it only gets straighter little
+## by little, for whoever moves his hands from frame to frame (CrewHands): an
+## elbow that goes from bent to locked snaps the last of the way.
+var easy_reach := 0.0
 var _on_way := {}              # (_part_way: joint -> [from, to, the frame it was])
 
 

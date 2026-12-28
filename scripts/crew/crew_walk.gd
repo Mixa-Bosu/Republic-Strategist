@@ -113,6 +113,7 @@ var on := false
 var ask := true                # (a test may have them roam whatever they'd like to tell you)
 var guard: CrewGuard           # the Military Police and their rifles
 var polite: CrewPass           # who goes first where there's room for one
+var asks: CrewAsk              # and what he says if it's you who stands there
 var _plans := {}               # deck -> CrewPaths
 var _rider: Man                # who has the lift, till its doors shut behind him
 var _mine := {}                # deck -> true: its doors are open for one of them
@@ -134,6 +135,7 @@ func setup(r: Node3D) -> void:
 	tools = CrewTools.stock(r)
 	guard = CrewGuard.new(self, r._dressing, r._decks)
 	polite = CrewPass.new(self)
+	asks = CrewAsk.new(self)
 	_plans["hub"] = CrewPaths.new(r._dressing.boxes, r._dressing.walls, [[Vector2.ZERO, 1.12]])
 	if r._decks.has("hangar"):
 		var h: Dictionary = r._decks.hangar
@@ -492,6 +494,7 @@ func tick(delta: float) -> void:
 	_doors(delta)
 	guard.tick()
 	polite.tick()
+	asks.tick(delta)
 	for m: Man in men.values():
 		if m.rig == null:
 			continue
@@ -1239,6 +1242,7 @@ func _step(m: Man, delta: float) -> void:
 			if _work(m, delta):
 				if b != null and m.job != null:
 					b.bow = m.job.lean
+					b.swing = m.job.swing
 					b.afloor = m.job.afloor
 				return
 			_stay(m, delta)
@@ -1671,6 +1675,7 @@ func _walk(m: Man, delta: float) -> void:
 	if bend.length() > 0.05:
 		want *= 1.0 - 0.35 * clampf(absf(dir.angle_to(bend)) / 1.4, 0.0, 1.0)
 	var aside := 0.0
+	var you := false          # it's you he can't get past
 	for e in _others(m):
 		var to: Vector2 = e[0] - m.pos()
 		var ahead := to.dot(dir)
@@ -1707,6 +1712,7 @@ func _walk(m: Man, delta: float) -> void:
 		# (stood in the lift's doorway, you get squeezed past after a moment)
 		if ahead > 0.0 and absf(beside) < clear * 0.8 and (m.brave <= 0.0 or (e[2] and m.leg == "")):
 			want = minf(want, pace * clampf((ahead - 0.72) / 0.6, 0.0, 1.0))
+			you = you or e[2] and ahead < 0.95
 	var gap := polite.stop_in(m, delta)
 	if gap < INF and aside == 0.0:
 		aside = polite.beside(m)
@@ -1749,9 +1755,13 @@ func _walk(m: Man, delta: float) -> void:
 		m.stuck += delta
 		if m.clip == _gait(m):
 			_play(m, _ready_clip(m), 0.45)
+		if you and not m.held and not waits:
+			asks.held_up(m, delta, "lift" if m.leg != "" else "")
 		if m.stuck > PATIENCE + polite.after_him(m) and not m.held and not waits:
 			m.stuck = 0.0
-			if not _think_again(m, polite.in_front(m)) or polite.had_enough(m):
+			if asks.waits_for_you(m):
+				_past_you(m)
+			elif not _think_again(m, polite.in_front(m)) or polite.had_enough(m):
 				m.brave = 2.5
 	else:
 		m.stuck = 0.0
@@ -1783,8 +1793,35 @@ func _walk(m: Man, delta: float) -> void:
 ## the pad has changed. On the move he goes on for a step and bends off from
 ## there. False if there is none.
 func _think_again(m: Man, more := []) -> bool:
-	if m.leg != "":
+	var way := _another_way(m, more)
+	if way.is_empty():
 		return false
+	_take_way(m, way)
+	m.side = 0.0
+	return true
+
+
+## You stand there, and he's waited a while. Hardly any further round you, he
+## goes that way without a word; else he asks you first (CrewAsk).
+func _past_you(m: Man) -> void:
+	var patient := asks.patient(m)
+	if m.leg != "":
+		if not patient:
+			m.brave = 2.5
+		return
+	var way := _another_way(m, polite.in_front(m))
+	var long := CrewPaths.length(way)
+	if not way.is_empty() and (not patient or long < m.total - m.gone + CrewAsk.SHORT) and not polite._through(m, way, 0.0, 3.0):
+		asks.gives_up(m)
+		_take_way(m, way)
+		m.side = 0.0
+	elif not patient and polite._elsewhere(m):
+		asks.gives_up(m, true)
+
+
+func _another_way(m: Man, more: Array) -> PackedVector2Array:
+	if m.leg != "":
+		return []
 	var plan: CrewPaths = _plans[m.deck]
 	var goal := m.goal()
 	var end := _flat(goal.at)
@@ -1801,13 +1838,11 @@ func _think_again(m: Man, more := []) -> bool:
 				ahead = from + on.normalized() * m.speed * k
 	var way := plan.way(ahead, end, _crowd(m) + more)
 	if way.is_empty():
-		return false
+		return []
 	if ahead.distance_to(way[0]) > 0.05:
 		way.insert(0, ahead)
 	way.insert(0, from)
-	_take_way(m, way)
-	m.side = 0.0
-	return true
+	return way
 
 
 # ---------------------------------------------------------------- the lift

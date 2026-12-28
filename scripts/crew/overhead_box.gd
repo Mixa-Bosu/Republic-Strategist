@@ -12,6 +12,9 @@ const SIZE := Vector2i(400, 200)
 const WIDE := 300.0          # a line of words is no longer than this
 const NEAR := 6.0            # readable up to here
 const FAR := 13.0            # and seen up to here
+const CLOSE := 0.8           # it doesn't look any bigger from nearer than from there
+const STEEP := 0.38          # how far up you'd have to look for the foot of it, at most (up for each metre away)
+const LOWER := 0.09          # and how far down it comes for that, at most
 const HOLD := 1.7            # seconds it stays once he's said it
 const CPS := 30.0
 
@@ -151,8 +154,12 @@ func tick(delta: float, eye: Vector3, clear: bool) -> void:
 		_fill()
 	_words.visible_characters = 1 + int(t * 2.5) % 3 if _dots else (n if n < _text.length() else -1)
 	no_depth_test = clear
+	# (right before you, it comes down to his helmet: it would hang out of your sight)
+	var up := Vector2(head.x - eye.x, head.z - eye.z).length() * STEEP
+	if spot == Vector3.INF:
+		head.y = clampf(eye.y + up, head.y - LOWER, head.y)
 	global_position = head
-	pixel_size = PX * 1.75 * clampf(far, 1.4, NEAR) / 2.5
+	pixel_size = PX * 1.75 * clampf(far, CLOSE, NEAR) / 2.5
 	modulate.a = clampf(minf(t / 0.15, (stay - t) / 0.25), 0.0, 1.0)
 
 

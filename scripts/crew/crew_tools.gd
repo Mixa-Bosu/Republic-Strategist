@@ -9,7 +9,8 @@ extends RefCounted
 ## on its bristles and runs up along y; the strings run along the x of the
 ## guitar, its front towards z.
 
-const BROOM := 1.36            # metres, bristles to the end of its handle
+const BROOM := 1.46            # metres, bristles to the end of its handle
+const NECK := 0.1              # and up to where that goes in, and turns
 const CRATE := Vector3(0.44, 0.27, 0.32)
 
 static var _mats := {}
@@ -80,10 +81,24 @@ static func broom() -> Node3D:
 	var n := Node3D.new()
 	_rod(n, Vector3(0, 0.1, 0), Vector3(0, BROOM, 0), 0.0125, _mat(Color("a9adb1"), 0.3, 0.5))
 	_rod(n, Vector3(0, BROOM - 0.16, 0), Vector3(0, BROOM, 0), 0.0155, _mat(Color("c98a2b"), 0.0, 0.7))
-	_rod(n, Vector3(0, 0.08, 0), Vector3(0, 0.17, 0), 0.02, _mat(Color("30353c"), 0.2, 0.6))
-	_box(n, Vector3(0.4, 0.035, 0.07), Vector3(0, 0.082, 0), _mat(Color("30353c"), 0.2, 0.6))
-	_box(n, Vector3(0.39, 0.065, 0.055), Vector3(0, 0.0325, 0), _mat(Color("6b5a43"), 0.0, 1.0))
+	_rod(n, Vector3(0, NECK - 0.012, 0), Vector3(0, 0.19, 0), 0.02, _mat(Color("30353c"), 0.2, 0.6))
+	var head := Node3D.new()
+	head.name = "Head"
+	head.position.y = NECK
+	n.add_child(head)
+	_rod(head, Vector3(-0.024, 0, 0), Vector3(0.024, 0, 0), 0.024, _mat(Color("30353c"), 0.2, 0.6))
+	_box(head, Vector3(0.4, 0.035, 0.07), Vector3(0, 0.082 - NECK, 0), _mat(Color("30353c"), 0.2, 0.6))
+	_box(head, Vector3(0.39, 0.065, 0.055), Vector3(0, 0.0325 - NECK, 0), _mat(Color("6b5a43"), 0.0, 1.0))
 	return n
+
+
+## However its handle leans, the broom's head lies flat.
+static func flat(n: Node3D) -> void:
+	var head: Node3D = n.get_node_or_null("Head")
+	var wide := n.global_basis.x * Vector3(1, 0, 1)
+	if head != null and wide.length() > 0.05:
+		wide = wide.normalized()
+		head.global_basis = Basis(wide, Vector3.UP, wide.cross(Vector3.UP))
 
 
 ## Six strings, clone made: a ration tin for a body, the neck off something
@@ -214,6 +229,7 @@ static func stock(room: Node3D) -> Dictionary:
 		var foot := CrewLife.mess(-4.1, 13.0) + Vector3(0, 0.01, 0)
 		var home := along(foot, CrewLife.mess(-4.42, 13.0) + Vector3(0, 1.3, 0), RoomDressing.wall_out(RoomDressing.MESS_WALL))
 		out.broom = _stand(d.mess, broom(), home, RoomDressing.ANNEX_LAYER)
+		flat(out.broom.node)
 	if d.get("annex") != null:
 		var up := CrewLife.annex(0.63, 14.2) + Vector3(0, 0.275, 0)
 		var neck := up.direction_to(CrewLife.annex(0.78, 14.28) + Vector3(0, 1.0, 0))

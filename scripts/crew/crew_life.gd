@@ -210,7 +210,7 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 			["the guitar", "bunk", annex(0.13, 13.95), annex(0.65, 14.2), ["guitar"], annex(-1.8, 12.3)],
 			["the deck by the bench", "lock", annex(5.8, 12.05), annex(5.8, 10.5), ["push_ups", "stretch", "dance"]],
 			["the deck behind the bench", "lock", annex(5.8, 12.85), annex(4.0, 12.85), ["jacks", "stretch"]],
-			["the broom", "mess", mess(-3.55, 13.0), mess(-4.6, 13.0), ["sweep"], mess(2.0, 13.0)],
+			["the broom", "mess", mess(-3.84, 13.0), mess(-4.6, 13.0), ["sweep"], mess(2.0, 13.0)],
 			["the back of the mess", "mess", mess(-1.0, 16.95), mess(-1.0, 14.0), ["dance", "stretch"]]]:
 		out.append({"name": e[0], "room": e[1], "deck": "hub", "at": e[2], "face": e[3], "kind": "stand", "jobs": e[4], "work": e[5] if e.size() > 5 else e[3]})
 	for b in hub.get("beds", []):

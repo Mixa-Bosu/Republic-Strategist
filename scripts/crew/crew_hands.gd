@@ -12,6 +12,7 @@ extends RefCounted
 ## the rim, so that no finger goes through it (from its middle, his left hand;
 ## Casper: "his hands go through the tray"). Measured on the glove.
 const TRAY := [Vector3(0.204, -0.018, -0.03), Vector3(-0.49, 0.03, 0.9), Vector3(-0.38, 1.0, -0.41), -0.33, 0.5]
+const EASY := 0.02             # metres before his arm is straight (TrooperRig.easy_reach)
 const TRAY_ELBOW := Vector3(1.1, -0.3, -0.4)
 
 var _hands := {"l": Hand.new(), "r": Hand.new()}
@@ -27,6 +28,9 @@ class Hand:
 	var from_w := 0.0
 	var pole := Vector3.ZERO   # which way its elbow points, and which way it did for the thing before
 	var pole_from := Vector3.ZERO
+	var was := Vector3.INF     # where it was a frame ago, and how fast it went: let go, it goes on from that
+	var v := Vector3.ZERO
+	var past := Vector3.ZERO   # how far out of the straight way it swings halfway there (and back)
 
 
 ## Where a hand goes on a tray that lies like `x` (side: 1 for his left): under
@@ -39,9 +43,11 @@ static func on_tray(x: Transform3D, side: float, rests := 0.0) -> Array:
 		lerpf(TRAY[3], -0.25, rests), lerpf(TRAY[4], 0.3, rests)]
 
 
-## His hand (s: "l" or "r") to something, or staying on it as it moves.
-func on(s: String, key: String, at: Array, takes: float) -> void:
+## His hand (s: "l" or "r") to something, or staying on it as it moves. `past`:
+## for something on his other side, the way round his chest instead of through.
+func on(s: String, key: String, at: Array, takes: float, past := Vector3.ZERO) -> void:
 	var h: Hand = _hands[s]
+	h.past = past
 	if h.key != key:
 		h.from = at if h.now.is_empty() or h.key == "" else h.now
 		h.from_w = h.w
@@ -83,7 +89,15 @@ func apply(rig: TrooperRig, delta: float, elbows := {}) -> void:
 		h.k = minf(1.0, h.k + delta / h.takes)
 		h.w = lerpf(h.from_w, 0.0 if h.key == "" else 1.0, TrooperRig.ease(h.k))
 		if h.w <= 0.002 or h.now.is_empty():
+			h.was = Vector3.INF
+			h.v = Vector3.ZERO
 			continue
+		if h.key == "":
+			h.now[0] = (h.now[0] as Vector3) + h.v * delta
+			h.v *= exp(-7.0 * delta)
+		elif h.was != Vector3.INF and delta > 0.0:
+			h.v = (((h.now[0] as Vector3) - h.was) / delta).limit_length(0.6)
+		h.was = h.now[0]
 		if h.key != "":
 			# (from one thing to the next his elbow takes as long as his hand)
 			h.pole = (elbows.get(h.key, Vector3(0.85, -0.45, -0.3)) as Vector3).normalized()
@@ -92,4 +106,6 @@ func apply(rig: TrooperRig, delta: float, elbows := {}) -> void:
 		var elbow := h.pole
 		if s == "r":
 			elbow.x *= -1.0
-		rig.lay_hand(s, me * (h.now[0] as Vector3), b * (h.now[1] as Vector3), b * (h.now[2] as Vector3), elbow, h.now[3], h.now[4] if h.now.size() > 4 else -1.0, h.w)
+		rig.easy_reach = EASY
+		rig.lay_hand(s, me * ((h.now[0] as Vector3) + h.past * sin(PI * h.w)), b * (h.now[1] as Vector3), b * (h.now[2] as Vector3), elbow, h.now[3], h.now[4] if h.now.size() > 4 else -1.0, h.w)
+		rig.easy_reach = 0.0

@@ -32,6 +32,7 @@ const REST := 1.15                   ## the same for all of him, and for every o
 const GOES_ON := 0.5                 ## seconds the speed he had takes to die down
 const LEGS_GO_ON := 0.24             ## ... and in his legs: they stop him
 const SIDE := 6.0                    ## degrees out to the side a knee gives, at most, more than in his clip
+const MINDS := 0.15                  ## seconds until that counts in full
 const FASTEST := 12.0                ## radians a second: more than that is a clip that was cut
 const NECK := 66.0                   ## degrees: how far round he looks if he can't turn to you
 const BACK_OF := 130.0               ## and past this you're behind him: over which shoulder he looks stays as it was
@@ -333,8 +334,9 @@ func _with(i: int, q: Quaternion, t: float) -> Quaternion:
 
 ## The way he was going may take a knee past straight, or out to the side: it
 ## goes as far as a knee goes, and slows down before that. What his clip does
-## with it is always all right.
-func _only_way(turns: Array[Quaternion]) -> void:
+## with it is always all right, and so is the way he had it as he began (`how`:
+## 0 there, or his foot jumps 2 cm in a frame, and 1 a moment later).
+func _only_way(turns: Array[Quaternion], how := 1.0) -> void:
 	for h in _hinges:
 		var i: int = h.bone
 		var is_ := _bend(h, turns[i])
@@ -342,6 +344,8 @@ func _only_way(turns: Array[Quaternion]) -> void:
 		var least := minf(own.x, 0.0)
 		var bend := is_.x + _short_of(is_.x - least) - _short_of(own.x - least)
 		var side := own.y + SIDE * tanh((is_.y - own.y) / SIDE)
+		bend = lerpf(is_.x, bend, how)
+		side = lerpf(is_.y, side, how)
 		if absf(bend - is_.x) < 0.05 and absf(side - is_.y) < 0.05:
 			continue
 		var axis: Vector3 = h.axis
@@ -435,7 +439,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			var q := _sk.get_bone_pose_rotation(i)
 			turns[i] = _with(i, q, _gone) if _going else q
 		if _going:
-			_only_way(turns)
+			_only_way(turns, smoothstep(0.0, MINDS, _gone))
 		if looks:
 			var q := _head_turn(turns)
 			var ahead := q * Vector3.BACK

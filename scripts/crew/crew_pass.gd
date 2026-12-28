@@ -335,7 +335,7 @@ func _barred(p: Dictionary) -> Dictionary:
 	var out := {}
 	var plan: CrewPaths = crew._plans[p.deck]
 	var from := CrewWalk._flat(crew.room._lift_of(p.deck).step)
-	var ends := [CrewWalk._flat(p.at), CrewWalk._flat(p.at + (p.work - p.at as Vector3).normalized() * CrewJob.SWEEP_TO)]
+	var ends := [CrewWalk._flat(p.at), CrewWalk._flat(p.at + (p.work - p.at as Vector3).normalized() * CrewBroom.ON * CrewJob.PUSHES[0])]
 	for q in crew.places:
 		if q == p or q.room != p.room:
 			continue

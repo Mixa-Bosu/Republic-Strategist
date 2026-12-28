@@ -82,7 +82,7 @@ func tick(delta: float) -> void:
 		if b.over:
 			continue
 		if b.rig != null and is_instance_valid(b.rig):
-			b.tick(delta, eye, CrewLife.room_at(b.rig.global_position) == here)
+			b.tick(delta, eye, _hears(b.rig))
 		else:
 			b.hush()      # (he got other armour in the middle of it)
 	_greet(delta, here)
@@ -94,6 +94,11 @@ func tick(delta: float) -> void:
 			_look_for_one(here)
 	else:
 		_go_on(delta)
+
+
+## Is he in the room with you, or right before you in the doorway?
+func _hears(rig: Node3D) -> bool:
+	return CrewLife.room_at(rig.global_position) == CrewLife.room_at(room._walk.pos) or rig.global_position.distance_to(room._walk.pos) < 1.6
 
 
 ## Nobody says anything more.
@@ -646,6 +651,17 @@ func remark(id: String, text: String) -> bool:
 	_greet_wait = GREET_GAP
 	_say(_hi, id, text, [])
 	_eats_on(id)
+	return true
+
+
+## You're in his way, or you've got out of it (CrewAsk). False if he can't say
+## it now: he's in a chat, or somebody else is talking to you.
+func ask_you(id: String, text: String) -> bool:
+	if silent or not crew.on or body(id) == null or not _here_even_hurt(id) or not _hi.over or speaking(id) or not _hears(body(id)):
+		return false
+	_greeted[id] = _clock
+	_greet_wait = GREET_GAP
+	_say(_hi, id, text, [])
 	return true
 
 
