@@ -56,6 +56,11 @@ func tick(_delta: float) -> void:
 	pass
 
 
+## Where somebody who's sent to a mark (`at`) walks to: before a seat, not into it.
+func up_to(_m: LiveMan, _called: String, at: Transform3D) -> Transform3D:
+	return at
+
+
 ## Something this place does when a scene says so. True if it knows the word.
 func cue(_what: String, _args := []) -> bool:
 	return false

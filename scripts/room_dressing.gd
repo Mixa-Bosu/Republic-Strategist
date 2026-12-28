@@ -56,6 +56,10 @@ const MESS_H := 2.4
 const HALL_X := Vector2(1.1, 2.8)       # corridor's inside walls
 const RECORDS_Z := 9.86                 # the crew records' board, on the left wall by the bunk room
 const HALL_END := 15.3                  # the sealed door at its end
+const BUNK_SEAT := 0.47                 # how far before a bunk's middle somebody sits on its edge
+const BUNK_BOW := 10.0                  # ... leaning forward so many degrees: the panel of the bunk above starts at his neck
+const BUNK_CORNER := 2                  # the one in the corner, with the end of another bunk before its pillow
+const BUNK_BENCH := Vector3(-5.35, 0, 12.87)   # the bench at the far end: far enough from the bunk by the post to turn round before it
 const BUNK_X := Vector2(-8.2, 0.9)      # bunk room's inside walls (v0.81: 3.6 m longer)
 const BUNK_Z := Vector2(10.0, 15.5)
 const BUNK_DOOR := Vector2(11.7, 13.3)  # the gap from the corridor into it
@@ -1198,9 +1202,8 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	_box(root, Vector3(0.2, ANNEX_H, 0.24), Vector3(-4.2, ANNEX_H / 2.0, BUNK_Z.x + 0.3), trim)
 	_box(root, Vector3(0.24, 0.16, bl), Vector3(-4.2, ANNEX_H - 0.08, bz), trim)
 	# A bench at the far end, a box of kit by the door.
-	var bench := Vector3(-5.35, 0, 12.75)
-	ShipKit.prop(root, "mess_table", "Bench", bench, PI / 2.0, Color(1.6, 1.6, 1.6)).scale *= Vector3(0.7, 1, 1.25)
-	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, bench)), Vector3(0.62, 0, 1.75))
+	ShipKit.prop(root, "mess_table", "Bench", BUNK_BENCH, PI / 2.0, Color(1.6, 1.6, 1.6)).scale *= Vector3(0.58, 1, 1.25)
+	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, BUNK_BENCH)), Vector3(0.62, 0, 1.55))
 	ShipKit.prop(root, "ammo", "Ammo", Vector3(0.18, 0, 10.45), 0.05, Color.WHITE, 0.8)
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(0.18, 0, 10.42))), Vector3(0.9, 0, 0.5))
 	# The rota by the door: there are never enough beds for everybody.
@@ -1238,8 +1241,8 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	# Looker were in the locker here and make them take their helmets off").
 	var spots := [
 		["uro", Vector3(-0.85, 0, 12.95), tat, "standing"],
-		["plasma", Vector3(BUNK_X.x + 0.98, 0, 13.6), Vector3(0.0, 0, 13.6), "sitting_idle"],
-		["halves", Vector3(0.0, 0, BUNK_Z.y - 0.98), Vector3(0.0, 0, 12.0), "sitting_idle"],
+		["plasma", Vector3(BUNK_X.x + 0.5 + BUNK_SEAT, 0, 13.48), Vector3(0.0, 0, 13.48), "sitting_idle"],
+		["halves", Vector3(-0.2, 0, BUNK_Z.y - 0.5 - BUNK_SEAT), Vector3(-0.2, 0, 12.0), "sitting_idle"],
 	]
 	info.bunk_spots = []
 	for sp in spots:
@@ -1594,13 +1597,24 @@ static func _bunk(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, ya
 		_box(b, Vector3(0.8, 0.03, 0.76), Vector3(-0.2, y + 0.29, 0.02), blanket)
 		# A reading light in the pod's roof.
 		_box(b, Vector3(0.5, 0.015, 0.05), Vector3(0.45, y + 0.95, 0.1), _emit(Color("ffd9a8"), 1.3))
+	# The lower mattress comes out over the front of its pod, on a rail: there
+	# is no room to sit under the panel of the upper one, so that's where they
+	# sit (Casper, Dec 28: "Dumpling still sits in the wall").
+	var end := 0.35 if nth == BUNK_CORNER else 0.97
+	var wide := end + 0.61
+	_box(b, Vector3(wide, 0.12, 0.17), Vector3(end - wide / 2.0, 0.356, 0.475), cloth)
+	_box(b, Vector3(wide, 0.028, 0.085), Vector3(end - wide / 2.0, 0.282, 0.5175), Models.mat(DARK, 0.5, 0.6))
+	_box(b, Vector3(0.8, 0.03, 0.166), Vector3(-0.2, 0.43, 0.483), blanket)
+	_box(b, Vector3(0.8, 0.115, 0.012), Vector3(-0.2, 0.3875, 0.566), blanket)
 	EmptyBeds.bunk(b, nth)
 	# Rungs up the end, by the shelves.
 	for k in 4:
 		_box(b, Vector3(0.3, 0.03, 0.05), Vector3(-0.93, 0.55 + k * 0.32, 0.5), Models.mat(Color("8f979f"), 0.6, 0.4))
 	_solid(info, _xf(pivot, b.transform), Vector3(2.2, 0, 1.0))
 	# Room for a man on the lower mattress, his helmet and his pack beside it.
-	_bed(info, _xf(pivot, b.transform), "bunk", Vector3(0.22, 0.41, 0.02), Vector3(-0.1, 0, 0.48), Vector3(0.68, 0, 0.66), Vector3(0.24, 0, 0.7))
+	# (in the two corners he sits further from the end of the next bunk)
+	var sits := -0.28 if nth in [0, BUNK_CORNER] else -0.1
+	_bed(info, _xf(pivot, b.transform), "bunk", Vector3(0.22, 0.41, 0.02), Vector3(sits, 0, BUNK_SEAT), Vector3(0.68, 0, 0.66), Vector3(0.24, 0, 0.7))
 
 
 ## A bed somebody can lie in (CrewRest): `mid` is the middle of its mattress,

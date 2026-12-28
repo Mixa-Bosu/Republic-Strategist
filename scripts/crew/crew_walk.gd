@@ -19,6 +19,7 @@ enum {STAY, RISE, TURN, WALK, SETTLE, RIDE, SERVE, RUN}
 
 const RISE_TIME := 1.15       # getting up off a bench
 const SETTLE_TIME := 1.1      # and down onto one
+const BUNK_TURN := 0.55       # how far before a bunk's edge he turns round to sit down on it
 const BENCH_TIME := 2.3       # either, at a table: he has to step over the bench
 const ASTRIDE := 0.58         # how much of that is getting over it
 const BENCH := 0.53           # and how high he lifts his boots
@@ -68,6 +69,7 @@ class Man:
 	var steps := 0.0
 	var from := Transform3D.IDENTITY
 	var t := 0.0
+	var bowed := 0.0           # degrees he leant forward by where he last sat or stood
 	var held := false          # you're talking to him
 	var brisk := false         # he's clearing the pad (make_way)
 	var again := false         # his way goes where the craft on the pad stands now: another one as soon as he can
@@ -701,10 +703,12 @@ func _follow(m: Man) -> void:
 func _free_places(m: Man, where: String) -> Array:
 	if CrewLife.deck_of(where) != "hub" and room.lift_locked():
 		return []
-	# (with a rocket launcher on his back he doesn't sit on a bunk's edge)
+	# (with a rocket launcher on his back he doesn't sit down like that, and
+	# there's no room for any pack under the upper bunk)
 	var long := m.rig != null and m.rig.outfit.contains("back=rocket")
+	var packed := m.rig != null and m.rig.has_pack()
 	return places.filter(func(p):
-		return p.room == where and p.name != m.place.name and not _shut(p) and (p.at as Vector3).distance_to(m.place.at) > 0.3 and not p.has("bed") and not (p.kind == "sit" and long) and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
+		return p.room == where and p.name != m.place.name and not _shut(p) and (p.at as Vector3).distance_to(m.place.at) > 0.3 and not p.has("bed") and not (p.kind == "sit" and (long or packed and p.room == "bunk")) and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
 
 
 ## A bunk for a man whose shift is over, if not too many are asleep already.
@@ -715,6 +719,17 @@ func _bunk_for(m: Man) -> Dictionary:
 		return {}
 	var some := places.filter(func(p): return p.has("bed") and p.room == "bunk" and p != m.place and not _taken(p, m))
 	return some.pick_random() if not some.is_empty() else {}
+
+
+## With a pack on his back he can't sit under the upper bunk: he stands before
+## his bed till he lies down, as by the medbay's table.
+func _by_bed(m: Man, p: Dictionary) -> Dictionary:
+	if p.get("kind", "") != "bunk" or m.rig == null or not m.rig.has_pack():
+		return p
+	var mine := p.duplicate()
+	mine.kind = "cot"
+	mine.at = p.at + (p.at as Vector3).direction_to(p.face) * BUNK_TURN
+	return mine
 
 
 ## Where a hurt man lies: in the medbay, or in his bunk if somebody's there.
@@ -863,7 +878,7 @@ func _next_place(m: Man) -> Dictionary:
 
 ## Send him to a place. False if he can't get there.
 func go(m: Man, to: Dictionary) -> bool:
-	to = guard.at(m, to)
+	to = _by_bed(m, guard.at(m, to))
 	var plan: CrewPaths = _plans.get(m.deck)
 	if plan == null or not _plans.has(to.deck) or m.leg != "" or m.doing == SERVE:
 		return false
@@ -1017,7 +1032,8 @@ static func sits_at(p: Dictionary) -> bool:
 ## Where he stands to sit down there: in front of it, his back to it.
 func _before_seat(plan: CrewPaths, p: Dictionary) -> Vector2:
 	var ahead := Vector2(p.face.x - p.at.x, p.face.z - p.at.z).normalized()
-	return plan.nearest(Vector2(p.at.x, p.at.z) + ahead * 0.4)
+	# (a bunk has a front down to the deck: he turns round clear of it)
+	return plan.nearest(Vector2(p.at.x, p.at.z) + ahead * (BUNK_TURN if p.room == "bunk" else 0.4))
 
 
 ## The way his path sets off.
@@ -1103,7 +1119,7 @@ func _put(m: Man, to: Dictionary) -> void:
 		to = free_near(m, to.room, to.at, 0.0)
 		if to.is_empty():
 			to = m.post
-	to = guard.at(m, to)
+	to = _by_bed(m, guard.at(m, to))
 	_no_meal(m)
 	_no_job(m)
 	_no_rest(m)
@@ -1193,7 +1209,10 @@ func _step(m: Man, delta: float) -> void:
 		b.lands = 0.02 if hurt(m.id) else 0.0      # (he's a little longer on his good leg)
 		b.still = false
 		b.floor_at = RoomDressing.floor_at if m.deck == "hub" and m.doing in [WALK, TURN] else Callable()   # (the step round the holotable)
-		b.bow = 0.0
+		# (on the edge of a bunk he sits forward, out from under the upper one)
+		b.bow = RoomDressing.BUNK_BOW if m.doing in [STAY, SETTLE] and m.place.kind in ["sit", "bunk"] and m.place.room == "bunk" else 0.0
+		if m.doing in [STAY, SETTLE]:
+			m.bowed = b.bow
 		b.swing = 0.0
 		b.dip = 0.0
 		b.sat = m.held and room.walking and m.doing == STAY and sits_at(m.place)
@@ -1244,7 +1263,7 @@ func _step(m: Man, delta: float) -> void:
 			m.rig.position = m.from.origin.lerp(up, _ease(m.t / 0.8))
 			if b != null:
 				b.still = m.t < 0.75
-				b.bow = 27.0 * CrewBody.up_and_down(m.t / 0.8)
+				b.bow = maxf(27.0 * CrewBody.up_and_down(m.t / 0.8), m.bowed * (1.0 - _ease(m.t / 0.5)))
 			if m.t > 0.8:
 				_face(m, _heading(m), delta)
 			if m.t >= 1.0:
@@ -1297,7 +1316,7 @@ func _step(m: Man, delta: float) -> void:
 			_turn_to(m, _yaw_to(m.place.at, m.place.face), delta, SPIN)
 			if b != null and sits_at(m.place):
 				b.still = m.t < 0.95
-				b.bow = 24.0 * CrewBody.up_and_down(m.t / 0.85)
+				b.bow = maxf(b.bow, 24.0 * CrewBody.up_and_down(m.t / 0.85))
 			if m.t >= 1.0:
 				m.doing = STAY
 

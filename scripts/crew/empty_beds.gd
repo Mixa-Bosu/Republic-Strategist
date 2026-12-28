@@ -10,9 +10,10 @@ extends RefCounted
 const GROUP := "left_behind"
 ## Who sleeps where, [upper, lower], in the order of the bunks in
 ## RoomDressing._annex: two along the far wall, four along the back (the last
-## one by the door), one by the lockers. "The two by the door, lads. Not
+## one by the door), one by the lockers. Cider's has room for somebody beside
+## him, which the one in the corner hasn't. "The two by the door, lads. Not
 ## those": the upper ones all belong to somebody.
-const BUNKS := [["starrs", "rook"], ["looker", "hunker"], ["crowe", "pike"], ["plasma", "tessek"], ["finch", "dumpling"], ["sully", "halves"], ["uro", "torque"]]
+const BUNKS := [["starrs", "rook"], ["looker", "hunker"], ["crowe", "tessek"], ["plasma", "pike"], ["finch", "dumpling"], ["sully", "halves"], ["uro", "torque"]]
 const PIPE_Y := 2.76
 const PIPE_Z := 14.12
 const BOOTS_X := -1.72
@@ -58,8 +59,8 @@ static func bunk(b: Node3D, k: int) -> void:
 		RoomDressing._box(fold, Vector3(0.055, 0.118, 0.535), Vector3(0.0, 0.058, 0.002), Models.mat(Color("b98a2e"), 0.0, 0.9))
 		leave(fold, id)
 		if id == "sully":
-			# The tray Cider brought him.
-			var meal := MessHall._meal(b, Vector3(0.22, y + 0.292, 0.12), 0.0, 0.8)
+			# The tray Cider brought him, its near rim out over the edge, as he can reach.
+			var meal := MessHall._meal(b, Vector3(0.22, y + 0.307, 0.31), 0.0, 0.8)
 			meal.name = "LeftTray"
 			leave(meal, id)
 		elif id == "finch":

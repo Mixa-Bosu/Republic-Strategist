@@ -893,6 +893,8 @@ func walk(id: String, marks: Array, fast := false) -> void:
 		if m == null:
 			continue
 		var end := _round(spot(String(marks[-1])), i)
+		if place != null and who.size() == 1:
+			end = place.up_to(m, String(marks[-1]), end)
 		var points := []
 		for k in marks.size() - 1:
 			points.append(spot(String(marks[k])).origin)

@@ -668,7 +668,9 @@ func _shelve(id: String) -> void:
 	MessHall._meal(top, Vector3.ZERO, 0.0, 0.8)
 	var was: Transform3D = (m.thing.get_node("Top") as Node3D).global_transform
 	# (it's the same one: only his other hand comes and goes)
+	var low := m.thing.global_transform
 	m.carry("tray")
+	m.thing.global_transform = low
 	var under := func() -> Transform3D: return m.thing.global_transform if m.thing != null else m.rig.global_transform
 	var on := {"at": was, "rests": 0.0, "stays": true}
 	var rides := (under.call() as Transform3D).affine_inverse() * was
@@ -682,10 +684,11 @@ func _shelve(id: String) -> void:
 	h.to("r", "top", func():
 		# (a dinner's far side is its tray's near one)
 		var x: Transform3D = (inv.call() as Transform3D) * ((under.call() as Transform3D) * rides if on.stays else on.at) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+		# from under its side to under its near rim: nothing of his hand is between it and the bed
 		var a := CrewHands.on_tray(x, -1.0)
-		var b := [x * Vector3(-0.214, 0.016, -0.07), x.basis * Vector3(0.12, -0.12, 0.98), x.basis * Vector3(0.98, 0.15, 0.05), 0.22, 0.3]
+		var b := [x * Vector3(-0.135, -0.022, -0.168), x.basis * Vector3(0.10, 0.10, 0.99), x.basis * Vector3(0.12, 0.98, -0.12), -0.15, 0.5]
 		var k: float = on.rests
-		return [(a[0] as Vector3).lerp(b[0], k), (a[1] as Vector3).slerp((b[1] as Vector3).normalized(), k), (a[2] as Vector3).slerp((b[2] as Vector3).normalized(), k), lerpf(a[3], b[3], k), lerpf(a[4], b[4], k)], 0.5, Vector3(1.0, -0.55, -0.3))
+		return [(a[0] as Vector3).lerp(b[0], k), (a[1] as Vector3).normalized().slerp((b[1] as Vector3).normalized(), k), (a[2] as Vector3).normalized().slerp((b[2] as Vector3).normalized(), k), lerpf(a[3], b[3], k), lerpf(a[4], b[4], k)], 0.5, Vector3(1.0, -0.55, -0.3))
 	await wait(0.62)
 	was = (under.call() as Transform3D) * rides
 	var to := home.global_transform.orthonormalized()
@@ -693,21 +696,32 @@ func _shelve(id: String) -> void:
 		to.basis = to.basis * Basis(Vector3.UP, PI)
 	on.at = was
 	on.stays = false
-	h.lean = 9.0
-	# (up before him first, and then in over the edge of it)
-	var over := Transform3D(was.basis.slerp(to.basis, 0.7), was.origin.lerp(to.origin, 0.42))
-	over.origin.y = to.origin.y + 0.10
-	await _go(1.5, func(u: float):
-		var a := was.interpolate_with(over, u)
-		var b := over.interpolate_with(to, u)
-		on.at = a.interpolate_with(b, u)
-		on.rests = smoothstep(0.72, 0.95, u))
+	h.lean = 13.0
+	# Up before the bunk till it's over the edge of the mattress, and only then
+	# in over it (Casper, Dec 28: "he clips his hand through the bunk to reach
+	# the top one").
+	var bunk := (home.get_parent() as Node3D).global_transform.orthonormalized()      # its front to z+
+	var lies := bunk.affine_inverse() * to.origin
+	var way := Curve3D.new()
+	way.bake_interval = 0.02
+	for e in [[bunk.affine_inverse() * was.origin, Vector3.ZERO, Vector3(0.0, 0.14, 0.12)],
+			[Vector3(lies.x, lies.y + 0.05, lies.z + 0.40), Vector3(0.0, -0.22, 0.02), Vector3(0.0, 0.06, -0.06)],
+			[lies, Vector3(0.0, 0.055, 0.14), Vector3.ZERO]]:
+		way.add_point(e[0], e[1], e[2])
+	var far := way.get_baked_length()
+	await _go(1.9, func(u: float):
+		on.at = Transform3D(was.basis.slerp(to.basis, smoothstep(0.0, 0.7, u)), bunk * way.sample_baked(far * u, true))
+		on.rests = smoothstep(0.0, 0.42, u))
 	Sfx.play_from("tray", place, to.origin, -14.0, 0.1, 1.0)
 	place.cue("things", ["tray", "on"])
 	top.visible = false
-	await wait(0.22)
-	h.free_up("r")
+	await wait(0.15)
+	# (his hand back out from under the rim, and down when it's clear of the edge)
+	var clear := bunk * Vector3(lies.x + 0.10, lies.y - 0.08, lies.z + 0.46)
+	h.to("r", "clear", func(): return [(inv.call() as Transform3D) * clear, Vector3(0.10, 0.25, 0.96), Vector3(0.35, 0.90, -0.2), -0.05, 0.3], 0.4, Vector3(1.0, -0.55, -0.3))
 	h.lean = 0.0
+	await wait(0.36)
+	h.free_up("r")
 	await wait(0.18)
 	h.free_up("l")
 	h.drop(top)
@@ -741,7 +755,7 @@ func _settle(id: String, then: String) -> void:
 		h.fist("r")
 		var from := bag.global_transform
 		var on := {"at": from}
-		var to := Transform3D(mine.basis.orthonormalized() * Basis(Vector3.UP, 0.12), mine * Vector3(along - 0.24 * side, 0.315, 0.26))
+		var to := Transform3D(mine.basis.orthonormalized() * Basis(Vector3.UP, 0.12), mine * Vector3(along - 0.24 * side, 0.335, 0.36))
 		h.keep(bag, func() -> Transform3D: return on.at)
 		h.to("r", "bag", func():
 			var x: Transform3D = (inv.call() as Transform3D) * (on.at as Transform3D)
@@ -763,10 +777,10 @@ func _settle(id: String, then: String) -> void:
 			place.done.emit("bag")
 			return
 		await wait(0.55)
-	await _doff(id, Transform3D(m.rig.global_basis.orthonormalized() * Basis(Vector3.UP, 0.3), mine * Vector3(along + 0.13 * side, 0.003, 0.27)))
+	await _doff(id, Transform3D(m.rig.global_basis.orthonormalized() * Basis(Vector3.UP, 0.3), mine * Vector3(along + 0.13 * side, 0.003, 0.36)))
 	if then != "":
 		# (a hand into the bag, and out again)
-		var deep := mine * Vector3(along - 0.24 * side, 0.20, 0.29)
+		var deep := mine * Vector3(along - 0.24 * side, 0.22, 0.38)
 		m.look = deep
 		h.to("r", "in", func(): return [(inv.call() as Transform3D) * deep, Vector3(0.05, -0.6, 0.8), Vector3(0.9, -0.3, -0.2), 0.35], 0.6, Vector3(0.6, -0.5, -0.8))
 		h.lean = 20.0
@@ -803,10 +817,10 @@ func _doff(id: String, to: Transform3D) -> void:
 			var up := m.rig.global_basis.orthonormalized() * Vector3(0, 0.235 * float(on.off), 0.075 * float(on.off) * float(on.off))
 			on.seen = m.man.worn_at(hat, "helmet").translated(up)
 			return on.seen
+		# (down before him, and only then in under the bunk above)
 		var x := (on.from as Transform3D).orthonormalized().interpolate_with(to, on.to)
-		var out := m.rig.global_basis.z.normalized()
-		var bow := sin(PI * float(on.to))
-		x.origin += out * 0.10 * bow + Vector3.UP * 0.05 * bow
+		var way := (on.from as Transform3D).origin.lerp(to.origin, 0.32 * smoothstep(0.0, 0.35, on.to) + 0.68 * smoothstep(0.45, 1.0, on.to))
+		x.origin = Vector3(way.x, x.origin.y + 0.05 * sin(PI * float(on.to)), way.z)
 		return x
 	h.keep(hat, now)
 	var size: Vector3 = hat.get_meta("size")

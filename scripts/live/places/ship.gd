@@ -17,8 +17,8 @@ extends LiveSet
 ##              window_1..3 lift lift_2 lift_3 in_lift in_lift_2 rack bank desk
 ##              crate side_door mess_door
 ##   corridor   hall_1..4 (from the war room to the medbay) records
-##   bunks      bunks_in bunks_1..5 bunk_ID (sits on the edge of his bed; who has
-##              the upper one stands in front of it) bunk_ID_2 (beside him) by_ID near_ID
+##   bunks      bunks_in bunks_1..6 bunk_ID (sits on the edge of his bed; who has
+##              the upper one stands in front of it) bunk_ID_2 (beside him) by_ID near_ID foot_ID
 ##              (before him as he sits there) lie_ID card_1..4 stool_1
 ##              stool_2 bench_1..3 boots
 ##   lockers    lockers_in lockers_1..3 lock_seat_1..3 mirror locker rifles
@@ -85,6 +85,11 @@ const SITS := "sitting_idle"
 const DOWN := "life/sit_down"
 const UP := "life/stand_up"
 const SEAT := 0.42                                  # how high the seat of that is
+const BEFORE := [0.40, 0.52, 0.64, 0.76]            # and how far before a seat he turns round to sit down on it (the first one that's free)
+const DOWN_AHEAD := 0.25                            # in DOWN his boots are this much nearer to him than when he sits: from here he
+const DOWN_OVER := 0.45                             # goes down onto it, and they stay where they are while SITS takes over (seconds)
+const UP_STANDS := 1.0                              # seconds into UP he's on his feet, and how far ahead of where he sat
+const UP_AHEAD := 0.28
 const LIES_L := "bed/lie_down_l"                    # LIES the other way round: his head to his left
 ## In LIES he sits down first and then swings his legs up: from here to there
 ## (seconds), and how high his hips are over where he stands in it.
@@ -696,10 +701,13 @@ func _marks() -> void:
 	_spot("bunks_out", ax(1.75, 12.5), ax(-2, 12.5))
 	_spot("bunks_in", ax(0.35, 12.3), ax(-3, 12.9))
 	_spot("bunks_in_2", ax(0.3, 13.15), ax(-3, 12.9))
+	_spot("past_stool_1", ax(-0.95, 14.17), ax(-4, 14.17))        # between it and the bunks, with room for a bag in his hand
+	_spot("past_stool_2", ax(-1.75, 14.17), ax(-4, 14.17))
 	_spot("bunks_1", ax(-0.35, 11.35), ax(-1.6, 13.5))
 	_spot("bunks_2", ax(-2.9, 13.7), ax(-1.0, 12.4))
 	_spot("bunks_3", ax(-3.4, 11.5), ax(-2.0, 13.5))
 	_spot("bunks_4", ax(-4.1, 13.5), ax(-1.0, 13.0))
+	_spot("bunks_6", ax(-4.0, 11.25), ax(-2.4, 13.6))        # out of the picture, whichever bunk it's of
 	_spot("bunks_5", ax(-6.3, 12.4), ax(-3.0, 13.0))
 	_spot("boots", ax(-2.35, 13.95), ax(-1.72, 14.12))
 	for k in EmptyBeds.BUNKS.size():
@@ -709,19 +717,26 @@ func _marks() -> void:
 			var xf: Transform3D = bed.bed
 			if row == 0:
 				var before: Vector3 = (bed.face - bed.at).normalized()
-				_spot("bunk_" + id, bed.at + before * 0.48 + xf.basis.x * 0.15, xf.origin)
 				# (... clear of the knees of whoever sits on the one below)
-				_spot("near_" + id, bed.at + before * 0.56 + xf.basis.x * 0.80, xf.origin)
+				var beside := Vector2(-0.30, -0.78) if id == "plasma" else (Vector2(0.15, -0.45) if k == RoomDressing.BUNK_CORNER else Vector2(0.15, 0.80))
+				_spot("bunk_" + id, bed.at + before * 0.60 + xf.basis.x * beside.x, xf.origin)
+				_spot("near_" + id, bed.at + before * 0.60 + xf.basis.x * beside.y, xf.origin)
+				_spot("foot_" + id, bed.at + before * 0.60 - xf.basis.x * 0.28, xf.origin)
 				xf.origin.y += 1.28
 			else:
-				# (the bunk in the corner: another one's end stands before its pillow, so
-				# whoever sits down beside him has the side by the ladder)
-				var by := Vector2(0.14, -0.52) if k == 2 else Vector2(0.0, 0.72)
+				# (who comes over to Cider sits down on the side he comes from; in the corner
+				# there's only room for one)
+				var by := Vector2(0.66, -0.06) if id == "cider" else Vector2(0.0, 0.72)
 				_seat("bunk_" + id, bed.at + xf.basis.x * by.x, bed.face + xf.basis.x * by.x)
-				_seat("bunk_%s_2" % id, bed.at + xf.basis.x * by.y, bed.face + xf.basis.x * by.y)
+				_seats["bunk_" + id].bow = RoomDressing.BUNK_BOW
+				if k != RoomDressing.BUNK_CORNER:
+					_seat("bunk_%s_2" % id, bed.at + xf.basis.x * by.y, bed.face + xf.basis.x * by.y)
+					_seats["bunk_%s_2" % id].bow = RoomDressing.BUNK_BOW
 				# before him, and the mattress itself
 				var out: Vector3 = (bed.face - bed.at).normalized()
-				_spot("by_" + id, bed.at + xf.basis.x * (by.x - 0.30) + out * 1.06, bed.at + xf.basis.x * by.x)
+				# (Cider's: between him and the end of the bench)
+				var stands := Vector2(by.x - 0.55, 0.83) if id == "cider" else Vector2(by.x - 0.30, 1.06)
+				_spot("by_" + id, bed.at + xf.basis.x * stands.x + out * stands.y, bed.at + xf.basis.x * by.x)
 				marks["on_bunk_" + id] = Transform3D(xf.basis.orthonormalized(), xf.origin + Vector3(0, 0.035, 0))
 			_bed("lie_" + id, xf, bed)
 	var cards := ax(-1.65, 12.55)
@@ -730,7 +745,8 @@ func _marks() -> void:
 	for e in [["card_1", -0.75, 12.35], ["card_2", -1.45, 11.6], ["card_3", -2.35, 11.75], ["card_4", -0.75, 13.15]]:
 		_spot(e[0], ax(e[1], e[2]), cards)
 	for i in 3:
-		_seat("bench_%d" % (i + 1), ax(-5.33, 12.1 + i * 0.65), ax(-2.0, 12.1 + i * 0.65))
+		var z := RoomDressing.BUNK_BENCH.z + (i - 1) * 0.55
+		_seat("bench_%d" % (i + 1), ax(-5.33, z), ax(-2.0, z))
 	# --- the lockers
 	_spot("lockers_out", ax(2.2, 11.75), ax(5, 11.75))
 	_spot("lockers_in", ax(3.5, 11.75), ax(6, 12.2))
@@ -930,8 +946,8 @@ func _cameras() -> void:
 	camera("marker_bunk", ax(-1.55, 12.75, 1.9), ax(-0.35, 15.1, 1.45), 56.0)
 	camera("boots", ax(-3.0, 12.7, 1.6), ax(-1.72, 14.12, 2.25), 50.0)
 	camera("mirror", ax(6.0, 12.75, 1.68), ax(4.72, 14.35, 1.38), 46.0)
-	camera("cider_bunk", ax(-4.75, 11.7, 1.85), ax(-6.65, 14.3, 1.0), 52.0)
-	camera("cider_side", ax(-4.45, 13.2, 1.6), ax(-6.6, 13.95, 1.02), 47.0)
+	camera("cider_bunk", ax(-3.01, 11.7, 1.85), ax(-4.91, 14.3, 1.0), 52.0)
+	camera("cider_side", ax(-2.78, 13.2, 1.6), ax(-4.93, 13.95, 1.02), 47.0)
 	camera("finch_bunk", ax(-3.75, 12.7, 1.72), ax(-2.4, 14.4, 1.15), 52.0)
 	camera("bunks_door", ax(-2.9, 11.5, 1.8), ax(0.8, 12.75, 1.35), 50.0)
 	camera("exam", ax(1.75, 18.75, 1.7), ax(-0.2, 17.72, 1.08), 50.0)
@@ -1922,8 +1938,37 @@ func _you() -> String:
 	return _stage.key("you")
 
 
+## He walks up to a seat and turns round before it. (One he can't get at from
+## there, behind a table, he still goes in to.)
+func up_to(m: LiveMan, called: String, at: Transform3D) -> Transform3D:
+	m.rig.remove_meta("to_seat")
+	if not _seats.has(called) or _seats[called].kind != "sit" or m == _stage.me and _stage.view in ["eyes", "free"]:
+		return at
+	var x: Transform3D = marks[called]
+	var front := _room_before(x.origin, x.basis.z.normalized())
+	if front == Vector3.INF:
+		return at
+	m.rig.set_meta("to_seat", [called, front])
+	return Transform3D(x.basis, Vector3(front.x, _floor(Vector2(front.x, front.z)), front.z))
+
+
+## Where somebody can stand before a seat (`on`: the way it faces). INF at a table.
+func _room_before(at: Vector3, on: Vector3) -> Vector3:
+	var plan := _stage._paths()
+	for d: float in BEFORE if plan != null else []:
+		var p := at + on * d
+		if plan.is_free(Vector2(p.x, p.z)):
+			return p
+	return Vector3.INF
+
+
 ## The seat he's on, or has just walked up to.
 func _seat_at(m: LiveMan) -> String:
+	if m.rig.has_meta("to_seat"):
+		var e: Array = m.rig.get_meta("to_seat")
+		m.rig.remove_meta("to_seat")
+		if m.pos().distance_to(Vector2(e[1].x, e[1].z)) < 0.15 and absf(angle_difference(m.yaw, CrewBody._yaw((marks[e[0]] as Transform3D).basis))) < 0.3:
+			return e[0]
 	var goal := m.pos()
 	var near := 0.09
 	if m.to.has("at") and not m.to.has("see"):
@@ -1959,6 +2004,9 @@ func _sit_down(id: String, m: LiveMan, on: String, eyes: bool) -> void:
 		return
 	sat.u = 0.0
 	sat.secs = clampf(m.rig.position.distance_to(at.origin) / 0.75, 0.9, 1.6)
+	if s.kind in ["sit", "lie"]:
+		sat.ahead = DOWN_AHEAD
+		sat.secs = clampf(m.rig.position.distance_to(_on_seat(sat, 1.0)) / 0.6, 0.6, 1.4)
 	match String(s.kind):
 		"lie":
 			# (on the edge of it first)
@@ -1973,6 +2021,13 @@ func _sit_down(id: String, m: LiveMan, on: String, eyes: bool) -> void:
 			m._play(DOWN, 0.3, 0.0)
 		_:
 			m._play(s.clip, 0.8)
+
+
+## Where he is on his way onto it (u: 0 to 1), a little before it till he's down.
+func _on_seat(s: Dictionary, u: float) -> Vector3:
+	var on := (s.at as Vector3) + (marks[s.on] as Transform3D).basis.z.normalized() * float(s.get("ahead", 0.0)) if s.kind == "sit" \
+		else (s.at as Vector3) + Vector3(sin(float(s.yaw)), 0, cos(float(s.yaw))) * float(s.get("ahead", 0.0))
+	return (s.from as Vector3).lerp(on, smoothstep(0.0, 1.0, u))
 
 
 ## Is the side of a bed he gets up on the one LIES lies down from?
@@ -2207,7 +2262,8 @@ func _seated(id: String, m: LiveMan, eyes: bool, delta: float) -> void:
 		_sat.erase(id)
 		_get_up(id, m, s)
 		return
-	if m.pos().distance_to(Vector2(s.from.x, s.from.z).lerp(Vector2(s.at.x, s.at.z), smoothstep(0.0, 1.0, float(s.u)))) > 0.2:
+	var here := _on_seat(s, float(s.u))
+	if m.pos().distance_to(Vector2(here.x, here.z)) > 0.2:
 		# (somebody put him somewhere else)
 		_sat.erase(id)
 		_let_go(m, s)
@@ -2217,7 +2273,11 @@ func _seated(id: String, m: LiveMan, eyes: bool, delta: float) -> void:
 	var was := float(s.u)
 	s.u = minf(1.0, was + delta / float(s.secs))
 	var u := smoothstep(0.0, 1.0, float(s.u))
-	m.rig.position = (s.from as Vector3).lerp(s.at, u)
+	if s.then == "" or m.clip != DOWN:
+		s.ahead = move_toward(float(s.get("ahead", 0.0)), 0.0, DOWN_AHEAD * delta / DOWN_OVER)
+	m.rig.position = _on_seat(s, float(s.u))
+	if m.body != null and _seats[s.on].has("bow"):
+		m.body.bow = float(_seats[s.on].bow) * u
 	if s.has("swings"):
 		var t := m.man.clip_time()
 		s.at = _swing(_seats[s.on].bed, t)
@@ -2235,9 +2295,9 @@ func _seated(id: String, m: LiveMan, eyes: bool, delta: float) -> void:
 				m.pose = s.clip
 				_lie(m, s, _seats[s.on], 0.45)
 				return
-			m._play(s.clip, 0.45)
+			m._play(s.clip, DOWN_OVER)
 		elif s.kind == "lie" and m.clip == DOWN and float(s.wait) < 0.85:
-			m._play(SITS, 0.4)
+			m._play(SITS, DOWN_OVER)
 	if s.kind == "pilot":
 		m.yaw = float(_pilots[s.on].yaw)
 		m.rig.rotation = Vector3(0, m.yaw, 0)
@@ -2245,6 +2305,8 @@ func _seated(id: String, m: LiveMan, eyes: bool, delta: float) -> void:
 
 ## What we had him do, he does no more.
 func _let_go(m: LiveMan, s: Dictionary) -> void:
+	if m.body != null and _seats[s.on].has("bow"):
+		m.body.bow = 0.0
 	if s.kind == "lie":
 		_unlie(m, s)
 	if s.own and m.pose in [s.clip, SITS]:
@@ -2269,8 +2331,9 @@ func _get_up(id: String, m: LiveMan, s: Dictionary) -> void:
 		out = x.origin + Vector3(-0.1 if s.on == "copilot" else 0.1, 0, 0.95)
 	else:
 		var on := Vector3(sin(m.yaw), 0, cos(m.yaw))
-		out = m.rig.position + on * 0.42
-		if plan != null and not plan.is_free(Vector2(out.x, out.z)):
+		# (a little further from a bunk, where his arm swings back as he turns)
+		out = m.rig.position + on * (UP_AHEAD + (0.07 if _seats[s.on].has("bow") else 0.0))
+		if plan != null and _room_before(m.rig.position, on) == Vector3.INF:
 			# (at a table: back over the bench)
 			for d: float in [0.6, 0.75, 0.9]:
 				var p := m.rig.position - on * d
@@ -2321,10 +2384,18 @@ func _rise(id: String, delta: float) -> void:
 			_unlie(m, r.s, false)
 			m.pose = SITS
 			m._play(UP, 0.4, 0.0)
-	else:
+	elif r.back or r.s.kind == "pilot":
 		m.rig.position = (r.from as Vector3).lerp(r.out, smoothstep(0.15, 1.0, float(r.t) / 1.25))
+	else:
+		# (up over his own boots, and only then a step away from it)
+		m.rig.position = (r.from as Vector3).lerp(r.out, clampf((float(r.t) - UP_STANDS) / 0.3, 0.0, 1.0))
+		if m.body != null and _seats[r.s.on].has("bow"):
+			m.body.bow = float(_seats[r.s.on].bow) * (1.0 - smoothstep(0.35, UP_STANDS, float(r.t)))
+		if float(r.t) >= UP_STANDS and m.clip == UP:
+			m.pose = "" if r.s.own and m.pose in [r.s.clip, SITS] else m.pose
+			m._stand(0.3)
 	m.rig.rotation = Vector3(0, m.yaw, 0)
-	if r.lies or float(r.t) < 1.25:
+	if r.lies or float(r.t) < (1.25 if r.back or r.s.kind == "pilot" else UP_STANDS + 0.3):
 		return
 	_rising.erase(id)
 	_let_go(m, r.s)
@@ -2340,7 +2411,8 @@ func _rise(id: String, delta: float) -> void:
 		m.total = CrewPaths.length(m.way)
 		m.gone = 0.0
 		m.doing = LiveMan.TURN if m.total > 0.12 and absf(angle_difference(m.yaw, m._heading())) > 0.9 else m.doing
-	m._stand(0.45)
+	if r.back or r.s.kind == "pilot":
+		m._stand(0.45)
 	m.wait = 0.0
 
 

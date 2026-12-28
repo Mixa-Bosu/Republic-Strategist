@@ -89,9 +89,9 @@ Minks: That leaves ten of us, sir. And you.
 [put cider bunk_cider]
 [helmet cider off]
 [do hold cider tray]
-[put you bunks_4]
-[put halves bunks_in]
-[put dumpling bunks_in_2]
+[put you bunks_6]
+[put halves bunks_in_2]
+[put dumpling bunks_in]
 [carry halves bag]
 [carry dumpling bag]
 [do hold minks book]
@@ -118,12 +118,12 @@ Nobody answers him. Dumpling looks at the boots on the ceiling. He doesn't ask.
 [face halves you]
 [look you halves]
 Halves: Our transport was nine hours late, sir. We sat on our bags on Coruscant, moaning about it the whole time.
-[after 0.3 walk halves bunk_marker]
+[after 0.3 walk halves foot_marker]
 [after 0.6 do settle halves bag]
 [face dumpling you]
 [look you dumpling]
 Dumpling: If it had been on time, they'd have put us in with Uro's lot.
-[walk dumpling bunk_finch]
+[walk dumpling past_stool_1 past_stool_2 bunk_finch]
 [do settle dumpling bar]
 [cam finch_bunk]
 Dumpling unpacks one blanket and eleven ration bars. He takes one across to Cider, who hasn't touched his tray.
@@ -146,5 +146,7 @@ Cider: ...No.
 [do nibble cider]
 [wait 0.6]
 He eats it.
+[wait_for dumpling]
+[wait 2.4]
 [fade out 1.4]
 [end]

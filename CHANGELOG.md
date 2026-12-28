@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.197 (Dec 28): The bunk room, second go
+Casper: "Dumpling still sits in the wall and when cider puts the trays away he clips his hand through the bunk to reach the top one."
+
+- **Dumpling sits on the bunk, not in it.** Nobody could really sit on a lower bunk: the mattress ended inside the pod, so everybody sat in the air before it with his shoulders in the panel of the bunk above. The lower mattresses now come out over the front on a rail, and whoever sits there leans forward a little, clear of the panel.
+- **Cider has another bunk.** The one in the corner has the end of the next bunk before its pillow, so there was never room for two on it. He has swapped with Soi, and Dumpling sits down beside him with room for both.
+- **Cider lifts the tray up in front of the top bunk**, then over its edge, and puts it down with his hand under the near rim. Before, he pushed it up through the mattress. The tray stays at the edge, where he can reach.
+- **Sitting down and getting up, in every story scene:** a man walks to a spot before the seat, turns round there and goes down over his own boots. He used to walk into the seat and turn round inside it.
+- **The same while you walk around.** Nobody's boot swings into the bunk as he turns, and he draws in a boot that's too far out, where his hips used to sink into the mattress. With a pack on his back a man stands by his bunk till he lies down, because there's no room for it under the upper one.
+- The bench at the far end is a little shorter, so there's room to turn round between it and the bunk.
+- On the first night Halves no longer squeezes past Dumpling at the door. When Uro's team is home, they leave the bunk room one after the other.
+- For other code: `LivePlace.up_to()` says where somebody who's sent to a seat walks to. Story marks `foot_ID` (the ladder end of an upper bunk), `past_stool_1`, `past_stool_2` and `bunks_6`; `bunk_soi_2` is gone, because his bunk is the one in the corner now. A seat with `bow` leans whoever sits on it forward.
+
 ## v0.196 (Dec 28): Miasma Company finds its words
 Casper: "Yeah lets give them a bunch of lines so we can prep for when they board."
 

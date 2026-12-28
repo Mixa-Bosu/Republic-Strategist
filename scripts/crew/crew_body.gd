@@ -113,6 +113,7 @@ var _centre := 0.0            # and how much his hips keep over his boots
 var _give := 0.0              # how much of a lean his clip may keep past that (a gesture's)
 var _once := 0.0              # he's in the middle of a one-off move: ducking, laughing
 var _over := Vector3.ZERO     # the place over his boots (world)
+var _far_out: Foot            # a boot he can't reach from where his hips are
 var _turn := {}               # the turn he's in: {by, secs, t, steps}
 
 
@@ -261,7 +262,7 @@ func carried(by: Vector3) -> void:
 
 ## The middle of his two feet on the deck (world), where he'd stand up.
 func over_feet() -> Vector3:
-	var a := rig.global_position + rig.global_basis.z.normalized() * 0.38
+	var a := rig.global_position + rig.global_basis.z.normalized() * 0.475   # (where they are when he sits)
 	if not _feet.is_empty() and not _fresh:
 		var b: Vector3 = (_feet[0].at + _feet[1].at) * 0.5 - rig.global_basis.z.normalized() * 0.035
 		if _flat(b - rig.global_position).length() < 0.7:
@@ -712,6 +713,11 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			_next_step()
 		else:
 			_next_of_turn(me, goal)
+	elif still and not busy and _far_out != null:
+		# (sitting down, he draws the boot in that's too far out before him:
+		# it would pull him off the edge)
+		_begin_step(_far_out, 0.34, 0.035)
+	_far_out = null
 
 	# Where they come out, and how far his hips must give for that.
 	var give := Vector3.ZERO
@@ -768,8 +774,11 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		var d: Vector3 = outs[i][0] - h
 		if d.length() > long:
 			var side := minf(_flat(d).length(), long * 0.95)
-			drop = maxf(drop, -d.y - sqrt(long * long - side * side))
-	give.y -= minf(drop, 0.16 if walking or still else 0.08)
+			var less := -d.y - sqrt(long * long - side * side)
+			if less > maxf(drop, 0.003) and f.step < 0.0 and f.off.length() > 0.06:
+				_far_out = f
+			drop = maxf(drop, less)
+	give.y -= minf(drop, 0.16 if walking else (0.03 if still else 0.08))
 	if _fresh:
 		_hip = give
 		_hip_v = Vector3.ZERO
