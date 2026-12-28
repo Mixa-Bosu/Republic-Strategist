@@ -1384,6 +1384,23 @@ func _strip_say(id: String, text: String, radio: bool, shown: String, colour: Co
 	_strip.reset_size()
 
 
+## Words over a shot of ships ([cine]), where nobody stands: along the bottom,
+## the same as somebody on the radio in here. words() moves them on.
+func say_over(id: String, text: String, radio: bool, shown: String, colour: Color) -> void:
+	_hush_line()
+	_strip_say(id, text, radio, shown, colour)
+	_line = _strip
+
+
+func words(delta: float) -> void:
+	_step_lines(delta)
+	if asking and _ask_all > 0.0:
+		_ask_left -= delta
+		_ask_bar.value = _ask_left / _ask_all
+		if _ask_left <= 0.0:
+			_pick(-1)
+
+
 func typing() -> bool:
 	if _line == _strip:
 		return _strip_line != null and _strip_line.typing()
@@ -1632,12 +1649,7 @@ func step(delta: float) -> void:
 		_walk_you(delta)
 	walkabout.tick(delta)
 	_step_view(delta)
-	_step_lines(delta)
-	if asking and _ask_all > 0.0:
-		_ask_left -= delta
-		_ask_bar.value = _ask_left / _ask_all
-		if _ask_left <= 0.0:
-			_pick(-1)
+	words(delta)
 	_hint_fade -= delta
 	_hint.modulate.a = clampf(_hint_fade / 1.5, 0.0, 1.0) * 0.9 * (1.0 - _black())
 	_hint.visible = _hint_fade > 0.0
@@ -2139,9 +2151,16 @@ func key_pressed(e: InputEvent) -> bool:
 		if e.keycode == KEY_V and not locked:
 			swap_view()
 			return true
-		if asking:
-			var n: int = e.keycode - KEY_1 if e.keycode >= KEY_1 and e.keycode <= KEY_9 else e.keycode - KEY_KP_1
-			if n >= 0 and n < options.get_child_count():
-				(options.get_child(n) as Button).pressed.emit()
-				return true
+		return answered(e)
 	return false
+
+
+## The number of an answer.
+func answered(e: InputEvent) -> bool:
+	if not asking or not e is InputEventKey or not e.pressed or e.echo:
+		return false
+	var n: int = e.keycode - KEY_1 if e.keycode >= KEY_1 and e.keycode <= KEY_9 else e.keycode - KEY_KP_1
+	if n < 0 or n >= options.get_child_count():
+		return false
+	(options.get_child(n) as Button).pressed.emit()
+	return true

@@ -58,6 +58,7 @@ var _pen_with := "vale"
 var _shrugs: Array = []           # [ColdRennShrug, seconds]
 var _u := 0.0
 var _tip_off := Vector3(-0.07, -0.05, 0.06)
+var _there := Transform3D.IDENTITY                 # the pen as Vale holds it out, from where the board is held out
 var _slow := Vector3.INF
 
 
@@ -332,6 +333,7 @@ func _tick_sign(dt: float) -> void:
 	if past.call(GIVEN + 0.45):
 		hands.free_up("l")
 		hands.grips("l", "")
+	if past.call(GIVEN + 0.20):
 		_vh.to("r", "waits", _waits, 0.7, Vector3(0.8, -0.7, -0.3))
 	if past.call(GIVEN + 0.8):
 		p.done.emit("sign")
@@ -343,12 +345,17 @@ func _edge() -> Array:
 	return _his(renn, board.global_transform.orthonormalized() * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -lies), 0.0)
 
 
-## His right hand to the end of the pen that's held out to him, and there again as he gives it back.
+const PADS := Vector3(-0.0352, 0.0404, 0.0318)   ## from his palm to between his thumb and his first finger as he holds a pen (his hand's own frame)
+
+## His right hand to the end of the pen that's held out to him, and there again as
+## he gives it back: they both have it for a moment.
 func _takes() -> Array:
 	var x := _held_out()
-	var end := x.origin + x.basis.z * 0.13 - x.basis.x * 0.05 + Vector3.UP * 0.085
+	if _pen_with == "vale" and _sign < GIVEN:
+		_there = x.affine_inverse() * pen.global_transform
 	var f := (-x.basis.z * 0.80 - x.basis.x * 0.45 - Vector3.UP * 0.10).normalized()
-	return _his(renn, Transform3D(_hand(f, -x.basis.x * 0.8 - Vector3.UP * 0.6), end + x.basis.x * 0.075), 0.3)
+	var hand := _hand(f, -x.basis.x * 0.8 - Vector3.UP * 0.6)
+	return _his(renn, Transform3D(hand, x * _there * Vector3(0, PEN_LONG - 0.024, 0) - hand * PADS), 0.3)
 
 
 ## ... so that the pen in it is on the line.

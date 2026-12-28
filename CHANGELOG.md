@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.228 (Dec 28): Talk over the ships, and Renn's pen
+Seen while filming the clips of Umbara.
+
+- **What the crew say while you watch ships** sits in the small box along the bottom now, with who is on the comm, and goes on by itself, like everywhere else in the story. Three scenes still had the big box from the old picture story over a third of the picture: the catch of Renn's ship, the news of the Vigilant and parts of the opening. You answer with 1 and 2 there too.
+- **Renn hands the pen over** at the signing. It flew the last bit from Vale's hand to his by itself; now both their hands are on it for a moment.
+
 ## v0.227 (Dec 28): Umbara: elbows, wrists and boots
 Casper: "also check for animation and correct skeletal structure/positioning so no one looks whack". Every joint of every man in the nine scenes of Cold Store Nine was measured, and every man looked at from head to boots, from in front and from the side.
 

@@ -734,7 +734,11 @@ func _num(step: Dictionary, n: int, fallback: float) -> float:
 
 ## A live scene gets the mouse and the keys first (V, Esc, looking round).
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or not live.on() or paused:
+	if not is_visible_in_tree() or paused:
+		return
+	if not live.on():
+		if live.answered(event):
+			get_viewport().set_input_as_handled()
 		return
 	var mine := live.key_pressed(event)
 	if not mine and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
@@ -784,7 +788,7 @@ func _on_next() -> void:
 
 
 func _process(delta: float) -> void:
-	_next_hint.visible = _waiting and not _typing
+	_next_hint.visible = _waiting and not _typing and not _live_line
 	if _typing:
 		var before := _text.visible_characters
 		_typing = _line.tick(delta)
@@ -798,6 +802,8 @@ func _process(delta: float) -> void:
 	if live.on() or _settle > 0:
 		_next_hint.visible = false
 		_live_frame(delta)
+	else:
+		live.words(delta)
 	_clock += delta
 	_move_stage(delta)
 	_place_actors(delta)
@@ -833,6 +839,14 @@ func _say(who: String, text: String, over := false) -> void:
 		else:
 			live.say(who, text, over or who.to_lower() in ON_THE_RADIO, display, Color(info.get("color", Cast.info(cid).get("col", "#e9b824"))))
 		return
+	if _in_space():
+		_hush()
+		_box_on(false)
+		_name_plate.visible = false
+		_live_line = true
+		_waiting = true
+		live.say_over(who, text, who != "" and (over or who.to_lower() in ON_THE_RADIO), display, Color(info.get("color", Cast.info(cid).get("col", "#e9b824"))))
+		return
 	_name_plate.visible = display != ""
 	_name_label.text = display
 	var col := Color(info.get("color", "#e9b824"))
@@ -863,8 +877,17 @@ func _hush() -> void:
 		_line.stop()
 
 
+## A shot of ships is what you see: the words sit small along the bottom, as they
+## do in the scenes played in real time, and go on by themselves.
+func _in_space() -> bool:
+	return not live.on() and _cine.shot != null and _cine.visible and not _holocall
+
+
 func _show_choice(step: Dictionary) -> void:
-	if live.on():
+	if live.on() or _in_space():
+		_hush()
+		_box_on(false)
+		_name_plate.visible = false
 		_picks = step.options.map(func(o): return [o.text, o.goto])
 		live.ask(LiveStage.filled(step.text), step.options.map(func(o): return LiveStage.filled(o.text)), float(_timer[0]) if not _timer.is_empty() else 0.0)
 		_choices = live.options
