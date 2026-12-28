@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.206 (Dec 28): The landing's music fades later
+Casper, of the fade in v0.202: "The fade happens too soon"
+
+- **The theme stays at full through the landing.** It starts to go down when their leader's hand sends the squad on into the ship, seven seconds before the scene ends, and no longer as the first man steps onto the hatch.
+- **The fade runs across the cut.** As the scene ends the theme is where it would sit under a fight, and what is left of it goes in the fight's first three and a half seconds while the deck's own song comes up.
+
 ## v0.205 (Dec 28): Sweeping without the shakes, and "Sir, could you move?"
 Casper: "When a trooper is sweeping in the mess they start shaking and clipping through themselves, looks real awkward." And: "if you stand still for too long blocking someone they will start asking stuff like 'Sir, sorry to be a pain but could you move?' 'Sir, excuse me.'"
 

@@ -2020,13 +2020,16 @@ const L_LOW := 1.3
 const L_PILOT := 1.75          ## the pilot's button
 const L_HATCH := 1.6           ## her hatch comes down in this
 const L_FIRST := 0.1           ## the first man is at its sill this long after it is down
-## The ride's music goes down with them, from the first boot on the hatch to
-## the end of the scene, so that the fight's own comes up out of quiet (Casper,
+## The ride's music stays up through the landing and goes down as the squad
+## moves off into the ship, so that it is at the level it would have under a
+## fight as the scene ends; what is left goes in the fight's first seconds
+## (main._board_prize: Sfx.let_go) while the deck's own song comes up. Casper,
 ## Dec 28: "The music needs to fade from when they leave the Nu Class shuttle
-## to when they start the battle, it currently just cuts off"). Only where
-## the scene is told to (`music_sinks`): the fight that follows has other music.
-const L_MUSIC := -22.0         ## where it has sunk to, dB: just under the bay's own sound, so it is heard thinning out all the way
-const L_MUSIC_BY := 0.4        ## ... this long before the scene is over
+## to when they start the battle, it currently just cuts off", and of a fade
+## that began with the first boot on the hatch: "The fade happens too soon".
+## Only where the scene is told to (`music_sinks`): the fight that follows
+## has other music.
+const L_MUSIC := -16.0         ## where it has sunk to as the scene ends, dB
 const L_ROOM_OUT := 2.6        ## the bay's own sound takes this long to go, under the first moments of the fight: no hard edge there either
 const L_RUNS := 4.14           ## the pace "run_to_knee" is entered at
 const L_BOSS := 0.9            ## their leader is on his way this long after the last man is at the sill
@@ -2590,8 +2593,8 @@ static func land(opts := {}) -> CineShot:
 	s.beds = [[0.0, -1.0, "room_hangar", -5.0, 0.8], [0.0, -1.0, "fire_loop", -10.0, 0.8]]
 	s.beds_out = L_ROOM_OUT
 	if bool(o.get("music_sinks", false)):
-		var first := float(cut.open) + L_HATCH + L_FIRST
-		s.music = [[first, L_MUSIC, float(cut.end) - L_MUSIC_BY - first]]
+		var off := float(cut.go)
+		s.music = [[off, L_MUSIC, float(cut.end) - off]]
 	var t_shut := 1.0e9
 	for m in sc.men:
 		for k in 6:
