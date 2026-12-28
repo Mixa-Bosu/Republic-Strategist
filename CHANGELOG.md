@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.213.1 (Dec 28): Nobody is drawn behind your back
+- Every clone in the game was drawn in full even when he stood behind you or a deck's length away, because the margin round him came out as 90 metres instead of 0.7. It is one metre now. On the ship and in the hangar that is about half the triangles, and the picture is the same.
+
 ## v0.213 (Dec 28): The cleaner's cart keeps quiet
 Casper: "Actually lets remove the dialogue and only add it if the player looks really stuck".
 

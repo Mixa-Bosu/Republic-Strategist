@@ -181,7 +181,7 @@ var gun_rest = null
 var gun_away := false                              # it's somewhere else: his hands are empty
 var both_hands := false                            # somebody else keeps his arms round it, whatever his clip
 var slung := 0.0
-const BENDS := 0.7                                 # metres his meshes may be off where he'd stand up straight
+const BENDS := 1.0                                 # metres his meshes may be off where he'd stand up straight
 const SLUNG_AT := Vector3(-0.05, -0.15, -0.12)     # the grip, from his right shoulder: out, down, back
 const SLUNG_WAY := Vector3(0.1, -1.0, 0.04)        # where the barrel points: it hangs, however he bends
 var _sling: Array[MeshInstance3D] = []             # the strap it hangs by, in three straight bits
@@ -543,9 +543,12 @@ func worn_at(thing: Node3D, part: String) -> Transform3D:
 ## leaves out what isn't in the picture there: a man flat on his back loses his
 ## head when you look down at him, and Soi lost his sat over his dinner.
 ## `metres` is how far off they may be; never less than a man who bends.
+## (The margin counts in the mesh's own measure, and his is in centimetres: as
+## it stood, 0.7 was 90 metres, and everybody behind you was drawn in full.)
 func lies_down(metres: float) -> void:
-	for mi in _model.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).extra_cull_margin = maxf(metres, BENDS)
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		var k := mi.global_basis.get_scale().x if mi.is_inside_tree() else 1.0
+		mi.extra_cull_margin = maxf(metres, BENDS) / maxf(k, 0.01)
 
 
 ## From his model as it stands at rest to where a bone has carried it (world).
