@@ -1,6 +1,6 @@
 class_name CineBreak
 extends RefCounted
-## A big ship whose back breaks (v0.219, for the end of the Bastion: the line
+## A big ship whose back breaks (v0.220, for the end of the Bastion: the line
 ## says "The Bastion breaks apart behind her", and she stayed in one piece).
 ##
 ## Her hull is there twice, once as her bow and once as her stern. A shader
