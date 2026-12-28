@@ -62,7 +62,7 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 	var pitch := atan2(rake.y, rake.x)
 	var mid := Vector3(0, (CANOPY_TOP + CANOPY_SILL) / 2.0, (ROOF_FROM + FRONT) / 2.0)
 	for x in [-HALF_W, -1.25, 0.0, 1.25, HALF_W]:
-		var st := RoomDressing._box(root, Vector3(0.12 if absf(x) < HALF_W else 0.16, 0.1, rake_len + 0.1), Vector3(x, mid.y, mid.z), trim)
+		var st := RoomDressing._box(root, Vector3(0.12 if absf(x) < HALF_W else 0.16, 0.1, rake_len + 0.1), Vector3(x, mid.y, mid.z), CockpitFit.trim())
 		st.rotation.x = -pitch
 	for k in [0.0, 0.55, 1.0]:
 		var at := Vector3(0, CANOPY_SILL + rake.y * k, FRONT + rake.x * k)
@@ -82,75 +82,12 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 	glass.material_override = gm
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(glass)
-	# The dash: a long console under the glass, its top tipped toward the seats,
-	# a screen in front of each seat and a radar between them.
-	var dash_d := 0.95
-	RoomDressing._box(root, Vector3(HALF_W * 2.0 - 0.1, 0.9, dash_d), Vector3(0, 0.45, FRONT + dash_d / 2.0), dark)
-	var top := RoomDressing._box(root, Vector3(HALF_W * 2.0 - 0.2, 0.06, 0.62), Vector3(0, 0.97, FRONT + dash_d - 0.22), trim)
-	top.rotation.x = 0.42
-	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(0, 0, FRONT + dash_d / 2.0)), Vector3(HALF_W * 2.0, 0, dash_d + 0.1))
-	for e in [[PILOT.x, 3, Color("ffb347")], [0.0, 1, Color("6fe39a")], [COPILOT.x, 0, RoomDressing.BLUE]]:
-		var scr := MeshInstance3D.new()
-		var sq := QuadMesh.new()
-		sq.size = Vector2(0.62, 0.36) if e[0] != 0.0 else Vector2(0.42, 0.34)
-		scr.mesh = sq
-		scr.position = Vector3(float(e[0]), 1.06, FRONT + dash_d - 0.2)
-		scr.rotation.x = -0.6
-		scr.material_override = RoomScreens.screen_material(int(e[1]), e[2], float(e[0]) * 3.1 + 7.0, sq.size.x / sq.size.y)
-		root.add_child(scr)
-		RoomDressing._box(root, Vector3(sq.size.x + 0.06, sq.size.y + 0.06, 0.03), scr.position + Vector3(0, -0.01, -0.02), dark).rotation.x = -0.6
-	# Switch rows along the dash, blinking.
-	for k in 18:
-		var x := -HALF_W + 0.35 + k * ((HALF_W * 2.0 - 0.7) / 17.0)
-		if absf(x - PILOT.x) < 0.38 or absf(x - COPILOT.x) < 0.38 or absf(x) < 0.26:
-			continue
-		var col: Color = [Color("ff4a3a"), Color("ffcf6a"), Color("6fe39a"), RoomDressing.BLUE][k % 4]
-		var pip := RoomDressing._box(root, Vector3(0.05, 0.02, 0.04), Vector3(x, 1.03, FRONT + dash_d - 0.24), RoomDressing._emit(col, 1.3))
-		info.blinkers.append({"node": pip, "speed": 0.7 + (k * 37 % 10) * 0.25, "phase": k * 1.7})
-	# Yokes in front of the seats, the throttles between them.
-	for x in [PILOT.x, COPILOT.x]:
-		RoomDressing._box(root, Vector3(0.06, 0.06, 0.4), Vector3(x, 0.78, FRONT + dash_d + 0.15), trim)
-		RoomDressing._box(root, Vector3(0.42, 0.06, 0.05), Vector3(x, 0.8, FRONT + dash_d + 0.36), dark)
-		for s in [-1.0, 1.0]:
-			RoomDressing._box(root, Vector3(0.05, 0.16, 0.05), Vector3(x + s * 0.2, 0.86, FRONT + dash_d + 0.36), dark)
-	RoomDressing._box(root, Vector3(0.34, 0.72, 0.62), Vector3(0, 0.36, PILOT.z - 0.05), dark)
-	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(0, 0, PILOT.z - 0.05)), Vector3(0.36, 0, 0.64))
-	for k in 3:
-		var lever := RoomDressing._box(root, Vector3(0.035, 0.2, 0.035), Vector3(-0.08 + k * 0.08, 0.82, PILOT.z - 0.12 + k * 0.03), trim)
-		lever.rotation.x = -0.35 + k * 0.1
-		RoomDressing._box(root, Vector3(0.06, 0.05, 0.06), lever.position + Vector3(0, 0.11, -0.03), RoomDressing._emit(Color("ff4a3a") if k == 1 else Color("dde6f2"), 1.0))
+	CockpitFit.fit(root, info, HALF_W, FRONT, CANOPY_TOP, ROOF_FROM, PILOT, COPILOT)
 	# The seats: Hunker's turned half round to the cabin, his co-pilot's empty.
 	info.pilot_seat = seat(root, PILOT, Vector3(0.6, 0, 1.6))
 	info.copilot_seat = seat(root, COPILOT, COPILOT + Vector3(0, 0, -1))
 	for p in [PILOT, COPILOT]:
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, p), Vector3(0.6, 0, 0.6))
-	# Overhead: a switch panel over the seats, hanging from the roof's edge.
-	RoomDressing._box(root, Vector3(1.9, 0.12, 0.7), Vector3(0, CANOPY_TOP - 0.06, ROOF_FROM + 0.4), dark)
-	for k in 14:
-		var col: Color = [Color("ffcf6a"), RoomDressing.BLUE, Color("6fe39a")][k % 3]
-		var pip := RoomDressing._box(root, Vector3(0.05, 0.02, 0.05), Vector3(-0.8 + (k % 7) * 0.27, CANOPY_TOP - 0.13, ROOF_FROM + 0.25 + (k / 7) * 0.3), RoomDressing._emit(col, 1.2))
-		info.blinkers.append({"node": pip, "speed": 0.5 + (k * 13 % 7) * 0.3, "phase": k * 2.3})
-	# Behind the seats: the nav station on the left, systems on the right.
-	for s in [-1.0, 1.0]:
-		var cx: float = s * (HALF_W - 0.4)
-		RoomDressing._box(root, Vector3(0.6, 0.9, 1.5), Vector3(cx, 0.45, 0.6), dark)
-		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(cx, 0, 0.6)), Vector3(0.62, 0, 1.5))
-		RoomDressing._box(root, Vector3(0.62, 0.05, 1.52), Vector3(cx, 0.92, 0.6), trim)
-		ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(cx - s * 0.3, 0, -0.15), Vector3(cx - s * 0.3, 0, 1.35), Vector3(-s, 0, 0), "hangar", 0.9, 1.0, 1.5)
-		for k in 12:
-			var key: Color = [Color("e8eef5"), Color("ffcf6a"), RoomDressing.BLUE, Color("ff4a3a")][(k * 5) % 4]
-			var pip := RoomDressing._box(root, Vector3(0.04, 0.02, 0.06), Vector3(cx - s * (0.02 + 0.13 * (k % 2)), 0.955, 0.0 + k * 0.11), RoomDressing._emit(key, 1.1))
-			info.blinkers.append({"node": pip, "speed": 0.4 + (k * 17 % 7) * 0.3, "phase": k * 1.9})
-		var scr := MeshInstance3D.new()
-		var sq := QuadMesh.new()
-		sq.size = Vector2(1.2, 0.6)
-		scr.mesh = sq
-		scr.position = Vector3(s * (HALF_W - 0.19), 1.55, 0.6)
-		scr.rotation.y = -s * PI / 2.0
-		scr.material_override = RoomScreens.screen_material(1 if s < 0.0 else 4, Color("6fe39a") if s < 0.0 else RoomDressing.BLUE, 11.0 + s, 2.0)
-		root.add_child(scr)
-		RoomDressing._box(root, Vector3(0.04, 0.7, 1.32), Vector3(s * (HALF_W - 0.15), 1.55, 0.6), dark)
-		RoomScreens.light_panel(root, 0.5, 0.7, Vector3(s * (HALF_W - 0.18), 1.5, 2.2), -s * PI / 2.0, 3.0 + s)
 	# The back wall with the lift in it.
 	var door_w := 1.5
 	var door_h := 2.3
@@ -171,15 +108,16 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 		"car": root.position + car_at, "step": root.position + Vector3(0, 0, BACK - 1.2), "out_yaw": 0.0}
 	# Light: a cool wash from the roof, the dash's glow, a warm lamp over the seats.
 	ShipKit.ceiling_panel(root, Vector3(0, CANOPY_TOP - 0.02, 1.3), 0.7, 1.4, Color("cfe0ff"), 1.1)
-	ShipKit.probe(root, Vector3(0, CANOPY_TOP / 2.0, (BACK + FRONT) / 2.0), Vector3(HALF_W * 2.0 + 0.2, CANOPY_TOP + 0.4, depth + 0.4), Color("7a8caa"), 0.55, 0.5)
-	for e in [[Vector3(0, 2.1, 1.3), Color("bcd0ee"), 1.9, 6.0], [Vector3(0, 1.45, FRONT + 1.2), Color("7fb8ff"), 1.3, 3.2],
-			[Vector3(0, 2.2, -0.9), Color("ffd2a0"), 1.2, 3.6]]:
+	ShipKit.probe(root, Vector3(0, CANOPY_TOP / 2.0, (BACK + FRONT) / 2.0), Vector3(HALF_W * 2.0 + 0.2, CANOPY_TOP + 0.4, depth + 0.4), Color("7a8caa"), 0.85, 0.5)
+	for e in [[Vector3(0, 1.75, 1.3), Color("bcd0ee"), 1.9, 6.0], [Vector3(0, 1.45, FRONT + 1.2), Color("7fb8ff"), 1.3, 3.2],
+			[Vector3(0, 1.8, -0.9), Color("ffd2a0"), 1.2, 3.6]]:
 		var l := OmniLight3D.new()
 		l.position = e[0]
 		l.light_color = e[1]
 		l.light_energy = e[2]
 		l.omni_range = e[3]
 		l.omni_attenuation = 1.2
+		l.light_specular = 0.06      # (no white blot of it on the roof)
 		root.add_child(l)
 	info.spawn = info.lift.step
 	info.spawn_yaw = 0.0
@@ -725,7 +663,7 @@ static func seat(parent: Node3D, at: Vector3, face: Vector3) -> Node3D:
 	s.look_at(parent.global_transform * face if parent.is_inside_tree() else parent.position + face, Vector3.UP, true)
 	# v0.57: a real pilot's chair, its foot let into the deck so the cushion
 	# stays at 0.42 m.
-	var chair := ShipKit.prop(s, "seat", "Seat", Vector3(0, -0.128, 0.0), 0.0, Color(0.62, 0.64, 0.7))
+	var chair := ShipKit.prop(s, "seat", "Seat", Vector3(0, -0.128, 0.0), 0.0, Color(0.36, 0.37, 0.41))
 	if chair:
 		return s
 	var frame := Models.mat(Color("2a323d"), 0.7, 0.4)

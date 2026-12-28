@@ -30,6 +30,7 @@ func _init() -> void:
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
 	_vp.msaa_3d = msaa
+	_vp.add_to_group(Picture.VIEWS)
 	_vp.size = Vector2i(1280, 720)
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_vp.audio_listener_enable_3d = false

@@ -479,12 +479,12 @@ static func _hangar(s: CineShot, rng: RandomNumberGenerator) -> Dictionary:
 	root.name = "WreckHangar"
 	root.position = SET_AT
 	s.add_child(root)
-	var hull := Models.mat(Color(0.27, 0.28, 0.32), 0.45, 0.6)
-	var floor_m := Models.mat(Color(0.18, 0.185, 0.21), 0.55, 0.42)
-	var trim := Models.mat(Color(0.38, 0.4, 0.46), 0.5, 0.45)
-	var panel := Models.mat(Color(0.19, 0.2, 0.24), 0.45, 0.6)
+	var hull := HullPaint.room(Color(0.28, 0.29, 0.325), 26.0, 0.68, 0.3, 0.2, true)
+	var floor_m := HullPaint.room(Color(0.20, 0.205, 0.225), 18.0, 0.58, 0.8)
+	var trim := HullPaint.room(Color(0.38, 0.40, 0.45), 30.0, 0.5, 0.2, 0.2, true)
+	var panel := HullPaint.room(Color(0.19, 0.195, 0.23), 16.0, 0.6, 0.45, 0.2, true)
 	var scorch := Models.mat(Color(0.03, 0.028, 0.028), 0.2, 0.95)
-	var leaf := Models.mat(Color(0.3, 0.32, 0.38), 0.55, 0.5)
+	var leaf := HullPaint.room(Color(0.32, 0.34, 0.39), 12.0, 0.55, 0.6)
 	var hw := BAY.x * 0.5
 	var mw := MOUTH.x * 0.5
 	var zf := -BAY.z * 0.5      # the doorway's plane
@@ -532,6 +532,7 @@ static func _hangar(s: CineShot, rng: RandomNumberGenerator) -> Dictionary:
 	dim.omni_range = 70.0
 	dim.omni_attenuation = 0.5
 	dim.position = Vector3(0, BAY.y - 2.0, 2.0)
+	dim.light_specular = 0.15      # (one lamp for the whole bay: no hot spot of it on the deck)
 	root.add_child(dim)
 	var dim2 := dim.duplicate() as OmniLight3D
 	dim2.light_energy = 1.2
@@ -589,7 +590,8 @@ static func _hangar(s: CineShot, rng: RandomNumberGenerator) -> Dictionary:
 	for i in mm.instance_count:
 		var from_x := rng.randf_range(-mw * 0.9, mw * 0.95)
 		falls.append([Vector3(from_x, MOUTH.y - rng.randf_range(0.2, 2.5), zf + rng.randf_range(-0.6, 0.6)), rng.randf() * 1.6, rng.randf_range(0.9, 1.6), Vector3(rng.randf_range(-1.2, 1.2), 0, rng.randf_range(0.3, 2.6))])
-	# Droid fighters that never launched, dark on the deck.
+	# Droid fighters that never launched, dark in their racks: each hangs from
+	# an arm off the wall by two clamps, over a tray on the deck.
 	var racks := Models.load_model(HoloMap.SHIP_MODELS.get("vulture", []))
 	if racks != null:
 		var vb := Models.bounds(racks, Transform3D.IDENTITY)
@@ -597,9 +599,21 @@ static func _hangar(s: CineShot, rng: RandomNumberGenerator) -> Dictionary:
 		for i in 4:
 			var v: Node3D = racks if i == 0 else racks.duplicate()
 			v.scale = v.scale * vk
-			v.position = Vector3((hw - 7.0) * (-1.0 if i % 2 == 0 else 1.0), -vb.position.y * vk, zf + 24.0 + (i / 2) * 14.0)
-			v.rotation_degrees = Vector3(0, 90.0 if i % 2 == 0 else -90.0, 0)
+			var side := -1.0 if i % 2 == 0 else 1.0
+			var vh := vb.size.y * vk
+			var at := Vector3((hw - 5.4) * side, 3.1, zf + 24.0 + (i / 2) * 14.0)
+			v.position = at + Vector3(0, -vb.position.y * vk, 0)
+			v.rotation_degrees = Vector3(0, -90.0 * side, 0)
 			root.add_child(v)
+			var top := at.y + vh + 0.75
+			for z in [-0.95, 0.95]:
+				_slab(root, Vector3(6.6, 0.5, 0.36), Vector3((hw - 3.3) * side, top, at.z + z), Vector3.ZERO, trim)
+				_slab(root, Vector3(3.9, 0.3, 0.26), Vector3((hw - 1.9) * side, top - 1.25, at.z + z), Vector3(0, 0, -38.0 * side), trim)
+				for x in [-1.0, 1.0]:
+					_slab(root, Vector3(0.24, 1.3, 0.3), Vector3(at.x + x * 1.05, top - 0.7, at.z + z), Vector3(0, 0, 9.0 * x), leaf)
+			_slab(root, Vector3(1.1, 0.34, 3.2), Vector3(at.x, top + 0.05, at.z), Vector3.ZERO, leaf)
+			_slab(root, Vector3(0.1, 0.18, 0.5), Vector3((hw - 6.65) * side, top, at.z), Vector3.ZERO, _lit(Color(1.0, 0.16, 0.08), 1.3))
+			_slab(root, Vector3(5.4, 0.16, 4.6), Vector3(at.x, 0.08, at.z), Vector3.ZERO, leaf)
 	return {"root": root, "fires": fires, "lamps": lamps, "mm": mm, "falls": falls}
 
 

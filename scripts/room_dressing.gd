@@ -971,6 +971,7 @@ static func lift_car(parent: Node3D, at: Vector3, w: float, h: float, d: float) 
 	l.light_color = Color("dfe9ff")
 	l.light_energy = 0.8
 	l.omni_range = maxf(w, d) + 0.5
+	l.light_specular = 0.08
 	l.omni_attenuation = 1.2
 	l.position = at + Vector3(0, h - 0.4, 0)
 	parent.add_child(l)

@@ -191,6 +191,7 @@ func _init() -> void:
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
 	_vp.msaa_3d = CineStage.msaa
+	_vp.add_to_group(Picture.VIEWS)
 	_vp.size = Vector2i(1280, 720)
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_vp.audio_listener_enable_3d = true
@@ -210,6 +211,7 @@ func _init() -> void:
 	_vp.add_child(cam)
 	_world = WorldEnvironment.new()
 	_vp.add_child(_world)
+	Picture.soften(_vp)
 	for l: DirectionalLight3D in [_rim, _key]:
 		l.light_cull_mask = MEN_LAYER
 		l.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY

@@ -375,12 +375,13 @@ func _build_war() -> void:
 	_foot([["F5", "Quicksave"], ["F9", "Quickload"], ["Space", "Pause the war"]])
 
 
-## The bottom of the pane: the voices, and the keys worth knowing.
+## The bottom of the pane: the voices, the picture, and the keys worth knowing.
 func _foot(list: Array) -> void:
 	var push := Control.new()
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_box.add_child(push)
 	_box.add_child(_voices())
+	_box.add_child(_picture())
 	var keys := HBoxContainer.new()
 	keys.add_theme_constant_override("separation", 8)
 	_box.add_child(keys)
@@ -451,6 +452,26 @@ func _voices() -> Control:
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(82, 36)
 		UITheme.tab_style(b, Voice.level() == i)
+		h.add_child(b)
+	return h
+
+
+## How finely it's drawn: tried out at once, right behind the menu.
+func _picture() -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 7)
+	h.add_child(UITheme.line_icon("eye", 21, UITheme.LINE))
+	var l := UITheme.label("Picture", 17)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	for i in Picture.LEVELS.size():
+		var b := UITheme.button(String(Picture.LEVELS[i]), func():
+			Picture.set_level(i, get_tree())
+			_build())
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(82, 36)
+		b.tooltip_text = Picture.ABOUT[i]
+		UITheme.tab_style(b, Picture.level() == i)
 		h.add_child(b)
 	return h
 

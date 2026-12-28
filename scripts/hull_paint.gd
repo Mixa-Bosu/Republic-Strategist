@@ -18,6 +18,7 @@ const PLATES_N := "res://assets/ship/hull/hull_plates_n.png"
 const SHIPS := {
 	"ministry_shuttle": {"metres": 26.0, "glass": ["darkwindow"], "engine": ["blueengineglow"], "tile": 15.0, "upright": true, "pane": Vector2(0.86, 1.46),
 		"lamps": {"whitelight": 1.3, "redglow": 1.2, "bluelight": 0.9, "yellowglow": 1.0}},
+	"republic_frigate": {"metres": 139.0, "glass": ["glass"], "engine": ["engine"], "windows": 1.0, "bell": -52.0},
 }
 
 const SHADER := "

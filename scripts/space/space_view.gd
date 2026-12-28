@@ -329,7 +329,7 @@ func _first_view(b: Dictionary) -> void:
 func _show() -> void:
 	visible = true
 	_ui.visible = true
-	get_viewport().msaa_3d = Viewport.MSAA_4X   # thin hulls against black: every edge shows
+	Picture.in_space(true, get_tree())   # thin hulls against black: every edge shows
 	_cam.make_current()
 
 
@@ -351,7 +351,7 @@ func close() -> void:
 	visible = false
 	_ui.visible = false
 	_release_mouse()
-	get_viewport().msaa_3d = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", 0)
+	Picture.in_space(false, get_tree())
 	_hud.shut()
 	closed.emit()
 

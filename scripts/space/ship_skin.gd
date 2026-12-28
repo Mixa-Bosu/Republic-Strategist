@@ -270,6 +270,8 @@ static func dress(model: Node, kind: String, length: float) -> void:
 		if mesh == null:
 			continue
 		for i in mesh.get_surface_count():
+			if (mi as MeshInstance3D).get_surface_override_material(i) is ShaderMaterial:
+				continue      # (HullPaint has been here)
 			var own := (mi as MeshInstance3D).material_override
 			var m := (own if own != null else mesh.surface_get_material(i)) as BaseMaterial3D
 			if m == null:

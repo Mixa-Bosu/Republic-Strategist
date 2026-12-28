@@ -185,14 +185,44 @@ void fragment() {
 
 const DISC_SHADER := "
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-// The mouth of an engine: white hot in the middle.
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+// Looking into an engine: a dark bell with vanes round it, the fire at the
+// bottom of it, white hot in the middle. The fire lies deeper than the lip,
+// so it slides behind the vanes as the camera moves.
 uniform vec4 col : source_color = vec4(0.6, 0.8, 1.0, 1.0);
 uniform float power = 1.0;
+varying vec3 eye;
+void vertex() {
+	eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - VERTEX;
+}
+float ring(float r, float at, float w) {
+	float px = fwidth(r);
+	return smoothstep(at - w - px, at - w, r) * smoothstep(at + w + px, at + w, r);
+}
 void fragment() {
-	float d = length(UV * 2.0 - 1.0);
-	float a = smoothstep(1.0, 0.72, d);
-	ALBEDO = mix(col.rgb, vec3(1.0), smoothstep(0.9, 0.2, d) * 0.85) * a * power * 1.15;
+	vec2 p = UV * 2.0 - 1.0;
+	vec3 e = normalize(eye * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)));
+	vec2 slip = vec2(e.x, -e.y) / max(abs(e.z), 0.3);
+	float r0 = length(p);
+	vec2 q = p - slip * 0.22;            // the vanes, a little way in
+	vec2 f = p - slip * 0.55;            // the fire, at the bottom
+	float r = length(q);
+	float a = atan(q.y, q.x);
+	float fr = length(f);
+	float swirl = 0.88 + 0.12 * sin(atan(f.y, f.x) * 7.0 + fr * 9.0 - TIME * 5.0) * sin(TIME * 13.0 + fr * 4.0);
+	float fire = smoothstep(1.02, 0.12, fr) * swirl;
+	float heart = smoothstep(0.62, 0.05, fr);
+	vec3 burn = col.rgb * col.rgb * fire * 1.1 + mix(col.rgb, vec3(1.0), 0.8) * heart * 1.25;
+	float va = abs(fract(a / 6.2831853 * 22.0) - 0.5) * 2.0;
+	float px = fwidth(a) * 22.0 / 6.2831853 * 2.0;
+	px = min(px, 1.0);
+	float vane = smoothstep(0.66 - px, 0.66 + px, va) * smoothstep(0.42, 0.50, r) * step(r, 0.99);
+	float hoop = max(max(ring(r, 0.46, 0.022), ring(r, 0.72, 0.016)), ring(r, 0.95, 0.05));
+	float metal = clamp(max(vane, hoop), 0.0, 1.0);
+	vec3 steel = vec3(0.012, 0.016, 0.024) + col.rgb * (0.05 + 0.32 * fire * fire);
+	vec3 c = mix(burn, steel, metal * (1.0 - heart * 0.75));
+	ALBEDO = mix(vec3(0.01, 0.013, 0.02), c, clamp(power, 0.0, 1.0)) * max(1.0, power * 0.9);
+	ALPHA = smoothstep(1.0, 0.985, r0);
 }
 "
 

@@ -82,6 +82,8 @@ var _warm: RoomWarm        # the note while the ship is got ready (v0.81)
 func _ready() -> void:
 	UITheme.watch(get_tree())
 	PlanetGlobe.warm(self)
+	Picture.soften(self)
+	Picture.apply(get_tree())
 	# Kenney sci-fi pointer (CC0, kenney.nl).
 	if ResourceLoader.exists(UITheme.KENNEY + "cursor.png"):
 		Input.set_custom_mouse_cursor(load(UITheme.KENNEY + "cursor.png"))

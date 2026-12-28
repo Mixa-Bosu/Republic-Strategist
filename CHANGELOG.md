@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.232 (Dec 28): Your ship, her cockpit, the droid hangar, and a Picture setting
+The four bigger ones from the same list ("Animations/Assets not looking smooth, blending in or overall looking low effort"). Casper saw the pictures first and picked "All four".
+
+- **The Mixoo-1's outside:** bolted hull plates with scratches and dirt in the seams, lit windows, and engines you look into: a dark bell with vanes and the fire at the bottom. She was flat white and red plastic. Every Republic frigate gets the same.
+- **Her cockpit:** a full dash with a hood, switchboards with real rows of switches and dials, throttles, two yokes, a console by each seat, a panel overhead and two stations behind the seats. There were plain boxes with coloured hexagons.
+- **The droid hangar you land in** when you board a wreck: metal walls and a scuffed deck, and the droid fighters hang in racks from clamps. It was a bare purple box, and they floated in it.
+- **Picture**, in the pause menu:
+  - **Low:** rough edges, for a PC that can't keep up.
+  - **Medium:** smooth edges in scenes and in space. This is how the game was, and how it starts.
+  - **High:** smooth edges everywhere, and soft shadows where things meet: under the bunks, in corners, between a boot and the deck.
+  - It changes at once behind the menu, and it's kept for next time.
+
 ## v0.231 (Dec 28): Less low effort: the battle maps
 Casper: "Animations/Assets not looking smooth, blending in or overall looking low effort". This is the ground battles' share of it.
 
