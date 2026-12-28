@@ -19,7 +19,7 @@ const SEATS := {
 }
 const SEAT_OF := {
 	"right": ["coruscant", "naboo", "geonosis", "felucia", "alderaan", "utapau", "ilum", "nal_hutta", "ord_mantell", "serenno", "corporate_hub"],
-	"left": ["kamino", "kashyyyk", "corellia", "ryloth", "christophsis", "dathomir", "mandalore", "bothawui", "raxus", "florrum", "chandrila"],
+	"left": ["kamino", "kashyyyk", "corellia", "ryloth", "christophsis", "dathomir", "mandalore", "bothawui", "raxus", "florrum", "chandrila", "mimban"],
 	"low": ["mustafar", "anaxes", "mygeeto", "cato_neimoidia", "rodia", "onderon", "tatooine", "kuat", "umbara", "carida"],
 	"far": ["nar_shaddaa", "saleucami", "lothal", "ylesia", "toydaria", "dantooine", "muunilinst", "brentaal"],
 }
@@ -45,6 +45,7 @@ const SIGHTS := {
 	"dantooine": [{"map": "ganymede", "at": Vector2(14, -14), "size": 2.0}, {"map": "pluto", "at": Vector2(24, -10), "size": 1.0}],
 	"lothal": [{"map": "europa", "at": Vector2(10, -15), "size": 1.7}, {"map": "ganymede", "at": Vector2(27, -11), "size": 1.1}],
 	"felucia": [{"map": "io", "at": Vector2(22, -13), "size": 1.5}],
+	"mimban": [{"map": "callisto", "at": Vector2(-21, -12), "size": 1.4}],
 	"christophsis": [{"map": "europa", "at": Vector2(-22, -12), "size": 2.0}],
 	"mygeeto": [{"map": "saturn", "at": Vector2(24, -10), "size": 4.4, "far": 900.0, "ring": {"reach": [1.25, 2.25], "lean": Vector2(-20, 24), "cols": ["e0cfa4", "8c7a58"]}}],
 	"muunilinst": [{"map": "ringed_violet", "at": Vector2(23, -16), "size": 5.6, "far": 900.0, "ring": {"reach": [1.35, 2.3], "lean": Vector2(15, 26), "cols": ["c8a8b4", "6c5470"]}}],

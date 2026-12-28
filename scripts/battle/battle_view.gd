@@ -388,7 +388,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_compound_mast(built)
 	for p in props:
 		_props.append(_make_prop(p))
-	if dug != null:
+	if _muddy():
 		for n in _cover.values() + _tall_things.values() + _outpost.map(func(o): return o.node):
 			TrooperMud.splash(n, (n as Node3D).position.y)
 	_build_decks()
@@ -1619,7 +1619,7 @@ func _add_unit(u: Dictionary) -> void:
 		node.add_child(f)
 		_units[u.t.uid].fighter = f
 		f.setup(self, u, _units[u.t.uid])
-		if trenches() != null and (rig is TrooperRig or rig is DroidRig):
+		if _muddy() and (rig is TrooperRig or rig is DroidRig):
 			# (Nobody stays clean here: boots and shins first, more on some than on others.)
 			var k := randf_range(0.7, 1.15)
 			TrooperMud.wear(rig, (Vector4(0.86, 0.6, 0.75, 0.4) if u.side == Game.REPUBLIC else Vector4(0.8, 0.0, 0.6, 0.2)) * k)
@@ -1654,6 +1654,11 @@ static func _ring_of(side: String) -> Color:
 ## The trenches of this field, or null.
 func trenches() -> Trenches:
 	return _noise.get_meta("trenches") if _noise != null and _noise.has_meta("trenches") else null
+
+
+## Does everything here stand in mud (Mimban)?
+func _muddy() -> bool:
+	return _world != "ship" and float((Terrain.GROUND.get(_world, {}) as Dictionary).get("mire", 0.0)) > 0.0
 
 
 func ground_height(x: float, z: float) -> float:

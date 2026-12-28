@@ -78,11 +78,13 @@ const WORLD_LOOK := {
 	"umbara": [["rc", 1]],
 	"felucia": [["", 7], ["aat", 3]],
 	"kashyyyk": [["", 7], ["aat", 3]],
+	"mimban": [["", 6], ["aat", 3], ["training", 1]],
 }
 const WORLD_LOOK_B2 := {
 	"mygeeto": [["snow", 1]],
 	"felucia": [["camo", 1]],
 	"kashyyyk": [["camo", 1]],
+	"mimban": [["camo", 1]],
 }
 ## A planet that wins over its biome: Geonosis itself is all rust paint, while
 ## the other desert worlds (Anaxes, Tatooine...) keep mostly plain tan droids.

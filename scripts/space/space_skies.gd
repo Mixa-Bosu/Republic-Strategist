@@ -15,7 +15,7 @@ const SKIES := {
 	"goldcloud": {"name": "Gold and violet cloud", "energy": 0.6, "rot": Vector3.ZERO, "at": Vector2(0.50, 0.50), "to": Vector2(30, 0),
 		"worlds": ["coruscant", "anaxes", "naboo", "corellia", "alderaan", "kuat", "dantooine", "bothawui"]},
 	"webs": {"name": "Teal and violet webs", "energy": 0.55, "rot": Vector3.ZERO, "at": Vector2(0.55, 0.50), "to": Vector2(36, -2),
-		"worlds": ["umbara", "felucia", "kashyyyk", "rodia", "ilum", "onderon", "toydaria", "ylesia"]},
+		"worlds": ["umbara", "felucia", "kashyyyk", "rodia", "ilum", "onderon", "toydaria", "ylesia", "mimban"]},
 	"storm": {"name": "Red storm clouds", "energy": 0.5, "rot": Vector3.ZERO, "at": Vector2(0.44, 0.42), "to": Vector2(36, 0),
 		"worlds": ["mustafar", "geonosis", "dathomir", "serenno", "raxus", "nar_shaddaa", "ord_mantell"]},
 	"spiral": {"name": "Violet spiral galaxies", "energy": 1.0, "rot": Vector3.ZERO, "at": Vector2(0.082, 0.60),

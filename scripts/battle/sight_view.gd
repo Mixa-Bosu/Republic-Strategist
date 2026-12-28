@@ -78,21 +78,25 @@ const BLOWN := {        # colour, over unseen ground, over seen ground, wind
 	"snow": [Color(0.66, 0.73, 0.81), 0.90, 0.17, Vector2(-10.0, 2.8)],
 	"ash": [Color(0.17, 0.085, 0.065), 0.86, 0.18, Vector2(-8.0, 2.6)],
 	"fog": [Color(0.27, 0.27, 0.38), 0.92, 0.36, Vector2(-1.1, 0.4)],
+	"murk": [Color(0.45, 0.47, 0.47), 0.80, 0.05, Vector2(-0.55, 0.22)],
 }
 static var _billows: ImageTexture
 
 func _dress() -> void:
 	var air: FieldAir = view.rules.air
+	var sky := CineWeather.look_for(view._planet)
+	var own := String(MapLook.row(Terrain.biome_key(view._planet), sky).get("unseen", ""))
 	if air.night():
-		_mat.set_shader_parameter("shade", _vec(NIGHT_SHADE))
+		_mat.set_shader_parameter("shade", _vec(NIGHT_SHADE if own == "" else Color(own)))
 		_mat.set_shader_parameter("thick", 0.70)
 		_mat.set_shader_parameter("glow", 0.45)
 	if not BLOWN.has(air.kind):
 		return
 	var how: Array = BLOWN[air.kind]
 	var col: Color = how[0]
-	var look := CineWeather.look(CineWeather.look_for(view._planet))
-	if float(look.night) > 0.7 and air.kind != "ash":
+	if own != "":
+		col = Color(own)
+	elif float(CineWeather.look(sky).night) > 0.7 and air.kind != "ash":
 		var k := 0.62 if air.kind == "fog" else 0.36
 		col = Color(col.r * k, col.g * k * 1.08, col.b * k * 1.25)      # (the same storm in the dark)
 	if _billows == null:

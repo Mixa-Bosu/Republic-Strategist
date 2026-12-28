@@ -38,6 +38,8 @@ const DAY := {
 	"night": 0.0, "lamp": 0.3, "beam": 0.0,
 	# What falls: "" | "rain" | "snow" | "sand" | "ash", and how much (1 = full).
 	"weather": "", "amount": 1.0, "lightning": false,
+	# She comes in low over the front line, not over the cloud tops (CineFront).
+	"front": false,
 }
 
 const LOOKS := {
@@ -166,11 +168,33 @@ const LOOKS := {
 		"amount": 1.7, "gust": 2.2},
 	"night_blizzard": {"base": "night_snow", "title": "Night blizzard", "disc": 0.0, "fog": 0.009, "amount": 1.7, "gust": 2.2},
 	"ashstorm": {"base": "ash", "title": "Ash storm", "fog": 0.009, "amount": 2.2, "gust": 2.4},
-	# Mimban: rain in the cloud all the way down, and brown light under it.
-	"mire": {"base": "storm", "title": "Fog and drizzle", "lightning": false, "amount": 0.3,
-		"haze": Color(0.52, 0.52, 0.49), "veil": Color(0.55, 0.55, 0.52), "fog": 0.008},
+	# Mimban: cloud and drizzle all the way down. Cold and grey by day, dirty
+	# amber when it gets late (LATE), and at night only the guns light it.
+	"mire": {"base": "storm", "title": "Fog and drizzle", "front": true, "lightning": false, "amount": 0.3,
+		"top": Color(0.33, 0.345, 0.35), "mid": Color(0.45, 0.46, 0.455), "low": Color(0.56, 0.565, 0.545),
+		"sun": 0.75, "sun_light": Color(0.93, 0.93, 0.88), "sun_deg": Vector3(-38, -128, 0),
+		"ambient": Color(0.76, 0.79, 0.8), "ambient_e": 0.55, "fill": Color(0.62, 0.67, 0.7), "fill_e": 0.3,
+		"haze": Color(0.54, 0.545, 0.527), "veil": Color(0.55, 0.555, 0.53), "fog": 0.0075,
+		"puff_lit": Color(0.66, 0.665, 0.64), "puff_shade": Color(0.3, 0.31, 0.31),
+		"deck_lit": Color(0.56, 0.565, 0.54), "deck_shade": Color(0.27, 0.28, 0.275),
+		"night": 0.4, "lamp": 0.7, "beam": 0.45},
 	"mire_amber": {"base": "mire", "title": "Smoke and drizzle",
-		"haze": Color(0.52, 0.43, 0.32), "veil": Color(0.55, 0.46, 0.34)},
+		"top": Color(0.36, 0.29, 0.215), "mid": Color(0.55, 0.43, 0.3), "low": Color(0.65, 0.515, 0.36),
+		"sun_col": Color(1.0, 0.8, 0.55), "disc": 0.12, "sun": 1.0, "sun_light": Color(1.0, 0.8, 0.55), "sun_deg": Vector3(-24, -128, 0),
+		"ambient": Color(0.84, 0.72, 0.58), "fill": Color(0.56, 0.6, 0.66),
+		"haze": Color(0.63, 0.5, 0.35), "veil": Color(0.57, 0.465, 0.34),
+		"puff_lit": Color(0.76, 0.61, 0.43), "puff_shade": Color(0.31, 0.25, 0.2),
+		"deck_lit": Color(0.62, 0.49, 0.34), "deck_shade": Color(0.27, 0.215, 0.165),
+		"deck_glow": Color(1.0, 0.5, 0.18), "deck_glow_n": 0.18},
+	"mire_night": {"base": "night", "title": "Night fog", "front": true, "disc": 0.0, "stars": 0.0,
+		"top": Color(0.012, 0.016, 0.022), "mid": Color(0.04, 0.05, 0.058), "low": Color(0.09, 0.1, 0.105),
+		"sun": 0.45, "sun_light": Color(0.66, 0.76, 0.9), "ambient": Color(0.34, 0.4, 0.5), "ambient_e": 0.3,
+		"haze": Color(0.075, 0.088, 0.1), "veil": Color(0.065, 0.077, 0.09), "fog": 0.008,
+		"puff_lit": Color(0.27, 0.31, 0.35), "puff_shade": Color(0.045, 0.055, 0.065),
+		"deck_lit": Color(0.2, 0.23, 0.26), "deck_shade": Color(0.035, 0.042, 0.05),
+		"deck_glow": Color(1.0, 0.42, 0.14), "deck_glow_n": 0.4, "beam": 0.7, "weather": "rain", "amount": 0.3},
+	"mire_fog": {"base": "mire", "title": "Thick fog", "fog": 0.013, "amount": 0.22, "sun": 0.5, "beam": 0.6},
+	"mire_fog_amber": {"base": "mire_amber", "title": "Thick fog", "fog": 0.013, "amount": 0.22, "sun": 0.65, "disc": 0.0, "beam": 0.6},
 	"mist": {"base": "umbara", "title": "Thick fog", "fog": 0.011},
 	"night_mist": {"base": "night", "title": "Thick fog", "stars": 0.2, "fog": 0.01,
 		"haze": Color(0.12, 0.15, 0.21), "veil": Color(0.11, 0.14, 0.2)},
@@ -198,6 +222,10 @@ const BIOMES := {
 	"coruscant": "city_dusk", "outpost": "day", "mimban": "mire",
 }
 
+## A world's own sky when it is late there: about every other turn
+## (FieldAir.late).
+const LATE := {"mire": "mire_amber"}
+
 ## The dev menu's switch: a look to use for every ride ("" = by the world).
 static var force := ""
 
@@ -216,9 +244,8 @@ static func look_for(planet_id: String) -> String:
 
 ## The sky it has on any other day.
 static func own_look(planet_id: String) -> String:
-	if WORLDS.has(planet_id):
-		return String(WORLDS[planet_id])
-	return String(BIOMES.get(Galaxy.biome_of(planet_id), "day"))
+	var own := String(WORLDS.get(planet_id, BIOMES.get(Galaxy.biome_of(planet_id), "day")))
+	return String(LATE[own]) if LATE.has(own) and FieldAir.late(planet_id) else own
 
 
 ## A look's whole row: a clear day, with the look's own numbers over it.
@@ -631,6 +658,8 @@ static func beds(L: Dictionary) -> Array:
 		"rain":
 			if String(L.name) == "jungle":
 				return [["rain_jungle", -2.0]]
+			if String(L.name).begins_with("mire"):      # (a drizzle: you hear the guns through it)
+				return [["rain_loop", -9.0], [calm(L), -1.0]]
 			return [["rain_loop", 0.0], ["rain_heavy", -3.0]] if bool(L.lightning) else [["rain_loop", -4.0]]
 		"snow":
 			return [["wind_snow", hard]]
@@ -644,7 +673,7 @@ static func beds(L: Dictionary) -> Array:
 ## way off, the night, the city under you.
 static func calm(L: Dictionary) -> String:
 	var n := String(L.name)
-	if n in ["umbara", "mist", "night_mist", "dark"]:
+	if n in ["umbara", "mist", "night_mist", "dark", "mire_night"]:
 		return "fog_dark"
 	if n.begins_with("city"):
 		return "city_far"

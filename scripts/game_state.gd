@@ -3089,6 +3089,7 @@ func load_data(data) -> bool:
 	fittings.migrate()
 	lab.sync_fighters()
 	_thin_skies()
+	_new_worlds()
 	space_results.clear()
 	for pid in planets:
 		# Saves from before v0.22: give Separatist worlds a tier and a fresh
@@ -3519,26 +3520,31 @@ func frontier_worlds(jumps := FRONTIER_JUMPS) -> Array:
 ## heavy ones, and ones that are loose for a reason of their own are left as
 ## they are. Returns how many it changed.
 func _soften_frontier() -> int:
-	var span: Array = FRONTIER_HOURS.get(difficulty, FRONTIER_HOURS.warrior)
 	var n := 0
 	for pid in frontier_worlds():
 		var p: Dictionary = planets[pid]
 		if battles.has(pid) or p.get("tier", "") == "heavy" or p.get("tier_why", "") in ["frontier", "captured", "drawn_away"]:
 			continue
-		_set_tier(pid, "loose", "frontier", randf_range(float(span[0]), float(span[1])))
-		# A frontier post never rates a capital ship: frigates and small fry only.
-		var plan: Array = p.fleet_plan.filter(func(e): return not (e.kind in DefenceTiers.CAPITALS))
-		if not plan.is_empty() and not plan.any(func(e): return e.get("flag", false)):
-			for e in plan:
-				if e.kind in DefenceTiers.MEDIUMS:
-					e.flag = true
-					break
-		if plan.is_empty():
-			plan = [{"kind": "gunboat"}, {"kind": "vulture"}]
-		p.fleet_plan = plan
-		p.fleet = _roll_guard(pid)
+		_make_frontier(pid)
 		n += 1
 	return n
+
+
+func _make_frontier(pid: String) -> void:
+	var span: Array = FRONTIER_HOURS.get(difficulty, FRONTIER_HOURS.warrior)
+	var p: Dictionary = planets[pid]
+	_set_tier(pid, "loose", "frontier", randf_range(float(span[0]), float(span[1])))
+	# A frontier post never rates a capital ship: frigates and small fry only.
+	var plan: Array = p.fleet_plan.filter(func(e): return not (e.kind in DefenceTiers.CAPITALS))
+	if not plan.is_empty() and not plan.any(func(e): return e.get("flag", false)):
+		for e in plan:
+			if e.kind in DefenceTiers.MEDIUMS:
+				e.flag = true
+				break
+	if plan.is_empty():
+		plan = [{"kind": "gunboat"}, {"kind": "vulture"}]
+	p.fleet_plan = plan
+	p.fleet = _roll_guard(pid)
 
 
 ## A save from before v0.101: the guard fleets over Separatist worlds come down
@@ -3554,6 +3560,41 @@ func _thin_skies() -> void:
 		for k in ["fleet_plan", "fleet"]:
 			if p.has(k):
 				p[k] = DefenceTiers.thin(String(p.tier), p[k], _tier_extra())
+
+
+## Worlds the galaxy got after this campaign began (v0.233: Mimban) come into it
+## with their lanes and their garrison. The Separatists' if they hold a world
+## next door, else nobody's: no droids turn up behind your lines.
+func _new_worlds() -> void:
+	var new := []
+	for p in Galaxy.PLANETS:
+		if planets.has(p.id):
+			continue
+		var d: Dictionary = p.duplicate(true)
+		d.links = []
+		d.region = Galaxy.region_of(p.pos)
+		planets[p.id] = d
+		new.append(p.id)
+	if new.is_empty():
+		return
+	for l in Galaxy.lanes():
+		if (l[0] in new or l[1] in new) and planets.has(l[0]) and planets.has(l[1]):
+			for way in [[l[0], l[1]], [l[1], l[0]]]:
+				if not way[1] in planets[way[0]].links:
+					planets[way[0]].links.append(way[1])
+	for pid in new:
+		var p: Dictionary = planets[pid]
+		if p.owner != CIS:
+			continue
+		if not p.links.any(func(l): return planets[l].owner == CIS):
+			p.owner = NEUTRAL
+			continue
+		add_army(make_droid_army(maxi(1, 1 + randi() % 2 + int(diff().squads))), CIS, pid)
+		_assign_tier(pid)
+		p.fleet = guard_fleet(pid)
+		if pid in frontier_worlds():
+			_make_frontier(pid)      # (as it would have been from the start)
+		_log("Intel: Separatist garrison on %s" % p.name)
 
 
 func _tier_extra() -> int:

@@ -89,7 +89,7 @@ const WASH := [[4.4, 44, 3.4, Color(0.80, 0.58, 0.42, 0.6)], [2.7, 32, 2.2, Colo
 const WASH_OUT := 6.5
 const WASH_UNTIL := 9.0
 ## A world's dust, where it isn't the canyon's sand.
-const DUST := {"mygeeto": Color(0.90, 0.93, 0.97, 0.5), "kamino": Color(0.75, 0.80, 0.86, 0.35), "felucia": Color(0.62, 0.58, 0.40, 0.5), "kashyyyk": Color(0.55, 0.47, 0.34, 0.5),
+const DUST := {"mygeeto": Color(0.90, 0.93, 0.97, 0.5), "kamino": Color(0.75, 0.80, 0.86, 0.35), "felucia": Color(0.62, 0.58, 0.40, 0.5), "mimban": Color(0.40, 0.36, 0.30, 0.4), "kashyyyk": Color(0.55, 0.47, 0.34, 0.5),
 	"umbara": Color(0.34, 0.34, 0.40, 0.5), "mustafar": Color(0.30, 0.25, 0.23, 0.6), "coruscant": Color(0.62, 0.62, 0.64, 0.35), "christophsis": Color(0.70, 0.80, 0.86, 0.45)}
 
 

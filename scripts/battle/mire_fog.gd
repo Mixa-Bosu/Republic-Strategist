@@ -8,7 +8,10 @@ const LOOKS := {
 	"grey": {"shade": "6c7273", "bright": "b9bcb6"},
 	# the smoke of a week's shelling in it: brown and amber
 	"amber": {"shade": "6e6354", "bright": "cda878"},
-	"night": {"shade": "1c232c", "bright": "3a4654"},
+	"night": {"shade": "2a333e", "bright": "50607a"},
+	# a day when you can't see your own wire: higher than a man, and hardly a gap in it
+	"thick": {"shade": "7c8181", "bright": "b4b7b2", "tall": 1.9, "smooth_part": 0.42, "air": 0.006},
+	"thick_amber": {"shade": "7b6d5a", "bright": "c4a47c", "tall": 1.9, "smooth_part": 0.42, "air": 0.006},
 }
 const STEPS := [6, 9, 14]     # looks along the way for each Picture setting: it's all this costs
 const FAR_FIRE := Color(1.0, 0.48, 0.16)
@@ -55,6 +58,8 @@ func dress(look: String) -> void:
 	for k in ["shade", "bright"]:
 		var c := Color(String(l[k]))
 		mat.set_shader_parameter(k, Vector3(c.r, c.g, c.b))
+	for k in ["thick", "tall", "smooth_part", "air"]:
+		mat.set_shader_parameter(k, l.get(k))      # (null: the shader's own)
 
 
 func _finely(level: int) -> void:
