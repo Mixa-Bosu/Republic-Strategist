@@ -110,6 +110,7 @@ var gate := Vector2i(-1, -1)
 var plates: Array = []
 var start: Array = []
 var must: Array = []
+var trench: Trenches          # dug-in lines on both sides (spec.trench), or null
 var _keep := {}               # tiles nothing may be put on
 var _taken := {}              # tiles with cover on them, so groups keep apart
 var _rng: RandomNumberGenerator
@@ -158,6 +159,8 @@ func _make(spec: Dictionary) -> Dictionary:
 	if spec.get("armour", false):
 		_place_armour(at_y)
 	start.sort_custom(func(a, b): return absi(a.y - at_y) * 2 + a.x < absi(b.y - at_y) * 2 + b.x)
+	if bool(spec.get("trench", false)):
+		_dig(at_y)
 	for x in START_W:
 		for y in rows:
 			_keep[Vector2i(x, y)] = true
@@ -211,13 +214,13 @@ func _make(spec: Dictionary) -> Dictionary:
 		_ring_of_cover(zone)
 	if city == "hold":
 		_defences()
-	elif String(spec.get("start", "left")) == "left":
+	elif String(spec.get("start", "left")) == "left" and trench == null:
 		_first_cover(at_y)
 	_scatter()
 	return {"cols": cols, "rows": rows, "grid": grid, "sites": sites, "mounds": mounds, "lift": lift, "decks": decks, "ramps": ramps, "start": start,
 		"zone": zone, "guns": guns, "gens": gens, "core": core, "dome": dome, "relay": relay, "landmark": landmark, "wall": wall, "gate": gate, "plates": plates,
 		"canal": canal, "bridge": bridge, "catwalk": catwalk, "roads": roads, "tanks": tanks, "armour": armour, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
-		"edges": _edges(), "must": must}
+		"edges": _edges(), "must": must, "trench": trench}
 
 
 # ================================================================ places
@@ -298,6 +301,42 @@ func _place_wall() -> void:
 	plates.append(Rect2i(START_W + 1, 0, cols - START_W - 1, rows - 1))
 	for c in _cells(Rect2i(0, 0, cols, 2)):
 		_keep[c] = true
+
+
+## Two lines of trenches with no man's land between them: yours four tiles in,
+## theirs two thirds of the way over, a way back out of each, and shell holes.
+func _dig(at_y: int) -> void:
+	trench = Trenches.new(cols, rows, _rng.randi())
+	var ours := 4
+	var theirs := cols - 8
+	trench.dig_line(ours, 1, "ours", _rng)
+	trench.dig_line(theirs, 1, "theirs", _rng)
+	trench.dig_way(ours, at_y, -Trenches.PAST, "ours", _rng)
+	for y in [_rng.randi_range(2, 4), rows - _rng.randi_range(3, 5)]:
+		trench.dig_way(theirs, y, cols + Trenches.PAST, "theirs", _rng)
+	start = trench.of("ours").filter(func(c): return c.x >= ours)
+	for c in trench.of():
+		_keep[c] = true
+		for d in DIRS4:
+			_keep[c + d] = true
+	# Shell holes: a man in one is hard to hit from any side.
+	var want := roundi((theirs - ours) * rows / 24.0)
+	for i in 60:
+		if want <= 0:
+			break
+		var c := Vector2i(_rng.randi_range(ours + 4, theirs - 2), _rng.randi_range(1, rows - 2))
+		var r := _rng.randf_range(1.35, 2.3)
+		if trench.holes.any(func(h): return Vector2(h.tile - c).length() * CELL < (r + h.r) * 1.05) or trench.out_of(trench.mid(c).x, trench.mid(c).y) < INF:
+			continue
+		trench.crater(c, r, r * _rng.randf_range(0.3, 0.38), Vector2(_rng.randf_range(-0.2, 0.2), _rng.randf_range(-0.2, 0.2)))
+		if _rng.randf() < 0.55:
+			# (two shells on nearly the same spot)
+			var way := Vector2.from_angle(_rng.randf() * TAU) * r * _rng.randf_range(0.75, 1.0)
+			trench.crater(c, r * _rng.randf_range(0.5, 0.75), r * 0.24, way)
+		for q in _cells(Rect2i(c - Vector2i.ONE, Vector2i(3, 3))):
+			if Vector2(q - c).length() * CELL < r + 0.3:
+				_keep[q] = true
+		want -= 1
 
 
 func _place_relay(at_y: int) -> void:
@@ -762,7 +801,7 @@ func _scatter() -> void:
 		for y in rows:
 			if not _keep.has(Vector2i(x, y)):
 				open += 1
-	var want := int(open * COVER)
+	var want := int(open * (COVER if trench == null else COVER * 0.6))
 	var weights := 0
 	for g in GROUPS:
 		weights += int(g[0])
@@ -842,6 +881,13 @@ func _posts(n: int, guard: String) -> Array:
 	for c in start:
 		from += Vector2(c)
 	from /= maxf(1.0, start.size())
+	if trench != null:
+		var line: Array = trench.of("theirs").filter(func(c): return c.x < cols - 4)
+		for i in 3:
+			var y := (i * 2 + 1) * rows / 6
+			var near := line.duplicate()
+			near.sort_custom(func(a, b): return absi(a.y - y) < absi(b.y - y))
+			out.append(near.slice(0, 5))
 	match guard:
 		"guns":
 			for g in guns:

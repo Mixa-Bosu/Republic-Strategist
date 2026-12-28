@@ -58,6 +58,11 @@ const KINDS := {
 		"cols": 21, "rows": 12, "sites": [{"x": [0.3, 0.65]}, {"x": [0.5, 0.9]}], "hills": 2, "posts": 4, "zone": "right", "guard": "zone",
 		"brief": "Objective: Extract scientist (unarmed)",
 		"won": "Scientist extracted", "lost": "Scientist lost. Fall back.", "pay": {"credits": 80, "supplies": 20}},
+	# (Mimban: droids dug in on the far side of no man's land.)
+	"trench": {"title": "Trench assault", "on": [], "odds": 0, "guards": true,
+		"cols": 24, "rows": 14, "sites": [], "hills": 0, "posts": 4, "trench": true,
+		"brief": "Objective: Take the droid trench",
+		"won": "Trench taken", "lost": "Attack failed", "pay": {}},
 	# The jobs of a mission with several detachments (operation.gd). They never
 	# come up by themselves.
 	"slice": {"title": "Gate breach", "on": [], "odds": 0, "guards": true, "quiet": true,

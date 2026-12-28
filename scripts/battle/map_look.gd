@@ -51,6 +51,13 @@ const LOOKS := {
 	"ash": {"sky": "storm", "tint": "c0705a", "sat": 0.5, "gain": 0.6, "curve": 1.5, "haze": "5a2c1e", "haze_high": 0.3, "haze_most": 0.9,
 		"sun": "ffc09c", "sun_e": 1.5, "pitch": -44.0, "yaw": 110.0, "ambient": 1.5, "fill": "94766c", "fill_n": 0.75,
 		"fog": [24.0, 190.0, 0.8], "glow": 0.7},
+	# Mimban: a low sky that never opens, the light coming in from behind it.
+	"mire": {"sky": "mire", "tint": "d4d6d2", "sat": 0.6, "gain": 0.8, "curve": 1.3, "haze": "a3a6a1", "haze_high": 0.22, "haze_most": 0.95,
+		"sun": "e8e6dc", "sun_e": 0.85, "pitch": -34.0, "yaw": 128.0, "ambient": 1.05, "fill": "98a0a2", "fill_n": 0.45,
+		"fog": [30.0, 120.0, 0.85], "glow": 0.45, "sat_all": 1.05, "contrast": 1.14, "exposure": 1.35, "ground_fog": "grey"},
+	"mire_amber": {"sky": "mire", "tint": "d6bc98", "sat": 0.7, "gain": 0.78, "curve": 1.35, "haze": "a8927a", "haze_high": 0.26, "haze_most": 0.95,
+		"sun": "ffd6a0", "sun_e": 1.2, "pitch": -26.0, "yaw": 128.0, "ambient": 1.0, "fill": "84909a", "fill_n": 0.5,
+		"fog": [30.0, 120.0, 0.85], "glow": 0.5, "sat_all": 1.0, "contrast": 1.14, "exposure": 1.35, "ground_fog": "amber"},
 	"jungle": {"sky": "towering", "tint": "f4ffe0", "sat": 0.8, "gain": 1.15, "curve": 1.4, "haze": "9fae84", "haze_high": 0.11, "haze_most": 0.8,
 		"sun": "fff0c4", "sun_e": 1.35, "pitch": -42.0, "yaw": 66.0, "ambient": 0.72, "fill": "8fa894", "fill_n": 0.45,
 		"fog": [24.0, 190.0, 0.75], "glow": 0.45},
@@ -96,6 +103,7 @@ const LAND := {
 	"christophsis": {"below": "2c3644"},
 	"mygeeto": {"below": "c8d4e0"},
 	"umbara": {"below": "1c1828"},
+	"mimban": {"below": "3a332a"},
 	"kamino": {"far": "sea", "below": "2a3a46"},
 	"coruscant": {"below": "3a3a40"},
 }

@@ -20,6 +20,7 @@ const BIOMES := {
 	"mustafar": {"ground": ["2a2422", "3a302c", "191514"], "rock": "3a2e2a", "sky": "3a1510", "horizon": "8a3a20", "sun": "ffb084", "tall": "spire"},
 	"tatooine": {"ground": ["c8aa78", "dcc090", "a08458"], "rock": "a88a62", "sky": "a9bccb", "horizon": "e8d4ac", "sun": "fff0c8", "tall": "spire"},
 	"coruscant": {"ground": ["4a4f57", "5d636c", "3a3e44"], "rock": "6e747d", "sky": "c98a5a", "horizon": "f0b27a", "sun": "ffe0b0", "tall": "block"},
+	"mimban": {"ground": ["4a4034", "5c5142", "342c24"], "rock": "5a5044", "sky": "8c8c86", "horizon": "9a968a", "sun": "e4e0d4", "tall": "stump"},
 	# The droid outpost in the canyons of Anaxes (the 5th Fleet opening).
 	"outpost": {"ground": ["7d6c5a", "93816b", "5f5245"], "rock": "857462", "sky": "a9b4bc", "horizon": "e0d6c4", "sun": "fff0d8", "tall": "block"},
 }
@@ -44,6 +45,7 @@ const DRESS := {
 	"christophsis": {"tint": "b8c4dc", "cover": "rock", "plants": [], "base": 3, "pylon": 0.5},
 	"mygeeto": {"tint": "f0f6ff", "cover": "rock", "plants": [], "base": 3, "pylon": 0.5},
 	"umbara": {"tint": "9a90b4", "cover": "rock", "plants": [], "base": 3, "pylon": 0.5},
+	"mimban": {"tint": "8a7f70", "cover": "rock", "plants": [], "base": 0, "pylon": 0.0},
 	"kamino": {"cover": "kit", "lab": true},
 	"coruscant": {"cover": "kit", "cafe": true},
 	"ship": {"cover": "kit"},
@@ -70,6 +72,7 @@ const GROUND := {
 	"umbara": {"base": ["ground031", 5.0, "6c6488", 0.7], "patch": ["rocky_terrain_02", 7.0, "8a84b0", 0.85], "slope": ["dark_rock", 9.0, "e0d4ff", 0.5], "path": ["dirt_floor", 4.0, "7c789c", 0.8], "patches": 0.4, "hills": 0.8},
 	"mustafar": {"base": ["rock035", 7.0, "fff0e8", 0.55], "patch": ["mud_cracked_dry_03", 5.0, "544c4a", 0.8], "slope": ["dark_rock", 10.0, "a89890", 0.6], "path": ["tarred_gravel", 4.0, "a89c98", 0.5], "patches": 0.45, "hills": 0.8, "lava": 1.0},
 	"tatooine": {"base": ["dense_sand", 8.0, "fff0d0", 0.0], "patch": ["mud_cracked_dry_03", 5.0, "c8b894", 0.1], "slope": ["rocky_terrain", 11.0, "f4dcb8", 0.6], "path": ["dirt_floor", 4.0, "b4b4a4", 0.15], "patches": 0.3, "hills": 0.6},
+	"mimban": {"base": ["brown_mud_02", 5.0, "fff0dc", 0.0], "patch": ["brown_mud_03", 5.0, "dccab4", 0.1], "slope": ["brown_mud_rocks_01", 5.0, "d8ccbc", 0.15], "path": ["muddy_tracks", 4.0, "f0e6d4", 0.2], "patches": 0.45, "hills": 0.35, "mire": 1.0},
 	# The cities (v0.43.1): Kamino's rain-soaked platforms, Coruscant's streets.
 	"kamino": {"base": ["concrete_floor_damaged_01", 9.0, "f4faff", 0.75], "patch": ["dirty_concrete", 9.0, "b4bcc4", 0.85], "slope": ["concrete_slab_wall", 9.0, "d8e0ec", 0.3], "patches": 0.3, "hills": 0.9, "wet": 0.6, "paving": 2},
 	"coruscant": {"base": ["concrete_floor_damaged_01", 8.0, "e4e8f4", 0.6], "patch": ["hangar_concrete_floor", 6.0, "ffffff", 0.7], "slope": ["concrete_wall_006", 9.0, "e8e8e8", 0.3], "patches": 0.3, "hills": 0.9, "wet": 0.2, "paving": 1},
@@ -91,6 +94,7 @@ const SHADES := {
 	"mustafar": {"tones": ["e4d0cc", "e4e8f0"], "lift": [1.3, 2.2], "drift": "b8b0b0", "thick": 0.7},
 	"mygeeto": {"tones": ["d4e2fa", "ffffff"], "lift": [1.25, 1.55], "drift": "f8fbff", "thick": 0.9},
 	"coruscant": {"tones": ["d4dcf0", "fff8f0"], "lift": [1.3, 1.65], "drift": "8c8478", "thick": 0.3},
+	"mimban": {"tones": ["d8ccc0", "f0ecdc"], "lift": [0.8, 1.1], "drift": "6a5c4a", "thick": 0.5},
 	"kamino": {"tones": ["d8e6f4", "ffffff"], "lift": [1.75, 2.05], "drift": "788088", "thick": 0.15},
 }
 const GROUND_DIR := "res://assets/ground/"
@@ -114,9 +118,18 @@ static func dress(planet_id: String) -> Dictionary:
 	return DRESS.get(biome_key(planet_id), {})
 
 
-## Height of the ground at a point. The battle area (inside flat_radius) stays
-## gentle so troopers stand level; it gets hilly further out.
+## Height of the ground at a point, down in a trench or a shell hole too
+## (Trenches; land() is what it would be without them).
 static func height(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> float:
+	var h := land(noise, x, z, flat)
+	if noise.has_meta("trenches"):
+		h += (noise.get_meta("trenches") as Trenches).delta(x, z)
+	return h
+
+
+## Height of the land at a point. The battle area (inside flat_radius) stays
+## gentle so troopers stand level; it gets hilly further out.
+static func land(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> float:
 	if noise.has_meta("indoor"):
 		return 0.0
 	var d := Vector2(absf(x) / flat.x, absf(z) / flat.y).length()
@@ -133,6 +146,12 @@ static func height(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> f
 	# The hills men fight from on a mission's field (v0.70, FieldMap).
 	if noise.has_meta("mounds"):
 		h += mound(noise, x, z) * FieldMap.HILL_UP
+	if noise.has_meta("mire"):
+		# Flooded low ground is a hand deep and full of humps, never a lake.
+		var hump := 0.13 * sin(x * 1.9 + 1.3 * sin(z * 0.8)) * sin(z * 1.6 + 1.1 * sin(x * 0.7)) + 0.10 * sin(x * 0.73 + z * 0.51)
+		var bed := -0.13 + hump
+		if h < bed + 0.1:
+			h = lerpf(bed, h, 0.12) if h < bed else lerpf(bed, h, 0.12 + 0.88 * smoothstep(0.0, 0.1, h - bed))
 	return h
 
 
@@ -166,10 +185,19 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key
 	patches.seed = noise.seed + 13
 	patches.frequency = 0.06
 	patches.fractal_octaves = 3
-	for iz in RES + 1:
-		for ix in RES + 1:
-			var x := -SIZE / 2 + ix * step
-			var z := -SIZE / 2 + iz * step
+	# Where the corners lie: every metre, and close together along a trench's walls.
+	var xs := PackedFloat32Array()
+	var zs := PackedFloat32Array()
+	var dug: Trenches = noise.get_meta("trenches") if noise.has_meta("trenches") else null
+	if dug != null:
+		xs = dug.lines(true, SIZE, step)
+		zs = dug.lines(false, SIZE, step)
+	else:
+		for i in RES + 1:
+			xs.append(-SIZE / 2 + i * step)
+		zs = xs
+	for z in zs:
+		for x in xs:
 			var t := tint.get_noise_2d(x, z) * 0.5 + 0.5
 			var h := height(noise, x, z, flat)
 			if not g.is_empty():
@@ -199,15 +227,16 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key
 				st.set_uv2(Vector2((z - pz) / sqrt(1.0 + lean * lean), x))
 			st.set_uv(Vector2(x, z) * 0.1)
 			st.add_vertex(Vector3(x, h, z))
-	for iz in RES:
-		for ix in RES:
-			var i := iz * (RES + 1) + ix
+	var wide := xs.size()
+	for iz in zs.size() - 1:
+		for ix in wide - 1:
+			var i := iz * wide + ix
 			st.add_index(i)
 			st.add_index(i + 1)
-			st.add_index(i + RES + 1)
+			st.add_index(i + wide)
 			st.add_index(i + 1)
-			st.add_index(i + RES + 2)
-			st.add_index(i + RES + 1)
+			st.add_index(i + wide + 1)
+			st.add_index(i + wide)
 	st.generate_normals()
 	if not g.is_empty():
 		st.generate_tangents()
@@ -276,6 +305,7 @@ static func ground_material(g: Dictionary, world := "") -> ShaderMaterial:
 		mat.set_shader_parameter("drift", _rgb(String(sh.drift)) / maxf(_rgb(String(sh.drift)).dot(Vector3.ONE / 3.0), 0.01) * 1.12)
 		mat.set_shader_parameter("drift_most", float(sh.thick))
 	mat.set_shader_parameter("wet", float(g.get("wet", 0.0)))
+	mat.set_shader_parameter("mire", float(g.get("mire", 0.0)))
 	mat.set_shader_parameter("paving", int(g.get("paving", 0)))
 	mat.set_shader_parameter("lava", float(g.get("lava", 0.0)))
 	_ground_mats[key] = mat

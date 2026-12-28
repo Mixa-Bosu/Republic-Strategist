@@ -164,6 +164,13 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 			out.wall = k >= FULL
 	if top <= 0.0:
 		out.pos = view.fit(at, at)
+		# In a trench: up against the wall on the foe's side, his rifle over the lip.
+		var dug := view.trenches()
+		if dug != null and dug.has(cell):
+			for d: Vector2i in DIRS4:
+				if not dug.has(cell + d) and near.dot(Vector2(d)) > 0.45:
+					out.pos = at + Vector3(d.x, 0.0, d.y) * 0.34
+					out.lip = true
 		return out
 	var d2 := Vector2(out.dir)
 	var tall: bool = out.wall and view.cover_top(cell + out.dir) > 1.45
@@ -1781,6 +1788,8 @@ func _dress(blend: float) -> void:
 				# (A long gun would be in the crate from down there; a Z-6 stays
 				# low until there is something to step out for.)
 				c = "idle_crouching" if _made().has("reach") else "idle_aiming"
+	elif stance.get("lip", false) and not b2:
+		c = "pistol/idle" if pistol else "idle_aiming"
 	elif watch_dir != null and not b2:
 		c = "pistol/kneel" if pistol else "idle_crouching_aiming"
 	elif clone and (rig as TrooperRig).hurt and not pistol:

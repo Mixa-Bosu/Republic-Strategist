@@ -166,6 +166,11 @@ const LOOKS := {
 		"amount": 1.7, "gust": 2.2},
 	"night_blizzard": {"base": "night_snow", "title": "Night blizzard", "disc": 0.0, "fog": 0.009, "amount": 1.7, "gust": 2.2},
 	"ashstorm": {"base": "ash", "title": "Ash storm", "fog": 0.009, "amount": 2.2, "gust": 2.4},
+	# Mimban: rain in the cloud all the way down, and brown light under it.
+	"mire": {"base": "storm", "title": "Fog and drizzle", "lightning": false, "amount": 0.3,
+		"haze": Color(0.52, 0.52, 0.49), "veil": Color(0.55, 0.55, 0.52), "fog": 0.008},
+	"mire_amber": {"base": "mire", "title": "Smoke and drizzle",
+		"haze": Color(0.52, 0.43, 0.32), "veil": Color(0.55, 0.46, 0.34)},
 	"mist": {"base": "umbara", "title": "Thick fog", "fog": 0.011},
 	"night_mist": {"base": "night", "title": "Thick fog", "stars": 0.2, "fog": 0.01,
 		"haze": Color(0.12, 0.15, 0.21), "veil": Color(0.11, 0.14, 0.2)},
@@ -185,11 +190,12 @@ const WORLDS := {
 	"nar_shaddaa": "city_night", "corporate_hub": "city_night",
 	"christophsis": "night",
 	"umbara": "umbara", "raxus": "umbara", "dathomir": "umbara",
+	"mimban": "mire",
 }
 const BIOMES := {
 	"geonosis": "sand", "ryloth": "dust", "utapau": "dust", "kashyyyk": "day", "felucia": "jungle",
 	"christophsis": "night", "mygeeto": "snow", "umbara": "umbara", "kamino": "storm",
-	"coruscant": "city_dusk", "outpost": "day",
+	"coruscant": "city_dusk", "outpost": "day", "mimban": "mire",
 }
 
 ## The dev menu's switch: a look to use for every ride ("" = by the world).

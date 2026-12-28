@@ -76,6 +76,9 @@ uniform int paving = 0;
 // field ends (they only open outside it).
 uniform float lava = 0.0;
 uniform vec2 lava_from = vec2(24.0, 18.0);
+// Mud that never dries (Mimban): it shines where it is trodden smooth, and
+// the earth walls of a trench take their picture from the side.
+uniform float mire = 0.0;
 
 varying vec3 v_world;
 varying vec3 v_wnormal;
@@ -129,6 +132,13 @@ void fragment() {
 	vec2 rh_p = texture(patch_rh, uv_p).rg;
 
 	vec2 uv_s = p / slope_size;
+	float wall = 0.0;
+	if (mire > 0.0) {
+		// (the face's own slope: the corners' is rounded over the lip)
+		vec3 face = normalize(cross(dFdx(v_world), dFdy(v_world)));
+		wall = 1.0 - smoothstep(0.45, 0.75, abs(face.y));
+		uv_s = mix(uv_s, vec2(p.x + p.y, v_world.y) / (slope_size * 0.6), step(0.5, wall));
+	}
 	vec3 a_s = texture(slope_albedo, uv_s).rgb;
 	vec3 n_s = texture(slope_normal, uv_s).rgb;
 	vec2 rh_s = texture(slope_rh, uv_s).rg;
@@ -277,10 +287,18 @@ void fragment() {
 		}
 	}
 
-	ALBEDO = alb * (1.0 - 0.3 * wet);
-	ROUGHNESS = mix(rough, rough * 0.3, wet);
-	SPECULAR = 0.35;
+	float soaked = wet;
+	if (mire > 0.0) {
+		// Low spots hold the water; what stands up a little has a skin on it.
+		float low = 1.0 - smoothstep(0.25, 0.75, rh.g);
+		float sheen = smoothstep(0.35, 0.7, noise2(p * 0.42 + 13.0) * 0.6 + noise2(p * 1.6 + 3.0) * 0.4);
+		soaked = mire * clamp(0.15 + 0.35 * low * sheen + 0.35 * sheen, 0.0, 1.0) * (1.0 - 0.6 * wall);
+		nrm = mix(nrm, vec3(0.5, 0.5, 1.0), 0.45 * low * sheen);
+	}
+	ALBEDO = alb * (1.0 - 0.3 * soaked);
+	ROUGHNESS = mire > 0.0 ? max(mix(rough, rough * 0.4, soaked), 0.5) : mix(rough, rough * 0.3, soaked);
+	SPECULAR = mire > 0.0 ? 0.15 : 0.35;
 	EMISSION = glow;
 	NORMAL_MAP = clamp(nrm, 0.0, 1.0);
-	NORMAL_MAP_DEPTH = normal_strength;
+	NORMAL_MAP_DEPTH = normal_strength * (mire > 0.0 ? 0.7 : 1.0);
 }

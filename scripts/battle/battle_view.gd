@@ -24,6 +24,7 @@ var _cam_dist := 24.0
 var _dragging := false
 var _sun: DirectionalLight3D
 var _air: CineWeather.Field   # v0.55: the weather the gunship came down through, on the field
+var mire: MireFog              # the fog that lies on a muddy field, or null
 var _flyby_timer := -1.0
 var scars: GroundScars         # craters and burns in the ground (null on a ship)
 var _dress := {}               # Terrain.DRESS for this battle's world
@@ -231,6 +232,10 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	var mission: Mission = rules.mission if rules != null else null
 	if mission != null and not (mission.map.mounds as Array).is_empty():
 		_noise.set_meta("mounds", mission.map.mounds)
+	var dug: Trenches = mission.map.get("trench") if mission != null else null
+	if dug != null:
+		_noise.set_meta("trenches", dug)
+		_noise.set_meta("mire", true)
 	_decks = []
 	_plated = NAN
 	_berth = MissionView.berth(mission)
@@ -289,6 +294,12 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		gm.set_shader_parameter("scars", scars.texture())
 		gm.set_shader_parameter("scars_wide", GroundScars.WIDE)
 		gm.set_shader_parameter("lava_from", Vector2(cols, rows) * CELL * 0.62)
+	if dug != null:
+		var tv := TrenchView.new()
+		_scenery.add_child(tv)
+		tv.build(dug, func(x: float, z: float) -> float: return Terrain.land(_noise, x, z, _flat), rng, func(at: Vector2) -> bool:
+			var c := dug.tile(at.x, at.y)
+			return c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows and int(grid[c.x][c.y]) != 0)
 	# v0.55: the field stands under the sky the gunship came down through
 	# (CineWeather): its time of day, and whatever is falling. v0.59: a real
 	# sky with the world's own light and haze (MapLook).
@@ -300,6 +311,10 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_sun.light_color = Color(String(b.sun))
 	else:
 		camera.environment = MapLook.apply(land, _sun)
+	mire = null
+	if land.has("ground_fog"):
+		mire = MireFog.new(String(land.ground_fog), float(land.yaw), Vector2(cols, rows) * CELL * 0.5)
+		_scenery.add_child(mire)
 	if not indoor and (String(sky_look.weather) != "" or bool(sky_look.lightning)):
 		_air = CineWeather.Field.new(sky_look, _sun, camera.environment)
 		_air.told_when = rules != null and rules.air.kind == "thunder"
@@ -373,6 +388,9 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_compound_mast(built)
 	for p in props:
 		_props.append(_make_prop(p))
+	if dug != null:
+		for n in _cover.values() + _tall_things.values() + _outpost.map(func(o): return o.node):
+			TrooperMud.splash(n, (n as Node3D).position.y)
 	_build_decks()
 	if mission != null:
 		goals = MissionView.new()
@@ -698,6 +716,12 @@ func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) 
 			func(p: Vector3, room: float) -> bool: return not _on_pad(p, room) and not DropOff.keep_clear(_lz, p, room) and (_floors.is_empty() or maxf(absf(p.x), absf(p.z)) > CityView.FAR + room), _sun.rotation_degrees.y, not _floors.is_empty(), _laid)
 		if MapLand.paved(_world) or not _floors.is_empty():
 			return
+	if b.tall == "stump" and TrenchView.has():
+		TrenchView.wood(_scenery, 130, rng, Vector2(cols, rows) * CELL * 0.5, func(p: Vector3) -> float:
+			if _on_pad(p, 1.5) or DropOff.keep_clear(_lz, p, 2.0) or _noise.has_meta("trenches") and (_noise.get_meta("trenches") as Trenches).out_of(p.x, p.z) < 9.0 or _noise.has_meta("trenches") and (_noise.get_meta("trenches") as Trenches).has((_noise.get_meta("trenches") as Trenches).tile(p.x, p.z)):
+				return NAN
+			return ground_height(p.x, p.z))
+		return
 	for i in 70:
 		var ang := rng.randf() * TAU
 		var dist := rng.randf_range(1.45, 3.4)
@@ -996,6 +1020,8 @@ func _kit_cover(rng: RandomNumberGenerator) -> Node3D:
 ## pipe column / stacked crates indoors and in cities. v0.44: a slab of the
 ## fort's wall or a fence by a droid compound, a cloning tank on Kamino.
 func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float, c := Vector2i(-99, -99)) -> Node3D:
+	if b.tall == "stump" and TrenchView.has():
+		return TrenchView.trunk(["trunk_mid", "trunk_thin", "trunk_high", "trunk_tall"][rng.randi() % 4], rng)
 	if _near_compound(c) and EnvProps.has_prop("fort") and rng.randf() < 0.75:
 		var slab := _fort_tall(rng)
 		if slab != null:
@@ -1593,6 +1619,10 @@ func _add_unit(u: Dictionary) -> void:
 		node.add_child(f)
 		_units[u.t.uid].fighter = f
 		f.setup(self, u, _units[u.t.uid])
+		if trenches() != null and (rig is TrooperRig or rig is DroidRig):
+			# (Nobody stays clean here: boots and shins first, more on some than on others.)
+			var k := randf_range(0.7, 1.15)
+			TrooperMud.wear(rig, (Vector4(0.86, 0.6, 0.75, 0.4) if u.side == Game.REPUBLIC else Vector4(0.8, 0.0, 0.6, 0.2)) * k)
 	elif rig is MissionView.ProjectorRig and solid != null:
 		solid.add(rig)
 	elif rig is CityView.TankRig:
@@ -1620,6 +1650,11 @@ static func _ring_of(side: String) -> Color:
 
 
 # ================================================================ coordinates
+
+## The trenches of this field, or null.
+func trenches() -> Trenches:
+	return _noise.get_meta("trenches") if _noise != null and _noise.has_meta("trenches") else null
+
 
 func ground_height(x: float, z: float) -> float:
 	if prism != null:

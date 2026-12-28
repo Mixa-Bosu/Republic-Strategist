@@ -63,6 +63,7 @@ const PLANETS := [
 	{"id": "rodia", "name": "Rodia", "pos": Vector2(-20, 660), "owner": "", "income": 15, "biome": "felucia"},
 	{"id": "kashyyyk", "name": "Kashyyyk", "pos": Vector2(-60, -420), "owner": "", "income": 25, "biome": "kashyyyk"},
 	{"id": "dathomir", "name": "Dathomir", "pos": Vector2(140, -560), "owner": "", "income": 10, "biome": "umbara"},
+	{"id": "mimban", "name": "Mimban", "pos": Vector2(190, 390), "owner": "cis", "income": 20, "biome": "mimban"},
 	{"id": "bothawui", "name": "Bothawui", "pos": Vector2(410, 390), "owner": "", "income": 25, "biome": "utapau"},
 	# Hutt Space: the Hutt cartels' own worlds. Rich and very well guarded.
 	{"id": "nal_hutta", "name": "Nal Hutta", "pos": Vector2(560, 150), "owner": "hutt", "income": 35, "biome": "felucia"},
@@ -100,7 +101,7 @@ const EXTRA_LINKS := [
 	["anaxes", "bothawui"], ["anaxes", "corellia"], ["nal_hutta", "christophsis"], ["nal_hutta", "saleucami"],
 	["nal_hutta", "umbara"], ["bothawui", "florrum"], ["florrum", "ryloth"], ["florrum", "saleucami"],
 	["ryloth", "tatooine"], ["tatooine", "rodia"], ["tatooine", "geonosis"], ["utapau", "geonosis"],
-	["mustafar", "geonosis"], ["mustafar", "ryloth"], ["naboo", "anaxes"], ["kamino", "rodia"],
+	["mustafar", "geonosis"], ["mustafar", "ryloth"], ["naboo", "anaxes"], ["mimban", "anaxes"], ["mimban", "bothawui"], ["kamino", "rodia"],
 	["nal_hutta", "nar_shaddaa"], ["nal_hutta", "ylesia"], ["nal_hutta", "toydaria"], ["toydaria", "christophsis"],
 	["ylesia", "saleucami"], ["nar_shaddaa", "saleucami"],
 ]
