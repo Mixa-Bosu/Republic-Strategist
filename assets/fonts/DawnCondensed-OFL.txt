@@ -1,5 +1,9 @@
 Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira".
 
+Dawn Condensed is a changed copy of Saira Condensed, made for Republic Strategist
+(tools/menu_font.py): more room between a small l or a capital I and the full stop,
+comma or dots after it. It has another name because "Saira" is a reserved one.
+
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 http://scripts.sil.org/OFL

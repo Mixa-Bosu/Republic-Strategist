@@ -17,20 +17,32 @@ extends Node
 signal over
 
 const PACE := 1.1            # metres a second: he's in a hurry
-const REACH := 0.86          # from the hips of the one to the heels of the other
+const REACH := 0.82          # from the hips of the one to the heels of the other
 const CLEAR := 1.13          # ... with the other's head flat on the deck, clear of his boots
-const LIFT := 0.72
+const LIFT := 1.08           # how far he has his back up off the deck on the way (radians)
+const PROPS := 0.6           # ... and while he only has hold of him
 const HEAVE := 1.75          # a second
 const GRIP := 1.15           # seconds till he has him
 const RISE := 0.55           # ... till he's up with him
 const LOWER := 0.8           # ... and till he's down again
 const CLIP := "rescue/grab_man"
+const LEFT := 0.055          # that clip has him standing so far to his left of where he is
+const TWIST := 6.0           # ... and his left shoulder so far ahead of the other (degrees)
 const STANDS := 0.12         # seconds into that clip: he begins to bend
 const SQUATS := 1.2          # ... he's down, his hands at the deck
 const PULLS := 2.15          # ... he's half up, his back bent, his knees too
 const LOOKS := 2.3           # every so many seconds he looks where he's going
 const GLANCE := 0.85         # ... for so long
 const NECK := 66.0           # ... and that's how far his neck goes (degrees)
+# Where his hips are while he pulls, and while he squats at his head: how high,
+# how far behind his boots, how far tipped forward (metres, degrees). The clip
+# has his legs nearly straight and his back flat over them, so his backside was
+# the highest thing about him (Casper, Dec 28: "so his ass doesnt stick out as
+# much"): he sits into it now, knees bent, his back up.
+const SITS := Vector3(0.65, -0.03, 20.0)
+const DOWN := Vector3(0.42, 0.04, 28.0)
+const GRIPS := Vector3(-0.02, 0.16, 0.08)     # where his hands are, from the man's armpits (out, up his back, forward): the straps on his shoulders
+const ARMS := 0.97           # how straight his arms may come out before his back goes down with them (1: locked)
 
 var his: LiveMan             # who pulls
 var him: LiveMan             # who is pulled
@@ -43,7 +55,7 @@ var _t := 0.0
 var _stop := 0.0
 var _from := Transform3D.IDENTITY
 var _a0 := 0.0
-var _sound := 0.0
+var _scrape: DragSound       # him over the deck
 var _breath := 0.0
 var _was := 0.0              # how far up he had got by himself
 var _done := false
@@ -62,17 +74,48 @@ class Puller:
 	# round to his shoulder blades. From where the clip has it his face goes the
 	# shortest way there, as far as a neck goes.
 	var eyes_on = null
+	var hips = null                  # where his hips go (see SITS), or null: where the clip has them
+	var hips_w := 0.0
 	var _turned := Vector3.ZERO      # how far it is turned now (an axis times the angle, his own space)
 	var _turned_v := Vector3.ZERO
 
 	func _boots_step(sk: Skeleton3D) -> void:
 		if boots == null:
 			boots = Boots.new(rig as TrooperRig)
+		if hips != null and hips_w > 0.0:
+			_sit(sk, hips)
 		boots.step(sk, dt, stands, false, stands != "", stand_at)
+
+	func _sit(sk: Skeleton3D, to: Vector3) -> void:
+		var i := sk.find_bone(VB + "Pelvis")
+		if i == -1:
+			return
+		var own := rig.global_transform.affine_inverse() * sk.global_transform
+		var b := own.basis.orthonormalized()
+		var x := sk.get_bone_global_pose(i)
+		var up := b * (x.basis.orthonormalized() * sk.get_bone_global_rest(i).basis.orthonormalized().inverse() * (b.inverse() * Vector3.UP))
+		var at := own * x.origin
+		at = at.lerp(Vector3(LEFT - 0.015, to.x, to.y), hips_w)
+		# (his legs go round with his hips, and Boots only sees to where a boot
+		# is: they'd tip up on their heels)
+		var soles := {}
+		for s in ["L_Foot", "R_Foot"]:
+			var f := sk.find_bone(VB + s)
+			if f != -1:
+				soles[f] = sk.get_bone_global_pose(f).basis.get_rotation_quaternion()
+		var pa := sk.get_bone_parent(i)
+		var px := sk.get_bone_global_pose(pa) if pa != -1 else Transform3D.IDENTITY
+		sk.set_bone_pose_position(i, px.affine_inverse() * (own.affine_inverse() * at))
+		_turn(sk, i, Quaternion((b.inverse() * Vector3.UP).normalized(), deg_to_rad(TWIST) * hips_w) * Quaternion((b.inverse() * Vector3.RIGHT).normalized(), (deg_to_rad(to.z) - atan2(up.z, up.y)) * hips_w))
+		for f in soles:
+			_set_global(sk, f, soles[f])
 
 	func _process_modification_with_delta(delta: float) -> void:
 		super(delta)
 		var sk := get_skeleton()
+		if sk != null and not hands.is_empty():
+			for s in ["L", "R"]:
+				_reached = maxf(_reached, _straight(sk, sk.find_bone(VB + s + "_UpperArm"), sk.find_bone(VB + s + "_Forearm"), sk.find_bone(VB + s + "_Hand")) + ARM_BENT - ARMS)
 		if sk == null or not is_instance_valid(rig) or _head == -1 or _neck == -1:
 			return
 		var own := (rig.global_transform.affine_inverse() * sk.global_transform)
@@ -122,7 +165,7 @@ func by(puller: LiveMan) -> void:
 	his = puller
 	_ours(his)
 	_mine = _layer(his, Puller.new())
-	_mine.lean_in = 1.0
+	_mine.lean_in = 0.5
 	_mine.stands = "%s@%s" % [CLIP, PULLS]
 	_from = his.rig.transform
 	_t = 0.0
@@ -176,6 +219,7 @@ func step(delta: float) -> void:
 	var up := TrooperRig.ease(clampf((_t - GRIP) / RISE, 0.0, 1.0))
 	# In heaves: one each step he takes, slower at both ends of the way.
 	var left := _stop - _gone
+	var before := _gone
 	if _t > GRIP + RISE * 0.6 and left > 0.002:
 		_phase += delta * HEAVE * TAU
 		var fast := PACE * smoothstep(GRIP + RISE * 0.6, GRIP + RISE + 0.5, _t) * smoothstep(-0.05, 0.45, left)
@@ -188,7 +232,7 @@ func step(delta: float) -> void:
 	_limp.at = to_place(way.sample_baked(_gone))
 	_limp.head = a
 	_limp.sway = sin(_phase * 0.5) * held
-	_was = lerpf(_was, 0.03 + 0.03 * sin(_breath) if waits else 0.0, 1.0 - exp(-5.0 * delta))
+	_was = lerpf(_was, (PROPS + 0.02 * sin(_breath)) * smoothstep(0.7, 1.0, grip), 1.0 - exp(-5.0 * delta))
 	_limp.lift = _was * (1.0 - held) + (LIFT - 0.05 * cos(_phase)) * held
 	him.rig.position = way.sample_baked(_gone)
 
@@ -211,19 +255,33 @@ func step(delta: float) -> void:
 		his.man.play_anim(CLIP, 0.35, 0.0)
 		his.man.clip_speed(0.0)
 	his.man._player.seek(clip, true)
+	_mine.hips = DOWN.lerp(SITS, held) + Vector3(0.03 * sin(_phase - 0.6), 0.0, 3.0 * sin(_phase - 0.6)) * held
+	_mine.hips_w = smoothstep(0.1, 0.8, grip)
 	_look(held, grip)
 	var w := smoothstep(0.35, 0.95, grip)
-	var p: Array = _theirs.pits()
+	var p := _holds()
 	if p.size() == 2:
 		_mine.hands["l"] = [p[0], w, 0.0]
 		_mine.hands["r"] = [p[1], w, 0.0]
-	_sound -= delta
-	if _sound <= 0.0 and held > 0.8:
-		_sound = 2.0 / HEAVE
-		Sfx.play_at("drag_body", him.rig)
+	# (The last hand's breadth he only creeps: he has stopped by then.)
+	if _scrape == null:
+		_scrape = DragSound.new(him.rig)
+	if _stop - _gone > 0.08:
+		_scrape.slide((_gone - before) / maxf(delta, 0.001), delta)
+	else:
+		_scrape.stop()
 	if _low >= 1.0 and not _done:
 		_done = true
 		over.emit()
+
+
+## Where he has him: by the straps on the shoulders of his armour.
+func _holds() -> Array:
+	var p: Array = _theirs.pits()
+	if p.size() < 2:
+		return []
+	var back := Basis(Vector3.UP, float(_limp.head) + PI) * Basis(Vector3.RIGHT, float(_limp.lift) - PI * 0.5)
+	return [p[0] + back * GRIPS, p[1] + back * (GRIPS * Vector3(-1, 1, 1))]
 
 
 ## Which way his head lies, that far along.
@@ -238,7 +296,7 @@ func _way_at(s: float) -> float:
 ## Where he stands then, `far` from the other's hips, facing him.
 func _at(s: float, far: float) -> Transform3D:
 	var a := _way_at(s)
-	return Transform3D(Basis(Vector3.UP, a + PI), way.sample_baked(s) + Vector3(sin(a), 0, cos(a)) * far)
+	return Transform3D(Basis(Vector3.UP, a + PI), way.sample_baked(s) + Vector3(sin(a), 0, cos(a)) * far).translated_local(Vector3(-LEFT, 0, 0))
 
 
 ## At the man he has hold of; and, on the move, now and then over his shoulder.
@@ -279,6 +337,8 @@ func laid(m: LiveMan) -> Array:
 
 ## Both are their own men again.
 func finish() -> void:
+	if _scrape != null:
+		_scrape.stop()
 	for l: BodyLayer in [_mine, _theirs]:
 		if is_instance_valid(l):
 			l.queue_free()

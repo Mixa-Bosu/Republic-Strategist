@@ -14,7 +14,7 @@ const BLUE := Color("6fc4ee")                       # a button's edge
 const BLUE_DEEP := Color(0.07, 0.32, 0.51, 0.72)    # a button's face
 const TEXT := Color("eefaff")
 const MUTED := Color("a9d3ea")
-const FONT_PATH := "res://assets/fonts/SairaCondensed-%d.ttf"
+const FONT_PATH := "res://assets/fonts/DawnCondensed-%d.ttf"
 const ACCENT := Color("ff8d7a")
 const GOLD := Color("ffc859")
 const ORANGE := Color("d8f3ff")                     # headings and plain highlights: near white (amber is only for "picked" and "needs you")
@@ -28,7 +28,9 @@ static var _fonts := {}
 static var _glass_mat: ShaderMaterial
 
 
-## The menu font (Saira Condensed, SIL Open Font License), 400 to 700.
+## The menu font, 400 to 700: Saira Condensed (SIL Open Font License) with a
+## little room between l and a full stop, or "Cpl." reads "CpL"
+## (tools/menu_font.py, where its other name comes from too).
 static func font(weight: int = 500) -> Font:
 	var w := clampi(roundi(weight / 100.0) * 100, 400, 700)
 	if not _fonts.has(w):

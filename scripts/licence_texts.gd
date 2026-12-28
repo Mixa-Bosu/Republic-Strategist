@@ -123,7 +123,7 @@ static func all() -> Dictionary:
 	return {
 		"Godot Engine": func() -> String: return Engine.get_license_text(),
 		"Inside Godot": inside_godot,
-		"Fonts": func() -> String: return "Saira Condensed: %s\n\nShare Tech Mono: %s\n\nOswald: %s\n\n%s" % [SAIRA, SHARE, OSWALD, OFL],
+		"Fonts": func() -> String: return "Dawn Condensed, our changed copy of Saira Condensed (more room between l and a full stop): %s\n\nShare Tech Mono: %s\n\nOswald: %s\n\n%s" % [SAIRA, SHARE, OSWALD, OFL],
 		"Borrowed code": func() -> String: return "Pink Trombone (the clones' and droids' hums): Copyright 2017 Neil Thapen\npcg3d (the planets' surface patterns): Copyright 2020 Mark Jarzynski & Marc Olano\nNoise - value - 3D (stars and burning wrecks): Copyright © 2013 Inigo Quilez\n\n%s" % MIT,
 	}
 

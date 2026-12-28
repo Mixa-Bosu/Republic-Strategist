@@ -1735,6 +1735,7 @@ func toggle_dev_menu() -> void:
 		dev_menu.prize_test_requested.connect(_start_prize_test)
 		dev_menu.op_test_requested.connect(_start_op_test)
 		dev_menu.catch_up_requested.connect(func(): room.play_catch_up())
+		dev_menu.joke_requested.connect(func(told: Array): told.append(room._chat.try_joke()))
 		dev_menu.promotion_requested.connect(func(men: Array):
 			dev_menu.toggle()
 			promotion.open(men))

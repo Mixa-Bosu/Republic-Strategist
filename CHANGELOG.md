@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.217 (Dec 28): One long scrape
+Casper: "why does Cpl Hunker read CpL Hunker when he speaks", "Just space it slightly", "can we fix the dragging animation so his ass doesnt stick out as much, and the noise so it isnt repeating and is one continuous drag until he stops", and yes to a quiet chuckle in the mess when somebody tells a joke.
+
+- **"Cpl." reads as Cpl.** In the game's font the full stop sat so close to the small l that the two looked like a capital L. There is a little more room between them now, everywhere: over the men's heads, in the lists, and where a sentence ends in "Corporal."
+- **Hunker drags Wick with his legs and his arms.** His hips are down over his heels and his back is much straighter, with both hands on the straps at Wick's shoulders. He leans back into each pull instead of bending over with his backside up.
+- **The drag is one sound.** One long scrape that starts with his first pull, runs on until he stops and then dies away. It was a one second sound with a clack in it, set off again with every other heave. Wounded men dragged in battle and the crate pushed at the outpost use it too.
+- **A chuckle in the mess.** When somebody tells a joke over dinner, one or two of the men chuckle, one a moment after the other: first the ones he told it to, then the other tables. They swallow first. 24 of the talks have a joke in them, and so do four things said to you over your own dinner. Rook and Vale keep a straight face, and so does whoever the joke is on. Nobody laughs while the ship mourns.
+- Developer menu, Troops: **"A joke in the mess"**. Stand in the mess and close the menu.
+
 ## v0.216 (Dec 28): Three droids, three walks
 Casper: "the droids all walk in a straight line with the same animation".
 

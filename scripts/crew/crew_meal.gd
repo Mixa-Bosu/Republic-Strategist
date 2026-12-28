@@ -45,6 +45,7 @@ var bare := false              # his helmet is off
 var unpacked := false          # and whatever he has on his back
 var slung := false             # a launcher: still on his back, and it slides up it as he sits
 var leaving := false
+var hushed := 0.0              # seconds he takes no new mouthful for: somebody's telling a joke
 var food := 1.0
 var _line := {}
 var _tray: Node3D
@@ -259,6 +260,7 @@ func gaze() -> Vector3:
 
 
 func _eat(delta: float) -> void:
+	hushed = maxf(0.0, hushed - delta)
 	if _bite >= 0.0:
 		var was := _bite
 		_bite += delta
@@ -281,6 +283,8 @@ func _eat(delta: float) -> void:
 	if m.held or _talks():
 		_wait = maxf(_wait, randf_range(0.4, 1.0))
 		return   # (not with his mouth full)
+	if hushed > 0.0:
+		return
 	_wait -= delta
 	if _wait > 0.0:
 		return
@@ -290,6 +294,11 @@ func _eat(delta: float) -> void:
 		_drink = 0.0
 	else:
 		_wait = randf_range(2.0, 6.0)
+
+
+## A spoon or a mug at his mouth?
+func mouth_full() -> bool:
+	return _bite >= 0.0 or _drink >= 0.0
 
 
 ## Is he saying something?

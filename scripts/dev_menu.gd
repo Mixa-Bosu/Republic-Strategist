@@ -10,6 +10,7 @@ signal test_requested(pid: String, rep: Array, cis: Array, sky: String)
 signal prize_test_requested(ship: String, rep: Array, organic: bool, habit: String, first: bool)   # v0.34: a boarding action on a ship's deck
 signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v0.109: a mission with several detachments
 signal catch_up_requested
+signal joke_requested(told: Array)      # v0.217: somebody tells one in the mess; `told` gets who
 signal promotion_requested(men: Array)   # v0.160: PromotionView's list, [[man, the rank he had]]
 signal soi_requested                    # v0.185: Soi's chapter, from the part that Soi.try_out has set
 signal relief_requested(army_id: int)   # v0.89: down beside the regiment that called from the world this ship is at
@@ -181,6 +182,7 @@ func _ready() -> void:
 		["KIA one", _kia, "A random clone is killed in action (memorial, mourning, tracker KIA sync)."],
 		["Heal everyone", _heal, "Every wounded clone is back on his feet."],
 		["Dock arrivals now", _docks, "Docks and infirmaries finish whatever they're working on."],
+		["A joke in the mess", _joke, "Stand in the mess: two of them sit down and one tells a joke, to see who chuckles."],
 	])
 	_section(body, "ARMOUR (v0.80)", [
 		["Meet: 496th Special Environment Battalion", func(): return _meet("496"), "Their armour is in the lockers, as if they'd welcomed you over Mygeeto. (The story itself doesn't move.)"],
@@ -221,7 +223,7 @@ func _ready() -> void:
 	_section(body, "THE VETERAN ON CHRISTOPHSIS (v0.168)", vet)
 	_section(body, "HUNKER'S VENATOR (v0.181)", [
 		["His next talk", _ember_talk, "The next part of Hunker's own story is open now, friends or not: talk to him in the cockpit."],
-		["The gun deck", func(): return _ember("fire"), "The scene from years ago: CPL Hunker, his moustache and the fire. Close this menu to see it."],
+		["The gun deck", func(): return _ember("fire"), "The scene from years ago: Cpl. Hunker, his moustache and the fire. Close this menu to see it."],
 		["The broadcast", func(): return _ember("news"), "The war room hears that the Separatists have the Emberwake. Close this menu to see it, and so on for the rest."],
 		["The freighter captain", func(): return _ember("carida_call"), "A call from Carida: a man who waved at the ship."],
 		["Droid relay: land", func(): return _ember("relay"), "The detachment lands at the droid relay on Chandrila right away. Don't let them raise the alarm."],
@@ -1719,6 +1721,14 @@ func _kia() -> String:
 	var pid: String = c.a.get("planet", Game.HOME)
 	Game._killed(c.t, pid)
 	return "%s was killed in action." % c.t.name
+
+
+func _joke() -> String:
+	if Game.mourning() != "":
+		return "The ship is in mourning: nobody laughs now."
+	var told := []
+	joke_requested.emit(told)
+	return "Close this menu: %s, in the mess." % told[0] if not told.is_empty() and told[0] != "" else "Nobody's about to tell one."
 
 
 func _heal() -> String:

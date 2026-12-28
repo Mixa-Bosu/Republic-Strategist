@@ -397,7 +397,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
   - cognito perceptu: ["thunder crack"](https://freesound.org/s/347853/) (`thunder_near`; CC0)
   - Corruptinator: ["Electric Sparks 1"](https://freesound.org/s/456311/) (`ion_crackle`; CC BY 4.0)
   - craigsmith: ["S28-19 Engine room; high whine from turbines"](https://freesound.org/s/675727/) (`speeder_pass`, `van_pass`, `hauler_pass`, `sky_pass`, `sky_traffic`; CC0)
-  - crashoverride6: ["Sand on Paper, Dragged - Long"](https://freesound.org/s/146408/) (`drag_body`; CC0)
+  - crashoverride6: ["Sand on Paper, Dragged - Long"](https://freesound.org/s/146408/) (`drag_body`, `drag_loop`; CC0)
   - danhelbling: ["Gun Handling"](https://freesound.org/s/272394/) (`gun_reload`, `charge_set`; CC0)
   - daveincamas: ["F-15TakeoffBinaural"](https://freesound.org/s/199272/) (`fighter_launch`; CC BY 4.0)
   - DBlover: ["Howling Wind Ambience"](https://freesound.org/s/405601/) (`wind_snow`; CC0)
@@ -668,7 +668,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
 - Buildings, walls, barricades and fences around the battlefields: ["Star Wars Outlaws Fort Sunfire (Ext) Assets"](https://skfb.ly/pKwr7) by honky ([smartinius](https://sketchfab.com/smartinius)), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). We used 25 of its pieces and cut them down; the pack had no colours, so our own shader paints them from the drawing of its panels and the wall photos above.
 - Droid gun turret: ["Star Wars - DF.9 Turret Battle of Hoth"](https://skfb.ly/puAH9) by judpro, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Split into a base and a head that kicks back when it fires.
 - Console font: [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono) by Carrois Type Design, [SIL Open Font License 1.1](assets/fonts/ShareTechMono-OFL.txt).
-- Interface font: [Saira Condensed](https://fonts.google.com/specimen/Saira+Condensed) by the Saira Project Authors (Omnibus-Type), [SIL Open Font License 1.1](assets/fonts/SairaCondensed-OFL.txt).
+- Interface font: [Saira Condensed](https://fonts.google.com/specimen/Saira+Condensed) by the Saira Project Authors (Omnibus-Type), [SIL Open Font License 1.1](assets/fonts/DawnCondensed-OFL.txt). Ours is a changed copy with a little more room between l and a full stop (`tools/menu_font.py`), so it has another name: Dawn Condensed.
 - Flamsley's name on the 83rd's gunship is written with [Caveat Brush](https://fonts.google.com/specimen/Caveat+Brush) by Google Inc. (Copyright 2015), [SIL Open Font License 1.1](https://openfontlicense.org). Only the painted word is in the game, not the font.
 - Older menu font (not used any more, still in `assets/fonts`): [Oswald](https://github.com/googlefonts/OswaldFont) by the Oswald Project Authors, [SIL Open Font License 1.1](assets/fonts/Oswald-OFL.txt).
 - Every other sound in `assets/audio/sfx/` not named above, and the `music_hub`, `music_menu`, `music_command` and `music_battle` tracks in `assets/audio/music/`, were synthesised from scratch for this game (the lo-fi menu track too). The recordings by harveyjnz, humanoide9000, Bird_man and Snipperbes, and the music by Scott Buckley and Luis Humanoide, are theirs (see above).

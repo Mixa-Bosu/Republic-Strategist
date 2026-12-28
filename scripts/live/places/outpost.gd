@@ -41,6 +41,7 @@ var _load: Node3D                  # the crate he pushes, and he himself
 var _load_box: Array = []
 var _pusher: LiveMan
 var _push_t := 0.0
+var _scrape: DragSound               # ... over the ground
 var _push_k := 0.0
 
 
@@ -361,8 +362,9 @@ func _pushing(delta: float) -> void:
 	_load.position = on(p.x, p.y, -0.02)
 	_load.rotation.x = 0.004 * sin(_push_t * 9.0) * v / PUSHES
 	_load_box[0] = Transform2D((_load_box[0] as Transform2D).get_rotation(), p)
-	if fposmod(_push_t, 1.7) < delta:
-		Sfx.play_at("drag_body", _load, -6.0, 0.1)
+	if _scrape == null:
+		_scrape = DragSound.new(_load, -6.0)
+	_scrape.slide(v / PUSHES * 1.2, delta)
 	var left := Vector2(way.y, -way.x)
 	var q := p - way * PUSH - left * ASIDE
 	_pusher.rig.position = on(q.x, q.y)
@@ -381,6 +383,8 @@ func _pushing(delta: float) -> void:
 
 
 func _leave_it() -> void:
+	if _scrape != null:
+		_scrape.stop()
 	if _pusher != null and is_instance_valid(_pusher.rig):
 		_pusher._arms.free_up()
 		_pusher.man.clip_speed(1.0)

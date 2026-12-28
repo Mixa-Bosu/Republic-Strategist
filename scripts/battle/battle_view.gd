@@ -2620,9 +2620,11 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 		if p.size() == 2:
 			mine.hands["l"] = [p[0], w, 0.0]
 			mine.hands["r"] = [p[1], w, 0.0]
+	var scrape := DragSound.new(mn)
 	var step := func(s: float):
 		# He goes in heaves: a pull, and his feet catch up.
 		var t := s / DRAG_PACE * DRAG_HEAVE * TAU
+		scrape.slide(DRAG_PACE * (1.0 - 0.75 * cos(t)), get_process_delta_time())
 		s = clampf(s - sin(t) * 0.75 * DRAG_PACE / (DRAG_HEAVE * TAU), 0.0, stop)
 		var at: Vector3 = way.sample_baked(s)
 		var dir: Vector3 = (way.sample_baked(s + DRAG_REACH) - at) * flat
@@ -2655,6 +2657,7 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 		limp.lift = (DRAG_LIFT - 0.05) * smoothstep(0.45, 1.0, k), 0.0, 1.0, grip)
 	# ...they go...
 	tw.tween_method(step, 0.0, stop, pull)
+	tw.tween_callback(scrape.stop)
 	# ...and he lets him down.
 	tw.tween_method(func(k: float):
 		limp.lift = (DRAG_LIFT - 0.05) * (1.0 - smoothstep(0.0, 0.8, k))
@@ -2673,8 +2676,6 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 	lead = maxf(lead, 0.45)
 	grunt(u, "heave", 0.0, lead + 0.2)
 	grunt(m, "groan", 0.0, lead + 0.9)
-	for k in int(pull * DRAG_HEAVE * 0.5) + 1:            # (every other pull)
-		after(lead + grip + k * 2.0 / DRAG_HEAVE, func(): Sfx.play_at("drag_body", mn))
 	return lead + grip + pull + 0.8
 
 

@@ -22,7 +22,8 @@ const SIP := 1.9
 const NEAR := 2.3                       # metres from the counter to be handed something
 
 # What Stew says to you, and what the men say when you sit down with them.
-const POURED := ["Roger roger. It is stew.", "Sir. You are eating here. On purpose.", "I gave you the big piece, sir. I do not know what of.", "Enjoy, sir. That is a suggestion."]
+# ("words|joke": somebody at the tables chuckles, CrewTalk._joke)
+const POURED := ["Roger roger. It is stew.", "Sir. You are eating here. On purpose.", "I gave you the big piece, sir. I do not know what of.", "Enjoy, sir. That is a suggestion.|joke"]
 const AGAIN := ["Again? ...Again. Roger roger.", "Sir. Nobody has ever asked for more."]
 const ALONE := ["Table for one, sir. I will not talk to you. Much.", "Good seat, sir. You can see the pot from there."]
 const EMPTY := ["The bowl is empty, sir. Are you unwell?", "You ate all of it. I will tell the others.", "Clean bowl. I have a feeling, sir. I do not know which one."]
@@ -34,15 +35,15 @@ const WITH := {
 	"tessek": ["Sir. Watch the grey bits.", "Sir. Best seat. You can see both doors."],
 	"uro": ["Sir. Elbows in, it's a tight table."],
 	"pike": ["Eat all of it, sir. Medic's orders.", "Small bites, sir. Trust me."],
-	"sully": ["Commander! Did you know stew's mostly water? So are we."],
+	"sully": ["Commander! Did you know stew's mostly water? So are we.|joke"],
 	"rook": ["Sir. Eat fast. Habit."],
-	"crowe": ["Sir. It grows on you. Really. Leave some overnight."],
+	"crowe": ["Sir. It grows on you. Really. Leave some overnight.|joke"],
 	"finch": ["Sir! You're eating with us? Shove up, you lot."],
 	"looker": ["Commander. Mind your sleeves. It stains."],
 	"starrs": ["Sir. You're braver than you look.", "Don't ask what's in it, sir. We don't."],
 	"halves": ["Sir. Is it stew again? It's stew again."],
 	"dumpling": ["Mmf. Sir. You going to finish that?", "Good seat, sir. Closest to seconds."],
-	"torque": ["Sir. I've fixed that pot twice. It's not the pot."],
+	"torque": ["Sir. I've fixed that pot twice. It's not the pot.|joke"],
 	"plasma": ["Sir. If the lights go out, I was never here."],
 }
 

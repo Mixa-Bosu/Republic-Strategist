@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://c0yd1mujclivv"
-path="res://.godot/imported/SairaCondensed-700.ttf-96b39f42a925bbe04c96db28dea571b9.fontdata"
+uid="uid://di1i18un32qhi"
+path="res://.godot/imported/DawnCondensed-500.ttf-d0456d364666e7b99e6f6461453c6631.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/SairaCondensed-700.ttf"
-dest_files=["res://.godot/imported/SairaCondensed-700.ttf-96b39f42a925bbe04c96db28dea571b9.fontdata"]
+source_file="res://assets/fonts/DawnCondensed-500.ttf"
+dest_files=["res://.godot/imported/DawnCondensed-500.ttf-d0456d364666e7b99e6f6461453c6631.fontdata"]
 
 [params]
 

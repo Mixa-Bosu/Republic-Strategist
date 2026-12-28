@@ -30,6 +30,9 @@ const WIDE := ["gest/hands_forward", "gest/happy_hand", "gest/happy_hand2", "ges
 const SMALL := ["gest/acknowledging", "gest/nod", "gest/long_nod", "gest/thoughtful_shake", "gest/look_away", "gest/sarcastic_nod"]
 const TOLD := 4               # turns till they'd tell you again what they said about a fight
 const ALOOF := ["vale", "sully", "minks", "uro"]   # (men with a way of talking all their own)
+const STRAIGHT := ["rook", "vale"]   # nobody has heard these two laugh
+const LAUGH_AT := 10.0        # metres: the tables furthest from Stew's hatch hear him too
+const LATE := 1.2             # seconds after which it isn't funny any more
 
 var room: Node3D
 var crew: CrewWalk
@@ -51,6 +54,8 @@ var _heard := 0                # lines of this chat you were near enough to read
 var _cut := {}                 # the chat you walked in on
 var _caught := {}              # who you've caught dancing, and when
 var _tick := 0.0
+var _laughs := []              # who's about to chuckle: [id, seconds till he does, where the joke came from]
+var _laughed := {}             # id -> when he last did
 
 
 func setup(r: Node3D, c: CrewWalk) -> void:
@@ -85,6 +90,7 @@ func tick(delta: float) -> void:
 			b.tick(delta, eye, _hears(b.rig))
 		else:
 			b.hush()      # (he got other armour in the middle of it)
+	_laugh(delta)
 	_greet(delta, here)
 	if chat.is_empty():
 		_wait -= delta
@@ -105,6 +111,7 @@ func _hears(rig: Node3D) -> bool:
 func quiet() -> void:
 	_box.hush()
 	_hi.hush()
+	_laughs.clear()
 	_end()
 
 
@@ -229,6 +236,8 @@ func fill_in(c: Dictionary, who := {}) -> Dictionary:
 		return String(who.get(by, by)) + "|" + text
 	var out := c.duplicate(true)
 	out.say = c.say.map(said)
+	if c.has("straight"):
+		out.straight = c.straight.map(func(id): return who.get(id, id))
 	if c.has("cut"):
 		out.cut = c.cut.map(said)
 		out.again = said.call(c.again)
@@ -444,6 +453,12 @@ func _go_on(delta: float) -> void:
 	var l := String(chat.say[line_i])
 	line_i += 1
 	_say(_box, l.get_slice("|", 0), l.get_slice("|", 1), speakers(chat))
+	if l.get_slice("|", 2) == "joke":
+		_joke(l.get_slice("|", 0), _box, chat.get("straight", []))
+	elif line_i < chat.say.size() and String(chat.say[line_i]).ends_with("|joke") and CrewLife.room_at(body(l.get_slice("|", 0)).position) == "mess":
+		for id in crew.men:
+			# (each for as long as he likes, or all the spoons go down at once)
+			_hush(id, _box.line.total + OverheadBox.HOLD + randf_range(1.5, 4.5))
 	_gap = randf_range(0.1, 0.5)
 
 
@@ -534,6 +549,87 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 		var g := _move_for(text)
 		if g != "":
 			rig.gesture(g, 0.35)
+
+
+## Somebody tells a joke over dinner: one or two of the men chuckle when he's
+## done, never both at once (Casper: "just some little chuckles"). First the
+## ones he told it to, then the other tables, and there whoever laughed longest
+## ago, so it isn't the same two every time.
+func _joke(teller: String, box: OverheadBox, straight: Array) -> void:
+	var at: Vector3 = body(teller).position
+	if Game.mourning() != "" or CrewLife.room_at(at) != "mess":
+		return
+	var some := crew.men.keys().filter(func(id): return id != teller and not id in straight and not id in STRAIGHT and _may_laugh(id, at))
+	some.shuffle()
+	some.sort_custom(func(a, b): return float(_laughed.get(a, -INF)) < float(_laughed.get(b, -INF)))
+	var own := speakers(chat) if box == _box and not chat.is_empty() else []
+	some = some.filter(func(id): return id in own) + some.filter(func(id): return not id in own)
+	some = some.slice(0, 1 if randf() < 0.35 else 2)
+	var wait := box.line.total + randf_range(0.15, 0.4)
+	for id in some:
+		_hush(id, wait + 2.5)
+		_laughs.append([id, wait, at])
+		wait += randf_range(0.45, 0.9)
+
+
+## (Developer menu) A joke told in the mess right away, so you can see who
+## laughs: "" if nobody's there to tell one, or else who has it.
+func try_joke() -> String:
+	var some := CrewChats.all().filter(func(c): return c.room == "mess" and (c.say as Array).any(func(l): return String(l).ends_with("|joke"))) \
+		.map(func(c): return fill_in(c)).filter(func(c): return not c.is_empty() and speakers(c).all(func(id): return _here(id)))
+	if some.is_empty():
+		return ""
+	var c: Dictionary = some.pick_random()
+	quiet()
+	# (and two more at the tables, for a joke the other one doesn't laugh at)
+	var more := crew.men.keys().filter(func(id): return not id in speakers(c) and not id in STRAIGHT and _here(id) and crew.men[id].rig != null)
+	more.shuffle()
+	for id in speakers(c) + more.slice(0, 2):
+		if crew.men.has(id) and not (crew.sitting(id) == 1 and crew.room_of(id) == "mess"):
+			var seats := crew._free_places(crew.men[id], "mess").filter(func(p): return p.kind == "eat")
+			if seats.is_empty():
+				return ""
+			seats.sort_custom(func(a, b): return (a.at as Vector3).distance_to(room._cook.position) < (b.at as Vector3).distance_to(room._cook.position))
+			crew._put(crew.men[id], seats[0])
+	start(c)
+	return " and ".join(speakers(c).map(func(id): return Cast.short_of(id)))
+
+
+## No spoon at his mouth when the joke comes.
+func _hush(id: String, secs: float) -> void:
+	var m: CrewWalk.Man = crew.men[id]
+	if m.meal != null:
+		m.meal.hushed = secs
+
+
+func _may_laugh(id: String, at: Vector3) -> bool:
+	var m: CrewWalk.Man = crew.men[id]
+	return m.rig != null and is_instance_valid(m.body) and m.rig.is_visible_in_tree() and _here(id) and not m.held and not speaking(id) \
+		and m.doing == CrewWalk.STAY and m.job == null and m.rest == null and (m.meal == null or m.meal.ready()) \
+		and CrewLife.room_at(m.rig.position) == "mess" and m.rig.position.distance_to(at) < LAUGH_AT
+
+
+func _laugh(delta: float) -> void:
+	for e in _laughs.duplicate():
+		e[1] -= delta
+		if e[1] > 0.0:
+			continue
+		var m: CrewWalk.Man = crew.men.get(e[0])
+		if e[1] < -LATE or m == null or m.rig == null or not is_instance_valid(m.body) or not m.rig.is_visible_in_tree() \
+				or m.doing != CrewWalk.STAY or m.held:
+			_laughs.erase(e)
+			continue
+		if speaking(e[0]) or (m.meal != null and m.meal.mouth_full()):
+			continue      # (he swallows first, or says good morning to you)
+		_laughs.erase(e)
+		_laughed[e[0]] = _clock
+		for o in _laughs:   # (nobody else in the same moment, if this one had to swallow first)
+			o[1] = maxf(o[1], randf_range(0.45, 0.8))
+		if not m.busy:    # (at another table: he looks over)
+			crew.turn_to(m, e[2])
+			crew.turn_to(m, Vector3.INF, randf_range(2.0, 3.5))
+		m.body.chuckle()
+		Voice.grunt(e[0], "chuckle", {"at": m.rig, "unit": 4.0, "db": -3.0})
 
 
 ## Where his face is, near enough.
@@ -649,7 +745,9 @@ func remark(id: String, text: String) -> bool:
 		return false
 	_greeted[id] = _clock
 	_greet_wait = GREET_GAP
-	_say(_hi, id, text, [])
+	_say(_hi, id, text.trim_suffix("|joke"), [])
+	if text.ends_with("|joke"):
+		_joke(id, _hi, [])
 	_eats_on(id)
 	return true
 
@@ -737,6 +835,7 @@ func cut_in(id: String) -> Dictionary:
 	_cut = {"chat": c, "from": line_i}
 	_box.hush()
 	_hi.hush()
+	_laughs.clear()
 	mark_heard(c.id)
 	chat = {}
 	var asks := [["\"Something else...\"", "!talk>", 0]]

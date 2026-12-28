@@ -242,6 +242,7 @@ func reset() -> void:
 	_tall = 0.0
 	_once = 0.0
 	_centre = 0.0
+	_chuckle = -1.0
 	bow = 0.0
 	swing = 0.0
 	dip = 0.0
@@ -339,6 +340,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	# (nobody saw him for a while, and nothing here ran: he starts afresh)
 	if Engine.get_process_frames() - _last_f > 3:
 		_fresh = true
+		_chuckle = -1.0
 	_last_f = Engine.get_process_frames()
 	if _fresh:
 		_was = me
