@@ -22,6 +22,7 @@ extends Control
 ##   [follow ID ID]  [stay ID]  [face ID MARK]  [look ID MARK]  [look ID off]
 ##                              (you, in a seat: your head turns there)
 ##   [clip ID lib/clip]         once;  [pose ID lib/clip] until [pose ID off]
+##   [chuckle ID]               he laughs to himself, his mouth shut
 ##   [helmet ID on|off]  [gun ID on|off]  [carry ID bag|off] [carry ID bag up]  [gone ID]
 ##   [carry ID box]           a box of papers, in both arms
 ##   [comms ID]               he says his next line over his helmet's comms, two
@@ -57,9 +58,9 @@ signal viewed(mode: String)                 ## the view changed
 const PLACES := "res://scripts/live/places/%s.gd"
 const PREFS := "user://ui.cfg"
 const FOV_EYES := 72.0
-const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "follow", "stay", "face", "look", "clip", "pose", "helmet", "gun", "carry", "prop", "comms", "gone",
+const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "follow", "stay", "face", "look", "clip", "chuckle", "pose", "helmet", "gun", "carry", "prop", "comms", "gone",
 	"do", "after", "meanwhile", "pace", "as", "keep", "sound", "double", "chat", "sneak", "pull"]
-const OF_MEN := ["put", "walk", "run", "follow", "stay", "face", "look", "clip", "pose", "helmet", "gun", "carry", "comms", "gone", "chat", "pull"]      # (his name comes first)
+const OF_MEN := ["put", "walk", "run", "follow", "stay", "face", "look", "clip", "chuckle", "pose", "helmet", "gun", "carry", "comms", "gone", "chat", "pull"]      # (his name comes first)
 const CLONE := 1.8
 const MEN_LAYER := 1 << 9            # what the men are drawn on besides the first layer
 const TAKES_OVER := 1.1              # seconds after you let go of the keys that the scene walks you again
@@ -728,6 +729,11 @@ func run(what: String, words: Array) -> void:
 			var m := _man(a0)
 			if m != null:
 				m.once(a1, float(words[2]) if words.size() > 2 else 1.0)
+		"chuckle":
+			for id in a0.split(","):
+				var m := _man(id)
+				if m != null:
+					m.chuckle(cast_of(id))
 		"pose":
 			for id in a0.split(","):
 				var m := _man(id)

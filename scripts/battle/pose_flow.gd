@@ -227,7 +227,8 @@ func _behind() -> bool:
 
 ## One of the crew's gestures (GesturePick). False if he has no such clip, or
 ## it is one of those where he only shifts his feet: he does that anyway.
-func gesture(key: String) -> bool:
+## `arms_too`: with his arms, wherever they are now.
+func gesture(key: String, arms_too := false) -> bool:
 	var big := key in HANDS
 	var arms := [ARM_R, ARM_L]
 	if big and (_opened or _behind()):
@@ -250,9 +251,9 @@ func gesture(key: String) -> bool:
 	# (s: seconds since he began, t: where in the clip, leave: when he starts
 	# to go back, off: seconds since something else came up, or -1)
 	var g := {"c": c, "s": 0.0, "t": 0.0, "pace": BIG_PACE if big else 1.0, "off": -1.0, "big": big,
-		"head_only": placed() and not big, "arms": arms,
+		"head_only": placed() and not big and not arms_too, "arms": arms, "whole": arms_too,
 		"first": _leads(clip, ""), "home": _leads("", clip)}
-	g.leave = maxf(long * 0.4, long - (OUT * 0.8 if big else SMALL_OUT)) / g.pace
+	g.leave = maxf(long * 0.4, long - (OUT * 0.8 if big or arms_too else SMALL_OUT)) / g.pace
 	if big and placed():
 		g.t = OPEN_FROM
 		g.top = OPEN_TOP
@@ -362,8 +363,8 @@ func _lay(g: Dictionary, turns: Array[Quaternion], delta: float) -> void:
 	var c: Dictionary = g.c
 	var t := _when(c, minf(g.t, c.length))
 	var start := _when(c, 0.0)
-	var into: float = IN if g.big else SMALL_IN
-	var out: float = OUT if g.big else SMALL_OUT
+	var into: float = IN if g.big or g.whole else SMALL_IN
+	var out: float = OUT if g.big or g.whole else SMALL_OUT
 	var stop := ease_over(g.off / 0.7) if g.off >= 0.0 else 0.0
 	var any := false
 	# (his hips stay as he stands: his back makes up for how the clip has them)

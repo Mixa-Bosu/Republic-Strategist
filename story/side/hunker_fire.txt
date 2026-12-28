@@ -96,11 +96,17 @@ Starch: You get a razor with the twelfth. Next inspection, Corporal.
 [clip hunker life/salute]
 [cam grill]
 Hunker: Which half, sir? Left or right?
+[cam laugh]
+[look gun1,gun2 hunker]
+[after 0.2 chuckle gun2]
+[after 0.35 look gun3 hunker]
+[after 0.75 chuckle gun3]
+[wait 1.4]
+gun2: Good one, Corporal.
+[after 0.1 chuckle gun3]
+[wait 0.7]
 [cam gallery]
-[clip gun1 life/laughing]
-[after 0.5 clip gun3 life/laughing]
-[after 0.3 clip gun2 gest/nod]
-[wait 1.5]
+[look gun1,gun2,gun3 off]
 [look hunker wick]
 [after 0.3 face hunker wick]
 [after 0.9 walk hunker 2.05,-2.45,0 by_wick]
@@ -263,6 +269,7 @@ Hunker: I've got you! I've got you, Wick, don't you dare...
 [do drag hunker wick]
 [after 1.5 do burn hunker on]
 [wait 1.8]
+[put starch calls]
 [cam smoke]
 [clip starch board/wave_on]
 Starch: HOSE! Get the hose on them!
@@ -281,7 +288,7 @@ Starch: HOSE! Get the hose on them!
 [put wick saved]
 [do lies wick]
 [put hunker knee]
-[pose hunker life/on_floor]
+[do sits hunker]
 [put starch over]
 [pose starch life/kneel]
 [put gun4 hose_2]
@@ -305,10 +312,14 @@ Starch: He's breathing, Corporal. You got him out.
 [wait 0.6]
 [cam after_close]
 Hunker: Good. That's... good.
-[wait 0.5]
+[wait 0.4]
+[look hunker before]
+[do feel hunker]
+[wait 2.4]
 Hunker: Is it gone?
-[look hunker starch]
 [look gun1,gun3 off]
+[do feel hunker off]
+[after 0.7 look hunker starch]
 Nobody says anything. For once, nobody laughs.
 [cam after]
 Starch: ...It was a very fine moustache, Corporal.

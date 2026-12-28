@@ -114,11 +114,14 @@ func _yaw_of(b: Basis, it: One) -> float:
 	return atan2(-across.z, across.x)
 
 
-## Where his feet are in a clip he stands still in (the rig's space).
-func _stand(clip: String) -> Dictionary:
-	if _stands.has(clip):
-		return _stands[clip]
+## Where his feet are in a clip he stands still in (the rig's space). "clip@2.2":
+## 2.2 seconds into it.
+func _stand(what: String) -> Dictionary:
+	if _stands.has(what):
+		return _stands[what]
 	var out := {}
+	var clip := what.get_slice("@", 0)
+	var when := float(what.get_slice("@", 1)) if "@" in what else 0.0
 	if rig._player.has_animation(clip):
 		var anim := rig._player.get_animation(clip)
 		var sk := rig._sk
@@ -133,9 +136,9 @@ func _stand(clip: String) -> Dictionary:
 			var x: Transform3D = pose[i]
 			match anim.track_get_type(t):
 				Animation.TYPE_POSITION_3D:
-					x.origin = anim.position_track_interpolate(t, 0.0)
+					x.origin = anim.position_track_interpolate(t, when)
 				Animation.TYPE_ROTATION_3D:
-					x.basis = Basis(anim.rotation_track_interpolate(t, 0.0))
+					x.basis = Basis(anim.rotation_track_interpolate(t, when))
 			pose[i] = x
 		for s in _leg:
 			var i: int = _leg[s].foot
@@ -144,7 +147,7 @@ func _stand(clip: String) -> Dictionary:
 				g = (pose[i] if pose.has(i) else sk.get_bone_rest(i)) * g
 				i = sk.get_bone_parent(i)
 			out[s] = rig._to_model * g
-	_stands[clip] = out
+	_stands[what] = out
 	return out
 
 

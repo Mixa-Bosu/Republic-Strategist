@@ -3,7 +3,7 @@ extends RefCounted
 ## Corporal Hunker's moustache (Casper, Dec 26: "had a handlebar moustache
 ## which he was consistently grilled for it by his higher ups"): waxed, curled,
 ## four centimetres past regulation on each side. A shape of our own on the
-## clones' head. And what the fire left of him: no moustache, no hair, soot.
+## clones' head. And what the fire left of him: no moustache, soot, a burn.
 
 const CM := 0.01 / 123.69                                   # a centimetre in the clones' own units
 const LIP := Vector3(0.000058, -0.00073, 0.01259)            # the middle of his upper lip, where he stands at rest (his front is -y, z is up)
@@ -12,24 +12,61 @@ const LINE := [[0.0, 0.0, 0.25, 0.42], [1.1, 0.12, 0.12, 0.68], [2.5, 0.02, -0.2
 	[7.0, -1.35, 1.05, 0.28], [7.5, -1.35, 2.3, 0.21], [6.9, -1.15, 3.25, 0.15], [6.0, -0.95, 3.35, 0.10], [5.55, -0.85, 2.85, 0.05]]
 const COLOUR := Color("2c1c12")
 
+## What a fire leaves on a man who was hosed down in time (Casper, Dec 28, on
+## the first one: "it covers his skin and does not look good at all"). His
+## armour is still white: scorched from the boots up, on both forearms and
+## across one side of his chest, soft like smoke and darkest in the middle. On
+## his face three smudges and a burn where the moustache was. All of it is laid
+## out on the man as he stands at rest (CUSTOM0, in metres: x to his left, y to
+## his back, z up), so it stays where it is on him however he moves.
 const SOOT := "
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, shadows_disabled;
-uniform sampler2D grime : repeat_enable, filter_linear_mipmap;
-uniform float k = 0.86;
-uniform float lo = 0.42;
-uniform float hi = 0.86;
+uniform int what = 0;
 varying vec3 p;
-varying vec3 n;
-void vertex() { p = VERTEX * 123.69; n = abs(NORMAL); }
+float dice(vec3 c) { c = fract(c * vec3(0.1031, 0.1030, 0.0973)); c += dot(c, c.yxz + 33.33); return fract((c.x + c.y) * c.z); }
+float noise(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(dice(i), dice(i + vec3(1, 0, 0)), f.x), mix(dice(i + vec3(0, 1, 0)), dice(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(dice(i + vec3(0, 0, 1)), dice(i + vec3(1, 0, 1)), f.x), mix(dice(i + vec3(0, 1, 1)), dice(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float cloud(vec3 x) { return noise(x) * 0.46 + noise(x * 2.1 + 7.0) * 0.26 + noise(x * 4.3 + 3.0) * 0.17 + noise(x * 9.1) * 0.11; }
+float spot(vec3 at, vec3 far, float rough) { return 1.0 - smoothstep(0.35, 1.0, length((p - at) / far) + rough); }
+void vertex() { p = CUSTOM0.xyz; }
 void fragment() {
-	vec3 w = pow(n, vec3(4.0));
-	w /= w.x + w.y + w.z;
-	float a = texture(grime, p.zy * 1.7).r * w.x + texture(grime, p.xz * 1.7).r * w.y + texture(grime, p.xy * 1.7).r * w.z;
-	float b = texture(grime, p.zy * 0.6 + 0.3).r * w.x + texture(grime, p.xz * 0.6 + 0.3).r * w.y + texture(grime, p.xy * 0.6 + 0.3).r * w.z;
-	ALBEDO = vec3(0.018, 0.015, 0.013);
-	ALPHA = k * (1.0 - smoothstep(lo, hi, a * 0.5 + b * 0.5));
-	ROUGHNESS = 0.95;
+	float fine = noise(p * 150.0);
+	vec3 col = vec3(0.02, 0.016, 0.013);
+	float a = 0.0;
+	if (what == 0) {
+		// (smoke goes up: longer than it's wide)
+		float c = cloud(vec3(p.x * 9.0, p.y * 9.0, p.z * 4.2) + 4.0);
+		float legs = 1.0 - smoothstep(0.02, 0.66, p.z);
+		float arms = smoothstep(0.30, 0.62, abs(p.x));
+		float chest = 1.0 - smoothstep(0.0, 0.24, length((p.xz - vec2(0.13, 1.20)) * vec2(1.0, 0.62)));
+		float much = max(max(legs * 0.62, arms * 0.5), chest * 0.55);
+		a = smoothstep(0.68, 1.02, c + much * 0.8) * (0.9 + 0.1 * fine);
+		col = mix(vec3(0.13, 0.082, 0.05), col, smoothstep(0.12, 0.62, a));
+		a *= 0.86;
+	} else if (what == 1) {
+		float r = (cloud(p * 46.0) - 0.5) * 1.5;
+		float s = max(max(spot(vec3(0.058, -0.052, 1.592), vec3(0.030, 0.05, 0.021), r), 0.8 * spot(vec3(-0.026, -0.085, 1.668), vec3(0.042, 0.05, 0.013), r)),
+			0.85 * spot(vec3(-0.050, -0.045, 1.535), vec3(0.030, 0.05, 0.022), r));
+		float burn = spot(vec3(0.010, -0.095, 1.5655), vec3(0.058, 0.05, 0.0125), r * 0.55);
+		a = s * 0.55;
+		float b = burn * 0.62 * (0.7 + 0.3 * fine) * (1.0 - s);
+		col = mix(vec3(0.045, 0.032, 0.024), vec3(0.30, 0.05, 0.03), b / max(a + b, 0.001));
+		a = a + b;
+	} else {
+		// (ash in his hair)
+		a = 0.34 * smoothstep(0.42, 0.75, cloud(p * 30.0));
+		col = vec3(0.20, 0.17, 0.15);
+	}
+	ALBEDO = col;
+	ALPHA = a;
+	ROUGHNESS = 0.9;
+	SPECULAR = 0.2;
 }"
 
 static var _mesh: ArrayMesh
@@ -114,14 +151,36 @@ static func _shape() -> ArrayMesh:
 	return _mesh
 
 
-## Out of the fire, under the hose: his hair gone, his armour and face black.
+## Out of the fire, under the hose: no moustache, soot on him (SOOT).
 static func burnt(rig: TrooperRig) -> void:
 	wear(rig, false)
-	var soot := CineKit.shader_mat(SOOT, {"grime": load(LiveSet.GRIME)})
-	# (on his skin only smudges: you must still see who it is)
-	var smudge := CineKit.shader_mat(SOOT, {"grime": load(LiveSet.GRIME), "lo": 0.485, "hi": 0.56, "k": 0.74})
 	for m: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
-		if m.name.contains("hair"):
-			m.visible = false
-		else:
-			m.material_overlay = smudge if m.name.contains("head") or m.name.contains("face") else soot
+		if not m.visible or m.skin == null or not m.mesh is ArrayMesh:
+			continue
+		var what := 2 if m.name.contains("hair") else (1 if m.name.contains("head") else 0)
+		m.mesh = _at_rest(m.mesh)
+		m.material_overlay = CineKit.shader_mat(SOOT, {"what": what})
+
+
+## The same mesh, and every point of it knows where it is on him while he
+## stands at rest: a shader only gets to see it where his bones have taken it.
+static func _at_rest(mesh: ArrayMesh) -> ArrayMesh:
+	if mesh.has_meta("at_rest"):
+		return mesh
+	var out := ArrayMesh.new()
+	for i in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(i)
+		var pts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var at := PackedFloat32Array()
+		at.resize(pts.size() * 3)
+		for k in pts.size():
+			at[k * 3] = pts[k].x * 0.01 / CM
+			at[k * 3 + 1] = pts[k].y * 0.01 / CM
+			at[k * 3 + 2] = pts[k].z * 0.01 / CM
+		a[Mesh.ARRAY_CUSTOM0] = at
+		var eight := mesh.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		out.add_surface_from_arrays(mesh.surface_get_primitive_type(i), a, [], {}, eight | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
+		out.surface_set_material(i, mesh.surface_get_material(i))
+	out.custom_aabb = mesh.custom_aabb
+	out.set_meta("at_rest", true)
+	return out

@@ -18,6 +18,8 @@ extends LiveSet
 ##   [do drag ID ID]           and pulls him out through the door   [wait_cue drag]
 ##   [do hose on|off]          whoever is called gun4 has the hose, on the two of them
 ##   [do moustache ID on|off]  Handlebar.   [do burnt ID]  what's left of it
+##   [do sits ID]              on the deck, his arms on his knees, and he stays like that
+##   [do feel ID on|off]       his fingers go to where it was
 ##   [do tin]                  a tin on the loading tray.   [do panel] a hatch in the wall, open
 ##
 ## The bow is -z and port is -x: the guns look out to the left, the corridor is
@@ -56,6 +58,8 @@ void fragment() {
 	ALBEDO = vec3(0.16, 0.50, 1.0) * k * power;
 }"
 
+const SITS := "life/on_floor"
+
 var later := false
 var blazing := false
 var _stage: LiveStage
@@ -83,6 +87,7 @@ var _bar_k := 0.0
 var _barred := false
 var _burning := {}                      # id -> [the man, two holders with their fires, how much]
 var _drag: LiveDrag
+var _sits: LiveMan                       # who sits on the deck after it
 var _hose: CPUParticles3D
 var _nozzle: Node3D
 var _spray := false
@@ -205,6 +210,8 @@ func _shell() -> void:
 	for k in [-1.0, 1.0]:
 		d.box(Vector3(0.44, DOOR[2] + 0.12, 0.14), Vector3(IN + 0.15, (DOOR[2] + 0.12) / 2.0, DOOR[0] + k * (DOOR[1] + 0.03)), dark)
 	d.box(Vector3(0.44, 0.16, 2.0 * DOOR[1] + 0.2), Vector3(IN + 0.15, DOOR[2] + 0.05, DOOR[0]), dark)
+	# (and a sill: the two decks end at the wall, and you saw the stars between them)
+	d.box(Vector3(0.46, 0.2, 2.0 * DOOR[1]), Vector3(IN + 0.15, -0.09, DOOR[0]), plate)
 	d.box(Vector3(0.03, 0.07, 2.0 * DOOR[1]), Vector3(IN - 0.09, DOOR[2] + 0.05, DOOR[0]), hazard(0.18))
 	# both ends
 	for k in [-1.0, 1.0]:
@@ -571,6 +578,7 @@ func _plan() -> void:
 	mark("in_1", Vector3(IN + 0.15, 0, DOOR[0]), -90.0)
 	mark("in_2", Vector3(3.2, 0, DOOR[0]), -60.0)
 	mark("in_3", Vector3(2.75, 0, -5.05), 140.0)
+	mark("calls", Vector3(3.12, 0, -3.98), 138.0)         # (seen through the door, clear of the way out)
 	mark("turn", Vector3(5.0, 0, -3.95), 0.0)
 	mark("by_scar", Vector3(0.95, 0, -2.2), -70.0)
 	mark("scar", Vector3(-0.7, 0.05, -2.6), 0.0)
@@ -578,7 +586,7 @@ func _plan() -> void:
 	mark("hall_2", Vector3(5.7, 0, -0.9), 180.0)
 	mark("hall_3", Vector3(6.5, 0, -2.7), 215.0)
 	mark("hall_4", Vector3(5.0, 0, -7.0), 20.0)
-	mark("hall_5", Vector3(4.72, 0, -2.1), 160.0)
+	mark("hall_5", Vector3(4.88, 0, -2.1), 160.0)
 	mark("out", Vector3(5.6, 0, -4.6), -90.0)
 	mark("order", Vector3(0.95, 0, -2.0), -65.0)
 	mark("seat", Vector3(-1.45, 0, -1.55), -90.0)
@@ -597,7 +605,8 @@ func _plan() -> void:
 	mark("hose", Vector3(6.1, 0, -1.3), 185.0)
 	mark("saved", Vector3(6.4, 0, -6.3), 90.0)
 	mark("knee", Vector3(4.98, 0, -7.35), 55.0)
-	mark("over", Vector3(5.62, 0, -5.75), 95.0)
+	mark("before", Vector3(6.2, 0.45, -6.55), 0.0)          # (what he looks at sitting there: nothing)
+	mark("over", Vector3(5.68, 0, -5.42), 95.0)
 	mark("hose_2", Vector3(6.45, 0, -8.35), -35.0)
 	mark("by_1", Vector3(5.6, 0, -8.75), -10.0)
 	mark("by_2", Vector3(6.75, 0, -4.35), 215.0)
@@ -613,6 +622,7 @@ func _plan() -> void:
 	camera("gallery", Vector3(3.45, 2.95, 1.75), Vector3(0.1, 1.05, -3.6), 56.0, deck)
 	camera("line", Vector3(3.55, 1.95, 0.55), Vector3(1.55, 1.32, -3.1), 44.0)
 	camera("grill", Vector3(2.95, 1.78, -1.95), Vector3(1.45, 1.50, -3.0), 40.0)
+	camera("laugh", Vector3(3.35, 1.62, -1.72), Vector3(1.25, 1.36, -2.10), 42.0)
 	camera("wick", Vector3(2.55, 1.78, 1.75), Vector3(1.75, 1.42, -0.4), 44.0)
 	camera("order", Vector3(-0.35, 1.95, -4.75), Vector3(0.2, 1.25, -1.2), 52.0)
 	camera("breech", Vector3(1.75, 1.85, 2.0), Vector3(-1.6, 1.30, -0.1), 50.0)
@@ -624,7 +634,7 @@ func _plan() -> void:
 	camera("lies", Vector3(2.5, 1.55, -1.05), Vector3(-0.35, 0.55, -2.95), 48.0)
 	camera("smoke", Vector3(6.85, 2.05, -7.7), Vector3(4.35, 0.95, -4.95), 52.0)
 	camera("hosed", Vector3(6.55, 1.85, -8.3), Vector3(5.65, 0.75, -4.0), 48.0)
-	camera("after", Vector3(5.2, 2.15, -3.0), Vector3(5.7, 0.72, -6.8), 48.0)
+	camera("after", Vector3(5.06, 2.1, -3.0), Vector3(5.62, 0.72, -6.8), 48.0)
 	camera("after_close", Vector3(6.35, 1.12, -6.45), Vector3(5.05, 0.74, -7.3), 40.0)
 	camera("scar", Vector3(3.3, 2.15, -4.3), Vector3(-0.9, 0.75, -1.7), 46.0)
 	camera("breech_two", Vector3(1.75, 1.75, -2.5), Vector3(-1.05, 1.25, 0.05), 48.0)
@@ -678,6 +688,17 @@ func cue(what: String, args := []) -> bool:
 			var m := _man(a)
 			if m != null:
 				Handlebar.wear(m.man, on)
+		"sits":
+			_sits = _man(a)
+			if _sits != null and _sits.man != null:
+				_sits.holds(SITS)
+				_sits.man.clip_speed(0.0)
+		"feel":
+			var m := _man(a)
+			if m != null and on and m.feels == null:
+				m.feels = LipTouch.new(m)
+			elif m != null and not on and m.feels != null:
+				m.feels.off()
 		"limp":
 			_lay(_man(a))
 		"lies":
@@ -731,7 +752,7 @@ func _burn(id: String, on: bool) -> void:
 	if _burning.has(id):
 		return
 	var fires := []
-	for e in [["chest", 0.62], ["hips", 0.5], ["r_fore", 0.36]]:
+	for e in [["chest", 0.62], ["pelvis", 0.5], ["r_fore", 0.36]]:
 		var f := fire(Vector3.ZERO, e[1], 3.0, 2.2 if e[0] == "chest" else 0.0)
 		((f.at as Node3D).get_child(0) as CPUParticles3D).amount = 10
 		f.bone = e[0]
@@ -797,9 +818,16 @@ func _hosing(on: bool) -> void:
 		_hose.emitting = on
 	if on:
 		Sfx.play("gas_burst", -4.0)
+		# (It takes the water that long to reach him, and it shoves him.)
+		create_tween().tween_callback(func():
+			if is_instance_valid(_drag) and m.rig != null:
+				_drag.wet(m.rig.global_position)).set_delay(0.35)
 		return
 	if is_instance_valid(_drag):
 		_drag.finish()
+		# (Let go of at once: it's only gone at the end of the frame, and one
+		# more step of it put them back the way they were in the corridor.)
+		_drag = null
 	# (Whatever still burned is out, also when you click through the water.)
 	for id in _burning:
 		for f in _burning[id][1]:
@@ -870,6 +898,9 @@ func tick(delta: float) -> void:
 	if is_instance_valid(_drag):
 		_drag.step(delta)
 	_aim_hose()
+	if _sits != null and _sits.man != null and _sits.man.playing() == SITS:
+		# (the part of it with both arms on his knees, to and fro: the rest is a hand about his face)
+		_sits.man._player.seek(11.0 + 0.35 * sin(t * 0.8), true)
 	if _hatch_open:
 		_hatch.rotation_degrees.y = lerpf(_hatch.rotation_degrees.y, 118.0, 1.0 - exp(-4.0 * delta))
 
@@ -959,7 +990,7 @@ func _on_fire(delta: float) -> void:
 			var p := m.man.bone_pos(String(f.bone))
 			if not down.is_empty():
 				# (he's limp: his bones only lie down while he's drawn)
-				p = (down[1] as Vector3).lerp(down[0], {"chest": 1.0, "hips": 0.0}.get(f.bone, 0.5)) + Vector3(0, 0.1, 0)
+				p = (down[1] as Vector3).lerp(down[0], {"chest": 1.0, "pelvis": 0.0}.get(f.bone, 0.5)) + Vector3(0, 0.1, 0)
 			(f.at as Node3D).global_position = p + Vector3(0, -0.12, 0)
 			if float(e[2]) < 1.0:
 				f.on = clampf(-float(e[2]), 0.0, 1.0)

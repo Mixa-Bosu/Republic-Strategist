@@ -383,9 +383,9 @@ func _behind() -> bool:
 
 
 ## One of the crew's gestures. False: he hasn't got it, or does nothing for it.
-func gesture(key: String) -> bool:
+func gesture(key: String, arms_too := false) -> bool:
 	clip = _clip()
-	return super(key)
+	return super(key, arms_too)
 
 
 ## Whatever he's at, his hands have nothing to do with it.

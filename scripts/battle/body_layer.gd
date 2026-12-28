@@ -88,6 +88,7 @@ func setup(of: Node3D) -> void:
 
 
 const HIPS_UP := 0.12            # his hips off the ground when he lies on them (metres)
+const LIES_ON := 0.055           # ... and the bones of his arms
 ## Bones in the order they hang, and what each does when he is limp: [bone,
 ## share of the lift his back takes].
 const LIMP_BACK := [["Pelvis", 0.12], ["Spine", 0.35], ["Spine1", 0.65], ["Spine2", 1.0], ["Spine4", 1.0], ["Neck1", 0.9], ["Head1", 0.8]]
@@ -151,7 +152,19 @@ func _go_limp(sk: Skeleton3D, dt: float) -> void:
 			d.x += 0.09 * sway
 		var body: Basis = laid.call(0.0 if leg else lift)
 		var rest := (stand * (sk.get_bone_global_rest(j).origin - sk.get_bone_global_rest(i).origin)).normalized()
-		put.call(i, body * Basis(Quaternion(rest, d.normalized())))
+		d = d.normalized()
+		if not leg:
+			# His arms lie on the ground, not in it: no elbow, wrist or finger
+			# goes lower than it is thick.
+			var a := (sk.global_transform * sk.get_bone_global_pose(i).origin - (limp.at as Vector3)).dot(on.y)
+			var far := (sk.global_transform.basis * (sk.get_bone_global_rest(j).origin - sk.get_bone_global_rest(i).origin)).length()
+			var way := body * d
+			var up := way.dot(on.y)
+			var least := clampf((LIES_ON - a) / maxf(far, 0.01), -0.98, 0.7)
+			if up < least and w > 0.5:
+				var flat := (way - on.y * up).normalized()
+				d = body.inverse() * (flat * sqrt(1.0 - least * least) + on.y * least)
+		put.call(i, body * Basis(Quaternion(rest, d)))
 	for s in ["L", "R"]:
 		var f := sk.find_bone(VB + s + "_Foot")
 		if f != -1:           # his boots fall outwards

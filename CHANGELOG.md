@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.214 (Dec 28): Hunker's fire, your notes
+Casper: "The laughing that the clones do for hunker looks so random and fast lmao can we please fix that up so its just some little chuckles and maybe on says good one or something", "This animation the Lt does, the dance when hes getting people out can we make it so his feet dont move as much", "When Hunker grabs wick he walks in place for a bit, and continues walking once putting him down, his head stays straight forward while he walks which looks weird, and the texture on hunker afterward looks awful it covers his skin and does not look good at all", "When Hunker goes to touch his moustache he also misses his face and clips his nose".
+
+- **The laugh is a chuckle now.** Two of the men chuckle with their mouths shut, shoulders and chin going a little, one a moment after the other. New sounds for it in all five clone voices. One of them says **"Good one, Corporal."** The camera is closer, so you see it.
+- **Lieutenant Starch keeps his boots on the deck** while he waves his men out: only his arms and back do it. The same goes for Hunker's "Fire!" and for every other scene with that wave.
+- **Hunker pulls Wick out properly.** He squats, takes hold of him and stays down while he talks. Then he gets up with him and goes backwards in heaves, each boot where he put it until he steps back with it. He squats again to lay him down and stays with him under the hose. No walking on the spot. He looks down at Wick, and over his shoulder at the way out every couple of seconds.
+- You see Starch through the door as he shouts for the hose. He used to stand in Hunker's way.
+- **The scorch marks are new.** White armour with soft black from the boots up, on his forearms and on one side of his chest, a few smudges on his face and a faint burn on his lip. They stay where they are on him when he moves. The old ones slid over his skin like a film. He keeps his hair.
+- **His fingers find the place.** Up to where the end of the moustache was, in along his lip to the middle, nothing. They stay clear of his nose, whichever way he turns his head.
+
+**Found on the way**
+- After the hose he was stuck in the pulling pose, half inside Wick. He sits against the wall now, as he was meant to.
+- An arm of a man lying on the ground no longer sinks into it, in battles too.
+- The doorway to the gun deck had a gap in its floor with the stars in it.
+
 ## v0.213.1 (Dec 28): Nobody is drawn behind your back
 - Every clone in the game was drawn in full even when he stood behind you or a deck's length away, because the margin round him came out as 90 metres instead of 0.7. It is one metre now. On the ship and in the hangar that is about half the triangles, and the picture is the same.
 

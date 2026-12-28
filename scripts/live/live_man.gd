@@ -35,6 +35,10 @@ const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/h
 const AT_ARMS := ["rifle_idle", "gest/idle_rifle"]      # ... with a rifle in both hands
 const KNEES := Vector3(0, 0.652, 0.36)                 # where a tray lies on them
 const LOOSE := ["unarmed_idle", "gest/idle_neutral"]    # ... with nothing in his hands and nothing to do for them
+## Clips of his arms: over the way he stands (or goes), his boots staying put.
+## (Casper, Dec 28, on a man who waves the others out: "the dance ... can we make
+## it so his feet dont move as much".)
+const PLANTED := ["board/wave_on", "board/wave_more"]
 const ALERT := ["act/idle", "melee/look", "melee/look2", "unarmed_idle", "gest/weight_shift"]    # ... while the alarm goes: arms free, looking about him
 const ALIKE := [["walk/hips", "walk/belt", "walk/akimbo", "walk/one_hip"], ["melee/look", "melee/look2"]]   # ... that look the same from across a room
 const EYES := 1.62
@@ -81,6 +85,7 @@ var lane := 0.0               # and on which side of him
 var keep := KEEP              # and how far behind (men who follow the same one: each his own place)
 var trail_at := Vector2.INF
 var led := 0.0                # m/s somebody leads him at, key by key (LiveStage._lead_you); 0: he goes by himself
+var feels: LipTouch           # his fingers are on his lip
 var free := false             # his own code drives him (LiveStage.let_go)
 var backs := -1.0             # m/s he goes backwards at with you by the shoulder (LiveTalk moves him; below 0: he doesn't)
 var hidden := false
@@ -891,10 +896,17 @@ func _play(c: String, blend: float, at := -1.0) -> void:
 ## [clip id lib/clip]: once, laid over the way he stands if it's his arms, or
 ## all of him if it's more than that.
 func once(c: String, pace_ := 1.0) -> void:
-	if man != null:
+	if man != null and not (c in PLANTED and man.flow != null and man.flow.gesture(c, true)):
 		man.gesture(c, 0.3, pace_)
 	if body != null:
 		body.shake(c)
+
+
+## He laughs to himself, and you hear it.
+func chuckle(voice := "") -> void:
+	if body != null and body.active:
+		body.chuckle()
+	Voice.grunt(voice, "chuckle", {"at": rig, "unit": 4.0, "db": -3.0})
 
 
 ## [carry id bag]: it hangs from his right hand; `lift`: he holds it up in
@@ -941,6 +953,10 @@ func _posed(delta: float) -> void:
 		_arms.apply(man, delta)      # (they sink back from what they had hold of)
 	if comms != null and comms.busy():
 		comms.apply(delta)
+	if feels != null:
+		feels.apply(delta)
+		if feels.over():
+			feels = null
 
 
 ## [comms id on|off|hold|tap] (hold: he listens, whoever is talking), and whoever talks over the radio.

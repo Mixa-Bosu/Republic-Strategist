@@ -50,6 +50,7 @@ const NECK := [0.8, 0.25]     # radians his face turns off his chest freely, and
 ## bit more shake when Minks does the shake animation": the clips turn a head
 ## three to eight degrees, and once.)
 const SHAKES := {"gest/annoyed_shake": [17.0, 2.1, 2.5], "gest/shake": [13.0, 1.5, 2.0], "gest/thoughtful_shake": [10.0, 2.2, 2.0]}
+const CHUCKLE := [0.2, 0.06, 0.075, 0.12, 0.13]    # a chuckle: seconds a "hm", and radians: his back bows for it, and with each; his shoulders lift with each; his chin's down
 const LOOKS := 7.0            # how quickly he looks round at something (a spring's pull: about half a second)
 const KEEPS := Vector3(0.92, 0.5, 0.7)   # how much of the looking about in his clip (to a side, down, tipped) he leaves out while he talks to somebody
 const BENDS := 16.0           # how quickly his back follows (`bow`)
@@ -88,6 +89,8 @@ var _around := 0.0            # radians his shoulders have come round with it, a
 var _around_v := 0.0
 var _came := 0.0              # radians he turned in this frame
 var _nod := 0.0               # what's left of a nod, 1 to 0
+var _chuckle := -1.0          # seconds into a chuckle, -1: he isn't
+var _chuckles := 4            # how many times his shoulders go
 var _shake: Array = []        # [how far, how long, how often, seconds he's been at it]
 var _long := 1.0              # how long his strides are now (`stride`, eased), and how fast that's changing
 var _long_v := 0.0
@@ -216,7 +219,7 @@ func _learn(sk: Skeleton3D) -> void:
 		f.hinge = thigh * Vector3.RIGHT
 		f.front = thigh * Vector3.BACK
 		_feet.append(f)
-		_arms.append([find.call(S + "_UpperArm"), find.call(S + "_Forearm")])
+		_arms.append([find.call(S + "_UpperArm"), find.call(S + "_Forearm"), find.call(S + "_Clavicle")])
 	_pelvis = find.call("Pelvis")
 	_back = find.call("Spine1")
 	for e in [["Spine2", 0.12], ["Spine4", 0.13], ["Neck1", 0.3], ["Head1", 0.45]]:
@@ -439,6 +442,40 @@ func _shaken(delta: float) -> float:
 	return deg_to_rad(_shake[0]) * part * sin(TAU * float(_shake[2]) * u)
 
 
+## A chuckle to himself: his chest and shoulders go with every "hm", his chin
+## comes down for it, and it dies away (Casper, Dec 28: "just some little
+## chuckles"). Voice's "chuckle" sounds have a "hm" every CHUCKLE[0] seconds.
+func chuckle(times := 5) -> void:
+	_chuckle = 0.0
+	_chuckles = times
+
+
+## Where it has him now: [how far into it he is, this "hm"], 0 to 1.
+func _chuckling(delta: float) -> Vector2:
+	if _chuckle < 0.0:
+		return Vector2.ZERO
+	_chuckle += delta
+	var long := _chuckles * float(CHUCKLE[0])
+	if _chuckle > long + 0.9:
+		_chuckle = -1.0
+		return Vector2.ZERO
+	var u := _chuckle / float(CHUCKLE[0])
+	var each := (0.5 - 0.5 * cos(TAU * u)) * pow(0.86, u) if u < _chuckles else 0.0
+	return Vector2(smoothstep(0.0, 0.28, _chuckle) * (1.0 - smoothstep(long * 0.7, long + 0.85, _chuckle)), each)
+
+
+func _chuckles_by(sk: Skeleton3D, world: Quaternion, me: Transform3D, c: Vector2) -> void:
+	if c == Vector2.ZERO or _back < 0:
+		return
+	_twist(sk, world, _back, Quaternion(me.basis.x.normalized(), float(CHUCKLE[1]) * c.x + float(CHUCKLE[2]) * c.y))
+	var ahead := me.basis.z.normalized()
+	for i in _arms.size():
+		if int(_arms[i][0]) >= 0 and int(_arms[i][2]) >= 0:
+			var by := (float(CHUCKLE[3]) * c.y + 0.02 * c.x) * (1.0 if i == 0 else -1.0)
+			_twist(sk, world, _arms[i][2], Quaternion(ahead, by))
+			_twist(sk, world, _arms[i][0], Quaternion(ahead, -by))      # (his arm only hangs from it)
+
+
 ## Turn a bone and all it carries about an axis of the world.
 static func _twist(sk: Skeleton3D, world: Quaternion, bone: int, by: Quaternion) -> void:
 	var up := sk.get_bone_parent(bone)
@@ -467,6 +504,8 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			if b >= 0:
 				_twist(sk, world, b, part)
 	_shoulders(sk, world, me, delta)
+	var laughs := _chuckling(delta)
+	_chuckles_by(sk, world, me, laughs)
 	var dt := minf(delta, 0.05)
 	var want := Vector2.ZERO
 	var round := 0.0
@@ -503,7 +542,7 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	# (a clip that looks about does so round whoever he's talking to)
 	var keeps := rig.flow.strays.clampf(-1.2, 1.2) * KEEPS if rig.flow != null else Vector3.ZERO
 	var yaws := _look.x - keeps.x + _shaken(delta)
-	var nod := _look.y - keeps.y - deg_to_rad(_bent) * 0.55 + float(NOD[1]) * up_and_down(_nod)
+	var nod := _look.y - keeps.y - deg_to_rad(_bent) * 0.55 + float(NOD[1]) * up_and_down(_nod) + float(CHUCKLE[4]) * (laughs.x - 0.35 * laughs.y)
 	if absf(yaws) + absf(nod) + absf(keeps.z) < 0.01:
 		return
 	yaws = _as_far(sk, world, me, yaws)

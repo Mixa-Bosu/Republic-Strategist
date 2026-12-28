@@ -275,14 +275,18 @@ def grunts(m):
     d["hmph1"] = sing(m, .26, s + 39, [(0, .5), (.06, 1.5), (.26, -3)], [(0, 0), (.03, 0), (.05, 1), (.13, .7), (.24, 0)], tense=.1, rough=.25,
                       breath=[(0, 0), (.012, .7), (.04, .4), (.07, 0), (.14, .1), (.2, .4), (.26, 0)], lips=SHUT, nose=NOSE, mouth=UH)
     d["think1"] = sing(m, .55, s + 40, [(0, .4), (.2, -.6), (.42, -.2), (.55, -2)], [(0, 0), (.04, .8), (.35, .8), (.54, 0)], lips=SHUT, nose=NOSE, mouth=OH, rough=.05)
+    # Not much of a joke: to himself, his mouth shut, and slower than a laugh
+    d["chuckle1"] = _laugh(m, s + 44, [(.5, .8), (0, 1.0), (-1.2, .7), (-2.4, .4)], 0.0, UH, .2)
+    d["chuckle2"] = _laugh(m, s + 50, [(-.5, 1.0), (-1.5, .75), (-3, .45)], 0.0, OH, .215)
     return d
 
 
-def _laugh(m, seed, beats, lips, mouth):
+def _laugh(m, seed, beats, lips, mouth, each=.145):
     out = []
+    k = each / .145
     for i, (semi, amp) in enumerate(beats):
-        out.append(sing(m, .145, seed + i, [(0, semi + 1), (.145, semi - 1)], [(0, 0), (.045, 0), (.06, amp), (.1, amp * .8), (.14, 0)],
-                        breath=[(0, 0), (.02, .55 * amp), (.05, .3 * amp), (.08, .04), (.13, .1 * amp), (.145, 0)],
+        out.append(sing(m, each, seed + i, [(0, semi + 1), (each, semi - 1)], [(0, 0), (.045 * k, 0), (.06 * k, amp), (.1 * k, amp * .8), (.14 * k, 0)],
+                        breath=[(0, 0), (.02 * k, .55 * amp), (.05 * k, .3 * amp), (.08 * k, .04), (.13 * k, .1 * amp), (each, 0)],
                         lips=lips, nose=NOSE if lips == 0 else .08, mouth=mouth))
     return np.concatenate(out)
 
@@ -547,7 +551,7 @@ def write(name, sounds, level, soft, tilt=""):
 # Quieter by nature than the rest of their file (loudness, 1 = the same).
 HUM_SOFT = {"low": .8, "hey": 1.2, "huh": 1.15}
 GRUNT_SOFT = {"ready1": .5, "ready2": .5, "ready3": .55, "go1": .7, "go2": .65, "groan1": .55, "groan2": .5, "relief1": .5,
-              "laugh1": .6, "laugh2": .5, "sigh1": .4, "hmph1": .55, "think1": .45, "down1": 1.1, "cheer1": 1.05, "cheer3": 1.05}
+              "laugh1": .6, "laugh2": .5, "chuckle1": .45, "chuckle2": .42, "sigh1": .4, "hmph1": .55, "think1": .45, "down1": 1.1, "cheer1": 1.05, "cheer3": 1.05}
 
 DROID_SOFT = {"go3": .75, "ready1": .7, "ready2": .75, "chat1": .6, "chat2": .6, "chat3": .6, "chat4": .55, "cheer1": .8,
               "spot1": 1.1, "spot2": 1.1, "down1": 1.1}
