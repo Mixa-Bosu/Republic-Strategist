@@ -3,8 +3,12 @@
 # troopers are given detonators before going in the LAAT". The take-off itself
 # is a cutscene after this. first, second: Team A. b1 to b7: Team B. Soi is
 # first in his team, whichever it is.
+# The key: "can we make it so that they are given a device by the 496th that can
+# turn droids off if you press it against their chest at the back?" (Casper,
+# Dec 28). keeper: a trooper of the 496th, down from Greystar's ships.
 # Flags: soi_team = a, b or none.
 [place soi_lz two]
+[as keeper trooper 496]
 [view room only]
 [put b1 case_call gun]
 [put b2 crate_n gun]
@@ -15,6 +19,8 @@
 [put b7 walk2]
 [put first crate_w gun]
 [put second crate_sw gun]
+[put keeper two_o1 gun]
+[do key keeper]
 [do map array]
 [cam over]
 [look b1 first]
@@ -24,6 +30,7 @@
 B1: {first} and {second}. Over here.
 [do pack first second]
 [after 0.7 face b1 case_a]
+[walk keeper key_b]
 [after 0.8 look b2,b3,b4,b5,b6,b7 off]
 [wait 1.6]
 [do map off]
@@ -37,6 +44,33 @@ B1: Four for the tower. The other three are in case you get bored.
 Drift (radio): Walk when they walk. Stop when they stop. The lamps on that wall don't look up.
 [comms b1 off]
 [wait_cue packed]
+[walk first key_a]
+[after 0.7 walk second key_c]
+[after 0.3 look b1 first]
+[look keeper first]
+[wait_for first]
+[pose first rifle_idle]
+[cam key]
+[look first keeper]
+[do key keeper shows]
+Keeper: Commander Greystar sends this. Bring it back, it's the only one we've got.
+[after 0.2 look second,b1 keeper]
+First: What is it?
+[wait_cue shown]
+[cam key_near]
+Keeper: A shutdown key. Every droid has a code in it that turns it off for repairs. This sends the code.
+[cam key]
+[wait 0.3]
+[do key keeper gives first]
+Keeper: Press it flat on the droid's back, between the shoulders. Hold it there till the ring goes green.
+[wait_cue given]
+First: Why haven't we all got one?
+Keeper: You have to be close enough to touch the droid. Most people go off the idea.
+[do key keeper belt]
+[wait_cue hung]
+[pose first off]
+Keeper: And leave the supers alone. It won't get through the plate.
+[after 0.4 walk keeper key_go]
 [jump_if soi_team a soi_goes]
 [jump_if soi_team b soi_stays]
 [look first b1]
@@ -50,6 +84,7 @@ Piton (radio): Soi. You were always the quiet one.
 First: Somebody had to be.
 [jump off]
 [label soi_stays]
+[cam over]
 [look b1 first]
 B1: Take your time. We'll keep them looking at us.
 [look first,second b1]

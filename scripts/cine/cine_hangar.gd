@@ -573,6 +573,8 @@ static func _actor(t: Dictionary, ship: Node3D) -> Dictionary:
 	for mi in rig.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).extra_cull_margin = 1.5
 	ship.add_child(rig)
+	if t.get("shutdown_key", false):
+		SoiKey.new().on_belt(rig)
 	var feet := CineSteps.Feet.new(rig, ship)
 	feet.ground = Callable(CineHangar, "_ground")
 	return {"rig": rig, "feet": feet, "legs": [], "leg": 0}

@@ -14,6 +14,10 @@ extends SoiLand
 ##                      with the pack (Soi.packed) turns his back, the other
 ##                      puts them into it (PackUp). done("packing") when he
 ##                      starts, done("packed") when the lid is shut
+##   [do key X]         he has the droids' shutdown key in his fist (SoiHandOver);
+##   [do key X shows]   he lays it on his palm, done("shown"); [do key X gives Y]:
+##                      Y takes it, done("given"); [do key X belt]: Y hangs it on
+##                      his belt, done("hung")
 ##
 ## Words: two = the second gunship stands here already, and the case is open.
 
@@ -22,13 +26,15 @@ const ONE_YAW := 197.0
 const TWO := Vector3(9.0, 0.0, -2.2)
 const TWO_YAW := 166.0
 const CRATE := Vector3(0.0, 0.0, 0.2)
-const CASE := Vector3(-3.62, 0.0, 2.68)        ## the detonators: a case on a crate, its far end that way
-const CASE_YAW := 30.0
-const CRATE_H := 0.46
-const GIVES := Vector3(-4.02, 0.0, 1.98)       ## who takes them out, and the way he faces
-const GIVES_YAW := 62.0
-const HAS := Vector3(-3.27, 0.0, 1.98)         ## who has them put in his pack
+const CASE := Vector3(-3.92, 0.0, 2.56)        ## the detonators: a case on a crate, its long side to who takes them out
+const CASE_YAW := -90.0
+const CRATE_H := 0.68
+const GIVES := Vector3(-3.95, 0.0, 2.03)       ## who takes them out, and the way he faces
+const GIVES_YAW := 54.0
+const HAS := Vector3(-3.35, 0.0, 1.98)         ## who has them put in his pack
 const HAS_YAW := 92.0
+const KEY_A := Vector2(-3.15, 0.78)
+const KEY_B := Vector2(-2.19, 0.66)
 
 var one: SoiFlier
 var two: SoiFlier
@@ -41,6 +47,7 @@ var _charges: Array = []          # in the case, the nearest first
 var _lid: Node3D
 var _packs: Array = []            # PackUp
 var _words: Array = []
+var _key: SoiHandOver
 
 
 func build(args: Array) -> void:
@@ -109,6 +116,11 @@ func _where() -> void:
 	mark("case_b", on(HAS.x, HAS.z), HAS_YAW)
 	mark("case_by", on(HAS.x + 1.3, HAS.z + 0.42), -104.0)
 	mark("case_call", on(HAS.x + 1.3, HAS.z + 0.42), 165.0)
+	# The shutdown key: who gets it, who brings it, and who looks on.
+	mark("key_a", on(KEY_A.x, KEY_A.y), 97.0)
+	mark("key_b", on(KEY_B.x, KEY_B.y), -83.0)
+	mark("key_c", on(-4.3, -0.35), 74.0)
+	mark("key_go", on(-0.9, -0.95), 60.0)
 	one.marks("one", Vector3(0, 0, 1.5))
 	two.marks("two", Vector3(0, 0, 1.5))
 	camera("wide", Vector3(0.9, 2.85, 9.6), Vector3(-0.2, 1.25, -2.0), 52.0)
@@ -123,6 +135,9 @@ func _where() -> void:
 	camera("door1", Vector3(-2.4, 1.75, 3.9), Vector3(-6.4, 1.3, -1.8), 50.0)
 	camera("over", Vector3(-4.7, 1.95, 4.75), Vector3(-1.35, 1.2, 0.6), 50.0)
 	camera("case", Vector3(-4.25, 1.95, 4.75), Vector3(-3.3, 1.12, 1.98), 42.0)
+	camera("key", Vector3(-2.74, 1.62, 2.12), Vector3(-2.70, 1.33, 0.72), 54.0)
+	camera("key_near", Vector3(-2.80, 1.44, 1.38), Vector3(-2.49, 0.96, 0.67), 36.0)
+	(cams.key_near as Dictionary)["thing"] = true
 	camera("north", Vector3(1.6, 1.9, 3.4), Vector3(-1.2, 2.4, -14.0), 50.0)
 
 
@@ -179,11 +194,12 @@ func _case(opened: bool) -> void:
 		box(e[0], e[1], e[2], _lid)
 	if opened:
 		_lid.rotation_degrees.z = -263.0        # (all the way over: it hangs down the far side of the crate)
-	# Four for the tower and three to spare: one place is empty.
-	for i in 7:
+	# Four for the tower and three to spare, on edge in three rows, their backs to
+	# him: the nearest to the pack go first. Two places are empty.
+	for e in [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [0, 2], [1, 2]]:
 		var c := SoiKit.charge(0.82)
-		c.position = Vector3(-0.098 if i % 2 == 0 else 0.098, 0.19, -0.235 + 0.147 * int(i / 2.0))
-		c.rotation_degrees = Vector3(0, 180, 0)
+		c.position = Vector3(-0.125 + 0.125 * int(e[0]), 0.19, -0.205 + 0.205 * int(e[1]))
+		c.rotation_degrees = Vector3(0, -90, 0)
 		it.add_child(c)
 		_charges.append(c)
 	solid(Vector3(CASE.x, y, CASE.z), Vector3(0.58, 0.8, 0.88), CASE_YAW)
@@ -304,6 +320,8 @@ func cue(what: String, args := []) -> bool:
 			holo.map(String(args[0]) if not args.is_empty() else "all")
 		"pack":
 			_pack_up(String(args[0]), String(args[1]) if args.size() > 1 else "")
+		"key":
+			_the_key(String(args[0]), String(args[1]) if args.size() > 1 else "", String(args[2]) if args.size() > 2 else "")
 		_:
 			return false
 	return true
@@ -339,6 +357,29 @@ func _pack_up(a: String, b: String) -> void:
 	_packs.append(p)
 
 
+## The key goes from one hand to another.
+func _the_key(id: String, what: String, to: String) -> void:
+	var m: LiveMan = stage.men.get(stage.key(id)) if stage != null else null
+	if what == "":
+		if m != null and m.man != null and _key == null:
+			_key = SoiHandOver.new(self, m)
+			m.man.on_back = m.man.can_sling()         # (his rifle on his back: he needs both hands)
+			_key.shown.connect(func(): done.emit("shown"))
+			_key.given.connect(func(): done.emit("given"))
+			_key.hung.connect(func(): done.emit("hung"))
+		return
+	if _key == null:
+		done.emit.call_deferred({"shows": "shown", "gives": "given"}.get(what, "hung"))
+		return
+	match what:
+		"shows":
+			_key.shows()
+		"gives":
+			_key.gives(stage.men.get(stage.key(to)))
+		"belt":
+			_key.belts()
+
+
 ## (Soi.carrier for a man who stands here.)
 func _has_bag(m: LiveMan) -> bool:
 	var o: String = m.rig.outfit
@@ -357,6 +398,8 @@ func tick(dt: float) -> void:
 			p.tick(dt)
 		elif not p.arms_again(dt):
 			_packs.erase(p)
+	if _key != null:
+		_key.tick(dt)
 	# Their guns, far away.
 	_bang -= dt
 	if _bang <= 0.0:

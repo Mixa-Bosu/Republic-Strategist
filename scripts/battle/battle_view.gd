@@ -2666,7 +2666,7 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 		mine.look_down = 62.0
 		r.gesture("rescue/drag_man", 0.35, DRAG_STEPS, 0.0, (grip + pull) * DRAG_STEPS))
 	tw.tween_method(func(k: float):
-		r.slung = clampf(k * 2.0, 0.0, 1.0)
+		r.puts_away(clampf(k * 2.0, 0.0, 1.0))
 		hold.call(smoothstep(0.15, 0.55, k))
 		limp.lift = (DRAG_LIFT - 0.05) * smoothstep(0.45, 1.0, k), 0.0, 1.0, grip)
 	# ...they go...
@@ -2686,7 +2686,7 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 		f.held = false
 		r.end_gesture()
 		f.settle())
-	tw.tween_method(func(k: float): r.slung = k, 1.0, 0.0, 0.35)
+	tw.tween_method(func(k: float): r.puts_away(k), 1.0, 0.0, 0.35)
 	lead = maxf(lead, 0.45)
 	grunt(u, "heave", 0.0, lead + 0.2)
 	grunt(m, "groan", 0.0, lead + 0.9)

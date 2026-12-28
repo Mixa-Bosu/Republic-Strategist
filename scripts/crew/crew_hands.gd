@@ -16,6 +16,7 @@ const EASY := 0.02             # metres before his arm is straight (TrooperRig.e
 const TRAY_ELBOW := Vector3(1.1, -0.3, -0.4)
 
 var _hands := {"l": Hand.new(), "r": Hand.new()}
+var wrist := Vector2.ZERO      ## degrees his wrists bend at most (TrooperRig.wrist_most); none: as they're told
 
 
 class Hand:
@@ -26,6 +27,7 @@ class Hand:
 	var now := []
 	var w := 0.0               # how much of it isn't his clip's
 	var from_w := 0.0
+	var turns := false         # it turns over as one piece
 	var pole := Vector3.ZERO   # which way its elbow points, and which way it did for the thing before
 	var pole_from := Vector3.ZERO
 	var was := Vector3.INF     # where it was a frame ago, and how fast it went: let go, it goes on from that
@@ -61,12 +63,36 @@ func on(s: String, key: String, at: Array, takes: float, past := Vector3.ZERO) -
 			h.from[0] = (h.from[0] as Vector3) + h.on * h.tick
 		h.k = 0.0
 		h.takes = takes
+		h.turns = _crosses(h.from, at)
 	var e := TrooperRig.ease(h.k)
 	h.now = [(h.from[0] as Vector3).lerp(at[0], e), (h.from[1] as Vector3).normalized().slerp((at[1] as Vector3).normalized(), e),
 		(h.from[2] as Vector3).normalized().slerp((at[2] as Vector3).normalized(), e), lerpf(h.from[3], at[3], e)]
+	if h.turns and e < 1.0:
+		var q := _lies(h.from).slerp(_lies(at), e)
+		h.now[1] = q * Vector3.BACK
+		h.now[2] = q * Vector3.UP
 	var hooks := [h.from[4] if h.from.size() > 4 else -1.0, at[4] if at.size() > 4 else -1.0]
 	if maxf(hooks[0], hooks[1]) >= 0.0:
 		h.now.append(lerpf(maxf(hooks[0], 0.0), maxf(hooks[1], 0.0), e))
+
+
+## Would its fingers and its palm run into each other on the way, each turned by
+## itself? (There is no hand like that: it spun over in two frames.) Then the
+## hand is turned as one piece.
+static func _crosses(from: Array, to: Array) -> bool:
+	for e in [0.2, 0.35, 0.5, 0.65, 0.8]:
+		var f := (from[1] as Vector3).normalized().slerp((to[1] as Vector3).normalized(), e)
+		var p := (from[2] as Vector3).normalized().slerp((to[2] as Vector3).normalized(), e)
+		if absf(f.dot(p)) > 0.75:
+			return true
+	return false
+
+
+static func _lies(at: Array) -> Quaternion:
+	var z := (at[1] as Vector3).normalized()
+	var y := (at[2] as Vector3)
+	y = (y - z * y.dot(z)).normalized()
+	return Basis(y.cross(z), y, z).get_rotation_quaternion()
 
 
 ## Back to whatever his clip does with them.
@@ -78,6 +104,11 @@ func free_up(which := ["l", "r"]) -> void:
 			h.from_w = h.w
 			h.k = 0.0
 			h.takes = 0.45
+
+
+## Let go, it goes back in `secs` instead (a hand that has far to go).
+func takes_longer(s: String, secs: float) -> void:
+	(_hands[s] as Hand).takes = secs
 
 
 ## What that hand is on, "" for nothing.
@@ -119,5 +150,7 @@ func apply(rig: TrooperRig, delta: float, elbows := {}) -> void:
 		if s == "r":
 			elbow.x *= -1.0
 		rig.easy_reach = EASY
+		rig.wrist_most = wrist
 		rig.lay_hand(s, me * ((h.now[0] as Vector3) + h.past * sin(PI * h.w)), b * (h.now[1] as Vector3), b * (h.now[2] as Vector3), elbow, h.now[3], h.now[4] if h.now.size() > 4 else -1.0, h.w)
 		rig.easy_reach = 0.0
+		rig.wrist_most = Vector2.ZERO

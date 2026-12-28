@@ -498,12 +498,21 @@ func dress(mv: MissionView) -> void:
 			var foot: Vector3 = mv._mid(map.landmark)
 			foot.y = mv.view.cell_pos((map.landmark as Rect2i).get_center()).y
 			SoiKit.tower_foot(mv, foot, -PI * 0.5)
+			mv.view.after(0.05, _wears_key)
 		"hold":
 			mv.city.post_state(CAPTURE, CAPTURE)
 			_dummies(mv)
 		"guns":
 			for i in gens.size():
 				_paint_gun(i, false)
+
+
+## Whoever had the shutdown key still has it on his belt.
+func _wears_key() -> void:
+	var two := Soi.team("a")
+	for u in men:
+		if not two.is_empty() and int(u.t.get("uid", -1)) == int(two[0].get("uid", -2)) and b.view.fighter(u) != null:
+			SoiKey.new().on_belt(b.view.fighter(u).rig)
 
 
 ## The ring of light round a cannon: whose it is.

@@ -163,6 +163,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_lean = was.x
 	_turn = was.y
 	_sink = was.z / 100.0
+	var stood := rig.chest() if rig.armed else Transform3D.IDENTITY
 	if absf(_sink) > 0.0005:
 		var sk := rig.skeleton()
 		var feet := [rig.bone_pos("l_foot"), rig.bone_pos("r_foot")]
@@ -187,6 +188,8 @@ func _process_modification_with_delta(delta: float) -> void:
 		rig.nudge("spine", _lean * 0.55, _turn * 0.5)
 		rig.nudge("chest", _lean * 0.45, _turn * 0.5)
 		rig.nudge("head", -_lean * 0.35, -_turn * 0.4)
+	if absf(_sink) > 0.0005 or absf(_lean) > 0.05 or absf(_turn) > 0.05:
+		rig.gun_goes_with(rig.chest() * stood.affine_inverse())
 	_head_v += ((head - _head) * 30.0 - _head_v * 11.0) * dt
 	_head += _head_v * dt
 	if _head.length() > 0.05:

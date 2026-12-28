@@ -591,6 +591,8 @@ static func gunship(party: Array, lively := false) -> Node3D:
 		for mi in rig.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).extra_cull_margin = 1.5
 		ship.add_child(rig)
+		if t.get("shutdown_key", false):
+			SoiKey.new().on_belt(rig)
 		rigs.append(rig)
 	for i in SPARE.size():
 		var sp := _strap(straps)

@@ -16,6 +16,9 @@ var yaw := 0.0                   # 0 looks along -z
 var pitch := -0.08
 var shake := Transform3D.IDENTITY
 var close := 0.0                 ## 1: right at his shoulder, looking down his rifle
+var hands := false              ## he is at something with his hands: nearer, with what he works at in the middle
+var _hands := 0.0
+var _works := 1.0                # the side of the picture it is on, since side_on
 var _swing: Variant = null       # the way it turns by itself (side_on), until the mouse wants something else
 var _at := Vector3.ZERO          # what it goes round: his shoulders
 var _v := Vector3.ZERO
@@ -46,7 +49,8 @@ func turn(by: Vector2) -> void:
 
 ## He kneels down at something, facing `faces` (radians, 0 is +z) at `at`: it
 ## comes round to where there is room, and one sees what his hands do.
-func side_on(at: Vector3, faces: float, tall := 1.05) -> void:
+## prefers: 1.0 his right side, -1.0 his left, if both are free.
+func side_on(at: Vector3, faces: float, tall := 1.05, prefers := 0.0) -> void:
 	var a := at + Vector3.UP * tall
 	var best := -9.0
 	for off: float in [1.15, -1.15, 0.8, -0.8, 1.6, -1.6, 0.4, -0.4]:
@@ -55,10 +59,11 @@ func side_on(at: Vector3, faces: float, tall := 1.05) -> void:
 		var b := a + Vector3(cos(y), 0, -sin(y)) * 0.5
 		var out := solids.ray(a, b, THICK)
 		var h := solids.ray(b, b - f * 2.75, THICK)
-		var score := (1.0 if h.is_empty() else float(h.t)) * 2.0 + (0.3 if out.is_empty() else 0.0) - absf(absf(off) - 1.15) * 0.35 + 0.35 * cos(y - yaw)
+		var score := (1.0 if h.is_empty() else float(h.t)) * 2.0 + (0.3 if out.is_empty() else 0.0) - absf(absf(off) - 1.15) * 0.35 + 0.35 * cos(y - yaw) + 0.4 * signf(off) * prefers
 		if score > best:
 			best = score
 			_swing = y
+			_works = signf(off)
 
 
 func ahead() -> Vector3:
@@ -197,6 +202,11 @@ func tick(m: VetDashMan, dt: float) -> void:
 		far = lerpf(3.2, 4.4, smoothstep(0.0, 2.5, m.t))
 		lift = 0.6
 		off = 0.2
+	_hands = lerpf(_hands, 1.0 if hands else 0.0, 1.0 - exp(-4.0 * dt)) if dt > 0.0 else 0.0
+	if hands:
+		side = _works
+	far = lerpf(far, 1.9, _hands)
+	fov = lerpf(fov, 54.0, _hands)
 	far = lerpf(far, 1.35, close)
 	off = lerpf(off, 0.46, close)
 	fov = lerpf(fov, 40.0, close)

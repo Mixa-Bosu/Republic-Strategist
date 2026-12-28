@@ -17,6 +17,10 @@ const TRIP := 1.52             # seconds from one to the next
 const TILT := 38.0
 const EDGE := Vector3(0.0, 0.074, 0.040)       # his palm, from its middle
 const GRIP := 0.52
+const OVER_CASE := Vector3(0.85, 0.35, -0.4)   # which way his elbow goes (CrewHands: as if it were his left)
+const OVER_PACK := Vector3(0.9, -0.45, 0.05)
+const DOWN := 0.15                             # metres he comes down who has it on his back
+const WRIST := Vector2(48.0, 24.0)             # degrees his wrist gives (TrooperRig.wrist_most)
 
 signal began
 signal over
@@ -51,7 +55,7 @@ func _init(p: LivePlace, giver: LiveMan, carrier: LiveMan, from: Array, case_at:
 
 ## How long all of it takes.
 func takes() -> float:
-	return 1.15 + charges.size() * TRIP + 1.5
+	return 1.15 + charges.size() * TRIP + 1.7
 
 
 func _at(i: int) -> float:
@@ -65,6 +69,7 @@ func start() -> void:
 	has._play(has.pose, 0.5)
 	gives.pose = "unarmed_idle"
 	gives._play(gives.pose, 0.5)
+	ShipHands.on_rig(gives.man).arms.wrist = WRIST
 	began.emit()
 
 
@@ -85,10 +90,16 @@ func tick(dt: float) -> void:
 	t += dt
 	var mine := ShipHands.on_rig(gives.man)
 	var his := ShipHands.on_rig(has.man)
-	gives.man.slung = move_toward(gives.man.slung, 1.0, dt / 0.55)
+	if gives.man.can_sling():
+		gives.man.on_back = true       # (on his back, not hanging about behind him)
+	else:
+		gives.man.slung = move_toward(gives.man.slung, 1.0, dt / 0.55)
 	if pack != null:
 		pack.tick(dt)
 	has.look = look_at + Vector3(0, 0.5, 0)
+	if t > 0.2 and t < 1.15:
+		his.sink = DOWN
+		his.lean = 6.0
 	if t > 0.45 and not mine.busy("l"):
 		# His left hand opens it, and stays on the edge of it.
 		mine.to("l", "lid", _on_lid, 0.5, Vector3(0.75, -0.55, 0.1))
@@ -105,8 +116,11 @@ func tick(dt: float) -> void:
 	if i >= 0 and i < charges.size():
 		var c: Node3D = charges[i]
 		if not mine.busy("r"):
-			mine.to("r", "charge", _hand_now, 0.42, Vector3(0.8, -0.6, -0.1))
+			mine.to("r", "charge", _hand_now, 0.42, OVER_CASE)
 		var k := u / TRIP
+		# (his elbow up behind it over the case; out beside him over the pack, or his
+		# arm goes past his own chin)
+		mine._jobs["r"][3] = OVER_CASE.lerp(OVER_PACK, maxf(smoothstep(TAKE + 0.12, OVER_IT - 0.1, u), 1.0 - smoothstep(0.12, TAKE - 0.04, u) if i > 0 else 0.0))
 		mine.closed["r"] = 0.0
 		if u >= TAKE and _held != c and k < 0.9 and c.visible:
 			_held = c
@@ -119,10 +133,11 @@ func tick(dt: float) -> void:
 			Sfx.play_at("job_cloth", has.rig, -9.0)
 		var down := smoothstep(0.05, 0.34, k) * (1.0 - smoothstep(0.36, 0.62, k))
 		mine.lean = lerpf(5.0, 27.0, down)
-		mine.turn = lerpf(10.0, -20.0, down)
+		mine.turn = lerpf(17.0, -20.0, down)
 		gives.look = look_at if k < 0.38 else mouth().origin
-		# (and he feels it)
-		his.lean = 3.0 if u > PUSH and u < LEAVE + 0.08 else 0.0
+		# (he gives at the knees, so that it is within reach; and he feels it)
+		his.sink = DOWN
+		his.lean = 9.0 if u > PUSH and u < LEAVE + 0.08 else 6.0
 	elif i >= charges.size():
 		mine.lean = 3.0
 		mine.turn = 4.0
@@ -136,12 +151,15 @@ func tick(dt: float) -> void:
 			Sfx.play_at("hit_armour_2", has.rig, -24.0)
 		elif u > 0.7:
 			his.lean = 0.0
+			his.sink = 0.0
 		if u > 0.82 and mine.busy("r"):
 			mine.free_up("r")
 			mine.free_up("l")
+			mine.arms.takes_longer("r", 0.75)
+			mine.arms.takes_longer("l", 0.6)
 			mine.lean = 0.0
 			mine.turn = 0.0
-		if u > 1.45:
+		if u > 1.65:
 			stop()
 
 
@@ -164,17 +182,24 @@ func mouth() -> Transform3D:
 func _charge_at(i: int, u: float) -> Transform3D:
 	var m := mouth()
 	var up := Vector3.UP
-	var in_way := Basis(m.basis.x, m.basis.y, m.basis.z).orthonormalized()
+	# (its near side to him who packs it: he stands behind that pack, and his hand
+	# doesn't turn round on the way from the case)
+	var in_way := Basis(-m.basis.x, m.basis.y, -m.basis.z).orthonormalized()
 	# [when, where, how it lies]
+	# (halfway he has it out before him, not past his own visor)
+	var half := (_here.origin + up * 0.15).lerp(m.origin + in_way.y * 0.11, 0.5)
+	var off := half - gives.rig.global_position
+	half += Vector3(off.x, 0, off.z).normalized() * 0.13 - up * 0.05
 	var keys := [
-		[0.0, m.origin + in_way.y * 0.13, in_way] if i > 0 else [0.0, _here.origin + up * 0.22, _here.basis],
+		[0.0, m.origin + in_way.y * 0.12, in_way] if i > 0 else [0.0, _here.origin + up * 0.22, _here.basis],
 		[TAKE - 0.15, _here.origin + up * 0.10, _here.basis],
 		[TAKE + 0.03, _here.origin, _here.basis],
 		[TAKE + 0.20, _here.origin + up * 0.15, _here.basis],
-		[OVER_IT, m.origin + in_way.y * 0.125, in_way],
+		[(TAKE + 0.20 + OVER_IT) * 0.5, half, _here.basis.slerp(in_way, 0.5)],
+		[OVER_IT, m.origin + in_way.y * 0.11, in_way],
 		[LEAVE - 0.03, m.origin - in_way.y * 0.062, in_way],
 		[LEAVE + 0.04, m.origin - in_way.y * 0.062, in_way],
-		[TRIP, m.origin + in_way.y * 0.13, in_way],
+		[TRIP, m.origin + in_way.y * 0.12, in_way],
 	]
 	if u >= TRIP:
 		return Transform3D(keys[-1][2], keys[-1][1])
@@ -195,7 +220,7 @@ func _charge_at(i: int, u: float) -> Transform3D:
 
 ## How fast it goes past one of them: through the ones on its way, and still where it is taken and left.
 static func _speed(keys: Array, k: int) -> Vector3:
-	if k <= 0 or k >= keys.size() - 1 or k in [2, 5, 6]:
+	if k <= 0 or k >= keys.size() - 1 or k in [2, 6, 7]:
 		return Vector3.ZERO
 	return ((keys[k + 1][1] as Vector3) - (keys[k - 1][1] as Vector3)) / (float(keys[k + 1][0]) - float(keys[k - 1][0]))
 
@@ -241,7 +266,9 @@ func stop() -> void:
 			continue
 		var h := ShipHands.on_rig(m.man)
 		h.free_up()
+		h.arms.wrist = Vector2.ZERO
 		h.lean = 0.0
+		h.sink = 0.0
 		h.turn = 0.0
 		m.look = null
 		if m.pose != "":
@@ -261,5 +288,7 @@ func stop() -> void:
 func arms_again(dt: float) -> bool:
 	if gives == null or gives.man == null or not is_instance_valid(gives.man) or gives.man.slung <= 0.0:
 		return false
-	gives.man.slung = move_toward(gives.man.slung, 0.0, dt / 0.5)
+	gives.man.on_back = false
+	if not gives.man.can_sling():
+		gives.man.slung = move_toward(gives.man.slung, 0.0, dt / 0.5)
 	return true

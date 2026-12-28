@@ -177,7 +177,10 @@ func _lift() -> void:
 		_next()
 		return
 	Sfx.battle_music(true, "ground")
-	cin.play([{"shot": "ground_embark", "opts": {"party": Soi.packed(Soi.team("a")), "outside": Soi.WORLD, "also": 1, "hour": "dusk"}}],
+	var two := Soi.packed(Soi.team("a"))
+	if not two.is_empty():
+		two[0]["shutdown_key"] = true        # (on his belt: SoiHandOver)
+	cin.play([{"shot": "ground_embark", "opts": {"party": two, "outside": Soi.WORLD, "also": 1, "hour": "dusk"}}],
 		"Team A", "%d aboard" % Soi.team("a").size(), _next)
 
 

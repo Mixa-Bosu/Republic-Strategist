@@ -2,11 +2,12 @@ class_name SoiMan
 extends VetFloorMan
 ## One of the two who go into the fort (Soi's story, Team A): a soldier with his
 ## own gun. He goes low and makes no sound, jogs, or runs; comes up behind a
-## droid and puts a knife through its neck; and kneels or stands at something with both hands
+## droid and shuts it down with the 496th's key; and kneels or stands at something with both hands
 ## (a charge, a grate, a cable). Whoever has him says where he goes (`want` or
 ## `goal`), `crouched` and `sprint`; the rest is his own.
 ##
-##   man.take_down(watch, done)        up behind it, a knife to its neck
+##   man.wears_key()                   the key on his belt (SoiKey)
+##   man.take_down(watch, done)        up behind it, the key on its back
 ##   man.work({at, face, point, secs, kneel, thing, done})
 ##   man.climb({at, out, top, from})    a ladder: `rise` is up and down
 
@@ -18,8 +19,9 @@ const DASH := 5.0
 const HEARD := [0.0, 2.6, 7.0]   ## metres off that somebody hears him: low, jogging, running
 const TALL := 1.55               ## how high the camera keeps its eye on him
 const TALL_LOW := 1.14
-const BEHIND := 0.6              ## metres off a droid's back he stands to get at its neck
-const NECK := 1.5                ## and how high that is
+const BEHIND := 0.96             ## metres behind a droid he stands to get at its back
+const BESIDE := 0.22             ## ... and to his right, so that it is his left shoulder that is behind it
+const PORT := 1.36               ## and how high it is, where the key goes
 
 var crouched := false:
 	set(v):
@@ -125,7 +127,7 @@ func tick(dt: float) -> void:
 	# (before VetDashMan does its own: it doesn't know these)
 	match mode:
 		TAKES:
-			_at_its_neck(dt)
+			_at_its_back(dt)
 		WORK:
 			_at_work(dt)
 		CLIMB:
@@ -134,6 +136,11 @@ func tick(dt: float) -> void:
 			_leaps(dt)
 	if mode in [TAKES, WORK]:
 		_standing_there(dt)
+	if _hangs > 0.0:
+		_hangs -= dt
+		if _hangs <= 0.0:
+			key.on_belt(rig, 0.08)
+			let_hand("l", 0.3)
 	if rig.can_sling():
 		rig.on_back = _slung_to > 0.5         # (round behind him on its strap: TrooperRig._on_sling)
 	else:
@@ -216,6 +223,8 @@ func _standing_there(dt: float) -> void:
 	var goes := t < float(job.get("steps", 0.0)) and v > 0.35
 	if _k > 0.5 or bool(job.get("kneel", false)):
 		_play("walk_crouching_forward" if goes else "idle_crouching", clampf(v / 2.13, 0.5, 1.2) if goes else 1.0, 0.3)
+	elif job.get("backs", false) and v > 0.2:
+		_play("walk_backward", clampf(v / 1.6, 0.5, 1.3), 0.2)
 	elif goes:
 		_play("walk_forward", clampf(v / 2.01, 0.5, 1.5), 0.2)
 	else:
@@ -259,84 +268,165 @@ func fire(fx: BattleFx, beside := Vector3.ZERO) -> void:
 	Sfx.play_from("blaster_clone", place, a, -2.0, 0.08)
 
 
-# ================================================================ a knife through its neck
+# ================================================================ the shutdown key, on its back
 
-## Up behind it, and it goes down without a sound. done: () once it is over.
-## (They used to switch it off. Casper, Dec 28: "You cant just switch off a droid".)
+## Up behind it, the key flat on its back, between the shoulders, and it goes
+## out on its feet without a sound. done: () once it is over. job.click: () as
+## it shuts down. (It was a hand on a switch, then a knife. Casper, Dec 28:
+## "can we make it so that they are given a device by the 496th that can turn
+## droids off if you press it against their chest at the back?")
 func take_down(w: SoiWatch, done := Callable()) -> void:
 	_eyes_off()
-	job = {"watch": w, "done": done, "steps": 0.5, "low_after": crouched}
+	job = {"watch": w, "done": done, "steps": 2.5, "low_after": crouched}
 	_go(TAKES)
 	w.grab()
 
 
-const DRAWS := 0.30              ## seconds his hand goes back first,
-const STABS := 0.13              ## ... and to its neck
+## He carries it on his belt, at his left hip.
+var key: SoiKey
 
-func _neck(w: SoiWatch) -> Array:
-	if not is_instance_valid(w):
-		return [part("l_palm"), fore(), Vector3.DOWN, 0.5, Vector3.DOWN]
-	var back := Vector3(sin(w.yaw), 0, cos(w.yaw))
+func wears_key() -> void:
+	if key == null:
+		key = SoiKey.new()
+		place.add_child(key)
+		key.on_belt(rig)
+		key.gets_to_know(rig)
+
+
+const TAKES_IT := 0.32           ## seconds until his hand is at his belt,
+const PRESSES := 0.84            ## ... the plate is on its back,
+const HOLDS := 0.42              ## ... and has been there long enough
+const STEPS_BACK := 0.25         ## metres
+const PUTS_BACK := 0.62          ## and until it is on his belt again
+
+var _hangs := 0.0                ## seconds until it hangs there again
+
+func _hip() -> Array:
+	return [key.at_belt() * SoiKey.fist().affine_inverse(), (fore() * 0.1 - right() * 1.0 + Vector3.DOWN * 0.15).normalized()]
+
+
+func _at_hip() -> Array:
+	var h := _hip()
+	return _hand_at(h[0], h[1])
+
+
+## Where his left hand is, from when it sets off for his belt.
+func _keying(w: SoiWatch) -> Array:
 	var k := t - float(job.get("reaches", t))
-	var in_ := TrooperRig.ease(k, DRAWS, DRAWS + STABS) * (1.0 - TrooperRig.ease(k, DRAWS + 0.42, DRAWS + 0.62))
-	var at_ := w.global_position + Vector3.UP * (NECK + 0.10 * (1.0 - in_)) - back * lerpf(0.42, 0.17, in_) - right() * 0.10 * (1.0 - in_)
-	return [at_, (back * 0.35 - right() * 0.2 + Vector3.UP * 0.9).normalized(), (back * 0.75 + right() * 0.55 + Vector3.DOWN * 0.1).normalized(), 0.95, (Vector3.DOWN * 0.6 - right() * 0.8).normalized()]
+	var hip := _hip()
+	if not is_instance_valid(w):
+		return _hand_at(hip[0], hip[1])
+	var out := w.port()
+	var there := Transform3D(Basis(-out.basis.x, out.basis.y, -out.basis.z), out.origin + out.basis.z * (SoiKey.DEEP + 0.006))
+	# (the handle upright in his fist: his thumb is on top)
+	there.basis = there.basis * Basis(Vector3.BACK, PI / 2.0)
+	var on := there * SoiKey.fist().affine_inverse()
+	var out_k := TrooperRig.ease(k, TAKES_IT, PRESSES - 0.10)
+	var last := TrooperRig.ease(k, PRESSES - 0.14, PRESSES)
+	var back_k := TrooperRig.ease(k, PRESSES + HOLDS, PRESSES + HOLDS + PUTS_BACK - 0.1)
+	var near := on.translated(out.basis.z * 0.10 * (1.0 - last))
+	var at_ := (hip[0] as Transform3D).interpolate_with(near, out_k * (1.0 - back_k))
+	# (round his side, not through his own rifle)
+	var mid := sin(PI * out_k * (1.0 - back_k)) if out_k < 1.0 or back_k > 0.0 else 0.0
+	at_.origin += -right() * 0.10 * mid
+	return _hand_at(at_, ((hip[1] as Vector3).lerp((-right() * 0.75 + Vector3.DOWN * 0.8).normalized(), out_k * (1.0 - back_k))).normalized())
 
 
-func _at_its_neck(dt: float) -> void:
+func _hand_at(palm: Transform3D, elbow: Vector3) -> Array:
+	return [palm.origin, palm.basis.z.normalized(), palm.basis.y.normalized(), 0.85, elbow]
+
+
+func _at_its_back(_dt: float) -> void:
 	var w: SoiWatch = job.watch
 	if not is_instance_valid(w):
 		_over()
 		return
-	var back := Vector3(sin(w.yaw), 0, cos(w.yaw))
-	var side := Vector3(-back.z, 0, back.x)
-	var there := _goes_to(w.global_position - back * BEHIND + side * 0.1, w.yaw, dt) if not job.has("in") else false
-	look = w.global_position + Vector3.UP * NECK
-	if not job.has("reaches") and (there or t > 0.22 and Vector2(pos.x - w.global_position.x, pos.z - w.global_position.z).length() < 0.95 or t > 0.8):
+	wears_key()
+	if not job.has("in"):
+		job["faces"] = _behind_it(w)
+	var to: float = job.faces
+	# (and a step back from it while the key goes home, or his rifle would be in its legs once he is low again)
+	var backs := job.has("reaches") and t - float(job.reaches) > PRESSES + HOLDS + 0.12
+	job["backs"] = backs
+	if backs and not job.has("room"):
+		job["room"] = STEPS_BACK if _fits(_spot_by(w, to, STEPS_BACK)) else 0.0
+	var spot := _spot_by(w, to, float(job.get("room", 0.0)))
+	var there := _goes_to(spot, to, _dt)
+	# (round it, not through it)
+	var off := Vector3(pos.x - w.global_position.x, 0, pos.z - w.global_position.z)
+	if not backs and off.length() < ROUND_IT and off.length() > 0.01:
+		pos += off.normalized() * (ROUND_IT - off.length())
+	look = w.global_position + Vector3.UP * PORT
+	if not job.has("reaches") and (there or t > 0.22 and Vector2(pos.x - spot.x, pos.z - spot.z).length() < 0.40 or t > 2.4):
 		job["reaches"] = t
-		job["knife"] = _blade()
-		reach("l", _neck.bind(w), 0.24)
-	if job.has("reaches"):
-		var k: float = t - float(job.reaches)
-		var knife: Node3D = job.knife if is_instance_valid(job.knife) else null
-		if knife != null:
-			# (in his fist, its point ahead of it)
-			knife.visible = k > 0.10
-			knife.global_transform = Transform3D(Basis.looking_at((back + Vector3.UP * -0.12).normalized(), Vector3.UP), part("l_palm") + Vector3.UP * 0.02)
-		if k > DRAWS + STABS and not job.has("in"):
-			job["in"] = true
-			if job.has("click"):
-				(job.click as Callable).call()
-		if k > DRAWS + 0.44 and not job.has("falls"):
-			job["falls"] = true
-			w.breaks("death_front")
-		if k > DRAWS + 0.62 and not job.has("lets"):
-			job["lets"] = true
-			let_hand("l", 0.34)
-			if knife != null:
-				knife.queue_free()
-		if k > DRAWS + 0.95:
-			_over()
+		reach("l", _keying.bind(w), TAKES_IT)
+	if not job.has("reaches"):
+		return
+	var k: float = t - float(job.reaches)
+	if k > TAKES_IT and not job.has("has"):
+		job["has"] = true
+		key.in_hand(rig)
+		Sfx.play_from("job_cloth", place, part("l_palm"), -16.0, 0.1)
+	if k > PRESSES and not job.has("in"):
+		job["in"] = true
+		key.works()
+		Sfx.play_from("charge_set", place, key.global_position, -15.0, 0.06, 1.4)
+	if k > PRESSES + HOLDS * 0.45 and not job.has("falls"):
+		job["falls"] = true
+		w.off()
+		if job.has("click"):
+			(job.click as Callable).call()
+	if k > PRESSES + HOLDS + PUTS_BACK and not job.has("lets"):
+		job["lets"] = true
+		key.on_belt(rig)
+		let_hand("l", 0.34)
+	if k > PRESSES + HOLDS + PUTS_BACK + 0.12:
+		_over()
 
 
-func _blade() -> Node3D:
-	var n := Node3D.new()
-	place.add_child(n)
-	for e in [[Vector3(0.026, 0.032, 0.12), Vector3(0, 0, 0.02), Models.mat(Color("1c1e21"), 0.3, 0.7)], [Vector3(0.05, 0.012, 0.016), Vector3(0, 0, -0.045), Models.mat(Color("4a4f56"), 0.8, 0.4)],
-			[Vector3(0.006, 0.026, 0.16), Vector3(0, 0, -0.13), Models.mat(Color("c8d0d8"), 0.9, 0.25)]]:
-		var m := MeshInstance3D.new()
-		m.mesh = ShipKit.box(e[0])
-		m.position = e[1]
-		m.material_override = e[2]
-		n.add_child(m)
-	n.visible = false
-	return n
+## The way he faces when he stands square behind the pack on its back; if
+## something is in his way there, as near to it as there is room.
+func _behind_it(w: SoiWatch) -> float:
+	var out := w.port().basis.z
+	var to := atan2(-out.x, -out.z)
+	var by := angle_difference(to, w.yaw)
+	for k: float in [0.0, 0.35, 0.7, 1.0]:
+		var a := to + by * k
+		if _fits(_spot_by(w, a)):
+			return a
+	return w.yaw
+
+
+const ROUND_IT := 0.62           ## metres he keeps from the middle of it on his way
+
+## Where he stands for that, `to` the way he faces.
+func _spot_by(w: SoiWatch, to: float, back := 0.0) -> Vector3:
+	var f := Vector3(sin(to), 0, cos(to))
+	return w.global_position - f * (BEHIND + back) + Vector3(-f.z, 0, f.x) * BESIDE
+
+
+func _fits(p: Vector3) -> bool:
+	return solids == null or not solids.inside(p + Vector3.UP * 0.5, 0.24) and not solids.inside(p + Vector3.UP * 1.2, 0.24)
+
+
+## The place for his boots behind that one, or null if there is no room at all.
+func room_behind(w: SoiWatch) -> Variant:
+	var p := _spot_by(w, _behind_it(w))
+	return p if _fits(p) else null
 
 
 func _over() -> void:
 	var done: Callable = job.get("done", Callable())
-	if is_instance_valid(job.get("knife")):
-		(job.knife as Node3D).queue_free()
+	if key != null and job.has("has") and not job.has("lets"):
+		# (seen with it in his hand: it goes to his belt, and only then is his hand his own)
+		reach("l", _at_hip, 0.28)
+		_hangs = 0.3
+	var w: Variant = job.get("watch")
+	if is_instance_valid(w) and not job.has("falls"):
+		if job.has("in"):
+			(w as SoiWatch).off()
+		else:
+			(w as SoiWatch).held = false
 	job = {}
 	look = null
 	mode = FREE

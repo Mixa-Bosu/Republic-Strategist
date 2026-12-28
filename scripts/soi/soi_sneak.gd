@@ -2,9 +2,9 @@ class_name SoiSneak
 extends VetPart
 ## Team A, by night, in the snow (Soi's story): two men through the droids'
 ## fort to the foot of the tower. You are the first of them, seen from behind;
-## the other one follows. A droid is gone round, waited out, or gets a knife in
-## its neck from behind. One that sees you is shot before it can call anybody,
-## twice: the third time they all know.
+## the other one follows. A droid is gone round, waited out, or shut down from
+## behind with the 496th's key (SoiKey). One that sees you is shot before it can call
+## anybody, twice: the third time they all know.
 ##
 ##   begin({"team": [soldier, soldier]})        dictionaries off the roster
 ##   over({"how": "won", "tanks": 0 to 3, "off": n})       at the ladder, unseen
@@ -60,7 +60,7 @@ var eye := VetRunCam.new()
 var pad := Callable()            ## a test plays: () -> {"move": Vector2, "turn": Vector2, "low": bool, "run": bool, "use": bool}
 var clock := 0.0
 var rigged := 0
-var taken := 0                   ## droids that got the knife
+var taken := 0                   ## droids shut down with the key
 var hall := 0.0                  ## how awake they are in there, 0 to 1
 var caught := false
 var strikes := 0                 ## droids that have seen you and been shot for it
@@ -106,6 +106,7 @@ func begin(what := {}) -> void:
 		men.append(m)
 	you = men[0]
 	ways = SoiWays.new().setup(place.solids, Rect2(-32, -46, 64, 92))
+	you.wears_key()
 	mate = SoiMate.new().setup(men[1], you, ways)
 	_post()
 	eye.setup(cam, place.solids)
@@ -274,6 +275,7 @@ func step(dt: float) -> void:
 	_sounds(dt)
 	place.tick(dt)
 	_screen(dt)
+	eye.hands = you.job.has("watch") and not you.job.has("lets")
 	eye.tick(you, dt)
 	_hidden()
 	if _up_t >= 0.0:
@@ -301,6 +303,12 @@ func _whom() -> Array:
 
 func _clear(a: Vector3, b: Vector3) -> bool:
 	return place.hides.ray(a, b).is_empty()
+
+
+## Can you walk up behind it from here? (Not over a crate.)
+func _way_to(w: SoiWatch) -> bool:
+	var to: Variant = you.room_behind(w)
+	return to != null and _clear(you.pos + Vector3.UP * 0.45, (to as Vector3) + Vector3.UP * 0.45)
 
 
 ## The same for one of them, not worked out anew every frame.
@@ -375,7 +383,7 @@ func _spotted(w: SoiWatch, at: Vector3) -> void:
 	Sfx.play_from("radio_droid", place, w.global_position + Vector3.UP * 1.6, -5.0, 0.1, 1.2)
 	var by := mate.man if _may_shoot(mate.man, w) else you
 	if by == you and you.mode == SoiMan.WORK:
-		you.stop_it()              # (the charge waits; a knife that is on its way doesn't)
+		you.stop_it()              # (the charge waits; a hand with the key doesn't)
 		eye._swing = null
 	_shots.append({"w": w, "by": by, "left": 4 if w.kind == "b2" else 1, "in": 0.42, "for": 0.0})
 	_goals()
@@ -559,8 +567,8 @@ func _things() -> void:
 		return
 	var p := you.pos
 	for w in watches:
-		if w.kind != "b2" and not w.is_off() and not w.held and w.behind(p, GRABS, 80.0) and _clear(you.chest(), w.global_position + Vector3.UP * 1.3):
-			_near = {"text": "Take down", "do": _knife.bind(w)}
+		if w.kind != "b2" and not w.is_off() and not w.held and w.behind(p, GRABS, 80.0) and _clear(you.chest(), w.global_position + Vector3.UP * 1.3) and _way_to(w):
+			_near = {"text": "Switch off", "do": _key.bind(w)}
 	if _near.is_empty() and rigged < TANKS:
 		for t: Dictionary in place.tanks:
 			if not t.done and SoiMate._flat(p, _by_tank(t).by) < NEAR:
@@ -572,17 +580,17 @@ func _things() -> void:
 		_near = {}
 
 
-func _knife(w: SoiWatch) -> void:
+func _key(w: SoiWatch) -> void:
 	var low := you.crouched
 	you.crouched = false
 	you.take_down(w, func(): you.crouched = low)
+	eye.side_on(w.global_position, you._behind_it(w), 1.3, -1.0)      # (so that one sees what his hand does)
 	you.job["click"] = func():
 		taken += 1
-		_note("down " + w.tag)
-		Sfx.play_from("hammer_metal", place, w.global_position + Vector3.UP * 1.5, -13.0, 0.08, 1.5)
-		Sfx.play_from("power_down", place, w.global_position + Vector3.UP * 1.5, -12.0, 0.05, 1.5)
+		_note("off " + w.tag)
+		Sfx.play_from("power_down", place, w.global_position + Vector3.UP * 1.4, -9.0, 0.05, 1.25)
 		if taken == 1:
-			_say("off", "Clean. One less to walk past.")
+			_say("off", "It just stopped. I want one of those for reveille.")
 
 
 ## The place on it that is nearest to you: {at, out, by}.
@@ -647,7 +655,8 @@ func _upward(dt: float) -> void:
 			_said["cut"] = true
 			_rings.visible = false
 			for w in watches:
-				if not w.is_off() and SoiMate._flat(w.global_position, place.LADDER) < 16.0:
+				# (nor does one that's off stand in front of the lens)
+				if SoiMate._flat(w.global_position, place.LADDER) < (16.0 if not w.is_off() else 5.5):
 					w.visible = false
 					w.process_mode = Node.PROCESS_MODE_DISABLED
 					w.set_meta("away", true)
@@ -682,7 +691,7 @@ func _where() -> void:
 		if absf(p.x) < 7.0 and p.z < 9.0 and p.z > 0.0:
 			_say("hall", "They're asleep in there. Slowly does it.")
 		elif p.x > 12.0 and p.z < 9.0:
-			_say("east", "Super on this side. Don't try the knife on that one.")
+			_say("east", "Super on this side. The key won't work through that plate. Go round.")
 		elif p.x < -11.0 and p.z < 1.0:
 			_say("west", "Just the one light on this side.")
 	if p.z < place.BACK - 1.0:

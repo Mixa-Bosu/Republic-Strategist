@@ -842,7 +842,7 @@ func work(at: Vector3, seconds: float, low := false, from = null, on_man := fals
 		b.hands["l"] = [at + across if both else at, w, 1.0]
 		if both:
 			b.hands["r"] = [at - across, w, 0.8]
-			(rig as TrooperRig).slung = w
+			(rig as TrooperRig).puts_away(w)
 		elif clone and not (rig as TrooperRig).sidearm:
 			(rig as TrooperRig).one_hand = Vector3(-0.12, -0.72, 0.6)
 			(rig as TrooperRig).one_hand_w = w, 0.0, 1.0, 0.3)
@@ -851,7 +851,7 @@ func work(at: Vector3, seconds: float, low := false, from = null, on_man := fals
 		for s in b.hands:
 			b.hands[s][1] = w
 		if both:
-			(rig as TrooperRig).slung = w
+			(rig as TrooperRig).puts_away(w)
 		elif clone:
 			(rig as TrooperRig).one_hand_w = w, 1.0, 0.0, 0.3)
 	tw.tween_callback(func():
@@ -909,7 +909,7 @@ func patch(other: Fighter) -> float:
 		var off := 1.0 - smoothstep(PATCH_LONG - 0.35, PATCH_LONG, t)
 		var rock := 0.012 * sin((t - PATCH_AT) * 9.0) * smoothstep(PATCH_AT, PATCH_AT + 0.2, t) * off
 		b.lean_in = smoothstep(0.1, 0.5, t) * off
-		me.slung = smoothstep(0.0, 0.3, t) * off
+		me.puts_away(smoothstep(0.0, 0.3, t) * off)
 		# (One of them may stand higher, on a ramp: no reaching up or down for him.)
 		var mine := me.bone_pos("l_upper").y
 		var hold := top - ahead * (deep - 0.015) + left * 0.05 + Vector3(0, 0.085, 0)
@@ -1071,7 +1071,7 @@ func _hands_back() -> void:
 	b.lean_in = 0.0
 	b.look_down = BodyLayer.LOOK_PITCH
 	if clone:
-		(rig as TrooperRig).slung = 0.0
+		(rig as TrooperRig).puts_away(0.0)
 	eyes_on = null
 	held = false
 	busy_hands = false
@@ -1100,11 +1100,11 @@ func tend(at: Vector3, spot: Vector3, seconds: float) -> float:
 	var tw := view._tw()
 	tw.tween_interval(lead)
 	tw.tween_callback(func(): if not done: me.gesture(TEND_CLIP, 0.22, pace, 0.1, 1.2 + seconds * pace + 0.3))
-	tw.tween_method(func(k: float): me.slung = k, 0.0, 1.0, 0.35)
+	tw.tween_method(func(k: float): me.puts_away(k), 0.0, 1.0, 0.35)
 	tw.tween_interval(maxf(0.0, down + seconds - 0.35))
 	tw.tween_callback(func(): if not done: me.gesture(TEND_CLIP, 0.25, 1.15, 5.05, 6.1))
 	tw.tween_interval(0.55)
-	tw.tween_method(func(k: float): me.slung = k, 1.0, 0.0, 0.35)
+	tw.tween_method(func(k: float): me.puts_away(k), 1.0, 0.0, 0.35)
 	tw.tween_callback(_hands_back)
 	return lead + down
 

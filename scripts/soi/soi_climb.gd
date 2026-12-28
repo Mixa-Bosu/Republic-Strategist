@@ -86,6 +86,7 @@ func begin(what := {}) -> void:
 		m.climb({"at": place.FOOT, "out": Vector3(0, 0, 1), "top": place.TOP_1, "from": START if i == 0 else START_MATE, "low": 2, "done": _off_ladder.bind(i)})
 		men.append(m)
 	you = men[0]
+	you.wears_key()
 	you.pace = maxf(you.pace, 1.0)
 	ways = SoiWays.new().setup(place.solids_ring, Rect2(-5, -9, 10, 10), 0.34)
 	if men.size() > 1:
@@ -379,7 +380,7 @@ func _at_the_top(m: SoiMan, dt: float) -> void:
 		if m.want.length() < 0.1:
 			m.turn_to = w.global_position
 			m.foe = w.global_position + Vector3.UP * 1.3
-			_say("two", "Two of them, looking the wrong way. I'll shoot when you do.")
+			_say("two", "Two of them, and one key. I'll shoot when you do.")
 		return
 	# Then he sets charges of his own.
 	if not _shots.any(func(e): return e[0] == m):

@@ -15,8 +15,9 @@ extends Node3D
 ## What it notices fills `seen` (0 to 1): fast near by and right ahead, slowly
 ## far off, at the edge of its sight or when you are low. At DOUBT it stops and
 ## looks, at 1 it has you: alarm. Something it only heard it goes to look at.
-## breaks(): shot or stabbed, it goes down. (off(): it only stops, on its feet,
-## its head on its chest, until another one finds it and wakes it: wake.)
+## breaks(): shot, it goes down. off(): shut down with the key (SoiKey), on its
+## feet: its arms drop, its head is on its chest. From further off it looks like
+## one that stands there. (wake(): somebody has started it again.)
 ##
 ## It never moves by itself between ticks, has no opinion on walls (sees and
 ## route do) and fires at nobody.
@@ -184,6 +185,42 @@ class Slump extends SkeletonModifier3D:
 		for e in _b:
 			if int(e[0]) != -1:
 				BodyLayer._turn(sk, e[0], Quaternion(x, float(e[1]) * k))
+		_arms(sk)
+
+	## Its arms drop, the left one first, the blaster hangs in the right one's fingers.
+	func _arms(sk: Skeleton3D) -> void:
+		var r := who.rig
+		if r._hand_l == -1 or r._hand_r == -1 or r._dying:
+			return
+		var to_rig := r.global_transform.affine_inverse() * sk.global_transform
+		var back := to_rig.affine_inverse()
+		for side in [["l", r._arm_l, r._hand_l, 0.10, 0.62], ["r", r._arm_r, r._hand_r, 0.22, 0.80]]:
+			var k := TrooperRig.ease(who._slump, side[3], side[4])
+			if k <= 0.0:
+				continue
+			# (it swings through a little, and hangs)
+			var swing := 0.10 * sin(clampf((who._slump - float(side[4]) + 0.12) / 0.32, 0.0, 1.0) * PI)
+			var bones: Array = [side[1][0], side[1][1], side[2]]
+			for f in r._fingers(String(side[0]).to_upper()):
+				bones.append_array((f as Array).slice(0, 3))
+			var was := {}
+			for i in bones:
+				was[i] = sk.get_bone_pose_rotation(i)
+			var sh := to_rig * sk.get_bone_global_pose(side[1][0]).origin
+			var el := to_rig * sk.get_bone_global_pose(side[1][1]).origin
+			var ha := to_rig * sk.get_bone_global_pose(side[2]).origin
+			var q := 1.0 if side[0] == "l" else -1.0
+			var hangs := sh + Vector3(0.035 * q, -0.985, 0.10 - swing).normalized() * (sh.distance_to(el) + el.distance_to(ha)) * 0.975
+			BodyLayer.arm_to(sk, side[1][0], side[1][1], side[2], back * hangs, false)
+			if side[0] == "r" and r._gun != null:
+				var gun := r._gun.transform
+				var dir := Vector3(-0.04, -0.90, 0.44 - swing).normalized()
+				var b := Basis.looking_at(dir, Vector3.BACK)
+				var g := Transform3D(b, to_rig * sk.get_bone_global_pose(side[2]).origin + Vector3(0, -0.075, 0.01) - b * DroidRig.E5_GRIP)
+				r._grasp(to_rig, side[1], side[2], g * DroidRig.E5_GRIP, Basis(-b.z * 0.80 - b.y * 0.60, b.x, Vector3.ZERO), "R", [[18.0, 62.0, 70.0], [55.0, 130.0, 200.0]])
+				r._gun.transform = Transform3D(Basis(gun.basis.get_rotation_quaternion().slerp(g.basis.get_rotation_quaternion(), k)), gun.origin.lerp(g.origin, k))
+			for i in bones:
+				sk.set_bone_pose_rotation(i, (was[i] as Quaternion).slerp(sk.get_bone_pose_rotation(i), k))
 
 
 # ================================================================ a frame
@@ -341,7 +378,7 @@ func grab() -> void:
 	_path = []
 
 
-## Somebody has switched it off from behind.
+## Somebody has shut it down from behind.
 func off() -> void:
 	held = false
 	seen = 0.0
@@ -350,7 +387,7 @@ func off() -> void:
 	_to_state(OFF)
 
 
-## Broken for good: shot, or a knife through its neck. It falls: `clip` is how.
+## Broken for good: shot. It falls: `clip` is how.
 var broken := false
 
 func breaks(clip := "death_front_head") -> void:
@@ -374,6 +411,32 @@ func is_off() -> bool:
 func wake() -> void:
 	if state == OFF and not broken:
 		_to_state(SEARCH)
+
+
+## Where the key goes: flat on the big plate of the pack on its back, between
+## the shoulders. x to the side, y up, z out of its back. It stands side-on
+## behind its rifle, so its back isn't where its legs point away from: 50
+## degrees round to its left. (Spine4's frame, measured.)
+const PORT_AT := Vector3(-0.0041, -0.1701, 0.0)
+const PORT_OUT := Vector3(-0.16, -0.987, 0.0)
+var _port: BoneAttachment3D
+
+func port() -> Transform3D:
+	var out := -rig.global_basis.z.normalized() if rig != null else Vector3(-sin(yaw), 0, -cos(yaw))
+	var at_ := global_position + Vector3.UP * 1.36 + out * 0.17
+	if rig != null:
+		if _port == null:
+			var sk := rig.find_children("*", "Skeleton3D", true, false)
+			if not sk.is_empty() and (sk[0] as Skeleton3D).find_bone("ValveBiped.Bip01_Spine4") >= 0:
+				_port = BoneAttachment3D.new()
+				_port.bone_name = "ValveBiped.Bip01_Spine4"
+				sk[0].add_child(_port)
+		if _port != null:
+			var x := _port.global_transform.orthonormalized()
+			at_ = x * PORT_AT
+			out = (x.basis * PORT_OUT).normalized()
+	var side := Vector3.UP.cross(out).normalized()
+	return Transform3D(Basis(side, out.cross(side), out), at_)
 
 
 ## Can he be got at from there (metres off, and it has its back to him)?

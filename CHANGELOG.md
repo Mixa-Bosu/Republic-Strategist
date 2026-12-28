@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.222 (Dec 28): The shutdown key, and rifles that lie on a back
+Casper: "Still this issue with the rifles, and the fact that his hand is broken as he loads the charges. Also we need an explanation for them to be able to "turn the droids off" can we make it so that they are given a device by the 496th that can turn droids off if you press it against their chest at the back?"
+
+- **The 496th hand over a shutdown key.** Before the two of them get on the gunship a trooper of the 496th walks up with it on his palm. A round plate with a handle and a ring of light: every droid has a code in it that turns it off for repairs, and this sends the code. Flat on the droid's back, between the shoulders, until the ring goes green. There is only one, and it doesn't get through a super's plate.
+- **In the sneak it replaces the knife.** He takes the key off his belt, stands square behind the droid and presses it flat to the pack on its back. The ring goes from white to green, the droid winds down, its head and its arms drop, and it stays standing there, off. The camera comes round and closer so that you see all of it. "Switch off" is the prompt. The key hangs on his belt the rest of the time, up the ladder too.
+- **The two droids at the top of the tower are still shot.** One key, two droids.
+- **A rifle on a back lies on that back.** The man at the case with the detonators had his hanging in the air a hand's breadth behind him. It lies flat against his plates now, or on his pack if he wears one, on its strap, and goes with him when he bends over the case. Measured for every gun over every pack: over a jetpack it hung sixteen centimetres off, now one at most, and at a walk or a run his hip pushes the barrel out instead of going through it. The strap runs tight round his hip.
+- **The same for medics and whoever drags a man** in every battle: they put the rifle on their back first and take it off again after. No strap stays hanging in the air when one of them is shot while he does it.
+- **His hand at the case is a hand.** It was folded back along his own arm, because the charge it held was turned the wrong way. The wrist bends as far as a wrist does, the charges come out of the case the right way round, and his elbow stays clear of his chin when he reaches up to the pack. The hand no longer snaps over between two charges either, and the man who holds the pack still keeps his own rifle in his hands when he bends his knees.
+
 ## v0.221 (Dec 28): Cold Store Nine
 The hunt for General Renn, scenes 24 to 29 of the story. Casper: "I want it to go wrong and he flees into space", "you bring Rook, Vale and Chime for this mission since he didnt bring many droids on, and you can choose to fill a det with any other characters you may have left on board", "Then you catch him that way".
 
