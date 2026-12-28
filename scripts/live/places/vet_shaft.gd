@@ -1071,8 +1071,8 @@ func _light_it() -> void:
 	_spark = VetKit.spark_jet(self, _tip_at(), Vector3(-0.15, -1, 0.1), 130, 2.1, 0.85)
 	(_spark.process_material as ParticleProcessMaterial).spread = 62.0
 	_star = VetKit.star(self, _tip_at(), 0.95, Color("cfe4ff"))
-	_hum = Sfx.loop_at("weld_torch", _spark, 0.0, 3.0, 20.0)
-	Sfx.play_from("sparks", self, _tip_at(), -4.0)
+	_hum = Sfx.loop_at("torch_open", _spark, -5.0, 3.0, 20.0)
+	Sfx.play_from("torch_strike", self, _tip_at(), 0.0, 0.04, 1.1, -3.0)
 
 
 func _tick_torch(delta: float) -> void:

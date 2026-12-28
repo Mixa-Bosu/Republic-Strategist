@@ -49,7 +49,7 @@ var _jet: GPUParticles3D
 var _drops: GPUParticles3D
 var _star: MeshInstance3D
 var _lamp: OmniLight3D
-var _noise: AudioStreamPlayer3D
+var _noise: VetTorch
 var _head: Node3D
 var _boots := 3.0
 
@@ -117,9 +117,9 @@ func begin(secs: float) -> void:
 	_drops = _dripping()
 	_star = VetKit.star(_head, Vector3(0, -0.02, 0), 0.34, Color("ffd9a8"), false)
 	_lamp = ShipKit.lamp(_head, Vector3(0, -0.14, 0.05), Color("ffb469"), 0.0, 2.9, false)
-	_noise = Sfx.loop_at("weld_torch", _head, -7.0, 2.2, 15.0)
-	if _noise != null:
-		_noise.pitch_scale = 0.82
+	# (loud when it starts, they stop and look up; then under what they say)
+	_noise = VetTorch.new("torch_above", _head, -11.0, 7.0, true)
+	Sfx.play_from("torch_strike", self, MID, 0.0, 0.04, 1.22, -6.0)
 	step(0.0)
 
 
@@ -167,6 +167,10 @@ func step(delta: float) -> void:
 		return
 	_t += delta
 	_now += delta
+	if _noise != null:
+		_noise.tick(delta)
+		if done() > 0.90 and _noise.base < -7.0:
+			_noise.base = -7.0               # (nearly through)
 	var far := _all * done()
 	_mat.set_shader_parameter("far", far)
 	var spit := 0.72 + 0.28 * sin(_now * 57.0) * sin(_now * 33.0 + 1.0)
@@ -194,6 +198,6 @@ func stop() -> void:
 	_star.visible = false
 	_lamp.visible = false
 	if _noise != null:
-		Sfx.fade_out(_noise, 0.2)
+		_noise.stop(0.2)
 		_noise = null
 	on = false

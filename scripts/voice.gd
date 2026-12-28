@@ -261,12 +261,19 @@ static func _bus(radio: bool) -> StringName:
 	return &"VoiceRadio" if radio else &"Voice"
 
 
+## Is somebody speaking just now? (What drones on beside him steps back then.)
+static func talking() -> bool:
+	var v := AudioServer.get_bus_index("Voice")
+	return v >= 0 and AudioServer.get_bus_peak_volume_left_db(v, 0) > -42.0
+
+
 ## Your own voice (Casper, Dec 27: "I want the generals mumbles (ourselves) to
-## be more muffled and mysterious"): it comes through the half mask and out of
-## the hood. The mask takes the bottom and the top off, the hollow behind it
-## hums along (eq: dB at 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz), and a
-## little of it stays under the hood.
-const MASK := {"eq": [-24, -20, -13, 1, 6, 1, -12, -24, -24, -24], "cloth": 1500.0, "hood": 0.2, "gain": -2.0}
+## be more muffled and mysterious"; of three he picked C, "Whisper through
+## cloth, less muffled"): it comes through the half mask and out of the hood.
+## The mask takes the bottom and the top off, the hollow behind it hums along
+## (eq: dB at 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz), and a little of it
+## stays under the hood.
+const MASK := {"eq": [-24, -20, -12, -1, 2, 2, -3, -14, -24, -24], "cloth": 2600.0, "hood": 0.24, "gain": -1.5}
 
 static func _mask_bus() -> StringName:
 	if AudioServer.get_bus_index("VoiceMask") < 0:

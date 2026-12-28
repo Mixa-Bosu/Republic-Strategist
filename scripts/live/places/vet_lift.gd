@@ -50,7 +50,8 @@ var _red := VetLiftMan.Way.new()            # how red it is (x), how lit the lam
 var _hum: AudioStreamPlayer
 var _low: AudioStreamPlayer
 var _hiss: Array = []
-var _torch_noise: AudioStreamPlayer3D
+var _torch_noise: VetTorch
+var _groan := 4.5                  # seconds till the floor complains again
 var _lamps := {}
 var _floor := {"on": false, "a": 2.0, "b": 2.0, "t": 0.0, "secs": 1.0, "now": 2.0, "goes": 0.0, "held": 0.0}
 var _tune := false
@@ -600,14 +601,19 @@ func _tick_cut(delta: float) -> void:
 	_star.visible = true
 	((_star.material_override) as ShaderMaterial).set_shader_parameter("power", 0.55 * spit)
 	if _torch_noise != null:
-		_torch_noise.position = at
+		_torch_noise.tick(delta)
+	_groan -= delta
+	if _groan <= 0.0 and u < 0.97:
+		_groan = randf_range(3.4, 5.8) if _cut.ring == 0 else randf_range(10.0, 17.0)
+		Sfx.play_from("floor_groan", self, Kit.HOLE, 0.0, 0.07, 1.0, -5.0 if _cut.ring == 0 else -11.0)
 	if u >= 1.0:
 		_cut.on = false
 		_spark.emitting = false
 		_star.visible = false
 		_lamps.torch.visible = false
-		Sfx.fade_out(_torch_noise, 0.3)
-		_torch_noise = null
+		if _torch_noise != null:
+			_torch_noise.stop(0.25)
+			_torch_noise = null
 		done.emit("cut")
 
 
@@ -617,6 +623,8 @@ func _last_of_cut() -> void:
 	if _cut.get("goes_on", false):
 		u = Roof.creep(_cut.t / _cut.secs)
 	_cut.goes_on = false
+	if _torch_noise != null:
+		_torch_noise.wake()
 	_cut.secs = maxf(0.2, minf(1.6, _cut.secs * (1.0 - u))) / maxf(1.0 - u, 0.02)
 	_cut.t = u * _cut.secs
 
@@ -635,8 +643,7 @@ func _tick_pieces(delta: float) -> void:
 		n.rotation = (p.way as Vector3) * (sag * 1.5 + fall * 1.9)
 		if n.position.y < -Kit.SHAFT + 0.05 or fall > 0.72:
 			n.visible = false
-			Sfx.play_from("hit_metal", self, Kit.HOLE + Vector3(0, -2.4, 0), -6.0, 0.05, 0.62)
-			Sfx.play_from("crate_land", self, Kit.HOLE + Vector3(0, -2.4, 0), -10.0, 0.05, 0.8)
+			Sfx.play_from("floor_falls", self, Kit.HOLE + Vector3(0, -2.0, 0), 0.0, 0.04, 1.0, 0.0 if not p.late else -4.0)
 			_falling.erase(p)
 
 
@@ -1050,7 +1057,6 @@ func _droids(w: Array) -> void:
 				add_child(roof)
 			roof.begin(float(w[1]) if w.size() > 1 else 120.0)
 			_clock = true
-			Sfx.play_from("sparks", self, Roof.MID, -6.0)
 		"clock":
 			_clock = w.size() > 1 and w[1] == "on"
 			if hud != null and not _clock:
@@ -1157,8 +1163,10 @@ func _start_cut(secs: float, goes_on := false) -> void:
 		(_spark.process_material as ParticleProcessMaterial).spread = 55.0
 		_star = VetKit.star(self, Kit.HOLE, 0.42, Color("cfe4ff"), false)
 	_spark.emitting = true
-	_torch_noise = Sfx.loop_at("weld_torch", _spark, -4.0, 2.5, 15.0)
-	Sfx.play_from("sparks", self, Kit.HOLE, -8.0)
+	# The first time nobody says a word: there is only this. The second time they talk over it.
+	_torch_noise = VetTorch.new("torch_below", _spark, -4.0 if _holed == 0 else -9.0, 0.0 if _holed == 0 else 4.0, _holed > 0)
+	Sfx.play_from("torch_strike", self, Kit.HOLE, 0.0, 0.04, 1.0, -4.0)
+	_groan = 4.5 if _holed == 0 else 12.0
 	if how.first == "stand" and how.second == "stand" and _holed == 0 and not _busy:
 		_watch_cut()
 
@@ -1213,7 +1221,6 @@ func _do_hole(_a: Array) -> void:
 	_heat = 1.0
 	_open_now = 0.0
 	_to(self, "_open_now", 1.0, 0.8)
-	Sfx.play_from("hit_metal", self, Kit.HOLE, -6.0, 0.0, 0.7)
 	_bump(Vector3(0, -0.25, 0))
 	await _sleep(0.6)
 	var b: VetLiftMan = man.second
@@ -1231,7 +1238,9 @@ func _piece_goes(n: Node3D, way: Vector3, late := 0.0) -> void:
 	n.visible = true
 	n.position = Kit.HOLE
 	n.rotation = Vector3.ZERO
-	_falling.append({"node": n, "t": -late, "way": way})
+	_falling.append({"node": n, "t": -late, "way": way, "late": late > 0.0})
+	if late <= 0.0:
+		Sfx.play_from("floor_gives", self, Kit.HOLE, 0.0, 0.04, 1.0, -1.5)
 
 
 ## Three knocks from below, and three back.
@@ -2877,8 +2886,7 @@ func _do_open(_a: Array) -> void:
 	_piece_goes(below.halves[1], Vector3(0.7, 0.1, -0.7), 0.22)
 	_open_now = 0.6
 	_to(self, "_open_now", 1.7, 0.7)
-	Sfx.play_from("hit_metal", self, Kit.HOLE, -2.0, 0.0, 0.55)
-	Sfx.play_from("door_ram", self, Kit.HOLE, -8.0, 0.0, 0.8)
+	Sfx.play_from("door_ram", self, Kit.HOLE, -8.0, 0.0, 0.8, -8.0)
 	_bump(Vector3(0.1, -0.9, 0))
 	var m: VetLiftMan = man[mate]
 	m.look(to_global(Kit.HOLE), 0.35)

@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.211 (Dec 28): Traffic, the cart, and a torch under your feet
+Casper: "theres not enough traffic flying overhead, i cant hear it / When he eats the steamed bun, I think its the cooking sound of the dude at the cart but it sounds awful / Theres no sound from the inside of the elevator being cut from below." And his picks from the page: the wire in the hallway stays version A, his general's voice is C.
+
+- **You hear the traffic over Prism Court now.** Every speeder and van that flies down the street has its own engine: it comes up, is loudest as it passes over you, and drops as it goes away. Between them bigger ships cross high above the roofs every 7 to 14 seconds, and a far-off stream of traffic never quite stops. The pilot hears it too on the way down to you, a little further off. Before, they had one low hum that small speakers hardly play.
+- **The awful sound at the cart was a bug.** While Dumpling ate, the pot's lid clanged again on every single frame, 138 clangs in three seconds. Now the lid comes off once, with a breath of steam, goes back on once, he bites into the bun, and the paper rustles when one is wrapped. The pot itself only simmers, and you hear it when you stand at it.
+- **The floor of the lift is cut out loud.** The torch strikes, roars in the plate under your feet and spits. The floor groans while it goes round, gives with a crack, and the piece rings down the shaft. The second cut and the one through the roof have it too, and so has the torch in the wall of the shaft. It steps back while somebody talks.
+- **Your general sounds like version C:** close to a whisper through cloth, slow, less boxed in than before.
+
 ## v0.210 (Dec 28): Sitting down in the mess without going through the bench
 The mess tables stand so close to their benches that a man who stepped in with his face to the table had his shins in the bench, up to 39 cm deep.
 

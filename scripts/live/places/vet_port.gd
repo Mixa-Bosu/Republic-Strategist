@@ -90,7 +90,9 @@ func build(_args: Array) -> void:
 	VetPortKit.city(self, 1140, Vector2(12, -70), 235.0, VetPortTown.clear())
 	_sky = VetPortKit.sky(self, Vector3(-0.35, 0, -1).normalized(), 0.6)
 	VetPortKit.motes(self, 420)
-	VetPortKit.traffic(self, [[Vector3(-160, 42, -70), Vector3(170, 50, -84), 7], [Vector3(60, 64, 120), Vector3(38, 58, -300), 8], [Vector3(-70, 78, -300), Vector3(-44, 70, 120), 6], [Vector3(190, 34, -150), Vector3(-150, 38, -168), 6]])
+	var lanes := [[Vector3(-160, 42, -70), Vector3(170, 50, -84), 7], [Vector3(60, 64, 120), Vector3(38, 58, -300), 8], [Vector3(-70, 78, -300), Vector3(-44, 70, 120), 6], [Vector3(190, 34, -150), Vector3(-150, 38, -168), 6]]
+	VetPortKit.traffic(self, lanes)
+	Flyby.lanes(self, lanes, 7.0)
 	flying = VetPortFly.new()
 	add_child(flying)
 	_weather()
@@ -304,10 +306,10 @@ func _cameras() -> void:
 # ================================================================ sounds
 
 func _noise() -> void:
-	_sounds = [Sfx.loop("city_far", self, -15.0), Sfx.loop("wind_ash", self, -25.0)]
+	_sounds = [Sfx.loop("city_far", self, -15.0), Sfx.loop("wind_ash", self, -25.0), Sfx.loop("sky_traffic", self, -6.0)]
 	Sfx.loop_at("gen_hum", _spot(Vector3(5.5, 1.2, -38)), -16.0, 2.0, 12.0)
 	Sfx.loop_at("engine_deep", _spot(Vector3(0, 2.0, 5)), -20.0, 4.0, 30.0)
-	Sfx.loop_at("pot_boil", _spot(VetPortTown.CART_AT + Vector3(0, 1.2, 0)), -9.0, 1.4, 11.0)
+	Sfx.loop_at("cart_steam", _spot(VetPortTown.CART_AT + Vector3(0, 1.3, 0)), -7.0, 1.4, 12.0)
 	Sfx.loop_at("room_mess", _spot(Vector3(-6.6, 1.5, -93.6)), -15.0, 2.0, 15.0)
 	Sfx.loop_at("holo_hum", _spot(Vector3(0, 8.0, -42)), -16.0, 4.0, 24.0)
 

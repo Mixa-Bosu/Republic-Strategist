@@ -54,14 +54,16 @@ func build(_args: Array) -> void:
 	VetPortKit.city(self, 1140, Vector2(12, -70), 235.0, VetPortTown.clear())
 	_sky = VetPortKit.sky(self, Vector3(-0.35, 0, -1).normalized(), 0.12)
 	VetPortKit.motes(self, 260)
-	VetPortKit.traffic(self, [[Vector3(-160, 42, -70), Vector3(170, 50, -84), 3], [Vector3(60, 64, 120), Vector3(38, 58, -300), 3]])
+	var lanes := [[Vector3(-160, 42, -70), Vector3(170, 50, -84), 3], [Vector3(60, 64, 120), Vector3(38, 58, -300), 3]]
+	VetPortKit.traffic(self, lanes)
+	Flyby.lanes(self, lanes, 11.0)
 	_weather()
 	_ship()
 	_floor()
 	mark("start", Vector3(0.0, 0, -13.9), 180.0)
 	start = "start"
 	Sfx.loop_at("klaxon", _node(Vector3(5.5, 3.2, -38)), -15.0, 9.0, 80.0)
-	_sounds = [Sfx.loop("engine_deep", self, -20.0)]
+	_sounds = [Sfx.loop("engine_deep", self, -20.0), Sfx.loop("sky_traffic", self, -11.0)]
 	RenderingServer.frame_pre_draw.connect(_lamps)
 
 

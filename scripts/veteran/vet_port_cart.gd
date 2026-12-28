@@ -46,6 +46,7 @@ var _of_bun: VetHaze
 var _after := {}
 var _rest := {}
 var _told := false
+var _lid_told := 0                 # 1: he has lifted it, 2: it is back on
 var _r_from := Vector3.ZERO
 var _rag: MeshInstance3D           # what he wipes the top with while nobody buys
 var _idle := 1.0                   # 1 while he does
@@ -92,6 +93,7 @@ func serve(to: TrooperRig, what: String) -> void:
 	how = what
 	t = 0.0
 	_told = false
+	_lid_told = 0
 	man.busy = true
 	if bun == null:
 		bun = VetPortKit.bun()
@@ -231,11 +233,15 @@ func _sell(delta: float) -> void:
 	lid.rotation = Vector3(deg_to_rad(-24.0 * up), 0, deg_to_rad(-46.0 * up))
 	var lw := A.hump(t, 0.25, 0.85, 4.5 if eat else 2.85, 5.1 if eat else 3.3)
 	VetPortAfter.hand(seller, "l", at(lid.transform * (LID_GRIP + Vector3(0, 0.012, 0))), way(lid.basis * Vector3(-0.35, -0.55, 1.0)), way(lid.basis * Vector3(0, -1, 0.1)), Vector3(0.8, -0.8, -0.1), 0.8, lw)
-	if t > 0.85 and not lid.has_meta("rang"):
-		lid.set_meta("rang", true)
-		Sfx.play_at("tray", lid, -9.0, 0.05, 1.3)
-	if t > 5.0:
-		lid.remove_meta("rang") if lid.has_meta("rang") else null
+	# (once each. It was the clang of a tray, and from the fifth second on it
+	# came again every frame. Casper: "the cooking sound of the dude at the cart
+	# ... sounds awful".)
+	if t > 0.90 and _lid_told < 1:
+		_lid_told = 1
+		Sfx.play_near("cart_lid_off", lid, 0.0, 2.0, 16.0)
+	if t > (4.28 if eat else 2.62) and _lid_told < 2:
+		_lid_told = 2
+		Sfx.play_near("cart_lid_on", lid, 0.0, 2.0, 16.0)
 	# The bun, in his right one; or the paper, folded round it with both.
 	var p := _bun_path()
 	var there := t < _taken()
@@ -260,7 +266,7 @@ func _sell(delta: float) -> void:
 			VetPortAfter.hand(seller, "l", at(WRAP_AT + Vector3(0.055, 0.045, -0.01) - fid), way(Vector3(-0.35, -0.4, 1.0)), way(Vector3(-0.7, -0.7, 0.1)), Vector3(0.8, -0.8, -0.1), 0.55, l2)
 	if _taken() < t and t < _taken() + 0.3 and not eat and not paper.has_meta("rustled"):
 		paper.set_meta("rustled", true)
-		Sfx.play_at("job_cloth", paper, -8.0, 0.1, 1.4)
+		Sfx.play_near("cart_paper", paper, 0.0, 2.0, 16.0)
 
 
 ## Off his head, over his face, and under his left arm; or back up.
@@ -339,7 +345,7 @@ func _buy(_delta: float) -> void:
 			_bite(p, t >= 4.6, lift)
 			if t >= 4.6 and not _bitten.has_meta("bit"):
 				_bitten.set_meta("bit", true)
-				Sfx.play_at("drink_sip_1", buyer, -7.0, 0.05, 1.25)
+				Sfx.play_near("cart_bite", buyer, 0.0, 2.0, 14.0)
 		"more":
 			# The rest goes in at once. Then the one in paper, into his pocket.
 			var gone := A.ease_(t, 0.0, 0.55)
@@ -383,7 +389,7 @@ func _pocket(from: Vector3) -> void:
 		paper.global_position = p + Vector3(0, 0.004, 0)
 		if t > 5.5 and not paper.has_meta("in"):
 			paper.set_meta("in", true)
-			Sfx.play_at("job_cloth", buyer, -9.0, 0.1, 1.1)
+			Sfx.play_near("cart_paper", buyer, -3.0, 2.0, 14.0)
 
 
 func _bend(d: float, head: float) -> void:

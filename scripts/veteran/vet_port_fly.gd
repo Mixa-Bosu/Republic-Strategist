@@ -18,7 +18,6 @@ class Flyer:
 	var long := 0.0
 	var every := 0.0
 	var t := 0.0
-	var sound: AudioStreamPlayer3D
 	var roll := 0.0
 
 var _all: Array[Flyer] = []
@@ -44,6 +43,7 @@ func _init() -> void:
 		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		VetPortKit.glows(f.node, [[Vector3(0.36, 0.05, 1.75), 1.5, Color("ffe2b0")], [Vector3(-0.36, 0.05, 1.75), 1.5, Color("ffe2b0")], [Vector3(0.4, 0.2, -1.8), 0.95, Color("ff6a3a")], [Vector3(-0.4, 0.2, -1.8), 0.95, Color("ff6a3a")]])
 		f.node.visible = false
+		Flyby.on(f.node, "speeder")
 		_all.append(f)
 
 
@@ -52,16 +52,10 @@ func tick(delta: float) -> void:
 		f.t += delta
 		if f.t >= f.every:
 			f.t -= f.every
-			if f.sound == null and is_inside_tree():
-				f.sound = Sfx.loop_at("tank_hover", f.node, -5.0, 5.0, 60.0)
-				if f.sound != null:
-					f.sound.pitch_scale *= 1.7
 		var s := f.t * SPEED
 		var there := s < f.long
 		if f.node.visible != there:
 			f.node.visible = there
-			if f.sound != null:
-				f.sound.stream_paused = not there
 		if not there:
 			continue
 		var at := f.way.sample_baked(s, true)
