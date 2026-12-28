@@ -90,7 +90,7 @@ Renn: General. You came in by the back. Very wise. It's so noisy at the front to
 [after 0.7 look m4 dark]
 [after 1.1 look m1 dark]
 [wait 1.8]
-[do guns on]
-[fade out 0.8]
-[wait 0.8]
+# The view goes up over them, and there is the fight. No cut.
+[do up]
+[wait_cue up]
 [end]

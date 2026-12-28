@@ -3,6 +3,24 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.223 (Dec 28): Umbara, looked over again, and a thank-you screen
+Casper: "add a screen that says like thanks for playing this far", and "With the polish stuff also check for animation and correct skeletal structure/positioning so no one looks whack". Every scene of Cold Store Nine was gone over again by somebody who hadn't built it. The skeletons come next.
+
+- **"Thanks for playing this far."** After General Renn has talked in the brig the story stops for now, and says so. The Mixoo-1 flies over Umbara while the sun comes up behind her. On the left your own numbers, the names of the men you lost, and what's still open aboard. "Keep playing" takes you back to the ship and the campaign goes on. Developer menu (F10), General Renn on Umbara: "Thank you (page)".
+- **Out of your eyes and up into the fight.** The hall of the prison doesn't cut to the battle any more: the picture rises out of your head and up over the map in one shot, while your men run to their places. The way out of both fights goes dark softly.
+- **The nineteen men break up without walking through each other,** and Hatch doesn't stand in their way.
+- **The wall comes down better.** The dust rolls low over the bank toward you, and the fires go out behind the thickest of it. With V you see the wall fall as well: it wasn't in that picture at all.
+- **Commander Bulwark acts out "It was Hatch last night".** He stood there for ten seconds with his arms hanging.
+- **Nobody freezes** while he waits for his turn to walk off. That goes for every scene in the game.
+- **General Renn's coat** falls over his knees when he sits, he doesn't throw his head back when he gets up, and his hand is really on the pen when he signs. A droid on his bridge no longer lies on its head, nothing floats against his face, and your men turn to whoever is talking.
+- **Men who went down in the prison** aren't walking about in the cells right after. The last block opens once, in front of you, and the man who got to the lock is the one standing at it.
+- **A lost fight on Umbara** shows the usual report, with "Try again" and "Title screen".
+- **The yard** has a lit gate behind you, and no containers hanging in the air. The loading door is lit. The stairs in Renn's office are closed at the side and boots stand on the steps.
+- **The camp and the wall load sooner:** they're unpacked while the scene before them plays.
+- **Menus.** Esc on "Who goes" and on Soi's "Two teams" opens the pause menu over the page, and Enter there no longer confirms the page. Lists stay where you scrolled them, and the page says how many men you need at least. The goal for General Renn says when a gunship is waiting in the hangar. Hunker's record shows Cold Store Nine as open while you're in it. No empty text box on black before a scene.
+- **Very old saves** where the 38th's tank crews had just been rescued: the other regiments call again, and Commander Bulwark's channel is open.
+- F10: any part of the story can be started in the middle of another one.
+
 ## v0.222.1 (Dec 28): The key's ring is one you can see
 - **You see the ring go green.** It was as thin as a wire, and on the far side of the plate while he pressed it. Now it runs all round the back of the plate as well, amber while he carries it, and when the droid goes off it turns green and lights up the droid's back.
 

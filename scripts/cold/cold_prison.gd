@@ -35,6 +35,7 @@ const HIM := "Renn"
 
 var you := {}
 var opened: Array = []         # the blocks that are open, in that order
+var _by := {}                  # who opened the last of them
 var shut: Array = []           # the doors he has shut
 var _told := {}                # his lines that have been said
 var _wait: Array = []          # ... and those that wait for the next round
@@ -55,8 +56,9 @@ func _set_up() -> void:
 	var who: Array = (args.get("men", []) as Array).duplicate()
 	spare = who.slice(b.MAX_DEPLOY - 1)
 	who = who.slice(0, b.MAX_DEPLOY - 1)
+	var on_: Array = ColdRise.tiles(start, who.size())
 	for i in who.size():
-		_mine(who[i], start[i])
+		_mine(who[i], on_[i])
 	# You: a pistol, and an order you can give twice. (hero: no record is kept
 	# of you.)
 	you = b._make_unit({"name": "General", "rank": "commander", "role": "", "cls": "infantry", "uid": -9001, "hero": true, "perks": [],
@@ -357,14 +359,17 @@ func options(u: Dictionary) -> Array:
 	return got
 
 
-func use(_u: Dictionary, opt: Dictionary) -> float:
+func use(u: Dictionary, opt: Dictionary) -> float:
 	var i := int(opt.i)
 	opened.append(i)
+	_by = u
 	var c: Vector2i = ColdMaps.BLOCKS[i].door
 	b.doors[int(b._doors[c])].state = "open"
 	b.grid[c.x][c.y] = 0
 	b._log_msg("[color=#7dff9a]Cell block %d open. Tank crew freed: %d.[/color]" % [i + 1, int(ColdMaps.BLOCKS[i].men)])
 	var t := 0.0
+	if _shown() and opened.size() >= ColdMaps.BLOCKS.size():
+		return 0.4               # (the last one opens before your eyes: story/cold/cells.txt)
 	if _shown():
 		t = b.view.cold.open_block(i)
 	if opened.size() < ColdMaps.BLOCKS.size():
@@ -379,6 +384,22 @@ func result() -> String:
 	if int(you.hp) <= 0 or up().is_empty() and spare.is_empty():
 		return CIS
 	return REP if opened.size() >= ColdMaps.BLOCKS.size() else ""
+
+
+## The last lock: the story goes on right there, with his hand still on it.
+func _last_look(won: bool) -> float:
+	if not won or opened.is_empty():
+		return super(won)
+	var at: Vector3 = b.view.cell_pos(ColdMaps.BLOCKS[opened[-1]].door)
+	b.view.cold.glide(at + Vector3(0, 0.6, 0), 38.0, 8.0, 2.1)
+	_goes_dark(1.2, 0.75)
+	return 2.05
+
+
+func _and_out() -> void:
+	out.open = opened.duplicate()
+	out.by = int(_by.t.uid) if not _by.is_empty() else 0
+	out.you = {"t": you.t, "down": int(you.hp) <= 0}
 
 
 func why() -> String:

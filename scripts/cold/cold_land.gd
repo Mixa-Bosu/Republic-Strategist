@@ -157,6 +157,33 @@ void fragment() {
 }
 "
 
+## The big sheets of paint and the ships of these scenes: nine tenths of the time
+## a place takes to build goes into unpacking them, one after the other. They are
+## asked for all at once, in the background, before anything else is made, and
+## whoever needs one takes it from there. (ahead() can be called earlier still,
+## while the scene before is running.)
+const SKIES := ["res://assets/sky/map_storm.jpg", "res://assets/sky/map_stars.jpg"]
+const SHIP_OFF := ["separatist_shuttle_0.jpg", "separatist_shuttle_1.jpg", "separatist_shuttle_2.jpg", "separatist_shuttle_3.jpg", "separatist_shuttle.glb"]
+const BANK := ["laat_0.jpg", "laat_1.jpg", "laat_2.jpg", "laat_3.jpg", "laat_4.jpg", "laat_5.jpg", "laat_6.jpg",
+	"77_clone_attachments.jpg", "77_armor.jpg", "77_helmet.jpg", "77_body.jpg", "77_strap_armor.jpg", "77_cross_strap.jpg", "77_bandolier.jpg", "77_kama.jpg", "77_pauldron.jpg",
+	"77_pilot.jpg", "77_helmet_engineer.jpg", "77_medic_clone_attachments.jpg", "77_medic_armor.jpg", "77_medic_helmet.jpg", "unassigned_bacara_helmet.jpg",
+	"face_clone.jpg", "hair.jpg", "helmet_visor.jpg", "jetpack.jpg", "rangefinder.jpg",
+	"clone_unassigned.fbx", "clone_unassigned_officer.fbx", "clone_unassigned_engineer.fbx", "clone_unassigned_pilot.fbx", "clone_unassigned_heavy.fbx", "laat.glb"]
+static var _asked: Array[String] = []
+
+static func ahead(word := "line") -> void:
+	for f: String in SKIES + (SHIP_OFF if word == "yard" else BANK).map(func(n): return "res://assets/models/" + n):
+		if not f in _asked and ResourceLoader.exists(f) and not ResourceLoader.has_cached(f) and ResourceLoader.load_threaded_request(f) == OK:
+			_asked.append(f)
+
+
+## The place stands: it holds what it took, and the rest may go.
+static func let_go() -> void:
+	for f in _asked:
+		ResourceLoader.load_threaded_get(f)
+	_asked.clear()
+
+
 static var _wood: ShaderMaterial
 static var _steel := {}
 static var _mud: ShaderMaterial
@@ -425,6 +452,8 @@ static func steel(which := "wall") -> ShaderMaterial:
 		match which:
 			"trim":
 				p.merge({"col": Vector3(0.085, 0.098, 0.125), "plate": Vector2(2.4, 0.9), "rough": 0.28, "metal": 0.7})
+			"gate":
+				p.merge({"col": Vector3(0.105, 0.120, 0.150), "plate": Vector2(40.0, 2.1), "rough": 0.30, "metal": 0.6})
 			"floor":
 				p.merge({"col": Vector3(0.060, 0.068, 0.088), "plate": Vector2(1.6, 1.6), "rough": 0.24, "grime": 0.35, "metal": 0.35})
 		_steel[which] = CineKit.shader_mat(STEEL, p)

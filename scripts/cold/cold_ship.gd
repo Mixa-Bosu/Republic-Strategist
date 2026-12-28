@@ -9,6 +9,8 @@ extends ColdFight
 
 const THREE := {-3210: "Rook", -3211: "Vale", -3212: "Chime"}
 
+const DARK := 1.1                # seconds the lights take to go down when he is taken
+
 var _lost := ""
 
 
@@ -79,6 +81,9 @@ func goal_state() -> Dictionary:
 
 
 func marks() -> Array:
+	# (it's over: no pointer over his head any more)
+	if over == REP or b._ending and result() == REP:
+		return []
 	return [{"kind": "spot", "cell": ColdMaps.CHAIR, "col": "gold", "text": "General Renn", "up": -0.9}]
 
 
@@ -102,8 +107,31 @@ func taste(u: Dictionary, c: Vector2i) -> float:
 	return s
 
 
+## Taken: the panels go, the picture sinks to his chair, the lights go down, and
+## the next one (story/cold/bridge) comes up out of the same dark. It's black
+## when battle.finished says so: ColdRun's own black sheet takes over from there.
 func _last_look(won: bool) -> float:
-	if won and _shown():
-		_caption(last_word(REP), true)
-		return b.view.cold.taken(beside())
-	return super(won)
+	if not won or not _shown():
+		return super(won)
+	_caption(last_word(REP), true)
+	var words := b.hud.get_child(-1) as Control
+	words.reparent(b)
+	var out_ := b.create_tween()
+	out_.tween_property(b.hud, "modulate:a", 0.0, 0.5)
+	var secs: float = b.view.cold.taken(beside())
+	var dark := ColorRect.new()
+	dark.name = "Dark"
+	dark.color = Color(0, 0, 0, 0)
+	dark.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.add_child(dark)
+	UITheme.fill(dark)
+	var t := dark.create_tween()
+	t.tween_interval(secs - DARK - 0.1)
+	t.tween_property(dark, "color:a", 1.0, DARK).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.parallel().tween_property(words, "modulate:a", 0.0, DARK * 0.7)
+	t.tween_interval(0.5)
+	var hud: Control = b.hud          # (what is on the battle's own page has to be as it was for the next one)
+	t.tween_callback(func():
+		hud.modulate.a = 1.0
+		dark.queue_free())
+	return secs

@@ -93,6 +93,7 @@ func stop() -> void:
 	_ended = true
 	main.vn.live.names = {}
 	_drop_part()
+	_drop_page()
 	queue_free()
 
 
@@ -150,21 +151,23 @@ func _pick() -> void:
 		Soi.pick(men)
 		_next()
 		return
-	# (over the story: its place stands behind this page, and it takes every
-	# click that gets as far as it)
-	var over_it := CanvasLayer.new()
-	over_it.layer = 11
-	add_child(over_it)
+	# (Among main.gd's own pages: over the story, whose place stands behind this
+	# one, and under the pause menu, which comes to the front as it opens.)
 	_page = SoiPick.new()
-	_page.theme = main._ui.theme
-	over_it.add_child(_page)
+	main._ui.add_child(_page)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_page.picked.connect(func(a: Dictionary, b: Dictionary):
-		over_it.queue_free()
-		_page = null
+		_drop_page()
 		Soi.pick([a, b])
 		_next(), CONNECT_ONE_SHOT)
 	_page.choose(men)
+
+
+func _drop_page() -> void:
+	if _page != null and is_instance_valid(_page):
+		_page.hide()
+		_page.queue_free()
+	_page = null
 
 
 # ================================================================ two gunships off the ice

@@ -1066,3 +1066,60 @@ static func board(opts := {}) -> CineShot:
 			var k := 1.0 - exp(-(t - B_CUT) / 2.6)
 			s.look(Vector3(-12.4 + 1.8 * k, -1.9 + 0.5 * k, 5.4 + 0.5 * k), Vector3(0.0, 2.1, 8.9 - 1.3 * k), -4.0 + 1.0 * k))
 	return s
+
+
+# ================================================================ flying on
+
+const ON_WAY := 45.0            ## the way we look (degrees round from astern)
+const ON_EYE := Vector3(-110.0, -12.0, -208.0)
+
+
+## The Mixoo-1 comes on over the dark world and the sun comes up behind her:
+## what the page that says thank you has behind it (ThanksScreen). It never
+## ends. She is right of the middle, the page has the left.
+## opts: planet, sky, rise (seconds the sun takes).
+static func onward(opts := {}) -> CineShot:
+	var o := {"planet": "umbara", "sky": "webs", "sky_energy": 0.62, "sky_turn": 74.0, "rise": 22.0}
+	o.merge(opts, true)
+	var s := CineShots._space(o, Vector3(1.0, ON_WAY, 0.0))
+	s.length = 30.0
+	_light(s, Vector3(1.0, ON_WAY, 0.0))
+	s.sun.light_color = Color(1.0, 0.82, 0.62)
+	s.fill.rotation_degrees = Vector3(-26, ON_WAY - 205.0, 0)       # (starlight over our shoulder: her bow isn't black)
+	s.fill.light_color = Color(0.66, 0.76, 1.0)
+	s.fill.light_energy = 0.95
+	var world := CineShots._planet(s, o, Vector3(1040.0, -1462.0, 1040.0), WORLD_R)
+	# (Her thin air catches the light first, along the edge where the sun comes up.)
+	var air := (world.get_child(1) as MeshInstance3D).material_override as ShaderMaterial if world != null else null
+	var mix := _mixoo(s)
+	var ship: Node3D = mix.ship
+	_shine(mix, Vector3.ZERO, 0.0)
+	var disc := CineKit.glow(900.0, Color(1.0, 0.90, 0.76), 0.0, 1.0)
+	var halo := CineKit.glow(5200.0, Color(1.0, 0.56, 0.30), 0.0, 0.0)
+	s.add_child(halo)
+	s.add_child(disc)
+	var dust := _dust(s, 70, Vector3(170.0, 80.0, 420.0), 61)
+	s.beds = [[0.0, -1.0, "space_bed", -13.0, 3.0]]
+	var rise := float(o.rise)
+	s.step(func(t: float, _dt: float):
+		var up := smoothstep(0.0, 1.0, t / rise)
+		var way := ON_WAY - 1.5
+		s.sun.rotation_degrees = Vector3(lerpf(4.6, 0.6, up), way, 0.0)
+		s.sun.light_energy = 3.0 * smoothstep(0.2, 0.95, up)
+		var far := s.sun.transform.basis.z * 9000.0
+		disc.position = ON_EYE + far
+		halo.position = ON_EYE + far * 0.6
+		CineKit.set_power(disc, 1.4 * smoothstep(0.25, 0.8, up))
+		CineKit.set_power(halo, 0.10 + 0.34 * smoothstep(0.0, 0.9, up))
+		if air != null:
+			air.set_shader_parameter("sun", (s.sun.transform.basis.z * 0.35 + Vector3.UP * lerpf(0.2, 1.0, up)).normalized())
+			air.set_shader_parameter("col", Color(0.42, 0.54, 0.88).lerp(Color(1.35, 0.98, 0.86), up) * lerpf(0.35, 1.5, up))
+		# (A big ship is never quite still.)
+		var sway := Basis(Vector3.BACK, 0.020 * sin(t * 0.17)) * Basis(Vector3.RIGHT, 0.010 * sin(t * 0.13 + 1.0))
+		ship.transform = Transform3D(sway, Vector3(0.0, 1.4 * sin(t * 0.11), 0.0))
+		CineKit.throttle(ship, 0.95 + 0.05 * sin(t * 0.9))
+		dust.call(t * 62.0, 3.2, 0.10)
+		s.cam.fov = 38.0
+		var eye := ON_EYE + Vector3(7.0 * sin(t * 0.05), 3.0 * sin(t * 0.071), 5.0 * sin(t * 0.043 + 0.6))
+		s.look(eye, eye + Vector3(sin(deg_to_rad(ON_WAY)), 0.03, cos(deg_to_rad(ON_WAY))) * 100.0, 0.0))
+	return s

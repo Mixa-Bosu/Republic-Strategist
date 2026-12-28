@@ -28,6 +28,7 @@
 Bulwark: General! Commander Bulwark, 38th Armoured Division. You came! And you've brought FEET!
 # He shakes everybody's hand. He does one man twice.
 [wait_cue hand]
+[cam near]
 [do there]
 Bulwark: That's it there. Cold Store Nine. Four minutes, sir. That's all I'd need. I've worked it out.
 ? Commander Bulwark
@@ -45,10 +46,13 @@ Bulwark: ...Yes. They told me. I'm sorry, sir. Nineteen of my men are in there t
 [label rings]
 [music tanks 6]
 Bulwark: He rings me up, you know. Every night. He puts one of them on to say good night, so I know they're still in there.
+[do rang]
 Bulwark: It was Hatch last night. Sergeant Hatch. He said the soup's bad, and would I look after his tank.
 # Nobody says anything. One of the tanks has been polished.
+[cam auto]
 [do hush]
 [wait_cue hush]
+[cam plan]
 [do plan]
 Bulwark: So. At the top of the hour, everything I've got goes at that front gate. Well. NEAR that front gate. It'll be the loudest thing on this planet. He'll look at me, and you go in round the back.
 ? Commander Bulwark
@@ -56,9 +60,11 @@ Bulwark: So. At the top of the hour, everything I've got goes at that front gate
 - "We'll bring them out." -> bring
 [label renn]
 Bulwark: He's yours, sir. I only want my men.
+[cam step]
 [do leave]
 [jump off]
 [label bring]
+[after 2.6 cam step]
 [do step]
 Bulwark: ...Thank you, sir. Mind the step.
 [label off]

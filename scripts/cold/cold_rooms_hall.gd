@@ -29,6 +29,7 @@ var _gates: Array = []               # the inner door
 var _open := 0.0
 var _opens := -1.0                   # seconds since it began to, or -1
 var _gate := -1.0
+var _goes_dark := -1.0               # seconds since the picture began to, or -1
 var _cold: VetHaze                   # the cold that lies on the floor and rolls out
 var _mist: VetHaze
 var _spill: SpotLight3D
@@ -274,8 +275,8 @@ void fragment() {
 	float up = clamp(v.y, 0.0, 1.0);
 	vec2 q = v.xz / (up + 0.28);
 	float c = n(q * 1.6 + TIME * 0.01) * 0.6 + n(q * 4.1) * 0.3 + n(q * 9.0) * 0.1;
-	vec3 low = vec3(0.075, 0.055, 0.125);
-	vec3 high = vec3(0.010, 0.010, 0.024);
+	vec3 low = vec3(0.150, 0.108, 0.250);
+	vec3 high = vec3(0.016, 0.016, 0.040);
 	vec3 s = mix(low, high, smoothstep(0.0, 0.55, up)) * (0.55 + 0.9 * c);
 	// over there the guns light the cloud from below
 	float over = smoothstep(-0.1, 0.9, v.z) * exp(-up * 3.0);
@@ -291,7 +292,7 @@ func _outside() -> void:
 	var trim := steel.mat("trim")
 	# the wall: smooth, black, no windows, wider than you can see
 	for s: float in [-1.0, 1.0]:
-		VetKit.box(here, Vector3(30, HIGH, THICK), Vector3(s * (15.0 + DOOR.x * 0.5), HIGH * 0.5, THICK * 0.5), steel.mat("wall"))
+		VetKit.box(here, Vector3(90, HIGH + 0.6, THICK), Vector3(s * (45.0 + DOOR.x * 0.5), HIGH * 0.5 - 0.3, THICK * 0.5), steel.mat("wall"))
 		VetKit.box(here, Vector3(0.22, DOOR.y + 0.2, THICK + 0.24), Vector3(s * (DOOR.x * 0.5 + 0.11), (DOOR.y + 0.2) * 0.5, THICK * 0.5), trim)
 		p.wall_between(Vector2(s * DOOR.x * 0.5, THICK * 0.5), Vector2(s * 14.0, THICK * 0.5), THICK)
 	VetKit.box(here, Vector3(DOOR.x, HIGH - DOOR.y, THICK), Vector3(0, (HIGH + DOOR.y) * 0.5, THICK * 0.5), steel.mat("wall"))
@@ -317,8 +318,9 @@ func _outside() -> void:
 	_way_out = [Transform2D(0.0, Vector2(0, THICK * 0.55)), Vector2(DOOR.x * 0.5, 0.2)]
 	p.boxes.append(_way_out)
 	# the ground, the sky, a few needles of rock
-	var ground := VetKit.ground(p, "brown_mud_03", Color("2a2734"), 90.0, 3.4, 0.9, 0.12)
-	ground.position = Vector3(0, -0.16, -46)
+	# (flat round the slab and rougher further out: no mud comes up through it)
+	var ground := VetKit.ground(p, "brown_mud_03", Color("2a2734"), 130.0, 3.4, 0.9, 0.08)
+	ground.position = Vector3(0, -0.25, -3.7)
 	var dome := MeshInstance3D.new()
 	var ball := SphereMesh.new()
 	ball.radius = 160.0
@@ -396,11 +398,14 @@ func _lights() -> void:
 	var gate := _lamp(ShipKit.lamp(p, Vector3(0, 3.3, LONG - 1.1), ColdRooms.COLD, 1.1, 4.4, false))
 	gate.light_specular = 0.6
 	# outside: the line under the hood, and what the night gives
-	var hood := ShipKit.spot(p, Vector3(0, DOOR.y + 0.5, -0.8), Vector3(0, 0, -2.6), ColdRooms.COLD, 2.6, 58, 7.5, true)
-	hood.spot_attenuation = 0.7
-	var violet := ShipKit.lamp(p, Vector3(-5.5, 2.2, -8.5), Color("8a6cff"), 1.5, 13.0, false)
+	var hood := ShipKit.spot(p, Vector3(0, DOOR.y + 0.5, -0.8), Vector3(0, 0, -2.6), ColdRooms.COLD, 4.2, 62, 8.5, true)
+	hood.spot_attenuation = 0.6
+	# (and what comes back off the ground: the door and the wall round it are there to be seen)
+	for e in [[0.0, 0.5, -3.1, 1.5, 7.0], [-3.4, 2.7, -1.7, 1.1, 5.0], [3.4, 2.7, -1.7, 1.1, 5.0]]:
+		ShipKit.lamp(p, Vector3(e[0], e[1], e[2]), Color("9db8e6"), e[3], e[4], false).light_specular = 0.35
+	var violet := ShipKit.lamp(p, Vector3(-5.5, 2.2, -8.5), Color("8a6cff"), 2.6, 15.0, false)
 	violet.light_specular = 0.6
-	var teal := ShipKit.lamp(p, Vector3(6.5, 0.7, -6.5), Color("3fd0c8"), 0.8, 9.0, false)
+	var teal := ShipKit.lamp(p, Vector3(6.5, 0.9, -6.5), Color("3fd0c8"), 1.5, 11.0, false)
 	teal.light_specular = 0.6
 	# the light that falls out once it's open
 	_spill = ShipKit.spot(p, Vector3(0, 6.4, 7.5), Vector3(0, 0.0, -2.6), ColdRooms.COLD, 0.0, 26, 20.0, true)
@@ -463,6 +468,11 @@ func _where() -> void:
 # ================================================================ a frame
 
 func tick(dt: float) -> void:
+	if _goes_dark >= 0.0 and _goes_dark < 0.8:
+		_goes_dark += dt
+		p.env.tonemap_exposure = 1.35 * (1.0 - smoothstep(0.0, 0.8, _goes_dark))
+		if _goes_dark >= 0.8:
+			p.done.emit("up")
 	_cold.tick(dt)
 	_mist.tick(dt)
 	if _opens >= 0.0:
@@ -529,6 +539,9 @@ func cue(what: String, args: Array) -> bool:
 			_gate = 0.0
 			Sfx.play_from("field_door", p, Vector3(0, 1.6, LONG), -4.0, 0.0, 0.85, -1.0)
 			return true
+		"up":
+			_up()
+			return true
 		"press":
 			_press(String(args[0]))
 			return true
@@ -548,6 +561,17 @@ func cue(what: String, args: Array) -> bool:
 			ColdRooms.talks(speaker, p, args.is_empty() or String(args[0]) != "off")
 			return true
 	return false
+
+
+## The view leaves your eyes and goes up into the fight (ColdRise). Without one
+## that waits for it the picture goes dark.
+func _up() -> void:
+	var rise := VetRise.waits as ColdRise
+	if rise == null or p.stage == null:
+		_goes_dark = 0.0
+		return
+	rise.up.connect(func(): p.done.emit("up"), CONNECT_ONE_SHOT)
+	rise.go(p.stage)
 
 
 # ================================================================ hands on things

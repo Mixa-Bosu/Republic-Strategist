@@ -5,6 +5,7 @@ extends LiveMan
 ## his face, not at the ceiling over it.
 
 var high := 1.08               # his eyes, above his feet
+var under := 0.0               # metres under what he looks at that his face is turned (his eyes do the rest)
 
 
 static func take_in(s: LiveStage, who: String, r: Node3D, eyes_at: float) -> LiveMan:
@@ -20,3 +21,9 @@ static func take_in(s: LiveStage, who: String, r: Node3D, eyes_at: float) -> Liv
 
 func eyes() -> Vector3:
 	return rig.position + Vector3(0, high, 0)
+
+
+func _mind(delta: float) -> void:
+	super(delta)
+	if under != 0.0 and looks != Vector3.INF and look != null:
+		looks.y -= under

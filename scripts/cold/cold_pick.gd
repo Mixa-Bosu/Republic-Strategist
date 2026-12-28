@@ -54,7 +54,11 @@ func open_for(which: String) -> void:
 	_back.visible = what == "board"
 	_stage.wake(true)
 	show()
+	_frame()
 	_fill()
+	if what == "board":      # (up out of the black the chase ends in)
+		modulate.a = 0.0
+		create_tween().tween_property(self, "modulate:a", 1.0, 0.35)
 
 
 func _need() -> int:
@@ -62,7 +66,7 @@ func _need() -> int:
 
 
 func _most() -> int:
-	return Cold.most() if what == "down" else mini(Cold.fill(), _free.size())
+	return mini(Cold.most() if what == "down" else Cold.fill(), _free.size())
 
 
 func _leave() -> void:
@@ -88,7 +92,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	super(event)
 
 
-func _fill() -> void:
+## The page's own frame, once as it opens. (The list is filled again with every
+## click: in here it stays where you have scrolled it.)
+func _frame() -> void:
 	for c in _pane.get_children():
 		_pane.remove_child(c)
 		c.queue_free()
@@ -104,18 +110,28 @@ func _fill() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
+	var all := VBoxContainer.new()
+	all.add_theme_constant_override("separation", 6)
+	all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(all)
+	if what == "board":
+		all.add_child(UITheme.label("Must live: 3", 14, UITheme.MUTED))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		all.add_child(row)
+		for t in Cold.three():
+			row.add_child(_fixed(t))
+	all.add_child(UITheme.label("%s: %d" % ["Free to pick" if what == "down" else "Left on the Mixoo-1", _free.size()], 14, UITheme.MUTED))
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 6)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_list)
-	if what == "board":
-		_list.add_child(UITheme.label("Must live: 3", 14, UITheme.MUTED))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		_list.add_child(row)
-		for t in Cold.three():
-			row.add_child(_fixed(t))
-	_list.add_child(UITheme.label("%s: %d" % ["Free to pick" if what == "down" else "Left on the Mixoo-1", _free.size()], 14, UITheme.MUTED))
+	all.add_child(_list)
+
+
+func _fill() -> void:
+	for c in _list.get_children():
+		_list.remove_child(c)
+		c.queue_free()
 	for i in _free.size():
 		_list.add_child(_row(_free[i], i, _free[i] in chosen))
 	Sfx.wire_buttons(_pane)
@@ -143,8 +159,10 @@ func _fixed(t: Dictionary) -> Control:
 
 
 func _tally() -> void:
-	_count.text = "Picked: %d of %d" % [chosen.size(), _most()]
-	if what == "down":
+	_count.text = "Picked: %d of %d" % [chosen.size(), _most()] if not _free.is_empty() else ""
+	if chosen.size() < _need():
+		_count.text += ". At least: %d" % _need()      # (why there is no going yet)
+	elif what == "down":
 		_count.text += ". Staying on the Mixoo-1: %d" % (_free.size() - chosen.size())
 	_go.disabled = chosen.size() < _need()
 

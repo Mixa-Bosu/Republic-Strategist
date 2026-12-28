@@ -19,6 +19,8 @@ extends LiveSet
 var ship: ColdRennShip
 var loose: ColdRennLoose
 var acts: ColdRennActs
+var _vp: Viewport
+var _was := Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4
 
 
 func build(_args: Array) -> void:
@@ -48,7 +50,7 @@ func _where() -> void:
 	mark("up", Vector3(0.0, 0, -0.34), 0)
 	mark("b1", Vector3(1.02, 0, 2.55), 196)
 	mark("b2", Vector3(-1.42, 0, -0.42), 262)
-	mark("b3", Vector3(1.40, 0, 0.10), 105)
+	mark("b3", Vector3(1.40, 0, -0.38), 102)
 	mark("b4", Vector3(-0.30, 0, 4.3), 8)
 	mark("b5", Vector3(-1.38, 0, 2.38), 160)
 	marks["him"] = Transform3D(Basis.IDENTITY, ColdRennShip.CHAIR)
@@ -60,10 +62,23 @@ func _where() -> void:
 	camera("close", Vector3(0.24, 1.23, 0.16), Vector3(0.0, 1.21, -0.62), 34)
 	camera("rook", Vector3(0.66, 1.40, -1.42), Vector3(-0.28, 1.45, 0.92), 44)
 	camera("two", Vector3(-0.92, 1.50, -0.62), Vector3(-0.70, 1.33, 1.1), 48)
-	camera("sky", Vector3(0.28, 1.60, 2.12), Vector3(-0.42, 1.44, -2.6), 46)
+	camera("sky", Vector3(0.50, 1.62, 1.90), Vector3(-0.36, 1.44, -2.6), 46)
 	camera("up", Vector3(1.05, 1.18, 0.62), Vector3(-0.08, 1.24, -0.45), 58)
 	camera("sign", Vector3(-0.98, 1.62, 0.40), Vector3(0.20, 1.24, -0.02), 46)
 	camera("paper", Vector3(0.31, 1.58, -0.38), Vector3(0.20, 1.13, 0.06), 37)      # over his shoulder: you read it the way he does
+
+
+## The one lamp in here with a shadow, the sun in the window, gets four times as
+## much room for it: the edge of his chair lay in steps on the back of his head.
+func _enter_tree() -> void:
+	_vp = get_viewport()
+	_was = _vp.get_positional_shadow_atlas_quadrant_subdiv(0)
+	_vp.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+
+
+func _exit_tree() -> void:
+	if _vp != null and is_instance_valid(_vp):
+		_vp.set_positional_shadow_atlas_quadrant_subdiv(0, _was)
 
 
 func tick(dt: float) -> void:

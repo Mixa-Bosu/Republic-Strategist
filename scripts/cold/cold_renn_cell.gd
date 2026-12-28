@@ -56,6 +56,7 @@ func _init(place: LivePlace, brig: Node3D, cell: Vector3, bars: Node3D, bars_lam
 		return SEAT.y if absf(q.x - cell.x) < 0.8 and absf(q.y - cell.z) < 0.8 else (float(under.call(q)) if under.is_valid() else 0.0)
 	renn = VetAboardRenn.make(p, at)
 	m = ShipCaller.take_in(p.stage, "renn", renn, 1.24)
+	m.under = ColdRennActs.SITS_UNDER
 	m.pose = "sitting_idle"
 	m._stand(0.0)
 	hands = ShipHands.on_rig(renn)
@@ -79,6 +80,7 @@ func _init(place: LivePlace, brig: Node3D, cell: Vector3, bars: Node3D, bars_lam
 func tick(dt: float) -> void:
 	_t += dt
 	VetAboardRenn.spare_bones(renn)
+	ColdRennActs.eye_up(m, renn)
 	# (his lamp stays on his face)
 	var face := p.to_local(VetAboardRenn.head(renn).origin) + Vector3(0, 0.04, 0)
 	_on = face if _on == Vector3.INF else _on.lerp(face, 1.0 - exp(-3.5 * dt))

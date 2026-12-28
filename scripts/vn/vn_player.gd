@@ -418,7 +418,12 @@ func play(path: String, stand_in := {}) -> void:
 	_i = 0
 	_clear_stage()
 	_set_bg("")
-	_box.modulate.a = 1.0
+	# (A story that begins in a live place begins in the black: no empty box there
+	# for the second the place takes to build.)
+	if _box_tween:
+		_box_tween.kill()
+	var first := _steps.find_custom(func(st): return st.type in ["place", "bg", "cine", "say", "choice"])
+	_box.modulate.a = 0.0 if first >= 0 and _steps[first].type == "place" else 1.0
 	show()
 	_advance()
 

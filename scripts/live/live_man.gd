@@ -437,9 +437,24 @@ func _standing(delta: float) -> void:
 	if pose != "":
 		return
 	stood -= delta
-	if man != null and stood > 0.0 and man.clip_left() < 0.6:
+	if man != null and stood > 0.0 and (man.clip_left() < 0.6 or _ran_out()):
 		stood = 0.0      # (one that doesn't go round: on to the next before it stands still)
 	if stood <= 0.0 and man != null and not man.is_gesturing():
+		_stand(0.8)
+
+
+## His clip came to its end while he was turning round: he'd stand like a post
+## till his next one was due.
+func _ran_out() -> bool:
+	return clip != "" and man.anim == clip and man._player != null and man._player.current_animation == ""
+
+
+## He's been told to go, and waits for his turn: that can be six seconds, and
+## his way of standing may not last that long.
+func _waits() -> void:
+	if man == null or pose != "" or man.is_gesturing() or not (clip in CALM or clip in ALERT or clip in AT_ARMS):
+		return
+	if man.clip_left() < 0.6 or _ran_out():
 		_stand(0.8)
 
 
@@ -448,6 +463,7 @@ func _turning(delta: float) -> void:
 	if not there:
 		if wait > 0.0:
 			wait -= delta
+			_waits()
 			return
 		var off := _face(_heading(), delta, 0.5 if led > 0.0 else (0.75 if runs else 0.85))
 		if off < (1.1 if runs else 0.95):
@@ -479,6 +495,7 @@ func _turning(delta: float) -> void:
 func _going(delta: float) -> void:
 	if wait > 0.0:
 		wait -= delta
+		_waits()
 		return
 	var fast := runs
 	var want := led if led > 0.0 else pace if pace > 0.0 else (RUN_PACE * float(run.get("pace", 1.0)) * _together() if runs else float(life.pace))

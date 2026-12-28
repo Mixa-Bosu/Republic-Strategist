@@ -77,6 +77,8 @@ static func make(shot_name: String, opts := {}) -> CineShot:
 			return CineRenn.chase(opts)
 		"renn_board":
 			return CineRenn.board(opts)
+		"renn_onward":
+			return CineRenn.onward(opts)
 	push_warning("Unknown cutscene shot: " + shot_name)
 	return null
 

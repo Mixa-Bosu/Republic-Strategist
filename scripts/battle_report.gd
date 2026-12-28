@@ -466,7 +466,7 @@ class _Row extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var out: bool = r.status in ["Killed", "Lost"]
 		if r.has("t"):
-			_pic = HoloHeads.bust(r.t, 44, HoloHeads.DOWN if out else (HoloHeads.HURT if r.status == "Wounded" else HoloHeads.BLUE))
+			_pic = HoloHeads.bust(r.t, 44, HoloHeads.DOWN if out else (HoloHeads.HURT if r.status in ["Wounded", "Down"] else HoloHeads.BLUE))
 			_pic.position = Vector2(6, 3)
 			_pic.size = Vector2(44, 44)
 		else:

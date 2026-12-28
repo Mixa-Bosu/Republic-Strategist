@@ -116,7 +116,7 @@ func _corridor() -> void:
 		VetKit.box(lock, Vector3(0.050, 0.040, 0.014), Vector3((i % 3 - 1) * 0.066, 0.02 - (i / 3) * 0.056, 0.128), trim)
 	VetKit.weld(lock)
 	ColdRooms.quiet(VetKit.box(lock, Vector3(0.20, 0.045, 0.01), Vector3(0, 0.15, 0.128), _locks))
-	VetKit.words(p, "BLOCK 3", Vector3(HALF - 0.012, 2.0, 1.95), -90, 0.0030, Color("6d86a6"), 72, 1.0)
+	VetKit.words(p, "BLOCK %d" % int(Cold.state().get("block", 3)), Vector3(HALF - 0.012, 2.0, 1.95), -90, 0.0030, Color("6d86a6"), 72, 1.0)
 	VetKit.words(p, "9-C", Vector3(-HALF + 0.012, 2.0, 1.95), 90, 0.0034, Color("6d86a6"), 72, 1.0)
 
 
@@ -301,7 +301,10 @@ func _where() -> void:
 	p.mark("up", Vector3(0.3, 3.2, 3.0))
 	p.mark("way_out", Vector3(0, 1.5, BACK - 3.0))
 	var all := AABB(Vector3(-5, -1, BACK - 6), Vector3(10, 6, 20))
-	p.camera("block", Vector3(1.62, 2.75, 1.2), Vector3(-0.35, 1.05, 7.4), 66, all)
+	p.camera("block", Vector3(1.05, 2.55, 1.9), Vector3(-0.42, 1.0, 7.6), 62, all)
+	p.camera("gauge", Vector3(0.40, 1.60, 8.55), Vector3(-0.60, 1.34, 10.3), 48)
+	p.camera("tread", Vector3(0.62, 1.5, 7.05), Vector3(1.22, 0.86, 9.1), 48)
+	p.camera("out", Vector3(-0.55, 2.35, -2.5), Vector3(0.35, 0.85, 5.0), 60)
 	p.camera("inside", Vector3(1.55, 2.35, FRONT + DEEP - 0.3), Vector3(-0.4, 1.0, 5.2), 70)
 	p.camera("low", Vector3(-1.45, 0.42, 2.9), Vector3(0.5, 1.25, 8.0), 64)
 	p.camera("hatch", Vector3(-0.75, 1.55, 5.75), Vector3(-0.12, 1.42, FRONT + 0.4), 40)

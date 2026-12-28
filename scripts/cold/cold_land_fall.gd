@@ -24,9 +24,11 @@ render_mode blend_mix, unshaded, depth_draw_never, cull_disabled, shadows_disabl
 // Rolling dust. The instance's place is where a puff begins; the lengths of its
 // axes: how big it is then, how big it gets, how far it rolls towards you.
 // COLOR: seconds it lives, metres it rises, how hot, how thick.
-// CUSTOM: when it's born, a number of its own, how quickly it spends itself, 1 = again and again.
-uniform sampler2D t0 : source_color, filter_linear_mipmap;
-uniform sampler2D t1 : source_color, filter_linear_mipmap;
+// CUSTOM: when it's born, a number of its own, how quickly it spends itself, 1 = again and again
+// (0.3: it keeps low, along the ground).
+// (no repeat: a puff turns in its square, and in the corners you'd see the next one)
+uniform sampler2D t0 : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D t1 : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D dt : hint_depth_texture, filter_nearest;
 uniform float clock = -1.0;
 uniform float fires = 0.0;
@@ -52,7 +54,8 @@ void vertex() {
 	// (it tumbles forward over itself as it comes)
 	float turn = 0.55 * t * exp(-t * 0.10) * (0.6 + 0.8 * h(s + 1.0));
 	p.y += sin(turn * 2.1 + s) * size * 0.10 * step(4.0, rolls);
-	p.y = max(p.y, ground(p.z) + size * (0.24 + 0.16 * h(s + 2.0)));
+	bool low = INSTANCE_CUSTOM.w > 0.2 && INSTANCE_CUSTOM.w < 0.4;
+	p.y = max(p.y, ground(p.z) + size * (0.24 + 0.16 * h(s + 2.0)) * (low ? 0.35 : 1.0));
 	float in_ = smoothstep(0.0, 0.10 * life, t);
 	float a = COLOR.a * in_ * (1.0 - smoothstep(0.45, 1.0, t / life)) * step(0.0, t) * step(t, life);
 	vec4 v = VIEW_MATRIX * vec4(p, 1.0);
@@ -62,7 +65,7 @@ void vertex() {
 	float w = h(s + 3.0) * TAU + turn * (h(s + 4.0) > 0.5 ? 1.0 : -1.0) * 0.6;
 	spin = vec2(sin(w), cos(w));
 	own = vec4(a, h(s + 5.0), size, s);
-	soft = size * 0.12 + 0.3;
+	soft = low ? 0.55 : size * 0.12 + 0.3;
 	// What lights it: the night from above, the fires behind it, our own lamps in front.
 	float hot = COLOR.b * exp(-t * 1.5);
 	float near_wall = exp(-max(p.z - wall, 0.0) / 34.0);
@@ -98,10 +101,11 @@ render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabl
 // fly (2) and the flames afterwards (3). The instance's place is where it
 // begins; its axes: how big it is then, how big it gets, and for a hot piece
 // which way it flies. CUSTOM: when, its own number, how long, which of the four.
-uniform sampler2D fire : source_color, filter_linear_mipmap;
-uniform sampler2D dot_ : source_color, filter_linear_mipmap;
-uniform sampler2D flame : source_color, filter_linear_mipmap;
+uniform sampler2D fire : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D dot_ : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D flame : source_color, filter_linear_mipmap, repeat_disable;
 uniform float clock = -1.0;
+uniform float veil = 0.0;      // the dust that lies between you and the flames
 varying flat vec4 own;
 varying flat vec2 spin;
 varying flat vec3 col;
@@ -142,7 +146,7 @@ void vertex() {
 		col = mix(vec3(1.0, 0.72, 0.36), vec3(0.9, 0.24, 0.05), u) * 1.6 * (1.0 - u);
 	} else {
 		t = max(t, 0.0);
-		a = smoothstep(0.0, 2.5, t);
+		a = smoothstep(0.0, 2.5, t) * (1.0 - veil);
 		float b = clock * (2.2 + 1.6 * h(s + 1.0)) + s;
 		float beat = 0.80 + 0.13 * sin(b * 2.3) + 0.10 * sin(b * 5.1 + 1.0);
 		to = vec2(VERTEX.x * (0.86 + 0.06 * sin(b * 3.7)), VERTEX.y + 0.42) * length(MODEL_MATRIX[1].xyz) * beat;
@@ -255,6 +259,13 @@ func _plan() -> void:
 	for i in 54:
 		var side := _r.randf_range(-46.0, 46.0)
 		_puffs.append([Vector3(side, foot + 1.0, face() + 24.0), _r.randf_range(6.0, 9.0), _r.randf_range(11.0, 17.0), _r.randf_range(58.0, 96.0), _r.randf_range(11.0, 15.0), _r.randf_range(0.0, 3.5), 0.1, 0.50, 5.6 + absf(side) * 0.02 + _r.randf_range(0.0, 2.6), _r.randf_range(3.0, 4.2), 0.0])
+	# And low over the edge of the bank, round your boots and theirs: what they
+	# hold their arms up for. (From where you stand the field behind that edge is
+	# out of sight, and without this the whole cloud stopped at it in a line.)
+	for i in 150:
+		var from := _r.randf_range(-32.0, -13.0)
+		var wide := _r.randf_range(-15.0, 15.0) * (1.0 if i % 3 != 0 else 1.9)
+		_puffs.append([Vector3(wide, place.land(wide, from) + 0.2, from), _r.randf_range(1.6, 2.8), _r.randf_range(3.6, 6.4), _r.randf_range(7.0, 14.0), _r.randf_range(4.5, 8.0), 0.1, 0.0, _r.randf_range(0.40, 0.66), HERE - 2.6 + (from + 32.0) * 0.09 + _r.randf_range(0.0, 3.6), _r.randf_range(2.0, 3.2), 0.3])
 	# Afterwards: thin smoke from where it still burns.
 	for i in 38:
 		var fx_ := lerpf(-112.0, 112.0, (i + _r.randf()) / 38.0)
@@ -354,6 +365,7 @@ func tick(dt: float) -> void:
 	wall.light(clock)
 	_smoke.set_shader_parameter("clock", clock)
 	_blaze.set_shader_parameter("clock", clock)
+	_blaze.set_shader_parameter("veil", smoothstep(7.0, 9.5, clock) * (1.0 - smoothstep(HERE + 3.0, FLAT - 3.5, clock)))
 	while _shot < wall.hits.size() and clock >= float(wall.hits[_shot][0]) - FLIES:
 		var h: Array = wall.hits[_shot]
 		guns.fire(int(h[2]), (h[1] as Vector3) + wall.position, FLIES)

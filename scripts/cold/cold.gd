@@ -104,6 +104,8 @@ static func problem() -> String:
 	for id in THREE:
 		if Cast.away(id):
 			return "%s: off the ship" % Cast.short_of(id)
+	if not Game.ground_call.is_empty():
+		return "Ground mission: hangar"
 	var ship := Game.mixoo_ship()
 	if not ship.is_empty():
 		if Game.in_transit(ship):
@@ -164,10 +166,29 @@ static func cast_for(called: String) -> Dictionary:
 	var put := func(word: String, who: Array, n: int) -> void:
 		for i in n:
 			out[word + str(i + 1)] = who[i] if i < who.size() else null
-	put.call("m", men(), 8)
+	put.call("m", _there(called), 8)
 	if called in ["who", "bridge"]:
 		put.call("b", board(), FILL[1])
 	return out
+
+
+## Who comes along inside: m1 at the last lock is whoever opened it, and nobody
+## who went down in the prison walks about in it a minute later (as long as two
+## of them are on their feet).
+static func _there(called: String) -> Array:
+	var all := men()
+	if not called in ["cells", "office"]:
+		return all
+	var down: Array = state().get("down", [])
+	var up := all.filter(func(t): return not down.any(func(d): return int(d) == int(t.uid)))
+	for t in all:
+		if up.size() < LEAST and not up.has(t):
+			up.append(t)
+	if called == "cells":
+		var by := up.find_custom(func(t): return int(t.uid) == int(state().get("by", 0)))
+		if by > 0:
+			up.push_front(up.pop_at(by))
+	return up
 
 
 static func set_flags() -> void:
@@ -197,6 +218,9 @@ static func book(won: Dictionary, fought: Array) -> void:
 	for t in fought:
 		fights[str(t.uid)] = int(fights.get(str(t.uid), 0)) + 1
 	s.foes = int(s.get("foes", 0)) + int(won.get("foes", 0))
+	if won.has("open"):
+		s.by = int(won.get("by", 0))
+		s.block = int(won.open[-1]) + 1 if not (won.open as Array).is_empty() else 3
 
 
 ## All of it is over: experience, records, who has to lie down for a while. The
@@ -226,7 +250,7 @@ static func finish() -> Dictionary:
 	if s.has("trial"):
 		run_back()
 		return card
-	for k in ["part", "hurt", "down", "kills", "fights", "foes", "men", "board"]:
+	for k in ["part", "hurt", "down", "kills", "fights", "foes", "men", "board", "by", "block"]:
 		s.erase(k)
 	s.home_turn = Game.turn
 	_go("home")
@@ -311,12 +335,12 @@ static func objectives() -> Array:
 		"brig":
 			return [{"text": "Question General Renn: brig", "done": false, "act": "cold_brig"}]
 		"done":
-			return [{"text": "Find who signs for the crates (next update)", "done": false, "act": ""}]
+			return [{"text": "More in a later update", "done": false, "act": ""}]
 	return []
 
 
 static func title() -> String:
-	return "General Renn" if step() != "done" else "The crates"
+	return "General Renn" if step() != "done" else "Main story"
 
 
 # ================================================================ the test menu

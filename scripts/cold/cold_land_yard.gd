@@ -93,14 +93,25 @@ func build() -> void:
 	VetKit.box(here, Vector3(13.0, 1.5, 0.1), Vector3(-6.0, ROOF - 3.4, UPPER + 0.06), Models.glow(Color("d4e4ff"), 1.3))
 	for i in 5:
 		for s: float in [-1.0, 1.0]:
-			for k in 2:
-				if (i * 3 + k * 5 + int(s)) % 4 == 0:
-					continue
-				var at := Vector3(s * (16.5 + 0.0 * k), 1.3 + 2.6 * k, -23.0 + 7.0 * i)
-				VetKit.box(here, Vector3(6.0, 2.5, 2.5), at, trim)
-				VetKit.box(here, Vector3(0.05, 0.06, 1.7), at + Vector3(-s * 3.01, 0.85, 0), line)
-		p.solid(Vector3(-16.5, 0, -23.0 + 7.0 * i), Vector3(6.0, 2.6, 2.5))
-		p.solid(Vector3(16.5, 0, -23.0 + 7.0 * i), Vector3(6.0, 2.6, 2.5))
+			var high: int = ([1, 2, 2, 0, 1] if s < 0.0 else [2, 0, 1, 2, 2])[i]
+			for k in high:
+				_box_of_his(here, Vector3(s * 16.5, 1.3 + 2.6 * k, -23.0 + 7.0 * i), -s, trim, line)
+			if high > 0:
+				p.solid(Vector3(s * 16.5, 0, -23.0 + 7.0 * i), Vector3(6.0, 2.6, 2.5))
+	# Behind you: the way out to the road, shut, and what waits to go out by it.
+	for s: float in [-1.0, 1.0]:
+		VetKit.box(here, Vector3(1.4, 9.6, 1.2), Vector3(s * 6.4, 4.8, 30.2), ColdLand.steel("gate"))
+		VetKit.box(here, Vector3(5.55, 8.4, 0.3), Vector3(s * 2.84, 4.2, 30.35), ColdLand.steel("gate"))
+		VetKit.box(here, Vector3(0.05, 7.2, 0.05), Vector3(s * 0.32, 4.2, 30.17), line)
+		VetKit.box(here, Vector3(24.0, 0.05, 0.05), Vector3(s * 20.0, 0.4, 30.45), line)
+		for k in 3:
+			VetKit.box(here, Vector3(5.0, 0.18, 0.12), Vector3(s * 3.1, 2.1 + 2.1 * k, 30.15), wall)
+	VetKit.box(here, Vector3(14.2, 1.2, 1.2), Vector3(0, 9.0, 30.2), ColdLand.steel("gate"))
+	VetKit.box(here, Vector3(70.0, 0.10, 0.06), Vector3(0, 12.4, 30.45), line)
+	for e in [[-13.0, 24.5, 2], [-20.5, 24.5, 1], [14.0, 24.5, 1], [21.5, 24.5, 2]]:
+		for k in int(e[2]):
+			_box_of_his(here, Vector3(e[0], 1.3 + 2.6 * k, e[1]), signf(-float(e[0])), trim, line)
+		p.solid(Vector3(e[0], 0, e[1]), Vector3(6.0, 2.6, 2.5))
 	VetKit.weld(here)
 	for s: float in [-1.0, 1.0]:
 		p.sign_("COLD STORE 9", Vector3(s * 13.45, 1.9, -23.0), -90.0 * s, Color("c8d6ee"), 0.30)
@@ -115,6 +126,8 @@ func build() -> void:
 	ShipKit.lamp(p, Vector3(12.8, 4.5, -2.0), Color("b9ccff"), 2.2, 13.0, false)
 	ColdLandLamps.cone(p, Vector3(-13.0, 9.5, 6.0), Vector3(-0.5, 0.0, -2.0), 10.0, Color("c4d6ff"), 0.05, 1.2)
 	ColdLandLamps.cone(p, Vector3(0, 3.4, FACE - 4.0), Vector3(0, 0.4, FACE + 16.0), 11.0, Color("d6e4ff"), 0.09, 1.3)
+	p.beam(Vector3(0.0, 12.0, 21.0), Vector3(0.0, 2.6, 30.2), 15.0, 42.0, 24.0, false, Color("c4d6ff"))
+	ColdLandLamps.cone(p, Vector3(0.0, 11.6, 24.0), Vector3(0.0, 0.2, 28.6), 7.0, Color("c4d6ff"), 0.045, 1.2)
 	p.mist(AABB(Vector3(-34, 0.0, -30), Vector3(68, 1.6, 58)), 150, 6.0, Color("6a6f96"), 0.07)
 	_ship(r)
 	p.start = "start"
@@ -122,6 +135,12 @@ func build() -> void:
 	for i in 8:
 		p.mark("m%d" % (i + 1), Vector3(MEN[i][0], 0, MEN[i][1]), MEN[i][2])
 	p.camera("wide", Vector3(-7.5, 1.1, 9.5), Vector3(3.5, 13.0, -30.0), 68.0)
+
+
+## One of his boxes: a thin lamp line at the end that looks at the yard.
+static func _box_of_his(up: Node3D, at: Vector3, side: float, steel_: Material, line: Material) -> void:
+	VetKit.box(up, Vector3(6.0, 2.5, 2.5), at, steel_)
+	VetKit.box(up, Vector3(0.05, 0.06, 1.7), at + Vector3(side * 3.01, 0.85, 0), line)
 
 
 func _ship(r: RandomNumberGenerator) -> void:

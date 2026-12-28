@@ -20,11 +20,13 @@
 [put m8 y8]
 [do sling]
 [do home]
+[cam home]
 [music tanks 4]
 [fade in 1.4]
 [wait_cue counted]
 Bulwark: Nineteen.
 [do asks]
+[cam hers]
 Hatch: Where's my tank?
 [do polished]
 Bulwark: I polished it.
@@ -32,6 +34,7 @@ Hatch: ...You POLISHED it?
 # Then everybody looks at the black wall.
 [wait 1.6]
 [do wall]
+[cam fall]
 [wait 1.4]
 [wait 3]
 Bulwark: Is there anybody left in there, sir?
@@ -53,6 +56,7 @@ Bulwark: Would you like to say it, sir?
 [music won 4]
 [wait 1]
 [do after]
+[cam end]
 Bulwark: Tell you what. You've got my channel now. You call when you want something flat, and I'll call when I've got something for you. I'll be in touch, General.
 [wait 1]
 [music stop 3]

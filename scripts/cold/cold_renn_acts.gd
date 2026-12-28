@@ -14,7 +14,9 @@ const BOARD := Vector3(0.236, 0.007, 0.325)
 const NAME_AT := Rect2(565.0 / 1024.0, 1078.0 / 1366.0, 433.0 / 1024.0, 178.0 / 1366.0)      # where he signs, on the page
 const RISE := 1.0                 # seconds till he's on his feet (life/stand_up), and how far ahead of the seat
 const AHEAD := 0.33
+const SITS_UNDER := 0.22          # sitting he looks up at a man from under his lid, not with his chin
 const PEN_LONG := 0.128
+const UNDER_IT := Vector3(0.18, -0.95, -0.30)      # an elbow with a flat hand up before it hangs by his ribs: out to the side it turned his wrist right round
 const SHEET := "
 shader_type spatial;
 uniform sampler2D t : source_color, filter_linear_mipmap_anisotropic;
@@ -63,13 +65,15 @@ func _init(place: LiveSet) -> void:
 	p = place
 	var at := Transform3D(Basis.IDENTITY, ColdRennShip.CHAIR)
 	renn = VetAboardRenn.make(p, at)
-	hands = ShipHands.on_rig(renn)
 	if p.stage != null:
 		m = ShipCaller.take_in(p.stage, "renn", renn, 1.24)
+		(m as ShipCaller).under = SITS_UNDER
 		m.pose = "sitting_idle"
 		m._stand(0.0)
 	else:
 		renn.play_anim("sitting_idle", 0.0, 0.5)
+	# (after the scene has taken him in: his hands come last, or his back moves them off the pen again)
+	hands = ShipHands.on_rig(renn)
 	fold(hands, 0.01)
 
 
@@ -98,11 +102,19 @@ static func rises(who: LiveMan, _r: TrooperRig, seat: Transform3D, t: float) -> 
 	var secs := RISE / 0.86
 	var k := clampf((t - secs) / 0.35, 0.0, 1.0)
 	(who as ShipCaller).high = lerpf(1.24, 1.74, smoothstep(0.2, secs, t))
+	# (the clip lifts his face already while his back bends: with whoever he looks at on top, his chin went up to the ceiling)
+	(who as ShipCaller).under = lerpf(SITS_UNDER, 0.0, smoothstep(secs, secs + 0.5, t)) + 0.75 * smoothstep(0.05, 0.5, t) * (1.0 - smoothstep(secs - 0.15, secs + 0.45, t))
 	who.rig.position = seat * Vector3(0, 0, AHEAD * smoothstep(0.0, 1.0, k))
 	if who.pose != "unarmed_idle" and t >= secs:
 		who.pose = "unarmed_idle"
 		who._play("unarmed_idle", 0.4)
 	return k >= 1.0
+
+
+## What his chin doesn't do his eye does.
+static func eye_up(who: LiveMan, r: TrooperRig) -> void:
+	if who is ShipCaller:
+		VetAboardRenn.face(r).look.y = -minf(12.0, (who as ShipCaller).under * 36.0)
 
 
 func cue(what: String, args: Array) -> bool:
@@ -225,7 +237,7 @@ func _tick_board(dt: float) -> void:
 	if _out_to > 0.0 and _vh.does("l") != "board":
 		_vh.to("l", "board", func() -> Array:
 			var lies := HoldHand.lies("under", BOARD, "l") + Vector3(0, 0, 0.045)
-			return _his(vale.rig, _held_out() * Transform3D(Basis.IDENTITY, -lies), 0.0), 0.95, Vector3(0.75, -0.75, -0.25))
+			return _his(vale.rig, _held_out() * Transform3D(Basis.IDENTITY, -lies), 0.0), 0.95, UNDER_IT)
 		_vh.to("r", "offers", _offers, 1.05, Vector3(0.8, -0.7, -0.3))
 		_vh.lean = 3.0
 	if _out_to > 0.0 and _out >= 1.0 and _sign < 0.0 and not _told:
@@ -284,7 +296,7 @@ func _tick_sign(dt: float) -> void:
 	_sign += dt
 	var past := func(at: float) -> bool: return was < at and _sign >= at
 	if was <= 0.0:
-		hands.to("l", "edge", _edge, 0.9, Vector3(0.75, -0.7, -0.25))
+		hands.to("l", "edge", _edge, 0.9, UNDER_IT)
 		hands.to("r", "takes", _takes, 0.75, Vector3(0.8, -0.6, -0.35))
 		hands.lean = 5.0
 		hands.grips("l", "under", BOARD.y)
@@ -374,6 +386,7 @@ func _waits() -> Array:
 func tick(dt: float) -> void:
 	t += dt
 	VetAboardRenn.spare_bones(renn)
+	eye_up(m, renn)
 	if _rise >= 0.0 and _rise < 9.0:
 		_rise += dt
 		if rises(m, renn, Transform3D(Basis.IDENTITY, ColdRennShip.CHAIR), _rise):

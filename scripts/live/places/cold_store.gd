@@ -17,6 +17,7 @@ extends LiveSet
 ##                               the place as "renn" his lines come from there ("Renn: ...")
 ##   door: [do open]             the loading door slides open ([wait_cue open]; [do wide]: it stands open)
 ##         [do gate]             the inner door opens on the corridor
+##         [do up]               the view goes up into the fight that waits (ColdRise; [wait_cue up]), or it gets dark
 ##   cells, office: see their files
 
 const HEARD := ["boom_far_1", "boom_far_2"]
@@ -57,6 +58,12 @@ func build(args: Array) -> void:
 	room.build()
 	if is_inside_tree():
 		Sfx.loop("war_far", self, -19.0)
+
+
+## Nobody sees or hears it any more (VetRise).
+func over_and_out() -> void:
+	visible = false
+	_guns = false
 
 
 func tick(dt: float) -> void:

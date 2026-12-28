@@ -36,13 +36,15 @@ var main: Node
 var at := ""
 var _layer: CanvasLayer
 var _sheet: ColorRect
-var _again: Control
+var _up: Tween                 # ... and it goes away again
+var _again: BattleReport
 var _page: ColdPick
 var _ended := false
 var _flying := false           # the way down is on, up to the gunship's own ride
 var _flown := 0.0              # ... for so many seconds
 var _skipped := false          # ... and you have had enough of it
 var _fought: Array = []        # who went into the fight that is on
+var _rise: ColdRise            # the first fight, built already: the scene before it goes up into it
 
 
 static func row(called: String) -> Array:
@@ -91,7 +93,12 @@ func busy() -> bool:
 
 func stop() -> void:
 	_ended = true
+	if _rise != null and is_instance_valid(_rise):
+		_rise.stop()
+	_rise = null
 	main.vn.live.names = {}
+	_drop_page()
+	ColdLand.let_go()
 	queue_free()
 
 
@@ -99,12 +106,16 @@ func _play(called: String) -> void:
 	if _ended:
 		return
 	at = called
+	if _rise != null and called != "prison":
+		_rise.stop()
+		_rise = null
 	if called == "":
 		_ended = true
 		main.vn.live.names = {}
 		over.emit(Cold.finish())
 		return
-	_sheet.show()
+	if _rise == null:               # (else the scene has gone up into it: ColdRise)
+		_black()
 	var r := row(called)
 	Cold.state().part = called
 	Cold.set_flags()
@@ -120,6 +131,9 @@ func _play(called: String) -> void:
 			_ride() if called == "ride" else _across()
 		"fight":
 			_fight(String(r[2]))
+	# (The big places outside are unpacked while the scene before them plays.)
+	if after(called) in ["line", "yard", "wall"]:
+		ColdLand.ahead(after(called))
 
 
 func _next() -> void:
@@ -129,11 +143,27 @@ func _next() -> void:
 # ================================================================ a scene
 
 func _story(called: String) -> void:
+	if called == "in":
+		# (The way in goes up into the fight in one shot, so that one is built before
+		# it begins, in the black there is anyway.)
+		await get_tree().process_frame
+		if _ended or at != called:
+			return
+		_rise = ColdRise.new(main)
+		add_child(_rise)
+		await _rise.build(_who("prison"))
+		if _ended or at != called:
+			return
 	main.vn.live.names = Cold.cast_for(called)
 	main._play_story(Cold.story_path(called), _next)
-	# (The scene comes up out of its own black.)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	# (The scene comes up out of its own black, and not before the place is there:
+	# until then the story player shows an empty box for words.)
+	for i in 240:
+		if at != called or _ended or not main.vn.visible or main.vn.live.on():
+			break
+		await get_tree().process_frame
+	for i in 3:
+		await get_tree().process_frame
 	if at == called and not _ended:
 		_sheet.hide()
 
@@ -197,80 +227,121 @@ func _across() -> void:
 # ================================================================ who goes
 
 func _pick() -> void:
-	var over_it := CanvasLayer.new()
-	over_it.layer = 11           # (over the story, which takes every click that gets as far as it)
-	add_child(over_it)
+	# (Among main.gd's own pages: over the story, and under the pause menu and
+	# the developer menu, which come to the front as they open.)
 	_page = ColdPick.new()
-	_page.theme = main._ui.theme
-	over_it.add_child(_page)
+	main._ui.add_child(_page)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_page.chosen_men.connect(func(who: Array):
-		over_it.queue_free()
-		_page = null
+		_drop_page()
 		Cold.pick_board(who)
 		_next(), CONNECT_ONE_SHOT)
 	_page.open_for("board")
 
 
+func _drop_page() -> void:
+	if _page != null and is_instance_valid(_page):
+		_page.hide()
+		_page.queue_free()
+	_page = null
+
+
 # ================================================================ a fight
 
+func _who(which: String) -> Dictionary:
+	if which == "ship":
+		return {"men": Cold.three() + Cold.board(), "hurt": {}}
+	return {"men": Cold.men(), "hurt": Cold.state().get("hurt", {})}
+
+
 func _fight(which: String) -> void:
+	var with := _who(which)
+	_fought = with.men
+	if _rise != null:
+		var skipped := _rise.playing      # (else it's up there already)
+		if skipped:
+			_black()
+		_rise.at_once()
+		_rise.queue_free()
+		_rise = null
+		main.vn.modulate.a = 1.0          # (put away by now: for the next scene)
+		if skipped:
+			_comes_up()
+		else:
+			_sheet.hide()
+		return
 	await get_tree().process_frame
 	if _ended:
 		return
-	var with := {"men": Cold.men(), "hurt": Cold.state().get("hurt", {})}
-	if which == "ship":
-		with = {"men": Cold.three() + Cold.board(), "hurt": {}}
-	_fought = with.men
 	main.battle.start_cold(which, with)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if not _ended:
-		_sheet.hide()
+		_comes_up()
+
+
+func _black() -> void:
+	if _up != null:
+		_up.kill()
+		_up = null
+	_sheet.modulate.a = 1.0
+	_sheet.show()
+
+
+## A fight comes up out of the black, it isn't just there.
+func _comes_up() -> void:
+	_up = _sheet.create_tween()
+	_up.tween_interval(0.05)
+	_up.tween_property(_sheet, "modulate:a", 0.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_up.tween_callback(_sheet.hide)
 
 
 ## battle.finished said ColdFight.PID (main.gd hands it on).
 func fought(won: bool) -> void:
-	_sheet.show()
 	main.battle.hide()
 	if not won:
 		_once_more()
 		return
+	_black()
 	Cold.book(ColdFight.out, _fought)
 	_next()
 
 
-## Nobody dies of a lost fight in here: that one again, or a break.
+## Nobody dies of a lost fight in here: that one again, or a break. (The report
+## of every other fight, over the last picture of this one.)
 func _once_more() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_again = CenterContainer.new()
+	main.battle.view.show()
+	_again = BattleReport.new()
 	_again.theme = main._ui.theme
-	UITheme.fill(_again)
 	_layer.add_child(_again)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 14)
-	_again.add_child(col)
+	_again.open(_lost_card(), "Try again", func():
+		_away()
+		_play(at))
+
+
+func _away() -> void:
+	main.battle.view.hide()
+	_again.queue_free()
+	_again = null
+
+
+func _lost_card() -> Dictionary:
+	var o := ColdFight.out
 	var r: Dictionary = ColdFight.ROWS[String(row(at)[2])]
-	var t := UITheme.title(String(ColdFight.out.get("why", r.lost)), 34)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(t)
-	var why := UITheme.label(String(r.brief), 19, UITheme.MUTED)
-	why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(why)
-	var foot := HBoxContainer.new()
-	foot.alignment = BoxContainer.ALIGNMENT_CENTER
-	foot.add_theme_constant_override("separation", 12)
-	col.add_child(foot)
-	foot.add_child(UITheme.icon_button("left", "Title screen", func(): main.exit_to_title()))
-	foot.add_child(UITheme.call_to(UITheme.icon_button("play", "Try again", func():
-		_again.queue_free()
-		_again = null
-		_play(at))))
-	for b in foot.get_children():
-		(b as Control).custom_minimum_size = Vector2(170, 46)
-	Sfx.wire_buttons(foot)
-	_again.modulate.a = 0.0
-	_again.create_tween().tween_property(_again, "modulate:a", 1.0, 0.5)
+	var men := _fought.map(func(t): return [t, (o.get("down", []) as Array).has(t.uid)])
+	if o.has("you"):
+		men.push_front([o.you.t, bool(o.you.down)])
+	var down := men.filter(func(m): return m[1]).size()
+	var stats := [[int(o.get("foes", 0)), "Droids destroyed", UITheme.TEXT], [down, "Down", UITheme.ACCENT if down > 0 else UITheme.MUTED]]
+	if o.has("open"):
+		stats.push_front(["%d/%d" % [(o.open as Array).size(), ColdMaps.BLOCKS.size()], "Cell blocks open", UITheme.TEXT])
+	return {"won": false, "title": String(o.get("why", r.lost)), "sub": "%s, %s" % [r.title, BattleReport._rounds(int(o.get("rounds", 1)))], "stats": stats,
+		"rows": men.map(func(m): return {"t": m[0], "name": String(m[0].name), "kills": int((o.get("kills", {}) as Dictionary).get(m[0].get("uid", 0), 0)),
+			"status": "Down" if m[1] else "Fit", "tone": UITheme.ACCENT if m[1] else UITheme.GREEN, "note": "", "best": false}),
+		"gains": [], "stop": ["Title screen", func():
+			_away()
+			main.exit_to_title()]}
 
 
 # ================================================================ Esc

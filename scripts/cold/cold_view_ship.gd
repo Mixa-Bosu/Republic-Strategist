@@ -978,8 +978,10 @@ func taken(u: Dictionary) -> float:
 	var at := v.cell_pos(ColdMaps.CHAIR)
 	if not u.is_empty() and v._units.has(u.t.uid):
 		at = at.lerp((v._units[u.t.uid].node as Node3D).position, 0.4)
-	glide(at, 34.0, 9.0, 1.9)
-	return 3.6
+	for e in v._units.values():
+		(e.ring as Node3D).visible = false      # (nobody is under orders any more)
+	glide(at, 33.0, 8.4, 3.1)
+	return 3.7
 
 
 # ================================================================ a frame

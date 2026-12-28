@@ -51,6 +51,7 @@ var threats: ThreatCall      # a droid admiral's threat before a space battle (v
 var prizes: Control          # ships adrift: board, dice or strip (space overhaul part 6)
 var report: BattleReport      # the short report after a fight
 var promotion: PromotionView  # and whoever moved up a rank in it
+var thanks: ThanksScreen      # the end of the story as far as it is written
 var reveal: UnlockReveal      # something you found, turning in the middle of the screen (Finds)
 var plan: OpPlan              # who does which job in a mission with several detachments
 var _prize_fresh := false    # a ship was left adrift while you watched the space battle
@@ -104,7 +105,7 @@ func _ready() -> void:
 	room.relief_requested.connect(_call_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, muster, vet_pick, cold_pick, _warm]:
+		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, thanks, plan, muster, vet_pick, cold_pick, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return vet_run != null or soi_run != null or cold_run != null
@@ -281,6 +282,12 @@ func _ready() -> void:
 	_ui.add_child(promotion)
 	reveal = UnlockReveal.new()
 	_ui.add_child(reveal)
+	thanks = ThanksScreen.new()
+	_ui.add_child(thanks)
+	thanks.closed.connect(func(): _enter_room(false))
+	thanks.to_title.connect(func():
+		Game.save_game()
+		exit_to_title())
 	room.item_found.connect(func(id: String):
 		Finds.take(id)
 		_find_next())
@@ -806,7 +813,7 @@ func _close_all() -> void:
 		space_view.close()
 	promotion.drop()
 	for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail,
-			help_library, dev_menu, brig, calls, threats, prizes, reveal, plan, vet_pick, cold_pick, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
+			help_library, dev_menu, brig, calls, threats, prizes, reveal, thanks, plan, vet_pick, cold_pick, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
 		if c != null and is_instance_valid(c) and c.visible:
 			c.hide()
 	if vet_run != null:
@@ -871,7 +878,7 @@ func _fight_blocked() -> bool:
 		return false
 	if _title.visible or vn.visible or battle.visible or space_view.is_open():
 		return true
-	for c in [loader, cinematic, system_menu, _alert, _prompt, calls, prizes, hail, report, promotion, reveal, plan, muster, dev_menu]:
+	for c in [loader, cinematic, system_menu, _alert, _prompt, calls, prizes, hail, report, promotion, reveal, thanks, plan, muster, dev_menu]:
 		if c != null and is_instance_valid(c) and c.visible:
 			return true
 	if _warm != null and _warm.busy:
@@ -1756,13 +1763,23 @@ func toggle_dev_menu() -> void:
 			dev_menu.toggle()
 			promotion.open(men))
 		dev_menu.relief_requested.connect(_start_relief)
-		dev_menu.soi_requested.connect(_run_soi)
+		dev_menu.soi_requested.connect(func():
+			_dev_out()
+			_run_soi())
 		dev_menu.cold_requested.connect(func(what: String):
+			var out := _dev_out()
 			if what == "":
 				_run_cold()
+			elif what == "thanks":
+				_thank()
+			elif what == "pick":
+				if out:
+					_enter_room(false)
+				_cold_poll()
 			else:
-				_play_story(Cold.story_path(what), _enter_room.bind(false)))
+				_play_story(Cold.story_path(what), _thank if what == "brig" else _enter_room.bind(false)))
 		dev_menu.chapter_requested.connect(func(what: String):
+			_dev_out()
 			if what == "":
 				_run_chapter()
 				return
@@ -1771,6 +1788,16 @@ func toggle_dev_menu() -> void:
 			_play_story(Veteran.story_path(what), _enter_room.bind(false), Veteran.stand_in()))
 		dev_menu.space_test_requested.connect(func(): _open_space("test"))
 	dev_menu.toggle()
+
+
+## F10 in the middle of a chapter, or of a scene or a fight, and on to another
+## part of the story: out of this one first. (Else the button did nothing, or two
+## of them ran at once.) true = there was something to leave.
+func _dev_out() -> bool:
+	if _story_run() == null and not vn.visible and not battle.visible:
+		return false
+	_close_all()
+	return true
 
 
 func _start_test_battle(pid: String, rep: Array, cis: Array, sky: String = "") -> void:
@@ -2264,7 +2291,17 @@ func _cold_poll() -> void:
 	_play_story(Cold.story_path(what), func():
 		Cold.after_story(what)
 		Game.queue_save()
-		_enter_room(false))
+		if Cold.step() == "done":
+			_thank()
+		else:
+			_enter_room(false))
+
+
+## The story is over as far as it is written: thank you, and on with the game.
+func _thank() -> void:
+	Game.auto_pause()
+	room.visible = false
+	thanks.open()
 
 
 func _cold_act(what: String) -> void:

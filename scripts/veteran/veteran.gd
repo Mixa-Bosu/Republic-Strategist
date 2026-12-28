@@ -577,6 +577,13 @@ static func sync() -> void:
 	if Beside.step("38") in ["ask", "call", "relief"]:
 		Beside.state("38").step = ""
 		Beside.state("38").erase("due")
+	elif Beside.step("38") == "won":
+		# (Won, and saved before they could say thank you. That scene is gone:
+		# you know them. Contacts.sync, a moment later, opens their channel.)
+		Beside.state("38").step = "done"
+		Beside.state("38").erase("due")
+		Game.flags[String(Regiments.STORY["38"])] = true
+		Beside.uro_joins()
 	send_back()
 
 

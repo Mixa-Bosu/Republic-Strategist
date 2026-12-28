@@ -18,12 +18,15 @@ const FIRST := 7.6                    ## how far the first still has to go when 
 const APART := 0.60
 const FRONT := Vector2(0.10, -8.35)   ## where you see it from
 ## Where each of them goes when the line breaks up, and which way he looks: left
-## and right of you, never before a gun. The first three have names.
+## and right of you, never before a gun, and the middle left open for the wall.
+## The first three have names and stay with their tank. The ones behind them go
+## down the right side and the back half of the line down the left one, whoever
+## is in front the furthest: so nobody has to get past anybody.
 const PLACES := [
-	[2.62, -11.35, 176.0], [3.05, -12.75, 186.0], [-2.65, -12.30, 172.0],
-	[-3.05, -11.15, 166.0], [2.95, -9.75, 188.0], [-3.10, -13.35, 170.0], [-2.95, -9.85, 164.0], [-2.08, -8.92, 170.0],
-	[2.80, -8.35, 190.0], [-3.12, -8.02, 168.0], [1.46, -7.25, 186.0], [-1.70, -6.88, 172.0], [3.12, -6.80, 192.0], [-3.07, -6.72, 166.0],
-	[1.93, -6.40, 184.0], [-2.11, -5.88, 176.0], [2.71, -5.02, 190.0], [-2.95, -4.90, 172.0], [1.93, -4.55, 180.0]]
+	[3.02, -9.86, 176.0], [2.98, -11.02, 184.0], [3.08, -12.16, 178.0],
+	[2.62, -4.72, 188.0], [1.50, -6.50, 184.0], [2.92, -8.00, 191.0], [1.98, -9.05, 186.0], [2.04, -10.30, 182.0], [2.20, -11.55, 189.0], [2.92, -13.22, 180.0],
+	[-3.02, -4.62, 172.0], [-2.12, -6.28, 176.0], [-1.28, -6.78, 171.0], [-2.10, -9.05, 175.0], [-3.10, -10.06, 168.0], [-2.24, -10.92, 178.0], [-3.06, -11.62, 170.0], [-2.38, -12.42, 174.0], [-3.02, -13.42, 169.0]]
+const LAST_RIGHT := 9                 ## (number 9 is the last who goes down the right side)
 const YOURS := [[-2.42, -7.45, 24.0], [2.38, -7.30, -120.0], [-3.02, -8.95, 60.0], [1.89, -5.48, 200.0], [-1.32, -5.35, 160.0], [3.12, -5.86, 210.0], [-3.04, -5.82, 150.0], [0.75, -4.65, 190.0]]
 
 var place: ColdLand
@@ -262,6 +265,9 @@ func _free(id: String) -> void:
 		acts.hands(all[i + 1]).free_up()
 	if chain != null:
 		chain.links = chain.links.filter(func(l): return l.m != m)
+		# (nobody moves up into his place: they have come as far as they wanted to)
+		for l in chain.links:
+			l.late = INF
 
 
 # ---------------------------------------------------------------- the wall
@@ -304,7 +310,16 @@ func _turns_to_it(id: String, late: float, wall: Vector3) -> void:
 
 func _goes(i: int, wall: Vector3) -> void:
 	var id: String = all[i]
-	await acts.wait(0.10 + 0.12 * ((i * 7) % 19))
+	# (the front of the line lets go first, and the back half of it a little after:
+	# one after the other, never two at once)
+	var late := 2.1
+	if i in [1, 2]:
+		late = [0.15, 0.55][i - 1]
+	elif i > 0 and i <= LAST_RIGHT:
+		late = 1.60 + 0.44 * (i - 3)
+	elif i > 0:
+		late = 0.30 + 0.50 * (i - LAST_RIGHT - 1)
+	await acts.wait(late + 0.07 * ((i * 5) % 4))
 	if id != "hatch":
 		_free(id)
 	var m := acts.man(id)
@@ -314,12 +329,15 @@ func _goes(i: int, wall: Vector3) -> void:
 	acts.hands(id).lean = 0.0
 	m.look = null
 	var x: Transform3D = place.marks["q%d" % (i + 1)]
-	m.pace = (0.98 if x.origin.z < FRONT.y - 0.9 else 1.28) + 0.06 * ((i * 3) % 5)
-	# (whoever goes by you goes round you, along the tanks)
+	# (who has the longest way steps out, so nobody treads on his heels)
+	m.pace = (1.36 - 0.035 * float((i - 3) if i <= LAST_RIGHT else (i - LAST_RIGHT - 1)) if i > 2 else 1.06) + 0.02 * ((i * 3) % 4)
+	# (whoever goes by you goes round you)
 	var by := []
-	if x.origin.z > FRONT.y - 0.9:
-		by.append(place.on(signf(x.origin.x) * 2.95, -10.9))
-		by.append(place.on(signf(x.origin.x) * 2.95, minf(x.origin.z, -7.4)))
+	var s := signf(x.origin.x)
+	if i > 2:
+		for q: Vector2 in [Vector2(1.62, -11.6), Vector2(1.80, -8.75)] if s > 0.0 else [Vector2(-2.12, -12.6), Vector2(-1.98, -8.75)]:
+			if q.y > m.pos().y + 0.7 and q.y < x.origin.z - 0.1:
+				by.append(place.on(q.x, q.y))
 	m.go(by + [x.origin], CrewBody._yaw(x.basis))
 	await acts.until(func() -> bool: return acts._there(m), 16.0)
 	m.look = null

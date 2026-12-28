@@ -305,6 +305,13 @@ static func _missions(id: String) -> Array:
 				out.append(_shown(_entry("Mission", f.title, "wait", "Call incoming", "", "Call incoming"), f.title))
 			"relief":
 				out.append(_entry("Mission", f.title, "now", "Fly a detachment to %s. Order: Relieve" % Beside.world_name(reg), Beside.way(reg)))
+			_ when f.has("story") and Cold.ready and Cold.open() and not Cold.over():
+				# (The main story is there: its own goal, and what it waits for.)
+				var goal: Dictionary = Cold.objectives()[0]
+				if String(goal.act) != "":
+					out.append(_entry("Mission", f.title, "now", "Main story, chapter 10", goal.act))
+				else:
+					out.append(_shown(_entry("Mission", f.title, "wait", Cold.problem(), "", "Mission later"), f.title))
 			_ when f.has("story"):
 				out.append(_entry("Mission", f.title, "locked", "Opens in the main story, chapter 10", "", "Mission later"))
 			_:

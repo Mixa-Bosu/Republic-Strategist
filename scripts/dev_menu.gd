@@ -12,7 +12,7 @@ signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v
 signal catch_up_requested
 signal joke_requested(told: Array)      # v0.217: somebody tells one in the mess; `told` gets who
 signal promotion_requested(men: Array)   # v0.160: PromotionView's list, [[man, the rank he had]]
-signal cold_requested(what: String)     # the hunt for General Renn: "" = Cold.try_out has set where, or one scene
+signal cold_requested(what: String)     # the hunt for General Renn: "" = Cold.try_out has set where, "pick" who comes, or one scene
 signal soi_requested                    # v0.185: Soi's chapter, from the part that Soi.try_out has set
 signal relief_requested(army_id: int)   # v0.89: down beside the regiment that called from the world this ship is at
 signal chapter_requested(what: String)   # v0.168: the veteran's chapter from this part on ("" = where it stands), or one of its scenes
@@ -226,6 +226,7 @@ func _ready() -> void:
 		cold.append([String(p[3]) + (" (%s)" % {"cine": "flight", "fight": "fight", "pick": "page"}[p[1]] if p[1] != "story" else ""), func(): return _cold_part(String(p[0])),
 			"Part \"%s\", and everything after it. A try-out: nothing is booked, and the story goes back to where it was." % p[0]])
 	cold.append(["General Renn in the brig", func(): return _cold_scene("brig"), "The end of the hunt: what the chip is."])
+	cold.append(["Thank you (page)", func(): return _cold_scene("thanks"), "The page after it: the end of the story so far."])
 	_section(body, "GENERAL RENN ON UMBARA (v0.221)", cold)
 	_section(body, "HUNKER'S VENATOR (v0.181)", [
 		["His next talk", _ember_talk, "The next part of Hunker's own story is open now, friends or not: talk to him in the cockpit."],
@@ -667,6 +668,7 @@ func _cold_start() -> String:
 		return Cold.problem()
 	hide()
 	Cold.act("cold_pick")
+	cold_requested.emit("pick")
 	return ""
 
 

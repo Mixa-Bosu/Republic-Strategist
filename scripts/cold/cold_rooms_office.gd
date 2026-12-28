@@ -114,12 +114,13 @@ func _room() -> void:
 	var wall := steel.mat("wall")
 	var trim := steel.mat("trim")
 	var dark := steel.mat("dark")
+	# (under the walls all round, and as far as the first step)
 	for i in 2:
-		ColdRooms.quiet(VetKit.box(here, Vector3(HALF, 0.1, LONG), Vector3((i - 0.5) * HALF, -0.05, LONG * 0.5), steel.mat("floor")))
+		ColdRooms.quiet(VetKit.box(here, Vector3(HALF + 0.1, 0.1, LONG + TREAD + 0.1), Vector3((i - 0.5) * (HALF + 0.1), -0.05, (LONG - TREAD + 0.1) * 0.5), steel.mat("floor")))
 	VetKit.box(here, Vector3(HALF * 2.0, 0.12, LONG), Vector3(0, HIGH + 0.06, LONG * 0.5), dark)
 	for s: float in [-1.0, 1.0]:
 		VetKit.box(here, Vector3(0.2, HIGH, LONG), Vector3(s * (HALF + 0.1), HIGH * 0.5, LONG * 0.5), wall)
-		VetKit.box(here, Vector3(HALF - WELL, HIGH, 0.24), Vector3(s * (HALF + WELL) * 0.5, HIGH * 0.5, -0.12), wall)
+		VetKit.box(here, Vector3(HALF - WELL + 0.2, HIGH, 0.24), Vector3(s * (HALF + WELL + 0.2) * 0.5, HIGH * 0.5, -0.118), wall)
 		VetKit.box(here, Vector3(0.14, 2.5, 0.34), Vector3(s * (WELL + 0.03), 1.25, -0.12), trim)
 		VetKit.box(here, Vector3(0.05, 0.12, LONG), Vector3(s * (HALF - 0.02), 0.06, LONG * 0.5), trim)
 		VetKit.box(here, Vector3(0.16, 0.06, LONG), Vector3(s * (HALF - 0.12), HIGH - 0.03, LONG * 0.5), trim)
@@ -149,7 +150,7 @@ func _stairs() -> void:
 		if i > 0:
 			VetKit.box(here, Vector3(WELL * 2.0, 0.05, TREAD + 0.02), Vector3(0, y - 0.025, z - TREAD * 0.5), steel.mat("floor"))
 			ColdRooms.quiet(VetKit.box(here, Vector3(WELL * 2.0 - 0.3, 0.012, 0.012), Vector3(0, y - 0.030, z - TREAD - 0.006), _glow))
-		VetKit.box(here, Vector3(WELL * 2.0, RISE, 0.03), Vector3(0, y - RISE * 0.5, z - (TREAD if i > 0 else 0.0) + 0.015 - (0.0 if i > 0 else 0.03)), steel.mat("dark"))
+		VetKit.box(here, Vector3(WELL * 2.0, RISE, 0.03), Vector3(0, y - RISE * 0.5, z - TREAD + 0.015), steel.mat("dark"))
 	VetKit.box(here, Vector3(WELL * 2.0, 0.1, 3.0), Vector3(0, low - 0.05, -TREAD * (STEPS - 1) - 1.8), steel.mat("floor"))
 	for s: float in [-1.0, 1.0]:
 		VetKit.box(here, Vector3(0.2, 5.2, 5.6), Vector3(s * (WELL + 0.1), 0.6, -2.95), wall)
@@ -163,7 +164,7 @@ func _stairs() -> void:
 	p.floor_at = func(q: Vector2) -> float:
 		if q.y > 0.0:
 			return 0.0
-		return -RISE * minf(ceilf(-q.y / TREAD), STEPS)
+		return -RISE * minf(floorf(-q.y / TREAD), STEPS)
 
 
 func _window() -> void:

@@ -110,7 +110,7 @@ func _papers() -> void:
 	g.size = Vector2(0.21, 0.28)
 	g.subdivide_width = 7
 	g.subdivide_depth = 9
-	var at := [Vector3(1.02, 1.42, -0.95), Vector3(0.52, 1.92, -1.30), Vector3(-0.70, 1.78, -1.45), Vector3(-1.18, 1.22, -0.70), Vector3(1.38, 1.80, -0.20), Vector3(-1.42, 1.96, 0.55), Vector3(1.55, 1.35, 0.95), Vector3(-0.55, 2.16, 0.35), Vector3(0.85, 2.18, 0.80), Vector3(-1.62, 1.50, 1.75), Vector3(1.30, 0.62, 0.35), Vector3(-1.05, 0.55, -1.55)]
+	var at := [Vector3(1.02, 1.42, -0.95), Vector3(0.52, 1.92, -1.30), Vector3(-0.70, 1.78, -1.45), Vector3(-1.18, 1.22, -0.70), Vector3(1.50, 1.98, 0.42), Vector3(-1.42, 1.96, 0.55), Vector3(1.55, 1.35, 0.95), Vector3(-0.55, 2.16, 0.35), Vector3(0.85, 2.18, 0.80), Vector3(-1.62, 1.50, 1.75), Vector3(1.30, 0.62, 0.35), Vector3(-1.05, 0.55, -1.55)]
 	for i in at.size():
 		var m := MeshInstance3D.new()
 		m.mesh = g
@@ -139,7 +139,7 @@ func _bits() -> void:
 	VetKit.box(box, Vector3(0.30, 0.20, 0.22), Vector3.ZERO, steel.mat("wall"))
 	VetKit.box(box, Vector3(0.31, 0.02, 0.23), Vector3(0, 0.055, 0), trim)
 	VetKit.box(box, Vector3(0.05, 0.05, 0.012), Vector3(0, 0.02, 0.112), grey)
-	_hang(box, Vector3(1.62, 1.98, 1.75), Vector3(0.3, 0.8, 0.5), 0.11, 0.05, Vector3(0.5, 0.6, 0.2))
+	_hang(box, Vector3(-1.92, 1.98, 1.10), Vector3(0.3, 0.8, 0.5), 0.11, 0.05, Vector3(0.5, 0.6, 0.2))
 	var cell := Node3D.new()
 	p.add_child(cell)
 	VetKit.rod(cell, Vector3(0, 0, -0.05), Vector3(0, 0, 0.05), 0.018, grey)
@@ -159,7 +159,7 @@ func _bits() -> void:
 
 ## Two of his that stood between them and him. Nobody has told them to lie down.
 func _droids() -> void:
-	for e in [[Vector3(-1.22, 1.86, -1.98), Vector3(0.35, 1.2, 1.15), Vector3(0.2, 1.0, 0.35), 0.045, 1.0], [Vector3(1.70, 1.86, 2.28), Vector3(1.45, 0.35, 0.25), Vector3(-0.3, 0.8, -0.5), -0.055, -1.0]]:
+	for e in [[Vector3(-1.36, 1.50, -1.70), Vector3(-0.5, 5.2, 2.4), Vector3(0.2, 1.0, 0.35), 0.045, 1.0], [Vector3(1.74, 2.00, 1.18), Vector3(1.45, 0.35, 0.25), Vector3(-0.3, 0.8, -0.5), -0.055, -1.0]]:
 		var hold := Node3D.new()
 		p.add_child(hold)
 		var r := DroidRig.create(false)

@@ -9,6 +9,8 @@
 [look you chair]
 [music unease]
 [do guns off]
+# (until your eyes are at the height of the bottom step)
+[wait 0.4]
 [fade in 0.5]
 [after 0.0 run you top]
 [after 0.05 run m1 top_l roof_back]
@@ -26,6 +28,7 @@
 [look you chair]
 [wait_for m2]
 [after 0.1 do feels m2]
+[after 0.3 cam cup]
 [after 0.5 look m2 tea]
 [look you tea]
 [wait 1.6]
@@ -33,6 +36,7 @@
 [do boom 0.6]
 [wait 1.0]
 [do speaker on]
+[after 0.4 cam roof]
 [after 0.3 look m2 speaker]
 [after 0.5 look you speaker]
 [after 0.75 look m1 speaker]
@@ -41,6 +45,7 @@ Renn: You were never going to be quick enough, General. I could see that.
 [do speaker off]
 [wait 0.8]
 # The whole roof shakes.
+[after 0.5 cam auto]
 [do engines]
 [after 0.55 look m1 above2]
 [after 0.75 look you above]

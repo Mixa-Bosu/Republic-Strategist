@@ -36,8 +36,8 @@ func tick(delta: float) -> void:
 		_nobody_frozen()
 
 
-## A clip that doesn't go round can run out while he turns: LiveMan then thinks
-## there's still time left in it, and he stands like a post for up to 20 seconds.
+## Whoever is held in a clip that doesn't go round (his arms at his sides, for as
+## long as it takes) would stand like a post once it's over: on to the other one.
 func _nobody_frozen() -> void:
 	if place.stage == null:
 		return
@@ -47,8 +47,9 @@ func _nobody_frozen() -> void:
 	if s.me != null and s.own != null and s.own.on and s.me.rig != null and not s.me.rig.visible and not s.me.hidden:
 		s.me.rig.visible = true
 	for m: LiveMan in s.men.values():
-		if is_instance_valid(m.rig) and m.man != null and m.doing == LiveMan.STAND and m.pose == "" and not m.free and m.man._player != null and m.man._player.current_animation == "":
-			m.stood = 0.0
+		if is_instance_valid(m.rig) and m.man != null and not m.free and m.pose in LiveMan.LOOSE and m.clip == m.pose and m.man.anim == m.pose and (m.man.clip_left() < 0.8 or m._ran_out()):
+			m.pose = LiveMan.LOOSE[1 - LiveMan.LOOSE.find(m.pose)]
+			m._play(m.pose, 0.7)
 
 
 func wait(secs: float) -> void:
@@ -445,6 +446,46 @@ func stands_before_you() -> void:
 	b.to["see"] = place.stage.me.rig.global_position
 
 
+## "It was Hatch last night." Two fingers to his helmet, as he had them there last
+## night; an open hand for the soup; and at the last words his head goes to the
+## tank behind him, and comes back.
+func hatch_rang() -> void:
+	var b := man("bulwark")
+	if b == null:
+		return
+	var run := _run
+	await until(func() -> bool: return told and _there(b) and not hands("bulwark").busy("r"), 3.0)
+	if run != _run or not _there(b):
+		return
+	loose("bulwark")
+	b.on_comms("on")
+	await wait(2.1)
+	b.on_comms("off")
+	if run != _run:
+		return
+	var h := hands("bulwark")
+	h.to("l", "soup", func() -> Array: return [Vector3(0.30, 1.13 + 0.012 * sin(t * 5.0), 0.36), Vector3(0.42, 0.18, 0.88).normalized(), Vector3(-0.25, 0.95, 0.10).normalized(), 0.14], 0.55, Vector3(0.85, -0.65, -0.3))
+	h.head = Vector2(5.0, 7.0)
+	await wait(1.35)
+	h.free_up("l")
+	h.head = Vector2.ZERO
+	if run != _run:
+		return
+	var tank: Node3D = (place.get("guns") as ColdLandGuns).hulls[ColdLandGuns.SHINE]
+	b.look = tank.global_transform * Vector3(0.6, 1.15, -1.6)
+	h.turn = 26.0
+	h.head = Vector2(36.0, -3.0)
+	await wait(1.5)
+	if run != _run:
+		return
+	h.turn = 0.0
+	h.head = Vector2.ZERO
+	b.look = you_eye()
+	await wait(0.7)
+	if run == _run:
+		loose("bulwark", false)
+
+
 ## What a man does with himself when he has his hand back.
 func _after_it(id: String, i: int) -> void:
 	var m := man(id)
@@ -503,6 +544,12 @@ func hush() -> void:
 	var run := _run
 	if b != null:
 		b.look = her
+		hands("bulwark").free_up()
+		hands("bulwark").turn = 0.0
+		hands("bulwark").head = Vector2.ZERO
+		if b.comms != null and b.comms.busy():
+			b.on_comms("off")
+		loose("bulwark", false)
 	await wait(0.6)
 	if s.me != null and s.me.look == b:
 		s.me.look = null

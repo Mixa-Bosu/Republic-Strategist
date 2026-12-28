@@ -50,9 +50,10 @@
 [do line hatch tread gauge crew1 crew4 crew2 crew3]
 [look hatch you]
 [look tread m1]
-[look crew4 m3]
+[look crew4 by_side]
 [look crew1 off]
 [look you hatch]
+[cam block]
 [look m1 lamp_lock]
 [look m2 way_out]
 [do press m1]
@@ -74,19 +75,23 @@
 [after 2.4 look crew1 you]
 [wait_cue unlock]
 [after 0.7 look gauge legs]
+[cam hatch]
 Hatch: Who's that? ...You're not soup.
 [music tanks 5]
 [look you gauge]
 [pose gauge gest/weight_shift]
 [after 0.1 do point gauge]
 [after 0.6 look hatch gauge]
-[after 0.9 look crew4 m5]
+[after 0.9 look crew4 empty]
+[cam gauge]
 Gauge: Sarge. They've got LEGS.
 [after 0.1 do hands gauge]
 [after 0.5 look gauge you]
 [look you tread]
+[cam tread]
 [after 0.4 look hatch you]
 Tread: Is she all right? The tank?
+[cam inside]
 ? The tank crews
 - "She's been polished." -> polished
 - "Can you walk?" -> walk
@@ -95,6 +100,7 @@ Tread: Is she all right? The tank?
 [after 0.3 look tread hatch]
 [after 0.5 look hatch tread]
 [after 0.7 look gauge hatch]
+[cam hatch]
 Hatch: He never.
 [after 0.4 look hatch you]
 [jump off]
@@ -102,10 +108,13 @@ Hatch: He never.
 [look you hatch]
 [after 0.3 look hatch gauge]
 [after 1.0 look hatch you]
+[cam hatch]
 Hatch: We're tank crew, sir. We'll have a go.
 [label off]
 # Up they get, one after another, and nobody lets go of the one in front.
+[cam block]
 [do out]
+[after 4.6 cam out]
 [after 0.2 look hatch off]
 [after 1.2 look tread hatch]
 [after 1.6 look gauge off]

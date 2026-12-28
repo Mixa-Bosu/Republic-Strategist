@@ -607,7 +607,7 @@ func _door_step(e: Dictionary, delta: float) -> void:
 			_shuts(e)
 	elif e.due < 0.0 and not e.locked:
 		var state := String(v.rules.doors[e.i].state) if v.rules != null and e.i < v.rules.doors.size() else "auto"
-		_goes(e, 1.0 if state == "open" or _somebody(e) else 0.0, 3.4)
+		_goes(e, 1.0 if state == "open" or e.has("held") or _somebody(e) else 0.0, 3.4)
 	var was := float(e.open)
 	if was != float(e.want):
 		e.open = move_toward(was, float(e.want), delta * float(e.speed))

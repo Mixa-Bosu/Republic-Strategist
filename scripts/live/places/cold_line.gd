@@ -27,11 +27,13 @@ func build(args: Array) -> void:
 	rim = 0.95
 	rim_col = Color("a9d2ff")
 	acts = ColdLandActs.new(self)
+	ahead(word)
 	if word == "yard":
 		yard = ColdLandYard.new(self, acts)
 		yard.build()
 	else:
 		_bank()
+	let_go()
 
 
 ## The bank with the tanks on it.
@@ -47,11 +49,6 @@ func _bank() -> void:
 	wall = ColdLandWall.make(self, after, true, NEARER if after else 0.0)
 	guns = ColdLandGuns.make(self, after)
 	wild(r, func(p: Vector2) -> bool: return absf(p.x) > 21.0 and p.y > -16.0 and absf(p.y - 18.0) > 7.0 or p.y < -17.0)
-	var ship := CineLaat.gunship([], false)
-	ship.position = on(SHIP.x, SHIP.z, 2.04)
-	ship.rotation_degrees.y = 90.0
-	add_child(ship)
-	CineLaat.set_lamp(ship, 1.0)
 	mist(AABB(Vector3(-110, LOW - 0.3, -112), Vector3(220, 4.5, 84)), 260, 13.0, Color("4a4470"), 0.10)
 	mist(AABB(Vector3(-150, LOW, -150), Vector3(300, 26, 26)), 120, 34.0, Color("4c4a72"), 0.10)
 	camp = ColdLandCamp.new(self)
@@ -62,6 +59,12 @@ func _bank() -> void:
 	lit.tanks(guns, [2, 3, 4, 5])
 	lit.bulbs()
 	VetKit.weld(camp.props)
+	# (last of all what takes longest to come off the disk)
+	var ship := CineLaat.gunship([], false)
+	ship.position = on(SHIP.x, SHIP.z, 2.04)
+	ship.rotation_degrees.y = 90.0
+	add_child(ship)
+	CineLaat.set_lamp(ship, 1.0)
 	if after:
 		fall = ColdLandFall.new()
 		add_child(fall)
@@ -83,16 +86,25 @@ func _marks() -> void:
 	# Where your men stand: down both sides, open to the north.
 	var at := [[-1.52, 4.92, 84.0], [1.98, 4.66, -76.0], [-1.66, 3.88, 70.0], [2.04, 3.66, -84.0], [-1.42, 2.80, 58.0], [1.72, 2.56, -60.0], [-0.80, 1.92, 36.0], [1.16, 1.72, -34.0]]
 	# And later, at the tank he has polished: round you, and none of them in front of her or of the gate.
-	var by_her := [[0.42, -5.05, 112.0], [3.75, -3.75, 165.0], [-0.35, -4.45, 104.0], [4.75, -3.05, 172.0], [-0.55, -5.85, 100.0], [0.10, -1.75, 150.0], [-1.45, -5.05, 96.0], [2.55, -1.35, 160.0]]
+	var by_her := [[0.42, -5.05, 112.0], [3.75, -3.75, 165.0], [-0.35, -4.45, 104.0], [4.75, -3.05, 172.0], [-0.55, -5.85, 100.0], [-0.95, -0.90, 138.0], [-1.45, -5.05, 96.0], [2.55, -1.35, 160.0]]
 	mark("tank", on(1.75, -2.95), 158.0)
 	var from := [[-1.1, 11.2], [1.5, 10.4], [-0.55, 13.0], [1.15, 12.6], [-1.9, 13.6], [2.5, 12.9], [-1.0, 14.6], [1.9, 14.7]]
 	for i in 8:
 		mark("a%d" % (i + 1), on(at[i][0], at[i][1]), at[i][2])
 		mark("g%d" % (i + 1), on(by_her[i][0], by_her[i][1]), by_her[i][2])
 		mark("s%d" % (i + 1), on(from[i][0], from[i][1]), 180.0)
+	# The V key: over your shoulder while he goes round, at the tank he has polished, and at the step.
 	camera("wide", Vector3(4.6, 2.7, 11.0), Vector3(-0.4, 1.0, 0.0), 58.0)
-	camera("tank", Vector3(-3.4, 2.3, -0.9), Vector3(3.2, 1.0, -6.2), 58.0, AABB(Vector3(-9, -1, -9), Vector3(18, 5, 8)))
-	camera("side", Vector3(-5.8, 2.0, 7.6), Vector3(0.6, 1.1, 3.4), 52.0)
+	camera("near", Vector3(2.45, 2.30, 8.45), Vector3(0.0, 1.10, 3.3), 50.0)
+	camera("tank", Vector3(-1.50, 2.35, -1.90), Vector3(4.5, 0.95, -6.5), 52.0, AABB(Vector3(-9, -1, -9), Vector3(18, 5, 8)))
+	camera("plan", Vector3(0.72, 2.12, -2.15), Vector3(2.05, 1.25, -6.6), 52.0)
+	camera("step", Vector3(-7.1, 1.65, -1.9), Vector3(-1.9, 0.75, -4.1), 50.0)
+	if word == "after":
+		# The line of men, him and his tank, the wall over everybody's heads, and his face at the end.
+		camera("home", Vector3(1.05, 2.85, -4.05), Vector3(-1.0, 1.05, -12.2), 54.0)
+		camera("hers", Vector3(-0.75, 1.95, -7.35), Vector3(2.55, 1.15, -9.8), 46.0)
+		camera("fall", Vector3(-0.35, 3.05, -3.35), Vector3(0.0, 3.2, -44.0), 50.0)
+		camera("end", Vector3(-0.72, 2.00, -6.55), Vector3(-0.18, 1.32, -10.6), 46.0)
 
 
 func cue(what: String, args := []) -> bool:
@@ -108,6 +120,8 @@ func cue(what: String, args := []) -> bool:
 			acts.quick = true
 		"there":
 			acts.there(float(a0) if a0 != "" else 1.9)
+		"rang":
+			acts.hatch_rang()
 		"hush":
 			acts.hush()
 		"plan":

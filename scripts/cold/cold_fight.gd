@@ -10,7 +10,8 @@ extends Mission
 ##   battle.start_cold("prison", {"men": [soldiers], "hurt": {uid: health he lacks}})
 ##   ... battle.finished says "cold", and ColdFight.out holds {"what", "how": "won" | "lost",
 ##   "why" (lost: who was lost), "hurt": {uid: health he lacks}, "down": [uid], "kills": {uid: n},
-##   "rounds", "foes" (droids down)}
+##   "rounds", "foes" (droids down), prison: "open" [cell blocks, the last one last], "by" (uid of who opened that one),
+##   "you" {"t", "down"}}
 ##
 ## Nobody is killed in here: whoever goes down is out for the rest of it.
 ## The floor plans are ColdMaps, what it looks like is ColdView.
@@ -319,12 +320,31 @@ func _last_look(won: bool) -> float:
 	_caption(last_word(REP if won else CIS), won)
 	if won:
 		b.view.cheer(b.units)
-		return 2.6
+		_goes_dark(2.1, 0.6)
+		return 2.8
 	b.view.gloat(b.units)
 	var u := fallen()
 	if not u.is_empty():
 		b.view.cold.glide(b.view.cell_pos(u.cell), 46.0, 13.0, 1.2)
 	return 2.8
+
+
+## The panels go, and then the picture, `after` seconds from now: the scene that
+## comes next begins in the same black (ColdRun).
+func _goes_dark(after: float, secs: float) -> void:
+	var black := ColorRect.new()
+	black.color = Color(0, 0, 0, 0)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UITheme.fill(black)
+	b.add_child(black)
+	var hud: Control = b.hud
+	var t := black.create_tween()
+	t.tween_property(hud, "modulate:a", 0.0, 0.5).set_delay(maxf(0.0, after - 0.6))
+	t.tween_property(black, "color:a", 1.0, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_interval(0.5)
+	t.tween_callback(func():
+		hud.modulate.a = 1.0
+		black.queue_free())
 
 
 ## How it ended, across the picture.
@@ -345,6 +365,11 @@ func _caption(words: String, won: bool) -> void:
 	t.tween_callback(l.queue_free)
 
 
+## What else ColdRun wants to know about it.
+func _and_out() -> void:
+	pass
+
+
 ## No report and nothing on the map: how they are goes back to ColdRun.
 func wrap_up(winner: String) -> void:
 	b._log_msg("[b]%s[/b]" % last_word(winner))
@@ -354,6 +379,7 @@ func wrap_up(winner: String) -> void:
 		"foes": b.units.filter(func(u): return u.side == CIS and int(u.hp) <= 0).size()}
 	if not won:
 		out.why = why()
+	_and_out()
 	for u in men:
 		var id: Variant = u.t.get("uid", 0)
 		out.hurt[id] = maxi(0, int(u.max_hp) - maxi(0, int(u.hp)))
