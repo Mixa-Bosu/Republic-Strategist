@@ -16,6 +16,7 @@ signal given
 signal hung
 
 const WRIST := Vector2(48.0, 26.0)              # degrees a wrist gives
+const CARRIED := Vector3(-0.10, -0.115, 0.29)   # in front of him, from his chest: right of his middle, belt high
 const BESIDE := Vector3(-0.045, 1.13, 0.0)     # where he holds it out: between the two of them, this high
 
 var place: LivePlace
@@ -37,6 +38,17 @@ func _init(p: LivePlace, giver: LiveMan) -> void:
 	h.keep(key, "r", SoiKey.fist("r", true))
 	h.fist("r")
 	h.closed["r"] = 0.85
+	a.full = true
+	# (up before him, not down beside his leg: a plate this size goes through it at
+	# every step. Casper, Dec 28: "it clips through his leg")
+	h.to("r", "carries", func(): return _hand(_carried(), SoiKey.fist("r", true), 0.85), 0.01, Vector3(0.75, -1.0, -0.35))
+
+
+## How he carries it until he shows it: his forearm out before him at the
+## height of his belt, the plate ahead of his knuckles.
+func _carried() -> Transform3D:
+	var c := ShipActs.front(a)
+	return _held(c * CARRIED, c.basis * Vector3(0.45, -0.28, 0.85), c.basis * Vector3(0.62, 0.78, 0.0))
 
 
 func tick(dt: float) -> void:
@@ -156,21 +168,37 @@ func belts() -> void:
 		return
 	var g := ShipHands.on_rig(b.man)
 	b.look = null
+	var from := t
 	g.to("l", "belt", func() -> Array:
-		var k := key.at_belt(b.man)
+		var k := key.grip_at_belt(b.man)
+		# (out round his hip, not through it, and home from outside)
+		var me_ := b.rig.global_basis.orthonormalized()
+		k.origin += (me_ * Vector3(0.17, 0.02, 0.17) - key.at_belt(b.man).basis.z * 0.09) * (1.0 - TrooperRig.ease(t - from, 0.36, 0.98))
 		var x := _hand(k, SoiKey.fist("l"), 0.0)
 		var me := b.rig.global_transform
 		var i := me.basis.orthonormalized().inverse()
-		return [me.affine_inverse() * (x[0] as Vector3), i * (x[1] as Vector3), i * (x[2] as Vector3), 0.0], 0.8, Vector3(1.0, 0.1, -0.35))
-	_in(0.84, func():
+		return [me.affine_inverse() * (x[0] as Vector3), i * (x[1] as Vector3), i * (x[2] as Vector3), 0.0], 0.52, Vector3(1.0, -0.4, 0.0))
+	_in(1.0, func():
 		g.drop(key)
-		key.on_belt(b.man, 0.1)
+		key.on_belt(b.man, 0.2)      # (round the handle in his fist, till the plate lies in its holder)
 		Sfx.play_at("charge_set", key, -20.0)
 		g.closed.erase("l"))
-	_in(1.05, func():
+	# (his fingers come off the handle first, then his arm goes round it, outside)
+	_in(1.16, func():
+		g.to("l", "off", func() -> Array:
+			var x := _hand(key.grip_at_belt(b.man), SoiKey.fist("l"), 0.0)
+			var me := b.rig.global_transform
+			var i := me.basis.orthonormalized().inverse()
+			var round_ := TrooperRig.ease(t - from, 1.28, 1.66)
+			g._jobs["l"][3] = Vector3(1.0, -0.4, 0.0).lerp(Vector3(0.6, -0.8, -0.6), round_)
+			var at := me.affine_inverse() * ((x[0] as Vector3) - (x[2] as Vector3) * 0.07 - (x[1] as Vector3) * 0.03)
+			var points := (i * (x[1] as Vector3)).slerp(Vector3(-0.25, -0.35, 0.9).normalized(), round_)
+			return [at + Vector3(0.10, 0.0, 0.20) * round_, points, (i * (x[2] as Vector3)).slerp(Vector3(-0.8, 0.6, 0.0).normalized(), round_), 0.0], 0.24, Vector3(1.0, -0.4, 0.0)))
+	_in(1.2, func(): hung.emit())
+	_in(1.6, func():
 		g.free_up("l")
-		g.arms.wrist = Vector2.ZERO
-		hung.emit())
+		g.arms.takes_longer("l", 0.8)     # (it turns right over on its way to his rifle)
+		g.arms.wrist = Vector2.ZERO)
 
 
 ## They have been sent off, or the scene goes on without waiting: whoever should
@@ -178,6 +206,8 @@ func belts() -> void:
 func hurry() -> void:
 	_then.clear()
 	_brings = false
+	if a != null:
+		a.full = false
 	if not _there():
 		return
 	for m: LiveMan in [a, b]:

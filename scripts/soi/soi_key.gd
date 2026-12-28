@@ -10,7 +10,7 @@ extends Node3D
 ##   k.works()                             pressed: white, then green, then ready again
 ##   ShipHands.keep(k, "l", SoiKey.fist("l"))      by its handle
 ##   ShipHands.keep(k, "r", SoiKey.palm("r"))      on his open hand, the handle up
-##   k.on_belt(rig)                        at his left hip, wherever he goes
+##   k.on_belt(rig)                        on his belt, wherever he goes (SoiKey.holder(rig): what it sits in)
 ##   k.in_hand(rig)                        in his left fist, whatever his arm does
 ##
 ## Its own frame: the middle of the handle is where it starts, x runs along the
@@ -117,10 +117,15 @@ static func palm(s := "r") -> Transform3D:
 
 # ================================================================ on a man
 
-## At his hip: the plate against him, the handle outwards and up. (x to his
-## left, y up, z ahead, metres on a man of our build.)
-const BELT := Vector3(0.262, 1.005, 0.0)
-const LEANS := 32.0              ## degrees the plate looks down as well
+## Under his belt, at his left behind the hip, where neither his leg nor his arm
+## comes past, clear of a backpack that swings as he runs and of a pistol at his
+## hip: a round holder on a loop round the belt, and the key flat in it, the
+## handle outwards. (It hung beside his leg at first, off him. Casper, Dec 28:
+## "it clips through his leg".) Metres on a man of our build: degrees round from
+## his left side to his back, how high, and from the middle of him to the holder.
+const HANGS := Vector3(48.0, 0.985, 0.150)
+const KAMA := 0.006              ## (and the cloth of a kama)
+const TAKEN := 60.0              ## degrees his fist comes at it from above
 
 ## Where it is on his belt (world), if it is there or not.
 func at_belt(rig: TrooperRig = null) -> Transform3D:
@@ -128,10 +133,17 @@ func at_belt(rig: TrooperRig = null) -> Transform3D:
 	return (n.global_transform.orthonormalized()) if n != null else global_transform
 
 
+## ... and how it lies there for a hand: that turns round the handle, and comes
+## down on it instead of straight at his hip.
+func grip_at_belt(rig: TrooperRig = null) -> Transform3D:
+	return at_belt(rig) * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(TAKEN)), Vector3.ZERO)
+
+
 func on_belt(rig: TrooperRig, takes := 0.0) -> void:
 	if not rig.is_node_ready():      # (a gunship is manned before it is put anywhere)
 		rig.ready.connect(on_belt.bind(rig, takes), CONNECT_ONE_SHOT)
 		return
+	_on(rig, "belt").visible = true
 	_go(_on(rig, "belt"), Transform3D.IDENTITY, takes)
 
 
@@ -172,21 +184,39 @@ func _go(to: Node3D, lies: Transform3D, takes: float) -> void:
 func _on(rig: TrooperRig, what: String) -> Node3D:
 	if _rides.has(what) and is_instance_valid(_rides[what]) and rig.is_ancestor_of(_rides[what]):
 		return _rides[what]
+	if what == "belt":
+		_rides[what] = holder(rig)
+		return _rides[what]
 	var n := Node3D.new()
 	n.name = "KeyOn" + what.capitalize()
-	if what != "belt":
-		_rides[what] = rig.hand_prop(n, what, 0.0)
-		return _rides[what]
+	_rides[what] = rig.hand_prop(n, what, 0.0)
+	return _rides[what]
+
+
+## The holder on his belt. It comes with the key, and from then on he has it on
+## him whether the key is in it or not.
+static func holder(rig: TrooperRig) -> Node3D:
+	if rig.has_meta("key_holder") and is_instance_valid(rig.get_meta("key_holder")):
+		return rig.get_meta("key_holder")
+	var n := Node3D.new()
+	n.name = "KeyOnBelt"
+	n.visible = false
 	var hip := BoneAttachment3D.new()
 	hip.bone_name = "ValveBiped.Bip01_Pelvis"
 	rig.skeleton().add_child(hip)
 	hip.add_child(n)
-	var bone := rig._to_model * rig.skeleton().get_bone_global_rest(rig.skeleton().find_bone(hip.bone_name))
-	var z := Vector3.LEFT.rotated(Vector3.BACK, deg_to_rad(LEANS))
-	var out := 0.0
+	rig.set_meta("key_holder", n)
+	var rest := rig._to_model * rig.skeleton().get_bone_global_rest(rig.skeleton().find_bone(hip.bone_name))
 	var b := Bodygroups.decode(rig.outfit.trim_prefix("clone_unassigned:")) if rig.outfit.begins_with("clone_unassigned:") else {}
-	if b.get("kama", false) or b.get("holster", false):
-		out = 0.03                   # (over whatever hangs there)
-	n.transform = bone.affine_inverse() * Transform3D(Basis(Vector3.BACK, z.cross(Vector3.BACK), z), BELT - z * out)
-	_rides[what] = n
+	var out := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(HANGS.x))
+	var far := HANGS.z + (KAMA if b.get("kama", false) else 0.0) + DEEP
+	n.transform = rest.affine_inverse() * Transform3D(Basis(Vector3.UP.cross(-out), Vector3.UP, -out), Vector3(0, HANGS.y, rest.origin.z) + out * far)
+	var web := Models.mat(Color("24272b"), 0.0, 0.95)
+	var top := 1.165 - HANGS.y          # (up over the belt)
+	VetKit.box(n, Vector3(0.040, top + 0.045, 0.026), Vector3(0, (top - 0.045) * 0.5, DEEP + 0.017), web)
+	var up := Node3D.new()
+	up.rotation_degrees.x = 90.0
+	n.add_child(up)
+	var r := WIDE * 0.5
+	VetKit.lathe(up, [[0.0, DEEP + 0.001], [r - 0.006, DEEP + 0.001], [r - 0.003, DEEP + 0.003], [r - 0.003, DEEP + 0.008], [0.0, DEEP + 0.008]], Models.mat(Color("33383e"), 0.4, 0.55), Vector3.ZERO, 32)
 	return n

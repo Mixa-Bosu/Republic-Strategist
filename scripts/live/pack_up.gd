@@ -2,10 +2,11 @@ class_name PackUp
 extends RefCounted
 ## Detonators out of a case and into a man's pack. He turns his back and stands
 ## still, his rifle in his hands, and looks over his shoulder at it; the other
-## one lets his own hang, opens the pack, takes them out of the case one after
-## the other, pushes each down into it, shuts the lid and pats it. (Casper, Dec
-## 28: "there is a weird animation, and they hover, id like it to be that they
-## shove them in a backpack".)
+## one lets his own hang, lifts the lid of the pack up to the back of the first
+## one's head, takes them out of the case one after the other, pushes each down
+## into it, brings the lid down again and pats it. (Casper, Dec 28: "there is a
+## weird animation, and they hover, id like it to be that they shove them in a
+## backpack", and "it should open and flip up toward the back of the head".)
 ##
 ##   var p := PackUp.new(place, giver, carrier, charges)     charges: the ones in the case, in the order he takes them
 ##   p.tick(dt)      `began` once he starts, `over` when his hands are his own again
@@ -55,7 +56,7 @@ func _init(p: LivePlace, giver: LiveMan, carrier: LiveMan, from: Array, case_at:
 
 ## How long all of it takes.
 func takes() -> float:
-	return 1.15 + charges.size() * TRIP + 1.7
+	return 1.15 + charges.size() * TRIP + SHUTS
 
 
 func _at(i: int) -> float:
@@ -100,10 +101,13 @@ func tick(dt: float) -> void:
 	if t > 0.2 and t < 1.15:
 		his.sink = DOWN
 		his.lean = 6.0
-	if t > 0.45 and not mine.busy("l"):
-		# His left hand opens it, and stays on the edge of it.
+	if t > 0.40 and t < 1.55 and pack != null and mine.does("l") != "lifts":
+		# His left hand under the edge of the lid, and up with it to the back of his head ...
+		mine.to("l", "lifts", _lifts, 0.5, LIFTS)
+	elif t > 1.55 and mine.does("l") != "lid" and _i < charges.size():
+		# ... and then on the side of the pack.
 		mine.to("l", "lid", _on_lid, 0.5, Vector3(0.75, -0.55, 0.1))
-	if t > 0.95 and pack != null and _i < charges.size():
+	if t > 0.92 and pack != null and _i < charges.size():
 		pack.opens(true)
 	var i := clampi(int(floorf((t - 1.15) / TRIP)), -1, charges.size())
 	if t < 1.15:
@@ -142,24 +146,24 @@ func tick(dt: float) -> void:
 		mine.lean = 3.0
 		mine.turn = 4.0
 		gives.look = has
-		if u > 0.12:
+		if u > TO_LID:
 			if pack != null:
 				pack.opens(false)
-		if not _patted and u > 0.55:
+		if not _patted and u > PAT + 0.08:
 			_patted = true
 			his.lean = 3.5
 			Sfx.play_at("hit_armour_2", has.rig, -24.0)
-		elif u > 0.7:
+		elif u > PAT + 0.23:
 			his.lean = 0.0
 			his.sink = 0.0
-		if u > 0.82 and mine.busy("r"):
+		if u > PAT + 0.35 and mine.busy("r"):
 			mine.free_up("r")
 			mine.free_up("l")
 			mine.arms.takes_longer("r", 0.75)
 			mine.arms.takes_longer("l", 0.6)
 			mine.lean = 0.0
 			mine.turn = 0.0
-		if u > 1.65:
+		if u > SHUTS - 0.05:
 			stop()
 
 
@@ -167,6 +171,10 @@ const TAKE := 0.50             # seconds into a trip: he has it
 const OVER_IT := 1.02          # it is over the pack
 const PUSH := 1.10
 const LEAVE := 1.27            # and let go
+# ... and after the last one:
+const TO_LID := 0.34           # his hand is on the lid's edge, and it comes down with it
+const PAT := 0.94              # shut, and patted
+const SHUTS := 2.15            # until his hands are his own
 
 
 func mouth() -> Transform3D:
@@ -232,18 +240,46 @@ func _hand_now() -> Array:
 	var x: Transform3D
 	var shut := GRIP
 	if _i >= charges.size():
-		# (flat on the lid, twice)
+		# (on the upper edge of the lid, down with it, and flat on it, twice)
 		var m := mouth()
-		var q := smoothstep(0.0, 0.42, u)
-		var pat := 0.045 * (1.0 - smoothstep(0.42, 0.55, u)) + 0.05 * smoothstep(0.58, 0.66, u) * (1.0 - smoothstep(0.68, 0.76, u))
-		var at := m.origin + m.basis.y * (0.02 + pat + 0.05 * (1.0 - q))
-		return _mine(me, at, (m.basis.z * 0.9 + m.basis.x * 0.25).normalized(), -m.basis.y, 0.08)
+		var on_edge := (pack.edge() if pack != null else m.origin) - m.basis.x * 0.045 + Vector3.UP * 0.016 - m.basis.z * 0.022
+		var pat := 0.05 * smoothstep(PAT - 0.10, PAT, u) * (1.0 - smoothstep(PAT + 0.02, PAT + 0.10, u))
+		pat += 0.045 * smoothstep(PAT + 0.12, PAT + 0.20, u) * (1.0 - smoothstep(PAT + 0.22, PAT + 0.30, u))
+		var flat := m.origin - m.basis.x * 0.02 + m.basis.y * (0.02 + pat)
+		var q := smoothstep(TO_LID + 0.30, PAT, u)
+		return _mine(me, on_edge.lerp(flat, q), (m.basis.z * 0.9 + m.basis.x * 0.25).normalized(), Vector3.DOWN.slerp(-m.basis.y, q), lerpf(0.26, 0.08, q))
 	x = _charge_at(maxi(_i, 0), u) * _hold.affine_inverse()
 	shut = lerpf(0.22, GRIP, smoothstep(TAKE - 0.16, TAKE + 0.04, u) * (1.0 - smoothstep(LEAVE - 0.03, LEAVE + 0.10, u)))
 	return _mine(me, x.origin, x.basis.z, x.basis.y, shut)
 
 
-## His left one, on the left edge of the pack, behind the lid.
+## His left one: its fingertips under the loose edge of the lid, then against the
+## inside of it, all the way up.
+func _lifts() -> Array:
+	var m := mouth()
+	if pack == null:
+		return _on_lid()
+	var up := Vector3.UP
+	var on := Vector3(m.basis.z.x, 0, m.basis.z.z).normalized()
+	var k := TrooperRig.ease(pack.open)
+	var edge := pack.edge()
+	var to_hinge := (pack.lid.global_position - edge).normalized()
+	var under := to_hinge.cross(m.basis.x.normalized())          # (out of its inside)
+	under *= signf(-under.dot(pack.lid.global_basis.y))
+	# (shut, his hand is up against the back of the pack; standing, it leans on the lid)
+	var low := edge + m.basis.x * 0.045 - up * 0.066 - on * 0.088
+	var tip := edge + m.basis.x * 0.045 + to_hinge * 0.045 + under * (LivePack.THICK + 0.008)
+	var a := deg_to_rad(lerpf(0.0, 34.0, k))
+	var fingers := up * cos(a) + on * sin(a)
+	var palm := on * cos(a) - up * sin(a)
+	ShipHands.on_rig(gives.man)._jobs["l"][3] = LIFTS.lerp(Vector3(0.4, -1.0, -0.1), k)
+	return _mine(gives.rig.global_transform, low.lerp(tip - fingers * REACH.x - palm * REACH.y, k), fingers, palm, 0.10)
+
+
+const LIFTS := Vector3(0.8, -0.75, -0.1)       # his elbow meanwhile
+const REACH := Vector2(0.102, 0.036)           # from the middle of his palm to his fingertips: along it, and out of it
+
+## ... and then on the left edge of the pack.
 func _on_lid() -> Array:
 	var m := mouth()
 	var wide := pack.wide if pack != null else 0.2

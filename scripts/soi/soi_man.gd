@@ -139,7 +139,7 @@ func tick(dt: float) -> void:
 	if _hangs > 0.0:
 		_hangs -= dt
 		if _hangs <= 0.0:
-			key.on_belt(rig, 0.08)
+			key.on_belt(rig, 0.16)
 			let_hand("l", 0.3)
 	if rig.can_sling():
 		rig.on_back = _slung_to > 0.5         # (round behind him on its strap: TrooperRig._on_sling)
@@ -282,7 +282,7 @@ func take_down(w: SoiWatch, done := Callable()) -> void:
 	w.grab()
 
 
-## He carries it on his belt, at his left hip.
+## He carries it on his belt, behind his left hip.
 var key: SoiKey
 
 func wears_key() -> void:
@@ -302,7 +302,7 @@ const PUTS_BACK := 0.62          ## and until it is on his belt again
 var _hangs := 0.0                ## seconds until it hangs there again
 
 func _hip() -> Array:
-	return [key.at_belt() * SoiKey.fist().affine_inverse(), (fore() * 0.1 - right() * 1.0 + Vector3.DOWN * 0.15).normalized()]
+	return [key.grip_at_belt() * SoiKey.fist().affine_inverse(), (-right() + Vector3.DOWN * 0.4).normalized()]
 
 
 func _at_hip() -> Array:
@@ -365,7 +365,7 @@ func _at_its_back(_dt: float) -> void:
 	var k: float = t - float(job.reaches)
 	if k > TAKES_IT and not job.has("has"):
 		job["has"] = true
-		key.in_hand(rig)
+		key.in_hand(rig, "l", 0.2)      # (it turns out of its holder round the handle)
 		Sfx.play_from("job_cloth", place, part("l_palm"), -16.0, 0.1)
 	if k > PRESSES and not job.has("in"):
 		job["in"] = true
@@ -378,7 +378,7 @@ func _at_its_back(_dt: float) -> void:
 			(job.click as Callable).call()
 	if k > PRESSES + HOLDS + PUTS_BACK and not job.has("lets"):
 		job["lets"] = true
-		key.on_belt(rig)
+		key.on_belt(rig, 0.2)
 		let_hand("l", 0.34)
 	if k > PRESSES + HOLDS + PUTS_BACK + 0.12:
 		_over()

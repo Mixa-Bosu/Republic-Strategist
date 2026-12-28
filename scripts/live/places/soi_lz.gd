@@ -336,6 +336,10 @@ func _pack_up(a: String, b: String) -> void:
 		if m != null and m.man != null:
 			two.append(m)
 	if two.size() < 2:
+		# (one man alone goes there all the same: the key comes to him from there)
+		var off := Vector3(HAS.x - CASE.x, 0, HAS.z - CASE.z).normalized() * 0.4      # (his rifle clear of it)
+		for m: LiveMan in two:
+			m.go([on(HAS.x + off.x, HAS.z + off.z)], atan2(-off.x, -off.z))
 		done.emit.call_deferred("packing")
 		done.emit.call_deferred("packed")
 		return

@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.225 (Dec 28): The key stays off his leg, and the backpack opens like one
+Casper: "While soi holds the shutdown key idly it clips through his leg, and when the backpack is opened it should open and flip up toward the back of the head".
+
+- **The backpack's lid flips up.** It hinges at the shoulders and stands up against the back of the helmet, with a pocket and straps inside it and a dark, deep bag under it. It swung out to the side before. That goes for the plain pack, the radio pack and the ARC pack.
+- **The man who packs opens it with his hand.** Fingers under the edge, and up. His left hand steadies the pack while the detonators go in, then he brings the lid down, presses it shut and pats it twice.
+- **The trooper who brings the key holds it up in front of him.** That was the one with the key through his leg: he let it hang beside his thigh the whole time the others were packing.
+- **On Soi's belt it hangs in a holder** behind his left hip. It floated a few centimetres off him before. It stays clear of his leg, his backpack and a pistol, whether he stands, crouches or runs.
+- **His hand goes round his hip to get there** and turns the key into the holder by its handle, in the scene and behind every droid.
+- If one man goes to the tower alone, he waits by the case and no longer walks through the trooper with the key.
+
 ## v0.224 (Dec 28): The ship as a hologram under Tab
 Casper: "For the walking a long way to talk to someone; the tab menu does a great job of solving this, maybe making it looks a bit better and user friendly could be good". Out of three drafts he picked "Deck hologram".
 
