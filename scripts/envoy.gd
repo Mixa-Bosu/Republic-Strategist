@@ -61,9 +61,9 @@ const SHIP_NAMES := {
 ## Radio lines (Transmissions.line falls back here). {ship}, {world}, {name}.
 const LINES := {
 	"council": {"minks": ["We've lost the {ship}, sir. Come back to the hub when you can: we need to talk about what comes next.",
-		"The {ship} is gone, General. I've called the lads together in the hub. We need you there."]},
+		"The {ship} is gone, General. I've called everyone together in the hub. We need you there."]},
 	"council_hurt": {"minks": ["The {ship} barely made it out, sir. One more fight like that and we lose her. Come back to the hub: we need to talk.",
-		"General, the {ship} is held together with tape and prayers. I've called the lads to the hub. We need you there."]},
+		"General, the {ship} is held together with tape and prayers. I've called the company to the hub. We need you there."]},
 	"envoy_off": {"chime": ["Lance Corporal Chime, on my way to {world}. Still getting used to saying that, sir.",
 		"Chime here. Leaving for {world}. I've practised my speech six times. Hunker says it's worse every time."]},
 	"envoy_there": {"chime": ["Made it to {world}, sir. The requisition office is open: tell me what we need and I'll make them say yes.",

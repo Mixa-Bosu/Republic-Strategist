@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.207 (Dec 28): Fewer lads
+Casper: "Why do so many clones say lad haha, can we change that".
+
+- **"Lad" and "lads" are gone from every line in the game**, 184 places: talks and chats aboard, story scenes, the radio, leaders before a landing, shouts after a kill, the commanders of the other regiments and Miasma Company.
+- No single word took their place. Minks, Hunker, Creed and the others now say the man's name to somebody they know (Finch, Vale, Chime, Halves). The rest is men, boys, brothers, crews, the company, or nothing at all.
+- Captain Uro's word before a ramp is now **"Boots, Dawnbreaker."** Rook practises that one instead.
+- Litmus used to call you "lad" in the crystal fields before he heard who you were. Now it's "Hold still, Private. Good Private.", and you can say it back to him later.
+
 ## v0.206 (Dec 28): The landing's music fades later
 Casper, of the fade in v0.202: "The fade happens too soon"
 

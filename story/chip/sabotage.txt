@@ -214,7 +214,7 @@ Uro: Already counting them, sir.
 [shake 7 0.4]
 [cam theirs]
 [face uro plasma]
-Uro: Boots, lads. Pods are aft. Walk, don't run. ...All right. Run.
+Uro: Boots, Dawnbreaker. Pods are aft. Walk, don't run. ...All right. Run.
 [run plasma,finch bay]
 [after 1.1 run uro 0.3,-26.4,0]
 [put marker 0.1,-20.5,180]
@@ -495,7 +495,7 @@ Vale: It's got handles, sir.
 
 [label box_end]
 [clip minks gest/nod]
-Minks: Later, lad. Fuel first.
+Minks: Later, Vale. Fuel first.
 Vale: Later, Commander.
 [walk hunker table_3]
 [cam table]

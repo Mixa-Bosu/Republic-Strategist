@@ -81,7 +81,7 @@ const LINES := {
 ## Hub small talk when there's nothing to offer.
 const IDLE := {
 	"hc_army": ["Nothing from High Command right now, General. When there is, you'll hear it from me first.",
-		"The General Staff argues about maps all day. I'd rather be out there with your lads.",
+		"The General Staff argues about maps all day. I'd rather be out there with your men.",
 		"Your Lt. Rook has opinions about High Command. He's not wrong about all of them."],
 	"hc_navy": ["The Admiralty is quiet today. Enjoy it, General.",
 		"Your Sgt. Hunker asked me if he could borrow a Venator. I said no. He asked again.",

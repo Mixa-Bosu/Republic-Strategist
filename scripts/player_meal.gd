@@ -37,7 +37,7 @@ const WITH := {
 	"sully": ["Commander! Did you know stew's mostly water? So are we."],
 	"rook": ["Sir. Eat fast. Habit."],
 	"crowe": ["Sir. It grows on you. Really. Leave some overnight."],
-	"finch": ["Sir! You're eating with us? Shove up, lads."],
+	"finch": ["Sir! You're eating with us? Shove up, you lot."],
 	"looker": ["Commander. Mind your sleeves. It stains."],
 	"starrs": ["Sir. You're braver than you look.", "Don't ask what's in it, sir. We don't."],
 	"halves": ["Sir. Is it stew again? It's stew again."],

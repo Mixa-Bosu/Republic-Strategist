@@ -291,7 +291,7 @@ static func steps_left() -> Array:
 
 
 ## Your own men who can fly (Casper: "you cant start the story mission like i
-## said without a pilot"). Nobody of the story: "one of the new lads".
+## said without a pilot"). Nobody of the story: "one of the new men".
 static func pilots() -> Array:
 	return _flyers(func(t): return Classes.of(t) == "pilot")
 

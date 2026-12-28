@@ -9,7 +9,7 @@ extends Control
 ## on the screen and under its white, always the same size. One at a time:
 ## the last one whose moment has come.
 ##
-##     s.says.append({"at": 1.2, "text": "Got that, lads?", "by": trooper,
+##     s.says.append({"at": 1.2, "text": "Everyone catch that?", "by": trooper,
 ##         "point": func(): return his_head})
 ##
 ## at: seconds into the shot · text · by: the trooper who says it (his rank

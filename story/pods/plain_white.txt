@@ -39,7 +39,7 @@ Lad1: Reporting for duty, sir!
 [wait_for hunker]
 [cam white_2]
 [clip hunker gest/shake]
-Hunker: That's a private, lad.
+Hunker: That's a private, shiny.
 [face lad1 hunker]
 [after 0.35 face lad2 hunker]
 [wait 0.4]
@@ -88,7 +88,7 @@ Dumpling: Have you eaten?
 [walk halves card_4]
 [cam bunks_door]
 [fade in 0.8]
-In the bunk room, Halves is showing the second lad round.
+In the bunk room, Halves is showing the other new man round.
 [look lad2 halves]
 [face halves lad2]
 Lad2: Which ones are ours?

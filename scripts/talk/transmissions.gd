@@ -116,7 +116,7 @@ const LINES := {
 			"Sir, {ship} has made it to {planet}.",
 			"{ship} is in orbit over {planet}, sir. All quiet.",
 			"Sir, {ship} just dropped out of hyperspace at {planet}. Everyone's in one piece.",
-			"We're at {planet}, sir. The lads are stretching their legs.",
+			"We're at {planet}, sir. The men are stretching their legs.",
 			"Sir, {ship} reports in from {planet}. Standing by for orders.",
 			"{planet}, sir. {ship} has arrived safe and sound.",
 			"Sir, {ship} has made orbit at {planet}. Smooth jump.",
@@ -128,7 +128,7 @@ const LINES := {
 	},
 	"captured": {
 		"minks": [
-			"{planet} is ours, sir. Good work. The lads did you proud.",
+			"{planet} is ours, sir. Good work. The company did you proud.",
 			"Sir, {planet} is under our command now. I'll get the locals settled.",
 			"That's {planet} secured, sir. Another world back for the Republic.",
 		],
@@ -150,7 +150,7 @@ const LINES := {
 		"*": ["We've lost {planet}."],
 	},
 	"freed": {
-		"minks": ["We got them back, sir. {n} of our lads freed on {planet}. Thank you.", "Sir, {n} captured brothers are free on {planet}. Good to have them home."],
+		"minks": ["We got them back, sir. {n} of our men freed on {planet}. Thank you.", "Sir, {n} captured brothers are free on {planet}. Good to have them home."],
 		"pike": ["{n} of ours freed on {planet}. I'll look them over, sir."],
 		"*": ["{n} captured troopers freed on {planet}."],
 	},
@@ -233,7 +233,7 @@ const LINES := {
 	"runaway": {
 		"rook": ["Sir, remember {name}? He got away from us on {from}. He's running the droid base on {planet} now.", "We've found {name}, sir. He's dug in on {planet}. This time we take the docks first."],
 		"tessek": ["{name}'s signal just came up on {planet}, sir. The one who ran from {from}."],
-		"minks": ["{name}'s back, sir. He has the droid base on {planet}. The lads have a bone to pick with him."],
+		"minks": ["{name}'s back, sir. He has the droid base on {planet}. Half the company has a bone to pick with him."],
 		"*": ["{name}, who got away on {from}, has taken over the droid base on {planet}."],
 	},
 	# ---- v0.20
@@ -291,7 +291,7 @@ const LINES := {
 			"We own the sky over {planet}, sir! Orbit's ours.",
 			"Orbit's locked down over {planet}. Nothing's getting past us now, sir.",
 		],
-		"minks": ["Sir, we hold orbit over {planet}. Ready to send the lads down when you are."],
+		"minks": ["Sir, we hold orbit over {planet}. Ready to send the gunships down when you are."],
 		"*": ["We hold orbit over {planet}."],
 	},
 	"shield_down": {
@@ -448,12 +448,12 @@ const LINES := {
 			"We're off {planet}, sir. The fleet couldn't hold the sky and I wasn't leaving men down there. {n} wounded on the way out.",
 		],
 		"rook": ["We lost the sky over {planet}. Landing force is out. {n} wounded. We go back for that rock."],
-		"hunker": ["Lost the orbit over {planet}, sir. Got the lads off the ground, {n} of them hurt. I'm sorry. That one's on the fleet."],
+		"hunker": ["Lost the orbit over {planet}, sir. Got everybody off the ground, {n} of them hurt. I'm sorry. That one's on the fleet."],
 		"*": ["The orbit over {planet} is lost. The landing force was pulled out under fire: {n} wounded."],
 	},
 	"shield_cut": {
 		"hunker": [
-			"That's their planetary shield over {planet} cut open, sir. Tell the lads downstairs the fleet can reach them now.",
+			"That's their planetary shield over {planet} cut open, sir. Tell the boys downstairs the fleet can reach them now.",
 			"Shield's down over {planet}. Took a while. The guns are pointing at the dirt whenever you want them.",
 		],
 		"minks": ["Sir, the fleet has cut through the planetary shield over {planet}. We have fire support for the landing."],
@@ -467,7 +467,7 @@ const LINES := {
 	"prize_adrift": {
 		"hunker": [
 			"The {ship} is dead in space over {planet}, sir, droids still aboard. Four hours before they get her moving. The Prizes button's lit: board her, or I strip her.",
-			"Left one in one piece for you over {planet}: the {ship}. Somebody's still on her bridge. Send the lads across before they find a pod.",
+			"Left one in one piece for you over {planet}: the {ship}. Somebody's still on her bridge. Send a team across before they find a pod.",
 			"Prize for the taking over {planet}, sir: the {ship}. Say the word and there's a shuttle in her hangar.",
 		],
 		"minks": ["Sir, the {ship} is adrift over {planet} with her crew still aboard. She can be boarded for the next four hours."],
@@ -695,7 +695,7 @@ const MANY := {
 	"prize_stripped": "The salvage crews stripped {n} drifting ships while you were away, sir. It's in the log.",
 	"delivered": "{n} new clones came in through the docks while you were away, sir. All logged.",
 	"arrived": "{n} of our ships reached their destinations while you were away, sir.",
-	"healed": "{n} of the lads got patched up while you were gone. Back on their feet.",
+	"healed": "{n} of our wounded got patched up while you were gone. Back on their feet.",
 	"trained": "{n} lots of training finished while you were away, sir. They're in the lockers.",
 	"massing": "The droids massed for an attack {n} times while you were gone. It's all in the intel log.",
 	"captured": "We took {n} worlds while you were away, sir. Good work all round.",
@@ -706,7 +706,7 @@ const MANY := {
 	"counter": "{n} counter-attacks while you were away. We held what we could.",
 	"ambush": "Droid holdouts hit us {n} times while you were away.",
 	"regimented": "The new men answer to names now, sir. All of them 77th.",
-	"kit": "{n} of the lads were promoted while you were away, sir. Their new kit is waiting in the Armoury.",
+	"kit": "{n} of the men were promoted while you were away, sir. Their new kit is waiting in the Armoury.",
 }
 
 ## How the plain fleet-comms speaker shows when nobody on the team is left.

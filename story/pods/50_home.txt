@@ -31,14 +31,14 @@ Uro: Mixa's lot did that. I went on about boots. It's very wet down here.
 [label home]
 [set uro_back home]
 [cam call]
-Uro: Yes, sir. ...Boots, lads! We're going home!
+Uro: Yes, sir. ...Boots, Dawnbreaker! We're going home!
 [jump myre]
 
 [label myre]
 [do call myre]
 [wait 0.7]
 [cam table_far]
-Myre: Myre, 50th Saberjowl Regiment. You came down that hole for my lads, sir, and yours. I won't forget that. That's all I'll say about it.
+Myre: Myre, 50th Saberjowl Regiment. You came down that hole for my men, sir, and yours. I won't forget that. That's all I'll say about it.
 [do call off]
 [music stop 2.5]
 [fade out 0.9]
@@ -98,7 +98,7 @@ Halves: That's Dumpling's. He'd say yes. He always said yes. ...Not that half, t
 [label bunk_none]
 [look finch minks]
 [look minks finch]
-Minks: Halves had that one. Dumpling had the one under it. You'd have liked them, lad.
+Minks: Halves had that one. Dumpling had the one under it. You'd have liked them, Finch.
 [label bunk_end]
 [wait 0.4]
 [put marker bunks_out]

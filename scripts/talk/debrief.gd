@@ -9,7 +9,7 @@ extends RefCounted
 ## {name} a man or ship, {n} how many, {k} kills, {rank} what he was made.
 
 const WON_DEAD := ["We won it, sir. {name} didn't see it. I'll write his line tonight.",
-	"The field's ours, and {name}'s gone. I'll go and sit with the lads.",
+	"The field's ours, and {name}'s gone. I'll go and sit with the others.",
 	"There's a bunk empty tonight, sir. {name} was a good one."]
 const WON_DEAD_MANY := ["We won, and I've got {n} lines to write tonight. Give me an hour, sir.",
 	"That's {n} of ours for one field, sir. Let's make sure it was worth it."]
@@ -52,17 +52,17 @@ const WON_KIND := {"cannon": ["Both guns are scrap. The gunship pilots owe you a
 	"relay": ["The relay's still up. Chime says thank you, sir. Twice."],
 	"escort": ["The scientist's aboard and hasn't stopped talking. Vale's taking notes."],
 	"raid": ["The whole base, and {name} with it. That's a good day's work, sir.",
-		"{name} was ten steps from his shuttle, sir. Ten steps. The lads won't stop telling it."],
+		"{name} was ten steps from his shuttle, sir. Ten steps. The squad won't stop telling it."],
 	"raid_away": ["The base is ours, sir. {name} got off the ground, but he left everything else behind.",
 		"{name} slipped away, sir. Let him run. We know what he looks like now."],
 	"prison": ["They walked out of there on their own feet, sir. One of them asked if we had any caf.",
-		"I've had a look at the lads from the cells, sir. Thin, tired, and already asking for a rifle."],
+		"I've had a look at the men from the cells, sir. Thin, tired, and already asking for a rifle."],
 	"prison_lost": ["The prison's ours, sir. The cells are empty, and not the way I wanted."],
 	"siege": ["The gun's gone, and they couldn't take the hole back either. Hunker wants a piece of it for the hangar wall, sir.",
 		"You could see that blast from up here, sir. The whole bridge crew cheered."],
 	"siege_hot": ["The gun's scrap, sir, but they've put fresh droids down next to it. We're not done there."],
 	"city": ["People came out to wave at the gunships, sir. First time in a while they had a reason to.",
-		"The whole city, sir. Some kid gave one of the lads a flower and now he won't take it off his helmet."]}
+		"The whole city, sir. Some kid gave one of ours a flower and now he won't take it off his helmet."]}
 
 const BOARD_WON := ["Off our ship, every last one of them. Nicely done, sir."]
 const BOARD_LOST := ["They got what they came for, sir. Next time we'll be waiting at the door."]

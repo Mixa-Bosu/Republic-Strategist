@@ -65,7 +65,7 @@ const HELLO := {
 		"next_door": "Commander Bulwark, 38th Armoured Division. A pleasure, sir! We're neighbours, I hear. If the ground shakes at night, that's only us, parking.",
 		"new": ["General. Good to hear from you. Mind the noise, we're polishing.", "Bulwark here, sir. What can the 38th do for you?"],
 		"known": ["Sir! You've caught me under one. Give me a second. There.", "Good to see you, sir. The tanks say hello."],
-		"good": ["There you are, sir! I've just told the lads you'd call. They owe me a caf.", "Sir! I've named one after your ship. She pulls to the left."],
+		"good": ["There you are, sir! I've just told the crews you'd call. They owe me a caf.", "Sir! I've named one after your ship. She pulls to the left."],
 		"bad": ["General. Commander Bulwark. I'm at your service, of course.", "Sir. Yes. We're managing, thank you."],
 	},
 	"496": {
@@ -85,11 +85,11 @@ const HELLO := {
 		"bad": ["General. Commander Talon, 91st.", "General. I'm listening."],
 	},
 	"50": {
-		"first": "Myre, 50th Saberjowl Regiment. You came down that hole for my lads, sir. I won't forget that. That's all I'll say about it.",
+		"first": "Myre, 50th Saberjowl Regiment. You came down that hole for my men, sir. I won't forget that. That's all I'll say about it.",
 		"next_door": "Myre, 50th Saberjowl Regiment. We're dug in down the road from your lot, sir. They've been decent. Lent us a pump.",
 		"new": ["Myre, sir. Go ahead.", "General. We're dug in. What do you need?"],
 		"known": ["Sir. Pull up a crate.", "Morning, sir. Or whatever it is out there. We can't see the sky."],
-		"good": ["Good to hear your voice, sir. The lads stood up. They don't stand up for much.", "Sir. Still raining. Still here."],
+		"good": ["Good to hear your voice, sir. The whole dugout stood up. They don't stand up for much.", "Sir. Still raining. Still here."],
 		"bad": ["General. Commander Myre. Go ahead.", "Sir. The 50th is ready, as ever."],
 	},
 }
@@ -126,10 +126,10 @@ const CHAT := {
 	},
 	"50": {
 		"new": ["We walk. Somebody has to.", "It's mud, sir. You get used to it. You don't, but you say you do."],
-		"known": ["Young ones ask how long the march is. I tell them it ends. Usually helps.", "The teeth on the helmets are only paint, sir. Droids can't tell. Neither can the new lads.",
+		"known": ["Young ones ask how long the march is. I tell them it ends. Usually helps.", "The teeth on the helmets are only paint, sir. Droids can't tell. Neither can the new ones.",
 			"My boots are older than half my men."],
 		"good": ["I've seen a few places, sir. They all had the same mud.", "People ask what it was like. It was long. Then it was over. Then there was another one.",
-			"You get down in it with the lads, sir. They notice that. So do I."],
+			"You get down in it with the men, sir. They notice that. So do I."],
 		"bad": ["The 50th is in good order, sir.", "Nothing new, General. Still walking."],
 	},
 }
@@ -149,7 +149,7 @@ const REACT := {
 		"left": "He's still in there, sir. We'll get him out, one way or another. I've told his tank he's on leave.",
 		"noshow": "We waited for you as long as we could, sir. I had to pull them out.",
 		"lend": "Much obliged, sir. I'll have them back with clean hands. No. I'll have them back.",
-		"home": "Your men are on their way home, sir. Splendid lads. One of them hugged a tank.",
+		"home": "Your men are on their way home, sir. Splendid fellows. One of them hugged a tank.",
 		"hurt": "They're coming home, sir, with a few dents. The good kind. They'll mend.",
 		"favour": "You came for her without being asked, sir. I've no words. That's rare. Thank you."},
 	"496": {
@@ -184,9 +184,9 @@ const REACT := {
 		"left": "He's still in there, sir. We'll walk in again tonight. He knows we will.",
 		"noshow": "We held on for you a while, sir. Then we moved.",
 		"lend": "Thank you, sir. I'll put them in the middle of the line.",
-		"home": "Your lads are coming home, sir. Wetter than you gave them to me. They did all right.",
+		"home": "Your men are coming home, sir. Wetter than you gave them to me. They did all right.",
 		"hurt": "They're coming home, sir. Knocked about a bit. Not one of them dropped his pack.",
-		"favour": "You came in after my lads without a word from me. ...I've not had that often, sir. Thank you."},
+		"favour": "You came in after my boys without a word from me. ...I've not had that often, sir. Thank you."},
 }
 
 ## The day he thinks more of you (step 1 to 4).
@@ -220,7 +220,7 @@ const JOINT := {
 	"496": {"say": "The gun's on {world}, General. It's a big one. It's kept two of my companies in a hole for a month. I'd like to be rid of it, and I'd like you there.",
 		"yes": "Good. I've ordered extra soup.",
 		"no": "As you like, sir. We'll keep our heads down. We've had practice.",
-		"won": "It's gone, sir. The lads are standing up straight for the first time in a month. A few of them have found out they're tall.",
+		"won": "It's gone, sir. My men are standing up straight for the first time in a month. A few of them have found out they're tall.",
 		"lost": "We'll try it again when you're ready, sir. The gun isn't going anywhere."},
 	"91": {"say": "Last name. He runs a base on {world}. ...I've walked round it nine times. I can't get in alone.",
 		"yes": "Thank you, sir.",
@@ -256,7 +256,7 @@ const SUPPORT := {
 	"38": "A tank! You want a tank! Sir, I thought you'd never ask. She'll be there when you land.",
 	"496": "Two of mine will meet you when you land, sir. Whatever the weather. Especially then.",
 	"91": "Two. They're already on their way.",
-	"50": "Two of my lads will walk in with you, sir. They've got their boots on.",
+	"50": "Two of my old hands will walk in with you, sir. They've got their boots on.",
 }
 
 

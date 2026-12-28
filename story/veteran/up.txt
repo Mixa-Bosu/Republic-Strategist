@@ -115,7 +115,7 @@ First: {v1_lift}
 [label p_kamino_dumpling]
 Second: Have you eaten?
 First: I had the grey one.
-Second: Oh, lad.
+Second: Oh, no. Not the grey one.
 [wait 2]
 Second: {v2_lift}
 [wait 1.5]

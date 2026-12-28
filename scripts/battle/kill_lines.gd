@@ -54,7 +54,7 @@ const TANK := {
 	"here": [
 		[["hatch", "Sergeant Hatch, 38th Armoured Division. Somebody order a tank?"], ["tread", "She creaks."]],
 		[["hatch", "38th Armoured, right beside you. You point, we shoot."]],
-		[["hatch", "Morning, lads. Mind the paint."], ["gauge", "It's fresh, Sarge. I did the spanners."]],
+		[["hatch", "Morning, all. Mind the paint."], ["gauge", "It's fresh, Sarge. I did the spanners."]],
 	],
 	"kill": [
 		[["hatch", "Target hit! Next!"]], [["hatch", "Load! Fire! Ha!"]], [["hatch", "That's one less for the infantry."]], [["hatch", "Anybody need that wall? Good."]],
@@ -71,14 +71,14 @@ const TANK := {
 	],
 	"lost": [
 		[["hatch", "That's her done! Everybody out!"], ["gauge", "I'd only just fixed her!"]],
-		[["hatch", "Out, out, out! We're walking home, lads!"]],
+		[["hatch", "Out, out, out! We're walking home!"]],
 	],
 }
 
 const LINES := {
 	# ---------------------------------------------------------------- the crew
 	"minks": {
-		"any": ["Got him. Everyone all right?", "That one won't bother you, lads.", "Eyes open. There's always one more.", "Good. Stay together.", "Nobody hurts my boys.",
+		"any": ["Got him. Everyone all right?", "That one won't bother you again.", "Eyes open. There's always one more.", "Good. Stay together.", "Nobody hurts my boys.",
 			"He should have stayed home.", "Down. Heads low, keep moving.", "I'm too old for this. Lovely shot, though.", "One less between us and supper."],
 		"droid": ["You can order a thousand more. I can't.", "Never did like the sound of them."],
 	},
@@ -158,7 +158,7 @@ const LINES := {
 			"Time of death: now.", "Don't get up. Medical advice.", "That'll need more than a bandage.", "Nobody else hurt? Good. Keep it that way.", "Prevention. Better than cure.",
 			"I'd say I'm sorry, but I've seen your work.", "That's one who won't be sending me patients."],
 		"droid": ["No pulse. Never had one.", "Do no harm. Droids don't count.", "I don't do droids."],
-		"b2": ["Heavy lad. Bad for the joints."],
+		"b2": ["Heavy one. Bad for the joints."],
 		"crit": ["Straight through the... whatever they have there."],
 		"watch": ["Walk-ins only."],
 		"blast": ["That's going to leave a mark."],
@@ -205,7 +205,7 @@ const LINES := {
 	},
 	# ------------------------------------------------------------ the bunk room
 	"uro": {
-		"any": ["That's how we do it in this company.", "Down. Next one, lads.", "Boots, lads. Mind the bits.", "Good. Keep it tidy.", "One more for the company.", "Not on my watch.",
+		"any": ["That's how we do it in this company.", "Down. Next one, please.", "Boots, Dawnbreaker. Mind the bits.", "Good. Keep it tidy.", "One more for the company.", "Not on my watch.",
 			"Dawnbreaker sends its regards.", "That's inspection failed.", "Keep moving. He isn't going to.", "Eyes front. That's one.", "Steady shooting. That's all it takes.",
 			"I'll have that written up. As a good example."],
 		"droid": ["Fall in. Not you, tinnie.", "Terrible drill. All of them. Terrible.", "They march nicely. That's about it."],
@@ -221,7 +221,7 @@ const LINES := {
 	},
 	"looker": {
 		"any": ["Down. And not a scuff on me.", "One should always finish properly.", "Standards, gentlemen.", "Crisp. Very crisp.", "I trust somebody saw that.", "Composed. Always composed.",
-			"That'll polish out.", "Chin up, lads. That's how it's done.", "No need to run. I didn't.", "Elegant, if I say so myself. I do.", "Mind the kama."],
+			"That'll polish out.", "Chin up, gentlemen. That's how it's done.", "No need to run. I didn't.", "Elegant, if I say so myself. I do.", "Mind the kama."],
 		"droid": ["Dreadful posture, that droid.", "Shoddy turnout. I've seen better dressed crates.", "No paint, no pride, no chance.", {"after": "alive:crowe", "say": "They all look the same. ...Don't say it, Crowe."}],
 		"b2": ["Big shoulders. No poise whatsoever."],
 		"tactical": ["One officer to another: poor show."],
@@ -400,7 +400,7 @@ const LINES := {
 		"hurt": ["I'm hit. Who's got my side?", "Still in. Nobody come for me yet."],
 	},
 	"hex": {
-		"any": ["Unlucky, mate.", "Never in doubt.", "If that's not a sign, what is?", "Nobody knocked on yours, did they?", "Stick with me, lads.", "Missed me. They always do.", "Look at that! First go!", "It's going very well, this.", "Lucky shot. They all are.", "Wouldn't want to be him today.", "I make that look easy, don't I?"],
+		"any": ["Unlucky, mate.", "Never in doubt.", "If that's not a sign, what is?", "Nobody knocked on yours, did they?", "Stick with me, boys.", "Missed me. They always do.", "Look at that! First go!", "It's going very well, this.", "Lucky shot. They all are.", "Wouldn't want to be him today.", "I make that look easy, don't I?"],
 		"droid": ["What were the odds, tinnie?", "No such thing as a lucky clanker!", "Save me a bolt off him. For luck.", "Don't tread on the bits! Bad luck, that!"],
 		"b2": ["Biggest bit of luck I've had all day!"],
 		"droideka": ["Rolled the wrong number!", "Shield's no good. You want a triangle."],
@@ -418,7 +418,7 @@ const LINES := {
 		"hurt": ["Missed all the good bits.", "Still lucky! Ow! Still lucky!"],
 	},
 	"litmus": {
-		"any": ["Can I keep that?", "Nobody touch him! I want a bit!", "Don't step in it!", "He reacted beautifully.", "Nearly dropped Doris.", "Not the side with the jars!", "I'll be back for you with a spoon!", "He held still. Good lad!", "What colour was that smoke?"],
+		"any": ["Can I keep that?", "Nobody touch him! I want a bit!", "Don't step in it!", "He reacted beautifully.", "Nearly dropped Doris.", "Not the side with the jars!", "I'll be back for you with a spoon!", "He held still. Good droid!", "What colour was that smoke?"],
 		"droid": ["Is that oil? What KIND of oil?", "He's fizzing! They never fizz!", "There's something green in this one!", "Oh, smell that wiring."],
 		"b2": ["There's LOADS in this one!", "I haven't got a jar that big."],
 		"droideka": ["The bubble popped! Do that again!", "It's curled up! Mine does that!"],
@@ -455,7 +455,7 @@ const LINES := {
 	},
 	"moth": {
 		"any": ["I think this is yours!", "Swap you!", "No, no. You keep it!", "Down. Anybody need anything?", "Knew I'd find a use for that.", "That's warmed my hands up!", "Not the scarf! ...Got him.", "Shut the door on your way out!", "That's him seen to."],
-		"droid": ["Now HE'S going spare!", "Still warm! Lads, he's still warm!", "I know a man who wants that leg.", "Good bit of wire in that one."],
+		"droid": ["Now HE'S going spare!", "Still warm! Everybody, he's still warm!", "I know a man who wants that leg.", "Good bit of wire in that one."],
 		"b2": ["That's a stove, that is!"],
 		"droideka": ["Anyone lost a ball?", "Folds up small, that. Handy."],
 		"tactical": ["Found his plan! Anybody want it?"],
@@ -464,7 +464,7 @@ const LINES := {
 		"turret": ["That'll be hot for hours. Lovely."],
 		"crit": ["Straight through the buttonhole!"],
 		"watch": ["Oi! You forgot something!", "Where's he off to without a coat?"],
-		"blast": ["Hands out, lads! Feel that!"],
+		"blast": ["Hands out, everyone! Feel that!"],
 		"melee": ["Cold hands! Sorry!", "Get OFF the cloth!"],
 		"two": ["One for you, one for you!"],
 		"many": ["Enough to go round!", "I'll never carry all that!"],

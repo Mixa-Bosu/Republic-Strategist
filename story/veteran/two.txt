@@ -19,7 +19,7 @@
 [do pack 1]
 [wait_cue pack]
 Pilot: It's got its own air! There's no filter in it, so there's nothing for that stuff to get through! The tubes go in your helmet!
-Second: Good lad. Good LAD. Next one.
+Second: Good man. Good MAN. Next one.
 [do pack 2]
 [wait_cue pack]
 Second: Next one.
@@ -51,7 +51,7 @@ Second: They're through the doors up there.
 [look you low]
 Pilot: What's that? What's that noise?
 [look second hole]
-Second: That's company, lad. You haven't got six minutes. You've got two.
+Second: That's company. You haven't got six minutes. You've got two.
 Pilot: Two. ...Two. Right. I can do two!
 [do filter 17 12 14 6]
 [look first second]

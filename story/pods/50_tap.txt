@@ -59,7 +59,7 @@ Plasma (radio): HELLO, SIR! I'M HOLDING THE WIRE!
 Finch (radio): Four, sir! Me and Plasma and Marker and the Captain. ...Did the others get home?
 [look you minks]
 [cam table]
-Minks: Not yet, lad. Where are you?
+Minks: Not yet, Finch. Where are you?
 Finch (radio): Utapau, sir! Bottom of a very big hole!
 [jump cider]
 
@@ -69,7 +69,7 @@ Finch (radio): Utapau, sir! Bottom of a very big hole!
 Finch (radio): Utapau, sir! Bottom of a very big hole! All four of us! Me and Plasma and Marker and the Captain. ...Did the others get home?
 [look you minks]
 [cam table]
-Minks: Not yet, lad.
+Minks: Not yet, Finch.
 [jump cider]
 
 [label cider]
@@ -87,7 +87,7 @@ Marker (radio): Twice. Have you?
 Cider: ...Yes. Shut up. Yes.
 [cam table_far]
 [look you,vale,minks,soi off]
-Mixa: Sorry to interrupt, sir. Sergeant Mixa, 50th Saberjowl Regiment. We fished your lads out of a pod on our way here. They've eaten everything we brought. We'd quite like to give them back.
+Mixa: Sorry to interrupt, sir. Sergeant Mixa, 50th Saberjowl Regiment. We fished some of yours out of a pod on our way here. They've eaten everything we brought. We'd quite like to give them back.
 [jump_if 50_ours yes ours]
 Mixa: There's one snag. TX-19. It's a tactical droid, and every droid on Utapau does what it says. Take it down and they all stop.
 [jump plan]

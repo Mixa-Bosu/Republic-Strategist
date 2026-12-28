@@ -104,7 +104,7 @@ Halves: Which ones are ours?
 [cam cards]
 [look minks halves]
 [look you halves]
-Minks: The two by the door, lads. Not those.
+Minks: The two by the door. Not those.
 [cam bunks_door]
 [look halves bunk_marker]
 Halves: Whose are those?

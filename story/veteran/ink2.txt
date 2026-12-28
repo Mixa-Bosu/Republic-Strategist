@@ -64,7 +64,7 @@ He finds a pencil, and writes the answer in.
 [cam table_low]
 [fade in 0.9]
 [jump_if v_soi no vale]
-Soi: Sir. I've been through the helmet recordings. The lads were by the door, so all they got of the paper was the back of it. But the one with the rifle. He had you in the open four times, and he never took the shot.
+Soi: Sir. I've been through the helmet recordings. Your two were by the door, so all they got of the paper was the back of it. But the one with the rifle. He had you in the open four times, and he never took the shot.
 [face minks soi]
 [cam table]
 Minks: Then he missed.

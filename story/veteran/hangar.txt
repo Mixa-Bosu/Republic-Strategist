@@ -34,7 +34,7 @@ Hunker: On this ship? Rook. He'd land her perfectly and never let me forget it. 
 [label own]
 [cam talk_minks]
 [pose minks off]
-Minks: Hunker stays with the ship, and so does Rook. You need a pilot of your own, sir. One of the new lads. He's got nothing to unlearn.
+Minks: Hunker stays with the ship, and so does Rook. You need a pilot of your own, sir. One of the new men. He's got nothing to unlearn.
 [jump_if v_book read read]
 [jump_if v_book pilot pilot]
 [jump_if v_book nobody nobody]
@@ -65,7 +65,7 @@ Vale: I can have that read, indexed and approved in two hours, sir. I have clear
 [wait 0.5]
 [cam talk]
 [clip hunker gest/hands_forward]
-Hunker: You've had my book for ages, sir! Pick a lad and send him to me.
+Hunker: You've had my book for ages, sir! Pick somebody and send him to me.
 [do book vale hug]
 [look hunker off]
 [jump end]
@@ -89,17 +89,17 @@ Hunker: You've got one! {v_pilot}! ...Give him this anyway. "How to Fly, and Mos
 [label nobody]
 [cam talk_book]
 [clip hunker gest/look_away]
-Hunker: What new lads?
+Hunker: What new men?
 [wait 0.3]
 [cam talk]
 [look minks hunker]
 [clip minks gest/sigh]
-Minks: ...Get some lads up from Kamino first, sir.
+Minks: ...Get some up from Kamino first, sir.
 [look minks off]
 [jump end]
 [label sent]
 [cam talk_book]
-Hunker: There's a lad on Coruscant who's read it already. I posted him a copy.
+Hunker: There's one on Coruscant who's read it already. I posted him a copy.
 [look minks hunker]
 [cam talk]
 Minks: You posted him a copy.

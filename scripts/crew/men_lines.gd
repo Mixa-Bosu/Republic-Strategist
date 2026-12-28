@@ -14,7 +14,7 @@ const HELLO_NEW := ["Sir! ...Sir.", "Commander! Nobody said you'd be walking abo
 const HELLO_BLOODED := ["Sir! I ducked. It worked.", "Sir. My ears are still ringing.", "Commander! Still here, sir. All of me."]
 const HELLO := ["Sir.", "Commander.", "Evening, sir.", "Sir. All quiet.", "Commander. Boots are clean, sir. Look.", "Sir. Not my turn to sweep. I checked.",
 	"Commander. Stew's on, sir. You can smell it from here."]
-const HELLO_LEADER := ["Commander. The lads are behaving.", "Sir. Mine are all accounted for.", "Commander. If they're loud, sir, they're not mine."]
+const HELLO_LEADER := ["Commander. The squad's behaving.", "Sir. Mine are all accounted for.", "Commander. If they're loud, sir, they're not mine."]
 const HELLO_AS := {
 	"mp": ["Sir. Nothing to report.", "Commander. Move along. ...Not you, sir."],
 	"medic": ["Sir. Both knees working, I see.", "Commander. If you've got a headache, I've got a queue."],
@@ -33,7 +33,7 @@ const HELLO_SAD := ["Sir.", "...Commander.", "...Sir."]
 
 ## A new man, before his first fight.
 const NEW := [
-	["{name}, sir. I haven't got a proper name yet. They said that comes later.", "Some of the lads have been making suggestions. I don't like any of them."],
+	["{name}, sir. I haven't got a proper name yet. They said that comes later.", "Some of the others have been making suggestions. I don't like any of them."],
 	["On Kamino everything's white, sir. The floors. The walls. The food.", "Somebody here has a brown mug. I looked at it for a while."],
 	["We had a whole exam about living on a ship, sir.", "There was nothing in it about the queue for the stew."],
 	["They tell me there's more of us than beds, sir.", "It's all right. I found a crate that's nearly the right length."],
@@ -46,12 +46,12 @@ const BLOODED := [
 	["That's one done, sir. They said I'd remember it.", "I remember the noise. And that I'd put my gloves on the wrong hands."],
 	["I thought they'd aim worse, sir. The droids.", "On Kamino they told us they aim worse."],
 	["Not long now and I'm in the regiment, sir.", "I've been thinking about names. I had a good one yesterday and I didn't write it down."],
-	["The lads made room for me at the table today, sir.", "Nobody said anything about it. They just moved up."],
+	["They made room for me at the table today, sir.", "Nobody said anything about it. They just moved up."],
 ]
 ## A private or lance corporal who has settled in.
 const MAN := [
 	["Kit's clean, sir. Rifle's clean.", "I've started on other people's."],
-	["I've worked out the shifts, sir. If you swap with the right two lads you never have to sweep.", "I've swept every day since. I don't know what went wrong."],
+	["I've worked out the shifts, sir. If you swap with the right two people you never have to sweep.", "I've swept every day since. I don't know what went wrong."],
 	["Do you ever count the lights in the corridor, sir?", "...No. Me neither, sir."],
 	["Quiet today. I don't mind quiet.", "I'll complain about it tomorrow."],
 	["I'm showing the new ones where to sit in the mess, sir.", "It's mostly \"not there\"."],

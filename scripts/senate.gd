@@ -39,7 +39,7 @@ const COOL_ABOVE := 60.0
 const BROADCASTS := {
 	"heroes": {"name": "Heroes of the Republic", "credits": 120, "supplies": 0, "support": 6, "rep_all": 2, "cd": 12.0,
 		"about": "Senate support: +6. Reputation: +2 on all your worlds.",
-		"chime": "A whole special on the lads. Rook said no cameras. I'll point them at Hunker instead, he'll love it."},
+		"chime": "A whole special on the company. Rook said no cameras. I'll point them at Hunker instead, he'll love it."},
 	"liberation": {"name": "Liberation reels", "credits": 80, "supplies": 10, "support": 3, "rep_new": 4, "cd": 12.0,
 		"about": "Senate support: +3. Reputation: +4 on worlds captured in the last 3 days.",
 		"chime": "Real footage from the worlds we freed. Families, open markets, no droids. Doesn't need much editing."},

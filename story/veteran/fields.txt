@@ -35,7 +35,7 @@ Acrid: Lower that. You're holding it like a ladle.
 [look hex you]
 [do tap]
 [meanwhile]
-Hex: Lads. LADS. They walked out of that!
+Hex: Boys. BOYS. They walked out of that!
 [wait_cue tapped]
 [meanwhile]
 Mate: ...Did he just knock on my head?
@@ -44,7 +44,7 @@ Hex: That's luck, that is. You're welcome, shiny.
 Litmus: Don't move! Don't brush it off!
 [do scrape]
 [look litmus you]
-Litmus: Oh, look at you. Look at YOU. It's still working! ...Hold still, lad. Good lad.
+Litmus: Oh, look at you. Look at YOU. It's still working! ...Hold still, Private. Good Private.
 [look litmus mate]
 Litmus: And those are respirators. Proper ones. Where did you get those?
 [look mate litmus]
@@ -64,7 +64,7 @@ Mate: That's the General.
 [do general]
 [wait_cue general]
 Hex: The... I hit him on the HEAD. Kriff. Sorry. Sir. Sorry, sir.
-Litmus: ...I called him lad.
+Litmus: ...I called him Private.
 [look acrid intake]
 Acrid: Good for him. Is that the engine?
 [walk acrid mend]

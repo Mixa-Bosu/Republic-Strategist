@@ -90,7 +90,7 @@ const BORROW := {
 		{"id": "repair", "title": "Repair crew", "icon": "wrench", "men": 2, "turns": 5, "best": ["ordnance"], "risk": 0.1,
 			"say": "Two of the ladies have blown a repulsor, sir. Could you spare me two men who know which end of a spanner to hold?"},
 		{"id": "sweep", "title": "City sweep", "icon": "city", "men": 4, "turns": 8, "best": ["mp", "infantry"], "risk": 0.3,
-			"say": "We've taken a city, sir, and my lads won't go indoors. Can't see the tanks from there. Might I have four of yours for the houses?"},
+			"say": "We've taken a city, sir, and my crews won't go indoors. Can't see the tanks from there. Might I have four of yours for the houses?"},
 	],
 	"496": [
 		{"id": "watch", "title": "Ridge watch", "icon": "eye", "men": 2, "turns": 7, "best": ["sniper", "arf"], "risk": 0.2,

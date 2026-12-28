@@ -408,7 +408,7 @@ static func tick() -> void:
 				# (Everybody hurt: they are seen to, or she would hang there for ever.)
 				if Game.must_board(d) and Game.prize_parties(HOME).is_empty():
 					if Game.patch_boarders(HOME) > 0:
-						Game.speak.emit("hunker", "The medics have patched the lads up, sir. That frigate's still waiting.", "on the comm")
+						Game.speak.emit("hunker", "The medics have patched everyone up, sir. That frigate's still waiting.", "on the comm")
 					else:
 						d.first = false      # (nobody left to send at all: then she can be stripped)
 					Game.changed.emit()

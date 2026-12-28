@@ -49,7 +49,7 @@ const ACTIONS := {
 const CAMPAIGNS := {
 	"hearts": {"name": "Hearts and minds", "credits": 90, "rep": 12, "hours": 24.0,
 		"about": "Reputation: +12. Time: 24 hours.",
-		"chime": "Posters, broadcasts, the lads helping out in town. Slow, but it sticks."},
+		"chime": "Posters, broadcasts, our troopers helping out in town. Slow, but it sticks."},
 	"volunteers": {"name": "Volunteer drive", "credits": 60, "rep": 4, "hours": 24.0, "supplies": 1,
 		"about": "Reputation: +4. Supplies: +1 every 3 turns. Time: 24 hours.",
 		"chime": "We ask people to pitch in. They bring crates to the depot and feel part of it. Hunker says we should ask for caf."},
@@ -370,7 +370,7 @@ static func opener(p: Dictionary) -> String:
 			return "They've heard of us. They're curious, not convinced."
 		return "Nobody there has heard of Dawnbreaker Company. Yet."
 	if r >= 70:
-		return "They love us down there, sir. The lads get free caf in every cantina."
+		return "They love us down there, sir. We get free caf in every cantina."
 	if r >= 40:
 		return "Friendly. A bit more and they'll be loyal."
 	if r >= 10:

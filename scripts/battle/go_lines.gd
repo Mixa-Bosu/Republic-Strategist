@@ -17,12 +17,12 @@ extends RefCounted
 ## dead, so he names nobody.
 
 const ANY := {
-	"open": ["Got that, lads?", "You heard them.", "Everyone catch that?", "Right, that's us.", "There's our call.", "Listen up.", "That's our cue, lads.", "Hear that, boys?", "Comms off. Eyes up.",
+	"open": ["Got that?", "You heard them.", "Everyone catch that?", "Right, that's us.", "There's our call.", "Listen up.", "That's our cue.", "Hear that, boys?", "Comms off. Eyes up.",
 		"Well, you all heard.", "On your feet.", "Here we go, then."],
 	"clean": ["Good work from them.", "They've done their part.", "Couldn't ask for better."],
 	"messy": ["So much for easy.", "It'll do.", "Not pretty, but it's done."],
 	"lost": ["Shake it off.", "Right. It's down to us.", "Bad luck. Not ours."],
-	"again": ["That was Command.", "New orders, lads.", "Command on the line.", "Don't sit down yet.", "We're not done."],
+	"again": ["That was Command.", "New orders.", "Command on the line.", "Don't sit down yet.", "We're not done."],
 }
 
 const OWN := {
@@ -34,11 +34,11 @@ const OWN := {
 		"again": ["Command wants more. So do I.", "Not finished. Good."],
 	},
 	"uro": {
-		"open": ["You heard them, lads.", "Right. By the numbers.", "Listen in, Dawnbreaker.", "That's us, lads. Check your kit."],
+		"open": ["You heard them. Boots.", "Right. By the numbers.", "Listen in, Dawnbreaker.", "That's us. Check your kit."],
 		"clean": ["That's the standard. Same from us, please.", "Good, tidy work. Keep it that way."],
 		"messy": ["Bit untidy, that. We'll straighten it out.", "Heads down, boots steady. We've done worse."],
-		"lost": ["It's gone wrong. It happens. We put it right.", "The company's counting on us now, lads."],
-		"again": ["Fall in again, lads.", "No rest for good soldiers."],
+		"lost": ["It's gone wrong. It happens. We put it right.", "The company's counting on us now."],
+		"again": ["Fall in again. Same as before.", "No rest for good soldiers."],
 	},
 	"looker": {
 		"open": ["Gentlemen, that's our entrance.", "Everyone hear that? Splendid.", "Straighten up. We're on.", "Visors clean? Good."],
@@ -55,7 +55,7 @@ const OWN := {
 		"again": ["Not home yet. Eyes up.", "One more look round, then."],
 	},
 	"starrs": {
-		"open": ["Message received.", "That's our call.", "Cards are dealt, lads.", "Right, channel's closed."],
+		"open": ["Message received.", "That's our call.", "Cards are dealt, brothers.", "Right, channel's closed."],
 		"clean": ["Good hand, that. Let's play it.", "They've won their round. We're all in."],
 		"messy": ["They've seen our cards. So play fast.", "No more bluffing, then."],
 		"lost": ["Bad hand. We play it anyway.", "That's one round. It isn't the game."],
@@ -73,7 +73,7 @@ const OWN := {
 		"clean": ["No patients from that one. Keep it that way.", "Healthy start. Don't spoil it."],
 		"messy": ["That got messy. I packed extra bandages.", "Heads down. Medic's orders."],
 		"lost": ["I'll see to them after. This first.", "It hurts. We walk it off."],
-		"again": ["No lying down yet. Sorry.", "One more round, lads. Then I check all of you."],
+		"again": ["No lying down yet. Sorry.", "One more round. Then I check all of you."],
 	},
 	"vale": {
 		"open": ["Message logged.", "Orders received and understood.", "Please confirm you heard that. Good.", "Noted. Proceeding."],
@@ -125,16 +125,16 @@ const OWN := {
 		"again": ["Didn't we just do this? No? Right.", "There's more? There's more."],
 	},
 	"dumpling": {
-		"open": ["Mmf. Heard them.", "Eat up, that's us.", "Lunch is over, lads.", "Right. Snacks away."],
+		"open": ["Mmf. Heard them.", "Eat up, that's us.", "Lunch is over, boys.", "Right. Snacks away."],
 		"clean": ["That's the starter done. On to the main.", "Lovely work. Somebody save them some stew."],
 		"messy": ["Somebody's stirred the pot.", "It's hot in there. Good. I like it hot."],
 		"lost": ["That's gone off. We'll cook a fresh one.", "Half rations, double work. Come on."],
 		"again": ["Seconds? Go on, then.", "No pudding till this one's done."],
 	},
 	"hunker": {
-		"open": ["That's our clearance, lads!", "Roger that! Always wanted to say that on foot.", "Seat belts off!", "Moustache team, that's us!"],
+		"open": ["That's our clearance, boys!", "Roger that! Always wanted to say that on foot.", "Seat belts off!", "Moustache team, that's us!"],
 		"clean": ["Smooth so far! And I'm not even flying!", "Clear skies! Sort of!"],
-		"messy": ["Bit of turbulence, lads!", "They've got us on their scopes. Evasive... walking!"],
+		"messy": ["Bit of turbulence, everybody!", "They've got us on their scopes. Evasive... walking!"],
 		"lost": ["That was the mayday. We're the rescue.", "I've crashed harder than that. Up you get!"],
 		"again": ["Another sortie! Nobody gets off!", "Refuelled! Well. I had a ration bar."],
 	},
@@ -147,18 +147,18 @@ const OWN := {
 		"again": ["One more from Command. I did ask.", "Change of plan. I asked whose."],
 	},
 	"hex": {
-		"open": ["I've got a good feeling, lads.", "Right, who've I not knocked on yet?", "There it is! That's our sign!", "Triangle's clean. Off we go, lads."],
+		"open": ["I've got a good feeling about this.", "Right, who've I not knocked on yet?", "There it is! That's our sign!", "Triangle's clean. Off we go."],
 		"clean": ["Smooth as you like. I never even crossed my fingers.", "All that luck and they've hardly used any. Come on!"],
 		"messy": ["Bit of noise! That's good luck, noise.", "Well, that woke them up. Saves me knocking."],
-		"lost": ["That's the bad luck out of the way. Our go.", "Heads in, lads. I'm doing everybody twice."],
+		"lost": ["That's the bad luck out of the way. Our go.", "Heads in. I'm doing everybody twice."],
 		"again": ["Again! They know who's lucky!", "Another one! I said it was our day!"],
 	},
 	"litmus": {
-		"open": ["Lids on, lads. Tighter than that.", "Everyone breathing? Good.", "Mind the jars, we're up.", "Quick sniff, lads, and then we're off."],
+		"open": ["Lids on. Tighter than that.", "Everyone breathing? Good.", "Mind the jars, we're up.", "Quick sniff, and then we're off."],
 		"clean": ["Oh, that's come out nice and clear. Our turn.", "That's the good colour, that. On we go."],
 		"messy": ["It bubbled over a bit. That's all right.", "So it went off early. They do that."],
-		"lost": ["Jars away, lads. Masks where you can reach.", "Wrong colour, that. Fresh jar, start again."],
-		"again": ["Don't breathe out yet, lads. One more.", "Another one? Good. I've got two empties left."],
+		"lost": ["Jars away. Masks where you can reach.", "Wrong colour, that. Fresh jar, start again."],
+		"again": ["Don't breathe out yet. One more.", "Another one? Good. I've got two empties left."],
 	},
 	"acrid": {
 		"open": ["I'm first out. You know the rest.", "Right. I'm on the door.", "Behind me. Don't bunch up.", "If your seal's loose, say so now."],
@@ -168,18 +168,18 @@ const OWN := {
 		"again": ["One more. I'm tired as well.", "Command. They've found us another door."],
 	},
 	"moth": {
-		"open": ["Right. Everybody got everything?", "Who's got cold hands? ...Just me, then.", "Wrap up, lads. It's draughty out.", "Don't leave anything on the seats."],
-		"clean": ["Good lads. I'll find them something nice for that.", "Sounds like they packed properly. Did you?"],
+		"open": ["Right. Everybody got everything?", "Who's got cold hands? ...Just me, then.", "Wrap up, everyone. It's draughty out.", "Don't leave anything on the seats."],
+		"clean": ["Bless them. I'll find them something nice for that.", "Sounds like they packed properly. Did you?"],
 		"messy": ["They got there. We'll pick up what they dropped.", "Bit of a racket. Somebody's left a door open."],
-		"lost": ["Cold news, that. Come on, lads. Keep moving.", "Here. Everybody take a spare. We'll need them."],
-		"again": ["Gloves back on, lads.", "No, keep it all on. We're off again."],
+		"lost": ["Cold news, that. Come on. Keep moving.", "Here. Everybody take a spare. We'll need them."],
+		"again": ["Gloves back on.", "No, keep it all on. We're off again."],
 	},
 	"flamsley": {
 		"open": ["Anybody need a hand with a strap?", "Right, all together then.", "Visors down. Mind each other.", "Here we go. Nobody go quiet on me."],
 		"clean": ["Lovely work, that. Let's not smudge it.", "They've left us a clean edge. Go and thank them after."],
 		"messy": ["Bit of a splash, that. We'll tidy up.", "Nobody's cross with anybody. In we go."],
 		"lost": ["They'll need a hand. Good thing it's us.", "Well, they tried. Be nice when we get there."],
-		"again": ["One more coat, lads.", "Oh, they've got another for us."],
+		"again": ["One more coat, then.", "Oh, they've got another for us."],
 	},
 }
 

@@ -40,7 +40,7 @@ Minks: That's the last Separatist world in the sector. We did it, Commander.
 [wait_for you]
 [face you minks]
 [cam window]
-Minks: That's the sector, sir. The lads are proud of you. So am I.
+Minks: That's the sector, sir. The whole company's proud of you. So am I.
 [cam close]
 [do push close -0.15,2.0,-7.1 10]
 Minks: Maybe the memories will come back. Maybe they won't. Either way, you're Dawnbreaker now. One of us.

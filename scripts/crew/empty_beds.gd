@@ -11,7 +11,7 @@ const GROUP := "left_behind"
 ## Who sleeps where, [upper, lower], in the order of the bunks in
 ## RoomDressing._annex: two along the far wall, four along the back (the last
 ## one by the door), one by the lockers. Cider's has room for somebody beside
-## him, which the one in the corner hasn't. "The two by the door, lads. Not
+## him, which the one in the corner hasn't. "The two by the door. Not
 ## those": the upper ones all belong to somebody.
 const BUNKS := [["starrs", "rook"], ["looker", "hunker"], ["crowe", "tessek"], ["plasma", "pike"], ["finch", "dumpling"], ["sully", "halves"], ["uro", "torque"]]
 const PIPE_Y := 2.76
