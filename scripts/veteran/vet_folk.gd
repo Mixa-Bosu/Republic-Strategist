@@ -84,6 +84,26 @@ const OTHERS := {
 
 const SKIN := Vector3(1.0, 0.94, 0.87)      ## (everything is lit blue: a little warmth over their pictures)
 
+## What lies over what, in centimetres (the cloth shader's `lift`): his own top,
+## legs, boots, shirt and hands, then his other clothes in the order of `looks`,
+## and last his face. A skirt covers his knees whatever he does under it, a cape
+## covers a coat. The clothes were cut for the poses of the street in
+## Christophsis; with his arms folded, or shaking his fist, he came through them
+## in dark patches (Casper, Dec 28, about the first Coruscant memory).
+const OWN := [0.0, -4.5, -3.0, 0.0, 0.0]
+const LIFT := {
+	"neighbour": [0.8, 1.2, 1.8, 1.8, -2.5, 0, 0, 1.8], "hawker": [0.0, 0.8, 1.2, 1.8, 1.8, 0, 0, 1.8],
+	"woman": [0.8, 1.2, 1.6, -2.5, 0, 0, 0, 0.0], "friend": [0.8, 1.6, 1.8, -2.5, 0, 0, 0, 1.8],
+	"step": [0.8, 1.2, 1.8, 0, 0, 0, 0, 1.8], "worker1": [1.8, 1.2, 1.8, -2.5, 0, 0, 0, 1.8],
+	"worker2": [0.8, 1.2, 1.8, 1.8, -2.5, 0, 0, 1.8], "worker3": [0.8, 1.7, 1.6, 1.8, 0, 0, 0, 1.8],
+	"worker4": [0.8, 1.2, 1.8, 1.8, 0, 0, 0, 1.8], "clerk": [0.8, 1.0, 1.8, 1.8, 0, 0, 0, 1.8],
+	"old": [0.8, 1.8, 1.8, 0, 0, 0, 0, 1.8], "girl": [0.8, 1.2, 1.8, -2.5, 0, 0, 0, 1.8],
+	"youth": [0.8, 1.6, 1.8, -2.5, 0, 0, 0, 1.8], "docker": [0.8, 1.2, 1.8, 0, 0, 0, 0, 1.8],
+	"nurse": [0.8, 1.2, 1.6, 1.7, 0, 0, 0, 0.0], "singer": [0.8, 1.2, 1.6, -2.5, 0, 0, 0, 0.0],
+	"sweeper": [1.0, 1.8, 1.8, -2.5, 0, 0, 0, 1.8], "per": [1.6, 1.8, 1.8, -2.5, 0, 0, 0, 1.8],
+	"hooded": [0.8, 1.6, 1.8, -2.5, 0, 0, 0, 1.8],
+}
+
 const NEIGHBOUR := 0
 const HAWKER := 1
 
@@ -193,6 +213,11 @@ static func paint_on(m: ShaderMaterial, w: Dictionary, look: int) -> void:
 	m.set_shader_parameter("pal", p)
 	m.set_shader_parameter("skin", w.get("skin", SKIN))
 	m.set_shader_parameter("dust", float(w.get("dust", 0.4)))
+	if LIFT.has(w.id):
+		var lift := PackedFloat32Array()
+		for i in 12:
+			lift.append(0.01 * float(LIFT[w.id][i - 5] if i > 4 else (0.0 if w.id == "worker4" else OWN[i])))     # (his trousers go up to his chest)
+		m.set_shader_parameter("lift", lift)
 
 
 static func _face(w: Dictionary) -> ShaderMaterial:
@@ -209,6 +234,8 @@ static func face_on(m: ShaderMaterial, w: Dictionary) -> void:
 	m.set_shader_parameter("face_n", load(AT % w.id + "_hn.webp"))
 	m.set_shader_parameter("skin", w.get("skin", SKIN))
 	m.set_shader_parameter("hair", w.get("hair", Vector3.ONE))
+	if LIFT.has(w.id):
+		m.set_shader_parameter("lift", 0.01 * float(LIFT[w.id][7]))
 
 
 ## His figure and nothing else, as big as he is (free it when you're done).

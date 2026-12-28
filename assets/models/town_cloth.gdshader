@@ -13,6 +13,10 @@ uniform vec3 pal[12] : source_color;
 uniform vec3 skin = vec3(1.0);
 uniform float dust = 0.45;
 uniform vec3 dust_col : source_color = vec3(0.56, 0.58, 0.60);
+// How much nearer than it is each of his clothes counts as being, in metres:
+// whatever he wears on top stays on top, also when a pose pushes a knee or an
+// elbow through it (VetFolk.LIFT). On the screen nothing moves.
+uniform float lift[12];
 varying flat float zone;
 varying flat float kind;
 varying float rough;
@@ -22,7 +26,12 @@ void vertex() {
 	zone = c - kind * 16.0;
 	rough = COLOR.a;
 	// (his shadow is a little thinner than he is, or it would fall on himself in ragged patches)
-	if (IN_SHADOW_PASS) { VERTEX -= NORMAL * 0.022 / length(MODEL_MATRIX[1].xyz); }
+	// (and lies a little behind him, seen from the lamp)
+	float nearer = lift[int(zone + 0.5)];
+	if (IN_SHADOW_PASS) { VERTEX -= NORMAL * 0.022 / length(MODEL_MATRIX[1].xyz); nearer -= 0.05; }
+	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	if (PROJECTION_MATRIX[3][3] > 0.5) { seen.z += nearer; } else { seen.xyz *= 1.0 - nearer / max(length(seen.xyz), 0.3); }
+	POSITION = PROJECTION_MATRIX * seen;
 }
 void fragment() {
 	vec3 base = pal[int(zone + 0.5)];

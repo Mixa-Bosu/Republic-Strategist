@@ -6,8 +6,13 @@ uniform sampler2D face : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D face_n : hint_normal, filter_linear_mipmap_anisotropic;
 uniform vec3 skin = vec3(1.0);
 uniform vec3 hair = vec3(1.0);
+uniform float lift = 0.0;          // (as much as the scarf round his neck: see town_cloth)
 void vertex() {
-	if (IN_SHADOW_PASS) { VERTEX -= NORMAL * 0.015 / length(MODEL_MATRIX[1].xyz); }
+	float nearer = lift;
+	if (IN_SHADOW_PASS) { VERTEX -= NORMAL * 0.015 / length(MODEL_MATRIX[1].xyz); nearer -= 0.05; }
+	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	if (PROJECTION_MATRIX[3][3] > 0.5) { seen.z += nearer; } else { seen.xyz *= 1.0 - nearer / max(length(seen.xyz), 0.3); }
+	POSITION = PROJECTION_MATRIX * seen;
 }
 void fragment() {
 	vec4 t = texture(face, UV);

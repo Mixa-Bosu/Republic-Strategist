@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.199 (Dec 28): Whole coats on Coruscant
+Casper, with a picture of the first memory on Coruscant: the textures on everyone looked badly broken.
+
+- **The coats, skirts and cloaks are whole again**, in both memories. The dark ragged holes weren't in the textures. The people of that street fold their arms, shake their fists and step about, and their knees, sleeves and dark trousers came out through the cloth. Where they didn't quite come out, they threw torn shadows on the coat from inside, under the Guard's big light.
+- **What somebody wears on top stays on top now**, for all 19 kinds of people, whatever they do: skirt over legs, belt over skirt, cape over belt, scarf over cape. Nothing they wear has moved.
+- The streets of Christophsis have the same people, and got the same.
+- **The red Guard beside you** stands with his arms down while you look at him close by. In some of the poses he picked by chance, his shoulder plate came away from his chest and left a black gap, as in Casper's picture.
+- For other code: `VetFolk.LIFT` says what lies over what, for each kind of person. The cloth and face shaders only change how near a piece counts as being, so nothing shifts on the screen. A new figure without a row there looks as it did.
+
 ## v0.198.1 (Dec 28): The list of a ship's computer holds still
 Casper: "On the ships computer when I try pick copy records or open strongbox, the menu glitches and rapidly flickers as if im hovering over both at once."
 
