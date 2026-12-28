@@ -60,7 +60,7 @@ func _init() -> void:
 	layer = 40
 	_root = Control.new()
 	_root.theme = UITheme.build()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	_edge = ColorRect.new()
@@ -184,7 +184,7 @@ func checkpoint(where: String) -> void:
 
 
 func _build_filters() -> void:
-	_filters = GlassPane.new(0.06, false, 12)
+	_filters = GlassPane.new(0.06, false, 9)
 	_filters.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_filters.offset_left = EDGE
 	_filters.offset_top = -EDGE
@@ -194,12 +194,12 @@ func _build_filters() -> void:
 	_filters.visible = false
 	_root.add_child(_filters)
 	_air_col = VBoxContainer.new()
-	_air_col.add_theme_constant_override("separation", 5)
+	_air_col.add_theme_constant_override("separation", 3)
 	_filters.add_child(_air_col)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 7)
-	top.add_child(UITheme.line_icon("filter", 18, UITheme.MUTED))
-	top.add_child(UITheme.label("Filters", 15, UITheme.MUTED))
+	top.add_child(UITheme.line_icon("filter", 15, UITheme.MUTED))
+	top.add_child(UITheme.label("Filters", 13, UITheme.MUTED))
 	_air_col.add_child(top)
 	_clock = HBoxContainer.new()
 	_clock.add_theme_constant_override("separation", 7)
@@ -358,8 +358,8 @@ func prompt(key := "", text := "") -> void:
 
 ## One man's filter: his bust, his name, ten lamps and the number.
 class _Air extends Control:
-	const HIGH := 44.0
-	const WIDE := 214.0
+	const HIGH := 34.0
+	const WIDE := 172.0
 	var _name := ""
 	var _k := 100.0
 	var _bust: TextureRect
@@ -370,9 +370,9 @@ class _Air extends Control:
 		custom_minimum_size = Vector2(WIDE, HIGH)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var him := _who(who)
-		_bust = HoloHeads.bust(him, 42) if not him.is_empty() else UITheme.line_icon("person", 30, UITheme.LINE)
-		_bust.position = Vector2(0, 1) if not him.is_empty() else Vector2(6, 7)
-		_bust.size = Vector2(42, 42) if not him.is_empty() else Vector2(30, 30)
+		_bust = HoloHeads.bust(him, 32) if not him.is_empty() else UITheme.line_icon("person", 24, UITheme.LINE)
+		_bust.position = Vector2(0, 1) if not him.is_empty() else Vector2(4, 5)
+		_bust.size = Vector2(32, 32) if not him.is_empty() else Vector2(24, 24)
 		add_child(_bust)
 
 	static func _who(called: String) -> Dictionary:
@@ -401,15 +401,15 @@ class _Air extends Control:
 		if _k <= VetHud.VERY_LOW and _bust.texture is ImageTexture:
 			_bust.modulate = HoloHeads.HURT
 		var f := UITheme.font(600)
-		draw_string(f, Vector2(52, 17), _name, HORIZONTAL_ALIGNMENT_LEFT, 116, 17, UITheme.TEXT)
-		draw_string(UITheme.font(700), Vector2(WIDE - 46, 19), "%d%%" % ceili(_k), HORIZONTAL_ALIGNMENT_RIGHT, 46, 19, UITheme.TEXT if _k > VetHud.LOW else col)
-		var w := (WIDE - 52.0 - 9 * 3.0) / 10.0
+		draw_string(f, Vector2(40, 15), _name, HORIZONTAL_ALIGNMENT_LEFT, 92, 15, UITheme.TEXT)
+		draw_string(UITheme.font(700), Vector2(WIDE - 40, 16), "%d%%" % ceili(_k), HORIZONTAL_ALIGNMENT_RIGHT, 40, 16, UITheme.TEXT if _k > VetHud.LOW else col)
+		var w := (WIDE - 40.0 - 9 * 2.0) / 10.0
 		for i in 10:
 			var full := clampf(_k / 10.0 - i, 0.0, 1.0)
-			var r := Rect2(52 + i * (w + 3.0), 27, w, 9)
+			var r := Rect2(40 + i * (w + 2.0), 23, w, 6)
 			draw_rect(r, Color(UITheme.LINE, 0.16))
 			if full > 0.0:
-				draw_rect(Rect2(r.position, Vector2(w * full, 9)), col)
+				draw_rect(Rect2(r.position, Vector2(w * full, 6)), col)
 
 
 ## The sniper: his sight. The ring runs empty (your time to run), or fills up
@@ -545,8 +545,31 @@ func black(on := true) -> void:
 	_black.color.a = 1.0 if on else 0.0
 
 
+## As big as the rest of the game's words, whatever it is drawn into. The
+## picture of a scene has as many pixels as the screen and the quality ask for:
+## on a small one everything here came out twice as big, on a large one half
+## (Casper, Dec 28: "Why is the UI for filters so big").
+func _fits() -> void:
+	if not is_inside_tree():
+		return
+	var vp := get_viewport()
+	var big := vp.get_visible_rect().size
+	var k := 1.0 if vp is Window else big.y / maxf(get_tree().root.get_visible_rect().size.y, 1.0)
+	if is_equal_approx(k, scale.x) and _root.size.is_equal_approx(big / k):
+		return
+	scale = Vector2.ONE * k
+	_root.size = big / k
+	if not vp is Window:
+		vp.oversampling_override = k          # (its letters drawn at the size they are seen at)
+
+
+func _enter_tree() -> void:
+	_fits()
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	_fits()
 	_talk(delta)
 	_hurt = move_toward(_hurt, 0.0, delta * 1.3)
 	var k := maxf(_hurt, _low * (0.75 + 0.12 * sin(_t * 3.1)))

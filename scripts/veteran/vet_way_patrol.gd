@@ -9,19 +9,51 @@ extends RefCounted
 ##   p.tick(delta)
 ##   p.near(at)             how far the nearest of them is
 
-const FILE := [0.0, 1.5, 3.1]             # how far behind the first one each walks
+## Who they are: what it is, how far behind the first one and how far in from
+## its lane it walks, where in its step it starts, how much it looks about, and
+## whether it has its blaster up. (Casper, Dec 28: "the droids all walk in a
+## straight line with the same animation".)
+const WHO := [["oom", 0.0, 0.45, 0.0, 0.25, false], ["b1", 1.9, 1.6, 0.37, 0.35, true], ["b1", 4.1, 0.2, 0.71, 0.95, false]]
+const FILE := [0.0, 1.9, 4.1]
 const LINES := ["They are standing still.", "That is consistent with the curfew.", "The curfew is not until ten.", "Then they are early."]
 const LINES_WALKS := ["That one is walking.", "Walking is permitted until ten.", "Should we tell it the time?", "It has not asked."]
 const MARCH := 1.24                       # they don't stroll: this much faster than one on a round
 
-## Three in step with where they're going.
+## One of them. The first sets the pace; the others keep roughly behind it,
+## fall back a little, catch up again: no two of them ever step together.
 class Marcher extends SoiWatch:
+	var after: Marcher               # who it goes behind
+	var gap := 0.0
+	var nosy := 0.3                  # how far it turns its head, from one side of the street to the other
+	var ready_ := false              # its blaster up, over the ground ahead
+	var phase := 0.0                 # where in its step it set off
+	var _clock := 0.0
+	var _off_step := false
+
 	func _go(pace: float, dt: float) -> bool:
-		return super(pace * MARCH, dt)
+		_clock += dt
+		var k := 1.0 + 0.05 * sin(_clock * 0.7 + phase * 9.0)
+		if after != null:
+			var want := gap + 0.45 * sin(_clock * 0.53 + phase * 17.0)
+			k = clampf(1.0 + (after.position.z - position.z - want) * 0.42, 0.72, 1.3)
+		var there: bool = super(pace * MARCH * k, dt)
+		_head_to = nosy * (0.75 * sin(_clock * (0.9 + phase * 0.4) + phase * 5.0) + 0.25 * sin(_clock * 2.3 + phase * 11.0))
+		return there
+
+	func _pose(dt: float) -> void:
+		super(dt)
+		if rig == null or rig._player == null:
+			return
+		if not _off_step and String(rig._player.current_animation) == "walk_forward":
+			_off_step = true
+			rig._player.seek(phase * rig._player.current_animation_length)
+		if ready_ and rig.body != null and state == ROUND:
+			# (it sweeps with its eyes, and the barrel comes after them)
+			rig.body.aim_at = global_position + Vector3(sin(yaw + head * 0.45), 0, cos(yaw + head * 0.45)) * 6.0 + Vector3.UP * 0.55
 
 var place: LivePlace
 var town: VetPortTown
-var droids: Array[SoiWatch] = []
+var droids: Array[Marcher] = []
 var guards: Array[SoiWatch] = []
 var walking := false
 var over := false
@@ -54,15 +86,40 @@ func start(side := 1.0) -> void:
 	walking = true
 	_t = 0.0
 	for i in 3:
+		var e: Array = WHO[i]
 		var w := Marcher.new()
-		w.setup("b1")
+		w.setup(e[0])
 		place.add_child(w)
 		w.floor_at = town.floor_at
-		var x := lane + (0.22 if i == 1 else 0.0)
+		w.after = droids[0] if i > 0 else null
+		w.gap = e[1]
+		w.phase = e[3]
+		w.nosy = e[4]
+		w.ready_ = e[5]
+		var x := _beside(i)
 		w.round_of([Vector3(x, 0, -100.5 - FILE[i]), {"at": Vector3(x, 0, -48.0 - FILE[i]), "wait": 999.0, "look": 0.0}], false)
+		w._path = _road_of(i, w.position)
 		w._scan = i * 2.1
 		w.stepped.connect(func(d: SoiWatch) -> void: Sfx.play_at("step_b1", d, -9.0, 0.08))
 		droids.append(w)
+
+
+## How far from the middle of the street it keeps.
+func _beside(i: int) -> float:
+	return lane - signf(lane) * float(WHO[i][2])
+
+
+## Its way up the street from there: not along a ruler.
+func _road_of(i: int, from: Vector3) -> Array:
+	var x := _beside(i)
+	var out: Array = []
+	var z := from.z + 7.0
+	var end: float = -48.0 - FILE[i]
+	while z < end - 4.0:
+		out.append(Vector3(x + 0.16 * sin(z * 0.31 + i * 2.2) + 0.08 * sin(z * 0.83 + i * 4.1), 0, z))
+		z += 4.5
+	out.append(Vector3(x, 0, end))
+	return out
 
 
 ## They keep to that side (1 = the right-hand one as you come from the port).
@@ -71,8 +128,7 @@ func over_to(side: float) -> void:
 	for i in droids.size():
 		var w := droids[i]
 		if not w._path.is_empty():
-			var x := lane + (0.22 if i == 1 else 0.0)
-			w._path = [Vector3(x, 0, minf(w.position.z + 7.0, -49.0 - FILE[i])), Vector3(x, 0, -48.0 - FILE[i])]
+			w._path = _road_of(i, w.position)
 
 
 func near(at: Vector3) -> float:
@@ -99,7 +155,7 @@ func tick(delta: float, eye: Vector3) -> void:
 	for w in droids:
 		w.tick(delta)
 	if says.is_valid() and _said < LINES.size():
-		var first: SoiWatch = droids[0]
+		var first := droids[0]
 		var by := first.position.z - eye.z
 		if by > -3.5 and _t > 1.0:
 			if _said == 0:

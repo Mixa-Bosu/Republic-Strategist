@@ -13,7 +13,8 @@ extends Control
 ##   [place bastion]            scripts/live/places/bastion.gd
 ##   [view room|eyes|free|seat] a camera in the corner / your own eyes, walked
 ##                              along unless you take over / your own legs only /
-##                              sat or held, looking round. `only`: V does nothing
+##                              sat or held, looking round. `only`: V does nothing.
+##                              [view eyes held]: nor do keys and mouse, for something you have to see
 ##                              [view seat MARK sit]: from where you stood, down
 ##                              into it (MARK is where your eyes are then)
 ##   [cam NAME] [cam auto]      this camera, or the one of the room he's in
@@ -144,6 +145,7 @@ var _t := 0.0
 var _shake := [0.0, 1.0, 1.0]        # how much, seconds left, of how many
 var _double := [0.0, 0.0, 1.0]       # the same for [double]
 var _keys_t := 0.0                   # seconds the scene leaves the walking to you
+var held := false                    # [view eyes held]: for a few seconds the scene alone moves your eyes and your feet (there is something you have to see)
 var _mouse_t := 0.0                  # and the looking
 var _yaw_v := 0.0
 var _pitch_v := 0.0
@@ -392,6 +394,7 @@ func _down() -> void:
 	_boxes = []
 	_later = []
 	_sent = {}
+	held = false
 	_keys_t = 0.0
 	_lead_keys = Vector2.ZERO
 	_bound = {}
@@ -699,7 +702,11 @@ func run(what: String, words: Array) -> void:
 			_aside.erase(men.get(key(id)))      # (sent somewhere: he doesn't fall in behind you again)
 	match what:
 		"view":
-			set_view(a0, "only" in words, a1 if a1 != "only" else "", "sit" in words)
+			set_view(a0, "only" in words or "held" in words, a1 if not a1 in ["only", "held"] else "", "sit" in words)
+			held = "held" in words
+			if held:
+				_mouse_t = 0.0
+				_keys_t = 0.0
 		"cam":
 			camera("" if a0 == "auto" else a0)
 		"lead":
@@ -1502,6 +1509,8 @@ func _mouse() -> void:
 ## Which way you're pressing: x to the right, y ahead. (`arrows`: those too,
 ## when there's no answer to pick with them.)
 func _pressed(arrows := true) -> Vector2:
+	if held:
+		return Vector2.ZERO
 	if pad.is_valid():
 		return pad.call()
 	if get_viewport().gui_get_focus_owner() is LineEdit or not get_window().has_focus():
@@ -1887,6 +1896,8 @@ func key_pressed(e: InputEvent) -> bool:
 	if place == null or not visible or paused or page_over:
 		return false
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if held:
+			return true
 		_mouse_t = 2.2
 		if view == "seat":
 			_seat_look.x = clampf(_seat_look.x - e.relative.x * HubWalk.SENS, -_seat_wide.x, _seat_wide.x)

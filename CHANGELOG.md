@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.215 (Dec 28): A patrol, not a parade
+Casper: "Why is the UI for filters so big in the lift cut open scene?" and "the droids all walk in a straight line with the same animation, and the speeder overhead goes straight through a structure".
+
+- **The filter display is small again.** It was drawn in the scene's own pixels, so on a small window it came out twice as big. It is now the same size on every screen and at every quality, and slimmer. The same goes for the pilot's display and the sniper's sight.
+- **The three droids walk like a patrol.** A commander in front, one with his blaster up beside him, one who trails behind and looks into the windows. Each has his own step and his own way down the street.
+- **Nothing flies through a building.** The two low speeders turn off at the crossing, before the mast. Seven of the town's 18 flight paths went through a tower or the mast, now none does.
+- **The shuttle's door:** as your trooper hits the button your eyes go to him by themselves. The second shot hits the wall inside, he ducks, the ramp shuts, and you walk to the cockpit. Before, you only saw it if you happened to look back.
+
 ## v0.214 (Dec 28): Hunker's fire, your notes
 Casper: "The laughing that the clones do for hunker looks so random and fast lmao can we please fix that up so its just some little chuckles and maybe on says good one or something", "This animation the Lt does, the dance when hes getting people out can we make it so his feet dont move as much", "When Hunker grabs wick he walks in place for a bit, and continues walking once putting him down, his head stays straight forward while he walks which looks weird, and the texture on hunker afterward looks awful it covers his skin and does not look good at all", "When Hunker goes to touch his moustache he also misses his face and clips his nose".
 

@@ -250,6 +250,8 @@ func _marks() -> void:
 	mark("ramp_foot", Vector3(0, 0, -13.4), 0.0)
 	mark("ramp_top", Vector3(0, 1.0, -8.6), 0.0)
 	mark("strap", Vector3(0.38, 1.0, -7.75), 183.0)
+	mark("stair_door", Vector3(-1.0, 1.0, -6.27), 0.0)
+	mark("aisle", Vector3(-0.06, 1.0, -4.75), 180.0)      # (from here you see him at the button, the ramp and the wall that is hit)
 	mark("hold2", Vector3(-0.52, 1.0, -8.95), 128.0)
 	mark("seat_you", VetCockpitKit.EYE - Vector3(0, HubWalk.EYE, 0), 180.0)
 	mark("eye_you", VetCockpitKit.EYE, 180.0)           # [view seat eye_you]

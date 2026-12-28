@@ -3,7 +3,7 @@ extends Node3D
 ## The traffic over Chaleydonia. Near: some twenty ships that cross low over
 ## the street (z -61), the square (z -110) and the port's gate (z -29), where no
 ## tower stands (VetPortTown.CROSSING), and a few haulers high over all of it.
-## Far: seventy more as one mesh, and beyond those only their lamps.
+## Far: sixty more as one mesh, and beyond those only their lamps.
 ##
 ##   var sky := VetPortSkyLanes.new(); place.add_child(sky); sky.tick(delta)
 ##   sky.ships      the near ones: each a Node3D that moves (front +z), with
@@ -24,12 +24,13 @@ const LOOKS := {"speeder": ["fly_car", "fly_car_b", "speeder_e", "fly_car", "spe
 const SEES := 118.0              # from here on they're only their lamps
 
 ## The far lanes: from, to, how many ships, how big. The first four go through the same gaps, higher up.
+## (Each of them clear of every tower and of the mast: ztest/ways.tscn.)
 const FAR := [
-	[Vector3(-230, 33, -57.5), Vector3(230, 31, -57.5), 7, 1.1], [Vector3(230, 38, -64.5), Vector3(-230, 40, -64.5), 6, 1.35],
-	[Vector3(210, 32, -113), Vector3(-230, 36, -109), 7, 1.2], [Vector3(-230, 43, -108), Vector3(210, 41, -112), 6, 1.35],
-	[Vector3(-2, 58, 190), Vector3(2, 52, -330), 7, 1.3], [Vector3(3, 78, -330), Vector3(-3, 84, 190), 6, 1.5],
-	[Vector3(-240, 98, -96), Vector3(240, 104, -70), 8, 2.1], [Vector3(240, 118, -30), Vector3(-240, 112, -130), 7, 2.5],
-	[Vector3(-90, 122, 200), Vector3(60, 128, -320), 7, 2.4], [Vector3(200, 60, -114), Vector3(-10, 52, -114), 8, 1.8]]
+	[Vector3(-150, 34, -59.8), Vector3(150, 33, -59.8), 5, 1.1], [Vector3(150, 40, -62.0), Vector3(-150, 42, -62.0), 5, 1.35],
+	[Vector3(130, 33, -113), Vector3(-150, 36, -109), 5, 1.2], [Vector3(-150, 43, -109), Vector3(130, 41, -113), 5, 1.35],
+	[Vector3(-21, 90, 137), Vector3(-4, 77, -226), 7, 1.3], [Vector3(18, 90, -234), Vector3(-15, 97, 132), 7, 1.5],
+	[Vector3(-148, 88, -83), Vector3(147, 115, -45), 7, 2.1], [Vector3(150, 124, -50), Vector3(-150, 118, -34), 7, 2.5],
+	[Vector3(-17, 125, 142), Vector3(5, 101, -244), 8, 2.4], [Vector3(124, 58, -114), Vector3(0, 47, -114), 5, 1.8]]
 
 const HULL := "shader_type spatial;
 render_mode cull_back, unshaded, shadows_disabled, fog_disabled;
@@ -168,7 +169,7 @@ func _far() -> void:
 		for k in int(l[2]):
 			var size: float = float(l[3]) * rng.randf_range(0.85, 1.2)
 			# (not on a string: each flies a little beside and above the one before)
-			var off := (Vector3(0, rng.randf_range(-1.5, 1.5), 0) + way.normalized().cross(Vector3.UP) * rng.randf_range(-1.0, 1.0) * (4.6 if (l[0] as Vector3).z < -105.0 and (l[1] as Vector3).z < -105.0 else 1.9)) * float(l[3])
+			var off := (Vector3(0, rng.randf_range(-1.5, 1.5), 0) + way.normalized().cross(Vector3.UP) * rng.randf_range(-1.0, 1.0) * float(l[4] if l.size() > 4 else 0.7)) * float(l[3])
 			mm.set_instance_transform(i, Transform3D(Basis.looking_at(-way.normalized()).scaled_local(Vector3(size * rng.randf_range(0.75, 1.1), size * 0.85, size * rng.randf_range(1.05, 1.9))), ((l[0] as Vector3) + l[1]) * 0.5 + off))
 			# (as many places as there are ships in the lane, each a bit out of its own: none in another)
 			var b := mm.get_instance_transform(i).basis.z.length()
