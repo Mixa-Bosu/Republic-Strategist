@@ -41,7 +41,8 @@ func at(t: float, _m: LiveMan) -> bool:
 	k = smoothstep(0.05, UP, t) * (1.0 - smoothstep(HOLDS, HOLDS + 0.38, t))
 	tilt = smoothstep(0.12, UP + 0.12, t) * (1.0 - smoothstep(HOLDS + 0.1, OVER - 0.1, t))
 	if t > OVER:
-		queue_free()
+		k = 0.0          # (it stays on him, idle: taken off, the skeleton shows his bare clip for one frame, and his head jumped 30 degrees)
+		tilt = 0.0
 		return true
 	return false
 

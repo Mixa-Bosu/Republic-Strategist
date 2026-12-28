@@ -11,6 +11,7 @@ extends LiveSet
 ##
 ##   [do boom 0.8]               one now, so near (0 to 1)
 ##   [do guns off]               no more by themselves ([do guns on])
+##   [do settled]                everybody is in the pose he was given, now: at the start, before the picture comes
 ##   [do brisk 1.35]             your men walk at so many metres a second ([do brisk 0]: each at his own)
 ##   [do lamps m1 m2]            the lamps on their helmets, on
 ##   [do speaker on|off]         his loudspeaker clicks, its lamp comes on. While he is in
@@ -122,6 +123,9 @@ func cue(what: String, args := []) -> bool:
 			return true
 		"brisk":
 			brisk(float(args[0]) if not args.is_empty() else 0.0)
+			return true
+		"settled":
+			ColdRooms.settled(stage)
 			return true
 		"lamps":
 			for id in args:

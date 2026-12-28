@@ -9,6 +9,7 @@
 [look you chair]
 [music unease]
 [do guns off]
+[do settled]
 # (until your eyes are at the height of the bottom step)
 [wait 0.4]
 [fade in 0.5]

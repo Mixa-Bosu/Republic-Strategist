@@ -95,4 +95,7 @@ func cue(what: String, args := []) -> bool:
 				# (eight of them on one pale face are too many: Rook's is the one on him)
 				ColdLamp.on(stage.men[stage.key(String(id))].man, 0.30 if id == "rook" else 0.13)
 		return true
+	if what == "settled":
+		ColdRooms.settled(stage)
+		return true
 	return acts.cue(what, args)

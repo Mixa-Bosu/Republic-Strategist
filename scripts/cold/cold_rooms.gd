@@ -189,6 +189,21 @@ static func quiet(m: GeometryInstance3D) -> GeometryInstance3D:
 	return m
 
 
+## Everybody is in the pose he was just given, at once: [pose] takes more than
+## half a second, and a scene that opens on it showed them all sit down through
+## their benches. For the dark before the first picture.
+static func settled(stage: LiveStage) -> void:
+	if stage == null:
+		return
+	for m: LiveMan in stage.men.values():
+		if m.man == null or not is_instance_valid(m.man) or m == stage.me or m.free:
+			continue
+		if m.man.flow != null:
+			m.man.flow.cut()
+		if m.body != null and is_instance_valid(m.body):
+			m.body.reset()
+
+
 ## Gets going and slows down again: 0 to 1.
 static func eased(u: float) -> float:
 	u = clampf(u, 0.0, 1.0)

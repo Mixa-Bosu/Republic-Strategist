@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.227 (Dec 28): Umbara: elbows, wrists and boots
+Casper: "also check for animation and correct skeletal structure/positioning so no one looks whack". Every joint of every man in the nine scenes of Cold Store Nine was measured, and every man looked at from head to boots, from in front and from the side.
+
+- **The 38th's camp.** The men who sit, eat, play cards and doze had their elbows folded right into their arms, and one had his hand inside his helmet. They sit upright now with their hands where the cards and the cups are. One of them sits on the edge of his tank and lets his legs hang.
+- **Boots stand on the walkway,** not a hand's breadth inside its planks. Yours too. Your men walk round each other as they line up there, not through each other.
+- **The prisoners get up like people.** Hatch, Tread and two of the crew jumped forward by a foot the moment they stood. They hold the bars with their hands round them, and Gauge points with his finger, at the legs he means.
+- **The nineteen** have a natural hand on the shoulder in front, each with a step of his own, and Bulwark turns along with the line as he counts it with one finger. He no longer points across his own chest.
+- **Hands and rifles out of the walls:** at the loading door, at the shelf in the hall and at Renn's desk.
+- **Renn's bridge and the brig.** The droid that drifts over the desk keeps its boots out of it, Chime's head no longer jerks after his shrug, and you stand clear of the ring under the cage.
+- **Men side by side don't stand in the same pose any more.** In a crowd they picked how to stand without looking at whoever was right next to them. That goes for every story scene.
+
 ## v0.226 (Dec 28): Smoother third-person missions
 Casper: "Slows down during Soi's mission where I play as the clone, a lot of the third person stuff like the pilot mission too, it gets a bit stuttery".
 

@@ -92,7 +92,8 @@ func home() -> void:
 		for q in _way:
 			if CrewPaths.length(_way) - _to_end(q) > s + 0.5:
 				left.append(q)
-		chain.add(m, left, "r" if (i * 5) % 7 < 4 else "l", false, 0.0, [0.0, -0.06, 0.05, -0.03, 0.07, 0.0, -0.05][i % 7])
+		var l := chain.add(m, left, "r" if (i * 5) % 7 < 4 else "l", false, 0.0, [0.0, -0.06, 0.05, -0.03, 0.07, 0.0, -0.05][i % 7])
+		l.own = [1.0, 0.91, 1.09, 0.96][i % 4]
 	chain.go = true
 	_count()
 
@@ -151,8 +152,13 @@ func _count() -> void:
 	acts.loose("bulwark")
 	var g := {"i": 0.0, "dip": 0.0}
 	b.look = _head(0.0)
-	await acts.wait(1.5)
+	# (square to the front half of the line, and round to the back half when he gets
+	# there: his arm goes along it and never across his chest)
+	await acts.wait(0.55)
+	_faces(b, 138.0)
+	await acts.wait(0.95)
 	var h := acts.hands("bulwark")
+	ColdLandActs.finger(h, "r", "count")
 	h.to("r", "count", func() -> Array:
 		return ColdLandActs.aim(b, "r", _head(g.i) + Vector3(0, float(g.dip), 0), 0.56), 0.7, Vector3(0.9, -0.55, -0.3))
 	counting = true
@@ -160,10 +166,15 @@ func _count() -> void:
 	for round_ in 2:
 		var beat := 0.35 if round_ == 0 else 0.23
 		var from := acts.t
+		var far := false
 		while true:
 			g.i = minf((acts.t - from) / beat, float(all.size() - 1) + 0.0)
 			g.dip = -0.10 - 0.55 * pow(sin(PI * fposmod(g.i, 1.0)), 2.0) * (1.0 if g.i < all.size() - 1 else 0.0)
 			b.look = _head(maxf(0.0, float(g.i) - 0.4))
+			if not far and g.i > 6.5:
+				far = true
+				_faces(b, 182.0)
+			_with_it(b, h, g.i)
 			if (acts.t - from) / beat > all.size() - 0.4:
 				break
 			await acts.ticked
@@ -171,16 +182,28 @@ func _count() -> void:
 		if round_ == 0:
 			# (back to the first one: that can't be right, or can it?)
 			var back := acts.t
+			_faces(b, 138.0)
 			while acts.t - back < 0.75:
 				g.i = lerpf(all.size() - 1.0, 0.0, smoothstep(0.0, 0.75, acts.t - back))
 				b.look = _head(g.i)
+				_with_it(b, h, g.i)
 				await acts.ticked
 			await acts.wait(0.15)
 	counting = false
+	h.turn = 0.0
 	h.free_up("r")
 	b.look = acts.you_eye()
 	await acts.wait(0.35)
 	place.done.emit("counted")
+
+
+static func _faces(m: LiveMan, yaw: float) -> void:
+	m.face(m.rig.global_position + Vector3(sin(deg_to_rad(yaw)), 0, cos(deg_to_rad(yaw))) * 4.0)
+
+
+## His shoulders go with his arm.
+func _with_it(m: LiveMan, h: ShipHands, i: float) -> void:
+	h.turn = clampf(rad_to_deg(angle_difference(m.yaw, m._yaw_to(_head(i)))) * 0.45, -24.0, 24.0)
 
 
 # ---------------------------------------------------------------- his tank
@@ -414,14 +437,15 @@ func after_it() -> void:
 	var b := acts.man("bulwark")
 	if b == null:
 		return
-	acts.loose("bulwark")
+	var h := acts.hands("bulwark")
 	b.look = acts.you_eye()
-	b.face(acts.you_eye())
 	if place.stage.me != null:
 		place.stage.me.look = b
-	await acts.wait(2.2)
+	await acts.from_behind("bulwark")
+	acts.loose("bulwark")
+	b.face(acts.you_eye())
+	await acts.wait(1.7)
 	# (your channel: two fingers on the button at his wrist)
-	var h := acts.hands("bulwark")
 	h.to("l", "wrist", func() -> Array: return [Vector3(0.06, 1.12, 0.32), Vector3(-0.92, 0.10, 0.38).normalized(), Vector3(-0.1, -0.9, -0.42).normalized(), 0.35], 0.6, Vector3(0.9, -0.55, -0.2))
 	h.to("r", "taps", func() -> Array: return [Vector3(0.115, 1.215 - 0.018 * maxf(0.0, sin(acts.t * 8.0)), 0.325), Vector3(0.62, -0.45, 0.64).normalized(), Vector3(0.15, -0.9, -0.4).normalized(), 0.30], 0.65, Vector3(0.9, -0.4, -0.2))
 	await acts.wait(2.4)

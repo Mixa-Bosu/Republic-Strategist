@@ -291,17 +291,31 @@ func field() -> void:
 
 # ================================================================ duckboards
 
-var decks: Array = []              ## [Rect2, how high]: where you stand on planks
+const BIN := 0.04                  ## metres of a walk in one entry of the list of its planks
+const SOLE := 0.02                 ## most of a boot is on a plank: then he stands on it
+const LIP := 0.17                  ## and as far his toes may be out over a hole
+
+var decks: Array = []              ## [Rect2, how high, from, along, across, how long, [lowest, highest] per BIN]: where you stand on planks
 var holes: Array = []              ## Rect2: where one is missing
 
+## (every plank ends where it ends: a boot stood in the ones that stick out)
 func lie(x: float, z: float) -> float:
 	var p := Vector2(x, z)
 	for d in decks:
-		if (d[0] as Rect2).has_point(p):
-			for h: Rect2 in holes:
-				if h.has_point(p):
-					return land(x, z) - 0.05
+		if not (d[0] as Rect2).has_point(p):
+			continue
+		var q: Vector2 = p - (d[2] as Vector2)
+		var s := q.dot(d[3])
+		var w := q.dot(d[4])
+		var ends: PackedFloat32Array = d[6]
+		var i := clampi(int(s / BIN), 0, ends.size() / 2 - 1) * 2
+		if w > ends[i] - SOLE and w < ends[i + 1] + SOLE and s > -SOLE and s < float(d[5]) + SOLE:
 			return d[1]
+		for h: Rect2 in holes:
+			if h.has_point(p):
+				var l: Vector2 = d[3]
+				var off := absf((p - h.get_center()).dot(l)) - absf(h.size.dot(l)) * 0.5
+				return land(x, z) - 0.05 if off < -LIP else float(d[1])
 	return land(x, z)
 
 
@@ -314,7 +328,10 @@ func duckboards(a: Vector2, b: Vector2, wide := 1.5, top := 0.13) -> void:
 	var across := Vector2(-along.y, along.x)
 	var lo := a.min(b) - across.abs() * wide * 0.5
 	var hi := a.max(b) + across.abs() * wide * 0.5
-	decks.append([Rect2(lo, hi - lo), top])
+	var bins := ceili(a.distance_to(b) / BIN)
+	var ends := PackedFloat32Array()
+	for i in bins:
+		ends.append_array([99.0, -99.0])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var at := 0.09
@@ -327,8 +344,19 @@ func duckboards(a: Vector2, b: Vector2, wide := 1.5, top := 0.13) -> void:
 			gone = gone or h.grow(-0.04).has_point(p)
 		if not gone:
 			var turn := Basis(Vector3.UP, atan2(-across.y, across.x) + rng.randf_range(-0.035, 0.035)) * Basis(Vector3.BACK, rng.randf_range(-0.012, 0.012)) * Basis(Vector3.RIGHT, rng.randf_range(-0.03, 0.03))
-			_plank(st, Transform3D(turn, Vector3(p.x, top - 0.02, p.y) + turn.x * rng.randf_range(-0.06, 0.06)), Vector3(wide + rng.randf_range(-0.04, 0.10), 0.04, w - 0.018))
+			var off := rng.randf_range(-0.06, 0.06)
+			var size := Vector3(wide + rng.randf_range(-0.04, 0.10), 0.04, w - 0.018)
+			_plank(st, Transform3D(turn, Vector3(p.x, top - 0.02, p.y) + turn.x * off), size)
+			for i in range(maxi(0, int((at - w * 0.5) / BIN)), mini(bins, int((at + w * 0.5) / BIN) + 1)):
+				ends[i * 2] = minf(ends[i * 2], off - size.x * 0.5)
+				ends[i * 2 + 1] = maxf(ends[i * 2 + 1], off + size.x * 0.5)
 		at += w
+	# (a hand's breadth without a plank at the end of a walk is no hole to step into)
+	for i in range(maxi(1, bins - int(0.16 / BIN)), bins):
+		if ends[i * 2] > ends[i * 2 + 1]:
+			ends[i * 2] = ends[i * 2 - 2]
+			ends[i * 2 + 1] = ends[i * 2 - 1]
+	decks.append([Rect2(lo, hi - lo).grow(0.17), top, a, along, across, long, ends])
 	for s in [-1.0, 1.0]:
 		var m: Vector2 = (a + b) * 0.5 + across * float(s) * wide * 0.33
 		_plank(st, Transform3D(Basis(Vector3.UP, atan2(-along.y, along.x)), Vector3(m.x, top - 0.10, m.y)), Vector3(long, 0.12, 0.09))

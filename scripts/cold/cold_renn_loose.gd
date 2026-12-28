@@ -53,6 +53,8 @@ void fragment() {
 }
 "
 
+const SWAYS := 0.34             # radians the droid over his desk turns, one way and back
+
 var p: LiveSet
 var steel: ColdRooms.Steel
 var things: Array = []          # [node, where, how far it goes, its axis, turns (rad/s), its own moment]
@@ -166,6 +168,8 @@ func _droids() -> void:
 		hold.add_child(r)
 		r.position = Vector3(0, -1.0, 0)
 		_hang(hold, e[0], e[2], e[3], 0.05, e[1])
+		if float(e[3]) > 0.0:
+			hold.set_meta("sways", true)
 		_limp.call_deferred(r, float(e[4]))
 
 
@@ -197,4 +201,6 @@ func tick(dt: float) -> void:
 		var o: float = e[5]
 		var far: float = e[2]
 		n.position = (e[1] as Vector3) + Vector3(sin(t * 0.23 + o), sin(t * 0.31 + o * 2.3), cos(t * 0.19 + o * 1.7)) * far
-		n.basis = Basis(e[3], t * float(e[4])) * (e[6] as Basis)
+		# (the droid over his desk only turns so far, and back again: all the way round its boots go through the desk)
+		var turned := t * float(e[4]) if not n.has_meta("sways") else signf(e[4]) * SWAYS * sin(t * absf(e[4]) / SWAYS)
+		n.basis = Basis(e[3], turned) * (e[6] as Basis)

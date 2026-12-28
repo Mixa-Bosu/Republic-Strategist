@@ -673,7 +673,7 @@ func _where() -> void:
 	p.mark("top_l", Vector3(1.0, 0, 0.9), 0.0)
 	p.mark("roof", Vector3(ROOF.x + 0.02, 0, LONG - 0.58), 0.0)
 	p.mark("roof_back", Vector3(ROOF.x - 0.35, 0, LONG - 1.55), 12.0)
-	p.mark("cup", Vector3(DESK.x + DESK_SIZE.x * 0.5 + 0.30, 0, DESK.z + 0.10), -98.0)
+	p.mark("cup", Vector3(DESK.x + DESK_SIZE.x * 0.5 + 0.43, 0, DESK.z + 0.10), -98.0)
 	p.mark("round", Vector3(0.45, 0, 3.35), 0.0)
 	p.mark("corner", Vector3(-2.7, 0, 1.6), 20.0)
 	p.mark("chair", CHAIR + Vector3(0, 0.85, 0))
@@ -959,8 +959,8 @@ func _push(id: String) -> void:
 		return
 	var began: float = p.t
 	h.to("l", "leaf", func() -> Array:
-		var on := Vector3(ROOF.x + 0.22, 1.40 + 0.01 * sin((p.t - began) * 9.0), LONG + 0.055)
-		return p.his_way(h.rig, on, Vector3(-0.12, 1.0, 0.05), Vector3(0, 0.0, 1), 0.06), 0.35, Vector3(0.75, -0.66, -0.1))
+		var on := Vector3(ROOF.x + 0.33, 1.44 + 0.01 * sin((p.t - began) * 9.0), LONG + 0.055)
+		return p.his_way(h.rig, on, Vector3(0.10, 1.0, 0.05), Vector3(0, 0.0, 1), 0.06), 0.35, Vector3(0.45, -0.88, -0.1))
 	h.lean = 7.0
 
 
@@ -973,4 +973,4 @@ func _feel(id: String) -> void:
 	h.to("l", "cup", func() -> Array:
 		var on := _cup_at + Vector3(0.0, 0.145 + 0.012 * sin((p.t - began) * 1.7), 0.0)
 		return p.his_way(h.rig, on, Vector3(-1.0, -0.08, 0.10), Vector3(0, -1, 0), 0.10), 0.7, Vector3(0.70, -0.65, -0.2))
-	h.lean = 5.0
+	h.lean = 13.0

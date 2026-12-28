@@ -16,6 +16,7 @@ const HIGH := 14.0
 const DOOR := Vector2(4.4, 3.4)  ## the loading door
 const GATE := Vector2(3.2, 2.9)  ## the inner one
 const THICK := 0.9               ## the wall out there
+const KEYS := [Vector2(0.02, 0.03), Vector2(-0.05, 0.0), Vector2(0.05, 0.03), Vector2(0.0, -0.03), Vector2(0.0, 0.05), Vector2(0.02, 0.07)]     # which ones he presses, on the panel
 
 var p                            # the place (cold_store.gd)
 var steel := ColdRooms.Steel.new()
@@ -305,7 +306,7 @@ func _outside() -> void:
 	VetKit.box(here, Vector3(0.26, 0.42, 0.03), Vector3(-DOOR.x * 0.5 - 0.72, 1.32, -0.13), wall)
 	# the sill, and the slab you stand on
 	VetKit.box(here, Vector3(DOOR.x + 0.4, 0.10, 1.3), Vector3(0, -0.05, 0.2), trim)
-	VetKit.box(here, Vector3(11, 0.4, 7.4), Vector3(0, -0.23, -3.7), _slab())
+	VetKit.box(here, Vector3(11, 0.4, 7.4), Vector3(0, -0.204, -3.7), _slab())      # (a hair under the sill: they stand on it, not over it)
 	VetKit.weld(here)
 	_panel = ColdRooms.pane(Color("ff5136"), 1.2)
 	ColdRooms.quiet(VetKit.box(p, Vector3(0.20, 0.035, 0.01), Vector3(-DOOR.x * 0.5 - 0.72, 1.47, -0.148), _panel))
@@ -436,11 +437,14 @@ func _where() -> void:
 	# between the shelves
 	p.mark("sill_l", Vector3(-0.95, 0, 1.6), 0.0)
 	p.mark("sill_r", Vector3(0.95, 0, 1.6), 0.0)
+	# (before the doorway: round its corner, not through it with half a rifle)
+	p.mark("step_l", Vector3(-1.30, 0, -1.05), 0.0)
+	p.mark("step_r", Vector3(1.25, 0, -1.10), 0.0)
 	p.mark("in", Vector3(0.05, 0, 2.6), 0.0)
 	p.mark("mid", Vector3(0.1, 0, 10.4), 0.0)
 	p.mark("lead", Vector3(-1.05, 0, 13.2), 6.0)
 	p.mark("cover", Vector3(1.25, 0, 14.6), -5.0)
-	p.mark("read", Vector3(HALF - 0.36, 0, 5.96), 90.0)
+	p.mark("read", Vector3(HALF - 0.43, 0, 6.32), 90.0)
 	p.mark("feel", Vector3(-HALF + 0.36, 0, 8.75), -90.0)
 	p.mark("back", Vector3(-0.75, 0, 4.3), 183.0)
 	p.mark("side1", Vector3(1.35, 0, 11.0), 24.0)
@@ -583,10 +587,15 @@ func _press(id: String) -> void:
 		return
 	var began: float = p.t
 	h.to("l", "keys", func() -> Array:
-		var u: float = (p.t - began - 0.5) / 0.42
-		var i := clampi(floori(u), 0, 4)
-		var on := smoothstep(0.35, 0.6, u - floorf(u)) * (1.0 - smoothstep(0.75, 1.0, u - floorf(u))) if u > 0.0 and u < 5.0 else (1.0 if u >= 5.0 else 0.0)
-		var key := Vector3(-DOOR.x * 0.5 - 0.72 + [0.02, -0.05, 0.05, 0.0, 0.0][i], 1.30 + [0.03, 0.0, 0.03, -0.03, 0.05][i], -0.215 + 0.045 * on)
+		var u: float = maxf(0.0, (p.t - began - 0.5) / 0.42)
+		var i := clampi(floori(u), 0, 5)
+		var f := u - i
+		# (over to the next one, and only then down on it; the last one he keeps down)
+		var over: Vector2 = (KEYS[maxi(i - 1, 0)] as Vector2).lerp(KEYS[i], TrooperRig.ease(clampf(f / 0.5, 0.0, 1.0)))
+		var on := smoothstep(0.45, 0.65, f) * (1.0 - (smoothstep(0.75, 1.0, f) if i < 5 else 0.0)) if u > 0.0 else 0.0
+		var key := Vector3(-DOOR.x * 0.5 - 0.72 + over.x, 1.30 + over.y, -0.215 + 0.045 * on)
+		# (and then his hand comes away from the wall: let go there it falls into it)
+		key += Vector3(0.04, -0.07, -0.20) * smoothstep(5.8, 6.7, u)
 		return p.his_way(h.rig, key, Vector3(0.12, 0.86, 0.5), Vector3(0, -0.35, 1.0), 0.32), 0.7, Vector3(0.75, -0.7, -0.1))
 
 
@@ -595,8 +604,9 @@ func _reads(id: String) -> void:
 	var h := p.hands_of(id) as ShipHands
 	if h == null:
 		return
+	# (from below, by its left corner: his fingers behind it, his thumb before it, his arm past the post)
 	h.to("l", "form", func() -> Array:
-		return p.his_way(h.rig, Vector3(HALF + 0.12, 1.36, 6.03), Vector3(0.75, 0.55, 0.45), Vector3(0.25, 0.2, 1.0), 0.45), 0.9, Vector3(0.7, -0.75, -0.2))
+		return p.his_way(h.rig, Vector3(HALF + 0.136, 1.405, 6.10), Vector3(0.15, 0.85, 0.45), Vector3(-1.0, 0.05, 0.0), 0.30) + [0.5], 0.9, Vector3(0.45, -0.85, -0.2))
 	h.lean = 7.0
 
 

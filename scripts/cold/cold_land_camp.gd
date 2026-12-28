@@ -13,6 +13,7 @@ extends RefCounted
 const HOLE := Rect2(-4.75, -4.7, 0.62, 2.2)      ## the plank walk behind the tanks has a hole in it: the step
 const TABLE := Vector2(-9.3, 2.2)                ## the card table
 const STOVE := Vector2(8.6, 0.9)
+const HATCH := Vector3(0.0, 0.80, -1.86)          ## in her hatch: its rim is at his belt
 
 var place: ColdLand
 var _t := 0.0
@@ -71,6 +72,10 @@ func build(after: bool) -> void:
 	tin.scale = Vector3.ONE * 0.8
 	_put_on("cup", TABLE.x + 0.40, TABLE.y - 0.14, 0.442, 130.0)
 	_pile_of_cards(Vector3(TABLE.x + 0.05, p.land(TABLE.x, TABLE.y) + 0.445, TABLE.y - 0.02))
+	for e: Array in [[-0.50, -0.07, 88.0, 3], [-0.20, -0.19, 4.0, 2], [0.50, 0.13, -96.0, 4]]:
+		for k: int in e[3]:
+			place.box(Vector3(0.060, 0.0016, 0.090), Vector3(TABLE.x + e[0], p.land(TABLE.x, TABLE.y) + 0.4465 + k * 0.0012, TABLE.y + e[1]) + Basis(Vector3.UP, deg_to_rad(e[2])) * Vector3(k * 0.026 - 0.03, 0, 0.006 * (k % 2)),
+				Models.mat(Color("d9d2c0"), 0.0, 0.75), props, Vector3(0, float(e[2]) + 5.0 * sin(k * 2.7), 0))
 	p.warm_lamp(Vector3(TABLE.x - 0.44, 0.98, TABLE.y - 0.1), 1.7, 6.5, false, Color("ffbd7a"))
 
 	# The stove, with the kettle on it, and stores round it.
@@ -335,22 +340,24 @@ func men(after: bool) -> void:
 		_hatch_man("crew7", 5)
 		_warm_hands("crew5")
 		return
-	# On her fender, his boots on the skirt, a mug in his hand.
+	# On the edge of her fender, his legs over the side of her, a mug in his hand
+	# and his helmet beside him.
 	var h := guns.hulls[3]
-	var i := _add("crew1", h.transform * Vector3(1.72, 0.235, -1.92), rad_to_deg(h.rotation.y) + 180.0 - 9.0, "sitting_idle", true)
+	var i := _add("crew1", h.transform * Vector3(-2.0, 0.24, -1.62), rad_to_deg(h.rotation.y) - 90.0 - 14.0, "sitting_idle", true, false)
+	_hat_of(i, h.transform * Vector3(-1.93, 0.685, -1.10), rad_to_deg(h.rotation.y) - 60.0)
 	_mug(i)
 	# Three at cards.
 	var t := p.on(TABLE.x, TABLE.y)
-	i = _add("crew2", Vector3(TABLE.x - 1.02, p.land(TABLE.x - 1.02, TABLE.y - 0.1) - 0.02, TABLE.y - 0.12), 84.0, "sitting_talking", true, false)
+	i = _add("crew2", _sat(TABLE.x - 1.28, TABLE.y - 0.12, 84.0), 84.0, "sitting_talking", true, false)
 	_seat(i)
-	_hat_of(i, p.on(TABLE.x - 1.55, TABLE.y + 0.45, 0.0), 120.0)
+	_hat_of(i, p.on(TABLE.x - 1.70, TABLE.y + 0.45, 0.0), 120.0)
 	_plays(i, 0)
-	i = _add("crew3", Vector3(TABLE.x - 0.12, p.land(TABLE.x, TABLE.y - 0.9) - 0.02, TABLE.y - 0.93), 4.0, "life/sit_chat", true)
+	i = _add("crew3", _sat(TABLE.x - 0.12, TABLE.y - 0.93, 4.0) + Vector3(0, 0.022, 0), 4.0, "life/sit_chat", true)
 	_seat(i)
 	_plays(i, 1)
-	i = _add("crew4", Vector3(TABLE.x + 1.02, p.land(TABLE.x + 1.0, TABLE.y) - 0.02, TABLE.y + 0.18), -96.0, "sitting_idle", true, false)
+	i = _add("crew4", _sat(TABLE.x + 1.28, TABLE.y + 0.18, -96.0), -96.0, "sitting_idle", true, false)
 	_seat(i)
-	_hat_of(i, p.on(TABLE.x + 1.45, TABLE.y + 0.75, 0.0), -60.0)
+	_hat_of(i, p.on(TABLE.x + 1.62, TABLE.y + 0.76, 0.0), -60.0)
 	_plays(i, 2)
 	_warm_hands("crew5")
 	# With a spanner at the second tank.
@@ -365,18 +372,25 @@ func men(after: bool) -> void:
 	t = t
 
 
+## Where he sits: as high as the mud under his boots, half a metre before him.
+func _sat(x: float, z: float, yaw: float) -> Vector3:
+	var on := Vector2(x, z) + Vector2(sin(deg_to_rad(yaw)), cos(deg_to_rad(yaw))) * 0.60
+	return Vector3(x, maxf(place.land(on.x, on.y), place.land(x, z) - 0.02), z)
+
+
 func _seat(i: Idler) -> void:
 	var s := EnvProps.named("field/camp.glb", "Stool", Color("b0a596"))
-	s.position = i.rig.position + Vector3(0, 0.0, 0) - i.rig.basis.z * 0.10
+	# (his hips are a hand's breadth ahead of where his rig stands)
+	s.position = i.rig.position + i.rig.basis.z * 0.06
 	s.rotation_degrees.y = i.rig.rotation_degrees.y + 20.0
 	props.add_child(s)
 
 
 func _hatch_man(id: String, tank: int) -> void:
 	var h: Node3D = place.get("guns").hulls[tank]
-	var i := _add(id, h.transform * Vector3(0.0, 0.62, -1.88), rad_to_deg(h.rotation.y), "life/waiting", true)
+	var i := _add(id, h.transform * HATCH, rad_to_deg(h.rotation.y), "unarmed_idle", true)
 	i.data["tank"] = h
-	i.data["at"] = Vector3(0.0, 0.62, -1.88)
+	i.data["at"] = HATCH
 	i.act = _in_hatch
 
 
@@ -422,6 +436,23 @@ func tick(dt: float) -> void:
 			i.act.call(i, dt)
 
 
+## A place for a hand that goes with his chest, however he bends: from there.
+static func _by_chest(i: Idler, at: Vector3, way: Vector3, lies: Vector3, shut: float) -> Array:
+	var c := i.rig.chest()
+	return [c * at, (c.basis * way).normalized(), (c.basis * lies).normalized(), shut]
+
+
+## The top of his own thigh, `k` of the way to his knee.
+static func _on_thigh(i: Idler, s: String, k := 0.62) -> Vector3:
+	var r := i.rig
+	return r.global_transform.affine_inverse() * r.bone_pos(s + "_thigh").lerp(r.bone_pos(s + "_calf"), k) + Vector3(0, 0.088, 0)
+
+
+## From one place for a hand to the next, `k` of the way.
+static func _from_to(a: Array, b: Array, k: float) -> Array:
+	return [(a[0] as Vector3).lerp(b[0], k), (a[1] as Vector3).normalized().slerp((b[1] as Vector3).normalized(), k), (a[2] as Vector3).normalized().slerp((b[2] as Vector3).normalized(), k), lerpf(a[3], b[3], k)]
+
+
 ## A mug on his knee, and now and then up to his chin.
 func _drinks(i: Idler, dt: float) -> void:
 	var m: Node3D = i.data.mug
@@ -434,14 +465,18 @@ func _drinks(i: Idler, dt: float) -> void:
 	var k := smoothstep(0.0, 1.0, float(i.data.up))
 	var tip := smoothstep(0.75, 1.0, float(i.data.up))
 	i.hands.to("r", "mug", func() -> Array:
-		var at := Vector3(-0.17, 0.66, 0.40).lerp(Vector3(-0.055, 1.045, 0.315), k) + Vector3(-0.05, 0.02, 0.0) * sin(k * PI)
-		return [at, Vector3(0.62, 0.12 + 0.35 * tip, 0.75).normalized(), Vector3(0.75, 0.05, -0.62).normalized(), 0.55], 0.01, Vector3(-0.85, -0.55, -0.2))
-	i.hands.to("l", "knee", func() -> Array: return [Vector3(0.15, 0.545, 0.36), Vector3(-0.12, -0.32, 0.93), Vector3(0.05, -0.95, -0.3), 0.18], 0.01, Vector3(0.9, -0.3, -0.35))
+		var low := _on_thigh(i, "r", 0.70) + Vector3(-0.045, 0.055, 0.0)
+		var chin := i.rig.global_transform.affine_inverse() * i.rig.bone_pos("head") + Vector3(-0.055, 0.0, 0.19)
+		var at := low.lerp(chin, k) + Vector3(-0.05, 0.02, 0.0) * sin(k * PI)
+		return [at, Vector3(0.62, 0.12 + 0.35 * tip, 0.75).normalized(), Vector3(0.75, 0.05, -0.62).normalized(), 0.55], 0.01, Vector3(0.85, -0.65, -0.25))
+	i.hands.to("l", "knee", func() -> Array: return [_on_thigh(i, "l", 0.66), Vector3(-0.22, -0.12, 0.96), Vector3(0.05, -0.98, -0.12), 0.18], 0.01, Vector3(0.9, -0.3, -0.35))
 	i.hands.head = Vector2(0.0, -7.0 * tip)
 
 
 ## Cards in his left hand; every so often the right one takes one out of it and
 ## lays it on the crate.
+const FAN := Vector3(0.11, 0.115, 0.315)          ## where his cards are, from the middle of his chest
+
 func _plays(i: Idler, seat: int) -> void:
 	i.data["fan"] = fan([4, 3, 5][seat])
 	place.add_child(i.data.fan)
@@ -455,20 +490,20 @@ func _cards(i: Idler, _dt: float) -> void:
 		i.hands.keep(f, "l", Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, 0.0), Vector3(0.0, 0.030, 0.075)))
 		i.hands.closed["l"] = 0.62
 	var seat: int = i.data.seat
-	i.hands.to("l", "fan", func() -> Array: return [Vector3(0.10, 0.80 + 0.006 * sin(i.t * 1.3), 0.33), Vector3(-0.42, 0.55, 0.72).normalized(), Vector3(-0.86, 0.10, -0.40).normalized(), 0.62], 0.01, Vector3(0.9, -0.55, -0.2))
+	i.hands.to("l", "fan", func() -> Array: return _by_chest(i, FAN + Vector3(0, 0.006 * sin(i.t * 1.3), 0), Vector3(-0.42, 0.62, 0.66), Vector3(-0.90, 0.0, -0.42), 0.62), 0.01, Vector3(0.9, -0.75, -0.2))
 	# Fourteen seconds a round, a third of it each.
 	var u := fposmod(i.t * 0.0 + _t + 14.0 - seat * 4.6, 14.0)
-	var out := smoothstep(0.9, 1.7, u) - smoothstep(2.3, 3.3, u)
-	var pick := smoothstep(0.0, 0.7, u) - smoothstep(0.9, 1.7, u)
-	var goal := i.rig.global_transform.affine_inverse() * Vector3(TABLE.x + 0.03, place.land(TABLE.x, TABLE.y) + 0.485, TABLE.y)
+	var out := smoothstep(0.9, 1.8, u) - smoothstep(2.3, 3.4, u)
+	var pick := smoothstep(0.0, 0.8, u) - smoothstep(0.9, 1.8, u)
 	i.hands.to("r", "play", func() -> Array:
-		var rest := Vector3(-0.15, 0.56, 0.34)
-		var at := rest.lerp(Vector3(0.05, 0.86, 0.36), pick).lerp(goal, out) + Vector3(0, 0.10 * sin(PI * clampf(out, 0.0, 1.0)), 0)
-		var way := Vector3(0.10, -0.32, 0.93).lerp(Vector3(0.55, 0.25, 0.75), pick).lerp(Vector3(0.05, -0.40, 0.9), out).normalized()
-		var lies := Vector3(-0.05, -0.95, -0.3).lerp(Vector3(0.6, -0.1, -0.75), pick).lerp(Vector3(0.0, -0.92, -0.35), out).normalized()
-		return [at, way, lies, 0.18 + 0.35 * maxf(pick, out)], 0.01, Vector3(-0.9, -0.45, -0.25))
-	i.hands.head = Vector2(0.0, 15.0 * (1.0 - 0.5 * absf(sin(i.t * 0.21))))
-	i.hands.lean = 5.0 + 9.0 * out
+		var rest := [_on_thigh(i, "r"), Vector3(0.20, -0.12, 0.97), Vector3(-0.05, -0.98, -0.12), 0.18]
+		var takes := _by_chest(i, FAN + Vector3(-0.075, 0.045, 0.045), Vector3(0.62, 0.35, 0.70), Vector3(0.68, -0.25, -0.70), 0.50)
+		# (onto the edge of the crate, before him: nobody gets up for a card)
+		var down := [Vector3(-0.07, 0.565, 0.655), Vector3(0.10, -0.42, 0.9), Vector3(0.05, -0.90, -0.42), 0.50]
+		return _from_to(_from_to(rest, takes, pick), down, out), 0.01, Vector3(0.9, -0.60, -0.25))
+	i.hands.head = Vector2(0.0, 13.0 * (1.0 - 0.5 * absf(sin(i.t * 0.21))))
+	# (the one in the middle has his elbows on his knees all evening: here he sits up)
+	i.hands.lean = [4.0, -17.0, 4.0][seat] + 16.0 * out
 
 
 ## His hands over the plate of the stove, turned over now and then, rubbed.
@@ -515,7 +550,7 @@ func _turns(i: Idler, _dt: float) -> void:
 	var rest := smoothstep(0.0, 0.5, u - 2.4) - smoothstep(0.5, 1.0, u - 2.4)
 	i.hands.to("r", "nut", func() -> Array:
 		var a := lerpf(0.65, -0.55, pull)
-		return [Vector3(-0.10 - 0.16 * cos(a), 0.80 + 0.17 * sin(a), 0.50 - 0.03 * rest), Vector3(cos(a) * 0.75, -sin(a) * 0.75, 0.62).normalized(), Vector3(-sin(a) * 0.4, -cos(a) * 0.9, 0.1).normalized(), 0.95], 0.01, Vector3(-0.9, -0.3, -0.35))
+		return [Vector3(-0.10 - 0.16 * cos(a), 0.80 + 0.17 * sin(a), 0.50 - 0.03 * rest), Vector3(cos(a) * 0.75, -sin(a) * 0.75, 0.62).normalized(), Vector3(-sin(a) * 0.4, -cos(a) * 0.9, 0.1).normalized(), 0.95], 0.01, Vector3(0.9, -0.3, -0.35))
 	i.hands.to("l", "lean", func() -> Array: return [Vector3(0.27, 0.93, 0.50), Vector3(-0.25, 0.35, 0.9).normalized(), Vector3(0.0, -0.75, 0.65).normalized(), 0.2], 0.01, Vector3(0.9, -0.5, -0.3))
 	i.hands.lean = 14.0
 	i.hands.head = Vector2(-4.0, 14.0)
@@ -528,8 +563,8 @@ func _in_hatch(i: Idler, _dt: float) -> void:
 	i.rig.global_transform = Transform3D(h.global_basis.orthonormalized(), h.global_transform * (i.data.at as Vector3))
 	for s in ["l", "r"]:
 		var d := 1.0 if s == "l" else -1.0
-		i.hands.to(s, "rim", func() -> Array: return [Vector3(d * 0.30, 1.13, 0.27), Vector3(-d * 0.55, -0.08, 0.83).normalized(), Vector3(0.0, -1.0, 0.0), 0.25], 0.01, Vector3(1.0, 0.0, -0.4))
-	i.hands.lean = 9.0
+		i.hands.to(s, "rim", func() -> Array: return [Vector3(d * 0.385, 1.052, 0.10 + 0.05 * d), Vector3(d * 0.12, -0.12, 0.98).normalized(), Vector3(d * 0.10, -0.98, -0.10).normalized(), 0.22], 0.01, Vector3(0.75, -0.05, -0.75))
+	i.hands.lean = 4.0
 	i.hands.head = Vector2(16.0 * sin(i.t * 0.23) + 7.0 * sin(i.t * 0.61), 2.0)
 
 
@@ -541,4 +576,5 @@ func _dozes(i: Idler, _dt: float) -> void:
 	i.hands.lean = 3.0 + 2.0 * sin(i.t * 1.1)
 	for s in ["l", "r"]:
 		var d := 1.0 if s == "l" else -1.0
-		i.hands.to(s, "lap", func() -> Array: return [Vector3(d * 0.05, 0.36 + 0.006 * sin(i.t * 1.1), 0.24 + d * 0.03), Vector3(-d * 0.9, -0.1, 0.35).normalized(), Vector3(0.0, -0.6, -0.8).normalized(), 0.35], 0.01, Vector3(0.9, -0.4, -0.3))
+		# (his arms over his knees, one hand on the other)
+		i.hands.to(s, "knees", func() -> Array: return [Vector3(d * 0.035, 0.475 + 0.010 * d + 0.004 * sin(i.t * 1.1), 0.49 + d * 0.015), Vector3(-d * 0.80, -0.30, 0.50).normalized(), Vector3(-d * 0.10, -0.85, -0.50).normalized(), 0.35], 0.01, Vector3(1.0, -0.22, -0.1))

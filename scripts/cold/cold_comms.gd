@@ -277,7 +277,8 @@ func _works(delta: float) -> void:
 	var bar := _rag.get_parent() as Node3D
 	var u := bar.global_basis.orthonormalized()
 	var t := _clock * 4.3
-	var there := 0.03 + (0.17 * sin(t) + 0.05 * sin(_clock * 1.1)) * on
+	# (no further to his left than his right arm goes with a bend in it)
+	var there := -0.05 + (0.15 * sin(t) + 0.04 * sin(_clock * 1.1)) * on
 	_rag.position.x = lerpf(_rag.position.x, there, 1.0 - exp(-12.0 * delta))
 	_rag.rotation.x = 0.16 * sin(t + 0.6) * on
 	# (whom he waves at stands off to his right)
@@ -286,10 +287,10 @@ func _works(delta: float) -> void:
 	_rig.nudge("head", 16.0 * on - 4.0 * w, 6.0 * sin(t - 0.5) * on - 34.0 * w)
 	var rubs := _rag.global_position + u.y * (BAR_R + 0.03) * SIZE
 	var swing := sin(_clock * 7.4) * smoothstep(0.6, 1.0, _off)
-	var up := bar.to_global(Vector3(-0.44 + 0.15 * swing, 0.80 - 0.03 * swing * swing, -0.26))
-	var at := rubs.lerp(up, w) + (u.z * 0.16 - u.x * 0.05) * SIZE * sin(w * PI)
+	var up := bar.to_global(Vector3(-0.43 + 0.12 * swing, 0.48 - 0.03 * swing * swing, -0.31))
+	var at := rubs.lerp(up, w) + (u.z * 0.05 - u.x * 0.05) * SIZE * sin(w * PI)
 	var tips := (u.z + u.x * 0.35).normalized().slerp((u.y + u.x * 0.5 * swing - u.x * 0.1).normalized(), w)
 	var palm := (-u.y).slerp((u.z - u.x * 0.55).normalized(), w)
-	_rig.lay_hand("r", at, tips, palm, Vector3(-0.9, -0.55 * w + 0.1, -0.55 * on), lerpf(0.22, 0.05, w))
+	_rig.lay_hand("r", at, tips, palm, Vector3(-0.9 + 0.5 * w, 0.1 - 1.1 * w, -0.55 + 0.40 * w), lerpf(0.22, 0.05, w))     # (waving, his elbow hangs under his hand)
 	var l := bar.global_position + u.x * 0.40 * SIZE + u.y * (BAR_R + 0.018) * SIZE
 	_rig.lay_hand("l", l, (u.z - u.x * 0.25).normalized(), -u.y, Vector3.ZERO, 0.3)

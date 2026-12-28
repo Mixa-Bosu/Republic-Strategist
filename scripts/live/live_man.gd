@@ -404,7 +404,7 @@ func tick(delta: float) -> void:
 		body.afloor = false
 		body.still = false
 		# (a man on a seat has his boots where his clip has them)
-		var stands := not seated and (doing != STAND or pose == "")
+		var stands := not seated and (doing != STAND or pose == "" or pose in LOOSE)
 		body.floor_at = stage.floor_y if stands and stage.place != null and stage.place.floor_at.is_valid() else Callable()
 		seated = false
 		body.upright = doing == TURN or (doing == STAND and pose == "")

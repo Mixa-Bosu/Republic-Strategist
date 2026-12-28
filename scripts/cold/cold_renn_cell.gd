@@ -43,7 +43,7 @@ func _init(place: LivePlace, brig: Node3D, cell: Vector3, bars: Node3D, bars_lam
 	p = place
 	var up: Node3D = brig
 	at = Transform3D(Basis(Vector3.UP, deg_to_rad(11.0)), cell + SEAT)      # (turned to where you'll stand: he sees you between two bars, and you him)
-	p.mark("renn_front", cell + Vector3(0.33, 0, 1.31), 194.0)
+	p.mark("renn_front", cell + Vector3(0.38, 0, 1.52), 194.0)      # (your toes just clear of the ring the cage stands on)
 	p.mark("renn_side", cell + Vector3(1.16, 0, 1.36), 220.0)
 	var steel := VetKit.worn(Color("3a414a"), 0.4, 0.5, 0.5, 0.6, 0.0)
 	var seat := VetKit.lathe(up, [[0.0, 0.0], [0.15, 0.0], [0.15, 0.02], [0.05, 0.05], [0.05, 0.345], [0.17, 0.385], [0.17, 0.42], [0.0, 0.42]], steel, Vector3.ZERO, 28)

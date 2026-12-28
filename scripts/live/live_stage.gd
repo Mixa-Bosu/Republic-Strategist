@@ -783,8 +783,11 @@ func ear() -> Vector3:
 func clips_near(m: LiveMan) -> Dictionary:
 	var out := {}
 	for o: LiveMan in men.values():
-		if o != m and o.pos().distance_to(m.pos()) < 6.0:
-			out[o.clip] = out.get(o.clip, 0) + 1
+		var off := o.pos().distance_to(m.pos())
+		if o != m and off < 6.0:
+			# (in a crowd every way of standing is somebody's: the men right beside
+			# him count for the most then)
+			out[o.clip] = out.get(o.clip, 0) + (6 if off < 2.4 else 1)
 	return out
 
 

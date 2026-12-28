@@ -24,6 +24,7 @@
 [look renn rook]
 [look b1 renn]
 [look b5 renn]
+[do settled]
 [walk rook rook]
 [fade in 1]
 [wait 2]

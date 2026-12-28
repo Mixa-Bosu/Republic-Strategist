@@ -12,6 +12,7 @@ signal ticked
 
 const APART := 0.80                    ## metres between two men who shake hands
 const HIGH := 1.10                     ## how high their hands are
+const ColdPoint := preload("res://scripts/cold/cold_rooms_point.gd")
 
 var place: ColdLand
 var t := 0.0
@@ -47,6 +48,8 @@ func _nobody_frozen() -> void:
 	if s.me != null and s.own != null and s.own.on and s.me.rig != null and not s.me.rig.visible and not s.me.hidden:
 		s.me.rig.visible = true
 	for m: LiveMan in s.men.values():
+		if m.body != null:
+			m.body.across = 0.16         # (the planks: a boot half off them lies over their edge)
 		if is_instance_valid(m.rig) and m.man != null and not m.free and m.pose in LiveMan.LOOSE and m.clip == m.pose and m.man.anim == m.pose and (m.man.clip_left() < 0.8 or m._ran_out()):
 			m.pose = LiveMan.LOOSE[1 - LiveMan.LOOSE.find(m.pose)]
 			m._play(m.pose, 0.7)
@@ -124,6 +127,17 @@ func loose(id: String, on := true) -> void:
 	else:
 		m.pose = ""
 		m.stood = randf_range(2.5, 9.0)
+
+
+## He had his hands behind his back: they come round his hips, one a little
+## later than the other, before he does anything else with them. (One clip
+## laid over the other would wring both elbows on the way.)
+func from_behind(id: String) -> void:
+	var h := hands(id)
+	for s in ["l", "r"]:
+		var d := 1.0 if s == "l" else -1.0
+		h.to(s, "side", func() -> Array: return [Vector3(d * 0.335, 0.87, 0.03), Vector3(-d * 0.05, -1.0, 0.16).normalized(), Vector3(-d, 0.0, -0.15).normalized(), 0.30], 0.30 if s == "l" else 0.42, Vector3(0.55, -0.2, -1.0))
+	await wait(0.5)
 
 
 # ---------------------------------------------------------------- the handshake
@@ -284,8 +298,17 @@ func point(id: String, at: Callable, side := "") -> String:
 	var s := side
 	if s == "":
 		s = "l" if (his(m) * (at.call() as Vector3)).x > 0.0 else "r"
+	finger(h, s, "point")
 	h.to(s, "point", func() -> Array: return aim(m, s, at.call()), 0.75, Vector3(0.9, -0.55, -0.3))
 	return s
+
+
+## While that hand is at `job`, its first finger is straight and the others shut.
+static func finger(h: ShipHands, s: String, job: String) -> void:
+	var key := "points_%s_%s" % [s, job]
+	if not h.has_meta(key):
+		h.set_meta(key, true)
+		ColdPoint.on(h, s, job)
 
 
 static func aim(m: LiveMan, s: String, at: Vector3, long := 0.60) -> Array:
@@ -294,6 +317,11 @@ static func aim(m: LiveMan, s: String, at: Vector3, long := 0.60) -> Array:
 	var way := (g - sh).normalized()
 	way.y = clampf(way.y, -0.62, 0.45)
 	way.z = maxf(way.z, 0.05)
+	# (what is on his other side, or behind him, while he still turns: his arm waits
+	# for his body and doesn't go across his chest)
+	var out := way.x if s == "l" else -way.x
+	if out < -0.22:
+		way = Vector3(-0.22 if s == "l" else 0.22, way.y, maxf(way.z, 0.75))
 	way = way.normalized()
 	return [sh + way * long, way, Vector3(-0.35 if s == "l" else 0.35, -0.9, 0.05), 0.24]
 
@@ -320,9 +348,10 @@ func greet() -> void:
 	quick = false
 	shown = false
 	told = false
-	b.pose = ""
+	from_behind("bulwark")
 	b.look = null
-	await wait(0.35)
+	await wait(0.45)
+	b.pose = ""
 	b.pace = 1.62
 	var you := place.stage.me
 	var goal := _before(b, you)
@@ -334,7 +363,7 @@ func greet() -> void:
 	var h := ShipHands.of(b)
 	for s in ["l", "r"]:
 		var d := 1.0 if s == "l" else -1.0
-		h.to(s, "open", func() -> Array: return [Vector3(d * 0.50, 1.10 + 0.02 * sin(t * 6.0 + d), 0.34), Vector3(d * 0.55, 0.12, 0.83).normalized(), Vector3(-d * 0.30, 0.90, 0.25).normalized(), 0.10], 0.7 if s == "l" else 0.85, Vector3(0.9, -0.6, -0.4))
+		h.to(s, "open", func() -> Array: return [Vector3(d * 0.50, 1.10 + 0.02 * sin(t * 6.0 + d), 0.34), Vector3(d * 0.50, 0.14, 0.85).normalized(), Vector3(-d * 0.62, 0.72, 0.30).normalized(), 0.10], 0.7 if s == "l" else 0.85, Vector3(0.9, -0.6, -0.4))
 	b.look = you if place.stage.view == "room" else null
 	await until(func() -> bool: return b.pos().distance_to(Vector2(goal.x, goal.z)) < 1.9, 6.0)
 	h.free_up("l")
@@ -464,7 +493,7 @@ func hatch_rang() -> void:
 	if run != _run:
 		return
 	var h := hands("bulwark")
-	h.to("l", "soup", func() -> Array: return [Vector3(0.30, 1.13 + 0.012 * sin(t * 5.0), 0.36), Vector3(0.42, 0.18, 0.88).normalized(), Vector3(-0.25, 0.95, 0.10).normalized(), 0.14], 0.55, Vector3(0.85, -0.65, -0.3))
+	h.to("l", "soup", func() -> Array: return [Vector3(0.30, 1.13 + 0.012 * sin(t * 5.0), 0.36), Vector3(0.42, 0.18, 0.88).normalized(), Vector3(-0.62, 0.74, 0.20).normalized(), 0.14], 0.55, Vector3(0.85, -0.65, -0.3))
 	h.head = Vector2(5.0, 7.0)
 	await wait(1.35)
 	h.free_up("l")

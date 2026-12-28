@@ -10,9 +10,11 @@ extends RefCounted
 ##   [do sits ID]       he sits on the edge of a bunk (his mark is one)
 ##   [do point gauge]   he points at a pair of legs ([do hands gauge]: enough)
 ##   [do line ID ID..]  who comes out behind whom
+##   [do eyes ID WHO]   whom one of them looks at, once they're off ("off": where he's going)
 ##   [do out]           they set off, a hand on the shoulder in front ([wait_cue out]
 ##                      once they're past you)
 
+const ColdPoint := preload("res://scripts/cold/cold_rooms_point.gd")
 const HALF := 2.0                 # half the corridor
 const HIGH := 3.3
 const BACK := -3.4                # the door you came by
@@ -21,6 +23,7 @@ const DEEP := 3.0
 const SIDE := Vector2(3.4, 6.2)   # the bars at the sides, from z to z
 const STEP := 0.13                # from one bar to the next
 const SEAT := 0.43
+const KEYS := [Vector2(1.27, 6.97), Vector2(1.32, 6.88), Vector2(1.23, 6.92), Vector2(1.39, 6.92)]     # on the lock: how high, and z
 
 var p                             # the place (cold_store.gd)
 var steel := ColdRooms.Steel.new()
@@ -61,6 +64,8 @@ func build() -> void:
 	_lights()
 	_where()
 	chain = ColdChain.new(p)
+	chain.sees = true
+	chain.arm = 0.70
 	chain.in_the_way = func() -> Vector2: return p.stage.you_at() if p.stage != null else Vector2(99, 99)
 
 
@@ -277,7 +282,7 @@ func _where() -> void:
 	p.mark("lock", Vector3(-HALF + 0.62, 0, 6.78), -90.0)
 	p.mark("lock_back", Vector3(-HALF + 0.55, 0, 6.35), 60.0)
 	p.mark("door", Vector3(-1.05, 0, BACK + 1.1), 176.0)
-	p.mark("by_side", Vector3(1.30, 0, 2.75), 22.0)
+	p.mark("by_side", Vector3(1.42, 0, 2.72), 22.0)
 	p.mark("pier", Vector3(HALF - 0.55, 0, 6.85), -24.0)
 	
 	p.mark("wall_r", Vector3(1.55, 0, 0.6), 166.0)
@@ -288,11 +293,11 @@ func _where() -> void:
 	p.mark("bars", Vector3(-0.20, 0, FRONT + 0.40), 178.0)
 	p.mark("bars_l", Vector3(0.62, 0, FRONT + 0.46), 196.0)
 	p.mark("bars_r", Vector3(-1.0, 0, FRONT + 0.52), 160.0)
-	p.mark("bunk_l", Vector3(HALF - 0.62, 0, FRONT + 1.45), -90.0)
-	p.mark("bunk_r", Vector3(-HALF + 0.62, 0, FRONT + 2.05), 90.0)
+	p.mark("bunk_l", Vector3(HALF - 0.54, 0, FRONT + 1.45), -90.0)
+	p.mark("bunk_r", Vector3(-HALF + 0.54, 0, FRONT + 2.05), 90.0)
 	p.mark("lean", Vector3(-0.72, 0, FRONT + DEEP - 0.32), 172.0)
 	p.mark("side_bars", Vector3(HALF + 0.52, 0, 4.15), -92.0)
-	p.mark("side_bunk", Vector3(HALF + 2.13, 0, 5.15), -90.0)
+	p.mark("side_bunk", Vector3(HALF + 2.21, 0, 5.15), -90.0)
 	p.mark("side_mid", Vector3(HALF + 1.05, 0, 5.72), -120.0)
 	# what there is to look at
 	p.mark("legs", Vector3(-0.95, 0.55, 6.0))
@@ -382,6 +387,10 @@ func cue(what: String, args: Array) -> bool:
 				h.free_up()
 				h.head = Vector2.ZERO
 			return true
+		"eyes":
+			# (once he's in the line: [look] would take him out of it)
+			_looks(String(args[0]), String(args[1]))
+			return true
 		"line":
 			_line = args.duplicate()
 			return true
@@ -413,11 +422,12 @@ func _hold(id: String) -> void:
 		else:
 			var first := -HALF + 0.16 + STEP * 0.5
 			bar = Vector3(first + STEP * roundf((on.x - first) / STEP), 0, FRONT)
-		bar -= to_it * 0.028
-		bar.y = 1.43 if s == "l" else 1.27
+		# (from beside it: his palm on the outer side of the bar, his wrist straight)
+		bar += left * k * 0.016
+		bar.y = 1.37 if s == "l" else 1.22
 		h.to(s, "bar", func() -> Array:
-			return p.his_way(h.rig, bar, left * k * 0.72 + to_it * 0.69, left * -k * 0.69 + to_it * 0.72, 0.95),
-			0.01 if p.t < 0.5 else 0.7, Vector3(0.62 * k, -0.78, -0.1))
+			return p.his_way(h.rig, bar, to_it * 0.90 - left * k * 0.10 + Vector3.UP * 0.30, left * -k, 0.95),
+			0.01 if p.t < 0.5 else 0.7, Vector3(0.62, -0.78, -0.1))
 	h.lean = 3.0
 
 
@@ -427,12 +437,27 @@ func _press(id: String) -> void:
 		return
 	var began: float = p.t
 	h.to("l", "keys", func() -> Array:
-		var u: float = (p.t - began - 0.35) / 0.36
+		var u: float = maxf(0.0, (p.t - began - 0.35) / 0.40)
 		var i := clampi(floori(u), 0, 3)
-		var f := u - floorf(u)
-		var on := smoothstep(0.3, 0.55, f) * (1.0 - smoothstep(0.75, 1.0, f)) if u > 0.0 and u < 3.0 else (1.0 if u >= 3.0 else 0.0)
-		var key := Vector3(-HALF + 0.205 - 0.04 * on, 1.27 + [0.0, 0.05, -0.04, 0.15][i], 6.92 + [0.05, -0.04, 0.0, 0.0][i])
+		var f := u - i
+		# (over to the next one, and only then down on it; the last one he keeps down)
+		var over: Vector2 = (KEYS[maxi(i - 1, 0)] as Vector2).lerp(KEYS[i], TrooperRig.ease(clampf(f / 0.5, 0.0, 1.0)))
+		var on := smoothstep(0.45, 0.65, f) * (1.0 - (smoothstep(0.75, 1.0, f) if i < 3 else 0.0)) if u > 0.0 else 0.0
+		var key := Vector3(-HALF + 0.205 - 0.04 * on, over.x, over.y)
 		return p.his_way(h.rig, key, Vector3(-0.5, 0.86, 0.1), Vector3(-1.0, -0.35, 0.0), 0.32), 0.55, Vector3(0.75, -0.7, -0.1))
+
+
+func _looks(id: String, at: String) -> void:
+	if p.stage == null or p.stage.out(id) or not p.stage.has_man(id):
+		return
+	var m: LiveMan = p.stage.men[p.stage.key(id)]
+	m.look = null
+	m.next_look = Vector3.INF
+	m.looks = Vector3.INF
+	if p.stage.has_man(at):
+		m.look = p.stage.men[p.stage.key(at)]
+	elif p.marks.has(at):
+		m.look = (p.marks[at] as Transform3D).origin
 
 
 ## On the edge of his bunk (the mark is his seat's).
@@ -448,14 +473,16 @@ func _point(id: String) -> void:
 	if h == null:
 		return
 	h.to("r", "legs", func() -> Array:
-		var at: Vector3 = h.rig.position + Vector3(0.10, 1.12, -0.46)
-		return p.his_way(h.rig, at, Vector3(-0.22, -0.42, -0.9), Vector3(0.2, -0.85, 0.35), 0.35), 0.5, Vector3(-0.7, -0.75, -0.2))
+		var sh := Vector3(-0.18, 1.40, 0.02)
+		var way: Vector3 = (h.rig.global_transform.affine_inverse() * (p.global_transform * (p.marks["legs"] as Transform3D).origin) - sh).normalized()
+		return [sh + way * 0.605, way + Vector3(0.0, 0.16, 0.0), Vector3(0.80, -0.55, 0.05), 0.4], 0.55, Vector3(0.8, -0.7, -0.3))
+	ColdPoint.on(h, "r", "legs")
 
 
 # ================================================================ and out they come
 
 func _out() -> void:
-	var trunk := [Vector2(0.35, 6.3), Vector2(0.62, 4.6), Vector2(0.72, 1.5), Vector2(0.30, BACK + 0.9), Vector2(0.0, BACK - 0.6), Vector2(0.0, BACK - 4.0)]
+	var trunk := [Vector2(0.35, 6.3), Vector2(0.46, 4.6), Vector2(0.50, 2.6), Vector2(0.45, 1.0), Vector2(0.20, BACK + 0.9), Vector2(0.0, BACK - 0.6), Vector2(0.0, BACK - 4.0)]
 	for i in _line.size():
 		var id := String(_line[i])
 		if p.stage == null or p.stage.out(id) or not p.stage.has_man(id):
@@ -464,7 +491,7 @@ func _out() -> void:
 		var at := m.pos()
 		var way := trunk.duplicate()
 		if at.x > HALF:
-			way = [Vector2(HALF + 0.35, 4.75), Vector2(1.35, 4.45)] + trunk.slice(2)
+			way = [Vector2(HALF + 0.35, 4.85), Vector2(1.45, 4.75), Vector2(0.80, 4.0)] + trunk.slice(2)
 		elif at.y > FRONT + 0.9:
 			way.push_front(Vector2(0.05, FRONT + 0.75))
 		var h := ShipHands.of(m)

@@ -75,6 +75,7 @@ var lying: CrewRest           # he's in bed: that has the last word on him
 var legs: RefCounted          # what has his hips and his legs instead: getting in to a mess table (CrewBench), sweeping (CrewBroom)
 var loose := false            # his arms hang free, to swing as he turns
 var floor_at := Callable()    # how high the floor is at an (x, z), where it isn't level: a ramp, a step
+var across := 0.0             # metres: off an edge no higher than this he may stand with his heel up on it and his toes down (a plank in the mud, no stairs)
 var after := Callable()       # what has his hands once he's posed: after.call(delta)
 var head := Transform3D.IDENTITY   # from his model at rest to where his head is now (world)
 var back := Transform3D.IDENTITY   # and his chest, with what's on his back
@@ -890,7 +891,10 @@ func _floor_under(f: Foot, me: Transform3D, foot: Basis, delta: float) -> void:
 		h.append(float(floor_at.call(Vector2(p.x, p.z))))
 	var lie := (float(h[2]) - float(h[0])) / (HEEL + TOES)
 	var y := float(h[0]) + lie * HEEL
-	if absf(float(h[1]) - (float(h[0]) + float(h[2])) * 0.5) > 0.02:
+	var off_it := float(h[0]) - float(h[2])
+	if off_it > 0.02 and off_it < across and float(h[0]) - float(h[1]) > 0.02 and (f.down or _flat(at - me.origin).dot(_flat(me.basis.z)) > 0.1):
+		pass
+	elif absf(float(h[1]) - (float(h[0]) + float(h[2])) * 0.5) > 0.02:
 		# The edge of a step. Up it goes on the ball of his foot, down it's what's
 		# under most of it, and while it's behind him it stays up till it's past.
 		y = maxf(h[1], h[3])
