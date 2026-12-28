@@ -1248,9 +1248,7 @@ func _once(p: CPUParticles3D, burst := 0.85) -> void:
 
 func _quake(k: float) -> void:
 	Sfx.play_at("hull_quake", ship, 2.0 * k)
-	for s in _sparks:
-		if rng.randf() < k:
-			s.next = minf(float(s.next), rng.randf() * 0.5)
+	jolt_wires(0.5, k)
 	# dust off the roof, near whoever is watching
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var at := (cam.global_position - cam.global_basis.z * 9.0) if cam != null else Vector3(15, 0, -15)

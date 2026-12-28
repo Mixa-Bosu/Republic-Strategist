@@ -178,7 +178,7 @@ static func grunt(who: String, family: String, opts := {}) -> bool:
 	if got.is_empty():
 		return false
 	_spoke[key] = now
-	var p := mouth(at, opts.get("radio", false), float(opts.get("unit", 18.0)))
+	var p := mouth(at, opts.get("radio", false), float(opts.get("unit", 18.0)), who)
 	if p == null:
 		return false
 	p.set("stream", got[0])
@@ -197,8 +197,10 @@ static func ratio(semitones: float) -> float:
 
 ## Something to speak from: a player on the voices' own bus, in the air or
 ## (at) on a node in the 3D world, where it moves along with him.
-static func mouth(at: Node3D = null, radio := false, unit := 4.0) -> Node:
+static func mouth(at: Node3D = null, radio := false, unit := 4.0, who := "") -> Node:
 	var bus := _bus(radio)
+	if not radio and float(info(who).get("mask", 0.0)) > 0.0:
+		bus = _mask_bus()
 	if at != null:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.bus = bus
@@ -257,6 +259,40 @@ static func _bus(radio: bool) -> StringName:
 			AudioServer.add_bus_effect(r, e)
 		AudioServer.set_bus_volume_db(v, LEVEL_DB[level()])
 	return &"VoiceRadio" if radio else &"Voice"
+
+
+## Your own voice (Casper, Dec 27: "I want the generals mumbles (ourselves) to
+## be more muffled and mysterious"): it comes through the half mask and out of
+## the hood. The mask takes the bottom and the top off, the hollow behind it
+## hums along (eq: dB at 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz), and a
+## little of it stays under the hood.
+const MASK := {"eq": [-24, -20, -13, 1, 6, 1, -12, -24, -24, -24], "cloth": 1500.0, "hood": 0.2, "gain": -2.0}
+
+static func _mask_bus() -> StringName:
+	if AudioServer.get_bus_index("VoiceMask") < 0:
+		var into := _bus(false)
+		AudioServer.add_bus()
+		var m := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(m, "VoiceMask")
+		AudioServer.set_bus_send(m, into)
+		AudioServer.set_bus_volume_db(m, MASK.gain)
+		var hollow := AudioEffectEQ10.new()
+		for i in 10:
+			hollow.set_band_gain_db(i, MASK.eq[i])
+		var cloth := AudioEffectLowPassFilter.new()
+		cloth.cutoff_hz = MASK.cloth
+		cloth.db = AudioEffectFilter.FILTER_12DB
+		var hood := AudioEffectReverb.new()
+		hood.room_size = 0.3
+		hood.damping = 0.8
+		hood.spread = 0.5
+		hood.hipass = 0.15
+		hood.predelay_msec = 18.0
+		hood.predelay_feedback = 0.25
+		hood.wet = MASK.hood
+		for e in [hollow, cloth, hood]:
+			AudioServer.add_bus_effect(m, e)
+	return &"VoiceMask"
 
 
 ## 0 off, 1 quiet, 2 on (kept in user://ui.cfg).

@@ -66,7 +66,8 @@ func say(his: LiveMan, voice: String, shown: String, colour: Color, text: String
 	_name.text = shown
 	_name.visible = shown != ""
 	_name.add_theme_color_override("font_color", colour.lerp(UITheme.TEXT, 0.25))
-	line = Speech.type_out(_words, voice, text, {"cps": CPS, "at": his.rig, "unit": 14.0, "radio": on_air})
+	# (your own voice is in your ears, also while the picture is on another deck)
+	line = Speech.type_out(_words, voice, text, {"cps": CPS, "at": his.rig if voice != "you" else null, "unit": 14.0, "radio": on_air})
 	_words.text = line.plain
 	_words.visible_characters = 0
 	stays = HOLD + line.plain.length() * HOLD_LETTER

@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.201 (Dec 28): Loose wires, and your own voice
+Casper: "Lets redo the electrical wire in the hallway sound, its pretty bad." And: "I want the generals mumbles (ourselves) to be more muffled and mysterious."
+
+- **The loose wires short out for real.** The old sound was one dry tick, a quarter of a second long and the same every time. There are six different ones now, made from recordings of real arcs, a taser, welding and an iced power rail: a bad contact buzzes, it snaps, and the sparks tick on the deck.
+- **You see what you hear.** The light jumps and sparks fly at every snap of the sound, not once per sound.
+- **It comes from the wire.** Close by it's loud, down the hall it's faint and dull, and a wire on another deck can't be heard. The old one was as loud from everywhere.
+- **One at a time.** The wires no longer talk over each other, and the time between them is never the same twice. When the ship is hit they all spit at once, under the boom.
+- The other places with torn cables have the new sound too (the hangar, the Venator's bridge, the outpost, the lab, the gun deck), and the single sparks elsewhere have three short new ones.
+- **Your general's voice is behind the mask.** Deeper, slower and nearly flat, with soft edges that run into each other, muffled by the half mask, with a little of it left under the hood. It's as loud as before.
+- **You always hear yourself.** When the picture was on somebody far away, like Starrs at the switch, your own answer couldn't be heard at all.
+- Two more versions of both wait on the Music picks page.
+- For other code: `LiveSet.jolt_wires()` makes a room's wires spit in a jolt, `Sfx.play_near()` is for small things you only hear close by, and `"mask": 1` in `data/voices.json` puts a voice behind the mask (`Voice.MASK`).
+
 ## v0.200 (Dec 28): Out of the breach and up into the fight, in one shot
 Casper: "Need a better transition from the breach into the fight into combat"
 

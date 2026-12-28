@@ -495,7 +495,7 @@ func _sing(b: Dictionary) -> void:
 		var from: Node3D = _opts.get("at")
 		if from != null and not (is_instance_valid(from) and from.is_inside_tree()):
 			return
-		_mouth = Voice.mouth(from, _opts.get("radio", false), float(_opts.get("unit", 4.0)))
+		_mouth = Voice.mouth(from, _opts.get("radio", false), float(_opts.get("unit", 4.0)), who)
 		if _mouth == null:
 			return
 		var poly := AudioStreamPolyphonic.new()

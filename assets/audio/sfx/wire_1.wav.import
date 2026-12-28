@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://ckqsqr7k087tj"
-path="res://.godot/imported/sparks.wav-c8eedf688ad3572d026c7a3bbff56132.sample"
+uid="uid://ygcv4fvxsdl3"
+path="res://.godot/imported/wire_1.wav-8162e325d8e58d1e2e2c878cc7507b6e.sample"
 
 [deps]
 
-source_file="res://assets/audio/sfx/sparks.wav"
-dest_files=["res://.godot/imported/sparks.wav-c8eedf688ad3572d026c7a3bbff56132.sample"]
+source_file="res://assets/audio/sfx/wire_1.wav"
+dest_files=["res://.godot/imported/wire_1.wav-8162e325d8e58d1e2e2c878cc7507b6e.sample"]
 
 [params]
 

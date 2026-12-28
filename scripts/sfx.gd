@@ -237,6 +237,25 @@ static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitt
 	p.play(from_s)
 
 
+## A sound of something small: at its own level `unit` metres away, half as loud
+## at twice that, duller the further off, and gone at `reach`.
+static func play_near(name: String, at: Node3D, volume_db: float = 0.0, unit: float = 4.0, reach: float = 26.0, pitch_jitter: float = 0.06) -> void:
+	var s := stream(name)
+	if s == null or at == null or not at.is_inside_tree() or muted or _crowded(name):
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = _one_shot(name, s)
+	p.volume_db = VOLUME.get(name, 0.0) + volume_db
+	p.unit_size = unit
+	p.max_distance = reach
+	p.max_db = p.volume_db + 3.0
+	p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	at.get_viewport().add_child(p)
+	p.global_position = at.global_position
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
 ## A looping background sound owned by a node (stops when it's freed or hidden).
 static func loop(name: String, owner: Node, volume_db: float = 0.0) -> AudioStreamPlayer:
 	var from := source(name)

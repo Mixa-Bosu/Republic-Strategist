@@ -617,8 +617,21 @@ func fire(at: Vector3, size: float, reach := 5.0, power := 3.0) -> Dictionary:
 	return f
 
 
-## A torn cable that spits now and then.
+## A torn cable that spits now and then (Casper, Dec 27, on its sound: "its
+## pretty bad"; it was one dry tick, the same every time). It buzzes and snaps,
+## another way each time, the light jumps and sparks fly at every snap, and the
+## last of them tick on the deck.
 func sparks(at: Vector3, way: Vector3, every := 3.0) -> void:
+	var showers := []
+	for i in 3:              # (a shower that starts again takes the one in the air away: they take turns)
+		showers.append(_shower(at, way))
+	var l := ShipKit.lamp(self, at, Color("ffd9a0"), 0.0, 3.4, false)
+	l.visible = false
+	_sparks.append({"p": showers[0], "all": showers, "turn": 0, "light": l, "next": rng.randf() * every, "every": every, "hot": 0.0,
+			"snaps": [], "since": 0.0, "shook": false})
+
+
+func _shower(at: Vector3, way: Vector3) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	var mesh := QuadMesh.new()
 	mesh.size = Vector2(0.012, 0.11)
@@ -629,8 +642,8 @@ func sparks(at: Vector3, way: Vector3, every := 3.0) -> void:
 	p.particle_flag_align_y = true
 	p.one_shot = true
 	p.emitting = false
-	p.explosiveness = 0.75
-	p.amount = 34
+	p.explosiveness = 0.85
+	p.amount = 17
 	p.lifetime = 0.9
 	p.lifetime_randomness = 0.5
 	p.direction = way
@@ -645,9 +658,44 @@ func sparks(at: Vector3, way: Vector3, every := 3.0) -> void:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.position = at
 	add_child(p)
-	var l := ShipKit.lamp(self, at, Color("ffd9a0"), 0.0, 3.4, false)
-	l.visible = false
-	_sparks.append({"p": p, "light": l, "next": rng.randf() * every, "every": every, "hot": 0.0})
+	return p
+
+
+## When each of the wire's sounds snaps, in seconds (wire_1.wav to wire_6.wav).
+const WIRE := [[0.0, 0.09, 0.24, 0.34], [0.01, 0.09, 0.16, 0.29], [0.0, 0.07], [0.0, 0.17, 0.24, 0.36, 0.44], [0.01, 0.11, 0.3, 0.4], [0.0, 0.13, 0.25, 0.47, 0.6, 0.81, 0.89]]
+const WIRE_APART := [1.4, 4.6] # seconds from one cable that is heard to the next: never on a beat
+const WIRE_REACH := 30.0     # metres: further off nobody hears it
+var _wire := -1              # the one heard last
+var _wire_at := -9.0
+var _wire_rest := 0.0
+
+
+## A cable spits. If another one was heard only just now this one waits for its
+## next turn (all of them at once is a mess); one on another deck makes no sound.
+## In a jolt they all spit: the first is heard, the others are under the boom.
+func _wire_short(s: Dictionary) -> void:
+	var eye := get_viewport().get_camera_3d()
+	var heard: bool = eye == null or eye.global_position.distance_to((s.p as Node3D).global_position) < WIRE_REACH
+	var rest := heard and t - _wire_at < _wire_rest
+	if rest and not s.shook:
+		return
+	s.shook = false
+	s.since = 0.0
+	s.snaps = [0.0]
+	if heard and not rest:
+		_wire_at = t
+		_wire_rest = lerpf(WIRE_APART[0], WIRE_APART[1], pow(rng.randf(), 1.6))
+		_wire = (_wire + 1 + rng.randi() % (WIRE.size() - 1)) % WIRE.size()
+		s.snaps = (WIRE[_wire] as Array).duplicate()
+		Sfx.play_near("wire_%d" % (_wire + 1), s.p, -7.0, 6.0, WIRE_REACH)
+
+
+## The ship shakes: the cables spit within that many seconds, each with this chance.
+func jolt_wires(within: float, chance := 1.0) -> void:
+	for s in _sparks:
+		if rng.randf() < chance:
+			s.next = minf(float(s.next), rng.randf() * within)
+			s.shook = true
 
 
 ## Its own life: call it from tick.
@@ -659,10 +707,14 @@ func burn(delta: float) -> void:
 		s.next = float(s.next) - delta
 		if float(s.next) <= 0.0:
 			s.next = float(s.every) * rng.randf_range(0.6, 1.5)
-			s.hot = 1.0
-			(s.p as CPUParticles3D).restart()
-			Sfx.play_at("sparks", s.p, -4.0, 0.14)
-		s.hot = move_toward(float(s.hot), 0.0, delta / 0.45)
+			_wire_short(s)
+		while not (s.snaps as Array).is_empty() and float(s.since) >= float(s.snaps[0]):
+			(s.snaps as Array).pop_front()
+			s.hot = rng.randf_range(0.75, 1.0)
+			s.turn = (int(s.turn) + 1) % (s.all as Array).size()
+			(s.all[s.turn] as CPUParticles3D).restart()
+		s.since = float(s.since) + delta
+		s.hot = move_toward(float(s.hot), 0.0, delta / 0.3)
 		var l: OmniLight3D = s.light
 		l.visible = float(s.hot) > 0.0
 		l.light_energy = 2.4 * float(s.hot) * float(s.hot)

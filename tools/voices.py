@@ -21,6 +21,9 @@ the same man with small changes (data/voices.json, "who"):
     logic   1: a tactical droid. He doesn't hum, he says the syllables that are
             written there, each as long and as flat as the last (reckoner() below)
     under   for him: how much of a second voice there is, an octave below
+    mask    1: he talks from behind a mask (you): every syllable comes on softly
+            and runs into the next. The game muffles it (Voice.MASK)
+    drawl   how long his syllables are, 1 for everybody else
     open    how far he opens his mouth: 0 hums it all, 1 mumbles with it open
 
 pace, swing, soft and db in the same table are read by the game, not here
@@ -85,8 +88,9 @@ def sing(man, secs, seed, semis=0.0, amp=1.0, tense=0.0, breath=0.0, rough=0.0,
     size = man["size"]
     if "robot" in man:                  # a machine: one flat note, no breath, never hoarse
         semis, breath, rough = np.round(np.mean([k[1] for k in semis])) if isinstance(semis, list) else semis, 0.0, 0.0
-    n = int(secs / size * tract.RATE / tract.CTRL) + 2
-    t = np.arange(n) * tract.CTRL / tract.RATE * size
+    slow = man.get("drawl", 1.0)
+    n = int(secs * slow / size * tract.RATE / tract.CTRL) + 2
+    t = np.arange(n) * tract.CTRL / tract.RATE * size / slow
     shapes = mouth if isinstance(mouth, list) else [(0.0, mouth)]
     lip = curve(lips, t)
     # a man who mumbles with his mouth nearly shut never opens it all the way
@@ -103,7 +107,7 @@ def sing(man, secs, seed, semis=0.0, amp=1.0, tense=0.0, breath=0.0, rough=0.0,
     }, seed)
     # A bigger man is the same man slowed down (his pitch was raised to match).
     x = signal.resample(x, int(len(x) * size * RATE / tract.RATE))
-    return x[:int(secs * RATE)]
+    return x[:int(secs * slow * RATE)]
 
 
 # ------------------------------------------------------------------ the hums
@@ -504,6 +508,15 @@ def finish(x, level, tilt):
     return np.clip(x, -.97, .97)
 
 
+def gently(x, on=.05, off=.08):
+    """Cloth before his mouth: nothing starts or stops with an edge."""
+    a, b = int(on * RATE), int(off * RATE)
+    x = np.array(x)
+    x[:a] *= np.sin(np.linspace(0, np.pi / 2, a)) ** 2
+    x[-b:] *= np.cos(np.linspace(0, np.pi / 2, b)) ** 2
+    return x
+
+
 def robot(x, how):
     """The ship's computer: a voice through a small speaker, only a little chopped."""
     t = np.arange(len(x)) / RATE
@@ -552,6 +565,8 @@ def main():
         if (want and who not in want) or who == "turret":        # (it only chirps)
             continue
         said = reckoner(m) if m.get("logic") else hums(m)
+        if m.get("mask"):
+            said = {k: gently(x) for k, x in said.items()}
         if "robot" in m and not m.get("logic"):
             said = {k: machine(x, m) if "buzz" in m else robot(x, m["robot"]) for k, x in said.items()}
         cuts["hum_" + who] = write("hum_" + who, said, .20, HUM_SOFT, "deep" if m.get("logic") else "")

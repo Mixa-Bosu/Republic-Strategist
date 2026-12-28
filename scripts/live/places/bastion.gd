@@ -673,9 +673,7 @@ func cue(what: String, args := []) -> bool:
 
 
 func _quake(k: float) -> void:
-	for s in _sparks:
-		if rng.randf() < k:
-			s.next = minf(float(s.next), rng.randf() * 0.5)
+	jolt_wires(0.5, k)
 	# dust off the ceiling
 	for i in int(2 + 4 * k):
 		var p := smoke(Vector3(rng.randf_range(-1.2, 1.2), 4.5, -rng.randf_range(0.2, 6.2) * M), 0.7, Color(0.5, 0.45, 0.4, 0.3), 7, Vector3(0, -0.9, 0), Vector3(0.5, 0.05, 0.4), 1.8)

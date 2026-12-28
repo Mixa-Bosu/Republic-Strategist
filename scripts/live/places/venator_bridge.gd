@@ -751,8 +751,7 @@ func cue(what: String, args := []) -> bool:
 				_turned = 1.0
 		"quake":
 			_jolt = maxf(_jolt, float(args[0]) if args.size() > 0 else 0.7)
-			for s in _sparks:
-				s.next = minf(float(s.next), rng.randf_range(0.0, 0.5))
+			jolt_wires(0.5)
 		"fall":
 			if _rib != null and _fall < 0.0:
 				_fall = 0.0
@@ -805,8 +804,7 @@ func tick(delta: float) -> void:
 		if before < 0.75 and _fall >= 0.75:
 			_jolt = 1.0
 			Sfx.play("bridge_fall", -8.0)
-			for s in _sparks:
-				s.next = minf(float(s.next), rng.randf_range(0.0, 0.3))
+			jolt_wires(0.3)
 			done.emit("fall")
 	if not _far_flash.is_empty():
 		_shots_in -= delta
