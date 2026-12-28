@@ -778,6 +778,8 @@ func _landing_begin() -> void:
 		add_child(_landing_cover)
 		view.landed.connect(_landing_over)
 	move_child(_landing_cover, -1)
+	for c in _landing_cover.get_children():
+		c.visible = not view.rising()      # (that one comes out of a scene that has no bars)
 	_landing_cover.modulate.a = 1.0
 	_landing_cover.show()
 	_landing_hid = []

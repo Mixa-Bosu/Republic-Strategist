@@ -39,17 +39,14 @@ const PARTS := [
 	["ink2", "story", "", "In ink", false],
 ]
 
-## The last picture of a scene that cuts straight to what comes after it (the
-## breach: vet_breach.gd leaves it here). It stays up while the fight is built.
-static var cut_on: Image
-
 var main: Node
 var part: VetPart              ## the playable part that is up now
 var at := ""                   ## the part's name
 var _layer: CanvasLayer
 var _sheet: ColorRect
-var _held: CanvasLayer         ## the last picture of the scene, or black, over the fight and its buttons till both are there
-var _reads := false            ## the fight's files are being read behind the scene before it
+var _held: CanvasLayer         ## black, over the fight and its buttons till both are there
+var _reads := false            ## the fight's files are being read behind what's before it
+var _rise: VetRise             ## the fight, built already: the breach goes up into it
 var _again: Control            ## "Halves is down": once more
 var _mouse := Input.MOUSE_MODE_VISIBLE
 var _ended := false
@@ -119,6 +116,9 @@ func stop() -> void:
 	if _reads:
 		_reads = false
 		BattleLoads.drop()
+	if _rise != null and is_instance_valid(_rise):
+		_rise.stop()
+	_rise = null
 	_drop_part()
 	queue_free()
 
@@ -127,12 +127,16 @@ func _play(called: String) -> void:
 	if _ended:
 		return
 	at = called
-	if called == "breach" and here(row("landing")):
-		cut_on = null
+	if _rise != null and called != "landing":
+		_rise.stop()
+		_rise = null
+	if called == "floor":
 		_reads = true
 		BattleLoads.ahead("landing")
 	# (Minks's room stays where it is while somebody gets his name, and after)
-	_sheet.visible = not (called in ["name", "ink2"] and main.vn.visible and main.vn.live.on())
+	# (and the breach has gone up into the fight)
+	var up := called == "landing" and _rise != null
+	_sheet.visible = not up and not (called in ["name", "ink2"] and main.vn.visible and main.vn.live.on())
 	if called == "":
 		_ended = true
 		Veteran.run_over()
@@ -169,6 +173,10 @@ func _next() -> void:
 func _story(called: String) -> void:
 	if main.vn.get("live") != null:
 		main.vn.live.names = Veteran.names()
+	if called == "breach" and here(row("landing")):
+		await _build_ahead()
+		if at != called or _ended:
+			return
 	main._play_story(Veteran.story_path(called), _next, Veteran.stand_in())
 	# (The scene comes up out of its own black.)
 	await get_tree().process_frame
@@ -229,10 +237,59 @@ func _drop_part() -> void:
 
 # ================================================================ the landing
 
-## Out of the breach it is one cut (Casper, Dec 28: "And then when they take
-## cover it cuts to the combat"): no black in between, his last picture stays
-## till the first one of the fight, and its files have been read by then.
+## The breach goes up into it in one shot (VetRise), so it is built before that
+## one begins, in the black there is anyway.
+func _build_ahead() -> void:
+	await get_tree().process_frame        # (the black is on the screen)
+	if _ended:
+		return
+	_rise = VetRise.new(main)
+	add_child(_rise)
+	_listen()
+	await _rise.build(Veteran.state().get("hurt", {}))
+	_heard()
+
+
+## Somebody has skipped the breach: the fight comes up out of black.
+func _comes_up() -> void:
+	var l := CanvasLayer.new()
+	l.layer = 20
+	add_child(l)
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UITheme.fill(black)
+	l.add_child(black)
+	var tw := l.create_tween()
+	tw.tween_interval(0.05)
+	tw.tween_property(black, "color:a", 0.0, 0.4)
+	tw.tween_callback(l.queue_free)
+
+
+func _listen() -> void:
+	if _reads:
+		BattleLoads.stop()
+		BattleLoads.listen()
+
+
+func _heard() -> void:
+	if _reads:
+		_reads = false
+		BattleLoads.drop()
+		get_tree().create_timer(LaatLoader.LISTEN).timeout.connect(BattleLoads.learn)
+
+
 func _fight() -> void:
+	if _rise != null:
+		var skipped := _rise.playing      # (else it's up there already)
+		_rise.at_once()
+		_rise.queue_free()
+		_rise = null
+		main.vn.modulate.a = 1.0          # (put away by now: for the next scene)
+		_sheet.hide()
+		if skipped:
+			_comes_up()
+		return
 	_held = CanvasLayer.new()
 	_held.layer = 20
 	add_child(_held)
@@ -240,33 +297,17 @@ func _fight() -> void:
 	black.color = Color.BLACK
 	UITheme.fill(black)
 	_held.add_child(black)
-	if cut_on != null:
-		var pic := TextureRect.new()
-		pic.texture = ImageTexture.create_from_image(cut_on)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		UITheme.fill(pic)
-		_held.add_child(pic)
-		cut_on = null
 	await get_tree().process_frame
 	if _ended:
 		return
-	var read := _reads
-	_reads = false
-	if read:
-		BattleLoads.stop()
-		BattleLoads.listen()
+	_listen()
 	main.battle.start_landing({"hurt": Veteran.state().get("hurt", {})})
-	if read:
-		BattleLoads.drop()
-		get_tree().create_timer(LaatLoader.LISTEN).timeout.connect(BattleLoads.learn)
+	_heard()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_sheet.hide()
 	_held.queue_free()
 	_held = null
-	if main.battle.view.get("lull") != null:
-		main.battle.view.lull.at_once()
 
 
 ## battle.finished said "landing" (main.gd hands it on).

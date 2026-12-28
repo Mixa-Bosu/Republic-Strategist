@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.200 (Dec 28): Out of the breach and up into the fight, in one shot
+Casper: "Need a better transition from the breach into the fight into combat"
+
+- **No cut any more.** When both men are down behind their cover, the view leaves your eyes in the doorway, goes out past the frame, round behind their backs, so that you look down the landing at what they're shooting at, and up to where the fight is played from. The panels come in when it's there.
+- **It's the same moment, not a new scene.** The fight's landing and the breach's are the same place, so the same men crouch at the same furniture all the way, and the picture of the one goes over into the other while the view is already moving. Your pistol drops out of sight with your hand.
+- **Nobody stops shooting.** Both sides keep at it the whole way up. One of your two gets up to shoot, then the other, never both at once, and at what's before their cover. The shots go by at the same loudness as in the breach.
+- **It takes three and a half seconds.** A click or the space bar and it's up there at once. Until then nothing you click gives an order. "Skip" in the breach still takes you straight to the fight, out of a short black. With "Motion: off" the picture just changes over.
+- The fight is got ready in the black before the breach, so there's no wait after it.
+- For other code: `VetRise` (scripts/veteran/vet_rise.gd) is the way up, `BattleView.rise` / `rising()` says it's on, `Lull.blaze(seconds)` has everybody at it at once, `LiveStage.flown` lets something else fly a scene's camera, `VNPlayer.backdrop(false)` takes the black from behind a scene.
+
 ## v0.199 (Dec 28): Whole coats on Coruscant
 Casper, with a picture of the first memory on Coruscant: the textures on everyone looked badly broken.
 

@@ -152,6 +152,8 @@ func _build(units: Array) -> void:
 	v._cam_dist = 18.5
 	v._update_camera()
 	v.camera.make_current()
+	if v.rising():
+		return                       # (the breach brings its camera along: VetRise)
 	v._tw().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_method(func(d: float):
 		v._cam_dist = d
 		v._update_camera(), 30.0, 18.5, 1.8)

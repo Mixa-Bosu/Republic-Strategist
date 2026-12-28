@@ -474,7 +474,7 @@ func idle() -> bool:
 
 ## Into the best stance his tile has (after a move, or when the foes have moved).
 func settle() -> float:
-	if done or held or _wheeling or _curled or not target.is_empty() or not moves or view.landing():
+	if done or held or _wheeling or _curled or not target.is_empty() or not moves or view.landing() and not view.rising():
 		return 0.0
 	if not _job.is_empty() and _job.do == "run":
 		return 0.0
@@ -1392,7 +1392,7 @@ func _shift(to: Vector3, yaw: float, time: float, aiming: bool) -> float:
 func _process(delta: float) -> void:
 	if done or not is_instance_valid(node) or not is_instance_valid(rig):
 		return
-	if clone and view.landing():
+	if clone and view.landing() and not view.rising():
 		if _clip != "":             # the gunship has him until he is down
 			_clip = ""
 			rig.drive("")

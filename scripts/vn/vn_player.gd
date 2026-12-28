@@ -1365,9 +1365,15 @@ func _clear_stage() -> void:
 ## the command room behind the story shows through.
 func _see_through(on: bool) -> void:
 	_holocall = on
+	backdrop(not on)
+
+
+## The black behind the pictures, and they themselves. Off while a scene goes
+## out over something that is there already (VetRise).
+func backdrop(on: bool) -> void:
 	for c in [_back, _bg_placeholder, _bg_old, _bg_rect, _cine]:
 		if c != null:
-			c.visible = not on
+			c.visible = on
 
 
 func _toggle_motion() -> void:

@@ -147,6 +147,7 @@ var _mouse_t := 0.0                  # and the looking
 var _yaw_v := 0.0
 var _pitch_v := 0.0
 var _free_mouse := false
+var flown := {}                      # somebody else has the camera: {"at": where, "fov"} (VetRise)
 var _seat := Transform3D.IDENTITY    # where your head is when you can't move it
 var _seat_look := Vector2.ZERO
 var _seat_wide := Vector2(1.35, 0.8)
@@ -371,12 +372,18 @@ func show_place(p: LivePlace, words := []) -> void:
 
 
 ## Take it down, and forget who was who in it.
+## Nobody looks at it any more: it goes on, but isn't drawn.
+func unseen() -> void:
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
 func close() -> void:
 	_down()
 	names = {}
 
 
 func _down() -> void:
+	flown = {}
 	hush()
 	_clear_ask()
 	for b: LiveBox in _boxes:
@@ -1725,6 +1732,11 @@ func _off_to_side(what: Vector3, eye: Vector3) -> bool:
 
 
 func _step_view(delta: float) -> void:
+	if not flown.is_empty():
+		cam.global_transform = flown.at
+		cam.fov = flown.fov
+		_light_men()
+		return
 	match view:
 		"eyes", "free":
 			cam.transform = you.eye()

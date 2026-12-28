@@ -68,6 +68,7 @@ var _was := {}                # where the player had the camera before that
 var _follow := {}             # who the camera goes with on the droids' turn (or {})
 var _gaps := {}               # how close a man can get to each piece of cover (cover_gap)
 var _prop_cells := {}
+var rise: VetRise             # the camera is on its way up out of a scene (the breach)
 var prism: VetLandingView     # the top floor of Prism Court, while it is fought over (VetLanding)
 const PANEL_SHIFT := 0.09
 const FOLLOW_DIST := 17.0      # how near the camera comes on the droids' turn
@@ -431,11 +432,18 @@ func _on_landed() -> void:
 
 ## Is the landing still playing?
 func landing() -> bool:
-	return drop != null and is_instance_valid(drop) and drop.playing
+	return drop != null and is_instance_valid(drop) and drop.playing or rising()
+
+
+## ... or the camera's way up out of the scene before it?
+func rising() -> bool:
+	return rise != null and is_instance_valid(rise) and rise.playing
 
 
 func skip_landing() -> void:
-	if landing():
+	if rising():
+		rise.skip()
+	elif landing():
 		drop.skip()
 
 
@@ -2127,7 +2135,7 @@ const WIND := 0.95
 
 ## His gun is heard: `i` is which bolt of the burst it is (-1: the only one).
 ## The Z-6's sound is a whole burst, so its first bolt has it for all of them.
-func gun_heard(u: Dictionary, i: int, stun := false, volume_db := 0.0, jitter := 0.08) -> void:
+func gun_heard(u: Dictionary, i: int, stun := false, volume_db := 0.0, jitter := 0.08, most := 3.0) -> void:
 	var v: Dictionary = _units[u.t.uid]
 	var gun := gun_sound(u, stun)
 	var made: Dictionary = Guns.LIST.get((v.rig as TrooperRig).gun, {}) if v.rig is TrooperRig and not stun else {}
@@ -2135,7 +2143,7 @@ func gun_heard(u: Dictionary, i: int, stun := false, volume_db := 0.0, jitter :=
 		if i > 0:
 			return
 		gun[0] = made.one
-	Sfx.play_at(gun[0], v.node, float(gun[1]) + volume_db, jitter, float(gun[2]) if gun.size() > 2 else 1.0)
+	Sfx.play_at(gun[0], v.node, float(gun[1]) + volume_db, jitter, float(gun[2]) if gun.size() > 2 else 1.0, 0.0, most)
 
 
 ## What his gun sounds like: [sound, dB], and its pitch if that isn't the file's own.
@@ -3343,13 +3351,17 @@ func _line_facing(im: ImmediateMesh, a: Vector3, b: Vector3, w: float, fwd: Vect
 func _update_camera() -> void:
 	if landing() or aim.active():
 		return          # (the landing, or the aim view, has the camera for now)
-	var pitch := deg_to_rad(_cam_pitch)
-	var dir := Vector3(sin(_cam_yaw) * cos(pitch), sin(pitch), cos(_cam_yaw) * cos(pitch))
-	camera.position = _cam_target + dir * _cam_dist
-	camera.look_at(_cam_target)
+	camera.transform = camera_rest()
 	if fx != null and fx.shake > 0.005:
 		var t := Time.get_ticks_msec() * 0.001
 		camera.position += camera.global_transform.basis * Vector3(sin(t * 61.0), sin(t * 47.0 + 1.7), 0.0) * 0.22 * fx.shake
+
+
+## Where the player's camera is: so far from its spot, turned and tipped like that.
+func camera_rest() -> Transform3D:
+	var pitch := deg_to_rad(_cam_pitch)
+	var dir := Vector3(sin(_cam_yaw) * cos(pitch), sin(pitch), cos(_cam_yaw) * cos(pitch))
+	return Transform3D(Basis.looking_at(-dir, Vector3.UP), _cam_target + dir * _cam_dist)
 
 
 func camera_input(event: InputEvent) -> bool:

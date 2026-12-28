@@ -17,9 +17,10 @@ extends "res://scripts/live/places/vet_flat.gd"
 ## other comes up late and goes straight for the switch. The door slides and they
 ## are shot at through it. The first one waits for a gap and runs for the sofa,
 ## and shoots over it while the other one runs for the armchair. You are in the
-## doorway by then. As he gets down something hits the frame by your head, and
-## with that it cuts: the fight on the landing begins with both of them where
-## they are (VetLanding.START, VetRun.cut_on).
+## doorway by then. As he gets down something hits the frame by your head. The
+## fight on the landing begins with both of them where
+## they are (VetLanding.START): the view goes up out of your eyes into it, in one
+## shot (VetRise).
 
 const Landing := preload("res://scripts/veteran/vet_breach_landing.gd")
 const EYES := 1.57
@@ -65,6 +66,8 @@ const SHOTS := [
 	[6.78, "b1", "second"], [6.90, "commando", "second"], [7.06, "b2a", Vector3(5.12, 0.74, 5.5)], [7.25, "commando", "second"],
 	[7.42, "b1", "second"], [7.62, "commando", Vector3(5.10, 0.50, 9.1)], [7.80, "b2b", Vector3(5.12, 0.66, 5.8)],
 	[8.02, "b2a", Vector3(5.10, 0.66, 9.45)], [AT_YOU, "commando", Vector3(0.77, 1.62, 3.12)], [8.36, "b1", Vector3(2.9, 0.0, 6.9)],
+	# (and on as the view leaves you: from there the fight has its own)
+	[8.60, "b2b", Vector3(5.12, 0.62, 6.1)], [8.77, "commando", Vector3(4.2, 1.9, 7.6)], [8.93, "b2a", Vector3(5.10, 0.44, 9.2)], [9.10, "b1", Vector3(3.4, 0.0, 7.4)],
 ]
 ## The first one's, over the sofa.
 const OURS := [6.04, 6.22, 6.40, 6.92, 7.11, 7.53, 7.70]
@@ -90,6 +93,9 @@ var _pistol: Node3D
 var _taken := false
 var _steps_next := 0.3
 var _my_step := 0.0
+var _leaves_you := false       # the view goes up without you
+var _left := 0.0
+var _out := false
 
 
 func _init() -> void:
@@ -162,6 +168,8 @@ func _droid(called: String, kind: String, from: Vector3, to: Vector3, when: floa
 # ================================================================ every frame
 
 func tick(delta: float) -> void:
+	if _out:
+		return
 	_mine_now()
 	super(delta)
 	if delta <= 0.0:
@@ -200,9 +208,16 @@ func _exit_tree() -> void:
 func _do_go() -> void:
 	_t = 0.0
 	await _until(func(): return _t >= OVER, OVER + 5.0)
-	# (what you see now stays till the fight is there: VetRun)
-	if stage != null and DisplayServer.get_name() != "headless":
-		VetRun.cut_on = stage._vp.get_texture().get_image()
+	# (and the view leaves your eyes, up into the fight: VetRise)
+	if stage != null and VetRise.waits != null:
+		_leaves_you = true
+		await VetRise.waits.go(stage, -Landing.AT)
+
+
+## Nobody sees or hears it any more.
+func over_and_out() -> void:
+	_out = true
+	visible = false
 
 
 func _once(k: String, when: float) -> bool:
@@ -429,7 +444,10 @@ func _you_walk(delta: float) -> void:
 	stage._seat = Transform3D(Basis.from_euler(Vector3(_pitch - j.x * 0.5, _yaw + j.y * 0.5, j.z * 0.4)), eyes)
 	if _pistol != null:
 		var bob := Vector3(0.002 * sin(_clock * 1.1) + 0.006 * sin(phase) * k, 0.003 * sin(_clock * 1.9) - 0.007 * absf(cos(phase)) * k - j.x * 0.25, 0)
-		_pistol.transform = Transform3D(Basis.from_euler(Vector3(0.05, 0.10, -0.03)), VetFloor.RACK + bob)
+		_pistol.transform = Transform3D(Basis.from_euler(Vector3(0.05, 0.10, -0.03)), VetFloor.RACK + bob + Vector3(0, -2.6 * _left * _left, 0.3 * _left))
+		if _leaves_you:
+			_left += dt               # (it stays with your hand)
+			_pistol.visible = _left < 0.5
 
 
 func _you_right() -> Vector3:

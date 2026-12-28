@@ -14,6 +14,8 @@ const FAR := 15.0                   # who still shoots at whom (tiles)
 const BACK := 0.5                   # how often somebody fires back
 const MOVES := Vector2(9.0, 24.0)   # between two men who pass the time
 const QUIET := -7.0                 # how much softer than a real shot (dB)
+const MANY := -12.0                 # ... with all of them at it, right by the camera,
+const MOST := -5.0                  # and the most any of it comes to there (Sfx.play_from)
 
 static var on := DisplayServer.get_name() != "headless"
 
@@ -22,6 +24,9 @@ var _calm := 0.0
 var _fire_in := 4.0
 var _move_in := 6.0
 var _now := {}                      # the shot being fired: {"f", "at", "go"}
+var _blaze := 0.0                   # all of them at it, for so many seconds more
+var _busy_at := {}                  # ... and when each of them is next
+var _going := []                    # those shots: as _now, but as many as there are
 var _rng := RandomNumberGenerator.new()
 
 
@@ -33,6 +38,9 @@ func _init(of: BattleView) -> void:
 
 func _process(delta: float) -> void:
 	if not on:
+		return
+	if _blaze > 0.0:
+		_all_at_it(delta)
 		return
 	if not _quiet():
 		stop()
@@ -60,22 +68,64 @@ func _quiet() -> bool:
 		if int(v.get("volley", 0)) > 0:
 			return false
 		var f := v.get("fighter") as Fighter
-		if f == null or f.done or not _now.is_empty() and is_same(f, _now.f):
+		if f == null or f.done or not _now.is_empty() and is_same(f, _now.f) or _going.any(func(it): return is_same(it.f, f)):
 			continue
 		if f.held or not f.target.is_empty() or not f._job.is_empty() and f._job.do == "run":
 			return false
 	return true
 
 
-## They were at it already as this field came up (the breach: VetRun).
-func at_once() -> void:
+## They are in the middle of it as this field comes up (VetRise): everybody who
+## has somebody to shoot at does, each in his own time. After that it's as
+## always, with no wait first. `not_yet`: {uid: seconds} for who starts later.
+func blaze(seconds: float, not_yet := {}) -> void:
+	_blaze = seconds
+	_busy_at = not_yet
+	_hush(seconds > 0.0)
 	_calm = CALM
-	_fire_in = 0.25
+	_fire_in = 0.8
+
+
+func _hush(on_: bool) -> void:
+	if view.fx != null:
+		view.fx.heard = MANY + 4.0 if on_ else 0.0
+		view.fx.heard_most = MOST if on_ else 3.0
+
+
+func _all_at_it(delta: float) -> void:
+	_blaze -= delta
+	if _blaze < 0.5:
+		return                       # (they get to the end of what they're firing)
+	for uid in view._units:
+		var f := view._units[uid].get("fighter") as Fighter
+		if f == null or f.done:
+			continue
+		if not _busy_at.has(uid):
+			_busy_at[uid] = _rng.randf_range(0.0, 0.7)
+		_busy_at[uid] -= delta
+		if _busy_at[uid] > 0.0 or not _can_fire(f, _blaze > 1.4):
+			continue
+		var foes: Array = f._foes().filter(func(o): return _worth(f, o) > 0.0 and _over_there(f, o))
+		if foes.is_empty():
+			continue
+		_busy_at[uid] = _rng.randf_range(1.5, 2.2)
+		_fire(f, foes[_rng.randi() % foes.size()], 9, false)
+
+
+## Is that one on the other side of what he's behind? (Behind his back: he'd turn
+## round to you with it in the middle of the picture.)
+func _over_there(f: Fighter, o: Dictionary) -> bool:
+	var d := Vector2(f.stance.dir)
+	return not f.clone or f.stance.kind != Fighter.LOW or Vector2(o.cell - f.u.cell).normalized().dot(d) > 0.25
 
 
 ## Another field: nothing of the last one is left.
 func reset() -> void:
 	_now = {}
+	_going = []
+	if _blaze > 0.0:
+		_hush(false)
+	_blaze = 0.0
 	_calm = 0.0
 
 
@@ -83,12 +133,17 @@ func reset() -> void:
 func stop() -> void:
 	_calm = 0.0
 	_fire_in = minf(_fire_in, _rng.randf_range(1.0, 4.0))
-	if _now.is_empty():
-		return
-	var f: Fighter = _now.f
-	var at: Dictionary = _now.at
-	_now.go = false
+	var all := _going if _now.is_empty() else _going + [_now]
 	_now = {}
+	_going = []
+	for it in all:
+		_break_off(it)
+
+
+func _break_off(it: Dictionary) -> void:
+	var f: Fighter = it.f
+	var at: Dictionary = it.at
+	it.go = false
 	if is_instance_valid(f) and not f.done and not f.held and is_same(f.target, at) and int(view._units.get(f.u.t.uid, {}).get("volley", 0)) <= 0:
 		f.stand_down()
 
@@ -115,11 +170,11 @@ func _open_up() -> void:
 			return
 
 
-func _can_fire(f: Fighter) -> bool:
+func _can_fire(f: Fighter, him_too := false) -> bool:
 	if f == null or f.done or not f.moves or not f.idle() or f.watch_dir != null or f.flat or f.busy_hands or f.eyes_on != null or not view.shows(f.u):
 		return false
 	var u := f.u
-	if u.get("idle", false) or int(u.get("stunned", 0)) > 0 or int(u.hp) <= 0 or is_same(u, view.rules.selected) or String(u.get("weapon", "rifle")) == "sniper":
+	if u.get("idle", false) or int(u.get("stunned", 0)) > 0 or int(u.hp) <= 0 or not him_too and is_same(u, view.rules.selected) or String(u.get("weapon", "rifle")) == "sniper":
 		return false
 	if f.clone:
 		var me := f.rig as TrooperRig
@@ -140,9 +195,12 @@ func _worth(f: Fighter, o: Dictionary) -> float:
 	return (0.4 if is_same(o, view.rules.selected) else 1.0) / (3.0 + far)
 
 
-func _fire(f: Fighter, at: Dictionary, back: int) -> void:
+func _fire(f: Fighter, at: Dictionary, back: int, only := true) -> void:
 	var it := {"f": f, "at": at, "go": true}
-	_now = it
+	if only:
+		_now = it
+	else:
+		_going.append(it)
 	var lead := f.aim_time(at)
 	f.aim(at)
 	var tw := view._tw()
@@ -155,7 +213,10 @@ func _fire(f: Fighter, at: Dictionary, back: int) -> void:
 	tw.tween_callback(func():
 		if not it.go:
 			return
-		_now = {}
+		if only:
+			_now = {}
+		else:
+			_going.erase(it)
 		if is_instance_valid(f) and is_same(f.target, at):
 			f.stand_down()
 		var him := view.fighter(at)
@@ -177,7 +238,8 @@ func _bolt(it: Dictionary, i: int) -> void:
 		to = view.goals.skin(from, to)
 		miss[1] = "shield"
 	f.rig.recoil()
-	view.gun_heard(f.u, i, false, QUIET)
+	var many := _blaze > 0.0
+	view.gun_heard(f.u, i, false, MANY if many else QUIET, 0.08, MOST if many else 3.0)
 	view.fx.muzzle(from, (to - from).normalized(), Color("ff3b3b") if f.u.side == Game.CIS else Color("4fc3ff"), 0.9)
 	view.fx.bolt(from, to, Color("ff3b3b") if f.u.side == Game.CIS else Color("4fc3ff"), miss[1], 0.9)
 	if i > 0:
@@ -186,7 +248,7 @@ func _bolt(it: Dictionary, i: int) -> void:
 	view.after(from.distance_to(to) / BattleFx.SPEED, func():
 		if not is_instance_valid(him) or him.done:
 			return
-		Sfx.play_at("bolt_past", him.node, QUIET)
+		Sfx.play_at("bolt_past", him.node, MANY if many else QUIET, 0.08, 1.0, 0.0, MOST if many else 3.0)
 		if him.idle() and him.gaze != null:
 			him.gaze.duck(_rng.randf_range(0.5, 1.0))
 			him.rock((him.node.position - from).normalized(), 0.45))
