@@ -252,8 +252,8 @@ func give_away(u: Dictionary) -> void:
 
 
 ## The droids he can't see now that he would see from one of these tiles:
-## where along his way he stops short ("Contact!"), and who is there. A droid
-## that stands where it was last seen is no surprise.
+## where along his way he calls out ("Contact!"), and who is there. A droid that
+## stands where it was last seen is no surprise.
 func first_contact(u: Dictionary, path: Array) -> Dictionary:
 	var dark := []
 	for f in b.alive(CIS):
@@ -263,11 +263,23 @@ func first_contact(u: Dictionary, path: Array) -> Dictionary:
 		return {}
 	snap()
 	for i in path.size():
-		var who := dark.filter(func(f): return (near_enough(u, path[i], f.cell) or f.get("kind", "") == "sharp" and near_enough(f, f.cell, path[i])) \
-			and sees(path[i], f.cell))
+		var who := dark.filter(func(f): return _seen_from(u, path[i], f))
 		if not who.is_empty():
 			return {"i": i, "who": who}
 	return {}
+
+
+func _seen_from(u: Dictionary, c: Vector2i, f: Dictionary) -> bool:
+	return (near_enough(u, c, f.cell) or f.get("kind", "") == "sharp" and near_enough(f, f.cell, c)) and sees(c, f.cell)
+
+
+## He comes by this tile: whoever he sees from it, he knows the place of from
+## now on.
+func passes(u: Dictionary, c: Vector2i) -> void:
+	snap()
+	for f in b.alive(CIS):
+		if _seen_from(u, c, f):
+			f.last_cell = f.cell
 
 
 ## Remembers where every droid in sight stands (the ghosts, and your men on

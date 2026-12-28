@@ -7,12 +7,14 @@ extends VetPart
 ##
 ##   begin({"filters": [71, 66, 68]})     what is left in the helmets upstairs
 ##   over({"how": "won", "filters": [..], "hits": n})
+##   reached({"stage": 0 to 2, "filters": [..]})      a checkpoint: begin() takes it as "at"
 ##
 ## WASD: run, the way the camera looks. Mouse: look. Space or Ctrl: into cover,
 ## and out of it. He presses himself against what he runs into by himself.
 ## The rules: a glint and a whine, then the shot (VetShooter). In the open he is
-## hit: twice he rolls back into cover, the third time it is again from the last
-## checkpoint (street, front, lobby). Cover doesn't last: a pillar takes two.
+## hit: twice he rolls back into cover, the third time he falls, they call him
+## from upstairs, and it is again from the last checkpoint (street, front, lobby).
+## Cover doesn't last: a pillar takes two.
 
 enum {STREET, FRONT, LOBBY}
 
@@ -24,7 +26,8 @@ const FIFTY := "I'm on fifty-one. Is that good?"
 const DOORS_SECS := 3.0
 const DOOR := Vector3(0, 0, 0.9)
 const LIFT := Vector3(VetLobbyKit.LIFT_X, 0, -17.35)
-const TROLLEY_NEAR := 1.7
+const TROLLEY_NEAR := 2.1
+const PLACES := ["Prism Court", "The front doors", "The lobby"]      # by stage
 
 var man: VetDashMan
 var gun: VetShooter
@@ -56,6 +59,12 @@ var _more := ""
 var _missed := 0
 var _behind_last := 0.0
 var _leaving := false
+var _lain := -1.0                # seconds since he fell
+var _calls := 0
+var _fading := false
+var _inside := 0.0               # seconds in the lobby without the cart
+var _to_cart := 0.0              # he has a look at it for so long
+var quick := DisplayServer.get_name() == "headless"      ## no time lost over what nobody sees
 
 
 func begin(what := {}) -> void:
@@ -78,7 +87,19 @@ func begin(what := {}) -> void:
 	gun.glint.connect(func(): man.threat = true)
 	eye.setup(cam, place.solids)
 	eye.yaw = deg_to_rad(-90.0)
-	_settle()
+	var from: Dictionary = what.get("at", {})
+	if from.has("filters"):
+		for i in 3:
+			air[i] = float(from.filters[i])
+	stage = clampi(int(from.get("stage", STREET)), STREET, LOBBY)
+	if stage == LOBBY:
+		opened = true
+		_no_glass()
+	if stage > STREET:                    # (what they have said on the way here)
+		_said = {"six": true, "legs": true}
+		if air[1] < 50.0:
+			_said.half = true
+	_starts_at()
 	_air_at = air.duplicate()
 	_gap = air[0] - air[1]
 	_filters()
@@ -143,12 +164,15 @@ func step(dt: float) -> void:
 	if not _leaving:
 		man.want = eye.flat(h) if not _busy else Vector3.ZERO
 		man.threat = gun.state == VetShooter.AIM or gun.state == VetShooter.FLYING
-		man.look = man.pos + Vector3.UP * 1.4 + eye.ahead() * 8.0
+		_to_cart -= dt
+		man.look = man.pos + Vector3.UP * 1.4 + eye.ahead() * 8.0 if _to_cart <= 0.0 else (place.trolley.node as Node3D).position + Vector3.UP * 0.9
 		man.eye_right = eye.right() * (-1.0 if eye._side < -0.3 else 1.0)
 		_take_cover(pressed, dt)
 		_at_the_door()
 		_at_the_lift(dt)
 	man.tick(dt)
+	if _lain >= 0.0:
+		_lies(dt, pressed)
 	if not _busy:
 		gun.tick(dt)
 		_breathe(dt)
@@ -383,24 +407,30 @@ func _glass() -> void:
 	opened = true
 	_note("glass")
 	_missed += 1
-	var f: Dictionary = place.front
-	(f.doors as VetFront.Doors).smash()
-	for g in f.glass:
-		(g as Node3D).visible = false
-	VetFront._teeth(f.node, fx._rng)
+	(place.front.doors as VetFront.Doors).smash()
 	var n := VetLobbyKit.glass_on(place, Vector2(-4.2, -8.6), Vector2(4.2, -0.1), 0.0, 520)
 	n.visible = false
 	var o := VetLobbyKit.glass_on(place, Vector2(-4.0, 0.2), Vector2(4.0, 2.0), 0.0, 60, 4, 0.8)
 	get_tree().create_timer(0.7, false).timeout.connect(func(): n.visible = true)
 	o.visible = true
+	_no_glass()
+	fx.glass(Vector3(0, 0, 0), 4.1, 3.7)
+	hud.flash(Color(1.0, 0.86, 0.8), 0.35, 0.5)
+	hud.hit(0.25)
+
+
+## The front with nothing left in it.
+func _no_glass() -> void:
+	var f: Dictionary = place.front
+	(f.doors as VetFront.Doors).gone = true
+	for g in f.glass:
+		(g as Node3D).visible = false
+	VetFront._teeth(f.node, fx._rng)
 	place.solids.drop("door")
 	for b in place.solids.list:
 		if b.tag == "glass":
 			b.shot = false
 	place.solids.plan(place.boxes)
-	fx.glass(Vector3(0, 0, 0), 4.1, 3.7)
-	hud.flash(Color(1.0, 0.86, 0.8), 0.35, 0.5)
-	hud.hit(0.25)
 
 
 func _hit() -> void:
@@ -415,9 +445,10 @@ func _hit() -> void:
 	var s := {} if strikes >= 3 else _refuge()
 	if man.mode == VetDashMan.PUSH:
 		man.trolley = null
-	man.thrown(gun.eye, s)
 	if s.is_empty():
-		_again()
+		_falls()
+	else:
+		man.thrown(gun.eye, s)
 
 
 ## Where he rolls to: the last cover if it still stands, or the nearest one.
@@ -429,22 +460,49 @@ func _refuge() -> Dictionary:
 	return _best(12.0)
 
 
-## The third time: from the last checkpoint.
-func _again() -> void:
+## The third time he doesn't get up again. They call him from upstairs; then it
+## goes on from the last checkpoint.
+func _falls() -> void:
 	_busy = true
 	restarts += 1
 	_note("restart %d" % stage)
 	gun.sleep()
 	hud.hush()
-	if DisplayServer.get_name() == "headless":
+	hud.goal("")
+	hud.sniper()
+	hud.dark(0.0)
+	hud.prompt()
+	_goal = ""
+	var way := man.pos - gun.eye
+	man.dies(Vector3(way.x, 0.0, way.z).normalized() * 3.4 + Vector3.UP * 0.6)
+	if quick:
 		_reset()
 		return
-	await get_tree().create_timer(0.5, false).timeout
-	await hud.fade_out(0.45)
-	if ended:
+	_lain = 0.0
+
+
+## `pressed`: whoever has seen it doesn't have to wait.
+func _lies(dt: float, pressed: bool) -> void:
+	if _fading:
 		return
-	_reset()
-	hud.fade_in(0.6)
+	var was := _lain
+	_lain += dt
+	eye.pitch = lerpf(eye.pitch, -0.42, 1.0 - exp(-3.2 * dt))
+	if was < 1.15 and _lain >= 1.15:
+		for l: Array in VetMain.CALLS[_calls % VetMain.CALLS.size()]:
+			_tell(l[0], l[1])
+		_calls += 1
+	if _lain > 2.0 and not hud.talking() or _lain > 1.15 and pressed or _lain > 9.0:
+		_fading = true
+		await hud.fade_out(0.5)
+		if ended:
+			return
+		hud.hush()
+		_lain = -1.0
+		_fading = false
+		_reset()
+		hud.fade_in(0.6)
+		hud.checkpoint(PLACES[stage])
 
 
 func _reset() -> void:
@@ -467,6 +525,13 @@ func _reset() -> void:
 	place.trolley_cover.yaw = 0.0
 	place.solids.shift("trolley", t.position, 0.0)
 	place.solids.plan(place.boxes)
+	_starts_at()
+	gun.wake(2.4)
+	_busy = false
+
+
+## At the checkpoint, behind whatever is there.
+func _starts_at() -> void:
 	match stage:
 		STREET:
 			man.put(place.marks.street_from)
@@ -475,12 +540,13 @@ func _reset() -> void:
 			man.put(Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3(-7.4, VetLobbyKit.STREET_Y, 9.0)))
 			eye.yaw = deg_to_rad(-75.0)
 		LOBBY:
-			man.put(Transform3D(Basis(Vector3.UP, PI), Vector3(-5.3, 0, -1.0)))
-			eye.yaw = deg_to_rad(-12.0)
+			man.put(Transform3D(Basis(Vector3.UP, PI), Vector3(-5.4, 0, -3.4)))      # (beside the glass: the wall hides him, and there is room for the camera)
+			eye.yaw = deg_to_rad(-20.0)
 	eye.pitch = -0.08
-	_settle()
-	gun.wake(2.4)
-	_busy = false
+	if stage == LOBBY:
+		eye.snap(man)
+	else:
+		_settle()
 
 
 ## A start, or a new start: he is behind something already.
@@ -496,7 +562,7 @@ func _settle() -> void:
 
 func _stages() -> void:
 	if gun.state == VetShooter.OFF and restarts == 0 and not _leaving and (man.pos.x > -27.4 or clock > 9.0):
-		gun.wake(0.35)
+		gun.wake(0.35 if stage == STREET else 2.4)
 	var now := stage
 	if opened and man.pos.z < -0.5:
 		now = LOBBY
@@ -507,6 +573,8 @@ func _stages() -> void:
 		strikes = 0
 		_air_at = air.duplicate()
 		_note("stage %d" % stage)
+		hud.checkpoint(PLACES[stage])
+		reached.emit({"stage": stage, "filters": _air_at.duplicate()})
 
 
 ## Metres to the lift, the way he has to go.
@@ -547,7 +615,7 @@ func _say_goal(text: String, more := "") -> void:
 
 
 func _screen() -> void:
-	if _leaving or _busy and restarts == 0:
+	if _leaving or _lain >= 0.0 or _busy and restarts == 0:
 		return
 	if man.mode == VetDashMan.PULL:
 		_say_goal("Open the lift doors", "%d%%" % int(doors_u * 100.0))
@@ -578,7 +646,7 @@ func _screen() -> void:
 	if _busy or man.mode == VetDashMan.THROWN or man.mode == VetDashMan.ROLL:
 		hud.prompt()
 	elif _near.has("trolley"):
-		hud.prompt("SPACE", "Take the trolley")
+		hud.prompt("SPACE", "Push the cart")
 	elif not _near.is_empty() and _near_for > 0.12:
 		hud.prompt("SPACE", "Cover")
 	elif clock < 7.0 and man.pos.x < -27.5:
@@ -616,8 +684,31 @@ func _words(dt: float) -> void:
 				_tell("second", "It's more than half.")
 				_tell("first", "I like half."))
 	_behind_last = _behind_last + dt if man.mode == VetDashMan.COVER and man.cover != null and man.cover.id in ["pillar2", "pillar3"] else 0.0
+	_the_cart(dt)
 	if _behind_last > 0.5 and not hud.talking():
 		_once("last", func(): _tell("pilot", "Go on, then. You've missed four times. What's one more?"))
+
+
+## It is the only thing in there that he can take with him: he says so, and says
+## it again to somebody who hasn't got the idea.
+func _the_cart(dt: float) -> void:
+	if stage != LOBBY:
+		return
+	if man.mode == VetDashMan.PUSH:
+		_once("pushes", func(): _tell("pilot", "Nobody shoots the cleaner."))
+		_inside = 0.0
+		return
+	if man.mode == VetDashMan.THROWN or man.mode == VetDashMan.PULL or man.pos.z < (place.trolley.node as Node3D).position.z:
+		return
+	_inside += dt
+	if _inside > 0.9 and not _said.has("cart") and not hud.talking():
+		_once("cart", func(): _tell("pilot", "The cleaner's cart. Steel sides. ...I could push that in front of me."))
+		_to_cart = 2.2
+	elif _inside > 14.0 and not hud.talking():
+		_inside = 0.0
+		_tell("pilot", "The cart. Get behind it and push." if not _said.has("cart2") else "Cart. Both hands. Go.")
+		_said.cart2 = true
+		_to_cart = 1.8
 
 
 func _once(key: String, what: Callable) -> void:

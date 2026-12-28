@@ -12,20 +12,33 @@ extends VetDashMan
 ## respirator at his hip (VetDashMan.Sway).
 
 const AIM_RUN := 3.5             # metres a second with it up
-const UP_IN := 0.17              # out of cover, seconds till he is nearly up
-const STEP_OUT := 0.46           # past the edge of something tall
+const STEP_OUT := 0.22           # past the edge of something tall his middle goes, and as much again he leans
+const TO_EDGE := 1.5             # as far as he goes along a wall by himself, to be at the end of it
 
 var aiming := false              ## he has it up, or is on his way
 var aim_to := Vector3.ZERO       ## where at (the world)
+var vents := false               ## it is too hot: he holds it open before his chest till the steam is out
+var ducks := false               ## something is about to come his way: he keeps his head in
 var out_u := 0.0                 # 0 behind it, 1 up over it or out beside it
 var _out_side := 1.0             # which edge of it he is out at
+var _faces := 1.0                # behind something tall his shoulder is to it: which way along it he looks
 var _strafes := ""
+var _duck_w := 0.0
+var _bend := 0.0                 # how far he is down on his knees, and is to be
+var _bend_to := 0.0
 
 
 func tick(dt: float) -> void:
 	if mode == COVER and aiming or mode == FREE and aiming:
 		sway.tip_to = Vector3.ZERO
+	_duck_w = move_toward(_duck_w, 1.0 if ducks else 0.0, dt * (6.0 if ducks else 1.8))
+	_bend_to = 0.0
 	super(dt)
+	if mode == DEAD:
+		return
+	_bend = lerpf(_bend, _bend_to, 1.0 - exp(-10.0 * dt))
+	if rig.body != null and rig.body.boots is Footing:
+		(rig.body.boots as Footing).bend = _bend
 	_carry()
 
 
@@ -34,10 +47,14 @@ func _carry() -> void:
 	var up := lifted()
 	if rig.body != null:
 		rig.body.aim_at = aim_to if up else null
-		rig.body.aim_rate = 7.0
-	sway.holds_to = 0.0 if up or mode in [THROWN, ROLL, DUCK, PULL, PUSH] else 1.0
+		rig.body.aim_rate = 7.0 if up else 11.0       # (in again quicker than out)
+	sway.holds_to = 0.0 if up or vents or mode in [THROWN, ROLL, DUCK, PULL, PUSH] else 1.0
 	if up:
-		rig.carry = "rest" if not (cover != null and cover.low) else "low"
+		# (from up at his chest it goes straight out, not by way of his hip)
+		rig.carry = "rest" if cover == null else ("low" if cover.low else "wall")
+		return
+	if vents and mode in [FREE, COVER, TAKE]:
+		rig.carry = "reload"
 		return
 	match mode:
 		COVER, TAKE:
@@ -129,17 +146,43 @@ func _free(dt: float) -> void:
 	var acc := (vel - was) / dt
 	sway.tip_to = (acc * 0.010).limit_length(0.10)
 	sway.crouch_to = 0.05
+	_bend_to = 0.05
 
 
 # ---------------------------------------------------------------- behind something
 
-## Low: he is down on a knee facing it, not with his back to it.
+## Low: he is down on a knee facing it. Tall: his shoulder is to it, and he
+## looks along it to the end he can shoot from. Never with his back to it: from
+## there he had to come half round before he could aim at anything.
+func take(s: Dictionary) -> void:
+	super(s)
+	out_u = 0.0
+	if cover.low:
+		return
+	var side := _open_side()
+	_faces = signf(side) if side != 0.0 else (1.0 if u >= 0.0 else -1.0)
+	var end := _faces * float(slot.half)
+	if absf(side) >= 1.0 and absf(end - u) < TO_EDGE:
+		u = end
+		slot.pos = (slot.mid as Vector3) + (slot.along as Vector3) * u + (slot.out as Vector3) * GAP
+
+
+## Which way he is turned behind it.
+func _stand_yaw() -> float:
+	if cover == null or cover.low:
+		return _in_yaw()
+	var a: Vector3 = (slot.along as Vector3) * _faces
+	return atan2(a.x, a.z)
+
+
+func put_in(s: Dictionary) -> void:
+	super(s)
+	put_at(s.pos, _stand_yaw())
+
+
 func _take(dt: float) -> void:
 	out_u = 0.0
-	if cover == null or not cover.low:
-		super(dt)
-		return
-	if not cover.stands:
+	if cover == null or not cover.stands:
 		leave(Vector3.ZERO)
 		return
 	var to: Vector3 = slot.pos - pos
@@ -161,20 +204,32 @@ func _take(dt: float) -> void:
 		_play("act/run", clampf(vel.length() / RUN_CLIP, 0.7, 1.3), 0.16)
 		sway.tip_to = Vector3(sin(yaw), 0, cos(yaw)) * 0.2
 		return
-	_swing(_in_yaw(), 13.0, 11.0, dt)
+	var stand := _stand_yaw()
+	_swing(stand, 13.0, 11.0, dt)
 	sway.tip_to = Vector3.ZERO
 	_hold(0.24)
 	if far > 0.03:
-		_stands(slot.pos, _in_yaw())
-	if far < 0.06 and vel.length() < 0.4 and absf(angle_difference(yaw, _in_yaw())) < 0.3 or t > 1.6:
+		_stands(slot.pos, stand)
+	if far < 0.06 and vel.length() < 0.4 and absf(angle_difference(yaw, stand)) < 0.3 or t > 1.6:
 		_go(COVER)
 
 
 func _hold(blend := 0.26) -> void:
-	if cover != null and cover.low:
-		_play("idle_crouching", 1.0, blend)
+	_play("idle_crouching" if cover != null and cover.low else "pistol/idle", 1.0, blend)
+
+
+## Along something tall: he walks, and looks where he goes.
+func _against(go: float, dt: float) -> void:
+	if go != 0.0:
+		_faces = signf(go)
+	_swing(_stand_yaw(), 11.0, 8.0, dt)
+	sway.tip_to = (slot.along as Vector3) * peek * lerpf(0.2, -0.08, _duck_w)
+	sway.crouch_to = lerpf(0.04, 0.16, _duck_w)
+	_bend_to = lerpf(0.03, 0.1, _duck_w)
+	if go != 0.0:
+		_play("pistol/walk", clampf(absf(vel.dot(slot.along)) / WALK_CLIP, 0.5, 1.5), 0.22)
 	else:
-		super(blend)
+		_hold(0.28)
 
 
 func _cover(dt: float) -> void:
@@ -229,8 +284,9 @@ func _low(dt: float) -> void:
 	u = clampf(u + go * dt, -maxf(half, absf(u)), maxf(half, absf(u)))
 	_to_place((slot.mid as Vector3) + along * u + out * GAP, dt)
 	_swing(_in_yaw(), 13.0, 11.0, dt)
+	# (his eyes are over the top of it till somebody fires at them)
 	sway.tip_to = Vector3.ZERO
-	sway.crouch_to = 0.12
+	sway.crouch_to = lerpf(0.02, 0.24, _duck_w)
 	peek = 0.0
 	if go != 0.0:
 		var x := Vector3(cos(yaw), 0, -sin(yaw))
@@ -249,47 +305,65 @@ func _over(dt: float) -> void:
 	_face_it(dt)
 	sway.tip_to = Vector3.ZERO
 	sway.crouch_to = 0.05
+	_bend_to = 0.13
 	if not aiming:
-		_hold(0.26)
+		# (it comes in over the top of it before he goes down)
+		if aim_w() < 0.45 or out_u < 0.4:
+			_hold(0.26)
 	else:
 		_play("idle_aiming", 1.0, 0.22)
 		_stands(pos, yaw)
 
 
-## A step out beside it, and he faces the street.
+## A step past the end of it and a quarter turn, the rest he leans.
 func _past(dt: float) -> void:
 	var along: Vector3 = slot.along
 	var half := float(slot.half) + cover.margin
 	if aiming and out_u < 0.12:
 		var s := _open_side()
-		_out_side = signf(s) if absf(s) >= 1.0 else (1.0 if u >= 0.0 else -1.0)
-	var way: float = absf(_out_side * half - u)
-	# (far from its edge he goes there first)
-	if way > 0.7 and aiming:
-		out_u = minf(out_u, 0.2)
-		u = move_toward(u, _out_side * float(slot.half), 3.0 * dt)
+		_out_side = signf(s) if absf(s) >= 1.0 else _faces
+		_faces = _out_side
+	var end := _out_side * float(slot.half)
+	# (far from its end he goes there first)
+	if aiming and absf(end - u) > 0.35:
+		out_u = minf(out_u, 0.1)
+		u = move_toward(u, end, 3.4 * dt)
+		_to_place((slot.mid as Vector3) + along * u + (slot.out as Vector3) * GAP, dt)
+		_swing(_stand_yaw(), 12.0, 10.0, dt)
+		sway.tip_to = along * _out_side * 0.14
+		var pace := absf(vel.dot(along))
+		if pace > 2.2 or absf(end - u) > 0.9:
+			_play("pistol/run", clampf(pace / RUN_CLIP, 0.7, 1.3), 0.18)
+		else:
+			_play("pistol/walk", clampf(pace / WALK_CLIP, 0.6, 1.6), 0.18)
+		return
+	u = move_toward(u, end, 1.2 * dt)
 	var k := smoothstep(0.0, 1.0, out_u)
-	var to: Vector3 = (slot.mid as Vector3) + along * (u + (_out_side * (half + STEP_OUT) - u) * k) + (slot.out as Vector3) * (GAP - 0.1 * k)
+	var to: Vector3 = (slot.mid as Vector3) + along * lerpf(u, _out_side * (half + STEP_OUT), k) + (slot.out as Vector3) * (GAP - 0.04 * k)
+	var at: Vector3 = (slot.mid as Vector3) + along * (_out_side * (half + STEP_OUT) if aiming else u) + (slot.out as Vector3) * (GAP - (0.04 if aiming else 0.0))
 	_to_place(to, dt)
-	sway.tip_to = Vector3.ZERO
+	sway.tip_to = along * _out_side * 0.17 * k
 	sway.crouch_to = 0.04
+	_bend_to = 0.05
 	if aiming:
 		_face_it(dt)
 		_play("idle_aiming", 1.0, 0.26)
-		_stands(to, yaw)
+		_stands(at, _yaw_at())
 	else:
-		_swing(_in_yaw(), 13.0, 11.0, dt)
-		_side = 1.0 if _out_side * Vector3(cos(yaw), 0, -sin(yaw)).dot(along) > 0.0 else -1.0
+		_swing(_stand_yaw(), 11.0, 8.0, dt)
 		_hold(0.3)
-		_stands(to, _in_yaw())
+		_stands(at, _stand_yaw())
+
+
+## Which way he stands when he aims from there: at it, but no further round
+## than a right angle from the thing itself.
+func _yaw_at() -> float:
+	var to := aim_to - pos
+	return _in_yaw() + clampf(angle_difference(_in_yaw(), atan2(to.x, to.z)), -1.35, 1.35)
 
 
 func _face_it(dt: float) -> void:
-	var to := aim_to - pos
-	var at := atan2(to.x, to.z)
-	# (no further round than a right angle from the thing itself)
-	var off := clampf(angle_difference(_in_yaw(), at), -1.35, 1.35)
-	_swing(_in_yaw() + off, 11.0, 8.0, dt)
+	_swing(_yaw_at(), 11.0, 8.0, dt)
 
 
 func _to_place(to: Vector3, dt: float) -> void:

@@ -34,6 +34,7 @@ var vel := Vector3.ZERO
 var mode := POST
 var t := 0.0
 var group := 0
+var which := 0                   # ... and which of them
 var boss := false                ## the yellow one: he waves the others on
 var post := Vector3.ZERO
 var may := Callable()            ## (this one) -> may he open fire now?

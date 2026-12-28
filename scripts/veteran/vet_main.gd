@@ -11,10 +11,23 @@ extends VetPart
 ##
 ## WASD: run, the way the camera looks. Mouse: look, left: fire, right: aim.
 ## Space or Ctrl: behind something, and out from it. What hits him wears off
-## when he stays down for a while; too much at once and it is again from the
-## last place he got to. The filters run meanwhile, but they never end it here.
+## when he stays down for a while; too much at once and he goes down for good
+## (Ragdoll), they call him from upstairs, and it is again from the last
+## checkpoint. The filters run meanwhile, but they never end it here.
+##
+## The pistol carries as far as a pistol does, and it gets hot: hold the trigger
+## and it shuts itself off till the steam is out. The droids hear it: a bolt
+## anywhere near them and the whole group is awake, and shoots back.
 
 const RATE := 0.21               # seconds between two bolts
+const RANGE := 34.0              # as far as it hits what the sight is on
+const WIDE_OF := 0.022           # and how far off it goes past that (radians)
+const HEAT := 0.105              # what a bolt puts on it: nine or ten in one go
+const COOL_AFTER := 0.4          # seconds after the last one it begins to cool
+const COOL := 0.5                # per second
+const VENT := 1.8                # too hot: this long it does nothing
+const HEARD := 36.0              # a shot wakes who is nearer than this,
+const NEAR_THEM := 7.0           # and one that strikes this near to them, from however far
 const HURT := 0.3                # one hit; at 1 he is down
 const HEAL_AFTER := 2.8
 const HEAL := 0.28               # per second
@@ -27,21 +40,33 @@ const BLUE := Color("5ab4ff")
 const RED := Color("ff4a2a")
 
 ## Who stands where. [group: how far along the way he has to be before they
-## wake, then each: x, z, which way he looks, paint / "boss"]
+## see him, then each: x, z, which way he looks, paint / "boss"]
 const GROUPS := [
 	{"from": 0.0, "who": [[-1.72, -36.75, 34.0, ""], [1.95, -36.95, -14.0, ""], [-10.6, -31.8, 70.0, "security"], [8.8, -33.0, -40.0, ""]]},
-	{"from": 27.0, "who": [[-1.2, -61.8, 10.0, ""], [1.4, -63.2, -8.0, ""], [0.2, -67.6, 0.0, "boss"]]},
-	{"from": 50.0, "who": [[2.4, -82.2, 12.0, ""], [-2.6, -89.6, 20.0, "security"], [-0.3, -92.6, -6.0, ""], [3.0, -97.8, 0.0, ""]]},
-	{"from": 78.0, "who": [[-3.0, -107.4, 15.0, ""], [5.0, -110.6, -20.0, "boss"], [-5.4, -118.8, 30.0, ""], [8.4, -119.6, -30.0, "security"]]},
+	{"from": 21.0, "who": [[-1.2, -61.8, 10.0, ""], [1.4, -63.2, -8.0, ""], [0.2, -67.6, 0.0, "boss"]]},
+	{"from": 43.0, "who": [[2.4, -82.2, 12.0, ""], [-2.6, -89.6, 20.0, "security"], [-0.3, -92.6, -6.0, ""], [3.0, -97.8, 0.0, ""]]},
+	{"from": 71.0, "who": [[-3.0, -107.4, 15.0, ""], [5.0, -110.6, -20.0, "boss"], [-5.4, -118.8, 30.0, ""], [8.4, -119.6, -30.0, "security"]]},
 	{"from": 97.0, "who": [[41.0, -112.6, -90.0, ""], [43.6, -116.8, -90.0, ""], [47.0, -114.0, -90.0, ""]]},
 ]
-## Where it goes on from: how far along, the group that is there again, the
-## place, which way he looks.
+## The checkpoints: how far along, what the place is called, where he starts
+## from it (behind the nearest thing), which way he looks, and the first group
+## that can still be there.
 const PLACES := [
-	[0.0, 0, Vector3(0.0, 0, -13.9), 0.0],
-	[32.0, 1, Vector3(-0.4, 0, -46.9), 0.0],
-	[58.0, 2, Vector3(0.0, 0, -73.2), 0.0],
-	[88.0, 3, Vector3(0.6, 0, -103.0), 0.0],
+	[0.0, "Landing pad", Vector3(0.0, 0, -13.9), 0.0, 0],
+	[25.0, "The gate", Vector3(-7.4, 0, -37.0), -12.0, 0],
+	[40.0, "Main street", Vector3(2.5, 0, -51.2), 0.0, 1],
+	[60.5, "Lamp square", Vector3(-2.1, 0, -74.2), 0.0, 1],
+	[74.0, "Lower street", Vector3(2.5, 0, -87.3), 0.0, 2],
+	[90.0, "The market", Vector3(0.6, 0, -103.0), 0.0, 2],
+	[106.0, "Prism Court", Vector3(11.0, 0, -111.0), -90.0, 3],
+]
+## What they say upstairs when he doesn't answer any more. One after the other.
+const CALLS := [
+	[["second", "Pilot? ...Pilot, say something."], ["first", "Try again."]],
+	[["first", "Pilot, come in."], ["second", "Come in. Please come in."]],
+	[["first", "The shooting's stopped."], ["second", "That's good, isn't it? ...Pilot?"]],
+	[["second", "I can't hear you running any more."], ["first", "Pilot. Answer me."]],
+	[["first", "Pilot, how far are you?"], ["second", "...The line's still open."]],
 ]
 
 var man: VetGunMan
@@ -49,6 +74,7 @@ var fx: BattleFx
 var bits: VetDashFx
 var eye := VetRunCam.new()
 var sight: VetMainSight
+var quick := DisplayServer.get_name() == "headless"      ## no time lost over what nobody sees
 var pad := Callable()            ## a test plays: () -> {"move", "turn", "cover", "fire", "aim"}
 var droids: Array[VetMainDroid] = []
 var air := [71.0, 66.0, 68.0]
@@ -66,8 +92,13 @@ var _fire := false
 var _aim := false
 var _up_for := 0.0               # how much longer he keeps it up after a shot
 var _cool := 0.0
-var _heat := 0.0
+var heat := 0.0                  # 0 to 1: then it shuts itself off
+var vent := 0.0                  # ... for this much longer
+var _bloom := 0.0                # how much the last bolts have thrown his hand off
+var _quiet := 9.0                # seconds since the last bolt
+var _steam := 0.0
 var _since := 9.0                # seconds since he was hit
+var _whistled := 9.0             # ... and since one went by his ear
 var _awake := {}                 # group -> the clock when it woke
 var _air_at := []
 var _busy := true
@@ -80,6 +111,11 @@ var _more := ""
 var _leaving := false
 var _soon: Array = []            # [clock, Callable]: what happens when a bolt gets there
 var _on: VetMainDroid            # the one the sight is on
+var _too_far: VetMainDroid       # ... and one it is on that this pistol doesn't reach
+var _dead: Array = []            # who was down already at the last checkpoint: "group:which"
+var _down := -1.0                # seconds since he fell
+var _calls := 0
+var _fading := false
 var _fired := false
 var _rng := RandomNumberGenerator.new()
 
@@ -105,14 +141,27 @@ func begin(what := {}) -> void:
 	hud.add_child(sight)
 	hud.move_child(sight, 0)
 	eye.setup(cam, place.solids)
+	var from: Dictionary = what.get("at", {})
+	at_place = clampi(int(from.get("place", 0)), 0, PLACES.size() - 1)
+	_dead = (from.get("dead", []) as Array).duplicate()
+	if from.has("filters"):
+		for i in 3:
+			air[i] = float(from.filters[i])
 	for g in GROUPS.size():
 		_stand(g)
-	if not droids.is_empty():
+	if droids.is_empty():
+		var d := DroidRig.create(false, false, false, "b1", "")
+		place.add_child(d)
+		DroidWreck.cut(d)
+		d.queue_free()
+	else:
 		DroidWreck.cut(droids[0].rig)
 	_air_at = air.duplicate()
 	_filters()
 	man.aim_to = man.pos + Vector3(0, 1.3, -30)
 	eye.snap(man)
+	if at_place > 0:
+		_starts_at()
 	_say_goal("Reach 1140 Prism Court", "%d m" % ceili(metres()))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hud.fade_in(0.9)
@@ -128,11 +177,15 @@ func _end(res: Dictionary) -> void:
 	finish(res)
 
 
-## A group of them, each at his post.
+## A group of them, each at his post, but for those who are down already.
 func _stand(g: int) -> void:
-	for e: Array in GROUPS[g].who:
+	for i in (GROUPS[g].who as Array).size():
+		var e: Array = GROUPS[g].who[i]
+		if g < int(PLACES[at_place][4]) or _dead.has("%d:%d" % [g, i]):
+			continue
 		var d := VetMainDroid.new().setup(place, fx, Vector3(e[0], 0, e[1]), e[2], {"paint": "" if e[3] == "boss" else e[3], "boss": e[3] == "boss"})
 		d.group = g
+		d.which = i
 		d.foe = man
 		d.may = _may
 		d.taken = _taken
@@ -182,21 +235,30 @@ func step(dt: float) -> void:
 	_was_key = _cover_key
 	_cool -= dt
 	_since += dt
-	_heat = move_toward(_heat, 0.0, dt * 2.6)
+	_whistled += dt
+	_bloom = move_toward(_bloom, 0.0, dt * 2.6)
+	_cools(dt)
 	if not _busy:
 		man.want = eye.flat(h)
 		man.eye_right = eye.right() * (-1.0 if eye._side < -0.3 else 1.0)
 		_up_for = 0.55 if _fire else _up_for - dt
-		man.aiming = _aim or _up_for > 0.0
+		man.aiming = (_aim or _up_for > 0.0) and vent <= 0.0
+		man.ducks = _whistled < 0.9 or droids.any(func(d: VetMainDroid) -> bool: return d.mode in [VetMainDroid.UP, VetMainDroid.OPEN] and d.pos.distance_to(man.pos) < 48.0)
 		_point()
 		man.look = man.aim_to
 		_take_cover(pressed, dt)
-		if _fire and _cool <= 0.0 and man.ready():
+		if _fire and vent > 0.0 and vent < VENT - 0.5 and _cool <= 0.0:
+			_cool = 0.4
+			Sfx.play_from("switches", place, man.rig.muzzle(), -10.0, 0.05, 1.5)
+		elif _fire and _cool <= 0.0 and vent <= 0.0 and man.ready():
 			_shoot()
 	else:
 		man.want = Vector3.ZERO
 		man.aiming = false
+	man.vents = vent > 0.0
 	man.tick(dt)
+	if _down >= 0.0:
+		_lies(dt, pressed)
 	for e in _soon.duplicate():
 		if clock >= float(e[0]):
 			_soon.erase(e)
@@ -247,43 +309,59 @@ func _point() -> void:
 	if way.y < -0.002:
 		most = minf(most, -from.y / way.y)
 	_on = null
+	_too_far = null
 	for d in droids:
 		var s := d.struck(from, way, 0.05 + clampf((d.pos.distance_to(man.pos) - 6.0) * 0.006, 0.0, 0.12))
 		if s > 0.0 and s < most:
 			most = s
 			_on = d
+	if _on != null and _on.pos.distance_to(man.pos) > RANGE:
+		_too_far = _on
+		_on = null
 	var to := from + way * maxf(most, 2.5)
 	man.aim_to = to if man.aim_w() > 0.5 else man.aim_to.lerp(to, 0.5)
 
 
 func _shoot() -> void:
 	_cool = RATE
+	_quiet = 0.0
 	shots += 1
 	_fired = true
 	var from := man.rig.muzzle()
 	var to := man.aim_to
-	var wild := 0.004 + 0.010 * _heat + 0.012 * clampf(man.speed / VetGunMan.AIM_RUN, 0.0, 1.0) * (0.5 if _aim else 1.0)
+	var wild := 0.004 + 0.010 * _bloom + 0.012 * clampf(man.speed / VetGunMan.AIM_RUN, 0.0, 1.0) * (0.5 if _aim else 1.0)
 	if _on == null:
+		if _too_far != null:
+			wild = maxf(wild, WIDE_OF)
+			_once("far", func(): _tell("pilot", "Too far for a pistol."))
 		var a := _rng.randf() * TAU
 		var r := sqrt(_rng.randf()) * wild * from.distance_to(to)
 		var w := (to - from).normalized()
 		var x := w.cross(Vector3.UP).normalized()
 		to += (x * cos(a) + x.cross(w) * sin(a)) * r
-	_heat = minf(1.0, _heat + 0.3)
+	_bloom = minf(1.0, _bloom + 0.3)
+	heat += HEAT
 	man.shot()
 	man.rig.body.kick(0.5)
 	var way := (to - from).normalized()
 	fx.muzzle(from, way, BLUE, 0.9)
 	Sfx.play_from("blaster_pistol", place, from, 1.0, 0.04)
+	if heat >= 1.0:
+		_too_hot()
 	bits.shake = maxf(bits.shake, 0.22)
 	eye.pitch = minf(VetRunCam.UP, eye.pitch + 0.004)
+	_wakes_near(man.pos, HEARD)
 	var mine := man.cover.id if man.cover != null else ""
 	var d := _on
+	if d == null and _too_far != null and _too_far.struck(from, way) > 0.0:
+		d = _too_far                   # (a lucky one)
 	# What stands in its way after all, from where he holds it.
 	var h: Dictionary = place.solids.ray(from, to + way * (0.0 if d != null else 0.3), 0.0, mine)
 	if not h.is_empty() and float(h.t) < 0.97:
 		_strikes(from, h.at, way, h.tag, BLUE)
+		_stray(h.at)
 		return
+	_stray(to)
 	if d != null:
 		var secs := from.distance_to(to) / BattleFx.SPEED
 		if d.mode == VetMainDroid.GO:
@@ -300,6 +378,34 @@ func _shoot() -> void:
 		_strikes(from, h.at, way, h.tag, BLUE)
 	else:
 		fx.bolt(from, to, BLUE, "air", 0.9)
+
+
+## It shuts itself off: he holds it away from him, open, and the steam goes.
+func _too_hot() -> void:
+	heat = 1.0
+	vent = VENT
+	_steam = 0.0
+	_note("too hot")
+	Sfx.play_from("gun_vent", place, man.rig.muzzle(), 0.0, 0.04)
+	_once("hot", func(): _tell("pilot", "Hot, hot, hot. It needs a second."))
+
+
+func _cools(dt: float) -> void:
+	_quiet += dt
+	if vent > 0.0:
+		vent -= dt
+		heat = clampf(vent / VENT, 0.0, 1.0)
+		if vent <= 0.0:
+			vent = 0.0
+			heat = 0.0
+			Sfx.play_from("rifle_check", place, man.rig.muzzle(), -8.0, 0.05, 1.4)
+	elif _quiet > COOL_AFTER:
+		heat = move_toward(heat, 0.0, COOL * dt)
+	_steam -= dt
+	if _steam <= 0.0 and man.mode != VetDashMan.DEAD and (vent > 0.35 or heat > 0.62):
+		_steam = 0.07 if vent > 0.0 else 0.16
+		var k := clampf(vent / VENT, 0.0, 1.0) if vent > 0.0 else 0.25
+		fx.puff(man.rig.muzzle() + Vector3.UP * 0.02, 3 if vent > 0.0 else 1, Color(0.86, 0.91, 0.97, 0.16 + 0.34 * k), 0.12 + 0.16 * k, 0.6 + 0.7 * k, 0.7)
 
 
 func _strikes(from: Vector3, at: Vector3, _way: Vector3, _tag: String, col: Color) -> void:
@@ -322,7 +428,7 @@ func _may(d: VetMainDroid) -> bool:
 	for o in droids:
 		if o != d and o.mode in [VetMainDroid.UP, VetMainDroid.OPEN]:
 			up += 1
-	return up < (3 if at_place >= 3 else 2)
+	return up < (3 if gone() > 84.0 else 2)
 
 
 func _taken(c: VetDashCover, d: VetMainDroid) -> bool:
@@ -377,6 +483,7 @@ func _past(from: Vector3, to: Vector3) -> void:
 	var p := Geometry3D.get_closest_point_to_segment(c, from, to)
 	if p.distance_to(c) < 1.7:
 		_soon.append([clock + from.distance_to(p) / BattleFx.SPEED, func() -> void:
+			_whistled = 0.0
 			Sfx.play_from("bolt_past", place, p, -6.0, 0.12)])
 
 
@@ -389,7 +496,7 @@ func _hit(from: Vector3, way: Vector3) -> void:
 	hud.hit(0.9)
 	bits.shake = 0.8
 	if hurt >= 1.0:
-		_again(from)
+		_falls(way)
 		return
 	if man.rig.body != null:
 		man.rig.body.rock(Vector3(way.x, 0, way.z), 0.9)
@@ -402,50 +509,92 @@ func _heal(dt: float) -> void:
 		hurt = move_toward(hurt, 0.0, HEAL * dt)
 
 
-## Down. It goes on from the last place he got to.
-func _again(from: Vector3) -> void:
+## Down, and he doesn't get up again. They call him from upstairs; then it goes
+## on from the last checkpoint.
+func _falls(way: Vector3) -> void:
 	_busy = true
 	restarts += 1
 	_note("restart %d" % at_place)
 	hud.hush()
+	hud.prompt()
+	hud.goal("")
+	hud.dark(0.0)
+	_goal = ""
+	vent = 0.0
+	heat = 0.0
+	sight.show_to = 0.0
 	man.aiming = false
-	man.thrown(from, {})
-	if DisplayServer.get_name() == "headless":
+	man.dies(Vector3(way.x, 0.0, way.z).normalized() * 2.5 + Vector3.UP * 0.5)
+	if quick:
 		_reset()
 		return
-	await get_tree().create_timer(0.9, false).timeout
-	await hud.fade_out(0.5)
-	if ended:
+	Sfx.play_from("hit_armour", place, man.pos + Vector3.UP, 3.0, 0.06, 0.85)
+	_down = 0.0
+
+
+## `pressed`: whoever has seen it doesn't have to wait.
+func _lies(dt: float, pressed: bool) -> void:
+	if _fading:
 		return
-	_reset()
-	hud.fade_in(0.6)
+	var was := _down
+	_down += dt
+	eye.pitch = lerpf(eye.pitch, -0.42, 1.0 - exp(-3.2 * dt))
+	if was < 1.15 and _down >= 1.15:
+		for l: Array in CALLS[_calls % CALLS.size()]:
+			_tell(l[0], l[1])
+		_calls += 1
+	if _down > 2.0 and not hud.talking() or _down > 1.15 and (pressed or _fire) or _down > 9.0:
+		_fading = true
+		await hud.fade_out(0.5)
+		if ended:
+			return
+		hud.hush()
+		_down = -1.0
+		_fading = false
+		_reset()
+		hud.fade_in(0.6)
+		hud.checkpoint(PLACES[at_place][1])
 
 
+## As it was at the last checkpoint.
 func _reset() -> void:
-	var p: Array = PLACES[at_place]
 	hurt = 0.0
 	_since = 9.0
+	_whistled = 9.0
 	_soon.clear()
 	fx.clear()
 	bits.clear()
-	var keep: Array[VetMainDroid] = []
+	# (who was down by then stays where he lies)
+	var lie: Array[VetMainDroid] = []
 	for d in droids:
-		if d.group >= int(p[1]) or d.alive():
+		if d.alive() or not _dead.has("%d:%d" % [d.group, d.which]):
 			d.away()
 		else:
-			keep.append(d)
-	droids = keep
-	for g in range(int(p[1]), GROUPS.size()):
-		_awake.erase(g)
+			lie.append(d)
+	droids = lie
+	_awake.clear()
+	for g in GROUPS.size():
 		_stand(g)
 	air = _air_at.duplicate()
 	_filters()
-	man.put(Transform3D(Basis(Vector3.UP, PI), p[2]))
+	_starts_at()
+	_busy = false
+
+
+## At the checkpoint, behind whatever is there.
+func _starts_at() -> void:
+	var p: Array = PLACES[at_place]
+	man.put(Transform3D(Basis(Vector3.UP, PI + deg_to_rad(float(p[3]))), p[2]))
 	man.rig.body.hands = {}
 	eye.yaw = deg_to_rad(float(p[3]))
 	eye.pitch = -0.06
+	if at_place > 0:
+		var s := _best(3.2)
+		if not s.is_empty():
+			man.put_in(s)
+			_last = man.cover
+	man.aim_to = man.pos + Vector3.UP * 1.3 + eye.level() * 20.0
 	eye.snap(man)
-	_busy = false
 
 
 # ---------------------------------------------------------------- behind something
@@ -466,12 +615,11 @@ func _them() -> Vector3:
 
 ## Is any of them on to him?
 func _threat() -> bool:
-	return droids.any(func(d: VetMainDroid) -> bool: return d.awake() and d.pos.distance_to(man.pos) < 45.0)
+	return droids.any(func(d: VetMainDroid) -> bool: return d.awake() and d.pos.distance_to(man.pos) < 60.0)
 
 
-func _best(reach: float) -> Dictionary:
+func _best(reach: float, them := _them()) -> Dictionary:
 	var best := {}
-	var them := _them()
 	for c: VetDashCover in place.covers:
 		if c.at.distance_to(man.pos) > reach + 6.0:
 			continue
@@ -540,48 +688,110 @@ func _wake(g: int) -> void:
 			k += 1
 
 
+## They hear it, or it goes by their ears: all of that group.
+func _wakes_near(at: Vector3, far: float) -> void:
+	for d in droids:
+		if d.mode == VetMainDroid.POST and not _awake.has(d.group) and Vector2(d.pos.x - at.x, d.pos.z - at.z).length() < far:
+			_note("heard")
+			_wake(d.group)
+
+
+## Where a bolt ends they look up. (But one that misses somebody here doesn't
+## bring the next street down on him as well.)
+func _stray(at: Vector3) -> void:
+	if _too_far != null or not droids.any(func(d: VetMainDroid) -> bool: return d.awake()):
+		_wakes_near(at, NEAR_THEM)
+
+
+## The next checkpoint: he is there, and nobody he has left behind him is
+## still up (or he has run on past them).
 func _places() -> void:
 	for i in range(PLACES.size() - 1, at_place, -1):
-		if gone() >= float(PLACES[i][0]):
-			at_place = i
-			_air_at = air.duplicate()
-			_note("place %d" % i)
-			return
+		var past := gone() - float(PLACES[i][0])
+		if past < 0.0 or past < 11.0 and (_since < 1.5 or droids.any(func(d: VetMainDroid) -> bool: return d.awake() and d.pos.distance_to(man.pos) < 24.0)):
+			continue
+		at_place = i
+		_keeps()
+		_note("place %d" % i)
+		hud.checkpoint(PLACES[i][1])
+		return
 
 
-## He is where the dash begins: the one with the rifle says hello.
+func _keeps() -> void:
+	_air_at = air.duplicate()
+	_dead.clear()
+	for g in GROUPS.size():
+		for i in (GROUPS[g].who as Array).size():
+			if not droids.any(func(d: VetMainDroid) -> bool: return d.group == g and d.which == i and d.alive()):
+				_dead.append("%d:%d" % [g, i])
+	reached.emit({"place": at_place, "dead": _dead.duplicate(), "filters": _air_at.duplicate()})
+
+
+## He is at the end of the street and there's nobody left on it.
 func _at_the_end() -> void:
-	if _leaving or man.pos.z > -106.0 or man.pos.x < END.x - 1.0:
+	if _leaving or man.pos.z > -106.0 or man.pos.x < END.x - 1.0 or _left() > 0:
 		return
 	_leaving = true
 	_busy = true
 	_note("done")
 	hud.goal("")
 	hud.prompt()
+	hud.dark(0.0)
 	sight.show_to = 0.0
 	_finish()
 
 
+## How many of the last ones are up.
+func _left() -> int:
+	var last := GROUPS.size() - 1
+	return droids.filter(func(d: VetMainDroid) -> bool: return d.group == last and d.alive()).size()
+
+
+## The one with the rifle says hello, and it misses: he gets down behind the
+## next best thing and says who it is. From there he goes on (VetDash). It
+## mustn't look like the end of him (Casper: "so it doesnt just cut to the
+## sniper bit if I die early").
 func _finish() -> void:
-	var from := Vector3(VetPortTown.HOUSE.x - 6.0, 13.0, -106.0)
-	var to := man.pos + Vector3(1.6, 0.0, 0.5)
-	if DisplayServer.get_name() != "headless":
+	if not quick:
+		var from := Vector3(VetPortTown.HOUSE.x - 6.0, 13.0, -106.0)
 		var whine := AudioStreamPlayer.new()
 		whine.stream = VetShooter.whine()
 		whine.volume_db = -10.0
 		add_child(whine)
 		whine.play()
-		await get_tree().create_timer(0.75, false).timeout
+		await _wait(0.75)
 		if ended:
 			return
-		fx.bolt(from, to, VetShooter.RED, "ground", 1.8)
-		Sfx.play_from("blaster_sniper", place, from, 2.0)
-		await get_tree().create_timer(0.12, false).timeout
-		bits.strike(to, Vector3.UP, "stone", 1.0)
-		bits.shake = 1.0
-		hud.flash(Color(1.0, 0.6, 0.5), 0.3, 0.4)
-		await hud.fade_out(0.35)
+		_from_above(from, man.pos + Vector3(1.7, 0.0, 0.6), "stone")
+		var s := _best(9.0, from)
+		if s.is_empty():
+			man.duck(from)
+		else:
+			man.take(s)
+		await _wait(0.45)
+		hud.radio("pilot", "Pilot", "Sniper! Of course there's a sniper.", true)
+		await _wait(1.35)
+		if ended:
+			return
+		if man.cover != null:
+			_from_above(from, man.cover.at + Vector3(0.0, man.cover.size.y, 0.0), "metal")
+		await _wait(1.5)
+		if ended:
+			return
+		await hud.fade_out(0.6)
 	_end({"how": "won", "filters": air.map(func(a): return ceili(a)), "downed": downed})
+
+
+func _wait(secs: float) -> void:
+	await get_tree().create_timer(secs, false).timeout
+
+
+func _from_above(from: Vector3, to: Vector3, what: String) -> void:
+	fx.bolt(from, to, VetShooter.RED, "ground" if what == "stone" else "cover", 1.8)
+	Sfx.play_from("blaster_sniper", place, from, 2.0)
+	_soon.append([clock + 0.12, func() -> void:
+		bits.strike(to, Vector3.UP, what, 1.0)
+		bits.shake = 1.0])
 
 
 # ---------------------------------------------------------------- what is on the glass
@@ -607,12 +817,18 @@ func _say_goal(text: String, more := "") -> void:
 func _screen() -> void:
 	sight.show_to = 1.0 if man.lifted() else (0.55 if not _busy else 0.0)
 	sight.on = _on != null and not _busy
-	sight.spread = clampf(_heat * 0.6 + 0.5 * clampf(man.speed / VetGunMan.AIM_RUN, 0.0, 1.0), 0.0, 1.0) * (0.55 if _aim else 1.0)
+	sight.far = "%d m" % roundi(_too_far.pos.distance_to(man.pos)) if _too_far != null and not _busy else ""
+	sight.heat = heat
+	sight.hot = vent > 0.0
+	sight.spread = clampf(_bloom * 0.6 + 0.5 * clampf(man.speed / VetGunMan.AIM_RUN, 0.0, 1.0), 0.0, 1.0) * (0.55 if _aim else 1.0)
 	if _busy:
 		if not _leaving:
 			hud.prompt()
 		return
-	_say_goal("Reach 1140 Prism Court", "%d m" % ceili(metres()))
+	if man.pos.z < -106.0 and man.pos.x > END.x - 6.0 and _left() > 0:
+		_say_goal("Clear Prism Court", "1 droid" if _left() == 1 else "%d droids" % _left())
+	else:
+		_say_goal("Reach 1140 Prism Court", "%d m" % ceili(metres()))
 	hud.dark(clampf(hurt, 0.0, 1.0) * 0.75)
 	if not _fired and clock > 2.4:
 		hud.prompt("Click", "Fire")
@@ -647,7 +863,7 @@ func _words() -> void:
 		_once("curfew", func():
 			_tell("droid1", "Halt! It is past curfew!")
 			_tell("pilot", "I'm nearly home."))
-	if at_place >= 2 and not hud.talking():
+	if gone() > 58.0 and not hud.talking():
 		_once("how", func():
 			_tell("first", "Is that shooting?")
 			_tell("pilot", "It's a busy street."))

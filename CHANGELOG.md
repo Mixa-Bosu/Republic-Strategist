@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.209 (Dec 28): The pilot's fight, redone
+Casper: "I can hit the droids from so far as the pilot and they dont shoot back. / The animations are a bit janky in regards to taking cover, looking over and switching to aiming in from there. / We also need an overheat meter or something to prevent you from spamming shots / When the pilot dies I want there to be a ragdoll animation and some comms or something and there to be checkpoints he reaches along the way ... / Give the pilot some dialogue to indicate he can use the cart. / The pilot doesnt need two pistols, only one." And: "When the clones spot someone as they are moving I want them to still complete their move action to wherever I selected"
+
+- **Cover is one movement now.** Behind something tall he stands with his shoulder to it and the pistol up at his chest, walks along it to the end, takes one step out with a quarter turn and aims, and goes back the same way. Behind something low he kneels, comes up over it and goes down again. The pistol no longer dips to his hip on the way. When they shoot at him he keeps his head in.
+- **The pistol reaches 34 metres.** Further off the sight shows the distance and shots fall short. A droid that is shot at, or hears it, wakes and fires back from where it is.
+- **Overheating.** An arc beside the cross hairs goes from blue to gold to red. About nine quick shots and it shuts off for 1.8 seconds: he holds it at his chest while the steam goes out. Slower shots cool in between.
+- **He falls.** No animation: his body goes limp and lands on what is there, on the street, against a crate, off his knees. Halves and Dumpling call him over the comms, then it goes on from the last checkpoint. Any key after a second skips it.
+- **Checkpoints:** seven down the main street (Landing pad, The gate, Main street, Lamp square, Lower street, The market, Prism Court) and three in the sniper's part (Prism Court, The front doors, The lobby). Droids that were down by then stay down. They're saved, so closing the game keeps them too.
+- **The way into the sniper's part is played, not cut.** Prism Court has to be clear first. Then a whine, a shot that misses, he dives behind something, "Sniper! Of course there's a sniper."
+- **The cart in the lobby:** he looks at it and says he could push it in front of him, and says it again if you wait. The button says "Push the cart".
+- **One pistol, one holster,** and it lies against his thigh. The spare respirator hangs beside him with his hand on it, on a strap that goes round him, and the cutter is at the back of his belt.
+- **All battles: whoever spots a droid on the way calls out and runs on** to the tile you picked. If a droid nobody knew of stands in the way he goes round it, and if it stands on that very tile he stops as near as he can.
+
 ## v0.208 (Dec 28): Hunker keeps his lads
 Casper: "We can keep Hunker as saying lad, i think it fits him".
 

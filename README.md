@@ -359,6 +359,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
 - Radio static (`assets/audio/sfx/radio_static`, `radio_open`): made for this game by Claude (Anthropic's AI) with a small Python synth.
 - Cutscene sounds (`assets/audio/sfx/gunship_ride`, `radio_open`): made for this game by Claude (Anthropic's AI) with a small Python synth (`tools/cine_sfx.py`).
 - Mess hall sounds (`tray`, `ladle`): made for this game with a small Python synth (`tools/meal_sfx.py`).
+- The steam out of a hot pistol (`gun_vent`): made for this game from plain noise with ffmpeg.
 - The clones' work about the ship (`job_cloth`, `job_strings`): made for this game with a small Python synth (`tools/job_sfx.py`).
 - Droid radio and item unlocked sounds (`droid_radio_*`, `reveal_*`): made for this game with small Python synths (`tools/droid_radio_sfx.py`, `tools/reveal_sfx.py`).
 - Blaster bolt (`blaster_clone`, deeper in `rifle_long`) and ships' guns (`turbolaser`): ["Electrical Tape Pull - Fast"](https://freesound.org/s/361645/) and ["Electrical Tape Pull - Slow"](https://freesound.org/s/361643/) by harveyjnz, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut short; the fast one is soft-clipped to give it body.

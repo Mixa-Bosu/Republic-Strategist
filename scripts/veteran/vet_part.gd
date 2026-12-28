@@ -9,6 +9,9 @@ extends Node3D
 ## result keys: how "won" or "lost", and whatever else that part has to tell.
 
 signal over(result: Dictionary)
+## He got somewhere: what begin() wants to be told as "at" to go on from there
+## (VetRun keeps it, so closing the game doesn't cost him the way).
+signal reached(at: Dictionary)
 
 var place: LivePlace
 var cam: Camera3D

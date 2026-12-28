@@ -7,7 +7,8 @@ extends Node
 ## the screen is black, but for the name: that page lies over Minks's room.
 ##
 ## Where you are is Veteran.state().part, saved as each part begins: closing
-## the game anywhere brings you back to the beginning of that part.
+## the game anywhere brings you back to the beginning of that part, or to the
+## last checkpoint in it (`mark`).
 ##
 ## main.gd makes one, puts it in the tree and calls start(). `over` when Minks's
 ## book is shut and you're aboard again.
@@ -200,6 +201,7 @@ func _part(file: String) -> void:
 	part.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(part)
 	part.over.connect(_part_over, CONNECT_ONE_SHOT)
+	part.reached.connect(_reached)
 	part.begin(_args())
 	await get_tree().process_frame
 	_sheet.hide()
@@ -211,15 +213,28 @@ func _args() -> Dictionary:
 	var h: Dictionary = s.get("hurt", {})
 	match at:
 		"main", "dash":
-			return {"filters": s.get("air", [71, 66, 68])}
+			var a := {"filters": s.get("air", [71, 66, 68])}
+			if String(s.get("mark_in", "")) == at:
+				a["at"] = s.get("mark", {})
+			return a
 		"out", "flight", "floor":
 			return {"hurt": h}
 	return {}
 
 
+## A checkpoint in the part that is on.
+func _reached(where: Dictionary) -> void:
+	var s := Veteran.state()
+	s.mark_in = at
+	s.mark = where
+	Game.queue_save()
+
+
 func _part_over(res: Dictionary) -> void:
 	_sheet.show()
 	var s := Veteran.state()
+	s.erase("mark_in")
+	s.erase("mark")
 	if res.has("hurt"):
 		s.hurt = res.hurt
 	if res.has("filters"):

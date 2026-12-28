@@ -167,6 +167,10 @@ func tick(m: VetDashMan, dt: float) -> void:
 		lift = 0.25
 	elif m.mode == VetDashMan.DUCK:
 		far = 3.1
+	elif m.mode == VetDashMan.DEAD:
+		far = lerpf(3.2, 4.4, smoothstep(0.0, 2.5, m.t))
+		lift = 0.6
+		off = 0.2
 	# (what he has just let go of doesn't shove the camera about)
 	if skip != "":
 		_leant = skip

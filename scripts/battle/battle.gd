@@ -1574,7 +1574,7 @@ func reachable(u: Dictionary, budget := -1) -> Dictionary:
 
 
 ## Can he walk there as far as anyone knows? A droid you can't see doesn't
-## show up as a hole in the tiles he can reach (he stops when he sees it).
+## show up as a hole in the tiles he can reach (he goes round it when he sees it).
 func _way_free(u: Dictionary, c: Vector2i) -> bool:
 	if not passable(c):
 		return false
@@ -1640,19 +1640,6 @@ func _pay_move(u: Dictionary, steps: int, dash: bool) -> Dictionary:
 	u.ap = maxi(0, int(u.ap) - (cost - legs))
 	u.strides = maxi(0, int(bill.strides) - steps) if cost == 0 else 0
 	return bill
-
-
-## He stopped after `walked` steps of the move he paid for: an action he
-## didn't get to use comes back, and the steps he had left are still his.
-func _cut_short(u: Dictionary, bill: Dictionary, walked: int) -> void:
-	u.strides = int(bill.strides)
-	var cost := move_cost(u, walked)
-	var back := int(bill.cost) - cost
-	var ap := mini(back, int(bill.ap))
-	u.ap = int(u.ap) + ap
-	u.legs = int(u.get("legs", 0)) + mini(back - ap, int(bill.legs))
-	var paid := int(bill.strides) + cost * int(u.move) * (2 if _perk(u, "barc_throttle") else 1)
-	u.strides = clampi(paid - walked, 0, int(bill.steps) - walked)
 
 
 ## Can he still do anything this turn, if only walk?
@@ -1938,13 +1925,12 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 	var dash := path.size() > int(u.move)
 	var bill := _pay_move(u, path.size(), dash)
 	u.ow = {}
-	# Yours, on your orders: he stops where he first sees a droid nobody had
-	# seen (v0.97).
+	# Yours, on your orders: he calls out where he first sees a droid nobody had
+	# seen, and goes on to where he was sent (Casper, Dec 28: "I want them to
+	# still complete their move action to wherever I selected").
 	var contact := sight.first_contact(u, path) if sight != null and animate and player_turn and u.side == Game.REPUBLIC else {}
-	if not contact.is_empty() and int(contact.i) < path.size() - 1:
-		path = path.slice(0, int(contact.i) + 1)
-		dash = path.size() > int(u.move)
-		_cut_short(u, bill, path.size())
+	if not contact.is_empty():
+		path = _round_them(u, path, bill)
 	u.erase("shield")
 	# A droideka curls up and rolls: no shield on the way, no shot after it.
 	var rolls: bool = u.has("bubble_max") and path.size() > 1
@@ -1969,6 +1955,7 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 		var set_off := t
 		if animate:
 			t += _show_walk(u, path.slice(from_i, i + 1), t, dash, true)
+			_calls_contact(u, contact, from_i, i, set_off, t)
 		from_i = i + 1
 		# Is everybody ready for him by then? He runs through it, and on if they miss.
 		var ready := _ready_for(u, shooters) if animate and mine.is_empty() else INF
@@ -1994,15 +1981,55 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 	if sight != null and u.side == Game.CIS:
 		sight.track(u, path)
 	if animate and from_i < path.size():
+		var off := t
 		t += _show_walk(u, path.slice(from_i), t, dash)
+		_calls_contact(u, contact, from_i, path.size() - 1, off, t)
 	t = maxf(t, _film_ends)
 	u.erase("rolling")
 	if not contact.is_empty() and u.hp > 0:
-		t += _contact(u, contact.who, t)
+		sight.note()
+		var there: Array = contact.who.filter(func(f): return sight.in_sight(f))
+		if not there.is_empty():
+			t += view.takes_in(u, there, t)
 	if not deck.is_empty() and not animate:
 		# Auto-resolve: your men use what they walk onto (consoles, the helm).
 		t += _stepped_on(u)
 	return t
+
+
+## The way he really goes on a way he was sent: a droid nobody knew of may stand
+## in it, or on the very tile. From where he sees it he goes round it, as far as
+## what he paid for carries him, and to the nearest tile if that one is taken.
+func _round_them(u: Dictionary, path: Array, bill: Dictionary) -> Array:
+	var goal: Vector2i = path[-1]
+	var most := path.size()
+	if int(bill.cost) > 0:
+		most = maxi(most, int(bill.strides) + int(bill.cost) * int(u.move) * (2 if _perk(u, "barc_throttle") else 1))
+	var out := path.duplicate()
+	var i := 0
+	while i < out.size():
+		sight.passes(u, out[i])
+		if out.slice(i + 1).any(func(c): return not _way_free(u, c)):
+			out = out.slice(0, i + 1) + _on_from(u, out[i], goal, most - i - 1)
+		i += 1
+	return out
+
+
+## From this tile to that one in so many steps, or as near to it as he gets.
+func _on_from(u: Dictionary, from: Vector2i, goal: Vector2i, steps: int) -> Array:
+	var was: Vector2i = u.cell
+	u.cell = from
+	var way := reachable(u, steps)
+	var to := goal
+	if not way.has(goal):
+		to = from
+		for c: Vector2i in way:
+			var nearer := Vector2(c - goal).length() - Vector2(to - goal).length()
+			if nearer < -0.01 or nearer < 0.01 and to != from and int(way[c]) < int(way[to]):
+				to = c
+	var out := path_to(u, to, steps) if to != from else []
+	u.cell = was
+	return out
 
 
 ## The part of a walk there is to see. A droid only shows on the tiles your
@@ -2013,22 +2040,24 @@ func _show_walk(u: Dictionary, part: Array, t: float, dash: bool, going_on := fa
 	return view.walk_in_dark(u, part, part.map(func(c): return sight.tile_seen(u, c)), t, dash, going_on)
 
 
-## "Contact!" One of yours has just seen something nobody had seen before.
-func _contact(u: Dictionary, who: Array, t: float) -> float:
-	sight.note()
+## "Contact!" One of yours sees something nobody had seen before, on the tile he
+## gets to between `off` and `on` (seconds), on his way from the `from`th of them
+## to the `to`th.
+func _calls_contact(u: Dictionary, contact: Dictionary, from: int, to: int, off: float, on: float) -> void:
+	if contact.is_empty() or int(contact.i) < from or int(contact.i) > to:
+		return
 	var what := {}
-	for f in who:
+	for f in contact.who:
 		what[String(f.get("kind", "turret" if f.get("turret", false) else ""))] = f
 	var word := "Contact!"
 	for k in ["droideka", "sharp", "commando", "tactical", "turret"]:
 		if what.has(k):
 			word = {"droideka": "Droideka!", "sharp": "Sniper!", "commando": "Commando droid!", "tactical": "Tactical droid!", "turret": "Gun turret!"}[k]
 			break
-	var left := int(u.get("strides", 0))
-	var line := "[color=#ff8a6a]Contact![/color] %s spotted %s.%s" % [u.t.name, who[0].t.name if who.size() == 1 else "%d of them" % who.size(),
-		" Steps left: %d." % left if left > 0 else ""]
+	var line := "[color=#ff8a6a]Contact![/color] %s spotted %s." % [u.t.name, contact.who[0].t.name if contact.who.size() == 1 else "%d of them" % contact.who.size()]
+	var t := lerpf(off, on, (int(contact.i) - from + 0.5) / (to - from + 1))
 	view.after(t, func(): _log_msg(line))
-	return view.contact(u, who, word, t)
+	view.contact(u, word, t)
 
 
 # ================================================================ overwatch (cones)

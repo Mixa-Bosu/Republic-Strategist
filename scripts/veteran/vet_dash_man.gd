@@ -11,7 +11,7 @@ extends RefCounted
 ## on from the way his body was turning (BodyLayer.ease_over), and when the rig
 ## has to face another way it is turned under him (`face`).
 
-enum {FREE, TAKE, COVER, THROWN, ROLL, DUCK, PUSH, PULL}
+enum {FREE, TAKE, COVER, THROWN, ROLL, DUCK, PUSH, PULL, DEAD}
 
 const RUN := 5.3                 # metres a second
 const RUN_CLIP := 4.4            # ... and what the clip was made for
@@ -50,6 +50,7 @@ var hurt_from := Vector3.ZERO
 var shove := Vector3.ZERO        ## a blast throws him that way (metres a second): it takes a few frames
 var low_idle := false            ## in the open he sits on his heels when he waits
 var on_step := Callable()        # called with where, for the sound
+var rag: Ragdoll                 ## he is down for good, and falls as he falls
 var _yaw_v := 0.0
 var _side := -1.0                # which way he last went along it (the rig's x)
 var _edge := 0.0                 # how long he has been pushing past the edge
@@ -94,6 +95,9 @@ func setup(r: TrooperRig, p: LivePlace, s: VetDashSolids, at: Transform3D) -> Ve
 
 ## Here, at once (a new start; nobody sees it).
 func put(at: Transform3D) -> void:
+	if rag != null:
+		rag.up_again()
+		rag = null
 	pos = at.origin
 	_y = _ground(pos)
 	pos.y = _y
@@ -130,6 +134,26 @@ func put_at(p: Vector3, to: float) -> void:
 	_y = pos.y
 	yaw = to
 	_set_rig()
+
+
+## That was one too many: he goes limp (Ragdoll). push: what it does to him,
+## metres a second.
+func dies(push: Vector3) -> void:
+	hits += 1
+	_loose = false
+	cover = null
+	slot = {}
+	trolley = null
+	peek = 0.0
+	want = Vector3.ZERO
+	shove = Vector3.ZERO
+	if rig.body != null:
+		rig.body.hands = {}
+	_go(DEAD)
+	rag = Ragdoll.fall(rig, push, place.floor_at, solids)
+	rag.landed.connect(func(at: Vector3, fast: float) -> void:
+		Sfx.play_from("body_fall", place, at, clampf(-9.0 + fast * 2.5, -9.0, 2.0), 0.08)
+		Sfx.play_from("armour_move", place, at, -6.0, 0.15, 0.9))
 
 
 func _go(m: int) -> void:
@@ -195,6 +219,13 @@ func tick(dt: float) -> void:
 	if dt <= 0.0:
 		return
 	t += dt
+	if mode == DEAD:
+		# (he lies where the fall has left him; the rig stays where he stood)
+		var at := rag.middle()
+		speed = 0.0
+		vel = Vector3.ZERO
+		pos = Vector3(at.x, _ground(at), at.z)
+		return
 	free_for += dt
 	var before := pos
 	if shove.length() > 0.05:
@@ -348,7 +379,8 @@ func _free(dt: float) -> void:
 		if v > 0.15:
 			_stands(pos + vel.normalized() * v * v / (2.0 * rate), yaw)
 	var acc := (vel - was) / dt
-	sway.tip_to = fore * (0.17 * clampf(v / RUN, 0.0, 1.0)) + (acc * 0.012).limit_length(0.16)
+	# (into it; hardly at all while he is still turned the other way)
+	sway.tip_to = fore * (0.17 * clampf(v / RUN, 0.0, 1.0)) + (acc * 0.012).limit_length(0.16) * lerpf(0.3, 1.0, smoothstep(-0.5, 0.5, fore.dot(acc.normalized())))
 	sway.crouch_to = 0.0 if v > 0.5 or low_idle else (0.1 if threat else 0.03)
 
 
@@ -511,6 +543,12 @@ func _cover(dt: float) -> void:
 	vel += ((to - here) * w * w - vel * 2.0 * w).limit_length(40.0) * dt
 	pos.x += vel.x * dt
 	pos.z += vel.z * dt
+	_against(go, dt)
+
+
+## The way he is behind it, going along it (`go`: which way) or not.
+func _against(go: float, dt: float) -> void:
+	var along: Vector3 = slot.along
 	_swing(_in_yaw(), 14.0, 12.0, dt)
 	sway.tip_to = along * peek * 0.24
 	sway.crouch_to = 0.12 if threat else 0.0
@@ -853,7 +891,7 @@ func chest() -> Vector3:
 			return pos + Vector3.UP * (0.5 if cover != null and cover.low else 1.1)
 		PUSH, PULL:
 			return pos + Vector3.UP * 0.62
-		THROWN, ROLL, DUCK:
+		THROWN, ROLL, DUCK, DEAD:
 			return pos + Vector3.UP * 0.4
 	return pos + Vector3.UP * 1.1
 
@@ -869,6 +907,8 @@ func tall() -> float:
 			return 0.95
 		DUCK:
 			return 1.1
+		DEAD:
+			return lerpf(1.45, 0.75, smoothstep(0.0, 0.7, t))
 	return 1.52
 
 
@@ -896,7 +936,7 @@ class Sway extends SkeletonModifier3D:
 	var _pelvis := -1
 	var _chest := -1
 	var pack: Node3D                 # the respirator on the strap
-	var straps := []
+	var strap: MeshInstance3D
 	var _swing := Vector3.ZERO       # how far it is from where it hangs
 	var _swing_v := Vector3.ZERO
 	var _hung := Vector3.INF
@@ -920,6 +960,10 @@ class Sway extends SkeletonModifier3D:
 		if sk == null or man == null or dt <= 0.0:
 			return
 		_t += dt
+		if man.mode == DEAD:
+			if pack != null:
+				_hang(sk, dt)
+			return
 		var w := 11.0
 		tip_v += ((tip_to - tip) * w * w - tip_v * 2.0 * w) * dt
 		tip += tip_v * dt
@@ -1002,7 +1046,7 @@ class Sway extends SkeletonModifier3D:
 		var spine := (ch.origin - hip).normalized()
 		var left := spine.cross(f).normalized()
 		f = left.cross(spine).normalized()
-		var on := hip + left * 0.235 - f * 0.1 + spine * 0.17        # where it is hooked on
+		var on := hip + left * 0.255 + f * 0.01 + spine * 0.09        # where it is hooked on (beside him: behind him his elbow went up to his ears)
 		if _hung == Vector3.INF or _hung.distance_to(on) > 1.2:
 			_hung = on
 			_swing = Vector3.ZERO
@@ -1017,20 +1061,42 @@ class Sway extends SkeletonModifier3D:
 		var down := (-spine * 0.55 + Vector3.DOWN * 0.45 + _swing * 2.2).normalized()
 		var y := -down
 		var z := (left - y * left.dot(y)).normalized()
-		pack.global_transform = Transform3D(Basis(y.cross(z).normalized() * 0.86, y * 0.86, z * 0.86), on + down * _drop)
-		# The strap: over his right shoulder, across his front and his back.
-		var sh := ch.origin + spine * 0.27 - left * 0.1
-		var ends := [[sh + f * 0.05, on + f * 0.06], [sh - f * 0.13, on - f * 0.06]]
-		for i in straps.size():
-			var a: Vector3 = ends[i][0]
-			var b: Vector3 = ends[i][1]
-			var n := straps[i] as Node3D
-			var along := (b - a)
-			var o := f if i == 0 else -f
-			var mid := (a + b) / 2.0 + o * (0.12 if i == 0 else 0.05)
-			var up := along.normalized()
-			var zz := (o - up * o.dot(up)).normalized()
-			n.global_transform = Transform3D(Basis(up.cross(zz).normalized(), along, zz), mid)
+		var hangs := on + down * _drop
+		if man.mode == DEAD:
+			hangs.y = maxf(hangs.y, man.pos.y + 0.16)
+		pack.global_transform = Transform3D(Basis(y.cross(z).normalized() * 0.86, y * 0.86, z * 0.86), hangs)
+		# The strap: over his right shoulder, across his chest, and behind him
+		# between his back and what is on it.
+		var over := ch.origin + spine * 0.285 - left * 0.085
+		_lay_strap([on - f * 0.02, hip + spine * 0.2 + left * 0.16 - f * 0.12, ch.origin + spine * 0.1 - left * 0.02 - f * 0.135, over - f * 0.04,
+			over + f * 0.07, ch.origin + spine * 0.17 - left * 0.045 + f * 0.205, ch.origin - spine * 0.02 + left * 0.07 + f * 0.222,
+			hip + spine * 0.2 + left * 0.185 + f * 0.11, on + f * 0.03], hip, spine)
+
+
+	const STRAP_WIDE := 0.034
+	const STRAP_BITS := 5            ## between one of its places and the next
+
+	## A flat band through these places, its face away from the middle of him.
+	func _lay_strap(at: Array, foot: Vector3, up: Vector3) -> void:
+		var m := strap.mesh as ImmediateMesh
+		m.clear_surfaces()
+		m.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for i in at.size() - 1:
+			var a: Vector3 = at[maxi(0, i - 1)]
+			var b: Vector3 = at[i]
+			var c: Vector3 = at[i + 1]
+			var d: Vector3 = at[mini(at.size() - 1, i + 2)]
+			for k in STRAP_BITS + (1 if i == at.size() - 2 else 0):
+				var u := float(k) / STRAP_BITS
+				var p := b.cubic_interpolate(c, a, d, u)
+				var along := (b.cubic_interpolate(c, a, d, u + 0.05) - b.cubic_interpolate(c, a, d, u - 0.05)).normalized()
+				var o := p - foot
+				o = (o - up * o.dot(up) + up * 0.25 * smoothstep(0.40, 0.62, o.dot(up))).normalized()
+				var side := along.cross(o).normalized() * STRAP_WIDE * 0.5
+				for e: float in [-1.0, 1.0]:
+					m.surface_set_normal(side.cross(along).normalized())
+					m.surface_add_vertex(p + side * e)
+		m.surface_end()
 
 
 	## His left hand round the handle of the one at his hip, whenever it has
@@ -1051,7 +1117,7 @@ class Sway extends SkeletonModifier3D:
 			b.hands["l"] = [bar.global_position, 0.02, 0.0, {"fingers": Vector3.DOWN, "palm": Vector3.RIGHT, "grip": 0.8}, "bar"]
 		var x := bar.global_transform.basis
 		var out := x.z.normalized()              # (away from him)
-		man.rig.lay_hand("l", bar.global_position, (-x.y.normalized() + out * 0.25).normalized(), (-out - x.y.normalized() * 0.2).normalized(), Vector3(0.8, 0.15, -0.6), 0.92, -1.0, TrooperRig.ease(holds))
+		man.rig.lay_hand("l", bar.global_position, (-x.y.normalized() + out * 0.25).normalized(), (-out - x.y.normalized() * 0.2).normalized(), Vector3(0.50, -0.30, -0.80), 0.92, -1.0, TrooperRig.ease(holds))
 
 
 ## His boots (Boots), told about the moves that only he makes: what is on the
@@ -1066,6 +1132,7 @@ class Footing extends Boots:
 	const DOWNWARD := 0.85
 	const TWIST := 0.6              ## radians a boot is left behind when he turns
 
+	var bend := 0.0                  ## how far he gets down on his knees, standing (metres)
 	var _hips := -1
 	var _front := Vector3.BACK       # which way he faces at rest (the skeleton's space)
 	var _runs_with := {}             # foot -> its step goes after a clip that walks
@@ -1098,6 +1165,7 @@ class Footing extends Boots:
 			_hinge[it.calf] = {"axis": axis.normalized(), "from": sk.get_bone_rest(it.calf).origin.normalized(), "to": sk.get_bone_rest(it.foot).origin.normalized()}
 
 	func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal = null) -> void:
+		brace += bend
 		if clip in STEPS:
 			goes = true
 			mine = true
@@ -1255,7 +1323,7 @@ class Footing extends Boots:
 
 
 ## What he brings: one respirator on his back (VetMen, `pack`), the other on a
-## strap at his left hip, and the cutter on his belt.
+## strap at his left hip, and the cutter at the back of his belt.
 func load_up(up: Node3D) -> void:
 	var p := VetMen.pack(up)
 	if p != null:
@@ -1265,19 +1333,28 @@ func load_up(up: Node3D) -> void:
 		for m: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false):
 			m.visible = not m.mesh in hoses
 		sway.bar = handle(p)
-	var dark := VetKit.worn(Color("24272c"), 0.5, 0.6, 0.8, 0.0, 0.0)
-	for i in 2:
-		var s := VetKit.box(up, Vector3(0.038, 1.0, 0.008), Vector3.ZERO, dark)
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		sway.straps.append(s)
+	var web := StandardMaterial3D.new()
+	web.albedo_color = Color("26282d")
+	web.roughness = 0.9
+	web.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var s := MeshInstance3D.new()
+	s.mesh = ImmediateMesh.new()
+	s.material_override = web
+	s.top_level = true
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	s.extra_cull_margin = 4.0
+	up.add_child(s)
+	s.global_transform = Transform3D.IDENTITY
+	sway.strap = s
 	var hip := BoneAttachment3D.new()
 	hip.bone_name = VB + "Pelvis"
 	rig._sk.add_child(hip)
 	var tool := cutter(hip)
-	# Its place on his right hip, in the rig's space, taken into the bone's.
+	# Its place across the back of his belt (his holster is on that hip), in the rig's
+	# space, taken into the bone's.
 	var i := rig._sk.find_bone(VB + "Pelvis")
 	var bone := rig._to_model * rig._sk.get_bone_global_rest(i)
-	tool.transform = bone.affine_inverse() * Transform3D(Basis(Vector3.BACK, 0.12) * Basis(Vector3.RIGHT, 0.25), bone.origin + Vector3(-0.215, -0.02, 0.0))
+	tool.transform = bone.affine_inverse() * Transform3D(Basis(Vector3.BACK, 1.45) * Basis(Vector3.UP, 0.2), bone.origin + Vector3(-0.115, 0.15, -0.15))
 
 
 ## Something to carry it by: a bar on two short straps over the top of it.

@@ -14,6 +14,7 @@ extends CanvasLayer
 ##   hud.radio("pilot", "Pilot", "Just stretching my legs!")   queued, one after another
 ##   hud.sniper("Run", 0.7, "2.1 s", UITheme.GREEN)            or hud.sniper() for none
 ##   hud.prompt("E", "Take the docket")                        or hud.prompt() for none
+##   hud.checkpoint("The gate")                                at the top, for a moment
 ##   hud.hit(); hud.flash(Color.WHITE); await hud.fade_out(); hud.fade_in()
 
 const LOW := 40.0              # a filter under this is gold, under VERY_LOW red
@@ -44,6 +45,9 @@ var _left := 0.0
 var _prompt: PanelContainer
 var _prompt_row: HBoxContainer
 var _prompt_sig := ""
+var _mark: PanelContainer      # "Checkpoint", and which
+var _mark_text: Label
+var _mark_tw: Tween
 var _tint: ColorRect
 var _edge: ColorRect
 var _black: ColorRect
@@ -114,6 +118,7 @@ func _init() -> void:
 	_prompt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt.add_child(_prompt_row)
 	_root.add_child(_prompt)
+	_build_mark()
 	_black = _sheet(Color(0, 0, 0, 0))
 
 
@@ -139,6 +144,43 @@ func _build_goal() -> void:
 	_goal_col.add_child(_goal_text)
 	_goal_more = UITheme.label("", 15, UITheme.MUTED)
 	_goal_col.add_child(_goal_more)
+
+
+func _build_mark() -> void:
+	_mark = PanelContainer.new()
+	_mark.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.88), UITheme.LINE, 12))
+	_mark.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_mark.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_mark.offset_top = 20
+	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mark.visible = false
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_mark.add_child(row)
+	row.add_child(UITheme.line_icon("done", 28, UITheme.GREEN))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	row.add_child(col)
+	col.add_child(UITheme.label("Checkpoint", 14, UITheme.MUTED))
+	_mark_text = UITheme.title("", 19)
+	col.add_child(_mark_text)
+	_root.add_child(_mark)
+
+
+## He got somewhere, and goes on from there if anything happens to him.
+func checkpoint(where: String) -> void:
+	_mark_text.text = where
+	_mark.size = Vector2.ZERO
+	_mark.visible = true
+	_mark.modulate.a = 0.0
+	if _mark_tw != null:
+		_mark_tw.kill()
+	_mark_tw = create_tween()
+	_mark_tw.tween_property(_mark, "modulate:a", 1.0, 0.25)
+	_mark_tw.tween_interval(2.2)
+	_mark_tw.tween_property(_mark, "modulate:a", 0.0, 0.6)
+	_mark_tw.tween_callback(_mark.hide)
+	Sfx.play("capture_step", -8.0)
 
 
 func _build_filters() -> void:

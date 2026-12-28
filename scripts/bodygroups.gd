@@ -897,7 +897,7 @@ static func add_parts(model: Node, b: Dictionary) -> void:
 
 ## The same for a man who is handed his pistol later (an officer in a battle).
 static func open_holsters(model: Node, b: Dictionary) -> void:
-	if not b.get("holster", false) or model.find_child("holster_open_l", true, false) != null:
+	if not b.get("holster", false) or model.find_child("holster_open_r", true, false) != null:
 		return
 	_add(model, HOLSTERS)
 	var open := model.find_children("holster_open_*", "MeshInstance3D", true, false)
@@ -949,7 +949,7 @@ static func comes_off(mi: MeshInstance3D, b: Dictionary, part: String) -> bool:
 
 ## Shows and hides the model's parts.
 static func apply(model: Node, b: Dictionary) -> void:
-	var open := model.find_child("holster_open_l", true, false) != null
+	var open := model.find_child("holster_open_r", true, false) != null      # (somebody with one pistol has only that)
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		if mi.get_parent() is BoneAttachment3D:
 			continue   # (what he has in his hand isn't his armour)

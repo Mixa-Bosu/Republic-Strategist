@@ -1816,12 +1816,15 @@ func walk_in_dark(u: Dictionary, path: Array, seen: Array, delay := 0.0, dash :=
 	return wait + t
 
 
-## One of yours has just spotted somebody: he says so, and the camera takes
-## them both in.
-func contact(u: Dictionary, who: Array, word: String, delay := 0.0) -> float:
+## One of yours spots somebody on his way: he says so.
+func contact(u: Dictionary, word: String, delay := 0.0) -> void:
 	call_out(u, word, delay)
 	grunt(u, "spot", 2.0, delay)
 	after(delay, func(): Sfx.play("contact"))
+
+
+## ... and once he is there the camera takes them both in.
+func takes_in(u: Dictionary, who: Array, delay := 0.0) -> float:
 	after(delay, func():
 		var near: Dictionary = who[0]
 		for w in who:
