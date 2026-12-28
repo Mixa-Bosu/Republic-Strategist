@@ -55,6 +55,7 @@ class Snap extends RefCounted:
 	var shut := PackedByteArray()       # stops a look
 	var full := PackedByteArray()       # tall enough to lean round
 	var free := PackedByteArray()       # a man could lean out onto it
+	var dug := PackedByteArray()        # down in a trench
 	var up := PackedFloat32Array()
 	var hides := 0.6
 
@@ -89,7 +90,7 @@ class Snap extends RefCounted:
 			if not has(c + d) or full[at(c + d)] == 0 or Vector2(d).dot(way) <= 0.3:
 				continue
 			for o: Vector2i in [Vector2i(d.y, d.x), Vector2i(-d.y, -d.x)]:
-				if has(c + o) and free[at(c + o)] == 1 and not out.has(c + o):
+				if has(c + o) and free[at(c + o)] == 1 and dug[at(c + o)] == dug[at(c)] and not out.has(c + o):
 					out.append(c + o)
 		return out
 
@@ -165,7 +166,7 @@ func snap() -> Snap:
 	var open := []
 	for i in b.doors.size():
 		open.append(b.door_open(i))
-	var now := hash([b.grid, open, b.cols])
+	var now := hash([b.grid, open, b.cols, b.trench.cells if b.trench != null else null])
 	if _snap != null and now == _sum:
 		return _snap
 	_sum = now
@@ -179,6 +180,7 @@ func snap() -> Snap:
 	s.full.resize(n)
 	s.free.resize(n)
 	s.up.resize(n)
+	s.dug.resize(n)
 	for x in s.cols:
 		for y in s.rows:
 			var c := Vector2i(x, y)
@@ -189,6 +191,7 @@ func snap() -> Snap:
 			s.full[i] = 1 if k >= b.COVER_FULL else 0
 			s.free[i] = 1 if k == 0 and b.passable(c) else 0
 			s.up[i] = float(b.lift.get(c, 0.0))
+			s.dug[i] = 1 if b.trench != null and b.trench.has(c) else 0
 	_snap = s
 	return s
 
