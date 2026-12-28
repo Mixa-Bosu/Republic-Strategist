@@ -25,6 +25,10 @@ const AIR_SLOW := 26.0
 const FIFTY := "I'm on fifty-one. Is that good?"
 const DOORS_SECS := 3.0
 const DOOR := Vector3(0, 0, 0.9)
+## When somebody is really stuck in the lobby: so long without getting any
+## nearer to the lift (s), or fallen so often in there.
+const STUCK := 35.0
+const STUCK_FALLS := 2
 const LIFT := Vector3(VetLobbyKit.LIFT_X, 0, -17.35)
 const TROLLEY_NEAR := 2.1
 const PLACES := ["Prism Court", "The front doors", "The lobby"]      # by stage
@@ -62,7 +66,9 @@ var _leaving := false
 var _lain := -1.0                # seconds since he fell
 var _calls := 0
 var _fading := false
-var _inside := 0.0               # seconds in the lobby without the cart
+var _stuck := 0.0                # seconds in the lobby without getting any further
+var _nearest := INF              # ... than this from the lift (m)
+var _lost := 0                   # how often he fell in there
 var _to_cart := 0.0              # he has a look at it for so long
 var quick := DisplayServer.get_name() == "headless"      ## no time lost over what nobody sees
 
@@ -466,6 +472,9 @@ func _falls() -> void:
 	_busy = true
 	restarts += 1
 	_note("restart %d" % stage)
+	_stuck = 0.0
+	if stage == LOBBY:
+		_lost += 1
 	gun.sleep()
 	hud.hush()
 	hud.goal("")
@@ -689,26 +698,23 @@ func _words(dt: float) -> void:
 		_once("last", func(): _tell("pilot", "Go on, then. You've missed four times. What's one more?"))
 
 
-## It is the only thing in there that he can take with him: he says so, and says
-## it again to somebody who hasn't got the idea.
+## The cart is there to be found: not a word about it (Casper: "lets remove the
+## dialogue and only add it if the player looks really stuck"). Somebody who
+## doesn't get any further for a long time, or falls in there again, hears it once.
 func _the_cart(dt: float) -> void:
-	if stage != LOBBY:
+	if stage != LOBBY or _busy or _said.has("cart"):
 		return
-	if man.mode == VetDashMan.PUSH:
-		_once("pushes", func(): _tell("pilot", "Nobody shoots the cleaner."))
-		_inside = 0.0
+	if man.mode == VetDashMan.PUSH or man.mode == VetDashMan.PULL:
+		_stuck = 0.0
 		return
-	if man.mode == VetDashMan.THROWN or man.mode == VetDashMan.PULL or man.pos.z < (place.trolley.node as Node3D).position.z:
-		return
-	_inside += dt
-	if _inside > 0.9 and not _said.has("cart") and not hud.talking():
+	if metres() < _nearest - 1.5:
+		_nearest = metres()
+		_stuck = 0.0
+	_stuck += dt
+	if (_stuck > STUCK or _lost >= STUCK_FALLS and _stuck > 1.5) and man.mode != VetDashMan.THROWN and man.mode != VetDashMan.ROLL and not hud.talking():
 		_once("cart", func(): _tell("pilot", "The cleaner's cart. Steel sides. ...I could push that in front of me."))
+		_note("hint")
 		_to_cart = 2.2
-	elif _inside > 14.0 and not hud.talking():
-		_inside = 0.0
-		_tell("pilot", "The cart. Get behind it and push." if not _said.has("cart2") else "Cart. Both hands. Go.")
-		_said.cart2 = true
-		_to_cart = 1.8
 
 
 func _once(key: String, what: Callable) -> void:

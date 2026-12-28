@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.213 (Dec 28): The cleaner's cart keeps quiet
+Casper: "Actually lets remove the dialogue and only add it if the player looks really stuck".
+
+- **The pilot no longer talks about the cart in the lobby.** He says it once, and looks at it, only if you get no nearer to the lift for 35 seconds or fall twice in there. The button still says "Push the cart" when you stand at it. The joke while he pushes it is gone too.
+
 ## v0.212 (Dec 28): Prism Court comes alive, and the way home in one piece
 Casper: "There isnt enough life in this town area, add and find some assets if need be, make it looks more real and full", "This area doesn't look star wars enough", "I want to see the other trooper close the shuttle door as another shot misses and just hits the inside of the ship, and then we walk to the cockpit", and eighteen pictures.
 
