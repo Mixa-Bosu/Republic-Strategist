@@ -1034,32 +1034,6 @@ func _fly_glass(delta: float) -> void:
 
 # ================================================================ a man down
 
-## Which way he goes down (BattleView.die asks): as he was hit, if he can lie
-## there, else the way where nothing stands. The clips take him so far: ahead
-## 1.7 m, to his left 1.45 m, back 1 m.
-func way_down(node: Node3D, push: Vector3) -> String:
-	var b := node.global_transform.basis.orthonormalized()
-	var l := b.inverse() * push
-	var ways := {"death_front" if l.z <= 0.0 else ["death_back", "death_back_head"].pick_random(): [b.z, 1.75], "death_right": [b.x, 1.5], "death_front_head": [-b.z, 1.05]}
-	var first: String = ways.keys()[0] if absf(l.x) <= absf(l.z) * 1.2 or l.x < 0.0 else "death_right"
-	var best := first
-	var most := -INF
-	for clip: String in ways:
-		var way: Vector3 = ways[clip][0]
-		var far: float = ways[clip][1]
-		var free := far
-		for side: float in [-0.3, 0.0, 0.3]:
-			var from := node.global_position + Vector3(0, 0.22, 0) + way.cross(Vector3.UP) * side
-			var hit: Dictionary = v.solid.between(from, from + way * far)
-			if not hit.is_empty():
-				free = minf(free, from.distance_to(hit.position))
-		var score := free / far + (0.3 if clip == first else 0.0)
-		if score > most:
-			most = score
-			best = clip
-	return best
-
-
 # ================================================================ the lift
 
 ## He makes room for the next one in the lift.

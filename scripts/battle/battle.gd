@@ -586,7 +586,7 @@ func _defence_volley(pid: String) -> void:
 		perks.hurt(u, 2, true)
 		hits += 1
 		if u.hp <= 0 and view != null:
-			view.die(u)
+			view.die(u, Vector3(randf_range(-2.4, 2.4), 2.8, randf_range(-2.4, 2.4)), true)     # (shells from the air)
 	if hits > 0:
 		_log_msg("Planet guns: %d hits on the attackers" % hits)
 		_refresh_ui()
@@ -842,7 +842,7 @@ func _opening_barrage(pid: String) -> void:
 		perks.hurt(u, 2, true)
 		hits += 1
 		if u.hp <= 0 and view != null:
-			view.die(u)
+			view.die(u, Vector3(randf_range(-2.4, 2.4), 2.8, randf_range(-2.4, 2.4)), true)     # (shells from the air)
 	_log_msg("%s: fleet fire support. Droids hit: %d." % [s.t.name, hits])
 	_refresh_ui()
 	if fighters(Game.CIS).is_empty():
@@ -895,7 +895,7 @@ func _strafing_run() -> void:
 		perks.hurt(u, 2, true)
 		hits += 1
 		if u.hp <= 0 and view != null:
-			view.die(u)
+			view.die(u, Vector3(randf_range(-2.4, 2.4), 2.8, randf_range(-2.4, 2.4)), true)     # (shells from the air)
 	if hits > 0:
 		_log_msg("ARC-170 strafing run. Droids hit: %d." % hits)
 	if fighters(Game.CIS).is_empty():

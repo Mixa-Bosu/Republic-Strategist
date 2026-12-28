@@ -3388,13 +3388,16 @@ func _hold_rifle(w: float, aim: Vector3) -> void:
 			b = Basis(b.get_rotation_quaternion().slerp(Basis.looking_at(aim, up).get_rotation_quaternion(), w))
 		b = Basis(b.x.normalized(), deg_to_rad((9.0 if sidearm else 4.0) * k)) * b
 		_gun.transform = Transform3D(b.scaled_local(t.basis.get_scale()), grip - b * (_grip_at) + b.z * 0.045 * k)
-	if sidearm or _hang_w > 0.5 or one_hand_w > 0.5 or not armed:
+	if sidearm or _hang_w >= 1.0 or one_hand_w > 0.5 or not armed:
 		return
 	_fore_hand((1.0 - _hang_w) * (1.0 - one_hand_w) * (1.0 - TrooperRig.ease(slung, 0.0, 0.4)))
 
 
 ## His other hand closes round it in front of the trigger, wherever his clip
 ## has that hand.
+var _fore_near := 1.0
+var _fore_when := -9
+
 func _fore_hand(w: float) -> void:
 	var o := "l" if _gun_side == "r" else "r"
 	var to_rig := global_transform.affine_inverse() * _sk.global_transform
@@ -3404,8 +3407,17 @@ func _fore_hand(w: float) -> void:
 	var ahead := -g.basis.z.normalized()
 	var along := clampf((fist - grip2).dot(ahead), float(_fore_at[0]), float(_fore_at[1]))
 	var want := grip2 + ahead * along + g.basis.y.normalized() * (_grip_rise - 0.03)
-	var shift := (want - fist) * w
-	if shift.length() < 0.004 or shift.length() > 0.45:
+	# (Too far off, and he leaves it. Near enough again, his hand goes there, it isn't there.)
+	var shift := want - fist
+	var near := 0.0 if shift.length() > 0.45 else 1.0
+	var now := Engine.get_process_frames()
+	if now - _fore_when > 2:
+		_fore_near = near
+	elif now != _fore_when:
+		_fore_near = move_toward(_fore_near, near, get_process_delta_time() * 5.0)
+	_fore_when = now
+	shift *= w * TrooperRig.ease(_fore_near)
+	if shift.length() < 0.004:
 		return
 	var hand := to_rig * _sk.get_bone_global_pose(_bone[o + "_hand"]).origin
 	BodyLayer.arm_to(_sk, _bone[o + "_upper"], _bone[o + "_fore"], _bone[o + "_hand"], to_rig.affine_inverse() * (hand + shift))
