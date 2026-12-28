@@ -19,9 +19,12 @@ const CHEERFUL := ["guitar", "dance", "jacks"]
 const WIDE := {"push_ups": 1.0, "jacks": 0.95}
 const FUN := 5.0               # metres off when he sees you've seen him dance
 const HELD := Vector3(0, 0.93, 0.4)       # a crate in his arms
+const LIFTS := [0.30, 0.94]    # metres off the deck his clip has his palms as he takes hold of a crate there, and from where on it's in his arms
 const STRINGS := Vector3(-0.13, 1.0, 0.235)   # the guitar, on his model at rest
 const NECK := Vector3(0.955, 0.27, 0.1)
 const STRUM := -5.0            # dB
+const ARMS_UP := [30.0, 26.0]  # degrees over level his arms go up freely as he jumps, and how much further they give after that
+const PAD_UP := 0.5            # and how much of his arm's way up from its rest his shoulder pad goes along
 const SEAM := Vector3(0.05, 0.3, 0.92)    # what he's welding
 const LOOSE := ["gest/idle_neutral", "gest/weight_shift", "unarmed_idle"]     # ways to stand with a hand free
 const ROUND := Vector3(0.24, 0.0, 0.2)      # his left hand to the broom: round his belt, not through it
@@ -50,6 +53,7 @@ var _from := Transform3D.IDENTITY
 var _src := 0                  # the pile it's off
 var _to := {}                  # and the one it's for
 var _down := false             # and it's touched the deck
+var _up := 0.0                 # how far up it is with his hands: 0 where it stands, 1 in his arms
 var _hands := CrewHands.new()
 var _sound: AudioStreamPlayer3D
 var _stream: AudioStream         # what it plays, and its name
@@ -128,7 +132,7 @@ func _plan() -> Array:
 				_b("home", stand, 0.0, 0.0, 0.6, 1.9), _b("put", stand, 0.0, 0.0, 0.5, 1.95)]
 		"push_ups":
 			out = [_b("down", "life/burpees", 2.3, 3.32, 0.4), _b("work", "life/push_ups", 0.0, 1.57, 0.2, 1.567 * randi_range(9, 18)),
-				_b("up", "life/burpees", 0.0, 1.25, 0.25), _b("after", "life/stretch", 0.0, 5.6, 0.5)]
+				_b("up", "life/burpees", 0.0, 1.14, 0.25), _b("after", "life/stretch", 0.0, 5.6, 0.9)]      # (up, and not on into the jump)
 		"jacks":
 			out = [_b("work", "life/jumping_jacks", 0.0, 1.3, 0.3, 1.3 * randi_range(8, 15)), _b("look", stand, 0.0, 0.0, 0.5, 2.5),
 				_b("work", "life/jumping_jacks", 0.0, 1.3, 0.3, 1.3 * randi_range(6, 11)), _b("after", "life/stretch", 0.0, 5.6, 0.5)]
@@ -252,9 +256,11 @@ func _start(k: int, midway := false) -> bool:
 			_crate = at[-1]
 			_from = _crate.global_transform
 			_src = _pile_here()
+			_up = 0.0
 			_crate.set_meta("pile", -1)
 		"set":
 			_to = {"pile": _pile_here(), "slot": walk.pile(_pile_here()).size()}
+			_up = 1.0
 	return false
 
 
@@ -444,7 +450,13 @@ func _work(b: Dictionary, delta: float) -> void:
 					_play_sound("crate_stack", 0.0, 2.5)
 				if t > 1.5:
 					_set_down()
-			to = 16.0 * sin(PI * clampf(t / 1.2, 0.0, 1.0)) if b.do == "lift" else (16.0 * sin(PI * clampf((t - 0.5) / 1.3, 0.0, 1.0)) if b.do == "set" else 0.0)
+			# (down to the deck is further than his clip goes: the rest is his back)
+			var low := 16.0
+			if b.do == "lift" and _crate != null:
+				low += 22.0 * (1.0 - clampf((_from.origin.y - m.rig.global_position.y) / CrewTools.CRATE.y, 0.0, 1.0))
+			elif b.do == "set":
+				low += 22.0 * (1.0 - clampf(float(int(_to.get("slot", 0)) / 2), 0.0, 1.0))
+			to = low * sin(PI * clampf(t / 1.2, 0.0, 1.0)) if b.do == "lift" else (low * sin(PI * clampf((t - 0.5) / 1.5, 0.0, 1.0)) if b.do == "set" else 0.0)
 		"dance":
 			if not _seen and walk.room.walking and walk.room._deck == m.deck and m.rig.visible \
 					and m.rig.position.distance_to(walk.room._walk.pos) < FUN and CrewLife.room_at(walk.room._walk.pos) == CrewLife.room_at(m.rig.position):
@@ -588,6 +600,9 @@ func pose(delta: float) -> void:
 			_with_guitar(inv)
 		"haul":
 			_with_crate(me, inv)
+		"jacks", "push_ups", "stretch":
+			if kind == "jacks" or beat().get("clip", "") == "life/stretch":
+				_arms_up(kind == "jacks")
 	_hands.apply(m.rig, delta, {"broom": Vector3(0.75, -0.8, -0.25), "neck": Vector3(0.5, -1.0, 0.1), "strings": Vector3(0.9, -0.3, -0.35), "crate": Vector3(0.8, -0.6, -0.35)})
 
 
@@ -683,6 +698,47 @@ func _with_guitar(inv: Transform3D) -> void:
 		_hands.on("r", "body", [x * Vector3(-0.12, 0.02, 0.05), (nx * 0.8 - ny * 0.6).normalized(), -nz, 0.15], 0.5)
 
 
+## His hands over his head. The plate on his shoulder is fast to his arm and goes
+## over with it: past a wide V it stood on its head under his armpit, and you
+## looked into it from below. So it stays on top of his shoulder, and as he
+## jumps (`wide`) his arms go no further up than that V.
+func _arms_up(wide: bool) -> void:
+	var sk := m.rig.skeleton()
+	var w := sk.global_transform
+	var ahead := m.rig.global_basis.z.normalized()
+	var across := m.rig.global_basis.x.normalized()
+	for s in ["L", "R"]:
+		var arm := sk.find_bone("ValveBiped.Bip01_%s_UpperArm" % s)
+		var fore := sk.find_bone("ValveBiped.Bip01_%s_Forearm" % s)
+		if arm < 0 or fore < 0:
+			continue
+		var side := 1.0 if s == "L" else -1.0
+		var d := w.basis * (sk.get_bone_global_pose(fore).origin - sk.get_bone_global_pose(arm).origin)
+		# (over the top and on towards his other side counts on from straight up)
+		var up := rad_to_deg(atan2(d.y, d.dot(across) * side))
+		if up < -90.0:
+			up += 360.0
+		var past := up - float(ARMS_UP[0])
+		if past > 0.0 and wide:
+			past -= float(ARMS_UP[1]) * (1.0 - exp(-past / float(ARMS_UP[1])))
+			CrewBody._twist(sk, w.basis.get_rotation_quaternion(), arm, Quaternion(ahead, -side * deg_to_rad(past)))
+		_pad_on(sk, s, arm, fore, smoothstep(-35.0, 15.0, up))
+
+
+func _pad_on(sk: Skeleton3D, s: String, arm: int, fore: int, k: float) -> void:
+	var pad := sk.find_bone("ValveBiped.Bip01_%s_Shoulder" % s)
+	if pad < 0 or k <= 0.0:
+		return
+	var collar := sk.get_bone_global_pose(sk.get_bone_parent(arm)).basis.get_rotation_quaternion()
+	var joint := sk.get_bone_global_pose(arm)
+	var rest := sk.get_bone_rest(arm).basis.get_rotation_quaternion()
+	var hung := (rest * sk.get_bone_rest(fore).origin).normalized()
+	var now := (collar.inverse() * (sk.get_bone_global_pose(fore).origin - joint.origin)).normalized()
+	var on := collar * Quaternion.IDENTITY.slerp(Quaternion(hung, now), PAD_UP) * rest
+	var arms := joint.basis.get_rotation_quaternion()
+	sk.set_bone_pose_rotation(pad, (arms.inverse() * arms.slerp(on, k) * sk.get_bone_rest(pad).basis.get_rotation_quaternion()).normalized())
+
+
 func _with_crate(me: Transform3D, inv: Transform3D) -> void:
 	if _crate == null:
 		if not _hands.holds("l") == "":
@@ -692,29 +748,51 @@ func _with_crate(me: Transform3D, inv: Transform3D) -> void:
 	held.basis = held.basis.orthonormalized()
 	match doing():
 		"lift":
-			var k := TrooperRig.ease(t, 0.55, 1.6)
-			_crate.global_transform = _swung(_from, held, k)
+			# (it comes up with his palms, wherever his clip has them, and not on
+			# a clock of its own: he stood up without it)
+			_up = maxf(_up, maxf(_with_him(inv, _from.origin.y - me.origin.y) if t > 0.5 else 0.0, TrooperRig.ease(t, 1.1, 1.6)))
+			_crate.global_transform = _swung(_from, held, _up)
 		"set":
 			var home: Transform3D = walk.tools.piles[_to.pile][mini(int(_to.slot), 2)]
-			_crate.global_transform = _swung(held, home, TrooperRig.ease(t, 0.3, 1.35))
+			_up = minf(_up, minf(_with_him(inv, home.origin.y - me.origin.y) if t > 0.45 else 1.0, 1.0 - TrooperRig.ease(t, 0.95, 1.35)))
+			_crate.global_transform = _swung(home, held, _up)
 		_:
 			_crate.global_transform = held
 	var x := inv * _crate.global_transform
 	# (whichever way round it is, a hand on each end of it)
 	var long := x.basis.x.normalized() * signf(x.basis.x.x if absf(x.basis.x.x) > 0.01 else 1.0)
+	# (standing on the deck there's no way in under it: he has it by the bottom
+	# of its ends, and as it comes off his fingers go in under them)
+	var lies := Transform3D(Basis(long, x.basis.y.normalized(), long.cross(x.basis.y.normalized())), x.origin)
+	var under := smoothstep(0.03, 0.3, _up) if doing() in ["lift", "set"] else 1.0
 	for s in ["l", "r"]:
 		var side := 1.0 if s == "l" else -1.0
 		if doing() == "lift" and t < 0.05:
 			continue
-		_hands.on(s, "crate", [x.origin + x.basis.y * (CrewTools.CRATE.y * 0.42) + long * side * CrewTools.CRATE.x * 0.5, Vector3(-0.1 * side, -0.35, 0.9), -long * side, 0.3], 0.5)
+		var at := CrewHands.on_tray(lies.translated_local(Vector3(0, 0.014, 0)), side)      # (its bottom is rounded off)
+		var end: Vector3 = lies * Vector3(side * (CrewTools.CRATE.x * 0.5 + 0.006), 0.1, -0.03)
+		at[0] = end.lerp(at[0], under) + long * side * 0.03 * sin(PI * under)
+		at[1] = Vector3(-0.12 * side, -0.62, 0.78).normalized().slerp((at[1] as Vector3).normalized(), under)
+		at[2] = (-long * side + Vector3(0, 0.25, 0)).normalized().slerp((at[2] as Vector3).normalized(), under)
+		at[3] = lerpf(0.2, at[3], under)
+		_hands.on(s, "crate", at, 0.5)
 
 
-## Up first and then over, as a load goes.
+## How far up his clip has a crate that stands `off` metres off the deck, 0 to
+## 1. (It neither starts nor stops with a jerk.)
+func _with_him(inv: Transform3D, off: float) -> float:
+	var y := ((inv * m.rig.palm_point("l")).y + (inv * m.rig.palm_point("r")).y) * 0.5
+	var k := inverse_lerp(maxf(LIFTS[0], off + 0.09), LIFTS[1], y)
+	k = (k + sqrt(k * k + 0.008)) * 0.5
+	k = 1.0 - (1.0 - k + sqrt((1.0 - k) * (1.0 - k) + 0.02)) * 0.5
+	return clampf(k, 0.0, 1.0)
+
+
+## A crate `k` of the way up from where it stands (a) into his arms (b): it goes
+## up with his hands, and only comes round once it's clear of the ones beside it.
 static func _swung(a: Transform3D, b: Transform3D, k: float) -> Transform3D:
-	var x := Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(_near(a.basis, b.basis), k)), a.origin.lerp(b.origin, k))
-	var up := 1.0 - (1.0 - k) * (1.0 - k) if b.origin.y > a.origin.y else k * k
-	x.origin.y = lerpf(a.origin.y, b.origin.y, up)
-	return x
+	var clear := smoothstep(CrewTools.CRATE.y, CrewTools.CRATE.y * 2.4, (b.origin.y - a.origin.y) * k)
+	return Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(_near(a.basis, b.basis), clear)), a.origin.lerp(b.origin, k))
 
 
 ## Which way round a crate is doesn't matter: the shorter way to it.

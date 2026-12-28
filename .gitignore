@@ -47,6 +47,10 @@ assets/env/**/*.png.import
 !assets/env/field/*.jpg.import
 !assets/env/field/*.png.import
 
+# ...and the bunks' own paint (v0.230)
+!assets/env/props/ship/bunk_paint.jpg
+!assets/env/props/ship/bunk_paint.jpg.import
+
 # Textures Godot pulls out of the orbit stations on import
 assets/space/orbit/*_[0-9].jpg
 assets/space/orbit/*_[0-9][0-9].jpg

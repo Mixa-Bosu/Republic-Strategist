@@ -21,7 +21,11 @@ static func find_scene(paths: Array) -> PackedScene:
 
 static func load_model(paths: Array) -> Node3D:
 	var scene := find_scene(paths)
-	return scene.instantiate() if scene else null
+	if scene == null:
+		return null
+	var model: Node3D = scene.instantiate()
+	HullPaint.dress(model, scene.resource_path.get_file().get_basename())
+	return model
 
 
 ## Your trooper model scaled to a height, feet on y = 0, facing +Z.

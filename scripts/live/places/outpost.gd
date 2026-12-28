@@ -99,6 +99,27 @@ func _land() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 21
 	MapLand.build(self, WORLD, _noise, FLAT, INNER, r, _free, 58.0)
+	_ridge(r)
+
+
+## Behind the pad stood one scanned cliff, seen square on: a board with a
+## straight top and a cut at either end. It goes, and the ridge there is built
+## up instead: broad tables of the same rock one behind another, no two as high
+## or as far off, pillars worn loose from them, and what fell off at their feet.
+func _ridge(r: RandomNumberGenerator) -> void:
+	for n in get_children():
+		if n is MeshInstance3D and (n as Node3D).position.distance_to(Vector3(47.6, -2.2, -9.6)) < 2.0:
+			n.queue_free()
+	# [style, x, z, how high, how wide against that]
+	for e in [["butte", 55.0, -20.5, 14.5, 1.0], ["butte", 51.5, -8.0, 10.5, 1.15], ["butte", 59.0, -1.5, 16.0, 0.8], ["butte", 53.0, 6.5, 9.0, 1.1], ["butte", 45.8, -26.5, 9.5, 1.0], ["butte", 47.0, -15.2, 6.4, 1.1],
+			["hoodoo", 44.2, -9.8, 9.8, 1.25], ["hoodoo", 45.6, -20.8, 12.6, 1.1], ["hoodoo", 43.6, -1.6, 6.6, 1.35], ["hoodoo", 47.8, 2.4, 13.4, 1.05], ["hoodoo", 41.8, -23.4, 6.2, 1.3], ["hoodoo", 42.6, 6.8, 7.4, 1.2],
+			["butte", 41.8, -5.4, 2.0, 1.5], ["butte", 41.0, -13.6, 2.6, 1.3], ["butte", 41.6, 2.6, 2.2, 1.4], ["butte", 40.4, -18.8, 1.7, 1.5]]:
+		var rock := MapLand.spire(WORLD, e[0], e[3], r)
+		rock.scale *= Vector3(e[4], 1.0, e[4])
+		rock.position = Vector3(e[1], Terrain.height(_noise, e[1], e[2], FLAT) - 0.5 - float(e[3]) * 0.05, e[2])
+		rock.rotation += Vector3(r.randf_range(-0.05, 0.05), 0.0, r.randf_range(-0.05, 0.05))
+		rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(rock)
 
 
 # ---------------------------------------------------------------- the buildings
@@ -241,6 +262,39 @@ func _walls() -> void:
 	walls = [[Vector2(-1, 0), 17.0], [Vector2(1, 0), 17.0], [Vector2(0, -1), 13.0], [Vector2(0, 1), 17.0]]
 
 
+## The lamp on the beacon: a case of dark red glass, in rings, in an iron frame,
+## and the small hot bulb you see through it from wherever you stand.
+const LANTERN := "
+shader_type spatial;
+varying vec3 p;
+varying flat vec3 eye;
+void vertex() {
+	p = VERTEX;
+	eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+}
+void fragment() {
+	vec3 to = vec3(0.125, 4.12, -0.205) - p;
+	float off = length(cross(to, normalize(p - eye)));
+	vec2 side = step(vec2(0.212), abs(to.xz));
+	float iron = max(side.x * side.y, step(0.43, abs(to.y)));
+	float ring = 0.5 + 0.5 * cos(p.y * 74.0);
+	float bulb = exp(-off * off / 0.0042);
+	float lit = exp(-off * off / 0.05);
+	ALBEDO = mix(vec3(0.15, 0.010, 0.007) * (0.5 + 0.5 * ring), vec3(0.05, 0.048, 0.046), iron);
+	ROUGHNESS = mix(0.3, 0.7, iron);
+	SPECULAR = 0.35;
+	EMISSION = (vec3(0.42, 0.016, 0.006) * lit * (0.55 + 0.45 * ring) + vec3(1.9, 0.62, 0.28) * bulb) * (1.0 - iron);
+}
+"
+
+func _light_up(beacon: Node3D) -> void:
+	var glass := CineKit.shader_mat(LANTERN, {})
+	for m: MeshInstance3D in beacon.find_children("*", "MeshInstance3D", true, false):
+		for i in m.mesh.get_surface_count():
+			if m.mesh.surface_get_material(i) != null and m.mesh.surface_get_material(i).resource_name.begins_with("Lantern"):
+				m.set_surface_override_material(i, glass)
+
+
 func _yard() -> void:
 	var d := Color("e8ccb4")
 	thing("full_crate_stack", -11.6, -3.4, 90.0, 0.95, 1.0, d)
@@ -251,7 +305,7 @@ func _yard() -> void:
 	thing("half_durasteel", -7.4, 1.6, 78.0, 1.0, 1.0, d)
 	thing("half_ammo_crates", -5.4, 8.7, 4.0, 0.9, 1.0, d)
 	thing("landing_pad", PAD.x, PAD.y, 90.0, 1.0, 0.0, Color("d8b49c"))
-	thing("beacon/Beacon", PAD.x - 5.5, PAD.y + 6.4, 0.0, 0.9, 0.0, Color("e0c4b0"))
+	_light_up(thing("beacon/Beacon", PAD.x - 5.5, PAD.y + 6.4, 0.0, 0.9, 0.0, Color("e0c4b0")))
 	thing("workshop/HandTruck", 10.9, 4.2, 140.0, 1.0, 0.0, d)
 	# (this one is on its way somewhere: push)
 	_load = ShipKit.prop(self, "crate", "Crate", on(CRATE[0].x, CRATE[0].y, -0.02), 0.0, Color("dcc4a8"))

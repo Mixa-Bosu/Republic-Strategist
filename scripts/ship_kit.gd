@@ -38,14 +38,20 @@ const PAINT := {
 	"war": {"MI_Trim_03": "6c7d93", "MI_Trim_01": "66768b", "MI_Trim_02": "5f7088", "MI_Trim_03_Dark": "55647a"},
 	"war_deck": {"*": "8794a4"},
 	"war_dais": {"*": "5f6d80"},
-	"war_desk": {"*": "66758a"},
+	"war_desk": {"*": "8493a9"},
 	# The hangar, the mess hall and the reactor room.
 	"hangar": {"MI_Trim_03": "8793a1", "MI_Trim_01": "7d8997", "MI_Trim_02": "77838f", "MI_Trim_03_Dark": "6e7a88"},
 	"hangar_deck": {"*": "7d858e"},
 	"mess": {"MI_Trim_03": "b9b2a4", "MI_Trim_01": "9c968b", "MI_Trim_02": "a2745a", "MI_Trim_03_Dark": "968c7e"},
 	"mess_deck": {"*": "b8b0a4"},
+	"galley": {"MI_Trim_03": "b4b2a8", "MI_Trim_01": "8f8f8a", "MI_Trim_02": "8d8f90", "MI_Trim_03_Dark": "74777a"},
 	"engine": {"MI_Trim_03": "7d8288", "MI_Trim_01": "74777b", "MI_Trim_02": "8a6d55", "MI_Trim_03_Dark": "666b70"},
 	"engine_deck": {"*": "686c70"},
+	# The big panelled walls of the bunk room, the lockers and the reactor room:
+	# a shade under the rest, or the lamps make them the brightest thing there.
+	"bunk_wall": {"MI_Trim_03": "8c8276", "MI_Trim_01": "7d746a", "MI_Trim_02": "766d63", "MI_Trim_03_Dark": "766f66"},
+	"lock_wall": {"MI_Trim_03": "6d7a78", "MI_Trim_01": "64716f", "MI_Trim_02": "606e6c", "MI_Trim_03_Dark": "606c6d"},
+	"engine_wall": {"MI_Trim_03": "6c6257", "MI_Trim_01": "685f57", "MI_Trim_02": "8a6d55", "MI_Trim_03_Dark": "5a5651"},
 	"ceil": {"*": "aab4bc"},
 	"ceil_dark": {"*": "9aa6b4"},
 }
@@ -105,13 +111,12 @@ static func _paint(paint: String, m: Material) -> Material:
 	# dark: painted metal takes the lamps' light instead.
 	c.metallic = 0.25
 	c.roughness = 0.9
+	if not paint.contains("deck") and not paint.begins_with("ceil"):
+		# (a lamp on a wall is a soft light on paint, not a white spot)
+		c.metallic_specular = 0.15
 	if m.resource_name.begins_with("M_Light"):
 		c.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		c.albedo_color = Color(0.85, 0.93, 1.0)
-	if m.resource_name.begins_with("MI_PaddedWall"):
-		# The window wall comes with its panes boarded up: take the boards off.
-		c.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		c.albedo_color.a = 0.0
 	if m.resource_name.begins_with("M_Glass"):
 		c.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		c.albedo_color = Color(0.55, 0.7, 0.9, 0.07)
@@ -311,21 +316,25 @@ static var _fittings := {}    # name -> Mesh
 ## the scratches and stains are laid on from three sides, so nothing needs its
 ## own unwrapping. Meshes carry their worn edges in the vertex colour (flats
 ## 0.8, edges 1.0).
-static func metal(col: Color, metallic := 0.3, rough := 0.6) -> StandardMaterial3D:
-	var key := "%s/%.2f/%.2f" % [col.to_html(), metallic, rough]
+## `coat`: "paint" is that; "satin" a smooth plate with a few hair scratches,
+## for what you pass a hand's breadth from (the scuffs' patches look like marble
+## there); "steel" is bare and brushed, up a wall and along a counter
+## (tools/ship_metals.py).
+static func metal(col: Color, metallic := 0.3, rough := 0.6, coat := "paint") -> StandardMaterial3D:
+	var key := "%s/%.2f/%.2f/%s" % [col.to_html(), metallic, rough, coat]
 	if _metals.has(key):
 		return _metals[key]
 	var m := StandardMaterial3D.new()
 	# (the paint and the flats' vertex colour darken it by about a third)
 	m.albedo_color = Color(col.r * 1.5, col.g * 1.5, col.b * 1.5)
 	m.vertex_color_use_as_albedo = true
-	m.metallic = minf(metallic, 0.35)
+	m.metallic = minf(metallic, 0.35 if coat != "steel" else 0.6)
 	m.roughness = clampf(rough * 1.5, 0.3, 1.0)
-	m.albedo_texture = load(SKIN + "paint_albedo.jpg")
-	m.roughness_texture = load(SKIN + "paint_rough.jpg")
+	m.albedo_texture = load(SKIN + coat + "_albedo.jpg")
+	m.roughness_texture = load(SKIN + coat + "_rough.jpg")
 	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 	m.normal_enabled = true
-	m.normal_texture = load(SKIN + "paint_normal.jpg")
+	m.normal_texture = load(SKIN + coat + "_normal.jpg")
 	m.normal_scale = 0.7
 	m.uv1_triplanar = true
 	m.uv1_scale = Vector3.ONE * 0.8
@@ -433,14 +442,16 @@ static func fitting(name: String, paint: Color, glow: Color, energy := 1.0) -> M
 	m.mesh = _fittings.get(name)
 	if m.mesh == null:
 		return m
+	# (you pass a doorway's casing with your nose to it: no scuffs that size)
+	var coat := "satin" if name.begins_with("Frame") else "paint"
 	for s in m.mesh.get_surface_count():
 		var kind := String(m.mesh.surface_get_material(s).resource_name)
 		var mat: Material
 		match kind:
 			"paint":
-				mat = metal(paint, 0.25, 0.6)
+				mat = metal(paint, 0.25, 0.6, coat)
 			"trim":
-				mat = metal(Color("4a5564").lerp(paint, 0.25), 0.35, 0.5)
+				mat = metal(Color("4a5564").lerp(paint, 0.25), 0.35, 0.5, coat)
 			"dark":
 				mat = metal(Color("1d232b"), 0.35, 0.45)
 			"accent":

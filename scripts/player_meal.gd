@@ -235,7 +235,7 @@ func _grab() -> void:
 	m.radial_segments = 10
 	m.rings = 5
 	(_lump as MeshInstance3D).mesh = m
-	(_lump as MeshInstance3D).material_override = MessHall._food(Color("9a5a30"))
+	(_lump as MeshInstance3D).material_override = MessHall._food()
 	_spoon.add_child(_lump)
 	_lump.position.y = 0.004
 	(_lump as MeshInstance3D).layers = (_tray.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).layers

@@ -385,14 +385,14 @@ func tick(delta: float) -> void:
 	if backs >= 0.0 and man != null and is_instance_valid(rig):
 		_backing()
 		return
+	if talk > 0.0:
+		talk -= delta
+		if talk <= 0.0 and is_instance_valid(man) and man.flow != null:
+			man.flow.talking = false
 	if free or rig == null or not is_instance_valid(rig):
 		if free and running != null and is_instance_valid(running):
 			running.on = false
 		return
-	if talk > 0.0:
-		talk -= delta
-		if talk <= 0.0 and man != null and man.flow != null:
-			man.flow.talking = false
 	if boss != null:
 		_trail()
 	_mind(delta)
@@ -1135,10 +1135,11 @@ func _hands(delta: float) -> void:
 		thing.visible = true
 	var w := smoothstep(0.0, 1.0, _up)
 	if w > 0.0:
-		# (up beside his face, at the height of a slot of glass)
+		# (out before his shoulder, his fist beside his chin, the way you hold a lantern up: through a slot
+		# of glass you see his face, his hand and the bag under it. His elbow: low, and out from his side)
 		var b := rig.global_basis.orthonormalized()
-		var to: Vector3 = rig.global_position + b * (Vector3(-0.36, 1.8, 0.34) if held != "boots" else Vector3(-0.16, 2.0, 0.26))
-		man.reach_hand("r", to, Vector3.UP, b * Vector3(-1.0, -0.6, 0.0), 1.0, w)
+		var to: Vector3 = rig.global_position + b * (Vector3(-0.27, 1.63, 0.31) if held != "boots" else Vector3(-0.16, 2.0, 0.26))
+		man.reach_hand("r", to, Vector3.UP, Vector3(-0.8, -1.0, -0.1) if held != "boots" else b * Vector3(-1.0, -0.6, 0.0), 1.0, w)
 	man.close_hand("r", 1.0)
 	var at := man.palm_point("r")
 	if _hand == Vector3.INF or at.distance_to(_hand) > 0.6:

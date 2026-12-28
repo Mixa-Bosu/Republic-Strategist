@@ -52,7 +52,10 @@ static func build(deck: Node3D, back: float, info: Dictionary) -> void:
 	for e in [[Vector3(X.x, 0, Z.x), Vector3(d0 - 0.14, 0, Z.x), Vector3.BACK], [Vector3(d1 + 0.14, 0, Z.x), Vector3(X.y, 0, Z.x), Vector3.BACK],
 			[Vector3(X.x, 0, Z.y), Vector3(X.y, 0, Z.y), Vector3.FORWARD],
 			[Vector3(X.x, 0, Z.x), Vector3(X.x, 0, Z.y), Vector3.RIGHT], [Vector3(X.y, 0, Z.x), Vector3(X.y, 0, Z.y), Vector3.LEFT]]:
-		ShipKit.wall(root, "WallBand_Straight", e[0], e[1], e[2], "engine", 3.4, 4.0)
+		ShipKit.wall(root, "WallAstra_Straight_Flat", e[0], e[1], e[2], "engine_wall", 3.4, 4.0)
+	# (over the door: plates, from its casing up to where the tops begin)
+	var over := DOOR_H + 0.17
+	ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(d0 - 0.16, over, Z.x + 0.1), Vector3(d1 + 0.16, over, Z.x + 0.1), Vector3.BACK, "engine_wall", 3.4 - over, 1.0, 1.9)
 	for e in [[Vector3(X.x, 0, Z.x), Vector3(X.y, 0, Z.x), Vector3.BACK], [Vector3(X.x, 0, Z.y), Vector3(X.y, 0, Z.y), Vector3.FORWARD],
 			[Vector3(X.x, 0, Z.x), Vector3(X.x, 0, Z.y), Vector3.RIGHT], [Vector3(X.y, 0, Z.x), Vector3(X.y, 0, Z.y), Vector3.LEFT]]:
 		ShipKit.tops(root, "TopCables_Straight", e[0], e[1], e[2], "engine", 3.4, 5.6, 4.0)
@@ -187,6 +190,11 @@ static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 		["RunA", Vector3(-8.4, 2.3, Z.y - 0.35), PI / 2.0, 0.9], ["RunC", Vector3(-3.6, 0.4, Z.y - 0.4), PI / 2.0, 1.1],
 		["RedRun", Vector3(X.y - 0.32, 0.5, Z.x + 3.2), 0.0, 1.0], ["RedStraight", Vector3(X.y - 0.3, 2.95, Z.x + 8.2), 0.0, 1.2],
 		["RedRun", Vector3(-9.6, 0.6, Z.x + 0.35), PI / 2.0, 1.0]]
+	# Behind the engineer's desk three of them come up through the deck and go on
+	# to the roof, one with a valve on it.
+	for e in [[-1.62, 0.085, Color("454d53")], [-1.32, 0.085, Color("454d53")], [-1.07, 0.05, Color("633a2b")]]:
+		RoomDressing._pipe(root, Vector3(e[0], 0.03, Z.x + 0.42), Vector3(e[0], H, Z.x + 0.42), e[1], e[2], 1.6, 0.30)
+	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(-1.35, 0, Z.x + 0.35)), Vector3(0.85, 0, 0.5))
 	for e in pipes:
 		ShipKit.prop(root, "pipes", String(e[0]), e[1], float(e[2]), Color(1.5, 1.5, 1.5), float(e[3]))
 	# ("Why's there a bandage on my coolant pipe?" Plasma put it on. It's holding.)
@@ -233,24 +241,65 @@ static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 
 ## The engineer's desk, looking past the rail at the core.
 static func _desk(root: Node3D, deck: Node3D, info: Dictionary, trim: Material, dark: Material) -> void:
-	RoomDressing._box(root, Vector3(2.7, 0.42, 0.7), DESK + Vector3(0, 0.21, 0.1), dark)
-	ShipKit.prop(root, "desk", "Desk", DESK + Vector3(0, 0.42, 0), PI, Color(1.6, 1.6, 1.6))
+	var case := ShipKit.metal(Color("3a434d"), 0.35, 0.55, "satin")
+	var slot := ShipKit.metal(Color("0f1317"), 0.3, 0.6, "satin")
+	# Its shell in the ship's smooth plate: the paint it came in, chalk-white
+	# along the edges, looked like cut stone.
+	var desk := ShipKit.prop(root, "desk", "Desk", DESK + Vector3(0, 0.42, 0), PI, Color(0.95, 0.97, 1.0))
+	for mi: MeshInstance3D in desk.find_children("*", "MeshInstance3D", true, false) + ([desk] if desk is MeshInstance3D else []):
+		for i in mi.mesh.get_surface_count():
+			if mi.mesh.surface_get_material(i).resource_name == "main_desk":
+				mi.set_surface_override_material(i, ShipKit.metal(Color("4d5864"), 0.35, 0.5, "satin"))
+	# It bends in the middle. Under each half a foot, set back; on the side that
+	# faces the core two hatches with louvres, for what hums inside.
+	for e in [[Vector3(-0.64, 0, 0), 0.0, 1.62], [Vector3(0.85, 0, -0.46), 0.616, 1.50]]:
+		var half := Node3D.new()
+		half.position = DESK + (e[0] as Vector3) + (Vector3(0, 0, 0.74) if e[1] == 0.0 else Vector3(0, 0, 0.75))
+		half.rotation.y = e[1]
+		root.add_child(half)
+		RoomDressing._box(half, Vector3(float(e[2]) - 0.1, 0.42, 0.36), Vector3(0, 0.21, -0.25), ShipKit.metal(Color("1d232b"), 0.35, 0.5, "satin"))
+		for x in [-0.36, 0.36]:
+			RoomDressing._box(half, Vector3(0.60, 0.22, 0.016), Vector3(x, 0.58, 0.004), case)
+			_louvres(half, Vector3(x, 0.58, 0.012), Vector2(0.44, 0.13), 4, case, slot)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, DESK), Vector3(3.0, 0, 1.3))
-	# Two readouts on arms over it.
-	for sx in [-1.0, 1.0]:
+	# Two readouts over it, each on a post on the desk's ridge (which turns back
+	# at his left hand). You come from the core and see them from behind: their
+	# housings, with louvres to let the heat out and a cable down the post.
+	for e in [[Vector3(-0.72, 0, 0.44), -0.14, 1, GLOW], [Vector3(0.78, 0, -0.06), 0.48, 4, RoomDressing.ORANGE]]:
+		var h := Node3D.new()
+		h.position = DESK + (e[0] as Vector3) + Vector3(0, 1.62, 0)
+		h.rotation = Vector3(0, PI + float(e[1]), 0)
+		root.add_child(h)
 		var scr := MeshInstance3D.new()
 		var q := QuadMesh.new()
 		q.size = Vector2(0.95, 0.55)
 		scr.mesh = q
-		scr.material_override = RoomScreens.screen_material(1 if sx < 0.0 else 4, GLOW if sx < 0.0 else RoomDressing.ORANGE, 31.0 + sx, 1.7)
-		var h := Node3D.new()
-		h.position = DESK + Vector3(sx * 0.72, 1.62, 0.42)
-		h.rotation = Vector3(0, PI + sx * 0.22, 0)
-		root.add_child(h)
+		scr.material_override = RoomScreens.screen_material(e[2], e[3], 31.0 + signf(e[1]), 1.7)
 		h.add_child(scr)
-		RoomDressing._box(h, Vector3(1.03, 0.63, 0.05), Vector3(0, 0, -0.035), dark)
-		RoomDressing._box(h, Vector3(0.05, 0.75, 0.05), Vector3(0, -0.6, -0.06), trim)
+		RoomDressing._box(h, Vector3(1.03, 0.63, 0.05), Vector3(0, 0, -0.035), case)
+		RoomDressing._box(h, Vector3(0.80, 0.44, 0.05), Vector3(0, 0.0, -0.075), case)
+		for side in [-1.0, 1.0]:
+			_louvres(h, Vector3(side * 0.235, 0.02, -0.10), Vector2(0.24, 0.30), 7, case, slot, -1.0)
+			RoomDressing._box(h, Vector3(0.03, 0.40, 0.03), Vector3(side * 0.46, 0, -0.072), trim)      # (to turn it by)
+		# The post, its clamp and its foot.
+		RoomDressing._box(h, Vector3(0.16, 0.20, 0.05), Vector3(0, -0.02, -0.12), trim)
+		RoomDressing._box(h, Vector3(0.06, 0.62, 0.05), Vector3(0, -0.34, -0.115), trim)
+		RoomDressing._box(h, Vector3(0.22, 0.03, 0.14), Vector3(0, -0.625, -0.09), trim)
+		RoomDressing._box(h, Vector3(0.05, 0.012, 0.008), Vector3(0, 0.05, -0.147), RoomDressing._emit(e[3], 1.2))
+		var cable := Models.mat(Color("15181c"), 0.0, 0.8)
+		var way := [Vector3(0.30, -0.20, -0.09), Vector3(0.28, -0.31, -0.13), Vector3(0.17, -0.43, -0.14), Vector3(0.09, -0.54, -0.125), Vector3(0.075, -0.63, -0.10)]
+		for k in way.size() - 1:
+			EmptyBeds._tube(h, way[k], way[k + 1], 0.011, cable)
 	info.engine_desk = RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, DESK + Vector3(0, 1.0, 0))).origin
+
+
+## A dark opening with slanted slats before it (`way`: which way it looks, along z).
+static func _louvres(n: Node3D, at: Vector3, size: Vector2, count: int, slats: Material, slot: Material, way := 1.0) -> void:
+	RoomDressing._box(n, Vector3(size.x, size.y, 0.008), at, slot)
+	var step := size.y / (count + 0.5)
+	for k in count:
+		var fin := RoomDressing._box(n, Vector3(size.x - 0.01, step * 0.65, 0.010), at + Vector3(0, (count / 2.0 - 0.5 - k) * step, way * 0.008), slats)
+		fin.rotation.x = -way * 0.55
 
 
 ## The door between hangar and reactor room; its leaf slides left.

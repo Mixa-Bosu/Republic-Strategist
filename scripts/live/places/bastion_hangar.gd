@@ -48,7 +48,7 @@ shader_type spatial;
 // A big ship's paint: plates and their seams, streaks and a year of dirt. It
 // lies on her own axes, so it goes where she goes.
 uniform vec3 col = vec3(0.6);
-uniform sampler2D grime : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D scuffed : filter_linear_mipmap_anisotropic, repeat_enable;        // (LiveSet.SCUFFED)
 uniform float metal = 0.15;
 // what is stencilled on her side: her name (the upper half of the picture) and
 // the 77th's number (the lower), each at z, y and so many metres wide and high
@@ -78,24 +78,26 @@ void fragment() {
 	vec3 w = pow(abs(normalize(n)), vec3(8.0));
 	w /= w.x + w.y + w.z;
 	vec2 q = w.x > 0.5 ? p.zy : (w.y > 0.5 ? p.zx : p.xy);
-	float mean = max(dot(textureLod(grime, vec2(0.5), 10.0).rgb, vec3(0.333)), 0.01);
-	float a = dot(texture(grime, q / 7.0).rgb, vec3(0.333)) / mean;
-	float b = dot(texture(grime, q / vec2(2.2, 19.0) + 0.3).rgb, vec3(0.333)) / mean;
-	float c = dot(texture(grime, q / 1.7).rgb, vec3(0.333)) / mean;
-	float k = mix(1.0, clamp(a, 0.5, 1.15), 0.5) * mix(1.0, clamp(b, 0.4, 1.1), 0.5) * mix(1.0, clamp(c, 0.6, 1.2), 0.2);
-	k *= mix(0.86, 1.04, cell(q, vec2(3.7, 1.55)));
-	float s = seam(q, vec2(3.7, 1.55), 0.018);
-	float s2 = seam(q + 0.4, vec2(1.23, 3.1), 0.006) * step(0.5, cell(q, vec2(3.7, 1.55)));
-	k *= (1.0 - 0.62 * s) * (1.0 - 0.35 * s2);
+	vec4 near = texture(scuffed, vec2(q.x, -q.y) / 2.6);
+	float a = 1.0 + (texture(scuffed, vec2(q.x, -q.y) / 8.6 + 0.31).b - 0.5) * 3.0;
+	float b = 1.0 + (texture(scuffed, vec2(q.x / 3.4, -q.y / 15.0) + 0.3).b - 0.5) * 2.4;
+	float c = 1.0 + (near.b - 0.5) * 1.6;
+	float k = mix(1.0, clamp(a, 0.5, 1.2), 0.6) * mix(1.0, clamp(b, 0.4, 1.15), 0.6) * mix(1.0, clamp(c, 0.6, 1.2), 0.7);
+	// (long strakes with a fine seam: short ones with a wide one were a brick wall)
+	k *= mix(0.88, 1.04, cell(q, vec2(7.4, 1.85)));
+	float s = seam(q, vec2(7.4, 1.85), 0.011);
+	float s2 = seam(q + 0.4, vec2(2.47, 3.7), 0.005) * step(0.6, cell(q, vec2(7.4, 1.85)));
+	k *= (1.0 - 0.5 * s) * (1.0 - 0.3 * s2);
+	float gone = clamp(near.a * a, 0.0, 1.0) * (1.0 - s);
 	k *= mix(1.0, 0.62, smoothstep(-4.4, -9.0, p.y));
 	// (thin where years of dirt and doors have rubbed at it)
 	float worn = smoothstep(0.55, 0.95, a) * mix(0.55, 1.0, smoothstep(0.7, 1.1, c));
 	float side = smoothstep(0.12, 0.35, -normalize(n).x) * step(p.x, 0.0) * mix(0.62, 1.0, worn) * (1.0 - 0.6 * s);
 	vec3 paint = mix(col, vec3(0.075, 0.085, 0.10), 0.88 * side * stencil(name_at, 0.0));
 	paint = mix(paint, vec3(0.42, 0.075, 0.05), 0.88 * side * stencil(number_at, 0.5));
-	ALBEDO = paint * k;
-	ROUGHNESS = clamp(0.62 + 0.3 * (1.0 - k), 0.3, 1.0);
-	METALLIC = metal;
+	ALBEDO = mix(paint * k, vec3(0.30, 0.31, 0.33), gone * 0.55);
+	ROUGHNESS = clamp(0.58 + 0.5 * (1.0 - k) - gone * 0.15, 0.3, 1.0);
+	METALLIC = mix(metal, 0.6, gone * 0.5);
 	SPECULAR = 0.4;
 }
 "
@@ -223,7 +225,7 @@ func _room(called: String, z: float, holes: Array) -> void:
 	if not _kept.has(called):
 		ShipDeck._load_kit()
 		var whole := [AABB(Vector3(-10.75, -1, -21), Vector3(21.5, 1.02, 27))]
-		_kept[called] = _cells(ShipDeck._pierced(ShipDeck._meshes["Room_Big_Square"], whole + holes), Vector3(8.0, 100.0, 6.0))
+		_kept[called] = _cells(ShipDeck._pierced(_kit_worn("Room_Big_Square"), whole + holes), Vector3(8.0, 100.0, 6.0))
 	for mesh: ArrayMesh in _kept[called]:
 		var n := MeshInstance3D.new()
 		n.mesh = mesh
@@ -543,7 +545,7 @@ static func _hull() -> Array:
 	for paint in tools:
 		(tools[paint] as SurfaceTool).index()
 		var c: Color = cols.get(paint, Color("8a8c8c"))
-		list.append([(tools[paint] as SurfaceTool).commit(), CineKit.shader_mat(PAINT, {"col": Vector3(c.r, c.g, c.b), "grime": load(GRIME), "metal": 0.4 if paint == "Back" else 0.12, "names": load("res://assets/ground/hull_names.webp"),
+		list.append([(tools[paint] as SurfaceTool).commit(), CineKit.shader_mat(PAINT, {"col": Vector3(c.r, c.g, c.b), "scuffed": load(SCUFFED), "metal": 0.4 if paint == "Back" else 0.12, "names": load("res://assets/ground/hull_names.webp"),
 				"name_at": Vector4(at.z - 3.9, at.y + 1.95, 2.4, 0.60), "number_at": Vector4(at.z - 10.2, at.y + 1.9, 7.2, 1.8)})])
 	_kept["mixoo"] = list
 	return list
@@ -637,7 +639,8 @@ func _lock(gate: Node3D) -> void:
 func _ramp(gate: Node3D) -> void:
 	ramp = Node3D.new()
 	gate.add_child(ramp)
-	var steel := worn(Color("6d7277"), 1.4, 0.85, 0.5, 0.4, 0.0)
+	var steel := worn(Color("6d7277"), 1.4, 0.7, 0.5, 0.4, 0.0, true)        # (it moves: its paint goes with it)
+	var tread := worn(Color("2b3238"), 0.9, 0.6, 0.6, 0.25, 0.0, true)
 	var dark := _dark()
 	_tip = Node3D.new()
 	ramp.add_child(_tip)
@@ -650,9 +653,11 @@ func _ramp(gate: Node3D) -> void:
 		var parts := [[Vector3(l, 0.07, 2.6 if y == 0.0 else 2.36), Vector3(-from - l / 2.0, y - 0.035, 0)]]
 		for s in [-1.0, 1.0]:
 			parts.append([Vector3(l, 0.2, 0.1), Vector3(-from - l / 2.0, y - 0.05, s * (1.28 if y == 0.0 else 1.16))])
+		# (what you walk on is dark, with a bar across it for every step)
 		for i in int(l / 0.34):
-			parts.append([Vector3(0.05, 0.02, 2.2), Vector3(-from - 0.24 - i * 0.34, y + 0.01, 0)])
+			parts.append([Vector3(0.05, 0.02, 2.0), Vector3(-from - 0.24 - i * 0.34, y + 0.016, 0)])
 		lump(parts, steel, e[0])
+		lump([[Vector3(l - 0.12, 0.012, 2.06 if y == 0.0 else 1.86), Vector3(-from - l / 2.0, y + 0.004, 0)]], tread, e[0], false)
 		for s in [-1.0, 1.0]:
 			box(Vector3(l - 0.08, 0.012, 0.15), Vector3(-from - l / 2.0, y + 0.006, s * (1.14 if y == 0.0 else 1.03)), stripes, e[0]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lump([[Vector3(LONG - 0.4, 0.09, 0.24), Vector3(-LONG / 2.0, -0.17, -0.8)], [Vector3(LONG - 0.4, 0.09, 0.24), Vector3(-LONG / 2.0, -0.17, 0.8)],

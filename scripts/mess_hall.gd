@@ -32,7 +32,7 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	var wall := Models.mat(Color("23211f"), 0.4, 0.7)
 	var trim := Models.mat(RoomDressing.TRIM, 0.6, 0.45)
 	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.5)
-	var steel := Models.mat(Color("8f979f"), 0.55, 0.35)
+	var steel := ShipKit.metal(Color("8b929a"), 0.6, 0.42, "steel")
 	var mid := Vector3((X.x + X.y) / 2.0, 0, (Z.x + Z.y) / 2.0)
 	var w := X.y - X.x
 	var l := Z.y - Z.x
@@ -61,6 +61,9 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 			[Vector3(X.y, 0, HATCH.y), Vector3(X.y, 0, Z.y), Vector3.LEFT, "WallAstra_Straight_Flat"],
 			[Vector3(X.x, 0, Z.y), Vector3(X.y, 0, Z.y), Vector3.FORWARD, "WallWindow_Straight"]]:
 		ShipKit.wall(root, e[3], e[0], e[1], e[2], "mess", H, 3.6)
+	# (over the door: plates, from its casing up)
+	var over := RoomDressing.MESS_H + 0.13
+	ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(g0 - 0.14, over, Z.x + 0.1), Vector3(g1 + 0.14, over, Z.x + 0.1), Vector3.BACK, "mess", H - over, 1.0, 1.7)
 	ShipKit.deck(root, "Platform_Metal2", Vector2(X.x, Z.x - 0.42), Vector2(X.y, Z.y), 0.012, "mess_deck", 2.2)
 	ShipKit.deck(root, "Platform_DarkPlates", Vector2(X.x, Z.x), Vector2(X.y, Z.y), H - 0.01, "ceil", 2.2, true)
 	# Two roof beams and a pipe run along the left wall.
@@ -177,7 +180,8 @@ static func _door(pivot: Node3D, root: Node3D, dist: float, info: Dictionary) ->
 	var warm := Color("ffc27a")
 	var at := Vector3(x, 0, dist + 0.17)
 	var leaves := ShipKit.door(pivot, root, "Mess", at, RoomDressing.MESS_W, Color("6a6f76"), Color("9b9488"), warm, 1 | 1 << (RoomDressing.ANNEX_LAYER - 1))
-	ShipKit.board(pivot, "Board12", "MESS HALL", Vector3(x, h + 0.33, dist - 0.14), 0.0, warm)
+	var board := ShipKit.board(pivot, "Board12", "MESS HALL", Vector3(x, h + 0.33, dist - 0.14), 0.0, warm)
+	(board.get_child(-1) as Label3D).scale *= 1.35       # (to be read from the holotable)
 	info.mess_door = {"leaves": leaves, "at": RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(x, 0, dist))).origin}
 
 
@@ -188,13 +192,21 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 	var z1 := HATCH.y
 	var zm := (z0 + z1) / 2.0
 	var back := X.y + 2.3
-	var tile := Models.mat(Color("8d8a82"), 0.1, 0.5)
+	var tile := ShipKit.metal(Color("8d8a82"), 0.1, 0.6, "satin")
 	RoomDressing._box(root, Vector3(2.1, 0.06, z1 - z0 + 0.6), Vector3(X.y + 1.25, -0.03, zm), dark)
 	RoomDressing._box(root, Vector3(2.1, 0.06, z1 - z0 + 0.6), Vector3(X.y + 1.25, 2.7, zm), dark)
 	RoomDressing._box(root, Vector3(0.1, 2.7, z1 - z0 + 0.6), Vector3(back, 1.35, zm), tile)
 	for z in [z0 - 0.25, z1 + 0.25]:
 		RoomDressing._box(root, Vector3(2.1, 2.7, 0.1), Vector3(X.y + 1.25, 1.35, z), tile)
-	ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(back - 0.06, 0, z0 - 0.2), Vector3(back - 0.06, 0, z1 + 0.2), Vector3.LEFT, "mess", 2.7, 1.0, 2.2)
+	# The room's own panels on all three walls, in enamel, and a sheet of steel
+	# behind the cookers.
+	var z2 := z0 - 0.2
+	var z3 := z1 + 0.2
+	for e in [[Vector3(back - 0.05, 0, z2), Vector3(back - 0.05, 0, z3), Vector3.LEFT], [Vector3(X.y + 0.2, 0, z2), Vector3(back - 0.05, 0, z2), Vector3.BACK], [Vector3(X.y + 0.2, 0, z3), Vector3(back - 0.05, 0, z3), Vector3.FORWARD]]:
+		ShipKit.wall(root, "WallAstra_Straight_Flat", e[0], e[1], e[2], "galley", 2.7, 2.4)
+	RoomDressing._box(root, Vector3(0.03, 0.72, 3.3), Vector3(back - 0.19, 1.24, zm), steel)
+	for z in [-1.0, 1.0]:
+		RoomDressing._box(root, Vector3(0.05, 0.76, 0.035), Vector3(back - 0.19, 1.24, zm + z * 1.65), steel)
 	for e in [["cooker_large", 11.5], ["cooking_station", 13.4]]:
 		var c := EnvProps.prop("kitchen", e[0], Color(0.75, 0.74, 0.72))
 		if c == null:
@@ -208,33 +220,52 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 	# A shelf of tins and a hood over the cookers.
 	RoomDressing._box(root, Vector3(0.7, 0.3, 2.8), Vector3(back - 0.42, 2.45, zm), steel)
 	RoomDressing._box(root, Vector3(0.5, 0.02, 2.4), Vector3(back - 0.42, 2.29, zm), RoomDressing._emit(Color("ffd08a"), 1.6))
+	_shelf(root, back - 0.17, Vector2(12.35, 14.5), 1.66, steel)
 	# The counter: a front of plates, a steel top with four wells of food under
 	# a warming bar.
 	var cx := X.y - 0.3
 	RoomDressing._box(root, Vector3(0.78, HATCH_Y.x - 0.02, z1 - z0 + 0.3), Vector3(cx, (HATCH_Y.x - 0.02) / 2.0, zm), dark)
 	ShipKit.strip(root, "ShortWall_AccentStrip_Straight", Vector3(cx - 0.4, 0, z0 - 0.15), Vector3(cx - 0.4, 0, z1 + 0.15), Vector3.LEFT, "mess", 0.9, 1.0, 2.2)
-	RoomDressing._box(root, Vector3(1.0, 0.05, z1 - z0 + 0.36), Vector3(cx + 0.06, HATCH_Y.x + 0.005, zm), steel)
+	# (the top is laid round the pans, and they hang in it)
+	var top := HATCH_Y.x + 0.005
+	var hole := Vector2(0.40, 0.48)
+	var long := z1 - z0 + 0.36
+	var wells := [11.85, 13.09, 13.71]
+	var in0 := cx + 0.14 - hole.x / 2.0
+	var in1 := cx + 0.14 + hole.x / 2.0
+	RoomDressing._box(root, Vector3(in0 - (cx - 0.44), 0.05, long), Vector3((in0 + cx - 0.44) / 2.0, top, zm), steel)
+	RoomDressing._box(root, Vector3(cx + 0.56 - in1, 0.05, long), Vector3((cx + 0.56 + in1) / 2.0, top, zm), steel)
+	var from := zm - long / 2.0
+	for z: float in wells + [zm + long / 2.0 + hole.y / 2.0]:
+		var to := z - hole.y / 2.0
+		RoomDressing._box(root, Vector3(hole.x, 0.05, to - from), Vector3(cx + 0.14, top, (from + to) / 2.0), steel)
+		from = z + hole.y / 2.0
 	for x in [cx - 0.62, cx - 0.55, cx - 0.48]:
 		RoomDressing._box(root, Vector3(0.025, 0.025, z1 - z0 + 0.3), Vector3(x, 0.86, zm), steel)
 	RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(cx - 0.08, 0, zm))), Vector3(1.0, 0, z1 - z0 + 0.4))
-	var food := [_food(Color("9a5a30")), _food(Color("9a5a30")), _food(Color("6f7a3c")), _food(Color("b08a4c"))]
-	for k in 4:
-		var z := 11.85 + k * 0.62
-		if k == 1:
-			_pot(root, info, pivot, Vector3(cx + 0.18, HATCH_Y.x + 0.03, z), steel, food[0])
-			continue
-		RoomDressing._box(root, Vector3(0.46, 0.03, 0.54), Vector3(cx + 0.14, HATCH_Y.x + 0.04, z), Models.mat(Color("5c636a"), 0.6, 0.35))
-		var stew := RoomDressing._box(root, Vector3(0.4, 0.02, 0.48), Vector3(cx + 0.14, HATCH_Y.x + 0.052, z), food[k])
-		stew.rotation.y = 0.0
+	_pot(root, info, pivot, Vector3(cx + 0.18, HATCH_Y.x + 0.03, 12.47), steel, _food("stew", 2.1))
+	var what := ["stew", "beans", "rice"]
+	for k in 3:
+		var pan := MeshInstance3D.new()
+		pan.mesh = _pan(hole)
+		pan.material_override = steel
+		pan.position = Vector3(cx + 0.14, top + 0.025, wells[k])
+		root.add_child(pan)
+		var dish := MeshInstance3D.new()
+		dish.mesh = _helping(hole - Vector2.ONE * 0.022, k)
+		dish.material_override = _food(what[k], 2.4)
+		dish.position = pan.position + Vector3(0, -0.036, 0)
+		root.add_child(dish)
 	RoomDressing._box(root, Vector3(0.34, 0.06, 2.6), Vector3(cx + 0.14, 2.14, 12.78), steel)
 	RoomDressing._box(root, Vector3(0.24, 0.02, 2.5), Vector3(cx + 0.14, 2.10, 12.78), RoomDressing._emit(Color("ffb060"), 1.8))
 	for z in [11.52, 14.04]:
 		RoomDressing._box(root, Vector3(0.04, 1.2, 0.04), Vector3(cx + 0.14, 1.53, z), steel)
 	_line(root, info, pivot, steel, dark)
 	# The frame round the hatch and the board over it.
+	var frame := ShipKit.metal(RoomDressing.TRIM, 0.45, 0.5, "satin")
 	for z in [z0 - 0.04, z1 + 0.04]:
-		RoomDressing._box(root, Vector3(0.34, HATCH_Y.y - HATCH_Y.x + 0.1, 0.12), Vector3(X.y, (HATCH_Y.x + HATCH_Y.y) / 2.0, z), Models.mat(RoomDressing.TRIM, 0.6, 0.45))
-	RoomDressing._box(root, Vector3(0.34, 0.12, z1 - z0 + 0.2), Vector3(X.y, HATCH_Y.y + 0.02, zm), Models.mat(RoomDressing.TRIM, 0.6, 0.45))
+		RoomDressing._box(root, Vector3(0.34, HATCH_Y.y - HATCH_Y.x + 0.1, 0.12), Vector3(X.y, (HATCH_Y.x + HATCH_Y.y) / 2.0, z), frame)
+	RoomDressing._box(root, Vector3(0.34, 0.12, z1 - z0 + 0.2), Vector3(X.y, HATCH_Y.y + 0.02, zm), frame)
 	ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(X.y - 0.03, HATCH_Y.y + 0.08, z0), Vector3(X.y - 0.03, HATCH_Y.y + 0.08, z1), Vector3.LEFT, "mess", H - HATCH_Y.y - 0.08, 1.0, 2.0)
 	# The menu (v0.81, Casper: it ran off the side of its sign): two columns,
 	# measured to stay inside the board.
@@ -256,14 +287,117 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 	ShipKit.lamp(root, Vector3(cx - 0.2, 1.5, 12.8), Color("ffb060"), 0.7, 2.2, false)
 
 
-## Something thick and lumpy, wet on top (a photo of soil, if you must know).
-static func _food(col: Color) -> StandardMaterial3D:
-	var m := Models.mat(col, 0.0, 0.42)
-	m.albedo_texture = load("res://assets/ground/farm_soil_albedo.jpg")
-	m.normal_enabled = true
-	m.normal_texture = load("res://assets/ground/farm_soil_normal.jpg")
-	m.uv1_scale = Vector3(0.6, 0.6, 1)
-	return m
+## What's to eat (tools/galley_food.py): "stew", "beans" or "rice", `scale` of
+## its picture (40 cm of it) to the thing's own measure. The mugs' and bowls'
+## round tops take a quarter of a picture each.
+static func _food(kind := "stew", scale := 0.6) -> StandardMaterial3D:
+	var key := "%s/%.2f" % [kind, scale]
+	if not _foods.has(key):
+		var m := StandardMaterial3D.new()
+		m.roughness = 0.34 if kind == "stew" else 0.55
+		m.albedo_texture = load(ShipKit.SKIN + "food_%s.jpg" % kind)
+		m.normal_enabled = true
+		m.normal_texture = load(ShipKit.SKIN + "food_%s_n.jpg" % kind)
+		m.uv1_scale = Vector3(scale, scale, 1)
+		_foods[key] = m
+	return _foods[key]
+
+
+static var _foods := {}
+static var _pans := {}         # size -> Mesh, and what lies in it
+
+
+## A steel pan hanging in the counter by its rim: `hole` is the opening. A
+## loop with round corners, drawn from the edge of the rim over it and down.
+static func _pan(hole: Vector2) -> Mesh:
+	var key := "pan %s" % hole
+	if _pans.has(key):
+		return _pans[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# [how far out from the opening, how high, how worn]
+	var line := [[0.026, 0.0, 0.8], [0.025, 0.007, 1.0], [0.020, 0.0095, 0.95], [0.004, 0.0095, 0.9], [-0.003, 0.006, 1.0], [-0.006, -0.002, 0.75], [-0.012, -0.05, 0.4]]
+	const N := 6
+	var loop := 4 * (N + 1)
+	for e in line:
+		var h := hole / 2.0 + Vector2.ONE * float(e[0])
+		var r := 0.032 + float(e[0])
+		for c in 4:
+			var mid: Vector2 = Vector2(h.x - r, h.y - r) * ([Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)][c] as Vector2)
+			for i in N + 1:
+				var a := PI / 2.0 * (c + float(i) / N)
+				st.set_color(Color.WHITE * float(e[2]))
+				st.add_vertex(Vector3(mid.x + cos(a) * r, e[1], mid.y + sin(a) * r))
+	for i in line.size() - 1:
+		for j in loop:
+			var p := i * loop + j
+			var q := i * loop + (j + 1) % loop
+			for v in [p, q, p + loop, p + loop, q, q + loop]:
+				st.add_index(v)
+	st.generate_normals()
+	_pans[key] = st.commit()
+	return _pans[key]
+
+
+## A panful: heaped a little, and lower where it has been served from.
+static func _helping(size: Vector2, seed: int) -> Mesh:
+	var key := "food %s %d" % [size, seed]
+	if _pans.has(key):
+		return _pans[key]
+	var n := FastNoiseLite.new()
+	n.seed = seed + 3
+	n.frequency = 7.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const C := 22
+	const HEAP := [[0.004, 0.0], [0.016, 0.022], [0.020, 0.028]]       # how lumpy, how deep the spoon has been (stew runs level)
+	var served := Vector2(-0.07, 0.10 - 0.06 * seed)
+	for i in C + 1:
+		for j in C + 1:
+			var u := Vector2(float(i) / C, float(j) / C)
+			var p := (u - Vector2.ONE * 0.5) * size
+			var rim := clampf(minf(minf(u.x, 1.0 - u.x), minf(u.y, 1.0 - u.y)) * 5.0, 0.0, 1.0)
+			var y := (0.5 + n.get_noise_2d(p.x, p.y)) * float(HEAP[seed][0]) * rim - float(HEAP[seed][1]) * exp(-pow(p.distance_to(served) / 0.085, 2.0))
+			st.set_uv(p + Vector2(0.5, 0.5))
+			st.add_vertex(Vector3(p.x, maxf(y, -0.012), p.y))
+	for i in C:
+		for j in C:
+			var a := i * (C + 1) + j
+			for v in [a, a + C + 1, a + 1, a + 1, a + C + 1, a + C + 2]:
+				st.add_index(v)
+	st.generate_normals()
+	st.generate_tangents()
+	_pans[key] = st.commit()
+	return _pans[key]
+
+
+## A steel shelf on the wall (x: its back, z from..to), tins and jars on it,
+## ladles on the rail under it.
+static func _shelf(root: Node3D, x: float, z: Vector2, y: float, steel: Material) -> void:
+	var mid := (z.x + z.y) / 2.0
+	RoomDressing._box(root, Vector3(0.27, 0.025, z.y - z.x), Vector3(x - 0.135, y, mid), steel)
+	RoomDressing._box(root, Vector3(0.012, 0.05, z.y - z.x), Vector3(x - 0.27, y + 0.012, mid), steel)
+	for e in [z.x + 0.12, mid, z.y - 0.12]:
+		RoomDressing._box(root, Vector3(0.22, 0.09, 0.02), Vector3(x - 0.11, y - 0.055, e), steel)
+	RoomDressing._box(root, Vector3(0.014, 0.014, z.y - z.x - 0.16), Vector3(x - 0.225, y - 0.085, mid), steel)
+	var tin := [[0.0, 0.0], [0.062, 0.0], [0.065, 0.004], [0.062, 0.010], [0.062, 0.185], [0.065, 0.191], [0.062, 0.195], [0.058, 0.191], [0.0, 0.190]]
+	var jar := [[0.0, 0.0], [0.040, 0.0], [0.046, 0.008], [0.046, 0.105], [0.036, 0.122], [0.036, 0.126], [0.041, 0.127], [0.041, 0.148], [0.0, 0.150]]
+	var kinds := [ShipKit.metal(Color("9c6f3a"), 0.3, 0.5, "satin"), ShipKit.metal(Color("5f6f52"), 0.3, 0.5, "satin"), steel, ShipKit.metal(Color("8a4632"), 0.3, 0.5, "satin")]
+	for k in 11:
+		if k in [4, 8]:
+			continue            # (somebody took one)
+		var big := k % 4 != 2
+		var t := _turned("tin" if big else "jar", tin if big else jar, kinds[(k * 3 + k / 4) % 4])
+		t.position = Vector3(x - 0.14 + 0.03 * sin(k * 2.1), y + 0.0125, z.x + 0.17 + k * 0.178 + 0.02 * sin(k * 4.0))
+		root.add_child(t)
+	var ladle := [[0.0, -0.040], [0.022, -0.034], [0.036, -0.018], [0.040, 0.0], [0.038, 0.001], [0.033, -0.016], [0.020, -0.030], [0.0, -0.035]]
+	for k in 4:
+		var at := Vector3(x - 0.235, y - 0.095, z.x + 0.42 + k * 0.16)
+		var long := 0.30 + 0.03 * (k % 2)
+		RoomDressing._box(root, Vector3(0.012, long, 0.022), at + Vector3(0, -long / 2.0, 0), steel)
+		var cup := _turned("ladle", ladle, steel)
+		cup.position = at + Vector3(-0.036, -long, 0)
+		root.add_child(cup)
 
 
 ## The stew pot, and where the cook stands behind it (info.cook, room space:
@@ -361,7 +495,7 @@ static func bowl() -> Node3D:
 	c.height = 0.006
 	c.radial_segments = 24
 	stew.mesh = c
-	stew.material_override = _food(Color("9a5a30"))
+	stew.material_override = _food()
 	h.add_child(stew)
 	fill(h, 1.0)
 	var s := spoon()

@@ -17,9 +17,12 @@ extends RefCounted
 ## The grey square on his helmet from his head bone, his own way round (x to
 ## his left, y up, z ahead), and how the two fingers lie: tools/bake_moves.gd,
 ## _to_comlink.
-const EAR := Vector3(0.107, 0.1025, -0.013)
-const ALONG := Vector3(-0.50, 0.55, -0.46)
-const PALM := Vector3(-0.45, -0.1, -0.85)
+## (Those are for the bridge of the shuttle, seen from behind. From in front the
+## same hand came straight at his visor and seemed to poke it: here it lies
+## along his cheek, further back, and the fingers point up to his ear.)
+const EAR := Vector3(0.115, 0.100, -0.088)
+const ALONG := Vector3(-0.22, 0.66, -0.72)
+const PALM := Vector3(-0.90, -0.05, -0.42)
 const ELBOW := Vector3(0.75, -0.55, 0.45)
 const BACK := Vector3(0.45, -0.3, -0.85)     # (as his arm hangs, his elbow points behind him)
 const BY := Vector3(0.30, 1.24, 0.36)        # his hand comes up past here

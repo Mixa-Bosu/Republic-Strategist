@@ -307,7 +307,8 @@ func burns() -> int:
 
 func engines(on: bool, thrust: float) -> void:
 	_engine_on = on
-	want_power = (0.35 + 0.95 * thrust) if on else 0.0
+	# (lying still her engines are lit as well: at a third they looked dead)
+	want_power = (0.6 + 0.7 * thrust) if on else 0.0
 
 
 func running() -> bool:

@@ -51,6 +51,7 @@ var _boat_does := ""                       # "in", "out", "down" or ""
 var _boat_was := Vector3.ZERO
 var _wings: Array = []
 var _legs: Node3D
+var _lids: Array[Node3D] = []           # the doors her legs are behind when she flies
 var _well: Node3D                          # the way into her, and her hold
 var _hull: Array = []                      # [a piece of her hull, it whole, it with a way in]
 var _gang: Node3D                          # her ramp
@@ -140,8 +141,12 @@ func _runner() -> void:
 		for m in _boat.find_children(side + "Wing*", "MeshInstance3D", true, false):
 			m.reparent(hinge)
 		_wings.append(hinge)
+	# (the white lamps in her cockpit shone through a gap over the glass: a hole in her)
+	for m: MeshInstance3D in _boat.find_children("Interior*", "MeshInstance3D", true, false):
+		m.visible = false
 	var steel := worn(Color("8d9296"), 1.4, 0.8, 0.5, 0.4, 0.0)
 	var dark := worn(Color("34383c"), 1.4, 0.8, 0.55, 0.35, 0.0)
+	var paint := worn(Color("7d7a76"), 1.8, 0.9, 0.6, 0.2, 0.0)       # (her own grey)
 	var belly := -0.45 * BOAT_K
 	# The way into her. Her hull has none, so there's one with and one without,
 	# and she wears the whole one in the air. (Casper, Dec 25: "the troopers
@@ -157,12 +162,8 @@ func _runner() -> void:
 	_legs.position.y = belly + 0.1
 	_boat.add_child(_legs)
 	for e in [[-1.95, -7.4, 0.62], [1.95, -7.4, 0.62], [-3.4, 4.4, 0.0], [3.4, 4.4, 0.0]]:
-		var top := Vector3(e[0], e[2], e[1])
-		var foot := Vector3(e[0], -UNDER - 0.05, e[1])
-		rod(foot + Vector3(0, 0.1, 0), top, 0.13, steel, _legs)
-		rod(foot + Vector3(0, 0.9, 0), top, 0.2, dark, _legs)
-		rod(foot + Vector3(0, 0.3, 0.05), top + Vector3(0, 0, 0.95), 0.07, dark, _legs)
-		lathe([[0.0, 0.2], [0.2, 0.2], [0.5, 0.08], [0.52, 0.0]], dark, foot, 0, 360, 14, _legs)
+		_leg(Vector3(e[0], e[2], e[1]), steel, dark, paint)
+	_boat_face(steel, dark, paint)
 	# Over the ramp a way up between two walls, and behind it her hold.
 	var glow := RoomDressing._emit(Color("ffe0b4"), 1.7)
 	_well = Node3D.new()
@@ -208,6 +209,18 @@ func _runner() -> void:
 		w.emitting = false
 		_wash.append(w)
 	_boat.visible = false
+	# The sunlit sand throws light up at her, and at nothing else: her belly was
+	# a dull purple, the sky's own colour.
+	var up_light := DirectionalLight3D.new()
+	up_light.top_level = true
+	up_light.rotation_degrees = Vector3(68.0, 60.0, 0.0)
+	up_light.light_color = Color(1.0, 0.80, 0.56)
+	up_light.light_energy = 0.5
+	up_light.light_specular = 0.0
+	up_light.light_cull_mask = 1 << 17
+	_boat.add_child(up_light)
+	for m in _boat.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).layers |= 1 << 17
 	# (small things in her throw no shadow of their own)
 	for n in [_legs, _well, _gang]:
 		for m in n.find_children("*", "MeshInstance3D", true, false):
@@ -221,6 +234,174 @@ func _runner() -> void:
 		var p: Vector2 = way.call(e[0], e[1])
 		post(Vector3(p.x, 0, p.y), 0.55)
 	_stores()
+
+
+## One of her legs, from `top` under her down to the sand there: the housing it
+## comes out of with its two doors, a sleeve in a sleeve, the bright rod that
+## slides in them, the links that keep it from turning, a strut and a broad
+## foot. (All but the housing goes up into that when she flies.)
+func _leg(top: Vector3, steel: Material, dark: Material, paint: Material) -> void:
+	var stands := _boat_pose(1.0) * _legs.transform
+	var at := stands * top
+	var g := Node3D.new()
+	g.position = top
+	_legs.add_child(g)
+	var foot := Vector3(0, land(at.x, at.z) - stands.origin.y - 0.03 - top.y, 0)
+	var ankle := foot + Vector3(0, 0.36, 0)
+	var ends := foot + Vector3(0, 0.95, 0)
+	var half := foot + Vector3(0, 1.45, 0)
+	# (the housing: in her hull above, tapered, its mouth dark)
+	var hold := MeshInstance3D.new()
+	hold.mesh = _tub(Vector2(0.62, 1.12), Vector2(0.46, 0.92), -0.36, 0.75)
+	hold.material_override = paint
+	hold.position = _legs.position + top
+	_boat.add_child(hold)
+	box(Vector3(0.70, 0.02, 1.56), _legs.position + top + Vector3(0, -0.361, 0), dark, _boat)
+	_lids.append(box(Vector3(0.74, 0.02, 1.60), _legs.position + top + Vector3(0, -0.372, 0), paint, _boat))
+	if top.z < 0.0:       # (and a long fairing behind it, where her nose steps down to her belly)
+		var tail := MeshInstance3D.new()
+		tail.mesh = _tub(Vector2(0.58, 1.45), Vector2(0.45, 1.36), -0.28, 0.75)
+		tail.material_override = paint
+		tail.position = _legs.position + top + Vector3(0, 0, 2.2)
+		_boat.add_child(tail)
+	for s in [-1.0, 1.0]:
+		box(Vector3(0.05, 0.62, 1.50), Vector3(s * 0.52, -0.62, 0), paint, g, Vector3(0, 0, s * 17.0))
+		box(Vector3(0.03, 0.50, 1.34), Vector3(s * 0.485, -0.62, 0), dark, g, Vector3(0, 0, s * 17.0))
+		rod(Vector3(s * 0.14, -0.30, 0.45), Vector3(s * 0.52, -0.66, 0.45), 0.03, _bright(), g)
+	lathe([[0.0, 0.0], [0.60, 0.0], [0.66, 0.05], [0.66, 0.12], [0.58, 0.17], [0.30, 0.22], [0.22, 0.30], [0.17, 0.42], [0.0, 0.42]], steel, foot, 0, 360, 28, g)
+	for i in 6:           # (ribs on the foot)
+		var a := TAU * i / 6.0
+		box(Vector3(0.05, 0.12, 0.38), foot + Vector3(sin(a) * 0.38, 0.21, cos(a) * 0.38), dark, g, Vector3(18.0, rad_to_deg(a), 0.0))
+	rod(ankle, half, 0.105, _bright(), g)
+	rod(ends, half, 0.17, steel, g)
+	rod(half, Vector3(0, 0.1, 0), 0.24, paint, g)
+	for e in [[ends, 0.17, 0.24], [half, 0.17, 0.31], [half + Vector3(0, 0.5, 0), 0.24, 0.285]]:
+		lathe([[e[1], 0.0], [e[2], 0.02], [e[2], 0.11], [e[1], 0.13]], dark, e[0], 0, 360, 20, g)
+	# (the links: a knee behind the rod)
+	var knee := ankle.lerp(half, 0.45) + Vector3(0, 0.02, 0.46)
+	for s in [-0.09, 0.09]:
+		rod(half + Vector3(s, 0.06, 0.2), knee + Vector3(s, 0, 0), 0.04, dark, g)
+		rod(knee + Vector3(s, 0, 0), ankle + Vector3(s, 0.02, 0.14), 0.04, dark, g)
+	rod(knee - Vector3(0.14, 0, 0), knee + Vector3(0.14, 0, 0), 0.05, steel, g)
+	rod(half + Vector3(0, 0.12, 0.2), Vector3(0, -0.2, 0.72), 0.085, steel, g)
+	rod(half + Vector3(0, 0.12, 0.2).lerp(Vector3(0, -0.2, 0.72) - half, 0.5), Vector3(0, -0.2, 0.72), 0.055, _bright(), g)
+	rod(ends + Vector3(0.21, 0.1, 0), Vector3(0.21, 0.0, 0), 0.025, dark, g)
+
+
+## A tapered tub, its corners cut off: `a` (half its width and length) at `up`,
+## `b` at `down`, open above.
+static func _tub(a: Vector2, b: Vector2, down: float, up: float) -> ArrayMesh:
+	var ring := func(h: Vector2, y: float) -> Array:
+		var c := 0.2
+		return [Vector2(h.x - c, h.y), Vector2(h.x, h.y - c), Vector2(h.x, c - h.y), Vector2(h.x - c, -h.y), Vector2(c - h.x, -h.y), Vector2(-h.x, c - h.y), Vector2(-h.x, h.y - c), Vector2(c - h.x, h.y)].map(func(p: Vector2) -> Vector3: return Vector3(p.x, y, p.y))
+	var hi: Array = ring.call(a, up)
+	var lo: Array = ring.call(b, down)
+	var tris := []
+	for i in 8:
+		var k := (i + 1) % 8
+		tris.append_array([hi[i], hi[k], lo[i], lo[i], hi[k], lo[k]])
+		if i > 0 and i < 7:
+			tris.append_array([lo[0], lo[i], lo[k]])
+	return _flat(tris)
+
+
+## Corners by threes, each three with a light of its own.
+static func _flat(tris: Array, uvs := []) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i in tris.size():
+		if not uvs.is_empty():
+			st.set_uv(uvs[i])
+		st.add_vertex(tris[i])
+	st.generate_normals()
+	return st.commit()
+
+
+static func _bright() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.74, 0.76, 0.78)
+	m.metallic = 0.7
+	m.roughness = 0.24
+	return m
+
+
+## The glass of her nose: nearly black, a slant of sky across it, and low in it a
+## few small lights of the desk behind.
+const VISOR := "
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+void fragment() {
+	vec2 p = UV;                          // (metres across her and up)
+	vec3 c = mix(vec3(0.006, 0.008, 0.012), vec3(0.030, 0.045, 0.062), smoothstep(0.1, 0.46, p.y));
+	float s = p.x * 0.8 - p.y * 0.9;
+	c += vec3(0.20, 0.27, 0.34) * (smoothstep(-0.22, -0.20, s) * smoothstep(0.03, 0.0, s) * 0.55 + smoothstep(0.06, 0.07, s) * smoothstep(0.12, 0.11, s) * 0.45) * smoothstep(-0.05, 0.5, p.y);
+	vec2 q = vec2(p.x / 0.075, (p.y - 0.045) / 0.05);
+	float on = step(abs(q.y - 0.5), 0.5) * step(0.62, fract(sin(floor(q.x) * 91.7) * 437.5));
+	c += mix(vec3(1.0, 0.55, 0.22), vec3(0.35, 0.8, 1.0), step(0.6, fract(floor(q.x) * 0.37))) * on * smoothstep(0.30, 0.12, length((fract(q) - 0.5) * vec2(1.0, 0.7))) * 0.6;
+	ALBEDO = c;
+}
+"
+
+## Her nose: a visor that leans back over the two square holes her model has
+## there, and each side of it, where there was a bare disc, three landing lamps
+## deep in a dark ring with a hood over it.
+func _boat_face(steel: Material, dark: Material, paint: Material) -> void:
+	var beam := GradientTexture2D.new()        # (a lamp from in front: the hot bulb, the dish round it, its lip)
+	beam.fill = GradientTexture2D.FILL_RADIAL
+	beam.fill_from = Vector2(0.5, 0.5)
+	beam.fill_to = Vector2(1.0, 0.5)
+	beam.gradient = Gradient.new()
+	beam.gradient.offsets = PackedFloat32Array([0.0, 0.30, 0.46, 0.72, 0.84, 0.95, 1.0])
+	beam.gradient.colors = PackedColorArray([Color(1, 1, 1), Color(1, 0.95, 0.84), Color(0.60, 0.44, 0.26), Color(0.16, 0.13, 0.11), Color(0.42, 0.40, 0.38), Color(0.12, 0.11, 0.11), Color(0.12, 0.11, 0.11, 0.0)])
+	var lens := StandardMaterial3D.new()
+	lens.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lens.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	lens.albedo_texture = beam
+	lens.albedo_color = Color(1.5, 1.45, 1.35)
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0.02, 0.021, 0.024)
+	black.roughness = 0.5
+	for s in [-1.0, 1.0]:
+		var face := Node3D.new()                 # (its +Y is ahead of her)
+		face.position = Vector3(s * 1.2365, -0.434, -12.98)
+		face.rotation_degrees.x = -90.0
+		_boat.add_child(face)
+		lathe([[0.235, 0.0], [0.235, 0.07], [0.215, 0.10], [0.192, 0.10], [0.184, 0.0]], steel, Vector3.ZERO, 0, 360, 28, face)
+		lathe([[0.19, 0.045], [0.0, 0.045]], black, Vector3.ZERO, 0, 360, 20, face)
+		lathe([[0.247, 0.06], [0.247, 0.21], [0.222, 0.21], [0.222, 0.06]], paint, Vector3.ZERO, -88, 88, 20, face)
+		for i in 3:
+			var glass := MeshInstance3D.new()
+			glass.mesh = QuadMesh.new()
+			glass.mesh.size = Vector2(0.155, 0.155)
+			glass.material_override = lens
+			glass.position = Vector3(s * 1.2365, -0.434, -13.034) + Vector3(sin(TAU * i / 3.0), cos(TAU * i / 3.0), 0.0) * 0.095
+			glass.rotation.y = PI
+			_boat.add_child(glass)
+		var halo := CineKit.glow(0.9, Color(1.0, 0.86, 0.66), 0.22, 0.0)
+		halo.position = Vector3(s * 1.2365, -0.434, -13.12)
+		_boat.add_child(halo)
+	# ---- the visor: its top edge on her face, its foot out ahead of that
+	var top := func(x: float) -> Vector3: return Vector3(x, -0.165, -13.0)
+	var low := func(x: float) -> Vector3: return Vector3(x * 0.80, -0.665, -13.24)
+	var sill := func(x: float) -> Vector3: return Vector3(x * 0.74, -0.80, -12.98)
+	var w := 0.985
+	var glass_ := MeshInstance3D.new()
+	glass_.mesh = _flat([top.call(-w), low.call(-w), top.call(w), top.call(w), low.call(-w), low.call(w)], [Vector2(-w, 0.5), Vector2(-w * 0.8, 0), Vector2(w, 0.5), Vector2(w, 0.5), Vector2(-w * 0.8, 0), Vector2(w * 0.8, 0)])
+	glass_.material_override = CineKit.shader_mat(VISOR, {})
+	_boat.add_child(glass_)
+	var cheeks := MeshInstance3D.new()
+	var tris := [low.call(-w), sill.call(-w), low.call(w), low.call(w), sill.call(-w), sill.call(w)]
+	tris.append_array([top.call(w), low.call(w), Vector3(w * 0.8, -0.665, -12.98), low.call(w), sill.call(w), Vector3(w * 0.8, -0.665, -12.98)])
+	tris.append_array([top.call(-w), Vector3(-w * 0.8, -0.665, -12.98), low.call(-w), low.call(-w), Vector3(-w * 0.8, -0.665, -12.98), sill.call(-w)])
+	cheeks.mesh = _flat(tris)
+	cheeks.material_override = paint
+	_boat.add_child(cheeks)
+	# (its frame, and the four posts, leaning out from the middle)
+	rod(top.call(-w - 0.02), top.call(w + 0.02), 0.034, paint, _boat)
+	rod(low.call(-w - 0.02), low.call(w + 0.02), 0.030, paint, _boat)
+	for x in [-w, -0.36, 0.36, w]:
+		rod(top.call(x), low.call(x), 0.028 if absf(x) > 0.5 else 0.021, paint, _boat)
 
 
 ## Where she is: k = 0 over the ridge, 1 on the ground.
@@ -276,7 +457,11 @@ func _boat_frame(delta: float) -> void:
 	var fold := smoothstep(0.70, 0.93, k)
 	_wings[0].rotation.z = -2.2 * fold
 	_wings[1].rotation.z = 2.2 * fold
-	_legs.scale.y = maxf(smoothstep(0.66, 0.84, k), 0.02)
+	for g: Node3D in _legs.get_children():       # (up, and then what is left of it into its housing)
+		var slim := lerpf(0.4, 1.0, smoothstep(0.71, 0.76, k))
+		g.scale = Vector3(slim, maxf(smoothstep(0.71, 0.86, k), 0.02), slim)
+	for l: Node3D in _lids:
+		l.visible = k < 0.72
 	var heat := 0.35 if _boat_does == "down" else 1.0
 	for e: Node3D in _burn:
 		e.scale.z = move_toward(e.scale.z, heat, delta * 0.6)
@@ -417,7 +602,13 @@ func _strewn() -> void:
 	r.seed = 9
 	for e in [[-62.0, 6.0, 26.0], [-88.0, -2.0, 34.0], [-52.0, 34.0, 18.0], [52.0, -18.0, 30.0], [40.0, 34.0, 22.0], [-120.0, -58.0, 40.0]]:
 		var s := MapLand.spire("geonosis", "hoodoo", e[2], r)
-		s.position = Vector3(e[0], land(e[0], e[1]) - 1.0, e[1])
+		# (as deep as the lowest ground round its foot: one stood half over a
+		# ledge, with nothing under it)
+		var low := land(e[0], e[1])
+		for i in 16:
+			var o := Vector2.from_angle(TAU * i / 16.0) * float(e[2]) * 0.3
+			low = minf(low, land(e[0] + o.x, e[1] + o.y))
+		s.position = Vector3(e[0], low - 1.0, e[1])
 		s.material_override = (get_child(1) as MeshInstance3D).material_override
 		add_child(s)
 	blown_dust(Vector3(-2, 0.5, 2), Vector3(20, 0.3, 14), Color(0.86, 0.62, 0.44, 0.12), 14, 5.0)
@@ -579,8 +770,8 @@ func _marks() -> void:
 			["off", -14.0, 8.0, 300.0], ["off2", -15.2, 7.2, 300.0], ["off3", -13.2, 9.2, 300.0], ["off4", -14.4, 8.9, 300.0], ["out", -20.0, 11.0, 300.0],
 			["projector", TABLE.x, TABLE.y, 0.0], ["beside", 0.6, 0.9, 262.0], ["guard", 3.6, -2.6, 330.0], ["guard2", -1.5, -5.3, 330.0],
 			["watch1", -6.6, 3.4, 300.0], ["watch2", -5.6, 4.7, 300.0], ["watch3", -7.6, 1.7, 300.0], ["watch4", -4.4, 3.4, 300.0], ["watch5", -7.9, 5.2, 300.0], ["watch6", -6.6, 6.2, 300.0],
-			["pile1", -8.6, 4.6, 215.0], ["pile2", -9.6, 4.8, 180.0], ["pile3", -7.9, 3.3, 280.0], ["pile4", -12.2, 4.9, 120.0], ["pile5", -7.5, 4.3, 270.0],
-			["tins", -8.7, 1.2, 332.0], ["tins2", -10.3, 1.0, 44.0], ["tins_at", -9.2, 2.15, 0.0], ["meet1", -12.0, 2.3, 122.0], ["meet2", -13.2, 2.0, 105.0], ["meet3", 0.2, -0.6, 325.0]]:
+			["pile1", -8.6, 4.6, 215.0], ["pile2", -9.6, 4.8, 180.0], ["pile3", -7.0, 4.5, 278.0], ["pile4", -12.2, 4.9, 120.0], ["pile5", -7.5, 4.3, 270.0],
+			["tins", -8.55, 1.14, 330.0], ["tins2", -10.3, 1.0, 44.0], ["tins_at", -9.2, 2.15, 0.0], ["meet1", -12.0, 2.3, 122.0], ["meet2", -13.2, 2.0, 105.0], ["meet3", 0.2, -0.6, 325.0]]:
 		mark(e[0], on(e[1], e[2]), e[3])
 	var yaw := rad_to_deg(atan2(OUT.x, OUT.y))
 	for e in [["ramp1", 2.0], ["ramp2", 5.0], ["ramp3", 9.4]]:
@@ -594,7 +785,7 @@ func _marks() -> void:
 ## Her ramp: up in her, half way, at its foot, and beside that. As high as it is
 ## when it's down (nobody stands on the sand under it).
 func _ramp_marks() -> void:
-	for e in [["hold", 0.2, -0.35], ["hold2", 1.2, 0.40], ["hold3", -0.9, 0.3], ["gang", 6.0, 0.0], ["gang_foot", GANG_AT + GANG + 1.0, 0.0], ["gang_foot2", GANG_AT + GANG + 1.7, 1.1], ["gang_foot3", GANG_AT + GANG + 1.4, -1.2]]:
+	for e in [["hold", 0.2, -0.35], ["hold2", 1.2, 0.40], ["hold3", -0.9, 0.3], ["gang", 6.0, 0.0], ["gang_foot", GANG_AT + GANG + 1.0, 0.0], ["gang_foot2", GANG_AT + GANG + 1.7, 1.1], ["gang_foot3", GANG_AT + GANG + 1.6, -2.5]]:
 		var p: Vector2 = BOAT + BOAT_WAY * float(e[1]) + BOAT_WAY.orthogonal() * float(e[2])
 		mark(e[0], on(p.x, p.y), rad_to_deg(atan2(BOAT_WAY.x, BOAT_WAY.y)))
 
@@ -609,7 +800,8 @@ func _cameras() -> void:
 	camera("unload", Vector3(-12.4, 2.6, 13.2), Vector3(-12.6, 1.2, 4.0), 52.0)
 	camera("meet", Vector3(-11.5, 1.7, -1.3), Vector3(-11.8, 1.35, 2.4), 50.0)
 	camera("gang", Vector3(-7.4, 2.3, 0.2), Vector3(-18.6, 1.7, 10.2), 40.0)
-	camera("tins", Vector3(-8.1, 1.7, 3.1), Vector3(-9.4, 0.55, 1.9), 44.0)
+	# (from the open side of the crate: they're behind it, one on each side, and neither hides the other)
+	camera("tins", Vector3(-8.86, 1.98, 4.55), Vector3(-9.36, 0.64, 1.6), 49.0)
 	camera("out", Vector3(4.0, 2.9, -2.6), Vector3(-6.0, 1.2, 4.0), 54.0, AABB(Vector3(-30, -3, 6), Vector3(26, 9, 16)))
 
 

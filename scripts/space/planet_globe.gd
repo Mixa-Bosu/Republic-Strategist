@@ -538,6 +538,8 @@ void fragment() {
 var look := {}
 var _mat: ShaderMaterial
 var _t := 0.0
+var _keep := ""
+static var _kept := {}         # keep's word: the finished pictures of it
 
 
 ## Everything about how a world looks: its kind, with its own changes on top.
@@ -557,9 +559,12 @@ static func look_of(pid: String) -> Dictionary:
 
 
 ## `lanes`: how many bits of the fine picture get painted at a time. `px`: how
-## big that picture is (less will do for something far away).
-static func make(pid: String, radius: float, to_us: Vector3, to_sun: Vector3, lanes := 2, px := SURFACE_PX) -> PlanetGlobe:
+## big that picture is (less will do for something far away). `keep`: any word
+## for a world you see again and again (out of the ship's window): it's painted
+## once and the pictures kept.
+static func make(pid: String, radius: float, to_us: Vector3, to_sun: Vector3, lanes := 2, px := SURFACE_PX, keep := "") -> PlanetGlobe:
 	var g := PlanetGlobe.new()
+	g._keep = keep
 	g.name = "planet"
 	g.look = look_of(pid)
 	var rng := RandomNumberGenerator.new()
@@ -610,6 +615,11 @@ func drift(dt: float) -> void:
 func _paint(frame: Dictionary, lanes: int, px: int) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	if (_kept.get(_keep, {}) as Dictionary).size() == 2:
+		for k: String in _kept[_keep]:
+			_mat.set_shader_parameter(k, _kept[_keep][k])
+		painted.emit.call_deferred()
+		return
 	var a := _canvas(PAINT_SURFACE, mini(px, 1024), SURFACE_ARC, frame)
 	var c := _canvas(PAINT_CLOUDS, mini(px, 1024) * 3 / 4, CLOUD_ARC, frame)
 	_mat.set_shader_parameter("surface", a.get_texture())
@@ -648,7 +658,10 @@ func _paint_fine(what: String, code: String, px: int, arc: float, frame: Diction
 		await get_tree().process_frame
 	WorkerThreadPool.wait_for_task_completion(job)
 	if is_inside_tree():
-		_mat.set_shader_parameter(what, ImageTexture.create_from_image(whole))
+		var done := ImageTexture.create_from_image(whole)
+		_mat.set_shader_parameter(what, done)
+		if _keep != "":
+			_kept.get_or_add(_keep, {})[what] = done
 
 
 func _canvas(code: String, px: int, arc: float, frame: Dictionary) -> SubViewport:

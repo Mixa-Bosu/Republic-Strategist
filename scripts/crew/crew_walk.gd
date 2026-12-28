@@ -46,6 +46,7 @@ class Man:
 	var doing := STAY
 	var left := 0.0            # seconds till he moves on
 	var stood := 0.0           # seconds till he stands another way
+	var sways := 6.0           # and in a talk, till he takes his weight onto his other leg
 	var clip := ""             # what the walker has him playing ("" = as he was at his post)
 	var way := PackedVector2Array()
 	var total := 0.0
@@ -2178,6 +2179,13 @@ func _stay(m: Man, delta: float) -> void:
 	if not m.turn.is_empty() or absf(angle_difference(m.yaw, to)) > (0.2 if aim == m.place.face else 0.45):
 		_face(m, to, delta)
 	m.stood -= delta
+	if m.look != Vector3.INF or m.held:
+		# (nobody stands through a whole talk like a post, and least of all while it's his turn: `speaks`)
+		m.sways -= delta
+		if m.sways <= 0.0:
+			sway(m)
+			if m.body != null:
+				m.body.listens()
 	# (you're talking to him: whatever his arms were up to, he stands normally
 	# for that. Once he faces you, and then he keeps to it)
 	var settles: bool = m.held and (m.clip in HANGING or m.clip == "walk/chin") and not m.clip in CrewLife.CALM and hurt_or_sad(m.id) == ""
@@ -2185,6 +2193,8 @@ func _stay(m: Man, delta: float) -> void:
 		m.stood = minf(m.stood, 0.4)
 	if m.look != Vector3.INF and m.clip in HANGING and not m.clip in CrewLife.CALM and hurt_or_sad(m.id) == "":
 		m.stood = 0.0   # (he stands still for a talk)
+	if m.busy and m.clip in PoseFlow.BEHIND:
+		m.stood = minf(m.stood, 0.9)   # (his hands come out from behind his back for it)
 	if m.clip == CONSOLE and aim != m.place.face:
 		m.stood = 0.0   # (he turns round to somebody: hands off the keys)
 	# (a nod doesn't keep his arms from it)
@@ -2337,9 +2347,21 @@ func sit_talking(m: Man) -> void:
 	m.rig.play_first()
 
 
-## He says a line to you: if he sits, his hands go with it.
+## His weight onto his other leg, unless he spares one of them.
+func sway(m: Man) -> void:
+	m.sways = randf_range(6.0, 12.0) if m.turn.is_empty() else 0.8      # (once he has turned round)
+	if m.body != null and m.doing == STAY and m.turn.is_empty() and not hurt(m.id):
+		m.body.shift()
+
+
+## He says a line to you: if he sits, his hands go with it, and if he stands he
+## shifts his weight, and often a hand does (not if he makes a gesture for it).
 func speaks(id: String) -> void:
 	var m: Man = men.get(id)
+	if m != null and m.rig != null:
+		sway(m)
+		if m.body != null and sitting(id) != 1:
+			m.body.has_word(2.4)
 	if m != null and m.rig != null and sitting(id) == 1 and m.rig.playing() != "sitting_talking":
 		sit_talking(m)
 

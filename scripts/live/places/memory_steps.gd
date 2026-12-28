@@ -69,7 +69,7 @@ void sky() {
 	vec3 d = EYEDIR;
 	float k = pow(1.0 - clamp(d.y, 0.0, 1.0), 3.2);
 	float s = max(dot(d, normalize(sun)), 0.0);
-	COLOR = mix(up, low, k) + vec3(1.0, 0.72, 0.4) * (pow(s, 6.0) * 0.35 + pow(s, 60.0) * 0.9) + vec3(1.0, 0.9, 0.7) * smoothstep(0.9985, 0.9992, s) * 6.0;
+	COLOR = mix(up, low, k) + vec3(1.0, 0.72, 0.4) * (pow(s, 6.0) * 0.28 + pow(s, 90.0) * 0.38) + vec3(1.0, 0.74, 0.40) * smoothstep(0.9984, 0.9990, s) * 0.55;
 }
 "
 
@@ -107,7 +107,7 @@ func build(_args: Array) -> void:
 	env.fog_density = 0.0085
 	env.fog_sky_affect = 0.25
 	env.glow_enabled = true
-	env.glow_intensity = 0.9
+	env.glow_intensity = 0.4       # (more, and the sun ate the towers round it)
 	env.glow_bloom = 0.06
 	rim = 0.6
 	rim_col = Color("ffd2a0")
@@ -216,15 +216,63 @@ func _city() -> void:
 		rows.append([sin(a) * d, -cos(a) * d - 6.0, rng.randf_range(12, 24), rng.randf_range(26, 60) + maxf(0.0, d - 80.0) * rng.randf_range(0.1, 0.75), [0, 3, 1, 2][rng.randi() % 4]])
 	_towers(rows, Color("8f7a6a"), 0.10, 1.2)
 	_lanes([[0.0, 46.0, -96.0, 0.06, 1.0], [0.0, 58.0, -120.0, -0.05, -1.0], [-30.0, 70.0, -110.0, 0.5, 1.0]], 22, 300.0, Vector3(1.6, 0.35, 0.6))
-	# low blocks round the square, so it has an end
+	# The square's own side of it: the same towers close by, shoulder to shoulder
+	# on a podium with an arcade, so the square has an end and it's still that city.
+	_towers([[-46.0, -20.0, 15.0, 33.0, 0], [-45.0, -35.5, 17.0, 52.0, 3], [-43.0, -52.0, 15.0, 38.0, 0], [-33.0, -70.0, 17.0, 47.0, 2],
+			[36.0, -71.0, 18.0, 40.0, 3], [15.5, -76.0, 15.0, 27.0, 0], [-15.0, -78.0, 13.0, 21.0, 3]], Color("56463b"), 0.2, 1.2)
+	# (the side the low sun falls on: a darker stone, or it burns out)
+	_towers([[46.0, -19.0, 15.0, 46.0, 3], [47.0, -35.0, 17.0, 36.0, 0], [45.0, -51.5, 16.0, 56.0, 0]], Color("352a23"), 0.2, 1.2)
 	var h := Heap.new()
-	var wall := worn(Color("8a7868"), 5.0, 0.7, 0.8, 0.0, 0.2)
-	var dark := Models.mat(Color("3a2f2b"), 0.1, 0.6)
-	for e in [[-40.0, -34.0, 14.0, 13.0, 30.0], [41.0, -38.0, 14.0, 15.0, 36.0], [-19.0, -66.0, 26.0, 12.0, 8.0], [21.0, -68.0, 24.0, 16.0, 8.0]]:
-		h.box(Vector3(e[2], e[3], e[4]), Vector3(e[0], LOW + float(e[3]) * 0.5, e[1]), wall)
-		for f in 3:
-			h.box(Vector3(float(e[2]) + 0.2, 1.4, float(e[4]) + 0.2), Vector3(e[0], LOW + 3.2 + f * 3.4, e[1]), dark)
+	for e in [[-37.0, -12.0, -37.0, -62.0, 8.6], [-31.0, -62.0, -7.5, -66.0, 7.4], [7.5, -66.0, 31.0, -62.0, 7.8], [37.0, -62.0, 37.0, -12.0, 9.0]]:
+		_podium(h, Vector2(e[0], e[1]), Vector2(e[2], e[3]), e[4])
 	h.lay(self)
+
+
+## The foot of those towers, from a to b along the square: fins that lean out
+## under a heavy cornice, tall doorways between them with a lit pane over each,
+## awnings, and the Republic's long red cloths. All of it is over the heads of
+## the crowd: that hides the lowest three metres.
+func _podium(h: Heap, a: Vector2, b: Vector2, high: float) -> void:
+	var wall := worn(Color("5f4f43"), 5.0, 0.7, 0.8, 0.0, 0.2)
+	var trim := worn(Color("7d6a59"), 3.0, 0.6, 0.75, 0.0, 0.0)
+	var glass := Models.mat(Color("1d1717"), 0.2, 0.25)
+	var lit := RoomDressing._emit(Color("ffbe6c"), 0.75)
+	var cloth := worn(Color("6f171b"), 1.4, 0.5, 0.95, 0.0, 0.0)
+	var long := a.distance_to(b)
+	var way := Vector3((b - a).x, 0, (b - a).y).normalized()
+	var out := way.cross(Vector3.UP) * -1.0
+	if out.dot(Vector3(0, 0, -30) - Vector3(a.x + b.x, 0, a.y + b.y) * 0.5) < 0.0:
+		out = -out
+	var from := Vector3(a.x, LOW, a.y)
+	var turn := rad_to_deg(atan2(out.x, out.z))
+	# (x along it, y up, z out into the square)
+	var put := func(size: Vector3, x: float, y: float, z: float, mat: Material, lean := 0.0):
+		var side := Vector3.UP.cross(out)
+		h.box(size, from + way * long * 0.5 + side * (x - long * 0.5) + Vector3(0, y, 0) + out * z, mat, Vector3(lean, turn, 0))
+	put.call(Vector3(long, high, 12.0), long * 0.5, high * 0.5, -6.0, wall)
+	# the cornice: three courses, each further out than the one under it
+	for k in 3:
+		put.call(Vector3(long + 0.6, 0.45 - k * 0.07, 1.0 + k * 0.55), long * 0.5, high - 0.75 + k * 0.42, 0.1 + k * 0.1, trim if k != 1 else wall)
+	put.call(Vector3(long, 0.10, 0.12), long * 0.5, high - 1.12, 0.42, lit)
+	var n := int(long / 4.4)
+	var bay := long / n
+	for i in n + 1:
+		put.call(Vector3(0.75, high - 0.6, 1.1), i * bay, (high - 0.6) * 0.5, 0.45, trim, -4.0)
+		put.call(Vector3(0.22, high + 1.7, 0.5), i * bay, (high + 1.7) * 0.5, 1.05, wall, -4.0)
+	for i in n:
+		var x := (i + 0.5) * bay
+		put.call(Vector3(bay - 1.0, high - 2.6, 0.12), x, (high - 2.6) * 0.5, 0.03, glass)
+		put.call(Vector3(bay - 1.0, 0.30, 0.5), x, high - 2.45, 0.2, trim)
+		put.call(Vector3(bay - 1.0, 0.22, 0.4), x, high - 4.15, 0.18, trim)
+		if rng.randf() < 0.6:
+			put.call(Vector3(bay - 1.3, 1.1, 0.06), x, high - 3.3, 0.12, lit)
+		for k in 2:
+			put.call(Vector3(0.12, high - 2.6, 0.2), x + (k - 0.5) * (bay - 1.0) / 3.0, (high - 2.6) * 0.5, 0.1, trim)
+		if i % 3 == 1:
+			put.call(Vector3(1.7, high - 3.2, 0.06), x + bay * 0.5, high * 0.5 + 0.9, 1.55, cloth)
+			put.call(Vector3(2.0, 0.12, 0.12), x + bay * 0.5, high - 0.7, 1.55, trim)
+		elif rng.randf() < 0.5:
+			put.call(Vector3(bay - 0.9, 0.1, 1.9), x, high - 4.6, 1.0, cloth, 16.0)
 
 
 # ---------------------------------------------------------------- them

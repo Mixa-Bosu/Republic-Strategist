@@ -294,38 +294,180 @@ func _signals() -> void:
 	hall("Room_Small", at, 0.0, Color("a4adb8"), 2)
 	var steel := worn(Color("6b747d"), 1.4, 0.5, 0.5, 0.45, 0.25)
 	var dark := worn(Color("20262d"), 1.2, 0.5, 0.5, 0.35, 0.1)
-	# his desk, with a board of lights and three screens
-	box(Vector3(2.3, 0.08, 0.72), at + Vector3(0, 0.78, 1.0), steel)
+	# his desk: a console between two cheeks, three screens, a sloped board of keys
+	box(Vector3(2.3, 0.08, 0.72), at + Vector3(0, 0.78, 1.0), dark)
 	box(Vector3(2.2, 0.76, 0.36), at + Vector3(0, 0.38, 1.17), dark)        # (room for his boots under it)
 	box(Vector3(2.2, 0.5, 0.06), at + Vector3(0, 1.06, 1.32), dark, null, Vector3(12, 0, 0))
+	for s in [-1.0, 1.0]:
+		lump([[Vector3(0.05, 0.88, 0.74), Vector3(s * 1.17, 0.44, 1.01)], [Vector3(0.05, 0.44, 0.30), Vector3(s * 1.17, 1.08, 1.25), Vector3(12, 0, 0)]], steel).position = at
+	_pad(Vector3(2.28, 0.06, 0.085), 0.026, at + Vector3(0, 0.80, 0.635), worn(Color(0.035, 0.036, 0.04), 0.6, 0.5, 0.6, 0.0, 0.0), self)
 	for i in 3:
 		var s := box(Vector3(0.6, 0.34, 0.012), at + Vector3(-0.72 + i * 0.72, 1.07, 1.283), CineKit.shader_mat(SCREEN, {"seed": float(i) * 3.7, "col": Vector3(0.35, 0.75, 1.0) if i != 1 else Vector3(1.0, 0.45, 0.2)}), null, Vector3(12, 0, 0))
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 14:
-		if i == 4:
-			continue        # (his switch stands there)
-		box(Vector3(0.05, 0.02, 0.05), at + Vector3(-0.85 + i * 0.13, 0.83, 0.82 + 0.07 * (i % 2)), RoomDressing._emit([Color("ff5030"), Color("ffc060"), Color("60c8ff")][i % 3], 2.0 + i % 4))
+	_board(at + Vector3(0, 0.855, 1.045))
 	# the switch: a lever as long as his hand, and it wants to go back, so his
-	# right hand stays on it (_holds_it)
+	# right hand stays on it (_holds_it). It stands in a gate of its own, on stripes
 	var top := at + LEVER
-	box(Vector3(0.13, 0.05, 0.17), Vector3(top.x, 0.845, top.z + 0.05), worn(Color("b98420"), 0.5, 0.8, 0.6, 0.1, 0.0))
-	rod(Vector3(top.x, 0.85, top.z + 0.05), top, 0.011, steel)
-	lathe([[0.0, -0.026], [0.013, -0.0225], [0.0225, -0.013], [0.026, 0.0], [0.0225, 0.013], [0.013, 0.0225], [0.0, 0.026]], worn(Color("7a2018"), 0.5, 0.4, 0.5, 0.1, 0.0), top, 0, 360, 20)
-	_chair(at + Vector3(0, 0, 0.2), steel, dark)
-	# the pod's hatch right behind it, with its green lamps
-	var n := Node3D.new()
-	n.position = at + Vector3(0.3, 0, -1.72)
-	add_child(n)
+	var foot := Vector3(top.x, 0.82, top.z + 0.05)
+	box(Vector3(0.235, 0.008, 0.20), foot + Vector3(0, 0.004, 0.01), hazard(0.055))
+	box(Vector3(0.15, 0.034, 0.17), foot + Vector3(0, 0.017, 0.01), dark)
+	box(Vector3(0.022, 0.004, 0.14), foot + Vector3(0, 0.036, 0.01), Models.mat(Color("020203"), 0.0, 1.0))
 	for s in [-1.0, 1.0]:
-		box(Vector3(0.17, 2.3, 0.3), Vector3(s * 0.7, 1.15, 0), steel, n)
-		box(Vector3(0.16, 0.05, 0.03), Vector3(s * 0.45, 2.3, 0.16), CineKit.shader_mat(PANE, {"glow": Vector3(0.3, 1.0, 0.45), "power": 1.8}), n)
-	box(Vector3(1.57, 0.3, 0.3), Vector3(0, 2.3, 0), steel, n)
-	box(Vector3(1.24, 2.16, 0.12), Vector3(0, 1.08, -0.06), worn(Color("858e97"), 1.4, 0.5, 0.45, 0.45, 0.25), n)
-	lathe([[0.34, -0.03], [0.34, 0.05], [0.25, 0.05], [0.25, -0.03]], dark, Vector3(0, 1.4, 0.01), 0, 360, 28, n).rotation_degrees.x = 90.0
-	sign_("POD", Vector3(0, 2.3, 0.156), 0.0, Color("d8ecff"), 0.13, n)
+		cable([foot + Vector3(s * 0.052, 0.03, -0.055), foot + Vector3(s * 0.052, 0.072, -0.045), foot + Vector3(s * 0.052, 0.078, 0.01), foot + Vector3(s * 0.052, 0.072, 0.065), foot + Vector3(s * 0.052, 0.03, 0.075)], 0.006, steel)
+	rod(foot + Vector3(0, 0.03, 0), top, 0.011, steel)
+	lathe([[0.0, -0.026], [0.013, -0.0225], [0.0225, -0.013], [0.026, 0.0], [0.0225, 0.013], [0.013, 0.0225], [0.0, 0.026]], worn(Color("7a2018"), 0.5, 0.4, 0.5, 0.1, 0.0), top, 0, 360, 20)
+	# what else is on his desk: where the lines come in, two of them plugged
+	# through, and the watch's log with a pencil on it
+	var sockets := []
+	var rims := []
+	for i in 14:
+		var hole := at + Vector3(-1.02 + (i % 7) * 0.07, 0.822, 0.70 + int(i / 7.0) * 0.062)
+		rims.append([Vector3(0.036, 0.006, 0.036), hole])
+		sockets.append([Vector3(0.018, 0.008, 0.018), hole])
+	lump([[Vector3(0.52, 0.006, 0.14), at + Vector3(-0.81, 0.821, 0.731)]], worn(Color("3a434c"), 1.0, 0.6, 0.45, 0.4, 0.0), null, false)
+	lump(rims, steel, null, false)
+	lump(sockets, Models.mat(Color("020203"), 0.0, 1.0), null, false)
+	for e in [[0, 9, Color("8a2a1c")], [3, 5, Color("20242a")]]:
+		var a := at + Vector3(-1.02 + (int(e[0]) % 7) * 0.07, 0.826, 0.70 + int(int(e[0]) / 7.0) * 0.062)
+		var b := at + Vector3(-1.02 + (int(e[1]) % 7) * 0.07, 0.826, 0.70 + int(int(e[1]) / 7.0) * 0.062)
+		cable([a, a + Vector3(0.004, 0.045, -0.004), (a + b) / 2.0 + Vector3(0, 0.062, -0.03), b + Vector3(-0.004, 0.045, -0.004), b], 0.0065, worn(e[2], 0.5, 0.4, 0.6, 0.0, 0.0))
+	var book := Node3D.new()
+	book.position = at + Vector3(0.36, 0.82, 0.735)
+	book.rotation_degrees.y = 174.0
+	add_child(book)
+	box(Vector3(0.30, 0.012, 0.17), Vector3(0, 0.006, 0), worn(Color("4a3326"), 0.5, 0.6, 0.8, 0.0, 0.0), book)
+	var lines := []
+	for s in [-1.0, 1.0]:
+		box(Vector3(0.138, 0.006, 0.155), Vector3(s * 0.071, 0.014, 0), worn(Color("a79f8c"), 0.5, 0.5, 0.95, 0.0, 0.0), book, Vector3(0, 0, s * 1.6))
+		for i in 7:
+			lines.append([Vector3(0.10 - 0.03 * fposmod(sin(i * 3.7 + s) * 4.0, 1.0), 0.0006, 0.0022), Vector3(s * 0.069 - 0.006, 0.0186, -0.055 + i * 0.018), Vector3(0, 0, s * 1.6)])
+	lump(lines, Models.mat(Color("3a3630"), 0.0, 1.0), book, false)
+	rod(Vector3(0.03, 0.022, 0.05), Vector3(0.15, 0.022, -0.04), 0.0035, worn(Color("a5781f"), 0.4, 0.4, 0.6, 0.0, 0.0), book)
+	_chair(at + Vector3(0, 0, 0.2), steel, dark)
+	# the pod's hatch right behind it, with its green lamps: the same as in the bay
+	var n := Node3D.new()
+	n.position = at + Vector3(0.3, 0, -1.56)        # (clear of the pads low on her wall)
+	add_child(n)
+	_hatch_frame(n, "POD", true)
+	_hatch_leaf(n)
+	_night_behind(n)
 	lamp_pair(at + Vector3(0, 3.6, 0.2), 2.6, 1.7, 2, Color("ff3a1c"), 5.0, true)
 	ShipKit.lamp(self, at + Vector3(0, 1.35, 0.95), Color("8fd0ff"), 1.1, 2.2, false)
 	smoke(at + Vector3(0, 2.8, 0), 1.6, Color(0.42, 0.36, 0.35, 0.14), 5, Vector3(0.06, 0.02, 0.05), Vector3(1.0, 0.3, 1.0), 9.0)
+
+
+## What he works with, on a slope towards him: keys in blocks with their
+## letters on, a row of lamps over them, sliders, two dials; nearer to him a row
+## of switches, a strip that reads out the channel and buttons under it. Thin
+## lines round what belongs together. All of one colour is one mesh.
+func _board(at: Vector3) -> void:
+	var p := Node3D.new()
+	p.position = at
+	p.rotation_degrees.x = -11.0
+	add_child(p)
+	lump([[Vector3(2.16, 0.03, 0.44), Vector3.ZERO]], worn(Color("2f373f"), 1.2, 0.6, 0.45, 0.4, 0.0), p)
+	const FACE := 0.0152                          # (the top of that plate)
+	var well := []
+	var black := []
+	var pale := []
+	var ink := []
+	var metal := []
+	var lit := [[], [], []]
+	var caps := []
+	var white := []
+	for i in 32:
+		var x := -1.0 + i * 0.0625 + (0.02 if i % 8 >= 4 else -0.02)
+		# (one lamp to every other key: most of them steady green, amber, a red one)
+		if i % 2 == 0:
+			lit[2 if i % 14 == 4 else (1 if i % 6 == 2 else 0)].append([Vector3(0.026, 0.008, 0.012), Vector3(x + 0.03, 0.018, 0.172)])
+		ink.append([Vector3(0.046, 0.001, 0.0025), Vector3(x, FACE + 0.0003, 0.150)])
+		if i in range(6, 11) or i in range(22, 26):
+			continue        # (sliders and dials)
+		for j in 4:
+			var key := Vector3(x, FACE, 0.118 - j * 0.042)
+			(white if (i * 7 + j * 5) % 11 == 0 else caps).append(key)
+			# what stands on it: a short line, or two
+			var long := 0.007 + 0.003 * ((i * 5 + j * 3) % 4)
+			var to: Array = black if (i * 7 + j * 5) % 11 == 0 else ink
+			to.append([Vector3(long, 0.0006, 0.0028), key + Vector3(-0.006 + long * 0.5 - 0.004, 0.0142, 0.004)])
+			if (i + j * 3) % 5 < 2:
+				to.append([Vector3(0.007, 0.0006, 0.0028), key + Vector3(-0.006, 0.0142, -0.003)])
+	# (each block of keys sits in a well of its own)
+	for e in [[-0.844, 0.40], [0.0, 0.715], [0.781, 0.40]]:
+		well.append([Vector3(float(e[1]), 0.0012, 0.186), Vector3(float(e[0]), FACE, 0.055)])
+	for i in 5:
+		var x := -0.63 + i * 0.066
+		black.append([Vector3(0.008, 0.0015, 0.14), Vector3(x, FACE + 0.0003, 0.055)])
+		for k in 5:
+			ink.append([Vector3(0.010, 0.0008, 0.0016), Vector3(x + 0.013, FACE + 0.0003, 0.0 + k * 0.0275)])
+		pale.append([Vector3(0.032, 0.018, 0.016), Vector3(x, 0.022, 0.02 + 0.09 * absf(sin(i * 2.1)))])
+	# nearer to him: switches in a row, most of them up
+	var z := -0.085
+	for i in 8:
+		var x := -0.97 + i * 0.077
+		var up_ := (i * 5) % 7 != 3
+		black.append([Vector3(0.030, 0.003, 0.040), Vector3(x, FACE + 0.001, z)])
+		metal.append([Vector3(0.013, 0.004, 0.013), Vector3(x, FACE + 0.003, z), Vector3(0, 45, 0)])
+		metal.append([Vector3(0.007, 0.026, 0.007), Vector3(x, FACE + 0.013, z + (0.006 if up_ else -0.006)), Vector3(26.0 if up_ else -26.0, 0, 0)])
+		ink.append([Vector3(0.026, 0.0008, 0.003), Vector3(x, FACE + 0.0003, z + 0.030)])
+		if i % 2 == 0:
+			lit[1 if i % 4 == 0 else 0].append([Vector3(0.008, 0.004, 0.008), Vector3(x, FACE + 0.001, z - 0.032)])
+	# a strip that reads out what he listens to, and the buttons that belong to it
+	black.append([Vector3(0.52, 0.010, 0.078), Vector3(0.33, FACE + 0.003, -0.068)])
+	for e in [["CH 04", 0.525, Color("ffb45a")], ["MIXOO-1", 0.36, Color("ffb45a")], ["DOORS OPEN", 0.16, Color("7fe0b4")]]:
+		sign_(e[0], Vector3(e[1], FACE + 0.0088, -0.068), 180.0, e[2], 0.030, p).rotation_degrees.x = -90.0
+	for i in 9:
+		var x := 0.098 + i * 0.058
+		(lit[1] if i in [2, 3, 7] else pale).append([Vector3(0.036, 0.008, 0.020), Vector3(x, FACE + 0.004, -0.140)])
+		ink.append([Vector3(0.022, 0.0008, 0.0025), Vector3(x, FACE + 0.0003, -0.160)])
+	# lines round each lot of them
+	for e in [[-0.70, 0.62, -0.090, 0.112], [0.33, 0.57, -0.100, 0.148], [0.855, 0.40, -0.100, 0.148]]:
+		for s in [-1.0, 1.0]:
+			ink.append([Vector3(float(e[1]), 0.0008, 0.0022), Vector3(float(e[0]), FACE + 0.0002, float(e[2]) + s * float(e[3]) * 0.5)])
+			ink.append([Vector3(0.0022, 0.0008, float(e[3])), Vector3(float(e[0]) + s * float(e[1]) * 0.5, FACE + 0.0002, float(e[2]))])
+	lump(well, worn(Color(0.012, 0.013, 0.015), 0.5, 0.4, 0.7, 0.0, 0.0), p, false)
+	_caps(caps, worn(Color(0.050, 0.054, 0.062), 0.5, 0.4, 0.5, 0.0, 0.0), p)
+	_caps(white, worn(Color("7d858c"), 0.5, 0.4, 0.5, 0.0, 0.0), p)
+	lump(black, worn(Color(0.022, 0.024, 0.028), 0.5, 0.4, 0.45, 0.0, 0.0), p, false)
+	lump(pale, worn(Color("7d858c"), 0.5, 0.4, 0.5, 0.0, 0.0), p, false)
+	lump(ink, worn(Color("a9b1b8"), 0.5, 0.3, 0.7, 0.0, 0.0), p, false)
+	lump(metal, worn(Color("8d959c"), 0.5, 0.4, 0.35, 0.6, 0.0), p, false)
+	for i in 3:
+		lump(lit[i], RoomDressing._emit([Color("4fc4a0"), Color("ffae3c"), Color("ff3a22")][i], 0.8), p, false)
+	# dials: two by the keys, three to tune with by his left hand
+	for e in [[0.44, 0.06, 1.0, 30.0], [0.57, 0.06, 1.0, 100.0], [0.735, -0.092, 0.82, -40.0], [0.855, -0.092, 0.82, 65.0], [0.975, -0.092, 0.82, 10.0]]:
+		var knob := Vector3(e[0], 0.014, e[1])
+		var k := float(e[2])
+		lathe([[0.046 * k, 0.0], [0.046 * k, 0.006], [0.034 * k, 0.008], [0.031 * k, 0.026], [0.026 * k, 0.030], [0.0, 0.030]], worn(Color("59626b"), 0.5, 0.5, 0.4, 0.5, 0.0), knob, 0, 360, 24, p)
+		box(Vector3(0.004, 0.002, 0.024 * k), knob + Vector3(0.008, 0.031, 0.012), RoomDressing._emit(Color("d8ecff"), 0.8), p, Vector3(0, float(e[3]), 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Keycaps as one mesh: narrower at the top, their top a little lower in front,
+## the way a cap on a real board is.
+func _caps(list: Array, mat: Material, up: Node3D) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var low := Vector2(0.0235, 0.0170)
+	var top := Vector2(0.0180, 0.0125)
+	for at: Vector3 in list:
+		var a := []
+		var b := []
+		for e in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]:
+			a.append(at + Vector3(e[0] * low.x, 0.0, e[1] * low.y))
+			b.append(at + Vector3(e[0] * top.x, 0.0132 + 0.0008 * float(e[1]), e[1] * top.y))
+		for i in 4:
+			var j := (i + 1) % 4
+			for v in [a[i], a[j], b[i], a[j], b[j], b[i]]:
+				st.add_vertex(v)
+		for v in [b[0], b[1], b[3], b[1], b[2], b[3]]:
+			st.add_vertex(v)
+	st.generate_normals()
+	var n := MeshInstance3D.new()
+	n.mesh = st.commit()
+	n.material_override = mat
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	up.add_child(n)
 
 
 ## His chair, made to a man who sits in "sitting_idle" with his mark at `at`:
@@ -354,6 +496,16 @@ func _chair(at: Vector3, steel: Material, dark: Material) -> void:
 
 ## A stuffed pad: a box with round edges.
 func _pad(size: Vector3, r: float, at: Vector3, mat: Material, up: Node3D, rot := Vector3.ZERO) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	n.mesh = _pad_mesh(size, r)
+	n.material_override = mat
+	n.position = at
+	n.rotation_degrees = rot
+	up.add_child(n)
+	return n
+
+
+static func _pad_mesh(size: Vector3, r: float) -> ArrayMesh:
 	const ROUND := 24
 	const TALL := 12
 	var st := SurfaceTool.new()
@@ -373,13 +525,58 @@ func _pad(size: Vector3, r: float, at: Vector3, mat: Material, up: Node3D, rot :
 			var q := i * ROUND + (j + 1) % ROUND
 			for k in [p, p + ROUND, q, q, p + ROUND, q + ROUND]:
 				st.add_index(k)
+	return st.commit()
+
+
+## Many pads of one stuff as one mesh: [size, how round, where, how it is turned].
+func _pads(list: Array, mat: Material, up: Node3D) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in list:
+		st.append_from(_pad_mesh(p[0], p[1]), 0, Transform3D(Basis.from_euler((p[3] as Vector3) * (PI / 180.0)), p[2]))
 	var n := MeshInstance3D.new()
 	n.mesh = st.commit()
 	n.material_override = mat
-	n.position = at
-	n.rotation_degrees = rot
 	up.add_child(n)
 	return n
+
+
+## Belts of webbing, flat and soft: each lies along its points, [where, which
+## way is out], and all of them are one mesh.
+func _belts(list: Array, wide: float, mat: Material, up: Node3D) -> void:
+	const THICK := 0.005
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for pts: Array in list:
+		var c := Curve3D.new()
+		c.bake_interval = 0.02
+		for i in pts.size():
+			var d: Vector3 = ((pts[mini(i + 1, pts.size() - 1)][0] as Vector3) - (pts[maxi(i - 1, 0)][0] as Vector3)) * 0.17
+			c.add_point(pts[i][0], -d, d)
+		var long := c.get_baked_length()
+		var n := maxi(4, int(long / 0.025))
+		var rows := []
+		for i in n + 1:
+			var at := c.sample_baked(long * i / n)
+			var on := (c.sample_baked(minf(long, long * i / n + 0.012)) - c.sample_baked(maxf(0.0, long * i / n - 0.012))).normalized()
+			var u := float(i) / n * (pts.size() - 1)
+			var k := mini(int(u), pts.size() - 2)
+			var out: Vector3 = ((pts[k][1] as Vector3).normalized()).lerp((pts[k + 1][1] as Vector3).normalized(), u - k)
+			var side := on.cross(out).normalized()
+			out = side.cross(on).normalized()
+			rows.append([at + side * wide * 0.5, at - side * wide * 0.5, out * THICK, side])
+		for i in n:
+			var a: Array = rows[i]
+			var b: Array = rows[i + 1]
+			for q in [[a[0] + a[2], a[1] + a[2], b[0] + b[2], b[1] + b[2], a[2].normalized()], [a[0], a[0] + a[2], b[0], b[0] + b[2], a[3]], [a[1] + a[2], a[1], b[1] + b[2], b[1], -a[3]]]:
+				for v in [0, 1, 2, 1, 3, 2]:
+					st.set_normal(q[4])
+					st.add_vertex(q[v])
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	up.add_child(m)
 
 
 ## Whoever sits at the switch has his right hand on it, all the time.
@@ -432,29 +629,28 @@ func _pod_bay() -> void:
 	sign_("ESCAPE PODS", Vector3(-2.28, 3.72, -5.0 * M), 90.0, Color("ffb46a"), 0.2)
 
 
-## A pod behind its hatch: a round little room with seats along both sides, a
-## port at the far end, and a frame round the way in. Two have gone already.
-func _pod(j: int, here: bool) -> void:
-	var z := float(PODS[j])
-	var n := Node3D.new()
-	n.position = Vector3(POD_X + 0.1, 0, z)
-	n.rotation_degrees.y = 90.0          # (its own +z looks into the bay)
-	add_child(n)
+## The frame round a way into a pod, its stripes, what it's called and its two
+## lamps (green: there's one behind it). It looks along its own +z.
+func _hatch_frame(n: Node3D, called: String, here: bool) -> ShaderMaterial:
 	var steel := worn(Color("858e97"), 1.4, 0.5, 0.45, 0.45, 0.25)
 	var dark := worn(Color("23282e"), 1.4, 0.7, 0.55, 0.35, 0.2)
-	var hazard_ := hazard(0.13)
-	# the frame
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.17, 2.3, 0.62), Vector3(s * 0.775, 1.15, -0.17), steel, n)
 		box(Vector3(0.05, 2.1, 0.05), Vector3(s * 0.71, 1.12, 0.12), dark, n)
-		box(Vector3(0.07, 1.7, 0.006), Vector3(s * 0.8, 1.25, 0.142), hazard_, n)
+		box(Vector3(0.07, 1.7, 0.006), Vector3(s * 0.8, 1.25, 0.142), hazard(0.13), n)
 	box(Vector3(1.72, 0.32, 0.62), Vector3(0, 2.31, -0.17), steel, n)
 	box(Vector3(1.38, 0.05, 0.9), Vector3(0, 0.03, -0.3), dark, n)
-	sign_("POD %d" % (j + 1), Vector3(0, 2.32, 0.146), 0.0, Color("d8ecff"), 0.13, n)
+	sign_(called, Vector3(0, 2.32, 0.146), 0.0, Color("d8ecff"), 0.13, n)
 	var lamp := CineKit.shader_mat(PANE, {"glow": Vector3(0.3, 1.0, 0.45) if here else Vector3(1.0, 0.16, 0.08), "power": 1.6})
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.16, 0.05, 0.03), Vector3(s * 0.52, 2.32, 0.15), lamp, n).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# the hatch: it runs sideways, behind the wall, with a small round port in it
+	return lamp
+
+
+## The hatch in it: it runs sideways, behind the wall, with a small round port in it.
+func _hatch_leaf(n: Node3D) -> Node3D:
+	var steel := worn(Color("858e97"), 1.4, 0.5, 0.45, 0.45, 0.25)
+	var dark := worn(Color("23282e"), 1.4, 0.7, 0.55, 0.35, 0.2)
 	var hatch := Node3D.new()
 	n.add_child(hatch)
 	box(Vector3(1.42, 0.98, 0.1), Vector3(0, 0.49, -0.12), steel, hatch)
@@ -464,7 +660,17 @@ func _pod(j: int, here: bool) -> void:
 	var ring := lathe([[0.43, -0.03], [0.43, 0.035], [0.27, 0.055], [0.25, 0.04], [0.25, -0.03]], dark, Vector3(0, 1.31, -0.07), 0, 360, 28, hatch)
 	ring.rotation_degrees.x = 90.0
 	for y in [0.72, 1.85]:
-		box(Vector3(1.1, 0.055, 0.03), Vector3(0, y, -0.06), hazard_, hatch)
+		box(Vector3(1.1, 0.055, 0.03), Vector3(0, y, -0.06), hazard(0.13), hatch)
+	# bolts round the port, plates pressed into the leaf, a bar to pull it by
+	var bits := []
+	for i in 10:
+		var a := TAU * (i + 0.5) / 10.0
+		bits.append([Vector3(0.026, 0.026, 0.016), Vector3(cos(a) * 0.35, 1.31 + sin(a) * 0.35, -0.018), Vector3(0, 0, rad_to_deg(a))])
+	lump(bits, worn(Color("5f6871"), 0.6, 0.6, 0.4, 0.5, 0.0), hatch, false)
+	lump([[Vector3(1.16, 0.40, 0.02), Vector3(0, 0.38, -0.062)], [Vector3(0.94, 0.2, 0.02), Vector3(0, 2.02, -0.062)]], steel, hatch)
+	for y in [1.16, 1.46]:
+		box(Vector3(0.03, 0.03, 0.07), Vector3(-0.56, y, -0.04), dark, hatch)
+	rod(Vector3(-0.56, 1.11, -0.005), Vector3(-0.56, 1.51, -0.005), 0.014, steel, hatch)
 	var pane := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 0.26
@@ -475,28 +681,56 @@ func _pod(j: int, here: bool) -> void:
 	pane.position = Vector3(0, 1.31, -0.12)
 	pane.material_override = _glass()
 	hatch.add_child(pane)
+	return hatch
+
+
+## Nothing behind its port but the dark.
+func _night_behind(n: Node3D) -> void:
+	box(Vector3(1.6, 2.5, 0.05), Vector3(0, 1.15, -0.5), Models.mat(Color("020306"), 0.0, 1.0), n).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## A pod behind its hatch: a round little room with seats along both sides, a
+## port at the far end, and a frame round the way in. Two have gone already.
+func _pod(j: int, here: bool) -> void:
+	var z := float(PODS[j])
+	var n := Node3D.new()
+	n.position = Vector3(POD_X + 0.1, 0, z)
+	n.rotation_degrees.y = 90.0          # (its own +z looks into the bay)
+	add_child(n)
+	var steel := worn(Color("858e97"), 1.4, 0.5, 0.45, 0.45, 0.25)
+	var dark := worn(Color("23282e"), 1.4, 0.7, 0.55, 0.35, 0.2)
+	var lamp := _hatch_frame(n, "POD %d" % (j + 1), here)
+	var hatch := _hatch_leaf(n)
 	hatch.position.x = 1.44 if here else 0.0
 	hatch.visible = not here
 	if not here:
-		# (nothing out there but the dark)
-		var hole := box(Vector3(1.6, 2.5, 0.05), Vector3(0, 1.15, -0.5), Models.mat(Color("020306"), 0.0, 1.0), n)
-		hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_night_behind(n)
 		return
 	# inside
 	var hull := Node3D.new()
 	hull.position = Vector3(0, 0, -0.42)
 	n.add_child(hull)
-	var pad := worn(Color("74402c"), 0.7, 0.5, 0.62, 0.0, 0.1)
-	var strap := worn(Color("24272b"), 0.6, 0.5, 0.8, 0.0, 0.0)
+	var pad := worn(Color(0.150, 0.072, 0.045), 0.7, 0.6, 0.5, 0.0, 0.1)
+	var strap := worn(Color(0.045, 0.047, 0.052), 0.6, 0.5, 0.8, 0.0, 0.0)
 	var shell := worn(Color("545c66"), 1.6, 0.6, 0.6, 0.25, 0.4)
 	# (turned inside out: it's only ever seen from in here. Its round bottom is
 	# left out, a flat deck lies there from bench to bench)
 	lathe([[0.3, 3.05], [0.95, 2.95], [1.135, 2.46]], shell, Vector3(0, 1.18, 0), 0, 360, 32, hull).rotation_degrees.x = -90.0
 	lathe([[1.12, 2.58], [1.12, 0.0]], shell, Vector3(0, 1.18, 0), -147, 147, 28, hull).rotation_degrees.x = -90.0
 	box(Vector3(1.7, 0.08, 2.9), Vector3(0, 0.04, -1.45), dark, hull)
+	# her frames, round and along: she's a hull of thin plate, and shows it
+	var rib := worn(Color("7a838c"), 1.2, 0.6, 0.5, 0.35, 0.0)
 	for i in 4:
-		# ribs round it
-		lathe([[1.06, 0.0], [1.06, 0.07], [1.13, 0.07]], dark, Vector3(0, 1.18, -0.3 - i * 0.72), -147, 147, 28, hull).rotation_degrees.x = -90.0
+		lathe([[1.13, 0.08], [1.06, 0.075], [1.05, 0.065], [1.05, 0.015], [1.06, 0.005], [1.13, 0.0]], rib, Vector3(0, 1.18, -0.26 - i * 0.72), -147, 147, 36, hull).rotation_degrees.x = -90.0
+	var along := []
+	for a in [-80.0, -66.0, -52.0, -40.0, -14.0, 0.0, 14.0, 40.0, 52.0, 66.0, 80.0]:
+		var r := deg_to_rad(a)
+		along.append([Vector3(0.028, 0.03, 2.5), Vector3(sin(r) * 1.107, 1.18 + cos(r) * 1.107, -1.3), Vector3(0, 0, -a)])
+	lump(along, rib, hull, false)
+	# something to hold on to overhead
+	rod(Vector3(0, 2.115, -0.25), Vector3(0, 2.115, -2.45), 0.016, steel, hull)
+	for e in [-0.35, -1.07, -1.79, -2.38]:
+		rod(Vector3(0, 2.115, e), Vector3(0, 2.28, e), 0.010, steel, hull)
 	# (a flat ring round its mouth: no looking past the round of it)
 	lathe([[1.11, -0.02], [1.5, -0.02], [1.5, 0.02], [1.11, 0.02]], dark, Vector3(0, 1.18, 0), -147, 147, 28, hull).rotation_degrees.x = -90.0
 	for s in [-1.0, 1.0]:
@@ -504,17 +738,38 @@ func _pod(j: int, here: bool) -> void:
 		box(Vector3(0.36, 2.4, 0.05), Vector3(s * 1.02, 1.2, -0.03), dark, hull)
 		box(Vector3(0.54, 0.4, 0.05), Vector3(s * 0.93, 0.2, -0.03), dark, hull)
 		box(Vector3(0.5, 0.32, 2.3), Vector3(s * 0.75, 0.20, -1.35), steel, hull)
+	# the good seats: Crowe picked this one for them. Stuffed leather, two halves
+	# to a seat with a seam between, a roll down each side; they lie the way a
+	# man's thighs and back do who sits at SIT. Belts lie on the empty ones.
+	var pads := []
+	var edges := []
+	var belts := []
+	var buckles := []
+	for s in [-1.0, 1.0]:
 		for i in 3:
-			# (stuffed rolls, as in the good seats: Crowe picked this one for
-			# them. They lie the way a man's thighs and back do who sits at SIT)
 			var z0 := -0.65 - i * 0.72
-			for e in [[0.55, 0.446], [0.67, 0.419], [0.79, 0.446], [0.892, 0.486]]:
-				_roll(Vector3(s * float(e[0]), e[1], z0), 0.07, 0.6, pad, hull)
-			for e in [[0.945, 0.64], [0.972, 0.77], [1.003, 0.90], [1.022, 1.03], [1.024, 1.16]]:
-				_roll(Vector3(s * float(e[0]), e[1], z0), 0.07, 0.58, pad, hull)
-			for k in [-0.235, 0.235]:
-				box(Vector3(0.012, 0.6, 0.045), Vector3(s * 0.912, 0.90, z0 + k), strap, hull, Vector3(0, 0, -s * 9.5))
-				box(Vector3(0.02, 0.05, 0.065), Vector3(s * 0.905, 0.94, z0 + k), steel, hull, Vector3(0, 0, -s * 9.5))
+			for k in [-0.137, 0.137]:
+				pads.append([Vector3(0.20, 0.13, 0.272), 0.05, Vector3(s * 0.585, 0.448, z0 + k), Vector3(0, 0, -s * 5.0)])
+				pads.append([Vector3(0.275, 0.13, 0.272), 0.05, Vector3(s * 0.795, 0.460, z0 + k), Vector3(0, 0, s * 16.0)])
+				pads.append([Vector3(0.10, 0.25, 0.272), 0.04, Vector3(s * 0.940, 0.690, z0 + k), Vector3(0, 0, -s * 11.0)])
+				pads.append([Vector3(0.10, 0.215, 0.272), 0.04, Vector3(s * 0.980, 0.915, z0 + k), Vector3(0, 0, -s * 7.0)])
+				pads.append([Vector3(0.10, 0.20, 0.272), 0.04, Vector3(s * 1.000, 1.118, z0 + k), Vector3(0, 0, -s * 2.0)])
+			for k in [-0.296, 0.296]:
+				edges.append([Vector3(0.40, 0.125, 0.055), 0.026, Vector3(s * 0.70, 0.462, z0 + k), Vector3(0, 0, s * 7.0)])
+				edges.append([Vector3(0.115, 0.70, 0.055), 0.026, Vector3(s * 0.965, 0.880, z0 + k), Vector3(0, 0, -s * 7.0)])
+			if s < 0.0 and i == 1:
+				continue        # (Crowe's)
+			var in_ := Vector3(-s, 0.12, 0)
+			var up_ := Vector3(-s * 0.25, 1, 0)
+			for k in [-1.0, 1.0]:
+				belts.append([[Vector3(s * 1.03, 1.222, z0 + k * 0.10), Vector3(0, 1, 0)], [Vector3(s * 0.975, 1.224, z0 + k * 0.10), up_], [Vector3(s * 0.944, 1.17, z0 + k * 0.10), in_], [Vector3(s * 0.942, 1.05, z0 + k * 0.11), in_],
+						[Vector3(s * 0.922, 0.90, z0 + k * 0.115), in_], [Vector3(s * 0.886, 0.72, z0 + k * 0.10), in_], [Vector3(s * 0.862, 0.605, z0 + k * 0.075), Vector3(-s, 0.7, 0)], [Vector3(s * 0.805, 0.537, z0 + k * 0.035), up_], [Vector3(s * 0.745, 0.520, z0 + k * 0.012), up_]])
+				belts.append([[Vector3(s * 0.90, 0.56, z0 + k * 0.265), up_], [Vector3(s * 0.83, 0.552, z0 + k * 0.19), up_], [Vector3(s * 0.775, 0.533, z0 + k * 0.10), up_], [Vector3(s * 0.735, 0.519, z0 + k * 0.02), up_]])
+			buckles.append([Vector3(0.066, 0.016, 0.058), Vector3(s * 0.742, 0.528, z0), Vector3(0, 12, s * 14.0)])
+	_pads(pads, pad, hull)
+	_pads(edges, worn(Color(0.085, 0.042, 0.028), 0.7, 0.6, 0.5, 0.0, 0.1), hull)
+	_belts(belts, 0.042, strap, hull)
+	lump(buckles, worn(Color("8a939b"), 0.5, 0.5, 0.4, 0.5, 0.0), hull, false)
 	for s in [-1.0, 1.0]:
 		var strip := box(Vector3(0.05, 0.03, 2.2), Vector3(s * 0.5, 2.14, -1.35), CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.86, 0.66), "power": 0.95}), hull)
 		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -526,20 +781,6 @@ func _pod(j: int, here: bool) -> void:
 	# (one low down as well: their knees shaded everything under them)
 	ShipKit.lamp(hull, Vector3(0, 0.9, -2.3), Color("ffd9a8"), 0.5, 2.2, false)
 	_hatch = [hatch, lamp, l, hull]
-
-
-func _roll(at: Vector3, r: float, long: float, mat: Material, up: Node3D) -> void:
-	var m := MeshInstance3D.new()
-	var c := CapsuleMesh.new()
-	c.radius = r
-	c.height = long
-	c.radial_segments = 14
-	c.rings = 4
-	m.mesh = c
-	m.material_override = mat
-	m.position = at
-	m.rotation_degrees.x = 90.0
-	up.add_child(m)
 
 
 # ---------------------------------------------------------------- Bulkhead 7
@@ -565,6 +806,14 @@ func _bulkhead() -> void:
 	box(Vector3(wide, up, 0.2), Vector3(0, y + sh / 2.0 + up / 2.0, -0.1), steel, _slab)
 	for s in [-1.0, 1.0]:
 		box(Vector3((wide - sw) / 2.0, sh, 0.2), Vector3(s * (sw + (wide - sw) / 2.0) / 2.0, y, -0.1), steel, _slab)
+	# (the slot is lined with a black seal: bare plate there caught the fire's light and was all you saw)
+	var seal := StandardMaterial3D.new()
+	seal.albedo_color = Color("17191c")
+	seal.roughness = 1.0
+	seal.metallic_specular = 0.08
+	for s in [-1.0, 1.0]:
+		box(Vector3(sw, 0.014, 0.215), Vector3(0, y + s * (sh / 2.0 - 0.006), -0.1), seal, _slab)
+		box(Vector3(0.014, sh, 0.215), Vector3(s * (sw / 2.0 - 0.006), y, -0.1), seal, _slab)
 	for back in [1.0, -1.0]:
 		var face := Node3D.new()
 		face.position.z = 0.0 if back > 0.0 else -0.2
@@ -575,8 +824,8 @@ func _bulkhead() -> void:
 			for i in 6:
 				lathe([[0.0, 0.012], [0.014, 0.01], [0.017, 0.0]], dark, Vector3(-0.8 + i * 0.32, float(e[0]), float(e[2])), 0, 360, 8, face).rotation_degrees.x = 90
 		for s in [-1.0, 1.0]:
-			box(Vector3(0.055, sh + 0.15, 0.075), Vector3(s * (sw / 2.0 + 0.0275), y, 0.03), dark, face)
-			box(Vector3(sw + 0.11, 0.055, 0.075), Vector3(0, y + s * (sh / 2.0 + 0.0275), 0.03), dark, face)
+			box(Vector3(0.055, sh + 0.15, 0.075), Vector3(s * (sw / 2.0 + 0.0275), y, 0.03), seal, face)
+			box(Vector3(sw + 0.11, 0.055, 0.075), Vector3(0, y + s * (sh / 2.0 + 0.0275), 0.03), seal, face)
 			rod(Vector3(s * 0.52, y - 0.24, 0.07), Vector3(s * 0.52, y + 0.24, 0.07), 0.013, pale, face)
 			for yy in [-0.22, 0.22]:
 				rod(Vector3(s * 0.52, y + yy, 0.0), Vector3(s * 0.52, y + yy, 0.07), 0.011, dark, face)
@@ -608,7 +857,7 @@ void fragment() {
 			box(Vector3(0.1, 3.3, 0.01), Vector3(s * 0.875, 1.75, float(e[0])), hazard(0.22), null, Vector3(0, float(e[1]), 0))
 	sign_("BULKHEAD 7", Vector3(0, 4.12, DOOR_Z + 0.74), 0.0, Color("ffb46a"), 0.16)
 	# a hot light on their side: it's burning back there
-	var l := ShipKit.lamp(self, Vector3(0.35, 2.3, DOOR_Z + 1.0), Color("ff8a4a"), 0.0, 3.4, false)
+	var l := ShipKit.lamp(self, Vector3(0.55, 2.55, DOOR_Z + 1.9), Color("ff8a4a"), 0.0, 3.4, false)
 	lamps.append({"light": l, "cold": 0.0, "red": 2.2, "col": Color("ff8a4a"), "group": 2})
 
 
@@ -701,8 +950,8 @@ func _cameras() -> void:
 	camera("tee", Vector3(1.8, 3.0, -4.2 * M), "lead", 54.0, span.call(-4.4 * M, DOOR_Z))
 	camera("beyond", Vector3(1.75, 2.7, -7.35 * M), Vector3(-0.1, 1.35, DOOR_Z), 52.0, span.call(DOOR_Z, -7.3 * M))
 	camera("on", Vector3(-1.75, 3.0, -7.0 * M), "lead", 54.0, span.call(-7.3 * M, -8.6 * M))
-	camera("slot", Vector3(0.42, 1.68, DOOR_Z - 1.35), Vector3(-0.02, SLOT - 0.03, DOOR_Z), 42.0)
-	camera("slot_near", Vector3(0.2, 1.62, DOOR_Z - 0.95), Vector3(0.0, SLOT - 0.05, DOOR_Z + 0.3), 33.0)
+	camera("slot", Vector3(0.34, 1.76, DOOR_Z - 1.10), Vector3(-0.02, SLOT - 0.02, DOOR_Z), 46.0)
+	camera("slot_near", Vector3(0.05, 1.77, DOOR_Z - 0.60), Vector3(-0.01, SLOT - 0.06, DOOR_Z + 0.3), 40.0)
 	camera("theirs", Vector3(-1.5, 2.2, DOOR_Z + 4.6), Vector3(0.1, 1.3, DOOR_Z + 0.4), 46.0)
 	camera("behind", Vector3(1.75, 2.9, -5.65 * M), Vector3(-0.2, 1.2, DOOR_Z + 0.6), 54.0)
 	camera("pods", Vector3(-M - 0.3, 3.05, -5.0 * M - 10.6 * K), Vector3(-M + 0.25, 1.0, -5.0 * M - 1.5 * K), 60.0, AABB(Vector3(-M - 6, -1, -5.0 * M - 12.4 * K), Vector3(8.4, 6, 16.6 * K)))
@@ -747,10 +996,11 @@ func _cameras() -> void:
 	mark("through3", Vector3(0.95, 0, DOOR_Z - 2.2), -20.0)
 	mark("on", Vector3(0, 0, -7.6 * M), 180.0)
 	mark("hangar", Vector3(0, 0, -7.95 * M), 180.0)
-	mark("slot", Vector3(0.02, 0, DOOR_Z + 0.74), 180.0)
-	mark("slot_bag", Vector3(-0.2, 0, DOOR_Z + 1.02), 180.0)
-	mark("slot2", Vector3(-0.62, 0, DOOR_Z + 1.7), 160.0)
-	mark("slot3", Vector3(0.62, 0, DOOR_Z + 2.0), 200.0)
+	# (not up against it: from the glass you see a man's neck and his shoulders too)
+	mark("slot", Vector3(0.02, 0, DOOR_Z + 1.06), 180.0)
+	mark("slot_bag", Vector3(-0.13, 0, DOOR_Z + 1.12), 180.0)
+	mark("slot2", Vector3(-0.62, 0, DOOR_Z + 1.95), 160.0)
+	mark("slot3", Vector3(0.62, 0, DOOR_Z + 2.2), 200.0)
 	mark("bunk_l", cell(0, -2) + Vector3(-10.4 * K, 0, 0.1), 90.0)
 	mark("bunk_r", cell(0, -2) + Vector3(10.4 * K, 0, 0.12), -90.0)
 	mark("bay", Vector3(-M + 0.3, 0, -5.0 * M - 0.2), 200.0)

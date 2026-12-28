@@ -30,6 +30,8 @@ const FAR := 0.13             # metres his boot may be from where it belongs
 const ROUND := 0.5            # and radians
 const DOWN := 0.026           # a sole this near the deck is on it
 const REACH := 0.997          # his leg never quite locks
+const STANDS := 0.998         # how nearly straight the straighter one is as he stands
+const STEPS := 0.988          # and as he steps round on the spot: his knees give first, or they'd snap forward
 const NOT_STRAIGHT := 0.016    # metres short of its full length from where on it only gets there little by little
 const WOUND := 0.8            # radians a boot stays behind him before it swivels on its ball
 const UNWINDS := 1.2          # radians a second at which one that came down further round than that does
@@ -56,6 +58,18 @@ const KEEPS := Vector3(0.92, 0.5, 0.7)   # how much of the looking about in his 
 const BENDS := 16.0           # how quickly his back follows (`bow`)
 const AROUND := 0.45          # radians his shoulders come round if he looks over one of them
 const STOOD := 0.62           # how much his hips keep over his boots when he only stands there
+## His weight from one leg onto the other (`shift`): how much of the way from the
+## middle of his boots to one of them his hips go and metres at most, radians
+## the hip he stands on is higher, how far his shoulders come round with it and
+## tip back the other way, and how quickly (a spring's pull: a good second).
+const SHIFTS := [0.34, 0.052, 0.085, 0.14, 0.03, 4.0]
+## One hand goes along with his words (`has_word`): where his palm is from his
+## shoulder (out from him, up, ahead), seconds up and down again, metres and
+## seconds of the little beats in it. His elbow stays at his side and it never
+## comes over his chest: a word with one hand, no waving.
+const WORD := [Vector3(0.045, -0.36, 0.30), 0.85, 1.05, 0.02, 1.15]
+## A look away while he thinks what to say, or as he listens: radians to a side and down, seconds.
+const ASIDE := [0.62, 0.1, 1.15]
 
 var rig: TrooperRig
 var walking := false          # his clip takes the steps
@@ -112,7 +126,16 @@ var _lead := 0.0              # radians his shoulders are ahead of his hips
 var _drag := 0.0              # and his arms behind them
 var _drag_v := 0.0
 var _tall := 0.0              # how upright he's holding himself, 0 to 1
+var _soft := 0.0              # how much his knees give for a step on the spot
 var _centre := 0.0            # and how much his hips keep over his boots
+var _onto := 0.0              # which leg he has his weight on: 1 his left, -1 his right, 0 both
+var _opens := 0.0             # and how far his shoulders are round to his left with it (radians)
+var _stance := Vector2.ZERO   # where those two are now, and how fast they change
+var _stance_v := Vector2.ZERO
+var _spine := -1
+var _word := {}               # his hand in what he says: {s, i, t, secs, at, seed}
+var _talks := CrewHands.new()
+var _aside := Vector3.ZERO    # a look away: yaw, pitch, and the seconds it still lasts
 var _give := 0.0              # how much of a lean his clip may keep past that (a gesture's)
 var _once := 0.0              # he's in the middle of a one-off move: ducking, laughing
 var _over := Vector3.ZERO     # the place over his boots (world)
@@ -186,6 +209,8 @@ static func on_rig(r: TrooperRig, old: CrewBody = null) -> CrewBody:
 		b.walking = old.walking
 		b.legs = old.legs
 		b._turn = old._turn
+		for k in ["_onto", "_opens", "_stance", "_stance_v", "_word", "_talks", "_aside"]:
+			b.set(k, old.get(k))
 	for c in sk.get_children():
 		if c is CrewBody:
 			c.free()   # (he's worn this helmet before)
@@ -223,6 +248,7 @@ func _learn(sk: Skeleton3D) -> void:
 		_arms.append([find.call(S + "_UpperArm"), find.call(S + "_Forearm"), find.call(S + "_Clavicle")])
 	_pelvis = find.call("Pelvis")
 	_back = find.call("Spine1")
+	_spine = find.call("Spine")
 	for e in [["Spine2", 0.12], ["Spine4", 0.13], ["Neck1", 0.3], ["Head1", 0.45]]:
 		var i: int = find.call(e[0])
 		if i >= 0:
@@ -244,6 +270,13 @@ func reset() -> void:
 	_once = 0.0
 	_centre = 0.0
 	_chuckle = -1.0
+	_onto = 0.0
+	_opens = 0.0
+	_stance = Vector2.ZERO
+	_stance_v = Vector2.ZERO
+	_word = {}
+	_talks = CrewHands.new()
+	_aside = Vector3.ZERO
 	bow = 0.0
 	swing = 0.0
 	dip = 0.0
@@ -388,6 +421,11 @@ func _process_modification_with_delta(delta: float) -> void:
 	back = rig.bone_moved("chest")
 	if after.is_valid():
 		after.call(delta)
+		if not _word.is_empty():      # (his hands have something else to do now)
+			_word = {}
+			_talks = CrewHands.new()
+	elif not _word.is_empty():
+		_hand_talks(sk, me, delta)
 
 
 ## Where a thing off his rig (TrooperRig.take_off) is while he wears it.
@@ -422,6 +460,97 @@ static func up_and_down(u: float) -> float:
 func nod() -> void:
 	if _nod <= 0.0:
 		_nod = 1.0
+
+
+## He takes his weight over onto his other leg, as people do while they stand
+## and talk (Casper: "it makes more sense for them to just stand normally
+## talking"). His boots stay where they are. Now and then he comes to stand on
+## both.
+func shift() -> void:
+	var way := -signf(_onto) if _onto != 0.0 else (1.0 if randf() < 0.5 else -1.0)
+	_onto = 0.0 if _onto != 0.0 and randf() < 0.2 else way * randf_range(0.75, 1.0)
+	_opens = (-signf(_opens) if _opens != 0.0 else way) * randf_range(0.5, 1.0) * float(SHIFTS[3])
+
+
+## On his way there: it gets going and comes to rest slowly.
+func _shifts(delta: float) -> void:
+	var stands := upright and not walking and not still and not afloor and legs == null
+	if not stands:
+		_onto = 0.0
+		_opens = 0.0
+	# (turning round he has both his feet to see to)
+	var off := _stance - (Vector2(_onto, _opens) if _turn.is_empty() else Vector2.ZERO)
+	var pull: float = SHIFTS[5] if stands else SHIFTS[5] * 2.0
+	var goes := (_stance_v + pull * off) * delta
+	var left := exp(-pull * delta)
+	_stance += (off + goes) * left - off
+	_stance_v = (_stance_v - pull * goes) * left
+
+
+## He has the word for `secs`. With an arm hanging free, a hand goes along with
+## it every other time or so; or he looks away for a moment first, or just nods.
+## (Never the same thing twice running.)
+func has_word(secs: float) -> void:
+	var ways := ["aside", "nod"].filter(func(w): return w != _last_way)
+	if _last_way != "hand" and _hand_free() and randf() < 0.85:
+		ways = ["hand"]
+	_last_way = ways.pick_random()
+	match _last_way:
+		"hand":
+			var i := randi() % 2 if _word.is_empty() else int(_word.i)
+			_word = {"i": i, "s": "l" if i == 0 else "r", "t": float(_word.get("t", 0.0)), "secs": float(_word.get("t", 0.0)) + clampf(secs, 1.5, 3.4),
+				"at": (WORD[0] as Vector3) + Vector3(randf_range(-0.02, 0.05), randf_range(-0.05, 0.03), randf_range(-0.05, 0.02)), "seed": randf() * TAU}
+		"aside":
+			look_aside()
+		"nod":
+			nod()
+
+
+## Somebody else has it: he nods to that, looks off for a moment, or does nothing.
+func listens() -> void:
+	var u := randf()
+	if u < 0.4:
+		nod()
+	elif u < 0.65:
+		look_aside()
+
+
+func look_aside() -> void:
+	if _aside.z <= 0.0:
+		_aside = Vector3((1.0 if randf() < 0.5 else -1.0) * float(ASIDE[0]) * randf_range(0.7, 1.0), float(ASIDE[1]) * randf_range(-0.6, 1.4), float(ASIDE[2]) * randf_range(0.8, 1.3))
+
+
+var _last_way := ""
+
+
+func _hand_free() -> bool:
+	return loose and upright and not walking and not afloor and legs == null and not after.is_valid() and _arms.size() == 2 \
+		and rig.flow != null and rig.flow.clip != "gest/idle_sad" and rig.flow.head_only() and not rig.flow.placed()
+
+
+## Up off his side as he begins, a few small beats that die away, and down again
+## when he's done. (His clip still has the rest of that arm.)
+func _hand_talks(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
+	_word.t += delta
+	var t: float = _word.t
+	var s: String = _word.s
+	if t < float(_word.secs) and _hand_free():
+		var out := 1.0 if s == "l" else -1.0
+		var shoulder := me.affine_inverse() * (sk.global_transform * sk.get_bone_global_pose(_arms[_word.i][0]).origin)
+		var beats := smoothstep(float(WORD[1]) * 0.6, float(WORD[1]) * 1.3, t) * (1.0 - 0.7 * smoothstep(0.8, 3.0, t))
+		var u := TAU * t / float(WORD[4]) + float(_word.seed)
+		var at: Vector3 = _word.at
+		at += Vector3(0.5 * sin(u * 0.63 + 1.0), sin(u), 0.7 * sin(u * 0.63)) * float(WORD[3]) * beats
+		var opens := 0.16 * sin(u * 0.63 + 0.4) * beats
+		_talks.on(s, "word", [shoulder + Vector3(at.x * out, at.y, at.z), Vector3((-0.32 + opens) * out, 0.12 + 0.12 * sin(u) * beats, 1.0),
+			Vector3((-0.75 - opens) * out, 0.62 + opens, 0.05), 0.24], float(WORD[1]))
+	elif _talks.holds(s) != "":
+		_talks.free_up([s])
+		_talks.takes_longer(s, float(WORD[2]))
+		_word.over = t + float(WORD[2]) + 0.05
+	_talks.apply(rig, delta, {"word": Vector3(0.3, -0.85, -0.45)})
+	if t > float(_word.get("over", INF)):
+		_word = {}
 
 
 ## No, with his head: SHAKES has how.
@@ -491,6 +620,7 @@ static func _twist(sk: Skeleton3D, world: Quaternion, bone: int, by: Quaternion)
 func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	var world := sk.global_transform.basis.get_rotation_quaternion()
 	_straighten(sk, world, me)
+	_shifts(delta)
 	if _fresh:
 		_bent = bow
 		_bent_v = 0.0
@@ -501,8 +631,10 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	_bent_v = (_bent_v - BENDS * on) * left
 	if absf(_bent) > 0.1 and _back >= 0:
 		_twist(sk, world, _back, Quaternion(me.basis.x.normalized(), deg_to_rad(_bent)))
-	if absf(swing) + absf(dip) > 0.004 and _neck.size() > 1:
-		var part := Quaternion(me.basis.z.normalized(), -dip / 3.0) * Quaternion(Vector3.UP, swing / 3.0)
+	var turned := swing + _stance.y
+	var tipped := dip + float(SHIFTS[4]) * _stance.x
+	if absf(turned) + absf(tipped) > 0.004 and _neck.size() > 1:
+		var part := Quaternion(me.basis.z.normalized(), -tipped / 3.0) * Quaternion(Vector3.UP, turned / 3.0)
 		for b in [_back, _neck[0][0], _neck[1][0]]:
 			if b >= 0:
 				_twist(sk, world, b, part)
@@ -526,11 +658,15 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 				elif yaw * _side < 0.0:
 					yaw += TAU * _side
 				round = _side * AROUND * smoothstep(1.1, 2.2, absf(yaw))
-			var past := yaw - _lead - swing - _around
+			var past := yaw - _lead - turned - _around
 			if not _fresh:
 				# (he turns under it: his eyes stay where they are, they don't swing past)
 				_look.x -= _came * (1.0 - smoothstep(0.7, 1.9, absf(past)))
 			want = Vector2(clampf(past, -1.25, 1.25), clampf(atan2(-to.y, _flat(to).length()), -0.4, 0.45))
+	if _aside.z > 0.0:
+		_aside.z -= delta
+		if gaze != Vector3.INF and not walking and _turn.is_empty():
+			want = Vector2(clampf(want.x + _aside.x, -1.25, 1.25), clampf(want.y + _aside.y, -0.4, 0.45))
 	_around_v += ((round - _around) * 20.0 - _around_v * 9.0) * dt
 	_around += _around_v * dt
 	if absf(_around) > 0.004 and _neck.size() > 1:
@@ -773,6 +909,14 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 
 	# Where they come out, and how far his hips must give for that.
 	var give := Vector3.ZERO
+	if absf(_stance.x) > 0.001 and _spine >= 0:
+		# (on one leg: his hips are over that boot and higher on that side, the
+		# other knee gives, and his back has none of it)
+		var tip := Quaternion(me.basis.z.normalized(), float(SHIFTS[2]) * _stance.x)
+		_twist(sk, world, _pelvis, tip)
+		_twist(sk, world, _spine, tip.inverse())
+		var across := _flat(((goal[0][0] as Vector3) + (_feet[0] as Foot).off) - ((goal[1][0] as Vector3) + (_feet[1] as Foot).off))
+		give += (across * 0.5 * float(SHIFTS[0])).limit_length(float(SHIFTS[1])) * _stance.x
 	var outs := []
 	for i in 2:
 		var f: Foot = _feet[i]
@@ -829,6 +973,39 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 				_far_out = f
 			drop = maxf(drop, less)
 	give.y -= minf(drop, 0.16 if walking else (0.03 if still else 0.08))
+	_soft = move_toward(_soft, 1.0 if busy or not _turn.is_empty() else 0.0, delta * (9.0 if busy or not _turn.is_empty() else 1.6))
+	# Standing, up onto his legs: the clips were recorded on somebody with
+	# shorter thighs, and with his hips kept over his boots on top of that he
+	# stood there half seated. (A man who means to be low stays low.)
+	if drop <= 0.0 and _tall > 0.0 and not walking and not still and not afloor:
+		var legs_go := []
+		var long := 0.0
+		for i in 2:
+			var f: Foot = _feet[i]
+			var h := w * sk.get_bone_global_pose(f.thigh).origin + give
+			var knee := w * sk.get_bone_global_pose(f.calf).origin + give
+			var ankle := w * sk.get_bone_global_pose(f.foot).origin + give
+			long = (h.distance_to(knee) + knee.distance_to(ankle)) * lerpf(STANDS, STEPS, _soft)
+			legs_go.append((outs[i][0] as Vector3) - h)
+		# One boot ahead of the other: his weight goes to where both legs are
+		# as straight, not all of the bend in one knee.
+		var one: Vector3 = legs_go[0]
+		var two: Vector3 = legs_go[1]
+		var apart := _flat(one - two)
+		var evens := smoothstep(0.05, 0.14, apart.length()) * (1.0 - absf(_stance.x))      # (unless he stands on one of them)
+		if evens > 0.0 and not busy:
+			var way := apart.normalized()
+			var by := clampf((one.length_squared() - two.length_squared()) / (2.0 * apart.length()), -0.07, 0.07) * evens * _tall
+			give += way * by
+			one -= way * by
+			two -= way * by
+		var room := INF
+		for i in 2:
+			if (_feet[i] as Foot).step < 0.0:
+				var d := one if i == 0 else two
+				room = minf(room, sqrt(maxf(long * long - _flat(d).length_squared(), 0.0)) + d.y)
+		if room > 0.0 and room < INF:
+			give.y += minf(room, 0.07) * (1.0 - smoothstep(0.09, 0.16, room)) * _tall
 	if _fresh:
 		_hip = give
 		_hip_v = Vector3.ZERO

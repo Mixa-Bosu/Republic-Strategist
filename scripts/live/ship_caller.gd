@@ -19,6 +19,18 @@ static func take_in(s: LiveStage, who: String, r: Node3D, eyes_at: float) -> Liv
 	return m
 
 
+## He has something to say: small as he is a nod hardly shows, so he opens his
+## hands, and comes out from behind his back for it. `g`: what the line asks for.
+func hands(g: String) -> String:
+	if man == null or man.anim_cycle.size() < 2 or g.contains("shake") or g.contains("sigh"):
+		return g
+	if man.flow != null and man.flow._behind():
+		man._cycle_i = 1
+		man._next_cycle(0.8)
+		return g if g != "" else "gest/nod"
+	return "gest/hands_forward"
+
+
 func eyes() -> Vector3:
 	return rig.position + Vector3(0, high, 0)
 

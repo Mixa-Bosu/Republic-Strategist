@@ -103,7 +103,8 @@ const LIGHTS := {
 	# lamps: how strong, their tint; the lit panes and strips; the rooms' soft light; the men's
 	# own light; the colour of the soft light; the holotable
 	"day": {"k": 1.0, "tint": Color(1, 1, 1), "glow": 1.0, "soft": 1.0, "rim": 0.62, "air": Color(1, 1, 1), "table": 1.0},
-	"quiet": {"k": 0.36, "tint": Color(0.60, 0.74, 1.0), "glow": 0.22, "soft": 0.62, "rim": 0.46, "air": Color(0.72, 0.86, 1.15), "table": 0.8},
+	"quiet": {"k": 1.25, "tint": Color(0.66, 0.79, 1.0), "glow": 0.55, "soft": 2.7, "rim": 1.2, "air": Color(0.72, 0.86, 1.15), "table": 0.8},
+	"night": {"k": 0.36, "tint": Color(0.60, 0.74, 1.0), "glow": 0.22, "soft": 0.62, "rim": 0.46, "air": Color(0.72, 0.86, 1.15), "table": 0.8},      # (quiet, for the bunks: a small room)
 	"red": {"k": 0.72, "tint": Color(1.0, 0.20, 0.13), "glow": 0.55, "soft": 0.85, "rim": 0.6, "air": Color(1.7, 0.42, 0.34), "table": 0.8},
 	"low": {"k": 0.2, "tint": Color(0.56, 0.78, 1.0), "glow": 0.1, "soft": 0.45, "rim": 0.42, "air": Color(0.72, 0.9, 1.1), "table": 0.35},
 	"off": {"k": 0.0, "tint": Color(1, 1, 1), "glow": 0.0, "soft": 0.3, "rim": 0.34, "air": Color(0.8, 0.92, 1.1), "table": 0.0},
@@ -243,6 +244,7 @@ var _bars_on := true
 var _out := ""
 const YOURS := 1 << 12         # a layer only you are on, for that lamp
 var _down: OmniLight3D         # on you, as you go down
+var _behind_you: SpotLight3D         # ... and behind you at the table when the lights are low: a black cloak in a dark room
 var dock: Node3D               # the hangar outside, when she's parked in one
 var _dome_at := Vector3.ZERO
 var _planet_at := Vector3.ZERO
@@ -281,7 +283,7 @@ func build(args: Array) -> void:
 		if w in ["space", "deep", "canyon", "dock"]:
 			outside(w)
 		elif w in ["quiet", "red", "low", "off", "dead"]:
-			lights("off" if w == "dead" else w, 0.0)
+			lights("off" if w == "dead" else "night" if w == "quiet" and first == "bunks" else w, 0.0)
 		elif w == "comms":
 			ColdComms.of(self)
 	if not "nomap" in words:
@@ -917,6 +919,8 @@ func _cameras() -> void:
 	camera("down", Vector3(1.9, 1.45, 3.6), Vector3(-0.1, 0.8, 1.6), 50.0)
 	_down = ShipKit.lamp(self, Vector3(1.1, 2.3, 2.9), Color("b4ccff"), 0.0, 4.0, false)
 	_down.light_cull_mask = YOURS
+	_behind_you = ShipKit.spot(self, Vector3(2.5, 3.0, -1.3), Vector3(0.0, 1.2, 1.7), Color("c4d8ff"), 0.0, 34.0, 8.0, false)
+	_behind_you.light_cull_mask = YOURS
 	camera("table_low", Vector3(1.9, 1.72, 2.95), Vector3(-0.5, 1.4, -0.7), 48.0)
 	camera("table_far", Vector3(-3.3, 2.6, -3.6), Vector3(0.3, 1.05, 0.4), 50.0)
 	camera("war_low", Vector3(-3.9, 1.9, 5.0), Vector3(0.9, 1.1, -0.6), 52.0)
@@ -1262,12 +1266,12 @@ func _view_of(what: String) -> void:
 		var m := MeshInstance3D.new()
 		if what == "globe":
 			var ball := SphereMesh.new()
-			ball.radius = 0.46
-			ball.height = 0.92
+			ball.radius = 0.32        # (chest high and no higher: larger, it hung before the face of whoever stands across from you)
+			ball.height = 0.64
 			ball.radial_segments = 64
 			ball.rings = 32
 			m.mesh = ball
-			h.position.y = 1.83
+			h.position.y = TOP + 0.45
 		else:
 			var q := QuadMesh.new()
 			q.size = Vector2(1.5, 0.94)
@@ -1316,6 +1320,8 @@ func _call_up(ids: Array) -> void:
 			var man := ShipCaller.take_in(_stage, who, rig, (ShipOdom.SIZE if id == "odom" else CALL_TALL) * 0.92)
 			man.free = true
 			man.pose = "unarmed_idle"          # (so his words hang where his head is)
+			if id != "odom" and id != "toll":
+				_call_stands(id, rig)
 			if man.body != null:
 				man.body.active = false
 			on_air.append(who)
@@ -1325,6 +1331,24 @@ func _call_up(ids: Array) -> void:
 	_call_faces(1.0)
 	Sfx.play("radio_static", -10.0)
 	Sfx.play("holo_on", -3.0)
+
+
+## How they stand there, side by side: nobody like the man next to him. Two ways
+## each, made on the same idle, so his boots stay on the glass (PoseFlow), and
+## he's somewhere else in his than the others are in theirs.
+const CALL_STANDS := [
+	[["walk/parade", 11.0, 19.0], ["unarmed_idle", 9.0, 14.0]],
+	[["walk/folded", 13.0, 22.0], ["walk/chin", 6.0, 10.0]],
+	[["walk/akimbo", 12.0, 20.0], ["unarmed_idle", 8.0, 13.0]],
+	[["gest/idle_neutral", 10.0, 17.0], ["walk/one_hip", 8.0, 14.0]],
+]
+const CALL_STANDS_AS := {"hc_army": 3, "hc_navy": 2, "uro": 0, "bell50": 1, "finch": 3, "mixa": 1, "whisk": 2, "greystar": 0, "myre": 3, "merrick": 0, "mellow": 2, "crash": 1,
+		"deuce": 2, "ante": 1}
+
+func _call_stands(id: String, rig: TrooperRig) -> void:
+	var ways: Array = CALL_STANDS[int(CALL_STANDS_AS.get(id, _calls.size() % CALL_STANDS.size()))]
+	rig.anim_cycle = ways.duplicate(true)
+	rig.play_first(0.0)
 
 
 const CALL_TALL := 0.92
@@ -1340,9 +1364,6 @@ func _caller_look(who: Variant) -> String:
 func _call_made(ids: Array) -> Dictionary:
 	var made := {"ids": ids.duplicate(), "looks": ids.map(_caller_look), "node": Node3D.new(), "rigs": []}
 	add_child(made.node)
-	var mat := ShaderMaterial.new()
-	mat.shader = RoomScreens._shader("holo", RoomScreens.HOLO_SHADER)
-	mat.set_shader_parameter("strength", 1.05)
 	var beam_mat := ShaderMaterial.new()
 	beam_mat.shader = RoomScreens._shader("beam", RoomScreens.BEAM_SHADER)
 	beam_mat.set_shader_parameter("strength", 0.42)
@@ -1365,9 +1386,9 @@ func _call_made(ids: Array) -> Dictionary:
 		for g: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			g.extra_cull_margin = 2.0
+			# (as Odom comes over: with his own armour on him. In lines alone they were empty glass men)
 			if g.mesh != null and not g.has_meta("blue"):
-				for k in g.mesh.get_surface_count():
-					g.set_surface_override_material(k, mat)
+				ShipOdom._blue(g)
 		for e in [[0.2, 0.07, 0.05, 0.025, beam_mat], [0.24, 0.24, 0.004, 0.002, null]]:
 			var m := MeshInstance3D.new()
 			var c := CylinderMesh.new()
@@ -1530,6 +1551,7 @@ void fragment() {
 	_arch_lamp.light_cull_mask = A_BIT
 	_arch_lamp.visible = false
 	RoomDressing._set_layer(_bore, RoomDressing.ANNEX_LAYER)
+	RoomDressing._no_shadow(_bore)          # (nor anything else that stands in there: RoomDressing._medbay)
 
 
 func _scan_step(delta: float) -> void:
@@ -1779,6 +1801,8 @@ func _process(delta: float) -> void:
 	_show()
 	_down.light_energy = move_toward(_down.light_energy, 4.5 if _stage._cam_forced == "down" else 0.0, delta * 7.0)
 	_down.visible = _down.light_energy > 0.01
+	_behind_you.light_energy = move_toward(_behind_you.light_energy, 13.0 if _light_is == "quiet" and here == "war" else 0.0, delta * 13.0)
+	_behind_you.visible = _behind_you.light_energy > 0.01
 	_dress_men()
 	_sound.hear({"hall": "hall", "bunk": "bunks", "lock": "lockers", "med": "medbay", "brig": "lockers"}.get(here, here), delta)
 
@@ -1830,7 +1854,7 @@ func _show() -> void:
 	(info.window_planet as Node3D).visible = out and _out == "space"
 	var off := Vector3(COCKPIT_AT.x + 9.0, 0.0, COCKPIT_AT.z) if here == "cockpit" else Vector3.ZERO
 	(info.window_dome as Node3D).position = _dome_at + off
-	(info.window_planet as Node3D).position = _planet_at + off
+	(info.window_planet as Node3D).position = _planet_at + off - (Vector3(4, 0, 0) if here == "cockpit" else Vector3.ZERO)   # (in her front window)
 
 
 ## What hangs over Kuat instead of the painted dome.

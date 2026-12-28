@@ -157,7 +157,7 @@ func _outside() -> void:
 
 func _shell() -> void:
 	var paint := Color("77828f") if not later else Color("828d99")
-	var wall := worn(paint, 3.2, 0.75, 0.55, 0.25, 0.35)
+	var wall := HullPaint.room(paint, 9.0, 0.55, 0.6, 0.25, true)       # (bare slabs: plates and bolts on them)
 	var dark := worn(Color("2a313a"), 1.8, 0.7, 0.5, 0.4, 0.1)
 	var rib := worn(Color("4a5461"), 2.2, 0.8, 0.5, 0.35, 0.3)
 	var deck := worn(Color("39424d"), 1.7, 0.85, 0.45, 0.45, 0.0)
@@ -370,7 +370,7 @@ func _lever() -> void:
 
 
 func _corridor() -> void:
-	var wall := worn(Color("6c7784"), 3.0, 0.8, 0.55, 0.25, 0.4)
+	var wall := HullPaint.room(Color("6c7784"), 9.0, 0.55, 0.6, 0.25, true)
 	var dark := worn(Color("262d36"), 1.8, 0.7, 0.5, 0.4, 0.1)
 	var deck := worn(Color("323b46"), 1.6, 0.85, 0.45, 0.45, 0.0)
 	var wide := FAR - IN - 0.3

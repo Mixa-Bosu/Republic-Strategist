@@ -62,7 +62,7 @@ static func bar() -> Node3D:
 static func bag() -> Node3D:
 	var n := Node3D.new()
 	n.name = "Bag"
-	var cloth := LiveSet.worn(Color("b9b2a0"), 0.5, 0.7, 0.9, 0.0, 0.0)
+	var cloth := LiveSet.worn(Color("a19a84"), 0.5, 0.9, 0.95, 0.0, 0.0)
 	var edge := LiveSet.worn(Color("8b5a34"), 0.4, 0.8, 0.8, 0.0, 0.0)
 	var metal := Models.mat(Color("b8bec6"), 0.8, 0.35)
 	var mid := Vector3(0, -0.215, 0)

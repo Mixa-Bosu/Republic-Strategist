@@ -36,6 +36,14 @@ const BOOTH_X := -14.9
 const RING := Rect2(-8.9, -13.3, 17.8, 22.0)
 const RING_CUT := 2.6
 
+## What's painted on the back wall (tools/hangar_mark.py): each part's place
+## [middle, how wide, from, to on the sheet], how high the sheet is, and how the
+## plates under it lie: [height over its middle, depth from ShipDecks.HG_BACK]
+## (a hair off).
+const MARK_PARTS := [[-1.4, 820.0 / 144.0, 0.0, 820.0 / 2048.0], [9.2, 1224.0 / 144.0, 824.0 / 2048.0, 1.0]]
+const MARK_HIGH := 820.0 / 144.0
+const MARK_WALL := [[-2.78, -0.28], [-1.6, -0.28], [-1.46, -0.195], [1.8, -0.195], [2.2, -0.28], [2.85, -0.28]]
+
 const HAZARD_SHADER := """
 shader_type spatial;
 uniform sampler2D wear : source_color, repeat_enable, filter_linear_mipmap;
@@ -484,7 +492,8 @@ static func booth(root: Node3D) -> void:
 		root.add_child(scr)
 		RoomDressing._box(root, Vector3(0.06, 1.27, 2.22), Vector3(-W + 0.5, y0 + 2.0, z), dark)
 		RoomDressing._box(root, Vector3(0.5, 0.05, 1.9), Vector3(mx, y1 - 0.15, z), RoomDressing._emit(Color("ffe6c4"), 1.3))
-		RoomDressing._box(root, Vector3(0.05, 0.34, 0.5), Vector3(BOOTH_X - 0.62, y0 + 1.3, z), RoomDressing._emit(RoomDressing.BLUE, 0.8))
+		# (the monitor on the desk has its back to the bay)
+		RoomDressing._box(root, Vector3(0.05, 0.34, 0.5), Vector3(BOOTH_X - 0.62, y0 + 1.3, z), dark)
 	ShipKit.lamp(root, Vector3(mx, y0 + 2.6, mz), Color("ffe0b8"), 1.5, 7.0, false)
 	# Its name, on the lip over the glass.
 	var word := Label3D.new()
@@ -525,30 +534,36 @@ static func back_wall(root: Node3D, info: Dictionary) -> void:
 	RoomDressing._box(root, Vector3(dw * 0.6, 0.06, 0.06), Vector3(dx, dh + 0.36, z - 0.52), RoomDressing._emit(RoomDressing.ORANGE, 1.1))
 	ShipKit.board(root, "Board12", "FREIGHT LIFT", Vector3(dx, dh + 1.2, z - 0.14), 0.0, Color("ffc85a"), 2.0)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(dx, 0, z - 0.2)), Vector3(dw + 1.4, 0, 0.7))
-	# The mark, painted on the plates high over the doors, and the number.
+	# The mark and the ship's name, in old paint on the plates high over the doors.
 	var paint := StandardMaterial3D.new()
-	paint.albedo_color = Color("9c3a30")
+	paint.albedo_texture = load("res://assets/ship/hangar_mark.png")
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	paint.roughness = 0.85
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mark := MeshInstance3D.new()
-	mark.mesh = CityView.emblem(true)
+	mark.mesh = _painted(MARK_PARTS, MARK_HIGH, MARK_WALL)
 	mark.material_override = paint
-	mark.scale = Vector3.ONE * 2.6
-	mark.position = Vector3(-1.4, 10.2, z - 0.34)
-	mark.rotation.y = PI
+	mark.position = Vector3(0, 10.2, ShipDecks.HG_BACK)
 	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mark)
-	for e in [["MIXOO-1", Vector3(9.2, 10.9, z - 0.34), 0.021], ["HANGAR 1", Vector3(9.2, 9.0, z - 0.34), 0.0125]]:
-		var word := Label3D.new()
-		word.text = e[0]
-		word.font_size = 128
-		word.pixel_size = float(e[2])
-		word.outline_size = 0
-		word.modulate = Color("c3ccd6")
-		word.shaded = true
-		word.position = e[1]
-		word.rotation.y = PI
-		root.add_child(word)
+
+
+## Parts of a sheet this high side by side on a wall that faces -z, following its
+## bends: `wall` has [height over the sheet's middle, depth] from the bottom up.
+static func _painted(parts: Array, high: float, wall: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part in parts:
+		var x := float(part[1]) / 2.0
+		for i in wall.size() - 1:
+			var a: Array = wall[i]
+			var b: Array = wall[i + 1]
+			st.set_normal(Vector3(0, float(b[1]) - float(a[1]), float(a[0]) - float(b[0])).normalized())
+			for c in [[x, a], [x, b], [-x, b], [x, a], [-x, b], [-x, a]]:
+				var at := Vector3(float(part[0]) + float(c[0]), float(c[1][0]), float(c[1][1]))
+				# (seen from in front, left is +x)
+				st.set_uv(Vector2(lerpf(part[2], part[3], 0.5 - float(c[0]) / float(part[1])), 0.5 - at.y / high))
+				st.add_vertex(at)
+	return st.commit()
 
 
 ## What stands about: cargo down the sides, a workshop aft on the port side,

@@ -16,6 +16,7 @@ extends RefCounted
 const RADIUS := 8.4          # centre to wall
 const HEIGHT := 5.2
 const SIDES := 8
+const UPLIGHT := 2.8         # how bright the hanging lamps make the ceiling
 const DAIS_R := 2.9          # the raised floor round the holotable
 const DAIS_H := 0.12
 const WALL := Color("161d27")
@@ -23,7 +24,8 @@ const TRIM := Color("222b37")
 const DARK := Color("0d1117")
 const ORANGE := Color("f08a24")
 const BLUE := Color(0.35, 0.75, 1.0)
-const PLANET_MODELS := ["res://assets/models/planet_habitable.glb", "res://assets/models/planet_habitable.gltf"]
+const CANYON_VIEW := "res://assets/ship/canyon_view.jpg"
+const PLANET_OUT := 2.6               # how many times further off than it was
 ## What stands at each wall (0 = the window behind the table, 4 = the door).
 const LAYOUT := ["window", "tactical", "bank", "supply", "door", "rack", "lean", "tactical"]
 ## Where Rook leans on the "lean" wall (metres along it, see wall_along).
@@ -57,6 +59,7 @@ const HALL_X := Vector2(1.1, 2.8)       # corridor's inside walls
 const RECORDS_Z := 9.86                 # the crew records' board, on the left wall by the bunk room
 const HALL_END := 15.3                  # the sealed door at its end
 const BUNK_SEAT := 0.47                 # how far before a bunk's middle somebody sits on its edge
+const BUNK_DRAWER := 0.525             # ... and the front of the drawers under his mattress
 const BUNK_BOW := 10.0                  # ... leaning forward so many degrees: the panel of the bunk above starts at his neck
 const BUNK_CORNER := 2                  # the one in the corner, with the end of another bunk before its pillow
 const BUNK_BENCH := Vector3(-5.35, 0, 12.87)   # the bench at the far end: far enough from the bunk by the post to turn round before it
@@ -75,112 +78,61 @@ const LOCK_H := 2.3
 
 ## Outside the window while the Mixoo-1 sits in the canyon on Anaxes (v0.53,
 ## Casper: "while on anaxes ground lets change the backdrop in the hub to just
-## the outside"): a dusty sky, far ridges in haze, the canyon's own walls
-## close by, lower down the canyon ahead. By direction from the eye, so the
-## flat screen and the dome agree. `ahead` = the window's way out (world).
+## the outside"): the canyon the story walks about in, in a picture all round.
+## By direction from the eye, so the flat screen and the dome agree.
+## `ahead` = the window's way out (world).
 const CANYON_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
+// The story's own canyon (scripts/live/places/canyon.gd), pictured all the way
+// round from up here by tools/canyon_view.gd and .py: its middle is the way
+// she points, and it runs from 85 degrees up to 50 down.
+uniform sampler2D view : source_color, filter_linear, repeat_enable;
 uniform vec3 ahead = vec3(0.0, 0.0, 1.0);
 varying vec3 wpos;
-float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
-float noise(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash(i), hash(i + 1.0), f); }
-float noise2(vec2 p) {
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	float h00 = hash(i.x + i.y * 57.0); float h10 = hash(i.x + 1.0 + i.y * 57.0);
-	float h01 = hash(i.x + (i.y + 1.0) * 57.0); float h11 = hash(i.x + 1.0 + (i.y + 1.0) * 57.0);
-	return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
-}
-float ridge(float a, float base, float amp, float freq, float seed) {
-	return base + amp * (0.6 * noise(a * freq + seed) + 0.3 * noise(a * freq * 2.7 + seed * 2.0) + 0.1 * noise(a * freq * 8.0 + seed * 3.0));
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec3 d = normalize(wpos - CAMERA_POSITION_WORLD);
-	vec2 h = normalize(d.xz + vec2(0.0001));
-	vec2 out_there = normalize(ahead.xz);
-	// (Round from the way out: where the ridges' ends meet is behind you.)
-	float a = atan(h.x * out_there.y - h.y * out_there.x, dot(h, out_there)) * 3.0;
-	float down_canyon = smoothstep(0.8, 0.99, dot(h, out_there));
-	// Sky: pale dust at the horizon, a washed blue up high, a soft sun.
-	vec3 col = mix(vec3(0.86, 0.66, 0.48), vec3(0.36, 0.5, 0.66), smoothstep(-0.02, 0.6, d.y));
-	vec3 sun_dir = normalize(vec3(0.5, 0.35, 0.8));
-	col += vec3(1.0, 0.85, 0.6) * pow(max(dot(d, sun_dir), 0.0), 40.0) * 0.6;
-	// Thin dust streaks.
-	col = mix(col, vec3(0.9, 0.75, 0.6), 0.12 * smoothstep(0.1, 0.0, abs(d.y - 0.12 - 0.04 * sin(a * 1.3))));
-	// Far ridges, in haze.
-	float far = ridge(a, 0.02, 0.07, 1.1, 3.0);
-	if (d.y < far) {
-		col = mix(vec3(0.66, 0.5, 0.42), vec3(0.74, 0.6, 0.5), smoothstep(far - 0.06, far, d.y));
-	}
-	// The canyon's own walls, low where it opens out ahead.
-	float near = ridge(a, 0.14, 0.3, 0.8, 9.0) * mix(1.0, 0.2, down_canyon);
-	if (d.y < near) {
-		float strata = 0.5 + 0.5 * sin(d.y * 90.0 + noise(a * 4.0) * 3.0);
-		vec3 rock = mix(vec3(0.42, 0.26, 0.18), vec3(0.56, 0.36, 0.24), strata);
-		rock *= 0.75 + 0.35 * noise(a * 14.0 + d.y * 20.0);
-		col = mix(rock, rock * 0.8, smoothstep(near - 0.01, near, d.y));
-		col = mix(col, vec3(0.55, 0.39, 0.29), 0.6 * smoothstep(0.05, -0.01, d.y));   // dust along its foot
-	}
-	// The canyon floor: dust and scattered rock, paler with distance.
-	if (d.y < -0.01) {
-		float far_k = smoothstep(-0.5, -0.01, d.y);
-		vec2 g = d.xz / max(-d.y, 0.02) * 1.5;
-		float n = 0.55 * noise2(g) + 0.3 * noise2(g * 3.1 + 7.0) + 0.15 * noise2(g * 9.0 + 3.0);
-		vec3 ground = mix(vec3(0.4, 0.28, 0.2), vec3(0.6, 0.46, 0.35), n);
-		ground = mix(ground, vec3(0.55, 0.39, 0.29), far_k * 0.85);
-		col = ground;
-	}
-	ALBEDO = col;
+	vec2 o = normalize(ahead.xz);
+	float a = atan(d.z * o.x - d.x * o.y, dot(d.xz, o));     // to the right of ahead
+	float up = asin(clamp(d.y, -1.0, 1.0));
+	vec3 col = textureLod(view, vec2(a / TAU + 0.5, clamp((radians(85.0) - up) / radians(135.0), 0.001, 0.999)), 0.0).rgb;
+	// Dust goes by along the ground.
+	float low = smoothstep(0.03, -0.06, up) * smoothstep(-0.55, -0.12, up);
+	float gust = noise(vec2(a * 9.0 - TIME * 0.16, up * 34.0)) * noise(vec2(a * 3.0 - TIME * 0.09 + 5.0, up * 9.0));
+	ALBEDO = mix(col, vec3(0.80, 0.52, 0.34), low * smoothstep(0.16, 0.62, gust) * 0.34);
 }
 """
-
-const SPACE_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-void fragment() {
-	vec2 uv = UV * vec2(3.0, 1.6);
-	vec3 col = vec3(0.004, 0.006, 0.014);
-	// A faint nebula band.
-	col += vec3(0.08, 0.04, 0.12) * smoothstep(0.6, 0.0, abs(UV.y - 0.55 + 0.15 * sin(UV.x * 4.0)));
-	for (int layer = 0; layer < 3; layer++) {
-		float sc = 60.0 + float(layer) * 70.0;
-		vec2 c = floor(uv * sc);
-		float h = hash(c + float(layer) * 17.0);
-		if (h > 0.985) {
-			vec2 f = fract(uv * sc) - 0.5;
-			float s = smoothstep(0.25, 0.0, length(f));
-			col += vec3(0.8, 0.85, 1.0) * s * (0.5 + 0.5 * sin(TIME * (1.0 + h * 3.0) + h * 50.0));
-		}
-	}
-	ALBEDO = col;
-}
-"""
-
-## The same starfield all round the room, by direction (no edges to find).
+## Space outside, by direction from the eye (no edges to find): the flat screen
+## the table's camera has behind the window, and the dome all round for walking.
 const DOME_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
-varying vec3 dir;
+// One of the painted skies the battles have, and stars of our own over it.
+uniform sampler2D pano : source_color, filter_linear, repeat_enable;
+uniform float energy = 1.0;
+uniform float turn = 0.0;
+varying vec3 wpos;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-void vertex() { dir = VERTEX; }
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	vec3 d = normalize(dir);
-	vec3 col = vec3(0.004, 0.006, 0.014);
-	// A faint nebula band across the view.
-	float band = abs(d.y - 0.12 + 0.18 * sin(atan(d.x, d.z) * 2.0));
-	col += vec3(0.08, 0.04, 0.12) * smoothstep(0.45, 0.0, band);
-	col += vec3(0.02, 0.05, 0.1) * smoothstep(0.7, 0.0, abs(d.y + 0.3 - 0.1 * cos(atan(d.x, d.z) * 3.0)));
+	vec3 d = normalize(wpos - CAMERA_POSITION_WORLD);
+	vec2 uv = vec2(fract(turn - atan(d.x, -d.z) / TAU), acos(clamp(d.y, -1.0, 1.0)) / PI);
+	vec3 col = textureLod(pano, uv, 0.0).rgb * energy;
 	for (int layer = 0; layer < 3; layer++) {
-		float sc = 70.0 + float(layer) * 80.0;
+		float sc = 90.0 + float(layer) * 80.0;
 		vec3 p = d * sc;
 		vec3 c = floor(p);
 		float h = hash(c + float(layer) * 17.0);
-		if (h > 0.93) {
+		if (h > 0.94) {
 			vec3 f = fract(p) - 0.5;
-			float s = smoothstep(0.22, 0.0, length(f));
-			col += vec3(0.8, 0.85, 1.0) * s * (0.55 + 0.45 * sin(TIME * (1.0 + h * 3.0) + h * 50.0));
+			float s = smoothstep(0.2, 0.0, length(f)) * (0.25 + 0.75 * fract(h * 91.0));
+			col += mix(vec3(0.7, 0.82, 1.0), vec3(1.0, 0.86, 0.7), fract(h * 37.0)) * s * (0.8 + 0.2 * sin(TIME * (1.0 + h * 3.0) + h * 50.0));
 		}
 	}
 	ALBEDO = col;
@@ -504,8 +456,7 @@ static func _wall(pivot: Node3D, width: float, dist: float, index: int, kind: St
 	# trays, a line of light where they meet.
 	var end := g0 - 0.14 if gap else width / 2.0
 	ShipKit.wall(pivot, "WallAstra_Straight_Flat", Vector3(-width / 2.0, 0, dist), Vector3(end, 0, dist), Vector3.FORWARD, "war", 3.0, 3.0)
-	ShipKit.tops(pivot, "TopCables_Straight",
-		Vector3(-width / 2.0, 0, dist), Vector3(width / 2.0, 0, dist), Vector3.FORWARD, "war", 3.0, HEIGHT, 3.4)
+	_tops(pivot, width, dist)
 	_box(pivot, Vector3(width - 0.9, 0.035, 0.05), Vector3(0, 3.0, dist - 0.2), _emit(BLUE if index % 2 == 0 else ORANGE, 0.8))
 	_box(pivot, Vector3(width - 0.9, 0.03, 0.03), Vector3(0, HEIGHT - 0.12, dist - 0.2), _emit(BLUE, 0.5))
 	match kind:
@@ -528,6 +479,16 @@ static func _wall(pivot: Node3D, width: float, dist: float, index: int, kind: St
 			_supply(pivot, width, dist, info)
 		"rack":
 			_rack(pivot, width, dist, info)
+
+
+## The upper walls: the kit's tops with the cable trays. (They're lit by the
+## ceiling's lamps too, so they are on its layer as well as their own.)
+static func _tops(pivot: Node3D, width: float, dist: float) -> void:
+	var before := pivot.get_child_count()
+	ShipKit.tops(pivot, "TopCables_Straight", Vector3(-width / 2.0, 0, dist), Vector3(width / 2.0, 0, dist), Vector3.FORWARD, "war", 3.0, HEIGHT, 3.4)
+	for i in range(before, pivot.get_child_count()):
+		for m: MeshInstance3D in pivot.get_child(i).find_children("*", "MeshInstance3D", true, false):
+			m.layers |= 1 << (OVERHEAD_LAYER - 1)
 
 
 ## The regiment channels on the crew bank, behind Chime (Casper, Dec 23): five
@@ -829,10 +790,12 @@ static func _viewport_wall(pivot: Node3D, width: float, dist: float, info: Dicti
 	space.mesh = qm
 	space.position = Vector3(0, 2.6, dist + 6.0)
 	space.rotation.y = PI
-	var sm := ShaderMaterial.new()
-	sm.shader = Shader.new()
-	sm.shader.code = SPACE_SHADER
-	space.material_override = sm
+	var dm := ShaderMaterial.new()
+	dm.shader = Shader.new()
+	dm.shader.code = DOME_SHADER
+	dm.set_shader_parameter("pano", SpaceSkies.texture("bluehaze"))
+	dm.set_shader_parameter("turn", 0.74)       # (star clouds ahead, and its glow away to the left, where the light on that world is from)
+	space.material_override = dm
 	pivot.add_child(space)
 	_set_layer(space, TABLE_LAYER)
 	var dome := MeshInstance3D.new()
@@ -842,44 +805,22 @@ static func _viewport_wall(pivot: Node3D, width: float, dist: float, info: Dicti
 	sph.radial_segments = 48
 	sph.rings = 24
 	dome.mesh = sph
-	var dm := ShaderMaterial.new()
-	dm.shader = Shader.new()
-	dm.shader.code = DOME_SHADER
 	dome.material_override = dm
 	dome.position = Vector3(0, 2.6, 0)
 	pivot.add_child(dome)
 	_set_layer(dome, OVERHEAD_LAYER)
 	info.window_space = space
 	info.window_dome = dome
-	# A planet hanging outside: Casper's model if it's there, else a sphere.
-	var planet := Models.load_model(PLANET_MODELS)
-	if planet == null:
-		var pm := MeshInstance3D.new()
-		var s := SphereMesh.new()
-		s.radius = 2.4
-		s.height = 4.8
-		pm.mesh = s
-		pm.material_override = Models.mat(Color("2b4a6b"), 0.0, 0.9)
-		planet = pm
-	else:
-		# Scale by height: the model has moons spread out sideways.
-		var b := Models.bounds(planet, Transform3D.IDENTITY)
-		var k: float = 5.4 / max(b.size.y, 0.001)
-		var holder := Node3D.new()
-		planet.scale = Vector3.ONE * k
-		holder.add_child(planet)
-		Models.play_loop(planet, 0.05)
-		planet = holder
-	planet.position = Vector3(1.8, 1.4, dist + 5.5)
+	# The world she's over, painted like the ones in the space battles. (Far off
+	# and big, not close and small, so it hangs still while you walk about.)
+	var way := Vector3(0.3, 0.7, dist + 5.5) * PLANET_OUT
+	var turned := pivot.global_basis if pivot.is_inside_tree() else pivot.basis
+	var planet := PlanetGlobe.make("naboo", 3.3 * PLANET_OUT, turned * -way, turned * Vector3(0.6, 0.45, -0.8), 1, 1024, "window")
+	planet.position = way
+	planet.basis = turned.inverse()       # (its shader counts in the world's directions)
 	pivot.add_child(planet)
-	info.window_planet = planet
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color("ffe2c0")
-	sun.light_energy = 1.3
-	sun.light_cull_mask = 1 << 1
-	pivot.add_child(sun)
 	_set_layer(planet, 2)
-	sun.rotation_degrees = Vector3(-10, 145, 0)
+	info.window_planet = planet
 	# Starlight through the glass, faintly blue.
 	var glow := OmniLight3D.new()
 	glow.light_color = Color("6f8fc8")
@@ -906,6 +847,7 @@ static func set_outside(info: Dictionary, canyon: bool) -> void:
 			var cm := ShaderMaterial.new()
 			cm.shader = Shader.new()
 			cm.shader.code = CANYON_SHADER
+			cm.set_shader_parameter("view", load(CANYON_VIEW))
 			# (from the middle of the war room: the dome itself follows you about down in the hangar)
 			var out := (info.window_space as Node3D).global_position
 			out.y = 0.0
@@ -947,7 +889,7 @@ static func _door_wall(pivot: Node3D, width: float, dist: float, info: Dictionar
 	_box(pivot, Vector3(door_w, HEIGHT - door_h, 0.24), Vector3(0, (HEIGHT + door_h) / 2.0, dist + 0.12), Models.mat(WALL, 0.5, 0.6))
 	for s in [-1.0, 1.0]:
 		ShipKit.wall(pivot, "WallAstra_Straight_Flat", Vector3(s * 1.95, 0, dist), Vector3(s * width / 2.0, 0, dist), Vector3.FORWARD, "war", 3.0, 3.0)
-	ShipKit.tops(pivot, "TopCables_Straight", Vector3(-width / 2.0, 0, dist), Vector3(width / 2.0, 0, dist), Vector3.FORWARD, "war", 3.0, HEIGHT, 3.4)
+	_tops(pivot, width, dist)
 	# Two heavy leaves meeting in the middle, sliding into the wall's thickness
 	# (v0.81: modelled ones, ShipKit.leaves).
 	var leaves := ShipKit.leaves(pivot, "Lift", Vector3(0, 0, dist + 0.1), door_w - 0.14, Color("5c6673"), ORANGE, 1)
@@ -1058,7 +1000,7 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	root.name = "Annex"
 	pivot.add_child(root)
 	info.annex = root
-	var wall := Models.mat(Color("181f29"), 0.5, 0.6)
+	var wall := ShipKit.metal(Color("181f29"), 0.35, 0.6, "satin")
 	var trim := Models.mat(TRIM, 0.6, 0.45)
 	var dark := Models.mat(DARK, 0.6, 0.5)
 	var z0 := dist + 0.24                  # the far face of the room's wall
@@ -1097,6 +1039,10 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	_wall_slab(root, info, Vector3(HALL_X.x - 0.1, 0, BUNK_DOOR.y), Vector3(HALL_X.x - 0.1, 0, zb), wall)
 	_box(root, Vector3(0.2, ANNEX_H - BUNK_H, BUNK_DOOR.y - BUNK_DOOR.x), Vector3(HALL_X.x - 0.1, (ANNEX_H + BUNK_H) / 2.0, (BUNK_DOOR.x + BUNK_DOOR.y) / 2.0), wall)
 	ShipKit.casing(root, root, "Bunk", Vector3(HALL_X.x - 0.1, 0, (BUNK_DOOR.x + BUNK_DOOR.y) / 2.0), -PI / 2.0, Color("66727f"), Color("8a857c"), ORANGE)
+	for e in [[HALL_X.x, BUNK_DOOR, BUNK_H, 1.0, "hall"], [BUNK_X.y, BUNK_DOOR, BUNK_H, -1.0, "bunk_wall"], [HALL_X.y, LOCK_DOOR, LOCK_H, -1.0, "hall"], [LOCK_X.x, LOCK_DOOR, LOCK_H, 1.0, "lock_wall"]]:
+		_over_door(root, e[0], e[1], e[2], e[3], e[4])
+	_jambs(root, (HALL_X.x + BUNK_X.y) / 2.0, BUNK_DOOR, BUNK_H, Color("8a857c"))
+	_jambs(root, (HALL_X.y + LOCK_X.x) / 2.0 + 0.05, LOCK_DOOR, LOCK_H, Color("717d80"))
 	# Ribs, a low light strip each side and a pipe run along the right wall.
 	# (v0.81: bolted arches, clear of the two doorways)
 	for z in [z0 + 0.38, 10.68, 13.78]:
@@ -1168,14 +1114,14 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	_wall_slab(root, info, Vector3(BUNK_X.x - 0.1, 0, BUNK_Z.x - 0.2), Vector3(BUNK_X.x - 0.1, 0, zb), wall)
 	_wall_slab(root, info, Vector3(BUNK_X.x - 0.2, 0, BUNK_Z.x - 0.1), Vector3(HALL_X.x - 0.2, 0, BUNK_Z.x - 0.1), wall)
 	_wall_slab(root, info, Vector3(BUNK_X.x - 0.2, 0, BUNK_Z.y + 0.1), Vector3(HALL_X.x - 0.2, 0, BUNK_Z.y + 0.1), wall)
-	# v0.57: the kit's banded walls (the bunks and lockers stand in front of
-	# their deepest part), plates on the floor and the ceiling.
-	var bf := float(ShipKit.DEPTH.WallBand_Straight)
-	ShipKit.wall(root, "WallBand_Straight", Vector3(BUNK_X.x, 0, BUNK_Z.x), Vector3(BUNK_X.x, 0, BUNK_Z.y), Vector3.RIGHT, "bunk", ANNEX_H, 2.8)
-	ShipKit.wall(root, "WallBand_Straight", Vector3(BUNK_X.x, 0, BUNK_Z.x), Vector3(BUNK_X.y, 0, BUNK_Z.x), Vector3.BACK, "bunk", ANNEX_H, 2.8)
-	ShipKit.wall(root, "WallBand_Straight", Vector3(BUNK_X.x, 0, BUNK_Z.y), Vector3(BUNK_X.y, 0, BUNK_Z.y), Vector3.FORWARD, "bunk", ANNEX_H, 2.8)
+	# v0.57: the kit's walls (the bunks and lockers stand in front of their
+	# deepest part), plates on the floor and the ceiling.
+	var bf := f
+	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(BUNK_X.x, 0, BUNK_Z.x), Vector3(BUNK_X.x, 0, BUNK_Z.y), Vector3.RIGHT, "bunk_wall", ANNEX_H, 2.8)
+	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(BUNK_X.x, 0, BUNK_Z.x), Vector3(BUNK_X.y, 0, BUNK_Z.x), Vector3.BACK, "bunk_wall", ANNEX_H, 2.8)
+	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(BUNK_X.x, 0, BUNK_Z.y), Vector3(BUNK_X.y, 0, BUNK_Z.y), Vector3.FORWARD, "bunk_wall", ANNEX_H, 2.8)
 	for e in [[BUNK_Z.x, BUNK_DOOR.x - 0.12], [BUNK_DOOR.y + 0.12, BUNK_Z.y]]:
-		ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(BUNK_X.y, 0, e[0]), Vector3(BUNK_X.y, 0, e[1]), Vector3.LEFT, "bunk", ANNEX_H, 2.8)
+		ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(BUNK_X.y, 0, e[0]), Vector3(BUNK_X.y, 0, e[1]), Vector3.LEFT, "bunk_wall", ANNEX_H, 2.8)
 	ShipKit.deck(root, "Platform_Metal2", Vector2(BUNK_X.x, BUNK_Z.x), Vector2(HALL_X.x, BUNK_Z.y), 0.012, "bunk_deck", 1.9)
 	ShipKit.deck(root, "Platform_DarkPlates", Vector2(BUNK_X.x, BUNK_Z.x), Vector2(BUNK_X.y, BUNK_Z.y), ANNEX_H - 0.015, "ceil", 1.9, true)
 	ShipKit.probe(root, Vector3(bx, ANNEX_H / 2.0, bz), Vector3(bw + 0.2, ANNEX_H + 0.2, bl + 0.2), Color("a08870"), 0.42)
@@ -1255,6 +1201,42 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 			(l as Light3D).light_cull_mask = 1 << (ANNEX_LAYER - 1)
 
 
+## The wall over a doorway of the annex: plates in the room's own paint, from
+## the casing up to the ceiling. (x: the wall's face, way: into the room.)
+static func _over_door(root: Node3D, x: float, z: Vector2, h: float, way: float, paint: String) -> void:
+	var foot := Vector3(x + way * 0.1, h + 0.13, 0)
+	ShipKit.strip(root, "ShortWall_MetalPlates_Straight", foot + Vector3(0, 0, z.x - 0.14), foot + Vector3(0, 0, z.y + 0.14), Vector3(way, 0, 0), paint, ANNEX_H - foot.y, 1.0, 1.7)
+
+
+## Both sides of a doorway as you walk through it: three bolted plates up each,
+## on a dark lining, where the casing's bare edge was.
+static func _jambs(root: Node3D, x: float, z: Vector2, h: float, paint: Color) -> void:
+	var plate := ShipKit.metal(Color("4a5564").lerp(paint, 0.45), 0.3, 0.6, "satin")
+	var dark := ShipKit.metal(Color("1d232b"), 0.35, 0.5, "satin")
+	var bolt := CylinderMesh.new()
+	bolt.top_radius = 0.008
+	bolt.bottom_radius = 0.009
+	bolt.height = 0.008
+	bolt.radial_segments = 6
+	bolt.rings = 0
+	var tall := (h - 0.16) / 3.0
+	for s in [-1.0, 1.0]:
+		var face := z.x if s < 0.0 else z.y
+		_box(root, Vector3(0.33, h - 0.13, 0.012), Vector3(x, 0.03 + (h - 0.13) / 2.0, face - s * 0.004), dark)
+		for k in 3:
+			var mid := Vector3(x, 0.045 + tall * (k + 0.5), face - s * 0.012)
+			# (split down the middle, where the wall's two halves meet)
+			for side in [-1.0, 1.0]:
+				_box(root, Vector3(0.143, tall - 0.022, 0.046), mid + Vector3(side * 0.079, 0, s * 0.012), plate)
+				for y in [-0.5, 0.5]:
+					var b := MeshInstance3D.new()
+					b.mesh = bolt
+					b.material_override = dark
+					b.position = mid + Vector3(side * 0.118, y * (tall - 0.11), -s * 0.012)
+					b.rotation.x = PI / 2.0
+					root.add_child(b)
+
+
 ## A wall in the annex from a to b (on the floor), floor to ceiling, solid.
 ## The medbay (v0.54, Casper: "where the barracks bit is with the new boys,
 ## lets make a medbay of some sorts where Cider can chill"): two beds, a bacta
@@ -1294,11 +1276,14 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(MED_X.x, 0, MED_Z.y), Vector3(MED_X.y, 0, MED_Z.y), Vector3.FORWARD, "med", ANNEX_H)
 	for e in [[MED_X.x, hx - 0.86], [hx + 0.86, MED_X.y]]:
 		ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(e[0], 0, MED_Z.x), Vector3(e[1], 0, MED_Z.x), Vector3.BACK, "med", ANNEX_H, 2.6)
+	var over_door := MED_H + 0.13
+	ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(hx - 0.86, over_door, MED_Z.x + 0.08), Vector3(hx + 0.86, over_door, MED_Z.x + 0.08), Vector3.BACK, "med", ANNEX_H - over_door, 1.0, 1.7)
 	ShipKit.deck(root, "Platform_Metal2", Vector2(MED_X.x, MED_Z.x - 0.3), Vector2(MED_X.y, MED_Z.y), 0.012, "med_deck", 1.9)
 	ShipKit.deck(root, "Platform_DarkPlates", Vector2(MED_X.x, MED_Z.x), Vector2(MED_X.y, MED_Z.y), ANNEX_H - 0.015, "ceil", 1.9, true)
 	ShipKit.probe(root, Vector3(mx, ANNEX_H / 2.0, mz), Vector3(mw + 0.2, ANNEX_H + 0.2, ml + 0.2), Color("b4c6d0"), 0.5)
 	_box(root, Vector3(0.02, 0.025, ml - 0.3), Vector3(MED_X.y - f - 0.01, 0.1, mz), _emit(Color("8fe8c8"), 0.8))
 	_box(root, Vector3(mw - 0.3, 0.025, 0.02), Vector3(mx, 0.1, MED_Z.y - f - 0.01), _emit(Color("8fe8c8"), 0.8))
+	var shell := root.get_child_count()
 	# v0.57: a padded examination bed for Marker with a curtain on the door's
 	# side and a vital signs monitor, and an operating table under its surgical
 	# arms in the middle (Casper: "medbay of some sorts where Cider can chill").
@@ -1368,12 +1353,12 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 		ShipKit.prop(root, "locker", "LockerShut", Vector3(MED_X.y - f - 0.27, 0, cz), -PI / 2.0, Color(1.9, 1.85, 1.75))
 		_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(MED_X.y - 0.3, 0, cz))), Vector3(0.6, 0, 0.58))
 	var counter_at := Vector3(MED_X.y - f - 0.32, 0, MED_Z.x + 3.22)
-	_box(root, Vector3(0.6, 0.82, 1.9), counter_at + Vector3(0.02, 0.45, 0), Models.mat(Color("8d9aa3"), 0.2, 0.55))
-	_box(root, Vector3(0.68, 0.05, 1.96), counter_at + Vector3(0, 0.885, 0), Models.mat(Color("dfe5e9"), 0.1, 0.35))
+	_box(root, Vector3(0.6, 0.82, 1.9), counter_at + Vector3(0.02, 0.45, 0), ShipKit.metal(Color("8d9aa3"), 0.2, 0.55, "satin"))
+	_box(root, Vector3(0.68, 0.05, 1.96), counter_at + Vector3(0, 0.885, 0), ShipKit.metal(Color("dfe5e9"), 0.1, 0.4, "satin"))
 	_box(root, Vector3(0.56, 0.08, 1.86), counter_at + Vector3(0.04, 0.04, 0), dark)
 	for k in 3:
 		for d in 3:
-			_box(root, Vector3(0.02, 0.22, 0.58), counter_at + Vector3(-0.29, 0.22 + d * 0.25, -0.62 + k * 0.62), Models.mat(Color("c3ccd2"), 0.2, 0.5))
+			_box(root, Vector3(0.02, 0.22, 0.58), counter_at + Vector3(-0.29, 0.22 + d * 0.25, -0.62 + k * 0.62), ShipKit.metal(Color("c3ccd2"), 0.2, 0.5, "satin"))
 			_box(root, Vector3(0.03, 0.02, 0.2), counter_at + Vector3(-0.31, 0.28 + d * 0.25, -0.62 + k * 0.62), dark)
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, counter_at)), Vector3(0.64, 0, 1.9))
 	ShipKit.prop(root, "ammo", "Ammo", counter_at + Vector3(0, 0.91, -0.35), 0.15, Color.WHITE, 0.55)
@@ -1391,7 +1376,8 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	# Clean, cool light.
 	for k in 2:
 		var lz := MED_Z.x + 1.6 + k * 2.6
-		ShipKit.lamp(root, Vector3(mx - 0.4, ANNEX_H - 0.8, lz), Color("e6f0ff"), 1.5, 6.5, lz > MED_Z.x + 2.5)
+		# (their shadows faint: he who lies on the table is close under it, and his lay across the deck twice his size)
+		ShipKit.lamp(root, Vector3(mx - 0.4, ANNEX_H - 0.8, lz), Color("e6f0ff"), 1.5, 6.5, lz > MED_Z.x + 2.5).shadow_opacity = 0.35
 	# (v0.81: the second panel hung through the surgical arms' ring, Casper: it
 	# "clips through the light". Its place is over the desks now, and the ring
 	# has a lamp of its own.)
@@ -1409,6 +1395,20 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 		bulb.material_override = _emit(Color("f2fbff"), 1.3)
 		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(bulb)
+	# The one lamp with a shadow hangs in the middle of all this: the arms, the
+	# screen, a drip stand lay on the pale walls bigger than they are, with
+	# stepped edges. So only the men throw one (and the walls, for the rooms next
+	# door), and what stands on the deck has a soft dark under it.
+	for i in range(shell, root.get_child_count()):
+		_no_shadow(root.get_child(i))
+	_shade(root, [
+		[beds[1], Vector2(1.9, 0.86), 0.0, 0.42, 0.42], [beds[1] + Vector3(0.02, 0, 0), Vector2(0.62, 0.62), 0.0, 0.6, 0.14],
+		[beds[0], Vector2(1.8, 0.74), 0.0, 0.55, 0.30],
+		[Vector3(MED_X.x + 0.62, 0, 17.98), Vector2(0.42, 0.42), 0.0, 0.45, 0.16],
+		[drum_at, Vector2(0.44, 0.44), 0.4, 0.7, 0.14],
+		[Vector3(MED_X.x + 0.5, 0, 20.35), Vector2(0.5, 1.0), 0.0, 0.5, 0.22],
+		[tank_at, Vector2(1.0, 1.0), 0.0, 0.7, 0.24], [term_at, Vector2(0.86, 0.6), 0.0, 0.7, 0.20],
+		[Vector3(MED_X.y - f - 0.27, 0, MED_Z.x + 1.22), Vector2(0.52, 1.80), 0.0, 0.7, 0.20], [counter_at, Vector2(0.62, 1.92), 0.0, 0.7, 0.20]])
 	# Where Cider stands and Marker sits (room space).
 	var marker_at := beds[0] + Vector3(0.25, 0.18, 0.12)   # well onto the mattress (Casper: "sit a bit more on the bed")
 	var cider_at := Vector3(beds[0].x + 0.55, 0, 18.5)
@@ -1447,13 +1447,17 @@ static func _locker_room(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	_wall_slab(root, info, Vector3(HALL_X.y + 0.2, 0, LOCK_Z.y + 0.1), Vector3(LOCK_X.y + 0.2, 0, LOCK_Z.y + 0.1), wall)
 	# v0.57: the kit's panels where no locker stands, plates and lamps.
 	for e in [[LOCK_Z.x, LOCK_DOOR.x - 0.12], [LOCK_DOOR.y + 0.12, LOCK_Z.y]]:
-		ShipKit.wall(root, "WallBand_Straight", Vector3(LOCK_X.x, 0, e[0]), Vector3(LOCK_X.x, 0, e[1]), Vector3.RIGHT, "lock", ANNEX_H, 2.8)
-	ShipKit.wall(root, "WallBand_Straight", Vector3(LOCK_X.x, 0, LOCK_Z.x), Vector3(LOCK_X.y, 0, LOCK_Z.x), Vector3.BACK, "lock", ANNEX_H, 2.8)
-	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(LOCK_X.y, 0, LOCK_Z.x), Vector3(LOCK_X.y, 0, LOCK_Z.y), Vector3.LEFT, "lock", ANNEX_H, 2.8)
-	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(LOCK_X.x, 0, LOCK_Z.y), Vector3(LOCK_X.y, 0, LOCK_Z.y), Vector3.FORWARD, "lock", ANNEX_H, 2.8)
+		ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(LOCK_X.x, 0, e[0]), Vector3(LOCK_X.x, 0, e[1]), Vector3.RIGHT, "lock_wall", ANNEX_H, 2.8)
+	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(LOCK_X.x, 0, LOCK_Z.x), Vector3(LOCK_X.y, 0, LOCK_Z.x), Vector3.BACK, "lock_wall", ANNEX_H, 2.8)
+	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(LOCK_X.y, 0, LOCK_Z.x), Vector3(LOCK_X.y, 0, LOCK_Z.y), Vector3.LEFT, "lock_wall", ANNEX_H, 2.8)
+	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(LOCK_X.x, 0, LOCK_Z.y), Vector3(LOCK_X.y, 0, LOCK_Z.y), Vector3.FORWARD, "lock_wall", ANNEX_H, 2.8)
 	ShipKit.deck(root, "Platform_Metal2", Vector2(LOCK_X.x - 0.2, LOCK_Z.x), Vector2(LOCK_X.y, LOCK_Z.y), 0.012, "lock_deck", 1.8)
 	ShipKit.deck(root, "Platform_DarkPlates", Vector2(LOCK_X.x, LOCK_Z.x), Vector2(LOCK_X.y, LOCK_Z.y), ANNEX_H - 0.015, "ceil", 1.8, true)
 	ShipKit.probe(root, Vector3(lx, ANNEX_H / 2.0, lz), Vector3(lw + 0.2, ANNEX_H + 0.2, ll + 0.2), Color("90a0a8"), 0.45)
+	# Two pipes high up along the wall nothing stands against, from one side of the
+	# room to the other, over the lockers.
+	for e in [[2.44, 0.052, Color("4a5357")], [2.29, 0.034, Color("5d4a3c")]]:
+		_pipe(root, Vector3(LOCK_X.x, e[0], LOCK_Z.x + 0.20), Vector3(LOCK_X.y, e[0], LOCK_Z.x + 0.20), e[1], e[2], 1.0, 0.09)
 	# Lockers: down the far wall, and along the back. [where, yaw, open?]
 	var rows := []
 	for k in 8:
@@ -1498,8 +1502,10 @@ static func _locker_room(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	for x in [-0.27, 0.27]:
 		_mount(rack, "dc15a", Vector3(x, 1.0, -0.24))
 	_peg(rack, _xf(pivot, rack.transform), Vector3(0, 1.3, -0.24), info, "lock")
-	ShipKit.prop(root, "ammo", "Ammo", Vector3(LOCK_X.y - 1.0, 0, LOCK_Z.x + 0.42), PI / 2.0)
-	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(LOCK_X.y - 1.0, 0, LOCK_Z.x + 0.42))), Vector3(1.1, 0, 0.6))
+	var case_at := Vector3(LOCK_X.y - 1.16, 0, LOCK_Z.x + 0.44)       # (clear of the lockers)
+	ShipKit.prop(root, "ammo", "Ammo", case_at, PI / 2.0, Color(0.80, 0.82, 0.84))
+	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, case_at)), Vector3(1.1, 0, 0.6))
+	_shade(root, [[case_at, Vector2(1.03, 0.52), 0.0, 0.85, 0.10], [case_at, Vector2(1.03, 0.52), 0.0, 0.55, 0.34]])
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(LOCK_X.x + 0.25, 0, LOCK_Z.x + 0.75))), Vector3(0.4, 0, 1.3))
 	# Light: two cool panels and lamps.
 	for e in [Vector3(lx, 0, LOCK_Z.x + 1.4), Vector3(lx, 0, LOCK_Z.y - 1.6)]:
@@ -1536,6 +1542,79 @@ static func _locker_room(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 		"lockers_len": ll,
 	}
 	info.lock_open = open1
+
+
+## A straight pipe from a to b, from wall to wall or from deck to roof: a collar
+## where it goes through, and every `step` metres a clamp that holds it to the
+## wall `off` behind it (the wall looks towards z+).
+static func _pipe(root: Node3D, a: Vector3, b: Vector3, r: float, col: Color, step: float, off: float) -> void:
+	var mat := ShipKit.metal(col, 0.35, 0.5, "satin")
+	var dark := ShipKit.metal(Color("2b3239"), 0.35, 0.5, "satin")
+	var way := (b - a).normalized()
+	EmptyBeds._tube(root, a, b, r, mat)
+	for e in [a, b]:
+		EmptyBeds._tube(root, e - way * 0.03, e + way * 0.03, r * 1.7, dark)
+	var n := maxi(1, roundi(a.distance_to(b) / step))
+	for k in n:
+		var at := a.lerp(b, (k + 0.5) / n)
+		EmptyBeds._tube(root, at - way * 0.022, at + way * 0.022, r + 0.009, dark)
+		_box(root, (way.abs() * 0.034) + (Vector3.ONE - way.abs() - Vector3.BACK) * r * 0.9 + Vector3(0, 0, off), at + Vector3(0, 0, -off / 2.0), dark)
+
+
+static var _shades: Material
+
+## The soft dark on the deck under what stands there, all in one mesh: [[where,
+## how big, turned how far, how dark, how far it spreads], ...]. A lamp's own
+## shadow has an edge like a knife, and most lamps here throw none at all.
+static func _shade(root: Node3D, spots: Array) -> void:
+	if _shades == null:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		_shades = m
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const STEPS := 9
+	const ROUND := 7
+	var base := 0
+	for e in spots:
+		var turn := Basis(Vector3.UP, float(e[2]))
+		var soft: float = e[4]
+		var deep := minf(soft * 0.7, minf(e[1].x, e[1].y) * 0.45)
+		var half: Vector2 = e[1] / 2.0 - Vector2(deep, deep)
+		for i in STEPS + 1:
+			var t := float(i) / STEPS
+			st.set_color(Color(0.004, 0.006, 0.010, float(e[3]) * (1.0 - smoothstep(0.0, 1.0, t))))
+			for q in 4:
+				for k in ROUND:
+					var a := (q + float(k) / (ROUND - 1)) * PI / 2.0
+					var c := Vector2(half.x * (1.0 if q in [0, 3] else -1.0), half.y * (1.0 if q < 2 else -1.0))
+					c += Vector2(cos(a), sin(a)) * (deep + soft) * t
+					st.add_vertex(e[0] + turn * Vector3(c.x, 0.0, c.y))
+		var m := ROUND * 4
+		for i in STEPS:
+			for k in m:
+				var a := base + i * m + k
+				var b := base + i * m + (k + 1) % m
+				for j in [a, a + m, b, b, a + m, b + m]:
+					st.add_index(j)
+		for k in range(1, m - 1):
+			for j in [base, base + k, base + k + 1]:
+				st.add_index(j)
+		base += (STEPS + 1) * m
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _shades
+	mi.position.y = 0.017
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+
+## What hangs close to a lamp, and would lie on the walls bigger than it is.
+static func _no_shadow(n: Node3D) -> void:
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false) + ([n] if n is MeshInstance3D else []):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func _wall_slab(root: Node3D, info: Dictionary, a: Vector3, b: Vector3, mat: Material) -> void:
@@ -1586,35 +1665,91 @@ static func _bunk(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, ya
 	# v0.57: two sleeping pods, one on the other, their fronts to +z, on a
 	# plinth so the lower mattress top is at 0.42 m. `front` turns the open
 	# side to the room for the bunks along the back wall.
-	var cloth := Models.mat(Color("5d6878"), 0.0, 0.95)
-	var sheet := Models.mat(Color("b9bfc7"), 0.0, 0.95)
-	var blanket := Models.mat(Color("3a4a61"), 0.0, 0.95)
 	_box(b, Vector3(2.1, 0.14, 0.86), Vector3(0, 0.07, 0), Models.mat(DARK, 0.5, 0.6))
-	for y in [0.14, 1.42]:
-		ShipKit.prop(b, "bunk", "Pod", Vector3(0, y, 0), 0.0, Color(1.7, 1.75, 1.85))
-		_box(b, Vector3(1.66, 0.12, 0.74), Vector3(0.22, y + 0.216, 0.02), cloth)
-		_box(b, Vector3(0.32, 0.09, 0.5), Vector3(0.84, y + 0.32, 0.0), sheet)
-		_box(b, Vector3(0.8, 0.03, 0.76), Vector3(-0.2, y + 0.29, 0.02), blanket)
+	var steel := ShipKit.metal(Color("44474a"), 0.3, 0.6, "satin")
+	for row in 2:
+		var y: float = [0.14, 1.42][row]
+		_pod_paint(ShipKit.prop(b, "bunk", "Pod", Vector3(0, y, 0), 0.0, Color(1.7, 1.75, 1.85)))
+		# Soft things (tools/bedding.py): no two beds next to each other are
+		# left the same way, and every pillow lies as somebody threw it down.
+		# The lower mattress comes out over the front of its pod, on its drawers: there
+		# is no room to sit under the panel of the upper one, so that's where they
+		# sit (Casper, Dec 28: "Dumpling still sits in the wall").
+		var kind: String = ["Low", "Up"][row]
+		var k := nth * 2 + row
+		_bedding(b, "Mattress" + kind, Vector3(0, y, 0))
+		_bedding(b, "Blanket%s%d" % [kind, (nth + row * 2) % 3], Vector3(0, y, 0))
+		_bedding(b, "Pillow%d" % (k % 3), Vector3(0.83 + 0.012 * sin(k * 2.3), y + 0.27, 0.02 * sin(k * 1.7)), 0.11 * sin(k * 2.9 + 0.6) + (PI if k % 4 > 1 else 0.0))
 		# A reading light in the pod's roof.
 		_box(b, Vector3(0.5, 0.015, 0.05), Vector3(0.45, y + 0.95, 0.1), _emit(Color("ffd9a8"), 1.3))
-	# The lower mattress comes out over the front of its pod, on a rail: there
-	# is no room to sit under the panel of the upper one, so that's where they
-	# sit (Casper, Dec 28: "Dumpling still sits in the wall").
+	# Two drawers for their kit under it, from the deck up to the mattress, and a
+	# rim along its foot. (The one in the corner has the end of another bunk
+	# before its pillow: one drawer.)
 	var end := 0.35 if nth == BUNK_CORNER else 0.97
 	var wide := end + 0.61
-	_box(b, Vector3(wide, 0.12, 0.17), Vector3(end - wide / 2.0, 0.356, 0.475), cloth)
-	_box(b, Vector3(wide, 0.028, 0.085), Vector3(end - wide / 2.0, 0.282, 0.5175), Models.mat(DARK, 0.5, 0.6))
-	_box(b, Vector3(0.8, 0.03, 0.166), Vector3(-0.2, 0.43, 0.483), blanket)
-	_box(b, Vector3(0.8, 0.115, 0.012), Vector3(-0.2, 0.3875, 0.566), blanket)
+	var dark := ShipKit.metal(Color("1d2024"), 0.35, 0.5, "satin")
+	_box(b, Vector3(wide, 0.25, 0.10), Vector3(end - wide / 2.0, 0.165, 0.465), dark)
+	_box(b, Vector3(wide + 0.012, 0.022, 0.13), Vector3(end - wide / 2.0, 0.297, 0.487), steel)
+	var n := 1 if nth == BUNK_CORNER else 2
+	var each := (wide - 0.03) / n
+	for k in n:
+		var x := end - 0.015 - each * (k + 0.5)
+		_box(b, Vector3(each - 0.018, 0.215, 0.014), Vector3(x, 0.166, BUNK_DRAWER - 0.007), steel)
+		# (a grip let into it)
+		_box(b, Vector3(0.20, 0.036, 0.004), Vector3(x, 0.105, BUNK_DRAWER + 0.001), dark)
+		_box(b, Vector3(0.19, 0.012, 0.014), Vector3(x, 0.117, BUNK_DRAWER + 0.004), steel)
 	EmptyBeds.bunk(b, nth)
 	# Rungs up the end, by the shelves.
 	for k in 4:
-		_box(b, Vector3(0.3, 0.03, 0.05), Vector3(-0.93, 0.55 + k * 0.32, 0.5), Models.mat(Color("8f979f"), 0.6, 0.4))
+		_box(b, Vector3(0.3, 0.03, 0.05), Vector3(-0.93, 0.55 + k * 0.32, 0.5), ShipKit.metal(Color("8f979f"), 0.35, 0.5, "satin"))
 	_solid(info, _xf(pivot, b.transform), Vector3(2.2, 0, 1.0))
 	# Room for a man on the lower mattress, his helmet and his pack beside it.
 	# (in the two corners he sits further from the end of the next bunk)
 	var sits := -0.28 if nth in [0, BUNK_CORNER] else -0.1
 	_bed(info, _xf(pivot, b.transform), "bunk", Vector3(0.22, 0.41, 0.02), Vector3(sits, 0, BUNK_SEAT), Vector3(0.68, 0, 0.66), Vector3(0.24, 0, 0.7))
+
+
+static var _beds := {}          # a piece of bedding -> its Mesh
+static var _cloths := {}        # what it's made of -> material
+static var _pod: Material
+
+## A mattress, a blanket or a pillow, in its pod's own frame.
+static func _bedding(b: Node3D, name: String, at: Vector3, yaw := 0.0) -> void:
+	if _beds.is_empty():
+		var scene := (load("res://assets/env/props/ship/bedding.glb") as PackedScene).instantiate()
+		for mi in scene.find_children("*", "MeshInstance3D", true, false):
+			_beds[String(mi.name)] = (mi as MeshInstance3D).mesh
+		scene.free()
+		# [picture, how many of it to the metre (a blanket has one of its own), colour]
+		for e in [["Mattress", "bed_linen", 4.0, Color(0.42, 0.47, 0.54)], ["Pillow", "bed_linen", 2.0, Color(0.74, 0.76, 0.79)], ["Blanket", "bed_wool", 1.0, Color(0.62, 0.62, 0.64)]]:
+			var m := StandardMaterial3D.new()
+			m.albedo_color = e[3]
+			m.vertex_color_use_as_albedo = true
+			m.albedo_texture = load(ShipKit.SKIN + String(e[1]) + ".jpg")
+			m.normal_enabled = true
+			m.normal_texture = load(ShipKit.SKIN + String(e[1]) + "_n.jpg")
+			m.roughness = 1.0
+			m.metallic_specular = 0.15
+			m.uv1_scale = Vector3(e[2], e[2], 1.0)
+			_cloths[e[0]] = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = _beds.get(name)
+	for kind: String in _cloths:
+		if name.begins_with(kind):
+			mi.material_override = _cloths[kind]
+	mi.position = at
+	mi.rotation.y = yaw
+	b.add_child(mi)
+
+
+## The pods' orange boards turned down (tools/bunk_panels.py): under these lamps
+## the drawings on them washed out to cream, all the way down the wall.
+static func _pod_paint(pod: Node3D) -> void:
+	for mi: MeshInstance3D in pod.find_children("*", "MeshInstance3D", true, false):
+		if _pod == null:
+			_pod = mi.get_active_material(0).duplicate()
+			(_pod as BaseMaterial3D).albedo_texture = load("res://assets/env/props/ship/bunk_paint.jpg")
+		mi.set_surface_override_material(0, _pod)
 
 
 ## A bed somebody can lie in (CrewRest): `mid` is the middle of its mattress,
@@ -1705,11 +1840,17 @@ static func _ceiling(room: Node3D, apothem: float) -> void:
 		var a := i * step + step / 2.0
 		var r0 := 1.45
 		var r1 := apothem / cos(step / 2.0) - 0.4
-		var beam := _box(over, Vector3(0.32, 0.36, r1 - r0), Vector3(sin(a) * (r0 + r1) / 2.0, HEIGHT - 0.3, cos(a) * (r0 + r1) / 2.0), Models.mat(Color("10151c"), 0.6, 0.5))
+		var beam := _box(over, Vector3(0.32, 0.36, r1 - r0), Vector3(sin(a) * (r0 + r1) / 2.0, HEIGHT - 0.3, cos(a) * (r0 + r1) / 2.0), Models.mat(Color("1a222c"), 0.5, 0.55))
 		beam.rotation.y = a
 		# Hanging lamps along the beams, between the dais and the walls.
 		var lamp := _box(over, Vector3(0.5, 0.05, 0.16), Vector3(sin(a) * 4.6, HEIGHT - 0.5, cos(a) * 4.6), _emit(Color("cfe4ff"), 0.9))
 		lamp.rotation.y = a + PI / 2.0
+		# What they throw up at the ceiling and the upper walls: dim and blue, and
+		# on nothing below, so the holotable stays what you look at.
+		if i % 2 == 0:
+			var up := ShipKit.lamp(over, Vector3(sin(a) * 4.6, HEIGHT - 1.5, cos(a) * 4.6), Color("8fb0e0"), UPLIGHT, 7.0, false)
+			up.light_specular = 0.12
+			up.light_cull_mask = 1 << (OVERHEAD_LAYER - 1)
 	var ring := MeshInstance3D.new()
 	var rt := TorusMesh.new()
 	rt.inner_radius = 4.45
@@ -1718,7 +1859,7 @@ static func _ceiling(room: Node3D, apothem: float) -> void:
 	ring.mesh = rt
 	ring.scale.y = 0.8
 	ring.position.y = HEIGHT - 0.3
-	ring.material_override = Models.mat(Color("10151c"), 0.6, 0.5)
+	ring.material_override = Models.mat(Color("1a222c"), 0.5, 0.55)
 	over.add_child(ring)
 	_set_layer(over, OVERHEAD_LAYER)
 

@@ -194,6 +194,8 @@ func _init() -> void:
 	_vp.size = Vector2i(1280, 720)
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_vp.audio_listener_enable_3d = true
+	_vp.positional_shadow_atlas_size = 4096      # (a man's face stands close to you here: at 2048 his shadow was steps)
+	_vp.positional_shadow_atlas_16_bits = false  # (as fine as that, 16 bits ruled large walls with lines)
 	add_child(_vp)
 	_rect = TextureRect.new()
 	_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -1339,6 +1341,8 @@ func _talks(m: LiveMan, text: String) -> void:
 	if m.man.flow != null:
 		m.man.flow.talking = true
 	var g := GesturePick.for_line(text)
+	if m is ShipCaller:
+		g = (m as ShipCaller).hands(g)
 	if m.comms != null and m.comms.busy():
 		# (one hand at his helmet: he doesn't wave the other one about, his head has to do)
 		if m.body != null:

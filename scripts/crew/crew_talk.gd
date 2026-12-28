@@ -534,6 +534,7 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 	if m != null:
 		if next != "":
 			crew.turn_to(m, head_of(next) - Vector3(0, 1.62, 0))
+		crew.sway(m)
 		if low:
 			crew.sit_talking(m)
 	if rig is MessCook:
@@ -545,6 +546,8 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 			var g := _move_for(text)
 			if g != "":
 				rig.gesture(g)
+			elif m != null and m.body != null and not low:
+				m.body.has_word(box.line.total)
 	elif not crew.nods(id) and (m == null or m.doing == CrewWalk.STAY) and room.can_gesture(rig):
 		var g := _move_for(text)
 		if g != "":

@@ -279,13 +279,22 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		laat.position = LAAT_AT + Vector3(0, -LAAT_LOW + LAAT_LIFT, 0)
 	else:
 		RoomDressing._box(root, Vector3(LAAT_BODY.x * 2.0, 3.0, LAAT_BODY.y), pc + Vector3(0, 1.8, 0), Models.mat(Color("8e938d"), 0.3, 0.6))
-	# Her skids, and the pad's lights under her.
+	# What she stands on: two low cradles across the deck, their rubber pads
+	# up against the flat of her belly (it's 32 cm off the deck there).
 	var blocks := 0
-	for e in [Vector3(-1.4, 0, -3.5), Vector3(1.4, 0, -3.5), Vector3(-1.4, 0, 5.0), Vector3(1.4, 0, 5.0)]:
-		# (v0.81: yellow blocks on steel feet, where there were black boxes)
-		RoomDressing._box(root, Vector3(0.42, LAAT_LIFT + 0.08, 1.3), LAAT_AT + e + Vector3(0, (LAAT_LIFT + 0.08) / 2.0 + 0.12, 0), Models.mat(Color("a8842a"), 0.2, 0.6)).name = "PadBlock%d" % blocks
-		RoomDressing._box(root, Vector3(0.66, 0.12, 1.6), LAAT_AT + e + Vector3(0, 0.06, 0), Models.mat(Color("6d7783"), 0.35, 0.5)).name = "PadBlock%d" % (blocks + 4)
-		blocks += 1
+	var yellow_steel := Models.mat(Color("a8842a"), 0.2, 0.6)
+	var steel := Models.mat(Color("6d7783"), 0.35, 0.5)
+	var rubber := Models.mat(Color("1a1c1f"), 0.0, 0.95)
+	for z: float in [-2.75, 1.9]:
+		var bits := [[Vector3(2.7, 0.11, 0.3), Vector3(0, 0.125, z), yellow_steel]]
+		for side: float in [-1.0, 1.0]:
+			bits.append([Vector3(0.62, 0.07, 0.95), Vector3(side * 0.98, 0.035, z), steel])
+			bits.append([Vector3(0.36, 0.13, 0.52), Vector3(side * 0.86, 0.225, z), steel])
+			bits.append([Vector3(0.46, 0.05, 0.72), Vector3(side * 0.86, LAAT_LIFT + 0.005, z), rubber])
+			bits.append([Vector3(0.05, 0.17, 0.36), Vector3(side * 1.36, 0.125, z), steel])
+		for b: Array in bits:
+			RoomDressing._box(root, b[0], LAAT_AT + (b[1] as Vector3), b[2]).name = "PadBlock%d" % blocks
+			blocks += 1
 	# (close in, so the crew can get at her: her hull, and the ball turrets
 	# either side of the doors)
 	var craft_box: int = info.boxes.size()
@@ -299,12 +308,9 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	cart.name = "FuelCart"
 	cart.position = cart_at
 	root.add_child(cart)
-	RoomDressing._box(cart, Vector3(1.0, 0.76, 1.8), Vector3(0, 0.48, 0), Models.mat(Color("8a2c22"), 0.4, 0.55))
-	RoomDressing._box(cart, Vector3(1.04, 0.1, 1.84), Vector3(0, 0.85, 0), trim)
-	# (a bent hatch on the end of it, that somebody's always beating flat)
-	RoomDressing._box(cart, Vector3(0.42, 0.025, 0.3), Vector3(0.02, 0.912, 0.7), Models.mat(Color("8e938d"), 0.35, 0.5)).rotation = Vector3(0.05, 0.12, 0.03)
+	FuelCart.build(cart)
 	for w in [Vector3(-0.5, 0.15, -0.6), Vector3(0.5, 0.15, -0.6), Vector3(-0.5, 0.15, 0.6), Vector3(0.5, 0.15, 0.6)]:
-		_wheel(cart, w, dark)
+		FuelCart.wheel(cart, w)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, cart_at + Vector3(0, 0.48, 0)), Vector3(1.1, 0, 1.9))
 	# (What makes way when the attack shuttle stands here, and what there is
 	# to walk into then: craft_in.)
@@ -314,21 +320,26 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		RoomDressing._solid(hers, Transform3D(Basis.IDENTITY, SHUTTLE_AT + (e[0] as Vector3)), e[1])
 	RoomDressing._solid(hers, Transform3D(Basis(Vector3.UP, CART_TURN), CART_ASIDE), Vector3(1.1, 0, 1.9))
 	info.shuttle_boxes = hers.boxes
-	var hose_from := cart_at + Vector3(-0.5, 0.05, 0)
-	var hose_to := LAAT_AT + Vector3(LAAT_BODY.x - 0.2, 0.05, 1.5)
+	# The hose: out of the pump, down onto the deck, and up into her side aft of
+	# the door. (Its mesh runs along y from the cart to her: CraftSwap winds it
+	# in by pulling that short.)
+	var hose_from := cart_at + Vector3(-0.5, 0.05, 0.62)
+	var hose_to := LAAT_AT + Vector3(1.86, 0.05, 2.6)
 	info.hose_from = hose_from
+	# (placed in the deck's own space: the hangar scenes build this room outside the tree)
+	var lies := Transform3D(Basis.looking_at(hose_to - hose_from, Vector3.UP), (hose_from + hose_to) / 2.0) * Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO)
+	var way := []
+	for q in [Vector3(-0.02, 0.36, 0.0), Vector3(-0.2, 0.34, 0.0), Vector3(-0.42, 0.06, 0.03), Vector3(-0.8, 0.0, 0.34), Vector3(-1.2, 0.0, 0.56), Vector3(-1.52, 0.0, 0.46)]:
+		way.append(lies.affine_inverse() * (hose_from + (q as Vector3)))
+	for q in [Vector3(0.62, 0.0, -0.2), Vector3(0.42, 0.1, -0.04), Vector3(0.27, 0.5, 0.0), Vector3(0.1, 0.62, 0.0), Vector3(-0.08, 0.62, 0.0)]:
+		way.append(lies.affine_inverse() * (hose_to + (q as Vector3)))
 	var hose := MeshInstance3D.new()
-	var hm := CylinderMesh.new()
-	hm.top_radius = 0.06
-	hm.bottom_radius = 0.06
-	hm.height = hose_from.distance_to(hose_to)
-	hose.mesh = hm
-	hose.material_override = Models.mat(Color("1a1a1a"), 0.0, 0.9)
+	# (what it's screwed onto in her side faces out at the cart: +y goes into her)
+	hose.mesh = FuelCart.hose(way, lies.affine_inverse() * Transform3D(Basis(Vector3(0, 0, 1), PI / 2.0), hose_to + Vector3(-0.04, 0.62, 0)),
+			lies.affine_inverse())
 	hose.name = "FuelHose"
 	root.add_child(hose)
-	# (placed in the deck's own space: the hangar scenes build this room outside the tree)
-	hose.transform = Transform3D(Basis.looking_at(hose_to - hose_from, Vector3.UP), (hose_from + hose_to) / 2.0)
-	hose.rotate_object_local(Vector3.RIGHT, PI / 2.0)
+	hose.transform = lies
 	# Cargo along the walls (v0.81: the ship's own modelled crates and cases).
 	for e in [["crate", "Crate", Vector3(-16.3, 0, -4.6), 0.2, 1.1], ["crate", "Crate", Vector3(-16.3, 1.1, -4.6), 0.5, 0.9], ["crate", "Crate", Vector3(-16.2, 0, -6.1), -0.1, 1.1],
 			["crate", "Crate", Vector3(-16.3, 0, -17.4), 0.4, 1.1], ["case", "Case", Vector3(-16.3, 0, -12.4), PI / 2.0 + 0.1, 1.0], ["ammo", "Ammo", Vector3(-16.3, 0.8, -12.4), 0.1, 1.0],
@@ -692,6 +703,9 @@ static func _hangar_shell(root: Node3D, info: Dictionary) -> void:
 	for e in [[-HG_HALF_W, ReactorRoom.DOOR_X - ReactorRoom.DOOR_W / 2.0 - 0.2], [ReactorRoom.DOOR_X + ReactorRoom.DOOR_W / 2.0 + 0.2, HG_LIFT_X - 0.9], [HG_LIFT_X + 0.9, HG_HALF_W]]:
 		ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(e[0], 0, z), Vector3(e[1], 0, z), Vector3.FORWARD, "hangar", 3.9, 4.0)
 	ShipKit.tops(root, "TopCables_Straight", Vector3(-HG_HALF_W, 0, z), Vector3(HG_HALF_W, 0, z), Vector3.FORWARD, "hangar", 3.9, 7.4, 4.4)
+	# (over the two doors: plates, from the casing up to where the tops begin)
+	for e in [[ReactorRoom.DOOR_X, ReactorRoom.DOOR_W / 2.0 + 0.2, ReactorRoom.DOOR_H + 0.17], [HG_LIFT_X, 0.9, 2.3 + 0.17]]:
+		ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(e[0] - e[1], e[2], z - 0.05), Vector3(e[0] + e[1], e[2], z - 0.05), Vector3.FORWARD, "hangar", 3.9 - float(e[2]), 1.0, 2.2)
 	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(-HG_HALF_W, 7.4, z), Vector3(HG_HALF_W, 7.4, z), Vector3.FORWARD, "hangar", 5.0, 6.0)
 	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(-HG_HALF_W, 12.4, z), Vector3(HG_HALF_W, 12.4, z), Vector3.FORWARD, "hangar", 4.6, 6.0)
 	for e in [["RunB", Vector3(-HG_HALF_W + 0.55, 2.4, 11.4), 0.0, 1.0], ["RunA", Vector3(HG_HALF_W - 0.55, 2.5, -5.0), 0.0, 1.0]]:
@@ -742,24 +756,6 @@ static func _call_panel(root: Node3D, at: Vector3, up: bool) -> Array:
 
 
 ## A wheel on the outside of a cart, that can turn (its axle along x).
-static func _wheel(cart: Node3D, at: Vector3, mat: Material) -> void:
-	var w := Node3D.new()
-	w.name = "Wheel%d" % cart.get_child_count()
-	w.position = at
-	cart.add_child(w)
-	for e in [[0.15, 0.11, mat], [0.075, 0.13, Models.mat(Color("8e938d"), 0.35, 0.5)]]:
-		var m := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = e[0]
-		cm.bottom_radius = e[0]
-		cm.height = e[1]
-		cm.radial_segments = 8 if float(e[0]) < 0.1 else 24
-		m.mesh = cm
-		m.material_override = ShipKit.dressed(e[2])
-		m.rotation.z = PI / 2.0
-		w.add_child(m)
-
-
 ## Slide a deck's lift doors: 0 shut, 1 open.
 static func set_doors(lift: Dictionary, k: float) -> void:
 	lift.open = k

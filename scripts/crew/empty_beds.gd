@@ -30,6 +30,24 @@ static func leave(n: Node3D, who: String, how := "missing") -> void:
 	n.add_to_group(GROUP)
 
 
+static var _cloths := {}        # colour -> material
+
+## Woven cloth in any colour, the same weave as the bedding's.
+static func _cloth(col: Color) -> StandardMaterial3D:
+	if not _cloths.has(col):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col
+		m.albedo_texture = load(ShipKit.SKIN + "bed_linen.jpg")
+		m.normal_enabled = true
+		m.normal_texture = load(ShipKit.SKIN + "bed_linen_n.jpg")
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * 3.0
+		m.roughness = 1.0
+		m.metallic_specular = 0.15
+		_cloths[col] = m
+	return _cloths[col]
+
+
 ## A bunk's name plates and the folded blankets (b: the bunk, its front to z+).
 static func bunk(b: Node3D, k: int) -> void:
 	for row in 2:
@@ -37,7 +55,8 @@ static func bunk(b: Node3D, k: int) -> void:
 		var y := 1.42 if row == 0 else 0.14
 		var plate := Node3D.new()
 		b.add_child(plate)
-		plate.position = Vector3(0.24, y + 0.075, 0.475)
+		# (the lower one on the drawer under the pillow, clear of the blanket that hangs over the edge)
+		plate.position = Vector3(0.24, y + 0.075, 0.475) if row == 0 else Vector3(-0.145 if k == RoomDressing.BUNK_CORNER else 0.56, 0.192, RoomDressing.BUNK_DRAWER + 0.002)
 		RoomDressing._box(plate, Vector3(0.5, 0.1, 0.012), Vector3.ZERO, Models.mat(Color("141a22"), 0.4, 0.5))
 		var word := Label3D.new()
 		word.text = Cast.surname(id).to_upper()
@@ -53,10 +72,10 @@ static func bunk(b: Node3D, k: int) -> void:
 		var fold := Node3D.new()
 		b.add_child(fold)
 		fold.position = Vector3(-0.42, y + 0.305, 0.03)
-		var wool := Models.mat(Color("7d8795"), 0.0, 0.95)
+		var wool := _cloth(Color("66778f"))
 		for i in 3:
 			RoomDressing._box(fold, Vector3(0.42 - i * 0.012, 0.034, 0.52 - i * 0.02), Vector3(0.003 * i, 0.02 + i * 0.036, 0.004 * i), wool)
-		RoomDressing._box(fold, Vector3(0.055, 0.118, 0.535), Vector3(0.0, 0.058, 0.002), Models.mat(Color("b98a2e"), 0.0, 0.9))
+		RoomDressing._box(fold, Vector3(0.055, 0.118, 0.535), Vector3(0.0, 0.058, 0.002), _cloth(Color("b98a2e")))
 		leave(fold, id)
 		if id == "sully":
 			# The tray Cider brought him, its near rim out over the edge, as he can reach.

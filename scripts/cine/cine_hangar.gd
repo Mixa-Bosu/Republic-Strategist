@@ -52,6 +52,9 @@ static func stage(s: CineShot, party: Array, outside := "space", opts := {}, cra
 	return {"root": root, "ship": ship, "info": info}
 
 
+const SUN_LAYER := 1 << 17     ## what only the sun outside the mouth shines on (embark)
+
+
 ## What the mouth looks out on.
 static func _outside(s: CineShot, outside: String, opts: Dictionary) -> void:
 	if outside == "canyon":
@@ -62,7 +65,7 @@ static func _outside(s: CineShot, outside: String, opts: Dictionary) -> void:
 		sph.radial_segments = 48
 		sph.rings = 24
 		dome.mesh = sph
-		dome.material_override = CineKit.shader_mat(RoomDressing.CANYON_SHADER, {"ahead": Vector3(0.0, 0.0, -1.0)})
+		dome.material_override = CineKit.shader_mat(RoomDressing.CANYON_SHADER, {"ahead": Vector3(0.0, 0.0, -1.0), "view": load(RoomDressing.CANYON_VIEW)})
 		dome.extra_cull_margin = 2000.0
 		s.add_child(dome)
 		# Daylight comes in at the mouth.
@@ -1425,6 +1428,15 @@ static func embark(opts := {}) -> CineShot:
 		var land: LivePlace = st.land
 		s.beds = [[0.0, -1.0, land.sound, land.sound_db + 5.0, 0.8]] if land.sound != "" else []
 	s.sounds.append([cut + GO - 0.3, "laat_pass", -4.0])
+	# Out past the mouth she comes into the sun: on her and on nothing else (the
+	# room is lit by its own lamps). She was a black shape on black there.
+	var sunlit := ground == "" and String(opts.get("outside", "space")) != "canyon"
+	if sunlit:
+		s.sun.light_color = Color(1.0, 0.97, 0.92)
+		s.sun.rotation_degrees = Vector3(-3.0, -44.0, 0.0)     # (low: her stern leans in under her)
+		s.sun.light_cull_mask = SUN_LAYER
+		for m in ship.find_children("*", "VisualInstance3D", true, false):
+			(m as VisualInstance3D).layers |= SUN_LAYER
 	# We go back to where we watch her leave from as he goes in.
 	var back := [t_go + float(PULL_BACK[0]), cut + GO + float(PULL_BACK[1])] if not party.is_empty() else [cut - 0.5, cut + 0.5]
 	s.step(func(t: float, _dt: float):
@@ -1473,6 +1485,10 @@ static func embark(opts := {}) -> CineShot:
 			RISE * up + 0.04 * sin(tb * 2.6 + 1.0) * hover + 0.55 * maxf(go - 1.8, 0.0) * maxf(go - 1.8, 0.0), -run)
 		ship.rotation = Vector3(deg_to_rad(-5.0 * TrooperRig.ease(go, 0.0, 0.8) * (1.0 - 0.6 * TrooperRig.ease(go, 1.4, 3.0)) + 0.7 * sin(tb * 2.2) * hover),
 			0.0, deg_to_rad(1.1 * sin(tb * 1.7 + 0.5) * hover))
+		if sunlit:
+			var lit := smoothstep(ShipDecks.HG_FRONT + 7.0, ShipDecks.HG_FRONT - 5.0, ship.position.z)
+			s.sun.visible = lit > 0.0
+			s.sun.light_energy = 1.8 * lit
 		s.shake = 0.1 * TrooperRig.ease(t, float(spool[0]) + 0.2, float(spool[1])) * (1.0 - TrooperRig.ease(go, 0.6, 2.2))
 		# ---- we open on their leader, swing to her door as his arm goes out
 		# at it, and go back to her quarter as he gets in himself

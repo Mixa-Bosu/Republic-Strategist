@@ -3300,8 +3300,8 @@ func _tube_hangs() -> Transform3D:
 
 
 ## (tools/bake_rps6.gd: from the launcher's own space to the skeleton's.)
-const TUBE_AT := Transform3D(Vector3(0, 0.009902681, -0.0013917299), Vector3(0.01, 0, 0),
-	Vector3(0, -0.0013917299, -0.009902681), Vector3(-0.001188045, 0.0012530145, 0.009357314))
+const TUBE_AT := Transform3D(Vector3(0.000098730, 0.009902681, -0.001388224), Vector3(0.009974806, 0.0, 0.000709404),
+	Vector3(0.000702500, -0.001391730, -0.009877732), Vector3(-0.001236991, 0.001253015, 0.009344704))
 
 
 ## For his BodyLayer: where his weapon's grip is and which way this clip

@@ -134,6 +134,9 @@ func _hold() -> void:
 	l.spot_attenuation = 0.6
 	# what's cold: the pod's light on what stands before it; what's red: the alarm
 	ShipKit.lamp(self, MY_POD + Vector3(0.0, 1.5, 1.35), Color("7fd0ff"), 0.9, 3.0, false).light_specular = 0.2
+	_chin_l = ShipKit.lamp(self, MY_POD + Vector3(-0.10, 1.14, 0.40), Color("9fd4ff"), 0.0, 1.0, false)      # (_holds)
+	_chin_l.light_specular = 1.6          # (his suit is black: it only shows by its shine)
+	_chin_l.visible = false
 	_beacon_l = ShipKit.lamp(self, Vector3(5.2, 3.3, 1.6), Color("ff2a14"), 0.0, 7.5, false)
 	_beacon_m = CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.13, 0.06), "power": 0.1})
 	_quiet(lathe([[0.09, 0.0], [0.09, 0.1], [0.05, 0.15], [0.0, 0.16]], _beacon_m, Vector3(5.75, 3.45, 2.1), 0, 360, 16))
@@ -1171,6 +1174,7 @@ const HELD_FROM := MY_POD + Vector3(0.16, 0, 1.04)
 const HELD := MY_POD + Vector3(0.02, 1.27, 0.17)   # where your head is by then
 const SHOULDER := Vector3(-0.19, -0.17, 0.06)      # yours, the right one, from your eyes
 var _held := -1.0
+var _chin_l: OmniLight3D           # the pod's light from below: without it there's a black hole between his chin and his chest
 var _tells := false               # he turns to Minks ...
 var _tell := 0.0                  # ... and how far he has
 
@@ -1184,6 +1188,8 @@ func _holds(delta: float) -> void:
 	var r: TrooperRig = cider.rig
 	var goes_on := smoothstep(0.0, 1.0, u / 0.75)
 	cider.bow.quick = 6.0
+	_chin_l.visible = true
+	_chin_l.light_energy = 0.4 * goes_on
 	# (to talk to Minks he comes up a little, and his shoulders go round with his
 	# head: with his chest still over you his neck stood out of its collar)
 	_tell = move_toward(_tell, 1.0 if _tells else 0.0, delta / 0.7)

@@ -11,7 +11,8 @@ extends RefCounted
 
 const BROOM := 1.46            # metres, bristles to the end of its handle
 const NECK := 0.1              # and up to where that goes in, and turns
-const CRATE := Vector3(0.44, 0.27, 0.32)
+const CRATE := Vector3(0.44, 0.27, 0.3)
+const CASE := Vector3(1.3, 0.8, 0.81)      # the case it's made of, at its own size
 
 static var _mats := {}
 
@@ -129,17 +130,15 @@ static func guitar() -> Node3D:
 	return n
 
 
+## One of the cases that stand along the hangar's walls, small enough for one
+## man's arms. (It was a bare box with orange bars that nobody held it by.)
 static func crate() -> Node3D:
 	var n := Node3D.new()
-	var s := CRATE
-	_box(n, s - Vector3(0.02, 0.02, 0.02), Vector3(0, s.y * 0.5, 0), _mat(Color("7d858f"), 0.2, 0.6))
-	for x in [-1.0, 1.0]:
-		for z in [-1.0, 1.0]:
-			_box(n, Vector3(0.05, s.y, 0.05), Vector3(x * (s.x - 0.05) * 0.5, s.y * 0.5, z * (s.z - 0.05) * 0.5), _mat(Color("3a414a"), 0.3, 0.55))
-		_box(n, Vector3(0.012, 0.035, 0.14), Vector3(x * s.x * 0.5, s.y * 0.62, 0), _mat(Color("23272d"), 0.0, 0.8))
-	for y in [0.02, s.y - 0.02]:
-		_box(n, Vector3(s.x, 0.04, s.z), Vector3(0, y, 0), _mat(Color("4a525c"), 0.3, 0.55))
-	_box(n, Vector3(s.x * 0.5, 0.05, s.z + 0.002), Vector3(0, s.y * 0.5, 0), _mat(Color("c98a2b"), 0.1, 0.6))
+	var case := ShipKit.prop(n, "case", "Case", Vector3.ZERO, 0.0, Color(0.85, 0.92, 0.8))
+	if case == null:
+		_box(n, CRATE, Vector3(0, CRATE.y * 0.5, 0), _mat(Color("5b6470"), 0.3, 0.6))
+	else:
+		case.scale = CRATE / CASE
 	return n
 
 

@@ -231,47 +231,70 @@ static func _hit(hull: Dictionary, from: Vector3, dir: Vector3) -> Array:
 	return out
 
 
+## Where the ship in "adrift" was hit: [where, in her lengths, the way that
+## faces, how big the hole is, how much burns in it (0: it has burnt out)]. All
+## on the side the camera sees and well in from her edges.
+const HITS := [
+	[Vector3(-0.016, 0.023, -0.096), Vector3(0.0, 1.0, 0.0), 0.024, 1.25], [Vector3(-0.078, 0.040, -0.205), Vector3(-0.32, 0.95, -0.04), 0.042, 1.0],
+	[Vector3(-0.083, 0.049, 0.072), Vector3(-0.43, 0.89, -0.13), 0.034, 0.9], [Vector3(0.046, 0.046, -0.200), Vector3(0.04, 1.0, -0.03), 0.026, 0.0],
+	[Vector3(-0.040, 0.041, -0.318), Vector3(-0.04, 1.0, -0.06), 0.015, 0.0], [Vector3(0.003, 0.016, 0.098), Vector3(0.0, 1.0, 0.0), 0.017, 0.7],
+	[Vector3(-0.128, 0.004, 0.120), Vector3(-0.88, 0.48, 0.02), 0.013, 0.0], [Vector3(-0.028, 0.048, 0.215), Vector3(-0.60, 0.80, 0.0), 0.015, 0.45],
+]
+
 ## Fires, small blasts and wreckage for a hull that has been shot to a
 ## standstill. `W` is her length in the shot's units, `hull` her skin
 ## (_hull): the fires sit on her skin, most on her back, some on the side
-## `flank` (+1 starboard). Returns what _burn_frame needs.
-static func _burn(big: Node3D, W: float, rng: RandomNumberGenerator, hull: Dictionary, flank := 1.0, fires := 12, bits := 90) -> Dictionary:
-	var out := {"fires": [], "bits": [], "W": W, "spots": []}
-	for i in fires:
+## `flank` (+1 starboard), each in the hole it burnt (CineBreak.wear); `hits` =
+## or just there (as HITS). Returns what _burn_frame needs.
+static func _burn(big: Node3D, W: float, rng: RandomNumberGenerator, hull: Dictionary, flank := 1.0, fires := 12, bits := 90, hits := []) -> Dictionary:
+	var flames := CineFire.new(rng.randi() % 1000)
+	big.add_child(flames)
+	var out := {"fires": [], "flames": flames, "W": W, "spots": []}
+	var holes := hits.duplicate()
+	for i in (fires if hits.is_empty() else 0):
 		var z := lerpf(-0.36, 0.38, (i + rng.randf() * 0.6) / fires) * W
 		var hit: Array = []
 		if i % 3 == 2:
 			hit = _hit(hull, Vector3(W * flank, rng.randf_range(-0.01, 0.02) * W, z), Vector3(-flank, 0, 0))
 		if hit.is_empty():
 			hit = _hit(hull, Vector3(rng.randf_range(-0.04, 0.04) * W, W, z), Vector3(0, -1, 0))
-		if hit.is_empty():
+		if not hit.is_empty():
+			holes.append([(hit[0] as Vector3) / W, hit[1], rng.randf_range(0.012, 0.026), 1.0])
+	for i in holes.size():
+		var h: Array = holes[i]
+		var up: Vector3 = h[1]
+		var at := (h[0] as Vector3) * W
+		var size := float(h[2]) * W
+		out.spots.append(at + up * size * 0.3)
+		if float(h[3]) <= 0.0:
 			continue
-		var size := W * rng.randf_range(0.05, 0.11)
-		var fire := CineKit.glow(size, Color(1.0, 0.5, 0.2), 0.0, 0.6)
-		fire.position = (hit[0] as Vector3) + (hit[1] as Vector3) * size * 0.18
+		# Fire low in the hole and out along her, over the light it gives, and
+		# her smoke off every other one.
+		var fire := CineKit.glow(size * 2.6, Color(1.0, 0.42, 0.14), 0.0, 0.15)
+		fire.position = at + up * size * 0.3
 		big.add_child(fire)
 		out.fires.append([fire, rng.randf() * 6.0])
-		out.spots.append(fire.position)
+		flames.burn(at + up * size * 0.15, size * 3.0 * float(h[3]), up, -4.0, 1.9, 18, Vector3(0.15, 0.0, 1.0))
+		if i % 2 == 0:
+			flames.fume(at + up * size, size * 4.2, up * 0.6 + Vector3(0.1, 0.3, 1.0), -14.0, 7.0, 10)
+	out["wears"] = CineBreak.wear(big, holes.map(func(h): return [h[0], h[2], -9.0, h[1]]), not hits.is_empty())
 	var blasts := CineKit.Blasts.new()
 	big.add_child(blasts)
 	out["blasts"] = blasts
-	var chunks := MultiMeshInstance3D.new()
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1, 0.22, 0.6)
-	mm.mesh = bm
-	mm.instance_count = bits
-	chunks.multimesh = mm
-	chunks.material_override = Models.mat(Color("5a5f68"), 0.3, 0.7)
-	chunks.extra_cull_margin = W * 4.0
-	big.add_child(chunks)
-	out["mm"] = mm
+	# What has come off her hangs about her: most of it small, and by the holes
+	# the plates themselves, as they were torn out.
+	var scrap := CineScrap.new(rng.randi() % 1000)
+	big.add_child(scrap)
+	out["scrap"] = scrap
 	for i in bits:
 		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.5, 0.9), rng.randf_range(-1, 1)).normalized()
 		var from: Vector3 = out.spots[i % maxi(out.spots.size(), 1)] if not out.spots.is_empty() else Vector3.ZERO
-		out.bits.append([from + dir * W * rng.randf_range(0.03, 0.24),
-			dir * W * rng.randf_range(0.002, 0.01), Vector3(rng.randf(), rng.randf(), rng.randf()).normalized(), rng.randf_range(0.15, 0.9), W * rng.randf_range(0.0015, 0.008)])
+		var far := rng.randf()
+		scrap.piece(from + dir * W * lerpf(0.02, 0.26, far * far), dir * W * rng.randf_range(0.002, 0.01), W * scrap.some_size(0.004, 0.026 * (1.1 - far)), rng.randf_range(0.15, 0.7))
+	for h in holes:
+		for k in 4:
+			var dir := ((h[1] as Vector3) * 1.2 + scrap.way() * 0.8).normalized()
+			scrap.piece((h[0] as Vector3) * W + dir * W * rng.randf_range(0.03, 0.12), dir * W * rng.randf_range(0.002, 0.007), W * float(h[2]) * rng.randf_range(0.7, 1.7), rng.randf_range(0.1, 0.35))
 	return out
 
 
@@ -285,13 +308,11 @@ static func _pop(burn: Dictionary, rng: RandomNumberGenerator, when: float, size
 
 static func _burn_frame(burn: Dictionary, t: float) -> void:
 	(burn.blasts as CineKit.Blasts).frame(t)
+	(burn.flames as CineFire).frame(t)
+	(burn.scrap as CineScrap).frame(t)
+	(burn.wears as CineBreak).frame(0.0, t)
 	for f in burn.fires:
-		CineKit.set_power(f[0], 0.75 + 0.25 * sin(t * 7.0 + float(f[1])) * sin(t * 2.3 + float(f[1]) * 2.0))
-	var mm: MultiMesh = burn.mm
-	for i in (burn.bits as Array).size():
-		var b: Array = burn.bits[i]
-		var basis := Basis(b[2] as Vector3, 1.0 + t * float(b[3])).scaled_local(Vector3.ONE * float(b[4]))
-		mm.set_instance_transform(i, Transform3D(basis, (b[0] as Vector3) + (b[1] as Vector3) * t))
+		CineKit.set_power(f[0], 0.55 + 0.2 * sin(t * 7.0 + float(f[1])) * sin(t * 2.3 + float(f[1]) * 2.0))
 
 
 ## Her own power is gone: no engines, and the last of her lights fail.
@@ -317,7 +338,8 @@ static func adrift(opts := {}) -> CineShot:
 	_dead(big)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
-	var burn := _burn(big, W, rng, _hull(big))
+	var burn := _burn(big, W, rng, {}, -1.0, 0, 90, HITS)
+	(burn.flames as CineFire).lit_from(s.sun_dir())
 	var booms: Array = []
 	for i in 5:
 		var when := 0.7 + 1.55 * i + rng.randf() * 0.5
@@ -599,6 +621,7 @@ static func breach(opts := {}) -> CineShot:
 	_dead(big, -10.0)
 	var skin := _hull(big)
 	var burn := _burn(big, W, rng, skin, 1.0, 12, 110)
+	(burn.flames as CineFire).lit_from(s.sun_dir())
 	for i in 6:
 		_pop(burn, rng, 0.9 + 1.7 * i + rng.randf(), rng.randf_range(0.04, 0.08))
 	big.rotation_degrees = Vector3(-5, 0, 9)

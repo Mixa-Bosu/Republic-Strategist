@@ -72,7 +72,7 @@ var _dusted: Array = []
 
 
 func dusty(ship: Node3D, plate := 8.0, dirt := 1.0) -> ShaderMaterial:
-	var m := CineKit.shader_mat(HULL, {"g": load(GRIME), "inv": Projection((transform * ship.transform).affine_inverse()), "plate": plate, "k": dirt})
+	var m := CineKit.shader_mat(HULL, {"g": load(GRIME), "inv": Projection((transform * ship.transform).affine_inverse()), "plate": 0.0 if HullPaint.on(ship) else plate, "k": dirt})
 	for x in ship.find_children("*", "MeshInstance3D", true, false):
 		(x as MeshInstance3D).material_overlay = m
 	_dusted.append([ship, m])

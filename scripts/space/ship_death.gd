@@ -234,6 +234,13 @@ func _half(keep: float) -> Dictionary:
 				sm.set_shader_parameter("tri", 1.0 if m.uv1_triplanar else 0.0)
 				sm.set_shader_parameter("uv_scale", m.uv1_scale)
 				sm.set_shader_parameter("uv_off", m.uv1_offset)
+			elif src.get_active_material(i) is ShaderMaterial:       # (HullPaint's plating or ShipSkin's: its colour, and plain plates)
+				var base = (src.get_active_material(i) as ShaderMaterial).get_shader_parameter("base")
+				if base is Color:
+					sm.set_shader_parameter("paint", base)
+					sm.set_shader_parameter("tex", load(ShipSkin.PANELS))
+					sm.set_shader_parameter("tri", 1.0)
+					sm.set_shader_parameter("uv_scale", (inv * xf).basis.get_scale() * 4.0)
 			piece.set_surface_override_material(i, sm)
 			mats.append(sm)
 		node.add_child(piece)

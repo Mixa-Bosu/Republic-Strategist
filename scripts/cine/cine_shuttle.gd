@@ -35,8 +35,9 @@ const T_RACK := 2.3            ## from the alarm to the rack
 const RACK_CLOSE := 1.3        ## ... to the close-up of a carbine leaving its pegs
 const RACK_T := 2.05           ## ... and on to the ramp
 ## The rack: when each of its men starts on his carbine (seconds from the
-## cut; the first is at it as we cut), and the turn he comes away with.
-const GRABS := [-0.32, 0.0, 0.55, 1.2]
+## cut; the first is at it as we cut), and the turn he comes away with. (No two
+## of them a whole stride apart, 0.55 s: they ran in the same step.)
+const GRABS := [-0.32, 0.15, 0.6, 1.16]
 ## Who of them has which slot, by how many there are: whoever is last has the
 ## near one, which the close-up is on, and the last of those times (a team of
 ## four left it an empty board; v0.150).
@@ -47,6 +48,10 @@ const RACK_FILE := [[], [3], [1, 3], [0, 2, 3], [0, 1, 2, 3]]
 ## begins this long into his taking his carbine after it.
 const SWAP_LATE := 0.27
 const SWAP_CLOSE := 0.1
+## With one such man there: when he and the three others start (each at a moment
+## of his own: as he heaves the tube off its pegs one is off past us with his
+## carbine, one has his hand on his, and one is still coming in).
+const SWAP_GRABS := [0.10, -0.15, 0.30, 1.12]
 const SWAP_FOV := 50.0
 const SWAP_SLOTS := [3, 1, 2, 0]   ## where the men with launchers stand, the first of them furthest along the board
 const SWAP_CLEAR := 0.3        ## how much later a man comes who stands between two of them
@@ -56,7 +61,7 @@ const HEAVY := 0.86            ## the pace of a man with a Z-6 in his arms
 ## slid along at a run's end stood in a run's pose until his hand went up
 ## (Casper: "they keep in the run position for a sec before grabbing").
 const RACK_WALK := "stride/stern"
-const RACK_WAYS := [{"steps": 1, "v": 2.0}, {"steps": 2, "v": 2.15}, {"steps": 2, "v": 2.05}, {"steps": 1, "v": 1.9}]
+const RACK_WAYS := [{"steps": 1, "v": 2.0}, {"steps": 2, "v": 2.15}, {"steps": 2, "v": 2.05, "walk": "act/walk"}, {"steps": 1, "v": 1.9}]
 const RACK_BRAKE := 1.8        ## the two short strides he brakes over (metres)
 const RACK_STEP := 0.72        ## a step of his out of the run
 ## The grab stands on its left boot 0.2 m ahead of where it has him, and the
@@ -391,12 +396,13 @@ static func _plan(sc: Scene, party: Array, aboard := false) -> Dictionary:
 		if not free.has(slot):
 			slot = int(free[0])
 		free.erase(slot)
-		m["grabs"] = when
 		m["slot"] = slot
-		m["grab_late"] = SWAP_LATE if a < swaps else (SWAP_CLEAR if swaps > 1 and slot == 2 else 0.0)
+		m["grab_at"] = float(GRABS[when]) + (SWAP_LATE if a < swaps else (SWAP_CLEAR if swaps > 1 and slot == 2 else 0.0))
+		if swaps == 1:
+			m["grab_at"] = float(SWAP_GRABS[when])
 		if a < swaps:
 			var rack: CineMoves.Rack = m.rack
-			var at := float(cut.rack) + float(GRABS[when]) + SWAP_LATE + rack.takes() - float(rack.grabs[-1][1])
+			var at := float(cut.rack) + float(m.grab_at) + rack.takes() - float(rack.grabs[-1][1])
 			if at > gun_at:
 				gun_at = at
 				cut["close"] = float(ShipDecks.RACK_SLOTS[slot]) - float(ShipDecks.RACK_SLOTS[0])
@@ -666,7 +672,7 @@ static func _trooper(sc: Scene, m: Dictionary, cut: Dictionary, t_foot: float) -
 	if racks:
 		var S: Transform3D = m.slot_at
 		var slot := Vector2(S.origin.x, S.origin.z)
-		var grab_t0 := float(cut.rack) + float(GRABS[int(m.grabs)]) + float(m.get("grab_late", 0.0))
+		var grab_t0 := float(cut.rack) + float(m.grab_at)
 		# (down the lane between her and the cargo by the wall, and in at a
 		# run. He brakes over two short strides of it, comes out of the run
 		# into a brisk step or two, his arms still swinging, and his last
@@ -675,7 +681,7 @@ static func _trooper(sc: Scene, m: Dictionary, cut: Dictionary, t_foot: float) -
 		# goes up. No man runs on the spot at the board, and none stops
 		# dead at it and then reaches.)
 		var way: Dictionary = RACK_WAYS[k % RACK_WAYS.size()]
-		var w: Dictionary = WALKS[RACK_WALK]
+		var walk := String(way.get("walk", RACK_WALK))
 		var n := int(way.steps)
 		var first := "l" if n % 2 == 0 else "r"
 		var ahead := -CineHangar._ahead(S)
@@ -689,7 +695,7 @@ static func _trooper(sc: Scene, m: Dictionary, cut: Dictionary, t_foot: float) -
 		brake["c1"] = 7.0 + float(JOGS["act/run"].on[first]) + LANDED
 		var come := _run_leg("act/run", 1.0 / 4.0, [far, Vector2(-7.3, slot.y + 2.6), brakes + Vector2(1.7, 0.0), brakes], 3.9, float(RACK_IN[0]), 0.0, 0.5)
 		come["c1"] = float(brake.c1) - float(brake.len) * per_b
-		var steps := _steps(RACK_WALK, [short, short.lerp(ends_at, 0.33), short.lerp(ends_at, 0.67), ends_at], first, n, float(way.v), float(RACK_IN[1]), 0.0)
+		var steps := _steps(walk, [short, short.lerp(ends_at, 0.33), short.lerp(ends_at, 0.67), ends_at], first, n, float(way.v), float(RACK_IN[1]), 0.0)
 		steps["t0"] = grab_t0 - float(steps.takes)
 		steps["t1"] = grab_t0
 		brake["t0"] = float(steps.t0) - float(brake.takes)
@@ -1459,7 +1465,7 @@ class Handles extends CineLaat.Straps:
 ## give the dark room the red beams were made for).
 const MIX := {
 	"alarm": {"far": 0.27, "fore": 0.27, "aft": 0.27, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 1.0], "rack": 1.0},
-	"rack": {"far": 0.27, "fore": 0.27, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 1.0},
+	"rack": {"far": 0.27, "fore": 0.27, "aft": 0.0, "mouth": 1.0, "red": 0.35, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 1.0},
 	"ramp": {"far": 0.27, "fore": 0.27, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 1.0, 1.0], "rack": 0.0},
 	"inside": {"far": 0.22, "fore": 0.22, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [1.0, 1.0, 1.0, 1.0], "rack": 0.0},
 	"pilot": {"far": 0.22, "fore": 0.22, "aft": 0.0, "mouth": 1.0, "red": 0.55, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 0.0},

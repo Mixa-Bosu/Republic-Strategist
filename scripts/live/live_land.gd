@@ -45,7 +45,7 @@ shader_type spatial;
 render_mode blend_mul, unshaded, depth_draw_never, shadows_disabled;
 uniform sampler2D g : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform mat4 inv;
-uniform float plate = 8.0;
+uniform float plate = 8.0;             // 0 = she has plates of her own
 uniform float k = 1.0;
 uniform vec3 dust = vec3(0.86, 0.72, 0.56);
 varying vec3 p;
@@ -76,7 +76,7 @@ void fragment() {
 	vec2 q = w.x > 0.5 ? p.zy : (w.y > 0.5 ? p.zx : p.xy);
 	float m = dot(textureLod(g, vec2(0.5), 10.0).rgb, vec3(0.333));
 	float d = mix(1.0, clamp(tri(p / 26.0, w) / m, 0.3, 1.1), k) * mix(1.0, clamp(tri(p / 5.0, w) / m, 0.6, 1.15), k * 0.6);
-	vec3 c = vec3(0.86, 0.84, 0.82) * d * mix(0.88, 1.0, shade(q)) * (1.0 - 0.2 * seam(q));
+	vec3 c = vec3(0.86, 0.84, 0.82) * d * (plate > 0.0 ? mix(0.88, 1.0, shade(q)) * (1.0 - 0.2 * seam(q)) : 1.0);
 	// (sand on all that lies flat, and up her belly)
 	c *= mix(vec3(1.0), dust, clamp(smoothstep(4.0, -14.0, p.y) * 0.7 + smoothstep(0.5, 1.0, n.y) * 0.45, 0.0, 1.0));
 	ALBEDO = c;
@@ -461,8 +461,10 @@ func blown_dust(mid: Vector3, half: Vector3, col: Color, n := 14, size := 4.5) -
 # ---------------------------------------------------------------- ships
 
 ## Years of dust over a ship. Put her down first (or tell it where she is: "inv").
+## plate: how big her plates are, for a ship with none of her own (these seams
+## over HullPaint's plates are a brick wall).
 func dusty(ship: Node3D, plate := 8.0, dirt := 1.0) -> ShaderMaterial:
-	var m := CineKit.shader_mat(HULL, {"g": load(GRIME), "inv": Projection(ship.global_transform.affine_inverse()), "plate": plate, "k": dirt})
+	var m := CineKit.shader_mat(HULL, {"g": load(GRIME), "inv": Projection(ship.global_transform.affine_inverse()), "plate": 0.0 if HullPaint.on(ship) else plate, "k": dirt})
 	for x in ship.find_children("*", "MeshInstance3D", true, false):
 		(x as MeshInstance3D).material_overlay = m
 	return m

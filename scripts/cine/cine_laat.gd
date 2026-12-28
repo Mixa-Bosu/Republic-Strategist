@@ -1687,8 +1687,8 @@ static func drop(opts: Dictionary) -> CineShot:
 			var eye := Vector3(17.0, -5.0, -100.0).lerp(Vector3(7.4, -1.25, -9.5), u)
 			s.cam.fov = lerpf(28.0, 37.0, u)
 			s.look(eye, Vector3(0.3, 0.9, lerpf(-4.0, 1.5, u)), lerpf(-5.0, 2.0, u))
-			set_cloud(s, sky_mat, 1.0 - CineKit.ramp(t, 0.15, 1.9) * 0.97)
-			s.white = 1.0 - CineKit.ramp(t, 0.0, 0.8)
+			set_cloud(s, sky_mat, 1.0 - CineKit.ramp(t, 0.1, 1.0) * 0.97)     # (clear of it while she is still far off: in the haze she was a ghost)
+			s.white = 1.0 - CineKit.ramp(t, 0.0, 0.6)
 			s.shake = 0.12
 		elif t < l_end:
 			# L: lock and load, in four close-ups.
@@ -1780,8 +1780,8 @@ static func _drop_classic(opts: Dictionary) -> CineShot:
 			var eye := Vector3(17.0, -5.0, -100.0).lerp(Vector3(7.4, -1.25, -9.5), u)
 			s.cam.fov = lerpf(28.0, 37.0, u)
 			s.look(eye, Vector3(0.3, 0.9, lerpf(-4.0, 1.5, u)), lerpf(-5.0, 2.0, u))
-			set_cloud(s, sky_mat, 1.0 - CineKit.ramp(t, 0.15, 1.9) * 0.97)
-			s.white = 1.0 - CineKit.ramp(t, 0.0, 0.8)
+			set_cloud(s, sky_mat, 1.0 - CineKit.ramp(t, 0.1, 1.0) * 0.97)     # (clear of it while she is still far off: in the haze she was a ghost)
+			s.white = 1.0 - CineKit.ramp(t, 0.0, 0.6)
 			s.shake = 0.12
 		elif t < b_end:
 			# B: alongside her open door, drifting forward past the men: one

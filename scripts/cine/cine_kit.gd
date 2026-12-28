@@ -545,19 +545,27 @@ class Bolts:
 class Blasts:
 	extends Node3D
 	var items: Array = []
+	var fire: CineFire        ## the fire and smoke of them all
 
 	func add(at_pos: Vector3, at: float, size: float, col := Color(1.0, 0.62, 0.25)) -> void:
-		for i in 3:
-			var g := CineKit.glow(size, col.lerp(Color(1, 0.95, 0.8), 0.3 * i), 0.0, 1.0 if i == 0 else 0.3)
-			g.position = at_pos + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * size * 0.12 * i
-			add_child(g)
-			items.append({"node": g, "at": at + 0.07 * i, "size": size * (1.0 + 0.35 * i), "long": 0.9 + 0.5 * i})
+		if fire == null:
+			fire = CineFire.new()
+			add_child(fire)
+		fire.burst(at_pos, size * 0.62, at, 2.2)
+		# The flash of it: gone before you have seen what it was.
+		var g := CineKit.glow(size, col, 0.0, 0.7)
+		g.position = at_pos
+		add_child(g)
+		items.append({"node": g, "at": at, "size": size, "long": 0.45})
 
 	func frame(t: float) -> void:
+		if fire != null:
+			fire.frame(t)
 		for b in items:
 			var local: float = t - float(b.at)
 			var g: MeshInstance3D = b.node
-			var k := clampf(local / float(b.long), 0.0, 1.0)
-			var s: float = float(b.size) * (0.25 + 0.75 * sqrt(k))
-			g.scale = Vector3(s, s, 1.0)
-			CineKit.set_power(g, (CineKit.bump(local, 0.0, 0.06, 0.1, float(b.long)) * 2.6) if local >= 0.0 else 0.0)
+			g.visible = local >= 0.0 and local < float(b.long)
+			if g.visible:
+				var s: float = float(b.size) * (0.4 + 0.6 * sqrt(local / float(b.long)))
+				g.scale = Vector3(s, s, 1.0)
+				CineKit.set_power(g, CineKit.bump(local, 0.0, 0.05, 0.08, float(b.long)) * 1.7)

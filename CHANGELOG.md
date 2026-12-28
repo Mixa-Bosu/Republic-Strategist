@@ -3,6 +3,34 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.230 (Dec 28): Less low effort: the crew, the rooms, the story scenes and space
+Casper: "Animations/Assets not looking smooth, blending in or overall looking low effort". The whole game was looked through with fresh eyes, picture by picture, and everything that looked cheap went on a list. These are the smaller ones from it. The four big ones wait for his yes.
+
+- **How people stand and move**
+  - **Everybody stands up straight.** Every man in the ship and in the scenes stood with his knees bent, some by as much as 50 degrees. His legs are straight now, and he still steps round softly.
+  - **Two men who talk** shift their weight, and the one who has the word lifts a hand to it or nods.
+  - **Crates are lifted, not followed.** The case leaves the pile in his hands, with his fingers under it. Before, he stood up empty-handed and the box came after him.
+  - **Push-ups and jumping jacks:** getting up is one movement, and the shoulder pad stays on the shoulder with his arms up.
+  - **The rocket launcher on a man's back** sits in two brackets with a buckled strap, and its end passes beside his helmet instead of through where his head turns.
+- **The ship**
+  - **Out of the windows on Anaxes** you see the real canyon, all the way round, with clouds and far mesas. It was a dark blob under an empty cream sky. The planet in space has land, sea and clouds.
+  - **The war room** has a ceiling: soft light on the beams and the upper walls, still dark round the holotable.
+  - **The mess:** solid girders in the big window, a steel kitchen, and food you can recognise.
+  - **The bunk room:** real mattresses, blankets and pillows, drawers under the lower beds, clean plates at the doors.
+  - **The hangar:** a fuel cart with a tank, a pump and a hose that lies on the deck, a red mark and letters worn like old paint, and a cradle that really carries the gunship.
+  - **The reactor room, the armoury and the medbay:** a proper engineer's desk, pipes that go somewhere, no stray giant shadows.
+- **The story**
+  - **The Bastion** looks like painted, scratched metal instead of stained concrete: the corridors, the pods with stitched seats and belts, Starrs' desk full of keys and dials.
+  - **Marker behind the door** can be seen whole, with his hand and the medic bag.
+  - **The command room after the Bastion** is still night, but you can see who is standing there.
+  - **Callers on the holotable** stand each in his own way and show their armour and visors. The hologram planet no longer covers a man's head.
+  - **The riot on Coruscant** has its towers and shop fronts round the square. The outpost has a ridge of rock behind it instead of a flat board. The supply shuttle has windows, lamps and landing legs with feet.
+- **Space**
+  - **Warships are painted:** the droid ring ship, the saucer and the dropship have big plates, stripes and lit windows. They looked built of stone blocks.
+  - **The end of the Bastion** is fire and smoke, torn plates and wreckage. The fires on the drifting ship come out of holes in her hull.
+  - **The shuttle** has cloth belts on its seats, and the men at the weapon rack each do something else.
+  - **The gunship** can be seen sooner in the clouds and at the hangar door.
+
 ## v0.229 (Dec 28): Renn takes his hand back slowly
 - After he signed, his hand whipped off the page in a fifth of a second. It goes back the way it came now, you see his name for a moment longer, and he folds both hands before him again.
 

@@ -132,8 +132,9 @@ const PILES := ["the crates", "the crates by the gunship"]
 ## How a man stands while he talks to somebody or listens (Casper: "it makes
 ## more sense for them to just stand normally talking"). Nobody has
 ## gest/idle_happy any more: it swings its arms every three seconds and looks
-## like a dance.
-const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/at_ease", "walk/hips", "walk/belt", "walk/folded"]
+## like a dance. (And not with his hands behind his back: he has none to talk
+## with then, and stood there for a whole chat like a post.)
+const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/hips", "walk/belt", "walk/folded"]
 
 ## At most this many of the hub's clones are walking at once: more of them on
 ## a full ship.
