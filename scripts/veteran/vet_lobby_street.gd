@@ -8,6 +8,7 @@ extends RefCounted
 ## both), only shut and dark; so is the barricade at the end.
 
 const Y := VetLobbyKit.STREET_Y
+const S := preload("res://scripts/veteran/vet_flat_shapes.gd")
 const FAR_Z := 17.4              # the houses across
 const NEAR_Z := 3.0              # the houses on this side
 const FROM_X := -35.0
@@ -22,10 +23,10 @@ static func build(up: Node3D, rng: RandomNumberGenerator, night: bool) -> Dictio
 		var c := VetLobbyKit._node(up, "Street%d" % i)
 		var x := FROM_X + 5.0 + i * 10.0
 		VetKit.box(c, Vector3(10.0, 0.2, 8.6), Vector3(x, Y - 0.1, 10.3), kit.paint("paving"))
-		VetKit.box(c, Vector3(10.0, 0.2, 3.2), Vector3(x, Y - 0.1 + 0.0, 4.4), kit.paint("kerb"))
+		VetKit.box(c, Vector3(10.0, 0.2, 3.2), Vector3(x, Y - 0.115, 4.4), kit.paint("kerb"))      # (a finger lower than the front's last step, which lies on it)
 		VetKit.box(c, Vector3(10.0, 0.36, 3.0), Vector3(x, Y - 0.05, 16.1), kit.paint("kerb"))
-		VetKit.box(c, Vector3(10.0, 0.012, 0.16), Vector3(x, Y + 0.004, 6.05), kit.paint("dark"))
-		kit.lightbox(c, Vector3(10.0, 0.012, 0.05), Vector3(x, Y + 0.006, 6.05), Color("6fd0ff"), 0.85 if night else 1.3)
+		VetKit.box(c, Vector3(10.0, 0.012, 0.16), Vector3(x, Y + 0.004, 6.0), kit.paint("dark"))
+		kit.lightbox(c, Vector3(10.0, 0.026, 0.05), Vector3(x, Y + 0.013, 6.0), Color("6fd0ff"), 0.85 if night else 1.3)
 		kit.lightbox(c, Vector3(10.0, 0.03, 0.05), Vector3(x, Y + 0.12, 14.58), Color("6fd0ff"), 0.85 if night else 1.3)
 		for k in 5:
 			VetKit.box(c, Vector3(0.03, 0.004, 8.4), Vector3(x - 4.0 + k * 2.0, Y + 0.003, 10.3), kit.paint("dark"))
@@ -34,7 +35,7 @@ static func build(up: Node3D, rng: RandomNumberGenerator, night: bool) -> Dictio
 		# A drain with its grating, and what the wind left against the kerb.
 		VetKit.box(c, Vector3(0.7, 0.012, 0.4), Vector3(x + rng.randf_range(-3, 3), Y + 0.006, 6.4), kit.paint("void"))
 		for k in 7:
-			VetKit.box(c, Vector3(rng.randf_range(0.1, 0.24), 0.003, rng.randf_range(0.1, 0.3)), Vector3(x + rng.randf_range(-5, 5), Y + 0.006, rng.randf_range(6.3, 14.0)), kit.paint("paper"), Vector3(0, rng.randf() * 180.0, 0))
+			VetKit.box(c, Vector3(rng.randf_range(0.1, 0.24), 0.003, rng.randf_range(0.1, 0.3)), Vector3(x + rng.randf_range(-5, 5), Y + 0.017, rng.randf_range(6.7, 14.0)), kit.paint("paper"), Vector3(0, rng.randf() * 180.0, 0))
 		VetKit.weld(c)
 	_houses(up, night)
 	# Lamps of crystal along the kerb, some of them out.
@@ -51,7 +52,7 @@ static func build(up: Node3D, rng: RandomNumberGenerator, night: bool) -> Dictio
 	var post := VetLobbyKit._node(up, "Hailer", Vector3(-12.6, Y, 15.1))
 	VetKit.rod(post, Vector3.ZERO, Vector3(0, 4.6, 0), 0.05, kit.paint("dark"))
 	for s in [-1.0, 1.0]:
-		var h := VetKit.lathe(post, [[0.2, 0.0], [0.09, 0.22], [0.05, 0.36], [0.0, 0.36]], kit.paint("steel"), Vector3(s * 0.12, 4.4, 0), 14, true)
+		var h := S.lathe(post, [[0.2, 0.0], [0.09, 0.22], [0.05, 0.36], [0.0, 0.36]], kit.paint("steel"), Vector3(s * 0.12, 4.4, 0), 14, true)
 		h.rotation_degrees = Vector3(0, 0, s * 100.0)
 	VetKit.weld(post)
 	out.hailer = post
@@ -77,8 +78,8 @@ static func _houses(up: Node3D, night: bool) -> void:
 
 static func lamp_post(up: Node3D, at: Vector3, rng: RandomNumberGenerator, on: bool) -> void:
 	var n := VetLobbyKit._node(up, "Lamp", at)
-	VetKit.lathe(n, [[0.045, 2.6], [0.05, 0.5], [0.09, 0.3], [0.12, 0.0]], VetLobbyKit.paint("dark"), Vector3.ZERO, 12)
-	VetKit.lathe(n, [[0.16, 2.66], [0.05, 2.5]], VetLobbyKit.paint("trim"), Vector3.ZERO, 12, true)
+	S.lathe(n, [[0.045, 2.6], [0.05, 0.5], [0.09, 0.3], [0.12, 0.0]], VetLobbyKit.paint("dark"), Vector3.ZERO, 12)
+	S.lathe(n, [[0.16, 2.66], [0.05, 2.5]], VetLobbyKit.paint("trim"), Vector3.ZERO, 12, true)
 	VetKit.weld(n)
 	VetLobbyKit.crystals(n, Vector3(0, 2.6, 0), 0.06, 0.5, 2, rng)
 	if on:
@@ -163,12 +164,12 @@ static func skip(up: Node3D, at: Vector3, yaw := 0.0) -> Node3D:
 		VetKit.box(n, Vector3(0.3, 0.16, 0.22), Vector3(e[0], 1.19, e[1]), kit.paint("paper"), Vector3(8, e[2], 5))
 	for x in [-0.86, 0.86]:
 		for z in [-0.34, 0.34]:
-			var w := VetKit.lathe(n, [[0, 0.03], [0.07, 0.03], [0.085, 0.0], [0.07, -0.03], [0, -0.03]], kit.paint("rubber"), Vector3(x, 0.085, z), 14)
+			var w := S.lathe(n, [[0, 0.03], [0.07, 0.03], [0.085, 0.0], [0.07, -0.03], [0, -0.03]], kit.paint("rubber"), Vector3(x, 0.085, z), 14)
 			w.rotation_degrees.x = 90
 		VetKit.rod(n, Vector3(signf(x) * 1.14, 0.86, -0.3), Vector3(signf(x) * 1.14, 0.86, 0.3), 0.022, dark)
 	# Bags beside it, and a crate somebody took apart.
 	for e in [[-1.42, 0.12, 0.2, 0.3], [-1.5, 0.1, -0.24, 0.24]]:
-		VetKit.lathe(n, [[0.03, 0.62], [0.05, 0.54], [0.17, 0.42], [0.24, 0.2], [0.2, 0.03], [0.0, 0.0]], VetKit.worn(Color("2b3038"), 0.4, 0.7, 0.5, 0.1, 0.0), Vector3(e[0], 0, e[2]), 12)
+		S.lathe(n, [[0.03, 0.62], [0.05, 0.54], [0.17, 0.42], [0.24, 0.2], [0.2, 0.03], [0.0, 0.0]], VetKit.worn(Color("2b3038"), 0.4, 0.7, 0.5, 0.1, 0.0), Vector3(e[0], 0, e[2]), 12)
 	VetKit.weld(n)
 	return n
 
@@ -189,7 +190,7 @@ static func cart(up: Node3D, at: Vector3, yaw: float) -> Node3D:
 		for z in [-0.38, 0.38]:
 			VetKit.rod(n, Vector3(s * 0.82, 0.95, z), Vector3(s * 0.82, 2.05, z), 0.018, steel)
 		for z in [-0.47, 0.47]:
-			var w := VetKit.lathe(n, [[0, 0.03], [0.26, 0.03], [0.30, 0.0], [0.26, -0.03], [0, -0.03]], kit.paint("rubber"), Vector3(s * 0.55, 0.30, z), 22)
+			var w := S.lathe(n, [[0, 0.03], [0.26, 0.03], [0.30, 0.0], [0.26, -0.03], [0, -0.03]], kit.paint("rubber"), Vector3(s * 0.55, 0.30, z), 22)
 			w.rotation_degrees.x = 90
 		VetKit.rod(n, Vector3(s * 0.7, 0.86, -0.42), Vector3(s * 0.7, 0.92, -0.95), 0.02, wood)
 	VetKit.rod(n, Vector3(-0.72, 0.92, -0.95), Vector3(0.72, 0.92, -0.95), 0.02, wood)
@@ -213,9 +214,9 @@ static func cart_broken(up: Node3D, at: Vector3, yaw: float) -> Node3D:
 	for i in 16:
 		VetKit.box(n, Vector3(0.24, 0.03, rng.randf_range(0.25, 0.75)), Vector3(rng.randf_range(-1.5, 1.5), 0.03 + 0.02 * (i % 4), rng.randf_range(-1.2, 1.2)), VetKit.worn(Color("7a4a2c"), 0.7, 0.8, 0.6, 0.0, 0.0), Vector3(rng.randf_range(-8, 8), rng.randf() * 180, rng.randf_range(-8, 8)))
 	for e in [[0.9, 0.3, 0.7, 84.0], [-1.0, 0.05, 0.6, 0.0], [0.6, 0.05, -1.0, 4.0]]:
-		var w := VetKit.lathe(n, [[0, 0.03], [0.26, 0.03], [0.30, 0.0], [0.26, -0.03], [0, -0.03]], kit.paint("rubber"), Vector3(e[0], e[1], e[2]), 22)
+		var w := S.lathe(n, [[0, 0.03], [0.26, 0.03], [0.30, 0.0], [0.26, -0.03], [0, -0.03]], kit.paint("rubber"), Vector3(e[0], e[1], e[2]), 22)
 		w.rotation_degrees.x = e[3]
 	for i in 3:
-		VetKit.lathe(n, [[0, 0.14], [0.17, 0.14], [0.17, 0.0], [0, 0]], VetKit.worn(Color("b08a54"), 0.3, 0.6, 0.8, 0.0, 0.0), Vector3(-0.4 + i * 0.6, 0.02, 1.0 - i * 0.3), 18)
+		S.lathe(n, [[0, 0.14], [0.17, 0.14], [0.17, 0.0], [0, 0]], VetKit.worn(Color("b08a54"), 0.3, 0.6, 0.8, 0.0, 0.0), Vector3(-0.4 + i * 0.6, 0.02, 1.0 - i * 0.3), 18)
 	VetKit.weld(n)
 	return n

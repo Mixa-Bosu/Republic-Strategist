@@ -1,6 +1,33 @@
 # Scene 20: the crystal fields, in the middle of the night. The 83rd, met for
 # the first time: their gunship saw a Republic ship go down. They don't know
 # who you are, and they don't join you.
+# (Before that, right after she came down: inside her, in the dark.)
+[place vet_wreck]
+[view free]
+[do wake]
+[double 5 0.8]
+[fade in 2.2]
+[wait_cue wake]
+[do stumble]
+[wait_cue stumble]
+[look mate you]
+Mate: Sir? ...Are you all right?
+? Are you all right?
+- "I'm in one piece." -> piece
+- "Where's the door?" -> head
+[label piece]
+Mate: That's two of us, sir.
+[jump out]
+[label head]
+Mate: Stuck, I'd bet. Mind your feet.
+[label out]
+[do hatch]
+[wait_cue hatch]
+[do goal Get out of her]
+[wait_near out 45]
+[do goal]
+[fade out 0.9]
+[wait 0.8]
 [place vet_fields]
 [view free]
 [fade in 2]

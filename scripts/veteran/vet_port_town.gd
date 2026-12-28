@@ -28,12 +28,13 @@ const STREET := [-46.0, -104.0]
 const SQUARE := Rect2(-10, -127, 26, 23)
 const COURT_Z := -114.0
 const COURT := 7.5                # half as wide as the court is
-const COURT_X := [16.0, 88.0]
+const COURT_X := [16.0, 118.0]
 const HOUSE := Vector3(62.1, 0.9, -124.5)     # the door of 1140: three metres behind the row's front
 const HOUSE_HALF := 6.5           # half as wide as it is
 const ACROSS := -107.1            # the front of the house opposite, which stands out a little
 const ROW := 7.4                  # how high the houses of the court are, before the towers begin
-const BARS := 77.6                # x of the droids' barricade
+const BARS := 108.0               # x of the droids' barricade in the evening
+const BARS_NIGHT := 77.6          # and at night, when they have come nearer
 const LANE_X := [-15.9, -13.15]   # the service lane behind the first houses
 const ALLEY_Z := [-56.8, -54.4]   # and the alley from it to the street
 const GAP_X := [-17.3, -15.6]     # where a panel of the fence is gone
@@ -42,6 +43,7 @@ const CART_YAW := 208.0
 
 var root: Node3D
 var night := false
+var paved := false                 # the court's own ground is there (the lobby brings its own)
 var rng := RandomNumberGenerator.new()
 var plots: Array = []
 var shines: Array = []
@@ -107,10 +109,28 @@ func tub(s: VetPortPile, at: Vector3, r: float, yaw: float) -> void:
 
 
 func finish() -> void:
+	_together()
 	for p: VetPortKit.Plot in plots:
 		p.finish(shines)
 	if not glows.is_empty():
 		VetPortKit.glows(root, glows)
+
+
+## The small things that stand near each other (lamps, tubs, pipes, benches,
+## stalls) become one mesh for every sixteen metres: a lamp a draw, and one
+## more for each lamp that throws its shadow, is most of what a street costs.
+## The houses stay by themselves, and so does what has goods or panes.
+func _together() -> void:
+	var by := {}
+	for p: VetPortKit.Plot in plots:
+		if p.solid.is_empty() or not p.pane.is_empty() or not p.inside.is_empty() or not p.solid.whole.is_empty() or String(p.node.name).begins_with("Street bars"):
+			continue
+		var cell := Vector2i(roundi(p.mid.x / 16.0), roundi(p.mid.z / 16.0))
+		if not by.has(cell):
+			by[cell] = p
+		else:
+			(by[cell] as VetPortKit.Plot).solid.take(p.solid)
+			p.solid = VetPortPile.new()
 
 
 func hum(k: float) -> void:
@@ -121,7 +141,12 @@ func hum(k: float) -> void:
 
 ## Where no tower of the city may stand.
 static func clear() -> Array:
-	return [Rect2(-21, -50, 42, 67), Rect2(-14, -106, 28, 60), Rect2(-18, -135, 42, 34), Rect2(-4, -190, 8, 60), Rect2(14, -130, 116, 32), Rect2(-20, -60, 12, 14), Rect2(54, -146, 17, 20)]
+	return [Rect2(-21, -50, 42, 67), Rect2(-14, -106, 28, 60), Rect2(-18, -135, 42, 34), Rect2(-4, -190, 8, 60), Rect2(14, -130, 146, 32), Rect2(-20, -60, 12, 14), Rect2(54, -146, 17, 20)] + CROSSING
+
+
+## Where the traffic crosses, low over the roofs: through here no tower stands
+## (VetPortSkyLanes).
+const CROSSING := [Rect2(-150, -66, 300, 10), Rect2(-150, -114, 140, 10), Rect2(-150, -35, 300, 12)]
 
 
 # ================================================================ the pad
@@ -158,7 +183,7 @@ func pad() -> void:
 		if i % 6 == 5:
 			continue
 		for r in [[14.4, 14.75, paint_], [15.2, 15.3, ink]]:
-			m.solid.quad(mid + Vector3(sin(a) * r[0], 0.006, cos(a) * r[0]), mid + Vector3(sin(a) * r[1], 0.006, cos(a) * r[1]), mid + Vector3(sin(b) * r[1], 0.006, cos(b) * r[1]), mid + Vector3(sin(b) * r[0], 0.006, cos(b) * r[0]), r[2])
+			m.solid.quad(mid + Vector3(sin(a) * r[0], 0.009, cos(a) * r[0]), mid + Vector3(sin(a) * r[1], 0.009, cos(a) * r[1]), mid + Vector3(sin(b) * r[1], 0.009, cos(b) * r[1]), mid + Vector3(sin(b) * r[0], 0.009, cos(b) * r[0]), r[2])
 	for i in 18:
 		var a := TAU * (i + 0.5) / 18.0
 		var at := mid + Vector3(sin(a), 0, cos(a)) * 15.75
@@ -167,7 +192,7 @@ func pad() -> void:
 		glows.append([at + Vector3(0, 0.1, 0), 0.5, Color("8fd8ff") if i % 3 else Color("ffb060")])
 	for i in 9:                       # stripes to the gate
 		for s in [-1.0, 1.0]:
-			m.solid.quad(Vector3(s * 2.3 - 0.07, 0.006, -17.6 - i * 2.1), Vector3(s * 2.3 + 0.07, 0.006, -17.6 - i * 2.1), Vector3(s * 2.3 + 0.07, 0.006, -18.8 - i * 2.1), Vector3(s * 2.3 - 0.07, 0.006, -18.8 - i * 2.1), ink)
+			m.solid.quad(Vector3(s * 2.3 - 0.07, 0.009, -17.6 - i * 2.1), Vector3(s * 2.3 + 0.07, 0.009, -17.6 - i * 2.1), Vector3(s * 2.3 + 0.07, 0.009, -18.8 - i * 2.1), Vector3(s * 2.3 - 0.07, 0.009, -18.8 - i * 2.1), ink)
 	for s in [-1.0, 1.0]:
 		m.solid.box(Vector3(0.4, 0.012, 30.0), Vector3(s * 7.4, 0.004, -6), VetPortKit.DARK, Vector3.ZERO, 0.0)   # drains
 		for k in 60:
@@ -476,15 +501,15 @@ func _lots() -> Array:
 	var ochre := VetPortKit.paint("9a7a34", 0.95)
 	var plum := VetPortKit.paint("5a3550", 0.95)
 	return [
-		[-1, -50.4, [["shutter", 3.4], ["open", 3.2], ["door", 1.4]], 46.0, {"sign": "SPEEDER REPAIRS", "room": "parts", "wall": Color("7a6a58"), "awning": [ochre, w], "awning_x": 0.9, "awning_w": 3.2}],
-		[-1, -61.2, [["wall", 1.8], ["window", 1.8], ["gate", 1.8], ["window", 1.8], ["wall", 1.6]], 62.0, {"room": "hall", "sign": "14", "sign_lit": 0.8, "light": Color("ffd09a"), "wall": Color("7f8a80")}],
-		[-1, -73.4, [["window", 3.0], ["door", 1.4], ["window", 3.0], ["vent", 1.4]], 54.0, {"sign": "CRYSTAL CUTTER", "room": "crystals", "wall": Color("33425e"), "light": Color("a8dcff"), "sign_col": Color("bfeaff"), "awning": [teal, w]}],
+		[-1, -50.4, [["shutter", 3.4], ["open", 3.2], ["door", 1.4]], 46.0, {"sign": "SPEEDER REPAIRS", "room": "parts", "deep": 3.3, "wall": Color("7a6a58"), "awning": [ochre, w], "awning_x": 0.9, "awning_w": 3.2}],
+		[-1, -61.2, [["wall", 1.8], ["window", 1.8], ["gate", 1.8], ["window", 1.8], ["wall", 1.6]], 0.0, {"room": "hall", "sign": "14", "sign_lit": 0.8, "light": Color("ffd09a"), "wall": Color("7f8a80")}],
+		[-1, -73.4, [["window", 3.0], ["door", 1.4], ["window", 3.0], ["vent", 1.4]], 54.0, {"sign": "CRYSTAL CUTTER", "room": "crystals", "deep": 3.3, "wall": Color("33425e"), "light": Color("a8dcff"), "sign_col": Color("bfeaff"), "awning": [teal, w]}],
 		[-1, -83.0, [["shutter", 2.6], ["wall", 2.0], ["shutter", 2.6], ["wall", 1.6]], 38.0, {"sign": "TO LET", "sign_lit": 0.35}],
-		[-1, -93.8, [["wall", 1.4], ["open", 6.4], ["door", 1.4], ["wall", 1.4]], 70.0, {"sign": "TEA", "sign_lit": 1.6, "room": "tea", "wall": Color("8a5a3a"), "light": Color("ffb468"), "awning": [r, w], "awning_x": -0.7, "awning_w": 6.6}],
-		[1, -50.6, [["door", 1.4], ["window", 3.4], ["window", 3.0], ["wall", 1.4]], 58.0, {"sign": "LAMPS & FILTERS", "room": "lamps", "wall": Color("6a5048"), "awning": [plum, w], "awning_w": 6.2}],
-		[1, -61.0, [["window", 2.8], ["door", 1.5], ["window", 2.8], ["wall", 2.4]], 42.0, {"sign": "WATER OFFICE", "room": "water", "wall": Color("6f8f98"), "light": Color("cfeaff"), "sign_col": Color("a8e0ff")}],
-		[1, -71.4, [["wall", 1.6], ["shutter", 3.2], ["window", 2.4], ["door", 1.4]], 66.0, {"sign": "PARTS", "room": "parts", "wall": Color("6d6450")}],
-		[1, -84.0, [["vent", 2.2], ["gate", 2.2], ["window", 2.0], ["wall", 1.8], ["shutter", 2.8]], 50.0, {"room": "hall", "light": Color("ffc890")}],
+		[-1, -93.8, [["wall", 1.4], ["open", 6.4], ["door", 1.4], ["wall", 1.4]], 70.0, {"sign": "TEA", "sign_lit": 1.6, "room": "tea", "deep": 3.0, "wall": Color("8a5a3a"), "light": Color("ffb468"), "awning": [r, w], "awning_x": -0.7, "awning_w": 6.6}],
+		[1, -50.6, [["door", 1.4], ["window", 3.4], ["window", 3.0], ["wall", 1.4]], 58.0, {"sign": "LAMPS & FILTERS", "room": "lamps", "deep": 3.3, "wall": Color("6a5048"), "awning": [plum, w], "awning_w": 6.2}],
+		[1, -61.0, [["window", 2.8], ["door", 1.5], ["window", 2.8], ["wall", 2.4]], 0.0, {"sign": "WATER OFFICE", "room": "water", "wall": Color("6f8f98"), "light": Color("cfeaff"), "sign_col": Color("a8e0ff")}],
+		[1, -71.4, [["wall", 1.6], ["open", 3.2], ["window", 2.4], ["door", 1.4]], 66.0, {"sign": "DROID REPAIRS", "room": "droids", "deep": 3.3, "wall": Color("6d6450"), "light": Color("ffd8a8")}],
+		[1, -84.0, [["shutter", 2.4], ["door", 1.4], ["window", 2.8], ["wall", 2.0], ["vent", 2.4]], 50.0, {"sign": "ROOTS & GREENS", "sign_x": -0.4, "room": "greens", "deep": 3.3, "wall": Color("7a7a56"), "light": Color("ffe0a8"), "awning": [VetPortKit.paint("47663c", 0.95), w], "awning_x": -0.4, "awning_w": 3.0}],
 		[1, -93.3, [["wall", 1.6], ["shutter", 3.0], ["wall", 2.6]], 57.0, {"sign": "BATHS  ·  CLOSED", "sign_lit": 0.4}],
 		[1, -100.6, [["wall", 1.2], ["door", 1.4], ["window", 2.8], ["wall", 1.2]], 44.0, {"sign": "TAILOR", "room": "cloth", "wall": Color("8a7460"), "awning": [teal, w], "awning_w": 4.6}],
 		[-1, -101.7, [["vent", 2.2], ["wall", 2.2]], 36.0, {}],
@@ -520,6 +545,7 @@ func street(until := -104.0) -> void:
 			_lot(l[0], l[1], l[2], l[3], l[4])
 	_street_lamps(until)
 	_street_things(until)
+	VetPortDress.street(self, _lots(), until)
 
 
 func _kerb(s: VetPortPile, a: Vector3, b: Vector3, side: float) -> void:
@@ -527,8 +553,8 @@ func _kerb(s: VetPortPile, a: Vector3, b: Vector3, side: float) -> void:
 	var l := a.distance_to(b)
 	var along := absf(b.z - a.z) > absf(b.x - a.x)
 	var out := Vector3(side, 0, 0) if along else Vector3(0, 0, side)
-	s.box(Vector3(0.26, PAVE + 0.1, l) if along else Vector3(l, PAVE + 0.1, 0.26), mid + out * 0.12 + Vector3(0, PAVE / 2.0 - 0.05, 0), VetPortKit.PALE, Vector3.ZERO, 0.03)
-	s.box(Vector3(0.035, 0.012, l) if along else Vector3(l, 0.012, 0.035), mid + out * 0.05 + Vector3(0, PAVE + 0.004, 0), VetPortKit.paint("7fd6ff", 0.4, 0.0, 1.2 if not night else 0.35), Vector3.ZERO, 0.0)
+	s.box(Vector3(0.26, PAVE + 0.1, l) if along else Vector3(l, PAVE + 0.1, 0.26), mid + out * 0.12 + Vector3(0, PAVE / 2.0 - 0.042, 0), VetPortKit.PALE, Vector3.ZERO, 0.03)
+	s.box(Vector3(0.035, 0.012, l) if along else Vector3(l, 0.012, 0.035), mid + out * 0.05 + Vector3(0, PAVE + 0.012, 0), VetPortKit.paint("7fd6ff", 0.4, 0.0, 1.2 if not night else 0.35), Vector3.ZERO, 0.0)
 
 
 func _lot(side: float, z: float, bays: Array, tall: float, opts: Dictionary) -> void:
@@ -638,15 +664,10 @@ func _street_things(until: float) -> void:
 		crystals(Vector3(x + e[0] * 6.4, PAVE, e[1]), 2.6, e[1] * 40.0)
 		if not night:
 			VetPortKit.light(root, Vector3(x + e[0] * 5.2, 1.6, e[1]), Color("58c0ff"), 1.7, 6.0, false, 24)
-	# crystal that has come up through the pavement between the houses
-	for e in [[1.0, -55.7, 1.6], [1.0, -66.4, 2.4], [-1.0, -78.2, 1.7], [-1.0, -87.95, 2.6], [1.0, -89.6, 1.8], [-1.0, -99.3, 1.5], [1.0, -97.1, 2.2], [-1.0, -45.9, 2.0], [1.0, -45.7, 1.5]]:
-		if float(e[1]) < until:
-			continue
-		var c := _plot("Shards", Vector3(e[0] * 5.6, 0, e[1]))
-		var at := Vector3(e[0] * 5.72, PAVE, e[1])
-		crystals(at + Vector3(e[0] * 0.16, -0.05, 0), e[2], e[1] * 60.0, at + Vector3(-e[0] * 0.28, -0.04, 0.62 if fmod(absf(e[1]), 2.0) < 1.0 else -0.62))
-		c.solid.box(Vector3(0.9, 0.1, 1.2), at + Vector3(0, 0.02, 0), VetPortKit.DEEP)
-		posts.append([at, 0.6])
+	# a crystal in a tub here and there, by the wall (what grew between the houses has been cleared: pipes go there)
+	for e in [[1.0, -66.45, 0.4], [-1.0, -78.1, 0.38], [1.0, -97.0, 0.36]]:
+		if float(e[1]) > until:
+			tub(_plot("Shards", Vector3(e[0] * 5.4, 0, e[1])).solid, Vector3(e[0] * 5.38, PAVE, e[1]), e[2], float(e[1]) * 60.0)
 	# benches, tubs, bins, boxes of goods before the shops
 	var f := _plot("Things 1", Vector3(-5, 0, -56))
 	VetPortKit.bench(f.solid, VetPortKit.put(Vector3(-5.35, PAVE, -57.4), 90), 1.7)
@@ -662,9 +683,6 @@ func _street_things(until: float) -> void:
 		VetPortKit.bench(j.solid, VetPortKit.put(Vector3(5.4, PAVE, -80.9), -90), 1.8)
 		solids.append([Vector3(5.42, 1, -80.9), Vector3(0.62, 2, 1.9), 0.0])
 		_vending(j, VetPortKit.put(Vector3(5.66, PAVE, -88.4), -90))
-		for k in 3:
-			j.solid.rod(Vector3(5.75, PAVE + 0.12 + k * 0.2, -68.6), Vector3(5.75, PAVE + 0.12 + k * 0.2, -66.9), 0.09, [VetPortKit.IRON, VetPortKit.RUBBER, VetPortKit.BRASS][k], 10)
-		solids.append([Vector3(5.7, 1, -67.8), Vector3(0.5, 2, 1.9), 0.0])
 		var t := _plot("Tea", Vector3(-5, 0, -94))
 		for k in 5:
 			var at := Vector3(-5.12, PAVE, -91.2 - k * 1.12)
@@ -739,11 +757,11 @@ func square() -> void:
 		_kerb(e.solid, Vector3(s * KERB, 0, -103.88), Vector3(s * (FRONT + 0.3), 0, -103.88), 1.0)
 	# round it: the tailor's other side, two houses west, two north
 	var t := VetPortKit.paint("2d5570", 0.95)
-	_house(_plot("House", Vector3(11, 1, -105)), VetPortKit.put(Vector3(11, 0, -104.0), 180), [["window", 3.0], ["door", 1.4], ["window", 2.6], ["wall", 3.0]], 0.0, {"sign": "PAWN  ·  LOANS", "room": "parts", "wall": Color("6e5a4a"), "awning": [VetPortKit.paint("6d6332", 0.95), t], "awning_x": -3.2, "awning_w": 3.0})
-	_house(_plot("House", Vector3(-9, 1, -109)), VetPortKit.put(Vector3(-10, 0, -109.4), 90), [["window", 2.6], ["gate", 1.8], ["window", 2.6], ["wall", 2.4]], 52.0, {"room": "hall", "sign": "22", "sign_lit": 0.8, "light": Color("ffca94")})
+	_house(_plot("House", Vector3(11, 1, -105)), VetPortKit.put(Vector3(11, 0, -104.0), 180), [["window", 3.0], ["door", 1.4], ["window", 2.6], ["wall", 3.0]], 0.0, {"sign": "PAWN  ·  LOANS", "room": "pawn", "no_side": 1.0, "wall": Color("6e5a4a"), "awning": [VetPortKit.paint("6d6332", 0.95), t], "awning_x": -3.2, "awning_w": 3.0})
+	_house(_plot("House", Vector3(-9, 1, -109)), VetPortKit.put(Vector3(-10, 0, -109.4), 90), [["window", 2.6], ["gate", 1.8], ["window", 2.6], ["wall", 2.4]], 0.0, {"room": "hall", "sign": "22", "sign_lit": 0.8, "light": Color("ffca94")})
 	_house(_plot("House", Vector3(-9, 1, -121)), VetPortKit.put(Vector3(-10, 0, -120.6), 90), [["shutter", 3.0], ["wall", 2.0], ["window", 2.6], ["door", 1.4], ["wall", 2.0]], 74.0, {"sign": "UNION HALL", "sign_lit": 0.5, "room": "water", "wall": Color("7a7060")})
 	_house(_plot("House", Vector3(-6.8, 1, -126)), VetPortKit.put(Vector3(-6.7, 0, -127), 0), [["wall", 1.6], ["shutter", 3.0], ["wall", 1.6]], 48.0, {"sign": "ORE & SCRAP", "sign_lit": 0.45})
-	_house(_plot("House", Vector3(8, 1, -126)), VetPortKit.put(Vector3(8.7, 0, -127), 0), [["wall", 1.6], ["window", 2.8], ["door", 1.4], ["window", 2.8], ["wall", 1.6]], 60.0, {"sign": "CANTEEN", "room": "tea", "wall": Color("7f6248"), "light": Color("ffc184"), "awning": [VetPortKit.CLOTH_RED, VetPortKit.CLOTH_CREAM], "awning_w": 7.0})
+	_house(_plot("House", Vector3(8, 1, -126)), VetPortKit.put(Vector3(8.7, 0, -127), 0), [["wall", 1.6], ["window", 2.8], ["door", 1.4], ["window", 2.8], ["wall", 1.6]], 60.0, {"sign": "CANTEEN", "room": "canteen", "deep": 3.3, "wall": Color("7f6248"), "light": Color("ffc184"), "awning": [VetPortKit.CLOTH_RED, VetPortKit.CLOTH_CREAM], "awning_w": 7.0})
 	solids.append([Vector3(14.9, 1, -127), Vector3(3.0, 2, 1.0), 0.0])
 	solids.append([Vector3(-9.8, 1, -127), Vector3(1.2, 2, 1.2), 0.0])
 	solids.append([Vector3(-8.0, 1, -103.7), Vector3(4.4, 2, 0.6), 0.0])
@@ -754,12 +772,10 @@ func square() -> void:
 	var was := f.push(VetPortKit.put(at))
 	f.solid.lathe([[1.9, 0.5], [2.35, 0.5], [2.4, 0.44], [2.3, 0.38], [2.3, 0.1], [2.5, 0.06], [2.5, 0.0]], Vector3.ZERO, VetPortKit.PALE, 16)
 	f.solid.lathe([[0.0, 0.1], [1.9, 0.1], [1.9, 0.5]], Vector3.ZERO, VetPortKit.DEEP, 16)
-	thing("crystal_c", at + Vector3(-0.1, 0.08, 0), 25.0, 1.22, false)
-	thing("crystal_b", at + Vector3(0.95, 0.08, 0.7), 118.0, 0.62, false)
-	thing("crystal_a", at + Vector3(-1.2, 0.08, 0.95), 200.0, 1.15, false)
-	for k in 6:
+	thing("crystal_c", at + Vector3(0.0, 0.08, -0.1), 25.0, 1.06, false)
+	for k in 6:                        # (the pipes the water came from, round the crystal, not in it)
 		var a := TAU * k / 6.0 + 0.3
-		f.solid.cable([Vector3(sin(a) * 1.5, 0.1, cos(a) * 1.5), Vector3(sin(a) * 1.4, 0.7, cos(a) * 1.4), Vector3(sin(a) * 1.15, 0.8, cos(a) * 1.15)], 0.03, VetPortKit.BRASS, 0.0, 6)
+		f.solid.cable([Vector3(sin(a) * 1.8, 0.1, cos(a) * 1.8), Vector3(sin(a) * 1.79, 0.72, cos(a) * 1.79), Vector3(sin(a) * 1.68, 0.82, cos(a) * 1.68)], 0.03, VetPortKit.BRASS, 0.0, 6)
 	f.pop(was)
 	posts.append([at, 2.45])
 	if not night:
@@ -772,16 +788,13 @@ func square() -> void:
 		_lamp(_plot("Lamp", e3[0]), e3[0], e3[1], e3[2])
 	# tubs of crystal, and the way north that is closed
 	var c := _plot("Tubs", Vector3(13, 0, -124))
-	tub(c.solid, Vector3(14.6, 0, -124.6), 0.8, 70.0)
-	tub(c.solid, Vector3(-8.6, 0, -114.9), 0.6, 160.0)
-	crystals(Vector3(16.5, 0, -123.2), 3.6, 0.0)
-	crystals(Vector3(16.6, 0, -105.2), 3.4, -80.0, Vector3(15.2, 0, -106.3))
+	tub(c.solid, Vector3(-8.75, 0, -114.6), 0.6, 160.0)
+	VetPortDress.bed(self, c, Vector3(14.45, 0, -123.7), 2.9, 0.0)
+	VetPortDress.bed(self, _plot("Bed", Vector3(15.0, 0, -106.9)), Vector3(14.9, 0, -107.0), 2.3, -80.0)
 	# beside the cart: somebody's speeder, a bike, and what nobody clears away
 	thing("speeder_a", Vector3(10.2, 0, -112.7), -119.0)
 	thing("speeder_bike", Vector3(7.35, 0, -105.35), -112.0)
 	thing("speeder_e", Vector3(-8.05, 0, -110.9), 8.0)
-	crystals(Vector3(13.5, 0, -111.1), 1.8, 140.0, Vector3(12.4, 0, -110.6))
-	posts.append([Vector3(13.4, 0, -111.0), 1.0])
 	solids.append([Vector3(16.8, 1, -124.6), Vector3(1.6, 2, 6.2), 0.0])
 	solids.append([Vector3(16.6, 1, -105.0), Vector3(1.6, 2, 2.2), 0.0])
 	var n := _plot("Works", Vector3(0, 0, -127))
@@ -789,7 +802,7 @@ func square() -> void:
 		var x := -2.7 + k * 1.8
 		n.solid.box(Vector3(1.72, 0.24, 0.05), Vector3(x, 0.95, -127.2), VetPortKit.PAPER)
 		for j in 5:
-			n.solid.box(Vector3(0.17, 0.25, 0.055), Vector3(x - 0.7 + j * 0.35, 0.95, -127.2), VetPortKit.paint("c9402c", 0.6), Vector3(0, 0, 0), 0.0)
+			n.solid.box(Vector3(0.17, 0.25, 0.062), Vector3(x - 0.7 + j * 0.35, 0.95, -127.2), VetPortKit.paint("c9402c", 0.6), Vector3(0, 0, 0), 0.0)
 		n.solid.box(Vector3(1.72, 0.14, 0.05), Vector3(x, 0.5, -127.2), VetPortKit.PAPER)
 		for j in [-0.7, 0.7]:
 			n.solid.box(Vector3(0.05, 1.15, 0.05), Vector3(x + j, 0.57, -127.24), VetPortKit.IRON)
@@ -808,6 +821,7 @@ func square() -> void:
 		for s in [-1.0, 1.0]:
 			glows.append([Vector3(s * 3.6, 3.2, z - s * 3), 1.5, Color("bfe8ff")])
 			n.solid.rod(Vector3(s * 3.6, 0, z - s * 3), Vector3(s * 3.6, 3.1, z - s * 3), 0.05, VetPortKit.DARK, 6)
+	VetPortDress.square(self)
 	# the cart, on the corner
 	cart = VetPortKit.cart(root, CART_AT, CART_YAW, not night)
 	solids.append([CART_AT + Vector3(0, 1, 0), Vector3(2.15, 2, 1.0), CART_YAW])

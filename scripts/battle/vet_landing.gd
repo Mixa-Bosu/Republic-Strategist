@@ -21,7 +21,8 @@ extends Mission
 ##   The lift only leaves with everybody in it, on his feet: if either of your
 ##   two men goes down it is lost, and VetRun has it played again (Casper, Dec
 ##   25: "if someone dies you restart the mission where you try to get to the
-##   elevator, as we need two troopers in there").
+##   elevator, as we need two troopers in there"). That, and that you live, are
+##   objectives of their own, and they say so (Casper, Dec 28).
 ##   Nobody shoots at YOU, ever. Nothing on the screen says so (it is explained
 ##   at the very end of the chapter), so nothing here may either.
 
@@ -428,7 +429,7 @@ func _missing() -> Array:
 
 func result() -> String:
 	_look_about()
-	if not down().is_empty():
+	if not down().is_empty() or int(you.hp) <= 0:
 		return CIS
 	return REP if _missing().is_empty() else ""
 
@@ -471,7 +472,9 @@ func thank_her() -> void:
 
 func goal_state() -> Dictionary:
 	var of := 1 + men.size()
-	return {"title": "Prism Court", "lines": [Mission._line("Reach the lift", of - _missing().size(), of), Mission._line("Both men on their feet", men.size() - down().size(), men.size()), Mission.optional("Nobody wounded", b._ending and result() == REP and _unhurt())],
+	var won: bool = b._ending and result() == REP
+	return {"title": "Prism Court", "lines": [Mission._line("Reach the lift", of - _missing().size(), of), Mission.must("General alive", won, int(you.hp) <= 0)]
+			+ men.values().map(func(m): return Mission.must("%s alive" % m.t.name, won, int(m.hp) <= 0)) + [Mission.optional("Nobody wounded", won and _unhurt())],
 		"stats": ["Stairs: more every 2 rounds"], "rounds_left": -1, "warn": "Sniper. Red zone: hit at the end of your turn" if aimed >= 0 and b.player_turn else ""}
 
 
@@ -488,6 +491,8 @@ func last_word(winner: String) -> String:
 	if winner == REP:
 		return String(info.won)
 	var who := down()
+	if int(you.hp) <= 0:
+		return "General down"
 	return "%s is down" % who[0].t.name if who.size() == 1 else "Both men down"
 
 

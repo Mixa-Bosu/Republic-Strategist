@@ -217,7 +217,7 @@ const SECTIONS := [
 	]},
 
 	{"id": "city", "icon": "city", "name": "The city on Christophsis", "sub": "Taken apart, repainted, made older", "people": [
-		{"who": "LarsH.", "url": SK + "LarsH.", "works": [["Landspeeders", "Star Wars Landspeeder Collection", SKM + "star-wars-landspeeder-collection-29993fb4832340b8aa082ee7a9ab50f8", BY4]]},
+		{"who": "LarsH.", "url": SK + "LarsH.", "works": [["Landspeeders", "Star Wars Landspeeder Collection", SKM + "star-wars-landspeeder-collection-29993fb4832340b8aa082ee7a9ab50f8", BY4], ["Mouse droids", "Star Wars Mouse Droid", SKM + "star-wars-mouse-droid-bc78bbf16cf74d2580980e3123458348", BY4], ["Flying trucks", "Star Wars A-A5 heavy speeder truck", SKM + "star-wars-a-a5-heavy-speeder-truck-a04c9541663044eb97ce648a385e612c", BY4]]},
 		{"who": "Idmental", "url": SK + "idmental.id", "works": [["Speeder bike", "StarWars Speeder Bike [free download]", SKM + "starwars-speeder-bike-free-download-1d0ea6fe43c1405b8d4b17722e166f6e", BY4]]},
 		{"who": "Berk Gedik", "url": SK + "berkgedik", "works": [["Food cart", "Street Food Vendor Challenge - Kokorec", SKM + "street-food-vendor-challenge-kokorec-141db37d07fc4ccba84ab5f38a8181b5", BY4]]},
 		{"who": "SebastianSosnowski", "url": SK + "SebastianSosnowski", "works": [["Crystals", "Crystal", SKM + "crystal-dc521f0925fb4f67b969d53e001d5bfe", BY4]]},
@@ -225,7 +225,13 @@ const SECTIONS := [
 		{"who": "Microsoft Rocketbox", "url": "https://github.com/microsoft/Microsoft-Rocketbox", "works": [["Townspeople and scientists, in our own clothes", "Microsoft Rocketbox avatars", "https://github.com/microsoft/Microsoft-Rocketbox", MIT]]},
 		{"who": "vrimen", "url": SK + "vrimen", "works": [["A port worker", "Just man", SKM + "just-man-e77a26778dc14b3c8f4838fe6a827dc3", BY4]]},
 		{"who": "DEYMAR", "url": SK + "deymar", "works": [["A port worker's clothes", "working sci-fi uniform+rig metahuman", SKM + "working-sci-fi-uniformrig-metahuman-3d473cb93b42434e984616279086281f", BY4]]},
-		{"who": "tegnemaskin", "url": SK + "tegnemaskin", "works": [["Comms mast", "Star Wars Short-Range Antenna", SKM + "star-wars-short-range-antenna-89f338998ae84e318aa36bbf1d29d255", BY4]]},
+		{"who": "tegnemaskin", "url": SK + "tegnemaskin", "works": [["Comms mast", "Star Wars Short-Range Antenna", SKM + "star-wars-short-range-antenna-89f338998ae84e318aa36bbf1d29d255", BY4], ["Moisture vaporators", "Star Wars Moisture Vaporator", SKM + "star-wars-moisture-vaporator-acf6211d84eb4a46bb38c9a321771826", BY4], ["Barrels", "Star Wars Barrel L", SKM + "star-wars-barrel-l-8646c0930a6c43bea75cbdf34812e3d2", BY4], ["Small barrels", "Star Wars Steel Barrel S", SKM + "star-wars-steel-barrel-s-f8451c6175144fb491f8c42db8d07220", BY4], ["Orange crates", "Star Wars Beveled Crate S", SKM + "star-wars-beveled-crate-s-4bd794e931414a79bdacc83e439da6d4", BY4], ["Cooling crates", "Star Wars Crate Cooler M", SKM + "star-wars-crate-cooler-m-3444fba1f62a45abb905fd71da1a4331", BY4]]},
+		{"who": "dbugg1138", "url": SK + "dbugg1138", "works": [["A gonk droid", "Rustbucket (Desert Gonk Droid)", SKM + "rustbucket-desert-gonk-droid-cac806e8fb89450e9421d2cd9fa566f9", BY4]]},
+		{"who": "IgorLethe", "url": SK + "IgorLethe", "works": [["An astromech", "R2-D2 low-poly", SKM + "r2-d2-low-poly-a5b37a5bcd314c5a82dd037555419c4c", BY4]]},
+		{"who": "NB", "url": SK + "nial2001", "works": [["Another astromech", "R5-J2 Imperial Astromech Droid", SKM + "r5-j2-imperial-astromech-droid-f377619f9ed44688bb3e1c5f18513a6f", BY4]]},
+		{"who": "Yelubay_Ulan", "url": SK + "elubay1999", "works": [["Pit droids", "Pit Droid DUM", SKM + "pit-droid-dum-5d7f6e16a0644051a04caab0ccd29fdb", BY4]]},
+		{"who": "dylanheyes", "url": SK + "dylanheyes", "works": [["Airspeeders over the streets", "Airspeeder", SKM + "airspeeder-b9750cb9f120484a9c0bd9e85e0af6e6", BY4], ["More airspeeders", "Futuristic Sci-Fi Car", SKM + "futuristic-sci-fi-car-525bb5ad44d34ad1b74aca686ea836a4", BY4]]},
+		{"who": "Léonard_Doye / Leoskateman", "url": SK + "leoskateman", "works": [["Flying barges", "Local Hover Transport", SKM + "local-hover-transport-47671fff325148bc8971ac4398d40e95", BY4]]},
 		{"who": "Poly Haven", "url": "https://polyhaven.com", "works": [["Furniture, lamps, street things", "Models and photos", "https://polyhaven.com", CC0]], "names": POLY},
 	]},
 

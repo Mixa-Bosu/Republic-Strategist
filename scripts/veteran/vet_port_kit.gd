@@ -249,7 +249,7 @@ void fragment() {
 	frame = max(frame, win * smoothstep(0.02 + w.x, 0.02, abs(f.x - 0.5)) * step(0.35, kind));
 	float dark = win * (1.0 - on);
 	ALBEDO = mix(body, vec3(0.006, 0.014, 0.03), max(dark, win) * 0.8);
-	ROUGHNESS = mix(0.18, 0.05, win); METALLIC = 0.35 * (1.0 - win); SPECULAR = 0.7;
+	ROUGHNESS = mix(0.46, 0.3, win); METALLIC = 0.2 * (1.0 - win); SPECULAR = 0.4;     // (smoother than this and the moon burns a white hole into every corner)
 	vec3 e = vec3(0.0);
 	if (win * on > 0.0) {
 		vec3 d = vec3(-dot(V, a), -V.y, dot(V, nn));
@@ -478,6 +478,7 @@ static func blots(up: Node3D, count: int) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = q
+	count = maxi(count, 96)              # (a street with everybody in it has more than one thinks)
 	mm.instance_count = count
 	for i in count:
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -50, 0)))
@@ -563,6 +564,7 @@ class Plot:
 	var solid := VetPortPile.new()
 	var pane := VetPortPile.new()
 	var ground := VetPortPile.new()
+	var inside := VetPortPile.new()      # goods and small things: no shadow, and not drawn from far off
 	var floor_mat: ShaderMaterial
 	var mid := Vector3.ZERO
 
@@ -573,15 +575,19 @@ class Plot:
 		mid = where
 
 	func push(to: Transform3D) -> Array:
-		return [solid.push(to), pane.push(to), ground.push(to)]
+		return [solid.push(to), pane.push(to), ground.push(to), inside.push(to)]
 
 	func pop(was: Array) -> void:
 		solid.pop(was[0])
 		pane.pop(was[1])
 		ground.pop(was[2])
+		inside.pop(was[3])
 
 	func finish(shines: Array) -> void:
 		solid.commit(node, VetPortKit.town(), true, "Solid")
+		var small := inside.commit(node, VetPortKit.town(), false, "Goods")
+		if small != null:
+			small.visibility_range_end = 44.0
 		var g := pane.commit(node, VetPortKit.glass(), false, "Panes")
 		if g != null:
 			g.sorting_offset = 0.0
@@ -647,6 +653,9 @@ static func front(pl: Plot, xf: Transform3D, bays: Array, opts: Dictionary, rng:
 	var trim: Array = opts.get("trim", DARK)
 	var light: Color = opts.get("light", WARM_LIGHT)
 	var out := {"shines": [], "doors": [], "wide": wide}
+	if bays.any(func(b: Array) -> bool: return b[0] == "open"):
+		opts = opts.duplicate()
+		opts.open = true                      # (they serve over the counter to the street)
 	var top := 2.85
 	var x := -wide / 2.0
 	var rooms := []            # [x0, x1] of what you can see into
@@ -674,6 +683,7 @@ static func front(pl: Plot, xf: Transform3D, bays: Array, opts: Dictionary, rng:
 				s.box(Vector3(iw, 0.045, 0.08), Vector3(mid, 2.25, -0.07), trim)
 				pl.pane.quad(Vector3(x0, 0.52, -0.07), Vector3(x1, 0.52, -0.07), Vector3(x1, top, -0.07), Vector3(x0, top, -0.07), paint(Color(light.r, light.g, light.b, 0.10)))
 				rooms.append([x0, x1])
+				VetPortShops.window(pl, String(opts.get("room", "")), x0, x1, rng)
 				out.shines.append([xf * Vector3(mid, 1.65, 0), xf.basis.z, iw / 2.0, 1.1, light, 0.55])
 			"door":
 				s.box(Vector3(iw, 0.1, 0.6), Vector3(mid, 0.05, -0.2), PALE)
@@ -722,13 +732,13 @@ static func front(pl: Plot, xf: Transform3D, bays: Array, opts: Dictionary, rng:
 				s.rod(Vector3(mid - iw * 0.3, 0.8, 0.05), Vector3(mid - iw * 0.3, 1.5, 0.05), 0.04, IRON)
 			_:
 				s.box(Vector3(iw, top, 0.2), Vector3(mid, top / 2.0, -0.12), skin)
-				s.box(Vector3(iw, 0.5, 0.26), Vector3(mid, 0.25, -0.1), DEEP)
+				s.box(Vector3(iw - 0.016, 0.5, 0.26), Vector3(mid, 0.25, -0.1), DEEP)
 				if iw > 1.2:
 					s.box(Vector3(iw - 0.5, 0.04, 0.03), Vector3(mid, 1.0, -0.01), DEEP)
 					s.box(Vector3(iw - 0.5, 0.04, 0.03), Vector3(mid, 2.4, -0.01), DEEP)
 		x += w
 	# over the bays: the board for the sign, two ledges, a row of blocks
-	s.box(Vector3(wide, 0.62, 0.3), Vector3(0, top + 0.36, -0.02), opts.get("board", trim))
+	s.box(Vector3(wide - 0.022, 0.62, 0.3), Vector3(0, top + 0.36, -0.02), opts.get("board", trim))
 	s.box(Vector3(wide + 0.06, 0.08, 0.52), Vector3(0, top + 0.71, 0.04), skin)
 	s.box(Vector3(wide, high - top - 0.75, 0.3), Vector3(0, (high + top + 0.75) / 2.0, -0.05), skin)
 	for k in int(wide / 0.62):
@@ -737,6 +747,8 @@ static func front(pl: Plot, xf: Transform3D, bays: Array, opts: Dictionary, rng:
 	# the rest of the house's foot: roof, sides, back
 	s.box(Vector3(wide, 0.2, 7.0), Vector3(0, high - 0.12, -3.6), DEEP)
 	for e in [-1.0, 1.0]:
+		if e == float(opts.get("no_side", 0.0)):      # (where the house round the corner has its shop)
+			continue
 		s.box(Vector3(0.25, high - 0.1, 7.0), Vector3(e * (wide / 2.0 - 0.13), high / 2.0 - 0.05, -3.6), skin)
 	s.box(Vector3(wide, high - 0.1, 0.2), Vector3(0, high / 2.0, -7.0), skin)
 	if rooms.is_empty():
@@ -790,6 +802,8 @@ static func _room(pl: Plot, a: float, b: float, deep: float, high: float, opts: 
 	var tint := wall.lerp(light, 0.25)
 	var back := paint(tint, 0.8, 0.0, 0.34)
 	var dim := paint(tint.darkened(0.25), 0.8, 0.0, 0.22)
+	a -= 0.006                          # (behind the posts of the front, not in one plane with them)
+	b += 0.006
 	s.quad(Vector3(a, 0, -deep), Vector3(b, 0, -deep), Vector3(b, high, -deep), Vector3(a, high, -deep), back)
 	s.quad(Vector3(a, 0, -0.1), Vector3(a, 0, -deep), Vector3(a, high, -deep), Vector3(a, high, -0.1), dim)
 	s.quad(Vector3(b, 0, -deep), Vector3(b, 0, -0.1), Vector3(b, high, -0.1), Vector3(b, high, -deep), dim)
@@ -802,97 +816,7 @@ static func _room(pl: Plot, a: float, b: float, deep: float, high: float, opts: 
 		s.rod(Vector3(lx, high, -0.9), Vector3(lx, 2.36, -0.9), 0.008, BLACK, 4)
 		s.lathe([[0.03, 0.12], [0.16, 0.02], [0.165, 0.0], [0.0, 0.0]], Vector3(lx, 2.28, -0.9), opts.get("shade", IRON), 12)
 		s.ball(Vector3(lx, 2.25, -0.9), Vector3.ONE * 0.055, glow, 8)
-	match String(opts.get("room", "")):
-		"parts":
-			_shelves(s, a + 0.15, b - 0.15, -deep + 0.2, [0.55, 1.05, 1.55, 2.05], func(x: float, y: float) -> void:
-				var kind := rng.randi() % 4
-				if kind == 0:
-					s.box(Vector3(rng.randf_range(0.16, 0.3), rng.randf_range(0.12, 0.26), 0.22), Vector3(x, y + 0.1, -deep + 0.2), [WOOD, IRON, paint("7d858f"), paint("6e6332")][rng.randi() % 4])
-				elif kind == 1:
-					s.lathe([[0.0, 0.2], [0.08, 0.2], [0.09, 0.0]], Vector3(x, y, -deep + 0.2), [STEEL, BRASS, IRON][rng.randi() % 3], 10)
-				elif kind == 2:
-					s.rod(Vector3(x - 0.1, y + 0.07, -deep + 0.2), Vector3(x + 0.12, y + 0.07, -deep + 0.2), 0.07, IRON, 10)
-				else:
-					s.lathe([[0.05, 0.05], [0.1, 0.05], [0.1, 0.0], [0.05, 0.0]], Vector3(x, y + 0.08, -deep + 0.12), RUBBER, 12, Basis(Vector3.RIGHT, 1.2)))
-			s.box(Vector3(1.5, 0.08, 0.6), Vector3(mid, 0.86, -1.2), OLD_WOOD)
-			for e in [-0.65, 0.65]:
-				s.box(Vector3(0.07, 0.84, 0.5), Vector3(mid + e, 0.42, -1.2), IRON)
-			s.box(Vector3(0.36, 0.24, 0.28), Vector3(mid - 0.3, 1.02, -1.2), paint("8a4a30", 0.5, 0.3))
-			s.rod(Vector3(mid + 0.2, 0.92, -1.3), Vector3(mid + 0.62, 0.92, -1.12), 0.03, STEEL)
-			for k in 3:
-				s.cable([Vector3(a + 0.3 + k * 0.12, 2.7, -0.7), Vector3(a + 0.24 + k * 0.12, 2.1, -0.7), Vector3(a + 0.36 + k * 0.12, 2.1, -0.7), Vector3(a + 0.3 + k * 0.12, 2.7, -0.7)], 0.016, RUBBER)
-		"crystals":
-			_shelves(s, a + 0.15, b - 0.15, -deep + 0.22, [0.6, 1.2, 1.8], func(x: float, y: float) -> void:
-				if rng.randf() < 0.75:
-					s.box(Vector3(0.14, 0.05, 0.14), Vector3(x, y + 0.025, -deep + 0.22), DARK)
-					s.shards(Vector3(x, y + 0.05, -deep + 0.22), rng.randf_range(0.14, 0.34), 3, [CRYSTAL_HOT, CRYSTAL, paint("ffb0d8", 0.12, 0.2, 0.9, 1.0), paint("b6ffd8", 0.12, 0.2, 0.8, 1.0)][rng.randi() % 4], rng))
-			s.box(Vector3(w * 0.7, 0.06, 0.5), Vector3(mid, 0.8, -0.55), paint("2a3550", 0.9))
-			s.box(Vector3(w * 0.68, 0.74, 0.44), Vector3(mid, 0.4, -0.55), DARK)
-			for k in int(w * 0.7 / 0.42):
-				s.shards(Vector3(mid - w * 0.33 + 0.2 + k * 0.42, 0.83, -0.55 + rng.randf_range(-0.1, 0.1)), rng.randf_range(0.16, 0.46), 4, [CRYSTAL, CRYSTAL_HOT][rng.randi() % 2], rng)
-		"lamps":
-			for k in int(w / 0.5) * 2:
-				var lx := rng.randf_range(a + 0.25, b - 0.25)
-				var ly := rng.randf_range(1.5, 2.45)
-				var lz := rng.randf_range(-deep + 0.4, -0.4)
-				var c: Array = paint([Color("ffc27a"), Color("ff9a6a"), Color("bfeaff"), Color("ffe6b0"), Color("9be0c0")][rng.randi() % 5], 0.4, 0.0, 1.5)
-				s.rod(Vector3(lx, high, lz), Vector3(lx, ly, lz), 0.005, BLACK, 4)
-				if rng.randf() < 0.5:
-					s.ball(Vector3(lx, ly - 0.1, lz), Vector3(0.1, 0.13, 0.1), c, 10)
-				else:
-					s.lathe([[0.03, 0.2], [0.12, 0.06], [0.12, 0.0], [0.05, -0.05]], Vector3(lx, ly - 0.2, lz), c, 8)
-			_shelves(s, a + 0.15, b - 0.15, -deep + 0.2, [0.55, 1.1], func(x: float, y: float) -> void:
-				s.lathe([[0.0, 0.3], [0.09, 0.26], [0.11, 0.14], [0.03, 0.12], [0.03, 0.03], [0.08, 0.0]], Vector3(x, y, -deep + 0.2), [WARM, BRASS, paint("bfeaff", 0.4, 0, 1.2)][rng.randi() % 3], 10))
-		"cloth":
-			_shelves(s, a + 0.15, b - 0.15, -deep + 0.22, [0.5, 0.95, 1.4, 1.85], func(x: float, y: float) -> void:
-				var c := paint([Color("a33d2e"), Color("d9b45a"), Color("4a7a8a"), Color("7b5a86"), Color("d9cdb4"), Color("47705a")][rng.randi() % 6], 0.95, 0.0, 0.12)
-				s.rod(Vector3(x, y + 0.08, -deep + 0.36), Vector3(x, y + 0.08, -deep + 0.06), 0.075, c, 10)
-				if rng.randf() < 0.7:
-					s.rod(Vector3(x + 0.08, y + 0.22, -deep + 0.36), Vector3(x + 0.08, y + 0.22, -deep + 0.06), 0.07, paint((c[0] as Color).lightened(0.2), 0.95, 0.0, 0.12), 10))
-			for k in 2:
-				var x := mid + (k * 2 - 1) * minf(w * 0.24, 0.9)
-				s.rod(Vector3(x, 0.06, -0.8), Vector3(x, 1.0, -0.8), 0.02, IRON)
-				s.lathe([[0.05, 1.62], [0.07, 1.55], [0.2, 1.46], [0.21, 1.3], [0.14, 1.08], [0.24, 0.8], [0.36, 0.34]], Vector3(x, 0, -0.8), paint(["7a3b5a", "31617a"][k], 0.95, 0.0, 0.08), 16)
-		"tea":
-			_shelves(s, a + 0.15, b - 0.15, -deep + 0.2, [1.25, 1.65, 2.05], func(x: float, y: float) -> void:
-				s.lathe([[0.0, 0.2], [0.05, 0.2], [0.055, 0.17], [0.075, 0.16], [0.08, 0.0]], Vector3(x, y, -deep + 0.2), paint([Color("a07a36"), Color("5a7a6a"), Color("9a4a34"), Color("c8b894")][rng.randi() % 4], 0.5, 0.2, 0.06), 10))
-			s.box(Vector3(w - 0.4, 0.9, 0.5), Vector3(mid, 0.45, -deep + 0.4), WOOD)
-			s.box(Vector3(w - 0.3, 0.05, 0.6), Vector3(mid, 0.92, -deep + 0.4), STEEL)
-			for k in 2:
-				var x := mid - w * 0.22 + k * w * 0.4
-				s.lathe([[0.0, 0.62], [0.03, 0.6], [0.12, 0.52], [0.17, 0.42], [0.17, 0.1], [0.12, 0.05], [0.14, 0.0]], Vector3(x, 0.94, -deep + 0.42), [BRASS, STEEL][k], 16)
-				s.rod(Vector3(x, 1.06, -deep + 0.6), Vector3(x, 1.06, -deep + 0.72), 0.014, STEEL, 6)
-			for k in int(w / 0.55):
-				var x := a + 0.4 + k * 0.55 + rng.randf_range(-0.1, 0.1)
-				s.lathe([[0.034, 0.07], [0.04, 0.07], [0.03, 0.0], [0.0, 0.0]], Vector3(x, 1.06, 0.04), PAPER if k % 2 else paint("6a8a9a", 0.4), 8)
-		"water":
-			for k in int(w / 0.5):
-				s.box(Vector3(0.015, high - 0.2, 0.01), Vector3(a + 0.25 + k * 0.5, high / 2.0, -deep + 0.01), paint("5a7a8a", 0.4, 0, 0.1))
-			s.box(Vector3(w * 0.62, 1.05, 0.45), Vector3(mid - w * 0.12, 0.52, -1.5), DEEP)
-			s.box(Vector3(w * 0.64, 0.05, 0.6), Vector3(mid - w * 0.12, 1.07, -1.48), PALE)
-			s.lathe([[0.0, 2.5], [0.2, 2.48], [0.42, 2.3], [0.42, 0.4], [0.3, 0.2], [0.3, 0.06]], Vector3(b - 0.62, 0, -deep + 0.6), STEEL, 18)
-			for y in [0.7, 1.5, 2.2]:
-				s.lathe([[0.43, 0.05], [0.44, 0.0], [0.43, -0.05]], Vector3(b - 0.62, y, -deep + 0.6), IRON, 18)
-			s.lathe([[0.0, 0.03], [0.1, 0.03], [0.1, 0.0]], Vector3(b - 0.62, 1.8, -deep + 1.03), PAPER, 14, Basis(Vector3.RIGHT, PI / 2))
-			s.box(Vector3(0.008, 0.08, 0.01), Vector3(b - 0.65, 1.785, -deep + 1.07), paint("c03020", 0.5, 0, 0.6), Vector3(0, 0, 50))
-			s.box(Vector3(0.5, 0.7, 0.02), Vector3(mid - w * 0.2, 1.9, -deep + 0.02), PAPER)
-		"hall":
-			for k in 7:
-				s.box(Vector3(minf(1.3, w * 0.5), 0.18, 0.28), Vector3(mid + w * 0.16, 0.15 + k * 0.18, -1.0 - k * 0.24), PALE)
-			for k in 8:
-				s.box(Vector3(0.24, 0.17, 0.1), Vector3(a + 0.25 + (k % 2) * 0.27, 1.1 + (k / 2) * 0.2, -deep + 0.06), BRASS)
-			s.shards(Vector3(a + 0.4, 0.06, -1.5), 0.8, 4, CRYSTAL, rng)
-
-
-static func _shelves(s: VetPortPile, a: float, b: float, z: float, rows: Array, put_: Callable) -> void:
-	for y: float in rows:
-		s.box(Vector3(b - a, 0.03, 0.34), Vector3((a + b) / 2.0, y - 0.015, z), OLD_WOOD, Vector3.ZERO, 0.0)
-		var x := a + 0.16
-		while x < b - 0.1:
-			put_.call(x, y)
-			x += 0.33
-	for x in [a, b]:
-		s.box(Vector3(0.04, float(rows[-1]) + 0.35, 0.34), Vector3(x, (float(rows[-1]) + 0.35) / 2.0, z), OLD_WOOD, Vector3.ZERO, 0.0)
+	VetPortShops.fill(pl, String(opts.get("room", "")), a, b, deep, high, light, rng, opts)
 
 
 # ================================================================ what stands about

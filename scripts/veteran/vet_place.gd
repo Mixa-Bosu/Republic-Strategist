@@ -66,7 +66,8 @@ func cue(what: String, args := []) -> bool:
 			return true
 		"goal":
 			_need_hud()
-			hud.goal(" ".join(PackedStringArray(args)))
+			var said := " ".join(PackedStringArray(args)).split("|")          # ([do goal Find it | Required: all three alive])
+			hud.goal(said[0].strip_edges(), said[1].strip_edges() if said.size() > 1 else "")
 			return true
 		"chose":
 			Veteran.chose(String(args[0]) if not args.is_empty() else "cant")

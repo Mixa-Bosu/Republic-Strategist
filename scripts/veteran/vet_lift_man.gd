@@ -1325,6 +1325,8 @@ func _note(delta: float) -> void:
 		seen[s + "_foot"] = _sk.global_transform * _sk.get_bone_global_pose(rig._bone[s + "_foot"])
 		seen[s + "_lie"] = _hand_lies(s)
 		seen[s + "_bent"] = _elbow_way(s)
+		# (where his hip joint ended up: asked between two frames the bones lie as his clip has them)
+		seen[s + "_hip"] = rig.bone_pos(s + "_thigh")
 		seen[s + "_knee"] = rig.bone_pos(s + "_calf")
 		seen[s + "_shoulder"] = rig.bone_pos(s + "_upper")
 	for k in ["head", "chest", "pelvis"]:

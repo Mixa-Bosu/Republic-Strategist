@@ -11,6 +11,7 @@ const CLIP := "sitting_idle"
 const UP := 0.040                        ## the seat is that much higher than the one the clip was made on
 const BACK := -0.035                     ## and he's as far back in it as he goes
 const STRAP := 0.046
+const BLANKET := "res://assets/env/veteran/vet_pilot_blanket.res"
 
 var r: TrooperRig
 var _frames := 0
@@ -31,6 +32,21 @@ static func sit(up: Node3D, ship: Node3D, rig: TrooperRig, n: int) -> VetFieldsP
 	return p
 
 
+## The blanket somebody has pulled up over his head (Casper, Dec 28), as it
+## fell: dropped on him once, cloth on limbs, and there it came to rest
+## (assets/env/veteran/vet_pilot_blanket.res, made by ztest/vet_blanket.gd).
+static func blanket(ship: Node3D, n: int) -> MeshInstance3D:
+	var s := AttackShuttle.spot(ship, "Seat%d" % n)
+	var f := s.basis.z.normalized()
+	var m := MeshInstance3D.new()
+	m.name = "Blanket"
+	m.mesh = load(BLANKET) if ResourceLoader.exists(BLANKET) else null
+	m.transform = Transform3D(Basis(Vector3.UP, atan2(f.x, f.z)), Vector3(s.origin.x, AttackShuttle.FLOOR + UP, s.origin.z) + f * BACK)
+	m.material_override = CineKit.shader_mat("shader_type spatial; render_mode cull_disabled; float h(vec2 q) { return fract(sin(dot(q, vec2(12.99, 78.23))) * 43758.5); } float n(vec2 q) { vec2 i = floor(q); vec2 f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1,0)), f.x), mix(h(i + vec2(0,1)), h(i + vec2(1,1)), f.x), f.y); } void fragment() { float a = n(UV * vec2(9.0, 13.0)) * 0.6 + n(UV * vec2(60.0, 90.0)) * 0.4; float weave = 0.9 + 0.1 * sin(UV.x * 900.0) * sin(UV.y * 1300.0); float band = smoothstep(0.012, 0.008, abs(UV.y - 0.93)) + smoothstep(0.012, 0.008, abs(UV.y - 0.07)); vec3 c = mix(vec3(0.20, 0.21, 0.20), vec3(0.31, 0.32, 0.30), a); c = mix(c, vec3(0.24, 0.07, 0.045), band * 0.8); ALBEDO = c * weave; ROUGHNESS = 0.97; SPECULAR = 0.15; if (!FRONT_FACING) { NORMAL = -NORMAL; } }")
+	ship.add_child(m)
+	return m
+
+
 func _process(_delta: float) -> void:
 	settle()
 
@@ -40,6 +56,8 @@ func settle() -> bool:
 	if r == null or not is_instance_valid(r) or r._player == null or not r.is_inside_tree():
 		return false
 	r.play_anim(CLIP, 0.0, 0.3)
+	if r._player.active:
+		r._player.advance(0.0)               # (his limbs are there at once, whoever calls this and how often)
 	_frames += 1
 	if _frames < 3:
 		return false

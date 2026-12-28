@@ -687,7 +687,7 @@ func goals() -> Dictionary:
 
 static func write_goals(into: RichTextLabel, g: Dictionary, box: int) -> void:
 	for l in g.steps:
-		var tint: Color = UITheme.GREEN if l.done else (UITheme.MUTED if l.get("extra", false) else UITheme.TEXT)
+		var tint: Color = UITheme.GREEN if l.done else (BAD if l.get("lost", false) else (UITheme.MUTED if l.get("extra", false) else UITheme.TEXT))
 		var count := ": %d/%d" % [int(l.now), int(l.of)] if int(l.get("of", 0)) > 1 and not l.done else ""
 		into.add_image(UITheme.line_tex("done" if l.done else "todo"), box, box, tint, INLINE_ALIGNMENT_CENTER)
 		into.append_text(" [color=#%s]%s%s[/color]\n" % [tint.to_html(false), l.text, count])

@@ -3,6 +3,39 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.212 (Dec 28): Prism Court comes alive, and the way home in one piece
+Casper: "There isnt enough life in this town area, add and find some assets if need be, make it looks more real and full", "This area doesn't look star wars enough", "I want to see the other trooper close the shuttle door as another shot misses and just hits the inside of the ship, and then we walk to the cockpit", and eighteen pictures.
+
+**The town**
+- **The shops are open.** Shelves, counters, lamps and goods for droid parts, crystals, cloth, tea, greens, a pawnbroker and the water office, with a keeper behind the counter. Some stay shuttered. Two market stalls stand in the square, and people sit outside the canteen.
+- **52 people** instead of a handful: groups that talk, buyers at the stalls, a mother with her child, walkers with crates and jugs. **Five droids**: a gonk, two astromechs, a pit droid and mouse droids. They go round each other.
+- **19 ships fly low over the roofs**, with lamps, in six lanes over the street, the square and the gate, and 69 more higher up. You hear each one pass.
+- **Crystals:** 16 left of 56, each in a stone bed or a tub. None of them grows out of a wall any more.
+- The paving no longer ends in a hard edge, and the houses of the court go on for another 40 metres.
+- It costs less to draw than before. Townspeople used to be drawn in full behind your back.
+
+**1140 Prism Court**
+- **The wall in front of the doors is gone.** They slide open for you and you walk into the real hall. You're let in as soon as you're on the steps, whether you have been to Dumpling's cart or not.
+- **The cart starts in the square,** when you come past it, and he no longer walks all the way back. If you hurry on, the story keeps up with you. It used to stop for good when a trooper pulled you back in the middle of a line.
+- **The droid barricade stands 30 metres further off and sees you from 40.** Its lamp comes round to you, one droid after the other turns, one calls out. Go on and your own men take you back.
+- **The hall:** wall panels with round corners, light strips, pipes and ducts, parcel lockers, a drinks machine, a holo of the house, a map of the trams, crates of somebody who moves, a gonk on its charger, an astromech at the lift that has been out for a week, a mouse droid on its rounds. The boards and letterboxes hang between the pillars, not in them, and nothing flickers.
+
+**Who has to live**
+- The fight out of the flat lists it: **"Required: General alive"** and the same for each of the two men. If one falls the mission has failed and you try again. "Required: all three alive" stands under the goal from the port to the lift.
+
+**The lift**
+- **He opens the doors with his hands,** not through his chest: rifle in the corner, hands up beside him, into the crack, a boot back, and he pulls. After that his arms hang as they should, till he takes the rifle up again.
+- **The backpack comes up straight through the hatch** and he lifts it clear. It goes on like a rucksack: one arm through the open strap, round, the other arm, a jerk to settle it, two hands on his shoulders, and the hoses click in.
+- The hoses lie over the shoulders, the dead man's head rests on his shoulder, the hand of the man who sits lies on his leg, and the cars of both lifts are closed along every edge.
+- Cloaks: no more folded arms coming through the cloth, and the rifle lies on his back while the cloak comes off.
+
+**The shuttle**
+- **No cut any more between the ramp and your seat.** Your man slaps the button. While the ramp comes up a second shot goes through the gap and tears a panel off the wall, and he ducks. Then you follow the pilot up a steep stair to the cockpit and sit down.
+- **After the crash you wake up in her,** in the dark, with red lamps and smoke. He stumbles in, catches himself on the wall, asks "Sir? ...Are you all right?" and gets the stuck hatch open, with his fist in the end.
+- **The 83rd's gunship has a door now.** It slides open before the first man jumps, everybody uses the middle of it, one at a time, and it shuts before she lifts.
+
+- For other code: `[ahead MARK LABEL]` in a story file (the story jumps on when you're there early, never back and never in the middle of a line), `Mission.must()`, `[do goal A | B]` (B stands under A), `VetProps` "as" and "fly", `VetLobbyThings.furnish()`, place `vet_wreck`. A line called out by the way no longer throws away the line the story is waiting on.
+
 ## v0.211 (Dec 28): Traffic, the cart, and a torch under your feet
 Casper: "theres not enough traffic flying overhead, i cant hear it / When he eats the steamed bun, I think its the cooking sound of the dude at the cart but it sounds awful / Theres no sound from the inside of the elevator being cut from below." And his picks from the page: the wire in the hallway stays version A, his general's voice is C.
 

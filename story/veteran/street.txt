@@ -1,7 +1,8 @@
 # Scene 8: the port at Chaleydonia, late evening, and the way to 1140. You
 # walk it, and they walk half a step behind you, in the 83rd's cloaks. The gate
 # is shut to people like you: you go round the back of it (vet_port.gd says
-# which marks come to you when something is so).
+# which marks come to you when something is so). In the town the story keeps up
+# with you: [ahead mark label] goes on from there when you're further on than it.
 [place vet_port evening]
 [view free only]
 [music city 3]
@@ -13,7 +14,7 @@ Pilot: I'll stay with her, sir. If anybody asks, we're waiting on a drill bit.
 [look pilot off]
 [follow first you]
 [follow second you]
-[do goal Find 1140 Prism Court]
+[do goal Find 1140 Prism Court | Required: all three alive]
 [wait_near cargo]
 Second: Sir. Stop. Droids on the gate.
 [walk first look1]
@@ -36,7 +37,7 @@ Second: We've got a drill bit.
 [look second you]
 Second: There's a hole in the fence, sir. Behind those tanks. I'll go ahead. You come when I wave.
 [look second off]
-[do goal Get round the gate]
+[do goal Get round the gate | Required: all three alive]
 [sneak on]
 [do chat low]
 [do way second first]
@@ -48,7 +49,7 @@ Second: There's a hole in the fence, sir. Behind those tanks. I'll go ahead. You
 [do chat lane]
 [follow first you]
 [follow second you]
-[do goal Find 1140 Prism Court]
+[do goal Find 1140 Prism Court | Required: all three alive]
 [do double 5]
 [wait 1.2]
 [look second you]
@@ -74,9 +75,9 @@ Second: Keep to the walls out there. Walk like you're tired.
 First: I am tired.
 [wait_near alley]
 [do chat street]
-[wait_near woman 26]
+[wait_near by_woman 26]
 Woman: They've had the water off again.
-[wait_near step_man 20]
+[wait_near by_step 20]
 [do patrol]
 Step_man: Don't stare at them, Per.
 [do hail]
@@ -92,20 +93,23 @@ First: ...Can I look up?
 Second: You can look up.
 [follow first you]
 [follow second you]
+[ahead square guns]
+[ahead n1134 court]
+[ahead door in]
 [jump_if v_pair halves_dumpling guns]
-[wait 2.5]
+[wait 1.2]
 First: {v1_street}
-[wait 3]
+[wait 1.6]
 [jump_if v_who_second dumpling guns]
 Second: {v2_street}
 
 [label guns]
-[wait_near square 24]
+[wait_near square]
 [do thunder]
-[wait 2.2]
+[wait 1.8]
 First: Is that rain?
 Second: That's guns.
-[wait_near cart 26]
+[wait_near by_cart]
 [jump_if v_who_second dumpling cart]
 [jump_if v_who_first dumpling cart]
 [jump court]
@@ -119,6 +123,7 @@ Second: Sir. There's a man with a cart.
 First: Don't.
 [label only]
 Second: I'm only saying there's a cart.
+[timer 14 back]
 ? The cart
 - "Two minutes." -> bite
 - "On the way back." -> back
@@ -134,7 +139,6 @@ Second: I'm only saying there's a cart.
 Second: It's not the same man. ...The soup's on the inside, though.
 [do wrap]
 [wait 1.4]
-[follow second you]
 [jump court]
 
 [label back]
@@ -144,10 +148,13 @@ Second: On the way back. Right, sir.
 [wait_for second]
 [do dumpling second wrap]
 [wait_cue dumpling]
-[follow second you]
 
 [label court]
+[look first off]
 [look second off]
+[do cart_over]
+[ahead off]
+[ahead door in]
 [do look1140]
 [do chat court]
 [wait_near n1134]
@@ -163,8 +170,11 @@ First: That's it? I thought it'd be bigger.
 Second: That's the idea, I think.
 [look first off]
 [look second off]
-[do goal Go in]
+[do goal Go in | Required: all three alive]
 [wait_near door]
-[fade out 0.7]
+[label in]
+[look first off]
+[look second off]
 [do goal]
+[fade out 0.8]
 [end]

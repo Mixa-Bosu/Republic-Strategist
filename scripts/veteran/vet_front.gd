@@ -42,7 +42,9 @@ static func step_at(z: float) -> float:
 ## lamps off), "broken" (no glass left). body false: only the front, for the
 ## lobby that has a room of its own behind it.
 ## Gives back {node, doors: Doors, glass: [panes], solids: [[at, size, yaw], ...],
-## blocks: [the same, with their full height], lamps: [...]}.
+## lamps: [...], open: Callable}. front.open.call(k): the doors stand open so
+## far (0 shut, 1 open), whoever is near; open.call(-1) and they see to it
+## themselves again.
 static func build(up: Node3D, state := "evening", body := true) -> Dictionary:
 	var n := Node3D.new()
 	n.name = "Front"
@@ -112,8 +114,8 @@ static func build(up: Node3D, state := "evening", body := true) -> Dictionary:
 		VetKit.box(bars, Vector3(w, 0.16, 0.13), Vector3(s * (LEAF + w / 2.0), 0.08, 0.02), dark)
 	var glass: Array = []
 	var pane := VetKit.glass(0.10 if day else 0.14, Color(0.62, 0.8, 1.0))
-	if body and day:            # (from the street: a hall with one lamp on, like the others)
-		pane = VetKit.glass(0.5, Color("6a4326"))
+	if body and day:            # (from the street: clear, a little warm from the hall behind it)
+		pane = VetKit.glass(0.05, Color("d8c4a0"))
 	if state != "broken":
 		for s in [-1.0, 1.0]:
 			var w := GLASS_W - LEAF
@@ -153,7 +155,7 @@ static func build(up: Node3D, state := "evening", body := true) -> Dictionary:
 	for s in [-1.0, 1.0]:
 		var w := GLASS_W - open_w / 2.0
 		solids.append([Vector3(s * (LEAF + w / 2.0), 1, 0.02), Vector3(w, 2, 0.14), 0.0])
-	return {"node": n, "doors": doors, "glass": glass, "bars": bars, "solids": solids, "lamps": lamps, "number": num}
+	return {"node": n, "doors": doors, "glass": glass, "bars": bars, "solids": solids, "lamps": lamps, "number": num, "open": doors.stand_open}
 
 
 ## What is left in the bars once the glass has gone.
@@ -204,17 +206,53 @@ static func shard_mat() -> StandardMaterial3D:
 ## The foot of the building behind the front, for whoever only sees it from the
 ## street: its sides, and a lobby you can look into but not walk.
 static func _body(n: Node3D, day: bool) -> void:
+	if day:                # (the hall has walls and a ceiling of its own, and what hangs on them)
+		_hall(n)
+		return
 	var c := Node3D.new()
 	c.name = "Body"
 	n.add_child(c)
 	var wall := VetKit.worn(Color("3f5676"), 4.0, 0.5, 0.45, 0.2, 0.2)
+	# (thinner than the hall's own walls and in the middle of them: in one plane with those they flickered)
 	for s in [-1.0, 1.0]:
-		VetKit.box(c, Vector3(0.4, TOP, 18.0), Vector3(s * (WIDE / 2.0 - 0.2), TOP / 2.0, -9.2), wall)
-	VetKit.box(c, Vector3(WIDE, TOP, 0.4), Vector3(0, TOP / 2.0, -18.2), wall)
-	VetKit.box(c, Vector3(WIDE, 0.3, 18.0), Vector3(0, TOP - 0.1, -9.2), wall)
-	if day:
-		VetLobbyKit.hint(c)
+		VetKit.box(c, Vector3(0.24, TOP, 18.0), Vector3(s * (WIDE / 2.0 - 0.2), TOP / 2.0 - 0.01, -9.2), wall)
+	VetKit.box(c, Vector3(WIDE - 0.1, TOP, 0.24), Vector3(0, TOP / 2.0 - 0.015, -18.2), wall)
+	VetKit.box(c, Vector3(WIDE - 0.1, 0.24, 18.0), Vector3(0, TOP - 0.1, -9.22), wall)
 	VetKit.weld(c)
+
+
+## What you see through the glass in the evening: the hall as it is (the stone,
+## the pillars and the walkway of VetLobbyKit), its lamps and all that stands in
+## it, without shadows: you walk in at its doors before the picture goes, and
+## come out of the dark in the same hall. From the other end of the court there's
+## a warm glow in its place.
+static func _hall(up: Node3D) -> void:
+	var c := Node3D.new()
+	c.name = "Hall"
+	up.add_child(c)
+	c.position.y = -0.006            # (its floor a hair under the sill, its mat a hair over it)
+	VetLobbyKit.room(c, false)
+	for i in VetLobbyKit.PILLARS.size():
+		VetLobbyKit.pillar(c, VetLobbyKit.PILLARS[i], 0, i + 1, true)
+	VetLobbyKit.bench(c, Vector3(0.2, 0, -5.8))
+	VetLobbyKit.planter(c, Vector3(-5.0, 0, -6.2), Vector3(1.6, 0.66, 0.95), 0.0, 1.05, 2)
+	VetLobbyKit.planter(c, Vector3(5.0, 0, -5.9), Vector3(1.6, 0.66, 0.95), 0.0, 1.05, 5)
+	VetLobbyKit.planter(c, Vector3(-0.4, 0, -17.35), Vector3(1.1, 0.6, 0.7), 0.0, 1.0, 9)
+	VetLobbyKit.planter(c, Vector3(-5.6, 0, -16.9), Vector3(1.1, 0.6, 0.9), 0.0, 1.5, 11)
+	VetLobbyKit.desk(c, Vector3(4.9, 0, -13.4), false)
+	VetLobbyKit.trolley(c, Vector3(-5.6, 0, -8.6), 90.0)
+	VetLobbyThings.furnish(c, false)
+	for g: GeometryInstance3D in c.find_children("*", "GeometryInstance3D", true, false):
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.visibility_range_end = SEE_IN
+	var far := VetKit.box(up, Vector3(GLASS_W * 2.0, GLASS_H - 0.2, 0.05), Vector3(0, GLASS_H / 2.0, -1.2), VetLobbyKit.glow(Color("a07c50"), 0.5))
+	far.name = "FarHall"
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far.visibility_range_begin = SEE_IN
+	VetPortKit.light(up, Vector3(0, 4.6, -4.2), Color("ffb870"), 16.0, 12.0, false, SEE_IN - 8.0)
+	VetPortKit.light(up, Vector3(0, 4.2, -12.0), Color("ffb870"), 15.0, 12.0, false, SEE_IN - 8.0)
+
+const SEE_IN := 40.0
 
 
 ## The two doors in the middle of the glass. In the evening they open by
@@ -257,6 +295,10 @@ class Doors:
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			panes.append(g)
 		_set_leaves()
+
+	## So far open, from now on (0 to 1); below 0: by themselves again.
+	func stand_open(k: float) -> void:
+		want = -1.0 if k < 0.0 else clampf(k, 0.0, 1.0)
 
 	## Is there room to walk through?
 	func is_open() -> bool:

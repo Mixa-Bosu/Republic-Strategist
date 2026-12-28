@@ -138,6 +138,28 @@ const PROPS := {
 	"crate_tote": {"size": Vector3(0.631, 0.419, 0.457)},
 	"barrel": {"size": Vector3(0.563, 0.88, 0.563), "tops": [0.87]},
 	"barrel_old": {"size": Vector3(0.634, 0.93, 0.639), "tops": [0.902]},
+	# droids and port things (Dec 28; "as": it wears that one's pictures). The
+	# fly_ ones hang in the air: "at" is their middle. A droid that goes about
+	# is VetDroid's, out of its parts.
+	"gonk": {"size": Vector3(0.392, 1.12, 0.519), "box": Vector3(0.45, 1.12, 0.52), "glow": 1.4},
+	"gonk_body": {"size": Vector3(0.392, 0.876, 0.519), "low": 0.244, "as": "gonk", "glow": 1.4},
+	"gonk_leg_l": {"size": Vector3(0.139, 0.257, 0.263), "as": "gonk"},
+	"gonk_leg_r": {"size": Vector3(0.139, 0.257, 0.263), "as": "gonk"},
+	"astromech": {"size": Vector3(0.7, 1.06, 0.658), "glow": 1.2},
+	"astromech_body": {"size": Vector3(0.7, 0.765, 0.658), "as": "astromech", "glow": 1.2},
+	"astromech_head": {"size": Vector3(0.616, 0.367, 0.503), "low": 0.693, "as": "astromech", "glow": 1.2},
+	"astromech_b": {"size": Vector3(0.728, 1.04, 0.589)},
+	"pit_droid": {"size": Vector3(0.399, 1.19, 0.363)},
+	"mouse_droid": {"size": Vector3(0.167, 0.27, 0.436)},
+	"vaporator": {"size": Vector3(0.925, 5.086, 0.924), "box": Vector3(0.6, 5.0, 0.6)},
+	"barrel_grey": {"size": Vector3(0.514, 0.92, 0.514), "tops": [0.9]},
+	"barrel_rust": {"size": Vector3(0.462, 0.62, 0.462), "tops": [0.61]},
+	"crate_orange": {"size": Vector3(0.646, 0.62, 0.646), "tops": [0.62]},
+	"cooler": {"size": Vector3(0.817, 0.86, 0.826), "tops": [0.86], "glow": 1.2},
+	"fly_car": {"size": Vector3(4.722, 1.251, 5.6), "low": -0.625, "how": "fly", "both": true, "glow": 2.4},
+	"fly_car_b": {"size": Vector3(2.21, 1.061, 6.2), "low": -0.532, "how": "fly", "both": true, "glow": 2.4},
+	"fly_truck": {"size": Vector3(2.957, 3.2, 9.6), "low": -1.985, "how": "fly"},
+	"fly_bus": {"size": Vector3(4.072, 2.313, 9.0), "low": -1.105, "how": "fly", "glow": 2.0},
 	"gas_bottle": {"size": Vector3(0.337, 0.554, 0.337)},
 	"jerrycan": {"size": Vector3(0.35, 0.455, 0.172)},
 	"jerry_clean": {"size": Vector3(0.219, 0.3, 0.106)},
@@ -315,6 +337,7 @@ static func mesh_of(name: String) -> Mesh:
 
 static func _paint(name: String, d: Dictionary) -> Material:
 	var m := StandardMaterial3D.new()
+	name = d.get("as", name)
 	m.albedo_texture = _pic(name, "a")
 	m.normal_enabled = true
 	m.normal_texture = _pic(name, "n")

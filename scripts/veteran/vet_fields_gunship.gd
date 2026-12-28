@@ -140,6 +140,8 @@ func set_up(where: Vector3, floor_at: Callable) -> void:
 		if ResourceLoader.load_threaded_get_status(f) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_get(f)
 	LaatSkins.miasma(ship)
+	_leaf = VetGunshipLeaf.make()
+	ship.add_child(_leaf)
 	add_child(ship)
 	for l in ship.find_children("*", "OmniLight3D", true, false):
 		(l as OmniLight3D).light_energy = 0.9
@@ -273,6 +275,29 @@ static func _where(keys: Array, t: float) -> Array:
 	return [(a[1] as Vector3) * h0 + go_a * h1 + (b[1] as Vector3) * h2 + go_b * h3, float(a[2]) * h0 + y_a * h1 + float(b[2]) * h2 + y_b * h3]
 
 
+const LEAF_SECS := 1.7
+var _leaf: VetGunshipLeaf
+var _leaf_k := 0.0                       # her side door: 0 shut .. 1 all the way back
+var _leaf_to := 0.0
+
+## Open her door, or shut it. It takes LEAF_SECS.
+func door(open: bool) -> void:
+	var to := 1.0 if open else 0.0
+	if is_equal_approx(to, _leaf_to):
+		return
+	_leaf_to = to
+	Sfx.play_at("ramp_move", _leaf, -3.0, 0.0, 1.25)
+
+
+func door_is_open() -> bool:
+	return _leaf_k >= 1.0
+
+
+func _slide(k: float) -> void:
+	_leaf_k = k
+	_leaf.slide(smoothstep(0.0, 1.0, k))
+
+
 func _put(delta: float) -> void:
 	var now := _where(OUT, _out) if _out >= 0.0 else _where(IN, age)
 	var p: Vector3 = now[0]
@@ -314,6 +339,12 @@ func tick(delta: float, whom: Vector3) -> void:
 				if p != null:
 					Sfx.fade_out(p, 0.5)
 			return
+	if age >= 11.7 and age - delta < 11.7:
+		door(true)
+	if not is_equal_approx(_leaf_k, _leaf_to):
+		_slide(move_toward(_leaf_k, _leaf_to, delta / LEAF_SECS))
+		if is_equal_approx(_leaf_k, _leaf_to):
+			Sfx.play_at("hit_metal_4", ship, -12.0)
 	if not landed and _out < 0.0 and age >= DOWN:
 		landed = true
 		_sinks_v = -0.32

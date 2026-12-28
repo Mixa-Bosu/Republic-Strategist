@@ -822,7 +822,7 @@ func _speak(_dt: float) -> void:
 
 
 func _goals() -> void:
-	hud.goals([["Get the docket", docket_got], ["Optional: Close his eyes", eyes], ["Get to the door", not _end.is_empty()]])
+	hud.goals([["Get the docket", docket_got], ["Get to the door", not _end.is_empty()], ["Required: General alive", not _end.is_empty()], ["Required: Both men alive", not _end.is_empty()], ["Optional: Close his eyes", eyes]])
 
 
 func _show(dt: float) -> void:

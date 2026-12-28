@@ -124,17 +124,17 @@ static func yard(t: VetPortTown) -> void:
 	VetPortKit.crate(q, VetPortKit.put(Vector3(-11.7, 0, -45.6), 5.0), Vector3(1.2, 0.9, 0.9))
 	VetPortKit.crate(q, VetPortKit.put(Vector3(-11.6, 0.9, -45.6), -11.0), Vector3(0.9, 0.6, 0.7))
 	t._stands(Vector3(-11.7, 0.75, -45.6), Vector3(1.25, 1.5, 0.95), 5.0)
-	t.crystals(Vector3(-18.7, -0.05, -45.4), 2.2, 30.0, Vector3(-17.8, -0.04, -45.7))
-	t.posts.append([Vector3(-18.6, 0, -45.4), 0.8])
+	t.crystals(Vector3(-18.2, -0.05, -45.15), 1.7, 30.0)
+	t.posts.append([Vector3(-18.2, 0, -45.15), 0.65])
 	# the lane: a step up, the wall on one side, back doors on the other
 	var n := t._plot("Lane", Vector3(-14.5, 0, -51.6))
 	var w := n.solid
 	VetPortKit.slab(n.ground, lx0 - 0.2, lx1 + 0.2, az0 - 0.2, -46.0, VetPortTown.PAVE, VetPortKit.floor_paint("44526a", 0.6))
 	VetPortKit.slab(n.ground, lx1 + 0.2, -VetPortTown.FRONT - 0.4, az0 - 0.05, az1 + 0.05, VetPortTown.PAVE - 0.003, VetPortKit.floor_paint("48566e", 0.55))
-	w.box(Vector3(lx1 - lx0 + 0.3, VetPortTown.PAVE + 0.1, 0.3), Vector3((lx0 + lx1) / 2.0, VetPortTown.PAVE / 2.0 - 0.05, -46.1), VetPortKit.PALE)
+	w.box(Vector3(lx1 - lx0 + 0.3, VetPortTown.PAVE + 0.1, 0.3), Vector3((lx0 + lx1) / 2.0, VetPortTown.PAVE / 2.0 - 0.042, -46.1), VetPortKit.PALE)
 	w.box(Vector3(0.3, 0.014, 10.0), Vector3(-14.5, VetPortTown.PAVE + 0.004, -51.4), VetPortKit.BLACK, Vector3.ZERO, 0.0)       # the gutter
 	for k in 18:
-		w.box(Vector3(0.3, 0.016, 0.05), Vector3(-14.5, VetPortTown.PAVE + 0.006, -46.6 - k * 0.55), VetPortKit.IRON, Vector3.ZERO, 0.0)
+		w.box(Vector3(0.29, 0.02, 0.05), Vector3(-14.5, VetPortTown.PAVE + 0.008, -46.6 - k * 0.55), VetPortKit.IRON, Vector3.ZERO, 0.0)
 	_wall(t, w, Vector3(lx0 - 0.15, 0, az0 - 0.3), Vector3(lx0 - 0.15, 0, y1 - 0.3), 4.2)
 	_wall(t, w, Vector3(lx0 - 0.3, 0, az0 - 0.2), Vector3(lx1 + 0.3, 0, az0 - 0.2), 4.2)
 	t._stands(Vector3(-9.7, 2.0, (y1 + az1) / 2.0), Vector3(6.9, 4.0, y1 - az1))
@@ -162,8 +162,8 @@ static func yard(t: VetPortTown) -> void:
 	VetPortKit.washing(w, Vector3(lx1 - 0.05, 3.95, -53.2), Vector3(lx0 + 0.05, 3.7, -53.7), t.rng)
 	VetPortKit.washing(w, Vector3(-9.6, 3.9, az1 - 0.02), Vector3(-9.9, 3.8, az0 + 0.02), t.rng)
 	w.cable([Vector3(lx0, 3.2, -46.8), Vector3(lx0 + 0.02, 3.0, -50.0), Vector3(lx0 + 0.02, 3.1, -56.6)], 0.03, VetPortKit.RUBBER, 0.1, 5)
-	t.crystals(Vector3(lx0 + 0.25, y - 0.05, -47.6), 1.15, 200.0)
-	t.posts.append([Vector3(lx0 + 0.25, 0, -47.6), 0.4])
+	VetPortKit.crate(w, VetPortKit.put(Vector3(lx0 + 0.42, y, -47.6), 88.0), Vector3(0.8, 0.5, 0.5), VetPortKit.WOOD)
+	t.solids.append([Vector3(lx0 + 0.42, 1, -47.6), Vector3(0.6, 2, 0.85), 0.0])
 	# (what it's called, for whoever delivers)
 	VetPortKit.poster(n, VetPortKit.put(Vector3(-17.4, 2.0, y1 + 0.03), 0.0), 0.9, 0.42, "SERVICE LANE", Color("33506a"), Color("dfe8ee"), 0.0021)
 	if t.night:
@@ -194,7 +194,7 @@ static func _wall(t: VetPortTown, s: VetPortPile, a: Vector3, b: Vector3, high: 
 	var was := s.push(VetPortKit.put(mid, yaw))
 	s.box(Vector3(l, high, 0.3), Vector3(0, high / 2.0, 0), VetPortKit.STONE, Vector3.ZERO, 0.0)
 	s.box(Vector3(l + 0.1, 0.1, 0.42), Vector3(0, high + 0.03, 0), VetPortKit.PALE)
-	s.box(Vector3(l, 0.4, 0.36), Vector3(0, 0.2, 0), VetPortKit.DEEP, Vector3.ZERO, 0.0)
+	s.box(Vector3(l + 0.02, 0.4, 0.36), Vector3(0, 0.2, 0), VetPortKit.DEEP, Vector3.ZERO, 0.0)
 	for k in maxi(1, roundi(l / 2.6)) + 1:
 		s.box(Vector3(0.3, high, 0.4), Vector3(-l / 2.0 + l * k / maxi(1, roundi(l / 2.6)), high / 2.0, 0), VetPortKit.STONE)
 	s.pop(was)

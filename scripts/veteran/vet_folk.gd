@@ -154,7 +154,17 @@ static func make(up: Node3D, at: Vector3, yaw := 0.0, which := 0, look := 0) -> 
 	up.add_child(r)
 	r.position = at
 	r.rotation_degrees.y = yaw
+	if r.is_inside_tree():
+		snug(r)
 	return r
+
+
+## His model is made in centimetres, and the margin round it that Godot looks
+## in counts in the model's own measure: 0.7 of a metre came out as 85, so
+## everybody was drawn in full, behind you and a street away. This is 0.7.
+static func snug(r: TrooperRig) -> void:
+	for g: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
+		g.extra_cull_margin = TrooperRig.BENDS / maxf(1.0, g.global_basis.get_scale().x)
 
 
 ## His body, dressed, for this rig. It's as tall as he is.

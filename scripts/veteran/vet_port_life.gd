@@ -53,6 +53,7 @@ class Man:
 	var rests := 1                      # posed every so many frames
 	var owed := 0.0                     # seconds he hasn't been posed for
 	var wide := 0.24
+	var far := 60.0                     # from here on he isn't drawn (INF: the story's)
 
 var place: Node3D
 var town: VetPortTown
@@ -63,6 +64,7 @@ var _rng := RandomNumberGenerator.new()
 var _eye := Vector3.ZERO
 var _ahead := Vector3.FORWARD
 var _frame := 0
+var _droids: VetPortDroids
 var _kinds := {}                         # how many of a kind there are: the second one wears other colours
 
 
@@ -70,6 +72,18 @@ func _init(to: LivePlace, on: VetPortTown) -> void:
 	place = to
 	town = on
 	_rng.seed = 8
+
+
+## The droids of the street (VetPortDroids), who live with them.
+func droids() -> VetPortDroids:
+	if _droids == null:
+		_droids = VetPortDroids.new(self)
+	return _droids
+
+
+## Everybody else who is about, as things to call one a frame (VetPortCrowd).
+func crowd(_of: Node = null) -> Array:
+	return VetPortCrowd.crowd(self, town)
 
 
 func ground(p: Vector3) -> float:
@@ -87,7 +101,8 @@ func _make(kind: String, at: Vector3, yaw: float) -> Man:
 func _known(m: Man, r := 0.24) -> void:
 	_body(m)
 	for g: GeometryInstance3D in m.rig.find_children("*", "GeometryInstance3D", true, false):
-		g.lod_bias = 0.6
+		g.lod_bias = 0.8
+	VetFolk.snug(m.rig)
 	VetPortAfter.clear(m.rig, func() -> bool: return m.sits)
 	m.circle = [Vector2(m.rig.position.x, m.rig.position.z), r]
 	m.wide = r
@@ -259,11 +274,42 @@ func sweeper(kind: String, at: Vector3, yaw: float) -> Man:
 	return m
 
 
+## Something to carry home: a crate before his chest in both hands, or a jug or
+## a bag from one of them.
+func carries(m: Man, what: String) -> void:
+	var k := m.rig.size()
+	var n := Node3D.new()
+	n.name = "Carries"
+	m.rig.add_child(n)
+	var s := VetPortPile.new()
+	if what == "crate":
+		VetPortKit.crate(s, Transform3D(Basis.IDENTITY, Vector3(0, -0.15, 0)), Vector3(0.44, 0.3, 0.32), VetPortKit.WOOD)
+	elif what == "jug":
+		VetPortKit.jug(s, Transform3D(Basis.IDENTITY, Vector3(-0.1, -0.45, 0)))
+	else:
+		s.lathe([[0.0, -0.44], [0.13, -0.42], [0.16, -0.3], [0.13, -0.14], [0.05, -0.05], [0.03, 0.0], [0.05, 0.03]], Vector3.ZERO, VetPortKit.paint("7a6a4c", 0.95), 9)
+	var mi := s.commit(n, VetPortKit.own(0.1), true, "Load")
+	mi.visibility_range_end = 40.0
+	VetPortAfter.on(m.rig, func(_delta: float) -> void:
+		var g := m.rig.global_transform
+		if what == "crate":
+			var c := (m.rig.global_transform.affine_inverse() * m.rig.bone_pos("chest"))
+			n.position = Vector3(c.x * 0.6, 1.03 * k + (c.y - 1.25 * k) * 0.6, 0.40 * k)
+			for side: String in ["l", "r"]:
+				var e := 1.0 if side == "l" else -1.0
+				VetPortAfter.hand(m.rig, side, g * (n.position + Vector3(e * 0.232, -0.07, 0.0)), g.basis * Vector3(-e * 0.1, -0.15, 1.0).normalized(), g.basis * Vector3(-e, 0.1, 0), Vector3(e, -0.6, -0.5), 0.25)
+		else:
+			# (from his right hand, straight down whatever the arm does)
+			n.global_position = m.rig.palm_point("r") + Vector3(0, -0.015, 0)
+			n.global_basis = Basis(Vector3.UP, m.rig.global_rotation.y))
+
+
 ## One of the place's own men (the woman, the hawker) lives by the same rules.
 func adopt(r: TrooperRig, r_of := 0.26) -> Man:
 	var m := Man.new()
 	m.rig = r
 	m.yaw = r.rotation.y
+	m.far = INF
 	_known(m, r_of)
 	return m
 
@@ -289,6 +335,20 @@ func tick(delta: float) -> void:
 		if n != m.rests:
 			_wakes(m, n)
 		m.owed += delta
+		# (too far off to see: he goes his way, but nobody poses him or draws him)
+		var away := m.rig.position.distance_to(_eye) > m.far + (0.0 if m.rig.visible else -2.0)
+		if away == m.rig.visible:
+			m.rig.visible = not away
+		if away:
+			if n == 1:
+				_wakes(m, 5)
+			if m.path != null and (_frame + i) % 6 == 0:
+				_step(m, m.owed)
+				(m.circle as Array)[0] = Vector2(m.rig.position.x, m.rig.position.z)
+				m.owed = 0.0
+			elif m.path == null:
+				m.owed = 0.0
+			continue
 		if n > 1 and (_frame + i) % n != 0:
 			continue
 		var by := m.owed
@@ -308,6 +368,10 @@ func tick(delta: float) -> void:
 		if n > 1:
 			_pose(m, by)
 			m.rig.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+	if _droids != null:
+		_droids.tick(delta, _eye)
 
 
 ## Every how many frames it's worth posing him.
@@ -412,6 +476,16 @@ func _step(m: Man, delta: float, first := false) -> void:
 		if f > -0.5 and f < 3.4 and absf(d.dot(left)) < 1.5:
 			var l := ((e[0] as Vector3) - here).dot(left)
 			gaps.append([l - 0.33 - float(e[1]), l + 0.33 + float(e[1])])
+	if _droids != null:
+		for o in _droids.all:
+			var d := (o.node.position - m.rig.position) * Vector3(1, 0, 1)
+			var f := d.dot(way)
+			if f > -0.7 and f < 3.4 and absf(d.dot(left)) < 1.5:
+				var l := (o.node.position - here).dot(left)
+				var r := 0.34 + float(o.circle[1])
+				gaps.append([l - r, l + r])
+				if f > 0.0 and f < 0.75 and absf(l - m.side) < r - 0.08:
+					want = minf(want, 0.0 if m.waits < 6.0 else 0.25)
 	if not gaps.is_empty():
 		aside = _way_through(aside, gaps)
 	# (nobody takes a corner at full pace)

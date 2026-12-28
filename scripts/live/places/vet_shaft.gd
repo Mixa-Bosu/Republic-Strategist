@@ -169,7 +169,7 @@ func _shaft() -> void:
 	for x in [-0.62, -0.12]:
 		VetKit.rod(n, Vector3(x, 0.2, -1.42), Vector3(x, TALL, -1.42), 0.014, steel)
 	# What's at the bottom of a shaft: a buffer, a crate, a coil of old cable, oil.
-	VetKit.lathe(n, [[0.0, 0.5], [0.14, 0.5], [0.14, 0.44], [0.08, 0.42], [0.08, 0.0], [0.2, 0.0]], steel, Vector3(-1.05, 0, -0.95), 24)
+	VetKit.lathe(n, [[0.2, 0.0], [0.08, 0.0], [0.08, 0.42], [0.14, 0.44], [0.14, 0.5], [0.0, 0.5]], steel, Vector3(-1.05, 0, -0.95), 24)
 	VetKit.box(n, Vector3(0.60, 0.62, 0.60), Vector3(1.12, 0.31, 0.98), dark)
 	VetKit.box(n, Vector3(0.64, 0.05, 0.64), Vector3(1.12, 0.62, 0.98), steel)
 	for i in 3:

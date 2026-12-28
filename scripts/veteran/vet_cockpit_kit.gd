@@ -28,6 +28,8 @@ const DROPS := ["Hull", "Bay", "Nose", "WingR", "WingL", "TurretR", "TurretL", "
 
 var cabs := {}                       # "l"/"r" -> ShuttleCockpit
 var ship: Node3D                     # her hull, for a camera outside (or null)
+var way: VetShuttleWay               # the stair up here from her bay (or null): then both can be drawn
+var _as_way := false
 var lamp: OmniLight3D                # the one over your heads
 var shell: MeshInstance3D
 var _shell_mat: StandardMaterial3D
@@ -304,11 +306,16 @@ func _in_or_out() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	var inside := BOX.has_point(global_transform.affine_inverse() * cam.global_position)
-	if ship.visible == inside:
+	var eye := global_transform.affine_inverse() * cam.global_position
+	if way != null and way.shows(eye):          # (somebody is in her, on his way up here)
+		_as_way = true
+		return
+	var inside := BOX.has_point(eye)
+	if ship.visible == inside or _as_way:
+		_as_way = false
 		ship.visible = not inside
 		for c in get_children():
-			if c != ship and c is Node3D:
+			if c != ship and c != way and c is Node3D:
 				(c as Node3D).visible = inside
 
 

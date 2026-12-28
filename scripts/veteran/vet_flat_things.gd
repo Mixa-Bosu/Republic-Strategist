@@ -323,7 +323,7 @@ static func chrono(up: Node3D, at: Vector3, yaw: float) -> Dictionary:
 	var wood := Room.paint("5a3f2c", 0.9, 0.7, 0.42, 0.05, 0.15)
 	S.pillow(n, Vector3(0.56, 0.16, 0.38), 0.05, wood, Vector3(0, 0.08, 0))
 	S.pillow(n, Vector3(0.44, 1.36, 0.28), 0.09, wood, Vector3(0, 0.78, -0.02))
-	S.lathe(n, [[0.0, 0.095], [0.225, 0.10], [0.235, 0.125], [0.275, 0.12], [0.30, 0.08], [0.30, -0.10], [0.29, -0.13]], wood, Vector3(0, 1.72, 0), 40).rotation_degrees.x = 90
+	S.lathe(n, [[0.0, 0.085], [0.225, 0.088], [0.235, 0.125], [0.275, 0.12], [0.30, 0.08], [0.30, -0.10], [0.29, -0.13]], wood, Vector3(0, 1.72, 0), 40).rotation_degrees.x = 90
 	S.hoop(n, 0.255, 0.013, Room.bronze(), Vector3(0, 1.72, 0.122), Vector3(90, 0, 0), 44)
 	S.lathe(n, [[0.225, 0.0], [0.0, 0.0]], Room.paint("191817", 0.8, 0.4, 0.45, 0.1, 0.0), Vector3(0, 1.72, 0.098), 40, true).rotation_degrees.x = 90
 	for i in 10:

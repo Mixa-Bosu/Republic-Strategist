@@ -412,6 +412,19 @@ func mesh() -> ArrayMesh:
 	return m
 
 
+## All that another heap holds goes into this one as well.
+func take(o: VetPortPile) -> void:
+	var from := v.size()
+	v.append_array(o.v)
+	n.append_array(o.n)
+	var at_ := ix.size()
+	ix.append_array(o.ix)
+	for i in range(at_, ix.size()):
+		ix[i] += from
+	runs.append_array(o.runs)
+	whole.append_array(o.whole)
+
+
 ## Something that was made before, once more over here.
 func add(ready: Mesh, where := Transform3D.IDENTITY) -> void:
 	whole.append([ready, at * where])

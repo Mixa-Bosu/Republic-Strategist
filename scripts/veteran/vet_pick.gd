@@ -132,6 +132,7 @@ func _fill() -> void:
 	col.add_child(names)
 	names.add_child(UITheme.title("Two men", 24))
 	names.add_child(UITheme.label("Christophsis, Nu-class shuttle", 15, UITheme.GOLD))
+	names.add_child(UITheme.label("Required: General and both men alive", 15, UITheme.MUTED))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

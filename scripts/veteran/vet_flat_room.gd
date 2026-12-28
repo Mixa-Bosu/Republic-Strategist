@@ -66,11 +66,11 @@ static func shell(p: Node3D, rng: RandomNumberGenerator, out: Dictionary, shot: 
 	VetKit.box(p, Vector3(W, 0.1, D + 0.3), Vector3(0, H + 0.05, 0), paint("85765f", 6.0, 0.22, 0.85))
 	for s in [-1.0, 1.0]:
 		VetKit.box(p, Vector3(0.12, H, D + 0.3), Vector3(s * (W / 2 + 0.06), H / 2, 0), wall)
-	var l := VetFlatKit.DOOR.x - 0.55
-	var r := VetFlatKit.DOOR.x + 0.55
+	var l := VetFlatKit.DOOR.x - 0.57       # (its ends stay inside the posts of the door)
+	var r := VetFlatKit.DOOR.x + 0.57
 	for e in [[-W / 2, l], [r, W / 2]]:
 		VetKit.box(p, Vector3(e[1] - e[0], H, 0.12), Vector3((e[0] + e[1]) / 2, H / 2, D / 2 + 0.06), wall)
-	VetKit.box(p, Vector3(1.1, H - 2.14, 0.12), Vector3(VetFlatKit.DOOR.x, 2.14 + (H - 2.14) / 2, D / 2 + 0.06), wall)
+	VetKit.box(p, Vector3(1.14, H - 2.16, 0.12), Vector3(VetFlatKit.DOOR.x, 2.16 + (H - 2.16) / 2, D / 2 + 0.06), wall)
 	# ---- the round over the walls, in pieces; not every strip is still alive
 	out["coves"] = []
 	var zs := [-2.92, RIBS[0], RIBS[1], RIBS[2], 3.0]
@@ -282,7 +282,7 @@ static func _door_wall(p: Node3D, plast: Material, trim: Material, dark: Materia
 	var frame := paint("6d6455", 1.6, 0.6, 0.45, 0.35, 0.2)
 	for s in [-1.0, 1.0]:
 		S.pillow(p, Vector3(0.24, 2.30, 0.26), 0.05, frame, Vector3(at.x + s * 0.665, 1.15, z + 0.005))
-		VetKit.box(p, Vector3(0.02, 1.70, 0.05), Vector3(at.x + s * 0.555, 0.98, z - 0.02), dark)
+		VetKit.box(p, Vector3(0.02, 1.70, 0.05), Vector3(at.x + s * 0.547, 0.98, z - 0.02), dark)
 		# the corner taken off
 		var c := VetFlatShapes.new()
 		var x0: float = at.x + s * 0.56

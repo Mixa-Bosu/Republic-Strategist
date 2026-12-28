@@ -262,6 +262,7 @@ func go(points: Array, face: Variant, fast := false) -> bool:
 		pts = PackedVector2Array([pos(), pos()])
 	boss = null
 	led = 0.0
+	side_now = 0.0                 # (his way starts where he is, beside yours or not)
 	to = {"at": points[-1], "yaw": face}
 	runs = fast
 	if fast:

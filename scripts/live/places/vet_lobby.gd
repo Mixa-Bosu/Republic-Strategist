@@ -14,6 +14,7 @@ extends VetPlace
 
 const KIT := preload("res://scripts/veteran/vet_lobby_kit.gd")
 const STREET := preload("res://scripts/veteran/vet_lobby_street.gd")
+const THINGS := preload("res://scripts/veteran/vet_lobby_things.gd")
 const LEAF_SECS := 1.15
 
 var state := "evening"
@@ -26,6 +27,7 @@ var trolley := {}
 var trolley_cover: VetDashCover
 var hung: Array = []                 # lamps that flicker: [lamp, its light, how badly]
 var red: OmniLight3D
+var mouse: Node3D                    # the droid that does its rounds, in the evening
 var _lift_u := 0.0
 var _lift_to := 0.0
 var _t := 0.0
@@ -42,6 +44,7 @@ func build(a: Array) -> void:
 	KIT.chain(self, night)
 	_things(night)
 	street = STREET.build(self, rng, night)
+	THINGS.towers_out(self, self)
 	_light(night)
 	if night:
 		_street_things()
@@ -107,7 +110,7 @@ func _things(night: bool) -> void:
 			var s := 0
 			if night:
 				s = [1, 0, 0, 2][i]
-			KIT.pillar(self, p, s, i + 1)
+			KIT.pillar(self, p, s, i + 1, not night)
 			if s == 2:
 				KIT.rubble(self, p, 1.7, 46, i + 3)
 			elif s == 1:
@@ -135,8 +138,7 @@ func _things(night: bool) -> void:
 	KIT.planter(self, Vector3(-5.6, 0, -16.9), Vector3(1.1, 0.6, 0.9), 0.0, 1.5, 11)
 	KIT.desk(self, Vector3(4.9, 0, -13.4), night)
 	KIT.letterboxes(self, Vector3(-6.45, 0, -14.2), 90.0)
-	KIT.board(self, Vector3(6.44, 1.65, -9.7), -90.0, ["CURFEW 22:00", "KEEP YOUR DOOR SHUT", "PERMITS: FLOOR 2", "THE CONFEDERACY", "THANKS YOU", "FOR YOUR SILENCE"])
-	KIT.board(self, Vector3(-6.44, 1.65, -9.0), 90.0, ["PRISM COURT", "HOUSING OFFICE", "WATER OFF:", "MON  WED  FRI", "NO COOKING", "ON THE LANDINGS"])
+	_house_things(night)
 	# The cleaner's trolley: by the letterboxes; at night where somebody left it.
 	var at := {"evening": Vector3(-5.6, 0, -8.6), "dash": Vector3(-1.75, 0, -8.9), "night": Vector3(-1.95, 0, -16.35)}[state] as Vector3
 	trolley = KIT.trolley(self, at, 90.0 if state == "evening" else 0.0)
@@ -151,9 +153,21 @@ func _things(night: bool) -> void:
 				t.visible = false
 			KIT.glass_on(self, Vector2(-4.2, -8.6), Vector2(4.2, -0.1), 0.0, 520)
 			KIT.glass_on(self, Vector2(-4.0, 0.2), Vector2(4.0, 2.0), 0.0, 60, 4, 0.8)
-			for e in [[Vector3(-3, 1.55, -3.0), Vector3(0, 0, 1)], [Vector3(-5.2, 1.3, -18.0), Vector3(0, 0, 1)], [Vector3(-1.0, 0.0, -11.5), Vector3(0, 1, 0)], [Vector3(1.6, 0.0, -9.4), Vector3(0, 1, 0)],
-					[Vector3(3.0, 0.6, -7.8), Vector3(0, 0, 1)], [Vector3(-2.4, 0.0, -14.6), Vector3(0, 1, 0)], [Vector3(2.5, 1.9, -18.0), Vector3(0, 0, 1)], [Vector3(-3.0, 2.5, -7.8), Vector3(0, 0, 1)]]:
+			for e in [[Vector3(-3, 1.55, -3.0), Vector3(0, 0, 1)], [Vector3(-5.7, 3.02, -18.0), Vector3(0, 0, 1)], [Vector3(-1.0, 0.0, -11.5), Vector3(0, 1, 0)], [Vector3(1.6, 0.0, -9.4), Vector3(0, 1, 0)],
+					[Vector3(3.0, 0.6, -7.8), Vector3(0, 0, 1)], [Vector3(-1.2, 0.0, -14.6), Vector3(0, 1, 0)], [Vector3(2.5, 1.9, -18.0), Vector3(0, 0, 1)], [Vector3(-3.0, 2.5, -7.8), Vector3(0, 0, 1)]]:
 				KIT.scorch(self, e[0], e[1], rng.randf_range(0.5, 0.95))
+
+
+func _house_things(night: bool) -> void:
+	THINGS.furnish(self, night)
+	if not night and VetProps.PROPS.has("mouse_droid"):
+		mouse = THINGS.Mouse.new()
+		mouse.name = "MouseDroid"
+		add_child(mouse)
+		mouse.setup([Vector3(-4.0, 0, -16.2), Vector3(-4.0, 0, -9.9), Vector3(-4.0, 0, -2.2), Vector3(4.0, 0, -2.2), Vector3(4.0, 0, -11.0), Vector3(2.4, 0, -15.6)])
+
+
+
 
 
 func _street_things() -> void:
@@ -253,6 +267,11 @@ func _solid(night: bool) -> void:
 	solids.add(Vector3(5.1, 0.57, -13.4), Vector3(1.2, 1.14, 3.1), 0.0, "desk")
 	solids.add(Vector3(6.0, 0.5, -13.0), Vector3(0.6, 1.0, 0.7), 0.0, "desk")
 	solids.add(Vector3(-6.4, 1.3, -14.2), Vector3(0.36, 1.4, 2.5), 0.0, "boxes")
+	solids.add(Vector3(6.1, 1.0, -3.0), Vector3(0.8, 2.0, 1.1), 0.0, "drinks")
+	solids.add(Vector3(6.24, 1.0, -10.55), Vector3(0.52, 2.0, 2.14), 0.0, "lockers")
+	solids.add(Vector3(-4.05, 0.6, -17.8), Vector3(0.7, 1.2, 0.4), 0.0, "holo")
+	for e in THINGS.boxes_of():
+		solids.add(e[0], e[1], 0.0, e[2])
 	var tp: Vector3 = (trolley.node as Node3D).position
 	solids.add(tp + Vector3(0, 0.56, 0), Vector3(0.78, 1.12, 1.06), 0.0 if state != "evening" else 90.0, "trolley")
 	if night:
@@ -330,9 +349,9 @@ func _light(night: bool) -> void:
 		sp.light_cull_mask = 1
 		for x in [-3.4, 4.4]:
 			ShipKit.spot(light, Vector3(x, 5.2, 5.2), Vector3(x * 0.35, 0, -9.0), Color("9cc2f4"), 3.6, 30, 26.0).light_cull_mask = 1
-		for z in [-5.5, -13.4]:
+		for z in [-5.3, -12.7]:
 			for s in [-1.0, 1.0]:
-				var l := ShipKit.lamp(light, Vector3(s * 5.25, 2.75, z), KIT.WARM, 2.3, 5.6, false)
+				var l := ShipKit.lamp(light, Vector3(s * 5.25, 2.5, z), KIT.WARM, 2.3, 5.6, false)
 				hung.append([l, 2.3, 0.0 if z > -9.0 or s < 0.0 else 1.0])
 		red = ShipKit.lamp(light, Vector3(KIT.LIFT_X, 1.7, -17.1), KIT.RED, 6.0, 7.5, false)
 	else:
@@ -394,6 +413,12 @@ func tick(delta: float) -> void:
 		if _lift_u == _lift_to and not _said:
 			_said = true
 			done.emit("lift_open" if _lift_to > 0.5 else "lift_shut")
+	if mouse != null:
+		var about: Array = men.values().map(func(r): return r.position)
+		var eye := get_viewport().get_camera_3d()
+		if eye != null:
+			about.append(to_local(eye.global_position))
+		mouse.tick(delta, about)
 	for e in hung:
 		if float(e[2]) > 0.0:
 			var k := 1.0 if sin(_t * 1.7) + sin(_t * 4.1 + 1.0) > -1.1 else 0.25 + 0.5 * absf(sin(_t * 31.0))

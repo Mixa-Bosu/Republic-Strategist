@@ -23,9 +23,10 @@ const INTAKE := Vector3(5.74, 1.22, -0.9) # the middle of it, in her right flank
 
 const LAND_AT := Vector3(-5.0, 0.0, -15.2)   # where the gunship sits down, her open side to you
 const CASE := 0.60                       # how high the two cases beside your man are
-const COVERS := {"acrid": "cover_l", "hex": "cover_r"}
+const COVERS := {"acrid": "cover_r", "hex": "cover_l"}   # (each to his own side: they don't cross)
 ## Where they stand in her bay: to starboard, aft, and which way (degrees, 90 is out of her door).
-const BAY := {"acrid": [1.05, 0.0, 80.0], "hex": [0.95, 1.95, 99.0], "creed": [-0.50, 1.15, 90.0], "litmus": [0.10, 2.95, 74.0]}
+const BAY := {"acrid": [0.42, -0.15, 80.0], "hex": [0.40, 0.80, 99.0], "creed": [-0.50, 1.95, 90.0], "litmus": [-0.52, 0.10, 82.0]}
+const EDGE := 0.60                       # that far the first two come forward to her sill once her door is open
 const LIES := [Vector2(0.25, -2.35), Vector2(0.05, -1.05), Vector2(-0.95, -3.0)]     # where there's room to lay a man down
 const WIND := 3.4                        # metres a second: it lifts a cloak, and lets it fall again
 const WINDS := Vector2(0.26, 0.97)       # which way the wind goes: from the city
@@ -354,7 +355,7 @@ func _wreckage() -> void:
 		_fan.add_child(arm)
 		arm.rotation.z = TAU * i / 11.0
 		VetKit.box(arm, Vector3(0.13, 0.37, 0.010), Vector3(0, 0.27, 0), steel, Vector3(0, 38, 0))
-	var nose := VetKit.lathe(_fan, [[0.0, 0.12], [0.05, 0.10], [0.085, 0.04], [0.095, -0.02]], steel, Vector3.ZERO, 20)
+	var nose := VetKit.lathe(_fan, [[0.095, -0.02], [0.085, 0.04], [0.05, 0.10], [0.0, 0.12]], steel, Vector3.ZERO, 20)
 	nose.rotation_degrees.x = -90
 	VetKit.weld(_fan)
 	_fan.rotation.z = 0.3
@@ -456,7 +457,7 @@ func _marks() -> void:
 	at.call("creed_by", 1.55, -2.55, -24.0)      # once he has put him down: at his feet
 	at.call("hex_near", -2.95, -2.45, 38.0)      # where they stay once they've been up to you
 	at.call("litmus_near", 1.75, -0.75, -36.0)
-	at.call("cover_l", -8.1, -7.6, -42.0)
+	at.call("cover_l", -7.5, -6.5, -42.0)
 	at.call("cover_r", -1.6, -9.4, 118.0)
 	at.call("air", -10.0, -46.0, 0.0)
 	marks["air"].origin.y = 13.0
@@ -526,6 +527,7 @@ func _people() -> void:
 	var p := VetMen.make(self, "pilot", {"flour": 0.0})
 	men["pilot"] = p
 	VetFieldsPilot.sit(self, ship, p, 6)
+	VetFieldsPilot.blanket(ship, 6)
 	for r: TrooperRig in men.values():
 		_thin_shadow(r, r == p)
 	for id: String in MIASMA:
@@ -615,12 +617,24 @@ func _blow(delta: float) -> void:
 
 var _rags: VetHaze
 
+var _edge := {}                          # who has come forward to her sill, and how far (0..1)
+
+## Her door is open: two steps up to the sill.
+func _to_the_sill(id: String, when: float) -> void:
+	var m: VetFieldsMan = crew[id]
+	while gunship.age < when:
+		await ticked
+	m.play("loco/walk_forward", 0.15)
+	await _during(0.95, func(u: float) -> void: _edge[id] = u * u * (3.0 - 2.0 * u))
+	m.play("gest/idle_rifle", 0.2)
+
+
 ## Whoever is in her bay goes where she goes.
 func _in_her_bay() -> void:
 	for id: String in _aboard:
 		var m: VetFieldsMan = crew[id]
 		var at: Array = BAY[id]
-		var spot := Transform3D(Basis(Vector3.UP, deg_to_rad(float(at[2]))), Vector3(at[0], VetFieldsGunship.FLOOR, at[1]))
+		var spot := Transform3D(Basis(Vector3.UP, deg_to_rad(float(at[2]))), Vector3(at[0] + EDGE * float(_edge.get(id, 0.0)), VetFieldsGunship.FLOOR, at[1]))
 		if _aboard[id] is Array:             # (he has just got in: from where he stands to his place)
 			_aboard[id][1] = minf(1.0, float(_aboard[id][1]) + 0.02)
 			spot = (_aboard[id][0] as Transform3D).interpolate_with(spot, TrooperRig.ease(_aboard[id][1]))
@@ -775,32 +789,38 @@ func _during(secs: float, fn: Callable) -> void:
 
 
 var _pad_box: Variant = null
+var _ball_box: Variant = null
 
 func _come() -> void:
 	gunship.come()
 	# (nobody stands where she sits down)
 	solid(LAND_AT + Vector3(-2.0, 0, 0), Vector3(16.6, 1.0, 3.6))
 	_pad_box = boxes[-1]
+	# (and the glass turret on her side, ahead of the door)
+	solid(LAND_AT + Vector3(0.85, 0, 2.95), Vector3(1.15, 1.0, 1.75))
+	_ball_box = boxes[-1]
 	for id: String in MIASMA:
 		_mine(id, true)
 		(men[id] as TrooperRig).visible = true
 		_aboard[id] = true
 	lost.visible = true
 	(crew.acrid as VetFieldsMan).play("gest/idle_rifle", 0.0)
+	_to_the_sill("hex", 12.85)
+	_to_the_sill("acrid", 13.15)
 	for e in [[1.8, "heard"], [6.3, "lamp"], [11.6, "turns"], [VetFieldsGunship.DOWN, "down"]]:
 		_later(e[0], func() -> void: done.emit(e[1]))
 	while gunship.age < 14.15:
 		await ticked
-	_covers("hex", Vector2(0.4, 1.0))
+	_covers("hex", Vector2(-0.12, 1.05))
 	while gunship.age < 14.6:
 		await ticked
-	_covers("acrid", Vector2(-0.25, 1.05))
+	_covers("acrid", Vector2(-0.28, 1.05))
 	while not gunship.landed:
 		await ticked
 	await _secs(0.9)
-	_walks_off("creed", [Vector3(-4.6, 0, -11.6), (marks.creed as Transform3D).origin], "creed")
+	_walks_off("creed", [Vector3(-5.5, 0, -10.4), (marks.creed as Transform3D).origin], "creed")
 	await _secs(2.6)
-	_walks_off("litmus", [Vector3(-5.2, 0, -11.2), (marks.litmus as Transform3D).origin], "litmus")
+	_walks_off("litmus", [Vector3(-5.6, 0, -10.6), (marks.litmus as Transform3D).origin], "litmus")
 
 
 ## Off her sill while she's still in the air, down on his heels, off at a run,
@@ -810,6 +830,7 @@ func _covers(id: String, off: Vector2) -> void:
 	_covering[id] = true
 	var r := m.rig
 	_aboard.erase(id)
+	_edge.erase(id)
 	var from := r.position
 	var yaw := r.rotation.y
 	yaw = atan2(r.basis.z.x, r.basis.z.z)
@@ -820,8 +841,10 @@ func _covers(id: String, off: Vector2) -> void:
 	m.rig.play_anim("rescue/land", 0.16, 0.355)
 	m.rig.clip_speed(0.9)
 	await _during(0.55, func(u: float) -> void:
-		var k := smoothstep(0.0, 0.42, u)
-		r.position = Vector3(lerpf(from.x, to.x, minf(u * 1.05, 1.0)), lerpf(from.y, to.y, k), lerpf(from.z, to.z, minf(u * 1.05, 1.0)))
+		# (out over the sill first, and only then down)
+		var k := pow(clampf((u - 0.30) / 0.70, 0.0, 1.0), 2.0)
+		var on := minf(u * 1.25, 1.0)
+		r.position = Vector3(lerpf(from.x, to.x, on), lerpf(from.y, to.y, k), lerpf(from.z, to.z, on))
 		m._last = r.transform)
 	Sfx.play_at("boots_land_%d" % (1 if id == "hex" else 3), r, -3.0)
 	await _secs(0.62 if id == "hex" else 0.5)
@@ -867,7 +890,8 @@ func _walks_off(id: String, points: Array, called: String) -> void:
 		m.body.upright = true
 		m.body.reset()
 	var to: Transform3D = marks[id]
-	var way := [gunship.bay(Vector3(1.0, 0, 1.15 if id == "creed" else 1.6)), gunship.bay(Vector3(2.4, 0, 1.0))]
+	# (straight out through the middle of the opening, shoulders and all: her door lies behind z 1.88)
+	var way := [gunship.bay(Vector3(0.55, 0, 0.80)), gunship.bay(Vector3(1.6, 0, 0.72)), gunship.bay(Vector3(2.7, 0, 0.72))]
 	_goes(id, way + points, to.basis.get_euler().y, way.size() + 1)
 	while m.busy():
 		await ticked
@@ -1324,44 +1348,62 @@ func _start() -> void:
 	Sfx.loop_at("engine_deep", _fan, -16.0, 6.0, 40.0)
 
 
-## Back aboard her, one after the other, and up. Creed is the last.
+## Back aboard her, one after the other, and up. Acrid and Hex stand by her door
+## until the other two are in.
 func _leave() -> void:
 	var left := {}
-	for e in [["acrid", 0.0], ["hex", 0.9], ["litmus", 1.5], ["creed", 2.6]]:
+	# (whoever stands furthest in goes first, so that nobody has to get past anybody)
+	_queue = ["litmus", "creed", "acrid", "hex"]
+	for e in [["litmus", 0.0], ["creed", 0.3], ["acrid", 0.9], ["hex", 1.5]]:
 		left[e[0]] = true
 		_later(e[1], func() -> void:
 			await _back_aboard(e[0])
 			left.erase(e[0]))
 	while not left.is_empty():
 		await ticked
-	await _secs(0.7)
+	await _secs(0.4)
+	gunship.door(false)
+	await _secs(VetFieldsGunship.LEAF_SECS - 0.2)
 	done.emit("aboard83")
+	await _secs(0.4)
 	gunship.go()
 	if _pad_box != null:
 		boxes.erase(_pad_box)
+		boxes.erase(_ball_box)
 	await _secs(6.0)
 	done.emit("leave")
 
 
+## Where each goes through her side: clear of the post in front and of the leaf behind.
+const DOORS := {"litmus": 0.80, "acrid": 0.05, "hex": 0.80, "creed": 0.68}
+const WAITS := {"litmus": [2.5, 0.80, 180], "creed": [2.9, 0.68, 180], "acrid": [3.5, 2.55, 25], "hex": [2.75, 2.05, -12]}   # x and z in her space, and which way he looks
+var _queue: Array = []                   # who still has to get in, in that order
+
 func _back_aboard(id: String) -> void:
 	var m: VetFieldsMan = crew[id]
 	var at: Array = BAY[id]
-	var door := gunship.bay(Vector3(2.55, 0, clampf(float(at[1]), 0.3, 2.6)))
+	var z: float = DOORS[id]
+	var door := gunship.bay(Vector3(WAITS[id][0], 0, WAITS[id][1]))
 	var stage := _stage()
 	_look_free(id)
 	if stage != null:
 		if _own.has(id):
 			_mine(id, false)
 		_told("look", [id, "off"])
-		_told("walk" if id == "creed" else "run", [id, "%.2f,%.2f,180" % [door.x, door.z]])
+		_told("walk" if id == "creed" else "run", [id, "%.2f,%.2f,%d" % [door.x, door.z, WAITS[id][2]]])
 		while _still_going(id):
 			await ticked
 	_mine(id, true)
 	m.pace = 1.35
 	m.gait = "plain"
-	m.go([door, gunship.bay(Vector3(1.0, 0, clampf(float(at[1]), 0.3, 2.6))), gunship.bay(Vector3(at[0], 0, at[1]))], gunship.yaw() + deg_to_rad(float(at[2])))
+	while not _queue.is_empty() and _queue[0] != id:          # (one at a time)
+		await ticked
+	m.go([gunship.bay(Vector3(2.5, 0, z)), gunship.bay(Vector3(1.4, 0, z)), gunship.bay(Vector3(0.45, 0, z)), gunship.bay(Vector3(at[0], 0, at[1]))], gunship.yaw() + deg_to_rad(float(at[2])))
 	while m.busy():
 		await ticked
+		if not _queue.is_empty() and _queue[0] == id and (gunship.ship.transform.affine_inverse() * m.rig.position).x < (1.6 if id == "acrid" else 0.7):
+			_queue.pop_front()
+	_queue.erase(id)
 	var here := gunship.ship.transform.affine_inverse() * m.rig.transform
 	_aboard[id] = [here, 0.0]
 

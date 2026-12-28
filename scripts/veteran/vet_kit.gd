@@ -76,8 +76,9 @@ static func rod(up: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> 
 	return n
 
 
-## A shape turned on a lathe. line: [[radius, height], ...] from the outside
-## going down is a wall you see from outside. both: it has an inside too.
+## A shape turned on a lathe. line: [[radius, height], ...]. Going up its
+## outside, or in over its top, is what you see (VetFlatShapes.lathe goes the
+## other way round). both: it has an inside too.
 static func lathe(up: Node3D, line: Array, mat: Material, at := Vector3.ZERO, seg := 48, both := false, a0 := 0.0, a1 := 360.0) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	var mesh := ArrayMesh.new()
@@ -452,7 +453,7 @@ static func long_case(up: Node3D, at: Vector3, yaw := 0.0) -> Node3D:
 	var brass := worn(Color("a07a36"), 0.5, 0.5, 0.3, 0.7, 0.0)
 	box(n, Vector3(0.17, 0.27, 1.05), Vector3.ZERO, skin)
 	box(n, Vector3(0.176, 0.012, 1.056), Vector3(0, 0.05, 0), band)
-	for z in [-0.50, -0.30, 0.30, 0.50]:
+	for z in [-0.505, -0.30, 0.30, 0.505]:        # (the end ones stand a little proud of the case)
 		box(n, Vector3(0.182, 0.282, 0.05), Vector3(0, 0, z), band)
 	for z in [-0.18, 0.18]:
 		box(n, Vector3(0.19, 0.05, 0.06), Vector3(0, 0.05, z), brass)

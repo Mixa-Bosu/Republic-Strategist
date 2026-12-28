@@ -7,7 +7,7 @@
 [follow second you]
 [chat first We've been in for ten seconds and I've already left a mark on the floor. | That's a lot of letterboxes. One of them's his.]
 [chat second Nobody at the desk. I like that and I don't. | Right one's dead. Left one, sir.]
-[do goal Take the lift]
+[do goal Take the lift | Required: all three alive]
 [wait_near lift]
 [do lift_open]
 [wait_cue lift_open]

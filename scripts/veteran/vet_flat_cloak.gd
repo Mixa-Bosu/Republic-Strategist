@@ -76,6 +76,7 @@ var _small_secs := 0.4
 var _laid := {}
 var _skull := Vector3.INF
 var _hands_now := {}
+var _down := false            # his hands are down before him with it: it hangs from them like a curtain
 
 
 ## The look of one of them with the cloak over all of his kit.
@@ -129,7 +130,45 @@ func bare() -> void:
 	for m: MeshInstance3D in hidden:
 		m.visible = true
 	hidden = []
-	(_rig as TrooperRig).gun_away = false
+	var r := _rig as TrooperRig
+	r.gun_away = false
+	if r.slung > 0.5:
+		on_his_back(r)
+
+
+## His rifle across his back, its strap over his left shoulder and down his
+## front to his right hip: it lies on him, however he bends or turns, and
+## nothing of it hangs beside him in the air. (TrooperRig hangs a slung one
+## straight down from his shoulder: right for a man who stands with it, but not
+## for one who has his arms before him.) It stays till he takes it in his hands.
+const STRAP := [Vector3(0.095, 0.041, -0.130), Vector3(0.098, 0.097, -0.043), Vector3(0.096, 0.095, 0.028), Vector3(0.079, 0.019, 0.104),
+	Vector3(0.031, -0.09, 0.196), Vector3(-0.062, -0.21, 0.185), Vector3(-0.15, -0.32, 0.135)]
+
+static func on_his_back(r: TrooperRig) -> void:
+	if r.has_meta("on_his_back") or r.skeleton() == null:
+		return
+	r.set_meta("on_his_back", true)
+	var sk := r.skeleton()
+	var stands := r.global_transform.affine_inverse() * sk.global_transform
+	var rest := func(key: String) -> Vector3: return (stands * sk.get_bone_global_rest(r._bone[key])).origin
+	var mid: Vector3 = ((rest.call("l_upper") as Vector3) + (rest.call("r_upper") as Vector3)) * 0.5 - (rest.call("chest") as Vector3)
+	var lies := func(_dt: float) -> void:
+		if r.slung < 0.6 or r.gun_away or r._gun == null:
+			r.gun_rest = null
+			return
+		var c := r.chest()
+		var k := r.size()
+		var o := c.origin + c.basis * mid
+		var b := c.basis * Basis.looking_at(Vector3(-0.60, -0.80, 0.11).normalized(), Vector3(-0.8, 0.6, 0.0))
+		var at := Transform3D(b, o + c.basis * (Vector3(0.045, -0.07, -0.168) * k) - b * r._grip_at)
+		r.gun_rest = at
+		r.gun_put(at)
+		var by := [at * (Vector3(0.0, 0.045, 0.205) * k)]
+		for p: Vector3 in STRAP:
+			by.append(o + c.basis * (p * k))
+		by.append(at * (Vector3(0.0, 0.022, -0.34) * k))
+		r._strap(by, o + Vector3(0, -0.2, 0) * k)
+	VetPortAfter.on(r, lies)
 
 
 func _is_left(i: int) -> bool:
@@ -214,6 +253,9 @@ func _look() -> void:
 	var pack := _to[3].affine_inverse()
 	for s in ["l", "r"]:
 		_hands_now[s] = inv * r.palm_point(s)
+	var l_: Vector3 = _hands_now.l
+	var r_: Vector3 = _hands_now.r
+	_down = _down or (maxf(l_.y, r_.y) < _skull.y - 0.12 * _k and minf(l_.z, r_.z) > 0.24 * _k and _grabbed >= 1.0)
 	if not _laid.is_empty():
 		return
 	for i: int in _ring:
@@ -223,8 +265,46 @@ func _look() -> void:
 		_lies[i] = pack * neck.lerp(by, TrooperRig.ease(_grabbed))
 
 
+## Once he has it before him it hangs from his hands, ahead of them: a curtain.
+## So his arms are behind it, and his knees push it out as he walks. (On him
+## each bit of it knew on which side of his arm it belonged. Off him that's wrong.)
+func _hang_before() -> void:
+	var a: Vector3 = _hands_now.r
+	var b: Vector3 = _hands_now.l
+	var give := 0.035 * _k
+	var ground := FLOOR * _k
+	var slope := (b.z - a.z) / maxf(absf(b.x - a.x), 0.08) * signf(b.x - a.x)
+	for i in _n:
+		if _is_held[i] == 1:
+			continue
+		var p := _p[i]
+		var x := clampf(p.x, minf(a.x, b.x), maxf(a.x, b.x))
+		var least := a.z + (x - a.x) * clampf(slope, -1.0, 1.0)
+		var high := lerpf(a.y, b.y, clampf((x - a.x) / (b.x - a.x), 0.0, 1.0)) if absf(b.x - a.x) > 0.02 else a.y
+		# (over his fists it may lie on them, under them it's before them)
+		var out := least + (0.045 if p.y < high - 0.02 * _k else 0.0) * _k
+		for j in range(6, 10):
+			var ab := _rod_ab[j]
+			var u := clampf((p - _rod_a[j]).dot(ab) / ab.length_squared(), 0.0, 1.0)
+			var on := _rod_a[j] + ab * u
+			var wide := lerpf(_rod_wide[j * 2], _rod_wide[j * 2 + 1], u) + 0.012 * _k
+			var beside := absf(p.x - on.x)
+			if beside < wide and absf(p.y - on.y) < wide:
+				out = maxf(out, on.z + sqrt(wide * wide - beside * beside))
+		if p.z < out:
+			p.z = minf(out, p.z + give)
+			_near[i] = 2
+		if p.y < ground:
+			p.y = ground
+			_near[i] = 2
+		_p[i] = p
+
+
 ## (and it doesn't go through his helmet)
 func _keep_off() -> void:
+	if _down:
+		_hang_before()
+		return
 	super()
 	if not _grabs or _skull == Vector3.INF:
 		return

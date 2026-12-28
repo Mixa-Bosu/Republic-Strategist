@@ -354,7 +354,7 @@ func _once_more(down: Array) -> void:
 	var t := UITheme.title("Both men down" if down.size() != 1 else "%s is down" % Veteran.name_of(String(down[0])), 34)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(t)
-	var why := UITheme.label("Both men have to reach the lift", 19, UITheme.MUTED)
+	var why := UITheme.label("Mission failed. Required: %s" % ("both men alive" if down.size() != 1 else "%s alive" % Veteran.name_of(String(down[0]))), 19, UITheme.MUTED)
 	why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(why)
 	var foot := HBoxContainer.new()

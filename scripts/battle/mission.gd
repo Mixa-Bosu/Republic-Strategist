@@ -2053,6 +2053,12 @@ static func optional(text: String, done: bool) -> Dictionary:
 	return {"text": "Optional: " + text, "done": done, "now": 0, "of": 0, "extra": true}
 
 
+## Something that must not happen (somebody dies): it is ticked when the fight
+## is won, and red from the moment it is lost.
+static func must(text: String, done: bool, lost := false) -> Dictionary:
+	return {"text": "Required: " + text, "done": done and not lost, "now": 0, "of": 0, "lost": lost}
+
+
 static func _line(text: String, now: int, of: int) -> Dictionary:
 	return {"text": text, "done": of > 0 and now >= of, "now": clampi(now, 0, of), "of": of}
 

@@ -98,6 +98,7 @@ var _typing := false
 var _line: Speech           # what is being said: types it, stops for breath, hums (v0.56)
 var _holo: Array = []       # who is on the holotable ([holocall]): they sound like a comlink
 var _waiting := false
+var _ahead := {}                 # mark -> label: where the story catches up with you ([ahead])
 var _characters := {}
 var _sprites := {}  # character id -> Actor
 var _leaving: Array = []  # Actors on their way out
@@ -543,6 +544,14 @@ func _advance() -> void:
 					return
 				else:
 					_go_live(step.args)
+			"ahead":
+				# [ahead cart guns]: whenever you're at that mark the story goes on from
+				# that label, whatever it was waiting for (a street you walk faster than
+				# it is told). Those named before it have been passed then too. [ahead off]
+				if _arg(step, 0, "off") == "off":
+					_ahead.clear()
+				else:
+					_ahead[_arg(step, 0)] = _arg(step, 1)
 			"timer":
 				# [timer 25 label] before a choice: no answer in 25 seconds is one too.
 				_timer = [_num(step, 0, 20.0), _arg(step, 1)]
@@ -609,6 +618,7 @@ func _go_live(args: Array) -> bool:
 
 
 func _end_live() -> void:
+	_ahead.clear()
 	_live_line = false
 	_wait = {}
 	_settle = 0
@@ -622,7 +632,30 @@ func _end_live() -> void:
 func _on_live_said() -> void:
 	if _live_line and _waiting:
 		_live_line = false
-		_advance()
+		if not _overtaken():
+			_advance()
+
+
+## You are further on than the story ([ahead mark label]): it goes on from there.
+## Nobody is cut short in the middle of his line, and what you were asked stays asked.
+func _overtaken() -> bool:
+	if _ahead.is_empty() or not live.on() or _live_line or not _picks.is_empty() or _goes_dark:
+		return false
+	for mark: String in _ahead.keys():
+		var to: String = _ahead[mark]
+		if int(_labels.get(to, -1)) < _i:
+			_ahead.erase(mark)          # (the story was there before you)
+		elif not live.waits("wait_near", [mark], 0.0):
+			for k: String in _ahead.keys():
+				_ahead.erase(k)
+				if k == mark:
+					break
+			_wait = {}
+			_hold = 0.0
+			_goto(to)
+			_advance()
+			return true
+	return false
 
 
 func _on_live_chosen(i: int) -> void:
@@ -657,6 +690,8 @@ func _live_frame(delta: float) -> void:
 		if _lift and not _fades_in():
 			_fade(false, 0.5)
 		_advance()
+	elif _overtaken():
+		return
 	elif not _wait.is_empty():
 		_wait.t += delta
 		if not live.waits(_wait.what, _wait.words, _wait.t):

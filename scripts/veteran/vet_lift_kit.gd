@@ -129,8 +129,14 @@ static func car(up: Node3D) -> Dictionary:
 		VetKit.box(still, Vector3(0.05, 0.05, 0.72), Vector3(s * 0.335, LH - 0.012, 0.60), trim)
 		VetKit.box(still, Vector3(0.72, 0.05, 0.05), Vector3(0, LH - 0.012, 0.60 + s * 0.375), trim)
 	VetKit.box(still, Vector3(1.3, 0.04, 1.2), Vector3(0, LH + 0.42, 0.6), black)
+	# (what's round the hatch up there is shut in: nothing shows past its edges when it jumps)
 	for s in [-1.0, 1.0]:
-		VetKit.box(still, Vector3(0.06, LH, LD), Vector3(s * (LW / 2 + 0.03), LH / 2, 0), dark)
+		VetKit.box(still, Vector3(0.04, 0.38, 1.2), Vector3(s * 0.63, LH + 0.23, 0.6), black)
+		VetKit.box(still, Vector3(1.22, 0.38, 0.04), Vector3(0, LH + 0.23, 0.6 + s * 0.58), black)
+	# (the walls go past the roof and the floor and round each other's corners: where they only met, the city showed through)
+	var tall := LH + 0.16
+	for s in [-1.0, 1.0]:
+		VetKit.box(still, Vector3(0.06, tall, LD + 0.24), Vector3(s * (LW / 2 + 0.03), LH / 2, 0), dark)
 		for i in 3:
 			var z := -LD / 2 + (i + 0.5) * LD / 3
 			VetKit.box(still, Vector3(0.02, 1.32, LD / 3 - 0.05), Vector3(s * (LW / 2 - 0.01), 1.74, z), wall)
@@ -142,7 +148,7 @@ static func car(up: Node3D) -> Dictionary:
 			VetKit.ball(still, Vector3(s * RAIL, 1.08, z), 0.024, trim, 12)
 		VetKit.box(still, Vector3(0.03, 0.1, LD), Vector3(s * (LW / 2 - 0.015), 0.06, 0), trim)
 	# The back wall, where you stand: the same plates, a rail, and somebody's scratches.
-	VetKit.box(still, Vector3(LW, LH, 0.06), Vector3(0, LH / 2, LD / 2 + 0.03), dark)
+	VetKit.box(still, Vector3(LW + 0.10, tall, 0.06), Vector3(0, LH / 2, LD / 2 + 0.03), dark)
 	for i in 3:
 		var x := -LW / 2 + (i + 0.5) * LW / 3
 		VetKit.box(still, Vector3(LW / 3 - 0.05, 1.32, 0.02), Vector3(x, 1.74, LD / 2 - 0.01), wall)
@@ -154,9 +160,9 @@ static func car(up: Node3D) -> Dictionary:
 	# The front: frame, number, buttons, notice.
 	var z := -LD / 2
 	for s in [-1.0, 1.0]:
-		VetKit.box(still, Vector3(0.49, LH, 0.1), Vector3(s * (0.75 + 0.245), LH / 2, z), wall)
+		VetKit.box(still, Vector3(0.52, tall, 0.1), Vector3(s * (0.75 + 0.26), LH / 2, z), wall)
 		VetKit.box(still, Vector3(0.018, 2.14, 0.125), Vector3(s * 0.752, 1.07, z), dark)
-	VetKit.box(still, Vector3(1.5, LH - 2.14, 0.1), Vector3(0, 2.14 + (LH - 2.14) / 2, z), wall)
+	VetKit.box(still, Vector3(1.5, LH - 2.06, 0.1), Vector3(0, 2.14 + (LH - 2.06) / 2, z), wall)
 	VetKit.box(still, Vector3(1.5, 0.018, 0.125), Vector3(0, 2.142, z), dark)
 	VetKit.box(still, Vector3(1.5, 0.012, 0.22), Vector3(0, 0.004, z - 0.02), trim)
 	VetKit.box(still, Vector3(0.52, 0.2, 0.03), Vector3(0, 2.345, z + 0.062), VetKit.worn(Color("101113"), 0.5, 0.3, 0.3))
@@ -399,7 +405,12 @@ class Pack extends RefCounted:
 	var worn: VetLiftMan            ## on whose back, and how much of each tube is where it belongs (0 to 1)
 	var fit := {"l": 0.0, "r": 0.0}
 	var drape := 0.0                ## how much its loose tubes hang over his shoulders (0 to 1)
+	var tuck := 0.0                 ## how much they lie down its front, out of the way (1: as it's carried)
 	var off := Vector3.ZERO
+	var straps := {}                ## "l"/"r" -> its strap, that an arm goes through
+	var fold := {"l": 0.0, "r": 0.0}     ## how flat a strap lies against it (1: as it's carried)
+	var loop := {"l": 0.0, "r": 0.0}     ## how far it stands open to its side for an arm (1), or lies where it's worn (0)
+	var _laid := {}
 	var _swing := {"l": Vector3.ZERO, "r": Vector3.ZERO}
 	var _swing_v := {"l": Vector3.ZERO, "r": Vector3.ZERO}
 	var _was := Vector3.INF
@@ -418,9 +429,14 @@ class Pack extends RefCounted:
 	const LIES := [Vector3(0.060, 1.497, -0.118), Vector3(0.072, 1.541, -0.106), Vector3(0.103, 1.569, -0.076), Vector3(0.130, 1.582, -0.028),
 		Vector3(0.143, 1.572, 0.018), Vector3(0.147, 1.556, 0.058), Vector3(0.140, 1.529, 0.103), Vector3(0.117, 1.499, 0.152), Vector3(0.090, 1.478, 0.186)]
 
-	## And a loose one over his shoulder, before it's plugged in.
-	const HANGS := [Vector3(0.062, 1.500, -0.116), Vector3(0.076, 1.555, -0.102), Vector3(0.104, 1.584, -0.062), Vector3(0.130, 1.574, -0.008),
-		Vector3(0.142, 1.543, 0.044), Vector3(0.143, 1.494, 0.092), Vector3(0.137, 1.440, 0.128), Vector3(0.130, 1.384, 0.146), Vector3(0.124, 1.330, 0.150)]
+	## And a loose one over his shoulder, before it's plugged in: beside his neck,
+	## over the pack's strap and down in front of it.
+	const HANGS := [Vector3(0.062, 1.500, -0.116), Vector3(0.078, 1.556, -0.104), Vector3(0.108, 1.580, -0.066), Vector3(0.138, 1.568, -0.012),
+		Vector3(0.146, 1.543, 0.046), Vector3(0.138, 1.510, 0.108), Vector3(0.118, 1.462, 0.164), Vector3(0.104, 1.402, 0.196), Vector3(0.098, 1.338, 0.203)]
+
+	## And while it's carried: over its top and down its front, between the straps.
+	const TUCKED := [Vector3(0.062, 1.500, -0.116), Vector3(0.060, 1.533, -0.102), Vector3(0.053, 1.546, -0.072), Vector3(0.045, 1.528, -0.042),
+		Vector3(0.040, 1.486, -0.034), Vector3(0.037, 1.438, -0.034), Vector3(0.035, 1.390, -0.035), Vector3(0.034, 1.342, -0.036), Vector3(0.034, 1.294, -0.037)]
 
 	func port(s: String) -> Vector3:
 		var p := PORT
@@ -442,9 +458,35 @@ class Pack extends RefCounted:
 			_swing_v[s] += (_swing[s] * -90.0 - _swing_v[s] * 7.0) * dt - acc * 0.35
 			_swing[s] = (_swing[s] + _swing_v[s] * dt as Vector3).limit_length(0.09)
 
+	## The straps, as folded and as open as they're told to be.
+	func _lay_straps() -> void:
+		for s in straps:
+			var k := Vector2(fold[s], loop[s])
+			if _laid.get(s, Vector2(-1, -1)) == k:
+				continue
+			_laid[s] = k
+			var w := _weights(s)
+			for i in 3:
+				(straps[s] as MeshInstance3D).set_blend_shape_value(i, w[i])
+
+	func _weights(s: String) -> Array:
+		var l: float = loop[s]
+		var u: float = 1.0 - float(fold[s])
+		return [1.0 - u, u * l * l, u * 2.0 * l * (1.0 - l)]
+
+	## Some places along a strap as it is now (the world's).
+	func strap_points(s: String) -> Array:
+		var w := _weights(s)
+		var out := []
+		if straps.has(s):
+			for q: Array in (straps[s] as MeshInstance3D).get_meta("along"):
+				out.append(node.global_transform * ((q[0] as Vector3) * (1.0 - w[0] - w[1] - w[2]) + (q[1] as Vector3) * w[0] + (q[2] as Vector3) * w[1] + (q[3] as Vector3) * w[2] - off))
+		return out
+
 	## Where the tubes are, from where the pack, the hand and the helmet are now.
 	## Call it last, when everybody is posed.
 	func lay() -> void:
+		_lay_straps()
 		var here := node.global_transform
 		for s in tubes:
 			var side := 1.0 if s == "l" else -1.0
@@ -457,6 +499,11 @@ class Pack extends RefCounted:
 			# Loose: up out of the pack, over, and down in front of it.
 			var loose := [a, a + up * 0.055 + out * 0.012, a + up * 0.098 + out * 0.036 + fwd * 0.018, a + up * 0.112 + out * 0.066 + fwd * 0.055 + sw * 0.2, a + up * 0.090 + out * 0.094 + fwd * 0.092 + sw * 0.4,
 				a + up * 0.042 + out * 0.112 + fwd * 0.118 + sw * 0.6, a - up * 0.022 + out * 0.118 + fwd * 0.130 + sw * 0.8, a - up * 0.088 + out * 0.114 + fwd * 0.130 + sw, a - up * 0.150 + out * 0.104 + fwd * 0.122 + sw]
+			if tuck > 0.0:
+				for i in TUBE_N:
+					var p: Vector3 = TUCKED[i]
+					p.x *= side
+					loose[i] = (loose[i] as Vector3).lerp(here * (p - off), tuck)
 			if worn != null and drape > 0.0:
 				var chest := worn.moved("chest")
 				for i in TUBE_N:
@@ -483,6 +530,23 @@ class Pack extends RefCounted:
 					p.x *= side
 					var t := smoothstep(0.10, 0.62, float(i) / (TUBE_N - 1))
 					loose[i] = (loose[i] as Vector3).lerp((chest * p).lerp(head * p, t), f)
+			# (the plate on his shoulder comes up with his arm: it goes round that)
+			if worn != null and maxf(drape, f) > 0.0:
+				var plate: Vector3 = (worn.seen.get(s + "_shoulder", Vector3.INF) as Vector3) + worn.way_on_him("chest", Vector3(side * 0.9, 0.45, 0.0)) * 0.035
+				if plate.is_finite():
+					for i in range(2, TUBE_N if f <= 0.0 and h <= 0.0 else TUBE_N - 1):
+						var away := (loose[i] as Vector3) - plate
+						var deep := 0.122 - away.length()
+						if deep > 0.0 and away.length() > 0.01:
+							loose[i] = (loose[i] as Vector3) + away.normalized() * deep * maxf(drape, f)
+			# (and beside his helmet, whichever way he turns it)
+			if worn != null and maxf(drape, f) > 0.0 and h < 1.0:
+				for i in range(1, TUBE_N - 1):
+					var bone := Geometry3D.get_closest_point_to_segment(loose[i], worn.on_him("head", Vector3(0, 1.545, 0.0)), worn.on_him("head", Vector3(0, 1.69, 0.0)))
+					var away := (loose[i] as Vector3) - bone
+					var deep := (0.149 if i < TUBE_N - 2 else 0.138) - away.length()
+					if deep > 0.0 and away.length() > 0.01:
+						loose[i] = (loose[i] as Vector3) + away.normalized() * deep * maxf(drape, f) * (1.0 - h)
 			for i in TUBE_N:
 				line.append(loose[i])
 			pts[s] = line
@@ -501,9 +565,139 @@ static func pack(up: Node3D) -> Pack:
 	var p := Pack.new()
 	p.node = VetMen.pack(up)
 	p.off = p.node.get_meta("off")
+	_strap_it(p)
 	for s in ["l", "r"]:
 		p.tubes[s] = tube(up)
 	return p
+
+
+## Its two straps are one piece with it, bent to a chest that isn't there while
+## it's carried. Here they come off as meshes of their own that can lie flat
+## against it, stand open for an arm, and come round to where they're worn.
+const FRONT := -0.0605             ## all of it that's further to his front than this is strap (as it's worn)
+const HINGE := 0.10                ## how far from his middle a strap's two ends are
+static var _parts := {}            ## the mesh it's in -> [the pack, left strap, right strap, places along left, along right]
+
+static func _strap_it(p: Pack) -> void:
+	for mi: MeshInstance3D in p.node.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or mi.mesh.get_surface_count() != 1:
+			continue
+		if not _parts.has(mi.mesh):
+			_parts[mi.mesh] = _cut_straps(mi.mesh, mi.transform)
+		var got: Array = _parts[mi.mesh]
+		if got.is_empty():
+			continue
+		var mat := mi.get_active_material(0)
+		mi.mesh = got[0]
+		mi.set_surface_override_material(0, mat)
+		for i in 2:
+			var n := MeshInstance3D.new()
+			n.name = "Strap" + ["L", "R"][i]
+			n.mesh = got[1 + i]
+			n.transform = mi.transform
+			n.set_surface_override_material(0, mat)
+			n.set_meta("along", got[3 + i])
+			mi.get_parent().add_child(n)
+			p.straps[["l", "r"][i]] = n
+
+
+static func _cut_straps(mesh: Mesh, x: Transform3D) -> Array:
+	var a: Array = mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	if ix.is_empty():
+		return []
+	a[Mesh.ARRAY_BONES] = null
+	a[Mesh.ARRAY_WEIGHTS] = null
+	var on := [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+	for t in range(0, ix.size(), 3):
+		var mid := Vector3.ZERO
+		var ahead := -INF
+		for k in 3:
+			var q := x * v[ix[t + k]]
+			mid += q / 3.0
+			ahead = maxf(ahead, q.z)
+		var which := 0 if ahead <= FRONT + 0.0004 else (1 if mid.x > -0.003 else 2)
+		for k in 3:
+			on[which].append(ix[t + k])
+	if on[1].is_empty() or on[2].is_empty():
+		return []
+	var out := []
+	var body := ArrayMesh.new()
+	var b := a.duplicate()
+	b[Mesh.ARRAY_INDEX] = on[0]
+	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+	out.append(body)
+	var along := []
+	var back := x.affine_inverse()
+	for i in [1, 2]:
+		var side := 1.0 if i == 1 else -1.0
+		# (only the vertices it uses)
+		var new_of := {}
+		var ids := PackedInt32Array()
+		var mine := PackedInt32Array()
+		for k in on[i]:
+			if not new_of.has(k):
+				new_of[k] = ids.size()
+				ids.append(k)
+			mine.append(new_of[k])
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		for w in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV]:
+			if a[w] == null:
+				continue
+			var from = a[w]
+			var to = from.duplicate()
+			var per: int = from.size() / v.size()
+			to.resize(ids.size() * per)
+			for k in ids.size():
+				for e in per:
+					to[k * per + e] = from[ids[k] * per + e]
+			arr[w] = to
+		arr[Mesh.ARRAY_INDEX] = mine
+		var shapes := []
+		var places := []
+		for kind in 3:
+			var sh := []
+			sh.resize(Mesh.ARRAY_MAX)
+			var vs: PackedVector3Array = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+			var ns: PackedVector3Array = (arr[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate()
+			for k in vs.size():
+				var q := x * vs[k]
+				vs[k] = back * _strap_to(q, side, kind)
+				if kind > 0:
+					var turn := Basis(Vector3.UP, side * deg_to_rad([0.0, 90.0, 52.0][kind]) * smoothstep(0.0, 0.05, q.z - FRONT))
+					ns[k] = (back.basis * (turn * (x.basis * ns[k]))).normalized()
+			sh[Mesh.ARRAY_VERTEX] = vs
+			sh[Mesh.ARRAY_NORMAL] = ns
+			if arr[Mesh.ARRAY_TANGENT] != null:
+				sh[Mesh.ARRAY_TANGENT] = arr[Mesh.ARRAY_TANGENT]
+			shapes.append(sh)
+		for k in range(0, ids.size(), maxi(1, ids.size() / 60)):
+			var q: Vector3 = x * v[ids[k]]
+			places.append([q, _strap_to(q, side, 0), _strap_to(q, side, 1), _strap_to(q, side, 2)])
+		var m := ArrayMesh.new()
+		m.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+		for nm in ["fold", "open", "mid"]:
+			m.add_blend_shape(nm)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, shapes)
+		out.append(m)
+		along.append(places)
+	return out + along
+
+
+## A place on a strap as it's worn, when the strap lies flat (0), stands open to
+## the side (1), or is half round between that and where it's worn, wide (2).
+static func _strap_to(p: Vector3, side: float, kind: int) -> Vector3:
+	var d := p.z - FRONT
+	var u := smoothstep(0.0, 0.05, d)
+	var w := p.x * side - HINGE
+	if kind == 0:
+		return Vector3(side * (HINGE + w * 0.92), p.y, FRONT + d * 0.13)
+	var turn := deg_to_rad(90.0 if kind == 1 else 52.0)
+	var big := 1.12 if kind == 1 else 1.55
+	var to := Vector3(side * (HINGE + w * cos(turn) + d * sin(turn) * big), 1.335 + (p.y - 1.335) * 1.10, FRONT + d * cos(turn) * big - w * sin(turn))
+	return p.lerp(to, u)
 
 
 ## A tube whose places are in the world (its node stays at the origin).
@@ -656,7 +850,7 @@ static func pencil(up: Node3D) -> Node3D:
 	up.add_child(n)
 	VetKit.rod(n, Vector3(0, 0.014, 0), Vector3(0, 0.085, 0), 0.0042, VetKit.worn(Color("b9862c"), 0.3, 0.5, 0.6, 0.0, 0.0))
 	VetKit.rod(n, Vector3(0, 0.085, 0), Vector3(0, 0.094, 0), 0.0044, VetKit.worn(Color("9a5a50"), 0.3, 0.5, 0.8, 0.0, 0.0))
-	VetKit.lathe(n, [[0.0042, 0.014], [0.0, 0.0]], VetKit.worn(Color("c9a878"), 0.3, 0.4, 0.8, 0.0, 0.0), Vector3.ZERO, 8)
+	VetKit.lathe(n, [[0.0, 0.0], [0.0042, 0.014]], VetKit.worn(Color("c9a878"), 0.3, 0.4, 0.8, 0.0, 0.0), Vector3.ZERO, 8)
 	return n
 
 

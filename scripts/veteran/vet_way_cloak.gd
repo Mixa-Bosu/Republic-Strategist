@@ -36,7 +36,48 @@ static func man(place: LivePlace, role: String, on := "", opts := {}) -> Trooper
 	if armed:
 		r.slung = 1.0
 		_under(r)
+	_arms_down(r)
+	# (with his arms down beside him the plates on his shoulders tip up: the cloth
+	# lies a little further off them than it does on a man with a rifle in his hands)
+	for c in r.find_children("*", "", true, false):
+		if c is PonchoCloth:
+			for j in [0, 3]:
+				(c as PonchoCloth)._rod_wide[j * 2] += PLATES * (c as PonchoCloth)._k
 	return r
+
+const PLATES := 0.032
+
+
+## The front of it hangs between his arms, so an arm he brings before his chest
+## (folded, or a hand he talks with) comes out through the cloth, and the sheet
+## gapes under it. In this thing you keep your arms down: whatever his clip wants
+## before him, that hand stays beside his hip, just out at the edge of the cloth.
+static func _arms_down(r: TrooperRig) -> void:
+	var held := {"l": -1.0, "r": -1.0}          # (below 0: he has only just been put there)
+	var down := func(dt: float) -> void:
+		if r.skeleton() == null:
+			return
+		var g := r.global_transform
+		var inv := g.affine_inverse()
+		var b := g.basis.orthonormalized()
+		var k := r.size()
+		var chest := r._chest_turn(inv * r.skeleton().global_transform)
+		var hip := inv * r.bone_pos("pelvis")
+		var top := inv * r.bone_pos("chest")
+		for s: String in ["l", "r"]:
+			var out := 1.0 if s == "l" else -1.0
+			var palm := chest.inverse() * (inv * r.palm_point(s) - top) / k
+			# (how far it is up before him, and in towards his middle)
+			var up := smoothstep(-0.42, -0.26, palm.y)
+			var before := smoothstep(0.10, 0.22, palm.z) * smoothstep(0.34, 0.24, palm.x * out)
+			var want := maxf(up, before)
+			held[s] = move_toward(float(held[s]), want, dt / 0.35) if dt > 0.0 and float(held[s]) >= 0.0 else want
+			var w := TrooperRig.ease(float(held[s]))
+			if w <= 0.001:
+				continue
+			var at := Vector3(hip.x + out * 0.285 * k, hip.y - 0.045 * k, hip.z + 0.015 * k)
+			r.lay_hand(s, g * at, b * Vector3(-out * 0.10, -0.97, 0.16).normalized(), b * Vector3(-out * 0.95, -0.12, -0.10).normalized(), Vector3(out * 0.55, -0.2, -0.75), 0.42, -1.0, w)
+	VetPortAfter.on(r, down)
 
 
 ## His rifle lies along his back, muzzle down, between the plates and the cloth:

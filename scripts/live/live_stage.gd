@@ -1110,6 +1110,7 @@ func _display(id: String) -> Array:
 ## `far` that he's on the radio.
 func say(id: String, text: String, far := false, shown := "", colour := Color.WHITE) -> void:
 	var wait_for_it := not _meanwhile
+	var told: Control = _line
 	_meanwhile = false
 	if wait_for_it:
 		_hush_line()
@@ -1150,7 +1151,7 @@ func say(id: String, text: String, far := false, shown := "", colour := Color.WH
 	_heard(m)
 	_spoke = m
 	if not wait_for_it:
-		_line = null
+		_line = told          # (the story's own line goes on under it: with nobody left to say it was over the story stood still)
 
 
 ## A line from a place's own code, over his head: the story goes on under it.

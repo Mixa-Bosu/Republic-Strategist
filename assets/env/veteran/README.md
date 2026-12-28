@@ -3,7 +3,8 @@
 The veteran's flat, the lobby, his landing and the street (`scripts/veteran/vet_props.gd`). Everything is in metres and faces +z.
 `NAME.glb` is the shape; its pictures lie beside it: `_a` colour, `_o` shade, roughness and metal, `_n` bumps, `_g` glow.
 
-The speeders, the bike, the cart, the crystals, the lift doors and the mast are from Sketchfab, each under
+The speeders, the bike, the cart, the crystals, the lift doors, the mast, the droids, the vaporator, the ships of the
+air traffic (`fly_`) and the barrels and crates that go with them are from Sketchfab, each under
 CC BY 4.0 (see its line in the table): taken apart, cut down, repainted and weathered by us, with lettering, food and
 glow taken off; the runners, stands, wheels, roof, lamps and the mast's tower are our own.
 
@@ -14,10 +15,16 @@ by us; so are the rugs, the awning, the street lamp, the floor lamp and the book
 | File | Made from |
 | --- | --- |
 | `aircon.glb` | [Exterior Aircon Unit](https://polyhaven.com/a/exterior_aircon_unit) by Monsta3D |
+| `astromech.glb` | ["R2-D2 low-poly"](https://sketchfab.com/3d-models/r2-d2-low-poly-a5b37a5bcd314c5a82dd037555419c4c) by [IgorLethe](https://sketchfab.com/IgorLethe) |
+| `astromech_b.glb` | ["R5-J2 Imperial Astromech Droid"](https://sketchfab.com/3d-models/r5-j2-imperial-astromech-droid-f377619f9ed44688bb3e1c5f18513a6f) by [NB](https://sketchfab.com/nial2001) |
+| `astromech_body.glb` | ["R2-D2 low-poly"](https://sketchfab.com/3d-models/r2-d2-low-poly-a5b37a5bcd314c5a82dd037555419c4c) by [IgorLethe](https://sketchfab.com/IgorLethe) |
+| `astromech_head.glb` | ["R2-D2 low-poly"](https://sketchfab.com/3d-models/r2-d2-low-poly-a5b37a5bcd314c5a82dd037555419c4c) by [IgorLethe](https://sketchfab.com/IgorLethe) |
 | `awning.glb` | [Rough Linen](https://polyhaven.com/a/rough_linen) by colormass and Rico Cilliers |
 | `bag.glb` | [Trashbag](https://polyhaven.com/a/trashbag) by Benny Weimer |
 | `barrel.glb` | [Barrel_01](https://polyhaven.com/a/Barrel_01) by Jorge Camacho |
+| `barrel_grey.glb` | ["Star Wars Barrel L"](https://sketchfab.com/3d-models/star-wars-barrel-l-8646c0930a6c43bea75cbdf34812e3d2) by [tegnemaskin](https://sketchfab.com/tegnemaskin) |
 | `barrel_old.glb` | [Barrel 03](https://polyhaven.com/a/barrel_03) by Serhii Khromov |
+| `barrel_rust.glb` | ["Star Wars Steel Barrel S"](https://sketchfab.com/3d-models/star-wars-steel-barrel-s-f8451c6175144fb491f8c42db8d07220) by [tegnemaskin](https://sketchfab.com/tegnemaskin) |
 | `barrier.glb` | [Concrete Road Barrier 02](https://polyhaven.com/a/concrete_road_barrier_02) by Amal Kumar |
 | `basket.glb` | [Wicker Basket 01](https://polyhaven.com/a/wicker_basket_01) by Kuutti Siitonen |
 | `bench_back.glb` | [Modular Street Seating](https://polyhaven.com/a/modular_street_seating) by Stuart Attenborrow |
@@ -49,8 +56,10 @@ by us; so are the rugs, the awning, the street lamp, the floor lamp and the book
 | `clock_hour.glb` | [Vintage Grandfather Clock 01](https://polyhaven.com/a/vintage_grandfather_clock_01) by Yann Kervran and James Ray Cock |
 | `clock_minute.glb` | [Vintage Grandfather Clock 01](https://polyhaven.com/a/vintage_grandfather_clock_01) by Yann Kervran and James Ray Cock |
 | `coat_stand.glb` | [Fishermans Hat](https://polyhaven.com/a/fishermans_hat) by PierreB3D |
+| `cooler.glb` | ["Star Wars Crate Cooler M"](https://sketchfab.com/3d-models/star-wars-crate-cooler-m-3444fba1f62a45abb905fd71da1a4331) by [tegnemaskin](https://sketchfab.com/tegnemaskin) |
 | `crate_long.glb` | [Wooden Military Crate](https://polyhaven.com/a/wooden_military_crate) by Prabhjinder Singh |
 | `crate_old.glb` | [Old Military Crate](https://polyhaven.com/a/old_military_crate) by Jack Mavar |
+| `crate_orange.glb` | ["Star Wars Beveled Crate S"](https://sketchfab.com/3d-models/star-wars-beveled-crate-s-4bd794e931414a79bdacc83e439da6d4) by [tegnemaskin](https://sketchfab.com/tegnemaskin) |
 | `crate_plastic.glb` | [Plastic Crate 03](https://polyhaven.com/a/plastic_crate_03) by Pacific Penguin |
 | `crate_tote.glb` | [Industrial Plastic Container](https://polyhaven.com/a/industrial_pastic_container) by Galo Benivegna |
 | `crate_wood.glb` | [Wooden Crate 01](https://polyhaven.com/a/wooden_crate_01) by James Ray Cock |
@@ -66,6 +75,10 @@ by us; so are the rugs, the awning, the street lamp, the floor lamp and the book
 | `doormat.glb` | [Wool Boucle](https://polyhaven.com/a/wool_boucle) by colormass and Rico Cilliers |
 | `drawers.glb` | [Vintage Wooden Drawer 01](https://polyhaven.com/a/vintage_wooden_drawer_01) by James Ray Cock |
 | `duct.glb` | [Modular Airduct Rectangular 01](https://polyhaven.com/a/modular_airduct_rectangular_01) by James Ray Cock |
+| `fly_bus.glb` | ["Local Hover Transport"](https://sketchfab.com/3d-models/local-hover-transport-47671fff325148bc8971ac4398d40e95) by [Léonard_Doye / Leoskateman](https://sketchfab.com/leoskateman) |
+| `fly_car.glb` | ["Airspeeder"](https://sketchfab.com/3d-models/airspeeder-b9750cb9f120484a9c0bd9e85e0af6e6) by [dylanheyes](https://sketchfab.com/dylanheyes) |
+| `fly_car_b.glb` | ["Futuristic Sci-Fi Car"](https://sketchfab.com/3d-models/futuristic-sci-fi-car-525bb5ad44d34ad1b74aca686ea836a4) by [dylanheyes](https://sketchfab.com/dylanheyes) |
+| `fly_truck.glb` | ["Star Wars A-A5 heavy speeder truck"](https://sketchfab.com/3d-models/star-wars-a-a5-heavy-speeder-truck-a04c9541663044eb97ce648a385e612c) by [LarsH.](https://sketchfab.com/LarsH.) |
 | `food_cart.glb` | ["Street Food Vendor Challenge - Kokorec"](https://sketchfab.com/3d-models/street-food-vendor-challenge-kokorec-141db37d07fc4ccba84ab5f38a8181b5) by [Berk Gedik](https://sketchfab.com/berkgedik), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/); [Rough Linen](https://polyhaven.com/a/rough_linen) by colormass and Rico Cilliers; [Rusty Painted Metal](https://polyhaven.com/a/rusty_painted_metal) by Amal Kumar |
 | `footstool.glb` | [Ottoman 01](https://polyhaven.com/a/Ottoman_01) by Caspian Fortune |
 | `frame_small.glb` | [Hanging Picture Frame 01](https://polyhaven.com/a/hanging_picture_frame_01) by James Ray Cock |
@@ -74,6 +87,10 @@ by us; so are the rugs, the awning, the street lamp, the floor lamp and the book
 | `frame_wide.glb` | [Hanging Picture Frame 02](https://polyhaven.com/a/hanging_picture_frame_02) by James Ray Cock |
 | `gas_bottle.glb` | [Propane Tank](https://polyhaven.com/a/propane_tank) by Slinc |
 | `generator.glb` | [Portable Generator](https://polyhaven.com/a/portable_generator) by James Ray Cock |
+| `gonk.glb` | ["Rustbucket (Desert Gonk Droid)"](https://sketchfab.com/3d-models/rustbucket-desert-gonk-droid-cac806e8fb89450e9421d2cd9fa566f9) by [dbugg1138](https://sketchfab.com/dbugg1138) |
+| `gonk_body.glb` | ["Rustbucket (Desert Gonk Droid)"](https://sketchfab.com/3d-models/rustbucket-desert-gonk-droid-cac806e8fb89450e9421d2cd9fa566f9) by [dbugg1138](https://sketchfab.com/dbugg1138) |
+| `gonk_leg_l.glb` | ["Rustbucket (Desert Gonk Droid)"](https://sketchfab.com/3d-models/rustbucket-desert-gonk-droid-cac806e8fb89450e9421d2cd9fa566f9) by [dbugg1138](https://sketchfab.com/dbugg1138) |
+| `gonk_leg_r.glb` | ["Rustbucket (Desert Gonk Droid)"](https://sketchfab.com/3d-models/rustbucket-desert-gonk-droid-cac806e8fb89450e9421d2cd9fa566f9) by [dbugg1138](https://sketchfab.com/dbugg1138) |
 | `hand_truck.glb` | [Hand Truck](https://polyhaven.com/a/hand_truck) by Mutanzom3D |
 | `hat.glb` | [Fishermans Hat](https://polyhaven.com/a/fishermans_hat) by PierreB3D |
 | `jar.glb` | [Ceramic Vase 02](https://polyhaven.com/a/ceramic_vase_02) by James Ray Cock |
@@ -98,9 +115,11 @@ by us; so are the rugs, the awning, the street lamp, the floor lamp and the book
 | `lift_frame.glb` | ["Elevator room Building"](https://sketchfab.com/3d-models/elevator-room-building-d1894b85f52746058865a44bc4253dc7) by [Mehdi Shahsavan (adventurer)](https://sketchfab.com/ahmagh2e), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 | `mast.glb` | ["Star Wars Short-Range Antenna"](https://sketchfab.com/3d-models/star-wars-short-range-antenna-89f338998ae84e318aa36bbf1d29d255) by [tegnemaskin](https://sketchfab.com/tegnemaskin), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/); [Rusty Painted Metal](https://polyhaven.com/a/rusty_painted_metal) by Amal Kumar |
 | `mast_head.glb` | ["Star Wars Short-Range Antenna"](https://sketchfab.com/3d-models/star-wars-short-range-antenna-89f338998ae84e318aa36bbf1d29d255) by [tegnemaskin](https://sketchfab.com/tegnemaskin), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| `mouse_droid.glb` | ["Star Wars Mouse Droid"](https://sketchfab.com/3d-models/star-wars-mouse-droid-bc78bbf16cf74d2580980e3123458348) by [LarsH.](https://sketchfab.com/LarsH.) |
 | `nightstand.glb` | [Painted Wooden Nightstand](https://polyhaven.com/a/painted_wooden_nightstand) by Kirill Sannikov |
 | `pan.glb` | [Brass Pan 01](https://polyhaven.com/a/brass_pan_01) by Rico Cilliers |
 | `pipes.glb` | [Modular Industrial Pipes 01](https://polyhaven.com/a/modular_industrial_pipes_01) by Jorge Camacho |
+| `pit_droid.glb` | ["Pit Droid DUM"](https://sketchfab.com/3d-models/pit-droid-dum-5d7f6e16a0644051a04caab0ccd29fdb) by [Yelubay_Ulan](https://sketchfab.com/elubay1999) |
 | `plant_big.glb` | [Potted Plant 02](https://polyhaven.com/a/potted_plant_02) by Rico Cilliers |
 | `plant_mid.glb` | [Pachira Aquatica 01](https://polyhaven.com/a/pachira_aquatica_01) by Rob Tuytel and Rico Cilliers; [Planter Pot Clay](https://polyhaven.com/a/planter_pot_clay) by Amal Kumar |
 | `plant_small.glb` | [Potted Plant 04](https://polyhaven.com/a/potted_plant_04) by James Ray Cock |
@@ -151,4 +170,5 @@ by us; so are the rugs, the awning, the street lamp, the floor lamp and the book
 | `tin_oil.glb` | [Oil Tin](https://polyhaven.com/a/oil_tin) by Niklas |
 | `toolbox.glb` | [Metal Toolbox](https://polyhaven.com/a/metal_toolbox) by Mateusz Sadek |
 | `trolley.glb` | [Industrial Storage Cart](https://polyhaven.com/a/industrial_storage_cart) by Jule Bielitz; [Multi Cleaner 5 Litre](https://polyhaven.com/a/multi_cleaner_5_litre) by James Ray Cock; [Wooden Broom](https://polyhaven.com/a/wooden_broom) by Balen; [Trashbag](https://polyhaven.com/a/trashbag) by Benny Weimer; [Wooden Bucket 01](https://polyhaven.com/a/wooden_bucket_01) by James Ray Cock |
+| `vaporator.glb` | ["Star Wars Moisture Vaporator"](https://sketchfab.com/3d-models/star-wars-moisture-vaporator-acf6211d84eb4a46bb38c9a321771826) by [tegnemaskin](https://sketchfab.com/tegnemaskin) |
 | `wheelchair.glb` | [Wheelchair 01](https://polyhaven.com/a/wheelchair_01) by Garreth Dean |

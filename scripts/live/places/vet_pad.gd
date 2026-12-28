@@ -6,22 +6,27 @@ extends VetPlace
 ##   [place vet_pad night]
 ##   [do up]          the pilot runs for her with you, a few steps ahead, and looks round for you; at the foot of the
 ##                    ramp he waits if you're far behind. On the ramp there's one shot out of the city (done "hit"). He
-##                    stands a moment, looks down at himself, and goes on in (done "past")
-##   [do shot]        you're in your seat: he comes up from below, moves the book off his, climbs in, belts up (done
-##                    "shot", 9 s after that). Without [do up] before it he turns, goes up and is shot first
-##   [do ramp]        it shuts (done, 3 s)
+##                    stands a moment, looks down at himself, and goes on in (done "past"): a hand on the wall, through
+##                    the door beside the benches, up the stair to her flight deck, slowly. He holds on to the seats there
+##                    till you have come, moves the book off his, climbs in, belts up (done "shot")
+##   [do shut]        your man runs to the button by the ramp and hits it; as it comes up a second shot comes in through
+##                    the gap and hits her wall inside: he ducks, the plate it struck hangs by a corner (done, 6 to 8 s).
+##                    From then on he comes after you, wherever you go
+##   [do sit]         once the pilot sits and you stand behind the seats: round your seat and down into it, in one
+##                    movement (done; [view seat eye_you] goes on from there). Your man takes hold1 behind you
+##   [do ramp]        it shuts by itself (done, 3 s)
 ##   [do switches]    his hands go over them, one after the other; her engines rise (done, 5.6 s)
 ##   [do lift]        she lifts, the port drops away under the glass (done, 10 s)
 ##   [do slump]       his hands come off the stick, his head goes down, she tips (done, 3.4 s)
 ##
-## Two spots to see it from: `strap`, in her bay, looking out over the ramp
-## (for shot and ramp), and `seat_you`, the second seat in her cockpit (for the
-## rest). Told from the seat alone it works as well: you hear the shot.
+## You walk all the way (marks ramp_top, stairs, deck): VetShuttleWay is the
+## stair between her bay and her flight deck. `seat_you` is the second seat.
 ##
 ## She never moves herself: what she does, the world outside does the other way
 ## round (_world), so you can sit on a mark. Her cockpit is VetCockpitKit's.
 
 const RAMP_SECS := 2.9
+const SLOW_RAMP := 3.6                 # with a man at the button and a shot on its way
 const SWITCH_SECS := 5.6
 const LIFT_SECS := 10.0
 const SLUMP_SECS := 3.4
@@ -30,10 +35,18 @@ const SHOOTER := Vector3(13.0, 24.0, -92.0)
 const GAP := Vector3(-0.07, VetCockpitKit.FLOOR, -6.84)       # where he stands behind the seats
 const BOOK_ON_SEAT := Vector3(-0.47, 3.985, -7.42)
 const BOOK_AWAY := Vector3(0.02, 4.185, -7.50)
+const BUTTON := Vector3(0.765, 2.33, -8.93)
+const LEANS := Vector2(-0.33, -7.28)       # where he stops, his hand on the wall
+## Where the second shot can hit her inside: [where, which way that wall faces, where it comes in through the gap].
+const HITS := [[Vector3(0.728, 2.30, -7.06), Vector3(-1, 0, 0), Vector3(-0.52, 2.78, -9.60)], [Vector3(-0.728, 2.30, -7.06), Vector3(1, 0, 0), Vector3(0.52, 2.78, -9.60)]]
+
+signal ticked(delta: float)
 
 var town: VetPortTown
 var cab: VetCockpitKit
 var ship: Node3D
+var way: VetShuttleWay
+var crew := {}                       # "pilot", "mate" -> VetFieldsMan: who walks them in here
 var fly := {"pos": Vector3.ZERO, "yaw": 0.0, "pitch": 0.0, "roll": 0.0}
 var _world: Node3D
 var _sky: ShaderMaterial
@@ -67,6 +80,16 @@ var _u := 0.0                        # ... and how far he is
 var _belt: Array = []
 var _belt_t := -1.0
 var _power := 0.4
+var _high := false                   # you're on her flight deck, or nearly
+var _low_boxes: Array = []
+var _high_boxes: Array = []
+var _door_to := 0.0                  # the door in the bay, and the one behind the seats: where they're going
+var _deck_to := 0.0
+var _plates: Array = []              # what the second shot can knock off her walls: [the plate, its hole, its scorch]
+var _swing := {}                     # ... and the one it did
+var _comes := false                  # your man follows you up
+var _sits := {}                      # you, on your way into your seat
+var _sat := false
 
 
 func build(_args: Array) -> void:
@@ -89,7 +112,10 @@ func build(_args: Array) -> void:
 	AttackShuttle.legs(ship, 1.0)
 	AttackShuttle.wings(ship, 1.0)
 	AttackShuttle.hatch(ship, 1.0)
+	way = VetShuttleWay.make(ship, cab)
+	cab.way = way
 	_ship_lamps()
+	_covers()
 	cab.power(_power)
 	_floor()
 	_marks()
@@ -149,25 +175,23 @@ func _weather() -> void:
 func _ship_lamps() -> void:
 	# (red by the ramp because it's down, and hardly anything further in)
 	for e in [[Vector3(0.0, 2.55, -8.85), Color("ff4a22"), 0.85, 2.6], [Vector3(0.45, 2.2, -5.8), Color("ffb478"), 0.9, 4.0]]:
-		VetPortKit.light(ship, e[0], e[1], e[2], e[3], false, 30)
+		_bay_lamp = VetPortKit.light(ship, e[0], e[1], e[2], e[3], false, 30)
 	var out := VetPortKit.beam(ship, Vector3(0, 2.75, -8.6), Vector3(0, 0, -12.6), Color("ffb48a"), 1.15, 46, 9.0, true, 40)
 	out.light_specular = 0.3
 	AttackShuttle.hatch_button(ship, 0.0, 1.0)
 
 
 func _floor() -> void:
-	floor_at = func(p: Vector2) -> float:
-		if absf(p.x) < 1.0 and p.y > -12.47 and p.y < -2.0:
-			return AttackShuttle.floor_at(p.y)
-		return town.floor_at(p)
+	floor_at = func(p: Vector2) -> float: return _floor_for(p, _high)
 	for i in town.solids.size():
 		if i != town.gate_box:
 			solid(town.solids[i][0], town.solids[i][1], town.solids[i][2])
 	for e in town.posts:
 		post(e[0], e[1])
-	# Her nose either side of the ramp, her bay's walls, her hull, her wings.
+	# Her nose either side of the ramp, her bay's walls (with the door to the stair in the left one), her hull, her wings.
+	solid(Vector3(1.62, 0, -6.6), Vector3(1.76, 3, 7.6))
+	solid(Vector3(-1.62, 0, -8.54), Vector3(1.76, 3, 3.72))
 	for s: float in [-1.0, 1.0]:
-		solid(Vector3(s * 1.62, 0, -6.6), Vector3(1.76, 3, 7.6))
 		solid(Vector3(s * 1.0, 0, -10.6), Vector3(0.12, 3, 2.6))
 	solid(Vector3(0, 0, -2.4), Vector3(4.9, 3, 1.4))
 	solid(Vector3(0, 0, 3.5), Vector3(13.4, 3, 10.6))
@@ -175,6 +199,45 @@ func _floor() -> void:
 	walls.append([Vector2(-1, 0), 18.6])
 	walls.append([Vector2(1, 0), 18.6])
 	walls.append([Vector2(0, -1), 46.0])
+	for high: bool in [false, true]:
+		var was := boxes.size()
+		for e in VetShuttleWay.solids(high):
+			solid(e[0], e[1])
+		if high:
+			_high_boxes = boxes.slice(was)
+			boxes.resize(was)
+		else:
+			_low_boxes = boxes.duplicate()
+			boxes.resize(was)
+	boxes.append_array(_low_boxes.slice(boxes.size()))
+
+
+## How high it is there, for somebody down in the bay or upstairs already.
+func _floor_for(p: Vector2, high: bool) -> float:
+	if high or p.x < -0.74 and p.x > -2.0 and p.y > -6.7 and p.y < -2.6:
+		return way.floor_at(p, high)
+	if absf(p.x) < 1.0 and p.y > -12.47 and p.y < -2.0:
+		return AttackShuttle.floor_at(p.y)
+	return town.floor_at(p)
+
+
+## The same for his boots: the steps of the stair one by one.
+func _treads(p: Vector2, r: Node3D) -> float:
+	var high := r.position.y > 2.3
+	return way.steps_at(p, high) if VetShuttleWay.in_lane(p) else _floor_for(p, high)
+
+
+## The stair takes you from one floor to the other, and each has its own walls.
+func _upstairs() -> void:
+	if stage == null or stage.you == null:
+		return
+	var y := stage.you.pos.y
+	# (early on the way up: from the third step on everything ahead of you is up there)
+	var high := y > (1.36 if _high else 1.6) and stage.view != "seat"
+	if high != _high and stage.view in ["free", "eyes"]:
+		_high = high
+		boxes.clear()
+		boxes.append_array(_high_boxes if high else _low_boxes)
 
 
 func _marks() -> void:
@@ -191,16 +254,25 @@ func _marks() -> void:
 	mark("seat_you", VetCockpitKit.EYE - Vector3(0, HubWalk.EYE, 0), 180.0)
 	mark("eye_you", VetCockpitKit.EYE, 180.0)           # [view seat eye_you]
 	mark("hold1", Vector3(0.30, VetCockpitKit.FLOOR, -6.62), 178.0)
+	mark("button", Vector3(0.235, 1.0, -8.80), 90.0)
+	mark("stairs", Vector3(-1.50, VetCockpitKit.FLOOR, -3.1), 0.0)
+	# (over to her right: nearness is asked in plan, and from the stair this must still be far)
+	mark("deck", Vector3(0.62, VetCockpitKit.FLOOR, -6.42), 180.0)
 	mark("pilot_seat", VetCockpitKit.SEAT + Vector3(-VetCockpitKit.HALF, 0, 0), 180.0)
 
 
 func _people() -> void:
 	var p := person("pilot", "pilot", {"flour": 0.25})
-	CrewBody.on_rig(p)
 	p.play_anim("gest/idle_neutral", 0.0)
 	var m := person("mate", "mate", {"flour": 0.5, "pack": true, "hoses": true})
-	CrewBody.on_rig(m)
 	m.play_anim("gest/idle_neutral", 0.0)
+	for e in [["pilot", p, "sore", 0.98], ["mate", m, "march", 1.25]]:
+		var man: TrooperRig = e[1]
+		var c := VetFieldsMan.new(man, func(q: Vector2) -> float: return _floor_for(q, man.position.y > 2.3))
+		c.gait = e[2]
+		c.pace = e[3]
+		c.careful = true
+		crew[e[0]] = c
 	VetPortAfter.on(p, _pilot_does)
 	VetPortAfter.on(m, _mate_stays)
 	_blots = VetPortKit.blots(self, 2)
@@ -268,7 +340,7 @@ const ROOF := AABB(Vector3(-1.1, 0.95, -10.4), Vector3(2.2, 2.2, 8.6))
 ## The floodlights throw no shadow from afar, so they'd shine through her hull.
 ## Seen from inside, what is under her roof is left out of their light.
 func _under_roof(eye: Vector3) -> void:
-	var on := ROOF.has_point(eye)
+	var on := ROOF.has_point(eye) or way.has(eye) or way.visible
 	if on != _roofed:
 		_roofed = on
 		for l: Light3D in _world.find_children("*", "Light3D", true, false):
@@ -286,6 +358,17 @@ func _under_roof(eye: Vector3) -> void:
 func tick(delta: float) -> void:
 	super(delta)
 	_t += delta
+	_upstairs()
+	for id: String in crew:
+		if _led.has(id):
+			_ours(id)
+			(crew[id] as VetFieldsMan).tick(delta)
+	for e in [[_door_to, way.is_open(), way.door, 1.0], [_deck_to, way.deck_is_open(), way.deck_door, 1.2]]:
+		if absf(float(e[0]) - float(e[1])) > 0.0001:
+			(e[2] as Callable).call(move_toward(e[1], e[0], delta / float(e[3])))
+	_hangs(delta)
+	_glide(delta)
+	ticked.emit(delta)
 	_look_round -= delta
 	for h: VetHaze in _haze:
 		h.tick(delta)
@@ -326,15 +409,20 @@ func cue(what: String, args := []) -> bool:
 				_do("run" if _live() != null else "turn")
 		"shot":
 			# (you were sat down in the second seat: that is where you look from)
-			var stage := get_viewport().get_parent() as LiveStage if is_inside_tree() else null
-			if stage != null and stage.view == "seat" and not in_seat():
-				stage.set_view("seat", stage.locked, "eye_you")
 			if _p in ["", "run", "waits", "up"]:       # (he hasn't been up the ramp yet)
 				(men.pilot as Node3D).position = Vector3(0.9, 0, -13.75)
 				_do("aboard")
 		"ramp":
+			_ramp_secs = RAMP_SECS
 			_run["ramp"] = 0.0
 			Sfx.play_at("ramp_move", ship, 0.0)
+		"shut":
+			_shut()
+		"sit":
+			_sit()
+		"doors":                       # (to look at the stair without anybody in it: ztest/place.tscn)
+			_door_to = 1.0
+			_deck_to = 1.0
 		"switches":
 			_run["switches"] = 0.0
 		"lift":
@@ -380,16 +468,29 @@ func _do(what: String) -> void:
 		"stand":
 			r.play_anim("gest/idle_neutral", 0.45)
 		"in":
-			_go_to([Vector3(0.14, 0, -9.3), Vector3(-0.10, 0, -8.3), Vector3(-0.30, 0, -7.3), Vector3(-0.20, 0, -5.4), Vector3(0.0, 0, -3.9)], "walk/heavy", 1.18)
-		"below":
-			r.play_anim("gest/idle_neutral", 0.3)
-		"climb":
-			r.position = Vector3(-0.20, 1.75, -6.30)
-			r.rotation.y = PI
-			r.play_anim("walk/heavy", 0.0)
-			for i in 3:
-				get_tree().create_timer(0.02 + 0.33 * i).timeout.connect(func(): Sfx.play_at("step_deck_%d" % (1 + i), cab, -4.0))
+			var m := _lead("pilot")
+			m.speed = 0.0
+			m.go([Vector2(0.12, -9.4), Vector2(-0.10, -8.3), LEANS], 0.20)
+		"leans":
+			var m := _lead("pilot")
+			m.play("rescue/winded", 0.5, 0.0, 0.8)
+			m.hand("r", func() -> Array: return [Vector3(-0.738, 2.36, -6.98), Vector3(0, 0.88, 0.47), Vector3(-1, 0, 0), Vector3(-0.5, -0.8, -0.35), 0.12], 0.5, Vector3(0.05, 0.05, 0))
+			_door_to = 1.0
+			Sfx.play_at("door_open", way, -6.0)
+		"goes":
+			var m := _lead("pilot")
+			m.let_go("r", 0.6)
+			m.go(VetShuttleWay.WAY.slice(2, 10) + [Vector2(-0.02, -5.6), Vector2(GAP.x, GAP.z)], PI)
+		"holds":
+			var m := _lead("pilot")
+			m.hand("r", func() -> Array: return [cab.global_transform * Vector3(0.27, 4.62, -7.18), Vector3(0.1, 0.35, -0.94), Vector3(0, -1, 0.1), Vector3(-1, -0.5, -0.25), 0.45], 0.7)
+			m.bow(12.0, 0.8)
 		"book":
+			_led.erase("pilot")
+			(crew.pilot as VetFieldsMan).let_go("r", 0.05)
+			(crew.pilot as VetFieldsMan).bow(0.0, 0.5)
+			r.position = GAP
+			r.rotation = Vector3(0, PI, 0)
 			r.play_anim("gest/idle_neutral", 0.4)
 		"over":
 			_climb_in()
@@ -478,23 +579,24 @@ func _steps(delta: float) -> void:
 				_tell("hit")
 				_do("stand")
 		"stand":
-			if _pt > (1.1 if in_seat() else 3.1):
+			if _pt > 3.1:
 				_do("in")
 		"in":
-			var there := _walks(delta)
-			if r.position.z > -6.2:
+			if r.position.z > -8.9:
 				_tell("past")
-			if there or in_seat() and r.position.z > -8.6:
-				_tell("past")
-				_do("below")
-		"below":
-			if _pt > 0.4 and in_seat() or _pt > 14.0:
-				_do("climb")
-		"climb":
-			var u := VetPortAfter.ease_(_pt, 0.0, 1.05)
-			r.position = VetPortAfter.bow(Vector3(-0.20, 1.75, -6.30), Vector3(-0.18, 3.55, -6.32), GAP, u)
-			r.clip_speed(0.9 * (1.0 - VetPortAfter.ease_(_pt, 0.7, 1.05)) + 0.1)
-			if _pt > 1.05:
+			if not (crew.pilot as VetFieldsMan).busy():
+				_do("leans")
+		"leans":
+			if _pt > 1.7:
+				_do("goes")
+		"goes":
+			_his_way(r)
+			if not (crew.pilot as VetFieldsMan).busy():
+				_do("holds")
+		"holds":
+			# (he gets his breath back till you've come up, and see him sit down)
+			var near := stage != null and _high      # (as your head comes up the stair)
+			if _pt > 0.6 and near or _pt > 26.0:
 				_do("book")
 		"book":
 			if _pt > 3.0:
@@ -569,6 +671,8 @@ func _boots(r: TrooperRig) -> void:
 	var stage := get_viewport().get_parent() as LiveStage if is_inside_tree() else null
 	if _p in ["run", "waits", "up"]:
 		return
+	if _led.has("pilot"):
+		return
 	if stage != null and stage.men.has("pilot"):
 		(stage.men["pilot"] as LiveMan).free = true
 	var b: CrewBody = null
@@ -578,9 +682,9 @@ func _boots(r: TrooperRig) -> void:
 	if b == null:
 		return
 	b.active = _seat == null
-	b.walking = _p in ["aboard", "in"] and not _way.is_empty()
-	b.afloor = _p in ["climb", "over"]
-	b.upright = _p in ["turn", "stand", "below"]
+	b.walking = _p == "aboard" and not _way.is_empty()
+	b.afloor = _p == "over"
+	b.upright = _p in ["turn", "stand"]
 	b.gaze = Vector3.INF
 	b.runs_on = []
 
@@ -643,7 +747,7 @@ func _pilot_does(delta: float) -> void:
 	var r: TrooperRig = men.pilot
 	var g := r.global_transform
 	var k := r.size()
-	if _p in ["turn", "aboard", "hit", "stand", "in"] and r.position.z < -6.0:
+	if _p in ["turn", "aboard", "hit", "stand"] and r.position.z < -6.0:
 		A.treads(r, _lift, func(p: Vector3) -> float: return _ground(to_local(p)), delta)
 	if _hit >= 0.0:
 		_wound_on(r)
@@ -663,8 +767,13 @@ func _pilot_does(delta: float) -> void:
 			flank[1] = (flank[1] as Vector3).lerp(g.basis * Vector3(-0.35, 0.85, 0.2), see).normalized()
 			flank[2] = (flank[2] as Vector3).lerp(g.basis * Vector3(-0.15, 0.3, -1.0), see).normalized()
 		A.hand(r, "l", flank[0], flank[1], flank[2], Vector3(0.7, -0.8, -0.45), 0.3, clampf(maxf(_side, see), 0.0, 1.0))
-	if _p == "climb":
-		VetPortAfter.turn(r, "chest", 12.0 * A.ease_(_pt, 0.3, 1.0))
+	if _p in ["in", "leans", "goes", "holds"]:
+		# (bent over the hole in his side, and his head goes down when he stops)
+		var stops := A.ease_(_pt, 0.0, 0.6) if _p in ["leans", "holds"] else 1.0 - A.ease_(_pt, 0.0, 0.8) if _p == "goes" else 0.0
+		var from := A.ease_(_pt, 0.0, 1.2) if _p == "in" else 1.0
+		VetPortAfter.turn(r, "spine", 5.0 * from, 0.0, (-4.0 + 9.0 * stops * (1.0 if _p == "leans" else 0.3)) * from)
+		VetPortAfter.turn(r, "chest", (8.0 + 6.0 * stops) * from, 5.0 * from, -5.0 * from)
+		VetPortAfter.turn(r, "head", (6.0 + 20.0 * stops) * from + 2.0 * sin(_t * 1.9), 0.0, 3.0 * from)
 	elif _p == "book":
 		_reads_no_book(r)
 		_as_he_was = []
@@ -798,13 +907,12 @@ func _strap(m: MeshInstance3D, a: Vector3, b: Vector3, out: Vector3, on: bool) -
 
 var _mate_w := 0.0
 
-## Whoever walks him to his hold can't know that there are two decks: in the
-## cockpit he stands on hers, one hand on the back of your seat.
+## In the cockpit he stands on her deck, one hand on the back of your seat.
 func _mate_stays(delta: float) -> void:
 	var r: TrooperRig = men.mate
 	var h: Vector3 = (marks["hold1"] as Transform3D).origin
 	var flat := Vector2(r.position.x - h.x, r.position.z - h.z).length()
-	if flat < 0.35 and in_seat() and absf(r.position.y - h.y) > 0.02:
+	if flat < 0.35 and in_seat() and not _led.has("mate") and absf(r.position.y - h.y) > 0.02:
 		r.position.y = h.y
 	_mate_w = move_toward(_mate_w, 0.0 if flat > 0.12 or r.position.y < 3.0 else 1.0, delta / 1.5)
 	if _mate_w <= 0.0:
@@ -820,13 +928,14 @@ func _mate_stays(delta: float) -> void:
 # ================================================================ her
 
 func _go_ramp(t: float, _delta: float) -> void:
-	_open = 1.0 - VetPortAfter.ease_(t, 0.1, RAMP_SECS - 0.4)
+	_open = 1.0 - VetPortAfter.ease_(t, 0.1, _ramp_secs - 0.4)
 	AttackShuttle.hatch(ship, _open)
 	_low.volume_db = lerpf(-17.0, -21.0, 1.0 - _open)
-	if t > RAMP_SECS - 0.45 and not _told.has("thud"):
+	if t > _ramp_secs - 0.45 and not _told.has("thud"):
 		_told["thud"] = true
+		way.hatch_shut = true
 		Sfx.play_at("ramp_thud_1", ship, 0.0)
-	if t > RAMP_SECS:
+	if t > _ramp_secs:
 		_finish("ramp")
 
 
@@ -933,3 +1042,402 @@ func _drift(delta: float) -> void:
 
 
 var _air_time := 0.0
+
+
+# ================================================================ the way in (Casper, Dec 28: "I want to see the other
+# trooper close the shuttle door as another shot misses and just hits the inside of the ship, and then we walk to the cockpit")
+
+var _led := {}                       # who of them his VetFieldsMan moves now
+var _ramp_secs := RAMP_SECS
+
+func _secs(t: float) -> void:
+	while t > 0.0:
+		t -= await ticked
+
+
+## From now on he is moved from here, from where and as he stands.
+func _lead(id: String) -> VetFieldsMan:
+	var m: VetFieldsMan = crew[id]
+	if not _led.has(id):
+		_led[id] = true
+		if stage != null and stage.men.has(id):
+			var lm: LiveMan = stage.men[id]
+			lm.free = true
+			lm.boss = null
+			m.speed = lm.speed
+		m.body = null
+		m.own()
+		m.yaw = m.rig.rotation.y
+		m._last = m.rig.transform
+		var r := m.rig
+		m.body.floor_at = func(p: Vector2) -> float: return _treads(p, r)
+	return m
+
+
+## The scene player leaves him alone, and he's in your way only on the floor
+## you're on.
+func _ours(id: String) -> void:
+	if stage == null or not stage.men.has(id):
+		return
+	var lm: LiveMan = stage.men[id]
+	lm.free = true
+	lm.boss = stage.me if absf(lm.rig.position.y - stage.you.pos.y) > 1.3 else null
+
+
+## What he does with his right hand on the stair, and the doors that open before him.
+func _his_way(r: TrooperRig) -> void:
+	var m: VetFieldsMan = crew.pilot
+	var on := VetShuttleWay.in_lane(Vector2(r.position.x, r.position.z)) and r.position.z < VetShuttleWay.HEAD - 0.25
+	if on and not _told.has("rail"):
+		_told["rail"] = true
+		m.pace = 0.80
+		m.hand("r", _rail.bind(r), 0.55)
+	elif not on and _told.has("rail") and not _told.has("railed"):
+		_told["railed"] = true
+		m.pace = 0.98
+		m.let_go("r", 0.6)
+	if r.position.y > 3.2 and r.position.z < -4.3 and r.position.x > -0.5:
+		if _deck_to < 1.0:
+			_deck_to = 1.0
+			Sfx.play_at("door_open", cab, -6.0)
+	_ducks(m, r)
+
+
+## The rail beside him, a little ahead: his fist slides up it.
+func _rail(r: TrooperRig) -> Array:
+	var z := clampf(r.position.z + 0.20, VetShuttleWay.FOOT - 0.08, VetShuttleWay.HEAD)
+	var y := remap(z, VetShuttleWay.FOOT - 0.10, VetShuttleWay.HEAD - 0.02, 1.98, 4.34)
+	return [Vector3(-1.815, y + 0.022, z), Vector3(-0.15, 0.66, 0.74), Vector3(-0.35, -0.70, 0.60), Vector3(-0.75, -0.5, -0.4), 0.75]
+
+
+## The door behind the seats is lower than a man in a helmet.
+func _ducks(m: VetFieldsMan, r: TrooperRig) -> void:
+	var under := r.position.y > 3.2 and absf(r.position.z + 5.75) < 0.62 and absf(r.position.x) < 0.5
+	if under != m.has_meta("ducks"):
+		if under:
+			m.set_meta("ducks", true)
+		else:
+			m.remove_meta("ducks")
+		m.bow(20.0 if under else 0.0, 0.45)
+		m.turn_bone("head", Vector3(12.0 if under else 0.0, 0, 0), 0.4)
+
+
+## Your man at the button, and the shot that comes in as the ramp goes up.
+func _shut() -> void:
+	var r: TrooperRig = men.mate
+	var at: Transform3D = marks.button
+	if stage != null:
+		var lm: LiveMan = stage.men.mate
+		var foot := Vector3(at.origin.x * 0.4, 0, -12.3)
+		lm.boss = null
+		lm.go([foot, at.origin] if r.position.z < -13.0 else [at.origin], PI / 2.0, true)
+		var t := 0.0
+		while t < 7.0 and not lm.arrived:
+			t += await ticked
+	var m := _lead("mate")
+	if r.position.distance_to(at.origin) > 0.12:
+		m.pace = 1.8
+		m.go([Vector2(at.origin.x, at.origin.z)], PI / 2.0)
+		while m.busy():
+			await ticked
+	m.pace = 1.25
+	m.play("gest/idle_neutral", 0.3)
+	# Up with his left hand, on it with the flat of it, all his shoulder behind it.
+	m.look(BUTTON)
+	m.turn_bone("chest", Vector3(-3, -12, 0), 0.22)
+	m.hand("l", func() -> Array: return [Vector3(0.56, 2.46, -8.90), Vector3(0.45, 0.85, 0.1), Vector3(0.9, -0.3, 0), Vector3(0.7, -0.5, -0.4), 0.15], 0.30)
+	await _secs(0.30)
+	m.turn_bone("chest", Vector3(6, 16, 0), 0.13)
+	m.hand("l", func() -> Array: return [BUTTON + Vector3(-0.012, 0, 0), Vector3(0.25, 0.95, 0.05), Vector3(1, 0, 0), Vector3(0.6, -0.7, -0.3), 0.10], 0.13)
+	await _secs(0.13)
+	Sfx.play_at("hit_metal_1", men.mate, -8.0, 0.0, 1.3)
+	Sfx.play_at("switches_2", men.mate, 0.0)
+	AttackShuttle.hatch_button(ship, 1.0, 1.0)
+	await _secs(0.14)
+	_ramp_secs = SLOW_RAMP
+	_run["ramp"] = 0.0
+	Sfx.play_at("ramp_move", ship, 0.0)
+	AttackShuttle.hatch_button(ship, 0.0, 1.0)
+	m.let_go("l", 0.45)
+	m.turn_bone("chest", Vector3.ZERO, 0.5)
+	# He looks out over it as it comes up.
+	m.look(Vector3(-0.3, 2.4, -14.0))
+	m.turn_bone("spine", Vector3(0, 10, 0), 0.5)
+	await _secs(1.15)
+	_second_shot()
+	await _secs(0.07)
+	# Down, his arm over his head, away from the gap.
+	m.look(Vector3.INF)
+	m.play("loco/idle_crouching", 0.14)
+	m.bow(26.0, 0.16)
+	m.turn_bone("spine", Vector3(0, -14, 0), 0.16)
+	m.turn_bone("head", Vector3(18, -10, 0), 0.14)
+	m.hand("l", _over_head.bind(r), 0.20, Vector3(0, 0, -0.08))
+	await _secs(1.05)
+	m.let_go("l", 0.5)
+	m.bow(6.0, 0.6)
+	m.turn_bone("head", Vector3.ZERO, 0.5)
+	m.look(_hit_at)
+	await _secs(0.45)
+	m.play("gest/idle_neutral", 0.55)
+	m.turn_bone("spine", Vector3.ZERO, 0.6)
+	m.bow(0.0, 0.6)
+	while _run.has("ramp"):
+		await ticked
+	await _secs(0.35)
+	AttackShuttle.hatch_button(ship, 0.0, 0.35)
+	m.look(Vector3.INF)
+	_comes = true
+	done.emit("shut")
+	_follows()
+
+
+func _over_head(r: TrooperRig) -> Array:
+	var h := r.bone_moved("head")
+	var g := r.global_basis.orthonormalized()
+	var top := r.bone_pos("head") + Vector3(0, 0.23, 0) + g.z * 0.03 + g.x * 0.05
+	return [top if h.is_finite() else r.position, (-g.x * 0.8 + g.z * 0.3 + Vector3(0, 0.15, 0)).normalized(), Vector3(0, -1, 0), Vector3(0.9, 0.3, 0.5), 0.2]
+
+
+## He stays a few steps behind you and stops when you stop.
+func _follows() -> void:
+	var m: VetFieldsMan = crew.mate
+	var r: TrooperRig = men.mate
+	var W := VetShuttleWay
+	while _comes:
+		await ticked
+		if stage == null:
+			return
+		_ducks(m, r)
+		var y := stage.you.pos
+		var mine := W.along(Vector2(r.position.x, r.position.z))
+		var yours := W.along(Vector2(y.x, y.z))
+		if not _high and y.x > -0.8:               # (you're still down in the bay: as far as its door)
+			yours = clampf(y.z + 8.0, 0.0, 1.5)
+		var seated := _sat or not _sits.is_empty()
+		if seated and mine > W.along(Vector2(0, -4.6)) - 0.05 or seated and y.y > 3.0 and not m.busy():
+			break
+		if m.busy():
+			if yours - mine < 1.05 and not seated:
+				m.go([])
+				m.play("gest/idle_neutral", 0.45)
+				m.speed = 0.0
+		elif yours - mine > 1.75 or seated:
+			var on: Array = []
+			var gone := 0.0
+			for i in range(1, W.WAY.size()):
+				gone += W.WAY[i - 1].distance_to(W.WAY[i])
+				if gone > mine + 0.25:
+					on.append(W.WAY[i])
+			if on.size() > 1:
+				on.pop_back()
+			if not on.is_empty():
+				m.go(on)
+	# To his place behind you, and the door slides shut after him.
+	var h: Transform3D = marks.hold1
+	m.go([Vector2(0.0, -5.0), Vector2(0.10, -6.1), Vector2(h.origin.x, h.origin.z)], deg_to_rad(178.0))
+	while m.busy():
+		_ducks(m, r)
+		await ticked
+	_ducks(m, r)
+	_deck_to = 0.0
+	Sfx.play_at("door_close", cab, -8.0)
+	await _secs(1.3)
+	_door_to = 0.0
+
+
+# ================================================================ the second shot
+
+## The two small covers on her walls that it can knock off: under each a hole
+## with wires in it, and the scorch it leaves.
+func _covers() -> void:
+	for e in HITS:
+		var at: Vector3 = e[0]
+		var n: Vector3 = e[1]
+		var up := Node3D.new()
+		ship.add_child(up)
+		up.transform = Transform3D(Basis(Vector3.UP.cross(n), Vector3.UP, n), at)
+		var hole := VetPortPile.new()
+		var dark := VetPortKit.paint("08090a", 0.9, 0.0)
+		hole.box(Vector3(0.24, 0.17, 0.004), Vector3(0, 0, -0.004), dark, Vector3.ZERO, 0.0)
+		for w in [[-0.07, 0.03, "a03020"], [-0.02, -0.03, "2c5a8a"], [0.05, 0.02, "b08a2e"], [0.08, -0.04, "787c80"]]:
+			hole.cable([Vector3(w[0], w[1], -0.004), Vector3(w[0] + 0.01, w[1] - 0.01, 0.030), Vector3(w[0] + 0.03, w[1] - 0.09, 0.042)], 0.0045, VetPortKit.paint(w[2], 0.6, 0.1))
+		var wires := hole.commit(up, VetShuttleWay.metal(), false, "Hole")
+		wires.visible = false
+		var scorch := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.52, 0.46)
+		scorch.mesh = q
+		scorch.material_override = (_wound_mat()).duplicate()
+		scorch.position = Vector3(0.03, 0.02, 0.0015)
+		scorch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		scorch.visible = false
+		up.add_child(scorch)
+		# (it hangs by its upper corner afterwards)
+		var hinge := Node3D.new()
+		hinge.position = Vector3(-0.145, 0.105, 0.006)
+		up.add_child(hinge)
+		var plate := VetPortPile.new()
+		var grey := VetPortKit.paint("8b8378", 0.62, 0.3)
+		plate.box(Vector3(0.31, 0.23, 0.010), Vector3(0.145, -0.105, 0), grey, Vector3.ZERO, 0.004)
+		plate.box(Vector3(0.20, 0.025, 0.004), Vector3(0.145, -0.045, 0.006), VetPortKit.paint("b0862c", 0.8, 0.1), Vector3.ZERO, 0.001)
+		for c in [Vector2(0.0, 0.0), Vector2(0.29, 0.0), Vector2(0.0, -0.21), Vector2(0.29, -0.21)]:
+			plate.ball(Vector3(c.x, c.y, 0.006), Vector3(0.007, 0.007, 0.004), VetPortKit.paint("4c5055", 0.4, 0.7), 6)
+		plate.commit(hinge, VetShuttleWay.metal(), false, "Plate")
+		_plates.append([hinge, up, scorch, wires])
+
+
+var _hit_at := Vector3.ZERO
+
+func _wound_mat() -> ShaderMaterial:
+	return CineKit.shader_mat("shader_type spatial; render_mode blend_mix, unshaded, cull_disabled, depth_draw_never, shadows_disabled; uniform float hot = 1.0; float h(float x) { return fract(sin(x * 91.7) * 4375.5); } void fragment() { vec2 p = UV * 2.0 - 1.0; float r = length(p); float a = atan(p.y, p.x) / TAU + 0.5; float i = floor(a * 17.0); float ray = mix(0.45, 1.0, mix(h(i), h(mod(i + 1.0, 17.0)), fract(a * 17.0))); float d = smoothstep(ray, ray * 0.2, r); float core = smoothstep(0.34, 0.04, r); ALBEDO = mix(vec3(0.010), vec3(1.0, 0.28, 0.05) * 3.0, core * hot); ALPHA = clamp(d * 0.9, 0.0, 1.0); }")
+
+
+## In through what is left of the gap, past everybody, into her wall.
+func _second_shot() -> void:
+	# (whichever of the two has nobody in its way)
+	var best := 0
+	var most := -1.0
+	var heads: Array = [men.mate.position + Vector3(0, 1.6, 0), men.pilot.position + Vector3(0, 1.6, 0)]
+	if stage != null:
+		heads.append(stage.you.pos + Vector3(0, 1.57, 0))
+	for i in HITS.size():
+		var least := INF
+		for h: Vector3 in heads:
+			least = minf(least, (Geometry3D.get_closest_point_to_segment(h, HITS[i][0], HITS[i][2]) - h).length())
+		if least > most + 0.05:
+			most = least
+			best = i
+	var at: Vector3 = HITS[best][0]
+	var n: Vector3 = HITS[best][1]
+	var on := (at - (HITS[best][2] as Vector3)).normalized()
+	_hit_at = at
+	var bolt := VetKit.bolt(self, at - on * 3.4, at, Color("ff4a24"), 0.024)
+	bolt.position = -on * 40.0
+	Sfx.play("blaster_sniper", 0.0, 0.0, 0.94, 0.16)
+	Sfx.play_at("bolt_past_2", ship, 2.0)
+	var t := 0.0
+	while t < 0.10:
+		t += await ticked
+		bolt.position = -on * lerpf(34.0, 0.0, minf(t / 0.10, 1.0))
+	bolt.queue_free()
+	Sfx.play("hull_hit_2", 0.0)
+	Sfx.play("hit_metal_3", 2.0)
+	Sfx.play_at("sparks_2", _plates[best][1], 0.0)
+	if stage != null:
+		stage.shake(9.0, 0.5)
+	var star := VetKit.star(self, at + n * 0.06, 1.3, Color("ffb070"))
+	var size := star.scale.x
+	var flash := VetPortKit.light(ship, at + n * 0.28, Color("ff9a50"), 5.0, 4.5, false, 60)
+	for e in [[n * 0.7 + Vector3(0, 0.5, -0.5), 60, 4.2, 0.8], [n + Vector3(0, -0.4, 0.4), 40, 2.6, 0.9], [n * 0.3 + Vector3(0, 0.2, 1.0), 30, 5.0, 0.6]]:
+		VetCockpitKit.sparks(ship, at + n * 0.03, (e[0] as Vector3).normalized(), e[1], e[2], e[3])
+	(_plates[best][2] as Node3D).visible = true
+	(_plates[best][3] as Node3D).visible = true
+	_swing = {"on": _plates[best], "t": 0.0, "a": 0.0, "v": 9.0, "out": 0.0, "n": n}
+	for i in 5:
+		var p := VetKit.puff(ship, at + n * (0.10 + 0.02 * i) + Vector3(0, 0.03 * i, 0), 0.18 + 0.07 * i, Color(0.46, 0.46, 0.48, 0.34), i * 40.0)
+		var tp := create_tween()
+		tp.tween_property(p, "position", p.position + n * 0.18 + Vector3(0, 0.42 + 0.08 * i, 0.10 * i), 2.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tp.parallel().tween_method(func(a: float): (p.material_override as ShaderMaterial).set_shader_parameter("c", Color(0.46, 0.46, 0.48, a)), 0.34, 0.0, 2.4)
+		tp.tween_callback(p.queue_free)
+	t = 0.0
+	while t < 0.5:
+		t += await ticked
+		var k := clampf(t / 0.42, 0.0, 1.0)
+		star.scale = Vector3.ONE * size * maxf(0.02, 1.0 - k * k)
+		flash.light_energy = 5.0 * (1.0 - k) * (1.0 - k)
+	star.queue_free()
+	flash.queue_free()
+	# The wires go on spitting for a while.
+	for wait: float in [0.5, 0.35, 1.3, 2.2, 4.0]:
+		await _secs(wait)
+		VetCockpitKit.sparks(ship, at + n * 0.05 + Vector3(0, -0.05, 0.04), (n + Vector3(0, -0.6, 0)).normalized(), 16, 1.4, 0.7)
+		Sfx.play_at("sparks_%d" % (1 + randi() % 3), _plates[best][1], -8.0)
+
+
+## The plate swings on the one screw it has left; the scorch cools; the lamp there stutters.
+func _hangs(delta: float) -> void:
+	if _swing.is_empty():
+		return
+	_swing.t += delta
+	var t: float = _swing.t
+	var hinge: Node3D = _swing.on[0]
+	# (down round its corner: it hangs with its long side near upright)
+	var dt := minf(delta, 0.03)
+	_swing.v += (-46.0 * (float(_swing.a) - deg_to_rad(62.0)) - 2.3 * float(_swing.v)) * dt
+	_swing.a += float(_swing.v) * dt
+	hinge.rotation = Vector3(deg_to_rad(-9.0) * exp(-t * 1.2) - deg_to_rad(4.0), 0, -float(_swing.a))
+	((_swing.on[2] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("hot", exp(-t * 0.55))
+	if _bay_lamp != null:
+		var on := 1.0
+		if t < 1.5:
+			on = 0.15 if fmod(t * 9.0 + sin(t * 31.0), 1.0) < 0.55 else 0.9
+		_bay_lamp.light_energy = _bay_power * on * lerpf(1.0, 0.7, clampf(t, 0.0, 1.0))
+
+
+var _bay_lamp: OmniLight3D
+var _bay_power := 0.9
+
+
+# ================================================================ you, into your seat
+
+func _sit() -> void:
+	var t := 0.0
+	# (as he lets himself down into his seat you come past the back of yours)
+	while not (_p in ["belt", "flies"] or _p == "over" and _pt > 1.1 or t > 40.0):
+		t += await ticked
+	# (the way there may have been waited for down in the bay, right under it: up here, behind the seats, is what counts)
+	t = 0.0
+	while stage != null and stage.view != "room" and not (_high and absf(stage.you.pos.x) < 1.2 and stage.you.pos.z < (-5.2 if t < 1.2 else -4.2)):
+		t = t + await ticked if _high else 0.0 * await ticked
+	await _secs(0.35)
+	if stage == null or stage.view == "room":
+		done.emit("sit")
+		return
+	_sits = {"t": 0.0, "from": stage.cam.transform, "fov": stage.cam.fov}
+	stage.viewed.connect(func(mode: String) -> void:
+		if mode == "seat":
+			_sat = true
+			_sits = {}
+			stage.flown = {}, CONNECT_ONE_SHOT)
+	Sfx.play_at("armour_move_1", cab, -7.0)
+	while float(_sits.get("t", 9.0)) < SIT_SECS:
+		await ticked
+	Sfx.play_at("module_fit", cab, -12.0)
+	done.emit("sit")
+
+
+const SIT_SECS := 2.7
+
+## Past the back of your seat on its inner side, over the box between them,
+## round, and down.
+func _glide(delta: float) -> void:
+	if _sits.is_empty() or stage == null:
+		return
+	_sits.t = minf(SIT_SECS, float(_sits.t) + delta)
+	var A := VetPortAfter
+	var t: float = _sits.t / SIT_SECS
+	var a: Transform3D = _sits.from
+	var pts: Array[Vector3] = [a.origin, Vector3(0.07, 4.97, -6.72), Vector3(0.05, 4.95, -7.18), Vector3(0.20, 4.92, -7.40), VetCockpitKit.EYE]
+	var when: Array[float] = [0.0, 0.26, 0.52, 0.70, 1.0]
+	var u := t
+	var i := 0
+	while i < 3 and u > when[i + 1]:
+		i += 1
+	var k := (u - when[i]) / (when[i + 1] - when[i])
+	var tang := func(j: int) -> Vector3:
+		if j == 0 or j == 4:
+			return Vector3.ZERO
+		return (pts[j + 1] - pts[j - 1]) / (when[j + 1] - when[j - 1])
+	var span := when[i + 1] - when[i]
+	var k2 := k * k
+	var k3 := k2 * k
+	var at: Vector3 = pts[i] * (2.0 * k3 - 3.0 * k2 + 1.0) + tang.call(i) * span * (k3 - 2.0 * k2 + k) + pts[i + 1] * (3.0 * k2 - 2.0 * k3) + tang.call(i + 1) * span * (k3 - k2)
+	# (your weight goes into the seat, and it gives a little)
+	at.y -= 0.035 * A.hump(t, 0.80, 0.90, 0.92, 1.0)
+	var e := a.basis.get_euler()
+	var turn := A.ease_(t, 0.0, 0.42)
+	var yaw := lerp_angle(e.y, 0.0, turn) - deg_to_rad(20.0) * A.hump(t, 0.25, 0.48, 0.55, 0.85)
+	var pitch := lerpf(e.x, 0.0, turn) - deg_to_rad(24.0) * A.hump(t, 0.10, 0.40, 0.55, 0.95)
+	var roll := deg_to_rad(-4.0) * A.hump(t, 0.35, 0.55, 0.62, 0.9)
+	stage.flown = {"at": Transform3D(Basis.from_euler(Vector3(pitch, yaw, roll)), at), "fov": lerpf(_sits.fov, stage.FOV_EYES, t)}
