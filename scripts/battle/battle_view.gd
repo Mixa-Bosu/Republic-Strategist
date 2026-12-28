@@ -2082,6 +2082,52 @@ func shot_line(u: Dictionary, target: Dictionary) -> Dictionary:
 const GUN_UP := 1.42       # how high a rifle is held to fire
 
 
+## An overwatch shot: u fires at somebody on the run, on the tile where he is by
+## the rules now. Told now, because by the time there is anything to see the
+## rules have him at the end of his way, and the shot would go by that. It holds
+## for every question about a shot of his at him, until it is called with {}.
+## {mark: him, there; cell; from: where u's feet are when he fires; to, up, clear;
+## through: he is at a full run there}
+var _caught := {}
+
+func catches(u: Dictionary, target: Dictionary, through := false) -> Dictionary:
+	_caught = {}
+	if u.is_empty():
+		return _caught
+	var f := fighter(u)
+	var tf := fighter(target)
+	var to := fit(cell_pos(target.cell), cell_pos(target.cell))
+	to.y = ground_height(to.x, to.z)
+	var high := 1.24 if tf != null else 0.95
+	var mark := {"t": target.t, "cell": target.cell, "at": to + Vector3(0, high * (_units[target.t.uid].rig as Node3D).scale.y, 0)}
+	var spots: Array = f.fire_spots(mark) if f != null else [_units[u.t.uid].node.position]
+	var out := {"u": u, "who": target, "mark": mark, "cell": target.cell, "from": spots[0], "to": to, "up": high, "clear": solid == null, "through": through}
+	if solid != null:
+		# With room for the gun beside his chin, if there is such a place.
+		for wide in [true, false]:
+			for gun: float in (f.guns_up() if f != null else [GUN_UP]):
+				for up in [high, high + 0.26]:
+					for p: Vector3 in spots:
+						if not out.clear and _way_free(p, gun, to + Vector3(0, up, 0), wide):
+							out.merge({"from": p, "up": up, "clear": true}, true)
+	_caught = out
+	return out
+
+
+func _way_free(feet: Vector3, gun: float, to: Vector3, wide: bool) -> bool:
+	var from := feet + Vector3(0, gun, 0)
+	var right := (to - from).cross(Vector3.UP).normalized() * 0.2
+	if gun == Fighter.HIP:
+		from += right * 1.4             # a Z-6 is at his right hip, not before his eyes
+	if not solid.between(from, to).is_empty():
+		return false
+	return not wide or solid.between(from + Vector3(0, -0.2, 0) + right, to).is_empty() and solid.between(from + Vector3(0, -0.2, 0) - right, to).is_empty()
+
+
+func _caught_by(u: Dictionary, target: Dictionary) -> Dictionary:
+	return _caught if not _caught.is_empty() and is_same(_caught.u, u) and is_same(_caught.who, target) else {}
+
+
 ## How long after shoot() the last bolt gets there (and the number shows).
 ## `delay` as given to shoot().
 func shot_lands(u: Dictionary, target: Dictionary, delay := 0.0) -> float:
@@ -2094,7 +2140,10 @@ func _shot_plan(u: Dictionary, target: Dictionary, stun := false) -> Dictionary:
 	var v: Dictionary = _units[u.t.uid]
 	var f := fighter(u)
 	var weapon := String(u.get("weapon", "rifle"))
-	var out := {"lead": f.aim_time(target) + 0.1 if f != null else 0.35, "n": 3, "gap": 0.105}
+	var caught := _caught_by(u, target)
+	var out := {"lead": 0.35, "n": 3, "gap": 0.105, "caught": caught}
+	if f != null:
+		out.lead = (f.aim_time(target) if caught.is_empty() else f.aim_time(caught.mark, caught.from, true)) + 0.1
 	if stun or weapon == "sniper":
 		out.n = 1
 		out.lead += 0.18            # he takes his time over the one
@@ -2118,7 +2167,7 @@ func _shot_plan(u: Dictionary, target: Dictionary, stun := false) -> Dictionary:
 		out.gap = 0.14
 	out.boot = close.boot_time(u, target) if close.boots(u, target) and not stun else 0.0
 	out.lead += out.boot
-	var line := shot_line(u, target)
+	var line := shot_line(u, target) if caught.is_empty() else caught
 	out.up = line.up
 	out.fly = clampf((line.from as Vector3).distance_to(line.to) / BOLT_SPEED, 0.03, 0.4)
 	out.land = out.lead + out.gap * (out.n - 1) + out.fly
@@ -2199,12 +2248,15 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 	tw.tween_callback(func():
 		if is_instance_valid(v.rig) and v.rig is TrooperRig and (v.rig as TrooperRig).hold != null:
 			(v.rig as TrooperRig).hold.split(pair.get("left"), pair.get("right"))
-		if f != null:
+		var caught: Dictionary = plan.caught
+		if f != null and not caught.is_empty():
+			f.aim(target, caught.from, caught.mark)
+		elif f != null:
 			f.aim(pair.mid if not pair.is_empty() else target)
 		else:
-			face(u, target.cell)
+			face(u, caught.get("cell", target.cell))
 			v.rig.state = TrooperRig.AIM
-		if tf != null:
+		if tf != null and caught.is_empty():
 			tf.lean_out(u)
 		stir(u, 0.5, 1.6))
 	var z6: bool = not stun and v.rig is TrooperRig and (v.rig as TrooperRig).gun == "z6" and plan.boot == 0.0
@@ -2229,6 +2281,9 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			var from: Vector3 = v.rig.muzzle() if v.rig.has_method("muzzle") else v.node.position + Vector3(0, 1.0, 0)
 			# A hit is the last bolt of the burst; the others may go wide.
 			var to: Vector3 = tv.node.position + Vector3(0, plan.up * (tv.rig as Node3D).scale.y, 0)
+			var runs: bool = tf != null and not (plan.caught as Dictionary).is_empty()
+			var ahead := tf.going() * from.distance_to(to) / BattleFx.SPEED if runs else Vector3.ZERO
+			to += ahead
 			var ends := "armour" if target.t.get("droid", false) or target.get("turret", false) else "body"
 			if hit and (i == plan.n - 1 or randf() < (0.6 if plan.n < 6 else 0.4)):
 				to += Vector3(randf_range(-0.14, 0.14), randf_range(-0.2, 0.2), randf_range(-0.14, 0.14))
@@ -2244,7 +2299,7 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 					if not skin.is_empty() and (tv.rig as CityView.TankRig).box().grow(0.8).has_point(skin.position):
 						to = skin.position
 			else:
-				var miss := _miss_place(u, target, from)
+				var miss := _miss_place(u, target, from, runs, ahead)
 				to = miss[0]
 				ends = miss[1]
 				after(from.distance_to(tv.node.position) / BattleFx.SPEED, func():
@@ -2267,6 +2322,12 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 						after(from.distance_to(p) / BattleFx.SPEED, func():
 							if is_instance_valid(ball):
 								ball.shield_hit(p))
+			if runs and i < plan.n - 1 and solid != null:
+				# (He was not past the corner yet: it goes into the rock.)
+				var edge := solid.between(from, to)
+				if not edge.is_empty():
+					to = edge.position
+					ends = "cover"
 			var way := (to - from).normalized()
 			var big := 1.35 if String(u.get("weapon", "")) == "sniper" or v.rig is TurretRig else 1.0
 			if v.rig is TrooperRig and Guns.LIST.has((v.rig as TrooperRig).gun):
@@ -2309,7 +2370,9 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			if tf != null:
 				tf.rock(push, 1.5 if crit else 1.0)
 		if killed:
-			die(target, push * (3.4 if crit else 2.4) + Vector3(0, 0.8, 0))
+			# (Shot down on the run, it goes on falling the way it ran.)
+			var ran := (tv.node as Node3D).global_transform.basis.z.normalized() * 2.2 if plan.caught.get("through", false) else Vector3.ZERO
+			die(target, push * (3.4 if crit else 2.4) + ran + Vector3(0, 0.8, 0))
 			if randf() < 0.35:
 				grunt(u, "cheer", -3.0, 0.45)
 		elif hit and not stun:
@@ -2363,12 +2426,13 @@ func burst(u: Dictionary, how: Dictionary) -> void:
 ## Where a bolt that misses goes: into his cover if he has any that way, or
 ## past him and into whatever stands or lies behind. [place, what is there
 ## (BattleFx.bolt)]
-func _miss_place(_u: Dictionary, target: Dictionary, from: Vector3) -> Array:
-	var at := hit_place(target)
+## runs: he is on his way past, and by the time it gets to him he is `ahead` further.
+func _miss_place(_u: Dictionary, target: Dictionary, from: Vector3, runs := false, ahead := Vector3.ZERO) -> Array:
+	var at := hit_place(target) + ahead
 	var way := (at - from).normalized()
 	var side := way.cross(Vector3.UP).normalized()
 	var f := fighter(target)
-	if f != null and f.stance.kind != Fighter.OPEN and randf() < 0.65:
+	if not runs and f != null and f.stance.kind != Fighter.OPEN and randf() < 0.65:
 		var d := Vector3(f.stance.dir.x, 0, f.stance.dir.y)
 		if d.dot(-way) > 0.3:
 			var c: Vector2i = target.cell + f.stance.dir

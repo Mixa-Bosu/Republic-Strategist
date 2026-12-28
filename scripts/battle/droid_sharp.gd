@@ -103,7 +103,7 @@ static func nest(b: Node, u: Dictionary, way: Dictionary) -> Vector2i:
 	for c in options:
 		var seen := 0.0
 		for w in way:
-			if Vector2(c).distance_to(Vector2(w)) <= float(u.range) and b.line_of_sight(c, w):
+			if Vector2(c).distance_to(Vector2(w)) <= float(u.range) and b.covers(c, w):
 				seen += float(way[w])
 		var s := 60.0 * seen / maxf(all, 0.01) + 14.0 * float(b.lift.get(c, 0.0)) - float(options[c]) * 0.8
 		var near := INF
@@ -134,7 +134,7 @@ static func lane(b: Node, c: Vector2i, cone: Dictionary, way: Dictionary) -> Dic
 	for w in way:
 		all += float(way[w])
 		var to := Vector2(w - c)
-		if w != c and to.length() <= float(cone.range) and b.line_of_sight(c, w):
+		if w != c and to.length() <= float(cone.range) and b.covers(c, w):
 			spots.append([to.angle(), float(way[w])])
 	var out := {"dir": PI, "share": 0.0}
 	if spots.is_empty():

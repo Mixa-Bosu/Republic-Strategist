@@ -591,6 +591,7 @@ func _defence_volley(pid: String) -> void:
 
 func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, on_deck := {}, for_prize := {}) -> void:
 	_fight += 1
+	_filmed = -1
 	planet_id = pid
 	deck = on_deck
 	prize = for_prize
@@ -1952,25 +1953,33 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 		u.rolling = true
 	var t := 0.0
 	var from_i := 0
+	_film_ends = 0.0
 	var watchers := watchers_of(u) if not VetLanding.spares(self, u) else []
 	for i in path.size():
 		if watchers.is_empty() and perks.mines.is_empty():
 			break
 		var cell: Vector2i = path[i]
-		var shooters := watchers.filter(func(w): return in_cone(w, cell))
+		var shooters := watchers.filter(func(w): return in_cone(w, cell) and not _waits(w, u, path, i, from_i, dash))
 		var mine := perks.mine_near(u, cell)
 		if shooters.is_empty() and mine.is_empty():
 			continue
 		# He gets this far...
 		u.cell = cell
 		u.steps = int(u.get("steps", 0)) + i + 1 - from_i
+		var set_off := t
 		if animate:
 			t += _show_walk(u, path.slice(from_i, i + 1), t, dash, true)
 		from_i = i + 1
+		# Is everybody ready for him by then? He runs through it, and on if they miss.
+		var ready := _ready_for(u, shooters) if animate and mine.is_empty() else INF
+		var through := i < path.size() - 1 and (t - set_off) >= ready * HURRY
+		if through:
+			t -= view.fighter(u).runs_through(ready)
+		_runs_on = path[i + 1] - cell if i < path.size() - 1 else Vector2i.ZERO
 		for w in shooters:
 			watchers.erase(w)
 			if u.hp > 0:
-				t += _reaction(w, u, t)
+				t += _reaction(w, u, t, t - set_off, through)
 		if u.hp > 0 and not mine.is_empty():
 			t += perks.mine_blows(mine, u, t)
 		if u.hp <= 0:
@@ -1986,6 +1995,7 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 		sight.track(u, path)
 	if animate and from_i < path.size():
 		t += _show_walk(u, path.slice(from_i), t, dash)
+	t = maxf(t, _film_ends)
 	u.erase("rolling")
 	if not contact.is_empty() and u.hp > 0:
 		t += _contact(u, contact.who, t)
@@ -2041,7 +2051,55 @@ func in_cone(w: Dictionary, cell: Vector2i) -> bool:
 		return false
 	if mission != null and mission.shielded(w.cell, cell):
 		return false
-	return line_of_sight(w.cell, cell)
+	return covers(w.cell, cell)
+
+
+## By the rules he could fire at him on this tile, but he does it further along
+## his way: something sticks out into the way of the bolt here (a rock is not as
+## square as its tile), or he isn't out of his cover yet. False if there is no
+## better tile. (from_i: where on the path this stretch of it began.)
+func _waits(w: Dictionary, u: Dictionary, path: Array, i: int, from_i: int, dash: bool) -> bool:
+	if not animate or view == null or i >= path.size() - 1:
+		return false
+	var f := view.fighter(u)
+	var was: Vector2i = u.cell
+	var best := -1
+	for k in range(i, path.size()):
+		if k > i and not in_cone(w, path[k]):
+			continue
+		u.cell = path[k]
+		if not view.catches(w, u).clear:
+			continue
+		if best < 0:
+			best = k
+		if f == null or k == path.size() - 1:
+			break
+		if f.takes(k + 1 - from_i, dash) >= _ready_for(u, [w]) * HURRY:
+			best = k
+			break
+	u.cell = was
+	view.catches({}, {})
+	return best > i
+
+
+## A man on the run is hit without a stop if he takes at least this much of the
+## time the other needs for it (he runs that much slower then).
+const HURRY := 0.72
+
+
+## Can a man who waits at `a` shoot at somebody who passes `c`? From where he
+## is, or with a step out from behind something tall, as in his own turn (Casper,
+## Dec 28: "if a trooper is in cover but they overwatch an area they can see,
+## I'd like them to still be triggered and the trooper steps out of cover to
+## shoot at them"). Whoever passes doesn't lean out for him, so this is less
+## than sight_line().
+func covers(a: Vector2i, c: Vector2i) -> bool:
+	if line_of_sight(a, c):
+		return true
+	for o in peeks(a, c):
+		if line_of_sight(o, c):
+			return true
+	return false
 
 
 ## The cone he would watch, pointing at angle `dir` (radians, grid space).
@@ -2096,7 +2154,11 @@ func ow_default(u: Dictionary) -> float:
 
 
 ## An overwatch shot at a mover: the watcher shouts, fires, and his cone is spent.
-func _reaction(w: Dictionary, u: Dictionary, delay: float) -> float:
+## since: how long the other has been on his way by then. The watcher sees him
+## coming: he gets up or steps out while the other still runs, and fires as he
+## gets there. through: the other doesn't slow down for it (Fighter.runs_through).
+## Returns how long it takes, from `delay`.
+func _reaction(w: Dictionary, u: Dictionary, delay: float, since := 0.0, through := false) -> float:
 	# (Kill Zone and Checkpoint have more than one shot in them.)
 	if int(w.ow.get("shots", 1)) > 1:
 		w.ow.shots = int(w.ow.shots) - 1
@@ -2104,13 +2166,68 @@ func _reaction(w: Dictionary, u: Dictionary, delay: float) -> float:
 		w.ow = {}
 	w.erase("watched")
 	_log_msg("[color=#ffd166]Overwatch:[/color] %s fires at %s (%s moved)" % [w.t.name, u.t.name, "it" if u.t.get("droid", false) else "he"])
-	if animate and view:
-		view.after(delay, func(): Sfx.play("overwatch_go"))
-		view.call_out(w, "Overwatch", delay)
-		if (w.ow as Dictionary).is_empty():
-			view.set_overwatch(w, false, 0.0, delay + 1.4)
-		_bark(w, "spot", 1.0, delay)
-	return 0.25 + shoot(w, u, true, delay + 0.25)
+	if not animate or view == null:
+		return shoot(w, u, true)
+	var caught := view.catches(w, u, through)
+	var plan := view._shot_plan(w, u)
+	var film := _films(w, u, caught)
+	var first := 0.2                                       # (the word, or the camera, and then he moves)
+	if film:
+		first = AimCam.SENTRY_FIRST if not through else clampf(since - plan.land, 0.2, AimCam.SENTRY_FIRST)
+	var at := delay - clampf(since - first, -first, plan.land if through else plan.lead)
+	view.after(at - first, func(): Sfx.play("overwatch_go"))
+	view.call_out(w, "Overwatch", at - first)
+	if (w.ow as Dictionary).is_empty():
+		view.set_overwatch(w, false, 0.0, at + 1.4)
+	_bark(w, "spot", 1.0, at - first)
+	var had := int(u.hp) + int(u.get("bubble", 0))
+	var t := at - delay + shoot(w, u, true, at)
+	view.catches({}, {})
+	var wide: bool = u.hp > 0 and int(u.hp) + int(u.get("bubble", 0)) == had
+	if film:
+		var killed: bool = u.hp <= 0
+		view.after(at - first, func(): view.aim.sentry(w, u, caught, first + plan.lead, first + plan.land, killed))
+		_film_ends = at + plan.land + AimCam.sentry_seen(killed) + AimCam.OUT_TIME
+		if not wide:
+			t = maxf(t, _film_ends - delay)
+	if wide:                                                 # (he runs on)
+		t = 0.0 if through else t - 0.4
+	elif u.hp > 0 and not film:
+		t -= 0.25
+	return t
+
+
+## How long until the last of them can hit him on the tile where he is by the
+## rules (INF if that is not to be seen, or he doesn't go on legs).
+func _ready_for(u: Dictionary, shooters: Array) -> float:
+	if u.has("bubble_max") or view.fighter(u) == null or sight != null and u.side == Game.CIS and not sight.tile_seen(u, u.cell):
+		return INF
+	var out := 0.0
+	for w in shooters:
+		view.catches(w, u)
+		out = maxf(out, view._shot_plan(w, u).land + 0.2)
+	view.catches({}, {})
+	return out
+
+
+## Does this one play as a little cutscene (AimCam.sentry)? Now and then, one of
+## your men's, and never two on one turn of the droids (Casper, Dec 28: "id also
+## like it to be random whether thats a mini cutscene like the RPS-6 or not").
+var film_odds := 0.4
+var _filmed := -1             # the round of the last one
+var _runs_on := Vector2i.ZERO # which way whoever is on the move goes on from there
+var _film_ends := 0.0         # when the one on this move is over, on its clock
+
+func _films(w: Dictionary, u: Dictionary, caught: Dictionary) -> bool:
+	if w.side != Game.REPUBLIC or player_turn or _filmed == round_no or not view.aim.kill_shots or not caught.get("clear", false) or view.fighter(w) == null:
+		return false
+	if sight != null and not sight.tile_seen(u, u.cell):
+		return false
+	caught.on = Vector3(_runs_on.x, 0.0, _runs_on.y)
+	if randf() >= film_odds or not view.aim.sentry_room(w, u, caught):
+		return false
+	_filmed = round_no
+	return true
 
 
 ## A shot, and what comes with it: an ARC's other pistol at a second droid, a
@@ -2531,7 +2648,7 @@ func _drag(u: Dictionary, m: Dictionary, c: Vector2i) -> float:
 		t = view.drag(u, m, all)
 	for w in shooters:
 		if u.hp > 0:
-			t += _reaction(w, u, t)
+			t += _reaction(w, u, t, t)
 	return t
 
 

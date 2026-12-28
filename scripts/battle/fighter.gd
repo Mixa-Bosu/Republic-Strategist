@@ -282,8 +282,7 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	# A droideka scuttles a step or two, and rolls anything further. A walk cut
 	# short by overwatch is one roll, not one for each stretch.
 	var ball: bool = moves and rig is DroidekaRig and (length > 2.6 or u.get("rolling", false) or going_on or _wheeling)
-	var kind := ("hurt" if hurt else ("officer" if (rig as TrooperRig).sidearm else ("dash" if dash else "clone"))) if clone else ((("droideka" if ball else "droideka_walk") if rig is DroidekaRig else ("b2" if b2 else "b1")) + ("_dash" if dash and (ball or not rig is DroidekaRig) else ""))
-	var top: float = (SPEED[kind] if moves else SPEED.clone) * pace
+	var top := _top(dash, ball)
 	var strolls: bool = u.get("strolls", false) and not clone and not rig is DroidekaRig      # (on its beat, with nothing on its mind)
 	if strolls:
 		top = STROLL
@@ -305,13 +304,13 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 		job.to_turn = job.from_turn + turns if going_on else whole
 		_wheel = job.to_turn
 		_wheeling = going_on
-	var time: float = job.curl
-	var ds := 0.05
-	var s := 0.0
-	while s < length:
-		time += ds / _pace(job, s + ds * 0.5)
-		s += ds
+	if not _planned.is_empty() and _planned.get("rush", false) and _planned.frame == Engine.get_process_frames() and absf(delay - float(_planned.ends)) < 0.05:
+		job.flying = float(_planned.top)      # (straight on from the stretch before)
+	var time := _time_of(job)
 	job.time = time
+	job.ends = delay + time
+	job.frame = Engine.get_process_frames()
+	_planned = job
 	_plan = st.pos
 	if delay > 0.0:
 		view.after(delay, func(): _begin(job))
@@ -319,6 +318,50 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 		_begin(job)
 	view.after(delay + 0.1, func(): view.stir(u, 0.55, minf(time, 3.0)))
 	return time + (0.12 if going_on else (DroidekaRig.OPEN + 0.05 if ball else 0.3))
+
+
+## How fast he runs (metres a second).
+func _top(dash: bool, ball := false) -> float:
+	var kind := ("hurt" if (rig as TrooperRig).hurt else ("officer" if (rig as TrooperRig).sidearm else ("dash" if dash else "clone"))) if clone else ((("droideka" if ball else "droideka_walk") if rig is DroidekaRig else ("b2" if b2 else "b1")) + ("_dash" if dash and (ball or not rig is DroidekaRig) else ""))
+	return float(SPEED[kind] if moves else SPEED.clone) * pace
+
+
+## About how long he takes to run so many tiles.
+func takes(tiles: int, dash: bool) -> float:
+	return 0.1 + tiles * BattleView.CELL / _top(dash)
+
+
+var _planned := {}                 # the last run he has been told to make
+
+
+## How long a run takes him.
+func _time_of(job: Dictionary) -> float:
+	var time: float = job.curl
+	var ds := 0.05
+	var s := 0.0
+	while s < float(job.len):
+		time += minf(ds, float(job.len) - s) / _pace(job, s + ds * 0.5)
+		s += ds
+	return time
+
+
+## The last stretch he was given (going_on) ends where somebody fires at him,
+## and that one has him in his sights by then: he doesn't slow down for it.
+## Missed, he is into the next stretch at the same run. `ready`: how long it
+## takes that one; he runs a little slower if he would be there before.
+## Returns how much sooner he gets there.
+func runs_through(ready := 0.0) -> float:
+	if _planned.is_empty() or _planned.ball or not _planned.going_on:
+		return 0.0
+	var was := float(_planned.time)
+	_planned.rush = true
+	_planned.time = _time_of(_planned)
+	for i in 4:
+		if float(_planned.time) < ready - 0.02:
+			_planned.top = float(_planned.top) * float(_planned.time) / ready
+			_planned.time = _time_of(_planned)
+	_planned.ends = float(_planned.ends) - was + float(_planned.time)
+	return was - float(_planned.time) + 0.12
 
 
 ## How far short of the end of a run he starts to come to a stand (metres).
@@ -329,6 +372,10 @@ func _pace(job: Dictionary, s: float) -> float:
 	var left := maxf(0.0, float(job.len) - s)
 	if job.ball:
 		return maxf(0.5, minf(float(job.top), minf(sqrt(0.25 + 2.0 * ROLL_ACCEL * s), sqrt(0.25 + 2.0 * ROLL_BRAKE * left))))
+	if job.has("flying"):
+		s += float(job.flying) * float(job.flying) / (2.0 * ACCEL)
+	if job.get("rush", false):
+		left = 100.0
 	if clone and not job.wall:
 		# (from a stand and to a stand: nobody is at a run from one frame to the next)
 		return maxf(0.3, minf(float(job.top), minf(sqrt(0.09 + 2.0 * ACCEL * s), sqrt(0.09 + 2.0 * BRAKE * left))))
@@ -339,11 +386,13 @@ func _pace(job: Dictionary, s: float) -> float:
 ## Get a man in his sights: up over his cover, or out past the side of it.
 ## Returns how long until he can fire.
 ## `out_at`: where he shows himself instead (lean_out).
-func aim(at: Dictionary, out_at = null) -> float:
+## `mark`: the other is still on his way, and this is where he will be when he
+## fires (BattleView.catches). His rifle follows him there.
+func aim(at: Dictionary, out_at = null, mark := {}) -> float:
 	if done:
 		return 0.0
-	var time := aim_time(at)
-	var spot := fire_spot(at, out_at)
+	var time := aim_time(at if mark.is_empty() else mark, out_at, not mark.is_empty())
+	var spot := fire_spot(at if mark.is_empty() else mark, out_at)
 	target = at
 	_wheeling = false
 	_curled = false
@@ -353,9 +402,14 @@ func aim(at: Dictionary, out_at = null) -> float:
 		_job.yaw1 = spot.yaw
 	else:
 		var way := Vector2(spot.pos.x - node.position.x, spot.pos.z - node.position.z).length()
-		_shift(spot.pos, spot.yaw, _step_time(way, angle_difference(_yaw, spot.yaw), 0.16, 2.9), true)
+		_shift(spot.pos, spot.yaw, _step_time(way, angle_difference(_yaw, spot.yaw), 0.16, 2.9) * (EASY if not mark.is_empty() else 1.0), true)
+	if not mark.is_empty() and not _job.is_empty():
+		_job.round = angle_difference(float(_job.yaw0), float(_job.yaw1))
 	return time
 
+
+## On overwatch he sees him coming: he takes this much longer over it.
+const EASY := 1.2
 
 ## An ARC who had only just begun to turn away and look about him is round to his
 ## man as soon as that takes him, not when that turn would have been over: his
@@ -376,15 +430,15 @@ func _step_time(way: float, round: float, least: float, pace: float) -> float:
 
 
 ## How long aim() would take from where he is now.
-func aim_time(at: Dictionary) -> float:
-	var spot := fire_spot(at)
+func aim_time(at: Dictionary, out_at = null, easy := false) -> float:
+	var spot := fire_spot(at, out_at)
 	var from := node.position if _job.is_empty() or _job.do == "shift" else _plan
 	var way := Vector2(spot.pos.x - from.x, spot.pos.z - from.z).length()
 	var time := 0.0
 	if not _job.is_empty() and _job.do == "shift" and (_job.to as Vector3).distance_to(spot.pos) < 0.05 and not _turns_back():
 		time = maxf(0.0, float(_job.time) - float(_job.t))
 	elif way >= 0.05 or absf(angle_difference(_yaw, float(spot.yaw))) >= 0.06:
-		time = _step_time(way, angle_difference(_yaw, float(spot.yaw)), 0.16, 2.9)
+		time = _step_time(way, angle_difference(_yaw, float(spot.yaw)), 0.16, 2.9) * (EASY if easy else 1.0)
 	if clone:       # (the launcher goes on his back first)
 		time = maxf(time, (rig as TrooperRig).stowing())
 	return time + (raise_time() if _up() < 0.6 else 0.0)
@@ -404,7 +458,7 @@ func guns_up() -> Array:
 
 
 func _made() -> Dictionary:
-	return Guns.LIST.get((rig as TrooperRig).gun, {}) if (rig as TrooperRig).hold != null else {}
+	return Guns.LIST.get((rig as TrooperRig).gun, {}) if rig is TrooperRig and (rig as TrooperRig).hold != null else {}
 
 
 ## A Z-6 is fired from the hip, so he steps out past the side of what he is
@@ -545,7 +599,7 @@ func fire_spots(at: Dictionary) -> Array:
 		for reach in [STEP_OUT, 1.25, 1.45, 1.65]:
 			for k in [1.0, 0.0]:
 				spots.append(here + Vector3(o.x, 0.0, o.y) * float(reach) + ahead * float(k))
-		return _standing(spots)
+		return _standing(_roomy(spots, at))
 	var pos := here
 	if st.dir != Vector2i.ZERO:
 		var along := Vector2(st.dir).dot(way)
@@ -564,7 +618,21 @@ func fire_spots(at: Dictionary) -> Array:
 	var across := Vector3(way.y, 0.0, -way.x)
 	for k in [0.3, -0.3, 0.6, -0.6, 0.85, -0.85]:
 		spots.append(here + across * float(k))
-	return _standing(spots)
+	return _standing(_roomy(spots, at))
+
+
+## With a Z-6 at his hip: the places first where nothing stands in the way of
+## it, or he would hold it up along the wall he has just come out from behind.
+func _roomy(spots: Array, at: Dictionary) -> Array:
+	if not clone or not _made().has("reach"):
+		return spots
+	var to := view.hit_place(at)
+	var out := []
+	var rest := []
+	for p: Vector3 in spots:
+		var feet := Vector3(p.x, view.ground_height(p.x, p.z), p.z)
+		(out if _gun_room(feet, Vector3(to.x - p.x, 0.0, to.z - p.z).normalized()) else rest).append(p)
+	return out + rest
 
 
 ## Those of these places a man can stand on (at least one of them).
@@ -1296,9 +1364,18 @@ func watch(dir) -> void:
 	settle()
 
 
+## How fast he goes now, and which way (metres a second).
+func going() -> Vector3:
+	if _job.is_empty() or _job.do != "run":
+		return _carry
+	return Vector3(sin(_yaw), 0.0, cos(_yaw)) * _pace(_job, float(_job.s))
+
+
 ## Somebody else has put him where he stands now: he starts from there.
 func place() -> void:
 	_job = {}
+	_carry = Vector3.ZERO
+	_in_stride = 0.0
 	_wheeling = false
 	_curled = false
 	_yaw = node.rotation.y
@@ -1366,7 +1443,8 @@ func _begin(job: Dictionary) -> void:
 	# doesn't hop to where that would have taken him)
 	var still: Vector3 = node.position - (job.curve as Curve3D).sample_baked(0.0)
 	still.y = 0.0
-	job.still = still if clone and not _job.is_empty() and _job.do == "shift" and still.length() < 1.6 else Vector3.ZERO
+	job.still = still if (clone and not _job.is_empty() and _job.do == "shift" or _carry != Vector3.ZERO or job.has("flying")) and still.length() < 1.6 else Vector3.ZERO
+	_carry = Vector3.ZERO
 	_job = job
 	_job.t = 0.0
 	_curled = false
@@ -1414,9 +1492,16 @@ func _process(delta: float) -> void:
 			if _wheel_t > 4.0:         # (something has stopped it)
 				_wheeling = false
 				_curled = false
-		_dress(0.24)
-		if not _curled:
-			_face(delta)
+		_in_stride -= delta
+		if _carry.length() > 0.2:
+			node.position += _carry * delta
+			node.position.y = view.ground_height(node.position.x, node.position.z)
+			if _in_stride <= 0.0:
+				_carry *= exp(-11.0 * delta)
+		if _in_stride <= 0.0:
+			_dress(0.24)
+			if not _curled:
+				_face(delta)
 		if clone:
 			if absf(angle_difference(_yaw, _yaw_to)) > 0.03:
 				_stand_at(node.position, _yaw_to)
@@ -1524,6 +1609,11 @@ func _run(delta: float) -> void:
 		_job = {}
 		_curled = j.ball and j.going_on
 		_wheel_t = 0.0
+		if j.get("rush", false):
+			# (The next stretch comes now, or he has been hit: he runs out his way.)
+			_in_stride = 0.05
+			_carry = Vector3(sin(_yaw), 0.0, cos(_yaw)) * pace
+			return
 		_dress(0.3 if j.wall else 0.2)
 		if clone and not j.wall:
 			_stand_at(node.position, _yaw if j.going_on else float(st.yaw))
@@ -1532,6 +1622,8 @@ func _run(delta: float) -> void:
 ## His feet as he goes: a step every so many metres, longer ones the faster he is.
 const STRIDE := {"clone": 1.45, "b1": 1.2, "b2": 1.0}
 var _tread := 0.0
+var _carry := Vector3.ZERO          # ... and how fast he still goes
+var _in_stride := 0.0               # between two stretches of one run: seconds left before he comes to a stand
 
 func _steps(to: Vector3) -> void:
 	var gone := Vector2(to.x - node.position.x, to.z - node.position.z).length()
@@ -1562,7 +1654,14 @@ func _shifting(delta: float) -> void:
 	node.position = Vector3(at.x, view.ground_height(at.x, at.z), at.z)
 	var was := _yaw
 	var late := 0.18 if clone and _made().get("across", false) and aiming and stance.kind == LOW else float(j.get("late", 0.0))       # (a long gun has to be up first, over the edge)
-	_yaw = lerp_angle(float(j.yaw0), float(j.yaw1), TrooperRig.ease(x, late, 0.94 if clone else 0.8))
+	if j.has("round") and not target.is_empty():
+		# (Whom he aims at is on the run: he comes round to where he is by now.)
+		var to := view.hit_place(target) - (j.to as Vector3)
+		j.round = float(j.round) + angle_difference(float(j.yaw0) + float(j.round), atan2(to.x, to.z))
+		j.yaw1 = float(j.yaw0) + float(j.round)
+		_yaw = float(j.yaw0) + float(j.round) * TrooperRig.ease(x, late, 0.94 if clone else 0.8)
+	else:
+		_yaw = lerp_angle(float(j.yaw0), float(j.yaw1), TrooperRig.ease(x, late, 0.94 if clone else 0.8))
 	_yaw_v = angle_difference(was, _yaw) / maxf(delta, 0.001)
 	node.rotation.y = _yaw
 	var go := (j.to as Vector3) - (j.from as Vector3)

@@ -16,6 +16,8 @@ extends Node
 ##   duel(u, who, land, secs, killed)
 ##                          close combat (v0.99): in beside the two of them
 ##                          until it is over
+##   launch(u, ...)         a man with the RPS-6: him, and then where it lands
+##   sentry(u, who, ...)    an overwatch shot: him as he steps out, then the droid
 ##   watch(u, secs)         in front of one droid that is up to something
 ##                          (DroidRadio's call for help)
 ##   skip()                 a click or a key ends the kill shot at once
@@ -111,6 +113,12 @@ const LAUNCH_STAYS := 0.4        # no room behind him: it stays in front of him 
 const LAUNCH_AT := Vector2(0.45, 0.31)    # where the place it lands on sits on screen from behind him
 const LAUNCH_ROOM := 4.5         # metres up and down round that place the view from behind takes in
 const LAUNCH_FOV := Vector2(36.0, 52.0)
+## An overwatch shot that is shown up close (sentry()), in game seconds.
+const SENTRY_FIRST := 0.4        # the camera is on its way to him before he moves
+const SENTRY_AT := Vector2(0.5, 0.57)    # where the droid's chest sits on screen: room for the number over its head
+const SENTRY_CUT := 0.07         # his first bolt is out of the barrel: the cut to the droid
+const SENTRY_SEEN := 0.55        # it stays there this long after the hit (or the miss)...
+const SENTRY_KILLED := 1.25      # ... or until what is left of it is on the ground
 ## The kill shot's clock, in game seconds either side of the moment the droid
 ## is hit (death_at): the cut to the droid, slow motion until just after the
 ## hit, back up to full speed, then home.
@@ -148,6 +156,7 @@ var _mortal := false           # ... and whether somebody dies of it
 var _alone := false            # one droid, not two men: watch()
 var _tube := false             # one man and his launcher: launch()
 var _eye: Node3D               # ... whom the camera keeps its eye on while he steps out
+var _goes := {}                # ... and after the cut (sentry()) whom it follows once he is hit: down, or on his way
 var _then := {}                # ... and the view from behind him it cuts to: {at, pose, drift, ends}
 var _bare: Array = []          # ... and whose tags and rings are away until then
 var _kill_pose := {}           # where the kill shot looks from
@@ -197,6 +206,7 @@ func reset() -> void:
 	_bare = []
 	_tube = false
 	_eye = null
+	_goes = {}
 	_then = {}
 
 
@@ -306,6 +316,7 @@ func _spent() -> void:
 	_show_label()
 	_tube = false
 	_eye = null
+	_goes = {}
 	_then = {}
 	_u = {}
 	_target = {}
@@ -461,9 +472,44 @@ func watch(u: Dictionary, secs: float) -> bool:
 func launch(u: Dictionary, toward: Vector3, from: Vector3, fires: float, lands: float) -> bool:
 	if _state != OFF or not kill_shots or view.landing():
 		return false
-	_grid = view._grid
+	var by := _launch_spot(u, toward, from)
+	if by.is_empty():
+		return false
 	var v: Dictionary = view._units[u.t.uid]
-	var n: Node3D = v.node
+	_kill_drift = by.drift
+	_from = _now()
+	_to = _pose(by.pos, by.now, FOV_KILL, DUEL_AT)
+	_bend = (_from.pos as Vector3).lerp(by.pos, 0.5) + Vector3.UP * 0.6
+	_round = {}
+	_t = 0.0
+	_dur = LAUNCH_IN
+	_g = 0.0
+	_clock = 0.0
+	_death = fires                # (time runs slow as it leaves)
+	_ends = fires + LAUNCH_STAYS
+	_mortal = false
+	_state = DUEL
+	_alone = false
+	_tube = true
+	_eye = v.node
+	_then = _launch_after(by.front, toward, from, fires, lands, {u.t.uid: true})
+	_strip(v)
+	return true
+
+
+## His tag and his ring are away while the camera is on him.
+func _strip(v: Dictionary) -> void:
+	for x in [v.label, v.ring]:
+		if is_instance_valid(x) and (x as Node3D).visible:
+			(x as Node3D).visible = false
+			_bare.append([v, x])
+
+
+## Where the camera stands by a man who steps out to `from` to fire at
+## `toward`: {pos, now: what it looks at first, front, drift}, or {}.
+func _launch_spot(u: Dictionary, toward: Vector3, from: Vector3) -> Dictionary:
+	_grid = view._grid
+	var n: Node3D = view._units[u.t.uid].node
 	var front := (toward - from) * Vector3(1, 0, 1)
 	front = front.normalized() if front.length() > 0.05 else Vector3.BACK
 	var up := Vector3(0, 1.4, 0)
@@ -484,29 +530,68 @@ func launch(u: Dictionary, toward: Vector3, from: Vector3, fires: float, lands: 
 		var wide := out.cross(Vector3.UP) * 0.75
 		if i < many and not (_sees(pos, look + wide - Vector3(0, 0.5, 0), true) and _sees(pos, look - wide - Vector3(0, 0.5, 0), true)):
 			continue
-		_kill_drift = -out * LAUNCH_PUSH
-		_from = _now()
-		_to = _pose(pos, now, FOV_KILL, DUEL_AT)
-		_bend = (_from.pos as Vector3).lerp(pos, 0.5) + Vector3.UP * 0.6
-		_round = {}
-		_t = 0.0
-		_dur = LAUNCH_IN
-		_g = 0.0
-		_clock = 0.0
-		_death = fires                # (time runs slow as it leaves)
-		_ends = fires + LAUNCH_STAYS
-		_mortal = false
-		_state = DUEL
-		_alone = false
-		_tube = true
-		_eye = n
-		_then = _launch_after(front, toward, from, fires, lands, skip_)
-		for x in [v.label, v.ring]:
-			if is_instance_valid(x) and (x as Node3D).visible:
-				(x as Node3D).visible = false
-				_bare.append([v, x])
+		return {"pos": pos, "now": now, "front": front, "drift": -out * LAUNCH_PUSH}
+	return {}
+
+
+## The little cutscene of an overwatch shot (Casper, Dec 28: "id also like it to
+## be random whether thats a mini cutscene like the RPS-6 or not"; Battle._films
+## has the odds). launch() for a rifle: the camera comes in on him and goes with
+## him as he steps out of his cover, and as his first bolt leaves it cuts to the
+## droid that is hit. caught: BattleView.catches. False if there is no room.
+func sentry(u: Dictionary, who: Dictionary, caught: Dictionary, fires: float, lands: float, killed: bool) -> bool:
+	if u.hp <= 0 or not launch(u, (caught.to as Vector3) + Vector3(0, 1.0, 0), caught.from, fires, lands):
+		return false
+	var seen := _sentry_after(who, caught)
+	if not seen.is_empty():
+		_then = {"at": fires + SENTRY_CUT, "pose": seen.pose, "drift": seen.drift}
+		_strip(view._units[who.t.uid])
+	elif _then.is_empty():
+		_ends = lands + sentry_seen(killed)
 		return true
-	return false
+	_then.lands = lands
+	_then.mortal = killed
+	_then.who = view._units[who.t.uid]
+	_then.ends = lands + sentry_seen(killed)
+	return true
+
+
+## Is there room for it?
+func sentry_room(u: Dictionary, who: Dictionary, caught: Dictionary) -> bool:
+	return not view.landing() and not _launch_spot(u, (caught.to as Vector3) + Vector3(0, 1.0, 0), caught.from).is_empty() \
+		and not _sentry_after(who, caught).is_empty()
+
+
+## How long it stays on the droid once it is hit (game seconds).
+static func sentry_seen(killed: bool) -> float:
+	return SENTRY_KILLED if killed else SENTRY_SEEN
+
+
+## By the droid, where he has it in his sights: {pose, drift}, or {}.
+func _sentry_after(who: Dictionary, caught: Dictionary) -> Dictionary:
+	_grid = view._grid
+	var b: Vector3 = caught.to
+	var back := ((caught.from as Vector3) - b) * Vector3(1, 0, 1)
+	if back.length() < 0.05:
+		return {}
+	back = back.normalized()
+	var look := b + Vector3(0, 1.0, 0)
+	var skip_ := {who.t.uid: true}
+	var on: Vector3 = caught.get("on", Vector3.ZERO)      # (which way it runs on: not into the lens)
+	for s: Array in KILL_SPOTS:
+		var ang := deg_to_rad(float(s[0]))
+		var out := back.rotated(Vector3.UP, ang)
+		var pos: Vector3 = b + out * float(s[1]) + Vector3(0, float(s[2]), 0)
+		var off := (out * float(s[1])).cross(on).length()
+		if on != Vector3.ZERO and out.dot(on) > 0.0 and off < 1.6:
+			continue
+		if not _spot_ok(pos, look, look, skip_) or not _sees(pos, look, true):
+			continue
+		var drift := out.cross(Vector3.UP) * (-0.4 if ang > 0.0 else 0.4)
+		if blocked(pos + drift, LENS, skip_) or blocked(pos + drift * 0.5, LENS, skip_):
+			drift = Vector3.ZERO
+		return {"pose": _pose(pos, look, FOV_KILL, SENTRY_AT), "drift": drift}
+	return {}
 
 
 ## The view launch() cuts to as it leaves, to see it land: out in the field
@@ -563,10 +648,16 @@ func _duel_step(real: float) -> void:
 		_to = _then.pose
 		_kill_drift = _then.drift
 		_ends = float(_then.ends)
+		if _then.has("lands"):
+			_death = _then.lands          # (sentry(): slow again as it is hit)
+			_mortal = _then.mortal
+			_goes = _then.who
 		_eye = null
 		_then = {}
 		_t = _dur
 		_clock = _dur
+	if not _goes.is_empty() and _g > _death + 0.05:
+		_to.look = (_to.look as Vector3).lerp(_where(_goes), 1.0 - exp(-real * 2.6))
 	if _t < _dur:
 		_move(real)
 	else:
@@ -590,6 +681,14 @@ func _duel_step(real: float) -> void:
 		_spent()
 
 
+## Where he is now to look at, or the biggest piece of him.
+func _where(v: Dictionary) -> Vector3:
+	var wreck = v.get("wreck")
+	if wreck != null and is_instance_valid(wreck) and is_instance_valid(wreck.body()):
+		return (wreck.body() as Node3D).global_position + Vector3(0, 0.45, 0)
+	return (v.node as Node3D).global_position + Vector3(0, 1.0, 0) if is_instance_valid(v.node) else _to.look
+
+
 ## A click or a key during the kill shot: straight home.
 func skip() -> void:
 	if not _state in [KILL, DUEL]:
@@ -611,6 +710,7 @@ func _process(delta: float) -> void:
 	_clock += real
 	_turn_step(real)
 	view._overlay.visible = false
+	view.fans.visible = not (_state == DUEL and _tube)
 	if redraw.is_valid():
 		redraw.call()
 	match _state:

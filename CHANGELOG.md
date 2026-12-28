@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.203 (Dec 28): Overwatch works from behind cover
+Casper: "if a trooper is in cover but they overwatch an area they can see, I'd like them to still be triggered and the trooper steps out of cover to shoot at them, id also like it to be random whether thats a mini cutscene like the RPS-6 or not"
+
+- **A man behind something tall is triggered by whatever he could shoot at in his own turn.** Overwatch only looked straight ahead from his tile, so the rock or the wall he stood behind blocked all of it. It now counts what he sees by stepping out to either side. The cone on the ground shows those tiles too, so you see what he covers before you set it.
+- **The droids have the same rule.** One behind a wall can step out and fire at a man who runs past. Their cones show it.
+- **He steps out while the droid is still running,** his rifle follows it, he fires, and he goes back behind his cover.
+- **Nobody stops to be shot at any more.** A droid (or a clone) that walked into a cone used to stand still until the shot had been fired. It's hit on the run now, and falls the way it was going. If the shot goes wide it runs straight on.
+- If the corner of a rock is in the way of the bolt, or the watcher isn't out yet, he lets the droid come a tile or two further and fires then.
+- **Now and then it plays as a little cutscene:** the camera comes in on him as he steps out, then cuts to the droid as it's hit, in slow motion. About 4 shots in 10, at most one in a turn of the droids, only your own men's. A click or a key skips it.
+- Fixed on the way: bolts that missed somebody on the run could fly to the cover at the end of his way, and turrets turned to where he was going instead of where he was.
+- Fights are as hard as before: 351 of 400 test missions won with it, 348 without.
+
 ## v0.202 (Dec 28): The music fades out of the shuttle landing
 Casper, after boarding a prize: "The music needs to fade from when they leave the Nu Class shuttle to when they start the battle, it currently just cuts off."
 
