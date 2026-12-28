@@ -177,7 +177,7 @@ func _lift() -> void:
 		_next()
 		return
 	Sfx.battle_music(true, "ground")
-	cin.play([{"shot": "ground_embark", "opts": {"party": Soi.team("a"), "outside": Soi.WORLD, "also": 1, "hour": "dusk"}}],
+	cin.play([{"shot": "ground_embark", "opts": {"party": Soi.packed(Soi.team("a")), "outside": Soi.WORLD, "also": 1, "hour": "dusk"}}],
 		"Team A", "%d aboard" % Soi.team("a").size(), _next)
 
 
@@ -199,7 +199,18 @@ func _part(file: String) -> void:
 
 func _args() -> Dictionary:
 	if at != "shot":
-		return {"team": Soi.team("a")}
+		var two := Soi.team("a")
+		var left := []
+		if at == "climb":
+			# (whoever went down in front of the tower stays there: the other one
+			# goes up by himself, with the pack)
+			var down: Array = Soi.state().get("down", []).map(func(u): return int(u))
+			var up := two.filter(func(t): return not int(t.get("uid", -1)) in down)
+			if not up.is_empty():
+				left = two.filter(func(t): return int(t.get("uid", -1)) in down).map(func(t): return int(t.uid))
+				two = up
+			Soi.state().left = left
+		return {"team": Soi.packed(two), "left": left.size()}
 	var all := Soi.everybody()
 	return {"gunner": all[0], "men": Beside.men("496") + all.slice(1)}
 
@@ -228,14 +239,20 @@ func _fight(which: String) -> void:
 	if _ended:
 		return
 	var s := Soi.state()
-	var with := {"men": Soi.team("a"), "hurt": Soi.patched(), "caught": s.get("caught", false)}
+	var two := Soi.packed(Soi.team("a"))
+	var with := {"men": two, "hurt": Soi.patched(), "caught": s.get("caught", false)}
 	match which:
 		"hold":
 			with.men = Soi.team("b")
-			with.later = Soi.team("a")
+			with.later = two
 			with.tanks = SoiFight.TANKS - int(s.get("rigged", 0))
 		"guns":
-			with.men = Soi.everybody()
+			# (each in his place, whoever has the pack with it on)
+			with.men = Soi.everybody().map(func(t):
+				for e in two:
+					if int(e.uid) == int(t.uid):
+						return e
+				return t)
 	_fought = with.men + with.get("later", [])
 	main.battle.start_soi(which, with)
 	await get_tree().process_frame

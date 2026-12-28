@@ -2,7 +2,7 @@ extends SoiLand
 ## [place soi_ridge]: the ledge over Jygat where the Republic's cannons stand,
 ## late in the morning, with the valley in front of it and the droids' fortress
 ## on the plateau across, 340 metres off: the wall, the barracks, the command
-## hub and the tower, whose array is gone. SoiGunner shoots at it from here.
+## hub and what is left of the tower. SoiGunner shoots at it from here.
 ##
 ## North is -z, as everywhere. The gun is at the middle of the ledge.
 ## [place soi_ridge after]: the hub is a heap already (the last scene).
@@ -87,7 +87,7 @@ func _after() -> void:
 	mark("far_b", on(5.6, 0.3), 172.0)
 	mark("far_c", on(4.6, 1.2), 232.0)
 	mark("far_d", on(6.3, -1.4), 178.0)
-	mark("sit", on(-6.7, 3.0), 160.0)
+	mark("sit", on(-7.95, 2.7), 152.0)
 	mark("up1", on(-3.4, 8.6), 180.0)
 	mark("up2", on(-5.0, 9.4), 180.0)
 	mark("up3", on(-6.4, 8.8), 180.0)
@@ -342,7 +342,8 @@ func _hub(c: Node3D) -> void:
 	blocks.append(AABB(at + Vector3(-s.x * 0.5, -1.0, -s.z * 0.5), Vector3(s.x, s.y + 1.0, s.z)))
 
 
-## Team A's work: the tower without its array, still burning at the top.
+## Team A's work: the tower went straight down, floor on floor. What is left:
+## its foot, four legs broken off at different heights, and the heap between them.
 func _stump(c: Node3D) -> void:
 	var at := Vector3(34.0, 0, -4.0) + Vector3(-22.0, 0, 0)
 	var k := CompoundKit.Kit.new()
@@ -350,28 +351,31 @@ func _stump(c: Node3D) -> void:
 	k.post(at, [[7.0, 7.0, -1.0, steel("trim"), 0.6, 0.0], [6.4, 6.4, 2.0, steel("wall"), 0.2, 0.0], [5.0, 5.0, 6.0, steel("wall"), 0.0, 0.0], [5.4, 5.4, 7.0, steel("trim"), 1.0, 0.0], [5.4, 5.4, 8.0, steel("trim"), 0.0, 0.0]], 1.2)
 	k.commit(c)
 	var iron := worn(Color("4c535c"), 2.6, 0.9, 0.6, 0.35, 0.0)
-	var high := 62.0
-	for x in [-1.0, 1.0]:
-		for z in [-1.0, 1.0]:
-			_beam(c, at + Vector3(x * 4.4, 7.0, z * 4.4), at + Vector3(x * 2.2, high, z * 2.2), 0.8, iron)
-	var n := 9
-	for i in n:
-		var a := i / float(n)
-		var b := (i + 1) / float(n)
-		var wa := lerpf(4.4, 2.2, a)
-		var wb := lerpf(4.4, 2.2, b)
-		var ya := lerpf(7.0, high, a)
-		var yb := lerpf(7.0, high, b)
-		for e in [[Vector3(-wa, ya, wa), Vector3(wb, yb, wb)], [Vector3(wa, ya, wa), Vector3(wb, yb, -wb)], [Vector3(-wa, ya, -wa), Vector3(-wb, yb, wb)], [Vector3(-wb, yb, wb), Vector3(wb, yb, wb)], [Vector3(-wb, yb, -wb), Vector3(-wb, yb, wb)], [Vector3(wb, yb, -wb), Vector3(wb, yb, wb)]]:
-			_beam(c, at + e[0], at + e[1], 0.35, iron)
-	# What is left of the deck, bent over the side the array went.
-	var deck := MeshInstance3D.new()
-	deck.mesh = ShipKit.box(Vector3(8.0, 0.8, 9.0))
-	deck.material_override = iron
-	deck.position = at + Vector3(-1.4, high + 0.2, 0.0)
-	deck.rotation = Vector3(0.05, 0.2, 0.34)
-	c.add_child(deck)
-	smokes.append(FAR + at + Vector3(-2.0, high + 1.5, 0))
+	var legs := [[-1.0, 1.0, 15.0, Vector3(-0.9, 0, 0.7)], [1.0, 1.0, 20.5, Vector3(1.6, 0, 0.4)], [1.0, -1.0, 13.0, Vector3(0.6, 0, -1.4)], [-1.0, -1.0, 26.0, Vector3(1.2, 0, 0.6)]]
+	for e in legs:
+		# (up to where it buckled, and from there the way it was pushed)
+		var foot := at + Vector3(e[0] * 4.4, 7.0, e[1] * 4.4)
+		var bend := foot + Vector3(-e[0] * 0.2, (float(e[2]) - 7.0) * 0.6, -e[1] * 0.2)
+		_beam(c, foot, bend, 0.8, iron)
+		_beam(c, bend, bend + Vector3(0, (float(e[2]) - 7.0) * 0.4, 0) + (e[3] as Vector3) * 1.8, 0.75, iron)
+	for e in [[Vector3(-4.3, 7.4, 4.3), Vector3(4.2, 12.4, 4.2)], [Vector3(4.3, 7.4, 4.3), Vector3(4.4, 12.0, -4.2)], [Vector3(-4.3, 7.4, -4.3), Vector3(-4.2, 11.6, 4.2)], [Vector3(-4.2, 11.8, 4.2), Vector3(3.4, 9.0, 5.2)]]:
+		_beam(c, at + e[0], at + e[1], 0.35, iron)
+	# Its floors, one on the other, and beams out of them every way.
+	var r := RandomNumberGenerator.new()
+	r.seed = 8
+	for i in 7:
+		var floor_ := MeshInstance3D.new()
+		floor_.mesh = ShipKit.box(Vector3(9.4 - i * 0.7, 0.55, 9.0 - i * 0.6))
+		floor_.material_override = iron
+		floor_.position = at + Vector3(r.randf_range(-1.2, 1.2), 7.5 + i * 0.85, r.randf_range(-0.8, 1.6))
+		floor_.rotation = Vector3(r.randf_range(-0.2, 0.2), r.randf_range(-0.5, 0.5), r.randf_range(-0.22, 0.22))
+		c.add_child(floor_)
+	for i in 14:
+		var a := i * TAU / 14.0 + r.randf_range(-0.2, 0.2)
+		var from := at + Vector3(sin(a) * 2.0, 8.0 + r.randf() * 4.0, cos(a) * 2.0)
+		var out := Vector3(sin(a), 0, cos(a)) * r.randf_range(6.0, 11.0)
+		_beam(c, from, Vector3(at.x, 0, at.z) + out + Vector3(0, r.randf_range(0.4, 9.0) if i % 3 > 0 else 12.0 + r.randf() * 3.0, 0), 0.42, iron)
+	smokes.append(FAR + at + Vector3(0.0, 11.0, 1.0))
 	# The dish, where it came down: half through the wall.
 	var wreck := Node3D.new()
 	wreck.position = Vector3(6.0, 2.0, 34.0) + Vector3(-34.0, 0, -6.0)

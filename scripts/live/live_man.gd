@@ -665,7 +665,11 @@ func _floor(delta: float) -> void:
 	if doing == GO and speed > 0.1:
 		var dir := Vector2(sin(yaw), cos(yaw))
 		var on := pos() + dir * speed * 2.0 / CLIMBS
+		var under := y
 		y = (stage.floor_y(on - dir * 0.2) + stage.floor_y(on) + stage.floor_y(on + dir * 0.2)) / 3.0
+		# (off a gunship's deck he drops once he's over its edge, not before)
+		if y < under and stage.place is SoiLand and (stage.place as SoiLand).aboard(pos()):
+			y = under
 	if absf(rig.position.y - _high) > 0.0005:
 		_climb = 0.0   # (somebody put him there)
 	var off := rig.position.y - y

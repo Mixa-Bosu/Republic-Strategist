@@ -2,46 +2,52 @@ class_name SoiSneak
 extends VetPart
 ## Team A, by night, in the snow (Soi's story): two men through the droids'
 ## fort to the foot of the tower. You are the first of them, seen from behind;
-## the other one follows. Nobody is shot: a droid is gone round, waited out, or
-## switched off from behind.
+## the other one follows. A droid is gone round, waited out, or gets a knife in
+## its neck from behind. One that sees you is shot before it can call anybody,
+## twice: the third time they all know.
 ##
 ##   begin({"team": [soldier, soldier]})        dictionaries off the roster
 ##   over({"how": "won", "tanks": 0 to 3, "off": n})       at the ladder, unseen
 ##   over({"how": "caught", "tanks": n, "at": Vector3})    they have you: a fight
 ##
 ## WASD: go. C or Ctrl: low, and up again. Shift: run. E: whatever is there.
-## Low he makes no sound; jogging he is heard a few steps off, running halfway
-## across the yard. Under a lamp he is seen from much further than in the dark.
+## Low he makes no sound; jogging he is heard by whoever he goes past, running
+## a few steps further. Under a lamp he is seen from much further than in the
+## dark. The search lamp calls nobody: it only sends the nearest to have a look.
 ## The rounds are written down here; the place itself is soi_fort.
 
 const TANKS := 3                 ## so many charges to spare
-const DARK := 0.60               ## how far they see you in the dark, next to a lamp's light
-const NEAR := 1.15               ## metres off a thing to use it
-const LADDER_NEAR := 1.3
-const WAKES := 0.62              ## of the hall a second, jogging in it
-const SETTLES := 0.09
-const FINDS := 9.0               ## metres from which one sees that another stands there asleep
+const STRIKES := 3               ## the so-manieth droid that sees you gives the alarm
+const DARK := 0.62               ## how far they see you in the dark, next to a lamp's light
+const FAR := 12.5                ## metres they see a man who stands in the light, and one who is low
+const FAR_LOW := 8.5
+const DULL := 1.35               ## how much longer they need than a droid of the veteran's chapter
+const NEAR := 1.5                ## metres off a thing to use it
+const LADDER_NEAR := 1.9
+const GRABS := 1.9               ## metres off a droid's back
+const WAKES := 0.26              ## of the hall a second, jogging in it
+const SETTLES := 0.12
+const FINDS := 8.0               ## metres from which one sees that another lies there
 
 ## kind, paint, light, way there and back or round, its points (x, z, seconds it
 ## waits there, which way it looks then)
 const ROUNDS := [
-	["road", "b1", "snow", true, false, [[-6.4, 36.4, 2.4, 200.0], [12.6, 35.4, 2.6, 60.0]]],
-	["gate_l", "b1", "snow", false, false, [[8.0, 30.0, 0.0, -14.0]]],
-	["gate_r", "b1", "snow", false, false, [[13.9, 30.0, 0.0, 12.0]]],
-	["wall", "b1", "snow", false, false, [[4.8, 25.9, 2.2, 90.0], [-7.0, 26.0, 2.4, 180.0]]],
-	["tanks", "b1", "snow", true, false, [[-0.5, 22.9, 1.6, 300.0], [-0.5, 14.5], [6.2, 14.5], [6.3, 20.4, 1.6, 40.0]]],
-	["crates", "b1", "snow", false, true, [[-6.9, 4.3, 1.4, 270.0], [-6.5, 12.0], [-1.3, 12.0, 1.6, 40.0], [-1.3, 4.3]]],
-	["door", "b1", "snow", false, false, [[2.4, 3.3, 0.0, 0.0]]],
-	["hall", "oom", "commander", false, true, [[-9.6, -5.0], [9.2, -5.0, 2.0, 180.0], [9.2, -9.1], [-9.6, -9.1, 2.0, 0.0]]],
-	["alley", "b2", "snow", true, false, [[14.3, -1.0, 2.6, 0.0], [14.2, -16.6, 2.8, 160.0]]],
-	["yard", "b1", "snow", true, true, [[-4.4, -27.4], [4.2, -26.4, 1.4, 30.0], [3.6, -39.8, 1.6, 200.0], [-3.8, -36.8]]],
-	["ladder", "b1", "snow", false, false, [[11.6, -28.6, 2.2, 0.0], [3.4, -30.8, 2.6, 270.0]]],
-	["hub", "b2", "snow", false, false, [[-4.4, -33.6, 0.0, 62.0]]],
+	["road", "b1", "snow", true, false, [[-5.0, 32.6, 3.0, 70.0], [13.0, 33.2, 4.0, 60.0]]],
+	["gate", "b1", "snow", false, false, [[13.9, 30.0, 0.0, 12.0]]],
+	["tanks", "b1", "snow", true, false, [[-20.0, 14.2, 3.4, 270.0], [-5.6, 14.2, 3.0, 90.0]]],
+	["stores", "b1", "snow", false, true, [[14.8, 23.6, 2.4, 60.0], [24.0, 22.2], [23.8, 5.4, 3.0, 40.0], [12.4, 4.4, 2.0, 100.0], [12.4, 14.0]]],
+	["door", "b1", "snow", false, false, [[-15.4, 3.6, 3.4, 300.0], [3.0, 3.6, 3.0, 60.0]]],
+	["hall", "oom", "commander", false, true, [[-9.6, -5.0], [9.2, -5.0, 2.4, 180.0], [9.2, -9.1], [-9.6, -9.1, 2.4, 0.0]]],
+	["west", "b1", "snow", true, false, [[-21.6, 0.6, 3.4, 330.0], [-19.4, -16.4, 3.4, 150.0]]],
+	["east", "b2", "snow", true, false, [[20.6, -0.8, 3.6, 20.0], [20.4, -16.6, 3.6, 160.0]]],
+	["yard", "b1", "snow", false, false, [[-9.6, -23.6, 3.0, 60.0], [-8.4, -36.6, 3.4, 230.0]]],
+	["tower", "b1", "snow", true, true, [[3.0, -29.2], [14.8, -29.2, 2.0, 20.0], [15.6, -40.6, 3.4, 60.0], [1.4, -40.6, 3.4, 220.0]]],
+	["hub", "b2", "snow", false, false, [[HUB_X, -33.6, 0.0, 90.0]]],
 ]
+const HUB_X := -14.6
 ## Where its housing sits, what it goes over, how wide.
 const LAMPS := [
-	[Vector3(15.2, 6.7, 24.6), [Vector3(-9.0, 0, 13.2), Vector3(-1.4, 0, 13.4), Vector3(6.6, 0, 14.4), Vector3(6.2, 0, 21.4), Vector3(-0.6, 0, 23.6)], 1.9],
-	[Vector3(-6.3, 8.0, -28.0), [Vector3(-2.0, 0, -21.4), Vector3(9.0, 0, -25.6), Vector3(5.0, 0, -29.6), Vector3(-1.4, 0, -38.0)], 1.9],
+	[Vector3(4.4, 6.7, 24.9), [Vector3(-8.0, 0, 17.6), Vector3(3.0, 0, 16.4), Vector3(12.0, 0, 17.4), Vector3(17.4, 0, 9.0), Vector3(6.6, 0, 6.4)], 1.8],
 ]
 
 var team: Array = []
@@ -54,10 +60,10 @@ var eye := VetRunCam.new()
 var pad := Callable()            ## a test plays: () -> {"move": Vector2, "turn": Vector2, "low": bool, "run": bool, "use": bool}
 var clock := 0.0
 var rigged := 0
-var turned_off := 0
+var taken := 0                   ## droids that got the knife
 var hall := 0.0                  ## how awake they are in there, 0 to 1
 var caught := false
-var opened := false              ## the grate is off
+var strikes := 0                 ## droids that have seen you and been shot for it
 var in_yard := false
 var log_: Array = []
 var _busy := true
@@ -69,12 +75,13 @@ var _run := false
 var _near := {}
 var _look := {}                  # watch -> [when, chest, head]
 var _rings: SoiEyes
-var _grate_box: VetDashSolids.Box
 var _circles := {}
 var _hum: Node
 var _mumble := 3.0
 var _hint := 6.5
-var _found := {}                 # one that is switched off -> who is on the way to it
+var _found := {}                 # one that lies there -> true, once somebody has had a look
+var _shots: Array = []           # who is about to be shot: {w, by, left, in}
+var _lamp_for := 0.0             # till the search lamp calls again
 var _over_in := -1.0
 var _them := Vector3.ZERO
 var _up_t := -1.0                # since he took hold of the ladder
@@ -98,15 +105,11 @@ func begin(what := {}) -> void:
 		m._k = 1.0
 		men.append(m)
 	you = men[0]
-	ways = SoiWays.new().setup(place.solids, Rect2(-22, -46, 44, 92))
+	ways = SoiWays.new().setup(place.solids, Rect2(-32, -46, 64, 92))
 	mate = SoiMate.new().setup(men[1], you, ways)
-	mate.must_low = place.low_at
-	for b in place.solids.list:
-		if b.tag == "grate":
-			_grate_box = b
 	_post()
 	eye.setup(cam, place.solids)
-	eye.yaw = deg_to_rad(6.0)
+	eye.yaw = deg_to_rad(-4.0)
 	eye.pitch = -0.12
 	_rings = SoiEyes.new()
 	_rings.cam = cam
@@ -145,9 +148,11 @@ func _post() -> void:
 		w.sees = _sees.bind(w)
 		w.whom = _whom
 		w.route = ways.way
-		w.alarm.connect(func(who: SoiWatch, at: Vector3): _seen_by(who.tag, at))
+		w.far = FAR
+		w.far_low = FAR_LOW
+		w.dull = DULL
+		w.alarm.connect(_spotted)
 		w.noticed.connect(_noticed)
-		w.lost.connect(func(who: SoiWatch): _found.erase(who))
 		w.stepped.connect(func(who: SoiWatch): Sfx.play_from("step_b2" if who.kind == "b2" else "step_b1", place, who.global_position, -11.0, 0.12))
 		if w.kind == "b2":
 			w.ears = 0.7
@@ -160,14 +165,17 @@ func _post() -> void:
 		l.position = e[0]
 		place.add_child(l)
 		l.setup(e[1], e[2])
+		l.sweep = 2.1
+		l.dull = 1.5
+		l.after = 2.0                  # (a man on his way out of it, bent double, is quicker)
 		l.sees = func(a: Vector3, b: Vector3) -> bool: return _clear(a.lerp(b, 0.03), b)
 		l.whom = _whom
-		l.alarm.connect(func(_l: SoiLamp, at: Vector3): _seen_by("lamp", at))
+		l.alarm.connect(_lamp_on)
 		lamps.append(l)
 
 
 func skip() -> void:
-	_end({"how": "won", "tanks": rigged, "off": turned_off})
+	_end({"how": "won", "tanks": rigged, "off": taken})
 
 
 func _end(res: Dictionary) -> void:
@@ -226,23 +234,34 @@ func step(dt: float) -> void:
 	_look_old(dt)
 	var h := _hand() if not _busy else Vector2.ZERO
 	if not caught:
-		you.want = eye.flat(h) if not _busy and not you.busy() else Vector3.ZERO
+		you.want = eye.flat(h) if not _busy and not you.busy() and not _shooting(you) else Vector3.ZERO
 		you.sprint = _run and you.want.length() > 0.1
-		if you.sprint and you.crouched and not place.low_at(you.pos):
+		if you.sprint and you.crouched:
 			you.crouched = false           # (he can't run bent double)
-		you.must_crouch = place.low_at(you.pos + you.vel * 0.12) or place.low_at(you.pos)
 		if not you.busy():
 			you.look = you.pos + Vector3.UP * 1.4 + eye.ahead() * 8.0
-		_things()
+		if _shooting(you):
+			_near = {}
+		else:
+			_things()
 	you.tick(dt)
-	mate.tick(dt)
+	if _shooting(mate.man):
+		mate.man.want = Vector3.ZERO
+		mate.man.tick(dt)
+	else:
+		mate.tick(dt)
 	for w in watches:
 		if w.has_meta("away"):
 			continue
 		w.tick(dt)
-		_circles[w][0] = Vector2(w.global_position.x, w.global_position.z)
+		if w.broken:
+			place.circles.erase(_circles[w])      # (you can walk where it stood)
+		else:
+			_circles[w][0] = Vector2(w.global_position.x, w.global_position.z)
 	for l in lamps:
 		l.tick(dt)
+	_shoots(dt)
+	_lamp_for -= dt
 	if not caught:
 		_asleep(dt)
 		_finds()
@@ -319,33 +338,128 @@ func _asleep(dt: float) -> void:
 		_seen_by("hall", you.pos)
 
 
-## Somebody on his round sees one that stands there with its head on its chest.
+## Somebody on his round sees one that lies there: it goes and has a look, and
+## then about, once.
 func _finds() -> void:
-	for w in watches:
-		if w.is_off() or w.held or w.state == SoiWatch.SEEN:
+	if int(clock * 30.0) % 6 != 0:
+		return
+	for o in watches:
+		if not o.broken or _found.has(o):
 			continue
-		for o in watches:
-			if not o.is_off():
+		for w in watches:
+			if w.is_off() or w.held or not w.state in [SoiWatch.ROUND, SoiWatch.STOP, SoiWatch.FIXED] or w.global_position.distance_to(o.global_position) > FINDS:
 				continue
-			var d := o.global_position.distance_to(w.global_position)
-			if _found.get(w) == o:
-				if d < 1.5 and w.state in [SoiWatch.SEARCH, SoiWatch.CHECK]:
-					_found.erase(w)
-					o.wake()
-					Sfx.play_from("radio_droid", place, o.global_position, -6.0, 0.1)
-					_note("woken " + o.tag)
-				continue
-			if d > FINDS or _found.values().has(o) or absf(rad_to_deg(angle_difference(w.yaw + w.head, atan2(o.global_position.x - w.global_position.x, o.global_position.z - w.global_position.z)))) > 40.0:
-				continue
-			if int(clock * 5.0) % 3 != 0 or not _clear(w.eyes(), o.eyes()):
-				continue
-			_found[w] = o
-			w.hears(o.global_position)
+			var d := o.global_position - w.global_position
+			if absf(rad_to_deg(angle_difference(w.yaw + w.head, atan2(d.x, d.z)))) < 45.0 and _clear(w.eyes(), o.global_position + Vector3.UP * 0.35):
+				_found[o] = true
+				w.hears(o.global_position)
+				_note("%s finds %s" % [w.tag, o.tag])
+				break
 
 
 func _noticed(w: SoiWatch, _at: Vector3) -> void:
 	Sfx.play_from("radio_droid", place, w.global_position + Vector3.UP * 1.6, -9.0, 0.12, 1.05)
 	_note("noticed by " + w.tag)
+
+
+## One of them has seen you. It gets no further than that: whichever of the two
+## has it in his sights fires. The third time it is too many.
+func _spotted(w: SoiWatch, at: Vector3) -> void:
+	if caught or ended:
+		return
+	strikes += 1
+	_note("spotted by %s (%d)" % [w.tag, strikes])
+	if strikes >= STRIKES:
+		_seen_by(w.tag, at)
+		return
+	Sfx.play_from("radio_droid", place, w.global_position + Vector3.UP * 1.6, -5.0, 0.1, 1.2)
+	var by := mate.man if _may_shoot(mate.man, w) else you
+	if by == you and you.mode == SoiMan.WORK:
+		you.stop_it()              # (the charge waits; a knife that is on its way doesn't)
+		eye._swing = null
+	_shots.append({"w": w, "by": by, "left": 4 if w.kind == "b2" else 1, "in": 0.42, "for": 0.0})
+	_goals()
+
+
+## Has he a line to it, past your head too?
+func _may_shoot(m: SoiMan, w: SoiWatch) -> bool:
+	var a := m.chest() + Vector3.UP * 0.3
+	var b := w.global_position + Vector3.UP * 1.3
+	return not m.busy() and _clear(a, b) and Geometry3D.get_closest_point_to_segment(you.head_at(), a, b).distance_to(you.head_at()) > 0.62
+
+
+func _shooting(m: SoiMan) -> bool:
+	return _shots.any(func(e): return e.by == m)
+
+
+func _shoots(dt: float) -> void:
+	for e: Dictionary in _shots.duplicate():
+		var w: SoiWatch = e.w
+		var m: SoiMan = e.by
+		if m.busy() and not caught and is_instance_valid(w) and not w.is_off() and not e.has("hits"):
+			continue                   # (once his hands are free)
+		e["for"] += dt
+		if caught or not is_instance_valid(w) or w.is_off():
+			m.foe = null
+			m.turn_to = null
+			_shots.erase(e)
+			continue
+		if e.has("hits"):
+			e["hits"] -= dt
+			if e["hits"] <= 0.0:
+				w.breaks("death_front_head" if absf(rad_to_deg(angle_difference(w.yaw, atan2(m.pos.x - w.global_position.x, m.pos.z - w.global_position.z)))) < 90.0 else "death_back")
+				Sfx.play_from("power_down", place, w.global_position + Vector3.UP, -9.0, 0.05, 1.4)
+				_dropped(w)
+			continue
+		var at := w.global_position + Vector3.UP * 1.28
+		m.foe = at
+		m.turn_to = at
+		m.want = Vector3.ZERO
+		w.spot = m.chest()
+		e["in"] -= dt
+		# (turned to it, and the rifle off his back again)
+		if e["in"] > 0.0 or (absf(angle_difference(m.yaw, atan2(at.x - m.pos.x, at.z - m.pos.z))) > 0.25 or m.rig.across > 0.1) and e["for"] < 1.4:
+			continue
+		if _fx == null:
+			_fx = BattleFx.new()
+			_fx.dust = Color("9aa0ae")
+			place.add_child(_fx)
+		m.fire(_fx)
+		e["in"] = 0.16
+		e["left"] -= 1
+		var flies := m.pos.distance_to(at) / 62.0
+		get_tree().create_timer(flies).timeout.connect(func():
+			if is_instance_valid(_fx):
+				_fx.sparks(at, (m.pos - at).normalized() + Vector3.UP * 0.4, 14, Color(1.0, 0.6, 0.35), 0.8))
+		if e.left <= 0:
+			e["hits"] = flies
+
+
+## It is down. Whoever stands near it comes to look.
+func _dropped(w: SoiWatch) -> void:
+	_note("shot " + w.tag)
+	for o in watches:
+		if o != w and not o.is_off() and o.global_position.distance_to(w.global_position) < FINDS:
+			o.hears(w.global_position)
+	if strikes == 1:
+		_say("shot1", "Dropped it. The wind covered that one. Stay low.")
+	else:
+		_say("shot2", "That's two. One more and the whole fort knows.")
+
+
+## The search lamp has you: the two nearest come to see what that was.
+func _lamp_on(l: SoiLamp, at: Vector3) -> void:
+	l.lets_go(2.6)
+	if caught or _lamp_for > 0.0:
+		return
+	_lamp_for = 7.0
+	_note("in the lamp")
+	Sfx.play_from("radio_droid", place, at + Vector3.UP * 2.0, -8.0, 0.1, 0.9)
+	var near: Array = watches.filter(func(w): return not w.is_off() and not w.held and w.kind != "oom" and w.global_position.distance_to(at) < 26.0)
+	near.sort_custom(func(a, b): return a.global_position.distance_to(at) < b.global_position.distance_to(at))
+	for w: SoiWatch in near.slice(0, 2):
+		w.hears(at)
+	_say("lamp", "Out of that light. They're coming to look.")
 
 
 ## They have him.
@@ -359,6 +473,7 @@ func _seen_by(who: String, at: Vector3) -> void:
 	hud.goal("")
 	hud.goals([])
 	you.stop_it()
+	eye._swing = null              # (nor is the picture on its way round to what he worked at)
 	mate.man.stop_it()
 	you.want = Vector3.ZERO
 	you.crouched = true
@@ -432,7 +547,7 @@ func _gone() -> void:
 	_busy = true
 	if DisplayServer.get_name() != "headless":
 		await hud.fade_out(0.35)
-	_end({"how": "caught", "tanks": rigged, "off": turned_off, "at": you.pos})
+	_end({"how": "caught", "tanks": rigged, "off": taken, "at": you.pos})
 
 
 # ================================================================ what there is to do
@@ -444,13 +559,11 @@ func _things() -> void:
 		return
 	var p := you.pos
 	for w in watches:
-		if w.kind != "b2" and not w.is_off() and not w.held and w.behind(p, 1.4) and _clear(you.chest(), w.global_position + Vector3.UP * 1.3):
-			_near = {"text": "Switch off", "do": _switch.bind(w)}
-	if _near.is_empty() and not opened and p.distance_to(place.marks.grate.origin) < 1.0:
-		_near = {"text": "Pull the grate", "do": _pull}
+		if w.kind != "b2" and not w.is_off() and not w.held and w.behind(p, GRABS, 80.0) and _clear(you.chest(), w.global_position + Vector3.UP * 1.3):
+			_near = {"text": "Take down", "do": _knife.bind(w)}
 	if _near.is_empty() and rigged < TANKS:
 		for t: Dictionary in place.tanks:
-			if not t.done and SoiMate._flat(p, _by_tank(t)) < NEAR:
+			if not t.done and SoiMate._flat(p, _by_tank(t).by) < NEAR:
 				_near = {"text": "Rig tank", "do": _rig_tank.bind(t)}
 	if _near.is_empty() and SoiMate._flat(p, place.LADDER) < LADDER_NEAR:
 		_near = {"text": "Climb", "do": _climb}
@@ -459,55 +572,35 @@ func _things() -> void:
 		_near = {}
 
 
-func _switch(w: SoiWatch) -> void:
+func _knife(w: SoiWatch) -> void:
 	var low := you.crouched
 	you.crouched = false
-	you.switch_off(w, func(): you.crouched = low)
+	you.take_down(w, func(): you.crouched = low)
 	you.job["click"] = func():
-		turned_off += 1
-		_note("off " + w.tag)
-		Sfx.play_from("switches", place, w.global_position + Vector3.UP * 1.5, -2.0, 0.05)
+		taken += 1
+		_note("down " + w.tag)
+		Sfx.play_from("hammer_metal", place, w.global_position + Vector3.UP * 1.5, -13.0, 0.08, 1.5)
 		Sfx.play_from("power_down", place, w.global_position + Vector3.UP * 1.5, -12.0, 0.05, 1.5)
-		if turned_off == 1:
-			_say("off", "Huh. They really do have a switch.")
+		if taken == 1:
+			_say("off", "Clean. One less to walk past.")
 
 
-func _pull() -> void:
-	var g: Node3D = place.grate
-	var at: Vector3 = g.position
-	var hold := func() -> Vector3: return g.to_global(Vector3(0.0, 0.62, 0.05))
-	_say("grate", "Easy. Those hinges are older than us.")
-	Sfx.play_from("hull_whine", place, at, -20.0, 0.1, 1.7)
-	you.work({"at": Vector3(at.x, 0, at.z + 0.66), "face": at, "point": hold, "secs": 1.5, "kneel": true, "wide": 0.34, "fiddles": 0.3, "lean": 0.0,
-		"does": func(k: float): g.position.z = at.z + 0.16 * smoothstep(0.35, 0.9, k),
-		"done": func():
-			Sfx.play_from("hammer_metal", place, at, -18.0, 0.1, 0.8)
-			var tw := g.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-			tw.tween_property(g, "position", Vector3(at.x - 1.62, 0.02, at.z + 0.42), 0.7)
-			tw.tween_property(g, "rotation", Vector3(-0.2, 0.12, 0.0), 0.7)
-			opened = true
-			place.solids.drop("grate")
-			place.solids.plan(place.boxes)
-			if _grate_box != null:
-				ways.opened(_grate_box)
-			_note("grate")
-			_goals()})
-
-
-## Where he kneels at a tank.
-func _by_tank(t: Dictionary) -> Vector3:
-	var n: Node3D = t.node
-	var out := -n.global_basis.z.normalized()
-	return Vector3(t.at.x, 0, t.at.z) + out * 0.66
+## The place on it that is nearest to you: {at, out, by}.
+func _by_tank(t: Dictionary) -> Dictionary:
+	var best: Dictionary = t.spots[0]
+	for e: Dictionary in t.spots:
+		if SoiMate._flat(you.pos, e.by) < SoiMate._flat(you.pos, best.by):
+			best = e
+	return best
 
 
 func _rig_tank(t: Dictionary) -> void:
-	var n: Node3D = t.node
-	var out := -n.global_basis.z.normalized()
+	var e := _by_tank(t)
+	var out: Vector3 = e.out
 	var c := SoiKit.charge()
 	place.add_child(c)
-	var at: Vector3 = t.at
-	you.work({"at": _by_tank(t), "face": at, "point": at + out * 0.06, "secs": 1.9, "kneel": true, "thing": c, "down": Transform3D(Basis.looking_at(-out, Vector3.UP), at),
+	var at: Vector3 = e.at
+	you.work({"at": e.by, "face": at, "point": at + out * 0.06, "secs": 1.5, "kneel": true, "thing": c, "down": Transform3D(Basis.looking_at(-out, Vector3.UP), at),
 		"done": func():
 			t.done = true
 			rigged += 1
@@ -517,6 +610,7 @@ func _rig_tank(t: Dictionary) -> void:
 			if rigged == TANKS:
 				_say("tanks", "That's the last of the spares.")})
 	Sfx.play_from("grenade_arm", place, at, -12.0)
+	eye.side_on(e.by, atan2(-out.x, -out.z))
 
 
 func _climb() -> void:
@@ -568,25 +662,29 @@ func _upward(dt: float) -> void:
 func _tops() -> void:
 	if DisplayServer.get_name() != "headless":
 		await hud.fade_out(1.2)
-	_end({"how": "won", "tanks": rigged, "off": turned_off})
+	_end({"how": "won", "tanks": rigged, "off": taken})
 
 
 # ================================================================ where he is, what is said
 
 func _where() -> void:
 	var p := you.pos
-	if not in_yard and opened and p.z < place.SOUTH - 1.6:
+	if clock > 2.5:
+		_say("hole", "There's a hole in their wall. How thoughtful.")
+	if not in_yard and p.z < place.SOUTH - 1.0:
 		in_yard = true
 		_note("in")
 		_goals()
 		_say("in", "Five tanks, three spare charges. Up to you.")
-	if not opened and p.z < 37.5:
+	if not in_yard and p.z < 39.0:
 		_say("road", "Wait till that light turns round.")
-	if in_yard and p.z < 7.0:
-		if p.x < 6.0:
+	if in_yard:
+		if absf(p.x) < 7.0 and p.z < 9.0 and p.z > 0.0:
 			_say("hall", "They're asleep in there. Slowly does it.")
-		elif p.x > 11.0:
-			_say("alley", "Super in the alley. No sneaking up on that one.")
+		elif p.x > 12.0 and p.z < 9.0:
+			_say("east", "Super on this side. Don't try the knife on that one.")
+		elif p.x < -11.0 and p.z < 1.0:
+			_say("west", "Just the one light on this side.")
 	if p.z < place.BACK - 1.0:
 		_say("tower", "There it is. That's a long way up.")
 		if not _said.has("goal2"):
@@ -595,14 +693,12 @@ func _where() -> void:
 
 
 func _goals() -> void:
-	if not opened:
-		hud.goals([["Reach the drain", false]])
-		return
-	if not in_yard:
-		hud.goals([["Get through the drain", false]])
-		return
-	var rows := [["Climb the tower" if _said.has("goal2") else "Reach the tower", false]]
-	rows.append(["Optional: Rig tanks: %d/%d" % [rigged, TANKS], rigged >= TANKS])
+	var rows := [["Get in through the hole in the wall", false]]
+	if in_yard:
+		rows = [["Climb the tower" if _said.has("goal2") else "Reach the tower", false],
+			["Optional: Rig tanks: %d/%d" % [rigged, TANKS], rigged >= TANKS]]
+	if strikes > 0:
+		rows.append(["Spotted: %d/%d" % [strikes, STRIKES], false])
 	hud.goals(rows)
 
 
@@ -630,29 +726,20 @@ func _sounds(dt: float) -> void:
 			return
 
 
-## Which part of the fort that is: one is not seen from another over its wall.
-func _part_of(p: Vector3) -> int:
-	if p.z > place.SOUTH:
-		return 0
-	if p.z > place.MID:
-		return 1
-	if p.z < place.BACK:
-		return 4
-	return 2 if absf(p.x) < place.HALL else 3
-
-const OPEN := [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4]]
-
-
-## Nobody is drawn who is behind a wall anyway, and the other one isn't with
-## the camera in him.
+## Nobody is drawn who is behind the hall's walls anyway, and the other one
+## isn't with the camera in him.
 func _hidden() -> void:
 	var c := cam.global_position
-	var here := _part_of(c)
+	var here: bool = place.inside(c)
 	for w in watches:
-		var there := _part_of(w.global_position)
-		var a := mini(here, there)
-		var b := maxi(here, there)
-		w.visible = here == there or [a, b] in OPEN and (a != 0 or c.distance_to(place.marks.grate.origin) < 9.0)
+		if w.has_meta("away"):
+			continue
+		if here == place.inside(w.global_position):
+			w.visible = here or w.global_position.distance_to(c) < 48.0
+		else:
+			# (through a door: one of the two has to be near it)
+			var o := w.global_position if here else c
+			w.visible = minf(absf(o.x - place.DOOR_S) + absf(o.z - place.MID), absf(o.x - place.DOOR_N) + absf(o.z - place.BACK)) < 16.0
 	var m := mate.man.pos
 	mate.man.rig.visible = Vector2(c.x - m.x, c.z - m.z).length() > 0.62 or c.y > m.y + 2.1
 

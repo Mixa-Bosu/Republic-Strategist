@@ -15,6 +15,7 @@ extends VetPart
 
 const FAST := 200.0              ## metres a second the shell leaves with
 const FALL := 9.8
+const THICK := [0.75, 2.4]       ## metres its bolt is drawn thick: near, and as far as they shoot
 const MARK := 0.6                ## degrees from one mark in the sight to the next
 const EYE := Vector3(1.12, 2.02, 0.55)       ## from the gun's middle, the gun pointing north
 const AIMED_AT := 330.0          ## how far off the barrel and the sight meet
@@ -72,6 +73,7 @@ func begin(what := {}) -> void:
 	fx = BattleFx.new()
 	fx.dust = Color("c8d0dc")
 	place.add_child(fx)
+	HeavyBolt.warm(cam)
 	_stand_them(three)
 	for i in range(1, place.route.size()):
 		_long += place.route[i].distance_to(place.route[i - 1])
@@ -86,7 +88,7 @@ func begin(what := {}) -> void:
 	hud.fade_in(1.4)
 	_busy = false
 	_say_in(1.2, "piton", "She's ours again. Loaded, too. They left us a present.")
-	_say_in(3.4, "drift", "Hub's the big one, left of the tower. Put it on the fourth mark and send it.")
+	_say_in(3.4, "drift", "Hub's the big one, left of what used to be the tower. Put it on the fourth mark and send it.")
 
 
 ## Where each of them is, and at what. Two next to each other never do the same.
@@ -205,7 +207,7 @@ func fire() -> bool:
 	shells += 1
 	var from: Vector3 = place.barrel.to_global(place.tip)
 	var way := (eye() + ahead() * AIMED_AT - from).normalized()
-	fx.muzzle(from, way, Color("7fc4ff"), 4.0)
+	HeavyBolt.muzzle(fx, from, way, false, THICK[0])
 	fx.puff(from, 7, Color(0.8, 0.84, 0.9, 0.5), 1.6, 1.0, 1.4)
 	Sfx.play("tank_cannon", 1.0, 0.05)
 	_shell(from, way * FAST, false)
@@ -213,27 +215,27 @@ func fire() -> bool:
 
 
 func _shell(from: Vector3, v: Vector3, red: bool) -> void:
-	var n := Node3D.new()
-	var m := MeshInstance3D.new()
-	var c := CapsuleMesh.new()
-	c.radius = 0.22
-	c.height = 5.0
-	c.radial_segments = 10
-	c.rings = 3
-	m.mesh = c
-	m.rotation.x = PI * 0.5
-	m.material_override = Models.glow(Color("ff5038") if red else Color("8fd0ff"), 6.0)
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.add_child(m)
+	var n := HeavyBolt.make(red)
 	place.add_child(n)
 	_flying.append({"node": n, "p": from, "v": v, "t": 0.0, "red": red})
 	_put(_flying[-1])
 
 
 func _put(s: Dictionary) -> void:
-	(s.node as Node3D).look_at_from_position(s.p, s.p + s.v, Vector3.UP if absf((s.v as Vector3).normalized().y) < 0.98 else Vector3.RIGHT)
-	# (it grows a little with the distance: a spark at 300 metres is no spark at all)
-	(s.node as Node3D).scale = Vector3.ONE * lerpf(1.0, 2.6, clampf(float(s.t) / 1.6, 0.0, 1.0))
+	var n: HeavyBolt = s.node
+	var d := (s.p as Vector3).distance_to(eye())
+	# (thicker the further off it is: a spark at 300 metres is no spark at all)
+	# You look right along its way, where the longest bolt is only a ball: so it
+	# is drawn a bit across it, its tail to where it came from.
+	var b := cam.global_basis
+	var across := (b.x * 0.45 + b.y * 0.6) if not s.red else -b.y * 0.6
+	var way := (s.v as Vector3).normalized() + across * 0.95 * clampf((d - 6.0) / 30.0, 0.0, 1.0)
+	n.put(s.p, way, lerpf(THICK[0], THICK[1] * lerpf(1.6, 1.0, _z), clampf((d - 30.0) / 260.0, 0.0, 1.0)))
+	# It lights the snow while it is near enough to see that.
+	if d < 70.0:
+		n.carry_light(fx, 14.0, 5.0)
+	else:
+		n.drop_light()
 
 
 func _fly(dt: float) -> void:
@@ -268,15 +270,15 @@ func _hits(p: Vector3, red: bool) -> String:
 
 func _lands(s: Dictionary, where: String) -> void:
 	_flying.erase(s)
+	s.node.drop_light()
 	s.node.queue_free()
 	var p: Vector3 = s.p
 	if s.red:
-		_near_miss(p)
+		_near_miss(p, s.v)
 		return
 	var d := p.distance_to(eye())
-	fx.explosion(p, 5.0 if d > 120.0 else 2.2, Color(0.72, 0.86, 1.0), false)
-	fx.explosion(p + Vector3(randf_range(-3, 3), 2.0, 2.0), 3.4 if d > 120.0 else 1.4, Color(1.0, 0.7, 0.36), false)
-	fx.shake = maxf(fx.shake if d < 90.0 else 0.0, 0.0)
+	HeavyBolt.burst(fx, p, (s.v as Vector3).normalized(), "ground" if where == "ground" else "cover", false, 4.5 if d > 120.0 else 2.0, false)
+	fx.shake = 1.2 if d < 90.0 else 0.0
 	_late.append([d / 420.0, func(): Sfx.play("boom_big", lerpf(-1.0, -5.0, clampf(d / 350.0, 0.0, 1.0)), 0.06)])
 	if where == "hub" and place.hub_left > 0:
 		_on_the_hub(p)
@@ -486,7 +488,7 @@ func _red(g: Dictionary) -> void:
 	var to: Vector3 = place.GUN + Vector3(sin(a) * miss, 0.0, -cos(a) * miss * 0.8 - 1.0)
 	to.y = place.land(to.x, to.z)
 	t.recoil()
-	fx.muzzle(from, (to - from).normalized(), Color("ff5a3a"), 4.0)
+	HeavyBolt.muzzle(fx, from, (to - from).normalized(), true, 1.1)
 	var secs := from.distance_to(to) / 150.0
 	var v := (to - from) / secs + Vector3.UP * FALL * secs * 0.5
 	_shell(from, v, true)
@@ -501,11 +503,9 @@ func _gets_up(m: SoiMan) -> void:
 	m.crouched = m.foe != null
 
 
-func _near_miss(p: Vector3) -> void:
+func _near_miss(p: Vector3, v: Vector3) -> void:
 	var d := p.distance_to(eye())
-	fx.explosion(p + Vector3.UP * 0.2, 2.0, Color(1.0, 0.62, 0.34), true)
-	if d > 14.0 or _z < 0.1:      # (a clod right before the glass is a grey box in it)
-		fx.dirt(p, 24, 1.2)
+	HeavyBolt.burst(fx, p + Vector3.UP * 0.2, v.normalized(), "ground", true, 1.9)
 	fx.shake = clampf(1.5 - d * 0.045, 0.3, 1.1)
 	Sfx.play("boom_grenade", lerpf(0.0, -9.0, clampf(d / 50.0, 0.0, 1.0)))
 	if d < 13.0:

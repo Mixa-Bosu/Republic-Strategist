@@ -2398,7 +2398,7 @@ func _hold_gun() -> void:
 		var held := Basis.looking_at(low, _roll_up(low, Vector3.ZERO, 0.0))
 		basis = Basis(basis.get_rotation_quaternion().slerp(held.get_rotation_quaternion(), clampf(one_hand_w, 0.0, 1.0)))
 	_gun.transform = Transform3D(basis, grip - basis * _grip_at)
-	if _tube_out():
+	if _goes_back():
 		_let_go_of(to_rig)
 		return
 	for bit in _sling:
@@ -2444,7 +2444,7 @@ func _let_go_of(to_rig: Transform3D) -> void:
 
 
 func sling_seen(to_rig: Transform3D) -> void:
-	if _tube_out():
+	if _goes_back():
 		return
 	for bit in _sling:
 		bit.visible = slung > 0.6 and _gun.visible
@@ -2470,6 +2470,7 @@ func _sling_up(to_rig: Transform3D) -> void:
 const ACROSS_AT := Vector3(0.045, -0.07, -0.168)      # the grip, from between his shoulders (his left, up, ahead)
 const ACROSS_WAY := Vector3(-0.60, -0.80, 0.11)       # the way its muzzle points
 const ACROSS_LONG := Vector3(0.10, 0.06, 0.0)         # (a long one hangs higher)
+const ACROSS_Z6 := Vector3(0.24, 0.22, -0.10)         # (... and a Z-6 is as thick as his arm is long)
 var _sway := Vector3.ZERO         # how far it trails its place there, and how fast that goes
 var _sway_v := Vector3.ZERO
 var _tilt := Vector3.ZERO         # ... and its lie (an axis times an angle)
@@ -2479,12 +2480,68 @@ var _hung := false                # it was on its strap last frame too
 var _afoot := 0.0                 # he walks with it, or runs
 var _in_hand := {}                # how his hands were on it when he let go: "l"/"r" -> the hand, in the gun's space
 
+
+# ... And for a man who needs both his hands and has no launcher (SoiMan: up a
+# ladder, at a charge). Casper (Dec 28): "While climbing the blaster strapped to
+# the clones back is floating, has no physics and clips through animations".
+var on_back := false              ## he has it on his back, or is putting it there
+var across := 0.0                 # how far it is on its way there, 0 to 1 (as GunHold.draw)
+const BACK_IN := 0.62             # seconds to swing it round behind him, and to have it in his hands again
+const BACK_OUT := 0.55
+var _pack := -1.0                 # how deep what he has on his back is
+
+
+func _goes_back() -> bool:
+	return _tube_out() or (on_back or across > 0.0) and can_sling()
+
+
+## Is it a rifle on a strap? (Pistols go in their holsters, a Z-6 has its own.)
+func can_sling() -> bool:
+	return not sidearm and SLUNG_BY.has(gun) and _gun != null and _bone.has("chest")
+
+
+func _draw_of() -> float:
+	return tube.draw if _tube_out() else across
+
+
+func _shoulders() -> Vector3:
+	return tube._mid if tube != null else (hold._mid if hold != null and hold._mid != Vector3.ZERO else Vector3(0, 0.1, 0))
+
+
+## So much further behind him his rifle lies, over a backpack.
+func _pack_deep() -> float:
+	if _tube_out():
+		return 0.0
+	if _pack < 0.0:
+		var on := String(Bodygroups.decode(outfit.trim_prefix("clone_unassigned:")).get("back", "none")) if outfit.begins_with("clone_unassigned:") else "none"
+		_pack = float(PACKS.get(on, 0.0)) * size()
+	return _pack
+
+
+const LIES_IN := 0.36                       # the carbine, on his back and over a pack
+const LIES_ON := 0.20
+const LIES_LONG := [0.11, 0.11, 0.0]        # the long ones, or their stocks go in: without a pack, the Z-6 over one, the DC-15A over one
+const PACKS := {"pack": 0.13, "radio": 0.15, "arc": 0.12, "jet": 0.16, "cody": 0.16, "rocket": 0.16}
+
+
 func _across_at() -> Transform3D:
 	var c := chest()
 	var k := size()
-	var mid := c.origin + c.basis * (tube._mid if tube != null else Vector3(0, 0.1, 0))
-	var at := ACROSS_AT + (ACROSS_LONG if gun != "" else Vector3.ZERO)
-	var b := c.basis * Basis.looking_at(ACROSS_WAY.normalized(), Vector3(-0.8, 0.6, 0.0))
+	var mid := c.origin + c.basis * _shoulders()
+	var at := ACROSS_AT + (ACROSS_Z6 if gun == "z6" else (ACROSS_LONG if gun != "" else Vector3.ZERO)) + Vector3.FORWARD * _pack_deep()
+	var way := ACROSS_WAY
+	if not _tube_out():
+		# (nothing else on his back: it lies along it, its muzzle in at his hip)
+		var on := _pack_deep() > 0.0
+		if gun == "":
+			way.z = LIES_ON if on else LIES_IN
+		elif not on:
+			way.z = LIES_LONG[0]
+		else:
+			way.z = LIES_LONG[1 if gun == "z6" else 2]
+			if gun != "z6":
+				at += Vector3.FORWARD * 0.045
+	var b := c.basis * Basis.looking_at(way.normalized(), Vector3(-0.8, 0.6, 0.0))
 	return Transform3D(b, mid + c.basis * (at * k) - b * _grip_at)
 
 
@@ -2528,7 +2585,7 @@ func _on_sling(dt: float) -> void:
 	_afoot = move_toward(_afoot, 1.0 if "walk" in goes or "run" in goes else 0.0, dt * 3.0)
 	# Where it belongs now: from his hands to his side, from there behind him.
 	var place := _round_back()
-	var w := TrooperRig.ease(tube.draw, GunHold.LETS_GO - 0.04, GunHold.LETS_GO + 0.08)      # (in his hand it doesn't swing)
+	var w := TrooperRig.ease(_draw_of(), GunHold.LETS_GO - 0.04, GunHold.LETS_GO + 0.08)      # (in his hand it doesn't swing)
 	if not _hung:
 		_sway = Vector3.ZERO
 		_sway_v = Vector3.ZERO
@@ -2552,7 +2609,7 @@ func _on_sling(dt: float) -> void:
 	var off := c.basis.inverse() * _sway * 0.55
 	off.z = minf(off.z, 0.004)          # (his back is there)
 	off.y = minf(off.y, off.y * 0.3)    # (it hangs on that strap: it pulls down on it, and hardly ever hops up)
-	var turn := _tilt * 0.6 * w
+	var turn := _tilt * (0.6 if _tube_out() else 0.4) * w
 	var b := (Basis(turn.normalized(), turn.length()) if turn.length() > 0.0001 else Basis.IDENTITY) * place.basis
 	var grip := place * _grip_at + c.basis * off * w
 	b = _off_leg(to_rig, grip, b, -c.basis.x)
@@ -2563,7 +2620,7 @@ func _on_sling(dt: float) -> void:
 ## Down at his side it lies against his right leg as he walks, and goes out
 ## with that, not through it. `out`: to his right.
 func _off_leg(to_rig: Transform3D, grip: Vector3, b: Basis, out: Vector3) -> Basis:
-	var w := TrooperRig.ease(tube.draw, 0.03, 0.09) * (1.0 - TrooperRig.ease(tube.draw, 0.62, 0.80))
+	var w := TrooperRig.ease(_draw_of(), 0.03, 0.09) * (1.0 - TrooperRig.ease(_draw_of(), 0.62, 0.80))
 	if w <= 0.0 or not _bone.has("r_calf"):
 		return b
 	var at := ["r_thigh", "r_calf", "r_foot"].map(func(e): return to_rig * _sk.get_bone_global_pose(_bone[e]).origin)
@@ -2590,7 +2647,7 @@ func _own_long() -> float:
 func _round_back() -> Transform3D:
 	var c := chest()
 	var k := size()
-	var mid := c.origin + c.basis * tube._mid
+	var mid := c.origin + c.basis * _shoulders()
 	var ahead := c.basis.z
 	var upright := Basis(Vector3.UP, atan2(ahead.x, ahead.z))      # (it hangs, however he bends)
 	var long := _own_long()
@@ -2619,7 +2676,7 @@ func _round_back() -> Transform3D:
 	ts.append(BEHIND)
 	ps.append(over * _grip_at)
 	qs.append(over.basis.orthonormalized().get_rotation_quaternion())
-	var t := clampf(tube.draw, 0.0, BEHIND)
+	var t := clampf(_draw_of(), 0.0, BEHIND)
 	var b := Basis(GunHold._way_turn(ts, qs, t))
 	return Transform3D(b, GunHold._way_at(ts, ps, t) - b * _grip_at)
 
@@ -2652,27 +2709,33 @@ func _cross_strap(to_rig: Transform3D) -> void:
 		return
 	var c := chest()
 	var k := size()
-	var o := c.origin + c.basis * tube._mid
+	var o := c.origin + c.basis * _shoulders()
 	var on: Array = SLUNG_BY.get(gun, SLUNG_BY[""])
 	var butt := _gun.transform * ((on[0] as Vector3) * k)
 	var front := _gun.transform * ((on[1] as Vector3) * k)
 	var by := [butt]
 	# (Down at his side it goes round his back, not through it; across his back
 	# it is all there is of it.)
-	var side := 1.0 - TrooperRig.ease(tube.draw, 0.57, BEHIND)
+	var side := 1.0 - TrooperRig.ease(_draw_of(), 0.57, BEHIND)
 	var first := o + c.basis * ((CROSS[0] as Vector3) * k)
 	for i in ROUND.size():
 		by.append(butt.lerp(first, (i + 1.0) / (ROUND.size() + 1.0)).lerp(o + c.basis * ((ROUND[i] as Vector3) * k), side))
 	for p in CROSS:
 		by.append(o + c.basis * ((p as Vector3) * k))
+	if not _tube_out():
+		# (and round his hip to where that is behind him)
+		for i in HIP.size():
+			by.append((o + c.basis * ((HIP[i] as Vector3) * k)).lerp(front, side))
 	by.append(front)
-	_strap(by, o + Vector3(0, -0.2, 0) * k, TrooperRig.ease(tube.draw, 0.0, 0.09))
+	_strap(by, o + Vector3(0, -0.2, 0) * k, TrooperRig.ease(_draw_of(), 0.0, 0.09))
 
 
-const SLUNG_BY := {"": [Vector3(0.0, 0.045, 0.205), Vector3(0.0, 0.022, -0.34)], "dc15a": [Vector3(0.0, 0.04, 0.35), Vector3(0.0, 0.0, -0.41)]}      # its two rings
+const SLUNG_BY := {"": [Vector3(0.0, 0.045, 0.205), Vector3(0.0, 0.022, -0.34)], "dc15a": [Vector3(0.0, 0.04, 0.35), Vector3(0.0, 0.0, -0.41)], "z6": [Vector3(0.0, 0.05, 0.40), Vector3(0.0, 0.12, -0.12)]}      # its two rings
 const ROUND := [Vector3(-0.14, -0.17, -0.095), Vector3(-0.02, -0.065, -0.147)]
 const CROSS := [Vector3(0.095, 0.041, -0.130), Vector3(0.098, 0.097, -0.043), Vector3(0.096, 0.095, 0.028), Vector3(0.079, 0.019, 0.104),
 	Vector3(0.031, -0.09, 0.196), Vector3(-0.062, -0.21, 0.185), Vector3(-0.15, -0.32, 0.135)]
+
+const HIP := [Vector3(-0.185, -0.375, 0.05), Vector3(-0.18, -0.415, -0.05), Vector3(-0.13, -0.44, -0.125)]
 
 
 ## The strap over his shoulder, through these points (his own space).
@@ -2693,6 +2756,9 @@ func _strap(by: Array, round = null, wide := 1.0) -> void:
 		var a: Vector3 = by[i]
 		var b: Vector3 = by[i + 1]
 		var way := b - a
+		if way.length() < 0.0005:
+			_sling[i].visible = false
+			continue
 		var up := Vector3.UP if absf(way.normalized().y) < 0.9 else Vector3.BACK
 		if round != null:
 			up = (a + b) * 0.5 - (round as Vector3)
@@ -3090,6 +3156,18 @@ func _weapons(dt: float, w: float, aim: Vector3) -> void:
 		return
 	if tube != null and tube.looking():
 		tube.look_up(_sk, dt)
+	if (on_back or across > 0.0) and can_sling():
+		across = move_toward(across, 1.0 if on_back else 0.0, dt / (BACK_IN if on_back else BACK_OUT))
+		slung = clampf(across / 0.24, 0.0, 1.0)
+		if hold != null and _held_by_layer():
+			hold.step(_sk, dt, 0.0, aim)
+			_let_go_of(global_transform.affine_inverse() * _sk.global_transform)
+		elif body != null:
+			_hold_rifle(0.0, aim)
+		else:
+			_place_gun()
+		_on_sling(dt)
+		return
 	if _held_by_layer():
 		hold.step(_sk, dt, w, aim)
 		return

@@ -6,11 +6,22 @@ const RUNG := 0.38               ## metres from one rung to the next: one step o
 const RAIL := 0.27               ## half the ladder's width
 
 
+const WAY := 0.40                ## half the way through between the rails at the top of one (`floor_`)
+const GRAB := 1.02               ## and how high those are over the floor up there
+const DEEP := 0.52               ## ... and how far they go in over it
+
+
 ## A ladder up along y from `at`: rails, rungs, what holds it, hoops of a cage
 ## from three metres up. `at` is the middle of its foot; he stands south of it.
-static func ladder(set_: LiveSet, at: Vector3, high: float, cage := true, up: Node3D = null, off := 0.5) -> void:
+static func ladder(set_: Node3D, at: Vector3, high: float, cage := true, up: Node3D = null, off := 0.5, floor_ := 0.0) -> void:
 	## off: how far behind it stands what it is fixed to, above the first three metres
+	## floor_: how high the floor is he gets off at. No rungs above that: its rails
+	## go apart, on up and in over the floor, and he walks between them (Casper,
+	## Dec 28: "When they get off the ladder they clip through it")
 	var steel := LiveSet.worn(Color("7c848e"), 1.2, 0.9, 0.5, 0.5, 0.0)
+	if floor_ > 0.0:
+		high = floor_ + 0.02
+		_way_off(set_ if up == null else up, at + Vector3(0, floor_, 0), steel)
 	var part := 6.0
 	var n := ceili(high / part)
 	for q in n:
@@ -51,13 +62,36 @@ static func ladder(set_: LiveSet, at: Vector3, high: float, cage := true, up: No
 		(up if up != null else set_).add_child(m)
 
 
+## The top of one: `at` is on the floor, in the plane of its rungs.
+static func _way_off(on: Node3D, at: Vector3, steel: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for s in [-1.0, 1.0]:
+		var by := [Vector3(s * RAIL, 0.0, 0), Vector3(s * (RAIL + 0.02), 0.10, 0), Vector3(s * (WAY - 0.01), 0.42, 0), Vector3(s * WAY, 0.52, 0), Vector3(s * WAY, GRAB - 0.10, 0),
+			Vector3(s * WAY, GRAB - 0.03, -0.03), Vector3(s * WAY, GRAB, -0.10), Vector3(s * WAY, GRAB, 0.10 - DEEP), Vector3(s * WAY, GRAB - 0.03, 0.03 - DEEP), Vector3(s * WAY, GRAB - 0.10, -DEEP), Vector3(s * WAY, 0.0, -DEEP)]
+		for i in by.size() - 1:
+			var c := CylinderMesh.new()
+			c.top_radius = 0.023
+			c.bottom_radius = 0.023
+			c.height = (by[i] as Vector3).distance_to(by[i + 1]) + 0.02
+			c.radial_segments = 10
+			c.rings = 1
+			st.append_from(c, 0, Transform3D(Basis(Quaternion(Vector3.UP, ((by[i + 1] as Vector3) - by[i]).normalized())), ((by[i] as Vector3) + by[i + 1]) * 0.5))
+		st.append_from(ShipKit.box(Vector3(0.10, 0.02, 0.10)), 0, Transform3D(Basis.IDENTITY, Vector3(s * WAY, 0.01, -DEEP)))
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = steel
+	m.position = at
+	on.add_child(m)
+
+
 ## The same against another side of something: yaw turns it about `at`.
-static func ladder_side(set_: LiveSet, at: Vector3, high: float, yaw: float, off := 0.5) -> void:
+static func ladder_side(set_: Node3D, at: Vector3, high: float, yaw: float, off := 0.5, floor_ := 0.0) -> void:
 	var n := Node3D.new()
 	n.position = at
 	n.rotation.y = yaw
 	set_.add_child(n)
-	ladder(set_, Vector3.ZERO, high, false, n, off)
+	ladder(set_, Vector3.ZERO, high, false, n, off, floor_)
 
 
 static var _rung: Mesh

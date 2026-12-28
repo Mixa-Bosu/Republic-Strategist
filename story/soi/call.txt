@@ -19,7 +19,7 @@
 [cam wide]
 [fade in 1.4]
 [after 0.4 walk m1 walk1]
-[after 1.6 walk m5 crate_far]
+[after 1.6 walk m5 crate_se]
 [wait 1.6]
 M2: That's the last of them. I counted.
 M1: Gunship's warm. Pack it up.
@@ -31,10 +31,10 @@ M3: Warm. I remember warm.
 Chime (radio): Ground team, this is the Mixoo! It's Chime! You did really well. Um. I've got something for you, and I don't know what it is.
 Chime (radio): It's on an old 212th code. Nobody's used that one since Umbara. I'm sending it down through the command hub now.
 [comms m1 tap]
-[walk m1 crate_nw]
-[after 0.3 walk soi crate_n]
+[walk m1 crate_w]
+[after 0.3 walk soi crate_ne]
 [after 0.7 walk m3 crate_sw]
-[after 0.9 walk m2 crate_w]
+[after 0.9 walk m2 crate_nw]
 [after 1.3 walk m4 crate_e]
 [cam talk]
 [wait 2.6]
@@ -156,7 +156,7 @@ Drift (radio): Two. Any more than that and the wall will see them.
 [do map city]
 Piton (radio): Everybody else comes here and stands behind a barricade with us. If their array's gone, the army's half as clever. If it isn't, it's the whole lot.
 [do map guns]
-Piton (radio): And those two cannons on the ledge are ours. They took them off us. I'd like them back.
+Piton (radio): Last thing. The two cannons on that ledge are ours. The droids took them a week ago, and I'd like them back.
 [do map all]
 [jump_if soi_at ship he_lands]
 
@@ -167,12 +167,12 @@ Chime (radio): There's another gunship on its way down to you! It's got everythi
 [cam lands]
 [after 1.0 look m1,m2,m3,m4,m5,soi 9,-2.2]
 [wait_cue lands]
-[put r1 two_in gun]
-[after 0.1 run r1 two_1 crate_e]
-[put r2 two_in gun]
-[after 1.1 run r2 two_3 crate_se]
-[put r3 two_in gun]
-[after 2.0 run r3 two_2 walk2]
+[put r1 two_d1 gun]
+[put r2 two_d2 gun]
+[put r3 two_d3 gun]
+[after 0.1 run r1 two_o1 crate_n]
+[after 0.9 run r2 two_o2 crate_far]
+[after 2.0 run r3 two_o1 walk2]
 [wait 2.2]
 [jump split]
 
@@ -184,14 +184,14 @@ M2: Who's that?
 [cam lands]
 [after 1.0 look m1,m2,m3,m4,m5 9,-2.2]
 [wait_cue lands]
-[put soi two_in gun]
-[after 0.1 run soi two_1 crate_ne]
-[put r1 two_in gun]
-[after 1.3 run r1 two_3 crate_e]
-[put r2 two_in gun]
-[after 2.1 run r2 two_2 crate_se]
-[put r3 two_in gun]
-[after 2.9 run r3 two_1 walk2]
+[put soi two_d1 gun]
+[put r1 two_d2 gun]
+[put r2 two_d3 gun]
+[put r3 two_d4 gun]
+[after 0.1 run soi two_o1 crate_ne]
+[after 1.1 run r1 two_o2 crate_n]
+[after 2.0 run r2 two_o1 crate_far]
+[after 2.9 run r3 two_o2 walk2]
 [cam door2]
 [wait 1.8]
 [do holo piton]

@@ -29,6 +29,7 @@ static func put(p: SoiLand, at: Vector3, yaw: float) -> SoiFlier:
 	f.ship.position = f._home
 	f.ship.rotation_degrees.y = yaw
 	p.add_child(f.ship)
+	p.fliers.append(f)
 	CineLaat.set_lamp(f.ship, 1.0)
 	f._engines(0.25)
 	return f
@@ -40,24 +41,56 @@ func _engines(k: float) -> void:
 			c.scale = Vector3.ONE * maxf(0.05, k)
 
 
-## Round her, so that nobody walks through her.
+## Round her hull, so that nobody walks through her: her nose, her tail, the
+## doors slid back beside it and the turrets she carries out to the sides. The
+## bay between them is open.
 func solid() -> void:
-	_place.solids.add(Vector3(_home.x, 1.5, _home.z) + Basis(Vector3.UP, deg_to_rad(_yaw)) * Vector3(0, 0, 0.2), Vector3(3.6, 3.0, 13.0), _yaw, "ship")
+	for e in [[0.0, -3.4, 3.2, 5.7], [0.0, 4.65, 3.4, 4.1], [-1.35, 2.25, 0.9, 0.8], [1.35, 2.25, 0.9, 0.8], [-3.15, -1.35, 1.6, 1.5], [3.15, -1.35, 1.6, 1.5], [-2.2, -2.0, 1.6, 1.0], [2.2, -2.0, 1.6, 1.0]]:
+		var at := _spot(Vector3(e[0], 0, e[1]))
+		_place.solids.add(Vector3(at.x, 1.5, at.z), Vector3(e[2], 3.0, e[3]), _yaw, "ship")
 
 
-## The five marks NAME_1 to NAME_5 at her door on the side of `toward`, and
-## NAME_in, on her deck.
+## A place on the ground that is so far to her right and behind her middle.
+func _spot(p: Vector3) -> Vector3:
+	return Vector3(_home.x, 0, _home.z) + Basis(Vector3.UP, deg_to_rad(_yaw)) * p
+
+
+## How high her deck is while she stands there, and who is on it.
+func deck() -> float:
+	return _home.y + CineLaat.FLOOR + 0.01
+
+
+func on_deck(x: float, z: float) -> bool:
+	if not ship.visible or _t >= 0.0:
+		return false
+	var p := Basis(Vector3.UP, -deg_to_rad(_yaw)) * Vector3(x - _home.x, 0, z - _home.z)
+	return absf(p.x) < 1.52 and p.z > -0.65 and p.z < 2.65
+
+
+## On the side of `toward`:
+##   NAME_d1 .. NAME_d7   on her deck, looking out: d1 and d2 are at the door,
+##                        the others get out after them (NAME_in is d1)
+##   NAME_o1, NAME_o2     in the door, a lane each: the way out for the odd
+##                        ones and for the even ones
+##   NAME_1 .. NAME_5     on the ground at that door, looking in
 func marks(called: String, toward: Vector3) -> void:
 	var b := Basis(Vector3.UP, deg_to_rad(_yaw))
-	var at := Vector3(_home.x, 0, _home.z)
-	var s: float = signf((b.inverse() * (toward - at)).x)
-	for i in 5:
-		var p: Vector3 = at + b * Vector3(s * 2.5, 0, [0.4, 1.3, -0.5, 2.1, 0.9][i])
-		var into: Vector3 = b * Vector3(-s, 0, 0)
-		_place.mark("%s_%d" % [called, i + 1], _place.on(p.x, p.z), rad_to_deg(atan2(into.x, into.z)))
-	var d: Vector3 = at + b * Vector3(s * 0.7, 0, 0.55)
+	var s: float = signf((b.inverse() * (toward - Vector3(_home.x, 0, _home.z))).x)
 	var out: Vector3 = b * Vector3(s, 0, 0)
-	_place.mark(called + "_in", Vector3(d.x, _place.land(d.x, d.z), d.z), rad_to_deg(atan2(out.x, out.z)))
+	var looks := rad_to_deg(atan2(out.x, out.z))
+	for i in DECK.size():
+		var p := _spot(Vector3(s * DECK[i].x, 0, DECK[i].y))
+		for n in ([called + "_d1", called + "_in"] if i == 0 else [called + "_d%d" % (i + 1)]):
+			_place.mark(n, Vector3(p.x, deck(), p.z), looks + [0.0, 9.0, -8.0, 14.0, -5.0, 4.0, 11.0][i])
+	for i in 2:
+		var p := _spot(Vector3(s * 2.0, 0, [0.15, 1.05][i]))
+		_place.mark(called + "_o%d" % (i + 1), Vector3(p.x, _place.land(p.x, p.z), p.z), looks)
+	for i in GROUND.size():
+		var p := _spot(Vector3(s * GROUND[i].x, 0, GROUND[i].y))
+		_place.mark("%s_%d" % [called, i + 1], Vector3(p.x, _place.land(p.x, p.z), p.z), looks + 180.0)
+
+const DECK := [Vector2(0.95, 0.12), Vector2(0.92, 1.12), Vector2(0.12, 0.42), Vector2(0.15, 1.42), Vector2(-0.7, -0.05), Vector2(-0.68, 0.98), Vector2(-0.35, 2.15)]
+const GROUND := [Vector2(2.35, 0.1), Vector2(2.4, 1.1), Vector2(3.25, 0.65), Vector2(3.3, 1.75), Vector2(4.15, 1.2)]
 
 
 func lands(from := Vector3(55, 31, -64)) -> void:

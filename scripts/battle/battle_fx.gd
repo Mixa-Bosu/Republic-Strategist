@@ -89,6 +89,15 @@ func flash(at: Vector3, col: Color, energy: float, reach: float, time: float) ->
 	tw.tween_callback(func(): l.visible = false)
 
 
+## One of the lamps, lit, for something that moves it along and puts it out
+## itself. (A later flash may still take it back.)
+func lend(col: Color, energy: float, reach: float) -> OmniLight3D:
+	flash(Vector3.ZERO, col, energy, reach, 1.0)
+	var l := _lamps[posmod(_next - 1, LAMPS)]
+	(l.get_meta("tw") as Tween).kill()
+	return l
+
+
 ## One picture that swells and goes: a flash, a ring, a puff.
 func _pop(name: String, at: Vector3, col: Color, from: float, to: float, time: float, add := true, turn := true) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -282,8 +291,8 @@ func sparks(at: Vector3, way: Vector3, n: int, col: Color, power := 1.0) -> void
 	fade.set_color(1, Color(1, 0.35, 0.1, 0.0))
 	p.color_ramp = fade
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = at          # (first: it starts the moment it goes in)
 	add_child(p)
-	p.position = at
 	p.emitting = true
 	_later(p, 0.7)
 
@@ -325,8 +334,8 @@ func puff(at: Vector3, n: int, col: Color, size: float, rise: float, time := 0.8
 	fade.add_point(0.35, Color(1, 1, 1, col.a * 0.7))
 	p.color_ramp = fade
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = at          # (first: it starts the moment it goes in)
 	add_child(p)
-	p.position = at
 	p.emitting = true
 	_later(p, time + 0.2)
 	return p
@@ -358,8 +367,8 @@ func dirt(at: Vector3, n: int, power := 1.0, col := Color.TRANSPARENT) -> void:
 	shrink.add_point(Vector2(0.85, 1))
 	shrink.add_point(Vector2(1, 0))
 	p.scale_amount_curve = shrink
+	p.position = at          # (first: it starts the moment it goes in)
 	add_child(p)
-	p.position = at
 	p.emitting = true
 	_later(p, 1.4)
 

@@ -1,11 +1,16 @@
 class_name SoiClimb
 extends VetPart
 ## Team A at the top (Soi's story): up out of the cloud on the outside of the
-## tower, two droids switched off at the same moment, four charges on the
-## array, and off with a running jump onto the gunship that comes up beside
-## the deck. From her door you set the charges off.
+## tower, two droids to shoot, four charges on the array, and off the end of a
+## gantry with a running jump onto the gunship that comes up beside it. From
+## her door you set the charges off (SoiBlast).
 ##
-##   begin({"team": [soldier, soldier]})
+## All of it can be done by one man (Casper, Dec 28: "if you get to the top with
+## just one clone you can still complete the mission"): the other shoots with
+## you if he is up there by then, sets charges of his own, and never stands
+## between you and the next thing.
+##
+##   begin({"team": [soldier]})       or two of them
 ##   over({"how": "won"})             nobody can lose up here
 ##
 ## W and S: up and down a ladder, Shift: faster. Otherwise as in SoiSneak.
@@ -15,13 +20,15 @@ const START_MATE := 4
 const APART := 2.95              ## metres he stays under you
 const POINT := 1.15              ## metres off a place to use it
 ## Where the two droids stand and what they look at (x, z, yaw).
-const POSTS := [["gap", Vector2(1.2, 2.45), 0.0], ["west", Vector2(-7.9, -2.6), 270.0]]
-const SHIP_AT := Vector3(3.7, SoiTowerPlace.DECK + 1.1, 5.95)
+const POSTS := [["gap", Vector2(0.9, 1.5), 0.0], ["west", Vector2(-5.9, 0.9), 270.0]]
+const SHIP_AT := Vector3(3.8, SoiTowerPlace.DECK + 1.1, SoiTowerPlace.OUT + 2.75)
+const AIMS := 0.34               ## seconds from the word to the shot
 const COMES := 7.0               ## seconds she takes to come up
 
 const SoiTowerPlace := preload("res://scripts/live/places/soi_tower.gd")
 
 var team: Array = []
+var left := 0                    ## how many went down in front of the tower
 var you: SoiMan
 var mate: SoiMate
 var watches: Array[SoiWatch] = []
@@ -43,29 +50,30 @@ var _low_was := false
 var _run := false
 var _near := {}
 var _mine := {}                  # a charge's place -> who is at it
-var _his: SoiWatch               # the droid he takes
-var _strike := false
+var _shots: Array = []           # who has his rifle on what: [man, droid, how long, when he fires]
+var _bolts := {}                 # a droid that has seen you -> until it fires again
+var _aim: SoiWatch               # what you would shoot
+var _blast: SoiBlast
 var _back := 0.0                 # how much further off the camera is, on a ladder
 var _stood := 0.0                # how long you have been in his way
 var _t := 0.0                    # since the jump began, or the last cut
 var _wind := 0.0
 var _cut := 0.0
-var _shot := []                  # one of them has turned round: who shoots it, and how long since
 var _blow_at := -1.0
-var _blown := 0
 
 
 func begin(what := {}) -> void:
 	super(what)
 	set_up("soi_tower")
-	team = what.get("team", [])
-	while team.size() < 2:
-		team.append({"id": "nobody%d" % team.size(), "rank": "private", "name": "Trooper"})
+	team = (what.get("team", []) as Array).slice(0, 2)
+	left = int(what.get("left", 0))
+	if team.is_empty():
+		team = [{"id": "nobody", "rank": "private", "name": "Trooper"}]
 	fx = BattleFx.new()
 	fx.dust = Color("9aa0ae")
 	place.add_child(fx)
 	var men := []
-	for i in 2:
+	for i in team.size():
 		var r := SoiMan.rig_of(team[i])
 		place.add_child(r)
 		var m := SoiMan.new()
@@ -80,7 +88,9 @@ func begin(what := {}) -> void:
 	you = men[0]
 	you.pace = maxf(you.pace, 1.0)
 	ways = SoiWays.new().setup(place.solids_ring, Rect2(-5, -9, 10, 10), 0.34)
-	mate = SoiMate.new().setup(men[1], you, ways)
+	if men.size() > 1:
+		mate = SoiMate.new().setup(men[1], you, ways)
+		mate.calm = true
 	for e in POSTS:
 		var w := SoiWatch.new()
 		w.setup("b1", "snow")
@@ -92,16 +102,23 @@ func begin(what := {}) -> void:
 		w.ears = 0.25                    # (in this wind)
 		w.sees = _clear
 		w.whom = _whom
+		w.route = func(a: Vector3, b: Vector3) -> Array: return ways.way(a, b)      # (round the dish's base)
 		w.alarm.connect(func(who: SoiWatch, _at: Vector3): _seen_by(who))
 		watches.append(w)
 	eye.setup(cam, place.solids)
 	eye.yaw = deg_to_rad(-14.0)
 	eye.pitch = 0.16
 	for i in 24:
-		you.tick(1.0 / 30.0)
-		mate.man.tick(1.0 / 30.0)
+		for m in men:
+			m.tick(1.0 / 30.0)
 	eye.snap(you)
 	_look_from(0.0)
+	var mark := SoiEyes.new()
+	mark.cam = cam
+	mark.rows = func() -> Array:
+		return [{"at": _aim.global_position + Vector3.UP * 0.95 if _aim != null else Vector3.ZERO, "k": 1.0 if stage == "deck" and _aim != null and not _aim.is_off() else 0.0, "aim": true}]
+	hud.add_child(mark)
+	hud.move_child(mark, 0)
 	hud.goals([["Climb the tower", false]])
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hud.fade_in(1.6)
@@ -179,6 +196,10 @@ func step(dt: float) -> void:
 		you.sprint = _run and you.want.length() > 0.1
 		if you.sprint:
 			you.crouched = false
+		if not _shots.is_empty() and _shots.any(func(e): return e[0] == you and float(e[2]) < float(e[3]) + 0.12):
+			you.want = Vector3.ZERO        # (he stands still for it)
+		elif _stood > 0.35 and h == Vector2.ZERO and not you.busy():
+			you.want = _room_for * 0.6     # (out of the other one's way, off the top of the ladder)
 		if not you.busy():
 			you.look = you.pos + Vector3.UP * 1.4 + eye.ahead() * 8.0
 	_things()
@@ -188,12 +209,13 @@ func step(dt: float) -> void:
 		if you.pos.y > place.RING + 3.0:
 			w.tick(dt)
 	_where()
-	_shoots(dt)
+	_shoot_on(dt)
+	_they_fire(dt)
 	_ship(dt)
-	_blows(dt)
 	place.tick(dt)
 	_screen()
 	eye.shake = _shaken()
+	eye.close = move_toward(eye.close, 1.0 if stage == "deck" and _aim != null and you.want.length() < 0.2 else 0.0, dt * 2.2)
 	eye.tick(you, dt)
 	_look_from(dt)
 
@@ -207,6 +229,8 @@ func _look_from(dt: float) -> void:
 	var b := c - eye.ahead() * _back
 	var hit: Dictionary = place.solids.ray(c, b, 0.17)
 	cam.global_position = c.lerp(b, 1.0 if hit.is_empty() else maxf(0.0, float(hit.t)))
+	if mate == null:
+		return
 	var m := mate.man.pos
 	var o := cam.global_position
 	mate.man.rig.visible = Vector2(o.x - m.x, o.z - m.z).length() > 0.62 or o.y > m.y + 2.1 or o.y < m.y - 0.3
@@ -237,15 +261,14 @@ func _off_ladder(who: int) -> void:
 	m.walk.boxes = place.plan_deck if high else place.plan_ring
 	m.level = place.DECK if high else place.RING
 	m.free_for = 9.0
-	if high:
-		m.crouched = true
 	_note("%s off at %.1f" % ["you" if who == 0 else "mate", m.pos.y])
 	if who == 0:
 		stage = "deck" if high else "ring"
-		mate.trail = [you.pos]
-		hud.goals([["Switch off the droids: %d/2" % _off_count(), false]] if high else [["Climb to the top", false]])
+		if mate != null:
+			mate.trail = [you.pos]
+		_goals()
 		if high:
-			ways = SoiWays.new().setup(place.solids_deck, Rect2(-10, -12, 19, 17), 0.34)
+			ways = SoiWays.new().setup(place.solids_deck, Rect2(-10, -12, 19, 22), 0.34)
 	elif high:
 		mate.ways = ways
 
@@ -256,19 +279,30 @@ func _up(m: SoiMan, who: int) -> void:
 
 
 ## Another ladder under him, him under you; and what he does up there.
+var _room_for := Vector3.ZERO
+
 func _the_other(dt: float) -> void:
+	if mate == null:
+		return
 	var m := mate.man
 	if m.mode == SoiMan.CLIMB:
 		var room := you.pos.y - m.pos.y if you.mode == SoiMan.CLIMB else 99.0
-		if you.mode != SoiMan.CLIMB and you.pos.y - m.pos.y < 2.4 and SoiMate._flat(you.pos, m.pos - (m.job.out as Vector3) * 1.2) < 0.75:
-			room = 0.0             # (you stand where he would step off)
+		var off_at: Vector3 = m.job.at - (m.job.out as Vector3) * SoiMan.OFF_IN
+		if you.mode != SoiMan.CLIMB and you.pos.y - m.pos.y < 2.6 and SoiMate._flat(you.pos, off_at) < 0.9:
+			# (you stand where he would step off: he waits a moment, and you make room)
+			room = 0.0 if m.on_ladder() and you.pos.y - m.pos.y > 0.3 else room
 			_stood += dt
+			_room_for = (you.pos - off_at) * Vector3(1, 0, 1)
+			_room_for = (_room_for.normalized() - (m.job.out as Vector3)).normalized() if _room_for.length() > 0.1 else -(m.job.out as Vector3)
 			if _stood > 2.5:
 				_say("move%d" % int(m.pos.y > place.RING), "Move up a bit. I'm still on the ladder.")
+		else:
+			_stood = 0.0
 		m.rise = 1.0 if room > APART + 0.35 or m.rise > 0.0 and room > APART else 0.0
 		m.sprint = room > APART + 1.6
 		m.tick(dt)
 		return
+	_stood = 0.0
 	if m.pos.y < place.DECK - 1.0:
 		if you.pos.y < place.DECK - 1.0 and you.mode != SoiMan.CLIMB:
 			mate.wait_at = null
@@ -291,29 +325,36 @@ func _off_count() -> int:
 	return watches.filter(func(w): return w.is_off()).size()
 
 
+func _up_here(m: SoiMan) -> bool:
+	return m.pos.y > place.DECK - 0.5 and m.mode != SoiMan.CLIMB
+
+
+func _alive() -> Array:
+	return watches.filter(func(w): return not w.is_off())
+
+
 func _at_the_top(m: SoiMan, dt: float) -> void:
+	if _shots.any(func(e): return e[0] == m and float(e[2]) < float(e[3]) + 0.12):
+		# (he stands still for it, and turns to it)
+		m.want = Vector3.ZERO
+		m.turn_to = m.foe
+		m.tick(dt)
+		return
 	if _off_count() < 2:
-		m.crouched = true
-		if _his == null or _his.is_off() or not _strike and you.pos.distance_to(_his.global_position) < 3.4 and _other_of(_his).global_position.distance_to(you.pos) > 3.4:
-			_his = watches[0] if watches[0].global_position.distance_to(you.pos) > watches[1].global_position.distance_to(you.pos) else watches[1]
-			if _his.is_off():
-				_his = _other_of(_his)
-		var back := Vector3(sin(_his.yaw), 0, cos(_his.yaw))
-		if m.busy():
-			pass
-		elif _strike and SoiMate._flat(m.pos, _his.global_position) < 1.75 and not _his.held:
-			mate.wait_at = null
-			m.switch_off(_his, func(): m.crouched = true)
-			var it := _his
-			m.job["click"] = func(): _clicked(it)
-		else:
-			mate.wait_at = _his.global_position - back * (1.0 if _strike else 1.5)
-			_say("two", "Two of them, looking the wrong way. On you.")
+		# He stands beside you, his rifle on the one you haven't got yours on.
+		var his := _alive().filter(func(w): return w != _aim)
+		var w: SoiWatch = his[0] if not his.is_empty() else _alive()[0]
+		var by := Vector3(1.2, place.DECK, -2.0)
+		mate.wait_at = by if SoiMate._flat(you.pos, by) > 1.1 or SoiMate._flat(m.pos, by) < 0.4 else Vector3(-0.3, place.DECK, -1.7)
 		mate.tick(dt)
-		if not m.busy() and m.want.length() < 0.1:
-			m.turn_to = _his.global_position
+		if m.want.length() < 0.1:
+			m.turn_to = w.global_position
+			m.foe = w.global_position + Vector3.UP * 1.3
+			_say("two", "Two of them, looking the wrong way. I'll shoot when you do.")
 		return
 	# Then he sets charges of his own.
+	if not _shots.any(func(e): return e[0] == m):
+		m.foe = null
 	if m.busy():
 		mate.tick(dt)
 		return
@@ -323,85 +364,145 @@ func _at_the_top(m: SoiMan, dt: float) -> void:
 			var at := _stand_at(p)
 			m.crouched = false
 			mate.wait_at = at
-			if SoiMate._flat(m.pos, at) < 0.45:
+			if SoiMate._flat(m.pos, at) < 0.75 and m.want.length() < 0.35:
 				mate.wait_at = null
 				_plant(m, p, "mate")
 			mate.tick(dt)
 			return
 	m.crouched = false
-	mate.wait_at = place.marks.edge.origin + Vector3(1.0, 0, -0.9)
+	mate.wait_at = place.marks.gantry.origin + Vector3(-1.6, 0, -0.7)
 	mate.tick(dt)
 	if m.want.length() < 0.1:
-		m.turn_to = place.marks.edge.origin + Vector3(1.0, 0, 9.0)
+		m.turn_to = place.marks.edge.origin + Vector3(0.0, 0, 9.0)
 
 
-func _other_of(w: SoiWatch) -> SoiWatch:
-	return watches[1] if w == watches[0] else watches[0]
+## The one ahead of you, if nothing stands between.
+func _aimed() -> SoiWatch:
+	var best: SoiWatch
+	var least := 58.0
+	for w: SoiWatch in _alive():
+		var d := w.global_position - you.pos
+		var off := absf(rad_to_deg(angle_difference(atan2(d.x, d.z), atan2(eye.ahead().x, eye.ahead().z))))
+		if w.state == SoiWatch.SEEN:
+			off *= 0.5
+		if off < least and _open_to(you, w):
+			least = off
+			best = w
+	return best
 
 
-func _clicked(w: SoiWatch) -> void:
-	_note("off " + w.tag)
-	Sfx.play_from("switches", place, w.global_position + Vector3.UP * 1.5, -2.0, 0.05)
-	Sfx.play_from("power_down", place, w.global_position + Vector3.UP * 1.5, -12.0, 0.05, 1.5)
-	if _off_count() == 1:
-		_strike = true
-	hud.goals([["Switch off the droids: %d/2" % _off_count(), false]])
+## Nothing between him and it. (What it stands up against, or in, is no cover
+## to it: nobody may ever be left with a droid he can't shoot.)
+func _open_to(m: SoiMan, w: SoiWatch) -> bool:
+	var a := m.chest() + Vector3.UP * 0.2
+	var b := w.global_position + Vector3.UP * 1.3
+	var hit: Dictionary = place.solids_deck.ray(a, b)
+	return hit.is_empty() or a.lerp(b, float(hit.t)).distance_to(b) < 0.75
+
+
+## Your shot, and his with it if he's up here.
+func _shoot(w: SoiWatch) -> void:
+	hud.hush()
+	_puts_down(you, w, AIMS)
+	for o: SoiWatch in _alive():
+		if o == w:
+			continue
+		if mate != null and _up_here(mate.man) and not mate.man.busy():
+			_puts_down(mate.man, o, AIMS + 0.22)
+		else:
+			o.hears(you.pos)
+
+
+func _puts_down(m: SoiMan, w: SoiWatch, at: float) -> void:
+	for e in _shots:
+		if e[1] == w:
+			if m != you or e[0] == you or float(e[2]) >= float(e[3]):
+				return
+			# (he was about to: you are quicker, and he takes the other one)
+			(e[0] as SoiMan).foe = null
+			(e[0] as SoiMan).turn_to = null
+			_shots.erase(e)
+			break
+	m.crouched = false
+	_shots.append([m, w, 0.0, at])
+
+
+func _shoot_on(dt: float) -> void:
+	for e in _shots.duplicate():
+		var m: SoiMan = e[0]
+		var w: SoiWatch = e[1]
+		var was: float = e[2]
+		e[2] = was + dt
+		var b := w.global_position + Vector3.UP * 1.3
+		if was < float(e[3]):
+			m.foe = b
+			m.turn_to = w.global_position
+			# (not over his shoulder: he has to have turned to it)
+			if e[2] >= float(e[3]) and absf(angle_difference(m.yaw, atan2(b.x - m.pos.x, b.z - m.pos.z))) > 0.5 and float(e[3]) < 1.4:
+				e[3] = float(e[3]) + 0.08
+			elif e[2] >= float(e[3]):
+				m.fire(fx)
+				_hit(w, m)
+		elif e[2] > float(e[3]) + 0.75:
+			m.foe = null
+			m.turn_to = null
+			_shots.erase(e)
+
+
+## It goes down where it stands.
+func _hit(w: SoiWatch, m: SoiMan) -> void:
+	var b := w.global_position + Vector3.UP * 1.3
+	await get_tree().create_timer(m.pos.distance_to(b) / 62.0).timeout
+	if ended or w.is_off():
+		return
+	fx.sparks(b, (m.pos - w.global_position).normalized(), 24, Color(1.0, 0.8, 0.5), 1.2)
+	fx.flash(b, Color(1.0, 0.7, 0.4), 2.0, 3.0, 0.15)
+	Sfx.play_from("droid_break", place, b, -3.0, 0.1)
+	w.breaks("death_front_head" if absf(rad_to_deg(angle_difference(w.yaw, atan2(m.pos.x - b.x, m.pos.z - b.z)))) < 90.0 else "death_back")
+	_note("%s down, by %s" % [w.tag, "you" if m == you else "mate"])
+	_goals()
 	if _off_count() == 2:
-		_say("clear", "Clear. Four charges, four corners. I'll start over here.")
-		_goals()
+		_say("clear", "Both down. Four charges, four corners. I'll start over here.")
 
 
-func _switch(w: SoiWatch) -> void:
-	_strike = true
-	if _his == w:
-		_his = _other_of(w)
-	var low := you.crouched
-	you.crouched = false
-	you.switch_off(w, func(): you.crouched = low)
-	you.job["click"] = func(): _clicked(w)
-
-
-## One of them has turned round after all: the other man is quicker.
+## One of them has turned round after all.
 func _seen_by(w: SoiWatch) -> void:
-	if w.is_off():
+	if w.is_off() or _bolts.has(w):
 		return
 	_note("seen by " + w.tag)
-	var up: bool = mate.man.pos.y > place.DECK - 1.0
-	var m := mate.man if up else you
-	_shot = [m, w, 0.0]
-	m.foe = w.global_position + Vector3.UP * 1.3
-	m.turn_to = w.global_position
-
-
-func _shoots(dt: float) -> void:
-	if _shot.is_empty():
-		return
-	var m: SoiMan = _shot[0]
-	var w: SoiWatch = _shot[1]
-	_shot[2] += dt
-	if w.is_off() and _shot[2] < 5.0:
-		m.foe = null
-		_shot = []
-		return
-	if _shot[2] >= 0.42 and _shot[2] - dt < 0.42:
-		m.fire(fx)
-		var b := w.global_position + Vector3.UP * 1.3
-		fx.sparks(b, (m.pos - w.global_position).normalized(), 24, Color(1.0, 0.8, 0.5), 1.2)
-		Sfx.play_from("droid_break", place, b, -4.0, 0.1)
-		w.off()
+	_bolts[w] = 0.7
+	if mate != null and _up_here(mate.man) and not mate.man.busy():
 		_say("loud", "So much for quiet.")
-		_clicked(w)
-		_shot[2] = 5.0
-	elif _shot[2] > 5.7:
-		m.foe = null
-		m.turn_to = null
-		_shot = []
+		_puts_down(mate.man, w, 0.75)
+
+
+## ... and fires. It doesn't hit much.
+func _they_fire(dt: float) -> void:
+	for w: SoiWatch in _bolts.keys():
+		if w.is_off():
+			_bolts.erase(w)
+			continue
+		w.spot = you.chest()
+		_bolts[w] = float(_bolts[w]) - dt
+		if _bolts[w] > 0.0:
+			continue
+		_bolts[w] = randf_range(0.8, 1.5)
+		var a := w.rig.muzzle()
+		var side := Vector3(randf_range(0.5, 1.1) * (1.0 if randf() < 0.5 else -1.0), randf_range(-0.2, 0.6), 0.0)
+		var b := you.chest() + (eye.right() * side.x) + Vector3.UP * side.y
+		var end := a + (b - a).normalized() * (a.distance_to(b) + 14.0)
+		var h: Dictionary = place.solids_deck.ray(a, end)
+		if not h.is_empty():
+			end = a.lerp(end, float(h.t))
+		w.rig.recoil()
+		SoiKit.bolt(place, a, end, Color("ff3a20"))
+		Sfx.play_from("blaster_light", place, a, -3.0, 0.1)
 
 
 func _whom() -> Array:
 	if _busy or you.pos.y < place.DECK - 0.6:
 		return []
-	return [{"at": you.chest(), "head": you.head_at(), "low": you.is_low(), "noise": you.noise(), "shows": 0.8}]
+	return [{"at": you.chest(), "head": you.head_at(), "low": you.is_low(), "noise": you.noise(), "shows": 0.7}]
 
 
 func _clear(a: Vector3, b: Vector3) -> bool:
@@ -455,18 +556,24 @@ func _plant(m: SoiMan, i: int, who: String) -> void:
 			if set_ == place.points.size():
 				_all_set()})
 	Sfx.play_from("grenade_arm", place, at, -12.0)
+	if m == you:
+		eye.side_on(_stand_at(i), atan2(-out.x, -out.z))
 
 
 func _goals() -> void:
 	if stage == "out":
 		hud.goals([["Board the gunship", false]])
+	elif stage != "deck":
+		hud.goals([["Climb to the top", false]])
+	elif _off_count() < 2:
+		hud.goals([["Shoot the droids: %d/2" % _off_count(), false]])
 	else:
 		hud.goals([["Plant charges: %d/%d" % [set_, place.points.size()], false]])
 
 
 func _all_set() -> void:
 	stage = "out"
-	hud.radio("pilot", "Pilot", "Team A, I'm right underneath you. Stay off the south edge.", true)
+	hud.radio("pilot", "Pilot", "I'm coming up on your south side. There's a gantry. Get to the end of it.", true)
 	_goals()
 	_ship_t = 0.0
 	ship = CineLaat.gunship([], false)
@@ -494,7 +601,7 @@ func _ship(dt: float) -> void:
 		return
 	_ship_t += dt
 	_fly(_ship_t)
-	if _ship_t > COMES - 1.4:
+	if _ship_t > COMES - 1.4 and mate != null and _up_here(mate.man):
 		_say("ship", "There's our lift. After you.")
 
 
@@ -517,15 +624,22 @@ func _things() -> void:
 					_note("second ladder")
 					_up(you, 0)}
 		"deck":
-			for w in watches:
-				if not w.is_off() and not w.held and w.behind(p, 1.4):
-					_near = {"text": "Switch off", "do": _switch.bind(w)}
-			if _near.is_empty() and _off_count() == 2:
+			_aim = _aimed() if _off_count() < 2 else null
+			if _shots.any(func(e): return e[0] == you):
+				pass
+			elif _aim != null:
+				_near = {"text": "Shoot", "do": _shoot.bind(_aim)}
+				you.foe = _aim.global_position + Vector3.UP * 1.3
+				you.turn_to = _aim.global_position
+			else:
+				you.foe = null
+				you.turn_to = null
+			if _off_count() == 2:
 				for i in place.points.size():
 					if not place.points[i].done and not _mine.has(i) and SoiMate._flat(p, _stand_at(i)) < POINT:
 						_near = {"text": "Plant charge", "do": _plant.bind(you, i, "you")}
 		"out":
-			if ready_to_jump() and SoiMate._flat(p, place.marks.edge.origin) < 1.9:
+			if ready_to_jump() and p.z > place.DECK_Z.y - 0.9 and p.x > place.GAP.x - 0.4 and p.x < place.GAP.y + 0.4:
 				_near = {"text": "Jump", "do": _jump}
 	if _use and not _near.is_empty():
 		(_near.do as Callable).call()
@@ -556,7 +670,7 @@ func _screen() -> void:
 
 
 func _say(key: String, text: String) -> void:
-	if _said.has(key):
+	if _said.has(key) or mate == null:
 		return
 	_said[key] = true
 	hud.radio(Voice.of(team[1]), Ranks.called(team[1]), text)
@@ -576,22 +690,32 @@ func _jump() -> void:
 	hud.goals([])
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var floor_y: float = SHIP_AT.y + CineLaat.FLOOR
-	# (the picture changes here: both a few steps back for their run)
+	# (the picture changes here: out along the gantry at a run, him ahead of
+	# you if he is up here. If not, she takes him off the ladder.)
 	var x: float = place.marks.edge.origin.x
-	var edge_z: float = place.DECK_Z.y - 0.2
-	mate.man.stop_it()
+	var edge_z: float = place.OUT - 0.2
 	you.crouched = false
-	mate.man.crouched = false
-	for e in [[mate.man, x + 0.55, 4.0, 0.0], [you, x - 0.35, 6.2, 0.0]]:
+	you.foe = null
+	_both = mate != null and _up_here(mate.man)
+	var men := [[you, x - 0.2, 5.6, x - 0.5]]
+	if _both:
+		mate.man.stop_it()
+		mate.man.crouched = false
+		mate.man.foe = null
+		men.append([mate.man, x + 0.2, 3.3, x + 0.45])
+	elif mate != null:
+		mate.man.rig.visible = false
+	for e in men:
 		var m: SoiMan = e[0]
 		m._k = 0.0
 		m.want = Vector3.ZERO
 		m.put_at(Vector3(e[1], place.DECK, edge_z - e[2]), 0.0)
 		m.speed = 3.6
-		m.leap({"edge": Vector3(e[1], place.DECK, edge_z), "to": Vector3(e[1] - 0.1, floor_y, SHIP_AT.z - 0.35), "done": func(): pass})
+		m.leap({"edge": Vector3(e[1], place.DECK, edge_z), "to": Vector3(e[3], floor_y, SHIP_AT.z - 0.35), "done": func(): pass})
 		m.job["v"] = 3.6
-	for w in watches:
-		w.visible = true
+
+
+var _both := false               # he jumps too
 
 
 func _scene(dt: float) -> void:
@@ -601,10 +725,12 @@ func _scene(dt: float) -> void:
 			_ship_t += dt
 			_fly(COMES + 1.0)
 			you.tick(dt)
-			mate.man.tick(dt)
+			if _both:
+				mate.man.tick(dt)
 			# Behind them for the run, then from the far side of her bay as they
 			# come in through the door.
-			var in_ := mate.man.mode != SoiMan.LEAP or String(mate.man.job.get("stage", "run")) != "run"
+			var first := mate.man if _both else you
+			var in_ := first.mode != SoiMan.LEAP or String(first.job.get("stage", "run")) != "run"
 			if in_ and not _said.has("cut"):
 				_said["cut"] = true
 				_cut = _t
@@ -613,11 +739,11 @@ func _scene(dt: float) -> void:
 				cam.fov = 68.0
 				cam.look_at_from_position(x * Vector3(-1.12, 0.2, 0.72), x * Vector3(2.6, -0.5, 1.35))
 			else:
-				cam.fov = 52.0
-				var at := Vector3(7.0 - 0.5 * _t, place.DECK + 1.95 - 0.12 * _t, -4.6 + 1.7 * _t)
-				cam.look_at_from_position(at, Vector3(4.7, place.DECK + 0.75, 4.2))
+				cam.fov = 60.0
+				var at := Vector3(place.marks.edge.origin.x - 0.75, place.DECK + 1.95, you.pos.z - 2.5 + 0.25 * _t)
+				cam.look_at_from_position(at, Vector3(place.marks.edge.origin.x + 0.1, place.DECK + 0.95, you.pos.z + 3.4))
 			cam.global_position += Vector3(0, 0.012 * sin(clock * 13.0), 0.01 * sin(clock * 17.0))
-			var both := you.mode != SoiMan.LEAP and mate.man.mode != SoiMan.LEAP
+			var both := you.mode != SoiMan.LEAP and (not _both or mate.man.mode != SoiMan.LEAP)
 			if both and not _said.has("landed"):
 				_said["landed"] = true
 				_t = 0.0
@@ -629,6 +755,9 @@ func _scene(dt: float) -> void:
 				hud.prompt("E", "Detonate")
 				if _press() or _t > 25.0:
 					_blow_at = 0.0
+					_blast = SoiBlast.new()
+					place.add_child(_blast)
+					_blast.begin(place, fx)
 					hud.prompt()
 					hud.goals([])
 					Sfx.play("charge_beep", -4.0)
@@ -648,9 +777,14 @@ func _aboard() -> void:
 	stage = "away"
 	_t = 0.0
 	you.rig.visible = false
-	mate.man.rig.visible = false
+	if mate != null:
+		mate.man.rig.visible = false
+		if not _both:
+			hud.radio("pilot", "Pilot", "Picked your mate up off the ladder on the way in. Everybody's aboard.", true)
+	elif left > 0:
+		hud.radio("pilot", "Pilot", "Picked your mate up at the foot of the tower. Everybody's aboard.", true)
 	ship.queue_free()
-	ship = CineLaat.gunship([team[0], team[1]], true)
+	ship = CineLaat.gunship(team.duplicate(), true)
 	place.add_child(ship)
 	CineLaat.set_lamp(ship, 1.0)
 	hud.goals([["Destroy the array", false]])
@@ -658,7 +792,7 @@ func _aboard() -> void:
 	Sfx.play("laat_pass", -10.0)
 
 
-const AWAY := [[0.0, Vector3(3.7, 0.0, 5.95)], [3.0, Vector3(0.5, 0.8, 15.0)], [7.0, Vector3(-10.0, 3.0, 31.0)], [14.0, Vector3(-34.0, 7.0, 52.0)], [26.0, Vector3(-80.0, 10.0, 92.0)], [60.0, Vector3(-220.0, 20.0, 210.0)]]
+const AWAY := [[0.0, Vector3(3.8, 0.0, 11.8)], [3.0, Vector3(1.0, 0.8, 20.0)], [7.0, Vector3(-9.0, 3.0, 35.0)], [14.0, Vector3(-32.0, 7.0, 56.0)], [26.0, Vector3(-78.0, 10.0, 96.0)], [60.0, Vector3(-220.0, 20.0, 210.0)]]
 
 func _flies_off(_dt: float) -> void:
 	var p: Vector3 = AWAY[-1][1]
@@ -673,58 +807,31 @@ func _flies_off(_dt: float) -> void:
 	CineLaat.ride(ship, clock, Vector3(p.x, SHIP_AT.y + p.y, p.z), 4.0 * smoothstep(0.5, 3.0, _t), -2.0, knocks)
 	ship.rotation.y = PI * 0.5 + 0.26 * smoothstep(0.5, 6.0, _t)
 	var x := ship.global_transform
-	if stage == "away" or _blow_at < 2.0:
+	if _blast == null or not _blast.cut:
 		cam.fov = 58.0
 		var eye_ := x * Vector3(-0.62, 0.28, 1.05)
 		var tower := Vector3(-1.0, place.DECK + 1.0, -3.0)
 		cam.look_at_from_position(eye_, tower.lerp(x * Vector3(6.0, 0.1, 1.05), 0.16))
 	else:
-		# From the outside: the whole of it goes over into the clouds.
-		cam.fov = 46.0
-		var k := _blow_at - 2.0
-		cam.look_at_from_position(Vector3(-27.0 - k * 0.5, place.DECK + 7.0, 27.0 + k * 0.4), Vector3(-4.0 - 0.9 * k, place.DECK + 1.5 - 1.1 * k, -4.0))
+		# From the outside, a way off: all of it, and the clouds under it.
+		ship.visible = false
+		cam.fov = 48.0
+		var k := _blast.t - SoiBlast.GLOWS
+		var down := smoothstep(2.2, 5.6, k)
+		cam.look_at_from_position(Vector3(-27.0 - k * 0.7, place.DECK + 5.0 + k * 0.3, 27.0 + k * 0.7), Vector3(-1.6, place.DECK + 0.8 - 10.5 * down, -4.0))
 	cam.global_transform = cam.global_transform * Transform3D(Basis.from_euler(Vector3(sin(clock * 23.0), sin(clock * 19.0), 0.0) * fx.shake * 0.02), Vector3.ZERO)
 
 
-## One after the other, and then the array goes over the side.
 func _blows(dt: float) -> void:
-	if _blow_at < 0.0:
+	if _blast == null:
 		return
 	_blow_at += dt
-	while _blown < place.points.size() and _blow_at > 0.75 + _blown * 0.34:
-		var p: Dictionary = place.points[_blown]
-		_blown += 1
-		fx.explosion(p.at + p.out * 0.4, 2.6, Color(1.0, 0.72, 0.38), false)
-		Sfx.play("boom_big" if _blown == 1 else "boom_grenade", -3.0)
-		if is_instance_valid(p.get("charge")):
-			(p.charge as Node3D).visible = false
-		place.fire(p.at + p.out * 0.3, 1.3, 9.0, 4.0)
-	if _blow_at > 2.3 and not _said.has("falls"):
-		_said["falls"] = true
+	_blast.tick(dt)
+	if _blast.cut and stage != "blown":
 		stage = "blown"
-		_note("falls")
-		for b in place.beacons:
-			b.visible = false
-		place.beacons.clear()
-		Sfx.play("bridge_fall", -2.0)
-		fx.explosion(place.DISH + Vector3(1.0, 2.2, 0), 3.6, Color(1.0, 0.66, 0.3), false)
-		_tips()
-	if _blow_at > 8.6 and not ended and not _busy:
+		_note("blown")
+	if _blast.finished() and not ended and not _busy:
 		_gone()
-
-
-## Its foot gives on one side: over the west edge and down into the cloud.
-func _tips() -> void:
-	var a: Node3D = place.array
-	var hinge := Node3D.new()
-	hinge.position = Vector3(place.DECK_X.x + 0.4, place.DECK, 0)
-	place.add_child(hinge)
-	a.reparent(hinge)
-	var tw := hinge.create_tween()
-	tw.set_parallel()
-	tw.tween_property(hinge, "rotation", Vector3(0.10, 0.06, 1.75), 3.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tw.tween_property(hinge, "position:y", place.SEA - 40.0, 3.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(2.5)
-	tw.tween_property(hinge, "position:x", place.DECK_X.x - 7.0, 3.0).set_delay(2.3)
 
 
 func _gone() -> void:

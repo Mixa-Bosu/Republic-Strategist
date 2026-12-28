@@ -38,6 +38,8 @@ func build(v: Node3D, m: Mission) -> void:
 		city.build(v, m)
 	for g in m.guns:
 		_guns.append(_gun(g.rect))
+	if not _guns.is_empty():
+		HeavyBolt.warm(view.camera)
 	for r in m.map.gens if not m is SoiDiscs else []:
 		_gens.append(_generator(r) if m.kind == "power" else _charge_point(r))
 	if not m.dome.is_empty():
@@ -636,20 +638,8 @@ func _fire(g: Dictionary) -> void:
 		view.after(i * 0.16, func():
 			if g.wreck:
 				return
-			view.fx.muzzle(from + Vector3(0.3 * (i * 2 - 1), 0.2, 0), way, Color("ff5a3a"), 2.2)
-			var b := MeshInstance3D.new()
-			var cap := CapsuleMesh.new()
-			cap.radius = 0.13
-			cap.height = 2.6
-			b.mesh = cap
-			b.material_override = Models.glow(Color("ff5a3a"), 1.0)
-			b.material_override.emission_energy_multiplier = 5.0
-			add_child(b)
-			b.look_at_from_position(from, to, Vector3.RIGHT)
-			b.rotate_object_local(Vector3.RIGHT, PI / 2)
-			var tw := b.create_tween()
-			tw.tween_property(b, "position", to, 0.8)
-			tw.tween_callback(b.queue_free))
+			HeavyBolt.muzzle(view.fx, from + Vector3(0.3 * (i * 2 - 1), 0.2, 0), way, true, 0.36)
+			HeavyBolt.shot(view.fx, from, to, true, "air", 0.42, 0.8, 0.0, false))
 	Sfx.play_at("tank_cannon", g.node, -12.0, 0.08)
 
 
@@ -671,20 +661,8 @@ func _fire_big(g: Dictionary) -> void:
 				return
 			var from := barrel.to_global(tip)
 			var way := (from - barrel.global_position).normalized()
-			view.fx.muzzle(from, way, Color("ff5a3a"), 2.4)
-			var b := MeshInstance3D.new()
-			var cap := CapsuleMesh.new()
-			cap.radius = 0.12
-			cap.height = 2.8
-			b.mesh = cap
-			b.material_override = Models.glow(Color("ff5a3a"), 1.0)
-			b.material_override.emission_energy_multiplier = 5.0
-			add_child(b)
-			b.look_at_from_position(from, from + way * 80.0, Vector3.RIGHT)
-			b.rotate_object_local(Vector3.RIGHT, PI / 2)
-			var fly := b.create_tween()
-			fly.tween_property(b, "position", from + way * 80.0, 0.9)
-			fly.tween_callback(b.queue_free)
+			HeavyBolt.muzzle(view.fx, from, way, true, 0.42)
+			HeavyBolt.shot(view.fx, from, from + way * 80.0, true, "air", 0.5, 0.9, 0.0, false)
 			# The barrel jumps back and slides home.
 			barrel.position = home + barrel.basis * tip.normalized() * -0.28
 			barrel.create_tween().tween_property(barrel, "position", home, 0.22).set_ease(Tween.EASE_OUT)

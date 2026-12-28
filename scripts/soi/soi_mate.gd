@@ -14,6 +14,7 @@ var you: SoiMan
 var ways: SoiWays
 var must_low := Callable()       ## (Vector3) -> bool: something right over his head there
 var trail: Array = []            ## where you were, the oldest first
+var calm := false                ## (a small deck: he walks about it, he doesn't chase anybody)
 var wait_at: Variant = null      ## somewhere he waits by himself (a hatch he keeps watch at)
 var _goes := false
 var _aside := Vector3.ZERO
@@ -66,6 +67,9 @@ func tick(dt: float) -> void:
 	if far > LOST and not man.must_crouch:
 		man.crouched = false
 	man.catches = lerpf(1.0, 1.24, smoothstep(FAR, FAR + 1.4, far))
+	if calm:
+		man.sprint = false
+		man.catches = 1.0
 	_aside_for -= dt
 	if wait_at is Vector3:
 		_walk_to(wait_at, dt)
@@ -101,6 +105,11 @@ func tick(dt: float) -> void:
 					_path = ways.way(man.pos, trail[mini(2, trail.size() - 1)])
 				while _path.size() > 1 and _flat(_path[0], man.pos) < 0.3:
 					_path.pop_front()
+				# (as near to that bit of your track as he gets, close by a wall: on to
+				# the next bit, or he stood there for good)
+				if trail.size() > 1 and (_path.is_empty() or _path.size() == 1 and _flat(_path[0], man.pos) < 0.3):
+					trail = trail.slice(mini(2, trail.size() - 1))
+					_path = []
 				if not _path.is_empty():
 					to = _path[0]
 			var d := Vector3(to.x - man.pos.x, 0, to.z - man.pos.z)
@@ -108,7 +117,9 @@ func tick(dt: float) -> void:
 		else:
 			man.want = Vector3.ZERO
 	man.turn_to = null
-	if man.want == Vector3.ZERO and off > 0.6:
+	if man.foe != null:
+		man.turn_to = man.foe
+	elif man.want == Vector3.ZERO and off > 0.6:
 		# (he watches your back, not you)
 		man.turn_to = man.pos + (man.pos - you.pos).rotated(Vector3.UP, 1.9)
 	man.tick(dt)
@@ -125,7 +136,11 @@ func _walk_to(p: Vector3, dt: float) -> void:
 		man.want = Vector3.ZERO
 		return
 	var d := Vector3(_path[0].x - man.pos.x, 0, _path[0].z - man.pos.z)
-	man.want = d.normalized() * clampf(d.length() / 0.6 if _path.size() == 1 else 1.0, 0.3, 1.0)
+	var most := 1.0
+	if calm:
+		# (a few steps he walks, across the deck he jogs)
+		most = 0.58 if d.length() < 3.4 and _path.size() == 1 and man._gait != "jog" else 0.92
+	man.want = d.normalized() * minf(most, clampf(d.length() / (1.3 if calm else 0.6) if _path.size() == 1 else 1.0, 0.3, 1.0))
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:

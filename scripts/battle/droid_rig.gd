@@ -458,15 +458,17 @@ func muzzle() -> Vector3:
 	return global_transform * Vector3(-0.2, 1.3, 0.5)
 
 
+var falls := "death_front_head"      ## the clip it goes down with
+
 ## A death from the pack. Returns false for droids without clips.
 func play_death() -> bool:
-	if _player == null or not _player.has_animation("death_front_head"):
+	if _player == null or not _player.has_animation(falls):
 		return false
 	_dying = true
 	_player.speed_scale = 1.0
 	if body != null:
 		body.active = false
-	_player.play("death_front_head", 0.1)
+	_player.play(falls, 0.1)
 	if _gun:
 		_gun.visible = false
 	return true

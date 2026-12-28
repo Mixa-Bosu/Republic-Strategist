@@ -17,6 +17,7 @@ var noise := FastNoiseLite.new()
 var flat := Vector2(24.0, 24.0)
 var road := PackedVector2Array() ## a trodden track over the snow
 var road_wide := 1.7
+var fliers: Array[SoiFlier] = [] ## gunships: whoever is in one stands on her deck
 var pools: Array = []            ## [{at: Vector2, r}]: where a lamp lights whoever stands there
 var snow: CineWeather.Field
 var ground_mat: ShaderMaterial
@@ -40,6 +41,19 @@ func _init() -> void:
 
 func land(x: float, z: float) -> float:
 	return Terrain.height(noise, x, z, flat)
+
+
+## Is he on the deck of a gunship that stands there?
+func aboard(p: Vector2) -> bool:
+	return fliers.any(func(f: SoiFlier) -> bool: return f.on_deck(p.x, p.y))
+
+
+## The ground, or the deck of a gunship that stands there.
+func lie(x: float, z: float) -> float:
+	for f in fliers:
+		if f.on_deck(x, z):
+			return f.deck()
+	return land(x, z)
 
 
 # ================================================================ what is solid

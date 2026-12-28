@@ -1249,11 +1249,12 @@ func tank_fires(gun: Dictionary, c: Vector2i, _cells: Array, hits: Array) -> flo
 		if rig != null:
 			rig.recoil()
 			Sfx.play_at("tank_cannon", view._units[gun.t.uid].node, 0.0, 0.05)
-		view.fx.muzzle(from, (to - from).normalized(), Color("ff5a3a"), 3.4)
+		HeavyBolt.muzzle(view.fx, from, (to - from).normalized(), true, 0.55)
 		view.fx.puff(from, 5, Color(0.5, 0.48, 0.45, 0.5), 1.1, 0.8, 1.0)
-		_shell(from, to))
+		HeavyBolt.shot(view.fx, from, to, true, "air", 0.5, SHELL, from.distance_to(to) * 0.05))
 	view.after(0.55 + SHELL, func():
-		view.fx.explosion(to + Vector3(0, 0.1, 0), 1.35, Color(1.0, 0.72, 0.38))
+		HeavyBolt.burst(view.fx, to + Vector3(0, 0.1, 0), Vector3(0, -1, 0), "ground", true, 1.35)
+		view.fx.shake = maxf(view.fx.shake, 0.75)
 		view._shatter(to, BattleView.CELL * 1.7)
 		view.scar(to, 4.6, "crater")
 		Sfx.play_from("boom_grenade", self, to, 2.0, 0.08, 0.9)
@@ -1262,27 +1263,6 @@ func tank_fires(gun: Dictionary, c: Vector2i, _cells: Array, hits: Array) -> flo
 
 
 const SHELL := 0.36           # how long it is in the air
-
-func _shell(from: Vector3, to: Vector3) -> void:
-	var m := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.15
-	cap.height = 2.4
-	m.mesh = cap
-	m.material_override = Models.glow(Color("ff5a3a"), 1.0)
-	(m.material_override as StandardMaterial3D).emission_energy_multiplier = 6.0
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
-	var tw := m.create_tween()
-	tw.tween_method(func(k: float):
-		var a := from.lerp(to, k) + Vector3(0, 4.0 * k * (1.0 - k) * from.distance_to(to) * 0.05, 0)
-		var k2 := minf(1.0, k + 0.02)
-		var b := from.lerp(to, k2) + Vector3(0, 4.0 * k2 * (1.0 - k2) * from.distance_to(to) * 0.05, 0)
-		m.position = a
-		if a.distance_to(b) > 0.01:
-			m.look_at_from_position(a, b, Vector3.UP if absf((b - a).normalized().y) < 0.95 else Vector3.RIGHT)
-			m.rotate_object_local(Vector3.RIGHT, PI / 2), 0.0, 1.0, SHELL)
-	tw.tween_callback(m.queue_free)
 
 
 ## A clone sticks a charge on it, and it goes off under his hands' reach.

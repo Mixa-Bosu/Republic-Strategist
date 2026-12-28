@@ -41,6 +41,7 @@ var _comes := false              # his clip walked or ran him here, and he hasn'
 var _home := {}                  # "l"/"r" -> where that boot would stand with him where he is just now
 var _sunk := 0.0                 # how far his hips are let down for a boot that is far off
 var _sunk_v := 0.0
+var trails := FAR                ## as far as he lets one be left behind (SoiMan: less)
 var brace := 0.0                 ## how far he bends his knees for what he is about to fire (metres)
 var shove := Vector3.ZERO        ## how far what he fires pushes him off his middle, his boots staying where they are (metres, in the world)
 static var _stands := {}         # clip -> {"l"/"r": where that foot is in it (the rig's space)}
@@ -222,10 +223,10 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 			var gone := by_foot
 			if ht < UP * k and (hf >= UP * k or by_toe.length() < by_foot.length()):
 				gone = by_toe
-			it.off = (it.off - gone).limit_length((FAR if goes else 0.95) * k)
+			it.off = (it.off - gone).limit_length((trails if goes else 0.95) * k)
 			it.turn = clampf(it.turn - angle_difference(it.clip_yaw, yaw), -WRENCH, WRENCH)
 			it.lift = lerpf(it.lift, -it.low if it.held else maxf(0.0, -it.low), 1.0 - exp(-24.0 * dt))
-			if goes and (it.short > STRETCH or (it.off.length() > HURRY * k or absf(it.turn) > 0.7) and _other(s).step < 0.0):
+			if goes and (it.short > STRETCH or (it.off.length() > HURRY * trails / FAR * k or absf(it.turn) > 0.7) and _other(s).step < 0.0):
 				# (left behind: his clip would let it drag)
 				_lift_off(it, {}, s, k)
 		else:

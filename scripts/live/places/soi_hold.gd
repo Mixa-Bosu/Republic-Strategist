@@ -16,6 +16,7 @@ extends SoiLand
 ##   [do away]       she lifts off again
 ##   [do army]       their lamps come up the pass
 ##   [do tank N]     N of their tanks burn over there
+##   [do guns]       the droids on the ledge turn our two cannons on the city
 
 const SHIP := Vector3(7.6, 0.0, 4.6)
 const SHIP_YAW := 8.0
@@ -23,17 +24,25 @@ const WALL := -5.2                   ## z of the barricade
 const FAR := Vector3(-16.0, -26.0, -300.0)
 const TOWER := Vector3(22.0, 0.0, -6.0)
 const HIGH := 78.0
+const LEDGE := Vector3(47.0, 14.0, -66.0)      ## the middle of the ledge over the city
+const GUNS := [Vector3(-11.8, 1.1, 3.2), Vector3(-0.6, 1.1, 11.8)]      ## our cannons on it, from there
 
 var flier: SoiFlier
 var after := false
 var posts: Array = []                ## the helmets on poles
 var _array: Node3D
+var _shaft: Node3D                   # what holds it up, and what is left of that
+var _stub: MeshInstance3D
+var _bits: Array = []                # [node, how it goes, how it turns]
+var _dust: Array = []                # [quad, seconds, how wide it gets]
 var _gone := -1.0                    # seconds since it went
 var _flash: MeshInstance3D
 var _glow: OmniLight3D
 var _army: Array = []                # their lamps, their tanks
 var _comes := -1.0
 var _tanks: Array = []
+var _guns: Array = []                ## our cannons on the ledge: [round, up and down, which way it is turned]
+var _turns := -1.0
 var _clock := 0.0
 var _soon: Array = []                # [seconds, Callable]
 
@@ -71,6 +80,7 @@ func build(args: Array) -> void:
 	_barricade(r)
 	_corner()
 	_over_there(r)
+	_ledge(r)
 	flier = SoiFlier.put(self, SHIP, SHIP_YAW)
 	flier.ship.visible = after or "ship" in args
 	snowing("snow", 0.16 if after else 0.35)
@@ -106,10 +116,12 @@ func _where() -> void:
 	mark("wall3", on(2.9, -3.7), 178.0)
 	mark("wall4", on(-7.0, -3.6), 170.0)
 	mark("wall5", on(6.3, -3.6), 186.0)
-	mark("wall6", on(-0.7, -3.3), 180.0)
-	mark("wall7", on(3.4, -2.9), 192.0)
+	mark("wall6", on(-0.2, -3.72), 180.0)
+	mark("wall8", on(-3.4, -3.75), 176.0)
+	mark("wall9", on(7.95, -3.5), 190.0)
 	mark("beat_w", on(-8.8, -2.6), 90.0)
-	mark("beat_e", on(6.6, -2.3), -90.0)
+	mark("beat_m", on(-0.3, -1.4), 90.0)
+	mark("beat_back", on(-2.7, -0.6), -60.0)
 	# Round Sergeant Post.
 	mark("post", posts[2].position + Vector3(0, 1.5, 0))
 	mark("by_post", on(-0.2, -2.5), 236.0)
@@ -117,7 +129,7 @@ func _where() -> void:
 	# Two of them face to face, and the others round them, open to the south.
 	mark("p_e", on(0.95, -0.75), -88.0)
 	mark("p_s", on(-0.6, -0.7), 92.0)
-	mark("p_sw", on(-1.45, -1.4), 58.0)
+	mark("p_sw", on(-1.75, -1.2), 66.0)
 	mark("p_se", on(1.95, -1.95), -128.0)
 	mark("p_far", on(-2.5, -1.75), 118.0)
 	mark("p_far2", on(-3.3, -0.9), 98.0)
@@ -128,16 +140,23 @@ func _where() -> void:
 	mark("stove2", on(-7.4, 4.3), -112.0)
 	mark("sit", on(-9.4, 4.7), 118.0)
 	mark("bench", on(-8.2, 5.4), 62.0)
+	mark("bench_up", on(-7.68, 5.62), 118.0)
+	mark("bench_out", on(-6.1, 5.35), 118.0)
 	mark("nurse", on(-7.45, 4.75), -48.0)
-	mark("ledge", on(3.2, -7.2), 160.0)
-	mark("out1", on(1.2, -11.5), 175.0)
-	mark("out2", on(2.4, -12.5), 175.0)
-	mark("out3", on(-0.2, -12.0), 175.0)
-	mark("gap", on(4.05, -4.3), 178.0)
+	mark("ledge", LEDGE + Vector3(-6.0, 4.0, 8.0))
+	mark("hub", FAR + Vector3(-20.0, 12.0, -10.0))
+	# Out through the gap, two abreast, and up to the ledge.
+	mark("gap_w", on(3.68, -4.9), 172.0)
+	mark("gap_e", on(4.36, -4.9), 172.0)
+	for i in 5:
+		mark("out_w%d" % (i + 1), on(3.1 + [0.0, 1.0, -0.9, 0.5, -0.4][i], -17.5), 168.0)
+		mark("out_e%d" % (i + 1), on(6.2 + [0.0, 1.0, -0.8, 1.9, 0.4][i], -16.5), 160.0)
 	flier.marks("ship", Vector3(0, 0, 2.0))
 	camera("north", Vector3(1.55, 2.25, 1.9), Vector3(-1.5, 2.0, -14.0), 54.0)
 	camera("far", Vector3(-3.2, 2.3, -2.4), Vector3(-1.6, 7.6, -60.0), 27.0)
 	(cams.far as Dictionary)["thing"] = true
+	camera("hub", Vector3(-0.4, 2.7, -6.0), Vector3(-30.0, -3.0, -306.0), 11.0)
+	(cams.hub as Dictionary)["thing"] = true
 	camera("army", Vector3(-3.2, 2.5, -2.4), Vector3(-2.9, 1.7, -60.0), 19.0)
 	(cams.army as Dictionary)["thing"] = true
 	camera("wall", Vector3(3.6, 1.9, -1.7), Vector3(-3.0, 1.15, -4.2), 50.0)
@@ -145,8 +164,9 @@ func _where() -> void:
 	camera("post", Vector3(0.35, 1.78, 3.1), Vector3(-0.05, 1.34, -1.2), 45.0)
 	camera("post_w", Vector3(-3.6, 1.8, 1.3), Vector3(0.1, 1.3, -1.2), 48.0)
 	camera("face", Vector3(1.55, 1.95, -6.0), Vector3(-0.95, 1.36, -2.7), 38.0)
-	camera("stove", Vector3(-5.0, 1.7, 2.0), Vector3(-8.0, 0.85, 5.2), 46.0)
-	camera("ledge", Vector3(-1.2, 2.2, -1.4), Vector3(4.6, 1.8, -30.0), 46.0)
+	camera("stove", Vector3(-5.0, 1.6, 6.35), Vector3(-7.9, 0.98, 5.0), 44.0)
+	camera("ledge", Vector3(2.4, 2.6, -5.7), LEDGE + Vector3(-6.2, 2.7, 8.6), 12.5)
+	(cams.ledge as Dictionary)["thing"] = true
 	camera("wide", Vector3(0.6, 3.0, 7.6), Vector3(-0.8, 1.2, -4.0), 58.0)
 
 
@@ -193,19 +213,22 @@ func _barricade(r: RandomNumberGenerator) -> void:
 			["half_wood_crates", 2.2, 0.1, 6.0, 0.9], ["half_sandbags_1t", 5.9, 0.1, -4.0, 1.0], ["half_road_barrier", 8.0, -0.1, 5.0, 1.0], ["half_tarp_cargo", 9.9, 0.2, -6.0, 0.95], ["half_broken_wall", 12.6, 0.0, 0.0, 1.0], ["half_slab", -12.4, 0.1, 3.0, 1.0]]:
 		var n := thing(e[0], e[1], WALL + e[2], e[3], e[4], 1.0, cold)
 		snowed(n, 0.55)
-	drift(Vector2(-13, WALL - 0.9), Vector2(13, WALL - 0.9), Vector2(0, -1), 0.45, 1.6)
+	drift(Vector2(-13, WALL - 0.9), Vector2(3.1, WALL - 0.9), Vector2(0, -1), 0.45, 1.6)
+	drift(Vector2(4.95, WALL - 0.9), Vector2(13, WALL - 0.9), Vector2(0, -1), 0.45, 1.6)
 	# The battalion.
 	for e in [[-8.2, -4.35], [-5.85, -4.3], [-0.95, -3.3], [1.75, -4.3], [5.3, -4.35], [7.2, -4.2], [8.5, -4.3]]:
 		var d := SoiKit.dummy(self, r)
 		d.position = on(e[0], e[1])
 		d.rotation.y = PI + r.randf_range(-0.25, 0.25)
 		posts.append(d)
+		if not after or not posts.size() - 1 in [1, 4, 6]:
+			post(on(e[0], e[1]), 0.2)
 	if after:
 		for i in [1, 4, 6]:
 			var d: Node3D = posts[i]
 			d.rotation = Vector3(-1.32 if i == 4 else 1.25, d.rotation.y, 0.2)
 			d.position += Vector3(0, 0.16, 0.5 if i == 4 else 1.1)
-		for e in [[-6.0, -8.2, 20.0], [-3.1, -7.4, 200.0], [-1.0, -9.4, 80.0], [1.3, -7.6, 300.0], [4.4, -11.4, 140.0], [6.4, -7.9, 240.0], [-8.4, -10.4, 10.0], [0.4, -12.2, 170.0], [6.9, -11.6, 60.0]]:
+		for e in [[-6.0, -8.2, 20.0], [-3.1, -7.4, 200.0], [-1.0, -9.4, 80.0], [1.0, -7.6, 300.0], [1.2, -10.9, 140.0], [8.3, -8.2, 240.0], [-8.4, -10.4, 10.0], [-1.3, -12.6, 170.0], [9.8, -11.9, 60.0]]:
 			wreck(r.randi() % WRECKS.size(), e[0], e[1], e[2], "snow", true)
 		var n := EnvProps.named("field/wreck_aat.glb", "wreck_aat")
 		if n != null:
@@ -225,8 +248,8 @@ func _corner() -> void:
 	fire(on(-8.6, 3.5, 0.3), 0.32, 4.5, 1.8)
 	var seat := worn(Color("6d6a58"), 0.8, 0.7, 0.5, 0.2, 0.0)
 	var yaw := Vector3(0, 62, 0)
-	box(Vector3(0.66, 0.42, 0.46), on(-8.32, 5.33, 0.21), seat).rotation_degrees = yaw
-	box(Vector3(0.69, 0.05, 0.49), on(-8.32, 5.33, 0.43), seat).rotation_degrees = yaw
+	box(Vector3(0.66, 0.42, 0.46), on(-8.42, 5.28, 0.21), seat).rotation_degrees = yaw
+	box(Vector3(0.69, 0.05, 0.49), on(-8.42, 5.28, 0.43), seat).rotation_degrees = yaw
 	var ring := CylinderMesh.new()
 	ring.top_radius = 0.24
 	ring.bottom_radius = 0.2
@@ -238,7 +261,7 @@ func _corner() -> void:
 	m.position = on(-8.6, 3.5, 0.2)
 	add_child(m)
 	post(on(-8.6, 3.5), 0.32)
-	stand(EnvProps.named("field/floodlights.glb", "StandDouble"), 3.6, -2.4, 200.0, 1.0, 0.4)
+	stand(EnvProps.named("field/floodlights.glb", "StandDouble"), 5.4, -1.9, 214.0, 1.0, 0.4)
 
 
 # ================================================================ over there
@@ -265,14 +288,21 @@ func _pass() -> void:
 	st.create_from(raw, 0)
 	st.generate_normals()
 	m.mesh = st.commit()
-	# (no great crystal stands in it: they'd hide the tower)
+	# (no great crystal stands in it: they'd hide the tower. And the stones that
+	# lay on the hills there have nothing to lie on)
 	for c in get_children():
+		if c is MultiMeshInstance3D and c.material_override != MapLand.crystal_mat("mygeeto"):
+			var stones: MultiMesh = c.multimesh
+			for i in stones.instance_count:
+				var p := stones.get_instance_transform(i).origin
+				if p.z < -12.0 and p.y > land(p.x, p.z) + 1.0:
+					stones.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), p - Vector3(0, 50, 0)))
 		if c is MultiMeshInstance3D and c.material_override == MapLand.crystal_mat("mygeeto"):
 			var mm: MultiMesh = c.multimesh
 			for i in mm.instance_count:
 				var t := mm.get_instance_transform(i)
 				var p := t.origin
-				if p.z < -8.0 and absf(p.x + 0.05 * -p.z) < 20.0 - 0.36 * p.z:
+				if p.z < -8.0 and absf(p.x + 0.05 * -p.z) < 20.0 - 0.36 * p.z or Vector2(p.x - LEDGE.x, p.z - LEDGE.z).length() < 70.0:
 					mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), p - Vector3(0, 50, 0)))
 	# The pass itself, and the plateau.
 	var xs := PackedFloat32Array()
@@ -304,11 +334,14 @@ func _soft_quad(size: Vector2, col: Color, add := false) -> MeshInstance3D:
 
 
 func _over_there(r: RandomNumberGenerator) -> void:
+	if after:
+		_seen_by_day()
+		return
 	var c := Node3D.new()
 	c.position = FAR
 	add_child(c)
 	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color("3f4154") if not after else Color("6b7284")
+	stone.albedo_color = Color("3f4154")
 	stone.roughness = 1.0
 	stone.disable_fog = true         # (darker than the haze they stand in)
 	var st := SurfaceTool.new()
@@ -332,7 +365,14 @@ func _over_there(r: RandomNumberGenerator) -> void:
 	for x in [-26, -15]:
 		put.call(st, Vector3(x, 31, -10), Vector3(0.7, 14, 0.7))
 	# The tower: four legs that lean in, a landing every so often.
-	var high := HIGH if not after else HIGH - 9.0
+	_shaft = Node3D.new()
+	_shaft.position = TOWER
+	c.add_child(_shaft)
+	var up := SurfaceTool.new()
+	up.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stub := SurfaceTool.new()
+	stub.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var high := HIGH
 	var steps := 11
 	for i in steps:
 		var a := i / float(steps)
@@ -340,9 +380,20 @@ func _over_there(r: RandomNumberGenerator) -> void:
 		var w := lerpf(5.4, 2.2, a)
 		for x in [-1, 1]:
 			for z in [-1, 1]:
-				put.call(st, TOWER + Vector3(x * w, y, z * w), Vector3(0.95, high / steps + 0.4, 0.95))
-		put.call(st, TOWER + Vector3(0, high * a, 0), Vector3(w * 2.3, 0.6, w * 2.3))
+				put.call(up, Vector3(x * w, y, z * w), Vector3(0.95, high / steps + 0.4, 0.95))
+		put.call(up, Vector3(0, high * a, 0), Vector3(w * 2.3, 0.6, w * 2.3))
+	for e in [[-5.2, 5.2, 9.0], [5.2, 5.2, 14.5], [5.2, -5.2, 11.0], [-5.2, -5.2, 17.0], [-1.6, 3.0, 8.6], [2.4, -1.0, 9.4]]:
+		put.call(stub, Vector3(e[0], e[2] * 0.5, e[1]), Vector3(0.95, e[2], 0.95) if absf(e[0]) > 5.0 else Vector3(6.0, e[2], 5.0))
 	put.call(st, TOWER + Vector3(0, 3.5, 0), Vector3(14, 7, 14))
+	for e in [[up, _shaft], [stub, c]]:
+		var m := MeshInstance3D.new()
+		m.mesh = (e[0] as SurfaceTool).commit()
+		m.material_override = stone
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(e[1] as Node3D).add_child(m)
+		_stub = m
+	_stub.position = TOWER
+	_stub.visible = false
 	for e in [[st, stone], [lit, Models.glow(Color("ff9a58"), 1.6)]]:
 		var m := MeshInstance3D.new()
 		m.mesh = (e[0] as SurfaceTool).commit()
@@ -377,15 +428,8 @@ func _over_there(r: RandomNumberGenerator) -> void:
 		b.position = Vector3(cos(a * TAU / 3.0) * 8.0, 2.8, sin(a * TAU / 3.0) * 8.0)
 		b.material_override = Models.glow(Color("ff4a2e"), 3.0)
 		_array.add_child(b)
-	_array.visible = not after
-	if after:
-		_smoke(FAR + TOWER + Vector3(0, high, 0), 60.0, 7.0)
 	# The cloud it goes up through.
-	var cloud := Color(0.72, 0.62, 0.68) if not after else Color(0.84, 0.87, 0.92)
-	for i in 15:
-		var m := _soft_quad(Vector2(r.randf_range(70, 130), r.randf_range(12, 22)), Color(cloud, r.randf_range(0.35, 0.6)))
-		m.position = Vector3(TOWER.x + r.randfn(0.0, 62.0), 48.0 + r.randfn(0.0, 5.0), TOWER.z + (34.0 if i % 2 == 0 else -30.0) + i)
-		c.add_child(m)
+	_cloud(r, c, Color(0.72, 0.62, 0.68))
 	# What they send: three columns out of the gate, lamps on, and their tanks.
 	for k in 2:
 		var mm := MultiMesh.new()
@@ -408,8 +452,120 @@ func _over_there(r: RandomNumberGenerator) -> void:
 		_army.append(it)
 
 
+func _cloud(r: RandomNumberGenerator, c: Node3D, cloud: Color) -> void:
+	for i in 15:
+		var m := _soft_quad(Vector2(r.randf_range(70, 130), r.randf_range(12, 22)), Color(cloud, r.randf_range(0.35, 0.6)))
+		m.position = Vector3(TOWER.x + r.randfn(0.0, 62.0), 48.0 + r.randfn(0.0, 5.0), TOWER.z + (34.0 if i % 2 == 0 else -30.0) + i)
+		c.add_child(m)
+
+
+## By day you can see what it is: the fortress as SoiGunner has it before his
+## barrel, and what is left of the tower, still burning.
+func _seen_by_day() -> void:
+	var ridge: SoiLand = (load("res://scripts/live/places/soi_ridge.gd") as GDScript).new()
+	ridge._fortress()
+	for c in ridge.get_children():
+		if c is Node3D and c.position == ridge.FAR:
+			ridge.remove_child(c)
+			c.position = FAR
+			add_child(c)
+	for at in ridge.smokes:
+		var tower: bool = at == ridge.smokes[0]
+		_smoke(at - ridge.FAR + FAR, 60.0 if tower else 26.0, 7.0 if tower else 4.0)
+	ridge.free()
+
+
+## The ledge over the city, on the other side of the slope before the gate: a
+## head of rock with a flat top, and on it the Republic's two cannons, with the
+## droids who took them.
+func _ledge(r: RandomNumberGenerator) -> void:
+	var rock := FastNoiseLite.new()
+	rock.seed = 23
+	rock.frequency = 0.055
+	rock.fractal_octaves = 4
+	# (out from the middle, and how far down: the top, its edge, the cliff in steps)
+	var down := [[0.0, 0.0], [0.45, 0.05], [0.8, 0.0], [0.97, -0.1], [1.0, -0.9], [1.03, -4.2], [1.09, -6.4], [1.11, -10.5], [1.2, -13.2], [1.23, -19.0], [1.42, -25.0], [1.8, -33.0], [2.5, -46.0]]
+	var around := 72
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in down.size():
+		for i in around + 1:
+			var a := TAU * (i % around) / around
+			var d := Vector2(sin(a), cos(a))
+			var wide := 19.0 + 1.8 * rock.get_noise_2d(d.x * 24.0, d.y * 24.0)
+			var on_ := d * wide * float(down[k][0])
+			var y := float(down[k][1])
+			var rough := smoothstep(0.9, 1.1, float(down[k][0]))
+			on_ += d * rough * 3.4 * rock.get_noise_3d(d.x * 40.0, y * 3.0, d.y * 40.0)
+			y += rough * 2.2 * rock.get_noise_3d(d.x * 55.0 + 90.0, y * 2.0, d.y * 55.0) - (0.0 if k > 2 else 0.12 * rock.get_noise_2d(on_.x * 4.0, on_.y * 4.0))
+			st.add_vertex(Vector3(on_.x, y, on_.y))
+	for k in down.size() - 1:
+		for i in around:
+			var p := k * (around + 1) + i
+			for q in [p, p + 1, p + around + 1, p + 1, p + around + 2, p + around + 1]:
+				st.add_index(q)
+	st.generate_normals()
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = MapLand.rock_mat(WORLD, "far" if (MapLand.WORLDS[WORLD] as Dictionary).has("far") else "rock")
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var c := Node3D.new()
+	c.name = "Ledge"
+	c.position = LEDGE
+	add_child(c)
+	c.add_child(m)
+	var there := rad_to_deg(atan2(FAR.x - LEDGE.x, FAR.z - LEDGE.z))
+	var kit := CompoundKit.Kit.new()
+	kit.level(0.0, 1.1)
+	for at: Vector3 in GUNS:
+		kit.post(at - Vector3(0, 3.6, 0), [[3.7, 3.7, 0.0, steel("wall"), 0.2, 0.0], [3.6, 3.6, 2.9, steel("wall"), 0.1, 0.0], [3.6, 3.6, 3.25, steel("trim"), 0.8, 0.0], [3.45, 3.45, 3.6, steel("trim"), 1.0, 0.0]], 1.3)
+	kit.commit(c)
+	for i in GUNS.size():
+		var n := Node3D.new()
+		n.position = GUNS[i]
+		n.rotation_degrees.y = there + [6.0, -9.0][i]           # (its model points along +z)
+		c.add_child(n)
+		var big := EnvProps.scene_part("field/big_gun.glb", "big_gun")
+		if big == null:
+			continue
+		big.scale = Vector3.ONE * 1.6
+		n.add_child(big)
+		snowed(big, 0.25)
+		var turn := big.find_child("Turn", true, false) as Node3D
+		var barrel := big.find_child("Barrel", true, false) as Node3D
+		# (round to the city: the short way for a gun with a wall of rock behind it)
+		var home := rad_to_deg(atan2(-LEDGE.x - GUNS[i].x, -LEDGE.z - GUNS[i].z))
+		_guns.append([turn, barrel, turn.rotation.y, wrapf(home - n.rotation_degrees.y, -180.0, 180.0)])
+	for e in [[-15.6, 8.2, -60.0], [-9.4, 12.2, -28.0], [-7.6, 12.6, -44.0], [-6.2, 7.2, 20.0], [6.8, 14.2, -40.0]]:
+		var d := DroidRig.create(false, false, false, "b1", "snow")
+		d.position = Vector3(e[0], -0.04, e[1])
+		d.rotation_degrees.y = e[2] + r.randf_range(-14.0, 14.0)
+		c.add_child(d)
+	for e in [[-17.0, -2.6], [5.2, 16.0]]:
+		var pole := MeshInstance3D.new()
+		pole.mesh = ShipKit.box(Vector3(0.14, 3.4, 0.14))
+		pole.position = Vector3(e[0], 1.6, e[1])
+		pole.material_override = steel("trim")
+		c.add_child(pole)
+		var lamp := MeshInstance3D.new()
+		lamp.mesh = ShipKit.box(Vector3(0.42, 0.42, 0.42))
+		lamp.position = Vector3(e[0], 3.4, e[1])
+		lamp.material_override = Models.glow(Color("ff4a2e"), 3.0)
+		c.add_child(lamp)
+
+
+## They turn slowly, and not both at once.
+func _guns_turn(dt: float) -> void:
+	_turns += dt
+	for i in _guns.size():
+		var e: Array = _guns[i]
+		var u := smoothstep(0.0, 1.0, clampf((_turns - [0.0, 2.2][i]) / [21.0, 24.0][i], 0.0, 1.0))
+		(e[0] as Node3D).rotation.y = float(e[2]) + deg_to_rad(float(e[3])) * u
+
+
 ## Smoke that far off: black against the sky, not the colour of the haze.
-func _smoke(at: Vector3, high: float, wide: float) -> CPUParticles3D:
+## `old`: it has been burning for so many seconds only.
+func _smoke(at: Vector3, high: float, wide: float, old := -1.0) -> CPUParticles3D:
 	var p := plume(at, high, wide, Color(0.05, 0.045, 0.055), 44, 0.95)
 	var m := (p.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -417,6 +573,9 @@ func _smoke(at: Vector3, high: float, wide: float) -> CPUParticles3D:
 	m.proximity_fade_enabled = false
 	p.material_override = m
 	p.gravity *= 0.45
+	if old >= 0.0:
+		p.preprocess = old
+		p.restart()
 	return p
 
 
@@ -431,9 +590,53 @@ func _bang() -> void:
 	_glow.omni_range = 150.0
 	_glow.position = at
 	add_child(_glow)
-	_smoke(at + Vector3(0, -4, -4), 62.0, 9.0).preprocess = 3.0
+	# The array goes to pieces in it, the fire runs down the tower from floor to
+	# floor, and then the tower goes, straight down (as SoiBlast has it from above).
+	_soon.append([0.22, _pieces])
+	for i in 5:
+		_soon.append([0.85 + i * 0.24, _flare.bind(TOWER + Vector3(0, HIGH * (0.84 - i * 0.17), 6.0), 34.0 + i * 4.0)])
 	_soon.append([1.0, func(): Sfx.play("boom_far_1", -5.0)])
-	_soon.append([2.5, func(): Sfx.play("boom_far_2", -10.0)])
+	_soon.append([2.5, func(): Sfx.play("boom_far_2", -9.0)])
+	_soon.append([SINKS + 1.5, func(): Sfx.play("bridge_fall", -13.0)])
+	for i in 7:
+		_soon.append([SINKS + 0.7 + i * 0.42, _dust_up.bind(i)])
+	_soon.append([SINKS + 2.3, _flare.bind(TOWER + Vector3(2.0, 9.0, 9.0), 70.0)])
+	_soon.append([SINKS + 2.6, func(): _smoke(FAR + TOWER + Vector3(0, 9.0, 0), 62.0, 9.0, 3.0)])
+
+
+const SINKS := 2.1               # seconds after the flash
+
+func _flare(at: Vector3, wide: float) -> void:
+	var f := _soft_quad(Vector2.ONE * wide, Color(1.0, 0.62, 0.30, 1.0), true)
+	f.position = FAR + at
+	add_child(f)
+	_tanks.append([f, 0.0])
+
+
+func _pieces() -> void:
+	_array.visible = false
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("2c2d3a")
+	dark.disable_fog = true
+	for i in 16:
+		var m := MeshInstance3D.new()
+		var hot := i % 3 == 0
+		m.mesh = ShipKit.box(Vector3(r.randf_range(0.8, 4.4), r.randf_range(0.3, 0.9), r.randf_range(0.8, 3.0)) * (0.5 if hot else 1.0))
+		m.material_override = Models.glow(Color("ff8a3c"), 2.4) if hot else dark
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.position = FAR + TOWER + Vector3(r.randf_range(-7, 7), HIGH + r.randf_range(-1, 5), r.randf_range(-3, 7))
+		add_child(m)
+		_bits.append([m, Vector3(signf(m.position.x - FAR.x - TOWER.x) * r.randf_range(2, 15), r.randf_range(1, 15), r.randf_range(-3, 8)), Vector3(r.randfn(), r.randfn(), r.randfn()) * 1.6])
+
+
+## The snow and the dust it throws up where it comes down, rolling out low.
+func _dust_up(i: int) -> void:
+	var q := _soft_quad(Vector2(1.0, 0.52), Color(0.84, 0.76, 0.78, 0.0))
+	q.position = FAR + TOWER + Vector3([0.0, -13.0, 14.0, -5.0, 25.0, -27.0, 7.0][i], 7.0 + (i % 3) * 3.0, 12.0 + i * 0.6)
+	add_child(q)
+	_dust.append([q, 0.0, [64.0, 48.0, 50.0, 78.0, 46.0, 48.0, 90.0][i]])
 
 
 func _burn(n: int) -> void:
@@ -444,7 +647,7 @@ func _burn(n: int) -> void:
 			f.position = at
 			add_child(f)
 			_tanks.append([f, 0.0])
-			_smoke(at, 44.0, 6.0).preprocess = 2.0
+			_smoke(at, 44.0, 6.0, 2.0)
 			_soon.append([0.8, func(): Sfx.play("boom_far_%d" % (1 + i % 2), -9.0)])])
 
 
@@ -466,6 +669,8 @@ func cue(what: String, args := []) -> bool:
 				a.visible = true
 		"away":
 			flier.away(Vector3(48, 30, 60))
+		"guns":
+			_turns = 0.0
 		"tank":
 			_burn(int(args[0]) if not args.is_empty() else clampi(int(Game.flags.get("soi_rigged", 1)), 0, 3))
 		_:
@@ -484,6 +689,8 @@ func tick(dt: float) -> void:
 	var is_ := flier.tick(dt)
 	if is_ != "":
 		done.emit(is_)
+	if _turns >= 0.0:
+		_guns_turn(dt)
 	if _comes >= 0.0:
 		_comes += dt
 		for a: Node3D in _army:
@@ -495,13 +702,23 @@ func tick(dt: float) -> void:
 		_flash.scale = Vector3.ONE * (0.35 + 1.1 * (1.0 - exp(-_gone * 5.0)))
 		((_flash as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = clampf(k, 0.0, 1.0)
 		_glow.light_energy = 14.0 * k
-		# It leans, lets go, and is down through the cloud.
-		var u := maxf(0.0, _gone - 0.7)
-		_array.rotation = Vector3(0.05 * u * u, 0, -0.16 * u * u).limit_length(1.9)
-		_array.position = TOWER + Vector3(minf(3.4 * u, 16.0), HIGH - 2.2 * maxf(0.0, u - 0.7) ** 2.2, 0)
-		if was < 5.5 and _gone >= 5.5:
-			_array.visible = false
+		var u := maxf(0.0, _gone - SINKS)
+		_shaft.position.y = TOWER.y - 1.2 * u - 3.6 * u * u
+		_shaft.rotation = Vector3(0.0, 0.05, -0.012) * u
+		_stub.visible = u > 1.6
+		_shaft.visible = _shaft.position.y > -HIGH - 2.0
+		if was < 6.4 and _gone >= 6.4:
 			done.emit("array")
+	for e in _bits:
+		e[1] += Vector3.DOWN * 7.5 * dt
+		(e[0] as Node3D).position += (e[1] as Vector3) * dt
+		(e[0] as Node3D).rotation += (e[2] as Vector3) * dt
+		(e[0] as Node3D).visible = (e[0] as Node3D).position.y > FAR.y
+	for e in _dust:
+		e[1] += dt
+		var w := 1.0 - exp(-float(e[1]) * 0.75)
+		(e[0] as Node3D).scale = Vector3.ONE * float(e[2]) * (0.25 + 0.95 * w)
+		((e[0] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.95 * smoothstep(0.0, 0.5, float(e[1])) * exp(-float(e[1]) * 0.09)
 	for t in _tanks:
 		t[1] += dt
 		(t[0].material_override as StandardMaterial3D).albedo_color.a = exp(-float(t[1]) * 1.9)

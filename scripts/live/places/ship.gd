@@ -1930,10 +1930,12 @@ func _men_sit(delta: float) -> void:
 		_clear[id] = (_clear[id] as Vector3) - step
 		m.rig.position += step
 		m.way[0] = m.pos()
+	for id in _off_it.keys():
+		_turns_round(id, delta)
 	for id in _stage.men:
 		var m: LiveMan = _stage.men[id]
 		m.seated = _sat.has(id) or _rising.has(id)
-		if m.free or m.man == null or m.rig.has_meta("holo") or _rising.has(id):
+		if m.free or m.man == null or m.rig.has_meta("holo") or _rising.has(id) or _off_it.has(id):
 			continue
 		var eyes := m == _stage.me and _stage.view in ["eyes", "free"]
 		if _sat.has(id):
@@ -2268,8 +2270,28 @@ func _men_back(delta: float) -> void:
 		p = (e[0] as Vector3) + (e[1] as Vector3) * BACK * smoothstep(0.0, 1.0, float(e[3]))
 		m.rig.position.x = p.x
 		m.rig.position.z = p.z
+		if m.doing == LiveMan.TURN and m.to.has("see"):
+			m.to["at"] = m.rig.position      # (he has got there, or he never stops turning)
 		if home and float(e[3]) <= 0.0 and m.doing == LiveMan.STAND:
 			_backed.erase(id)
+
+
+## Who worked at a console and is told to face somebody: his hands are off the
+## keys (_seated), and now he turns.
+const HANDS_OFF := 0.45
+var _off_it := {}                # man -> seconds until he does
+
+func _turns_round(id: String, delta: float) -> void:
+	var m: LiveMan = _stage.men.get(id) if _stage != null else null
+	if m == null or m.doing != LiveMan.STAND or m.boss != null or m.arrived or not m.to.has("see"):
+		_off_it.erase(id)       # (he's been told something else since)
+		return
+	_off_it[id] = float(_off_it[id]) - delta
+	if float(_off_it[id]) > 0.0:
+		return
+	_off_it.erase(id)
+	m.arrived = true
+	m.face(m.to.see)
 
 
 func _seated(id: String, m: LiveMan, eyes: bool, delta: float) -> void:
@@ -2316,6 +2338,15 @@ func _seated(id: String, m: LiveMan, eyes: bool, delta: float) -> void:
 		_sat.erase(id)
 		_let_go(m, s)
 		m.rig.set_meta("turned_round", true)
+		if s.own:
+			# (his hands come off it first, and he turns once they hang: he went on
+			# typing with his back to it. Casper, Dec 28: "When soi turns around he
+			# is still in the animation of pressing buttons")
+			m.doing = LiveMan.STAND
+			m.arrived = false
+			m.turn = {}
+			m._stand(HANDS_OFF)
+			_off_it[id] = HANDS_OFF * 0.75
 		return
 	# (told to look at something: only his head turns)
 	if m.doing == LiveMan.TURN and m.to.has("see") and (m.to.at as Vector3).distance_to(m.rig.position) < 0.05:

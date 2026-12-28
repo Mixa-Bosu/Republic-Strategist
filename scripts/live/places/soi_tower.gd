@@ -6,7 +6,8 @@ extends SoiLand
 ##
 ## Three heights: `RING` (the gallery) and `DECK`; `solids` has everything the
 ## camera keeps out of, `plan_ring` and `plan_deck` are what a man walks round.
-## North is -z. The array hangs together from `array`, so that it can fall.
+## North is -z. All of it over the gallery hangs from `top`, the array from
+## `array`: SoiBlast takes them apart.
 
 const MID := Vector3(0, 0, -4.0)            ## the middle of the tower
 const FOOT := Vector3(0, -15.2, 0)          ## the first ladder's rung 0 (its plane), and the rung level with the gallery
@@ -18,7 +19,8 @@ const DECK := RING + TOP_2 * 0.38
 const DECK_X := Vector2(-9.0, 7.4)
 const DECK_Z := Vector2(-11.0, 3.4)
 const HATCH := Rect2(2.3, -4.8, 1.5, 1.6)
-const GAP := Vector2(3.6, 6.2)              ## where the south rail is open (x): the gunship's side
+const GAP := Vector2(4.0, 5.7)              ## where the south rail is open (x): the gantry
+const OUT := 9.05                           ## how far south that goes (z): a gunship's wings clear the deck from there
 const DISH := Vector3(-3.6, DECK, -4.4)
 const SEA := -1.6                           ## the tops of the clouds near the tower
 
@@ -35,7 +37,17 @@ uniform vec3 haze : source_color;
 uniform vec3 glow : source_color;
 uniform vec3 sun_to = vec3(0.6, 0.1, -0.7);
 uniform float slide = 0.0;
+// (something has gone off in them: how long ago, and how bright it still is)
+uniform float blast = -1.0;
+uniform float burns = 0.0;
 varying vec3 at;
+
+float rolls(float r) {
+	if (blast < 0.0) return 0.0;
+	float front = 6.0 + 46.0 * (1.0 - exp(-blast * 0.55));
+	float k = (r - front) / (4.0 + blast * 2.6);
+	return (5.2 * exp(-k * k) - 4.4 * smoothstep(front, front * 0.25, r)) * exp(-blast * 0.22);
+}
 
 float high(vec2 p, float r) {
 	vec2 q = p + vec2(slide, slide * 0.3);
@@ -44,7 +56,7 @@ float high(vec2 p, float r) {
 	float c = textureLod(noise, q * 0.0062 + 0.11, 0.0).r;
 	float d = textureLod(noise, q * 0.021 + 0.63, 0.0).r;
 	float far = smoothstep(16.0, 380.0, r);
-	return (a - 0.62) * mix(3.0, 66.0, far) + (b - 0.62) * mix(7.0, 46.0, far) * mix(1.0, a * 1.5, far) + (c - 0.6) * mix(4.4, 15.0, far) * (0.4 + b) + (d - 0.6) * 1.6;
+	return (a - 0.62) * mix(3.0, 66.0, far) + (b - 0.62) * mix(7.0, 46.0, far) * mix(1.0, a * 1.5, far) + (c - 0.6) * mix(4.4, 15.0, far) * (0.4 + b) + (d - 0.6) * 1.6 + rolls(length(p));
 }
 
 void vertex() {
@@ -71,6 +83,9 @@ void fragment() {
 	float to_sun = max(dot(normalize(vec3(v.x, 0.0, v.z)), normalize(vec3(s.x, 0.0, s.z))), 0.0);
 	// (thin edges let it through)
 	c += glow * pow(to_sun, 6.0) * (0.2 + 0.8 * k) * 0.5;
+	// (fire under it: through the thin places first)
+	float near = exp(-r / 21.0);
+	c += vec3(1.0, 0.42, 0.13) * burns * near * (0.55 + 1.5 * smoothstep(0.75, 0.3, k)) * (0.6 + 0.8 * fine);
 	float f = 1.0 - exp(-pow(r / 1900.0, 1.6));
 	c = mix(c, haze + glow * pow(to_sun, 10.0) * 0.5, f);
 	ALBEDO = c;
@@ -81,9 +96,15 @@ var solids_ring := VetDashSolids.new()
 var solids_deck := VetDashSolids.new()
 var plan_ring: Array = []
 var plan_deck: Array = []
-var array: Node3D                          ## all that stands on the deck and will fall
+var array: Node3D                          ## all that stands on the deck
+var low: Node3D                            ## the gallery and all that is under it
+var top: Node3D                            ## the deck and the shaft under it, down to the gallery: it goes too (SoiBlast)
+var head: Node3D                           ## the big dish on its arms
 var points: Array = []                     ## where charges go: [{at, out, done}]
 var beacons: Array = []
+var masts: Array = []
+var burns := 0.0                           ## how bright that still is in them (SoiBlast)
+var blast := -1.0                          ## seconds since something big went off in the clouds round the tower
 var under := 1.0                           ## how deep in the cloud the camera is, 0 to 1
 var gust := 0.0                            ## the wind on whoever is up there, 0 to 1
 var _sea_mat: ShaderMaterial
@@ -102,8 +123,17 @@ func build(_args: Array) -> void:
 	sound = "wind_snow"
 	sound_db = -7.0
 	wind = Vector3(-3.2, 0.0, 1.4)
+	top = Node3D.new()
+	add_child(top)
+	var n := get_child_count()
 	_shaft()
 	_ring()
+	# (what is under the deck hangs together too: all of it goes down in the end)
+	low = Node3D.new()
+	for c in get_children().slice(n):
+		remove_child(c)
+		low.add_child(c)
+	add_child(low)
 	_deck()
 	_array()
 	_far()
@@ -276,16 +306,16 @@ func _iron() -> Material:
 
 ## Four legs, rings and crosses between them, a pipe up the middle.
 func _shaft() -> void:
-	var k := CompoundKit.Kit.new()
 	var trim := steel("trim")
 	var wall := steel("wall")
 	var dark := Models.mat(Color("1d2024"), 0.4, 0.6)
-	k.level(-30.0, DECK)
-	for part in [[-26.0, RING - 0.3, 3.7, 0.62], [RING - 0.3, DECK - 0.6, 2.0, 0.46]]:
+	for part in [[-26.0, RING - 0.3, 3.7, 0.62, self], [RING - 0.3, DECK - 0.6, 2.0, 0.46, top]]:
 		var y0: float = part[0]
 		var y1: float = part[1]
 		var h: float = part[2]
 		var w: float = part[3]
+		var k := CompoundKit.Kit.new()
+		k.level(-30.0, DECK)
 		for sx in [-1.0, 1.0]:
 			for sz in [-1.0, 1.0]:
 				k.box(trim, Vector3(MID.x + sx * (h - w * 0.5), (y0 + y1) * 0.5, MID.z + sz * (h - w * 0.5)), Vector3(w, y1 - y0, w), 0.4)
@@ -303,14 +333,18 @@ func _shaft() -> void:
 					var c := MID * Vector3(1, 0, 1)
 					k.pipe(trim, c + b * a0, c + b * a1, 0.07)
 					k.pipe(trim, c + b * Vector3(-a0.x, y, a0.z), c + b * Vector3(-a1.x, y2, a1.z), 0.07)
-	k.post(Vector3(MID.x, -26.0, MID.z), [[1.15, 1.15, 0.0, wall, 0.1, 0.0], [1.15, 1.15, 26.0 + DECK - 0.5, wall, 0.1, 0.0]], 0.4)
-	for i in 9:
-		k.post(Vector3(MID.x, -20.0 + i * 4.3, MID.z), [[1.28, 1.28, 0.0, trim, 0.6, 0.0], [1.28, 1.28, 0.34, trim, 0.6, 0.0]], 0.44)
-	for x in [-0.5, 0.0, 0.5]:
-		k.pipe(dark, Vector3(MID.x + x, -26.0, MID.z + 1.3), Vector3(MID.x + x, DECK - 0.5, MID.z + 1.3), 0.11)
-	k.commit(self)
-	SoiKit.ladder(self, FOOT, TOP_1 * SoiKit.RUNG + 1.15, false, null, 0.34)
-	SoiKit.ladder_side(self, UP_2, TOP_2 * SoiKit.RUNG + 1.15, PI * 0.5, 0.42)
+		var low := y0
+		var high := y1 + (0.1 if part[4] == top else 0.0)
+		k.post(Vector3(MID.x, low, MID.z), [[1.15, 1.15, 0.0, wall, 0.1, 0.0], [1.15, 1.15, high - low, wall, 0.1, 0.0]], 0.4)
+		for i in 9:
+			var y := -20.0 + i * 4.3
+			if y >= y0 and y < y1:
+				k.post(Vector3(MID.x, y, MID.z), [[1.28, 1.28, 0.0, trim, 0.6, 0.0], [1.28, 1.28, 0.34, trim, 0.6, 0.0]], 0.44)
+		for x in [-0.5, 0.0, 0.5]:
+			k.pipe(dark, Vector3(MID.x + x, low, MID.z + 1.3), Vector3(MID.x + x, high, MID.z + 1.3), 0.11)
+		k.commit(part[4])
+	SoiKit.ladder(self, FOOT, TOP_1 * SoiKit.RUNG, false, null, 0.34, TOP_1 * SoiKit.RUNG)
+	SoiKit.ladder_side(top, UP_2, TOP_2 * SoiKit.RUNG, PI * 0.5, 0.42, TOP_2 * SoiKit.RUNG)
 	# (the camera keeps out of them)
 	solids_ring.add(Vector3(MID.x, -6.0, MID.z), Vector3(7.4, 23.6, 7.4), 0.0, "tower", false)
 	solids_ring.add(Vector3(MID.x, (RING + DECK) * 0.5, MID.z), Vector3(4.0, DECK - RING, 4.0), 0.0, "tower")
@@ -350,8 +384,8 @@ func _ring() -> void:
 	var x1 := MID.x + h - 0.05
 	var z0 := MID.z - h + 0.05
 	var z1 := MID.z + h - 0.05
-	_rail(k, Vector2(x0, z1), Vector2(-0.42, z1), RING, solids_ring)
-	_rail(k, Vector2(0.42, z1), Vector2(x1, z1), RING, solids_ring)
+	_rail(k, Vector2(x0, z1), Vector2(-0.5, z1), RING, solids_ring)
+	_rail(k, Vector2(0.5, z1), Vector2(x1, z1), RING, solids_ring)
 	_rail(k, Vector2(x0, z0), Vector2(x1, z0), RING, solids_ring)
 	_rail(k, Vector2(x0, z0), Vector2(x0, z1), RING, solids_ring)
 	_rail(k, Vector2(x1, z0), Vector2(x1, z1), RING, solids_ring)
@@ -400,20 +434,51 @@ func _deck() -> void:
 	_rail(k, Vector2(h0.x + 0.2, h0.y - 0.05), Vector2(h1.x, h0.y - 0.05), DECK, solids_deck)
 	_rail(k, Vector2(h0.x + 0.2, h1.y + 0.05), Vector2(h1.x, h1.y + 0.05), DECK, solids_deck)
 	solids_deck.add(Vector3(h0.x + 0.6, DECK + 0.4, h0.y + 0.8), Vector3(0.9, 0.8, 1.6), 0.0, "hatch", true, false)
-	solids_deck.add(Vector3((GAP.x + GAP.y) * 0.5, DECK + 0.5, z1 + 0.12), Vector3(GAP.y - GAP.x, 1.0, 0.16), 0.0, "edge", true, false)
-	k.commit(self)
-	for i in 5:
-		box(Vector3(0.44, 0.012, 0.16), Vector3(GAP.x + 0.28 + i * 0.52, DECK + 0.008, z1 - 0.34), hazard())
+	k.commit(top)
+	_gantry()
 	# the deck itself, for the camera (from both sides)
 	solids_deck.add(Vector3((x0 + h0.x) * 0.5, DECK - 0.3, (z0 + z1) * 0.5), Vector3(h0.x - x0, 0.6, z1 - z0), 0.0, "deck", false)
 	solids_deck.add(Vector3((h1.x + x1) * 0.5, DECK - 0.3, (z0 + z1) * 0.5), Vector3(x1 - h1.x, 0.6, z1 - z0), 0.0, "deck", false)
 	solids_deck.add(Vector3((h0.x + h1.x) * 0.5, DECK - 0.3, (z0 + h0.y) * 0.5), Vector3(h1.x - h0.x, 0.6, h0.y - z0), 0.0, "deck", false)
 	solids_deck.add(Vector3((h0.x + h1.x) * 0.5, DECK - 0.3, (h1.y + z1) * 0.5), Vector3(h1.x - h0.x, 0.6, z1 - h1.y), 0.0, "deck", false)
-	_patches(DECK + 0.012, [[Vector2(5.2, -8.6), 1.5], [Vector2(-7.0, 1.6), 1.3], [Vector2(0.6, 1.9), 1.1], [Vector2(5.6, 0.6), 0.9], [Vector2(-7.6, -9.6), 1.4], [Vector2(0.8, -9.8), 1.2], [Vector2(0.6, -2.6), 0.7]])
+	_patches(DECK + 0.012, [[Vector2(5.2, -8.6), 1.5], [Vector2(-7.0, 1.6), 1.3], [Vector2(0.6, 1.9), 1.1], [Vector2(5.6, 0.6), 0.9], [Vector2(-7.6, -9.6), 1.4], [Vector2(0.8, -9.8), 1.2], [Vector2(0.6, -2.6), 0.7]], top)
+
+
+## A gantry out over the clouds, where their own transports put things down:
+## long enough for a gunship's bay to lie at its end with her wings clear of
+## the deck (Casper's pictures, Dec 28: her nose and a ball turret stood in the
+## rail). No rail at the end, nor where her wing goes over it.
+func _gantry() -> void:
+	var k := CompoundKit.Kit.new()
+	var trim := steel("trim")
+	k.level(DECK - 1.8, DECK + 1.2)
+	var x := (GAP.x + GAP.y) * 0.5
+	var w := GAP.y - GAP.x
+	var z0 := DECK_Z.y
+	var long := OUT - z0
+	k.box(trim, Vector3(x, DECK - 0.09, z0 + long * 0.5), Vector3(w, 0.18, long), 0.12)
+	for s in [-1.0, 1.0]:
+		k.box(trim, Vector3(x + s * (w * 0.5 - 0.08), DECK - 0.3, z0 + long * 0.5), Vector3(0.16, 0.34, long), 0.35)
+		k.pipe(trim, Vector3(x + s * (w * 0.5 - 0.1), DECK - 3.6, z0 - 1.2), Vector3(x + s * (w * 0.5 - 0.1), DECK - 0.42, OUT - 1.5), 0.10)
+	for i in 5:
+		k.box(trim, Vector3(x, DECK - 0.36, z0 + 0.7 + i * (long - 1.2) / 4.0), Vector3(w, 0.2, 0.14), 0.4)
+	_rail(k, Vector2(GAP.x, z0 - 0.05), Vector2(GAP.x, z0 + 3.4), DECK, solids_deck)
+	_rail(k, Vector2(GAP.y, z0 - 0.05), Vector2(GAP.y, z0 + 1.9), DECK, solids_deck)
+	k.commit(top)
+	for i in 4:
+		box(Vector3(0.30, 0.012, 0.16), Vector3(GAP.x + 0.26 + i * 0.4, DECK + 0.008, OUT - 0.16), hazard(), top)
+	for s in [-1.0, 1.0]:
+		var l := box(Vector3(0.09, 0.07, 0.16), Vector3(x + s * (w * 0.5 - 0.06), DECK + 0.035, OUT - 0.3), Models.glow(Color("ffab58"), 2.4), top)
+		l.name = "Lamp"
+	# (nobody walks off it)
+	solids_deck.add(Vector3(x, DECK + 0.5, OUT + 0.08), Vector3(w + 0.4, 1.0, 0.16), 0.0, "edge", true, false)
+	for s in [-1.0, 1.0]:
+		var from := z0 + (3.4 if s < 0.0 else 1.9)
+		solids_deck.add(Vector3(x + s * (w * 0.5 + 0.02), DECK + 0.5, (from + OUT) * 0.5), Vector3(0.1, 1.0, OUT - from), 0.0, "edge", true, false)
 
 
 ## Snow the wind has left lying.
-func _patches(y: float, list: Array) -> void:
+func _patches(y: float, list: Array, on: Node3D = null) -> void:
 	var m := worn(Color("e4ebf6"), 1.3, 0.12, 0.9, 0.0, 0.0)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -435,14 +500,14 @@ func _patches(y: float, list: Array) -> void:
 	n.mesh = st.commit()
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(n)
+	(on if on != null else self).add_child(n)
 
 
 # ================================================================ the array
 
 func _array() -> void:
 	array = Node3D.new()
-	add_child(array)
+	top.add_child(array)
 	var paint := worn(Color("8c8f94"), 2.4, 0.8, 0.5, 0.25, 0.0)
 	var iron := _iron()
 	var dark := worn(Color("2a2e34"), 1.4, 0.7, 0.6, 0.3, 0.0)
@@ -462,18 +527,12 @@ func _array() -> void:
 	array.add_child(_spin)
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.34, 2.5, 0.7), Vector3(s * 1.15, 1.1, 0), iron, _spin)
-	var head := Node3D.new()
+	head = Node3D.new()
 	head.position = Vector3(0, 2.0, 0)
 	head.rotation_degrees.x = 52.0        # (looks up and out)
 	_spin.add_child(head)
-	var line := []
-	for i in 9:
-		var r := 4.7 * i / 8.0
-		line.append([r, 0.5 + r * r * 0.058])
-	for i in 9:
-		var r := 4.7 * (8 - i) / 8.0
-		line.append([r, 0.38 + r * r * 0.058 - 0.05 * (8 - i) / 8.0])
-	var bowl := lathe(line, paint, Vector3.ZERO, 0.0, 360.0, 40, head)
+	bowl_paint = paint
+	var bowl := lathe(bowl_line(), paint, Vector3.ZERO, 0.0, 360.0, 40, head)
 	bowl.name = "Bowl"
 	for i in 12:
 		var a := TAU * i / 12.0
@@ -533,13 +592,31 @@ func _array() -> void:
 	]
 
 
+var bowl_paint: Material
+
+## What the big dish's bowl is turned from (SoiBlast cuts it in pieces).
+static func bowl_line() -> Array:
+	var line := []
+	for i in 9:
+		var r := 4.7 * i / 8.0
+		line.append([r, 0.5 + r * r * 0.058])
+	for i in 9:
+		var r := 4.7 * (8 - i) / 8.0
+		line.append([r, 0.38 + r * r * 0.058 - 0.05 * (8 - i) / 8.0])
+	return line
+
+
 func _mast(at: Vector3, high: float, iron: Material, dark: Material, red: Material) -> void:
-	lathe([[0.5, 0.0], [0.5, 0.18], [0.34, 0.3], [0.3, 1.3], [0.2, 1.5], [0.17, high * 0.5], [0.09, high * 0.52], [0.07, high - 0.2], [0.0, high]], iron, at, 0.0, 360.0, 14, array)
+	var n := Node3D.new()
+	n.position = at
+	array.add_child(n)
+	masts.append(n)
+	lathe([[0.5, 0.0], [0.5, 0.18], [0.34, 0.3], [0.3, 1.3], [0.2, 1.5], [0.17, high * 0.5], [0.09, high * 0.52], [0.07, high - 0.2], [0.0, high]], iron, Vector3.ZERO, 0.0, 360.0, 14, n)
 	for i in 5:
 		var y := high * (0.55 + 0.085 * i)
 		var w := 1.5 - i * 0.2
-		box(Vector3(w, 0.05, 0.05), at + Vector3(0, y, 0), dark, array, Vector3(0, 35.0 * i, 0))
-	var b := box(Vector3.ONE * 0.18, at + Vector3(0, high + 0.05, 0), red, array)
+		box(Vector3(w, 0.05, 0.05), Vector3(0, y, 0), dark, n, Vector3(0, 35.0 * i, 0))
+	var b := box(Vector3.ONE * 0.18, Vector3(0, high + 0.05, 0), red, n)
 	beacons.append(b)
 	solids_deck.add(at + Vector3(0, 1.0, 0), Vector3(0.75, 2.0, 0.75), 0.0, "mast")
 
@@ -552,7 +629,8 @@ func _marks() -> void:
 	mark("ring", Vector3(0, RING, -1.0), 180.0)
 	mark("up", Vector3(UP_2.x + SoiMan.OFF, RING, UP_2.z), 270.0)
 	mark("deck", Vector3(1.6, DECK, -4.0), 270.0)
-	mark("edge", Vector3((GAP.x + GAP.y) * 0.5, DECK, DECK_Z.y - 0.7), 0.0)
+	mark("edge", Vector3((GAP.x + GAP.y) * 0.5, DECK, OUT - 1.0), 0.0)
+	mark("gantry", Vector3((GAP.x + GAP.y) * 0.5, DECK, DECK_Z.y - 0.6), 0.0)
 	floor_at = func(_p: Vector2) -> float: return RING
 
 
@@ -576,6 +654,9 @@ func tick(delta: float) -> void:
 	if snow != null:
 		snow.visible = under > 0.12
 	_sea_mat.set_shader_parameter("slide", t * 1.4)
+	if blast >= 0.0:
+		_sea_mat.set_shader_parameter("blast", blast)
+		_sea_mat.set_shader_parameter("burns", burns)
 	for p in _puffs:
 		var q: MeshInstance3D = p[0]
 		q.position = (p[1] as Vector3) + Vector3(sin(t * 0.05 * float(p[2]) + float(p[3])) * 2.6, 0.25 * sin(t * 0.21 * float(p[2]) + float(p[3])), cos(t * 0.04 * float(p[2]) + float(p[3])) * 2.2)

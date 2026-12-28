@@ -10,17 +10,25 @@ extends SoiLand
 ##   [do away one|two]  she lifts off and goes north
 ##   [do holo ID...]    the projector on the crate: those men; [do holo] = nobody
 ##   [do map WHAT]      the plan: all, city, army, array, guns, hub, off
-##   [do case]          the case with the detonators is opened
-##   [do take ID]       he takes his out of it (he has to stand at case_a or case_b)
+##   [do pack A B]      those two walk to the case with the detonators: the one
+##                      with the pack (Soi.packed) turns his back, the other
+##                      puts them into it (PackUp). done("packing") when he
+##                      starts, done("packed") when the lid is shut
 ##
-## Words: two = the second gunship stands here already.
+## Words: two = the second gunship stands here already, and the case is open.
 
 const ONE := Vector3(-8.6, 0.0, -2.6)          ## where the first gunship stands, and which way her nose is
 const ONE_YAW := 197.0
 const TWO := Vector3(9.0, 0.0, -2.2)
 const TWO_YAW := 166.0
 const CRATE := Vector3(0.0, 0.0, 0.2)
-const CASE := Vector3(-3.5, 0.0, 2.5)
+const CASE := Vector3(-3.62, 0.0, 2.68)        ## the detonators: a case on a crate, its far end that way
+const CASE_YAW := 30.0
+const CRATE_H := 0.46
+const GIVES := Vector3(-4.02, 0.0, 1.98)       ## who takes them out, and the way he faces
+const GIVES_YAW := 62.0
+const HAS := Vector3(-3.27, 0.0, 1.98)         ## who has them put in his pack
+const HAS_YAW := 92.0
 
 var one: SoiFlier
 var two: SoiFlier
@@ -29,13 +37,14 @@ var _clock := 0.0
 var _far: Array = []              # flashes over the city: [mesh, light]
 var _flash := 0.0
 var _bang := 3.0
-var _charges: Array = []          # in the case
+var _charges: Array = []          # in the case, the nearest first
 var _lid: Node3D
-var _given := {}                  # id -> [charge, seconds, rig]
-var _open := -1.0
+var _packs: Array = []            # PackUp
+var _words: Array = []
 
 
 func build(args: Array) -> void:
+	_words = args
 	bright = 1.05
 	flat = Vector2(20.0, 16.0)
 	sky(WORLD, "dusk", {"sun": "ffb27a", "sun_e": 1.7, "pitch": -13.0, "yaw": 52.0, "ambient": 0.9, "fill": "9db4e8", "exposure": 1.0, "glow": 0.55}, 60.0)
@@ -77,12 +86,12 @@ func land(x: float, z: float) -> float:
 
 func _where() -> void:
 	start = "crate_n"
-	mark("crate_n", on(-0.55, -1.35), 12.0)
-	mark("crate_ne", on(0.65, -1.3), -18.0)
+	mark("crate_n", on(-0.12, -1.6), 3.0)
+	mark("crate_ne", on(0.8, -1.02), -28.0)
 	mark("crate_w", on(-1.75, -0.35), 70.0)
 	mark("crate_e", on(1.75, -0.25), -72.0)
 	mark("crate_nw", on(-1.6, -1.55), 40.0)
-	mark("crate_far", on(1.75, -1.65), -42.0)
+	mark("crate_far", on(1.9, -2.1), -40.0)
 	mark("crate_sw", on(-1.7, 1.0), 118.0)
 	mark("crate_se", on(1.8, 1.05), -122.0)
 	mark("holo", CRATE + Vector3(0, 1.45, 0))
@@ -90,15 +99,16 @@ func _where() -> void:
 	mark("guard", on(-3.2, -5.6), 186.0)
 	mark("guard2", on(5.0, -4.6), 150.0)
 	mark("sit", on(3.35, 2.75), 205.0)
-	mark("door1", on(-5.75, -1.9), 78.0)
-	mark("drums", on(-2.7, 3.7), 150.0)
-	mark("tank", on(3.4, -7.4), 200.0)
+	mark("door1", on(-5.05, -4.2), 62.0)
+	mark("drums", on(-1.25, 3.3), 196.0)
+	mark("tank", on(4.35, -6.5), 206.0)
 	mark("walk1", on(-4.4, 0.4), 60.0)
 	mark("walk2", on(4.2, -0.6), -80.0)
 	# The case, the doors, and in at them.
-	mark("case_a", on(CASE.x + 0.1, CASE.z - 0.72), 0.0)
-	mark("case_b", on(CASE.x + 0.95, CASE.z - 0.1), -80.0)
-	mark("case_by", on(CASE.x - 0.95, CASE.z - 0.35), 62.0)
+	mark("case_a", on(GIVES.x, GIVES.z), GIVES_YAW)
+	mark("case_b", on(HAS.x, HAS.z), HAS_YAW)
+	mark("case_by", on(HAS.x + 1.3, HAS.z + 0.42), -104.0)
+	mark("case_call", on(HAS.x + 1.3, HAS.z + 0.42), 165.0)
 	one.marks("one", Vector3(0, 0, 1.5))
 	two.marks("two", Vector3(0, 0, 1.5))
 	camera("wide", Vector3(0.9, 2.85, 9.6), Vector3(-0.2, 1.25, -2.0), 52.0)
@@ -111,7 +121,8 @@ func _where() -> void:
 	camera("lands", Vector3(-2.4, 1.35, 7.4), Vector3(7.4, 4.0, -4.0), 62.0)
 	camera("door2", Vector3(2.6, 1.6, 3.6), Vector3(6.9, 1.35, -1.6), 44.0)
 	camera("door1", Vector3(-2.4, 1.75, 3.9), Vector3(-6.4, 1.3, -1.8), 50.0)
-	camera("case", Vector3(-2.35, 1.72, 4.75), Vector3(-3.38, 0.92, 2.0), 46.0)
+	camera("over", Vector3(-4.7, 1.95, 4.75), Vector3(-1.35, 1.2, 0.6), 50.0)
+	camera("case", Vector3(-4.25, 1.95, 4.75), Vector3(-3.3, 1.12, 1.98), 42.0)
 	camera("north", Vector3(1.6, 1.9, 3.4), Vector3(-1.2, 2.4, -14.0), 50.0)
 
 
@@ -130,31 +141,52 @@ func _things(r: RandomNumberGenerator) -> void:
 	fire(Vector3(4.3, 1.5, -10.7), 0.55, 6.0, 2.0)
 	for e in [[-0.8, -8.6, 30.0], [1.2, -7.4, 200.0], [6.6, -8.2, 100.0], [-3.8, -10.2, 260.0]]:
 		wreck(r.randi() % WRECKS.size(), e[0], e[1], e[2], "snow", true)
-	# The case: painted metal with ribs, the charges in black foam. It opens away
-	# from us.
+	_case("two" in _words)
+
+
+## The case with the detonators: painted metal with ribs, two rows of them in
+## black foam, on a crate, so that nobody has to go down in the snow for them.
+func _case(opened: bool) -> void:
 	var y := land(CASE.x, CASE.z)
 	var skin := worn(Color("59625c"), 0.5, 0.55, 0.45, 0.35, 0.0)
+	var wood := worn(Color("8b949c"), 0.7, 0.8, 0.6, 0.2, 0.5)
 	var dark := Models.mat(Color("20242a"), 0.4, 0.6)
 	var foam := Models.mat(Color("101215"), 0.0, 1.0)
-	var at := CASE + Vector3(0, y, 0)
-	for e in [[Vector3(0.70, 0.03, 0.44), Vector3(0, 0.015, 0), skin], [Vector3(0.70, 0.24, 0.025), Vector3(0, 0.12, 0.21), skin], [Vector3(0.70, 0.24, 0.025), Vector3(0, 0.12, -0.21), skin],
-			[Vector3(0.025, 0.24, 0.40), Vector3(0.34, 0.12, 0), skin], [Vector3(0.025, 0.24, 0.40), Vector3(-0.34, 0.12, 0), skin], [Vector3(0.65, 0.15, 0.39), Vector3(0, 0.1, 0), foam],
-			[Vector3(0.05, 0.25, 0.02), Vector3(-0.22, 0.125, 0.228), dark], [Vector3(0.05, 0.25, 0.02), Vector3(0.22, 0.125, 0.228), dark], [Vector3(0.12, 0.035, 0.03), Vector3(0, 0.15, 0.234), dark],
-			[Vector3(0.10, 0.05, 0.004), Vector3(0.0, 0.07, 0.225), Models.mat(Color("d6a63a"), 0.1, 0.7)]]:
-		box(e[0], at + (e[1] as Vector3), e[2])
+	var all := Node3D.new()
+	all.name = "Case"
+	all.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(CASE_YAW)), Vector3(CASE.x, y, CASE.z))
+	add_child(all)
+	# (z: away from who takes them out. The hinge is on the far side from us.)
+	for e in [[Vector3(0.54, CRATE_H - 0.02, 0.84), Vector3(0, CRATE_H * 0.5 - 0.01, 0), wood], [Vector3(0.58, 0.05, 0.88), Vector3(0, 0.05, 0), dark], [Vector3(0.58, 0.05, 0.88), Vector3(0, CRATE_H - 0.07, 0), dark]]:
+		box(e[0], e[1], e[2], all)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			box(Vector3(0.05, CRATE_H, 0.05), Vector3(0.268 * sx, CRATE_H * 0.5, 0.418 * sz), dark, all)
+	var it := Node3D.new()
+	it.position = Vector3(0, CRATE_H, 0)
+	all.add_child(it)
+	for e in [[Vector3(0.44, 0.03, 0.70), Vector3(0, 0.015, 0), skin], [Vector3(0.025, 0.24, 0.70), Vector3(0.21, 0.12, 0), skin], [Vector3(0.025, 0.24, 0.70), Vector3(-0.21, 0.12, 0), skin],
+			[Vector3(0.40, 0.24, 0.025), Vector3(0, 0.12, 0.34), skin], [Vector3(0.40, 0.24, 0.025), Vector3(0, 0.12, -0.34), skin], [Vector3(0.39, 0.15, 0.65), Vector3(0, 0.1, 0), foam],
+			[Vector3(0.02, 0.25, 0.05), Vector3(-0.228, 0.125, -0.22), dark], [Vector3(0.02, 0.25, 0.05), Vector3(-0.228, 0.125, 0.22), dark], [Vector3(0.03, 0.035, 0.12), Vector3(-0.234, 0.15, 0), dark],
+			[Vector3(0.004, 0.05, 0.10), Vector3(-0.225, 0.07, 0.0), Models.mat(Color("d6a63a"), 0.1, 0.7)]]:
+		box(e[0], e[1], e[2], it)
 	_lid = Node3D.new()
-	_lid.position = at + Vector3(0, 0.245, -0.21)
-	add_child(_lid)
-	for e in [[Vector3(0.71, 0.03, 0.45), Vector3(0, 0.045, 0.215), skin], [Vector3(0.71, 0.05, 0.02), Vector3(0, 0.022, 0.43), skin], [Vector3(0.71, 0.05, 0.02), Vector3(0, 0.022, 0.0), skin],
-			[Vector3(0.02, 0.05, 0.43), Vector3(0.345, 0.022, 0.215), skin], [Vector3(0.02, 0.05, 0.43), Vector3(-0.345, 0.022, 0.215), skin], [Vector3(0.66, 0.01, 0.40), Vector3(0, 0.026, 0.215), foam],
-			[Vector3(0.05, 0.012, 0.45), Vector3(-0.22, 0.064, 0.215), dark], [Vector3(0.05, 0.012, 0.45), Vector3(0.22, 0.064, 0.215), dark]]:
+	_lid.position = Vector3(0.222, 0.245, 0)
+	it.add_child(_lid)
+	for e in [[Vector3(0.45, 0.03, 0.71), Vector3(-0.215, 0.045, 0), skin], [Vector3(0.02, 0.05, 0.71), Vector3(-0.43, 0.022, 0), skin], [Vector3(0.02, 0.05, 0.71), Vector3(0.0, 0.022, 0), skin],
+			[Vector3(0.43, 0.05, 0.02), Vector3(-0.215, 0.022, 0.345), skin], [Vector3(0.43, 0.05, 0.02), Vector3(-0.215, 0.022, -0.345), skin], [Vector3(0.40, 0.01, 0.66), Vector3(-0.215, 0.026, 0), foam],
+			[Vector3(0.45, 0.012, 0.05), Vector3(-0.215, 0.064, -0.22), dark], [Vector3(0.45, 0.012, 0.05), Vector3(-0.215, 0.064, 0.22), dark]]:
 		box(e[0], e[1], e[2], _lid)
-	for i in 4:
-		var c := SoiKit.charge(0.9)
-		c.position = at + Vector3(-0.22 + 0.147 * i, 0.19, 0.0)
-		c.rotation_degrees = Vector3(0, 90, 0)
-		add_child(c)
+	if opened:
+		_lid.rotation_degrees.z = -263.0        # (all the way over: it hangs down the far side of the crate)
+	# Four for the tower and three to spare: one place is empty.
+	for i in 7:
+		var c := SoiKit.charge(0.82)
+		c.position = Vector3(-0.098 if i % 2 == 0 else 0.098, 0.19, -0.235 + 0.147 * int(i / 2.0))
+		c.rotation_degrees = Vector3(0, 180, 0)
+		it.add_child(c)
 		_charges.append(c)
+	solid(Vector3(CASE.x, y, CASE.z), Vector3(0.58, 0.8, 0.88), CASE_YAW)
 
 
 func wreck_of(x: float, z: float, yaw: float) -> void:
@@ -270,55 +302,47 @@ func cue(what: String, args := []) -> bool:
 			holo.say(args)
 		"map":
 			holo.map(String(args[0]) if not args.is_empty() else "all")
-		"case":
-			_open = 0.0
-			Sfx.play_at("charge_set", _lid, -9.0)
-		"take":
-			_take(String(args[0]))
+		"pack":
+			_pack_up(String(args[0]), String(args[1]) if args.size() > 1 else "")
 		_:
 			return false
 	return true
 
 
-## He goes down to the case, has one in his hand, and hangs it on his belt.
-func _take(id: String) -> void:
-	var rig := figure(id)
-	if rig == null or stage == null:
+## The two of them to the case. Whoever has the pack turns his back to the other
+## one; the other one sets off first, or he'd have to squeeze past him.
+func _pack_up(a: String, b: String) -> void:
+	var two: Array = []
+	for id in [a, b]:
+		var m: LiveMan = stage.men.get(stage.key(id)) if stage != null and id != "" else null
+		if m != null and m.man != null:
+			two.append(m)
+	if two.size() < 2:
+		done.emit.call_deferred("packing")
+		done.emit.call_deferred("packed")
 		return
-	stage.men[stage.key(id)].once("rescue/pick_up", 1.15)
-	_given[id] = {"t": 0.0, "rig": rig, "it": null}
+	var has: LiveMan = two[1] if not _has_bag(two[0]) and _has_bag(two[1]) else two[0]
+	var gives: LiveMan = two[1] if has == two[0] else two[0]
+	for e in [[gives, "case_a", 0.0], [has, "case_b", 1.0]]:
+		var m: LiveMan = e[0]
+		var x: Transform3D = marks[e[1]]
+		m.go([x.origin], atan2(x.basis.z.x, x.basis.z.z))
+		m.wait = e[2]
+	var p := PackUp.new(self, gives, has, _charges.duplicate(), CASE + Vector3(0, CRATE_H + 0.2, 0))
+	p.began.connect(func(): done.emit("packing"))
+	p.over.connect(func():
+		done.emit("packed")
+		# (a step back, so that his rifle comes up clear of the case)
+		if gives.doing == LiveMan.STAND and is_instance_valid(gives.rig):
+			gives.look = null
+			gives.go([on(GIVES.x - 0.26, GIVES.z - 0.36)], deg_to_rad(80.0)))
+	_packs.append(p)
 
 
-func _hand_over(dt: float) -> void:
-	for id in _given.keys():
-		var g: Dictionary = _given[id]
-		var rig: TrooperRig = g.rig if is_instance_valid(g.rig) else null
-		if rig == null:
-			_given.erase(id)
-			continue
-		g.t += dt
-		if g.it == null and g.t > 0.95:
-			for i in range(_charges.size() - 1, -1, -1):
-				if _charges[i].visible:
-					_charges[i].visible = false
-					break
-			g.it = rig.hand_prop(SoiKit.charge(0.9), "l", 0.03)
-			if g.it == null:
-				_given.erase(id)
-				continue
-			LiveStage.show_up(g.it)
-			Sfx.play_at("charge_set", rig, -12.0)
-		if g.it == null or g.t < 1.75:
-			continue
-		# From his hand onto his belt, at the left hip (his rifle is in the other).
-		var it: Node3D = g.it
-		if not g.has("from"):
-			g.from = it.global_transform.orthonormalized()
-			it.reparent(rig)
-		var own := rig.global_transform.orthonormalized()
-		var belt := Transform3D(own.basis * Basis(Vector3.UP, 0.5 * PI), rig.bone_at("pelvis") + own.basis * Vector3(0.185, 0.02, 0.05))
-		var k := smoothstep(1.75, 2.1, float(g.t))
-		it.global_transform = Transform3D(Basis((g.from as Transform3D).basis.get_rotation_quaternion().slerp(belt.basis.get_rotation_quaternion(), k)), (g.from as Transform3D).origin.lerp(belt.origin, k))
+## (Soi.carrier for a man who stands here.)
+func _has_bag(m: LiveMan) -> bool:
+	var o: String = m.rig.outfit
+	return o.begins_with("clone_unassigned:") and String(Bodygroups.decode(o.trim_prefix("clone_unassigned:")).get("back", "none")) in Soi.BAGS
 
 
 func tick(dt: float) -> void:
@@ -328,10 +352,11 @@ func tick(dt: float) -> void:
 		var is_ := f.tick(dt)
 		if is_ != "":
 			done.emit(is_)
-	if _open >= 0.0 and _open < 1.0:
-		_open = minf(1.0, _open + dt / 0.6)
-		_lid.rotation.x = deg_to_rad(-104.0) * TrooperRig.ease(_open, 0.0, 1.0)
-	_hand_over(dt)
+	for p: PackUp in _packs.duplicate():
+		if not p.ended:
+			p.tick(dt)
+		elif not p.arms_again(dt):
+			_packs.erase(p)
 	# Their guns, far away.
 	_bang -= dt
 	if _bang <= 0.0:

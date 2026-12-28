@@ -35,6 +35,16 @@ func _draw() -> void:
 		if on <= 0.0:
 			continue
 		var p := _place(r.at)
+		if r.get("aim", false):
+			# (the one you have your rifle on: four corners round it)
+			if not p[1]:
+				var h := clampf(float(r.get("tall", 1.7)) * full_scale(r.at) * 0.62, 20.0, 240.0)
+				var w := h * 0.62
+				for sx: float in [-1.0, 1.0]:
+					for sy: float in [-1.0, 1.0]:
+						var q: Vector2 = p[0] + Vector2(sx * w, sy * h)
+						draw_polyline(PackedVector2Array([q - Vector2(sx * w * 0.42, 0), q, q - Vector2(0, sy * w * 0.42)]), Color(UITheme.GOLD, 0.95 * on), 2.2, true)
+			continue
 		var col := UITheme.GOLD.lerp(Color("ff4a30"), smoothstep(0.45, 0.95, k))
 		var c: Vector2 = p[0]
 		draw_circle(c, R + 4.0, Color(0.016, 0.055, 0.10, 0.62 * on))
@@ -59,6 +69,12 @@ func _draw() -> void:
 			var way: Vector2 = p[2]
 			var n := Vector2(-way.y, way.x)
 			draw_colored_polygon(PackedVector2Array([c + way * (R + 14.0), c + way * (R + 6.0) + n * 5.0, c + way * (R + 6.0) - n * 5.0]), Color(col, on))
+
+
+## How many points of the picture a metre is, there.
+func full_scale(at: Vector3) -> float:
+	var d := maxf(0.5, -(cam.global_transform.affine_inverse() * at).z)
+	return size.y * 0.5 / (d * tan(deg_to_rad(cam.fov) * 0.5))
 
 
 ## [where in the picture, is it at the edge, which way from the middle]

@@ -15,6 +15,8 @@ var solids: VetDashSolids
 var yaw := 0.0                   # 0 looks along -z
 var pitch := -0.08
 var shake := Transform3D.IDENTITY
+var close := 0.0                 ## 1: right at his shoulder, looking down his rifle
+var _swing: Variant = null       # the way it turns by itself (side_on), until the mouse wants something else
 var _at := Vector3.ZERO          # what it goes round: his shoulders
 var _v := Vector3.ZERO
 var _side := 1.0                 # which shoulder, -1 to 1
@@ -36,8 +38,27 @@ func setup(c: Camera3D, s: VetDashSolids) -> void:
 
 
 func turn(by: Vector2) -> void:
+	if by.length() > 1.5:
+		_swing = null
 	yaw = wrapf(yaw - by.x * SENS, -PI, PI)
 	pitch = clampf(pitch - by.y * SENS, DOWN, UP)
+
+
+## He kneels down at something, facing `faces` (radians, 0 is +z) at `at`: it
+## comes round to where there is room, and one sees what his hands do.
+func side_on(at: Vector3, faces: float, tall := 1.05) -> void:
+	var a := at + Vector3.UP * tall
+	var best := -9.0
+	for off: float in [1.15, -1.15, 0.8, -0.8, 1.6, -1.6, 0.4, -0.4]:
+		var y := faces + PI + off
+		var f := Vector3(-sin(y), -0.24, -cos(y)).normalized()
+		var b := a + Vector3(cos(y), 0, -sin(y)) * 0.5
+		var out := solids.ray(a, b, THICK)
+		var h := solids.ray(b, b - f * 2.75, THICK)
+		var score := (1.0 if h.is_empty() else float(h.t)) * 2.0 + (0.3 if out.is_empty() else 0.0) - absf(absf(off) - 1.15) * 0.35 + 0.35 * cos(y - yaw)
+		if score > best:
+			best = score
+			_swing = y
 
 
 func ahead() -> Vector3:
@@ -116,6 +137,11 @@ func snap(m: VetDashMan) -> void:
 
 
 func tick(m: VetDashMan, dt: float) -> void:
+	if _swing != null:
+		yaw = lerp_angle(yaw, float(_swing), 1.0 - exp(-3.6 * dt))
+		pitch = lerpf(pitch, -0.26, 1.0 - exp(-3.6 * dt))
+		if absf(angle_difference(yaw, float(_swing))) < 0.01:
+			_swing = null
 	var to := m.pos + Vector3.UP * m.tall()
 	# On a spring, tighter over the ground than up and down.
 	var w := Vector3(17.0, 9.0, 17.0)
@@ -171,6 +197,9 @@ func tick(m: VetDashMan, dt: float) -> void:
 		far = lerpf(3.2, 4.4, smoothstep(0.0, 2.5, m.t))
 		lift = 0.6
 		off = 0.2
+	far = lerpf(far, 1.35, close)
+	off = lerpf(off, 0.46, close)
+	fov = lerpf(fov, 40.0, close)
 	# (what he has just let go of doesn't shove the camera about)
 	if skip != "":
 		_leant = skip

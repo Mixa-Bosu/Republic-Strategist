@@ -1528,6 +1528,7 @@ func _add_unit(u: Dictionary) -> void:
 		rig = MissionView.ProjectorRig.new()
 	elif u.t.get("tank", false):
 		rig = CityView.TankRig.create(u.side == Game.REPUBLIC, rules.mission.tank_spot(u))
+		HeavyBolt.warm(camera)
 	elif u.t.get("turret", false):
 		rig = TurretRig.new()
 	else:
@@ -2336,7 +2337,10 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			if v.rig is TrooperRig and Guns.LIST.has((v.rig as TrooperRig).gun):
 				big = float(Guns.LIST[(v.rig as TrooperRig).gun].burst.get("big", 1.0))
 			if v.rig is CityView.TankRig:
-				big = 2.6
+				var red: bool = u.side != Game.REPUBLIC
+				HeavyBolt.muzzle(fx, from, way, red, 0.4)
+				HeavyBolt.shot(fx, from, to, red, ends, 0.36)
+				return
 			fx.muzzle(from, way, bolt_col, big)
 			fx.bolt(from, to, bolt_col, ends, big))
 		if i < plan.n - 1:

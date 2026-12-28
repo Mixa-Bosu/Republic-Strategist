@@ -2,7 +2,12 @@
 # to retake the republic cannons that were seized."
 # first, second: the two from the tower, who came in on their gunship during the
 # fight. b1 to b7: the others who are still on their feet. Flags: soi_team
-# (a, b, none), soi_at.
+# (a, b, none), soi_at, soi_two (is there a b2?), soi_left (yes: he got no
+# further than the foot of the tower).
+# What this scene has to make clear, in this order: one wave is beaten and the
+# next one is coming; it comes from their command hub; nobody here can hold it;
+# two cannons of ours stand on the ledge, and the droids have them; from there
+# the hub is in range. So: take them back, fire them at the hub, over.
 [place soi_hold after]
 [view room only]
 [fade out 0.0]
@@ -11,18 +16,20 @@
 [put ash nurse]
 [put b2 bench]
 [pose b2 life/sit_chat]
-[put b1 p_s gun]
+[put b1 p_sw gun]
 [put b3 wall5 gun]
-[put b4 p_far gun]
+[put b4 wall2 gun]
 [put b5 wall1 gun]
-[put first ship_1 gun]
-[put second ship_2 gun]
+[put b6 wall9 gun]
+[put b7 wall4 gun]
+[put first ship_d1 gun]
+[put second ship_d2 gun]
 [music crew]
 [cam wide]
 [fade in 1.2]
-[after 0.4 walk first p_se]
-[after 1.2 walk second p_far3]
-[after 0.9 walk b4 p_far2]
+[after 0.3 walk first ship_o1 p_e]
+[after 1.3 walk second ship_o2 p_se]
+[after 1.0 walk b4 p_far]
 [wait 1.8]
 Drift: They've stopped coming.
 [clip piton gest/look_away]
@@ -35,9 +42,7 @@ Piton: Say that quietly.
 # them again.
 [label brothers]
 [cam post]
-[walk first p_s]
-[after 0.1 walk b1 p_w]
-[after 0.3 walk piton p_e]
+[walk piton p_s]
 [wait_for first]
 [look first piton]
 [look piton first]
@@ -51,15 +56,16 @@ Ash (radio): Is that Soi? Tell him to come here. I've got a hand in somebody.
 [look first stove]
 First: Hello, Ash.
 [look first piton]
+[jump_if soi_left yes cannons]
 Piton: You climbed that?
 First: It was going the right way.
 [jump cannons]
 
 [label dead]
 [cam post]
-[after 0.1 walk piton p_e]
+[after 0.1 walk piton p_s]
 [wait 1.6]
-[look piton b1]
+[face piton b1]
 [look b1 piton]
 Piton: Soi. Were you there?
 B1: ...He was doing his job.
@@ -68,32 +74,57 @@ Piton: Yes. That's him.
 
 [label cannons]
 [music unease]
-Drift: Piton. The ledge.
-[cam ledge]
-[after 0.1 look piton,b1,b3,b4,b5,first,second ledge]
-[walk piton gap]
-[wait 1.4]
-Drift: They're at our cannons. They're turning them round.
-Piton: They've had those a week, and they still can't park them.
 [cam post]
+[walk piton p_s]
+[after 0.4 look b1,b4,first,second piton]
+[wait 0.6]
+Piton: That's one wave beaten. The city's safe for now.
+Drift: For now. Their command hub's sending another one.
+[look b1,b3,b4,b5,b6,b7,first,second,piton hub]
+[cam hub]
+First: We brought their whole tower down. I thought that stopped them.
+Piton: It stopped them talking. The hub's still standing, and it's still full of droids.
+[cam stove]
+Ash (radio): Well, we can't hold another wave. I've got four bandages left, and I'm wearing one.
+[cam post]
+[look b1,b4,first,second piton]
 [look piton b1]
-Piton: Get me those two back, and their command hub's in range. It's been in range of us all week. It's only fair.
-[wait_for piton]
+[wait 0.3]
+B1: So what do we do?
+[do guns]
+[look b1,b3,b4,b5,b6,b7,first,second,piton ledge]
+[cam ledge]
+Piton: See that ledge, above the city? Those two cannons are ours. The droids took them a week ago.
+Drift: They're turning them round. They'll have them on the city in a few minutes.
+Piton: A whole week to find the handle.
+[cam hub]
+Piton: The hub's in range from up there. So we take both cannons back before they can use them on us. Then we fire them at the hub.
+[look b1,b4,first,second piton]
+[look piton p_se]
+[cam post]
+Second: And that's the end of it?
+Piton: No hub, no more waves. Even Sergeant Post can sit down.
+[jump_if soi_two no go]
 [cam stove]
 [look ash b2]
 Ash: You're done. Don't get it wet. Don't get shot in it.
 [pose b2 off]
-[after 0.4 gun b2 on]
-[wait 1.4]
+[after 0.6 walk b2 bench_up]
+[wait 1.5]
+[label go]
 [music fight]
 [cam wide]
-[run piton out1]
-[after 0.3 run first out2]
-[after 0.8 run second out3]
-[after 0.6 run b1 out3]
-[after 1.1 run b3 out1]
-[after 1.5 run b4 out2]
-[after 1.9 run b5 out1]
-[wait 3.6]
-[fade out 0.4]
+[after 0.3 gun b2 on]
+[run piton gap_w out_w1]
+[after 0.3 run second gap_e out_e1]
+[after 1.0 run first gap_e out_e2]
+[after 0.9 run b1 gap_w out_w2]
+[after 2.9 run b3 gap_e out_e3]
+[after 3.1 run b5 gap_w out_w3]
+[after 2.0 run b4 gap_e out_e4]
+[after 3.9 run b6 gap_e out_e5]
+[after 1.9 run b7 gap_w out_w4]
+[after 2.3 run b2 bench_out gap_e out_w5]
+[wait 5.2]
+[fade out 0.5]
 [end]

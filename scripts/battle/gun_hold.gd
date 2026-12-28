@@ -1252,7 +1252,7 @@ func _arms(sk: Skeleton3D, to_rig: Transform3D, facing: Basis, w: float) -> void
 			at = _into(g, at, home)
 		elif mine < 0.999 and not made.get("strapped", false) and not from_back.is_valid() and not _is_led(g):
 			# In his fist, wherever the clip has that, or on its sling.
-			if not rig._tube_out():      # (else TrooperRig._on_sling sees to it)
+			if not rig._goes_back():     # (else TrooperRig._on_sling sees to it)
 				var hang := rig.slung_at(to_rig) if rig.slung > 0.0 else _in_fist(sk, to_rig, s if guns.size() > 1 else rig.gun_side(), g)
 				at = hang.interpolate_with(g.now, mine)
 		# (Only the pistol goes round. What he holds it by, `grip`, is his hand's.)

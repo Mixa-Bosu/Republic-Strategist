@@ -1,0 +1,265 @@
+class_name PackUp
+extends RefCounted
+## Detonators out of a case and into a man's pack. He turns his back and stands
+## still, his rifle in his hands, and looks over his shoulder at it; the other
+## one lets his own hang, opens the pack, takes them out of the case one after
+## the other, pushes each down into it, shuts the lid and pats it. (Casper, Dec
+## 28: "there is a weird animation, and they hover, id like it to be that they
+## shove them in a backpack".)
+##
+##   var p := PackUp.new(place, giver, carrier, charges)     charges: the ones in the case, in the order he takes them
+##   p.tick(dt)      `began` once he starts, `over` when his hands are his own again
+
+const TRIP := 1.52             # seconds from one to the next
+## How a charge lies in his right palm (x to his little finger, y out of the
+## palm, z along the fingers): he has it by its top edge, his fingers down the
+## far side of it and his thumb down the near one.
+const TILT := 38.0
+const EDGE := Vector3(0.0, 0.074, 0.040)       # his palm, from its middle
+const GRIP := 0.52
+
+signal began
+signal over
+
+var place: LivePlace
+var gives: LiveMan
+var has: LiveMan
+var charges: Array = []
+var pack: LivePack
+var t := -1.0                  # seconds since he began (below 0: they aren't there yet)
+var ended := false
+var look_at := Vector3.ZERO    # the case
+var _i := -1                   # the one he is at
+var _held: Node3D
+var _hold := Transform3D.IDENTITY
+var _here := Transform3D.IDENTITY
+var _patted := false
+var _stops := INF
+
+
+func _init(p: LivePlace, giver: LiveMan, carrier: LiveMan, from: Array, case_at: Vector3) -> void:
+	place = p
+	gives = giver
+	has = carrier
+	charges = from
+	look_at = case_at
+	var a := deg_to_rad(TILT)
+	var y := Vector3(0, -cos(a), sin(a))
+	var z := Vector3(0, -sin(a), -cos(a))
+	_hold = Transform3D(Basis(y.cross(z), y, z), EDGE).affine_inverse()
+
+
+## How long all of it takes.
+func takes() -> float:
+	return 1.15 + charges.size() * TRIP + 1.5
+
+
+func _at(i: int) -> float:
+	return 1.15 + i * TRIP
+
+
+func start() -> void:
+	t = 0.0
+	pack = LivePack.of(has.man)
+	has.pose = "rifle_idle" if has.armed() else "unarmed_idle"
+	has._play(has.pose, 0.5)
+	gives.pose = "unarmed_idle"
+	gives._play(gives.pose, 0.5)
+	began.emit()
+
+
+func tick(dt: float) -> void:
+	if ended:
+		return
+	for m: LiveMan in [gives, has]:
+		if m == null or m.man == null or not is_instance_valid(m.man):
+			stop()
+			return
+	if t < 0.0:
+		if gives.arrived and has.arrived and gives.doing == LiveMan.STAND and has.doing == LiveMan.STAND:
+			start()
+		return
+	if gives.doing == LiveMan.GO or has.doing == LiveMan.GO:
+		stop()        # (they have been sent off)
+		return
+	t += dt
+	var mine := ShipHands.on_rig(gives.man)
+	var his := ShipHands.on_rig(has.man)
+	gives.man.slung = move_toward(gives.man.slung, 1.0, dt / 0.55)
+	if pack != null:
+		pack.tick(dt)
+	has.look = look_at + Vector3(0, 0.5, 0)
+	if t > 0.45 and not mine.busy("l"):
+		# His left hand opens it, and stays on the edge of it.
+		mine.to("l", "lid", _on_lid, 0.5, Vector3(0.75, -0.55, 0.1))
+	if t > 0.95 and pack != null and _i < charges.size():
+		pack.opens(true)
+	var i := clampi(int(floorf((t - 1.15) / TRIP)), -1, charges.size())
+	if t < 1.15:
+		i = -1
+	var u := t - _at(maxi(i, 0))
+	if i != _i:
+		_i = i
+		if i >= 0 and i < charges.size():
+			_here = (charges[i] as Node3D).global_transform.orthonormalized()
+	if i >= 0 and i < charges.size():
+		var c: Node3D = charges[i]
+		if not mine.busy("r"):
+			mine.to("r", "charge", _hand_now, 0.42, Vector3(0.8, -0.6, -0.1))
+		var k := u / TRIP
+		mine.closed["r"] = 0.0
+		if u >= TAKE and _held != c and k < 0.9 and c.visible:
+			_held = c
+			mine.keep(c, "r", _hold, 0.12)
+			Sfx.play_at("charge_set", c, -17.0)
+		if _held == c and u >= LEAVE:
+			mine.drop(c)
+			c.visible = false        # (it is in there)
+			_held = null
+			Sfx.play_at("job_cloth", has.rig, -9.0)
+		var down := smoothstep(0.05, 0.34, k) * (1.0 - smoothstep(0.36, 0.62, k))
+		mine.lean = lerpf(5.0, 27.0, down)
+		mine.turn = lerpf(10.0, -20.0, down)
+		gives.look = look_at if k < 0.38 else mouth().origin
+		# (and he feels it)
+		his.lean = 3.0 if u > PUSH and u < LEAVE + 0.08 else 0.0
+	elif i >= charges.size():
+		mine.lean = 3.0
+		mine.turn = 4.0
+		gives.look = has
+		if u > 0.12:
+			if pack != null:
+				pack.opens(false)
+		if not _patted and u > 0.55:
+			_patted = true
+			his.lean = 3.5
+			Sfx.play_at("hit_armour_2", has.rig, -24.0)
+		elif u > 0.7:
+			his.lean = 0.0
+		if u > 0.82 and mine.busy("r"):
+			mine.free_up("r")
+			mine.free_up("l")
+			mine.lean = 0.0
+			mine.turn = 0.0
+		if u > 1.45:
+			stop()
+
+
+const TAKE := 0.50             # seconds into a trip: he has it
+const OVER_IT := 1.02          # it is over the pack
+const PUSH := 1.10
+const LEAVE := 1.27            # and let go
+
+
+func mouth() -> Transform3D:
+	if pack != null:
+		return pack.mouth()
+	var b := has.rig.global_basis.orthonormalized()
+	return Transform3D(b, has.man.bone_pos("chest") - b.z * 0.22 + Vector3.UP * 0.05)
+
+
+## Where the charge is that he has in his hand, all the way: up out of the foam,
+## round to the pack, over it, and down in. (His hand is where it has to be for
+## that.)
+func _charge_at(i: int, u: float) -> Transform3D:
+	var m := mouth()
+	var up := Vector3.UP
+	var in_way := Basis(m.basis.x, m.basis.y, m.basis.z).orthonormalized()
+	# [when, where, how it lies]
+	var keys := [
+		[0.0, m.origin + in_way.y * 0.13, in_way] if i > 0 else [0.0, _here.origin + up * 0.22, _here.basis],
+		[TAKE - 0.15, _here.origin + up * 0.10, _here.basis],
+		[TAKE + 0.03, _here.origin, _here.basis],
+		[TAKE + 0.20, _here.origin + up * 0.15, _here.basis],
+		[OVER_IT, m.origin + in_way.y * 0.125, in_way],
+		[LEAVE - 0.03, m.origin - in_way.y * 0.062, in_way],
+		[LEAVE + 0.04, m.origin - in_way.y * 0.062, in_way],
+		[TRIP, m.origin + in_way.y * 0.13, in_way],
+	]
+	if u >= TRIP:
+		return Transform3D(keys[-1][2], keys[-1][1])
+	var k := 0
+	while k < keys.size() - 2 and u > float(keys[k + 1][0]):
+		k += 1
+	var a: Array = keys[k]
+	var b: Array = keys[k + 1]
+	var s := clampf((u - float(a[0])) / (float(b[0]) - float(a[0])), 0.0, 1.0)
+	var span := float(b[0]) - float(a[0])
+	var va := _speed(keys, k) * span
+	var vb := _speed(keys, k + 1) * span
+	var p := (a[1] as Vector3) * (2.0 * s * s * s - 3.0 * s * s + 1.0) + va * (s * s * s - 2.0 * s * s + s) \
+		+ (b[1] as Vector3) * (-2.0 * s * s * s + 3.0 * s * s) + vb * (s * s * s - s * s)
+	var way := (a[2] as Basis).get_rotation_quaternion().slerp((b[2] as Basis).get_rotation_quaternion(), smoothstep(0.0, 1.0, s))
+	return Transform3D(Basis(way), p)
+
+
+## How fast it goes past one of them: through the ones on its way, and still where it is taken and left.
+static func _speed(keys: Array, k: int) -> Vector3:
+	if k <= 0 or k >= keys.size() - 1 or k in [2, 5, 6]:
+		return Vector3.ZERO
+	return ((keys[k + 1][1] as Vector3) - (keys[k - 1][1] as Vector3)) / (float(keys[k + 1][0]) - float(keys[k - 1][0]))
+
+
+## His right hand (CrewHands.on, in his own frame).
+func _hand_now() -> Array:
+	var me := gives.rig.global_transform
+	var u := t - _at(maxi(_i, 0))
+	var x: Transform3D
+	var shut := GRIP
+	if _i >= charges.size():
+		# (flat on the lid, twice)
+		var m := mouth()
+		var q := smoothstep(0.0, 0.42, u)
+		var pat := 0.045 * (1.0 - smoothstep(0.42, 0.55, u)) + 0.05 * smoothstep(0.58, 0.66, u) * (1.0 - smoothstep(0.68, 0.76, u))
+		var at := m.origin + m.basis.y * (0.02 + pat + 0.05 * (1.0 - q))
+		return _mine(me, at, (m.basis.z * 0.9 + m.basis.x * 0.25).normalized(), -m.basis.y, 0.08)
+	x = _charge_at(maxi(_i, 0), u) * _hold.affine_inverse()
+	shut = lerpf(0.22, GRIP, smoothstep(TAKE - 0.16, TAKE + 0.04, u) * (1.0 - smoothstep(LEAVE - 0.03, LEAVE + 0.10, u)))
+	return _mine(me, x.origin, x.basis.z, x.basis.y, shut)
+
+
+## His left one, on the left edge of the pack, behind the lid.
+func _on_lid() -> Array:
+	var m := mouth()
+	var wide := pack.wide if pack != null else 0.2
+	var at := m.origin + m.basis.x * (wide * 0.5 + 0.035) - m.basis.y * 0.045 - m.basis.z * 0.055
+	return _mine(gives.rig.global_transform, at, (m.basis.z * 0.75 + m.basis.y * 0.6).normalized(), (-m.basis.x).normalized(), 0.3)
+
+
+static func _mine(me: Transform3D, at: Vector3, fingers: Vector3, palm: Vector3, shut: float) -> Array:
+	var b := me.basis.orthonormalized().inverse()
+	return [me.affine_inverse() * at, b * fingers, b * palm, shut]
+
+
+## All of it is over, or they have been sent off.
+func stop() -> void:
+	if ended:
+		return
+	ended = true
+	for m: LiveMan in [gives, has]:
+		if m == null or m.man == null or not is_instance_valid(m.man):
+			continue
+		var h := ShipHands.on_rig(m.man)
+		h.free_up()
+		h.lean = 0.0
+		h.turn = 0.0
+		m.look = null
+		if m.pose != "":
+			m.pose = ""
+			if m.doing == LiveMan.STAND:
+				m._stand(0.6)
+	if _held != null and is_instance_valid(_held):
+		ShipHands.on_rig(gives.man).drop(_held)
+		_held.visible = false
+	if pack != null and is_instance_valid(pack):
+		pack.whole()
+	pack = null
+	over.emit()
+
+
+## His rifle comes round to his hands again.
+func arms_again(dt: float) -> bool:
+	if gives == null or gives.man == null or not is_instance_valid(gives.man) or gives.man.slung <= 0.0:
+		return false
+	gives.man.slung = move_toward(gives.man.slung, 0.0, dt / 0.5)
+	return true

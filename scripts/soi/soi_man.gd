@@ -2,20 +2,20 @@ class_name SoiMan
 extends VetFloorMan
 ## One of the two who go into the fort (Soi's story, Team A): a soldier with his
 ## own gun. He goes low and makes no sound, jogs, or runs; comes up behind a
-## droid and switches it off; and kneels or stands at something with both hands
+## droid and puts a knife through its neck; and kneels or stands at something with both hands
 ## (a charge, a grate, a cable). Whoever has him says where he goes (`want` or
 ## `goal`), `crouched` and `sprint`; the rest is his own.
 ##
-##   man.switch_off(watch, done)       up behind it, a hand to its neck
+##   man.take_down(watch, done)        up behind it, a knife to its neck
 ##   man.work({at, face, point, secs, kneel, thing, done})
 ##   man.climb({at, out, top, from})    a ladder: `rise` is up and down
 
-enum {SWITCH = 20, WORK = 21, CLIMB = 22, LEAP = 23}
+enum {TAKES = 20, WORK = 21, CLIMB = 22, LEAP = 23}
 
-const CREEP := 2.05              ## metres a second: low, on his way as he does, and as fast as he can
+const CREEP := 2.5               ## metres a second: low, on his way as he does, and as fast as he can
 const JOG := 3.3
 const DASH := 5.0
-const HEARD := [0.0, 4.6, 10.5]  ## metres off that somebody hears him: low, jogging, running
+const HEARD := [0.0, 2.6, 7.0]   ## metres off that somebody hears him: low, jogging, running
 const TALL := 1.55               ## how high the camera keeps its eye on him
 const TALL_LOW := 1.14
 const BEHIND := 0.6              ## metres off a droid's back he stands to get at its neck
@@ -43,7 +43,6 @@ var _gait := ""
 var _slung_to := 0.0
 var _from := Vector3.ZERO
 var _from_yaw := 0.0
-var _said_off := false
 var _mine_v := 0.0               # how fast he goes to his place at something
 
 
@@ -80,7 +79,7 @@ func is_low() -> bool:
 
 ## How far off he is heard.
 func noise() -> float:
-	if speed < 0.6 or mode >= SWITCH:
+	if speed < 0.6 or mode >= TAKES:
 		return 0.0
 	if _k > 0.4:
 		return HEARD[0]
@@ -88,7 +87,7 @@ func noise() -> float:
 
 
 func tall() -> float:
-	if mode >= SWITCH and job.has("kneel"):
+	if mode >= TAKES and job.has("kneel"):
 		return lerpf(TALL, 1.05, TrooperRig.ease(_k))
 	return lerpf(TALL, TALL_LOW, TrooperRig.ease(_k))
 
@@ -102,7 +101,7 @@ func head_at() -> Vector3:
 
 
 func busy() -> bool:
-	return mode >= SWITCH
+	return mode >= TAKES
 
 
 # ================================================================ a frame
@@ -112,7 +111,7 @@ func tick(dt: float) -> void:
 		return
 	_gait_for += dt
 	var lows := crouched or must_crouch
-	if mode == SWITCH:
+	if mode == TAKES:
 		lows = false
 	elif mode == WORK:
 		lows = bool(job.get("kneel", false)) or must_crouch
@@ -122,9 +121,10 @@ func tick(dt: float) -> void:
 	if rig.body != null and not rig.body.boots is Treads:
 		rig.body.boots = Treads.new(rig)
 		(rig.body.boots as Treads).man = self
+		(rig.body.boots as Treads).trails = 0.17         # (his legs went out like a pair of compasses as he set off)
 	# (before VetDashMan does its own: it doesn't know these)
 	match mode:
-		SWITCH:
+		TAKES:
 			_at_its_neck(dt)
 		WORK:
 			_at_work(dt)
@@ -132,13 +132,16 @@ func tick(dt: float) -> void:
 			_on_ladder(dt)
 		LEAP:
 			_leaps(dt)
-	if mode in [SWITCH, WORK]:
+	if mode in [TAKES, WORK]:
 		_standing_there(dt)
-	rig.slung = move_toward(rig.slung, _slung_to, dt / 0.32)
+	if rig.can_sling():
+		rig.on_back = _slung_to > 0.5         # (round behind him on its strap: TrooperRig._on_sling)
+	else:
+		rig.slung = move_toward(rig.slung, _slung_to, dt / 0.32)
 	var mine := _mine_v
 	_mine_v = 0.0
 	super(dt)
-	if mode >= SWITCH:
+	if mode >= TAKES:
 		speed = mine
 
 
@@ -233,6 +236,15 @@ func _goes_to(at_: Vector3, to: float, dt: float) -> bool:
 	return d.length() < 0.03 and absf(angle_difference(yaw, to)) < 0.12
 
 
+## His hands are wanted for something else: he has done with whatever he had his
+## rifle on.
+func _eyes_off() -> void:
+	foe = null
+	turn_to = null
+	if rig.body != null:
+		rig.body.aim_at = null
+
+
 ## One shot at what he has his rifle on. `beside`: how far off it goes.
 func fire(fx: BattleFx, beside := Vector3.ZERO) -> void:
 	if foe == null or not rig.visible:
@@ -247,22 +259,28 @@ func fire(fx: BattleFx, beside := Vector3.ZERO) -> void:
 	Sfx.play_from("blaster_clone", place, a, -2.0, 0.08)
 
 
-# ================================================================ a droid's switch
+# ================================================================ a knife through its neck
 
-## Up behind it and off with it. done: () once it is over.
-func switch_off(w: SoiWatch, done := Callable()) -> void:
+## Up behind it, and it goes down without a sound. done: () once it is over.
+## (They used to switch it off. Casper, Dec 28: "You cant just switch off a droid".)
+func take_down(w: SoiWatch, done := Callable()) -> void:
+	_eyes_off()
 	job = {"watch": w, "done": done, "steps": 0.5, "low_after": crouched}
-	_go(SWITCH)
-	_said_off = false
+	_go(TAKES)
 	w.grab()
 
+
+const DRAWS := 0.30              ## seconds his hand goes back first,
+const STABS := 0.13              ## ... and to its neck
 
 func _neck(w: SoiWatch) -> Array:
 	if not is_instance_valid(w):
 		return [part("l_palm"), fore(), Vector3.DOWN, 0.5, Vector3.DOWN]
 	var back := Vector3(sin(w.yaw), 0, cos(w.yaw))
-	var at_ := w.global_position + Vector3.UP * NECK - back * 0.13
-	return [at_, (back * 0.8 + Vector3.UP * 0.55).normalized(), (back * 0.6 + Vector3.DOWN * 0.5 + right() * 0.5).normalized(), 0.55, (Vector3.DOWN * 0.6 - right() * 0.8).normalized()]
+	var k := t - float(job.get("reaches", t))
+	var in_ := TrooperRig.ease(k, DRAWS, DRAWS + STABS) * (1.0 - TrooperRig.ease(k, DRAWS + 0.42, DRAWS + 0.62))
+	var at_ := w.global_position + Vector3.UP * (NECK + 0.10 * (1.0 - in_)) - back * lerpf(0.42, 0.17, in_) - right() * 0.10 * (1.0 - in_)
+	return [at_, (back * 0.35 - right() * 0.2 + Vector3.UP * 0.9).normalized(), (back * 0.75 + right() * 0.55 + Vector3.DOWN * 0.1).normalized(), 0.95, (Vector3.DOWN * 0.6 - right() * 0.8).normalized()]
 
 
 func _at_its_neck(dt: float) -> void:
@@ -272,28 +290,53 @@ func _at_its_neck(dt: float) -> void:
 		return
 	var back := Vector3(sin(w.yaw), 0, cos(w.yaw))
 	var side := Vector3(-back.z, 0, back.x)
-	var there := _goes_to(w.global_position - back * BEHIND + side * 0.1, w.yaw, dt)
-	look = _neck(w)[0]
+	var there := _goes_to(w.global_position - back * BEHIND + side * 0.1, w.yaw, dt) if not job.has("in") else false
+	look = w.global_position + Vector3.UP * NECK
 	if not job.has("reaches") and (there or t > 0.22 and Vector2(pos.x - w.global_position.x, pos.z - w.global_position.z).length() < 0.95 or t > 0.8):
 		job["reaches"] = t
-		reach("l", _neck.bind(w), 0.26)
+		job["knife"] = _blade()
+		reach("l", _neck.bind(w), 0.24)
 	if job.has("reaches"):
 		var k: float = t - float(job.reaches)
-		if k > 0.34 and not _said_off:
-			_said_off = true
-			job["bends"] = 0.0
-			w.off()
+		var knife: Node3D = job.knife if is_instance_valid(job.knife) else null
+		if knife != null:
+			# (in his fist, its point ahead of it)
+			knife.visible = k > 0.10
+			knife.global_transform = Transform3D(Basis.looking_at((back + Vector3.UP * -0.12).normalized(), Vector3.UP), part("l_palm") + Vector3.UP * 0.02)
+		if k > DRAWS + STABS and not job.has("in"):
+			job["in"] = true
 			if job.has("click"):
 				(job.click as Callable).call()
-		if k > 0.62 and not job.has("lets"):
+		if k > DRAWS + 0.44 and not job.has("falls"):
+			job["falls"] = true
+			w.breaks("death_front")
+		if k > DRAWS + 0.62 and not job.has("lets"):
 			job["lets"] = true
 			let_hand("l", 0.34)
-		if k > 0.86:
+			if knife != null:
+				knife.queue_free()
+		if k > DRAWS + 0.95:
 			_over()
+
+
+func _blade() -> Node3D:
+	var n := Node3D.new()
+	place.add_child(n)
+	for e in [[Vector3(0.026, 0.032, 0.12), Vector3(0, 0, 0.02), Models.mat(Color("1c1e21"), 0.3, 0.7)], [Vector3(0.05, 0.012, 0.016), Vector3(0, 0, -0.045), Models.mat(Color("4a4f56"), 0.8, 0.4)],
+			[Vector3(0.006, 0.026, 0.16), Vector3(0, 0, -0.13), Models.mat(Color("c8d0d8"), 0.9, 0.25)]]:
+		var m := MeshInstance3D.new()
+		m.mesh = ShipKit.box(e[0])
+		m.position = e[1]
+		m.material_override = e[2]
+		n.add_child(m)
+	n.visible = false
+	return n
 
 
 func _over() -> void:
 	var done: Callable = job.get("done", Callable())
+	if is_instance_valid(job.get("knife")):
+		(job.knife as Node3D).queue_free()
 	job = {}
 	look = null
 	mode = FREE
@@ -311,9 +354,13 @@ func _over() -> void:
 ## Transform3D in the world once it's fixed, does (Callable, 0 to 1 as he goes
 ## on), done}
 func work(how: Dictionary) -> void:
+	_eyes_off()
 	job = how.duplicate()
 	job["steps"] = 1.2
 	_go(WORK)
+
+
+const FETCHED := 0.55             ## seconds until he has the charge in his hand, behind him
 
 
 func _point_now() -> Vector3:
@@ -331,7 +378,17 @@ func _on_it(s: String, how: Dictionary) -> Array:
 	var q := clock * (3.1 if s == "l" else 2.3)
 	var busy_ := float(how.get("fiddles", 1.0))
 	var by := (r * 0.012 * sin(q) + Vector3.UP * 0.010 * sin(q * 1.7 + 1.0) + f * 0.008 * sin(q * 2.3)) * busy_
-	return [p + r * k * float(how.get("wide", 0.07)) - f * 0.03 + by, (f * 0.9 + Vector3.UP * 0.25 - r * k * 0.3).normalized(), (-r * k * 0.8 + Vector3.DOWN * 0.35 + f * 0.2).normalized(), 0.5 + 0.12 * sin(q * 1.3) * busy_, (Vector3.DOWN * 0.7 + r * k * 0.75).normalized()]
+	var out := [p + r * k * float(how.get("wide", 0.07)) - f * 0.03 + by, (f * 0.9 + Vector3.UP * 0.25 - r * k * 0.3).normalized(), (-r * k * 0.8 + Vector3.DOWN * 0.35 + f * 0.2).normalized(), 0.5 + 0.12 * sin(q * 1.3) * busy_, (Vector3.DOWN * 0.7 + r * k * 0.75).normalized()]
+	if s == "r" and how.get("thing") != null and job.has("began"):
+		# (behind him for it first: out of the pack, or off the back of his belt)
+		var u := TrooperRig.ease(t - float(job.began), FETCHED, FETCHED + 0.42)
+		if u < 1.0:
+			var back: Vector3 = part("pelvis") + r * 0.20 - f * 0.17 + Vector3.UP * 0.16
+			out[0] = back.lerp(out[0], u) + r * 0.17 * sin(PI * u)
+			out[1] = (-f * 0.75 + Vector3.DOWN * 0.45 - r * 0.2).normalized().slerp(out[1], u)
+			out[2] = (-r * 0.8 + Vector3.UP * 0.1 - f * 0.3).normalized().slerp(out[2], u)
+			out[4] = (r * 0.8 - f * 0.5 + Vector3.DOWN * 0.2).normalized().slerp(out[4], u)
+	return out
 
 
 func _at_work(dt: float) -> void:
@@ -352,15 +409,15 @@ func _at_work(dt: float) -> void:
 		for s in ["r", "l"]:
 			reach(s, _on_it.bind(s, job), 0.42 if s == "r" else 0.5)
 	var thing: Node3D = job.get("thing")
-	if thing != null and k > 0.3:
-		# (it comes off his belt with his right hand)
-		var u := smoothstep(0.62, 0.8, k)
+	if thing != null and k > FETCHED + 0.02:
+		# (it comes round with his right hand)
+		var u := smoothstep(FETCHED + 0.50, FETCHED + 0.72, k)
 		thing.visible = true
 		var d: Transform3D = job.down
-		var h := part("r_palm").lerp(part("l_palm"), 0.35)
+		var h := part("r_palm").lerp(part("l_palm"), 0.35 * smoothstep(FETCHED + 0.2, FETCHED + 0.5, k))
 		thing.global_transform = Transform3D(Basis(Quaternion(Basis(Vector3.UP, yaw)).slerp(Quaternion(d.basis.orthonormalized()), u)), h.lerp(d.origin, u))
 	var secs := float(job.get("secs", 2.0))
-	var part_ := clampf((k - 0.6) / secs, 0.0, 1.0)
+	var part_ := clampf((k - (0.6 if thing == null else FETCHED + 0.7)) / secs, 0.0, 1.0)
 	if job.has("does"):
 		(job.does as Callable).call(part_)
 	if part_ >= 1.0 and not job.has("lets"):
@@ -375,7 +432,7 @@ func _at_work(dt: float) -> void:
 
 ## He drops what he is at (he has been seen).
 func stop_it() -> void:
-	if mode < SWITCH:
+	if mode < TAKES:
 		return
 	let_hand("l", 0.3)
 	let_hand("r", 0.3)
@@ -394,11 +451,14 @@ const UP_FAST := 1.6
 const DOWN_V := 0.95
 const OFF := 0.47                ## his middle from the rungs
 const PASS := 2.0 * SoiKit.RUNG  ## what he gains while each hand and each boot goes on once
+const OFF_TIME := 1.3            ## seconds he takes to get off it at the top
+const OFF_IN := 0.66             ## and how far in from it he stands then
 
 ## l: {at: the middle of the ladder at rung 0 (a floor's height), out: from the
 ## ladder to him, top: the rung that is level with the floor up there, from: the
 ## rung he starts at (0: he walks up to it), low: how far down he may go, done}
 func climb(l: Dictionary) -> void:
+	_eyes_off()
 	job = l.duplicate()
 	job["u"] = float(l.get("from", 0)) * 0.5
 	job["y"] = pos.y
@@ -407,9 +467,9 @@ func climb(l: Dictionary) -> void:
 	job["stage"] = "mount"
 	_go(CLIMB)
 	_slung_to = 1.0
-	for s in ["l", "r"]:
-		reach(s, _on_rung.bind(s), 0.02 if int(l.get("from", 0)) > 0 else 0.55)
 	if int(l.get("from", 0)) > 0:
+		for s in ["l", "r"]:
+			reach(s, _on_rung.bind(s), 0.02)
 		var out: Vector3 = l.out
 		pos = l.at + out * OFF + Vector3.UP * job.u * PASS
 		yaw = atan2(-out.x, -out.z)
@@ -418,6 +478,9 @@ func climb(l: Dictionary) -> void:
 		job["on"] = 1.0
 		job["stage"] = "on"
 		rig.slung = 1.0
+		if rig.can_sling():
+			rig.on_back = true
+			rig.across = 1.0
 		foot_w = 1.0
 		_set_rig()
 
@@ -441,7 +504,12 @@ func _on_ladder(dt: float) -> void:
 	match String(job.stage):
 		"mount":
 			_goes_to(Vector3(foot.x, pos.y, foot.z), in_, dt)
-			job["on"] = move_toward(float(job.on), 1.0, dt / 0.6)
+			# (he takes hold of it once he is there, and not from a step off)
+			if job.on > 0.0 or Vector2(foot.x - pos.x, foot.z - pos.z).length() < 0.32:
+				if not _own.has("l") or not _own.has("r"):
+					for s in ["l", "r"]:
+						reach(s, _on_rung.bind(s), 0.5)
+				job["on"] = move_toward(float(job.on), 1.0, dt / 0.6)
 			foot_w = TrooperRig.ease(clampf(float(job.on) * 1.3 - 0.3, 0.0, 1.0))
 			job["y"] = lerpf(pos.y, foot.y + float(job.u) * PASS, TrooperRig.ease(float(job.on)))
 			if float(job.on) >= 1.0:
@@ -463,7 +531,7 @@ func _on_ladder(dt: float) -> void:
 			job["v"] = v
 			var was := int(floorf(u * 2.0))
 			# (he pulls himself up, hand over hand: not like a lift)
-			u = clampf(u + v * dt / PASS * (0.82 + 0.36 * pow(sin(u * TAU), 2.0)), low, top)
+			u = clampf(u + v * dt / PASS * (0.82 + 0.36 * pow(sin(u * TAU), 2.0)), minf(low, u), top)
 			job["u"] = u
 			if int(floorf(u * 2.0)) != was and on_rung.is_valid():
 				on_rung.call(pos)
@@ -474,34 +542,42 @@ func _on_ladder(dt: float) -> void:
 			foot_w = move_toward(foot_w, 1.0, dt * 4.0)
 			_play_ladder(u, v)
 			if u >= top - 0.001 and rise > 0.0:
+				job["was"] = {"l": _foot_at("l"), "r": _foot_at("r")}
 				job["stage"] = "off"
 				job["k"] = 0.0
-				job["p"] = Vector3(foot.x, 0, foot.z)
-				let_hand("l", 0.5)
-				let_hand("r", 0.62)
+				# (one of his boots is on the floor already, the other on the last rung)
+				job["last"] = "l" if (job.was.l - job.was.r).dot(out) > 0.0 else "r"
 		"off":
-			# (over the edge and on: two steps)
-			var k: float = job.k + dt / 0.95
+			# Over the edge, between the rails, his hands on them: the boot from
+			# the last rung comes in past the other, and that one follows it.
+			var k: float = minf(1.0, float(job.k) + dt / OFF_TIME)
 			job["k"] = k
-			var s := smoothstep(0.0, 1.0, minf(k, 1.0))
-			var a: Vector3 = job.p
-			var b := a - out * (OFF + 0.72)
-			var q := a.lerp(b, lerpf(k, s, 0.55))
+			var d := lerpf(-OFF, OFF_IN, smoothstep(0.0, 1.0, k) * 0.7 + 0.3 * k)
+			var q: Vector3 = job.at - out * d
 			_mine_v = Vector2(q.x - pos.x, q.z - pos.z).length() / dt
 			pos.x = q.x
 			pos.z = q.z
+			job["in"] = d
 			job["y"] = foot.y + float(job.top) * SoiKit.RUNG
-			foot_w = 1.0 - smoothstep(0.12, 0.6, k)
-			_play("walk_forward", clampf(_mine_v / 2.01, 0.55, 1.3), 0.3)
+			_swing(in_, 9.0, 5.0, dt)
+			foot_w = 1.0 - smoothstep(0.90, 1.0, k)
+			_play("walk_forward", 0.55, 0.45)
 			look = pos - out * 3.0 + Vector3.UP * 1.5
-			if k > 0.6:
+			for e in [["r", 0.50], ["l", 0.60]]:
+				if k > float(e[1]) and not job.has("lets_" + String(e[0])):
+					job["lets_" + String(e[0])] = true
+					let_hand(e[0], 0.42)
+			if k > 0.72:
 				_slung_to = 0.0
 			if k >= 1.0:
 				level = job.y
-				vel = -out * 0.9
+				vel = -out * 0.7
 				_over()
 	if job.get("stage", "") == "mount":
-		_play_ladder(float(job.u), 0.0)
+		if job.on > 0.0:
+			_play_ladder(float(job.u), 0.0)
+		else:
+			_play("walk_forward", clampf(_mine_v / 2.01, 0.5, 1.2), 0.2)
 
 
 func _play_ladder(u: float, v: float) -> void:
@@ -513,7 +589,9 @@ func _hold_at(n: float, k: float) -> Vector3:
 	var out: Vector3 = job.out
 	var r := right()
 	var past := smoothstep(-0.5, 0.5, n - float(job.top) - 0.5)
-	return job.at + Vector3.UP * n * SoiKit.RUNG + r * k * lerpf(0.13, SoiKit.RAIL, past) + out * 0.03
+	# (up there the rails go apart and in over the floor: his hands go along them)
+	var high := minf(n * SoiKit.RUNG, float(job.top) * SoiKit.RUNG + SoiKit.GRAB)
+	return job.at + Vector3.UP * high + r * k * lerpf(0.13, SoiKit.WAY, past) + out * lerpf(0.03, -clampf(float(job.get("in", -1.0)) + 0.12, 0.0, SoiKit.DEEP - 0.1), past)
 
 
 ## A side's hand and boot go on together, the other side holds: [from which
@@ -548,6 +626,12 @@ func _on_rung(s: String) -> Array:
 func _foot_at(s: String) -> Vector3:
 	var k := 1.0 if s == "r" else -1.0
 	var out: Vector3 = job.out
+	if job.get("stage", "") == "off":
+		var u: float = job.k
+		var last: bool = s == job.last
+		var w := smoothstep(0.0, 1.0, clampf((u - 0.08) / 0.44 if last else (u - 0.52) / 0.40, 0.0, 1.0))
+		var to: Vector3 = job.at + Vector3.UP * (float(job.top) * SoiKit.RUNG + 0.115) + right() * k * 0.11 - out * ((OFF_IN - 0.02) if last else (OFF_IN + 0.06))
+		return (job.was[s] as Vector3).lerp(to, w) + Vector3.UP * (0.20 if last else 0.11) * sin(PI * pow(w, 0.8))
 	var g := _goes_on(s, 1)
 	var a: Vector3 = _tread(g[0], k)
 	var b: Vector3 = _tread(g[1], k)
@@ -571,6 +655,7 @@ const HOP_OVER := 0.95
 ## At a run off an edge and onto something. l: {edge: where his last boot goes
 ## (a floor's height), to: where he lands, done}
 func leap(l: Dictionary) -> void:
+	_eyes_off()
 	job = l.duplicate()
 	var way: Vector3 = (l.to - l.edge) * Vector3(1, 0, 1)
 	job["way"] = way.normalized()

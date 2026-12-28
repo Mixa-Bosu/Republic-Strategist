@@ -12,7 +12,11 @@ const SWEEP := 3.0               ## metres a second over the ground
 const AFTER := 3.4               ## and when it has somebody
 const HAS_YOU := 0.95            ## seconds in it, standing, till it knows
 
+var after := AFTER               ## how fast it goes after him
+
 var seen := 0.0
+var sweep := SWEEP               ## its own pace
+var dull := 1.0                  ## how much longer it takes than HAS_YOU
 var wide := 2.0                  ## metres, half of what it lights
 var sees := Callable()           ## as SoiWatch's
 var whom := Callable()
@@ -27,6 +31,7 @@ var _head: Node3D
 var _beam: MeshInstance3D
 var _light: SpotLight3D
 var _had := false
+var _blind := 0.0
 var _col := Color("ffe9c4")
 
 
@@ -90,14 +95,15 @@ func tick(dt: float) -> void:
 	if dt <= 0.0 or not on:
 		return
 	var who := {}
-	if whom.is_valid():
+	_blind -= dt
+	if whom.is_valid() and _blind <= 0.0:
 		for w: Dictionary in whom.call():
 			var d := Vector2(w.at.x - spot.x, w.at.z - spot.z).length()
 			if d < wide * 1.08 and (not sees.is_valid() or bool(sees.call(global_position, w.at)) or w.has("head") and bool(sees.call(global_position, w.head))):
 				who = w
 	if not who.is_empty():
 		var first := seen < 0.28
-		seen = minf(1.0, seen + dt / (HAS_YOU * (1.35 if who.get("low", false) else 1.0)))
+		seen = minf(1.0, seen + dt / (HAS_YOU * dull * (1.35 if who.get("low", false) else 1.0)))
 		if first and seen >= 0.28:
 			noticed.emit(self, who.at)
 		if seen >= 1.0 and not _had:
@@ -107,10 +113,10 @@ func tick(dt: float) -> void:
 		seen = maxf(0.0, seen - dt * 0.42)
 	# Where it goes: on along its way, or after whoever stands in it.
 	var to: Vector3 = _way[_i]
-	var most := SWEEP
+	var most := sweep
 	if not who.is_empty() and seen > 0.28:
 		to = who.at
-		most = AFTER
+		most = after * sweep / SWEEP
 	elif seen > 0.25:
 		to = spot               # (it waits a moment where it saw something)
 	elif _wait > 0.0:
@@ -127,6 +133,15 @@ func tick(dt: float) -> void:
 	spot += _v * dt
 	spot.y = to.y if to != spot else spot.y
 	_turn()
+
+
+## It has told the others, and goes on along its way: for so long it has no eye
+## for anybody.
+func lets_go(secs: float) -> void:
+	seen = 0.0
+	_had = false
+	_wait = 0.0
+	_blind = secs
 
 
 func reset() -> void:

@@ -15,8 +15,8 @@ extends Node3D
 ## What it notices fills `seen` (0 to 1): fast near by and right ahead, slowly
 ## far off, at the edge of its sight or when you are low. At DOUBT it stops and
 ## looks, at 1 it has you: alarm. Something it only heard it goes to look at.
-## From behind it can be switched off (off): it stays on its feet, its head on
-## its chest, until another one finds it and wakes it (wake).
+## breaks(): shot or stabbed, it goes down. (off(): it only stops, on its feet,
+## its head on its chest, until another one finds it and wakes it: wake.)
 ##
 ## It never moves by itself between ticks, has no opinion on walls (sees and
 ## route do) and fires at nobody.
@@ -57,6 +57,8 @@ var lamp: Node3D                 ## the light on its shoulder (beam)
 var floor_at := Callable()        ## (Vector2) -> how high the ground is there (empty: it stays as high as it is)
 var ears := 1.0                  ## how well it hears (0 = deaf)
 var far := FAR
+var far_low := FAR_LOW
+var dull := 1.0                  ## how much longer it takes to make him out (1: as QUICK and SLOW)
 var alone := false               ## nobody wakes it
 var tag := ""
 var held := false                ## somebody has a hand at its neck: it does nothing any more
@@ -197,6 +199,8 @@ func tick(dt: float) -> void:
 		_head_to = 0.0
 		_pose(dt)
 		return
+	if broken:
+		return
 	if state == OFF:
 		_slump = move_toward(_slump, 1.0, dt * 1.8)
 		_pose(dt)
@@ -292,7 +296,7 @@ func sight_of(w: Dictionary, eye := eyes()) -> float:
 	var low := bool(w.get("low", false))
 	var d: Vector3 = (w.at as Vector3) - eye
 	var flat := Vector2(d.x, d.z).length()
-	var reach := (far if not low else far * FAR_LOW / FAR) * float(w.get("shows", 1.0))
+	var reach := (far if not low else far_low) * float(w.get("shows", 1.0))
 	if flat > reach or absf(d.y) > 4.0 + flat * 0.4:
 		return 0.0
 	var off := absf(rad_to_deg(angle_difference(yaw + head, atan2(d.x, d.z))))
@@ -309,7 +313,7 @@ func sight_of(w: Dictionary, eye := eyes()) -> float:
 	if shown <= 0.0:
 		return 0.0
 	var secs := lerpf(QUICK, SLOW, clampf((flat - 2.0) / maxf(reach - 2.0, 0.1), 0.0, 1.0))
-	return angle * (0.45 + 0.55 * shown) * (0.75 if low else 1.0) / secs
+	return angle * (0.45 + 0.55 * shown) * (0.75 if low else 1.0) / (secs * dull)
 
 
 ## Something over there.
@@ -346,24 +350,40 @@ func off() -> void:
 	_to_state(OFF)
 
 
+## Broken for good: shot, or a knife through its neck. It falls: `clip` is how.
+var broken := false
+
+func breaks(clip := "death_front_head") -> void:
+	off()
+	broken = true
+	if rig != null and rig.has_clip(clip):
+		rig.falls = clip
+	if rig == null or not rig.play_death():
+		_slump = 1.0
+	if _beam != null:
+		_beam.visible = false
+	if _spot != null:
+		_spot.visible = false
+
+
 func is_off() -> bool:
 	return state == OFF
 
 
 ## Another one has woken it. It has no idea what happened, and has a look round.
 func wake() -> void:
-	if state == OFF:
+	if state == OFF and not broken:
 		_to_state(SEARCH)
 
 
 ## Can he be got at from there (metres off, and it has its back to him)?
-func behind(p: Vector3, reach := 1.25) -> bool:
+func behind(p: Vector3, reach := 1.25, off := 100.0) -> bool:
 	if state == OFF or state == SEEN:
 		return false
 	var d := p - global_position
 	if absf(d.y) > 0.8 or Vector2(d.x, d.z).length() > reach:
 		return false
-	return absf(rad_to_deg(angle_difference(yaw, atan2(d.x, d.z)))) > 100.0
+	return absf(rad_to_deg(angle_difference(yaw, atan2(d.x, d.z)))) > off
 
 
 func eyes() -> Vector3:

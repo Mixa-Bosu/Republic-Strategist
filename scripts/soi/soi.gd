@@ -179,7 +179,9 @@ static func set_flags() -> void:
 	var mine := team("a") if s.has("team_a") else []
 	f.soi_team = "none" if not f.soi_at in ["with", "ship"] or not s.has("team_a") else ("a" if mine.any(_is_him) else "b")
 	f.soi_caught = "yes" if s.get("caught", false) else "no"
+	f.soi_left = "yes" if not him().is_empty() and s.get("left", []).any(func(u): return int(u) == int(him().uid)) else "no"
 	f.soi_seen = "yes" if s.get("seen", false) else "no"
+	f.soi_two = "yes" if s.has("team_a") and team("b").size() > 1 else "no"
 	f.soi_rigged = str(int(s.get("rigged", 0)))
 
 
@@ -398,7 +400,7 @@ static func answer() -> void:
 	s.step = "run"
 	s.part = ""
 	s.erase("ring")
-	for k in ["team_a", "caught", "rigged", "hurt", "down", "kills", "fights", "foes"]:
+	for k in ["team_a", "caught", "rigged", "left", "hurt", "down", "kills", "fights", "foes"]:
 		s.erase(k)
 
 
@@ -425,12 +427,45 @@ static func pick(two: Array) -> void:
 	state().team_a = two.map(func(t): return int(t.uid))
 
 
+## What they fit into (not a jetpack, not a launcher).
+const BAGS := ["pack", "radio", "arc"]
+
+
+## Which of Team A has the detonators on his back: whoever wears a backpack
+## anyway, else the first of them, who puts one on for this (Casper, Dec 28:
+## "shove them in a backpack and now one of them wears a backpack bodygroup if
+## they dont have it already").
+static func carrier(two: Array) -> int:
+	for i in two.size():
+		if String(Bodygroups.of(two[i]).get("back", "none")) in BAGS:
+			return i
+	return 0
+
+
+## Team A as they go in: copies of the two, the pack on whoever carries it.
+static func packed(two: Array) -> Array:
+	if two.is_empty():
+		return two
+	var out := two.map(func(t): return (t as Dictionary).duplicate())
+	var t: Dictionary = out[carrier(two)]
+	var b := Bodygroups.of(t).duplicate()
+	if String(b.get("back", "none")) in BAGS or t.get("has_pack", false):
+		return out
+	var fits: Variant = Bodygroups.parts_for(t, String(b.armour)).get("back", ["none", "pack"])
+	# (under a poncho only the radio pack shows)
+	b.back = "radio" if fits is Array and "radio" in fits and (b.get("poncho", false) or not "pack" in fits) else "pack"
+	t.body = b
+	t.erase("locker")            # (lent for the day: it isn't his)
+	t["has_pack"] = true
+	return out
+
+
 ## Who is who in the part that plays now (SoiRun, the scene player's names).
 static func cast_for(called: String) -> Dictionary:
 	var out := {"you": null}
 	var up := String(state().get("at", "")) in ["with", "ship"]
 	out.soi = "tessek" if up else null
-	var a := team("a")
+	var a := packed(team("a")) if called in ["split", "hold", "guns", "after"] else team("a")
 	var b := team("b")
 	var put := func(word: String, men: Array, most: int) -> void:
 		for i in most:
@@ -514,7 +549,7 @@ static func finish() -> Dictionary:
 		Game.add_rel("tessek", 12)
 		s.discs = "open"
 	Beside._met("496")
-	for k in ["men", "r", "team_a", "hurt", "down", "kills", "fights", "ring"]:
+	for k in ["men", "r", "team_a", "left", "hurt", "down", "kills", "fights", "ring"]:
 		s.erase(k)
 	var lines := [["star", "Jygat held. Array and command hub destroyed"], ["comm", "Intel from the 496th: every %d turns" % SideStories.LINK_TURNS]]
 	return {"won": true, "title": "Jygat held", "place": String(Game.planets.get(WORLD, {}).get("name", "Mygeeto")), "what": "Four parts", "foes": int(s.get("foes", 0)), "foes_left": 0,
