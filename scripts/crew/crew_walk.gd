@@ -18,11 +18,9 @@ extends Node
 enum {STAY, RISE, TURN, WALK, SETTLE, RIDE, SERVE, RUN}
 
 const RISE_TIME := 1.15       # getting up off a bench
+const CLEAR := 0.2            # how far off a mess bench he turns round: a leg swings out as he does
 const SETTLE_TIME := 1.1      # and down onto one
 const BUNK_TURN := 0.55       # how far before a bunk's edge he turns round to sit down on it
-const BENCH_TIME := 2.3       # either, at a table: he has to step over the bench
-const ASTRIDE := 0.58         # how much of that is getting over it
-const BENCH := 0.53           # and how high he lifts his boots
 const SPIN := 2.5             # rad/s he turns at as he sits down or gets up, at most
 const VEER := 3.0             # and as he walks
 const PUSH := 1.9             # m/s2 he gets going with
@@ -90,6 +88,9 @@ class Man:
 	var job: CrewJob           # what he's getting on with there
 	var idle := 2.0            # seconds till he starts on it (again)
 	var rest: CrewRest         # he's in bed, or about to be
+	var bench: CrewBench       # he's getting in to a mess table, or out
+	var side_on := 0.0         # which way he faces as he stands beside its bench (CrewBench.way)
+	var clear := Vector2.ZERO  # how far he still has to go away from it as he turns to leave
 	var tired := 0.0           # seconds till he could do with some sleep
 
 	func at_post() -> bool:
@@ -885,6 +886,9 @@ func go(m: Man, to: Dictionary) -> bool:
 	var plan: CrewPaths = _plans.get(m.deck)
 	if plan == null or not _plans.has(to.deck) or m.leg != "" or m.doing == SERVE:
 		return false
+	if m.bench != null and m.doing == RISE:
+		m.next = to      # (out from the table first)
+		return true
 	var seated := sits_at(m.place) and m.doing in [STAY, SETTLE]
 	if seated and m.meal != null and not m.meal.packed():
 		# His helmet, his pack and his tray first.
@@ -925,10 +929,15 @@ func go(m: Man, to: Dictionary) -> bool:
 	if seated:
 		# (he stands up over his own feet, if there's room there)
 		var up := m.body.over_feet() if m.body != null else m.rig.position
+		if m.meal != null:
+			# (or beside the bench)
+			var seat := _seat_of(m.place)
+			m.side_on = _which_side(m, seat, _flat(stop.at) - _flat(m.place.at))
+			up = CrewBench.beside(seat, m.side_on).origin
 		from = Vector2(up.x, up.z)
-	var end := _flat(room._lift_of(m.deck).step) if ride else _flat(stop.at)
+	var end := _flat(room._lift_of(m.deck).step) if ride else _walks_to(stop)
 	if sits_at(stop) and not ride:
-		end = _before_seat(plan, stop)
+		end = _before_seat(plan, stop, m)
 	var way := plan.way(from, end, _crowd(m))
 	if way.is_empty():
 		return false
@@ -956,7 +965,8 @@ func go(m: Man, to: Dictionary) -> bool:
 	m.place = to
 	if seated:
 		m.doing = RISE
-		_play(m, _ready_clip(m), 0.75)
+		if m.meal == null:
+			_play(m, _ready_clip(m), 0.75)
 	elif absf(angle_difference(m.yaw, _heading(m))) > 0.75:
 		m.doing = TURN
 		_play(m, _ready_clip(m), 0.5)
@@ -1032,8 +1042,21 @@ static func sits_at(p: Dictionary) -> bool:
 	return p.get("kind", "") in ["sit", "eat", "bunk"]
 
 
-## Where he stands to sit down there: in front of it, his back to it.
-func _before_seat(plan: CrewPaths, p: Dictionary) -> Vector2:
+## Where his way ends that goes there: at the counter he turns round a little
+## off it and then steps up to it.
+static func _walks_to(p: Dictionary) -> Vector2:
+	var at := _flat(p.at)
+	return at - at.direction_to(_flat(p.face)) * 0.13 if p.get("kind", "") == "line" else at
+
+
+## Where he stands to sit down there: in front of it, his back to it, or beside
+## the bench of a table.
+func _before_seat(plan: CrewPaths, p: Dictionary, m: Man = null) -> Vector2:
+	if _at_table(p):
+		var seat := _seat_of(p)
+		if m != null:
+			m.side_on = _which_side(m, seat, _flat(p.at) - m.pos())
+		return plan.nearest(_flat(CrewBench.beside(seat, m.side_on if m != null else 1.0).origin - seat.basis.z * CLEAR))
 	var ahead := Vector2(p.face.x - p.at.x, p.face.z - p.at.z).normalized()
 	# (a bunk has a front down to the deck: he turns round clear of it)
 	return plan.nearest(Vector2(p.at.x, p.at.z) + ahead * (BUNK_TURN if p.room == "bunk" else 0.4))
@@ -1048,6 +1071,7 @@ func _heading(m: Man) -> float:
 
 ## Off he goes, on whichever foot is free to.
 func _set_off(m: Man) -> void:
+	m.clear = Vector2.ZERO
 	m.doing = WALK
 	m.turn = {}
 	_play(m, _gait(m), 0.4, _first_foot(m))
@@ -1126,6 +1150,7 @@ func _put(m: Man, to: Dictionary) -> void:
 	_no_meal(m)
 	_no_job(m)
 	_no_rest(m)
+	_off_bench(m)
 	m.via = []
 	m.next = {}
 	_wear(m, to != m.post)
@@ -1281,6 +1306,12 @@ func _step(m: Man, delta: float) -> void:
 				_anew(m)
 				if m.doing != TURN:
 					return
+			if m.clear != Vector2.ZERO:
+				# (away from the bench as he turns)
+				var step := m.clear * (1.0 - exp(-3.5 * delta))
+				m.clear = m.clear - step if m.clear.length() > 0.01 else Vector2.ZERO
+				m.rig.position += Vector3(step.x, 0, step.y)
+				m.way[0] = m.pos()
 			var there := m.gone >= m.total - 0.1
 			var goal := m.goal()
 			if there and not sits_at(goal) and goal.deck == m.deck and m.way[-1].distance_to(_flat(goal.at)) > 0.6 \
@@ -1288,19 +1319,24 @@ func _step(m: Man, delta: float) -> void:
 				# (it isn't where it was when he set off)
 				_go_on(m)
 				return
-			var want := _yaw_to(goal.at, goal.face) if there else _heading(m)
+			var beside := CrewBench.beside(_seat_of(goal), m.side_on) if there and _at_table(goal) else Transform3D.IDENTITY
+			var want := _heading(m) if not there else (CrewBody._yaw(beside.basis) if _at_table(goal) else _yaw_to(goal.at, goal.face))
 			var off := _face(m, want, delta, 1.0 if there or m.held else 0.8)
-			if there and not sits_at(goal):
+			if there and (not sits_at(goal) or _at_table(goal)):
 				# (the last of his walk goes into it)
-				var to := _flat(goal.at) - m.pos()
+				var spot: Vector3 = beside.origin if _at_table(goal) else goal.at
+				var to := _flat(spot) - m.pos()
+				if _at_table(goal) or goal.kind == "line":
+					# (round first, clear of the bench or the counter)
+					to *= smoothstep(0.9, 0.3, off)
 				m.vel += (to * 20.0 - m.vel * 9.0) * minf(delta, 0.05)
 				m.rig.position += Vector3(m.vel.x, 0, m.vel.y) * delta
-				m.rig.position.y = lerpf(m.rig.position.y, goal.at.y, 1.0 - exp(-8.0 * delta))
+				m.rig.position.y = lerpf(m.rig.position.y, spot.y, 1.0 - exp(-8.0 * delta))
 			if not there and not m.held and off < 0.95:
 				# (his last step round is his first one off)
 				_set_off(m)
 				m.speed = 0.4
-			elif there and off < (0.3 if sits_at(goal) else 0.06):
+			elif there and off < (0.3 if sits_at(goal) and not _at_table(goal) else 0.06) and not (_at_table(goal) and b != null and b.stepping()):
 				_sit_or_stand(m)
 		WALK:
 			_walk(m, delta)
@@ -1325,42 +1361,69 @@ func _step(m: Man, delta: float) -> void:
 				m.doing = STAY
 
 
-## In to a mess table and down onto its bench, or up and out again: he stands
-## between the two for a moment, and gets over the bench a leg at a time.
+## In to a mess table and down onto its bench, or up and out again (CrewBench).
 func _over_bench(m: Man, delta: float) -> void:
-	var b := m.body
-	m.t += delta / BENCH_TIME
-	var ahead: Vector3 = (m.goal().at as Vector3).direction_to(m.goal().face) if m.doing == SETTLE else m.from.basis.z.normalized()
-	ahead.y = 0.0
-	if m.doing == SETTLE:
-		var seat: Vector3 = m.place.at
-		var mid := seat + ahead.normalized() * 0.15
-		var u := m.t / ASTRIDE
-		m.rig.position = m.from.origin.lerp(mid, _ease(u)) if u < 1.0 else mid.lerp(seat, _ease((m.t - ASTRIDE) / (0.95 - ASTRIDE)))
-		_turn_to(m, _yaw_to(m.place.at, m.place.face), delta, SPIN)
-		if b != null:
-			b.over = BENCH if u < 1.0 else 0.0
-			b.still = u > 1.05 and m.t < 0.97
-			b.bow = 24.0 * CrewBody.up_and_down((m.t - ASTRIDE) / (1.0 - ASTRIDE))
-		if u >= 1.0 and m.rig.anim != "sitting_idle":
-			_settled(m, 0.75)
-		if m.t >= 1.0:
-			m.doing = STAY
-			m.meal.sit()
+	var up := m.doing == RISE
+	if m.bench == null:
+		m.bench = CrewBench.on(m.body, m.from if up else _seat_of(m.place), m.side_on, up, Vector3(m.vel.x, 0, m.vel.y), m.spin)
+		m.vel = Vector2.ZERO
+		m.spin = 0.0
+		m.turn = {}
+	elif m.bench.body != m.body:
+		m.bench.body = m.body      # (another look, in the middle of it)
+		m.body.legs = m.bench
+	var sat := m.bench.sitting
+	var done := m.bench.tick(delta)
+	m.rig.global_transform = m.bench.root()
+	m.yaw = m.rig.rotation.y
+	m.body.bow = m.bench.bow()
+	m.meal.slings(m.bench.u > 0.3)
+	if m.bench.sitting != sat:
+		if up:
+			_play(m, _ready_clip(m), CrewBench.TAKES)
+		else:
+			_settled(m, CrewBench.TAKES)
+	if not done:
 		return
-	var seat := m.from.origin
-	var mid := seat + ahead.normalized() * 0.15
-	var up := Vector3(m.way[0].x, _floor(m, m.way[0]), m.way[0].y)
-	var on := 1.0 - ASTRIDE
-	m.rig.position = seat.lerp(mid, _ease(m.t / (on * 0.9))) if m.t < on else mid.lerp(up, _ease((m.t - on) / (0.97 - on)))
-	if b != null:
-		b.still = m.t < on * 0.85
-		b.bow = 24.0 * CrewBody.up_and_down(m.t / on)
-		b.over = BENCH if m.t > on * 0.85 else 0.0
-	if m.t >= 1.0:
-		if b != null:
-			b.over = 0.0
+	var away := -_flat(m.bench.seat.basis.z)
+	_off_bench(m)
+	if up:
 		m.doing = TURN
+		if not m.next.is_empty():
+			var to := m.next
+			m.next = {}
+			go(m, to)
+		m.clear = away * CLEAR if m.doing == TURN else Vector2.ZERO
+	else:
+		m.doing = STAY
+		m.meal.sit()
+
+
+func _off_bench(m: Man) -> void:
+	m.bench = null
+	if m.body != null:
+		m.body.legs = null
+
+
+## The seat at a table, facing it.
+static func _seat_of(p: Dictionary) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, _yaw_to(p.at, p.face)), p.at)
+
+
+static func _at_table(p: Dictionary) -> bool:
+	return p.get("kind", "") == "eat" and p.get("room", "") == "mess"
+
+
+## Which way he faces beside the bench of `seat`: the way he comes along it (or
+## goes), unless somebody sits there.
+func _which_side(m: Man, seat: Transform3D, along: Vector2) -> float:
+	var x := Vector2(seat.basis.x.x, seat.basis.x.z)
+	var want := 1.0 if x.dot(along) >= 0.0 else -1.0
+	for side: float in [want, -want]:
+		var by := _flat(seat.origin) + x * side * MessHall.APART
+		if not men.values().any(func(o: Man): return o != m and o.rig != null and _at_table(o.place) and _flat(o.place.at).distance_to(by) < 0.4):
+			return side
+	return want
 
 
 ## What he has in his hands or on his back, once he's posed.
@@ -1472,11 +1535,11 @@ func _hands_full(m: Man) -> bool:
 func _go_on(m: Man) -> void:
 	var plan: CrewPaths = _plans[m.deck]
 	var goal := m.goal()
-	var end := _flat(goal.at)
+	var end := _walks_to(goal)
 	if goal.deck != m.deck:
 		end = _flat(room._lift_of(m.deck).step)
 	elif sits_at(goal):
-		end = _before_seat(plan, goal)
+		end = _before_seat(plan, goal, m)
 	var way := plan.way(m.pos(), end, _crowd(m))
 	if way.is_empty():
 		_put(m, m.place)
@@ -1824,11 +1887,11 @@ func _another_way(m: Man, more: Array) -> PackedVector2Array:
 		return []
 	var plan: CrewPaths = _plans[m.deck]
 	var goal := m.goal()
-	var end := _flat(goal.at)
+	var end := _walks_to(goal)
 	if goal.deck != m.deck:
 		end = _flat(room._lift_of(m.deck).step)
 	elif sits_at(goal):
-		end = _before_seat(plan, goal)
+		end = _before_seat(plan, goal, m)
 	var from := m.way[0] if m.doing == RISE else m.pos()
 	var ahead := from
 	if m.doing == WALK and m.speed > 0.3 and m.gone < m.total - 0.1:
@@ -1906,7 +1969,7 @@ func _ride(m: Man, delta: float) -> void:
 			var there: Dictionary = room._lift_of(goal.deck)
 			var plan: CrewPaths = _plans[goal.deck]
 			m.deck = goal.deck
-			var way := plan.way(_flat(there.step), _before_seat(plan, goal) if sits_at(goal) else _flat(goal.at), _crowd(m))
+			var way := plan.way(_flat(there.step), _before_seat(plan, goal, m) if sits_at(goal) else _walks_to(goal), _crowd(m))
 			if way.is_empty():
 				way = PackedVector2Array([_flat(there.step)])
 			way.insert(0, _flat(there.car))

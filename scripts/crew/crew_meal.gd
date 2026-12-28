@@ -18,8 +18,8 @@ enum {TAKE, SERVE, CARRY, DROP, DOWN, PACK_OFF, HAT_OFF, EAT, HAT_ON, PACK_ON, U
 const SECS := {TAKE: 3.4, SERVE: 3.9, DROP: 1.4, DOWN: 0.8, PACK_OFF: 2.7, HAT_OFF: 1.8, HAT_ON: 1.6, PACK_ON: 2.7, UP: 0.85}
 const HELD := Vector3(0, 1.03, 0.36)         # a tray in both hands, standing
 const HELD_LOW := Vector3(0, 0.84, 0.4)      # and sitting
-const TRAY_OUT := 0.44                       # how far ahead of him it is on the table
-const HAT_AT := Vector3(0.36, 0, 0.1)        # his helmet on the table, from his tray
+const TRAY_OUT := MessHall.SIT - MessHall.PLACE     # how far ahead of him it is on the table
+const HAT_AT := Vector3(0.36, 0, 0.03)       # his helmet on the table, from his tray
 # His right hand with a strap of his pack in it (Casper: "he still bends his
 # arm backwards to take his backpack off"): from his chest out over his
 # shoulder and down till his arm hangs at his side. It never goes behind him,
@@ -27,6 +27,7 @@ const HAT_AT := Vector3(0.36, 0, 0.1)        # his helmet on the table, from his
 const PACK_WAY := [Vector3(-0.15, 0.92, 0.2), Vector3(-0.34, 0.95, 0.24), Vector3(-0.44, 0.72, 0.1), Vector3(-0.4, 0.46, -0.06)]
 const PACK_AT := Vector3(-0.34, 0, -0.46)    # and where it stands on the deck
 const LONG_AT := Vector3(0, 0, -0.34)         # a rocket launcher lies along the bench, behind him
+const BENCH_TOP := 0.455                      # its low end comes to rest there as he sits down
 const PACKED := 2.1                          # seconds until it's on his back again
 const MOUTH := Vector3(0, 1.54, 0.155)      # as his model stands at rest
 const BITES := 14.0
@@ -42,6 +43,7 @@ var swing := 0.0               # radians his shoulders turn to his left
 var dip := 0.0                 # and tip that way
 var bare := false              # his helmet is off
 var unpacked := false          # and whatever he has on his back
+var slung := false             # a launcher: still on his back, and it slides up it as he sits
 var leaving := false
 var food := 1.0
 var _line := {}
@@ -135,6 +137,20 @@ func clear() -> void:
 	Cast.eating.erase(m.id)
 	bare = false
 	unpacked = false
+	slung = false
+
+
+## A launcher reaches down to his knees: on its sling it stands on the bench as
+## he sits down, and slides up his back. (Any other pack stays as it is.)
+func slings(on: bool) -> void:
+	if on and not unpacked and m.rig.has_pack():
+		_unpack()
+		slung = _pack != null and TrooperRig.too_long(_pack)
+		if not slung:
+			_packed_up()
+	elif not on and slung:
+		slung = false
+		_packed_up()
 
 
 ## The same man in a new rig (his look changed).
@@ -181,12 +197,16 @@ func tick(delta: float) -> bool:
 			if bare and t > 1.36:
 				_hatted()
 		PACK_OFF:
-			if not unpacked and t > 0.5:
-				_unpack()
+			if t > 0.5:
+				slung = false
+				if not unpacked:
+					_unpack()
 		PACK_ON:
-			if unpacked and t > PACKED:
-				_packed_up()
-	var to: float = {TAKE: 17.0, SERVE: 13.0 if t < 0.7 or t > 3.0 else 5.0, DROP: 13.0 if t < 1.0 else 0.0, CARRY: 0.0, DOWN: 15.0,
+			if unpacked and t > PACKED and not slung:
+				slung = TrooperRig.too_long(_pack)
+				if not slung:
+					_packed_up()
+	var to: float = {TAKE: 21.0, SERVE: 16.0 if t < 0.7 or t > 3.0 else 5.0, DROP: 17.0 if t < 1.0 else 0.0, CARRY: 0.0, DOWN: 15.0,
 		PACK_OFF: 9.0, PACK_ON: 9.0, HAT_OFF: 5.0, HAT_ON: 3.0, UP: 13.0, EAT: 9.0 + (6.0 if _bite > 0.3 and _bite < 2.1 else 0.0) - (6.0 if _drink > 0.8 else 0.0)}[phase]
 	lean = lerpf(lean, to, 1.0 - exp(-5.0 * delta))
 	var p := _off() if phase in [PACK_OFF, PACK_ON] else 0.0
@@ -199,8 +219,14 @@ func tick(delta: float) -> bool:
 
 
 func _next(p: int) -> void:
+	if phase == HAT_ON and _hat != null:
+		_hat.queue_free()
+		_hat = null
 	phase = p
 	t = 0.0
+	if p == HAT_OFF:
+		# (out of sight till it comes off: his hands know where it is)
+		_loose_hat()
 
 
 ## What he's looking at (world), or Vector3.INF.
@@ -288,13 +314,25 @@ func _put(n: Node3D) -> Node3D:
 	return n
 
 
-func _bare() -> void:
+func _loose_hat() -> void:
 	_hat = m.rig.take_off("helmet")
+	if _hat != null:
+		_put(_hat)
+		_hat.visible = false
+
+
+func _hat_worn() -> Transform3D:
+	return m.body.worn(_hat, "helmet") if m.body != null else m.rig.worn_at(_hat, "helmet")
+
+
+func _bare() -> void:
+	if _hat == null:
+		_loose_hat()
 	if _hat == null:
 		return
-	_put(_hat)
-	_off_from = m.body.worn(_hat, "helmet") if m.body != null else m.rig.worn_at(_hat, "helmet")
+	_off_from = _hat_worn()
 	_hat.global_transform = _off_from
+	_hat.visible = true
 	bare = true
 	Cast.bare[m.id] = true
 	Cast.eating[m.id] = true
@@ -306,8 +344,7 @@ func _hatted() -> void:
 	Cast.bare.erase(m.id)
 	Cast.eating.erase(m.id)
 	m.rig.wear(true, not unpacked)
-	_hat.queue_free()
-	_hat = null
+	_hat.visible = false          # (his hands are still on it)
 
 
 func _unpack() -> void:
@@ -335,8 +372,8 @@ func _low() -> float:
 	if m.doing != CrewWalk.RISE and not CrewWalk.sits_at(m.place):
 		return 0.0
 	match m.doing:
-		CrewWalk.SETTLE: return TrooperRig.ease(m.t, CrewWalk.ASTRIDE, 0.95)
-		CrewWalk.RISE: return 1.0 - TrooperRig.ease(m.t, 0.1, 1.0 - CrewWalk.ASTRIDE)
+		CrewWalk.SETTLE: return m.bench.low() if m.bench != null else 0.0
+		CrewWalk.RISE: return m.bench.low() if m.bench != null else 1.0
 		CrewWalk.STAY: return 1.0
 	return 0.0
 
@@ -378,9 +415,9 @@ func _things(me: Transform3D) -> void:
 				for n: Node3D in [_tray, _bowl, _mug, _spoon]:
 					n.visible = false
 		DOWN:
-			at = _mix(held, _table(me), _ease(t, 0.0, 0.65))
+			at = _mix(held, _table(me), _ease(t, 0.1, 0.72))
 		UP:
-			at = _mix(_table(me), held, _ease(t, 0.3, 0.8))
+			at = _mix(_table(me), held, _ease(t, 0.2, 0.8))
 		CARRY:
 			pass
 		_:
@@ -443,11 +480,13 @@ func _hat_at(me: Transform3D) -> Transform3D:
 	var b := me.basis.orthonormalized()
 	var on := _table(me) * Transform3D(Basis(Vector3.UP, 0.45), HAT_AT)
 	var lift := b * Vector3(0, 0.17, 0.09)
+	if phase == HAT_OFF and not bare:
+		return _hat_worn()
 	if phase == HAT_OFF:
 		var up := _off_from.translated(lift * _ease(t, 0.55, 1.05))
 		return _mix(up, on, _ease(t, 0.95, 1.5), 0.03)
 	if phase == HAT_ON:
-		var worn: Transform3D = m.body.worn(_hat, "helmet") if m.body != null else m.rig.worn_at(_hat, "helmet")
+		var worn := _hat_worn()
 		var over := worn.translated(lift * (1.0 - _ease(t, 1.0, 1.36)))
 		return _mix(on, over, _ease(t, 0.5, 1.05), 0.03)
 	return on
@@ -459,10 +498,16 @@ func _pack_at(me: Transform3D) -> Transform3D:
 	var down := Transform3D(b if long else b * Basis(Vector3.UP, 0.3), me * (LONG_AT if long else PACK_AT))
 	down.origin.y = 0.012
 	down = TrooperRig.put_down(_pack, down)
-	if not phase in [PACK_OFF, PACK_ON]:
+	if not phase in [PACK_OFF, PACK_ON] and not slung:
 		return down
-	var p := _off()
 	var worn: Transform3D = m.body.worn(_pack, "back") if m.body != null else m.rig.worn_at(_pack, "back")
+	if long:
+		# (up his back by as much as it would be in the bench)
+		var deep := BENCH_TOP + me.origin.y - worn.origin.y
+		worn.origin += worn.basis.y.normalized() * (deep if deep > 0.05 else pow(maxf(deep + 0.05, 0.0), 2.0) / 0.2) / maxf(worn.basis.y.normalized().y, 0.5)
+	if slung:
+		return worn
+	var p := _off()
 	var x := worn.interpolate_with(down, smoothstep(0.1, 0.95, p))
 	x.origin = worn.origin.bezier_interpolate(worn.origin + b * Vector3(-0.03, -0.04, -0.16), down.origin + Vector3(0, 0.35, 0) - b.z * 0.06, down.origin, p)
 	return x
@@ -526,8 +571,9 @@ func pose(delta: float) -> void:
 			else:
 				_hands.on("l", "rest", _rest(1.0), 0.45)
 		HAT_OFF, HAT_ON:
-			var with: bool = t < 1.5 if phase == HAT_OFF else t < 1.42
+			# (it stands to his left: his right hand doesn't go all the way)
 			for s in ["l", "r"]:
+				var with: bool = (t < (1.5 if s == "l" else 1.12)) if phase == HAT_OFF else (t < 1.42 and (s == "l" or t > 0.45))
 				if with:
 					_hands.on(s, "hat", _on_hat(inv, 1.0 if s == "l" else -1.0), 0.48)
 				else:
@@ -541,7 +587,7 @@ func pose(delta: float) -> void:
 				_hands.on("l", "mug", _on_mug(inv), 0.42)
 			else:
 				_hands.on("l", "rest", _rest(1.0), 0.5)
-	_hands.apply(m.rig, delta, {"tray": CrewHands.TRAY_ELBOW, "hat": Vector3(0.6, -1.0, -0.1), "strap": Vector3(0.45, -1.0, 0.1), "rest": Vector3(0.5, -0.75, -0.45), "pack": Vector3(0.45, -1.0, 0.1).slerp(Vector3(0.4, -0.35, -0.85), smoothstep(0.1, 0.6, _off())),
+	_hands.apply(m.rig, delta, {"tray": CrewHands.TRAY_ELBOW, "hat": Vector3(0.6, -1.0, -0.1), "strap": Vector3(0.45, -1.0, 0.1), "rest": Vector3(0.8, -0.35, -0.5), "pack": Vector3(0.45, -1.0, 0.1).slerp(Vector3(0.4, -0.35, -0.85), smoothstep(0.1, 0.6, _off())),
 		"mug": Vector3(0.85, -0.45, -0.3).slerp(Vector3(0.35, -1.0, 0.2).normalized(), _sip())})
 
 
@@ -562,8 +608,8 @@ func _rests() -> float:
 		TAKE: return 1.0 - _ease(t, 2.7, 3.0)
 		SERVE: return _ease(t, 0.15, 0.45) - _ease(t, 3.15, 3.45)
 		DROP: return _ease(t, 0.15, 0.45)
-		DOWN: return _ease(t, 0.35, 0.65)
-		UP: return 1.0 - _ease(t, 0.2, 0.5)
+		DOWN: return _ease(t, 0.05, 0.45)
+		UP: return 1.0 - _ease(t, 0.42, 0.78)
 	return 0.0
 
 
@@ -588,8 +634,8 @@ func _sip() -> float:
 
 ## A hand on the table by his tray.
 func _rest(side: float) -> Array:
-	var y := MessHall.TABLE_Y + 0.03 - m.rig.global_position.y
-	return [Vector3(0.27 * side, y, 0.3), Vector3(-0.7 * side, -0.05, 0.7), Vector3(0.1 * side, -1, 0), 0.35]
+	var y := MessHall.TABLE_Y + 0.045 - m.rig.global_position.y
+	return [Vector3(0.27 * side, y, 0.41), Vector3(-0.7 * side, -0.05, 0.7), Vector3(0.1 * side, -1, 0), 0.35]
 
 
 func _on_spoon(inv: Transform3D) -> Array:

@@ -54,7 +54,6 @@ const LOOKS := 7.0            # how quickly he looks round at something (a sprin
 const KEEPS := Vector3(0.92, 0.5, 0.7)   # how much of the looking about in his clip (to a side, down, tipped) he leaves out while he talks to somebody
 const BENDS := 16.0           # how quickly his back follows (`bow`)
 const AROUND := 0.45          # radians his shoulders come round if he looks over one of them
-const ASIDE := 1.6             # radians his knee goes out to the side as he gets a leg over a bench: the table is right in front of him
 const STOOD := 0.62           # how much his hips keep over his boots when he only stands there
 
 var rig: TrooperRig
@@ -72,8 +71,7 @@ var dip := 0.0                # and tipped to his left
 var sat := false              # he sits, and somebody talks to him: if that's behind him, he looks round over his shoulder
 var afloor := false           # he's down on the deck, or jumping: his boots go where his clip has them
 var lying: CrewRest           # he's in bed: that has the last word on him
-var over := 0.0               # metres high he lifts his boots: over a bench
-var legs: RefCounted          # what has his hips and his legs instead: sweeping (CrewBroom)
+var legs: RefCounted          # what has his hips and his legs instead: getting in to a mess table (CrewBench), sweeping (CrewBroom)
 var loose := false            # his arms hang free, to swing as he turns
 var floor_at := Callable()    # how high the floor is at an (x, z), where it isn't level: a ramp, a step
 var after := Callable()       # what has his hands once he's posed: after.call(delta)
@@ -244,7 +242,6 @@ func reset() -> void:
 	bow = 0.0
 	swing = 0.0
 	dip = 0.0
-	over = 0.0
 	legs = null
 	still = false
 
@@ -443,7 +440,7 @@ func _shaken(delta: float) -> float:
 
 
 ## Turn a bone and all it carries about an axis of the world.
-func _twist(sk: Skeleton3D, world: Quaternion, bone: int, by: Quaternion) -> void:
+static func _twist(sk: Skeleton3D, world: Quaternion, bone: int, by: Quaternion) -> void:
 	var up := sk.get_bone_parent(bone)
 	var pq := world * sk.get_bone_global_pose(up).basis.get_rotation_quaternion() if up >= 0 else world
 	sk.set_bone_pose_rotation(bone, (pq.inverse() * by * pq * sk.get_bone_pose_rotation(bone)).normalized())
@@ -744,8 +741,6 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			lift = up_and_down(pow(f.step, 0.85)) * f.high
 			if f.stops:
 				lift = smoothstep(0.0, 0.3, f.step) * (1.0 - TrooperRig.ease(f.step, 0.55, 1.0)) * f.high
-			if f.high > 0.3:
-				lift = TrooperRig.ease(f.step, 0.0, 0.34) * (1.0 - TrooperRig.ease(f.step, 0.66, 1.0)) * f.high   # (up, across, and down)
 			# (his weight over the other one)
 			give -= Vector3(me.basis.x.x, 0, me.basis.x.z).normalized() * f.side * 0.022 * up_and_down(f.step) * (1.0 - _centre)
 		var low := INF
@@ -814,10 +809,7 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		# (on his feet it's this way all the time, or his knees jump as he sets off)
 		if not upright and _hip.length() < 0.0005 and f.off.length() < 0.0005 and absf(f.turn) < 0.002 and (outs[i][0] as Vector3).distance_to(w * sk.get_bone_global_pose(f.foot).origin) < 0.0005:
 			continue
-		var aside := 0.0
-		if f.step >= 0.0 and f.high > 0.3:
-			aside = f.side * ASIDE * TrooperRig.ease(f.step, 0.0, 0.3) * (1.0 - TrooperRig.ease(f.step, 0.7, 1.0))
-		_reach(sk, w, world, f, outs[i][0], outs[i][1], aside)
+		_reach(sk, w, world, f, outs[i][0], outs[i][1])
 
 
 ## The way his toes point when his foot bone is at rest: its own yaw taken out.
@@ -879,7 +871,7 @@ static func _out(f: Foot, ankle: Vector3, p: Vector3) -> Vector3:
 
 func _take_step(f: Foot, delta: float, me: Transform3D, at: Vector3) -> void:
 	f.step = minf(1.0, f.step + delta / f.takes)
-	var e := TrooperRig.ease(f.step, 0.06, 0.94) if f.high < 0.3 else TrooperRig.ease(f.step, 0.15, 0.85)
+	var e := TrooperRig.ease(f.step, 0.06, 0.94)
 	# (a little ahead of him if he's still moving)
 	var lead := _flat(_vel).limit_length(0.8) * (0.06 if f.round else 0.17)
 	if f.round:
@@ -945,9 +937,6 @@ func _next_step() -> void:
 		return
 	var far := clampf(worst.off.length() / 0.35 + absf(worst.turn) / 1.6, 0.0, 1.0)
 	_begin_step(worst, lerpf(0.3, 0.4, far), lerpf(0.025, 0.075, far))
-	if over > 0.0 and worst.off.length() > 0.1:
-		worst.takes = 0.56
-		worst.high = over
 
 
 static func _begin_step(f: Foot, takes: float, high: float) -> void:
@@ -961,7 +950,9 @@ static func _begin_step(f: Foot, takes: float, high: float) -> void:
 
 
 ## Bend his leg so his ankle's at `to`, his boot turned as asked.
-func _reach(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, to: Vector3, way: Quaternion, aside := 0.0, knee := Vector3.ZERO, sure := 1.0) -> void:
+## knee: the way his knee points, if his clip hasn't the say in it, and how
+## much it hasn't.
+func _reach(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, to: Vector3, way: Quaternion, knee := Vector3.ZERO, sure := 1.0) -> void:
 	var h := w * sk.get_bone_global_pose(f.thigh).origin
 	var k := w * sk.get_bone_global_pose(f.calf).origin
 	var a := w * sk.get_bone_global_pose(f.foot).origin
@@ -974,7 +965,7 @@ func _reach(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, to: Vect
 	if bent < 1.0:
 		var front := world * sk.get_bone_global_pose(f.thigh).basis.get_rotation_quaternion() * f.front
 		pole = ((front - was * front.dot(was)).normalized() * 0.09).lerp(pole, bent)
-	pole = pole.rotated(Vector3.UP, f.turn * 0.55 + aside)
+	pole = pole.rotated(Vector3.UP, f.turn * 0.55)
 	if knee != Vector3.ZERO:
 		pole = pole.normalized().slerp(knee, sure)
 	var d := to - h

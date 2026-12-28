@@ -20,7 +20,7 @@ extends RefCounted
 ## His own frame: x to his left, y up, z ahead. A page has x to the right as he
 ## reads it, y up out of it, z down towards him.
 
-const OUT := 0.44                          # how far ahead of him a tray is on the table
+const OUT := CrewMeal.TRAY_OUT             # how far ahead of him a tray is on the table
 const LAP := Vector3(0.0, 0.660, 0.325)
 const BITE := 2.3
 const BITES := 14.0
@@ -214,7 +214,7 @@ func _spoon_at() -> Transform3D:
 ## A hand on the table, beside his tray.
 func _on_table(side: String, takes := 0.7) -> void:
 	var s := 1.0 if side == "l" else -1.0
-	h.to(side, "table", func(): return [Vector3(s * 0.235, _floor() + MessHall.TABLE_Y + 0.028 - m.rig.global_position.y, 0.33), Vector3(-s * 0.72, -0.06, 0.68), Vector3(s * 0.05, -1.0, 0.0), 0.22], takes, Vector3(1.0, -0.35, -0.2))
+	h.to(side, "table", func(): return [Vector3(s * 0.235, _floor() + MessHall.TABLE_Y + 0.04 - m.rig.global_position.y, 0.41), Vector3(-s * 0.72, -0.06, 0.68), Vector3(s * 0.05, -1.0, 0.0), 0.22], takes, Vector3(1.0, -0.35, -0.2))
 
 
 func _on_spoon() -> Array:
@@ -254,7 +254,7 @@ func _sheet(lines: Array, last: String, tall: float, size: Vector2) -> void:
 	var me := _me()
 	_page = _put(Node3D.new())
 	var turn := Basis(Vector3.UP, 0.16)
-	_page.global_transform = Transform3D(me.basis * Basis(Vector3.UP, PI) * turn, Vector3(me.origin.x, _floor() + MessHall.TABLE_Y + 0.002, me.origin.z) + me.basis * Vector3(-0.045, 0, 0.36))
+	_page.global_transform = Transform3D(me.basis * Basis(Vector3.UP, PI) * turn, Vector3(me.origin.x, _floor() + MessHall.TABLE_Y + 0.002, me.origin.z) + me.basis * Vector3(-0.045, 0, OUT - 0.05))
 	var paper := StandardMaterial3D.new()
 	paper.albedo_color = Color("dcd3bd")
 	paper.roughness = 0.95

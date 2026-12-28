@@ -196,7 +196,7 @@ func pose(sk: Skeleton3D, b: CrewBody, _delta: float) -> void:
 		var q := (Quaternion(Vector3.UP, turned) * foot.basis.get_rotation_quaternion()).slerp(Quaternion(Vector3.UP, yaw + float(x[1])) * Quaternion(Vector3.RIGHT, x[2]) * rest.inverse(), x[3])
 		var toes := Vector3(sin(yaw + float(x[1])), 0, cos(yaw + float(x[1])))
 		f.turn = turned * (1.0 - sure)
-		b._reach(sk, w, world, f, at, q, 0.0, (toes + me.basis.z * 0.5 + Vector3(0, 0.25, 0)).normalized(), sure)
+		b._reach(sk, w, world, f, at, q, (toes + me.basis.z * 0.5 + Vector3(0, 0.25, 0)).normalized(), sure)
 		# (and on from here if he leaves off)
 		f.at = at
 		f.was = foot.origin

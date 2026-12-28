@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.210 (Dec 28): Sitting down in the mess without going through the bench
+The mess tables stand so close to their benches that a man who stepped in with his face to the table had his shins in the bench, up to 39 cm deep.
+
+- **They get in the way people do.** He stands side-on beside the bench with his tray, puts one leg over it, sits down astride, turns to the table and brings the other leg over after him. Getting up goes the other way round.
+- **They turn round a step away from the bench**, and a step away from the food counter. Beside it, a leg swung through it.
+- **Bell's launcher stands on the bench** next to him and slides up his back as he sits down. It used to go through the seat.
+- When somebody took his helmet off at the table, both his elbows jumped 26 cm in a single frame. They don't any more, and his hands no longer stop dead between one thing and the next.
+- **The story scenes have it too.** At Soi's last dinner everybody gets in over the bench properly, you as well.
+- **In the room:** the benches stand 5 cm further from the tables, the tables are 25 cm further from the wall, and the two pillars that stood out into the way along that wall are gone. The broom's place moved 26 cm along.
+- For other code: `CrewBench` (in and out, for the crew and for story scenes), `CrewBench.beside()` (where he stands before it).
+
 ## v0.209.1 (Dec 28): Dimmer alarm lamps
 - The red alarm lamps at the gate no longer reach down the main street. They washed the pilot red every two seconds, as if he had been hit.
 

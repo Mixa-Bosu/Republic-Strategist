@@ -11,9 +11,16 @@ const Z := Vector2(8.8, 17.6)
 const H := 3.2
 const HATCH := Vector2(10.7, 14.7)  # the galley's opening in the right wall
 const HATCH_Y := Vector2(0.92, 2.4)
-const TABLES := [Vector3(-2.85, 0, 10.85), Vector3(0.45, 0, 10.85), Vector3(-2.85, 0, 15.15), Vector3(0.45, 0, 15.15)]
+# (far enough from the wall and from each other that a man can stand by a bench with his tray)
+const TABLES := [Vector3(-2.6, 0, 10.85), Vector3(0.63, 0, 10.85), Vector3(-2.6, 0, 15.15), Vector3(0.63, 0, 15.15)]
 const SEAT := 0.44
 const TABLE_Y := 0.755
+# The bench stood 7 cm from the table: no leg got in between. It's further out
+# now and the top a little narrower (metres either way), the seats closer in.
+const WIDER := 0.05
+const SIT := 0.91                   # from the middle of the table to a man on its bench
+const PLACE := 0.39                 # and to his tray
+const APART := 0.86                 # from one man to the next
 const RAILS := Vector2(3.53, 0.888)  # x and height of a tray slid along the counter
 
 
@@ -48,7 +55,8 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	_slab(root, info, pivot, Vector3(X.x - 0.2, 0, Z.y + 0.14), Vector3(X.y + 0.2, 0, Z.y + 0.14), 0.24, wall, 0.0, 1.0)
 	for e in [[Vector3(X.x, 0, Z.x), Vector3(g0 - 0.12, 0, Z.x), Vector3.BACK, "WallAstra_Straight_Flat"],
 			[Vector3(g1 + 0.12, 0, Z.x), Vector3(X.y, 0, Z.x), Vector3.BACK, "WallAstra_Straight_Flat"],
-			[Vector3(X.x, 0, Z.x), Vector3(X.x, 0, Z.y), Vector3.RIGHT, "WallAstra_Straight_Divided"],
+			# (no pillars here: they stood half a metre out, where the men get in to their benches)
+			[Vector3(X.x, 0, Z.x), Vector3(X.x, 0, Z.y), Vector3.RIGHT, "WallAstra_Straight_Flat"],
 			[Vector3(X.y, 0, Z.x), Vector3(X.y, 0, HATCH.x), Vector3.LEFT, "WallAstra_Straight_Flat"],
 			[Vector3(X.y, 0, HATCH.y), Vector3(X.y, 0, Z.y), Vector3.LEFT, "WallAstra_Straight_Flat"],
 			[Vector3(X.x, 0, Z.y), Vector3(X.y, 0, Z.y), Vector3.FORWARD, "WallWindow_Straight"]]:
@@ -77,17 +85,17 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	var laid := []            # seats with somebody's tray still on the table
 	for t in TABLES.size():
 		var at: Vector3 = TABLES[t]
-		ShipKit.prop(root, "mess_table", "Table", at, PI / 2.0, Color(1.35, 1.3, 1.22))
+		_with_room(ShipKit.prop(root, "mess_table", "Table", at, PI / 2.0, Color(1.35, 1.3, 1.22)))
 		RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, at)), Vector3(2.0, 0, 3.0))
 		for side in [-1.0, 1.0]:
 			for k in 3:
-				var z := at.z + (k - 1) * 0.92
-				info.mess_seats.append([Vector3(at.x + side * 0.86, SEAT - 0.42, z), Vector3(at.x, 0, z)])
+				var z := at.z + (k - 1) * APART
+				info.mess_seats.append([Vector3(at.x + side * SIT, SEAT - 0.42, z), Vector3(at.x, 0, z)])
 				# Someone's left a tray here and there.
 				# (not where Starrs and Dumpling sit: theirs are laid below)
 				if (t * 7 + k * 3 + int(side)) % 4 == 0 and not info.mess_seats.size() - 1 in [8, 11]:
 					laid.append(info.mess_seats.size() - 1)
-					_meal(root, Vector3(at.x + side * 0.42, TABLE_Y, z), -side * PI / 2.0, 0.15 + 0.1 * (k + t % 2))
+					_meal(root, Vector3(at.x + side * PLACE, TABLE_Y, z), -side * PI / 2.0, 0.15 + 0.1 * (k + t % 2))
 	# --- the drinks machine at the back, stores by the door
 	var vend := Vector3(X.y - 0.75, 0, Z.y - 1.15)
 	ShipKit.prop(root, "vending", "Vending", vend, -PI / 2.0, Color(1.25, 1.25, 1.25))
@@ -116,7 +124,7 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 		info.mess_crew.append({"who": e[0], "at": RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, s[0])).origin,
 			"face": RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, s[1])).origin, "anim": e[2]})
 		var side := signf(s[0].x - s[1].x)
-		info.mess_trays.append(_meal(root, Vector3(s[1].x + side * 0.42, TABLE_Y, s[0].z), -side * PI / 2.0, 0.6))
+		info.mess_trays.append(_meal(root, Vector3(s[1].x + side * PLACE, TABLE_Y, s[0].z), -side * PI / 2.0, 0.6))
 
 	# --- where clones can stand, sit and eat (the walking clones use these)
 	# (not the seat in front of the crate: his pack would stand inside it)
@@ -131,6 +139,33 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	RoomDressing._set_layer(root, RoomDressing.ANNEX_LAYER)
 	for lt in root.find_children("*", "Light3D", true, false):
 		(lt as Light3D).light_cull_mask = 1 << (RoomDressing.ANNEX_LAYER - 1)
+
+
+## The table with its benches further out and its top narrower, for legs to get
+## in between.
+static var _roomy: ArrayMesh
+
+static func _with_room(table: Node3D) -> void:
+	for n in [table] + table.find_children("*", "MeshInstance3D", true, false) if table != null else []:
+		if not n is MeshInstance3D or n.mesh == null:
+			continue
+		if _roomy == null:
+			_roomy = ArrayMesh.new()
+			# (its benches run along x in the mesh)
+			var half: float = n.mesh.get_aabb().end.z
+			for i in n.mesh.get_surface_count():
+				var a: Array = n.mesh.surface_get_arrays(i)
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				for j in v.size():
+					var out := absf(v[j].z)
+					if out > half * 0.632:
+						v[j].z += WIDER * signf(v[j].z)
+					elif v[j].y > 0.6885:
+						v[j].z *= 1.0 - WIDER / 0.584
+				a[Mesh.ARRAY_VERTEX] = v
+				_roomy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+				_roomy.surface_set_material(i, n.mesh.surface_get_material(i))
+		n.mesh = _roomy
 
 
 ## The door in wall 6, one leaf sliding left into the wall (command_room moves
@@ -291,7 +326,7 @@ static func _line(root: Node3D, info: Dictionary, pivot: Node3D, steel: Material
 	var here := func(p: Vector3) -> Vector3: return RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, p)).origin
 	var put := func(x: Transform3D) -> Transform3D: return RoomDressing._xf(pivot, x)
 	var stand := func(z: float, what: String) -> Dictionary:
-		return {"name": "the line: " + what, "room": "mess", "deck": "hub", "kind": "line", "what": what, "at": here.call(Vector3(3.2, 0, z)), "face": here.call(Vector3(4.4, 0, z))}
+		return {"name": "the line: " + what, "room": "mess", "deck": "hub", "kind": "line", "what": what, "at": here.call(Vector3(3.12, 0, z)), "face": here.call(Vector3(4.4, 0, z))}
 	info.mess_line = {
 		"stops": [stand.call(11.2, "take"), stand.call(12.05, "serve"), stand.call(13.98, "drop")],
 		"tray": put.call(pile.translated(Vector3(0, 0.014, 0))), "mug": mugs[0], "bowl": bowls[5],

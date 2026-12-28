@@ -194,6 +194,7 @@ var _stood := {}               # man -> where we last looked for a seat under hi
 var _sat := {}                 # man -> what he sits on now
 var _held := {}                # man -> [thing, what]
 var _rising := {}              # man -> how far he's up again
+var _clear := {}               # man -> how far he still goes away from the bench he got up from
 var _posts := {}               # a man's id -> the mark of his post
 var _layer := {}               # rig's instance id -> the layers he has
 var _turn_of := 0
@@ -799,9 +800,9 @@ func _marks() -> void:
 		_seat("mess_%d" % (i + 1), ms(s[0].x, s[0].z, s[0].y), ms(s[1].x, s[1].z))
 	for i in 3:
 		_spot("hatch_%d" % (i + 1), ms(3.08, [12.3, 11.4, 13.3][i]), ms(4.4, [12.3, 11.4, 13.3][i]))
-	_spot("mess_box", ms(0.62, 15.15), ms(1.31, 15.15))                          # the middle of the last table (home.txt)
+	_spot("mess_box", ms(0.8, 15.15), ms(1.49, 15.15))                          # the middle of the last table (home.txt)
 	_spot("cook", info.cook.at, info.cook.face)
-	_spot("mess_serve", ms(-1.15, 17.0), ms(0.2, 15.9))
+	_spot("mess_serve", ms(-1.02, 16.94), ms(0.33, 15.84))
 	_spot("drinks", ms(2.4, 16.45), ms(3.65, 16.45))
 	_spot("mess_window", ms(-1.5, 16.85), ms(-1.5, 20.0))
 	# --- the cockpit
@@ -928,14 +929,14 @@ func _cameras() -> void:
 	camera("papers_back", Vector3(2.6, 2.3, -2.35), Vector3(-0.05, 1.42, 0.60), 50.0)
 	camera("vale_says", Vector3(1.55, 1.72, 1.15), Vector3(-0.05, 1.38, -1.9), 38.0)
 	camera("lift_work", Vector3(-1.1, 1.65, 4.6), Vector3(1.35, 0.85, 7.4), 40.0)
-	camera("trays", ms(2.35, 13.75, 1.62), ms(-0.05, 15.25, 0.92), 48.0)
-	camera("trays_close", ms(1.45, 14.25, 1.45), ms(-0.25, 15.15, 0.98), 42.0)
-	camera("roll", ms(-1.55, 13.05, 1.95), ms(0.75, 15.6, 0.98), 52.0)
-	camera("roll_men", ms(1.95, 14.55, 1.52), ms(-0.4, 15.2, 1.02), 50.0)
-	camera("roll_piton", ms(-0.75, 14.62, 1.42), ms(1.3, 15.62, 1.06), 46.0)
-	camera("roll_discs", ms(0.98, 14.72, 1.24), ms(0.62, 15.17, 0.77), 40.0)
+	camera("trays", ms(2.53, 13.75, 1.62), ms(0.13, 15.25, 0.92), 48.0)
+	camera("trays_close", ms(1.63, 14.25, 1.45), ms(-0.07, 15.15, 0.98), 42.0)
+	camera("roll", ms(-1.37, 13.05, 1.95), ms(0.93, 15.6, 0.98), 52.0)
+	camera("roll_men", ms(2.13, 14.55, 1.52), ms(-0.22, 15.2, 1.02), 50.0)
+	camera("roll_piton", ms(-0.57, 14.62, 1.42), ms(1.48, 15.62, 1.06), 46.0)
+	camera("roll_discs", ms(1.16, 14.72, 1.24), ms(0.8, 15.17, 0.77), 40.0)
 	cams["roll_discs"].thing = true
-	camera("bar", ms(1.05, 14.75, 1.44), ms(-0.16, 15.13, 1.02), 34.0)
+	camera("bar", ms(1.23, 14.75, 1.44), ms(0.02, 15.13, 1.02), 34.0)
 	camera("rifle_two", ax(3.95, 13.75, 1.62), ax(4.62, 12.3, 0.82), 46.0)
 	camera("hall_door", ax(1.35, 10.9, 1.75), ax(2.0, 14.6, 1.35), 50.0)
 	camera("cards", ax(-3.45, 11.35, 1.85), ax(-1.35, 12.95, 1.0), 54.0)
@@ -965,7 +966,7 @@ func _cameras() -> void:
 	camera("yards", COCKPIT_AT + Vector3(0.0, 1.95, -3.45), COCKPIT_AT + Vector3(0.0, -3.6, -118.0), 36.0)
 	cams["yards"].thing = true
 	camera("hatch", ms(0.9, 11.1, 1.8), ms(3.6, 12.7, 1.3), 52.0)
-	camera("mess_table", ms(-1.1, 12.9, 1.75), ms(0.45, 10.7, 0.95), 52.0)
+	camera("mess_table", ms(-0.92, 12.9, 1.75), ms(0.63, 10.7, 0.95), 52.0)
 
 
 # ---------------------------------------------------------------- light
@@ -1919,6 +1920,16 @@ func _men_sit(delta: float) -> void:
 			marks[id] = marks[_posts[id]]
 	for id in _rising.keys():
 		_rise(id, delta)
+	for id in _clear.keys():
+		# (away from the bench as he turns to go)
+		var m: LiveMan = _stage.men.get(id)
+		if m == null or m.doing != LiveMan.TURN or m.way.size() < 2 or (_clear[id] as Vector3).length() < 0.005:
+			_clear.erase(id)
+			continue
+		var step := (_clear[id] as Vector3) * (1.0 - exp(-3.5 * delta))
+		_clear[id] = (_clear[id] as Vector3) - step
+		m.rig.position += step
+		m.way[0] = m.pos()
 	for id in _stage.men:
 		var m: LiveMan = _stage.men[id]
 		m.seated = _sat.has(id) or _rising.has(id)
@@ -1945,11 +1956,52 @@ func up_to(m: LiveMan, called: String, at: Transform3D) -> Transform3D:
 	if not _seats.has(called) or _seats[called].kind != "sit" or m == _stage.me and _stage.view in ["eyes", "free"]:
 		return at
 	var x: Transform3D = marks[called]
+	if _at_table(called) and m.body != null:
+		# (beside the bench of a table: CrewBench)
+		var side := _bench_side(m, x, Vector2(x.origin.x, x.origin.z) - m.pos())
+		var by := CrewBench.beside(x, side)
+		var spot := _stage._paths().nearest(Vector2(by.origin.x, by.origin.z) - Vector2(x.basis.z.x, x.basis.z.z).normalized() * 0.14)
+		m.rig.set_meta("to_seat", [called, Vector3(spot.x, 0, spot.y), side])
+		return Transform3D(by.basis, Vector3(spot.x, _floor(spot), spot.y))
 	var front := _room_before(x.origin, x.basis.z.normalized())
 	if front == Vector3.INF:
 		return at
 	m.rig.set_meta("to_seat", [called, front])
 	return Transform3D(x.basis, Vector3(front.x, _floor(Vector2(front.x, front.z)), front.z))
+
+
+static func _at_table(seat: String) -> bool:
+	return seat.begins_with("mess_")
+
+
+## Which way he faces beside the bench of a table: the way he comes along it
+## (or goes), unless somebody sits there.
+func _bench_side(m: LiveMan, seat: Transform3D, along: Vector2) -> float:
+	var x := Vector2(seat.basis.x.x, seat.basis.x.z).normalized()
+	var want := 1.0 if x.dot(along) >= 0.0 else -1.0
+	for side: float in [want, -want]:
+		var by := Vector2(seat.origin.x, seat.origin.z) + x * side * MessHall.APART
+		if not _stage.men.values().any(func(o: LiveMan): return o != m and o.pos().distance_to(by) < 0.4):
+			return side
+	return want
+
+
+## In to a table, or out from it again. True when he's done.
+func _over_bench(m: LiveMan, on: CrewBench, clip: String, delta: float) -> bool:
+	var sat := on.sitting
+	var done := on.tick(delta)
+	m.rig.global_transform = on.root()
+	m.yaw = m.rig.rotation.y
+	m.body.bow = on.bow()
+	if on.sitting and not sat:
+		m._play(clip, CrewBench.TAKES)
+	elif sat and not on.sitting:
+		m.pose = "" if m.pose == clip else m.pose
+		m._stand(CrewBench.TAKES)
+	if done:
+		m.body.legs = null
+		m.body.bow = 0.0
+	return done
 
 
 ## Where somebody can stand before a seat (`on`: the way it faces). INF at a table.
@@ -1967,7 +2019,10 @@ func _seat_at(m: LiveMan) -> String:
 	if m.rig.has_meta("to_seat"):
 		var e: Array = m.rig.get_meta("to_seat")
 		m.rig.remove_meta("to_seat")
-		if m.pos().distance_to(Vector2(e[1].x, e[1].z)) < 0.15 and absf(angle_difference(m.yaw, CrewBody._yaw((marks[e[0]] as Transform3D).basis))) < 0.3:
+		var faces: Transform3D = marks[e[0]] if e.size() < 3 else CrewBench.beside(marks[e[0]], e[2])
+		if m.pos().distance_to(Vector2(e[1].x, e[1].z)) < 0.15 and absf(angle_difference(m.yaw, CrewBody._yaw(faces.basis))) < 0.3:
+			if e.size() > 2:
+				m.rig.set_meta("bench", e[2])
 			return e[0]
 	var goal := m.pos()
 	var near := 0.09
@@ -2001,6 +2056,10 @@ func _sit_down(id: String, m: LiveMan, on: String, eyes: bool) -> void:
 		else:
 			m._play(s.clip, 0.6 if m.rig.has_meta("turned_round") else 0.0)
 		m.rig.remove_meta("turned_round")
+		return
+	if m.rig.has_meta("bench"):
+		sat.bench = CrewBench.on(m.body, m.rig.get_parent_node_3d().global_transform * at, m.rig.get_meta("bench"))
+		m.rig.remove_meta("bench")
 		return
 	sat.u = 0.0
 	sat.secs = clampf(m.rig.position.distance_to(at.origin) / 0.75, 0.9, 1.6)
@@ -2237,6 +2296,13 @@ func _seated(id: String, m: LiveMan, eyes: bool, delta: float) -> void:
 		if m.pose == "" and m.doing != LiveMan.GO:
 			m._stand(0.0)
 		return
+	if s.has("bench"):
+		# (nothing else till he sits)
+		if m.doing != LiveMan.STAND:
+			m.wait = maxf(m.wait, 0.1)
+		if _over_bench(m, s.bench, s.clip, delta):
+			s.erase("bench")
+		return
 	if not s.own and m.pose == "" and m.doing == LiveMan.STAND:
 		# (what the scene had him do there is over: he sits as one does)
 		_sat.erase(id)
@@ -2305,6 +2371,10 @@ func _seated(id: String, m: LiveMan, eyes: bool, delta: float) -> void:
 
 ## What we had him do, he does no more.
 func _let_go(m: LiveMan, s: Dictionary) -> void:
+	if s.has("bench"):
+		m.body.legs = null
+		m.body.bow = 0.0
+		s.erase("bench")
 	if m.body != null and _seats[s.on].has("bow"):
 		m.body.bow = 0.0
 	if s.kind == "lie":
@@ -2323,6 +2393,13 @@ func _get_up(id: String, m: LiveMan, s: Dictionary) -> void:
 		return
 	var x: Transform3D = marks[s.on]
 	var plan := _stage._paths()
+	if _at_table(s.on) and m.body != null:
+		var to := m.pos() if m.way.is_empty() else m.way[-1]
+		var side := _bench_side(m, x, to - m.pos())
+		s.bench = CrewBench.on(m.body, m.rig.get_parent_node_3d().global_transform * x, side, true)
+		_rising[id] = {"t": 0.0, "from": m.rig.position, "out": CrewBench.beside(x, side).origin, "s": s, "lies": false, "back": false}
+		m.wait = 0.2
+		return
 	var out: Vector3
 	var back := false
 	if s.kind == "lie":
@@ -2373,7 +2450,13 @@ func _rise(id: String, delta: float) -> void:
 		return
 	m.wait = 0.1
 	r.t = float(r.t) + delta
-	if r.lies:
+	var bench: CrewBench = r.s.get("bench")
+	if bench != null:
+		if not _over_bench(m, bench, r.s.clip, delta):
+			return
+		r.out = m.rig.position
+		_clear[id] = -bench.seat.basis.z * 0.2
+	elif r.lies:
 		var t := m.man.clip_time()
 		m.rig.position = _swing(_seats[r.s.on].bed, t)
 		if t <= SWINGS + 0.02 or float(r.t) > 3.0:
@@ -2395,7 +2478,7 @@ func _rise(id: String, delta: float) -> void:
 			m.pose = "" if r.s.own and m.pose in [r.s.clip, SITS] else m.pose
 			m._stand(0.3)
 	m.rig.rotation = Vector3(0, m.yaw, 0)
-	if r.lies or float(r.t) < (1.25 if r.back or r.s.kind == "pilot" else UP_STANDS + 0.3):
+	if bench == null and (r.lies or float(r.t) < (1.25 if r.back or r.s.kind == "pilot" else UP_STANDS + 0.3)):
 		return
 	_rising.erase(id)
 	_let_go(m, r.s)

@@ -104,8 +104,8 @@ func _stretch(plan: CrewPaths, way: PackedVector2Array, gone: float, total: floa
 ## benches the other way: he lets him by first. to: where he goes from there.
 func let_by(m: CrewWalk.Man, to: Vector3, delta: float) -> bool:
 	var plan: CrewPaths = crew._plans[m.deck]
-	var up := m.body.over_feet() if m.body != null else m.rig.position
-	var way := plan.way(Vector2(up.x, up.z), CrewWalk._flat(to), [])
+	var up := CrewWalk._flat(CrewBench.beside(CrewWalk._seat_of(m.place), 1.0).origin)
+	var way := plan.way(up, CrewWalk._flat(to), [])
 	var mine := {} if way.is_empty() else _stretch(plan, way, 0.0, CrewPaths.length(way))
 	if not mine.is_empty() and float(_waits.get(m.id, 0.0)) < TIRED:
 		for o: CrewWalk.Man in crew.men.values():
@@ -299,7 +299,7 @@ func shut_off(m: CrewWalk.Man, to: Dictionary) -> bool:
 	var plan: CrewPaths = crew._plans.get(m.deck)
 	if plan == null or not to.has("at"):
 		return false
-	var end := CrewWalk._flat(crew.room._lift_of(m.deck).step) if to.deck != m.deck else (crew._before_seat(plan, to) if CrewWalk.sits_at(to) else CrewWalk._flat(to.at))
+	var end := CrewWalk._flat(crew.room._lift_of(m.deck).step) if to.deck != m.deck else (crew._before_seat(plan, to, m) if CrewWalk.sits_at(to) else CrewWalk._flat(to.at))
 	if not _through(m, plan.way(m.pos(), end, crew._crowd(m)), 0.0, INF):
 		_shut.erase(m.id)
 		return false

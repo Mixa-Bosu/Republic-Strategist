@@ -226,8 +226,8 @@ static func stock(room: Node3D) -> Dictionary:
 	var out := {}
 	var d: Dictionary = room._dressing
 	if d.get("mess") != null:
-		var foot := CrewLife.mess(-4.1, 13.0) + Vector3(0, 0.01, 0)
-		var home := along(foot, CrewLife.mess(-4.42, 13.0) + Vector3(0, 1.3, 0), RoomDressing.wall_out(RoomDressing.MESS_WALL))
+		var foot := CrewLife.mess(-4.1, 12.74) + Vector3(0, 0.01, 0)
+		var home := along(foot, CrewLife.mess(-4.42, 12.74) + Vector3(0, 1.3, 0), RoomDressing.wall_out(RoomDressing.MESS_WALL))
 		out.broom = _stand(d.mess, broom(), home, RoomDressing.ANNEX_LAYER)
 		flat(out.broom.node)
 	if d.get("annex") != null:

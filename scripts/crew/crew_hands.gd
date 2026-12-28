@@ -30,6 +30,8 @@ class Hand:
 	var pole_from := Vector3.ZERO
 	var was := Vector3.INF     # where it was a frame ago, and how fast it went: let go, it goes on from that
 	var v := Vector3.ZERO
+	var on := Vector3.ZERO     # and how fast as it left the last thing
+	var tick := 0.0            # how long the last frame was
 	var past := Vector3.ZERO   # how far out of the straight way it swings halfway there (and back)
 
 
@@ -37,8 +39,8 @@ class Hand:
 ## it, or by the side of it while it lies on something (rests: 1).
 static func on_tray(x: Transform3D, side: float, rests := 0.0) -> Array:
 	var flip := Vector3(side, 1, 1)
-	return [x * ((TRAY[0] as Vector3).lerp(Vector3(0.216, 0.02, -0.03), rests) * flip),
-		x.basis * ((TRAY[1] as Vector3).normalized().lerp(Vector3(0.05, -0.3, 0.95), rests) * flip),
+	return [x * ((TRAY[0] as Vector3).lerp(Vector3(0.216, 0.034, -0.03), rests) * flip),
+		x.basis * ((TRAY[1] as Vector3).normalized().lerp(Vector3(0.05, -0.14, 0.98), rests) * flip),
 		x.basis * ((TRAY[2] as Vector3).normalized().slerp(Vector3(-1.0, 0.1, 0.03).normalized(), rests) * flip),
 		lerpf(TRAY[3], -0.25, rests), lerpf(TRAY[4], 0.3, rests)]
 
@@ -53,6 +55,10 @@ func on(s: String, key: String, at: Array, takes: float, past := Vector3.ZERO) -
 		h.from_w = h.w
 		h.pole_from = h.pole if h.w > 0.002 else Vector3.ZERO
 		h.key = key
+		h.on = h.v
+		if h.on != Vector3.ZERO:
+			h.from = h.from.duplicate()
+			h.from[0] = (h.from[0] as Vector3) + h.on * h.tick
 		h.k = 0.0
 		h.takes = takes
 	var e := TrooperRig.ease(h.k)
@@ -87,17 +93,23 @@ func apply(rig: TrooperRig, delta: float, elbows := {}) -> void:
 	for s in _hands:
 		var h: Hand = _hands[s]
 		h.k = minf(1.0, h.k + delta / h.takes)
+		h.tick = delta
 		h.w = lerpf(h.from_w, 0.0 if h.key == "" else 1.0, TrooperRig.ease(h.k))
 		if h.w <= 0.002 or h.now.is_empty():
 			h.was = Vector3.INF
 			h.v = Vector3.ZERO
 			continue
 		if h.key == "":
+			h.v = h.v.limit_length(0.6)
 			h.now[0] = (h.now[0] as Vector3) + h.v * delta
 			h.v *= exp(-7.0 * delta)
 		elif h.was != Vector3.INF and delta > 0.0:
-			h.v = (((h.now[0] as Vector3) - h.was) / delta).limit_length(0.6)
+			h.v = (((h.now[0] as Vector3) - h.was) / delta).limit_length(1.6)
 		h.was = h.now[0]
+		if h.on != Vector3.ZERO and not h.from.is_empty():
+			# (and from one thing to the next it doesn't stop dead)
+			h.from[0] = (h.from[0] as Vector3) + h.on * delta
+			h.on *= exp(-9.0 * delta)
 		if h.key != "":
 			# (from one thing to the next his elbow takes as long as his hand)
 			h.pole = (elbows.get(h.key, Vector3(0.85, -0.45, -0.3)) as Vector3).normalized()
