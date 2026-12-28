@@ -27,13 +27,14 @@ const BLUR := "
 shader_type canvas_item;
 uniform sampler2D under : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform vec4 deep : source_color = vec4(0.0, 0.035, 0.08, 1.0);
+uniform float dark = 0.52;
 void fragment() {
 	vec3 c = vec3(0.0);
 	for (int i = 0; i < 8; i++) {
 		float a = float(i) * 0.7854;
 		c += textureLod(under, SCREEN_UV + vec2(cos(a), sin(a) * 1.6) * 0.006, 3.0).rgb;
 	}
-	COLOR = vec4(mix(c / 8.0, deep.rgb, 0.52), 1.0);
+	COLOR = vec4(mix(c / 8.0, deep.rgb, dark), 1.0);
 }
 "
 ## What a save is, by its slot: icon.

@@ -29,11 +29,11 @@ const TOPICS := [
 		"[b]Other regiments[/b]\nStart: a call for help, during the hunt for the logo\n100th Clone Company, Umbara: rescue Pte. Ante\n38th Armoured Division, Umbara: main story, Cold Store Nine\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nShortcut: capture the whole world (not the 38th)",
 	]],
 	["Around the ship", "Rooms, controls, comlink", [
-		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu",
+		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: comlink, the ship as a hologram\nRight-click: free the mouse\nEsc: menu",
 		"[b]Story scenes[/b]\nV: first person or corner camera. The game keeps your choice\nWASD: walk, in both\nRight-click: use the mouse",
 		"[b]Gold tags[/b]\nMain story: talk to him, the campaign continues\nSide story: optional mission\nPersonal story: optional, new chapter with him\nLift button in gold: he is on that deck",
 		"[b]Rooms[/b]\nWar room: holotable, research (Vale), holonet office (Chime), regiment channels\nLockers: Armoury\nHangar: gunship, craft terminal, ships, dock, squad management, supplies, brig\nReactor room: ships\nBunks: beds\nCorridor, by the bunk room: crew records\nCockpit: Hunker, space battles\nMedbay: Cider, wounded",
-		"[b]Comlink (Tab)[/b]\nNumber on a room: something waits there\nClick a room: go there\nCrew records: opens from anywhere\nUrgent calls: can be answered here",
+		"[b]Comlink (Tab)[/b]\nFaces: the crew, where they stand right now\nClick a face: go to them\nClick a room: go there\nGold face: story waiting. Star: new personal story\nSmall faces: your other troopers\nWhite arrow: you\nWaiting for you: Enter for the first, Up and Down for the others\nCalls: answered right here\nCrew records: opens from anywhere",
 	]],
 	["The holotable", "Camera and ships", [
 		"[b]Camera[/b]\nWASD or middle-drag: move\nRight-drag or Q/E: turn\nWheel: zoom\nGalaxy: zoom out. Focus: home world",

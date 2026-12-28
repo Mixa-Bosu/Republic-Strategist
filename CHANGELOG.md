@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.224 (Dec 28): The ship as a hologram under Tab
+Casper: "For the walking a long way to talk to someone; the tab menu does a great job of solving this, maybe making it looks a bit better and user friendly could be good". Out of three drafts he picked "Deck hologram".
+
+- **The decks float in front of you.** Cockpit, main deck and hangar, one over the other with the lift running through them, drawn from the ship's real floor plans: beds, lockers, the holotable, mess tables, crates, the reactor, and on the pad whichever craft stands there now. They unfold when you press Tab.
+- **Everybody aboard is on it,** a face over the very spot where he stands, and it moves as he walks. Your own troopers without a story are smaller faces. The white arrow is you.
+- **Click a face and you're standing in front of him.** Click a room (or its name) and you're in it.
+- **Point at a face** for his name, his job, and whether he has something new to tell. A gold face has a story waiting, a star is a new personal story, a red one is wounded.
+- **"Waiting for you"** is a list on the right: calls with a clock first, then a mission at the gunship, the main story, the rest. Enter does the first of it, Up and Down pick another, and pointing at a line shows on the hologram where it is. Calls are answered right there, with the time that's left.
+- **Nobody covers anybody.** Where it's crowded, dinner in the mess for one, the faces get smaller and make room for each other.
+- What is behind it is blurred like behind the pause menu, and no tags show through.
+- While the lift is locked, the decks you can't get to are dim with a padlock.
+
 ## v0.223 (Dec 28): Umbara, looked over again, and a thank-you screen
 Casper: "add a screen that says like thanks for playing this far", and "With the polish stuff also check for animation and correct skeletal structure/positioning so no one looks whack". Every scene of Cold Store Nine was gone over again by somebody who hadn't built it. The skeletons come next.
 

@@ -2032,7 +2032,7 @@ func is_walking() -> bool:
 ## The map's panes at the table, the tags on foot, and neither while a menu
 ## covers the room (they'd show through its glass).
 func _sync_panes() -> void:
-	var clear: bool = not (covered.is_valid() and covered.call())
+	var clear: bool = not (covered.is_valid() and covered.call()) and not (_comlink != null and _comlink.visible)
 	_table_ui.visible = clear and not walking and not _moving_view
 	if _walk_ui.visible and not (clear and walking and not _moving_view and not _desk.visible and not mustering):
 		_raise_toast(0.0)
@@ -3129,8 +3129,19 @@ func _build_hud() -> void:
 	_desk.sync_requested.connect(func(): import_requested.emit())
 	_desk.kamino_requested.connect(func(): holonet_requested.emit("kamino"))
 	_comlink = Comlink.new()
+	_comlink.ship = _ship_plan
+	_comlink.people = _aboard_now
+	_comlink.again = _refresh_alerts
+	_comlink.covered = func() -> bool: return covered.is_valid() and covered.call()
 	root.add_child(_comlink)
-	_comlink.go.connect(go_to_room)
+	_comlink.visibility_changed.connect(_sync_panes)     # (its glass is clear: no tags behind it)
+	_comlink.map.where = _spot_of
+	_comlink.map.you = func() -> Array: return [_room_here(), _walk.pos, _walk.yaw] if walking else []
+	_comlink.go.connect(func(id: String, who: String):
+		if id == "":
+			id = _room_with(who)
+		if id != "":
+			go_to_room(id, who))
 	_comlink.records.connect(func():
 		_comlink.close()
 		story_requested.emit())
@@ -3826,7 +3837,7 @@ func _refresh_alerts() -> void:
 		_alerts.append({"id": "talk:hunker", "room": "cockpit", "text": "Hunker: cockpit", "clock": "", "direct": false, "who": "hunker"})
 	_hud.set_alerts(_alerts, _room_here() if walking else "")
 	if _comlink.visible:
-		_comlink.refresh(_room_list(), _alerts)
+		_comlink.refresh(_room_list(), _alerts, lift_locked())
 	_refresh_hc()
 	(_link_btn.get_child(0).get_child(1) as Label).text = "Comlink" if _alerts.is_empty() else "Comlink  %d" % _alerts.size()
 	UITheme.call_to(_link_btn, _alerts.any(func(a): return (not a.direct or a.id in ["muster", "ground"]) and a.id not in ["orders", "battle"]))
@@ -3937,28 +3948,62 @@ func _room_list() -> Dictionary:
 		if Game.cast_wounded(id) and Cast.known(id):
 			hurt.append(Cast.short_of(id).get_slice(" ", Cast.short_of(id).get_slice_count(" ") - 1))
 	var about := {
-		"war": "Holotable, research, holonet, regiments", "cockpit": "Flight deck", "hangar": "Ships, dock, gunship",
+		"war": "Holotable, research, holonet", "cockpit": "Flight deck", "hangar": "Ships, dock, gunship",
 		"lockers": "Armoury", "bunks": "Beds", "mess": "Meals", "reactor": "Ships and fittings",
 		"medbay": "Wounded: none" if hurt.is_empty() else ("Wounded: %s" % hurt[0] if hurt.size() == 1 else "Wounded: %d" % hurt.size()),
 	}
-	for id in Comlink.PLAN:
+	for id in Comlink.PLACES:
 		var open: bool = about.has(id) and not (shut and id in LIFT_ROOMS)
 		var waiting := _alerts.filter(func(a): return a.room == id)
 		var sub := String(about.get(id, "Sealed")) if open else ("Lift locked" if about.has(id) else "Sealed")
-		if open and not waiting.is_empty():
-			sub = String(waiting[0].text)
-		elif id == here:
+		if id == here:
 			sub = "You are here"
 		out[id] = {"sub": sub, "open": open, "here": id == here, "count": waiting.size() if open else 0}
 	return out
 
 
-## The comlink (Tab): the deck plan.
+## The comlink (Tab): the ship as a hologram.
 func open_comlink() -> void:
 	if _lifting or _ui_busy() or _intro_playing:
 		return
 	_refresh_alerts()
-	_comlink.open(_room_list(), _alerts)
+	_comlink.open(_room_list(), _alerts, lift_locked())
+
+
+## The decks for the comlink's hologram (DeckMap.build): where the rooms are,
+## what stands in them, which craft is on the pad.
+func _ship_plan() -> Dictionary:
+	var h: Dictionary = _decks.hangar
+	var craft := "" if _swap != null else ("shuttle" if _shuttle_in else "gunship")
+	var hull: Array = h.gunship_boxes.slice(0, 3) + h.shuttle_boxes.slice(0, ShipDecks.SHUTTLE_SOLID.size()) + h.get("ring_boxes", [])
+	var lifts := {}
+	for deck in ["hub", "cockpit", "hangar"]:
+		lifts[deck] = _lift_of(deck).get("step", Vector3.ZERO)
+	return {"annex": (_dressing.annex as Node3D).global_transform, "mess": (_dressing.mess as Node3D).global_transform, "lifts": lifts, "craft": craft,
+		"boxes": {"hub": _dressing.boxes, "cockpit": _decks.cockpit.boxes, "hangar": (h.boxes as Array).filter(func(b): return not b in hull)}}
+
+
+## Everybody aboard, for the comlink's hologram: the crew, and the men of yours
+## who have no story of their own (crew: false).
+func _aboard_now() -> Array:
+	var out := []
+	for id in Cast.CAST.keys() + Cast.BUNK.keys() + Aboard.men():
+		if _room_with(id) == "":
+			continue
+		var man := Aboard.is_man(id)
+		var story := HubAlerts.story_of(id) if not man else ""
+		var look := Comlink.face(id)
+		out.append({"id": id, "name": Cast.short_of(id), "known": Cast.known(id), "rank": Cast.info(id).get("rank", "private"), "role": String(Cast.info(id).get("role", "")), "look": look,
+			"crew": not man or Cast.id_in(look) != "", "wants": _alerts.any(func(a): return a.who == id and HubAlerts.leads(a)),
+			"star": story == "Personal story", "topic": HubAlerts.topic(id) if not man else "",
+			"hurt": look.get("wounded", false) if man else Game.cast_wounded(id)})
+	return out
+
+
+## Where somebody is: [room, spot], [] = not aboard.
+func _spot_of(id: String) -> Array:
+	var room := _room_with(id)
+	return [room, crew_rig(id).global_position] if room != "" else []
 
 
 ## Walk there: a short dip to black and you're standing in the room, in

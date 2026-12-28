@@ -33,6 +33,13 @@ static func bust(t: Dictionary, px: int, tint := BLUE) -> TextureRect:
 	return r
 
 
+## Is his picture there already, or on its way? (A new one is a rig to set up:
+## whoever wants a dozen of them asks for one at a time, DeckMap.)
+static func has(t: Dictionary) -> bool:
+	var look := TrooperRig.look_for(t) if String(t.get("cast", "")) != DROID else DROID
+	return _done.has(look) or _waiting.has(look)
+
+
 static func _shoot(look: String) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var vp := SubViewport.new()

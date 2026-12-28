@@ -1,34 +1,44 @@
 class_name Comlink
 extends Control
-## Your wrist comlink (Tab): the ship's deck plan. Every room shows what's in
-## it and an amber number when something there wants you; click a room to go
-## there. Calls with a clock running (Hunker, a ship adrift, High Command)
-## can be answered right here.
+## Your wrist comlink (Tab). Casper, Dec 28: "For the walking a long way to
+## talk to someone; the tab menu does a great job of solving this, maybe
+## making it looks a bit better and user friendly could be good", and of three
+## drafts he picked "Deck hologram": the ship's real decks in 3D (DeckMap)
+## with everybody where he stands. A click on a face and you stand in front of
+## him, a click on a room and you're in it. On the right is what waits for you;
+## Enter does the first of it. Calls (Hunker, a ship adrift, High Command) are
+## answered right here.
 
-signal go(room: String, who: String)
+signal go(room: String, who: String)          ## room "" = wherever he is
 signal answer(id: String)
 signal records
 
-const SIZE := Vector2(886, 560)
-## Where each room sits on the plan (inside the pane).
-const PLAN := {
-	"cockpit": Rect2(376, 78, 372, 86),
-	"bunks": Rect2(32, 204, 154, 112),
-	"medbay": Rect2(202, 204, 162, 112),
-	"lockers": Rect2(380, 204, 176, 112),
-	"war": Rect2(572, 204, 176, 112),
-	"reactor": Rect2(32, 356, 332, 88),
-	"hangar": Rect2(376, 356, 372, 88),
-	"mess": Rect2(32, 464, 332, 66),
-}
 const NAMES := {"cockpit": "Cockpit", "bunks": "Bunks", "medbay": "Medbay", "lockers": "Lockers", "war": "War room",
 	"reactor": "Reactor room", "hangar": "Hangar", "mess": "Mess hall", "hall": "Corridor"}
-const LIFT := Rect2(766, 78, 44, 452)
+## Every room you can be sent to.
+const PLACES := ["cockpit", "bunks", "medbay", "lockers", "war", "reactor", "hangar", "mess"]
+const ICONS := {"cockpit": "ship", "bunks": "bed", "medbay": "med", "lockers": "helmet", "war": "map",
+	"reactor": "wrench", "hangar": "fighter", "mess": "mess"}
+const SIZE := Vector2(1280, 720)
+const LIST := Rect2(912, 112, 324, 520)
+const FRESH := 0.4           ## seconds between two looks at who is where and what waits
 
-var _pane: PanelContainer
-var _plan: Control
+## The ship, asked while this is open (command_room.gd):
+var ship := Callable()       ## -> what DeckMap.build wants
+var people := Callable()     ## -> [{id, name, known, rank, role, look, crew, wants, star, hurt, topic}]
+var again := Callable()      ## look again: calls refresh()
+var covered := Callable()    ## is there something over it that wants the keys?
+var map: DeckMap
+
+var _stage: Control
+var _rows: VBoxContainer
+var _total: PanelContainer
 var _records: Button
+var _needs: Array = []       # what's in the list, in its order
+var _pick := 0               # the line Enter is for
 var _sig := ""
+var _wait := 0.0
+var _shut := false
 
 
 func _init() -> void:
@@ -39,54 +49,87 @@ func _init() -> void:
 
 func _ready() -> void:
 	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.02, 0.05, 0.5)
+	var sm := ShaderMaterial.new()
+	sm.shader = Shader.new()
+	sm.shader.code = SystemMenu.BLUR
+	sm.set_shader_parameter("deep", Color(0.0, 0.03, 0.065))
+	sm.set_shader_parameter("dark", 0.74)
+	dim.material = sm
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UITheme.fill(dim)
 	add_child(dim)
-	_pane = PanelContainer.new()
-	_pane.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.LINE, 0))
-	_pane.set_anchors_preset(Control.PRESET_CENTER)
-	_pane.custom_minimum_size = SIZE
-	_pane.offset_left = -SIZE.x * 0.5
-	_pane.offset_right = SIZE.x * 0.5
-	_pane.offset_top = -SIZE.y * 0.5 - 12.0
-	_pane.offset_bottom = SIZE.y * 0.5 - 12.0
-	add_child(_pane)
-	_plan = Control.new()
-	_plan.draw.connect(_draw_plan)
-	_pane.add_child(_plan)
-	# [Tab] Put it away, under the pane's right corner.
-	var foot := PanelContainer.new()
-	foot.add_theme_stylebox_override("panel", UITheme.frame(UITheme.PANEL, UITheme.LINE, 8))
-	foot.set_anchors_preset(Control.PRESET_CENTER)
-	foot.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	foot.offset_right = SIZE.x * 0.5
-	foot.offset_left = foot.offset_right
-	foot.offset_top = SIZE.y * 0.5 + 4.0
-	add_child(foot)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	foot.add_child(row)
-	row.add_child(UITheme.key_cap("Tab", Color("d8f3ff"), 14))
-	row.add_child(UITheme.label("Put it away", 16))
-	# Under the other corner: the crew records, from wherever you are.
+	_stage = Control.new()
+	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage.set_anchors_preset(Control.PRESET_CENTER)
+	_stage.offset_left = -SIZE.x * 0.5
+	_stage.offset_top = -SIZE.y * 0.5
+	_stage.offset_right = SIZE.x * 0.5
+	_stage.offset_bottom = SIZE.y * 0.5
+	add_child(_stage)
+	map = DeckMap.new()
+	map.size = SIZE
+	_stage.add_child(map)
+	map.picked.connect(func(room: String, who: String): go.emit(room, who))
+	_words("Comlink", 34, Vector2(44, 26), true)
+	_words("Click a face or a room: go there.  Star: new personal story", 16, Vector2(44, 68))
+	_build_list()
+	# Under the ship: the crew records, from wherever you are.
 	_records = UITheme.icon_button("person", "Crew records", func(): records.emit(), 20)
 	_records.name = "Records"
-	_records.set_anchors_preset(Control.PRESET_CENTER)
-	_records.offset_left = -SIZE.x * 0.5
-	_records.offset_right = _records.offset_left
-	_records.offset_top = SIZE.y * 0.5 + 4.0
-	_records.offset_bottom = _records.offset_top + 42.0
+	_records.position = Vector2(44, 662)
+	_records.custom_minimum_size.y = 42
 	_records.set_meta("help", "Everyone's story, and a tip for what's next")
-	add_child(_records)
+	_stage.add_child(_records)
+	var shut := UITheme.key_button("Tab", "Close", close)
+	shut.name = "Close"
+	_stage.add_child(shut)
+	shut.position = Vector2(LIST.end.x - shut.get_combined_minimum_size().x, 662)
+
+
+func _words(text: String, px: int, at: Vector2, big := false) -> void:
+	var l := UITheme.title(text, px) if big else UITheme.label(text, px, UITheme.MUTED)
+	l.position = at
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage.add_child(l)
+
+
+func _build_list() -> void:
+	var pane := PanelContainer.new()
+	pane.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.LINE, 16))
+	pane.position = LIST.position
+	pane.custom_minimum_size = LIST.size
+	_stage.add_child(pane)
+	pane.size = LIST.size
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	pane.add_child(col)
+	var top := HBoxContainer.new()
+	col.add_child(top)
+	top.add_child(UITheme.title("Waiting for you", 21))
+	_total = UITheme.key_cap("0", UITheme.GOLD, 14)
+	_total.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	_total.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_total)
+	var roll := ScrollContainer.new()
+	roll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(roll)
+	_rows = VBoxContainer.new()
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows.add_theme_constant_override("separation", 9)
+	roll.add_child(_rows)
 
 
 ## rooms: id -> {sub, open: bool, here: bool, count: how many alerts}.
-## alerts: HubAlerts.list().
-func open(rooms: Dictionary, alerts: Array) -> void:
+## alerts: HubAlerts.list(). shut: the lift is locked.
+func open(rooms: Dictionary, alerts: Array, shut := false) -> void:
 	_sig = ""
+	_pick = 0
+	_wait = 0.0
 	show()
-	refresh(rooms, alerts)
+	map.build(ship.call())
+	refresh(rooms, alerts, shut)
+	map.unfold()
 	Sfx.play("ui_panel")
 
 
@@ -96,91 +139,161 @@ func close() -> void:
 		Sfx.play("ui_back")
 
 
-func refresh(rooms: Dictionary, alerts: Array) -> void:
-	var direct := alerts.filter(func(a): return a.direct)
-	var sig := str([rooms, direct])
-	if sig == _sig:
-		return
-	_sig = sig
-	for c in _plan.get_children():
-		_plan.remove_child(c)
+func refresh(rooms: Dictionary, alerts: Array, shut := false) -> void:
+	_shut = shut
+	map.show_all(rooms, people.call() if people.is_valid() else [], shut)
+	_needs = in_order(alerts)
+	var sig := str(_needs.map(func(a): return [a.id, a.text, a.who, a.room, bool((rooms.get(a.room, {}) as Dictionary).get("open", true))]))
+	if sig != _sig:
+		_sig = sig
+		_pick = clampi(_pick, 0, maxi(0, _needs.size() - 1))
+		_fill(rooms)
+	for i in _needs.size():
+		var l: Label = _rows.get_child(i).get_meta("line")
+		l.text = _under(_needs[i])
+
+
+## What comes first: a clock that runs out, a mission by the gunship, the main
+## story, then calls that can wait, other talks, and the rest.
+static func in_order(alerts: Array) -> Array:
+	var rank := func(a: Dictionary) -> int:
+		if a.direct and String(a.clock).contains(":"):
+			return 0
+		if String(a.id) in ["muster", "ground"]:
+			return 1
+		if HubAlerts.leads(a):
+			return 2 if HubAlerts.story_of(a.who) == "Main story" else 4
+		return 3 if a.direct else 5
+	var out := []
+	for i in alerts.size():
+		out.append([rank.call(alerts[i]), i, alerts[i]])
+	out.sort_custom(func(a, b): return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
+	return out.map(func(e): return e[2])
+
+
+## The line under a thing's name: which story, where, how long still.
+func _under(a: Dictionary) -> String:
+	var room := String(NAMES.get(a.room, ""))
+	if a.direct:
+		return "Time left: %s" % a.clock if a.clock != "" else "Call: answer from here"
+	if _shut and a.room in ["cockpit", "hangar", "reactor"]:
+		return "%s: lift locked" % room
+	if String(a.id).begins_with("talk:"):
+		var story := HubAlerts.story_of(a.who)
+		return room if story == "" else "%s, %s" % [story, room.to_lower()]
+	return room
+
+
+func _fill(rooms: Dictionary) -> void:
+	for c in _rows.get_children():
+		_rows.remove_child(c)
 		c.queue_free()
-	var t := UITheme.title("Comlink", 26)
-	t.position = Vector2(30, 20)
-	_plan.add_child(t)
-	var tip := UITheme.label("Click a room: go there", 16, UITheme.MUTED)
-	tip.position = Vector2(SIZE.x - 220, 28)
-	tip.size.x = 190
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_plan.add_child(tip)
-	for id in PLAN:
-		_plan.add_child(_room(id, rooms.get(id, {"sub": "Sealed", "open": false, "here": false, "count": 0})))
-	_calls(direct)
-	_plan.queue_redraw()
+	map.hint()
+	_total.visible = not _needs.is_empty()
+	(_total.get_child(0) as Label).text = str(_needs.size())
+	if _needs.is_empty():
+		_rows.add_child(UITheme.label("Nothing right now", 16, UITheme.MUTED))
+	for i in _needs.size():
+		var a: Dictionary = _needs[i]
+		var hot: bool = HubAlerts.leads(a) or a.direct
+		var talk := String(a.id).begins_with("talk:")
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size.y = 68 if hot else 54
+		ClassPage._glass(b, hot)
+		b.disabled = not a.direct and not bool((rooms.get(a.room, {}) as Dictionary).get("open", true))
+		b.set_meta("need", a.id)
+		b.pressed.connect(_do.bind(String(a.id)))
+		b.mouse_entered.connect(func(): map.hint(a.room, a.who))
+		b.mouse_exited.connect(func(): map.hint())
+		_rows.add_child(b)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 11)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UITheme.fill(row)
+		row.offset_left = 9
+		row.offset_right = -12
+		b.add_child(row)
+		var px := 54 if hot else 42
+		var pic: Control = HoloHeads.bust(face(a.who), px) if a.who != "" else UITheme.line_icon("comm" if a.direct else String(ICONS.get(a.room, "target")), 28, UITheme.AMBER_TEXT if hot else UITheme.TEXT)
+		pic.custom_minimum_size.x = px
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(pic)
+		var col := VBoxContainer.new()
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_theme_constant_override("separation", -4)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(col)
+		var nm := UITheme.title(Cast.short_of(a.who) if talk else String(a.text).trim_suffix(": " + String(NAMES.get(a.room, "")).to_lower()), 18 if hot else 16, UITheme.AMBER_TEXT if hot else UITheme.TEXT)
+		var line := UITheme.label("", 14, Color(UITheme.AMBER_TEXT, 0.8) if hot else UITheme.MUTED)
+		for l in [nm, line]:
+			(l as Label).mouse_filter = Control.MOUSE_FILTER_IGNORE
+			(l as Label).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			(l as Label).clip_text = true
+			col.add_child(l)
+		b.set_meta("line", line)
+		var cap := UITheme.key_cap("Enter", UITheme.GOLD if hot else Color("d8f3ff"), 13)
+		cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for c in [cap, cap.get_child(0)]:
+			(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(cap)
+		b.set_meta("cap", cap)
+	_show_pick()
 
 
-func _room(id: String, r: Dictionary) -> Button:
-	var b := Button.new()
-	b.position = PLAN[id].position
-	b.size = PLAN[id].size
-	b.focus_mode = Control.FOCUS_NONE
-	b.disabled = not r.open
-	b.set_meta("room", id)
-	if r.here:
-		UITheme.call_to(b)
-	b.pressed.connect(func(): go.emit(id, ""))
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 0)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UITheme.fill(col)
-	col.offset_left = 13
-	col.offset_top = 9
-	col.offset_right = -10
-	b.add_child(col)
-	var nm := UITheme.title(String(NAMES[id]), 20, UITheme.TEXT if r.open else UITheme.MUTED)
-	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(nm)
-	var sub := UITheme.label(String(r.sub), 14, UITheme.GOLD if int(r.count) > 0 else UITheme.MUTED, true)
-	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(sub)
-	if not r.open:
-		b.modulate.a = 0.75
-	if int(r.count) > 0:
-		var badge := UITheme.key_cap(str(int(r.count)), UITheme.GOLD, 14)
-		badge.position = Vector2(PLAN[id].size.x - 34, 10)
-		b.add_child(badge)
-	return b
+## What HoloHeads needs to draw somebody.
+static func face(id: String) -> Dictionary:
+	if Aboard.is_man(id):
+		return Aboard.trooper(id)
+	var c := Cast.info(id)
+	return {"cast": id, "rank": c.get("rank", "private"), "role": c.get("role", "")}
 
 
-## Calls you can answer from anywhere: under the hangar, in amber.
-func _calls(direct: Array) -> void:
-	var box := HBoxContainer.new()
-	box.position = Vector2(376, 464)
-	box.size = Vector2(372, 66)
-	box.add_theme_constant_override("separation", 10)
-	_plan.add_child(box)
-	if direct.is_empty():
-		var quiet := UITheme.label("No calls waiting", 15, Color(UITheme.MUTED, 0.75))
-		quiet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		quiet.position = Vector2(4, 0)
-		box.add_child(quiet)
+func _show_pick() -> void:
+	for i in _needs.size():
+		(_rows.get_child(i).get_meta("cap") as Control).visible = i == _pick
+
+
+## A line in the list: answer the call, or go there.
+func _do(id: String) -> void:
+	for a in _needs:
+		if a.id == id:
+			if a.direct:
+				answer.emit(id)
+			else:
+				go.emit(a.room, a.who)
+			return
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or not (event is InputEventKey) or not event.pressed or _needs.is_empty() or (covered.is_valid() and covered.call()):
 		return
-	for a in direct.slice(0, 2):
-		var b := UITheme.call_to(UITheme.icon_button("comm", String(a.text) + ("  " + String(a.clock) if a.clock != "" else ""), func(): answer.emit(String(a.id))))
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.set_meta("answer", a.id)
-		box.add_child(b)
+	match (event as InputEventKey).keycode:
+		KEY_ENTER, KEY_KP_ENTER:
+			if not event.echo:
+				var b: Button = _rows.get_child(_pick)
+				if b.disabled:
+					Sfx.play("ui_refused")
+				else:
+					b.pressed.emit()
+		KEY_UP, KEY_DOWN:
+			_pick = posmod(_pick + (1 if event.keycode == KEY_DOWN else -1), _needs.size())
+			_show_pick()
+			map.hint(_needs[_pick].room, _needs[_pick].who)
+			(_rows.get_parent() as ScrollContainer).ensure_control_visible(_rows.get_child(_pick))
+			Sfx.play("ui_hover")
+		_:
+			return
+	get_viewport().set_input_as_handled()
 
 
-func _draw_plan() -> void:
-	# The lift shaft, and short links between rooms that open on each other.
-	var link := Color(UITheme.LINE, 0.55)
-	_plan.draw_rect(LIFT, Color(UITheme.BLUE, 0.18))
-	_plan.draw_rect(LIFT, Color(UITheme.LINE, 0.6), false, 1.5)
-	var f := UITheme.font(600)
-	_plan.draw_string(f, LIFT.position + Vector2(0, LIFT.size.y * 0.5 + 6), "Lift", HORIZONTAL_ALIGNMENT_CENTER, LIFT.size.x, 16, UITheme.MUTED)
-	for y in [121.0, 260.0, 400.0]:
-		_plan.draw_line(Vector2(748, y), Vector2(766, y), link, 4.0)
-	for x in [[186.0, 202.0], [364.0, 380.0], [556.0, 572.0]]:
-		_plan.draw_line(Vector2(x[0], 260), Vector2(x[1], 260), link, 4.0)
+## The ship goes on while you look: who walks where, a clock, a new call.
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_wait += delta
+	if _wait >= FRESH and again.is_valid():
+		_wait = 0.0
+		again.call()
