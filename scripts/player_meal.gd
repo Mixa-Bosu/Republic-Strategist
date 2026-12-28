@@ -432,7 +432,8 @@ func _table_mates() -> Array:
 func _welcome() -> void:
 	var who := _table_mates()
 	for id in who:
-		if not Game.cast_wounded(id) and Game.mourning() == "" and WITH.has(id) and room._chat.remark(id, (WITH[id] as Array).pick_random()):
+		var says: Array = WITH.get(id, []) if not Aboard.is_man(id) else MenLines.own(id).get("meal", [])
+		if not Game.cast_wounded(id) and Game.mourning() == "" and not says.is_empty() and room._chat.remark(id, says.pick_random()):
 			return
 	if who.is_empty():
 		room._chat.remark("stew", ALONE.pick_random())

@@ -138,6 +138,49 @@ const OWN := {
 		"lost": ["That was the mayday. We're the rescue.", "I've crashed harder than that. Up you get!"],
 		"again": ["Another sortie! Nobody gets off!", "Refuelled! Well. I had a ration bar."],
 	},
+	# The 83rd's Miasma Company (Cast.MIASMA)
+	"creed": {
+		"open": ["Right. Who's with who?", "Well. That's what they tell us.", "Check the man next to you.", "Questions now, please. Not on the ramp.", "Count off. I want to hear all of you."],
+		"clean": ["They're on time. Let's not be the ones who aren't.", "That's good news. I'll still have a look myself."],
+		"messy": ["This sounds good. Stay in your pairs.", "It's loud in there. Get hold of somebody's strap."],
+		"lost": ["Nobody gets brave. Stay with your man.", "I heard. Ours first. Then I'll want to know how."],
+		"again": ["One more from Command. I did ask.", "Change of plan. I asked whose."],
+	},
+	"hex": {
+		"open": ["I've got a good feeling, lads.", "Right, who've I not knocked on yet?", "There it is! That's our sign!", "Triangle's clean. Off we go, lads."],
+		"clean": ["Smooth as you like. I never even crossed my fingers.", "All that luck and they've hardly used any. Come on!"],
+		"messy": ["Bit of noise! That's good luck, noise.", "Well, that woke them up. Saves me knocking."],
+		"lost": ["That's the bad luck out of the way. Our go.", "Heads in, lads. I'm doing everybody twice."],
+		"again": ["Again! They know who's lucky!", "Another one! I said it was our day!"],
+	},
+	"litmus": {
+		"open": ["Lids on, lads. Tighter than that.", "Everyone breathing? Good.", "Mind the jars, we're up.", "Quick sniff, lads, and then we're off."],
+		"clean": ["Oh, that's come out nice and clear. Our turn.", "That's the good colour, that. On we go."],
+		"messy": ["It bubbled over a bit. That's all right.", "So it went off early. They do that."],
+		"lost": ["Jars away, lads. Masks where you can reach.", "Wrong colour, that. Fresh jar, start again."],
+		"again": ["Don't breathe out yet, lads. One more.", "Another one? Good. I've got two empties left."],
+	},
+	"acrid": {
+		"open": ["I'm first out. You know the rest.", "Right. I'm on the door.", "Behind me. Don't bunch up.", "If your seal's loose, say so now."],
+		"clean": ["That was done properly. I'll tell them so after.", "Nobody rushed it. You can tell."],
+		"messy": ["They made a mess of that. It still worked.", "So they know we're coming. They were going to."],
+		"lost": ["I won't dress it up, they've lost that one. We go anyway.", "It's gone wrong. I'm still first, if that helps."],
+		"again": ["One more. I'm tired as well.", "Command. They've found us another door."],
+	},
+	"moth": {
+		"open": ["Right. Everybody got everything?", "Who's got cold hands? ...Just me, then.", "Wrap up, lads. It's draughty out.", "Don't leave anything on the seats."],
+		"clean": ["Good lads. I'll find them something nice for that.", "Sounds like they packed properly. Did you?"],
+		"messy": ["They got there. We'll pick up what they dropped.", "Bit of a racket. Somebody's left a door open."],
+		"lost": ["Cold news, that. Come on, lads. Keep moving.", "Here. Everybody take a spare. We'll need them."],
+		"again": ["Gloves back on, lads.", "No, keep it all on. We're off again."],
+	},
+	"flamsley": {
+		"open": ["Anybody need a hand with a strap?", "Right, all together then.", "Visors down. Mind each other.", "Here we go. Nobody go quiet on me."],
+		"clean": ["Lovely work, that. Let's not smudge it.", "They've left us a clean edge. Go and thank them after."],
+		"messy": ["Bit of a splash, that. We'll tidy up.", "Nobody's cross with anybody. In we go."],
+		"lost": ["They'll need a hand. Good thing it's us.", "Well, they tried. Be nice when we get there."],
+		"again": ["One more coat, lads.", "Oh, they've got another for us."],
+	},
 }
 
 const LONG := 88            # letters: he has to get it out before the picture moves on
@@ -150,7 +193,8 @@ static var _said := []
 ## boss: the trooper who leads them. went: "clean", "messy", "lost", or
 ## "again" (Command sends the same men on). about: what it means for this job.
 static func pick(boss: Dictionary, went: String, about: Array) -> String:
-	var own: Dictionary = OWN.get(String(boss.get("cast", boss.get("id", ""))), {})
+	var id := Cast.id_in(boss)
+	var own: Dictionary = OWN.get(id if id != "" else String(boss.get("id", "")), {})
 	if went != "again" and own.has(went) and randf() < OWN_LINE:
 		return _fresh(own[went])
 	var starts: Array = own.get(went if went == "again" else "open", [])

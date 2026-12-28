@@ -27,6 +27,8 @@ static func has(what: String) -> bool:
 static func _is(what: String) -> bool:
 	if what.begins_with("alive:"):
 		return not Cast.gone(what.trim_prefix("alive:"))
+	if what.begins_with("aboard:"):      # one of the 83rd's men, and he's on the ship with you
+		return Aboard.here(what.trim_prefix("aboard:"))
 	if what.begins_with("missing:"):
 		return Pods.missing(what.trim_prefix("missing:"))
 	if what.begins_with("back:"):       # he was missing, and he's back

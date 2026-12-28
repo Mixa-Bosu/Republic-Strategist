@@ -92,41 +92,25 @@ const WON := [
 	["They're telling the one about {place} in the mess again, sir.", "I'm in it this time. I fall over."],
 ]
 
-## A man with a character of his own, by his id in Cast: what he says instead of
-## the rest (hello, talk, hurt), and on top of it after a fight he was in and
-## you won (won).
-##   flamsley  Casper, Dec 27: "a very capable and very kind person, he does
-##             most of the guys paintjobs as he is a pretty good artist and did
-##             the LAAT himself, hes super proud of it"
-const OWN := {
-	"flamsley": {
-		"hello": ["Evening, sir. Don't lean on anything green.", "Hello, sir. Have you eaten?", "Commander! You look well, sir.",
-			"Sir. You've got a scuff there. Bring it by, it'll take me a minute.", "Sir! It's only paint. It washes off. Mostly."],
-		"talk": [
-			["You've seen our gunship, sir? The teeth are mine. And the bird.", "Four nights. I'd have done it in three, but I kept standing back to look at it."],
-			["I do most of the lads' armour, sir. They tell me what they want and that's what they get.", "And one small thing they didn't ask for. Nobody's ever told me to take it off."],
-			["Hex wants his triangle done again before every drop, sir. Same place, same green.", "It never needs it. But he sleeps better, and it's only a small triangle."],
-			["The strokes on the Lieutenant's armour are mine, sir. One for each man.", "He told me their names while I did it. I took my time."],
-			["One of your lads asked me what he should have on his armour, sir. I said there's no hurry.", "You get to know a man first. After that it's easy. I've mixed some gold for him, for when it's time."],
-			["Somebody left his helmet by my paints last night, sir. No name on it.", "There's only one man aboard who dents them on that side. It was back on his bunk by breakfast."],
-		],
-		"hurt": [["It's only my left, sir. I paint with the other one.", "...I did try it with this one, to see. It wasn't awful."]],
-		"won": [["Quite a few scratches this time, sir. I've had a look round.", "That's all right. Scratches I can do something about."]],
-	},
-}
+## What a man with a character of his own says instead of the rest, {} for
+## everybody else: the 83rd's six (MiasmaLines has the words, and what each list
+## is for).
+static func own(id: String) -> Dictionary:
+	return MiasmaLines.MEN.get(Cast.id_in(Aboard.trooper(id)), {})
+
 
 static var _last := {}        # id -> what he told you last time (so it's something else today)
 
 
 static func hello(id: String) -> String:
 	var t := Aboard.trooper(id)
+	var his := own(id)
 	if t.get("wounded", false):
-		return HELLO_HURT.pick_random()
+		return his.get("hello_hurt", HELLO_HURT).pick_random()
 	if Game.mourning() != "":
-		return HELLO_SAD.pick_random()
-	var own: Dictionary = OWN.get(Cast.id_in(t), {})
-	if own.has("hello"):
-		return (own.hello as Array).pick_random()
+		return his.get("hello_sad", HELLO_SAD).pick_random()
+	if his.has("hello"):
+		return SoFar.open(his.hello).filter(func(l): return CrewTalk._names_known({"say": [l]})).pick_random()
 	if RankRules.unassigned(t):
 		return (HELLO_BLOODED if int(RankRules.battles(t)[0]) > 0 and randf() < 0.6 else HELLO_NEW).pick_random()
 	var cls := Classes.of(t)
@@ -153,19 +137,28 @@ static func could_say(id: String) -> Array:
 	var t := Aboard.trooper(id)
 	var f := Game.last_fight()
 	var out := []
-	var own: Dictionary = OWN.get(Cast.id_in(t), {})
+	var his := own(id)
+	var fought: bool = not f.is_empty() and (f.men as Dictionary).has(id)
 	if t.get("wounded", false):
-		out = own.get("hurt", HURT)
+		out = his.get("hurt", HURT)
 	elif Game.mourning() != "":
-		out = SAD
-	elif own.has("talk"):
-		out = own.talk + (own.get("won", []) if not f.is_empty() and bool(f.won) and (f.men as Dictionary).has(id) else [])
+		out = his.get("sad", SAD)
+	elif his.has("talk"):
+		out = his.talk + (his.get("won" if bool(f.won) else "lost", []) if fought else [])
 	elif RankRules.unassigned(t):
 		out = BLOODED if int(RankRules.battles(t)[0]) > 0 else NEW
 	else:
 		out = (LEADER if _leads(t) else MAN) + AS.get(Classes.of(t), [])
 		if t.get("kamino", false) and CloneNames.has_name(t):
 			out += NAMED
-		if not f.is_empty() and bool(f.won) and (f.men as Dictionary).has(id):
+		if fought and bool(f.won):
 			out += WON
 	return SoFar.open(out).filter(func(l): return CrewTalk._names_known({"say": l})).map(func(l): return (l as Array).map(func(w): return String(w).replace("{name}", String(t.get("name", ""))).replace("{place}", String(f.get("place", "")))))
+
+
+## What you may ask him, as in Talks.ASK. Nothing while he's hurt, or while the
+## ship has somebody to miss.
+static func asks(id: String) -> Array:
+	if Aboard.trooper(id).get("wounded", false) or Game.mourning() != "":
+		return []
+	return own(id).get("ask", []).filter(func(q): return Talks.ask_open(q) and CrewTalk._names_known({"say": [q[0]] + q[1]}))

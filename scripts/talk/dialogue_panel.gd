@@ -132,7 +132,7 @@ var _trooper := {}   # a plain clone of yours is talking (say_trooper)
 func open(char_id: String, where := "") -> void:
 	if Aboard.is_man(char_id):
 		if not Aboard.trooper(char_id).is_empty():
-			say_trooper(Aboard.trooper(char_id), MenLines.talk(char_id), where)
+			say_trooper(Aboard.trooper(char_id), MenLines.talk(char_id), where, MenLines.asks(char_id))
 		return
 	_gain.text = ""
 	_gain_t = 0.0
@@ -237,8 +237,9 @@ func walk_in(char_id: String, talk: Dictionary) -> void:
 
 ## One of your own clones says a few lines in the box (v0.54: the medic who
 ## runs the medbay once Cider's gone, and since v0.184 any man you stop on his
-## way). Not a cast member: no friendship bar.
-func say_trooper(t: Dictionary, lines: Array, where := "") -> void:
+## way). Not a cast member: no friendship bar. asks: what you may ask him, as in
+## Talks.ASK (the 83rd's men: MenLines.asks).
+func say_trooper(t: Dictionary, lines: Array, where := "", asks := []) -> void:
 	_gain.text = ""
 	_gain_t = 0.0
 	_id = ""
@@ -264,7 +265,15 @@ func say_trooper(t: Dictionary, lines: Array, where := "") -> void:
 	_rel_bar.visible = false
 	var trade := String(Cast.info(Aboard.id_of(t)).get("role", "Trooper"))
 	_sub.text = "%s  ·  %s" % [trade, where] if where != "" else trade
-	_talk = {"id": "chat", "title": where, "nodes": {"start": {"say": lines, "opts": [["\"Carry on.\"", "", 0]]}}}
+	var opts := []
+	for i in asks.size():
+		opts.append([asks[i][0], "ask%d" % i, 0])
+	opts.append(["\"Carry on.\"", "", 0])
+	# (back from an answer you hear only the last thing he said again)
+	var nodes := {"start": {"say": lines, "opts": opts}, "more": {"say": lines.slice(-1), "opts": opts}}
+	for i in asks.size():
+		nodes["ask%d" % i] = {"say": asks[i][1], "opts": [["\"Something else...\"", "more", 0], ["\"Thanks.\"", "", 0]]}
+	_talk = {"id": "chat", "title": where, "nodes": nodes}
 	visible = true
 	move_to_front()
 	_go("start")

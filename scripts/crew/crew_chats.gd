@@ -25,6 +25,9 @@ extends RefCounted
 ##   walk          true: they have it on the way somewhere
 ##   soon          true: one of the first you'll hear
 ## Nobody says a name you haven't learned yet: CrewTalk checks that itself.
+##
+## The 83rd's men (Cast.MIASMA) have theirs in MiasmaChats, with each other and
+## with the crew. Those only come up while the men who speak are aboard.
 
 const CHATS := [
 	{"id": "tooka", "room": "war", "say": ["vale|There is a tooka on sector nine.", "chime|That's a nebula.", "vale|It has whiskers, Chime.", "chime|...It's a rare nebula.", "vale|It has a small bow.", "chime|That's how you know it's rare.", "vale|I have to print this map for the Commander. In four copies.", "vale|There will be four tookas.", "chime|...Can I have one?"],
@@ -576,6 +579,16 @@ const CHATS := [
 		"you": [["\"I say two.\"", ["a|See? Two.", "b|Thank you, sir. That's all of them, then."], 1], ["\"There's a trolley.\"", ["a|There's a TROLLEY?", "b|I nearly had him, sir."], 1]],
 		"again": "b|He carried three, sir. I'm very proud."},
 ]
+
+static var _all := []
+
+
+## Every chat there is.
+static func all() -> Array:
+	if _all.is_empty():
+		_all = CHATS + MiasmaChats.CHATS
+	return _all
+
 
 ## When they start again after you've gone: whoever was talking says one.
 const ANYWAY := ["Anyway...", "So. Anyway.", "Where were we?", "...As I was saying."]

@@ -159,7 +159,7 @@ func _fresh(here: String) -> Array:
 	# of those only once.
 	var told: Dictionary = Game.story.get("told", {})
 	var hot := []
-	for c in CrewChats.CHATS:
+	for c in CrewChats.all():
 		if c.get("when", "") in tags and SoFar.has(c.get("after", "")) and Game.turn - int(told.get(c.id, -100)) > TOLD:
 			var now := fill_in(c)
 			if not now.is_empty() and _names_known(now):
@@ -169,7 +169,7 @@ func _fresh(here: String) -> Array:
 	var by := hot.filter(func(c): return c.room in ["any", here])
 	if not by.is_empty() and randf() < 0.75:
 		return by
-	var fit := CrewChats.CHATS.filter(func(c): return not c.has("when") and SoFar.has(c.get("after", ""))).map(func(c): return fill_in(c)).filter(func(c): return not c.is_empty() and _names_known(c))
+	var fit := CrewChats.all().filter(func(c): return not c.has("when") and SoFar.has(c.get("after", ""))).map(func(c): return fill_in(c)).filter(func(c): return not c.is_empty() and _names_known(c))
 	if fit.is_empty():
 		return hot
 	var least := {}   # room -> how often you've heard the ones for there
@@ -183,7 +183,8 @@ func _fresh(here: String) -> Array:
 ## fight, "home" didn't, "hurt" is the man in the medbay, "mate" anybody, "new"
 ## a man from Kamino who isn't in the regiment yet, "old" anybody else. {} if
 ## there aren't enough of them. {place} is where they fought, {dead} whom they
-## lost, and {a} what the man in role "a" is called.
+## lost, and {a} what the man in role "a" is called. One of the 83rd ("creed")
+## is whoever he goes by aboard; {} if he isn't.
 func fill_in(c: Dictionary, who := {}) -> Dictionary:
 	var roles: Dictionary = c.get("roles", {})
 	var words := {}
@@ -193,9 +194,14 @@ func fill_in(c: Dictionary, who := {}) -> Dictionary:
 	if dead != "":
 		var full := String(Cast.info(dead).name)
 		words["{dead}"] = full.get_slice(" ", full.get_slice_count(" ") - 1)
-	if roles.is_empty() and not c.has("when"):
+	var guests := speakers(c).filter(func(id): return id in Cast.MIASMA)
+	if roles.is_empty() and guests.is_empty() and not c.has("when"):
 		return c
 	who = who.duplicate()
+	for id in guests:
+		who[id] = Aboard.named(id)
+		if who[id] == "":
+			return {}
 	for r in roles:
 		if who.has(r):
 			continue
@@ -231,10 +237,10 @@ func fill_in(c: Dictionary, who := {}) -> Dictionary:
 func _who_could(role: String, f: Dictionary) -> Array:
 	if role == "hurt":
 		var id := crew.patient()
-		return [id] if id != "" else []
+		return [id] if id != "" and not _guest(id) else []
 	var men: Dictionary = f.get("men", {})
 	return crew.men.keys().filter(func(id):
-		if id in ALOOF or not _here(id) or crew.abed(id) != null or not Cast.known(id):
+		if id in ALOOF or _guest(id) or not _here(id) or crew.abed(id) != null or not Cast.known(id):
 			return false
 		match role:
 			"mate":
@@ -243,6 +249,12 @@ func _who_could(role: String, f: Dictionary) -> Array:
 				var number := Aboard.is_man(id) and RankRules.unassigned(Aboard.trooper(id))
 				return number == (role == "new") and id != "chime"      # (he has never been out)
 		return men.has(id) == (role == "vet"))
+
+
+## One of the 83rd's six: they talk their own way (MiasmaChats), and aren't
+## just anybody.
+static func _guest(id: String) -> bool:
+	return Aboard.is_man(id) and Cast.id_in(Aboard.trooper(id)) in Cast.MIASMA
 
 
 ## Whoever `id` is, as he stands there: a clone, or Stew behind his counter.
@@ -281,6 +293,14 @@ static func _names_known(c: Dictionary) -> bool:
 		var called := full.get_slice(" ", full.get_slice_count(" ") - 1)
 		for l in c.say + c.get("cut", []) + answers:
 			if String(l).contains(called):
+				return false
+	# (and the 83rd's men are only talked about while they're aboard)
+	for who in Cast.MIASMA:
+		if Aboard.here(who):
+			continue
+		var called := String(Cast.info(who).name).get_slice(" ", String(Cast.info(who).name).get_slice_count(" ") - 1)
+		for l in c.say + c.get("cut", []) + answers:
+			if String(l).contains(called) and RegEx.create_from_string("\\b%s\\b" % called).search(String(l)) != null:
 				return false
 	return true
 
@@ -654,6 +674,8 @@ func _here_even_hurt(id: String) -> bool:
 
 ## His hello today: by how he is, then by how well he knows you.
 func hello(id: String) -> String:
+	if Aboard.is_man(id) and crew.abed(id) == null and not MenLines.own(id).is_empty():
+		return MenLines.hello(id)      # (he has a word of his own for every day)
 	if Game.cast_wounded(id):
 		return (CrewChats.GREET_HURT if crew.abed(id) == null else CrewChats.GREET_BED).pick_random()
 	if Game.mourning() != "":

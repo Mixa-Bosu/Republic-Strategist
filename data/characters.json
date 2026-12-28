@@ -57,6 +57,7 @@
 	"hex": {"color": "#8fbf6a"},
 	"acrid": {"color": "#8fbf6a"},
 	"litmus": {"color": "#8fbf6a"},
+	"moth": {"color": "#8fbf6a"},
 	"flamsley": {"color": "#8fbf6a"},
 	"bulwark": {"name": "Commander Bulwark", "color": "#c79a78"},
 	"stew": {"name": "Stew", "color": "#b98a4b"},

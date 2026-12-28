@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.196 (Dec 28): Miasma Company finds its words
+Casper: "Yeah lets give them a bunch of lines so we can prep for when they board."
+
+- **Creed, Hex, Litmus, Acrid and Moth talk like themselves aboard.** They used to say what any trooper says. Each now has his own hellos, 14 to 16 things to tell you if you stop, and more for when he's wounded, after a fight won or lost, on a day the ship has somebody to miss, and when you sit down next to him in the mess. Flamsley got more of all of it.
+- **You can ask them things.** Every one of the six answers five to seven questions: who the strokes on Creed's armour are for, whether Hex's gas leaks really happened, why a jar is called Doris, what Moth has under there. Only on a good day: not while he's wounded or the ship is in mourning.
+- **38 conversations to overhear**, and to walk in on: 16 among the six, 22 with your crew. Creed and Commander Minks both count heads at night. Bell isn't allowed into an air duct on his own any more.
+- **Their own calls in a fight** when one of them brings somebody down, and their own words to the lads in the gunship.
+- **Moth has a voice of his own**, low, a bit hoarse and in no hurry.
+- They keep to who is here: nobody talks about one of the six while he isn't aboard, and what's only true after the crystal fields waits until you've met there. How they come aboard, for how long, what for, and their ship are not in any line.
+- Not in the story yet, so to try it: dev menu, "Miasma Company aboard".
+- For other code: all their words are in `MiasmaLines` and `MiasmaChats` (`CrewChats.all()` has both lists), `Aboard.named("creed")` gives the id he goes by aboard, a line can wait for `"after": "aboard:creed"`, and `DialoguePanel.say_trooper(..., asks)` takes questions. `MenLines.OWN` is now `MiasmaLines.MEN`.
+
 ## v0.195 (Dec 28): Katabasis in the lift, and a quieter breach
 Casper: "as for the song id probably go with katabasis even though the vision works well too."
 

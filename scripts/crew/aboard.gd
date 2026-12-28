@@ -81,6 +81,25 @@ static func _look() -> void:
 					_men[id] = t
 
 
+## A man who has a card in Cast (one of the 83rd: Cast.MIASMA), by the id he
+## goes by aboard: his own if he's one of the crew, or "ct_" and his number.
+## "" = he isn't on any roster of yours.
+static func named(who: String) -> String:
+	_look()
+	if _with.has(who):
+		return who
+	for id in _men:
+		if Cast.id_in(_men[id]) == who:
+			return id
+	return ""
+
+
+## Is he on the ship with you? (Cast's id; for the lines that name him)
+static func here(who: String) -> bool:
+	var id := named(who)
+	return id != "" and not off(id)
+
+
 ## The trooper behind an id of ours, {} if he's no longer yours.
 static func trooper(id: String) -> Dictionary:
 	_look()
@@ -126,8 +145,8 @@ static func where(id: String) -> String:
 	return ("Patrol: %s" if walks else "Defence: %s") % world
 
 
-## Everybody without a name in the story who is here, the Mixoo-1's own first:
-## no more than MOST of them. but = somebody who stands about already (the
+## Everybody without a name in the story who is here, the 83rd's six and then
+## the Mixoo-1's own first: no more than MOST of them. but = somebody who stands about already (the
 ## medic in the medbay).
 static func men(but := -1) -> Array:
 	_look()
@@ -137,8 +156,12 @@ static func men(but := -1) -> Array:
 		if with_you(_with[id]) and int(_men[id].uid) != but:
 			out.append(id)
 	out.sort_custom(func(x, y):
-		var a := is_same(_with[x], base)
-		var b := is_same(_with[y], base)
+		var a := Cast.id_in(_men[x]) != ""
+		var b := Cast.id_in(_men[y]) != ""
+		if a != b:
+			return a
+		a = is_same(_with[x], base)
+		b = is_same(_with[y], base)
 		return a if a != b else int(_men[x].uid) < int(_men[y].uid))
 	return out.slice(0, MOST)
 
