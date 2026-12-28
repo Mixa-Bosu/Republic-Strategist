@@ -154,10 +154,48 @@ static func _shot(opts: Dictionary, backwards: bool) -> CineShot:
 
 ## ---- His helmet off his head, hung at his belt ----
 
-## Where it hangs: [its middle from his pelvis, in his own frame (he faces
-## +z, his left is +x), how it is turned there (degrees about x, y, z)].
-## Behind his left hip, its crown down and back, clear of his arms.
-const HIP := [Vector3(0.105, -0.055, -0.175), Vector3(-118.0, 14.0, 6.0)]
+## It hangs behind his left hip on a short strap: a clip on his belt, the
+## strap over the helmet's back rim, the helmet crown down with its back
+## against him. It swings from the clip as he moves, his thigh nudges it out
+## as his leg goes back, and it settles when he stands.
+## Where the clip is: from his pelvis bone, as he stands in the stance the
+## model was made in (his left, up, ahead; metres).
+const HIP_CLIP := Vector3(0.099, 0.153, -0.094)
+## The way out from his body there: so far round from straight behind him
+## towards his left, degrees.
+const HIP_OUT := 24.0
+## The strap from the clip to the rim: its length, how far the rim hangs out
+## from under the clip, how wide and thick it is.
+const HIP_STRAP := 0.082
+const HIP_RIM_OUT := 0.006
+const HIP_STRAP_WIDE := 0.024
+const HIP_STRAP_THICK := 0.004
+const HIP_STRAP_COLOUR := Color(0.13, 0.125, 0.115)
+## Where the strap goes over the helmet's back rim, and how thick that rim is
+## (the helmet's own frame: its bottom middle is 0, its face is +z; shares of
+## nothing, metres on our helmet).
+const HIP_RIM := Vector3(0.0, 0.042, -0.105)
+const HIP_RIM_THICK := 0.042
+## How far its crown leans in under him, against the back of his thigh, degrees.
+const HIP_TILT := 8.5
+## The swing, each as (out from him, along him) where there are two: how
+## long the pendulum is (clip to the helmet's weight), how soon it comes to
+## rest, how far it may go (radians), how much of his hip's jolts reach it,
+## the hardest jolt that counts (m/s2: a scene may turn him faster than a man
+## turns), and how fast it may swing (radians a second).
+const HIP_LONG := 0.2
+const HIP_REST := Vector2(0.34, 0.4)
+const HIP_FAR := Vector2(0.5, 0.3)
+const HIP_JOLT := Vector2(1.2, 0.7)
+const HIP_JOLT_MOST := 7.0
+const HIP_FAST := 2.4
+## His thigh: how thick it is behind the bone, and how much room it leaves.
+const HIP_THIGH := 0.078
+const HIP_ROOM := 0.004
+
+
+## Lined loose helmets, kept to copy (see Hip._build): "meshes and paint" -> the helmet.
+static var _hung := {}
 
 
 ## Takes his helmet off his head and hangs it at his belt. What this gives is
@@ -169,11 +207,9 @@ static func at_hip(rig: TrooperRig) -> Node3D:
 	if hat == null:
 		return null
 	rig.wear(false)
-	var size: Vector3 = hat.get_meta("size")
-	hat.position = Vector3(0.0, -size.y * 0.5, 0.0)
 	var hip := Hip.new()
 	hip.rig = rig
-	hip.add_child(hat)
+	hip.hat = hat
 	rig.add_child(hip)
 	return hip
 
@@ -186,28 +222,188 @@ static func back_on(rig: TrooperRig, hip: Node3D) -> void:
 		rig.wear(true)
 
 
-## The helmet at his belt: it goes with his pelvis, after his clip has posed him.
+## The helmet at his belt. This node is the clip: it goes with his pelvis,
+## after his clip has posed him. Under it `swing` hangs, with the strap and
+## the helmet.
 class Hip extends Node3D:
 	var rig: TrooperRig
-	var _fix := Transform3D.IDENTITY
+	var hat: Node3D
+	var swing: Node3D
+	var out := 0.0             ## how far it has swung out from him, radians
+	var along := 0.0           ## and along him (towards his front is +)
+	var _v := Vector2.ZERO     ## how fast, (out, along)
+	var _was := Vector3.ZERO   ## where the clip was, in the world
+	var _went := Vector3.ZERO  ## how fast it went
+	var _jolt := Vector3.ZERO  ## its jolts, evened out
 	var _set := false
+	var _age := 0              ## frames since it was hung: it takes a few to find how he stands
+	var _n := Vector3.ZERO     ## the way out from him, in this node's frame
+	var _t := Vector3.ZERO     ## and along him, towards his front
+	var gap := 0.0             ## the room between his thigh and the helmet as it would hang at rest, metres (under 0: his thigh holds it out)
 
 	func _init() -> void:
 		process_priority = 9
 
-	func _process(_delta: float) -> void:
-		if rig == null or rig._sk == null or not rig.is_inside_tree():
+	func _build() -> void:
+		var k := rig.size()
+		var a := deg_to_rad(HIP_OUT)
+		_n = Vector3(sin(a), 0.0, -cos(a))
+		_t = Vector3(cos(a), 0.0, sin(a))
+		swing = Node3D.new()
+		add_child(swing)
+		# The helmet: crown down, its back to him, hung by its back rim.
+		var crown := Vector3.DOWN.rotated(_t, -deg_to_rad(HIP_TILT))
+		var face := _n.rotated(_t, -deg_to_rad(HIP_TILT))
+		var turn := Basis(crown.cross(face), crown, face)
+		var rim := (Vector3.DOWN * HIP_STRAP + _n * HIP_RIM_OUT) * k
+		# (Lining a helmet takes a twentieth of a second, and a story may hang
+		# the same one again when it gives him his rifle: a lined one is kept
+		# to copy, by its meshes and paint.)
+		var key := ""
+		for mi in hat.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			key += (m.mesh.resource_path if m.mesh.resource_path != "" else str(m.mesh.get_instance_id())) + ":"
+			for sf in m.mesh.get_surface_count():
+				# (each rig has materials of its own over shared pictures)
+				var mat := m.get_active_material(sf)
+				var skin := mat as BaseMaterial3D
+				if skin != null and skin.albedo_texture != null:
+					var paint := skin.albedo_texture
+					key += (paint.resource_path if paint.resource_path != "" else str(paint.get_instance_id())) + skin.albedo_color.to_html() + ","
+				else:
+					key += "%d," % (mat.get_instance_id() if mat != null else 0)
+		var kept: Node3D = CineHelmet._hung.get(key)
+		if kept != null and is_instance_valid(kept):
+			hat.free()
+			hat = kept.duplicate()
+			swing.add_child(hat)
+		else:
+			swing.add_child(hat)
+			CineHelmet._line(hat)
+			if CineHelmet._hung.size() >= 4:
+				for old in CineHelmet._hung.values():
+					if is_instance_valid(old):
+						(old as Node).free()
+				CineHelmet._hung.clear()
+			CineHelmet._hung[key] = hat.duplicate()
+		hat.transform = Transform3D(turn, rim - turn * (HIP_RIM as Vector3))
+		# The strap: from the clip to the rim, over it, and a little way down inside.
+		var cloth := CineHelmet._dull(HIP_STRAP_COLOUR)
+		cloth.roughness = 0.95
+		var over := rim + turn * Vector3(0.0, -HIP_STRAP_THICK * 0.5, HIP_RIM_THICK * 0.5)
+		var back := rim + turn * Vector3(0.0, -HIP_STRAP_THICK * 0.5, -HIP_RIM_THICK * 0.5)
+		var runs := [[Vector3.ZERO, back], [back, over], [over, over + turn * Vector3(0.0, 0.04, 0.0)], [back, back + turn * Vector3(0.0, 0.03, 0.0)]]
+		for run: Array in runs:
+			var from: Vector3 = run[0]
+			var to: Vector3 = run[1]
+			var band := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(HIP_STRAP_WIDE * k, (to - from).length() + HIP_STRAP_THICK * k, HIP_STRAP_THICK * k)
+			band.mesh = box
+			band.material_override = cloth
+			var up := (to - from).normalized()
+			var side := _t if absf(up.dot(_t)) < 0.9 else _n
+			var flat := side.cross(up).normalized()
+			band.transform = Transform3D(Basis(up.cross(flat), up, flat), (from + to) * 0.5)
+			swing.add_child(band)
+		# The clip on his belt: a ring the strap goes through, and the tab that holds it.
+		var steel := CineHelmet._dull(Color(0.3, 0.31, 0.33))
+		steel.metallic = 0.7
+		steel.roughness = 0.45
+		var ring := MeshInstance3D.new()
+		var hoop := TorusMesh.new()
+		hoop.inner_radius = 0.011 * k
+		hoop.outer_radius = 0.016 * k
+		hoop.rings = 16
+		hoop.ring_segments = 8
+		ring.mesh = hoop
+		ring.material_override = steel
+		ring.transform = Transform3D(Basis(_t, _n, _t.cross(_n)), Vector3.UP * 0.004 * k)
+		add_child(ring)
+		var tab := MeshInstance3D.new()
+		var plate := BoxMesh.new()
+		plate.size = Vector3(0.03, 0.034, 0.006) * k
+		tab.mesh = plate
+		tab.material_override = cloth
+		tab.transform = Transform3D(Basis(_t, Vector3.UP, _t.cross(Vector3.UP)), Vector3.UP * 0.026 * k - _n * 0.004 * k)
+		add_child(tab)
+
+	func _process(delta: float) -> void:
+		if rig == null or rig._sk == null or not rig.is_inside_tree() or hat == null:
 			return
+		var sk := rig._sk
+		var i: int = rig._bone["pelvis"]
 		# (in his own frame, in metres: the skeleton has a scale of its own)
-		var pelvis: Transform3D = rig.global_transform.affine_inverse() * rig._sk.global_transform * rig._sk.get_bone_global_pose(rig._bone["pelvis"])
-		var frame := Transform3D(pelvis.basis.orthonormalized(), pelvis.origin)
+		var to_rig: Transform3D = rig.global_transform.affine_inverse() * sk.global_transform
+		var b := to_rig.basis.orthonormalized()
+		var now: Transform3D = to_rig * sk.get_bone_global_pose(i)
+		# How his pelvis is turned from the stance the model was made in.
+		var turned := b * sk.get_bone_global_pose(i).basis.orthonormalized() * sk.get_bone_global_rest(i).basis.orthonormalized().inverse() * b.inverse()
+		var up := (rig.global_transform.basis.inverse() * Vector3.UP).normalized()
+		var ahead := turned * Vector3.BACK
+		ahead = (ahead - up * ahead.dot(up)).normalized()
+		transform = Transform3D(Basis(up.cross(ahead), up, ahead), now.origin + turned * ((HIP_CLIP as Vector3) * rig.size()))
 		if not _set:
 			_set = true
-			var turn: Vector3 = HIP[1]
-			# (his pelvis as he stands: the rest of him may be leaning already)
-			var up := Transform3D(Basis.IDENTITY, frame.origin)
-			_fix = frame.affine_inverse() * up * Transform3D(Basis.from_euler(Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z))), (HIP[0] as Vector3) * rig.size())
-		transform = frame * _fix
+			_build()
+			_was = global_position
+		# The clip's jolts.
+		var dt := clampf(delta, 1.0 / 120.0, 1.0 / 20.0)
+		var went := (global_position - _was) / dt
+		if went.length() > 12.0:      # (he was put somewhere else: no jolt from that)
+			went = Vector3.ZERO
+			_went = Vector3.ZERO
+		_jolt = _jolt.lerp(((went - _went) / dt).limit_length(HIP_JOLT_MOST), 0.45)
+		_went = went
+		_was = global_position
+		var n_world := (global_transform.basis * _n).normalized()
+		var t_world := (global_transform.basis * _t).normalized()
+		# It hangs: back towards rest, slowed by his body, pushed the other way by each jolt.
+		var w := sqrt(9.8 / HIP_LONG)
+		var push := Vector2(-_jolt.dot(n_world), -_jolt.dot(t_world)) * (HIP_JOLT as Vector2) / HIP_LONG
+		_v.x += (-w * w * out - 2.0 * HIP_REST.x * w * _v.x + push.x) * dt
+		_v.y += (-w * w * along - 2.0 * HIP_REST.y * w * _v.y + push.y) * dt
+		out += _v.x * dt
+		along = clampf(along + _v.y * dt, -HIP_FAR.y, HIP_FAR.y)
+		# He is in the way: his seat where it hangs, and his thigh when his leg goes back.
+		var least := _thigh(to_rig)
+		_age += 1
+		if _age < 6:
+			# (just hung: it is where it rests, however he stands)
+			out = least
+			along = 0.0
+			_v = Vector2.ZERO
+			_jolt = Vector3.ZERO
+		elif out < least:
+			_v.x = maxf(_v.x, minf((least - out) / dt * 0.5, HIP_FAST * 0.6)) if least > 0.0 else maxf(_v.x * -0.15, 0.0)
+			out = least
+		_v = _v.clamp(Vector2(-HIP_FAST, -HIP_FAST), Vector2(HIP_FAST, HIP_FAST))
+		if out > HIP_FAR.x:
+			out = HIP_FAR.x
+			_v.x = minf(_v.x, 0.0)
+		swing.basis = Basis(_t, out) * Basis(_n, -along)
+
+	## How far out his left thigh holds it, radians: 0 as he stands.
+	func _thigh(to_rig: Transform3D) -> float:
+		if not rig._bone.has("l_thigh") or not rig._bone.has("l_calf"):
+			return 0.0
+		var k := rig.size()
+		var inv := transform.affine_inverse()
+		var top: Vector3 = inv * (to_rig * rig._sk.get_bone_global_pose(rig._bone["l_thigh"])).origin
+		var knee: Vector3 = inv * (to_rig * rig._sk.get_bone_global_pose(rig._bone["l_calf"])).origin
+		var least := 0.0
+		gap = 1.0
+		for deep: float in [0.14, 0.22, 0.3]:
+			var d := deep * k
+			if top.y - knee.y < 0.05 or -d > top.y or -d < knee.y:
+				continue
+			var on := top.lerp(knee, (top.y + d) / (top.y - knee.y))
+			# (his thigh's back there, and the helmet's back as it hangs at rest)
+			var his := on.dot(_n) + (HIP_THIGH + HIP_ROOM) * k
+			var its := (HIP_RIM_OUT - HIP_RIM_THICK * 0.5) * k - (d - HIP_STRAP * k) * tan(deg_to_rad(HIP_TILT))
+			gap = minf(gap, its - his)
+			least = maxf(least, atan((his - its) / d))
+		return least
 
 
 ## The man whose eyes we look through: his arms and his helmet are all we see of him.

@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.198 (Dec 28): Soi's helmet hangs from his belt
+Casper, after playing the briefing on Anaxes: "Soi's helmet just floats thgere, can we give it a bit of rope or hes holding it with on ehand or something?"
+
+- **It hangs on a strap now.** A clip on the back of his belt, a short dark strap from it over the helmet's back rim, and the helmet under it: crown down, visor out, its back against him behind his left hip. Before, it sat at his hip with nothing holding it and a gap to his body.
+- **It moves like a thing that hangs.** It swings from the clip when he turns or sets off, his thigh nudges it out as his leg goes back on each stride, and it settles against him when he stands.
+- **Why a strap and not his hand:** he talks with his hands over the holotable in the briefing and then carries his rifle in both, so a hand is never free for it. Say so if you'd still rather see him hold it for part of the scene.
+- You can see into it from above now: the helmet at his belt is hollow and lined, the same as in the shot through his eyes.
+
 ## v0.197 (Dec 28): The bunk room, second go
 Casper: "Dumpling still sits in the wall and when cider puts the trays away he clips his hand through the bunk to reach the top one."
 
