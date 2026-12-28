@@ -242,6 +242,7 @@ func _build() -> void:
 	live.said.connect(_on_live_said)
 	live.chosen.connect(_on_live_chosen)
 	live.motion = _motion
+	live.dark = func() -> float: return _curtain.color.a
 
 	# Over the stage, under the words: colour wash, flash, the black curtain.
 	_wash = _sheet(Color(0, 0, 0, 0))

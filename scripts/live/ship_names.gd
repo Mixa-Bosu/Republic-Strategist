@@ -12,12 +12,14 @@ extends RefCounted
 ##                                one after the other                        [wait_cue names]
 ##   [do names ID off]            he puts it away
 
-const LAP := Vector3(0.0, 0.632, 0.310)    # his thighs are at 0.58
-const TIPS := 0.17                         # its far edge is the higher one ...
+const LAP := Vector3(-0.01, 0.640, 0.392)  # his thighs are at 0.58. (Casper, Dec 28: "his writing hand clips through his chest": there's room for that arm between him and the book now)
+const TIPS := 0.26                         # its far edge is the higher one ...
 const ROLL := -0.12                        # ... and so is the left one: that's on his hand
 const REST := Vector2(560, 720)            # where his pencil waits, over the right-hand page
+const LEANS := 6.0                         # degrees he's bent over it
 const WRITES := 14.0                       # seconds, for the last two of them
-const ELBOW_R := Vector3(0.80, -0.70, -0.25)
+const ELBOW_R := Vector3(0.95, -0.45, 0.10)    # well out to his side
+const NODS := 24.0                         # degrees his head goes down besides, to read what's on his knees ("he is also not looking down at his book")
 const ELBOW_L := Vector3(0.55, -0.90, -0.40)
 
 var acts: ShipActs
@@ -55,7 +57,7 @@ func _init(a: ShipActs, man: LiveMan) -> void:
 	_nib = book.spot(REST, 0.03)
 	h.to("l", "book", _edge, 0.7, ELBOW_L)
 	h.to("r", "pencil", _writing, 0.7, ELBOW_R)
-	h.lean = 8.0
+	h.lean = LEANS
 	reads()
 
 
@@ -86,9 +88,11 @@ func gone() -> void:
 	h.pen.erase("r")
 	h.free_up()
 	h.lean = 0.0
+	h.head.y = 0.0
 
 
 func tick(_delta: float) -> void:
+	h.head.y = NODS if m.look is Vector3 and m.look == _page else 0.0
 	if book.is_inside_tree() and not busy:
 		book.left.rest()
 		book.right.rest()
@@ -140,9 +144,9 @@ func _during(run: int, secs: float, fn := Callable()) -> bool:
 			# (he has looked up: his pencil comes off the paper)
 			_down = move_toward(_down, 0.0, d / 0.25)
 			_lift = move_toward(_lift, 0.03, d * 0.09)
-			h.lean = 5.0
+			h.lean = LEANS * 0.5
 			continue
-		h.lean = 11.0
+		h.lean = LEANS * 1.3
 		_down = move_toward(_down, 1.0, d / 0.3)
 		if _lift > 0.0:                    # (back to where he was in the line)
 			_lift = move_toward(_lift, 0.0, d * 0.09)
@@ -254,7 +258,7 @@ func _ends(run: int) -> void:
 	await _during(run, 0.8, func(u: float) -> void: _nib = was.lerp(to, smoothstep(0.0, 1.0, u)))
 	if run == _run:
 		busy = false
-		h.lean = 8.0
+		h.lean = LEANS
 
 
 func _scratches(slow := 2.7) -> void:

@@ -56,6 +56,12 @@ func tick(_delta: float) -> void:
 	pass
 
 
+## Is he on a seat or a bed of this place's, or on his way down or up?
+## (Then your own eyes are where his head is: LiveStage._hold.)
+func holds(_id: String) -> bool:
+	return false
+
+
 ## Where somebody who's sent to a mark (`at`) walks to: before a seat, not into it.
 func up_to(_m: LiveMan, _called: String, at: Transform3D) -> Transform3D:
 	return at
@@ -125,13 +131,15 @@ func solid(at: Vector3, size: Vector3, yaw := 0.0) -> void:
 	boxes.append(HubWalk.box_from(Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), at), size))
 
 
+const BEATS := {"l": [0.37, 0.0], "r": [0.41, 5.3]}      # seconds a key, and where in it that hand starts
+
 ## A hand at work on a panel: where a man's palm is (CrewHands.on, but in the
 ## place's own space). `top`: the panel's face, y out of it and z towards him, its middle under his two hands. He
 ## presses a few keys, reads what it says with his fingers on them, goes on.
+## `t`: how long he has been at it. Only on_key() of it, and he rests on the key he's on.
 static func keys(top: Transform3D, side: String, t: float) -> Array:
 	var way := -1.0 if side == "l" else 1.0
-	var beat := 0.37 if side == "l" else 0.41
-	var at := t / beat + (0.0 if side == "l" else 5.3)
+	var at := t / float(BEATS[side][0]) + float(BEATS[side][1])
 	var i := floori(at)
 	var spot := func(j: int) -> Vector3:
 		# (every so often he stays on the key he's on)
@@ -146,6 +154,12 @@ static func keys(top: Transform3D, side: String, t: float) -> Array:
 	var up := 0.034 + (0.026 * sin(PI * smoothstep(0.15, 1.0, u)) if a != b else 0.0)
 	var f := top.basis.orthonormalized()
 	return [top.origin + f * (on + Vector3(0, up, 0.06)), f * Vector3(-0.16 * way, -0.30, -1.0).normalized(), f * Vector3(0, -1.0, 0.30).normalized(), 0.24]
+
+
+## His finger goes down on the key it's on its way to, and stays there.
+static func on_key(side: String, t: float, delta: float) -> float:
+	var at := t / float(BEATS[side][0]) + float(BEATS[side][1])
+	return minf(t + delta, (ceilf(at - 0.001) - 0.0005 - float(BEATS[side][1])) * float(BEATS[side][0]))
 
 
 ## The floor between two corners is this high (a ledge, a deck laid over the

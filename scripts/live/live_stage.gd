@@ -145,7 +145,7 @@ var _t := 0.0
 var _shake := [0.0, 1.0, 1.0]        # how much, seconds left, of how many
 var _double := [0.0, 0.0, 1.0]       # the same for [double]
 var _keys_t := 0.0                   # seconds the scene leaves the walking to you
-var held := false                    # [view eyes held]: for a few seconds the scene alone moves your eyes and your feet (there is something you have to see)
+var led := false                     # [view eyes held]: for a few seconds the scene alone moves your eyes and your feet (there is something you have to see)
 var _mouse_t := 0.0                  # and the looking
 var _yaw_v := 0.0
 var _pitch_v := 0.0
@@ -160,6 +160,13 @@ var _aside := {}                     # who has got out of your way -> seconds
 const SIT_SECS := 1.7                # [view seat MARK sit]: down into it from where you stood
 var _sit_from := Transform3D.IDENTITY
 var _sit_t := 1.0
+var held := false                    # your own eyes, on a seat or on your back: your head is where your body has it
+var _held_cut := false               # (you were put there, or V has only just let you in: no way down to be seen)
+var _held_b := Basis.IDENTITY
+var _held_at := Vector3.INF
+var _up_from := Transform3D.IDENTITY # up again: from there to your own two feet
+var _up_t := 1.0
+const UP_SECS := 0.5
 var _ask: PanelContainer
 var _ask_text: Label
 var _ask_bar: ProgressBar
@@ -167,6 +174,15 @@ var _ask_left := 0.0
 var _ask_all := 0.0
 var _hint: HBoxContainer
 var _hint_fade := 0.0
+var _card: PanelContainer            # the same, large: until you've pressed V once
+var _card_v: Control
+var _card_says: Label
+var _card_rows: GridContainer
+var _card_fade := 0.0
+var _card_wants := false
+var dark := Callable()               # how black the player's curtain is, 0 to 1
+const CARD_SECS := 16.0
+const CARD_TIMES := 5                # scenes it comes up in, if you never press it
 var _spoke: LiveMan                  # who said the last line
 
 
@@ -294,6 +310,90 @@ func _build_over() -> void:
 	_hint.position = Vector2(18, 18)
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	over.add_child(_hint)
+	_build_card()
+
+
+## The keys, for somebody who has never pressed V (Casper, Dec 28: "V needs to be
+## introduced as a function when we start so the player knows they can toggle").
+func _build_card() -> void:
+	_card = PanelContainer.new()
+	_card.add_theme_stylebox_override("panel", UITheme.speech_box(14))
+	_card.position = Vector2(18, 18)
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.visible = false
+	over.add_child(_card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	_card.add_child(col)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 13)
+	col.add_child(top)
+	_card_v = UITheme.key_cap("V", Color("ffd36b"), 30)
+	_card_v.custom_minimum_size = Vector2(46, 46)
+	top.add_child(_card_v)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", -1)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_child(words)
+	words.add_child(UITheme.label("Switch view", 14, UITheme.MUTED))
+	_card_says = UITheme.label("", 21)
+	_card_says.add_theme_font_override("font", UITheme.font(700))
+	words.add_child(_card_says)
+	_card_rows = GridContainer.new()
+	_card_rows.columns = 2
+	_card_rows.add_theme_constant_override("h_separation", 10)
+	_card_rows.add_theme_constant_override("v_separation", 6)
+	col.add_child(_card_rows)
+
+
+## Has he found out about V? (Then the small row does.)
+static func knows_v() -> bool:
+	var f := ConfigFile.new()
+	return f.load(PREFS) == OK and (bool(f.get_value("story", "v_known", false)) or f.has_section_key("story", "view")
+			or int(f.get_value("story", "v_shown", 0)) >= CARD_TIMES)
+
+
+static func _keep(what: String, value: Variant) -> void:
+	var f := ConfigFile.new()
+	f.load(PREFS)
+	f.set_value("story", what, value)
+	f.save(PREFS)
+
+
+func _show_card(row: Array) -> void:
+	_card_says.text = String(row[0][1])
+	for c in _card_rows.get_children():
+		_card_rows.remove_child(c)
+		c.queue_free()
+	for e in row.slice(1):
+		var cap := UITheme.key_cap(e[0], Color("d8f3ff"), 14)
+		cap.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_card_rows.add_child(cap)
+		_card_rows.add_child(UITheme.label(e[1], 16))
+	_card.reset_size()
+
+
+func _black() -> float:
+	return float(dark.call()) if dark.is_valid() else 0.0
+
+
+## It comes, it breathes on its key, it goes.
+func _step_card(delta: float) -> void:
+	if locked or paused or page_over or _black() > 0.6:
+		_card.visible = false
+		if locked:
+			_card_fade = 0.0
+		return
+	_card.visible = _card_fade > 0.0
+	if not _card.visible:
+		return
+	_card_fade -= delta
+	_card.modulate.a = clampf(_card_fade / 0.8, 0.0, 1.0) * clampf((CARD_SECS - _card_fade) / 0.5, 0.0, 1.0)
+	var beat := 0.5 + 0.5 * sin(_t * 4.2)
+	_card_v.modulate = Color.WHITE.lerp(Color(1.25, 1.2, 1.05), beat if motion else 0.0)
+	_card_v.pivot_offset = _card_v.size * 0.5
+	_card_v.scale = Vector2.ONE * (1.0 + (0.07 * beat if motion else 0.0))
+	_hint_fade = 0.0
 
 
 func _hints() -> void:
@@ -302,7 +402,7 @@ func _hints() -> void:
 	var row := []
 	if not locked:
 		row.append(["V", "Corner camera" if view == "eyes" else "First person"])
-	if view in ["eyes", "free"] or view == "room" and not locked:
+	if view in ["eyes", "free"] and not held or view == "room" and not locked:
 		row.append(["WASD", "Walk"])
 		if walkabout.sneak:
 			row.append(["C", "Crouch"])
@@ -316,6 +416,27 @@ func _hints() -> void:
 		l.add_theme_constant_override("outline_size", 5)
 		_hint.add_child(l)
 	_hint_fade = 9.0
+	if locked or row.is_empty():
+		_card_fade = 0.0
+	elif _card_fade > 0.0:
+		_show_card(row)
+	elif not knows_v():
+		_card_wants = true
+		_hint_fade = 0.0
+
+
+## The first scene you can press it in: once it's light, so that you see it.
+func _card_comes() -> void:
+	if not _card_wants or locked or place == null or _black() > 0.4:
+		return
+	_card_wants = false
+	if knows_v():
+		return
+	var f := ConfigFile.new()
+	f.load(PREFS)
+	_keep("v_shown", int(f.get_value("story", "v_shown", 0)) + 1)
+	_card_fade = CARD_SECS
+	_hints()
 
 
 # ---------------------------------------------------------------- the place
@@ -394,7 +515,7 @@ func _down() -> void:
 	_boxes = []
 	_later = []
 	_sent = {}
-	held = false
+	led = false
 	_keys_t = 0.0
 	_lead_keys = Vector2.ZERO
 	_bound = {}
@@ -413,6 +534,11 @@ func _down() -> void:
 	_rect.material = null
 	_strip.visible = false
 	_strip_on = false
+	# (nothing draws these again until another place is up: what's left of the
+	# card's time goes on there)
+	_card.visible = false
+	_hint.visible = false
+	LiveBox.taken = Rect2()
 	if place != null:
 		_vp.remove_child(place)
 		place.queue_free()
@@ -703,8 +829,8 @@ func run(what: String, words: Array) -> void:
 	match what:
 		"view":
 			set_view(a0, "only" in words or "held" in words, a1 if not a1 in ["only", "held"] else "", "sit" in words)
-			held = "held" in words
-			if held:
+			led = "held" in words
+			if led:
 				_mouse_t = 0.0
 				_keys_t = 0.0
 		"cam":
@@ -734,7 +860,10 @@ func run(what: String, words: Array) -> void:
 				look(id, a1)
 		"clip":
 			var m := _man(a0)
-			if m != null:
+			# (thrown about in first person: it's your picture that shakes. Your own chest
+			# and knees would only fold up into it)
+			var thrown: bool = a1.begins_with("hurt/") or a1.begins_with("rescue/")
+			if m != null and not (thrown and m == me and view in ["eyes", "free"]):
 				m.once(a1, float(words[2]) if words.size() > 2 else 1.0)
 		"chuckle":
 			for id in a0.split(","):
@@ -841,7 +970,8 @@ func put(id: String, mark: String, armed := false) -> void:
 		var m := _man(who[i], armed)
 		if m == null:
 			continue
-		m.rig.visible = m != me or view == "room"
+		# (in your own eyes it's your own legs you see)
+		m.rig.visible = m != me or view == "room" or own != null and own.on
 		m.put(_round(spot(mark), i))
 		if m.look is Vector3:
 			m.look = null      # (what he was looking at is in the room he comes from)
@@ -850,6 +980,7 @@ func put(id: String, mark: String, armed := false) -> void:
 			you.yaw = m.yaw + PI
 			you.pitch = 0.0
 			you.vel = Vector3.ZERO
+			_held_cut = true
 
 
 ## The i-th man's place round a mark.
@@ -1145,7 +1276,7 @@ func say(id: String, text: String, far := false, shown := "", colour := Color.WH
 	if far and m != null and view == "room" and place.cams.has(_cam_forced) and (place.cams[_cam_forced].at as Vector3).distance_to(m.rig.position) < 9.0:
 		far = false
 	# (a close look at a thing, with nobody in the picture: his words don't cover it)
-	var thing: bool = view == "room" and place.cams.has(_cam_forced) and place.cams[_cam_forced].get("thing", false)
+	var thing: bool = (view == "room" or held) and place.cams.has(_cam_forced) and place.cams[_cam_forced].get("thing", false)
 	if m == null or far or not m.rig.visible or thing or (m == me and view != "room"):
 		_strip_say(id, text, far or m == null and id != "" and who != "everybody", shown, colour)
 		_line = _strip
@@ -1205,7 +1336,14 @@ func _talks(m: LiveMan, text: String) -> void:
 	if m.man.flow != null:
 		m.man.flow.talking = true
 	var g := GesturePick.for_line(text)
-	if g != "" and m.doing != LiveMan.GO and not m.man.is_gesturing():
+	if m.comms != null and m.comms.busy():
+		# (one hand at his helmet: he doesn't wave the other one about, his head has to do)
+		if m.body != null:
+			if "nod" in g:
+				m.body.nod()
+			else:
+				m.body.shake(g)
+	elif g != "" and m.doing != LiveMan.GO and not m.man.is_gesturing():
 		m.man.gesture(g, 0.35)
 		if m.body != null:
 			m.body.shake(g)
@@ -1300,6 +1438,7 @@ func _heads(but: LiveMan) -> PackedVector3Array:
 
 
 func _step_lines(delta: float) -> void:
+	LiveBox.taken = Rect2(_card.position, _card.size).grow(10.0) if _card.visible else Rect2()
 	for b: LiveBox in _boxes:
 		b.tick(delta, cam, over.size, Vector2(_vp.size), PackedVector3Array() if b.over else _heads(b.man))
 		if b != _line and not b.over and b.done():
@@ -1401,7 +1540,8 @@ func _go_view(mode: String) -> void:
 			you.yaw = me.yaw + PI
 			you.pitch = 0.0
 			you.vel = Vector3.ZERO
-		elif was in ["eyes", "free"] and mode == "room":
+			_held_cut = true
+		elif was in ["eyes", "free"] and mode == "room" and not held:
 			# You go on on your own two feet, from where you are now.
 			var to := me.to
 			var fast := me.runs
@@ -1411,6 +1551,8 @@ func _go_view(mode: String) -> void:
 				me.go([to.at], to.get("yaw"), fast)
 		me.rig.visible = mode == "room"
 		_own_body()
+		if mode == "room":
+			me.rig.visible = true      # (LiveBody lets go of a body by hiding it: V left you invisible in the corner's picture)
 	_free_mouse = false
 	_yaw_v = 0.0
 	_pitch_v = 0.0
@@ -1433,11 +1575,10 @@ func _own_body() -> void:
 func swap_view() -> void:
 	if locked or place == null:
 		return
+	_keep("v_known", true)      # (first: so the small row of keys comes, and not the card)
 	_go_view("eyes" if view == "room" else "room")
-	var f := ConfigFile.new()
-	f.load(PREFS)
-	f.set_value("story", "view", view)
-	f.save(PREFS)
+	_keep("view", view)
+	_card_fade = minf(_card_fade, 4.0)      # (it says what V does now, and goes)
 	Sfx.play("ui_tab")
 
 
@@ -1477,13 +1618,14 @@ func step(delta: float) -> void:
 			run(e[1], e[2])
 	place.tick(delta)
 	_settle()
+	_hold(delta)
 	if me != null and view == "room":
 		_lead_you(delta)
 	for m: LiveMan in men.values():
-		if m == me and view in ["eyes", "free"]:
+		if m == me and view in ["eyes", "free"] and not held:
 			continue
 		m.tick(delta)
-	if me != null and view in ["eyes", "free"]:
+	if me != null and view in ["eyes", "free"] and not held:
 		_walk_you(delta)
 	walkabout.tick(delta)
 	_step_view(delta)
@@ -1494,8 +1636,10 @@ func step(delta: float) -> void:
 		if _ask_left <= 0.0:
 			_pick(-1)
 	_hint_fade -= delta
-	_hint.modulate.a = clampf(_hint_fade / 1.5, 0.0, 1.0) * 0.9
+	_hint.modulate.a = clampf(_hint_fade / 1.5, 0.0, 1.0) * 0.9 * (1.0 - _black())
 	_hint.visible = _hint_fade > 0.0
+	_card_comes()
+	_step_card(delta)
 
 
 func _mouse() -> void:
@@ -1509,7 +1653,7 @@ func _mouse() -> void:
 ## Which way you're pressing: x to the right, y ahead. (`arrows`: those too,
 ## when there's no answer to pick with them.)
 func _pressed(arrows := true) -> Vector2:
-	if held:
+	if led:
 		return Vector2.ZERO
 	if pad.is_valid():
 		return pad.call()
@@ -1614,6 +1758,7 @@ func _walk_you(delta: float) -> void:
 	_mouse_t -= delta
 	var going := not me.arrived and view == "eyes"
 	if keys != Vector2.ZERO:
+		me.placed = false
 		_keys_t = TAKES_OVER
 	elif _keys_t > 0.0:
 		_keys_t -= delta
@@ -1666,7 +1811,7 @@ func _along(delta: float) -> Vector2:
 		me.wait -= delta
 		return Vector2.ZERO
 	var fast := me.runs
-	var most := RUN_EYES if fast else 1.55
+	var most := RUN_EYES if fast else (me.pace if me.pace > 0.0 else 1.55)
 	var left := me.total - me.gone
 	var want := minf(most, sqrt(2.0 * (2.6 if fast else 1.4) * maxf(0.0, left)) + 0.06)
 	me.on_run = fast
@@ -1677,6 +1822,75 @@ func _along(delta: float) -> Vector2:
 	me.gone = minf(me.total, me.gone + me.was * delta)
 	you.fast = me.was / HubWalk.SPEED
 	return Vector2(ahead.dot(Vector2(cos(you.yaw), -sin(you.yaw))), ahead.dot(Vector2(-sin(you.yaw), -cos(you.yaw))))
+
+
+## The poses that take your own eyes down with them, wherever you are.
+const DOWN := ["rescue/on_one_knee"]
+
+## Sat down or lying, in your own eyes: your body does what the scene has it do,
+## as the others see it, and your eyes are in its head. (You stood next to the
+## bed you lay on, without a head: Dec 28.)
+func _hold(delta: float) -> void:
+	var on: bool = me != null and view == "eyes" and me.man != null and me.man.skeleton() != null and (place.holds(me.id) or me.pose in DOWN and me.doing == LiveMan.STAND)
+	if on:
+		_held_seat(delta, not held or _held_cut)
+		if own != null:
+			own.tidy()
+		if held and _held_cut:
+			# (from one place he's held in to another at once)
+			_seat_look = Vector2.ZERO
+			_seat_v = Vector2.ZERO
+	if on != held:
+		held = on
+		if own != null:
+			own.clip = ""
+		if on:
+			_sit_from = cam.transform
+			_sit_t = 1.0 if _held_cut else 0.0
+			_seat_look = Vector2.ZERO
+			_seat_v = Vector2.ZERO
+			_seat_wide = Vector2(1.25, 0.85)
+			if me.pose in DOWN and me.clip != me.pose:
+				me._play(me.pose, 0.0 if _held_cut else 0.6)      # (you were still walking as it came)
+		elif me != null and view == "eyes":
+			var f := -cam.basis.z
+			you.pos = Vector3(me.rig.position.x, floor_y(me.pos()), me.rig.position.z)
+			you.vel = Vector3.ZERO
+			# (put somewhere else at once, you look where you were put)
+			you.yaw = atan2(-f.x, -f.z) if Vector2(f.x, f.z).length() > 0.2 and not _held_cut else me.yaw + PI
+			you.pitch = 0.0
+			_up_from = cam.transform
+			_up_t = 1.0 if _held_cut else 0.0
+		_hints()
+	_held_cut = false
+
+
+func _held_seat(delta: float, at_once: bool) -> void:
+	var up := me.man.chest_up()
+	var f := me.man.chest_faces()
+	if me.pose in DOWN:
+		f = Vector3(sin(me.yaw), 0.0, cos(me.yaw))           # (bent double on one knee: your head's up all the same)
+		up = Vector3.UP
+	elif f.y > 0.5:
+		f = (f - up * 0.42).normalized()                          # (a pillow under your head)
+	else:
+		f = Vector3(f.x, f.y * 0.25, f.z).normalized()       # (a bent back doesn't have you look at the floor)
+		up = Vector3.UP
+	var side := up.cross(f).normalized()
+	var b := Basis(side, f.cross(side).normalized(), f)
+	var head := me.man.bone_at("head")
+	if head == Vector3.INF:
+		return
+	head += b.y * 0.07 + b.z * (0.16 if f.y > 0.5 else 0.11)
+	if at_once or _held_at == Vector3.INF:
+		_held_b = b
+		_held_at = head
+	else:
+		_held_b = _held_b.slerp(b, 1.0 - exp(-6.0 * delta))
+		_held_at = _held_at.lerp(head, 1.0 - exp(-13.0 * delta))
+	_seat = Transform3D(_held_b.orthonormalized(), _held_at)
+	you.pos = Vector3(me.rig.position.x, floor_y(me.pos()), me.rig.position.z)
+	you.vel = Vector3.ZERO
 
 
 ## Where you look when you leave it to the scene: the way you're going, or at
@@ -1723,11 +1937,11 @@ func _turn_you(delta: float, going: bool) -> void:
 ## about yourself.
 func _seat_turns(delta: float) -> void:
 	_mouse_t -= delta
-	if me == null or me.look == null or _mouse_t > 0.0:
+	if me == null or me.look == null and not (held and me.looks != Vector3.INF) or _mouse_t > 0.0:
 		_seat_v = Vector2.ZERO
 		return
 	# (a man in a seat of his own: where his head really is)
-	var at: Vector3 = (me.look as LiveMan).rig.bone_pos("head") + Vector3(0, 0.08, 0) if me.look is LiveMan else me.look
+	var at: Vector3 = (me.look as LiveMan).rig.bone_pos("head") + Vector3(0, 0.08, 0) if me.look is LiveMan else (me.look if me.look is Vector3 else me.looks)
 	var d := (_seat.affine_inverse() * at).normalized()
 	var want := Vector2(clampf(atan2(d.x, d.z), -_seat_wide.x, _seat_wide.x), clampf(asin(clampf(d.y, -1.0, 1.0)), -_seat_wide.y, _seat_wide.y))
 	var q := 3.2
@@ -1753,10 +1967,18 @@ func _step_view(delta: float) -> void:
 		cam.fov = flown.fov
 		_light_men()
 		return
-	match view:
+	var how := "seat" if held else view
+	if held and place.cams.has(_cam_forced) and place.cams[_cam_forced].get("thing", false):
+		how = "room"             # (what they hold up for everybody to see you see from your bed as well)
+	elif held:
+		_cam_is = ""
+	match how:
 		"eyes", "free":
 			cam.transform = you.eye()
 			cam.fov = FOV_EYES
+			if _up_t < 1.0:
+				_up_t = minf(1.0, _up_t + delta / UP_SECS)
+				cam.transform = _up_from.interpolate_with(cam.transform, smoothstep(0.0, 1.0, _up_t))
 		"seat":
 			_seat_turns(delta)
 			cam.transform = _seat * Transform3D(Basis.from_euler(Vector3(_seat_look.y, _seat_look.x + PI, 0.0)), Vector3.ZERO)
@@ -1896,10 +2118,10 @@ func key_pressed(e: InputEvent) -> bool:
 	if place == null or not visible or paused or page_over:
 		return false
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		if held:
+		if led:
 			return true
 		_mouse_t = 2.2
-		if view == "seat":
+		if view == "seat" or held:
 			_seat_look.x = clampf(_seat_look.x - e.relative.x * HubWalk.SENS, -_seat_wide.x, _seat_wide.x)
 			_seat_look.y = clampf(_seat_look.y - e.relative.y * HubWalk.SENS, -_seat_wide.y, _seat_wide.y)
 		else:

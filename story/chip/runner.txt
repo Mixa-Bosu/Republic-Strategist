@@ -88,11 +88,11 @@ Halves: No. It wasn't.
 [face you,minks,cider,halves,dumpling,bell,chime gang]
 Then the ramp's empty. You all look at it for a moment anyway.
 [wait 0.5]
-[cam meet]
+[cam unload]
 Dumpling: That one was on time.
 [clip halves gest/look_away]
 Halves: Don't.
-[after 0.4 walk halves watch4]
+[after 0.4 walk halves watch3]
 [jump leave]
 
 [label tracker]
@@ -142,11 +142,11 @@ A squad of fresh troopers comes down the ramp last. They're going up to the Stea
 Hunker: Tanks are full, sir! FULL! I may weep. I'm not weeping. It's the fuel fumes.
 [cam close]
 [after 1.0 pose rook off]
-[after 1.2 walk rook ring1]
+[after 1.2 walk rook ring3]
 Hunker: The Steadfast's waiting at the edge of the system. Board the Mixoo-1 with the team, we go up and meet her, and then we take back our sky.
 [face rook you]
 Rook: One frigate, two vulture wings and a gun platform. They still think nobody's coming.
-[cam ramp]
+[cam camp]
 [after 0.4 walk minks foot ramp3]
 [after 0.9 walk cider foot2 ramp3]
 [clip hunker board/wave_on]

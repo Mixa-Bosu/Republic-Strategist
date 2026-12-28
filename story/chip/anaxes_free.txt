@@ -36,7 +36,7 @@ Minks: The Admiral would have liked this.
 [wait 0.7]
 [walk cider table_2]
 [cam table]
-[wait 0.8]
+[wait 2.4]
 [face cider you]
 [look you cider]
 Cider: Sir, now we're not running for our lives... I'd like you in the Mixoo-1's med bay. The full scanner. It drinks power, but we've got power to spare now.
@@ -58,7 +58,7 @@ Minks: Do it, Chime. Every company gets rebuilt one trooper at a time.
 [label gaps]
 [after 0.2 walk vale table_8]
 [cam war_low]
-[wait 1.2]
+[wait 3.2]
 [look you vale]
 Vale: And when you have a moment, sir, the duty roster. It is mostly gaps.
 Minks: One thing at a time, Vale.
@@ -66,9 +66,9 @@ Vale: That is what I told the roster, sir.
 [jump work]
 
 [label work]
-[after 0.1 walk minks table_5]
+[after 0.1 walk minks table_4]
 [cam table]
-[wait 1.0]
+[wait 1.8]
 [face minks you]
 Minks: Let's get to work, General. Dawnbreaker Company is with you.
 [end]

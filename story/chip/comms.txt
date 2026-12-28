@@ -51,8 +51,8 @@ Chime: ...Fine. Fine! Unit, position, need. Here goes.
 [place ship command canyon]
 [put you table_1]
 [put cider 2.6,4.6,200]
-[put soi table_6]
-[put hunker table_4]
+[put soi table_7]
+[put hunker table_3]
 [pose hunker life/folded]
 [do call hc_navy hc_army]
 [cam call]
@@ -104,7 +104,6 @@ Cross: Names.
 [cam table_far]
 [clip cider gest/idle_sad]
 [after 1.5 clip hunker gest/look_away]
-[after 2.4 walk soi table_7]
 You give him seven names. It takes longer than it should.
 [cam call]
 Cross: They'll be with every regiment in the Outer Rim by tonight. If somebody finds a pod, General, you'll be the first to hear.
@@ -149,7 +148,7 @@ Chime (radio): Sir! They're tracing us! The signal's bouncing all over...
 [view room only]
 [gone you]
 [put chime mid2]
-[put vale back]
+[put vale mid]
 [put minks hall]
 [clip chime rescue/dazed]
 [cam room]

@@ -543,12 +543,17 @@ func worn_at(thing: Node3D, part: String) -> Transform3D:
 ## leaves out what isn't in the picture there: a man flat on his back loses his
 ## head when you look down at him, and Soi lost his sat over his dinner.
 ## `metres` is how far off they may be; never less than a man who bends.
-## (The margin counts in the mesh's own measure, and his is in centimetres: as
-## it stood, 0.7 was 90 metres, and everybody behind you was drawn in full.)
+## (The engine counts it in the mesh's own size, and his are a hundred times
+## smaller than he is: left in metres he was ninety of them wide, and every
+## lamp on the ship lit him, and drew him once more for its shadow.)
 func lies_down(metres: float) -> void:
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
-		var k := mi.global_basis.get_scale().x if mi.is_inside_tree() else 1.0
-		mi.extra_cull_margin = maxf(metres, BENDS) / maxf(k, 0.01)
+		var size := 1.0
+		var n: Node = mi
+		while n is Node3D and n != self:
+			size *= pow(absf((n as Node3D).basis.determinant()), 1.0 / 3.0)
+			n = n.get_parent()
+		mi.extra_cull_margin = maxf(metres, BENDS) / maxf(size, 0.001)
 
 
 ## From his model as it stands at rest to where a bone has carried it (world).
@@ -685,10 +690,15 @@ func gesture(clip: String, blend := 0.3, speed := 1.0, from := 0.0, to := 0.0) -
 	return true
 
 
+static var _unknown := {}                # clips somebody asked for that aren't there (each told once)
+
 ## Which clip he plays until told otherwise (v0.61, his Fighter's), how fast,
 ## and how long he takes to get into it. "" = by his `state` again.
 func drive(clip: String, speed := 1.0, blend := 0.2) -> void:
 	_drive = clip if clip == "" or (_player != null and _player.has_animation(clip)) else ""
+	if _drive != clip and _player != null and not _unknown.has(clip):
+		_unknown[clip] = true
+		push_warning("TrooperRig: he has no clip \"%s\", he just stands" % clip)
 	_drive_speed = speed
 	_drive_blend = blend
 
@@ -2231,13 +2241,22 @@ func bone_pos(key: String) -> Vector3:
 
 ## Which way his chest faces (world space): up when he lies on his back.
 func chest_faces() -> Vector3:
+	return _chest_way(Vector3.BACK)
+
+
+## ... and which way his neck is from there.
+func chest_up() -> Vector3:
+	return _chest_way(Vector3.UP)
+
+
+func _chest_way(way: Vector3) -> Vector3:
+	var mine := global_transform.basis.orthonormalized()
 	if _sk == null or not _bone.has("chest"):
-		return global_transform.basis.z.normalized()
+		return mine * way
 	var i: int = _bone.chest
 	var turn := _sk.get_bone_global_pose(i).basis.orthonormalized() * _sk.get_bone_global_rest(i).basis.orthonormalized().inverse()
 	var b := _sk.global_transform.basis.orthonormalized()
-	var ahead := b.inverse() * global_transform.basis.orthonormalized() * Vector3.BACK
-	return b * (turn * ahead)
+	return b * (turn * (b.inverse() * mine * way))
 
 
 ## Be in the story pose at once (cutscenes build a scene already under way).

@@ -858,7 +858,7 @@ var _lights: Array = []
 func lamps_near(eye: Vector3) -> void:
 	if _lights.is_empty():
 		for l: Light3D in root.find_children("*", "Light3D", true, false):
-			_lights.append([l, l.global_position, l.shadow_enabled, 0.0])
+			_lights.append([l, l.global_position, LampShadows.throws(l), 0.0])
 	var throw := []
 	for e in _lights:
 		var l: Light3D = e[0]
@@ -869,7 +869,7 @@ func lamps_near(eye: Vector3) -> void:
 	throw.sort_custom(func(a, b): return a[3] < b[3])
 	for e in _lights:
 		if e[2]:
-			(e[0] as Light3D).shadow_enabled = throw.find(e) in [0, 1]
+			LampShadows.want(e[0], throw.find(e) in [0, 1])
 
 
 ## How high the ground is.

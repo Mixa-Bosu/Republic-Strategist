@@ -10,7 +10,7 @@
 [helmet minks off]
 [do names minks write]
 [put you bunks_out]
-[walk you bunks_in card_1]
+[walk you bunks_in card_4]
 [cam bunks]
 [fade in 1.4]
 [wait 0.8]

@@ -42,8 +42,8 @@ var _open_t := -1.0
 var _wiping := -1.0
 var _sees := false                # he has seen you
 var _keys_t := -1.0               # Cider at the pod's panel
+var _keyed := 0.0
 var _panel: Node3D
-var _panel_m: ShaderMaterial
 
 
 func build(_args: Array) -> void:
@@ -83,6 +83,7 @@ func build(_args: Array) -> void:
 	# who's here from the start: two droids with their backs to you
 	_soldier("g1", "b1", Vector3(1.35, 0, -2.10), 4.0, "security")
 	_soldier("g2", "b1", Vector3(-0.75, 0, -2.0), -6.0, "")
+	(all.g1 as Soldier).over_to = Vector3(1.15, 0, 0.1)      # (off to the side: Cider has to kneel there)
 	_soldier("minks", "minks", Vector3(-0.5, 0, 7.4), 180.0)
 	_soldier("rook", "rook", Vector3(0.5, 0, 6.9), 180.0)
 	_soldier("cider", "cider", Vector3(0.1, 0, 8.6), 180.0)
@@ -300,8 +301,12 @@ class Soldier:
 	var low := false
 	var down := false
 	var clip := ""                # something he does instead of standing there
+	var clip_at := -1.0           # ... how far into it he is (seconds; -1: it runs by itself)
+	var over := 0.18              # ... and how long he takes to get into it
 	var step := 0.0
 	var place: Node3D
+	var over_to := Vector3.ZERO   # (a droid) where he's thrown, if not where the bolt went
+	var bow: Bow                  # (a man) how he bends to what he works on
 
 	func pos() -> Vector3:
 		return rig.position
@@ -351,7 +356,13 @@ class Soldier:
 			to = atan2(d.x, d.z)
 		if left > 0.3 and speed > 0.4 and (look == null or absf(angle_difference(to, atan2(dir.x, dir.z))) < 1.0):
 			to = atan2(dir.x, dir.z)
-		yaw = lerp_angle(yaw, to, 1.0 - exp(-(9.0 if fast else 6.0) * delta))
+		if bow != null and bow.pod:
+			# (nobody spins round on the spot: he steps round)
+			bow.spin = move_toward(bow.spin, clampf(angle_difference(yaw, to) * 8.0, -4.2, 4.2), 26.0 * delta)
+			yaw += bow.spin * delta
+			bow.turned += absf(bow.spin) * delta
+		else:
+			yaw = lerp_angle(yaw, to, 1.0 - exp(-(9.0 if fast else 6.0) * delta))
 		rig.rotation.y = yaw
 		if rig.body != null:
 			rig.body.aim_at = see
@@ -372,9 +383,133 @@ class Soldier:
 			c = "idle_crouching_aiming" if see != null else "idle_crouching"
 		else:
 			c = "idle_aiming" if see != null else "idle"
-		rig.drive(c, k, 0.18)
+		if c == clip and clip_at >= 0.0:
+			rig.drive_to(c, clip_at, 0.0, over)
+		else:
+			rig.drive(c, k, over if c == clip else 0.18)
+		if bow != null:
+			bow.stands = move_toward(bow.stands, 1.0 if c == clip and not bow.boots.is_empty() else 0.0, delta / 0.45)
+			bow.pod = clip != "" and not bow.boots.is_empty()
+			# (down goes his blaster on his last steps there, or it's through the
+			# pane before he is at it; and it hangs behind him, clear of the pod's foot)
+			bow.gun_down = move_toward(bow.gun_down, 1.0 if bow.pod and left < (1.3 if bow.both else 0.15) else 0.0, delta / 0.45)
+			(rig as TrooperRig).one_hand = Vector3(-0.35, -0.85, -0.40)
+			(rig as TrooperRig).one_hand_w = TrooperRig.ease(bow.gun_down)
+			bow.by_side = bow.gun_down * (1.0 - bow.stands) if bow.pod and bow.both else 0.0
+			if bow.by_side > 0.0:
+				# (and his other hand comes down to his side with it)
+				rig.body.hands = {"l": [rig.global_transform * SIDE, bow.by_side, 0.0,
+						{"fingers": rig.global_basis * Vector3(0.05, -1.0, 0.15).normalized(), "palm": rig.global_basis * Vector3(-1.0, 0.0, 0.1).normalized(), "elbow": Vector3(0.35, -0.2, -0.9), "grip": 0.25}]}
 		if stand != null:
 			stand.position = rig.position - Vector3(0, 0.5 if low else 0.0, 0)
+
+
+## He leans into what he does, from his hips and his back, and his boots stay
+## where they are. Before his BodyLayer: his gun, his head and his hands go
+## with it. Everything goes there by itself, with some weight.
+class Bow:
+	extends SkeletonModifier3D
+	var rig: TrooperRig
+	var lean := 0.0               # how far forward (radians), to his left, and over to his left
+	var turn := 0.0
+	var tip := 0.0
+	var hips := Vector3.ZERO      # where his hips go meanwhile (his own space, metres)
+	var hangs := 1.0              # his arms hang down as he bends (0: they go with his chest)
+	var boots := {}               # "l"/"r" -> where that ankle stands (his own space)
+	var pod := false              # he comes to stand at your pod: no boot of his goes under its rim
+	var stands := 0.0             # how much of that he shows
+	var spin := 0.0               # how fast he's turning there (radians a second), and how far he has
+	var turned := 0.0
+	var gun_down := 0.0           # his blaster's in the one hand, down by his leg
+	var both := false             # ... and the other hand by his side, not before him
+	var by_side := 0.0
+	var quick := 8.0
+	var _breath := randf() * 6.0
+	var _now := [Vector3.ZERO, Vector3.ZERO]
+	var _v := [Vector3.ZERO, Vector3.ZERO]
+
+	func _process_modification_with_delta(delta: float) -> void:
+		var sk := get_skeleton()
+		var dt := minf(delta, 0.05)
+		var want := [Vector3(lean, turn, tip), hips]
+		for i in 2:
+			_v[i] += ((want[i] - _now[i]) * quick * quick - _v[i] * 2.0 * quick) * dt
+			_now[i] += _v[i] * dt
+		_breath += dt
+		var at: Vector3 = _now[0]
+		at += Vector3(0.016 * sin(_breath * 1.5), 0.022 * sin(_breath * 0.62), 0.012 * sin(_breath * 0.81 + 1.0)) * TrooperRig.ease(stands)
+		if at.length() < 0.002 and (_now[1] as Vector3).length() < 0.002 and stands <= 0.0 and not pod:
+			return
+		var to_rig := rig.global_transform.affine_inverse() * sk.global_transform
+		var to_sk := to_rig.basis.orthonormalized().inverse()
+		var legs := {}
+		for s in ["l", "r"]:
+			legs[s] = [rig.bone_at(s + "_foot"), rig.bone_basis(s + "_foot")]
+		var across := (to_sk * Vector3.RIGHT).normalized()
+		var bend := Quaternion(across, at.x)
+		var round := Quaternion((to_sk * Vector3.UP).normalized(), at.y) * Quaternion((to_sk * Vector3.BACK).normalized(), -at.z)
+		var hip: int = rig._bone.pelvis
+		var up := sk.get_bone_parent(hip)
+		var by := to_rig.basis.inverse() * (_now[1] as Vector3)
+		sk.set_bone_pose_position(hip, sk.get_bone_pose_position(hip) + (sk.get_bone_global_pose(up).basis.inverse() * by if up != -1 else by))
+		BodyLayer._turn(sk, hip, Quaternion.IDENTITY.slerp(bend, 0.35) * Quaternion.IDENTITY.slerp(round, 0.25))
+		for e in BodyLayer.BACK:
+			BodyLayer._turn(sk, sk.find_bone(BodyLayer.VB + String(e[0])), Quaternion.IDENTITY.slerp(bend, 0.65 * float(e[1])) * Quaternion.IDENTITY.slerp(round, 0.75 * float(e[1])))
+		for s in ["l", "r"]:
+			BodyLayer._turn(sk, rig._bone[s + "_upper"], Quaternion.IDENTITY.slerp(bend.inverse(), hangs))
+			var on: Vector3 = legs[s][0]
+			if boots.has(s):
+				on = on.lerp(rig.global_transform * (boots[s] as Vector3), TrooperRig.ease(stands))
+				on.y += 0.07 * clampf(absf(spin) * 0.6, 0.0, 1.0) * maxf(0.0, sin(turned * 4.0 + (0.0 if s == "l" else PI))) * stands
+			if pod:
+				var off := Vector3(on.x - MY_POD.x, 0, on.z - MY_POD.z)
+				on += off.normalized() * maxf(0.0, 1.02 - off.length())
+			rig.put_foot(s, on, 1.0, legs[s][1])
+
+
+## A hand that's laid on something turns his whole forearm with it, as far as
+## it goes: left to the wrist alone the glove sits askew on the arm. And the
+## fingers of a flat hand lie side by side.
+class Wrists:
+	extends SkeletonModifier3D
+	var rig: TrooperRig
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		var sk := get_skeleton()
+		for s: String in rig.body.hands:
+			var h: Array = rig.body.hands[s]
+			var w := TrooperRig.ease(float(h[1]))
+			if h.size() < 4 or w <= 0.0:
+				continue
+			var fore: int = rig._bone[s + "_fore"]
+			var hand: int = rig._bone[s + "_hand"]
+			var rest := sk.get_bone_rest(hand)
+			var along := rest.origin.normalized()
+			var lies := sk.get_bone_pose_rotation(hand)
+			var q := lies * rest.basis.get_rotation_quaternion().inverse()
+			var by := wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(along), q.w), -PI, PI) * 0.8 * w
+			sk.set_bone_pose_rotation(fore, (sk.get_bone_pose_rotation(fore) * Quaternion(along, by)).normalized())
+			sk.set_bone_pose_rotation(hand, (Quaternion(along, -by) * lies).normalized())
+			_side_by_side(sk, s, w * smoothstep(0.45, 0.15, float((h[3] as Dictionary).get("grip", 0.3))))
+
+	## How far each may stand off from the middle one (degrees; first his thumb).
+	const OFF := {0: 30.0, 1: 2.0, 3: 2.0, 4: 4.0}
+
+	func _side_by_side(sk: Skeleton3D, s: String, w: float) -> void:
+		var all: Dictionary = rig._finger_chains.get(s, {})
+		if w <= 0.0 or all.size() < 5:
+			return
+		var way := func(f: int, j: int) -> Vector3: return sk.get_bone_global_pose(all[f][j + 1]).origin - sk.get_bone_global_pose(all[f][j]).origin
+		var mid: Vector3 = (way.call(2, 0) as Vector3).normalized()
+		var row := sk.get_bone_global_pose(all[1][0]).origin - sk.get_bone_global_pose(all[4][0]).origin
+		var n := mid.cross(row).normalized()          # out of his palm, or out of the back of his hand
+		for f: int in OFF:
+			for j in 2 if f > 0 else 1:
+				var d: Vector3 = way.call(f, j)
+				d -= n * d.dot(n)
+				var off := mid.signed_angle_to(d.normalized(), n)
+				var keep := clampf(off, -deg_to_rad(OFF[f]), deg_to_rad(OFF[f]))
+				BodyLayer._turn(sk, all[f][j], Quaternion(n, (keep - off) * w))
 
 
 func _soldier(id: String, what: String, at: Vector3, yaw: float, paint := "") -> Soldier:
@@ -398,6 +533,16 @@ func _soldier(id: String, what: String, at: Vector3, yaw: float, paint := "") ->
 	LiveStage.show_up(s.rig)
 	if s.rig.body != null and not s.man:
 		s.rig.body.aim_rate = 5.0
+	elif s.rig.body != null:
+		s.bow = Bow.new()
+		s.bow.rig = s.rig
+		s.rig.hinged = {"l": true, "r": true}
+		var sk: Skeleton3D = s.rig.skeleton()
+		sk.add_child(s.bow)
+		sk.move_child(s.bow, s.rig.body.get_index())      # (his back first, then his gun, his head and his hands)
+		var w := Wrists.new()
+		w.rig = s.rig
+		sk.add_child(w)
 	all[id] = s
 	return s
 
@@ -491,6 +636,8 @@ func _falls(s: Soldier, dir: Vector3, fall := "") -> void:
 		return
 	s.down = true
 	noise("droid_break_deck", s.pos(), 2.0)
+	if s.over_to != Vector3.ZERO:
+		dir = s.over_to
 	if fall == "" and not s.big:
 		var w := DroidWreck.from_rig(s.rig, self, dir * 1.7 + Vector3(0, 0.7, 0), false, func(_x, _z): return 0.05)
 		if w != null:
@@ -568,7 +715,7 @@ func _breach() -> void:
 		noise("hull_hit", null, -3.0, 1.2))
 	# two more, from the sides
 	later(2.2, func():
-		_enter("g3", Vector3(4.15, 0, -1.75), -60.0).go([Vector3(2.7, 0, -1.95)])
+		_enter("g3", Vector3(4.15, 0, -1.75), -60.0).go([Vector3(2.95, 0, -2.10)])
 		all.g3.aim = rook)
 	later(2.9, _shoot.bind("g3", false, Vector3(0.5, 0.3, 0)))
 	later(3.3, _shoot.bind("g3", false, Vector3(-0.4, -0.2, 0)))
@@ -583,13 +730,18 @@ func _breach() -> void:
 	# and Minks is at the glass
 	later(4.2, func():
 		minks.aim = null
-		minks.go([Vector3(-0.55, 0, -2.0), MY_POD + Vector3(-0.10, 0, 1.08)]))
+		minks.go([Vector3(-0.55, 0, -2.0), MY_POD + Vector3(0.0, 0, 1.04)])
+		minks.face = MY_POD + Vector3(0.10, 1, 0)
+		minks.clip = "gest/weight_shift"
+		minks.over = 0.35
+		minks.bow.both = true
+		minks.bow.boots = {"l": Vector3(0.16, 0.11, 0.0), "r": Vector3(-0.12, 0.11, -0.07)})
 	later(4.9, func():
 		rook.aim = null
 		cider.aim = null
-		cider.face = Vector3(4, 1, -2)
+		cider.face = Vector3(-4, 1, -1)      # (the side the last one came in by; not across Rook)
 		rook.face = Vector3(0, 1, 5))
-	later(6.1, func():
+	later(6.0, func():
 		_wiping = 0.0
 		_sees = true)
 	later(6.5, func(): goes("edge", 0.0, 1.5))
@@ -633,32 +785,88 @@ func _glass_hit() -> void:
 	stage.shake(8.0, 0.3)
 
 
-## Minks's hand on your side of the story: his palm goes over the glass, and
-## where it's been you can see him.
+## Minks clears the glass: his palm goes flat onto it, across it and back and
+## across again, from his shoulder, a hand's breadth lower each time, and off it
+## comes. Where it's been you can see him.
+const WIPE_ON := 0.80             # his palm is there (seconds)
+const STROKE := 0.60              # one way across
+const STROKES := [[Vector2(-0.25, 1.82), Vector2(0.11, 1.80)], [Vector2(0.10, 1.685), Vector2(-0.25, 1.69)], [Vector2(-0.24, 1.565), Vector2(0.08, 1.555)]]
+const WIPE_OFF := WIPE_ON + STROKE * 3.0 + 0.06
+const WIPE_GONE := WIPE_OFF + 0.75
+const SIDE := Vector3(0.26, 0.80, 0.10)      # (his left hand when it hangs by his side)
+var _wipe_last := Vector2.ZERO    # where his palm left it
+
+
+## Where his palm is on it (metres round, metres up) so long after it got there.
+static func _across(u: float) -> Vector2:
+	var out := Vector2.ZERO
+	for i in STROKES.size():
+		var k := clampf(u / STROKE - i, 0.0, 1.0)
+		var a: Vector2 = STROKES[i][0]
+		var b: Vector2 = STROKES[i][1]
+		# (it bows upwards: his arm goes round his shoulder. And it's on its way
+		# down to the next one before it has quite stopped)
+		var on := a.lerp(b, smoothstep(0.0, 1.0, k)) + Vector2(0, 0.05 * sin(PI * k))
+		out = on if i == 0 else Vector2(on.x if k > 0.0 else out.x, lerpf(out.y, on.y, smoothstep(-0.13, 0.13, u - i * STROKE)))
+	return out
+
+
 func _wipes(delta: float) -> void:
-	if _wiping < 0.0:
+	if _wiping < 0.0 or _wiping >= WIPE_GONE:
 		return
+	var was := _wiping
 	_wiping += delta
-	var r: TrooperRig = (all.minks as Soldier).rig
+	var u := _wiping
+	var minks: Soldier = all.minks
+	var r: TrooperRig = minks.rig
 	if r.body == null:
 		return
-	var u := _wiping
-	var over := 2.5
-	# in, four strokes, off again
-	var hold := smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(over, over + 0.45, u))
-	var s := clampf((u - 0.25) / (over - 0.35), 0.0, 1.0)
-	var g := Vector2(0.23 * cos(s * TAU * 2.3) * (1.0 - 0.2 * s) + 0.02, 2.02 - 0.52 * s + 0.06 * sin(s * TAU * 2.3))
-	var a := g.x / POD_R
+	if u >= WIPE_GONE:
+		r.body.hands = {}
+		return
+	var g := _across(clampf(u, WIPE_ON, WIPE_OFF) - WIPE_ON) if u < WIPE_OFF else _wipe_last
+	if u < WIPE_OFF:
+		_wipe_last = g
 	var n: Node3D = mine.node
+	var a := g.x / POD_R
 	var out := n.global_basis * Vector3(sin(a), 0, cos(a))
-	var at := n.global_transform * Vector3(sin(a) * POD_R, g.y, cos(a) * POD_R)
-	if u > 0.25 and u < over:
-		wipe(g, 0.125)
-		if int(u * 30.0) % 14 == 0:
-			noise("job_cloth", null, -6.0, 1.2)
-	r.body.hands = {} if hold <= 0.0 else {"l": [at + out * 0.035, hold, 0.0, {"fingers": Vector3(-0.25, 1.0, 0).normalized(), "palm": -out, "elbow": n.global_basis * Vector3(0.6, -0.8, 0.3), "grip": 0.05}]}
-	if _sees:
-		r.body.look_at = _pos
+	var round := n.global_basis * Vector3(cos(a), 0, -sin(a))
+	var at := n.global_transform * Vector3(sin(a) * POD_R, g.y, cos(a) * POD_R) + out * 0.004
+	# (his fingers go on along his forearm: his elbow is out to his left, and follows)
+	var up := (round * (g.x * 0.62 + 0.26) + Vector3.UP * 0.62).normalized()
+	# from his side up to the glass, and down again, by way of the air before
+	# him, or it would go through the pane
+	var me := r.global_transform
+	var comes := u < WIPE_OFF
+	var on := smoothstep(0.0, 1.0, u / WIPE_ON) if comes else 1.0 - smoothstep(0.0, 1.0, (u - WIPE_OFF) / (WIPE_GONE - WIPE_OFF))
+	var side := me * SIDE
+	var half := me * (Vector3(0.18, 1.24, 0.40) if comes else Vector3(0.32, 1.14, 0.43))
+	var p := side.lerp(half, on).lerp(half.lerp(at, on), on)
+	# (no nearer to the pane on the way than the length of his fingers)
+	var axis := n.global_position
+	var flat := Vector3(p.x - axis.x, 0, p.z - axis.z)
+	p += flat.normalized() * maxf(0.0, POD_R + 0.004 + 0.10 * sin(PI * on) - flat.length())
+	var fingers := (me.basis * Vector3(0.08, -1.0, 0.3)).normalized().slerp(up, smoothstep(0.0, 0.9, on))
+	var palm := (me.basis * Vector3(-1.0, 0.1, 0.1)).normalized().slerp(-out, smoothstep(0.1, 0.85, on))
+	# (and as his hand goes over to his other side his elbow stays back by his ribs,
+	# or it would be through the glass)
+	var elbow := Vector3(0.75, -0.65, -0.1).lerp(Vector3(0.55, -0.80, -0.38), smoothstep(-0.20, 0.10, g.x) * on)
+	r.body.hands = {"l": [p, maxf(clampf(u / 0.45, 0.0, 1.0), minks.bow.by_side) * clampf((WIPE_GONE - u) / 0.45, 0.0, 1.0), 0.0,
+			{"fingers": fingers, "palm": palm, "elbow": elbow, "grip": lerpf(0.25, -0.12, on)}]}
+	# his weight's behind it, and his shoulders go with his arm
+	var goes_on := smoothstep(0.0, 1.0, u / 0.5) * (1.0 - smoothstep(WIPE_OFF, WIPE_GONE, u))
+	var high := smoothstep(1.71, 1.86, g.y)      # (up on his toes to the top of it, back from it for the last)
+	minks.bow.lean = lerpf(0.10, 0.27, high) * goes_on
+	minks.bow.turn = (-0.10 - 0.35 * g.x) * goes_on
+	minks.bow.tip = 0.12 * g.x * goes_on
+	minks.bow.hips = Vector3(-0.05 - 0.50 * g.x, lerpf(-0.03, 0.0, high), lerpf(-0.03, 0.08, high)) * goes_on
+	if u > WIPE_ON and u < WIPE_OFF:
+		wipe(g + Vector2(up.dot(round), up.y) * 0.03, 0.115)
+	for i in STROKES.size():
+		if was < WIPE_ON + STROKE * i and u >= WIPE_ON + STROKE * i:
+			noise("job_cloth", null, -5.0, 1.0)
+	# (first he sees to the glass, then to who's behind it)
+	r.body.look_at = null if not _sees else at.lerp(_pos, smoothstep(WIPE_ON + 0.2, WIPE_ON + 0.8, u))
 
 
 ## A small panel on a post: its keys, its light, its cable to the pod's foot.
@@ -671,47 +879,40 @@ func panel(at: Vector3, yaw: float) -> Node3D:
 	var dark := worn(Color("20252b"), 1.2, 0.8, 0.55, 0.3, 0.2)
 	lathe([[0.0, 0.0], [0.15, 0.0], [0.15, 0.025], [0.12, 0.05], [0.045, 0.07], [0.038, 0.10], [0.038, 0.84], [0.0, 0.84]], dark, Vector3.ZERO, 0, 360, 20, n)
 	lathe([[0.050, 0.50], [0.056, 0.52], [0.056, 0.60], [0.050, 0.62]], steel, Vector3.ZERO, 0, 360, 20, n)
-	var top := Node3D.new()
-	top.position = Vector3(0, 0.90, 0.01)
-	top.rotation_degrees.x = 38
-	n.add_child(top)
-	box(Vector3(0.36, 0.055, 0.27), Vector3.ZERO, dark, top)
-	box(Vector3(0.39, 0.03, 0.30), Vector3(0, -0.022, 0), steel, top)
-	var scr := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.30, 0.10)
-	scr.mesh = q
-	scr.material_override = CineKit.shader_mat(BODY, {"seed": 4.0})
-	scr.position = Vector3(0, 0.0295, -0.065)
-	scr.rotation_degrees.x = -90
-	top.add_child(_quiet(scr))
-	_panel_m = CineKit.shader_mat(PANE, {"glow": Vector3(0.55, 0.88, 1.0), "power": 0.75})
-	var warm := CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.62, 0.22), "power": 0.8})
-	for i in 10:
-		_quiet(box(Vector3(0.036, 0.012, 0.026), Vector3(-0.12 + 0.06 * (i % 5), 0.030, 0.022 + 0.045 * int(i / 5.0)), warm if i in [4, 5] else _panel_m, top))
+	pod_keys(n, Vector3(0, 0.90, 0.01))
 	cable([Vector3(0, 0.07, -0.05), Vector3(0.05, 0.05, -0.12), Vector3(0.0, 0.09, -0.24)], 0.022, dark, n)
 	return n
 
 
-## His left hand on its keys.
+## Cider's left hand on its keys, his blaster down by his leg in the other one.
+var _keys_w := 0.0                # how far his hand is there
+
 func _types(delta: float) -> void:
-	if _keys_t < 0.0:
+	if _keys_t < 0.0 and _keys_w <= 0.0:
+		return
+	var r: TrooperRig = (all.cider as Soldier).rig
+	_keys_w = move_toward(_keys_w, 1.0 if _keys_t >= 0.0 else 0.0, delta / (0.6 if _keys_t >= 0.0 else 0.35))
+	r.one_hand = Vector3(-0.30, -0.85, 0.42)
+	r.one_hand_w = TrooperRig.ease(_keys_w)
+	if _keys_w <= 0.0:
+		r.body.hands = {}
 		return
 	var was := _keys_t
-	_keys_t += delta
+	if _keys_t >= 0.0:
+		_keys_t += delta
+		_keyed = _keys_t
 	var top: Node3D = _panel.get_child(2)
 	var beat := 0.34
-	var i := int(_keys_t / beat)
-	var u := fposmod(_keys_t, beat) / beat
+	var i := int(_keyed / beat)
+	var u := fposmod(_keyed, beat) / beat
 	var spot := func(j: int) -> Vector3: return Vector3(-0.09 + 0.06 * ((j * 3 + j / 4) % 4), 0.0, 0.022 + 0.045 * ((j * 7 / 3) % 2))
 	var on: Vector3 = (spot.call(i) as Vector3).lerp(spot.call(i + 1), smoothstep(0.35, 0.95, u))
 	var up := 0.030 + 0.030 * sin(PI * smoothstep(0.2, 1.0, u))
 	var b := top.global_basis.orthonormalized()
-	var body: BodyLayer = (all.cider as Soldier).rig.body
-	# (the palm is what's placed: it's behind the fingertips)
-	body.hands = {"l": [top.global_position + b * (on + Vector3(-0.02, up + 0.020, 0.085)), smoothstep(0.0, 0.5, _keys_t), 0.0,
-			{"fingers": (b * Vector3(0.12, -0.42, -1.0)).normalized(), "palm": (b * Vector3(0, -1, 0.35)).normalized(), "elbow": b * Vector3(-0.7, -0.6, 0.6), "grip": 0.22}]}
-	if int(was / beat) != i and _keys_t > 0.5:
+	# (the palm is what's placed: it's behind the fingertips, on the side his arm comes from)
+	r.body.hands = {"l": [top.global_position + b * (on + Vector3(-0.055, up + 0.020, 0.070)), _keys_w, 0.0,
+			{"fingers": (b * Vector3(0.55, -0.35, -0.80)).normalized(), "palm": (b * Vector3(0.1, -1, 0.35)).normalized(), "elbow": Vector3(0.75, -0.65, -0.15), "grip": 0.22}]}
+	if _keys_t > 0.5 and int(was / beat) != i:
 		noise("switches", _panel.position + Vector3(0, 0.9, 0), -10.0, 1.1 + 0.08 * (i % 3))
 
 
@@ -724,8 +925,9 @@ func _orders() -> void:
 	minks.rig.body.look_at = null
 	_sees = false
 	if _wiping >= 0.0:
-		_wiping = maxf(_wiping, 2.5)      # (the hand comes off the glass)
-	minks.face = Vector3(0.6, 1, 4)
+		_wiping = maxf(_wiping, WIPE_OFF)      # (the hand comes off the glass)
+	# (he turns round when his hand's away from it, not with it)
+	later(maxf(0.0, WIPE_GONE - 0.2 - _wiping) if _wiping >= 0.0 else 0.0, func(): minks.face = Vector3(0.6, 1, 4))
 	rook.face = null
 	rook.aim = null
 	rook.go([Vector3(1.2, 0, 0.7)])
@@ -734,7 +936,7 @@ func _orders() -> void:
 		rook.aim = Vector3(0.0, 1.3, 5.0))
 	later(0.7, func():
 		cider.face = null
-		cider.go([Vector3(0.95, 0, -1.6), MY_POD + Vector3(sin(PANEL_A) * 1.50 + 0.10, 0, cos(PANEL_A) * 1.50)])
+		cider.go([Vector3(0.95, 0, -1.6), MY_POD + Vector3(sin(PANEL_A) * 1.58 + 0.10, 0, cos(PANEL_A) * 1.58)])
 	)
 	later(2.4, func():
 		cider.face = _panel.position + Vector3(-0.12, 0, 0)
@@ -768,7 +970,7 @@ func _step_open(delta: float) -> void:
 		# nothing holds you up any more
 		head_quick = 2.6
 		head_at = MY_POD + Vector3(0.02, 1.24, -0.20)
-		head_see = MY_POD + Vector3(0.1, 0.25, 1.5)
+		head_see = MY_POD + Vector3(0.1, 0.78, 2.6)      # (not so far that you look at the pod's own foot, with nobody on it)
 		head_roll = 0.16
 		breath_every = 2.2
 		breath_deep = 2.2
@@ -817,7 +1019,6 @@ func _fight() -> void:
 	# Cider leaves your pod alone for a moment
 	later(1.5, func():
 		_keys_t = -1.0
-		cider.rig.body.hands = {}
 		cider.aim = a2)
 	later(2.05, _shoot.bind("cider"))
 	later(2.2, _shoot.bind("rook", true))
@@ -855,7 +1056,7 @@ func _fight() -> void:
 		# (that crate won't stop another one)
 		_bits_off(Vector3(2.12, 0.9, 1.42), 8)
 		rook.low = false
-		rook.go([Vector3(1.38, 0, -0.9), Vector3(1.72, 0, -2.35)]))
+		rook.go([Vector3(1.28, 0, -0.9), Vector3(1.10, 0, -2.40)]))
 	later(6.2, func():
 		big.aim = minks
 		minks.low = false)      # (it's close and tall by now: nobody shoots up at it from his knee)
@@ -932,6 +1133,9 @@ func _gathers() -> void:
 	breath_deep = 1.4
 	minks.go([Vector3(-0.85, 0, -2.95)], false)
 	minks.face = MY_POD + Vector3(0, 1, 0)
+	minks.bow.boots = {}
+	minks.clip = "hub/rifle_idle"   # (muzzle to the deck: the fight's over, and that's you he's facing)
+	minks.over = 0.5
 	minks.rig.body.look_at = _pos
 	rook.low = false
 	rook.aim = null
@@ -939,28 +1143,70 @@ func _gathers() -> void:
 	rook.face = Vector3(0, 1, 5)
 	cider.aim = null
 	cider.low = false
-	cider.go([Vector3(1.55, 0, -2.95), MY_POD + Vector3(0.40, 0, 1.44)], false)
+	cider.go([Vector3(1.30, 0, -3.10), HELD_FROM], false)
 	cider.face = MY_POD + Vector3(0, 1, 0)
+	cider.clip = "gest/weight_shift"
+	cider.over = 0.45
+	cider.bow.boots = {"l": Vector3(0.15, 0.11, -0.03), "r": Vector3(-0.15, 0.11, -0.10)}
 	cider.rig.body.look_at = _pos
-	head_see = MY_POD + Vector3(0.40, 1.20, 1.40)
+	cider.rig.body.look_quick = 8.0      # (his head starts gently when he turns to Minks and back)
+	head_see = HELD_FROM + Vector3(0, 1.45, 0)
 	head_quick = 2.0
-	later(1.6, func(): goes("zoom", 0.84, 2.0))
-	later(0.8, func():
-		cider.clip = "idle_crouching"
-		cider.low = true)
-	later(1.5, func():
-		# (a hand held out to you, no further than his arm goes)
-		var to := _pos - cider.pos()
-		var at := cider.pos() + Vector3(0, 0.80, 0) + Vector3(to.x, 0, to.z).normalized() * 0.52 + Vector3(-0.20, 0, 0)
-		var how := {"fingers": Vector3(to.x, 0.16, to.z).normalized(), "palm": Vector3(0.30, 0.95, 0).normalized(), "elbow": Vector3(-0.45, -0.85, 0.2), "grip": 0.12}
-		create_tween().tween_method(func(k): cider.rig.body.hands = {"l": [at + Vector3(0, -0.16 * (1.0 - k), 0), k, 0.0, how]}, 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT))
+	cider.clip_at = 0.5
+	later(0.8, func(): _held = 0.0)
 	later(2.2, func():
 		rook.face = Vector3(0.3, 1.2, -4)
 		done.emit("gather"))
-	later(4.2, func():
-		rook.face = Vector3(0, 1, 5)
-		head_see = MY_POD + Vector3(-0.5, 1.6, 1.8))
-	later(6.2, func(): head_see = MY_POD + Vector3(0.38, 1.20, 1.40))
+	later(4.2, func(): rook.face = Vector3(0, 1, 5))
+	later(6.4, func(): _tells = true)
+	later(6.8, func(): head_see = minks.pos() + Vector3(0.1, 1.55, 0))
+	later(8.3, func(): _tells = false)
+	later(8.6, func(): head_see = HELD_FROM + Vector3(-0.02, 1.45, -0.3))
+
+
+## You come off the padding, and Cider has you: he leans in at the pod's mouth
+## and lays his hand on your shoulder, close enough that his elbow stays bent,
+## and there it stays, whatever your head does.
+const HELD_FROM := MY_POD + Vector3(0.16, 0, 1.04)
+const HELD := MY_POD + Vector3(0.02, 1.27, 0.17)   # where your head is by then
+const SHOULDER := Vector3(-0.19, -0.17, 0.06)      # yours, the right one, from your eyes
+var _held := -1.0
+var _tells := false               # he turns to Minks ...
+var _tell := 0.0                  # ... and how far he has
+
+func _holds(delta: float) -> void:
+	if _held < 0.0:
+		return
+	var was := _held
+	_held += delta
+	var u := _held
+	var cider: Soldier = all.cider
+	var r: TrooperRig = cider.rig
+	var goes_on := smoothstep(0.0, 1.0, u / 0.75)
+	cider.bow.quick = 6.0
+	# (to talk to Minks he comes up a little, and his shoulders go round with his
+	# head: with his chest still over you his neck stood out of its collar)
+	_tell = move_toward(_tell, 1.0 if _tells else 0.0, delta / 0.7)
+	var up := smoothstep(0.0, 1.0, _tell)
+	cider.bow.lean = lerpf(0.86, 0.58, up) * goes_on
+	cider.bow.turn = lerpf(-0.22, 0.30, up) * goes_on
+	cider.bow.hips = Vector3(0, -0.02, lerpf(0.10, 0.17, up)) * goes_on
+	if was < 0.15 and u >= 0.15:
+		head_at = HELD
+		head_quick = 2.6
+	if was < 1.0 and u >= 1.0:
+		noise("job_cloth", null, -9.0, 0.8)
+	# (his hand comes up before his own chest first, then out to you as he leans,
+	# so his elbow's never straight; it's there as you come into it, and goes with
+	# you from then on)
+	var at := (HELD + SHOULDER).lerp(_pos + SHOULDER, smoothstep(0.9, 2.0, u))
+	at = (r.position + Basis(Vector3.UP, cider.yaw) * Vector3(0.24, 1.12, 0.46)).lerp(at, smoothstep(0.3, 1.25, u))
+	r.body.look_at = _pos if not _tells else r.position + Basis(Vector3.UP, cider.yaw + deg_to_rad(46.0)) * Vector3(0, 1.30, 1.5)      # (half round to him, as far as a neck goes)
+	# (an open hand on its way, its fingertips up a little; it closes on the plate when it's there)
+	var there := smoothstep(0.95, 1.35, u)
+	r.body.hands = {"l": [at, clampf((u - 0.05) / 0.8, 0.0, 1.0), 0.0,
+			{"fingers": Vector3(-0.12, lerpf(0.42, 0.10, there), -1.0).normalized(), "palm": Vector3(0.1, -1.0, lerpf(-0.42, -0.10, there)).normalized(),
+			"elbow": Vector3(0.45, -0.9, 0.0), "grip": lerpf(-0.12, 0.22, there)}]}
 
 
 # ---------------------------------------------------------------- a frame
@@ -970,6 +1216,7 @@ func _life(delta: float) -> void:
 		s.tick(delta)
 	_wipes(delta)
 	_types(delta)
+	_holds(delta)
 	_step_open(delta)
 	_fly(delta)
 	_door_on = move_toward(_door_on, _door_want, delta * 1.6)

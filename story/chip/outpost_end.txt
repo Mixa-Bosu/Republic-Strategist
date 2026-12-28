@@ -73,8 +73,8 @@ Minks: This canyon, this outpost... it's a foothold. The first ground we've held
 [cam vista]
 [face you 24,-6]
 [face minks 24,-7]
+[after 1.0 walk soi wall_e3]
 Minks: The droids think this whole world is theirs. Let's dig in under their noses and make this place ours while we work out what comes next.
-[after 4.6 walk soi wall_e3]
 [jump_if pods yes night]
 [cam wall]
 [face minks soi]

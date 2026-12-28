@@ -24,6 +24,8 @@ var crew: CrewBody
 var on := false
 var clip := ""
 var _off: Headless
+var _cloak: Array = []
+var _pieces := -1
 var _shade: MeshInstance3D
 var _turn := 0.0              # radians the hips are turned from where you look
 
@@ -61,12 +63,20 @@ func show(yes: bool) -> void:
 	_shade.visible = yes
 	rig.visible = yes
 	clip = ""
-	# (the cloak hangs over all you'd see of yourself)
-	for m: MeshInstance3D in rig.find_children("poncho*", "MeshInstance3D", true, false):
-		m.visible = not yes
+	tidy()
 	if not yes:
 		rig.skeleton().set_bone_pose_scale(rig._bone.head, Vector3.ONE)
 		rig.clip_speed(1.0)
+
+
+## The cloak hangs over all you'd see of yourself. (Again whenever he has been
+## dressed anew: lying down his helmet comes off.)
+func tidy() -> void:
+	if rig.get_child_count() != _pieces or _cloak.any(func(m: Variant) -> bool: return not is_instance_valid(m)):
+		_pieces = rig.get_child_count()
+		_cloak = rig.find_children("poncho*", "MeshInstance3D", true, false)
+	for m: MeshInstance3D in _cloak:
+		m.visible = not on
 
 
 ## On your feet: they go where you go.

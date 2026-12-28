@@ -11,9 +11,9 @@
 [cam med]
 [walk you scan_lie]
 [wait 1.0]
-[cam scan]
 Cider: Lie back, sir. Arms by your sides. This one takes a while.
 [wait_for you]
+[cam scan]
 [wait 2.0]
 [comms cider]
 Cider: Hunker? We're starting.

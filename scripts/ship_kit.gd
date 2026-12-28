@@ -263,6 +263,7 @@ static func soften(l: Light3D, shadow: bool) -> void:
 	l.distance_fade_begin = 40.0
 	l.distance_fade_length = 6.0
 	l.distance_fade_shadow = 8.0
+	LampShadows.mind(l)
 
 
 ## What shiny metal in a room reflects: the room itself, captured once.

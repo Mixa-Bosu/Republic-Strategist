@@ -491,19 +491,36 @@ static func wreck(opts := {}) -> CineShot:
 	_planet(s, o, Vector3(W * 3.0, -W * 5.0, -W * 9.0), W * 4.5)
 	var blasts := CineKit.Blasts.new()
 	big.add_child(blasts)
+	# Her hull, ready to break in two just before her tower.
+	var split := CineBreak.of(big, 0.045)
+	var after: Array = []                # what blows up once she has broken: on the bow, on the stern
+	for i in 2:
+		var more := CineKit.Blasts.new()
+		if split == null:
+			big.add_child(more)
+		else:
+			(split.bow if i == 0 else split.stern).add_child(more)
+			more.position.z = -0.045 * W
+		after.append(more)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31
 	# She goes from the reactor outwards: small fires first, then the big one.
 	var booms: Array = []
+	# (over her deck as it is: thin and low towards the bow, high at the tower, low
+	# again behind it. Nothing burns in the air over her)
+	var low := func(y: float, along: float) -> float: return y * 0.25 + (remap(clampf(along, -0.4, 0.05), -0.4, 0.05, -0.05, -0.012) if along < 0.08 else (0.03 if along < 0.28 else -0.018))
 	for i in 16:
 		var when := 0.15 + 0.2 * i + rng.randf() * 0.2
 		var along := rng.randf_range(-0.38, 0.4)
-		blasts.add(Vector3(rng.randf_range(-0.1, 0.1) * (0.5 - along), rng.randf_range(0.0, 0.06), along) * W, when, W * rng.randf_range(0.08, 0.2))
+		blasts.add(Vector3(rng.randf_range(-0.1, 0.1) * (0.5 - along), low.call(rng.randf_range(0.0, 0.06), along), along) * W, when, W * rng.randf_range(0.08, 0.2))
 		if i % 3 == 0:
 			booms.append([when, "boom_far", -8.0 + i * 0.3])
 	var end_at := 2.6
 	blasts.add(Vector3(0, 0.02, 0.12) * W, end_at, W * 0.9, Color(1.0, 0.8, 0.55))
 	blasts.add(Vector3(0, 0.02, -0.15) * W, end_at + 0.35, W * 0.7, Color(1.0, 0.7, 0.4))
+	var to_us := big.transform.basis.inverse() * -big.position.normalized()
+	for b in blasts.items.slice(-6):         # (big ones: over her, on our side of her tower, or it cuts them up)
+		b.node.position = Vector3(b.node.position.x * 0.3, 0.0, b.node.position.z * 0.5) + to_us * 0.17 * W
 	booms.append([end_at, "boom_ship", 0.0])
 	s.sounds = booms
 	# What is left of her: plates and spars thrown out from the break.
@@ -528,17 +545,23 @@ static func wreck(opts := {}) -> CineShot:
 	var fires: Array = []
 	for i in 6:
 		var fire := CineKit.glow(W * rng.randf_range(0.12, 0.3), Color(1.0, 0.5, 0.22), 0.0, 0.5)
-		fire.position = Vector3(rng.randf_range(-0.05, 0.05), rng.randf_range(0.0, 0.04), -0.3 + 0.13 * i) * W
-		big.add_child(fire)
+		fire.position = Vector3(rng.randf_range(-0.05, 0.05), low.call(rng.randf_range(0.0, 0.04), -0.3 + 0.13 * i), -0.3 + 0.13 * i) * W
+		(after[0 if fire.position.z < 0.045 * W else 1] as Node3D).add_child(fire)
 		fires.append([fire, rng.randf() * 6.0])
 	for i in 14:
-		blasts.add(Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(0.0, 0.05), rng.randf_range(-0.35, 0.35)) * W, end_at + 0.9 + i * 1.7 + rng.randf(), W * rng.randf_range(0.1, 0.24))
+		var where := Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(0.0, 0.05), rng.randf_range(-0.35, 0.35))
+		where.y = low.call(where.y, where.z)
+		(after[0 if where.z < 0.045 else 1] as CineKit.Blasts).add(where * W, end_at + 0.9 + i * 1.7 + rng.randf(), W * rng.randf_range(0.1, 0.24))
 	var start := big.position + big.transform.basis * Vector3(0.0, -0.04 * W, -0.2 * W)
 	s.step(func(t: float, _dt: float):
 		blasts.frame(t)
+		for more: CineKit.Blasts in after:
+			more.frame(t)
 		var broke := maxf(t - end_at, 0.0)
+		if split != null:
+			split.frame(broke, t)
 		# Her back breaks: she rolls away slowly and goes dark.
-		big.rotation_degrees = Vector3(4.0 + broke * 2.5, 62.0 + t * 0.6, -8.0 - broke * 4.0)
+		big.rotation_degrees = Vector3(4.0 + broke * 1.2, 62.0 + t * 0.6, -8.0 - broke * 2.0)
 		CineKit.throttle(big, clampf(1.0 - t / 1.2, 0.0, 1.0))
 		for f in fires:
 			CineKit.set_power(f[0], CineKit.ramp(broke, 0.0, 0.8) * (0.7 + 0.3 * sin(t * 7.0 + float(f[1])) * sin(t * 2.3 + float(f[1]) * 2.0)))

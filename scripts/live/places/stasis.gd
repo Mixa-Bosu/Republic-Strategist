@@ -657,6 +657,32 @@ void fragment() {
 "
 
 
+## What a pod is worked with: a sloped plate, who's in it on the screen, and
+## two rows of keys.
+func pod_keys(up: Node3D, at: Vector3, yaw := 0.0) -> Node3D:
+	var steel := worn(Color("5d666e"), 1.2, 0.9, 0.5, 0.45, 0.25)
+	var dark := worn(Color("20252b"), 1.2, 0.8, 0.55, 0.3, 0.2)
+	var top := Node3D.new()
+	top.position = at
+	top.rotation_degrees = Vector3(38, yaw, 0)
+	up.add_child(top)
+	box(Vector3(0.36, 0.055, 0.27), Vector3.ZERO, dark, top)
+	box(Vector3(0.39, 0.03, 0.30), Vector3(0, -0.022, 0), steel, top)
+	var scr := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.30, 0.10)
+	scr.mesh = q
+	scr.material_override = CineKit.shader_mat(BODY, {"seed": 4.0})
+	scr.position = Vector3(0, 0.0295, -0.065)
+	scr.rotation_degrees.x = -90
+	top.add_child(_quiet(scr))
+	var cool := CineKit.shader_mat(PANE, {"glow": Vector3(0.55, 0.88, 1.0), "power": 0.75})
+	var warm := CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.62, 0.22), "power": 0.8})
+	for i in 10:
+		_quiet(box(Vector3(0.036, 0.012, 0.026), Vector3(-0.12 + 0.06 * (i % 5), 0.030, 0.022 + 0.045 * int(i / 5.0)), warm if i in [4, 5] else cool, top))
+	return top
+
+
 ## Nothing that glows throws a shadow.
 static func _quiet(m: MeshInstance3D) -> MeshInstance3D:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -818,6 +844,10 @@ func build(_args: Array) -> void:
 	pane_to(mine, 1.0)
 	_air = cold(mine.node, Vector3(0, 2.44, 0.42))
 	look_through(mine)
+	# (what he shuts it with, on a stalk out of the pod's foot, where his hand comes down)
+	var by := deg_to_rad(-44.0)
+	pod_keys(mine.node, Vector3(sin(by) * 0.80, 1.185, cos(by) * 0.80), -44.0).scale = Vector3.ONE * 0.8
+	lathe([[0.0, 0.24], [0.045, 0.24], [0.045, 0.29], [0.026, 0.31], [0.026, 1.14], [0.0, 1.14]], worn(Color("20252b"), 1.2, 0.8, 0.55, 0.3, 0.2), Vector3(sin(by) * 0.765, 0, cos(by) * 0.765), 0, 360, 16, mine.node)
 	droid("droid", "tactical", mark("tac", MINE + Vector3(-0.35, 0, -2.15), 10.0))
 	droid("guard", "b1", mark("guard", Vector3(X - 2.6, 0, -1.7), 60.0), "security")
 	droid("guard2", "b1", mark("guard2", Vector3(X + 2.9, 0, -2.5), -70.0), "security")

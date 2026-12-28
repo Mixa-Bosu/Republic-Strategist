@@ -446,7 +446,7 @@ func _cameras() -> void:
 	camera("room", Vector3(2.95, 2.5, 2.4), Vector3(-0.75, 0.95, -1.3), 58.0, AABB(Vector3(-4, -1, -4), Vector3(8, 4, 7)))
 	camera("close", Vector3(1.0, 1.66, 2.35), Vector3(-1.4, 1.32, -0.9), 46.0)
 	camera("desk", Vector3(-2.0, 1.62, -1.75), Vector3(0.5, 1.25, 0.5), 54.0)
-	camera("door", Vector3(1.7, 2.3, -1.9), Vector3(-1.5, 1.15, 1.9), 56.0)
+	camera("door", Vector3(2.35, 2.1, -0.75), Vector3(-1.55, 1.15, 1.25), 52.0)
 
 
 # ---------------------------------------------------------------- what it does
@@ -485,10 +485,34 @@ func _in_light() -> void:
 	m.set_shader_parameter("strength", 1.3)
 	for g: MeshInstance3D in _you.find_children("*", "MeshInstance3D", true, false):
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if g.material_override is ShaderMaterial:
+			g.material_override = _cloth_of_light(g.material_override, m)
+		elif g.material_override != null:
+			g.material_override = m
 		for i in g.mesh.get_surface_count() if g.mesh != null else 0:
 			g.set_surface_override_material(i, m)
 		g.material_overlay = null
 	on_air = ["you"]
+
+
+static var _light_cloth: Shader
+
+## Your cloak in light: its own cloth (its shader lays it round you), the
+## hologram's paint, and nothing where it's torn.
+static func _cloth_of_light(cloth: ShaderMaterial, light: ShaderMaterial) -> ShaderMaterial:
+	if _light_cloth == null:
+		var c := cloth.shader.code
+		var h := light.shader.code
+		var ends := c.rfind("}", c.find("void fragment()") - 1)
+		_light_cloth = Shader.new()
+		_light_cloth.code = c.left(ends).replace("render_mode cull_disabled;", h.substr(h.find("render_mode"), h.find("void vertex()") - h.find("render_mode"))) \
+			+ "	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n}\n" \
+			+ h.substr(h.find("void fragment()")).replace("void fragment() {", "void fragment() {\n	if (texture(paint, UV).a < 0.5) { discard; }")
+	# (the sheet's own material: its knots are laid through it every frame)
+	var m := cloth if bool(cloth.get_shader_parameter("hangs")) else cloth.duplicate() as ShaderMaterial
+	m.shader = _light_cloth
+	m.set_shader_parameter("strength", light.get_shader_parameter("strength"))
+	return m
 
 
 func _burnt(already: bool) -> void:

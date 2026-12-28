@@ -26,8 +26,12 @@ const BY := Vector3(0.30, 1.24, 0.36)        # his hand comes up past here
 const UP := 0.66                             # seconds to it, and off it again
 const DOWN := 0.7
 ## The set on his right forearm: how his upper arm and his forearm lie (x is
-## out from his side), and which way the set faces. Talking into it, pressing it.
-const TALK := [Vector3(0.22, -0.78, 0.58), Vector3(-0.62, 0.66, 0.42), Vector3(0.1, 0.35, -0.9)]
+## out from his side), and which way the set faces: pressing it.
+const MOUTH := Vector3(0.015, -0.175, 0.19)  # talking: his wrist, from the root of his head ...
+const RIBS := Vector3(-0.6, -1.0, 0.25)      # ... which way his elbow is ...
+const TO_HIM := Vector3(0.0, 0.8, -0.6)      # ... which way the set faces ...
+const LOOSE_HAND := [0.3, 0.42, 0.5, 0.56, 0.6]   # ... how far each finger is shut, his thumb first ...
+const TILT := Vector2(0.22, 0.05)            # ... and how far his head bends to it, down and to that side
 const TAP := [Vector3(0.35, -0.8, 0.45), Vector3(-0.85, 0.42, 0.32), Vector3(-0.1, 0.9, 0.05)]
 const BENT := Vector3(0.85, -0.6, 0.2)       # the elbow of the hand that comes over: out from his side, low
 const TAP_AT := 0.95                         # into tap(): the button goes down ...
@@ -42,6 +46,8 @@ var stays := 0.0              # he keeps it there a moment, in case he goes on
 var press := 9.0              # seconds since his fingers got there
 var t := 99.0                 # into tap()
 var clock := 0.0
+var since := 0.0              # seconds since that arm set off
+var _bends := 1.0             # how much of the bend his head has: all of it while he looks at the set
 var _kit: CineLaat.Kit
 var _was := {}                # each joint's two ends as they were a frame ago, and when
 
@@ -90,13 +96,14 @@ func apply(delta: float) -> void:
 		press = 0.0
 	press += delta
 	arm = move_toward(arm, 1.0 if on and not m.hat else 0.0, delta / (UP if on else DOWN))
+	since = since + delta if arm > 0.0 else 0.0
 	# (his elbows turned the way his arms bend)
 	var hinged: Dictionary = m.man.hinged
 	m.man.hinged = {"l": true, "r": true}
 	if u > 0.0:
 		_ear(TrooperRig.ease(u))
 	if arm > 0.0:
-		_wrist(TALK, TrooperRig.ease(arm))
+		_talk(TrooperRig.ease(arm), delta)
 	if t < TAP_ALL:
 		t += delta
 		_tap()
@@ -188,7 +195,6 @@ func _two() -> void:
 ## turned the way it says.
 func _wrist(how: Array, w: float) -> void:
 	var rig := m.man
-	var sk := rig.skeleton()
 	var b := rig.global_transform.basis.orthonormalized()
 	var keep := rig._arm_as_is("r")
 	var out := func(v: Vector3) -> Vector3: return Vector3(-v.x, v.y, v.z)
@@ -198,21 +204,51 @@ func _wrist(how: Array, w: float) -> void:
 	var up: Vector3 = b * (out.call(how[0]) as Vector3).normalized()
 	var fore: Vector3 = b * (out.call(how[1]) as Vector3).normalized()
 	rig._reach("r", a + up * a.distance_to(e) + fore * e.distance_to(h), fore, out.call(how[0]), 0.0)
-	# (the arm rolled about itself until the set faces the right way)
-	var i: int = rig._bone.r_fore
-	var g := sk.get_bone_global_pose(i)
-	var to_sk := sk.global_transform.basis.orthonormalized().inverse()
-	var axis := (sk.get_bone_global_pose(rig._bone.r_hand).origin - g.origin).normalized()
-	var has := -g.basis.orthonormalized().z
-	var want: Vector3 = to_sk * (b * (out.call(how[2]) as Vector3))
-	has -= axis * has.dot(axis)
-	want -= axis * want.dot(axis)
-	var rolled := Basis(axis, has.normalized().signed_angle_to(want.normalized(), axis)) * g.basis
-	sk.set_bone_pose_rotation(i, (sk.get_bone_global_pose(sk.get_bone_parent(i)).basis.inverse() * rolled).get_rotation_quaternion())
+	_roll(b * (out.call(how[2]) as Vector3))
 	rig._grip("r", 0.45)
 	if w < 0.999:
 		for j in keep:
 			_part_way("wrist", j, keep[j], w)
+
+
+## The set up before his mouth, w of the way there: his forearm across his
+## chest, his hand loose, his elbow by his ribs, and his head bent to it a
+## little, more while he looks at it than when he looks up in between.
+func _talk(w: float, delta: float) -> void:
+	var rig := m.man
+	var sk := rig.skeleton()
+	var b := rig.global_transform.basis.orthonormalized()
+	var keep := rig._arm_as_is("r")
+	rig._reach("r", rig.bone_pos("head") + b * MOUTH * rig.size(), Vector3.UP, RIBS, 1.0)
+	_roll(b * TO_HIM)
+	for i in LOOSE_HAND.size():
+		rig.curl_finger("r", i, LOOSE_HAND[i])
+	if w < 0.999:
+		for j in keep:
+			_part_way("wrist", j, keep[j], w)
+	_bends = lerpf(_bends, 1.0 if _down() else 0.45, 1.0 - exp(-4.0 * delta))
+	var to_sk := sk.global_transform.basis.orthonormalized().inverse() * b
+	BodyLayer._turn(sk, rig._bone.head, Quaternion((to_sk * Vector3.BACK).normalized(), TILT.y * w) * Quaternion((to_sk * Vector3.RIGHT).normalized(), TILT.x * _bends * w))
+
+
+## Is he looking at the set just now? As he starts, and now and then after that.
+func _down() -> bool:
+	return since < 1.3 or fposmod(since - 1.3 + float(absi(hash(m.id)) % 10) * 0.1, 5.6) > 4.2
+
+
+## His right forearm rolled about itself until the set on it faces that way (the world's).
+func _roll(faces: Vector3) -> void:
+	var rig := m.man
+	var sk := rig.skeleton()
+	var i: int = rig._bone.r_fore
+	var g := sk.get_bone_global_pose(i)
+	var axis := (sk.get_bone_global_pose(rig._bone.r_hand).origin - g.origin).normalized()
+	var has := -g.basis.orthonormalized().z
+	var want := sk.global_transform.basis.orthonormalized().inverse() * faces
+	has -= axis * has.dot(axis)
+	want -= axis * want.dot(axis)
+	var rolled := Basis(axis, has.normalized().signed_angle_to(want.normalized(), axis)) * g.basis
+	sk.set_bone_pose_rotation(i, (sk.get_bone_global_pose(sk.get_bone_parent(i)).basis.inverse() * rolled).get_rotation_quaternion())
 
 
 func _tap() -> void:
@@ -250,5 +286,7 @@ func _tap() -> void:
 ## Where his eyes go while he does it.
 func look_at() -> Variant:
 	if t < TAP_AT + 0.45 and m.man != null:
+		return m.man.bone_pos("r_hand")
+	if arm > 0.25 and talks and _down() and m.man != null:
 		return m.man.bone_pos("r_hand")
 	return null

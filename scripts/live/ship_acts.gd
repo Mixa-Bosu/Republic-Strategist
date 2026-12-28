@@ -182,6 +182,7 @@ func _has(id: String, what: String) -> Node3D:
 	place.add_child(n)
 	LiveStage.show_up(n)
 	things[id] = [what, n]
+	man(id).full = true
 	_loose(man(id), true)
 	_lay(id, n, what, "low")
 	return n
@@ -212,6 +213,8 @@ func _lose(id: String) -> void:
 	_round.erase(n)
 	n.queue_free()
 	things.erase(id)
+	if man(id) != null:
+		man(id).full = false
 	_how.erase(id)
 	_loose(man(id), false)
 

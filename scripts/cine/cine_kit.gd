@@ -310,7 +310,7 @@ static func ship(kind: String, length := 0.0, engines := true, lights := true) -
 		var n := 0
 		for e in si.get("engines", []):
 			n += 1
-			holder.add_child(engine(Vector3(float(e[0]), float(e[1]), float(e[2])) * length, float(e[3]) * length, glow, float(n) * 1.7))
+			holder.add_child(engine(Vector3(float(e[0]), float(e[1]), float(e[2])) * length, float(e[3]) * length, glow, float(n) * 1.7), true)      # (named engine, engine2 ...: throttle() goes by it)
 	var lamp_kind := String(si.get("lamps", kind))
 	if lights and model != null and LAMPS.has(lamp_kind):
 		holder.add_child(Lamps.new(LAMPS[lamp_kind], length, float(si.metres)))

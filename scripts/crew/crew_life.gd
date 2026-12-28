@@ -33,14 +33,16 @@ const RUNS := {
 ## Who runs how (Casper, Dec 24: "make sure they're not all running the same",
 ## and Dec 25, on what that had become: "the running looks goofy on everyone").
 ## So they all run as people run who mean it, off the clips that look like it,
-## and what's each man's own is small. Not "low", "pump", "dash" and "jog" (bent
+## and what's each man's own is small. Not "low", "dash" and "jog" (bent
 ## double), nor "lumber", "stiff", "hurry", "loose" and "eager" (a walk with
-## swinging arms).
+## swinging arms). ("pump" was one of the bent ones until crew_run.gd stood
+## everybody up in his run. Rook has it now, and only you have "drive".)
 ## `run` is the clip, `pace` how fast next to the others, `step` his steps next
 ## to the clip's (more: quicker and shorter ones). The rest is his own on top
 ## of it (scripts/crew/crew_run.gd), in degrees unless it says otherwise:
-## lean (forward), sit (metres lower), swing (of his arms, times), elbows
-## (out), fold (more bent), reach (his arms further ahead), twist and roll (of
+## lean (forward, on top of the little that everybody has), sit (metres lower),
+## swing (of his arms, times), elbows (out), fold (more bent), fists (how shut
+## his hands are, 0 to 1), reach (his arms further ahead), twist and roll (of
 ## his shoulders), bounce (times), lift (his boots, times), wide (metres), bob
 ## and chin (of his head; chin down is more), limp (0 to 1, below 0 the right
 ## leg), port (his rifle higher), heavy (how his boots sound, -1 to 1).
@@ -50,17 +52,17 @@ const RUNNERS := {
 	# steady: he could go on like this all day
 	"uro": {"run": "steady", "bounce": 0.9, "heavy": 0.2},
 	# quick, and into it
-	"rook": {"run": "drive", "pace": 1.04, "step": 1.05, "lean": 2.0, "fold": 4.0, "chin": 1.0, "heavy": -0.4, "port": -8.0},
+	"rook": {"run": "pump", "pace": 1.04, "step": 0.95, "lean": 3.0, "swing": 0.85, "chin": 1.0, "heavy": -0.4, "port": -8.0},
 	# (Soi) he has somewhere to be: long legs
 	"tessek": {"run": "long", "pace": 1.03, "step": 1.04, "swing": 1.1, "lean": 1.0},
 	# (Cider) short steps, his arms close to him
-	"pike": {"run": "tight", "pace": 0.98, "step": 1.05, "swing": 0.95, "elbows": -2.0, "fold": 4.0, "chin": 2.0, "lean": 1.0, "heavy": -0.3},
+	"pike": {"run": "tight", "pace": 0.98, "step": 1.05, "swing": 0.95, "elbows": -2.0, "fold": -12.0, "chin": 2.0, "lean": 1.0, "heavy": -0.3},
 	# (Marker) light on his feet
 	"sully": {"run": "light", "pace": 1.02, "bounce": 1.12, "lift": 1.1, "chin": -2.0, "heavy": -0.9, "port": 6.0},
 	# loose: his arms go a little further than they need to
 	"halves": {"run": "easy", "pace": 0.98, "step": 0.97, "swing": 1.15, "fold": -12.0, "elbows": 5.0, "roll": 1.5, "bob": 1.0, "lift": 1.05},
 	# a lot of him: wide elbows, his shoulders roll
-	"dumpling": {"run": "roll", "pace": 0.95, "step": 1.06, "elbows": 9.0, "roll": 2.5, "wide": 0.02, "chin": 1.0, "heavy": 1.0},
+	"dumpling": {"run": "roll", "pace": 0.95, "step": 0.98, "elbows": 9.0, "roll": 2.5, "wide": 0.02, "chin": 1.0, "heavy": 1.0},
 	# (Bell) off his shoulders
 	"torque": {"run": "across", "pace": 0.98, "elbows": 7.0, "roll": 2.0, "twist": 3.0, "heavy": 0.6},
 	"chime": {"run": "light", "pace": 1.04, "step": 1.05, "lean": 2.0, "swing": 1.1, "chin": -2.0, "heavy": -0.4},
@@ -76,7 +78,7 @@ const RUNNERS := {
 	"starrs": {"run": "steady", "step": 1.05, "fold": 4.0, "lean": 1.0},
 	# older than they are, and a knee that knows it
 	"jorgensen": {"run": "across", "pace": 0.94, "step": 1.04, "fold": 6.0, "elbows": 4.0, "lean": 2.0, "limp": -0.25, "heavy": 0.5, "port": 3.0},
-	"you": {"run": "drive", "pace": 1.03, "lean": -1.0, "swing": 1.0, "chin": -1.0},
+	"you": {"run": "drive", "pace": 1.03, "step": 0.97, "lean": -1.0, "swing": 1.1, "fold": -6.0, "chin": -1.0},
 }
 ## Somebody who isn't one of those has one of these, always the same.
 const ANYBODY := ["steady", "easy", "roll", "long", "wary", "drive", "across", "tight", "light", "spring", "neat"]

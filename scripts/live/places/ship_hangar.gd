@@ -342,7 +342,7 @@ func _light(delta: float, now := false) -> void:
 		for e in _lights.key:
 			var l: Light3D = e[0]
 			var d := (l.get_meta("on") as Vector3).distance_to(mid)
-			l.shadow_enabled = l.visible and (_inside > 0.5 or d <= least or d < 7.0)
+			LampShadows.want(l, l.visible and (_inside > 0.5 or d <= least or d < 7.0))
 	for b in _beacons:
 		var hub: Node3D = b[0]
 		hub.visible = _red > 0.01 and _inside < 0.5

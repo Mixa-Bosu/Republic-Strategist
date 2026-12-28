@@ -3,12 +3,33 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
-## v0.219 (Dec 28): The door in the wrecked shuttle
-Casper: "Can we fix the sound effect on the door going down in the wreck.mp4, it sounds off". And his picks from the page: the traffic and the cutting torch stay version A.
+## v0.219 (Dec 28): The opening, looked over again
+Casper, after playing the opening: "In the republic high command scene when they salute they salute with their guns to their head", "Ciders arm is still bending weird when he grabs you from the pod", "Crowe isnt actually sitting on the chair in the pod", "The way the admiral uses comms raising his hand like that looks super goofy", "When I press V to toggle the camera I go invisible", and "Do a full bug scan of the opening part and see if you can find anything to fix".
 
-- **The door sounds like what it does.** It groans open a hand's breadth and clunks to a stop, ticks and strains while it is stuck, lets go with a hiss, scrapes faster the faster it falls, and hits the ground as a heavy slab that bounces once.
-- Before, a wailing tone lay over all of it, 15 dB louder than the door. It began before the door moved and went on after it had landed, and the thud was too low for small speakers.
-- **The same wail is gone from the moment she settles** and the trooper loses his footing. Her hull groans there now.
+- **A man with a rifle salutes with his empty hand.** The rifle goes into his left one first and comes back after. The trooper with the stiff leg stands on both of them.
+- **The first corridor is yours to walk.** It used to carry you to the bridge by itself.
+- **V is explained at the start.** A card says what V does and that you can walk. It comes back in later scenes until you have pressed it once, and it's on the Help page.
+- **V no longer leaves you invisible** when you go back to the corner camera. And where you lie down or sit (the medbay's table, the cockpit, a bunk) your own eyes lie or sit there too.
+- **The chair where you get the chip** is closed all round and has proper clamps. You can look where you like.
+- **Cider's hand comes to rest on your shoulder.** He lowers his blaster, leans in and lays an open hand there, with his elbow where an elbow goes. **Minks wipes the glass with a flat palm,** three broad strokes with his weight behind them.
+- **The Admiral on comms** holds his forearm across his chest and speaks into his wrist. Whoever has a hand at his helmet no longer waves the other one about while he talks.
+- **Crowe sits in the escape pod and Starrs in his chair.** Both have new, padded seats made to a man who sits in them, and Starrs keeps his hand on the switch he is holding.
+- **The Bastion's corridor and pod bay are whole.** The wall pieces no longer stick through each other where two of them meet, the holes at the foot of the ribs are closed and the rails end where the door begins.
+- **Everybody runs upright.** The runs came from people built another way, so our men ran half sitting. Their hips ride high now, the leg behind them stretches, the hands are loose fists, and two men who run at each other make room. Rook has a run of his own.
+- **Minks looks at his book** while he writes in it, and his arm stays out of his chest. **Whoever reads a datapad has one in his hand,** Cider with his scrapes first of all. **Chime types while he looks down** and keeps his hands still while he looks up.
+- **Lamps light the men they are next to.** The game took every clone for ninety metres wide, so every lamp on the whole ship shone on every man, he was drawn once more for each, and now and then one of them went black or dark orange for a moment. Fixed for every clone in the game. Scenes with many men draw 5 to 22 percent faster for it (measured in five places on the Bastion).
+- **Nobody hides behind anybody.** Minks stands between you and the Admiral instead of right behind one of you, the droid in the lab no longer covers the doctor, Soi stands clear of High Command's pictures, and Marker can be seen through the slot of glass. Whoever speaks is in the picture before he opens his mouth.
+- **In first person you see what happens.** Your eyes go to the beam that comes down and to the bulkhead as it falls. The blast shakes the picture and no longer folds your own body up into it.
+- **"Move, move, move!"** Everybody starts running while Soi is still shouting it.
+- **The Mixoo-1 leaves the hangar in full view:** she lifts, slides out sideways and the dust blows in over the deck's edge. While she was parked there her window showed space and a planet. Now the hangar's wall stands outside.
+- **The Bastion breaks in two.** The big blast tears her open in the middle, you see her decks glow in the break, and the bow and the stern drift apart, each with its own fires. Before, she turned over in one piece (`scripts/cine/cine_break.gd`, works for any ship). **Her engines go out** as she does it (one of the eight did, before), and the fires burn on her hull instead of over it. Every ship in every cutscene that turns its engines up or down does it with all of them now.
+- **You see yourself go down** at the holotable when the pain comes. Hunker and Bell stand close enough to reach the keys they press.
+- **After the fight for your pod** Minks holds his rifle muzzle down as he turns to you, Cider covers the side the last droid came from, and he turns to Minks with his shoulders and not just his neck.
+- **In first person** you stay aboard as the Mixoo-1 leaves. She used to fly off without you, from under your feet. And when the pain comes your eyes go down with you onto one knee, with the horizon level.
+- **You lie down on the scanner and get up again** over the edge of it, on the side you walk away from. Before, you were on it and then beside it.
+- **The hologram's cloak is made of light too** at the outpost, and it still moves. It used to be plain cloth over a blue man.
+- **Seen from a better place:** whoever speaks is no longer behind somebody else or outside the picture in the hangar, the pod bay, the medbay, the canyon, the outpost, its command room and the bunk room at night.
+- Also: a lamp too far off to throw a shadow no longer turns whoever it shines on black (`scripts/lamp_shadows.gd`, for everything lit with `ShipKit`). Words never land under the V card. The doctor who shuts your pod has keys to press. A guard no longer stands exactly behind Minks's head. At the camp you look at your ship while the text speaks of her.
 
 ## v0.218.1 (Dec 28): Out of the picture
 - **On top of the tower the other man keeps his distance.** He stands a few steps to the side of you with a clear line to his own droid, and not right behind your shoulder, where he filled the whole picture when you turned round.

@@ -29,6 +29,7 @@ const TOPICS := [
 	]],
 	["Around the ship", "Rooms, controls, comlink", [
 		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu",
+		"[b]Story scenes[/b]\nV: first person or corner camera. The game keeps your choice\nWASD: walk, in both\nRight-click: use the mouse",
 		"[b]Gold tags[/b]\nMain story: talk to him, the campaign continues\nSide story: optional mission\nPersonal story: optional, new chapter with him\nLift button in gold: he is on that deck",
 		"[b]Rooms[/b]\nWar room: holotable, research (Vale), holonet office (Chime), regiment channels\nLockers: Armoury\nHangar: gunship, craft terminal, ships, dock, squad management, supplies, brig\nReactor room: ships\nBunks: beds\nCorridor, by the bunk room: crew records\nCockpit: Hunker, space battles\nMedbay: Cider, wounded",
 		"[b]Comlink (Tab)[/b]\nNumber on a room: something waits there\nClick a room: go there\nCrew records: opens from anywhere\nUrgent calls: can be answered here",

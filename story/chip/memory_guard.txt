@@ -115,12 +115,12 @@ You: Coruscant. The lower levels. I was in the Guard.
 
 [label on]
 [walk cider screen]
+[cam auto]
 Cider: That'll be my scanner. The chip's wired into everything you remember, and I've just had a light on all of it. Something's come loose.
 [wait_for cider]
 [face cider you]
 Cider: If any more of it comes back, sir, you tell me first.
 [walk cider med_out]
-[cam auto]
 It hasn't gone away again. How to read a street. How to move a crowd. How to put a man down without hurting him.
 You could teach it.
 [end]

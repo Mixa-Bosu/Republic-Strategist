@@ -11,11 +11,11 @@
 [do scanner off]
 [after 1.4 do lights day]
 The scanner's ring slides back. The lights come up, one deck at a time, and the Mixoo-1 hums like a ship again.
+[cam med]
 [face cider you]
 Cider: Done, sir. And you'll want to see this.
 [do screen full]
 [walk you scan_foot]
-[cam med]
 [wait_for you]
 [cam screen_men]
 [face you screen]

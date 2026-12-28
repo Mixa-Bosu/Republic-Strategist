@@ -16,6 +16,8 @@ const BRAKE_RUN := 3.4
 const VEER := 3.0             # rad/s he can turn as he walks
 const VEER_RUN := 5.5
 const CrewRun := preload("res://scripts/crew/crew_run.gd")
+const GunSalute := preload("res://scripts/live/gun_salute.gd")
+const ClipLegs := preload("res://scripts/live/clip_legs.gd")
 const WALK_GUN := "shuttle/walk_rifle"      # in both hands, ready
 ## m/s at the clip's own speed, how long one round lasts, and where in it his
 ## left foot lands, and his left and his right are just off the deck. (His runs
@@ -29,6 +31,7 @@ const LONGEST := 1.16         # times his clip's own stride: more than that and 
 const FARTHEST := 2.35        # ... unless it's a clip of short steps (metres, two of them)
 const IN_STEP := 0.15         # rounds: nearer than that to another man's steps, and he drifts off them
 const DRIFTS := 0.07          # and how much quicker or slower he steps for it
+const SHOULDERS := 0.68       # metres between two men who run past each other, from the middle of one to the middle of the other
 const TOGETHER := 4.5         # metres: men sent this near to each other run together
 const KEEP := 1.05            # metres behind the man he follows
 const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/hips", "walk/belt", "walk/folded"]
@@ -41,6 +44,7 @@ const LOOSE := ["unarmed_idle", "gest/idle_neutral"]    # ... with nothing in hi
 const PLANTED := ["board/wave_on", "board/wave_more"]
 const ALERT := ["act/idle", "melee/look", "melee/look2", "unarmed_idle", "gest/weight_shift"]    # ... while the alarm goes: arms free, looking about him
 const ALIKE := [["walk/hips", "walk/belt", "walk/akimbo", "walk/one_hip"], ["melee/look", "melee/look2"]]   # ... that look the same from across a room
+const READS := ["walk/pad", "walk/reading", "life/datapad"]    # what he does with a datapad in his left hand
 const EYES := 1.62
 const CLIMBS := 16.0          # how quickly he's as high as the floor under him (a spring's pull)
 
@@ -63,6 +67,7 @@ var runs := false
 var pace := 0.0               # m/s he goes at (0 = his own)
 var side := 0.0               # metres to the right of his way (so a squad isn't a single file)
 var side_now := 0.0
+var gives := 0.0              # metres further to his right he is, to be out of somebody's way
 var run := {}                 # how he runs (CrewLife.RUNNERS)
 var running: SkeletonModifier3D   # and that on his body (crew_run.gd)
 var steps := 0.0
@@ -75,9 +80,11 @@ var pose := ""                # what he holds until told otherwise ([pose])
 var _high := 0.0              # how high he was a frame ago, and how fast that was changing
 var _climb := 0.0
 var seated := false           # his place has him on a seat, a bed or a crate (it says so every frame)
+var placed := false           # the scene put him where he is, and he hasn't gone since
 var stood := 6.0
 var look: Variant = null      # a point, a man, or nothing: his own business
 var looks := Vector3.INF      # what he's looking at now
+var work := Vector3.INF       # ... and with nobody to look at, what he's working on (his place says so)
 var look_in := 0.0            # seconds till he notices who is talking
 var next_look := Vector3.INF
 var boss: LiveMan             # the man he follows
@@ -97,10 +104,13 @@ var arrived := true
 var talk := 0.0               # seconds left of his line
 var thing: Node3D             # what he has in his right hand (LiveThings)
 var held := ""
+var full := false             # his place has put something else in his hands (ShipActs)
+var _pad: Node3D              # his datapad, while he reads from one
 var _laps := 0.0               # a tray in his hands (0) or on his knees (1)
 var _hugs := 0.0               # how close he holds a box, from hanging on his arms (0) to up against him
 var _arms := CrewHands.new()  # both hands, for what takes two
 var comms: LiveComms          # two fingers to his helmet, or a button on his wrist
+var salute: GunSalute         # with a rifle in his hands: the rifle stays in the left one
 var hat := true               # has he his helmet on
 var up := false               # he holds it up for somebody to see
 var _up := 0.0
@@ -119,6 +129,8 @@ static func make(s: LiveStage, who: String, r: Node3D) -> LiveMan:
 
 ## The figure he is.
 func wear(r: Node3D) -> void:
+	ClipLegs.set_right()
+	salute = null
 	rig = r
 	man = r as TrooperRig
 	yaw = CrewBody._yaw(rig.global_basis if rig.is_inside_tree() else rig.basis)
@@ -185,7 +197,9 @@ func put(at: Transform3D) -> void:
 	turn = {}
 	vel = Vector2.ZERO
 	side_now = 0.0
+	gives = 0.0
 	on_run = false
+	placed = true
 	to = {}
 	total = 0.0          # (or the walk he hadn't finished goes on from here)
 	gone = 0.0
@@ -268,11 +282,14 @@ func go(points: Array, face: Variant, fast := false) -> bool:
 		pts = PackedVector2Array([pos(), pos()])
 	boss = null
 	led = 0.0
+	placed = false
 	side_now = 0.0                 # (his way starts where he is, beside yours or not)
 	to = {"at": points[-1], "yaw": face}
 	runs = fast
 	if fast:
 		_his_run()
+		if man != null:
+			man.end_gesture()      # (his arms are for running now)
 	way = pts
 	total = CrewPaths.length(way)
 	gone = 0.0
@@ -284,6 +301,8 @@ func go(points: Array, face: Variant, fast := false) -> bool:
 	if doing == STAND or doing == TURN:
 		doing = TURN if absf(angle_difference(yaw, _heading())) > 0.9 and speed < 0.2 else GO
 		turn = {}
+		if fast and doing == TURN and man != null and pose == "" and not armed() and not clip in LOOSE and not clip in ALERT:
+			_play(LOOSE[0], 0.3)       # (nobody turns to run off with his arms folded)
 	return true
 
 
@@ -394,7 +413,7 @@ func tick(delta: float) -> void:
 		running.push = clampf((speed - was) / maxf(delta, 0.001), -6.0, 6.0) if running.on else 0.0
 		running.bend = spin * speed if running.on else 0.0
 		running.speed = speed
-		body.gaze = looks
+		body.gaze = looks if looks != Vector3.INF else work
 		if man.flow != null:
 			man.flow.minds = doing == STAND and looks != Vector3.INF and not man.is_gesturing()
 	match doing:
@@ -492,6 +511,8 @@ func _going(delta: float) -> void:
 	if bend.length() > 0.05:
 		want *= 1.0 - (0.28 if on_run else 0.35) * clampf(absf(dir.angle_to(bend)) / 1.4, 0.0, 1.0)
 	want = stage.room_ahead(self, dir, want)
+	var way_out := _gives_way(dir, right) if on_run else Vector2.ZERO
+	want *= 1.0 + way_out.y
 	was = speed
 	if on_run and want > speed:
 		push = lerpf(OFF, LEVELS, speed / want)
@@ -504,10 +525,13 @@ func _going(delta: float) -> void:
 	var fades := clampf((end - gone) / 1.2, 0.0, 1.0) if boss == null else 1.0
 	fades *= clampf(gone / 0.8, 0.0, 1.0)
 	side_now = move_toward(side_now, aside * room * fades, (0.9 if on_run else 0.45) * delta)
+	way_out.x *= clampf((end - gone) / 0.5, 0.0, 1.0)
+	way_out.x *= minf(stage.beside(here, right * (side_now + way_out.x)), stage.beside(on, right * (side_now + way_out.x)))
+	gives = move_toward(gives, way_out.x, 1.2 * delta)
 	var off := _turn_to(atan2(dir.x, dir.y), delta, VEER_RUN if on_run or led > 0.0 else VEER)
 	var on_it := speed * clampf(1.25 - off / 1.1, 0.08, 1.0)
 	gone = minf(gone + on_it * delta, total)
-	var p := _on(gone) + right * side_now
+	var p := _on(gone) + right * (side_now + gives)
 	var stood_at := pos()
 	rig.position = Vector3(p.x, rig.position.y, p.y)
 	_floor(delta)
@@ -607,6 +631,49 @@ func _in_step(at: float) -> float:
 		if o != self and o.on_run and o.doing == GO and o.man != null and o.rig.visible and o.pos().distance_to(pos()) < 6.0:
 			least = minf(least, absf(wrapf(at - o.man.clip_phase(), -0.5, 0.5)))
 	return least
+
+
+## Who runs doesn't run into anybody: he looks where the two of them will be
+## nearest, and goes a little to the side of that (x: metres to his right, in
+## all) and a little slower or quicker (y). Two who run both give way, a man who
+## stands or walks doesn't. (Uro and Marker ran straight through each other.)
+func _gives_way(dir: Vector2, right: Vector2) -> Vector2:
+	var by := Vector2.ZERO
+	var most := Vector2(-0.6, 0.6)
+	for o: LiveMan in stage.men.values():
+		if o == self or o == boss or o.boss == self or o.rig == null or not is_instance_valid(o.rig) or not o.rig.visible or absf(o.rig.position.y - rig.position.y) > 1.0:
+			continue
+		var too := o.on_run and o.doing == GO
+		var his := Vector2(sin(o.yaw), cos(o.yaw))
+		var nears := (his * o.speed if o.doing == GO else Vector2.ZERO) - dir * speed
+		# (from where they'd be if neither had made room yet)
+		var from := o.pos() - pos() + right * gives
+		if too:
+			from -= Vector2(-his.y, his.x) * o.gives
+		var when := -from.dot(nears) / maxf(nears.length_squared(), 0.01)
+		if from.dot(dir) < -0.8 or when < 0.0 and from.length() > SHOULDERS:
+			continue
+		var at := from + nears * clampf(when, 0.0, 0.9)
+		if not too:
+			# (he comes no nearer to this one, whoever else is in his way)
+			var off := at.dot(right)
+			if absf(at.dot(dir)) < 0.7 and off > 0.02:
+				most.y = minf(most.y, off - SHOULDERS)
+			elif absf(at.dot(dir)) < 0.7:
+				most.x = maxf(most.x, off + SHOULDERS)
+			continue
+		var short := SHOULDERS - at.length()
+		if short <= 0.0:
+			continue
+		if at.length() < 0.03:
+			at = -right if his.dot(dir) < 0.0 or get_instance_id() > o.get_instance_id() else right
+		at = -at.normalized() * short * 0.5
+		by += Vector2(at.dot(right), at.dot(dir))
+		if his.dot(dir) > 0.6:
+			# (through a door together, whoever is behind lets the other go first)
+			by.y += short * (-0.8 if from.dot(dir) > 0.0 else 0.2)
+	by.x = clampf(by.x, most.x, most.y) if most.x < most.y else (most.x + most.y) * 0.5
+	return Vector2(clampf(by.x, -0.6, 0.6), clampf(by.y, -0.45, 0.15))
 
 
 ## Each runs at his own pace, but they get there as a squad: whoever is behind
@@ -792,13 +859,18 @@ func _run_clip() -> String:
 func _gait() -> String:
 	if armed():
 		return WALK_GUN
-	return "walk/" + String(life.gait)
+	return "walk/" + _own_gait()
+
+
+## His way of walking. (A step or two he takes plainly: nobody gets his datapad out for that.)
+func _own_gait() -> String:
+	return "plain" if String(life.gait) == "pad" and boss == null and total < 1.5 else String(life.gait)
 
 
 func _gait_of() -> Array:
 	if on_run:
 		return CrewLife.RUNS[String(run.run)]
-	return ARMED if armed() else CrewLife.GAITS[String(life.gait)]
+	return ARMED if armed() else CrewLife.GAITS[_own_gait()]
 
 
 ## The clip of a run: which one.
@@ -846,12 +918,12 @@ func _stand(blend: float) -> void:
 	if armed():
 		_play(AT_ARMS[1] if near.has(AT_ARMS[0]) else AT_ARMS[0], blend)
 		return
+	if comms != null and comms.talks:
+		_play(LOOSE.pick_random(), blend)
+		return
 	if stage.alert:
 		var minds: bool = looks != Vector3.INF or to.get("see") != null       # (he doesn't look all round him with somebody to look at)
 		_play(_rarest(ALERT.slice(1) if minds else ALERT, near), blend)
-		return
-	if comms != null and comms.talks:
-		_play(LOOSE.pick_random(), blend)
 		return
 	# (a kit bag hangs from his hand: no folded arms, and no hand in his belt)
 	if held != "" and not held in LiveThings.BOTH and thing != null:
@@ -893,14 +965,30 @@ func _play(c: String, blend: float, at := -1.0) -> void:
 	if not man.has_clip(c):
 		push_warning("Live scene: no such clip: " + c)
 		return
+	_reads(c in READS)
 	if not (c.begins_with("walk/") and CrewLife.GAITS.has(c.trim_prefix("walk/")) or c == WALK_GUN or c.begins_with("run/")):
 		man.clip_speed(randf_range(0.94, 1.05))
 	man.play_anim(c, blend, at)
 
 
+## The datapad he looks at while he walks or stands reading. (Casper, Dec 28:
+## "Cider looks at his hand not a holopad when he mentioned Scraped".)
+func _reads(yes: bool) -> void:
+	yes = yes and held == "" and not full and not armed()
+	if not is_instance_valid(_pad) and yes:
+		_pad = man.hand_prop(CrewWalk._datapad())
+	if is_instance_valid(_pad):
+		_pad.visible = yes
+
+
 ## [clip id lib/clip]: once, laid over the way he stands if it's his arms, or
 ## all of him if it's more than that.
 func once(c: String, pace_ := 1.0) -> void:
+	if c == GunSalute.SALUTE and armed():
+		if salute == null:
+			salute = GunSalute.new(self)
+		if salute.go(pace_):
+			return
 	if man != null and not (c in PLANTED and man.flow != null and man.flow.gesture(c, true)):
 		man.gesture(c, 0.3, pace_)
 	if body != null:
@@ -925,13 +1013,14 @@ func carry(what: String, lift := false) -> void:
 	if thing != null:
 		thing.queue_free()
 		thing = null
-	var full := held in LiveThings.BOTH and what in LiveThings.BOTH    # (his hands stay where they are)
+	var both := held in LiveThings.BOTH and what in LiveThings.BOTH    # (his hands stay where they are)
 	held = what
-	if not full:
+	if not both:
 		_hand = Vector3.INF
 	if man == null or body == null:
 		return
-	if not full:
+	_reads(clip in READS)
+	if not both:
 		_arms.free_up()
 	thing = LiveThings.make(what)
 	if thing == null:
@@ -950,6 +1039,8 @@ func carry(what: String, lift := false) -> void:
 func _posed(delta: float) -> void:
 	if _has_gun():
 		man.gun_follow()     # (his back, his hips and his run have moved his arms since: the rifle goes where they are now)
+	if salute != null and salute.busy():
+		salute.apply(delta)
 	if held in LiveThings.BOTH:
 		_in_arms(delta)
 	else:
@@ -976,8 +1067,9 @@ func on_comms(what: String) -> void:
 		_:
 			comms.listens = what == "hold"
 			comms.talk(what != "off")
-			# (nobody stands with folded arms and one hand at his ear)
-			if what != "off" and doing == STAND and pose == "" and not armed() and not clip in LOOSE and not clip in ALERT:
+			# (nobody stands with folded arms and one hand at his ear, nor looks
+			# all round him from a crouch while he talks into his wrist)
+			if what != "off" and doing == STAND and pose == "" and not armed() and not clip in LOOSE:
 				_stand(0.6)
 
 

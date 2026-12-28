@@ -307,7 +307,7 @@ func _cameras() -> void:
 	camera("yard", Vector3(-6.4, 3.0, 6.6), Vector3(1.4, 0.9, -1.6), 50.0, AABB(Vector3(-9, -1, -5.6), Vector3(16, 4, 12)))
 	camera("gate", Vector3(-3.2, 2.9, 4.6), "lead", 52.0, AABB(Vector3(-4, -1, 6.4), Vector3(9, 4, 12)))
 	camera("close", Vector3(-1.9, 1.65, 3.2), Vector3(1.6, 1.35, 0.2), 46.0)
-	camera("tanks", Vector3(4.4, 1.9, 1.4), Vector3(8.6, 1.2, -4.0), 50.0, AABB(Vector3(7, -1, -9), Vector3(8, 4, 11)))
+	camera("tanks", Vector3(3.6, 2.6, -0.6), Vector3(8.6, 0.95, -4.0), 50.0, AABB(Vector3(7, -1, -9), Vector3(8, 4, 11)))
 	camera("mast", Vector3(-3.0, 2.3, -2.2), Vector3(-6.6, 1.5, -6.2), 54.0, AABB(Vector3(-14, -1, -10), Vector3(5, 4, 9)))
 	camera("vista", Vector3(10.3, 2.2, 4.2), Vector3(18.0, 1.4, -4.0), 48.0)
 	camera("wall", Vector3(17.6, 2.0, -1.4), Vector3(11.4, 1.35, 1.0), 48.0)

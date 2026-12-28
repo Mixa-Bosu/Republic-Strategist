@@ -25,6 +25,9 @@ const DROP := 4.05                      # how far up it hangs
 const SLOT := 1.66                      # the middle of its slot of glass
 const POD_X := -M - 2.6 * K             # the pod bay's outer wall
 const NINE := Vector3(-46.0, 0, 0)       # deck nine, by its lift
+const SILL := [AABB(Vector3(-2.0, -1.0, -6.0), Vector3(4.0, 10.0, 1.5))]       # what a door piece has too much of where two of them meet at Bulkhead 7
+const LEVER := Vector3(-0.32, 0.935, 0.69)       # the knob of Starrs's switch, in his room
+const SIT := 0.85                       # how far from the middle of a pod a man sits in it
 const PODS := [-5.0 * M - 0.4 * K, -5.0 * M - 4.6 * K, -5.0 * M - 8.8 * K]      # and where its hatches are
 
 var day := 1.0            # the ship's own light
@@ -88,10 +91,13 @@ func _corridor() -> void:
 	hall("Hall_Door_SmallTwo", cell(0, -2), 0.0, Color("a4adb8"), 2)
 	hall("Hall_Junction_X", cell(0, -3), 0.0, Color("aeb6c0"), 0)
 	hall("Hall_Light", cell(0, -4), 0.0, Color("aeb6c0"), 1)
-	hall("Hall_Junction_T", cell(0, -5), -90.0, Color("a8b0ba"), 2)
-	hall("Hall_Door_End", cell(0, -6), 0.0, Color("aeb6c0"), 0)
+	# (a whole wall with a doorway in it, not the open side of a junction: the
+	# bay's own front wall lies right behind it, and each has half of the doorway)
+	hall("Hall_Door_SmallOne", cell(0, -5), 180.0, Color("a8b0ba"), 2, half(1.0))
+	hall("Hall_Door_End", cell(0, -6), 0.0, Color("aeb6c0"), 0, half(-1.0) + SILL)
+	_between(Vector3(-4.0 * K, 0, -5.5 * M - 0.1 * K), 16.3 * K, 0.0, 0.5 * M + 0.1 * K)
 	# the door behind you, shut
-	_door_leaves(Vector3(0, 0, 4.5 * K), 0.0, false)
+	_door_leaves(Vector3(0, 0, 4.5 * K), 180.0, false)
 	for j in 7:
 		lamp_pair(cell(0, -j) + Vector3(0, 4.35, 0), 3.4, 2.4 if j % 2 == 1 else 1.5, j, Color("ff2614") if j % 2 == 1 else Color("ff7a4a"))
 	# red beacons high on the wall, one side and then the other
@@ -110,6 +116,33 @@ func _corridor() -> void:
 	for z in [-1.7, -3.2, -4.7, -6.1]:
 		smoke(Vector3(rng.randf_range(-0.6, 0.6), 3.5, z * M), 2.1, Color(0.42, 0.36, 0.35, 0.16), 6, Vector3(0.05, 0.02, 0.12), Vector3(1.3, 0.5, 1.8), 9.0)
 	sign_("DECK 6  AFT", Vector3(0, 4.05, 3.3 * K), 180.0, Color("cfe6ff"), 0.15)
+
+
+## Two pieces of the kit side by side share the wall between them, and each has
+## it a little thicker than half: the padding of one comes out between the rolls
+## of the other. So both end in the middle of it (`half` cuts off what is past
+## it, on that side of a piece), and a dark sheet stands there for the gaps.
+func half(side: float, z := false) -> Array:
+	var a := AABB(Vector3(4.0, -1.0, -6.0), Vector3(2.0, 10.0, 26.0))
+	if z:
+		a = AABB(Vector3(-6.0, -1.0, 4.0), Vector3(20.0, 10.0, 2.0))
+	elif side < 0.0:
+		a.position.x = -6.0
+	return [a]
+
+
+## ... `door`: how far along the sheet a doorway is, or -1.
+func _between(mid: Vector3, long: float, yaw: float, door := -1.0) -> void:
+	var dark := worn(Color("15181c"), 1.4, 0.5, 0.8, 0.0, 0.0)
+	var up := Node3D.new()
+	up.position = mid
+	up.rotation_degrees.y = yaw
+	add_child(up)
+	var parts := [[-long / 2.0, long / 2.0]]
+	if door >= 0.0:
+		parts = [[-long / 2.0, door - 1.7 * K], [door + 1.7 * K, long / 2.0]]
+	for p in parts:
+		box(Vector3(0.012, 2.5, float(p[1]) - float(p[0])), Vector3(0, 2.36, (float(p[0]) + float(p[1])) / 2.0), dark, up)
 
 
 func _beacon(at: Vector3, side: float) -> void:
@@ -138,12 +171,15 @@ func _door_leaves(at: Vector3, yaw: float, moves: bool) -> void:
 		pair.append(hold)
 	if moves:
 		_leaves.append(pair + [0.0])
+	else:
+		# (it stays shut, and there's a window in it: dark behind that)
+		box(Vector3(1.9, 1.5, 0.02), Vector3(0, 2.7, -0.3), Models.mat(Color("050608"), 0.0, 1.0), pair[0]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _bunk_rooms() -> void:
 	for s in [-1.0, 1.0]:
 		var at := cell(0, -2) + Vector3(s * 10.0 * K, 0, 0)
-		hall("Room_Small", at, -s * 90.0, Color("a7a39b"), 1)
+		hall("Room_Small", at, -s * 90.0, Color("a7a39b"), 1, half(-s))
 		_door_leaves(cell(0, -2) + Vector3(s * 4.55 * K, 0, 0), -s * 90.0, true)
 		var l := ShipKit.lamp(self, at + Vector3(0, 3.3, 0), Color("ffe2b8"), 2.6, 5.0, false)
 		lamps.append({"light": l, "cold": 2.6, "red": 1.6, "col": Color("ff5a30"), "group": 1})
@@ -153,27 +189,45 @@ func _bunk_rooms() -> void:
 				box(Vector3(2.0, 0.1, 0.8), at + Vector3(s * 0.2, y, z), worn(Color("59636e"), 1.2, 0.7, 0.5, 0.3, 0.2))
 				box(Vector3(1.86, 0.1, 0.7), at + Vector3(s * 0.2, y + 0.09, z), worn(Color("8d8674"), 0.8, 0.6, 0.9, 0.0, 0.0))
 				box(Vector3(0.34, 0.09, 0.5), at + Vector3(s * 0.94, y + 0.18, z), worn(Color("b9b5a8"), 0.6, 0.4, 0.95, 0.0, 0.0))
-			for x in [-0.78, 1.18]:
-				rod(at + Vector3(s * x, 0, z), at + Vector3(s * x, 2.0, z), 0.025, worn(Color("3a424b"), 0.8, 0.6, 0.5, 0.4, 0.2))
+			for x in [-0.827, 1.227]:
+				for e in [-0.34, 0.2]:
+					rod(at + Vector3(s * x, 0, z + signf(z) * e), at + Vector3(s * x, 2.0, z + signf(z) * e), 0.025, worn(Color("3a424b"), 0.8, 0.6, 0.5, 0.4, 0.2))
 
 
 func _junction() -> void:
 	# one arm has come down, the other goes on into the dark
 	var at := cell(0, -3)
-	hall("Hall_NoLight", cell(-1, -3), 90.0, Color("7d7f84"), 0)
-	hall("Hall_End", cell(-2, -3), 90.0, Color("6d6c6e"), 0)
-	hall("Hall_Light", cell(1, -3), 90.0, Color("a8b0ba"), 2)
-	hall("Hall_End", cell(2, -3), -90.0, Color("a8b0ba"), 0)
+	hall("Hall_NoLight", cell(-1, -3), 90.0, Color("7d7f84"), 0, half(-1.0))
+	hall("Hall_End", cell(-2, -3), 90.0, Color("6d6c6e"), 0, half(-1.0))
+	hall("Hall_Light", cell(1, -3), 90.0, Color("a8b0ba"), 2, half(-1.0))
+	hall("Hall_End", cell(2, -3), -90.0, Color("a8b0ba"), 0, half(1.0))
+	for s in [-1.0, 1.0]:
+		_between(cell(s * 1.5, -2.5), 2.0 * M, 90.0)
 	lamp_pair(cell(1, -3) + Vector3(0, 4.35, 0), 3.0, 1.6, 1, Color("ff2614"), 6.2, false)
 	var steel := worn(Color("5a5f66"), 1.6, 0.9, 0.55, 0.4, 0.2)
-	for e in [[Vector3(-3.0, 1.35, 0.5), Vector3(8, 22, 58)], [Vector3(-4.0, 1.7, -0.7), Vector3(-14, -30, 41)], [Vector3(-3.5, 0.6, -0.2), Vector3(4, 70, 84)]]:
-		var g := ShipKit.put(self, "Column_MetalSupport", at + (e[0] as Vector3), 0.0, Vector3(0.75, 0.95, 0.75), "engine")
+	# (from where one end stands to where the other leans: two against the walls,
+	# one flat on the deck)
+	for e in [[Vector3(-3.0, 0.03, -0.05), Vector3(-3.9, 1.75, 2.22)], [Vector3(-4.4, 0.03, 0.3), Vector3(-4.9, 1.61, -2.2)], [Vector3(-3.2, 0.04, -0.5), Vector3(-6.1, 0.04, 0.15)]]:
+		var way: Vector3 = (e[1] as Vector3) - (e[0] as Vector3)
+		var x := Vector3.UP.cross(way).normalized()
+		var turn := Basis(x, way.cross(x).normalized(), way.normalized()).get_euler() * (180.0 / PI)
+		var mid := at + ((e[0] as Vector3) + (e[1] as Vector3)) / 2.0
+		var g := ShipKit.put(self, "Column_MetalSupport", mid, 0.0, Vector3(0.75, 0.95, way.length() / 4.0), "engine")
 		if g != null:
-			_beams.append([g, at + (e[0] as Vector3), e[1], 0.62 + 0.13 * _beams.size()])
+			_beams.append([g, mid, turn, 0.62 + 0.13 * _beams.size()])
+	var under := Vector3.ZERO        # (the slab before it: every third one has come down on that)
 	for i in 11:
-		var lies := at + Vector3(rng.randf_range(-5.2, -2.7), rng.randf_range(0.05, 0.4), rng.randf_range(-1.3, 1.3))
-		var n := box(Vector3(rng.randf_range(0.25, 0.9), rng.randf_range(0.05, 0.16), rng.randf_range(0.25, 0.8)), lies, steel)
-		_beams.append([n, lies, Vector3(rng.randf_range(-30, 30), rng.randf_range(0, 180), rng.randf_range(-24, 24)), rng.randf_range(0.5, 0.95)])
+		var size := Vector3(rng.randf_range(0.25, 0.9), rng.randf_range(0.05, 0.16), rng.randf_range(0.25, 0.8))
+		var turn := Vector3(rng.randf_range(-3, 3), rng.randf_range(0, 180), rng.randf_range(-3, 3))
+		var lies := Vector3(rng.randf_range(-5.2, -2.7), 0.0, rng.randf_range(-0.6, 0.6))
+		if i % 3 == 2:
+			lies = Vector3(under.x + rng.randf_range(-0.12, 0.12), under.y, under.z + rng.randf_range(-0.12, 0.12))
+			size *= Vector3(0.7, 1.0, 0.7)
+		var b := Basis.from_euler(turn * (PI / 180.0))
+		var tall := absf(b.x.y) * size.x + absf(b.y.y) * size.y + absf(b.z.y) * size.z
+		lies.y += tall / 2.0 - 0.012
+		under = Vector3(lies.x, lies.y + tall / 2.0 - 0.02, lies.z)
+		_beams.append([box(size, at + lies, steel), at + lies, turn, rng.randf_range(0.5, 0.95)])
 	_flames.append(fire(at + Vector3(-3.5, 0.12, 0.25), 1.5, 7.5, 5.0))
 	_flames.append(fire(at + Vector3(-4.7, 0.1, -0.7), 1.2, 5.0, 2.6))
 	smoke(at + Vector3(-3.2, 2.7, 0), 2.3, Color(0.2, 0.16, 0.15, 0.4), 10, Vector3(0.28, 0.22, 0), Vector3(0.9, 0.5, 0.9), 6.0)
@@ -203,7 +257,7 @@ func _arm_down() -> void:
 func _deck_nine() -> void:
 	var at := func(i: float, j: float) -> Vector3: return NINE + cell(i, j)
 	hall("Hall_Door_End", at.call(0, 0), 180.0, Color("a4adb8"), 0)
-	_door_leaves(NINE + Vector3(0, 0, 4.5 * K), 0.0, false)
+	_door_leaves(NINE + Vector3(0, 0, 4.5 * K), 180.0, false)
 	hall("Hall_Light", at.call(0, -1), 0.0, Color("a4adb8"), 1)
 	hall("Hall_NoLight__90Turn", at.call(0, -2), 0.0, Color("9aa1aa"), 2)
 	hall("Hall_NoLight", at.call(-1, -2), 90.0, Color("7d7f84"), 0)
@@ -242,21 +296,22 @@ func _signals() -> void:
 	var dark := worn(Color("20262d"), 1.2, 0.5, 0.5, 0.35, 0.1)
 	# his desk, with a board of lights and three screens
 	box(Vector3(2.3, 0.08, 0.72), at + Vector3(0, 0.78, 1.0), steel)
-	box(Vector3(2.2, 0.76, 0.5), at + Vector3(0, 0.38, 1.08), dark)
+	box(Vector3(2.2, 0.76, 0.36), at + Vector3(0, 0.38, 1.17), dark)        # (room for his boots under it)
 	box(Vector3(2.2, 0.5, 0.06), at + Vector3(0, 1.06, 1.32), dark, null, Vector3(12, 0, 0))
 	for i in 3:
 		var s := box(Vector3(0.6, 0.34, 0.012), at + Vector3(-0.72 + i * 0.72, 1.07, 1.283), CineKit.shader_mat(SCREEN, {"seed": float(i) * 3.7, "col": Vector3(0.35, 0.75, 1.0) if i != 1 else Vector3(1.0, 0.45, 0.2)}), null, Vector3(12, 0, 0))
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 14:
+		if i == 4:
+			continue        # (his switch stands there)
 		box(Vector3(0.05, 0.02, 0.05), at + Vector3(-0.85 + i * 0.13, 0.83, 0.82 + 0.07 * (i % 2)), RoomDressing._emit([Color("ff5030"), Color("ffc060"), Color("60c8ff")][i % 3], 2.0 + i % 4))
-	# the switch: a lever as long as his hand, and it wants to go back
-	box(Vector3(0.16, 0.07, 0.2), at + Vector3(0.34, 0.85, 0.74), worn(Color("b98420"), 0.5, 0.8, 0.6, 0.1, 0.0))
-	rod(at + Vector3(0.34, 0.86, 0.74), at + Vector3(0.34, 1.06, 0.66), 0.016, steel)
-	# the chair
-	box(Vector3(0.5, 0.09, 0.5), at + Vector3(0, 0.46, 0.18), dark)
-	box(Vector3(0.48, 0.62, 0.08), at + Vector3(0, 0.84, -0.1), dark, null, Vector3(-7, 0, 0))
-	rod(at + Vector3(0, 0, 0.18), at + Vector3(0, 0.44, 0.18), 0.05, steel)
-	lathe([[0.3, 0.0], [0.3, 0.03], [0.05, 0.06]], steel, at + Vector3(0, 0, 0.18), 0, 360, 24)
+	# the switch: a lever as long as his hand, and it wants to go back, so his
+	# right hand stays on it (_holds_it)
+	var top := at + LEVER
+	box(Vector3(0.13, 0.05, 0.17), Vector3(top.x, 0.845, top.z + 0.05), worn(Color("b98420"), 0.5, 0.8, 0.6, 0.1, 0.0))
+	rod(Vector3(top.x, 0.85, top.z + 0.05), top, 0.011, steel)
+	lathe([[0.0, -0.026], [0.013, -0.0225], [0.0225, -0.013], [0.026, 0.0], [0.0225, 0.013], [0.013, 0.0225], [0.0, 0.026]], worn(Color("7a2018"), 0.5, 0.4, 0.5, 0.1, 0.0), top, 0, 360, 20)
+	_chair(at + Vector3(0, 0, 0.2), steel, dark)
 	# the pod's hatch right behind it, with its green lamps
 	var n := Node3D.new()
 	n.position = at + Vector3(0.3, 0, -1.72)
@@ -273,13 +328,83 @@ func _signals() -> void:
 	smoke(at + Vector3(0, 2.8, 0), 1.6, Color(0.42, 0.36, 0.35, 0.14), 5, Vector3(0.06, 0.02, 0.05), Vector3(1.0, 0.3, 1.0), 9.0)
 
 
+## His chair, made to a man who sits in "sitting_idle" with his mark at `at`:
+## the lowest of his thighs is 0.41 up and 0.18 ahead of that, his hips are at
+## 0.03 behind it and his shoulders at 0.12.
+func _chair(at: Vector3, steel: Material, dark: Material) -> void:
+	var n := Node3D.new()
+	n.position = at
+	add_child(n)
+	var pad := worn(Color("6d5140"), 0.7, 0.5, 0.7, 0.0, 0.1)
+	lathe([[0.25, 0.0], [0.25, 0.022], [0.22, 0.035], [0.06, 0.055], [0.055, 0.16], [0.036, 0.165], [0.036, 0.30]], steel, Vector3(0, 0, 0.13), 0, 360, 28, n)
+	_pad(Vector3(0.44, 0.045, 0.40), 0.02, Vector3(0, 0.312, 0.14), dark, n)
+	# the seat: higher at the back and under his knees than between
+	_pad(Vector3(0.45, 0.115, 0.19), 0.045, Vector3(0, 0.392, 0.01), pad, n, Vector3(13, 0, 0))
+	_pad(Vector3(0.45, 0.10, 0.17), 0.045, Vector3(0, 0.364, 0.165), pad, n)
+	_pad(Vector3(0.45, 0.105, 0.13), 0.05, Vector3(0, 0.374, 0.295), pad, n, Vector3(-6, 0, 0))
+	for s in [-1.0, 1.0]:
+		_pad(Vector3(0.075, 0.12, 0.42), 0.036, Vector3(s * 0.252, 0.395, 0.135), pad, n)
+	# the back: four pads on a shell, one arm up to it from under the seat
+	for e in [[0.515, -0.073, 4.0], [0.655, -0.100, -11.0], [0.795, -0.138, -14.0], [0.93, -0.155, -2.0]]:
+		_pad(Vector3(0.42, 0.146, 0.085), 0.036, Vector3(0, e[0], e[1]), pad, n, Vector3(float(e[2]), 0, 0))
+	_pad(Vector3(0.46, 0.60, 0.05), 0.024, Vector3(0, 0.725, -0.166), dark, n, Vector3(-12, 0, 0))
+	_pad(Vector3(0.10, 0.05, 0.26), 0.02, Vector3(0, 0.315, -0.11), steel, n)
+	_pad(Vector3(0.10, 0.36, 0.04), 0.018, Vector3(0, 0.47, -0.195), steel, n, Vector3(-4, 0, 0))
+
+
+## A stuffed pad: a box with round edges.
+func _pad(size: Vector3, r: float, at: Vector3, mat: Material, up: Node3D, rot := Vector3.ZERO) -> MeshInstance3D:
+	const ROUND := 24
+	const TALL := 12
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := size * 0.5 - Vector3.ONE * r
+	for i in TALL + 1:
+		var a := PI * i / TALL
+		for j in ROUND:
+			var b := TAU * (j + 0.5) / ROUND
+			var d := Vector3(sin(a) * cos(b), cos(a), sin(a) * sin(b))
+			var out := 0.0 if i == 0 or i == TALL else 1.0        # (the middle of its top and its bottom)
+			st.set_normal(d)
+			st.add_vertex(d * r + Vector3(signf(d.x) * out, 1.0 if i < TALL / 2 else -1.0, signf(d.z) * out) * half)
+	for i in TALL:
+		for j in ROUND:
+			var p := i * ROUND + j
+			var q := i * ROUND + (j + 1) % ROUND
+			for k in [p, p + ROUND, q, q, p + ROUND, q + ROUND]:
+				st.add_index(k)
+	var n := MeshInstance3D.new()
+	n.mesh = st.commit()
+	n.material_override = mat
+	n.position = at
+	n.rotation_degrees = rot
+	up.add_child(n)
+	return n
+
+
+## Whoever sits at the switch has his right hand on it, all the time.
+func _holds_it() -> void:
+	if stage == null:
+		return
+	var seat: Transform3D = marks["switch"]
+	for m: LiveMan in stage.men.values():
+		if m.man == null or not is_instance_valid(m.rig) or m.free:
+			continue
+		if m.pose == "sitting_idle" and m.rig.position.distance_to(seat.origin) < 0.05:
+			var me := m.rig.transform.affine_inverse()
+			m._arms.on("r", "lever", [me * (Vector3(34.0, 0, 0) + LEVER + Vector3(0, 0.026, -0.01)), Vector3(0.30, -0.20, 0.93), Vector3(0.05, -1.0, -0.18), 0.7], 0.4)
+		elif m._arms.holds("r") == "lever":
+			m._arms.free_up(["r"])
+
+
 # ---------------------------------------------------------------- the pods
 
 func _pod_bay() -> void:
-	var holes := []
+	var holes := half(1.0, true)
 	for z in PODS:
 		var x := (-5.0 * M - float(z)) / K        # (in the room's own space, before it's turned)
-		holes.append(AABB(Vector3(x - 1.12, -0.5, -5.2), Vector3(2.24, 4.0, 3.4)))
+		holes.append(AABB(Vector3(x - 1.12, -0.5, -5.2), Vector3(2.24, 4.0, 2.6)))
+		holes.append(AABB(Vector3(x - 1.95, -0.5, -5.2), Vector3(3.9, 5.0, 2.2)))        # (behind the pods' own wall: the round of a pod is wider than its hatch)
 	hall("Room_Long_R", cell(-1, -5), 90.0, Color("a8b0ba"), 1, holes)
 	for j in 3:
 		lamp_pair(Vector3(-M + 0.1, 4.35, float(PODS[j]) + 0.3), 2.6, 1.7, j, Color("ff4a26"), 5.6, j == 2)
@@ -364,33 +489,42 @@ func _pod(j: int, here: bool) -> void:
 	var pad := worn(Color("74402c"), 0.7, 0.5, 0.62, 0.0, 0.1)
 	var strap := worn(Color("24272b"), 0.6, 0.5, 0.8, 0.0, 0.0)
 	var shell := worn(Color("545c66"), 1.6, 0.6, 0.6, 0.25, 0.4)
-	# (turned inside out: it's only ever seen from in here)
-	var tube := lathe([[0.3, 3.05], [0.95, 2.95], [1.12, 2.5], [1.12, 0.0]], shell, Vector3(0, 1.18, 0), 0, 360, 32, hull)
-	tube.rotation_degrees.x = -90.0
-	box(Vector3(1.5, 0.08, 2.9), Vector3(0, 0.04, -1.45), dark, hull)
+	# (turned inside out: it's only ever seen from in here. Its round bottom is
+	# left out, a flat deck lies there from bench to bench)
+	lathe([[0.3, 3.05], [0.95, 2.95], [1.135, 2.46]], shell, Vector3(0, 1.18, 0), 0, 360, 32, hull).rotation_degrees.x = -90.0
+	lathe([[1.12, 2.58], [1.12, 0.0]], shell, Vector3(0, 1.18, 0), -147, 147, 28, hull).rotation_degrees.x = -90.0
+	box(Vector3(1.7, 0.08, 2.9), Vector3(0, 0.04, -1.45), dark, hull)
 	for i in 4:
 		# ribs round it
-		var rib := lathe([[1.06, 0.0], [1.06, 0.07], [1.13, 0.07]], dark, Vector3(0, 1.18, -0.3 - i * 0.72), 0, 360, 32, hull)
-		rib.rotation_degrees.x = -90.0
+		lathe([[1.06, 0.0], [1.06, 0.07], [1.13, 0.07]], dark, Vector3(0, 1.18, -0.3 - i * 0.72), -147, 147, 28, hull).rotation_degrees.x = -90.0
+	# (a flat ring round its mouth: no looking past the round of it)
+	lathe([[1.11, -0.02], [1.5, -0.02], [1.5, 0.02], [1.11, 0.02]], dark, Vector3(0, 1.18, 0), -147, 147, 28, hull).rotation_degrees.x = -90.0
 	for s in [-1.0, 1.0]:
-		box(Vector3(0.42, 0.42, 2.3), Vector3(s * 0.74, 0.25, -1.35), steel, hull)
+		# (from the hatch's frame to the round of it)
+		box(Vector3(0.36, 2.4, 0.05), Vector3(s * 1.02, 1.2, -0.03), dark, hull)
+		box(Vector3(0.54, 0.4, 0.05), Vector3(s * 0.93, 0.2, -0.03), dark, hull)
+		box(Vector3(0.5, 0.32, 2.3), Vector3(s * 0.75, 0.20, -1.35), steel, hull)
 		for i in 3:
-			# (stuffed rolls, as in the good seats: Crowe picked this one for them)
+			# (stuffed rolls, as in the good seats: Crowe picked this one for
+			# them. They lie the way a man's thighs and back do who sits at SIT)
 			var z0 := -0.65 - i * 0.72
-			for k in 3:
-				_roll(Vector3(s * (0.58 + k * 0.13), 0.51, z0), 0.075, 0.6, pad, hull)
-			for k in 5:
-				_roll(Vector3(s * (0.93 + k * 0.016), 0.66 + k * 0.13, z0), 0.075, 0.58, pad, hull)
-			for k in [-0.15, 0.15]:
-				box(Vector3(0.012, 0.6, 0.045), Vector3(s * 0.885, 0.94, z0 + k), strap, hull, Vector3(0, 0, -s * 7.0))
-				box(Vector3(0.02, 0.05, 0.065), Vector3(s * 0.875, 0.98, z0 + k), steel, hull, Vector3(0, 0, -s * 7.0))
+			for e in [[0.55, 0.446], [0.67, 0.419], [0.79, 0.446], [0.892, 0.486]]:
+				_roll(Vector3(s * float(e[0]), e[1], z0), 0.07, 0.6, pad, hull)
+			for e in [[0.945, 0.64], [0.972, 0.77], [1.003, 0.90], [1.022, 1.03], [1.024, 1.16]]:
+				_roll(Vector3(s * float(e[0]), e[1], z0), 0.07, 0.58, pad, hull)
+			for k in [-0.235, 0.235]:
+				box(Vector3(0.012, 0.6, 0.045), Vector3(s * 0.912, 0.90, z0 + k), strap, hull, Vector3(0, 0, -s * 9.5))
+				box(Vector3(0.02, 0.05, 0.065), Vector3(s * 0.905, 0.94, z0 + k), steel, hull, Vector3(0, 0, -s * 9.5))
 	for s in [-1.0, 1.0]:
 		var strip := box(Vector3(0.05, 0.03, 2.2), Vector3(s * 0.5, 2.14, -1.35), CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.86, 0.66), "power": 0.95}), hull)
 		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_pod_lamps.append(strip.material_override)
 	var port := lathe([[0.0, 0.0], [0.34, 0.0]], CineKit.shader_mat(PANE, {"glow": Vector3(0.05, 0.08, 0.16), "power": 1.0}), Vector3(0, 1.18, -3.0), 0, 360, 24, hull)
-	port.rotation_degrees.x = 90.0
+	port.rotation_degrees.x = -90.0
+	lathe([[0.43, 0.0], [0.42, 0.05], [0.36, 0.06], [0.33, 0.0]], dark, Vector3(0, 1.18, -3.04), 0, 360, 28, hull).rotation_degrees.x = 90.0
 	var l := ShipKit.lamp(hull, Vector3(0, 1.85, -1.3), Color("ffd9a8"), 1.5, 3.2, false)
+	# (one low down as well: their knees shaded everything under them)
+	ShipKit.lamp(hull, Vector3(0, 0.9, -2.3), Color("ffd9a8"), 0.5, 2.2, false)
 	_hatch = [hatch, lamp, l, hull]
 
 
@@ -482,7 +616,7 @@ void fragment() {
 func _beyond() -> void:
 	# (the wall round the bulkhead has two sides: this one's back is to the other)
 	var off := Vector3(0, 0, -K)
-	hall("Hall_Door_End", cell(0, -7) + off, 180.0, Color("aeb6c0"), 1)
+	hall("Hall_Door_End", cell(0, -7) + off, 180.0, Color("aeb6c0"), 1, SILL)
 	hall("Hall_Door_Large", cell(0, -8) + off, 0.0, Color("aeb6c0"), 2)
 	for s in [-1.0, 1.0]:
 		var n := hall("Door_Big_L" if s < 0.0 else "Door_Big_R", cell(0, -8) + off, 0.0, Color("8f98a4"))
@@ -504,6 +638,8 @@ func _plan() -> void:
 		for s in [-1.0, 1.0]:
 			side.call(0, j, s)
 	side.call(0, -5, 1.0)
+	for e in [-1.0, 1.0]:
+		solid(cell(0, -5) + Vector3(-3.625 * K, 1.0, e * 2.65 * K), Vector3(2.05 * K, 2.0, 3.1 * K))        # (either side of the bay's doorway)
 	# the bunk rooms' doorways
 	for s in [-1.0, 1.0]:
 		for e in [-1.0, 1.0]:
@@ -517,10 +653,7 @@ func _plan() -> void:
 			solid(cell(s, -3) + Vector3(0, 1.0, e * 3.35 * K), Vector3(M, 2.0, 1.5 * K))
 	solid(cell(0, -3) + Vector3(-3.6, 1.0, 0), Vector3(2.6, 2.0, 3.6))       # (nobody walks through that)
 	solid(cell(2, -3) + Vector3(0.6, 1.0, 0), Vector3(1.0, 2.0, 5.0))
-	# the way into the pod bay, and the bay
-	for e in [-1.0, 1.0]:
-		solid(cell(0, -5) + Vector3(-3.6 * K, 1.0, e * 3.6 * K), Vector3(1.0 * K, 2.0, 1.0 * K))
-		solid(Vector3(-M + 4.2 * K, 1.0, -5.0 * M + e * 2.65 * K), Vector3(1.7 * K, 2.0, 3.1 * K))
+	# the pod bay
 	solid(Vector3(-M + 3.9 * K, 1.0, -5.0 * M - 8.2 * K), Vector3(2.4 * K, 2.0, 9.0 * K))
 	solid(Vector3(-M, 1.0, -5.0 * M + 3.3 * K), Vector3(7.0 * K, 2.0, 1.4 * K))
 	solid(Vector3(-M, 1.0, -5.0 * M - 11.8 * K), Vector3(7.0 * K, 2.0, 1.4 * K))
@@ -585,13 +718,14 @@ func _cameras() -> void:
 	mark("nine2", NINE + Vector3(-0.75, 0, -3.3), 180.0)
 	mark("nine3", NINE + Vector3(1.05, 0, -3.0), 175.0)
 	mark("nine4", NINE + Vector3(-1.2, 0, -0.75), 20.0)
-	mark("nine_ahead", NINE + Vector3(-1.0, 0, -6.6), -165.0)      # to the corner
-	mark("nine_by", NINE + Vector3(0.95, 0, -5.4), -170.0)
+	# (clear of the gratings along the walls: who holds a pose there would have his boots in them)
+	mark("nine_ahead", NINE + Vector3(-0.66, 0, -6.6), -165.0)      # to the corner
+	mark("nine_by", NINE + Vector3(0.70, 0, -5.4), -170.0)
 	mark("nine_on", NINE + Vector3(-1.05 * M, 0, -2.0 * M - 0.25), -90.0)
 	mark("nine_on2", NINE + Vector3(-0.95 * M, 0, -2.0 * M + 0.7), -90.0)
 	mark("nine_on3", NINE + Vector3(-0.70 * M, 0, -2.0 * M - 0.6), -90.0)
 	mark("nine_on4", NINE + Vector3(-0.62 * M, 0, -2.0 * M + 0.35), -90.0)
-	mark("cushion", Vector3(POD_X - 1.75, 0.08, float(PODS[2]) + 0.52), 180.0)
+	mark("cushion", Vector3(POD_X - 1.69, 0.08, float(PODS[2]) + SIT), 180.0)
 	mark("cushion2", Vector3(POD_X - 0.95, 0.08, float(PODS[2]) - 0.1), -90.0)
 	mark("switch", Vector3(34.0, 0, 0.2), 0.0)
 	mark("start", Vector3(-0.25, 0, -0.35 * M), 200.0)
@@ -606,25 +740,27 @@ func _cameras() -> void:
 	mark("tee", Vector3(0.05, 0, -5.1 * M), 180.0)
 	mark("tee2", Vector3(0.9, 0, -4.9 * M), 200.0)
 	mark("under", Vector3(0.62, 0, DOOR_Z + 1.45), 20.0)
-	mark("through", Vector3(0.05, 0, DOOR_Z - 1.55), 0.0)
-	mark("through2", Vector3(-1.0, 0, DOOR_Z - 1.9), 25.0)
+	# (a step back and to the side: Cider and Rook have places of their own up front, whoever finds his taken is sent
+	# to stand somewhere else, and from here you still see the slot past Cider's helmet)
+	mark("through", Vector3(0.36, 0, DOOR_Z - 2.53), -8.0)
+	mark("through2", Vector3(-1.45, 0, DOOR_Z - 2.05), 25.0)
 	mark("through3", Vector3(0.95, 0, DOOR_Z - 2.2), -20.0)
 	mark("on", Vector3(0, 0, -7.6 * M), 180.0)
 	mark("hangar", Vector3(0, 0, -7.95 * M), 180.0)
-	mark("slot", Vector3(0.02, 0, DOOR_Z + 0.66), 180.0)
-	mark("slot_bag", Vector3(-0.2, 0, DOOR_Z + 0.80), 180.0)
+	mark("slot", Vector3(0.02, 0, DOOR_Z + 0.74), 180.0)
+	mark("slot_bag", Vector3(-0.2, 0, DOOR_Z + 1.02), 180.0)
 	mark("slot2", Vector3(-0.62, 0, DOOR_Z + 1.7), 160.0)
 	mark("slot3", Vector3(0.62, 0, DOOR_Z + 2.0), 200.0)
 	mark("bunk_l", cell(0, -2) + Vector3(-10.4 * K, 0, 0.1), 90.0)
-	mark("bunk_r", cell(0, -2) + Vector3(10.4 * K, 0, -0.1), -90.0)
+	mark("bunk_r", cell(0, -2) + Vector3(10.4 * K, 0, 0.12), -90.0)
 	mark("bay", Vector3(-M + 0.3, 0, -5.0 * M - 0.2), 200.0)
 	mark("pod", Vector3(POD_X + 1.15, 0, float(PODS[2])), -90.0)
-	mark("pod_side", Vector3(POD_X + 1.0, 0, float(PODS[2]) + 1.35), 150.0)
+	mark("pod_side", Vector3(POD_X + 1.0, 0, float(PODS[2]) + 1.45), 150.0)
 	# (the first one in goes to the far end)
-	mark("pod_in", Vector3(POD_X - 0.9, 0.08, float(PODS[2])), 90.0)
+	mark("pod_in", Vector3(POD_X - 0.62, 0.08, float(PODS[2]) - 0.28), 90.0)      # (his back in the hatch's window)
 	mark("pod_in2", Vector3(POD_X - 2.65, 0.08, float(PODS[2]) + 0.12), 90.0)
 	mark("pod_in3", Vector3(POD_X - 2.05, 0.08, float(PODS[2]) - 0.14), 80.0)
-	mark("pod_in4", Vector3(POD_X - 1.45, 0.08, float(PODS[2]) + 0.14), 100.0)
+	mark("pod_in4", Vector3(POD_X - 1.44, 0.08, float(PODS[2]) + 0.14), 100.0)
 
 
 # ---------------------------------------------------------------- what happens
@@ -715,6 +851,7 @@ func tick(delta: float) -> void:
 		_down += delta
 		_arm_down()
 	_fall_on(delta)
+	_holds_it()
 	if _pod_t >= 0.0:
 		var was := _pod_t
 		_pod_t += delta

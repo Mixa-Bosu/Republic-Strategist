@@ -38,7 +38,7 @@ extends LiveSet
 ## console round to somebody, and back to it: [face soi bank].
 ##
 ## Cameras: one in the corner of every room, and for a talk
-##   table table_low table_far war_low window desk bank bank_2 box call | hall_door | cards marker_bunk boots
+##   table table_low table_far war_low down window desk bank bank_2 box call | hall_door | cards marker_bunk boots
 ##   cider_bunk cider_side finch_bunk bunks_door mirror | exam scan screen screen_men | cell cell_low cell_out cell_in | seats
 ##   seats_front yards | hatch mess_table
 ##
@@ -51,7 +51,7 @@ extends LiveSet
 ##   screen chip|full|off               the scan on the medbay's screen
 ##   scanner on|off                     the ring over the table closes round you   [wait_cue scanner]
 ##                                      (`now`: it has already)
-##   outside space|deep|canyon
+##   outside space|deep|canyon|dock     (dock: parked in the Bastion's hangar)
 ##   lift open|shut|auto                (it opens by itself for whoever is at it)
 ##   cell open|shut                     the laser bars
 ##   seat pilot|copilot front|cabin     turns the seat, and whoever sits in it
@@ -232,16 +232,14 @@ var _pipe: OmniLight3D
 var _ring_k := 0.0
 var _ring_want := 0.0
 var _ring_turn := 0.0
-var _eye_k := 0.0              # you sit or lie, in your own eyes
-var _eye_look := Vector2.ZERO
-var _eye_was := Vector2.ZERO
-var _eye_aim := Quaternion.IDENTITY
-var _eye_on := {}
 var _bars: Node3D
 var _bars_lamp: Light3D
 var _bars_box: Array = []
 var _bars_on := true
 var _out := ""
+const YOURS := 1 << 12         # a layer only you are on, for that lamp
+var _down: OmniLight3D         # on you, as you go down
+var dock: Node3D               # the hangar outside, when she's parked in one
 var _dome_at := Vector3.ZERO
 var _planet_at := Vector3.ZERO
 var _pilots := {}              # seat -> {node, yaw, want, mark}
@@ -276,7 +274,7 @@ func build(args: Array) -> void:
 		"brig": "brig_in", "cockpit": "cockpit_lift"}.get(first, "lift")
 	outside("canyon" if Prologue.step() in ["outpost", "foothold", "runner", "skies"] else "space")
 	for w in words:
-		if w in ["space", "deep", "canyon"]:
+		if w in ["space", "deep", "canyon", "dock"]:
 			outside(w)
 		elif w in ["quiet", "red", "low", "off", "dead"]:
 			lights("off" if w == "dead" else w, 0.0)
@@ -667,8 +665,8 @@ func _marks() -> void:
 	_spot("in_lift_2", Vector3(0.75, 0, 10.15), Vector3(0.5, 0, 0))
 	_spot("in_lift_3", Vector3(-0.75, 0, 10.2), Vector3(-0.5, 0, 0))
 	_spot("rack", RoomDressing.wall_out(5) * 7.25, RoomDressing.wall_out(5) * 9.0)
-	_seat("bank", Vector3(-6.75, 0, 0.75), Vector3(-9, 0, 0.75), "walk/console", "work")
-	_seat("desk", Vector3(6.75, 0, 0.6), Vector3(9, 0, 0.6), "walk/console", "work")
+	_seat("bank", Vector3(-7.2, 0, 0.75), Vector3(-9, 0, 0.75), "walk/console", "work")
+	_seat("desk", Vector3(7.2, 0, 0.6), Vector3(9, 0, 0.6), "walk/console", "work")
 	var out3 := RoomDressing.wall_out(3)
 	var along3 := RoomDressing.wall_along(3)
 	_seat("crate", out3 * 7.62 + along3 * 0.45 + Vector3(0, 0.34, 0), Vector3.ZERO)
@@ -742,7 +740,9 @@ func _marks() -> void:
 			_bed("lie_" + id, xf, bed)
 	var cards := ax(-1.65, 12.55)
 	_seat("stool_1", ax(-2.45, 12.4, 0.2), cards)
-	_seat("stool_2", ax(-1.5, 13.45, 0.2), cards)
+	# (half turned from the table, to the door: his book has room on his knees)
+	var stool := ax(-1.5, 13.45, 0.2)
+	_seat("stool_2", stool, stool + (cards - Vector3(stool.x, cards.y, stool.z)).rotated(Vector3.UP, STOOL_TURN))
 	for e in [["card_1", -0.75, 12.35], ["card_2", -1.45, 11.6], ["card_3", -2.35, 11.75], ["card_4", -0.75, 13.15]]:
 		_spot(e[0], ax(e[1], e[2]), cards)
 	for i in 3:
@@ -780,7 +780,7 @@ func _marks() -> void:
 	var op := ax(1.15, 19.65)
 	_seat("scan_sit", ax(1.3, 19.42, 0.58), ax(1.3, 16.0))
 	_spot("scan_left", ax(1.1, 20.52), op)
-	_spot("scan_right", ax(1.0, 18.85), op)
+	_spot("scan_right", ax(1.0, 18.85), ax(0.45, 19.65))
 	_spot("scan_right_2", ax(1.95, 18.8), op)
 	_spot("scan_head", ax(-0.2, 19.6), op)
 	_spot("scan_foot", ax(2.5, 19.6), op)
@@ -907,11 +907,15 @@ func _cameras() -> void:
 	camera("brig", BRIG_AT + Vector3(2.3, 2.62, 2.85), "lead", 58.0, AABB(BRIG_AT + Vector3(-3, -1, -3.5), Vector3(6, 6, 9.5)))
 	# --- for a talk
 	camera("table", Vector3(2.5, 2.75, 4.4), Vector3(-0.25, 1.0, -0.4), 50.0)
+	# (you go down before the lift's side of the table, in a black cloak and little light: a lamp of its own)
+	camera("down", Vector3(1.9, 1.45, 3.6), Vector3(-0.1, 0.8, 1.6), 50.0)
+	_down = ShipKit.lamp(self, Vector3(1.1, 2.3, 2.9), Color("b4ccff"), 0.0, 4.0, false)
+	_down.light_cull_mask = YOURS
 	camera("table_low", Vector3(1.9, 1.72, 2.95), Vector3(-0.5, 1.4, -0.7), 48.0)
 	camera("table_far", Vector3(-3.3, 2.6, -3.6), Vector3(0.3, 1.05, 0.4), 50.0)
 	camera("war_low", Vector3(-3.9, 1.9, 5.0), Vector3(0.9, 1.1, -0.6), 52.0)
 	camera("box", Vector3(0.9, 1.75, 5.7), Vector3(-1.7, 1.05, 2.4), 48.0)
-	camera("desk", Vector3(7.3, 1.85, -1.75), Vector3(5.9, 1.45, 0.7), 54.0)
+	camera("desk", Vector3(7.3, 1.85, -1.75), Vector3(6.4, 1.45, 0.7), 54.0)
 	camera("bank", Vector3(-7.3, 1.85, -1.75), Vector3(-5.6, 1.4, 0.75), 54.0)
 	camera("bank_2", Vector3(-4.85, 2.0, 3.65), Vector3(-7.75, 1.3, 0.35), 50.0)
 	camera("window", Vector3(2.6, 1.95, -3.9), Vector3(-0.6, 1.45, -7.4), 52.0)
@@ -943,7 +947,7 @@ func _cameras() -> void:
 	# Minks at the card table with his book: over his shoulder, and down on the page.
 	var m: Transform3D = marks.stool_2
 	camera("book", m * Vector3(0.62, 1.45, 0.35), m * Vector3(0.0, 0.75, 0.25), 40.0)
-	camera("names", m * Vector3(0.44, 1.56, 0.12), m * Vector3(0.07, 0.64, 0.31), 24.0)
+	camera("names", m * Vector3(0.44, 1.56, 0.19), m * Vector3(0.07, 0.64, 0.38), 24.0)
 	camera("marker_bunk", ax(-1.55, 12.75, 1.9), ax(-0.35, 15.1, 1.45), 56.0)
 	camera("boots", ax(-3.0, 12.7, 1.6), ax(-1.72, 14.12, 2.25), 50.0)
 	camera("mirror", ax(6.0, 12.75, 1.68), ax(4.72, 14.35, 1.38), 46.0)
@@ -953,7 +957,7 @@ func _cameras() -> void:
 	camera("bunks_door", ax(-2.9, 11.5, 1.8), ax(0.8, 12.75, 1.35), 50.0)
 	camera("exam", ax(1.75, 18.75, 1.7), ax(-0.2, 17.72, 1.08), 50.0)
 	camera("scan", ax(2.75, 18.35, 1.9), ax(0.95, 19.75, 1.15), 52.0)
-	camera("screen", ax(2.9, 20.18, 1.85), ax(2.9, 21.0, 1.85), 47.0)
+	camera("screen", ax(2.9, 20.18, 1.795), ax(2.9, 21.0, 1.795), 47.0)      # (its last line clear of the words along the bottom)
 	cams["screen"].thing = true
 	cams["boots"].thing = true
 	camera("screen_men", ax(1.55, 18.35, 1.8), ax(2.95, 20.9, 1.6), 46.0)
@@ -981,7 +985,7 @@ func _light_parts() -> void:
 			in_ = "window"
 		elif at.distance_to(Vector3(0, HOLO_Y, 0)) < 0.1:
 			in_ = "table"
-		_lamps.append({"l": l, "e": l.light_energy, "col": l.light_color, "in": in_, "shadow": l.shadow_enabled})
+		_lamps.append({"l": l, "e": l.light_energy, "col": l.light_color, "in": in_, "shadow": LampShadows.throws(l)})
 	for p: ReflectionProbe in find_children("*", "ReflectionProbe", true, false):
 		_probes.append([p, p.ambient_color_energy, p.intensity, p.ambient_color])
 
@@ -1106,7 +1110,7 @@ func _light_step(delta: float) -> void:
 	for l: Light3D in _spare:
 		l.visible = _light_is in ["off", "red"]
 	if _pipe != null:
-		_pipe.light_energy = 1.1 * clampf(1.0 - float(s.k) * 1.5, 0.0, 1.0) * minf(1.0, float(s.k) * 6.0)
+		_pipe.light_energy = 2.3 * clampf(1.0 - float(s.k) * 1.5, 0.0, 1.0) * minf(1.0, float(s.k) * 6.0)
 		_pipe.visible = _pipe.light_energy > 0.01
 
 
@@ -1140,6 +1144,33 @@ func outside(what: String) -> void:
 	_out = what
 	info.erase("canyon")
 	RoomDressing.set_outside(info, what == "canyon")
+	if what == "dock" and dock == null:
+		_dock()
+	if dock != null:
+		dock.visible = what == "dock"
+
+
+## She lies in the Bastion's hangar: the far wall of her berth stands outside
+## the war room's window.
+func _dock() -> void:
+	dock = Node3D.new()
+	add_child(dock)
+	dock.position = Vector3(0, 0, -22.0)
+	var wall := worn(Color("5b626d"), 3.4, 0.4, 0.6, 0.25, 0.0)
+	var steel := worn(Color("454b55"), 2.2, 0.9, 0.5, 0.4, 0.0)
+	var ribs := []
+	for i in 6:
+		var x := -16.5 + 6.6 * i
+		ribs.append([Vector3(1.1, 18, 1.1), Vector3(x, 3, 0.4)])
+		ribs.append([Vector3(1.5, 1.0, 1.7), Vector3(x, 5.6, 0.5)])
+		shiny(Vector3(0.12, 3.0, 0.06), Vector3(x, 2.6, 0.97), Color("cfe0ff"), 1.7, dock)
+	lump([[Vector3(46, 18, 0.6), Vector3(0, 3, -0.3)], [Vector3(46, 0.6, 9.0), Vector3(0, -5.4, 4.0)]], wall, dock, false)
+	lump(ribs + [[Vector3(46, 0.7, 0.8), Vector3(0, 5.6, 0.2)], [Vector3(46, 0.35, 1.3), Vector3(0, -0.6, 0.6)], [Vector3(46, 0.08, 0.08), Vector3(0, 0.4, 1.2)], [Vector3(46, 0.08, 0.08), Vector3(0, -0.05, 1.2)],
+			[Vector3(0.5, 0.5, 20.0), Vector3(-3.3, 8.6, 9.7)], [Vector3(0.5, 0.5, 20.0), Vector3(9.9, 8.6, 9.7)]], steel, dock, false)      # (the beams go on over the ship)
+	lump([[Vector3(46, 0.4, 20.0), Vector3(0, 11.6, 9.7)]], wall, dock, false)
+	box(Vector3(46, 0.22, 0.05), Vector3(0, -0.6, 1.28), hazard(0.5, Color("a87a1c")), dock)
+	for x in [-7.0, 6.0]:
+		ShipKit.lamp(dock, Vector3(x, 4.2, 5.0), Color("c6d6f4"), 5.0, 13.0, false).set_meta("own", true)
 
 
 # ---------------------------------------------------------------- the holotable
@@ -1738,50 +1769,12 @@ static func room_of(p: Vector3) -> String:
 func _process(delta: float) -> void:
 	if _stage == null or not _stage.visible:
 		return
-	_your_seat(delta)
 	_call_faces(1.0 - exp(-4.0 * delta))
 	_show()
+	_down.light_energy = move_toward(_down.light_energy, 4.5 if _stage._cam_forced == "down" else 0.0, delta * 7.0)
+	_down.visible = _down.light_energy > 0.01
 	_dress_men()
 	_sound.hear({"hall": "hall", "bunk": "bunks", "lock": "lockers", "med": "medbay", "brig": "lockers"}.get(here, here), delta)
-
-
-## In your own eyes, on a chair or on your back: the picture is where your head
-## is then, and turns to whoever you should look at.
-func _your_seat(delta: float) -> void:
-	var on: bool = _stage.view == "eyes" and _sat.has(_you())
-	if on:
-		_eye_on = _sat[_you()]
-	_eye_k = move_toward(_eye_k, 1.0 if on else 0.0, delta / 0.8) if _stage.view == "eyes" else 0.0
-	if _eye_k <= 0.0:
-		_eye_look = Vector2.ZERO
-		return
-	var cam := _stage.cam
-	var head: Transform3D = marks[_eye_on.on + "_eyes"]
-	var lies: bool = _eye_on.kind == "lie"
-	var way := cam.basis.get_rotation_quaternion()
-	if lies:
-		var to := head.basis.z
-		var at := Vector3.INF
-		if _stage.me.look is LiveMan:
-			at = (_stage.me.look as LiveMan).eyes()
-		elif _stage.me.look is Vector3:
-			at = _stage.me.look
-		elif _stage._spoke != null and _stage._spoke != _stage.me and is_instance_valid(_stage._spoke.rig):
-			at = _stage._spoke.eyes()
-		if at != Vector3.INF:
-			to = to.slerp(head.origin.direction_to(at), 0.8)
-		var want := Basis.looking_at(to, Vector3.UP).get_rotation_quaternion()
-		_eye_aim = want if _eye_k < 0.05 else _eye_aim.slerp(want, 1.0 - exp(-3.0 * delta))
-		# (and your mouse on top of it)
-		var now := Vector2(_stage.you.yaw, _stage.you.pitch)
-		if _stage._mouse_t > 0.0:
-			_eye_look = (_eye_look + Vector2(angle_difference(_eye_was.x, now.x), now.y - _eye_was.y)).clamp(Vector2(-1.2, -0.7), Vector2(1.2, 0.7))
-		else:
-			_eye_look *= exp(-1.6 * delta)
-		_eye_was = now
-		way = _eye_aim * Quaternion(Vector3.UP, _eye_look.x) * Quaternion(Vector3.RIGHT, _eye_look.y)
-	var u := smoothstep(0.0, 1.0, _eye_k) if _eye_k < 1.0 else 1.0
-	cam.transform = Transform3D(Basis(cam.basis.get_rotation_quaternion().slerp(way, u)), cam.position.lerp(head.origin, u))
 
 
 func _show() -> void:
@@ -1821,13 +1814,13 @@ func _show() -> void:
 	if here != _shadows_for:
 		_shadows_for = here
 		for e in _lamps:
-			(e.l as Light3D).shadow_enabled = e.shadow and e.in == here
+			LampShadows.want(e.l, e.shadow and e.in == here)
 	# (the sky goes where you go)
 	var out: bool = (here in ["cockpit", "mess"] or see.war) and yards == null
 	if yards != null:
 		yards.visible = here == "cockpit"
 		room.visible = here != "cockpit"       # (out there now, where nobody sees it otherwise)
-	(info.window_dome as Node3D).visible = out
+	(info.window_dome as Node3D).visible = out and _out != "dock"
 	(info.window_planet as Node3D).visible = out and _out == "space"
 	var off := Vector3(COCKPIT_AT.x + 9.0, 0.0, COCKPIT_AT.z) if here == "cockpit" else Vector3.ZERO
 	(info.window_dome as Node3D).position = _dome_at + off
@@ -1861,6 +1854,8 @@ func _dress_men() -> void:
 		var bits := LiveStage.MEN_LAYER | (1 if is_in in ["war", "cockpit"] else A_BIT)
 		if not bool(_shown.get(part, true)):
 			bits = 0
+		elif _stage != null and _stage.me != null and r == _stage.me.rig:
+			bits |= YOURS
 		if int(_layer.get(r.get_instance_id(), -1)) == bits and i != _turn_of:
 			continue
 		_layer[r.get_instance_id()] = bits
@@ -1908,6 +1903,9 @@ func _slide_to(was: float, open: bool, by: float, at: Vector3, ear: Vector3, kin
 
 # ---------------------------------------------------------------- sitting, lying, working
 
+const STOOL_TURN := -1.05
+const OFF_FEET := ["sit", "lie", "pilot"]
+
 ## Whoever stands on a seat sits down on it; told to go, he gets up first.
 func _men_sit(delta: float) -> void:
 	if _stage == null:
@@ -1939,12 +1937,19 @@ func _men_sit(delta: float) -> void:
 			continue
 		var eyes := m == _stage.me and _stage.view in ["eyes", "free"]
 		if _sat.has(id):
-			_seated(id, m, eyes, delta)
+			_seated(id, m, eyes and not holds(id), delta)
 		elif m.doing == LiveMan.STAND and m.boss == null and _stood.get(id) != m.rig.transform:
 			var on := _seat_at(m)
 			if on != "":
-				_sit_down(id, m, on, eyes)
+				# (in your own eyes you sit down where the scene has you: not on
+				# every chair you brush past)
+				_sit_down(id, m, on, eyes and not (_stage.view == "eyes" and _seats[on].kind in OFF_FEET and _stage._keys_t <= 0.0 and (m.to.has("at") or m.placed)))
 			_stood[id] = m.rig.transform if on == "" else null
+
+
+## (On his way up he isn't on his feet yet either.)
+func holds(id: String) -> bool:
+	return _rising.has(id) or _sat.has(id) and _sat[id].kind in OFF_FEET and not _sat[id].get("beside", false)
 
 
 func _you() -> String:
@@ -1955,9 +1960,17 @@ func _you() -> String:
 ## there, behind a table, he still goes in to.)
 func up_to(m: LiveMan, called: String, at: Transform3D) -> Transform3D:
 	m.rig.remove_meta("to_seat")
-	if not _seats.has(called) or _seats[called].kind != "sit" or m == _stage.me and _stage.view in ["eyes", "free"]:
+	if not _seats.has(called) or not _seats[called].kind in ["sit", "lie"] or m == _stage.me and _stage.view in ["eyes", "free"]:
 		return at
 	var x: Transform3D = marks[called]
+	if _seats[called].kind == "lie":
+		# (to the side of the bed he gets up on, with his back to it)
+		var b: Vector3 = _seats[called].bed.at
+		var by := _stage._paths().nearest(Vector2(b.x, b.z)) if _stage._paths() != null else Vector2(b.x, b.z)
+		if by.distance_to(Vector2(b.x, b.z)) > 0.4:
+			return at
+		m.rig.set_meta("to_seat", [called, Vector3(by.x, 0, by.y)])
+		return Transform3D(x.basis, Vector3(by.x, _floor(by), by.y))
 	if _at_table(called) and m.body != null:
 		# (beside the bench of a table: CrewBench)
 		var side := _bench_side(m, x, Vector2(x.origin.x, x.origin.z) - m.pos())
@@ -2048,6 +2061,7 @@ func _sit_down(id: String, m: LiveMan, on: String, eyes: bool) -> void:
 	var sat := {"on": on, "kind": s.kind, "clip": s.clip, "own": m.pose == "", "from": m.rig.position, "yaw": m.yaw, "u": 1.0, "secs": 1.0, "at": at.origin, "then": ""}
 	_sat[id] = sat
 	m.to = {}
+	sat.beside = eyes
 	if eyes or not sat.own:
 		sat.own = false
 		return
@@ -2208,8 +2222,13 @@ static func _mirror(a: Animation, sk: Skeleton3D) -> Animation:
 ## "Clone trooper next to the ARC twitching his hands weirdly during the
 ## hologram call"). So his hands go to the keys by themselves, and off them
 ## while somebody is on the line: then he looks up like everybody else.
+## His eyes are on his keys while he types. Looks he up at somebody, his fingers
+## stay on the keys they're on till he has looked down again (Casper, Dec 28:
+## "during talk or cutscenes he looks up and keeps typing, id like him to only
+## type when he looks down"). The same goes for whoever stands at a console.
 const KEYS := {"post_chime": [0.332, 0.945, 30.0], "terminal": [0.60, 0.815, 6.0]}     # how far before him, how high, how steep
-var _typing := {}                # man -> how long he's been at it
+const EYES_DOWN := 0.5           # seconds till his eyes are back on his keys
+var _typing := {}                # man -> {"l", "r": how long that hand has been at it, "down": how long he has looked at it, "rest": where his hands lie at a console}
 
 func _men_type(delta: float) -> void:
 	if _stage == null:
@@ -2218,24 +2237,58 @@ func _men_type(delta: float) -> void:
 		var m: LiveMan = _stage.men[id]
 		var s: Dictionary = _sat.get(id, {})
 		var on := String(s.get("on", ""))
-		if not (KEYS.has(on) and s.own and float(s.u) >= 1.0 and m.doing == LiveMan.STAND and _call == null and _works):
+		var desk: bool = s.get("clip", "") == CrewWalk.CONSOLE and m.clip == CrewWalk.CONSOLE
+		if m.man == null or not ((KEYS.has(on) or desk) and s.own and float(s.u) >= 1.0 and m.doing == LiveMan.STAND and _call == null and (_works or desk)):
 			if _typing.erase(id):
 				for side in ["l", "r"]:
-					if m._arms.holds(side) == "keys":
+					if m._arms.holds(side) in ["keys", "rest"]:
 						m._arms.free_up([side])
 				m.body.bow = 0.0
+				m.work = Vector3.INF
+				ShipHands.of(m).head.y = 0.0
 			continue
-		var t: float = float(_typing.get(id, randf() * 40.0)) + delta
-		_typing[id] = t
-		var k: Array = KEYS[on]
+		if not _typing.has(id):
+			_typing[id] = {"l": randf() * 40.0, "r": randf() * 40.0, "down": EYES_DOWN, "rest": {}}
+			ShipHands.of(m).seen.clear()      # (where they were on his way here is nowhere to rest them)
+		var e: Dictionary = _typing[id]
 		var here: Transform3D = marks[on]
+		var me := m.rig.global_transform.affine_inverse()
+		e.down = float(e.down) + delta if m.looks == Vector3.INF else 0.0
+		var types: bool = float(e.down) >= EYES_DOWN
+		if desk:
+			_at_desk(m, e, types)
+			continue
+		var k: Array = KEYS[on]
 		var at := here * Vector3(0, 0, float(k[0]))
 		var top := Transform3D(Basis(Vector3.UP, CrewBody._yaw(here.basis) + PI) * Basis(Vector3.RIGHT, deg_to_rad(float(k[2]))), Vector3(at.x, float(k[1]), at.z))
-		var me := m.rig.global_transform.affine_inverse()
-		m.body.bow = 7.0
+		m.work = here * Vector3(0, 0, float(k[0]) + 0.25) + Vector3.UP * float(k[1])
+		var up := m.looks != Vector3.INF
+		m.body.bow = 3.0 if up else 7.0
+		ShipHands.of(m).head.y = 0.0 if up else 13.0
 		for side in ["l", "r"]:
-			var h := keys(top, side, t)
+			e[side] = float(e[side]) + delta if types else on_key(side, float(e[side]), delta)
+			var h := keys(top, side, float(e[side]))
 			m._arms.on(side, "keys", [me * (h[0] as Vector3), me.basis * (h[1] as Vector3), me.basis * (h[2] as Vector3), h[3]], 0.7)
+
+
+## A man at a console: his clip types for him, and his hands lie where they
+## were while he looks at somebody.
+func _at_desk(m: LiveMan, e: Dictionary, types: bool) -> void:
+	if types:
+		if not (e.rest as Dictionary).is_empty():
+			e.rest = {}
+			m._arms.free_up()
+		return
+	var h := ShipHands.of(m)
+	if (e.rest as Dictionary).is_empty():
+		var me := m.rig.global_transform.affine_inverse()
+		for side in ["l", "r"]:
+			if not h.seen.has(side):
+				return
+			var x: Transform3D = h.seen[side]
+			e.rest[side] = [me * x.origin, me.basis.orthonormalized() * x.basis.z, me.basis.orthonormalized() * x.basis.y, 0.2]
+	for side in e.rest:
+		m._arms.on(side, "rest", e.rest[side], 0.25)
 
 
 ## Who worked close up to the table and turns round to somebody steps back from
@@ -2337,6 +2390,8 @@ func _seated(id: String, m: LiveMan, eyes: bool, delta: float) -> void:
 			and absf(angle_difference(m._yaw_to(m.to.see), CrewBody._yaw(x.basis))) > (0.6 if s.kind == "work" else 1.2):
 		_sat.erase(id)
 		_let_go(m, s)
+		if m.pose == "" and not s.own:
+			m._stand(0.6)              # (his hands come off the keys first)
 		m.rig.set_meta("turned_round", true)
 		if s.own:
 			# (his hands come off it first, and he turns once they hang: he went on
@@ -2502,7 +2557,9 @@ func _rise(id: String, delta: float) -> void:
 		m.rig.position = (r.from as Vector3).lerp(r.out, smoothstep(0.15, 1.0, float(r.t) / 1.25))
 	else:
 		# (up over his own boots, and only then a step away from it)
-		m.rig.position = (r.from as Vector3).lerp(r.out, clampf((float(r.t) - UP_STANDS) / 0.3, 0.0, 1.0))
+		# (off a high table he slides while he straightens: he'd stand in the air before it)
+		var u := smoothstep(0.1, 0.9, float(r.t)) if float(r.from.y) - float(r.out.y) > 0.15 else clampf((float(r.t) - UP_STANDS) / 0.3, 0.0, 1.0)
+		m.rig.position = (r.from as Vector3).lerp(r.out, u)
 		if m.body != null and _seats[r.s.on].has("bow"):
 			m.body.bow = float(_seats[r.s.on].bow) * (1.0 - smoothstep(0.35, UP_STANDS, float(r.t)))
 		if float(r.t) >= UP_STANDS and m.clip == UP:

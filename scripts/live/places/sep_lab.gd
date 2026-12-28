@@ -17,14 +17,16 @@ extends "res://scripts/live/places/stasis.gd"
 ##   [do quiet]       they fold away, the lamp goes out, your eyes shut
 ##
 ##   [place sep_lab corvette]  before all that: you walk down your own ship to
-##                             her bridge, and her men salute ([do walk], some
-##                             fifteen seconds; [do door] it opens for you)
+##                             her bridge ([do walk] an officer's pace, then
+##                             [walk you bridge]), and her men salute. V works
+##                             here: from the corner you see who you were. [do
+##                             door] it opens for you
 ##   [place sep_lab taken]     the same corridor after they've shot their way in:
 ##                             you're lying in it, and the droid finds you
 ##                             ([do taken], [wait_cue taken])
 
 const WET_Y := 0.045                      # the wet floor
-const EYE := Vector3(0, 0.80, 0.20)      # where your eyes are on the table
+const EYE := Vector3(0, 0.80, 0.27)      # where your eyes are on the table: a head's depth over its pad
 const TABLE := Vector3(X, 0.85, -0.2)
 const ZF := -5.7                          # the cells' front
 const GREEN := Color("63ffa6")
@@ -101,7 +103,7 @@ func build(args: Array) -> void:
 	mark("eyes", _eye(), 180.0)
 	start = "you"
 	mark("ask", Vector3(X - 0.32, 0, -1.72), 10.0)
-	mark("ask2", Vector3(X + 0.95, 0, -1.55), -32.0)
+	mark("ask2", Vector3(X + 0.36, 0, -1.35), -14.0)       # (beside the doctor, not before him)
 	mark("ask3", Vector3(X - 0.08, 0, -1.42), 4.0)
 	mark("aside", Vector3(X - 1.35, 0, -2.5), 30.0)
 	mark("console", Vector3(X + 1.42, 0, -1.92), 140.0)
@@ -375,7 +377,12 @@ func _table() -> void:
 	for y in [-0.62, -0.14, 0.22]:
 		lathe([[0.425, y - 0.045], [0.445, y - 0.03], [0.445, y + 0.03], [0.425, y + 0.045]], dark, Vector3.ZERO, -90, 90, 32, _tab)
 	lathe([[0.17, 0.545], [0.21, 0.55], [0.225, 0.585], [0.20, 0.615], [0.165, 0.60]], pad, Vector3(0, 0, 0.09), -120, 120, 24, _tab)
+	# (and what closes it round your neck: you looked down into an empty shell, and through it at the floor)
+	lathe([[0.215, 0.555], [0.19, 0.588], [0.15, 0.600], [0.105, 0.596], [0.085, 0.575], [0.0, 0.57]], pad, Vector3(0, 0, 0.09), 0, 360, 32, _tab)
+	lathe([[0.36, 0.40], [0.20, 0.535], [0.0, 0.54]], dark, Vector3(0, 0, 0.0), -90, 90, 24, _tab)
 	var red := CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.25, 0.14), "power": 1.1})
+	var cushion := worn(Color("23282a"), 0.12, 0.35, 0.8, 0.0, 0.0)       # (a hand's breadth from your eyes: fine enough for that)
+	var shiny := worn(Color("7d8884"), 0.16, 0.35, 0.36, 0.6, 0.0)
 	for s in [-1.0, 1.0]:
 		var a := deg_to_rad(52.0 * s)
 		var out := Vector3(sin(a), 0, cos(a))
@@ -386,9 +393,16 @@ func _table() -> void:
 		# what holds your head still
 		var j := Node3D.new()
 		_tab.add_child(j)
-		box(Vector3(0.035, 0.11, 0.09), Vector3(s * 0.018, 0, 0), pad, j)
-		box(Vector3(0.022, 0.08, 0.20), Vector3(s * 0.048, 0, -0.06), steel, j)
-		_quiet(box(Vector3(0.006, 0.012, 0.03), Vector3(s * 0.034, 0.03, 0.055), red, j))
+		var face := Node3D.new()           # (its own y is towards your temple)
+		face.rotation_degrees.z = 90.0 * s
+		j.add_child(face)
+		lathe([[0.0, -0.036], [0.056, -0.036], [0.064, -0.026], [0.064, -0.010], [0.056, -0.002], [0.042, 0.002], [0.036, -0.003], [0.0, -0.006]], cushion, Vector3.ZERO, 0, 360, 36, face)
+		_quiet(lathe([[0.066, -0.034], [0.0685, -0.032], [0.0685, -0.029], [0.066, -0.027]], red, Vector3.ZERO, 0, 360, 36, face))
+		lathe([[0.0, -0.066], [0.030, -0.066], [0.046, -0.058], [0.070, -0.042], [0.072, -0.036], [0.0, -0.034]], shiny, Vector3.ZERO, 0, 360, 36, face)
+		var elbow := Vector3(s * 0.105, -0.015, -0.11)
+		rod(Vector3(s * 0.060, 0, 0), elbow, 0.013, shiny, j)
+		lathe([[0.0, -0.022], [0.020, -0.020], [0.024, 0.0], [0.020, 0.020], [0.0, 0.022]], dark, elbow, 0, 360, 18, j)
+		rod(elbow, Vector3(s * 0.115, -0.03, -0.46), 0.016, shiny, j)
 		_jaws.append([j, s])
 	# the arms: they hang from the ceiling, folded, till they're wanted
 	_arms.append(_arm(Vector3(X + 0.95, 3.72, -0.95), Vector3(1.0, 0.35, -0.35), Vector3(X + 1.05, 2.72, -1.75), Vector3(-0.35, -0.9, 0.25), "claw"))
@@ -1135,7 +1149,9 @@ func cue(what: String, args := []) -> bool:
 		"taken":
 			_find_you()
 		"walk":
-			_gait = 1.0
+			# (as long as it takes to say it)
+			if stage != null and stage.me != null:
+				stage.me.pace = PACE
 		"door":
 			_door_open()
 		"wake":
@@ -1162,10 +1178,7 @@ func cue(what: String, args := []) -> bool:
 
 
 func _look_at(word: String) -> void:
-	if _calm:
-		_look_for = 1.7
-		super(word)
-	elif word == "":
+	if word == "":
 		head_see = _eye() + Vector3(0, -0.02, -3)
 	else:
 		super(word)
@@ -1325,11 +1338,9 @@ func _deck_life(delta: float) -> void:
 # ---------------------------------------------------------------- and before that: two stars on your collar
 
 const START_Z := 11.6
-const STOP_Z := -2.75
+const STOP_Z := -1.95
+const PACE := 1.08                # m/s: an officer who isn't in a hurry
 
-var _gait := 0.0                  # how fast you walk
-var _step_n := 0.0
-var _went := 0.0
 var _leaves: Array = []           # [the leaf, where it goes]
 var _open := -1.0
 var _bridge_l: OmniLight3D
@@ -1394,9 +1405,10 @@ void fragment() {
 }", {"ice": _ice(0)})
 	add_child(_quiet(sky))
 	# a rail under the window, boxes on the other side, pipes along the ceiling
-	rod(Vector3(1.72, 1.02, 5.9), Vector3(1.72, 1.02, 9.6), 0.028, grey)
+	# (as high and as far from him as the forearms he leans on it with)
+	rod(Vector3(1.80, 1.065, 5.9), Vector3(1.80, 1.065, 9.6), 0.028, grey)
 	for z in [5.95, 7.7, 9.55]:
-		rod(Vector3(1.72, 1.02, z), Vector3(2.0, 0.85, z), 0.02, grey)
+		rod(Vector3(1.80, 1.065, z), Vector3(2.06, 0.90, z), 0.02, grey)
 	for x in [-1.75, 1.75]:
 		rod(Vector3(x, 3.42, 14.8), Vector3(x, 3.42, -4.7), 0.05, grey)
 	ShipKit.prop(self, "crate", "Crate", Vector3(-1.36, 0.154, 3.1), 0.05, Color("aeb6be"), 0.62)
@@ -1406,16 +1418,23 @@ void fragment() {
 	mark("door_r", Vector3(1.36, 0, -3.3), -16.0)
 	mark("window", Vector3(1.38, 0, 6.9), 90.0)
 	mark("pads", Vector3(-0.35, 0, -2.4), 0.0)
-	mark("past", Vector3(-0.62, 0, 14.0), 0.0)
+	mark("round", Vector3(0.36, 0, 1.4), 0.0)          # (past the man at the crates and by you on the other side:
+	mark("aside", Vector3(0.88, 0, 4.3), 0.0)          # on his side the two of them looked like one with two heads)
+	mark("past", Vector3(0.12, 0, 14.0), 0.0)
 	mark("crates", Vector3(-0.74, 0, 2.25), 40.0)
 	mark("you", Vector3(0.42, 0, START_Z), 180.0)
-	mark("eyes", Vector3(0.42, 1.72, START_Z), 180.0)
+	mark("bridge", Vector3(0.05, 0, STOP_Z), 180.0)
 	start = "you"
-	head_at = Vector3(0.42, 1.72, START_Z)
-	head_see = Vector3(0, 1.5, START_Z - 8.0)
-	breath_deep = 0.5
-	head_quick = 4.0
-	camera("room", Vector3(-1.7, 3.0, 1.5), Vector3(0.3, 1.2, -4.0), 60.0)
+	var was := LiveStage.dressed("hc_you", VnBust.look_of("hc_you"))      # (in your own armour, still)
+	add_child(was)
+	men["you"] = was
+	# On your own two feet, from your own eyes or from the corner (V works here:
+	# it's where you learn that it does).
+	walls = [[Vector2(1, 0), 1.62], [Vector2(-1, 0), 1.62], [Vector2(0, 1), START_Z + 0.6], [Vector2(0, -1), -STOP_Z + 0.28]]
+	solid(Vector3(-1.36, 0, 3.1), Vector3(0.7, 1.0, 0.7))
+	solid(Vector3(-1.36, 0, 4.1), Vector3(0.6, 1.0, 0.9))
+	camera("aft", Vector3(-1.72, 2.95, 4.9), "you", 62.0, AABB(Vector3(-3, -1, 6.3), Vector3(6, 6, 9)))
+	camera("fore", Vector3(1.72, 2.95, 7.3), "you", 58.0, AABB(Vector3(-3, -1, -6), Vector3(6, 6, 12.3)))
 
 
 ## Her bridge, as far as you see it through the door: two men at the controls,
@@ -1458,14 +1477,18 @@ void fragment() {
 	for i in 14:
 		_quiet(box(Vector3(0.07, 0.03, 0.02), Vector3(-1.5 + (i % 7) * 0.5, 0.92 + (i / 7) * 0.07, -9.93 - (i / 7) * 0.02), keys))
 	for x in [-0.74, 0.74]:
-		ShipKit.prop(self, "seat", "Seat", Vector3(x, -0.10, -8.75), PI, Color("8a929a"))
+		# (turned in a little to each other: from the door you see more of them than two headrests)
+		var seat := Node3D.new()
+		seat.position = Vector3(x, 0, -8.75)
+		seat.rotation.y = PI + signf(x) * 0.42
+		add_child(seat)
+		ShipKit.prop(seat, "seat", "Seat", Vector3(0, -0.10, 0), 0.0, Color("8a929a"))
 		var look := TrooperRig.look_for(LiveStage.nobody("pilot%d" % int(x > 0.0), ["trooper", "unassigned"]))
 		var man := TrooperRig.create(1.8, Color.WHITE, look, false)
 		man.anim_set = "hub"
-		man.anim = "sitting_idle"
-		add_child(man)
-		man.position = Vector3(x, 0.02, -8.72)
-		man.rotation.y = PI
+		man.anim = "shuttle/pilot_idle" if x > 0.0 else "shuttle/pilot_switches"
+		seat.add_child(man)
+		man.position = Vector3(0, 0.02, -0.35)      # (his back against the seat's)
 		LiveStage.show_up(man)
 
 
@@ -1474,23 +1497,7 @@ func _door_open() -> void:
 	noise("door_ram", Vector3(0, 1.5, -5.0), -5.0, 1.1)
 
 
-## You walk; your head goes with your steps, and to whoever salutes you.
 func _walk_life(delta: float) -> void:
-	if _gait > 0.0:
-		var left := head_at.z - STOP_Z
-		var go := minf(1.12 * smoothstep(0.0, 1.0, _went / 0.8 + 0.12), sqrt(maxf(left, 0.0) * 1.6))
-		_went += go * delta
-		head_at.z -= go * delta
-		_step_n += go * delta / 0.76
-		if int(_step_n) != int(_step_n - go * delta / 0.76):
-			noise("step_crew", Vector3(head_at.x, 0, head_at.z), -9.0)
-		var k := clampf(go / 1.1, 0.0, 1.0) * (1.0 if stage == null or stage.motion else 0.15)
-		var bob := absf(sin(_step_n * PI))
-		head_at.y = 1.70 + 0.028 * bob * k
-		head_at.x = lerpf(head_at.x, 0.05, 1.0 - exp(-0.5 * delta)) + 0.006 * cos(_step_n * PI) * k
-		if _look_for <= 0.0:
-			head_see = Vector3(0.0, 1.55, head_at.z - 6.0)
-		_look_for -= delta
 	if _open >= 0.0:
 		_open += delta
 		var u := smoothstep(0.0, 1.0, _open / 0.9)
@@ -1498,6 +1505,3 @@ func _walk_life(delta: float) -> void:
 			(e[0] as Node3D).position.y = float(e[1]) * u
 		_bridge_l.light_energy = 5.0 + 4.0 * u
 	muffle(0.0, 0.0)
-
-
-var _look_for := 0.0              # seconds you go on looking at somebody

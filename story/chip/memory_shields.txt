@@ -82,7 +82,7 @@ The man beside you is looking the wrong way. You're already moving, and your shi
 [put you exam_sit]
 [put cider exam_chat]
 [helmet cider off]
-[cam exam]
+[cam med]
 [fade in 0.5]
 [flash white 0.8]
 [look you cider]
@@ -105,7 +105,6 @@ Cider: Good. I was going to say that if you didn't.
 [jump on]
 
 [label on]
-[walk cider exam_foot]
 Cider: It isn't only sleeping in there, sir. It's sitting on things. I'd like to know what else.
 [walk cider med_out]
 [cam auto]

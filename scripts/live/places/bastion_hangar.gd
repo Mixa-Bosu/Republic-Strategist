@@ -580,6 +580,7 @@ func _mixoo(shut: bool) -> void:
 	for i in 6:
 		var e := CineKit.engine(Vector3(-11.4, -8.2, -26.0 + i * 5.2), 0.5, Color(0.62, 0.82, 1.0), i * 1.7)
 		e.rotation.x = PI / 2.0          # (they blow straight down)
+		(e.get_child(1) as Node3D).visible = false      # (their plumes stood under her like white cups; what they stir up says it: _leave)
 		e.visible = is_red
 		ship.add_child(e)
 		_burners.append(e)
@@ -757,7 +758,7 @@ func _stores() -> void:
 			["full_container_short", -18.2, -8.0, 90.0, 1.2], ["full_container", -18.6, -30.0, 90.0, 1.2], ["full_generator", -17.8, -50.4, 90.0, 1.15], ["full_fuel_tank", 17.6, -60.6, 90.0, 1.2],
 			["half_drums", 19.2, -52.6, 0.0, 1.0], ["half_cargo_crate", 17.0, -47.4, 12.0, 1.1], ["full_crate_stack", 19.0, -44.0, 90.0, 1.0], ["half_cargo_crate", 1.0, -2.0, 176.0, 1.1], ["full_container", -5.4, -2.4, 0.0, 1.2]]:
 		_thing(e[0], e[1], e[2], e[3], e[4])
-	for e in [[16.4, -36.6, 0.2, 1.1], [17.7, -36.4, -0.1, 1.1], [19.0, -37.2, 0.4, 1.0], [-6.2, -52.0, 0.4, 1.2], [-4.8, -52.6, 0.1, 1.1]]:
+	for e in [[16.4, -36.6, 0.2, 1.1], [17.7, -36.4, -0.1, 1.1], [19.0, -37.2, 0.4, 1.0], [-9.8, -52.0, 0.4, 1.2], [-8.4, -52.6, 0.1, 1.1], [2.7, -51.7, 0.25, 1.1]]:
 		_crate(e[0], e[1], e[2], e[3])
 	_crate(17.0, -36.5, 0.5, 0.95, "crate", 1.24)
 	_crate(15.2, -37.6, 0.7, 1.0, "ammo")
@@ -1034,17 +1035,18 @@ func _busy() -> void:
 	_stands(_hand("pilot_a", ["pilot"], "life/talking"), -8.4, -19.6, 118.0)
 	_stands(_hand("pilot_b", ["pilot"], "walk/folded"), -7.1, -20.2, -66.0)
 	_stands(_hand("mech_a", ["engineer"], "life/wrench"), -10.7, -15.8, 218.0)
-	# stores: one lifts, one carries, one ticks it off
+	# stores: one lifts, one carries, one ticks it off (he keeps clear of the
+	# squad's two lanes, and meets the one who walks across a good metre apart)
 	_stands(_hand("hand_a", ["trooper"], "life/lift_box"), 15.4, -35.9, 150.0)
-	_stands(_hand("hand_b", ["engineer"], "life/datapad"), 13.4, -36.6, 74.0)
+	_stands(_hand("hand_b", ["engineer"], "life/datapad"), 13.4, -36.6, 74.0).hand_prop(CrewWalk._datapad())
 	var c := _hand("hand_c", ["trooper"], "walk/carry")
 	ShipKit.prop(c, "case", "Case", Vector3(0, 0.98, 0.42), 0.0, Color("aab2ba"), 0.6)
-	_crowd.append({"rig": c, "way": "to", "a": Vector2(12.4, -39.2), "b": Vector2(-4.6, -50.8), "at": 6.0, "pace": 1.09})
+	_crowd.append({"rig": c, "way": "to", "a": Vector2(12.4, -39.2), "b": Vector2(3.6, -50.0), "at": 6.0, "pace": 1.09})
 	# at the desk, and one on his way across
 	_stands(_hand("desk", ["trooper", "corporal"], "life/typing"), 8.86, -21.18, 128.0)
 	var w := _hand("walks", ["trooper"], "walk/plain", true)
-	_crowd.append({"rig": w, "way": "to", "a": Vector2(5.2, -6.0), "b": Vector2(9.6, -58.0), "at": 14.0, "pace": 1.21})
-	_stands(_hand("lean", ["trooper"], "life/sit_chat"), -5.0, -51.2, 20.0, 0.9)
+	_crowd.append({"rig": w, "way": "to", "a": Vector2(5.2, -6.0), "b": Vector2(9.6, -58.0), "at": 10.0, "pace": 1.21})
+	_stands(_hand("lean", ["trooper"], "life/sit_chat"), -8.6, -51.2, 20.0, 0.9)
 
 
 ## Where a man of the crowd is after so many metres of his way.
@@ -1129,17 +1131,17 @@ func _plan() -> void:
 	for i in 8:
 		mark("lock%d" % (i + 1), GATE + Vector3(1.9 + 1.25 * float(i / 2), 0, 0.72 if i % 2 == 0 else -0.72), -90.0)
 	mark("lock", GATE + Vector3(3.4, 0, 0), -90.0)
-	mark("button", GATE + Vector3(1.0, 0, 0.95), 0.0)
+	mark("button", GATE + Vector3(0.72, 0, 0.90), 0.0)      # (he reaches out to his left)
 	# where she is met: the Admiral, whoever he meets, and those beside them
 	mark("host", Vector3(16.6, 0, -27.6), 88.0)
 	mark("host2", Vector3(15.7, 0, -26.3), 96.0)
 	mark("host3", Vector3(15.5, 0, -29.0), 80.0)
 	mark("guest", Vector3(18.5, 0, -27.5), -90.0)
-	mark("guest2", Vector3(18.75, 0, -28.75), -78.0)
+	mark("guest2", Vector3(17.75, 0, -28.15), -62.0)      # (between the two of you: from no camera behind anybody)
 	mark("guest3", Vector3(19.0, 0, -26.1), -104.0)
 	mark("guest4", Vector3(19.9, 0, -29.1), -80.0)
 	mark("guard", Vector3(20.6, 0, GATE.z + 2.25), -90.0)
-	mark("guard2", Vector3(20.5, 0, GATE.z - 3.0), -90.0)
+	mark("guard2", Vector3(20.9, 0, GATE.z - 2.35), -90.0)     # (seen between the Commander and you, not right behind a head)
 	mark("guard3", Vector3(18.4, 0, GATE.z + 3.6), 180.0)
 	mark("guard4", Vector3(18.4, 0, GATE.z - 3.6), 0.0)
 	# the rest of the deck
@@ -1190,9 +1192,9 @@ func _cameras() -> void:
 	camera("way2", Vector3(12.2, 2.8, -24.4), "lead", 50.0, span.call(9.0, 21.0, -20.0, -12.0))
 	# the meeting
 	camera("meet", Vector3(17.9, 2.55, -21.9), Vector3(17.5, 1.25, -28.5), 50.0)
-	camera("host", Vector3(19.3, 1.85, -26.2), Vector3(16.3, 1.6, -27.75), 40.0)
+	camera("host", Vector3(19.35, 2.2, -26.2), Vector3(16.3, 1.48, -27.75), 40.0)      # (over the head of whoever stands there)
 	camera("guest", Vector3(15.9, 1.9, -26.4), Vector3(18.8, 1.55, -28.2), 44.0)
-	camera("off", Vector3(19.6, 2.35, -30.6), Vector3(15.6, 1.5, -18.0), 50.0)          # he goes back to his bridge
+	camera("off", Vector3(14.8, 2.35, -30.6), Vector3(17.0, 1.5, -18.0), 50.0)          # he goes back to his bridge
 	# the whole of it, as the picture had it
 	camera("hall", Vector3(4.2, 3.2, -13.5), Vector3(0.6, 3.6, -60.0), 62.0)
 	camera("fall", Vector3(18.8, 1.9, -23.4), Vector3(9.0, 3.4, -10.0), 58.0)
@@ -1291,7 +1293,7 @@ func tick(delta: float) -> void:
 		# A shadow costs a second drawing of all the lamp lights: only near the picture.
 		var mid := cam.global_position - cam.global_basis.z * 6.0
 		for e in _keys:
-			(e[0] as Light3D).shadow_enabled = (e[1] as Vector3).distance_to(mid) < 15.0
+			LampShadows.want(e[0], (e[1] as Vector3).distance_to(mid) < 15.0)
 	for b in _bits:
 		(b[0] as Node3D).rotate(b[1], float(b[2]) * delta)
 		(b[0] as Node3D).position += (b[3] as Vector3) * delta
@@ -1379,19 +1381,25 @@ func _fly(delta: float) -> void:
 		(c as Node3D).position.x = -2.4 * free
 	_burn = move_toward(_burn, 1.0, delta / 1.4)
 	_blow()
-	var up := 2.1 * smoothstep(0.45, 2.9, _gone)
-	var out := 0.95 * pow(maxf(0.0, _gone - 1.7), 2.0)
-	var ahead := 2.2 * pow(maxf(0.0, _gone - 5.6), 2.0)
+	# her lift jets stir up what lies on the deck: it comes in over the edge
+	for i in 7:
+		var when := 0.25 + 0.09 * float(absi(i - 3))
+		if _gone - delta < when and _gone >= when:
+			_once(smoke(Vector3(EDGE + 0.6, 0.35, lerpf(-42.0, -13.0, float(i) / 6.0)), 2.6, Color(0.60, 0.60, 0.64, 0.30), 14, Vector3(-2.3, 0.35, 0), Vector3(0.6, 0.25, 1.9), 3.4), 0.25)
+	var up := 2.1 * smoothstep(0.3, 2.3, _gone)
+	var out := 1.15 * pow(maxf(0.0, _gone - 1.1), 2.0)
+	var ahead := 2.2 * pow(maxf(0.0, _gone - 5.2), 2.0)
 	var to := SHIP + Vector3(minf(out, 40.0), up + 0.06 * sin(_gone * 1.7) * free, -ahead)
 	var at := ship.position
 	var aboard := get_children().filter(_is_aboard)
 	# (you, looking out of your own eyes: her hatch is shut, you only hear it)
-	if aboard.any(func(n: Node) -> bool: return not (n as Node3D).visible):
+	var still := stage != null and stage.view != "room"
+	if still:
 		to = at
 	var by := to - at
 	var was := ship.transform
 	ship.position = to
-	ship.rotation = Vector3(0, 0, -0.022 * smoothstep(1.6, 3.2, _gone))
+	ship.rotation = Vector3(0, 0, 0.0 if still else -0.022 * smoothstep(1.6, 3.2, _gone))
 	var takes := ship.transform * was.affine_inverse()
 	for n: Node3D in aboard:
 		var along := takes * n.position - n.position
