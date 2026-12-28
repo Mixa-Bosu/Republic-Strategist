@@ -194,7 +194,7 @@ func start_test(pid: String, rep: Array, cis: Array, sky := "") -> void:
 	boarding = {}
 	reserves.clear()
 	var defending: bool = Game.planets[pid].owner == Game.REPUBLIC
-	next_mission = Mission.force if Mission.force != "" else Mission.pick("defend" if defending else "attack", false, ["", ""])
+	next_mission = Mission.force if Mission.force != "" else Mission.pick("defend" if defending else "attack", false, ["", ""], pid)
 	_begin(pid, pid, "Test battle: %s (%s)" % [Game.planets[pid].name, "defence" if defending else "siege"], rep, cis)
 	_log_msg("Test battle: no XP, no losses. %s" % Mission.brief(mission.info))
 	_orbit_setup(pid, sky)
@@ -711,6 +711,9 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		elif air.kind != "" and not test and not Game.flags.get("air_told_" + air.kind, false):
 			Game.flags["air_told_" + air.kind] = true
 			hud.lesson(air.lesson())
+		elif trench != null and not test and not Game.flags.get("trench_told", false):
+			Game.flags["trench_told"] = true
+			hud.lesson("Trench. Cover: 30 from outside, none from inside. Shell hole: 20. Mud: 2 per tile. Climbing out: +1.")
 		elif mission != null and mission.known != "" and mission.attacking and not test and not Game.flags.get("known_told", false):
 			Game.flags["known_told"] = true
 			hud.lesson("Droids alerted: %s. No surprise bonus. Find cover first." % mission.known)
@@ -1389,7 +1392,7 @@ func _place_turrets() -> void:
 	for x in xs:
 		for y in rows:
 			var c := Vector2i(x, y)
-			if not walkable(c) or compound.cells.has(c) or _doors.has(c):
+			if not walkable(c) or compound.cells.has(c) or _doors.has(c) or trench != null and (trench.has(c) or trench.dents.has(c)):
 				continue
 			# (Nor right on top of your men as they land.)
 			if start.any(func(s): return _cheb(s, c) < TURRET_AWAY):

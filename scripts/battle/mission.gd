@@ -24,6 +24,7 @@ const CIS := "cis"
 
 ## attack / defend: whose world it is fought on. "guards": the droids stand
 ## at their posts until they see, hear or are shot at. pay: what winning adds.
+## world: it only ever comes up there.
 const KINDS := {
 	"clear": {"title": "Area clearance", "on": ["attack", "defend"], "odds": 2,
 		"cols": 18, "rows": 12, "sites": [{"x": [0.35, 1.0]}, {"x": [0.25, 0.8]}], "hills": 2, "posts": 4,
@@ -58,11 +59,15 @@ const KINDS := {
 		"cols": 21, "rows": 12, "sites": [{"x": [0.3, 0.65]}, {"x": [0.5, 0.9]}], "hills": 2, "posts": 4, "zone": "right", "guard": "zone",
 		"brief": "Objective: Extract scientist (unarmed)",
 		"won": "Scientist extracted", "lost": "Scientist lost. Fall back.", "pay": {"credits": 80, "supplies": 20}},
-	# (Mimban: droids dug in on the far side of no man's land.)
-	"trench": {"title": "Trench assault", "on": [], "odds": 0, "guards": true,
-		"cols": 24, "rows": 14, "sites": [], "hills": 0, "posts": 4, "trench": true,
+	# (Mimban. Their odds: about every other fight there is one of these.)
+	"trench": {"title": "Trench assault", "on": ["attack"], "world": "mimban", "odds": 11,
+		"cols": 24, "rows": 14, "sites": [], "hills": 0, "posts": 5, "trench": "assault",
 		"brief": "Objective: Take the droid trench",
-		"won": "Trench taken", "lost": "Attack failed", "pay": {}},
+		"won": "Droid trench taken", "lost": "Droid trench not taken. Fall back.", "pay": {"credits": 120}},
+	"line": {"title": "Hold the line", "on": ["defend"], "world": "mimban", "odds": 7, "rounds": 8,
+		"cols": 23, "rows": 14, "sites": [], "hills": 0, "posts": 4, "trench": "line",
+		"brief": "Objective: Hold the trench until gunships arrive",
+		"won": "Trench held", "lost": "Trench lost. Fall back.", "pay": {"credits": 60, "supplies": 20}},
 	# The jobs of a mission with several detachments (operation.gd). They never
 	# come up by themselves.
 	"slice": {"title": "Gate breach", "on": [], "odds": 0, "guards": true, "quiet": true,
@@ -125,13 +130,27 @@ const PRISON := ["rescue", "cells"]                # these are about getting som
 const SWEEP_PAY := 60         # ... and pay this on top if every droid went down as well (Casper, Dec 24: "sub-objective")
 const TIPPED := ["clear", "cannon", "general"]     # word can get out about these
 const TIP_ODDS := 0.34
-const KNOWN_BY := {"hold": "large landing", "relay_ours": "relay is their target", "clear_ours": "droid attack"}
+const KNOWN_BY := {"hold": "large landing", "trench": "trench lookouts", "relay_ours": "relay is their target", "clear_ours": "droid attack", "line_ours": "droid attack"}
 ## Wrecks a fight can be about (beside.gd), as FieldProps.SETS has them: how
 ## many tiles they fill.
 const LANDMARKS := {"dead_tank": Vector2i(4, 3), "siege_gun": FieldMap.SIEGE_GUN}
-const FROM := {"right": "east", "left": "west", "top": "north", "bottom": "south"}
+const FROM := {"right": "east", "left": "west", "top": "north", "bottom": "south", "saps": "communication trench", "flank": "flank trench"}
 const HOLD_ROUNDS := 7        # how long the landing zone has to be held (info.rounds)
-const SLIP := 2               # rounds in a row the droids may have more men in it
+const SLIP := 2               # rounds in a row the droids may have more men in it (the trench too)
+# The two trench fights. All of these are for eight clones (TeamSize makes them less), n = the droids the world has here.
+const TAKE_WITH := 2          # this many of yours in their trench, and none of theirs, and it is taken
+const DUG_IN := 0.75          # how many of n are there as you land. More: a harder way over
+const DUG_IN_MOST := 9        # ... and no more than this
+const OUTPOSTS := 2           # of those, how many lie out in the shell holes. More: harder at first, easier in the trench
+const OUT_UNTIL := 4          # the round they run back to the trench, unless you are close by then
+const SAP_ROUNDS := [3, 5]    # when more come up the communication trenches. Later: easier (they are too late)
+const SAP_LOT := 0.16         # ... and how many of n each time
+const LINE_FIRST := 0.4       # of n: already half way over as you get there
+const LINE_FIRST_MOST := 6
+const LINE_MORE := 1.15       # ... and how many times n come after them. The knob for how hard it is to hold
+const LINE_LAST := 0.36       # the part of those that comes in the last lot, all at once
+const LINE_LAST_AT := 3       # rounds before the end that lot sets off: they need two to three to get to you
+const FLANK_ROUNDS := [3, 5]  # these lots come along the old trench on the flank
 const BLAST := 2              # tiles round a cannon the charge reaches
 const BLAST_DMG := 4
 const BIG_BLAST := 3          # ... and round the siege gun with all three on it
@@ -170,6 +189,7 @@ var guards := false          # droids stand at posts until something wakes them
 var known := ""              # why they knew you were coming ("" = they didn't)
 var map := {}                # FieldMap.make()
 var zone := Rect2i()
+var line := {}               # the tiles of the trench it is about: tile -> true (zone is the box round them)
 var guns: Array = []         # [{rect, name, set (the round the charge was set, or -1), blown}]
 var vip := {}                # the prisoner (once free) or the scientist
 var relay := {}              # the relay (a unit that never acts)
@@ -232,10 +252,10 @@ static func for_world(pid: String) -> String:
 			for t in sq.troopers:
 				has_boss = has_boss or t.get("boss", false)
 	var was := String(p.get("mission", ""))
-	if KINDS.has(was) and side in KINDS[was].on and (was == "general") == (has_boss and side == "attack"):
+	if KINDS.has(was) and side in KINDS[was].on and fits(was, pid) and (was == "general") == (has_boss and side == "attack"):
 		return was
 	var last: Array = Game.flags.get("missions", [])
-	var kind := pick(side, has_boss, last)
+	var kind := pick(side, has_boss, last, pid)
 	p.mission = kind
 	p.erase("tipped")
 	if kind in TIPPED and side == "attack" and int(Game.flags.get("fights", last.size())) >= DroidKinds.QUIET and randf() < TIP_ODDS:
@@ -274,7 +294,12 @@ static func expected(pid: String) -> String:
 	return KNOWN_BY.get(k, "")
 
 
-static func pick(side: String, has_boss: bool, last: Array) -> String:
+## Can there be a fight of this kind on that world? (Trenches: only on Mimban.)
+static func fits(k: String, pid: String) -> bool:
+	return String(KINDS.get(k, {}).get("world", pid)) == pid
+
+
+static func pick(side: String, has_boss: bool, last: Array, pid := "") -> String:
 	if has_boss and side == "attack":
 		return "general"
 	# The very first one is the plain fight.
@@ -282,7 +307,7 @@ static func pick(side: String, has_boss: bool, last: Array) -> String:
 		return "clear"
 	var pool := []
 	for k in KINDS:
-		if not side in KINDS[k].on:
+		if not side in KINDS[k].on or not fits(k, pid):
 			continue
 		# Not the same as last time, and seldom the one before that.
 		var n := int(KINDS[k].odds) * 2
@@ -323,7 +348,9 @@ func _init(k: String, battle: Node, attack: bool) -> void:
 
 func spec() -> Dictionary:
 	var s: Dictionary = info.duplicate(true)
-	s.paved = MapLand.paved(Terrain.biome_key(b.planet_id))
+	var land := Terrain.biome_key(b.planet_id)
+	s.paved = MapLand.paved(land)
+	s.mire = float((Terrain.GROUND.get(land, {}) as Dictionary).get("mire", 0.0)) > 0.0
 	s.armour = bool(edge.get("armour", false))
 	if edge.get("tank", false):
 		s.tanks = 1
@@ -347,6 +374,10 @@ func first(n: int) -> int:
 			return clampi(ceili(n * 0.5), mini(n, 2), _few(top - 2))
 		"clear", "general", "secure":
 			return mini(n, _few(top + 2))
+		"trench":
+			return clampi(ceili(n * DUG_IN), mini(n, 2), _few(DUG_IN_MOST))
+		"line":
+			return clampi(ceili(n * LINE_FIRST), mini(n, 2), _few(LINE_FIRST_MOST))
 	return mini(n, _few(top))
 
 
@@ -365,6 +396,7 @@ func _part(n: int) -> int:
 ## Everything is placed: add what the mission brings, and plan who comes later.
 func set_up() -> void:
 	zone = map.get("zone", Rect2i())
+	line = map.get("line", {})
 	for r in map.get("guns", []):
 		guns.append({"rect": r, "name": "Siege gun" if kind == "gun" else "Cannon %d" % (guns.size() + 1), "set": -1, "blown": false})
 	_start_foes = b.fighters(CIS).size()
@@ -379,6 +411,12 @@ func set_up() -> void:
 				left -= n
 				waves.append({"at": r, "n": n, "side": ["right", "top", "bottom"][randi() % 3] if r > 2 else "right"})
 			_add_freed()
+		"trench":
+			_man_outposts()
+			for r in SAP_ROUNDS:
+				waves.append({"at": r, "n": maxi(1, roundi(strength * SAP_LOT)), "side": "saps"})
+		"line":
+			_plan_line()
 		"relay":
 			waves.append({"at": 2, "n": w, "side": "right"})
 			waves.append({"at": 4, "n": w, "side": ["top", "bottom"][randi() % 2]})
@@ -461,6 +499,43 @@ func set_up() -> void:
 			waves.push_front({"at": 1, "n": int(edge.rush), "side": ["top", "bottom", "right"][randi() % 3]})
 		else:
 			first[0].n += int(edge.rush)      # (one lot a round walks in: they come with it)
+
+
+## Trench assault: a few plain droids lie in the shell holes in front, and a
+## droideka stands behind the trench: it can't use one.
+func _man_outposts() -> void:
+	var men: Array = b.fighters(CIS)
+	var holes := {}            # the number of a hole -> its tile nearest to the trench
+	for c in b.trench.dents:
+		var off := int(line.keys().map(func(q): return b._cheb(q, c)).min())
+		if off >= 2 and off <= 6 and b.walkable(c) and map.start.all(func(q): return b._cheb(q, c) >= 6):
+			var k: int = b.trench.dents[c]
+			if not holes.has(k) or c.x > holes[k].x:
+				holes[k] = c
+	var spots := holes.values()
+	spots.shuffle()
+	var plain := men.filter(func(u): return not u.has("kind") and String(u.t.get("rank", "private")) == "private")
+	for i in mini(_few(OUTPOSTS), mini(spots.size(), mini(plain.size(), men.size() / 2))):
+		plain[i].cell = spots[i]
+		plain[i].outpost = spots[i]
+	for u in men.filter(func(o): return o.has("bubble_max")):
+		var back := range(zone.end.x, int(b.cols)).map(func(x): return Vector2i(x, u.cell.y)).filter(func(c): return b.walkable(c) and not b.trench.has(c))
+		if not back.is_empty():
+			u.cell = back[0]
+
+
+## Hold the line: who comes when. A few every round, now and then along the
+## flank, and the last lot is the heaviest.
+func _plan_line() -> void:
+	var left := maxi(roundi(strength * LINE_MORE), _few(6))
+	var end := hold_for() - LINE_LAST_AT
+	var last := maxi(2, roundi(left * LINE_LAST))
+	left -= last
+	for r in range(1, end):
+		var n := ceili(left / float(end - r))
+		left -= n
+		waves.append({"at": r, "n": n, "side": "flank" if r in FLANK_ROUNDS else "right"})
+	waves.append({"at": end, "n": last, "side": "right"})
 
 
 const ROOMS := {"command_post": "Command post", "barracks": "Barracks", "signal_station": "Signal station", "relay_L": "Relay station",
@@ -689,13 +764,15 @@ func _open_edge(side: String) -> Array:
 ## n tiles next to each other on one side: [[tile, the tile off the field he
 ## comes from]].
 func _entry(side: String, n: int) -> Array:
-	var out_way := {"right": Vector2i.RIGHT, "left": Vector2i.LEFT, "top": Vector2i.UP, "bottom": Vector2i.DOWN}
+	var way: Vector2i = OUT.get(side, Vector2i.RIGHT)
+	if side == "flank":
+		way = Vector2i.UP if map.edges.flank[0].y == 0 else Vector2i.DOWN
 	var free := _open_edge(side)
 	if free.size() < n:
 		return []
 	var c0: Vector2i = free[randi() % free.size()]
 	free.sort_custom(func(x, y): return Vector2(x).distance_squared_to(Vector2(c0)) < Vector2(y).distance_squared_to(Vector2(c0)))
-	return range(n).map(func(i): return [free[i], free[i] + out_way[side] * 2])
+	return range(n).map(func(i): return [free[i], free[i] + way * 2])
 
 
 # ================================================================ the clock
@@ -708,10 +785,12 @@ func new_round() -> float:
 			t = maxf(t, _blow(i))
 	if fuse >= 0 and over == "":
 		t = _blow(0)
-	if kind == "hold" and not after:
+	if kind in ["hold", "line"] and not after:
 		held += 1
 		if held >= hold_for():
 			over = REP
+			if kind == "line":
+				b._log_msg("[color=#7dff9a]Gunships overhead. Droid attack broken.[/color]")
 	if guards and not loud and kind in ["cannon"] and int(b.round_no) >= LOUD_BY:
 		alarm("Patrol missing.")
 	return t
@@ -736,12 +815,12 @@ func droids_done() -> float:
 			_watch_rooms()
 		"docks":
 			shown = _watch_pad()
-	if kind == "hold" and not after:
-		var theirs: int = b.fighters(CIS).filter(func(u): return zone.has_point(u.cell)).size()
-		var ours: int = b.fighters(REP).filter(func(u): return zone.has_point(u.cell)).size()
-		if theirs > ours:
+		"trench":
+			_watch_trench()
+	if kind in ["hold", "line"] and not after:
+		if _inside(CIS) > _inside(REP):
 			slip += 1
-			b._log_msg("[color=#ff6060]Enemy holds the %s.[/color] %s" % [String(info.get("zone_name", "landing zone")).to_lower(), "Lost next round unless cleared." if slip < SLIP else ""])
+			b._log_msg("[color=#ff6060]Enemy holds the %s.[/color] %s" % [String(info.get("zone_name", "landing zone" if kind == "hold" else "trench")).to_lower(), "Lost next round unless cleared." if slip < SLIP else ""])
 			if slip >= SLIP:
 				over = CIS
 		else:
@@ -760,6 +839,31 @@ func droids_done() -> float:
 	if over == "" or after:
 		_take_aim()
 	return maxf(t, shown)
+
+
+## How many of them stand in the zone, or in the trench it is about.
+func _inside(side: String) -> int:
+	return b.fighters(side).filter(func(u): return line.has(u.cell) if not line.is_empty() else zone.has_point(u.cell)).size()
+
+
+## Their trench is yours once the droids' turn is over with enough of yours in
+## it and none of theirs.
+func _watch_trench() -> void:
+	var ours := _inside(REP)
+	var theirs := _inside(CIS)
+	if ours == 0:
+		return
+	if theirs > 0:
+		b._log_msg("[color=#ffd166]Droid trench contested. Hostiles inside: %d[/color]" % theirs)
+	elif ours < takers():
+		b._log_msg("[color=#ffd166]Droid trench clear. Soldiers inside: %d/%d[/color]" % [ours, takers()])
+	else:
+		over = REP
+
+
+## How many of yours that takes: never more than are still standing.
+func takers() -> int:
+	return mini(TAKE_WITH, maxi(1, b.fighters(REP).size()))
 
 
 # ================================================================ the city: bridge, tanks, command post
@@ -1796,6 +1900,8 @@ func pull(u: Dictionary) -> Array:
 			return FieldMap._cells(zone).filter(func(c): return b.passable(c))
 		"hold":
 			return FieldMap._cells(zone) + (_round(zone) if ours else [])
+		"trench", "line":
+			return _to_trench(u, ours)
 		"general":
 			if ours and not boss.is_empty():
 				return [boss_place()]
@@ -1822,6 +1928,17 @@ func pull(u: Dictionary) -> Array:
 		"escort":
 			return FieldMap._cells(zone) if ours else _word_of(vip)
 	return []
+
+
+## The trench it is about, and whoever of the other side has got into it. The
+## ones out in the holes in front stay there for a while.
+func _to_trench(u: Dictionary, ours: bool) -> Array:
+	if u.has("outpost"):
+		if int(b.round_no) < OUT_UNTIL and not b.alive(REP).any(func(m): return b._cheb(m.cell, u.cell) <= 3):
+			return [u.outpost]
+		u.erase("outpost")
+	var foes: Array = b.fighters(CIS if ours else REP).filter(func(f): return line.has(f.cell)).map(func(f): return f.cell)
+	return foes if not foes.is_empty() and (line.has(u.cell) or kind == "line" and ours) else line.keys()
 
 
 ## Where the droids think that one is ([] = no idea: they fight and search).
@@ -1860,6 +1977,10 @@ func taste(u: Dictionary, c: Vector2i) -> float:
 				# He has just come out of a cell: behind the others, out of their sight.
 				return -5.0 * b.alive(CIS).filter(func(d): return b.in_sight(d) and Vector2(c).distance_to(Vector2(d.cell)) <= 9.5 and b.line_of_sight(d.cell, c)).size() + (3.0 if zone.has_point(c) else 0.0)
 			return 10.0 if zone.has_point(c) else 0.0
+		"trench", "line":
+			if u.has("outpost"):
+				return 14.0 if c == u.outpost else 0.0
+			return 12.0 if line.has(c) else (4.0 if b.trench.has(c) or b.trench.dents.has(c) else 0.0)
 		"general":
 			# He stays by his post.
 			if is_same(u, boss):
@@ -1900,6 +2021,8 @@ func prize(u: Dictionary, f: Dictionary) -> int:
 			return 30
 		if f.get("tank", false):
 			return 10 if kind == "streets" else -20      # (nobody has to break the one at the command post)
+		if line.has(f.cell):
+			return 15
 		return 25 if not boss.is_empty() and is_same(f, boss) else (40 if not core.is_empty() and is_same(f, core) else 0)
 	return 20 if f.get("thing", false) else (8 if f.get("vip", false) or f.get("aground", false) and not f.get("holding", false) else 0)
 
@@ -1975,6 +2098,17 @@ func goal_state() -> Dictionary:
 			left = hold_for() - held
 			if slip > 0:
 				warn = "%s contested. Lost at end of turn." % String(info.get("zone_name", "Landing zone"))
+		"trench":
+			lines.append(_goal("Take the droid trench", over == REP))
+			stats.append("Hostiles in trench: %s" % (str(_inside(CIS)) if b.foes_known() or _inside(REP) > 0 else "Unknown"))
+			stats.append("Soldiers in trench: %d/%d" % [mini(_inside(REP), takers()), takers()])
+		"line":
+			lines.append(_goal("Hold the trench", held >= hold_for()))
+			left = hold_for() - held
+			stats.append("Soldiers in trench: %d" % _inside(REP))
+			stats.append("Hostiles in trench: %d" % _inside(CIS))
+			if slip > 0:
+				warn = "Trench overrun. Lost at end of turn."
 		"general":
 			lines.append(_goal("Eliminate %s" % (_short(boss.t.name) if not boss.is_empty() else "general"), not boss.is_empty() and boss.hp <= 0))
 		"relay":
@@ -2077,6 +2211,12 @@ func marks() -> Array:
 	match kind if not after else "":
 		"hold":
 			out.append({"kind": "zone", "rect": zone, "col": "red" if slip > 0 else "blue", "text": String(info.get("zone_name", "Landing zone"))})
+		"trench":
+			var theirs := _inside(CIS)
+			var ours := _inside(REP)
+			out.append({"kind": "trench", "cells": line.keys(), "col": "gold" if ours == 0 else ("red" if theirs > 0 else "blue"), "text": "Droid trench"})
+		"line":
+			out.append({"kind": "trench", "cells": line.keys(), "col": "red" if slip > 0 or _inside(CIS) > _inside(REP) else "blue", "text": "Your trench"})
 		"rescue":
 			if vip.is_empty():
 				for c in _cell_goals():
