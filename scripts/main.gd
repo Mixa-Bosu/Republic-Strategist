@@ -711,11 +711,13 @@ func _shuttle_out(party: Array, team: String, d: Dictionary, begin: Callable) ->
 		room.craft_check(true)
 		return
 	# (The gunship ride's music: "I want the same music from the LAAT to kick
-	# in too". The deck fight puts its own on when it begins.)
+	# in too". The deck fight puts its own on when it begins, so the ride's
+	# goes down as they leave the shuttle: `music_sinks`.)
 	Sfx.battle_music(true, "ground")
 	var look := _prize_look(d)
 	var landing := look.duplicate()
 	landing["party"] = party
+	landing["music_sinks"] = true
 	BattleLoads.ahead("prize")
 	var reads := func() -> bool:
 		BattleLoads.tick()
@@ -1219,6 +1221,8 @@ func _board_prize(id: int, army_id: int, squad_name: String, mustered := false) 
 	for sq in a.get("squads", []):
 		if String(sq.name) == squad_name:
 			room.visible = false
+			# (Whatever played on the way over goes slowly as the deck's own comes up.)
+			Sfx.let_go(Sfx.THEME_DOWN)
 			Sfx.battle_music(false, "boarding")
 			battle.start_prize(d, a, sq)
 			return

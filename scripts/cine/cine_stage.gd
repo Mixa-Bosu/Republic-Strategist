@@ -20,6 +20,7 @@ var _dark: ColorRect
 var _say: CineSay
 var _over := false
 var _played := {}
+var _eased := {}
 var _ringing: Array = []       # the one-shots still sounding
 var _beds: Array = []          # the shot's loops, as they come up: [player, its level] or null
 
@@ -88,6 +89,7 @@ func show_shot(s: CineShot) -> CineShot:
 	time = 0.0
 	_over = false
 	_played = {}
+	_eased = {}
 	_beds.resize(shot.beds.size())
 	shot.frame(0.0, 0.0)
 	_curtains()
@@ -95,9 +97,14 @@ func show_shot(s: CineShot) -> CineShot:
 
 
 func clear() -> void:
+	# (A scene can have its room go on a while into what follows: `beds_out`.)
+	var tail := shot.beds_out if shot != null and is_instance_valid(shot) else -1.0
 	for b in _beds:
 		if b != null:
-			Sfx.fade_out(b[0], BED_OUT)
+			if tail > 0.0 and is_instance_valid(b[0]) and (b[0] as Node).is_inside_tree():
+				_tail(b[0] as AudioStreamPlayer, tail)
+			else:
+				Sfx.fade_out(b[0], BED_OUT)
 	_beds = []
 	if shot != null and is_instance_valid(shot):
 		_vp.remove_child(shot)
@@ -108,6 +115,27 @@ func clear() -> void:
 	_white.color.a = 0.0
 	_dark.color.a = 0.0
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+## A bed goes on for `secs` after its scene, under what follows, and goes by
+## loudness. The scene's own player is paused the moment the cutscene is put
+## away (Sfx's loops are only heard while their scene is shown), so the tail
+## is a player of its own at the root that takes the loop up where it is.
+func _tail(old: AudioStreamPlayer, secs: float) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = old.stream
+	p.pitch_scale = old.pitch_scale
+	p.bus = old.bus
+	p.volume_db = old.volume_db
+	var at := old.get_playback_position()
+	old.stop()
+	old.queue_free()
+	get_tree().root.add_child(p)
+	p.play(at)
+	var tw := p.create_tween()
+	tw.tween_method(func(a: float): p.volume_db = linear_to_db(maxf(a, 0.001)),
+			db_to_linear(p.volume_db), 0.0, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(p.queue_free)
 
 
 ## The scene is cut short (skipped): what still sounds goes with the picture.
@@ -156,6 +184,11 @@ func advance(delta: float) -> void:
 			if p != null:
 				_ringing = _ringing.filter(func(q): return is_instance_valid(q))
 				_ringing.append(p)
+	for i in shot.music.size():
+		var m: Array = shot.music[i]
+		if time >= float(m[0]) and not _eased.has(i):
+			_eased[i] = true
+			Sfx.music_level(float(m[1]), float(m[2]))
 	for i in shot.beds.size():
 		_bed(i)
 	if not _over and time >= shot.length:

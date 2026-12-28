@@ -546,6 +546,29 @@ static func _fade_music(p: AudioStreamPlayer, volume_db: float, secs: float) -> 
 		_music_tw.tween_property(p, "volume_db", volume_db, secs)     # (as it always was)
 
 
+## Let the song that is playing go, slowly, before another scene's takes its
+## place: call it just before the battle_music (or music) that brings the new
+## one in. Without it a change of song drops the old one in about half a
+## second, which after a cutscene's theme at full is a cut (Casper, Dec 28:
+## "The music needs to fade from when they leave the Nu Class shuttle to when
+## they start the battle, it currently just cuts off"). The old song goes by
+## loudness, not by decibels, so it is heard for the whole of `secs`.
+static func let_go(secs: float) -> void:
+	var old := _music
+	if old == null or not is_instance_valid(old):
+		return
+	_music = null
+	if _music_tw != null and _music_tw.is_valid():
+		_music_tw.kill()
+	if not old.is_inside_tree() or old.volume_db < -50.0:
+		old.queue_free()
+		return
+	var tw := old.create_tween()
+	tw.tween_method(func(a: float): old.volume_db = linear_to_db(maxf(a, 0.001)),
+			db_to_linear(old.volume_db), 0.0, maxf(secs, 0.05)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(old.queue_free)
+
+
 ## Ease the track that is playing up or down to a level.
 static func music_level(volume_db: float, secs: float = 2.0) -> void:
 	_music_db = volume_db

@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.202 (Dec 28): The music fades out of the shuttle landing
+Casper, after boarding a prize: "The music needs to fade from when they leave the Nu Class shuttle to when they start the battle, it currently just cuts off."
+
+- **The ride's music goes down as they leave the shuttle.** It starts to sink as the first man steps onto the hatch and thins out all the way through the landing, twenty seconds of it, until it is just under the bay's own sound as the scene ends.
+- **The deck's own music comes up out of that quiet.** What is left of the theme goes over three and a half seconds while the fight's song rises under it.
+- **The bay's sound doesn't stop dead either.** With the music out of the way, the hangar's hum and its fire were the next thing to cut at the end of the scene, so they tail off under the first two and a half seconds of the fight.
+- **Why it cut:** the theme played at full to the last frame of the landing and on over the black screen while the fight was put on, and then the game dropped it in about half a second. Measured across that cut, the sound fell 37 decibels in under a second; now it eases down about 15 over two seconds, into the fight's own quiet.
+- **Skipping the scene** no longer stops the theme dead: it takes the same three and a half seconds to go under the fight's song.
+- For other scenes: a shot can carry `music` marks (the second, the level, how long it takes) and `beds_out` (how long its background sounds go on after it), the landing takes `music_sinks`, and `Sfx.let_go(seconds)` lets the song that is playing go slowly before another scene's music takes its place.
+
 ## v0.201 (Dec 28): Loose wires, and your own voice
 Casper: "Lets redo the electrical wire in the hallway sound, its pretty bad." And: "I want the generals mumbles (ourselves) to be more muffled and mysterious."
 

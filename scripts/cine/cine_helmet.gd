@@ -455,6 +455,9 @@ static func cut_in(s: CineShot, who: Dictionary, at: float, real: TrooperRig, un
 			bed[0] = float(bed[0]) + takes
 		if float(bed[1]) >= at:
 			bed[1] = float(bed[1]) + takes
+	for mark: Array in s.music:
+		if float(mark[0]) >= at:
+			mark[0] = float(mark[0]) + takes
 	s.sounds.append([at + SEALS, "helmet_on", -5.0])
 	s.length += takes
 	if at < 0.9:
