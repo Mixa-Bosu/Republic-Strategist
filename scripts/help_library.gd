@@ -17,7 +17,8 @@ const TOPICS := [
 	]],
 	["The chip and the hunt", "Full scan, patrols, the lead", [
 		"[b]Full scan[/b]\nStart: talk to Cider\nTime: 2 turns\nMeanwhile: Mixoo-1 can't move, med bay closed",
-		"[b]The logo[/b]\nStart: talk to Commander Minks\nNeeds: patrol on Anaxes, visit or campaign (Chime), 1 building (pad or orbit slot), 2 more worlds, 12 patrol turns\nReward: a lead. End of the story for now",
+		"[b]The logo[/b]\nStart: talk to Commander Minks\nNeeds: patrol on Anaxes, visit or campaign (Chime), 1 building (pad or orbit slot), 2 more worlds, 12 patrol turns\nReward: a lead",
+		"[b]Cold Store Nine[/b]\nStart: goal list, after the docket\nMixoo-1: parked, no battle over her world\nComing down: 2 soldiers at least, 1 full detachment at most\nStaying aboard: needed later. Keep some good soldiers there",
 		"[b]Patrols[/b]\nSet in: Open planet > Patrol\nLimit: 1 detachment per world\nEffect: less sabotage, theft and protest. Reputation up, max Friendly\nDroid landing: the patrol fights first\nBest: Military Police\nEnd patrol: same tab",
 	]],
 	["Side stories", "Emberwake, 2 Platoon, other regiments", [
@@ -25,7 +26,7 @@ const TOPICS := [
 		"[b]Soi: 2 Platoon[/b]\nStart: friendship with Soi (30), during the hunt for the logo\n1: reach Mygeeto, meet the 496th\n2: win a ground mission there, answer the call\n3: two teams. Team A (2 soldiers): sabotage. Team B: defence\n4: bring home 32 discs from Umbara (Soi alive)\nDefeat: try the same part again. Downed men: wounded\nReward: the 496th's channel, regular intel",
 		"[b]Team A: the fortress[/b]\nC or Ctrl: crouch. Shift: run, loud\nLamplight: seen from further off\nE: take down a B1 from behind, rig a tank, climb\nMeter over a droid: how much it has noticed\nSpotted 3 times, or the hall woken: a ground fight at the tower, and more waves for Team B\nTanks rigged: fewer tanks for Team B",
 		"[b]Mygeeto[/b]\n496th Special Environment Battalion: 2 ships in every space battle there, once met. They cost nothing\nThe Separatists come back sooner, with more ships, as long as they hold a world next door",
-		"[b]Other regiments[/b]\nStart: a call for help, during the hunt for the logo\n100th Clone Company, Umbara: rescue Pte. Ante\n38th Armoured Division, Umbara: main story, after the docket\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nShortcut: capture the whole world",
+		"[b]Other regiments[/b]\nStart: a call for help, during the hunt for the logo\n100th Clone Company, Umbara: rescue Pte. Ante\n38th Armoured Division, Umbara: main story, Cold Store Nine\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nShortcut: capture the whole world (not the 38th)",
 	]],
 	["Around the ship", "Rooms, controls, comlink", [
 		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu",
@@ -64,7 +65,7 @@ const TOPICS := [
 	]],
 	["Regiment channels", "Commanders, relations, jobs", [
 		"[b]Open it[/b]\nWar room: terminal behind Chime\nAlso: talk to Pte. Chime",
-		"[b]Channels[/b]\nBulwark: 38th Armoured Division\nGreystar: 496th Special Environment Battalion\nTalon: 91st Headhunters Company\nMyre: 50th Saberjowl Regiment\nFifth channel: free\nOpen: after 1 fight beside them (see Side stories)",
+		"[b]Channels[/b]\nBulwark: 38th Armoured Division\nGreystar: 496th Special Environment Battalion\nTalon: 91st Headhunters Company\nMyre: 50th Saberjowl Regiment\nFifth channel: free\nNo signal yet: help them once (see Side stories)",
 		"[b]Relations[/b]\nKnown: +25% mission pay\nTrusted: their armour, transfers\nAllied: support in your fights\nBrothers: joint operation",
 		"[b]Goes up[/b]\nMission won: +10\nMen lent: +3, and +3 when they're back\nTransfer accepted: +1",
 		"[b]Goes down[/b]\nMission or loan declined: -2\nAny offer unanswered: -2\nMission lost: -3\nMission cancelled or missed: -6\nAt -15: silent, no work",
@@ -344,7 +345,7 @@ const TOPICS := [
 const BEFORE_PODS := {
 	"[b]3. Supply shuttle[/b]": "[b]3. Supply shuttle[/b]\nArrival: 3 turns after the call. N: next turn\nBrings: fuel, supplies, 2 troopers (tracker campaign: a detachment)",
 	"[b]Next[/b]": "[b]Reward[/b]\nNew clones: Looker, Starrs, Finch, Plasma, Crowe (Mixoo-1)",
-	"[b]Other regiments[/b]": "[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th Armoured Division, Umbara: main story, after the docket\n91st Headhunters Company, Saleucami: destroy 2 guns\n100th Clone Company, Umbara: rescue Pte. Ante\n50th Saberjowl Regiment, Utapau: destroy TX-19\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nAlso, 91st Headhunters Company: ARF and BARC handbook\nShortcut: capture the whole world",
+	"[b]Other regiments[/b]": "[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th Armoured Division, Umbara: main story, Cold Store Nine\n91st Headhunters Company, Saleucami: destroy 2 guns\n100th Clone Company, Umbara: rescue Pte. Ante\n50th Saberjowl Regiment, Utapau: destroy TX-19\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nAlso, 91st Headhunters Company: ARF and BARC handbook\nShortcut: capture the whole world (not the 38th)",
 	"[b]Long-range array[/b]": "[b]Long-range array[/b]\nUnlocks: second world, or after 12 hours\nStart: talk to Pte. Chime\nCost: 150 credits, 30 supplies\nTime: 2 hours",
 	"[b]First 2 clones[/b]": "",
 	"[b]Next chapter needs[/b]": "",

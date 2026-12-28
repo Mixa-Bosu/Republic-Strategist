@@ -3,6 +3,27 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.221 (Dec 28): Cold Store Nine
+The hunt for General Renn, scenes 24 to 29 of the story. Casper: "I want it to go wrong and he flees into space", "you bring Rook, Vale and Chime for this mission since he didnt bring many droids on, and you can choose to fill a det with any other characters you may have left on board", "Then you catch him that way".
+
+It opens after the docket, in the goal list. Developer menu (F10): **"General Renn on Umbara"**, every part on its own.
+
+- **Who comes down.** Pick at least two and at most a full detachment. They stand on a projector beside the list as you pick them. Whoever stays on the Mixoo-1 is there for later.
+- **The 38th's camp.** You land in the mud in front of a black wall. Commander Bulwark comes to meet you and shakes every man's hand. Nineteen of his crew are in there, Sergeant Hatch among them, and General Renn puts one of them on the radio every night to say good night.
+- **The way in.** Bulwark fires at the front gate, you go in by the loading door, between shelves of things that are kept cold.
+- **The prison, a fight on a map of its own.** Three cell blocks with the crews in them, his office at the top of the stairs. He talks to you on his loudspeakers, he knows where you are, and he shuts doors in your men's faces.
+- **The cells, his office, the yard.** The cup on his desk is still warm. Then his ship goes up off the roof over your heads.
+- **Hunker chases him.** Two shots, two engines. Lieutenant Rook asks to take this one, with Vale and Chime and whoever of the rest you send along.
+- **His ship, the second fight.** She's dead: red lamps, everything that was on a shelf floats. Rook, Vale and Chime must live. Lose one of them and the boarding starts again.
+- **His bridge.** He can't work out how he was caught. He signs for himself.
+- **The nineteen walk home** with their hands on each other's shoulders, Bulwark counts them, and then you say "Four minutes, Commander."
+- **Bulwark's channel is open.** The first projector at Chime's place lights up.
+- **A turn later he talks,** in the brig. Go and see him.
+- General Renn has a face, a coat, a voice of his own and a lens where one eye was.
+- Chapters 10 and 11 are in the crew's records with their pictures. The 38th's scenes have a song of their own.
+- The old call from the 38th's tank crew is gone from the story. The prison took its place, as agreed.
+- The nurse in Prism Court's street no longer walks as if there were a datapad in her hands.
+
 ## v0.220 (Dec 28): The opening, looked over again
 Casper, after playing the opening: "In the republic high command scene when they salute they salute with their guns to their head", "Ciders arm is still bending weird when he grabs you from the pod", "Crowe isnt actually sitting on the chair in the pod", "The way the admiral uses comms raising his hand like that looks super goofy", "When I press V to toggle the camera I go invisible", and "Do a full bug scan of the opening part and see if you can find anything to fix".
 

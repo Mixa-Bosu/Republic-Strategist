@@ -1,0 +1,30 @@
+# Scene 26, the yard. Something goes up off the roof, very fast, and gets small.
+# You stand there and look at it.
+[place cold_line yard]
+[view free]
+[put m1 m1]
+[put m2 m2 gun]
+[put m3 m3]
+[put m4 m4 gun]
+[put m5 m5]
+[put m6 m6]
+[put m7 m7 gun]
+[put m8 m8]
+[do leaves]
+[fade in 0.8]
+[wait 3]
+[wait 0.8]
+Minks (radio): General. There's a ship off your roof, going straight up.
+? Commander Minks
+- "That's him. Catch him." -> catch
+- "Don't lose him." -> lose
+[label catch]
+Hunker (radio): I've sat up here for an HOUR with nothing to chase!
+[jump off]
+[label lose]
+Hunker (radio): Lose him? He's in a box with a light on it, sir!
+[label off]
+[wait 1]
+[fade out 0.8]
+[wait 0.8]
+[end]

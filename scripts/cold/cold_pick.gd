@@ -1,0 +1,163 @@
+class_name ColdPick
+extends VetPick
+## Who comes along to Cold Store Nine, on VetPick's page. Twice:
+##   open_for("down")    who goes down with you. The rest stay on the Mixoo-1
+##   open_for("board")   who goes with Rook, Vale and Chime, out of the rest.
+##                       Nobody has to: the three go on their own if you like
+
+signal chosen_men(who: Array)
+
+var what := "down"
+var _stage: TeamStage          ## the ones who go, standing on the projector
+var _back: TextureRect         ## behind the second page: nothing but dark blue
+
+
+## (Nobody says anything here, so the list has the room of VetPick's box too.)
+func _ready() -> void:
+	super()
+	_pane.offset_bottom = -84
+	_stage = TeamStage.new()
+	_stage.anchor_right = 1.0
+	_stage.anchor_bottom = 1.0
+	_stage.offset_left = LEFT + WIDE + 10
+	_stage.offset_right = -20
+	_stage.offset_top = 60
+	_stage.offset_bottom = -84
+	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_stage)
+	move_child(_stage, 0)
+	var dark := Gradient.new()
+	dark.colors = PackedColorArray([Color("0d2a44"), Color("050d18"), Color("02060c")])
+	dark.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	var tex := GradientTexture2D.new()
+	tex.gradient = dark
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.68, 0.72)
+	tex.fill_to = Vector2(0.68, -0.35)
+	_back = TextureRect.new()
+	_back.texture = tex
+	_back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UITheme.fill(_back)
+	add_child(_back)
+	move_child(_back, 0)
+	hidden.connect(func(): _stage.wake(false))
+
+
+func open_for(which: String) -> void:
+	what = which
+	chosen.clear()
+	_queue.clear()
+	_say_nothing()
+	_foot.get_child(0).visible = what == "down"      # ("Not yet")
+	_free = Cold.free_men() if what == "down" else Cold.left_aboard()
+	_back.visible = what == "board"
+	_stage.wake(true)
+	show()
+	_fill()
+
+
+func _need() -> int:
+	return mini(Cold.LEAST, _free.size()) if what == "down" else 0
+
+
+func _most() -> int:
+	return Cold.most() if what == "down" else mini(Cold.fill(), _free.size())
+
+
+func _leave() -> void:
+	if chosen.size() < _need():
+		Sfx.play("ui_refused")
+		return
+	Sfx.play("ui_confirm")
+	hide()
+	var out := chosen.duplicate()
+	out.sort_custom(TeamSize.before)
+	chosen_men.emit(out)
+
+
+func close() -> void:
+	if what == "down":
+		super()
+
+
+## (Esc is the pause menu on the second page: ColdRun.)
+func _unhandled_input(event: InputEvent) -> void:
+	if what == "board" and event is InputEventKey and (event as InputEventKey).keycode == KEY_ESCAPE:
+		return
+	super(event)
+
+
+func _fill() -> void:
+	for c in _pane.get_children():
+		_pane.remove_child(c)
+		c.queue_free()
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	_pane.add_child(col)
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", -2)
+	col.add_child(names)
+	names.add_child(UITheme.title("Who comes down" if what == "down" else "Who goes", 24))
+	names.add_child(UITheme.label("Cold Store Nine, Umbara" if what == "down" else "General Renn's ship", 15, UITheme.GOLD))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", 6)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_list)
+	if what == "board":
+		_list.add_child(UITheme.label("Must live: 3", 14, UITheme.MUTED))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		_list.add_child(row)
+		for t in Cold.three():
+			row.add_child(_fixed(t))
+	_list.add_child(UITheme.label("%s: %d" % ["Free to pick" if what == "down" else "Left on the Mixoo-1", _free.size()], 14, UITheme.MUTED))
+	for i in _free.size():
+		_list.add_child(_row(_free[i], i, _free[i] in chosen))
+	Sfx.wire_buttons(_pane)
+	_tally()
+	var go := chosen.duplicate()
+	go.sort_custom(TeamSize.before)
+	_stage.show_men((Cold.three() if what == "board" else []) + go, what == "board")
+
+
+## One of the three who go whatever you pick.
+func _fixed(t: Dictionary) -> Control:
+	var b := _slab(true)
+	b.disabled = true
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := _inside(b)
+	row.add_child(_seat(t, 52))
+	var who := VBoxContainer.new()
+	who.add_theme_constant_override("separation", -2)
+	who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	who.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(who)
+	who.add_child(UITheme.title(Cast.short_of(String(t.cast)), 19, UITheme.AMBER_TEXT))
+	who.add_child(UITheme.label(String(Classes.info(Classes.of(t)).get("name", "Infantry")), 14))
+	return b
+
+
+func _tally() -> void:
+	_count.text = "Picked: %d of %d" % [chosen.size(), _most()]
+	if what == "down":
+		_count.text += ". Staying on the Mixoo-1: %d" % (_free.size() - chosen.size())
+	_go.disabled = chosen.size() < _need()
+
+
+func _toggle(t: Dictionary) -> void:
+	for i in chosen.size():
+		if is_same(chosen[i], t):
+			chosen.remove_at(i)
+			_fill()
+			return
+	if chosen.size() >= _most():
+		if chosen.is_empty():
+			return
+		chosen.pop_back()        # (one more takes the last one's place)
+	chosen.append(t)
+	_fill()

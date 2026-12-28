@@ -317,6 +317,11 @@ func start_soi(which: String, args := {}) -> void:
 	SoiFight.start(self, which, args)
 
 
+## The two fights of the hunt for General Renn (ColdFight): "prison", "ship".
+func start_cold(which: String, args := {}) -> void:
+	ColdFight.start(self, which, args)
+
+
 ## What the fight beside another regiment is about: its row in Beside.FIGHTS,
 ## or the job their commander gave you.
 func _relief_row() -> Dictionary:
@@ -645,19 +650,21 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 			mission.edge = next_edge
 	if pid == VetLanding.PID:
 		mission = VetLanding.new(self)
+	elif pid == ColdFight.PID:
+		mission = ColdFight.begun(self)
 	elif not SoiFight.next.is_empty():
 		mission = SoiFight.new(self)
 	else:
 		SoiFight.stop()
 	next_mission = ""
 	next_edge = {}
-	heads = _heads(rep) if not SoiFight.on(self) else mission.heads()
+	heads = _heads(rep) if not (SoiFight.on(self) or ColdFight.on(self)) else mission.heads()
 	aside = []
 	if mission != null and not relief.is_empty():
 		mission.info.merge(_relief_row().get("own", {}), true)
 	elif mission != null and not op.is_empty():
 		mission.info.merge(op.get("own", {}), true)
-	if VetLanding.on(self):
+	if VetLanding.on(self) or ColdFight.on(self):
 		mission.set_up()
 	elif mission != null:
 		air = FieldAir.new(self, FieldAir.at(pid))
@@ -1642,6 +1649,19 @@ func _pay_move(u: Dictionary, steps: int, dash: bool) -> Dictionary:
 	return bill
 
 
+## He stopped after `walked` steps of the move he paid for: an action he
+## didn't get to use comes back, and the steps he had left are still his.
+func _cut_short(u: Dictionary, bill: Dictionary, walked: int) -> void:
+	u.strides = int(bill.strides)
+	var cost := move_cost(u, walked)
+	var back := int(bill.cost) - cost
+	var ap := mini(back, int(bill.ap))
+	u.ap = int(u.ap) + ap
+	u.legs = int(u.get("legs", 0)) + mini(back - ap, int(bill.legs))
+	var paid := int(bill.strides) + cost * int(u.move) * (2 if _perk(u, "barc_throttle") else 1)
+	u.strides = clampi(paid - walked, 0, int(bill.steps) - walked)
+
+
 ## Can he still do anything this turn, if only walk?
 func can_act(u: Dictionary) -> bool:
 	return not u.is_empty() and int(u.get("hp", 0)) > 0 and not u.get("holding", false) and (int(u.get("ap", 0)) > 0 or int(u.get("legs", 0)) > 0 or int(u.get("strides", 0)) > 0)
@@ -1851,7 +1871,7 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 		aim.append(["Marked", MARK_AIM])
 	if int(target.get("stunned", 0)) > 0:
 		aim.append(["Stunned", 20])
-	if sight != null and target.get("idle", false):
+	if (sight != null or ColdFight.on(self)) and target.get("idle", false):
 		aim.append(["Target unaware", FieldSight.OFF_GUARD])
 	aim.append_array(air.aim(u, at, target, dist))
 	perks.aim(u, target, dist, aim, at, reaction, cov, wpn)
@@ -1925,6 +1945,14 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 	var dash := path.size() > int(u.move)
 	var bill := _pay_move(u, path.size(), dash)
 	u.ow = {}
+	# (A door shuts in his face, on Umbara: ColdPrison.)
+	var halt: int = mission.stops_at(u, path) if ColdFight.on(self) else -1
+	if halt >= 0:
+		path = path.slice(0, halt)
+		dash = path.size() > int(u.move)
+		_cut_short(u, bill, path.size())
+		if path.is_empty():
+			return mission.arrived(u, 0.0)
 	# Yours, on your orders: he calls out where he first sees a droid nobody had
 	# seen, and goes on to where he was sent (Casper, Dec 28: "I want them to
 	# still complete their move action to wherever I selected").
@@ -1991,6 +2019,8 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 		var there: Array = contact.who.filter(func(f): return sight.in_sight(f))
 		if not there.is_empty():
 			t += view.takes_in(u, there, t)
+	if halt >= 0 and u.hp > 0:
+		t += mission.arrived(u, t)
 	if not deck.is_empty() and not animate:
 		# Auto-resolve: your men use what they walk onto (consoles, the helm).
 		t += _stepped_on(u)
@@ -2441,7 +2471,7 @@ func _bleed_sweep() -> void:
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is down[/color]" % u.t.name)
 			continue
-		if (Cast.safe(u.t) or u.get("holding", false) or VetLanding.on(self) or SoiFight.on(self)) and not tutorial:
+		if (Cast.safe(u.t) or u.get("holding", false) or VetLanding.on(self) or SoiFight.on(self) or ColdFight.on(self)) and not tutorial:
 			# A [C] (Casper, Dec 22): he can't be killed. Out of this fight, no more.
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is unconscious.[/color] Survives." % u.t.name)
@@ -3079,6 +3109,7 @@ func _ai_once(u: Dictionary) -> float:
 				if f.get("awake", false) or in_sight(f):
 					from.append(f.cell)
 			from.append_array(_objectives())
+			from.append_array(goals)
 		else:
 			for f in foes:
 				from.append(f.cell)
@@ -3506,6 +3537,7 @@ func _left(fight: int) -> bool:
 func drop() -> void:
 	boarding = {}
 	SoiFight.stop()
+	ColdFight.stop()
 	if not visible:
 		return
 	_ending = true
@@ -3589,7 +3621,7 @@ func power_down(all := false) -> void:
 
 
 func _finish(winner: String) -> void:
-	if VetLanding.on(self) or SoiFight.on(self):
+	if VetLanding.on(self) or SoiFight.on(self) or ColdFight.on(self):
 		mission.wrap_up(winner)
 		return
 	if not deck.is_empty():
@@ -4051,6 +4083,11 @@ func _awake(u: Dictionary) -> bool:
 	var mine := alive(Game.REPUBLIC)
 	if mine.is_empty():
 		return false
+	if ColdFight.on(self) and mission.looks_away(u):
+		if not mine.any(func(m): return mission.catches(u, m.cell)):
+			return false
+		_wake_post(u)
+		return true
 	# (A man with Quiet Step gets three tiles from them before they notice.)
 	for m in mine:
 		if _perk(m, "rec_quiet") and _cheb(m.cell, u.cell) <= BattlePerks.QUIET and line_of_sight(m.cell, u.cell):
@@ -4074,6 +4111,8 @@ func _awake(u: Dictionary) -> bool:
 
 ## Would this guard notice him on that tile when the droids' turn comes?
 func notices(d: Dictionary, m: Dictionary, at: Vector2i) -> bool:
+	if ColdFight.on(self) and mission.looks_away(d):
+		return mission.catches(d, at)
 	if _perk(m, "rec_quiet"):
 		return _cheb(at, d.cell) <= BattlePerks.QUIET and line_of_sight(at, d.cell)
 	return Vector2(at).distance_to(Vector2(d.cell)) <= (WAKE_SEE if not deck.is_empty() else air.notice(FIELD_SEE, at)) and line_of_sight(at, d.cell) \
@@ -4427,7 +4466,7 @@ func _take_helm(u: Dictionary) -> float:
 ## Give it up and get back to the shuttle (v0.130: she stays on the deck). Whoever is standing gets out; a
 ## leader already in binders comes along.
 func _on_withdraw() -> void:
-	if busy or not player_turn or _ending:
+	if busy or not player_turn or _ending or ColdFight.on(self):
 		return
 	if deck.is_empty():
 		if mission != null and mission.can_leave():
@@ -5062,7 +5101,7 @@ func _overlay(can_act: bool) -> Dictionary:
 								o.notice.append(d.cell)
 						noticed_by = o.notice.size()
 					# A sword that could be on him there before he moves again.
-					if not deck.is_empty() and not o.path.is_empty():
+					if not deck.is_empty() and not o.path.is_empty() and not ColdFight.on(self):
 						o.notice = aboard.in_reach(hover_cell, me)
 						cut_at = o.notice.size()
 			var hh := unit_at(hover_cell)

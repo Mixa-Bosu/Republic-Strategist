@@ -1,0 +1,61 @@
+# Scene 28: four minutes. Back at the tanks. The crews come out of the dark in a
+# line, holding on to each other's shoulders. Bulwark counts them with one
+# finger. He gets to nineteen, and he starts again.
+[place cold_line after]
+[view eyes]
+[put bulwark count]
+[put hatch c1]
+[put gauge c2]
+[put tread c3]
+[helmet hatch off]
+[helmet gauge off]
+[helmet tread off]
+[put m1 y1]
+[put m2 y2]
+[put m3 y3]
+[put m4 y4]
+[put m5 y5]
+[put m6 y6]
+[put m7 y7]
+[put m8 y8]
+[do sling]
+[do home]
+[music tanks 4]
+[fade in 1.4]
+[wait_cue counted]
+Bulwark: Nineteen.
+[do asks]
+Hatch: Where's my tank?
+[do polished]
+Bulwark: I polished it.
+Hatch: ...You POLISHED it?
+# Then everybody looks at the black wall.
+[wait 1.6]
+[do wall]
+[wait 1.4]
+[wait 3]
+Bulwark: Is there anybody left in there, sir?
+? Commander Bulwark
+- "Nobody." -> say
+- "Give me a minute." -> minute
+[label minute]
+# You look at it. Nobody hurries you.
+[wait 4]
+[label say]
+Bulwark: Would you like to say it, sir?
+? Commander Bulwark
+- "Four minutes, Commander." -> now
+[label now]
+# It takes them three.
+[music stop 2]
+[do word]
+[wait_cue flat]
+[music won 4]
+[wait 1]
+[do after]
+Bulwark: Tell you what. You've got my channel now. You call when you want something flat, and I'll call when I've got something for you. I'll be in touch, General.
+[wait 1]
+[music stop 3]
+[fade out 1]
+[wait 1]
+[end]

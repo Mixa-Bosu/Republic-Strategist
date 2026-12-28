@@ -1,0 +1,27 @@
+# Scene 26, up there: the Mixoo-1 comes round the edge of the planet right behind
+# him. She fires. One of his engines goes out, and then the other one.
+[fade out 0]
+[fade in 0.6]
+[music fight 1]
+[cine renn_chase planet=umbara sky=webs]
+[wait 11]
+Hunker (radio): Engines gone! He's just sort of... floating.
+Rook (radio): Sir. Let me take this one.
+? Lieutenant Rook
+- "He's yours, Lieutenant." -> yours
+- "Why you?" -> why
+[label yours]
+Rook (radio): Thank you, sir.
+[jump helmets]
+[label why]
+Rook (radio): I held the hatch the day we got you out, sir. I'd like to hold this one too.
+[label helmets]
+[music stop 5]
+Rook (radio): Vale. Chime. Helmets.
+Chime (radio): Me? ME?
+Rook (radio): He's got a radio. I don't want him to have a radio.
+Vale (radio): I'll bring the form.
+[wait 0.8]
+[fade out 0.8]
+[wait 0.8]
+[end]

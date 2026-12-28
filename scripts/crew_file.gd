@@ -29,7 +29,9 @@ const MAIN := [
 	{"title": "The logo", "pic": "mixoo_command.jpg", "steps": ["hunt", "lead_scene"]},
 	{"title": "Three chairs", "pic": "vet_chairs.jpg", "steps": ["lead", "hunker", "hangar", "pilot", "ready", "minks", "flour"]},
 	{"title": "1140 Prism Court", "pic": "vet_window.jpg", "steps": ["run"]},
-	{"title": "The docket", "pic": "vet_docket.jpg", "steps": ["docket", "stamp", "general"]},
+	{"title": "The docket", "pic": "vet_docket.jpg", "steps": ["docket", "stamp"]},
+	{"title": "Cold Store Nine", "pic": "cold_camp.jpg", "steps": ["general", "cold"]},
+	{"title": "One item, awake", "pic": "cold_signed.jpg", "steps": ["cold_home", "cold_brig", "cold_done"]},
 ]
 
 ## What a chapter's "after" waits for (SoFar), in words.
@@ -100,6 +102,8 @@ static func main_step() -> int:
 	var at := Prologue.step() if Prologue.active() else ChipStory.step()
 	if at == "lead" and Veteran.step() != "":
 		at = Veteran.step()
+		if at == "general" and Cold.over():
+			at = "cold_" + Cold.step()
 	for i in MAIN.size():
 		if at in MAIN[i].steps:
 			return i
@@ -302,7 +306,7 @@ static func _missions(id: String) -> Array:
 			"relief":
 				out.append(_entry("Mission", f.title, "now", "Fly a detachment to %s. Order: Relieve" % Beside.world_name(reg), Beside.way(reg)))
 			_ when f.has("story"):
-				out.append(_entry("Mission", f.title, "locked", "Opens in the main story, chapter 9", "", "Mission later"))
+				out.append(_entry("Mission", f.title, "locked", "Opens in the main story, chapter 10", "", "Mission later"))
 			_:
 				var why := _hunt_waits(int(f.after)) if not f.has("pod") else _pod_waits(reg)
 				if why == "" and not (reg in Beside.OWN or Beside.introduced()):

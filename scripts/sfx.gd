@@ -716,7 +716,8 @@ const MUSIC_DEFAULT := {
 		"last": ["katabasis@118", "hiraeth@60"],
 		"farewell": ["hiraeth@60", "music_command"],
 		"haze": ["undertow@20", "music_command"],
-		"page": ["the_distant_sun", "music_command"]
+		"page": ["the_distant_sun", "music_command"],
+		"tanks": ["permafrost@30", "music_command"]
 	},
 	"places": {
 		"kamino": "mystical_underwater_city",

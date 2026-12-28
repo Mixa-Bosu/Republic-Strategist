@@ -19,8 +19,8 @@ extends RefCounted
 ##   run      VetRun, from state().part. It is saved at every part
 ##   docket   home again. A turn later Vale has something (talk: "!vet_stamp")
 ##   stamp    stamp.txt: the other half is in Vale's box. General Renn, Umbara
-##   general  the next one: Cold Store Nine, with the 38th. Written (Casper's
-##            script, scenes 24 to 29), not built yet
+##   general  the next one: Cold Store Nine, with the 38th (Cold, scripts/cold).
+##            It stays at this for good: the hunt has steps of its own
 ## and besides: part, men {first, second, pilot}, sets (VetLines), gives, lost,
 ## hurt {first, second}, air, kills {uid: n}, home_turn.
 ##
@@ -599,7 +599,7 @@ static func objectives() -> Array:
 				return [{"text": "Talk to %s (the docket)" % Cast.short_of(reader()), "done": false, "act": "talk_" + reader()}]
 			return [{"text": "The docket: Vale is reading it", "done": false, "act": "next_turn", "wait": "1 turn"}]
 		"general":
-			return [{"text": "Capture General Renn, Cold Store Nine, Umbara (next update)", "done": false, "act": ""}]
+			return Cold.objectives()
 	return []
 
 
@@ -666,4 +666,6 @@ static func take_pick() -> bool:
 
 
 static func title() -> String:
-	return "The docket" if step() in ["docket", "stamp", "general"] else "Three chairs"
+	if step() == "general":
+		return Cold.title()
+	return "The docket" if step() in ["docket", "stamp"] else "Three chairs"

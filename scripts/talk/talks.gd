@@ -668,7 +668,7 @@ const CHAT := {
 		["Finch asked me what my favourite colour is.", "I told him I don't have one.", "He's asked me every day since. He's going through them one at a time. He's on greens.", "...It's green. Don't tell him. He's enjoying himself."],
 		["Heard a noise in the vents last night. Went in after it.", "Two hours. On my elbows.", "It was a loose bolt, sir.", "I've kept the bolt. It knows what it did."],
 		{"after": "lift alive:torque", "say": ["I've timed our lift, sir. How long it takes to get out of it.", "Nine seconds. Bell's got it down to four."]},
-		{"after": "renn", "say": ["Cell's ready, sir.", "I took the blanket out.", "...I put it back. Minks made me."]}],
+		{"after": "renn !renn_caught", "say": ["Cell's ready, sir.", "I took the blanket out.", "...I put it back. Minks made me."]}],
 	"hunker": [{"after": "venator", "say": "Is it me or does the Venator smell like a moustache shop today?"}, "Want to hear about the time I flew through an asteroid? Twice?", "Sir! Lovely day for a hyperspace jump.",
 		["Sir! Ask me how close I got us to that last rock.", "Go on. Ask me.", "...You're not going to like it, so maybe don't ask me.", "But if you DID ask me, I'd say I could've leaned out and signed it."],
 		["You know what nobody tells you about hyperspace, sir?", "It's boring! It's blue! It's just blue for hours!", "Wick used to read out loud to pass the time. Engine manuals. He did all the parts in different voices.", "The coolant valve was a very posh lady."],

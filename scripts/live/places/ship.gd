@@ -10,6 +10,8 @@ extends LiveSet
 ##   more words              quiet red low dead    the light (see [do lights])
 ##                           space deep canyon     what's outside (by itself: as in the game)
 ##                           nomap                 nothing over the holotable
+##                           comms                 the regiment channels before the first of them
+##                                                 woke, and you at them (ColdComms)
 ##
 ## Where people go (marks):
 ##   war room   table_1..8 round the holotable: 1 is the lift's side, then on
@@ -64,6 +66,7 @@ extends LiveSet
 ##   yards on                           the queue over Kuat outside the cockpit; then yards talks|test|
 ##                                      pick|caught|fires (ShipYards, camera `yards`) [wait_cue yards]
 ##   cell ID                            who sits in there by nobody's name: [do cell renn]
+##   channels wake                      the first of them does (opened with the word `comms`)
 ##   (and what people do with their hands: ShipActs)
 ##   meal MARK                 a tray with a dinner on it before that seat, and nobody there
 ##   things ID on|off                   what the missing left behind: Marker's tray, Crowe's
@@ -235,6 +238,7 @@ var _ring_turn := 0.0
 var _bars: Node3D
 var _bars_lamp: Light3D
 var _bars_box: Array = []
+var _in_cell: ColdRennCell
 var _bars_on := true
 var _out := ""
 const YOURS := 1 << 12         # a layer only you are on, for that lamp
@@ -278,6 +282,8 @@ func build(args: Array) -> void:
 			outside(w)
 		elif w in ["quiet", "red", "low", "off", "dead"]:
 			lights("off" if w == "dead" else w, 0.0)
+		elif w == "comms":
+			ColdComms.of(self)
 	if not "nomap" in words:
 		_star_map(true)
 	if is_inside_tree():
@@ -1596,6 +1602,9 @@ func cue(what: String, args := []) -> bool:
 				boxes.erase(_bars_box)
 			elif not _bars_box in boxes:
 				boxes.append(_bars_box)
+		"renn":
+			if _in_cell != null:
+				_in_cell.cue(args)
 		"seat":
 			if _pilots.has(a):
 				_pilots[a].want = PI if b != "cabin" else (PI + (-2.5 if a == "copilot" else 2.5))
@@ -1607,6 +1616,9 @@ func cue(what: String, args := []) -> bool:
 			LiveStage.show_up(MessHall._meal(self, Vector3(on.x, MessHall.TABLE_Y, on.z), atan2(x.basis.z.x, x.basis.z.z), 1.0))
 		"show":
 			_show_papers(a)
+		"channels":
+			if has_node("ColdComms"):
+				ColdComms.of(self).cue(a)
 		"things":
 			for n: Node3D in get_tree().get_nodes_in_group(EmptyBeds.GROUP):
 				var whose := String(n.get_meta("whose"))
@@ -1623,18 +1635,12 @@ func cue(what: String, args := []) -> bool:
 	return true
 
 
-## Who sits in the cell on Dec 24 (brig.txt): on a stool, his hands in his lap.
+## Who sits in the cell a turn after Umbara (story/cold/brig).
 func _renn() -> void:
 	if men.has("renn") or _stage == null or _stage.men.has("renn"):
 		return
-	var at: Transform3D = marks["cell_sit"]
-	var seat := VetKit.lathe(brig, [[0.0, 0.0], [0.17, 0.0], [0.17, 0.02], [0.05, 0.05], [0.05, 0.36], [0.19, 0.40], [0.19, 0.44], [0.0, 0.44]], VetKit.worn(Color("3a414a"), 0.4, 0.5, 0.5, 0.6, 0.0), Vector3.ZERO, 28)
-	seat.transform = brig.transform.affine_inverse() * at
-	var r := VetAboardRenn.make(self, at)
-	acts.ticked.connect(func(_d): VetAboardRenn.spare_bones(r))
-	var m := ShipCaller.take_in(_stage, "renn", r, 1.24)
-	m.pose = "sitting_idle"
-	m._stand(0.0)
+	_in_cell = ColdRennCell.new(self, brig, BRIG_AT + CELL, _bars, _bars_lamp)
+	acts.ticked.connect(_in_cell.tick)
 
 
 ## Two pieces of paper over the table (stamp.txt).

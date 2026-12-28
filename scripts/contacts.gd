@@ -103,7 +103,7 @@ static func surname(reg: String) -> String:
 
 ## Under a channel nobody answers.
 static func shut(reg: String) -> String:
-	return "Channel: free" if reg == "" else "Unlock: 1 fight beside them"
+	return "Channel: free" if reg == "" else "No signal yet"
 
 
 static func turns(n: int) -> String:

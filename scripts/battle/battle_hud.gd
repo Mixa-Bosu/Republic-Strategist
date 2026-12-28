@@ -20,6 +20,7 @@ var battle: Node                  # battle.gd (untyped: the two scripts know eac
 var _only_tags := false
 var tags: UnitTags                # what floats over the units
 var comms: DeckComms             # Vale on the comm, on your first boarding
+var loud: ColdSpeaker            # General Renn on his loudspeakers, in Cold Store Nine
 var talk: KillTalk                # what they say when they put a droid down
 var squad: SquadPane
 
@@ -200,6 +201,9 @@ func _build_top() -> void:
 	comms = DeckComms.new()
 	comms.battle = battle
 	mid.add_child(comms)
+	loud = ColdSpeaker.new()
+	loud.battle = battle
+	mid.add_child(loud)
 	_hint.hide()
 	_warn.hide()
 
@@ -724,7 +728,7 @@ func _fill_turn(_act_now: bool) -> void:
 	_strike.disabled = not free or battle.strike_used and not battle.aiming
 	_strike.text = "Cancel strike" if battle.aiming else ("Fire support  %d" % battle.strikes if not battle.strike_used else "Next round  %d" % battle.strikes)
 	var stay: bool = battle.mission != null and battle.mission.can_leave()      # (only the prisoner is left to get out)
-	_leave.visible = stay or not battle.deck.is_empty()
+	_leave.visible = stay or not battle.deck.is_empty() and not ColdFight.on(battle)
 	_leave_asked = _leave_asked and stay and free
 	_leave.text = "Mission lost. Sure?" if _leave_asked else "Fall back"
 	_leave.tooltip_text = "Leave the prisoner behind. Mission: lost." if stay else "Leave the ship. Squad and captives get out. Ship: lost."

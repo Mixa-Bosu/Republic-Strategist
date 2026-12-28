@@ -24,7 +24,7 @@ const JUMP_BOOM := 0.6   ## seconds into hyper_in until she slams to a stop
 
 
 static func names() -> Array:
-	return ["arrival", "engines", "flyby", "approach", "ambush", "hail", "wreck", "orbit", "descent", "drop", "embark", "ground_embark", "helmet_on", "helmet_off", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land"]
+	return ["arrival", "engines", "flyby", "approach", "ambush", "hail", "wreck", "orbit", "descent", "drop", "embark", "ground_embark", "helmet_on", "helmet_off", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land", "renn_over", "renn_chase", "renn_board"]
 
 
 static func make(shot_name: String, opts := {}) -> CineShot:
@@ -71,6 +71,12 @@ static func make(shot_name: String, opts := {}) -> CineShot:
 			return CineShuttle.transit(opts)
 		"shuttle_land":
 			return CineShuttle.land(opts)
+		"renn_over":
+			return CineRenn.over(opts)
+		"renn_chase":
+			return CineRenn.chase(opts)
+		"renn_board":
+			return CineRenn.board(opts)
 	push_warning("Unknown cutscene shot: " + shot_name)
 	return null
 

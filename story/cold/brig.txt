@@ -1,16 +1,15 @@
-# Scene 29: close your eyes. After the hunt for General Renn on Umbara (scenes
-# 24 to 28 of the script, not built yet). Until then only the dev menu plays it.
+# Scene 29: close your eyes. A turn after the hunt for General Renn on Umbara.
 [place ship brig]
 [view eyes only]
 [music unease]
 [do cell renn]
 [do cell shut]
-[put rook cell_right]
+[put rook renn_side]
 [put you brig_in]
 [pose rook life/folded]
 [look rook renn]
 [look renn rook]
-[walk you cell_front]
+[walk you renn_front]
 [fade in 1]
 [wait 0.6]
 [look rook you]
@@ -32,22 +31,36 @@ Renn: Not me, I'm sorry to say. He doesn't share.
 - "Who told you about Ferris Odom?" -> did
 - "Somebody knew which door." -> did
 [label did]
+# (he lets you wait for it, and enjoys that)
 [look renn rook]
 [look rook renn]
-[wait 1.6]
+[wait 1.2]
+[do renn smile 0.45]
+[wait 0.6]
 [look renn you]
 [wait 1]
 Renn: You did.
+[do renn smile 0.2]
 [wait 1.6]
 [music stop 2]
 Renn: You walked under our mast at the port, and it woke up. Until you were off that world, we saw what you saw. The street. The door. Eleven forty, wasn't it? You looked straight up at it. It was a lovely clear picture.
+[do renn smile 0.5]
 Renn: And then he held the paper up to the light for you. So that we could read it too.
 [wait 0.8]
+# He gets up and comes to the bars.
+[do renn up]
+[wait_cue renn_up]
+[do renn smile 0.25]
+[wait 0.3]
 Renn: I've got a mast of my own. Had. You went left at my stairs.
 [look renn rook]
 [wait 1.2]
 Renn: I never saw that one coming. You weren't with him.
 [look renn you]
+# (his glass and the thing in your head are on the same wire)
+[do renn lens 2.2]
+[do renn smile 0.6]
+[wait 0.4]
 [sfx chip_pain -6]
 [double 8 1.0]
 [pose you rescue/dazed]
@@ -63,8 +76,11 @@ Renn: There was a mask for you, on the roof, and two droids to put it on you. Th
 [label rifle]
 Renn: On your men. Didn't you wonder why he never shot at you?
 [label eye]
+[do renn lens 1]
+[do renn smile 0.15]
 [wait 0.8]
 Renn: Nobody shoots out his own eye, General.
+[do renn smile 0.55]
 [wait 2.4]
 [pose rook off]
 [face rook you]

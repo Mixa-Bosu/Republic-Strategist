@@ -12,6 +12,7 @@ signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v
 signal catch_up_requested
 signal joke_requested(told: Array)      # v0.217: somebody tells one in the mess; `told` gets who
 signal promotion_requested(men: Array)   # v0.160: PromotionView's list, [[man, the rank he had]]
+signal cold_requested(what: String)     # the hunt for General Renn: "" = Cold.try_out has set where, or one scene
 signal soi_requested                    # v0.185: Soi's chapter, from the part that Soi.try_out has set
 signal relief_requested(army_id: int)   # v0.89: down beside the regiment that called from the world this ship is at
 signal chapter_requested(what: String)   # v0.168: the veteran's chapter from this part on ("" = where it stands), or one of its scenes
@@ -219,8 +220,13 @@ func _ready() -> void:
 		if p[1] != "name" and VetRun.here(p):
 			vet.append([String(p[3]) + (" (2)" if p[0] == "ink2" else ""), func(): return _vet_part(String(p[0])), "Scene or part \"%s\", and everything after it. A try-out: nobody dies, and the story goes back to where it was." % p[0]])
 	vet.append(["The docket", func(): return _vet_scene("stamp"), "The scene after it: the other half of the stamp is in Vale's box."])
-	vet.append(["General Renn in the brig", func(): return _vet_scene("brig"), "The end of the hunt on Umbara. The hunt itself isn't built yet."])
 	_section(body, "THE VETERAN ON CHRISTOPHSIS (v0.168)", vet)
+	var cold := [["Pick who comes", _cold_start, "The docket is read: pick who comes down to Umbara. The whole hunt from its beginning."]]
+	for p in ColdRun.PARTS:
+		cold.append([String(p[3]) + (" (%s)" % {"cine": "flight", "fight": "fight", "pick": "page"}[p[1]] if p[1] != "story" else ""), func(): return _cold_part(String(p[0])),
+			"Part \"%s\", and everything after it. A try-out: nothing is booked, and the story goes back to where it was." % p[0]])
+	cold.append(["General Renn in the brig", func(): return _cold_scene("brig"), "The end of the hunt: what the chip is."])
+	_section(body, "GENERAL RENN ON UMBARA (v0.221)", cold)
 	_section(body, "HUNKER'S VENATOR (v0.181)", [
 		["His next talk", _ember_talk, "The next part of Hunker's own story is open now, friends or not: talk to him in the cockpit."],
 		["The gun deck", func(): return _ember("fire"), "The scene from years ago: Cpl. Hunker, his moustache and the fire. Close this menu to see it."],
@@ -642,6 +648,42 @@ func _vet_part(part: String) -> String:
 	hide()
 	Veteran.try_out(part)
 	chapter_requested.emit("")
+	return ""
+
+
+## The hunt for General Renn from its beginning, or a part of it (Cold).
+func _cold_start() -> String:
+	if _vet_problem() != "":
+		return _vet_problem()
+	Game.chip.step = "lead"
+	Game.chip.due = ""
+	Game.flags["lift_done"] = true
+	if not Game.flags.has("lift_turn"):
+		Game.flags["lift_turn"] = Game.turn
+	Game.sides.veteran = {"step": "general"}
+	Game.sides.erase("cold")
+	Game.changed.emit()
+	if Cold.problem() != "":
+		return Cold.problem()
+	hide()
+	Cold.act("cold_pick")
+	return ""
+
+
+func _cold_part(part: String) -> String:
+	if _vet_problem() != "":
+		return _vet_problem()
+	if Cold.free_men().is_empty():
+		return "Nobody aboard who is fit to go."
+	hide()
+	Cold.try_out(part)
+	cold_requested.emit("")
+	return ""
+
+
+func _cold_scene(what: String) -> String:
+	hide()
+	cold_requested.emit(what)
 	return ""
 
 

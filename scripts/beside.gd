@@ -41,7 +41,7 @@ extends RefCounted
 ##   prisoner the one of theirs who sits in the cell (mission "rescue")
 ##   story    the chapter it comes out of. Nobody comes to you about it, and
 ##            until that chapter gets there it can't start ("38": Umbara, the
-##            hunt for General Renn. Not built yet. "496": Corporal Soi's own
+##            hunt for General Renn (scripts/cold/cold.gd). "496": Corporal Soi's own
 ##            story, scripts/soi/soi.gd, and only the men's names are used here)
 ##   mission  what the fight is about (Mission.KINDS), "" = the plain old one
 ##   rel      the friendship he has to have with you first (his own old squad)

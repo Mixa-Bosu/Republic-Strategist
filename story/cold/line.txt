@@ -1,0 +1,70 @@
+# Scene 24: men with legs. Umbara, where it is always night. The 38th's tanks
+# stand side by side in the mud, every gun on the same black wall, and none of
+# them fires. m1 to m8: whoever came down with you, senior first.
+[place cold_line line]
+[view eyes]
+[put bulwark gap]
+[pose bulwark walk/at_ease]
+[put m1 s1 gun]
+[put m2 s2 gun]
+[put m3 s3 gun]
+[put m4 s4 gun]
+[put m5 s5 gun]
+[put m6 s6 gun]
+[put m7 s7 gun]
+[put m8 s8 gun]
+[do sling]
+[after 0.2 walk m1 a1]
+[after 0.7 walk m2 a2]
+[after 1.1 walk m3 a3]
+[after 1.5 walk m4 a4]
+[after 2.2 walk m5 a5]
+[after 2.6 walk m6 a6]
+[after 3.1 walk m7 a7]
+[after 3.6 walk m8 a8]
+[fade in 1.6]
+[do come]
+[wait 1.4]
+Bulwark: General! Commander Bulwark, 38th Armoured Division. You came! And you've brought FEET!
+# He shakes everybody's hand. He does one man twice.
+[wait_cue hand]
+[do there]
+Bulwark: That's it there. Cold Store Nine. Four minutes, sir. That's all I'd need. I've worked it out.
+? Commander Bulwark
+- "What's stopping you?" -> stop
+- "I know what's in there." -> know
+[label stop]
+[do hurry]
+[wait_cue shaken]
+Bulwark: Nineteen of my men. They're in there.
+[jump rings]
+[label know]
+[do hurry]
+[wait_cue shaken]
+Bulwark: ...Yes. They told me. I'm sorry, sir. Nineteen of my men are in there too.
+[label rings]
+[music tanks 6]
+Bulwark: He rings me up, you know. Every night. He puts one of them on to say good night, so I know they're still in there.
+Bulwark: It was Hatch last night. Sergeant Hatch. He said the soup's bad, and would I look after his tank.
+# Nobody says anything. One of the tanks has been polished.
+[do hush]
+[wait_cue hush]
+[do plan]
+Bulwark: So. At the top of the hour, everything I've got goes at that front gate. Well. NEAR that front gate. It'll be the loudest thing on this planet. He'll look at me, and you go in round the back.
+? Commander Bulwark
+- "And Renn?" -> renn
+- "We'll bring them out." -> bring
+[label renn]
+Bulwark: He's yours, sir. I only want my men.
+[do leave]
+[jump off]
+[label bring]
+[do step]
+Bulwark: ...Thank you, sir. Mind the step.
+[label off]
+[music stop 5]
+[wait 1]
+[wait 3]
+[fade out 1]
+[wait 1]
+[end]

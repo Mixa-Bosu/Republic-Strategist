@@ -70,6 +70,7 @@ var _gaps := {}               # how close a man can get to each piece of cover (
 var _prop_cells := {}
 var rise: VetRise             # the camera is on its way up out of a scene (the breach)
 var prism: VetLandingView     # the top floor of Prism Court, while it is fought over (VetLanding)
+var cold: ColdView            # Cold Store Nine and General Renn's ship, while they are fought over (ColdFight)
 const PANEL_SHIFT := 0.09
 const FOLLOW_DIST := 17.0      # how near the camera comes on the droids' turn
 const PILLAR_SUNK := 0.22      # how much of a standing rock is in the ground
@@ -150,6 +151,9 @@ func _clear() -> void:
 	if prism != null:
 		prism.give_back()
 	prism = null
+	if cold != null and is_instance_valid(cold):
+		cold.give_back()
+	cold = null
 	_door_open = []
 	_field_doors = []
 	_props = []
@@ -469,6 +473,9 @@ func _level_lz() -> void:
 ## Part 6: the fight is aboard their ship. The deck comes from ShipDeck (the
 ## hallway kit, opened from above); cover is cargo and consoles, not rocks.
 func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
+	if ColdFight.on(rules):
+		ColdView.build(self, d, grid, units)
+		return
 	_clear()
 	_world = "ship"   # boarding decks: security and pilot droids (v0.39.2)
 	_planet = ""
@@ -523,6 +530,9 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 func set_doors(open: Array, states: Array = []) -> void:
 	if prism != null:
 		return                # (hers open once: VetLandingView.let_in)
+	if cold != null:
+		cold.set_doors(open)
+		return
 	if not _field_doors.is_empty():
 		_set_field_doors(open, states)
 		return

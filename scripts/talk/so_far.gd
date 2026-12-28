@@ -50,6 +50,10 @@ static func _is(what: String) -> bool:
 			return Veteran.over()
 		"renn":           # the box is open: a general, and his prison on Umbara
 			return Veteran.over() and String(Veteran.state().get("step", "")) == "general"
+		"renn_caught":    # ... and he's in the brig
+			return Cold.over()
+		"eye":            # he has told you what the chip is
+			return Cold.told()
 		"free":           # Anaxes is free, the opening's over
 			return not Prologue.active()
 		"fire":           # Hunker has told you what happened on the gun deck

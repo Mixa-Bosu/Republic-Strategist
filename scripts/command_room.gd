@@ -32,6 +32,7 @@ signal patrol_requested(pid: String)        # a world's Patrol tab (v0.51)
 signal build_requested(pid: String, tab: String)   # ... or its Surface or Orbit tab, for a goal
 signal chapter_requested                   # on with the way to Christophsis (VetRun)
 signal soi_answered                        # you answer the call from Mygeeto (Soi)
+signal cold_requested(what: String)         # the hunt for General Renn (Cold): "cold_pick", "cold_run", "cold_brig"
 signal relief_requested(army_id: int)       # RELIEVE: a detachment lands beside another regiment (beside.gd)
 signal brig_requested
 signal call_requested    # Sgt. Hunker is waiting for a decision in a space battle (part 5)
@@ -3701,6 +3702,8 @@ func _mission_act(act: String) -> void:
 			Game.next_turn()
 		"vet_run":
 			chapter_requested.emit()
+		"cold_pick", "cold_run", "cold_brig":
+			cold_requested.emit(act)
 		"watch":
 			space_requested.emit(Game.HOME)
 		"platform":

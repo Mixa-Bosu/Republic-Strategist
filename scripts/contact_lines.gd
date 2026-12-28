@@ -61,7 +61,7 @@ const OVERHEARD := {
 
 const HELLO := {
 	"38": {
-		"first": "Commander Bulwark, 38th Armoured Division. A pleasure, sir! Hatch told me all about you. Mostly about what you did for his tank.",
+		"first": "Commander Bulwark, 38th Armoured Division. A pleasure, sir! You call when you want something flat, and I'll call when I've got something for you.",
 		"next_door": "Commander Bulwark, 38th Armoured Division. A pleasure, sir! We're neighbours, I hear. If the ground shakes at night, that's only us, parking.",
 		"new": ["General. Good to hear from you. Mind the noise, we're polishing.", "Bulwark here, sir. What can the 38th do for you?"],
 		"known": ["Sir! You've caught me under one. Give me a second. There.", "Good to see you, sir. The tanks say hello."],

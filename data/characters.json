@@ -60,6 +60,7 @@
 	"moth": {"color": "#8fbf6a"},
 	"flamsley": {"color": "#8fbf6a"},
 	"bulwark": {"name": "Commander Bulwark", "color": "#c79a78"},
+	"renn": {"name": "Renn", "color": "#a9c8e6"},
 	"stew": {"name": "Stew", "color": "#b98a4b"},
 	"first": {"name": "Trooper", "color": "#c9ced6"},
 	"second": {"name": "Trooper", "color": "#c9ced6"},

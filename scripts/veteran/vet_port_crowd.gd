@@ -99,7 +99,7 @@ static func crowd(life: VetPortLife, _town: VetPortTown) -> Array:
 		func(): one[0] = life.walker("miner", round_, "tired", 0.92, 0.10, null, 0.0, -0.18),
 		func(): life.walker("miner2", round_, "heavy", 0.92, 0.0, one[0], 1.3, -0.42),
 		func(): life.walker("clerk", other, "stiff", 1.28, 0.30, null, 0.0, -0.32),
-		func(): life.walker("nurse", other, "pad", 1.08, 0.80, null, 0.0, -0.32),
+		func(): life.walker("nurse", other, "stroll", 1.08, 0.80, null, 0.0, -0.32),
 		func(): life.walker("girl", far, "jaunty", 1.24, 0.45),
 		func(): life.walker("youth", far, "slouch", 1.05, 0.92),
 		func(): life.carries(life.walker("docker", round_, "carry", 1.0, 0.62, null, 0.0, -0.2), "crate"),

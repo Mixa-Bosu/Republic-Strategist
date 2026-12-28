@@ -73,6 +73,8 @@ var _no_tracker: Control   # "Play without a tracker?" on the title screen
 var vet_pick: VetPick       # which two come along to Christophsis
 var vet_run: VetRun         # ... and the way there and back while it plays
 var soi_run: SoiRun         # Corporal Soi's story on Mygeeto, while it plays
+var cold_pick: ColdPick     # who comes down to Umbara
+var cold_run: ColdRun       # ... and the hunt for General Renn while it plays
 var _warm: RoomWarm        # the note while the ship is got ready (v0.81)
 
 
@@ -102,17 +104,17 @@ func _ready() -> void:
 	room.relief_requested.connect(_call_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, muster, vet_pick, _warm]:
+		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, muster, vet_pick, cold_pick, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
-		return vet_run != null or soi_run != null
+		return vet_run != null or soi_run != null or cold_run != null
 
 	# On foot in the war room, the walker lets go of the mouse for these too.
 	room.needs_cursor = func() -> bool:
 		return (_prompt != null and _prompt.visible) or (_alert != null and _alert.visible) or (_no_tracker != null and _no_tracker.visible) \
 			or (_title != null and _title.visible) or (vn != null and vn.visible) or (difficulty_view != null and difficulty_view.visible) \
 			or (loader != null and loader.visible) or (cinematic != null and cinematic.visible) or (muster != null and muster.visible) \
-			or (vet_pick != null and vet_pick.visible)
+			or (vet_pick != null and vet_pick.visible) or (cold_pick != null and cold_pick.visible)
 
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -367,6 +369,11 @@ func _ready() -> void:
 	vet_pick.closed.connect(func(): room.refresh())
 	room.chapter_requested.connect(_run_chapter)
 	room.soi_answered.connect(answer_soi)
+	cold_pick = ColdPick.new()
+	_ui.add_child(cold_pick)
+	cold_pick.chosen_men.connect(Cold.take)
+	cold_pick.closed.connect(func(): room.refresh())
+	room.cold_requested.connect(_cold_act)
 	system_menu = SystemMenu.new()
 	_ui.add_child(system_menu)
 	system_menu.visibility_changed.connect(_scene_waits)
@@ -375,7 +382,7 @@ func _ready() -> void:
 	room.menu_requested.connect(func(): system_menu.open())
 	battle.pause_requested.connect(func():
 		if not system_menu.visible and not (_alert != null and _alert.visible):
-			system_menu.open("main", true, vet_run if vet_run != null else (soi_run if soi_run != null else battle)))
+			system_menu.open("main", true, _story_run() if _story_run() != null else battle))
 	system_menu.help_requested.connect(func(): room.help_requested.emit())
 	system_menu.sync_requested.connect(func(): room.import_requested.emit())
 	system_menu.dev_requested.connect(func(): room.dev_requested.emit())
@@ -786,6 +793,8 @@ func _go_aboard(slot: String) -> void:
 			_travel()
 		_ when Veteran.step() == "run":
 			_run_chapter()       # (on the way to Christophsis: from the beginning of that part)
+		_ when Cold.step() == "run":
+			_run_cold()          # (the same on Umbara)
 		_:
 			_enter_room(true)
 			room.toast(("Loaded: %s. War paused. Space: play." if Game.ground_call.is_empty() else "Loaded: %s. Ground mission: hangar.") % Saves.read_meta(slot).get("name", "save"))
@@ -797,7 +806,7 @@ func _close_all() -> void:
 		space_view.close()
 	promotion.drop()
 	for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail,
-			help_library, dev_menu, brig, calls, threats, prizes, reveal, plan, vet_pick, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
+			help_library, dev_menu, brig, calls, threats, prizes, reveal, plan, vet_pick, cold_pick, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
 		if c != null and is_instance_valid(c) and c.visible:
 			c.hide()
 	if vet_run != null:
@@ -806,6 +815,9 @@ func _close_all() -> void:
 	if soi_run != null:
 		soi_run.stop()
 		soi_run = null
+	if cold_run != null:
+		cold_run.stop()
+		cold_run = null
 	battle.drop()
 	Operation.live = {}
 	if muster != null and muster.visible:
@@ -1399,6 +1411,10 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		if soi_run != null:
 			soi_run.fought(winner == Game.REPUBLIC)
 		return
+	if pid == ColdFight.PID:
+		if cold_run != null:
+			cold_run.fought(winner == Game.REPUBLIC)
+		return
 	if pid == "relief":
 		# Beside another regiment: the ground rule for the men who went down
 		# (wounded, as aboard ship), then the story.
@@ -1741,6 +1757,11 @@ func toggle_dev_menu() -> void:
 			promotion.open(men))
 		dev_menu.relief_requested.connect(_start_relief)
 		dev_menu.soi_requested.connect(_run_soi)
+		dev_menu.cold_requested.connect(func(what: String):
+			if what == "":
+				_run_cold()
+			else:
+				_play_story(Cold.story_path(what), _enter_room.bind(false)))
 		dev_menu.chapter_requested.connect(func(what: String):
 			if what == "":
 				_run_chapter()
@@ -2022,6 +2043,7 @@ func _prologue_poll() -> void:
 		_pods_poll()
 		_vet_poll()
 		_soi_poll()
+		_cold_poll()
 		_side_poll()
 		return
 	if Pods.night_due():
@@ -2106,7 +2128,7 @@ func _pods_poll() -> void:
 ## The veteran on Christophsis (Veteran): the scenes aboard before and after,
 ## the pick of the two who come along, and the way there itself (VetRun).
 func _vet_poll() -> void:
-	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or vet_run != null or vet_pick.visible:
+	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or _story_run() != null or vet_pick.visible or cold_pick.visible:
 		return
 	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
 		return
@@ -2175,7 +2197,7 @@ func _ground_won(pid: String, men: Array) -> void:
 ## Corporal Soi's story on Mygeeto (Soi): the call the three of the 496th send,
 ## which you can answer now or from the checklist, and SoiRun once you have.
 func _soi_poll() -> void:
-	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or soi_run != null or vet_run != null or vet_pick.visible:
+	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or _story_run() != null or vet_pick.visible or cold_pick.visible:
 		return
 	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible or not Game.ground_call.is_empty():
 		return
@@ -2215,6 +2237,58 @@ func _run_soi() -> void:
 		_enter_room(false)
 		_show_report(BattleReport.ground(card)))
 	soi_run.start(self)
+
+
+## The chapter that plays now (VetRun, SoiRun or ColdRun), or null.
+func _story_run() -> Node:
+	return vet_run if vet_run != null else (soi_run if soi_run != null else cold_run)
+
+
+## General Renn (Cold): the pick of who comes down, the hunt itself (ColdRun),
+## and the talk in the brig a turn after it.
+func _cold_poll() -> void:
+	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or _story_run() != null or vet_pick.visible or cold_pick.visible:
+		return
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible or not Game.ground_call.is_empty():
+		return
+	if Cold.take_pick():
+		cold_pick.open_for("down")
+		return
+	if Cold.step() == "run":
+		_run_cold()
+		return
+	var what := Cold.take_due()
+	if what == "":
+		return
+	Cold.set_flags()
+	_play_story(Cold.story_path(what), func():
+		Cold.after_story(what)
+		Game.queue_save()
+		_enter_room(false))
+
+
+func _cold_act(what: String) -> void:
+	if what == "cold_run":
+		_run_cold()
+		return
+	Cold.act(what)
+	_cold_poll()
+
+
+func _run_cold() -> void:
+	if cold_run != null or Cold.step() != "run":
+		return
+	Game.auto_pause()
+	cold_run = ColdRun.new()
+	add_child(cold_run)
+	cold_run.over.connect(func(card: Dictionary):
+		cold_run.queue_free()
+		cold_run = null
+		RankRules.home(card)
+		_autosave_soon("Umbara")
+		_enter_room(false)
+		_show_report(BattleReport.ground(card)))
+	cold_run.start(self)
 
 
 ## The side stories' scenes (Hunker's, Soi's and the calls for help), same rules.
