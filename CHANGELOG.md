@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.209.1 (Dec 28): Dimmer alarm lamps
+- The red alarm lamps at the gate no longer reach down the main street. They washed the pilot red every two seconds, as if he had been hit.
+
 ## v0.209 (Dec 28): The pilot's fight, redone
 Casper: "I can hit the droids from so far as the pilot and they dont shoot back. / The animations are a bit janky in regards to taking cover, looking over and switching to aiming in from there. / We also need an overheat meter or something to prevent you from spamming shots / When the pilot dies I want there to be a ragdoll animation and some comms or something and there to be checkpoints he reaches along the way ... / Give the pilot some dialogue to indicate he can use the cart. / The pilot doesnt need two pistols, only one." And: "When the clones spot someone as they are moving I want them to still complete their move action to wherever I selected"
 

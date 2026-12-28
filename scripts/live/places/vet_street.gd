@@ -120,10 +120,11 @@ func _weather() -> void:
 		var h := VetHaze.make(self, e[0], e[1], e[2], e[3], e[4])
 		h.flow = Vector3(0.12, 0, 0.34)
 		_haze.append(h)
-	# The alarm: red lamps that go round, at the gate and over the square.
+	# The alarm: red lamps that go round, at the gate and over the square. They
+	# don't reach far: a man washed red down the street looks as if he's been hit.
 	var red := []
 	for at: Vector3 in [Vector3(5.5, 3.1, -38.0), Vector3(-6.6, 3.6, -39.0), Vector3(-9.6, 4.6, -115.4)]:
-		var l := VetPortKit.beam(self, at, at + Vector3(0, -0.25, 1), Color("ff2a14"), 8.5, 34, 28, false, 60)
+		var l := VetPortKit.beam(self, at, at + Vector3(0, -0.25, 1), Color("ff2a14"), 4.6, 34, 17, false, 60)
 		l.light_specular = 0.3
 		_alarm.append([l, _alarm.size() * 2.1])
 		VetPortKit.light(self, at + Vector3(0, 0.1, 0.0), Color("ff2a14"), 1.5, 4.5, false, 50)
