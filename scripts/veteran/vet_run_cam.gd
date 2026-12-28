@@ -22,6 +22,7 @@ var _works := 1.0                # the side of the picture it is on, since side_
 var _swing: Variant = null       # the way it turns by itself (side_on), until the mouse wants something else
 var _at := Vector3.ZERO          # what it goes round: his shoulders
 var _v := Vector3.ZERO
+var _to := Vector3.ZERO          # where he was a frame ago
 var _side := 1.0                 # which shoulder, -1 to 1
 var _off := 0.55
 var _far := 2.9
@@ -141,6 +142,27 @@ func snap(m: VetDashMan) -> void:
 	tick(m, 0.0)
 
 
+## What it goes round follows him on a spring, tighter over the ground than up
+## and down. Worked out for the whole frame at once, with him moving evenly
+## through it: added up in steps it swung him about in the picture whenever
+## one frame took longer than the last (7 pixels for a single late one).
+func _spring(to: Vector3, dt: float) -> void:
+	if dt > 0.0:
+		var w := Vector3(17.0, 9.0, 17.0)
+		var pace := (to - _to) / dt
+		var behind := pace * 2.0 / w             # (where it ends up if he runs on like that)
+		var y := _at - _to + behind
+		var dy := _v - pace
+		var b := dy + w * y
+		var e := Vector3(exp(-w.x * dt), exp(-w.y * dt), exp(-w.z * dt))
+		_at = to - behind + (y + b * dt) * e
+		_v = pace + (dy - w * b * dt) * e
+	_to = to
+	if _at.distance_to(to) > 2.5:
+		_at = to
+		_v = Vector3.ZERO
+
+
 func tick(m: VetDashMan, dt: float) -> void:
 	if _swing != null:
 		yaw = lerp_angle(yaw, float(_swing), 1.0 - exp(-3.6 * dt))
@@ -148,14 +170,7 @@ func tick(m: VetDashMan, dt: float) -> void:
 		if absf(angle_difference(yaw, float(_swing))) < 0.01:
 			_swing = null
 	var to := m.pos + Vector3.UP * m.tall()
-	# On a spring, tighter over the ground than up and down.
-	var w := Vector3(17.0, 9.0, 17.0)
-	var acc := (to - _at) * w * w - _v * 2.0 * w
-	_v += acc * dt
-	_at += _v * dt
-	if _at.distance_to(to) > 2.5:
-		_at = to
-		_v = Vector3.ZERO
+	_spring(to, dt)
 	var side := 1.0
 	var off := 0.52
 	var far := 2.75

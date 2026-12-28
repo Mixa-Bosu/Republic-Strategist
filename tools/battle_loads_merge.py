@@ -36,9 +36,13 @@ out = {"all": [p for p in order if not (p in seen or seen.add(p))]}
 for world, files in lists.items():
     out[world] = [p for p in files if p not in common]
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# (What is not a world, "landing" and the parts you play yourself, stays as it is.)
+with open(os.path.join(here, "data", "battle_loads.json")) as f:
+    for name, files in json.load(f).items():
+        if name == "landing" or name.startswith("part_"):
+            out.setdefault(name, files)
 with open(os.path.join(here, "data", "battle_loads.json"), "w") as f:
     json.dump(out, f, separators=(",", ":"))
     f.write("\n")
 print("%d worlds, %d files every battle reads, %d to %d more a world" % (
-    len(lists), len(out["all"]), min(len(v) for k, v in out.items() if k != "all"),
-    max(len(v) for k, v in out.items() if k != "all")))
+    len(lists), len(out["all"]), min(len(out[k]) for k in lists), max(len(out[k]) for k in lists)))

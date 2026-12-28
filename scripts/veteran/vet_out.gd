@@ -135,6 +135,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+func later() -> Array:
+	return super() + [VetDashFx.looks()]
+
+
 func _process(delta: float) -> void:
 	if place == null or ended:
 		return

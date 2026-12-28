@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.226 (Dec 28): Smoother third-person missions
+Casper: "Slows down during Soi's mission where I play as the clone, a lot of the third person stuff like the pilot mission too, it gets a bit stuttery".
+
+- **What it was.** For every kind of surface in every mix of lights the graphics card needs a small program of its own, and the game built each one at the moment you first saw it. The picture stood still until it was done: the first muzzle flash, the first searchlight on a man, the first sparks. On Casper's PC that's about four hundredths of a second for each, often four at a time, and there were 36 of them in the first 25 seconds of Soi's sneak and 56 in the pilot's street.
+- **They're all built before you start now,** while the screen is still black, in all eight parts you play yourself: Soi's sneak, the climb and the cannon, and the pilot's floor, street, dash to the lift, way out and flight. Played from start to end, none is left for the middle of a mission.
+- **The first time takes a few seconds** (a small "Loading: 40%" in the corner). They're kept on your PC after that, and from then on it's about a second.
+- **Files too.** The tank, the droids, the gunship, sounds and effects came off the disk the moment they were needed, in the cannon mission in the middle of the fight. They're read in the black as well.
+- **A steadier camera.** It follows your clone on a spring, and one late frame used to make him jump in the picture. It doesn't any more, whatever the frame rate does.
+- Nothing looks different: the same picture to the last pixel, with and without it.
+
 ## v0.225 (Dec 28): The key stays off his leg, and the backpack opens like one
 Casper: "While soi holds the shutdown key idly it clips through his leg, and when the backpack is opened it should open and flip up toward the back of the head".
 

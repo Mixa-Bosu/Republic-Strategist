@@ -174,6 +174,11 @@ func _hand() -> Vector2:
 
 # ================================================================ a frame
 
+## (the gunship that comes for you, and what the array does when it goes)
+func later() -> Array:
+	return super() + SoiBlast.looks() + [CineLaat.gunship([], false)]
+
+
 func _process(delta: float) -> void:
 	if place == null or ended:
 		return

@@ -359,6 +359,11 @@ static func warm(cam: Camera3D) -> void:
 	tw.tween_callback(all.queue_free)
 
 
+## The same for ShaderWarm: [material, in many small copies, throws a shadow].
+static func looks() -> Array:
+	return [_mat("body", true), _mat("halo", true), _mat("lump", true), [_mat("bit", true), true, false], [_mat("crumb", true), true, false]]
+
+
 # ---------------------------------------------------------------- what it is made of
 
 static func _mat(what: String, is_red: bool) -> Material:

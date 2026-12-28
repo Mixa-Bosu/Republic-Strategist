@@ -202,7 +202,11 @@ func _part(file: String) -> void:
 	add_child(part)
 	part.over.connect(_part_over, CONNECT_ONE_SHOT)
 	part.reached.connect(_reached)
-	part.begin(_args())
+	var it: Node = part
+	it.begin(_args())
+	await it.warm_up()
+	if _ended or part != it:
+		return
 	await get_tree().process_frame
 	_sheet.hide()
 

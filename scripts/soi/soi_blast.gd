@@ -47,6 +47,32 @@ func begin(p: LivePlace, f: BattleFx) -> void:
 	_under = _lamp(Vector3(place.MID.x, place.SEA + 1.5, place.MID.z), 60.0)
 
 
+## What it's painted with, for ShaderWarm.
+static func looks() -> Array:
+	return [_core_stuff(), _ring_stuff(1.0), [_flame_stuff(), true, false]]
+
+
+static func _core_stuff() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	return m
+
+
+static func _ring_stuff(a: float) -> StandardMaterial3D:
+	var m := BattleFx.paint("ring", Color(1.0, 0.86, 0.7, a), true, false)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+static func _flame_stuff() -> StandardMaterial3D:
+	var m := BattleFx.paint("fire", Color(1.0, 0.6, 0.25, 1.0), true)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	return m
+
+
 func _lamp(at: Vector3, reach: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.position = at
@@ -138,11 +164,7 @@ func _runs_away(dt: float, k: float) -> void:
 		s.radial_segments = 24
 		s.rings = 12
 		_core.mesh = s
-		_core_mat = StandardMaterial3D.new()
-		_core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_core_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_core_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_core_mat.rim_enabled = false
+		_core_mat = _core_stuff()
 		_core.material_override = _core_mat
 		_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		place.head.add_child(_core)
@@ -188,8 +210,7 @@ func _bursts() -> void:
 	for e in [[1.0, 0.0], [0.6, 0.12]]:
 		var ring := MeshInstance3D.new()
 		ring.mesh = CineKit.quad()
-		var rm := BattleFx.paint("ring", Color(1.0, 0.86, 0.7, 0.75 * float(e[0])), true, false)
-		rm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var rm := _ring_stuff(0.75 * float(e[0]))
 		ring.material_override = rm
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(ring)
@@ -251,10 +272,7 @@ func _burns(on: Node3D, size: float) -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * size
 	p.mesh = q
-	var mat := BattleFx.paint("fire", Color(1.0, 0.6, 0.25, 1.0), true)
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.vertex_color_use_as_albedo = true
-	p.material_override = mat
+	p.material_override = _flame_stuff()
 	p.amount = 16
 	p.lifetime = 0.7
 	p.local_coords = false

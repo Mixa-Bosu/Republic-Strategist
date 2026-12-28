@@ -197,10 +197,13 @@ func _part(file: String) -> void:
 	part.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(part)
 	part.over.connect(_part_over, CONNECT_ONE_SHOT)
-	part.begin(_args())
+	var it: Node = part
+	it.begin(_args())
+	await it.warm_up()
+	if _ended or part != it:
+		return
 	await get_tree().process_frame
-	if not _ended:
-		_sheet.hide()
+	_sheet.hide()
 
 
 func _args() -> Dictionary:

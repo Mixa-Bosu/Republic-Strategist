@@ -266,6 +266,10 @@ func _hand(dt: float) -> Dictionary:
 
 # ================================================================ every frame
 
+func later() -> Array:
+	return super() + [fx.looks()]
+
+
 func _process(delta: float) -> void:
 	if ended or city == null:
 		return

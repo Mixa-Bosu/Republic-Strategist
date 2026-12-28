@@ -155,6 +155,10 @@ static func keys() -> Vector2:
 
 # ================================================================ a frame
 
+func later() -> Array:
+	return super() + [VetDashFx.looks(), VetFront.shard_mat()]
+
+
 func _process(delta: float) -> void:
 	if place == null or ended:
 		return

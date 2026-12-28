@@ -32,8 +32,11 @@ func setup(solids: VetDashSolids, area: Rect2, keep := 0.4) -> SoiWays:
 ## Something is gone (a grate): what it stood on is free, unless something else is there.
 func opened(b: VetDashSolids.Box) -> void:
 	_mark(b, false)
+	var reach := Vector2(b.half.x, b.half.z).length() + (_keep + CELL) * 2.0
 	for o in _solids.list:
-		if o != b:
+		# (only what stands near enough to share a square with it: all of them
+		# took a thirtieth of a second)
+		if o != b and Vector2(o.xf.origin.x - b.xf.origin.x, o.xf.origin.z - b.xf.origin.z).length() < reach + Vector2(o.half.x, o.half.z).length():
 			_mark(o, true)
 
 

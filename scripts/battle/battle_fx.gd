@@ -73,6 +73,20 @@ static func paint(name: String, col: Color, add: bool, face := true) -> Standard
 	return m
 
 
+## One of each kind of material it makes, for ShaderWarm: [material, in many
+## small copies, throws a shadow]. Its pictures are read here as well.
+static func looks() -> Array:
+	for p in ["flare", "muzzle_a", "muzzle_b", "streak", "dot", "smoke_a", "smoke_b", "smoke_c", "arc", "ring", "fire", "scorch_a", "scorch_b", "scorch_c"]:
+		tex(p)
+	var spark := paint("dot", Color.WHITE, true, false)
+	spark.vertex_color_use_as_albedo = true
+	var cloud := paint("smoke_a", Color.WHITE, false)
+	cloud.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	cloud.vertex_color_use_as_albedo = true
+	return [paint("flare", Color.WHITE, true), paint("smoke_a", Color.WHITE, false), paint("streak", Color.WHITE, true, false), paint("scorch_a", Color.BLACK, false, false),
+		[spark, true, false], [cloud, true, false], [Models.mat(Color.BLACK, 0.0, 1.0), true, true], Models.glow(Color.WHITE, 1.0)]
+
+
 func flash(at: Vector3, col: Color, energy: float, reach: float, time: float) -> void:
 	var l := _lamps[_next]
 	_next = (_next + 1) % LAMPS

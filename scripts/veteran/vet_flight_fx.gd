@@ -123,6 +123,20 @@ func set_up(in_place: Node3D, along: VetFlightCity) -> void:
 		_burst.append({"flash": flash, "puff": puff, "t": 9.0, "size": 10.0})
 
 
+## What only turns up on the way, for ShaderWarm.
+func looks() -> Node3D:
+	_break_some()
+	var n := Node3D.new()
+	# (the cabin's sparks, that thin out: VetCockpitKit.sparks)
+	(VetKit.spark_jet(n, Vector3.ZERO, Vector3.UP).process_material as ParticleProcessMaterial).scale_curve = CurveTexture.new()
+	var o := MeshInstance3D.new()
+	o.mesh = CineKit.quad()
+	o.material_override = CineKit.shader_mat(GLARE)
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(o)
+	return n
+
+
 ## The light of a gun that is about to fire: it swells for `secs`.
 func warn(gun: Dictionary, secs: float) -> void:
 	var o := MeshInstance3D.new()
@@ -243,31 +257,37 @@ func tick(dt: float, s: float, x: float, v: float, slip: Vector2, lit := 1.0) ->
 		(d.n as Node3D).visible = d.t > 0.0 and (at.z < -9.3 or absf(at.x) > 1.6)
 
 
+## What it breaks, made once and used again.
+func _break_some() -> void:
+	if not _debris.is_empty():
+		return
+	# (two of three are crystal, the rest lumps of frozen ground)
+	var clod := SphereMesh.new()
+	clod.radial_segments = 7
+	clod.rings = 3
+	clod.radius = 0.5
+	clod.height = 1.0
+	var dirt := VetKit.worn(Color("2a3344"))
+	for i in 44:
+		var m := MeshInstance3D.new()
+		var big := 0.6 + 1.5 * fposmod(i * 0.37, 1.0)
+		if i % 3:
+			m.mesh = VetProps.mesh_of("crystal_a" if i % 2 else "crystal_far")
+			m.scale = Vector3(0.9, 1.0, 0.8) * big * (0.42 if i % 2 else 0.12)
+		else:
+			m.mesh = clod
+			m.material_override = dirt
+			m.scale = Vector3(0.20, 0.15 + 0.08 * sin(i * 2.7), 0.26) * big
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visible = false
+		m.layers = VetFlightCity.LAYER
+		place.add_child(m)
+		_debris.append({"n": m, "t": 0.0, "v": Vector3.ZERO, "a": Vector3(sin(i), cos(i * 1.3), sin(i * 2.1)).normalized(), "w": 9.0})
+
+
 ## Broken crystal and earth thrown up over the glass. way: from which side it comes.
 func splash(n: int, way: float, v: float) -> void:
-	if _debris.is_empty():
-		# (two of three are crystal, the rest lumps of frozen ground)
-		var clod := SphereMesh.new()
-		clod.radial_segments = 7
-		clod.rings = 3
-		clod.radius = 0.5
-		clod.height = 1.0
-		var dirt := VetKit.worn(Color("2a3344"))
-		for i in 44:
-			var m := MeshInstance3D.new()
-			var big := 0.6 + 1.5 * fposmod(i * 0.37, 1.0)
-			if i % 3:
-				m.mesh = VetProps.mesh_of("crystal_a" if i % 2 else "crystal_far")
-				m.scale = Vector3(0.9, 1.0, 0.8) * big * (0.42 if i % 2 else 0.12)
-			else:
-				m.mesh = clod
-				m.material_override = dirt
-				m.scale = Vector3(0.20, 0.15 + 0.08 * sin(i * 2.7), 0.26) * big
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			m.visible = false
-			m.layers = VetFlightCity.LAYER
-			place.add_child(m)
-			_debris.append({"n": m, "t": 0.0, "v": Vector3.ZERO, "a": Vector3(sin(i), cos(i * 1.3), sin(i * 2.1)).normalized(), "w": 9.0})
+	_break_some()
 	var left := n
 	for d in _debris:
 		if left <= 0:

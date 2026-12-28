@@ -22,7 +22,9 @@ extends RefCounted
 const BAKED := "res://data/battle_loads.json"
 const LEARNED := "user://battle_loads/%s.json"
 const BY_ITSELF := ["landing"]      ## ... but a fight with a map of its own reads only its own (the top floor of Prism Court)
+const PART := "part_"          ## ... and so does a part you play yourself: part_soi_sneak (VetPart)
 const AT_ONCE := 2            ## files being read at one time
+const ALL_AT_ONCE := 6        ## ... while the screen is black (whole())
 const A_FRAME := 24           ## files looked at in one frame, at the most
 const MOST := 1200            ## files remembered for one world
 
@@ -70,7 +72,7 @@ static func listed(world: String) -> Array:
 		_baked_read = true
 		_baked = _read(BAKED)
 	var out := {}
-	if not world in BY_ITSELF:
+	if not world in BY_ITSELF and not world.begins_with(PART):
 		for p in _baked.get("all", []):
 			out[String(p)] = true
 	for p in _baked.get(world, []):
@@ -126,6 +128,28 @@ static func tick() -> void:
 			_kept.append(load(p))      # (in memory already: held, so it stays there)
 		elif ResourceLoader.exists(p) and ResourceLoader.load_threaded_request(p) == OK:
 			_asked.append(p)
+
+
+## A whole list at once, while the screen is black and nothing else goes on.
+## Await it, and hold on to what it gives you for as long as it's wanted.
+static func whole(list: String, tree: SceneTree) -> Array:
+	var queue := listed(list)
+	var asked: Array = []
+	var got: Array = []
+	while not (queue.is_empty() and asked.is_empty()):
+		for p: String in asked.duplicate():
+			if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				got.append(ResourceLoader.load_threaded_get(p))
+				asked.erase(p)
+		while asked.size() < ALL_AT_ONCE and not queue.is_empty():
+			var p: String = queue.pop_front()
+			if ResourceLoader.has_cached(p):
+				got.append(load(p))
+			elif ResourceLoader.exists(p) and ResourceLoader.load_threaded_request(p) == OK:
+				asked.append(p)
+		if not asked.is_empty():
+			await tree.process_frame
+	return got
 
 
 ## The battle is being built now: what is not read yet, it reads itself.

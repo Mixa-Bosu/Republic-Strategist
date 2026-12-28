@@ -143,6 +143,17 @@ func _unhandled_input(e: InputEvent) -> void:
 		_zoom = e.pressed
 
 
+## (one of each that comes down that road, out of sight for as long as it takes)
+func later() -> Array:
+	var them := Node3D.new()
+	them.visible = false
+	place.add_child(them)
+	for e in [[true, "b1", ""], [false, "b1", "snow"], [false, "b2", "snow"]]:
+		them.add_child(DroidRig.create(e[0], false, false, e[1], e[2]))
+	them.add_child(CityView.TankRig.create(false, {"rect": Rect2i(0, 0, 1, 1), "mid": Vector2i.ZERO, "way": Vector2i(0, 1)}))
+	return super() + HeavyBolt.looks() + [them]
+
+
 func _process(delta: float) -> void:
 	step(delta)
 

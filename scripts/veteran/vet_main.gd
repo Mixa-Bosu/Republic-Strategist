@@ -222,6 +222,10 @@ func _hand() -> Vector2:
 
 # ================================================================ a frame
 
+func later() -> Array:
+	return super() + [VetDashFx.looks()]
+
+
 func _process(delta: float) -> void:
 	if place == null or ended:
 		return

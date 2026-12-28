@@ -18,6 +18,7 @@ var cam: Camera3D
 var hud: VetHud
 var args := {}
 var ended := false
+var _read_ahead: Array = []    # (what warm_up read)
 
 
 ## Load a place and stand a camera in it. words: what [place] would give it.
@@ -39,6 +40,32 @@ func set_up(called: String, words := []) -> void:
 ## Start. what: for each part, see its own file.
 func begin(what := {}) -> void:
 	args = what
+
+
+## What it only makes in the middle of play, for ShaderWarm: materials,
+## [material, in many small copies, throws a shadow], or whole nodes (it looks
+## through them and lets them go).
+func later() -> Array:
+	return BattleFx.looks()
+
+
+## Everything that would hold the picture up the first time it's needed, done
+## in the black before the part starts: the files it reads later on
+## (data/battle_loads.json, "part_" and the name of its script) and what the
+## graphics card has to work out. It stands still meanwhile.
+func warm_up() -> void:
+	var was := process_mode
+	process_mode = Node.PROCESS_MODE_DISABLED
+	var w := ShaderWarm.new()
+	add_child(w)
+	w.set_up(self)
+	w.blind(true)
+	_read_ahead = await BattleLoads.whole(BattleLoads.PART + (get_script() as Script).resource_path.get_file().get_basename(), get_tree())
+	if not is_inside_tree():
+		return
+	w.blind(false)
+	await w.run(self, cam, later())
+	process_mode = was
 
 
 func finish(result := {"how": "won"}) -> void:

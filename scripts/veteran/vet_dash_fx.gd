@@ -25,6 +25,17 @@ func setup(p: LivePlace, c: Camera3D) -> VetDashFx:
 	return self
 
 
+## One of everything it throws about, for ShaderWarm.
+static func looks() -> Node3D:
+	var n := Node3D.new()
+	VetKit.bolt(n, Vector3.ZERO, Vector3.FORWARD)
+	VetKit.puff(n, Vector3.ZERO, 1.0, Color.WHITE)
+	VetKit.spark_jet(n, Vector3.ZERO, Vector3.UP)
+	VetLobbyKit.scorch(n, Vector3.ZERO, Vector3.UP)
+	n.add_child(_shards([2, 0.05, 1.0, 1.0], 1.0, 1.0))
+	return n
+
+
 func tick(dt: float) -> void:
 	shake = maxf(0.0, shake - dt * 1.5)
 	for b in _bits:
@@ -199,39 +210,7 @@ func smash(at: Vector3, size: Vector3, yaw: float, mats: Array, many := 16) -> v
 ## The whole glass front, inwards. panes: what is hidden for it.
 func glass(at: Vector3, half: float, high: float) -> void:
 	for e in [[260, 0.05, 5.0, 1.5], [150, 0.085, 3.4, 1.7]]:
-		var p := GPUParticles3D.new()
-		p.amount = e[0]
-		p.lifetime = e[3]
-		p.one_shot = true
-		p.explosiveness = 0.93
-		p.local_coords = false
-		p.visibility_aabb = AABB(Vector3(-8, -6, -12), Vector3(16, 12, 18))
-		var m := ParticleProcessMaterial.new()
-		m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		m.emission_box_extents = Vector3(half, high / 2.0, 0.05)
-		m.direction = Vector3(0, 0.12, -1)
-		m.spread = 38.0
-		m.initial_velocity_min = 0.6
-		m.initial_velocity_max = e[2]
-		m.gravity = Vector3(0, -9.8, 0)
-		m.angle_min = -180.0
-		m.angle_max = 180.0
-		m.angular_velocity_min = -500.0
-		m.angular_velocity_max = 500.0
-		m.particle_flag_rotate_y = true
-		m.scale_min = 0.4
-		m.scale_max = 1.6
-		p.process_material = m
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var k: float = e[1]
-		for v in [Vector3(-k, -k, 0), Vector3(k * 0.8, -k * 0.5, 0), Vector3(0.1 * k, k * 1.2, 0)]:
-			st.set_normal(Vector3.BACK)
-			st.add_vertex(v)
-		var mesh := st.commit()
-		mesh.surface_set_material(0, VetFront.shard_mat())
-		p.draw_pass_1 = mesh
-		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var p := _shards(e, half, high)
 		add_child(p)
 		p.position = at + Vector3(0, high / 2.0, 0)
 		p.finished.connect(p.queue_free)
@@ -241,3 +220,41 @@ func glass(at: Vector3, half: float, high: float) -> void:
 		Sfx.play_from("lamp_break", self, at + Vector3(i * 2.0 - 2.0, 1.5, 0), 6.0 - i, 0.12, [0.7, 0.9, 1.15][i])
 	Sfx.play_from("cover_smash", self, at, 2.0, 0.05, 1.3)
 	shake = 1.0
+
+
+## e: [how many, how big, how fast, for how long].
+static func _shards(e: Array, half: float, high: float) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = e[0]
+	p.lifetime = e[3]
+	p.one_shot = true
+	p.explosiveness = 0.93
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-8, -6, -12), Vector3(16, 12, 18))
+	var m := ParticleProcessMaterial.new()
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	m.emission_box_extents = Vector3(half, high / 2.0, 0.05)
+	m.direction = Vector3(0, 0.12, -1)
+	m.spread = 38.0
+	m.initial_velocity_min = 0.6
+	m.initial_velocity_max = e[2]
+	m.gravity = Vector3(0, -9.8, 0)
+	m.angle_min = -180.0
+	m.angle_max = 180.0
+	m.angular_velocity_min = -500.0
+	m.angular_velocity_max = 500.0
+	m.particle_flag_rotate_y = true
+	m.scale_min = 0.4
+	m.scale_max = 1.6
+	p.process_material = m
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var k: float = e[1]
+	for v in [Vector3(-k, -k, 0), Vector3(k * 0.8, -k * 0.5, 0), Vector3(0.1 * k, k * 1.2, 0)]:
+		st.set_normal(Vector3.BACK)
+		st.add_vertex(v)
+	var mesh := st.commit()
+	mesh.surface_set_material(0, VetFront.shard_mat())
+	p.draw_pass_1 = mesh
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
