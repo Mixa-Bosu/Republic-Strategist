@@ -666,11 +666,12 @@ func _hit(u: Dictionary, v: Dictionary, dmg: int, blast := true, how := "blast")
 ## An explosion over a 3x3: everyone in it is hurt, crates and rocks go (cover),
 ## droids near enough wake up. Returns the hits, chain reactions included.
 ## o: {cover: false = it leaves cover standing, alone: true = only the middle
-## tile and droids beside it}
+## tile and droids beside it, above: true = it comes down out of the sky}
 func explode(u: Dictionary, c: Vector2i, centre: int, edge: int, o := {}) -> Array:
 	var hits := []
 	var safe := has(u, "ord_safe")
-	var open: Array = Abilities.blast_cells(c).filter(func(x): return b.in_bounds(x) and not (b.mission != null and b.mission.shielded(c, x)))
+	var above := bool(o.get("above", false))
+	var open: Array = b.blast_over(c, above).filter(func(x): return not (b.mission != null and b.mission.shielded(c, x)))
 	for x in open:
 		if o.get("cover", true) and b.grid[x.x][x.y] == b.CRATE and not b._fixed.has(x) and not b.props.any(func(p): return p.cell == x):
 			b.grid[x.x][x.y] = b.FLOOR
@@ -680,7 +681,7 @@ func explode(u: Dictionary, c: Vector2i, centre: int, edge: int, o := {}) -> Arr
 		var v: Dictionary = e[0]
 		if (safe and v.side == u.side) or (o.get("alone", false) and v.side == u.side):
 			continue
-		var dmg := centre if e[1] else edge
+		var dmg: int = b.blast_dmg(c, e[1], centre, edge, above)
 		if dmg <= 0:
 			continue
 		if has(u, "ord_shaped") and DroidKinds.armoured(v):
@@ -695,10 +696,16 @@ func explode(u: Dictionary, c: Vector2i, centre: int, edge: int, o := {}) -> Arr
 				continue
 			h.u.chained = true
 			for f in b.alive(Game.CIS):
-				if _far(f.cell, h.u.cell) <= 1.5:
+				if _far(f.cell, h.u.cell) <= 1.5 and not _apart(h.u.cell, f.cell):
 					hits.append(_hit(u, f, CHAIN))
 	b.heard(u, c)
 	return hits
+
+
+## Is there a trench's earth wall between something that goes off on one tile and
+## whoever stands on the other?
+func _apart(burst: Vector2i, at: Vector2i) -> bool:
+	return b.trench != null and b.trench.apart(burst, at)
 
 
 ## "3 hit, 1 droid down. 1 of ours caught in it."
@@ -719,7 +726,7 @@ func mine_near(u: Dictionary, c: Vector2i) -> Dictionary:
 	if u.side != Game.CIS:
 		return {}
 	for m in mines:
-		if maxi(absi(m.cell.x - c.x), absi(m.cell.y - c.y)) <= 1:
+		if maxi(absi(m.cell.x - c.x), absi(m.cell.y - c.y)) <= 1 and not _apart(m.cell, c):
 			return m
 	return {}
 
@@ -914,7 +921,8 @@ func _can_hit(u: Dictionary, f: Dictionary, id: String, reach: float) -> bool:
 			return d <= reach and d > 1.5 and int(f.move) > 0 and not f.get("turret", false) and not f.get("thing", false) and b.line_of_sight(u.cell, f.cell) \
 				and not _drag_path(f, u.cell, int(Abilities.info("cable").pull)).is_empty()
 		"antiarmour":
-			return d <= reach and b.sight_line(u.cell, f.cell).ok
+			var line: Dictionary = b.sight_line(u.cell, f.cell)
+			return d <= reach and line.ok and b.flies_into(line.from, f.cell)
 		"mark":
 			return d <= reach and int(f.get("marked", 0)) <= 0 and b.line_of_sight(u.cell, f.cell)
 	# (A stun round and a sidearm: shots like any other.)
@@ -947,12 +955,16 @@ func cell_ok(u: Dictionary, id: String, c: Vector2i) -> bool:
 		"zone":
 			if b.mission != null and (id in ["rocket", "rps6"] and b.mission.shielded(u.cell, c) or id == "firemission" and b.mission.under(c)):
 				return false
-			return _far(c, u.cell) <= float(a.range) and (not id in ["rocket", "rps6"] or c != u.cell and b.sight_line(u.cell, c).ok)
+			if _far(c, u.cell) > float(a.range) or not id in ["rocket", "rps6"]:
+				return _far(c, u.cell) <= float(a.range)
+			var line: Dictionary = b.sight_line(u.cell, c)
+			return c != u.cell and line.ok and b.flies_into(line.from, c)
 		"line":
 			return not cells(u, id, c).is_empty()
 		"tile":
 			return _far(c, u.cell) <= float(a.range) and b.walkable(c) and not mines.any(func(m): return m.cell == c) \
-				and not b._doors.has(c) and not b.ramps.has(c) and (b.deck.is_empty() or b.line_of_sight(u.cell, c))
+				and not b._doors.has(c) and not b.ramps.has(c) and (b.deck.is_empty() or b.line_of_sight(u.cell, c)) \
+				and not (id == "supply" and b.trench != null and (b.trench.has(c) or b.trench.mud.has(c)))
 	return false
 
 
@@ -962,12 +974,12 @@ func cells(u: Dictionary, id: String, c: Vector2i) -> Array:
 	var raw := [c]
 	match String(a.get("target", "")):
 		"zone":
-			raw = Abilities.blast_cells(c, int(a.get("size", 1)))
+			raw = b.blast_over(c, not id in BANGS, int(a.get("size", 1)))
 		"line":
 			raw = Abilities.strafe_cells(c, 3 if has(u, "pil_long") else 2).filter(func(x): return not _under(x))
 		"tile":
 			if id == "mine":
-				raw = Abilities.blast_cells(c)
+				raw = b.blast_over(c)
 	return raw.filter(func(x): return b.in_bounds(x))
 
 
@@ -1153,14 +1165,14 @@ func use(u: Dictionary, id: String, what) -> float:
 		"antiarmour":
 			var hits := [_hit(u, what, int(a.dmg))]
 			for f in b.alive(Game.CIS):
-				if not is_same(f, what) and _far(f.cell, what.cell) <= 1.5:
+				if not is_same(f, what) and _far(f.cell, what.cell) <= 1.5 and not _apart(what.cell, f.cell):
 					hits.append(_hit(u, f, int(a.edge)))
 			u.fired = true
 			b.heard(u, what.cell)
 			b._log_msg("%s: anti-armour round on %s, %s" % [who, what.t.name, tally(hits)])
 			return fx.rocket(u, what.cell, hits, true)
 		"firemission":
-			var hits := explode(u, what, int(a.dmg), int(a.edge))
+			var hits := explode(u, what, int(a.dmg), int(a.edge), {"above": true})
 			b._log_msg("%s: artillery strike. %s" % [who, tally(hits)])
 			return fx.shells(u, what, cells(u, id, what), hits)
 		"blackout":
@@ -1308,7 +1320,7 @@ func stun_turns(u: Dictionary) -> int:
 
 
 ## The way a droid goes when it is hauled towards a tile: at most n tiles,
-## never onto somebody or through anything.
+## never onto somebody or through anything. (Up out of a trench takes one more.)
 func _drag_path(f: Dictionary, to: Vector2i, n: int) -> Array:
 	var out := []
 	var at: Vector2i = f.cell
@@ -1318,14 +1330,17 @@ func _drag_path(f: Dictionary, to: Vector2i, n: int) -> Array:
 			var c: Vector2i = at + d
 			if _far(c, to) < _far(best, to) - 0.01 and c != to and b.walkable(c) and b.can_step(at, c):
 				best = c
-		if best == at:
+		if b.trench != null and b.trench.climbs(at, best) > 0:
+			n -= 1
+		if best == at or out.size() >= n:
 			break
 		at = best
 		out.append(at)
 	return out
 
 
-## Shield Bash: back two tiles, away from him. Whatever stops it hurts it more.
+## Shield Bash: back two tiles, away from him. Whatever stops it hurts it more
+## (the wall of a trench too, from the inside).
 func _bash(u: Dictionary, f: Dictionary, a: Dictionary) -> float:
 	var way: Vector2i = f.cell - u.cell
 	var path := []
@@ -1335,7 +1350,7 @@ func _bash(u: Dictionary, f: Dictionary, a: Dictionary) -> float:
 		for i in int(a.push):
 			var c := at + way
 			if not b.walkable(c) or (way.x != 0 and way.y != 0 and not (b.passable(at + Vector2i(way.x, 0)) or b.passable(at + Vector2i(0, way.y)))) \
-					or (way.x == 0 or way.y == 0) and not b.can_step(at, c):
+					or (way.x == 0 or way.y == 0) and not b.can_step(at, c) or b.trench != null and b.trench.climbs(at, c) > 0:
 				slam = true
 				break
 			at = c
@@ -1560,7 +1575,7 @@ func _ai_zone(u: Dictionary, id: String, centre: int, edge: int, enough: float):
 					if v.side == Game.CIS and is_droid(v) and int(v.get("stunned", 0)) == 0:
 						score += 1.0 + (1.0 if v.hp >= 5 else 0.0)
 					continue
-				var dmg := centre if x == c else edge
+				var dmg: int = b.blast_dmg(c, x == c, centre, edge, id == "firemission")
 				if v.side == Game.CIS:
 					score += mini(dmg, int(v.hp)) + (1.0 if dmg >= v.hp else 0.0)
 				elif not has(u, "ord_safe"):
