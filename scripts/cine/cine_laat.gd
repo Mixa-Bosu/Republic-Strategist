@@ -89,7 +89,9 @@ uniform vec2 seed = vec2(0.0);
 uniform float alpha = 1.0;
 uniform float near = 30.0;
 uniform float flash = 0.0;       // lightning: the cloud lights up
+uniform float land = -100000.0;  // the ground, where she flies low: a bank thins out before it cuts into it
 varying float fade;
+varying float high;
 
 void vertex() {
 	float sx = length(MODEL_MATRIX[0].xyz);
@@ -98,6 +100,7 @@ void vertex() {
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 	float d = length((VIEW_MATRIX * MODEL_MATRIX[3]).xyz);
 	fade = smoothstep(near * 0.3, near, d);
+	high = (INV_VIEW_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 
 void fragment() {
@@ -111,7 +114,7 @@ void fragment() {
 	body *= smoothstep(1.0, 0.7, max(abs(p.x), abs(p.y)));
 	float top = clamp(0.5 - p.y * 0.6 + (n2 - 0.5) * 0.7, 0.0, 1.0);
 	ALBEDO = mix(shade, lit, smoothstep(0.1, 0.8, top)) + vec3(0.78, 0.87, 1.0) * flash * (0.3 + 0.5 * n);
-	ALPHA = body * alpha * fade;
+	ALPHA = body * alpha * fade * smoothstep(land, land + 14.0, high);
 }
 "
 
@@ -202,6 +205,7 @@ class Clouds extends Node3D:
 	const SPAN := 460.0
 	var puffs: Array = []      # [node, base position, material, alpha]
 	var deck_mat: ShaderMaterial
+	var front: CineFront       # the ground, in place of the cloud tops (look.front)
 	var span := SPAN
 
 	## spread: how far apart everything is (1 = sized for a gunship; a
@@ -212,11 +216,12 @@ class Clouds extends Node3D:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5
 		var tex := CineLaat.noise()
+		var low := bool(look.front)
 		for i in 74:
 			var near := i < 10       # thin wisps close by, that cross between the camera and the ship
 			var at := Vector3.ZERO
 			for tries in 20:
-				at = Vector3(rng.randf_range(-250, 250), rng.randf_range(-70, 60), rng.randf_range(-SPAN, SPAN))
+				at = Vector3(rng.randf_range(-250, 250), rng.randf_range(-24, 80) if low else rng.randf_range(-70, 60), rng.randf_range(-SPAN, SPAN))
 				if near:
 					at = Vector3(rng.randf_range(-30, 30), rng.randf_range(-14, 12), at.z)
 				# Keep the air round the gunship itself clear.
@@ -231,11 +236,17 @@ class Clouds extends Node3D:
 			var a := rng.randf_range(0.16, 0.3) if near else rng.randf_range(0.7, 0.98)
 			var mat := CineKit.shader_mat(CineLaat.PUFF_SHADER, {"noise": tex, "seed": Vector2(rng.randf(), rng.randf()),
 				"alpha": a, "near": 7.0 * spread if near else w * 0.45, "lit": look.puff_lit, "shade": look.puff_shade})
+			if low:
+				mat.set_shader_parameter("land", CineFront.GROUND)
 			m.material_override = mat
 			m.extra_cull_margin = w
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(m)
 			puffs.append([m, at, mat, a])
+		if low:
+			front = CineFront.new(look)
+			add_child(front)
+			return
 		var deck := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
 		pm.size = Vector2(5000, 5000) * spread
@@ -250,7 +261,10 @@ class Clouds extends Node3D:
 	func flash(f: float) -> void:
 		for p in puffs:
 			(p[2] as ShaderMaterial).set_shader_parameter("flash", f)
-		deck_mat.set_shader_parameter("flash", f)
+		if front != null:
+			front.flash(f)
+		else:
+			deck_mat.set_shader_parameter("flash", f)
 
 	## Where everything is after `travelled` metres of flying.
 	func frame(travelled: float) -> void:
@@ -260,7 +274,10 @@ class Clouds extends Node3D:
 			(p[0] as MeshInstance3D).position = Vector3(at.x, at.y, z)
 			# In and out at the ends of the run, so nothing pops.
 			(p[2] as ShaderMaterial).set_shader_parameter("alpha", float(p[3]) * smoothstep(span, span * 0.87, absf(z)))
-		deck_mat.set_shader_parameter("slide", travelled)
+		if front != null:
+			front.frame(travelled)
+		else:
+			deck_mat.set_shader_parameter("slide", travelled)
 
 
 ## The light over the clouds on a shot: the sky, the haze and the sun.

@@ -38,6 +38,8 @@ const DAY := {
 	"night": 0.0, "lamp": 0.3, "beam": 0.0,
 	# What falls: "" | "rain" | "snow" | "sand" | "ash", and how much (1 = full).
 	"weather": "", "amount": 1.0, "lightning": false,
+	# She comes in low over the front line, not over the cloud tops (CineFront).
+	"front": false,
 }
 
 const LOOKS := {
@@ -168,23 +170,23 @@ const LOOKS := {
 	"ashstorm": {"base": "ash", "title": "Ash storm", "fog": 0.009, "amount": 2.2, "gust": 2.4},
 	# Mimban: cloud and drizzle all the way down. Cold and grey by day, dirty
 	# amber when it gets late (LATE), and at night only the guns light it.
-	"mire": {"base": "storm", "title": "Fog and drizzle", "lightning": false, "amount": 0.3,
-		"top": Color(0.33, 0.345, 0.35), "mid": Color(0.45, 0.46, 0.455), "low": Color(0.60, 0.605, 0.58),
+	"mire": {"base": "storm", "title": "Fog and drizzle", "front": true, "lightning": false, "amount": 0.3,
+		"top": Color(0.33, 0.345, 0.35), "mid": Color(0.45, 0.46, 0.455), "low": Color(0.56, 0.565, 0.545),
 		"sun": 0.75, "sun_light": Color(0.93, 0.93, 0.88), "sun_deg": Vector3(-38, -128, 0),
 		"ambient": Color(0.76, 0.79, 0.8), "ambient_e": 0.55, "fill": Color(0.62, 0.67, 0.7), "fill_e": 0.3,
-		"haze": Color(0.52, 0.525, 0.505), "veil": Color(0.55, 0.555, 0.53), "fog": 0.0075,
+		"haze": Color(0.54, 0.545, 0.527), "veil": Color(0.55, 0.555, 0.53), "fog": 0.0075,
 		"puff_lit": Color(0.66, 0.665, 0.64), "puff_shade": Color(0.3, 0.31, 0.31),
 		"deck_lit": Color(0.56, 0.565, 0.54), "deck_shade": Color(0.27, 0.28, 0.275),
 		"night": 0.4, "lamp": 0.7, "beam": 0.45},
 	"mire_amber": {"base": "mire", "title": "Smoke and drizzle",
-		"top": Color(0.36, 0.29, 0.215), "mid": Color(0.55, 0.43, 0.3), "low": Color(0.74, 0.58, 0.39),
+		"top": Color(0.36, 0.29, 0.215), "mid": Color(0.55, 0.43, 0.3), "low": Color(0.65, 0.515, 0.36),
 		"sun_col": Color(1.0, 0.8, 0.55), "disc": 0.12, "sun": 1.0, "sun_light": Color(1.0, 0.8, 0.55), "sun_deg": Vector3(-24, -128, 0),
 		"ambient": Color(0.84, 0.72, 0.58), "fill": Color(0.56, 0.6, 0.66),
-		"haze": Color(0.54, 0.435, 0.315), "veil": Color(0.57, 0.465, 0.34),
+		"haze": Color(0.63, 0.5, 0.35), "veil": Color(0.57, 0.465, 0.34),
 		"puff_lit": Color(0.76, 0.61, 0.43), "puff_shade": Color(0.31, 0.25, 0.2),
 		"deck_lit": Color(0.62, 0.49, 0.34), "deck_shade": Color(0.27, 0.215, 0.165),
 		"deck_glow": Color(1.0, 0.5, 0.18), "deck_glow_n": 0.18},
-	"mire_night": {"base": "night", "title": "Night fog", "disc": 0.0, "stars": 0.0,
+	"mire_night": {"base": "night", "title": "Night fog", "front": true, "disc": 0.0, "stars": 0.0,
 		"top": Color(0.012, 0.016, 0.022), "mid": Color(0.04, 0.05, 0.058), "low": Color(0.09, 0.1, 0.105),
 		"sun": 0.45, "sun_light": Color(0.66, 0.76, 0.9), "ambient": Color(0.34, 0.4, 0.5), "ambient_e": 0.3,
 		"haze": Color(0.075, 0.088, 0.1), "veil": Color(0.065, 0.077, 0.09), "fog": 0.008,
