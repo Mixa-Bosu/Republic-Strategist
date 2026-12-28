@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.222.1 (Dec 28): The key's ring is one you can see
+- **You see the ring go green.** It was as thin as a wire, and on the far side of the plate while he pressed it. Now it runs all round the back of the plate as well, amber while he carries it, and when the droid goes off it turns green and lights up the droid's back.
+
 ## v0.222 (Dec 28): The shutdown key, and rifles that lie on a back
 Casper: "Still this issue with the rifles, and the fact that his hand is broken as he loads the charges. Also we need an explanation for them to be able to "turn the droids off" can we make it so that they are given a device by the 496th that can turn droids off if you press it against their chest at the back?"
 

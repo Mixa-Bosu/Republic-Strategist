@@ -18,8 +18,8 @@ extends Node3D
 
 const DEEP := 0.092              ## metres from the middle of the handle to the face of the plate
 const WIDE := 0.114              ## across the plate
-const READY := Color("ffb23a")
-const WORKS := Color("6dff8e")
+const READY := Color("ffa126")
+const WORKS := Color("1cff52")
 
 var _ring: StandardMaterial3D
 var _lamp: StandardMaterial3D
@@ -41,6 +41,8 @@ func _init() -> void:
 	add_child(up)
 	VetKit.lathe(up, [[0.0, 0.058], [r - 0.012, 0.058], [r - 0.003, 0.0625], [r, 0.067], [r, 0.0695]], shell, Vector3.ZERO, 40)
 	VetKit.lathe(up, [[r - 0.002, 0.0695], [r - 0.002, 0.0745]], _ring, Vector3.ZERO, 40)
+	# (and all round the back of the plate: that's the side he sees while he presses it)
+	VetKit.lathe(up, [[r - 0.0135, 0.058], [r - 0.0125, 0.0568], [r - 0.0035, 0.0612], [r - 0.0025, 0.0630]], _ring, Vector3.ZERO, 40)
 	VetKit.lathe(up, [[r, 0.0745], [r, 0.080], [r - 0.004, 0.084], [r - 0.010, 0.085]], shell, Vector3.ZERO, 40)
 	# What touches: a rubber lip, and copper in the middle.
 	VetKit.lathe(up, [[r - 0.010, 0.085], [r - 0.011, 0.090], [r - 0.016, 0.0915], [r - 0.020, 0.088], [0.0, 0.0875]], grip, Vector3.ZERO, 40)
@@ -86,6 +88,19 @@ func works() -> void:
 	tw.tween_method(_colour, Color.WHITE, WORKS, 0.16)
 	tw.tween_interval(1.1)
 	tw.tween_method(_colour, WORKS, READY, 0.5)
+	# Its light falls on the droid's back and on his glove as well.
+	var l := OmniLight3D.new()
+	l.light_color = WORKS
+	l.omni_range = 0.4
+	l.omni_attenuation = 1.4
+	l.light_energy = 0.0
+	l.position = Vector3(0, 0, 0.03)
+	add_child(l)
+	tw = create_tween()
+	tw.tween_property(l, "light_energy", 0.05, 0.2)
+	tw.tween_interval(1.0)
+	tw.tween_property(l, "light_energy", 0.0, 0.5)
+	tw.tween_callback(l.queue_free)
 
 
 ## How it lies in a palm (ShipHands.palm: x to his little finger or away from
