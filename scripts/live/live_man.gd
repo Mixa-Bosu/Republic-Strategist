@@ -129,7 +129,8 @@ func wear(r: Node3D) -> void:
 		var g: String = some[absi(hash(id)) % some.size()]
 		life = {"gait": g, "pace": float(CrewLife.GAITS[g][0]) * 0.98, "stands": CALM}
 	body = null
-	if man != null and man.skeleton() != null and man._player != null:
+	# (one who lies there dead has none: it breathed, looked round, and sat up out of his blanket)
+	if man != null and man.skeleton() != null and man._player != null and not man.has_meta("still"):
 		body = CrewBody.on_rig(man)
 		running = CrewRun.on_rig(man, body)
 		if not run.is_empty():

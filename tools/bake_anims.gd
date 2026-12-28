@@ -64,6 +64,11 @@ const OFFICER := {
 	"stand": ["hub:standing", true], "shake": ["gest:shake", false], "forward": ["gest:hands_forward", false],
 	"walk": ["walk:officer", true],
 }
+## How a B1 walks when nobody shoots at it: upright, on the clones' own walks
+## (tools/bake_walks.gd). Run: ... -s res://tools/bake_anims.gd -- walks
+const WALKS := {
+	"officer": ["walk:officer", true], "stiff": ["walk:stiff", true], "slouch": ["walk:slouch", true], "march": ["walk:march", true],
+}
 ## A commando droid with a vibrosword (the boarding fights'), beside the clips it
 ## has already. Run: ... -s res://tools/bake_anims.gd -- blade
 const BLADE := {
@@ -89,6 +94,8 @@ func _init() -> void:
 		_bake_droid(DROID_MODELS.droid_b1, "res://assets/anims/droid_cook.res", COOK)
 	if only.is_empty() or only.has("officer"):
 		_bake_droid("res://assets/models/droid_tactical.glb", "res://assets/anims/droid_officer.res", OFFICER)
+	if only.is_empty() or only.has("walks"):
+		_bake_droid(DROID_MODELS.droid_b1, "res://assets/anims/droid_walks.res", WALKS)
 	if only.is_empty() or only.has("blade"):
 		_bake_droid("res://assets/models/droid_commando.glb", "res://assets/anims/droid_blade.res", BLADE)
 	quit()

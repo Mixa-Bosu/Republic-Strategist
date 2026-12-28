@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.216 (Dec 28): Three droids, three walks
+Casper: "the droids all walk in a straight line with the same animation".
+
+- **The patrol in the street, once more.** The commander strolls upright with his hands behind his back. The second still sneaks along with his blaster up. The third slouches behind them with his gun hanging from one hand and looks into the shop windows. Battle droids can now use the clones' own walks (`DroidRig.strolls`), for every scene where nobody shoots at them.
+- **The wreck:** the dead pilot no longer sits up out of his blanket while you wake on the floor next to him. He was breathing and looking round like everybody else in a scene.
+
 ## v0.215 (Dec 28): A patrol, not a parade
 Casper: "Why is the UI for filters so big in the lift cut open scene?" and "the droids all walk in a straight line with the same animation, and the speeder overhead goes straight through a structure".
 

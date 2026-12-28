@@ -10,14 +10,15 @@ extends RefCounted
 ##   p.near(at)             how far the nearest of them is
 
 ## Who they are: what it is, how far behind the first one and how far in from
-## its lane it walks, where in its step it starts, how much it looks about, and
-## whether it has its blaster up. (Casper, Dec 28: "the droids all walk in a
+## its lane it walks, where in its step it starts, how much it looks about, how
+## it walks ("" = the crouch it fights in, its blaster up), what it carries and
+## how fast its feet go on that walk. (Casper, Dec 28: "the droids all walk in a
 ## straight line with the same animation".)
-const WHO := [["oom", 0.0, 0.45, 0.0, 0.25, false], ["b1", 1.9, 1.6, 0.37, 0.35, true], ["b1", 4.1, 0.2, 0.71, 0.95, false]]
+const WHO := [["oom", 0.0, 0.45, 0.0, 0.25, "officer", "none", 1.0], ["b1", 1.9, 1.6, 0.37, 0.35, "", "", 1.55], ["b1", 4.1, 0.2, 0.71, 0.95, "slouch", "hang", 0.93]]
 const FILE := [0.0, 1.9, 4.1]
 const LINES := ["They are standing still.", "That is consistent with the curfew.", "The curfew is not until ten.", "Then they are early."]
 const LINES_WALKS := ["That one is walking.", "Walking is permitted until ten.", "Should we tell it the time?", "It has not asked."]
-const MARCH := 1.24                       # they don't stroll: this much faster than one on a round
+const MARCH := 1.14                       # they don't stroll: this much faster than one on a round
 
 ## One of them. The first sets the pace; the others keep roughly behind it,
 ## fall back a little, catch up again: no two of them ever step together.
@@ -26,6 +27,8 @@ class Marcher extends SoiWatch:
 	var gap := 0.0
 	var nosy := 0.3                  # how far it turns its head, from one side of the street to the other
 	var ready_ := false              # its blaster up, over the ground ahead
+	var gait := ""                   # its own way of walking (DroidRig.strolls)
+	var fast := 1.55                 # metres a second its feet go on it
 	var phase := 0.0                 # where in its step it set off
 	var _clock := 0.0
 	var _off_step := false
@@ -44,7 +47,9 @@ class Marcher extends SoiWatch:
 		super(dt)
 		if rig == null or rig._player == null:
 			return
-		if not _off_step and String(rig._player.current_animation) == "walk_forward":
+		if gait != "" and rig._drive == "walk_forward":
+			rig.drive(gait, clampf(speed / fast, 0.4, 1.7), 0.25)
+		if not _off_step and String(rig._player.current_animation) == (gait if gait != "" else "walk_forward"):
 			_off_step = true
 			rig._player.seek(phase * rig._player.current_animation_length)
 		if ready_ and rig.body != null and state == ROUND:
@@ -95,7 +100,9 @@ func start(side := 1.0) -> void:
 		w.gap = e[1]
 		w.phase = e[3]
 		w.nosy = e[4]
-		w.ready_ = e[5]
+		w.ready_ = e[5] == ""
+		w.gait = w.rig.strolls(e[5], e[6]) if e[5] != "" and w.rig != null else ""
+		w.fast = e[7]
 		var x := _beside(i)
 		w.round_of([Vector3(x, 0, -100.5 - FILE[i]), {"at": Vector3(x, 0, -48.0 - FILE[i]), "wait": 999.0, "look": 0.0}], false)
 		w._path = _road_of(i, w.position)

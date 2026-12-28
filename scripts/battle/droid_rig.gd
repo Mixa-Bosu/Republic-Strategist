@@ -315,6 +315,25 @@ func lays_down_arms() -> void:
 	_player.play("officer/stand")
 
 
+## Off duty: a B1 on one of the clones' own walks, upright (tools/bake_anims.gd
+## "walks": officer, stiff, slouch, march) instead of the crouch it fights in.
+## carry: "hang" (its blaster in its right hand, at its side) or "none".
+## Returns the clip's name for drive().
+const WALKS := "res://assets/anims/droid_walks.res"
+var carry := ""                          # "" = in both hands, as its clip has it
+
+func strolls(gait: String, carries := "hang") -> String:
+	var lib := _lib(WALKS)
+	if _player == null or lib == null or not lib.has_animation(gait):
+		return ""
+	if not _player.has_animation_library("walks"):
+		_player.add_animation_library("walks", lib)
+	carry = carries
+	if _gun != null:
+		_gun.visible = carries != "none"
+	return "walks/" + gait
+
+
 func has_clip(clip: String) -> bool:
 	return _player != null and _player.has_animation(clip)
 
@@ -345,6 +364,9 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 			BodyLayer.arm_to(_sk, _arm_r[0], _arm_r[1], _hand_r, to_rig.affine_inverse() * ha.lerp(out, w), false)
 		return
 	if not _gun.visible:
+		return
+	if carry == "hang" and w <= 0.001:
+		_hang(to_rig)
 		return
 	# Low and ready the way the clip carries it; aiming, its butt is in the
 	# right shoulder and it lies along the aim. Then both hands go to it.
@@ -382,6 +404,18 @@ func _carried(to_rig: Transform3D) -> Transform3D:
 	dir = dir.normalized().lerp(Vector3(0, -0.1, 1).normalized(), 0.35).normalized()
 	var b := Basis.looking_at(dir, Vector3.UP)
 	return Transform3D(b, gp + dir * 0.08 - b * E5_GRIP)
+
+
+## In its right hand alone, the arm down: the muzzle goes ahead and at the
+## ground, and swings with the arm.
+func _hang(to_rig: Transform3D) -> void:
+	var gp := to_rig * _sk.get_bone_global_pose(_hand_r).origin
+	var down := (gp - to_rig * _sk.get_bone_global_pose(_arm_r[1]).origin).normalized()
+	var dir := (down * 0.62 + Vector3(-0.05, -0.05, 0.80)).normalized()
+	var b := Basis.looking_at(dir, Vector3.UP)
+	var g := Transform3D(b, gp + down * 0.075 - b * E5_GRIP)
+	_gun.transform = g
+	_grasp(to_rig, _arm_r, _hand_r, g * E5_GRIP, Basis(-b.z * 0.80 - b.y * 0.60, b.x, Vector3.ZERO), "R", [[18.0, 62.0, 70.0], [55.0, 130.0, 200.0]])
 
 
 ## A hand closes on a thing at `at` (its own space). way.x: which way its
