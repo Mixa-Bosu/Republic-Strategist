@@ -543,6 +543,17 @@ static func _shader(key: String, code: String) -> Shader:
 	return _shaders[key]
 
 
+## The light on a glass pane, or on one that is all light.
+static func pane_material(mode: int, seed: float, aspect: float) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = _shader("glass", GLASS_SHADER)
+	sm.set_shader_parameter("letters", letters())
+	sm.set_shader_parameter("mode", mode)
+	sm.set_shader_parameter("seed", seed)
+	sm.set_shader_parameter("aspect", aspect)
+	return sm
+
+
 ## A glass pane standing over a console (w x h, centre at pos), its foot in a
 ## slot on the desk and its top held by a bracket off the wall.
 static func glass(pivot: Node3D, w: float, h: float, pos: Vector3, mode: int, seed: float) -> void:
@@ -552,13 +563,7 @@ static func glass(pivot: Node3D, w: float, h: float, pos: Vector3, mode: int, se
 	pane.mesh = qm
 	pane.position = pos
 	pane.rotation = Vector3(0, PI, 0)
-	var sm := ShaderMaterial.new()
-	sm.shader = _shader("glass", GLASS_SHADER)
-	sm.set_shader_parameter("letters", letters())
-	sm.set_shader_parameter("mode", mode)
-	sm.set_shader_parameter("seed", seed)
-	sm.set_shader_parameter("aspect", w / h)
-	pane.material_override = sm
+	pane.material_override = pane_material(mode, seed, w / h)
 	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pivot.add_child(pane)
 	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.4)

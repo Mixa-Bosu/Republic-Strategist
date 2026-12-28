@@ -36,6 +36,7 @@ var _field_doors := []        # compound doors on an open field: {left, right, l
 var _props := []              # one Node3D per battle prop (terminal, locker, captive), or null
 var solid: Solid = null       # what a body or a bolt can't go through
 var _rects: Array = []           # the droid buildings' tiles, the main one first (v0.44: barricades around them)
+var _plates: Array[Rect2i] = []  # tiles with plated ground: yards, landing pads, a canal's gangway
 var _plated := NAN               # how high the plated ground of a mission's field lies (FieldMap.plates)
 var _decks: Array = []           # raised platforms in metres (_plan_decks)
 var _floors := {}               # a town's: {tile: how high its street, pavement, deck or water lies} (CityView)
@@ -163,6 +164,7 @@ func _clear() -> void:
 	_outpost = []
 	_rects = []
 	_decks = []
+	_plates = []
 	_compound_cells = {}
 	if goals != null and is_instance_valid(goals):
 		goals.queue_free()
@@ -239,7 +241,9 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_floors = CityView.floors(mission)
 		_plated = 0.0
 	if mission != null:
+		_plates.append(mission.map.get("catwalk", Rect2i()))
 		for r in mission.map.get("plates", []):
+			_plates.append(r)
 			_level_rect(r)
 			_plated = float(_noise.get_meta("pads")[-1].level)      # (all that is built near it stands level with it)
 		_level_berth()
@@ -525,7 +529,7 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 	tw.tween_method(func(dd: float): _cam_dist = dd; _update_camera(), start_d, _cam_dist, 1.4)
 
 
-## Doors slide apart for whoever stands next to them (battle.gd decides).
+## Doors open for whoever stands next to them (battle.gd decides).
 ## states: "auto" / "open" (forced) / "locked", for the field doors' lamps.
 func set_doors(open: Array, states: Array = []) -> void:
 	if prism != null:
@@ -691,7 +695,7 @@ func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) 
 	var land := MapLand.has(_world)
 	if land:
 		MapLand.build(_scenery, _world, _noise, _flat, Vector2(cols, rows) * CELL * 0.5, rng,
-			func(p: Vector3, room: float) -> bool: return not _on_pad(p, room) and not DropOff.keep_clear(_lz, p, room) and (_floors.is_empty() or maxf(absf(p.x), absf(p.z)) > CityView.FAR + room), _sun.rotation_degrees.y, not _floors.is_empty())
+			func(p: Vector3, room: float) -> bool: return not _on_pad(p, room) and not DropOff.keep_clear(_lz, p, room) and (_floors.is_empty() or maxf(absf(p.x), absf(p.z)) > CityView.FAR + room), _sun.rotation_degrees.y, not _floors.is_empty(), _laid)
 		if MapLand.paved(_world) or not _floors.is_empty():
 			return
 	for i in 70:
@@ -726,7 +730,7 @@ func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) 
 		else:
 			n = _rock(rng, ["rock_c", "boulder_a", "boulder_b"], big * rng.randf_range(0.8, 1.6))
 			if n != null:
-				p.y += 0.2
+				p.y = _bed(n, p)
 			else:
 				n = Terrain.make_rock(rng, rock_col, big)
 		n.position = p
@@ -753,7 +757,7 @@ func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
 			EnvProps.fit_width(n, rng.randf_range(4.0, 9.0))
 		else:
 			n.scale = Vector3.ONE * rng.randf_range(0.5, 0.9)
-		n.position = p + Vector3(0, ground_height(p.x, p.z) - 0.25, 0)
+		n.position = Vector3(p.x, minf(ground_height(p.x, p.z) - 0.25, _bed(n, p)), p.z)
 		_scenery.add_child(n)
 	# What grows here.
 	var plants: Array = _dress.get("plants", [])
@@ -769,6 +773,9 @@ func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
 				# Half the succulents grow between the cells.
 				var c := Vector2i(rng.randi() % cols, rng.randi() % rows)
 				p = cell_pos(c) + Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(-0.8, 0.8))
+				if _laid(p) or on_metal(cell_pos(c)):      # (not out of a steel deck)
+					n.free()
+					continue
 			else:
 				var ang := rng.randf() * TAU
 				p = Vector3(cos(ang) * _flat.x * rng.randf_range(1.05, 2.3), 0, sin(ang) * _flat.y * rng.randf_range(1.05, 2.3))
@@ -831,6 +838,20 @@ func _rock(rng: RandomNumberGenerator, kinds: Array, size: float) -> Node3D:
 		n.scale = Vector3.ONE * minf(size / maxf(s.y, 0.01), size * 2.0 / maxf(maxf(s.x, s.z), 0.01))
 	n.rotation.y = rng.randf() * TAU
 	return n
+
+
+## How high a rock's foot lies at p so that it sits in the ground: down to the
+## lowest place under it (on a slope its low side hung in the air), and a bit
+## more, for a boulder is round underneath.
+func _bed(n: Node3D, p: Vector3) -> float:
+	var s := EnvProps.size_of(n) * n.scale.x
+	var r := minf(s.x, s.z) * 0.4
+	var here := ground_height(p.x, p.z)
+	var low := here
+	for i in 8:
+		var a := TAU * i / 8.0
+		low = minf(low, ground_height(p.x + cos(a) * r, p.z + sin(a) * r))
+	return maxf(low, here - s.y * 0.45) - s.y * 0.1
 
 
 func _tint() -> Color:
@@ -1632,10 +1653,20 @@ func on_metal(p: Vector3) -> bool:
 	var c := Vector2i(floori(p.x / CELL + cols * 0.5), floori(p.z / CELL + rows * 0.5))
 	if _compound_cells.has(c) or _decks.any(func(d): return (d.all as Rect2).has_point(Vector2(p.x, p.z))):
 		return true
-	if goals == null:
-		return false
-	var map: Dictionary = goals.mission.map
-	return (map.get("plates", []) as Array).any(func(r): return (r as Rect2i).has_point(c)) or (map.get("catwalk", Rect2i()) as Rect2i).has_point(c)
+	return _plates.any(func(r: Rect2i): return r.has_point(c))
+
+
+## ... or something laid that no grass grows through: those, but not the ground
+## along the outside of a compound's walls, only its doorsteps.
+func _laid(p: Vector3) -> bool:
+	var c := Vector2i(floori(p.x / CELL + cols * 0.5), floori(p.z / CELL + rows * 0.5))
+	if not _compound_cells.has(c):
+		for d in [Vector3(0.7, 0, 0), Vector3(-0.7, 0, 0), Vector3(0, 0, 0.7), Vector3(0, 0, -0.7)]:
+			var q: Vector3 = p + d
+			if String(_compound_cells.get(Vector2i(floori(q.x / CELL + cols * 0.5), floori(q.z / CELL + rows * 0.5)), "")) in ["D", "X"]:
+				return true
+		return on_metal(p)
+	return _room_tile(_compound_cells, c)
 
 
 func cell_pos(c: Vector2i) -> Vector3:
@@ -1991,7 +2022,7 @@ func _lay_feet(gm: ShaderMaterial, rng: RandomNumberGenerator) -> void:
 	gm.set_shader_parameter("feet_wide", GroundFeet.WIDE if drawn else 0.0)
 	MapLand.rubble(_scenery, _world, feet, rng, func(x: float, z: float) -> float:
 		var h := Terrain.height(_noise, x, z, _flat)
-		return h if absf(ground_height(x, z) - h) < 0.1 else NAN)
+		return h if absf(ground_height(x, z) - h) < 0.1 else NAN, _laid)
 
 
 ## How high the cover on a tile stands (metres).
@@ -3766,8 +3797,7 @@ func _make_door(d: Dictionary) -> Dictionary:
 
 
 ## v0.44: the science lab's door (Desant_Art), its frame stretched to the
-## tile and the wall's height; a vault door's leaves are rust red. The
-## leaves slide into the wall like the old ones.
+## tile and the wall's height; a vault door's leaves are rust red.
 func _lab_door(d: Dictionary, holder: Node3D) -> Dictionary:
 	var door := EnvProps.prop("lab", "Door", Color(0.72, 0.7, 0.66))
 	if door == null:
@@ -3788,20 +3818,31 @@ func _lab_door(d: Dictionary, holder: Node3D) -> Dictionary:
 		frame.material_override = CompoundKit.mat(_world, "frame")
 	for leaf in [left, right]:
 		CompoundKit.scuff(leaf, Color(0.84, 0.46, 0.4) if d.vault else Color(1.0, 0.93, 0.87))
-	# Leaves are in the door's own (unscaled) space: slide them by their width.
-	var slide := s.x * 0.5
+	# The leaves drop into the floor (the walls beside them are cut low, a leaf
+	# that slid aside stood out over them). Theirs is the door's own, unscaled space.
+	var drop := s.y * 1.02
 	var lamp_mat := Models.glow(Color("ffb347"), 0.95)
 	lamp_mat.emission_energy_multiplier = 3.0
-	var lamp := _box(Vector3(CELL * 0.55, 0.08, 0.36), lamp_mat)
-	lamp.position = Vector3(0, h + 0.08, 0)
+	# Its lamp says whether it opens: a strip of light in a steel housing, seen
+	# from both sides and from above.
+	var k := CompoundKit.Kit.new()
+	k.level(-h, 0.2)
+	k.box(CompoundKit.mat(_world, "trim"), Vector3(0, h + 0.06, 0), Vector3(CELL * 0.46, 0.16, 0.30), 0.9)
+	k.commit(holder)
+	var lamp := _box(Vector3(CELL * 0.36, 0.012, 0.055), lamp_mat)
+	lamp.position = Vector3(0, h + 0.143, 0)
 	holder.add_child(lamp)
+	for z in [-0.153, 0.153]:
+		var strip := _box(Vector3(CELL * 0.38, 0.05, 0.012), lamp_mat)
+		strip.position = Vector3(0, h + 0.07, z)
+		holder.add_child(strip)
 	var light := OmniLight3D.new()
 	light.omni_range = 3.5
 	light.light_energy = 0.6
 	light.position = Vector3(0, h - 0.1, 0.5)
 	holder.add_child(light)
 	return {"left": left, "right": right, "lamp": lamp, "light": light, "open": false, "state": "",
-		"rest_l": left.position.x, "rest_r": right.position.x, "slide": slide}
+		"rest_l": left.position.y, "rest_r": right.position.y, "drop": drop}
 
 
 func _set_field_doors(open: Array, states: Array) -> void:
@@ -3822,9 +3863,9 @@ func _set_field_doors(open: Array, states: Array) -> void:
 		if d.get("blown", false):
 			continue             # its leaves lie on the floor (MissionView.breach)
 		var tw := _tw().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		if d.has("slide"):
-			tw.tween_property(d.left, "position:x", float(d.rest_l) - (float(d.slide) if open[i] else 0.0), 0.3)
-			tw.tween_property(d.right, "position:x", float(d.rest_r) + (float(d.slide) if open[i] else 0.0), 0.3)
+		if d.has("drop"):
+			tw.tween_property(d.left, "position:y", float(d.rest_l) - (float(d.drop) if open[i] else 0.0), 0.4)
+			tw.tween_property(d.right, "position:y", float(d.rest_r) - (float(d.drop) if open[i] else 0.0), 0.4).set_delay(0.04)
 		else:
 			tw.tween_property(d.left, "position:x", -CELL * (0.68 if open[i] else 0.25), 0.3)
 			tw.tween_property(d.right, "position:x", CELL * (0.68 if open[i] else 0.25), 0.3)
@@ -3845,34 +3886,13 @@ func _make_prop(p: Dictionary) -> Node3D:
 	var col := Color("6fd0ff")
 	match String(p.kind):
 		"terminal":
-			# v0.44: the science lab's console (Desant_Art), with a holo
-			# display over it that goes dark once it's been used.
-			var lab := EnvProps.prop("lab", "Terminal", Color(0.75, 0.75, 0.78))
-			if lab != null:
-				EnvProps.fit_height(lab, 1.25)
-				root.add_child(lab)     # its screen faces the camera
-				var holo := _box(Vector3(0.75, 0.42, 0.02), Models.glow(Color("6fd0ff"), 0.55))
-				holo.position = Vector3(0, 1.72, 0)
-				holo.name = "Screen"
-				root.add_child(holo)
-			else:
-				var t := EnvProps.kit("Prop_Computer")
-				if t != null:
-					EnvProps.fit_height(t, 1.45)
-					root.add_child(t)
-				else:
-					var b := _box(Vector3(1.0, 1.3, 0.6), Models.mat(Color("3a3f4a"), 0.5, 0.5))
-					b.position.y = 0.65
-					root.add_child(b)
-				var screen := _box(Vector3(0.9, 0.5, 0.05), Models.glow(Color("6fd0ff"), 0.9))
-				screen.position = Vector3(0, 1.1, 0.33)
-				screen.name = "Screen"
-				root.add_child(screen)
+			root.add_child(FieldTerminal.build(_world))     # its screens face the camera
 			tag = "Computer core" if String(p.get("term", "")) == "core" else "Terminal"
 		"locker":
 			var k := EnvProps.kit("Prop_Chest")
 			if k != null:
 				EnvProps.fit_height(k, 1.0)
+				CompoundKit.scuff(k, Color(0.92, 0.9, 0.84))
 				root.add_child(k)
 			else:
 				var b2 := _box(Vector3(1.1, 0.9, 0.7), Models.mat(Color("5b5446"), 0.4, 0.6))
@@ -3936,9 +3956,7 @@ func prop_used(i: int) -> void:
 	var l := n.get_node_or_null("Tag") as Label3D
 	if l:
 		l.modulate = Color("5a6475")
-	var sc := n.get_node_or_null("Screen") as MeshInstance3D
-	if sc:
-		sc.material_override = Models.glow(Color("33404f"), 0.9)
+	FieldTerminal.off(n)
 
 
 ## Has the job before this one cut the power here (Operation)? No lamps then, and

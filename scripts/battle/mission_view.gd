@@ -116,6 +116,8 @@ func _slab(r: Rect2i, up: float) -> void:
 	# (A plain box has none of the kit's colours, and white would mean worn bare all over.)
 	var plates: ShaderMaterial = CompoundKit.mat(view._world, "floor").duplicate()
 	plates.set_shader_parameter("plain", 1.0)
+	var tile: Vector3 = view.cell_pos(Vector2i.ZERO)
+	plates.set_shader_parameter("plate_at", Vector2(tile.x, tile.z))
 	slab.material_override = plates
 	slab.position = Vector3(_mid(r).x, view.cell_pos(r.get_center()).y + up - 0.06, _mid(r).z)
 	add_child(slab)

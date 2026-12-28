@@ -3,6 +3,22 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.231 (Dec 28): Less low effort: the battle maps
+Casper: "Animations/Assets not looking smooth, blending in or overall looking low effort". This is the ground battles' share of it.
+
+- **The droids' compounds**
+  - **The terminal** was a clean white box. It is worn steel now like the walls beside it, with a radar and a graph that move, a board of keys and a small hologram. Once it has been used its screens are dark.
+  - **Doors drop into the floor.** They slid aside, and their halves stood out over the low walls.
+  - **Door lamps** are strips of light in a steel housing: amber, red when locked, green when open. They were flat yellow slabs.
+  - Lockers are scraped, and no grass comes up through the floors.
+- **Raised platforms**
+  - The floor is tread plate, one bolted plate to each tile, polished where men walk. The pattern on it was far too big, and against the sun the whole deck went white.
+  - Bare metal is a thin, ragged line along the real edges. It lay about in squares, like camouflage.
+- **The land**
+  - Boulders and rock towers stand on the lowest ground under them. Some hung in the air, and one sat on top of a tank.
+  - Walls of cliffs end in a bluff of the same rock instead of a clean cut.
+  - No cactus grows out of a steel deck.
+
 ## v0.230 (Dec 28): Less low effort: the crew, the rooms, the story scenes and space
 Casper: "Animations/Assets not looking smooth, blending in or overall looking low effort". The whole game was looked through with fresh eyes, picture by picture, and everything that looked cheap went on a list. These are the smaller ones from it. The four big ones wait for his yes.
 

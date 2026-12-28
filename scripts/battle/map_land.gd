@@ -97,7 +97,7 @@ static func paved(key: String) -> bool:
 ## degrees (what stands sunward casts no shadow, or the field would lie in
 ## the dark). town: the field lies in a town (CityView has the houses): only
 ## the far country and what stands beyond the last street.
-static func build(root: Node3D, key: String, noise: FastNoiseLite, flat: Vector2, inner: Vector2, rng: RandomNumberGenerator, free: Callable, sun_yaw: float, town := false) -> void:
+static func build(root: Node3D, key: String, noise: FastNoiseLite, flat: Vector2, inner: Vector2, rng: RandomNumberGenerator, free: Callable, sun_yaw: float, town := false, laid := Callable()) -> void:
 	var w: Dictionary = WORLDS.get(key, {})
 	if w.is_empty():
 		return
@@ -128,7 +128,7 @@ static func build(root: Node3D, key: String, noise: FastNoiseLite, flat: Vector2
 	for c in w.get("marks", []):
 		_marks(root, c, noise, flat, inner, rng)
 	for c in w.clutter:
-		_scatter(root, c, noise, flat, inner, rng, free)
+		_scatter(root, c, noise, flat, inner, rng, free, laid)
 
 
 # ---------------------------------------------------------------- the far country
@@ -312,6 +312,17 @@ static func _spot(noise: FastNoiseLite, flat: Vector2, inner: Vector2, rng: Rand
 	return Vector3.INF
 
 
+## The lowest ground under something r metres wide each way at p: where its
+## foot has to be, or its low side hangs in the air on a slope.
+static func _foot(noise: FastNoiseLite, flat: Vector2, p: Vector3, r: float) -> float:
+	var low := Terrain.height(noise, p.x, p.z, flat)
+	for i in 16:
+		var a := TAU * i / 16.0
+		var d := r * (1.0 if i % 2 == 0 else 0.6)
+		low = minf(low, Terrain.height(noise, p.x + sin(a) * d, p.z + cos(a) * d, flat))
+	return low
+
+
 static func _sunward(p: Vector3, sun: Vector2) -> bool:
 	return Vector2(p.x, p.z).dot(sun) > 0.0
 
@@ -402,6 +413,10 @@ static func _spires(root: Node3D, key: String, w: Dictionary, noise: FastNoiseLi
 		var p := _spot(noise, flat, inner, rng, free, h * wide + 0.8, true)
 		if p == Vector3.INF:
 			continue
+		var low := _foot(noise, flat, p, h * float({"butte": 0.85, "needle": 0.2, "trunk": 0.16}.get(style, 0.33)))
+		if p.y - low > h * 0.45:       # (the edge of a levelled yard: too steep to stand on)
+			continue
+		p.y = low
 		var m := spire(key, style, h, rng)
 		m.position = p - Vector3(0, 0.5 + h * 0.02, 0)
 		if h > 9.0 and _sunward(p, sun) and style != "needle":
@@ -1126,7 +1141,8 @@ static func _clutter_mat(file: String, mesh: Mesh, tint: String, wind: float) ->
 	return m
 
 
-static func _scatter(root: Node3D, c: Array, noise: FastNoiseLite, flat: Vector2, inner: Vector2, rng: RandomNumberGenerator, free: Callable) -> void:
+## laid.call(p): a floor lies there, nothing grows through it.
+static func _scatter(root: Node3D, c: Array, noise: FastNoiseLite, flat: Vector2, inner: Vector2, rng: RandomNumberGenerator, free: Callable, laid := Callable()) -> void:
 	var file := String(c[0])
 	var meshes := _pieces(file)
 	if meshes.is_empty():
@@ -1152,7 +1168,7 @@ static func _scatter(root: Node3D, c: Array, noise: FastNoiseLite, flat: Vector2
 		var in_field := absf(p.x) < inner.x and absf(p.z) < inner.y
 		if in_field and String(c[4]) == "edge":
 			continue
-		if not low and not free.call(p, 0.4):
+		if not low and not free.call(p, 0.4) or in_field and laid.is_valid() and laid.call(p):
 			continue
 		var s := rng.randf_range(float(c[2]), float(c[3]))
 		s = lerpf(float(c[2]), s, rng.randf())       # mostly small
@@ -1205,7 +1221,8 @@ const RUBBLE := {
 
 ## feet: where everything on the field meets the ground. ground:
 ## ground.call(x, z) = the height there, NAN where a floor lies over it.
-static func rubble(root: Node3D, key: String, feet: GroundFeet, rng: RandomNumberGenerator, ground: Callable) -> void:
+## laid.call(p): something nothing grows through.
+static func rubble(root: Node3D, key: String, feet: GroundFeet, rng: RandomNumberGenerator, ground: Callable, laid := Callable()) -> void:
 	var much: Array = RUBBLE.get(key, [])
 	if much.is_empty():
 		return
@@ -1218,7 +1235,7 @@ static func rubble(root: Node3D, key: String, feet: GroundFeet, rng: RandomNumbe
 		if kind == 0:
 			var s := lerpf(0.035, 0.2, pow(rng.randf(), 3.5))
 			chips[rng.randi() % 3].append(_stand(Vector3(p.x, h - s * 0.12, p.y), s, rng, 0.5))
-		else:
+		elif not (laid.is_valid() and laid.call(Vector3(p.x, h, p.y))):
 			tufts[rng.randi() % 4].append(_stand(Vector3(p.x, h - 0.02, p.y), rng.randf_range(0.6, 1.25), rng, 0.2))
 	for i in range(0, feet.lines.size(), 2):
 		var a := feet.lines[i]
@@ -1351,6 +1368,7 @@ static func _cliffs(root: Node3D, key: String, c: Array, noise: FastNoiseLite, f
 		var a := PI + (k - (walls - 1) / 2.0) * 1.25 + turn + rng.randf_range(-0.12, 0.12)
 		var r := rng.randf_range(44.0, 50.0)
 		var n := rng.randi_range(2, 3)
+		var ends := []                 # [where round the field, how high the wall is there, its foot]
 		for i in n:
 			var got := _scan(String(files[rng.randi() % files.size()]))
 			if got.is_empty():
@@ -1380,7 +1398,35 @@ static func _cliffs(root: Node3D, key: String, c: Array, noise: FastNoiseLite, f
 			if _sunward(p, sun):
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(m)
+			var top := p.y + high
+			if ends.is_empty():
+				ends.append([a - wide * 0.46 / r, top])
+			ends.resize(1)
+			ends.append([a + wide * 0.46 / r, top])
 			a += wide * rng.randf_range(0.76, 0.92) / r
+		for e in ends:
+			_wall_end(root, key, e[0], r, e[1], noise, flat, sun, rng)
+
+
+## A scan of a cliff is cut off straight at its sides. Where a wall of them
+## ends, a bluff of the same rock stands in front of the cut, and a lower one
+## lets the wall down to the ground.
+static func _wall_end(root: Node3D, key: String, a: float, r: float, top: float, noise: FastNoiseLite, flat: Vector2, sun: Vector2, rng: RandomNumberGenerator) -> void:
+	for k in 2:
+		var at := Vector3(sin(a), 0, cos(a)) * (r + (1.5 if k == 0 else 4.0)) + Vector3(cos(a), 0, -sin(a)) * rng.randf_range(-1.0, 1.0)
+		var low := _foot(noise, flat, at, 5.0)
+		var h := (top - low) * (1.06 if k == 0 else 0.6) + 0.8
+		if h < 2.0:
+			continue
+		var m := MeshInstance3D.new()
+		m.name = "Bluff"
+		m.mesh = _spire_mesh("butte", rng.randi() % 4)
+		m.material_override = rock_mat(key, "boulder")
+		var wide := clampf(h * 0.1, 0.55, 1.25) * (1.0 if k == 0 else 1.15)
+		m.transform = Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(wide, h / 10.0, wide)), Vector3(at.x, low - 0.8, at.z))
+		if _sunward(at, sun):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(m)
 
 
 ## The big single things: a rock arch, a great tree, a vent.
@@ -1418,6 +1464,8 @@ static func _heroes(root: Node3D, key: String, c: Array, noise: FastNoiseLite, f
 		for q in [Vector3(size.x * 0.42, 0, 0), Vector3(-size.x * 0.42, 0, 0)]:
 			var at: Vector3 = p + (q as Vector3).rotated(Vector3.UP, yaw)
 			foot = minf(foot, Terrain.height(noise, at.x, at.z, flat))
+		if not tree and not String(c[0]).begins_with("rock_arch"):
+			foot = minf(foot, _foot(noise, flat, p, maxf(size.x, size.z) * 0.42))
 		p.y = foot - 0.06 * size.y if not tree else p.y - 0.3
 		m.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), p)
 		if not tree:                   # nothing of it over the field itself

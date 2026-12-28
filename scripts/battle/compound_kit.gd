@@ -17,24 +17,24 @@ const GROUND := "res://assets/ground/"
 ## buildings round the field, where they are not made like the wall.
 const STEEL := ["blue_metal_plate", 3.0, "a8a298", 0.8, 1.7, 0.2, 1.35]
 const RUST := ["metal_plates_013", 4.0, "c4b8ac", 0.35, 1.2, 0.2, 1.25]
-const PLATE := ["metal_plates_015", 1.75, "b0a494", 0.2, 1.0, 0.1, 1.0]
+const PLATE := ["metal_plates_013", 2.6, "b0a494", 0.45, 1.0, 0.25, 1.0]
 ## Over the doors' paint (scuff), and how much lighter the paint has to be under it.
 const SCUFF := "blue_metal_plate"
 const SCUFF_LIFT := 2.0
 const SKINS := {
-	"geonosis": {"wall": ["clay_block_wall", 3.0, "e4c0aa", 0.5, 1.0, 0.0, 1.15], "fort": ["concrete_wall_004", 3.5, "ecc4a8", 0.35, 1.0, 0.0, 1.05], "trim": RUST, "floor": ["metal_plates_015", 1.75, "b8aca0", 0.45, 1.0, 0.1, 1.0], "worn": "e0b498", "paint": "4e5666", "top": ["b07850", 0.4]},
+	"geonosis": {"wall": ["clay_block_wall", 3.0, "e4c0aa", 0.5, 1.0, 0.0, 1.15], "fort": ["concrete_wall_004", 3.5, "ecc4a8", 0.35, 1.0, 0.0, 1.05], "trim": RUST, "floor": ["metal_plates_013", 2.6, "b8aca0", 0.6, 1.0, 0.25, 1.0], "worn": "e0b498", "paint": "4e5666", "top": ["b07850", 0.4]},
 	"tatooine": {"wall": ["clay_block_wall", 3.0, "fff0d8", 0.55, 1.0, 0.0, 1.25], "fort": ["concrete_wall_004", 3.5, "f8e4c4", 0.3, 1.0, 0.0, 1.2], "trim": RUST, "floor": PLATE, "worn": "f0dcb8", "paint": "5a6474", "top": ["d4b888", 0.6]},
 	"ryloth": {"wall": ["old_stone_wall", 3.0, "fff0d8", 0.1, 1.0, 0.0, 1.0], "fort": ["concrete_wall_004", 3.5, "f0e0c0", 0.3, 1.0, 0.0, 1.1], "trim": STEEL, "floor": PLATE, "worn": "e4d4b0", "paint": "505c70", "top": ["c0a878", 0.45]},
 	"utapau": {"wall": ["old_stone_wall", 3.0, "f4ece4", 0.45, 1.0, 0.0, 1.1], "fort": ["concrete_wall_004", 3.5, "e8dccc", 0.4, 1.0, 0.0, 1.1], "trim": RUST, "floor": PLATE, "worn": "dcd4c4", "paint": "505c70", "top": ["b8a890", 0.45]},
-	"kashyyyk": {"wall": ["wood_trunk_wall", 2.6, "f4e4d0", 0.15, 1.0, 0.0, 1.35], "fort": ["concrete_wall_004", 3.5, "c0bca4", 0.35, 1.0, 0.0, 1.0], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "9c988c", 0.4, 1.0, 0.1, 1.0], "worn": "b09878", "paint": "4a5a48", "top": ["4e5c34", 0.4]},
-	"felucia": {"wall": ["blue_metal_plate", 3.0, "c4ccb0", 0.8, 1.6, 0.15, 1.6], "trim": RUST, "floor": ["metal_plates_015", 1.75, "a4a298", 0.5, 1.0, 0.1, 1.0], "worn": "c8ccb8", "paint": "6e4c62", "top": ["52643a", 0.4]},
+	"kashyyyk": {"wall": ["wood_trunk_wall", 2.6, "f4e4d0", 0.15, 1.0, 0.0, 1.35], "fort": ["concrete_wall_004", 3.5, "c0bca4", 0.35, 1.0, 0.0, 1.0], "trim": STEEL, "floor": ["metal_plates_013", 2.6, "9c988c", 0.6, 1.0, 0.25, 1.0], "worn": "b09878", "paint": "4a5a48", "top": ["4e5c34", 0.4]},
+	"felucia": {"wall": ["blue_metal_plate", 3.0, "c4ccb0", 0.8, 1.6, 0.15, 1.6], "trim": RUST, "floor": ["metal_plates_013", 2.6, "a4a298", 0.6, 1.0, 0.25, 1.0], "worn": "c8ccb8", "paint": "6e4c62", "top": ["52643a", 0.4]},
 	"outpost": {"wall": ["concrete_wall_004", 3.5, "f4dcc0", 0.2, 1.0, 0.0, 1.15], "trim": RUST, "floor": PLATE, "worn": "e4d0b8", "paint": "505c70", "top": ["b8886a", 0.4]},
-	"coruscant": {"wall": ["concrete_wall_004", 3.5, "dcdce4", 0.6, 1.0, 0.0, 1.1], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "a0a0a8", 0.4, 1.0, 0.1, 1.0], "worn": "dcdcdc", "paint": "7a463c", "top": ["808080", 0.0]},
-	"kamino": {"wall": ["blue_metal_plate", 3.0, "eceef0", 1.0, 0.9, 0.1, 2.0], "trim": ["blue_metal_plate", 3.0, "a0a4a8", 0.95, 0.9, 0.25, 1.4], "floor": ["metal_plates_015", 1.75, "a8b4c4", 0.3, 0.7, 0.1, 1.1], "worn": "e8f0f8", "paint": "4c6c88", "top": ["808890", 0.0]},
-	"christophsis": {"wall": ["blue_metal_plate", 3.0, "c0cce0", 0.5, 1.3, 0.15, 1.7], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "98a2b2", 0.4, 1.0, 0.1, 1.0], "worn": "d0dcf0", "paint": "8a6444", "top": ["8898b0", 0.2]},
-	"mygeeto": {"wall": ["concrete_wall_004", 3.5, "d4e0f0", 0.5, 1.0, 0.0, 1.1], "trim": ["blue_metal_plate", 3.0, "98a4b4", 0.5, 1.5, 0.2, 1.4], "floor": ["metal_plates_015", 1.75, "c0c8d2", 0.4, 1.0, 0.1, 1.4], "worn": "e8f0f8", "paint": "505c70", "top": ["f0f6ff", 1.0]},
-	"umbara": {"wall": ["blue_metal_plate", 3.0, "a49ec0", 0.6, 1.2, 0.2, 1.8], "trim": ["metal_plates_013", 4.0, "8c88a4", 0.7, 1.0, 0.25, 1.3], "floor": ["metal_plates_015", 1.75, "888698", 0.5, 1.0, 0.1, 1.2], "worn": "b0a8cc", "paint": "3c6a74", "top": ["4a4660", 0.3]},
-	"mustafar": {"wall": ["metal_plates_013", 4.0, "b8a498", 0.15, 1.0, 0.2, 1.3], "trim": ["blue_metal_plate", 3.0, "7c7068", 0.8, 1.6, 0.25, 1.4], "floor": ["metal_plates_015", 1.75, "8c8480", 0.5, 1.0, 0.1, 1.1], "worn": "c0a898", "paint": "7a4030", "top": ["2c2420", 0.6]},
+	"coruscant": {"wall": ["concrete_wall_004", 3.5, "dcdce4", 0.6, 1.0, 0.0, 1.1], "trim": STEEL, "floor": ["blue_metal_plate", 3.0, "a0a0a8", 0.75, 1.3, 0.25, 1.3], "worn": "dcdcdc", "paint": "7a463c", "top": ["808080", 0.0]},
+	"kamino": {"wall": ["blue_metal_plate", 3.0, "eceef0", 1.0, 0.9, 0.1, 2.0], "trim": ["blue_metal_plate", 3.0, "a0a4a8", 0.95, 0.9, 0.25, 1.4], "floor": ["blue_metal_plate", 3.0, "a8b4c4", 0.75, 0.9, 0.25, 1.4], "worn": "e8f0f8", "paint": "4c6c88", "top": ["808890", 0.0]},
+	"christophsis": {"wall": ["blue_metal_plate", 3.0, "c0cce0", 0.5, 1.3, 0.15, 1.7], "trim": STEEL, "floor": ["blue_metal_plate", 3.0, "98a2b2", 0.75, 1.3, 0.25, 1.3], "worn": "d0dcf0", "paint": "8a6444", "top": ["8898b0", 0.2]},
+	"mygeeto": {"wall": ["concrete_wall_004", 3.5, "d4e0f0", 0.5, 1.0, 0.0, 1.1], "trim": ["blue_metal_plate", 3.0, "98a4b4", 0.5, 1.5, 0.2, 1.4], "floor": ["blue_metal_plate", 3.0, "c0c8d2", 0.75, 1.3, 0.25, 1.8], "worn": "e8f0f8", "paint": "505c70", "top": ["f0f6ff", 1.0]},
+	"umbara": {"wall": ["blue_metal_plate", 3.0, "a49ec0", 0.6, 1.2, 0.2, 1.8], "trim": ["metal_plates_013", 4.0, "8c88a4", 0.7, 1.0, 0.25, 1.3], "floor": ["metal_plates_013", 2.6, "888698", 0.6, 1.0, 0.25, 1.2], "worn": "b0a8cc", "paint": "3c6a74", "top": ["4a4660", 0.3]},
+	"mustafar": {"wall": ["metal_plates_013", 4.0, "b8a498", 0.15, 1.0, 0.2, 1.3], "trim": ["blue_metal_plate", 3.0, "7c7068", 0.8, 1.6, 0.25, 1.4], "floor": ["metal_plates_013", 2.6, "8c8480", 0.6, 1.0, 0.25, 1.1], "worn": "c0a898", "paint": "7a4030", "top": ["2c2420", 0.6]},
 }
 
 static var _mats := {}
@@ -84,6 +84,7 @@ static func mat(key: String, which: String) -> ShaderMaterial:
 		m.shader = CineKit.shader((m.shader as Shader).code.replace("render_mode ", "render_mode cull_disabled, "))
 	_dirty(m, key, p, which)
 	m.set_shader_parameter("plain", 1.0 if which == "frame" else 0.0)
+	m.set_shader_parameter("tread", 1.0 if which == "floor" else 0.0)
 	_mats[id] = m
 	return m
 
@@ -157,6 +158,8 @@ static func build(view: BattleView, scenery: Node3D, key: String, cells: Diction
 	var wall := mat(key, "wall")
 	var trim := mat(key, "trim")
 	var plate := mat(key, "floor")
+	var tile := view.cell_pos(Vector2i.ZERO)
+	plate.set_shader_parameter("plate_at", Vector2(tile.x, tile.z))
 	var dark := Models.mat(Color("26241f"), 0.3, 0.7)
 	var lamp: Material = Models.mat(Color("3a332c"), 0.1, 0.6) if view.dark_place() else _lamp(Color("ff8c32"), 0.9)
 	var k := Kit.new()
@@ -236,9 +239,11 @@ static func build_decks(scenery: Node3D, key: String, decks: Array, ramps: Dicti
 		return
 	var trim := mat(key, "trim")
 	var plate := mat(key, "floor")
+	var tile: Vector3 = spot.call(Vector2i.ZERO)
+	plate.set_shader_parameter("plate_at", Vector2(tile.x, tile.z))
 	var side := mat(key, "deck")
 	var dark := Models.mat(Color("26241f"), 0.3, 0.7)
-	var lamp := _lamp(Color("9fd8ff"), 1.2)
+	var lamp := _lamp(Color("8fcfff"), 0.75)
 	var up := FieldMap.HILL_UP
 	var k := Kit.new()
 	for d in decks:
@@ -283,7 +288,11 @@ static func _bay(k: Kit, q: Vector2i, at: Vector3, o: Vector3, up: float, ramp: 
 	if ramp:
 		return
 	k.box(trim, out.call(-0.09, up + 0.07), along * CELL + o.abs() * 0.16 + Vector3(0, 0.14, 0), 0.7)
-	k.box(mats[3], out.call(-0.05, up - 0.3), along * CELL * 0.6 + o.abs() * 0.07 + Vector3(0, 0.05, 0))
+	# The lamp under the lip, in its housing.
+	k.box(trim, out.call(-0.06, up - 0.262), along * CELL * 0.66 + o.abs() * 0.12 + Vector3(0, 0.035, 0), 0.9)
+	for s in [-1.0, 1.0]:
+		k.box(trim, out.call(-0.06, up - 0.295) + r * s * 0.63, along * 0.05 + o.abs() * 0.11 + Vector3(0, 0.075, 0), 0.9)
+	k.box(mats[3], out.call(-0.06, up - 0.298), along * CELL * 0.58 + o.abs() * 0.07 + Vector3(0, 0.032, 0))
 	for s in [-1.0, 1.0]:
 		k.box(trim, out.call(-0.09, up * 0.5) + r * s * 0.94, along * 0.12 + o.abs() * 0.12 + Vector3(0, up - 0.5, 0), 0.8)
 	var mid: Vector3 = out.call(-0.12, up * 0.49)
@@ -431,6 +440,8 @@ class Kit:
 		var normals := PackedVector3Array()
 		var places := PackedVector2Array()
 		var colors := PackedColorArray()
+		var on := PackedVector2Array()       # metres from the middle of its face, across and up
+		var halves := PackedFloat32Array()   # ... and how far it is from there to the edges
 
 	var _parts := {}             # Material -> Part
 	var _low := 0.0
@@ -448,8 +459,20 @@ class Kit:
 
 	## Corners anticlockwise as seen from outside.
 	func quad(m: Material, a: Vector3, b: Vector3, c: Vector3, d: Vector3, wear := 0.0, paint := 0.0) -> void:
+		var s := _of(m)
+		var first := s.points.size()
 		tri(m, a, b, c, wear, paint)
 		tri(m, a, c, d, wear, paint)
+		# Where on the face each corner is: paint comes off along the edges.
+		var u := (b - a).normalized()
+		var n := (b - a).cross(c - a).normalized()
+		var v := n.cross(u)
+		var half := Vector2((b - a).length(), absf((d - a).dot(v))) * 0.5
+		var mid := (a + b + c + d) * 0.25
+		for i in range(first, s.points.size()):
+			s.on[i] = Vector2((s.points[i] - mid).dot(u), (s.points[i] - mid).dot(v))
+			s.halves[i * 2] = half.x
+			s.halves[i * 2 + 1] = half.y
 
 	func tri(m: Material, a: Vector3, b: Vector3, c: Vector3, wear := 0.0, paint := 0.0) -> void:
 		var n := (b - a).cross(c - a)
@@ -463,6 +486,9 @@ class Kit:
 			s.normals.append(n)
 			s.places.append(Vector2(p.y - _low, _top - p.y))
 			s.colors.append(col)
+			s.on.append(Vector2.ZERO)
+			s.halves.append(0.0)
+			s.halves.append(0.0)
 
 	func box(m: Material, at: Vector3, size: Vector3, wear := 0.0, turn := Basis.IDENTITY) -> void:
 		var h := size * 0.5
@@ -541,10 +567,12 @@ class Kit:
 			arr.resize(Mesh.ARRAY_MAX)
 			arr[Mesh.ARRAY_VERTEX] = s.points
 			arr[Mesh.ARRAY_NORMAL] = s.normals
+			arr[Mesh.ARRAY_TEX_UV] = s.on
 			arr[Mesh.ARRAY_TEX_UV2] = s.places
 			arr[Mesh.ARRAY_COLOR] = s.colors
+			arr[Mesh.ARRAY_CUSTOM0] = s.halves
 			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 			var mi := MeshInstance3D.new()
 			mi.name = "Compound"
 			mi.mesh = mesh
