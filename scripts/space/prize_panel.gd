@@ -327,7 +327,7 @@ func _speak(d: Dictionary) -> void:
 	if d.has("story"):
 		line = "There she is, sir. Number four gun's on the port side. Please don't let anybody shoot it."
 	elif Game.must_board(d) and int(d.get("tried", 0)) > 0:
-		line = "She's not going anywhere, sir, and the medics have patched everyone up. Have another go."
+		line = "She's not going anywhere, sir, and the medics have patched %s up. Have another go." % ("the lads" if who == "hunker" else "everyone")
 	elif Game.must_board(d) and Game.prize_problem(d) == "":
 		line = "Pick your team, sir. You call the moves, they clear her deck by deck."
 	elif int(d.get("tried", 0)) > 0:

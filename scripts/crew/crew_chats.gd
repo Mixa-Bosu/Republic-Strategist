@@ -373,7 +373,7 @@ const CHATS := [
 		"cut": ["pike|Sir. Nobody leaves without bacta now. Not off this ship.", "rook|He checks, sir."],
 		"you": [["*Hold out your hand.", ["pike|...Two for you, sir. You never keep your own."], 2], ["\"Good thinking, Cider.\"", ["pike|It's late thinking, sir. But it's thinking."], 1]],
 		"again": "pike|Two each, sir. No arguing."},
-	{"id": "the_answer", "after": "lift", "room": "hangar", "say": ["chime|What did he want to ask you?", "hunker|Don't know, Chime. He'd only got as far as the question mark.", "chime|But you wrote an answer.", "hunker|I did.", "chime|What did you put?", "hunker|\"Yes.\"", "chime|...What if it was a different sort of question?", "hunker|Then it's still yes."],
+	{"id": "the_answer", "after": "lift", "room": "hangar", "say": ["chime|What did he want to ask you?", "hunker|Don't know, lad. He'd only got as far as the question mark.", "chime|But you wrote an answer.", "hunker|I did.", "chime|What did you put?", "hunker|\"Yes.\"", "chime|...What if it was a different sort of question?", "hunker|Then it's still yes."],
 		"cut": ["hunker|Commander. Just tidying my book, sir.", "chime|He's not tidying it. He's holding it."],
 		"you": [["\"He was a good pilot.\"", ["hunker|He was, sir. Nine chapters. He'd have been a great one by twelve."], 3], ["\"Hang on to that copy.\"", ["hunker|I'm not lending it out, sir. They can have the other one."], 2]],
 		"again": "hunker|Chapter nine, sir. I've left the page folded."},

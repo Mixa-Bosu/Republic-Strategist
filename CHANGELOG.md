@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.208 (Dec 28): Hunker keeps his lads
+Casper: "We can keep Hunker as saying lad, i think it fits him".
+
+- Sergeant Hunker says "lad" and "lads" again, in all 20 places he did before v0.207. Nobody else does.
+
 ## v0.207 (Dec 28): Fewer lads
 Casper: "Why do so many clones say lad haha, can we change that".
 

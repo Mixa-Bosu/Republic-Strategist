@@ -84,7 +84,7 @@ const HEARD := [
 const AFTER := {
 	"cheer": {
 		"hunker": ["Let's hope the gunners heard that, Commander. They always shoot better when they're laughing.",
-			"That went out to the whole fleet, sir. Let's hope it did the crews some good. It did me some."],
+			"That went out to the whole fleet, sir. Let's hope it did the lads some good. It did me some."],
 		"rook": ["The crews heard that, sir. Let's hope it's still in their ears when the shooting starts."],
 		"minks": ["Every man in the fleet heard you, sir. Let's hope they fight like it."],
 		"": ["Channel closed. All ships report ready."],
@@ -104,7 +104,7 @@ const AFTER := {
 		"": ["Channel closed. All ships report ready."],
 	},
 	"steady": {
-		"hunker": ["Let's hope that's the last we hear of him, Commander. The gunners don't need that in their ears before a fight.",
+		"hunker": ["Let's hope that's the last we hear of him, Commander. The lads don't need that in their ears before a fight.",
 			"And he's gone. Quiet on the comm again, sir. Let's hope it does the crews some good."],
 		"rook": ["Cut off. Good. I'd heard enough, sir, and I hope the crews have too."],
 		"minks": ["Channel closed, sir. Let's hope that settles the crews a bit."],

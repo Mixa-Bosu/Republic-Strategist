@@ -448,12 +448,12 @@ const LINES := {
 			"We're off {planet}, sir. The fleet couldn't hold the sky and I wasn't leaving men down there. {n} wounded on the way out.",
 		],
 		"rook": ["We lost the sky over {planet}. Landing force is out. {n} wounded. We go back for that rock."],
-		"hunker": ["Lost the orbit over {planet}, sir. Got everybody off the ground, {n} of them hurt. I'm sorry. That one's on the fleet."],
+		"hunker": ["Lost the orbit over {planet}, sir. Got the lads off the ground, {n} of them hurt. I'm sorry. That one's on the fleet."],
 		"*": ["The orbit over {planet} is lost. The landing force was pulled out under fire: {n} wounded."],
 	},
 	"shield_cut": {
 		"hunker": [
-			"That's their planetary shield over {planet} cut open, sir. Tell the boys downstairs the fleet can reach them now.",
+			"That's their planetary shield over {planet} cut open, sir. Tell the lads downstairs the fleet can reach them now.",
 			"Shield's down over {planet}. Took a while. The guns are pointing at the dirt whenever you want them.",
 		],
 		"minks": ["Sir, the fleet has cut through the planetary shield over {planet}. We have fire support for the landing."],
@@ -467,7 +467,7 @@ const LINES := {
 	"prize_adrift": {
 		"hunker": [
 			"The {ship} is dead in space over {planet}, sir, droids still aboard. Four hours before they get her moving. The Prizes button's lit: board her, or I strip her.",
-			"Left one in one piece for you over {planet}: the {ship}. Somebody's still on her bridge. Send a team across before they find a pod.",
+			"Left one in one piece for you over {planet}: the {ship}. Somebody's still on her bridge. Send the lads across before they find a pod.",
 			"Prize for the taking over {planet}, sir: the {ship}. Say the word and there's a shuttle in her hangar.",
 		],
 		"minks": ["Sir, the {ship} is adrift over {planet} with her crew still aboard. She can be boarded for the next four hours."],

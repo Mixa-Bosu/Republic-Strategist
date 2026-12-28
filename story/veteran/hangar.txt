@@ -65,7 +65,7 @@ Vale: I can have that read, indexed and approved in two hours, sir. I have clear
 [wait 0.5]
 [cam talk]
 [clip hunker gest/hands_forward]
-Hunker: You've had my book for ages, sir! Pick somebody and send him to me.
+Hunker: You've had my book for ages, sir! Pick a lad and send him to me.
 [do book vale hug]
 [look hunker off]
 [jump end]
@@ -89,7 +89,7 @@ Hunker: You've got one! {v_pilot}! ...Give him this anyway. "How to Fly, and Mos
 [label nobody]
 [cam talk_book]
 [clip hunker gest/look_away]
-Hunker: What new men?
+Hunker: What new lads?
 [wait 0.3]
 [cam talk]
 [look minks hunker]
@@ -99,7 +99,7 @@ Minks: ...Get some up from Kamino first, sir.
 [jump end]
 [label sent]
 [cam talk_book]
-Hunker: There's one on Coruscant who's read it already. I posted him a copy.
+Hunker: There's a lad on Coruscant who's read it already. I posted him a copy.
 [look minks hunker]
 [cam talk]
 Minks: You posted him a copy.

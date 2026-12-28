@@ -41,7 +41,7 @@ Pilot: In pencil, Sergeant.
 [wait 0.8]
 [do give hunker pilot]
 [wait 0.5]
-Hunker: ...Keep it, kid. Bring it back when you've finished chapter nine.
+Hunker: ...Keep it, lad. Bring it back when you've finished chapter nine.
 [do book pilot side]
 [look pilot off]
 [cam go_kit]

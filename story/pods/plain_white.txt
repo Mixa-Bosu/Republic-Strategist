@@ -39,7 +39,7 @@ Lad1: Reporting for duty, sir!
 [wait_for hunker]
 [cam white_2]
 [clip hunker gest/shake]
-Hunker: That's a private, shiny.
+Hunker: That's a private, lad.
 [face lad1 hunker]
 [after 0.35 face lad2 hunker]
 [wait 0.4]

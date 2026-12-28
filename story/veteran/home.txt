@@ -17,7 +17,7 @@ Mate: It's {v_mate}, Sergeant.
 Mate: It isn't your pilot, Sergeant.
 [label gap]
 [wait 3]
-Hunker (radio): ...All right, brother. All right. Have you got the book there?
+Hunker (radio): ...All right, lad. All right. Have you got the book there?
 [look mate you]
 [look you book]
 Mate: It's on my knee.

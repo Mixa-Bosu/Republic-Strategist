@@ -132,9 +132,9 @@ const OWN := {
 		"again": ["Seconds? Go on, then.", "No pudding till this one's done."],
 	},
 	"hunker": {
-		"open": ["That's our clearance, boys!", "Roger that! Always wanted to say that on foot.", "Seat belts off!", "Moustache team, that's us!"],
+		"open": ["That's our clearance, lads!", "Roger that! Always wanted to say that on foot.", "Seat belts off!", "Moustache team, that's us!"],
 		"clean": ["Smooth so far! And I'm not even flying!", "Clear skies! Sort of!"],
-		"messy": ["Bit of turbulence, everybody!", "They've got us on their scopes. Evasive... walking!"],
+		"messy": ["Bit of turbulence, lads!", "They've got us on their scopes. Evasive... walking!"],
 		"lost": ["That was the mayday. We're the rescue.", "I've crashed harder than that. Up you get!"],
 		"again": ["Another sortie! Nobody gets off!", "Refuelled! Well. I had a ration bar."],
 	},
