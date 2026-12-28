@@ -126,9 +126,9 @@ const BOSSES := ["TX-31", "TX-08", "TX-62", "TX-17", "TA-175", "TX-90", "TA-44"]
 const LIKES := {
 	"38": ["christophsis", "geonosis", "coruscant", "ryloth", "tatooine", "utapau"],
 	"496": ["mygeeto", "mustafar", "kamino", "tatooine", "umbara", "christophsis", "geonosis"],
-	"50": ["felucia", "kashyyyk", "umbara", "utapau"],
+	"50": ["mimban", "felucia", "kashyyyk", "umbara", "utapau"],
 }
-const WET := ["felucia", "kashyyyk", "umbara"]
+const WET := ["felucia", "kashyyyk", "umbara", "mimban"]
 
 
 static func command(reg: String, id: String) -> Dictionary:
