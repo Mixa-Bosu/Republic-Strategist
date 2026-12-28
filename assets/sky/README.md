@@ -40,10 +40,11 @@ Sky photos from [Poly Haven](https://polyhaven.com),
 | `map_broken.jpg` | Kloppenheim 07 (Pure Sky) |
 | `map_towering.jpg` | Table Mountain 2 (Pure Sky) |
 | `map_evening.jpg` | Evening Road 01 (Pure Sky) |
+| `map_mire.jpg` (v0.233, Mimban) | Mud Road (Pure Sky) |
 
 By Greg Zaal and Jarod Guest (Kloofendal 48d Partly Cloudy, Kloppenheim 02 and 07, Table Mountain 2),
 Greg Zaal (Kloofendal Overcast), Sergej Majboroda and Jarod Guest (Scythian Tombs, Overcast Soil,
-Evening Road 01), Dimitrios Savva and Jarod Guest (Citrus Orchard Road), and Dimitrios Savva, Greg
+Evening Road 01), Sergey Rudavin and Jarod Guest (Mud Road), Dimitrios Savva and Jarod Guest (Citrus Orchard Road), and Dimitrios Savva, Greg
 Zaal and Jarod Guest (Belfast Sunset).
 
 - Changes: the upper half of the 4k HDR only, the sun turned to the middle

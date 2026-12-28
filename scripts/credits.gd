@@ -472,7 +472,7 @@ const POLY := [
 	"MP", "Mutanzom3D", "Niklas", "Oliver Harries", "Pacific Penguin", "Patrik Pangerl",
 	"PeterM", "PierreB3D", "Prabhjinder Singh", "Rahul Chaudhary", "Rajil Jose Macatangay", "Rico Cilliers",
 	"Rob Tuytel", "Rohit Seervi", "Savva Zakharov", "Sean Buckley", "Sergej Majboroda", "Serhii Khromov",
-	"Slinc", "Stuart Attenborrow", "SV Garip", "Timothy3D", "Tom Phillips", "Ulan Cabanilla",
+	"Sergey Rudavin", "Slinc", "Stuart Attenborrow", "SV Garip", "Timothy3D", "Tom Phillips", "Ulan Cabanilla",
 	"Vibrant Nordic", "Yann Kervran",
 ]
 

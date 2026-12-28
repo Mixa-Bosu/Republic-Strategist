@@ -10,6 +10,7 @@ const LOOKS := {
 	"amber": {"shade": "6e6354", "bright": "cda878"},
 	"night": {"shade": "1c232c", "bright": "3a4654"},
 }
+const STEPS := [6, 9, 14]     # looks along the way for each Picture setting: it's all this costs
 const FAR_FIRE := Color(1.0, 0.48, 0.16)
 
 var mat := ShaderMaterial.new()
@@ -43,6 +44,7 @@ func _init(look: String, sun_yaw: float, half: Vector2) -> void:
 		_noise_tex.noise = n
 	mat.set_shader_parameter("billows", _noise_tex)
 	dress(look)
+	_finely(Picture.level())
 	var y := deg_to_rad(sun_yaw)
 	mat.set_shader_parameter("sun_way", Vector3(sin(y), 0.3, cos(y)))
 	material_override = mat
@@ -53,6 +55,11 @@ func dress(look: String) -> void:
 	for k in ["shade", "bright"]:
 		var c := Color(String(l[k]))
 		mat.set_shader_parameter(k, Vector3(c.r, c.g, c.b))
+
+
+func _finely(level: int) -> void:
+	if int(mat.get_shader_parameter("steps") if mat.get_shader_parameter("steps") != null else 0) != STEPS[level]:
+		mat.set_shader_parameter("steps", STEPS[level])
 
 
 ## A shell goes off: the fog round it lights up and dies down.
@@ -71,6 +78,7 @@ func still(list: Array) -> void:
 
 
 func _process(delta: float) -> void:
+	_finely(Picture.level())
 	_next -= delta
 	if _next <= 0.0 and not quiet:
 		_next = _rng.randf_range(2.5, 9.0)
@@ -97,5 +105,6 @@ func _tell(how: Callable) -> void:
 		else:
 			at.append(Vector4.ZERO)
 			cols.append(Vector3.ZERO)
+	mat.set_shader_parameter("flashes", mini(_spots.size(), 6))
 	mat.set_shader_parameter("flash", at)
 	mat.set_shader_parameter("flash_col", cols)
