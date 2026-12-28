@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.218.1 (Dec 28): Out of the picture
+- **On top of the tower the other man keeps his distance.** He stands a few steps to the side of you with a clear line to his own droid, and not right behind your shoulder, where he filled the whole picture when you turned round.
+
 ## v0.218 (Dec 28): Soi's story, played by Casper and gone over
 Casper: "When soi turns around he is still in the animation of pressing buttonsa / When the clones pick up the detonators there is a weird animation, and they hover, id like it to be that they shove them in a backpack and now one of them wears a backpack bodygroup if they dont have it already / The charge just floats on the tank / In the soi mission where the two get to the tower, the sneaking bit needs to be easier and less clanky, the map needs to be more open. / While climbing the blaster strapped to the clones back is floating, has no physics and clips through animations / When they get off the ladder they clip through it and walk forward / You cant just switch off a droid, so when they get to the top just shoot it and the other clone shoots with you if he has made it that far, if you get to the top with just one clone you can still complete the mission. / While setting the detonators, the second clones running animation wigs out and his legs extend super far / When you detonate instead of having it fall off sideways make something else happen, that looks too janky, and the cutscene of the 496th walking around they clip through each other. / Can we reword the dialogue before they retake the cannons, it doesnt really make sense and isnt clear what the situation is and what they need and the context as to why. / The shells that come out of the tank need to look better, like big chunky blaster bolts and less AI generated"
 

@@ -233,7 +233,7 @@ func _look_from(dt: float) -> void:
 		return
 	var m := mate.man.pos
 	var o := cam.global_position
-	mate.man.rig.visible = Vector2(o.x - m.x, o.z - m.z).length() > 0.62 or o.y > m.y + 2.1 or o.y < m.y - 0.3
+	mate.man.rig.visible = Vector2(o.x - m.x, o.z - m.z).length() > 0.8 or o.y > m.y + 2.1 or o.y < m.y - 0.3
 
 
 func _shaken() -> Transform3D:
@@ -333,6 +333,26 @@ func _alive() -> Array:
 	return watches.filter(func(w): return not w.is_off())
 
 
+const STANDS := [Vector2(1.2, -2.0), Vector2(-0.3, -1.7), Vector2(-1.9, -1.4), Vector2(3.6, -1.6), Vector2(3.8, -0.2), Vector2(4.4, -3.6)]
+var _stands := Vector2(1.2, -2.0)
+var _stands_in := 0.0
+
+## What speaks against him standing there: too near you (you'd turn the picture
+## right through him), in your line, no line of his own, behind your back, far.
+func _how_bad(c: Vector2, m: SoiMan, his: SoiWatch) -> float:
+	var p := Vector3(c.x, place.DECK, c.y)
+	var bad := SoiMate._flat(p, m.pos) * 0.35
+	bad += maxf(0.0, 2.6 - SoiMate._flat(p, you.pos)) * 6.0
+	if (p - you.pos).dot(eye.ahead()) < 0.3:
+		bad += 2.0
+	if _aim != null:
+		var on := Geometry2D.get_closest_point_to_segment(c, Vector2(you.pos.x, you.pos.z), Vector2(_aim.global_position.x, _aim.global_position.z))
+		bad += 5.0 if on.distance_to(c) < 0.8 else 0.0
+	if not place.solids_deck.ray(p + Vector3.UP * 1.5, his.global_position + Vector3.UP * 1.3).is_empty():
+		bad += 5.0
+	return bad
+
+
 func _at_the_top(m: SoiMan, dt: float) -> void:
 	if _shots.any(func(e): return e[0] == m and float(e[2]) < float(e[3]) + 0.12):
 		# (he stands still for it, and turns to it)
@@ -341,11 +361,20 @@ func _at_the_top(m: SoiMan, dt: float) -> void:
 		m.tick(dt)
 		return
 	if _off_count() < 2:
-		# He stands beside you, his rifle on the one you haven't got yours on.
+		# He stands a few steps to the side of you, his rifle on the one you haven't
+		# got yours on.
 		var his := _alive().filter(func(w): return w != _aim)
 		var w: SoiWatch = his[0] if not his.is_empty() else _alive()[0]
-		var by := Vector3(1.2, place.DECK, -2.0)
-		mate.wait_at = by if SoiMate._flat(you.pos, by) > 1.1 or SoiMate._flat(m.pos, by) < 0.4 else Vector3(-0.3, place.DECK, -1.7)
+		_stands_in -= dt
+		if _stands_in <= 0.0:
+			_stands_in = 0.6
+			var now := _how_bad(_stands, m, w)
+			for c: Vector2 in STANDS:
+				var bad := _how_bad(c, m, w)
+				if bad < now - 1.2:
+					now = bad
+					_stands = c
+		mate.wait_at = Vector3(_stands.x, place.DECK, _stands.y)
 		mate.tick(dt)
 		if m.want.length() < 0.1:
 			m.turn_to = w.global_position
