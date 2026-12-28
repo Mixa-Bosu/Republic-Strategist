@@ -45,7 +45,7 @@ var _tip_title: Label
 var _tip_text: Label
 var _choices_pane: PanelContainer
 var _choices: GridContainer
-var _choice_text: Label
+var _choice_says: MarginContainer      ## what each choice does, one over the other
 var _chips: HFlowContainer
 var _acts: HBoxContainer
 var _bottom: VBoxContainer
@@ -317,9 +317,8 @@ func _build_bottom() -> void:
 	_choices.add_theme_constant_override("h_separation", 7)
 	_choices.add_theme_constant_override("v_separation", 7)
 	ccol.add_child(_choices)
-	_choice_text = UITheme.label("", 15, UITheme.MUTED, true)
-	_choice_text.custom_minimum_size = Vector2(300, 0)
-	ccol.add_child(_choice_text)
+	_choice_says = MarginContainer.new()
+	ccol.add_child(_choice_says)
 	_choices_pane.hide()
 	# Who he can hit.
 	_chips = HFlowContainer.new()
@@ -1110,7 +1109,11 @@ func _pane_util(u: Dictionary) -> void:
 # ================================================================ interact's choices
 
 ## Several things in reach (or a terminal's choices). Built once when it
-## opens: a refresh must not rebuild buttons under the mouse.
+## opens: a refresh must not rebuild buttons under the mouse. What each choice
+## does lies one over the other below them, only one of them to be seen, so the
+## box is as tall as the longest from the start: when it grew and shrank with
+## the words, the buttons moved, another one came under the mouse, and the two
+## took turns (Casper, Dec 28: "rapidly flickers as if im hovering over both").
 func open_menu(opts: Array, ap: int) -> void:
 	close_menu()
 	_choices.columns = 2 if opts.size() > 2 else 1
@@ -1122,20 +1125,29 @@ func open_menu(opts: Array, ap: int) -> void:
 		b.disabled = not o.ok or ap < int(o.cost)
 		var says := String(o.desc) if o.ok else String(o.why)
 		b.tooltip_text = "" if o.ok else says
-		b.mouse_entered.connect(func(): _choice_text.text = says)
+		var words := UITheme.label(says, 15, UITheme.MUTED, true)
+		words.custom_minimum_size.x = 300 * _choices.columns
+		words.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		_choice_says.add_child(words)
+		b.mouse_entered.connect(_say_choice.bind(_choices.get_child_count()))
 		_choices.add_child(b)
 		b.modulate.a = 0.0
 		var tw := b.create_tween()
 		tw.tween_interval(0.04 * (_choices.get_child_count() - 1))
 		tw.tween_property(b, "modulate:a", 1.0, 0.12)
-	_choice_text.text = String(opts[0].desc) if opts[0].ok else String(opts[0].why)
-	_choice_text.custom_minimum_size.x = 300 * _choices.columns
+	_say_choice(0)
+
+
+func _say_choice(i: int) -> void:
+	for k in _choice_says.get_child_count():
+		(_choice_says.get_child(k) as Label).modulate.a = 1.0 if k == i else 0.0
 
 
 func close_menu() -> void:
-	for c in _choices.get_children():
-		_choices.remove_child(c)
-		c.queue_free()
+	for box in [_choices, _choice_says]:
+		for c in box.get_children():
+			box.remove_child(c)
+			c.queue_free()
 	_choices_pane.hide()
 
 

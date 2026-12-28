@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.198.1 (Dec 28): The list of a ship's computer holds still
+Casper: "On the ships computer when I try pick copy records or open strongbox, the menu glitches and rapidly flickers as if im hovering over both at once."
+
+- **It stays put now.** The box under the choices grew and shrank with the words in it. "Copy records" has three lines, "Open strongbox" one, so the buttons slid 56 pixels down, "Copy records" came under your mouse, and they slid back up: on every frame. The box is as tall as its longest text from the start, for every list you get with Interact (terminals, doors, consoles, helping a man who's down).
+- Checked with a real mouse: "Open strongbox" was picked 24 times in 24 frames before, once now. The other screens with buttons that react to the mouse don't have it.
+
 ## v0.198 (Dec 28): Soi's helmet hangs from his belt
 Casper, after playing the briefing on Anaxes: "Soi's helmet just floats thgere, can we give it a bit of rope or hes holding it with on ehand or something?"
 
