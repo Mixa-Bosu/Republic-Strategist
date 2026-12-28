@@ -23,6 +23,7 @@ const HINGE := Vector3(0, 0.94, -9.29)
 const RAMP_DOWN := AttackShuttle.RAMP + 16.0 + 6.0
 const WAKES := Vector3(-0.24, 1.24, -5.32)
 const BUTTON := Vector3(0.765, 2.33, -8.93)
+const DOOR := Vector3(0, 1.4, -9.7)      # where you hear it
 const RED := Color("ff2f16")
 const COLD := Color("a8c2ee")
 
@@ -417,7 +418,7 @@ func _stumble() -> void:
 	await _secs(0.35)
 	# She settles: the floor goes from under him, and he runs after his own feet, downhill, into the wall.
 	Sfx.play("hull_quake_2", -3.0)
-	Sfx.play("hull_whine", -12.0)
+	Sfx.play("hull_settles", -3.0)
 	if stage != null:
 		stage.shake(13.0, 1.0)
 	for h in 3:
@@ -549,19 +550,19 @@ func _gets_out() -> void:
 	m.turn_bone("chest", Vector3.ZERO, 0.6)
 	m.let_go("l", 0.6)
 	await _secs(0.25)
-	# She thinks about it, gives a hand's breadth, sticks, and then falls open.
-	Sfx.play("hull_whine", -5.0)
-	Sfx.play_at("ramp_move", way, 0.0, 0.0, 0.82)
+	# She thinks about it, gives a hand's breadth, sticks, and then falls open. Each of the three has a sound of its
+	# own, as long as the move (strategist/sounds/overhaul/wreck_door/door.py): change one, change the other.
+	Sfx.play_from("wreck_door_sticks", ship, DOOR, 0.0, 0.0, 1.0, 0.0)
 	m.look(_in(Vector3(0, 2.4, -9.8)))
 	boxes.remove_at(_shut_box)
 	await _during(0.55, func(u: float) -> void: _opens(0.13 * smoothstep(0.0, 1.0, u)))
-	Sfx.play_at("hit_metal_4", way, -4.0)
 	await _secs(0.5)
+	Sfx.play_from("wreck_door_falls", ship, DOOR, 0.0, 0.0, 1.0, 0.0)
 	await _during(1.9, func(u: float) -> void:
 		_opens(lerpf(0.13, 1.0, pow(u, 2.1)))
 		if u > 0.35 and u < 0.40:
 			_dust(1.0))
-	Sfx.play("ramp_thud_2", 2.0)
+	Sfx.play_from("wreck_door_lands", ship, DOOR + Vector3(0, -0.6, -1.6), 0.0, 0.0, 1.0, 0.0)
 	if stage != null:
 		stage.shake(7.0, 0.4)
 	_dust(2.0)

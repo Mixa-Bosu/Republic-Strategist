@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.219 (Dec 28): The door in the wrecked shuttle
+Casper: "Can we fix the sound effect on the door going down in the wreck.mp4, it sounds off". And his picks from the page: the traffic and the cutting torch stay version A.
+
+- **The door sounds like what it does.** It groans open a hand's breadth and clunks to a stop, ticks and strains while it is stuck, lets go with a hiss, scrapes faster the faster it falls, and hits the ground as a heavy slab that bounces once.
+- Before, a wailing tone lay over all of it, 15 dB louder than the door. It began before the door moved and went on after it had landed, and the thud was too low for small speakers.
+- **The same wail is gone from the moment she settles** and the trooper loses his footing. Her hull groans there now.
+
 ## v0.218.1 (Dec 28): Out of the picture
 - **On top of the tower the other man keeps his distance.** He stands a few steps to the side of you with a clear line to his own droid, and not right behind your shoulder, where he filled the whole picture when you turned round.
 
