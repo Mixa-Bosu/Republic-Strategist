@@ -326,16 +326,18 @@ func _tick_sign(dt: float) -> void:
 		hands.drop(pen)
 		_vh.keep(pen, func() -> Transform3D: return _offered(vale.man), Transform3D.IDENTITY, 0.30)
 		_pen_with = "vale"
+	# (back over the page the way it came, and then both down before him: let go, it
+	# whipped out of the picture, and straight down it went through the board)
 	if past.call(GIVEN + 0.30):
 		hands.pen.erase("r")
-		hands.free_up("r")
+		hands.to("r", "leaves", _leaves, 0.85, Vector3(0.8, -0.55, -0.35))
 		hands.lean = 0.0
-	if past.call(GIVEN + 0.45):
-		hands.free_up("l")
+	if past.call(GIVEN + 1.05):
 		hands.grips("l", "")
+		fold_standing(hands, 0.9)
 	if past.call(GIVEN + 0.20):
 		_vh.to("r", "waits", _waits, 0.7, Vector3(0.8, -0.7, -0.3))
-	if past.call(GIVEN + 0.8):
+	if past.call(GIVEN + 1.05):
 		p.done.emit("sign")
 
 
@@ -365,6 +367,12 @@ func _writes() -> Array:
 	_slow = nib if _slow == Vector3.INF else _slow.lerp(nib, 0.18)
 	var back := renn.global_transform.orthonormalized().affine_inverse()
 	return [back * _slow - _tip_off, Vector3(0.40, -0.42, 0.82).normalized(), Vector3(0.62, -0.72, -0.10).normalized(), 0.3]
+
+
+func _leaves() -> Array:
+	var at := _writes()
+	at[0] += Vector3(-0.07, 0.035, -0.05)
+	return at
 
 
 ## How far the point is down on the paper, 0 to 1.

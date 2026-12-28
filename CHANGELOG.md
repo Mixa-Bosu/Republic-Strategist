@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.229 (Dec 28): Renn takes his hand back slowly
+- After he signed, his hand whipped off the page in a fifth of a second. It goes back the way it came now, you see his name for a moment longer, and he folds both hands before him again.
+
 ## v0.228 (Dec 28): Talk over the ships, and Renn's pen
 Seen while filming the clips of Umbara.
 
