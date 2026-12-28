@@ -30,6 +30,8 @@ extends RefCounted
 ##   posts              where droids stand, in groups: [[tiles]], the goal's own first
 ##   edges              where more droids walk in, by side: {"right": [tiles], ...}
 ##   must               tiles a man has to be able to reach
+##   trench             trenches, shell holes and mud (Trenches, Mimban), or null
+##   line               the tiles of the trench that has to be taken or held: tile -> true, or {}
 ##
 ## A hill can be walked up from any side; a platform only by its ramps
 ## (battle.gd's can_step). Paved worlds get platforms, the others mostly hills.
@@ -43,8 +45,11 @@ extends RefCounted
 ## city ("canal": a canal with a bridge, the charges on it are gens; "streets":
 ## two streets that cross, with a building on every corner; "square": a command
 ## post in the middle, zone, with a street up to it from either side), tanks (how
-## many of theirs), armour (one of ours comes with you)}. zone can be
-## "docks" too: the pad beside their commander's shuttle.
+## many of theirs), armour (one of ours comes with you), trench ("assault": yours
+## and theirs, with no man's land between them; "line": only yours, and a way
+## into it from the side), mire (the ground of Mimban: shell holes, deep mud and,
+## where there is room, a short old trench)}. zone can be "docks" too: the pad
+## beside their commander's shuttle.
 
 const FLOOR := 0
 const CRATE := 1
@@ -68,6 +73,18 @@ const LOT_PLANS := ["command_post", "holding_block", "depot", "guard_post"]     
 const DOME_CORE := 4.72              # how far a shield reaches from its projector's tile
 const DOME_GUN := 5.72               # ... and from the middle of the siege gun
 const DIRS4 := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+
+# Trenches (Mimban). What a fight there is like hangs on these.
+const OURS_AT := {"assault": 4, "line": 5}      # the column of your trench: its bays lie there and two tiles further on
+const THEIRS_AT := 7                 # ... and of theirs, from the far edge: ten to fourteen tiles of open ground between the two
+const HOP := 4                       # tiles between two places to go to ground, from middle to middle (a clone's move is 5, mud costs 2)
+const NEAR_LIP := 3                  # nothing to hide behind closer than this to the trench that is being attacked
+const SPARE_HOLES := {"assault": 3, "line": 3, "": 6}       # shell holes on top of the ones the covered ways are made of
+const DEEP_MUD := {"assault": 4, "line": 5, "": 3}          # stretches of deep mud
+const SLOUGH := [4, 9]               # tiles in one of those
+const THIN := 0.5                    # how much of the usual cover there is out there
+const FAR_OFF := 6                   # columns on the far side where the first droids are, when only you have a trench
+const OLD_LONG := [6, 9]             # tiles in the old trench on the other fields
 
 ## Groups of cover, as [x, y, what]. Turned and mirrored at random; the
 ## number is how often each comes up.
@@ -110,7 +127,11 @@ var gate := Vector2i(-1, -1)
 var plates: Array = []
 var start: Array = []
 var must: Array = []
-var trench: Trenches          # dug-in lines on both sides (spec.trench), or null
+var trench: Trenches          # (spec.trench, spec.mire), or null
+var line := {}                # the trench the fight is about: tile -> true
+var _saps: Array = []         # where droids come up into it, or behind it: [tiles], the last one at the edge of the field
+var _flank := []              # ... and at yours, from the side
+var _dry := {}                # tiles that stay clear of mud
 var _keep := {}               # tiles nothing may be put on
 var _taken := {}              # tiles with cover on them, so groups keep apart
 var _rng: RandomNumberGenerator
@@ -126,6 +147,8 @@ static func make(spec: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 		m._rng = rng
 		var out := m._make(spec)
 		var got: int = out.sites.size() + out.mounds.size() + out.decks.size()
+		if out.line.is_empty() and out.trench != null and not out.trench.cells.is_empty():
+			got += 1                 # (an old trench takes the place of a hill)
 		if got > most:
 			most = got
 			best = out
@@ -159,8 +182,8 @@ func _make(spec: Dictionary) -> Dictionary:
 	if spec.get("armour", false):
 		_place_armour(at_y)
 	start.sort_custom(func(a, b): return absi(a.y - at_y) * 2 + a.x < absi(b.y - at_y) * 2 + b.x)
-	if bool(spec.get("trench", false)):
-		_dig(at_y)
+	if String(spec.get("trench", "")) != "":
+		_dig_in(String(spec.trench), at_y)
 	for x in START_W:
 		for y in rows:
 			_keep[Vector2i(x, y)] = true
@@ -195,32 +218,48 @@ func _make(spec: Dictionary) -> Dictionary:
 			_place_hold(mid, int(spec.get("tanks", 3)))
 	for s in spec.get("sites", []):
 		_place_site(s)
-	for i in int(spec.get("hills", 0)):
+	# What the fight is about gets a ring of cover, once the hills are there.
+	var rings: Array[Rect2i] = []
+	if zone.size != Vector2i.ZERO and (String(spec.get("start", "left")) == "zone" or String(spec.get("zone", "")) == "docks" or city in ["square", "hold"]):
+		rings.append(zone)
+	if core.size != Vector2i.ZERO:
+		rings.append(core.grow(1))
+	if bool(spec.get("big", false)):
+		rings.append(guns[0].grow(1))
+	if relay.x >= 0:
+		rings.append(Rect2i(relay - Vector2i.ONE, Vector2i(3, 3)))
+	var hills := int(spec.get("hills", 0))
+	var shelled := bool(spec.get("mire", false)) and trench == null and city == ""
+	if shelled:
+		trench = Trenches.new(cols, rows, _rng.randi())
+		for r in rings:
+			for c in _cells(r.grow(1)):
+				_keep[c] = true
+		if _dig_old():
+			hills = maxi(0, hills - 1)
+		# (Two of the holes before the hills, or there would be no room for any.)
+		_more_holes(2, START_W + 2, cols - 4)
+		for h in trench.holes:
+			for c in _about(h.at, h.r + CELL):
+				_keep[c] = true
+	for i in hills:
 		if bool(spec.get("paved", false)) or _rng.randf() < DECK_ODDS:
 			_place_deck()
 		else:
 			_place_hill()
-	if zone.size != Vector2i.ZERO and String(spec.get("start", "left")) == "zone":
-		_ring_of_cover(zone)
-	if core.size != Vector2i.ZERO:
-		_ring_of_cover(core.grow(1))
-	if bool(spec.get("big", false)):
-		_ring_of_cover(guns[0].grow(1))
-	if relay.x >= 0:
-		_ring_of_cover(Rect2i(relay - Vector2i.ONE, Vector2i(3, 3)))
-	if String(spec.get("zone", "")) == "docks":
-		_ring_of_cover(zone)
-	if city in ["square", "hold"]:
-		_ring_of_cover(zone)
+	for r in rings:
+		_ring_of_cover(r)
 	if city == "hold":
 		_defences()
 	elif String(spec.get("start", "left")) == "left" and trench == null:
 		_first_cover(at_y)
-	_scatter()
+	if shelled:
+		_shell_the_place()
+	_scatter(THIN if not line.is_empty() else 1.0)
 	return {"cols": cols, "rows": rows, "grid": grid, "sites": sites, "mounds": mounds, "lift": lift, "decks": decks, "ramps": ramps, "start": start,
 		"zone": zone, "guns": guns, "gens": gens, "core": core, "dome": dome, "relay": relay, "landmark": landmark, "wall": wall, "gate": gate, "plates": plates,
 		"canal": canal, "bridge": bridge, "catwalk": catwalk, "roads": roads, "tanks": tanks, "armour": armour, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
-		"edges": _edges(), "must": must, "trench": trench}
+		"edges": _edges(), "must": must, "trench": trench, "line": line}
 
 
 # ================================================================ places
@@ -303,41 +342,288 @@ func _place_wall() -> void:
 		_keep[c] = true
 
 
-## Two lines of trenches with no man's land between them: yours four tiles in,
-## theirs two thirds of the way over, a way back out of each, and shell holes.
-func _dig(at_y: int) -> void:
+# ================================================================ trenches, shell holes and mud (Mimban)
+
+## The two fights that are about a trench. "assault": your trench, no man's
+## land, and theirs with two ways back out of it. "line": yours alone, and an
+## old trench that runs into it from the side. Across the open ground there is
+## always a way to go from hole to hole (_covered_way), and one that is dry,
+## quick and out in the open.
+func _dig_in(how: String, at_y: int) -> void:
 	trench = Trenches.new(cols, rows, _rng.randi())
-	var ours := 4
-	var theirs := cols - 8
-	trench.dig_line(ours, 1, "ours", _rng)
-	trench.dig_line(theirs, 1, "theirs", _rng)
-	trench.dig_way(ours, at_y, -Trenches.PAST, "ours", _rng)
-	for y in [_rng.randi_range(2, 4), rows - _rng.randi_range(3, 5)]:
-		trench.dig_way(theirs, y, cols + Trenches.PAST, "theirs", _rng)
-	start = trench.of("ours").filter(func(c): return c.x >= ours)
+	var attack := how == "assault"
+	var at: int = OURS_AT[how]
+	var high := _rng.randf() < 0.5
+	if attack:
+		trench.dig_line(cols - THEIRS_AT, 1, "theirs", _rng)
+		_note_line("theirs")
+		for y in [_rng.randi_range(2, 4), rows - _rng.randi_range(3, 5)]:
+			_saps.append(_dig_out(y))
+	trench.dig_line(at, 1, "ours", _rng)
+	if not attack:
+		_note_line("ours")
+	var front := {}            # row -> your trench's tile nearest to them
+	for c in trench.of("ours"):
+		front[c.y] = maxi(int(front.get(c.y, 0)), c.x)
+	_dig_back(high)
+	var far := {}              # row -> where the open ground ends
+	for y in rows:
+		far[y] = cols - 1
+	for c in line if attack else {}:
+		far[c.y] = mini(int(far[c.y]), c.x)
+	if not attack:
+		_flank = _dig_flank(front, not high)
+	start = _fire_steps(at, at_y)
 	for c in trench.of():
 		_keep[c] = true
 		for d in DIRS4:
 			_keep[c + d] = true
-	# Shell holes: a man in one is hard to hit from any side.
-	var want := roundi((theirs - ours) * rows / 24.0)
-	for i in 60:
-		if want <= 0:
-			break
-		var c := Vector2i(_rng.randi_range(ours + 4, theirs - 2), _rng.randi_range(1, rows - 2))
-		var r := _rng.randf_range(1.35, 2.3)
-		if trench.holes.any(func(h): return Vector2(h.tile - c).length() * CELL < (r + h.r) * 1.05) or trench.out_of(trench.mid(c).x, trench.mid(c).y) < INF:
-			continue
-		trench.crater(c, r, r * _rng.randf_range(0.3, 0.38), Vector2(_rng.randf_range(-0.2, 0.2), _rng.randf_range(-0.2, 0.2)))
-		if _rng.randf() < 0.55:
-			# (two shells on nearly the same spot)
-			var way := Vector2.from_angle(_rng.randf() * TAU) * r * _rng.randf_range(0.75, 1.0)
-			trench.crater(c, r * _rng.randf_range(0.5, 0.75), r * 0.24, way)
-		for q in _cells(Rect2i(c - Vector2i.ONE, Vector2i(3, 3))):
-			if Vector2(q - c).length() * CELL < r + 0.3:
-				_keep[q] = true
-		want -= 1
+	# (Out in front of the trench that is attacked nobody has anything to hide behind.)
+	for y in rows:
+		for k in range(1, NEAR_LIP):
+			_keep[Vector2i(far[y] - k if attack else front[y] + k, y)] = true
+	# Two covered ways over, and the dry one between them.
+	var lanes := [_rng.randi_range(2, 3), _rng.randi_range(rows - 4, rows - 3)]
+	if not attack:
+		lanes[0 if high else 1] = rows / 2 + _rng.randi_range(-1, 1)     # (the flank trench has the other end)
+	var open := (int(lanes[0]) + int(lanes[1])) / 2
+	for x in range(at, cols):
+		for y in [open, open + 1]:
+			_dry[Vector2i(x, y)] = true
+			_keep[Vector2i(x, y)] = true
+	for y in lanes:
+		_covered_way(y, front, far, attack)
+	_more_holes(int(SPARE_HOLES[how]), at + 5, (cols - THEIRS_AT if attack else cols) - 3)
 	trench.settle()
+	_wallow(int(DEEP_MUD[how]))
+	var box := Rect2i(line.keys()[0], Vector2i.ONE)
+	for c in line:
+		box = box.expand(c).expand(c + Vector2i.ONE)
+	zone = box
+	must.append(line.keys()[0])
+
+
+## The tiles the fight is about: the trench itself, without the ways in and out.
+func _note_line(whose: String) -> void:
+	for c in trench.of(whose):
+		line[c] = true
+
+
+## Where your men stand in their trench: with the earth in front of them, and
+## open ground behind, for that is where they come running from. The middle
+## first, with a tile between every two for as long as that goes.
+func _fire_steps(x: int, at_y: int) -> Array:
+	var ours: Array = trench.of("ours").filter(func(c): return c.x >= x)
+	ours.sort_custom(func(a, b): return absi(a.y - at_y) < absi(b.y - at_y))
+	var steps := ours.filter(func(c): return not trench.has(c + Vector2i.RIGHT) and not trench.has(c + Vector2i.LEFT))
+	var out := []
+	for c in steps:
+		if not out.any(func(o): return (o - c).length() < 2.0):
+			out.append(c)
+	for c in steps + ours:
+		if not out.has(c):
+			out.append(c)
+	return out
+
+
+## Out of the back of their trench and off the field, with a corner in it. Its
+## last tiles on the field, the outermost first.
+func _dig_out(y: int) -> Array:
+	var x := cols
+	for c in line:
+		if c.y == y:
+			x = mini(x, c.x)
+	var in_ := y if y < rows / 2 else rows - 1 - y          # (the two never run side by side)
+	var to := y + (1 if y < rows / 2 else -1) * (2 if in_ < 4 else -2)
+	var turn := cols - 4 - _rng.randi() % 2
+	while x < cols + Trenches.PAST:
+		trench.cells[Vector2i(x, y)] = "theirs"
+		if x == turn:
+			trench.cells[Vector2i(x, (y + to) / 2)] = "theirs"
+			trench.cells[Vector2i(x, to)] = "theirs"
+			y = to
+		x += 1
+	return range(cols - 1, turn, -1).map(func(k): return Vector2i(k, y))
+
+
+## The way back out of yours: to the rear, and off the field at one end of it
+## (the gunship comes down behind the middle).
+func _dig_back(high: bool) -> void:
+	var y := _rng.randi_range(1, 2) if high else rows - _rng.randi_range(2, 3)
+	var x: int = trench.of("ours").filter(func(c): return c.y == y).map(func(c): return c.x).min()
+	while x > 1:
+		x -= 1
+		trench.cells[Vector2i(x, y)] = "ours"
+	while y > -Trenches.PAST and y < rows + Trenches.PAST - 1:
+		y += -1 if high else 1
+		trench.cells[Vector2i(x, y)] = "ours"
+
+
+## An old trench from the edge of the field into yours. Its tiles by the edge,
+## the outermost first.
+func _dig_flank(front: Dictionary, high: bool) -> Array:
+	var y := _rng.randi_range(2, 3) if high else rows - _rng.randi_range(3, 4)
+	var out := -1 if high else 1
+	var x: int = front[y]
+	var end := x + _rng.randi_range(5, 6)
+	var turn := x + 3
+	while x < end:
+		x += 1
+		trench.cells[Vector2i(x, y)] = "old"
+		if x == turn and _rng.randf() < 0.6:
+			y -= out
+			trench.cells[Vector2i(x, y)] = "old"
+	while y > -Trenches.PAST and y < rows + Trenches.PAST - 1:
+		y += out
+		trench.cells[Vector2i(x, y)] = "old"
+	return range(3).map(func(k): return Vector2i(x, k if high else rows - 1 - k))
+
+
+## Shell holes over the open ground about row y, none of them further from the
+## next than a man can run without a rest. Now and then it is something to
+## kneel behind instead.
+func _covered_way(y: int, front: Dictionary, far: Dictionary, attack: bool) -> void:
+	var from := int(front[y]) + (NEAR_LIP if attack else HOP)
+	var to := int(far[y]) - (NEAR_LIP if attack else 1)
+	var n := maxi(1, ceili((to - from) / float(HOP)))
+	for i in n + 1:
+		var c := Vector2i(roundi(lerpf(from, to, float(i) / n)), clampi(y + _rng.randi_range(-1, 1) * mini(i, 1), 1, rows - 2))
+		if i > 0 and i < n and _rng.randf() < 0.3 \
+				or not [0, 1, -1, 2, -2].any(func(k): return _shell(c + Vector2i(0, k), _rng.randf_range(1.95, 2.4), true)):
+			for k in 2:
+				var o := c + Vector2i(0, k)
+				if _in(o) and not _keep.has(o):
+					grid[o.x][o.y] = CRATE
+					_taken[o] = true
+	for x in range(from, to + 1):
+		_dry[Vector2i(x, y)] = true
+
+
+## A shell hole. forced: it has to be here, even if it runs into another one.
+func _shell(c: Vector2i, r: float, forced := false) -> bool:
+	var at := trench.mid(c)
+	var wide := _about(at, r + 0.3)
+	var hard := func(q: Vector2i) -> bool: return trench.has(q) or grid[q.x][q.y] != FLOOR or lift.has(q)
+	if not _in(c) or wide.any(hard):
+		return false
+	if not forced and (wide.any(func(q): return _keep.has(q) or _taken.has(q)) or trench.holes.any(func(h): return at.distance_to(h.at) < (r + h.r) * 1.05)):
+		return false
+	trench.crater(c, r, r * _rng.randf_range(0.3, 0.38), Vector2(_rng.randf_range(-0.2, 0.2), _rng.randf_range(-0.2, 0.2)))
+	# (Often two shells on nearly the same spot.)
+	var by := Vector2.from_angle(_rng.randf() * TAU) * r * _rng.randf_range(0.5, 0.7)
+	var small := r * _rng.randf_range(0.5, 0.75)
+	var more := _about(at + by, small + 0.3)
+	if _rng.randf() < 0.55 and not more.any(hard):
+		trench.crater(c, small, r * 0.24, by)
+		wide += more
+	for q in wide:
+		_keep[q] = true
+	return true
+
+
+## The tiles of the field with their middle within r metres of a point.
+func _about(at: Vector2, r: float) -> Array:
+	var c := trench.tile(at.x, at.y)
+	return _cells(Rect2i(c, Vector2i.ONE).grow(ceili(r / CELL))).filter(func(q): return _in(q) and trench.mid(q).distance_to(at) < r)
+
+
+## Up to `want` more, wherever there is room between two columns.
+func _more_holes(want: int, from: int, to: int) -> void:
+	var spots := _cells(Rect2i(from, 1, maxi(0, to - from + 1), rows - 2)).filter(func(c): return not _built(c))
+	_shuffle(spots)
+	for c in spots:
+		if want <= 0:
+			return
+		if _shell(c, _rng.randf_range(1.35, 2.2)):
+			want -= 1
+
+
+## n stretches of deep mud, between the holes and off the dry ways.
+func _wallow(n: int) -> void:
+	for i in 60:
+		if n <= 0:
+			return
+		var c := Vector2i(_rng.randi_range(START_W + 1, cols - 3), _rng.randi_range(0, rows - 1))
+		var got := []
+		var rim := [c]
+		var most := _rng.randi_range(SLOUGH[0], SLOUGH[1])
+		while not rim.is_empty() and got.size() < most:
+			var q: Vector2i = rim.pop_at(_rng.randi() % rim.size())
+			if got.has(q) or not _soft(q):
+				continue
+			got.append(q)
+			for d in DIRS4:
+				rim.append(q + d)
+		if got.size() < SLOUGH[0]:
+			continue
+		for q in got:
+			trench.mud[q] = true
+			_keep[q] = true
+		n -= 1
+
+
+## Can the ground be deep mud here? Not on a slope, by a trench or a building,
+## or where your men come down.
+func _soft(c: Vector2i) -> bool:
+	return _in(c) and c.x >= START_W and grid[c.x][c.y] == FLOOR and not lift.has(c) and not trench.mud.has(c) and not _dry.has(c) \
+		and not DIRS4.any(func(d): return trench.has(c + d)) and not trench.has(c) and not _built(c)
+
+
+## Is there a floor somebody made on this tile, or right beside it?
+func _built(c: Vector2i) -> bool:
+	var near := func(r: Rect2i) -> bool: return r.size != Vector2i.ZERO and r.grow(1).has_point(c)
+	return sites.any(func(s): return near.call(s.rect)) or decks.any(func(d): return near.call(d.top) or d.ramps.any(func(r): return near.call(r.rect))) \
+		or plates.any(func(r): return near.call(r)) or guns.any(func(r): return near.call(r)) or gens.any(func(r): return near.call(r)) \
+		or near.call(core) or near.call(landmark) or (wall.get("cells", {}) as Dictionary).has(c) \
+		or tanks.any(func(t): return near.call(t.rect)) or not armour.is_empty() and near.call(armour.rect)
+
+
+## Any other fight on Mimban: the war has been here before. A few shell holes
+## and some mud, and an old trench where there was room for one (_dig_old).
+func _shell_the_place() -> void:
+	_more_holes(int(SPARE_HOLES[""]), START_W + 1, cols - 4)
+	trench.settle()
+	for c in must + start + _cells(zone.grow(1)):
+		_dry[c] = true
+	_wallow(int(DEEP_MUD[""]))
+
+
+## A short trench out in the field that either side can use, with a corner in it
+## if there is room for that. False: no room at all.
+func _dig_old() -> bool:
+	var open := {}
+	for c in _cells(Rect2i(START_W, 0, cols - START_W - 2, rows)):
+		if not _keep.has(c) and not _taken.has(c) and grid[c.x][c.y] == FLOOR and not lift.has(c) and not _under.has_point(c) and not _built(c):
+			open[c] = true
+	var spots := open.keys()
+	_shuffle(spots)
+	var most := _rng.randi_range(OLD_LONG[0], OLD_LONG[1])
+	var aside := 1 if _rng.randf() < 0.5 else -1
+	for plan in [[most, aside * 2], [most, -aside * 2], [OLD_LONG[0], aside], [OLD_LONG[0], -aside], [OLD_LONG[0] - 1, 0]]:
+		for c in spots:
+			for along: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT]:
+				var tiles := _bent(c, along, plan[0], plan[1])
+				if not tiles.all(func(q): return open.has(q) and Trenches.DIRS8.all(func(d): return open.has(q + d) or not _in(q + d))):
+					continue
+				for q in tiles:
+					trench.cells[q] = "old"
+					for p in _cells(Rect2i(q - Vector2i.ONE, Vector2i(3, 3))):
+						_keep[p] = true
+				return true
+	return false
+
+
+## n tiles in a row from c, that jump `aside` tiles sideways half way along.
+func _bent(c: Vector2i, along: Vector2i, n: int, aside: int) -> Array:
+	var out := [c]
+	for i in range(1, n):
+		if i == n / 2:
+			for k in absi(aside):
+				c += Vector2i(along.y, along.x) * signi(aside)
+				out.append(c)
+		c += along
+		out.append(c)
+	return out
 
 
 func _place_relay(at_y: int) -> void:
@@ -795,14 +1081,15 @@ func _first_cover(at_y: int) -> void:
 		y += 3
 
 
-## Cover over the rest of the field, in groups with room between them.
-func _scatter() -> void:
+## Cover over the rest of the field, in groups with room between them. most: how
+## much of the usual number.
+func _scatter(most := 1.0) -> void:
 	var open := 0
 	for x in range(START_W, cols - 2):
 		for y in rows:
 			if not _keep.has(Vector2i(x, y)):
 				open += 1
-	var want := int(open * (COVER if trench == null else COVER * 0.6))
+	var want := int(open * COVER * most)
 	var weights := 0
 	for g in GROUPS:
 		weights += int(g[0])
@@ -882,13 +1169,8 @@ func _posts(n: int, guard: String) -> Array:
 	for c in start:
 		from += Vector2(c)
 	from /= maxf(1.0, start.size())
-	if trench != null:
-		var line: Array = trench.of("theirs").filter(func(c): return c.x < cols - 4)
-		for i in 3:
-			var y := (i * 2 + 1) * rows / 6
-			var near := line.duplicate()
-			near.sort_custom(func(a, b): return absi(a.y - y) < absi(b.y - y))
-			out.append(near.slice(0, 5))
+	if not line.is_empty():
+		return _bays() if not _saps.is_empty() else _far_holes()
 	match guard:
 		"guns":
 			for g in guns:
@@ -945,9 +1227,59 @@ func _posts(n: int, guard: String) -> Array:
 	return out.map(func(s): return s.filter(func(c): return Vector2(c).distance_to(from) >= CLOSE)).filter(func(s): return not s.is_empty())
 
 
+## Who starts where in their trench: the bays from the middle outwards, nobody
+## right beside another, and the corners where the ways back come in last.
+func _bays() -> Array:
+	var out := []
+	var tiles := line.keys()
+	tiles.sort_custom(func(a, b): return a.y < b.y)
+	for c in tiles:
+		if trench.has(c + Vector2i.LEFT) or trench.has(c + Vector2i.RIGHT):
+			continue
+		if out.is_empty() or out[-1][-1] != c + Vector2i.UP:
+			out.append([])
+		out[-1].append(c)
+	for i in out.size():
+		var bay: Array = out[i]
+		var mid: Vector2i = bay[bay.size() / 2]
+		bay.sort_custom(func(a, b): return absi(a.y - mid.y) % 2 * 9 + absi(a.y - mid.y) < absi(b.y - mid.y) % 2 * 9 + absi(b.y - mid.y))
+	out.sort_custom(func(a, b): return absi(a[0].y - rows / 2) < absi(b[0].y - rows / 2))
+	out.append(tiles.filter(func(c): return not out.any(func(bay): return bay.has(c))))
+	return out
+
+
+## ... and with only your trench on the field: in the holes on the far side.
+func _far_holes() -> Array:
+	var out := []
+	var by := {}
+	for c in trench.dents:
+		if c.x >= cols - FAR_OFF and _free(c):
+			by.get_or_add(trench.dents[c], []).append(c)
+	for k in by:
+		_shuffle(by[k])
+		out.append(by[k])
+	_shuffle(out)
+	var edge := _cells(Rect2i(cols - 2, 0, 2, rows)).filter(func(c): return _free(c) and not trench.dents.has(c))
+	_shuffle(edge)
+	out.append(edge)
+	return out
+
+
 ## Where more droids can walk in, by side of the field.
 func _edges() -> Dictionary:
 	var out := {"right": [], "top": [], "bottom": [], "left": []}
+	if not line.is_empty():
+		# (Not up through the middle of no man's land.)
+		out.saps = _saps.reduce(func(all, s): return all + s, [])
+		out.flank = _flank
+		for x in range(cols - 5, cols):
+			for y in [0, rows - 1]:
+				if _free(Vector2i(x, y)):
+					out["top" if y == 0 else "bottom"].append(Vector2i(x, y))
+		for y in rows:
+			if _free(Vector2i(cols - 1, y)):
+				out.right.append(Vector2i(cols - 1, y))
+		return out
 	for y in rows:
 		for c in [Vector2i(cols - 1, y), Vector2i(0, y)]:
 			if _free(c):
