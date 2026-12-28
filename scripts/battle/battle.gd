@@ -92,6 +92,7 @@ var next_op := {}                    # ... for the next _begin
 var lift := {}                       # tile -> 0..1, how far up a hill it lies (FieldMap)
 var ramps := {}                      # ramp tile -> the way up it (FieldMap)
 var decks := {}                      # tiles on top of a platform
+var trench: Trenches                 # trenches, shell holes and mud (Mimban), or null
 var _fixed := {}                     # tiles of the mission's own things: never cleared for a path
 var noticed_by := 0                  # guards in sight who would notice him on the tile you point at
 var cut_at := 0                      # swords in sight that could reach him there
@@ -629,6 +630,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	lift = {}
 	ramps = {}
 	decks = {}
+	trench = null
 	_fixed = {}
 	mission = null
 	sight = null
@@ -1107,6 +1109,7 @@ func _make_field() -> void:
 	grid = m.grid
 	lift = m.lift
 	ramps = m.ramps
+	trench = m.get("trench")
 	for d in m.decks:
 		for c in FieldMap._cells(d.top):
 			decks[c] = true

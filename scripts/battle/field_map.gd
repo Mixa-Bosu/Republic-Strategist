@@ -337,6 +337,7 @@ func _dig(at_y: int) -> void:
 			if Vector2(q - c).length() * CELL < r + 0.3:
 				_keep[q] = true
 		want -= 1
+	trench.settle()
 
 
 func _place_relay(at_y: int) -> void:

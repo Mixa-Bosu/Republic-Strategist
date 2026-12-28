@@ -15,12 +15,18 @@ const CUT_OUT := 0.15         # ... and is up at the lip here
 const BANK := 0.2             # the earth thrown up in front of it
 const BANK_FAR := 1.55        # how far out that runs
 const PAST := 9               # tiles a line runs on past the edge of the field
+const COVER := 30             # what a trench takes off a shot from outside it
+const DENT_COVER := 20        # ... and a shell hole, from whichever side it comes
+const MUD := 2                # movement a muddy tile costs
+const CLIMB := 1              # ... and climbing out of a trench on top of that
 const DIRS4 := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 const DIRS8 := [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
 
 var cols := 0
 var rows := 0
 var cells := {}               # tile -> whose: "ours", "theirs". The tiles past the field are only there to be seen
+var mud := {}                 # tile -> true: deep mud, slow going. The bottom of every shell hole is
+var dents := {}               # tile -> which of the holes it lies in (its number): half cover from every side
 var holes: Array = []         # shell craters: [{"at" (metres), "r", "deep", "tile"}]
 var _rough := FastNoiseLite.new()
 
@@ -108,6 +114,72 @@ func lines(along_x: bool, size: float, step: float) -> PackedFloat32Array:
 	return PackedFloat32Array(out)
 
 
+# ================================================================ the rules
+# (Asked by Battle, FieldSight's worker thread, the droids and the view alike,
+# so they can never disagree. Nothing in here looks at anything but the tiles.)
+
+## Movement it costs to go from a tile to the one beside it.
+func cost(a: Vector2i, c: Vector2i) -> int:
+	return (MUD if mud.has(c) else 1) + (CLIMB if climbs(a, c) > 0 else 0)
+
+
+## 1 = he climbs out on the way from a to c, -1 = he drops in, 0 = neither.
+func climbs(a: Vector2i, c: Vector2i) -> int:
+	return int(cells.has(a)) - int(cells.has(c))
+
+
+## Do two tiles lie along one straight stretch of trench, so that men on them
+## see each other from head to foot? Round a bend they don't. (It takes its
+## samples where Battle._clear_line does.)
+func joined(a: Vector2i, b: Vector2i) -> bool:
+	if not cells.has(a) or not cells.has(b):
+		return false
+	var steps: int = maxi(absi(b.x - a.x), absi(b.y - a.y)) * 3
+	for i in range(1, steps):
+		var p := Vector2(a).lerp(Vector2(b), float(i) / steps)
+		if not cells.has(Vector2i(roundi(p.x), roundi(p.y))):
+			return false
+	return true
+
+
+## The cover the ground itself gives a man on `at` against a shot from `from`:
+## 0, DENT_COVER or COVER.
+func cover(at: Vector2i, from: Vector2i) -> int:
+	if cells.has(at):
+		return 0 if joined(from, at) else COVER
+	if dents.has(at) and int(dents.get(from, -1)) != int(dents[at]):
+		return DENT_COVER
+	return 0
+
+
+## The sides of a tile where the earth wall stands ([] outside a trench).
+func lips(c: Vector2i) -> Array:
+	return DIRS4.filter(func(d): return not cells.has(c + d)) if cells.has(c) else []
+
+
+## Does the earth stand between a blast on one tile and a man on another? A
+## grenade in a trench stays in the trench, one outside goes over it.
+func apart(burst: Vector2i, at: Vector2i) -> bool:
+	if cells.has(burst) != cells.has(at):
+		return true
+	return cells.has(burst) and not near(burst, 3).has(at)
+
+
+## The tiles a man can get to from c in n steps without leaving the trench: tile -> steps.
+func near(c: Vector2i, n: int) -> Dictionary:
+	var out := {c: 0} if cells.has(c) else {}
+	var queue := out.keys()
+	while not queue.is_empty():
+		var q: Vector2i = queue.pop_front()
+		if out[q] >= n:
+			continue
+		for d: Vector2i in DIRS4:
+			if cells.has(q + d) and not out.has(q + d):
+				out[q + d] = out[q] + 1
+				queue.append(q + d)
+	return out
+
+
 # ================================================================ digging
 
 ## A line from the top of the field to the bottom at about column x: straight
@@ -148,6 +220,26 @@ func dig_way(x: int, y: int, to: int, whose: String, rng: RandomNumberGenerator)
 
 func crater(c: Vector2i, r: float, deep: float, off := Vector2.ZERO) -> void:
 	holes.append({"at": mid(c) + off, "r": r, "deep": deep, "tile": c})
+
+
+## Every hole is dug: which tiles lie in one. Two that touch are one hole.
+func settle() -> void:
+	dents.clear()
+	for i in holes.size():
+		var h: Dictionary = holes[i]
+		var mine := i
+		for k in i:
+			if (holes[k].at as Vector2).distance_to(h.at) < float(holes[k].r) + float(h.r) * 0.5:
+				mine = int(holes[k].get("of", k))
+				break
+		h.of = mine
+		var n := ceili(float(h.r) / CELL) + 1
+		for x in range(-n, n + 1):
+			for y in range(-n, n + 1):
+				var c: Vector2i = h.tile + Vector2i(x, y)
+				if c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows and not cells.has(c) and mid(c).distance_to(h.at) < float(h.r) * 0.8:
+					dents[c] = mine
+					mud[c] = true
 
 
 ## The tiles on the field, of one side or of both.
