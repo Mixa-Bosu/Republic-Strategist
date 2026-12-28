@@ -112,12 +112,12 @@ const TOPICS := [
 	["Ranks and leaders", "Seats, officers, commanders", [
 		"[b]Rank limits[/b]\nWarrant officers: 3\nSergeants: 5\nCorporals: 14\nLance corporals, privates: no limit\nTracker campaign: no limits",
 		"[b]Unassigned privates[/b]\nWho: new clones from Kamino\nName: a number\nArmour: plain only\nPromotion: 2 battles. With one without a kill: 3\nNot counted as one without a kill: fighters, boardings by dice\nNew rank: private, 77th Expeditionary Fleet\nYou give him: a name (typed or random), armour\nPerks: none",
-		"[b]XP for the next rank[/b]\nLance corporal: 8\nCorporal: 13\nSergeant: 19\nWarrant officer: 25\n2nd lieutenant (tracker campaign): 27\nLieutenant: 28\nCaptain: 34\nA rank given up for a perk: half",
+		"[b]XP for the next rank[/b]\nLance corporal: 8, and 3 battles won\nCorporal: 13\nSergeant: 19\nWarrant officer: 25\n2nd lieutenant (tracker campaign): 27\nLieutenant: 28\nCaptain: 34\nA rank given up for a perk: half",
 		"[b]No free seat[/b]\nWaiting line: most XP first\nA seat opens: promotion or death\nList: Squad management > Ranks",
 		"[b]Officers[/b]\nPosts: 1 per 32 soldiers\nPick: 1 of 3 candidates. Cost: 200 credits\nRanks: 2nd lieutenant, lieutenant, captain",
 		"[b]Officer styles (whole ship)[/b]\nBold: +5 aim when attacking\nCareful: +1 turn before bleeding out\nThrifty: Kamino clones -3 supplies\nTeacher: +1 XP per battle\nCaptain: double bonus\nSame style twice: counts once",
 		"[b]Commander in battle[/b]\nMark: star\nCorporal or higher: +5 aim within 4 tiles\nSergeant: +1 action for one clone, once per battle\nWarrant officer: revives everyone, once per battle\nOfficer: order of his style, once per battle (lieutenant or higher: twice)\nCost of an order: none. Needs: 1 action left",
-		"[b]Commander down[/b]\nNext in rank takes over\nEveryone home alive: next rank earned, first in the waiting line",
+		"[b]Commander down[/b]\nNext in rank takes over\nEveryone home alive: next rank earned, first in the waiting line\nA private: when he has his 3 battles won",
 	]],
 	["Clones from Kamino", "Array, orders, pickup", [
 		"[b]Long-range array[/b]\nStart: Pte. Vale's duty roster, after the defence of Anaxes\nCost: 150 credits, 30 supplies (short of it: salvage pays the rest)\nTime: 2 hours",

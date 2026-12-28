@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.204 (Dec 28): Dumpling waits his turn
+Casper: "Still confused as to why Dumpling gets promoted on the first ground mission we get. lets fix this bug."
+
+- **Why it happened:** the fight for the outpost gives nobody any XP, so Soi, Bell, Halves and Dumpling all started level after it, though Dumpling wasn't in it. A private's first rank takes 8 XP, and four droids over the next two fights (the boarding and the first landing) are 8 XP. Anyone could be a lance corporal by then, the newest man too, and nothing on the screen said what for.
+- **A private's first rank takes 3 battles won now, besides the 8 XP.** The outpost counts as one. So after the first landing Bell and Halves have their three and can go up, and Dumpling has two: his turn comes at the second landing at the earliest, however many droids he gets. The same goes for every new private.
+- If he takes over in a fight and brings everybody home, the XP and his place in line are his as before, and the rank comes with his third battle won.
+- **You can see it.** On his record: "Battles won: 2 of 3" under his XP. In the report after a fight: "Next rank: 2 of 3 battles won", if he has the XP already. On the promotion page: how many battles he has won and his kills.
+- Who has a rank keeps it. Nothing changes from lance corporal up, for officers, for a rank given up for a perk, or in a LEGO campaign.
+- For other code: `RankRules.first_steps(t)` gives [won, needed] or nothing, `RankRules.seasoned(t)` says whether he has them. `RankRules.earned()` asks for it already.
+
 ## v0.203 (Dec 28): Overwatch works from behind cover
 Casper: "if a trooper is in cover but they overwatch an area they can see, I'd like them to still be triggered and the trooper steps out of cover to shoot at them, id also like it to be random whether thats a mini cutscene like the RPS-6 or not"
 

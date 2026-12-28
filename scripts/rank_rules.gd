@@ -52,10 +52,15 @@ const TRACKER := ["cadet", "private", "lance", "corporal", "sergeant", "warrant"
 
 ## The XP it takes to leave each rank. A ground fight brings a man 2 to 3 (one
 ## for standing at the end, one for the win, one a droid), so he's a lance
-## corporal after about 3 fights, a corporal after 8, a sergeant after 14 and a
+## corporal after 3 fights (never sooner: FIRST_RANK), a corporal after 8, a sergeant after 14 and a
 ## warrant officer after 22. (Casper, Dec 23: "Also make it harder to rank up
 ## for each soldier". It was half of that: OLD_NEED.)
 const NEED := {"cadet": 5, "private": 8, "lance": 13, "corporal": 19, "sergeant": 25, "warrant": 27, "2lt": 28, "lieutenant": 34}
+## A private's first rank takes him this many battles won as well, however many
+## droids he got in them. (Casper, Dec 28: "Still confused as to why Dumpling
+## gets promoted on the first ground mission we get": he hadn't been in the
+## fight for the outpost, and four droids in the next two made him one.)
+const FIRST_RANK := 3
 const BATTLES := 2                   # an unassigned man joins the regiment after this many...
 const BATTLES_QUIET := 3             # ...or this many, if he got nobody in one of them
 const OLD_NEED := {"cadet": 3, "private": 5, "lance": 7, "corporal": 9, "sergeant": 11, "warrant": 13, "2lt": 15, "lieutenant": 17}
@@ -164,13 +169,27 @@ static func need_of(t: Dictionary) -> int:
 	return ceili(n / 2.0) if to != "" and _kept(t, to) else n
 
 
-## He has the XP for his next rank (or the battles, if he isn't in the regiment
-## yet, or he took over and brought everyone home).
+## A private's battles won, of the ones it takes him to his first rank:
+## [2, 3]. [] = nobody asks him for them: he has a rank, or had one, or the
+## rules aren't for him.
+static func first_steps(t: Dictionary) -> Array:
+	if not limited(t) or unassigned(t) or String(t.get("rank", "")) != "private" or t.has("best_rank"):
+		return []
+	return [mini(int(Game.record_of(t).won), FIRST_RANK), FIRST_RANK]
+
+
+static func seasoned(t: Dictionary) -> bool:
+	var s := first_steps(t)
+	return s.is_empty() or s[0] >= s[1]
+
+
+## He has the XP for his next rank, and a private the battles too (an
+## unassigned man: only the battles, or he took over and brought everyone home).
 static func earned(t: Dictionary) -> bool:
 	if unassigned(t):
 		var b := battles(t)
 		return t.get("star", false) or b[0] >= b[1]
-	return next(t) != "" and int(t.get("xp", 0)) >= need_of(t)
+	return next(t) != "" and int(t.get("xp", 0)) >= need_of(t) and seasoned(t)
 
 
 ## Everybody in a save from before v0.141 is as far along to his next rank as
@@ -297,7 +316,8 @@ static func welcome(list: Array) -> void:
 		{"men": who, "n": list.size(), "have": "have" if many else "has", "them": "them" if many else "him"})
 
 
-## He goes to the front of the line, and has earned what he's in line for.
+## He goes to the front of the line, and has earned what he's in line for (a
+## private gets it when he has the battles: seasoned).
 static func commend(t: Dictionary) -> void:
 	if next(t) == "":
 		return
@@ -325,8 +345,10 @@ static func home(r: Dictionary) -> void:
 			var to := next(who)
 			var up := String(Ranks.info(to).n).to_lower() if not unassigned(who) else "private, %s" % Regiments.title(Regiments.HOME)
 			commend(who)
-			say.append(["star", "Acting Commander: %s (replaced %s), no losses%s" % [who.name, act.after,
-				"" if to == "" else ". Promotion earned: %s" % up]])
+			var then := "" if to == "" else ". Promotion earned: %s" % up
+			if to != "" and not seasoned(who):
+				then += ". Battles won: %d of %d" % first_steps(who)
+			say.append(["star", "Acting Commander: %s (replaced %s), no losses%s" % [who.name, act.after, then]])
 			if not limited(who) and to != "":
 				Game.promote(who)
 	_aboard_learn(r)

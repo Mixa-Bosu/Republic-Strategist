@@ -3234,7 +3234,10 @@ func xp_progress(t: Dictionary) -> String:
 	var nx := next_rank(t)
 	if RankRules.unassigned(t):
 		return "Battles: %d of %d" % [nx[1], nx[2]]
-	return "" if nx.is_empty() else ("XP %d/%d" % [nx[1], nx[2]] if not RankRules.waits(t) else "Waiting for a free rank")
+	if nx.is_empty() or RankRules.waits(t):
+		return "" if nx.is_empty() else "Waiting for a free rank"
+	var won := RankRules.first_steps(t)
+	return "XP %d/%d" % [nx[1], nx[2]] + ("" if won.is_empty() else ", battles won %d/%d" % won)
 
 
 ## Where the promotions file goes: beside the tracker export (so it's in the

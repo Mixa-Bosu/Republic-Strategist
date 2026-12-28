@@ -1513,6 +1513,8 @@ func _xp() -> String:
 	var n := 0
 	for c in _clones():
 		Game.award_xp(c.t, 5, true)
+		while not RankRules.seasoned(c.t):      # (a private needs the battles too)
+			Game.log_fight(c.t, Game.HOME, true, 0, false)
 		n += 1
 	RankRules.settle()
 	return "%d clones got 5 XP." % n

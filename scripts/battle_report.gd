@@ -376,6 +376,8 @@ static func _men(men: Array) -> Dictionary:
 			row.note = "%s: battle %d of %d" % (["No kills" if none else "Unassigned"] + RankRules.battles(t))
 		elif row.status != "Killed" and RankRules.waits(t):
 			row.note = "Waiting for a free rank"
+		elif row.status != "Killed" and not RankRules.seasoned(t) and int(t.get("xp", 0)) >= RankRules.need_of(t):
+			row.note = "Next rank: %d of %d battles won" % RankRules.first_steps(t)      # (he has the XP)
 		rows.append(row)
 	return {"rows": rows, "fit": fit, "hurt": hurt, "dead": dead}
 

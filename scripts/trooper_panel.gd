@@ -582,6 +582,15 @@ func _fill_record() -> void:
 			l.text = "Earned: %s" % String(Ranks.info(nx[0]).n)
 			var words := RankRules.wait_words(t)
 			_info.add_child(UITheme.label("%s%s." % [words.left(1).to_upper(), words.substr(1)], 15, UITheme.MUTED, true))
+		var won := RankRules.first_steps(t)
+		if not won.is_empty():
+			row.set_meta("help", "XP: 1 per battle, 1 per win, 1 per droid. First rank: %d battles won too" % RankRules.FIRST_RANK)
+			var both := HBoxContainer.new()
+			_info.add_child(both)
+			var wl := UITheme.label("Battles won", 15, UITheme.MUTED)
+			wl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			both.add_child(wl)
+			both.add_child(UITheme.label("%d of %d" % won, 15, UITheme.MUTED))
 		if first and int(nx[2]) > RankRules.BATTLES:
 			_info.add_child(UITheme.label("A battle without a kill: +%d battle" % (RankRules.BATTLES_QUIET - RankRules.BATTLES), 15, UITheme.MUTED))
 	var how := Officers.style(t)
