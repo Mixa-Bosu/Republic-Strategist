@@ -165,6 +165,14 @@ func apart(burst: Vector2i, at: Vector2i) -> bool:
 	return cells.has(burst) and not near(burst, 3).has(at)
 
 
+## Those of these tiles that a blast on `burst` gets to (apart, for a lot of them).
+func reached(burst: Vector2i, tiles: Array) -> Array:
+	if not cells.has(burst):
+		return tiles.filter(func(c): return not cells.has(c))
+	var along := near(burst, 3)
+	return tiles.filter(func(c): return along.has(c))
+
+
 ## The tiles a man can get to from c in n steps without leaving the trench: tile -> steps.
 func near(c: Vector2i, n: int) -> Dictionary:
 	var out := {c: 0} if cells.has(c) else {}

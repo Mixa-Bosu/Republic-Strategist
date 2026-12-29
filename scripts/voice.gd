@@ -92,7 +92,7 @@ static func of(t: Dictionary) -> String:
 		if (t.get("hutt", false) or t.get("pirate", false)) and not called.contains("droid"):
 			return "clone3"
 		match DroidRig.kind_for(t):
-			"b2":
+			"b2", "rocket":
 				return "b2"
 			"tactical", "commando", "blade":
 				return "droid"

@@ -16,6 +16,8 @@ extends RefCounted
 ## Storms: everybody sees less far still and hears less, and over a few tiles
 ## the wind takes the shot. In a thunderstorm there's no wind to speak of, but
 ## now and then lightning shows everyone to everyone.
+## Mimban: its ordinary days are foggy as well (USUAL). That is no storm: only
+## nobody sees quite as far as elsewhere.
 
 const REP := "republic"
 const CIS := "cis"
@@ -44,13 +46,19 @@ const KINDS := {
 	"fog": {"name": "Thick fog", "see": 0.6, "hear": 12.0,
 		"told": "Visibility: low (fog)",
 		"lesson": "Visibility: low. Noise: normal."},
+	"murk": {"name": "Fog", "see": 0.8, "hear": 14.0, "mild": true,
+		"told": "Visibility: reduced (fog)",
+		"lesson": "Visibility: reduced. Noise: normal."},
 }
+## What an ordinary day is like, where it is never quite clear.
+const USUAL := {"mimban": "murk"}
 const STORMY := "Weather: %s.\nVisibility and noise: low. Shots past 5 tiles: -15 aim, both sides."
 const WIND_FROM := 5.0
 const NIGHT_ODDS := 0.20      # how many turns in a hundred it is night over a world,
 const STORM_ODDS := 0.16      # or storming
 const IN_LIGHT := 10          # aim against somebody in the light at night
 const BLIND := -15            # aim at somebody he can't see himself, only by word from the others
+const BLIND_MILD := -10       # ... on a foggy day
 const LAMPS := 5              # on the field, at most
 const LAMP_REACH := 2.3       # tiles round a lamp that are lit
 const LAMP_SHOT := 9.0        # how far a man can shoot one out
@@ -61,11 +69,12 @@ const FLARE_ROUNDS := 2       # how many of your turns it burns
 
 ## What each world's own sky (CineWeather.WORLDS) turns into at night (missing:
 ## it is as good as night there already) and in a storm: [kind, sky].
-const NIGHTS := {"day": "dark", "dusk": "dark", "city_dusk": "city_night", "storm": "dark", "snow": "night_snow", "sand": "dark", "dust": "dark", "jungle": "dark"}
+const NIGHTS := {"day": "dark", "dusk": "dark", "city_dusk": "city_night", "storm": "dark", "snow": "night_snow", "sand": "dark", "dust": "dark", "jungle": "dark",
+	"mire": "mire_night", "mire_amber": "mire_night"}
 const STORMS := {"day": ["thunder", "tempest"], "dusk": ["thunder", "tempest"], "city_dusk": ["thunder", "tempest"], "storm": ["thunder", "tempest"],
 	"jungle": ["thunder", "tempest"], "city_night": ["thunder", "city_rain"], "sand": ["sand", "sandstorm"], "dust": ["sand", "sandstorm"],
 	"snow": ["snow", "blizzard"], "night_snow": ["snow", "night_blizzard"], "ash": ["ash", "ashstorm"],
-	"umbara": ["fog", "mist"], "night": ["fog", "night_mist"]}
+	"umbara": ["fog", "mist"], "night": ["fog", "night_mist"], "mire": ["fog", "mire_fog"], "mire_amber": ["fog", "mire_fog_amber"]}
 
 static var force := ""        # the dev menu and tests: "night", "storm" or "clear"
 
@@ -79,21 +88,36 @@ var flares: Array = []        # [{"cell", "cells", "until" (round)}]
 
 # ================================================================ over a world
 
-## What it is like over this world now: "" (its own sky), "night", or one of
-## the storms. The same all through a turn.
+## What it is like over this world now: "" (its own sky, or what is USUAL
+## there), "night", or one of the storms. The same all through a turn.
 static func at(pid: String) -> String:
+	var k := _hour(pid)
+	return k if k != "" else String(USUAL.get(pid, ""))
+
+
+static func _hour(pid: String) -> String:
 	if force != "":
 		return "" if force == "clear" else can(pid, force)
 	if SoiFight.live:
 		return can(pid, SoiFight.hour) if SoiFight.hour != "" else ""
 	if not Game.planets.has(pid) or Prologue.active() or int(Game.flags.get("fights", 0)) < DroidKinds.QUIET:
 		return ""
-	if not Game.flags.has("air_seed"):
-		Game.flags["air_seed"] = randi() % 100000
-	var roll := float(absi(hash([pid, int(Game.turn), int(Game.flags.air_seed)])) % 1000) / 1000.0
+	var roll := _roll([pid, int(Game.turn)])
 	if roll < NIGHT_ODDS:
 		return can(pid, "night")
 	return can(pid, "storm") if roll < NIGHT_ODDS + STORM_ODDS else ""
+
+
+## 0..1, the same for the same things all through a campaign.
+static func _roll(what: Array) -> float:
+	if not Game.flags.has("air_seed"):
+		Game.flags["air_seed"] = randi() % 100000
+	return float(absi(hash(what + [int(Game.flags.air_seed)])) % 1000) / 1000.0
+
+
+## A world with two days (CineWeather.LATE): is it late there this turn?
+static func late(pid: String) -> bool:
+	return _roll([pid, int(Game.turn), "late"]) < 0.5
 
 
 ## The kind of night or storm this world can have ("" = none).
@@ -107,7 +131,7 @@ static func can(pid: String, what: String) -> String:
 ## The sky for it (CineWeather.LOOKS, MapLook.LOOKS).
 static func look(pid: String, what: String) -> String:
 	var own := CineWeather.own_look(pid)
-	if what == "":
+	if what == "" or KINDS.get(what, {}).has("mild"):
 		return own
 	return String(NIGHTS.get(own, own)) if what == "night" else String((STORMS.get(own, ["", own]) as Array)[1])
 
@@ -157,7 +181,12 @@ func night() -> bool:
 
 
 func storm() -> bool:
-	return kind != "" and kind != "night"
+	return kind != "" and kind != "night" and not mild()
+
+
+## An ordinary day where it is never quite clear (USUAL).
+func mild() -> bool:
+	return kind != "" and KINDS[kind].has("mild")
 
 
 ## Of this many tiles by day, how many are left.
@@ -184,7 +213,7 @@ func notice(tiles: float, at_: Vector2i) -> float:
 ## A thing (the relay) can't tell on anybody who shoots at it out of the dark:
 ## whoever wants to hit it has to come near enough to see it himself.
 func hides(u: Dictionary, from: Vector2i, target_: Dictionary) -> bool:
-	return kind != "" and b.sight != null and target_.get("thing", false) and not b.sight.near_enough(u, from, target_.cell)
+	return kind != "" and not mild() and b.sight != null and target_.get("thing", false) and not b.sight.near_enough(u, from, target_.cell)
 
 
 ## What it does to a shot: [[why, aim]].
@@ -196,7 +225,7 @@ func aim(u: Dictionary, from: Vector2i, target_: Dictionary, dist: float) -> Arr
 	if in_light and not target_.get("thing", false):
 		out.append(["In the light", IN_LIGHT])
 	elif not target_.get("thing", false) and not b.sight.near_enough(u, from, target_.cell):
-		out.append(["Dark: harder to see" if night() else "Visibility: very low", BLIND])
+		out.append(["Fog: harder to see", BLIND_MILD] if mild() else ["Dark: harder to see" if night() else "Visibility: very low", BLIND])
 	if KINDS[kind].has("wind") and dist > WIND_FROM:
 		out.append(["Wind", int(KINDS[kind].wind)])
 	return out
@@ -316,6 +345,8 @@ func set_up() -> void:
 func _roomy(c: Vector2i, taken: Dictionary, start: Array) -> bool:
 	if not b.in_bounds(c) or int(b.grid[c.x][c.y]) != b.FLOOR or taken.has(c) or b._doors.has(c) or b.ramps.has(c) or b.decks.has(c) \
 			or (b.compound.get("cells", {}) as Dictionary).has(c) or not b.unit_at(c).is_empty() or b.mission.zone.has_point(c):
+		return false
+	if b.trench != null and (b.trench.has(c) or b.trench.mud.has(c)):
 		return false
 	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		if b._doors.has(c + d) or b.ramps.has(c + d) or taken.has(c + d):

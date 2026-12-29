@@ -5,7 +5,7 @@ render_mode unshaded, blend_premul_alpha, depth_test_disabled, depth_draw_never,
 // there in a few steps through a bank of fog that is thick at the ground and
 // gone above a man's head. Shells that go off light it from inside.
 
-const int STEPS = 14;
+uniform int steps = 14;                           // how many looks it takes along the way (MireFog.finely)
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D billows : filter_linear_mipmap, repeat_enable;
 uniform vec3 shade = vec3(0.40, 0.41, 0.40);      // the fog itself
@@ -17,6 +17,7 @@ uniform float smooth_part = 0.22;                 // how much of it is there bet
 uniform float air = 0.0035;                        // haze over all of it, however high
 uniform float near_clear = 3.0;                   // metres in front of the lens without any
 uniform vec2 wind = vec2(-0.55, 0.22);
+uniform int flashes = 0;                          // how many of these are burning
 uniform vec4 flash[6];                            // xyz = where, w = how bright just now
 uniform vec3 flash_col[6];
 
@@ -56,37 +57,36 @@ void fragment() {
 		to = min(to, (top - eye.y) / way.y);
 	}
 	to = max(to, from);
-	float len = (to - from) / float(STEPS);
+	float len = (to - from) / float(steps);
 	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	float through = 1.0;
 	vec3 glow = vec3(0.0);
 	float toward = max(dot(way, normalize(sun_way)), 0.0);
 	vec3 col = mix(shade, bright, 0.25 + 0.75 * pow(toward, 2.5));
 	vec3 sum = vec3(0.0);
-	for (int i = 0; i < STEPS; i++) {
+	for (int i = 0; i < steps; i++) {
 		float t = from + (float(i) + jitter) * len;
 		vec3 p = eye + way * t;
 		float d = thick * exp(-max(p.y, 0.0) / tall) * bank(p) * smoothstep(near_clear, near_clear + 5.0, t) + air * 0.35;
 		float keep = exp(-d * len);
 		vec3 lit = col * (0.86 + 0.14 * clamp(p.y / 2.0, 0.0, 1.0));
-		for (int k = 0; k < 6; k++) {
-			if (flash[k].w > 0.001) {
-				vec3 o = p - flash[k].xyz;
-				lit += flash_col[k] * flash[k].w * exp(-dot(o, o) * 0.012);
-			}
+		for (int k = 0; k < flashes; k++) {
+			vec3 o = p - flash[k].xyz;
+			lit += flash_col[k] * flash[k].w * exp(-dot(o, o) * 0.012);
 		}
 		sum += through * (1.0 - keep) * lit;
 		through *= keep;
+		if (through < 0.02) {
+			break;
+		}
 	}
 	// The haze behind and above all that.
 	float rest = exp(-air * max(far - near_clear, 0.0));
 	vec3 back = col;
-	for (int k = 0; k < 6; k++) {
-		if (flash[k].w > 0.001) {
-			vec3 to_it = flash[k].xyz - eye;
-			float side = length(to_it - way * max(dot(to_it, way), 0.0));
-			back += flash_col[k] * flash[k].w * exp(-side * side * 0.006) * 0.8;
-		}
+	for (int k = 0; k < flashes; k++) {
+		vec3 to_it = flash[k].xyz - eye;
+		float side = length(to_it - way * max(dot(to_it, way), 0.0));
+		back += flash_col[k] * flash[k].w * exp(-side * side * 0.006) * 0.8;
 	}
 	sum += through * (1.0 - rest) * back;
 	through *= rest;

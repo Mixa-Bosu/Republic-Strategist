@@ -924,6 +924,8 @@ func set_goals(list: Array) -> void:
 		match String(m.kind):
 			"zone":
 				_zone(m.rect, col, String(m.text))
+			"trench":
+				_rim(m.cells, col, String(m.text))
 			"gun":
 				_pointer(_mid(m.rect) + Vector3(0, 4.6, 0), col, String(m.text))
 			"spot":
@@ -959,31 +961,47 @@ func _zone(r: Rect2i, col: Color, text: String) -> void:
 		for z in [z0 + 0.42, z1 - 0.42]:
 			_band(im, Vector2(x, z - 0.2), Vector2(x + 0.34, z + 0.2), 0.14, Color(col, 0.4))
 	im.surface_end()
-	var mi := MeshInstance3D.new()
-	mi.mesh = im
-	var mat := _flat_mat()
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_marks.add_child(mi)
-	_pulse.append([mat, 1.0])
+	_lie(im)
 	for p in [Vector2(x0, z0), Vector2(x1, z0), Vector2(x0, z1), Vector2(x1, z1)]:
-		var lamp := MeshInstance3D.new()
-		var cy := CylinderMesh.new()
-		cy.top_radius = 0.1
-		cy.bottom_radius = 0.14
-		cy.height = 0.22
-		lamp.mesh = cy
-		var lm := Models.glow(col, 1.0)
-		lm.emission_energy_multiplier = 3.0
-		lamp.material_override = lm
-		lamp.position = Vector3(p.x, view.ground_height(p.x, p.y) + 0.11, p.y)
-		_marks.add_child(lamp)
+		_lamp_at(p, col)
 	var mid := _mid(r)
 	if city != null and city.kind == "square":
 		_label(mid + Vector3(0, 4.7, 0), text, col)      # (over the emblem, which is mark enough)
 		return
 	_beam(mid, col)
 	_label(mid + Vector3(0, 3.4, 0), text, col)
+
+
+const RIM := 0.72             # metres from a trench's wall to that line: just past the sandbags
+
+## A trench to take or to hold: a line on the earth along both sides of it that
+## goes round every corner, with a lamp where it turns. It is open where other
+## trenches run into this one.
+func _rim(cells: Array, col: Color, text: String) -> void:
+	var dug: Trenches = mission.b.trench
+	var half := Trenches.CELL * 0.5
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c: Vector2i in cells:
+		for d: Vector2i in Trenches.DIRS4:
+			if dug.has(c + d):
+				continue
+			var along := Vector2(d.y, d.x)
+			var ends: Array[Vector2] = []
+			for s: float in [-1.0, 1.0]:
+				var next := c + Vector2i(along * s)
+				# (On round an outer corner, short of an inner one.)
+				var far := half + RIM if not dug.has(next) else (half - RIM if dug.has(next + d) else half)
+				ends.append(dug.mid(c) + Vector2(d) * (half + RIM) + along * s * far)
+				if not dug.has(next) and d.x != 0:
+					_lamp_at(ends[-1], col)
+			_band(im, ends[0], ends[1], 0.16, Color(col, 0.9))
+	im.surface_end()
+	_lie(im)
+	var mid: Vector2i = cells.reduce(func(a, b): return b if absi(b.y - dug.rows / 2) < absi(a.y - dug.rows / 2) else a)
+	var at := Vector3(dug.mid(mid).x, 0.0, dug.mid(mid).y)
+	_beam(at, col)
+	_label(at + Vector3(0, 3.0, 0), text, col)
 
 
 ## Droids are on their way in from this side: a row of arrows along it, pointing
@@ -1024,6 +1042,13 @@ func _edge(side: String, col: Color, text: String) -> void:
 			_band(im, at, at - way * 0.6 + along * 0.6, 0.2, Color(col, k))
 			_band(im, at, at - way * 0.6 - along * 0.6, 0.2, Color(col, k))
 	im.surface_end()
+	_lie(im)
+	var mid := (a + b) * 0.5
+	_label(Vector3(mid.x, view.ground_height(mid.x, mid.z) + 2.6, mid.z), text, col)
+
+
+## Lines drawn on the ground, that breathe.
+func _lie(im: ImmediateMesh) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = im
 	var mat := _flat_mat()
@@ -1031,8 +1056,20 @@ func _edge(side: String, col: Color, text: String) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marks.add_child(mi)
 	_pulse.append([mat, 1.0])
-	var mid := (a + b) * 0.5
-	_label(Vector3(mid.x, view.ground_height(mid.x, mid.z) + 2.6, mid.z), text, col)
+
+
+func _lamp_at(p: Vector2, col: Color) -> void:
+	var lamp := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.1
+	cy.bottom_radius = 0.14
+	cy.height = 0.22
+	lamp.mesh = cy
+	var lm := Models.glow(col, 1.0)
+	lm.emission_energy_multiplier = 3.0
+	lamp.material_override = lm
+	lamp.position = Vector3(p.x, view.ground_height(p.x, p.y) + 0.11, p.y)
+	_marks.add_child(lamp)
 
 
 func _flat_mat() -> StandardMaterial3D:
@@ -1164,6 +1201,8 @@ func _process(delta: float) -> void:
 func pick_up() -> float:
 	if mission.zone.size == Vector2i.ZERO or mission.kind == "cells":     # (they still have a landing zone to get to)
 		return 0.0
+	if not mission.line.is_empty():
+		return _gunships()
 	var at := _mid(mission.zone)
 	_home = true
 	if mission.kind == "post":
@@ -1210,6 +1249,65 @@ func pick_up() -> float:
 			up.parallel().tween_property(laat, "rotation:x", deg_to_rad(7.0), 1.0)
 			up.tween_property(laat, "position", hover + Vector3(-side * 34.0, 24.0, -26.0), 2.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)))
 	return 4.8
+
+
+const PASS := 2.7             # seconds a gunship takes over the field and away
+const PASS_FAR := 58.0        # metres from the middle where it comes in and goes out
+const PASS_Z := [-5.5, 6.5]   # where across the field the two fly, and how much later the second is
+const PASS_LATE := 0.45
+
+## A trench held, or taken: two gunships come in low over it from your side and
+## fire on whatever is out in front. The droids they catch go down (mission.struck).
+func _gunships() -> float:
+	_home = true
+	var mid := _mid(mission.zone)
+	var from_x := mid.x + 4.0
+	var to_x: float = view.cell_pos(Vector2i(mission.map.cols - 1, 0)).x + 3.0
+	view.look_at_place(Vector3(lerpf(mid.x, to_x, 0.3), 0, mid.z), 26.0, 28.0)
+	var shot := []
+	for i in 2:
+		var laat: Node3D = view._air_model(view.LAAT_MODELS, 12.0, 180.0)      # (nose first)
+		if laat == null:
+			break
+		var z: float = mid.z + PASS_Z[i]
+		add_child(laat)
+		laat.position = Vector3(-PASS_FAR, 13.0, z)
+		laat.look_at(Vector3(PASS_FAR, 13.0, z), Vector3.UP, true)
+		laat.visible = false
+		var fly := func(k: float) -> void:
+			# (Down low over the trench, and up and off to her side past it.)
+			laat.position = Vector3(lerpf(-PASS_FAR, PASS_FAR, k), 7.5 + 26.0 * pow(absf(k - 0.45), 2.0) + 14.0 * pow(maxf(k - 0.62, 0.0) / 0.38, 2.0), z + signf(z - mid.z) * 16.0 * pow(maxf(k - 0.62, 0.0) / 0.38, 2.0))
+			laat.rotation.x = deg_to_rad(lerpf(7.0, -11.0, smoothstep(0.3, 0.8, k)))
+			laat.rotation.z = deg_to_rad(signf(z - mid.z) * 18.0 * smoothstep(0.55, 0.9, k))
+		var start := 0.35 + i * PASS_LATE
+		view.after(start, func():
+			laat.visible = true
+			Sfx.play("laat_pass", -2.0 - 3.0 * i)
+			var tw := laat.create_tween()
+			tw.tween_method(fly, 0.0, 1.0, PASS)
+			tw.tween_callback(laat.queue_free))
+		# Her guns: a bolt every tenth of a second on the ground ahead of her,
+		# on the droids if there are any there.
+		var fires := start + PASS * (from_x - 14.0 + PASS_FAR) / (2.0 * PASS_FAR)
+		view.after(fires, func(): Sfx.play_at("gunship_guns", laat))
+		for k in 9:
+			var at := Vector3(lerpf(from_x, to_x, (k + 0.5) / 9.0), 0, z + randf_range(-2.6, 2.6))
+			for u in mission.struck:
+				var c: Vector3 = view.cell_pos(u.cell)
+				if not shot.has(u) and absf(c.x - at.x) < 2.6 and signf(c.z - mid.z) == signf(PASS_Z[i]):
+					at = c
+					shot.append(u)
+					view.after(fires + k * 0.1 + 0.44, func(): view.die(u))
+					break
+			at.y = view.ground_height(at.x, at.z)
+			view.after(fires + k * 0.1, func():
+				if is_instance_valid(laat):
+					view._heavy_bolt(laat.position + Vector3(4.6, -1.2, randf_range(-1.4, 1.4)), at, Color("6fd0ff")))
+	# (Whoever was too far off to the side for that has had enough as well.)
+	for u in mission.struck:
+		if not shot.has(u):
+			view.after(1.9 + randf() * 0.7, func(): view.die(u))
+	return 2.4
 
 
 # ================================================================ the projector

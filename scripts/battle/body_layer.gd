@@ -242,9 +242,16 @@ var _was2: Array[Quaternion] = []
 var _hips := -1
 var _hips_off := Vector3.ZERO
 var _hips_v := Vector3.ZERO
+var _chest_off := Vector3.ZERO
 var _hips1 := Vector3.ZERO
 var _hips2 := Vector3.ZERO
 var _seen := 0                         # frames it has looked at so far
+
+
+## The clip he is in takes him away from the middle of his figure. With the
+## next one the figure goes back to where it belongs (its node), and he is still
+## where he was and eases over from there.
+var goes_home := false
 
 
 ## The clip has just been changed: over into it in about `blend` seconds, the
@@ -261,7 +268,87 @@ static func _turn_of(q: Quaternion) -> Vector3:
 	return v * 2.0 if l < 0.00001 else v / l * (2.0 * atan2(l, q.w))
 
 
-func _ease_step(sk: Skeleton3D) -> void:
+## How he lies now, for the one who takes his place and gets up: every bone,
+## his hips in the world.
+func lies_as() -> Dictionary:
+	var sk := get_parent() as Skeleton3D
+	if sk == null or not sk.is_inside_tree():
+		return {}
+	if limp != null and not _lay.is_empty():
+		return {"at": sk.global_transform, "bones": _lay.duplicate()}
+	var out := {}
+	for i in sk.get_bone_count():
+		out[sk.get_bone_name(i)] = sk.get_bone_pose(i)
+	return {"at": sk.global_transform, "bones": out}
+
+
+var _lay := {}                   # bone -> how it was when he was last looked at, laid out (_go_limp)
+
+
+## He begins from there, and is in his clip in about `blend` seconds.
+func comes_from(lay: Dictionary, blend: float) -> void:
+	var sk := get_parent() as Skeleton3D
+	var r := rig as TrooperRig
+	if r == null or r._player == null or sk == null:
+		return
+	r._player.advance(0.0)                  # (or the first look at him is at how he stands with no clip)
+	_what_eases(sk)
+	var to: Transform3D = sk.global_transform.affine_inverse() * (lay.at as Transform3D)
+	for k in _eased.size():
+		var bone := sk.get_bone_name(_eased[k])
+		if not lay.bones.has(bone):
+			return
+		var x: Transform3D = lay.bones[bone]
+		if sk.get_bone_parent(_eased[k]) == -1:
+			x = to * x
+		_was1[k] = x.basis.get_rotation_quaternion()
+		_was2[k] = _was1[k]
+		if _eased[k] == _hips:
+			_hips1 = x.origin
+			_hips2 = x.origin
+	if _chest != -1:
+		_chest_off = (lay.bones[sk.get_bone_name(_chest)] as Transform3D).origin - sk.get_bone_pose_position(_chest)     # (a limp back gives a little)
+	_seen = 2
+	r._hang_w = 1.0 if r._one_handed() else 0.0      # (his left hand is nowhere near his rifle)
+	ease_over(blend)
+
+
+## Somebody takes hold of him: from how he lies into `how` (limp), in about
+## `blend` seconds.
+func laid_out(how: Dictionary, blend: float) -> void:
+	var sk := get_parent() as Skeleton3D
+	if limp == null and sk != null:
+		if not active:
+			quiet()                         # (he was limp: this has him again)
+			active = true
+		_what_eases(sk)
+		for k in _eased.size():
+			_was1[k] = sk.get_bone_pose_rotation(_eased[k])
+			_was2[k] = _was1[k]
+		if _hips != -1:
+			_hips1 = sk.get_bone_pose_position(_hips)
+			_hips2 = _hips1
+		_seen = 2
+		ease_over(blend)
+	limp = how
+
+
+## Nothing left of what he was doing.
+func quiet() -> void:
+	aim_at = null
+	look_at = null
+	hands.clear()
+	aim_w = 0.0
+	_look_w = 0.0
+	_kick = 0.0
+	_kick_v = 0.0
+	_rock = Vector2.ZERO
+	_rock_v = Vector2.ZERO
+	_easing = false
+	_ease_want = 0.0
+
+
+func _what_eases(sk: Skeleton3D) -> void:
 	if _eased.is_empty():
 		for i in sk.get_bone_count():
 			var nm := sk.get_bone_name(i)
@@ -273,10 +360,22 @@ func _ease_step(sk: Skeleton3D) -> void:
 				_off_v.append(Vector3.ZERO)
 			if nm == VB + "Pelvis":
 				_hips = i
+
+
+func _ease_step(sk: Skeleton3D) -> void:
+	_what_eases(sk)
 	if dt <= 0.0:
 		return
 	var n := _eased.size()
 	if _ease_want > 0.0 and _seen >= 2:
+		if goes_home:
+			goes_home = false
+			_ease_want = maxf(_ease_want, 0.55)      # (just up, he takes his time to crouch again)
+			var was := sk.global_transform
+			rig.position = Vector3(0.0, rig.position.y, 0.0)
+			var to := sk.global_transform.affine_inverse() * was
+			_hips1 = to * _hips1
+			_hips2 = to * _hips2
 		_ease_w = 2.67 / (0.62 * _ease_want + 0.02)
 		_ease_t = 0.0
 		_easing = true
@@ -304,7 +403,11 @@ func _ease_step(sk: Skeleton3D) -> void:
 				sk.set_bone_pose_rotation(i, (Quaternion(o / l, l) * sk.get_bone_pose_rotation(i)).normalized())
 		if _hips != -1:
 			sk.set_bone_pose_position(_hips, sk.get_bone_pose_position(_hips) + _hips_off * a + _hips_v * b)
+		if _chest_off != Vector3.ZERO:
+			sk.set_bone_pose_position(_chest, sk.get_bone_pose_position(_chest) + _chest_off * a)
 		_easing = w * t < 11.0
+		if not _easing:
+			_chest_off = Vector3.ZERO
 	for k in n:
 		_was2[k] = _was1[k]
 		_was1[k] = sk.get_bone_pose_rotation(_eased[k])
@@ -317,7 +420,7 @@ func _ease_step(sk: Skeleton3D) -> void:
 ## Clips whose feet only stand, walk or run: over those his boots stay where
 ## they are on the ground (Boots). Anything else (a roll, a kick, a man getting
 ## up) has footwork of its own.
-const FOOTWORK := ["act/run", "act/walk", "gest/idle_neutral", "hurt/idle", "hurt/walk", "hurt/run", "fight/wall", "fight/wall_l", "fight/pwall", "fight/pwall_l", "fight/low", "fight/low_l"]
+const FOOTWORK := ["act/run", "act/walk", "gest/idle_neutral", "hurt/idle", "hurt/walk", "hurt/run", "fight/wall", "fight/wall_l", "fight/pwall", "fight/pwall_l", "fight/low", "fight/low_l", "trench/wade_run"]
 var boots: Boots
 var stand_at = null              ## where he is about to stand (the rig's transform in the world), while a few steps take him there
 
@@ -348,7 +451,8 @@ func _process_modification_with_delta(delta: float) -> void:
 		return
 	dt = minf(delta, 0.05)
 	if rig is TrooperRig:
-		_ease_step(sk)
+		if limp == null:
+			_ease_step(sk)
 		_boots_step(sk)
 	elif rig is DroidRig and (rig as DroidRig).kind != "droideka":
 		_ease_step(sk)
@@ -359,6 +463,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	_rock += _rock_v * dt
 	if limp != null:
 		_go_limp(sk, dt)
+		_ease_step(sk)
+		for i in _eased:
+			_lay[sk.get_bone_name(i)] = sk.get_bone_pose(i)
 		_pits = []
 		var back := Basis(Vector3.UP, float(limp.head) + PI) * Basis(Vector3.RIGHT, float(limp.slope) + float(limp.lift) - PI * 0.5)
 		for s in ["L", "R"]:

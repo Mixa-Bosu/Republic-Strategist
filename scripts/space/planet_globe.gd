@@ -83,6 +83,7 @@ const WORLDS := {
 	"felucia": {"kind": "jungle", "low": "3a6a48", "low2": "8a4a6a", "high": "a07a4c", "shoal": "3a8a84", "air": "b0e0c0", "cloud": "f8f0e4"},
 	"rodia": {"kind": "jungle", "sea": 0.72, "shoal": "3a7a5c", "cover": 0.62},
 	"nal_hutta": {"kind": "jungle", "sea": 0.42, "deep": "24301a", "shoal": "4c5a2a", "low": "5a5a2c", "low2": "46502a", "high": "6a5a38", "cloud": "d8d4a0", "air": "c0c878", "haze": 0.95, "cover": 0.6},
+	"mimban": {"kind": "jungle", "sea": 0.3, "deep": "1c1a14", "shoal": "3c3626", "low": "50462f", "low2": "3f4228", "high": "5a4c3a", "peak": "6e6250", "cities": 0.0, "cloud": "bcb6a8", "air": "b4ac98", "haze": 1.0, "cover": 0.86, "swirl": 0.45},
 	"ylesia": {"kind": "ocean", "sea": 0.72, "low": "3c6a34", "low2": "5c7a3c", "cover": 0.5, "swirl": 0.5},
 	"toydaria": {"kind": "jungle", "sea": 0.38, "deep": "1c2c28", "low": "50583a", "low2": "3c4a34", "air": "b4cca0"},
 	"kamino": {"kind": "ocean", "sea": 1.0, "cover": 0.92, "great": 1.0},

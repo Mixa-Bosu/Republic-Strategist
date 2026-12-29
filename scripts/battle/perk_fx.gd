@@ -784,7 +784,8 @@ const WINCH := 1.1        # seconds on the rope
 func _winch(what: Dictionary, laat: Node3D) -> void:
 	var man: Node3D = _v.v_of(what)
 	var door := func() -> Vector3: return laat.position + Vector3(0, -0.5, 0)
-	var hold := func() -> Vector3: return _v.hit_place(what)
+	_v.at_rest(_v._units[what.t.uid])
+	var hold := func() -> Vector3: return man.position + Vector3(0, 0.32, 0)
 	var line := _line(0.03)
 	Sfx.play_at("tow_cable", man, 0.0, 0.03)
 	var from := man.position
@@ -821,8 +822,13 @@ func _stand(u: Dictionary, what: Dictionary) -> void:
 	var at: Vector3 = old.node.position
 	var yaw: float = atan2(_v.v_of(u).position.x - at.x, _v.v_of(u).position.z - at.z)
 	var lie := _v.lies(what)
-	old.node.queue_free()
+	var lay := (old.rig as TrooperRig).body.lies_as() if old.rig is TrooperRig and (old.rig as TrooperRig).body != null else {}
+	if is_instance_valid(old.get("rag")):
+		(old.rag as Ragdoll).clear_up()       # (he has his rifle again)
+	old.ring.hide()
+	old.label.hide()
 	_v._add_unit(what)
+	_swap(old.node, _v._units[what.t.uid].rig)
 	var node := _v.v_of(what)
 	node.position = at
 	node.rotation.y = yaw
@@ -832,8 +838,22 @@ func _stand(u: Dictionary, what: Dictionary) -> void:
 		f.place()
 		if f.get_up(lie) == 0.0:
 			f.perform("rescue/pulled_up", 1.25)
+		elif not lay.is_empty():
+			(_v._units[what.t.uid].rig as TrooperRig).body.comes_from(lay, 0.8)     # (out of how he lay, not out of how the move begins)
 	_v._float_text(node.position + Vector3(0, 2.4, 0), "Back up", GREEN)
 	_v.grunt(what, "relief", 0.0, 0.3)
+
+
+## The one who lies there makes room for the same man getting up once that one is
+## in his first pose. (He stood there for a frame, arms at his sides.)
+func _swap(gone: Node3D, rig: Node3D) -> void:
+	rig.hide()
+	for i in 2:
+		await _v.get_tree().process_frame
+	if is_instance_valid(rig):
+		rig.show()
+	if is_instance_valid(gone):
+		gone.queue_free()
 
 
 ## Somebody else is in its head for a moment.

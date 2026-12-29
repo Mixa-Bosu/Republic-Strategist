@@ -34,6 +34,7 @@ const SKINS := {
 	"christophsis": {"wall": ["blue_metal_plate", 3.0, "c0cce0", 0.5, 1.3, 0.15, 1.7], "trim": STEEL, "floor": ["blue_metal_plate", 3.0, "98a2b2", 0.75, 1.3, 0.25, 1.3], "worn": "d0dcf0", "paint": "8a6444", "top": ["8898b0", 0.2]},
 	"mygeeto": {"wall": ["concrete_wall_004", 3.5, "d4e0f0", 0.5, 1.0, 0.0, 1.1], "trim": ["blue_metal_plate", 3.0, "98a4b4", 0.5, 1.5, 0.2, 1.4], "floor": ["blue_metal_plate", 3.0, "c0c8d2", 0.75, 1.3, 0.25, 1.8], "worn": "e8f0f8", "paint": "505c70", "top": ["f0f6ff", 1.0]},
 	"umbara": {"wall": ["blue_metal_plate", 3.0, "a49ec0", 0.6, 1.2, 0.2, 1.8], "trim": ["metal_plates_013", 4.0, "8c88a4", 0.7, 1.0, 0.25, 1.3], "floor": ["metal_plates_013", 2.6, "888698", 0.6, 1.0, 0.25, 1.2], "worn": "b0a8cc", "paint": "3c6a74", "top": ["4a4660", 0.3]},
+	"mimban": {"wall": ["concrete_wall_004", 3.5, "b8ae9c", 0.45, 1.0, 0.0, 0.95], "trim": ["metal_plates_013", 4.0, "a49a8c", 0.45, 1.2, 0.2, 1.1], "floor": ["metal_plates_013", 2.6, "8c8478", 0.6, 1.0, 0.25, 0.95], "worn": "a89c88", "paint": "4e5444", "top": ["46392c", 0.6]},
 	"mustafar": {"wall": ["metal_plates_013", 4.0, "b8a498", 0.15, 1.0, 0.2, 1.3], "trim": ["blue_metal_plate", 3.0, "7c7068", 0.8, 1.6, 0.25, 1.4], "floor": ["metal_plates_013", 2.6, "8c8480", 0.6, 1.0, 0.25, 1.1], "worn": "c0a898", "paint": "7a4030", "top": ["2c2420", 0.6]},
 }
 

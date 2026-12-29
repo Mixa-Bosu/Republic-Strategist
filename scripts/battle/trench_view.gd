@@ -9,6 +9,10 @@ const DIR := "res://assets/env/trench/%s_%s.jpg"
 const WALLS := ["wall_boards_a", "wall_boards_b", "wall_boards_c", "wall_upright_a", "wall_upright_b", "wall_iron_a", "wall_iron_b", "wall_broken"]
 const ODDS := [5, 5, 5, 2, 2, 3, 2, 2]
 const BAGS := ["bags_a", "bags_b", "bags_c", "bags_d"]
+## How far they stand up over the lip, sunk into it as they are: a man in the
+## trench fires over them, and climbs out over them.
+const TOPS := {"bags_a": 0.27, "bags_b": 0.27, "bags_c": 0.17, "bags_d": 0.28, "dugout": 0.33}
+const SUNK := {"bags_a": 0.02, "bags_b": 0.03, "bags_c": -0.02, "bags_d": 0.13}
 const DUCKS := ["duck_a", "duck_a", "duck_b", "duck_c"]
 const FIELD_WATER := -0.1   # the puddles stand this high
 ## surface of the kit -> its picture, and how it takes the light
@@ -25,6 +29,7 @@ const SKINS := {
 static var _meshes := {}
 static var _mats := {}
 
+var tops := {}                # [tile, the side of it] -> how far the lip stands up there (TOPS)
 var _lots := {}               # piece -> [Transform3D]
 var _dug: Trenches
 var _land: Callable           # the ground without the trenches
@@ -121,6 +126,19 @@ static func wood(root: Node3D, count: int, rng: RandomNumberGenerator, inner: Ve
 		root.add_child(node)
 
 
+## How deep in the mud he is who stands there: 0 at the edge of it, 1 well in.
+static func soft(dug: Trenches, x: float, z: float) -> float:
+	var c := dug.tile(x, z)
+	if not dug.mud.has(c):
+		return 0.0
+	var at := Vector2(x, z) - dug.mid(c)
+	var gap := 0.3
+	for d: Vector2i in Trenches.DIRS8:
+		if not dug.mud.has(c + d):
+			gap = minf(gap, Vector2(Trenches.CELL * 0.5 - at.x * d.x if d.x != 0 else 0.0, Trenches.CELL * 0.5 - at.y * d.y if d.y != 0 else 0.0).length())
+	return smoothstep(0.0, 0.3, gap)
+
+
 func _put(piece: String, at: Vector3, yaw: float, tilt := Vector3.ZERO, grow := 1.0) -> void:
 	if not _lots.has(piece):
 		_lots[piece] = []
@@ -166,14 +184,18 @@ func build(dug: Trenches, land: Callable, rng: RandomNumberGenerator, taken: Cal
 			if d == -foe and rng.randf() < 0.13 and open.size() == 2:
 				piece = "dugout"
 			_put(piece, Vector3(at.x, floor_y, at.y), yaw, Vector3(rng.randf_range(-0.02, 0.035), 0, 0))
+			tops[[c, d]] = float(TOPS.get(piece, 0.0))
 			if piece != "dugout":
 				# Sandbags: thick towards the foe, here and there behind.
 				var odds := 0.95 if d == foe else (0.45 if d == -foe else 0.75)
 				if rng.randf() < odds:
 					var bag: String = BAGS[rng.randi() % 4] if d == foe else BAGS[[1, 2, 2][rng.randi() % 3]]
-					_put(bag, Vector3(at.x, lip + 0.02, at.y), yaw + (PI if false else 0.0) + rng.randf_range(-0.03, 0.03))
+					_put(bag, Vector3(at.x, lip - float(SUNK[bag]), at.y), yaw + rng.randf_range(-0.03, 0.03))
+					tops[[c, d]] = float(TOPS[bag])
 				if d == foe and rng.randf() < 0.16:
-					_put("ladder", Vector3(at.x, floor_y, at.y), yaw)
+					# (to one side: the middle is where they climb out)
+					var aside := Vector2(-d.y, d.x) * (0.44 if rng.randf() < 0.5 else -0.44)
+					_put("ladder", Vector3(at.x + aside.x, floor_y, at.y + aside.y), yaw)
 				elif d == foe and rng.randf() < 0.3:
 					_put("step", Vector3(at.x, floor_y, at.y), yaw)
 		# A post on every inner corner.

@@ -106,6 +106,19 @@ func _run_lead(pack_at: Transform3D) -> void:
 		last = p
 
 
+## It goes down in one piece: the handset hangs on the pack again, the pack stays on it.
+func hangs_up() -> void:
+	if pack == null or not pack.is_inside_tree():
+		return
+	pack.cut(true)
+	var at := global_transform.affine_inverse() * pack.global_transform
+	at.basis = at.basis.orthonormalized()
+	_set.transform = at * Transform3D(Basis.from_euler(Vector3(0, PI, 0)), RadioPack.HOOK)
+	_run_lead(at)
+	for n: Node3D in [_set] + _lead:
+		n.reparent(_holder, true)
+
+
 ## It is shot to pieces: the set stays on what is left of its body.
 func leave_pack(on_to: Node3D) -> void:
 	if on_to == null or pack == null or not pack.is_inside_tree():

@@ -128,11 +128,7 @@ func _bites(u: Dictionary, who: Dictionary, what: Dictionary) -> void:
 	if int(what.dmg) > 0:
 		_v._float_text(node.position + Vector3(0, 1.9, 0), "-%d" % int(what.dmg), Color("ff8080"))
 	if what.killed:
-		_v.die(who, push * 2.2 + Vector3(0, 0.6, 0))
-		# He folds over it at once, then goes down on his knees and his side.
-		var gone := _v._units[who.t.uid].rig as TrooperRig
-		if gone != null:
-			gone.play_death("death_front", 0.22, 1.25)
+		_v.die(who, push * 1.4 + Vector3(0, 0.2, 0))
 		return
 	var f := _v.fighter(who)
 	if f != null:

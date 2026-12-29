@@ -208,6 +208,19 @@ const RISE := 0.6             ## seconds a kneeling man takes to stand as the ca
 ## arrive at and are braked the way a sprung weight is, at their lowest after
 ## GIVE_TIME seconds, and his knees are bent by whatever that takes.
 const GIVE_TIME := 0.17
+## A man whose place is in a trench (Mimban) runs at it from behind and goes in
+## over the back of it: he pushes off this far short of the middle of his tile
+## (metres), this hard upward, and comes down this far short of it. The rest is
+## the jump off her sill again, on this clock: he falls, his knees take it, and
+## he comes up to the front wall with his rifle over it in PIT_RISE seconds.
+const PIT_OFF := BattleView.CELL * 0.5 + 0.4
+const PIT_UP := 0.9
+const PIT_ON := 0.12
+const PIT_RISE := 0.75
+## ... and the camera is out in front of the trench by then, so they come at it
+## and drop in with her climbing away behind them: tiles from the trench, and
+## across from the middle of it (the first of these where nothing is in the way).
+const PIT_CAM := [Vector2i(4, 3), Vector2i(4, 4), Vector2i(5, 2), Vector2i(3, 4), Vector2i(5, 4), Vector2i(4, -3), Vector2i(3, 2), Vector2i(3, -4)]
 ## The ground the walk covers in a second at its own speed.
 const WALK_CLIP := 1.85
 const KNEEL := 0.62           ## how long before he goes a post or vault man gets down on his knee
@@ -240,8 +253,12 @@ var _t_rise := 0.0
 var _cam_a := Vector3.ZERO
 var _cam_b := Vector3.ZERO
 var _pan_to := Vector3.ZERO
+var _t_pit := INF             # when it cuts to the trench
+var _cam_c := Vector3.ZERO
+var _aim_c := Vector3.ZERO
 var _dust: Array = []         # [mesh, material, angle, phase, speed]
 var _lamp: OmniLight3D
+var _dug: Trenches            # the field's trenches, or null
 var _wind: AudioStreamPlayer
 var _said := {}
 ## The landing that is playing. LaatLoader holds it behind the white for a
@@ -289,6 +306,11 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 	var model := Models.load_model(CineLaat.MODELS)
 	if model == null or lz.is_empty():
 		return false
+	_dug = view.rules.trench if view.rules != null else null
+	if _dug != null:
+		# (Nobody runs through a trench, and into his own only at the end.)
+		var level := free
+		free = func(c: Vector2i) -> bool: return not _dug.has(c) and bool(level.call(c))
 	var mine := []
 	for u in units:
 		if u.side != Game.REPUBLIC or u.get("aground", false):     # (who was down there already)
@@ -296,7 +318,7 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 		var e: Dictionary = view._units.get(u.t.uid, {})
 		if e.is_empty() or not (e.rig is TrooperRig):
 			continue
-		mine.append({"v": e, "u": u, "at": u.cell, "cell": view.cell_pos(u.cell)})
+		mine.append({"v": e, "u": u, "at": u.cell, "cell": view.cell_pos(u.cell), "pit": _dug != null and _dug.has(u.cell) and bool(free.call(u.cell + Vector2i.LEFT))})
 	if mine.is_empty():
 		model.free()
 		return false
@@ -378,6 +400,14 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 	_hang_straps()
 	_t_lift = last_land + 0.3
 	_t_rise = maxf(last_land + 0.7, last_arrive - 1.0)
+	var pits := _men.filter(func(m): return m.pit)
+	if not pits.is_empty():
+		var first_in := INF
+		for m in pits:
+			first_in = minf(first_in, float(m.t_land) + float(m.t_stop))
+		_t_pit = maxf(last_land + 0.3, first_in - 1.1)
+		_t_rise = maxf(last_arrive - 0.5, _t_pit + 1.2)
+		_front_of_trench(pits)
 	length = maxf(_t_rise + CAM_RISE, last_arrive + 0.9)
 	for m in _men:
 		# The kneeling ones stand as the camera lifts, not all at one moment.
@@ -583,16 +613,16 @@ func _plan(m: Dictionary, slot: int, first: float, wait: float, edge: float, fre
 		m["t_there"] = ready
 		m["t_move"] = ready - maxf(way / (WALK_CLIP * 0.85), 0.4)
 	var open := func(c: Vector2i) -> bool: return not avoid.has(c) and bool(free.call(c))
-	var curve := _route(land, m.at, edge, open)
-	m["kneels"] = ENDS[slot] == "kneel"
+	var curve := _route(land, m.at + Vector2i.LEFT if m.pit else m.at, edge, open)
+	m["kneels"] = ENDS[slot] == "kneel" and not m.pit
 	m["end_clip"] = _clip(e.rig, "idle_crouching_aiming" if m.kneels else "idle_aiming")
-	if bool(marks.get("flown", false)):
+	if m.pit or bool(marks.get("flown", false)):
 		# Long strides: his last metres are straight at the enemy (see LUNGE)
 		# where that keeps him clear of cover, and end where the stance he
-		# stops in has his hips.
+		# stops in has his hips. (Straight at his trench as well.)
 		var stance: Vector2 = END_TOE_R.get(m.end_clip, Vector2(-0.2, -0.2))
 		var n_last := curve.point_count - 1
-		var end_at := Vector3(cell.x, 0.0, cell.z + (float(marks.toe_rx) - stance.x) * kh)
+		var end_at := Vector3(cell.x - PIT_OFF, 0.0, cell.z) if m.pit else Vector3(cell.x, 0.0, cell.z + (float(marks.toe_rx) - stance.x) * kh)
 		var room := end_at.distance_to(curve.get_point_position(n_last - 1))
 		var was := curve.get_point_in(n_last)
 		curve.set_point_position(n_last, end_at)
@@ -828,6 +858,23 @@ func _clear(a: Vector3, b: Vector3, free: Callable) -> bool:
 	return true
 
 
+## Where the camera stands to see them drop into their trench.
+func _front_of_trench(pits: Array) -> void:
+	var mid := Vector3.ZERO
+	for m in pits:
+		mid += (m.cell as Vector3) / pits.size()
+	var c := Vector2i(roundi(mid.x / BattleView.CELL + (int(view.cols) - 1) / 2.0), roundi(mid.z / BattleView.CELL + (int(view.rows) - 1) / 2.0))
+	var at: Vector2i = c + PIT_CAM[0]
+	for off in PIT_CAM:
+		var near := range(9).map(func(k): return c + off + Vector2i(k % 3 - 1, k / 3 - 1))
+		if near.all(func(q): return bool(view._run_free(q)) and not _dug.has(q)):
+			at = c + off
+			break
+	_cam_c = view.cell_pos(at)
+	_cam_c.y += 1.9
+	_aim_c = mid + Vector3(-1.2, 1.0, signf(at.y - c.y) * -0.6)
+
+
 ## A place across the run for the low camera where nobody runs over it.
 func _lane(x: float) -> float:
 	var lanes := []
@@ -928,6 +975,19 @@ func _plan_run(m: Dictionary, marks: Dictionary) -> bool:
 		aside = (float(marks.toe_rx) - stance.x) * kh
 		m["last"] = float(marks.vr) * (stop - float(marks.right)) * kh       # the ground he covers on that boot
 	m["over"] = Vector3(reach, 0.0, -aside)
+	if m.pit:
+		# (No stopping: off his left boot and over the edge, as fast as the
+		# fall gives him time to get to the middle of his tile.)
+		var cell: Vector3 = m.cell
+		m["pit_hip"] = view.ground_height(cell.x - PIT_OFF, cell.z) + float(marks.hip) * kh
+		var fall := maxf(float(m.pit_hip) - cell.y - HIP_ON * kh, 0.05)
+		m["pit_air"] = (PIT_UP + sqrt(PIT_UP * PIT_UP + 2.0 * GRAVITY * fall)) / GRAVITY
+		reach = 0.04
+		v_end = (PIT_OFF - PIT_ON) / float(m.pit_air)
+		end = float(m.pit_air) + PIT_RISE
+		stop = float(marks.left) + 0.8 * float(marks.plant)
+		m["last"] = 0.0
+		m["over"] = Vector3(PIT_OFF + reach, 0.0, 0.0)
 	var d_run := maxf(float(m.len) - reach, 0.0)
 	var cv := float(m.carry) * float(m.pace)
 	var stay: float = m.stay
@@ -965,7 +1025,7 @@ func _plan_run(m: Dictionary, marks: Dictionary) -> bool:
 		var off := INF
 		for side in ["l", "r"]:
 			var strike := float(marks.left if side == "l" else marks.right)
-			var want := fposmod(float(marks.stop) - strike, cycle)
+			var want := fposmod((stop if m.pit else float(marks.stop)) - strike, cycle)
 			var n := roundf((steps - want) / cycle)
 			var b := (want + cycle * n) / steps
 			if absf(b - 1.0) < off and b > 0.8 and b < 1.25:
@@ -1177,17 +1237,23 @@ func _apply(t: float) -> void:
 		var eye := _cam_a + Vector3(0.0, 0.0, 0.6) * (t / cut)
 		cam.look_at_from_position(eye, ship.position + Vector3(0.6, -1.1, 0.4) + rattle * 6.0, Vector3.UP)
 	else:
-		var pan := _ease(t, T_DOWN + 0.6, maxf(_t_rise, T_DOWN + 1.2)) * 0.62
+		var pan := _ease(t, T_DOWN + 0.6, maxf(minf(_t_rise, _t_pit + 1.5), T_DOWN + 1.2)) * 0.62
 		var eye := _cam_b
 		var aim := door_at.lerp(_pan_to, pan)
 		var fov := 54.0
+		if t >= _t_pit:
+			var on := (t - _t_pit) / maxf(_t_rise - _t_pit, 0.1)
+			eye = _cam_c + Vector3(0.0, 0.25, -0.5) * on
+			aim = _aim_c
+			fov = 48.0
 		if t >= _t_rise:
 			var w := _ease(t, _t_rise, _t_rise + CAM_RISE)
 			var home := _home()
-			eye = _cam_b.lerp(home, w)
-			eye.y = lerpf(_cam_b.y, home.y, pow(w, 0.8))
+			var low_y := eye.y
+			eye = eye.lerp(home, w)
+			eye.y = lerpf(low_y, home.y, pow(w, 0.8))
 			aim = aim.lerp(view._cam_target, w)
-			fov = lerpf(54.0, 45.0, w)
+			fov = lerpf(fov, 45.0, w)
 		cam.fov = fov
 		cam.look_at_from_position(eye, aim + rattle * 4.0, Vector3.UP)
 
@@ -1209,6 +1275,7 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 	var t_land: float = m.t_land
 	var t_move: float = m.t_move
 	var t_there: float = m.t_there
+	var t_over := t_land + float(m.t_stop)      # (off his last boot: onto his knee, or into his trench)
 	var down: float = m.down
 	var yaw := PI / 2            # facing out of her door, and the enemy
 	var p: Vector3
@@ -1309,6 +1376,35 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 		else:
 			rig.drive_to("jump_loop", t - t_out, 1.0, 0.14)
 		yaw = lerp_angle(yaw + (0.42 * twist if style == "vault" else 0.0), float(m.yaw_go), 0.4 * TrooperRig.ease(u, 0.15, 1.0))
+	elif m.pit and t >= t_over:
+		# ---- over the edge of his trench, down into it, and up to the front wall
+		var since := t - t_over
+		var air: float = m.pit_air
+		var cell: Vector3 = m.cell
+		var off := cell - Vector3(PIT_OFF, 0.0, 0.0)
+		var on := cell - Vector3(PIT_ON, 0.0, 0.0)
+		p = off.lerp(on, since / air) if since < air else on.lerp(cell, TrooperRig.ease(since, air, air + PIT_RISE))
+		stand = view.ground_height(off.x, off.z) if since < air * 0.5 else cell.y
+		pin = 0.0 if since < air * 0.5 else 1.0
+		if since < air - DOWN_ON:
+			rig.drive_to("jump_loop", since, 1.0, 0.12)
+		elif since < air + DOWN_GO - DOWN_ON:
+			rig.drive_to("jump_down", since - air + DOWN_ON, 1.0, 0.13)
+		elif t < length - 0.4:
+			rig.drive(m.end_clip, 1.0, 0.4)
+			rig.state = TrooperRig.AIM
+		else:
+			rig.drive("")
+		if since >= air:
+			sunk = _knees(rig, pin, HIP_ON * float(m.kh), GRAVITY * air - PIT_UP, since - air)
+			if not _said.has("pit%d" % int(m.i)):
+				_said["pit%d" % int(m.i)] = true
+				if not _quiet:
+					Sfx.play_at("boots_land", node, -6.0 + Sfx.duck(true, true), 0.1)
+					view.fx.puff(p + Vector3(0.0, 0.08, 0.0), 5, _kick, 0.45, 0.9, 0.7)
+		if t >= float(m.t_arrive):
+			e.label.visible = t >= _t_rise
+			e.ring.visible = t >= _t_rise
 	else:
 		# ---- down: his knees take it, and he comes up out of it into his run
 		var since := t - t_land
@@ -1376,31 +1472,9 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 		p.y = view.ground_height(p.x, p.z)
 		stand = p.y
 		pin = maxf(1.0 - TrooperRig.ease(t, float(m.t_go), float(m.t_go) + 0.3), TrooperRig.ease(t, t_stop + 0.08, t_stop + 0.3))
-		# His knees give under him: his hips are no higher than a weight that
-		# came down at his speed and was caught on a spring would be.
-		var lift0 := rig.foot_lift()
-		var natural := rig.bone_pos("pelvis").y - rig.global_position.y - lift0 * pin - minf(lift0, 0.0) * (1.0 - pin)
-		# (Once they have taken it they are his own again, as high as his run
-		# carries them.)
-		var need := natural - (float(m.h_on) + 0.2 * TrooperRig.ease(since, 0.3, 1.1) - float(m.sink) * since * exp(-since / GIVE_TIME))
-		if need > 0.004 and since < 1.5:
-			var was := [rig.bone_pos("l_toe"), rig.bone_pos("r_toe")]
-			var lo := 0.0
-			var hi := 80.0
-			for n in 9:
-				var give := (lo + hi) * 0.5
-				for side in ["l", "r"]:
-					rig.nudge(side + "_thigh", -give)
-					rig.nudge(side + "_calf", 2.0 * give)
-					rig.nudge(side + "_foot", -give)
-				rig.nudge("spine", 0.3 * give)
-				rig.nudge("chest", 0.15 * give)
-				rig.nudge("head", -0.3 * give)
-				sunk = rig.foot_lift() - lift0
-				if sunk < need:
-					lo = give
-				else:
-					hi = give
+		var was := [rig.bone_pos("l_toe"), rig.bone_pos("r_toe")]
+		sunk = _knees(rig, pin, float(m.h_on), float(m.sink), since)
+		if sunk != 0.0:
 			# A leaper's knee gives on a boot that is out ahead of him, which
 			# draws it back under him: his hips go on over it instead, and it
 			# stays where it came down.
@@ -1442,11 +1516,9 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 	var hips := rig.bone_pos("pelvis").y - rig.global_position.y      # as he is posed this frame
 	var lift := rig.foot_lift() - sunk
 	p.y = stand - lift * pin - minf(lift, 0.0) * (1.0 - pin) - sunk       # (and never under it)
-	if t >= t_out - 0.03 and t < t_land + 0.04:
-		var tau := clampf(t - t_out, 0.0, float(m.air))
-		var arc := float(m.hip_out) + float(m.up) * tau - 0.5 * GRAVITY * tau * tau
-		var flying := TrooperRig.ease(t, t_out - 0.03, t_out + 0.06) * (1.0 - TrooperRig.ease(t, t_land - 0.04, t_land + 0.04))
-		p.y = lerpf(p.y, arc - hips, flying)
+	p.y = _flown(p.y, hips, t - t_out, float(m.air), float(m.hip_out), float(m.up))
+	if m.pit:
+		p.y = _flown(p.y, hips, t - t_over, float(m.pit_air), float(m.pit_hip), PIT_UP)
 	node.position = p
 	node.rotation.y = yaw
 
@@ -1526,6 +1598,48 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 	if rig.body != null:
 		# He watches the ground he is going to, from the sill until he is on it.
 		rig.body.look_at = (m.land as Vector3) + Vector3(0.6, 0.2, 0.0) if t > t_out - 1.1 and t < t_land - 0.05 else null
+
+
+## His knees give under him, `since` seconds after he came down at `sink`
+## metres a second: his hips are no higher than a weight that was caught on a
+## spring would be. Returns how far that lowered them.
+static func _knees(rig: TrooperRig, pin: float, h_on: float, sink: float, since: float) -> float:
+	var lift0 := rig.foot_lift()
+	var natural := rig.bone_pos("pelvis").y - rig.global_position.y - lift0 * pin - minf(lift0, 0.0) * (1.0 - pin)
+	# (Once they have taken it they are his own again, as high as his run
+	# carries them.)
+	var need := natural - (h_on + 0.2 * TrooperRig.ease(since, 0.3, 1.1) - sink * since * exp(-since / GIVE_TIME))
+	if need <= 0.004 or since >= 1.5:
+		return 0.0
+	var sunk := 0.0
+	var lo := 0.0
+	var hi := 80.0
+	for n in 9:
+		var give := (lo + hi) * 0.5
+		for side in ["l", "r"]:
+			rig.nudge(side + "_thigh", -give)
+			rig.nudge(side + "_calf", 2.0 * give)
+			rig.nudge(side + "_foot", -give)
+		rig.nudge("spine", 0.3 * give)
+		rig.nudge("chest", 0.15 * give)
+		rig.nudge("head", -0.3 * give)
+		sunk = rig.foot_lift() - lift0
+		if sunk < need:
+			lo = give
+		else:
+			hi = give
+	return sunk
+
+
+## How high he is, `since` seconds after his boots left the ground for a jump
+## of `air` seconds: his hips (`hips` over his own feet) fly the arc from
+## `high`, and `y` is where he would be on his feet.
+static func _flown(y: float, hips: float, since: float, air: float, high: float, up: float) -> float:
+	if since < -0.03 or since >= air + 0.04:
+		return y
+	var tau := clampf(since, 0.0, air)
+	var flying := TrooperRig.ease(since, -0.03, 0.06) * (1.0 - TrooperRig.ease(since, air - 0.04, air + 0.04))
+	return lerpf(y, high + up * tau - 0.5 * GRAVITY * tau * tau - hips, flying)
 
 
 ## Anything but a carbine rides her down as the man on a strap can have it

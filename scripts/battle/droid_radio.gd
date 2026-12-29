@@ -161,12 +161,17 @@ func _spot() -> Vector2i:
 	var top := -INF
 	for c in steps:
 		var near := INF
-		var cov := 0
+		var cov := 0 if b.trench == null else Trenches.COVER
 		for m in men:
 			var d := Vector2(c).distance_to(Vector2(m.cell))
 			near = minf(near, d)
-			if d <= 10.0:
+			if d > 10.0:
+				continue
+			# (Round trenches the worst of it counts, and only against who can see it there.)
+			if b.trench == null:
 				cov = maxi(cov, b.cover(c, m.cell))
+			elif b.line_of_sight(c, m.cell):
+				cov = mini(cov, b.cover(c, m.cell))
 		var s := cov * 0.5 - absf(near - 9.0) * 2.0 - int(steps[c]) * 0.2
 		if s > top:
 			top = s

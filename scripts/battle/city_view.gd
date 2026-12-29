@@ -32,6 +32,7 @@ const STYLES := {
 	"christophsis": {"stone": "concrete_slab_wall", "skin": "a8b8d4", "round": 0.0, "wall": "2c3a50", "lit": "9adcff", "lit2": "d8f4ff", "lights": 0.4, "tall": 1.3, "kinds": [1, 0, 3, 1], "road": "8c98b0", "slab": "a8b8d4", "drift": 0.22, "deep": "061420", "shallow": "1c4664"},
 	"mygeeto": {"stone": "concrete_wall_006", "skin": "ccd8e8", "round": 0.0, "wall": "5c6a7a", "lit": "ffd8a0", "lit2": "a8dcff", "lights": 0.3, "tall": 1.0, "kinds": [0, 3, 1], "road": "a0acbc", "slab": "c0ccdc", "drift": 0.55, "deep": "0c1e2c", "shallow": "4a7088"},
 	"umbara": {"stone": "concrete_wall_004", "skin": "7c78a0", "round": 0.15, "wall": "1c1a2a", "lit": "a890ff", "lit2": "70f0ff", "lights": 0.42, "tall": 1.15, "kinds": [1, 3, 2, 1], "road": "7c7890", "slab": "8c88a8", "drift": 0.3, "deep": "0a0818", "shallow": "2c2458", "wet": 0.3},
+	"mimban": {"stone": "old_stone_wall", "skin": "908a7e", "round": 0.1, "wall": "3c382f", "lit": "ffb464", "lit2": "ffe0b0", "lights": 0.14, "tall": 0.55, "kinds": [0, 3, 2], "road": "8a8272", "slab": "888072", "drift": 0.6, "deep": "14110b", "shallow": "3e3524", "wet": 0.35},
 	"kamino": {"stone": "concrete_wall_006", "skin": "e0ecf8", "round": 0.55, "wall": "4c5660", "lit": "c8f0ff", "lit2": "ffffff", "lights": 0.4, "tall": 0.9, "kinds": [2, 3, 2], "road": "98a4b0", "slab": "b8c4d0", "drift": 0.0, "deep": "05101a", "shallow": "18384a", "wet": 0.6},
 	"coruscant": {"stone": "concrete_wall_006", "skin": "a8a8b4", "round": 0.0, "wall": "2c303c", "lit": "ffb866", "lit2": "8cd0ff", "lights": 0.4, "tall": 1.4, "kinds": [0, 3, 0, 1], "road": "9c9ca4", "slab": "a8a8b0", "drift": 0.0, "deep": "080e14", "shallow": "203440"},
 	"outpost": {"stone": "concrete_slab_wall", "skin": "e0ccb0", "round": 0.1, "wall": "5a4e40", "lit": "ffc888", "lit2": "a8d8ff", "lights": 0.24, "tall": 0.75, "kinds": [0, 3, 2], "road": "a49a8c", "slab": "c8b8a0", "drift": 0.42, "deep": "0e1614", "shallow": "30443c"},
@@ -540,6 +541,11 @@ func blow_bridge(hits: Array) -> float:
 				continue
 			if is_instance_valid(v.label):
 				(v.label as Node3D).hide()
+			view.at_rest(v)
+			if is_instance_valid(v.get("rag")):
+				for n: Node3D in (v.rag as Ragdoll).dropped:
+					if is_instance_valid(n) and not n is BoneAttachment3D:
+						_sink(n, randf_range(0.0, 0.25))
 			var wreck = v.get("wreck")
 			_sink(wreck if is_instance_valid(wreck) else v.node, randf_range(0.0, 0.25)))
 	for i in _spans.size():
@@ -584,6 +590,16 @@ func _drown(u: Dictionary) -> void:
 		return
 	view.after(0.35, func():
 		if not is_instance_valid(v.node):
+			return
+		var rag = v.get("rag")
+		if is_instance_valid(rag):
+			# (Limp, he falls by himself once there is nothing under him.)
+			(rag as Ragdoll).falls_through()
+			view.after(0.75, func():
+				if is_instance_valid(v.node):
+					splash(Vector3(v.node.position.x, WATER, v.node.position.z), 0.6)
+					v.node.hide()
+					(rag as Ragdoll).clear_up())
 			return
 		var tw: Tween = v.node.create_tween()
 		tw.tween_property(v.node, "position:y", WATER - 1.6, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

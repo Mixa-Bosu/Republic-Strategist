@@ -3,6 +3,34 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.234.1 (Dec 29): The rocket B2's arm when it falls
+- Its launcher arm jumped down in one frame when it was shot while aiming, and the rocket hung loose for that frame. The arm now falls with it, rocket in the tube.
+
+## v0.234 (Dec 29): The rocket B2
+Casper: "how about a rocket b2 battle droid?", and he picked the one with the launcher arm.
+
+- **A super battle droid with a rocket launcher for a left hand.** On its turn it marks a red zone, 3x3 tiles, and the rocket lands when your turn is over.
+  - **Damage:** 4 in the middle, 2 round it. Cover in the zone breaks, and droids standing there are hit too.
+  - **Stop it:** destroy it, stun it or knock it off its tile, and there is no rocket.
+  - **2 rockets a fight,** never two turns running. The rest of the time it shoots like any B2, and it can't aim at anybody 2 tiles away or closer.
+  - Health: 5, like any B2.
+- **Where:** heavily held worlds, and most others once you have ten fights behind you. One a fight at most. The landing screen names it.
+- **The camera comes in** when it takes aim, and again when it fires and the rocket flies.
+- Your men shout "Rocket!", call it out when they first see one, and have something to say when it goes down.
+- Ordinary B2s no longer wear its paint. One in four did.
+- The dev menu can put one in a test battle.
+
+## v0.233 (Dec 28): Men and droids go limp when they fall
+Casper: "Clones and droids "B" option but the droids blow to bits if you use explosives".
+
+- **Clones go limp** where they're hit, in every ground battle. Shot on the run, he goes on falling the way he was running. On a slope he lies along it, against a rock he leans on it. A grenade throws him.
+  - His rifle drops out of his hands and lands beside him. It vanished before.
+  - If he falls over a barrier he slides off it, so a medic can reach him.
+- **Droids go limp from blasters** and lie there smoking. **Explosives still blow them to bits:** grenades, rockets, tanks, shells from the air.
+- **Medic, dragging and getting up** go from however he lies. He was turned into one fixed pose first. When he's saved he gets up from there, and his feet no longer slide at the end.
+- Fixed: a clone who was saved stood up straight for one frame before he got up.
+- Ten droids falling in the same moment cost under 1 ms a frame.
+
 ## v0.232 (Dec 28): Your ship, her cockpit, the droid hangar, and a Picture setting
 The four bigger ones from the same list ("Animations/Assets not looking smooth, blending in or overall looking low effort"). Casper saw the pictures first and picked "All four".
 
