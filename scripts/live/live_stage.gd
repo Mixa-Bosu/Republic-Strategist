@@ -1332,6 +1332,17 @@ func _box_of(m: LiveMan) -> LiveBox:
 	return b
 
 
+## Is somebody as near as that, right in front of him?
+func _before(m: LiveMan, near: float) -> bool:
+	for o: LiveMan in men.values():
+		if o == m or o.rig == null or not o.rig.is_visible_in_tree():
+			continue
+		var d := m.rig.global_transform.affine_inverse() * o.rig.global_position
+		if d.z > 0.0 and Vector2(d.x, d.z).length() < near and absf(d.x) < d.z:
+			return true
+	return false
+
+
 ## He talks with his hands, and his head goes with it.
 func _talks(m: LiveMan, text: String) -> void:
 	if m.man == null:
@@ -1345,6 +1356,8 @@ func _talks(m: LiveMan, text: String) -> void:
 	var g := GesturePick.for_line(text)
 	if m is ShipCaller:
 		g = (m as ShipCaller).hands(g)
+	elif g == "gest/hands_forward" and _before(m, 0.95):
+		g = "gest/acknowledging"          # (both hands out would be in the other one's face)
 	if m.comms != null and m.comms.busy():
 		# (one hand at his helmet: he doesn't wave the other one about, his head has to do)
 		if m.body != null:

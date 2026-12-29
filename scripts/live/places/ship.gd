@@ -769,9 +769,9 @@ func _marks() -> void:
 	_spot("rifles", ax(3.75, 10.4), ax(3.0, 10.4))
 	_seat("post_rook", ax(6.31, 10.55), ax(5.0, 10.55), "leaning", "lean")
 	# --- Rook's story (story/ridge): before whoever sits on the bench, and by the rack with his back to the door
-	_spot("lock_before", ax(3.85, 12.4), ax(4.8, 12.4))
+	_spot("lock_before", ax(3.77, 12.4), ax(4.8, 12.4))
 	_spot("lock_in", ax(3.55, 12.10), ax(3.8, 10.7))
-	_spot("lock_rack", ax(3.78, 10.62), ax(3.0, 10.35))
+	_spot("lock_rack", ax(3.93, 10.67), ax(3.1, 10.38))
 	_spot("by_chime", Vector3(-1.72, 0, -1.62), Vector3(-0.8, 0, -0.75))
 	_spot("ridge_vale", Vector3(0.10, y, -1.72), Vector3(0.0, 0, 0))              # Vale with his folder, and beside him
 	_spot("ridge_rook", Vector3(1.12, y, -1.48), Vector3(0.0, 0, 0))
