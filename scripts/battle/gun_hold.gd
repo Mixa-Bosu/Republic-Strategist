@@ -42,6 +42,7 @@ var haste := 1.0                 ## how much faster than INTO he puts his pistol
 ## (metres over his boots; 0 = nothing in the way). `reach` in Guns.LIST is as
 ## high as he gets it.
 var clear := 0.0
+var heave := OVER                ## ... and how far up he may get it (over the bags of a trench: to his shoulder)
 
 ## Firing something big, he is pushed back and has to fight its muzzle down (0
 ## to 1 or so; `shove`, `climb` in Guns.LIST).
@@ -587,7 +588,7 @@ func _carry(g: Held, h: Dictionary, f: Transform3D, dt: float, w: float, aim: Ve
 		_tip = lift.x * TrooperRig.ease(_lifted)
 		tip = _tip
 	else:
-		target.y += clampf(clear - _bore(f * target), 0.0, OVER) * TrooperRig.ease(minf(1.0, w * 1.5))
+		target.y += clampf(clear - _bore(f * target), 0.0, heave) * TrooperRig.ease(minf(1.0, w * 1.5))
 		var under := clear - _bore(f * g.at)
 		# As steep as it takes for the barrels' end to stay above the edge.
 		var up_it := clampf(asin(clampf((under + 0.06) / (0.8 * rig.size()), 0.0, 0.92)) / (PI * 0.5), 0.0, 0.75) if under > 0.0 else 0.0
