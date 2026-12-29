@@ -2,6 +2,10 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.241.2 (Dec 29): Boots on Anaxes
+- Chapter 2 is called "Boots on Anaxes" now, on its title card, in the crew records and over the checklist at the holotable. It was "First mission: Anaxes".
+- While you fight for the space over Anaxes the checklist carries that chapter's own name, "Retake the orbit".
+
 ## v0.241.1 (Dec 29): The projector needs two goes
 The title cards come out of an old holotable projector now.
 

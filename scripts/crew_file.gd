@@ -21,7 +21,7 @@ const ORDER := ["minks", "uro", "rook", "hunker", "tessek", "pike", "vale", "chi
 ## (Prologue's, then ChipStory's).
 const MAIN := [
 	{"title": "Aboard the Bastion", "pic": "bastion_corridor.jpg", "steps": ["rescue", "setup", "sabotage"]},
-	{"title": "First mission: Anaxes", "pic": "anaxes_outpost.jpg", "steps": ["outpost", "foothold", "runner"]},
+	{"title": "Boots on Anaxes", "pic": "anaxes_outpost.jpg", "steps": ["outpost", "foothold", "runner"]},
 	{"title": "Retake the orbit", "pic": "anaxes_orbit.jpg", "steps": ["skies", "space", "board"]},
 	{"title": "Hold Anaxes", "pic": "anaxes_canyon.jpg", "steps": ["noticed", "dig_in", "defend", "free"]},
 	{"title": "The full scan", "pic": "mixoo_medbay.jpg", "steps": ["scan", "scanning", "scan_result", "patrols_ask", "patrols"]},

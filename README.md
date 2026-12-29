@@ -167,7 +167,7 @@ No twists on this page, only where things stand.
 |                                  | Chapter |
 |---|:--|
 | <img src="docs/img/story/01.jpg" width="230" alt=""> | ✔ **1. Aboard the Bastion**<br>The 77th got you out. Now everybody wants to know what's in your head, you included.<br><sub>In the game since 0.49</sub> |
-| <img src="docs/img/story/02.jpg" width="230" alt=""> | ✔ **2. First mission: Anaxes**<br>One small ship, no fuel, and a droid outpost in the canyons.<br><sub>In the game since 0.49</sub> |
+| <img src="docs/img/story/02.jpg" width="230" alt=""> | ✔ **2. Boots on Anaxes**<br>One small ship, no fuel, and a droid outpost in the canyons.<br><sub>In the game since 0.49</sub> |
 | <img src="docs/img/story/03.jpg" width="230" alt=""> | ✔ **3. Retake the orbit**<br>Your first space battle, with Hunker talking you through it.<br><sub>In the game since 0.50</sub> |
 | <img src="docs/img/story/04.jpg" width="230" alt=""> | ✔ **4. Hold Anaxes**<br>They want it back. You have four turns to dig in.<br><sub>In the game since 0.50</sub> |
 | <img src="docs/img/story/05.jpg" width="230" alt=""> | ✔ **5. The full scan**<br>Cider puts you under the big scanner. It takes every bit of power the ship has.<br><sub>In the game since 0.51</sub> |

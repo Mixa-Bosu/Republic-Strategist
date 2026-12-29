@@ -731,12 +731,9 @@ static func _platform_goal() -> bool:
 	return platform_left() or (Game.battles.has(HOME) and String(Game.battles[HOME].get("lesson", "")) == "platform")
 
 
+## The heading over its checklist: the name of the chapter you're in.
 static func title() -> String:
-	if step() == "setup":
-		return "Aboard the Bastion"
-	if step() in ["dig_in", "defend"]:
-		return "Hold Anaxes"
-	return "First mission · Anaxes"
+	return String(CrewFile.MAIN[CrewFile.main_step()].title)
 
 
 # ================================================================ talks
