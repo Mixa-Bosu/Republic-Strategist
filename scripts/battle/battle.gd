@@ -195,12 +195,21 @@ func start_test(pid: String, rep: Array, cis: Array, sky := "") -> void:
 	test = true
 	boarding = {}
 	reserves.clear()
-	var defending: bool = Game.planets[pid].owner == Game.REPUBLIC
+	var defending := ours(pid)
 	next_mission = Mission.force if Mission.force != "" else Mission.pick("defend" if defending else "attack", false, ["", ""], pid)
 	_begin(pid, pid, "Test battle: %s (%s)" % [Game.planets[pid].name, "defence" if defending else "siege"], rep, cis)
 	_log_msg("Test battle: no XP, no losses. %s" % Mission.brief(mission.info))
 	_orbit_setup(pid, sky)
 	_opening_barrage(pid)
+
+
+## Do you hold the world they fight over? (A test fight says so itself.)
+func ours(pid: String) -> bool:
+	if not Game.planets.has(pid):
+		return false
+	if test and Mission.force_side != "":
+		return Mission.force_side == "defend"
+	return Game.planets[pid].owner == Game.REPUBLIC
 
 
 ## The detachment you picked at the gunship for the first fight ("" = everyone).
@@ -641,7 +650,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	next_op = {}
 	air = FieldAir.new(self)
 	if next_mission != "" and deck.is_empty() and Game.planets.has(pid) and not Terrain.biome(biome).get("indoor", false):
-		mission = SoiDiscs.new(self) if relief.get("job", {}).has("discs") else Mission.new(next_mission, self, Game.planets[pid].owner != Game.REPUBLIC or not op.is_empty())
+		mission = SoiDiscs.new(self) if relief.get("job", {}).has("discs") else Mission.new(next_mission, self, not ours(pid) or not op.is_empty())
 		if not relief.is_empty():
 			mission.known = String(_relief_row().get("known", "attack already under way"))
 			mission.edge = _relief_row().get("edge", {})
@@ -836,7 +845,7 @@ const BARRAGE := 2           # orbital hits
 
 ## Forward Observer: on a siege landing, ships hit the droids before you move.
 func _opening_barrage(pid: String) -> void:
-	if Game.planets.has(pid) and Game.planets[pid].owner == Game.REPUBLIC:
+	if ours(pid):
 		return
 	var s := _ally_perk(Game.REPUBLIC, "spot_barrage")
 	if s.is_empty():
@@ -1521,7 +1530,7 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 	u.hp += int(t.get("armour", 0))
 	# Class perks (Casper, round 15), and his own buttons. Droids have none.
 	if faction == Game.REPUBLIC and not droid:
-		perks.arm(u, Game.planets.has(planet_id) and Game.planets[planet_id].owner == Game.REPUBLIC)
+		perks.arm(u, ours(planet_id))
 	if t.get("boss", false):
 		# A Separatist general: tough, sharp-eyed and hits hard.
 		u.hp += 10
@@ -3754,7 +3763,7 @@ func _check_end(force: bool = false) -> bool:
 			view.die(mission.core)
 	# A stalemate counts as the defender holding.
 	if both:
-		winner = Game.REPUBLIC if Game.planets.has(planet_id) and Game.planets[planet_id].owner == Game.REPUBLIC else Game.CIS
+		winner = Game.REPUBLIC if ours(planet_id) else Game.CIS
 	if _ending:
 		return true
 	_ending = true
