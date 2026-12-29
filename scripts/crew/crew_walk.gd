@@ -31,7 +31,7 @@ const AWAY := 25000           # ms gone from the ship: they've all moved on when
 const CONSOLE := "walk/console"
 const READS := ["walk/pad", "walk/reading"]   # with a datapad in his hand
 const HANGING := ["gest/idle_neutral", "gest/idle_happy", "gest/idle_happy2", "gest/idle_sad", "gest/weight_shift", "unarmed_idle", "bored", "melee/idle", "melee/look", "melee/look2"]   # his arms hang free
-const LIT := {"war": 1, "hall": 16, "bunk": 16, "lock": 16, "med": 16, "mess": 16, "hangar": 1, "reactor": 32, "range": 1 << (RangeRoom.LAYER - 1), "cockpit": 1}
+const LIT := {"war": 1, "hall": 16, "bunk": 16, "lock": 16, "med": 16, "mess": 16, "hangar": 1, "reactor": 32, "range": 1 << (RangeRoom.LAYER - 1), "brig": 1 << (BrigRoom.LAYER - 1), "cockpit": 1}
 
 
 class Man:
@@ -69,6 +69,7 @@ class Man:
 	var bowed := 0.0           # degrees he leant forward by where he last sat or stood
 	var held := false          # you're talking to him
 	var brisk := false         # he's clearing the pad (make_way)
+	var most := INF            # m/s he goes at the most: there's somebody with him (BrigWalk)
 	var again := false         # his way goes where the craft on the pad stands now: another one as soon as he can
 	var busy := false          # he's in a chat, or on his way to one: he stays till it's over
 	var look := Vector3.INF    # something he turns to while he stands
@@ -216,6 +217,11 @@ func _floor_of(h: Dictionary, shuttle: bool) -> CrewPaths:
 
 static func _boxes_with(h: Dictionary, shuttle: bool) -> Array:
 	var fixed: Array = (h.boxes as Array).filter(func(b): return not b in h.gunship_boxes and not b in h.shuttle_boxes and not b in h.get("ring_boxes", []))
+	if h.has("brig_door"):
+		fixed.erase(h.brig_door.box)      # (it opens for whoever has business there)
+		for c in h.brig_cells.cells:
+			if not c.box in fixed:
+				fixed.append(c.box)
 	return fixed + (h.shuttle_boxes if shuttle else h.gunship_boxes)
 
 
@@ -534,11 +540,12 @@ func _find_men() -> void:
 		if m == null:
 			m = Man.new()
 			m.id = id
-			m.life = CrewLife.MEN[id] if CrewLife.MEN.has(id) else Aboard.life(id)
+			m.life = _life_of(id)
 			m.left = randf_range(10.0, 120.0)
 			men[id] = m
-		if Aboard.is_man(id) and (m.rig != rig or m.life.new != RankRules.unassigned(Aboard.trooper(id))):
-			m.life = Aboard.life(id)      # (another class, or he's one of the regiment now)
+		if int(m.life.get("duty", -1)) != Aboard.duty(id) or Aboard.is_man(id) and (m.rig != rig or m.life.new != RankRules.unassigned(Aboard.trooper(id))):
+			m.life = _life_of(id)      # (another class, he's one of the regiment now, or he has the duty in the brig)
+			m.left = minf(m.left, randf_range(4.0, 20.0))
 		if m.rig == rig and not m.moved:
 			continue
 		# (his old rig may be long gone: the room swaps them while you're down
@@ -563,11 +570,38 @@ func _find_men() -> void:
 		m.away = false
 
 
+func _life_of(id: String) -> Dictionary:
+	var life: Dictionary = CrewLife.MEN[id] if CrewLife.MEN.has(id) else Aboard.life(id)
+	return Aboard.on_guard(life, Aboard.duty(id))
+
+
 ## The room has stood somebody at another post (whose post is below decks
 ## depends on the lift). It counts from the next frame on.
 func moved(id: String) -> void:
 	if men.has(id):
 		men[id].moved = true
+
+
+## He has another post now ({at, face}, Aboard.lodgings), and goes there by
+## himself, soon.
+func repost(id: String, spot: Dictionary) -> void:
+	var m: Man = men.get(id)
+	if m == null or m.rig == null or m.post.is_empty():
+		return
+	var where := CrewLife.room_at(spot.at)
+	m.post = {"name": "post of " + id, "who": id, "room": where, "deck": CrewLife.deck_of(where), "at": spot.at, "face": spot.face, "kind": "stand",
+		"anim": "unarmed_idle", "cycle": [], "turn": 0.0}
+	_on_duty(m)
+	m.left = minf(m.left, randf_range(1.0, 6.0))
+
+
+## Is his post one of the brig's? Then he stands there as it says.
+func _on_duty(m: Man) -> void:
+	for p in places:
+		if p.has("guard") and (p.at as Vector3).distance_to(m.post.at) < 0.05:
+			m.post.guard = true
+			if p.has("watch"):
+				m.post.watch = true
 
 
 ## The crew, the men who have a body in the room (command_room._refresh_men),
@@ -608,6 +642,7 @@ func _learn_post(m: Man) -> void:
 	m.post = {"name": "post of " + m.id, "who": m.id, "room": where, "deck": m.deck, "at": r.position,
 		"face": r.position + ahead * 2.0, "kind": ("eat" if where == "mess" else "sit") if sits else ("lean" if r.anim == "leaning" else ("console" if r.anim == CONSOLE else "stand")),
 		"anim": anim, "cycle": cycle.duplicate(true), "turn": r.talk_turn}
+	_on_duty(m)
 	m.place = m.post
 	m.doing = STAY
 	m.clip = ""
@@ -725,7 +760,7 @@ func _free_places(m: Man, where: String) -> Array:
 	var long := m.rig != null and m.rig.outfit.contains("back=rocket")
 	var packed := m.rig != null and m.rig.has_pack()
 	return places.filter(func(p):
-		return p.room == where and p.name != m.place.name and not _shut(p) and (p.at as Vector3).distance_to(m.place.at) > 0.3 and not p.has("bed") and not (p.kind == "sit" and (long or packed and p.room == "bunk")) and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
+		return p.room == where and p.name != m.place.name and (not p.has("guard") or m.life.has("duty") and not (p.has("boss") and m.life.duty > 0)) and not _shut(p) and (p.at as Vector3).distance_to(m.place.at) > 0.3 and not p.has("bed") and not (p.kind == "sit" and (long or packed and p.room == "bunk")) and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
 
 
 ## A bunk for a man whose shift is over, if not too many are asleep already.
@@ -1116,6 +1151,8 @@ func _wear(m: Man, helmet: bool) -> void:
 
 ## Everybody somewhere new, all at once: while nobody was looking.
 func scatter() -> void:
+	if room._brig != null:
+		room._brig.scattered()
 	for m: Man in men.values():
 		if m.rig == null or m.busy and m.meal is CrewCards and not Game.cast_wounded(m.id):
 			continue      # (he's at cards with you, and you'll be right back)
@@ -1249,7 +1286,12 @@ func _step(m: Man, delta: float) -> void:
 		b.in_step = m.doing != RUN
 		b.lands = 0.02 if hurt(m.id) else 0.0      # (he's a little longer on his good leg)
 		b.still = false
-		b.floor_at = RoomDressing.floor_at if m.deck == "hub" and m.doing in [WALK, TURN] else Callable()   # (the step round the holotable)
+		b.floor_at = Callable()
+		if m.doing in [WALK, TURN]:
+			if m.deck == "hub":
+				b.floor_at = RoomDressing.floor_at      # (the step round the holotable)
+			elif m.deck == "hangar" and BrigRoom.has(m.rig.position):
+				b.floor_at = _brig_floor
 		# (on the edge of a bunk he sits forward, out from under the upper one)
 		b.bow = RoomDressing.BUNK_BOW if m.doing in [STAY, SETTLE] and m.place.kind in ["sit", "bunk"] and m.place.room == "bunk" else 0.0
 		if m.doing in [STAY, SETTLE]:
@@ -1636,7 +1678,14 @@ static func _ease(t: float) -> float:
 
 
 func _floor(m: Man, p: Vector2) -> float:
-	return RoomDressing.floor_at(p) if m.deck == "hub" else float(room._decks[m.deck].y)
+	if m.deck == "hub":
+		return RoomDressing.floor_at(p)
+	return _brig_floor(p) if m.deck == "hangar" else float(room._decks[m.deck].y)
+
+
+## The hangar's deck, with the brig's platform.
+func _brig_floor(p: Vector2) -> float:
+	return float(room._decks.hangar.y) + BrigRoom.floor_at(p)
 
 
 ## Turns him towards `want`, getting into it and out of it gently. Returns
@@ -1757,6 +1806,7 @@ func _walk(m: Man, delta: float) -> void:
 	var bend := CrewPaths.smooth(m.way, minf(m.gone + 0.9, m.total), m.total) - CrewPaths.smooth(m.way, minf(m.gone + 0.6, m.total), m.total)
 	if bend.length() > 0.05:
 		want *= 1.0 - 0.35 * clampf(absf(dir.angle_to(bend)) / 1.4, 0.0, 1.0)
+	want = minf(want, m.most)
 	var aside := 0.0
 	var you := false          # it's you he can't get past
 	for e in _others(m):
@@ -1814,7 +1864,7 @@ func _walk(m: Man, delta: float) -> void:
 		want = 0.0
 	if gap < INF:
 		want = minf(want, sqrt(2.0 * BRAKE * maxf(0.0, gap - 0.02)))
-	var waits := _at_lift(m) or gap < 0.1
+	var waits := _at_lift(m) or gap < 0.1 or m.most < 0.1
 	# (The stops are on one deck: the way to the lift is no line for them.)
 	if m.leg == "" and not m.via.is_empty() and m.via[0].deck == m.deck and m.total - m.gone < 4.0 and polite.in_line(m):
 		waits = true   # (he's next in the line)
@@ -2073,6 +2123,10 @@ func _others(m: Man) -> Array:
 			out.append([Vector2(r.position.x, r.position.z), Vector2.ZERO, false, 0.0])
 	if room.walking and room._deck == m.deck and not room._lifting:
 		out.append([Vector2(room._walk.pos.x, room._walk.pos.z), Vector2(room._walk.vel.x, room._walk.vel.z), true, 0.0])
+	if m.deck == "hangar" and room._brig != null and room._brig.walked != null:
+		var led: Array = room._brig.walked.body()
+		if not led.is_empty():
+			out.append(led + [false, 0.0])
 	return out
 
 
@@ -2490,7 +2544,7 @@ func _show(m: Man) -> void:
 			seen = _open("annex")
 		"med", "mess":
 			seen = _open(where)
-		"hangar", "reactor", "range":
+		"hangar", "reactor", "range", "brig":
 			var h: Dictionary = room._decks.hangar
 			seen = seen and (h.root as Node3D).visible and (where == "hangar" or (h[where] as Node3D).visible)
 		"cockpit":

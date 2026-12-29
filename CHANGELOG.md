@@ -2,6 +2,19 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.244 (Dec 29): The brig
+The brig is a room now, and somebody has to guard it.
+
+- **Behind the door on your right as you step out of the lift:** a passage with a scanner in it, then a round room with seven cells. A ray shield closes each one, orange with somebody behind it and yellow without. The painted freight lift that stood there never opened, and is gone.
+- **The platform in the middle** is where the detachment commander works. It has seven consoles, one for each cell, and a ring of screens over it. Press E at one to open or shut that cell; with somebody in it, that takes two Military Police on their feet.
+- **Your prisoners are people.** Admirals Vorrak, Karn, Kessin, Uln and Vessimo, Captain Teske and General Renn each have a face, a uniform and a way of passing the time, and they look at you when you come up to the shield. Press E there to decide what becomes of an admiral.
+- **The guard:** the brig wants one detachment with at least two Military Police in it. Give them the watch at the brig's door or in squad management. They stay aboard, stand at their posts and are in none of your missions until you relieve them. With somebody in the cells you can't go under two, and the watch can only be handed on to another detachment.
+- **No guard, no captures.** Boarding a flagship with a living admiral on it, the Emberwake and General Renn's hunt all wait for the brig. Everything else doesn't.
+- **Ransomed or handed over,** an admiral walks out between two guards, across the hangar and into the lift. Watch, if you like.
+- **Evidence:** what the guards took off a droid admiral, his memory core, stands behind glass in the passage.
+- **General Renn's talk** plays in the same room, with whoever else you've caught in the cells beside him.
+- The board over the lift says "Lift". The brig is on the comlink's map, and the Help page has its rules.
+
 ## v0.243 (Dec 29): Bring a medic
 One rule now for going down, the same in every ground fight: landings, boardings, operations, the fights beside other regiments, Corporal Soi's chapter and Rook's ridge.
 

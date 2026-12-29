@@ -152,13 +152,16 @@ static func _known() -> void:
 
 # ================================================================ men and ships
 
-## The men of the two escape pods, and two pilots for your wing.
+## The men of the two escape pods, and the brig's guard.
 static func _crew() -> void:
 	for pod in ["uro", "looker"]:
 		Pods.bring_home(pod)
 	var mixoo := Game.mixoo_ship()
-	for i in mini(2, Game.ship_capacity(mixoo) - Game.army_size(mixoo)):
-		_man(Game.reserves_of(mixoo), "private", "pilot")
+	var guard := Game.new_team(mixoo)
+	guard.name = "Brig guard"
+	guard.duty = Brig.DUTY
+	for rank in ["corporal", "private"]:
+		_man(guard, rank, "mp")
 	for sq in mixoo.squads:
 		for t in sq.troopers:
 			t.erase("wounded")
@@ -179,6 +182,10 @@ static func _ships() -> void:
 				_man(sq, String(row[0]) if k == 0 else String(RANKS[k]), String(row[1][k]))
 			Game._tag(sq)
 		Game.wing_of(a)
+	# Two pilots for your own wing.
+	for i in 2:
+		_man(Game.reserves_of(here[0]), "private", "pilot")
+	Game._tag(Game.reserves_of(here[0]))
 	# The first two men from Kamino, who have a scene of their own.
 	for k in Pods.FIRST_LADS:
 		here[0].squads[0].troopers[-1 - k].lad = k + 1

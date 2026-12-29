@@ -288,7 +288,9 @@ static func steps_left() -> Array:
 ## Your own men who can fly: without a pilot the story mission can't start.
 ## Nobody of the story: "one of the new men".
 static func pilots() -> Array:
-	return _flyers(func(t): return Classes.of(t) == "pilot")
+	var all := _flyers(func(t): return Classes.of(t) == "pilot")
+	var free := all.filter(func(t): return not Brig.on_duty(t))
+	return free if not free.is_empty() else all
 
 
 static func _flyers(is_one: Callable) -> Array:

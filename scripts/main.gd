@@ -205,11 +205,11 @@ func _ready() -> void:
 	brig = preload("res://scripts/brig_panel.gd").new()
 	brig.hide()
 	_ui.add_child(brig)
-	room.brig_requested.connect(func(): brig.open())
-	Game.prisoner_taken.connect(func(_id):
-		# Only pop up over the command room; otherwise the Brig button waits.
+	room.brig_requested.connect(func(id: String): brig.open(id))
+	Game.prisoner_taken.connect(func(id: String):
+		# Only pop up over the command room; otherwise he waits in his cell.
 		if room.visible and not room.covered.call():
-			brig.open())
+			brig.open(id))
 	# Chime's holonet office: all the world reputation and propaganda is his job,
 	# not Minks's.
 	office = HolonetOffice.new()
@@ -1217,7 +1217,7 @@ func _fill_landing(pid: String) -> void:
 			for t in sq.troopers:
 				if not t.get("wounded", false):
 					fit += 1
-			if fit == 0:
+			if fit == 0 or Brig.guards(sq):
 				continue
 			_landing_pick.add_item("Send %s (%s) from %s" % [sq.name, TeamStats.soldiers(sq, Muster.seats(pid, [Mission.for_world(pid)])), a.name])
 			_landing_pick.set_item_metadata(_landing_pick.item_count - 1, {"army": a.id, "squad": sq.name})

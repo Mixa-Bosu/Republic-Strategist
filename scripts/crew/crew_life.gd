@@ -252,6 +252,7 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 			out.append({"name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": e[2], "kind": "console" if e[0] == "hangar console" else "stand"})
 		for s in hangar.get("range_stops", []):
 			out.append((s as Dictionary).merged({"room": "range", "deck": "hangar"}))
+		out.append_array(hangar.get("brig_stops", []))
 	var cockpit: Dictionary = decks.get("cockpit", {})
 	if not cockpit.is_empty():
 		# (nobody sits in the co-pilot's seat)
@@ -285,18 +286,20 @@ static func mess(x: float, z: float) -> Vector3:
 
 
 static func deck_of(where: String) -> String:
-	return {"cockpit": "cockpit", "hangar": "hangar", "reactor": "hangar", "range": "hangar"}.get(where, "hub")
+	return {"cockpit": "cockpit", "hangar": "hangar", "reactor": "hangar", "range": "hangar", "brig": "hangar"}.get(where, "hub")
 
 
 ## Which room a point is in: "war", "hall", "bunk", "lock", "med", "mess",
-## "hangar", "reactor", "range" or "cockpit".
+## "hangar", "reactor", "range", "brig" or "cockpit".
 static func room_at(p: Vector3) -> String:
 	if p.y > 20.0:
 		return "cockpit"
 	if p.y < -20.0:
+		if BrigRoom.has(p):
+			return "brig"
 		if p.z > RangeRoom.BACK + 0.2:
 			return "range"
-		return "reactor" if p.z > ShipDecks.HG_BACK else "hangar"
+		return "reactor" if p.z > ShipDecks.HG_BACK and p.x < ReactorRoom.X.y + 0.3 else "hangar"
 	var out := p.dot(RoomDressing.wall_out(RoomDressing.SIDE_WALL))
 	if out > RoomDressing.HALL_END:
 		return "med"

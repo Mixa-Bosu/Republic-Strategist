@@ -216,6 +216,8 @@ static func pilots() -> Array:
 		if a.faction != Game.REPUBLIC or String(a.get("planet", "")) != at or Game.in_transit(a):
 			continue
 		for sq in a.squads:
+			if Brig.guards(sq):
+				continue
 			for t in sq.troopers:
 				if Classes.of(t) == "pilot" and String(t.get("cast", "")) == "" and not t.get("droid", false) and not t.get("wounded", false):
 					out.append(t)

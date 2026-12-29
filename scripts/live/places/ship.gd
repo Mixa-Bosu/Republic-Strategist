@@ -1,9 +1,10 @@
 extends LiveSet
 ## The Mixoo-1, all of her that people talk in, as one place: the war room with
 ## the holotable, the corridor, bunks, lockers, medbay and mess (the game's own
-## rooms, RoomDressing), the cockpit up the lift and the brig down it. You can
-## walk from any room to the next; the cockpit and the brig are a cut away, or a
-## ride ([walk X in_lift], then [put X cockpit_lift]).
+## rooms, RoomDressing), the cockpit up the lift and the brig behind the hangar
+## (BrigSet, only there when a scene begins in it). You can walk from any room
+## to the next; the cockpit is a cut away, or a ride ([walk X in_lift], then
+## [put X cockpit_lift]).
 ##
 ##   [place ship command]    where you begin: command corridor bunks lockers
 ##                           medbay mess brig cockpit
@@ -29,7 +30,7 @@ extends LiveSet
 ##              tank cabinet
 ##   mess       mess_in mess_1..24 (seats) hatch_1..3 cook drinks mess_window
 ##   cockpit    pilot copilot behind_pilot behind_copilot nav systems cockpit_lift
-##   brig       cell cell_front cell_left cell_right guard brig_desk brig_in brig_lift
+##   brig       cell cell_front cell_left cell_right guard brig_in brig_gate brig_desk
 ##   X_eyes     your eyes on seat or bed X: [view seat pilot_eyes]
 ##   post_ID    where he always is: minks chime vale bell soi rook cider marker
 ##              hunker (and ID by itself, as long as he isn't in the scene)
@@ -55,7 +56,7 @@ extends LiveSet
 ##                                      (`now`: it has already)
 ##   outside space|deep|canyon|dock     (dock: parked in the Bastion's hangar)
 ##   lift open|shut|auto                (it opens by itself for whoever is at it)
-##   cell open|shut                     the laser bars
+##   cell open|shut                     the shield of the cell before you
 ##   seat pilot|copilot front|cabin     turns the seat, and whoever sits in it
 ##   hold ID book|pad|mug|bar|off       in his hand (the book lies on his knees: ShipNames)
 ##   hold ID tray|trays                 in both hands, or on his knees when he sits
@@ -78,9 +79,6 @@ const TOP := 1.05                                  # the holotable's glass
 const HOLO_Y := 1.30                               # and the map over it
 const BLUE := Color(0.35, 0.75, 1.0)
 const COCKPIT_AT := Vector3(15.5, 0, 16.5)         # (put away behind the others: the walkers' plan is one floor)
-const BRIG_AT := Vector3(2.0, 0, 19.0)
-const BRIG := [2.7, 3.2, 3.0]                      # half its width, half its length, its height
-const CELL := Vector3(0.0, 0.0, -1.55)             # the cage, from the brig's middle
 const BORE := Vector2(-116.0, 116.0)              # the scanner's ring, in degrees from straight up
 const LAP := Vector3(0.0, 0.66, 0.27)               # of a man who sits: the book lies there
 const LIES := "life/lie_down"
@@ -104,7 +102,7 @@ const LIGHTS := {
 	# own light; the colour of the soft light; the holotable
 	"day": {"k": 1.0, "tint": Color(1, 1, 1), "glow": 1.0, "soft": 1.0, "rim": 0.62, "air": Color(1, 1, 1), "table": 1.0},
 	"quiet": {"k": 1.25, "tint": Color(0.66, 0.79, 1.0), "glow": 0.55, "soft": 2.7, "rim": 1.2, "air": Color(0.72, 0.86, 1.15), "table": 0.8},
-	"night": {"k": 0.36, "tint": Color(0.60, 0.74, 1.0), "glow": 0.22, "soft": 0.62, "rim": 0.46, "air": Color(0.72, 0.86, 1.15), "table": 0.8},      # (quiet, for the bunks: a small room)
+	"night": {"k": 0.36, "tint": Color(0.60, 0.74, 1.0), "glow": 0.22, "soft": 0.62, "rim": 0.46, "air": Color(0.72, 0.86, 1.15), "table": 0.8},      # (quiet, for the bunks and the brig)
 	"red": {"k": 0.72, "tint": Color(1.0, 0.20, 0.13), "glow": 0.55, "soft": 0.85, "rim": 0.6, "air": Color(1.7, 0.42, 0.34), "table": 0.8},
 	"low": {"k": 0.2, "tint": Color(0.56, 0.78, 1.0), "glow": 0.1, "soft": 0.45, "rim": 0.42, "air": Color(0.72, 0.9, 1.1), "table": 0.35},
 	"off": {"k": 0.0, "tint": Color(1, 1, 1), "glow": 0.0, "soft": 0.3, "rim": 0.34, "air": Color(0.8, 0.92, 1.1), "table": 0.0},
@@ -183,7 +181,7 @@ void fragment() {
 var info := {}                 # RoomDressing's
 var deck := {}                 # the cockpit's
 var room: Node3D               # the war room's node: every other room of the hub hangs in it
-var brig: Node3D
+var brig: BrigSet              # (null: no scene in there)
 var here := "war"              # the room the picture is in
 var holo: HoloMap
 
@@ -236,11 +234,7 @@ var _pipe: OmniLight3D
 var _ring_k := 0.0
 var _ring_want := 0.0
 var _ring_turn := 0.0
-var _bars: Node3D
-var _bars_lamp: Light3D
-var _bars_box: Array = []
 var _in_cell: ColdRennCell
-var _bars_on := true
 var _out := ""
 const YOURS := 1 << 12         # a layer only you are on, for that lamp
 var _down: OmniLight3D         # on you, as you go down
@@ -263,7 +257,8 @@ func build(args: Array) -> void:
 	_holotable()
 	_hub_boxes()
 	_cockpit()
-	_brig()
+	if not args.is_empty() and String(args[0]).to_lower() == "brig":
+		brig = BrigSet.make(self)
 	_scanner()
 	_melt_all()
 	_part_rooms()
@@ -283,7 +278,7 @@ func build(args: Array) -> void:
 		if w in ["space", "deep", "canyon", "dock"]:
 			outside(w)
 		elif w in ["quiet", "red", "low", "off", "dead"]:
-			lights("off" if w == "dead" else "night" if w == "quiet" and first == "bunks" else w, 0.0)
+			lights("off" if w == "dead" else "night" if w == "quiet" and first in ["bunks", "brig"] else w, 0.0)
 		elif w == "comms":
 			ColdComms.of(self)
 	if not "nomap" in words:
@@ -302,6 +297,8 @@ func _env() -> void:
 
 
 func _floor(p: Vector2) -> float:
+	if brig != null and BrigSet.has(Vector3(p.x, 0, p.y)):
+		return brig.floor_at(p)
 	return RoomDressing.floor_at(p)
 
 
@@ -384,94 +381,6 @@ func _cockpit() -> void:
 		_pilots[e[0]] = {"node": e[1], "yaw": PI, "want": PI, "at": COCKPIT_AT + (e[2] as Vector3)}
 
 
-## The brig: one small room with a lift door at one end and the droids' own
-## laser cage at the other (it came off a prison ship: assets/env/field).
-func _brig() -> void:
-	var w: float = BRIG[0]
-	var d: float = BRIG[1]
-	var h: float = BRIG[2]
-	brig = Node3D.new()
-	brig.name = "Brig"
-	brig.position = BRIG_AT
-	add_child(brig)
-	var slab := Models.mat(Color("181f29"), 0.5, 0.6)
-	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.5)
-	var trim := Models.mat(RoomDressing.TRIM, 0.6, 0.45)
-	RoomDressing._box(brig, Vector3(w * 2 + 0.4, 0.1, d * 2 + 0.4), Vector3(0, -0.06, 0), dark)
-	RoomDressing._box(brig, Vector3(w * 2 + 0.4, 0.1, d * 2 + 0.4), Vector3(0, h + 0.05, 0), slab)
-	for s in [-1.0, 1.0]:
-		RoomDressing._box(brig, Vector3(0.2, h, d * 2 + 0.4), Vector3(s * (w + 0.1), h / 2.0, 0), slab)
-		ShipKit.wall(brig, "WallBand_Straight", Vector3(s * w, 0, -d), Vector3(s * w, 0, d), Vector3(-s, 0, 0), "lock", h, 2.6)
-		RoomDressing._box(brig, Vector3(w - 0.75, h, 0.2), Vector3(s * (w + 0.75) / 2.0, h / 2.0, d + 0.1), slab)
-		ShipKit.wall(brig, "WallAstra_Straight_Flat", Vector3(s * 0.87, 0, d), Vector3(s * w, 0, d), Vector3.FORWARD, "lock", h, 2.6)
-		solid(BRIG_AT + Vector3(s * (w + 0.05), 0, 0), Vector3(0.3, 1, d * 2 + 0.4))
-		solid(BRIG_AT + Vector3(s * (w + 0.75) / 2.0, 0, d + 0.1), Vector3(w - 0.75, 1, 0.3))
-		solid(BRIG_AT + Vector3(s * 1.02, 0, d + 1.1), Vector3(0.24, 1, 1.9))
-	RoomDressing._box(brig, Vector3(1.5, h - 2.3, 0.2), Vector3(0, (h + 2.3) / 2.0, d + 0.1), slab)
-	RoomDressing._box(brig, Vector3(w * 2 + 0.4, h, 0.2), Vector3(0, h / 2.0, -d - 0.1), slab)
-	ShipKit.wall(brig, "WallAstra_Straight_Flat", Vector3(-w, 0, -d), Vector3(w, 0, -d), Vector3.BACK, "lock", h, 2.7)
-	solid(BRIG_AT + Vector3(0, 0, -d - 0.05), Vector3(w * 2 + 0.4, 1, 0.3))
-	solid(BRIG_AT + Vector3(0, 0, d + 2.2), Vector3(2.4, 1, 0.24))
-	ShipKit.deck(brig, "Platform_Metal2", Vector2(-w, -d), Vector2(w, d + 0.1), 0.012, "lock_deck", 1.8)
-	ShipKit.deck(brig, "Platform_DarkPlates", Vector2(-w, -d), Vector2(w, d), h - 0.015, "ceil", 1.8, true)
-	ShipKit.probe(brig, Vector3(0, h / 2.0, 0), Vector3(w * 2 + 0.2, h + 0.2, d * 2 + 0.2), Color("8a98a4"), 0.34)
-	# the lift it's reached by
-	ShipKit.casing(brig, null, "Cab", Vector3(0, 0, d - 0.03 + 0.1), 0.0, Color("66727f"), Color.WHITE, RoomDressing.ORANGE)
-	var leaves := ShipKit.leaves(brig, "Cab", Vector3(0, 0, d + 0.13), 1.5, Color("66717f"), RoomDressing.ORANGE, A_BIT)
-	RoomDressing.lift_car(brig, Vector3(0, 0, d + 1.18), 1.8, 2.5, 1.8)
-	ShipKit.control(brig, Vector3(-1.25, 1.3, d - 0.12), 0.0, Color("6d7a8a"), RoomDressing.ORANGE, 0, 4.0)
-	_lifts.append({"lift": {"leaves": leaves, "open": 0.0}, "at": Vector2(BRIG_AT.x, BRIG_AT.z + d), "out": Vector2(0, -1), "k": 0.0, "want": -1, "name": "brig"})
-	# the cage on its plinth, a dark hood over it
-	lathe([[1.32, 0.0], [1.32, 0.05], [1.22, 0.09], [0.0, 0.09]], ShipKit.dressed(trim), CELL, 0, 360, 48, brig)
-	lathe([[0.0, 0.0], [1.1, 0.0], [1.22, 0.16], [1.22, 0.5]], ShipKit.dressed(dark), CELL + Vector3(0, h - 0.42, 0), 0, 360, 48, brig)
-	lathe([[1.05, 0.0], [1.09, 0.012], [1.13, 0.0]], RoomDressing._emit(Color("ff4630"), 1.2), CELL + Vector3(0, 0.092, 0), 0, 360, 48, brig)
-	var cage := EnvProps.scene_part("field/prison_cell.glb", "prison_cell")
-	if cage != null:
-		brig.add_child(cage)
-		cage.position = CELL + Vector3(0, 0.09, 0)
-		_bars = cage.find_child("Lasers", true, false) as Node3D
-		for m: MeshInstance3D in cage.find_children("*", "MeshInstance3D", true, false):
-			for i in m.mesh.get_surface_count():
-				var b := m.get_active_material(i) as BaseMaterial3D
-				if b != null and b.resource_name == "aiLazerBolt":
-					# (green as a toy: here they burn amber)
-					m.set_surface_override_material(i, RoomDressing._emit(Color("ff9a3c"), 1.3))
-	# what feeds it
-	for s in [-1.0, 1.0]:
-		cable([CELL + Vector3(s * 0.7, 2.62, -0.6), CELL + Vector3(s * 1.2, 2.72, -1.0), CELL + Vector3(s * 1.7, 2.1, -1.42), CELL + Vector3(s * 1.75, 0.3, -1.45)], 0.035, null, brig)
-	# the guard's desk by the lift, a bench on the other side
-	var desk := Vector3(-w + 0.42, 0, 1.35)
-	RoomDressing._box(brig, Vector3(0.62, 0.9, 1.5), desk + Vector3(0, 0.45, 0), dark)
-	RoomDressing._box(brig, Vector3(0.66, 0.05, 1.54), desk + Vector3(0, 0.925, 0), trim)
-	ShipKit.strip(brig, "ShortWall_MetalPlates_Straight", desk + Vector3(0.315, 0, -0.75), desk + Vector3(0.315, 0, 0.75), Vector3.RIGHT, "lock", 0.88, 1.0, 1.5)
-	RoomScreens.crt(brig, desk + Vector3(-0.02, 0.95, -0.35), 4, Color(1.0, 0.45, 0.3), 5.0)
-	(brig.get_child(-1) as Node3D).rotation.y = -PI / 2.0
-	for k in 7:
-		RoomDressing._box(brig, Vector3(0.05, 0.02, 0.05), desk + Vector3(0.2, 0.96, 0.05 + k * 0.09), RoomDressing._emit([Color("ff4a3a"), Color("ffcf6a"), Color("e8eef5")][k % 3], 1.2))
-	solid(BRIG_AT + desk, Vector3(0.66, 1, 1.56))
-	var bench := Vector3(w - 0.42, 0, 1.2)
-	var b := ShipKit.prop(brig, "mess_table", "Bench", bench, PI / 2.0, Color(1.6, 1.6, 1.6))
-	if b != null:
-		b.scale *= Vector3(0.6, 1, 1.2)
-	solid(BRIG_AT + bench, Vector3(0.5, 1, 1.7))
-	ShipKit.board(brig, "Board12", "BRIG", Vector3(0, 2.62, d - 0.02), 0.0, Color("ff9a6a"))
-	# one hard light straight down on whoever is in it, red off the bars, and not much else
-	var key := ShipKit.spot(brig, CELL + Vector3(0, h - 0.45, 0), CELL, Color("dfeaff"), 5.5, 34.0, 4.2, true)
-	key.spot_attenuation = 0.6
-	_bars_lamp = ShipKit.lamp(brig, CELL + Vector3(0, 1.2, 0), Color("ff3a22"), 1.5, 3.4, false)
-	ShipKit.lamp(brig, Vector3(-1.2, h - 0.6, 1.7), Color("ffc890"), 1.1, 4.2, true)
-	ShipKit.lamp(brig, Vector3(1.4, 2.1, 0.6), Color("8fb4e8"), 0.55, 4.0, false)
-	ShipKit.ceiling_panel(brig, Vector3(-1.2, h - 0.02, 1.7), 0.5, 1.0, Color("ffdcb0"), 1.1)
-	for s in [-1.0, 1.0]:
-		RoomDressing._box(brig, Vector3(0.02, 0.02, d * 2 - 0.4), Vector3(s * (w - 0.13), 0.1, 0), RoomDressing._emit(Color("ff7a3a"), 0.7))
-	RoomDressing._set_layer(brig, RoomDressing.ANNEX_LAYER)
-	for l in brig.find_children("*", "Light3D", true, false):
-		(l as Light3D).light_cull_mask = A_BIT
-	for e in [[Vector3(0, 0, -0.84), Vector3(1.7, 1, 0.1)], [Vector3(0, 0, 0.84), Vector3(1.7, 1, 0.1)], [Vector3(-0.84, 0, 0), Vector3(0.1, 1, 1.7)], [Vector3(0.84, 0, 0), Vector3(0.1, 1, 1.7)]]:
-		solid(BRIG_AT + CELL + (e[0] as Vector3), e[1])
-		_bars_box = boxes[-1] if e[0] == Vector3(0, 0, 0.84) else _bars_box
-
-
 ## What belongs to the war room alone, so that it can be put away while the
 ## picture is somewhere else.
 func _part_rooms() -> void:
@@ -517,10 +426,10 @@ func _melt_all() -> void:
 			leave[n] = true
 	for k in _pilots:
 		leave[_pilots[k].node] = true
-	for n in [_bars, _arch, _table]:
+	for n in [_arch, _table]:
 		if n != null:
 			leave[n] = true
-	for e in [[info.annex, 5.6, [info.med]], [info.med, 9.0, []], [info.mess, 4.6, []], [deck.root, 9.0, []], [brig, 9.0, []], [room, 6.0, [info.annex, info.med, info.mess]]]:
+	for e in [[info.annex, 5.6, [info.med]], [info.med, 9.0, []], [info.mess, 4.6, []], [deck.root, 9.0, []], [room, 6.0, [info.annex, info.med, info.mess]]]:
 		var not_ := leave.duplicate()
 		for n in e[2]:
 			not_[n] = true
@@ -827,19 +736,6 @@ func _marks() -> void:
 		_spot(e[0], COCKPIT_AT + Vector3(e[1], 0, e[2]), COCKPIT_AT + Vector3(e[3], 0, e[4]))
 	for s in [-1.0, 1.0]:
 		_seat("nav" if s < 0.0 else "systems", COCKPIT_AT + Vector3(s * 1.32, 0, 0.62), COCKPIT_AT + Vector3(s * 2.2, 0, 0.62), "walk/console", "work")
-	# --- the brig
-	var cell := BRIG_AT + CELL
-	_spot("cell", cell + Vector3(0, 0.09, -0.05), cell + Vector3(0, 0, 3.0))
-	_seat("cell_sit", cell + Vector3(0.06, 0.09, -0.30), cell + Vector3(0.1, 0, 3.0))
-	_spot("cell_front", cell + Vector3(0.1, 0, 1.75), cell)
-	_spot("cell_left", cell + Vector3(-1.15, 0, 1.4), cell)
-	_spot("cell_right", cell + Vector3(1.2, 0, 1.45), cell)
-	_spot("cell_back", cell + Vector3(-1.75, 0, 0.6), cell)
-	_spot("guard", BRIG_AT + Vector3(1.55, 0, 2.55), cell)
-	_seat("brig_desk", BRIG_AT + Vector3(-1.62, 0, 1.45), BRIG_AT + Vector3(-3, 0, 1.45), "walk/console", "work")
-	_seat("brig_bench", BRIG_AT + Vector3(2.26, 0, 1.2), BRIG_AT + Vector3(0, 0, 1.0))
-	_spot("brig_in", BRIG_AT + Vector3(0, 0, 2.2), cell)
-	_spot("brig_lift", BRIG_AT + Vector3(0, 0, 4.4), cell)
 	# where your eyes are on a seat or in a bed: [view seat pilot_eyes]
 	for k in _seats:
 		var x: Transform3D = (marks[k] as Transform3D).orthonormalized()
@@ -919,7 +815,7 @@ func _cameras() -> void:
 	camera("med", ax(4.6, 16.25, 2.62), "lead", 60.0, _annex_area(-1.5, 5.5, 15.4, 21.4))
 	camera("mess", Vector3(10.5, 2.72, 4.15), "lead", 56.0, AABB(Vector3(8.6, -1, -4.6), Vector3(12.0, 6, 9.4)))
 	camera("cockpit", COCKPIT_AT + Vector3(1.95, 2.25, 2.75), "lead", 62.0, AABB(COCKPIT_AT + Vector3(-2.6, -1, -3.4), Vector3(5.2, 6, 8.8)))
-	camera("brig", BRIG_AT + Vector3(2.3, 2.62, 2.85), "lead", 58.0, AABB(BRIG_AT + Vector3(-3, -1, -3.5), Vector3(6, 6, 9.5)))
+	camera("brig", BrigSet.before(2.1, 9.4, 2.75), "lead", 58.0, AABB(BrigSet.before(-5.2, 0.0, -1.0), Vector3(10.4, 6, 10.4)))
 	# --- for a talk
 	camera("table", Vector3(2.5, 2.75, 4.4), Vector3(-0.25, 1.0, -0.4), 50.0)
 	# (you go down before the lift's side of the table, in a black cloak and little light: a lamp of its own)
@@ -997,10 +893,10 @@ func _cameras() -> void:
 	cams["screen"].thing = true
 	cams["boots"].thing = true
 	camera("screen_men", ax(1.55, 18.35, 1.8), ax(2.95, 20.9, 1.6), 46.0)
-	camera("cell", BRIG_AT + Vector3(1.65, 1.75, 2.2), BRIG_AT + CELL + Vector3(-0.1, 1.2, 0.3), 50.0)
-	camera("cell_low", BRIG_AT + Vector3(0.85, 1.3, 1.95), BRIG_AT + CELL + Vector3(-0.1, 1.38, 0.2), 46.0)
-	camera("cell_out", BRIG_AT + Vector3(-1.75, 1.62, -1.25), BRIG_AT + Vector3(0.35, 1.3, 0.75), 54.0)
-	camera("cell_in", BRIG_AT + CELL + Vector3(0.4, 1.98, -0.55), BRIG_AT + Vector3(0.0, 1.3, 1.2), 54.0)
+	camera("cell", BrigSet.before(1.65, 2.75, 1.75), BrigSet.before(-0.1, -0.55, 1.2), 50.0)
+	camera("cell_low", BrigSet.before(0.85, 2.5, 1.3), BrigSet.before(-0.1, -0.65, 1.38), 46.0)
+	camera("cell_out", BrigSet.before(-1.05, -1.3, 1.62), BrigSet.before(0.35, 1.3, 1.3), 54.0)
+	camera("cell_in", BrigSet.before(0.4, -1.4, 1.98), BrigSet.before(0.0, 1.9, 1.3), 54.0)
 	camera("seats", COCKPIT_AT + Vector3(0.1, 1.75, 0.55), COCKPIT_AT + Vector3(-0.35, 1.15, -2.2), 60.0)
 	camera("seats_front", COCKPIT_AT + Vector3(0.62, 1.72, -2.85), COCKPIT_AT + Vector3(-0.1, 1.12, -1.0), 58.0)
 	camera("yards", COCKPIT_AT + Vector3(0.0, 1.95, -3.45), COCKPIT_AT + Vector3(0.0, -3.6, -118.0), 36.0)
@@ -1013,8 +909,8 @@ func _cameras() -> void:
 
 func _light_parts() -> void:
 	for l: Light3D in find_children("*", "Light3D", true, false):
-		if l.light_cull_mask == 1 << 1:
-			continue                       # (the planet's sun)
+		if l.light_cull_mask == 1 << 1 or brig != null and brig.cells.rows.any(func(r): return r.lamp == l):
+			continue                       # (the planet's sun; the brig's red lamps are BrigCells')
 		var at := l.global_position
 		var in_ := room_of(at)
 		if l == info.get("window_glow"):
@@ -1121,6 +1017,8 @@ func _light_step(delta: float) -> void:
 				l.light_energy = float(e.e) * k
 				l.light_color = (e.col as Color) * (s.tint as Color)
 		l.visible = l.light_energy > 0.004
+	if brig != null:
+		brig.cells.dim(k)
 	for g in _glows:
 		var c: Color = g.col
 		var t := c * (s.tint as Color)
@@ -1641,15 +1539,8 @@ func cue(what: String, args := []) -> bool:
 			if a == "renn":
 				_renn()
 				return true
-			_bars_on = a != "open"
-			if _bars != null:
-				_bars.visible = _bars_on
-			if _bars_lamp != null:
-				_bars_lamp.visible = _bars_on
-			if not _bars_on:
-				boxes.erase(_bars_box)
-			elif not _bars_box in boxes:
-				boxes.append(_bars_box)
+			if brig != null:
+				brig.cells.open(BrigSet.CELL, a == "open")
 		"renn":
 			if _in_cell != null:
 				_in_cell.cue(args)
@@ -1685,9 +1576,9 @@ func cue(what: String, args := []) -> bool:
 
 ## Who sits in the cell a turn after Umbara (story/cold/brig).
 func _renn() -> void:
-	if men.has("renn") or _stage == null or _stage.men.has("renn"):
+	if brig == null or _stage == null or men.has("renn") or _stage.men.has("renn"):
 		return
-	_in_cell = ColdRennCell.new(self, brig, BRIG_AT + CELL, _bars, _bars_lamp)
+	_in_cell = ColdRennCell.new(self, brig)
 	acts.ticked.connect(_in_cell.tick)
 
 
@@ -1811,7 +1702,7 @@ func tick(delta: float) -> void:
 static func room_of(p: Vector3) -> String:
 	if absf(p.x - COCKPIT_AT.x) < 2.7 and p.z - COCKPIT_AT.z > -3.6 and p.z - COCKPIT_AT.z < 5.8:
 		return "cockpit"
-	if absf(p.x - BRIG_AT.x) < 3.0 and p.z - BRIG_AT.z > -3.6 and p.z - BRIG_AT.z < 6.0:
+	if BrigSet.has(p):
 		return "brig"
 	if absf(p.x) < 1.7 and p.z > 0.0 and p.z < 11.6:
 		return "war"                       # (the lift)
@@ -1830,7 +1721,7 @@ func _process(delta: float) -> void:
 	_behind_you.light_energy = move_toward(_behind_you.light_energy, 13.0 if _light_is == "quiet" and here == "war" else 0.0, delta * 13.0)
 	_behind_you.visible = _behind_you.light_energy > 0.01
 	_dress_men()
-	_sound.hear({"hall": "hall", "bunk": "bunks", "lock": "lockers", "med": "medbay", "brig": "lockers"}.get(here, here), delta)
+	_sound.hear({"hall": "hall", "bunk": "bunks", "lock": "lockers", "med": "medbay"}.get(here, here), delta)
 
 
 func _show() -> void:
@@ -1866,7 +1757,8 @@ func _show() -> void:
 			"cockpit":
 				(deck.root as Node3D).visible = see[k]
 			"brig":
-				brig.visible = see[k]
+				if brig != null:
+					brig.visible = see[k]
 	if here != _shadows_for:
 		_shadows_for = here
 		for e in _lamps:
@@ -1936,6 +1828,8 @@ func _open_doors(delta: float) -> void:
 		var k: float = d.k * d.k * (3.0 - 2.0 * d.k)
 		for l in d.leaves:
 			(l[0] as Node3D).position.x = lerpf(float(l[1]), float(l[2]), k)
+	if brig != null:
+		brig.tick(delta, walkers)
 	for l in _lifts:
 		var at: Vector2 = l.at
 		var near := walkers.any(func(w): return (w[0] as Vector2).distance_to(at) < 1.55)

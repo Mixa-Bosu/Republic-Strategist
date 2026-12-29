@@ -43,7 +43,9 @@ static func list(room_of: Callable) -> Array:
 	if Officers.open_posts() > 0:
 		out.append(_one("officer", "hangar", "Officer post open", "", false))
 	if not Game.prisoners().is_empty():
-		out.append(_one("brig", "hangar", "Admiral in the brig", "", false))
+		out.append(_one("brig", "brig", "Memory core in the brig" if Brig.only_cores() else "Admiral in the brig", "", false))
+	if not Brig.working() and Handbooks.known("mp") and (Brig.wanted() or not Brig.held().is_empty()):
+		out.append(_one("guard", "brig", Brig.problem(), "", false))
 	_crew(room_of, out)
 	if Envoy.there():
 		out.append(_one("envoy", "war", "Chime: requisition office open", "", false, Holonet.WHO))

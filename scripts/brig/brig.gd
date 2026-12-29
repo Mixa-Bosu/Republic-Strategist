@@ -1,0 +1,267 @@
+class_name Brig
+extends RefCounted
+## The Mixoo-1's brig: who guards it, who sits in it, and what can't be done
+## without it.
+##
+##   on duty   one detachment of the Mixoo-1's (sq.duty = "brig") with at least
+##             LEAST Military Police in it. The rest of it can be any class.
+##             They stay aboard: every list of men for a mission leaves them out
+##   working   two of those police fit for duty. Only then can anybody be taken
+##             alive: a living admiral or the Emberwake's captain (Game.
+##             prize_problem), General Renn (Cold.problem)
+##   cells     CELLS, one for each of the people there are to catch. Droid
+##             admirals leave a memory core and need none
+##
+## A tracker campaign has the figures you own and no others. With no police
+## among them and nobody who could be trained, two of the Coruscant Guard stand
+## in (lent).
+
+const DUTY := "brig"
+const LEAST := 2
+const CELLS := 7
+
+
+# ================================================================ the guard
+
+static func guards(sq: Dictionary) -> bool:
+	return String(sq.get("duty", "")) == DUTY
+
+
+## The detachment on duty ({} = nobody).
+static func squad() -> Dictionary:
+	for sq in Game.mixoo_ship().get("squads", []):
+		if guards(sq):
+			return sq
+	return {}
+
+
+## Is he one of the men on duty there?
+static func on_duty(t: Dictionary) -> bool:
+	return squad().get("troopers", []).any(func(m): return is_same(m, t))
+
+
+## Military Police in a detachment, wounded or not.
+static func police(sq: Dictionary) -> Array:
+	return sq.get("troopers", []).filter(func(t): return Classes.of(t) == "mp")
+
+
+## The men on duty in the order they get their posts: the commander, the police fit
+## for it, the rest.
+static func roster() -> Array:
+	var sq := squad()
+	var men: Array = sq.get("troopers", [])
+	if men.is_empty():
+		return []
+	var boss := Game.leader_of(sq)
+	var at := func(t: Dictionary) -> int:
+		if is_same(t, boss):
+			return 0
+		return 1 if Classes.of(t) == "mp" and not t.get("wounded", false) else 2
+	var out := []
+	for k in 3:
+		out.append_array(men.filter(func(t): return at.call(t) == k))
+	return out
+
+
+## Two of the Coruscant Guard stand in: too few police of your own, and nobody
+## who could become one.
+static func lent() -> bool:
+	if not Game.json_led or not Memories.had("guard"):
+		return false
+	var n := 0
+	for t in _ours() + Game.arrivals:
+		if Classes.of(t) == "mp" or Classes.can_pick(t):
+			n += 1
+			if n >= LEAST:
+				return false
+	return true
+
+
+## Every clone in your detachments, on whatever ship or world.
+static func _ours() -> Array:
+	var out := []
+	for a in Game.armies:
+		if a.faction == Game.REPUBLIC:
+			for sq in a.get("squads", []):
+				out.append_array(sq.troopers)
+	return out
+
+
+## Police on their feet and on duty.
+static func watch() -> int:
+	return LEAST if lent() else Game.patrol_mps(squad())
+
+
+static func working() -> bool:
+	return watch() >= LEAST
+
+
+## "Military Police: 1/2", and only the number once there are enough of them.
+static func counted(what := "Military Police") -> String:
+	var n := watch()
+	return "%s: %d" % [what, n] if n >= LEAST else "%s: %d/%d" % [what, n, LEAST]
+
+
+## Nobody can be locked up: why ("" = the brig works).
+static func problem() -> String:
+	return "" if working() else "Brig: Military Police %d/%d" % [watch(), LEAST]
+
+
+# ================================================================ who has the duty
+
+## Why this detachment can't take the duty ("" = it can).
+static func post_problem(a: Dictionary, sq: Dictionary) -> String:
+	if Game.phase != "campaign" or Prologue.active():
+		return "Not available in the first mission"
+	if a.is_empty() or not is_same(a, Game.mixoo_ship()):
+		return "Not aboard Mixoo-1"
+	if sq.get("spare", false):
+		return "Reserves: not a detachment"
+	var n := Game.patrol_mps(sq)
+	return "" if n >= LEAST else "Fit Military Police: %d/%d" % [n, LEAST]
+
+
+## This detachment takes the duty, from whoever has it. "" = done, else why not.
+static func post(a: Dictionary, sq: Dictionary) -> String:
+	var why := post_problem(a, sq)
+	if why != "":
+		return why
+	var was := squad()
+	if is_same(was, sq):
+		return ""
+	was.erase("duty")
+	sq.duty = DUTY
+	_forget(a, sq)
+	Game._log("Brig: %s on guard" % sq.name)
+	Game.queue_save()
+	Game.changed.emit()
+	return ""
+
+
+## Whatever they were picked for goes to somebody else.
+static func _forget(a: Dictionary, sq: Dictionary) -> void:
+	for pid in Game.landing_choice.keys():
+		if int(Game.landing_choice[pid].army) == int(a.id) and String(Game.landing_choice[pid].squad) == String(sq.name):
+			Game.landing_choice.erase(pid)
+	var fly: Array = a.get("wing", {}).get("pilots", [])
+	for t in sq.troopers:
+		fly.erase(int(t.uid))
+
+
+## The brig can't be closed: why ("" = it can).
+static func close_problem() -> String:
+	var n := held().size()
+	return "" if n == 0 else "Prisoners in the cells: %d" % n
+
+
+## Everybody out of it goes back to being an ordinary detachment.
+static func close() -> String:
+	var why := close_problem()
+	if why != "":
+		return why
+	var sq := squad()
+	if not sq.is_empty():
+		sq.erase("duty")
+		Game._log("Brig closed: %s off guard" % sq.name)
+		Game.queue_save()
+		Game.changed.emit()
+	return ""
+
+
+## Why he can't be taken off guard, or stop being police ("" = he can): the
+## detachment on duty never has fewer than two of them. `for_him`: who takes his place.
+static func leave_problem(t: Dictionary, for_him := {}) -> String:
+	if Classes.of(t) != "mp" or not on_duty(t):
+		return ""
+	var left := police(squad()).filter(func(m): return not is_same(m, t)).size()
+	if not for_him.is_empty() and Classes.of(for_him) == "mp":
+		left += 1
+	return "" if left >= LEAST else "Brig: at least %d Military Police" % LEAST
+
+
+# ================================================================ who sits in it
+
+## Everybody locked up in it: [{id, name, who, kind, cell}], by cell (from 0).
+## kind: "admiral" (Game.prisoners; you decide what becomes of him), "captain"
+## (Teske of the Emberwake), "general" (Renn)
+static func held() -> Array:
+	var out := []
+	for id in Game.prisoners():
+		var a: Dictionary = Admirals.by_id(id)
+		if not a.droid:
+			out.append({"id": id, "name": a.name, "who": a.who, "kind": "admiral"})
+	if String(Game.sides.get("ember", {}).get("captain", "")) == "caught":
+		out.append({"id": "teske", "name": Emberwake.CAPTAIN, "who": "Emberwake", "kind": "captain"})
+	if Cold.over():
+		out.append({"id": "renn", "name": "General Renn", "who": "Umbara", "kind": "general"})
+	_give_cells(out)
+	out.sort_custom(func(x, y): return int(x.cell) < int(y.cell))
+	return out
+
+
+## The droid admirals' memory cores in the evidence locker.
+static func cores() -> Array:
+	return Game.prisoners().filter(func(id): return Admirals.by_id(id).droid)
+
+
+## Is a droid's core all that waits for your decision?
+static func only_cores() -> bool:
+	return not cores().is_empty() and cores().size() == Game.prisoners().size()
+
+
+## Everybody keeps the cell he was put in (Game.flags.brig_cells: id -> cell).
+## The one opposite the door is Renn's.
+static func _give_cells(all: Array) -> void:
+	var had: Dictionary = Game.flags.get("brig_cells", {})
+	var now := {}
+	for e in all:
+		if e.id == "renn":
+			now[e.id] = CELLS / 2
+		elif had.has(e.id):
+			now[e.id] = int(had[e.id])
+	for i in [2, 4, 1, 5, 0, 6, 3]:
+		for e in all:
+			if not now.has(e.id) and not i in now.values():
+				now[e.id] = i
+	for e in all:
+		e.cell = int(now.get(e.id, 0))
+	if now.hash() != had.hash():
+		Game.flags.brig_cells = now
+
+
+# ================================================================ what waits for it
+
+## Somebody to be taken alive aboard this ship adrift?
+static func catch_on(d: Dictionary) -> bool:
+	return d.has("leader") and not d.get("leader_gone", false) and not bool(d.leader.get("droid", false)) \
+		and (String(d.get("admiral", "")) != "" or d.has("story"))
+
+
+## Something you could do now, if you had a brig for it.
+static func wanted() -> bool:
+	return not working() and (Cold.open() and Cold.step() == "" or Game.derelicts().any(catch_on))
+
+
+## The way there, for the goal list: [{text, done, act}].
+static func objectives() -> Array:
+	if not wanted() or Game.phase != "campaign":
+		return []
+	var out := []
+	var all := police({"troopers": _ours()}).size()
+	if not Handbooks.known("mp"):
+		out.append({"text": "Military Police: your memories", "done": false, "act": ""})
+	elif all < LEAST:
+		out.append({"text": "Military Police: %d/%d trained" % [all, LEAST], "done": false, "act": "lockers"})
+	elif _aboard() < LEAST:
+		out.append({"text": "Military Police aboard Mixoo-1: %d/%d" % [_aboard(), LEAST], "done": false, "act": "teams"})
+	else:
+		out.append({"text": "Brig: put a detachment on guard, Military Police %d/%d" % [watch(), LEAST], "done": false, "act": "brig"})
+	return out
+
+
+## Police aboard the Mixoo-1, in whatever detachment.
+static func _aboard() -> int:
+	var n := 0
+	for sq in Game.mixoo_ship().get("squads", []):
+		n += police(sq).size()
+	return n

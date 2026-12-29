@@ -277,9 +277,14 @@ func start_boarding(a: Dictionary, e: Dictionary) -> void:
 	boarding = e
 	var rep := []
 	reserves[a.id] = []
+	# (The brig's guard stays at the cells, unless there is nobody else.)
+	var fit := func(t: Dictionary) -> bool: return not t.get("wounded", false)
+	var alone: bool = not a.squads.any(func(sq): return not Brig.guards(sq) and sq.troopers.any(fit))
 	for sq in a.squads:
-		for t in sq.troopers:
-			if not t.get("wounded", false):
+		for t in sq.troopers.filter(fit):
+			if Brig.guards(sq) and not alone:
+				reserves[a.id].append(t)
+			else:
 				rep.append({"t": t, "army": a.id})
 	var foes := []
 	var names := ["Weequay Raider", "Trandoshan Brute", "Nikto Cutthroat", "Klatooinian Gunner", "Rodian Slicer", "Pirate Droid"]

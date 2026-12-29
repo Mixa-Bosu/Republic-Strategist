@@ -223,7 +223,7 @@ const SECTIONS := [
 		{"who": "Berk Gedik", "url": SK + "berkgedik", "works": [["Food cart", "Street Food Vendor Challenge - Kokorec", SKM + "street-food-vendor-challenge-kokorec-141db37d07fc4ccba84ab5f38a8181b5", BY4]]},
 		{"who": "SebastianSosnowski", "url": SK + "SebastianSosnowski", "works": [["Crystals", "Crystal", SKM + "crystal-dc521f0925fb4f67b969d53e001d5bfe", BY4]]},
 		{"who": "Mehdi Shahsavan", "url": SK + "ahmagh2e", "works": [["Lift doors", "Elevator room Building", SKM + "elevator-room-building-d1894b85f52746058865a44bc4253dc7", BY4]]},
-		{"who": "Microsoft Rocketbox", "url": "https://github.com/microsoft/Microsoft-Rocketbox", "works": [["Townspeople and scientists, in our own clothes", "Microsoft Rocketbox avatars", "https://github.com/microsoft/Microsoft-Rocketbox", MIT]]},
+		{"who": "Microsoft Rocketbox", "url": "https://github.com/microsoft/Microsoft-Rocketbox", "works": [["Townspeople, scientists and prisoners, in our own clothes", "Microsoft Rocketbox avatars", "https://github.com/microsoft/Microsoft-Rocketbox", MIT]]},
 		{"who": "vrimen", "url": SK + "vrimen", "works": [["A port worker", "Just man", SKM + "just-man-e77a26778dc14b3c8f4838fe6a827dc3", BY4]]},
 		{"who": "DEYMAR", "url": SK + "deymar", "works": [["A port worker's clothes", "working sci-fi uniform+rig metahuman", SKM + "working-sci-fi-uniformrig-metahuman-3d473cb93b42434e984616279086281f", BY4]]},
 		{"who": "tegnemaskin", "url": SK + "tegnemaskin", "works": [["Comms mast", "Star Wars Short-Range Antenna", SKM + "star-wars-short-range-antenna-89f338998ae84e318aa36bbf1d29d255", BY4], ["Moisture vaporators", "Star Wars Moisture Vaporator", SKM + "star-wars-moisture-vaporator-acf6211d84eb4a46bb38c9a321771826", BY4], ["Barrels", "Star Wars Barrel L", SKM + "star-wars-barrel-l-8646c0930a6c43bea75cbdf34812e3d2", BY4], ["Small barrels", "Star Wars Steel Barrel S", SKM + "star-wars-steel-barrel-s-f8451c6175144fb491f8c42db8d07220", BY4], ["Orange crates", "Star Wars Beveled Crate S", SKM + "star-wars-beveled-crate-s-4bd794e931414a79bdacc83e439da6d4", BY4], ["Cooling crates", "Star Wars Crate Cooler M", SKM + "star-wars-crate-cooler-m-3444fba1f62a45abb905fd71da1a4331", BY4]]},
@@ -238,6 +238,7 @@ const SECTIONS := [
 
 	{"id": "ship", "icon": "bed", "name": "Aboard the Mixoo-1", "sub": "Cut down, some repainted", "people": [
 		{"who": "eemil", "url": SK + "EmilSc", "works": [["Holotable", "ISD Bridge Holotable | Starwars", SKM + "isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3", BY4]]},
+		{"who": "LarsH.", "url": SK + "LarsH.", "works": [["Heads of three prisoners, reshaped", "Star Wars Male Duros", SKM + "star-wars-male-duros-2303beec82a3413e86421bb987042383", BY4]]},
 		{"who": "Igor_K.", "url": SK + "Igor_K.", "works": [["Lockers", "Sci-Fi Locker", SKM + "sci-fi-locker-d094c872f8724aa3aba90d04b3bd73cf", BY4]]},
 		{"who": "Ragnarrokk", "url": SK + "Ragnarrokk", "works": [["Bunks", "SCI-FI Bed", SKM + "sci-fi-bed-9f94c0a097814596aa3f1f8ecae73fc7", BY4]]},
 		{"who": "CobbleGames", "url": SK + "cobblegames", "works": [["Medbay bed", "Hospital Bed", SKM + "hospital-bed-02ab679ff3f24018a8bcaf30b3b2cd47", BY4]]},

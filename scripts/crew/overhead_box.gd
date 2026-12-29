@@ -78,7 +78,7 @@ func _init() -> void:
 	texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	offset = Vector2(0, SIZE.y - 18)     # the point's end is this node
 	render_priority = 10
-	layers = 1 | 16 | 32 | 1 << (RangeRoom.LAYER - 1)
+	layers = 1 | 16 | 32 | 1 << (RangeRoom.LAYER - 1) | 1 << (BrigRoom.LAYER - 1)
 	visible = false
 
 

@@ -175,6 +175,7 @@ func _ready() -> void:
 	])
 	_section(body, "SQUADRONS & ADMIRALS (v0.23.1)", [
 		["Add 4 pilots", _add_pilots, "Four throwaway Pilot clones board your first carrier, to try assigning pilots to her dedicated squadron (Ships tab, Tactics)."],
+		["Staff the brig", _staff_brig, "Two Military Police on guard in the brig, two new men if you have none."],
 		["Capture an admiral", _capture_admiral, "A Separatist admiral lands in your brig: hand them to Intelligence or ransom them."],
 		["Admiral grudge", _grudge, "Every living admiral remembers being beaten by your fighters and brings the counter next time."],
 		["Squadron +5 XP", _wing_xp, "Your first carrier's dedicated squadron gains 5 XP. At 30 it makes Ace and earns a callsign."],
@@ -756,6 +757,7 @@ func _cold_start() -> String:
 		Game.flags["lift_turn"] = Game.turn
 	Game.sides.veteran = {"step": "general"}
 	Game.sides.erase("cold")
+	_staff_brig()
 	Game.changed.emit()
 	if Cold.problem() != "":
 		return Cold.problem()
@@ -1846,6 +1848,26 @@ func _add_pilots() -> String:
 	a.squads.append(sq)
 	Game.changed.emit()
 	return "Four pilots boarded %s. Assign them under Fighters on her page." % a.name
+
+
+## Two Military Police on guard in the brig, if there's nobody: men you have, or
+## two new ones.
+func _staff_brig() -> String:
+	if Brig.working():
+		return "On guard: %s, Military Police %d." % [Brig.squad().get("name", "Coruscant Guard"), Brig.watch()]
+	var ship := Game.mixoo_ship()
+	if ship.is_empty():
+		return "No Mixoo-1 in this campaign."
+	Handbooks.open("mp", true)
+	var sq := Brig.squad()
+	if sq.is_empty():
+		sq = Game.new_team(ship)
+		sq.duty = Brig.DUTY
+	while Game.patrol_mps(sq) < Brig.LEAST:
+		sq.troopers.append({"name": CloneNames.roll(), "num": CloneNames.number(), "rank": "private", "role": "", "cls": "mp", "reg": Regiments.HOME, "knows": ["mp"]})
+	Game._tag(sq)
+	Game.changed.emit()
+	return "On guard: %s, two new men." % sq.name
 
 
 func _capture_admiral() -> String:

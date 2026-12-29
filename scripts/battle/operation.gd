@@ -293,6 +293,8 @@ static func teams(pid: String) -> Array:
 		if a.get("interdicted", false):
 			continue
 		for sq in a.squads:
+			if Brig.guards(sq):
+				continue
 			# (Of a detachment bigger than there's room for, the rest wait aboard.)
 			var men := TeamSize.landing(sq.troopers.filter(func(t): return not t.get("wounded", false)))
 			if not men.is_empty():

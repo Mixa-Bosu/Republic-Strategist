@@ -617,9 +617,12 @@ func army_size(a: Dictionary) -> int:
 	return n
 
 
+## The men who could fight on the ground now: not the wounded, nor the guard in the brig.
 func fit_count(a: Dictionary) -> int:
 	var n := 0
 	for s in a.squads:
+		if Brig.guards(s):
+			continue
 		for t in s.troopers:
 			if not t.get("wounded", false):
 				n += 1
@@ -1807,8 +1810,11 @@ func defence_of(pid: String) -> int:
 
 
 ## What a detachment is worth in a fight, to compare them: the men who would
-## land, and what rank they are. (The reserves only go if there's nobody else.)
+## land, and what rank they are. (The reserves only go if there's nobody else,
+## and the brig's guard never does.)
 func team_worth(sq: Dictionary) -> int:
+	if Brig.guards(sq):
+		return 0
 	var men := TeamSize.landing(sq.get("troopers", []).filter(func(t): return not t.get("wounded", false)))
 	if sq.get("spare", false):
 		return mini(men.size(), 1)
@@ -1823,7 +1829,7 @@ func field_squad(pid: String) -> Dictionary:
 		var a := army_by_id(pick.army)
 		if not a.is_empty() and a.planet == pid and not in_transit(a):
 			for sq in a.squads:
-				if sq.name == pick.squad and sq.troopers.any(func(t): return not t.get("wounded", false)):
+				if sq.name == pick.squad and not Brig.guards(sq) and sq.troopers.any(func(t): return not t.get("wounded", false)):
 					return {"army": a, "squad": sq}
 	# On one of your worlds, its patrol answers first.
 	if planets.has(pid) and planets[pid].owner == REPUBLIC:
@@ -3753,6 +3759,8 @@ func pilot_candidates(a: Dictionary) -> Array:
 	if w.is_empty():
 		return out
 	for sq in a.squads:
+		if Brig.guards(sq):
+			continue
 		for t in sq.troopers:
 			if Classes.of(t) == "pilot" and not t.get("hero", false) and not int(t.uid) in w.pilots:
 				out.append(t)
@@ -5151,6 +5159,8 @@ func prize_parties(pid: String) -> Array:
 	var out := []
 	for a in armies_at(pid, REPUBLIC):
 		for sq in a.get("squads", []):
+			if Brig.guards(sq):
+				continue
 			var men: Array = sq.troopers.filter(func(t): return not t.get("wounded", false))
 			if not json_led:
 				men = TeamSize.landing(men)
@@ -5171,11 +5181,14 @@ func _prize_man(t: Dictionary) -> float:
 	return v * float({"arc": 1.4, "commando": 1.4, "ordnance": 1.25, "heavy": 1.2, "sniper": 1.1}.get(Classes.of(t), 1.0))
 
 
-## Why nobody can go aboard right now ("" if someone can).
+## Why nobody can go aboard right now ("" if someone can). Whoever is to be
+## taken alive over there needs a cell to go to.
 func prize_problem(d: Dictionary) -> String:
 	var pid := String(d.pid)
 	if battles.has(pid):
 		return "Space battle over %s. Gunships can't land." % planets[pid].name
+	if Brig.catch_on(d) and not Brig.working():
+		return Brig.problem()
 	if prize_parties(pid).is_empty():
 		return "No detachment ready in orbit of %s" % planets[pid].name
 	return ""
@@ -5310,7 +5323,7 @@ func _run_prizes() -> void:
 		if not watched and p.owner != REPUBLIC:
 			_prize_lost(d, "%s left unguarded over %s. The droids jumped her out.")
 			continue
-		if eco.get("prize_board", false) and not d.get("auto_tried", false):
+		if eco.get("prize_board", false) and not d.get("auto_tried", false) and not (Brig.catch_on(d) and not Brig.working()):
 			d.auto_tried = true
 			# (Nobody goes on a standing order who would be killed if he goes down.)
 			var parties := prize_parties(pid).filter(func(p): return Downed.at_risk(prize_men(d, p.squad)).is_empty())
@@ -5618,6 +5631,8 @@ func patrol_problem(pid: String, a: Dictionary, sq: Dictionary, swap := false) -
 		return "%s: not at %s" % [a.get("name", "They"), planets[pid].name]
 	if sq.get("spare", false):
 		return "Reserves: not a detachment"
+	if Brig.guards(sq):
+		return "%s: on guard in the brig" % sq.name
 	if not sq.get("troopers", []).any(func(t): return not t.get("wounded", false)):
 		return "%s: no fit troopers" % sq.get("name", "that detachment")
 	var cur := patrol_of(pid)
@@ -5691,6 +5706,8 @@ func _run_patrols() -> void:
 func move_squad(from: Dictionary, sq: Dictionary, to: Dictionary) -> String:
 	if from.planet != to.planet or in_transit(from) or in_transit(to):
 		return "Both must be at the same world"
+	if Brig.guards(sq):
+		return "%s: on guard in the brig" % sq.name
 	if army_size(to) + sq.troopers.size() > ship_capacity(to):
 		return "%s doesn't have room (%d/%d)." % [to.name, army_size(to), ship_capacity(to)]
 	from.squads.erase(sq)
@@ -5790,13 +5807,13 @@ func pod_squad(pod: Dictionary) -> Dictionary:
 	return sq
 
 
-## Men who join you: the first detachment of this ship with room for each, or
-## else the reserves.
+## Men who join you: the first detachment of this ship with room for each (not
+## the brig's guard), or else the reserves.
 func join_up(a: Dictionary, men: Array) -> void:
 	for t in men:
 		var to := {}
 		for s in a.squads:
-			if to.is_empty() and not s.get("spare", false) and RankRules.team_problem(t, s) == "":
+			if to.is_empty() and not s.get("spare", false) and not Brig.guards(s) and RankRules.team_problem(t, s) == "":
 				to = s
 		if to.is_empty():
 			to = reserves_of(a)
@@ -5847,6 +5864,8 @@ func move_man(t: Dictionary, to: Dictionary, sq: Dictionary) -> String:
 			if is_same(s, sq):
 				return ""
 			var no := RankRules.team_problem(t, sq)
+			if no == "":
+				no = Brig.leave_problem(t)
 			if no != "":
 				return no
 			if not is_same(a, to):
@@ -5884,6 +5903,8 @@ func swap_men(mine: Dictionary, theirs: Dictionary, to: Dictionary, sq: Dictiona
 				var left: Dictionary = (e[1] as Dictionary).duplicate()
 				left.troopers = e[1].troopers.filter(func(m): return not is_same(m, e[2]))
 				var no := RankRules.corporal_problem(e[0], left)
+				if no == "":
+					no = Brig.leave_problem(e[2], e[0])
 				if no != "":
 					return no
 			if not is_same(a, to):
@@ -5912,9 +5933,10 @@ func ferry_problem(from: Dictionary, to: Dictionary) -> String:
 	return ""
 
 
-## The detachment is broken up: its men wait in the reserves.
+## The detachment is broken up: its men wait in the reserves. (The brig's guard
+## has to be relieved first.)
 func disband(a: Dictionary, sq: Dictionary) -> void:
-	if sq.get("spare", false):
+	if sq.get("spare", false) or Brig.guards(sq):
 		return
 	var spare := reserves_of(a)
 	for t in sq.troopers:

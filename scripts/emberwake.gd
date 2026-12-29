@@ -503,7 +503,7 @@ static func objectives() -> Array:
 		"relay": ["Hunker: shut down the droid relay on Chandrila (send a detachment)", "world_" + CHANDRILA if ship_there().is_empty() else "ember_relay"],
 		"kuat": ["Hunker: find the Emberwake at Kuat (warships, boarding party)", "world_" + KUAT if warships().is_empty() else "ember_yards"],
 		"fight": ["Hunker: disable the Emberwake over %s" % where(), "world_" + String(state().get("pid", KUAT))],
-		"adrift": ["Hunker: board the Emberwake over %s (capture the captain)" % where(), "prizes"],
+		"adrift": ["Hunker: board the Emberwake over %s (%s)" % [where(), "capture the captain" if Brig.working() else Brig.problem()], "prizes"],
 	}.get(step(), [])
 	return [] if goal.is_empty() else [{"text": goal[0], "done": false, "act": goal[1]}]
 

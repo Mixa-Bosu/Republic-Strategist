@@ -172,7 +172,9 @@ func _about() -> Control:
 		line.text = "%s in a fight: %s" % ["Button" if names.size() == 1 else "Buttons", ", ".join(names)]
 	elif c in Training.ready(t):
 		line.text = "Learned"
-		if busy == "":
+		if Brig.leave_problem(t) != "":
+			line.text = Brig.leave_problem(t)
+		elif busy == "":
 			act = UITheme.call_to(UITheme.button("Switch", func():
 				Training.set_class(t, c)
 				Game.queue_save()
@@ -180,7 +182,9 @@ func _about() -> Control:
 				_done()))
 	elif c in Training.open_to(t):
 		line.text = "Training: %s" % Training.terms(c)
-		if busy == "":
+		if Brig.leave_problem(t) != "":
+			line.text = Brig.leave_problem(t)
+		elif busy == "":
 			act = UITheme.call_to(UITheme.button("Train", func():
 				if Training.start(t, c) == "":
 					Sfx.play("ui_confirm")

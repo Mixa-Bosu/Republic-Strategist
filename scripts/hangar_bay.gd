@@ -520,29 +520,10 @@ static func booth(root: Node3D) -> void:
 		b.rotation.z = 0.72
 
 
-## The back wall: a freight lift's door to the right, the Republic's mark and
-## the bay's number over it all.
+## The back wall: the brig's armoured front beside the lift (BrigRoom), the
+## Republic's mark and the bay's number over it all.
 static func back_wall(root: Node3D, info: Dictionary) -> void:
-	var W := ShipDecks.HG_HALF_W
-	var z := ShipDecks.HG_BACK - 0.16
-	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
-	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.45)
-	var leaf := Models.mat(Color("5a6673"), 0.35, 0.5)
-	# The freight lift: two leaves that never open, in a striped frame.
-	var dx := 12.6
-	var dw := 6.0
-	var dh := 5.6
-	RoomDressing._box(root, Vector3(dw + 1.2, dh + 0.6, 0.3), Vector3(dx, (dh + 0.6) / 2.0, z - 0.12), dark)
-	for sx in [-1.0, 1.0]:
-		RoomDressing._box(root, Vector3(0.42, dh + 0.4, 0.5), Vector3(dx + sx * (dw / 2.0 + 0.3), (dh + 0.4) / 2.0, z - 0.2), hazard())
-		RoomDressing._box(root, Vector3(dw / 2.0 - 0.03, dh, 0.2), Vector3(dx + sx * dw / 4.0, dh / 2.0, z - 0.24), leaf)
-		for k in 4:
-			RoomDressing._box(root, Vector3(dw / 2.0 - 0.5, 0.2, 0.1), Vector3(dx + sx * dw / 4.0, 0.8 + k * 1.3, z - 0.37), trim)
-		RoomDressing._box(root, Vector3(0.12, dh - 0.2, 0.06), Vector3(dx + sx * 0.12, dh / 2.0, z - 0.36), hazard())
-	RoomDressing._box(root, Vector3(dw + 1.2, 0.5, 0.56), Vector3(dx, dh + 0.55, z - 0.22), trim)
-	RoomDressing._box(root, Vector3(dw * 0.6, 0.06, 0.06), Vector3(dx, dh + 0.36, z - 0.52), RoomDressing._emit(RoomDressing.ORANGE, 1.1))
-	ShipKit.board(root, "Board12", "FREIGHT LIFT", Vector3(dx, dh + 1.2, z - 0.14), 0.0, Color("ffc85a"), 2.0)
-	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(dx, 0, z - 0.2)), Vector3(dw + 1.4, 0, 0.7))
+	BrigRoom.front(root, info)
 	# The mark and the ship's name, in old paint on the plates high over the doors.
 	var paint := StandardMaterial3D.new()
 	paint.albedo_texture = load("res://assets/ship/hangar_mark.png")

@@ -1,8 +1,8 @@
 class_name HangarDesk
 extends Control
 ## The deck console in the hangar: the gunship's team over the gunship, your
-## ships on the left, and the men on their way in on the right. Supplies and the
-## brig are down here too.
+## ships on the left, and the men on their way in on the right. Supplies are down
+## here too.
 ## The command room moves the camera and answers the signals.
 
 signal closed
@@ -10,7 +10,6 @@ signal ships_requested                 # the Armoury's ships page
 signal ship_requested(id: int)
 signal teams_requested                 # the detachment screen
 signal supplies_requested
-signal brig_requested
 signal sync_requested
 signal kamino_requested
 
@@ -26,7 +25,6 @@ var _thumbs: ShipThumbs
 var _team: PanelContainer
 var _ships: GlassPane
 var _dock: GlassPane
-var _brig: Button
 var _pick := 0               # which team the gunship pane shows
 var _tick := 0.0
 var _door := Vector2.INF     # the gunship's door on the screen
@@ -74,9 +72,6 @@ func _ready() -> void:
 	var sup := UITheme.icon_button("crate", "Supplies", func(): supplies_requested.emit())
 	sup.custom_minimum_size = Vector2(0, 44)
 	foot.add_child(sup)
-	_brig = UITheme.icon_button("lock", "Brig", func(): brig_requested.emit())
-	_brig.custom_minimum_size = Vector2(0, 44)
-	foot.add_child(_brig)
 
 
 func open() -> void:
@@ -125,8 +120,6 @@ func refresh() -> void:
 	_fill_team()
 	_fill_ships()
 	_fill_dock()
-	_brig.visible = not Game.prisoners().is_empty()
-	UITheme.call_to(_brig)
 	queue_redraw()
 
 

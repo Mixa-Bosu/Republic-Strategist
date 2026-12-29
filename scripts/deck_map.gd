@@ -31,6 +31,7 @@ const ROOMS := {
 	"hangar": {"deck": "hangar", "tall": 24.0, "push": Vector2.ZERO, "tag": Vector2(664, 566)},
 	"reactor": {"deck": "hangar", "tall": 16.0, "push": Vector2(-10, 5), "tag": Vector2(196, 566)},
 	"range": {"deck": "hangar", "tall": 11.0, "push": Vector2(-13, 7), "tag": Vector2(322, 646)},
+	"brig": {"deck": "hangar", "tall": 13.0, "push": Vector2(13, 7), "tag": Vector2(560, 660)},
 	"bunks": {"deck": "hub", "tall": 26.0, "push": Vector2(0, -14), "tag": Vector2(236, 170)},
 	"hall": {"deck": "hub", "tall": 10.0, "push": Vector2.ZERO, "tag": Vector2.ZERO},
 	"medbay": {"deck": "hub", "tall": 26.0, "push": Vector2(-14, 2), "tag": Vector2(98, 410)},
@@ -167,8 +168,26 @@ static func plans(annex: Transform3D, mess: Transform3D) -> Dictionary:
 		"hangar": rect.call(flat, Vector2(-ShipDecks.HG_HALF_W, ShipDecks.HG_HALF_W), Vector2(ShipDecks.HG_FRONT, ShipDecks.HG_BACK)),
 		"reactor": rect.call(flat, ReactorRoom.X, ReactorRoom.Z),
 		"range": rect.call(flat, RangeRoom.X, Vector2(RangeRoom.Z0, RangeRoom.END)),
+		"brig": _brig(),
 		"cockpit": rect.call(flat, Vector2(-ShipDecks.HALF_W, ShipDecks.HALF_W), Vector2(ShipDecks.FRONT, ShipDecks.BACK)),
 	}
+
+
+## The brig's: its passage, the round room and the cells round it.
+static func _brig() -> PackedVector2Array:
+	var mid := Vector2(BrigRoom.MID.x, BrigRoom.MID.z)
+	var out := PackedVector2Array()
+	var put := func(a: float, x: float, z: float) -> void:
+		var t := deg_to_rad(a)
+		out.append(mid + Vector2(sin(t), cos(t)) * z + Vector2(cos(t), -sin(t)) * x)
+	put.call(180.0, -BrigRoom.HALF, BrigRoom.MID.z - BrigRoom.Z0)
+	put.call(180.0, BrigRoom.HALF, BrigRoom.MID.z - BrigRoom.Z0)
+	put.call(180.0, BrigRoom.HALF, BrigRoom.R)
+	for i in range(BrigRoom.ANGLES.size() - 1, -1, -1):
+		for c in [[-1.0, BrigRoom.R], [-1.0, BrigRoom.R + BrigKit.FRONT + BrigKit.CELL_D], [1.0, BrigRoom.R + BrigKit.FRONT + BrigKit.CELL_D], [1.0, BrigRoom.R]]:
+			put.call(BrigRoom.ANGLES[i], c[0] * BrigKit.CELL_W / 2.0, c[1])
+	put.call(180.0, -BrigRoom.HALF, BrigRoom.R)
+	return out
 
 
 ## Something you can walk into: in the room whose floor its middle is on. The
@@ -187,7 +206,7 @@ func _stand(deck: String, xf: Transform2D, half: Vector2) -> void:
 		var high := 0.6
 		if id in ["hangar", "reactor"]:
 			high = 1.6 if big > 1.0 else 1.0
-		elif id == "range":
+		elif id in ["range", "brig"]:
 			high = 1.0
 		elif minf(half.x, half.y) < 0.3 and maxf(half.x, half.y) < 0.4:
 			high = 0.9

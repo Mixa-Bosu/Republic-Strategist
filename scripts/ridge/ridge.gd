@@ -272,7 +272,8 @@ static func pick() -> void:
 		if a.faction != Game.REPUBLIC or Game.in_transit(a) or Game.planets.has(WORLD) and String(a.get("planet", "")) != WORLD:
 			continue
 		for sq in a.squads:
-			men.append_array(sq.troopers.filter(func(t): return not t.get("wounded", false) and String(t.get("cast", "")) != "rook"))
+			if not Brig.guards(sq):
+				men.append_array(sq.troopers.filter(func(t): return not t.get("wounded", false) and String(t.get("cast", "")) != "rook"))
 	men.sort_custom(TeamSize.before)
 	men = men.slice(0, 9)
 	while men.size() < 9:

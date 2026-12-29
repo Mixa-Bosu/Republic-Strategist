@@ -134,6 +134,8 @@ static func _link_intel() -> void:
 static func objectives() -> Array:
 	var out := []
 	out.append_array(Emberwake.objectives())
+	if not (Cold.open() and Cold.step() == ""):
+		out.append_array(Brig.objectives())      # (with General Renn to catch it's under the main story)
 	out.append_array(Soi.objectives())
 	out.append_array(Ridge.objectives())
 	out.append_array(Beside.objectives())

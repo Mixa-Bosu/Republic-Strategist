@@ -34,7 +34,7 @@ signal chapter_requested                   # on with the way to Christophsis (Ve
 signal soi_answered                        # you answer the call from Mygeeto (Soi)
 signal cold_requested(what: String)         # the hunt for General Renn (Cold): "cold_pick", "cold_run", "cold_brig"
 signal relief_requested(army_id: int)       # RELIEVE: a detachment lands beside another regiment (beside.gd)
-signal brig_requested
+signal brig_requested(id: String)         # what becomes of this prisoner ("" = whoever is first)
 signal call_requested    # Sgt. Hunker is waiting for a decision in a space battle
 signal prize_requested   # crippled Separatist ships are adrift, waiting to be boarded or stripped
 signal research_requested
@@ -198,6 +198,7 @@ var _roam := CrewWalk.new()        # walks them round the ship
 var _dinner: PlayerMeal            # your own meal in the mess hall
 var _cards: PlayerCards            # and your seat at the card table there
 var _range: PlayerRange            # and you at the firing range
+var _brig: BrigDesk                # and in the brig
 var _chat := CrewTalk.new()        # and has them talk, to each other and to you
 var catwalk := Catwalk.new(self)   # and you, up by your fighter
 var staged: Node = null            # a scene that plays in these rooms has the camera and the walk (FlightLaunch)
@@ -403,6 +404,7 @@ func _build_room() -> void:
 	_dinner = PlayerMeal.new(self)
 	_cards = PlayerCards.new(self)
 	_range = PlayerRange.new(self)
+	_brig = BrigDesk.new(self)
 	_walk_obstacles()
 	_walk.pos = _dressing.spawn
 	_walk.yaw = _dressing.spawn_yaw
@@ -955,18 +957,29 @@ func _refresh_men() -> void:
 		return
 	var spots := Aboard.lodgings(_decks)
 	var you := CrewLife.room_at(_walk.pos) if walking and visible else ""
+	# On duty in the brig his place is in there, the first of them never before its
+	# door; and off duty he has another.
+	var fits := func(id: String, i: int) -> bool:
+		var n := Aboard.duty(id)
+		return (spots[i] as Dictionary).has("guard") == (n >= 0) and (n < 0 or n > Brig.LEAST or spots[i].room == "brig")
+	# (whoever comes on duty has the first place, although the one before him hasn't left it yet)
+	var used := _lodge.keys().filter(func(id): return fits.call(id, _lodge[id])).map(func(id): return _lodge[id])
 	for id in here:
-		if _lodge.has(id):
+		if _lodge.has(id) and fits.call(id, _lodge[id]):
 			continue
 		var k := -1
 		for i in spots.size():
-			if not i in _lodge.values() and (you == "" or CrewLife.room_at(spots[i].at) != you):
+			if not i in used and fits.call(id, i) and (you == "" or _crew.has(id) or CrewLife.room_at(spots[i].at) != you):
 				k = i
 				break
 		if k < 0:
 			_men_wait = 4.0
-			return
+			continue
 		_lodge[id] = k
+		used.append(k)
+		if _crew.has(id):
+			_roam.repost(id, spots[k])
+			continue
 		var look := Cast.look_of(id, true)
 		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Guns.plain(look), CrewGuard.carries(Aboard.trooper(id)))
 		rig.set_meta("look", look)
@@ -1187,6 +1200,9 @@ func _walk_obstacles() -> void:
 	for b in _bunkers:
 		if absf((b.rig as Node3D).position.y - floor_y) < 3.0:
 			c.append([Vector2(b.rig.position.x, b.rig.position.z), 0.3])
+	if _deck == "hangar" and _brig != null:
+		for at in _brig.bodies():
+			c.append([at, 0.3])
 	if _med_stand_in and _deck == "hub":
 		c.append([Vector2(_med_stand_in.position.x, _med_stand_in.position.z), 0.3])
 	for id in _finds:
@@ -1204,7 +1220,7 @@ func _ui_busy() -> bool:
 		return true
 	if needs_cursor.is_valid() and needs_cursor.call():
 		return true
-	return mustering or (_comlink != null and _comlink.visible) or (_desk != null and _desk.visible) or (_pause_panel != null and _pause_panel.visible) or (_orders != null and _orders.visible)
+	return mustering or (_brig != null and _brig.busy()) or (_comlink != null and _comlink.visible) or (_desk != null and _desk.visible) or (_pause_panel != null and _pause_panel.visible) or (_orders != null and _orders.visible)
 
 
 ## One frame on foot (or gliding to or from the table).
@@ -1237,6 +1253,7 @@ func _walk_process(delta: float) -> void:
 			Sfx.play("step_deck", 0.0, 0.05)
 	_glide(delta)
 	_face_talk(delta)
+	_brig.tick(delta)
 	_side_door(delta)
 	_show_rooms(walking or _moving_view)
 	_wave_hello()
@@ -1404,6 +1421,7 @@ func leave_cards() -> void:
 	if _cards != null:
 		_cards.clear()
 		_range.clear()
+		_brig.clear()
 
 
 func enter_table() -> void:
@@ -1449,8 +1467,7 @@ func leave_table() -> void:
 func walk_from_door() -> void:
 	if _dinner != null:
 		_dinner.clear()
-		_cards.clear()
-		_range.clear()
+		leave_cards()
 	if _view_tw and _view_tw.is_valid():
 		_view_tw.kill()
 	walking = true
@@ -1468,15 +1485,15 @@ func walk_from_door() -> void:
 
 ## The side doors slide open as you walk up to them and shut behind you: the
 ## corridor's, the medbay's, the mess hall's, and down in the hangar the
-## reactor room's and the firing range's behind it.
+## reactor room's and the firing range's behind it, and the brig's.
 func _side_door(delta: float) -> void:
-	for key in ["side_door", "med_door", "mess_door", "engine_door", "range_door"]:
-		var on := "hangar" if key in ["engine_door", "range_door"] else "hub"
+	for key in ["side_door", "med_door", "mess_door", "engine_door", "range_door", "brig_door"]:
+		var on := "hangar" if key in ["engine_door", "range_door", "brig_door"] else "hub"
 		var sd: Dictionary = (_dressing if on == "hub" else _decks.get("hangar", {}) as Dictionary).get(key, {})
 		if sd.is_empty():
 			continue
 		var at: Vector3 = sd.at
-		var near := (Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and walking and _deck == on) or _roam.at_door(at)
+		var near := (Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and walking and _deck == on and not bool(sd.get("shut", false))) or _roam.at_door(at)
 		var was := float(sd.get("k", 0.0))
 		var now := move_toward(was, 1.0 if near else 0.0, delta / 0.6)
 		sd.k = now
@@ -1551,13 +1568,15 @@ func _set_deck(deck: String) -> void:
 		var y := float(d.y)
 		_walk.walls = d.walls
 		_walk.boxes = d.boxes
-		_walk.floor_at = func(_p: Vector2) -> float: return y
+		_walk.floor_at = func(p: Vector2) -> float: return y + (BrigRoom.floor_at(p) if deck == "hangar" else 0.0)
 	for k in _decks:
 		((_decks[k] as Dictionary).root as Node3D).visible = k == deck or _lifting
 	if deck == "hangar":
 		dress_fighters()
 		catwalk.own.ready()
 		dress_team_pad()
+		if _brig != null:
+			_brig.refresh()
 		ShipDecks.shuttle_of(_decks.hangar)     # (made now, and not when you press the terminal's key)
 	_walk_obstacles()
 
@@ -1944,17 +1963,19 @@ func _show_rooms(on_foot: bool) -> void:
 	var side: bool = ajar.call(_dressing, "side_door")
 	var med: bool = ajar.call(_dressing, "med_door")
 	var hangar: Dictionary = _decks.get("hangar", {})
-	var in_range := _deck == "hangar" and p.z > RangeRoom.BACK + 0.2
+	var in_brig := _deck == "hangar" and BrigRoom.has(p)
+	var cell_door: bool = ajar.call(hangar, "brig_door")
+	var in_range := _deck == "hangar" and p.z > RangeRoom.BACK + 0.2 and not in_brig
 	var gun_door: bool = ajar.call(hangar, "range_door")
 	for e in [[_dressing.get("annex"), in_hall or side or med], [_dressing.get("med"), in_med or med],
 			[_dressing.get("mess"), in_mess or ajar.call(_dressing, "mess_door")],
-			[hangar.get("reactor"), _deck == "hangar" and ((p.z > ShipDecks.HG_BACK and not in_range) or ajar.call(hangar, "engine_door") or gun_door)],
-			[hangar.get("range"), _deck == "hangar" and (in_range or gun_door)]]:
+			[hangar.get("reactor"), _deck == "hangar" and ((p.z > ShipDecks.HG_BACK and not in_range and not in_brig) or ajar.call(hangar, "engine_door") or gun_door)],
+			[hangar.get("range"), _deck == "hangar" and (in_range or gun_door)], [hangar.get("brig"), _deck == "hangar" and (in_brig or cell_door)]]:
 		if e[0] != null and (e[0] as Node3D).visible != bool(e[1]):
 			(e[0] as Node3D).visible = bool(e[1])
-	# In the range with its door shut the bay behind two walls isn't drawn at all.
+	# In the range or the brig with the door shut the bay behind it isn't drawn at all.
 	if _camera != null:
-		_camera.set_cull_mask_value(1, not (in_range and on_foot and not gun_door))
+		_camera.set_cull_mask_value(1, not (on_foot and (in_range and not gun_door or in_brig and not cell_door)))
 	# (and whoever is in them)
 	if _cook != null:
 		_cook.visible = (_dressing.mess as Node3D).visible and not lift_locked()
@@ -1971,7 +1992,9 @@ func warm(on: bool) -> void:
 	set_process(not on)
 	if _range != null:
 		_range.warm(on)
-	for r in [_dressing.get("annex"), _dressing.get("med"), _dressing.get("mess"), (_decks.get("hangar", {}) as Dictionary).get("reactor"), (_decks.get("hangar", {}) as Dictionary).get("range")]:
+	if _brig != null:
+		_brig.warm(on)
+	for r in [_dressing.get("annex"), _dressing.get("med"), _dressing.get("mess"), (_decks.get("hangar", {}) as Dictionary).get("reactor"), (_decks.get("hangar", {}) as Dictionary).get("range"), (_decks.get("hangar", {}) as Dictionary).get("brig")]:
 		if r != null:
 			(r as Node3D).visible = on
 	for k in _decks:
@@ -2000,7 +2023,9 @@ func warm_spots() -> Array:
 			["Hangar", "hangar", Vector3(6.4, 1.8, 13.0), Vector3(-3.0, 2.4, -6.0)], ["Hangar", "hangar", Vector3(-7.5, 1.8, -28.0), Vector3(-1.0, 3.2, 4.0)],
 			["Reactor room", "hangar", Vector3(-6.0, 1.7, ReactorRoom.Z.x + 0.6), Vector3(-5.5, 2.4, ReactorRoom.CORE.z)], ["Reactor room", "hangar", Vector3(-0.6, 1.7, ReactorRoom.Z.x + 10.2), Vector3(-6.4, 2.0, ReactorRoom.Z.x + 3.6)],
 			["Firing range", "hangar", Vector3(RangeRoom.DOOR_X, 1.6, RangeRoom.Z0 + 0.4), Vector3(RangeRoom.DOOR_X, 1.2, RangeRoom.END)],
-			["Firing range", "hangar", Vector3(RangeRoom.DOOR_X, 1.6, RangeRoom.STAND), Vector3(RangeRoom.DOOR_X, 1.4, RangeRoom.BACK)]]:
+			["Firing range", "hangar", Vector3(RangeRoom.DOOR_X, 1.6, RangeRoom.STAND), Vector3(RangeRoom.DOOR_X, 1.4, RangeRoom.BACK)],
+			["Brig", "hangar", Vector3(BrigRoom.DOOR_X, 1.6, BrigRoom.Z0 + 0.4), BrigRoom.MID + Vector3(0, 1.2, 0)],
+			["Brig", "hangar", BrigRoom.MID + Vector3(0, 2.0, -3.4), BrigRoom.MID + Vector3(0, 1.2, 3.0)], ["Brig", "hangar", BrigRoom.MID + Vector3(0, 2.0, 0.5), BrigRoom.MID + Vector3(0, 1.2, -5.0)]]:
 		if _decks.has(e[1]):
 			var base := Vector3(0, float((_decks[e[1]] as Dictionary).y), 0)
 			out.append([e[0], base + e[2], base + e[3]])
@@ -2151,9 +2176,10 @@ func is_walking() -> bool:
 func _sync_panes() -> void:
 	var clear: bool = not (covered.is_valid() and covered.call()) and not (_comlink != null and _comlink.visible)
 	_table_ui.visible = clear and not walking and not _moving_view
-	if _walk_ui.visible and not (clear and walking and not _moving_view and not _desk.visible and not mustering):
+	var on_foot: bool = clear and walking and not _moving_view and not _desk.visible and not mustering and not (_brig != null and _brig.busy())
+	if _walk_ui.visible and not on_foot:
 		_raise_toast(0.0)
-	_walk_ui.visible = clear and walking and not _moving_view and not _desk.visible and not mustering
+	_walk_ui.visible = on_foot
 	_toast.visible = clear
 
 
@@ -2474,6 +2500,8 @@ func _interact() -> void:
 				_cards.use()
 			elif _look_at.begins_with("range_"):
 				_range.use(_look_at)
+			elif _look_at.begins_with("brig_"):
+				_brig.use(_look_at)
 			elif _look_at.begins_with("find:"):
 				item_found.emit(_look_at.substr(5))
 			else:
@@ -2710,6 +2738,8 @@ func _walk_look() -> void:
 		_look_at = "cards"
 	else:
 		var lane := _range.aim(o, d, best, _look_at)
+		if lane == "":
+			lane = _brig.aim(o, d, best, _look_at)
 		if lane != "":
 			_look_at = lane
 	var secret := _find_under(o, d)
@@ -2875,6 +2905,8 @@ func _make_tags() -> Array:
 		out.append(_cards.tag())
 	elif _look_at.begins_with("range_"):
 		out.append(_range.tag(_look_at))
+	elif _look_at.begins_with("brig_"):
+		out.append(_brig.tag(_look_at))
 	elif _look_at.begins_with("find:"):
 		var p: Node3D = _finds[_look_at.substr(5)]
 		out.append({"id": "find", "at": p.global_position + Vector3(0, FindProp.TALL + 0.03, 0), "lift": 34.0, "title": String(Finds.LIST[_look_at.substr(5)].tag),
@@ -2890,7 +2922,7 @@ func _make_tags() -> Array:
 			"sub": _first_alert("perks"), "amber": _first_alert("perks") != "", "keys": [["E", "Open the Armoury"]]})
 	elif _look_at == "hangar_console":
 		out.append({"id": "console", "at": (_decks.hangar.console as Vector3) + Vector3(0, 0.45, 0), "lift": 60.0, "title": "Deck console",
-			"sub": _first_alert("brig") if _first_alert("brig") != "" else "Ships, dock, supplies", "amber": _first_alert("brig") != "", "keys": [["E", "Use"]]})
+			"sub": "Ships, dock, supplies", "keys": [["E", "Use"]]})
 	elif _look_at == "teams":
 		out.append({"id": "teams", "at": (_decks.hangar.teams as Vector3) + Vector3(0, 0.75, 0), "lift": 6.0, "title": "Manage your detachments",
 			"sub": _first_alert("officer"), "amber": _first_alert("officer") != "", "keys": [["E", "Use"]]})
@@ -3015,7 +3047,7 @@ func _lift_tag(pn: Dictionary, why: String) -> Dictionary:
 
 ## The deck a room is on, as the lift's buttons call it.
 static func _deck_of(room: String) -> String:
-	return "hangar" if room in ["reactor", "range"] else (room if room in LIFT_ROOMS else "hub")
+	return "hangar" if room in ["reactor", "range", "brig"] else (room if room in LIFT_ROOMS else "hub")
 
 
 func _room_name(room: String) -> String:
@@ -3267,7 +3299,6 @@ func _build_hud() -> void:
 	_desk.ship_requested.connect(func(id: int): ship_requested.emit(id))
 	_desk.teams_requested.connect(func(): army_requested.emit())
 	_desk.supplies_requested.connect(func(): logistics_requested.emit())
-	_desk.brig_requested.connect(func(): brig_requested.emit())
 	_desk.sync_requested.connect(func(): import_requested.emit())
 	_desk.kamino_requested.connect(func(): holonet_requested.emit("kamino"))
 	_comlink = Comlink.new()
@@ -3906,8 +3937,10 @@ func _mission_act(act: String) -> void:
 			patrol_requested.emit(Game.HOME)
 		"office":
 			holonet_requested.emit("")
-		"lockers":
-			go_to_room("lockers")
+		"lockers", "brig":
+			go_to_room(act)
+		"teams":
+			army_requested.emit()
 		"wings":
 			flight_requested.emit("table")
 		"wings_gift":
@@ -4101,6 +4134,8 @@ func _room_at(p: Vector3) -> String:
 	if p.y > 20.0:
 		return "cockpit"
 	if p.y < -20.0:
+		if BrigRoom.has(p):
+			return "brig"
 		if p.z > RangeRoom.BACK + 0.2:
 			return "range"
 		return "reactor" if p.z > ShipDecks.HG_BACK and p.x < ReactorRoom.X.y + 0.3 else "hangar"
@@ -4131,6 +4166,7 @@ func _room_list() -> Dictionary:
 	var about := {
 		"war": "Holotable, research, holonet", "cockpit": "Flight deck", "hangar": "Ships, dock, gunship",
 		"lockers": "Armoury", "bunks": "Beds", "mess": "Meals", "reactor": "Ships and fittings", "range": "Blasters, three lanes",
+		"brig": "Prisoners: %d" % Brig.held().size() if Brig.working() or not Brig.held().is_empty() else "Military Police: %d/%d" % [Brig.watch(), Brig.LEAST],
 		"medbay": "Wounded: none" if hurt.is_empty() else ("Wounded: %s" % hurt[0] if hurt.size() == 1 else "Wounded: %d" % hurt.size()),
 	}
 	for id in Comlink.PLACES:
@@ -4253,7 +4289,7 @@ func to_range() -> void:
 
 
 ## Rooms you need the lift for.
-const LIFT_ROOMS := ["cockpit", "hangar", "reactor", "range"]
+const LIFT_ROOMS := ["cockpit", "hangar", "reactor", "range", "brig"]
 
 
 ## Put the walker in a room, looking at what matters there.
@@ -4272,6 +4308,18 @@ func _stand_in(id: String, who: String) -> void:
 		var deck: Node3D = _decks.hangar.root
 		at = deck.position + Vector3(RangeRoom.DOOR_X, 0, RangeRoom.Z0 + 0.75)
 		look = deck.position + Vector3(RangeRoom.DOOR_X, 0, RangeRoom.END)
+	elif id == "brig":
+		# (without a guard before its door, by the board that gives it one)
+		var deck: Node3D = _decks.hangar.root
+		if Brig.working():
+			at = deck.position + Vector3(BrigRoom.MID.x, 0, BrigRoom.MID.z - BrigRoom.R + 0.7)
+			look = deck.position + BrigRoom.MID
+			if Brig.only_cores():
+				look = (_decks.hangar.brig_cores[0] as Node3D).global_position
+				at = Vector3(look.x - 1.9, deck.position.y, look.z)
+		else:
+			at = deck.position + Vector3(BrigRoom.DOOR_X - 1.2, 0, ShipDecks.HG_BACK - 2.6)
+			look = deck.position + Vector3(BrigRoom.DOOR_X - 1.76, 0, ShipDecks.HG_BACK)
 	elif id == "mess" and _dressing.get("mess") != null:
 		var mx: Transform3D = (_dressing.mess as Node3D).global_transform
 		at = mx * Vector3(RoomDressing.MESS_AT, 0, MessHall.Z.x + 0.9)

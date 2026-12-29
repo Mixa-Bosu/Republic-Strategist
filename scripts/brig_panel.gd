@@ -95,13 +95,14 @@ func _ready() -> void:
 	col.add_child(_keys)
 
 
-## Opens on the first prisoner still waiting. False if the brig is empty.
-func open() -> bool:
+## Opens on this prisoner, or the first one still waiting. False if the brig is
+## empty.
+func open(id := "") -> bool:
 	var list: Array = Game.prisoners()
 	if list.is_empty():
 		close()
 		return false
-	_id = list[0]
+	_id = id if id in list else String(list[0])
 	_stage = "ask"
 	_keys.text = KEYS_ASK
 	var adm: Dictionary = Admirals.by_id(_id)
@@ -128,7 +129,7 @@ func open() -> bool:
 		{"text": "\"Let the Hutts have %s.\"  +%d credits" % ["it" if adm.droid else "them", ransom],
 			"sub": "Credits now. Admiral: returns, with a counter to your tactics.", "act": "ransom"},
 		{"text": "\"Leave %s in the brig for now.\"" % ("it" if adm.droid else "them"),
-			"sub": "Later: hangar, deck console", "act": "later"},
+			"sub": "Later: brig, evidence boxes" if adm.droid else "Later: brig, at the cell", "act": "later"},
 	]
 	_pick = 0
 	_build_opts()
@@ -230,7 +231,7 @@ func _choose(i: int) -> void:
 		"intel":
 			var got: String = Game.prisoner_intel(_id)
 			var names := got.get_slice("Intel: ", 1) if got.contains("Intel: ") else ""
-			_answer("Good. I'll walk %s to the shuttle myself, sir." % ("the core" if adm.droid else "them") if _speaker == "rook" else "Understood, sir. Intelligence will be pleased.", names)
+			_answer("Good. %s" % ("I'll walk the core to the shuttle myself, sir." if adm.droid else "The guard will see them off the ship, sir.") if _speaker == "rook" else "Understood, sir. Intelligence will be pleased.", names)
 		"ransom":
 			var sum: int = Admirals.RANSOM_DROID if adm.droid else Admirals.RANSOM
 			Game.prisoner_ransom(_id)

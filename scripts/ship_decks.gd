@@ -176,7 +176,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	root.position = Vector3(0, HANGAR_Y, 0)
 	parent.add_child(root)
 	var info := {"root": root, "y": HANGAR_Y, "boxes": [], "circles": [], "blinkers": [], "spinners": [],
-		"walls": [[Vector2(1, 0), HG_HALF_W - 0.4], [Vector2(-1, 0), HG_HALF_W - 0.4], [Vector2(0, -1), -HG_FRONT - 1.2]]}
+		"walls": [[Vector2(1, 0), BrigRoom.MID.x + 9.0], [Vector2(-1, 0), HG_HALF_W - 0.4], [Vector2(0, -1), -HG_FRONT - 1.2]]}    # (the brig is wider than the bay: that side of it is a solid)
 	var wall := Models.mat(Color("1b222c"), 0.55, 0.6)
 	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
 	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.45)
@@ -314,20 +314,22 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	var door_w := 1.5
 	var door_h := 2.3
 	var lx := HG_LIFT_X
-	# Split round the reactor room's door as well.
+	# Split round the reactor room's door and the brig's as well.
 	var rx0 := ReactorRoom.DOOR_X - ReactorRoom.DOOR_W / 2.0
 	var rx1 := ReactorRoom.DOOR_X + ReactorRoom.DOOR_W / 2.0
-	# (That door's casing covers the ends of the wall round it: they stop 1 cm
-	# short of it, or the two would flicker in one plane.)
-	for e in [[-HG_HALF_W, rx0 - 0.01, 0.0], [rx0 - 0.01, rx1 + 0.01, ReactorRoom.DOOR_H + 0.01], [rx1 + 0.01, lx - door_w / 2.0, 0.0], [lx - door_w / 2.0, lx + door_w / 2.0, door_h], [lx + door_w / 2.0, HG_HALF_W, 0.0]]:
+	# (Those doors' casings cover the ends of the wall round them: they stop 1 cm
+	# short, or the two would flicker in one plane.)
+	var bx0 := BrigRoom.DOOR_X - BrigRoom.DOOR_W / 2.0
+	var bx1 := BrigRoom.DOOR_X + BrigRoom.DOOR_W / 2.0
+	for e in [[-HG_HALF_W, rx0 - 0.01, 0.0], [rx0 - 0.01, rx1 + 0.01, ReactorRoom.DOOR_H + 0.01], [rx1 + 0.01, lx - door_w / 2.0, 0.0], [lx - door_w / 2.0, lx + door_w / 2.0, door_h],
+			[lx + door_w / 2.0, bx0 - 0.01, 0.0], [bx0 - 0.01, bx1 + 0.01, BrigRoom.DOOR_H + 0.01], [bx1 + 0.01, HG_HALF_W, 0.0]]:
 		RoomDressing._box(root, Vector3(float(e[1]) - float(e[0]), HG_H - float(e[2]), 0.3), Vector3((float(e[0]) + float(e[1])) / 2.0, (HG_H + float(e[2])) / 2.0, HG_BACK), wall)
-	for e in [[-HG_HALF_W - 1.0, rx0], [rx1, HG_HALF_W + 0.6]]:
+	for e in [[-HG_HALF_W - 1.0, rx0], [rx1, bx0], [bx1, HG_HALF_W + 0.6]]:
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3((float(e[0]) + float(e[1])) / 2.0, 0, HG_BACK - 0.05)), Vector3(float(e[1]) - float(e[0]), 0, 0.5))
 	for sx in [-1.0, 1.0]:
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(sx * (HG_HALF_W + 0.1), 0, mid_z)), Vector3(1.5, 0, depth + 0.4))
 	ShipKit.casing(root, null, "Cab", Vector3(lx, 0, HG_BACK - 0.15), 0.0, Color("7d8997"), Color.WHITE, RoomDressing.ORANGE)
-	# The deck's number on a board over the door.
-	ShipKit.board(root, "Board12", "HANGAR 1", Vector3(lx, door_h + 0.44, HG_BACK - 0.3), 0.0, Color("ffc85a"), 1.55)
+	ShipKit.board(root, "Board12", "LIFT", Vector3(lx, door_h + 0.44, HG_BACK - 0.3), 0.0, Color("ffc85a"), 1.55)
 	var leaves := ShipKit.leaves(root, "Cab", Vector3(lx, 0, HG_BACK - 0.06), door_w, Color("6f7986"), RoomDressing.ORANGE, 1)
 	var panel_at := Vector3(lx - (door_w / 2.0 + 0.5), 1.3, HG_BACK - 0.27)
 	var pips := _call_panel(root, panel_at, true)
@@ -362,6 +364,8 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	ReactorRoom.build(root, HG_BACK, info)
 	RangeRoom.build(root, info)
 	RangeRoom.own_light(root, info)
+	BrigRoom.build(root, info)
+	BrigRoom.own_light(root, info)
 	info.bell = {"at": root.position + BELL_AT, "face": root.position + LAAT_AT + Vector3(1.0, 0, 3.0)}
 	info.spawn = info.lift.step
 	info.spawn_yaw = 0.0
@@ -633,7 +637,8 @@ static func _hangar_shell(root: Node3D, info: Dictionary) -> void:
 	var mid_z := (HG_BACK + HG_FRONT) / 2.0
 	ShipKit.deck(root, "Platform_Metal2", Vector2(-HG_HALF_W, HG_FRONT - 2.0), Vector2(HG_HALF_W, HG_BACK - 0.1), 0.004, "hangar_deck", 4.0)
 	var z := HG_BACK - 0.15
-	for e in [[-HG_HALF_W, ReactorRoom.DOOR_X - ReactorRoom.DOOR_W / 2.0 - 0.2], [ReactorRoom.DOOR_X + ReactorRoom.DOOR_W / 2.0 + 0.2, HG_LIFT_X - 0.9], [HG_LIFT_X + 0.9, HG_HALF_W]]:
+	for e in [[-HG_HALF_W, ReactorRoom.DOOR_X - ReactorRoom.DOOR_W / 2.0 - 0.2], [ReactorRoom.DOOR_X + ReactorRoom.DOOR_W / 2.0 + 0.2, HG_LIFT_X - 0.9],
+			[HG_LIFT_X + 0.9, BrigRoom.DOOR_X - BrigRoom.FRONT_W + 0.4], [BrigRoom.DOOR_X + BrigRoom.FRONT_W - 0.4, HG_HALF_W]]:
 		ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(e[0], 0, z), Vector3(e[1], 0, z), Vector3.FORWARD, "hangar", 3.9, 4.0)
 	ShipKit.tops(root, "TopCables_Straight", Vector3(-HG_HALF_W, 0, z), Vector3(HG_HALF_W, 0, z), Vector3.FORWARD, "hangar", 3.9, 7.4, 4.4)
 	# (over the two doors: plates, from the casing up to where the tops begin)

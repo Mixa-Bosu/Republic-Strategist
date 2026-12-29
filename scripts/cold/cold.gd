@@ -66,13 +66,16 @@ static func told() -> bool:
 # ================================================================ who comes
 
 ## Everybody of yours aboard who is fit for it, senior first. Nobody the story
-## can't do without goes down with you (Cast.safe: they have a station).
+## can't do without goes down with you (Cast.safe: they have a station), and
+## nobody who guards the brig.
 static func free_men() -> Array:
 	var out := []
 	for a in Game.armies:
 		if a.faction != Game.REPUBLIC or not Aboard.with_you(a):
 			continue
 		for sq in a.get("squads", []):
+			if Brig.guards(sq):
+				continue
 			for t in sq.troopers:
 				if t.get("droid", false) or t.get("hero", false) or t.get("wounded", false) or Cast.safe(t):
 					continue
@@ -98,8 +101,11 @@ static func fill() -> int:
 	return clampi(TeamSize.limit() - THREE.size(), FILL[0], FILL[1])
 
 
-## Why you can't go now ("" = you can).
+## Why you can't go now ("" = you can). He is to be taken alive: there has to be
+## a cell for him.
 static func problem() -> String:
+	if not Brig.working():
+		return Brig.problem()
 	for id in THREE:
 		if Cast.away(id):
 			return "%s: off the ship" % Cast.short_of(id)
@@ -325,7 +331,7 @@ static func objectives() -> Array:
 		"":
 			var no := problem()
 			if no != "":
-				return [{"text": "Capture General Renn, Umbara (%s)" % no, "done": false, "act": ""}]
+				return [{"text": "Capture General Renn, Umbara (%s)" % no, "done": false, "act": ""}] + Brig.objectives()
 			return [{"text": "Capture General Renn, Umbara: pick who comes", "done": false, "act": "cold_pick"}]
 		"run":
 			return [{"text": "Cold Store Nine: under way", "done": false, "act": "cold_run"}]

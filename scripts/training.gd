@@ -124,6 +124,8 @@ static func with_whom(cls: String) -> String:
 static func start(t: Dictionary, cls: String) -> String:
 	if not Classes.can_pick(t):
 		return "Class set by the tracker"
+	if Brig.leave_problem(t) != "":
+		return Brig.leave_problem(t)
 	if not cls in open_to(t):
 		return Handbooks.hint(cls) if not Handbooks.known(cls) else "Not available for this clone"
 	var now := Game._now()
@@ -175,7 +177,8 @@ static func tick(now: float) -> bool:
 					continue
 				var cls := learning(t)
 				t.erase("learn")
-				set_class(t, cls)
+				if Brig.leave_problem(t) == "":
+					set_class(t, cls)      # (one of the brig's two last police learns it, and stays what he is)
 				_knows(t, cls)
 				if not out.has(cls):
 					out[cls] = []

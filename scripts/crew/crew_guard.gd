@@ -48,7 +48,10 @@ static func is_one(m: CrewWalk.Man) -> bool:
 ## The place as he'd have it: his back to whatever is there to look at, and
 ## his rifle in his hands. The place itself if he can't stand watch there.
 func at(m: CrewWalk.Man, p: Dictionary) -> Dictionary:
-	if not walk.on or p.is_empty() or p.has("watch") or not is_one(m):
+	if p.has("guard") and not p.has("watch") and is_one(m):
+		# (on the brig's platform: their commander, if he's one of them)
+		return p.merged({"watch": true, "kind": "stand"}, true)
+	if not walk.on or p.is_empty() or p.has("watch") or p.has("guard") or not is_one(m):
 		return p
 	var face := _outlook(p)
 	if face == Vector3.INF:
@@ -118,6 +121,8 @@ func mind(m: CrewWalk.Man) -> void:
 
 func _post(m: CrewWalk.Man) -> Dictionary:
 	var home := m.post
+	if home.has("guard"):
+		return home.merged({"home": home, "watch": true}, true)      # (on duty in the brig: he stands where he's put)
 	var to := home
 	if _outlook(home) == Vector3.INF:
 		var some := walk.places.filter(func(p): return p.room == home.room and _outlook(p) != Vector3.INF and not walk.somebodys(p, m) and not walk._shut(p))

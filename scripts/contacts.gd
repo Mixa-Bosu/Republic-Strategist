@@ -638,6 +638,8 @@ static func lendable(j := {}) -> Array:
 			continue
 		var fly: Array = a.get("wing", {}).get("pilots", [])
 		for sq in a.squads:
+			if Brig.guards(sq):
+				continue
 			for t in sq.troopers:
 				if t.get("wounded", false) or t.get("in_infirmary", false) or t.get("hero", false) or t.has("learn") \
 						or String(t.get("cast", "")) != "" or int(t.get("uid", 0)) in fly:

@@ -150,7 +150,7 @@ static func groups() -> Array:
 				var id := String(t.get("cast", ""))
 				if is_same(t, flies):
 					out.flying.append(t)
-				elif id != "" and not id in FREE:
+				elif id != "" and not id in FREE or Brig.guards(sq) and not t.get("wounded", false):
 					out.aboard.append(t)
 				elif t.get("wounded", false):
 					out.med.append(t)

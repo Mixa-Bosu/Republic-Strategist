@@ -44,7 +44,7 @@ You walk the Mixoo-1 yourself, and every menu lives in a room.
 
 - **War room:** the holotable, research (Vale), the holonet office (Chime) and the regiment channels.
 - **Lockers:** the Armoury. **Bunks:** beds, and the crew records on the wall outside.
-- **Hangar:** the gunship, the craft terminal, your ships, squad management, supplies and the brig.
+- **Hangar:** the gunship, the craft terminal, your ships, squad management and supplies. The **brig** is behind the door on your right as you step out of the lift.
 - **Medbay:** Cider and the wounded. **Mess:** dinner and the card table. **Reactor room:** ships, with the firing range behind it. **Cockpit:** Hunker and the space battles.
 
 The **comlink** shows where everybody is standing right now. Click a face and you're in front of him, click a room and you're in it. A gold face has a story waiting, a star is a new personal story. Beside it is a list of what's waiting for you, the main story first.
@@ -145,7 +145,7 @@ You command ships in 3D, live, for 15 minutes at the very most. Leave whenever y
 - **Auto** flies everything for you. Orders you give by hand still count.
 - **Asteroids** slow big ships down and scrape them, **nebulae** hide them and stop their shields.
 - **Hunker's calls:** now and then he radios in with a problem and two or three ways out.
-- **Admirals** run the heavy worlds. One who gets away comes back with an answer to what you did last time. One you catch sits in your brig.
+- **Admirals** run the heavy worlds. One who gets away comes back with an answer to what you did last time. One you catch sits in your brig, and for that the brig needs a guard: one detachment with at least two Military Police in it. They stay aboard as long as they have the watch.
 
 **Boarding.** A frigate or capital ship you cripple drifts over the world for 24 turns. Board her with a detachment and fight from her hangar to her bridge, let Hunker's team roll for it, or strip her for parts. Switch **Prizes** on in the battle and your gunners try to leave more of them in one piece.
 

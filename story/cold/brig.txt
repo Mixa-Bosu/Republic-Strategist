@@ -1,5 +1,5 @@
 # Scene 29: close your eyes. A turn after the hunt for General Renn on Umbara.
-[place ship brig]
+[place ship brig quiet]
 [view eyes only]
 [music unease]
 [do cell renn]
@@ -47,7 +47,7 @@ Renn: You walked under our mast at the port, and it woke up. Until you were off 
 [do renn smile 0.5]
 Renn: And then he held the paper up to the light for you. So that we could read it too.
 [wait 0.8]
-# He gets up and comes to the bars.
+# He gets up and comes to the shield.
 [do renn up]
 [wait_cue renn_up]
 [do renn smile 0.25]

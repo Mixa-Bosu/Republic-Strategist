@@ -144,16 +144,22 @@ static func looks(which: int) -> int:
 ## One of them. which: his place in WHO (see the names above); look: which of
 ## his sets of clothes. The same two numbers always give the same person.
 static func make(up: Node3D, at: Vector3, yaw := 0.0, which := 0, look := 0) -> TrooperRig:
+	return person(up, Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), at), WHO[posmod(which, WHO.size())], look)
+
+
+## Somebody who isn't on that list, from a row like the ones there. More that
+## it can say: "cloth" (whose own clothes he has on underneath), "hands" (a
+## colour over their skin), "lift" (see LIFT).
+static func person(up: Node3D, at: Transform3D, w: Dictionary, look := 0) -> TrooperRig:
 	var r := TrooperRig.new()
 	r.armed = false
 	r.outfit = "scientist"
-	r._model = figure(r, WHO[posmod(which, WHO.size())], look)
+	r._model = figure(r, w, look)
 	r.add_child(r._model)
 	r.anim_set = "hub"
 	r.anim = "unarmed_idle"
 	up.add_child(r)
-	r.position = at
-	r.rotation_degrees.y = yaw
+	r.transform = at
 	if r.is_inside_tree():
 		snug(r)
 	return r
@@ -215,18 +221,20 @@ static func paint_on(m: ShaderMaterial, w: Dictionary, look: int) -> void:
 			p.append(Color("50504c"))
 	while look < 0 and p.size() < 24:
 		p.append(p[p.size() - 12])
-	m.set_shader_parameter("body", load(AT % w.id + "_a.webp"))
-	m.set_shader_parameter("body_n", load(AT % w.id + "_n.webp"))
+	var own: String = AT % w.get("cloth", w.id)
+	m.set_shader_parameter("body", load(own + "_a.webp"))
+	m.set_shader_parameter("body_n", load(own + "_n.webp"))
 	m.set_shader_parameter("weave", load(AT % "weave.webp"))
 	m.set_shader_parameter("weave_n", load(AT % "weave_n.webp"))
 	m.set_shader_parameter("grime", load(VetKit.GRIME))
 	m.set_shader_parameter("pal", p)
-	m.set_shader_parameter("skin", w.get("skin", SKIN))
+	m.set_shader_parameter("skin", w.get("hands", w.get("skin", SKIN)))
 	m.set_shader_parameter("dust", float(w.get("dust", 0.4)))
-	if LIFT.has(w.id):
+	var over: Array = w.get("lift", LIFT.get(w.id, []))
+	if not over.is_empty():
 		var lift := PackedFloat32Array()
 		for i in 12:
-			lift.append(0.01 * float(LIFT[w.id][i - 5] if i > 4 else (0.0 if w.id == "worker4" else OWN[i])))     # (his trousers go up to his chest)
+			lift.append(0.01 * float(over[i - 5] if i > 4 else (0.0 if w.id == "worker4" else OWN[i])))     # (his trousers go up to his chest)
 		m.set_shader_parameter("lift", lift)
 
 
@@ -244,8 +252,9 @@ static func face_on(m: ShaderMaterial, w: Dictionary) -> void:
 	m.set_shader_parameter("face_n", load(AT % w.id + "_hn.webp"))
 	m.set_shader_parameter("skin", w.get("skin", SKIN))
 	m.set_shader_parameter("hair", w.get("hair", Vector3.ONE))
-	if LIFT.has(w.id):
-		m.set_shader_parameter("lift", 0.01 * float(LIFT[w.id][7]))
+	var over: Array = w.get("lift", LIFT.get(w.id, []))
+	if not over.is_empty():
+		m.set_shader_parameter("lift", 0.01 * float(over[7]))
 
 
 ## His figure and nothing else, as big as he is (free it when you're done).

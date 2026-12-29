@@ -550,7 +550,9 @@ func _team_row(sq: Dictionary) -> Button:
 	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(col)
 	var who := "Commander: %s" % TeamStats.commander(sq)
-	if who.length() > 29:              # (a long rank needs the whole line)
+	if Brig.guards(sq):
+		who = "On guard: brig"
+	elif who.length() > 29:              # (a long rank needs the whole line)
 		who = TeamStats.commander(sq)
 	for e in [UITheme.title(String(sq.name), 18, UITheme.AMBER_TEXT if on else UITheme.TEXT),
 			UITheme.label("Empty" if boss.is_empty() else ("Not in a detachment" if spare else who), 14, UITheme.MUTED)]:
@@ -687,6 +689,26 @@ func _fill_bar() -> void:
 		c.queue_free()
 	var spare: bool = _sq.get("spare", false)
 	if _man.is_empty():
+		if Brig.guards(_sq):
+			var stay := Brig.close_problem()
+			var off := _btn("Off guard", "lock", "Close the brig", func():
+				_said = Brig.close()
+				Sfx.play("ui_confirm" if _said == "" else "ui_refused")
+				refresh())
+			off.disabled = stay != ""
+			off.tooltip_text = stay if stay != "" else "Brig closed, detachment free for missions"
+			if stay != "" and _said == "":
+				_note.text = stay
+				_note.add_theme_color_override("font_color", UITheme.TEXT)
+			return
+		if Handbooks.known("mp") and not _sq.is_empty() and not spare and is_same(_here(), Game.mixoo_ship()):
+			var why := Brig.post_problem(_here(), _sq)
+			var on := _btn("Guard", "lock", "Guard the brig", func():
+				_said = Brig.post(_here(), _sq)
+				Sfx.play("ui_confirm" if _said == "" else "ui_refused")
+				refresh())
+			on.disabled = why != ""
+			on.tooltip_text = why if why != "" else "Stays aboard, not available for missions"
 		if not _sq.is_empty() and not spare:
 			_btn("Disband", "x", "Disband" if not _sq.troopers.is_empty() else "Cancel", func():
 				Game.disband(_here(), _sq)

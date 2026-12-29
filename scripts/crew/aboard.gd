@@ -39,6 +39,7 @@ const COLOURS := ["9fb4d0", "b9c4a4", "c9b48c", "a9c0c4", "c4a8a0", "b4b0cc"]
 
 static var _men := {}         # id -> trooper, of every man of yours
 static var _with := {}        # id -> the army he's in, the crew's as well
+static var _duty := []        # the ids of the men on guard in the brig (Brig.squad)
 static var _seen := -1000     # the frame that was looked up
 
 
@@ -76,6 +77,7 @@ static func _look() -> void:
 				_with[id] = a
 				if is_man(id) and t.has("uid"):
 					_men[id] = t
+	_duty = Brig.roster().map(func(t): return id_of(t))
 
 
 ## A man who has a card in Cast (one of the 83rd: Cast.MIASMA), by the id he
@@ -116,6 +118,32 @@ static func with_you(a: Dictionary) -> bool:
 	return String(a.get("planet", "")) == String(base.get("planet", "")) and not Game.in_transit(a) and not Game.in_transit(base)
 
 
+## His number among the men on guard in the brig, from 0: their commander, then
+## the police. -1 = he isn't one of them.
+static func duty(id: String) -> int:
+	_look()
+	return _duty.find(id)
+
+
+## The same routine for a man who has the duty there. Their commander and the
+## first police never leave it, so that there are always Brig.LEAST about.
+static func on_guard(life: Dictionary, n: int) -> Dictionary:
+	if n < 0:
+		return life
+	var out := life.duplicate(true)
+	out.duty = n
+	out.stay = [90.0, 240.0]
+	out.jobs = []
+	if n <= Brig.LEAST:
+		out.rooms = {"brig": 1.0}
+		out.wakeful = true
+	else:
+		for r in out.rooms:
+			out.rooms[r] = float(out.rooms[r]) * 0.25
+		out.rooms.brig = 6.0
+	return out
+
+
 ## Is he off somewhere? One of the crew, or one of ours.
 static func off(id: String) -> bool:
 	_look()
@@ -142,8 +170,8 @@ static func where(id: String) -> String:
 	return ("Patrol: %s" if walks else "Defence: %s") % world
 
 
-## Everybody without a name in the story who is here, the 83rd's six and then
-## the Mixoo-1's own first: no more than MOST of them. but = somebody who stands about already (the
+## Everybody without a name in the story who is here, the brig's guard, the
+## 83rd's six and then the Mixoo-1's own first: no more than MOST of them. but = somebody who stands about already (the
 ## medic in the medbay).
 static func men(but := -1) -> Array:
 	_look()
@@ -153,6 +181,10 @@ static func men(but := -1) -> Array:
 		if with_you(_with[id]) and int(_men[id].uid) != but:
 			out.append(id)
 	out.sort_custom(func(x, y):
+		if (x in _duty) != (y in _duty):
+			return x in _duty
+		if x in _duty:
+			return _duty.find(x) < _duty.find(y)
 		var a := Cast.id_in(_men[x]) != ""
 		var b := Cast.id_in(_men[y]) != ""
 		if a != b:
@@ -223,7 +255,8 @@ static func life(id: String) -> Dictionary:
 		"stands": NEW_STANDS if fresh else _some(id, 6, STANDS, 4), "rooms": rooms, "jobs": jobs, "stay": [45.0, 130.0 + 10.0 * _part(id, 3, 6)], "new": fresh}
 
 
-## Their places, as [{room, at, face}] in the hub's own space.
+## Their places, as [{room, at, face}] in the hub's own space; those with `guard`
+## are for the men on duty in the brig.
 static func lodgings(decks: Dictionary) -> Array:
 	var out := []
 	for e in LODGE:
@@ -242,4 +275,5 @@ static func lodgings(decks: Dictionary) -> Array:
 				at.y = float(decks.hangar.y)
 				face.y = at.y
 		out.append({"room": e[0], "at": at, "face": face})
+	out.append_array((decks.get("hangar", {}) as Dictionary).get("brig_stops", []).slice(0, BrigRoom.HOMES))
 	return out
