@@ -35,6 +35,7 @@ func _up_to(u: Dictionary, to: Vector3, gap: float) -> float:
 	var far := way.length() - gap
 	var spot := node.position + way.normalized() * far
 	spot.y = _v.ground_height(spot.x, spot.z)
+	spot = _v.step_to(node.position, spot)
 	f.held = true
 	f.target = {}
 	f.stance = {"kind": Fighter.OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot, "yaw": yaw, "wall": false}
@@ -226,6 +227,7 @@ func boot(u: Dictionary, target: Dictionary) -> void:
 		for i in 3:
 			if _v.open_ground(to + push * 0.3):
 				to += push * 0.16
+		to = _v.step_to(node.position, to)
 		var tw := _v._tw().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.bind_node(node)
 		tw.tween_property(node, "position", Vector3(to.x, _v.ground_height(to.x, to.z), to.z), 0.24))

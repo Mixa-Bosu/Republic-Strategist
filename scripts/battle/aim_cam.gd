@@ -56,6 +56,7 @@ const SPOTS := [
 	[0.4, 1.1, 2.75], [-0.4, 1.1, 2.75],
 	[0.5, 1.5, 3.4], [0.45, 0.7, 4.1], [0.5, 2.6, 4.7], [0.4, 0.5, 5.4],
 ]
+const OVER_LIP := 0.24         # so much higher behind a man who stands in a trench
 ## ... and behind a tank of yours: over its turret.
 const TANK_SPOTS := [
 	[2.2, 6.2, 4.0], [-2.2, 6.2, 4.0], [0.9, 6.0, 4.6], [-0.9, 6.0, 4.6], [2.8, 4.6, 4.6], [-2.8, 4.6, 4.6], [0.4, 4.6, 5.6], [0.4, 3.0, 6.4],
@@ -876,7 +877,9 @@ func _shoulder(u: Dictionary, target: Dictionary) -> Dictionary:
 	fwd = fwd.normalized()
 	var right := fwd.cross(Vector3.UP)
 	var skip := {u.t.uid: true}
-	var chest := b + Vector3(0.0, 1.2, 0.0)
+	var chest := b + Vector3(0.0, 1.2 if not view.behind_lip(target, u) else BattleView.HEAD_UP, 0.0)
+	var dug := view.trenches()
+	var lift := OVER_LIP if dug != null and dug.has(u.cell) else 0.0
 	var head := a + Vector3(0.0, 1.6, 0.0)
 	var tank := _tank(u)
 	var spots: Array = SPOTS
@@ -889,7 +892,7 @@ func _shoulder(u: Dictionary, target: Dictionary) -> Dictionary:
 	spot = -1
 	for i in spots.size():
 		var s: Array = spots[i]
-		var pos: Vector3 = a + right * float(s[0]) - fwd * float(s[1]) + Vector3(0.0, float(s[2]), 0.0)
+		var pos: Vector3 = a + right * float(s[0]) - fwd * float(s[1]) + Vector3(0.0, float(s[2]) + lift, 0.0)
 		var look := chest + Vector3(0.0, 0.25, 0.0)
 		if not _spot_ok(pos, look, head, skip):
 			continue
@@ -925,6 +928,10 @@ func _kill_view(u: Dictionary, target: Dictionary) -> Dictionary:
 		return {}
 	back = back.normalized()
 	var look := b + Vector3(0.0, 1.05, 0.0)
+	var lift := 0.0
+	if view.behind_lip(target, u):      # (over the lip, and down at him in there)
+		look = b + Vector3(0.0, BattleView.HEAD_UP - 0.1, 0.0)
+		lift = 0.95
 	var skip := {target.t.uid: true}
 	var far := 1.0
 	if _tank(target) != null:       # (from further off: it is seven metres long)
@@ -936,7 +943,7 @@ func _kill_view(u: Dictionary, target: Dictionary) -> Dictionary:
 		var s: Array = KILL_SPOTS[i]
 		var ang := deg_to_rad(float(s[0]))
 		var out := back.rotated(Vector3.UP, ang)
-		var pos: Vector3 = b + out * float(s[1]) * far + Vector3(0.0, float(s[2]) * (far * 0.5 + 0.5), 0.0)
+		var pos: Vector3 = b + out * float(s[1]) * far + Vector3(0.0, float(s[2]) * (far * 0.5 + 0.5) + lift, 0.0)
 		if not _spot_ok(pos, look, look, skip) or not _sees(pos, look, true):
 			continue
 		# It drifts a little further round the droid while it falls, if
@@ -986,6 +993,8 @@ func _sees(pos: Vector3, point: Vector3, strict := false) -> bool:
 			break
 		if _hits_field(p, 0.3 if strict else 0.1, strict) or (strict and _hits_scenery(p, 0.2)) or _hits_tank(p, 0.0, skip):
 			return false
+	if strict and view.trenches() != null and to.length() > 0.9:
+		return view.solid.between(pos, point - to.normalized() * 0.9).is_empty()
 	return true
 
 
@@ -1012,6 +1021,8 @@ func blocked(p: Vector3, r: float, skip := {}) -> bool:
 		return true
 	if _hits_field(p, r, true) or _hits_tank(p, r, skip):
 		return true
+	if view.trenches() != null and view.solid.touches(p, r, -r, r):
+		return true                      # (the earth beside a trench, the bags on its lip)
 	for uid in view._units:
 		if skip.has(uid):
 			continue
