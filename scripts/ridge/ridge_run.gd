@@ -106,6 +106,7 @@ func busy() -> bool:
 func stop() -> void:
 	_ended = true
 	main.vn.live.names = {}
+	main.battle.hud.modulate.a = 1.0
 	_drop_part()
 	queue_free()
 
@@ -150,6 +151,7 @@ func _black() -> void:
 	if _up != null:
 		_up.kill()
 		_up = null
+		main.battle.hud.modulate.a = 1.0
 	_sheet.modulate.a = 1.0
 	_sheet.show()
 
@@ -248,10 +250,16 @@ func _fight() -> void:
 	if _ended:
 		return
 	main.battle.start_ridge(Ridge.teams())
+	main.battle.hud.modulate.a = 0.0      # (it lies over this black: they come up together)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	if not _ended:
-		_sheet.hide()
+	if _ended:
+		return
+	_up = _sheet.create_tween()
+	_up.tween_interval(0.25)
+	_up.tween_property(_sheet, "modulate:a", 0.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_up.parallel().tween_property(main.battle.hud, "modulate:a", 1.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_up.tween_callback(_sheet.hide)
 
 
 ## battle.finished said "ridge" (main.gd hands it on).

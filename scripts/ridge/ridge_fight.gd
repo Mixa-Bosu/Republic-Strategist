@@ -407,6 +407,7 @@ func new_round() -> float:
 		_say(rook, "All holes. Come home." if not six().is_empty() else "", 0.5)
 		if _shown():
 			Sfx.play("goal_done")
+			b.hud.lesson("Recall: all six men back to the trench. Hole men move on Talk only. Man down: drag him in.")
 	return 0.0
 
 
@@ -627,8 +628,6 @@ func goal_state() -> Dictionary:
 	var warn := ""
 	if slip > 0:
 		warn = "Trench overrun. Lost at end of turn."
-	elif called_in:
-		warn = "Recall: all holes back to the trench"
 	return {"title": String(info.title), "lines": lines, "stats": [], "rounds_left": -1 if called_in else HOLD - held, "warn": warn}
 
 
