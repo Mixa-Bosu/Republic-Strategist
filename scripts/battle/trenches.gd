@@ -30,6 +30,7 @@ var dents := {}               # tile -> which of the holes it lies in (its numbe
 var holes: Array = []         # shell craters: [{"at" (metres), "r", "deep", "tile"}]
 var high := PackedFloat32Array()   # the ground at each of its corners, row by row (Terrain.build_ground), for the water
 var _rough := FastNoiseLite.new()
+var _bowl := FastNoiseLite.new()   # what keeps a shell hole from being a circle: no finer than the ground's corners can show
 
 
 func _init(w: int, h: int, seed_v := 0) -> void:
@@ -38,6 +39,9 @@ func _init(w: int, h: int, seed_v := 0) -> void:
 	_rough.seed = seed_v
 	_rough.frequency = 0.55
 	_rough.fractal_octaves = 3
+	_bowl.seed = seed_v + 50
+	_bowl.frequency = 0.3
+	_bowl.fractal_octaves = 2
 
 
 func has(c: Vector2i) -> bool:
@@ -56,15 +60,20 @@ func mid(c: Vector2i) -> Vector2:
 ## How far the ground lies under (or over) what it would be without them.
 func delta(x: float, z: float) -> float:
 	var out := 0.0
+	var rim := 0.0
+	var clear := 1.0            # (what one shell threw up, the next one's hole swallows)
 	for h in holes:
 		var t := Vector2(x, z).distance_to(h.at) / float(h.r)
 		if t < 1.5:
 			# (never a clean circle, but it has run out by here)
 			var some := 1.0 - smoothstep(1.2, 1.5, t)
-			t *= 1.0 + 0.95 * _rough.get_noise_2d(x * 0.55 + 50.0, z * 0.55)
+			t *= 1.0 + 0.8 * _bowl.get_noise_2d(x, z)
 			if t < 1.0:
-				out -= float(h.deep) * pow(1.0 - t * t, 1.5) * some
-			out += 0.13 * exp(-pow((t - 1.08) / 0.17, 2.0)) * float(h.r) / 1.6 * some
+				var bowl := pow(1.0 - t * t, 1.5) * some
+				out -= float(h.deep) * bowl
+				clear *= 1.0 - smoothstep(0.02, 0.3, bowl)
+			rim = maxf(rim, 0.13 * exp(-pow((t - 1.08) / 0.2, 2.0)) * float(h.r) / 1.6 * some)
+	out += rim * clear
 	var c := tile(x, z)
 	if cells.has(c):
 		return -DEEP + 0.035 * _rough.get_noise_2d(x * 2.0, z * 2.0)

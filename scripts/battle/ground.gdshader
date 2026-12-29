@@ -140,7 +140,10 @@ void fragment() {
 		// (the face's own slope: the corners' is rounded over the lip)
 		vec3 face = normalize(cross(dFdx(v_world), dFdy(v_world)));
 		wall = 1.0 - smoothstep(0.45, 0.75, abs(face.y));
-		uv_s = mix(uv_s, vec2(p.x + p.y, v_world.y) / (slope_size * 0.6), step(0.5, wall));
+		// (upright earth only; along whichever way it runs, or the photo smears into stripes)
+		if (abs(face.y) < 0.42) {
+			uv_s = vec2(abs(face.x) > abs(face.z) ? p.y : p.x, v_world.y) / (slope_size * 0.6);
+		}
 	}
 	vec3 a_s = texture(slope_albedo, uv_s).rgb;
 	vec3 n_s = texture(slope_normal, uv_s).rgb;
@@ -285,7 +288,7 @@ void fragment() {
 			float hx = noise2((p + e.xy) * 2.7) * 0.6 + noise2((p + e.xy) * 6.7) * 0.4 - h;
 			float hz = noise2((p + e.yx) * 2.7) * 0.6 + noise2((p + e.yx) * 6.7) * 0.4 - h;
 			h += (dot(a, vec3(0.333)) - 0.25) * 0.5;
-			pool = smoothstep(0.47, 0.40, h) * smoothstep(0.50, 0.75, m);
+			pool = smoothstep(0.47, 0.40, h) * smoothstep(0.50, 0.75, m) * smoothstep(0.86, 0.96, v_wnormal.y);     // (none on the side of a hole)
 			vec3 pulp = grade(a, vec3(0.86, 0.66, 0.44), 0.92) * (0.34 + 0.62 * h) * albedo_scale;
 			pulp *= 1.0 - 0.45 * smoothstep(0.52, 0.45, h) * (1.0 - pool);          // (wet through round the water)
 			alb = mix(alb, mix(pulp, vec3(0.074, 0.056, 0.037), pool), bog);
