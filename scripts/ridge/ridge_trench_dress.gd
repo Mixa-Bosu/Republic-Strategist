@@ -60,15 +60,18 @@ func _lights() -> void:
 	RidgeKit.lantern(place, self, 0.7, 4.6, false).node.position = at
 	place.rod(at + Vector3(-0.02, 0.0, 0), at + Vector3(0.14, 0.03, 0), 0.006, LiveSet.worn(Color("3a3836"), 0.5, 0.8, 0.5, 0.5, 0.0), self)
 	var lamp: RidgeKit.Lamp = place.radio.lamps[0]
-	lamp.power = 1.6
-	var m := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE * 0.24
-	m.mesh = q
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.material_override = RidgeTrenchDroid.glare(Color(1.0, 0.46, 0.16))
-	(m.material_override as StandardMaterial3D).albedo_color.a = 0.55
-	lamp.add_child(m)
+	lamp.power = 1.15
+	for e: Array in [[0.16, 0.85], [0.55, 0.50]]:
+		var m := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE * float(e[0])
+		m.mesh = q
+		m.position.y = 0.046
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var glow := BattleFx.paint("dot", Color(1.0, 0.30, 0.05, e[1]), true)
+		glow.disable_fog = true
+		m.material_override = glow
+		lamp.add_child(m)
 
 
 ## The same for the camera, and a few things more that only it runs into: it
@@ -79,11 +82,12 @@ func for_the_eye() -> VetDashSolids:
 	var out := Eye.new()
 	out.dug = place.dug
 	out.nook = place.NOOK
-	# (over the lip it goes, not up against it when he is down behind it)
-	out.list.assign(place.solids.list.filter(func(b: VetDashSolids.Box) -> bool: return b.tag != "lip"))
+	# (over the lip it goes, not up against it when he is down behind it; and a
+	# post in front of it for a moment is better than his helmet all over it)
+	out.list.assign(place.solids.list.filter(func(b: VetDashSolids.Box) -> bool: return b.tag not in ["lip", "post"]))
 	out.add(Vector3(m.x + 1.02, y + 1.1, m.y), Vector3(0.3, 2.4, 3.5), 0.0, "front")
 	for s: float in [-1.0, 1.0]:
-		out.add(Vector3(m.x + 0.05, y + 1.72, m.y + s * 1.84), Vector3(2.3, 0.75, 0.2), 0.0, "flap")
+		out.add(Vector3(m.x + 0.30, y + 1.72, m.y + s * 1.84), Vector3(1.8, 0.75, 0.2), 0.0, "flap")
 	return out
 
 

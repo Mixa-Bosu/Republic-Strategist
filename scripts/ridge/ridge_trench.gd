@@ -226,7 +226,7 @@ func later() -> Array:
 		m.disable_fog = true
 		out.append(m)
 	for k in ["blade", "commando"]:
-		out.append(DroidRig.create(false, false, false, k))
+		out.append(RidgeTrenchDroid.made(k))
 	return out
 
 

@@ -90,7 +90,6 @@ func setup(part: Node3D, what: String, from: Vector2, more := {}) -> RidgeTrench
 		up.place.add_child(rig)
 	if rig.body != null:
 		rig.body.keep_pose = true
-	_seen_at_night()
 	_lights_up()
 	stands = (more.get("stands", []) as Array).duplicate()
 	over = float(more.get("over", 0.0))
@@ -108,14 +107,16 @@ func setup(part: Node3D, what: String, from: Vector2, more := {}) -> RidgeTrench
 
 ## Its body alone, for whoever keeps some ready (it takes a moment to make).
 static func made(what: String) -> DroidRig:
-	return DroidRig.create(false, false, false, "blade" if what == "blade" else "commando")
+	var r := DroidRig.create(false, false, false, "blade" if what == "blade" else "commando")
+	_seen_at_night(r)
+	return r
 
 
 ## It would be a dark thing in the dark: a little light stays on its edges.
 static var _lit := {}
 
-func _seen_at_night() -> void:
-	for m: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
+static func _seen_at_night(r: DroidRig) -> void:
+	for m: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
 		if m.mesh == null:
 			continue
 		for i in m.mesh.get_surface_count():
