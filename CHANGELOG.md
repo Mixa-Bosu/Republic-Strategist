@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.236.1 (Dec 29): Mimban from close by
+- Men who cross a shell hole stand in the water, up to the shins. It was drawn behind the mud on their boots, so they seemed to walk on top of it.
+- Shell holes have round rims instead of jagged ones, no smeared stripes down their sides and no puddles lying on a slope.
+- The deepest shade is dark now, not pure black.
+
 ## v0.236 (Dec 29): Mimban, mud, fog and trenches
 Casper: "New planets, loving the Mimban idea", and he picked "Build it, both moods" of the pictures.
 

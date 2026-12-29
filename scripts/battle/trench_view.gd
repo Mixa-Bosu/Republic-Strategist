@@ -341,7 +341,7 @@ func _water() -> MeshInstance3D:
 	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://scripts/battle/mire_water.gdshader")
-	m.render_priority = -112      # under the fog, the tiles and everything else that lets light through
+	m.render_priority = -109      # over the mud on a man (-110: his boots are down in it), under the fog, the tiles and everything else that lets light through
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
