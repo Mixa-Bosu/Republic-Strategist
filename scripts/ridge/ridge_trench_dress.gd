@@ -11,6 +11,7 @@ var place: LivePlace
 var phone: Phone
 var walls: StaticBody3D
 var ends: Array = []
+var poles: Array = []
 var fire_at := Vector3.ZERO
 
 
@@ -22,6 +23,7 @@ func setup(p: LivePlace) -> RidgeTrenchDress:
 	p.solids.list.assign(p.solids.list.filter(func(b: VetDashSolids.Box) -> bool: return b.xf.origin.x < -22.0 and absf(b.xf.origin.z) < 24.0))
 	_nook()
 	_ends_of_the_sheet()
+	_its_posts()
 	_boards()
 	_lights()
 	_fallen_in()
@@ -175,6 +177,30 @@ func looks_from(c: Vector3, him: Vector3) -> void:
 			one.visible = not hides
 		else:
 			one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if hides else e[3]
+	# And the post that stands right between them, or right at the camera. (A
+	# little further to come back than to go, or it would flicker.)
+	var from := Vector2(c.x, c.z)
+	var way := Vector2(him.x, him.z) - from
+	var far := maxf(way.length(), 0.01)
+	for q: Array in poles:
+		var to: Vector2 = q[1] - from
+		var along := to.dot(way / far)
+		var aside := absf(to.cross(way / far))
+		var more := 0.12 if q[2] else 0.0
+		q[2] = along > 0.0 and along < far - 0.1 and (aside * far / maxf(along, 0.05) < 0.36 + more or to.length() < 0.42 + more)
+		(q[0] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q[2] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## The two posts of the nook that stand in the trench: he fights beside them.
+func _its_posts() -> void:
+	var m: Vector2 = (place.dug.mid(place.NOOK[0]) + place.dug.mid(place.NOOK[1])) * 0.5
+	for n: MeshInstance3D in place.find_children("*", "MeshInstance3D", true, false):
+		var c := n.mesh as CylinderMesh
+		if c == null or c.height < 2.0 or n.global_basis.y.y < 0.95:
+			continue
+		var at := Vector2(n.global_position.x, n.global_position.z)
+		if absf(at.x - m.x + 0.85) < 0.1 and absf(absf(at.y - m.y) - 1.61) < 0.1:
+			poles.append([n, at, false])
 
 
 ## The same for the camera, and one thing more that only it runs into: in the
