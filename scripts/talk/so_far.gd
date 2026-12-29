@@ -57,6 +57,8 @@ static func _is(what: String) -> bool:
 		"ridge":          # Rook has told you about the ridge on Mimban
 			return Ridge.told()
 		"ridge_named":    # ... and the five are in Minks's book, and in Vale's report
+			return Ridge.corrected()
+		"ridge_over":     # ... and he's been back there for a night
 			return Ridge.over()
 		"free":           # Anaxes is free, the opening's over
 			return not Prologue.active()

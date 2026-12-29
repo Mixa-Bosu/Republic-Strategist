@@ -269,6 +269,9 @@ func _ready() -> void:
 			ridge.append([String(p[3]) + (" (2)" if p[0] == "told" else ""), func(): return _ridge_part(String(p[0])), "Scene or part \"%s\", and everything after it." % p[0]])
 	ridge.append(["The file", func(): return _ridge_part("file"), "The turn after it: Minks's book, and Vale's papers. Close this menu to see it."])
 	ridge.append(["Report corrected", func(): return _ridge_part("done"), "All of it has been: what they say about it afterwards."])
+	ridge.append(["Rook asks", func(): return _ridge_part("asks"), "He'd like a night on that ridge again: talk to Lt. Rook. Needs a ship at Mimban, if there is a Mimban."])
+	ridge.append(["The ridge again", func(): return _ridge_part("mission"), "The mission, Talk or Listen, and the last scene after it."])
+	ridge.append(["The last scene", func(): return _ridge_part("last"), "The night after it, at the set."])
 	ridge.append(["Not told yet", func(): return _ridge_part(""), "Back to before all of it."])
 	_section(body, "ROOK ON MIMBAN", ridge)
 	_section(body, "CLASSES (v0.86)", [
@@ -863,6 +866,8 @@ func _ridge_part(what: String) -> String:
 			return "Close this menu."
 		"done":
 			return "Report corrected."
+		"asks":
+			return "Rook would like a word." if Ridge.problem() == "" else Ridge.problem()
 	hide()
 	ridge_requested.emit()
 	return ""

@@ -805,7 +805,7 @@ func _go_aboard(slot: String) -> void:
 			_run_chapter()       # (on the way to Christophsis: from the beginning of that part)
 		_ when Cold.step() == "run":
 			_run_cold()          # (the same on Umbara)
-		_ when Ridge.step() == "run":
+		_ when Ridge.on():
 			_run_ridge()         # (and on Rook's ridge)
 		_:
 			_enter_room(true)
@@ -1429,6 +1429,10 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 	if pid == ColdFight.PID:
 		if cold_run != null:
 			cold_run.fought(winner == Game.REPUBLIC)
+		return
+	if pid == RidgeFight.PID:
+		if ridge_run != null:
+			ridge_run.fought(winner == Game.REPUBLIC)
 		return
 	if pid == "relief":
 		# Beside another regiment: the ground rule for the men who went down
@@ -2346,7 +2350,7 @@ func _run_cold() -> void:
 ## Lieutenant Rook's story (Ridge), once you've said you have time for it. The
 ## scenes before and after it are side stories like the others (_side_poll).
 func _ridge_poll() -> void:
-	if Ridge.step() != "run" or Game.phase != "campaign" or Game.game_over != "" or vn.visible or _story_run() != null:
+	if not Ridge.on() or Game.phase != "campaign" or Game.game_over != "" or vn.visible or _story_run() != null:
 		return
 	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible or not Game.ground_call.is_empty():
 		return
@@ -2354,16 +2358,20 @@ func _ridge_poll() -> void:
 
 
 func _run_ridge() -> void:
-	if ridge_run != null or Ridge.step() != "run":
+	if ridge_run != null or not Ridge.on():
 		return
 	Game.auto_pause()
 	ridge_run = RidgeRun.new()
 	add_child(ridge_run)
-	ridge_run.over.connect(func():
+	ridge_run.over.connect(func(card: Dictionary):
 		ridge_run.queue_free()
 		ridge_run = null
+		if not card.is_empty():
+			RankRules.home(card)
 		_autosave_soon("Mimban")
-		_enter_room(false))
+		_enter_room(false)
+		if not card.is_empty():
+			_show_report(BattleReport.ground(card)))
 	ridge_run.start(self)
 
 

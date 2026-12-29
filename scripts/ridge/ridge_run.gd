@@ -12,7 +12,7 @@ extends Node
 ## main.gd makes one, puts it in the tree and calls start(). `over` when he has
 ## told you all of it and you're aboard again.
 
-signal over
+signal over(card: Dictionary)
 
 ## [its name, what it is, the part's file, what the pause menu calls it, an autosave here]
 const PARTS := [
@@ -22,6 +22,11 @@ const PARTS := [
 	["trench", "part", "ridge_trench", "The trench", true],
 	["wire", "part", "ridge_wire", "Out along the wire", true],
 	["told", "story", "", "Rook's lockers", false],
+]
+## The same ridge, for a night, once he has asked you for it.
+const NIGHT := [
+	["mission", "fight", "", "The ridge", true],
+	["last", "part", "ridge_last", "The set", true],
 ]
 const DIR := "res://scripts/ridge/%s.gd"
 const PLACE := "Mimban"
@@ -34,12 +39,18 @@ var at := ""                   ## the part's name
 var _layer: CanvasLayer
 var _sheet: ColorRect
 var _up: Tween                 # the black going away
+var _again: Control            # lost: that one again?
 var _mouse := Input.MOUSE_MODE_VISIBLE
 var _ended := false
 
 
+## The parts he plays now.
+static func rows() -> Array:
+	return NIGHT if Ridge.step() == "night" else PARTS
+
+
 static func row(called: String) -> Array:
-	for r in PARTS:
+	for r in PARTS + NIGHT:
 		if r[0] == called:
 			return r
 	return PARTS[0]
@@ -47,6 +58,8 @@ static func row(called: String) -> Array:
 
 ## Has it been written yet?
 static func here(r: Array) -> bool:
+	if r[1] == "fight":
+		return true
 	if r[1] == "story":
 		return FileAccess.file_exists(Ridge.story_path(r[0]))
 	return stands_in.has(r[2]) or ResourceLoader.exists(DIR % r[2])
@@ -54,9 +67,10 @@ static func here(r: Array) -> bool:
 
 ## What comes after it.
 static func after(called: String) -> String:
-	for i in PARTS.size():
-		if PARTS[i][0] == called:
-			return String(PARTS[i + 1][0]) if i + 1 < PARTS.size() else ""
+	for all in [PARTS, NIGHT]:
+		for i in all.size():
+			if all[i][0] == called:
+				return String(all[i + 1][0]) if i + 1 < all.size() else ""
 	return ""
 
 
@@ -82,7 +96,7 @@ func start(m: Node) -> void:
 	main.room.visible = false
 	Sfx.music("", -10.0, 1.5)
 	var from := String(Ridge.state().get("part", ""))
-	_play(from if from != "" else String(PARTS[0][0]))
+	_play(from if from != "" else String(rows()[0][0]))
 
 
 func busy() -> bool:
@@ -103,8 +117,11 @@ func _play(called: String) -> void:
 	if called == "":
 		_ended = true
 		main.vn.live.names = {}
+		if Ridge.step() == "night":
+			over.emit(Ridge.finish_night())
+			return
 		Ridge.finish()
-		over.emit()
+		over.emit({})
 		return
 	at = called
 	var r := row(called)
@@ -118,6 +135,8 @@ func _play(called: String) -> void:
 		Saves.autosave("%s: %s" % [PLACE, r[3]])
 	if r[1] == "story":
 		_story(called)
+	elif r[1] == "fight":
+		_fight()
 	else:
 		_part(String(r[2]))
 
@@ -220,6 +239,59 @@ func _drop_part() -> void:
 func skip() -> void:
 	if part != null:
 		part.skip()
+
+
+# ================================================================ the fight
+
+func _fight() -> void:
+	await get_tree().process_frame
+	if _ended:
+		return
+	main.battle.start_ridge(Ridge.teams())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not _ended:
+		_sheet.hide()
+
+
+## battle.finished said "ridge" (main.gd hands it on).
+func fought(won: bool) -> void:
+	_black()
+	main.battle.hide()
+	if not won:
+		_once_more()
+		return
+	Ridge.state().out = RidgeFight.out.duplicate(true)
+	_next()
+
+
+## Nobody dies of a lost fight in here: that one again, or a break.
+func _once_more() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_again = CenterContainer.new()
+	_again.theme = main._ui.theme
+	UITheme.fill(_again)
+	_layer.add_child(_again)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	_again.add_child(col)
+	for l: Label in [UITheme.title(String(RidgeFight.out.get("why", RidgeFight.ROW.lost)), 34), UITheme.label(String(RidgeFight.ROW.brief), 19, UITheme.MUTED)]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(l)
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.add_theme_constant_override("separation", 12)
+	col.add_child(foot)
+	foot.add_child(UITheme.icon_button("left", "Title screen", func(): main.exit_to_title()))
+	foot.add_child(UITheme.call_to(UITheme.icon_button("play", "Try again", func():
+		_again.queue_free()
+		_again = null
+		_play(at))))
+	for b in foot.get_children():
+		(b as Control).custom_minimum_size = Vector2(170, 46)
+	Sfx.wire_buttons(foot)
+	_again.modulate.a = 0.0
+	_again.create_tween().tween_property(_again, "modulate:a", 1.0, 0.5)
 
 
 # ================================================================ Esc

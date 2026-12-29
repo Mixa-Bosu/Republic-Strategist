@@ -70,6 +70,8 @@ const ALONE := ["Hello?", "Left foot. Right foot. Left foot.", "I am not lost. I
 const NOTHING := ["Nothing out here, sir.", "All quiet, sir.", "Just fog, sir."]
 const TALKS := ["Go ahead.", "Right. Your turn.", "Heads up. Go.", "Off you go."]
 const HUSH := ["Hush.", "Nobody talk.", "Heads down.", "Off the key."]
+## Before anything happens he asks who is awake.
+const ROLL := ["Three, Four, Five. Say something.", "Three. Something, sir.", "Four, sir. It's dark.", "Five. Same dark, sir."]
 const COUNT := ["", "That's one.", "That's two.", "Three.", "Four.", "Five.", "Six. ...That's six."]
 
 static var next := {}          # the fight battle._begin is about to make
@@ -642,6 +644,12 @@ func marks() -> Array:
 
 func dress(mv: MissionView) -> void:
 	RidgeField.build(mv, self)
+	mv.view.after(1.6, func():
+		if choice == "" and held <= 1:
+			_say(rook, ROLL[0], 0.0)
+			for i in holes.size():
+				if not (holes[i].men as Array).is_empty():
+					_say(holes[i].men[0], ROLL[i + 1], 0.35, true))
 
 
 ## What the pick looks and sounds like: Rook on the wire, the men going down or

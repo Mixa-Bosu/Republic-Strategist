@@ -11,6 +11,9 @@ extends RefCounted
 ##      that ridge (report.txt). Rook goes back to his lockers
 ##   3  You talk to him: RidgeRun plays what he tells you, part by part
 ##   4  The turn after it: Minks's book and Vale's papers (file.txt)
+##   5  Two turns after that, once a ship of yours is over Mimban, he asks for
+##      a night on the same ridge: the mission (RidgeFight) and the last scene
+##      (RidgeLast), both in RidgeRun
 ##
 ## Game.sides.ridge = {
 ##   v 1
@@ -21,13 +24,17 @@ extends RefCounted
 ##              run     RidgeRun, from `part`
 ##              told    he has told you all of it
 ##              done    the report is corrected
-##              (mission, the same ridge again, comes after this one)
+##              asks    he'd like to go back there for a night: "Talk to Lt. Rook"
+##              night   RidgeRun, from `part` (its NIGHT)
+##              over    six men out, six men back, and the joke to its end
 ##   near       the turn all of it could begin
 ##   since      the turn of the last scene
 ##   due        the scene main.gd should play now
 ##   part       which part of RidgeRun you're in
 ##   mark_in, mark   a checkpoint in that part (VetPart.reached), and which part
 ##   res        {part: what it said when it was over}
+##   men        who goes with him: [uid] nine of them, the first six in the holes
+##   out        how that fight went (RidgeFight.out), for the report
 ## }
 
 const TITLE := "The ridge"
@@ -36,6 +43,7 @@ const KNOWN := "rook_2"        ## he has gone through his eleven names with you
 const FIRST := 2               ## turns from then to the night
 const SOON := 2                ## ... from the night to the report, if you're over Mimban,
 const LATE := 4                ## ... and if you aren't
+const AGAIN := 2               ## ... and from the file to the night he asks for
 const STORIES := {"ridge_bunks": "bunks", "ridge_report": "report", "ridge_file": "file"}
 ## Who has to be aboard and on his feet for each of them.
 const NEEDS := {"ridge_bunks": ["rook"], "ridge_report": ["rook", "vale"], "ridge_file": ["rook", "minks", "vale"]}
@@ -66,12 +74,22 @@ static func _to(what: String) -> void:
 
 ## Has he told you?
 static func told() -> bool:
-	return step() in ["told", "done", "mission"]
+	return step() == "told" or corrected()
 
 
 ## ... and does the report say so?
+static func corrected() -> bool:
+	return step() in ["done", "asks", "night", "over"]
+
+
+## All of it, the night on the ridge too.
 static func over() -> bool:
-	return step() in ["done", "mission"]
+	return step() == "over"
+
+
+## Is there something for RidgeRun to play?
+static func on() -> bool:
+	return step() in ["run", "night"]
 
 
 # ================================================================ the clock
@@ -99,6 +117,9 @@ static func tick() -> void:
 			if Game.turn > int(s.get("since", 0)):
 				s.due = "ridge_file"
 				Game.changed.emit()
+		"done":
+			if Game.turn >= int(s.get("since", 0)) + AGAIN and (there() or not Game.planets.has(WORLD)) and calm() and here("rook"):
+				_to("asks")
 
 
 ## Is Mimban any business of yours yet? A world of yours is next to it, or a
@@ -173,17 +194,28 @@ static func after_story(what: String) -> void:
 			Game.add_rel("rook", 8)
 			_to("done")
 			Game._log("Report corrected: Mimban, the ridge. On watch: %s, %s, %s, %s, %s." % FIVE, "ridge_file", {})
-			# (The same ridge again, as a mission, begins here: _to("mission").)
 
 
 # ================================================================ what he tells you
 
-## He's at his lockers, and you've heard the report.
+## He's at his lockers, and you've heard the report. Or he'd like to go back.
 static func asking(id: String) -> bool:
-	return id == "rook" and step() == "ready" and here("rook")
+	return id == "rook" and here("rook") and (step() == "ready" or step() == "asks" and problem() == "")
+
+
+## What's in the way of that night ("" = nothing).
+static func problem() -> String:
+	return "" if there() or not Game.planets.has(WORLD) else "Needs: a ship at Mimban"
 
 
 static func talk() -> Dictionary:
+	if step() == "asks":
+		return {"id": "chat", "title": TITLE, "nodes": {
+			"start": {"say": ["They've dug the ridge out again, sir. Same trench. Same three holes.", "They need a man on the set tonight."],
+				"opts": [["\"Who have they got?\"", "who", 1], ["\"Not tonight, Rook.\"", "wait", 0]]},
+			"who": {"say": ["Nobody yet, sir. I said I'd ask you first."],
+				"opts": [["\"It's yours, Rook. Pick your men.\"", "!side_ridge>", 2], ["\"Not tonight, Rook.\"", "wait", 0]]},
+			"wait": {"say": ["Yes, sir. It'll be dark there tomorrow as well."], "opts": [["\"I'll be back.\"", "", 0]]}}}
 	return {"id": "chat", "title": TITLE, "nodes": {
 		"start": {"say": ["Sir. There's a rifle here wants cleaning."],
 			"opts": [["\"Give it here, Rook.\"", "!side_ridge>", 2], ["\"Later, Rook.\"", "wait", 0]]},
@@ -195,6 +227,10 @@ static func act() -> void:
 	if step() == "ready":
 		state().part = ""
 		_to("run")
+	elif step() == "asks" and problem() == "":
+		pick()
+		state().part = ""
+		_to("night")
 
 
 ## Everything RidgeRun has to say about a part that's over.
@@ -217,30 +253,110 @@ static func finish() -> void:
 	_to("told")
 
 
+# ================================================================ the night on the ridge
+
+## Rook picks them himself: the nine who have been at it longest of whoever is
+## fit and at Mimban. The first six go out, an old hand and a new one to a hole.
+static func pick() -> void:
+	var men := []
+	for a in Game.armies:
+		if a.faction != Game.REPUBLIC or Game.in_transit(a) or Game.planets.has(WORLD) and String(a.get("planet", "")) != WORLD:
+			continue
+		for sq in a.squads:
+			men.append_array(sq.troopers.filter(func(t): return not t.get("wounded", false) and String(t.get("cast", "")) != "rook"))
+	men.sort_custom(TeamSize.before)
+	men = men.slice(0, 9)
+	while men.size() < 9:
+		men.append(_local(men.size()))
+	state().men = [men[0], men[8], men[1], men[7], men[2], men[6], men[3], men[4], men[5]].map(func(t): return int(t.uid))
+
+
+## One of the men who hold the ridge now, when you haven't got nine.
+static func _local(i: int) -> Dictionary:
+	return {"uid": -3400 - i, "name": "CT-%d" % (7204 + i * 137), "rank": "private", "role": "", "cls": "infantry", "ally": true}
+
+
+static func him() -> Dictionary:
+	var t := Game.cast_trooper("rook")
+	return t if not t.is_empty() else Cast.guest("rook")
+
+
+## Everybody who is in it, he first: {"trench": [four], "holes": [six]}
+static func teams() -> Dictionary:
+	var all := []
+	for u in state().get("men", []):
+		var t := {} if int(u) <= -3400 and int(u) > -3420 else Game.trooper_by_uid(int(u))
+		all.append(t if not t.is_empty() else _local(clampi(-3400 - int(u), 0, 19) if int(u) < 0 else all.size()))
+	while all.size() < 9:
+		all.append(_local(all.size()))
+	return {"holes": all.slice(0, 6), "trench": [him()] + all.slice(6, 9)}
+
+
+## The night is over: experience, records, who has to lie down for a while. The
+## card for the report (BattleReport.ground).
+static func finish_night() -> Dictionary:
+	var s := state()
+	var out: Dictionary = s.get("out", {})
+	var down: Array = out.get("down", [])
+	var kills: Dictionary = out.get("kills", {})
+	var rows := []
+	var t2 := teams()
+	for t in t2.trench + t2.holes:
+		var u := int(t.uid)
+		var fell: bool = down.any(func(d): return int(d) == u)
+		var k := int(kills.get(u, kills.get(str(u), 0)))
+		rows.append({"t": t, "army": -3, "kills": k, "rank": RankRules.step(t), "down": fell, "dead": false, "ko": bool(t.get("ally", false))})
+		if t.get("ally", false):
+			continue
+		# (As after any fight: one for being there, one for the win, one for each droid.)
+		Game.award_xp(t, 2 + k, true)
+		Game.log_fight(t, WORLD, true, k, fell)
+		if fell:
+			t.wounded = true
+			t.scarred = true
+	var card := {"won": true, "title": "Ridge held", "place": String(Game.planets.get(WORLD, {}).get("name", "Mimban")), "what": TITLE, "foes": int(out.get("foes", 0)),
+		"foes_left": 0, "droids": true, "men": rows, "freed": [], "lines": [["star", "Men out: 6. Men back: 6"]]}
+	for k in ["part", "men", "out"]:
+		s.erase(k)
+	Game.add_rel("rook", 10)
+	_to("over")
+	Game._log("The ridge held for a night. Men out: 6. Men back: 6.", "ridge_night", {})
+	return card
+
+
 # ================================================================ the hub
 
 ## The line for the hub's checklist.
 static func objectives() -> Array:
-	return [{"text": "Talk to %s" % Cast.short_of("rook"), "done": false, "act": "talk_rook"}] if asking("rook") else []
+	if asking("rook"):
+		return [{"text": "Talk to %s" % Cast.short_of("rook"), "done": false, "act": "talk_rook"}]
+	if step() == "asks" or step() == "done" and Game.turn >= int(state().get("since", 0)) + AGAIN:
+		if problem() != "":
+			return [{"text": "Rook: reach Mimban", "done": false, "act": "world_" + WORLD}]
+	return []
 
 
 ## His entry in the crew's files (CrewFile): {state, line, act, short}.
 static func entry() -> Dictionary:
 	match step():
-		"told", "done", "mission":
+		"told", "over":
 			return {"state": "done"}
-		"ready", "run":
+		"done", "asks" when problem() != "":
+			return {"state": "now", "line": "Reach Mimban", "act": "world_" + WORLD}
+		"ready", "run", "asks", "night":
 			return {"state": "now", "line": "Ready to talk", "act": "talk_rook"} if here("rook") else {"state": "wait", "line": "Waits for: Lt. Rook", "act": "", "short": "Waiting"}
 		"":
 			if not Game.story.get("done", {}).has(KNOWN):
 				return {"state": "locked"}
+			if not near():
+				return {"state": "now", "line": "Reach Mimban", "act": "world_" + WORLD}
 	return {"state": "wait", "line": "Opens by itself. Next turns", "act": "", "short": "In a few turns"}
 
 
 # ================================================================ the test menu
 
 ## The campaign as it is when `what` begins (DevMenu): "" | a scene aboard
-## ("bunks", "report", "file") | "ready" | a part of RidgeRun | "done".
+## ("bunks", "report", "file") | "ready" | a part of RidgeRun | "done" | "asks" | "over".
 ## Returns what's in the way.
 static func try_out(what: String) -> String:
 	for w in NEEDS.get("ridge_" + what, ["rook"]):
@@ -262,8 +378,12 @@ static func try_out(what: String) -> String:
 			s.due = "ridge_" + what
 			if not calm():
 				return "Another chapter is on. This one waits for it."
-		"ready", "done":
+		"ready", "done", "asks", "over":
 			_to(what)
+		"mission", "last":
+			pick()
+			s.part = what
+			_to("night")
 		_:
 			s.part = what
 			_to("run")

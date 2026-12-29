@@ -359,7 +359,7 @@ static func _soi(title: String) -> Array:
 ## Lieutenant Rook's own story (Ridge).
 static func _ridge() -> Dictionary:
 	var e := Ridge.entry()
-	var friend := _friend_waits("rook", Cast.STORY_REL) if e.state == "wait" and Ridge.step() == "" else ""
+	var friend := _friend_waits("rook", Cast.STORY_REL) if e.state in ["wait", "now"] and Ridge.step() == "" else ""
 	if friend != "":
 		return _entry("Mission", "", "wait", friend, "", "Needs friendship")
 	return _entry("Mission", Ridge.TITLE, e.state, String(e.get("line", "")), String(e.get("act", "")), String(e.get("short", "")))
