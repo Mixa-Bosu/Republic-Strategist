@@ -46,21 +46,23 @@ static func police(sq: Dictionary) -> Array:
 
 
 ## The men on duty in the order they get their posts: the commander, the police fit
-## for it, the rest.
+## for it from the highest rank down, the rest.
 static func roster() -> Array:
 	var sq := squad()
 	var men: Array = sq.get("troopers", [])
 	if men.is_empty():
 		return []
 	var boss := Game.leader_of(sq)
-	var at := func(t: Dictionary) -> int:
-		if is_same(t, boss):
-			return 0
-		return 1 if Classes.of(t) == "mp" and not t.get("wounded", false) else 2
-	var out := []
-	for k in 3:
-		out.append_array(men.filter(func(t): return at.call(t) == k))
-	return out
+	var fit := men.filter(func(t): return not is_same(t, boss) and Classes.of(t) == "mp" and not t.get("wounded", false))
+	fit.sort_custom(above)
+	return men.filter(func(t): return is_same(t, boss)) + fit + men.filter(func(t): return not is_same(t, boss) and not fit.any(func(m): return is_same(m, t)))
+
+
+## Does he outrank him?
+static func above(x: Dictionary, y: Dictionary) -> bool:
+	var a := Game.rank_order(String(x.get("rank", "private")))
+	var b := Game.rank_order(String(y.get("rank", "private")))
+	return a < b if a != b else TeamSize.before(x, y)
 
 
 ## Two of the Coruscant Guard stand in: too few police of your own, and nobody
@@ -227,6 +229,88 @@ static func _give_cells(all: Array) -> void:
 		e.cell = int(now.get(e.id, 0))
 	if now.hash() != had.hash():
 		Game.flags.brig_cells = now
+
+
+# ================================================================ what it's fitted with
+
+## What you can buy at your console (BrigBoard), once you've been shown round:
+## Game.flags.brig_up = [id].
+##
+##   interview   a prisoner handed to Intelligence gives up one more world
+##   tag         the admirals you've ransomed (Game.flags.brig_tags = [admiral id])
+##               show on the galaxy map
+const UPGRADES := {
+	"interview": {"name": "Interview room", "icon": "eye", "credits": 300, "about": "Prisoner handed to Intelligence: +1 world"},
+	"tag": {"name": "Tracking tag", "icon": "target", "credits": 250, "about": "Ransomed admirals: shown on the galaxy map"},
+}
+const WORLDS := 3
+
+
+static func has(id: String) -> bool:
+	return id in Game.flags.get("brig_up", [])
+
+
+## Can you buy any? From the tour on, or while the Coruscant Guard stand in.
+static func up_open() -> bool:
+	return BrigTour.done() or not (Game.flags.get("brig_up", []) as Array).is_empty()
+
+
+## Why it can't be bought now ("" = it can).
+static func up_problem(id: String) -> String:
+	if has(id):
+		return "Installed"
+	if not up_open():
+		return "Guided tour: not done"
+	if int(Game.credits[Game.REPUBLIC]) < int(UPGRADES[id].credits):
+		return "Credits: %d/%d" % [Game.credits[Game.REPUBLIC], UPGRADES[id].credits]
+	return ""
+
+
+static func buy(id: String) -> String:
+	var why := up_problem(id)
+	if why != "":
+		return why
+	Game.credits[Game.REPUBLIC] -= int(UPGRADES[id].credits)
+	Game.flags["brig_up"] = Game.flags.get("brig_up", []) + [id]
+	Game._log("Brig: %s installed" % String(UPGRADES[id].name).to_lower())
+	Game.queue_save()
+	Game.changed.emit()
+	return ""
+
+
+## How many worlds a prisoner knows something about.
+static func worlds(droid := false) -> int:
+	return WORLDS + (1 if has("interview") and not droid else 0)
+
+
+## He leaves with the Hutts.
+static func ransomed(id: String) -> void:
+	var on: Array = Game.flags.get("brig_tags", [])
+	if not id in on:
+		Game.flags["brig_tags"] = on + [id]
+
+
+## Those of them who are still at large, once you have the tags: admiral id -> the
+## world he leads the fleet over ("" = none just now).
+static func tracked() -> Dictionary:
+	var out := {}
+	if has("tag"):
+		for pid in Game.planets:
+			Game.admiral_at(pid)      # (a fleet that has lost its admiral gets the next one: he may be it)
+		for id in Game.flags.get("brig_tags", []):
+			if not Game.admirals.has(id):
+				out[id] = Game.post_of(id)
+	return out
+
+
+## And the other way round, for the map: planet id -> admiral.
+static func tagged() -> Dictionary:
+	var out := {}
+	var on := tracked()
+	for id in on:
+		if on[id] != "":
+			out[on[id]] = Admirals.by_id(id)
+	return out
 
 
 # ================================================================ what waits for it

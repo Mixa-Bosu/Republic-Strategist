@@ -64,6 +64,12 @@ static func floor_at(p: Vector2) -> float:
 	return 0.0
 
 
+## Your own console: at the platform's foot, left of its steps. Its frame, +z away
+## from you as you stand at it.
+static func command(mid := MID) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, mid + Vector3(1.30, 0, -2.36))
+
+
 ## Is this place on the hangar's deck in there? (The lift's car is behind the same
 ## wall, beside the passage.)
 static func has(p: Vector3) -> bool:
@@ -259,6 +265,7 @@ static func room(root: Node3D, mid: Vector3, up := Transform3D.IDENTITY) -> Dict
 	var over := BrigKit.crown(d, desks, mx, RING_Y, TOP, ANGLES)
 	for i in over.size():
 		cells[i].over = over[i]
+	BrigKit.command(d, desks, command(mid), tints, ANGLES)
 	d.done(desks)
 	_light(root, mid)
 	return {"cells": cells, "gate": {"shield": gate_shield, "tint": gate_tint, "at": gx.origin}}
@@ -364,6 +371,16 @@ static func passage(root: Node3D, info: Dictionary) -> void:
 	_evidence(h, root, info, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(DOOR_X + HALF - 0.05, 0, (sz + z1) / 2.0 + 0.17)))
 	_kit_rack(h, Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(DOOR_X - HALF + 0.05, 0, (sz + z1) / 2.0 + 0.17)))
 	_put(h, root, "Passage")
+	info.brig_fits = {}
+	var free := (Z0 + sz - 0.34) / 2.0
+	for f in [["interview", _interview, -1.0], ["tag", _trackers, 1.0]]:
+		var n := Node3D.new()
+		n.name = "Fit_%s" % f[0]
+		n.visible = false
+		root.add_child(n)
+		n.transform = Transform3D(Basis(Vector3.UP, float(f[2]) * PI / 2.0), Vector3(DOOR_X + float(f[2]) * (HALF - 0.05), 0, free))
+		(f[1] as Callable).call(n)
+		info.brig_fits[f[0]] = n
 	ShipKit.spot(root, Vector3(DOOR_X, TALL - 0.1, Z0 + 0.95), Vector3(DOOR_X, 0, Z0 + 0.95), Color("ffe2c0"), 2.6, 66.0, 4.6, false)
 	ShipKit.lamp(root, Vector3(DOOR_X, 2.2, zm + 0.3), Color("dbe6ff"), 0.9, 3.6, false)
 	ShipKit.spot(root, Vector3(DOOR_X, TALL - 0.1, z1 - 0.95), Vector3(DOOR_X, 0, z1 - 0.95), Color("dfe9ff"), 2.6, 66.0, 4.6, false)
@@ -427,6 +444,57 @@ static func _kit_rack(h: RangeKit.Heap, x: Transform3D) -> void:
 			var ring := RangeKit.cable(_loop(0.055), 0.012)
 			h.add(ring, x * Transform3D(Basis.IDENTITY, Vector3(0.42 + s * 0.065, hy - 0.075, -0.115)), BrigKit.m(Color("8b929a")), false)
 		BrigKit.box(h, x, Vector3(0.07, 0.035, 0.03), Vector3(0.42, hy - 0.05, -0.115), BrigKit.TRIM)
+
+
+## What you can have it fitted with (Brig.UPGRADES), either side before the
+## scanner: the door to the interview room...
+static func _interview(up: Node3D) -> void:
+	var h := RangeKit.Heap.new([])
+	var x := Transform3D.IDENTITY
+	for s in [-1.0, 1.0]:
+		BrigKit.plate(h, x, [Vector2(s * 0.50, 0), Vector2(s * 0.50, 1.94), Vector2(s * 0.34, 2.10), Vector2(s * 0.34, 2.24), Vector2(s * 0.56, 2.24), Vector2(s * 0.66, 2.14), Vector2(s * 0.66, 0)], -0.09, 0.14, BrigKit.TRIM)
+		BrigKit.box(h, x, Vector3(0.20, 0.16, 0.20), Vector3(s * 0.58, 0.08, -0.09), BrigKit.DARK)
+		BrigKit.lit(h, x, Vector3(0.022, 1.5, 0.02), Vector3(s * 0.585, 1.05, -0.165), BrigKit.OPEN, 1.0)
+	BrigKit.plate(h, x, [Vector2(-0.34, 2.10), Vector2(0.34, 2.10), Vector2(0.34, 2.24), Vector2(-0.34, 2.24)], -0.09, 0.14, BrigKit.TRIM)
+	BrigKit.box(h, x, Vector3(1.02, 2.12, 0.05), Vector3(0, 1.06, -0.03), BrigKit.PLATE)
+	BrigKit.box(h, x, Vector3(0.012, 2.10, 0.012), Vector3(0, 1.05, -0.056), BrigKit.BLACK, Basis.IDENTITY, false)
+	for y in [0.42, 0.98]:
+		BrigKit.box(h, x, Vector3(0.90, 0.05, 0.03), Vector3(0, y, -0.06), BrigKit.TRIM)
+	BrigKit.box(h, x, Vector3(0.90, 0.09, 0.025), Vector3(0, 0.70, -0.06), BrigKit.RED)
+	# a pane you can't see in through, the light on behind it
+	BrigKit.box(h, x, Vector3(0.78, 0.44, 0.04), Vector3(0, 1.52, -0.065), BrigKit.BLACK)
+	BrigKit.lit(h, x, Vector3(0.68, 0.34, 0.01), Vector3(0, 1.52, -0.087), Color("8fb4c8"), 0.42)
+	for k in 6:
+		BrigKit.box(h, x, Vector3(0.70, 0.020, 0.012), Vector3(0, 1.375 + k * 0.058, -0.095), BrigKit.BLACK, Basis.IDENTITY, false)
+	BrigKit.box(h, x, Vector3(0.05, 0.22, 0.05), Vector3(0.38, 1.10, -0.075), BrigKit.DARK)
+	h.done(up)
+	ShipKit.board(up, "Board12", "INTERVIEW", Vector3(0, 2.48, -0.05), 0.0, Color("9fd8ff"), 0.86)
+
+
+## ...and the case with the tracking tags.
+static func _trackers(up: Node3D) -> void:
+	var h := RangeKit.Heap.new([])
+	var x := Transform3D.IDENTITY
+	BrigKit.box(h, x, Vector3(0.96, 1.24, 0.07), Vector3(0, 1.50, -0.035), BrigKit.DARK)
+	for y in [0.86, 2.14]:
+		BrigKit.box(h, x, Vector3(1.04, 0.07, 0.16), Vector3(0, y, -0.07), BrigKit.TRIM)
+	BrigKit.box(h, x, Vector3(0.78, 0.50, 0.05), Vector3(0, 1.80, -0.08), BrigKit.BLACK)
+	BrigKit.box(h, x, Vector3(0.86, 0.05, 0.12), Vector3(0, 1.46, -0.09), BrigKit.TRIM)
+	for i in 3:
+		var at := Vector3(-0.28 + i * 0.28, 1.20, -0.10)
+		BrigKit.box(h, x, Vector3(0.22, 0.34, 0.03), at + Vector3(0, 0, 0.02), BrigKit.PLATE)
+		h.add(RangeKit.round_bar(0.070, 0.035, 24), x * Transform3D(Basis(Vector3.RIGHT, PI / 2.0), at + Vector3(0, 0.03, -0.015)), BrigKit.m(BrigKit.BLACK))
+		h.add(RangeKit.round_bar(0.050, 0.010, 24), x * Transform3D(Basis(Vector3.RIGHT, PI / 2.0), at + Vector3(0, 0.03, -0.036)), BrigKit.m(BrigKit.PALE), false)
+		h.add(RangeKit.round_bar(0.018, 0.010, 16), x * Transform3D(Basis(Vector3.RIGHT, PI / 2.0), at + Vector3(0, 0.03, -0.042)), RoomDressing._emit(BrigKit.HOT if i < 2 else BrigKit.OPEN, 1.5), false)
+		BrigKit.lit(h, x, Vector3(0.10, 0.014, 0.01), at + Vector3(0, -0.11, 0.002), BrigKit.OPEN, 0.9)
+	h.done(up)
+	var q := QuadMesh.new()
+	q.size = Vector2(0.70, 0.42)
+	var scr := MeshInstance3D.new()
+	scr.mesh = q
+	up.add_child(scr)
+	scr.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, 1.80, -0.107))
+	scr.material_override = RoomScreens.screen_material(1, Color("9fd8ff"), 2.0, 0.70 / 0.42)
 
 
 static func _loop(r: float) -> PackedVector3Array:
@@ -513,5 +581,6 @@ static func solids(info: Dictionary, up := Transform3D.IDENTITY) -> void:
 		add.call(x, -0.70, 0.70, 1.55, DECK_R + 0.10)
 	for a in [-112.5, -67.5, -22.5, 22.5, 67.5, 112.5]:
 		add.call(out(a), -0.5, 0.5, 1.6, DECK_R + 0.10)
+	add.call(command(), -0.48, 0.48, -0.34, 0.30)
 	for s in [-1.0, 1.0]:
 		add.call(out(180.0), minf(s * (STEPS_W + 0.02), s * 1.45), maxf(s * (STEPS_W + 0.02), s * 1.45), 1.75, DECK_R + 0.06)

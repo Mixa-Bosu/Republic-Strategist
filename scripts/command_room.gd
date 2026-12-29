@@ -218,6 +218,8 @@ func _ready() -> void:
 	visibility_changed.connect(func():
 		_layer.visible = visible
 		if not visible:
+			if _brig != null:
+				_brig.panels_shut()
 			_look_ahead()
 			_apply_view()   # (or the old view shows for a frame when you're back)
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
@@ -2155,6 +2157,8 @@ func _bunker(id: String) -> Dictionary:
 
 ## Straight to the table view, no glide (the journey to Anaxes on the map).
 func _table_now() -> void:
+	if _brig != null:
+		_brig.panels_shut()
 	if _view_tw and _view_tw.is_valid():
 		_view_tw.kill()
 	walking = false
@@ -2489,6 +2493,8 @@ func _interact() -> void:
 		_:
 			if _look_at.begins_with("lift:"):
 				ride_lift(_look_at.substr(5))
+			elif _brig.guides(_look_at.trim_prefix("bunk:")):
+				_brig.go_on()
 			elif _look_at.begins_with("bunk:"):
 				# A real talk with the bunk room's clones too.
 				var b := _bunker(_look_at.substr(5))
@@ -2506,6 +2512,15 @@ func _interact() -> void:
 				item_found.emit(_look_at.substr(5))
 			else:
 				_talk_to(_look_at)
+
+
+## The brig's guard shows you round (BrigTour): can he, and off he goes.
+func shows_round(id: String) -> bool:
+	return _brig != null and walking and _brig.shows_round(id)
+
+
+func lead_round(id: String) -> void:
+	_brig.lead_round(id)
 
 
 ## The regiment channels work once the war has begun.
@@ -2622,6 +2637,9 @@ func _use_desk() -> void:
 		_dinner.drink()
 		return
 	var id := _look_at.trim_prefix("bunk:")
+	if _brig.guides(id):
+		_brig.go_on(true)
+		return
 	if _desk_of(id) == "":
 		return
 	match id:
@@ -2896,7 +2914,7 @@ func _make_tags() -> Array:
 		out.append(_crew_tag(String(id), _tag_at(String(id), rig, _crew_height(String(id))), hot, by_who.get(id, {})))
 	if _look_at.begins_with("bunk:"):
 		var b := _bunker(_look_at.substr(5))
-		out.append(_crew_tag(String(b.id), _tag_at(String(b.id), b.rig, _bunker_height(b)), true, {}))
+		out.append(_crew_tag(String(b.id), _tag_at(String(b.id), b.rig, _bunker_height(b)), true, by_who.get(b.id, {})))
 	elif _look_at.begins_with("meal:"):
 		var tag := _dinner.tag(_look_at)
 		if not tag.is_empty():
@@ -3061,7 +3079,7 @@ func _crew_tag(id: String, at: Vector3, hot: bool, why: Dictionary) -> Dictionar
 	var role := "Wounded" if Game.cast_wounded(id) else String(info.get("role", ""))
 	var tag := {"id": "crew:" + id, "at": at, "lift": 30.0, "title": Cast.short_of(id), "sub": role if Cast.known(id) else "", "amber": false}
 	if not why.is_empty():
-		tag.sub = {"research": "No project running", "book": "Handbook to hand in"}.get(why.id, HubAlerts.topic(id))
+		tag.sub = {"research": "No project running", "book": "Handbook to hand in", "tour": "Guided tour"}.get(why.id, HubAlerts.topic(id))
 		tag.amber = true
 	elif hot and HubAlerts.topic(id) != "":
 		tag.sub = HubAlerts.topic(id)
@@ -3077,6 +3095,11 @@ func _crew_tag(id: String, at: Vector3, hot: bool, why: Dictionary) -> Dictionar
 		var desk := _desk_of(id)
 		if desk != "":
 			tag.keys.append(["F", desk])
+	if _brig.guides(id):
+		tag.sub = "Guided tour"
+		tag.amber = false
+		if hot:
+			tag["keys"] = _brig.tour.keys()
 	if _chat.speaking(id):
 		# (his words are over his head: the tag goes on his chest, down to why
 		# you'd talk to him and the key)
@@ -3255,6 +3278,7 @@ func _build_hud() -> void:
 	_transmit = TransmissionPanel.new()
 	_transmit.can_show = _zoomed_in
 	_transmit.can_force = _on_screen
+	_transmit.waits = func() -> bool: return _brig != null and _brig.tour != null
 	_transmit.clicked.connect(fly_to)
 	# Cross or Tallis calling with a directive: click the call to answer.
 	_transmit.speaker_clicked.connect(func(who: String):
@@ -4232,10 +4256,12 @@ func go_to_room(id: String, who := "") -> void:
 	# (What waits at the gunship goes before anybody there who wants a word.)
 	if who == "" and not (id == "hangar" and Muster.waiting() != ""):
 		for a in _alerts:
-			if a.room == id and a.who != "" and crew_rig(a.who) != null:
+			if a.room == id and a.who != "" and a.id != "tour" and crew_rig(a.who) != null:
 				who = a.who
 				break
 	_lifting = true
+	if _brig != null:
+		_brig.panels_shut()
 	_hud.tags.clear()
 	_make_fade()
 	Sfx.play("door_open", 0.0, 0.04)
@@ -4925,6 +4951,10 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 					if t.get("boss", false):
 						boss = t.name
 		_army_list.add_child(UITheme.label("★ Commander: %s" % (boss if boss != "" else "no general"), 14, UITheme.GOLD))
+	else:
+		_army_list.add_child(_unknown_line("Commander", 75))
+	var tag: bool = Brig.tagged().has(pid)
+	if known >= 75 or tag:
 		# The admiral on a heavy world's flagship, and what they're known for.
 		var adm: Dictionary = Game.admiral_at(pid)
 		if not adm.is_empty():
@@ -4938,8 +4968,8 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 			if not gr.is_empty():
 				var cn: Dictionary = Admirals.COUNTERS.get(gr.get("how", "guns"), Admirals.COUNTERS.guns)
 				_army_list.add_child(UITheme.label("Fought before: %s. %s: %s" % [gr.get("at", "?"), cn.name, cn.about], 11, UITheme.ACCENT, true))
-	else:
-		_army_list.add_child(_unknown_line("Commander", 75))
+			if tag:
+				_army_list.add_child(UITheme.label("Tracking tag", 11, UITheme.LINE))
 	if known >= 100:
 		_army_list.add_child(UITheme.label("✦ Weak spots: +15% damage in space", 14, Color("6fd18b")))
 	if known < 100 and Game.phase == "campaign":

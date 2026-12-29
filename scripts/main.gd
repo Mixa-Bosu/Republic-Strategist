@@ -357,6 +357,8 @@ func _ready() -> void:
 	dialogue.tremor.connect(room.tremor)
 	dialogue.where_is = room.where_is
 	dialogue.call_over = room.call_over
+	dialogue.shows_round = room.shows_round
+	dialogue.tour_requested.connect(room.lead_round)
 	story_view.talk_requested.connect(talk_to)
 	armoury.talk_requested.connect(func(id): talk_to(id, "hangar" if id == "hunker" else "armoury"))
 	dialogue.closed.connect(func():

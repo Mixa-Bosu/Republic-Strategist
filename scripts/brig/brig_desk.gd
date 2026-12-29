@@ -19,8 +19,12 @@ var room: Node3D
 var info: Dictionary
 var cells: BrigCells
 var post: BrigPost
+var console: BrigBoard          # yours, by the platform's steps
+var _back := false              # when that's shut the console is up again
 var walked: BrigWalk            # somebody on his way out of there
 var home := []                  # guards who took somebody away and go back to their posts: [who, in how many seconds]
+var tour: BrigTour              # one of them shows you round
+var _asked := ""                # and he's about to
 var _line := []                 # and those who go next (BrigCells.fill)
 var _wait := 0.0
 var _in := false
@@ -62,8 +66,14 @@ func tick(delta: float) -> void:
 	if walked != null and not walked.tick(delta):
 		walked = null
 	_send_home(delta)
+	if tour != null and not tour.tick(delta):
+		tour = null
 	if not _down():
 		return
+	if _asked != "" and not room._ui_busy():
+		if shows_round(_asked):
+			tour = BrigTour.begin(self, room._roam.men[_asked])
+		_asked = ""
 	_wait -= delta
 	if _wait <= 0.0:
 		refresh()
@@ -99,8 +109,45 @@ func _send_home(delta: float) -> void:
 			e[1] -= delta
 			if e[1] <= 0.0:
 				home.erase(e)
-				if m.place != m.post:
-					room._roam.go(m, m.post)
+				# (one of the crew who has the watch has his own post elsewhere: he stays in here)
+				var to: Dictionary = m.post
+				if m.life.has("duty") and not to.has("guard"):
+					to = room._roam.free_near(m, "brig", m.rig.position, 0.0)
+				if not to.is_empty() and m.place != to:
+					room._roam.go(m, to)
+
+
+## Is he the one who can show you round, and are you both in there?
+func shows_round(id: String) -> bool:
+	if not here() or tour != null or walked != null or not BrigTour.open():
+		return false
+	var m: CrewWalk.Man = room._roam.men.get(id)
+	return m != null and not m.busy and id == BrigTour.guide(_inside_it)
+
+
+func _inside_it(id: String) -> bool:
+	var m: CrewWalk.Man = room._roam.men.get(id)
+	return m != null and m.rig != null and m.deck == "hangar" and BrigRoom.has(m.rig.position - _base())
+
+
+## You've asked him to: as soon as your talk with him is over.
+func lead_round(id: String) -> void:
+	_asked = id
+
+
+## E on him while he does it, or F: the next stop, or enough of it.
+func go_on(enough := false) -> void:
+	Sfx.play("ui_click")
+	if enough:
+		tour.stop()
+		tour = null
+	elif not tour.on():
+		tour = null
+
+
+## Is he doing it now?
+func guides(id: String) -> bool:
+	return tour != null and tour.him.id == id
 
 
 ## Shut that cell: at once, or as soon as you've left it.
@@ -151,7 +198,7 @@ func _makes_way() -> void:
 		var best := {}
 		var least := INF
 		for s in info.brig_stops:
-			if s.kind != "console" or (s.at as Vector3).distance_to(m.rig.position) < 0.3:
+			if s.kind != "console" or (s.at as Vector3).distance_to(m.rig.position) < 0.3 or room._roam.somebodys(s, m):
 				continue
 			var d := (s.at as Vector3) - (room._walk.pos as Vector3)
 			var k := Vector2(d.x, d.z).normalized().dot(Vector2(faces.x, faces.z))
@@ -195,6 +242,8 @@ func refresh() -> void:
 	var there := Brig.cores().size()
 	for i in cores.size():
 		(cores[i] as Node3D).visible = i < there
+	for id in info.brig_fits:
+		(info.brig_fits[id] as Node3D).visible = Brig.has(id)
 	board(info)
 	var box: Array = info.brig_door.box
 	var wide := opens() or here()
@@ -259,6 +308,10 @@ func warm(on: bool) -> void:
 ## You were away for a while, and the crew are all somewhere else (CrewWalk.scatter):
 ## whoever was being taken away has gone.
 func scattered() -> void:
+	_asked = ""
+	if tour != null:
+		tour.stop()
+		tour = null
 	if walked != null:
 		walked.stop()
 		walked = null
@@ -272,8 +325,10 @@ func clear() -> void:
 	_late = []
 	if cells != null:
 		cells.shut()
-	if post != null and is_instance_valid(post):
-		post.close()
+	_back = false
+	for p in [post, console]:
+		if p != null and is_instance_valid(p):
+			p.close()
 
 
 ## Where those stand who aren't of the crew, for you to walk round: the two who
@@ -291,7 +346,7 @@ func bodies() -> Array:
 
 ## Is its panel up? Then the mouse is for that.
 func busy() -> bool:
-	return post != null and is_instance_valid(post) and post.visible
+	return post != null and is_instance_valid(post) and post.visible or console != null and is_instance_valid(console) and console.visible
 
 
 # ---------------------------------------------------------------- what you look at
@@ -321,6 +376,10 @@ func aim(o: Vector3, d: Vector3, best: float, was: String) -> String:
 				best = t
 				out = "brig_desk:%d" % (int(r.n) - 1)
 		return out
+	var tc := HubWalk.ray_cylinder(from, d, BrigRoom.command().origin, 0.46, 1.62)
+	if tc >= 0.0 and tc < minf(best, CELL_REACH):
+		best = tc
+		out = "brig_board"
 	for i in cells.rows.size():
 		if (cells.who[i] as Dictionary).is_empty():
 			continue
@@ -358,6 +417,9 @@ func tag(what: String) -> Dictionary:
 		out.merge({"at": _base() + (info.brig_cores[0] as Node3D).position + Vector3(0, 0.45, 0.3), "title": "Evidence",
 			"sub": "Memory cores: %d" % Brig.cores().size(), "keys": [["E", "Decide"]]})
 		return out
+	if what == "brig_board":
+		out.merge({"at": _base() + BrigRoom.command() * Vector3(0, 1.62, 0.2), "title": "Your console", "sub": "Guard, cells, upgrades", "keys": [["E", "Use"]]})
+		return out
 	var i := int(what.get_slice(":", 1))
 	var who: Dictionary = cells.who[i]
 	var r: Dictionary = cells.rows[i]
@@ -371,7 +433,7 @@ func tag(what: String) -> Dictionary:
 			out["keys"] = [["E", "Shut" if cells.wide[i] else "Open"]]
 		return out
 	out.merge({"at": _base() + (r.x as Transform3D) * Vector3(0, 2.12, 0.1), "title": String(who.name), "sub": "Cell %d: %s" % [r.n, who.who]})
-	var todo := _decides(who)
+	var todo := decides(who)
 	if todo != "":
 		out["keys"] = [["E", todo]]
 		out["amber"] = who.kind == "general"
@@ -384,7 +446,7 @@ func _locked(i: int) -> bool:
 
 
 ## What there is to do at his cell, "" = nothing.
-static func _decides(who: Dictionary) -> String:
+static func decides(who: Dictionary) -> String:
 	if who.kind == "admiral":
 		return "Decide"
 	return "Question him" if who.kind == "general" and Cold.step() == "brig" else ""
@@ -395,13 +457,10 @@ func use(what: String) -> void:
 		if Brig.lent() or Game.phase != "campaign" or Prologue.active() or not Handbooks.known("mp"):
 			Sfx.play("ui_refused")
 			return
-		if post == null or not is_instance_valid(post):
-			post = BrigPost.new()
-			room._hud.get_parent().add_child(post)
-			Sfx.screen(post)
-			post.changed.connect(refresh)
-			post.teams_requested.connect(func(): room.army_requested.emit())
-		post.open()
+		_open_post()
+		return
+	if what == "brig_board":
+		_open_board()
 		return
 	if what == "brig_cores":
 		room.brig_requested.emit(String(Brig.cores()[0]))
@@ -415,7 +474,64 @@ func use(what: String) -> void:
 		Sfx.play_near("cell_key", cells.rows[i].screen, 0.0, 1.0, 6.0)
 		_late.erase(i)
 		cells.open(i, not cells.wide[i])
-	elif _decides(who) == "Decide":
+	elif decides(who) == "Decide":
 		room.brig_requested.emit(String(who.id))
-	elif _decides(who) != "":
+	elif decides(who) != "":
 		room.cold_requested.emit("cold_brig")
+
+
+# ---------------------------------------------------------------- the panels
+
+func _open_post() -> void:
+	if post == null or not is_instance_valid(post):
+		post = BrigPost.new()
+		room._hud.get_parent().add_child(post)
+		Sfx.screen(post)
+		post.changed.connect(refresh)
+		post.teams_requested.connect(func():
+			console_shut()
+			room.army_requested.emit())
+		post.done.connect(func():
+			if _back:
+				_back = false
+				_open_board())
+	post.open()
+
+
+func _open_board() -> void:
+	if Game.phase != "campaign" or Prologue.active():
+		Sfx.play("ui_refused")
+		return
+	if console == null or not is_instance_valid(console):
+		console = BrigBoard.new()
+		room._hud.get_parent().add_child(console)
+		Sfx.screen(console)
+		console.changed.connect(refresh)
+		console.guard_wanted.connect(func():
+			if not Handbooks.known("mp"):
+				Sfx.play("ui_refused")
+				return
+			console.close()
+			_back = true
+			_open_post())
+		console.prisoner_wanted.connect(func(id: String):
+			if id == "renn":
+				room.cold_requested.emit("cold_brig")
+			elif id != "core":
+				room.brig_requested.emit(id)
+			elif not Brig.cores().is_empty():
+				room.brig_requested.emit(String(Brig.cores()[0])))
+	console.open()
+
+
+func console_shut() -> void:
+	_back = false
+	if console != null and is_instance_valid(console):
+		console.close()
+
+
+## You're off somewhere else: neither stays open behind you.
+func panels_shut() -> void:
+	console_shut()
+	if post != null and is_instance_valid(post) and post.visible:
+		post.close()

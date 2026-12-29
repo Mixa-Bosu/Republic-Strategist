@@ -132,6 +132,7 @@ static func on_guard(life: Dictionary, n: int) -> Dictionary:
 		return life
 	var out := life.duplicate(true)
 	out.duty = n
+	out.erase("follows")
 	out.stay = [90.0, 240.0]
 	out.jobs = []
 	if n <= Brig.LEAST:

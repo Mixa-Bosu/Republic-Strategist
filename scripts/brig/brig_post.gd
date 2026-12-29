@@ -6,6 +6,7 @@ extends Control
 
 signal changed
 signal teams_requested
+signal done
 
 const WIDE := 640.0
 const ROW_H := 74
@@ -71,7 +72,9 @@ func open() -> void:
 
 
 func close() -> void:
-	hide()
+	if visible:
+		hide()
+		done.emit()
 
 
 func _give() -> void:
@@ -88,7 +91,7 @@ func _give() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not (event is InputEventKey) or not event.pressed or event.echo:
+	if not is_visible_in_tree() or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var by := 0
 	match (event as InputEventKey).keycode:
@@ -127,7 +130,7 @@ func _fill() -> void:
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(names)
 	names.add_child(UITheme.title("Brig", 22))
-	names.add_child(UITheme.label(Brig.counted("Military Police on guard"), 15, UITheme.ACCENT if Brig.working() else UITheme.GOLD))
+	names.add_child(UITheme.label(Brig.counted("Military Police on guard"), 15, UITheme.GREEN if Brig.working() else UITheme.GOLD))
 	names.add_child(UITheme.label("Prisoners: %d   Cells: %d" % [Brig.held().size(), Brig.CELLS], 14, UITheme.MUTED))
 	var change := UITheme.icon_button("helmet", "Change teams", func():
 		close()
@@ -209,23 +212,24 @@ func _row(i: int) -> Button:
 	name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	who.add_child(name_)
 	var n := Game.patrol_mps(sq)
-	who.add_child(UITheme.label("Military Police: %d" % n, 13, UITheme.ACCENT if n >= Brig.LEAST else UITheme.MUTED))
+	who.add_child(UITheme.label("Military Police: %d" % n, 13, UITheme.GREEN if n >= Brig.LEAST else UITheme.MUTED))
 	if Brig.guards(sq):
 		who.add_child(UITheme.label("On guard", 13, UITheme.GOLD))
 	var men: Array = (sq.troopers as Array).duplicate()
 	men.sort_custom(func(x, y): return Classes.of(x) == "mp" and Classes.of(y) != "mp")
 	for t in men.slice(0, SEATS):
-		row.add_child(_seat(t))
+		row.add_child(seat(t))
 	if men.size() > SEATS:
 		row.add_child(UITheme.label("+%d" % (men.size() - SEATS), 15, UITheme.MUTED))
 	return b
 
 
-func _seat(t: Dictionary) -> Control:
+## His face, in gold if he's one of the police.
+static func seat(t: Dictionary) -> Control:
 	var mp := Classes.of(t) == "mp"
-	var seat := PanelContainer.new()
-	seat.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.BLUE_DEEP, 0.45), UITheme.GOLD if mp else UITheme.BLUE, 8, 2))
-	seat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	seat.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	seat.add_child(HoloHeads.bust(t, 42, HoloHeads.BLUE))
-	return seat
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.BLUE_DEEP, 0.45), UITheme.GOLD if mp else UITheme.BLUE, 8, 2))
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(HoloHeads.bust(t, 42, HoloHeads.BLUE))
+	return p

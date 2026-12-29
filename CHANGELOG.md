@@ -2,6 +2,17 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.246 (Dec 29): A guided tour of the brig
+- **Talk to the highest-ranking Military Police in the brig** and he offers to show you round: the cells, a shield, the evidence locker, the platform, the watch and your own console. He walks ahead, waits when you fall behind, opens a cell from the platform and puts his arm to a shield. It takes about a minute and a half. E is the next stop, F the end of it, and you can ask him for it again.
+- **Your console** stands at the foot of the platform's steps, with the seven cells over it as a small hologram, each in the light its own door has. It has the guard, the cells, the evidence and two upgrades.
+- **Interview room, 300 credits:** a prisoner handed to Republic Intelligence gives up one more world.
+- **Tracking tag, 250 credits:** the admirals you've ransomed show on the galaxy map, on the world whose fleet they lead now, whatever intel you have there.
+- Both upgrades open with the tour, and both can be seen in the passage: a door on one side, the tags' receiver on the other.
+- **A ransomed admiral** gets his own world back if the Separatists still hold it. The one who stood in for him goes back to the reserve.
+- **The brig's offer to hand a prisoner over** says how many worlds you would really learn about. With few left to scout it can be fewer than before.
+- **Fixed:** a key held down could pick an answer about a prisoner by itself.
+- Radio calls wait while he shows you round.
+
 ## v0.245 (Dec 29): The back door
 There's a mission before the prison on Umbara now, and the prison looks more like one.
 

@@ -11,6 +11,7 @@ signal book_taken(id: String)   # one of the crew gave you his handbook (Handboo
 signal office_requested   # Chime: "Let's see the holonet office."
 signal channels_requested # Chime: "Get me one of the regiments."
 signal ship_requested(id: int)              # Hunker: "Show me."
+signal tour_requested(id: String)           # the brig's guard: "Lead the way."
 signal tremor                              ## the ship shudders ("!tremor" in a talk)
 signal line_said(who: String, text: String)   # the clone in the hub talks with his hands
 
@@ -20,6 +21,7 @@ const TWO_COLUMNS := 5      # this many short answers stand in two columns
 
 var where_is := Callable()    # the room somebody is in: where_is.call(id) -> String
 var call_over := Callable()   # he comes to join in, at a run: call_over.call(id, only_ask) -> bool, false if he can't
+var shows_round := Callable() # is he the one who can show you round the brig: shows_round.call(id) -> bool
 var _id := ""
 var _talk := {}              # the conversation being played ({id, nodes})
 var _node := ""
@@ -188,7 +190,7 @@ func open(char_id: String, where := "") -> void:
 		_talk = _small_talk()
 		idle = true
 	if idle:
-		_talk = Handbooks.weave(_talk, char_id)
+		_talk = _with_tour(Handbooks.weave(_talk, char_id), char_id)
 	_refresh_plate()
 	visible = true
 	move_to_front()
@@ -272,7 +274,7 @@ func say_trooper(t: Dictionary, lines: Array, where := "", asks := []) -> void:
 	var nodes := {"start": {"say": lines, "opts": opts}, "more": {"say": lines.slice(-1), "opts": opts}}
 	for i in asks.size():
 		nodes["ask%d" % i] = {"say": asks[i][1], "opts": [["\"Something else...\"", "more", 0], ["\"Thanks.\"", "", 0]]}
-	_talk = {"id": "chat", "title": where, "nodes": nodes}
+	_talk = _with_tour({"id": "chat", "title": where, "nodes": nodes}, Aboard.id_of(t))
 	visible = true
 	move_to_front()
 	_go("start")
@@ -286,6 +288,11 @@ func close() -> void:
 	for c in _pic_holder.get_children():
 		c.queue_free()
 	closed.emit()
+
+
+## (The highest-ranking policeman in the brig offers to show you round: BrigTour.)
+func _with_tour(talk: Dictionary, id: String) -> Dictionary:
+	return BrigTour.weave(talk) if talk.get("id", "") == "chat" and shows_round.is_valid() and shows_round.call(id) else talk
 
 
 ## Rook in the Armoury, Hunker in the Hangar: talk about the room's work.
@@ -593,6 +600,11 @@ func _choose(i: int) -> void:
 			return
 		elif what.begins_with("ship_"):
 			ShipLesson.act(what)
+		elif what == "brig_tour":
+			var who := _id if _trooper.is_empty() else Aboard.id_of(_trooper)
+			_go(next)
+			tour_requested.emit(who)
+			return
 		elif what == "channels":
 			_go(next)
 			channels_requested.emit()

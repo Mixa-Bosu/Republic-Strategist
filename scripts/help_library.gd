@@ -263,6 +263,7 @@ const TOPICS := [
 		"[b]Escaped admirals[/b]\nReturn with a counter to your last tactic\nWarning: 75% intel",
 		"[b]Calls before the battle[/b]\nDroid admirals, open channel\nYour answer can change the battle. Esc: skip",
 		"[b]Brig[/b]\nLocation: door in the hangar\nGuard: one detachment, Military Police 2 or more\nGuard on missions: none, stays aboard\nNo guard: no living admiral, Captain Teske or General Renn taken\nDroid admirals: no guard needed\nWith a prisoner: the guard can only be handed on\nCells: 7\nRepublic Intelligence: 100% intel on 1 core world, more on 2 worlds\nRansom: credits, the admiral returns",
+		"[b]Brig console[/b]\nLocation: foot of the platform\nGuard, cells, evidence, upgrades\nUpgrades: after the guided tour (highest-ranking Military Police in the brig)\nInterview room: %d credits, a prisoner's intel +1 world\nTracking tag: %d credits, ransomed admirals shown on the galaxy map" % [Brig.UPGRADES.interview.credits, Brig.UPGRADES.tag.credits],
 		"[b]Best ship[/b]\nNeeds: victory with 2 or more ships\nReward: reputation",
 	]],
 	["Ships", "Repairs, crew, fleets", [

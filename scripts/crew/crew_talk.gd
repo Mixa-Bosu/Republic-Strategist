@@ -294,6 +294,8 @@ func _here(id: String) -> bool:
 
 ## The same for this chat: a wounded man is up to a word from his bed.
 func _able(id: String, c: Dictionary) -> bool:
+	if room._brig != null and room._brig.guides(id):
+		return false      # (he's showing you round)
 	return _here(id) or (c.get("hurt", "") == id and crew.patient() == id)
 
 
@@ -708,7 +710,7 @@ func _greet(delta: float, here: String) -> void:
 	var near := GREET_AT
 	for id in CrewChats.GREET.keys() + crew.men.keys().filter(Aboard.is_man):
 		var rig: Node3D = body(id)
-		if rig == null or not rig.visible or not _here_even_hurt(id) or Greetings.pending(id):
+		if rig == null or not rig.visible or not _here_even_hurt(id) or Greetings.pending(id) or (room._brig != null and room._brig.guides(id)):
 			continue
 		if crew.abed(id) != null and crew.abed(id).asleep():
 			continue
@@ -767,6 +769,18 @@ func ask_you(id: String, text: String) -> bool:
 	_greet_wait = GREET_GAP
 	_say(_hi, id, text, [])
 	return true
+
+
+## He tells you something, whoever else was about to say a word (BrigTour): his
+## box, to see how far he is.
+func tell(id: String, text: String) -> OverheadBox:
+	_hi.hush()
+	_greeted[id] = _clock
+	_greet_wait = maxf(_greet_wait, 12.0)
+	if chat.is_empty():
+		_wait = maxf(_wait, 12.0)
+	_say(_hi, id, text, [])
+	return _hi
 
 
 ## A man at the table goes back to his stew when he's said it.

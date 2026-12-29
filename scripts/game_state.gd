@@ -3646,27 +3646,30 @@ func prisoners() -> Array:
 	return out
 
 
-## Hand a prisoner to Republic Intelligence: everything about the Separatist
-## world they know best, and a good deal about two more.
-func prisoner_intel(id: String) -> String:
-	var adm: Dictionary = Admirals.by_id(id)
-	if adm.is_empty() or admirals.get(id, "") != "captured":
-		return ""
-	admirals[id] = "handed"
-	admiral_grudge.erase(id)
-	var worlds := []
-	for pid in planets:
-		if planets[pid].owner == CIS and intel_level(pid) < 100:
-			worlds.append(pid)
-	# Their core worlds and fortresses first, then whatever we know least about.
+## The worlds a prisoner can tell Intelligence about: their core worlds and
+## fortresses first, then whatever you know least about (Brig.worlds: how many).
+func intel_worlds(droid: bool) -> Array:
+	var worlds := planets.keys().filter(func(pid): return planets[pid].owner == CIS and intel_level(pid) < 100)
 	worlds.sort_custom(func(x, y):
 		var hx: bool = defence_tier(x) == "heavy"
 		var hy: bool = defence_tier(y) == "heavy"
 		if hx != hy:
 			return hx
 		return intel_level(x) < intel_level(y))
+	return worlds.slice(0, Brig.worlds(droid))
+
+
+## Hand a prisoner to Republic Intelligence: everything about the first of those
+## worlds, and a good deal about the others.
+func prisoner_intel(id: String) -> String:
+	var adm: Dictionary = Admirals.by_id(id)
+	if adm.is_empty() or admirals.get(id, "") != "captured":
+		return ""
+	admirals[id] = "handed"
+	admiral_grudge.erase(id)
 	var names := []
-	for i in mini(3, worlds.size()):
+	var worlds := intel_worlds(adm.droid)
+	for i in worlds.size():
 		var pid: String = worlds[i]
 		var before := intel_level(pid)
 		scouting[pid] = 100 if i == 0 else mini(100, before + 50)
@@ -3688,12 +3691,39 @@ func prisoner_ransom(id: String) -> String:
 	var sum: int = Admirals.RANSOM_DROID if adm.droid else Admirals.RANSOM
 	credits[REPUBLIC] += sum
 	admirals.erase(id)
+	_back_to_post(id)
+	Brig.ransomed(id)
 	if not admiral_grudge.has(id):
 		admiral_grudge[id] = {"how": "guns", "at": "your brig"}
 	var text := "Ransom: +%d credits. %s returns to the Separatists." % [sum, adm.name]
 	_log(text, "prisoner_ransom", {"admiral": adm.name, "credits": sum})
 	changed.emit()
 	return text
+
+
+## The world he leads the fleet over, "" = none.
+func post_of(id: String) -> String:
+	for pid in planets:
+		if planets[pid].owner == CIS and String(planets[pid].get("admiral", "")) == id and defence_tier(pid) == "heavy":
+			return pid
+	return ""
+
+
+## They give him a fleet again: over his own world, or over one nobody leads.
+## Otherwise he waits in the reserve (admiral_at).
+func _back_to_post(id: String) -> void:
+	if post_of(id) != "":
+		return
+	var theirs := planets.keys().filter(func(pid): return planets[pid].owner == CIS and defence_tier(pid) == "heavy" and not battles.has(pid))
+	var home := String(Admirals.by_id(id).home)
+	if home in theirs:
+		planets[home].admiral = id
+		return
+	for pid in theirs:
+		if admiral_at(pid).is_empty():
+			planets[pid].admiral = id
+		if post_of(id) != "":
+			return
 
 
 # ---------------------------------------------------------------- dedicated squadrons

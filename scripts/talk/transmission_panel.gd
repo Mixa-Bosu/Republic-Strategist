@@ -30,6 +30,7 @@ const LONGEST := 7.0            # seconds: a long message is said faster than th
 
 var can_show := Callable()      # -> bool: is the map zoomed in and on screen?
 var can_force := Callable()     # -> bool: is the map on screen at all?
+var waits := Callable()         # -> bool: is somebody showing you something? (the next one waits)
 
 var _queue: Array = []          # {who, text, made, pid, force, keep}
 var _state := "idle"            # idle, in, hold, out
@@ -227,7 +228,7 @@ func _process(delta: float) -> void:
 	_dot.modulate.a = 0.35 + 0.65 * absf(sin(Time.get_ticks_msec() / 260.0))
 	match _state:
 		"idle":
-			if _queue.is_empty() or not _ok(_queue[0]):
+			if _queue.is_empty() or not _ok(_queue[0]) or waits.is_valid() and waits.call():
 				return
 			var e: Dictionary = _queue.pop_front()
 			if not e.get("keep", false) and not e.get("force", false) and Time.get_ticks_msec() - int(e.made) > MAX_WAIT_MS:

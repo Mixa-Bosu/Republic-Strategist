@@ -396,6 +396,60 @@ static func console(h: RangeKit.Heap, up: Node3D, x: Transform3D, half: float, l
 const KEYS_Z := [-0.13, 0.03]
 
 
+## The commander's own console, on its foot: a slanted desk with a screen, and the
+## brig over it as a small hologram, every cell in its own light (`tints`, at
+## `angles`). You stand at -z. Returns its screen.
+static func command(h: RangeKit.Heap, up: Node3D, x: Transform3D, tints: Array, angles: Array) -> MeshInstance3D:
+	var at := x * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)       # (+z towards you, +x to your right)
+	var side := Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT)            # (a profile, z and y, cut across it)
+	var prof := func(pts: Array, wide: float, mid: float, col: Color) -> void:
+		fine(h, RangeKit.cut(PackedVector2Array(pts), wide), at * Transform3D(side, Vector3(mid, 0, 0)), col)
+	prof.call([Vector2(-0.20, 0.0), Vector2(0.10, 0.0), Vector2(0.03, 0.12), Vector2(0.09, 0.70), Vector2(0.27, 0.86), Vector2(0.29, 0.92), Vector2(-0.19, 1.14), Vector2(-0.27, 1.10), Vector2(-0.27, 0.96), Vector2(-0.19, 0.80)], 0.80, 0.0, PLATE)
+	for s in [-0.43, 0.43]:
+		prof.call([Vector2(-0.26, 0.0), Vector2(0.18, 0.0), Vector2(0.18, 0.06), Vector2(0.08, 0.14), Vector2(0.14, 0.68), Vector2(0.31, 0.84), Vector2(0.33, 0.945), Vector2(-0.18, 1.18), Vector2(-0.31, 1.12), Vector2(-0.31, 0.92), Vector2(-0.23, 0.78)], 0.06, s, DARK)
+		lit(h, at, Vector3(0.012, 0.46, 0.02), Vector3(s * 1.075, 0.42, 0.075), COOL, 1.3, Basis(Vector3.RIGHT, 0.10))
+	box(h, at, Vector3(0.94, 0.05, 0.50), Vector3(0, 0.025, -0.04), BLACK)
+	box(h, at, Vector3(0.74, 0.06, 0.03), Vector3(0, 0.60, 0.085), RED, Basis(Vector3.RIGHT, 0.10))
+	# the desk
+	var tilt := atan2(0.22, 0.48)
+	var desk := at * Transform3D(Basis(Vector3.RIGHT, Vector3(0, cos(tilt), sin(tilt)), Vector3(0, -sin(tilt), cos(tilt))), Vector3(0, 1.03, 0.05))
+	var on := func(mat: Variant, size: Vector3, where: Vector3) -> void:
+		var to := desk * Transform3D(Basis.IDENTITY, where)
+		if mat is Material:
+			h.add(ShipKit.box(size), to, mat, false)
+		else:
+			fine(h, ShipKit.box(size), to, mat, false)
+	on.call(DARK, Vector3(0.76, 0.014, 0.44), Vector3(0, 0.002, 0.02))
+	on.call(BLACK, Vector3(0.50, 0.03, 0.27), Vector3(-0.09, 0.006, -0.03))
+	var scr := MeshInstance3D.new()
+	scr.name = "CommandScreen"
+	var q := QuadMesh.new()
+	q.size = Vector2(0.46, 0.23)
+	scr.mesh = q
+	up.add_child(scr)
+	scr.transform = desk * Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(-0.09, 0.0225, -0.03))
+	scr.material_override = RoomScreens.screen_material(2, COOL, 4.0, 2.0)
+	for i in 8:
+		on.call(BLACK, Vector3(0.046, 0.012, 0.036), Vector3(-0.31 + i * 0.063, 0.010, 0.17))
+		on.call(RoomDressing._emit(OPEN if i % 3 == 0 else Color("39434e"), 0.95), Vector3(0.032, 0.020, 0.022), Vector3(-0.31 + i * 0.063, 0.012, 0.17))
+	for i in 3:
+		on.call(BLACK, Vector3(0.11, 0.03, 0.075), Vector3(0.28, 0.010, -0.13 + i * 0.10))
+		on.call(RoomDressing._emit([OPEN, IDLE, HOT][i], 0.9), Vector3(0.080, 0.036, 0.050), Vector3(0.28, 0.014, -0.13 + i * 0.10))
+	# the brig over it
+	var foot := at * Transform3D(Basis.IDENTITY, Vector3(0, 1.15, -0.21))
+	h.add(RangeKit.round_bar(0.095, 0.035, 24), foot, m(BLACK))
+	h.add(RangeKit.round_bar(0.062, 0.012, 24), foot * Transform3D(Basis.IDENTITY, Vector3(0, 0.022, 0)), RoomDressing._emit(OPEN, 1.5), false)
+	var plan := foot * Transform3D(Basis(Vector3.RIGHT, 0.62), Vector3(0, 0.27, 0.0))
+	var line := RoomDressing._emit(OPEN, 0.95)
+	h.add(arc([Vector2(0.104, 0.0), Vector2(0.104, 0.005), Vector2(0.110, 0.005), Vector2(0.110, 0.0)], 22.5, 382.5, 8, true), plan, line, false)
+	h.add(arc([Vector2(0.050, 0.0), Vector2(0.050, 0.010), Vector2(0.0, 0.010)], 0, 360, 24), plan, line, false)
+	for i in angles.size():
+		h.add(ShipKit.box(Vector3(0.066, 0.016, 0.050)), plan * Transform3D(Basis(Vector3.UP, deg_to_rad(float(angles[i])) + PI), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0.004, 0.142)), tints[i], false)
+	for s in [-1.0, 1.0]:
+		h.add(ShipKit.box(Vector3(0.005, 0.005, 0.07)), plan * Transform3D(Basis.IDENTITY, Vector3(s * 0.034, 0.002, 0.135)), line, false)
+	return scr
+
+
 ## The platform: round, `r` wide, `high`, two steps up it at -z.
 static func platform(h: RangeKit.Heap, x: Transform3D, r: float, high: float) -> void:
 	h.add(arc([Vector2(r + 0.10, 0.0), Vector2(r + 0.10, 0.05), Vector2(r + 0.02, 0.09), Vector2(r + 0.02, high - 0.10), Vector2(r + 0.06, high - 0.06), Vector2(r + 0.06, high - 0.02), Vector2(r + 0.04, high)], 0, 360, 64), x, m(Color("454e59")))

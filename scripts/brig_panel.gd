@@ -125,9 +125,9 @@ func open(id := "") -> bool:
 	_say(line)
 	_opts = [
 		{"text": "\"Hand %s to Republic Intelligence.\"" % ("it" if adm.droid else "them"),
-			"sub": "Intel: 100% on 1 stronghold, +50% on 2 worlds. Admiral: gone for good.", "act": "intel"},
+			"sub": "Intel: %s. Admiral: gone for good." % _gives(adm.droid), "act": "intel"},
 		{"text": "\"Let the Hutts have %s.\"  +%d credits" % ["it" if adm.droid else "them", ransom],
-			"sub": "Credits now. Admiral: returns, with a counter to your tactics.", "act": "ransom"},
+			"sub": "Credits now. Admiral: returns, with a counter to your tactics.%s" % (" Tracking tag: on the map." if Brig.has("tag") else ""), "act": "ransom"},
 		{"text": "\"Leave %s in the brig for now.\"" % ("it" if adm.droid else "them"),
 			"sub": "Later: brig, evidence boxes" if adm.droid else "Later: brig, at the cell", "act": "later"},
 	]
@@ -136,6 +136,15 @@ func open(id := "") -> bool:
 	show()
 	move_to_front()
 	return true
+
+
+## What Intelligence would get out of him.
+static func _gives(droid: bool) -> String:
+	var on := Game.intel_worlds(droid)
+	if on.is_empty():
+		return "nothing new"
+	var first := "100%% on 1 %s" % ("stronghold" if Game.defence_tier(on[0]) == "heavy" else "world")
+	return first if on.size() == 1 else "%s, +50%% on %d %s" % [first, on.size() - 1, "world" if on.size() == 2 else "worlds"]
 
 
 func close() -> void:
@@ -265,6 +274,9 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not (event is InputEventKey) or not event.pressed:
+		return
+	if event.echo and event.keycode not in [KEY_UP, KEY_W, KEY_DOWN, KEY_S]:
+		get_viewport().set_input_as_handled()     # (a key held down decides nothing)
 		return
 	match event.keycode:
 		KEY_UP, KEY_W:

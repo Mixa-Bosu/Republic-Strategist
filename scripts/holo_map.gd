@@ -176,6 +176,7 @@ var travel_pos = null                 # local position of Mixoo-1 while it flies
 var _time := 0.0
 var _planet_nodes := {}               # id -> MeshInstance3D
 var _siege_labels := {}               # id -> Label3D
+var _tags := {}                       # id -> Label3D: an admiral with a tracking tag is there (Brig.tagged)
 var _marker_nodes := {}               # army id -> {"node", "label", "col"}
 var _ship_nodes := {}                 # army id -> {"node", "eta"}
 var _lanes: MeshInstance3D
@@ -423,6 +424,7 @@ func refresh() -> void:
 	_refresh_plans()
 	_refresh_markers()
 	_refresh_ships()
+	_refresh_tags()
 
 	# A selected ship gets the gold highlight and its world only a small,
 	# thin, steady ring, so you can tell the two apart.
@@ -443,6 +445,26 @@ func refresh() -> void:
 	if not op.is_empty():
 		_threat_rings[0].position = planet_pos(op.staging)
 		_threat_rings[1].position = planet_pos(op.target)
+
+
+## The admirals you can follow, under the name of the world they're at.
+func _refresh_tags() -> void:
+	var there := Brig.tagged()
+	for pid in _tags.keys():
+		if not there.has(pid):
+			(_tags[pid] as Node).queue_free()
+			_tags.erase(pid)
+	for pid in there:
+		if not _planet_nodes.has(pid):
+			continue
+		if not _tags.has(pid):
+			var l := (_siege_labels[pid] as Label3D).duplicate() as Label3D
+			l.font_size = 22
+			l.modulate = UITheme.GOLD
+			l.position = Vector3(0, -0.058 if Galaxy.core_info(pid).is_empty() else -0.078, 0)
+			_planet_nodes[pid].add_child(l)
+			_tags[pid] = l
+		(_tags[pid] as Label3D).text = "◉ %s" % there[pid].short
 
 
 ## Flight plans: gold for your fleets, red for Separatist ones.
