@@ -139,18 +139,18 @@ const HOLD_ROUNDS := 7        # how long the landing zone has to be held (info.r
 const SLIP := 2               # rounds in a row the droids may have more men in it (the trench too)
 # The two trench fights. All of these are for eight clones (TeamSize makes them less), n = the droids the world has here.
 const TAKE_WITH := 2          # this many of yours in their trench, and none of theirs, and it is taken
-const DUG_IN := 0.75          # how many of n are there as you land. More: a harder way over
-const DUG_IN_MOST := 9        # ... and no more than this
+const DUG_IN := 0.8           # how many of n are there as you land. More: a harder way over
+const DUG_IN_MOST := 9        # ... and no more than this (the rest come first in the lots below)
 const OUTPOSTS := 2           # of those, how many lie out in the shell holes. More: harder at first, easier in the trench
 const OUT_UNTIL := 4          # the round they run back to the trench, unless you are close by then
 const SAP_ROUNDS := [3, 5]    # when more come up the communication trenches. Later: easier (they are too late)
-const SAP_LOT := 0.16         # ... and how many of n each time
+const SAP_LOT := 0.16         # ... and how many of n each time. The knob for how long it lasts
 const LINE_FIRST := 0.4       # of n: already half way over as you get there
 const LINE_FIRST_MOST := 6
-const LINE_MORE := 1.15       # ... and how many times n come after them. The knob for how hard it is to hold
+const LINE_MORE := 1.6        # ... and how many times n come after them. The knob for how hard it is to hold
 const LINE_LAST := 0.36       # the part of those that comes in the last lot, all at once
 const LINE_LAST_AT := 3       # rounds before the end that lot sets off: they need two to three to get to you
-const FLANK_ROUNDS := [3, 5]  # these lots come along the old trench on the flank
+const FLANK_ROUNDS := [2, 4]  # these lots come along the old trench on the flank, no more than fit in there
 const BLAST := 2              # tiles round a cannon the charge reaches
 const BLAST_DMG := 4
 const BIG_BLAST := 3          # ... and round the siege gun with all three on it
@@ -257,7 +257,9 @@ static func for_world(pid: String) -> String:
 	if KINDS.has(was) and side in KINDS[was].on and fits(was, pid) and (was == "general") == (has_boss and side == "attack"):
 		return was
 	var last: Array = Game.flags.get("missions", [])
-	var kind := pick(side, has_boss, last, pid)
+	var kind := own(pid, side)
+	if kind == "" or has_boss and side == "attack" or last.is_empty():
+		kind = pick(side, has_boss, last, pid)
 	p.mission = kind
 	p.erase("tipped")
 	if kind in TIPPED and side == "attack" and int(Game.flags.get("fights", last.size())) >= DroidKinds.QUIET and randf() < TIP_ODDS:
@@ -296,9 +298,23 @@ static func expected(pid: String) -> String:
 	return KNOWN_BY.get(k, "")
 
 
+## Worlds with a kind of ground, and fights, that no other has: the line in the
+## planet panel, and what it says when you point at it.
+const LANDS := {"mimban": ["Ground: trenches, mud, fog", "Missions only here: Trench assault (attack), Hold the line (defence)"]}
+
+
 ## Can there be a fight of this kind on that world? (Trenches: only on Mimban.)
 static func fits(k: String, pid: String) -> bool:
 	return String(KINDS.get(k, {}).get("world", pid)) == pid
+
+
+## The fight that only this world has (Trench assault, Hold the line), as long
+## as you haven't been in one: it comes first, for you may never be back there.
+static func own(pid: String, side: String) -> String:
+	for k in KINDS:
+		if String(KINDS[k].get("world", "")) == pid and side in KINDS[k].on and not k in Game.flags.get("own_fights", []):
+			return k
+	return ""
 
 
 static func pick(side: String, has_boss: bool, last: Array, pid := "") -> String:
@@ -333,6 +349,8 @@ static func done_at(pid: String) -> void:
 	Game.planets[pid].erase("radio")
 	Game.flags["fights"] = fights + 1
 	last.append(String(Game.planets[pid].mission))
+	if KINDS.get(last[-1], {}).has("world") and not last[-1] in Game.flags.get("own_fights", []):
+		Game.flags["own_fights"] = Game.flags.get("own_fights", []) + [last[-1]]
 	Game.flags["missions"] = last.slice(-3)
 	Game.planets[pid].erase("mission")
 	if Game.planets[pid].has("op_after"):   # (High Command's prisoner took the big mission's place: Directives)
@@ -535,8 +553,11 @@ func _plan_line() -> void:
 	left -= last
 	for r in range(1, end):
 		var n := ceili(left / float(end - r))
+		var flank: bool = r in FLANK_ROUNDS and not (map.edges.get("flank", []) as Array).is_empty()
+		if flank:
+			n = mini(n, map.edges.flank.size())
 		left -= n
-		waves.append({"at": r, "n": n, "side": "flank" if r in FLANK_ROUNDS else "right"})
+		waves.append({"at": r, "n": n, "side": "flank" if flank else "right"})
 	waves.append({"at": end, "n": last, "side": "right"})
 
 
@@ -711,7 +732,7 @@ func _next_wave() -> Dictionary:
 ## Droids walk in from the edge. They act from their next turn.
 func _arrive(w: Dictionary) -> float:
 	var side := way_in(String(w.side), int(w.n))
-	var spots := _entry(side, int(w.n))
+	var spots := _entry(side, mini(int(w.n), _open_edge(side).size()))
 	var t := 0.0
 	var got := 0
 	for e in spots:
@@ -725,7 +746,9 @@ func _arrive(w: Dictionary) -> float:
 			t = maxf(t, b.view.arrive(u, e[1], got * 0.35))
 		if b.sight != null and not b.in_sight(u):
 			b.sight.moved_unseen(u)
-	w.n = 0
+	# (No room for all of them: the rest come next round.)
+	w.n = int(w.n) - got if got > 0 else 0
+	w.at = int(b.round_no) + 1
 	_came += got
 	_quiet = false
 	if got > 0:
@@ -745,7 +768,8 @@ func _recruit() -> Dictionary:
 
 
 ## The side n droids can come in from as things stand: the one they mean to use,
-## or another if your men are standing too close to it. "" = nowhere.
+## or another if your men are standing too close to it. With room for them all
+## nowhere: where most of them fit.
 func way_in(side: String, n: int) -> String:
 	var order := [side]
 	for s in ["right", "top", "bottom", "left"]:
@@ -754,7 +778,8 @@ func way_in(side: String, n: int) -> String:
 	for s in order:
 		if _open_edge(s).size() >= n:
 			return s
-	return ""
+	order.sort_custom(func(x, y): return _open_edge(x).size() > _open_edge(y).size())
+	return order[0]
 
 
 ## The tiles along one side with nobody on them and none of your men near.
@@ -770,7 +795,7 @@ func _entry(side: String, n: int) -> Array:
 	if side == "flank":
 		way = Vector2i.UP if map.edges.flank[0].y == 0 else Vector2i.DOWN
 	var free := _open_edge(side)
-	if free.size() < n:
+	if free.is_empty() or free.size() < n:
 		return []
 	var c0: Vector2i = free[randi() % free.size()]
 	free.sort_custom(func(x, y): return Vector2(x).distance_squared_to(Vector2(c0)) < Vector2(y).distance_squared_to(Vector2(c0)))
@@ -1978,6 +2003,16 @@ func _to_trench(u: Dictionary, ours: bool) -> Array:
 		u.erase("outpost")
 	var foes: Array = b.fighters(CIS if ours else REP).filter(func(f): return line.has(f.cell)).map(func(f): return f.cell)
 	return foes if not foes.is_empty() and (line.has(u.cell) or kind == "line" and ours) else line.keys()
+
+
+## Do the droids run for a trench of yours here, once they are near enough?
+func storming() -> bool:
+	return kind == "line" and not line.is_empty()
+
+
+## ... whoever is near then, for there isn't much time left.
+func nearly() -> bool:
+	return held >= hold_for() - 2
 
 
 ## Where the droids think that one is ([] = no idea: they fight and search).

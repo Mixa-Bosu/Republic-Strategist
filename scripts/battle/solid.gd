@@ -30,7 +30,7 @@ func add(thing: Node3D) -> void:
 	var body: StaticBody3D = null
 	for m in ([thing] if thing is MeshInstance3D else []) + thing.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
-		if mi.mesh == null or _airy(mi):
+		if mi.mesh == null or mi.has_meta("ground") or _airy(mi):
 			continue
 		var room := mi.global_transform * mi.get_aabb()
 		if room.size.y < LOW or room.size.x > 150.0 or not field.intersects(room) or _left_out(mi, thing):
@@ -50,6 +50,23 @@ func add(thing: Node3D) -> void:
 		cs.shape = _shapes[mi.mesh]
 		body.add_child(cs)
 		cs.global_transform = mi.global_transform
+
+
+## Plain boxes, [where its middle is and how it lies, its size]: the earth round
+## a trench, which is a hole in the ground and nothing that is drawn.
+func boxes(of: Array) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = LAYER
+	body.collision_mask = 0
+	add_child(body)
+	for b: Array in of:
+		if not _shapes.has(b[1]):
+			_shapes[b[1]] = BoxShape3D.new()
+			(_shapes[b[1]] as BoxShape3D).size = b[1]
+		var cs := CollisionShape3D.new()
+		cs.shape = _shapes[b[1]]
+		cs.transform = b[0]
+		body.add_child(cs)
 
 
 ## The shapes of everything that stands here, one list for each thing.
@@ -111,9 +128,11 @@ static func _shape_of(mesh: Mesh) -> Shape3D:
 	return only.create_trimesh_shape()
 
 
+const AIR := ["holo_mark", "mire_fog", "mire_water"]     # the shaders of what nothing stops at
+
 static func _airy(mi: MeshInstance3D) -> bool:
 	var m := mi.get_active_material(0)
-	if m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.resource_path.ends_with("holo_mark.gdshader"):
+	if m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.resource_path.get_file().get_basename() in AIR:
 		return true
 	return m is BaseMaterial3D and ((m as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA or (m as BaseMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD)
 

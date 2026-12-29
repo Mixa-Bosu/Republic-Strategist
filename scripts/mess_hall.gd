@@ -15,6 +15,8 @@ const HATCH_Y := Vector2(0.92, 2.4)
 const TABLES := [Vector3(-2.6, 0, 10.85), Vector3(0.63, 0, 10.85), Vector3(-2.6, 0, 15.15), Vector3(0.63, 0, 15.15)]
 const SEAT := 0.44
 const TABLE_Y := 0.755
+const TOP := 0.75                      # and exactly, for what lies flat on it
+const CARDS := 1                       # the table they play cards at (PlayerCards)
 # The bench stood 7 cm from the table: no leg got in between. It's further out
 # now and the top a little narrower (metres either way), the seats closer in.
 const WIDER := 0.05
@@ -96,7 +98,7 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 				info.mess_seats.append([Vector3(at.x + side * SIT, SEAT - 0.42, z), Vector3(at.x, 0, z)])
 				# Someone's left a tray here and there.
 				# (not where Starrs and Dumpling sit: theirs are laid below)
-				if (t * 7 + k * 3 + int(side)) % 4 == 0 and not info.mess_seats.size() - 1 in [8, 11]:
+				if (t * 7 + k * 3 + int(side)) % 4 == 0 and t != CARDS and not info.mess_seats.size() - 1 in [2, 5]:
 					laid.append(info.mess_seats.size() - 1)
 					_meal(root, Vector3(at.x + side * PLACE, TABLE_Y, z), -side * PI / 2.0, 0.15 + 0.1 * (k + t % 2))
 	# --- the drinks machine at the back, stores by the door
@@ -122,7 +124,7 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	# (their trays are theirs to carry once the clones roam: CrewMeal)
 	info.mess_crew = []
 	info.mess_trays = []
-	for e in [["starrs", 8, "sitting_talking"], ["dumpling", 11, "sitting_idle"]]:
+	for e in [["starrs", 2, "sitting_talking"], ["dumpling", 5, "sitting_idle"]]:
 		var s: Array = info.mess_seats[e[1]]
 		info.mess_crew.append({"who": e[0], "at": RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, s[0])).origin,
 			"face": RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, s[1])).origin, "anim": e[2]})
@@ -133,11 +135,19 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	# (not the seat in front of the crate: his pack would stand inside it)
 	var stops := []
 	for i in info.mess_seats.size():
-		if not i in laid and (info.mess_seats[i][0] as Vector3).distance_to(Vector3(X.x + 0.75, 0, Z.y - 0.95)) > 0.8:
+		@warning_ignore("integer_division")
+		if i / 6 != CARDS and not i in laid and (info.mess_seats[i][0] as Vector3).distance_to(Vector3(X.x + 0.75, 0, Z.y - 0.95)) > 0.8:
 			stops.append([info.mess_seats[i][0], info.mess_seats[i][1], "eat", SEAT])
 	stops.append([vend + Vector3(-1.15, 0, 0), vend, "stand", 0.0])
 	stops.append([Vector3(-1.5, 0, Z.y - 0.75), Vector3(-1.5, 0, Z.y + 3.0), "stand", 0.0])
 	RoomDressing.add_stops(info, pivot, stops)
+	# Nobody eats at the card table (v0.235). Your seat there, and across from
+	# you the three others', from your left to your right.
+	info.card_seats = []
+	for k in [CARDS * 6 + 1, CARDS * 6 + 3, CARDS * 6 + 4, CARDS * 6 + 5]:
+		info.card_seats.append([RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, info.mess_seats[k][0])).origin,
+			RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, info.mess_seats[k][1])).origin])
+	info.card_table = TABLES[CARDS] + Vector3(0, TOP, 0)
 
 	RoomDressing._set_layer(root, RoomDressing.ANNEX_LAYER)
 	for lt in root.find_children("*", "Light3D", true, false):

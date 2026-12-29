@@ -730,12 +730,12 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		elif sight != null and not test and not Game.flags.get("dark_told", false):
 			Game.flags["dark_told"] = true
 			hud.lesson("Droids stay hidden until a clone spots them. Best sight: ARF, BARC, snipers. Send them first.")
-		elif air.kind != "" and not test and not Game.flags.get("air_told_" + air.kind, false):
-			Game.flags["air_told_" + air.kind] = true
-			hud.lesson(air.lesson())
 		elif trench != null and not test and not Game.flags.get("trench_told", false):
 			Game.flags["trench_told"] = true
 			hud.lesson("Trench. Cover: 30 from outside, none from inside. Shell hole: 20. Mud: 2 per tile. Climbing out: +1.")
+		elif air.kind != "" and not test and not Game.flags.get("air_told_" + air.kind, false):
+			Game.flags["air_told_" + air.kind] = true
+			hud.lesson(air.lesson())
 		elif mission != null and mission.known != "" and mission.attacking and not test and not Game.flags.get("known_told", false):
 			Game.flags["known_told"] = true
 			hud.lesson("Droids alerted: %s. No surprise bonus. Find cover first." % mission.known)
@@ -1238,11 +1238,15 @@ func _deploy_field(rep: Array, cis: Array) -> void:
 func _dug_posts(post: Array, t: Dictionary) -> Array:
 	if DroidRig.kind_for(t) == "droideka" and not post.is_empty():
 		var at: Vector2i = post[0]
-		var out := []
-		for x in range(at.x, cols):
-			for y in rows:
-				if not trench.has(Vector2i(x, y)) and not trench.mud.has(Vector2i(x, y)):
-					out.append(Vector2i(x, y))
+		var near := {at: true}      # (and not shut in behind a wall)
+		var queue := [at]
+		while not queue.is_empty():
+			var c: Vector2i = queue.pop_front()
+			for d in DIRS4:
+				if not near.has(c + d) and passable(c + d) and can_step(c, c + d):
+					near[c + d] = true
+					queue.append(c + d)
+		var out := near.keys().filter(func(c): return c.x >= at.x and not trench.has(c) and not trench.mud.has(c))
 		out.sort_custom(func(a, b): return Vector2(a).distance_squared_to(Vector2(at)) < Vector2(b).distance_squared_to(Vector2(at)))
 		return out
 	var alone := post.filter(func(c): return not units.any(func(u): return u.side == Game.CIS and _cheb(u.cell, c) <= 1))
@@ -1627,7 +1631,7 @@ func walkable(c: Vector2i) -> bool:
 
 
 ## Tiles a unit can reach, with how many steps each takes (breadth-first).
-## (With trenches and mud about: what the way there costs him, step_cost.)
+## (With trenches and mud about: what the way there costs him, path_cost.)
 ## budget: how far (default: as far as his actions carry him, a dash at most).
 func reachable(u: Dictionary, budget := -1) -> Dictionary:
 	if budget < 0:
@@ -1679,13 +1683,8 @@ func _reach_mud(u: Dictionary, budget: int) -> Dictionary:
 	return dist
 
 
-## Movement it costs to go from a tile to the one beside it: mud is slow, and so
-## is climbing out of a trench.
-func step_cost(a: Vector2i, c: Vector2i) -> int:
-	return 1 if trench == null else trench.cost(a, c)
-
-
-## ... and all of a way (path_to), from where he stands.
+## Movement all of a way (path_to) costs from where he stands: mud is slow, and
+## so is climbing out of a trench.
 func path_cost(from: Vector2i, path: Array) -> int:
 	if trench == null:
 		return path.size()
@@ -2056,7 +2055,7 @@ func path_to(u: Dictionary, goal: Vector2i, budget := -1) -> Array:
 	var path := [goal]
 	var c := goal
 	if trench != null:
-		while absi(c.x - u.cell.x) + absi(c.y - u.cell.y) > 1:
+		while absi(c.x - u.cell.x) + absi(c.y - u.cell.y) > 1 or int(dist[c]) != trench.cost(u.cell, c) or not can_step(u.cell, c):
 			for d in DIRS4:
 				var n: Vector2i = c + d
 				if int(dist.get(n, -9)) == int(dist[c]) - trench.cost(n, c) and can_step(n, c):
@@ -2144,6 +2143,7 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 			# (Nobody Gets Past, a snare mine: he goes no further.)
 			u.erase("halt")
 			u.erase("rolling")
+			u.halted = round_no
 			return t
 	u.steps = int(u.get("steps", 0)) + path.size() - from_i
 	u.cell = path[-1]
@@ -2822,6 +2822,10 @@ func drag_spot(u: Dictionary, m: Dictionary) -> Vector2i:
 	for c in dist:
 		if c == u.cell or c == m.cell or trench != null and trench.climbs(u.cell, c) > 0:
 			continue
+		if trench != null and trench.has(c):
+			var way := path_to(u, c, DRAG)
+			if not trench.has(way[-2] if way.size() > 1 else u.cell):
+				continue      # (he would leave the man lying on the lip behind him)
 		var r: float = risk.call(c) + 2.0 * int(dist[c])
 		if r < low:
 			low = r
@@ -3253,6 +3257,12 @@ func _ai_once(u: Dictionary) -> float:
 		sure = TrenchWits.sure(self, u, foes, stays)
 		if stays and TrenchWits.sits(self, u, foes) and best.chance <= 0:
 			return TrenchWits.wait(self, u)
+		if TrenchWits.storms(self, u, stays):
+			sure = 101
+			var into := TrenchWits.leap(self, u, foes)
+			if into.x >= 0:
+				_bark(u, "go", 0.7)
+				return move_unit(u, into)
 	if best.chance >= sure or (u.get("turret", false) and best.chance > 0):
 		_bark(u, "spot", 0.4)
 		return shoot(u, best.target)
@@ -3350,6 +3360,11 @@ func _ai_once(u: Dictionary) -> float:
 			foes = sight.our_foes()
 	foes = foes.filter(func(f): return f.hp > 0)
 	var after := _best_target(u, foes)
+	if trench != null and int(u.get("halted", -1)) != round_no and TrenchWits.hurries(self, u, stays, int(after.chance)):
+		var on := TrenchWits.tile(self, u, foes, field, cones, stays)
+		if on != u.cell:
+			await pause(time)
+			return move_unit(u, on)
 	if after.chance > 0:
 		if animate and time > 0:
 			# Let the walk finish before the shot starts.

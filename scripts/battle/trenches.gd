@@ -28,6 +28,7 @@ var cells := {}               # tile -> whose: "ours", "theirs". The tiles past 
 var mud := {}                 # tile -> true: deep mud, slow going. The bottom of every shell hole is
 var dents := {}               # tile -> which of the holes it lies in (its number): half cover from every side
 var holes: Array = []         # shell craters: [{"at" (metres), "r", "deep", "tile"}]
+var high := PackedFloat32Array()   # the ground at each of its corners, row by row (Terrain.build_ground), for the water
 var _rough := FastNoiseLite.new()
 
 
@@ -58,11 +59,12 @@ func delta(x: float, z: float) -> float:
 	for h in holes:
 		var t := Vector2(x, z).distance_to(h.at) / float(h.r)
 		if t < 1.5:
-			# (never a clean circle)
+			# (never a clean circle, but it has run out by here)
+			var some := 1.0 - smoothstep(1.2, 1.5, t)
 			t *= 1.0 + 0.95 * _rough.get_noise_2d(x * 0.55 + 50.0, z * 0.55)
 			if t < 1.0:
-				out -= float(h.deep) * pow(1.0 - t * t, 1.5)
-			out += 0.13 * exp(-pow((t - 1.08) / 0.17, 2.0)) * float(h.r) / 1.6
+				out -= float(h.deep) * pow(1.0 - t * t, 1.5) * some
+			out += 0.13 * exp(-pow((t - 1.08) / 0.17, 2.0)) * float(h.r) / 1.6 * some
 	var c := tile(x, z)
 	if cells.has(c):
 		return -DEEP + 0.035 * _rough.get_noise_2d(x * 2.0, z * 2.0)
@@ -207,23 +209,6 @@ func dig_line(x: int, way: int, whose: String, rng: RandomNumberGenerator) -> vo
 			at = to
 			bay = rng.randi_range(4, 5) if at == x else rng.randi_range(3, 4)
 		y += 1
-
-
-## A way in or out: from (x, y) along the field to column `to`, with a kink in it.
-func dig_way(x: int, y: int, to: int, whose: String, rng: RandomNumberGenerator) -> void:
-	var step := signi(to - x)
-	var c := Vector2i(x, y)
-	var turn := rng.randi_range(3, 4)
-	while c.x != to:
-		c.x += step
-		cells[c] = whose
-		turn -= 1
-		if turn <= 0 and absi(to - c.x) > 1:
-			var up := 1 if rng.randf() < 0.5 else -1
-			for i in 2:
-				c.y += up
-				cells[c] = whose
-			turn = rng.randi_range(3, 5)
 
 
 func crater(c: Vector2i, r: float, deep: float, off := Vector2.ZERO) -> void:

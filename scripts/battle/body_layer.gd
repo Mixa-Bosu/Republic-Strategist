@@ -422,6 +422,7 @@ func _ease_step(sk: Skeleton3D) -> void:
 ## up) has footwork of its own.
 const FOOTWORK := ["act/run", "act/walk", "gest/idle_neutral", "hurt/idle", "hurt/walk", "hurt/run", "fight/wall", "fight/wall_l", "fight/pwall", "fight/pwall_l", "fight/low", "fight/low_l", "trench/wade_run"]
 var boots: Boots
+var stoop := 0.0                 ## how far he keeps his head down, knees bent, until he has somebody in his sights (metres: a man at the lip of a trench)
 var stand_at = null              ## where he is about to stand (the rig's transform in the world), while a few steps take him there
 
 func _boots_step(sk: Skeleton3D) -> void:
@@ -442,6 +443,8 @@ func _boots_step(sk: Skeleton3D) -> void:
 	else:
 		boots.brace = 0.0
 		boots.shove = Vector3.ZERO
+	if stoop > 0.0 and not goes:
+		boots.brace = maxf(boots.brace, stoop * (1.0 - TrooperRig.ease(aim_w)) * r.size())
 	boots.step(sk, dt, c, goes, mine, stand_at)
 
 

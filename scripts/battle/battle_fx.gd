@@ -209,6 +209,7 @@ const HEARD := {"body": ["hit_armour", 0.0], "armour": ["hit_metal", 0.0], "shie
 	"cover": ["hit_ground", 0.0], "ground": ["hit_ground", 0.0]}
 
 ## This much louder or quieter, in dB (a story scene: you stand among them).
+var burns := Callable()           ## (place, size): burns the ground itself there, where it has holes a flat burn would hang over (a trench)
 var heard := 0.0
 var heard_most := 3.0            # (Sfx.play_from)
 
@@ -450,7 +451,9 @@ func explosion(at: Vector3, size := 1.0, tint := Color(1.0, 0.72, 0.38), soot :=
 	dirt(at + Vector3(0, 0.1, 0), int(22 * size), 1.0)
 	puff(at + Vector3(0, 0.3, 0), 9, Color(dust.darkened(0.25), 0.75), 1.5 * size, 2.4, 1.5)
 	puff(at + Vector3(0, 0.6, 0), 6, Color(0.13, 0.12, 0.12, 0.7), 1.3 * size, 3.2, 2.2)
-	if soot:
+	if soot and burns.is_valid():
+		burns.call(at, 2.4 * size)
+	elif soot:
 		mark(at, Vector3.UP, 2.6 * size)
 	flash(at + Vector3(0, 1.0, 0), Color(1.0, 0.75, 0.45), 7.0 * size, 9.0 * size, 0.35)
 	shake = maxf(shake, 0.55 * size)

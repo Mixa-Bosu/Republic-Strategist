@@ -46,7 +46,7 @@ const KINDS := {
 	"fog": {"name": "Thick fog", "see": 0.6, "hear": 12.0,
 		"told": "Visibility: low (fog)",
 		"lesson": "Visibility: low. Noise: normal."},
-	"murk": {"name": "Fog", "see": 0.8, "hear": 14.0, "mild": true,
+	"murk": {"name": "Fog", "see": 0.8, "hear": 12.0, "mild": true,
 		"told": "Visibility: reduced (fog)",
 		"lesson": "Visibility: reduced. Noise: normal."},
 }

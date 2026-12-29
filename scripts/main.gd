@@ -845,6 +845,7 @@ func _close_all() -> void:
 		_after_vn = Callable()
 	if room != null:
 		room.end_holocall()   # (a game loaded in the middle of one: its screens stayed shut)
+		room.leave_cards()
 	if cinematic != null and cinematic.visible:
 		cinematic.cancel()
 	_battle_queue.clear()
@@ -1771,6 +1772,9 @@ func toggle_dev_menu() -> void:
 		dev_menu.op_test_requested.connect(_start_op_test)
 		dev_menu.catch_up_requested.connect(func(): room.play_catch_up())
 		dev_menu.joke_requested.connect(func(told: Array): told.append(room._chat.try_joke()))
+		dev_menu.cards_requested.connect(func():
+			_dev_out()
+			room.to_cards())
 		dev_menu.promotion_requested.connect(func(men: Array):
 			dev_menu.toggle()
 			promotion.open(men))
@@ -1892,6 +1896,8 @@ func _time_keys(event: InputEventKey) -> bool:
 	var typing := get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit
 	if typing:
 		return false
+	if event.keycode in [KEY_SPACE, KEY_N] and room.visible and room.at_cards():
+		return false   # (they're for the cards then)
 	match event.keycode:
 		KEY_SPACE:
 			if not map_up or _clock_blocked():

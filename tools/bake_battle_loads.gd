@@ -6,7 +6,8 @@ extends Node
 ## landed, and leaves the list in user://battle_loads/<world>.json. A second
 ## run on the same world adds what that battle's mission read.
 ##
-##   godot --headless --path . res://tools/bake_battle_loads.tscn      (env WORLD=<planet id>, or TUT=1 for the first mission)
+##   godot --headless --path . res://tools/bake_battle_loads.tscn      (env WORLD=<planet id>, or TUT=1 for the first mission;
+##                                                                      MISSION=trench: that kind of fight, not just any)
 ##
 ## for every world, then tools/battle_loads_merge.py <user data folder>
 ## writes data/battle_loads.json. For a clean list, delete that file and
@@ -47,6 +48,9 @@ func _ready() -> void:
 			push_error("no such world: " + pid)
 			get_tree().quit(1)
 			return
+		Mission.force = OS.get_environment("MISSION")
+		if Mission.force != "":
+			Mission.force_side = String(Mission.KINDS[Mission.force].on[0])
 		main._start_test_battle(pid, rep, cis, "")
 	ld = main.loader
 	on = true

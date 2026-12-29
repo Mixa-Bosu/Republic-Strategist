@@ -3,6 +3,41 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.236 (Dec 29): Mimban, mud, fog and trenches
+Casper: "New planets, loving the Mimban idea", and he picked "Build it, both moods" of the pictures.
+
+- **A new Separatist world, Mimban,** next to Christophsis and two jumps from Anaxes. Cold grey fog by day, dirty amber smoke at dusk, dark at night, and now and then a thick fog nobody sees far in.
+  - It has its own ground, sky, camps, dead forest and globe, and the gunship comes in low over the front line.
+  - **A campaign you have already started gets it too.** It's the Separatists' if they hold a world next to it, else nobody's.
+- **Trenches.** Whoever stands in one has 30 cover from everybody outside it, and none from somebody in the same stretch.
+  - Dropping in is free, climbing out costs 1 movement. Men and droids climb: hands on the edge, a knee up, over the sandbags.
+  - A grenade stays on its side of the wall: in the trench it hits everybody near it for full damage, outside it does nothing to the men inside. Shells and rockets that come down from above still do.
+- **Mud** costs 2 movement a tile and men wade through it, up to the shins and slower. They get muddy as they go. **Shell holes** give 20 cover.
+- **The tile you point at says what it is:** "Trench: cover 30", "Mud: 2 per tile", "Move: 9 of 10".
+- **Trench assault** (when you attack): cross no man's land from shell hole to shell hole and take the droid trench. It's yours with 2 soldiers and no droids in it at the end of a round. More droids come up through the trenches behind.
+- **Hold the line** (when you defend): your men run up from behind and drop into the trench, and hold it for 8 rounds. A few droids come every round, some of them along an old trench on the flank, and the last lot is the biggest. Then two gunships come over.
+- **Droids use trenches too.** The ones that hold one stay in it, and the ones that attack go from hole to hole, wait near your trench until there are enough of them, and jump in together. Best of all they like to fire down the length of yours.
+- The other missions on Mimban have old trenches lying about that both sides can use.
+- **Your ships go round hostile worlds** when you send them somewhere far and the way round is about as quick, instead of straight through.
+- The 50th asks for help there now too.
+- The dev menu can set the world of a test battle.
+- Everything is modelled by us, in Poly Haven's photos of planks, iron, sacking and mud (credits and README).
+
+## v0.235 (Dec 29): A card game in the mess
+Casper: "card game in the mess, a firing range, and a trophy wall could be really good ... i dont want to force it down their throats". He picked "Build all three"; this is the first.
+
+- **Sit down at the long table in the mess (E)** and three of the crew come over: Bell, Rook and Dumpling. If one of them is wounded or away, Halves, Soi or Cider takes his place.
+- **The game is All Clear.** Everybody holds 2 troopers and 1 droid.
+  - Lay cards face down, or call how many you can turn over without finding a droid. The highest call has to do it, his own cards first.
+  - Made it: 2 washers from every man. Somebody else's droid: 3 washers to him. Your own droid: 1 washer to every man.
+  - 6 hands, about 5 minutes. The rules are on a sheet the first time, and behind a button after that.
+- **They can be read.** Every man has a habit he can't help: Bell looks at the ceiling, Rook taps his fingers, Dumpling looks at the pot. It shows far more often with his droid on the table, and now and then for nothing. After every hand you see who had one down.
+- **They learn too:** they remember how often you lay your droid.
+- **They really play:** they shuffle, deal, look under a corner of their cards, lay them, knock on the table for a call, turn cards over and pay up one washer at a time.
+- **All optional.** No mission, no marker, no reminder. Get up whenever you like. A finished game is worth +1 friendship with all three, once a turn.
+- The table is closed while the ship mourns, or with fewer than three players aboard.
+- Help has it under "Around the ship", the dev menu takes you there.
+
 ## v0.234.1 (Dec 29): The rocket B2's arm when it falls
 - Its launcher arm jumped down in one frame when it was shot while aiming, and the rocket hung loose for that frame. The arm now falls with it, rocket in the tube.
 

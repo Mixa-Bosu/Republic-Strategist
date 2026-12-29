@@ -193,6 +193,7 @@ var _bunkers: Array = []           # [{"id", "uid", "rig", "spot", "t"}] the 77t
 var _bunk_key := ""
 var _roam := CrewWalk.new()        # walks them round the ship (v0.63)
 var _dinner: PlayerMeal            # your own meal in the mess hall
+var _cards: PlayerCards            # and your seat at the card table there
 var _chat := CrewTalk.new()        # and has them talk, to each other and to you
 
 
@@ -398,6 +399,7 @@ func _build_room() -> void:
 	add_child(_chat)
 	_chat.setup(self, _roam)
 	_dinner = PlayerMeal.new(self)
+	_cards = PlayerCards.new(self)
 	_walk_obstacles()
 	_walk.pos = _dressing.spawn
 	_walk.yaw = _dressing.spawn_yaw
@@ -1204,7 +1206,7 @@ func _walk_process(delta: float) -> void:
 	_tremor += delta
 	var busy := _ui_busy()
 	var want := Input.MOUSE_MODE_CAPTURED
-	if busy or _free_cursor or _moving_view or not walking or not get_window().has_focus():
+	if busy or _free_cursor or _moving_view or not walking or _cards.points() or not get_window().has_focus():
 		want = Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
@@ -1212,7 +1214,9 @@ func _walk_process(delta: float) -> void:
 	if walking and not busy and not _moving_view and not (get_viewport().gui_get_focus_owner() is LineEdit):
 		input.x = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 		input.y = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
-	if _dinner.tick(delta, input):
+	if _cards.tick(delta):
+		pass   # (nor at the card table: PlayerCards)
+	elif _dinner.tick(delta, input):
 		pass   # (you're sat at a table with your stew: PlayerMeal moves you)
 	elif walking and not _lifting:
 		_walk_obstacles()
@@ -1266,7 +1270,7 @@ func _apply_view() -> void:
 	if _camera == null:
 		return
 	var to_xf := eyes() if walking else _table_xf
-	var to_fov := WALK_FOV if walking else TABLE_FOV
+	var to_fov := (_cards.wide(WALK_FOV) if _cards != null and _cards.sits() else WALK_FOV) if walking else TABLE_FOV
 	if _moving_view:
 		var k := _view_p
 		var q := _from_xf.basis.get_rotation_quaternion().slerp(to_xf.basis.get_rotation_quaternion(), k)
@@ -1359,6 +1363,17 @@ func at_table() -> bool:
 	return _table_ui.visible
 
 
+## Are you sat at the card table in the mess (PlayerCards)?
+func at_cards() -> bool:
+	return _cards != null and _cards.points()
+
+
+## Up from it at once, the game off (another campaign is loaded).
+func leave_cards() -> void:
+	if _cards != null:
+		_cards.clear()
+
+
 func enter_table() -> void:
 	if not walking:
 		return
@@ -1402,6 +1417,7 @@ func leave_table() -> void:
 func walk_from_door() -> void:
 	if _dinner != null:
 		_dinner.clear()
+		_cards.clear()
 	if _view_tw and _view_tw.is_valid():
 		_view_tw.kill()
 	walking = true
@@ -2063,6 +2079,9 @@ func _walk_input(event: InputEvent) -> void:
 	if not walking or _moving_view:
 		return
 	var busy := _ui_busy()
+	if not busy and _cards.input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_walk.yaw += _talk_view.yours()
@@ -2348,6 +2367,8 @@ func _interact() -> void:
 					_talk_to(String(b.id))
 			elif _look_at.begins_with("meal:"):
 				_dinner.use(_look_at)
+			elif _look_at == "cards":
+				_cards.use()
 			elif _look_at.begins_with("find:"):
 				item_found.emit(_look_at.substr(5))
 			else:
@@ -2491,7 +2512,7 @@ func _use_desk() -> void:
 func _walk_look() -> void:
 	_look_at = ""
 	_tag.hide()
-	if not walking or _moving_view or _ui_busy() or _lifting:
+	if not walking or _moving_view or _ui_busy() or _lifting or _cards.sits():
 		_hud.tags.show_tags([], _camera, get_process_delta_time())
 		return
 	var o := _camera.global_position
@@ -2575,6 +2596,8 @@ func _walk_look() -> void:
 	var mine := _dinner.aim(o, d, best, _look_at)
 	if not mine.is_empty():
 		_look_at = mine[0]
+	elif not _cards.aim(o, d, best, _look_at).is_empty():
+		_look_at = "cards"
 	var secret := _find_under(o, d)
 	if secret != "":
 		_look_at = "find:" + secret
@@ -2733,6 +2756,8 @@ func _make_tags() -> Array:
 		var tag := _dinner.tag(_look_at)
 		if not tag.is_empty():
 			out.append(tag)
+	elif _look_at == "cards":
+		out.append(_cards.tag())
 	elif _look_at.begins_with("find:"):
 		var p: Node3D = _finds[_look_at.substr(5)]
 		out.append({"id": "find", "at": p.global_position + Vector3(0, FindProp.TALL + 0.03, 0), "lift": 34.0, "title": String(Finds.LIST[_look_at.substr(5)].tag),
@@ -4052,6 +4077,20 @@ func to_gunship() -> void:
 	go_to_room("hangar")
 
 
+## To your seat at the card table (the developer menu).
+func to_cards() -> void:
+	if not _dressing.has("card_seats"):
+		return
+	go_to_room("mess")
+	await get_tree().create_timer(0.3).timeout
+	var s: Array = _dressing.card_seats[0]
+	var back: Vector3 = (((s[0] - s[1]) as Vector3) * Vector3(1, 0, 1)).normalized()
+	var p := _walk.resolve(Vector2(s[0].x + back.x * 0.75, s[0].z + back.z * 0.75))
+	_walk.pos = Vector3(p.x, float(_walk.floor_at.call(p)), p.y)
+	_walk.yaw = atan2(back.x, back.z)
+	_walk.pitch = -0.35
+
+
 ## Rooms you need the lift for.
 const LIFT_ROOMS := ["cockpit", "hangar", "reactor"]
 
@@ -4617,6 +4656,11 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 	var col: Color = Game.FACTION_COLOR[p.owner].lightened(0.3)
 	var what := "guards" if p.owner == Game.HUTT else "droids"
 	var ground := theirs.filter(func(a): return a.get("ship", "") == "" and not Game.in_transit(a))
+	if Mission.LANDS.has(pid):
+		var land := UITheme.label("◆ " + String(Mission.LANDS[pid][0]), 14, UITheme.MUTED)
+		land.set_meta("help", String(Mission.LANDS[pid][1]))
+		land.mouse_filter = Control.MOUSE_FILTER_PASS
+		_army_list.add_child(land)
 	if Game.knows_ground(pid):
 		if ground.is_empty():
 			_army_list.add_child(UITheme.label("◆ No ground forces", 14, UITheme.MUTED))

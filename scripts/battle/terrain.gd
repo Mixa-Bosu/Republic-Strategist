@@ -192,6 +192,7 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key
 	if dug != null:
 		xs = dug.lines(true, SIZE, step)
 		zs = dug.lines(false, SIZE, step)
+		dug.high = PackedFloat32Array()
 	else:
 		for i in RES + 1:
 			xs.append(-SIZE / 2 + i * step)
@@ -200,6 +201,8 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key
 		for x in xs:
 			var t := tint.get_noise_2d(x, z) * 0.5 + 0.5
 			var h := height(noise, x, z, flat)
+			if dug != null:
+				dug.high.append(h)
 			if not g.is_empty():
 				# r: a slow light/dark wash; g: where the patch layer shows;
 				# b: how rocky (the hills outside the battle area).

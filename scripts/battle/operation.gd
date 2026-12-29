@@ -268,6 +268,8 @@ static func offer(pid: String) -> String:
 		var none: bool = int(Game.flags.get("ops", 0)) == 0 and not Game.planets.values().any(func(o): return String(o.get("op", "")) != "")
 		if pid in Galaxy.STRONGHOLDS or pid in Galaxy.cis_core_ids() or none:
 			odds = 1.0          # (and the first world that could have one has one)
+		if Mission.own(pid, "attack") != "":
+			odds = 0.0          # (the fight that only this world has goes first)
 		p.op = _pick(pid) if randf() < odds else ""
 	return String(p.op) if OPS.has(p.op) else ""
 

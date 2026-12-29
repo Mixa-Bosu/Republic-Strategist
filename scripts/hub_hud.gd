@@ -6,6 +6,8 @@ extends Control
 ## comlink (Tab) gets you there.
 
 var tags: HubTags
+var _head: VBoxContainer
+var _seated := false      # you're at the card table: only what can't wait stays on the screen, top right
 var _room: Label
 var _day: Label
 var _goal: PanelContainer
@@ -35,6 +37,7 @@ func _ready() -> void:
 	head.position = Vector2(34, 24)
 	head.add_theme_constant_override("separation", -2)
 	add_child(head)
+	_head = head
 	_room = UITheme.title("", 28)
 	head.add_child(_room)
 	_day = UITheme.label("", 16, UITheme.MUTED)
@@ -126,6 +129,28 @@ func _ready() -> void:
 	add_child(lesson)
 	for n in find_children("*", "Control", true, false):
 		(n as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## At the card table (PlayerCards) the bottom of the screen is for your cards:
+## the comlink goes up to the corner, and the room's name and the objective wait.
+func at_table(yes: bool) -> void:
+	if yes == _seated:
+		return
+	_seated = yes
+	for e in [[_link, -26.0, 26.0, 0.0], [_why, -108.0, 82.0, 24.0]]:
+		var c: Control = e[0]
+		c.anchor_top = 0 if yes else 1
+		c.anchor_bottom = c.anchor_top
+		c.offset_top = e[2] if yes else e[1]
+		c.offset_bottom = c.offset_top + e[3]
+	_link.grow_vertical = Control.GROW_DIRECTION_END if yes else Control.GROW_DIRECTION_BEGIN
+	for n: Control in [_head, _goal, _free, lesson]:
+		n.modulate.a = 0.0 if yes else 1.0
+
+
+## What's up there in that corner then.
+func top_right() -> Array:
+	return [_link.get_global_rect(), _why.get_global_rect()].filter(func(r: Rect2): return r.has_area())
 
 
 func set_room(title: String) -> void:

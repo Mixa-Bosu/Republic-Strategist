@@ -144,6 +144,12 @@ func pin(u: Dictionary, what: Dictionary) -> float:
 			else:
 				to += way * 5.0
 			var ends := "ground" if low else "air"
+			if _v.behind_lip(what, u):
+				# (All along the lip he keeps his head down behind.)
+				to = on.position + side * randf_range(-0.95, 0.95) + Vector3(0, randf_range(1.1, 1.75), 0) + way * 4.0
+				var earth := _v.solid.between(from, to)
+				ends = "air" if earth.is_empty() else "cover"
+				to = to if earth.is_empty() else earth.position
 			if _v.goals != null and _v.goals.stops(from, to):
 				to = _v.goals.skin(from, to)
 				ends = "shield"
@@ -167,7 +173,7 @@ func rocket(u: Dictionary, cell: Vector2i, hits: Array, straight := false) -> fl
 		return 0.0
 	var f := _v.fighter(u)
 	var mark: Dictionary = hits[0].u if straight and not hits.is_empty() else {}
-	var to: Vector3 = _v.hit_place(mark) if not mark.is_empty() else _v.cell_pos(cell) + Vector3(0, 0.15, 0)
+	var to: Vector3 = _v.hit_place(mark, u) if not mark.is_empty() else _v.cell_pos(cell) + Vector3(0, 0.15, 0)
 	var lead := 0.35
 	# The launcher off his back and onto his shoulder, if he has one there (v0.150).
 	var tube: bool = f != null and f.clone and (f.rig as TrooperRig).has_tube()
@@ -915,6 +921,7 @@ func _step_up(u: Dictionary, to: Dictionary, gap: float, stay: float) -> float:
 	var far := way.length() - gap
 	var spot := node.position + way.normalized() * far
 	spot.y = _v.ground_height(spot.x, spot.z)
+	spot = _v.step_to(node.position, spot)
 	var lead := f._shift(spot, yaw, 0.22 + absf(far) * 0.22, false)
 	f.stance = {"kind": Fighter.OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot, "yaw": yaw, "wall": false}
 	f.held = true
@@ -942,8 +949,9 @@ func _haul(who: Dictionary, path: Array, time: float, delay: float, how: Tween.E
 		var tw := _v._tw()
 		tw.bind_node(node)
 		tw.tween_method(func(k: float):
-			var p := way.sample_baked(way.get_baked_length() * k)
-			p.y = _v.ground_height(p.x, p.z)
+			var s := way.get_baked_length() * k
+			var p := way.sample_baked(s)
+			p.y = _v.eased(p, (way.sample_baked(s + 0.1) - way.sample_baked(maxf(0.0, s - 0.1))).normalized())
 			node.position = p, 0.0, 1.0, time).set_trans(Tween.TRANS_QUAD).set_ease(how)
 		tw.tween_callback(func():
 			_v.fx.puff(node.position + Vector3(0, 0.1, 0), 4, Color(_v.fx.dust.lightened(0.1), 0.5), 0.8, 0.7)
@@ -957,10 +965,11 @@ func _haul(who: Dictionary, path: Array, time: float, delay: float, how: Tween.E
 ## `land` is called.
 func _lob(u: Dictionary, to: Vector3, ball: Node3D, land: Callable) -> float:
 	var f := _v.fighter(u)
-	var fly := clampf(0.45 + _v.v_of(u).position.distance_to(to) * 0.045, 0.5, 0.95)
+	var far := _v.v_of(u).position.distance_to(to)
+	var fly := clampf(0.45 + far * 0.045, 0.5, 0.95) * sqrt(_v.over_lip(_v.v_of(u).position + Vector3(0, 1.6, 0), to, 0.7 + far * 0.17) / (0.7 + far * 0.17))
 	var let_go := func(from: Vector3):
 		_v.grunt(u, "heave")
-		_fly(ball, from, to, fly, 0.7 + from.distance_to(to) * 0.17, land)
+		_fly(ball, from, to, fly, _v.over_lip(from, to, 0.7 + from.distance_to(to) * 0.17), land)
 	var lead := 0.0
 	if f != null and f.moves:
 		lead = f.throw(to, let_go)

@@ -15,6 +15,7 @@ extends RefCounted
 ##   crit       a critical hit          watch   a shot on overwatch
 ##   blast      a grenade or a charge   melee   from the next tile, by hand
 ##   two        exactly two at once     many    two or more at once
+##   trench     he stands in a trench and it didn't
 ##   again      his third or later this fight
 ##   hurt       he's badly hurt himself
 ## A line about somebody else needs an "after", as everywhere (SoFar). Keep
@@ -42,6 +43,7 @@ const ANY := {
 	"melee": ["Get off me!", "Too close, mate!", "Stay DOWN!", "How's that boot taste?", "Personal space!", "No blaster needed!", "Down, boy!"],
 	"two": ["Two for one!", "Two down! TWO!", "One each side!"],
 	"many": ["Got a whole bunch of them!", "They were standing so close!", "Ha! All of them!", "That's a good day's work!", "Count THOSE!"],
+	"trench": ["Not over my sandbags!", "Find your own trench!", "Mud on my visor, and I still got him!", "Should've stayed in your hole!", "Nobody gets in here!", "I'm starting to like it down here!", "Plenty of mud for the rest of you!"],
 	"again": ["I'm on a roll!", "Another one!", "I've lost count!", "Are you lot even trying?", "Can't stop now!", "And another!", "They keep lining up!"],
 	"hurt": ["Still standing!", "Hurts... but I got him!", "Not finished with me yet!", "That's for the hole in my armour!", "I'm fine! He isn't!"],
 }

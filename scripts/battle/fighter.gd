@@ -71,7 +71,11 @@ var watch_dir = null                # overwatch: which way he covers (radians on
 var _hips := 0.98                   # how high his hips are (metres), for NATURAL
 var _clip := ""
 var _plan := Vector3.ZERO           # where he will be once everything he was told is done
-var _job := {}                      # what he is doing: a run or a shift
+var _job := {}:                     # what he is doing: a run or a shift
+	set(to):
+		if not is_same(to, _job):
+			_job.erase("lane")      # (it holds the run that holds it: neither would ever be let go)
+		_job = to
 var _wheel := 0.0                   # a droideka's turns by the end of what it was told,
 var _wheeling := false              # and whether it is to stay a wheel there and go on
 var _curled := false                # it lies there as a wheel now, waiting for that
@@ -130,6 +134,8 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 		near = Vector2.from_angle(float(watch_dir))
 	if near != Vector2.ZERO:
 		out.yaw = atan2(near.x, near.y)
+	if view.rules != null and view.trenches() != null and view.trenches().has(cell):
+		return _dug_in(cell, near, foes, out)
 	if view.rules == null or b2 and not clone:
 		out.pos = view.fit(at, at)
 		if near == Vector2.ZERO:
@@ -164,13 +170,6 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 			out.wall = k >= FULL
 	if top <= 0.0:
 		out.pos = view.fit(at, at)
-		# In a trench: up against the wall on the foe's side, his rifle over the lip.
-		var dug := view.trenches()
-		if dug != null and dug.has(cell):
-			for d: Vector2i in DIRS4:
-				if not dug.has(cell + d) and near.dot(Vector2(d)) > 0.45:
-					out.pos = at + Vector3(d.x, 0.0, d.y) * 0.34
-					out.lip = true
 		return out
 	var d2 := Vector2(out.dir)
 	var tall: bool = out.wall and view.cover_top(cell + out.dir) > 1.45
@@ -215,6 +214,49 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 		out.turned = turned
 		out.yaw = wall_yaw + turned * LOW_TURN
 	return out
+
+
+## Down in a trench: up against the wall the danger is behind, his gun over the
+## lip of it (`lip` = that side), or in the middle and turned along it, if that
+## is where it comes from. Nobody about: to the side the foe's line is on.
+func _dug_in(cell: Vector2i, near: Vector2, foes: Array, out: Dictionary) -> Dictionary:
+	var dug := view.trenches()
+	var at := view.cell_pos(cell)
+	var way := near
+	if way == Vector2.ZERO:
+		way = Vector2(1.0 if dug.cells[cell] == "ours" else -1.0, 0.0)
+	elif watch_dir == null:
+		var first: Array = foes.filter(func(f): return is_equal_approx(Vector2(f.cell - cell).normalized().dot(near), 1.0))
+		if first.any(func(f): return dug.joined(cell, f.cell)):
+			out.pos = view.fit(at, at)
+			return out
+	var d := _lip_to(cell, way)
+	if d == Vector2i.ZERO:
+		out.pos = view.fit(at, at)
+		return out
+	if near == Vector2.ZERO:
+		out.yaw = atan2(way.x, way.y)
+	out.lip = d
+	out.pos = _at_lip(cell, d)
+	return out
+
+
+## The side of his trench he would fire over, that way (ZERO: down the length of it).
+func _lip_to(cell: Vector2i, way: Vector2) -> Vector2i:
+	var best := Vector2i.ZERO
+	var top := 0.4
+	for d: Vector2i in view.trenches().lips(cell):
+		if way.dot(Vector2(d)) > top:
+			top = way.dot(Vector2(d))
+			best = d
+	return best
+
+
+const STOOP := 0.13                 # how far he keeps his head down there while he only looks out (metres)
+
+func _at_lip(cell: Vector2i, d: Vector2i) -> Vector3:
+	var at := view.cell_pos(cell)
+	return view.fit(at, at + Vector3(d.x, 0.0, d.y) * (0.26 if b2 and not clone else 0.34))
 
 
 ## The way nearest to `yaw` in which nothing tall stands on the next tile.
@@ -263,6 +305,12 @@ func _foes() -> Array:
 		if f.side != u.side and f.hp > 0 and view.rules.in_sight(f):
 			out.append(f)
 	return out
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_planned.erase("lane")
+		_job.erase("lane")
 
 
 # ================================================================ asks
@@ -474,7 +522,14 @@ func raise_time() -> float:
 ## How high the gun is that he fires with (metres over his boots), the way
 ## he'd rather have it first.
 func guns_up() -> Array:
-	return [HIP, float(_made().reach)] if clone and _made().has("reach") else [view.GUN_UP]
+	if not clone or not _made().has("reach"):
+		return [view.GUN_UP]
+	return [SHOULDER, HIP] if _in_trench() else [HIP, float(_made().reach)]
+
+
+func _in_trench() -> bool:
+	var dug := view.trenches()
+	return dug != null and dug.has(u.cell)
 
 
 func _made() -> Dictionary:
@@ -489,15 +544,18 @@ func _reach_over(pos: Vector3, yaw: float) -> void:
 	if not clone or not _made().has("reach"):
 		return
 	var top := 0.0
-	var h := float(_made().reach)
+	var h: float = guns_up().max()
 	while h > 0.6 and top == 0.0:
 		if not _gun_room(pos, Vector3(sin(yaw), 0.0, cos(yaw)), [h]):
 			top = h
 		h -= 0.04
-	(rig as TrooperRig).hold.clear = top + 0.14 if top > 0.0 else 0.0
+	# (on the bags of a trench its barrels lie)
+	(rig as TrooperRig).hold.clear = top + (0.08 if _in_trench() else 0.14) if top > 0.0 else 0.0
+	(rig as TrooperRig).hold.heave = 0.8 if _in_trench() else GunHold.OVER
 
 
 const HIP := 0.95                   # how high a gun is that is fired from the hip (metres)
+const SHOULDER := 1.46              # ... and heaved up over the lip of a trench
 
 ## Is there room for a long gun at his right hip, from here, that way?
 func _gun_room(pos: Vector3, way: Vector3, high := [0.72, 0.95, 1.12]) -> bool:
@@ -621,7 +679,11 @@ func fire_spots(at: Dictionary) -> Array:
 				spots.append(here + Vector3(o.x, 0.0, o.y) * float(reach) + ahead * float(k))
 		return _standing(_roomy(spots, at))
 	var pos := here
-	if st.dir != Vector2i.ZERO:
+	var dug := view.trenches()
+	if dug != null and dug.has(u.cell) and not dug.joined(u.cell, at.cell):
+		var lip := _lip_to(u.cell, way)
+		pos = _at_lip(u.cell, lip) if lip != Vector2i.ZERO else here
+	elif st.dir != Vector2i.ZERO:
 		var along := Vector2(st.dir).dot(way)
 		if st.kind == LOW and along > 0.3:
 			pos = here.lerp(st.pos, 0.75)                 # he comes up behind it
@@ -644,7 +706,7 @@ func fire_spots(at: Dictionary) -> Array:
 ## With a Z-6 at his hip: the places first where nothing stands in the way of
 ## it, or he would hold it up along the wall he has just come out from behind.
 func _roomy(spots: Array, at: Dictionary) -> Array:
-	if not clone or not _made().has("reach"):
+	if not clone or not _made().has("reach") or _in_trench():
 		return spots
 	var to := view.hit_place(at)
 	var out := []
@@ -1346,6 +1408,7 @@ func knock(push: Vector3) -> float:
 		if not view.open_ground(p):
 			break
 		to = p
+	to = view.step_to(from, to)
 	held = true
 	flat = true
 	target = {}
@@ -1353,6 +1416,10 @@ func knock(push: Vector3) -> float:
 	_job = {}
 	var yaw0 := _yaw
 	var yaw1 := atan2(-way.x, -way.z)     # (he goes over backwards, away from it)
+	if view.trenches() != null:
+		var lies := view.room_to_lie(["rescue/knocked_back"], to, yaw1)
+		to = lies[1]
+		yaw1 = lies[2]
 	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": to, "yaw": yaw1, "wall": false}
 	_plan = to
 	var r := rig as TrooperRig
@@ -1367,6 +1434,7 @@ func knock(push: Vector3) -> float:
 		node.rotation.y = _yaw, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	view.after(0.6, func():
 		if flat and not done:
+			_soil(Vector4(0.1, 0.1, 0.35, 0.35))
 			_rise("rescue/up_from_back", 0.05))
 	return 0.6 + (4.3 - 0.35) / UP_SPEED
 
@@ -1403,6 +1471,7 @@ func going() -> Vector3:
 
 ## Somebody else has put him where he stands now: he starts from there.
 func place() -> void:
+	_let_go(0.0)
 	_job = {}
 	_carry = Vector3.ZERO
 	_in_stride = 0.0
@@ -1458,6 +1527,7 @@ func landed() -> void:
 
 
 func fall() -> void:
+	_let_go(0.0)
 	done = true
 	held = false
 	target = {}
@@ -1489,6 +1559,7 @@ func busy() -> bool:
 
 func _begin(job: Dictionary) -> void:
 	if done or not is_instance_valid(node):
+		job.erase("lane")
 		return
 	if clone:
 		(rig as TrooperRig).end_gesture()
@@ -1623,7 +1694,10 @@ func _run(delta: float) -> void:
 	var curve: Curve3D = j.curve
 	var at := curve.sample_baked(float(j.s), true)
 	at += (j.get("still", Vector3.ZERO) as Vector3) * (1.0 - smoothstep(0.0, minf(1.6, float(j.len)), float(j.s)))
-	_steps(at)
+	if over.is_empty():
+		_steps(at)
+	elif lane.lands(over, delta):
+		_lands(at, not over.up)
 	var left := float(j.len) - float(j.s)
 	var ahead := curve.sample_baked(minf(float(j.len), float(j.s) + 0.45), true) - at
 	node.position = Vector3(at.x, view.footing(at.x, at.z) if over.is_empty() else lane.height(over), at.z)
@@ -1775,7 +1849,43 @@ func _steps(to: Vector3) -> void:
 	var name: String = {"clone": "step_ground", "b1": "step_b1", "b2": "step_b2"}[kind]
 	if clone and not view._deck.is_empty() and Sfx.stream("step_crew") != null:
 		name = "step_crew"
+	var soft := TrenchView.soft(view.trenches(), to.x, to.z) if view.trenches() != null else 0.0
+	if soft > 0.4:
+		# (There is no sound of a boot in mud: a slow heavy one with a little water in it.)
+		Sfx.play_at(name, node, -2.0, 0.08, 0.76)
+		Sfx.play_at("water_splash", node, -19.0, 0.18, 1.75)
+		_spatter(Vector3(to.x, view.footing(to.x, to.z), to.z), 0.32)
+		return
 	Sfx.play_at(name, node, 0.0 if fast > 3.2 else -5.0, 0.06)
+
+
+const MUD := Color("2b2017")
+
+## Mud flies up where he puts his boot down, and some of it stays on him.
+func _spatter(at: Vector3, power: float) -> void:
+	view.fx.dirt(at + Vector3(randf_range(-0.12, 0.12), 0.05, randf_range(-0.12, 0.12)), 5, power, MUD)
+	_soil(Vector4(0.05, 0.015, 0.03, 0.008))
+
+
+## (legs, knees, splashes, arms)
+func _soil(how: Vector4) -> void:
+	TrooperMud.add(rig, how)
+
+
+## Both his boots on the ground again after a lip: heavily down in the trench,
+## a step up on top.
+func _lands(at: Vector3, down: bool) -> void:
+	_tread = 0.0
+	if not node.is_visible_in_tree():
+		return
+	if not clone:
+		Sfx.play_at("step_b2" if b2 else "step_b1", node, 3.0 if down else 0.0, 0.05, 0.82 if down else 0.95)
+	else:
+		Sfx.play_at("boots_land" if down else "step_ground", node, -5.0 if down else 0.0, 0.06)
+	var dug := view.trenches()
+	if down and dug.mud.has(dug.tile(at.x, at.z)):
+		Sfx.play_at("water_splash", node, -12.0, 0.1, 1.4)
+		_spatter(Vector3(at.x, view.footing(at.x, at.z), at.z), 0.5)
 
 
 func _shifting(delta: float) -> void:
@@ -1894,6 +2004,8 @@ func _dress(blend: float) -> void:
 	var pistol: bool = clone and (rig as TrooperRig).sidearm
 	if clone:
 		(rig as TrooperRig).turned = float(stance.get("turned", 1.0))
+	if rig.body != null:
+		rig.body.stoop = STOOP if stance.has("lip") else 0.0
 	var c := "pistol/idle" if pistol else "idle"
 	if busy_hands and clone:
 		c = "pistol/kneel" if pistol else "idle_crouching"
@@ -1918,7 +2030,7 @@ func _dress(blend: float) -> void:
 				c = "idle_crouching" if _made().has("reach") else "idle_aiming"
 	elif clone and u.get("low", false):       # (down in his hole: RidgeFight)
 		c = "pistol/kneel" if pistol else "idle_crouching"
-	elif stance.get("lip", false) and not b2:
+	elif stance.has("lip") and not b2:
 		c = "pistol/idle" if pistol else "idle_aiming"
 	elif watch_dir != null and not b2:
 		c = "pistol/kneel" if pistol else "idle_crouching_aiming"
@@ -1969,7 +2081,7 @@ func _eyes() -> void:
 		if clone and (rig as TrooperRig).stowing() > 0.0:
 			b.aim_at = null
 		elif _job.is_empty() or float(_job.get("t", 0.0)) > float(_job.get("time", 0.0)) * 0.45:
-			b.aim_at = view.hit_place(target)
+			b.aim_at = view.hit_place(target, u)
 		return
 	if tube_at != null:
 		b.look_at = null

@@ -11,6 +11,7 @@ signal prize_test_requested(ship: String, rep: Array, organic: bool, habit: Stri
 signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v0.109: a mission with several detachments
 signal catch_up_requested
 signal joke_requested(told: Array)      # v0.217: somebody tells one in the mess; `told` gets who
+signal cards_requested                  # v0.235: to the card table in the mess
 signal promotion_requested(men: Array)   # v0.160: PromotionView's list, [[man, the rank he had]]
 signal cold_requested(what: String)     # the hunt for General Renn: "" = Cold.try_out has set where, "pick" who comes, or one scene
 signal soi_requested                    # v0.185: Soi's chapter, from the part that Soi.try_out has set
@@ -187,6 +188,7 @@ func _ready() -> void:
 		["Heal everyone", _heal, "Every wounded clone is back on his feet."],
 		["Dock arrivals now", _docks, "Docks and infirmaries finish whatever they're working on."],
 		["A joke in the mess", _joke, "Stand in the mess: two of them sit down and one tells a joke, to see who chuckles."],
+		["Card table", _cards, "To your seat at the card table in the mess: E sits you down, the three come over in about 12 seconds."],
 	])
 	_section(body, "ARMOUR (v0.80)", [
 		["Meet: 496th Special Environment Battalion", func(): return _meet("496"), "Their armour is in the lockers, as if they'd welcomed you over Mygeeto. (The story itself doesn't move.)"],
@@ -497,6 +499,13 @@ func _mission_kinds() -> Array:
 	return [""] + Mission.KINDS.keys().filter(func(k): return side in Mission.KINDS[k].on)
 
 
+## The world on the button: one of these if it says "any".
+func _world_for(any: Array) -> String:
+	if _is_dug(_mission_kinds()[_mission_i % _mission_kinds().size()]):
+		return TRENCH_WORLD
+	return String(any.pick_random()) if _world_i == 0 else String(_test_worlds()[_world_i])
+
+
 func _is_dug(kind: String) -> bool:
 	return Mission.KINDS.get(kind, {}).has("trench")
 
@@ -538,9 +547,7 @@ func _start_test() -> void:
 		_status.text = "No world to fight on."
 		return
 	var kind: String = _mission_kinds()[_mission_i % _mission_kinds().size()]
-	var pid: String = worlds[randi() % worlds.size()] if _world_i == 0 else _test_worlds()[_world_i]
-	if _is_dug(kind):
-		pid = TRENCH_WORLD
+	var pid := _world_for(worlds)
 	var rep := _test_clones()
 	var k := rep.size()
 	var cis := []
@@ -598,7 +605,7 @@ func _start_op_test(op: String) -> void:
 	hide()
 	Compound.force = ""
 	Mission.force_side = "attack"
-	op_test_requested.emit(worlds.pick_random() if _world_i == 0 else _test_worlds()[_world_i], op, test_teams(3), String(TEST_SKY[_sky][0]))
+	op_test_requested.emit(_world_for(worlds), op, test_teams(3), String(TEST_SKY[_sky][0]))
 
 
 func test_teams(n: int) -> Array:
@@ -1850,6 +1857,13 @@ func _joke() -> String:
 	var told := []
 	joke_requested.emit(told)
 	return "Close this menu: %s, in the mess." % told[0] if not told.is_empty() and told[0] != "" else "Nobody's about to tell one."
+
+
+func _cards() -> String:
+	if Game.mourning() != "":
+		return "The ship is in mourning: nobody plays now."
+	cards_requested.emit()
+	return "Close this menu: you're at the card table."
 
 
 func _heal() -> String:

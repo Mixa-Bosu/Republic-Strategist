@@ -39,6 +39,7 @@ var crew: CrewWalk
 var chat := {}                 # the one going on, or {}
 var line_i := 0
 var silent := false            # (tests: no chats start by themselves)
+var at_cards := false         # you're at the card table: only the men you play with talk to you (PlayerCards)
 var _box: OverheadBox          # the chat's
 var _hi: OverheadBox           # a greeting's
 var _gap := 0.0
@@ -91,6 +92,8 @@ func tick(delta: float) -> void:
 		else:
 			b.hush()      # (he got other armour in the middle of it)
 	_laugh(delta)
+	if at_cards:
+		return
 	_greet(delta, here)
 	if chat.is_empty():
 		_wait -= delta
@@ -758,7 +761,7 @@ func remark(id: String, text: String) -> bool:
 ## You're in his way, or you've got out of it (CrewAsk). False if he can't say
 ## it now: he's in a chat, or somebody else is talking to you.
 func ask_you(id: String, text: String) -> bool:
-	if silent or not crew.on or body(id) == null or not _here_even_hurt(id) or not _hi.over or speaking(id) or not _hears(body(id)):
+	if silent or at_cards or not crew.on or body(id) == null or not _here_even_hurt(id) or not _hi.over or speaking(id) or not _hears(body(id)):
 		return false
 	_greeted[id] = _clock
 	_greet_wait = GREET_GAP

@@ -251,6 +251,12 @@ func height(e: Dictionary) -> float:
 	return lerpf(e.y0, e.y1, clampf((_on(e.high, e, e.now) - a) / (b - a), 0.0, 1.0))
 
 
+## Does his boot come down on the far side of the lip in these `delta` seconds?
+func lands(e: Dictionary, delta: float) -> bool:
+	var was := float(e.now) - delta * float(e.rate) * slow
+	return absf(_on(e.high, e, was) - (1.0 if e.up else 0.0)) >= 0.03 and absf(_on(e.high, e, e.now) - (1.0 if e.up else 0.0)) < 0.03
+
+
 ## Which of his hands is off his rifle then (0 to 1).
 func hand(e: Dictionary) -> float:
 	return clampf(_on(e.hand, e, e.now) * 1.6, 0.0, 1.0)

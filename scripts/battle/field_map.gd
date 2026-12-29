@@ -230,28 +230,27 @@ func _make(spec: Dictionary) -> Dictionary:
 		rings.append(Rect2i(relay - Vector2i.ONE, Vector2i(3, 3)))
 	var hills := int(spec.get("hills", 0))
 	var shelled := bool(spec.get("mire", false)) and trench == null and city == ""
+	for i in mini(hills, 1) if shelled else hills:
+		_place_rise(bool(spec.get("paved", false)))
 	if shelled:
+		# One hill, then what the war has dug, and the other hills where there is room left.
 		trench = Trenches.new(cols, rows, _rng.randi())
 		for r in rings:
 			for c in _cells(r.grow(1)):
 				_keep[c] = true
 		if _dig_old():
-			hills = maxi(0, hills - 1)
-		# (Two of the holes before the hills, or there would be no room for any.)
+			hills -= 1
 		_more_holes(2, START_W + 2, cols - 4)
 		for h in trench.holes:
 			for c in _about(h.at, h.r + CELL):
 				_keep[c] = true
-	for i in hills:
-		if bool(spec.get("paved", false)) or _rng.randf() < DECK_ODDS:
-			_place_deck()
-		else:
-			_place_hill()
+		for i in hills - 1:
+			_place_rise(false)
 	for r in rings:
 		_ring_of_cover(r)
 	if city == "hold":
 		_defences()
-	elif String(spec.get("start", "left")) == "left" and trench == null:
+	elif String(spec.get("start", "left")) == "left" and line.is_empty():
 		_first_cover(at_y)
 	if shelled:
 		_shell_the_place()
@@ -939,6 +938,14 @@ func _place_site(s: Dictionary) -> void:
 		for q in _cells(r.grow(1)):
 			_keep[q] = true
 		return
+
+
+## High ground: a platform or a hill.
+func _place_rise(paved: bool) -> void:
+	if paved or _rng.randf() < DECK_ODDS:
+		_place_deck()
+	else:
+		_place_hill()
 
 
 ## A hill: a flat top of 2x2 to 4x3 tiles, two tiles of slope all round.

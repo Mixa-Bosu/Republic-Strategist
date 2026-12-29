@@ -65,8 +65,8 @@ func on(s: String, key: String, at: Array, takes: float, past := Vector3.ZERO) -
 		h.takes = takes
 		h.turns = _crosses(h.from, at)
 	var e := TrooperRig.ease(h.k)
-	h.now = [(h.from[0] as Vector3).lerp(at[0], e), (h.from[1] as Vector3).normalized().slerp((at[1] as Vector3).normalized(), e),
-		(h.from[2] as Vector3).normalized().slerp((at[2] as Vector3).normalized(), e), lerpf(h.from[3], at[3], e)]
+	h.now = [(h.from[0] as Vector3).lerp(at[0], e), swing(h.from[1], at[1], e),
+		swing(h.from[2], at[2], e), lerpf(h.from[3], at[3], e)]
 	if h.turns and e < 1.0:
 		var q := _lies(h.from).slerp(_lies(at), e)
 		h.now[1] = q * Vector3.BACK
@@ -81,11 +81,19 @@ func on(s: String, key: String, at: Array, takes: float, past := Vector3.ZERO) -
 ## hand is turned as one piece.
 static func _crosses(from: Array, to: Array) -> bool:
 	for e in [0.2, 0.35, 0.5, 0.65, 0.8]:
-		var f := (from[1] as Vector3).normalized().slerp((to[1] as Vector3).normalized(), e)
-		var p := (from[2] as Vector3).normalized().slerp((to[2] as Vector3).normalized(), e)
+		var f := swing(from[1], to[1], e)
+		var p := swing(from[2], to[2], e)
 		if absf(f.dot(p)) > 0.75:
 			return true
 	return false
+
+
+## One way a hand points over into another, both a metre long again. (Vector3's own
+## slerp trips over two that are nearly the same.)
+static func swing(a: Vector3, b: Vector3, k: float) -> Vector3:
+	a = a.normalized()
+	b = b.normalized()
+	return a.lerp(b, k).normalized() if a.dot(b) > 0.9995 else a.slerp(b, k)
 
 
 static func _lies(at: Array) -> Quaternion:

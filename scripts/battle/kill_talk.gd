@@ -151,7 +151,8 @@ func _up(u: Dictionary) -> bool:
 func _say() -> void:
 	var u: Dictionary = _next.by
 	var id := id_of(u.t)
-	var text := pick(id, about(u, _next.droid, _next.how, _next.n))
+	var dug: Trenches = battle.trench
+	var text := pick(id, about(u, _next.droid, _next.how, _next.n) + (["trench"] if dug != null and dug.has(u.cell) and not dug.has(_next.droid.cell) else []))
 	_next = {}
 	if text != "":
 		_speak(u, id, text)

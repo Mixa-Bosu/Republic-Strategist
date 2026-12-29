@@ -79,6 +79,9 @@ uniform vec2 lava_from = vec2(24.0, 18.0);
 // Mud that never dries (Mimban): it shines where it is trodden smooth, and
 // the earth walls of a trench take their picture from the side.
 uniform float mire = 0.0;
+// Deep mud (Trenches.mud): which tiles are, a pixel to each.
+uniform sampler2D slough : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 slough_at = vec4(0.0);      // its corner and its size (metres); w = 0: there is none
 
 varying vec3 v_world;
 varying vec3 v_wnormal;
@@ -265,6 +268,33 @@ void fragment() {
 		}
 	}
 
+	float bog = 0.0;
+	float pool = 0.0;
+	if (slough_at.w > 0.0) {
+		vec2 off = vec2(noise2(p * 0.8 + 3.0) + 0.5 * noise2(p * 2.6), noise2(p * 0.8 + 21.0) + 0.5 * noise2(p * 2.6 + 11.0)) - 0.75;
+		float m = texture(slough, (p + off * 0.75 - slough_at.xy) / slough_at.zw).r;
+		bog = smoothstep(0.34, 0.52, m + (noise2(p * 7.0) - 0.5) * 0.14) * (1.0 - wall);
+		if (bog > 0.0) {
+			// Trodden to a pulp: ruts, clods, and water in whatever lies low.
+			mat2 about = mat2(vec2(0.83, 0.56), vec2(-0.56, 0.83));
+			vec2 uv = about * p / 3.2;
+			vec3 a = texture(path_albedo, uv).rgb;
+			vec2 n = transpose(about) * (texture(path_normal, uv).xy * 2.0 - 1.0);
+			vec3 e = vec3(0.07, 0.0, 0.0);
+			float h = noise2(p * 2.7) * 0.6 + noise2(p * 6.7) * 0.4;
+			float hx = noise2((p + e.xy) * 2.7) * 0.6 + noise2((p + e.xy) * 6.7) * 0.4 - h;
+			float hz = noise2((p + e.yx) * 2.7) * 0.6 + noise2((p + e.yx) * 6.7) * 0.4 - h;
+			h += (dot(a, vec3(0.333)) - 0.25) * 0.5;
+			pool = smoothstep(0.47, 0.40, h) * smoothstep(0.50, 0.75, m);
+			vec3 pulp = grade(a, vec3(0.86, 0.66, 0.44), 0.92) * (0.34 + 0.62 * h) * albedo_scale;
+			pulp *= 1.0 - 0.45 * smoothstep(0.52, 0.45, h) * (1.0 - pool);          // (wet through round the water)
+			alb = mix(alb, mix(pulp, vec3(0.074, 0.056, 0.037), pool), bog);
+			vec2 lumps = vec2(-hx, hz) * 1.35 + n * 0.75;
+			nrm = mix(nrm, vec3(0.5 + lumps * (1.0 - pool), 1.0), bog);
+			rough = mix(rough, mix(0.66, 0.14, pool), bog);
+		}
+	}
+
 	if (scars_wide > 0.0) {
 		vec2 suv = p / scars_wide + 0.5;
 		if (all(greaterThan(suv, vec2(0.0))) && all(lessThan(suv, vec2(1.0)))) {
@@ -292,12 +322,12 @@ void fragment() {
 		// Low spots hold the water; what stands up a little has a skin on it.
 		float low = 1.0 - smoothstep(0.25, 0.75, rh.g);
 		float sheen = smoothstep(0.35, 0.7, noise2(p * 0.42 + 13.0) * 0.6 + noise2(p * 1.6 + 3.0) * 0.4);
-		soaked = mire * clamp(0.15 + 0.35 * low * sheen + 0.35 * sheen, 0.0, 1.0) * (1.0 - 0.6 * wall);
-		nrm = mix(nrm, vec3(0.5, 0.5, 1.0), 0.45 * low * sheen);
+		soaked = (1.0 - bog) * mire * clamp(0.15 + 0.35 * low * sheen + 0.35 * sheen, 0.0, 1.0) * (1.0 - 0.6 * wall);
+		nrm = mix(nrm, vec3(0.5, 0.5, 1.0), 0.45 * low * sheen * (1.0 - bog));
 	}
 	ALBEDO = alb * (1.0 - 0.3 * soaked);
-	ROUGHNESS = mire > 0.0 ? max(mix(rough, rough * 0.4, soaked), 0.5) : mix(rough, rough * 0.3, soaked);
-	SPECULAR = mire > 0.0 ? 0.15 : 0.35;
+	ROUGHNESS = mire > 0.0 ? mix(max(mix(rough, rough * 0.4, soaked), 0.5), rough, bog) : mix(rough, rough * 0.3, soaked);
+	SPECULAR = mire > 0.0 ? mix(0.15, mix(0.2, 0.3, pool), bog) : 0.35;
 	EMISSION = glow;
 	NORMAL_MAP = clamp(nrm, 0.0, 1.0);
 	NORMAL_MAP_DEPTH = normal_strength * (mire > 0.0 ? 0.7 : 1.0);
