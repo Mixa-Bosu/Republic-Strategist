@@ -72,7 +72,7 @@ func _init(b: Node) -> void:
 		row.add_child(one)
 		_lamps.append({"box": one, "lamp": lamp, "word": l})
 	_listen = _button("L", "Listen", "listen", "Holes: stay down, hard to find\nDroids near the holes: shown\nHearing: %d tiles\nLasts: until your next turn" % int(RidgeFight.HEAR))
-	_talk = _button("T", "Talk", "talk", "Holes: can move and shoot\nDroids near the holes: not heard\nSight from a hole: %d tiles\nLasts: until your next turn" % int(RidgeFight.EYES))
+	_talk = _button("T", "Talk", "talk", "Holes: can move and shoot\nRange: %d tiles from the hole, until the recall\nDroids near the holes: not heard\nSight from a hole: %d tiles\nLasts: until your next turn" % [RidgeFight.LEASH, int(RidgeFight.EYES)])
 	for b2 in [_listen, _talk]:
 		col.add_child(b2)
 

@@ -159,7 +159,7 @@ func landed() -> void:
 ## Your men who are up and can act on an officer's word.
 func _squad() -> Array:
 	return b.alive(Game.REPUBLIC).filter(func(m): return int(m.move) > 0 and not m.get("turret", false) and not m.get("thing", false) \
-		and not m.get("vip", false) and not m.t.get("captive", false))
+		and not m.get("vip", false) and not m.t.get("captive", false) and not b.keeps_still(m))
 
 
 # ================================================================ turns
@@ -241,7 +241,7 @@ func turn_over() -> float:
 	for c in list:
 		t += _charge_blows(c, t)
 	for u in b.alive(Game.REPUBLIC):
-		if has(u, "arc_ready") and not u.get("fired", false) and (u.ow as Dictionary).is_empty() and int(u.get("stunned", 0)) == 0:
+		if has(u, "arc_ready") and not b.keeps_still(u) and not u.get("fired", false) and (u.ow as Dictionary).is_empty() and int(u.get("stunned", 0)) == 0:
 			u.ow = b.cone_for(u, b.ow_default(u))
 			b._log_msg("%s: 1 overwatch shot left" % u.t.name)
 			if b.animate and b.view:
@@ -572,7 +572,7 @@ func second_target(u: Dictionary, target: Dictionary, reaction := false, wpn := 
 func fires_along(u: Dictionary, target: Dictionary, reaction := false) -> Dictionary:
 	if reaction or not has(u, "sig_focus") or u.get("called", false):
 		return {}
-	return _likeliest(b.alive(Game.REPUBLIC).filter(func(m): return not is_same(m, u) and _squad_man(m) and not m.get("unarmed", false) and int(m.get("stunned", 0)) == 0),
+	return _likeliest(b.alive(Game.REPUBLIC).filter(func(m): return not is_same(m, u) and _squad_man(m) and not b.keeps_still(m) and not m.get("unarmed", false) and int(m.get("stunned", 0)) == 0),
 		func(m): return b.shot_info(m, target, Vector2i(-99, -99), true))
 
 
@@ -604,7 +604,7 @@ func answered(u: Dictionary, target: Dictionary, reaction: bool, delay: float) -
 		b._log_msg("[color=#7dff9a]%s: \"Same one, %s!\"[/color]" % [u.t.name, mate.t.name])
 		fx.word(mate, "Fires along", at)
 		return maxf(0.0, b.shoot(mate, target, true, at) - EARLY)
-	if has(target, "inf_return") and int(target.get("answered", 0)) < BACK and int(target.get("stunned", 0)) == 0 and b.in_sight(u) \
+	if has(target, "inf_return") and int(target.get("answered", 0)) < BACK and int(target.get("stunned", 0)) == 0 and not b.keeps_still(target) and b.in_sight(u) \
 			and b.shot_info(target, u, Vector2i(-99, -99), true).ok:
 		target.answered = int(target.get("answered", 0)) + 1
 		b._log_msg("[color=#7dff9a]%s fires back[/color]" % target.t.name)
@@ -854,7 +854,7 @@ func targets(u: Dictionary, id: String) -> Array:
 					out.append(m)
 		"ally":
 			for m in b.alive(Game.REPUBLIC):
-				if not is_same(m, u) and not m.get("turret", false) and not m.get("thing", false) and not m.get("holding", false) and int(m.ap) < 2 and int(m.get("stunned", 0)) == 0 \
+				if not is_same(m, u) and not m.get("turret", false) and not m.get("thing", false) and not m.get("holding", false) and not b.keeps_still(m) and int(m.ap) < 2 and int(m.get("stunned", 0)) == 0 \
 						and _far(m.cell, u.cell) <= reach and b.line_of_sight(u.cell, m.cell):
 					out.append(m)
 		"enemy":
@@ -871,7 +871,7 @@ func targets(u: Dictionary, id: String) -> Array:
 			match id:
 				"fallin":
 					for m in b.alive(Game.REPUBLIC):
-						if not is_same(m, u) and int(m.move) > 0 and not m.get("turret", false) and not m.get("thing", false) and int(m.get("stunned", 0)) == 0 \
+						if not is_same(m, u) and int(m.move) > 0 and not b.keeps_still(m) and not m.get("turret", false) and not m.get("thing", false) and int(m.get("stunned", 0)) == 0 \
 								and _far(m.cell, u.cell) <= reach:
 							out.append(m)
 				"fan":

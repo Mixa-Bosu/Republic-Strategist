@@ -251,7 +251,7 @@ func turn_over() -> void:
 		if not u.get("sector", false):
 			continue
 		u.erase("sector")
-		if (u.ow as Dictionary).is_empty() and int(u.get("stunned", 0)) == 0:
+		if (u.ow as Dictionary).is_empty() and int(u.get("stunned", 0)) == 0 and not b.keeps_still(u):
 			u.ow = b.cone_for(u, b.ow_default(u))
 			if b.animate and b.view:
 				b.view.set_overwatch(u, true, float(u.ow.dir))
@@ -260,7 +260,7 @@ func turn_over() -> void:
 # ================================================================ orders
 
 func _men(but := {}) -> Array:
-	return b.alive(Game.REPUBLIC).filter(func(m): return not is_same(m, but) and not m.get("turret", false) and not m.get("thing", false) \
+	return b.alive(Game.REPUBLIC).filter(func(m): return not is_same(m, but) and not b.keeps_still(m) and not m.get("turret", false) and not m.get("thing", false) \
 		and not m.get("vip", false) and not m.t.get("captive", false))
 
 

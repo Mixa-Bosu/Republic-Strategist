@@ -30,7 +30,7 @@ Rook: I wrote to them, sir. Three times.
 
 [label stripe]
 [wait 0.8]
-Rook: I got my first stripe for it.
+Rook: They gave me my first stripe for that alarm.
 [cam lock_two]
 [wait 0.6]
 Rook: Then the ARCs came looking for the man who raised the alarm. I told them what happened.
@@ -54,7 +54,7 @@ Rook: Then there was that speeder with no doors. He wasn't there for it.
 Rook: Two hours, and nobody said a word. I didn't like it. So I said it. ...Fives-Two was livid. He wouldn't let Looker tell him the end.
 [wait 1.4]
 [look rook you]
-Rook: I was going to tell him after the Bastion.
+Rook: I was going to tell him after the raid. He was on the Bastion.
 [wait 2.6]
 [cam lock_two]
 ? The rifle's as clean as it was.

@@ -16,7 +16,7 @@
 [do rifle rook]
 [look rook you]
 [wait 0.5]
-Rook: That one wants doing, sir.
+Rook: This one wants doing, sir.
 [walk you lock_seat_2]
 [do rifle rook port]
 [look rook off]

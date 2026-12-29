@@ -15,6 +15,7 @@ const GOALS := ["Reach Hole Three", "Reach Hole Five", "Reach Hole Five", "Carry
 const SEE := 9.5                 ## metres they see a man who stands, in this, and one who is low
 const SEE_LOW := 4.4
 const DULL := 1.5
+const BESIDE := 0.62             ## how far from the stakes he walks with him
 ## kind, light, round or there and back, points (x, z, seconds there, which way it looks then)
 const ROUNDS := [
 	["b1", true, false, [[-12.6, 2.4, 3.6, 130.0], [-22.6, 1.2, 3.4, 200.0]]],
@@ -72,6 +73,8 @@ func begin(what := {}) -> void:
 	place.boxes.append([Transform2D(0.0, Vector2(-27.9, 0.0)), Vector2(1.35, 2.3)])
 	you.pace = 0.86
 	you.catches = 0.72
+	if at > 0:
+		_lit = 0.0
 	_bodies()
 	_droids()
 	_rings = SoiEyes.new()
@@ -140,6 +143,12 @@ func _bodies() -> void:
 	_moon.shadow_enabled = false
 	place.add_child(_moon)
 	_moon.global_position = Vector3(h.x - 0.4, y + 2.2, h.z + 0.9)
+	if at > 0:
+		# (he's been here already: the key is up, and it's dark)
+		(f.lamp as StandardMaterial3D).emission_energy_multiplier = 0.0
+		(f.key as Node3D).position.z = -0.006
+		_glow.light_energy = 0.0
+		_moon.light_energy = 0.55
 	_settles()
 
 
@@ -163,6 +172,9 @@ func _settles() -> void:
 	(dead.dibs as RidgeFallen).hand("l", [hips + side * 0.38 + ahead * 0.10 + Vector3.DOWN * 0.10, (ahead + side * 0.4).normalized(), Vector3.DOWN, Vector3(0.8, 0.2, -0.3), 0.25])
 	_phone_with = _in_his_fist
 	_phone_hand()
+	if at > 0:
+		_lets_go_of_it()
+		_phone_with = _in_his_lap()
 	# the two by the water
 	var p := _where_he_lies()
 	carry = null
@@ -186,6 +198,18 @@ func _in_his_fist() -> Transform3D:
 	var y := (s * 0.80 + f * 0.30 + Vector3.UP * 0.10)
 	y = (y - z * y.dot(z)).normalized()
 	return Transform3D(Basis(y.cross(z), y, z), r.bone_pos("pelvis") + f * 0.40 - s * 0.075 + Vector3.UP * 0.185)
+
+
+## ... and once he's let go of it: put down with him, in his lap.
+func _in_his_lap() -> Callable:
+	var m: TrooperRig = dead.mutter.rig
+	var lap := Transform3D(Basis(Vector3.UP, 0.8) * Basis(Vector3.RIGHT, PI * 0.5), m.bone_pos("pelvis") + m.global_basis.z * 0.22 + Vector3.UP * 0.12)
+	return func() -> Transform3D: return lap
+
+
+func _lets_go_of_it() -> void:
+	var m: TrooperRig = dead.mutter.rig
+	(dead.mutter as RidgeFallen).hand("r", [m.bone_pos("pelvis") + m.global_basis.z * 0.24 - m.global_basis.x * 0.16 + Vector3.UP * 0.10, m.global_basis.z, Vector3.DOWN, Vector3(-0.7, -0.4, -0.2), 0.35])
 
 
 func _phone_hand() -> void:
@@ -367,8 +391,8 @@ func _opening() -> void:
 	busy = true
 	var l: Vector3 = place.ladder
 	sgt = RidgeMen.make(place, "sgt", {"set": "hub", "mud": 0.9})
-	sgt.position = Vector3(l.x - 0.55, place.lie(l.x - 0.55, l.z + 1.55), l.z + 1.55)
-	sgt.rotation.y = PI
+	sgt.position = Vector3(l.x - 1.18, place.lie(l.x - 1.18, l.z + 1.50), l.z + 1.50)
+	sgt.rotation.y = PI - 0.32
 	sgt.play_anim("walk/folded", 0.0, 2.0)
 	sgt_body = CrewBody.on_rig(sgt)
 	sgt_body.upright = true
@@ -379,7 +403,7 @@ func _opening() -> void:
 	you.look = sgt.position + Vector3.UP * 1.7
 	settle(6)
 	# (along the trench, both of them, and the ladder between them)
-	look_from(Vector3(l.x - 1.42, l.y + 1.62, l.z - 1.75), Vector3(l.x - 0.55, l.y + 1.30, l.z + 1.0), 48.0, 0.01)
+	look_from(Vector3(l.x - 1.38, l.y + 1.70, l.z - 1.70), Vector3(l.x - 0.80, l.y + 1.34, l.z + 1.0), 48.0, 0.01)
 	talk([1.2, ["rook", "Who's going out to the holes?"], 0.5, ["sgt", "Nobody. Not till it's light."], ["rook", "That's four hours."], 0.4, ["sgt", "I know how long it is."], 0.9, func() -> void:
 		you.turn_to = null
 		you.look = Vector3(l.x + 3.0, l.y + 2.6, l.z), 0.5], func() -> void: _said["ready"] = true)
@@ -479,14 +503,10 @@ func _on_the_way() -> void:
 		1:
 			if _far(place.holes["four"]) < 4.6:
 				_past_four()
+			else:
+				said = _by_the_water()       # (straight across, and never past Hole Four)
 		2:
-			var p := _where_he_lies().origin
-			if _far(p) < 3.4 or _far(place.holes["five"]) < 2.6:
-				said = true
-				hud.prompt("E", "Get to them")
-				if _use:
-					_use = false
-					_at_five()
+			said = _by_the_water()
 	if said or busy:
 		return
 	if _hint > 0.0:
@@ -496,6 +516,17 @@ func _on_the_way() -> void:
 			_hint = minf(_hint, 1.0)
 	else:
 		hud.prompt()
+
+
+func _by_the_water() -> bool:
+	if _far(_where_he_lies().origin) > 3.4 and _far(place.holes["five"]) > 2.6:
+		return false
+	hud.prompt("E", "Get to them")
+	if _use:
+		_use = false
+		at = 2
+		_at_five()
+	return true
 
 
 ## The handset is where whoever has it holds it; and its lamp.
@@ -601,7 +632,8 @@ func _at_three() -> void:
 	_is_down()
 	acts.bow(14.0, 0.01)
 	acts.look(x.origin)
-	look_from(x.origin + Vector3(-0.42, 0.50, 0.20), x.origin + Vector3(0.05, 0.02, -0.03), 42.0, 0.01)
+	# (low, over his knee: Rook's hand comes down on it from above)
+	look_from(x.origin + Vector3(-0.48, 0.22, 0.10), x.origin + Vector3(0.0, 0.02, 0.02), 40.0, 0.01)
 	_said["thumb"] = true
 	while _said.has("thumb"):
 		hud.prompt("E", "Lift his thumb")
@@ -629,7 +661,7 @@ func _at_three() -> void:
 	await _secs(1.4)
 	# He has it, and he's on the line.
 	_moon.global_position = Vector3(h.x - 0.75, y + 1.9, h.z + 1.6)
-	(dead.mutter as RidgeFallen).hand("r", [m.bone_pos("pelvis") + m.global_basis.z * 0.24 - m.global_basis.x * 0.16 + Vector3.UP * 0.10, m.global_basis.z, Vector3.DOWN, Vector3(-0.7, -0.4, -0.2), 0.35])
+	_lets_go_of_it()
 	_phone_with = _at_his_helmet
 	acts.hand("r", func() -> Array:
 		var q := _fist_on(_at_his_helmet())
@@ -650,10 +682,9 @@ func _at_three() -> void:
 	_moon.global_position = Vector3(h.x - 0.4, y + 2.4, h.z + 1.9)
 	_said["line"] = false
 	Sfx.play("radio_open", -14.0, 0.0, 0.8)
-	var lap := Transform3D(Basis(Vector3.UP, 0.8) * Basis(Vector3.RIGHT, PI * 0.5), m.bone_pos("pelvis") + m.global_basis.z * 0.22 + Vector3.UP * 0.12)
 	_stands(by, 0.30)
 	_is_down()
-	_phone_with = func() -> Transform3D: return lap
+	_phone_with = _in_his_lap()
 	acts.turn_bone("head", Vector3.ZERO, 0.01)
 	acts.bow(12.0, 0.01)
 	acts.look(m.bone_pos("head"))
@@ -830,13 +861,11 @@ func _goes_home() -> void:
 	five.reverse()
 	four.reverse()
 	home.append(five[0] + Vector2(-0.4, 1.3))
-	for p in five.slice(1):
-		home.append(p)
+	home.append_array(_beside(five).slice(1))
 	var h4: Vector3 = place.holes["four"]
 	home.append(Vector2(h4.x + 1.2, h4.z - 3.0))
 	home.append(Vector2(h4.x - 1.8, h4.z - 2.6))
-	for p in four.slice(1):
-		home.append(p + Vector2(0.5, -0.5))
+	home.append_array(_beside(four).slice(1))
 	_gone = 0.0
 	var d := (home[1] - home[0]).normalized()
 	_stands(Vector3(home[0].x, 0, home[0].y), atan2(d.x, d.y))
@@ -859,6 +888,17 @@ func _goes_home() -> void:
 	hud.fade_in(1.0)
 
 
+## Along the stakes, a step to the side of every one.
+static func _beside(way: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in way.size():
+		var a := (way[i] - way[i - 1]).normalized() if i > 0 else (way[1] - way[0]).normalized()
+		var b := (way[i + 1] - way[i]).normalized() if i < way.size() - 1 else a
+		var n := -(a + b).normalized().orthogonal()
+		out.append(way[i] + n * BESIDE / maxf(0.7, -n.dot(a.orthogonal())))
+	return out
+
+
 ## The camera goes round him, wherever the other rig has him.
 func _as_him() -> void:
 	you.pos = acts.rig.position
@@ -876,10 +916,13 @@ func _carries(dt: float) -> void:
 	var a := CrewPaths.at(home, minf(here, long))
 	var b := CrewPaths.at(home, minf(here + 1.0, long))
 	var on := (b - a).normalized()
-	var goes := w.x * on.x + w.z * on.y > 0.2
+	# (the last of it he walks by himself: that's what they see from the trench)
+	var goes := w.x * on.x + w.z * on.y > 0.2 or _said.has("trench")
 	if goes and not acts.busy():
-		acts.go(_rest_of(here))
-		_part_way = CrewPaths.length(acts.way)
+		var rest := _rest_of(here)
+		if not rest.is_empty():
+			acts.go(rest)
+			_part_way = CrewPaths.length(acts.way)
 	elif goes and acts.busy() and acts.total < _part_way - 0.01:
 		acts.total = _part_way
 	elif not goes and acts.busy() and acts.total >= _part_way - 0.01:
@@ -922,7 +965,8 @@ func _in_sight() -> void:
 	busy = true
 	await hud.fade_out(1.0)
 	var way: PackedVector2Array = place.ways["three"]
-	home = PackedVector2Array([way[3], way[2], way[1], Vector2(-26.6, -3.6)])
+	home = _beside(PackedVector2Array([way[3], way[2], way[1], way[0]]))
+	home[3] = Vector2(-26.6, -3.9)
 	_gone = 0.0
 	acts.doing = VetFieldsMan.STAY
 	var d := (home[1] - home[0]).normalized()

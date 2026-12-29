@@ -726,7 +726,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	if not tutorial:
 		hud.lesson("")
 		if RidgeFight.on(self):
-			hud.lesson("Field radio: one pick per turn. Listen: shows droids near the holes. Talk: hole men can move and shoot. Lamp lit: droids close to that hole.")
+			hud.lesson("Field radio: one pick per turn. Listen: shows droids near the holes. Talk: holes can move and shoot. Lamp lit: droids close to that hole.")
 		elif sight != null and not test and not Game.flags.get("dark_told", false):
 			Game.flags["dark_told"] = true
 			hud.lesson("Droids stay hidden until a clone spots them. Best sight: ARF, BARC, snipers. Send them first.")
@@ -1779,7 +1779,12 @@ func _cut_short(u: Dictionary, bill: Dictionary, walked: int) -> void:
 
 ## Can he still do anything this turn, if only walk?
 func can_act(u: Dictionary) -> bool:
-	return not u.is_empty() and int(u.get("hp", 0)) > 0 and not u.get("holding", false) and (int(u.get("ap", 0)) > 0 or int(u.get("legs", 0)) > 0 or _strides_on(u))
+	return not u.is_empty() and int(u.get("hp", 0)) > 0 and not u.get("holding", false) and not keeps_still(u) and (int(u.get("ap", 0)) > 0 or int(u.get("legs", 0)) > 0 or _strides_on(u))
+
+
+## Is he one who keeps still this turn (Mission.quiet)?
+func keeps_still(u: Dictionary) -> bool:
+	return mission != null and mission.quiet(u)
 
 
 ## Has he steps left that get him anywhere? (One step is none, with mud all round
@@ -5177,6 +5182,8 @@ func radio_pick(what: String) -> void:
 				select(u)
 				break
 	_refresh_ui()
+	if alive(Game.REPUBLIC).all(func(u): return not can_act(u)):
+		_after_action()            # (everybody else is done: the turn is over)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

@@ -433,6 +433,11 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	_cam_yaw = 0.0
 	_cam_pitch = 58.0
 	_cam_dist = 28.0
+	var both: Array = mission.first_look() if mission != null else []
+	if not both.is_empty():
+		_cam_target = both.reduce(func(sum: Vector3, c: Vector2i) -> Vector3: return sum + cell_pos(c), Vector3.ZERO) / both.size()
+		_cam_target.y = 0.0
+		_cam_dist = 31.0
 	_update_camera()
 	camera.make_current()
 	if not indoor:

@@ -993,6 +993,16 @@ func hears(_c: Vector2i) -> bool:
 	return false
 
 
+## Tiles the first picture takes in ([]: your own men and what's in front of them).
+func first_look() -> Array:
+	return []
+
+
+## Does this man of yours keep still this turn, whatever anybody tells him?
+func quiet(_u: Dictionary) -> bool:
+	return false
+
+
 ## Is this man of yours lying low, and this droid too far off to find him?
 func hidden(_m: Dictionary, _d: Dictionary) -> bool:
 	return false

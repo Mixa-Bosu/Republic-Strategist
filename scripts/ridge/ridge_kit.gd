@@ -454,7 +454,7 @@ static func _fold(u: float, v: float, pulled: bool, n: FastNoiseLite) -> Vector3
 	if u > 0.0:
 		var arm := exp(-pow((v - (0.66 if not pulled else 0.60)) / 0.20, 2.0))
 		p.x += 0.045 * arm * smoothstep(deg_to_rad(40.0), deg_to_rad(95.0), a) * smoothstep(deg_to_rad(165.0), deg_to_rad(120.0), a)
-		p.z += 0.055 * arm * smoothstep(deg_to_rad(80.0), deg_to_rad(125.0), a)
+		p.z += 0.066 * arm * smoothstep(deg_to_rad(80.0), deg_to_rad(125.0), a)
 	# the front hangs straight down off his shoulders, not round his belly
 	var front := smoothstep(deg_to_rad(95.0), deg_to_rad(150.0), absf(a))
 	p.z += 0.035 * front * smoothstep(0.1, 0.4, v)

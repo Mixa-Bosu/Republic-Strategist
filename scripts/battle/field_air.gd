@@ -226,7 +226,7 @@ func aim(u: Dictionary, from: Vector2i, target_: Dictionary, dist: float) -> Arr
 	var in_light: bool = night() and lit(target_.cell)
 	if in_light and not target_.get("thing", false):
 		out.append(["In the light", IN_LIGHT])
-	elif not target_.get("thing", false) and not b.sight.near_enough(u, from, target_.cell) and not b.mission.hears(target_.cell):
+	elif not target_.get("thing", false) and not b.sight.near_enough(u, from, target_.cell) and not (u.side == REP and b.mission.hears(target_.cell)):
 		out.append(["Fog: harder to see", BLIND_MILD] if mild() else ["Dark: harder to see" if night() else "Visibility: very low", BLIND])
 	if KINDS[kind].has("wind") and dist > WIND_FROM:
 		out.append(["Wind", int(KINDS[kind].wind)])

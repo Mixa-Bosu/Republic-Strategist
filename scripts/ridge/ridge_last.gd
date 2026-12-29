@@ -16,7 +16,7 @@ const AGAIN := [
 	{"say": "The sergeant crawls over and says, \"What's your cover like, trooper?\"", "lamp": 0, "back": [["new", "What does he say, sir?"]]},
 	{"say": "He says, \"Cover's a bit thin.\"", "lamp": -1, "back": []},
 ]
-const STILL := [["new", "Sir?"], ["new", "Still awake, sir. Just."], ["new4", "Is it a long one, sir?"]]
+const STILL := [[["new", "Sir?"]], [["new", "Still awake, sir. Just."]], [["new4", "Is it a long one, sir?"]]]
 
 ## Before he sits down: he stands between the crate and the table.
 const STANDS := 0.25                   # so much further forward than he sits
@@ -42,7 +42,7 @@ func set_up(called := "ridge", w := ["dawn"]) -> void:
 	place.guns = false
 	var f: Vector3 = place.marks["set"].origin
 	_low = _eye
-	_high = Transform3D(Basis.IDENTITY, f + Vector3(1.62, 1.62, 0.16)).looking_at(f + Vector3(0, 1.36, -0.10))
+	_high = Transform3D(Basis.IDENTITY, f + Vector3(1.80, 1.66, 0.20)).looking_at(f + Vector3(0, 1.12, -0.10))
 	_eye = _high
 
 
@@ -81,6 +81,8 @@ func begin(what := {}) -> void:
 		# (further on: he sits there already)
 		_is_down()
 		rook.picks_up(true)
+	else:
+		hud.goal("")           # (nobody has asked for anything yet)
 
 
 func later() -> Array:
@@ -168,6 +170,7 @@ func _sits_down(delta: float) -> void:
 		rook.bow = 9.0
 	if on >= 1.0 and _s > SAT + 1.1:
 		rook.picks_up()
+		hud.goal("Keep them awake")
 		_to(TAKES)
 
 
@@ -179,6 +182,7 @@ func _after() -> void:
 func _answers(of: Dictionary) -> void:
 	if (of.back as Array).is_empty():
 		hud.prompt()
+		hud.goal("")
 		_to(NOTHING)
 		return
 	super(of)

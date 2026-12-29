@@ -80,7 +80,7 @@ const AFTER := [
 const DOWN := [["a", "Rook's down!"], ["sgt", "Rook! Get up!"], ["b", "Rook's hit!"]]
 ## He tries the set.
 const TRIES := ["Three.", "Three. Mutter.", "Four?", "Anybody."]
-const VOICES := {"rook": "rook", "sgt": "clone3", "a": "clone1", "b": "clone4", "c": "clone5"}
+const VOICES := {"rook": "rook", "sgt": "sgt", "a": "clone1", "b": "clone4", "c": "clone5"}
 const NAMES := {"rook": "Rook", "sgt": "Sergeant", "a": "Trooper", "b": "Trooper", "c": "Trooper"}
 
 enum {FIGHT, REST, QUIET, LAST}
@@ -116,6 +116,7 @@ var _busy := true
 var _low := false                # he keeps down
 var _low_key := false
 var _was_low := false
+var _was_fire := false
 var _use := false
 var _was_use := false
 var _fire := false
@@ -386,9 +387,11 @@ func _process(delta: float) -> void:
 
 func step(dt: float) -> void:
 	clock += dt
-	var h := _hand() if not _busy else Vector2.ZERO
+	var h := _hand() if not _busy or _down >= 0.0 else Vector2.ZERO
 	var ducks := _low_key and not _was_low
+	var fires := _fire and not _was_fire
 	var uses := _use and not _was_use
+	_was_fire = _fire
 	_was_low = _low_key
 	_was_use = _use
 	_cool -= dt
@@ -419,7 +422,7 @@ func step(dt: float) -> void:
 	_rounds()
 	man.tick(dt)
 	if _down >= 0.0:
-		_lies(dt, ducks)
+		_lies(dt, ducks or fires)
 	for e: Array in _soon.duplicate():
 		if clock >= float(e[0]):
 			_soon.erase(e)
@@ -607,7 +610,8 @@ func _goes_on(dt: float) -> void:
 			_watch_out()
 			if wave == 3 and not _flared and wave_t > 1.4:
 				_goes_up()
-			if _stage >= stages.size() and up_now() == 0:
+			# (while he lies there it isn't over: that wave comes again)
+			if _stage >= stages.size() and up_now() == 0 and _down < 0.0:
 				_wave_over()
 		REST:
 			_talk(AFTER[wave])
@@ -1036,7 +1040,7 @@ func _lies(dt: float, pressed: bool) -> void:
 	if was < 0.5 and _down >= 0.5:
 		var l: Array = DOWN[(restarts - 1) % DOWN.size()]
 		_say(l[0], l[1], true)
-	if _down > 2.2 or _down > 0.8 and (pressed or _fire):
+	if _down > 2.2 or _down > 0.8 and pressed:
 		_fading = true
 		await hud.fade_out(0.4)
 		if ended:

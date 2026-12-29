@@ -86,6 +86,7 @@ var men: Array = []            # everybody of yours
 var rook := {}
 var holes: Array = []          # [{"name", "at": tile, "cells": [tiles], "men": [units]}]
 var choice := ""               # this turn's: "", "talk" or "listen"
+var owed := false              # there was somebody to talk to as the turn began
 var called_in := false         # they may leave the holes
 var talks := 0
 var listens := 0
@@ -110,6 +111,7 @@ static func start(b: Node, with := {}) -> void:
 	b.reserves.clear()
 	b.next_mission = ""
 	b.next_op = {}
+	b.animate = true               # (the last fight may have been auto-resolved: here you pick)
 	var row := _row()
 	b._begin(WORLD, WORLD, "Mimban", (with.get("trench", []) as Array).map(func(t): return {"t": t, "army": -3}), droids(int(row.first)))
 
@@ -290,7 +292,7 @@ func six() -> Array:
 
 ## Back in the trench, on his feet or not.
 func is_back(u: Dictionary) -> bool:
-	return line.has(u.cell)
+	return line.has(u.cell) or b._lifted(u)      # (or a gunship has fetched him)
 
 
 func back() -> int:
@@ -306,7 +308,12 @@ func listeners() -> Array:
 
 ## Does it still have to be decided this turn?
 func asks() -> bool:
-	return choice == "" and over == "" and not listeners().is_empty()
+	return owed and choice == "" and over == "" and not listeners().is_empty()
+
+
+## Out there with nobody telling him to go: he keeps still, whatever anybody shouts.
+func quiet(u: Dictionary) -> bool:
+	return choice != "talk" and u.has("wire_ap") and int(u.hp) > 0 and not is_back(u)
 
 
 ## A side's turn begins (battle._turn_start): yours starts with nobody out there
@@ -321,10 +328,11 @@ func turn_began(side: String) -> void:
 		if is_back(u):
 			_is_home(u)
 			continue
-		u.wire_ap = int(u.ap)
+		u.wire_ap = int(u.ap) if int(u.hp) > 0 else 0
 		u.ap = 0
 		u.legs = 0
 		u.strides = 0
+	owed = not listeners().is_empty()
 	if not b.animate:
 		decide(_would_pick())
 
@@ -342,12 +350,17 @@ func decide(what: String) -> bool:
 	if what == "talk":
 		talks += 1
 		for u in listeners():
-			u.ap = int(u.get("wire_ap", 2))
+			# (only what was put aside: whoever steps out of the trench has had his)
+			u.ap = maxi(int(u.ap), int(u.get("wire_ap", 0)))
 			u.erase("low")
 		b._log_msg("[color=#7dff9a]Talk.[/color] Holes can act.")
 	else:
 		listens += 1
 		for u in listeners():
+			if quiet(u):
+				u.ap = 0
+				u.legs = 0
+				u.strides = 0
 			u.low = true
 			if b.sight != null and not b.alive(CIS).any(func(d): return not hidden(u, d)):
 				b.sight.known.erase(u.t.uid)      # (they lose him in the dark)
@@ -394,7 +407,8 @@ func lamp(i: int) -> bool:
 
 ## May he go there? Until they're called in they stay by their holes.
 func lets(u: Dictionary, c: Vector2i) -> bool:
-	return called_in or not u.has("leash") or b._cheb(c, u.leash) <= LEASH
+	return called_in or not u.has("leash") or b._cheb(c, u.leash) <= LEASH \
+		or b._cheb(u.cell, u.leash) > LEASH      # (dragged off and got up again)
 
 
 # ================================================================ the rounds
@@ -407,7 +421,7 @@ func new_round() -> float:
 		_say(rook, "All holes. Come home." if not six().is_empty() else "", 0.5)
 		if _shown():
 			Sfx.play("goal_done")
-			b.hud.lesson("Recall: all six men back to the trench. Hole men move: Talk only. Man down: drag back.")
+			b.hud.lesson("Recall: all six men back to the trench. Holes move on Talk only. Man down: drag to the trench.")
 	return 0.0
 
 
@@ -465,7 +479,7 @@ func _counts() -> void:
 
 func last_word(winner: String) -> String:
 	if winner == REP:
-		return String(info.won)
+		return String(info.won) if back() >= six().size() else "Ridge held"
 	return "Rook is down" if not rook.is_empty() and int(rook.hp) <= 0 else String(info.lost)
 
 
@@ -623,19 +637,26 @@ func taste(u: Dictionary, c: Vector2i) -> float:
 # ================================================================ what you are shown
 
 func goal_state() -> Dictionary:
-	var lines := [Mission._goal("Hold the ridge", called_in), Mission._line("Bring men back", back(), maxi(1, six().size())),
-		Mission.must("Rook survives", over == REP, not rook.is_empty() and int(rook.hp) <= 0)]
+	var lines := [Mission._goal("Hold the ridge", called_in)]
+	if called_in or back() > 0:
+		lines.append(Mission._line("Bring men back", back(), maxi(1, six().size())))
+	lines.append(Mission.must("Rook alive", over == REP, not rook.is_empty() and int(rook.hp) <= 0))
 	var warn := ""
 	if slip > 0:
 		warn = "Trench overrun. Lost at end of turn."
 	return {"title": String(info.title), "lines": lines, "stats": [], "rounds_left": -1 if called_in else HOLD - held, "warn": warn}
 
 
+## The trench and the last hole: the men out there stand clear of the field radio.
+func first_look() -> Array:
+	return [rook.cell if not rook.is_empty() else map.start[0], holes[2].at]
+
+
 func marks() -> Array:
 	var got := [{"kind": "trench", "cells": line.keys(), "col": "red" if slip > 0 or _inside(CIS) > _inside(REP) else "blue", "text": "Your trench"}]
 	for h in holes:
 		if (h.men as Array).any(func(u): return not is_back(u)):
-			got.append({"kind": "spot", "cell": h.at, "col": "gold" if lamp(holes.find(h)) else "blue", "text": String(h.name), "up": -1.4})
+			got.append({"kind": "spot", "cell": h.at, "col": "gold" if lamp(holes.find(h)) else "blue", "text": String(h.name), "up": -0.5})
 	return got
 
 
@@ -699,9 +720,9 @@ func wrap_up(winner: String) -> void:
 		"foes": b.units.filter(func(u): return u.side == CIS and int(u.hp) <= 0).size(), "back": back(), "talks": talks, "listens": listens}
 	for u in men:
 		var id: Variant = u.t.get("uid", 0)
-		out.hurt[id] = maxi(0, int(u.max_hp) - maxi(0, int(u.hp)))
+		out.hurt[id] = maxi(0, int(u.max_hp) - maxi(0, int(u.hp))) if not b._lifted(u) else 0
 		out.kills[id] = int(u.get("kills", 0))
-		if int(u.hp) <= 0:
+		if int(u.hp) <= 0 and not b._lifted(u):
 			out.down.append(id)
 	b._refresh_ui()
 	var fight: int = b._fight

@@ -118,7 +118,7 @@ static func tick() -> void:
 				s.due = "ridge_file"
 				Game.changed.emit()
 		"done":
-			if Game.turn >= int(s.get("since", 0)) + AGAIN and (there() or not Game.planets.has(WORLD)) and calm() and here("rook"):
+			if Game.turn >= int(s.get("since", 0)) + AGAIN and problem() == "" and calm() and here("rook"):
 				_to("asks")
 
 
@@ -200,19 +200,29 @@ static func after_story(what: String) -> void:
 
 ## He's at his lockers, and you've heard the report. Or he'd like to go back.
 static func asking(id: String) -> bool:
-	return id == "rook" and here("rook") and (step() == "ready" or step() == "asks" and problem() == "")
+	return id == "rook" and here("rook") and Game.ground_call.is_empty() and (step() == "ready" or step() == "asks" and problem() == "")
 
 
 ## What's in the way of that night ("" = nothing).
 static func problem() -> String:
-	return "" if there() or not Game.planets.has(WORLD) else "Needs: a ship at Mimban"
+	if not Game.ground_call.is_empty():
+		return "Ground mission: hangar"
+	if not Game.planets.has(WORLD):
+		return ""
+	if not there():
+		return "Needs: a ship at Mimban"
+	return "Space battle: Mimban" if Game.battles.has(WORLD) else ""
+
+
+static func _too_far() -> bool:
+	return Game.planets.has(WORLD) and not there()
 
 
 static func talk() -> Dictionary:
 	if step() == "asks":
 		return {"id": "chat", "title": TITLE, "nodes": {
 			"start": {"say": ["They've dug the ridge out again, sir. Same trench. Same three holes.", "They need a man on the set tonight."],
-				"opts": [["\"Who have they got?\"", "who", 1], ["\"Not tonight, Rook.\"", "wait", 0]]},
+				"opts": [["\"Who have they got?\"", "who", 0], ["\"Not tonight, Rook.\"", "wait", 0]]},
 			"who": {"say": ["Nobody yet, sir. I said I'd ask you first."],
 				"opts": [["\"It's yours, Rook. Pick your men.\"", "!side_ridge>", 2], ["\"Not tonight, Rook.\"", "wait", 0]]},
 			"wait": {"say": ["Yes, sir. It'll be dark there tomorrow as well."], "opts": [["\"I'll be back.\"", "", 0]]}}}
@@ -314,7 +324,7 @@ static func finish_night() -> Dictionary:
 		if fell:
 			t.wounded = true
 			t.scarred = true
-	var card := {"won": true, "title": "Ridge held", "place": String(Game.planets.get(WORLD, {}).get("name", "Mimban")), "what": TITLE, "foes": int(out.get("foes", 0)),
+	var card := {"kind": "ridge", "won": true, "title": "Ridge held", "place": String(Game.planets.get(WORLD, {}).get("name", "Mimban")), "what": TITLE, "foes": int(out.get("foes", 0)),
 		"foes_left": 0, "droids": true, "men": rows, "freed": [], "lines": [["star", "Men out: 6. Men back: 6"]]}
 	for k in ["part", "men", "out"]:
 		s.erase(k)
@@ -331,7 +341,7 @@ static func objectives() -> Array:
 	if asking("rook"):
 		return [{"text": "Talk to %s" % Cast.short_of("rook"), "done": false, "act": "talk_rook"}]
 	if step() == "asks" or step() == "done" and Game.turn >= int(state().get("since", 0)) + AGAIN:
-		if problem() != "":
+		if _too_far():
 			return [{"text": "Rook: reach Mimban", "done": false, "act": "world_" + WORLD}]
 	return []
 
@@ -339,18 +349,28 @@ static func objectives() -> Array:
 ## His entry in the crew's files (CrewFile): {state, line, act, short}.
 static func entry() -> Dictionary:
 	match step():
-		"told", "over":
+		"over":
 			return {"state": "done"}
-		"done", "asks" when problem() != "":
+		"done", "asks" when _too_far():
 			return {"state": "now", "line": "Reach Mimban", "act": "world_" + WORLD}
+		"ready" when not Game.ground_call.is_empty():
+			return _waits("Ground mission: hangar")
+		"asks" when problem() != "":
+			return _waits(problem())
 		"ready", "run", "asks", "night":
-			return {"state": "now", "line": "Ready to talk", "act": "talk_rook"} if here("rook") else {"state": "wait", "line": "Waits for: Lt. Rook", "act": "", "short": "Waiting"}
+			return {"state": "now", "line": "Ready to talk", "act": "talk_rook"} if here("rook") else _waits("Waits for: Lt. Rook")
 		"":
 			if not Game.story.get("done", {}).has(KNOWN):
 				return {"state": "locked"}
 			if not near():
 				return {"state": "now", "line": "Reach Mimban", "act": "world_" + WORLD}
-	return {"state": "wait", "line": "Opens by itself. Next turns", "act": "", "short": "In a few turns"}
+	if not calm():
+		return _waits("Opens after: another mission")
+	return {"state": "wait", "line": "Next scene: starts by itself" if told() else "Opens by itself. Next turns", "act": "", "short": "In a few turns"}
+
+
+static func _waits(line: String) -> Dictionary:
+	return {"state": "wait", "line": line, "act": "", "short": "Waiting"}
 
 
 # ================================================================ the test menu

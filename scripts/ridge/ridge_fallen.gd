@@ -24,6 +24,7 @@ func settle() -> void:
 		return
 	_ready_ = true
 	rig.set_process(false)
+	rig._player.advance(0.0)   # (under VetPart.warm_up nothing has run yet: he'd stay on the clip's first frame)
 	rig._player.active = false
 
 

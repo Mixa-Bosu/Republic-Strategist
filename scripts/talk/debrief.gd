@@ -130,6 +130,8 @@ static func ground(r: Dictionary, rows: Array) -> String:
 	var hurt := _names(rows, "Wounded")
 	var kind := String(r.get("kind", ""))
 	var aboard := kind == "boarding"
+	if kind == "ridge":
+		return "Six out, six back, sir. Rook counted them himself."
 	if dead.is_empty() and aboard and (not r.won or hurt.size() * 2 < rows.size()):
 		return _say(BOARD_WON if r.won else BOARD_LOST)
 	if dead.size() > 0:

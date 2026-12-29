@@ -2262,7 +2262,7 @@ func _soi_poll() -> void:
 
 
 func answer_soi() -> void:
-	if soi_run != null or Soi.step() != "call":
+	if _story_run() != null or Soi.step() != "call":
 		return
 	var no := Soi.problem()
 	if no != "":
@@ -2360,6 +2360,8 @@ func _ridge_poll() -> void:
 		return
 	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible or not Game.ground_call.is_empty():
 		return
+	if (_alert and _alert.visible) or vet_pick.visible or cold_pick.visible:
+		return               # (one of the others has just opened)
 	_run_ridge()
 
 
@@ -2383,7 +2385,7 @@ func _run_ridge() -> void:
 
 ## The side stories' scenes (Hunker's, Soi's, Rook's and the calls for help), same rules.
 func _side_poll() -> void:
-	if Game.phase != "campaign" or Game.game_over != "" or vn.visible:
+	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or _story_run() != null:
 		return
 	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
 		return

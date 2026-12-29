@@ -362,7 +362,9 @@ static func _ridge() -> Dictionary:
 	var friend := _friend_waits("rook", Cast.STORY_REL) if e.state in ["wait", "now"] and Ridge.step() == "" else ""
 	if friend != "":
 		return _entry("Mission", "", "wait", friend, "", "Needs friendship")
-	return _entry("Mission", Ridge.TITLE, e.state, String(e.get("line", "")), String(e.get("act", "")), String(e.get("short", "")))
+	var out := _entry("Mission", Ridge.TITLE, e.state, String(e.get("line", "")), String(e.get("act", "")), String(e.get("short", "")))
+	# (once he has begun, its name stays there)
+	return _shown(out, Ridge.TITLE) if Ridge.step() in ["ready", "run", "told", "done", "asks", "night"] else out
 
 
 ## The same for the men in the escape pods (Beside._time).

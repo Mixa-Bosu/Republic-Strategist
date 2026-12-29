@@ -10,7 +10,7 @@ const HOLES := ["three", "four", "five"]
 const MEN := {"three": ["mutter", "dibs"], "four": ["bump", "snag"], "five": ["lobe", "fives"]}
 const STANDS := 1.46             ## metres west of the middle of a hole that he kneels
 const RESTS := 0.99              ## ... and the can stands
-const IDLES := {"mutter": "walk/one_hip", "dibs": "hub/bored", "bump": "hub/unarmed_idle", "snag": "walk/belt", "lobe": "walk/at_ease_front", "fives": "life/waiting"}
+const IDLES := {"mutter": "walk/one_hip", "dibs": "bored", "bump": "unarmed_idle", "snag": "walk/belt", "lobe": "walk/at_ease_front", "fives": "unarmed_idle"}
 const NEAR := 2.3
 const PACES := 7.6               ## metres, as far as a helmet's comms go in this
 
@@ -101,7 +101,8 @@ func _sends_off() -> void:
 	you.look = sgt.position + Vector3.UP * 1.65
 	settle(4)
 	# (over the sergeant's shoulder, up at him with his can)
-	look_from(sgt.position + Vector3(-0.85, 1.80, 0.62), p + Vector3(0, 0.88, 0), 46.0, 0.01)
+	var to := ((p - sgt.position) * Vector3(1, 0, 1)).normalized()
+	look_from(sgt.position - to * 1.15 + Vector3(to.z, 0, -to.x) * 0.52 + Vector3.UP * 1.78, p + Vector3(0, 1.0, 0) + Vector3(to.z, 0, -to.x) * 0.35, 40.0, 0.01)
 	talk([0.9, ["sgt", "Three holes. Six men. One can."], ["rook", "Which way?"], ["sgt", "Follow the wire. It's the only thing out there that goes anywhere."], 0.2], func() -> void:
 		you.turn_to = null
 		eye.yaw = deg_to_rad(-78.0)
@@ -155,10 +156,10 @@ func _on_the_way(d: float) -> void:
 			elif d < 11.0:
 				_looks("mutter", false)
 		1:
-			if d < 15.0 and _once("shots") and not talking():
+			if d < 17.0 and not talking() and _once("shots"):
 				_snag_fires()
 		2:
-			if d < 17.0 and _once("hears") and not talking():
+			if d < 17.0 and not talking() and _once("hears"):
 				rigs["lobe_far"] = rigs["lobe"]
 				talk([["lobe", "Soup."], ["fives", "Where?"], ["lobe", "Third stake. He's got the brown one."]])
 
@@ -336,7 +337,7 @@ func _bump(dt: float) -> void:
 	match _met_bump:
 		0:
 			bump.look(r.position + Vector3(6, 2.2, 5))
-			if at == 1 and d.length() < 6.5:
+			if at == 1 and d.length() < 6.5 and _said.has("shots") and not talking():
 				_met_bump = 1
 		1:
 			# (to where you are, his head still turned the other way)
@@ -419,7 +420,8 @@ func _into_hole(dt: float) -> void:
 	var m := _in_hole("four", 0)
 	if at == 1:
 		m.gaze = null
-	talk([0.2, ["bump", "Sorry."], ["snag", "That was my foot."]] if not talking() else _lines)
+	if not talking():
+		talk([0.2, ["bump", "Sorry."], ["snag", "That was my foot."]])
 
 
 func later() -> Array:

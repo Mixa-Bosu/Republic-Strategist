@@ -175,7 +175,10 @@ func _wires() -> void:
 		return Vector3(h.x + side * 0.82, bare(h.x, h.z) + 0.22, h.z + side * 0.5)
 	tops["three"] = RidgeKit.wire(self, self, ways["three"], ground, r, Vector3(-27.15, bare(-27.15, -1.35) + 0.30, -1.35), lip.call("three", -1.0))
 	tops["four"] = RidgeKit.wire(self, self, ways["four"], ground, r, lip.call("three", 1.0), lip.call("four", -1.0))
-	tops["five"] = RidgeKit.wire(self, self, ways["five"], ground, r, lip.call("four", 1.0), lip.call("five", -1.0))
+	# (at the last one it goes in behind him who kneels there, not through his leg)
+	var last: Vector3 = lip.call("five", -1.0)
+	last.z += 1.5
+	tops["five"] = RidgeKit.wire(self, self, ways["five"], ground, r, lip.call("four", 1.0), last)
 
 
 ## The ladder one goes out by: no bags in the way over it, and none on the side
@@ -205,6 +208,20 @@ func clear(p: Vector3, r: float) -> void:
 				m.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), x.origin + Vector3.DOWN * 5.0))
 
 
+## The top of what lies there: the bags, or the ground where there are none.
+func bags(x: float, z: float) -> float:
+	var y := bare(x, z)
+	for piece: String in view._lots:
+		if piece.begins_with("bags"):
+			var box_ := TrenchView.mesh(piece).get_aabb()
+			for t: Transform3D in view._lots[piece]:
+				if Vector2(t.origin.x - x, t.origin.z - z).length() < 1.2:
+					var b := t * box_
+					if x > b.position.x and x < b.end.x and z > b.position.z and z < b.end.z:
+						y = maxf(y, b.end.y)
+	return y
+
+
 ## What two men have in their hole: their rifles on the bags, pointing out, and
 ## the telephone between them.
 func _posts() -> void:
@@ -216,11 +233,12 @@ func _posts() -> void:
 			if g == null:
 				continue
 			add_child(g)
-			var at := Vector3(h.x + 0.98, bare(h.x + 1.0, h.z) + 0.47, h.z + (-0.86 if i == 0 else 0.80))
+			var at := Vector3(h.x + 0.98, 0.0, h.z + (-0.86 if i == 0 else 0.80))
+			at.y = bags(at.x - 0.06, at.z) + 0.11
 			g.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5 + (0.12 if i == 0 else -0.09)) * Basis(Vector3.RIGHT, 0.05) * Basis(Vector3.BACK, 0.10 if i == 0 else -0.16), at)
 			rifles[k].append(g)
 		var f := RidgeKit.field_phone(self, self)
-		f.node.position = Vector3(h.x + 0.90, bare(h.x + 0.9, h.z) + 0.36, h.z - 0.06)
+		f.node.position = Vector3(h.x + 0.90, bags(h.x + 0.87, h.z - 0.06) - 0.012, h.z - 0.06)
 		f.node.rotation.y = -PI * 0.5 + 0.2
 		phones[k] = f
 

@@ -17,7 +17,7 @@ const INK := Color("23252b")
 const RED := Color("a33425")
 const PEN := Color("1d2350")
 ## On the report: [what, how it was]. Vale has underlined the third.
-const ROWS := [["Listening holes", "3"], ["Men in them", "6"], ["When attacked", "Asleep"], ["Alarm raised by", "Pte. Rook"], ["Men lost", "5"]]
+const ROWS := [["Holes", "3"], ["Men in them", "6"], ["When attacked", "Asleep"], ["Alarm raised by", "Pte. Rook"]]
 const ROW_AT := Vector2(56, 330)
 const ROW_STEP := 62.0
 const ANSWER := 276.0                 # how far across the second column is

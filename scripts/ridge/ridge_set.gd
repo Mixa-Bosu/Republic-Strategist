@@ -10,6 +10,8 @@ extends VetPart
 
 const KEY_DOWN := "switches"
 const HISS := -30.0
+const CLOSER := 0.96           ## the camera, by the end of the last of it
+const LIFTS := 1.0
 
 ## The joke, as far as he gets with it before the last time he presses the key.
 ## say: his words · lamp: which hole wants to say something about it · back:
@@ -29,8 +31,8 @@ const LAST := ["So he's lying there in the mud.", "Droids everywhere.", "He's go
 	"...and says, \"What's your cover like, trooper?\"", "And he says..."]
 const SPUN := 38.0
 const GO_ON := [["fives", "GO ON! What does he say?"], ["lobe", "You can't stop there."], ["fives", "Rook? What does he say?"], ["lobe", "Go on. The new man's sat up."]]
-## Nobody has said anything for a while.
-const QUIET := [["lobe", "Keep talking, Rook. Snag's snoring."], ["snag", "I'm not."], ["bump", "Sorry. Was that me?"], ["dibs", "Rook? We're still up. Mostly."]]
+## Nobody has said anything for a while: what's said then, one after the other.
+const QUIET := [[["lobe", "Keep talking, Rook. Snag's snoring."], ["snag", "I'm not."], ["bump", "Sorry. Was that me?"]], [["dibs", "Rook? We're still up. Mostly."]]]
 
 enum {OPENS, YOURS, THEIRS, ASIDE, LASTS, GONE}
 
@@ -112,7 +114,9 @@ func begin(what := {}) -> void:
 	super(what)
 	step = int(what.get("at", 0))
 	_measure()
-	if step > 0:
+	if step >= joke.size():
+		_after()               # (all of it said but the end)
+	elif step > 0:
 		state = YOURS
 	else:
 		_opens()
@@ -186,7 +190,10 @@ func _presses() -> void:
 	elif state == LASTS:
 		backs.cut()
 		_queue.clear()
+		if last_t <= 0.0:
+			_nudge = 0
 	backs.away()
+	_hole_said = -1            # (nor is his lamp lit any more)
 	_quiet = 0.0
 	if state == YOURS and not words.shows():
 		_say_step()
@@ -240,8 +247,8 @@ func _run(delta: float) -> bool:
 	var e: Array = _queue.pop_front()
 	if e.size() > 3 and e[3] == "mumble":
 		_hole_said = 0
-		backs.say(e[0], "clone3", "[i](He says something. Nobody gets it.)[/i]", true)
-		Voice.grunt("clone3", "think", {"radio": true})
+		backs.say(e[0], voice("mutter"), "[i](He says something. Nobody gets it.)[/i]", true)
+		Voice.grunt(voice("mutter"), "think", {"radio": true})
 	elif e.size() > 3 and e[3] is Callable:
 		(e[3] as Callable).call()
 		_next()
@@ -296,9 +303,15 @@ func _yours(delta: float) -> void:
 		_quiet = 0.0
 	elif _quiet > 5.5:
 		_quiet = 0.0
-		var e: Array = quiets[_nudge % quiets.size()]
-		_nudge += 1
-		_queue = [[e[0], e[1], 0.0]]
+		_prods()
+
+
+## They want to hear something.
+func _prods() -> void:
+	_queue = []
+	for e: Array in quiets[_nudge % quiets.size()]:
+		_queue.append([e[0], e[1], 0.45 if not _queue.is_empty() else 0.0])
+	_nudge += 1
 
 
 func _answers(of: Dictionary) -> void:
@@ -382,7 +395,12 @@ func _lasts(delta: float) -> void:
 		_quiet = 0.0
 		return
 	_quiet += delta
-	if _quiet > 4.0:
+	if last_t <= 0.0:
+		# (he hasn't begun with it: nobody can want to know how it goes on)
+		if _quiet > 5.5:
+			_quiet = 0.0
+			_prods()
+	elif _quiet > 4.0:
 		_quiet = 0.0
 		var e: Array = GO_ON[_nudge % GO_ON.size()]
 		_nudge += 1
@@ -441,7 +459,7 @@ func _meanwhile() -> void:
 	if _once("c", 27.5):
 		_goes_by(0.6, 5.0, -1.0)
 	if _once("d", 31.0):
-		_goes_by(0.0, 4.2, 1.0, true)
+		_goes_by(0.0, 4.8, 1.0, true)
 
 
 ## Somebody in the trench says something while he goes on talking.
@@ -455,7 +473,7 @@ func _goes_by(late: float, far: float, way: float, stops := false) -> void:
 	var d := DroidRig.create(false, false, false, "blade")
 	place.add_child(d)
 	var m: Vector3 = place.marks["set"].origin
-	var x := m.x - 2.2 - far * 0.75
+	var x := m.x - 2.2 - far * 1.12          # (far enough that their heads are in the picture)
 	_shapes.append({"rig": d, "x": x, "from": m.z - way * 6.5, "way": way, "t": -late, "stops": stops, "pace": randf_range(2.3, 2.8)})
 	d.visible = false
 
@@ -467,6 +485,7 @@ func _goes_quiet() -> void:
 	words.away()
 	backs.away()
 	hud.prompt()
+	hud.goal("")
 	_queue = [["mutter", "...OFF THE KEY! Rook! They've gone past us, they're behind the...", 0.95]]
 	_next()
 
@@ -570,9 +589,9 @@ func _look(delta: float) -> void:
 	var t := _eye.translated_local(Vector3(_mouse.x * 0.10, -_mouse.y * 0.05, 0))
 	t = t.rotated_local(Vector3.UP, -_mouse.x * 0.05 + 0.004 * sin(_t * 0.7)).rotated_local(Vector3.RIGHT, -_mouse.y * 0.035 + 0.003 * sin(_t * 0.9 + 1.0))
 	cam.transform = t
-	# (closer, but the lamps stay in it)
-	cam.fov = lerpf(_fov, _fov * 0.84, push)
-	cam.rotate_object_local(Vector3.RIGHT, deg_to_rad(-1.2 * push))
+	# (closer, but the lamps stay in it, and so do the heads of whoever goes by)
+	cam.fov = lerpf(_fov, _fov * CLOSER, push)
+	cam.rotate_object_local(Vector3.RIGHT, deg_to_rad(LIFTS * push))
 
 
 func _place_words(delta: float) -> void:
