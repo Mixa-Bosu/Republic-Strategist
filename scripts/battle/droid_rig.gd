@@ -321,6 +321,10 @@ func lays_down_arms() -> void:
 ## Returns the clip's name for drive().
 const WALKS := "res://assets/anims/droid_walks.res"
 var carry := ""                          # "" = in both hands, as its clip has it
+## 0 to 1: its left hand is wanted elsewhere (on the lip of a trench), so it has
+## its blaster in the right one alone, muzzle up.
+var free_hand := 0.0
+const ONE_HAND := Vector3(0.10, 0.62, 0.78)
 
 func strolls(gait: String, carries := "hang") -> String:
 	var lib := _lib(WALKS)
@@ -371,6 +375,9 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 	# Low and ready the way the clip carries it; aiming, its butt is in the
 	# right shoulder and it lies along the aim. Then both hands go to it.
 	var g := _carried(to_rig)
+	if free_hand > 0.0:
+		var b := Basis.looking_at(ONE_HAND.normalized(), Vector3.UP)
+		g = g.interpolate_with(Transform3D(b, to_rig * _sk.get_bone_global_pose(_hand_r).origin + b * Vector3(0, -0.03, -0.05) - b * E5_GRIP), free_hand)
 	if w > 0.001 or k > 0.004:
 		var up := Vector3.UP - aim * aim.y
 		if up.length() > 0.05:
@@ -385,7 +392,15 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 	# barrel shroud from its own side.
 	var gb := g.basis
 	_grasp(to_rig, _arm_r, _hand_r, g * E5_GRIP, Basis(-gb.z * 0.97 - gb.y * 0.24, gb.x, Vector3.ZERO), "R", [[18.0, 62.0, 70.0], [55.0, 130.0, 200.0]])
+	if free_hand > 0.99:
+		return
+	var had := {}
+	if free_hand > 0.0:
+		for i: int in _arm_l + [_hand_l] + _fingers("L")[0] + _fingers("L")[1]:
+			had[i] = _sk.get_bone_pose_rotation(i)
 	_grasp(to_rig, _arm_l, _hand_l, g * E5_FORE, Basis(gb.x * 0.72 - gb.z * 0.66 + gb.y * 0.10, -gb.y, Vector3.ZERO), "L", [[42.0, 100.0, 165.0], [42.0, 100.0, 165.0]])
+	for i: int in had:
+		_sk.set_bone_pose_rotation(i, _sk.get_bone_pose_rotation(i).slerp(had[i], free_hand))
 
 
 ## Where the butt sits, from its shoulder joint: a touch in, down and forward.
