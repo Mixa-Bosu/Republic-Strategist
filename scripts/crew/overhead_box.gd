@@ -24,6 +24,7 @@ var t := 0.0
 var over := true              # nothing to say
 var tall := 1.85
 var spot := Vector3.INF       # where it hangs, for a man who isn't upright
+var small := 1.0              # of its size (you look closer at the card table, and it would grow: PlayerCards)
 var _text := ""
 var _dots := false
 var _aloud := false           # he's saying it now: his head goes with it (CrewFlow)
@@ -88,6 +89,7 @@ func say(his: Node3D, who: String, text: String, high := 1.85) -> void:
 	rig = his
 	tall = high
 	spot = Vector3.INF
+	small = 1.0
 	t = 0.0
 	over = false
 	var info := Cast.info(who)
@@ -159,7 +161,7 @@ func tick(delta: float, eye: Vector3, clear: bool) -> void:
 	if spot == Vector3.INF:
 		head.y = clampf(eye.y + up, head.y - LOWER, head.y)
 	global_position = head
-	pixel_size = PX * 1.75 * clampf(far, CLOSE, NEAR) / 2.5
+	pixel_size = PX * 1.75 * clampf(far, CLOSE, NEAR) / 2.5 * small
 	modulate.a = clampf(minf(t / 0.15, (stay - t) / 0.25), 0.0, 1.0)
 
 

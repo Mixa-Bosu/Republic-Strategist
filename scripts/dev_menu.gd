@@ -11,6 +11,7 @@ signal prize_test_requested(ship: String, rep: Array, organic: bool, habit: Stri
 signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v0.109: a mission with several detachments
 signal catch_up_requested
 signal joke_requested(told: Array)      # v0.217: somebody tells one in the mess; `told` gets who
+signal cards_requested                  # v0.235: to the card table in the mess
 signal promotion_requested(men: Array)   # v0.160: PromotionView's list, [[man, the rank he had]]
 signal cold_requested(what: String)     # the hunt for General Renn: "" = Cold.try_out has set where, "pick" who comes, or one scene
 signal soi_requested                    # v0.185: Soi's chapter, from the part that Soi.try_out has set
@@ -184,6 +185,7 @@ func _ready() -> void:
 		["Heal everyone", _heal, "Every wounded clone is back on his feet."],
 		["Dock arrivals now", _docks, "Docks and infirmaries finish whatever they're working on."],
 		["A joke in the mess", _joke, "Stand in the mess: two of them sit down and one tells a joke, to see who chuckles."],
+		["Card table", _cards, "To your seat at the card table in the mess: E sits you down, the three come over in about 12 seconds."],
 	])
 	_section(body, "ARMOUR (v0.80)", [
 		["Meet: 496th Special Environment Battalion", func(): return _meet("496"), "Their armour is in the lockers, as if they'd welcomed you over Mygeeto. (The story itself doesn't move.)"],
@@ -1779,6 +1781,13 @@ func _joke() -> String:
 	var told := []
 	joke_requested.emit(told)
 	return "Close this menu: %s, in the mess." % told[0] if not told.is_empty() and told[0] != "" else "Nobody's about to tell one."
+
+
+func _cards() -> String:
+	if Game.mourning() != "":
+		return "The ship is in mourning: nobody plays now."
+	cards_requested.emit()
+	return "Close this menu: you're at the card table."
 
 
 func _heal() -> String:

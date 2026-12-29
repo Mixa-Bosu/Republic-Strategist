@@ -908,11 +908,11 @@ func go(m: Man, to: Dictionary) -> bool:
 		m.next = to
 		m.rest.leaving = true
 		return true
-	var dines: bool = to.kind == "eat" and to.room == "mess"
+	var dines: bool = to.kind == "eat" and to.room == "mess" and not to.has("cards")
 	var via := []
 	if not room._dressing.has("mess_line"):
 		pass
-	elif m.meal != null:
+	elif m.meal != null and not m.meal is CrewCards:
 		if not dines:
 			via = [room._dressing.mess_line.stops[2]]
 	elif dines:
@@ -1105,8 +1105,8 @@ func _wear(m: Man, helmet: bool) -> void:
 ## Everybody somewhere new, all at once: while nobody was looking.
 func scatter() -> void:
 	for m: Man in men.values():
-		if m.rig == null:
-			continue
+		if m.rig == null or m.busy and m.meal is CrewCards and not Game.cast_wounded(m.id):
+			continue      # (he's at cards with you, and you'll be right back)
 		_news[m.id] = ask and Game.has_new_talk(m.id)
 		_hurt[m.id] = Game.cast_wounded(m.id)
 		m.left = randf_range(8.0, 90.0)
@@ -1244,6 +1244,7 @@ func _step(m: Man, delta: float) -> void:
 			m.bowed = b.bow
 		b.swing = 0.0
 		b.dip = 0.0
+		b.tilt = Vector2.ZERO
 		b.sat = m.held and room.walking and m.doing == STAY and sits_at(m.place)
 		b.upright = m.doing in [TURN, SERVE, RIDE] or (m.doing == STAY and not sits_at(m.place) and m.place.kind != "lean" \
 			and (m.job == null or not String(m.job.beat().get("clip", "")).begins_with("life/")))
@@ -1390,6 +1391,8 @@ func _over_bench(m: Man, delta: float) -> void:
 	_off_bench(m)
 	if up:
 		m.doing = TURN
+		if m.meal is CrewCards:
+			_no_meal(m)
 		if not m.next.is_empty():
 			var to := m.next
 			m.next = {}
@@ -1440,7 +1443,7 @@ func _pose_hands(delta: float, m: Man) -> void:
 ## Sat in the mess hall with his meal, or getting up from it.
 func _dine(m: Man, delta: float) -> void:
 	if m.meal == null:
-		m.meal = CrewMeal.laid(self, m)
+		m.meal = CrewCards.seated(self, m) if m.place.has("cards") else CrewMeal.laid(self, m)
 		if m.rig.playing() != "sitting_idle":
 			m.rig.play_anim("sitting_idle", 0.0)
 	m.meal.tick(delta)
@@ -1448,9 +1451,11 @@ func _dine(m: Man, delta: float) -> void:
 		m.body.bow = m.meal.lean
 		m.body.swing = m.meal.swing
 		m.body.dip = m.meal.dip
+		if m.meal is CrewCards:
+			m.body.tilt = m.meal.tilt
 		m.body.after = _pose_hands.bind(m)
 	if not m.next.is_empty() and m.meal.packed() and not m.held:
-		if room._dressing.has("mess_line") and polite.let_by(m, room._dressing.mess_line.stops[2].at, delta):
+		if room._dressing.has("mess_line") and not m.meal is CrewCards and polite.let_by(m, room._dressing.mess_line.stops[2].at, delta):
 			return
 		var to := m.next
 		m.next = {}
@@ -2090,7 +2095,8 @@ func _sit_or_stand(m: Man) -> void:
 		m.doing = SERVE
 		if m.via[0].what == "rifle":
 			return
-		if m.meal == null:
+		if m.meal == null or m.meal is CrewCards:
+			_no_meal(m)
 			m.meal = CrewMeal.new(self, m)
 		m.meal.at_stop(m.via[0].what)
 		return
@@ -2100,6 +2106,9 @@ func _sit_or_stand(m: Man) -> void:
 		m.from = m.rig.transform
 		if sits_at(m.place):
 			rustle(m)
+		if m.place.has("cards") and not m.meal is CrewCards:
+			_no_meal(m)
+			m.meal = CrewCards.new(self, m)
 		if m.meal == null:
 			_settled(m, 0.85)
 	else:

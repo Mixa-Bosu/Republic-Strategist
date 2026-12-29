@@ -264,6 +264,7 @@ const SECTIONS := [
 			["Ships' guns", "Electrical Tape Pull - Slow", "https://freesound.org/s/361643/", BY4],
 		]},
 		{"who": "humanoide9000", "works": [["Gunship and fighter fly-bys", "Spaceship flyby", "https://freesound.org/s/703913/", BY4]]},
+		{"who": "Kenney", "url": "https://kenney.nl", "works": [["Cards and washers", "54 Casino sound effects", "https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips", CC0]]},
 		{"who": "Bird_man", "works": [["Lighter blaster", "Sci Fi Gun Shot", "https://freesound.org/s/317136/", CC0]]},
 		{"who": "Snipperbes", "works": [["Big ship going by", "This_is_explosive", "https://freesound.org/s/73538/", CC0]]},
 		# (from here: tools of the sound overhaul; one line for each maker)
