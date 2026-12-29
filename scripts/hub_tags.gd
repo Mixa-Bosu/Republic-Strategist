@@ -9,6 +9,7 @@ const FADE := 6.0            # how fast a tag comes and goes (per second)
 const EDGE := 14.0           # never closer to the edge of the screen
 
 var keep_off: Array[Rect2] = []   # what no tag may cover (what a clone is saying)
+var cards: Array = []             # the glass round the edge of the screen (Rect2): the goal, the comlink, ...
 var _tags := {}              # id -> _Tag
 
 
@@ -42,21 +43,26 @@ func show_tags(list: Array, cam: Camera3D, delta: float) -> void:
 		if not on and tag.modulate.a <= 0.0:
 			tag.queue_free()
 			_tags.erase(id)
-	_keep_apart()
+	_keep_apart(delta)
 	queue_redraw()
 
 
-## Two tags on top of each other: the farther one (added later) moves up.
-func _keep_apart() -> void:
-	var done := keep_off.duplicate()
+## Two tags on top of each other: the farther one (added later) moves up, or
+## down where there's no room above.
+func _keep_apart(delta: float) -> void:
+	var done: Array = keep_off + cards
 	for id in _tags:
 		var tag: _Tag = _tags[id]
 		var r := Rect2(tag.position, tag.size)
 		for _i in 3:
 			for o in done:
 				if r.grow(4.0).intersects(o):
-					r.position.y = o.position.y - r.size.y - 8.0
-		tag.position = r.position
+					var above: float = o.position.y - r.size.y - 8.0
+					r.position.y = above if above >= EDGE else o.end.y + 8.0
+		# (it slides there, no hop; one that has only just come starts there)
+		var push := r.position.y - tag.position.y
+		tag.push = push if tag.modulate.a < 0.2 else lerpf(tag.push, push, 1.0 - exp(-14.0 * delta))
+		tag.position.y += tag.push
 		done.append(r)
 
 
@@ -83,7 +89,7 @@ func _draw() -> void:
 ## The thin line without the part that would cross what a clone is saying.
 func _round_words(from: Vector2, to: Vector2) -> Array:
 	var pieces := [PackedVector2Array([from, to])]
-	for r in keep_off:
+	for r: Rect2 in keep_off + cards:
 		if not r.has_area():
 			continue
 		var box := PackedVector2Array([r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y)])
@@ -97,6 +103,7 @@ func _round_words(from: Vector2, to: Vector2) -> Array:
 class _Tag extends PanelContainer:
 	var point := Vector2.INF
 	var amber := false
+	var push := 0.0          # how far it has moved aside, in pixels
 	var _sig := ""
 
 	func _init() -> void:

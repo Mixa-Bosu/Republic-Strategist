@@ -2724,6 +2724,7 @@ func _walk_look() -> void:
 	if _dressing.has("records_board"):
 		(_dressing.records_board as RecordsBoard).looked = _look_at == "records"
 	_hud.tags.keep_off = _chat.on_screen(_camera)
+	_hud.tags.cards = _hud.cards()
 	var tags := _make_tags()
 	_hud.tags.show_tags(tags, _camera, get_process_delta_time())
 	for pn in _lift_of(_deck).get("panels", []):

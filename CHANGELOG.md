@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.239.3 (Dec 29): Light where you run
+Three dull spots on the way to your fighter, found by watching it back.
+
+- **By the lift button** a lamp lights the door your pilot opens. That wall was nearly black.
+- **The catwalk from below** has plates, joists, two pipes and a lamp by the ladder. It was one black board.
+- **Signs aboard** ("Lift up: war room") slide clear of your goal, the comlink and what Minks says. They could end up underneath.
+
 ## v0.239.2 (Dec 29): A proper wall behind the seat
 Casper: "let's root out any low quality animations or anything like that". The model had torn edges and holes behind the pilot, and you look right at them when the canopy closes.
 

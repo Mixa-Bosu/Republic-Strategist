@@ -56,6 +56,7 @@ var _eye := {}
 var _rim := DirectionalLight3D.new()    ## what only the two of them get, from behind them: they stand out of the dark
 var _key := DirectionalLight3D.new()    ## and a soft one from the camera's side
 var _car := OmniLight3D.new()           ## the lamp in the lift
+var _over := OmniLight3D.new()          ## and the one over its door: the war room is dark there
 var _leaves := -1.0
 var _side := 1.0
 var _was := {}
@@ -105,6 +106,14 @@ func _begin(from: String) -> void:
 	_car.light_specular = 0.3
 	_car.visible = false
 	add_child(_car)
+	_over.omni_range = 4.2
+	_over.omni_attenuation = 0.7
+	_over.light_energy = 1.5
+	_over.light_color = Color("ffe9d2")
+	_over.light_specular = 0.25
+	_over.light_cull_mask = 0xFFFFF & ~LiveStage.MEN_LAYER
+	_over.visible = false
+	add_child(_over)
 	var looks := [LiveLooks.you()] + ([mate_look] if mate_look != "" else [])
 	for i in looks.size():
 		var r := FlightMan.rig_of_look(looks[i])
@@ -356,6 +365,8 @@ func _into_button() -> void:
 	var at := _by_button()
 	_car.position = Vector3(0, 2.05, 9.7)
 	_car.visible = true
+	_over.position = _button().at + Vector3(-0.25, 1.15, -1.25)
+	_over.visible = true
 	who.put(Transform3D(Basis(Vector3.UP, 0.10), at + Vector3(0.12, 0, -0.42)))
 	who.go([at])
 	who.turn_to = Vector3(at.x + 0.10, 0, at.z + 2.0)
@@ -402,6 +413,7 @@ const LIFT_IN := [Vector3(5.86, 0, 15.75), Vector3(5.16, 0, 16.05)]
 const TO_LADDER := [Vector3(6.6, 0, 13.5), Vector3(8.8, 0, 12.55), Vector3(13.2, 0, 12.0), Vector3(15.5, 0, 10.98)]
 
 func _into_run() -> void:
+	_over.visible = false
 	room._set_deck("hangar")
 	_y = room._deck_y()
 	for id in room._crew:

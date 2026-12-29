@@ -28,6 +28,8 @@ const RUNGS := 11                                        ## ... and this one is 
 const BALCONY := Rect2(15.08, -1.42, 1.22, 1.72)
 const DESK := Vector3(15.36, FLOOR, -0.56)
 const GAPS := [Vector2(LADDER.z - 0.42, LADDER.z + 0.42), Vector2(5.0 + 0.85, 5.0 + 1.75), Vector2(-1.42, 0.30), Vector2(-4.6 + 0.85, -4.6 + 1.75)]
+## The stretch of the catwalk that's finished from below too (z).
+const UNDER := Vector2(-8.6, 13.4)
 ## What carries her: pads under the roots of her wings, and under her engines.
 const FORE := Vector3(1.1, -0.07, -1.35)
 const AFT := Vector3(2.39, -0.34, 2.32)
@@ -86,6 +88,7 @@ static func build(root: Node3D, info: Dictionary) -> void:
 	_ladder(on, info)
 	_balcony(on)
 	_terminal(on, info)
+	_under(on)
 	_batch(on)
 	# Light up there: a strip along the wall by each fighter, and what it gives.
 	for z in [9.3, 5.9, -0.4, -3.3 - 2.9]:
@@ -290,6 +293,34 @@ static func _ladder(on: Node3D, info: Dictionary) -> void:
 	_bit(on, Vector3(0.6, 0.012, 0.6), Vector3(LADDER.x - 0.55, 0.018, LADDER.z), dark()).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ShipKit.board(on, "Board12", "FIGHTERS", Vector3(EDGE - 0.02, FLOOR - 0.42, LADDER.z - 1.05), PI / 2.0, Color("ffc85a"), 1.0)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(LADDER.x + 0.25, 0, LADDER.z)), Vector3(0.7, 0, 0.75))
+
+
+## The catwalk from below, as you see it from the ladder: plates on joists, two
+## pipes along the wall, and a lamp by the ladder (it was one black board).
+static func _under(on: Node3D) -> void:
+	var mid := ShipDecks.HG_HALF_W - HangarBay.WALK_W * 0.5
+	var y := HangarBay.WALK_Y - 0.06
+	var z := UNDER.x
+	while z < UNDER.y - 0.1:
+		var n := minf(1.55, UNDER.y - z)
+		_bit(on, Vector3(HangarBay.WALK_W - 0.12, 0.02, n - 0.10), Vector3(mid, y - 0.01, z + n * 0.5), pale())
+		_bit(on, Vector3(HangarBay.WALK_W - 0.06, 0.11, 0.07), Vector3(mid, y - 0.055, z), steel())
+		z += n
+	_bit(on, Vector3(0.06, 0.09, UNDER.y - UNDER.x), Vector3(EDGE + 0.09, y - 0.05, (UNDER.x + UNDER.y) * 0.5), steel())
+	for p in [[0.22, 0.055, pale()], [0.38, 0.032, LiveSet.worn(Color("8a4a30"), 1.1, 0.8, 0.5, 0.5, 0.0, true)]]:
+		var x: float = ShipDecks.HG_HALF_W - float(p[0])
+		_bar(on, Vector3(x, y - 0.18, UNDER.x), Vector3(x, y - 0.18, UNDER.y), p[1], p[2])
+	for at in [LADDER.z - 2.2, 3.4, -5.6]:
+		_bit(on, Vector3(0.16, 0.06, 1.15), Vector3(mid - 0.1, y - 0.14, at), dark())
+		_bit(on, Vector3(0.10, 0.02, 1.05), Vector3(mid - 0.1, y - 0.175, at), RoomDressing._emit(Color("ffe6c4"), 1.5)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var l := OmniLight3D.new()
+	l.position = Vector3(mid - 0.35, y - 0.75, LADDER.z - 1.9)
+	l.light_color = Color("ffe2bd")
+	l.light_energy = 1.6
+	l.omni_range = 6.0
+	l.omni_attenuation = 0.9
+	l.light_specular = 0.25
+	on.add_child(l)
 
 
 # ---------------------------------------------------------------- the balcony and its terminal

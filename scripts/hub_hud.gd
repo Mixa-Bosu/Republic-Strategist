@@ -153,6 +153,18 @@ func top_right() -> Array:
 	return [_link.get_global_rect(), _why.get_global_rect()].filter(func(r: Rect2): return r.has_area())
 
 
+## The cards round the edge of the screen: no tag may lie under one.
+func cards() -> Array:
+	if _seated:
+		return top_right()
+	var out := [_head, _goal, _link, lesson].filter(func(c: Control): return c.is_visible_in_tree()).map(func(c: Control): return c.get_global_rect())
+	if _why.text != "":       # (its box is wider than its words)
+		var r := _why.get_global_rect()
+		var w := _why.get_minimum_size().x
+		out.append(Rect2(r.end.x - w, r.position.y, w, r.size.y))
+	return out.filter(func(r: Rect2): return r.has_area())
+
+
 func set_room(title: String) -> void:
 	_room.text = title
 
