@@ -2,6 +2,10 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.241.4 (Dec 29): Faces hold still in the comlink
+- **Tab menu:** a face right under a room's name no longer jitters up and down. The beds did it to whoever lay at the back wall: the name pushed the face away, it crept back, and so on.
+- Faces in a crowded room had small shakes of the same kind. Now everybody finds his place within about a second and stays there until somebody walks.
+
 ## v0.241.3 (Dec 29): The fifth channel is the 83rd's
 - **Regiment channels:** the fifth channel belongs to the 83rd Chemical Warfare Regiment. It's locked like the others, and stays that way until their own story is in the game. Chime has something to say about them too, before and after you've met Lieutenant Creed.
 - **Help, Regiment channels:** a commander is named there once his channel is open. Until then it only says which regiment it is.

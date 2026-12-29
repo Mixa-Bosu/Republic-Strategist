@@ -41,6 +41,8 @@ const ROOMS := {
 }
 const FACE := 40.0           ## a face, when there is room for it
 const DOT := 25.0            ## a trooper of yours who isn't in the story
+const STEP := 1.0 / 60.0     ## seconds: the faces find their places in even steps, or an uneven frame rate shakes them
+const STIR := 1.6            ## seconds a face looks for its place after its man has moved, slower at the end; then it stays put
 
 ## What the ship tells, set by whoever opens this:
 var where := Callable()      ## id -> [room, Vector3 (metres)], [] = not aboard
@@ -65,6 +67,8 @@ var _shut := false           # the lift is locked
 var _todo: Array = []        # faces that still have to be photographed, one a frame (HoloHeads)
 var _open := 1.0
 var _t := 0.0
+var _owed := 0.0             # time the faces have yet to be moved for
+var _me := Vector2.ZERO      # where your arrow was when the faces last made way for it
 
 
 func _init() -> void:
@@ -276,6 +280,8 @@ func unfold() -> void:
 	_step(0.0)
 	for i in 40:
 		_push_apart()
+	for id in _pins:
+		(_pins[id] as _Pin).was = (_pins[id] as _Pin).rest
 	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_method(_unfold, 0.0, 1.0, 0.34)
 	_unfold(0.0)
@@ -362,11 +368,18 @@ func _process(delta: float) -> void:
 		if is_instance_valid(pin) and not pin.is_queued_for_deletion():
 			pin.picture()
 			break
-	_step(delta)
-	for i in 3:
-		_push_apart()
+	_owed = minf(_owed + delta, STEP * 6.0)
+	while _owed >= STEP:
+		_owed -= STEP
+		for id in _pins:
+			(_pins[id] as _Pin).was = (_pins[id] as _Pin).rest
+		_step(STEP)
+		for i in 3:
+			_push_apart()
+		for id in _pins:
+			(_pins[id] as _Pin).cool()
 	for id in _pins:
-		(_pins[id] as _Pin).settle()
+		(_pins[id] as _Pin).settle(_owed / STEP)
 	if _card.visible and _over is _Pin:
 		var pin: _Pin = _over
 		var s := _card.size
@@ -396,7 +409,12 @@ func _step(delta: float) -> void:
 		pin.tight = k if pin.fresh else lerpf(pin.tight, k, 1.0 - exp(-delta * 6.0))
 		pin.px = (FACE if pin.who.crew else DOT) * pin.tight
 		var home := pin.foot + Vector2(0, -pin.px * 0.5 - 13.0 * pin.tight)
-		pin.spot = home if pin.fresh else pin.spot.lerp(home, 1.0 - exp(-delta * 7.0))
+		pin.rest = home if pin.fresh else pin.rest.lerp(home, 1.0 - exp(-delta * 7.0))
+		if pin.fresh:
+			pin.was = home
+		if pin.fresh or home.distance_to(pin.home) > 0.5:
+			pin.home = home
+			pin.stir = STIR
 		pin.fresh = false
 
 
@@ -407,7 +425,7 @@ func _push_apart() -> void:
 		var a: _Pin = all[i]
 		for j in range(i + 1, all.size()):
 			var b: _Pin = all[j]
-			var d := a.spot - b.spot
+			var d := a.rest - b.rest
 			var need := (a.wide() + b.wide()) * 0.5
 			if absf(d.x) >= need or absf(d.y) >= need * 1.2:
 				continue
@@ -417,20 +435,34 @@ func _push_apart() -> void:
 				continue
 			var way := e / far if far > 0.5 else Vector2.from_angle(float(i * 7 + j) * 1.3)
 			var by := Vector2(way.x, way.y * 1.16) * (need - far) * 0.5
-			a.spot += by
-			b.spot -= by
+			a.rest += by
+			b.rest -= by
+			# (whoever is still on the move wakes the one he bumps into)
+			a.stir = maxf(a.stir, b.stir - 0.1)
+			b.stir = maxf(b.stir, a.stir - 0.1)
 	var me := _me_at()
+	if me.distance_to(_me) > 0.5:
+		_me = me
+		_wake()
 	for a: _Pin in all:
-		var off := a.spot - me
+		var off := a.rest - me
 		var need := a.wide() * 0.5 + 9.0
 		if off.length() < need:
-			a.spot += (off.normalized() if off.length() > 0.5 else Vector2.UP) * (need - off.length())
+			a.rest += (off.normalized() if off.length() > 0.5 else Vector2.UP) * (need - off.length())
 		for id in _rooms:
 			var tag := (_rooms[id] as _Room).tag
-			if tag.has_area() and tag.grow(a.px * 0.5).has_point(a.spot):
-				var out := a.spot - tag.get_center()
-				a.spot.y += 5.0 if out.y > 0.0 else -5.0
-		a.spot = a.spot.clamp(AREA.position + Vector2(24, 24), AREA.end - Vector2(24, 34))
+			var zone := tag.grow(a.px * 0.5)
+			if tag.has_area() and zone.has_point(a.rest):
+				# (to its very edge: a push past it, and it creeps back in and is pushed again)
+				var edge := zone.end.y if a.rest.y > zone.get_center().y else zone.position.y
+				a.rest.y = move_toward(a.rest.y, edge, maxf(5.0, absf(edge - a.rest.y) * 0.6))
+		a.rest = a.rest.clamp(AREA.position + Vector2(24, 24), AREA.end - Vector2(24, 34))
+
+
+## Something else than a man has moved: everybody looks for his place again.
+func _wake() -> void:
+	for id in _pins:
+		(_pins[id] as _Pin).stir = STIR
 
 
 ## The arrow that is you, on the map (far off it when you're at the table).
@@ -564,7 +596,10 @@ class _Room extends Button:
 		var col: Control = _name.get_parent().get_parent()
 		col.reset_size()
 		col.position = (ROOMS[id].tag as Vector2) - Vector2(col.size.x * 0.5, 0.0)
-		tag = Rect2(col.position, col.size)
+		var now := Rect2(col.position, col.size)
+		if not now.is_equal_approx(tag):
+			tag = now
+			map._wake()
 		queue_redraw()
 
 	func _draw() -> void:
@@ -704,7 +739,11 @@ class _Pin extends Button:
 	var who := {}
 	var room := ""
 	var foot := Vector2.ZERO        # where he stands, on the map
-	var spot := Vector2.ZERO        # his face
+	var rest := Vector2.ZERO        # where his face has its place, after the last step
+	var was := Vector2.ZERO         # and after the one before
+	var spot := Vector2.ZERO        # his face as it's drawn, between the two
+	var home := Vector2.ZERO        # right over his feet, when he last moved
+	var stir := 0.0                 # seconds he may still shift
 	var px := FACE
 	var tight := 1.0                # smaller where it's crowded
 	var fresh := true
@@ -769,7 +808,13 @@ class _Pin extends Button:
 	func _has_point(p: Vector2) -> bool:
 		return p.distance_to(size * 0.5) < px * 0.5 + 3.0
 
-	func settle() -> void:
+	## In a crowd the pushing never comes out even: let it die down.
+	func cool() -> void:
+		rest = was.lerp(rest, clampf(stir / 0.8, 0.0, 1.0))
+		stir = maxf(0.0, stir - STEP)
+
+	func settle(k := 1.0) -> void:
+		spot = was.lerp(rest, k)
 		var big := px * (1.14 if map._over == self else 1.0)
 		if absf(size.x - big) > 0.01:
 			size = Vector2(big, big)
