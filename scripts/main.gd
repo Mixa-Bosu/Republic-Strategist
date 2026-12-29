@@ -76,6 +76,7 @@ var vet_run: VetRun         # ... and the way there and back while it plays
 var soi_run: SoiRun         # Corporal Soi's story on Mygeeto, while it plays
 var cold_pick: ColdPick     # who comes down to Umbara
 var cold_run: ColdRun       # ... and the hunt for General Renn while it plays
+var ridge_run: RidgeRun     # ... and what Lt. Rook tells you about Mimban
 var _warm: RoomWarm        # the note while the ship is got ready (v0.81)
 
 
@@ -110,7 +111,7 @@ func _ready() -> void:
 		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, thanks, plan, muster, vet_pick, cold_pick, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
-		return vet_run != null or soi_run != null or cold_run != null
+		return _story_run() != null
 
 	# On foot in the war room, the walker lets go of the mouse for these too.
 	room.needs_cursor = func() -> bool:
@@ -804,6 +805,8 @@ func _go_aboard(slot: String) -> void:
 			_run_chapter()       # (on the way to Christophsis: from the beginning of that part)
 		_ when Cold.step() == "run":
 			_run_cold()          # (the same on Umbara)
+		_ when Ridge.step() == "run":
+			_run_ridge()         # (and on Rook's ridge)
 		_:
 			_enter_room(true)
 			room.toast(("Loaded: %s. War paused. Space: play." if Game.ground_call.is_empty() else "Loaded: %s. Ground mission: hangar.") % Saves.read_meta(slot).get("name", "save"))
@@ -827,6 +830,9 @@ func _close_all() -> void:
 	if cold_run != null:
 		cold_run.stop()
 		cold_run = null
+	if ridge_run != null:
+		ridge_run.stop()
+		ridge_run = null
 	battle.drop()
 	Operation.live = {}
 	if muster != null and muster.visible:
@@ -1768,6 +1774,9 @@ func toggle_dev_menu() -> void:
 		dev_menu.soi_requested.connect(func():
 			_dev_out()
 			_run_soi())
+		dev_menu.ridge_requested.connect(func():
+			_dev_out()
+			_run_ridge())
 		dev_menu.cold_requested.connect(func(what: String):
 			var out := _dev_out()
 			if what == "":
@@ -2073,6 +2082,7 @@ func _prologue_poll() -> void:
 		_vet_poll()
 		_soi_poll()
 		_cold_poll()
+		_ridge_poll()
 		_side_poll()
 		return
 	if Pods.night_due():
@@ -2268,9 +2278,12 @@ func _run_soi() -> void:
 	soi_run.start(self)
 
 
-## The chapter that plays now (VetRun, SoiRun or ColdRun), or null.
+## The chapter that plays now (VetRun, SoiRun, ColdRun or RidgeRun), or null.
 func _story_run() -> Node:
-	return vet_run if vet_run != null else (soi_run if soi_run != null else cold_run)
+	for r in [vet_run, soi_run, cold_run, ridge_run]:
+		if r != null:
+			return r
+	return null
 
 
 ## General Renn (Cold): the pick of who comes down, the hunt itself (ColdRun),
@@ -2330,7 +2343,31 @@ func _run_cold() -> void:
 	cold_run.start(self)
 
 
-## The side stories' scenes (Hunker's, Soi's and the calls for help), same rules.
+## Lieutenant Rook's story (Ridge), once you've said you have time for it. The
+## scenes before and after it are side stories like the others (_side_poll).
+func _ridge_poll() -> void:
+	if Ridge.step() != "run" or Game.phase != "campaign" or Game.game_over != "" or vn.visible or _story_run() != null:
+		return
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible or not Game.ground_call.is_empty():
+		return
+	_run_ridge()
+
+
+func _run_ridge() -> void:
+	if ridge_run != null or Ridge.step() != "run":
+		return
+	Game.auto_pause()
+	ridge_run = RidgeRun.new()
+	add_child(ridge_run)
+	ridge_run.over.connect(func():
+		ridge_run.queue_free()
+		ridge_run = null
+		_autosave_soon("Mimban")
+		_enter_room(false))
+	ridge_run.start(self)
+
+
+## The side stories' scenes (Hunker's, Soi's, Rook's and the calls for help), same rules.
 func _side_poll() -> void:
 	if Game.phase != "campaign" or Game.game_over != "" or vn.visible:
 		return
@@ -2346,6 +2383,8 @@ func _side_poll() -> void:
 		Pods.set_flags()
 	elif path.contains("/soi/"):
 		vn.live.names = Soi.names()
+	elif path.contains("/ridge/"):
+		vn.live.names = Ridge.names()
 	_play_story(path, func():
 		vn.live.names = {}
 		SideStories.after_story(what)

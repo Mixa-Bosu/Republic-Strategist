@@ -4,6 +4,7 @@ extends RefCounted
 ## has a script of its own:
 ##   Emberwake   Sergeant Hunker's, and the Venator in it (Casper, Dec 26)
 ##   Soi         Corporal Soi's, and the 496th on Mygeeto (Casper, Dec 26)
+##   Ridge       Lieutenant Rook's, on Mimban (Casper, Dec 28)
 ##   Beside      the fights beside another regiment (v0.89)
 ## They wait until the chip story's hunt has begun (ChipStory step "hunt" or
 ## later), so the opening and the scan aren't crowded; what Hunker tells you in
@@ -13,7 +14,7 @@ extends RefCounted
 ## alone is that link: the 496th share what they see every LINK_TURNS turns
 ## once Jygat has been held.
 ##
-## Game.sides = {"ember": {...}, "soi": {...}, "hunt_turn": n}
+## Game.sides = {"ember": {...}, "soi": {...}, "ridge": {...}, "hunt_turn": n}
 
 const LINK_TURNS := 8          # the 496th send intel this often
 const LINK_INTEL := 25         # ... this much on one Separatist world
@@ -48,6 +49,7 @@ static func tick() -> void:
 	# Soi's 496th, and every other regiment's call for help.
 	Soi.tick(into)
 	Beside.tick(into)
+	Ridge.tick()
 	# The 496th's link: intel now and then.
 	if Soi.linked() and Game.turn >= int(soi().get("next_intel", 0)):
 		soi().next_intel = Game.turn + LINK_TURNS
@@ -74,12 +76,18 @@ static func take_due() -> String:
 	if d != "":
 		Soi.set_flags()
 		return d
-	return Beside.take_due() if open else ""
+	if open:
+		d = Beside.take_due()
+		if d == "":
+			d = Ridge.take_due()
+	return d
 
 
 static func story_path(what: String) -> String:
 	if Soi.STORIES.has(what):
 		return Soi.story_path(what)
+	if Ridge.STORIES.has(what):
+		return Ridge.story_path(what)
 	return Beside.story_path(what) if Beside.is_story(what) else String(Emberwake.STORIES.get(what, ""))
 
 
@@ -89,6 +97,8 @@ static func after_story(what: String) -> void:
 		Emberwake.after(what)
 	elif Soi.STORIES.has(what):
 		Soi.after_story(what)
+	elif Ridge.STORIES.has(what):
+		Ridge.after_story(what)
 	else:
 		Beside.after_story(what)
 	Game.queue_save()
@@ -125,6 +135,7 @@ static func objectives() -> Array:
 	var out := []
 	out.append_array(Emberwake.objectives())
 	out.append_array(Soi.objectives())
+	out.append_array(Ridge.objectives())
 	out.append_array(Beside.objectives())
 	out.append_array(Contacts.objectives())     # what you promised another regiment
 	return out
@@ -132,17 +143,21 @@ static func objectives() -> Array:
 
 static func urgent(id: String) -> bool:
 	id = "tessek" if id == "soi" else id
-	return Soi.asking(id) or Beside.asking(id) != ""
+	return Soi.asking(id) or Beside.asking(id) != "" or Ridge.asking(id)
 
 
 static func talk(id: String) -> Dictionary:
 	id = "tessek" if id == "soi" else id
-	return Soi.talk() if Soi.asking(id) else Beside.talk(id)
+	if Soi.asking(id):
+		return Soi.talk()
+	return Ridge.talk() if Ridge.asking(id) and Beside.asking(id) == "" else Beside.talk(id)     # (a regiment in trouble doesn't wait)
 
 
-## "side_<regiment>", "side_intro" and "side_soi".
+## "side_<regiment>", "side_intro", "side_soi" and "side_ridge".
 static func act(what: String) -> void:
 	if what == "side_soi":
 		Soi.act()
+	elif what == "side_ridge":
+		Ridge.act()
 	else:
 		Beside.act(what.trim_prefix("side_"))

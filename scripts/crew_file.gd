@@ -160,6 +160,8 @@ static func _all(id: String) -> Array:
 		"uro" when not Pods.used():
 			out += _uro()
 	out += _missions(id)
+	if id == "rook":
+		out.append(_ridge())
 	out += _book(id)
 	return out
 
@@ -352,6 +354,15 @@ static func _soi(title: String) -> Array:
 		else:
 			out.append(_entry("Mission", "", "wait", why if why != "" else "Opens next turn", "", "Mission later"))
 	return out
+
+
+## Lieutenant Rook's own story (Ridge).
+static func _ridge() -> Dictionary:
+	var e := Ridge.entry()
+	var friend := _friend_waits("rook", Cast.STORY_REL) if e.state == "wait" and Ridge.step() == "" else ""
+	if friend != "":
+		return _entry("Mission", "", "wait", friend, "", "Needs friendship")
+	return _entry("Mission", Ridge.TITLE, e.state, String(e.get("line", "")), String(e.get("act", "")), String(e.get("short", "")))
 
 
 ## The same for the men in the escape pods (Beside._time).

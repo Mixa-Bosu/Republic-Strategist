@@ -54,6 +54,10 @@ static func _is(what: String) -> bool:
 			return Cold.over()
 		"eye":            # he has told you what the chip is
 			return Cold.told()
+		"ridge":          # Rook has told you about the ridge on Mimban
+			return Ridge.told()
+		"ridge_named":    # ... and the five are in Minks's book, and in Vale's report
+			return Ridge.over()
 		"free":           # Anaxes is free, the opening's over
 			return not Prologue.active()
 		"fire":           # Hunker has told you what happened on the gun deck
