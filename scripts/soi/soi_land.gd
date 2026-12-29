@@ -24,6 +24,7 @@ var ground_mat: ShaderMaterial
 var bright := 0.8                ## how white the snow is
 var _slow := FastNoiseLite.new()
 var _patch := FastNoiseLite.new()
+var _big: FastNoiseLite          # what the hills are made of (far_land)
 
 
 func _init() -> void:
@@ -213,12 +214,21 @@ func snowing(look: String, amount := 1.0) -> void:
 	add_child(snow)
 
 
+## How high those hills are (their mesh runs in long steps between).
+func far_land(x: float, z: float) -> float:
+	var w: Dictionary = MapLand.WORLDS[WORLD]
+	return MapLand._far_height(String(w.shape), float(w.high), noise, _big, x, z, flat)
+
+
 ## The hills round it, crystals and stones. (No cliffs: MapLand stands those
 ## wherever it likes, and here that would be through a wall.)
 func country(r: RandomNumberGenerator, inner: Vector2, free: Callable) -> void:
 	var w: Dictionary = MapLand.WORLDS[WORLD]
 	add_child(MapLand._country(WORLD, w, noise, flat))
-	MapLand._crystals(self, w, noise, flat, inner, r, free)
+	_big = MapLand._far_noise(noise)
+	MapLand._crystals(self, w, noise, flat, inner, r, free, func(x: float, z: float) -> float:
+		# (out there never higher than 0: on top of the ridges they'd be the skyline)
+		return minf(far_land(x, z), 0.0 if Vector2(x, z).length() > 56.0 else INF))
 	for c in w.clutter:
 		MapLand._scatter(self, c, noise, flat, inner, r, func(_p, _r = 0.0): return true)
 

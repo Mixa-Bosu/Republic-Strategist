@@ -19,6 +19,7 @@ var mission: Mission
 var _guns: Array = []         # [{node, at, charge, wreck}]
 var _gens: Array = []         # the generators: [{node, at, ring, core, lamp, glow, on, spin}]
 var _marks: Node3D
+var _names: Array = []         # what stands over them: BattleView.places()
 var _sig := ""
 var _spin: Array = []         # marks that bob and turn: [node, height]
 var _pulse: Array = []        # materials that breathe: [material, alpha]
@@ -917,6 +918,7 @@ func set_goals(list: Array) -> void:
 		_marks.queue_free()
 	_marks = Node3D.new()
 	add_child(_marks)
+	_names.clear()
 	_spin.clear()
 	_pulse.clear()
 	for m in list:
@@ -1149,17 +1151,13 @@ func _pointer(at: Vector3, col: Color, text: String) -> void:
 
 
 func _label(at: Vector3, text: String, col: Color) -> void:
-	var l := Label3D.new()
-	l.font = UITheme.font(600)
-	l.text = text
-	l.font_size = 40
-	l.pixel_size = 0.0075
-	l.outline_size = 10
-	l.modulate = col.lightened(0.25)
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.position = at
-	_marks.add_child(l)
+	if text != "":
+		_names.append({"id": "goal%d" % _names.size(), "at": at, "cell": Vector2i(-99, -99), "text": text, "icon": "", "col": col, "goal": true})
+
+
+## The names of the marks, for PlaceTags.
+func places() -> Array:
+	return _names if _marks != null and _marks.visible else []
 
 
 func _process(delta: float) -> void:

@@ -145,6 +145,11 @@ func _build_goal() -> void:
 	_goal_col.add_child(_goal_more)
 
 
+## Where that is on the screen, for whatever else wants the corner.
+func goal_rect() -> Rect2:
+	return Rect2(_goal.position, _goal.size) if _goal.visible else Rect2()
+
+
 func _build_mark() -> void:
 	_mark = PanelContainer.new()
 	_mark.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.88), UITheme.LINE, 12))

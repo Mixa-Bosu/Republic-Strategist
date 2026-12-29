@@ -231,35 +231,15 @@ static func cover(kind: String, rng: RandomNumberGenerator, face := Vector2i(0, 
 	return root
 
 
-## A ring on the floor with a name floating over it: stand here.
+const SIGNS := {"Helm": "ship", "Strongbox": "crate", "Escape pods": "door"}
+
+## A ring on the floor with a name over it (BattleView.places()): stand here.
 static func _mark(text: String, col: Color) -> Node3D:
 	var root := Node3D.new()
-	var ring := MeshInstance3D.new()
-	var tor := TorusMesh.new()
-	tor.inner_radius = 0.56
-	tor.outer_radius = 0.7
-	ring.mesh = tor
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.emission_enabled = true
-	mat.emission = col
-	mat.emission_energy_multiplier = 2.2
-	ring.material_override = mat
-	ring.position.y = 0.06
+	var ring := UnitRing.on_floor(col, 0.62)
 	ring.name = "Ring"
 	root.add_child(ring)
-	var l := Label3D.new()
-	l.text = text
-	l.font = UITheme.font(400)
-	l.font_size = 40
-	l.pixel_size = 0.011
-	l.outline_size = 12
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.modulate = col
-	l.position.y = 2.7
-	l.name = "Label"
-	root.add_child(l)
+	root.set_meta("place", {"id": root.get_instance_id(), "cell": Vector2i(-99, -99), "text": text, "icon": SIGNS.get(text, "use"), "col": col, "up": 1.9, "goal": true})
 	return root
 
 

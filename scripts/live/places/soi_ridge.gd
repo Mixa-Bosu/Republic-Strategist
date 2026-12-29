@@ -222,7 +222,9 @@ func _ledge() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 31
 	var w: Dictionary = MapLand.WORLDS[WORLD]
-	MapLand._crystals(self, w, noise, flat, Vector2(9, 9), r, func(p: Vector3, rr := 0.0) -> bool: return absf(p.x) > 9.0 + rr and p.z > -6.0 or p.z > 9.0 + rr)
+	MapLand._crystals(self, w, noise, flat, Vector2(9, 9), r, func(p: Vector3, rr := 0.0) -> bool: return absf(p.x) > 9.0 + rr and p.z > -6.0 or p.z > 9.0 + rr,
+		# (none between the gun and their fort)
+		func(x: float, z: float) -> float: return NAN if z < 0.0 and absf(x) < 18.0 - 0.55 * z else land(x, z))
 
 
 func _cannon() -> void:

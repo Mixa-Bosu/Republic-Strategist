@@ -65,7 +65,8 @@ func _where() -> void:
 	camera("sky", Vector3(0.50, 1.62, 1.90), Vector3(-0.36, 1.44, -2.6), 46)
 	camera("back", Vector3(-0.72, 1.54, -0.62), Vector3(-0.93, 1.38, 1.35), 40)      # from beside the chair: Chime, and who stands behind him
 	camera("up", Vector3(1.05, 1.18, 0.62), Vector3(-0.08, 1.24, -0.45), 58)
-	camera("sign", Vector3(-0.98, 1.62, 0.40), Vector3(0.20, 1.24, -0.02), 46)
+	camera("vale", Vector3(0.52, 1.50, -0.75), Vector3(0.66, 1.42, 1.5), 44)
+	camera("sign", Vector3(-0.98, 1.62, 0.40), Vector3(0.20, 1.45, -0.02), 54)
 	camera("paper", Vector3(0.31, 1.58, -0.38), Vector3(0.20, 1.13, 0.06), 37)      # over his shoulder: you read it the way he does
 
 

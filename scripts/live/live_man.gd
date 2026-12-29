@@ -35,12 +35,15 @@ const SHOULDERS := 0.68       # metres between two men who run past each other, 
 const TOGETHER := 4.5         # metres: men sent this near to each other run together
 const KEEP := 1.05            # metres behind the man he follows
 const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/hips", "walk/belt", "walk/folded"]
-const AT_ARMS := ["rifle_idle", "gest/idle_rifle"]      # ... with a rifle in both hands
+const AT_ARMS := ["rifle_idle", "gest/idle_rifle", "title/guard"]      # ... with a rifle in both hands
+## ... or hanging from the right one ([ease on]): the ways that keep it off his legs (most put it through a shin).
+const HANGS := ["gest/idle_neutral", "walk/one_hip", "walk/hips", "gest/idle_happy2", "melee/idle"]
+const ARMED_WAYS := AT_ARMS + HANGS
 const KNEES := Vector3(0, 0.652, 0.36)                 # where a tray lies on them
 const LOOSE := ["unarmed_idle", "gest/idle_neutral"]    # ... with nothing in his hands and nothing to do for them
 ## Clips of his arms: over the way he stands (or goes), his boots staying put.
 const PLANTED := ["board/wave_on", "board/wave_more"]
-const ALERT := ["act/idle", "melee/look", "melee/look2", "unarmed_idle", "gest/weight_shift"]    # ... while the alarm goes: arms free, looking about him
+const ALERT := ["melee/look", "melee/look2", "unarmed_idle", "gest/weight_shift"]    # ... while the alarm goes: arms free, looking about him (act/idle whips his head round, 20 degrees a frame)
 const ALIKE := [["walk/hips", "walk/belt", "walk/akimbo", "walk/one_hip"], ["melee/look", "melee/look2"]]   # ... that look the same from across a room
 const READS := ["walk/pad", "walk/reading", "life/datapad"]    # what he does with a datapad in his left hand
 const UNDER_ARM := ["gest/idle_neutral", "gest/weight_shift", "unarmed_idle"]     # ... with his helmet under his left one (the last: not with a rifle in the other hand)
@@ -120,6 +123,7 @@ var _up := 0.0
 var _sway := Vector3.ZERO     # how it swings under his hand, and how fast
 var _sway_v := Vector3.ZERO
 var _hand := Vector3.INF
+var _head := Vector3.INF     # his head as he was drawn last, in his rig's space
 
 
 static func make(s: LiveStage, who: String, r: Node3D) -> LiveMan:
@@ -155,8 +159,22 @@ func wear(r: Node3D) -> void:
 		body.after = _posed
 		if man.outfit.begins_with("clone_unassigned:"):
 			hat = bool(Bodygroups.decode(man.outfit.trim_prefix("clone_unassigned:")).helmet)
+	_head = Vector3.INF
+	if man != null and man.skeleton() != null and not man.skeleton().skeleton_updated.is_connected(_as_drawn):
+		man.skeleton().skeleton_updated.connect(_as_drawn)
 	if bare:
 		under_arm()
+
+
+func _as_drawn() -> void:
+	if man.is_inside_tree():
+		_head = man.global_transform.affine_inverse() * man.bone_at("head")
+
+
+## The middle of his head. (bone_at alone leaves out what bends him after his
+## clip: in the lift he'd still stand while he kneels.)
+func head() -> Vector3:
+	return (man.global_transform * _head if _head != Vector3.INF else man.bone_at("head")) + Vector3(0, 0.1, 0)
 
 
 ## His own code has had him: go on from where that left him.
@@ -466,7 +484,7 @@ func _standing(delta: float) -> void:
 	if pose != "" or moves != null and moves.busy():
 		return
 	stood -= delta
-	if man != null and stood > 0.0 and (man.clip_left() < 0.6 or _ran_out()):
+	if man != null and stood > 0.0 and not man.is_gesturing() and (man.clip_left() < 0.6 or _ran_out()):
 		stood = 0.0      # (one that doesn't go round: on to the next before it stands still)
 	if stood <= 0.0 and man != null and not man.is_gesturing():
 		_stand(0.8)
@@ -481,7 +499,7 @@ func _ran_out() -> bool:
 ## He's been told to go, and waits for his turn: that can be six seconds, and
 ## his way of standing may not last that long.
 func _waits() -> void:
-	if man == null or pose != "" or man.is_gesturing() or not (clip in CALM or clip in ALERT or clip in AT_ARMS):
+	if man == null or pose != "" or man.is_gesturing() or not (clip in CALM or clip in ALERT or clip in ARMED_WAYS):
 		return
 	if man.clip_left() < 0.6 or _ran_out():
 		_stand(0.8)
@@ -983,14 +1001,21 @@ func _stand(blend: float) -> void:
 		_play(_rarest(UNDER_ARM.slice(0, 2) if armed() else UNDER_ARM, near), blend)
 		return
 	if armed():
-		_play(AT_ARMS[1] if near.has(AT_ARMS[0]) else AT_ARMS[0], blend)
+		# (a longer one than the carbine would have its muzzle in the deck)
+		var ways := ARMED_WAYS if stage.at_ease and not stage.alert and man.gun == "" else AT_ARMS
+		if not man.has_clip(AT_ARMS[2]):
+			# (a place that makes its own men may not have given them that library)
+			ways = ways.filter(func(c: String) -> bool: return c != AT_ARMS[2])
+		if comms != null and comms.t < LiveComms.TAP_ALL:
+			# (both his hands are at the set on his wrist: his rifle hangs right under them)
+			ways = [AT_ARMS[0]]
+		_play(_rarest(ways, near), blend)
 		return
 	if comms != null and comms.talks:
 		_play(LOOSE.pick_random(), blend)
 		return
 	if stage.alert:
-		var minds: bool = looks != Vector3.INF or to.get("see") != null       # (he doesn't look all round him with somebody to look at)
-		_play(_rarest(ALERT.slice(1) if minds else ALERT, near), blend)
+		_play(_rarest(ALERT, near), blend)
 		return
 	# (a kit bag hangs from his hand: no folded arms, and no hand in his belt)
 	if held != "" and not held in LiveThings.BOTH and thing != null:
@@ -1202,6 +1227,8 @@ func on_comms(what: String) -> void:
 		"tap", "cut":
 			if not has_hat():      # (that arm is taken)
 				comms.tap()
+				if doing == STAND and pose == "" and armed() and clip != AT_ARMS[0]:
+					_stand(0.4)
 		_:
 			comms.listens = what == "hold"
 			comms.talk(what != "off")

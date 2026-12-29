@@ -101,7 +101,14 @@ func land(x: float, z: float) -> float:
 	var mid := FAR.x * clampf(d / 290.0, 0.0, 1.0)
 	y += (46.0 + FAR.y) * smoothstep(190.0, 262.0, d) - 46.0 * smoothstep(0.0, 130.0, d)
 	y += (rough - 0.5) * 9.0 * smoothstep(20.0, 60.0, d) * (1.0 - smoothstep(170.0, 235.0, d))
-	return y + rough * rough * 150.0 * maxf(smoothstep(74.0, 210.0, absf(x - mid)) * smoothstep(40.0, 130.0, d), smoothstep(345.0, 460.0, d))
+	return y + rough * rough * 150.0 * maxf(smoothstep(74.0, 210.0, absf(x - mid)) * smoothstep(40.0, 130.0, d), smoothstep(345.0, 460.0, d)) * (1.0 - _behind_ledge(x, z))
+
+
+## 1 in the wedge the ledge hides, from the barricade: nothing stands up in it,
+## so that the two guns and the droids have the sky behind them.
+func _behind_ledge(x: float, z: float) -> float:
+	var off := absf(angle_difference(atan2(x - 2.4, -5.7 - z), 0.645))
+	return (1.0 - smoothstep(0.27, 0.50, off)) * smoothstep(80.0, 125.0, Vector2(x, z).length())
 
 
 # ================================================================ where everybody is
@@ -155,7 +162,7 @@ func _where() -> void:
 	camera("north", Vector3(1.55, 2.25, 1.9), Vector3(-1.5, 2.0, -14.0), 54.0)
 	camera("far", Vector3(-3.2, 2.3, -2.4), Vector3(-1.6, 7.6, -60.0), 27.0)
 	(cams.far as Dictionary)["thing"] = true
-	camera("hub", Vector3(-0.4, 2.7, -6.0), Vector3(-30.0, -3.0, -306.0), 11.0)
+	camera("hub", Vector3(-0.4, 3.5, -6.0), Vector3(-30.0, -3.0, -306.0), 11.0)
 	(cams.hub as Dictionary)["thing"] = true
 	camera("army", Vector3(-3.2, 2.5, -2.4), Vector3(-2.9, 1.7, -60.0), 19.0)
 	(cams.army as Dictionary)["thing"] = true
@@ -275,12 +282,7 @@ func _pass() -> void:
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	for i in vs.size():
 		var v := vs[i]
-		var far := smoothstep(20.0, 60.0, -v.z)
-		if far <= 0.0:
-			continue
-		var off := absf(v.x - FAR.x * clampf(-v.z / 300.0, 0.0, 1.0)) - 26.0 - 0.22 * absf(v.z)
-		var k := far * (1.0 - smoothstep(-16.0, 30.0, off + 8.0 * sin(v.z * 0.045)))
-		vs[i].y = lerpf(v.y, land(v.x, v.z) + 0.10 * v.y, k)
+		vs[i].y = _low(v.x, v.z, v.y)
 	arr[Mesh.ARRAY_VERTEX] = vs
 	var raw := ArrayMesh.new()
 	raw.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -302,7 +304,7 @@ func _pass() -> void:
 			for i in mm.instance_count:
 				var t := mm.get_instance_transform(i)
 				var p := t.origin
-				if p.z < -8.0 and absf(p.x + 0.05 * -p.z) < 20.0 - 0.36 * p.z or Vector2(p.x - LEDGE.x, p.z - LEDGE.z).length() < 70.0:
+				if p.z < -8.0 and absf(p.x + 0.05 * -p.z) < 20.0 - 0.36 * p.z or Vector2(p.x - LEDGE.x, p.z - LEDGE.z).length() < 70.0 or _behind_ledge(p.x, p.z) > 0.1:
 					mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), p - Vector3(0, 50, 0)))
 	# The pass itself, and the plateau.
 	var xs := PackedFloat32Array()
@@ -313,6 +315,19 @@ func _pass() -> void:
 		zs.append(-470.0 + 11.0 * i)
 	var far_ := sheet(xs, zs, m.material_override if m.material_override != null else ground_mat)
 	far_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _low(x: float, z: float, y: float) -> float:
+	var far := smoothstep(20.0, 60.0, -z)
+	if far <= 0.0:
+		return y
+	y = lerpf(y, minf(y, 6.0), _behind_ledge(x, z))
+	var off := absf(x - FAR.x * clampf(-z / 300.0, 0.0, 1.0)) - 26.0 - 0.22 * absf(z)
+	return lerpf(y, land(x, z) + 0.10 * y, far * (1.0 - smoothstep(-16.0, 30.0, off + 8.0 * sin(z * 0.045))))
+
+
+func far_land(x: float, z: float) -> float:
+	return _low(x, z, super(x, z))
 
 
 func _soft_quad(size: Vector2, col: Color, add := false) -> MeshInstance3D:
@@ -536,8 +551,16 @@ func _ledge(r: RandomNumberGenerator) -> void:
 		# (round to the city: the short way for a gun with a wall of rock behind it)
 		var home := rad_to_deg(atan2(-LEDGE.x - GUNS[i].x, -LEDGE.z - GUNS[i].z))
 		_guns.append([turn, barrel, turn.rotation.y, wrapf(home - n.rotation_degrees.y, -180.0, 180.0)])
+	# (dark against the sky: at that distance their snow paint is the colour of it)
+	var shade := StandardMaterial3D.new()
+	shade.albedo_color = Color(0.05, 0.05, 0.07, 0.62)
+	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shade.disable_fog = true
 	for e in [[-15.6, 8.2, -60.0], [-9.4, 12.2, -28.0], [-7.6, 12.6, -44.0], [-6.2, 7.2, 20.0], [6.8, 14.2, -40.0]]:
-		var d := DroidRig.create(false, false, false, "b1", "snow")
+		var d := DroidRig.create(false, false, false, "b1")
+		for m_: MeshInstance3D in d.find_children("*", "MeshInstance3D", true, false):
+			m_.material_overlay = shade
 		d.position = Vector3(e[0], -0.04, e[1])
 		d.rotation_degrees.y = e[2] + r.randf_range(-14.0, 14.0)
 		c.add_child(d)

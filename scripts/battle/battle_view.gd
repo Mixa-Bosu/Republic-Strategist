@@ -5,6 +5,8 @@ extends Node3D
 
 const CELL := 1.7             # metres per grid tile
 const UNIT_HEIGHT := 1.8
+const BEHIND := 0.14          # what is left of a mark on the ground behind a crate, a wall or a man...
+const BEHIND_WAY := 0.45      # ... of the tile he points at and the way there
 
 var cols := 14
 var rows := 9
@@ -13,6 +15,8 @@ var _noise: FastNoiseLite
 var _flat := Vector2(16, 11)
 var _units := {}              # unit dict (by uid key) -> {"node", "rig", "label", "ring"}
 var _overlay: MeshInstance3D
+var marks_in := 1.0             # the tiles, cones and rings: 0 away, 1 there (_marks_step)
+var _ghost := BEHIND            # how much of what is drawn next is seen through what stands before it (_tri)
 var fans: OverwatchFans         # the overwatch cones
 var _cover := {}              # grid cell -> the crate/rock standing on it
 var _scenery: Node3D
@@ -98,16 +102,9 @@ func _ready() -> void:
 	add_child(_sun)
 	_overlay = MeshInstance3D.new()
 	_overlay.mesh = ImmediateMesh.new()
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.no_depth_test = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_overlay.material_override = m
+	_overlay.material_override = _mark_paint(0)
 	fans = OverwatchFans.new(self)
-	fans.material_override = m.duplicate()
-	(fans.material_override as Material).render_priority = -1      # (under the grid)
+	fans.material_override = _mark_paint(-1)      # (under the grid)
 	add_child(fans)
 	add_child(_overlay)
 	_fx = Node3D.new()
@@ -123,6 +120,52 @@ func _ready() -> void:
 	visibility_changed.connect(func(): if not is_visible_in_tree(): MapLand.open_for(Vector3.ZERO, []))
 
 
+## What the marks on the ground are painted with: hidden by what stands before
+## them, and a second pass for what is left of them there (_ghost).
+static func _mark_paint(order: int) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/battle/field_marks.gdshader")
+	m.render_priority = order
+	var behind := ShaderMaterial.new()
+	behind.shader = preload("res://scripts/battle/field_marks_behind.gdshader")
+	behind.render_priority = order
+	m.next_pass = behind
+	return m
+
+
+## For TrenchMarks, which does this its own way.
+static func _plain_paint() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+## The rings, the tiles and the cones are for the camera high above: they fade
+## while it is down among the men, and come back with it.
+func _marks_step(delta: float) -> void:
+	var up := not landing() and not aim.away()
+	var k := move_toward(marks_in, 1.0 if up else 0.0, delta / maxf(Engine.time_scale, 0.01) / (0.3 if up else 0.15))
+	if k != marks_in:
+		_show_marks(k)
+
+
+func _show_marks(k: float) -> void:
+	marks_in = k
+	for n: MeshInstance3D in [_overlay, fans]:
+		n.visible = k > 0.0
+		var m := n.material_override as ShaderMaterial
+		m.set_shader_parameter("shown", k)
+		(m.next_pass as ShaderMaterial).set_shader_parameter("shown", k)
+	if _marks != null:
+		(_marks.material_override as BaseMaterial3D).albedo_color.a = k
+	for spot: Node3D in _deck.get("marks", {}).values():
+		if is_instance_valid(spot):
+			((spot.get_node("Ring") as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("shown", k)
+
+
 # ================================================================ building
 
 func _clear() -> void:
@@ -136,6 +179,7 @@ func _clear() -> void:
 			t.kill()
 	_tweens.clear()
 	aim.reset()
+	aim.see.forget()
 	camera.fov = 45
 	if _scenery:
 		_scenery.queue_free()
@@ -197,8 +241,7 @@ func _clear() -> void:
 		drop.queue_free()
 	drop = null
 	_lz = {}
-	_overlay.visible = true
-	fans.visible = true
+	_show_marks(1.0)
 	fans.clear()
 
 
@@ -306,7 +349,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 			TrenchView.slough(dug, gm)
 	if dug != null:
 		fx.burns = scar
-		_marks = TrenchMarks.new(self, dug, _overlay.material_override)
+		_marks = TrenchMarks.new(self, dug, _plain_paint())
 		_overlay.add_child(_marks)
 		var tv := TrenchView.new()
 		_trench_view = tv
@@ -438,6 +481,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_cam_target = both.reduce(func(sum: Vector3, c: Vector2i) -> Vector3: return sum + cell_pos(c), Vector3.ZERO) / both.size()
 		_cam_target.y = 0.0
 		_cam_dist = 31.0
+	UnitRing.warm(self, [_overlay.material_override, _overlay.material_override.next_pass] + aim.see.paints())
 	_update_camera()
 	camera.make_current()
 	if not indoor:
@@ -448,8 +492,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 			drop = DropOff.new()
 			add_child(drop)
 			if drop.begin(self, units, _lz, _run_free):
-				_overlay.visible = false
-				fans.visible = false
+				_show_marks(0.0)
 				drop.finished.connect(_on_landed)
 				return
 			drop.queue_free()
@@ -464,8 +507,6 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 
 func _on_landed() -> void:
 	drop = null
-	_overlay.visible = true
-	fans.visible = true
 	landed.emit()
 	# Off the gunship and into cover.
 	for uid in _units:
@@ -558,6 +599,7 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 	_cam_yaw = 0.0
 	_cam_pitch = 58.0
 	_cam_dist = 27.0
+	UnitRing.warm(self, [_overlay.material_override, _overlay.material_override.next_pass] + aim.see.paints())
 	_update_camera()
 	camera.make_current()
 	var start_d := _cam_dist + 12.0
@@ -605,7 +647,22 @@ func poi_used(id: String) -> void:
 	var m: Node3D = _deck.get("marks", {}).get(id)
 	if m != null and is_instance_valid(m):
 		m.get_node("Ring").visible = false
-		(m.get_node("Label") as Label3D).modulate = Color("5a6475")
+		(m.get_meta("place") as Dictionary).used = true
+
+
+## What on the field has a name (PlaceTags): [{id, at, cell, text, icon, col,
+## goal: what you are here for, used}]. A thing that can be used keeps its own
+## ("place"), a mission's marks are MissionView's.
+func places() -> Array:
+	var out := []
+	for n in _props + _deck.get("marks", {}).values():
+		if n != null and is_instance_valid(n) and (n as Node3D).has_meta("place"):
+			var p: Dictionary = (n as Node3D).get_meta("place")
+			p.at = (n as Node3D).global_position + Vector3(0, p.up, 0)
+			out.append(p)
+	if goals != null and is_instance_valid(goals):
+		out.append_array(goals.places())
+	return out
 
 
 ## The escape pods' lamps: blue while the security console holds them shut.
@@ -1627,13 +1684,7 @@ func _add_unit(u: Dictionary) -> void:
 	if u.t.get("boss", false):
 		rig.scale *= 1.15   # generals stand out on the field
 	# Team ring on the ground.
-	var ring := MeshInstance3D.new()
-	var tor := TorusMesh.new()
-	tor.inner_radius = 0.48
-	tor.outer_radius = 0.56
-	ring.mesh = tor
-	ring.position.y = 0.05
-	ring.material_override = Models.glow(_ring_of(u.side), 0.9)
+	var ring := UnitRing.new(self, UnitRing.TANK if rig is CityView.TankRig else UnitRing.MAN)
 	node.add_child(ring)
 	# Where his health and state float (UnitTags draws them): hidden with this.
 	var label := Node3D.new()
@@ -1657,18 +1708,9 @@ func _add_unit(u: Dictionary) -> void:
 		# (The node keeps still: the hull and the turret turn on their own.)
 		node.rotation.y = 0.0
 		ring.position += (rig as CityView.TankRig).off
-		ring.mesh = _tank_ring()
 		if solid != null:
 			solid.add(rig)
 	update_unit(u, false)
-
-
-## Round a tank it goes along the ground beside its hull.
-static func _tank_ring() -> TorusMesh:
-	var t := TorusMesh.new()
-	t.inner_radius = 3.25
-	t.outer_radius = 3.36
-	return t
 
 
 ## The ring at a unit's feet, as on the panes: hologram blue is yours, red is
@@ -1836,12 +1878,14 @@ func screen_to_grid(screen: Vector2) -> Vector2:
 ## the same small gap however far out the camera is.
 func unit_screen_pos(u: Dictionary) -> Vector2:
 	var v: Dictionary = _units[u.t.uid]
-	if aim.picking():
-		return camera.unproject_position(v.node.global_position + Vector3(0, UNIT_HEIGHT + 0.62, 0))
 	var f := fighter(u)
 	var tall := UNIT_HEIGHT * (f.tall() if f != null else (MissionView.ProjectorRig.TALL if v.rig is MissionView.ProjectorRig else (CityView.TankRig.TALL if v.rig is CityView.TankRig else 1.0)))
-	tall = lerpf(float(v.get("tag_h", tall)), tall, 0.15)
-	v["tag_h"] = tall
+	if int(v.get("tag_at", -1)) != Engine.get_process_frames():
+		v["tag_at"] = Engine.get_process_frames()
+		v["tag_h"] = lerpf(float(v.get("tag_h", tall)), tall, 1.0 - exp(-10.0 * get_process_delta_time()))
+	tall = v.tag_h
+	if aim.picking():
+		return camera.unproject_position(v.node.global_position + Vector3(0, tall + 0.12, 0))
 	return camera.unproject_position(v.node.global_position + Vector3(0, tall + 0.18, 0)) - Vector2(0, 11)
 
 
@@ -1851,8 +1895,10 @@ func update_unit(u: Dictionary, selected: bool) -> void:
 	var v: Dictionary = _units.get(u.t.uid, {})
 	if v.is_empty():
 		return
-	v.ring.material_override = Models.glow(UITheme.GOLD if selected else v.team, 0.95 if selected else 0.7)
-	v.ring.scale = Vector3.ONE * (1.25 if selected else 1.0)
+	if v.ring is UnitRing:         # (the neighbour's is only for show)
+		var dug := trenches()
+		var big := 1.25 if dug == null or not dug.has(u.cell) else 1.12      # (a trench is no wider)
+		v.ring.paint(UITheme.GOLD if selected else v.team, 1.0 if selected else 0.8, big if selected else 1.0)
 	if v.rig is DroidekaRig and int(v.get("shots", 0)) <= 0:
 		_set_bubble(u, float(u.get("bubble", 0)) / maxf(1.0, float(u.get("bubble_max", 1))))
 	# Badly hurt, he limps.
@@ -3409,7 +3455,7 @@ func update_down(u: Dictionary) -> void:
 	if v.is_empty() or d.is_empty() or not v.get("lying", false) or v.get("gone", false):
 		return
 	var label: Node3D = v.label
-	var ring: MeshInstance3D = v.ring
+	var ring: UnitRing = v.ring
 	if String(d.out) == "lifted":
 		label.visible = false      # (PerkFx.dustoff takes him away)
 		ring.visible = false
@@ -3423,13 +3469,12 @@ func update_down(u: Dictionary) -> void:
 		return
 	label.visible = true
 	ring.visible = true
-	ring.scale = Vector3(1.9, 1.0, 1.9)
 	if String(d.out) == "wounded":
 		ring.visible = false
 	elif d.stable:
-		ring.material_override = Models.glow(Color("7dff9a"), 0.55)
+		ring.paint(Color("7dff9a"), 0.5, 1.9)
 	else:
-		ring.material_override = Models.glow(Color("ff4040"), 0.9)
+		ring.paint(Color("ff4a44"), 0.7, 1.9, true)
 		if int(v.get("groaned", 99)) != int(d.turns):
 			# Once a turn you hear him, till somebody gets there.
 			if v.has("groaned"):
@@ -3599,23 +3644,10 @@ func _blown(at: Vector3, hits: Array) -> void:
 			grunt(h.u, "hurt")
 
 
+## A word over somebody's head, or wherever p is (HitWords).
 func _float_text(p: Vector3, text: String, col: Color, big := 1.0) -> void:
-	var l := Label3D.new()
-	l.font = UITheme.font(400)
-	l.text = text
-	l.modulate = col
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.font_size = int(64 * big)
-	l.pixel_size = 0.01
-	l.outline_size = 12
-	l.position = p
-	_fx.add_child(l)
-	var tw := l.create_tween().set_parallel(true)
-	tw.tween_property(l, "position:y", p.y + 1.2, 1.1)
-	tw.tween_property(l, "modulate:a", 0.0, 1.1).set_delay(0.4)
-	tw.tween_property(l, "outline_modulate:a", 0.0, 1.1).set_delay(0.4)
-	tw.chain().tween_callback(l.queue_free)
+	if rules.hud != null:
+		rules.hud.words.add(p, text, col, big)
 
 
 # ================================================================ overlay
@@ -3636,6 +3668,7 @@ func draw_overlay(o: Dictionary) -> void:
 		_marks.begin()
 	var n := 0
 	fans.set_all(o.get("cones", []))
+	_ghost = BEHIND
 	var moves: Dictionary = o.get("moves", {})
 	var mv := int(o.get("move", 0))
 	var blue := Color(0.35, 0.75, 1.0)
@@ -3671,15 +3704,20 @@ func draw_overlay(o: Dictionary) -> void:
 	if not path.is_empty():
 		var col := yellow if int(moves.get(path[-1], path.size())) > mv else blue
 		var prev := Vector2i(-99, -99)
+		_ghost = BEHIND_WAY
 		for c in path:
 			if prev.x != -99 and _marks != null and (_marks.dug.has(prev) or _marks.dug.has(c)):
+				_ghost = 1.0            # (it has faint lines of its own for what is hidden)
 				_marks.way(im, prev, c, 0.13, Color(col, 0.95))
+				_ghost = BEHIND_WAY
 			elif prev.x != -99:
+				_shade(im, cell_pos(prev), cell_pos(c), 0.13, 0.95)
 				_strip(im, cell_pos(prev), cell_pos(c), 0.13, Color(col, 0.95))
 			prev = c
 		n += _ring(im, cell_pos(path[-1]), 0.45, Color(col, 1.0))
 		for c in o.get("trip", []):
 			n += _cross(im, cell_pos(c), 0.32, Color(1.0, 0.2, 0.15, 1.0))
+		_ghost = 1.0
 		# A guard who would notice him there: a dashed look from its eyes to him.
 		for c in o.get("notice", []):
 			var eye: Vector3 = cell_pos(c) + Vector3(0, 1.6, 0)
@@ -3691,8 +3729,10 @@ func draw_overlay(o: Dictionary) -> void:
 	var hover: Vector2i = o.get("hover", Vector2i(-1, -1))
 	_pointed = hover
 	if hover.x >= 0 and hover.y >= 0 and hover.x < cols and hover.y < rows:
+		_ghost = BEHIND_WAY
 		_quad(im, hover, 0.47, Color(1, 1, 1, 0.2))
 		n += 1
+	_ghost = 1.0
 	# Cover shields on the tile you point at (XCOM's little shields).
 	var sh: Dictionary = o.get("shields", {})
 	for d in sh:
@@ -3705,8 +3745,18 @@ func draw_overlay(o: Dictionary) -> void:
 	if n == 0:
 		_quad(im, Vector2i(-100, -100), 0.0, Color(0, 0, 0, 0))
 	im.surface_end()
+	_ghost = BEHIND
 	if _marks != null:
 		_marks.commit()
+
+
+## A tile, a line or a sign that goes down into a trench (TrenchMarks): what it
+## draws here is seen from anywhere.
+func _down_there(draw: Callable) -> void:
+	var was := _ghost
+	_ghost = 1.0
+	draw.call()
+	_ghost = was
 
 
 ## over: over the top of a trench, not down in it.
@@ -3714,7 +3764,7 @@ func _quad(im: ImmediateMesh, c: Vector2i, half: float, col: Color, over := fals
 	var p := cell_pos(c) + Vector3(0, 0.08, 0)
 	if _marks != null and _marks.dug.has(c):
 		if not over:
-			_marks.tile(im, c, half, col)
+			_down_there(_marks.tile.bind(im, c, half, col))
 			return
 		p.y = lid(p.x, p.z) + 0.08
 	var h := CELL * half
@@ -3722,15 +3772,18 @@ func _quad(im: ImmediateMesh, c: Vector2i, half: float, col: Color, over := fals
 	if _sloped(c):
 		for i in 4:
 			corners[i].y = ground_height(corners[i].x, corners[i].z) + 0.08
+	im.surface_set_uv(Vector2(_ghost, 0))
+	im.surface_set_color(col)
 	for i in [0, 1, 2, 0, 2, 3]:
-		im.surface_set_color(col)
 		im.surface_add_vertex(corners[i])
 
 
 func _tri(im: ImmediateMesh, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
-	for v in [a, b, c]:
-		im.surface_set_color(col)
-		im.surface_add_vertex(v)
+	im.surface_set_uv(Vector2(_ghost, 0))
+	im.surface_set_color(col)
+	im.surface_add_vertex(a)
+	im.surface_add_vertex(b)
+	im.surface_add_vertex(c)
 
 
 ## A flat band from a to b, w metres wide, just above the ground.
@@ -3749,7 +3802,7 @@ func _strip(im: ImmediateMesh, a: Vector3, b: Vector3, w: float, col: Color) -> 
 ## The outline of one side of a tile (the edge of a move range).
 func _edge(im: ImmediateMesh, c: Vector2i, d: Vector2i, col: Color) -> void:
 	if _marks != null and _marks.dug.has(c):
-		_marks.edge(im, c, d, col)
+		_down_there(_marks.edge.bind(im, c, d, col))
 		return
 	var p := cell_pos(c)
 	var h := CELL * 0.5
@@ -3760,7 +3813,13 @@ func _edge(im: ImmediateMesh, c: Vector2i, d: Vector2i, col: Color) -> void:
 	if _sloped(c):
 		a.y = ground_height(a.x, a.z)
 		b.y = ground_height(b.x, b.z)
+	_shade(im, a, b, 0.09, col.a)
 	_strip(im, a, b, 0.09, col)
+
+
+## A thin dark rim under a line, so that it is still a line on snow and sand.
+func _shade(im: ImmediateMesh, a: Vector3, b: Vector3, w: float, power: float) -> void:
+	_strip(im, a, b, w + 0.08, Color(0.0, 0.04, 0.08, 0.34 * power))
 
 
 ## Does this tile lie on the side of a hill (its marks have to lean with it)?
@@ -3770,7 +3829,7 @@ func _sloped(c: Vector2i) -> bool:
 
 func _ring(im: ImmediateMesh, at: Vector3, r: float, col: Color) -> int:
 	if _marks != null and r < CELL and _marks.dug.has(_marks.dug.tile(at.x, at.z)):
-		_marks.ring(im, _marks.dug.tile(at.x, at.z), r, col)
+		_down_there(_marks.ring.bind(im, _marks.dug.tile(at.x, at.z), r, col))
 		return 1
 	var seg := 28
 	for i in seg:
@@ -3780,13 +3839,14 @@ func _ring(im: ImmediateMesh, at: Vector3, r: float, col: Color) -> int:
 		var p1 := at + Vector3(cos(a1) * r, 0, sin(a1) * r)
 		p0.y = lid(p0.x, p0.z)
 		p1.y = lid(p1.x, p1.z)
+		_shade(im, p0, p1, 0.07, col.a)
 		_strip(im, p0, p1, 0.07, col)
 	return 1
 
 
 func _cross(im: ImmediateMesh, at: Vector3, r: float, col: Color) -> int:
 	if _marks != null and _marks.dug.has(_marks.dug.tile(at.x, at.z)):
-		_marks.cross(im, _marks.dug.tile(at.x, at.z), r, col)
+		_down_there(_marks.cross.bind(im, _marks.dug.tile(at.x, at.z), r, col))
 		return 1
 	_strip(im, at + Vector3(-r, 0.02, -r), at + Vector3(r, 0.02, r), 0.12, col)
 	_strip(im, at + Vector3(-r, 0.02, r), at + Vector3(r, 0.02, -r), 0.12, col)
@@ -3910,6 +3970,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_open_crowns()
+	_marks_step(delta)
 	if _flyby_timer > 0.0:
 		_flyby_timer -= delta
 		if _flyby_timer <= 0.0:
@@ -4273,6 +4334,7 @@ func _make_prop(p: Dictionary) -> Node3D:
 	root.position = cell_pos(p.cell)
 	_scenery.add_child(root)
 	var tag := ""
+	var icon := "use"
 	var col := Color("6fd0ff")
 	match String(p.kind):
 		"terminal":
@@ -4289,6 +4351,7 @@ func _make_prop(p: Dictionary) -> Node3D:
 				b2.position.y = 0.45
 				root.add_child(b2)
 			tag = "Locker"
+			icon = "crate"
 			col = Color("ffd166")
 		"captive":
 			var rig := TrooperRig.create(UNIT_HEIGHT, Game.FACTION_COLOR[Game.REPUBLIC], TrooperRig.look_for(p.t), false)
@@ -4322,19 +4385,10 @@ func _make_prop(p: Dictionary) -> Node3D:
 			else:
 				root.add_child(cell)
 			tag = "Prisoner"
+			icon = "person"
 			col = Color("7dff9a")
-	var l := Label3D.new()
-	l.text = tag
-	l.font = UITheme.font(400)
-	l.font_size = 30
-	l.pixel_size = 0.0065
-	l.outline_size = 9
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.modulate = col
-	l.position.y = 2.3 if root.get_node_or_null("Cage") == null else 2.75
-	l.name = "Tag"
-	root.add_child(l)
+	root.set_meta("place", {"id": root.get_instance_id(), "cell": p.cell, "text": tag, "icon": icon, "col": col,
+		"up": {"terminal": 1.6, "locker": 1.1}.get(String(p.kind), 2.5)})
 	return root
 
 
@@ -4343,9 +4397,7 @@ func prop_used(i: int) -> void:
 	if i < 0 or i >= _props.size() or _props[i] == null:
 		return
 	var n: Node3D = _props[i]
-	var l := n.get_node_or_null("Tag") as Label3D
-	if l:
-		l.modulate = Color("5a6475")
+	(n.get_meta("place") as Dictionary).used = true
 	FieldTerminal.off(n)
 
 

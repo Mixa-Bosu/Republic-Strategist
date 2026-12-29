@@ -20,6 +20,7 @@ const DARK_END := END + 2.7                  # where the droids wait
 const H := 3.6
 const BAY := 5.0
 const LAYER := 8
+const ROOM_LAYER := 12           # the room itself besides, but not who is in it
 const LANES := [-3.67, -6.0, -8.33]          # lane 1 is on your left
 const SPLIT := [-4.835, -7.165]
 const TRACK := 0.56                          # a track is this far off the middle of its lane
@@ -164,7 +165,7 @@ static func build(deck: Node3D, info: Dictionary) -> void:
 	_rails(h)
 	h.done(root)
 	RangeKit.clear()
-	_light(root)
+	_light(root, info)
 	# The door: a half of its casing to each room, its leaves in the hangar's own
 	# space, so that neither room takes them along when it is hidden.
 	var at := Vector3(DOOR_X, 0, BACK + 0.19)
@@ -172,6 +173,10 @@ static func build(deck: Node3D, info: Dictionary) -> void:
 	info.range_door = {"leaves": ShipKit.leaves(deck, "Reactor", at, DOOR_W, Color("7d8288"), ReactorRoom.GLOW, 1 << (ReactorRoom.LAYER - 1) | 1 << (LAYER - 1)),
 		"at": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, Vector3(DOOR_X, 0, BACK + 0.2))).origin}
 	RoomDressing._set_layer(root, LAYER)
+	# (as far as the lamp for that reaches: the bays further on have eight without it)
+	for g: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if (_down(root, g) * g.get_aabb()).position.z < LINE + BAY - 0.5:
+			g.layers |= 1 << (ROOM_LAYER - 1)
 
 
 ## Its lamps light nothing else, and no other room's lamps light it.
@@ -180,7 +185,8 @@ static func own_light(deck: Node3D, info: Dictionary) -> void:
 		if (info.range as Node3D).is_ancestor_of(lt):
 			lt.light_cull_mask = 1 << (LAYER - 1)
 		else:
-			lt.light_cull_mask &= ~(1 << (LAYER - 1))
+			lt.light_cull_mask &= ~(1 << (LAYER - 1) | 1 << (ROOM_LAYER - 1))
+	(info.range_on_room as Light3D).light_cull_mask = 1 << (ROOM_LAYER - 1)
 	info.range.visible = false
 
 
@@ -469,9 +475,9 @@ static func _peg(h: RangeKit.Heap, root: Node3D, info: Dictionary, at: Transform
 	put.call(Vector3(w + 0.03, 0.07, 0.012), Vector3(x, b.position.y - 0.03, -0.010), STEEL)
 	# Its shape on the plate.
 	var flat := Transform3D(Basis.from_scale(Vector3(1, 1, 0.0015)), Vector3(move.x, move.y, -0.0045)) * Transform3D(turn, Vector3.ZERO)
-	var white := ShipKit.metal(Color(0.62, 0.63, 0.62), 0.0, 0.7)
+	var worn := ShipKit.metal(Color(0.20, 0.21, 0.22), 0.0, 0.8)
 	for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
-		h.add(_flat(mi.mesh), at * flat * _down(g, mi), white, false)
+		h.add(_flat(mi.mesh), at * flat * _down(g, mi), worn, false)
 	# Its name.
 	var called: String = {"dc15a": "DC-15A", "dc15s": "DC-15S", "dc17": "DC-17", "z6": "Z-6", "e5": "E-5"}[key]
 	var r: Rect2 = RangeKit.MARKS["tag_" + called]
@@ -746,18 +752,22 @@ static func _rails(h: RangeKit.Heap) -> void:
 		a = b
 
 
-static func _light(root: Node3D) -> void:
+static func _light(root: Node3D, info: Dictionary) -> void:
 	var mx := (X.x + X.y) / 2.0
 	# Behind the line: one lamp that throws the shadows, off to the right so
-	# everybody has a dark side, and what the walls give back of it.
-	var key := ShipKit.spot(root, Vector3(mx - 0.9, H - 0.16, LINE - 2.3), Vector3(mx - 0.35, 0, LINE - 1.55), Color("dfe9ff"), 5.2, 74.0, 7.4, true)
-	key.spot_angle_attenuation = 0.55
-	key.shadow_blur = 2.2
-	key.distance_fade_shadow = 14.0
-	ShipKit.lamp(root, Vector3(-4.2, 2.6, LINE - 3.3), Color("f2ead8"), 0.95, 4.8, false).light_specular = 0.1
-	ShipKit.lamp(root, Vector3(-7.8, 2.6, LINE - 3.1), Color("e6ecf8"), 0.95, 4.8, false).light_specular = 0.1
-	ShipKit.spot(root, Vector3(-4.6, 3.25, LINE - 2.0), Vector3(X.y - 0.1, 1.45, LINE - 1.5), Color("e4ecff"), 1.9, 48.0, 4.2)
-	var under := ShipKit.lamp(root, Vector3(mx, 0.75, LINE - 1.35), Color("a9c4ea"), 0.8, 4.4, false)
+	# everybody has a dark side. White armour burns out under a strong one, so a
+	# second in the same place shines on the room alone.
+	for alone in [false, true]:
+		var key := ShipKit.spot(root, Vector3(mx - 0.9, H - 0.16, LINE - 2.3), Vector3(mx - 0.35, 0, LINE - 1.55), Color("dfe9ff"), 2.6 if alone else 2.0, 74.0, 7.4, not alone)
+		key.spot_angle_attenuation = 0.55
+		key.shadow_blur = 2.2
+		key.distance_fade_shadow = 14.0
+		if alone:
+			info.range_on_room = key
+	ShipKit.lamp(root, Vector3(-3.6, 2.25, LINE - 3.6), Color("f2ead8"), 1.25, 3.1, false).light_specular = 0.1
+	ShipKit.lamp(root, Vector3(-8.5, 2.25, LINE - 3.0), Color("e6ecf8"), 1.15, 3.1, false).light_specular = 0.1
+	ShipKit.spot(root, Vector3(X.y - 0.85, H - 0.12, LINE - 1.7), Vector3(X.y - 0.1, 1.45, LINE - 1.5), Color("e4ecff"), 4.4, 38.0, 4.2)
+	var under := ShipKit.lamp(root, Vector3(mx, 0.75, LINE - 1.35), Color("a9c4ea"), 0.9, 4.4, false)
 	under.light_specular = 0.0
 	under.omni_attenuation = 0.7
 	# Down the range: one strip to a bay, light in pools.

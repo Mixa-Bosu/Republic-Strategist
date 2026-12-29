@@ -23,7 +23,9 @@ const NECK := Vector3(0.0, -1.50, -0.05)
 ## comes off. Before your eyes: `at`, where the grip is, and `turn` (degrees: nose up,
 ## nose to the left, rolled to the left); `near` and `near_turn` the same while you look closer.
 ## `kick`: how far a shot throws it (metres back, degrees up). `heft`: how
-## slowly it comes after you.
+## slowly it comes after you. `last`: how far your little finger curls, where
+## the grip is too thick to go round. `flash`: how much bigger its light is, to
+## show round thick barrels.
 const GUNS := {
 	"dc15s": {"at": Vector3(0.156, -0.238, -0.45), "turn": Vector3(3, 6, 7), "near": Vector3(0.012, -0.215, -0.47), "near_turn": Vector3(1.0, 0.4, 0),
 		"kick": Vector2(0.034, 3.4), "heft": 1.0, "muzzle": Vector3(0.0, 0.047, -0.35),
@@ -38,7 +40,7 @@ const GUNS := {
 	"e5": {"at": Vector3(0.165, -0.275, -0.47), "turn": Vector3(5, 7, 4), "near": Vector3(0.010, -0.245, -0.46), "near_turn": Vector3(1.0, 0.3, 0),
 		"kick": Vector2(0.040, 4.8), "heft": 1.0, "muzzle": Vector3(0.0, 0.002, -0.42),
 		"pack": AABB(Vector3(-0.12, -0.05, -0.05), Vector3(0.068, 0.14, 0.13)), "out": Vector3(-1, 0, 0),
-		"r": {"fingers": Vector3(0.0, -0.26, -0.966), "palm": Vector3(-1, 0, 0), "elbow": Vector3(0.75, -0.62, 0.35), "curl": 0.95},
+		"r": {"fingers": Vector3(0.0, -0.26, -0.966), "palm": Vector3(-1, 0, 0), "elbow": Vector3(0.75, -0.62, 0.35), "curl": 0.95, "last": 0.2},
 		"l": {"at": Vector3(0.0, -0.066, -0.275), "fingers": Vector3(0.78, 0.10, -0.62), "palm": Vector3(0.05, 1.0, 0), "elbow": Vector3(-0.30, -0.95, 0.25), "curl": 0.55}},
 	"dc17": {"at": Vector3(0.095, -0.185, -0.50), "turn": Vector3(2, 3, 2), "near": Vector3(0.0, -0.135, -0.52), "near_turn": Vector3(0.5, 0, 0),
 		"kick": Vector2(0.026, 6.5), "heft": 0.7, "muzzle": Vector3(0.0, 0.022, -0.166),
@@ -46,7 +48,7 @@ const GUNS := {
 		"r": {"fingers": Vector3(0.0, -0.36, -0.93), "palm": Vector3(-1, 0, 0), "elbow": Vector3(0.65, -0.75, 0.1), "curl": 1.0},
 		"l": {"at": Vector3(-0.024, -0.056, 0.034), "fingers": Vector3(0.42, -0.2, -0.88), "palm": Vector3(0.9, 0.15, 0.42), "elbow": Vector3(-0.6, -0.85, 0.05), "curl": 0.72}},
 	"z6": {"at": Vector3(0.200, -0.360, -0.10), "turn": Vector3(5, 5, 0), "near": Vector3(0.14, -0.33, -0.12), "near_turn": Vector3(3.5, 3, 0),
-		"kick": Vector2(0.016, 0.7), "heft": 1.9, "muzzle": Vector3(0.0, 0.0, -0.80),
+		"kick": Vector2(0.016, 0.7), "heft": 1.9, "muzzle": Vector3(0.0, 0.0, -0.80), "flash": 1.75,
 		"r": {"fingers": Vector3(0.08, 0.06, -1.0), "palm": Vector3(-1.0, 0.06, -0.08), "elbow": Vector3(0.6, -0.4, 0.7), "curl": 1.0},
 		"l": {"at": Vector3(-0.05, 0.166, -0.012), "fingers": Vector3(0.41, -0.32, -0.86), "palm": Vector3(0.0, -0.94, 0.35), "elbow": Vector3(-0.8, -0.55, 0.1), "curl": 1.0}},
 }
@@ -57,6 +59,18 @@ const DOWN := Vector3(-0.06, -0.55, 0.10)            # a gun that's put away, fr
 const RELOAD := 1.75
 const COOL := 2.9                # the Z-6 has nothing to load: it has to cool
 const SWAP := 0.62
+const FLASH := 0.065             # seconds the light at its muzzle lasts
+## Your first finger, joint by joint (TrooperRig.curl_finger), knuckle first: on
+## the trigger, and with it pulled. The knuckle stays nearly straight, or the
+## finger lies across under the gun instead of along it.
+const FINGER := [[0.15, 0.50, 0.45], [0.18, 0.72, 0.66]]
+## The same on a rifle: you look down on its guard from the right, and a bent
+## finger comes out of that on the left.
+const FINGER_RIFLE := [[-0.30, 0.0, 0.0], [-0.30, 0.08, 0.12]]
+## How far it's turned up to a trigger that sits high (degrees), and how much
+## higher your hand sits on the grip (metres).
+const LIFT := {"dc15s": 44.0, "dc15a": 44.0, "e5": 9.0, "dc17": 18.0, "z6": 0.0}
+const RAISE := {"dc15s": 0.008, "dc15a": 0.008, "e5": 0.003, "dc17": 0.004, "z6": 0.0}
 
 var key := ""
 var near := 0.0                  ## how close you look (0 to 1)
@@ -83,6 +97,9 @@ var _holds := false              # there's a pack in it
 var _steps := {}
 var _drops: Array = []           # packs that fall
 var _squeeze := 0.0              # your finger on the trigger
+var _blaze := {}                 # the light at its muzzle: {node, star, halo, lamp}
+var _burns := 0.0                # how much of that is left (1 = it has just gone off)
+var _fresh := false
 var _gun_x := Transform3D.IDENTITY        # where all that puts the gun, before your eyes
 
 
@@ -114,6 +131,7 @@ static func make(parent: Node3D) -> RangeHands:
 	parent.add_child(h)
 	h._arms()
 	h._lamps()
+	h._light_up()
 	h.visible = false
 	return h
 
@@ -128,6 +146,8 @@ func _arms() -> void:
 	r.transform = Transform3D(Basis(Vector3.UP, PI), NECK)
 	add_child(r)
 	_rig = r
+	# (his boots would stay where they stood while you walk, and pull his arms down)
+	r.body.active = false
 	for m: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
 		var called := String(m.name)
 		if called.begins_with("hands"):
@@ -163,6 +183,66 @@ func _lamps() -> void:
 		l.light_cull_mask = 1 << (LAYER - 1)
 		l.layers = 1 << (LAYER - 1)   # (a lamp on a layer the camera leaves out doesn't shine at all)
 		add_child(l)
+
+
+## The light at the muzzle when it goes off: tongues all round it that stick out
+## past the barrel (you look along that, and it hides whatever is in front of
+## it), a glow over all of it, and a lamp on the gun and your gloves.
+func _light_up() -> void:
+	var n := Node3D.new()
+	add_child(n)
+	var star := MeshInstance3D.new()
+	var shapes := []
+	for k in STARS:
+		shapes.append(_tongues(k))
+	star.mesh = shapes[0]
+	var fire := BattleFx.paint("dot", Color.WHITE, true, false)
+	fire.albedo_texture = null
+	fire.vertex_color_use_as_albedo = true
+	star.material_override = fire
+	n.add_child(star)
+	var halo := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	halo.mesh = q
+	var glow := BattleFx.paint("dot", Color.WHITE, true)
+	glow.no_depth_test = true
+	halo.material_override = glow
+	n.add_child(halo)
+	var l := OmniLight3D.new()
+	l.position = Vector3(-0.03, 0.13, 0.16)
+	l.omni_range = 0.95
+	l.light_specular = 0.1       # (bare steel this near would be a white glare)
+	l.light_cull_mask = 1 << (LAYER - 1)
+	n.add_child(l)
+	_mine(n)
+	n.visible = false
+	_blaze = {"node": n, "star": star, "shapes": shapes, "halo": halo, "lamp": l}
+
+
+const STARS := 3                 # how many shapes of it there are
+
+## Tongues in the plane across the barrel, no two as long, and one along it
+## (-z) from two sides. Every one is brightest down its middle and fades out to
+## its edges and its tip.
+static func _tongues(n: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11 + n
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var put := func(foot: Vector3, way: Vector3, side: Vector3, long: float, wide: float, k: float) -> void:
+		var at := [foot, foot + way * long * 0.22 - side * wide * 0.5, foot + way * long * 0.22 + side * wide * 0.5, foot + way * long * 0.45, foot + way * long]
+		var lit := [k, 0.0, 0.0, k * 0.55, 0.0]
+		for i in [0, 1, 3, 0, 3, 2, 1, 4, 3, 3, 4, 2]:
+			st.set_color(Color(1, 1, 1, lit[i]))
+			st.add_vertex(at[i])
+	for k in 9:
+		var a := TAU * (k + rng.randf_range(-0.38, 0.38)) / 9.0
+		var way := Vector3(sin(a), cos(a), rng.randf_range(-0.6, 0.05)).normalized()
+		var long := lerpf(0.055, 0.21, pow(rng.randf(), 1.6))
+		put.call(Vector3(0, 0, -0.012), way, Vector3(cos(a), -sin(a), 0), long, rng.randf_range(0.030, 0.050), rng.randf_range(0.7, 1.0))
+	for side: Vector3 in [Vector3.RIGHT, Vector3.UP]:
+		put.call(Vector3(0, 0, 0.01), Vector3.FORWARD, side, 0.30, 0.10, 1.0)
+	return st.commit()
 
 
 static var _skins := {}
@@ -247,12 +327,23 @@ func _cuff() -> Node3D:
 	_lathe(h, [[0.000, 0.0370], [0.004, 0.0395], [0.012, 0.0400], [0.030, 0.0415], [0.055, 0.0440], [0.078, 0.0470], [0.083, 0.0482], [0.086, 0.0472], [0.083, 0.0450]], hide)
 	_lathe(h, [[0.020, 0.0405], [0.0205, 0.0436], [0.022, 0.0444], [0.036, 0.0457], [0.0375, 0.0450], [0.038, 0.0425]], ShipKit.metal(Color("17181a"), 0.0, 0.6))
 	var b := MeshInstance3D.new()
-	b.mesh = ShipKit.box(Vector3(0.020, 0.023, 0.007))
-	b.material_override = ShipKit.metal(Color("7d8288"), 0.4, 0.42)
-	b.position = Vector3(0, 0.029, 0.0385)
+	b.mesh = _buckle()
+	b.material_override = ShipKit.metal(Color("4a4d51"), 0.5, 0.45)
+	b.position = Vector3(0, 0.029, 0.0378)
 	b.rotation.x = -0.1
 	h.add_child(b)
 	return h
+
+
+## Its buckle: a frame with a pin across it, the strap behind.
+static func _buckle() -> ArrayMesh:
+	var h := RangeKit.Heap.new([])
+	var m := RangeRoom.m(RangeRoom.STEEL)
+	for s in [-1.0, 1.0]:
+		h.add(ShipKit.box(Vector3(0.0032, 0.0205, 0.0036)), Transform3D(Basis.IDENTITY, Vector3(s * 0.0085, 0, 0)), m)
+		h.add(ShipKit.box(Vector3(0.0170, 0.0032, 0.0036)), Transform3D(Basis.IDENTITY, Vector3(0, s * 0.0087, 0)), m)
+	h.add(ShipKit.box(Vector3(0.0024, 0.0170, 0.0024)), Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0006)), m)
+	return h.one()
 
 
 static func _lathe(p: Node3D, line: Array, mat: Material) -> void:
@@ -268,7 +359,7 @@ static func _lathe(p: Node3D, line: Array, mat: Material) -> void:
 	for i in line.size() - 1:
 		for k in n:
 			var a := i * (n + 1) + k
-			for j in [a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1]:
+			for j in [a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2]:
 				st.add_index(j)
 	st.generate_normals()
 	st.generate_tangents()
@@ -305,10 +396,15 @@ func _gun(k: String) -> Dictionary:
 		node = Node3D.new()
 	if k == "dc15s":
 		_finish(node)
+	if k == "dc15a":
+		_shade(node, "*bipod*", 0.5, 0.0)      # (so near the flash it would be a white glare)
 	var pack: Node3D = null
 	if GUNS[k].has("pack"):
 		pack = _part(node, GUNS[k].pack)
 		add_child(pack)
+		if k == "e5":
+			for e in [[pack, "*"], [node, "Pack*"]]:
+				_shade(e[0], e[1], 1.6)       # (or it's black on your black glove)
 	add_child(node)
 	_mine(node)
 	if pack != null:
@@ -329,6 +425,17 @@ static func _finish(node: Node3D) -> void:
 		m.roughness = 1.0
 		m.roughness_texture = load(RangeKit.AT + "carbine_r.jpg")
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		mi.material_override = m
+
+
+## The meshes with such a name so many times as bright, and how much they shine.
+static func _shade(of: Node3D, named: String, k: float, shine := 0.5) -> void:
+	for mi: MeshInstance3D in of.find_children(named, "MeshInstance3D", true, false):
+		var m := (mi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+		m.albedo_color = Color(m.albedo_color.r * k, m.albedo_color.g * k, m.albedo_color.b * k)
+		m.metallic_specular = shine
+		if shine == 0.0:
+			m.metallic = 0.0
 		mi.material_override = m
 
 
@@ -413,6 +520,8 @@ func _take(k: String) -> void:
 func warm(at: Transform3D) -> void:
 	global_transform = at
 	visible = true
+	(_blaze.node as Node3D).visible = true
+	(_blaze.node as Node3D).position = Vector3(0.0, 0.0, -1.0)
 	for k in GUNS:
 		_gun(k)
 		(_guns[k].node as Node3D).visible = true
@@ -422,6 +531,7 @@ func warm(at: Transform3D) -> void:
 ## Down out of sight.
 func put_away() -> void:
 	shown = false
+	_next = ""                   # (in the middle of a change: the other one never gets there)
 	_want_up = 0.0
 	_drop_all()
 
@@ -433,6 +543,8 @@ func clear() -> void:
 	_up = 0.0
 	_load = -1.0
 	_next = ""
+	_burns = 0.0
+	(_blaze.node as Node3D).visible = false
 	_drop_all()
 	if _rig != null:
 		_rig.process_mode = Node.PROCESS_MODE_DISABLED
@@ -454,12 +566,20 @@ func busy() -> bool:
 	return _load >= 0.0 or _next != ""
 
 
-func fire() -> void:
+func fire(col := RangeHall.BLUE, size := 1.0) -> void:
 	var g: Dictionary = GUNS[key]
-	var k: float = 1.0 - 0.35 * near
-	_kick.x += Vector3(g.kick.x * 0.55, g.kick.y * 0.35, randf_range(-0.8, 0.8)) * k
-	_kick.v += Vector3(g.kick.x * 17.0, g.kick.y * 17.0, randf_range(-26.0, 26.0)) * k
+	_kick.x += Vector3(g.kick.x * 0.70, g.kick.y * 0.50, randf_range(-0.8, 0.8))
+	_kick.v += Vector3(g.kick.x * 22.0, g.kick.y * 29.0, randf_range(-26.0, 26.0))
 	_squeeze = 1.0
+	_burns = 1.0
+	_fresh = true
+	(_blaze.star as MeshInstance3D).mesh = _blaze.shapes[randi() % STARS]
+	(_blaze.star as Node3D).rotation.z = randf() * TAU
+	(_blaze.node as Node3D).scale = Vector3.ONE * size * float(g.get("flash", 1.0)) * randf_range(0.85, 1.15)
+	(_blaze.lamp as Light3D).light_color = col
+	for m in [_blaze.star, _blaze.halo]:
+		var hot := col.lerp(Color.WHITE, 0.55 if m == _blaze.star else 0.15)
+		((m as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(hot.r, hot.g, hot.b, 1.0)
 	_heat = minf(1.0, _heat + (0.011 if key == "z6" else 0.0))
 
 
@@ -505,6 +625,8 @@ func tick(delta: float) -> void:
 	var down := 1.0 - smoothstep(0.0, 1.0, _up)
 	at += DOWN * down
 	to += Vector3(-26.0, 10.0, 0.0) * down
+	# (looking down: higher, or the roll along the counter goes through your other hand)
+	at.y += 0.06 * smoothstep(0.15, 0.36, global_basis.z.y)
 	# ... and where it is.
 	_at.go(at, delta, g.heft)
 	_turn.go(to, delta, g.heft)
@@ -521,6 +643,25 @@ func tick(delta: float) -> void:
 	(_guns[key].node as Node3D).transform = _gun_x
 	_spins(delta)
 	_falls(delta)
+	_burn(delta)
+
+
+## The light at its muzzle goes where that goes, and out.
+func _burn(delta: float) -> void:
+	if not _fresh:
+		_burns = maxf(0.0, _burns - delta / FLASH)
+	_fresh = false
+	var n: Node3D = _blaze.node
+	n.visible = _burns > 0.0
+	if not n.visible:
+		return
+	n.position = _gun_x * (GUNS[key].muzzle as Vector3)
+	n.quaternion = _gun_x.basis.get_rotation_quaternion()
+	(_blaze.star as Node3D).scale = Vector3.ONE * lerpf(1.25, 0.9, _burns) * lerpf(1.0, 0.8, near)
+	(_blaze.halo as Node3D).scale = Vector3.ONE * lerpf(0.30, 0.44, _burns) * lerpf(1.0, 0.7, near)
+	((_blaze.star as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = _burns
+	((_blaze.halo as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.75 * _burns
+	(_blaze.lamp as Light3D).light_energy = 2.6 * _burns
 
 
 ## The Z-6's barrels go round while it fires, and glow when it's had too much.
@@ -529,7 +670,7 @@ func _spins(delta: float) -> void:
 	if s == null:
 		return
 	_spin = move_toward(_spin, 26.0 if _squeeze > 0.0 else 0.0, delta * (60.0 if _squeeze > 0.0 else 17.0))
-	s.rotate_object_local(Vector3.FORWARD, _spin * delta)
+	s.rotate_object_local(Vector3.UP, -_spin * delta)      # (the file has them along its Y)
 	_heat = move_toward(_heat, 0.0, delta * (0.36 if _load >= 0.0 else 0.05))
 
 
@@ -558,9 +699,11 @@ func _loads(delta: float) -> Array:
 	var at := Vector3(-0.045, 0.115, -0.02) if side > 0.0 else (Vector3(-0.02, 0.06, 0.0) if side < 0.0 else Vector3(-0.05, 0.075, 0.03))
 	var to := Vector3(13.0, 9.0, -64.0) if side > 0.0 else (Vector3(8.0, -13.0, -16.0) if side < 0.0 else Vector3(26.0, 14.0, 12.0))
 	var port: Transform3D = _gun_x * Transform3D(Basis.IDENTITY, _pack_mid())
-	# (your hand on the pack, its palm the way that goes in)
+	# (your hand on the pack, where it goes in, and the way that goes)
 	var push: Vector3 = _gun_x.basis * -way
-	var lies := _lying((_gun_x.basis * _pack_fingers()).normalized(), push)
+	var hold := _pack_hold()
+	var seat: Vector3 = _gun_x * (hold.at as Vector3)
+	var lies := _lying(_gun_x.basis * (hold.fingers as Vector3), _gun_x.basis * (hold.palm as Vector3))
 	if _once(0.06):
 		Sfx.play("rifle_check", -7.0, 0.05)
 	if _once(0.26):
@@ -575,9 +718,9 @@ func _loads(delta: float) -> Array:
 		if _once(0.55):
 			_hold(true)
 	elif _load < 1.02:
-		_reaches(port.origin - push * 0.085, lies, delta)
+		_reaches(seat - push * 0.073, lies, delta)
 	elif _load < 1.20:
-		_reaches(port.origin - push * 0.006, lies, delta, 0.62)
+		_reaches(seat + push * 0.006, lies, delta, 0.62)
 		if _once(1.10):
 			_hold(false)
 			_pack_on(true)
@@ -587,7 +730,7 @@ func _loads(delta: float) -> Array:
 	else:
 		var l: Dictionary = g.l
 		if _load < 1.27:
-			_reaches(port.origin - push * 0.004, lies, delta)
+			_reaches(seat + push * 0.008, lies, delta)
 		elif _load < 1.40 and side >= 0.0:
 			# (down from under it first, or your hand goes through the gun)
 			_reaches(_gun_x * (l.at as Vector3) + Vector3(-0.07, -0.20, 0.04), _lying(_gun_x.basis * (l.fingers as Vector3), _gun_x.basis * (l.palm as Vector3)), delta, 0.7)
@@ -597,6 +740,9 @@ func _loads(delta: float) -> Array:
 		if _load > 1.30 or side < 0.0:
 			at = Vector3.ZERO
 			to = Vector3.ZERO
+	# (nobody holds it dead still meanwhile)
+	at += Vector3(0.007 * sin(_load * 5.6), 0.009 * sin(_load * 4.1), 0.0)
+	to += Vector3(2.4 * sin(_load * 4.7), 2.8 * sin(_load * 3.4), 3.2 * sin(_load * 4.0))
 	if _load >= RELOAD:
 		_load = -1.0
 		loaded.emit()
@@ -619,8 +765,14 @@ func _pack_mid() -> Vector3:
 	return {"dc15s": Vector3(0.082, 0.045, 0.043), "dc15a": Vector3(0.100, 0.045, -0.045), "e5": Vector3(-0.108, 0.020, 0.018), "dc17": Vector3(0.0, -0.108, 0.083)}.get(key, b.get_center())
 
 
-func _pack_fingers() -> Vector3:
-	return {"e5": Vector3(0.0, 0.55, -0.83), "dc17": Vector3(0.35, 0.25, -0.90)}.get(key, Vector3(0.0, 0.42, -0.91))
+## How your hand holds a pack: where on it your palm lies, and which way that
+## and your fingers point (the gun's space). Behind it and pushing, but for the
+## E-5's: that is a block as big as your fist, and it lies on your palm.
+func _pack_hold() -> Dictionary:
+	if key == "e5":
+		return {"at": Vector3(-0.086, -0.060, 0.010), "fingers": Vector3(0.22, 0.0, -0.975), "palm": Vector3(0.18, 0.98, 0.0)}
+	var palm: Vector3 = -(GUNS[key].out as Vector3)
+	return {"at": _pack_mid() - palm * 0.012, "fingers": Vector3(0.35, 0.25, -0.90) if key == "dc17" else Vector3(0.0, 0.42, -0.91), "palm": palm}
 
 
 ## A hand's turn: z along its fingers, y out of its palm.
@@ -679,6 +831,15 @@ func _drop_all() -> void:
 
 # ---------------------------------------------------------------- your hands on it
 
+## Your first finger spread from the others, up to the trigger: turned at its
+## knuckle by so many degrees round `across` (out of the back of that hand).
+func _lifts_finger(across: Vector3, by: float) -> void:
+	var sk := _rig.skeleton()
+	var i: int = (_rig._finger_chains["r"][1] as Array)[0]
+	var hand := (sk.global_basis * sk.get_bone_global_pose(sk.get_bone_parent(i)).basis).orthonormalized().get_rotation_quaternion()
+	sk.set_bone_pose_rotation(i, (hand.inverse() * Quaternion(across, deg_to_rad(by)) * hand * sk.get_bone_pose_rotation(i)).normalized())
+
+
 ## After his clip has put him somewhere: his hands where they belong.
 func _pose() -> void:
 	if not visible or key == "":
@@ -689,8 +850,13 @@ func _pose() -> void:
 	var b := x.basis.orthonormalized()
 	var in_rig := _rig.global_basis.orthonormalized().inverse()
 	var r: Dictionary = g.r
-	_rig.lay_hand("r", x * grip_of(key) + b * Vector3(0, 0, 0.012), b * (r.fingers as Vector3), b * (r.palm as Vector3), in_rig * me.basis * (r.elbow as Vector3), r.curl)
-	_rig.curl_finger("r", 1, lerpf(0.42, 0.72, _squeeze))
+	_rig.lay_hand("r", x * grip_of(key) + b * Vector3(0, RAISE[key], 0.012), b * (r.fingers as Vector3), b * (r.palm as Vector3), in_rig * me.basis * (r.elbow as Vector3), r.curl)
+	var pull := FINGER_RIFLE if key.begins_with("dc15") else FINGER
+	for j in 3:
+		_rig.curl_finger("r", 1, lerpf(pull[0][j], pull[1][j], _squeeze), j)
+	_lifts_finger(b.x, LIFT[key])
+	if r.has("last"):
+		_rig.curl_finger("r", 4, r.last)
 	var sk := _rig.skeleton()
 	var arm: int = _rig._bone["l_upper"]
 	var up_to := sk.global_transform * sk.get_bone_global_pose(sk.get_bone_parent(arm))
@@ -708,9 +874,9 @@ func _pose() -> void:
 	_rig.lay_hand("l", at, lb.z, lb.y, in_rig * me.basis * (l.elbow as Vector3), curl)
 	if _holds:
 		var p: Node3D = _guns[key].pack
-		var turned := me.basis.get_rotation_quaternion() * _hand_q * _lying(_pack_fingers(), -(g.out as Vector3)).inverse()
-		var pb := Basis(turned)
-		p.global_transform = Transform3D(pb, _rig.palm_point("l") + lb.y * 0.012 - pb * _pack_mid())
+		var hold := _pack_hold()
+		var pb := Basis(me.basis.get_rotation_quaternion() * _hand_q * _lying(hold.fingers, hold.palm).inverse())
+		p.global_transform = Transform3D(pb, _rig.palm_point("l") - pb * (hold.at as Vector3))
 	for side in ["l", "r"]:
 		var hand := _rig.bone_pos(side + "_hand")
 		var up := (_rig.bone_pos(side + "_fore") - hand).normalized()

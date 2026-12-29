@@ -9,7 +9,8 @@ extends Node3D
 const SPEED := 108.0             # a bolt, metres a second
 const BLUE := Color(0.32, 0.66, 1.0)
 const RED := Color(1.0, 0.24, 0.16)
-const STREAK := 1.5
+const STREAK := 1.5              # how long it's drawn, metres
+const YOURS := 3.8               # ... and one of yours: you look along it from behind, and see a dot of a short one
 
 class Bolt:
 	var node: Node3D
@@ -22,11 +23,13 @@ class Bolt:
 	var by := ""
 	var power := 1.0
 	var size := 1.0
+	var long := STREAK
 	var col := BLUE
 
 var info := {}                   # the hangar's (RangeRoom.build)
 var lanes: Array[RangeLane] = []
 var fx: Fx
+var _sleeve: MeshInstance3D      # there only while the place warms up (CrewShoot)
 var _bolts: Array[Bolt] = []
 var _spare: Array[Node3D] = []
 var _push := PackedFloat32Array([0, 0, 0, 0, 0, 0])
@@ -51,6 +54,19 @@ class Fx:
 		else:
 			_all.call_deferred(n)
 
+	## A droid is hit, `far` metres down the lane: the further off, the bigger it's
+	## drawn, or you'd see nothing of it from the line.
+	func strike(at: Vector3, way: Vector3, col: Color, size: float, far: float) -> void:
+		var k := size * clampf(0.6 + far / 12.0, 1.0, 2.0)
+		var out := at - way * 0.12
+		Sfx.play_from(HEARD.armour[0], self, at, heard + float(HEARD.armour[1]), 0.08, 1.0, heard_most)
+		_pop("dot", out - way * 0.1, Color(col.lerp(Color.WHITE, 0.7), 1.0), 0.55 * k, 0.16 * k, 0.10)
+		_pop("flare", out - way * 0.1, Color(col.lerp(Color.WHITE, 0.5), 1.0), 1.1 * k, 1.9 * k, 0.13)
+		sparks(out, (Vector3(0, 0.35, 0) - way).normalized(), 18, Color(1.0, 0.62, 0.24))
+		((get_child(-1) as CPUParticles3D).mesh as QuadMesh).size *= 1.5 * k
+		puff(out, 3, Color(0.42, 0.42, 0.43, 0.42), 0.34 * k, 0.8, 0.7)
+		flash(at - way * 0.4, Color(1.0, 0.72, 0.42).lerp(col, 0.35), 2.4 * size, 3.2, 0.14)
+
 	func _all(n: Node) -> void:
 		if is_instance_valid(n):
 			RoomDressing._set_layer(n, RangeRoom.LAYER)
@@ -63,6 +79,7 @@ static func make(of_info: Dictionary) -> RangeHall:
 	(of_info.range as Node3D).add_child(h)
 	h.fx = Fx.new()
 	h.add_child(h.fx)
+	h._sides()
 	for i in 3:
 		var l := RangeLane.make(i, h)
 		h.add_child(l)
@@ -92,9 +109,17 @@ func warm(on: bool) -> void:
 		fx.heard = -80.0
 		for what in ["armour", "shield", "ground"]:
 			fx.impact(at + Vector3(0.5, 0, 1), Vector3.BACK, what, BLUE, 0.8)
+		fx.strike(at + Vector3(-0.5, 0, 1), Vector3.BACK, BLUE, 1.0, 8.0)
 		fx.heard = loud
 		fx.mark(at + Vector3(0, 0, 2), Vector3.FORWARD, 0.2, BLUE)
+		RangeHands._lathe(self, CrewShoot.SLEEVE[0], CrewShoot._cloth())
+		_sleeve = get_child(-1) as MeshInstance3D
+		_sleeve.layers = 1 << (RangeRoom.LAYER - 1)
+		_sleeve.position = at + Vector3(0.3, 0, 1)
 	else:
+		if _sleeve != null:
+			_sleeve.queue_free()
+			_sleeve = null
 		for b in _bolts:
 			_away(b)
 		_bolts.clear()
@@ -102,6 +127,22 @@ func warm(on: bool) -> void:
 		for l in lanes:
 			l.reset()
 		show_lanes()
+
+
+## The side walls, for what falls off a droid. (They reach far outside: a thin
+## one would let a fast piece through.)
+func _sides() -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = Solid.LAYER
+	body.collision_mask = 0
+	add_child(body)
+	for x: float in [RangeRoom.X.x - 0.24, RangeRoom.X.y + 0.24]:
+		var shape := CollisionShape3D.new()
+		var b := BoxShape3D.new()
+		b.size = Vector3(0.60, RangeRoom.H + 1.0, RangeRoom.END - RangeRoom.LINE)
+		shape.shape = b
+		shape.position = Vector3(x, RangeRoom.H / 2.0, (RangeRoom.LINE + RangeRoom.END) / 2.0)
+		body.add_child(shape)
 
 
 ## Nobody here: it's all put away.
@@ -167,12 +208,16 @@ func fire(from: Vector3, to: Vector3, lane: int, by: String, power := 1.0, col :
 	b.power = power
 	b.col = col
 	b.size = size
+	b.long = YOURS if by == "you" else STREAK
 	b.end = wall(from, b.way)
 	b.left = b.end.d
 	b.node = _streak(col, size)
 	_put(b)
 	_bolts.append(b)
-	fx.muzzle(from, b.way, col, 0.42 * size)
+	if by == "you":
+		fx.flash(from + b.way * 0.3, col, 1.6 * size, 5.0, 0.1)      # (the rest of it rides on your gun: RangeHands)
+	else:
+		fx.muzzle(from, b.way, col, 0.42 * size)
 
 
 ## Where a shot along there ends if no droid's in the way: {d, n (out of it), what}.
@@ -238,8 +283,8 @@ func _hits(b: Bolt, hit: Dictionary) -> void:
 		var c: RangeLane.Cart = hit.cart
 		c.lean_v += b.way.z * 0.7 * b.power
 		return
-	fx.impact(at, b.way, "armour", b.col, 0.85 * b.size)
-	(hit.lane as RangeLane).hurt(hit.cart, b.way, b.power, b.by)
+	fx.strike(at, b.way, b.col, b.size, at.z - RangeRoom.LINE)
+	(hit.lane as RangeLane).hurt(hit.cart, b.way, b.power, b.by, hit)
 
 
 func _ends(b: Bolt) -> void:
@@ -300,7 +345,7 @@ func _streak(col: Color, size: float) -> Node3D:
 
 ## Its tail never reaches back behind the muzzle.
 func _put(b: Bolt) -> void:
-	var long := clampf(b.far, 0.05, STREAK)
+	var long := clampf(b.far, 0.05, b.long)
 	var s: float = b.size
 	b.node.transform = Transform3D(Basis.looking_at(b.way, Vector3.UP), b.at)
 	var core := b.node.get_node("Core") as Node3D
@@ -308,8 +353,8 @@ func _put(b: Bolt) -> void:
 	core.position.z = long * 0.42
 	for i in 2:
 		var card := b.node.get_node("Glow%d" % i) as Node3D
-		card.scale = Vector3(0.42 * s, long * 1.9, 1.0)
-		card.position.z = long * 0.55
+		card.scale = Vector3(0.42 * s, long * 1.6, 1.0)      # (its picture fills two thirds of that)
+		card.position.z = long * 0.5
 	b.node.visible = b.far > 0.0
 
 

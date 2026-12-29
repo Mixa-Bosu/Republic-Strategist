@@ -439,14 +439,15 @@ func struck(a: Vector3, b: Vector3) -> Dictionary:
 	return out
 
 
-## He's hit there, that hard, going that way. True if that was the end of him.
-func hurt(c: Cart, way: Vector3, power: float, by: String) -> bool:
+## He's hit there (`hit`: what struck() said), that hard, going that way. True
+## if that was the end of him.
+func hurt(c: Cart, way: Vector3, power: float, by: String, hit := {}) -> bool:
 	c.life -= power
 	if c.life > 0.0:
 		c.rig.body.rock(way * 3.0, 1.2)
 		c.lean_v += way.z * 1.4
 		return false
-	_breaks(c, way, power)
+	_breaks(c, way, power, hit)
 	if c.counts:
 		if of > 0:
 			hits += 1
@@ -455,11 +456,16 @@ func hurt(c: Cart, way: Vector3, power: float, by: String) -> bool:
 	return true
 
 
-func _breaks(c: Cart, way: Vector3, power: float) -> void:
-	var push := hall.global_basis * (way * (1.6 + 1.1 * power) + Vector3(_rng.randf_range(-0.5, 0.5), 0.7, 0.0)) + Vector3(0, 0, c.v * 0.8)
-	var w := DroidWreck.from_rig(c.rig, hall, push, power >= 2.0 or _rng.randf() < 0.22, _ground)
+func _breaks(c: Cart, way: Vector3, power: float, hit: Dictionary) -> void:
+	var bursts := power >= 2.0 or _rng.randf() < 0.6
+	# (sideways and up as well: from the line you hardly see how far back he flies.
+	# Towards the middle of his lane, or he'd be in the wall)
+	var aside := _rng.randf_range(0.5, 1.0) * -signf(c.node.position.x)
+	var push := hall.global_basis * (way * (1.5 + 0.9 * power) + Vector3(aside, 0.4 if bursts else 1.7, 0.0)) + Vector3(0, 0, c.v * 0.8)
+	var w := DroidWreck.from_rig(c.rig, hall, push, bursts, _ground)
 	if w == null:
 		return
+	_knocks(w, hall.global_basis * way, hit)
 	RoomDressing._set_layer(w, RangeRoom.LAYER)
 	c.wreck = w
 	c.rig.visible = false
@@ -469,7 +475,45 @@ func _breaks(c: Cart, way: Vector3, power: float) -> void:
 	c.wait = 1.15
 	c.v += way.z * 0.9
 	c.to = maxf(c.z, c.to) + 0.05
+	_keeps(w)
 	Sfx.play_near("droid_break_deck", c.node, 1.0, 10.0, 60.0)
+
+
+const COMES_OFF := ["head", "l_arm", "r_arm"]
+
+## What the bolt does to him besides the push: what it hit goes first and turns
+## the rest of him round, and his head or an arm always flies off.
+func _knocks(w: DroidWreck, way: Vector3, hit: Dictionary) -> void:
+	var part := String(hit.get("part", "body"))
+	var off: String = part if part in COMES_OFF else COMES_OFF[_rng.randi() % 3]
+	for j in w.get_children():
+		if j is Joint3D and w._bodies.has(off) and j.get_node_or_null((j as Joint3D).node_b) == w._bodies[off]:
+			j.free()
+			break
+	if w._bodies.has(off):
+		var b: RigidBody3D = w._bodies[off]
+		b.linear_velocity += Vector3(_rng.randf_range(0.5, 1.3) * (1.0 if _rng.randf() < 0.5 else -1.0), _rng.randf_range(1.2, 2.0), 0.0) + way * 0.6
+		b.angular_velocity = Vector3(_rng.randf_range(-13, 13), _rng.randf_range(-6, 6), _rng.randf_range(-13, 13))
+	if not w._bodies.has("body") or not hit.has("at"):
+		return
+	var body: RigidBody3D = w._bodies["body"]
+	var from := hall.to_global(hit.at) - body.global_position
+	body.angular_velocity += (from.cross(way) * 16.0).limit_length(7.0) - way * body.linear_velocity.x * 2.5
+	if part != "body" and part != off and w._bodies.has(part):
+		(w._bodies[part] as RigidBody3D).linear_velocity += way * 2.5
+
+
+const RISE := 3.0                # metres a second up, at the most: half a metre
+const HALF := 0.95               # how far off the middle of the lane a piece may come down
+const FALLS := 0.75              # seconds it's in the air for, about
+
+## No piece goes up under the ceiling, or lands outside of the lane.
+func _keeps(w: DroidWreck) -> void:
+	for p in w._bodies:
+		var b: RigidBody3D = w._bodies[p]
+		var x := hall.to_local(b.global_position).x - position.x
+		b.linear_velocity.x = clampf(b.linear_velocity.x, (-HALF - x) / FALLS, (HALF - x) / FALLS)
+		b.linear_velocity.y = minf(b.linear_velocity.y, RISE)
 
 
 ## How high the deck is there, in the world: the trolleys are a step.

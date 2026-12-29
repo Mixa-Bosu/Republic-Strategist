@@ -21,6 +21,7 @@ extends SoiLand
 ##
 ## Words: two = the second gunship stands here already, and the case is open.
 
+const SoiCity := preload("res://scripts/soi/soi_city.gd")
 const ONE := Vector3(-8.6, 0.0, -2.6)          ## where the first gunship stands, and which way her nose is
 const ONE_YAW := 197.0
 const TWO := Vector3(9.0, 0.0, -2.2)
@@ -69,8 +70,8 @@ func build(args: Array) -> void:
 	snowfield(45.0, 1.0)
 	country(r, Vector2(17, 13), func(p: Vector3, rr := 0.0) -> bool: return Vector2(p.x, p.z - 6.0).length() > 19.0 + rr and not (absf(p.x + 2.0) < 17.0 + rr and p.z < -10.0))
 	_gap()
-	_city(r)
-	_things(r)
+	_city()
+	_things()
 	one = SoiFlier.put(self, ONE, ONE_YAW)
 	two = SoiFlier.put(self, TWO, TWO_YAW)
 	two.ship.visible = "two" in args
@@ -143,7 +144,7 @@ func _where() -> void:
 
 # ================================================================ what stands here
 
-func _things(r: RandomNumberGenerator) -> void:
+func _things() -> void:
 	var cold := Color("ccd4de")
 	thing("half_supply_cases", CRATE.x, CRATE.z, 4.0, 0.78, 1.0, cold)
 	thing("half_ammo_crates", 3.6, 2.9, -28.0, 0.8, 1.0, cold)
@@ -154,8 +155,8 @@ func _things(r: RandomNumberGenerator) -> void:
 	wreck_of(3.6, -11.0, 28.0)
 	plume(Vector3(3.9, 1.6, -11.4), 13.0, 1.5, Color(0.10, 0.095, 0.10), 34, 0.7)
 	fire(Vector3(4.3, 1.5, -10.7), 0.55, 6.0, 2.0)
-	for e in [[-0.8, -8.6, 30.0], [1.2, -7.4, 200.0], [6.6, -8.2, 100.0], [-3.8, -10.2, 260.0]]:
-		wreck(r.randi() % WRECKS.size(), e[0], e[1], e[2], "snow", true)
+	for e in [[2, -0.8, -8.6, 30.0], [5, 1.2, -7.4, 200.0], [5, 6.6, -8.2, 100.0], [2, -3.8, -10.2, 260.0]]:
+		wreck(e[0], e[1], e[2], e[3], "snow", true)
 	_case("two" in _words)
 
 
@@ -220,12 +221,7 @@ func _gap() -> void:
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	for i in vs.size():
 		var v := vs[i]
-		var far := smoothstep(44.0, 90.0, -v.z)
-		if far <= 0.0:
-			continue
-		var off := absf(v.x + 12.0) - 0.36 * absf(v.z)
-		var k := far * (1.0 - smoothstep(-22.0, 26.0, off + 9.0 * sin(v.z * 0.05)))
-		vs[i].y = lerpf(v.y, minf(v.y, -13.0 + 0.06 * v.y), k)
+		vs[i].y = _low(v.x, v.z, v.y)
 	arr[Mesh.ARRAY_VERTEX] = vs
 	var raw := ArrayMesh.new()
 	raw.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -235,42 +231,24 @@ func _gap() -> void:
 	m.mesh = st.commit()
 
 
-## Jygat, some kilometres off: towers in the haze with a few lights on, smoke,
-## and the droids' guns flashing behind them.
-func _city(r: RandomNumberGenerator) -> void:
+func _low(x: float, z: float, y: float) -> float:
+	var far := smoothstep(44.0, 90.0, -z)
+	var off := absf(x + 12.0) - 0.36 * absf(z)
+	return lerpf(y, minf(y, -13.0 + 0.06 * y), far * (1.0 - smoothstep(-22.0, 26.0, off + 9.0 * sin(z * 0.05))))
+
+
+func far_land(x: float, z: float) -> float:
+	return minf(_low(x, z, super(x, z)), land(x, z) if maxf(absf(x), absf(z)) < 45.0 else INF)
+
+
+## Jygat, some kilometres off: its towers (SoiCity), smoke, and the droids' guns
+## flashing behind them.
+func _city() -> void:
 	var up := Node3D.new()
 	add_child(up)
-	var dark := StandardMaterial3D.new()
-	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dark.albedo_color = Color("4a4a66")
-	dark.disable_fog = true
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lit := SurfaceTool.new()
-	lit.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 46:
-		var x := r.randfn(-14.0, 42.0)
-		var z := -250.0 - r.randf() * 70.0
-		var h := maxf(9.0, 58.0 * exp(-pow((x + 14.0) / 46.0, 2.0)) * r.randf_range(0.45, 1.0)) + r.randf() * 7.0
-		var s := Vector3(r.randf_range(6.0, 13.0), h, r.randf_range(6.0, 12.0))
-		var b := BoxMesh.new()
-		b.size = s
-		var at := Transform3D(Basis(Vector3.UP, r.randf_range(-0.2, 0.2)), Vector3(x, -20.0 + h * 0.5, z))
-		st.append_from(b, 0, at)
-		if r.randf() < 0.5:
-			b = BoxMesh.new()
-			b.size = Vector3(s.x * 0.55, h * 0.24, s.z * 0.55)
-			st.append_from(b, 0, at * Transform3D(Basis.IDENTITY, Vector3(0, h * 0.6, 0)))
-		for k in r.randi_range(1, 5):
-			var q := BoxMesh.new()
-			q.size = Vector3(r.randf_range(0.5, 1.7), 0.5, 0.2)
-			lit.append_from(q, 0, at * Transform3D(Basis.IDENTITY, Vector3(r.randf_range(-0.4, 0.4) * s.x, r.randf_range(-0.1, 0.42) * h, s.z * 0.5 + 0.1)))
-	for e in [[st, dark], [lit, Models.glow(Color("ffc27a"), 1.6)]]:
-		var m := MeshInstance3D.new()
-		m.mesh = (e[0] as SurfaceTool).commit()
-		m.material_override = e[1]
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		up.add_child(m)
+	var r := RandomNumberGenerator.new()
+	r.seed = 12
+	SoiCity.put(up, r)
 	for e in [[-34.0, -236.0, 80.0, 9.0], [6.0, -244.0, 100.0, 12.0], [36.0, -240.0, 62.0, 7.0]]:
 		plume(Vector3(e[0], -14.0, e[1]), e[2], e[3], Color(0.12, 0.115, 0.13), 26, 0.55)
 	# Flashes: soft discs behind the towers.

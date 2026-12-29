@@ -64,6 +64,11 @@ func up_to(_m: LiveMan, _called: String, at: Transform3D) -> Transform3D:
 	return at
 
 
+## What it has of its own in the top left corner of the screen (a goal), if anything.
+func corner() -> Rect2:
+	return Rect2()
+
+
 ## Something this place does when a scene says so. True if it knows the word.
 func cue(_what: String, _args := []) -> bool:
 	return false

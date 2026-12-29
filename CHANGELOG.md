@@ -2,6 +2,35 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.250 (Dec 29): Story scenes, ground battles and the firing range
+No new features again: the same scenes, fights and range, but they look and move better.
+
+**Story scenes**
+- **Rifles hang from one hand** when no enemy is near, in five different ways, and two men next to each other don't stand alike.
+- **A man's words** hang over his head wherever it is, also when he kneels, sits or goes down, and no longer over his face. The key hints and the V card stand under the goal instead of on it.
+- **Hunker's gun deck:** the walls and the floor are bolted plates with soot and real doors. The crew stands at parade for the inspection, and when he shouts everybody ducks, each in his own way.
+- **Jygat** behind Soi's landing place is a skyline of glass towers with lit windows, not a row of blue boxes. On the ledge over the city the guns and droids stand clear against the sky, and no crystal hangs in the air.
+- **The sky** over every battle map has no straight line at the horizon any more.
+- **The bunk room after the lost pods:** whoever talks is in the picture, and nobody fills the lens on his way out.
+- **The run to the shuttle:** one line comes after the other, so you can read them, and everybody runs when Dumpling says so. Clicking fast no longer leaves the General short of his place.
+- The lookout after Soi's mission stands on watch with his rifle up, Renn signs with his head in the picture, and the lid off the shuttle's engine is a real lid.
+
+**Ground battles**
+- **Numbers and words over a man who is hit** are small and stay the same size, in a kill shot as well as from high above. They stand over each other instead of on each other and no longer cover the man.
+- **The aim view** gets closer to the droid, and picks a side where nobody stands in the way. A gold arrow stands over the man who fires, squadmates close to the camera fade out, and a droid behind cover shows its outline.
+- **Marks on the ground** (moves, the path, cones) lie on the ground now: crates, walls and men stand in front of them. They have a thin dark rim, so you can see them on snow and sand.
+- **The ring under each man** is thin and soft instead of a thick hoop, and goes away when the camera comes down.
+- **Health bars** are narrower and make room for each other. A small crossed-out eye stands for a droid that hasn't seen you.
+- **Terminals, lockers and goals** have small signs of one size. A terminal shows its name when one of your men is near or you point at it.
+
+**Firing range**
+- **Your own shot** flashes at the muzzle, lights up the blaster and your gloves, kicks the blaster back and leaves a bolt you can see fly.
+- **A droid that is hit** throws sparks, loses its head or an arm and is thrown back. It used to sink down on the spot. The pieces stay in its own lane.
+- **Your hands:** the trigger finger lies through the guard, the E-5's power block lies on your palm while you load, and your hands stay on the blaster while you step up to the counter.
+- **The Z-6's barrels** turn on their own axis. They used to fly in a circle round the gun.
+- **The men in the other lanes** hold their carbines at the shoulder, not against the throat.
+- **White armour** behind the line no longer burns out in the light, and the worn shapes on the rack are darker than the blasters.
+
 ## v0.249 (Dec 29): The ship, the menus and Rook's night
 Again no new features: what was already there looks and moves better.
 

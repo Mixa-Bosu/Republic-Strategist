@@ -105,7 +105,11 @@ func _enter_tree() -> void:
 func build(args: Array) -> void:
 	later = "later" in args
 	rng.seed = 4
-	env.tonemap_exposure = 1.3
+	env.tonemap_exposure = 1.12 if not later else 1.3
+	if not later:
+		# (or the white armour under the lamps burns out)
+		env.glow_hdr_threshold = 1.25
+		env.glow_bloom = 0.0
 	env.ambient_light_color = Color("52647e") if not later else Color("3c4a60")
 	env.ambient_light_energy = 0.85 if not later else 0.7
 	env.fog_enabled = true
@@ -113,7 +117,7 @@ func build(args: Array) -> void:
 	env.fog_light_color = Color("0b1018")
 	env.fog_density = 0.008
 	env.fog_sky_affect = 0.0
-	rim = 0.75 if not later else 0.6
+	rim = 0.45 if not later else 0.6
 	sound = "room_reactor" if not later else "room_hall"
 	sound_db = -12.0 if not later else -15.0
 	_day = 1.0 if not later else 0.42
@@ -215,11 +219,34 @@ func _shell() -> void:
 	# both ends
 	for k in [-1.0, 1.0]:
 		d.box(Vector3(IN - OUT + 0.8, HIGH, 0.3), Vector3((IN + OUT) / 2.0, HIGH / 2.0, k * (LONG + 0.15)), wall)
-		d.box(Vector3(2.0, 2.5, 0.08), Vector3(1.9, 1.25, k * (LONG - 0.02)), dark)
+		var e := Bridge.Heap.new()
+		_shut(e, Vector3(1.9, 0, k * LONG), -k, dark, rib, plate)
+		e.lay(self)
 	d.lay(self)
 	sign_("4", Vector3(OUT + 0.02, 3.98, 0), 90.0, Color(0.72, 0.78, 0.86) * 0.8, 0.44)
 	sign_("3", Vector3(OUT + 0.02, 3.98, GUNS[0]), 90.0, Color(0.72, 0.78, 0.86) * 0.8, 0.44)
 	sign_("5", Vector3(OUT + 0.02, 3.98, GUNS[2]), 90.0, Color(0.72, 0.78, 0.86) * 0.8, 0.44)
+
+
+## The way to the next deck, shut: two leaves in a frame. `on` = which way it faces along z.
+func _shut(h: Bridge.Heap, at: Vector3, on: float, dark: Material, rib: Material, leaf: Material) -> void:
+	h.box(Vector3(2.0, 2.5, 0.08), at + Vector3(0, 1.25, 0.02 * on), dark)
+	for k in [-1.0, 1.0]:
+		h.box(Vector3(0.2, 2.72, 0.24), at + Vector3(k * 1.1, 1.36, 0.1 * on), rib)
+		h.box(Vector3(0.32, 0.26, 0.3), at + Vector3(k * 1.1, 0.13, 0.1 * on), dark)
+		h.box(Vector3(0.972, 2.42, 0.06), at + Vector3(k * 0.499, 1.23, 0.08 * on), leaf)
+		# (pressed panels, and a bar across that the bolts of the lock run in)
+		for e in [[0.5, 0.62], [1.87, 0.74]]:
+			h.box(Vector3(0.7, e[1], 0.03), at + Vector3(k * 0.52, e[0], 0.12 * on), leaf)
+			h.box(Vector3(0.56, 0.035, 0.02), at + Vector3(k * 0.52, e[0], 0.14 * on), dark)
+		h.box(Vector3(0.93, 0.22, 0.05), at + Vector3(k * 0.5, 1.16, 0.125 * on), rib)
+		h.box(Vector3(0.05, 2.3, 0.012), at + Vector3(k * 0.045, 1.23, 0.112 * on), hazard(0.16))
+	h.box(Vector3(2.4, 0.24, 0.26), at + Vector3(0, 2.62, 0.11 * on), rib)
+	h.box(Vector3(1.5, 0.07, 0.03), at + Vector3(0, 2.56, 0.24 * on), hazard(0.18))
+	h.box(Vector3(0.26, 0.14, 0.09), at + Vector3(0, 1.16, 0.16 * on), dark)
+	h.box(Vector3(0.24, 0.36, 0.08), at + Vector3(1.42, 1.32, 0.05 * on), dark)
+	shiny(Vector3(0.15, 0.09, 0.012), at + Vector3(1.42, 1.41, 0.095 * on), Color(1.0, 0.36, 0.18), 1.3)
+	shiny(Vector3(0.3, 0.035, 0.02), at + Vector3(0, 2.68, 0.245 * on), Color(1.0, 0.36, 0.18), 1.5)
 
 
 ## The field over a gun port, and the row of lamps that says it's there.
@@ -436,25 +463,70 @@ func _things() -> void:
 		_scar()
 
 
-## What the new paint doesn't quite hide: soot, on the deck and up the wall.
+## Where she burnt: the old mark on the deck and up the wall, and new plates
+## over the middle of it.
 func _scar() -> void:
-	# (new plates where the old ones went, in paint a shade too clean)
-	var clean := worn(Color("66717d"), 1.6, 0.8, 0.5, 0.12, 0.0)
-	for e in [[Vector3(2.5, 0.02, 1.7), Vector3(-0.35, 0.006, -2.75), Vector3(0, 2, 0)], [Vector3(1.5, 0.02, 1.5), Vector3(0.9, 0.005, 2.0), Vector3(0, -1.5, 0)], [Vector3(0.03, 1.9, 0.9), Vector3(OUT + 0.02, 2.0, -2.45), Vector3(1.5, 0, 0)]]:
-		box(e[0], e[1], clean, null, e[2])
-	for e in [[Vector3(-0.5, 0.019, -2.5), Vector3(-90, 20, 0), Vector2(4.2, 3.6), 0.85], [Vector3(-0.2, 0.014, 0.7), Vector3(-90, -50, 0), Vector2(2.4, 2.0), 0.5], [Vector3(OUT + 0.02, 2.3, -2.55), Vector3(0, 90, 0), Vector2(1.6, 3.4), 0.6]]:
-		var q := QuadMesh.new()
-		q.size = e[2]
-		var n := MeshInstance3D.new()
-		n.mesh = q
-		var m := BattleFx.paint("smoke_b", Color(0.02, 0.018, 0.016, e[3]), false)
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-		m.render_priority = 1
-		n.material_override = m
-		n.position = e[0]
-		n.rotation_degrees = e[1]
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(n)
+	for e in [[Vector3(-0.42, 0.012, -2.72), 20.0, 0.0, Vector2(5.6, 4.6), 0.85], [Vector3(0.75, 0.012, 1.95), -50.0, 0.0, Vector2(3.7, 3.5), 0.6], [Vector3(OUT + 0.012, 2.1, -2.5), 0.0, 90.0, Vector2(2.6, 4.4), 0.7]]:
+		_soot(e[0], e[1], e[2], e[3], e[4])
+	_patch(Transform3D(Basis(Vector3.UP, 0.035), Vector3(-0.35, 0.0, -2.75)), Vector2(2.5, 1.7), 2, 2)
+	_patch(Transform3D(Basis(Vector3.UP, -0.026), Vector3(0.9, 0.01, 2.0)), Vector2(1.5, 1.5), 1, 2)
+	_patch(Transform3D(Basis(Vector3(0, 0, 1), -PI / 2.0), Vector3(OUT, 2.0, -2.45)), Vector2(1.9, 0.9), 2, 1)
+	# (it comes through the new paint)
+	_soot(Vector3(-0.6, 0.024, -2.6), -35.0, 0.0, Vector2(3.0, 2.4), 0.3)
+
+
+## A burn mark: flat on the deck, or with `wall` turned that far to stand on one.
+func _soot(at: Vector3, turn: float, wall: float, size: Vector2, much: float) -> void:
+	var q := QuadMesh.new()
+	q.size = size
+	var n := MeshInstance3D.new()
+	n.mesh = q
+	var m := BattleFx.paint("smoke_b", Color(0.02, 0.018, 0.016, much), false, false)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	m.render_priority = 1
+	n.material_override = m
+	n.position = at
+	n.rotation_degrees = Vector3(0, wall, turn) if wall != 0.0 else Vector3(-90, turn, 0)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+
+
+## Plates welded on side by side, `across` by `down` of them, bolted at the corners.
+func _patch(at: Transform3D, size: Vector2, across: int, down: int) -> void:
+	var up := Node3D.new()
+	up.transform = at
+	add_child(up)
+	var weld := worn(Color("181c21"), 0.8, 0.7, 0.55, 0.3, 0.0)
+	var paints := [worn(Color("4d5865"), 1.5, 0.75, 0.45, 0.42, 0.0), worn(Color("55616e"), 1.3, 0.6, 0.45, 0.42, 0.0)]
+	var h := Bridge.Heap.new()
+	h.box(Vector3(size.x + 0.07, 0.014, size.y + 0.07), Vector3(0, 0.007, 0), weld)
+	var one := Vector2(size.x / across, size.y / down)
+	var bolts: Array[Transform3D] = []
+	for i in across:
+		for k in down:
+			var mid := Vector3((i + 0.5) * one.x - size.x / 2.0, 0.011, (k + 0.5) * one.y - size.y / 2.0)
+			h.box(Vector3(one.x - 0.022, 0.018, one.y - 0.022), mid, paints[(i + k) % 2])
+			for a: float in [-1.0, 0.0, 1.0]:
+				for b: float in [-1.0, 1.0]:
+					bolts.append(Transform3D(Basis(Vector3.UP, a * 0.7 + b), mid + Vector3(a * (one.x / 2.0 - 0.07), 0.012, b * (one.y / 2.0 - 0.07))))
+	h.lay(up)
+	var c := CylinderMesh.new()
+	c.top_radius = 0.015
+	c.bottom_radius = 0.019
+	c.height = 0.008
+	c.radial_segments = 6
+	c.rings = 0
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = c
+	mm.instance_count = bolts.size()
+	for i in bolts.size():
+		mm.set_instance_transform(i, bolts[i])
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = worn(Color("2c333b"), 0.5, 0.5, 0.45, 0.6, 0.0)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	up.add_child(n)
 
 
 # ---------------------------------------------------------------- light
@@ -462,7 +534,7 @@ func _scar() -> void:
 func _lights() -> void:
 	for e in [[-6.4, 0], [-2.1, 1], [2.3, 2], [6.6, 0]]:
 		var at := Vector3(1.7, HIGH - 0.42, e[0])
-		lamp_pair(at, 5.2, 2.6, e[1], Color("ff2614"), 7.4)
+		lamp_pair(at, 3.4 if not later else 5.2, 2.6, e[1], Color("ff2614"), 7.4)     # (white armour burns out under more)
 		box(Vector3(1.3, 0.07, 0.3), at + Vector3(0, 0.12, 0), panes[e[1]])
 		box(Vector3(1.4, 0.1, 0.4), at + Vector3(0, 0.19, 0), worn(Color("262c34"), 1.2, 0.6, 0.5, 0.4, 0.0))
 	for z in [-7.3, -4.6, -1.2]:
@@ -512,7 +584,7 @@ func _wreckage() -> void:
 		q.size = e[2]
 		var n := MeshInstance3D.new()
 		n.mesh = q
-		var m := BattleFx.paint("smoke_b", Color(0.012, 0.011, 0.010, e[3]), false)
+		var m := BattleFx.paint("smoke_b", Color(0.012, 0.011, 0.010, e[3]), false, false)
 		m.render_priority = 1
 		n.material_override = m
 		n.position = e[0]
@@ -531,6 +603,10 @@ func _set_ablaze() -> void:
 	_want_day = 0.0
 	_day = 0.12
 	_red = 1.0
+	env.tonemap_exposure = 1.3
+	env.glow_hdr_threshold = 1.0
+	env.glow_bloom = 0.05
+	rim = 0.75
 	_want_red = 1.0
 	env.fog_light_color = Color("35160a")
 	env.fog_density = 0.03
@@ -634,7 +710,7 @@ func _plan() -> void:
 	camera("smoke", Vector3(6.85, 2.05, -7.7), Vector3(4.35, 0.95, -4.95), 52.0)
 	camera("hosed", Vector3(6.55, 1.85, -8.3), Vector3(5.65, 0.75, -4.0), 48.0)
 	camera("after", Vector3(5.06, 2.1, -3.0), Vector3(5.62, 0.72, -6.8), 48.0)
-	camera("after_close", Vector3(6.35, 1.12, -6.45), Vector3(5.05, 0.74, -7.3), 40.0)
+	camera("after_close", Vector3(6.35, 0.98, -6.45), Vector3(5.16, 0.63, -7.22), 30.0)
 	camera("scar", Vector3(3.3, 2.15, -4.3), Vector3(-0.9, 0.75, -1.7), 46.0)
 	camera("breech_two", Vector3(1.75, 1.75, -2.5), Vector3(-1.05, 1.25, 0.05), 48.0)
 	camera("tin", Vector3(-0.72, 1.36, 0.22), Vector3(-1.28, 1.09, -0.10), 34.0)

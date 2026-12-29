@@ -51,6 +51,7 @@ extends Control
 ##   [talk ID LABEL]            E: the story goes on from LABEL. It has to stand at a
 ##                              [wait_talk ELSE] (ELSE: where it goes with nobody to ask)
 ##   [sneak on|off]             C or Ctrl gets you down low
+##   [ease on|off]              no enemy near: who has a rifle lets it hang from one hand
 ##   [pull ID MARK line]        he takes you by the shoulder, back to there
 ##   [keep]                     the place stays when the story ends
 ##   [double SECS 0.6]          a headache: you see everything twice, sliding apart
@@ -71,8 +72,11 @@ const PLACES := "res://scripts/live/places/%s.gd"
 const PREFS := "user://ui.cfg"
 const FOV_EYES := 72.0
 const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "follow", "stay", "face", "look", "clip", "brace", "salute", "chuckle", "pose", "helmet", "gun", "carry", "prop", "comms", "gone",
-	"do", "after", "meanwhile", "pace", "as", "keep", "sound", "double", "chat", "talk", "sneak", "pull"]
+	"do", "after", "meanwhile", "pace", "as", "keep", "sound", "double", "chat", "talk", "sneak", "ease", "pull"]
 const OF_MEN := ["put", "walk", "run", "follow", "stay", "face", "look", "clip", "brace", "salute", "chuckle", "pose", "helmet", "gun", "carry", "comms", "gone", "chat", "talk", "pull"]      # (his name comes first)
+## Orders that one of the same kind takes the place of: where he goes, how he
+## stands, what he looks at.
+const INSTEAD := {"put": "goes", "walk": "goes", "run": "goes", "follow": "goes", "stay": "goes", "pose": "pose", "look": "look"}
 const CLONE := 1.8
 const MEN_LAYER := 1 << 9            # what the men are drawn on besides the first layer
 const TAKES_OVER := 1.1              # seconds after you let go of the keys that the scene walks you again
@@ -149,7 +153,8 @@ var alert := false:                  # the alarm goes: nobody stands about with 
 			alert = on
 			for m: LiveMan in men.values():
 				m.stood = minf(m.stood, randf_range(0.1, 1.4))
-var _later: Array = []               # [seconds, command, words]
+var at_ease := false                    # nothing to fear: rifles hang from one hand
+var _later: Array = []               # [seconds, command, words, when it was told]
 var _bound := {}                     # who's on his way to a mark: [the mark, whether he has made sure it's free]
 var _done := {}                      # cues that have run their course
 var _t := 0.0
@@ -374,6 +379,15 @@ static func _keep(what: String, value: Variant) -> void:
 	f.save(PREFS)
 
 
+## The place may have its goal in that corner: the keys and the card go under it.
+func _under_corner() -> void:
+	var plate := place.corner() if place != null else Rect2()
+	var at := Vector2(plate.position.x, plate.end.y + 10.0) if plate.has_area() else Vector2(18, 18)
+	_hint.position = at
+	_card.position = at
+	LiveBox.taken[0] = plate.grow(10.0) if plate.has_area() else Rect2()
+
+
 func _show_card(row: Array) -> void:
 	_card_says.text = String(row[0][1])
 	for c in _card_rows.get_children():
@@ -427,7 +441,7 @@ func _hints() -> void:
 		var l := UITheme.label(e[1], 15)
 		l.add_theme_font_override("font", UITheme.font(600))
 		l.add_theme_color_override("font_outline_color", Color(0, 0.05, 0.1, 0.8))
-		l.add_theme_constant_override("outline_size", 5)
+		l.add_theme_constant_override("outline_size", 7)
 		_hint.add_child(l)
 	_hint_fade = 9.0
 	if locked or row.is_empty():
@@ -542,6 +556,7 @@ func _down() -> void:
 	_spoke = null
 	_plan = null
 	_pace = 1.0
+	at_ease = false
 	_meanwhile = false
 	_shake = [0.0, 0.0, 1.0]
 	_double = [0.0, 0.0, 1.0]
@@ -552,7 +567,7 @@ func _down() -> void:
 	# card's time goes on there)
 	_card.visible = false
 	_hint.visible = false
-	LiveBox.taken = Rect2()
+	LiveBox.taken.fill(Rect2())
 	if place != null:
 		_vp.remove_child(place)
 		place.queue_free()
@@ -681,6 +696,7 @@ static func dressed(who: String, look: String, armed := false) -> TrooperRig:
 	var rig := TrooperRig.create(CLONE, Color.WHITE, Guns.plain(look) if look.begins_with("clone_unassigned") else look, armed)
 	rig.anim_set = "hub"
 	rig.anim = "gest/idle_neutral"
+	rig.libs = ["title"]
 	rig.set_meta("who", who)
 	return rig
 
@@ -951,7 +967,7 @@ func run(what: String, words: Array) -> void:
 			place.cue(a0, words.slice(1))
 			cue.emit(a0, words.slice(1))
 		"after":
-			_later.append([float(a0), a1, words.slice(2)])
+			_later.append([float(a0), a1, words.slice(2), _t])
 		"meanwhile":
 			_meanwhile = true
 		"pace":
@@ -969,6 +985,11 @@ func run(what: String, words: Array) -> void:
 		"sneak":
 			walkabout.sneak = a0 != "off"
 			_hints()
+		"ease":
+			at_ease = a0 != "off"
+			for m: LiveMan in men.values():
+				if m.armed():
+					m.stood = minf(m.stood, randf_range(0.2, 3.0))
 		"pull":
 			pulled(a0, a1, " ".join(words.slice(2)))
 		"double":
@@ -991,16 +1012,37 @@ func run(what: String, words: Array) -> void:
 ## fast is there before they are.
 func told(what: String, words: Array) -> void:
 	if what in ["put", "gone"] and not words.is_empty():
-		var who := Array(filled(String(words[0])).split(",")).map(func(w): return key(String(w)))
-		for e in _later.duplicate():
-			if not (e[1] in OF_MEN) or (e[2] as Array).is_empty():
-				continue
-			var left := Array(String(e[2][0]).split(",")).filter(func(w): return not (key(filled(String(w))) in who))
-			if left.is_empty():
-				_later.erase(e)
-			else:
-				e[2] = [",".join(left)] + (e[2] as Array).slice(1)
+		_drops(filled(String(words[0])))
+	else:
+		_instead(what, words, _t)
 	run(what, words)
+
+
+## What he was told before `at` and hasn't begun yet he leaves, if this is
+## something else of the same kind. (What the script says in one go keeps its
+## own times: [after 3 walk ...], [walk ...].)
+func _instead(what: String, words: Array, at: float) -> void:
+	if INSTEAD.has(what) and not words.is_empty():
+		_drops(filled(String(words[0])), INSTEAD[what], at)
+
+
+## These men's orders that are still to come: of this kind ("": all of them),
+## told before `at`.
+func _drops(ids: String, kind := "", at := INF) -> void:
+	var who := Array(ids.split(",")).map(func(w): return key(String(w)))
+	for e in _later.duplicate():
+		if not (e[1] in OF_MEN) or (e[2] as Array).is_empty() or float(e[3]) >= at or kind != "" and INSTEAD.get(e[1], "") != kind:
+			continue
+		var all := String(e[2][0]).split(",")
+		var left := Array(all).filter(func(w): return not (key(filled(String(w))) in who))
+		if left.size() == all.size():
+			continue
+		if left.is_empty() or kind != "" and e[1] == "put":
+			_later.erase(e)
+			if kind != "" and e[1] == "put":
+				run(e[1], e[2])      # (that's where he goes from)
+		else:
+			e[2] = [",".join(left)] + (e[2] as Array).slice(1)
 
 
 ## The dark comes down: what was still to come in that scene doesn't any more.
@@ -1362,7 +1404,7 @@ func pulled(id: String, mark: String, text := "") -> void:
 
 ## How far over the deck his words hang: he may be sat down, or on his knees.
 func _head_high(m: LiveMan) -> float:
-	return m.man.bone_at("head").y - m.rig.global_position.y + 0.34 if m.man != null and m.man.skeleton() != null else 2.0
+	return m.head().y - m.rig.global_position.y + 0.24 if m.man != null and m.man.skeleton() != null else 2.0
 
 
 func _box_of(m: LiveMan) -> LiveBox:
@@ -1512,7 +1554,7 @@ func _heads(but: LiveMan) -> PackedVector3Array:
 	for m: LiveMan in men.values():
 		if m == but or m.man == null or m.man.skeleton() == null or not m.rig.is_visible_in_tree():
 			continue
-		var h := m.man.bone_at("head") + Vector3(0, 0.12, 0)         # (the middle of a helmet)
+		var h := m.head()
 		var on := into * h
 		if on.z < -0.3:
 			var p := cam.unproject_position(h) * over.size / Vector2(_vp.size)
@@ -1521,7 +1563,7 @@ func _heads(but: LiveMan) -> PackedVector3Array:
 
 
 func _step_lines(delta: float) -> void:
-	LiveBox.taken = Rect2(_card.position, _card.size).grow(10.0) if _card.visible else Rect2()
+	LiveBox.taken[1] = Rect2(_card.position, _card.size).grow(10.0) if _card.visible else Rect2()
 	for b: LiveBox in _boxes:
 		b.tick(delta, cam, over.size, Vector2(_vp.size), PackedVector3Array() if b.over else _heads(b.man))
 		if b != _line and not b.over and b.done():
@@ -1696,8 +1738,9 @@ func step(delta: float) -> void:
 	_t += delta
 	for e in _later.duplicate():
 		e[0] = float(e[0]) - delta
-		if float(e[0]) <= 0.0:
+		if float(e[0]) <= 0.0 and _later.has(e):
 			_later.erase(e)
+			_instead(e[1], e[2], e[3])
 			run(e[1], e[2])
 	place.tick(delta)
 	_settle()
@@ -1716,6 +1759,7 @@ func step(delta: float) -> void:
 	_hint_fade -= delta
 	_hint.modulate.a = clampf(_hint_fade / 1.5, 0.0, 1.0) * 0.9 * (1.0 - _black())
 	_hint.visible = _hint_fade > 0.0
+	_under_corner()
 	_card_comes()
 	_step_card(delta)
 

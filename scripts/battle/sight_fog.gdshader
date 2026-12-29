@@ -10,7 +10,7 @@ uniform vec2 tiles = vec2(14.0, 9.0);
 uniform float cell = 1.7;
 uniform float strength = 0.0;
 uniform vec3 shade = vec3(0.035, 0.075, 0.125);
-uniform vec3 line = vec3(0.31, 0.76, 1.0);
+uniform vec3 line = vec3(0.74, 0.79, 0.82);     // (not the blue of where a man can walk)
 uniform sampler2D lit : filter_linear, repeat_disable, hint_default_black;
 uniform float glow = 0.0;                        // at night: how much of the shade a lamp takes away
 uniform float thick = 0.60;                      // how much of the unseen ground the shade hides
@@ -59,7 +59,7 @@ void fragment() {
 	float dark = (1.0 - smoothstep(0.28, 0.72, k)) * out_there;
 	// (Where a lamp burns the ground shows a little, whoever is looking.)
 	dark *= 1.0 - glow * texture(lit, t / tiles).r * step(length(off), 0.01);
-	// Where sight ends runs a thin line of light, as on the panes.
+	// Where sight ends runs a thin, pale line.
 	float w = max(fwidth(k), 0.0001);
 	float edge = (1.0 - smoothstep(0.0, 1.6, abs(k - 0.5) / w)) * out_there * step(length(off), 0.01);
 	// Fine slanting lines in it, so it reads as "nobody is looking" and not as
@@ -78,6 +78,6 @@ void fragment() {
 		hide = max(hide * (0.86 + 0.24 * d), air);
 	}
 	edge *= strength;
-	ALBEDO = mix(col, line, edge * 0.85);
-	ALPHA = clamp(max(hide, edge * 0.45), 0.0, 1.0);
+	ALBEDO = mix(col, line, edge * 0.6);
+	ALPHA = clamp(max(hide, edge * 0.3), 0.0, 1.0);
 }

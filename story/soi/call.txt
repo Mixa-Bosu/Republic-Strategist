@@ -7,6 +7,7 @@
 [view room only]
 [music stop 1.0]
 [fade out 0.0]
+[ease on]
 [put m1 door1 gun]
 [put m2 guard gun]
 [put m3 drums]

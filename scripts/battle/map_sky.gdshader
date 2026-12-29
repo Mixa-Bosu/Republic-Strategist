@@ -21,7 +21,7 @@ void sky() {
 	float el = asin(clamp(d.y, -1.0, 1.0));
 	float az = atan(d.x, d.z);
 	float u = 0.5 - (az - sun_yaw) / TAU;
-	float up = clamp(el / (PI * 0.5), 0.004, 0.997);
+	float up = clamp(abs(el) / (PI * 0.5), 0.0005, 0.997);   // (mirrored under the horizon: one row held there draws every star out into a streak)
 	vec3 c = textureLod(pano, vec2(u, 1.0 - up), 0.0).rgb;
 	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	c = max(mix(vec3(l), c, sat), vec3(0.0));
@@ -33,7 +33,9 @@ void sky() {
 	vec3 hc = haze * (1.0 + toward);
 	c = mix(c, hc, hz);
 	if (d.y < 0.0) {
-		c = mix(hc, below, smoothstep(0.0, 0.2, -d.y) * (1.0 - 0.5 * sea));
+		// (blended from the sky's own colour: going straight to the haze leaves a line round the horizon)
+		c = mix(c, hc, smoothstep(0.0, 0.05, -d.y));
+		c = mix(c, below, smoothstep(0.0, 0.2, -d.y) * (1.0 - 0.5 * sea));
 	}
 	COLOR = c;
 }

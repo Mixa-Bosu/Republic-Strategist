@@ -42,7 +42,7 @@ extends LiveSet
 ##
 ## Cameras: one in the corner of every room, and for a talk
 ##   table table_low table_far war_low down window desk bank bank_2 box call | hall_door | cards marker_bunk boots
-##   cider_bunk cider_side finch_bunk bunks_door mirror | exam scan screen screen_men | cell cell_low cell_out cell_in | seats
+##   cider_bunk cider_side finch_bunk bunk_talk bunks_door mirror | exam scan screen screen_men | cell cell_low cell_out cell_in | seats
 ##   seats_front yards | hatch mess_table
 ##
 ## What it does ([do ...]):
@@ -889,8 +889,9 @@ func _cameras() -> void:
 	camera("boots", ax(-3.0, 12.7, 1.6), ax(-1.72, 14.12, 2.25), 50.0)
 	camera("mirror", ax(6.0, 12.75, 1.68), ax(4.72, 14.35, 1.38), 46.0)
 	camera("cider_bunk", ax(-3.01, 11.7, 1.85), ax(-4.91, 14.3, 1.0), 52.0)
-	camera("cider_side", ax(-2.78, 13.2, 1.6), ax(-4.93, 13.95, 1.02), 47.0)
+	camera("cider_side", ax(-3.12, 13.35, 1.6), ax(-5.0, 13.62, 1.02), 52.0)
 	camera("finch_bunk", ax(-3.75, 12.7, 1.72), ax(-2.4, 14.4, 1.15), 52.0)
+	camera("bunk_talk", ax(-2.05, 12.75, 1.68), ax(-2.78, 14.15, 1.2), 50.0)      # (one stands at Finch's bunk, one sits on the one below)
 	camera("bunks_door", ax(-2.9, 11.5, 1.8), ax(0.8, 12.75, 1.35), 50.0)
 	camera("exam", ax(1.75, 18.75, 1.7), ax(-0.2, 17.72, 1.08), 50.0)
 	camera("scan", ax(2.75, 18.35, 1.9), ax(0.95, 19.75, 1.15), 52.0)

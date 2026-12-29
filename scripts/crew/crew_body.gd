@@ -41,6 +41,7 @@ const HEEL := 0.06            # metres from his ankle back to his heel, and on t
 const TOES := 0.17
 const BALL := 0.11
 const NECK := [0.8, 0.25]     # radians his face turns off his chest freely, and how much further it gives after that
+const CRANE := 1.15           # radians his neck bends off his chest at most, whichever way, for a look (his clip alone may go further)
 ## A shake of his head that's meant to be seen, by the clip it goes with: degrees
 ## to a side, seconds, how many times there and back. (On their own the clips
 ## turn a head three to eight degrees, and once.)
@@ -122,6 +123,8 @@ var _fresh := true
 var _last_f := 0               # the frame he was last posed in
 var _pelvis := -1
 var _neck: Array = []         # [bone, share of the look]
+var _clip_neck: Array[Quaternion] = []    # those bones as the clip has them ...
+var _full_neck: Array[Quaternion] = []    # ... and with all of the look
 var _back := -1
 var _arms: Array = []         # [upper arm, forearm] of each
 var _lead := 0.0              # radians his shoulders are ahead of his hips
@@ -779,6 +782,10 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	if absf(yaws) + absf(nod) + absf(keeps.z) < 0.01:
 		return
 	yaws = _as_far(sk, world, me, yaws)
+	_clip_neck.resize(_neck.size())
+	_full_neck.resize(_neck.size())
+	for i in _neck.size():
+		_clip_neck[i] = sk.get_bone_pose_rotation(_neck[i][0])
 	for e in _neck:
 		_twist(sk, world, e[0], Quaternion(Vector3.UP, yaws * float(e[1])))
 	# (up or down the way his face is now, or it tips him sideways)
@@ -787,6 +794,41 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	var level := smoothstep(0.1, 0.6, Vector2(ahead.x, ahead.z).length())      # (doing push-ups he has no up or down)
 	if level > 0.0:
 		_twist(sk, world, h, Quaternion(ahead.normalized(), keeps.z * level) * Quaternion(Vector3(ahead.z, 0, -ahead.x).normalized(), nod * level))
+	_no_further(sk)
+
+
+## A man bent over his knee has his neck bent back already: looking up at
+## somebody on top of that would break it. He looks as far as it goes: CRANE, or
+## as far as his clip alone bends it.
+func _no_further(sk: Skeleton3D) -> void:
+	if _neck.size() < 4 or _crane(sk) <= CRANE:
+		return
+	for i in _neck.size():
+		_full_neck[i] = sk.get_bone_pose_rotation(_neck[i][0])
+	_look_part(sk, 0.0)
+	var most := maxf(CRANE, _crane(sk) + 0.01)
+	_look_part(sk, 1.0)
+	if _crane(sk) <= most:
+		return
+	var part := 0.5
+	var step := 0.25
+	for k in 6:
+		_look_part(sk, part)
+		part += step if _crane(sk) <= most else -step
+		step *= 0.5
+
+
+func _look_part(sk: Skeleton3D, part: float) -> void:
+	for i in _neck.size():
+		sk.set_bone_pose_rotation(_neck[i][0], _clip_neck[i].slerp(_full_neck[i], part))
+
+
+## How far his head is bent and turned off his chest (radians).
+func _crane(sk: Skeleton3D) -> float:
+	var c: int = _neck[1][0]
+	var h: int = _neck[-1][0]
+	var rest := sk.get_bone_global_rest(c).basis.get_rotation_quaternion().inverse() * sk.get_bone_global_rest(h).basis.get_rotation_quaternion()
+	return rest.angle_to(sk.get_bone_global_pose(c).basis.get_rotation_quaternion().inverse() * sk.get_bone_global_pose(h).basis.get_rotation_quaternion())
 
 
 ## How far he gets round to it. A man who holds his rifle ready stands with his

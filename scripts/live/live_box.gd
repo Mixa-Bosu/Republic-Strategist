@@ -8,8 +8,10 @@ extends Control
 
 const WIDE := 340.0
 const EDGE := 16.0
-static var taken := Rect2()  # a corner of the picture with something else in it (the card that explains V)
+static var taken: Array[Rect2] = [Rect2(), Rect2()]  # corners of the picture with something else in them (the goal, the card that explains V)
 const OVER := 13.0           # how far over the point it hangs
+const OVER_HEAD := 0.26      # metres from the middle of his head up to that point
+const BOBS := 0.06           # metres his head goes up and down as he walks: more than that and he gets up, or goes down
 const HOLD := 1.15           # seconds a line stays once he's said it ...
 const HOLD_LETTER := 0.013   # ... and this much more for every letter
 const CPS := 32.0
@@ -34,6 +36,7 @@ var _at := Vector2.INF       # where it is now: it glides after him
 var _fade := 0.0
 var _off := false            # he's out of the picture
 var _tall := 1.98
+var _head := Vector3.INF     # from his boots to the middle of his head, without the bobbing of his steps
 var _spot := -1              # where it hangs: SPOTS, or -1 for not known yet
 var _along := 0.0            # out of the picture: how far along the edge from where he is
 var _from := Vector3.INF     # where the camera was
@@ -64,6 +67,7 @@ func say(his: LiveMan, voice: String, shown: String, colour: Color, text: String
 	hush()
 	man = his
 	_tall = high
+	_head = Vector3.INF
 	_name.text = shown
 	_name.visible = shown != ""
 	_name.add_theme_color_override("font_color", colour.lerp(UITheme.TEXT, 0.25))
@@ -128,6 +132,7 @@ func tick(delta: float, cam: Camera3D, shown: Vector2, picture: Vector2, heads :
 	if cam.global_position.distance_to(_from) > 1.5:
 		# (another camera: a new spot at once, he's somewhere else in the picture)
 		_at = Vector2.INF
+		_head = Vector3.INF
 		_spot = -1
 		_along = 0.0
 		_look = 0.0
@@ -138,10 +143,19 @@ func tick(delta: float, cam: Camera3D, shown: Vector2, picture: Vector2, heads :
 		_fade = 0.0
 		modulate.a = 0.0
 		_at = Vector2.INF
+		_head = Vector3.INF
 		_spot = -1
 		_look = 0.0
 	var head := man.rig.global_position + Vector3(0, _tall, 0)
-	if man.pose != "":
+	if man.man != null and man.man.skeleton() != null:
+		# (wherever it is: he kneels, sits, leans over something)
+		var now := man.head() - man.rig.global_position
+		var by := maxf(0.0, now.distance_to(_head) - BOBS) if _head != Vector3.INF else 0.0
+		_head = now if _head == Vector3.INF else _head.lerp(now, 1.0 - exp(-(4.0 + 60.0 * by) * delta))
+		if by > BOBS and _spot >= 0:
+			_look = maxf(_look, 0.2)       # (it stays on the side of him it's on till he's there)
+		head = man.rig.global_position + _head + Vector3(0, OVER_HEAD, 0)
+	elif man.pose != "":
 		# (he lies there: over his head, not over his belt)
 		var e := man.eyes()
 		if Vector2(e.x - man.rig.position.x, e.z - man.rig.position.z).length() > 0.45:
@@ -155,8 +169,8 @@ func tick(delta: float, cam: Camera3D, shown: Vector2, picture: Vector2, heads :
 	_box.reset_size()
 	var s := _box.size
 	var m := shown.y / 2.0 / tan(deg_to_rad(cam.fov * 0.5)) / maxf(0.2, -on.z)      # how many pixels a metre is
-	var face := p + Vector2(0, 0.3 * m)
-	_off = behind or p.x < -20.0 or p.x > shown.x + 20.0 or face.y < 40.0
+	var face := p + Vector2(0, OVER_HEAD * m)
+	_off = behind or not Rect2(Vector2.ZERO, shown).grow(-14.0 if _off else 6.0).has_point(face)
 	var to: Vector2
 	if _off:
 		# (he's out of the picture: at the edge he's behind, up or down it to
@@ -221,12 +235,13 @@ func _at_edge(p: Vector2, s: Vector2, shown: Vector2, side: bool, along: float) 
 
 func _inside(at: Vector2, s: Vector2, shown: Vector2) -> Vector2:
 	at = Vector2(clampf(at.x, EDGE, maxf(EDGE, shown.x - s.x - EDGE)), clampf(at.y, 62.0, maxf(62.0, shown.y - s.y - 90.0)))
-	if taken.has_area() and Rect2(at, s).intersects(taken):
-		# (beside it or below, whichever is nearer)
-		if taken.end.x - at.x < taken.end.y - at.y:
-			at.x = taken.end.x
-		else:
-			at.y = taken.end.y
+	for r in taken:
+		if r.has_area() and Rect2(at, s).intersects(r):
+			# (beside it or below, whichever is nearer)
+			if r.end.x - at.x < r.end.y - at.y:
+				at.x = r.end.x
+			else:
+				at.y = r.end.y
 	return at
 
 
@@ -259,7 +274,9 @@ func _draw_tip() -> void:
 	if _box.size.x < 20.0:
 		return
 	var r := Rect2(_box.position, _box.size)
-	if _off or _spot >= BESIDE_R and _spot != UNDER:
+	# (his head is over the top of the picture, or under it: it points there)
+	var level := _off and _tip.x > 0.0 and _tip.x < size.x
+	if _off and not level or not _off and _spot >= BESIDE_R and _spot != UNDER:
 		var left := _tip.x < r.get_center().x if _off else _spot == BESIDE_R or _spot == HIGH_R
 		var x := r.position.x if left else r.end.x
 		var d := -1.0 if left else 1.0
@@ -267,7 +284,7 @@ func _draw_tip() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(x, y - 9), Vector2(x, y + 9), Vector2(x + 12.0 * d, y)]), UITheme.LINE)
 		return
 	var x := clampf(_tip.x, r.position.x + 18.0, r.end.x - 18.0)
-	var up := -1.0 if not _off and _spot == UNDER else 1.0
+	var up := -1.0 if level and _tip.y < r.position.y or not _off and _spot == UNDER else 1.0
 	var y := r.position.y + 1.0 if up < 0.0 else r.end.y - 1.0
 	draw_colored_polygon(PackedVector2Array([Vector2(x - 9, y), Vector2(x + 9, y), Vector2(x, y + 13 * up)]), UITheme.LINE)
 	draw_colored_polygon(PackedVector2Array([Vector2(x - 6.5, y - 1.5 * up), Vector2(x + 6.5, y - 1.5 * up), Vector2(x, y + 9.5 * up)]), Color(UITheme.PANEL, 1.0))

@@ -154,12 +154,17 @@ static func _far_height(shape: String, high: float, noise: FastNoiseLite, big: F
 			return lerpf(h, h * 0.6 + (n * 0.5 + 0.5) * high * smoothstep(0.0, 130.0, o + 10.0), m)
 
 
-## A ring of land from the edge of the near ground out into the haze.
-static func _country(key: String, w: Dictionary, noise: FastNoiseLite, flat: Vector2) -> MeshInstance3D:
+static func _far_noise(noise: FastNoiseLite) -> FastNoiseLite:
 	var big := FastNoiseLite.new()
 	big.seed = noise.seed + 31
 	big.frequency = 0.0085
 	big.fractal_octaves = 4
+	return big
+
+
+## A ring of land from the edge of the near ground out into the haze.
+static func _country(key: String, w: Dictionary, noise: FastNoiseLite, flat: Vector2) -> MeshInstance3D:
+	var big := _far_noise(noise)
 	var out: Array[float] = [-1.4]
 	var step := 2.4
 	while out[-1] < REACH - EDGE:
@@ -525,7 +530,9 @@ static func crystal(key: String, h: float, rng: RandomNumberGenerator) -> Node3D
 	return n
 
 
-static func _crystals(root: Node3D, w: Dictionary, noise: FastNoiseLite, flat: Vector2, inner: Vector2, rng: RandomNumberGenerator, free: Callable) -> void:
+## ground: ground.call(x, z) = how high the land is there, NAN where none should
+## stand. Without it the far ones stand at 0, on a battle map's level country.
+static func _crystals(root: Node3D, w: Dictionary, noise: FastNoiseLite, flat: Vector2, inner: Vector2, rng: RandomNumberGenerator, free: Callable, ground := Callable()) -> void:
 	var c: Array = w.crystals
 	var key := "christophsis" if w == WORLDS.christophsis else "mygeeto"
 	var sets := [[], [], [], []]
@@ -533,21 +540,36 @@ static func _crystals(root: Node3D, w: Dictionary, noise: FastNoiseLite, flat: V
 		var h := rng.randf_range(float(c[1]), float(c[2])) * (1.0 if i % 3 > 0 else 0.45)
 		var p := _spot(noise, flat, inner, rng, free, h * 0.3 + 0.6, h > 3.5)
 		if p != Vector3.INF:
-			sets[i % 4].append(_stand(p - Vector3(0, h * 0.03, 0), h, rng, 0.12))
+			_rooted(sets[i % 4], _stand(p - Vector3(0, h * 0.03, 0), h, rng, 0.12), h, ground)
 	# Small ones, all round.
 	for i in int(c[0]) * 2:
 		var h := rng.randf_range(0.6, 2.2)
 		var p := _spot(noise, flat, inner, rng, free, h * 0.35 + 0.3, false)
 		if p != Vector3.INF:
-			sets[i % 4].append(_stand(p, h, rng, 0.3))
+			_rooted(sets[i % 4], _stand(p, h, rng, 0.3), h, ground)
 	# And the great ones, out in the haze.
 	for i in int(c[3]):
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(58.0, 175.0)
 		var h := rng.randf_range(float(c[4]), float(c[5])) * (0.6 + d / 250.0)
-		sets[i % 4].append(_stand(Vector3(sin(a) * d, 0.0, cos(a) * d), h, rng, 0.2))
+		_rooted(sets[i % 4], _stand(Vector3(sin(a) * d, 0.0, cos(a) * d), h, rng, 0.2), h, ground)
 	for k in 4:
 		_many(root, crystal_mesh(k), crystal_mat(key), sets[k], true)
+
+
+## Its foot in the lowest ground under it: on a slope the far side would hang
+## in the air.
+static func _rooted(to: Array, at: Transform3D, h: float, ground: Callable) -> void:
+	if ground.is_valid():
+		var low := INF
+		for i in 9:
+			var out := Vector2.ZERO if i == 0 else Vector2(sin(i * TAU / 8.0), cos(i * TAU / 8.0)) * h * 0.33
+			var y := float(ground.call(at.origin.x + out.x, at.origin.z + out.y))
+			if is_nan(y):
+				return
+			low = minf(low, y)
+		at.origin.y = low - h * 0.08
+	to.append(at)
 
 
 static func _stand(p: Vector3, s: float, rng: RandomNumberGenerator, tilt := 0.0) -> Transform3D:

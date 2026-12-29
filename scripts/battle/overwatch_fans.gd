@@ -11,6 +11,8 @@ extends MeshInstance3D
 const OPENS := 0.55            # seconds
 const SHUTS := 0.35
 const SEG := 18
+const RINGS := 4               # the film over a cone follows the ground in so many steps from him
+const BEHIND := 0.3            # what is left of it behind a crate or a man
 
 var view: Node3D               # BattleView: cell_pos, ground_height and its brushes
 var _clock := 0.0
@@ -114,10 +116,12 @@ func _draw() -> void:
 	if _fans.is_empty():
 		return
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	view._ghost = BEHIND
 	for uid in _fans:
 		var f: Dictionary = _fans[uid]
 		_fan(im, f.cone, ease(clampf(f.k, 0.0, 1.0), 0.35), smoothstep(0.0, 1.0, clampf(f.a, 0.0, 1.0)))
 	im.surface_end()
+	view._ghost = view.BEHIND
 
 
 ## One cone: its tiles tinted, a fan over them, its edges drawn.
@@ -139,15 +143,23 @@ func _fan(im: ImmediateMesh, cone: Dictionary, open: float, solid: float) -> voi
 	var half := float(cone.half) * lerpf(0.12, 1.0, open)
 	var fill := Color(col, (0.16 if preview else (0.02 if quiet else (0.05 if cone.get("sees", false) else 0.1))) * solid)
 	var line := Color(col, (0.95 if preview else (0.22 if quiet else 0.7)) * solid)
-	var pts := []
-	for i in SEG + 1:
-		var a := dir - half + 2.0 * half * i / SEG
-		var p := at + Vector3(cos(a), 0, sin(a)) * reach * float(view.CELL)
-		p.y = view.lid(p.x, p.z) + 0.12
-		pts.append(p)
 	var o := at + Vector3(0, 0.12, 0)
-	for i in SEG:
-		view._tri(im, o, pts[i], pts[i + 1], fill)
-		view._strip(im, pts[i], pts[i + 1], 0.08, line)
-	view._strip(im, o, pts[0], 0.08, line)
-	view._strip(im, o, pts[-1], 0.08, line)
+	var was := PackedVector3Array()      # the arc before this one, nearer to him
+	was.resize(SEG + 1)
+	was.fill(o)
+	for k in range(1, RINGS + 1):
+		var pts := PackedVector3Array()
+		for i in SEG + 1:
+			var a := dir - half + 2.0 * half * i / SEG
+			var p := at + Vector3(cos(a), 0, sin(a)) * reach * float(view.CELL) * k / RINGS
+			p.y = view.lid(p.x, p.z) + 0.12
+			pts.append(p)
+		for i in SEG:
+			view._tri(im, was[i], pts[i], pts[i + 1], fill)
+			if k > 1:
+				view._tri(im, was[i], pts[i + 1], was[i + 1], fill)
+			if k == RINGS:
+				view._strip(im, pts[i], pts[i + 1], 0.08, line)
+		view._strip(im, was[0], pts[0], 0.08, line)
+		view._strip(im, was[-1], pts[-1], 0.08, line)
+		was = pts

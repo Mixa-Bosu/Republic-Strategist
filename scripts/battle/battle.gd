@@ -3850,6 +3850,7 @@ func _finish(winner: String) -> void:
 	if VetLanding.on(self) or SoiFight.on(self) or ColdFight.on(self) or RidgeFight.on(self):
 		mission.wrap_up(winner)
 		return
+	var fight := _fight
 	if not deck.is_empty():
 		_log_msg("[b]%s[/b]" % ("Ship captured" if winner == Game.REPUBLIC else ("Withdrawn. Ship still in enemy hands." if withdrew else "Boarding failed")))
 	elif mission != null:
@@ -3871,8 +3872,8 @@ func _finish(winner: String) -> void:
 	_refresh_ui()
 	if animate:
 		await get_tree().create_timer(2.2 + longer).timeout
-		if not visible:
-			return      # (dropped)
+		if _left(fight):
+			return
 	_note_report(winner)
 	if test:
 		test = false
@@ -4443,7 +4444,7 @@ func goal_state() -> Dictionary:
 func foes_known() -> bool:
 	if not deck.is_empty() or not boarding.is_empty() or planet_id == "ship" or counted:
 		return true
-	if mission != null and mission.area_clear():
+	if mission != null and mission.area_clear() or _ending and fighters(Game.CIS).is_empty():
 		return true          # (it has just been said that none are left)
 	return Game.planets.has(planet_id) and Game.knows_ground(planet_id)
 

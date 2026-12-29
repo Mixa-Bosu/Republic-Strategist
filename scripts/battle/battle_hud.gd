@@ -19,6 +19,7 @@ const BAD := UITheme.ACCENT
 var battle: Node                  # battle.gd (untyped: the two scripts know each other)
 var _only_tags := false
 var tags: UnitTags                # what floats over the units
+var words: HitWords               # what happens to them, over their heads
 var comms: DeckComms             # Vale on the comm, on your first boarding
 var loud: ColdSpeaker            # General Renn on his loudspeakers, in Cold Store Nine
 var helmets: ColdHelmets        # Commander Bulwark and his man, in the yard behind it
@@ -97,6 +98,16 @@ func _ready() -> void:
 	tags = UnitTags.new()
 	tags.battle = battle
 	_root.add_child(tags)
+	# (Beside the root, not in it: they stay through a kill shot.)
+	words = HitWords.new()
+	words.battle = battle
+	words.tags = tags
+	add_child(words)
+	move_child(words, 0)
+	var names := PlaceTags.new()
+	names.battle = battle
+	names.tags = tags
+	_root.add_child(names)
 	talk = KillTalk.new()
 	talk.battle = battle
 	talk.tags = tags
@@ -115,6 +126,7 @@ func _process(_delta: float) -> void:
 	if battle != null and battle.view != null:
 		var aim: AimCam = battle.view.aim
 		_root.visible = not aim.cinematic() or aim.watching()
+		_root.modulate.a = aim.panes()
 		if aim.watching() != _only_tags:
 			# (A droid at its radio: only what it says stays.)
 			_only_tags = aim.watching()
@@ -481,6 +493,7 @@ func begin(place: String) -> void:
 	_pane_key = ""
 	_chips_sig = ""
 	_show_log(false)
+	words.clear()
 	talk.clear()
 	for c in _feed.get_children():
 		c.queue_free()

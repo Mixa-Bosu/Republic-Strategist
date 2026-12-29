@@ -12,12 +12,12 @@ const TAKES := 1.9             # seconds to pick it up, and to lay it down
 const REST := [0.62, 1.60]     # in those: from when on it leaves the counter, and it's before his chest
 ## Where its grip is from his right shoulder, and the way its barrel points:
 ## to his shoulder, and let down while nothing's there to shoot at.
-const AIMS := Vector3(-0.058, -0.005, 0.262)
+const AIMS := Vector3(-0.100, -0.020, 0.215)
 const LOW := [Vector3(0.055, -0.150, 0.270), Vector3(0.32, -0.60, 0.73)]
 const FORE := Vector3(0.0, 0.016, -0.262)      # his other hand, from its grip
 const LEAN := 9.0              # degrees he leans in to it
 const OVER := 17.0             # and over the counter, for where it lies
-const CHEEK := 7.0             # and tips his head over to it
+const CHEEK := -18.0           # the clip tips his head far over to it: that much less
 const HIGH := {"b1": 1.30, "b2": 1.42}         # metres off the deck he aims at a droid
 
 var job: CrewJob
@@ -42,7 +42,7 @@ var _idle := 0.0
 var _kick := RangeHands.Spring.new(24.0, 0.62)     # x: metres back, y: degrees up
 var _ends := -1.0              # the last one's gone: seconds till he's done
 var _skill: Array
-var _suit: MeshInstance3D
+var _suit: Node3D             # the sleeves at his elbows
 var _bent := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -248,30 +248,53 @@ func pose(what: String, t: float, hands: CrewHands) -> void:
 
 
 ## What his elbows do meanwhile (CrewHands: as his left one's would point).
-const ELBOWS := {"grip": Vector3(0.55, -0.82, -0.10), "fore": Vector3(0.62, -0.78, -0.10)}
+const ELBOWS := {"grip": Vector3(0.65, -0.75, -0.20), "fore": Vector3(0.62, -0.78, -0.10)}
 
 
-## His right arm's bent so sharply that you'd look into the end of the plate on
-## it: the black suit he wears under it fills that.
+## His arms are bent so sharply that you'd look into the end of the plate on
+## them: a sleeve of the suit he wears under it, from his upper arm into that plate.
 func sleeve() -> void:
 	if _suit == null or not is_instance_valid(_suit):
-		_suit = MeshInstance3D.new()
-		var ball := SphereMesh.new()
-		ball.radius = 0.5
-		ball.height = 1.0
-		ball.radial_segments = 20
-		ball.rings = 10
-		_suit.mesh = ball
-		_suit.material_override = ShipKit.metal(Color(0.022, 0.023, 0.026), 0.0, 0.75)
-		_suit.top_level = true
+		_suit = Node3D.new()
+		for n in 4:
+			RangeHands._lathe(_suit, SLEEVE[n % 2], _cloth())
 		m.rig.add_child(_suit)
-	_suit.layers = m.lit if m.lit != 0 else 1 << (RangeRoom.LAYER - 1)
 	_suit.visible = _bent > 0.5
-	var el := m.rig.bone_pos("r_fore")
-	var down := (el - m.rig.bone_pos("r_hand")).normalized()
-	var side := down.cross((el - m.rig.bone_pos("r_upper")).normalized()).normalized()
-	if side.length() > 0.5:
-		_suit.global_transform = Transform3D(Basis(side * 0.080, down * 0.115, side.cross(down) * 0.080), el + down * 0.006)
+	for n in 4:
+		var arm := "r" if n < 2 else "l"
+		var el := m.rig.bone_pos(arm + "_fore")
+		var fore := (m.rig.bone_pos(arm + "_hand") - el).normalized()
+		var up := (m.rig.bone_pos(arm + "_upper") - el).normalized()
+		var side := fore.cross(up).normalized()
+		var way := up if n % 2 == 1 else fore
+		var part := _suit.get_child(n) as MeshInstance3D
+		part.visible = side.length() > 0.5
+		part.layers = m.lit if m.lit != 0 else 1 << (RangeRoom.LAYER - 1)
+		if part.visible:
+			part.global_transform = Transform3D(Basis(side, way, side.cross(way) * (1.0 if n % 2 == 1 else 1.19)), el)      # (that plate is round, a lathed thing a bit flat)
+
+
+## Its two halves, from the elbow towards his hand and his shoulder: [metres
+## along, how thick]. The plate ends 58 mm behind the elbow: the first fills it
+## to just short of that, a flat fold.
+const SLEEVE := [
+	[[-0.0510, 0.0], [-0.0506, 0.012], [-0.0494, 0.021], [-0.0506, 0.028], [-0.0490, 0.0335], [-0.0440, 0.0365], [-0.0330, 0.0368], [-0.0240, 0.0350], [-0.0150, 0.0358], [0.0, 0.0345], [0.0120, 0.0335], [0.0250, 0.0325], [0.0400, 0.0300]],
+	[[-0.0340, 0.0], [-0.0320, 0.011], [-0.0260, 0.021], [-0.0155, 0.0290], [0.0, 0.0328], [0.0110, 0.0337], [0.0180, 0.0325], [0.0270, 0.0342], [0.0340, 0.0330], [0.1000, 0.0330]],
+]
+
+
+static var _weave: StandardMaterial3D
+static func _cloth() -> StandardMaterial3D:
+	if _weave == null:
+		_weave = StandardMaterial3D.new()
+		_weave.albedo_color = Color(0.140, 0.145, 0.160)
+		_weave.albedo_texture = load(RangeKit.AT + "cloth.jpg")
+		_weave.normal_enabled = true
+		_weave.normal_texture = load(RangeKit.AT + "cloth_n.jpg")
+		_weave.uv1_scale = Vector3(3, 2, 1)
+		_weave.roughness = 1.0
+		_weave.metallic_specular = 0.1
+	return _weave
 
 
 ## What he looks at.

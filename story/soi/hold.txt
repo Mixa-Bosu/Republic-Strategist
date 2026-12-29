@@ -63,6 +63,7 @@ Ash: That's ours. That's one of OURS.
 [after 7.6 do away]
 [wait 2.4]
 [cam post]
+[ease on]
 [wait_for b1]
 [music crew]
 [look b1 piton]
@@ -123,6 +124,7 @@ B1: Sergeant.
 [look piton b1]
 Piton: There's more of you than there are of us. That's never happened before.
 [music fight]
+[ease off]
 Drift (radio): Piton. The pass.
 [do army]
 [cam army]

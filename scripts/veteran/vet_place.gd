@@ -55,6 +55,10 @@ func tick(delta: float) -> void:
 		_show_air()
 
 
+func corner() -> Rect2:
+	return hud.goal_rect() if hud != null else Rect2()
+
+
 func cue(what: String, args := []) -> bool:
 	match what:
 		"double":

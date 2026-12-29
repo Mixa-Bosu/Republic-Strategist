@@ -6,12 +6,18 @@ extends Control
 ## only the target is marked, with amber brackets and a line to the numbers.
 
 const SHIELD := Color("8fd8ff")      # a droideka's bubble, over its health
+const HIS_MARK := Vector2(20, 15)    # the arrow over the man who fires, and how far over his helmet it stands
+const HIS_MARK_UP := 5.0
 
 var battle: Node
 var odds := {}                # uid -> "78%"
 var tops := {}                # uid -> how high his tags reach on the screen (KillTalk sits on them)
 var _star := UITheme.line_tex("star")     # over the man who leads
+var boxes: Array[Rect2] = []  # what was drawn in this picture, for whatever else wants room (PlaceTags)
 var from := Vector2.ZERO      # where the line to the target starts (the aim pane's edge); ZERO = no line
+var _unseen := UITheme.line_tex("eye")
+var _up := {}                 # uid -> how far his tags are pushed up now, to clear somebody else's
+var _dt := 0.0                # seconds since the last picture
 
 
 func _init() -> void:
@@ -23,6 +29,7 @@ func _process(delta: float) -> void:
 	if battle != null and battle.radio != null:
 		battle.radio.said += delta
 	if is_visible_in_tree():
+		_dt = delta / maxf(Engine.time_scale, 0.01)
 		queue_redraw()
 
 
@@ -39,62 +46,167 @@ func _spots(u: Dictionary) -> Array:
 
 
 func _draw() -> void:
+	boxes.clear()
 	if battle == null or battle.view == null or battle.view.landing():
 		return
 	tops.clear()
 	var aiming: bool = battle.view.aim.picking()
+	if aiming:
+		_mark_target()
+		_mark_him()
+		return
 	var hover: Dictionary = battle.unit_at(battle.hover_cell)
-	if not aiming:
-		_dark()
-		if battle.cut_at > 0 and battle.mode == "move":
-			var at: Vector3 = battle.view.cell_pos(battle.hover_cell) + Vector3(0, 0.3, 0)
-			if not battle.view.camera.is_position_behind(at):
-				_text(battle.view.camera.unproject_position(at) + Vector2(0, 34), "In sword range", 14, UITheme.ACCENT)
-		_ground()
+	_dark()
+	if battle.cut_at > 0 and battle.mode == "move":
+		var at: Vector3 = battle.view.cell_pos(battle.hover_cell) + Vector3(0, 0.3, 0)
+		if not battle.view.camera.is_position_behind(at):
+			_text(battle.view.camera.unproject_position(at) + Vector2(0, 34), "In sword range", 14, UITheme.ACCENT)
+	_ground()
+	var all: Array = []
+	var lying: Array = []
 	for u in battle.units:
 		if int(u.hp) <= 0:
 			if u.has("down"):
-				_down(u)
-			continue
-		var on: bool = is_same(u, battle.target)
-		if aiming and not on:
+				lying.append(u)
 			continue
 		var s := _spots(u)
-		if s.is_empty():
+		if s.is_empty() or not Rect2(Vector2(-300, -300), size + Vector2(600, 600)).has_point(s[0]):
 			continue
-		var head: Vector2 = s[0]
-		if not Rect2(Vector2(-300, -300), size + Vector2(600, 600)).has_point(head):
-			continue
-		var foe: bool = u.side != Game.REPUBLIC
-		if on and battle.mode in ["shoot", "util"]:
-			_brackets(head, s[1], foe)
-		if aiming:
-			continue
-		var y := head.y
-		_health(Vector2(head.x, y), u, foe)
-		if battle.chain.leads(u):
-			var wide := clampf(int(u.max_hp) * 9.0, 38.0, 72.0)
-			draw_circle(Vector2(head.x - wide * 0.5 - 9.0, y), 8.5, Color(0.01, 0.07, 0.13, 0.8))
-			draw_texture_rect(_star, Rect2(head.x - wide * 0.5 - 16.0, y - 7.0, 14, 14), false, UITheme.TEXT)
-		y -= 7.0
-		if u.has("bubble_max"):
-			var w := int(u.bubble_max) * 11.0
-			HealthBar.paint(self, Rect2(head.x - w * 0.5, y - 9.0, w, 8.0), int(u.bubble), int(u.bubble_max), SHIELD)
-			y -= 10.0
-		var over := is_same(u, hover)
-		if battle.radio != null and battle.radio.carries(u):
-			y = _radio(Vector2(head.x, y), u, over)
-		if odds.has(u.t.uid):
-			_chip(Vector2(head.x, y - 11.0), odds[u.t.uid], on or over, 16)
-			y -= 27.0
-		var words := _words(u, over)
-		for i in words.size():
-			var line: Array = words[words.size() - 1 - i]
-			_text(Vector2(head.x, y - 3.0), line[0], line[1], line[2])
-			y -= 18.0
-		tops[u.t.uid] = y
-	if not aiming:
-		_says()
+		if is_same(u, battle.target) and battle.mode in ["shoot", "util"]:
+			_brackets(s[0], s[1], u.side != Game.REPUBLIC)
+		all.append({"u": u, "at": s[0], "over": is_same(u, hover)})
+	# Whoever stands lowest on the screen keeps his place, the ones behind him
+	# make room. The one under the mouse goes over them all.
+	all.sort_custom(func(a, b): return a.at.y > b.at.y if a.over == b.over else b.over)
+	var part := 1.0 - exp(-13.0 * _dt)
+	for e in all:
+		var bits := _bits(e.u, e.over)
+		var box := _box_of(bits, e.at)
+		var uid = e.u.t.uid
+		var need := 0.0 if e.over else box.position.y - _room(box).position.y
+		_up[uid] = lerpf(float(_up.get(uid, need)), need, part)
+		e.at.y -= float(_up[uid])
+		box.position.y -= float(_up[uid])
+		tops[uid] = _stack(bits, e.at)
+		if not bits.is_empty():
+			boxes.append(box)
+	for u in lying:
+		_down(u)
+	_says()
+
+
+## That box, moved up until it is clear of what is there already.
+func _room(box: Rect2, most := 44.0) -> Rect2:
+	var top := box.position.y
+	for i in 5:
+		var hit := false
+		for b in boxes:
+			if b.intersects(box):
+				box.position.y = b.position.y - box.size.y - 2.0
+				hit = true
+		if not hit:
+			break
+	box.position.y = maxf(box.position.y, top - most)
+	return box
+
+
+## While a shot is lined up only the droid is marked.
+func _mark_target() -> void:
+	var u: Dictionary = battle.target
+	if u.is_empty() or int(u.hp) <= 0 or not battle.mode in ["shoot", "util"]:
+		return
+	var s := _spots(u)
+	if not s.is_empty():
+		_brackets(s[0], s[1], u.side != Game.REPUBLIC)
+
+
+## The one who fires: a small gold arrow over his helmet.
+func _mark_him() -> void:
+	var a: float = battle.view.aim.marks_him()
+	var at: Vector3 = battle.view.aim.his_head()
+	if a <= 0.0 or at == Vector3.INF or battle.view.camera.is_position_behind(at):
+		return
+	var p: Vector2 = battle.view.camera.unproject_position(at) - Vector2(0, HIS_MARK.y + HIS_MARK_UP)
+	var w := HIS_MARK.x * 0.5
+	var arrow := PackedVector2Array([p + Vector2(-w, 0), p + Vector2(0, HIS_MARK.y * 0.32), p + Vector2(w, 0), p + Vector2(0, HIS_MARK.y)])
+	draw_colored_polygon(arrow, Color(UITheme.GOLD, a))
+	arrow.append(arrow[0])
+	draw_polyline(arrow, Color(0.01, 0.07, 0.13, 0.8 * a), 1.5, true)
+
+
+## What floats over a unit, from his head up: [[what, how high, how wide, ...]].
+func _bits(u: Dictionary, over: bool) -> Array:
+	var out := []
+	var foe: bool = u.side != Game.REPUBLIC
+	var idle: bool = foe and u.get("idle", false)
+	var star: bool = battle.chain.leads(u)
+	var most := int(u.max_hp)
+	var w := clampf(most * 7.0, 28.0, 56.0)
+	w = clampf(w, 22.0, maxf(22.0, _tile_wide(u) * 0.8))
+	out.append(["bar", 9.0, w + (18.0 if star else 0.0) + (20.0 if idle else 0.0), u, foe, w, star, idle])
+	if u.has("bubble_max"):
+		out.append(["bubble", 8.0, w, u])
+	if battle.radio != null and battle.radio.carries(u):
+		if battle.radio.on_air():
+			out.append(["chip", 29.0, 70.0, battle.radio.word(), false, 15, UITheme.ACCENT])
+		elif not over:
+			out.append(["text", 19.0, 40.0, "Radio", 13, UITheme.ACCENT])
+	if odds.has(u.t.uid):
+		out.append(["chip", 27.0, 48.0, odds[u.t.uid], over or is_same(u, battle.target), 16, UITheme.LINE])
+	var words := _words(u, over)
+	words.reverse()
+	for l in words:
+		out.append(["text", 18.0, UITheme.font(600).get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[1]).x + 12.0, l[0], l[1], l[2]])
+	return out
+
+
+func _box_of(bits: Array, at: Vector2) -> Rect2:
+	var w := 0.0
+	var h := 0.0
+	for b in bits:
+		w = maxf(w, b[2])
+		h += b[1]
+	return Rect2(at.x - w * 0.5, at.y - h + 4.0, w, h)
+
+
+## Draws them up from `at`; returns where they end.
+func _stack(bits: Array, at: Vector2) -> float:
+	for b in bits:
+		var mid := Vector2(at.x, at.y - float(b[1]) * 0.5 + 4.0)
+		match b[0]:
+			"bar":
+				_health(mid, b[3], b[4], b[5])
+				if b[6]:
+					_star_at(mid - Vector2(b[5] * 0.5 + 9.0, 0))
+				if b[7]:
+					_no_idea(mid + Vector2(b[5] * 0.5 + 10.0, 0))
+			"bubble":
+				HealthBar.paint(self, Rect2(mid.x - b[2] * 0.5, mid.y - 3.0, b[2], 6.0), int(b[3].bubble), int(b[3].bubble_max), SHIELD)
+			"chip":
+				_chip(mid, b[3], b[4], b[5], b[6])
+			"text":
+				_text(mid + Vector2(0, 5), b[3], b[4], b[5])
+		at.y -= float(b[1])
+	return at.y
+
+
+func _star_at(at: Vector2) -> void:
+	draw_circle(at, 7.5, Color(0.01, 0.07, 0.13, 0.8))
+	draw_texture_rect(_star, Rect2(at - Vector2(6, 6), Vector2(12, 12)), false, UITheme.TEXT)
+
+
+## It hasn't seen you: an eye, crossed out.
+func _no_idea(at: Vector2) -> void:
+	draw_circle(at, 8.0, Color(0.01, 0.07, 0.13, 0.8))
+	draw_texture_rect(_unseen, Rect2(at - Vector2(6.5, 6.5), Vector2(13, 13)), false, UITheme.MUTED)
+	draw_line(at + Vector2(-5, 5), at + Vector2(5, -5), UITheme.TEXT, 1.5, true)
+
+
+## How wide a tile is on the screen where he stands.
+func _tile_wide(u: Dictionary) -> float:
+	var cam: Camera3D = battle.view.camera
+	var at: Vector3 = battle.view._units[u.t.uid].node.global_position
+	return cam.unproject_position(at).distance_to(cam.unproject_position(at + cam.global_transform.basis.x * BattleView.CELL))
 
 
 ## Round trenches: what it costs him to go where you point, and what the ground
@@ -171,7 +283,7 @@ func _words(u: Dictionary, over: bool) -> Array:
 		out.append([String(u.t.name), 15, UITheme.GOLD if not foe else UITheme.ACCENT])
 	elif u.label == "★":
 		out.append([String(u.t.name), 14, UITheme.ACCENT])
-	if foe and u.get("idle", false):
+	if foe and over and u.get("idle", false):
 		out.append(["Hasn't seen you", 13, UITheme.MUTED])
 	var st := String(battle._status_text(u)).trim_prefix(" · ")
 	if st != "":
@@ -179,26 +291,12 @@ func _words(u: Dictionary, over: bool) -> Array:
 	return out
 
 
-func _health(at: Vector2, u: Dictionary, foe: bool) -> void:
+func _health(at: Vector2, u: Dictionary, foe: bool, w: float) -> void:
 	var most := int(u.max_hp)
-	var w := clampf(most * 9.0, 38.0, 72.0)
 	var col := UITheme.ACCENT if foe else HealthBar.tone(int(u.hp), most)
 	if not foe and not battle.can_act(u) and battle.player_turn:
 		col = Color(col, 0.55)
-	HealthBar.paint(self, Rect2(at.x - w * 0.5, at.y - 5.0, w, 9.0), int(u.hp), most, col)
-
-
-## The droid with the radio: that it has one, how long its call still takes,
-## and what it says into it. Returns where the next line goes.
-func _radio(at: Vector2, _u: Dictionary, over: bool) -> float:
-	var r: DroidRadio = battle.radio
-	if r.on_air():
-		_chip(at - Vector2(0, 12), r.word(), false, 15, UITheme.ACCENT)
-		return at.y - 29.0
-	if not over:
-		_text(at - Vector2(0, 4), "Radio", 13, UITheme.ACCENT)
-		return at.y - 20.0
-	return at.y
+	HealthBar.paint(self, Rect2(at.x - w * 0.5, at.y - 3.0, w, 6.0), int(u.hp), most, col)
 
 
 ## What a droid says into its radio, letter by letter, for as long as it takes to read.
@@ -234,6 +332,10 @@ func _down(u: Dictionary) -> void:
 	if s.is_empty():
 		return
 	var at := Vector2(s[1].x, lerpf(s[0].y, s[1].y, 0.55))
+	var half := 34.0 if d.stable or String(d.out) == "wounded" else 60.0
+	var box := _room(Rect2(at - Vector2(half, 20), Vector2(half * 2.0, 24)))
+	at.y = box.position.y + 20.0
+	boxes.append(box)
 	if String(d.out) == "wounded":
 		_text(at, "Wounded", 14, UITheme.MUTED)
 	elif d.stable:
@@ -262,10 +364,11 @@ func _text(at: Vector2, text: String, fs: int, col: Color) -> void:
 
 
 func _brackets(head: Vector2, feet: Vector2, foe: bool) -> void:
-	var tall := maxf(feet.y - head.y, 40.0)
-	var r := Rect2(head.x - tall * 0.3, head.y, tall * 0.6, tall * 1.04)
+	var tall := maxf(feet.y - head.y, 26.0)
+	var half := maxf(tall * (0.29 if tall > 26.0 else 0.4), 13.0)
+	var r := Rect2(lerpf(head.x, feet.x, 0.5) - half, head.y, half * 2.0, tall * 1.03)
 	var col := UITheme.GOLD if foe else UITheme.GREEN
-	var arm := clampf(tall * 0.16, 9.0, 34.0)
+	var arm := clampf(tall * 0.13, 7.0, 26.0)
 	for c in [[r.position, 1, 1], [Vector2(r.end.x, r.position.y), -1, 1], [r.end, -1, -1], [Vector2(r.position.x, r.end.y), 1, -1]]:
 		var p: Vector2 = c[0]
 		draw_polyline(PackedVector2Array([p + Vector2(arm * c[1], 0), p, p + Vector2(0, arm * c[2])]), col, 2.5)

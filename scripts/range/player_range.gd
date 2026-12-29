@@ -445,8 +445,9 @@ func _shoot() -> void:
 	var muzzle := hall.to_local(hands.muzzle())
 	if to.z < muzzle.z + 0.3:
 		to = from + way * 30.0
-	hall.fire(muzzle, to, lane, "you", g.power, RangeHall.RED if g.get("red", false) else RangeHall.BLUE, g.size)
-	hands.fire()
+	var col := RangeHall.RED if g.get("red", false) else RangeHall.BLUE
+	hall.fire(muzzle, to, lane, "you", g.power, col, g.size)
+	hands.fire(col, g.size)
 	var calm := 1.0 - 0.35 * close
 	_bloom = minf(float(g.most), _bloom + float(g.opens))
 	_punch_v += Vector2(_rng.randf_range(-0.35, 0.35), 1.0) * deg_to_rad(float(g.up)) * 26.0 * calm

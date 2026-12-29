@@ -379,7 +379,7 @@ func _wreckage() -> void:
 		var at: Vector3 = by + Vector3(-float(e[0]), 0, float(e[1]))
 		VetKit.box(things, Vector3(0.022, 0.018, float(e[3])), Vector3(at.x, _ground(at.x, at.z) + 0.014, at.z), steel, Vector3(0, e[2], 0))
 	var off: Vector3 = _intake() + Vector3(-0.5, 0, 1.3)
-	VetKit.box(things, Vector3(0.62, 0.02, 0.44), Vector3(off.x, _ground(off.x, off.z) + 0.05, off.z), VetKit.worn(Color("b9b4a6"), 0.7, 0.9, 0.5, 0.3, 0.0), Vector3(6, 33, 4))
+	_cover(things, Transform3D(Basis.from_euler(Vector3(6, 33, 4) * PI / 180.0), Vector3(off.x, _ground(off.x, off.z) + 0.055, off.z)), dark)
 	VetKit.cable(things, [ship.transform * (INTAKE + Vector3(0.1, -0.3, -0.75)), _intake() + Vector3(-0.3, -_intake().y + 0.05, 1.0), Vector3(by.x + 0.5, by.y + 0.04, by.z - 0.6), Vector3(by.x + 0.12, by.y + 0.16, by.z + 0.05)], 0.013)
 	# Two cases one on the other, where your man stands.
 	var by2 := Vector3(-2.02, 0, 0.62)
@@ -394,6 +394,25 @@ func _wreckage() -> void:
 	_torch(by + Vector3(-0.05, 0.31, -0.04))
 	# Her own lamps still work: one in the bay.
 	ShipKit.lamp(light, ship.transform * Vector3(0, 2.7, -6.2), Color("ff9a6a"), 0.9, 4.2, false)
+
+
+## The lid off her engine, inside up: a rim, two ribs, the holes of its bolts,
+## and the corner somebody bent getting it off.
+func _cover(up: Node3D, at: Transform3D, dark: Material) -> void:
+	var tin := VetKit.worn(Color("7f7c72"), 0.5, 0.95, 0.5, 0.45, 0.0)
+	var put := func(size: Vector3, p: Vector3, mat: Material, tip := Vector3.ZERO) -> void:
+		var b := at.basis * Basis.from_euler(tip * PI / 180.0)
+		VetKit.box(up, size, at * p, mat, b.get_euler() * 180.0 / PI)
+	put.call(Vector3(0.50, 0.012, 0.44), Vector3(-0.06, 0, 0), tin)
+	put.call(Vector3(0.12, 0.012, 0.31), Vector3(0.25, 0, -0.065), tin)
+	put.call(Vector3(0.15, 0.012, 0.14), Vector3(0.255, 0.028, 0.155), tin, Vector3(-16, 0, 24))
+	for k in [-1.0, 1.0]:
+		put.call(Vector3(0.50, 0.034, 0.018), Vector3(-0.06, 0.012, 0.211 * k), tin)
+		put.call(Vector3(0.022, 0.024, 0.40), Vector3(-0.06 + 0.11 * k, 0.012, 0), tin)
+		for x in [-0.27, -0.06, 0.15]:
+			put.call(Vector3(0.02, 0.003, 0.02), Vector3(x, 0.0075, 0.183 * k), dark)
+	put.call(Vector3(0.018, 0.034, 0.44), Vector3(-0.301, 0.012, 0), tin)
+	put.call(Vector3(0.018, 0.034, 0.29), Vector3(0.301, 0.012, -0.075), tin)
 
 
 ## A lump the size of a fist.
