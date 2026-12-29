@@ -4,10 +4,10 @@
 # v0.164 the 50th's own call plays instead (story/side/50_call.txt).
 [place ship command quiet nomap]
 [music stop]
-[put chime post_chime]
-[put vale table_5]
 [put soi crate]
 [do hold soi mug]
+[put chime post_chime]
+[put vale table_5]
 [put cider table_8]
 [put minks window_1]
 [put hunker desk]
@@ -29,7 +29,7 @@ Tap. Tap-tap. Tap. It sounds like a spoon on a pipe.
 Vale: It isn't a distress call. It says, "I spy, with my little eye, something beginning with R."
 [cam table_far]
 [do hold soi off]
-Soi puts his mug down.
+{pod_rock} puts his mug down.
 [walk soi table_7]
 [look soi chime]
 Soi: Rock.
@@ -46,7 +46,7 @@ Soi: It's a rock. ...It's FINCH.
 [clip soi life/fist_pump]
 [after 0.6 walk minks table_3]
 [cam table]
-Finch (radio): ...it's a ROCK! It's all rocks down here! Is that Soi? Is that SOI?
+Finch (radio): ...it's a ROCK! It's all rocks down here! Is that {pod_rock}? Is that {pod_rock_loud}?
 Plasma (radio): HELLO, SIR! I'M HOLDING THE WIRE!
 ? What do you ask?
 - "How many of you are there?" -> many

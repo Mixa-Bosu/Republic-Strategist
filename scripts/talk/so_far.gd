@@ -102,11 +102,11 @@ static func open(lines: Array) -> Array:
 	return out
 
 
-## Does it leave the missing men out of it? (a line, or an exchange of them)
+## Does it leave the dead and the missing out of it? (a line, or an exchange of them)
 static func fits(say: Variant) -> bool:
-	return not (say if say is Array else [say]).any(func(x): return Pods.names_missing(String(x)))
+	return not (say if say is Array else [say]).any(func(x): return Pods.names_gone(String(x)))
 
 
-## Is this gate about somebody who is missing? Then it may name him.
+## Is this gate about one man being dead, missing or back? Then it may name him.
 static func about_missing(after: String) -> bool:
-	return after.contains("missing:") or after.contains("back:")
+	return ["missing:", "back:", "alive:"].any(func(w): return after.contains(w))

@@ -2,6 +2,13 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.257 (Dec 30): Nobody waits for his story
+- **Bell, Marker, Halves, Dumpling, Finch, Starrs, Looker, Crowe and Plasma can be killed from the first boarding on,** like Soi since v0.254. Until now they were only knocked out while they had a handbook to give or a part of the story to come.
+- **Six men can't be killed:** Minks, Rook, Hunker, Vale, Chime and Cider. In a campaign from before v0.164 Captain Uro can't either, until he has introduced you to the other regiments.
+- **The story goes on without them.** Somebody else has a dead man's part, and what a dead man would have taught you is in his locker.
+- **New lines for the empty places:** the flour and the evening after Christophsis without Dumpling, the ration bar without Halves, Hunker's talk about pilots without Soi, the 50th's call without Bell, the 91st's without Looker.
+- **No more talk about a dead man as if he were next door,** on the ship or in a fight.
+
 ## v0.256 (Dec 30): The briefing's camera holds still
 - **The camera shook through the whole briefing.** The rattle of the take-off was already on when the scene began. Now it is only there for the take-off itself, and softer.
 - **The deck officer's datapad** is as dark as he is when the gunships leave.

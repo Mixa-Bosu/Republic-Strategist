@@ -17,7 +17,12 @@ Cider: Lie back, sir. Arms by your sides. This one takes a while.
 [comms cider]
 Cider: Hunker? We're starting.
 [cam desk]
+[jump_if alive_halves no caf]
 Hunker (radio): Rerouting now, Doc. Engines to standby. Guns to standby. Caf machine to... sorry, Halves. Caf machine to standby.
+[jump rerouted]
+[label caf]
+Hunker (radio): Rerouting now, Doc. Engines to standby. Guns to standby. Caf machine to... sorry, everybody. Caf machine to standby.
+[label rerouted]
 Hunker (radio): She's all yours. Nobody's flying anywhere till you say so.
 [sfx power_down -4]
 [do lights low]

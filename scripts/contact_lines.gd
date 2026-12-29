@@ -44,6 +44,7 @@ const NOT_MET := {
 	"50": "The 50th Saberjowl Regiment, sir. No channel yet. You'd have to meet them down in the mud first.",
 	"83": "The 83rd Chemical Warfare Regiment, sir. We haven't met them yet. I'd like to find my gas mask first.",
 }
+const NOT_MET_SOI := "The 496th Special Environment Battalion, sir. Soi had friends there. We haven't got their channel."
 ## The same once you know Lieutenant Creed, who gave you no channel.
 const NOT_MET_CREED := "The 83rd Chemical Warfare Regiment, sir. Lieutenant Creed's lot. They didn't leave us a channel. I did look."
 const SILENT := {
@@ -284,6 +285,8 @@ static func stance(reg: String) -> Array:
 
 ## Chime, on a channel nobody can answer.
 static func no_contact(reg: String) -> String:
+	if reg == "496" and Game.cast_dead("tessek"):
+		return NOT_MET_SOI
 	return NOT_MET_CREED if reg == "83" and Cast.miasma_met() else String(NOT_MET[reg])
 
 

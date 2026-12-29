@@ -27,7 +27,12 @@ Merrick: So if you've got any to spare, we know where to put them. Merrick out.
 [sfx radio_static -10]
 [face looker you]
 [clip looker gest/cocky]
+[jump_if alive_looker no riders]
 Looker: 91st, sir. They ride BARCs. The best riders in the army. After me.
+[jump met]
+[label riders]
+Chime: 91st, sir. They ride BARCs. The best riders in the army. The Lieutenant always said after him.
+[label met]
 [walk minks -4.2,2.6,235]
 [wait 1.4]
 Minks: Two guns that size close a whole world to us, General. They've done the hard part. They found them.

@@ -27,7 +27,12 @@ Bell50: I've been looking at it for two days, sir. Even its guards have guards.
 Mixa: There are three of us and one rocket launcher. We'd love some company. Mixa out.
 [sfx radio_static -14]
 [face starrs you]
+[jump_if alive_bell no a_bell]
 Starrs: They've got a Bell too, sir. I haven't told ours.
+[jump bells]
+[label a_bell]
+Starrs: They've got a Bell too, sir. ...Ours would've liked that.
+[label bells]
 [walk minks -4.2,2.6,235]
 [wait 1.4]
 Minks: One droid, and the whole planet goes quiet. That's worth a gunship, General.

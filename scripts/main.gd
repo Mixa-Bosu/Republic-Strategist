@@ -2299,6 +2299,7 @@ func _pods_poll() -> void:
 	var path := Pods.story_path(what)
 	if path == "":
 		return
+	Pods.set_flags()
 	_play_story(path, func():
 		Pods.after_story(what)
 		Game.queue_save()
@@ -2527,19 +2528,22 @@ func _side_poll() -> void:
 	var path := SideStories.story_path(what)
 	if path == "":
 		return
+	var stand_in := Beside.stand_in(what)
 	if path.contains("/veteran/"):
 		Veteran.set_flags()
 	elif path.contains("/pods/"):
 		Pods.set_flags()
 	elif path.contains("/soi/"):
 		vn.live.names = Soi.names()
+		stand_in = {}
 	elif path.contains("/ridge/"):
 		vn.live.names = Ridge.names()
+		stand_in = {}
 	_quote(what, func(): _play_story(path, func():
 		vn.live.names = {}
 		SideStories.after_story(what)
 		Game.queue_save()
-		_enter_room(false), Beside.stand_in(what)))
+		_enter_room(false), stand_in))
 
 
 ## The order to land beside another regiment, or their commander's word to go:

@@ -1,7 +1,7 @@
 class_name Pods
 extends RefCounted
 ## The night the Bastion was lost, and the seven who weren't aboard the
-## Mixoo-1. Soi, Bell, Halves and Dumpling got out with you (WITH_YOU); the seven
+## Mixoo-1. Soi, Bell, Halves and Dumpling got out with you; the seven
 ## went to other escape pods, and you learn later that they're alive and can go
 ## and get them back.
 ##
@@ -33,10 +33,6 @@ const PODS := {
 	"starrs": {"men": ["starrs"], "reg": "", "squad": "Corporal Starrs"},
 }
 const MARKER := {"id": "sully", "num": "CT-6604", "rank": "private", "role": ""}
-## The four who got out with you. The next chapter is theirs, so nothing kills
-## them before it (Cast.tag: whoever has a mission leading to something is a [C]
-## until that part is done). Soi is the exception (Cast.ANY_TIME).
-const WITH_YOU := ["tessek", "torque", "halves", "dumpling"]
 const STORIES := {"night": "res://story/pods/night.txt", "roster": "res://story/pods/roster.txt", "call": "res://story/pods/kamino.txt",
 	"white": "res://story/pods/plain_white.txt"}
 const FIRST_LADS := 2
@@ -88,15 +84,10 @@ static func all_missing() -> Array:
 	return out
 
 
-## Does this line speak of a man who is missing? (Lines from when they were all
-## aboard: nobody asks where Finch has put his socks.)
-static func names_missing(line: String) -> bool:
-	for p in PODS if used() else {}:
-		if is_lost(p):
-			for id in PODS[p].men:
-				if _named(line, id):
-					return true
-	return false
+## Does this line speak of a man who is missing, or dead? (Lines from when they
+## were all aboard: nobody asks where Finch has put his socks.)
+static func names_gone(line: String) -> bool:
+	return (Game.story.get("dead", {}).keys() + all_missing()).any(func(id): return _named(line, id))
 
 
 static var _word := {}
@@ -170,13 +161,6 @@ static func guests(pod: String) -> Array:
 			t.pod = true
 			out.append(t)
 	return out
-
-
-# ================================================================ who has a part
-
-## Is his chapter still to come? (Cast.has_part)
-static func needs(id: String) -> bool:
-	return used() and id in WITH_YOU and not bool(Game.flags.get("lift_done", false))
 
 
 ## Bacta patches: Cider packs one for everybody he can't come along with, for
@@ -288,6 +272,15 @@ static func set_flags() -> void:
 	var left := ["halves", "dumpling"].filter(func(id): return not Game.cast_dead(id))
 	Game.flags.pod_bunks = "both" if left.size() == 2 else ("none" if left.is_empty() else String(left[0]))
 	Game.flags.pod_ink = "yes" if Veteran.over() else "no"
+	Game.flags.pod_guide = _does_it("halves")      # (who shows the new men round)
+	Game.flags.pod_rock = _does_it("tessek")       # (who guesses what Finch is tapping)
+	Game.flags.pod_rock_loud = String(Game.flags.pod_rock).to_upper()
+
+
+## Who has his part: his own name, or that of whoever stands in for him.
+static func _does_it(id: String) -> String:
+	var w := String(stand_in().get(id, id))
+	return Cast.surname(String(VnBust.ALIAS.get(w, w)))
 
 
 ## Who says whose lines, for a man who has fallen since.

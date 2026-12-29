@@ -26,10 +26,17 @@ Crash: He's said four to me. One was "duck".
 [cam war_low]
 [wait 0.6]
 [face looker minks]
+[jump_if alive_looker no riders]
 Looker: Did they ask who the rider was, Commander? On our end?
 [look minks looker]
 Minks: No, Lieutenant.
 [clip looker gest/look_away]
 Looker: They're being polite.
+[wait 0.8]
+[end]
+[label riders]
+Chime: The Lieutenant would've loved them, sir.
+[look minks looker]
+Minks: He'd have told them how to ride.
 [wait 0.8]
 [end]

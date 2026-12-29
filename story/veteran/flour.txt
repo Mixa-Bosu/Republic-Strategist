@@ -13,6 +13,7 @@
 [do permits vale]
 [jump_if v_who_first dumpling placed]
 [jump_if v_who_second dumpling placed]
+[jump_if alive_dumpling no placed]
 [put dumpling dust_by]
 [pose dumpling life/folded]
 [label placed]
@@ -31,9 +32,14 @@ Chime: So we made dust! It's flour. Stew gave us a whole sack.
 Stew: Roger roger. I did not give it. It was taken.
 [jump_if v_who_first dumpling d_first]
 [jump_if v_who_second dumpling d_second]
+[jump_if alive_dumpling no d_gone]
 [pose dumpling off]
 [clip dumpling gest/sigh]
 Dumpling: That's three days of dumplings, that is.
+[jump dusted]
+[label d_gone]
+[clip chime gest/sigh]
+Chime: Dumpling would've counted it in dumplings. ...Three days' worth, I make it.
 [jump dusted]
 [label d_first]
 [cam dust_2]

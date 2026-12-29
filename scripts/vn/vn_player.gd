@@ -404,6 +404,7 @@ static func _place(c: Control, anchor: Vector2, r: Rect2) -> void:
 
 ## stand_in: {who: who says and stands in for him}, for a man who has fallen.
 func play(path: String, stand_in := {}) -> void:
+	Cast.set_flags()
 	var story := Story.load_story(path)
 	_steps = story.steps
 	for st in _steps if not stand_in.is_empty() else []:

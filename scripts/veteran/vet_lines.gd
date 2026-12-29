@@ -11,7 +11,8 @@ extends RefCounted
 ## give him the respirator) · speaks (you can't choose, so he gives it to the
 ## other one) · worn (it's being put on him) · does and stays (he stays behind:
 ## what he does, what he says) · flies (he flies you home) · book (what he
-## writes in Minks's book) · evening (what he does that night)
+## writes in Minks's book) · evening (what he does that night). With _gone behind
+## it: the same moment without the man he'd have shared it with.
 
 const LINES := {
 	"bell": {
@@ -40,6 +41,7 @@ const LINES := {
 		"flies": "I've read half of it! I've read half of the book, sir!",
 		"book": "Waited for me.",
 		"evening": "Halves eats all of his dinner. Every bit. Dumpling watches him do it.",
+		"evening_gone": "Halves eats all of his dinner. Every bit. There's nobody to save the other half for.",
 	},
 	"dumpling": {
 		"pick": "How long are we out for, sir? ...Is that with lunch or without?",
@@ -50,6 +52,7 @@ const LINES := {
 		"worn": "Oi. Who said you could... Take that off me. TAKE it off.",
 		"does": "He pats his left pocket, twice.",
 		"stays": "There's a ration bar in my left pocket. Half of it's for Halves. ...Give him all of it.",
+		"stays_gone": "There's a ration bar in my left pocket. I kept saving Halves his half. ...Give it to somebody hungry.",
 		"flies": "Chapter one, chapter one... There's gravy on chapter one.",
 		"book": "Never left any on his plate.",
 		"evening": "Dumpling cooks for the whole ship, and doesn't sit down.",
@@ -92,6 +95,7 @@ const LINES := {
 		"flies": "Ladies and gentlemen, this is your captain. He's never done this before.",
 		"book": "Funnier than me.",
 		"evening": "Nobody hears a joke out of him. Dumpling tries one. He gets the end wrong.",
+		"evening_gone": "Nobody hears a joke out of him. Stew tries one. It hasn't got an end.",
 	},
 }
 const KAMINO := ["new", "old", "joker"]
@@ -110,8 +114,9 @@ static func kind(role: String) -> String:
 	return String(Veteran.state().get("sets", {}).get(role, KAMINO[int(t.get("uid", 0)) % 3]))
 
 
-static func of(role: String, moment: String) -> String:
-	return String((LINES.get(kind(role), {}) as Dictionary).get(moment, ""))
+static func of(role: String, moment: String, gone := false) -> String:
+	var his: Dictionary = LINES.get(kind(role), {})
+	return String(his.get(moment + "_gone" if gone and his.has(moment + "_gone") else moment, ""))
 
 
 ## The two of them as one word, for the scenes: "halves_dumpling", "halves_bell",

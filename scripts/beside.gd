@@ -159,11 +159,10 @@ static func introduced() -> bool:
 	return Pods.used() or String(Game.sides.get("intro", "")) == "done"
 
 
-## Is this man still needed for one of them? (Cast.tag)
+## Has he still got to introduce you to one of them? (Cast.tag) Only Captain
+## Uro does that. Anybody else who has died is stood in for (asker, stand_in).
 static func needs(id: String) -> bool:
-	if id == "uro" and not Pods.used():
-		return FIGHTS.keys().any(func(reg): return step(reg) != "done")
-	return FIGHTS.keys().any(func(reg): return not reg in OWN and String(row(reg).who) == id and step(reg) != "done")
+	return id == "uro" and not Pods.used() and FIGHTS.keys().any(func(reg): return step(reg) != "done")
 
 
 static func world_name(reg: String) -> String:
@@ -174,6 +173,15 @@ static func world_name(reg: String) -> String:
 static func asker(reg: String) -> String:
 	var who := String(row(reg).who)
 	return "minks" if Cast.gone(who) or Game.cast_wounded(who) else who
+
+
+## A line of its row ("wants", "goal"), with Minks's name in it if he has fallen.
+static func _named(reg: String, what: String) -> String:
+	var who := String(row(reg).who)
+	var line := String(row(reg)[what])
+	if not Game.cast_dead(who):
+		return line
+	return line.replace(String(Cast.info(who).short), String(Cast.info("minks").short)).replace(Cast.surname(who), Cast.surname("minks"))
 
 
 # ================================================================ timing
@@ -231,7 +239,7 @@ static func tick(into: int) -> void:
 					continue      # (Chime has to be aboard to hear them)
 				Game.sides.next_call = Game.turn + GAP
 				SideStories._set_step(s, "ask", false)
-				Game._log(String(f.wants), "%s_ask" % String(f.get("key", reg)), {})
+				Game._log(_named(reg, "wants"), "%s_ask" % String(f.get("key", reg)), {})
 			"relief":
 				if ours and not f.has("pod"):
 					# You took the whole world: that got them out too.
@@ -268,7 +276,7 @@ static func story_path(what: String) -> String:
 ## If the man who picked up the call has fallen since, Chime was at the desk:
 ## he says those lines in the story {who: who instead}.
 static func stand_in(what: String) -> Dictionary:
-	var out := Pods.stand_in() if Pods.used() else {}
+	var out := Pods.stand_in()
 	for reg in FIGHTS:
 		if what in [row(reg).call, row(reg).won] and Game.cast_dead(String(row(reg).who)):
 			out[String(row(reg).who)] = "chime"
@@ -460,7 +468,7 @@ static func objectives() -> Array:
 				var who := asker(reg)
 				out.append({"text": "Talk to %s" % (Cast.short_of(who) if Cast.known(who) else "a crew member"), "done": false, "act": "talk_" + who})
 			"relief":
-				out.append({"text": String(row(reg).goal), "done": false, "act": way(reg)})
+				out.append({"text": _named(reg, "goal"), "done": false, "act": way(reg)})
 	return out
 
 

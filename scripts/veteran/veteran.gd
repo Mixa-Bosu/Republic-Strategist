@@ -317,10 +317,10 @@ static func set_lost_flags() -> void:
 	f.v_mate_named = "yes" if CloneNames.has_name(man("mate")) else "no"
 	f.v_unnamed = "no" if CloneNames.has_name(man("pilot")) else "yes"
 	f.vl_does = VetLines.of("lost", "does")
-	f.vl_stays = VetLines.of("lost", "stays_gone" if is_man("lost", "halves") and Cast.gone("dumpling") else "stays")
-	f.vm_evening = VetLines.of("mate", "evening")
+	f.vl_stays = VetLines.of("lost", "stays", Cast.gone("dumpling" if is_man("lost", "halves") else "halves"))
 	f.v_eve = VetLines.kind("mate")
 	f.v_dumpling = "no" if Cast.gone("dumpling") or is_man("lost", "dumpling") or is_man("pilot", "dumpling") else "yes"
+	f.vm_evening = VetLines.of("mate", "evening", f.v_dumpling == "no")
 	f.v_pilot_line = _ink("pilot", String(f.get("v_epitaph", "Kept_the_engine_warm.")).replace("_", " "))
 	f.v_lost_line = _ink("lost", _goodbye())
 

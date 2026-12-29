@@ -382,18 +382,6 @@ static func urgent(id: String) -> bool:
 	return Memories.asking() and id == Memories.doctor()
 
 
-## Has this man still got something to do in it? (Cast.has_part) Cider until the
-## last test on the chip, Soi until he has brought you the lead (Chime does that
-## for him if he's dead: stand_in).
-static func needs(id: String) -> bool:
-	match id:
-		"pike":
-			return not Memories.LIST.keys().all(func(m): return Memories.had(m))
-		"tessek":
-			return step() != "lead"
-	return false
-
-
 static func talk(id: String) -> Dictionary:
 	if Memories.asking() and id == Memories.doctor() and step() != "patrols_ask":
 		return Memories.talk()

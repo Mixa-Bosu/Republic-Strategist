@@ -205,8 +205,9 @@ static func talk(id: String, joins := "here") -> Dictionary:
 			say = say.slice(0, int(e.alone))      # (the rest is the two of them)
 		elif joins == "runs":
 			say = say.slice(0, int(e.alone)) + (e.runs as Array) + say.slice(int(e.alone))
-	# (Nobody joins in who has fallen.)
+	# (Nobody joins in who has fallen, and nobody quotes him.)
 	say = say.filter(func(l): return not String(l).contains("|") or not Cast.gone(String(l).get_slice("|", 0)))
+	say = say.slice(0, 2) + say.slice(2).filter(func(l): return SoFar.fits(l))
 	var reply: String = e.get("held_reply", e.reply) if again else e.reply
 	if e.has("held") and not again:
 		# Next time he gives you his name.

@@ -99,11 +99,21 @@ You: I didn't know.
 [label long]
 [set memory_guard long]
 [jump_if pods yes soup]
+[jump_if alive_marker no scared]
 Cider: Half a minute. Long enough to scare Marker. Where were you?
 [jump where]
 
+[label scared]
+Cider: Half a minute. Long enough to scare me. Where were you?
+[jump where]
+
 [label soup]
+[jump_if alive_dumpling no soup_2]
 Cider: Half a minute. Dumpling's gone to put some soup on. Where were you?
+[jump where]
+
+[label soup_2]
+Cider: Half a minute. Stew's putting some soup on. Where were you?
 
 [label where]
 You: Coruscant. The lower levels. I was in the Guard.

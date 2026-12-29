@@ -14,9 +14,9 @@ extends RefCounted
 ##
 ## "tag": "C" = lives in the hub, can't be killed, and only comes on the missions
 ## in ALONG. "CK" = hub and missions; if he dies he leaves the hub and his story
-## stays unfinished. "N" = no story of his own, can go on missions. tag() is the
-## one to ask: a [CK] who still has something to teach you or to bring you is a
-## [C] until he has, so his death can't break the story.
+## stays unfinished, and somebody else says what the others' stories need from
+## him (Pods.stand_in, Handbooks._from_lockers). "N" = no story of his own, can
+## go on missions. tag() is the one to ask: Captain Uro changes his.
 
 const CAST := {
 	"minks": {"tag": "C", "name": "Commander Minks", "rank": "commander", "role": "77th Expeditionary Fleet CO",
@@ -353,6 +353,13 @@ static func along(mission: String) -> Array:
 	return out
 
 
+## What a story can ask: [jump_if alive_soi no ...], for every "CK".
+static func set_flags() -> void:
+	for id in CAST.keys() + BUNK.keys():
+		if info(id).get("tag", "") == "CK":
+			Game.flags["alive_" + surname(id).to_lower()] = "no" if Game.cast_dead(id) else "yes"
+
+
 ## Not here any more: he has fallen, or nobody knows where he is (Pods).
 static func gone(id: String) -> bool:
 	if Aboard.is_man(id):
@@ -389,21 +396,11 @@ static func along_line(mission: String) -> String:
 	return "" if names.is_empty() else "%s %s with them." % [" and ".join(names), "goes" if names.size() == 1 else "go"]
 
 
-## A "CK" who still has a part to play counts as a "C" until it's over (has_part),
-## all but these: they can die before it, and the story goes on without them.
-const ANY_TIME := ["tessek"]
-
-
-## His letter for today: "C", "CK", "N" or "" (not one of the 77th's).
+## His letter for today: "C", "CK", "N" or "" (not one of the 77th's). A "CK"
+## who still has to introduce you to somebody is a "C" until he has.
 static func tag(id: String) -> String:
 	var t := String(info(id).get("tag", ""))
-	return "C" if t == "CK" and not id in ANY_TIME and has_part(id) else t
-
-
-## Has he still got a handbook to give you, a regiment to bring you to, or
-## something to do in the story (the chip's, or the chapter after it)?
-static func has_part(id: String) -> bool:
-	return Handbooks.from(id) != "" or Beside.needs(id) or ChipStory.needs(id) or Pods.needs(id)
+	return "C" if t == "CK" and Beside.needs(id) else t
 
 
 ## Is he a [C]? Nothing in the game may kill one.

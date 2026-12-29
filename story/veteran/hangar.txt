@@ -30,7 +30,12 @@ Hunker: I'd love to, sir. And who flies this one if they come for her while you'
 [label who]
 [cam talk_book]
 [pose hunker walk/chin]
+[jump_if alive_soi no only_rook]
 Hunker: On this ship? Rook. He'd land her perfectly and never let me forget it. But then who's on my guns? And don't ask Soi, sir. He flies like he's angry at the sky.
+[jump who_said]
+[label only_rook]
+Hunker: On this ship? Rook. He'd land her perfectly and never let me forget it. But then who's on my guns?
+[label who_said]
 [pose hunker off]
 [label own]
 [cam talk_minks]

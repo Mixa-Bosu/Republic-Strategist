@@ -88,7 +88,7 @@ Dumpling: Have you eaten?
 [walk halves card_4]
 [cam bunks_door]
 [fade in 0.8]
-In the bunk room, Halves is showing the other new man round.
+In the bunk room, {pod_guide} is showing the other new man round.
 [look lad2 halves]
 [face halves lad2]
 Lad2: Which ones are ours?

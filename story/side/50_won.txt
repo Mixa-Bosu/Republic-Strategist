@@ -18,7 +18,12 @@ Bell50: I saw it coming. I did say.
 [cam table_far]
 Mixa: Commander Myre's opened a channel to you, sir. He doesn't do that. He's done everything else.
 [cam call]
+[jump_if alive_bell no our_bell]
 Bell50: Say hello to your Bell for me, sir.
+[jump called]
+[label our_bell]
+Bell50: I heard about your Bell, sir. I'd have liked to meet him.
+[label called]
 [wait 0.4]
 [do call off]
 [cam war_low]
@@ -26,7 +31,12 @@ Bell50: Say hello to your Bell for me, sir.
 [face starrs you]
 Starrs: Can I keep the frequency, sir? For emergencies.
 [look minks starrs]
+[jump_if alive_starrs no private]
 Minks: What sort of emergency, Corporal?
+[jump sort]
+[label private]
+Minks: What sort of emergency, Private?
+[label sort]
 [clip starrs gest/cocky]
 Starrs: A quiet evening, sir.
 [wait 0.8]
