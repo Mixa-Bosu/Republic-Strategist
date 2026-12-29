@@ -255,9 +255,11 @@ func _nook() -> void:
 	# The wires come out of its back, over the bags and away.
 	var back := func(i: int) -> Vector3: return n.to_global(Vector3(0.05 + i * 0.05, 0.05, -0.155)) if n.is_inside_tree() else n.transform * Vector3(0.05 + i * 0.05, 0.05, -0.155)
 	var black := LiveSet.worn(Color("141414"), 0.6, 0.5, 0.7, 0.05, 0.0)
+	radio.leads = []
 	for i in 3:
 		var a: Vector3 = back.call(i)
-		cable([a, a + Vector3(0.08, -0.03, -0.02), Vector3(m.x + 0.66, y + 0.55 + i * 0.03, m.y - 0.35 - i * 0.04), Vector3(m.x + 0.70, y + 1.02, m.y - 0.95 - i * 0.03), Vector3(m.x + 0.86, y + 1.36, m.y - 1.30), Vector3(m.x + 1.08, bare(m.x + 1.08, m.y - 1.35) + 0.30, m.y - 1.35)], 0.0055, black)
+		var way := [a, a + Vector3(0.08, -0.03, -0.02), Vector3(m.x + 0.66, y + 0.55 + i * 0.03, m.y - 0.35 - i * 0.04), Vector3(m.x + 0.70, y + 1.02, m.y - 0.95 - i * 0.03), Vector3(m.x + 0.86, y + 1.36, m.y - 1.30), Vector3(m.x + 1.08, bare(m.x + 1.08, m.y - 1.35) + 0.30, m.y - 1.35)]
+		radio.leads.append([cable(way, 0.0055, black), way])
 	# A roof: two posts at the back, a sheet of iron and a tarp over it, low at the front.
 	var log_ := LiveSet.worn(Color("5a4c3c"), 0.7, 1.0, 1.0, 0.0, 0.2)
 	for s: float in [-1.0, 1.0]:

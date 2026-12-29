@@ -30,6 +30,8 @@ const HEAL := 0.3                # per second
 const FAR := 40.0
 const BLUE := Color("5ab4ff")
 const RED := Color("ff4a2a")
+const MOON := 3.0                # so much more of it than in the other scenes: here you
+const SKY := 3.0                 # run about, and past the lanterns the walls were black
 const LIP := 0.0                 # in a list of places: up at the lip itself
 
 ## What comes. Each wave in stages: `left` is how many of those before may still
@@ -162,6 +164,9 @@ var _rng := RandomNumberGenerator.new()
 func set_up(called := "ridge", w := ["night"]) -> void:
 	super(called, w)
 	_rng.seed = 38
+	place.env.ambient_light_energy *= SKY
+	for l: DirectionalLight3D in place.find_children("*", "DirectionalLight3D", true, false):
+		l.light_energy *= MOON
 	dress = RidgeTrenchDress.new().setup(place)
 	_survey()
 	(place.radio.lamps[0] as RidgeKit.Lamp).want = 1.0

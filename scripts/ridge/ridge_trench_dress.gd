@@ -189,6 +189,12 @@ func looks_from(c: Vector3, him: Vector3) -> void:
 		var more := 0.12 if q[2] else 0.0
 		q[2] = along > 0.0 and along < far - 0.1 and (aside * far / maxf(along, 0.05) < 0.36 + more or to.length() < 0.42 + more)
 		(q[0] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q[2] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# (and the wires out of the back of the set: thin as they are, a hand's
+	# breadth from the camera they're three beams across the picture)
+	for l: Array in place.radio.leads:
+		var one: MeshInstance3D = l[0]
+		var near := 0.45 if one.visible else 0.6
+		one.visible = not range((l[1] as Array).size() - 1).any(func(i: int) -> bool: return Geometry3D.get_closest_point_to_segment(c, l[1][i], l[1][i + 1]).distance_to(c) < near)
 
 
 ## The two posts of the nook that stand in the trench: he fights beside them.
