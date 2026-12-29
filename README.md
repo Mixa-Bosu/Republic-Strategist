@@ -150,7 +150,7 @@ Day one, and now:
 | **23 Dec** | 0.106 to 0.146 | Bases, prisons, siege guns and cities, each three battles long. The regiment channels, ranks, the attack shuttle, and sound for nearly everything. |
 | **24 Dec** | 0.147 to 0.172 | Every story scene moved into real 3D rooms. The missing crew, chapters 7 to 9, and the 83rd's armour. |
 | **28 Dec** | 0.173 to 0.233 | Hunker's and Soi's stories, chapters 10 and 11 on Umbara, the ship as a hologram, and people who fall over properly. |
-| **29 Dec** | 0.234 to 0.239 | Mimban and its trenches, rocket droids, Rook's story, a card table, a firing range and a fighter of your own. |
+| **29 Dec** | 0.234 to 0.240 | Mimban and its trenches, rocket droids, Rook's story, a card table, a firing range, a fighter of your own, and a title card for every chapter. |
 | **Now** | | Polishing. Nothing new for a bit, just making what's there look, sound and play better. |
 | **Later** | | The next chapters, the 83rd's story, a commando squad, and more worlds. |
 
@@ -183,17 +183,18 @@ No twists on this page, only where things stand.
 
 These open up as the crew get to know you. None of them are needed to win the war.
 
-<!-- Same as above: copy a row, pictures in docs/img/side/. "Later" becomes the version it went in with. -->
+<!-- Same as above: copy a row, pictures in docs/img/side/. "Later" becomes the version it went in with.
+     The quotes are the ones on the title cards (QUOTES in scripts/chapter_card.gd). -->
 
 |                                  | Story |
 |---|:--|
-| <img src="docs/img/side/ante.jpg" width="230" alt=""> | ✔ **Pte. Ante, 100th Clone Company**<br>Umbara. The 100th are a man short. Rook isn't asking whether he can come.<br><sub>In the game since 0.94</sub> |
+| <img src="docs/img/side/ante.jpg" width="230" alt=""> | ✔ **Pte. Ante, 100th Clone Company**<br><i>"I was winning."</i><br>Umbara. The 100th are a man short. Rook isn't asking whether he can come.<br><sub>In the game since 0.94</sub> |
 | <img src="docs/img/side/you.jpg" width="230" alt=""> | ✔ **You, before all this**<br>The chip shakes a few things loose from your time in the Coruscant Guard.<br><sub>In the game since 0.96</sub> |
-| <img src="docs/img/side/uro.jpg" width="230" alt=""> | ✔ **Capt. Uro's team**<br>Utapau, with the 50th. Chime hears something on a channel that should be dead.<br><sub>In the game since 0.164</sub> |
-| <img src="docs/img/side/looker.jpg" width="230" alt=""> | ✔ **Lt. Looker and Pte. Crowe**<br>Saleucami, with the 91st, who have found some footprints.<br><sub>In the game since 0.164</sub> |
-| <img src="docs/img/side/hunker.jpg" width="230" alt=""> | ✔ **Sgt. Hunker and the Emberwake**<br>Why he has no hair, and which ship is to blame.<br><sub>In the game since 0.181</sub> |
-| <img src="docs/img/side/soi.jpg" width="230" alt=""> | ✔ **Cpl. Soi and 2 Platoon**<br>Mygeeto, with the 496th. Three of his old mates are down there on the ice.<br><sub>In the game since 0.185</sub> |
-| <img src="docs/img/side/rook.jpg" width="230" alt=""> | ✔ **Lt. Rook, "Cover's a bit thin"**<br>Mimban, back when he was a private. He tells it, you play it.<br><sub>In the game since 0.239</sub> |
+| <img src="docs/img/side/uro.jpg" width="230" alt=""> | ✔ **Capt. Uro's team**<br><i>"That's why it's in pencil, sir."</i> (Cmdr. Minks)<br>Utapau, with the 50th. Chime hears something on a channel that should be dead.<br><sub>In the game since 0.164</sub> |
+| <img src="docs/img/side/looker.jpg" width="230" alt=""> | ✔ **Lt. Looker and Pte. Crowe**<br><i>"Nobody's told the guns."</i> (Sgt. Merrick)<br>Saleucami, with the 91st, who have found some footprints.<br><sub>In the game since 0.164</sub> |
+| <img src="docs/img/side/hunker.jpg" width="230" alt=""> | ✔ **Sgt. Hunker and the Emberwake**<br><i>"Everybody laughs by the third day."</i><br>Why he has no hair, and which ship is to blame.<br><sub>In the game since 0.181</sub> |
+| <img src="docs/img/side/soi.jpg" width="230" alt=""> | ✔ **Cpl. Soi and 2 Platoon**<br><i>"Four isn't a platoon."</i><br>Mygeeto, with the 496th. Three of his old mates are down there on the ice.<br><sub>In the game since 0.185</sub> |
+| <img src="docs/img/side/rook.jpg" width="230" alt=""> | ✔ **Lt. Rook on Mimban**<br><i>"Cover's a bit thin."</i><br>Back when he was a private. He tells it, you play it.<br><sub>In the game since 0.239</sub> |
 | <img src="docs/img/side/starrs.jpg" width="230" alt=""> | **Cpl. Starrs**<br>Still out there somewhere.<br><sub>Later</sub> |
 | <img src="docs/img/side/miasma.jpg" width="230" alt=""> | **Miasma Company, 83rd**<br>The men are painted and the gunship is ready. Now they need somewhere to go.<br><sub>Later</sub> |
 |  | **The commandos**<br>A squad with tryouts of their own.<br><sub>Later</sub> |
