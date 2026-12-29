@@ -486,10 +486,8 @@ func _start_test() -> void:
 		return
 	var worlds: Array = _my_worlds() if _defend else Game.planets.keys().filter(func(pid):
 		return Game.planets[pid].owner == Game.CIS)
-	var kind: String = _mission_kinds()[_mission_i % _mission_kinds().size()]
-	worlds = worlds.filter(func(pid): return kind == "" or Mission.fits(kind, pid))
 	if worlds.is_empty():
-		_status.text = "No world to fight on." if kind == "" else "No world for this mission on that side."
+		_status.text = "No world to fight on."
 		return
 	var pid: String = worlds[randi() % worlds.size()]
 	var rep := _test_clones()
@@ -504,7 +502,7 @@ func _start_test() -> void:
 			cis.append({"t": t, "army": -1})
 	hide()
 	Compound.force = String(TEST_COMPOUND[_compound][0])
-	Mission.force = kind
+	Mission.force = _mission_kinds()[_mission_i % _mission_kinds().size()]
 	test_requested.emit(pid, rep, cis, String(TEST_SKY[_sky][0]))
 
 
