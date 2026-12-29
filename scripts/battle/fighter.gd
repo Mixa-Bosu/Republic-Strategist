@@ -1916,6 +1916,8 @@ func _dress(blend: float) -> void:
 				# (A long gun would be in the crate from down there; a Z-6 stays
 				# low until there is something to step out for.)
 				c = "idle_crouching" if _made().has("reach") else "idle_aiming"
+	elif clone and u.get("low", false):       # (down in his hole: RidgeFight)
+		c = "pistol/kneel" if pistol else "idle_crouching"
 	elif stance.get("lip", false) and not b2:
 		c = "pistol/idle" if pistol else "idle_aiming"
 	elif watch_dir != null and not b2:

@@ -334,6 +334,11 @@ func start_cold(which: String, args := {}) -> void:
 	ColdFight.start(self, which, args)
 
 
+## The ridge on Mimban, with Lieutenant Rook at the set (RidgeFight).
+func start_ridge(args := {}) -> void:
+	RidgeFight.start(self, args)
+
+
 ## What the fight beside another regiment is about: its row in Beside.FIGHTS,
 ## or the job their commander gave you.
 func _relief_row() -> Dictionary:
@@ -668,11 +673,14 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		mission = ColdFight.begun(self)
 	elif not SoiFight.next.is_empty():
 		mission = SoiFight.new(self)
+	elif not RidgeFight.next.is_empty():
+		mission = RidgeFight.new(self)
 	else:
 		SoiFight.stop()
+		RidgeFight.stop()
 	next_mission = ""
 	next_edge = {}
-	heads = _heads(rep) if not (SoiFight.on(self) or ColdFight.on(self)) else mission.heads()
+	heads = _heads(rep) if not (SoiFight.on(self) or ColdFight.on(self) or RidgeFight.on(self)) else mission.heads()
 	aside = []
 	if mission != null and not relief.is_empty():
 		mission.info.merge(_relief_row().get("own", {}), true)
@@ -690,7 +698,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		_place_pod()
 		air.set_up()
 		sight = FieldSight.new(self)
-		radio.pick(DroidRadio.force == 1 if test else not SoiFight.on(self) and relief.is_empty() and op.is_empty() and DroidRadio.at(pid))
+		radio.pick(DroidRadio.force == 1 if test else not SoiFight.on(self) and not RidgeFight.on(self) and relief.is_empty() and op.is_empty() and DroidRadio.at(pid))
 	elif deck.is_empty():
 		_make_map()
 		_deploy(Game.REPUBLIC, rep)
@@ -717,7 +725,9 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	hud.begin(title)
 	if not tutorial:
 		hud.lesson("")
-		if sight != null and not test and not Game.flags.get("dark_told", false):
+		if RidgeFight.on(self):
+			hud.lesson("Field radio: one pick per turn. Listen: shows droids near the holes. Talk: hole men can move and shoot. Lamp lit: droids close to that hole.")
+		elif sight != null and not test and not Game.flags.get("dark_told", false):
 			Game.flags["dark_told"] = true
 			hud.lesson("Droids stay hidden until a clone spots them. Best sight: ARF, BARC, snipers. Send them first.")
 		elif air.kind != "" and not test and not Game.flags.get("air_told_" + air.kind, false):
@@ -1242,7 +1252,7 @@ func _dug_posts(post: Array, t: Dictionary) -> Array:
 ## The droids this fight is against. (An operation has shared them out over its
 ## jobs already.)
 func _enough(cis: Array) -> Array:
-	if not op.is_empty() or SoiFight.on(self):
+	if not op.is_empty() or SoiFight.on(self) or RidgeFight.on(self):
 		return cis
 	var who := TeamSize.pick(cis, heads)
 	for e in who[1]:
@@ -1689,7 +1699,7 @@ func path_cost(from: Vector2i, path: Array) -> int:
 ## Can he walk there as far as anyone knows? A droid you can't see doesn't
 ## show up as a hole in the tiles he can reach (he goes round it when he sees it).
 func _way_free(u: Dictionary, c: Vector2i) -> bool:
-	if not passable(c):
+	if not passable(c) or u.has("leash") and not mission.lets(u, c):
 		return false
 	var o := unit_at(c)
 	if o.is_empty():
@@ -1981,6 +1991,8 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 		aim.append([nm + (" (point blank: half)" if pen < cov else ""), -pen])
 	if target.get("holding", false):
 		aim.append(["Dug in", -DUG_IN])
+	elif target.get("low", false):
+		aim.append(["Staying down", -RidgeFight.DUG])
 	out.cover = cov
 	out.flanked = cov == 0
 	if int(target.get("marked", 0)) > 0:
@@ -2600,7 +2612,7 @@ func _bleed_sweep() -> void:
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is down[/color]" % u.t.name)
 			continue
-		if (Cast.safe(u.t) or u.get("holding", false) or VetLanding.on(self) or SoiFight.on(self) or ColdFight.on(self)) and not tutorial:
+		if (Cast.safe(u.t) or u.get("holding", false) or VetLanding.on(self) or SoiFight.on(self) or ColdFight.on(self) or RidgeFight.on(self)) and not tutorial:
 			# A [C] (Casper, Dec 22): he can't be killed. Out of this fight, no more.
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is unconscious.[/color] Survives." % u.t.name)
@@ -2820,7 +2832,7 @@ func drag_spot(u: Dictionary, m: Dictionary) -> Vector2i:
 ## He pulls a bleeding man along behind him. Droids on overwatch fire at him
 ## as they would at anyone who moves past them.
 func _drag(u: Dictionary, m: Dictionary, c: Vector2i) -> float:
-	var path := path_to(u, c, DRAG if not VetLanding.on(self) else VetLanding.DRAG)
+	var path := path_to(u, c, DRAG if not VetLanding.on(self) and not RidgeFight.on(self) else VetLanding.DRAG)
 	if path.is_empty():
 		return 0.0
 	var shooters := []
@@ -2831,7 +2843,7 @@ func _drag(u: Dictionary, m: Dictionary, c: Vector2i) -> float:
 			break
 	u.erase("shield")
 	var all := [m.cell, u.cell] + path
-	_log_msg("[color=#7dff9a]%s dragged %s %s[/color]" % [u.t.name, m.t.name, "into cover" if not VetLanding.on(self) else "towards the lift"])
+	_log_msg("[color=#7dff9a]%s dragged %s %s[/color]" % [u.t.name, m.t.name, "towards the lift" if VetLanding.on(self) else ("towards the trench" if RidgeFight.on(self) else "into cover")])
 	u.cell = path[-1]
 	m.cell = all[-2]
 	var t := 0.0
@@ -3445,6 +3457,8 @@ func _turn_start(side: String) -> float:
 		if animate and view and not u.get("holding", false):
 			view.set_overwatch(u, false)
 	var wait := perks.turn_began(side)
+	if mission != null:
+		mission.turn_began(side)
 	if side == Game.REPUBLIC:
 		_pod_watches()
 	return wait
@@ -3703,6 +3717,7 @@ func drop() -> void:
 	boarding = {}
 	SoiFight.stop()
 	ColdFight.stop()
+	RidgeFight.stop()
 	if not visible:
 		return
 	_ending = true
@@ -3726,7 +3741,7 @@ func standing() -> Dictionary:
 ## landing force breaks contact and is lifted out. It counts as a lost
 ## fight; anyone already down is wounded.
 func pull_out() -> void:
-	if not visible or _ending or tutorial or test or SoiFight.on(self) or not Game.planets.has(planet_id):
+	if not visible or _ending or tutorial or test or SoiFight.on(self) or RidgeFight.on(self) or not Game.planets.has(planet_id):
 		return
 	_ending = true
 	busy = true
@@ -3786,7 +3801,7 @@ func power_down(all := false) -> void:
 
 
 func _finish(winner: String) -> void:
-	if VetLanding.on(self) or SoiFight.on(self) or ColdFight.on(self):
+	if VetLanding.on(self) or SoiFight.on(self) or ColdFight.on(self) or RidgeFight.on(self):
 		mission.wrap_up(winner)
 		return
 	if not deck.is_empty():
@@ -5132,8 +5147,21 @@ func _after_action() -> void:
 			if can_act(u):
 				selected = u
 				break
-	if alive(Game.REPUBLIC).all(func(u): return not can_act(u)):
+	if alive(Game.REPUBLIC).all(func(u): return not can_act(u)) and not (mission != null and mission.asks()):
 		_enemy_turn()
+
+
+## Talk or Listen, on the set in the trench (RidgeFight).
+func radio_pick(what: String) -> void:
+	if not RidgeFight.on(self) or not player_turn or busy or not mission.decide(what):
+		return
+	cancel_mode()
+	if not can_act(selected):
+		for u in mission.listeners() + alive(Game.REPUBLIC):
+			if can_act(u):
+				select(u)
+				break
+	_refresh_ui()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -5177,6 +5205,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				if mode != "move":
 					cancel_mode()
 				begin_util(k - KEY_4)
+		KEY_T, KEY_L:
+			if not free or not RidgeFight.on(self):
+				return
+			radio_pick("talk" if k == KEY_T else "listen")
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 			if free and mode == "util":
 				hud._go_pressed()

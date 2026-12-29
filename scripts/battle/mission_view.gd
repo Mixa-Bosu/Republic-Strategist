@@ -57,7 +57,7 @@ func build(v: Node3D, m: Mission) -> void:
 		_siege_gun_at(m.map.landmark, m.edge.get("standing", false))
 	elif city == null and m.info.has("landmark") and (m.map.get("landmark", Rect2i()) as Rect2i).size != Vector2i.ZERO:
 		_wreck_at(m.map.landmark, String(m.info.landmark))
-	if m is SoiFight or m is SoiDiscs:
+	if m is SoiFight or m is SoiDiscs or m is RidgeFight:
 		m.dress(self)
 
 

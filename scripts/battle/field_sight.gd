@@ -140,6 +140,9 @@ func reach(u: Dictionary) -> float:
 
 
 func reach_at(u: Dictionary, c: Vector2i) -> float:
+	var own: float = b.mission.eyes(u, c)
+	if own >= 0.0:
+		return own
 	return b.air.see(day_at(u, c, not b.air.storm())) * (FieldAir.POWER_OUT if u.side == CIS and b.air.blackout else 1.0)
 
 
@@ -222,7 +225,7 @@ func _any_sees(c: Vector2i) -> bool:
 
 ## Does this droid show, whoever is looking?
 func gives_itself_away(u: Dictionary) -> bool:
-	return int(u.get("marked", 0)) > 0 or int(u.get("shown", -1)) >= int(b.round_no) or b.perks.lit(u.cell)
+	return int(u.get("marked", 0)) > 0 or int(u.get("shown", -1)) >= int(b.round_no) or b.perks.lit(u.cell) or b.mission.hears(u.cell)
 
 
 ## The red light on a sharpshooter's scope: whoever it could shoot at sees it,
@@ -241,7 +244,7 @@ func in_sight(u: Dictionary) -> bool:
 
 ## Would a droid show on this tile?
 func tile_seen(u: Dictionary, c: Vector2i) -> bool:
-	if int(u.get("marked", 0)) > 0 or int(u.get("shown", -1)) >= int(b.round_no) or b.perks.lit(c):
+	if int(u.get("marked", 0)) > 0 or int(u.get("shown", -1)) >= int(b.round_no) or b.perks.lit(c) or b.mission.hears(c):
 		return true
 	return _any_sees(c) or _light(u, c)
 
@@ -310,7 +313,7 @@ func droids_look() -> void:
 		if m.get("thing", false):
 			continue
 		for d in eyes:
-			if can_see(d, m.cell):
+			if can_see(d, m.cell) and not b.mission.hidden(m, d):
 				hear_of(m)
 				break
 

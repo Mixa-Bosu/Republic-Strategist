@@ -69,6 +69,7 @@ var _foot: HBoxContainer
 var _turn: VBoxContainer
 var _round: Label
 var _sky: Label
+var _set: RidgeRadio             # the field radio on the ridge (RidgeFight)
 var _strike: Button
 var _auto: Button
 var _leave: Button
@@ -440,6 +441,9 @@ func _build_turn() -> void:
 	for l in [_round, _sky]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		words.add_child(l)
+	_set = RidgeRadio.new(battle)
+	_set.hide()
+	col.add_child(_set)
 	_strike = UITheme.icon_button("battle/strike", "Fire support", func(): battle._on_strike())
 	_strike.custom_minimum_size.y = 42
 	_strike.tooltip_text = "Orbital strike\nDamage: %d (edge %d)\nArea: 3x3, hits allies\nDestroys cover\nUses: 1 per round" % [battle.STRIKE_CENTRE, battle.STRIKE_EDGE]
@@ -641,6 +645,8 @@ func _man_status(u: Dictionary) -> String:
 			return "Evacuated"
 		return "Stable" if d.stable else ("Bleeding, last turn" if int(d.turns) <= 1 else "Bleeding, %d turns" % int(d.turns))
 	var st := String(battle._status_text(u)).trim_prefix(" · ")
+	if st == "" and u.get("low", false):
+		return "Staying down"
 	return st.left(1).to_upper() + st.substr(1)
 
 
@@ -709,6 +715,7 @@ func _fall_back() -> void:
 
 func _fill_turn(_act_now: bool) -> void:
 	var free: bool = battle.player_turn and not battle.busy
+	_set.fill()
 	_round.text = "Round %d" % battle.round_no if battle.player_turn else "Droid turn"
 	var orbit: Dictionary = battle.orbit
 	var state := String(orbit.get("state", "none"))

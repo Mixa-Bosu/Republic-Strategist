@@ -98,6 +98,8 @@ static func at(pid: String) -> String:
 static func _hour(pid: String) -> String:
 	if force != "":
 		return "" if force == "clear" else can(pid, force)
+	if RidgeFight.live:
+		return can(pid, "night")
 	if SoiFight.live:
 		return can(pid, SoiFight.hour) if SoiFight.hour != "" else ""
 	if not Game.planets.has(pid) or Prologue.active() or int(Game.flags.get("fights", 0)) < DroidKinds.QUIET:
@@ -165,7 +167,7 @@ func _sky_line() -> String:
 		return out + (", lightning now" if n == 0 else (", lightning next round" if n == 1 else ", lightning in %d rounds" % n))
 	if KINDS[kind].has("wind"):
 		return out + ", %d aim past %d tiles" % [int(KINDS[kind].wind), int(WIND_FROM)]
-	if night():
+	if night() and not lamps.is_empty():
 		var n := lamps.filter(burns).size()
 		return out + (", %d lamp%s on" % [n, "" if n == 1 else "s"] if n > 0 else ", all lamps out")
 	return out
@@ -224,7 +226,7 @@ func aim(u: Dictionary, from: Vector2i, target_: Dictionary, dist: float) -> Arr
 	var in_light: bool = night() and lit(target_.cell)
 	if in_light and not target_.get("thing", false):
 		out.append(["In the light", IN_LIGHT])
-	elif not target_.get("thing", false) and not b.sight.near_enough(u, from, target_.cell):
+	elif not target_.get("thing", false) and not b.sight.near_enough(u, from, target_.cell) and not b.mission.hears(target_.cell):
 		out.append(["Fog: harder to see", BLIND_MILD] if mild() else ["Dark: harder to see" if night() else "Visibility: very low", BLIND])
 	if KINDS[kind].has("wind") and dist > WIND_FROM:
 		out.append(["Wind", int(KINDS[kind].wind)])
@@ -281,7 +283,7 @@ func light_map(cols: int, rows: int) -> PackedByteArray:
 ## landing.
 func set_up() -> void:
 	lamps.clear()
-	if not night() or blackout:
+	if not night() or blackout or RidgeFight.on(b):       # (nobody lights a lamp out there)
 		return
 	var start: Array = b.mission.map.get("start", [])
 	var taken := {}

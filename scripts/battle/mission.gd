@@ -951,6 +951,33 @@ func incoming() -> Array:
 	return shells.filter(func(s): return int(s.tank.hp) > 0 and int(s.tank.get("stunned", 0)) == 0)
 
 
+# (What only the ridge does: RidgeFight.)
+
+## A side's turn begins, everybody has his actions.
+func turn_began(_side: String) -> void:
+	pass
+
+
+## Is there still something to decide this turn? Then it doesn't end by itself.
+func asks() -> bool:
+	return false
+
+
+## Does somebody hear a droid on this tile, so that it shows?
+func hears(_c: Vector2i) -> bool:
+	return false
+
+
+## Is this man of yours lying low, and this droid too far off to find him?
+func hidden(_m: Dictionary, _d: Dictionary) -> bool:
+	return false
+
+
+## How far this one sees from there (-1: as far as anybody).
+func eyes(_u: Dictionary, _c: Vector2i) -> float:
+	return -1.0
+
+
 func in_shell(c: Vector2i) -> bool:
 	return incoming().any(func(s): return b._cheb(s.cell, c) <= 1)
 

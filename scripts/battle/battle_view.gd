@@ -258,7 +258,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	# Where the gunship lands the detachment (v0.47): beside the field, level
 	# with their places. Nothing is built or grown on that ground.
 	_grid = grid
-	if not indoor and CineLaat.style() == "full" and not SoiFight.on(rules):
+	if not indoor and CineLaat.style() == "full" and not SoiFight.on(rules) and not RidgeFight.on(rules):
 		var sum := 0.0
 		var n := 0
 		for u in units:
@@ -439,7 +439,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 				return
 			drop.queue_free()
 			drop = null
-		if not SoiFight.on(rules):       # (they walked)
+		if not SoiFight.on(rules) and not RidgeFight.on(rules):       # (they walked)
 			_fly_in(units)
 	# Swoop down onto the field.
 	var start_d := _cam_dist + 14.0
