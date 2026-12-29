@@ -21,7 +21,9 @@ extends RefCounted
 ## moved (corporals over), next_move, aid_at, greeted, chat, silent, joint (the
 ## turn you did the big one together), next_joint.
 
-const ORDER := ["38", "496", "91", "50", ""]     ## "" = the fifth channel, nobody's yet
+## The channels, left to right. The 83rd have one and nobody in PEOPLE to answer
+## it, so it stays shut.
+const ORDER := ["38", "496", "91", "50", "83"]
 const PEOPLE := {"38": "bulwark", "496": "greystar", "91": "talon", "50": "myre"}
 
 ## The ladder. The armour is on the middle step.
@@ -56,6 +58,7 @@ const AID_BEST := 8           ## the same once you've done the big one together
 const JOINT := {"38": "city", "496": "gun", "91": "raid", "50": "prison"}   ## Operation.OPS
 const JOINT_PAY := {"credits": 400, "supplies": 60}
 const JOINT_LATER := 20
+const SHUT := "No signal yet"  ## under a channel that isn't open
 ## Fights a tank of theirs can drive into (not the ones where nobody may hear
 ## you, and not a defence of your own walls).
 const TANK_KINDS := ["clear", "hold", "cannon", "general", "rescue", "secure", "docks", "gun", "streets", "post"]
@@ -91,18 +94,13 @@ static func who(reg: String) -> String:
 	return String(PEOPLE.get(reg, ""))
 
 
-## His regiment's name, in full ("" = the channel nobody has yet).
+## His regiment's name, in full.
 static func unit(reg: String) -> String:
-	return Regiments.title(reg) if reg != "" else "Fifth channel"
+	return Regiments.title(reg)
 
 
 static func surname(reg: String) -> String:
 	return Cast.surname(who(reg))
-
-
-## Under a channel nobody answers.
-static func shut(reg: String) -> String:
-	return "Channel: free" if reg == "" else "No signal yet"
 
 
 static func turns(n: int) -> String:

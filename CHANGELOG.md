@@ -2,6 +2,11 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.241.3 (Dec 29): The fifth channel is the 83rd's
+- **Regiment channels:** the fifth channel belongs to the 83rd Chemical Warfare Regiment. It's locked like the others, and stays that way until their own story is in the game. Chime has something to say about them too, before and after you've met Lieutenant Creed.
+- **Help, Regiment channels:** a commander is named there once his channel is open. Until then it only says which regiment it is.
+- Developer menu (F10): trying out a part of Corporal Soi's story no longer opens Commander Greystar's channel early. It opens at the end of that story, as in the campaign.
+
 ## v0.241.2 (Dec 29): Boots on Anaxes
 - Chapter 2 is called "Boots on Anaxes" now, on its title card, in the crew records and over the checklist at the holotable. It was "First mission: Anaxes".
 - While you fight for the space over Anaxes the checklist carries that chapter's own name, "Retake the orbit".

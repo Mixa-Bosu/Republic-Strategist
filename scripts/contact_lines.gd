@@ -42,8 +42,10 @@ const NOT_MET := {
 	"496": "The 496th Special Environment Battalion, sir. Soi has friends there. We haven't got their channel yet.",
 	"91": "The 91st Headhunters Company, sir. We've never worked with them. They don't give their channel to just anybody.",
 	"50": "The 50th Saberjowl Regiment, sir. No channel yet. You'd have to meet them down in the mud first.",
+	"83": "The 83rd Chemical Warfare Regiment, sir. We haven't met them yet. I'd like to find my gas mask first.",
 }
-const BLANK := ["Fifth channel's free, sir. I've labelled it. It says \"free\".", "Nobody on this one yet, sir. I keep it dusted.", "Empty line, sir. If you ever find me a fifth regiment, that's where they go."]
+## The same once you know Lieutenant Creed, who gave you no channel.
+const NOT_MET_CREED := "The 83rd Chemical Warfare Regiment, sir. Lieutenant Creed's lot. They didn't leave us a channel. I did look."
 const SILENT := {
 	"38": "Commander Bulwark is in the field, sir. His adjutant sends his respects. He sent them last time too.",
 	"496": "The 496th send their regrets, sir. A storm. They were very polite about it.",
@@ -282,7 +284,7 @@ static func stance(reg: String) -> Array:
 
 ## Chime, on a channel nobody can answer.
 static func no_contact(reg: String) -> String:
-	return _one(BLANK, "blank") if reg == "" else String(NOT_MET[reg])
+	return NOT_MET_CREED if reg == "83" and Cast.miasma_met() else String(NOT_MET[reg])
 
 
 ## Chime, while he's getting the man on. again: you had him a moment ago.

@@ -441,12 +441,12 @@ static var _cards := {}
 ## Do you know his name? Everybody is called Trooper until you've talked to him
 ## and found it out. Minks gave his in the opening; High Command call in by name.
 static func known(id: String) -> bool:
-	return id == "minks" or Aboard.is_man(id) or GUESTS.has(id) or ALLIES.has(id) and (not id in MIASMA or _miasma_met()) or COMMANDERS.has(id) or REMEMBERED.has(id) or Game.met.has("_all") or Game.met.has(id)
+	return id == "minks" or Aboard.is_man(id) or GUESTS.has(id) or ALLIES.has(id) and (not id in MIASMA or miasma_met()) or COMMANDERS.has(id) or REMEMBERED.has(id) or Game.met.has("_all") or Game.met.has(id)
 
 
 ## The 83rd are strangers until Creed says who they are, by the wreck on
 ## Christophsis (a save from after that: he has).
-static func _miasma_met() -> bool:
+static func miasma_met() -> bool:
 	return String((Game.sides.get("veteran", {}) as Dictionary).get("step", "")) in ["docket", "stamp", "general"]
 
 

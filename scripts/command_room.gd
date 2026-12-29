@@ -2480,7 +2480,7 @@ func _channels_on() -> bool:
 
 
 ## The commanders whose channel is open, knee high on the projectors of the
-## crew bank. The fifth has nobody yet.
+## crew bank. The fifth is the 83rd's, who have nobody to call yet.
 func dress_channels() -> void:
 	var pads: Array = _dressing.get("channel_pads", [])
 	for i in pads.size():

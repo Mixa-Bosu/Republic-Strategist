@@ -171,6 +171,7 @@ Help a regiment once and its commander takes your calls, at the terminal behind 
 - **Greystar, 496th Special Environment Battalion:** the worlds with the worst weather.
 - **Talon, 91st Headhunters Company:** scouting, ambushes and droid commanders. The droids don't know you're coming.
 - **Myre, 50th Saberjowl Regiment:** jungles, swamps and long jobs on foot.
+- **83rd Chemical Warfare Regiment:** the fifth channel. It stays locked until their own story is in the game.
 
 They ask for two things: a mission you command yourself with two of their men along, or a few of your men on loan for five to nine turns. Relations go from Known (better pay) to Trusted (their armour, and a corporal who may want to join you), Allied (support in a fight of yours) and Brothers (one big job together). Say no and it costs a little, don't turn up and it costs more.
 

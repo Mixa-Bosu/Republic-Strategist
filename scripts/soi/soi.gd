@@ -637,8 +637,8 @@ static func try_out(what: String) -> String:
 	s.ask = "told"
 	s.met = true
 	s.won = true
-	Contacts.meet("496", true)
 	if what in ["discs", "home"]:
+		Contacts.meet("496", true)
 		s.step = "done"
 		s.linked = true
 		s.discs = "open" if what == "discs" else "won"

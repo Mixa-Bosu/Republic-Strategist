@@ -68,7 +68,7 @@ const TOPICS := [
 	]],
 	["Regiment channels", "Commanders, relations, jobs", [
 		"[b]Open it[/b]\nWar room: terminal behind Chime\nAlso: talk to Pte. Chime",
-		"[b]Channels[/b]\nBulwark: 38th Armoured Division\nGreystar: 496th Special Environment Battalion\nTalon: 91st Headhunters Company\nMyre: 50th Saberjowl Regiment\nFifth channel: free\nNo signal yet: help them once (see Side stories)",
+		"[b]Channels[/b]\n{channels}\nNo signal yet: help them once (see Side stories)",
 		"[b]Relations[/b]\nKnown: +25% mission pay\nTrusted: their armour, transfers\nAllied: support in your fights\nBrothers: joint operation",
 		"[b]Goes up[/b]\nMission won: +10\nMen lent: +3, and +3 when they're back\nTransfer accepted: +1",
 		"[b]Goes down[/b]\nMission or loan declined: -2\nAny offer unanswered: -2\nMission lost: -3\nMission cancelled or missed: -6\nAt -15: silent, no work",
@@ -461,7 +461,15 @@ static func _lines(tp: Array) -> Array:
 		var gone := Pods.all_missing().map(func(id): return Cast.short_of(id))
 		if not gone.is_empty():
 			out.append("[b]Missing men[/b]\nNames: %s\nCalls: Pte. Chime, after the hunt for the logo\nOrder: Relieve\nOptional: none of them wounded (trust +%d with the regiment that found them)" % [", ".join(gone), Beside.POD_THANKS])
-	return out
+	return out.map(func(l): return String(l).replace("{channels}", _channels()))
+
+
+## Every regiment with a channel. The commander's name only once he takes calls.
+static func _channels() -> String:
+	return "\n".join(Contacts.ORDER.map(func(reg):
+		if Contacts.open(reg):
+			return "%s: %s" % [Contacts.surname(reg), Contacts.unit(reg)]
+		return "%s: %s" % [Contacts.unit(reg), "no signal yet" if Contacts.PEOPLE.has(reg) else "story to come"]))
 
 
 func _unhandled_input(event: InputEvent) -> void:

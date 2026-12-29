@@ -201,7 +201,7 @@ class Channel extends Button:
 			var hold := CenterContainer.new()
 			hold.custom_minimum_size.x = 54
 			hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			hold.add_child(UITheme.line_icon("comm" if reg == "" else "lock", 26, Color(UITheme.MUTED, 0.6)))
+			hold.add_child(UITheme.line_icon("lock", 26, Color(UITheme.MUTED, 0.6)))
 			row.add_child(hold)
 		var col := VBoxContainer.new()
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -214,7 +214,7 @@ class Channel extends Button:
 		var under := HBoxContainer.new()
 		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(under)
-		var man := UITheme.label(Contacts.surname(reg) if open else Contacts.shut(reg), 14, UITheme.MUTED)
+		var man := UITheme.label(Contacts.surname(reg) if open else Contacts.SHUT, 14, UITheme.MUTED)
 		man.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		under.add_child(man)
 		if open and Contacts.has_work(reg):
@@ -540,7 +540,7 @@ func refresh() -> void:
 	var open := Contacts.open(reg)
 	_name.text = String(Cast.info(Contacts.who(reg)).name) if open else "No contact"
 	_unit.text = Contacts.unit(reg)
-	_none.text = Contacts.shut(reg) if not open else ("No answer" if Contacts.silent(reg) and not _stage.busy() else "")
+	_none.text = Contacts.SHUT if not open else ("No answer" if Contacts.silent(reg) and not _stage.busy() else "")
 	_talk.disabled = not open
 	if _picking and String(Contacts.offer(reg).get("kind", "")) != "borrow":
 		_picking = false
