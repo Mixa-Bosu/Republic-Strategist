@@ -498,7 +498,9 @@ func _rounds() -> void:
 			_around.append(c)
 	for d in droids:
 		if d.about() and d.inside:
-			_around.append([Vector2(d.pos.x, d.pos.z), 0.14])
+			# (nobody runs through one; but one that lands close doesn't throw him aside)
+			var at := Vector2(d.pos.x, d.pos.z)
+			_around.append([at, clampf(at.distance_to(Vector2(man.pos.x, man.pos.z)) - 0.3, 0.14, 0.36)])
 
 
 # ================================================================ the waves
