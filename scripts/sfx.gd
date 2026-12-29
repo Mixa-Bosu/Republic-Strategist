@@ -26,8 +26,7 @@ const VOLUME := {"text_blip": -16.0, "radio_open": -10.0, "reveal_rise": -7.0,
 ## Every moment in the game has a sound of its own, by its own name. Until its
 ## file is in the folder, one the game already had stands in: [file, dB, pitch].
 ## A moment that is neither here nor in the folder is silent.
-const STAND_INS := {"chapter_card": ["reveal_hit", -5.0, 0.8], "quote_card": ["boom_far_2", -13.0, 0.85],
-	"own_guns": ["fighter_guns", 0.0, 1.0], "own_roll": ["fighter_pass", 0.0, 1.0]}     # (your own fighter's: a wing pilot's shots don't take their turn)
+const STAND_INS := {"own_guns": ["fighter_guns", 0.0, 1.0], "own_roll": ["fighter_pass", 0.0, 1.0]}     # (your own fighter's: a wing pilot's shots don't take their turn)
 ## What comes in crowds (a squad's boots, the bolts of a burst) starts at most
 ## once in this many milliseconds, whoever makes it.
 const SPACING := {"step_ground": 60, "step_b1": 70, "step_b2": 90, "hit_ground": 70, "hit_metal": 70, "hit_armour": 70, "bolt_past": 110,

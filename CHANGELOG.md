@@ -2,6 +2,13 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.241.1 (Dec 29): The projector needs two goes
+The title cards come out of an old holotable projector now.
+
+- **The words** are a hologram. The first try gives a blurred glimpse and falls over; then it catches, and the letters climb up out of the light, torn into rows, until they hold still. Scan lines, a glow and a little colour at the edges stay, with a lens burning below the screen. At the end they sink back into it.
+- **The sound** is the holotable switching on, at under half its speed: a heavy relay, a crackle, and a low hum for as long as the words stand. It powers down when they go. The drum hit and the far-off boom are gone.
+- On a side story's card the name comes on a moment after the line, with a crackle of its own.
+
 ## v0.241 (Dec 29): Free roam
 The developer menu (F10) can skip the whole campaign. One press, from the title screen or from anywhere in a game, and you stand in the war room with every chapter behind you.
 

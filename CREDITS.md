@@ -17,6 +17,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
 - The firing range (`assets/range`: the droids' training paint, the gloves and sleeves, the scuffed carbine, the drilled plates, signs and burn marks) was painted for this game out of its own pictures. Its sounds are the game's own blasters and doors, credited here.
 - The steam out of a hot pistol (`gun_vent`): made for this game from plain noise with ffmpeg.
 - The clones' work about the ship (`job_cloth`, `job_strings`): made for this game with a small Python synth (`tools/job_sfx.py`).
+- The title cards' projector (`chapter_card`, `quote_card`, `chapter_off`): the holotable's own sounds, slowed down, with a relay, a hum and an echo from a small Python synth (`tools/title_card_sfx.py`). Who recorded them is under Freesound.
 - Droid radio and item unlocked sounds (`droid_radio_*`, `reveal_*`): made for this game with small Python synths (`tools/droid_radio_sfx.py`, `tools/reveal_sfx.py`).
 - Blaster bolt (`blaster_clone`, deeper in `rifle_long`) and ships' guns (`turbolaser`): ["Electrical Tape Pull - Fast"](https://freesound.org/s/361645/) and ["Electrical Tape Pull - Slow"](https://freesound.org/s/361643/) by harveyjnz, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut short; the fast one is soft-clipped to give it body.
 - Gunship and fighter fly-bys (`laat_pass`, `v19_pass`): ["Spaceship flyby"](https://freesound.org/s/703913/) by humanoide9000, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut and faded.
@@ -74,7 +75,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
   - ErikH2000: ["spogey robot walk"](https://freesound.org/s/177938/) (`step_b1`; CC BY 4.0), ["stomps robot walk"](https://freesound.org/s/178345/) (`step_b2`; CC BY 4.0)
   - fastson: ["Magazine_01"](https://freesound.org/s/399121/) (`rack_grab`; CC BY 3.0)
   - felix.blume: ["Dry grass rustling in the wind, in the desert of Chile."](https://freesound.org/s/146436/) (`wind_sand`; CC0), ["Wind is blowing and howling in the salt desert of Atacama (Chili)"](https://freesound.org/s/142335/) (`wind_ash`; CC0)
-  - Fission9: ["Distant Thunder 3"](https://freesound.org/s/581124/) (`thunder_far`; CC0), ["Drone Loop (Fixed)"](https://freesound.org/s/567220/) (`engine_deep`, `laat_start`; CC0), ["CRT TV Switches On"](https://freesound.org/s/693860/) (`holo_on`; CC0)
+  - Fission9: ["Distant Thunder 3"](https://freesound.org/s/581124/) (`thunder_far`; CC0), ["Drone Loop (Fixed)"](https://freesound.org/s/567220/) (`engine_deep`, `laat_start`; CC0), ["CRT TV Switches On"](https://freesound.org/s/693860/) (`holo_on`, `chapter_card`, `quote_card`; CC0)
   - florianreichelt: ["Fire Auto - car on fire"](https://freesound.org/s/563765/) (`fire_loop`; CC0)
   - frankelmedico: ["road flare ignite burns"](https://freesound.org/s/348767/) (`flare_burn`; CC0)
   - FreqMan: ["broom-sweep"](https://freesound.org/s/20286/) (`broom_sweep`; CC BY 4.0)
@@ -109,7 +110,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
   - lancelindley: ["GQ drill"](https://freesound.org/s/423949/) (`klaxon`; CC BY 4.0)
   - lewis100011: ["Interior Spaceship Ambience"](https://freesound.org/s/241264/) (`hyper_in`; CC BY 3.0)
   - LG: ["Servo04"](https://freesound.org/s/18726/) (`map_zoom`; CC BY 4.0)
-  - LilMati: ["Futuristic Inspect Sound, UI, or In-Game Notification"](https://freesound.org/s/702805/) (`capture_step`, `capture_done`, `holo_on`, `ui_confirm`, `build_done`; CC0)
+  - LilMati: ["Futuristic Inspect Sound, UI, or In-Game Notification"](https://freesound.org/s/702805/) (`capture_step`, `capture_done`, `holo_on`, `chapter_card`, `quote_card`, `ui_confirm`, `build_done`; CC0)
   - LukaCafuka: ["Walkie-talkie end of transmission"](https://freesound.org/s/760245/) (`call_out`, `map_ship`; CC0)
   - lukebacon: ["2012-09-10 STEAM 01"](https://freesound.org/s/165081/) (`cart_steam`; CC0)
   - Mafon2: ["Metal Door Groaning"](https://freesound.org/s/379803/) (`wreck_door_sticks`, `wreck_door_falls`; CC BY 4.0)
@@ -155,7 +156,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
   - sevenbsb: ["Air Impact Wrench"](https://freesound.org/s/349398/) (`module_fit`; CC0)
   - sgossner: ["leather rustle 3"](https://freesound.org/s/209397/) (`shield_raise`; CC BY 4.0)
   - SilverIllusionist: ["Energy Pulse 2"](https://freesound.org/s/673555/) (`shield_down`; CC BY 4.0), ["Energy Burst"](https://freesound.org/s/668645/) (`ion_shot`; CC BY 4.0), ["Warp Core 1"](https://freesound.org/s/669566/) (`room_reactor`; CC BY 4.0), ["Cinematic Hit 3"](https://freesound.org/s/639310/) (`title_press`, `world_won`; CC BY 4.0), ["Horror Sting (Deep in the Void) 1"](https://freesound.org/s/655387/) (`new_campaign`, `world_lost`; CC BY 4.0)
-  - SkyernAklea: ["TV SWITCH OFF - TV TURN OFF - TV SHUTDOWN"](https://freesound.org/s/519627/) (`holo_off`; CC BY 4.0)
+  - SkyernAklea: ["TV SWITCH OFF - TV TURN OFF - TV SHUTDOWN"](https://freesound.org/s/519627/) (`holo_off`, `chapter_off`; CC BY 4.0)
   - smcameron: ["missile_launch_2"](https://freesound.org/s/51468/) (`rocket_launch`, `pod_launch`; CC BY 4.0)
   - snapssound: ["Metal clangs_1.wav"](https://freesound.org/s/528117/) (`wreck_door_sticks`, `wreck_door_lands`; CC BY 4.0)
   - sniperous: ["Steam"](https://freesound.org/s/365071/) (`cart_steam`, `cart_lid_off`; CC0)
