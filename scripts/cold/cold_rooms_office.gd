@@ -267,8 +267,8 @@ func _front() -> void:
 	ground.position = Vector3(0, YARD, 165)
 	var dome := MeshInstance3D.new()
 	var ball := SphereMesh.new()
-	ball.radius = 420.0
-	ball.height = 840.0
+	ball.radius = 370.0            # (inside what the camera draws, 400 m: past that it has a hole where you look)
+	ball.height = 740.0
 	ball.radial_segments = 24
 	ball.rings = 12
 	dome.mesh = ball

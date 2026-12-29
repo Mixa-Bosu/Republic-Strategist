@@ -31,7 +31,7 @@
 [put crew1 bunk_r]
 [pose crew1 life/head_in_hands]
 [put crew2 side_mid]
-[pose crew2 life/cold]
+[pose crew2 life/folded]
 [put crew3 side_bunk]
 [pose crew3 life/sit_chat]
 [put crew4 side_bars]

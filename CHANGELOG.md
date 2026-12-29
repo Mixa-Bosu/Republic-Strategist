@@ -2,6 +2,16 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.241.6 (Dec 29): Umbara, the small things
+- **Blaster lamps.** Aboard General Renn's ship the lights are clamped to your men's blasters instead of their helmets, on the bridge and in the fight. They light what the barrel points at, and go out while a blaster is on somebody's back.
+- **"What? Why did he sign?"** Chime asks it from behind Rook, right after General Renn has put his name on the form.
+- **The rifles in Bulwark's camp** lie flat across your men's backs, on their straps. Loose at the shoulder they hung in the air beside anybody who folded his arms.
+- **Commander Bulwark** wears one strap, the one across his chest.
+- **A scene takes its sounds with it.** Half a minute of wind or a wall coming down used to go on into the next scene; now whatever still has a while to go fades out as the place closes, in every scene.
+- In a fight you are "General", without a rank in front of it.
+- Out of the office window on Umbara there is sky wherever you look, no black hole in the middle of it.
+- The prisoner who hugged himself in the cells has his arms folded, hands where hands go.
+
 ## v0.241.5 (Dec 29): Nobody sits on air
 - Start free roam while you are still aboard the Bastion, and Plasma sat down on nothing in the reactor room as soon as you spoke to him: he still went by his place on the bunk. Whoever has another post once the lift is open (Plasma, Bell, Hunker) takes it up at once now, whichever game you come from.
 

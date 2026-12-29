@@ -173,6 +173,7 @@ static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0
 		p.process_mode = Node.PROCESS_MODE_ALWAYS      # (the menu over a paused fight)
 	root.add_child(p)
 	p.finished.connect(p.queue_free)
+	_mark(p)
 	p.play(late)
 	return p
 
@@ -229,6 +230,7 @@ static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitt
 	at.get_viewport().add_child(p)
 	p.global_position = at.global_position
 	p.finished.connect(p.queue_free)
+	_mark(p)
 	p.play(from_s)
 
 
@@ -249,6 +251,38 @@ static func play_near(name: String, at: Node3D, volume_db: float = 0.0, unit: fl
 	p.global_position = at.global_position
 	p.finished.connect(p.queue_free)
 	p.play()
+
+
+const ONCES := &"sfx_once"          # the group of everything that is played once
+const JUST := 600                   # ms: what began this recently belongs to what comes next
+
+static func _mark(p: Node) -> void:
+	p.add_to_group(ONCES)
+	p.set_meta("from", Time.get_ticks_msec())
+
+
+## A place is over: what was played once in it and still has more than `left`
+## seconds to go (half a minute of wind, a wall coming down) fades out with it.
+static func leaving(seconds := 1.2, left := 1.6) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	for p: Node in tree.get_nodes_in_group(ONCES):
+		if p.is_queued_for_deletion() or p.process_mode == Node.PROCESS_MODE_ALWAYS or Time.get_ticks_msec() - int(p.get_meta("from", 0)) < JUST:
+			continue
+		var goes_on: float = (_long(p.get("stream")) - float(p.call("get_playback_position"))) / maxf(float(p.get("pitch_scale")), 0.1)
+		if goes_on > left:
+			p.remove_from_group(ONCES)
+			fade_out(p, seconds)
+
+
+static func _long(s: AudioStream) -> float:
+	if s is AudioStreamRandomizer:
+		var most := 0.0
+		for i in s.streams_count:
+			most = maxf(most, _long(s.get_stream(i)))
+		return most
+	return s.get_length() if s != null else 0.0
 
 
 ## A looping background sound owned by a node (stops when it's freed or hidden).

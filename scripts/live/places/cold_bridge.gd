@@ -6,9 +6,9 @@ extends LiveSet
 ## through cameras.
 ##
 ##   marks   rook chime vale (before him), vale_by (beside him with the form), b1..b5, door, up (where he stands when he gets up)
-##   cams    wide renn close rook two sky up sign paper
+##   cams    wide renn close rook two sky up sign paper back
 ##
-##   [do lamps ID ID...]      the lamps on their helmets, on
+##   [do lamps ID ID...]      the lamps on their blasters, on
 ##   [do shrug ID]            he shrugs: shoulders, one open hand, his head to one side      [wait_cue shrug]
 ##   [do mouth on|off]        Renn's mouth opens to say something else. (off: and then he doesn't)
 ##   [do rise]                Renn gets up                                                   [wait_cue rise]
@@ -63,6 +63,7 @@ func _where() -> void:
 	camera("rook", Vector3(0.66, 1.40, -1.42), Vector3(-0.28, 1.45, 0.92), 44)
 	camera("two", Vector3(-0.92, 1.50, -0.62), Vector3(-0.70, 1.33, 1.1), 48)
 	camera("sky", Vector3(0.50, 1.62, 1.90), Vector3(-0.36, 1.44, -2.6), 46)
+	camera("back", Vector3(-0.72, 1.54, -0.62), Vector3(-0.93, 1.38, 1.35), 40)      # from beside the chair: Chime, and who stands behind him
 	camera("up", Vector3(1.05, 1.18, 0.62), Vector3(-0.08, 1.24, -0.45), 58)
 	camera("sign", Vector3(-0.98, 1.62, 0.40), Vector3(0.20, 1.24, -0.02), 46)
 	camera("paper", Vector3(0.31, 1.58, -0.38), Vector3(0.20, 1.13, 0.06), 37)      # over his shoulder: you read it the way he does
@@ -92,8 +93,7 @@ func cue(what: String, args := []) -> bool:
 	if what == "lamps":
 		for id in args:
 			if stage != null and not stage.out(String(id)) and stage.has_man(String(id)):
-				# (eight of them on one pale face are too many: Rook's is the one on him)
-				ColdLamp.on(stage.men[stage.key(String(id))].man, 0.30 if id == "rook" else 0.13)
+				GunLamp.on(stage.men[stage.key(String(id))].man, {"power": 0.8, "reach": 9.0, "beam": 2.8, "star": 0.36})
 		return true
 	if what == "settled":
 		ColdRooms.settled(stage)

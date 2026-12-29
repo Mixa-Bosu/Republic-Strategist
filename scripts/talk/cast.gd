@@ -293,7 +293,7 @@ const MIASMA := ["creed", "hex", "litmus", "acrid", "moth", "flamsley"]
 ## Greystar's own ("496_greystar_*.jpg").
 const COMMANDERS := {
 	"bulwark": {"name": "Commander Bulwark", "rank": "commander", "role": "38th Armoured Division", "look": "", "col": "c79a78", "kit": "38_trooper",
-		"body": {"marks": "cmd", "shoulder": "pauldron", "kama": true, "plate": true, "straps": true, "cross": true, "range": "up",
+		"body": {"marks": "cmd", "shoulder": "pauldron", "kama": true, "plate": true, "straps": false, "cross": true, "range": "up",
 			"visor": false, "comms": false, "antenna": false, "holster": false}},
 	"greystar": {"name": "Commander Greystar", "rank": "commander", "role": "496th Special Environment Battalion", "look": "", "col": "c9d2dc", "kit": "496_brothers",
 		"body": {"marks": "greystar", "back": "cody", "shoulder": "pauldron", "kama": true, "plate": true, "holster": true}},

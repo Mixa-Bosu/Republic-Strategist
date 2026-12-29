@@ -51,6 +51,8 @@ static func shorten(full: String) -> String:
 
 ## A trooper's rank and name as they're written over his head: "Cpl. Soi".
 static func called(t: Dictionary) -> String:
+	if OTHERS.has(String(t.get("name", ""))):
+		return String(t.name)         # (you: nothing else is written before "General")
 	return "%s %s" % [info(String(t.get("rank", "private"))).short, t.get("name", "")]
 
 

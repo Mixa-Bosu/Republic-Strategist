@@ -603,6 +603,8 @@ func _go_live(args: Array) -> bool:
 	_sprites.clear()
 	_box_on(false)
 	_name_plate.visible = false
+	if live.on():
+		Sfx.leaving()
 	if not live.open(String(args[0]), args.slice(1)):
 		return false
 	# (what this scene will ask of the place, told to it while it's still black)
@@ -1385,6 +1387,8 @@ func _new_scene() -> void:
 
 ## Back to an empty, still stage (a new story, the end, Skip).
 func _clear_stage() -> void:
+	if live.on() and not live.kept:
+		Sfx.leaving()
 	live.story_over()
 	_end_live()
 	for t in [_zoom_tween, _flash_tween, _curtain_tween, _bg_tween, _box_tween]:

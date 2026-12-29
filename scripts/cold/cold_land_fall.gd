@@ -389,6 +389,7 @@ func tick(dt: float) -> void:
 
 
 var _lit := 0.0
+var _gust: AudioStreamPlayer
 
 
 func _boom(i: int) -> void:
@@ -416,12 +417,15 @@ func _sounds() -> void:
 	if _once("wind", HERE - 2.2):
 		Sfx.play("thunder_far", -5.0, 0.0, 0.7)
 	if _once("here", HERE - 0.5):
-		Sfx.play("wind_sand", -4.0, 0.0, 0.8)
+		_gust = Sfx.play("wind_sand", -4.0, 0.0, 0.8)
 		shake.call(5.0, 2.0)
 		rolls.emit()
 	for i in 4:
 		if _once("late%d" % i, [15.2, 17.0, 18.1, 20.3][i]):
 			Sfx.play(["cover_smash_1", "floor_falls_1", "cover_smash_2", "floor_groan_2"][i], [-20.0, -19.0, -22.0, -20.0][i], 0.0, 0.7)
+	if _once("gust", HERE + 5.0):
+		if is_instance_valid(_gust):
+			Sfx.fade_out(_gust, 14.0)     # (the file is half a minute long: the dust lies down before that)
 	if _once("flat", FLAT):
 		flat.emit()
 

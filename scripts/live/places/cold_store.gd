@@ -13,7 +13,7 @@ extends LiveSet
 ##   [do guns off]               no more by themselves ([do guns on])
 ##   [do settled]                everybody is in the pose he was given, now: at the start, before the picture comes
 ##   [do brisk 1.35]             your men walk at so many metres a second ([do brisk 0]: each at his own)
-##   [do lamps m1 m2]            the lamps on their helmets, on
+##   [do lamps m1 m2]            the lamps on their blasters, on
 ##   [do speaker on|off]         his loudspeaker clicks, its lamp comes on. While he is in
 ##                               the place as "renn" his lines come from there ("Renn: ...")
 ##   door: [do open]             the loading door slides open ([wait_cue open]; [do wide]: it stands open)
@@ -130,7 +130,7 @@ func cue(what: String, args := []) -> bool:
 		"lamps":
 			for id in args:
 				if stage != null and not stage.out(String(id)) and stage.has_man(String(id)):
-					ColdLamp.on(stage.men[stage.key(String(id))].man)
+					GunLamp.on(stage.men[stage.key(String(id))].man)
 			return true
 	return room.cue(what, args)
 

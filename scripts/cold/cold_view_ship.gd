@@ -72,20 +72,6 @@ void fragment() {
 	ALBEDO = (vec3(0.016, 0.010, 0.010) + mix(vec3(0.55, 0.05, 0.01), vec3(1.6, 0.75, 0.22), h * h) * h) * power;
 }
 "
-## The light a helmet lamp leaves in the dust.
-const BEAM := "
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
-uniform vec3 glow = vec3(0.86, 0.92, 1.0);
-uniform float power = 1.0;
-varying float far;
-void vertex() { far = clamp(-VERTEX.z / 4.2, 0.0, 1.0); }
-void fragment() {
-	float rim = pow(abs(dot(normalize(NORMAL), VIEW)), 1.6);
-	ALBEDO = glow * power * rim * pow(1.0 - far, 2.2) * 0.17;
-}
-"
-
 var _sky: MeshInstance3D
 var _sky_mats: Array = []               # where you see through her: they show the same sky
 var _spin := Basis.IDENTITY
@@ -97,7 +83,7 @@ var _loose: Array = []                  # [thing, where it is, its moment]: the 
 var _jets: Array = []                   # [sparks, where, when next]
 var _flash: OmniLight3D
 var _spit := 0.0
-var _torches := {}
+var _torches := {}                      # uid -> the lamp on his blaster
 var _bad: ShaderMaterial                # a screen that won't give up
 var _renn: TrooperRig
 var _papers: ShaderMaterial
@@ -907,70 +893,17 @@ func _people(_units: Array) -> void:
 	var at := v.cell_pos(ColdMaps.CHAIR)
 	_renn = VetAboardRenn.make(v._scenery, Transform3D(Basis(Vector3.UP, -PI * 0.5), at + Vector3(-0.04, -0.02, 0)))
 	_renn.play_anim("sitting_idle", 0.0, 0.5)
-	VetAboardRenn.pale(_renn, 0.52)      # (your men's helmet lamps are bright)
+	VetAboardRenn.pale(_renn, 0.52)      # (your men's lamps are bright)
 
 
-## A lamp on the helmet of everybody who is yours.
-func _torch() -> Dictionary:
-	var l := SpotLight3D.new()
-	l.light_color = Color("eaf1ff")
-	l.light_energy = 0.0
-	l.spot_range = 8.0
-	l.spot_angle = 25.0
-	l.spot_angle_attenuation = 1.2
-	l.spot_attenuation = 0.8
-	l.light_specular = 0.3
-	l.shadow_enabled = false
-	add_child(l)
-	var star := MeshInstance3D.new()
-	star.mesh = CineKit.quad()
-	star.material_override = BattleFx.paint("flare", Color("eaf1ff"), true)
-	star.scale = Vector3.ONE * 0.32
-	ColdRooms.quiet(star)
-	add_child(star)
-	var cone := VetKit.lathe(self, [[0.05, 0.0], [1.35, 4.2]], CineKit.shader_mat(BEAM), Vector3.ZERO, 20, true)
-	ColdRooms.quiet(cone)
-	cone.set_meta("aim_skip", true)
-	return {"light": l, "star": star, "cone": cone, "way": Vector3.ZERO}
-
-
-func _wear(delta: float) -> void:
+## A lamp on the blaster of everybody who is yours.
+func _wear() -> void:
 	for u in v.rules.units:
-		if u.side != Game.REPUBLIC or not v._units.has(u.t.uid):
+		if u.side != Game.REPUBLIC or _torches.has(u.t.uid) or not v._units.has(u.t.uid):
 			continue
 		var rig := v._units[u.t.uid].rig as TrooperRig
-		if rig == null:
-			continue
-		if not _torches.has(u.t.uid):
-			_torches[u.t.uid] = _torch()
-		var t: Dictionary = _torches[u.t.uid]
-		var on: bool = rig.is_visible_in_tree()
-		var up: bool = int(u.hp) > 0
-		var l := t.light as SpotLight3D
-		l.light_energy = move_toward(l.light_energy, (2.6 if up else 0.7) if on else 0.0, delta * 5.0)
-		for n in [t.star, t.cone, l]:
-			(n as Node3D).visible = on
-		(t.cone as Node3D).visible = on and up
-		if not on:
-			continue
-		var head := rig.bone_at("head")
-		if head == Vector3.INF:
-			head = v._units[u.t.uid].node.global_position + Vector3(0, 1.5, 0)
-		var ahead := rig.chest_faces()
-		if rig.body != null and rig.body.aim_at != null and rig.body.aim_w > 0.5:
-			ahead = ((rig.body.aim_at as Vector3) - head).normalized()
-		ahead.y = clampf(ahead.y, -0.35, 0.2) - 0.14
-		ahead = ahead.normalized()
-		t.way = ahead if t.way == Vector3.ZERO else (t.way as Vector3).lerp(ahead, 1.0 - exp(-9.0 * delta)).normalized()
-		var way: Vector3 = t.way
-		var side := way.cross(Vector3.UP).normalized()
-		var at := head + Vector3(0, 0.13, 0) + side * -0.11 + way * 0.12
-		l.look_at_from_position(at, at + way, Vector3.UP)
-		(t.star as Node3D).position = at
-		var long := side.cross(way).normalized()
-		(t.cone as Node3D).transform = Transform3D(Basis(side, way, side.cross(way)).orthonormalized(), at)
-		if long == Vector3.ZERO:
-			continue
+		if rig != null and rig.is_visible_in_tree():
+			_torches[u.t.uid] = GunLamp.on(rig, {"power": 0.55, "reach": 9.0, "angle": 24.0, "star": 0.30, "beam": 2.4})
 
 
 ## He has him: the camera goes to the chair.
@@ -1026,4 +959,4 @@ func _tick(delta: float) -> void:
 	_spit = maxf(0.0, _spit - delta * 2.1)
 	_flash.light_energy = 1.5 * _spit * (0.55 + 0.45 * sin(_t * 61.0) * sin(_t * 23.0))
 	if v.rules != null:
-		_wear(delta)
+		_wear()

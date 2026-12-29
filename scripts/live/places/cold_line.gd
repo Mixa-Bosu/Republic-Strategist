@@ -119,7 +119,13 @@ func cue(what: String, args := []) -> bool:
 		"sling":
 			# (their rifles on their backs: they've come to say hello)
 			for id in acts.yours():
-				acts.man(id).man.slung = 1.0
+				var r: TrooperRig = acts.man(id).man
+				if r.can_sling():
+					# (flat across his back on its strap, there already: loose at his
+					# shoulder it hangs clear of him as soon as he folds his arms)
+					r.on_back = true
+					r.across = 1.0
+				r.slung = 1.0
 		"hurry":
 			acts.quick = true
 		"there":
