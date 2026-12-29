@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.239.2 (Dec 29): A proper wall behind the seat
+Casper: "let's root out any low quality animations or anything like that". The model had torn edges and holes behind the pilot, and you look right at them when the canopy closes.
+
+- **Your fighter's cockpit** has a riveted wall behind the seat now, with two air vents, the harness reel and a small lamp. The rim beside the seat and the ragged corners outside are covered too (`tools/fighter/back.py`).
+
 ## v0.239.1 (Dec 29): Your fighter, a closer look
 Casper: "let's root out any low quality animations or anything like that". Found by filming the whole flight and watching it back.
 

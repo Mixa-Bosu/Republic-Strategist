@@ -6,6 +6,7 @@ extends Node3D
 ## fitted out by us (tools/fighter/).
 
 const MODEL := "res://assets/models/fighter/v19.glb"
+const BACK := "res://assets/models/fighter/v19_back.glb"      # the wall behind the seat (tools/fighter/back.py)
 const DIR := "res://assets/models/fighter/v19_"
 const FIRE := Color(0.62, 0.82, 1.0)
 
@@ -233,6 +234,7 @@ static var _kept := {}
 func _init(lights := true) -> void:
 	body = (_file(MODEL) as PackedScene).instantiate()
 	add_child(body)
+	body.add_child((_file(BACK) as PackedScene).instantiate())
 	for n in ["WingR", "WingL", "Fin", "Canopy", "Stick", "Throttle"]:
 		_parts[n] = body.find_child(n, true, false)
 		_rest[n] = (_parts[n] as Node3D).transform
@@ -267,7 +269,7 @@ static func _file(p: String) -> Resource:
 
 ## Every file she is made of, for reading ahead of time.
 static func files() -> Array:
-	var out := [MODEL, LiveSet.SCUFFED]
+	var out := [MODEL, BACK, LiveSet.SCUFFED]
 	for k in ["hull", "fin", "ear"]:
 		for t in ["", "_orm", "_n"]:
 			out.append(DIR + k + t + ".jpg")
@@ -278,6 +280,7 @@ func _paint() -> void:
 	var flat := {
 		"steel": LiveSet.worn(Color("33363b"), 0.6, 0.6, 0.45, 0.6, 0.0, true), "steel2": LiveSet.worn(Color("3c4046"), 0.6, 0.8, 0.55, 0.5, 0.0, true),
 		"tub": LiveSet.worn(Color("14161a"), 0.6, 0.5, 0.75, 0.1, 0.0, true), "trim": LiveSet.worn(Color("3a3c40"), 0.5, 0.7, 0.55, 0.3, 0.0, true),
+		"bulkhead": LiveSet.worn(Color("55504a"), 0.6, 0.75, 0.6, 0.25, 0.0, true),
 		"leather": LiveSet.worn(Color("3a1712"), 0.6, 0.7, 0.8, 0.0, 0.0, true),
 		"lit_amber": Models.glow(Color(1.0, 0.55, 0.14), 1.5), "lit_green": Models.glow(Color(0.35, 1.0, 0.6), 1.2),
 		"lit_red": Models.glow(Color(1.0, 0.16, 0.08), 1.5), "screen": Models.glow(Color(0.12, 0.42, 0.62), 0.9), "gunsight": Models.glow(Color(0.9, 0.12, 0.06), 0.8),
