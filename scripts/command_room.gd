@@ -1754,6 +1754,7 @@ func _place_hunker() -> void:
 		rig.play_cycle([["unarmed_idle", 24.0, 45.0], ["gest/weight_shift", 9.0, 18.0], ["bored", 10.5, 10.7]], 0.2)
 		rig.talk_turn = 0.0
 	_base_moves.erase("hunker")
+	_roam.moved("hunker")
 
 
 # ================================================================ the locker room
@@ -1791,6 +1792,7 @@ func _place_bell() -> void:
 		rig.anim_cycle = []
 		rig.pose = "console"
 		rig.transform = _bell_hub
+	_roam.moved("torque")
 
 
 ## Once you're aboard the Mixoo-1, Hunker calls down from the cockpit (once)
@@ -1846,6 +1848,10 @@ func _build_bunkers() -> void:
 	if key == _bunk_key:
 		return
 	_bunk_key = key
+	for e in here:
+		var was: Dictionary = _bunker(e[0])
+		if not was.is_empty() and (was.spot.at as Vector3).distance_to(e[2].at) > 0.1:
+			_roam.moved(e[0])
 	for b in _bunkers:
 		(b.rig as Node3D).queue_free()
 		if b.get("helmet") != null and is_instance_valid(b.helmet):

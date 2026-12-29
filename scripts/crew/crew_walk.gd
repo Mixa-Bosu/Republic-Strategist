@@ -80,6 +80,7 @@ class Man:
 	var pad: Node3D
 	var foot: AudioStreamPlayer3D
 	var away := false          # he was off the ship
+	var moved := false         # the room has given him another post, and he's at it (moved)
 	var via: Array = []        # stops on the way: the mess hall's counter
 	var next := {}             # where he's off to once he's packed up his meal
 	var dash: CrewDash         # he's coming over at a run (run_over)
@@ -538,26 +539,35 @@ func _find_men() -> void:
 			men[id] = m
 		if Aboard.is_man(id) and (m.rig != rig or m.life.new != RankRules.unassigned(Aboard.trooper(id))):
 			m.life = Aboard.life(id)      # (another class, or he's one of the regiment now)
-		if m.rig == rig:
+		if m.rig == rig and not m.moved:
 			continue
 		# (his old rig may be long gone: the room swaps them while you're down
 		# on a planet as well, and then its body went with it)
-		var was: CrewBody = m.body if is_instance_valid(m.body) else null
-		m.rig = rig
-		m.lit = 0
-		m.pad = null
-		m.foot = null
-		m.body = CrewBody.on_rig(rig, was)
-		m.rifle = guard.rifle_for(m, rig)
-		if m.post.is_empty():
+		if m.rig != rig:
+			var was: CrewBody = m.body if is_instance_valid(m.body) else null
+			m.rig = rig
+			m.lit = 0
+			m.pad = null
+			m.foot = null
+			m.body = CrewBody.on_rig(rig, was)
+			m.rifle = guard.rifle_for(m, rig)
+		if m.post.is_empty() or m.moved:
 			_learn_post(m)
-			if _clear and _post_aside(m, true):
+			if _clear and _post_aside(m, true) or m.moved:
 				_put(m, m.post)
+			m.moved = false
 		elif m.away:
 			_put(m, m.post)
 		else:
 			_dress(m)
 		m.away = false
+
+
+## The room has stood somebody at another post (whose post is below decks
+## depends on the lift). It counts from the next frame on.
+func moved(id: String) -> void:
+	if men.has(id):
+		men[id].moved = true
 
 
 ## The crew, the men who have a body in the room (command_room._refresh_men),

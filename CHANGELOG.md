@@ -2,6 +2,9 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.241.5 (Dec 29): Nobody sits on air
+- Start free roam while you are still aboard the Bastion, and Plasma sat down on nothing in the reactor room as soon as you spoke to him: he still went by his place on the bunk. Whoever has another post once the lift is open (Plasma, Bell, Hunker) takes it up at once now, whichever game you come from.
+
 ## v0.241.4 (Dec 29): Faces hold still in the comlink
 - **Tab menu:** a face right under a room's name no longer jitters up and down. The beds did it to whoever lay at the back wall: the name pushed the face away, it crept back, and so on.
 - Faces in a crowded room had small shakes of the same kind. Now everybody finds his place within about a second and stays there until somebody walks.
