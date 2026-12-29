@@ -312,7 +312,10 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 		_wheel = job.to_turn
 		_wheeling = going_on
 	if not _planned.is_empty() and _planned.get("rush", false) and _planned.frame == Engine.get_process_frames() and absf(delay - float(_planned.ends)) < 0.05:
-		job.flying = float(_planned.top)      # (straight on from the stretch before)
+		job.flying = float(_planned.lane.last if _planned.has("lane") else _planned.top)      # (straight on from the stretch before)
+	var lane := TrenchRun.of(self, job)
+	if lane != null:
+		job.lane = lane
 	var time := _time_of(job)
 	job.time = time
 	job.ends = delay + time
@@ -333,9 +336,9 @@ func _top(dash: bool, ball := false) -> float:
 	return float(SPEED[kind] if moves else SPEED.clone) * pace
 
 
-## About how long he takes to run so many tiles.
-func takes(tiles: int, dash: bool) -> float:
-	return 0.1 + tiles * BattleView.CELL / _top(dash)
+## About how long he takes to run along these tiles.
+func takes(tiles: Array, dash: bool) -> float:
+	return 0.1 + tiles.size() * BattleView.CELL / _top(dash) + TrenchRun.longer(self, tiles, _top(dash))
 
 
 var _planned := {}                 # the last run he has been told to make
@@ -343,6 +346,8 @@ var _planned := {}                 # the last run he has been told to make
 
 ## How long a run takes him.
 func _time_of(job: Dictionary) -> float:
+	if job.has("lane"):
+		return job.lane.plot()
 	var time: float = job.curl
 	var ds := 0.05
 	var s := 0.0
@@ -363,6 +368,9 @@ func runs_through(ready := 0.0) -> float:
 	var was := float(_planned.time)
 	_planned.rush = true
 	_planned.time = _time_of(_planned)
+	if _planned.has("lane") and float(_planned.time) < ready:
+		_planned.lane.stretch(ready)
+		_planned.time = ready
 	for i in 4:
 		if float(_planned.time) < ready - 0.02:
 			_planned.top = float(_planned.top) * float(_planned.time) / ready
@@ -376,6 +384,11 @@ const SETTLE := 0.8
 
 ## How fast he goes `s` metres into a run.
 func _pace(job: Dictionary, s: float) -> float:
+	return job.lane.pace(s) if job.has("lane") else _own_pace(job, s)
+
+
+## ... where the ground is firm and level.
+func _own_pace(job: Dictionary, s: float) -> float:
 	var left := maxf(0.0, float(job.len) - s)
 	if job.ball:
 		return maxf(0.5, minf(float(job.top), minf(sqrt(0.25 + 2.0 * ROLL_ACCEL * s), sqrt(0.25 + 2.0 * ROLL_BRAKE * left))))
@@ -990,7 +1003,7 @@ func get_up(lie: Dictionary) -> float:
 	_yaw = float(lie.head) + (PI if lie.back else -0.17)
 	node.rotation.y = _yaw
 	var at: Vector3 = (lie.hips as Vector3) - Vector3(sin(_yaw), 0, cos(_yaw)) * LYING
-	node.position = Vector3(at.x, view.ground_height(at.x, at.z), at.z)
+	node.position = Vector3(at.x, view.footing(at.x, at.z), at.z)
 	_plan = node.position
 	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": node.position, "yaw": _yaw, "wall": false}
 	return _rise(clip, 0.0)
@@ -1018,7 +1031,7 @@ func _rise(clip: String, blend: float) -> float:
 			return
 		var on := way * smoothstep(0.2, 0.9, k)
 		var p := from + Basis(Vector3.UP, _yaw) * on
-		node.position = Vector3(p.x, view._even_height(p, way.normalized().rotated(Vector3.UP, _yaw) * 0.35), p.z)
+		node.position = Vector3(p.x, lerpf(view._even_height(p, way.normalized().rotated(Vector3.UP, _yaw) * 0.35), view.footing(p.x, p.z), k), p.z)
 		rig.position = Vector3(-on.x, rig.position.y, -on.z)
 		if k > 0.15 and not on_way[0] and me.body != null:
 			on_way[0] = true
@@ -1349,7 +1362,7 @@ func knock(push: Vector3) -> float:
 		if not flat or done:
 			return
 		var p := from.lerp(to, k)
-		node.position = Vector3(p.x, view.ground_height(p.x, p.z), p.z)
+		node.position = Vector3(p.x, view.footing(p.x, p.z), p.z)
 		_yaw = lerp_angle(yaw0, yaw1, minf(1.0, k * 2.5))
 		node.rotation.y = _yaw, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	view.after(0.6, func():
@@ -1404,7 +1417,8 @@ func place() -> void:
 func put(c: Vector2i) -> void:
 	if done:
 		return
-	node.position = view.cell_pos(c)
+	var at := view.cell_pos(c)
+	node.position = Vector3(at.x, view.footing(at.x, at.z), at.z)
 	place()
 
 
@@ -1512,7 +1526,7 @@ func _process(delta: float) -> void:
 		_in_stride -= delta
 		if _carry.length() > 0.2:
 			node.position += _carry * delta
-			node.position.y = view.ground_height(node.position.x, node.position.z)
+			node.position.y = view.footing(node.position.x, node.position.z)
 			if _in_stride <= 0.0:
 				_carry *= exp(-11.0 * delta)
 		if _in_stride <= 0.0:
@@ -1572,7 +1586,11 @@ func _run(delta: float) -> void:
 	var j := _job
 	var pace := _pace(j, float(j.s))
 	j.t = float(j.t) + delta
-	if float(j.t) >= float(j.curl):       # (a droideka curls up first, where it stands)
+	var lane: TrenchRun = j.get("lane")
+	var over := lane.climb(j.t) if lane != null else {}
+	if lane != null:
+		j.s = lane.at(j.t)
+	elif float(j.t) >= float(j.curl):       # (a droideka curls up first, where it stands)
 		j.s = minf(float(j.len), float(j.s) + pace * delta)
 	if j.ball and float(j.s) > 0.0:
 		(rig as DroidekaRig).spin = lerpf(j.from_turn, j.to_turn, float(j.s) / maxf(0.01, float(j.len)))
@@ -1582,9 +1600,11 @@ func _run(delta: float) -> void:
 	_steps(at)
 	var left := float(j.len) - float(j.s)
 	var ahead := curve.sample_baked(minf(float(j.len), float(j.s) + 0.45), true) - at
-	node.position = Vector3(at.x, view.ground_height(at.x, at.z), at.z)
+	node.position = Vector3(at.x, view.footing(at.x, at.z) if over.is_empty() else lane.height(over), at.z)
 	var st: Dictionary = j.stance
-	if left < (0.95 if j.wall else ((1.25 if _made().has("reach") else 0.85) if st.kind == LOW and clone and _made().get("across", false) else 0.5)) and not j.going_on:
+	if not over.is_empty():
+		_swing_to(atan2(ahead.x, ahead.z), 14.0, 9.0, delta)
+	elif left < (0.95 if j.wall else ((1.25 if _made().has("reach") else 0.85) if st.kind == LOW and clone and _made().get("across", false) else 0.5)) and not j.going_on:
 		if clone and not j.wall:
 			_swing_to(float(st.yaw), 8.0, 5.5, delta)
 		else:
@@ -1601,7 +1621,11 @@ func _run(delta: float) -> void:
 			else:
 				_swing_to(atan2(ahead.x, ahead.z), 13.0, 7.5, delta)
 	node.rotation.y = _yaw
-	if j.wall and left < 0.95:
+	if lane != null:
+		_hands_off(lane, float(j.t))
+	if not over.is_empty():
+		_play_at(over.clip, float(over.now), 0.0, 0.14)
+	elif j.wall and left < 0.95:
 		# Round and back against it, still carrying his run into the wall.
 		var side := "_l" if int(st.side) > 0 else ""
 		if not j.get("turned", false):
@@ -1618,6 +1642,8 @@ func _run(delta: float) -> void:
 		_stand_at(st.pos, float(st.yaw))
 	elif clone and float(j.t) < float(j.curl):
 		_play("idle", 1.0, 0.35 if _made().has("reach") else 0.25)
+	elif lane != null:
+		_legs(j, lane, pace)
 	else:
 		_play(j.clip, clampf(pace / (float(NATURAL.get(j.clip, 5.0)) * _hips), 0.55, 1.7), 0.2 if clone else 0.16)
 	if float(j.s) >= float(j.len) - 0.001 or float(j.t) > float(j.time) + 0.4:
@@ -1634,6 +1660,72 @@ func _run(delta: float) -> void:
 		_dress(0.3 if j.wall else 0.2)
 		if clone and not j.wall:
 			_stand_at(node.position, _yaw if j.going_on else float(st.yaw))
+
+
+## On his way to a lip or through mud: with the wading clip where it is deep, and
+## in step for the climb that comes, so that it is the right boot he goes off.
+func _legs(j: Dictionary, lane: TrenchRun, pace: float) -> void:
+	var s := float(j.s)
+	var wade := wade_clip()
+	if wade != null and lane.in_mud(s) and not j.ball:
+		_play(_wade, clampf(pace / float(wade.get_meta("speed")), 0.6, 1.5), 0.22)
+		return
+	var clip: String = j.clip
+	var long: float = float(NATURAL.get(clip, 5.0)) * _hips          # metres to a second of the clip
+	var next := lane.next(s)
+	if _clip != clip and clip in ["run_forward", "walk_forward", "sprint_forward"] and not j.ball:
+		var a: Animation = rig._player.get_animation(clip)
+		var had := lane.before(s)
+		var at := 0.0
+		j.gear = 1.0
+		if not next.is_empty():
+			at = float(next.starts) * a.length - (float(next.s0) - s) / long
+		if not had.is_empty() and s - float(had.s1) < 0.4:
+			at = float(had.ends) * a.length
+			if not next.is_empty():
+				# (one stride from the last lip to the next: a little longer or shorter)
+				var gone := (float(next.s0) - s) / long / a.length
+				var want := fposmod(float(next.starts) - float(had.ends), 1.0)
+				want += maxf(0.0, roundf(gone - want))
+				j.gear = clampf(want / maxf(0.05, gone), 0.8, 1.3)
+		_play_at(clip, fposmod(at, a.length), pace / long, 0.14 if not had.is_empty() else 0.2)
+		return
+	_play(clip, clampf(pace / long * float(j.get("gear", 1.0)), 0.55, 1.7), 0.2 if clone else 0.16)
+
+
+## The clip he wades with, or null: a man who limps has none, nor has a droideka.
+var _wade := ""
+func wade_clip() -> Animation:
+	if _wade == "":
+		_wade = "none"
+		if moves and TrenchRun.clips(rig):
+			_wade = "trench/wade_run"
+			if clone and (rig as TrooperRig).sidearm:
+				_wade = ClipMix.clip((rig as TrooperRig)._player, _wade, "pistol/run")
+			if _wade.begins_with("mix/"):
+				rig._player.get_animation(_wade).set_meta("speed", rig._player.get_animation("trench/wade_run").get_meta("speed"))
+	return rig._player.get_animation(_wade) if _wade != "none" and not (clone and (rig as TrooperRig).hurt) else null
+
+
+## Over a lip he has his rifle in his right hand alone, muzzle up: it is up
+## there before he is at the wall.
+const MUZZLE_UP := Vector3(0.10, 0.62, 0.78)
+const LETS_GO := 0.16
+var _off := 0.0                     # how far his left hand is off it
+func _hands_off(lane: TrenchRun, t: float) -> void:
+	var e := lane.climb(t, LETS_GO)
+	_let_go(0.0 if e.is_empty() or not e.up else maxf(lane.hand(e), TrooperRig.ease(1.0 - float(e.wait) / LETS_GO) * float(float(e.now) < float(e.long) * 0.4)))
+
+
+func _let_go(w: float) -> void:
+	if w == _off:
+		return
+	_off = w
+	if clone:
+		(rig as TrooperRig).one_hand = MUZZLE_UP
+		(rig as TrooperRig).one_hand_w = w
+	elif rig is DroidRig:
+		(rig as DroidRig).free_hand = w
 
 
 ## His feet as he goes: a step every so many metres, longer ones the faster he is.
@@ -1668,7 +1760,7 @@ func _shifting(delta: float) -> void:
 	var e := x * x * (3.0 - 2.0 * x)
 	var at: Vector3 = (j.from as Vector3).lerp(j.to, e)
 	_steps(at)
-	node.position = Vector3(at.x, view.ground_height(at.x, at.z), at.z)
+	node.position = Vector3(at.x, view.footing(at.x, at.z), at.z)
 	var was := _yaw
 	var late := 0.18 if clone and _made().get("across", false) and aiming and stance.kind == LOW else float(j.get("late", 0.0))       # (a long gun has to be up first, over the edge)
 	if j.has("round") and not target.is_empty():
@@ -1690,7 +1782,7 @@ func _shifting(delta: float) -> void:
 	else:                          # (with a long gun he gets down when it's round, and up with it not all at once)
 		_dress((0.28 if clone and stance.kind == LOW and _made().get("across", false) else 0.16) if aiming or not clone else EASES)
 	if x >= 1.0:
-		node.position = Vector3(j.to.x, view.ground_height(j.to.x, j.to.z), j.to.z)
+		node.position = Vector3(j.to.x, view.footing(j.to.x, j.to.z), j.to.z)
 		_job = {}
 		_dress(0.16 if aiming or not clone else EASES)
 
@@ -1703,7 +1795,7 @@ const OWN_STEPS := 1.25
 
 ## Where he'll be standing when he is done: his boots go there.
 func _stand_at(to: Vector3, yaw: float) -> void:
-	var there := Transform3D(Basis(Vector3.UP, yaw).scaled(node.scale), Vector3(to.x, view.ground_height(to.x, to.z), to.z))
+	var there := Transform3D(Basis(Vector3.UP, yaw).scaled(node.scale), Vector3(to.x, view.footing(to.x, to.z), to.z))
 	rig.body.stand_at = (node.get_parent() as Node3D).global_transform * there * node.global_transform.affine_inverse() * rig.global_transform
 
 
@@ -1821,6 +1913,20 @@ func _play(clip: String, speed: float, blend: float) -> void:
 	rig.drive(clip, speed, blend)
 
 
+## ... a clip that has to be so many seconds in just now.
+func _play_at(clip: String, at: float, speed: float, blend: float) -> void:
+	_clip = clip
+	if clone:
+		(rig as TrooperRig).drive_to(clip, at, speed, blend, 0.0)
+		return
+	var d := rig as DroidRig
+	d.drive(clip, speed, blend)
+	if String(d._player.current_animation) != clip:
+		d._play_state(blend)
+	d._player.speed_scale = speed
+	d._player.seek(at, true)
+
+
 ## What he looks at and aims at this frame.
 func _eyes() -> void:
 	if not moves or rig.body == null:
@@ -1881,8 +1987,14 @@ func _straighten(from: Vector3, path: Array, last: Vector3) -> Array:
 	all.append(last)
 	var out := [from]
 	var i := 0
+	var dug := view.trenches()
 	while i < all.size() - 1:
 		var j := all.size() - 1
+		if dug != null:                      # (over a lip he goes from the middle of one tile to that of the next)
+			for k in range(i, all.size() - 1):
+				if _low(dug, all[k]) != _low(dug, all[k + 1]):
+					j = maxi(k, i + 1)
+					break
 		while j > i + 1 and not _clear(all[i], all[j]):
 			j -= 1
 		out.append(all[j])
@@ -1890,10 +2002,20 @@ func _straighten(from: Vector3, path: Array, last: Vector3) -> Array:
 	return out
 
 
+static func _low(dug: Trenches, p: Vector3) -> bool:
+	return dug.has(dug.tile(p.x, p.z))
+
+
 func _clear(a: Vector3, b: Vector3) -> bool:
 	var n := ceili(Vector2(b.x - a.x, b.z - a.z).length() / 0.2)
+	var dug := view.trenches()
+	var low := dug != null and _low(dug, a)
 	for k in range(1, n):
 		var p := a.lerp(b, float(k) / n)
+		if dug != null:                      # (in a trench he keeps off its walls, outside of one off its lip)
+			for d: Vector2i in DIRS4:
+				if _low(dug, p + Vector3(d.x, 0.0, d.y) * BODY) != low:
+					return false
 		if not view.free_at(p, BODY, u):
 			return false
 	return true
@@ -1903,6 +2025,7 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 func _round_off(pts: Array) -> Curve3D:
 	var c := Curve3D.new()
 	c.bake_interval = 0.08
+	var dug := view.trenches()
 	for i in pts.size():
 		var p: Vector3 = pts[i]
 		if i == 0 or i == pts.size() - 1:
@@ -1911,6 +2034,8 @@ func _round_off(pts: Array) -> Curve3D:
 		var a: Vector3 = pts[i - 1] - p
 		var b: Vector3 = pts[i + 1] - p
 		var r := minf(0.7, minf(a.length(), b.length()) * 0.42)
+		if dug != null and (_low(dug, p) != _low(dug, p + a) or _low(dug, p) != _low(dug, p + b)):
+			r = minf(r, 0.3)                 # (he is round before he comes to the wall)
 		c.add_point(p + a.normalized() * r, Vector3.ZERO, -a.normalized() * r * 0.6)
 		c.add_point(p + b.normalized() * r, -b.normalized() * r * 0.6, Vector3.ZERO)
 	return c

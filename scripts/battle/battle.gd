@@ -2248,7 +2248,7 @@ func _waits(w: Dictionary, u: Dictionary, path: Array, i: int, from_i: int, dash
 			best = k
 		if f == null or k == path.size() - 1:
 			break
-		if f.takes(k + 1 - from_i, dash) >= _ready_for(u, [w]) * HURRY:
+		if f.takes(path.slice(from_i, k + 1), dash) >= _ready_for(u, [w]) * HURRY:
 			best = k
 			break
 	u.cell = was

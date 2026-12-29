@@ -25,6 +25,7 @@ var _dragging := false
 var _sun: DirectionalLight3D
 var _air: CineWeather.Field   # v0.55: the weather the gunship came down through, on the field
 var mire: MireFog              # the fog that lies on a muddy field, or null
+var _trench_view: TrenchView      # what stands in its trenches, or null
 var _flyby_timer := -1.0
 var scars: GroundScars         # craters and burns in the ground (null on a ship)
 var _dress := {}               # Terrain.DRESS for this battle's world
@@ -294,8 +295,10 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		gm.set_shader_parameter("scars", scars.texture())
 		gm.set_shader_parameter("scars_wide", GroundScars.WIDE)
 		gm.set_shader_parameter("lava_from", Vector2(cols, rows) * CELL * 0.62)
+	_trench_view = null
 	if dug != null:
 		var tv := TrenchView.new()
+		_trench_view = tv
 		_scenery.add_child(tv)
 		tv.build(dug, func(x: float, z: float) -> float: return Terrain.land(_noise, x, z, _flat), rng, func(at: Vector2) -> bool:
 			var c := dug.tile(at.x, at.y)
@@ -1661,6 +1664,28 @@ func _muddy() -> bool:
 	return _world != "ship" and float((Terrain.GROUND.get(_world, {}) as Dictionary).get("mire", 0.0)) > 0.0
 
 
+## How high a man stands there: the ground's height, but his boots go into deep
+## mud, and the broken edge of a shell hole doesn't throw him up and down.
+const SINKS := 0.07
+func footing(x: float, z: float) -> float:
+	var h := ground_height(x, z)
+	var dug := trenches()
+	if dug == null:
+		return h
+	var c := dug.tile(x, z)
+	if dug.dents.has(c) or Trenches.DIRS8.any(func(d): return dug.dents.has(c + d)):
+		for d: Vector2i in Trenches.DIRS4:
+			h += ground_height(x + d.x * 0.32, z + d.y * 0.32)
+		h /= 5.0
+	return h - TrenchView.soft(dug, x, z) * SINKS
+
+
+## How far the sandbags (or whatever else lies there) stand up over the lip of
+## a trench tile on that side (metres).
+func lip_top(c: Vector2i, d: Vector2i) -> float:
+	return float(_trench_view.tops.get([c, d], 0.0)) if _trench_view != null else 0.0
+
+
 func ground_height(x: float, z: float) -> float:
 	if prism != null:
 		return prism.height(x)
@@ -2103,7 +2128,7 @@ func fit(mid: Vector3, want: Vector3, r := 0.2) -> Vector3:
 		return want
 	for k in 7:
 		var p := want.lerp(mid, k / 6.0)
-		p.y = ground_height(p.x, p.z)
+		p.y = footing(p.x, p.z)
 		if not solid.touches(p, r):
 			return p
 	for far in [0.2, 0.35, 0.5]:
@@ -2111,7 +2136,7 @@ func fit(mid: Vector3, want: Vector3, r := 0.2) -> Vector3:
 		var way := INF
 		for k in 8:
 			var p := mid + Vector3(cos(k * PI / 4), 0, sin(k * PI / 4)) * float(far)
-			p.y = ground_height(p.x, p.z)
+			p.y = footing(p.x, p.z)
 			if p.distance_to(want) < way and not solid.touches(p, r):
 				way = p.distance_to(want)
 				best = p
@@ -2768,12 +2793,15 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 
 
 ## How high the ground is from `reach` behind him to `reach` ahead of him, all in
-## all: a doorstep on the way is a slope to whoever is dragged over it.
+## all: a doorstep on the way is a slope to whoever is dragged over it. (The
+## wall of a trench is not.)
 func _even_height(at: Vector3, reach: Vector3) -> float:
+	var mid := ground_height(at.x, at.z)
 	var sum := 0.0
 	for i in 9:
 		var p := at + reach * (i / 4.0 - 1.0)
-		sum += ground_height(p.x, p.z)
+		var h := ground_height(p.x, p.z)
+		sum += h if absf(h - mid) < 0.6 else mid
 	return sum / 9.0
 
 
