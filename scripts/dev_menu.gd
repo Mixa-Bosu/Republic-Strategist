@@ -19,6 +19,7 @@ signal soi_requested                    # Soi's chapter, from the part that Soi.
 signal ridge_requested                  # Rook's, from the part that Ridge.try_out has set
 signal relief_requested(army_id: int)   # down beside the regiment that called from the world this ship is at
 signal chapter_requested(what: String)   # the veteran's chapter from this part on ("" = where it stands), or one of its scenes
+signal title_card_requested(what: Variant)   # a chapter's number, or a key of ChapterCard.QUOTES
 signal space_test_requested   # open the battle map on Game.battles["test"]
 
 const GS := preload("res://scripts/game_state.gd")
@@ -329,6 +330,13 @@ func _ready() -> void:
 		["Gunship ride: new / classic", _dev_ride, "Switches the ride before a ground battle. NEW: the clones lock and load on the way down, and on the map they jump out of the gunship and run to their places. CLASSIC: the v0.46.3 ride and fly-over, kept exactly as they were. Your pick is remembered, and this button works any time (the title screen and the opening too).", true],
 		["Ride weather: next", _dev_look, "v0.55: every world has its own sky on the ride down (Kamino a thunderstorm, Mygeeto a blizzard, Christophsis at night...). Each click picks the next one for EVERY world, so you can see them all from one test battle; after the last it goes back to each world's own. Not remembered after you quit.", true],
 	])
+	var cards := []
+	for i in CrewFile.MAIN.size():
+		cards.append(["%d: %s" % [i + 1, CrewFile.MAIN[i].title], title_card_requested.emit.bind(i + 1), "The card before chapter %d." % (i + 1), true])
+	for key: String in ChapterCard.QUOTES:
+		var line: Array = ChapterCard.QUOTES[key]
+		cards.append([Cast.info(line[1]).short, title_card_requested.emit.bind(key), "\"%s\" The card before this side story." % line[0], true])
+	_section(body, "TITLE CARDS", cards)
 	_section(body, "MUSIC (your own tracks)", [
 		["Open my music folder", _open_music, "Opens the folder in your app data where your own music goes. Name a file like the track it replaces (music_hub, music_menu, music_dawnbreaker, battlefront...), .mp3, .ogg or .wav. It never goes to GitHub."],
 		["Reload music", _reload_music, "Starts the current track again, so a file you just dropped in plays straight away."],

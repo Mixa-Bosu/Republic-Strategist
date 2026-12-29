@@ -22,15 +22,15 @@ const ORDER := ["minks", "uro", "rook", "hunker", "tessek", "pike", "vale", "chi
 const MAIN := [
 	{"title": "Aboard the Bastion", "pic": "bastion_corridor.jpg", "steps": ["rescue", "setup", "sabotage"]},
 	{"title": "First mission: Anaxes", "pic": "anaxes_outpost.jpg", "steps": ["outpost", "foothold", "runner"]},
-	{"title": "Retake the orbit", "pic": "anaxes_orbit.jpg", "steps": ["skies", "space", "board", "noticed"]},
-	{"title": "Hold Anaxes", "pic": "anaxes_canyon.jpg", "steps": ["dig_in", "defend", "free"]},
+	{"title": "Retake the orbit", "pic": "anaxes_orbit.jpg", "steps": ["skies", "space", "board"]},
+	{"title": "Hold Anaxes", "pic": "anaxes_canyon.jpg", "steps": ["noticed", "dig_in", "defend", "free"]},
 	{"title": "The full scan", "pic": "mixoo_medbay.jpg", "steps": ["scan", "scanning", "scan_result", "patrols_ask", "patrols"]},
 	{"title": "The logo", "pic": "mixoo_command.jpg", "steps": ["hunt", "lead_scene"]},
 	{"title": "Three chairs", "pic": "vet_chairs.jpg", "steps": ["lead", "hunker", "hangar", "pilot", "ready", "minks", "flour"]},
 	{"title": "1140 Prism Court", "pic": "vet_window.jpg", "steps": ["run"]},
 	{"title": "The docket", "pic": "vet_docket.jpg", "steps": ["docket", "stamp"]},
-	{"title": "Cold Store Nine", "pic": "cold_camp.jpg", "steps": ["general", "cold"]},
-	{"title": "One item, awake", "pic": "cold_signed.jpg", "steps": ["cold_home", "cold_brig", "cold_done"]},
+	{"title": "Cold Store Nine", "pic": "cold_camp.jpg", "steps": ["general", "cold", "cold_home"]},
+	{"title": "One item, awake", "pic": "cold_signed.jpg", "steps": ["cold_brig", "cold_done"]},
 ]
 
 ## What a chapter's "after" waits for (SoFar), in words.

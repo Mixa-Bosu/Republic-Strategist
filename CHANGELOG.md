@@ -2,6 +2,16 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.240 (Dec 29): Chapter 1: Aboard the Bastion
+Title cards. The screen goes black, the words land, and the story opens behind them.
+
+- **A chapter of the main story** starts with its number and its name: "Chapter 1", and then "Aboard the Bastion", big, with a flash and a hit. All eleven have one, under the names they already had in the crew records.
+- **A side story** starts with something its man says, and his name under it. "Cover's a bit thin." - Lt. Rook. Hunker, Cpl. Soi, Minks for the 50th, Sgt. Merrick for the 91st and Pte. Ante for the 100th have theirs too.
+- Each comes once in a campaign. Any key or click moves it along. In an older save, the chapter you're in counts as begun and the cards start with the next one.
+- **Crew records:** the news that the droids are gathering a fleet belongs to chapter 4 now, and the trip home from the cold store to chapter 10, so a new chapter starts where its card does.
+- The hum of the ship's rooms no longer plays under the title screen.
+- Developer menu (F10): **"Title cards"** shows any of them.
+
 ## v0.239.4 (Dec 29): Less small print
 The line under "Comlink" in the Tab menu is gone, and so is every line of its kind in the other menus: the ones that told you how to click, or what the screen in front of you is for. What's left on the screens are names and numbers.
 

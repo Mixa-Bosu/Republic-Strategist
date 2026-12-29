@@ -176,7 +176,7 @@ No twists on this page, only where things stand.
 | <img src="docs/img/story/08.jpg" width="230" alt=""> | ✔ **8. 1140 Prism Court**<br>An evening on Christophsis, a good chair, and a lift.<br><sub>In the game since 0.172</sub> |
 | <img src="docs/img/story/09.jpg" width="230" alt=""> | ✔ **9. The docket**<br>What you brought home goes up on the holotable.<br><sub>In the game since 0.172</sub> |
 | <img src="docs/img/story/10.jpg" width="230" alt=""> | ✔ **10. Cold Store Nine**<br>Nineteen of the 38th are behind a black wall on Umbara. Every night one of them says good night over the radio.<br><sub>In the game since 0.221</sub> |
-| <img src="docs/img/story/11.jpg" width="230" alt=""> | ✔ **11. One item, awake**<br>The way home, and a talk you've been waiting for.<br><sub>In the game since 0.221</sub> |
+| <img src="docs/img/story/11.jpg" width="230" alt=""> | ✔ **11. One item, awake**<br>A talk you've been waiting for.<br><sub>In the game since 0.221</sub> |
 |  | **12. ???**<br>The game says thank you here, and lets you keep playing.<br><sub>On hold while the rest gets polished</sub> |
 
 ## Side stories

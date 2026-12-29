@@ -24,6 +24,7 @@ var room: Node3D
 var vn: Control
 var loader: LaatLoader      ## the gunship ride before a ground battle
 var cinematic: Cinematic    ## the cutscene a space battle opens with
+var title_card: ChapterCard ## "Chapter 3" and its name, or the line a side story opens on
 var muster: MusterPanel     ## the squad pick at the gunship, for a mission that waits there (Muster)
 var battle: Control
 var planet_view: Control
@@ -112,7 +113,7 @@ func _ready() -> void:
 		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, thanks, plan, muster, vet_pick, cold_pick, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
-		return _story_run() != null or fly.covers()
+		return _story_run() != null or fly.covers() or title_card != null and title_card.covers()
 
 	# On foot in the war room, the walker lets go of the mouse for these too.
 	room.needs_cursor = func() -> bool:
@@ -431,6 +432,8 @@ func _ready() -> void:
 	cinematic = Cinematic.new()
 	cinematic.hide()
 	_ui.add_child(cinematic)
+	title_card = ChapterCard.new()
+	_ui.add_child(title_card)
 	# The opening on Anaxes moves on when nothing covers the hub (Prologue).
 	var pt := Timer.new()
 	pt.wait_time = 1.0
@@ -509,9 +512,10 @@ func _start_new_game() -> void:
 	Game.new_campaign(json_led)
 	Game.tracker_path = keep_path
 	Prologue.setup()
+	Game.flags.cards = {}      # (none shown yet: ChapterCard)
 	Game.phase = "tutorial"
 	Game.queue_save()
-	_ready_ship(func(): _play_story(OPENING, _after_opening))
+	_ready_ship(func(): _chapter(func(): _play_story(OPENING, _after_opening)))
 
 
 ## The first time you go aboard after starting the game, every room is looked
@@ -534,7 +538,7 @@ func _ready_ship(then: Callable) -> void:
 func resume_opening() -> void:
 	match Prologue.step():
 		"rescue":
-			_play_story(OPENING, _after_opening)
+			_chapter(func(): _play_story(OPENING, _after_opening))
 		"setup":
 			_enter_room(true)
 		"sabotage":
@@ -586,7 +590,7 @@ func _play_sabotage() -> void:
 		Prologue.state().step = "outpost"
 		Pods.lose()      # (Capt. Uro, Marker, Plasma, Finch, Looker, Crowe and Starrs)
 		Game.queue_save()
-		_camp_go())
+		_chapter(_camp_go))
 
 
 ## The first mission leaves from the camp itself: the gunship stands on the
@@ -779,6 +783,7 @@ func load_slot(slot: String) -> void:
 		return
 	_close_all()
 	Game.load_data(data)
+	ChapterCard.catch_up()
 	_title.hide()
 	_resync_tracker()
 	_ready_ship(_go_aboard.bind(slot))
@@ -839,6 +844,8 @@ func _close_all() -> void:
 		room.leave_cards()
 	if cinematic != null and cinematic.visible:
 		cinematic.cancel()
+	if title_card.visible:
+		title_card.cancel()
 	_battle_queue.clear()
 
 
@@ -856,7 +863,7 @@ func exit_to_title() -> void:
 func _clock_blocked() -> bool:
 	if _title.visible or vn.visible or battle.visible:
 		return true
-	if (loader != null and loader.visible) or (cinematic != null and cinematic.visible) or (_warm != null and _warm.busy):
+	if (loader != null and loader.visible) or (cinematic != null and cinematic.visible) or (_warm != null and _warm.busy) or title_card.covers():
 		return true
 	if (system_menu != null and system_menu.visible) or (_alert != null and _alert.visible) or (_prompt != null and _prompt.visible):
 		return true
@@ -881,7 +888,7 @@ func _fight_blocked() -> bool:
 	for c in [loader, cinematic, system_menu, _alert, _prompt, calls, prizes, hail, report, promotion, reveal, thanks, plan, muster, dev_menu]:
 		if c != null and is_instance_valid(c) and c.visible:
 			return true
-	if _warm != null and _warm.busy:
+	if _warm != null and _warm.busy or title_card.covers():
 		return true
 	for c in [room, army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, help_library, brig]:
 		if c != null and is_instance_valid(c) and c.visible:
@@ -940,6 +947,26 @@ func _play_story(path: String, then: Callable, stand_in := {}) -> void:
 	_after_vn = then
 	room.visible = false
 	vn.play(path, stand_in)
+
+
+## Between two scenes of the main story: the card of a chapter you have just
+## got to, and then `then`. Without a new chapter, `then` at once.
+func _chapter(then: Callable) -> void:
+	var n := ChapterCard.take_chapter()
+	if n == 0:
+		then.call()
+		return
+	room.visible = false     # (first: it shows the mouse as it goes)
+	title_card.chapter(n, then)
+
+
+## The same before a side story, the first time (ChapterCard.QUOTES).
+func _quote(key: String, then: Callable) -> void:
+	if not ChapterCard.take_quote(key):
+		then.call()
+		return
+	room.visible = false     # (first: it shows the mouse as it goes)
+	title_card.quote(key, then)
 
 
 ## A story's [holocall ...]: the command room shows through the story with
@@ -1793,6 +1820,12 @@ func toggle_dev_menu() -> void:
 			Veteran.set_flags()
 			_name_them()
 			_play_story(Veteran.story_path(what), _enter_room.bind(false), Veteran.stand_in()))
+		dev_menu.title_card_requested.connect(func(what: Variant):
+			dev_menu.hide()
+			if what is int:
+				title_card.chapter(what, dev_menu.toggle)
+			else:
+				title_card.quote(what, dev_menu.toggle))
 		dev_menu.space_test_requested.connect(func(): _open_space("test"))
 	dev_menu.toggle()
 
@@ -2099,12 +2132,12 @@ func _prologue_poll() -> void:
 			_play_story(RUNNER, func():
 				Prologue.arrivals()
 				Game.queue_save()
-				_enter_room(false))
+				_chapter(_enter_room.bind(false)))
 		"noticed":
-			_play_story(NOTICED, func():
+			_chapter(func(): _play_story(NOTICED, func():
 				Prologue.dig_in()
 				Game.queue_save()
-				_enter_room(false))
+				_enter_room(false)))
 		"attack":
 			_called = ""
 			var key := Prologue.start_defence()
@@ -2116,7 +2149,7 @@ func _prologue_poll() -> void:
 			_play_story(ANAXES_FREE, func():
 				Prologue.begin_war()
 				Game.queue_save()
-				_enter_room(false))
+				_chapter(_enter_room.bind(false)))
 
 
 ## The chip story after Anaxes: the scan, the results, the patrols, the lead.
@@ -2124,7 +2157,7 @@ func _prologue_poll() -> void:
 func _chip_poll() -> void:
 	if Game.phase != "campaign" or Game.game_over != "" or not ChipStory.active():
 		return
-	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or title_card.covers() or battle.visible:
 		return
 	if ChipStory.step() == "hunt":
 		ChipStory.tick()   # (its last goal may be done while the clock is paused)
@@ -2140,8 +2173,10 @@ func _chip_poll() -> void:
 		Game.queue_save()
 		if what == "scan_result" and Memories.due() != "":
 			_chip_poll()   # (your first memory, without a stop in the hub)
+		elif what.begins_with("memory_"):
+			_enter_room(false)   # (it may come at any time: no place for a chapter to begin)
 		else:
-			_enter_room(false), ChipStory.stand_in(what))
+			_chapter(_enter_room.bind(false)), ChipStory.stand_in(what))
 
 
 ## The scenes in which the crew grows again: Vale's duty roster, the call to
@@ -2149,7 +2184,7 @@ func _chip_poll() -> void:
 func _pods_poll() -> void:
 	if Game.phase != "campaign" or Game.game_over != "" or vn.visible:
 		return
-	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or title_card.covers() or battle.visible:
 		return
 	var what := Pods.take_due()
 	var path := Pods.story_path(what)
@@ -2166,13 +2201,13 @@ func _pods_poll() -> void:
 func _vet_poll() -> void:
 	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or _story_run() != null or vet_pick.visible or cold_pick.visible:
 		return
-	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or title_card.covers() or battle.visible:
 		return
 	if Veteran.take_pick():
 		vet_pick.open()
 		return
 	if Veteran.step() == "run":
-		_set_off()
+		_chapter(_set_off)
 		return
 	var what := Veteran.take_due()
 	if what == "":
@@ -2183,9 +2218,9 @@ func _vet_poll() -> void:
 		Veteran.after_story(what)
 		Game.queue_save()
 		if Veteran.step() == "run":
-			_set_off()          # (from the hangar straight into the blockade)
+			_chapter(_set_off)  # (from the hangar straight into the blockade)
 		else:
-			_enter_room(false), Veteran.stand_in())
+			_chapter(_enter_room.bind(false)), Veteran.stand_in())
 
 
 ## Who "First", "Second" and "Pilot" are, for the scene player.
@@ -2204,7 +2239,7 @@ func _run_chapter() -> void:
 		vet_run.queue_free()
 		vet_run = null
 		_autosave_soon("Christophsis")
-		_enter_room(false))
+		_chapter(_enter_room.bind(false)))
 	vet_run.start(self)
 
 
@@ -2235,7 +2270,7 @@ func _ground_won(pid: String, men: Array) -> void:
 func _soi_poll() -> void:
 	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or _story_run() != null or vet_pick.visible or cold_pick.visible:
 		return
-	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible or not Game.ground_call.is_empty():
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or title_card.covers() or battle.visible or not Game.ground_call.is_empty():
 		return
 	if Soi.step() == "run":
 		_run_soi()
@@ -2256,7 +2291,7 @@ func answer_soi() -> void:
 		room.toast(no)
 		return
 	Soi.answer()
-	_run_soi()
+	_quote("soi_ask", _run_soi)      # (he may not have told you anything yet)
 
 
 func _run_soi() -> void:
@@ -2288,7 +2323,7 @@ func _story_run() -> Node:
 func _cold_poll() -> void:
 	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or _story_run() != null or vet_pick.visible or cold_pick.visible:
 		return
-	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible or not Game.ground_call.is_empty():
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or title_card.covers() or battle.visible or not Game.ground_call.is_empty():
 		return
 	if Cold.take_pick():
 		cold_pick.open_for("down")
@@ -2300,13 +2335,13 @@ func _cold_poll() -> void:
 	if what == "":
 		return
 	Cold.set_flags()
-	_play_story(Cold.story_path(what), func():
+	_chapter(func(): _play_story(Cold.story_path(what), func():
 		Cold.after_story(what)
 		Game.queue_save()
 		if Cold.step() == "done":
 			_thank()
 		else:
-			_enter_room(false))
+			_enter_room(false)))
 
 
 ## The story is over as far as it is written: thank you, and on with the game.
@@ -2345,11 +2380,14 @@ func _run_cold() -> void:
 func _ridge_poll() -> void:
 	if not Ridge.on() or Game.phase != "campaign" or Game.game_over != "" or vn.visible or fly.covers() or _story_run() != null:
 		return
-	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible or not Game.ground_call.is_empty():
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or title_card.covers() or battle.visible or not Game.ground_call.is_empty():
 		return
 	if (_alert and _alert.visible) or vet_pick.visible or cold_pick.visible:
 		return               # (one of the others has just opened)
-	_run_ridge()
+	if Ridge.step() == "run":
+		_quote("ridge", _run_ridge)
+	else:
+		_run_ridge()
 
 
 func _run_ridge() -> void:
@@ -2374,7 +2412,7 @@ func _run_ridge() -> void:
 func _side_poll() -> void:
 	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or fly.covers() or _story_run() != null:
 		return
-	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or title_card.covers() or battle.visible:
 		return
 	var what := SideStories.take_due()
 	var path := SideStories.story_path(what)
@@ -2388,11 +2426,11 @@ func _side_poll() -> void:
 		vn.live.names = Soi.names()
 	elif path.contains("/ridge/"):
 		vn.live.names = Ridge.names()
-	_play_story(path, func():
+	_quote(what, func(): _play_story(path, func():
 		vn.live.names = {}
 		SideStories.after_story(what)
 		Game.queue_save()
-		_enter_room(false), Beside.stand_in(what))
+		_enter_room(false), Beside.stand_in(what)))
 
 
 ## The order to land beside another regiment, or their commander's word to go:
