@@ -131,7 +131,7 @@ func _ends_of_the_sheet() -> void:
 			continue
 		var t := MeshDataTool.new()
 		if t.create_from_surface(n.mesh, 0) != OK:
-			return
+			continue
 		var parts := [SurfaceTool.new(), SurfaceTool.new(), SurfaceTool.new()]
 		for p: SurfaceTool in parts:
 			p.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -160,17 +160,21 @@ func _ends_of_the_sheet() -> void:
 			if i > 0:
 				ends.append([one, Vector2(m.x, m.y + (-1.75 if i == 1 else 1.75)), -1.0 if i == 1 else 1.0, n.cast_shadow])
 		n.visible = false
-		return
 
 
-## Where the camera is now: the end that hangs in front of it only throws its
-## shadow.
-func looks_from(c: Vector3) -> void:
+## Where the camera is now, and he: the end that hangs in front of it, or
+## between the two of them, only throws its shadow.
+func looks_from(c: Vector3, him: Vector3) -> void:
 	for e: Array in ends:
 		var p: Vector2 = e[1]
 		var out: float = (c.z - p.y) * float(e[2])
-		var hides := out > -0.12 and out < 2.4 and c.x > p.x - 1.5
-		(e[0] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if hides else e[3]
+		var his: float = (him.z - p.y) * float(e[2])
+		var hides := c.x > p.x - 1.5 and (out > -0.12 and out < 2.4 or out < 0.0 and his > 0.0)
+		var one: MeshInstance3D = e[0]
+		if int(e[3]) == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			one.visible = not hides
+		else:
+			one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if hides else e[3]
 
 
 ## The same for the camera, and one thing more that only it runs into: in the
