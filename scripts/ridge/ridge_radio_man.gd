@@ -33,6 +33,8 @@ var up_to_here := 0.0
 var rests := false             ## the handset's down in front of him: he's talking to somebody here
 var free := false              ## he has put it down (something else moves him now)
 var cord_to := Vector3.INF     ## where the cord is plugged in (world)
+var _lies := Transform3D.IDENTITY  # where the handset lies till he picks it up (puts_down),
+var _lift := 1.0               # and how much of the way it has come from there
 var _k := 0.0                  # how much it's at his mouth
 var _press := 0.0              # how far the key is down
 var _pull := 0.0
@@ -97,6 +99,16 @@ func _posed(delta: float) -> void:
 		y = at.basis.y
 		z = at.basis.z
 		mid = at.origin
+	if _lift < 1.0:
+		# (his hand's on it first, then it comes up)
+		_lift = minf(1.0, _lift + delta / 1.25)
+		var up_ := smoothstep(0.34, 1.0, _lift)
+		at = (me.affine_inverse() * _lies).interpolate_with(at, up_)
+		at.origin += Vector3(0, 0.05, 0.06) * sin(PI * up_)
+		x = at.basis.x
+		y = at.basis.y
+		z = at.basis.z
+		mid = at.origin
 	(phone.node as Node3D).global_transform = me * at
 	(phone.key as Node3D).position.z = -0.006 + 0.005 * _press
 	var fingers := x if x.y > 0.0 else -x
@@ -141,6 +153,21 @@ func _cord_shape(from: Vector3, delta: float) -> void:
 				_cord_mesh.surface_set_normal(q[v][1])
 				_cord_mesh.surface_add_vertex(q[v][0])
 	_cord_mesh.surface_end()
+
+
+## The handset lies there and his hands are his own, until he picks it up.
+func puts_down(where: Transform3D) -> void:
+	_lies = where
+	_lift = 0.0
+	free = true
+	hands.free_up()
+	(phone.node as Node3D).global_transform = where
+	_cord_shape(where * Vector3(0, -0.10, 0.012), 1.0)
+
+
+func picks_up(at_once := false) -> void:
+	free = false
+	_lift = 1.0 if at_once else 0.0
 
 
 ## He lets it all go: the handset drops onto the table, his hands are his own.

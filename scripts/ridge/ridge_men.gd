@@ -6,10 +6,10 @@ extends RefCounted
 ## them apart (and in the dark whatever each has on his helmet).
 
 const TALL := 1.83
-const NAMES := {"rook": "Rook", "sgt": "Sergeant", "mutter": "Mutter", "dibs": "Dibs", "bump": "Bump", "snag": "Snag", "lobe": "Lobe", "fives": "Fives-Two", "new": "New man"}
-const COLS := {"rook": "9cc8ff", "sgt": "8fd6a4", "mutter": "d8c8a8", "dibs": "ffd27a", "bump": "e8a8a0", "snag": "f0986a", "lobe": "b8c0c8", "fives": "a8e0e0", "new": "a8e0e0"}
+const NAMES := {"rook": "Rook", "sgt": "Sergeant", "mutter": "Mutter", "dibs": "Dibs", "bump": "Bump", "snag": "Snag", "lobe": "Lobe", "fives": "Fives-Two", "new": "New man", "new4": "Trooper", "new5": "Trooper"}
+const COLS := {"rook": "9cc8ff", "sgt": "8fd6a4", "mutter": "d8c8a8", "dibs": "ffd27a", "bump": "e8a8a0", "snag": "f0986a", "lobe": "b8c0c8", "fives": "a8e0e0", "new": "a8e0e0", "new4": "e8a8a0", "new5": "b8c0c8"}
 ## Which hole he's in (and which lamp that is on the set).
-const HOLE := {"mutter": 0, "dibs": 0, "bump": 1, "snag": 1, "lobe": 2, "fives": 2, "new": 0}
+const HOLE := {"mutter": 0, "dibs": 0, "bump": 1, "snag": 1, "lobe": 2, "fives": 2, "new": 0, "new4": 1, "new5": 2}
 const LOOKS := {
 	"rook": {"hair": "hair2_reference"},
 	"sgt": {"hair": "hair", "face": "fhair_stache", "marks": "sgt", "shoulder": "pauldron", "holster": true},

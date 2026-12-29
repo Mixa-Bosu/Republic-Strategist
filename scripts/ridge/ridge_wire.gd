@@ -411,6 +411,9 @@ func step(dt: float) -> void:
 		_carries(dt)
 	else:
 		super(dt)
+	# (while the other one stands in for him, there's only the one)
+	if held:
+		you.rig.visible = false
 	ticked.emit(dt)
 
 

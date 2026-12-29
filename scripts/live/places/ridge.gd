@@ -141,6 +141,9 @@ const SKIES := {
 	# some hours on: a moon somewhere behind it, or one couldn't find a stake
 	"late": {"look": "dark", "fog_look": "night", "yaw": 142.0, "pitch": -34.0, "sun_e": 0.62, "ambient": 1.05, "exposure": 1.4, "sun": "a4bce0", "fill": "465c80", "haze": "2a3745",
 		"tint": "62748c", "gain": 0.34, "fog": [1.8, 19.0, 1.0], "thick": 0.26, "tall": 2.8, "shade": "202a36", "bright": "50637a", "glow_yaw": -90.0},
+	# first light, years later: it comes up on the droids' side, in his face
+	"dawn": {"look": "dark", "fog_look": "night", "yaw": -96.0, "pitch": -13.0, "sun_e": 0.95, "ambient": 1.30, "exposure": 1.4, "sun": "f0c49c", "fill": "6c7890", "haze": "7d7f84",
+		"tint": "a8a4a4", "gain": 0.62, "fog": [2.6, 30.0, 1.0], "thick": 0.17, "tall": 2.0, "shade": "565b64", "bright": "aba49c", "glow_yaw": 90.0},
 }
 
 func _air() -> void:
@@ -148,7 +151,7 @@ func _air() -> void:
 	sky("mimban", s.look, {"sky": "mire", "tint": s.tint, "gain": s.gain, "haze": s.haze, "haze_high": 0.5, "haze_most": 1.0, "sun": s.sun, "sun_e": s.sun_e, "pitch": s.pitch, "yaw": s.yaw,
 		"ambient": s.ambient, "fill": s.fill, "fog": s.fog, "exposure": s.exposure}, 40.0)
 	rim = 0.25
-	rim_col = Color("a8c4ff") if hour != "dusk" else Color("ffd0a0")
+	rim_col = Color("ffd0a0") if hour in ["dusk", "dawn"] else Color("a8c4ff")
 	sound = "wind"
 	sound_db = -16.0
 	mist = MireFog.new(s.fog_look, float(s.get("glow_yaw", s.yaw)), Vector2(20, 22))

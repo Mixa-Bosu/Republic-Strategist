@@ -41,7 +41,9 @@ var sgt_body: CrewBody
 var words: RidgeWords          ## Rook's, and what the others say
 var backs: RidgeWords
 var state := OPENS
-var step := 0                  ## which line of JOKE
+var joke: Array = JOKE
+var quiets: Array = QUIET
+var step := 0                  ## which line of `joke`
 var held := false
 var held_for := 0.0            ## the key's been down this long
 var most_held := 0.0
@@ -84,6 +86,16 @@ func set_up(called := "ridge", w := ["night"]) -> void:
 	hud._prompt.anchor_right = 0.86
 	hud._prompt.offset_top = -92
 	hud._prompt.offset_bottom = -54
+	_men()
+	_hiss = AudioStreamPlayer.new()
+	_hiss.stream = Sfx.looped("radio_static")
+	_hiss.volume_db = -60.0
+	_hiss.autoplay = true
+	add_child(_hiss)
+
+
+## Who is there: Rook at the set, his sergeant behind him.
+func _men() -> void:
 	var r := RidgeMen.make(place, "rook", {"helmet": false})
 	var table: Node3D = place.radio.table
 	rook = RidgeRadioMan.new(place, r, place.marks["set"], table.to_global(place.radio.jack))
@@ -94,11 +106,6 @@ func set_up(called := "ridge", w := ["night"]) -> void:
 	sgt.play_anim("walk/folded", 0.0, 0.0)
 	sgt_body = CrewBody.on_rig(sgt)
 	sgt_body.upright = true
-	_hiss = AudioStreamPlayer.new()
-	_hiss.stream = Sfx.looped("radio_static")
-	_hiss.volume_db = -60.0
-	_hiss.autoplay = true
-	add_child(_hiss)
 
 
 func begin(what := {}) -> void:
@@ -108,11 +115,15 @@ func begin(what := {}) -> void:
 	if step > 0:
 		state = YOURS
 	else:
-		_queue = [["sgt", "You've still got a voice. Keep them awake.", 1.6], ["rook", "What do I talk about?", 0.4], ["sgt", "I don't care, Rook. Weather.", 0.5]]
-		state = OPENS
-		_next()
+		_opens()
 	hud.goal("Keep them awake")
 	hud.fade_in(1.4)
+
+
+func _opens() -> void:
+	_queue = [["sgt", "You've still got a voice. Keep them awake.", 1.6], ["rook", "What do I talk about?", 0.4], ["sgt", "I don't care, Rook. Weather.", 0.5]]
+	state = OPENS
+	_next()
 
 
 ## How long each bit of the last of it takes, so that it comes to SPUN.
@@ -182,7 +193,7 @@ func _releases() -> void:
 	let_go += 1
 	most_held = maxf(most_held, held_for)
 	if state == YOURS and _said:
-		_answers(JOKE[step])
+		_answers(joke[step])
 	elif state == LASTS:
 		_quiet = 0.0
 		if last_t >= SPUN:
@@ -239,7 +250,7 @@ func _run(delta: float) -> bool:
 
 
 static func voice(who: String) -> String:
-	return {"rook": "rook", "sgt": "clone3", "mutter": "clone3", "dibs": "clone4", "bump": "clone5", "snag": "clone1", "lobe": "dumpling", "fives": "clone2", "new": "clone2"}.get(who, "clone1")
+	return {"rook": "rook", "sgt": "clone3", "mutter": "clone3", "dibs": "clone4", "bump": "clone5", "snag": "clone1", "lobe": "dumpling", "fives": "clone2", "new": "clone2", "new4": "clone5", "new5": "clone1"}.get(who, "clone1")
 
 
 func _by_itself(delta: float) -> void:
@@ -258,7 +269,7 @@ func _by_itself(delta: float) -> void:
 
 func _say_step() -> void:
 	_said = false
-	words.say("rook", "rook", JOKE[step].say, false, 24.0)
+	words.say("rook", "rook", joke[step].say, false, 24.0)
 
 
 func _yours(delta: float) -> void:
@@ -280,7 +291,7 @@ func _yours(delta: float) -> void:
 		_quiet = 0.0
 	elif _quiet > 5.5:
 		_quiet = 0.0
-		var e: Array = QUIET[_nudge % QUIET.size()]
+		var e: Array = quiets[_nudge % quiets.size()]
 		_nudge += 1
 		_queue = [[e[0], e[1], 0.0]]
 
@@ -310,12 +321,17 @@ func _begin_next() -> void:
 	_said = false
 	_quiet = 0.0
 	words.away()
-	if step >= JOKE.size():
-		state = LASTS
-		last_t = 0.0
-		_nudge = 0
+	if step >= joke.size():
+		_after()
 	else:
 		state = YOURS
+
+
+## The last line of `joke` has had its answer.
+func _after() -> void:
+	state = LASTS
+	last_t = 0.0
+	_nudge = 0
 
 
 ## Two shots, out in the fog.
@@ -325,7 +341,7 @@ func _shots() -> void:
 	_fires(2, 0.42)
 	_queue = [["sgt", "That's Snag.", 1.3], ["snag", "Thought I saw something.", 0.5], ["bump", "He thought he saw something last night. It was me.", 0.45]]
 	_next()
-	step = JOKE.size()
+	step = joke.size()
 	reached.emit({"at": step})
 
 
@@ -479,7 +495,7 @@ func _lamps() -> void:
 	var on := [false, false, false]
 	match state:
 		YOURS:
-			var l: int = JOKE[step].lamp
+			var l: int = joke[step].lamp
 			if held and l >= 0 and (_said or words.part() > 0.9):
 				on[l] = true
 			# (he goes on holding it: now they all want to say something)
@@ -568,7 +584,7 @@ func _place_words(delta: float) -> void:
 	var h: int = RidgeMen.HOLE.get(backs.who, -1)
 	if h >= 0:
 		p = _lamp_at(h)
-	elif backs.who == "sgt":
+	elif backs.who == "sgt" and sgt_body != null:
 		p = sgt_body.head * Vector3(0.0, 1.70, 0) + cam.global_basis.x * -0.15
 	backs.side = -1 if h < 0 and backs.who == "sgt" else 0
 	if held and backs.line != null and h < 0:
