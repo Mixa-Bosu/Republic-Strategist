@@ -7,7 +7,7 @@ const CallPanel := preload("res://scripts/space/call_panel.gd")
 ## fleets take a few turns to get there. Click one of your worlds to open its
 ## build slots.
 ##
-## Your own models go in assets/models/ (see README). If a file is missing a
+## Your own models go in assets/models/ (see docs/MODDING.md). If a file is missing a
 ## simple placeholder is built instead.
 
 signal army_requested

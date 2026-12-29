@@ -3,7 +3,7 @@ extends RefCounted
 ## What stands on and round the big fields: cover that belongs to the world it is
 ## on, and camps, droid yards and wrecks beside the field.
 ## The models are in assets/env/field (Poly Haven, ambientCG and our own, CC0;
-## the wrecks are cut from the game's own ships, CC BY, see README).
+## the wrecks are cut from the game's own ships, CC BY, see CREDITS.md).
 ##
 ## A tile is 1.7 m. Most pieces are two tiles long, their long side on x, so
 ## two pieces of cover side by side become one thing. Every map picks a few

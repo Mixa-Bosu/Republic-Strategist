@@ -1,9 +1,9 @@
 class_name Credits
 extends RefCounted
 ## Everybody whose work is in the game: what the Credits page on the title
-## screen shows (scripts/credits_view.gd). README.md holds the long version.
+## screen shows (scripts/credits_view.gd). CREDITS.md holds the long version.
 ##
-## Adding something by somebody else? One line here and one in the README;
+## Adding something by somebody else? One line here and one in CREDITS.md;
 ## `python3 tools/check_credits.py` tells you when either is missing.
 ##
 ## A person: {who, url, note, works}. A work: [what it is in the game, its own

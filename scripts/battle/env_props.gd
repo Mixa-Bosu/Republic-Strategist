@@ -28,7 +28,7 @@ const PLANTS := {
 }
 const KIT := "scifi_kit.glb"
 
-## The Sketchfab packs, all CC BY 4.0 (credits in the README). Cut down in
+## The Sketchfab packs, all CC BY 4.0 (credits in CREDITS.md). Cut down in
 ## Blender to the pieces the battles use; tools/README in the project files has
 ## the steps.
 const PROPS := {

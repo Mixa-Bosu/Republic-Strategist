@@ -1,7 +1,7 @@
 class_name Sfx
 extends RefCounted
 ## Sound effects, most of them free recordings; who made them is on the Credits
-## page and in the README. Each file is at the loudness it has in the game, so
+## page and in CREDITS.md. Each file is at the loudness it has in the game, so
 ## 0 dB is right for most calls.
 ##   Sfx.play("ui_click")          one-shot
 ##   Sfx.play_at("blaster_clone", node)  3D, from a node's position
@@ -422,8 +422,8 @@ static func reload_music() -> void:
 
 ## Background music: one track at a time, looped, with a short crossfade.
 ## The hub, title and command tracks in assets/audio/music/ were synthesised
-## for this game; the battle tracks are by Luis Humanoide (credits in the
-## README, which plays where in data/music.json).
+## for this game; the battle tracks are by Luis Humanoide (credits in
+## CREDITS.md, which plays where in data/music.json).
 ## fade: seconds the new track takes to come up.
 static func music(name: String, volume_db: float = -10.0, fade: float = 2.0) -> void:
 	if _won != "" and _music_name == _won and _music != null and is_instance_valid(_music) and name != "music_menu":
