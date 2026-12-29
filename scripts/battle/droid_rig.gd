@@ -105,7 +105,7 @@ static func variant_for(t: Dictionary, world: String, planet: String = "") -> St
 		return "commander"
 	var table: Array = WORLD_LOOK_B2.get(world, []) if k == "b2" else PLANET_LOOK.get(planet, WORLD_LOOK.get(world, []))
 	if table.is_empty():
-		return "rocket" if k == "b2" and randf() < 0.25 else ""
+		return ""
 	var total := 0
 	for e in table:
 		total += int(e[1])
@@ -138,6 +138,8 @@ static func create(commander: bool, hutt: bool = false, pirate: bool = false, dr
 			d = RadioRig.new()
 		"sharp":
 			d = SharpRig.new()
+		"rocket":
+			d = RocketRig.new()
 		_:
 			d = DroidRig.new()
 	if not d._build_rigged(droid_kind, commander, variant):
@@ -450,6 +452,11 @@ func _fingers(side: String) -> Array:
 
 
 ## Where its muzzle is, in world space (a B2 fires from its wrist).
+## Whose pieces it breaks into (DroidWreck cuts each kind once).
+func cut_as() -> String:
+	return kind
+
+
 func muzzle() -> Vector3:
 	if _gun != null and _gun.is_inside_tree():
 		return _gun.global_transform * gun_tip

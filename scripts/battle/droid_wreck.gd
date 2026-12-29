@@ -39,8 +39,8 @@ var _still := false
 static func cut(rig: DroidRig) -> Dictionary:
 	if rig.kind == "" or rig._sk == null:
 		return {}
-	if _cuts.has(rig.kind):
-		return _cuts[rig.kind]
+	if _cuts.has(rig.cut_as()):
+		return _cuts[rig.cut_as()]
 	var sk := rig._sk
 	# Which piece each bone belongs to: the nearest piece bone up the tree.
 	var own := {}
@@ -116,7 +116,7 @@ static func cut(rig: DroidRig) -> Dictionary:
 				tools[p].from.append([String(mi.name), s])
 	for p in tools:
 		tools[p].box = boxes[p]
-	_cuts[rig.kind] = tools
+	_cuts[rig.cut_as()] = tools
 	return tools
 
 

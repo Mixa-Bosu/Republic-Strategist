@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.234 (Dec 29): The rocket B2
+Casper: "how about a rocket b2 battle droid?", and he picked the one with the launcher arm.
+
+- **A super battle droid with a rocket launcher for a left hand.** On its turn it marks a red zone, 3x3 tiles, and the rocket lands when your turn is over.
+  - **Damage:** 4 in the middle, 2 round it. Cover in the zone breaks, and droids standing there are hit too.
+  - **Stop it:** destroy it, stun it or knock it off its tile, and there is no rocket.
+  - **2 rockets a fight,** never two turns running. The rest of the time it shoots like any B2, and it can't aim at anybody 2 tiles away or closer.
+  - Health: 5, like any B2.
+- **Where:** heavily held worlds, and most others once you have ten fights behind you. One a fight at most. The landing screen names it.
+- **The camera comes in** when it takes aim, and again when it fires and the rocket flies.
+- Your men shout "Rocket!", call it out when they first see one, and have something to say when it goes down.
+- Ordinary B2s no longer wear its paint. One in four did.
+- The dev menu can put one in a test battle.
+
 ## v0.233 (Dec 28): Men and droids go limp when they fall
 Casper: "Clones and droids "B" option but the droids blow to bits if you use explosives".
 

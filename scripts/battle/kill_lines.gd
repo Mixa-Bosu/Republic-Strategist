@@ -10,7 +10,7 @@ extends RefCounted
 ## he can say depends on what he did, so each row has its lists by name:
 ##   any        always true, whoever fell
 ##   droid      only if it was a machine (the Hutts' and pirates' men aren't)
-##   b2, droideka, tactical, commando, sharp     one of those
+##   b2, droideka, tactical, commando, sharp, rocket     one of those
 ##   turret     a gun turret
 ##   crit       a critical hit          watch   a shot on overwatch
 ##   blast      a grenade or a charge   melee   from the next tile, by hand
@@ -34,6 +34,7 @@ const ANY := {
 	"tactical": ["There goes their brains!", "Plan for that!", "Their officer's down!", "Who's giving the orders now?", "Calculate that!"],
 	"commando": ["Got the commando!", "Not so quick now!", "He was fast. Not fast enough!", "Commando droid's down!", "Thought they were meant to be good!"],
 	"sharp": ["Sniper's down!", "You can lift your heads now!", "Not so sharp, was he?", "Got the one with the long rifle!", "He had us pinned. HAD!"],
+	"rocket": ["Rocket droid's down!", "No more rockets!", "You can stand up straight again!", "Keep your rockets!", "He won't be posting any more of those!"],
 	"turret": ["Turret's down!", "That gun's finished!", "Turret's off! Move up!", "Silenced it!", "Big gun, big bang!"],
 	"crit": ["Right in the head!", "Did you SEE that shot?", "Clean through!", "Best shot of my life!", "Right between the eyes!", "Dead centre!", "Bullseye!"],
 	"watch": ["Walked right into it!", "Knew he'd try that!", "Where did you think you were going?", "Don't run past me!", "I had that covered!", "Been waiting for you!", "Overwatch pays off!"],
@@ -91,6 +92,7 @@ const LINES := {
 		"tactical": ["You didn't plan for me."],
 		"commando": ["They sent their best. I sent mine."],
 		"sharp": ["Hiding at the back. Didn't help."],
+		"rocket": ["That's the rockets dealt with."],
 		"turret": ["Quiet now."],
 		"crit": ["Exactly where I put it."],
 		"watch": ["I saw you ten steps ago.", "Wrong corner."],
@@ -113,6 +115,7 @@ const LINES := {
 		"droideka": ["Watch it when it unfolds. That's when."],
 		"commando": ["Nearly didn't see that one. Nearly."],
 		"sharp": ["His lens caught the light. Mine doesn't."],
+		"rocket": ["He took his time aiming. I didn't."],
 		"crit": ["Found the gap in the plate.", "I'd been saving that spot."],
 		"watch": ["Right where I said he'd be.", "Same path as the last one. They never learn."],
 		"blast": ["Range was good."],
@@ -176,6 +179,7 @@ const LINES := {
 		"tactical": ["He'd worked out the odds. So had I."],
 		"commando": ["Fact: they can jump four metres. Not that one."],
 		"sharp": ["He waited. I waited better."],
+		"rocket": ["Fact: the open end is the dangerous end."],
 		"crit": ["Oh. That was a good one.", "I'll remember that shot."],
 		"watch": ["I just waited. That's all it is."],
 		"blast": ["Loud. Sorry."],
@@ -192,6 +196,7 @@ const LINES := {
 		"droid": ["Bad wiring.", "Cheap parts. It's always cheap parts.", "The whum's gone right out of him.", "Somebody grab his power cell. I need one.", "Warranty's void.",
 			"One loose screw. Well. All of them, now."],
 		"b2": ["Now THAT'S good plating. Was."],
+		"rocket": ["That launcher was worth more than he was."],
 		"droideka": ["Lovely shield. I'm having the generator."],
 		"tactical": ["More processor than sense."],
 		"turret": ["I could've used that gun, you know."],
@@ -389,6 +394,7 @@ const LINES := {
 		"tactical": ["I had some questions for that one."],
 		"commando": ["It thought it was being quiet.", "Good, that one. Is there another?"],
 		"sharp": ["Rifle's out. You can cross now."],
+		"rocket": ["Tube's empty. You can get up now."],
 		"turret": ["Gun's off. I'll believe it in a minute."],
 		"crit": ["I won't need to check that one.", "There's a seam there. I've got the same one."],
 		"watch": ["You weren't on my list."],
@@ -407,6 +413,7 @@ const LINES := {
 		"tactical": ["One in a hundred, he said! That's me!"],
 		"commando": ["He was good. I'm lucky."],
 		"sharp": ["He had me lined up and everything!"],
+		"rocket": ["It was pointing right at ME! Did you see?"],
 		"turret": ["It had all day to hit me, too!"],
 		"crit": ["That one was all triangle!", "I could never do that twice!"],
 		"watch": ["Bad luck, crossing my path."],
@@ -425,6 +432,7 @@ const LINES := {
 		"tactical": ["I'd love a look inside that head."],
 		"commando": ["Ooh, what's he coated in?"],
 		"sharp": ["Something kept whistling past! It was him!"],
+		"rocket": ["There's one left in the tube! Can I keep it?"],
 		"turret": ["Let it cool! Then I'll scrape it!"],
 		"crit": ["Oh, look at that. Look at THAT!", "You can see right through him!"],
 		"watch": ["Sit quietly and they come right up to you!", "Look what's wandered in."],
@@ -443,6 +451,7 @@ const LINES := {
 		"tactical": ["He was still working it out."],
 		"commando": ["I'd have put him on point. If he was ours."],
 		"sharp": ["He never moved. You have to move."],
+		"rocket": ["One rocket. One place not to stand."],
 		"turret": ["That gun only turns so far. I walked round it."],
 		"crit": ["I was aiming there. I'd say if I wasn't.", "That's as good as I get."],
 		"watch": ["I was standing right here."],
@@ -461,6 +470,7 @@ const LINES := {
 		"tactical": ["Found his plan! Anybody want it?"],
 		"commando": ["That's one of the posh ones!"],
 		"sharp": ["Found him! He had a lovely spot."],
+		"rocket": ["Found where the rockets come from!"],
 		"turret": ["That'll be hot for hours. Lovely."],
 		"crit": ["Straight through the buttonhole!"],
 		"watch": ["Oi! You forgot something!", "Where's he off to without a coat?"],

@@ -101,6 +101,7 @@ var perks: BattlePerks               # what the class perks do in this fight
 var chain := BattleCommand.new(self)         # who leads them, and what he does for them (command.gd)
 var aboard: DeckDroids               # the hard ones on a ship: a droideka in a doorway, a vibrosword (v0.99)
 var radio := DroidRadio.new(self)    # the droid that calls for help, if one does
+var rockets := DroidRocket.new(self) # what their rocket B2s have aimed, and at what
 var air := FieldAir.new(self)        # night and bad weather (v0.105); empty aboard ships and in the tutorial
 var sight: FieldSight = null         # who sees what (v0.97: droids are hidden until spotted), or null: everybody sees everybody
 var spoils := {"credits": 0, "supplies": 0, "intel": []}   # what the squad picked up for the campaign
@@ -607,6 +608,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	chain = BattleCommand.new(self)
 	aboard = DeckDroids.new(self)
 	radio = DroidRadio.new(self)
+	rockets = DroidRocket.new(self)
 	selected = {}
 	_log_lines.clear()
 	round_no = 1
@@ -944,7 +946,7 @@ func _reckons_with(side: String, u: Dictionary) -> bool:
 ## A salvo from orbit lands on the 3x3 around c. It doesn't care whose side
 ## anyone is on, and it flattens crates (walls stand). Returns how long the
 ## show takes.
-## gun: the tank that fired it, if it isn't from orbit.
+## gun: the tank or the rocket B2 that fired it, if it isn't from orbit.
 func _strike(c: Vector2i, by: String, gun := {}) -> float:
 	var cells := strike_cells(c)
 	var hits := []
@@ -965,7 +967,8 @@ func _strike(c: Vector2i, by: String, gun := {}) -> float:
 			down[u.side] += 1
 		hits.append({"u": u, "dmg": dmg, "killed": u.hp <= 0})
 	var ours: bool = by == Game.REPUBLIC
-	var text := "Fire support" if ours else ("Enemy strike" if gun.is_empty() else "Tank shell")
+	var rocket: bool = gun.get("kind", "") == "rocket"
+	var text := "Fire support" if ours else ("Enemy strike" if gun.is_empty() else ("Rocket" if rocket else "Tank shell"))
 	if hits.is_empty():
 		text += ": no hits."
 	else:
@@ -978,6 +981,8 @@ func _strike(c: Vector2i, by: String, gun := {}) -> float:
 	_log_msg(text)
 	if not animate or view == null:
 		return 0.0
+	if rocket:
+		return RocketFx.fires(view, gun, c, cells, hits)
 	return view.strike(c, cells, hits, ours) if gun.is_empty() else view.goals.tank_fires(gun, c, cells, hits)
 
 
@@ -2080,9 +2085,9 @@ func _calls_contact(u: Dictionary, contact: Dictionary, from: int, to: int, off:
 	for f in contact.who:
 		what[String(f.get("kind", "turret" if f.get("turret", false) else ""))] = f
 	var word := "Contact!"
-	for k in ["droideka", "sharp", "commando", "tactical", "turret"]:
+	for k in ["rocket", "droideka", "sharp", "commando", "tactical", "turret"]:
 		if what.has(k):
-			word = {"droideka": "Droideka!", "sharp": "Sniper!", "commando": "Commando droid!", "tactical": "Tactical droid!", "turret": "Gun turret!"}[k]
+			word = {"droideka": "Droideka!", "rocket": "Rocket droid!", "sharp": "Sniper!", "commando": "Commando droid!", "tactical": "Tactical droid!", "turret": "Gun turret!"}[k]
 			break
 	var line := "[color=#ff8a6a]Contact![/color] %s spotted %s." % [u.t.name, contact.who[0].t.name if contact.who.size() == 1 else "%d of them" % contact.who.size()]
 	var t := lerpf(off, on, (int(contact.i) - from + 0.5) / (to - from + 1))
@@ -3057,6 +3062,15 @@ func _ai_once(u: Dictionary) -> float:
 		return call
 	if u.get("kind", "") == "sharp":
 		return await DroidSharp.act(self, u)
+	var rocket: float = await rockets.act(u)
+	if rocket >= 0.0:
+		return rocket
+	if u.side == Game.REPUBLIC and rockets.in_zone(u.cell):
+		var clear := rockets.way_out(u)
+		if clear != u.cell:
+			await pause(move_unit(u, clear))
+			if _ending or u.hp <= 0 or int(u.ap) <= 0:
+				return 0.0
 	var goals := []
 	if mission != null:
 		var mt: float = await mission.act(u)
@@ -3155,6 +3169,8 @@ func _ai_once(u: Dictionary) -> float:
 			score = shot.chance * 0.6 + cov - absf(near - 7.0) * 3.0
 		if mission != null:
 			score += mission.taste(u, c)
+		if rockets.in_zone(c):
+			score -= 80.0
 		if smart:
 			# The clever ones keep out of overwatch cones they can see.
 			for w in cones:
@@ -3267,6 +3283,7 @@ func _best_target(u: Dictionary, foes: Array) -> Dictionary:
 func _turn_start(side: String) -> float:
 	if side == Game.CIS:
 		radio.check()
+		rockets.check()
 	chain.check()
 	chain.turn_began(side)
 	for u in units:
@@ -3326,6 +3343,12 @@ func _enemy_turn() -> void:
 		var st := mission.shells_land()
 		_refresh_ui()
 		await get_tree().create_timer(st + 0.3).timeout
+		if _left(fight) or _check_end():
+			return
+	if not rockets.live().is_empty():
+		var rt := rockets.land()
+		_refresh_ui()
+		await get_tree().create_timer(rt + 0.2).timeout
 		if _left(fight) or _check_end():
 			return
 	_turn_start(Game.CIS)
@@ -3483,6 +3506,10 @@ func auto_resolve() -> void:
 		for side in [Game.REPUBLIC, Game.CIS]:
 			if side == Game.CIS and mission != null and not mission.shells.is_empty():
 				mission.shells_land()
+				if _decided():
+					break
+			if side == Game.CIS and not rockets.live().is_empty():
+				rockets.land()
 				if _decided():
 					break
 			_turn_start(side)
@@ -4922,6 +4949,7 @@ func _after_action() -> void:
 	if _check_end():
 		return
 	radio.check()
+	rockets.check()
 	if not selected.is_empty() and not can_act(selected):
 		selected = {}
 		# Hand over to the next clone who can still act.
@@ -5077,6 +5105,7 @@ func _overlay(can_act: bool) -> Dictionary:
 	if mission != null:
 		for sh in mission.incoming():
 			o.danger = o.danger + strike_cells(sh.cell)
+	o.danger = o.danger + rockets.red()
 	if not active:
 		return o
 	match mode:
@@ -5171,6 +5200,8 @@ func _status_text(u: Dictionary) -> String:
 		bits.append("%d step%s left" % [int(u.strides), "" if int(u.strides) == 1 else "s"])
 	if not (u.get("ow", {}) as Dictionary).is_empty() and (view == null or not view.fans.waits(u.t.uid)):
 		bits.append("on overwatch")
+	if rockets.aims(u):
+		bits.append("rocket ready")
 	if int(u.get("marked", 0)) > 0:
 		bits.append("marked")
 	if int(u.get("stunned", 0)) > 0:

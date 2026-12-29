@@ -1393,6 +1393,32 @@ func place() -> void:
 	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": node.position, "yaw": _yaw, "wall": false}
 
 
+## A droid with a launcher for an arm stands up to it and stays turned to `to`
+## (its rig brings the tube up). Returns how long it takes to come round.
+func braces(to: Vector3) -> float:
+	if done or not moves:
+		return 0.0
+	held = true
+	target = {}
+	watch_dir = null
+	eyes_on = to + Vector3(0, 0.6, 0)
+	var here := view.fit(view.cell_pos(u.cell), view.cell_pos(u.cell))
+	var yaw := atan2(to.x - here.x, to.z - here.z)
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": here, "yaw": yaw, "wall": false}
+	_plan = here
+	var way := Vector2(here.x - node.position.x, here.z - node.position.z).length()
+	return _shift(here, yaw, _step_time(way, angle_difference(_yaw, yaw), 0.45, 2.0) + absf(angle_difference(_yaw, yaw)) * 0.25, true)
+
+
+## ... and is itself again.
+func unbraced(wait: float) -> void:
+	eyes_on = null
+	view.after(wait, func():
+		if not done:
+			held = false
+			settle())
+
+
 ## Nobody is looking: he is simply on that tile now.
 func put(c: Vector2i) -> void:
 	if done:

@@ -3060,6 +3060,8 @@ func _goes_limp(u: Dictionary, v: Dictionary, push: Vector3, blown: bool, off: b
 	var droid: bool = u.t.get("droid", false)
 	if v.rig is RadioRig:
 		(v.rig as RadioRig).hangs_up()
+	elif v.rig is RocketRig:
+		(v.rig as RocketRig).goes_limp()
 	var rag := Ragdoll.fall(v.rig, push, func(p: Vector2) -> float: return ground_height(p.x, p.y), solid, blown)
 	v.rag = rag
 	rag.into = _fx

@@ -179,7 +179,7 @@ func _can_fire(f: Fighter, him_too := false) -> bool:
 	if f.clone:
 		var me := f.rig as TrooperRig
 		return me.armed and not me.is_gesturing() and me.gun != "z6" and not me._tube_out()
-	return not (f.rig is DroidekaRig or f.rig is BladeRig or f.rig is SharpRig or f.rig is RadioRig and (f.rig as RadioRig).calling) and f.small == ""
+	return not (f.rig is DroidekaRig or f.rig is BladeRig or f.rig is SharpRig or f.rig is RocketRig and f.held or f.rig is RadioRig and (f.rig as RadioRig).calling) and f.small == ""
 
 
 ## How likely it is that he fires at that one (0: not at all).

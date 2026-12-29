@@ -2018,6 +2018,8 @@ func goal_state() -> Dictionary:
 		warn = "Enemy reinforcements: %s" % _rounds(relief_in())
 	if not incoming().is_empty():
 		warn = "Tank shell: end of your turn"
+	if warn == "" or relief_in() >= 0 and incoming().is_empty():
+		warn = b.rockets.warning() if b.rockets.warning() != "" else warn
 	if warn == "" and known != "" and int(b.round_no) == 1:
 		warn = "Droids alerted"
 	if b.radio.on_air():

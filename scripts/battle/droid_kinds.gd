@@ -12,6 +12,8 @@ extends RefCounted
 ## Commando with a vibrosword: aboard ships only (DeckDroids).
 ## Sharpshooter: a B1 with the long rifle. Watches a lane from far off and
 ##   seldom moves (DroidSharp).
+## Rocket: a super battle droid with a launcher for a left hand. Marks a red
+##   zone, and the rocket lands when your turn ends (DroidRocket).
 ## Radio: a plain B1 that one fight gives a long-range radio (DroidRadio), so it
 ##   is a unit's kind there and never a trooper's model.
 
@@ -26,6 +28,8 @@ const KINDS := {
 		"tip": "Vibrosword, melee only. Blocked by riot shields."},
 	"radio": {"name": "B1-%03d", "one": "B1 with a long-range radio", "rank": "private", "hp": 3, "aim": 0, "move": 4, "dmg": 2, "label": "COM",
 		"tip": "Calls reinforcements. Any hit cancels the call."},
+	"rocket": {"name": "Rocket B2-%02d", "one": "rocket B2", "rank": "corporal", "hp": 5, "aim": 0, "move": 4, "dmg": 2, "label": "RKT",
+		"tip": "2 rockets: red zone, end of your turn. Can't aim at 2 tiles or closer."},
 	"tactical": {"name": "Tactical droid T-%02d", "one": "tactical droid", "rank": "lieutenant", "hp": 6, "aim": 8, "move": 4, "dmg": 2, "label": "T",
 		"tip": "Better aim for nearby droids."},
 }
@@ -34,12 +38,12 @@ const ORDERS := 10            # aim, for every droid this near a tactical droid
 const ORDERS_REACH := 6.0     # tiles
 
 ## What a droid squad brings, by how hard the world is held (see level_for):
-## [chance of a commando, of a second one, of a droideka, of a sharpshooter].
+## [chance of a commando, of a second one, of a droideka, of a sharpshooter, of a rocket B2].
 const MIX := [
-	[0.0, 0.0, 0.0, 0.0],
-	[0.45, 0.0, 0.15, 0.4],
-	[0.6, 0.2, 0.3, 0.5],
-	[0.7, 0.3, 0.4, 0.6],
+	[0.0, 0.0, 0.0, 0.0, 0.0],
+	[0.45, 0.0, 0.15, 0.4, 0.0],
+	[0.6, 0.2, 0.3, 0.5, 0.35],
+	[0.7, 0.3, 0.4, 0.6, 0.6],
 ]
 const LEADS := 1              # health a droid commander has on top of his rank's (Casper, Dec 23)
 const QUIET := 3              # your first fights are against plain B1s
@@ -104,7 +108,7 @@ static func pop(u: Dictionary) -> void:
 
 ## Thick plating: super battle droids, droidekas and gun turrets.
 static func armoured(u: Dictionary) -> bool:
-	return u.get("turret", false) or u.has("bubble_max") or (u.t.get("droid", false) and DroidRig.kind_for(u.t) == "b2")
+	return u.get("turret", false) or u.has("bubble_max") or (u.t.get("droid", false) and DroidRig.kind_for(u.t) in ["b2", "rocket"])
 
 
 ## Its side's turn begins: a shield nobody has touched since last time is
@@ -152,7 +156,7 @@ static func call_up(pid: String) -> void:
 
 
 static func mix(squads: Array, level: int) -> void:
-	var here := {"commando": 0, "droideka": 0, "tactical": 0, "sharp": 0}
+	var here := {"commando": 0, "droideka": 0, "tactical": 0, "sharp": 0, "rocket": 0}
 	for s in squads:
 		for t in s.troopers:
 			var k := DroidRig.kind_for(t)
@@ -176,11 +180,16 @@ static func mix(squads: Array, level: int) -> void:
 			s.scoped = true
 			if int(here.sharp) < most and randf() < float(odds[3]) and _swap(s, "sharp", 1):
 				here.sharp += 1
+		# One of a B2 with a launcher at most, in all of them.
+		if not s.get("heavies", false):
+			s.heavies = true
+			if int(here.rocket) == 0 and DroidRocket.force != 0 and (randf() < float(odds[4]) or DroidRocket.force == 1) and (_swap(s, "rocket", 1, "b2") or _swap(s, "rocket", 2)):
+				here.rocket += 1
 
 
-## One of them for `n` of the squad's B1s. False if it hasn't that many.
-static func _swap(s: Dictionary, kind: String, n: int) -> bool:
-	var line: Array = s.troopers.filter(func(t): return t.get("droid", false) and DroidRig.kind_for(t) == "b1" \
+## One of them for `n` of the squad's B1s (or its B2s). False if it hasn't that many.
+static func _swap(s: Dictionary, kind: String, n: int, out_of := "b1") -> bool:
+	var line: Array = s.troopers.filter(func(t): return t.get("droid", false) and DroidRig.kind_for(t) == out_of \
 		and String(t.get("rank", "private")) == "private" and not t.get("hutt", false) and not t.get("pirate", false))
 	if line.size() < n:
 		return false
@@ -201,7 +210,7 @@ static func become(t: Dictionary, kind: String) -> Dictionary:
 ## ("Droideka: its shield stops bolts. ..."), or "". One at a time.
 static func tip_for(troopers: Array) -> String:
 	var told: Array = Game.flags.get("droid_tips", [])
-	for k in ["droideka", "sharp", "commando", "tactical"]:
+	for k in ["droideka", "rocket", "sharp", "commando", "tactical"]:
 		if not k in told and troopers.any(func(t): return DroidRig.kind_for(t) == k):
 			var one := String(KINDS[k].one)
 			var tip := String(KINDS[k].tip)
@@ -212,7 +221,7 @@ static func tip_for(troopers: Array) -> String:
 ## You have read that and gone in.
 static func told(troopers: Array) -> void:
 	var known: Array = Game.flags.get("droid_tips", [])
-	for k in ["droideka", "sharp", "commando", "tactical"]:
+	for k in ["droideka", "rocket", "sharp", "commando", "tactical"]:
 		if not k in known and troopers.any(func(t): return DroidRig.kind_for(t) == k):
 			known.append(k)
 			break
@@ -222,7 +231,7 @@ static func told(troopers: Array) -> void:
 ## "2 commando droids and a droideka", or "".
 static func sighted(troopers: Array, counted := true) -> String:
 	var bits := []
-	for k in ["tactical", "commando", "sharp", "droideka"]:
+	for k in ["tactical", "commando", "sharp", "droideka", "rocket"]:
 		var n := troopers.filter(func(t): return not of(t).is_empty() and DroidRig.kind_for(t) == k and not t.get("boss", false)).size()
 		if n > 0:
 			bits.append(("%d " % n if counted else "") + String(KINDS[k].one) + ("" if n == 1 and counted else "s"))
