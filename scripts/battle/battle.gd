@@ -1392,7 +1392,7 @@ func _place_turrets() -> void:
 	for x in xs:
 		for y in rows:
 			var c := Vector2i(x, y)
-			if not walkable(c) or compound.cells.has(c) or _doors.has(c) or trench != null and (trench.has(c) or trench.dents.has(c)):
+			if not walkable(c) or compound.cells.has(c) or _doors.has(c):
 				continue
 			# (Nor right on top of your men as they land.)
 			if start.any(func(s): return _cheb(s, c) < TURRET_AWAY):
