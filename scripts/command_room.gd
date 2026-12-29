@@ -4656,6 +4656,11 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 	var col: Color = Game.FACTION_COLOR[p.owner].lightened(0.3)
 	var what := "guards" if p.owner == Game.HUTT else "droids"
 	var ground := theirs.filter(func(a): return a.get("ship", "") == "" and not Game.in_transit(a))
+	if Mission.LANDS.has(pid):
+		var land := UITheme.label("◆ " + String(Mission.LANDS[pid][0]), 14, UITheme.MUTED)
+		land.set_meta("help", String(Mission.LANDS[pid][1]))
+		land.mouse_filter = Control.MOUSE_FILTER_PASS
+		_army_list.add_child(land)
 	if Game.knows_ground(pid):
 		if ground.is_empty():
 			_army_list.add_child(UITheme.label("◆ No ground forces", 14, UITheme.MUTED))

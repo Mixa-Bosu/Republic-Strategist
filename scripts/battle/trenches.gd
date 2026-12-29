@@ -209,23 +209,6 @@ func dig_line(x: int, way: int, whose: String, rng: RandomNumberGenerator) -> vo
 		y += 1
 
 
-## A way in or out: from (x, y) along the field to column `to`, with a kink in it.
-func dig_way(x: int, y: int, to: int, whose: String, rng: RandomNumberGenerator) -> void:
-	var step := signi(to - x)
-	var c := Vector2i(x, y)
-	var turn := rng.randi_range(3, 4)
-	while c.x != to:
-		c.x += step
-		cells[c] = whose
-		turn -= 1
-		if turn <= 0 and absi(to - c.x) > 1:
-			var up := 1 if rng.randf() < 0.5 else -1
-			for i in 2:
-				c.y += up
-				cells[c] = whose
-			turn = rng.randi_range(3, 5)
-
-
 func crater(c: Vector2i, r: float, deep: float, off := Vector2.ZERO) -> void:
 	holes.append({"at": mid(c) + off, "r": r, "deep": deep, "tile": c})
 

@@ -150,7 +150,7 @@ const LINE_FIRST_MOST := 6
 const LINE_MORE := 1.6        # ... and how many times n come after them. The knob for how hard it is to hold
 const LINE_LAST := 0.36       # the part of those that comes in the last lot, all at once
 const LINE_LAST_AT := 3       # rounds before the end that lot sets off: they need two to three to get to you
-const FLANK_ROUNDS := [3, 5]  # these lots come along the old trench on the flank
+const FLANK_ROUNDS := [2, 4]  # these lots come along the old trench on the flank, no more than fit in there
 const BLAST := 2              # tiles round a cannon the charge reaches
 const BLAST_DMG := 4
 const BIG_BLAST := 3          # ... and round the siege gun with all three on it
@@ -257,7 +257,9 @@ static func for_world(pid: String) -> String:
 	if KINDS.has(was) and side in KINDS[was].on and fits(was, pid) and (was == "general") == (has_boss and side == "attack"):
 		return was
 	var last: Array = Game.flags.get("missions", [])
-	var kind := pick(side, has_boss, last, pid)
+	var kind := own(pid, side)
+	if kind == "" or has_boss and side == "attack" or last.is_empty():
+		kind = pick(side, has_boss, last, pid)
 	p.mission = kind
 	p.erase("tipped")
 	if kind in TIPPED and side == "attack" and int(Game.flags.get("fights", last.size())) >= DroidKinds.QUIET and randf() < TIP_ODDS:
@@ -296,9 +298,23 @@ static func expected(pid: String) -> String:
 	return KNOWN_BY.get(k, "")
 
 
+## Worlds with a kind of ground, and fights, that no other has: the line in the
+## planet panel, and what it says when you point at it.
+const LANDS := {"mimban": ["Ground: trenches, mud, fog", "Missions only here: Trench assault (attack), Hold the line (defence)"]}
+
+
 ## Can there be a fight of this kind on that world? (Trenches: only on Mimban.)
 static func fits(k: String, pid: String) -> bool:
 	return String(KINDS.get(k, {}).get("world", pid)) == pid
+
+
+## The fight that only this world has (Trench assault, Hold the line), as long
+## as you haven't been in one: it comes first, for you may never be back there.
+static func own(pid: String, side: String) -> String:
+	for k in KINDS:
+		if String(KINDS[k].get("world", "")) == pid and side in KINDS[k].on and not k in Game.flags.get("own_fights", []):
+			return k
+	return ""
 
 
 static func pick(side: String, has_boss: bool, last: Array, pid := "") -> String:
@@ -333,6 +349,8 @@ static func done_at(pid: String) -> void:
 	Game.planets[pid].erase("radio")
 	Game.flags["fights"] = fights + 1
 	last.append(String(Game.planets[pid].mission))
+	if KINDS.get(last[-1], {}).has("world") and not last[-1] in Game.flags.get("own_fights", []):
+		Game.flags["own_fights"] = Game.flags.get("own_fights", []) + [last[-1]]
 	Game.flags["missions"] = last.slice(-3)
 	Game.planets[pid].erase("mission")
 	if Game.planets[pid].has("op_after"):   # (High Command's prisoner took the big mission's place: Directives)
@@ -535,8 +553,11 @@ func _plan_line() -> void:
 	left -= last
 	for r in range(1, end):
 		var n := ceili(left / float(end - r))
+		var flank: bool = r in FLANK_ROUNDS and not (map.edges.get("flank", []) as Array).is_empty()
+		if flank:
+			n = mini(n, map.edges.flank.size())
 		left -= n
-		waves.append({"at": r, "n": n, "side": "flank" if r in FLANK_ROUNDS else "right"})
+		waves.append({"at": r, "n": n, "side": "flank" if flank else "right"})
 	waves.append({"at": end, "n": last, "side": "right"})
 
 

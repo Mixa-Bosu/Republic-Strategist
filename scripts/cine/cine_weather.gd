@@ -673,10 +673,12 @@ static func beds(L: Dictionary) -> Array:
 ## way off, the night, the city under you.
 static func calm(L: Dictionary) -> String:
 	var n := String(L.name)
-	if n in ["umbara", "mist", "night_mist", "dark", "mire_night"]:
+	if n in ["umbara", "mist", "night_mist", "dark"]:
 		return "fog_dark"
 	if n.begins_with("city"):
 		return "city_far"
+	if n.begins_with("mire"):
+		return "war_far"            # (the guns never stop there: MireFog's flashes)
 	return "night_field" if float(L.night) > 0.5 else "war_far"
 
 ## How loud those are: on the ride (at its height, before the music's

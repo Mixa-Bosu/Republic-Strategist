@@ -720,12 +720,12 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		if sight != null and not test and not Game.flags.get("dark_told", false):
 			Game.flags["dark_told"] = true
 			hud.lesson("Droids stay hidden until a clone spots them. Best sight: ARF, BARC, snipers. Send them first.")
-		elif air.kind != "" and not test and not Game.flags.get("air_told_" + air.kind, false):
-			Game.flags["air_told_" + air.kind] = true
-			hud.lesson(air.lesson())
 		elif trench != null and not test and not Game.flags.get("trench_told", false):
 			Game.flags["trench_told"] = true
 			hud.lesson("Trench. Cover: 30 from outside, none from inside. Shell hole: 20. Mud: 2 per tile. Climbing out: +1.")
+		elif air.kind != "" and not test and not Game.flags.get("air_told_" + air.kind, false):
+			Game.flags["air_told_" + air.kind] = true
+			hud.lesson(air.lesson())
 		elif mission != null and mission.known != "" and mission.attacking and not test and not Game.flags.get("known_told", false):
 			Game.flags["known_told"] = true
 			hud.lesson("Droids alerted: %s. No surprise bonus. Find cover first." % mission.known)
@@ -1617,7 +1617,7 @@ func walkable(c: Vector2i) -> bool:
 
 
 ## Tiles a unit can reach, with how many steps each takes (breadth-first).
-## (With trenches and mud about: what the way there costs him, step_cost.)
+## (With trenches and mud about: what the way there costs him, path_cost.)
 ## budget: how far (default: as far as his actions carry him, a dash at most).
 func reachable(u: Dictionary, budget := -1) -> Dictionary:
 	if budget < 0:
@@ -1669,13 +1669,8 @@ func _reach_mud(u: Dictionary, budget: int) -> Dictionary:
 	return dist
 
 
-## Movement it costs to go from a tile to the one beside it: mud is slow, and so
-## is climbing out of a trench.
-func step_cost(a: Vector2i, c: Vector2i) -> int:
-	return 1 if trench == null else trench.cost(a, c)
-
-
-## ... and all of a way (path_to), from where he stands.
+## Movement all of a way (path_to) costs from where he stands: mud is slow, and
+## so is climbing out of a trench.
 func path_cost(from: Vector2i, path: Array) -> int:
 	if trench == null:
 		return path.size()
