@@ -190,6 +190,7 @@ var known := ""              # why they knew you were coming ("" = they didn't)
 var map := {}                # FieldMap.make()
 var zone := Rect2i()
 var line := {}               # the tiles of the trench it is about: tile -> true (zone is the box round them)
+var struck: Array = []       # the droids those gunships caught as it ended
 var guns: Array = []         # [{rect, name, set (the round the charge was set, or -1), blown}]
 var vip := {}                # the prisoner (once free) or the scientist
 var relay := {}              # the relay (a unit that never acts)
@@ -790,10 +791,20 @@ func new_round() -> float:
 		if held >= hold_for():
 			over = REP
 			if kind == "line":
-				b._log_msg("[color=#7dff9a]Gunships overhead. Droid attack broken.[/color]")
+				_break_them()
 	if guards and not loud and kind in ["cannon"] and int(b.round_no) >= LOUD_BY:
 		alarm("Patrol missing.")
 	return t
+
+
+## Help is here: what droids are left on the field don't get away from the
+## gunships. (MissionView._gunships shows it.)
+func _break_them() -> void:
+	b._log_msg("[color=#7dff9a]Gunships overhead. Droid attack broken.[/color]")
+	struck = b.fighters(CIS)
+	for u in struck:
+		u.hp = 0
+		u.ow = {}
 
 
 ## The droids have all moved: who holds the zone, and who walks in now.
