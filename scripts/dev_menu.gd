@@ -390,6 +390,12 @@ func _build_test() -> void:
 	rad.tooltip_text = "One of the B1s carries a long-range radio and calls for more droids unless you stop it. On Clear them out and Take the general."
 	rad.set_meta("help", rad.tooltip_text)
 	rowx.add_child(rad)
+	var rkt := UITheme.button("Rocket B2: %s" % ("yes" if DroidRocket.force == 1 else "by chance"), func():
+		DroidRocket.force = -1 if DroidRocket.force == 1 else 1
+		_build_test())
+	rkt.tooltip_text = "A B2 with a rocket launcher: marks a red zone, the rocket lands when your turn ends."
+	rkt.set_meta("help", rkt.tooltip_text)
+	rowx.add_child(rkt)
 	var skies := ["", "clear", "night", "storm"]
 	var air := UITheme.button("Weather: %s" % ["as it is", "clear", "night", "storm"][skies.find(FieldAir.force)], func():
 		FieldAir.force = skies[(skies.find(FieldAir.force) + 1) % skies.size()]
