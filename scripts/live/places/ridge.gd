@@ -129,7 +129,7 @@ func _kept_free(p: Vector2) -> bool:
 
 const SKIES := {
 	# last light: what is left of it is brown, low on our side
-	"dusk": {"look": "mire_amber", "fog_look": "amber", "yaw": -78.0, "pitch": -11.0, "sun_e": 0.55, "ambient": 0.62, "exposure": 1.2, "sun": "e8a468", "fill": "66727e", "haze": "74675a",
+	"dusk": {"look": "mire_amber", "fog_look": "amber", "yaw": -78.0, "pitch": -19.0, "sun_e": 1.15, "ambient": 1.7, "exposure": 1.35, "sun": "f0b070", "fill": "8a8f94", "haze": "74675a",
 		"tint": "a8886a", "gain": 0.55, "fog": [4.0, 46.0, 1.0], "thick": 0.16, "tall": 2.2, "shade": "4a443c", "bright": "a07a52"},
 	"night": {"look": "dark", "fog_look": "night", "yaw": 118.0, "pitch": -38.0, "sun_e": 0.34, "ambient": 0.62, "exposure": 1.35, "sun": "8fa6cc", "fill": "3c4f70", "haze": "25303c",
 		"tint": "5a6a80", "gain": 0.30, "fog": [1.8, 17.0, 1.0], "thick": 0.30, "tall": 3.2, "shade": "1b232d", "bright": "46566a", "glow_yaw": -90.0},
