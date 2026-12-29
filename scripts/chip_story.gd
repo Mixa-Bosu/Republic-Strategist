@@ -382,8 +382,9 @@ static func urgent(id: String) -> bool:
 	return Memories.asking() and id == Memories.doctor()
 
 
-## Has this man still got something to do in it? (Cast.tag) Cider until the
-## last test on the chip, Soi until he has brought you the lead.
+## Has this man still got something to do in it? (Cast.has_part) Cider until the
+## last test on the chip, Soi until he has brought you the lead (Chime does that
+## for him if he's dead: stand_in).
 static func needs(id: String) -> bool:
 	match id:
 		"pike":

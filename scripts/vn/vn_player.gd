@@ -411,7 +411,7 @@ func play(path: String, stand_in := {}) -> void:
 			st.who = String(stand_in[Voice.id_of(String(st.who))]).capitalize()
 		elif st.type in ["show", "hide", "move"] and not (st.args as Array).is_empty() and stand_in.has(Voice.id_of(String(st.args[0]))):
 			st.args[0] = stand_in[Voice.id_of(String(st.args[0]))]
-		elif st.type == "wait_for" or live.knows(st.type):
+		elif st.type == "wait_for" or live.knows(st.type) and st.type != "cam":      # (a camera keeps its name)
 			st.args = Array(st.args).map(func(a): return ",".join(Array(String(a).split(",")).map(
 					func(w): return String(stand_in.get(Voice.id_of(w), w)))))
 	_labels = story.labels

@@ -2,7 +2,7 @@
 # first, second: the two from the tower, who came in on their gunship during the
 # fight. b1 to b7: the others who are still on their feet. Flags: soi_team
 # (a, b, none), soi_at, soi_two (is there a b2?), soi_left (yes: he got no
-# further than the foot of the tower).
+# further than the foot of the tower), soi_fell (tower, hold: killed there).
 # What this scene has to make clear, in this order: one wave is beaten and the
 # next one is coming; it comes from their command hub; nobody here can hold it;
 # two cannons of ours stand on the ledge, and the droids have them; from there
@@ -62,6 +62,8 @@ First: It was going the right way.
 [jump cannons]
 
 [label dead]
+[jump_if soi_fell tower with_him]
+[jump_if soi_fell hold on_the_wall]
 [cam post]
 [after 0.1 walk piton p_s]
 [wait 1.6]
@@ -71,6 +73,33 @@ Piton: Soi. Were you there?
 B1: ...He was doing his job.
 [wait 0.8]
 Piton: Yes. That's him.
+[jump cannons]
+
+# The other one from the tower was beside him.
+[label with_him]
+[cam post]
+[walk piton p_s]
+[wait_for first]
+[look first piton]
+[look piton first]
+Piton: Were you with him?
+First: ...He told me to keep climbing.
+[wait 1.0]
+Piton: Yes. That's Soi.
+[jump cannons]
+
+# He was killed an hour ago, on this wall.
+[label on_the_wall]
+[cam post]
+[look piton stove]
+[wait 1.0]
+Piton: Ash. Soi?
+[wait 1.8]
+Ash (radio): I had both hands on him, Piton.
+[wait 1.0]
+Piton: I know you did.
+[clip piton gest/look_away]
+[wait 1.2]
 
 [label cannons]
 [music unease]

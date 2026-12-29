@@ -35,7 +35,7 @@ const PODS := {
 const MARKER := {"id": "sully", "num": "CT-6604", "rank": "private", "role": ""}
 ## The four who got out with you. The next chapter is theirs, so nothing kills
 ## them before it (Cast.tag: whoever has a mission leading to something is a [C]
-## until that part is done).
+## until that part is done). Soi is the exception (Cast.ANY_TIME).
 const WITH_YOU := ["tessek", "torque", "halves", "dumpling"]
 const STORIES := {"night": "res://story/pods/night.txt", "roster": "res://story/pods/roster.txt", "call": "res://story/pods/kamino.txt",
 	"white": "res://story/pods/plain_white.txt"}

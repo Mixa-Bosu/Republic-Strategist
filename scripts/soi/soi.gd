@@ -180,6 +180,7 @@ static func set_flags() -> void:
 	f.soi_seen = "yes" if s.get("seen", false) else "no"
 	f.soi_two = "yes" if s.has("team_a") and team("b").size() > 1 else "no"
 	f.soi_rigged = str(int(s.get("rigged", 0)))
+	f.soi_fell = String(s.get("fell", "no"))
 
 
 static func after_story(what: String) -> void:
@@ -397,7 +398,7 @@ static func answer() -> void:
 	s.step = "run"
 	s.part = ""
 	s.erase("ring")
-	for k in ["team_a", "caught", "rigged", "left", "hurt", "down", "lost", "kills", "fights", "foes"]:
+	for k in ["team_a", "caught", "rigged", "left", "hurt", "down", "lost", "fell", "kills", "fights", "foes"]:
 		s.erase(k)
 
 
@@ -459,7 +460,7 @@ static func packed(two: Array) -> Array:
 static func cast_for(called: String) -> Dictionary:
 	var out := {"you": null}
 	var up := String(state().get("at", "")) in ["with", "ship"]
-	out.soi = "tessek" if up else null
+	out.soi = "tessek" if up and not Cast.gone("tessek") else null
 	var a := packed(team("a")) if called in ["split", "hold", "guns", "after"] else team("a")
 	var b := team("b")
 	var put := func(word: String, men: Array, most: int) -> void:
@@ -508,6 +509,8 @@ static func book(won: Dictionary, fought: Array) -> void:
 			continue
 		if String(won.fate[u]) == "dead":
 			Game.log_fight(t, WORLD, true, int(kills.get(str(u), 0)), true)
+			if _is_him(t):
+				s.fell = String(won.get("what", ""))      # (the scenes after it say so)
 			Downed.book(t, "dead", WORLD)
 			s.get_or_add("lost", []).append(int(u))
 		elif String(won.fate[u]) != "fine":
@@ -557,7 +560,7 @@ static func finish() -> Dictionary:
 		Game.add_rel("tessek", 12)
 		s.discs = "open"
 	Beside._met("496")
-	for k in ["men", "r", "team_a", "left", "hurt", "down", "lost", "kills", "fights", "ring"]:
+	for k in ["men", "r", "team_a", "left", "hurt", "down", "lost", "fell", "kills", "fights", "ring"]:
 		s.erase(k)
 	var lines := [["star", "Jygat held. Array and command hub destroyed"], ["comm", "Intel from the 496th: every %d turns" % SideStories.LINK_TURNS]]
 	return {"won": true, "title": "Jygat held", "place": String(Game.planets.get(WORLD, {}).get("name", "Mygeeto")), "what": "Four parts", "foes": int(s.get("foes", 0)), "foes_left": 0,

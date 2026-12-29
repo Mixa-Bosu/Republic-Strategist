@@ -2,6 +2,13 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.254 (Dec 30): Soi can be lost
+- **Corporal Soi can be killed from the first battle on,** under the same rule as everybody else. Until now he was only knocked out while his story was still to come.
+- **The 496th's chapter goes on without him.** Piton, Drift and Ash still call from Jygat, your men tell them he is gone, and everybody holds the city together.
+- **If he falls halfway through the chapter,** the scenes after it know where and how. Ash asks for him, the man who was with him answers, and his helmet stays on the wall.
+- **What he would have told you comes another way:** Chime brings the report about the logo, and the scouting handbook is in his locker.
+- Private Vale and Cider are on the list of men who can't be killed. The help library had left them out.
+
 ## v0.253 (Dec 30): The briefing
 Three detachments on one mission get a proper send-off.
 

@@ -4,11 +4,12 @@
 [place ship command]
 [view room]
 [music crew]
+# (Chime first: if Soi is dead, Chime reads the report out in his place.)
+[put chime post_chime]
 [put soi bank]
 [pose soi unarmed_idle]
 [comms soi]
 [put minks table_8]
-[put chime post_chime]
 [put vale post_vale]
 [put you lift]
 [walk you table_1]

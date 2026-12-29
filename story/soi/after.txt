@@ -1,5 +1,6 @@
 # Soi's story: the end of it, on the ledge, with their command hub in pieces
-# across the valley. Flags: soi_at (with, ship, hurt, dead), soi_team.
+# across the valley. Flags: soi_at (with, ship, hurt, dead), soi_team,
+# soi_fell (tower, hold, guns: killed in that fight today).
 # soi: he, when he's there. t1 to t4: others of ours.
 [place soi_ridge after]
 [view room only]
@@ -48,6 +49,9 @@ Greystar (radio): What my scouts hear, you'll hear. And there'll be a gunship up
 [wait 1.4]
 [music farewell]
 [jump_if soi_at hurt from_bed]
+[jump_if soi_fell tower fallen]
+[jump_if soi_fell hold fallen]
+[jump_if soi_fell guns fallen]
 [jump_if soi_at dead gone]
 
 # Drift has left room beside him since Umbara. That's where the spotter lies.
@@ -121,6 +125,21 @@ Piton: General. Soi's helmet. Have you still got it?
 [label have]
 [wait 0.6]
 Piton: Send it to us, when you can. We'll put it on a pole. Front of the wall.
+[jump pole]
+
+# He was killed today, beside them.
+[label fallen]
+[cam talk]
+[look ash,drift piton]
+[wait 0.8]
+Piton: General. Soi's helmet. We'd like it to stay here.
+? Your answer, over the comms
+- "It's yours." -> stays
+- "Where will you put it?" -> stays
+[label stays]
+[wait 0.6]
+Piton: On a pole. Front of the wall.
+[label pole]
 Drift: He'd hate that.
 Ash: He'd stand there all night and not say a word.
 [wait 0.8]

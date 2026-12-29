@@ -389,10 +389,15 @@ static func along_line(mission: String) -> String:
 	return "" if names.is_empty() else "%s %s with them." % [" and ".join(names), "goes" if names.size() == 1 else "go"]
 
 
+## A "CK" who still has a part to play counts as a "C" until it's over (has_part),
+## all but these: they can die before it, and the story goes on without them.
+const ANY_TIME := ["tessek"]
+
+
 ## His letter for today: "C", "CK", "N" or "" (not one of the 77th's).
 static func tag(id: String) -> String:
 	var t := String(info(id).get("tag", ""))
-	return "C" if t == "CK" and has_part(id) else t
+	return "C" if t == "CK" and not id in ANY_TIME and has_part(id) else t
 
 
 ## Has he still got a handbook to give you, a regiment to bring you to, or

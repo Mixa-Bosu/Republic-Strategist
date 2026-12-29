@@ -139,7 +139,7 @@ const TOPICS := [
 		"[b]Class and rank kit[/b]\nButton on the Kit tab: tries on the usual parts\nSergeant and up: pauldron\nPlain armour: holsters from warrant officer, kama from captain, sun visor with comms from major\nBuy all of it, or take it off and pick",
 		"[b]Change a clone[/b]\nLockers: pick a clone, click a part\nKit tab: all other parts\nPart with a price: he tries it on, then Buy or Take off\nStory clones: always 77th Expeditionary Fleet",
 		"[b]Change a company[/b]\nRegiment button in the list\nAuto: from the tracker unit name, else plain",
-		"[b]Who can die[/b]\nNever: Minks, Rook, Hunker, Chime\nNot yet: clones with a handbook or story still to give\nOther regiments' soldiers: no, only knocked out\nEveryone else: yes, see Wounds and the fallen",
+		"[b]Who can die[/b]\nNever: Minks, Rook, Hunker, Vale, Chime, Cider\nNot yet: clones with a handbook or story still to give\nCpl. Soi: yes, at any time. His story goes on without him\nOther regiments' soldiers: no, only knocked out\nEveryone else: yes, see Wounds and the fallen",
 	]],
 	["High Command", "Directives", [
 		"[b]Contacts[/b]\n[color=#d64545]General Cross[/color]: army\n[color=#4f9ae8]Commodore Tallis[/color]: navy\nButton: High Command, amber when a directive is ready",

@@ -2,7 +2,8 @@
 # come down. The droids still think a much larger force holds the city, and are
 # massing an even bigger one to take it.
 # b1 to b7: Team B, Soi first if he's in it. Flags: soi_team (a, b, none),
-# soi_at, soi_caught (yes, no), soi_rigged (0 to 3 tanks).
+# soi_at, soi_caught (yes, no), soi_rigged (0 to 3 tanks), soi_fell (tower: he
+# was killed at the foot of it).
 [place soi_hold]
 [view room only]
 [fade out 0.0]
@@ -85,10 +86,29 @@ B1: ...Sergeant's on a pole.
 Piton: They're all on poles.
 [cam post]
 [jump_if soi_at hurt asks]
+[jump_if soi_fell tower told]
 [jump enough]
 [label asks]
 Ash: How's Soi? Is he eating?
 [jump enough]
+
+# They were told he was coming.
+[label told]
+[walk ash p_sw]
+[wait_for ash]
+[look ash b1]
+Ash: Where's Soi? You said you were bringing Soi.
+[look b1,piton ash]
+[clip b1 gest/shake 0.8]
+[wait 1.2]
+B1: He got as far as the tower.
+[music unease]
+[wait 1.6]
+Ash: ...I'd kept him some soup.
+[look piton ash]
+Piton: Later, Ash.
+[wait 0.8]
+[jump pass]
 
 # Four of them walked away from Umbara, and here they are.
 [label brothers]
@@ -123,6 +143,7 @@ B1: Sergeant.
 [cam post]
 [look piton b1]
 Piton: There's more of you than there are of us. That's never happened before.
+[label pass]
 [music fight]
 [ease off]
 Drift (radio): Piton. The pass.
