@@ -18,6 +18,7 @@ Casper: "New planets, loving the Mimban idea", and he picked "Build it, both moo
 - **Hold the line** (when you defend): your men run up from behind and drop into the trench, and hold it for 8 rounds. A few droids come every round, some of them along an old trench on the flank, and the last lot is the biggest. Then two gunships come over.
 - **Droids use trenches too.** The ones that hold one stay in it, and the ones that attack go from hole to hole, wait near your trench until there are enough of them, and jump in together. Best of all they like to fire down the length of yours.
 - The other missions on Mimban have old trenches lying about that both sides can use.
+- **Your ships go round hostile worlds** when you send them somewhere far and the way round is about as quick, instead of straight through.
 - The 50th asks for help there now too.
 - The dev menu can set the world of a test battle.
 - Everything is modelled by us, in Poly Haven's photos of planks, iron, sacking and mud (credits and README).

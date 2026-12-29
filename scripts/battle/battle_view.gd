@@ -139,6 +139,12 @@ func _clear() -> void:
 	camera.fov = 45
 	if _scenery:
 		_scenery.queue_free()
+	_trench_view = null
+	mire = null
+	if _marks != null:
+		_marks.queue_free()
+	_marks = null
+	fx.burns = Callable()
 	for k in _units:
 		_units[k].node.queue_free()
 	_units.clear()
@@ -298,12 +304,8 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		gm.set_shader_parameter("lava_from", Vector2(cols, rows) * CELL * 0.62)
 		if dug != null:
 			TrenchView.slough(dug, gm)
-	_trench_view = null
-	if _marks != null:
-		_marks.queue_free()
-		_marks = null
-	fx.burns = scar if dug != null else Callable()
 	if dug != null:
+		fx.burns = scar
 		_marks = TrenchMarks.new(self, dug, _overlay.material_override)
 		_overlay.add_child(_marks)
 		var tv := TrenchView.new()
@@ -323,7 +325,6 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_sun.light_color = Color(String(b.sun))
 	else:
 		camera.environment = MapLook.apply(land, _sun)
-	mire = null
 	if land.has("ground_fog"):
 		mire = MireFog.new(String(land.ground_fog), float(land.yaw), Vector2(cols, rows) * CELL * 0.5)
 		_scenery.add_child(mire)
