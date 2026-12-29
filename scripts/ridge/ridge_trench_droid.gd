@@ -418,7 +418,8 @@ func _leaps(dt: float) -> void:
 	pos.x = lerpf(_a.x, _b.x, k)
 	pos.z = lerpf(_a.z, _b.z, k)
 	var d := clampf((_clip - float(LEAP[1])) / (float(LEAP[2]) - float(LEAP[1])), 0.0, 1.0)
-	pos.y = lerpf(_a.y, _b.y, d * d)
+	# (the clip goes higher than one needs to over a lip)
+	pos.y = lerpf(_a.y, _b.y, d * d) - 0.32 * sin(PI * k)
 	_swing(PI * 0.5 if foe == null else lerp_angle(PI * 0.5, _to_foe(), smoothstep(1.0, 1.9, _clip)), 9.0, 6.0, dt)
 	_eyes_on(foe.chest() if foe != null else null)
 	if not _hop and _clip >= float(LEAP[2]):

@@ -20,6 +20,7 @@ func setup(p: LivePlace) -> RidgeTrenchDress:
 	# (what is further off than anybody gets here is only work for whoever asks)
 	p.solids.list.assign(p.solids.list.filter(func(b: VetDashSolids.Box) -> bool: return b.xf.origin.x < -22.0 and absf(b.xf.origin.z) < 24.0))
 	_nook()
+	_lights()
 	_fallen_in()
 	_burning()
 	p.solids.plan(p.boxes)
@@ -50,17 +51,77 @@ func _nook() -> void:
 	_box((a + b) * 0.5, Vector3(a.distance_to(b), 0.10, 3.9), "tarp", false, atan2(b.y - a.y, b.x - a.x))
 
 
+## One more lantern, a small one, on a nail in the wall where it's darkest (that
+## is where somebody goes down). And Three's lamp, so that one sees from
+## anywhere in the trench that it's lit.
+func _lights() -> void:
+	var y: float = place.bare(-28.95, -7.2) - Trenches.DEEP
+	var at := Vector3(-29.03, y + 1.06, -7.2)
+	RidgeKit.lantern(place, self, 0.7, 4.6, false).node.position = at
+	place.rod(at + Vector3(-0.02, 0.0, 0), at + Vector3(0.14, 0.03, 0), 0.006, LiveSet.worn(Color("3a3836"), 0.5, 0.8, 0.5, 0.5, 0.0), self)
+	var lamp: RidgeKit.Lamp = place.radio.lamps[0]
+	lamp.power = 1.6
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 0.24
+	m.mesh = q
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.material_override = RidgeTrenchDroid.glare(Color(1.0, 0.46, 0.16))
+	(m.material_override as StandardMaterial3D).albedo_color.a = 0.55
+	lamp.add_child(m)
+
+
 ## The same for the camera, and a few things more that only it runs into: it
 ## stays in under the sheet with him, and not in the bags or outside of it.
 func for_the_eye() -> VetDashSolids:
 	var m: Vector2 = (place.dug.mid(place.NOOK[0]) + place.dug.mid(place.NOOK[1])) * 0.5
 	var y: float = place.bare(m.x, m.y) - Trenches.DEEP
-	var out := VetDashSolids.new()
-	out.list.assign(place.solids.list)
+	var out := Eye.new()
+	out.dug = place.dug
+	out.nook = place.NOOK
+	# (over the lip it goes, not up against it when he is down behind it)
+	out.list.assign(place.solids.list.filter(func(b: VetDashSolids.Box) -> bool: return b.tag != "lip"))
 	out.add(Vector3(m.x + 1.02, y + 1.1, m.y), Vector3(0.3, 2.4, 3.5), 0.0, "front")
 	for s: float in [-1.0, 1.0]:
 		out.add(Vector3(m.x + 0.05, y + 1.72, m.y + s * 1.84), Vector3(2.3, 0.75, 0.2), 0.0, "flap")
 	return out
+
+
+## It goes no further out of the trench than over the lip: further back it has
+## the bags in front of it, and the wire's posts, and him somewhere behind them.
+class Eye extends VetDashSolids:
+	const OUT := 1.05
+	var dug: Trenches
+	var nook: Array = []
+
+	## How far from the trench that is; the nook in its side doesn't count.
+	func _off(x: float, z: float) -> float:
+		var c := dug.tile(x, z)
+		if dug.has(c):
+			return 0.0
+		var at := Vector2(x, z) - dug.mid(c)
+		var best := 99.0
+		for n: Vector2i in Trenches.DIRS8:
+			if dug.has(c + n) and not c + n in nook:
+				best = minf(best, Vector2(Trenches.CELL * 0.5 - at.x * n.x if n.x != 0 else 0.0, Trenches.CELL * 0.5 - at.y * n.y if n.y != 0 else 0.0).length())
+		return best
+
+	func ray(a: Vector3, b: Vector3, grow := 0.0, not_tag := "") -> Dictionary:
+		var h := super(a, b, grow, not_tag)
+		var most := float(h.t) if not h.is_empty() else 1.0
+		var n := maxi(2, int(a.distance_to(b) / 0.08))
+		var was := 0.0
+		for i in range(1, n + 1):
+			var k := float(i) / n
+			if k >= most:
+				break
+			var p := a.lerp(b, k)
+			var o := _off(p.x, p.z)
+			if o > OUT:
+				var t := (k - 1.0 / n) + clampf((OUT - was) / maxf(o - was, 0.001), 0.0, 1.0) / n if o < 9.0 else k - 1.0 / n
+				return {"t": t, "at": a.lerp(b, t), "out": (a - b).normalized(), "tag": "lip"}
+			was = o
+		return h
 
 
 # ================================================================ the two ends of it
@@ -245,6 +306,9 @@ class Phone extends Node3D:
 	func held() -> bool:
 		return man != null
 
+	var _held := []
+	var _was: RidgeTrenchMan
+
 	## Where it is when it's at his helmet (the world).
 	func _at_helmet() -> Transform3D:
 		var sk := man.rig._sk
@@ -267,12 +331,18 @@ class Phone extends Node3D:
 		return x
 
 	func _hand() -> Array:
+		# (he has let go of it, and his arm is on its way back from there)
+		if man == null:
+			return _was._out(_held)
 		var x := _now()
 		var z := x.basis.z.normalized()
 		var fingers := x.basis.x.normalized()
 		if fingers.dot(Vector3.UP + man.fore() * 0.7) < 0.0:
 			fingers = -fingers
-		return [x.origin + z * 0.030, fingers, -z, 0.62, (-man.right() * 0.75 + Vector3.DOWN).normalized()]
+		var h := [x.origin + z * 0.030, fingers, -z, 0.62, (-man.right() * 0.75 + Vector3.DOWN).normalized()]
+		_was = man
+		_held = man._in(h)
+		return h
 
 	func tick(dt: float) -> void:
 		if man != null:

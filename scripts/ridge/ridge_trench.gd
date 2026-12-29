@@ -43,10 +43,12 @@ const WAVES := [
 	[
 		{"who": [["gun", 0.0, -47.0, -7.0, [-41.4, -5.6], [-36.4, -2.4], [LIP, -3.4]], ["gun", 0.7, -47.5, 1.0, [-42.0, 0.4], [-36.6, 1.2], [LIP, 1.7]], ["gun", 1.5, -46.5, 7.6, [-41.2, 6.8], [-36.0, 7.4], [LIP, 5.9]]]},
 		{"left": 1, "after": 20.0, "who": [["gun", 0.3, -47.0, -2.0, [-40.6, -2.2], [-35.6, -0.6], [LIP, -0.4]], ["gun", 1.4, -47.0, 8.0, [-40.2, 4.4], [LIP, 3.9]]]},
+		{"left": 0, "after": 34.0, "who": [["gun", 1.2, -47.0, 4.0, [-41.6, 3.0], [-36.2, 2.2], [LIP, 2.6]], ["gun", 1.9, -47.0, -6.0, [-41.0, -4.0], [LIP, -2.0]]]},
 	],
 	[
 		{"who": [["blade", 0.0, -46.0, -8.0, -5.2], ["gun", 0.6, -47.0, 3.0, [-37.4, 3.4], [LIP, 1.2]], ["blade", 1.7, -46.0, 5.0, 4.9]]},
 		{"left": 1, "after": 14.0, "who": [["blade", 0.2, -46.0, 11.0, 10.3], ["gun", 0.5, -47.0, -4.0, [-37.0, -5.4], [LIP, -2.8]], ["gun", 1.6, -46.0, 9.0, [-38.8, 7.8], [LIP, 6.8]]]},
+		{"left": 1, "after": 30.0, "who": [["blade", 0.8, -46.0, -3.0, -0.9], ["gun", 0.2, -47.0, 1.0, [-39.0, 0.6], [LIP, 2.4]], ["blade", 2.6, -46.0, 6.0, 3.4]]},
 	],
 	[
 		{"who": [["gun", 0.0, -47.0, -7.0, [-40.2, -5.4], [-36.0, -2.0], [LIP, -4.4]], ["gun", 0.4, -47.0, 0.0, [-41.4, -0.4], [LIP, 0.6]], ["gun", 0.9, -46.5, 8.0, [-40.0, 6.2], [-35.8, 7.6], [LIP, 5.6]], ["blade", 4.0, -46.0, 2.0, 2.8]]},
@@ -55,7 +57,7 @@ const WAVES := [
 	],
 ]
 ## How long it is quiet after each of them.
-const BREATH := [5.5, 6.0, 12.5, 0.0]
+const BREATH := [6.0, 6.5, 13.0, 0.0]
 ## Who is with you, and where along the wall he has his place.
 const MATES := {"sgt": Vector2(-30.04, -3.3), "a": Vector2(-30.04, 4.0), "b": Vector2(-30.04, 7.0), "c": Vector2(-30.02, -6.5)}
 const START := Vector2(-29.45, 0.45)
@@ -131,6 +133,7 @@ var _goal := ""
 var _fired := false
 var _ducked := false
 var _down := -1.0
+var _from_there := Vector3.ZERO  # ... and that is where the camera was
 var _fading := false
 var _downs := 0
 var _set_t := -1.0               # seconds since he reached for the handset
@@ -441,21 +444,38 @@ func step(dt: float) -> void:
 	if state == LAST:
 		return
 	eye.shake = bits.jolt(clock)
+	if _down >= 0.0:
+		_sees_him_lie(dt)
+		return
 	eye.tick(man, dt)
 	_over_ground()
+	# (right behind one of the others: not through his helmet)
+	for m in with:
+		m.man.rig.visible = cam.position.distance_to(m.man.pos + Vector3.UP * 1.45) > 0.62 or not m.alive()
 	# (he leans into it a little when he takes aim)
 	if man.aiming:
 		cam.fov = lerpf(cam.fov, cam.fov - (13.0 if _aim else 3.0), smoothstep(0.0, 1.0, man.rig.body.aim_w))
+
+
+## He's down: it stays where it was, comes up a little and looks at him. (By the
+## set he goes down behind it, and what one sees is Three's lamp.)
+func _sees_him_lie(dt: float) -> void:
+	var to := man.pos + Vector3.UP * 0.55
+	var c := cam.position.lerp(Vector3(_from_there.x, minf(_from_there.y + 0.16, maxf(_from_there.y, 0.62)), _from_there.z), 1.0 - exp(-1.6 * dt))
+	var way := (to + (cam.basis.x * 0.12) - c).normalized()
+	cam.transform = Transform3D(cam.basis.orthonormalized().slerp(Basis.looking_at(way), 1.0 - exp(-3.4 * dt)), c) * bits.jolt(clock)
+	man.rig.visible = true
 
 
 ## The camera is above the ground wherever it goes, and over the bags along the
 ## lip (they are higher towards the droids' lines).
 func _over_ground() -> void:
 	var c := cam.position
-	var up := 0.25
+	var up := 0.85
 	if not place.dug.has(place.dug.tile(c.x, c.z)):
 		var off: float = place.dug.out_of(c.x, c.z)
-		up = lerpf(0.30, 0.74 if c.x > man.pos.x else 0.52, smoothstep(0.0, 0.3, off)) if off < 9.0 else 0.4
+		up = lerpf(0.25, 0.74 if c.x > man.pos.x else 0.52, smoothstep(0.0, 0.3, off)) if off < 9.0 else 0.4
+	# (down in it: over the table, not under it)
 	cam.position.y = maxf(c.y, _high(c.x, c.z) + up)
 
 
@@ -603,6 +623,7 @@ func _goes_on(dt: float) -> void:
 ## On to the next one, wherever he is.
 func _moves_on() -> void:
 	state = FIGHT
+	_downs = 0
 	_stage = 0
 	wave_t = 0.0
 	_said = 0
@@ -727,6 +748,7 @@ func mate_fires(m: RidgeTrenchMate, d: RidgeTrenchDroid) -> void:
 		p *= 0.5
 	if wave_t > 48.0:
 		p *= 2.0
+	p *= 1.0 + 0.35 * _downs
 	var on := _rng.randf() < p
 	var to := d.middle()
 	var way := (to - from).normalized()
@@ -824,6 +846,8 @@ func _incoming(d: RidgeTrenchDroid, from: Vector3) -> void:
 			p *= 0.8 if far < 4.0 else 0.0
 		if _since < 0.8 or wave_t < 2.5:
 			p = 0.0
+		# (the third time they aren't as good as they were the first)
+		p *= pow(0.78, _downs)
 		on_him = _rng.randf() < p
 	if not on_him:
 		var side := way.cross(Vector3.UP).normalized()
@@ -963,6 +987,7 @@ func _heal(dt: float) -> void:
 func _falls(way: Vector3) -> void:
 	_busy = true
 	restarts += 1
+	_downs += 1
 	_note("down in wave %d" % wave)
 	hud.hush()
 	hud.prompt()
@@ -976,6 +1001,7 @@ func _falls(way: Vector3) -> void:
 		_reset()
 		return
 	Sfx.play_from("hit_armour", place, man.pos + Vector3.UP, 3.0, 0.06, 0.85)
+	_from_there = cam.position
 	_down = 0.0
 
 
@@ -985,10 +1011,8 @@ func _lies(dt: float, pressed: bool) -> void:
 		return
 	var was := _down
 	_down += dt
-	eye.pitch = lerpf(eye.pitch, -0.42, 1.0 - exp(-3.2 * dt))
 	if was < 0.5 and _down >= 0.5:
-		var l: Array = DOWN[_downs % DOWN.size()]
-		_downs += 1
+		var l: Array = DOWN[(restarts - 1) % DOWN.size()]
 		_say(l[0], l[1], true)
 	if _down > 2.2 or _down > 0.8 and (pressed or _fire):
 		_fading = true

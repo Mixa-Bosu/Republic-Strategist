@@ -18,6 +18,7 @@ var aiming := false              ## he has it up, or is on his way
 var aim_to := Vector3.ZERO       ## where at (the world)
 var down := false                ## he keeps behind the lip when he isn't firing
 var hands_full := false          ## he has something else to do with them (the handset)
+var _falls := {}                 # his rifle, on its way down
 var _way := ""                   # which way his legs go, with it up
 
 
@@ -32,6 +33,43 @@ func tick(dt: float) -> void:
 	if mode == FREE:
 		crouched = down and not aiming
 	super(dt)
+	if not _falls.is_empty():
+		_rifle_falls(dt)
+
+
+## He goes down, and his rifle beside him. (A doll lets go of what a GunHold
+## holds; a rifle would stay where it was, in the air.)
+func dies(push: Vector3) -> void:
+	super(push)
+	var g: Node3D = rig._gun
+	if g == null or not g.visible:
+		return
+	var s := 1.0 if randf() < 0.5 else -1.0
+	var to := pos
+	for k: float in [s, -s, 0.0]:
+		to = pos + Vector3(randf_range(-0.12, 0.12), 0, k * randf_range(0.42, 0.6))
+		if place.dug.has(place.dug.tile(to.x, to.z)):
+			break
+	to.y = float(place.floor_at.call(Vector2(to.x, to.z))) + 0.07
+	var way := Vector3(randf_range(-0.7, 0.7), 0, s).normalized()
+	_falls = {"t": 0.0, "from": g.global_transform, "to": to, "way": Basis.looking_at(way, way.cross(Vector3.UP)).get_rotation_quaternion()}
+
+
+func _rifle_falls(dt: float) -> void:
+	if mode != DEAD:
+		_falls = {}
+		return
+	var a: Transform3D = _falls.from
+	var b: Vector3 = _falls.to
+	var secs := sqrt(maxf(a.origin.y - b.y, 0.05) * 2.0 / 9.8)
+	var was: float = _falls.t
+	_falls.t = was + dt
+	var k := minf(1.0, float(_falls.t) / secs)
+	var at := a.origin.lerp(b, k)
+	at.y = lerpf(a.origin.y, b.y, k * k)
+	rig._gun.global_transform = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(_falls.way, k)).scaled_local(a.basis.get_scale()), at)
+	if was < secs and k >= 1.0:
+		Sfx.play_from("hit_metal", place, b, -8.0, 0.1, 1.3)
 
 
 ## It is up and on it.
