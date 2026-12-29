@@ -47,7 +47,14 @@
 		"b1":       {"hz": 172, "size": 0.84, "tense": 0.80, "breath": 0.00, "gravel": 0.00, "open": 1.00, "pace": 8.0, "swing": 0.0, "robot": 0.75, "buzz": 47, "box": 2.3, "notes": [0, 3, 0, -2, 5], "grunts": "b1"},
 		"oom":      {"hz": 146, "size": 0.88, "tense": 0.82, "breath": 0.00, "gravel": 0.00, "open": 1.00, "pace": 7.4, "swing": 0.0, "robot": 0.75, "buzz": 43, "box": 2.6, "notes": [0, 2, 0, -2, 4], "grunts": "oom"},
 		"b2":       {"hz": 64,  "size": 1.18, "tense": 0.86, "breath": 0.00, "gravel": 0.00, "open": 0.80, "pace": 5.2, "swing": 0.0, "robot": 0.90, "buzz": 27, "box": 6.1, "notes": [0, 0, -2, 1], "grunts": "b2"},
-		"turret":   {"hz": 100, "size": 1.00, "tense": 0.80, "breath": 0.00, "gravel": 0.00, "open": 0.50, "pace": 6.0, "swing": 0.0, "robot": 0.90, "buzz": 27, "box": 6.1, "grunts": "turret"}
+		"turret":   {"hz": 100, "size": 1.00, "tense": 0.80, "breath": 0.00, "gravel": 0.00, "open": 0.50, "pace": 6.0, "swing": 0.0, "robot": 0.90, "buzz": 27, "box": 6.1, "grunts": "turret"},
+		"sgt":      {"hz": 93,  "size": 1.04, "tense": 0.70, "breath": 0.25, "gravel": 0.38, "open": 0.45, "pace": 6.2, "swing": 0.6, "grunts": "rough"},
+		"mutter":   {"hz": 105, "size": 0.99, "tense": 0.40, "breath": 1.10, "gravel": 0.03, "open": 0.08, "pace": 6.4, "swing": 0.3, "db": -8, "grunts": "warm"},
+		"dibs":     {"hz": 135, "size": 0.98, "tense": 0.60, "breath": 0.50, "gravel": 0.03, "open": 0.95, "pace": 8.8, "swing": 2.3, "grunts": "light"},
+		"bump":     {"hz": 112, "size": 1.05, "tense": 0.50, "breath": 0.40, "gravel": 0.02, "open": 0.55, "pace": 6.4, "swing": 1.4, "grunts": "warm"},
+		"snag":     {"hz": 125, "size": 0.97, "tense": 0.76, "breath": 0.15, "gravel": 0.16, "open": 0.35, "pace": 7.8, "swing": 0.6, "grunts": "clean"},
+		"lobe":     {"hz": 82,  "size": 1.08, "tense": 0.58, "breath": 0.50, "gravel": 0.52, "open": 0.50, "pace": 5.4, "swing": 0.9, "grunts": "deep"},
+		"fives":    {"hz": 143, "size": 0.95, "tense": 0.60, "breath": 0.45, "gravel": 0.00, "open": 0.80, "pace": 8.4, "swing": 1.8, "grunts": "light"}
 	},
 	"grunts": {
 		"deep":  {"hz": 97,  "size": 1.06, "tense": 0.62, "breath": 0.30, "gravel": 0.15},

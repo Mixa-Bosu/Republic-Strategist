@@ -14,6 +14,7 @@ signal joke_requested(told: Array)      # v0.217: somebody tells one in the mess
 signal promotion_requested(men: Array)   # v0.160: PromotionView's list, [[man, the rank he had]]
 signal cold_requested(what: String)     # the hunt for General Renn: "" = Cold.try_out has set where, "pick" who comes, or one scene
 signal soi_requested                    # v0.185: Soi's chapter, from the part that Soi.try_out has set
+signal ridge_requested                  # Rook's, from the part that Ridge.try_out has set
 signal relief_requested(army_id: int)   # v0.89: down beside the regiment that called from the world this ship is at
 signal chapter_requested(what: String)   # v0.168: the veteran's chapter from this part on ("" = where it stands), or one of its scenes
 signal space_test_requested   # v0.22: open the battle map on Game.battles["test"]
@@ -258,6 +259,18 @@ func _ready() -> void:
 		["The discs come home", func(): return _soi_part("home"), "The last scene. Close this menu to see it."],
 		["Not told yet", func(): return _soi_part(""), "Back to before all of it."],
 	])
+	var ridge := [
+		["Three in the morning", func(): return _ridge_part("bunks"), "The start of Lt. Rook's own story, friends or not: somebody nods off at the console. Close this menu to see it."],
+		["Vale's report", func(): return _ridge_part("report"), "What became of the last men on the ridge. Close this menu to see it."],
+		["Rook at the lockers", func(): return _ridge_part("ready"), "The report has been read out: talk to Lt. Rook."],
+	]
+	for p in RidgeRun.PARTS:
+		if RidgeRun.here(p):
+			ridge.append([String(p[3]) + (" (2)" if p[0] == "told" else ""), func(): return _ridge_part(String(p[0])), "Scene or part \"%s\", and everything after it." % p[0]])
+	ridge.append(["The file", func(): return _ridge_part("file"), "The turn after it: Minks's book, and Vale's papers. Close this menu to see it."])
+	ridge.append(["Report corrected", func(): return _ridge_part("done"), "All of it has been: what they say about it afterwards."])
+	ridge.append(["Not told yet", func(): return _ridge_part(""), "Back to before all of it."])
+	_section(body, "ROOK ON MIMBAN", ridge)
 	_section(body, "CLASSES (v0.86)", [
 		["Next memory", _next_memory, "The next thing you remember comes back to you now, scene and all: Military Police, then the shield line and its heavy armour. Close this menu to see it."],
 		["Get every handbook", func(): return _books("got"), "Every handbook is yours, as if you'd asked everyone and fought beside the 91st Headhunters Company. Hand them in at the research table, Classes tab."],
@@ -830,6 +843,28 @@ func _soi_part(what: String) -> String:
 			return ""
 	hide()
 	soi_requested.emit()
+	return ""
+
+
+## Lieutenant Rook's story, or a part of it (Ridge).
+func _ridge_part(what: String) -> String:
+	if _vet_problem() != "":
+		return _vet_problem()
+	var no := Ridge.try_out(what)
+	Game.changed.emit()
+	if no != "":
+		return no
+	match what:
+		"":
+			return "Rook hasn't told you anything yet."
+		"ready":
+			return "Rook is at the lockers."
+		"bunks", "report", "file":
+			return "Close this menu."
+		"done":
+			return "Report corrected."
+	hide()
+	ridge_requested.emit()
 	return ""
 
 

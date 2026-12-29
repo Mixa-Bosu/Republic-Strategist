@@ -768,6 +768,13 @@ func _marks() -> void:
 	_spot("locker", ax(5.89, 13.25), ax(7.0, 13.25))
 	_spot("rifles", ax(3.75, 10.4), ax(3.0, 10.4))
 	_seat("post_rook", ax(6.31, 10.55), ax(5.0, 10.55), "leaning", "lean")
+	# --- Rook's story (story/ridge): before whoever sits on the bench, and by the rack with his back to the door
+	_spot("lock_before", ax(3.77, 12.4), ax(4.8, 12.4))
+	_spot("lock_in", ax(3.55, 12.10), ax(3.8, 10.7))
+	_spot("lock_rack", ax(3.93, 10.67), ax(3.1, 10.38))
+	_spot("by_chime", Vector3(-1.72, 0, -1.62), Vector3(-0.8, 0, -0.75))
+	_spot("ridge_vale", Vector3(0.10, y, -1.72), Vector3(0.0, 0, 0))              # Vale with his folder, and beside him
+	_spot("ridge_rook", Vector3(1.12, y, -1.48), Vector3(0.0, 0, 0))
 	# --- the medbay
 	_spot("med_out", ax(1.95, 14.5), ax(1.95, 18))
 	_spot("med_in", ax(1.95, 16.4), ax(1.6, 19))
@@ -952,6 +959,25 @@ func _cameras() -> void:
 	cams["roll_discs"].thing = true
 	camera("bar", ms(1.23, 14.75, 1.44), ms(0.02, 15.13, 1.02), 34.0)
 	camera("rifle_two", ax(3.95, 13.75, 1.62), ax(4.62, 12.3, 0.82), 46.0)
+	camera("lock_two", ax(4.28, 10.35, 1.52), ax(4.30, 12.4, 1.13), 52.0)
+	camera("lock_two_b", ax(4.32, 14.25, 1.52), ax(4.31, 12.4, 1.11), 52.0)
+	camera("lock_him", ax(5.75, 13.35, 1.52), ax(3.75, 12.2, 1.42), 38.0)
+	camera("lock_you", ax(3.35, 11.05, 1.66), ax(4.75, 12.5, 1.02), 42.0)
+	camera("lock_rack", ax(5.75, 13.35, 2.05), ax(3.6, 10.9, 1.05), 50.0)
+	camera("lock_lap", ax(4.05, 13.05, 1.42), ax(4.62, 12.32, 0.72), 40.0)
+	camera("lamp", Vector3(0.06, 1.27, 0.24), Vector3(-0.68, 1.33, -0.80), 42.0)
+	camera("ridge_vale", Vector3(0.30, 1.66, 0.45), Vector3(0.20, 1.36, -1.70), 34.0)
+	camera("ridge_rook", Vector3(0.55, 1.68, -0.62), Vector3(-1.15, 1.42, 1.15), 38.0)
+	camera("ridge_pair", Vector3(-0.31, 1.70, 0.64), Vector3(0.64, 1.36, -1.62), 42.0)
+	camera("ridge_out", Vector3(-1.40, 1.70, 4.20), Vector3(-0.85, 1.30, 0.0), 48.0)
+	var va: Transform3D = marks.ridge_vale                 # (as Vale sees it, and as Rook does)
+	var ro := (marks.ridge_rook as Transform3D).looking_at(Vector3(va.origin.x, (marks.ridge_rook as Transform3D).origin.y, va.origin.z), Vector3.UP, true)
+	camera("ridge_page", va * Vector3(-0.06, 1.72, 0.22), va * Vector3(-0.075, 1.10, 0.345), 33.0)
+	camera("ridge_sheet", ro * Vector3(-0.08, 1.60, 0.25), ro * Vector3(-0.08, 1.06, 0.36), 34.0)
+	for close in ["ridge_page", "ridge_sheet"]:
+		cams[close].thing = true
+	camera("bunks_rook", ax(-1.70, 13.30, 1.68), ax(0.40, 12.25, 1.46), 38.0)
+	camera("early", ax(0.15, 11.75, 1.82), ax(-2.35, 13.75, 1.28), 46.0)
 	camera("hall_door", ax(1.35, 10.9, 1.75), ax(2.0, 14.6, 1.35), 50.0)
 	camera("cards", ax(-3.45, 11.35, 1.85), ax(-1.35, 12.95, 1.0), 54.0)
 	# Minks at the card table with his book: over his shoulder, and down on the page.
