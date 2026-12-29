@@ -196,3 +196,5 @@ The campaign never waits for any of these.
 ## Developer menu
 
 F10, or DEV in the top bar. It starts raids, battles, story chapters and much more on the spot. Most of it really happens in your campaign, so save first. **Test battle** and **Space test** keep nothing.
+
+**Skip to free roam** starts a test campaign with the whole story behind it: everything unlocked, two Venators with five detachments, and a button for each of the 13 missions. It has save slots of its own, so your campaign stays as it is. **Back to my campaign** loads yours.

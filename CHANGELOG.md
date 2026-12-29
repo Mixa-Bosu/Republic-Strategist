@@ -2,6 +2,16 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.241 (Dec 29): Free roam
+The developer menu (F10) can skip the whole campaign. One press, from the title screen or from anywhere in a game, and you stand in the war room with every chapter behind you.
+
+- **Skip to free roam** starts a test campaign: main story and side stories finished, everybody aboard but Starrs, all classes, research, fittings and regiments open, two Venators with five detachments, 6,000 credits. Droids, commanders and High Command carry on as always.
+- **Every kind of mission has its world:** ten on droid worlds, from the prisoner rescue on Christophsis to the siege gun on Mygeeto, and three to defend on Naboo, Bothawui and Mimban.
+- **A button for each of the 13** puts a Venator over that world and the call for the landing comes in. Press it again and the mission is back, won or lost.
+- **Your own campaign stays as it is.** It's saved first, free roam has save slots of its own (a wrench in the list), and Continue on the title screen never picks them. **Back to my campaign** loads yours.
+- **Next call** and **Down beside them** start over in free roam once every regiment has had its fight.
+- Loading a game while somebody aboard is welding no longer fills the log with errors.
+
 ## v0.240 (Dec 29): Chapter 1: Aboard the Bastion
 Title cards. The screen goes black, the words land, and the story opens behind them.
 

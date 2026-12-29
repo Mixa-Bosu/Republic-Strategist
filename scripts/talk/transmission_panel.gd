@@ -291,6 +291,13 @@ func _place(dx: float) -> void:
 	offset_left = offset_right - WIDTH
 
 
+## Another campaign: whatever was still to be said belongs to the last one.
+func clear() -> void:
+	_queue.clear()
+	if _state in ["in", "hold"]:
+		_out(0.1, false)
+
+
 func _out(t: float, signs_off := true) -> void:
 	_state = "out"
 	if signs_off:

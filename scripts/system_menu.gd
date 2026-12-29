@@ -35,7 +35,7 @@ void fragment() {
 }
 "
 ## What a save is, by its slot: icon.
-const KIND := [["last", "play"], ["quick", "bolt"], ["auto", "ff"], ["save", "flag"]]
+const KIND := [["last", "play"], ["quick", "bolt"], ["auto", "ff"], ["save", "flag"], ["test", "wrench"]]
 
 var _left: GlassPane
 var _right: GlassPane
@@ -333,7 +333,8 @@ func _build_fight() -> void:
 	steps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(steps)
 	BattleHud.write_goals(steps, f, 16)
-	_line("flag", "Battles are not saved. Last save: %s" % (Saves.when_text(float(Saves.newest().saved_at)) if not Saves.newest().is_empty() else "none"))
+	var last := Saves.newest(Game.test_campaign())
+	_line("flag", "Battles are not saved. Last save: %s" % (Saves.when_text(float(last.saved_at)) if not last.is_empty() else "none"))
 	_foot([["Tab", "Next clone"], ["1-8", "Actions"], ["Esc", "Resume"]])
 
 
@@ -367,7 +368,7 @@ func _build_war() -> void:
 	var next := _next_goal()
 	if next != "":
 		_line("target", next)
-	var last := Saves.newest()
+	var last := Saves.newest(Game.test_campaign())
 	_line("check" if not last.is_empty() else "flag", "Last saved %s" % Saves.when_text(float(last.saved_at)) if not last.is_empty() else "No save yet")
 	_foot([["F5", "Quicksave"], ["F9", "Quickload"], ["Space", "Pause the war"]])
 
@@ -494,7 +495,7 @@ func _build_save() -> void:
 	go.custom_minimum_size = Vector2(110, 44)
 	row.add_child(go)
 	_name_edit.text_submitted.connect(func(_t): go.pressed.emit())
-	var mine := Saves.list().filter(func(m): return String(m.slot).begins_with("save_"))
+	var mine := Saves.list().filter(func(m): return String(m.slot).begins_with("save_") and bool(m.get("test", false)) == Game.test_campaign())
 	_box.add_child(_slots(mine, true))
 
 
@@ -584,7 +585,7 @@ func _slot(m: Dictionary, saving: bool) -> Control:
 			_build()
 			Sfx.play("game_saved")
 			_say("Saved over \"%s\"." % m.get("name", "")))
-	if slot.begins_with("save_") or not m.ok:
+	if slot.begins_with("save_") or slot.begins_with(Saves.TEST) or not m.ok:
 		var sure := _sure == "delete " + slot
 		var x := UITheme.button("Delete?" if sure else "", func():
 			if _sure != "delete " + slot:

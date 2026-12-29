@@ -2883,6 +2883,12 @@ func queue_save() -> void:
 	_save_queued = true
 
 
+## A campaign FreeRoam has made, with the story behind it. It has save slots of
+## its own (Saves).
+func test_campaign() -> bool:
+	return flags.has("test_campaign")
+
+
 ## Writes the campaign to the "last played" slot (Saves.RESUME): Continue on
 ## the title screen picks it up. Autosaves and your own saves are other slots
 ## (scripts/saves.gd).

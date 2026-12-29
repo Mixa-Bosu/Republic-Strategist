@@ -21,6 +21,9 @@ signal relief_requested(army_id: int)   # down beside the regiment that called f
 signal chapter_requested(what: String)   # the veteran's chapter from this part on ("" = where it stands), or one of its scenes
 signal title_card_requested(what: Variant)   # a chapter's number, or a key of ChapterCard.QUOTES
 signal space_test_requested   # open the battle map on Game.battles["test"]
+signal free_roam_requested(told: Array)      # the test campaign behind the story (FreeRoam); `told` gets why not, or ""
+signal own_campaign_requested(told: Array)   # and back to your own
+signal free_mission_requested(kind: String, told: Array)
 
 const GS := preload("res://scripts/game_state.gd")
 const TEST_RANKS := ["private", "lance", "corporal", "sergeant", "warrant", "2lt", "lieutenant", "captain"]
@@ -46,6 +49,7 @@ const TEST_COMPOUND := [["", "Compound: 3 in 4"], ["always", "Compound + turret:
 var _deck_i := 0             # which class of DeckPlans.SHIPS, or (last) your first boarding
 var _habit_i := 0            # 0 = any, then DeckPlans.HABITS
 var _organic := false
+var _again := -1             # whose fight came last in free roam (_caller)
 
 var _status: Label
 var _speed_btn: Button
@@ -99,13 +103,21 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 10)
 	scroll.add_child(body)
 
+	var free := [
+		["Skip to free roam", _free_roam, "New test campaign: story finished, crew aboard, all classes and regiments, 3 warships at Anaxes, a world for each mission.\nYour campaign: saved first, never changed\nAgain: starts it over", true],
+		["Back to my campaign", _own_campaign, "Loads your newest save.\nFree roam: stays under Load game", true],
+	]
+	for kind in FreeRoam.ATTACK.keys() + FreeRoam.DEFEND.keys():
+		free.append([FreeRoam.title_of(kind), _free_mission.bind(kind), "World: %s, %s\nYour first Venator is there at once. Free roam only." % [
+			_name_of(FreeRoam.world_of(kind)), "defence" if FreeRoam.DEFEND.has(kind) else "landing"]])
+	_section(body, "FREE ROAM", free)
 	_section(body, "TIME", [
 		["Speed: NORMAL", _speed, "Cycle the war clock's speed: slow, normal, fast, fastest (the same as the buttons over the map)."],
 		["Skip 1 turn", func(): return _skip(Game.TICK_SECONDS), "Jump the war clock forward one turn (10 minutes)."],
 		["Skip 6 turns", func(): return _skip(6 * Game.TICK_SECONDS), "Six turns (an hour) forward: sieges, docks and upkeep all move on."],
 		["Skip 1 day", func(): return _skip(86400.0), "A whole day (144 turns) forward."],
 	])
-	_speed_btn = body.get_child(0).get_child(1).get_child(0)
+	_speed_btn = body.get_child(1).get_child(1).get_child(0)
 	_test_box = VBoxContainer.new()
 	_test_box.add_theme_constant_override("separation", 6)
 	body.add_child(_test_box)
@@ -971,7 +983,11 @@ func _ember_ship(pid: String, men: bool) -> Dictionary:
 
 ## The first regiment you haven't fought beside yet ("" = you've met them all).
 func _caller() -> String:
-	var left := Beside.FIGHTS.keys().filter(func(r): return not Beside.FIGHTS[r].has("story") and not Beside.step(r) in ["won", "done"])
+	var all := Beside.FIGHTS.keys().filter(func(r): return not Beside.FIGHTS[r].has("story"))
+	var left := all.filter(func(r): return not Beside.step(r) in ["won", "done"])
+	if left.is_empty() and Game.test_campaign():
+		_again += 1      # (free roam: they have all been, so once more round)
+		return String(all[_again % all.size()])
 	return "" if left.is_empty() else String(left[0])
 
 
@@ -1133,6 +1149,33 @@ func _run(fn: Callable, anywhere := false) -> void:
 	if Game.phase == "campaign":
 		Game.queue_save()
 		Game.changed.emit()
+
+
+# ---------------------------------------------------------------- free roam
+
+func _free_roam() -> String:
+	var told := []
+	free_roam_requested.emit(told)
+	return String(told[0])
+
+
+func _own_campaign() -> String:
+	var told := []
+	own_campaign_requested.emit(told)
+	return String(told[0])
+
+
+func _free_mission(kind: String) -> String:
+	var told := []
+	free_mission_requested.emit(kind, told)
+	return String(told[0])
+
+
+func _name_of(pid: String) -> String:
+	for p in Galaxy.PLANETS:
+		if p.id == pid:
+			return String(p.name)
+	return pid
 
 
 # ---------------------------------------------------------------- helpers

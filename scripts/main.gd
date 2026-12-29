@@ -782,11 +782,24 @@ func load_slot(slot: String) -> void:
 			room.toast(why)
 		return
 	_close_all()
+	_nothing_waits()
 	Game.load_data(data)
 	ChapterCard.catch_up()
 	_title.hide()
 	_resync_tracker()
 	_ready_ship(_go_aboard.bind(slot))
+
+
+## Reports, calls and radio lines that wait for you: none of them is about the
+## campaign that comes next.
+func _nothing_waits() -> void:
+	_speak_q.clear()
+	_reports.clear()
+	Game.reports_waiting = 0
+	_called = ""
+	_prize_fresh = false
+	Game.take_missed_radio()
+	room._transmit.clear()
 
 
 ## Pick a loaded campaign up where it was.
@@ -812,6 +825,8 @@ func _close_all() -> void:
 	if space_view.is_open():
 		space_view.close()
 	promotion.drop()
+	report.drop()
+	_pick_waits = false
 	for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail,
 			help_library, dev_menu, brig, calls, threats, prizes, reveal, thanks, plan, vet_pick, cold_pick, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
 		if c != null and is_instance_valid(c) and c.visible:
@@ -842,6 +857,8 @@ func _close_all() -> void:
 	if room != null:
 		room.end_holocall()   # (a game loaded in the middle of one: its screens stayed shut)
 		room.leave_cards()
+		room.muster_view(false)      # (or you couldn't walk any more)
+		room.look_at_fighter(false, true)
 	if cinematic != null and cinematic.visible:
 		cinematic.cancel()
 	if title_card.visible:
@@ -1827,7 +1844,69 @@ func toggle_dev_menu() -> void:
 			else:
 				title_card.quote(what, dev_menu.toggle))
 		dev_menu.space_test_requested.connect(func(): _open_space("test"))
+		dev_menu.free_roam_requested.connect(func(told: Array): told.append(_start_free_roam()))
+		dev_menu.own_campaign_requested.connect(func(told: Array): told.append(_back_from_free_roam()))
+		dev_menu.free_mission_requested.connect(func(kind: String, told: Array): told.append(_free_mission(kind)))
 	dev_menu.toggle()
+
+
+## A test campaign behind the whole story (FreeRoam). Yours is saved first: in
+## the middle of a scene or a fight, its last save stands. "" = done, else why not.
+func _start_free_roam() -> String:
+	if _loading():
+		return "Still loading"
+	if not Game.test_campaign() and Game.can_save() and not Saves.write(Saves.RESUME, Game.save_data()):
+		return "Not started. Your campaign could not be saved."
+	exit_to_title()
+	# (No screen follows it while it is half made. And no await in between: until
+	# begin() has marked it, a save would go to the slot of a real campaign.)
+	Game.set_block_signals(true)
+	FreeRoam.begin()
+	Game.set_block_signals(false)
+	if not Saves.write(Saves.TEST, Game.save_data()):
+		Game.phase = "new"
+		return "Not started. The save could not be written."
+	load_slot(Saves.TEST)
+	return ""
+
+
+func _back_from_free_roam() -> String:
+	if _loading():
+		return "Still loading"
+	if Game.phase != "new" and not Game.test_campaign():
+		return "This is your own campaign."
+	var mine := Saves.newest()
+	if mine.is_empty():
+		return "Your own campaign: no save yet"
+	if Game.can_save():
+		Game.save_game()
+	load_slot(String(mine.slot))
+	return ""
+
+
+## Straight to one kind of mission: the call for it comes in now.
+func _free_mission(kind: String) -> String:
+	if not Game.test_campaign() or _title.visible:
+		return "Free roam only"
+	if Game.game_over != "":
+		return "The war is over. Start again: Skip to free roam."
+	if _loading():
+		return "Still loading"
+	var why := FreeRoam.send(kind)
+	if why != "":
+		return why
+	_close_all()
+	_prompt.hide()
+	Game.hold = true
+	if not Game.ground_call.is_empty():
+		_landing_goes()
+	_enter_room(false)
+	Game.contact.emit([FreeRoam.world_of(kind)])
+	return ""
+
+
+func _loading() -> bool:
+	return (loader != null and loader.visible) or (_warm != null and _warm.busy)
 
 
 ## F10 in the middle of a chapter, or of a scene or a fight, and on to another
@@ -1954,9 +2033,10 @@ func _time_keys(event: InputEventKey) -> bool:
 			Sfx.play("game_saved")
 			return true
 		KEY_F9:
-			if not map_up or not Saves.exists(Saves.QUICK):
+			var quick := Saves.slot_for(Saves.QUICK, Game.test_campaign())
+			if not map_up or not Saves.exists(quick):
 				return false
-			load_slot(Saves.QUICK)
+			load_slot(quick)
 			return true
 	return false
 
@@ -2556,11 +2636,8 @@ func _ask_no_tracker() -> void:
 
 
 func _show_title() -> void:
-	_reports.clear()
-	Game.reports_waiting = 0
-	_called = ""
-	_prize_fresh = false
-	report.hide()
+	_nothing_waits()
+	report.drop()
 	promotion.drop()
 	Sfx.scene_music("title", "music_menu")
 	room.visible = false
@@ -2605,6 +2682,8 @@ func _link_tracker(path: String) -> void:
 
 ## Re-read the linked tracker export on every launch so new figures queue up.
 func _resync_tracker() -> void:
+	if Game.test_campaign():
+		return
 	if Game.tracker_path != "" and FileAccess.file_exists(Game.tracker_path):
 		var r := Game.sync_tracker(Game.tracker_path)
 		if r.ok and r.added > 0:

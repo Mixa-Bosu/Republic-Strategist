@@ -192,7 +192,7 @@ func _nearest(m: CrewWalk.Man, from: Vector3, deck: String, to: Dictionary) -> D
 func tick() -> void:
 	var n := 0
 	for id in walk.men:
-		var r: TrooperRig = walk.men[id].rig
+		var r: TrooperRig = walk.men[id].rig if is_instance_valid(walk.men[id].rig) else null
 		if r != null and r.armed and not walk.men[id].life.get("watch", false):
 			n += 1
 	if n == _many:

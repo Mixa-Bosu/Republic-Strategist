@@ -13,11 +13,16 @@ extends RefCounted
 ##             of the three is written over.
 ##   quick     F5 (F9 loads it).
 ##   save_<n>  your own saves, named, from the menu.
+##   test, test_quick   the same as last and quick for a test campaign
+##             (FreeRoam). It never writes to the slots above, and Continue
+##             never picks it.
 
 const DIR := "user://saves/"
 const RESUME := "last"
 const QUICK := "quick"
 const AUTO_SLOTS := 3
+const TEST := "test"
+const TEST_QUICK := "test_quick"
 
 
 static func _path(slot: String, ext: String) -> String:
@@ -29,8 +34,22 @@ static func _ensure_dir() -> void:
 		DirAccess.make_dir_recursive_absolute(DIR)
 
 
+## Is this saved campaign a test campaign?
+static func is_test(data: Dictionary) -> bool:
+	return data.get("flags", {}).has("test_campaign")
+
+
+## The slot a campaign really goes to: a test campaign has its own.
+static func slot_for(slot: String, test: bool) -> String:
+	if not test or slot.begins_with(TEST) or slot.begins_with("save_"):
+		return slot
+	return TEST_QUICK if slot == QUICK else TEST
+
+
 ## Writes a campaign into a slot. name = what the lists show.
 static func write(slot: String, data: Dictionary, name := "") -> bool:
+	var test := is_test(data)
+	slot = slot_for(slot, test)
 	_ensure_dir()
 	var f := FileAccess.open(_path(slot, "save"), FileAccess.WRITE)
 	if f == null:
@@ -46,6 +65,7 @@ static func write(slot: String, data: Dictionary, name := "") -> bool:
 		"chapter": chapter_text(data),
 		"difficulty": String(data.get("difficulty", "warrior")),
 		"tracker": bool(data.get("json_led", false)),
+		"test": test,
 		"version": int(data.get("version", 0)),
 	}
 	# Keep a hand-given name when the same slot is written again.
@@ -65,6 +85,10 @@ static func _default_name(slot: String) -> String:
 		return "Quicksave"
 	if slot.begins_with("auto_"):
 		return "Autosave"
+	if slot == TEST:
+		return "Free roam"
+	if slot == TEST_QUICK:
+		return "Free roam quicksave"
 	return "Saved game"
 
 
@@ -127,17 +151,17 @@ static func list() -> Array:
 	return out
 
 
-## The newest save that can be loaded, or {}.
-static func newest() -> Dictionary:
+## The newest save that can be loaded, or {}: of your campaigns, or of the test ones.
+static func newest(test := false) -> Dictionary:
 	for m in list():
-		if m.ok:
+		if m.ok and bool(m.get("test", false)) == test:
 			return m
 	return {}
 
 
 ## An autosave (timed, or at a story beat): over the oldest of the three.
 static func autosave(why := "") -> void:
-	if Game.phase == "new" or Game.game_over != "":
+	if Game.phase == "new" or Game.game_over != "" or Game.test_campaign():
 		return
 	var pick := "auto_1"
 	var oldest := INF

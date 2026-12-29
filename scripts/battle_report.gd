@@ -163,6 +163,13 @@ func _hush() -> void:
 	_line = null
 
 
+## Gone without its button: what it would have gone on with is over.
+func drop() -> void:
+	_done = Callable()
+	_hush()
+	hide()
+
+
 func close() -> void:
 	if not visible:
 		return

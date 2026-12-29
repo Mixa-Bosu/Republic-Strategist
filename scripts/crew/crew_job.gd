@@ -424,13 +424,13 @@ func _work(b: Dictionary, delta: float) -> void:
 		"fix":
 			if _tool != null:
 				_tool.visible = b.do == "work" or (t > 0.55 if b.do == "down" else t < 0.8)
-			if b.do == "work":
+			if b.do == "work" and is_instance_valid(_fire.get("glow")):
 				_burst -= delta
 				if _burst <= 0.0:
-					var now: bool = not (_fire.get("glow") != null and (_fire.glow as Node3D).visible)
+					var now := not (_fire.glow as Node3D).visible
 					_burst = randf_range(0.7, 2.4) if now else randf_range(0.5, 1.6)
 					_torch(now)
-				if not _fire.is_empty() and (_fire.light as Light3D).visible:
+				if (_fire.light as Light3D).visible:
 					var k := randf_range(0.55, 1.0)
 					(_fire.light as OmniLight3D).light_energy = 0.9 * k
 					(_fire.glow as Node3D).scale = Vector3.ONE * (0.7 + 0.6 * k)
