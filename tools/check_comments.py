@@ -5,8 +5,10 @@
     python3 tools/check_comments.py FILE ...     only these
 
 A comment is for whoever reads the code next: what it does, units, reasons,
-traps. Who wanted it, on what day, in which version and in what words belongs
-in CHANGELOG.md. Exit code 1 when something is found. Nothing but Python.
+traps. What changed in which version belongs in CHANGELOG.md, what is still
+open in TODO.md. Those two are looked at as well: they talk about the game, not
+about who wanted what or how it was tested.
+Exit code 1 when something is found. Nothing but Python.
 """
 import ast
 import os
@@ -26,6 +28,12 @@ RULES = (
     ("quotes a wish", re.compile(r'"[^"]*\b(?:%s)\b[^"]*"' % WISH, re.I)),
     ("belongs in the changelog", re.compile(r"\bCHANGELOG\b|\bTODO\.md\b|\bplaytest|\bround \d+[:,)]")),
 )
+# In the two lists a man of the crew may well be quoted with "could you".
+NOTES = (RULES[0],
+    ("quotes a wish", re.compile(r'"[^"]*\b(?:%s)\b[^"]*"' % WISH.replace("can you|could you|", ""), re.I)),
+    ("says who decided", re.compile(r"\b(?:my|his|your) (?:picks?|calls? (?:on|to make)|reading)\b|\b(?:his|yours) to change\b", re.I)),
+    ("is a test report", re.compile(r"^\W*(?:Checked|Tested|Measured)\b")),
+)
 # A version is worth keeping where it says which saves on disk a line is for.
 SAVES = re.compile(r"\b(?:saves?|saved|campaigns?)\b", re.I)
 SKIP = ("tools/check_comments.py",)
@@ -36,8 +44,12 @@ HASH = re.compile(STRING + r"|(?P<c>#[^\n]*)", re.S)
 SLASH = re.compile(r"(?P<c>//[^\n]*|/\*.*?\*/)", re.S)
 LINE = re.compile(r"^[ \t]*(?P<c>#[^\n]*)", re.M)
 
+ENTRY = re.compile(r"^(?P<c>[^\n]+)", re.M)
+
 
 def kind(path):
+    if path in ("CHANGELOG.md", "TODO.md"):
+        return ENTRY
     if path.endswith((".gd", ".py")):
         return HASH
     if path.endswith((".gdshader", ".gdshaderinc")):
@@ -60,7 +72,7 @@ def comments(path, text):
         at = text.count("\n", 0, m.start("c")) + 1
         alone = text[text.rfind("\n", 0, m.start("c")) + 1:m.start("c")].strip() == ""
         words = re.sub(r"^[#/*! ]+", "", c, flags=re.M)
-        if alone and at == end + 1:
+        if alone and at == end + 1 and kind(path) is not ENTRY:
             out[-1][1] += " " + words
         else:
             out.append([at, words])
@@ -88,7 +100,7 @@ def main():
         with open(full, encoding="utf-8") as f:
             text = f.read()
         for line, words in comments(path, text):
-            for what, rule in RULES:
+            for what, rule in NOTES if kind(path) is ENTRY else RULES:
                 m = next((x for x in rule.finditer(words) if what != "has a version" or not about_saves(words, x)), None)
                 if m is None:
                     continue
