@@ -1,0 +1,325 @@
+class_name RidgeTrenchDress
+extends Node3D
+## What the fight adds to the ridge (RidgeTrench): the trench fallen in at one
+## end and burning at the other, so it's fought between the two; what a bolt, a
+## camera and the bits of a droid run into; and the handset, that he can pick up.
+
+const NORTH := -11.6             ## where one can't go on (z)
+const SOUTH := 11.7
+
+var place: LivePlace
+var phone: Phone
+var walls: StaticBody3D
+var fire_at := Vector3.ZERO
+
+
+func setup(p: LivePlace) -> RidgeTrenchDress:
+	place = p
+	name = "TrenchDress"
+	p.add_child(self)
+	# (what is further off than anybody gets here is only work for whoever asks)
+	p.solids.list.assign(p.solids.list.filter(func(b: VetDashSolids.Box) -> bool: return b.xf.origin.x < -22.0 and absf(b.xf.origin.z) < 24.0))
+	_nook()
+	_fallen_in()
+	_burning()
+	p.solids.plan(p.boxes)
+	_earth()
+	phone = Phone.new()
+	add_child(phone)
+	phone.setup(p)
+	return self
+
+
+func _box(at: Vector3, size: Vector3, tag: String, walks := true, tilt := 0.0) -> void:
+	var b: VetDashSolids.Box = place.solids.add(at, size, 0.0, tag, walks)
+	if tilt != 0.0:
+		b.xf = Transform3D(Basis(Vector3.BACK, tilt), at)
+		b.inv = b.xf.affine_inverse()
+
+
+## The table, the posts and the sheet over it.
+func _nook() -> void:
+	var m: Vector2 = (place.dug.mid(place.NOOK[0]) + place.dug.mid(place.NOOK[1])) * 0.5
+	var y: float = place.bare(m.x, m.y) - Trenches.DEEP
+	_box(Vector3(m.x + 0.12, y + 0.34, m.y + 0.17), Vector3(0.52, 0.68, 1.22), "table")
+	_box(Vector3(m.x + 0.16, y + 0.80, m.y + 0.12), Vector3(0.26, 0.28, 0.44), "table", false)
+	for s: float in [-1.0, 1.0]:
+		_box(Vector3(m.x - 0.85, y + 1.0, m.y + s * 1.61), Vector3(0.12, 2.2, 0.12), "post")
+	var a := Vector3(m.x - 1.16, y + 2.20, m.y)
+	var b := Vector3(m.x + 1.30, y + 1.83, m.y)
+	_box((a + b) * 0.5, Vector3(a.distance_to(b), 0.10, 3.9), "tarp", false, atan2(b.y - a.y, b.x - a.x))
+
+
+## The same for the camera, and a few things more that only it runs into: it
+## stays in under the sheet with him, and not in the bags or outside of it.
+func for_the_eye() -> VetDashSolids:
+	var m: Vector2 = (place.dug.mid(place.NOOK[0]) + place.dug.mid(place.NOOK[1])) * 0.5
+	var y: float = place.bare(m.x, m.y) - Trenches.DEEP
+	var out := VetDashSolids.new()
+	out.list.assign(place.solids.list)
+	out.add(Vector3(m.x + 1.02, y + 1.1, m.y), Vector3(0.3, 2.4, 3.5), 0.0, "front")
+	for s: float in [-1.0, 1.0]:
+		out.add(Vector3(m.x + 0.05, y + 1.72, m.y + s * 1.84), Vector3(2.3, 0.75, 0.2), 0.0, "flap")
+	return out
+
+
+# ================================================================ the two ends of it
+
+## A shell has been in here: the wall's down and the trench is full of it.
+func _fallen_in() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 12
+	var n := FastNoiseLite.new()
+	n.seed = 77
+	n.frequency = 0.55
+	n.fractal_octaves = 3
+	var mid: Vector2 = place.dug.mid(Vector2i(3, 5))
+	var x0 := mid.x - 2.0
+	var z0 := NORTH - 4.0
+	var step := 0.13
+	var nx := int(4.0 / step)
+	var nz := int(5.2 / step)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in nz + 1:
+		for j in nx + 1:
+			var x := x0 + j * step
+			var z := z0 + i * step
+			var k := n.get_noise_2d(x, z)
+			var fine := n.get_noise_2d(x * 4.0 + 30.0, z * 4.0)
+			var top: float = place.bare(x, z) + 0.16 + 0.42 * k + 0.10 * fine
+			var low: float = place.bare(x, z) - Trenches.DEEP - 0.12
+			# (steeper at the wall it came out of)
+			var full := smoothstep(NORTH + 0.75 + 0.5 * k, NORTH - 1.5 + 0.7 * k, z + 0.35 * (x - mid.x))
+			var y := lerpf(low, top, full) + 0.05 * fine
+			var edge := minf(minf(j, nx - j), i) * step
+			y -= 0.5 * (1.0 - smoothstep(0.0, 0.8, edge))
+			st.set_color(Color(0.92 + 0.1 * k, 0.75, 0.0))
+			st.set_uv(Vector2(x, z) * 0.1)
+			st.add_vertex(Vector3(x, y, z))
+	for i in nz:
+		for j in nx:
+			var p := i * (nx + 1) + j
+			for q in [p, p + 1, p + nx + 1, p + 1, p + nx + 2, p + nx + 1]:
+				st.add_index(q)
+	st.generate_normals()
+	st.generate_tangents()
+	var m := MeshInstance3D.new()
+	m.name = "FallenIn"
+	m.mesh = st.commit()
+	m.material_override = place.ground_mat
+	add_child(m)
+	var y: float = place.bare(mid.x, NORTH) - Trenches.DEEP
+	# What held the wall up, and a tree that came down with it.
+	for e: Array in [["wall_broken", Vector3(mid.x - 0.35, y + 0.10, NORTH - 0.30), Vector3(-58, 24, 9)], ["wall_boards_b", Vector3(mid.x + 0.55, y + 0.35, NORTH - 0.75), Vector3(-44, -38, -14)],
+			["wall_iron_a", Vector3(mid.x - 0.1, y + 0.72, NORTH - 1.25), Vector3(-66, 8, 16)], ["post", Vector3(mid.x + 0.52, y - 0.05, NORTH + 0.02), Vector3(-34, 0, -21)], ["post", Vector3(mid.x - 0.62, y + 0.1, NORTH - 0.4), Vector3(28, 40, 47)],
+			["duck_c", Vector3(mid.x + 0.1, y + 0.22, NORTH + 0.05), Vector3(24, 82, 6)]]:
+		var t := TrenchView.one(e[0])
+		t.position = e[1]
+		t.rotation_degrees = e[2]
+		add_child(t)
+	var tree := TrenchView.one("trunk_thin")
+	tree.position = Vector3(mid.x - 3.1, float(place.bare(mid.x - 3.0, NORTH - 1.0)) + 0.16, NORTH - 2.0)
+	tree.rotation_degrees = Vector3(0, -14, -86)
+	add_child(tree)
+	_box(Vector3(mid.x, y + 0.9, NORTH - 1.0), Vector3(2.0, 2.0, 2.0), "earth")
+
+
+## Here it burns: crates and boards, and nobody comes through that.
+func _burning() -> void:
+	var mid: Vector2 = place.dug.mid(Vector2i(5, 20))
+	var y: float = place.bare(mid.x, SOUTH) - Trenches.DEEP
+	fire_at = Vector3(mid.x, y, SOUTH + 0.85)
+	var black := LiveSet.worn(Color("1d1916"), 0.7, 1.0, 1.0, 0.0, 0.6)
+	var wood := LiveSet.worn(Color("3b2f26"), 0.8, 1.0, 0.95, 0.0, 0.4)
+	for e: Array in [[Vector3(0.62, 0.44, 0.5), Vector3(-0.42, 0.22, 0.30), Vector3(0, 12, 0), black], [Vector3(0.58, 0.42, 0.5), Vector3(0.36, 0.21, 0.42), Vector3(0, -21, 0), wood],
+			[Vector3(0.56, 0.40, 0.48), Vector3(-0.08, 0.60, 0.46), Vector3(9, 34, -7), black], [Vector3(0.12, 0.05, 1.7), Vector3(0.30, 0.52, 0.10), Vector3(-31, 22, 8), black],
+			[Vector3(0.14, 0.05, 1.5), Vector3(-0.32, 0.46, 0.05), Vector3(-38, -26, -12), black], [Vector3(0.10, 0.10, 1.9), Vector3(0.02, 0.86, 0.75), Vector3(-17, 74, 5), wood]]:
+		place.box(e[0], Vector3(mid.x, y, SOUTH + 0.2) + (e[1] as Vector3), e[3], self, e[2])
+	var iron := TrenchView.one("wall_iron_b")
+	iron.position = Vector3(mid.x + 0.15, y + 0.05, SOUTH + 1.35)
+	iron.rotation_degrees = Vector3(-22, 14, 6)
+	add_child(iron)
+	place.fire(fire_at + Vector3(0, 0.42, 0), 0.95, 6.5, 2.6)
+	place.fire(fire_at + Vector3(-0.35, 0.25, -0.35), 0.55, 0.1, 0.0).light.visible = false
+	place.smoke(fire_at + Vector3(-0.2, 1.7, 0.2), 1.5, Color(0.10, 0.095, 0.09, 0.42), 11, Vector3(-0.35, 0.85, 0.1), Vector3(0.3, 0.2, 0.3), 5.0)
+	var f := Node3D.new()
+	f.position = fire_at + Vector3.UP * 0.5
+	add_child(f)
+	Sfx.loop_at("fire_loop", f, -9.0, 3.0, 26.0)
+	_box(Vector3(mid.x, y + 0.75, SOUTH + 1.0), Vector3(1.9, 1.5, 1.9), "fire")
+
+
+## For the bits of a droid: the walls of the trench, up to the lip.
+func _earth() -> void:
+	walls = StaticBody3D.new()
+	walls.collision_layer = Solid.LAYER
+	walls.collision_mask = 0
+	add_child(walls)
+	for b: VetDashSolids.Box in place.solids.list:
+		if b.tag not in ["lip", "table", "earth", "fire"] or b.xf.origin.x > -26.0:
+			continue
+		var c := CollisionShape3D.new()
+		var s := BoxShape3D.new()
+		s.size = b.half * 2.0 - Vector3(0, 0.08, 0)
+		c.shape = s
+		c.transform = b.xf.translated(Vector3(0, -0.04, 0))
+		walls.add_child(c)
+
+
+# ================================================================ the handset
+
+## It lies in its cradle on the set, or he has it at his helmet, or he has let
+## it fall beside it.
+class Phone extends Node3D:
+	const EAR := Vector3(0.150, 1.655, 0.030)        ## on his model, the left side of his helmet
+	const MOUTH := Vector3(0.095, 1.525, 0.150)
+	const TAKES := 0.34
+
+	var node: Node3D
+	var cradle := Transform3D.IDENTITY
+	var beside := Transform3D.IDENTITY
+	var rest := Transform3D.IDENTITY     ## where it lies now
+	var man: RidgeTrenchMan              ## who has it
+	var secs := 0.0
+	var off := -1.0                      ## seconds since he put it back
+	var _from := Transform3D.IDENTITY
+	var _fall := 1.0
+	var _head: BoneAttachment3D
+	var _cord: MeshInstance3D
+	var _im := ImmediateMesh.new()
+	var _mat: Material
+	var _plug := Vector3.ZERO
+	var _low := Vector3.ZERO
+
+	func setup(p: LivePlace) -> void:
+		node = RidgeKit.handset(p, self).node
+		var set_: Node3D = p.radio.node
+		var size: Vector3 = p.radio.size
+		var flat := Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP)
+		cradle = _in(set_, Transform3D(flat, Vector3(0.0, size.y + 0.046, 0.095)))
+		beside = _in(set_, Transform3D(Basis(Vector3.UP, 0.7) * flat, Vector3(0.33, 0.026, 0.16)))
+		_plug = _in(set_, Transform3D(Basis.IDENTITY, p.radio.jack)).origin
+		rest = cradle
+		node.transform = rest
+		_mat = LiveSet.worn(Color("17181a"), 0.5, 0.4, 0.7, 0.0, 0.0, true)
+		_cord = MeshInstance3D.new()
+		_cord.mesh = _im
+		_cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_cord)
+		_shape(1.0)
+
+	func _in(n: Node3D, x: Transform3D) -> Transform3D:
+		var g := x
+		var at: Node3D = n
+		while at != null and at != get_parent().get_parent():
+			g = at.transform * g
+			at = at.get_parent() as Node3D
+		return g
+
+	## His left hand goes for it, and up with it.
+	func take(m: RidgeTrenchMan) -> void:
+		man = m
+		secs = 0.0
+		off = -1.0
+		if _head == null:
+			# (his head as it ends up, not as his clip has it)
+			_head = BoneAttachment3D.new()
+			_head.bone_name = "ValveBiped.Bip01_Head1"
+			m.rig._sk.add_child(_head)
+		m.reach("l", _hand, TAKES)
+
+	## Back where it belongs; or out of his hand, he has no time for it.
+	func put_back(drops := false) -> void:
+		if man == null:
+			return
+		if drops:
+			man.let_hand("l", 0.16)
+			man = null
+			_from = node.transform
+			_fall = 0.0
+			rest = beside
+			return
+		off = 0.0
+
+	func held() -> bool:
+		return man != null
+
+	## Where it is when it's at his helmet (the world).
+	func _at_helmet() -> Transform3D:
+		var sk := man.rig._sk
+		var h := _head.global_transform * sk.get_bone_global_rest(sk.find_bone(_head.bone_name)).affine_inverse() * man.rig._to_model.affine_inverse()
+		var ear := h * EAR
+		var mouth := h * MOUTH
+		var y := (ear - mouth).normalized()
+		var z := (h.basis * Vector3(0.88, -0.10, 0.40)).normalized()
+		z = (z - y * z.dot(y)).normalized()
+		return Transform3D(Basis(y.cross(z), y, z), (ear + mouth) * 0.5)
+
+	func _now() -> Transform3D:
+		var k := TrooperRig.ease(secs, TAKES, TAKES + 0.48)
+		if off >= 0.0:
+			k *= 1.0 - TrooperRig.ease(off, 0.0, 0.5)
+		var a := rest
+		var b := _at_helmet()
+		var x := a.interpolate_with(b, k)
+		x.origin += (man.fore() * 0.05 - man.right() * 0.10) * sin(PI * k)
+		return x
+
+	func _hand() -> Array:
+		var x := _now()
+		var z := x.basis.z.normalized()
+		var fingers := x.basis.x.normalized()
+		if fingers.dot(Vector3.UP + man.fore() * 0.7) < 0.0:
+			fingers = -fingers
+		return [x.origin + z * 0.030, fingers, -z, 0.62, (-man.right() * 0.75 + Vector3.DOWN).normalized()]
+
+	func tick(dt: float) -> void:
+		if man != null:
+			secs += dt
+			if off >= 0.0:
+				off += dt
+				if off > 0.52:
+					man.let_hand("l", 0.3)
+					man = null
+					rest = cradle
+					node.transform = rest
+					_shape(1.0)
+					Sfx.play_from("ui_click", self, rest.origin, -10.0, 0.05, 0.6)
+					return
+			if secs > TAKES:
+				node.transform = _now()
+			_shape(dt)
+		elif _fall < 1.0:
+			_fall = minf(1.0, _fall + dt / 0.26)
+			node.transform = _from.interpolate_with(rest, _fall * _fall)
+			_shape(dt)
+			if _fall >= 1.0:
+				Sfx.play_from("ui_click", self, rest.origin, -4.0, 0.05, 0.45)
+
+	## Its cord hangs down to the set and swings a little (RidgeRadioMan's).
+	func _shape(dt: float) -> void:
+		_im.clear_surfaces()
+		var a := node.transform * Vector3(0, -0.10, 0.012)
+		var b := _plug
+		var hang := minf(0.20, 0.03 + a.distance_to(b) * 0.30)
+		var low := (a + b) * 0.5 + Vector3(0, -hang, 0) + (b - a).cross(Vector3.UP).normalized() * 0.05
+		_low = low if dt >= 1.0 or _low == Vector3.ZERO else _low.lerp(low, 1.0 - exp(-7.0 * dt))
+		var pts := PackedVector3Array()
+		for i in 17:
+			var u := i / 16.0
+			pts.append(a * (1.0 - u) * (1.0 - u) + _low * 2.0 * u * (1.0 - u) + b * u * u)
+		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _mat)
+		for i in 16:
+			var way := (pts[i + 1] - pts[i]).normalized()
+			var next := (pts[mini(i + 2, 16)] - pts[mini(i + 1, 15)]).normalized()
+			for k in 5:
+				var q := []
+				for e: Array in [[pts[i], way, k], [pts[i + 1], next, k], [pts[i], way, k + 1], [pts[i + 1], next, k + 1]]:
+					var s: Vector3 = (e[1] as Vector3).cross(Vector3.FORWARD).normalized()
+					var n: Vector3 = s * cos(TAU * int(e[2]) / 5.0) + s.cross(e[1]) * sin(TAU * int(e[2]) / 5.0)
+					q.append([(e[0] as Vector3) + n * 0.0042, n])
+				for v: int in [0, 1, 2, 2, 1, 3]:
+					_im.surface_set_normal(q[v][1])
+					_im.surface_add_vertex(q[v][0])
+		_im.surface_end()
