@@ -49,10 +49,23 @@ const BONES := ["Pelvis", "Spine1", "Spine2", "Spine4", "L_UpperArm", "R_UpperAr
 ## stands, how round. "pack" = as his backpack moves.
 const BOXES := [
 	["Spine4", Vector3(-0.003, 1.340, 0.055), Vector3(0.175, 0.115, 0.152), 0.085],
-	["Spine1", Vector3(-0.003, 1.130, 0.085), Vector3(0.150, 0.130, 0.125), 0.085],
+	["Spine1", Vector3(-0.003, 1.130, 0.0925), Vector3(0.150, 0.130, 0.1325), 0.085],
 	["Pelvis", Vector3(-0.003, 0.940, 0.085), Vector3(0.165, 0.110, 0.118), 0.090],
 	["pack", Vector3(-0.003, 1.266, -0.186), Vector3(0.136, 0.208, 0.110), 0.030],
 ]
+## The same for a man whose own clothes stand out further than armour does, by
+## the poncho he wears (Bodygroups "cloth"): the General's padded jacket and
+## his belt buckle.
+const HIS_BOXES := {"general": [
+	["Spine4", Vector3(-0.003, 1.340, 0.055), Vector3(0.175, 0.115, 0.152), 0.085],
+	["Spine1", Vector3(-0.003, 1.115, 0.098), Vector3(0.150, 0.165, 0.138), 0.085],
+	["Pelvis", Vector3(-0.003, 0.905, 0.097), Vector3(0.165, 0.150, 0.130), 0.090],
+	["pack", Vector3(-0.003, 1.266, -0.186), Vector3(0.136, 0.208, 0.110), 0.030],
+]}
+## Whose poncho is worn soft: beside his shoulders it folds down over his arms,
+## where a stiff one stands off them.
+const WORN := ["general"]
+const SIDES := 0.40              ## (from here outwards on the flat sheet)
 
 ## His limbs as rods that get thinner: from, to, how thick at either end (his
 ## armour measured on a man of 1.8 m).
@@ -68,7 +81,7 @@ const ARMS := 6                  ## (the first six are his arms)
 const OFF := 0.012               ## the net stays this far off them
 
 static var _paints := {}         ## the cloth's materials, with and without the backpack, and whose it is
-static var _hung := {}           ## how it hung on the last man it was put on (mesh -> knots), to start the next from
+static var _hung := {}           ## how it hung on the last man it was put on ([mesh, boxes, worn] -> knots), to start the next from
 
 var wind := Vector3.ZERO         ## in the world, metres a second; gusts come by themselves (set_wind)
 static var _clock := 0.0
@@ -82,6 +95,9 @@ var _sk: Skeleton3D
 var _mi: MeshInstance3D
 var _mat: ShaderMaterial
 var _k := 1.0
+var _boxes: Array = BOXES                 # his body (BOXES, or his own of HIS_BOXES)
+var _worn := false                        # soft from long wear: its sides fall over his arms (WORN)
+var _hangs := []                          # whose cloth hangs like his (_hung)
 var _bone := {}
 var _inv := {}
 var _cols := 0
@@ -162,12 +178,15 @@ static func dress(rig: TrooperRig) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "poncho"
 	mi.mesh = load("res://assets/models/poncho_sheet%s.res" % ("_bare" if packs.is_empty() else ""))
-	mi.material_override = paint(not packs.is_empty(), true, String(Bodygroups.decode(rig.outfit).cloth)).duplicate()
+	var whose := String(Bodygroups.decode(rig.outfit).cloth)
+	mi.material_override = paint(not packs.is_empty(), true, whose).duplicate()
 	rig.add_child(mi)
 	var c := PonchoCloth.new()
 	c.name = "PonchoCloth"
 	c._scarf = scarf[0]
 	c._pack = null if packs.is_empty() else packs[0]
+	c._boxes = HIS_BOXES.get(whose, BOXES)
+	c._worn = whose in WORN
 	if c.wear(rig, rig.skeleton(), mi):
 		rig.add_child(c)
 	else:
@@ -201,6 +220,7 @@ func wear(rig: Node3D, sk: Skeleton3D, mi: MeshInstance3D) -> bool:
 	_sk = sk
 	_mi = mi
 	_mat = mi.material_override
+	_hangs = [mi.mesh, _boxes, _worn]
 	# (Men are sized with their helmet on: under a low one the same height is a
 	# bigger man, up to 3%. So his size comes from his bones.)
 	var to_rig := _rig.global_transform.affine_inverse() * _sk.global_transform
@@ -214,13 +234,13 @@ func wear(rig: Node3D, sk: Skeleton3D, mi: MeshInstance3D) -> bool:
 	var stands := Transform3D(Basis.IDENTITY, BACK * _k - back) * to_rig
 	for nm in BONES:
 		_inv[nm] = (stands * _sk.get_bone_global_rest(_bone[nm])).affine_inverse()
-	for b: Array in BOXES:
+	for b: Array in _boxes:
 		_box_in.append(Transform3D())
 		_box_out.append(Transform3D())
 		_box_half.append(((b[2] as Vector3) - Vector3.ONE * float(b[3])) * _k)
 		_box_round.append((float(b[3]) + OFF) * _k)
-	_from.resize(BOXES.size())
-	_to.resize(BOXES.size())
+	_from.resize(_boxes.size())
+	_to.resize(_boxes.size())
 	var m := RODS.size()
 	_ends_to.resize(m * 2)
 	_rod_a.resize(m)
@@ -303,12 +323,13 @@ func _weave(net: Dictionary) -> void:
 	for r in _rows:
 		for c in _cols:
 			var i := r * _cols + c
+			var soft := _worn and maxf(absf(net.x[i]), absf(net.x[mini(i + 1, _n - 1)])) > SIDES
 			if c < _cols - 1 and r < _rows - 1:
-				tie.call(i, i + _cols + 1, 0.30)
-				tie.call(i + 1, i + _cols, 0.30)
-			if c < _cols - 2:
+				tie.call(i, i + _cols + 1, 0.05 if soft else 0.30)
+				tie.call(i + 1, i + _cols, 0.05 if soft else 0.30)
+			if c < _cols - 2 and not (_worn and (c < 2 or c > _cols - 5)):
 				tie.call(i, i + 2, -0.12)      # (below nought: only when it's folded shorter than that)
-			if r < _rows - 2:
+			if r < _rows - 2 and not soft:
 				tie.call(i, i + _cols * 2, -0.12)
 	for i in _n:
 		var best := INF
@@ -393,8 +414,8 @@ func _go() -> void:
 	for j in _ends_from.size():                # (another pose from one frame to the next: laid on again)
 		_fresh = _fresh or _ends_to[j].distance_to(_ends_from[j]) > JUMPS * _k
 	if _fresh:
-		_settles = SETTLES_ON if _hung.has(_mi.mesh) else SETTLES
-		_start = _hung[_mi.mesh].duplicate() if _hung.has(_mi.mesh) else (_mi.mesh.get_meta("net").lies as PackedVector3Array).duplicate()
+		_settles = SETTLES_ON if _hung.has(_hangs) else SETTLES
+		_start = _hung[_hangs].duplicate() if _hung.has(_hangs) else (_mi.mesh.get_meta("net").lies as PackedVector3Array).duplicate()
 	_t += _dt
 	_grav = turn * Vector3.DOWN * 9.8
 	_air = turn * (_blows(now.origin) - _speed)
@@ -494,8 +515,8 @@ func _done() -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		_new = true
-		if _settles == SETTLES and not _hung.has(_mi.mesh):
-			_hung[_mi.mesh] = _start
+		if _settles == SETTLES and not _hung.has(_hangs):
+			_hung[_hangs] = _start
 
 
 func _notification(what: int) -> void:
@@ -522,8 +543,8 @@ func _look() -> void:
 		at[nm] = to_rig * _sk.get_bone_global_pose(_bone[nm])
 	# His pack hangs half on his chest, half on the bone under it.
 	var pack := ((at.Spine2 as Transform3D) * (_inv.Spine2 as Transform3D)).interpolate_with((at.Spine4 as Transform3D) * (_inv.Spine4 as Transform3D), 0.5)
-	for j in BOXES.size():
-		var b: String = BOXES[j][0]
+	for j in _boxes.size():
+		var b: String = _boxes[j][0]
 		_to[j] = pack if b == "pack" else (at[b] as Transform3D) * (_inv[b] as Transform3D)
 	for j in RODS.size():
 		_ends_to[j * 2] = at[RODS[j][0]].origin
@@ -538,13 +559,13 @@ func _remember() -> void:
 
 ## What the cloth lies on, boxes and rods, that far between the last frame and this one.
 func _body(on: float) -> void:
-	for j in BOXES.size():
+	for j in _boxes.size():
 		var turn := _to[j] if on >= 1.0 else _from[j].interpolate_with(_to[j], on)
 		if j == 3:
 			_pack_now = turn
 		elif j == 2:
 			_ahead = turn.basis.z.normalized()
-		_box_out[j] = turn * Transform3D(Basis.IDENTITY, (BOXES[j][1] as Vector3) * _k)
+		_box_out[j] = turn * Transform3D(Basis.IDENTITY, (_boxes[j][1] as Vector3) * _k)
 		_box_in[j] = _box_out[j].affine_inverse()
 	for j in RODS.size():
 		var a := _ends_from[j * 2].lerp(_ends_to[j * 2], on)

@@ -9,6 +9,7 @@ extends PanelContainer
 signal test_requested(pid: String, rep: Array, cis: Array, sky: String)
 signal prize_test_requested(ship: String, rep: Array, organic: bool, habit: String, first: bool)   # a boarding action on a ship's deck
 signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # a mission with several detachments
+signal brief_requested(live: Dictionary)   # only the briefing before one (CineBrief), for a made-up Operation.live
 signal catch_up_requested
 signal joke_requested(told: Array)      # somebody tells one in the mess; `told` gets who
 signal cards_requested                  # to the card table in the mess
@@ -49,6 +50,7 @@ const TEST_SPECIAL := ["Special droids: none", "Special droids: a few", "Special
 const TEST_COMPOUND := [["", "Compound: 3 in 4"], ["always", "Compound + turret: always"], ["none", "Compound: none"]]
 var _deck_i := 0             # which class of DeckPlans.SHIPS, or (last) your first boarding
 var _habit_i := 0            # 0 = any, then DeckPlans.HABITS
+var _brief_i := 0            # which mission the briefing is for (Operation.OPS)
 var _organic := false
 var _again := -1             # whose fight came last in free roam (_caller)
 
@@ -528,6 +530,12 @@ func _build_test() -> void:
 		raid.tooltip_text = "Detachments: 3, size as above"
 		raid.set_meta("help", raid.tooltip_text)
 		row4.add_child(raid)
+	var brief := UITheme.button("▶ BRIEFING", _start_brief)
+	brief.add_theme_color_override("font_color", UITheme.ORANGE)
+	brief.disabled = n == 0
+	brief.tooltip_text = "Cutscene: 3 detachments, a new mission each time"
+	brief.set_meta("help", brief.tooltip_text)
+	row4.add_child(brief)
 	Sfx.wire_buttons(_test_box)
 
 
@@ -644,6 +652,49 @@ func _start_op_test(op: String) -> void:
 	Compound.force = ""
 	Mission.force_side = "attack"
 	op_test_requested.emit(_world_for(worlds), op, test_teams(3), String(TEST_SKY[_sky][0]))
+
+
+func _start_brief() -> void:
+	var worlds := Game.planets.keys().filter(func(p): return Game.planets[p].owner == Game.CIS)
+	if worlds.is_empty():
+		worlds = Game.planets.keys()
+	hide()
+	var teams := brief_teams()
+	var kinds: Array = Operation.OPS.keys()
+	brief_requested.emit({"pid": _world_for(worlds), "kind": kinds[_brief_i % kinds.size()], "teams": teams, "jobs": teams})
+	_brief_i += 1
+
+
+## [rank, class] of every man of three made-up detachments, their leader first.
+const BRIEF_TEAMS := [
+	[["captain", "infantry"], ["corporal", "signaller"], ["lance", "infantry"], ["private", "infantry"], ["private", "mp"]],
+	[["lieutenant", "arc"], ["corporal", "infantry"], ["private", "ordnance"], ["private", "infantry"]],
+	[["sergeant", "medic"], ["corporal", "heavy"], ["private", "infantry"], ["private", "arf"]],
+]
+
+
+## Who the briefing is played with: the campaign's own three best detachments,
+## or, as long as it hasn't got three, made-up ones.
+func brief_teams() -> Array:
+	var ours := []
+	for pid in Game.planets:
+		ours += Operation.teams(pid).filter(func(e): return not e.sq.get("spare", false))
+	if ours.size() >= CineBrief.LEADERS.size():
+		ours.sort_custom(func(x, y): return Game.team_worth(x.sq) > Game.team_worth(y.sq))
+		return ours.slice(0, CineBrief.LEADERS.size())
+	var out := []
+	var names := []
+	for i in BRIEF_TEAMS.size():
+		var men := []
+		for row: Array in BRIEF_TEAMS[i]:
+			var called := CloneNames.roll()
+			while called in names:
+				called = CloneNames.roll()
+			names.append(called)
+			men.append({"name": called, "num": CloneNames.number(), "rank": row[0], "cls": row[1], "role": String(Classes.info(row[1]).role), "reg": "77",
+				"uid": -5000 - names.size(), "test": true})
+		out.append({"army": -1, "sq": {"name": String(Game.TEAM_NAMES[i]), "troopers": men}, "fit": men.size(), "men": men, "boss": men[0]})
+	return out
 
 
 func test_teams(n: int) -> Array:

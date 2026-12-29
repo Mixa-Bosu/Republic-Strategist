@@ -25,7 +25,7 @@ const STORY_SKY := "goldcloud"   ## behind a shot that names no sky: the one ove
 
 
 static func names() -> Array:
-	return ["arrival", "engines", "flyby", "approach", "ambush", "hail", "wreck", "orbit", "descent", "drop", "embark", "ground_embark", "helmet_on", "helmet_off", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land", "renn_over", "renn_chase", "renn_board"]
+	return ["arrival", "engines", "flyby", "approach", "ambush", "hail", "wreck", "orbit", "descent", "drop", "embark", "ground_embark", "helmet_on", "helmet_off", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land", "renn_over", "renn_chase", "renn_board", "brief"]
 
 
 static func make(shot_name: String, opts := {}) -> CineShot:
@@ -80,6 +80,8 @@ static func make(shot_name: String, opts := {}) -> CineShot:
 			return CineRenn.board(opts)
 		"renn_onward":
 			return CineRenn.onward(opts)
+		"brief":
+			return CineBrief.make(opts)
 	push_warning("Unknown cutscene shot: " + shot_name)
 	return null
 

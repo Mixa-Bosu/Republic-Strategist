@@ -116,6 +116,15 @@ class Feet extends RefCounted:
 	## the way he came down). true: a held boot stays where it is and turns as
 	## its clip turns it.
 	var turns := false
+	## true: the tip of his toe and the back of his heel stay out of what he
+	## treads on as well, not only the two joints between them.
+	var whole := false
+	## (x, z) -> how high a boot in the air has to be there, so that it goes up
+	## before a step and not into its edge (with `whole`).
+	var over := Callable()
+	const TIP := 0.085            ## how far his boot goes on past the toe's joint
+	const HEEL := 0.065           ## ... and behind the ankle
+	var _ends := {}
 	var _feet := {}
 
 	func _init(the_rig: TrooperRig, the_space: Node3D) -> void:
@@ -228,6 +237,13 @@ class Feet extends RefCounted:
 				var floor_y := float(ground.call(to.x, to.z)) + sole
 				var toe := inv * rig.bone_pos(s + "_toe") + (to - raw)
 				floor_y = maxf(floor_y, to.y + float(ground.call(toe.x, toe.z)) + toe_sole - toe.y)
+				if whole:
+					for end: Vector3 in _boot_ends(s):
+						var tip := inv * end + (to - raw)
+						var clear := float(ground.call(tip.x, tip.z))
+						if not f.held and over.is_valid():
+							clear = maxf(clear, float(over.call(tip.x, tip.z)) * TrooperRig.ease(float(f.go)))
+						floor_y = maxf(floor_y, to.y + clear - tip.y)
 				if to.y < floor_y:
 					to.y = floor_y
 					w = 1.0
@@ -239,6 +255,23 @@ class Feet extends RefCounted:
 			f["put"] = to if w > 0.0 else raw
 			if w > 0.0:
 				rig.put_foot(s, out * to, w, out.basis.orthonormalized() * lay)
+
+	## The tip of his toe and the back of his heel, at the sole, as his clip has
+	## them.
+	func _boot_ends(s: String) -> Array:
+		var sk := rig.skeleton()
+		if not _ends.has(s):
+			var foot: int = rig._bone[s + "_foot"]
+			var toe: int = rig._bone[s + "_toe"]
+			var up := (sk.global_basis.inverse() * rig.global_basis.y).normalized()
+			var one := rig.global_basis.y.length() / (sk.global_basis * up).length() * rig.size()
+			var ankle := sk.get_bone_global_rest(foot)
+			var joint := sk.get_bone_global_rest(toe)
+			var ahead := joint.origin - ankle.origin
+			ahead = (ahead - up * ahead.dot(up)).normalized()
+			_ends[s] = [[toe, joint.affine_inverse() * (joint.origin + (ahead * TIP - up * toe_sole) * one)],
+				[foot, ankle.affine_inverse() * (ankle.origin - (ahead * HEEL + up * sole) * one)]]
+		return (_ends[s] as Array).map(func(e: Array) -> Vector3: return sk.global_transform * (sk.get_bone_global_pose(int(e[0])) * (e[1] as Vector3)))
 
 	## How a held boot lies: as it lay when it came down (as its clip has it
 	## now, with `turns`). One we were told about keeps rolling from heel to

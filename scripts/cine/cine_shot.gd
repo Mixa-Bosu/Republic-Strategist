@@ -17,6 +17,7 @@ var words_wait := 0.0            ## the title in the corner comes up this much l
 var white := 0.0                  ## 0-1: how much of the picture is lost in cloud (the stage whites it out)
 var veil := Color(0.93, 0.95, 0.98)   ## ...and the colour of that cloud (dark at night: see CineWeather)
 var dark := 0.0                   ## 0-1: fade to black
+var smear := Vector2.ZERO         ## how far a turn of the camera wipes the picture (parts of its width and height)
 var shake := 0.0                  ## camera shake, in degrees
 var sounds: Array = []            ## [[seconds, sfx name, dB], ...]: played once each by the stage
 var beds: Array = []              ## [[from, till, sfx name, dB, fade in, fade out, begun], ...]: a loop under a stretch of it (till -1: as long as the shot is on; begun: when its first round began, if that wasn't at `from`, so that one stretch goes on where the last one left off)

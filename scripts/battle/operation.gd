@@ -27,7 +27,11 @@ extends RefCounted
 ## A mission: title, icon, main (the job that wins the world), jobs, panel (the
 ## line on the planet's screen), help, won, failed and aborted (the last card's
 ## headline), chief (their commander tries to get away), held (how many
-## prisoners they have: they go from job to job in live.held and live.free).
+## prisoners they have: they go from job to job in live.held and live.free),
+## brief (the briefing before it when three detachments go, CineBrief: {lines:
+## one for each of BriefLines.WHEN, map: one of BriefMap's}. Without it the ones
+## in BriefLines.SETS under the mission's own id. begin() takes another as
+## how.brief, for a story that uses a mission from here with words of its own).
 ##
 ## A job: id, kind (Mission.KINDS), name, icon, facts (what the plan says about
 ## it, as stats: [what, how much]), best (who is good at it: that fact turns
@@ -418,7 +422,7 @@ static func begin(pid: String, kind: String, plan: Dictionary, how := {}) -> voi
 	var test := bool(how.get("test", false))
 	live = {"pid": pid, "kind": kind, "test": test, "heads": _heads(sent(plan), test), "sky": String(how.get("sky", "")), "known": "" if test else expected(pid),
 		"jobs": [], "at": -1, "strikes": -1, "men": [], "foes": 0, "off": false, "chief": {}, "bounty": 0,
-		"armour": false, "truck": false, "teams": sent(plan), "out": [], "hurt": [], "held": _prisoners(pid, int(op.get("held", 0)), test), "free": []}
+		"armour": false, "truck": false, "brief": how.get("brief", op.get("brief", {})), "teams": sent(plan), "out": [], "hurt": [], "held": _prisoners(pid, int(op.get("held", 0)), test), "free": []}
 	var who := crew(kind, plan)
 	for id in op.jobs:
 		live.jobs.append({"id": id, "foes": [], "went": ""})

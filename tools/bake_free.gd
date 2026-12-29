@@ -75,7 +75,7 @@ const APART := 0.05                              # metres, see _apart
 ##              turns about with his arms easy and his head up)
 ## "own/salute" has no recording: nobody's in there was a soldier's. It is
 ## worked out in `_salute`. The other "own/<name>" are tools/bake_moves.gd's,
-## "gun/<name>" tools/bake_guns.gd's.
+## "gun/<name>" tools/bake_guns.gd's, "brief_.../<name>" that role's own script.
 const LIBS := {
 	# Battles: the wounded and who comes for them, and what the rifle packs lack.
 	"rescue": {
@@ -193,6 +193,27 @@ const LIBS := {
 	"title": {
 		"salute": ["own/salute_at_ease"], "salute_hips": ["own/salute_hips"], "salute_idle": ["own/salute_idle"],
 		"comms": ["own/comms_at_ease"], "guard": ["own/guard", {"loop": true}], "shoulder": ["own/shoulder", {"loop": true}],
+	},
+	# The briefing in the hangar (scripts/cine/cine_brief.gd), everybody in it.
+	"brief_minks": {
+		"ring": ["brief_minks/ring", {"loop": true}], "points": ["brief_minks/points"], "fist": ["brief_minks/fist"], "folds": ["brief_minks/folds"],
+		"orders": ["brief_minks/orders"], "hears": ["brief_minks/hears"], "answers": ["brief_minks/answers"],
+	},
+	"brief_you": {
+		"ring": ["brief_you/ring", {"loop": true}], "listens": ["brief_you/listens"], "steps": ["brief_you/steps"], "tells": ["brief_you/tells"],
+		"watches": ["brief_you/watches"], "vows": ["brief_you/vows"], "sees_off": ["brief_you/sees_off"], "boards": ["brief_you/boards"],
+	},
+	"brief_one": {
+		"listens": ["brief_one/listens", {"loop": true}], "turns": ["brief_one/turns"], "moves_out": ["brief_one/moves_out"],
+		"stands": ["brief_one/stands", {"loop": true}], "goes": ["brief_one/goes"], "follows": ["brief_one/follows"],
+		"sees": ["brief_one/sees"], "sees_too": ["brief_one/sees_too"], "comes_up": ["brief_one/comes_up"],
+	},
+	"brief_two": {
+		"listens": ["brief_two/listens", {"loop": true}], "hears": ["brief_two/hears"], "asks": ["brief_two/asks"], "boards": ["brief_two/boards"],
+		"guards": ["brief_two/guards", {"loop": true}], "guards_low": ["brief_two/guards_low", {"loop": true}], "listens_low": ["brief_two/listens_low", {"loop": true}], "waits_l": ["brief_two/waits_l", {"loop": true}], "waits_r": ["brief_two/waits_r", {"loop": true}],
+		"waits_c": ["brief_two/waits_c", {"loop": true}], "waits_e": ["brief_two/waits_e", {"loop": true}],
+		"backs_l": ["brief_two/backs_l"], "backs_r": ["brief_two/backs_r"], "leans_in": ["brief_two/leans_in"], "shoulder": ["brief_two/shoulder", {"loop": true}],
+		"c1_out": ["brief_two/c1_out"], "r1_out": ["brief_two/r1_out"], "runner_a": ["brief_two/runner_a"], "runner_b": ["brief_two/runner_b"], "runner_c": ["brief_two/runner_c"],
 	},
 	# Ways of running, each off another person, so that they're not all running
 	# the same. RUNS in scripts/crew/crew_life.gd says who has which.
@@ -630,12 +651,21 @@ func _mend_feet(s: Src, order: Array[PackedStringArray], rows: Array) -> void:
 
 # --- Onto the clone ---------------------------------------------------------
 
+## Whose moves are worked out by hand, and where.
+const MADE := {"own": "res://tools/bake_moves.gd", "gun": "res://tools/bake_guns.gd", "brief_minks": "res://tools/bake_brief_minks.gd",
+	"brief_you": "res://tools/bake_brief_you.gd", "brief_one": "res://tools/bake_brief_one.gd", "brief_two": "res://tools/bake_brief_two.gd"}
+
+
 func _bake(e: Array) -> Animation:
 	var opt: Dictionary = e[1] if e.size() > 1 else {}
 	if e[0] == "own/salute":
 		return _write(_salute(), false, 0.0)
-	if String(e[0]).begins_with("own/") or String(e[0]).begins_with("gun/"):
-		var moves = load("res://tools/bake_moves.gd" if e[0].begins_with("own/") else "res://tools/bake_guns.gd").new(self)
+	var by := String(e[0]).get_slice("/", 0)
+	if MADE.has(by):
+		var moves = load(MADE[by]).new(self)
+		if not moves.has_method(String(e[0]).get_slice("/", 1)):
+			print("nobody has made %s" % e[0])
+			return null
 		var made := _write(moves.call(String(e[0]).get_slice("/", 1)), opt.get("loop", false), 0.0)
 		for note in moves.notes:
 			made.set_meta(note, moves.notes[note])

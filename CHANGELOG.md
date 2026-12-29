@@ -2,6 +2,18 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.253 (Dec 30): The briefing
+Three detachments on one mission get a proper send-off.
+
+- **New cutscene** before a base raid, a prison break, a siege gun or a city whenever you send three detachments. Commander Minks and you stand in the hangar with the men around a small droid that projects the mission. He says who does what, you have the last word, then everybody climbs aboard and two gunships leave.
+- **The men are yours.** The leaders of the three detachments stand up front in their own armour and paint, and their troopers have the other places.
+- **Each of the four missions has its own map and its own lines.**
+- It plays every time you send three. One click skips it. Story missions with three jobs get it too, with a map and lines of their own.
+- **Speech boxes in cutscenes** stay clear of the black bars and of the faces, have their full size from the first letter, and are gone before the picture changes.
+- **Your poncho** lies over the belt buckle and the jacket. They came through it before.
+- **Smoother cutscenes:** the ship isn't drawn behind a cutscene any more, so slower graphics cards have less to do.
+- Developer menu (F10): **Briefing** plays it, a different mission each time.
+
 ## v0.252 (Dec 30): Your own hands, dusk over Christophsis and menus in one look
 The bigger half of the polish round. No new features.
 

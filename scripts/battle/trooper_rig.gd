@@ -64,7 +64,8 @@ const ANIM_LIBS := {"hub": "res://assets/anims/hub.res", "loco": "res://assets/a
 	"act": "res://assets/anims/act.res", "melee": "res://assets/anims/melee.res", "walk": "res://assets/anims/walk.res",
 	"fight": "res://assets/anims/fight.res", "rescue": "res://assets/anims/rescue.res", "life": "res://assets/anims/life.res",
 	"stride": "res://assets/anims/stride.res", "board": "res://assets/anims/board.res",
-	"shuttle": "res://assets/anims/shuttle.res", "run": "res://assets/anims/run.res", "guns": "res://assets/anims/guns.res", "title": "res://assets/anims/title.res"}
+	"shuttle": "res://assets/anims/shuttle.res", "run": "res://assets/anims/run.res", "guns": "res://assets/anims/guns.res", "title": "res://assets/anims/title.res",
+	"brief_minks": "res://assets/anims/brief_minks.res", "brief_you": "res://assets/anims/brief_you.res", "brief_one": "res://assets/anims/brief_one.res", "brief_two": "res://assets/anims/brief_two.res"}
 const LOCO_FOR := {IDLE: "idle", RUN: "run_forward", WALK: "walk_forward", AIM: "idle_aiming",
 	CROUCH: "idle_crouching", CROUCH_AIM: "idle_crouching_aiming"}
 const DEATHS := ["death_front", "death_back", "death_right", "death_front_head", "death_back_head"]

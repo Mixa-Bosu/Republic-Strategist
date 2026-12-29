@@ -93,7 +93,7 @@ static func rifle(rig: TrooperRig, clip: String, t := 0.0, leaves := -1.0, over 
 	var free := leaves if leaves >= 0.0 else float(note(clip, "free", 0.0))
 	var at := _along(line, t)
 	var held := at_grip(rig, at)
-	held.origin += rig.fist("r") - (at.origin + at.basis * FIST) * rig.size()
+	held.origin += rig.fist(String(note(clip, "fist", "r"))) - (at.origin + at.basis * FIST) * rig.size()
 	rig.gun_lead(held.interpolate_with(own, TrooperRig.ease(t, free, free + over)), came or at_once)
 	return his
 

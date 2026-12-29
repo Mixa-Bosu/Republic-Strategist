@@ -111,7 +111,7 @@ Turn-based, on a grid. Every clone has 2 actions.
 
 **Night, storms and fog.** From your fourth battle on it can be dark or storming. Lamps and flares show you to everybody, so shoot the lamps out or switch them off. On **Mimban** there's always fog, the mud slows everyone down, and there are trenches: good cover from outside, none from a droid in the same stretch.
 
-**The four big jobs.** Some droid worlds are three battles in a row, for one to three detachments, and how one goes changes the next:
+**The four big jobs.** Some droid worlds are three battles in a row, for one to three detachments, and how one goes changes the next. Send three and Commander Minks briefs them in the hangar first (one click skips it):
 - **Walled base:** slice the gate, take the buildings, stop the commander at the docks.
 - **Prison:** cut the power, get three clones out of their cells, hold until the gunship comes.
 - **Siege gun:** walk through the shield and shoot the projector, plant three charges on the gun, hold the hole against the counterattack.

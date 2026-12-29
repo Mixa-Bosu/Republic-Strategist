@@ -18,11 +18,26 @@ var _rect: TextureRect
 var _white: ColorRect
 var _dark: ColorRect
 var _say: CineSay
+var _smear: ShaderMaterial
 var _over := false
 var _played := {}
 var _eased := {}
 var _ringing: Array = []       # the one-shots still sounding
 var _beds: Array = []          # the shot's loops, as they come up: [player, its level] or null
+
+
+## The picture wiped along the way the camera turns, as a film camera does.
+const SMEAR := "
+shader_type canvas_item;
+uniform vec2 way = vec2(0.0);
+void fragment() {
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 9; i++) {
+		sum += texture(TEXTURE, clamp(UV + way * (float(i) / 8.0 - 0.5), vec2(0.001), vec2(0.999))).rgb;
+	}
+	COLOR = vec4(sum / 9.0, 1.0);
+}
+"
 
 
 func _init() -> void:
@@ -224,3 +239,10 @@ func _bed(i: int) -> void:
 func _curtains() -> void:
 	_white.color = Color(shot.veil.r, shot.veil.g, shot.veil.b, clampf(shot.white, 0.0, 1.0))
 	_dark.color.a = clampf(shot.dark, 0.0, 1.0)
+	if shot.smear.length() < 0.001:
+		_rect.material = null
+		return
+	if _smear == null:
+		_smear = CineKit.shader_mat(SMEAR)
+	_smear.set_shader_parameter("way", shot.smear)
+	_rect.material = _smear

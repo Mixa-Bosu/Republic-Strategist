@@ -1398,13 +1398,25 @@ func _start_op(who: Dictionary, dice: bool) -> void:
 			_men_home()
 		_op_over()
 		return
+	if CineBrief.wanted(Operation.live) and cinematic != null and CineLaat.style() == "full":
+		_brief(Operation.live, _next_job.bind(false, true))
+		return
 	_next_job(aboard)
+
+
+## Three detachments go: Minks and you brief them in the hangar and they leave
+## in their gunships (CineBrief). It ends in the dark, then `then`.
+func _brief(live: Dictionary, then: Callable) -> void:
+	Sfx.music(Sfx.story_song_for("briefing"), CineBrief.MUSIC, 1.0)
+	cinematic.play([{"shot": "brief", "opts": {"kind": live.get("brief", {}).get("map", live.kind), "lines": BriefLines.of(live), "world": live.pid, "cast": CineBrief.cast_of(live)}, "warm": CineBrief.WARM}],
+		String(Operation.OPS[live.kind].title), "%d detachments" % (live.teams as Array).size(), then)
 
 
 ## The next detachment goes down. After the first one the ride starts as its
 ## leader shuts his commlink: he has heard how the last job went.
 ## aboard: they run aboard in the hangar first (the first of a landing).
-func _next_job(aboard := false) -> void:
+## flown: they have just left in a cutscene, so the ride starts in the cloud.
+func _next_job(aboard := false, flown := false) -> void:
 	var job := Operation.next()
 	if job.is_empty():
 		_op_over()
@@ -1415,7 +1427,7 @@ func _next_job(aboard := false) -> void:
 	if aboard:
 		_fly_down(party, String(Operation.live.jobs[Operation.live.at].sq.name), String(job.pid), func(): battle.start_job(job))
 		return
-	_drop_in(party, String(Game.planets[job.pid].name), func(): battle.start_job(job), String(job.pid))
+	_drop_in(party, String(Game.planets[job.pid].name), func(): battle.start_job(job), String(job.pid), flown)
 
 
 ## One job is over: who's hurt, and what is waiting for the next team.
@@ -1808,6 +1820,10 @@ func toggle_dev_menu() -> void:
 		dev_menu.test_requested.connect(_start_test_battle)
 		dev_menu.prize_test_requested.connect(_start_prize_test)
 		dev_menu.op_test_requested.connect(_start_op_test)
+		dev_menu.brief_requested.connect(func(live: Dictionary):
+			_brief(live, func():
+				Sfx.music("music_hub")
+				dev_menu.toggle()))
 		dev_menu.catch_up_requested.connect(func(): room.play_catch_up())
 		dev_menu.joke_requested.connect(func(told: Array): told.append(room._chat.try_joke()))
 		dev_menu.cards_requested.connect(func():

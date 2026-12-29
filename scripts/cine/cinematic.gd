@@ -3,12 +3,14 @@ extends Control
 ## Plays a run of 3D shots full screen, like a cutscene in a film: black
 ## bars top and bottom, a title in the corner, hard cuts between the shots,
 ## in from black and out to black. Space battles open with one.
-## A click or a key skips it.
+## A click or a key skips it. Nothing in 3D is drawn behind it while it plays.
 
 signal finished
 
 const BAR := 0.1           ## each black bar, as a part of the screen's height
 const FADE := 0.45
+const WARM_MOST := 3.0     ## seconds the pictures of `warm` may take, all of them together
+const WARM_SIZE := Vector2i(160, 90)   ## and how large they are drawn
 
 var stage: CineStage
 var _curtain: ColorRect
@@ -21,11 +23,14 @@ var _hint: Label
 var _shots: Array = []     # [[CineShot, seconds], ...], built before the first frame
 var _seq: Array = []
 var _i := 0
-var _state := ""           # "", "build", "play", "leave", "out"
+var _state := ""           # "", "build", "warm", "play", "leave", "out"
 var _t := 0.0
 var _shot_t := 0.0
 var _total := 0.0
 var _then := Callable()
+var _warm: Array = []      ## seconds of the first shot that are still to be drawn behind the black
+var _warm_from := 0        ## when that began (ms)
+var _covers := false       ## nothing in 3D is drawn on the screen behind it
 var _veil := Color.BLACK   ## what the last shot is lost in (an entry's `veil`: the gunship ride's cloud)
 
 
@@ -40,6 +45,7 @@ func _init() -> void:
 	stage = CineStage.new()
 	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stage.running = false       # the sequence moves the shots itself
+	stage._say.bars = BAR
 	add_child(stage)
 	for top in [true, false]:
 		var bar := ColorRect.new()
@@ -105,7 +111,10 @@ func _label(px: int, col: Color, weight: int) -> Label:
 ## of the cloud the gunship ride starts in). An entry's `tick` is called
 ## every frame it is on screen, and while its `hold` answers true it stays
 ## on past its seconds (the attack shuttle's crossing, behind which the
-## fight is read; the corner says LOADING meanwhile).
+## fight is read; the corner says LOADING meanwhile). The first entry's `warm`
+## is a list of seconds: a small picture of each is drawn while the screen is
+## still black, so that nothing in it is drawn for the first time (which is a
+## stop) once it plays.
 func play(seq: Array, title: String, sub: String, then: Callable) -> void:
 	_then = then
 	if seq.is_empty():
@@ -114,6 +123,7 @@ func play(seq: Array, title: String, sub: String, then: Callable) -> void:
 			then.call()
 		return
 	_seq = seq.duplicate(true)
+	_warm = (_seq[0].get("warm", []) as Array).duplicate()
 	_veil = _seq[-1].get("veil", Color.BLACK)
 	if title != "" and String(_seq[0].get("title", "")) == "":
 		_seq[0]["title"] = title
@@ -125,6 +135,7 @@ func play(seq: Array, title: String, sub: String, then: Callable) -> void:
 	_hint.modulate.a = 0.0
 	_curtain.color = Color(0, 0, 0, 1.0)
 	_back.color = Color.BLACK
+	_hint.z_index = 0
 	_bars_to(0.0)
 	_state = "build"
 	_t = 0.0
@@ -149,7 +160,24 @@ func cancel() -> void:
 	_then = Callable()
 	_state = ""
 	modulate.a = 1.0
+	_cover(false)
 	hide()
+
+
+## It fills the screen, so the hub behind it needn't be drawn: from the moment
+## a shot is up until what follows is put there.
+func _cover(yes: bool) -> void:
+	if yes == _covers or not is_inside_tree():
+		return
+	_covers = yes
+	get_viewport().disable_3d = yes
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE:
+		_cover(false)
+	elif what == NOTIFICATION_VISIBILITY_CHANGED:
+		_cover(is_visible_in_tree() and _state in ["warm", "play", "leave"])
 
 
 func _process(delta: float) -> void:
@@ -178,8 +206,33 @@ func _process(delta: float) -> void:
 			_shot_t = 0.0
 			stage.show_shot(_shots[0][0])
 			_words(0)
-			_state = "play"
 			_t = 0.0
+			_cover(true)
+			if _warm.is_empty():
+				_state = "play"
+			else:
+				_state = "warm"
+				_warm_from = 0
+				# (Back to the beginning in the end, twice: what goes by the time
+				# that has passed since the last picture is at rest there then.)
+				_warm += [0.0, 0.0]
+				stage._vp.size = WARM_SIZE
+		"warm":
+			if _warm_from == 0:
+				_warm_from = Time.get_ticks_msec()
+			var took := (Time.get_ticks_msec() - _warm_from) / 1000.0
+			if took > WARM_MOST:
+				_warm = _warm.slice(-2)
+			(_shots[0][0] as CineShot).frame(float(_warm.pop_front()), 0.0)
+			_hint.text = "LOADING" + ".".repeat(1 + int(took * 2.0) % 3)
+			_hint.modulate.a = CineKit.ramp(took, 0.7, 1.0) * 0.9
+			_hint.z_index = 1       # (over the black)
+			if _warm.is_empty():
+				stage._fit()
+				_hint.modulate.a = 0.0
+				_hint.z_index = 0
+				_state = "play"
+				_t = 0.0
 		"play":
 			_shot_t += dt
 			stage.advance(dt)
@@ -261,6 +314,7 @@ func _words(i: int) -> void:
 
 ## Behind black: the shots go, the next thing is put on screen.
 func _end() -> void:
+	_cover(false)
 	_curtain.color.a = 1.0
 	# (All of it is the veil now, so that the fade out of it has no darker middle.)
 	_back.color = _veil

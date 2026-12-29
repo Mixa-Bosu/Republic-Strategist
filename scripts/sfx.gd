@@ -735,6 +735,7 @@ const MUSIC_DEFAULT := {
 	"story": {
 		"mixoo": ["the_rise", "music_command"],
 		"high_command": ["undertow@20", "music_command"],
+		"briefing": ["undertow@20", "music_command"],
 		"crew": {"mixed": ["permafrost@30", "the_distant_sun", "there_is_a_place@40", "hiraeth@60"]},
 		"scan": ["undertow", "music_command"],
 		"won": ["where_stars_fall", "music_command"],
