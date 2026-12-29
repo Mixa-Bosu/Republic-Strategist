@@ -1,13 +1,12 @@
 class_name SoiDiscs
 extends Mission
-## Soi's last mission (Casper: "an extra mission they unlock AFTER meeting the
-## 496th on the ground"): back to the ridge on Umbara where 2 Platoon was lost,
-## with Piton, Drift and Ash, for the identity discs of the thirty-two who never
-## came down. Four places on the field, eight discs at each. The droids there
-## don't know you're coming; once they do there are more of them. It is over
-## when every disc has been picked up and everybody still on his feet is back
-## in the landing zone. Wherever the discs have been taken a lamp is left
-## burning ("to keep the lamps on").
+## Soi's last mission, unlocked after meeting the 496th on the ground: back to
+## the ridge on Umbara where 2 Platoon was lost, with Piton, Drift and Ash, for
+## the identity discs of the thirty-two who never came down. Four places on the
+## field, eight discs at each. The droids there don't know you're coming; once
+## they do there are more of them. It is over when every disc has been picked up
+## and everybody still on his feet is back in the landing zone. Wherever the
+## discs have been taken a lamp is left burning ("to keep the lamps on").
 ##
 ## battle._begin makes one when the relief it starts has a job with "discs"
 ## (Soi.row). How it ends is main._on_battle_finished's.

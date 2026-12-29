@@ -1,9 +1,9 @@
 class_name CineLaat
 extends RefCounted
-## The gunship ride (Casper, Dec 20): a LAAT/i up in the clouds with the
-## detachment in her troop bay, hanging on to the straps, one of them sat
-## down. The loading scene before a ground battle is the "drop" shot: she
-## comes out of the cloud, we look in on the men, and she sinks back into it.
+## The gunship ride: a LAAT/i up in the clouds with the detachment in her troop
+## bay, hanging on to the straps, one of them sat down. The loading scene before
+## a ground battle is the "drop" shot: she comes out of the cloud, we look in on
+## the men, and she sinks back into it.
 
 const MODELS := ["res://assets/models/laat.glb"]
 ## The model's own measurements, in metres (nose along -Z, starboard +X).
@@ -36,7 +36,7 @@ const SKY_SHADER := "
 shader_type sky;
 // High over the cloud tops: deep blue overhead, pale at the horizon, and the
 // sun. `cloud` = 1 when the camera is inside the cloud (all one colour).
-// v0.55 (CineWeather's looks): the colours, a moon in place of the sun,
+// CineWeather's looks: the colours, a moon in place of the sun,
 // stars, and the flash of lightning.
 uniform vec3 top : source_color = vec3(0.13, 0.33, 0.72);
 uniform vec3 mid : source_color = vec3(0.5, 0.71, 0.95);
@@ -149,11 +149,10 @@ void fragment() {
 }
 "
 
-## Which ride plays before a ground battle (v0.47). Casper, Dec 21: "keep
-## the current LAAT scene as a backup in case we need to revert to it".
-##   "full"     the new one: lock and load, and on the map the clones jump
-##              out of the gunship and run to their places
-##   "classic"  the v0.46.3 ride and fly-over, exactly as they were
+## Which ride plays before a ground battle.
+##   "full"     lock and load, and on the map the clones jump out of the
+##              gunship and run to their places
+##   "classic"  the plain ride and fly-over, kept as a backup
 ## The dev menu switches between them (kept in user://ui.cfg). To change
 ## what the game plays when nobody has chosen, change DEFAULT_STYLE.
 const DEFAULT_STYLE := "full"
@@ -393,12 +392,10 @@ class Straps extends Node3D:
 const GRIP_RISE := 0.115     ## from the bar in the fist up to where the webbing starts
 
 
-## The man sat in the open door (v0.55; Casper: "holds his rifle over his lap
-## with on hand, and the other one holds the side of the door so it doesnt
-## look like he can just slip out"). His clip sits him with his hands on his
-## knees; this runs after it every frame, lays his rifle across his thighs
-## under his left hand and puts his right hand on the edge of the door
-## beside him.
+## The man sat in the open door, holding on so that he can't just slip out. His
+## clip sits him with his hands on his knees; this runs after it every frame,
+## lays his rifle across his thighs under his left hand and puts his right hand
+## on the edge of the door beside him.
 class DoorSeat extends Node3D:
 	## The aft door's leading edge, measured on the model (ztest/doorpts,
 	## ztest/doorprof): a slab 9 cm thick whose end face is at z 1.883; it
@@ -409,7 +406,7 @@ class DoorSeat extends Node3D:
 	const EDGE_X := 1.30
 	const EDGE_Y := -0.6
 	const EDGE_LEAN := 0.525
-	const HOLD_Y := -0.90          ## how high on the door the middle of his palm is: about his chin, so that his elbow hangs under it (at the top of his helmet, v0.59.1 to v0.157, his arm was out level and his forearm bolt upright. Casper: "his arm is still bending the wrong way")
+	const HOLD_Y := -0.90          ## how high on the door the middle of his palm is: about his chin, so that his elbow hangs under it (at the top of his helmet, his arm is out level and his forearm bolt upright)
 	const HOLD_IN := 0.025         ## how far aft of the door's edge the middle of his palm is: his thumb is clear of the edge
 	const HOLD_OFF := 0.004        ## his palm's skin off the face
 	const HOLD_TILT := 25.0        ## degrees his fingers lean aft of straight up the door, in line with his forearm
@@ -440,9 +437,9 @@ class DoorSeat extends Node3D:
 			return
 		var S := ship.global_transform
 		var B := S.basis.orthonormalized()
-		# He rides it from his seat (v0.69.1): his back sways, his head
-		# stays level, his legs swing a little over the drop. His hands
-		# stay where they are, so his arms take it up.
+		# He rides it from his seat: his back sways, his head stays level, his
+		# legs swing a little over the drop. His hands stay where they are, so
+		# his arms take it up.
 		rig.nudge("spine", sway.y * 0.5, 0.0, sway.x * 0.5)
 		rig.nudge("chest", sway.y * 0.5, 0.0, sway.x * 0.5)
 		rig.nudge("head", -sway.y * TrooperRig.HEAD_LEVEL, 0.0, -sway.x * TrooperRig.HEAD_LEVEL)
@@ -450,9 +447,8 @@ class DoorSeat extends Node3D:
 		rig.nudge("r_calf", legs.y)
 		# His right hand on the door beside him, the way a man holds a door
 		# frame: the palm forward on its inner face, the fingers up it, the
-		# thumb hooked round its edge. (v0.59.1. The palm used to be turned
-		# sideways onto the edge's end, which bent the wrist 56 degrees.
-		# Casper: "crooked in a weird way".)
+		# thumb hooked round its edge. (With the palm turned sideways onto the
+		# edge's end the wrist bends 56 degrees.)
 		# (His elbows are turned the way his arms bend: TrooperRig.hinged.)
 		rig.hinged = {"l": true, "r": true}
 		var up_edge := Vector3(-EDGE_LEAN, 1.0, 0.0).normalized()           # up the door's face
@@ -468,8 +464,8 @@ class DoorSeat extends Node3D:
 		rig.carry = "away" if small else ""
 		# His rifle across his thighs, muzzle to his left, flat on its side
 		# with its top to his belly, so the grip lies along the top of his
-		# right thigh. (It was rolled 70 degrees and 3.5 cm lower. Casper:
-		# "the handle of his gun is inside his leg".)
+		# right thigh. (Rolled 70 degrees and 3.5 cm lower, the grip is inside
+		# his leg.)
 		var lh := rig.bone_pos("l_thigh")
 		var lk := rig.bone_pos("l_calf")
 		var rh := rig.bone_pos("r_thigh")
@@ -592,9 +588,9 @@ static func gunship(party: Array, lively := false) -> Node3D:
 			rig.pose = "strap"
 			rig.head_turn = float(spot[3])
 			rig.snap_pose()
-			# His free hand: up and a little out to that side, just in front of him.
-			# (v0.47.1: higher and further out than it was, so he hangs from it
-			# with an open elbow instead of holding a fist by his ear.)
+			# His free hand: up and a little out to that side, just in front of him,
+			# high and far enough out that he hangs from it with an open elbow and
+			# doesn't hold a fist by his ear.
 			var hand := rig.transform * Vector3(0.3, 1.75, 0.28)
 			var st := _strap(straps)
 			st["rig"] = rig
@@ -644,15 +640,14 @@ static func set_lamp(ship: Node3D, go: float) -> void:
 	(ship.get_meta("lamp_mat") as StandardMaterial3D).albedo_color = c.lerp(Color.WHITE, 0.25)
 
 
-## A jolt now and then (v0.69.1; Casper: "make it look like the LAAT isnt
-## steady"): the air drops her and catches her again. JOLTS: when, on the
-## ride's own clock (it starts again after JOLT_LOOP seconds), how hard (0 to
-## 1), and which way it knocks her over and nose down (-1 to 1). The hard ones
-## fall where we are in the bay with the men and where we look in at them
-## through her door; the close-ups get light ones. They come at no regular
-## time, and few of them (v0.76.1: a dozen at even gaps set the men bobbing
-## to a beat). JOLT_DROP, JOLT_ROLL,
-## JOLT_PITCH: how far the hardest drops her (metres) and turns her (degrees).
+## A jolt now and then, so that she isn't steady: the air drops her and catches
+## her again. JOLTS: when, on the ride's own clock (it starts again after
+## JOLT_LOOP seconds), how hard (0 to 1), and which way it knocks her over and
+## nose down (-1 to 1). The hard ones fall where we are in the bay with the men
+## and where we look in at them through her door; the close-ups get light ones.
+## They come at no regular time, and few of them (a dozen at even gaps sets the
+## men bobbing to a beat). JOLT_DROP, JOLT_ROLL, JOLT_PITCH: how far the hardest
+## drops her (metres) and turns her (degrees).
 ## All of it comes off the shot's clock, so a shot replays the same.
 const JOLTS := [
 	[1.3, 0.5, 0.7, -0.5],
@@ -665,17 +660,15 @@ const JOLT_LOOP := 27.0
 const JOLT_DROP := 0.06
 const JOLT_ROLL := 1.7
 const JOLT_PITCH := 0.8
-## What the men aboard do about her. No two men do the same, or at the
-## same time (v0.76.1; Casper: "dont make them all bop at the same time" and
-## "make it look less programmed or robotic"): every number below is the
-## middle of what each man has of it, and what he does on his own drifts
-## and happens at no regular time (_drift, _stood). Degrees: how far a man's
-## legs lean against the deck and how far his back goes on after them (parts
-## of the deck's own tilt), how late his back is (seconds), how far his hips
-## slide when he changes the leg he stands on, his soft knees and how much
-## further the one he is not standing on eases, how far out each boot stands
-## (metres), and what the hardest jolt does to his knees and to his back (to
-## the one man in a few whose knees take it: most take it in the back).
+## What the men aboard do about her. No two men do the same, or at the same
+## time: every number below is the middle of what each man has of it, and what he
+## does on his own drifts and happens at no regular time (_drift, _stood).
+## Degrees: how far a man's legs lean against the deck and how far his back goes
+## on after them (parts of the deck's own tilt), how late his back is (seconds),
+## how far his hips slide when he changes the leg he stands on, his soft knees
+## and how much further the one he is not standing on eases, how far out each
+## boot stands (metres), and what the hardest jolt does to his knees and to his
+## back (to the one man in a few whose knees take it: most take it in the back).
 const BODY_LEGS := 0.32
 const BODY_BACK := 0.28
 const BODY_LATE := 0.36
@@ -739,10 +732,10 @@ static func _held(age: float, on: float, hold: float, off: float) -> float:
 	return smoothstep(0.0, on, age) * (1.0 - smoothstep(on + hold, on + hold + off, age))
 
 
-## How a man takes a knock (0 to 1 and back): quick to give, slower to
-## come back, and he does not ring like a spring (v0.76.1: a bounce is what
-## made them look wound up). `peak`: seconds until the most of it. `over`:
-## how far he comes back past where he was before he settles (0 to 0.3).
+## How a man takes a knock (0 to 1 and back): quick to give, slower to come back,
+## and he does not ring like a spring (a bounce makes him look wound up).
+## `peak`: seconds until the most of it. `over`: how far he comes back past where
+## he was before he settles (0 to 0.3).
 static func _took(age: float, peak: float, over := 0.0) -> float:
 	if age <= 0.0:
 		return 0.0
@@ -829,15 +822,14 @@ static func ride(ship: Node3D, t: float, at := Vector3.ZERO, bank := 0.0, dive :
 		var fwd := Vector3(sin(yaw), 0, cos(yaw))
 		var left := Vector3(cos(yaw), 0, -sin(yaw))
 		var seed := rig.position.x * 5.0 + rig.position.z * 3.0
-		# The stiff body of old, all of him leaning as one piece from his
-		# feet: a close-up that was tuned on it still asks for it.
+		# The stiff body, all of him leaning as one piece from his feet: a
+		# close-up that was tuned on it asks for it.
 		var own := Vector3(sin(t * 1.3 + rig.position.z * 3.0), 0, sin(t * 1.05 + rig.position.x * 2.0 + rig.position.z)) * deg_to_rad(1.2)
 		var w := against + own
 		h["stiff"] = Vector2(rad_to_deg(w.dot(fwd)), rad_to_deg(w.dot(left)))
 		h["stiff_hand"] = X * ((h.hand as Vector3) + Vector3(-w.z, 0, w.x) * 1.1)
-		# A body that gives (v0.69.1). His legs lean against the deck and his
-		# back goes on after them, later. How much, how late and at what
-		# pace is each man's own (v0.76.1).
+		# A body that gives. His legs lean against the deck and his back goes on
+		# after them, later. How much, how late and at what pace is each man's own.
 		var late := 0.02 + 0.26 * _own(seed * 1.9)
 		var much := 0.7 + 0.6 * _own(seed * 2.7)
 		var pace := 0.75 + 0.55 * _own(seed * 6.1)
@@ -937,15 +929,13 @@ static func ride(ship: Node3D, t: float, at := Vector3.ZERO, bank := 0.0, dive :
 
 # ---------------------------------------------------------------- lock and load
 
-## Lock and load (v0.47; Casper, Dec 21, off the 2003 Clone Wars ARC trooper
-## scene he sent): between the gunship coming out of the cloud and the look
-## in at the men, four close-ups of them getting ready. v0.47.1 (Casper's
-## notes on the first cut): a helmet comes up and round in one move, a wrist
-## comlink is switched off with one tap, a rifle is turned over and looked
-## at, a hand closes on a strap. Everything moves the way a joint does: slow
-## out, slow in (TrooperRig.ease), the head a little behind the hands.
-## v0.47.2 (his notes on that): the comlink is the model's own, on the right
-## forearm; the rifle comes up and rolls over in one move.
+## Lock and load, after the ARC trooper scene in the 2003 Clone Wars: between the
+## gunship coming out of the cloud and the look in at the men, four close-ups of
+## them getting ready. A helmet comes up and round in one move, a wrist comlink
+## (the model's own, on the right forearm) is switched off with one tap, a rifle
+## comes up and rolls over in one move to be looked at, a hand closes on a strap.
+## Everything moves the way a joint does: slow out, slow in (TrooperRig.ease),
+## the head a little behind the hands.
 ## LOAD_CUTS is when each one ends, in seconds from the first; LOAD_CAST is
 ## who plays it (places in SPOTS, the first one aboard).
 const LOAD_CUTS := [1.5, 3.4, 6.1, 7.4]
@@ -962,13 +952,12 @@ const LOOK_UP := [1.5, 2.3]   ## ...and when he looks up from it to his men, if 
 ## presses. Like the straps, they are placed after the clones are posed
 ## (process_priority 10).
 class Kit extends Node3D:
-	## The clone model's own comlink (v0.47.2; Casper: "theres a commlink on
-	## his other arm already there, use that one instead"): a raised pad on the
-	## RIGHT forearm, on the bone's -Z side, with six buttons in two columns
-	## at its wrist end and one small square at its elbow end. Measured from
-	## the model's own vertices (ztest/pad3): [how far along the forearm from
-	## the elbow, in forearm lengths; metres across it (the bone's Y); metres
-	## out from the bone], each the middle of that square's face.
+	## The clone model's own comlink: a raised pad on the RIGHT forearm, on the
+	## bone's -Z side, with six buttons in two columns at its wrist end and one small
+	## square at its elbow end. Measured from the model's own vertices (ztest/pad3):
+	## [how far along the forearm from the elbow, in forearm lengths; metres across
+	## it (the bone's Y); metres out from the bone], each the middle of that square's
+	## face.
 	const ARM := "r"
 	const LIGHT_AT := [0.480, 0.00225, 0.04155]    # the small square: its light
 	const BUTTON_AT := [0.782, 0.01045, 0.0297]    # the button he presses (middle row, the column nearer the camera)
@@ -1183,10 +1172,9 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 			var over := TrooperRig.ease(tb, 0.16, TAP_AT - 0.12)         # his hand comes over the set
 			var push := TrooperRig.ease(tb, TAP_AT - 0.12, TAP_AT) * (1.0 - TrooperRig.ease(tb, TAP_AT + 0.1, TAP_AT + 0.3))
 			var away := TrooperRig.ease(tb, TAP_AT + 0.18, 1.8)           # and comes off it again
-			# His finger comes out as his hand comes up (v0.47.3; Casper: "he
-			# reaches for it with his finger extended instead of extending his
-			# finger as he is reaching up"): a loose hand at his side, the
-			# index straightening and the rest closing over the reach.
+			# His finger comes out as his hand comes up, not before: a loose hand
+			# at his side, the index straightening and the rest closing over the
+			# reach.
 			var out := TrooperRig.ease(tb, 0.3, TAP_AT - 0.2)
 			var eased := TrooperRig.ease(tb, TAP_AT + 0.3, 1.7)           # and his hand goes loose again as it comes away
 			var wait_at := L * Vector3(0.22, 1.1, 0.36)                  # where that hand starts, low at his side
@@ -1196,7 +1184,7 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 			var tip := wait_at.lerp(above, over * (1.0 - 0.42 * away))
 			# The finger comes down onto the button at a slant, from his wrist's
 			# end of the pad and a little from in front, palm to the pad: the
-			# wrist stays near straight. ("his hand is crooked at a weird angle".)
+			# wrist stays near straight.
 			var slide := (-pad.basis.x * 0.85 - pad.basis.z * 0.5).normalized()
 			var finger := (slide * cos(TAP_SLANT) - pad.basis.y * sin(TAP_SLANT)).normalized()
 			var loose := L.basis * Vector3(-0.55, 0.45, 0.25)             # (his hand's own line as it hangs)
@@ -1221,11 +1209,10 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 			s.look(eye + Vector3(0, bob, 0), L * Vector3(-0.06, 1.3, 0.2).lerp(Vector3(0.02, 1.62, 0.04), said), -3.0)
 		2:
 			# His rifle: one move brings it up from the ready to his visor and
-			# over onto its side as it comes (v0.47.2; Casper: "he raises it and
-			# then checks instead of doing it at the same time"); he turns it
-			# over the other way; and it goes back down, righting itself as it
-			# drops. Each move is one easing for his hands, the rifle's roll
-			# and his head together, his head a beat behind.
+			# over onto its side as it comes; he turns it over the other way; and
+			# it goes back down, righting itself as it drops. Each move is one
+			# easing for his hands, the rifle's roll and his head together, his
+			# head a beat behind.
 			# (Where his gun hand's fist is, in his own space; the way the
 			# barrel points; how far the rifle is rolled.)
 			var at := [-0.35, 0.85, 1.15, 1.75, 1.95, 2.75]
@@ -1267,9 +1254,8 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 			rig.act = {"gun": way.normalized(), "gun_roll": roll, "g_fist": L * fist, "g_elbow": Vector3(-0.8, -0.55, -0.2)}
 			# His gun hand lies on the grip (the rig sees to that). His front
 			# hand is under the fore-end, palm up to it, fingers across and
-			# round its far side (v0.47.3; Casper: "still isnt holding his
-			# rifle correctly at the front"). It turns with the rifle as far
-			# as a wrist goes, and past that the rifle turns in the hand.
+			# round its far side. It turns with the rifle as far as a wrist
+			# goes, and past that the rifle turns in the hand.
 			var G := rig.act_gun()
 			var barrel := (G.basis * Vector3.FORWARD).normalized()
 			var wrist := Basis(barrel, deg_to_rad(clampf(roll, FORE_TURN[0], FORE_TURN[1]) - roll)) * G.basis
@@ -1281,10 +1267,9 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 		_:
 			# A hand closes on a strap: it comes up behind the bar where the
 			# bar hangs, goes onto it palm first with the fingers open, and
-			# closes; then he takes his weight on it. (v0.47.3; Casper: "hand
-			# misses the bit where hes supposed to grab and then it teleports
-			# into his hand". It used to reach for where it holds the strap at
-			# rest, which is not where the strap hangs with nobody on it.)
+			# closes; then he takes his weight on it. (Where he holds the
+			# strap at rest is not where it hangs with nobody on it: a hand
+			# that reaches for that misses the bar.)
 			var grab := 0.66
 			if tb < grab or not h.has("grab_at"):
 				var loose: Array = straps.free_at(h)
@@ -1323,9 +1308,9 @@ const RIFLE_ROLL := [-52.0, 36.0]
 ## FORE_MID, its corners rounded by FORE_ROUND. From z -0.18 forward the
 ## stock's other arm hangs below that, down to y -0.055, with open space
 ## between the two; only from z -0.02 to -0.18 is there nothing under the
-## rails. (v0.47.1 held it at z -0.2, in among the stock's arms; v0.47.2 put
-## the hand's bones, not its palm, on the rails, so the hand you see stood in
-## them. Casper: "still isnt holding his rifle correctly at the front".)
+## rails. (At z -0.2 the hand is in among the stock's arms. And it is the palm
+## that goes on the rails: with the hand's bones there, the hand you see stands
+## in them.)
 const FORE_Z := -0.1
 const FORE_MID := Vector2(0.0, 0.025)
 const FORE_HALF := Vector2(0.027, 0.043)
@@ -1347,10 +1332,7 @@ const COMLINK_FACE := Vector3(-0.35, 0.6, 0.7)
 # ---------------------------------------------------------------- life in the bay
 
 ## Who does more than hang on (places in SPOTS, the first of them aboard):
-## one looks down and shuffles his feet, one has his rifle at the high ready
-## (v0.47.2; Casper: "just make him hold onto the ship but like twiddle his
-## feet while looking down" and "one of them have their rifle in a high ready
-## position while holding on").
+## one looks down and shuffles his feet, one has his rifle at the high ready.
 const FEET_CAST := [5, 3, 1]
 const READY_CAST := [3, 4, 1]
 
@@ -1358,9 +1340,8 @@ const READY_CAST := [3, 4, 1]
 ## looks along his men, the man by the door leans to look out, one shuffles
 ## his feet, one holds his rifle high. `since` is how long ago the lamp went
 ## green (negative before it does): then each man, in his own time and at
-## his own pace, looks round to the door he is about to go out of. (v0.47.1
-## turned every head in the lamp's own fifth of a second. Casper: "they all
-## snap to look and snap into holding it properly".)
+## his own pace, looks round to the door he is about to go out of. (Every head
+## turned in the lamp's own fifth of a second is one big snap.)
 static func _bay_life(ship: Node3D, t: float, since: float) -> void:
 	var straps: Straps = ship.get_meta("straps")
 	var X := ship.global_transform if ship.is_inside_tree() else ship.transform
@@ -1386,8 +1367,7 @@ static func _bay_life(ship: Node3D, t: float, since: float) -> void:
 		elif role == "feet":
 			# Head down, watching his own boots: one comes up onto its toe,
 			# turns its heel out and back once, and settles; a pause; then the
-			# other. Slow, and one easing each (v0.47.3; Casper: "looks a
-			# little weird lets see if we can smooth that out").
+			# other. Slow, and one easing each.
 			var boot := t / FEET_EVERY + seed * 0.13
 			var k := "r" if fposmod(boot, 2.0) < 1.0 else "l"
 			var at := fposmod(boot, 1.0) * FEET_EVERY
@@ -1395,8 +1375,8 @@ static func _bay_life(ship: Node3D, t: float, since: float) -> void:
 			var heel := sin(clampf((at - 0.6) / 1.9, 0.0, 1.0) * TAU) * TrooperRig.ease(at, 0.6, 1.1) * (1.0 - TrooperRig.ease(at, 2.0, 2.5)) * (1.0 - ready)
 			var side := 1.0 if k == "l" else -1.0
 			if rig.loose > 0.0:
-				# (His boots are planted now, v0.69.1: the one that comes up
-				# turns on its toe, and his knee comes forward by itself.)
+				# (His boots are planted: the one that comes up turns on its toe,
+				# and his knee comes forward by itself.)
 				rig.heel = {k: Vector2(FEET_HEEL.x * up, FEET_HEEL.y * heel)}
 				rig.over_w = 0.0
 			else:
@@ -1453,11 +1433,9 @@ static func _fore_at(palm: Vector3) -> Vector3:
 
 ## One hand on his strap, his rifle in the other at the high ready: his
 ## upper arm down by his side, forearm up and forward, the rifle running on
-## from his forearm with its muzzle up. It stays there to the end (v0.47.3;
-## Casper: "he puts it down when it begins to land, thats not what I want he
-## can keep it up"), and it is never still (v0.47.4; Casper: "his gun doesn't
-## move it stays perfectly still". His fist was a fixed point of the ship, so
-## while he leaned and breathed the rifle stood like a post):
+## from his forearm with its muzzle up. It stays there to the end, also as she
+## begins to land, and it is never still (with his fist at a fixed point of the
+## ship the rifle stands like a post while he leans and breathes):
 ## - his arm goes with his body as he leans against the deck's roll;
 ## - the rifle is a weight on the end of that arm, so its muzzle swings a
 ##   beat behind the ship, and rises and falls with his breathing;
@@ -1495,29 +1473,27 @@ static func _high_ready(rig: TrooperRig, L: Transform3D, t: float, ready := 0.0)
 ## officer takes the first place, at the front of the bay, and the first
 ## close-up), cut ("full" or "classic": see style()).
 ##
-## "full" (v0.47, recut in v0.47.1 on Casper's notes): she comes out of the
-## cloud towards us (A), the men lock and load in four close-ups (L), we are
-## in the bay with them, moving up it from the back (C), and then one last
-## shot with no cut in it (E): close on the men through her open door, the
-## lamp goes green, the camera pulls straight back until the whole gunship
-## is in the frame, and she banks away and sinks into the white.
+## "full": she comes out of the cloud towards us (A), the men lock and load in
+## four close-ups (L), we are in the bay with them, moving up it from the back
+## (C), and then one last shot with no cut in it (E): close on the men through
+## her open door, the lamp goes green, the camera pulls straight back until the
+## whole gunship is in the frame, and she banks away and sinks into the white.
 ## FULL_CUTS is how long A, C and E run, in seconds (L is LOAD_CUTS).
 const FULL_CUTS := [3.8, 5.2, 10.2]
 ## Into the last shot: when the lamp goes green, when the camera starts to
 ## pull back and has finished, and when she starts down. (Green is a second
 ## before the pull, so the men have come round to it by then: see _bay_life.)
 const E_GREEN := 3.3
-## How fast the full ride plays against the times written here (v0.47.3;
-## Casper: "I watched this at 1.25x speed and it looks much better so lets
-## rock with that from now on"). Every time in this file is still the ride's
-## own clock; only drop() and drop_length() know about the pace.
+## How fast the full ride plays against the times written here. Every time in
+## this file is still the ride's own clock; only drop() and drop_length() know
+## about the pace.
 const PACE := 1.25
 const E_PULL := [4.3, 7.0]
 const E_DIVE := 6.5
 
-## "classic" (v0.46.3): she comes out of the cloud (A), we look in through
-## her door (B) and from the back of the bay (C), the lamp goes green and she
-## dives back into the white (D). DROP_CUTS is when each ends, in seconds.
+## "classic": she comes out of the cloud (A), we look in through her door (B) and
+## from the back of the bay (C), the lamp goes green and she dives back into the
+## white (D). DROP_CUTS is when each ends, in seconds.
 const DROP_CUTS := [3.8, 9.4, 15.4, 18.6]
 
 
@@ -1553,17 +1529,15 @@ static func _mood(s: CineShot, ship: Node3D, close: float, look: Dictionary = Ci
 	s.sun.shadow_blur = 1.6
 
 
-## The other gunships of a flight (Casper, Dec 23: "if i bring two dets I
-## want two LAAT's to appear, dont need the close ups of locking and loading
-## for both of them, just one, but id like to see the other LAAT's flying").
+## The other gunships of a flight, one for each detachment besides ours. They
+## get no close-ups of locking and loading, we only see them fly.
 ## Where each one flies off ours, in her space (x to her starboard, z aft),
-## shot by shot: behind her as she comes out of the cloud (A), off her beams
-## ahead of her beams where the open doors show them from the back of the
-## bay (C, and the close-ups), and for the last shot (E) first where the
-## camera, looking in through her starboard door, sees one past the men
-## (WING_E), then, as it pulls back and she fills the frame, up over her roof
-## in a line (WING_OVER). Three at most: the fourth gunship and on are lost
-## in the cloud.
+## shot by shot: behind her as she comes out of the cloud (A), ahead of her
+## beams where the open doors show them from the back of the bay (C, and the
+## close-ups), and for the last shot (E) first where the camera, looking in
+## through her starboard door, sees one past the men (WING_E), then, as it pulls
+## back and she fills the frame, up over her roof in a line (WING_OVER). Three
+## at most: the fourth gunship and on are lost in the cloud.
 const WING_A := [Vector3(-24.0, 4.0, 30.0), Vector3(27.0, -2.0, 52.0), Vector3(-6.0, 8.0, 78.0)]
 const WING_C := [Vector3(-14.0, 1.0, -32.0), Vector3(15.0, 2.5, -36.0), Vector3(-26.0, 5.0, -52.0)]
 const WING_E := [Vector3(-32.0, -1.3, -13.0), Vector3(-46.0, 7.5, 22.0), Vector3(-60.0, 8.6, -20.0)]
@@ -1587,9 +1561,7 @@ const SAYS_HOLD := 1.2
 ##   others   the parties of the other ones ([[trooper, ...], ...]; a missing
 ##            one is filled with our own men's look)
 ##   from     "comlink": the ride starts at the close-up of the leader shutting
-##            his comlink off, as if they had heard it all (Casper, Dec 23:
-##            "start that scene from the commlink instead to make it seem like
-##            they heard everything")
+##            his comlink off, as if they had heard it all
 ##   heard, heard_from   a line that comes in over the set first, and the
 ##            trooper who says it ({}: nobody is named)
 ##   says     what the leader says to his men once it is off, over his head
@@ -1620,7 +1592,7 @@ static func drop(opts: Dictionary) -> CineShot:
 	var s := CineShot.new()
 	s.holds = false
 	s.length = (end - skip) / PACE
-	# What the sky is doing over this world (v0.55): see CineWeather.
+	# What the sky is doing over this world: see CineWeather.
 	var look := CineWeather.look(String(opts.get("look", "day")))
 	var sky_mat := sky(s, look)
 	var clouds := Clouds.new(1.0, look)
@@ -1766,8 +1738,7 @@ static func drop(opts: Dictionary) -> CineShot:
 	return s
 
 
-## The v0.46.3 ride, kept as it was (Casper: "keep the current LAAT scene as
-## a backup in case we need to revert to it").
+## The "classic" ride: see style().
 static func _drop_classic(opts: Dictionary) -> CineShot:
 	var s := CineShot.new()
 	s.holds = false

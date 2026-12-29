@@ -1,11 +1,9 @@
 extends RefCounted
-## Three of the clips a man stands with were taken from somebody who had one
-## leg far out to his side, stiff, on its toe (his ankles 0.58 m apart, one of
-## them 7 cm up), whatever his hands were doing. (Casper, Dec 28: "there is
-## also a trooper hitting the stanky leg to the left".) They keep their hands,
-## their heads and their backs, and stand on the legs of a clip that stands the
-## way people do. Done once, on the clips everybody shares: nobody has the
-## old legs any more.
+## Three of the clips a man stands with have one leg far out to his side, stiff,
+## on its toe (his ankles 0.58 m apart, one of them 7 cm up), whatever his hands
+## are doing. They keep their hands, their heads and their backs, and stand on
+## the legs of a clip that stands the way people do. Done once, on the clips
+## everybody shares.
 
 const STANDS := {"life/datapad": "walk/reading", "life/typing": "walk/reading", "life/sip": "walk/reading"}
 const LEGS := ["Thigh", "Calf", "Foot", "Toe0"]

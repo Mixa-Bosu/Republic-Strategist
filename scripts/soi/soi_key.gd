@@ -2,9 +2,7 @@ class_name SoiKey
 extends Node3D
 ## The 496th's shutdown key: a round plate with a handle behind it, as big as a
 ## fist. Its plate goes flat on a droid's back, between the shoulders, and the
-## droid shuts down on its feet. (Casper, Dec 28: "can we make it so that they
-## are given a device by the 496th that can turn droids off if you press it
-## against their chest at the back?")
+## droid shuts down on its feet.
 ##
 ##   var k := SoiKey.new()                 ready: an amber ring of light
 ##   k.works()                             pressed: white, then green, then ready again
@@ -120,9 +118,9 @@ static func palm(s := "r") -> Transform3D:
 ## Under his belt, at his left behind the hip, where neither his leg nor his arm
 ## comes past, clear of a backpack that swings as he runs and of a pistol at his
 ## hip: a round holder on a loop round the belt, and the key flat in it, the
-## handle outwards. (It hung beside his leg at first, off him. Casper, Dec 28:
-## "it clips through his leg".) Metres on a man of our build: degrees round from
-## his left side to his back, how high, and from the middle of him to the holder.
+## handle outwards. (Hung beside his leg it clips through it.) Metres on a man of
+## our build: degrees round from his left side to his back, how high, and from
+## the middle of him to the holder.
 const HANGS := Vector3(48.0, 0.985, 0.150)
 const KAMA := 0.006              ## (and the cloth of a kama)
 const TAKEN := 60.0              ## degrees his fist comes at it from above

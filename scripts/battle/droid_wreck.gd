@@ -1,11 +1,11 @@
 class_name DroidWreck
 extends Node3D
-## A battle droid coming to pieces (v0.61). The moment it is shot down its
-## model is swapped for a dozen stiff pieces (head, body, upper arms,
-## forearms, thighs, shins), cut from its own mesh, in the pose it was in.
-## Some joints hold and some give: it folds up like the string-cut puppets in
-## the shows, and its head may go its own way. When the pieces have settled
-## they are left lying as plain meshes.
+## A battle droid coming to pieces. The moment it is shot down its model is
+## swapped for a dozen stiff pieces (head, body, upper arms, forearms, thighs,
+## shins), cut from its own mesh, in the pose it was in. Some joints hold and
+## some give: it folds up like the string-cut puppets in the shows, and its head
+## may go its own way. When the pieces have settled they are left lying as plain
+## meshes.
 ##
 ## The cutting is done once per kind of droid (cut(), called while a battle
 ## loads) and shared by every droid of that kind; the paint comes from the

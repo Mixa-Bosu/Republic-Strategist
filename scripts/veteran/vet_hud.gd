@@ -1,12 +1,11 @@
 class_name VetHud
 extends CanvasLayer
 ## What is on the glass in the playable parts of the Christophsis chapter, in
-## the game's blue glass (Casper, Dec 25: "the filter UI, the UI for the sniper
-## run timing and the objective need to be redone to fit with the UI style"):
-## the goal at the top left, as in a ground battle; the filters at the bottom
-## left, a leaning pane with each man's bust; the sniper at the bottom right, a
-## sight that runs empty; radio lines at the bottom, one prompt over them, and
-## what happens to the whole picture (a hit, a black-out, a fade).
+## the game's blue glass: the goal at the top left, as in a ground battle; the
+## filters at the bottom left, a leaning pane with each man's bust; the sniper
+## at the bottom right, a sight that runs empty; radio lines at the bottom, one
+## prompt over them, and what happens to the whole picture (a hit, a black-out,
+## a fade).
 ##
 ##   hud.goal("Reach the lift", "12 m")
 ##   hud.filters([["You", 71], ["Halves", 66]])
@@ -547,8 +546,8 @@ func black(on := true) -> void:
 
 ## As big as the rest of the game's words, whatever it is drawn into. The
 ## picture of a scene has as many pixels as the screen and the quality ask for:
-## on a small one everything here came out twice as big, on a large one half
-## (Casper, Dec 28: "Why is the UI for filters so big").
+## unscaled, everything here comes out twice as big on a small one and half as
+## big on a large one.
 func _fits() -> void:
 	if not is_inside_tree():
 		return

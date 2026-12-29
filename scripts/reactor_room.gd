@@ -1,11 +1,10 @@
 class_name ReactorRoom
 extends RefCounted
-## The Mixoo-1's reactor room (v0.57, Casper: "we can get to work on ... the
-## reactor room"), behind the hangar's ENGINE ROOM door that used to be
-## sealed: the core in the middle over a glowing pit, a rail and a walkway all
-## round it, the engineer's desk, generators, coolant pipes and a gallery up
-## the walls. Built in the hangar's own space (its deck is y 0), on its own
-## light layer so the hangar's lamps stay out of it.
+## The Mixoo-1's reactor room, behind the hangar's ENGINE ROOM door: the core in
+## the middle over a glowing pit, a rail and a walkway all round it, the
+## engineer's desk, generators, coolant pipes and a gallery up the walls. Built
+## in the hangar's own space (its deck is y 0), on its own light layer so the
+## hangar's lamps stay out of it.
 
 const X := Vector2(-11.5, 0.5)      # inside walls
 const Z := Vector2(ShipDecks.HG_BACK + 0.4, ShipDecks.HG_BACK + 12.2)
@@ -51,7 +50,7 @@ static func build(deck: Node3D, back: float, info: Dictionary) -> void:
 	for e in [[Vector3(X.x, 0, Z.x), Vector3(d0 - 0.14, 0, Z.x), Vector3.BACK], [Vector3(d1 + 0.14, 0, Z.x), Vector3(X.y, 0, Z.x), Vector3.BACK],
 			[Vector3(X.x, 0, Z.x), Vector3(X.x, 0, Z.y), Vector3.RIGHT], [Vector3(X.y, 0, Z.x), Vector3(X.y, 0, Z.y), Vector3.LEFT]]:
 		ShipKit.wall(root, "WallAstra_Straight_Flat", e[0], e[1], e[2], "engine_wall", 3.4, 4.0)
-	RangeRoom.doorway(root, info, wall)                  # (v0.237: the back wall has the firing range's door in it)
+	RangeRoom.doorway(root, info, wall)                  # (the back wall has the firing range's door in it)
 	# (over the door: plates, from its casing up to where the tops begin)
 	var over := DOOR_H + 0.17
 	ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(d0 - 0.16, over, Z.x + 0.1), Vector3(d1 + 0.16, over, Z.x + 0.1), Vector3.BACK, "engine_wall", 3.4 - over, 1.0, 1.9)
@@ -87,8 +86,8 @@ static func build(deck: Node3D, back: float, info: Dictionary) -> void:
 		ShipKit.ceiling_panel(root, e, 1.6, 0.5, Color("ffd2a0"), 1.4)
 	ShipKit.probe(root, mid + Vector3(0, H / 2.0, 0), Vector3(w + 0.2, H + 0.2, l + 0.2), Color("8497b0"), 0.6)
 
-	# Who's on duty: Plasma, once you're aboard the Mixoo-1 (v0.58.1). He
-	# watches the core from beside the desk.
+	# Who's on duty: Plasma, once you're aboard the Mixoo-1. He watches the core
+	# from beside the desk.
 	info.duty = {"who": "plasma", "at": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, DESK + Vector3(-1.75, 0, 0.1))).origin,
 		"face": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, CORE)).origin, "anim": "gest/idle_neutral", "layer": LAYER, "room": "reactor"}
 	RoomDressing.add_stops(info, deck, [
@@ -302,7 +301,7 @@ static func _louvres(n: Node3D, at: Vector3, size: Vector2, count: int, slats: M
 
 ## The door between hangar and reactor room; its leaf slides left.
 static func _door(deck: Node3D, root: Node3D, back: float, info: Dictionary) -> void:
-	# v0.81: modelled leaves and casing, its name on a lit board.
+	# Modelled leaves and casing, its name on a lit board.
 	var at := Vector3(DOOR_X, 0, back + 0.11)
 	var leaves := ShipKit.door(deck, root, "Reactor", at, DOOR_W, Color("6f7780"), Color("7d8288"), GLOW, 1 | 1 << (LAYER - 1))
 	ShipKit.board(deck, "Board12", "REACTOR", Vector3(DOOR_X, DOOR_H + 0.44, back - 0.3), 0.0, Color("ffc85a"), 1.55)

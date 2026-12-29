@@ -1,12 +1,8 @@
-# The broadcast (Casper, Dec 26): "Hunker is talking to Chime and Vale in the
-# command hub, in the background the republic all station comms are playing, and
-# Hunker overhears the name of the venator he hates ... seized by the
-# separatists and was being used to fool republic forces into believing its a
-# friendly, before opening fire ... now that it's owned by the separatists he is
-# "legally" allowed to open fire on it, however Minks butts in and tells him
-# that will not be happening ... Reluctantly, Hunker agrees ... and talks himself
-# through his thoughts eventually being satisfied if he claims it back for the
-# republic, he just wants to fix the venator himself". Then the first lead.
+# The broadcast. Hunker is talking to Chime and Vale in the command hub when the
+# all-stations comms name the Venator he hates, the Emberwake: the Separatists
+# have seized her, and she passes for a friendly until she opens fire. He'd be
+# glad to fire on her at last, Minks won't have it, and Hunker talks himself
+# round to taking her back and mending her himself. Then the first lead.
 # It opens where she did it last: over Umbara, on the 38th's own radio.
 [music stop 1]
 [cine hail ship=venator]

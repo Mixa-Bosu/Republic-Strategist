@@ -1,11 +1,10 @@
 class_name OverheadBox
 extends Sprite3D
-## A small dialogue box over a clone's head, in the room itself (v0.63,
-## Casper: "like the textbox as they speak to you, but just in 3d above their
-## head and smaller without their headshot there"). It turns to face you, its
-## letters come one by one with his hum (Speech), and it stays easy to read
-## from about a metre to six; further off it's only "...", so you know
-## somebody is talking.
+## A small dialogue box over a clone's head, in the room itself: like the one
+## when you speak to him, but in 3D, smaller and without his portrait. It turns
+## to face you, its letters come one by one with his hum (Speech), and it stays
+## easy to read from about a metre to six; further off it's only "...", so you
+## know somebody is talking.
 
 const PX := 0.00125          # metres a pixel (the box is drawn at twice its size)
 const SIZE := Vector2i(400, 200)

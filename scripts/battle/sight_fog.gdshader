@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-// Ground none of your men can see lies in shade (v0.97, SightView). One quad
-// over the whole picture: it works out from the depth where on the field each
-// pixel stands and looks its tile up in a small map, one texel a tile.
+// Ground none of your men can see lies in shade (SightView). One quad over the
+// whole picture: it works out from the depth where on the field each pixel
+// stands and looks its tile up in a small map, one texel a tile.
 
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D seen : filter_linear, repeat_disable, hint_default_white;
@@ -14,8 +14,8 @@ uniform vec3 line = vec3(0.31, 0.76, 1.0);
 uniform sampler2D lit : filter_linear, repeat_disable, hint_default_black;
 uniform float glow = 0.0;                        // at night: how much of the shade a lamp takes away
 uniform float thick = 0.60;                      // how much of the unseen ground the shade hides
-// A storm (v0.105, FieldAir): the shade is blowing sand, snow or fog, and a
-// little of it hangs over what your men can see as well.
+// A storm (FieldAir): the shade is blowing sand, snow or fog, and a little of
+// it hangs over what your men can see as well.
 uniform float veil = 0.0;
 uniform float blow = 0.0;                        // 0 = no storm, 1 = the wind is up
 uniform vec2 wind = vec2(-6.0, 1.7);             // metres a second

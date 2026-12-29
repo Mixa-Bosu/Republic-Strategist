@@ -1,30 +1,30 @@
 class_name DevMenu
 extends PanelContainer
-## Developer menu (Casper, round 16): buttons that fire the game's events
-## right away so you can test them, instead of waiting for the dice.
+## Developer menu: buttons that fire the game's events right away so you can
+## test them, instead of waiting for the dice.
 ## Open it with F10 or Developer in the Esc menu.
 ## Everything here really happens in your campaign (it's saved), so test
 ## on a spare save if you care about the one you're on.
 
 signal test_requested(pid: String, rep: Array, cis: Array, sky: String)
-signal prize_test_requested(ship: String, rep: Array, organic: bool, habit: String, first: bool)   # v0.34: a boarding action on a ship's deck
-signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v0.109: a mission with several detachments
+signal prize_test_requested(ship: String, rep: Array, organic: bool, habit: String, first: bool)   # a boarding action on a ship's deck
+signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # a mission with several detachments
 signal catch_up_requested
-signal joke_requested(told: Array)      # v0.217: somebody tells one in the mess; `told` gets who
-signal cards_requested                  # v0.235: to the card table in the mess
+signal joke_requested(told: Array)      # somebody tells one in the mess; `told` gets who
+signal cards_requested                  # to the card table in the mess
 signal range_requested
-signal promotion_requested(men: Array)   # v0.160: PromotionView's list, [[man, the rank he had]]
+signal promotion_requested(men: Array)   # PromotionView's list, [[man, the rank he had]]
 signal cold_requested(what: String)     # the hunt for General Renn: "" = Cold.try_out has set where, "pick" who comes, or one scene
-signal soi_requested                    # v0.185: Soi's chapter, from the part that Soi.try_out has set
+signal soi_requested                    # Soi's chapter, from the part that Soi.try_out has set
 signal ridge_requested                  # Rook's, from the part that Ridge.try_out has set
-signal relief_requested(army_id: int)   # v0.89: down beside the regiment that called from the world this ship is at
-signal chapter_requested(what: String)   # v0.168: the veteran's chapter from this part on ("" = where it stands), or one of its scenes
-signal space_test_requested   # v0.22: open the battle map on Game.battles["test"]
+signal relief_requested(army_id: int)   # down beside the regiment that called from the world this ship is at
+signal chapter_requested(what: String)   # the veteran's chapter from this part on ("" = where it stands), or one of its scenes
+signal space_test_requested   # open the battle map on Game.battles["test"]
 
 const GS := preload("res://scripts/game_state.gd")
 const TEST_RANKS := ["private", "lance", "corporal", "sergeant", "warrant", "2lt", "lieutenant", "captain"]
 
-# Test battle setup (Casper, round 17).
+# Test battle setup.
 var _mix := {"infantry": 2, "mp": 1, "medic": 1, "arf": 1, "sniper": 1, "signaller": 1}
 var _rank_i := 3
 var _droids := 2
@@ -56,7 +56,7 @@ var _sky_btn: Button
 var _terrain := 0
 const TEST_TERRAIN := [["world", "The world's own"], ["both", "Rocks + nebula"], ["asteroids", "Asteroids"], ["nebula", "Nebula"], ["none", "Open space"]]
 
-## Test fleets for the space test battles (v0.22).
+## Test fleets for the space test battles.
 const TEST_FLEETS := [
 	{"name": "Small", "ships": ["venator", "mixoo"]},
 	{"name": "Standard", "ships": ["venator", "venator", "frigate", "mixoo"]},
@@ -461,7 +461,7 @@ func _build_test() -> void:
 	go.add_theme_color_override("font_color", UITheme.ORANGE)
 	go.disabled = n == 0
 	row2.add_child(go)
-	# Boarding test (v0.34): the same clones storm a drifting Separatist ship.
+	# Boarding test: the same clones storm a drifting Separatist ship.
 	var row3 := HBoxContainer.new()
 	row3.add_theme_constant_override("separation", 10)
 	_test_box.add_child(row3)
@@ -491,7 +491,7 @@ func _build_test() -> void:
 	board.add_theme_color_override("font_color", UITheme.ORANGE)
 	board.disabled = n == 0
 	row3.add_child(board)
-	# A mission with several detachments (v0.109): three of these squads.
+	# A mission with several detachments: three of these squads.
 	var row4 := HBoxContainer.new()
 	row4.add_theme_constant_override("separation", 10)
 	_test_box.add_child(row4)
@@ -643,7 +643,7 @@ func _meet(reg: String) -> String:
 	return "In the lockers: plain, %s." % ", ".join(Bodygroups.REGS.keys().filter(Regiments.unlocked).map(Regiments.title))
 
 
-## The regiment channels (Contacts, Dec 23).
+## The regiment channels (Contacts).
 func _channels(what: String) -> String:
 	if Game.phase != "campaign" or Prologue.active():
 		return "Not before the opening is over."
@@ -1217,7 +1217,7 @@ func _cycle_terrain() -> String:
 	return "Test battles: %s." % String(TEST_TERRAIN[_terrain][1]).to_lower()
 
 
-## Space battle skies (v0.34): the world's own, then each painting in turn.
+## Space battle skies: the world's own, then each painting in turn.
 func _cycle_sky() -> String:
 	var order: Array = [""] + SpaceSkies.SKIES.keys()
 	SpaceSkies.force = order[(order.find(SpaceSkies.force) + 1) % order.size()]
@@ -1226,7 +1226,7 @@ func _cycle_sky() -> String:
 	return "Space battles: %s sky." % label.to_lower()
 
 
-# ---- orbital defences (v0.30)
+# ---- orbital defences
 
 func _orbital_research() -> String:
 	var n := 0
@@ -1274,7 +1274,7 @@ func _orbital_raid() -> String:
 	return "Raiders arrived over %s, but nothing there can fight them in space (no ships of yours, no orbital defences)." % Game.planets[pid].name
 
 
-## Hunker's calls and orbital support (v0.33).
+## Hunker's calls and orbital support.
 func _dev_call() -> String:
 	var HK := preload("res://scripts/space/hunker_calls.gd")
 	for key in Game.battles:
@@ -1310,7 +1310,7 @@ func _dev_relief() -> String:
 	return "Needs a ship of yours in orbit over a Separatist world with no space battle running (win the space stage of a siege first)."
 
 
-# ---------------------------------------------------------------- v0.40: the first mission and Kamino
+# ---------------------------------------------------------------- the first mission and Kamino
 
 func _dev_resupply() -> String:
 	if not Prologue.step() in ["foothold", "runner"]:
@@ -1453,9 +1453,8 @@ func _dev_shield() -> String:
 	return "Needs your ships holding the orbit of a Separatist world whose planetary shield is still up."
 
 
-## A throwaway space battle against a Separatist world of this tier.
-## Your own music (Casper, Dec 18): open user://music, creating it first.
-## Chime, the Senate and the envoy (v0.30), for real in the campaign.
+## Chime, the Senate and the envoy, for real in the campaign: takes your first
+## Venator away, which calls the council.
 func _dev_lose_venator() -> String:
 	for a in Game.armies.duplicate():
 		if a.faction == Game.REPUBLIC and a.get("ship", "") == "venator":
@@ -1532,7 +1531,8 @@ func _dev_campaigns_now() -> String:
 	return "%d campaign%s finished." % [n, "" if n == 1 else "s"]
 
 
-## Casper, Dec 21: the v0.46.3 gunship ride is kept as a backup to go back to.
+## Switches the gunship ride before a ground battle between the full one and the
+## classic one.
 func _dev_ride() -> String:
 	var classic := CineLaat.style() != "classic"
 	CineLaat.set_style("classic" if classic else "full")
@@ -1541,8 +1541,8 @@ func _dev_ride() -> String:
 	return "Gunship ride: NEW. Lock and load on the way down; on the map the clones jump out and run to their places."
 
 
-## Casper, Dec 22: "variations of the LAAT scene ... depending on the
-## planet". Try any of the skies on any world.
+## The weather on the gunship ride: each world's own, then every sky in turn, on
+## any world.
 func _dev_look() -> String:
 	var order: Array = [""] + CineWeather.names()
 	CineWeather.force = String(order[(order.find(CineWeather.force) + 1) % order.size()])
@@ -1566,8 +1566,8 @@ func _reload_music() -> String:
 	return ("Playing your file: %s" % mine) if mine != "" else "Playing the game's own track (%s). No file of yours for it yet." % Sfx._music_name
 
 
-## High Command directives (v0.28): offer one now, or finish / fail the
-## accepted ones (for real, in the campaign).
+## High Command directives: offer one now, or finish / fail the accepted ones
+## (for real, in the campaign).
 func _directive(id: String, what: String) -> String:
 	var out := []
 	for o in Directives.OFFICERS:
@@ -1612,7 +1612,7 @@ func _space_test(tier: String) -> String:
 	return "Test battle over %s (%s defences)." % [Game.planets[pid].name, tier]
 
 
-## v0.98: the droid admirals' threats, one after the other.
+## The droid admirals' threats, one after the other.
 func _threat_test() -> String:
 	var ids := Threats.LINES.keys()
 	var id: String = ids[_threat % ids.size()]

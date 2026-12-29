@@ -1,11 +1,9 @@
 class_name Beside
 extends RefCounted
-## Fights beside another regiment (v0.89). Casper (Dec 22) picked "Fight
-## beside them once" for how you meet each one: a call for help, a detachment
-## of yours landed beside three of theirs. If you win, their commander takes
-## your calls from then on (Contacts), and his armour comes when he trusts you. Soi's 496th on Mygeeto (v0.52) was
-## the first; it is a chapter of its own now (Soi). Worlds, words and who asks are ours
-## to pick; the regiments and their named men are Casper's own.
+## Fights beside another regiment, once for each: that is how you meet them. A
+## call for help, a detachment of yours landed beside three of theirs. If you
+## win, their commander takes your calls from then on (Contacts), and his armour
+## comes when he trusts you. Soi's 496th on Mygeeto is a chapter of its own (Soi).
 ##
 ## Every fight goes through the same steps (state(reg).step):
 ##   ""       not yet. Due `after` turns into the chip story's hunt
@@ -18,18 +16,16 @@ extends RefCounted
 ##   done     you've met: Chime has their commander's channel (the 100th have
 ##            none, so their armour is in the lockers right away)
 ##
-## Captain Uro comes first (v0.96). Casper: "Uro needs to introduce you to the
-## regiment so you can unlock the other regiment skins". INTRO_AFTER turns into
-## the hunt he wants a word, and until you've had it nobody but Soi's brothers
-## calls. When you've met the last of them his part is done: he goes from a [C]
-## to a [CK], and joins your roster (uro_joins).
+## Captain Uro comes first: he introduces you to the regiments. INTRO_AFTER
+## turns into the hunt he wants a word, and until you've had it nobody but Soi's
+## brothers calls. When you've met the last of them his part is done: he goes
+## from a [C] to a [CK], and joins your roster (uro_joins).
 ##
-## The men in the escape pods (Dec 24, Pods). Casper: "For the escape pods we
-## can make Uro, Marker, Plasma and Finch in one and the other Looker, Crowe
-## ... so we can find each of the regiments separately". In a campaign where
-## the pods went, nobody introduces anybody (Uro is down there himself), and
-## the 50th and the 91st call late, because they've found men of yours:
-## POD_ROWS on top of their rows here. row(reg) is what counts today.
+## The men in the escape pods (Pods): Uro, Marker, Plasma and Finch in one,
+## Looker and Crowe in the other. In a campaign where the pods went, nobody
+## introduces anybody (Uro is down there himself), and the 50th and the 91st
+## call late, because they've found men of yours: POD_ROWS on top of their rows
+## here. row(reg) is what counts today.
 ##
 ## A new one: a row here, its men in Cast.ALLIES, two story files, and the
 ## regiment's armour (Bodygroups).
@@ -310,7 +306,7 @@ static func _met(reg: String, next_door := false) -> void:
 	else:
 		Regiments.meet(reg)
 	if reg == "91":
-		Handbooks.take("arf")   # (Casper: ARF and BARC "will be learned from the headhunters")
+		Handbooks.take("arf")   # (the Headhunters teach both ARF and BARC)
 	uro_joins()
 
 

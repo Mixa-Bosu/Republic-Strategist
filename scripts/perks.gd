@@ -1,9 +1,6 @@
 class_name Perks
 extends RefCounted
-## Every class's perks (Casper, Dec 22: "Flesh out the perk system for each
-## class a little more, improve on the icons and abilities and make them
-## rewarding"), and the officers' own (Dec 23: "Officers should have different
-## perks in their officer ranks").
+## Every class's perks, and the officers' own.
 ##
 ## A step opens with a rank, whatever he left open before it, and offers two
 ## perks: he takes ONE of them, so no two medics need be alike.
@@ -166,10 +163,9 @@ const OFFICER := [
 	{"id": "off_payback", "name": "Payback", "desc": "First clone down: next turn the squad has 3 actions, +10 aim"}],
 ]
 
-## Left over from the merge (Dec 23): fourteen perks a pair, room for eight.
-## Nobody can take these, but what they do and their icons are still there, so
-## one can go back into a tree by moving its line. When Casper is done with
-## the classes, whatever is still here can go.
+## Spare perks: a merged pair of classes has fourteen and a tree has room for
+## eight. Nobody can take these, but what they do and their icons are still
+## there, so one can go back into a tree by moving its line.
 const SHELF := [
 	{"id": "mp_steadfast", "name": "Steadfast", "desc": "Defending your worlds: +50% health"},
 	{"id": "mp_home", "name": "Home Territory", "desc": "On your worlds: +3 range, +1 move"},
@@ -363,7 +359,7 @@ static func sync_all() -> void:
 		sync(t)
 
 
-# ---- changing his mind (Casper, Dec 22: "Credits and they go down a rank")
+# ---- changing his mind: it costs credits, and he goes down a rank
 
 const SWAP_COST := 50        # credits for every step his rank opens
 

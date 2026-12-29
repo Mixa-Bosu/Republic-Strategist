@@ -1,8 +1,8 @@
 class_name FieldLights
 extends Node3D
-## The lights of a night fight, and lightning in a storm (v0.105; FieldAir has
-## the rules): lamps on the field, hand flares burning on the ground, and the
-## lamp every clone wears on his helmet, which is only for show.
+## The lights of a night fight, and lightning in a storm (FieldAir has the
+## rules): lamps on the field, hand flares burning on the ground, and the lamp
+## every clone wears on his helmet, which is only for show.
 
 const LAMP := Color(1.0, 0.88, 0.68)
 const BURN := Color(1.0, 0.56, 0.32)

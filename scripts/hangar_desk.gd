@@ -1,8 +1,8 @@
 class_name HangarDesk
 extends Control
-## The deck console in the hangar (Casper: "the dock in the hangar"): the
-## gunship's team over the gunship, your ships on the left, and the men on
-## their way in on the right. Supplies and the brig are down here too.
+## The deck console in the hangar: the gunship's team over the gunship, your
+## ships on the left, and the men on their way in on the right. Supplies and the
+## brig are down here too.
 ## The command room moves the camera and answers the signals.
 
 signal closed

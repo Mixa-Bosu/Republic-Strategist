@@ -1,10 +1,9 @@
 class_name VetTorch
 extends RefCounted
 ## A cutting torch at work, heard from inside the lift: through the floor or
-## through the roof. Casper (Dec 28): "Theres no sound from the inside of the
-## elevator being cut from below". (There was one, 20 dB under the voices.)
-## It bites with a bang, roars, steps back while somebody talks, and after half
-## a minute one is used to it; near the end it comes up again.
+## through the roof. It bites with a bang, roars, steps back while somebody
+## talks, and after half a minute one is used to it; near the end it comes up
+## again.
 ##
 ##   var t := VetTorch.new("torch_below", node, -4.0)   t.tick(delta)   t.wake()   t.stop(0.3)
 ## (torch_below, torch_above, torch_open: strategist/sounds/overhaul/christophsis/lift.py)

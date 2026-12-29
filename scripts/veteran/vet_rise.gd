@@ -1,11 +1,10 @@
 class_name VetRise
 extends Node
-## Out of the breach and up into the fight on the landing, in one shot (Casper,
-## Dec 28: "Need a better transition from the breach into the fight into
-## combat"). The view leaves your eyes in Odom's doorway, goes out over the two
-## men behind their cover, round behind their backs so that you see down the
-## landing what they're shooting at, and up to where a fight is played from. The
-## same men are behind the same furniture and nobody stops shooting.
+## Out of the breach and up into the fight on the landing, in one shot. The
+## view leaves your eyes in Odom's doorway, goes out over the two men behind
+## their cover, round behind their backs so that you see down the landing what
+## they're shooting at, and up to where a fight is played from. The same men are
+## behind the same furniture and nobody stops shooting.
 ##
 ## It can, because the landing out there and the fight's are the same one
 ## (VetBreachLanding): whatever stands at a place in the scene stands 10.65 m

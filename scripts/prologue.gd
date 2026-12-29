@@ -1,29 +1,19 @@
 class_name Prologue
 extends RefCounted
-## The opening (Casper's chip story, Dec 21; before that the 5th Fleet
-## opening of Dec 18). Used by every new campaign, with or without the
-## tracker (Casper: "one story for both").
+## The opening. Used by every new campaign, with or without the tracker.
 ##
-## v0.49: it starts aboard the Bastion. story/chip/opening.txt (who you are,
-## the chip, the 77th's rescue, High Command's holocall) -> step "setup": the
-## hub opens in the Bastion's hangar and you get set up with the crew until
-## you tell Commander Minks to begin -> step "sabotage": story/chip/sabotage.txt
+## It starts aboard the Bastion. story/chip/opening.txt (who you are, the chip,
+## the 77th's rescue, High Command's holocall) -> step "setup": the hub opens in
+## the Bastion's hangar and you get set up with the crew until you tell
+## Commander Minks to begin -> step "sabotage": story/chip/sabotage.txt
 ## (the Bastion is lost, the headache and double vision, Cider's scan and the chip's logo, no
 ## fuel, down to Anaxes) -> step "outpost".
 ##
-## v0.50, Anaxes (Casper: "You then use the comms in the outpost (which can be
-## traced), to contact the republic ... You are granted a venator class star
-## destroyer and a small ship to come, slip behind enemy lines and give you
-## supplies. You are given two troopers which join your team and some fuel and
-## supplies, the ship leaves and you board the Mixoo-1 with your team to go
-## into the Anaxes space, meet the venator there and take back the space area
-## ... After taking back Anaxes space, the separatist take notice, and
-## immediately send forces from their closest planet to retaliate, you are
-## then introduced to the defensive mechanics"). After the outpost fight the
-## hub opens on a checklist: hear Lt. Rook's intel, build on the outpost's
-## pad, and have Pte Chime call the Republic on the outpost's tower
-## (story/chip/comms.txt, a holocall; the droids trace it and the tower
-## burns; how that building can't go wrong: "the outpost's first building")
+## Anaxes: after the outpost fight the hub opens on a checklist: hear Lt.
+## Rook's intel, build on the outpost's pad, and have Pte Chime call the
+## Republic on the outpost's tower (story/chip/comms.txt, a holocall; the
+## droids trace it and the tower burns; how that building can't go wrong: "the
+## outpost's first building")
 ## -> step "runner": a supply shuttle slips through the blockade, which
 ## takes RUNNER_TURNS turns -> story/chip/runner.txt (fuel, supplies, Pte
 ## Halves and Pte Dumpling join; a squad of your own clones in a tracker
@@ -54,17 +44,16 @@ const BLOCKADE := ["munificent", "vulture", "vulture", "platform"]
 const RESUPPLY_SUPPLIES := 60
 const RESUPPLY_CREDITS := 150
 ## Turns the supply shuttle takes to slip through the blockade, and turns
-## the Separatists take to come back for Anaxes (Casper, Dec 21: "I still
-## want ships and that to take multiple turns to get to other places").
+## the Separatists take to come back for Anaxes: ships take several turns to
+## get anywhere.
 const RUNNER_TURNS := 3
 const RETALIATE_TURNS := 4
 ## What they send: heavier than the blockade.
 const RETALIATION := ["recusant", "munificent", "vulture"]
-## The space tutorial runs this much faster than the war's clock (Casper,
-## Dec 18: "lets let the space battle take only about 5 minutes"). With AUTO
-## on, the fight is about 45 minutes of game time, so 10x is four and a half
-## minutes on screen. With AUTO off it is nearly twice that, so after
-## SPACE_HURRY seconds on screen the clock runs faster and faster
+## The space tutorial runs this much faster than the war's clock, so it takes
+## about five minutes. With AUTO on, the fight is about 45 minutes of game time,
+## so 10x is four and a half minutes on screen. With AUTO off it is nearly twice
+## that, so after SPACE_HURRY seconds on screen the clock runs faster and faster
 ## (space_speed) and it still ends at about five and a half. The SPEED
 ## button on the battle map takes over from this the moment you press it.
 const SPACE_SPEED := 10.0
@@ -74,12 +63,11 @@ const SPACE_TARGET := 300.0   # what the battle map's clock counts down from
 ## Your ships can't drop below this share of their hull in the space
 ## tutorial (above the 15% where a captain pulls out of the line).
 const SPACE_FLOOR := 0.35
-## The two troopers who join your team off the supply shuttle (v0.50) in a
-## campaign from before v0.164: Casper's recast, Pte Halves (was Vulpes) and
-## Pte Dumpling (was Husk), in their own 77th paint (the cast id gives them
-## their looks; the bunk room shows them by number). Both are regular troopers
-## (Casper, v0.40.1: "hes just a regular trooper"). Since then they get out of
-## the Bastion with you (Pods), and the shuttle brings no men.
+## The two troopers who join your team off the supply shuttle in a campaign from
+## before v0.164: Pte Halves and Pte Dumpling (Vulpes and Husk in older saves),
+## in their own 77th paint (the cast id gives them their looks; the bunk room
+## shows them by number). Both are regular troopers. In newer campaigns they get
+## out of the Bastion with you (Pods), and the shuttle brings no men.
 const NEWCOMERS := [
 	{"name": "Halves", "num": "CT-4417", "rank": "private", "role": "", "cast": "halves"},
 	{"name": "Dumpling", "num": "CT-6250", "rank": "private", "role": "", "cast": "dumpling"},
@@ -172,12 +160,10 @@ static func arrivals() -> void:
 	Game.changed.emit()
 
 
-## The crew's own paint (Casper, Dec 18: "lets not change their armour until
-## after the first mission where we unlock the hub, and talking to them reveals
-## they decided to give it a paint over with the resupplies they got to
-## commemorate the 5th fleet"). Vale's V, Chime's stripe and Pike's visor frame
-## appear from here on (bodygroups.gd reads the flag) and they'll tell you why
-## (Talks.PAINT). Two names for one flag: both threads' code may read either.
+## The crew's own paint: they put it on with the resupplies, after the first
+## mission, to commemorate the 5th Fleet. Vale's V, Chime's stripe and Pike's
+## visor frame appear from here on (bodygroups.gd reads the flag) and they'll
+## tell you why (Talks.PAINT). Two names for one flag: code may read either.
 static func repaint() -> void:
 	Game.flags["fifth_repaint"] = true
 	Game.flags["memorial_paint"] = "yes"
@@ -191,9 +177,9 @@ static func space_speed(real: float) -> float:
 
 
 ## After a load, saves from v0.40 and before: the player's own "Commander
-## (You)" trooper leaves the army (Casper: the commander doesn't take part in
-## battles), and Husk goes back to a regular trooper if he was the sniper he
-## arrived as in v0.40 and hasn't been trained since.
+## (You)" trooper leaves the army (the commander doesn't take part in battles),
+## and Husk goes back to a regular trooper if he is still the sniper he starts
+## as in them.
 static func sync_roster() -> void:
 	for a in Game.armies:
 		if a.faction != Game.REPUBLIC:
@@ -205,7 +191,7 @@ static func sync_roster() -> void:
 						and String(t.get("cls", "")) == "sniper" and t.get("perks", []).is_empty():
 					t.erase("cls")
 					t.erase("body")
-				# (his rank has two words: he was saved as "Corporal" up to v0.79)
+				# (his rank has two words: saves up to v0.79 have him as "Corporal")
 				if String(t.get("cast", "")) == "pike" and String(t.get("name", "")) == "Corporal":
 					t.name = Cast.surname("pike")
 		# (A save from before the outpost, with six in the Rescue team: the two
@@ -217,18 +203,18 @@ static func sync_roster() -> void:
 				sq.troopers = sq.troopers.filter(func(t): return not String(t.get("cast", "")) in out_of_it)
 				Game.reserves_of(a).troopers.append_array(stay)
 		a.squads = a.squads.filter(func(sq): return not sq.troopers.is_empty())
-	# (Soi was an ARF trooper up to v0.173. He is infantry: Casper, Dec 25. His
-	# ARF perks count for nothing now, and he has as many picks again.)
+	# (Saves up to v0.173 have Soi as an ARF trooper. He is infantry: his ARF
+	# perks count for nothing, and he has as many picks again.)
 	for t in RankRules.men() + RankRules.away():
 		if String(t.get("cast", "")) == "tessek" and String(t.get("role", "")) == "ARF Trooper":
 			t.role = ""
 
 
-## Lt Looker's team reports for duty (Casper, Dec 22: Crowe, Plasma, Starrs,
-## Finch and Looker are [CK]): from here on they're troopers like Soi and
-## Cider, aboard the Mixoo-1, or the first ship with room for them. Once per
-## campaign: whoever falls stays fallen. (Only a campaign from before v0.164:
-## since then they were in the escape pods, and Pods.bring_home does it.)
+## Lt Looker's team reports for duty (Crowe, Plasma, Starrs, Finch and Looker):
+## from here on they're troopers like Soi and Cider, aboard the Mixoo-1, or the
+## first ship with room for them. Once per campaign: whoever falls stays fallen.
+## (Only a campaign from before v0.164: in newer ones they were in the escape
+## pods, and Pods.bring_home does it.)
 static func second_team() -> void:
 	if Pods.used() or Game.flags.has("lookers_team") or Game.phase != "campaign" or active():
 		return
@@ -320,10 +306,9 @@ static func platform_left() -> bool:
 	return not _blockade().is_empty() and _blockade_ships() == 0
 
 
-## Knocking it out: a fight at the war's own pace, with little to steer
-## (Casper: "the one that is not sped up, where you are attacking the gun
-## platform"). Hunker says to go and see the crew meanwhile (HunkerTips) and
-## calls you back to the table when it is done. Returns the battle key.
+## Knocking it out: a fight at the war's own pace, not sped up, with little to
+## steer. Hunker says to go and see the crew meanwhile (HunkerTips) and calls
+## you back to the table when it is done. Returns the battle key.
 static func start_platform() -> String:
 	if Game.battles.has(HOME) or not platform_left():
 		return HOME if Game.battles.has(HOME) else ""
@@ -477,8 +462,8 @@ static func begin_war() -> void:
 			r.erase("hull")   # the Steadfast's yard crews patch everyone up
 	Game.prologue = {}
 	second_team()
-	ChipStory.start()   # Cider's full scan comes next (v0.51)
-	Pods.start()        # ...and Vale's duty roster (v0.164)
+	ChipStory.start()   # Cider's full scan comes next
+	Pods.start()        # ...and Vale's duty roster
 	var now := Game._now()
 	Game.next_tick_at = now + Game.TICK_SECONDS
 	Game.next_income_at = now + Game.INCOME_SECONDS
@@ -487,8 +472,8 @@ static func begin_war() -> void:
 	Game.changed.emit()
 
 
-## The retaliation (v0.50): the story has played, a fleet gathers at the
-## nearest Separatist world and comes for Anaxes in RETALIATE_TURNS turns.
+## The retaliation: the story has played, a fleet gathers at the nearest
+## Separatist world and comes for Anaxes in RETALIATE_TURNS turns.
 static func dig_in() -> void:
 	var s := state()
 	var from := String(s.get("from", ""))
@@ -584,14 +569,12 @@ static func orbit_built() -> bool:
 
 
 # ---------------------------------------------------------------- the outpost's first building
-## Casper (Dec 23): "I build some stuff on the orbit when I needed to build on
-## the surface of anaxes to progress, can you make it so its guided so this
-## mistake doesnt happen to anyone else". No credits come in during the opening,
-## so whoever spent his on satellites could never pay for the building the story
-## waits for. Now: the droids hold the orbit until their fleet is beaten
-## (orbit_shut), the checklist names the building and the planet screen points
-## at it (build_goal), and scrap from the outpost pays what you're short of
-## (Game.build_cost and build_supplies).
+## The story waits for a building on Anaxes' surface, and no credits come in
+## during the opening: whoever spent his on satellites could never pay for it.
+## So the droids hold the orbit until their fleet is beaten (orbit_shut), the
+## checklist names the building and the planet screen points at it (build_goal),
+## and scrap from the outpost pays what you're short of (Game.build_cost and
+## build_supplies).
 
 ## A building stands on Anaxes' surface. (Looked at there and then: the clock
 ## may be paused, and tick() only runs with it.)
@@ -664,8 +647,8 @@ static func turns_until(at: float) -> String:
 	return "1 turn" if n == 1 else "%d turns" % n
 
 
-## Why a ship can't leave yet (Game.move_army).
-## Who says why the ships stay put, and what (v0.54: in a dialogue box).
+## Why a ship can't leave yet (Game.move_army): who says so, and what, in a
+## dialogue box.
 static func stay_say() -> Array:
 	if step() in ["rescue", "setup", "sabotage"]:
 		return ["hunker", "We're parked in the Bastion's hangar, sir. Nobody's flying anywhere till the Admiral says so."]
@@ -683,9 +666,8 @@ static func objectives() -> Array:
 	var s := state()
 	var st := step()
 	if st == "setup":
-		# Minks first, and only him (Casper, Dec 23: "Make it so the first
-		# person you are told to talk to is Minks instead of everyone"). The
-		# crew is on the list once you've told him you'd like to meet them.
+		# Minks first, and only him. The crew is on the list once you've told him
+		# you'd like to meet them.
 		if not bool(s.get("briefed", false)):
 			return [{"text": "Talk to Commander Minks", "done": false, "act": "talk_minks"}]
 		# (Stew the cook only comes aboard with the Mixoo-1.)
@@ -694,13 +676,12 @@ static func objectives() -> Array:
 		return [{"text": "Commander Minks: start the search", "done": false, "act": "talk_minks"},
 			{"text": "Optional: meet the crew (%d/%d)" % [met, ids.size()], "done": met >= ids.size(), "act": ""}]
 	if st == "outpost":
-		# The Mixoo-1 is down in the canyon: the gunship waits in her hangar
-		# (v0.105.1; Casper: "go to the hangar to get the squad ready").
+		# The Mixoo-1 is down in the canyon: the gunship waits in her hangar.
 		return [{"text": "Hangar: send Cpl. Soi's team to the outpost", "done": false, "act": "hangar"}]
 	if st in ["", "rescue", "sabotage", "free", "noticed"]:
 		return []
 	if st in ["dig_in", "defend"]:
-		# The defence lesson (v0.50).
+		# The defence lesson.
 		var from := String(s.get("from", ""))
 		var where: String = Game.planets[from].name if Game.planets.has(from) else "their nearest world"
 		var d := [{"text": "Anaxes: check the defence plan", "done": bool(s.get("plan_seen", false)), "act": "defence_plan"}]
@@ -848,19 +829,18 @@ static func _hunker() -> Dictionary:
 	return {"id": "chat", "title": "Take back the sky", "nodes": n}
 
 
-# ================================================================ aboard the Bastion (v0.49)
+# ================================================================ aboard the Bastion
 
-## Aboard the Bastion (v0.49) only Minks's talk moves the story on. The
-## crew's hellos are Greetings' (v0.53: they're all "Trooper" till then).
+## Aboard the Bastion only Minks's talk moves the story on. The crew's hellos
+## are Greetings' (they're all "Trooper" till then).
 static func _setup_talk(id: String) -> Dictionary:
 	return _minks_setup() if id == "minks" else {}
 
 
 static func _minks_setup() -> Dictionary:
 	var n := {}
-	# He answers before the scene cuts in (Casper, Dec 23: "the commander Minks
-	# textbox doesn't get to finish what he's saying before it cuts to the
-	# cutscene"): it starts when you've read this and pressed on.
+	# He finishes what he's saying before the scene cuts in: it starts when
+	# you've read this and pressed on.
 	n.go = {"say": ["Thank you, sir. Rook has the convoy's flight logs open. You'll hear what's in them the moment I do.",
 		"!tremor",
 		"*The deck shivers under your boots. He looks down at it, then at you.* ...Did you feel that, sir?"],

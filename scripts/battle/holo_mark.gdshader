@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never;
-// An emblem of light over a command post (v0.118, CityView).
+// An emblem of light over a command post (CityView).
 
 uniform vec4 col : source_color = vec4(1.0, 0.3, 0.2, 1.0);
 uniform float power = 1.0;

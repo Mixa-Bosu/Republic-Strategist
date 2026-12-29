@@ -1,12 +1,10 @@
 extends Control
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
-## One of your planets up close, redone in Casper's glass look (Dec 22: "When
-## you open a planet it still looks a bit old compared to everything else,
-## lets redo that screen"): the real globe with your ships round it (see
-## PlanetStage), what's there in the pane on the left, and everything about
-## the thing you picked in the pane on the right. No pop-ups: building,
-## patients, hulls and patrols are all cards in that pane.
+## One of your planets up close, in the glass look: the real globe with your
+## ships round it (see PlanetStage), what's there in the pane on the left, and
+## everything about the thing you picked in the pane on the right. No pop-ups:
+## building, patients, hulls and patrols are all cards in that pane.
 
 signal closed
 signal import_requested

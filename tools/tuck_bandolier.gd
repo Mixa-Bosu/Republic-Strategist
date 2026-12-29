@@ -1,7 +1,6 @@
 extends SceneTree
-## The bandolier under a backpack (Casper, Dec 28: "the bandoiler hes wearing
-## clips through his backpack"). Its end hangs down the right shoulder blade
-## and leans out to the arm, so the edge of a pack cut it in two along its
+## The bandolier under a backpack. Its end hangs down the right shoulder blade
+## and leans out to the arm, so the edge of a pack would cut it in two along its
 ## length. This bends that end in and presses it flat: over the shoulder it is
 ## the same strap, and then it goes in under the pack.
 ##

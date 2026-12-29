@@ -1,10 +1,9 @@
 class_name CrewFile
 extends RefCounted
-## What the crew records show (Casper, Dec 23: "it shows the story progress
-## for everyone who has a story and a tip if they need"). Everything somebody
-## has to tell, teach or ask of you, from wherever it lives (Talks.plot,
-## Handbooks, Beside, SideStories, ChipStory, Memories, Kamino), as one list
-## of entries, and the main story the same way:
+## What the crew records show. Everything somebody has to tell, teach or ask of
+## you, from wherever it lives (Talks.plot, Handbooks, Beside, SideStories,
+## ChipStory, Memories, Kamino), as one list of entries, and the main story the
+## same way:
 ##   kind    "Chapter 2", "Mission", "Handbook"...
 ##   title   what it's called ("???" while it's locked)
 ##   state   done

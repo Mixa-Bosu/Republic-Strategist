@@ -1,10 +1,8 @@
 class_name DeckPlans
 extends RefCounted
 ## The floor plans of the ships you board, one per class, and what their
-## commanders make of them (Casper, Dec 23: "can we get a variety of ship maps
-## depending on the ship we knock down, and how some layouts might be slightly
-## different even if they are the same ship due to the way the commanders run
-## them?"). ShipDeck.plan() reads them.
+## commanders make of them: two ships of one class can differ a little, by the
+## way they are run. ShipDeck.plan() reads them.
 ##
 ## A map is drawn in modules of the hallway kit (4 x 4 tiles each):
 ##   H  hangar, 3 x 3      B  bridge, 3 x 3
@@ -86,7 +84,7 @@ const SHIPS := {
 		"swap": [["c", "d"], ["a", "b"]]},
 }
 
-## The ship a deck size stood for before every class had its own (v0.137).
+## The ship a deck size stands for where only the size is given, not the class.
 const OF_SIZE := {"frigate": "munificent", "capital": "providence", "super": "subjugator"}
 
 ## How her commander runs her. shown: the words on her card.

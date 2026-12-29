@@ -179,7 +179,7 @@ func advance(delta: float) -> void:
 			_played[i] = true
 			var db := float(s[2]) if s.size() > 2 else 0.0
 			# Engines step back while a battle's music is up, and the other
-			# sounds a little (Casper: "the music louder and the sound effect quieter").
+			# sounds a little.
 			db += Sfx.duck(true, not Sfx.ENGINES.has(String(s[1])))
 			var p := Sfx.play(String(s[1]), db)
 			if p != null:

@@ -1,9 +1,8 @@
 class_name TurnHint
 extends PanelContainer
 ## The light round the Next turn button at the holotable and the amber note
-## under it, up while the story only waits for time to pass (Casper, Dec 22: "There needs to be an
-## indicator that while youre waiting for the supply ship to come you need to
-## click next turn").
+## under it, up while the story only waits for time to pass (for the supply ship
+## to come, say), so you know to click Next turn.
 
 const TIP := 9.0
 

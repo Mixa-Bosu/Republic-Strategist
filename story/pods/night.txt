@@ -1,7 +1,6 @@
-# The first night on Anaxes, after the outpost (v0.164, pods.gd): Minks's book
-# of names with seven of them in pencil, and Halves and Dumpling looking for a
-# bed. Casper (Dec 24): the seven went in other escape pods, "a lore reason
-# that is explained later as to why they arent there".
+# The first night on Anaxes, after the outpost (pods.gd): Minks's book of names
+# with seven of them in pencil, and Halves and Dumpling looking for a bed. The
+# seven left in other escape pods, which you only learn later.
 [place ship bunks quiet]
 [music stop]
 [do things tray off]

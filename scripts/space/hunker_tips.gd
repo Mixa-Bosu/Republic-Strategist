@@ -1,14 +1,11 @@
 class_name HunkerTips
 extends HoloSpeaker
-## Sgt Hunker talks you through your first space battle (Casper, Dec 18:
-## "a tutorial space battle with drop-in tips from SGT Hunker that introduces
-## boarding a disabled ship"). His opening line is Casper's too (v0.40.1):
-## "but for the sake of this explanation, ive got time manipulation powers, so
-## lets move it to 300x normal speed". He says the speed the battle really
-## runs at (Prologue.SPACE_SPEED): at 300x the fight would be over in ten
-## seconds, and Casper wants about five minutes. Only in the space tutorial over Anaxes
-## (Prologue). space_view.gd calls step() every frame with what it sees; the
-## first tip that isn't done and whose moment has come is shown. A tip is
+## Sgt Hunker talks you through your first space battle, up to boarding a
+## disabled ship. In his opening line he says the speed the battle really runs
+## at (Prologue.SPACE_SPEED), picked to make it last about five minutes: at 300x
+## the fight would be over in ten seconds. Only in the space tutorial over
+## Anaxes (Prologue). space_view.gd calls step() every frame with what it sees;
+## the first tip that isn't done and whose moment has come is shown. A tip is
 ## done when you do what it says, or when you press "Got it".
 
 ## id, text, when (the moment it shows), auto (what finishes it on its own).
@@ -27,10 +24,9 @@ const TIPS := [
 	["over", "Sky's ours, sir! All but their gun platform, and that's not going anywhere. Close this and the frigate goes up on the Prizes board. Send a detachment across and catch her captain before he gets to an escape pod.", "over", ""],
 ]
 
-## The defence lesson (v0.50; Casper: "the separatist take notice, and
-## immediately send forces from their closest planet to retaliate, you are
-## then introduced to the defensive mechanics when it comes to space
-## battles"). Same rules as TIPS.
+## The defence lesson: the Separatists send forces from their closest planet to
+## retaliate, and you learn how to defend a world in a space battle. Same rules
+## as TIPS.
 const DEFENCE_TIPS := [
 	["hello", "They're here, sir! Same time manipulation powers as last time: {speed}x normal speed. This time we're the ones holding the line.", "", ""],
 	["orbitals", "See what's in orbit with us? Whatever you built in Anaxes' orbit slots fights for her: satellites shred fighters, mines chew up anything that closes. They fight even when we've got no ships here.", "", ""],
@@ -57,7 +53,7 @@ signal go   ## "Leave it to them"
 var lesson := "space"   ## "space" (the first battle) or "defence"
 var done := {}
 var current := ""
-var _line: Speech   # he hums it as it types (v0.56)
+var _line: Speech   # he hums it as it types
 var _ok: Button
 var _offer_row: HBoxContainer
 var _seen := {}     # moments that have come: "crippled", "over"

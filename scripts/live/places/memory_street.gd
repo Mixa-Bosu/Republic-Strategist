@@ -11,7 +11,7 @@ extends LiveSet
 ##
 ## Seen through your own eyes only ([view eyes only]). The street runs down -z.
 ## The people are the ones of the Christophsis chapter (VetFolk), the many of
-## them as a FolkCrowd (v0.174).
+## them as a FolkCrowd.
 
 const HALF := 5.3                      # the middle of the street to the houses
 const ALLEY := [-7.6, -10.4]           # the gap between two of them, on the left

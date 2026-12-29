@@ -1,9 +1,8 @@
 class_name CrewRest
 extends RefCounted
-## A clone on his back: asleep in a bunk while his shift is off (Casper:
-## "others just find a spot or rotate shifts as we need 3 people awake at all
-## times to man everything"), or hurt, on the medbay's table or in a bunk,
-## till he's patched up (v0.93).
+## A clone on his back: asleep in a bunk while his shift is off (three men are
+## awake at all times to man everything), or hurt, on the medbay's table or in a
+## bunk, till he's patched up.
 ##
 ## He sits on the edge of the bunk, or stands by the table, and is down the
 ## next time you aren't looking; he gets up the same way. His helmet and his

@@ -1,20 +1,20 @@
 extends SceneTree
 ## Makes the pieces any clone can put on (Bodygroups.add_parts) out of their
 ## sources: assets/models/bandolier.scn (our own model, the standard one for
-## every regiment: Casper, Dec 23), bandolier_pauldron.scn (the same one lying
-## over an officer's pauldron, on the same sheet), bandolier_cross.scn and
-## bandolier_both.scn (over the chest strap, and over that and a pauldron),
-## cross_strap.scn (the strap across the chest, our own too) and the same over
-## a pauldron, over the comm box's canister, and over both, comm_box.scn, shoulder_clip.scn and one_aerial.scn. The sources
-## (NAME.json: points, normals, UVs, weights by bone name) are in the project's
-## shared folder, strategist/bodygroups/json/.
+## every regiment), bandolier_pauldron.scn (the same one lying over an officer's
+## pauldron, on the same sheet), bandolier_cross.scn and bandolier_both.scn
+## (over the chest strap, and over that and a pauldron), cross_strap.scn (the
+## strap across the chest, our own too) and the same over a pauldron, over the
+## comm box's canister, and over both, comm_box.scn, shoulder_clip.scn and
+## one_aerial.scn. The sources (NAME.json: points, normals, UVs, weights by bone
+## name) are in the project's shared folder, strategist/bodygroups/json/.
 ## The radio backpack and its tubes: radio_pack.scn and radio_hoses.scn, from
 ## strategist/radio_pack/json/, by name. The same pack over the strap across the
 ## chest, over the bandolier, over both, and over both and a pauldron:
 ## radio_pack_cross.scn, _sling.scn, _straps.scn and _pauldron.scn, same place.
-## The pack over a poncho and over an ARC's
-## chest plate (radio_pack_over.scn, radio_pack_arc.scn) and the poncho's scarf
-## (poncho_scarf.scn, poncho_scarf_bare.scn): strategist/chem_regiment/, by name.
+## The pack over a poncho and over an ARC's chest plate (radio_pack_over.scn,
+## radio_pack_arc.scn) and the poncho's scarf (poncho_scarf.scn,
+## poncho_scarf_bare.scn): strategist/chem_regiment/, by name.
 ## The paint is each regiment's "<reg>_<piece>.jpg".
 ##   godot --headless --path . -s tools/bake_pieces.gd -- FOLDER [NAME ...]
 

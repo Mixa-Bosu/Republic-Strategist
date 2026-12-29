@@ -1,15 +1,13 @@
 class_name LaatLoader
 extends Control
-## The loading scene before a ground battle (Casper, Dec 20): the screen
-## fades to white cloud, the gunship flies out of it with the detachment
-## hanging on in her bay, and she sinks back into the cloud. The battle is
-## built behind the white, and the white clears onto the field.
+## The loading scene before a ground battle: the screen fades to white cloud,
+## the gunship flies out of it with the detachment hanging on in her bay, and
+## she sinks back into the cloud. The battle is built behind the white, and
+## the white clears onto the field.
 ##
 ## The ride always runs its full length, and a click or a key skips it.
 ##
-## v0.104.5 (Casper: "Lots of stuttering before the troops land, remember you
-## can use the idle time at the end of the gunship animation ... to load
-## things to make it smoother"): the battle's files are read in the
+## To keep the landing from stuttering, the battle's files are read in the
 ## background while she flies (BattleLoads), so the build behind the white is
 ## short, and the landing is held behind the white for a few frames in which
 ## every part of it is drawn once (DropOff.rehearse), so nothing is drawn for

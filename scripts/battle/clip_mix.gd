@@ -1,8 +1,8 @@
 class_name ClipMix
 extends RefCounted
-## One clip out of two (v0.173): he stands, kneels or leans as `lower` has him
-## and does with his back, arms and head what `upper` does. A man with his back
-## to a wall can look his rifle over there, without turning to the wall for it.
+## One clip out of two: he stands, kneels or leans as `lower` has him and does
+## with his back, arms and head what `upper` does. A man with his back to a wall
+## can look his rifle over there, without turning to the wall for it.
 
 const BACK := ["Spine", "Neck", "Head", "Clavicle", "UpperArm", "Forearm", "Hand", "Finger", "Trapezius", "Ulna", "Pectoral", "Shoulder", "Bicep", "Elbow", "Wrist"]
 const HEAD := ["Spine2", "Spine4", "Neck", "Head"]

@@ -1,9 +1,9 @@
 class_name FlightRun
 extends Node
-## One flight of yours from beginning to end (Casper, Dec 28 and 29): from the
-## holotable or the catwalk into your fighter (FlightLaunch), the sortie itself
-## (FlightLesson, FlightPatrol), and home again (FlightHome), all over the
-## Mixoo-1's rooms as they stand. Modelled on SoiRun.
+## One flight of yours from beginning to end: from the holotable or the catwalk
+## into your fighter (FlightLaunch), the sortie itself (FlightLesson,
+## FlightPatrol), and home again (FlightHome), all over the Mixoo-1's rooms as
+## they stand. Modelled on SoiRun.
 ##
 ## main.gd makes one, puts it in the tree and calls start(). `over` with what
 ## Wings.landed made of it, once you are back in the room.

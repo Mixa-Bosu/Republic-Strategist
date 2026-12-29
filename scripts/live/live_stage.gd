@@ -1,10 +1,8 @@
 class_name LiveStage
 extends Control
-## A story scene played in real time in a 3D place (Casper, Dec 24: "what if
-## instead of a visual novel style thing we had the scenes play out in real
-## time with text above their heads, and we're watching from either first
-## person or a locked camera in the corner of the room that follows the
-## characters room to room, like the old style games").
+## A story scene played in real time in a 3D place, with the lines over the men's
+## heads, seen through your own eyes or from cameras in the corners that go from
+## room to room with whoever they follow.
 ##
 ## The story player (VnPlayer) reads the script and hands this the lines and
 ## the moves; code can do the same with no script running. The place itself is
@@ -317,8 +315,7 @@ func _build_over() -> void:
 	_build_card()
 
 
-## The keys, for somebody who has never pressed V (Casper, Dec 28: "V needs to be
-## introduced as a function when we start so the player knows they can toggle").
+## The card with the V key (switch view), for somebody who has never pressed it.
 func _build_card() -> void:
 	_card = PanelContainer.new()
 	_card.add_theme_stylebox_override("panel", UITheme.speech_box(14))
@@ -1701,9 +1698,8 @@ var _lead_by := Transform2D()        # what "ahead" and "right" are on the floor
 var _lead_keys := Vector2.ZERO
 var _sent := {}                      # where the scene had sent you when you took over: {at, yaw or see, runs}
 
-## Seen from the corner of the room you walk yourself as well (Casper, Dec 25:
-## "When i press V i want to still be able to move"): ahead is into the picture.
-## Let go, and the scene takes you on to where it wants you.
+## Seen from the corner of the room you walk yourself as well: ahead is into the
+## picture. Let go, and the scene takes you on to where it wants you.
 func _lead_you(delta: float) -> void:
 	var keys := Vector2.ZERO if locked or me.free or me.seated or me.hidden or not me.rig.visible else _pressed(not asking)
 	if keys == Vector2.ZERO:
@@ -1862,8 +1858,8 @@ func _along(delta: float) -> Vector2:
 const DOWN := ["rescue/on_one_knee"]
 
 ## Sat down or lying, in your own eyes: your body does what the scene has it do,
-## as the others see it, and your eyes are in its head. (You stood next to the
-## bed you lay on, without a head: Dec 28.)
+## as the others see it, and your eyes are in its head. (Or you'd stand next to
+## the bed you lie on, without a head.)
 func _hold(delta: float) -> void:
 	var on: bool = me != null and view == "eyes" and me.man != null and me.man.skeleton() != null and (place.holds(me.id) or me.pose in DOWN and me.doing == LiveMan.STAND)
 	if on:

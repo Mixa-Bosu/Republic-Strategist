@@ -2,8 +2,8 @@ extends LiveSet
 ## The Bastion as she dies (story/chip/sabotage.txt): the aft corridor of deck
 ## six, the bunk rooms the men pour out of, the junction with its fire, the bay
 ## with the last three escape pods, and Bulkhead 7, which comes down between
-## you and Capt. Uro. Casper kept the drawn corridor as "the good example"
-## (assets/vn/backgrounds/bastion_corridor.jpg): this is that corridor, built.
+## you and Capt. Uro. It is the corridor of the drawn background
+## (assets/vn/backgrounds/bastion_corridor.jpg), built.
 ##
 ##   [do alarm on]     the beacons turn, by the ship's ordinary light
 ##   [do blast]        the reactor's first blow: the lights die and come back red
@@ -248,12 +248,9 @@ func _arm_down() -> void:
 		((f.at as Node3D).get_child(0) as CPUParticles3D).emitting = _down > 0.2
 
 
-## Deck nine, for the Admiral (Casper, Dec 25: "The way the admiral is, its a
-## dead end and doesn't make sense", and "Admiral and his clones flat out
-## magically disappear after the scene": he stood in a blind arm of deck six).
-## The lift that brought him down is behind him; the corridor runs from it to
-## where the reactor burns, round a corner to the left, and that's the way he
-## and his men go, until the corner hides them.
+## Deck nine, for the Admiral. The lift that brought him down is behind him; the
+## corridor runs from it to where the reactor burns, round a corner to the left,
+## and that's the way he and his men go, until the corner hides them.
 func _deck_nine() -> void:
 	var at := func(i: float, j: float) -> Vector3: return NINE + cell(i, j)
 	hall("Hall_Door_End", at.call(0, 0), 180.0, Color("a4adb8"), 0)
@@ -1118,8 +1115,8 @@ func tick(delta: float) -> void:
 		(_hatch[2] as Light3D).light_energy = 2.2 * maxf(0.0, 1.0 - _away)
 
 
-## Is somebody under the door, or still on his way through it? (Casper, Dec 25:
-## "when the door shuts a trooper clips through and gets to the other side".)
+## Is somebody under the door, or still on his way through it? The door waits for
+## him, or he'd go right through it.
 func _in_the_way() -> bool:
 	var stage := get_parent().get_parent() as LiveStage
 	if stage == null:

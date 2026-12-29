@@ -1,8 +1,7 @@
 class_name Officers
 extends RefCounted
-## Officers you recruit (Casper, Dec 22): "I want you to be able to recruit
-## officers, these guys follow the officer ranks, you can have 1 officer every
-## 32 soldiers", and "Officers can fight on the ground if they wanted to."
+## Officers you recruit. They have the officer ranks, and can fight on the
+## ground too.
 ##
 ## Every RankRules.MEN_PER_OFFICER soldiers open a post. High Command puts
 ## three men up for it, each with his own way of doing things (STYLES), and
@@ -43,7 +42,7 @@ const CHEAPER := 3
 const XP := 1
 const AMOUNT := {"bold": AIM, "careful": BLEED, "thrifty": CHEAPER, "teacher": XP}
 
-## Officers of the story: placeholders, for Casper to pick.
+## Officers of the story: the style each of them has.
 const STORY := {"looker": "bold", "uro": "teacher", "minks": "careful", "rook": "bold"}
 
 const NAMES := ["Strake", "Calder", "Vantage", "Rourke", "Brace", "Latch", "Warden", "Sable", "Keel", "Torrin", "Corvo", "Ledger",

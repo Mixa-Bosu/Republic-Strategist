@@ -1,7 +1,7 @@
 class_name SightView
 extends Node3D
-## What a fight looks like when nobody sees everything (v0.97, FieldSight has
-## the rules). Droids are only drawn while one of your men has them in sight;
+## What a fight looks like when nobody sees everything (FieldSight has the
+## rules). Droids are only drawn while one of your men has them in sight;
 ## one that slips away leaves a red hologram where it was last seen; ground
 ## nobody can see lies in shade; and where something was heard moving, rings
 ## run over the ground.

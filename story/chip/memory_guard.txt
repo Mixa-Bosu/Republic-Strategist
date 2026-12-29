@@ -1,11 +1,7 @@
-# Your first memory back, right after Cider's full scan (v0.96). Casper (Dec
-# 22): "you will have some experimenting done on you which will jog old
-# memories, your time as a Coruscant Guard trooper beforehand will come back
-# to you and this is how you unlock it" (Military Police), and the one doing
-# the experiments is "Cider, testing the chip". Played by memories.gd. The
-# words are placeholders for Casper to write over. In real time since Dec 24:
-# aboard in scripts/live/places/ship.gd, the memory itself in memory_street.gd,
-# through your own eyes only.
+# Your first memory back, right after Cider's full scan stirs it up: your time
+# as a Coruscant Guard trooper. It opens Military Police. Played by
+# memories.gd: aboard in scripts/live/places/ship.gd, the memory itself in
+# memory_street.gd, through your own eyes only.
 [music stop]
 [place ship corridor]
 [put you hall_4]

@@ -1,7 +1,6 @@
 class_name DroidRadio
 extends RefCounted
-## A droid that calls for help (Casper, Dec 22, picked "Droids that call for
-## help" as the last of three: a droid radios for more unless you stop it).
+## A droid that calls for help: it radios for more unless you stop it.
 ## Every battle has one of these (battle.radio); most of the time it is empty.
 ##
 ## One droid at most carries the radio, on some of the missions where nobody

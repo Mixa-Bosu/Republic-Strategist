@@ -1,9 +1,9 @@
 class_name Catwalk
 extends RefCounted
-## You, on foot, up on the hangar's starboard catwalk (Casper, Dec 29): the
-## ladder up and down, the walkway to your fighter, and the workshop's
-## terminal on the balcony. command_room.gd asks it what you look at, what
-## hangs there as a tag, and what E does; FlightDeck is what it is made of.
+## You, on foot, up on the hangar's starboard catwalk: the ladder up and down,
+## the walkway to your fighter, and the workshop's terminal on the balcony.
+## command_room.gd asks it what you look at, what hangs there as a tag, and what
+## E does; FlightDeck is what it is made of.
 ##
 ## Ids for command_room's _look_at: "cat:ladder", "cat:fighter", "cat:shop".
 

@@ -1,9 +1,6 @@
 class_name PonchoCloth
 extends Node
 ## The 83rd's poncho: real cloth over his armour, with his backpack on top of it.
-## Casper, Dec 24: "a kind of dark cloth that goes over them ... I want it to have
-## proper cloth physics and look real shlick", then "Can the poncho go under the
-## backpack?".
 ##
 ## It is one sheet with a hole for his neck, longer behind than in front. The
 ## sheet is simulated on a net of knots, closer together at the backpack's

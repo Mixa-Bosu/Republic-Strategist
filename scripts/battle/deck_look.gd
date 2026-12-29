@@ -1,8 +1,8 @@
 class_name DeckLook
 extends RefCounted
-## What a boarded ship looks like inside (v0.137): the colour of her walls and
-## lamps, what stands in her rooms, and the marks you can stand on. The floor
-## plan is DeckPlans, the tiles and the walls are ShipDeck.
+## What a boarded ship looks like inside: the colour of her walls and lamps, what
+## stands in her rooms, and the marks you can stand on. The floor plan is
+## DeckPlans, the tiles and the walls are ShipDeck.
 ##
 ## Every class has its own look: dark blue for the droid navy's frigates, bare
 ## green steel in a Recusant, violet in a flagship, a freighter's yellow in a
@@ -103,7 +103,7 @@ static func make_cover(d: Dictionary, c: Vector2i, rng: RandomNumberGenerator) -
 
 static func cover(kind: String, rng: RandomNumberGenerator, face := Vector2i(0, 1), piece := "") -> Node3D:
 	var root := Node3D.new()
-	# Cargo is the sci-fi kit's crates and barrels from v0.34 (Quaternius).
+	# Cargo is the sci-fi kit's crates and barrels (Quaternius).
 	if kind == "":
 		var pick: String = piece if piece != "" else ["Prop_Crate3", "Prop_Crate4", "Prop_Barrel_Large", "Prop_Crate3"][rng.randi() % 4]
 		var n := EnvProps.kit(pick)
@@ -262,10 +262,8 @@ static func _mark(text: String, col: Color) -> Node3D:
 	return root
 
 
-## Our attack shuttle where she set them down, at the size the deck's craft
-## are, her ramp down towards the room (Casper, Dec 23: "lets make it so it
-## stays here so the guys arent stranded. And replace the LAAT model in the
-## mission with the shuttle"). Until v0.130 the gunship was parked here.
+## Our attack shuttle where she set them down, at the size the deck's craft are,
+## her ramp down towards the room. She stays there, so the men aren't stranded.
 static func parked_shuttle() -> Node3D:
 	var holder := Node3D.new()
 	holder.name = "ParkedShuttle"

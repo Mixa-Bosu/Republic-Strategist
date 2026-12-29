@@ -1,8 +1,8 @@
 class_name SoiPick
 extends VetPick
-## "2 soldiers are to go on one mission and the rest on another" (Casper): who
-## climbs the tower. VetPick's page (the way to Christophsis) with your men on
-## Mygeeto on it; everybody you don't pick is Team B.
+## Who climbs the tower: two soldiers go up, the rest are on another mission.
+## VetPick's page (the way to Christophsis) with your men on Mygeeto on it;
+## everybody you don't pick is Team B.
 
 const NEED := 2
 ## What each kind of man says about it.

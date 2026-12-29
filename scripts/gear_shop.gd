@@ -1,9 +1,7 @@
 class_name GearShop
 extends RefCounted
-## Attachments cost credits (Casper, Dec 23): "I want it so the attachments on
-## troopers, you have to buy them now, with credits, you have to buy them per
-## trooper." And on the parts that come with a rank or a class: "Those should
-## cost too."
+## Attachments cost credits, per trooper, and so do the parts that come with a
+## rank or a class.
 ##
 ## An attachment is a part of his kit that goes on or comes off: sun visor,
 ## antenna, pauldron, backpack... Armour, helmet, paint, hair and beard are not
@@ -37,8 +35,8 @@ const PRICES := {
 const OTHER := 20            # a part that isn't in the list yet
 const NAMES := {"back_pack": "Backpack", "back_arc": "ARC backpack", "back_jet": "Jetpack", "back_cody": "Jump pack",
 	"back_rocket": "RPS-6 launcher", "back_radio": "Radio backpack", "gun_dc15a": "DC-15A rifle"}
-## A piece that comes with a rank. Casper (Dec 25): "Why can i buy a pauldron
-## for any trooper below SGT, please fix". The ammo pouch hangs off the pauldron.
+## A piece that comes with a rank: nobody below it can buy one. The ammo pouch
+## hangs off the pauldron.
 const BY_RANK := {"shoulder": "sergeant", "pouch": "sergeant"}
 const FREE_KEYS := ["armour", "helmet", "marks", "hair", "face", "cloth"]
 
@@ -264,7 +262,7 @@ static func change(t: Dictionary, body: Dictionary, key: String, value) -> Dicti
 	match key:
 		"comms", "comms2":
 			if on:
-				out.visor = true        # they hang off the sun visor (Casper)
+				out.visor = true        # they hang off the sun visor
 				if look.range != "none":
 					out.range = "none"
 				var other := "comms2" if key == "comms" else "comms"
@@ -272,7 +270,7 @@ static func change(t: Dictionary, body: Dictionary, key: String, value) -> Dicti
 					out[other] = false
 		"visor":
 			if on and look.range != "none":
-				out.range = "none"      # the visor or the antenna, never both (Casper)
+				out.range = "none"      # the visor or the antenna, never both
 			for k in ["comms", "comms2"]:
 				if not on and look.get(k, false):
 					out[k] = false      # no visor, no comms
@@ -285,7 +283,7 @@ static func change(t: Dictionary, body: Dictionary, key: String, value) -> Dicti
 		"pouch":
 			var fits: Array = Bodygroups.parts(String(look.armour)).get("shoulder", [])
 			if on and look.shoulder == "none" and fits.size() > 1:
-				out.shoulder = fits[1]  # the ammo pouch hangs off the pauldron (Casper)
+				out.shoulder = fits[1]  # the ammo pouch hangs off the pauldron
 		"shoulder":
 			if not on and look.pouch:
 				out.pouch = false

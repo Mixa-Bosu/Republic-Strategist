@@ -54,9 +54,9 @@ const SHIPS := {
 	"shuttle": {"metres": 40.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.042, -0.022, 0.495, 0.03], [0.042, -0.022, 0.495, 0.03]]},
 }
 
-## Where a ship carries her running lights (v0.46.1), in ship lengths from
-## the middle of the hull (bow -Z, starboard +X): [x, y, z, kind]. A light
-## with x > 0 gets a twin on the port side. The kinds:
+## Where a ship carries her running lights, in ship lengths from the middle of
+## the hull (bow -Z, starboard +X): [x, y, z, kind]. A light with x > 0 gets a
+## twin on the port side. The kinds:
 ##   strobe  white, a soft pulse every few seconds: bow, wing tips, stern
 ##   beacon  red, a slower pulse: the bridge towers, the deck and the keel
 ##   nav     steady: green to starboard, red to port
@@ -398,8 +398,7 @@ static func throttle(ship_node: Node3D, power: float) -> void:
 static func blink(kind: String, t: float) -> float:
 	match kind:
 		"strobe":
-			# One soft pulse: up in a third of a second, down over a whole one
-			# (v0.46.2; Casper: "Less intense and slower").
+			# One soft pulse: up in a third of a second, down over a whole one.
 			var f := fposmod(t, 3.6)
 			return 0.05 + 0.95 * (smoothstep(0.0, 0.32, f) if f < 0.32 else 1.0 - smoothstep(0.32, 1.4, f))
 		"beacon":

@@ -1,24 +1,15 @@
 class_name CineShuttle
 extends RefCounted
-## The attack shuttle's scenes (v0.119). Casper, Dec 22: "once you select
-## your detachment the alarms will start blaring with the lights in the
-## hangar, we cut to the troopers grabbing their weapons off the wall fast
-## paced, and then the squad leader rushing them onto the Nu Class shuttle
-## as they run on in, grab the handle, and then the squad leader goes in
-## behind, closing the door. While this is happening we cut to the pilot
-## turning on some buttons that show light in his helmet, cut back to the
-## soldiers where we see the squad leader put on his helmet up close, and
-## then his hand grab the handle. Cutting back to the pilot as he presses a
-## few more buttons, and then the ship begins to take off, we then cut to a
-## hangar view as we watch the ship leave, and then one more cut to space
-## where we see a side profile view of the ship as it flies through space".
+## The attack shuttle's scenes.
 ##
-##   embark    all of that up to her leaving the hangar: one shot with its
-##             own cuts, so that it is one shuttle, one cockpit and the same
-##             men from the alarm to the mouth
+##   embark    the alarm in the hangar, the men taking their weapons off the
+##             wall and running aboard, their leader in last to shut the hatch,
+##             the pilot at his switches, the leader's helmet and his hand on
+##             the handle, and her leaving the hangar: one shot with its own
+##             cuts, so that it is one shuttle, one cockpit and the same men
+##             from the alarm to the mouth
 ##   transit   her side on in space, for as long as the fight takes to load
-##   land      she sets them down in the prize's hangar (his words for it are
-##             over that part)
+##   land      she sets them down in the prize's hangar
 ##
 ## She stands in the ship's own hangar (CineHangar.stage without the
 ## gunship), nose to the mouth. Everything the men do is planned in HER
@@ -39,8 +30,8 @@ const RACK_T := 2.05           ## ... and on to the ramp
 ## of them a whole stride apart, 0.55 s: they ran in the same step.)
 const GRABS := [-0.32, 0.15, 0.6, 1.16]
 ## Who of them has which slot, by how many there are: whoever is last has the
-## near one, which the close-up is on, and the last of those times (a team of
-## four left it an empty board; v0.150).
+## near one, which the close-up is on, and the last of those times, so that a
+## team of four doesn't leave it an empty board.
 const RACK_FILE := [[], [3], [1, 3], [0, 2, 3], [0, 1, 2, 3]]
 ## A man with a launcher to sling is first to the board, and seen from his
 ## reaching up for it: he starts on it this much later than the first man
@@ -57,9 +48,8 @@ const SWAP_SLOTS := [3, 1, 2, 0]   ## where the men with launchers stand, the fi
 const SWAP_CLEAR := 0.3        ## how much later a man comes who stands between two of them
 const LOWERS := [1.2, 0.35]    ## a long gun comes down this long before he is at his place (a Z-6 while he still faces along the bay: it is as long as she is wide), and is stood on the deck
 const HEAVY := 0.86            ## the pace of a man with a Z-6 in his arms
-## He comes to the board at a run, and takes two steps to stop at it: a man
-## slid along at a run's end stood in a run's pose until his hand went up
-## (Casper: "they keep in the run position for a sec before grabbing").
+## He comes to the board at a run, and takes two steps to stop at it: slid
+## along at a run's end, he would stand in a run's pose until his hand went up.
 const RACK_WALK := "stride/stern"
 const RACK_WAYS := [{"steps": 1, "v": 2.0}, {"steps": 2, "v": 2.15}, {"steps": 2, "v": 2.05, "walk": "act/walk"}, {"steps": 1, "v": 1.9}]
 const RACK_BRAKE := 1.8        ## the two short strides he brakes over (metres)
@@ -71,16 +61,15 @@ const RACK_STEP := 0.72        ## a step of his out of the run
 const RACK_SHORT := 0.25
 const RACK_COMES := 0.36
 const RACK_IN := [3.0, 0.9]    ## his pace as he begins to brake, and as the grab takes him over (m/s)
-## ... and is off with it in one go (Casper, Dec 24: they "go to attention for
-## a second after grabbing their weapon before they run ... make this more
-## smooth by just having them begin running"): his left boot, in at the board,
-## is the one he pushes off from, his right goes out and round to where he is
-## bound, and the turn is in those first strides. How far round he sets off
-## (degrees to his right), how long he takes to come round to that, the pace
-## he is off at, and his first strides: the moment of the run they begin at
-## (his left boot down, his right coming through) and how much of it goes to
-## a metre at first and at the end of them (seconds). The man nearest her nose
-## comes round RACK_NOSE further: the ramp is behind him, not off to his side.
+## ... and is off with it in one go, without coming to attention first: his
+## left boot, in at the board, is the one he pushes off from, his right goes
+## out and round to where he is bound, and the turn is in those first strides.
+## How far round he sets off (degrees to his right), how long he takes to come
+## round to that, the pace he is off at, and his first strides: the moment of
+## the run they begin at (his left boot down, his right coming through) and how
+## much of it goes to a metre at first and at the end of them (seconds). The man
+## nearest her nose comes round RACK_NOSE further: the ramp is behind him, not
+## off to his side.
 const RACK_ROUND := 138.0
 const RACK_NOSE := 18.0
 const RACK_PIVOT := 0.50
@@ -106,9 +95,8 @@ const RAMP_TOP := -9.15
 ## In her bay: down the middle of it in single file, at a jog, to a few
 ## steps short of his place, those steps out to it, and round to face
 ## inboard (the turns are recordings: CineHangar.TURNS). The aisle between
-## her seats is 1.4 m wide: two abreast, their shoulders were in the seat
-## backs (Casper: "they are all doing the exact same animation staring right
-## at the camera, and they are clipping through the sides of the ship").
+## her seats is 1.4 m wide: two abreast, their shoulders are in the seat
+## backs.
 ## BAY_FILE: how far off her middle line each man runs (to his own side), and
 ## BAY_WAYS how he comes off his jog at the end of it. BAY_TURN_AT: how far
 ## off her middle he turns (his place is further out: the turn backs him
@@ -161,8 +149,8 @@ const BOSS_PLACE := 12
 const BOSS_AT := Vector2(1.55, -12.75)
 const BOSS_YAW := -84.0
 const BOSS_GO := 0.9           ## he goes himself this long after the last man's boots are on the ramp
-## He walks up her ramp (Casper, of a run that became a walk at its top:
-## "the transition there is too sudden"): the pace he gets up to.
+## He walks up her ramp (a run that becomes a walk at its top is too sudden):
+## the pace he gets up to.
 const BOSS_WALK := "stride/stern"
 const BOSS_WALKS := 1.55
 const BOSS_STEP := 0.72        ## about how long a step he takes (the stride's own are 0.85: he is going up a ramp)
@@ -183,8 +171,7 @@ const HATCH_BEFORE := 0.8      ## we are at the hatch this long before their lea
 ## The pilot, the helmet, the handle, the pilot again, the bay as she lifts,
 ## and the hangar as she goes: how long each is on.
 const PILOT_1 := 3.7
-## (He wears his helmet from the first: "Ditch the helmet being put on here,
-## just cut to someone looking like theyre securing their helmet". We cut to
+## (He wears his helmet from the first, and only secures it here. We cut to
 ## him with his hands already coming up to it: "board/helmet_seat" from
 ## HELMET_FROM seconds into it; we leave as his second hand comes off it,
 ## on its way to his handle.)
@@ -366,13 +353,10 @@ static func _plan(sc: Scene, party: Array, aboard := false) -> Dictionary:
 	order.sort_custom(func(a, b): return a.last < b.last)
 	# ---- who is at the board when. As a rule that is the order they leave it
 	# in, the last of them at its near end, which the close-up is on. A man with
-	# a launcher is the other way about (Casper, Dec 24: "we made an animation
-	# where he puts it behind his back and grabs his DC-15S, can we make it so
-	# that animation is complete before we go to the next scene so its not a
-	# waste?"; he came last and we had left before it was on his back): he is
-	# the first at it, at its far end, right before us, the others come in
-	# behind him for theirs and are off, and the close-up is on his carbine
-	# as he takes that. We go to the ramp as he turns from the board.
+	# a launcher is the other way about, so that it is on his back before we
+	# leave: he is the first at it, at its far end, right before us, the others
+	# come in behind him for theirs and are off, and the close-up is on his
+	# carbine as he takes that. We go to the ramp as he turns from the board.
 	var comes := []
 	for j in order.size():
 		if order[j].has("rack") and (order[j].rack as CineMoves.Rack).grabs.size() > 1:
@@ -458,13 +442,9 @@ static func _plan_on(sc: Scene, cut: Dictionary) -> Dictionary:
 	return cut
 
 
-## She leaves with nobody running for her (Casper, Dec 25: "where is the
-## cutscene or at least parts of it such as just using the bit where the
-## commanding officer, you in this case, closes the door to the Nu shuttle
-## with the two other troopers in there when you go for the christophsis
-## mission?"): the men stand in her bay already, each on his handle, and their
-## leader comes up her ramp to them and shuts her hatch. We begin by the
-## foot of the ramp.
+## She leaves with nobody running for her: the men stand in her bay already,
+## each on his handle, and their leader comes up her ramp to them and shuts
+## her hatch. We begin by the foot of the ramp.
 const ABOARD_LOOKS := 1.4      ## he stands looking back down the hangar this long before he goes
 const ABOARD_INSIDE := 1.25    ## we are in her bay this long after he sets off: the men waiting, him coming up to them
 const ABOARD_BEFORE := 0.55    ## ... and at the hatch this long before he is in over its sill
@@ -887,12 +867,9 @@ static func _boss(sc: Scene, m: Dictionary, cut: Dictionary, last_foot: float, w
 	# the last of them is the first of his turn: its boot comes down where the
 	# turn stands, and he comes in over it as he comes round (as his men do
 	# at their places).
-	# (He does not come in square and then turn to it. Casper, Dec 24: "it
-	# looks strange how he walks, turns, then pressed the button ... make him
-	# walk up, and as he does, move his head to look at the button and then he
-	# adjusts his body at the same time". His way in over the sill bends
-	# towards the box, so that he is part of the way round as he gets to it;
-	# his eyes are on it from the ramp, in `_boss_frame`.)
+	# (He does not come in square and then turn to it. His way in over the sill
+	# bends towards the box, so that he is part of the way round as he gets to
+	# it; his eyes are on it from the ramp, in `_boss_frame`.)
 	var turn_clip := "board/turn_left"
 	var end := CineSteps.root_end(turn_clip)
 	var veer := deg_to_rad(BOSS_VEER) * signf(angle_difference(0.0, faces))
@@ -1088,9 +1065,8 @@ static func _boss_frame(sc: Scene, dt: float) -> void:
 			head_to += Vector2(clampf(down, 0.0, 18.0), round * 0.8) * finds
 		# (He goes on watching her hatch come up, as the move left him. Eased
 		# in with the idle that takes over from the move, which has his head
-		# square again: put on at a stroke it turned his head twice as far for
-		# a moment. Casper, Dec 24: "his head glitches for a second before the
-		# scene ends".)
+		# square again: put on at a stroke it turns his head twice as far for
+		# a moment, a glitch just before the scene ends.)
 		var after := clampf((t - (float(m.t_box) + CineSteps.length(PRESS) - PRESS_SKIPS)) / 0.5, 0.0, 1.0)
 		head_to += Vector2(2.0, 44.0) * after
 		if head_to != Vector2.ZERO:
@@ -1105,10 +1081,8 @@ static func waves_at(m: Dictionary, t: float) -> bool:
 ## Where the man their leader is waving on is (her space). Each of them has
 ## his eyes until he is on the ramp, and they go over to the next man in
 ## WATCH_OVER seconds; the last of them keeps them, up the ramp, until he
-## goes himself. (They went from one man to the next at a stroke, and from
-## the last man to a spot out on the deck: with his hand still out at the
-## hatch his head was thrown back the other way in a tenth of a second.
-## Casper, Dec 24: "his head snaps back and looks unnatural".)
+## goes himself. (Let go of after the last man, with his hand still out at the
+## hatch, his head snaps back the other way in a tenth of a second.)
 const WATCH_OVER := 0.6
 ## ... and how long after he has set off himself his eyes are still on the
 ## last of them.
@@ -1128,15 +1102,13 @@ static func _watched(sc: Scene, t: float) -> Vector2:
 	return to / all if all > 0.0001 else Vector2(-6.0, -12.0)
 
 
-## How each of them stands under his handle (Casper: "they all look like
-## they have got metal rods in their backs, and are all staring staight
-## forward"): his shoulders turned against his hips (degrees, + to his
-## left), his back folded forward and over to his right, his legs' lean to
-## his right (his weight over that boot), a knee given (left, right), his
-## head turned to his left, down, and over to his left shoulder. A port
-## man's left is the hatch, a starboard man's the head of the bay: the
-## turns are mirrored for a starboard man, so that "left" here is always
-## towards the hatch.
+## How each of them stands under his handle, none of them bolt upright: his
+## shoulders turned against his hips (degrees, + to his left), his back folded
+## forward and over to his right, his legs' lean to his right (his weight over
+## that boot), a knee given (left, right), his head turned to his left, down,
+## and over to his left shoulder. A port man's left is the hatch, a starboard
+## man's the head of the bay: the turns are mirrored for a starboard man, so
+## that "left" here is always towards the hatch.
 ## "glances": what his head does as she comes off the deck, each [seconds
 ## after we are in her bay for it, how long he holds it, round to his left,
 ## down (degrees)]. Not every man has any: the others go on staring.
@@ -1191,9 +1163,8 @@ static func _riders(sc: Scene, _dt: float) -> void:
 		rig.bend += Vector2(float(st.over) * me, float(st.fold))
 		rig.ride += Vector2(float(st.legs) * me, 0.0)
 		rig.knees += Vector2(float(st.knees[0]), float(st.knees[1])) if me > 0.0 else Vector2(float(st.knees[1]), float(st.knees[0]))
-		# Some of them look about as she comes off the deck (Casper, Dec 24:
-		# "can we get a couple of guys moving their head just a little?"),
-		# and those are never quite still before it either.
+		# Some of them look about as she comes off the deck, and those are
+		# never quite still before it either.
 		var seen := sc.t - float(sc.cut.get("sway", 0.0))
 		var round := 0.0
 		var nods := 0.0
@@ -1241,11 +1212,8 @@ static func _riders(sc: Scene, _dt: float) -> void:
 
 ## Who rides on which of her handles. They hang from the two rails over her
 ## bay, each by a ring; in her model the twelve are part of the bay's one
-## mesh, and stood dead still in fists that did not (Casper, Dec 24: "As all
-## the guys' arms shake holding the shuttle, the shuttle's drop down handles
-## dont actually move, can we either make those move too, or can we make it
-## so their bobbling has a centre of grip"). Both: `hang()` cuts them out of
-## that mesh, each into a part of its own that turns about its ring. A held
+## mesh, and would hang dead still in fists that shake. `hang()` cuts them out
+## of that mesh, each into a part of its own that turns about its ring. A held
 ## one goes where its man's fist is, so his hand is on its bar whatever his
 ## body does under it; the others hang plumb as she tilts, and swing when she
 ## is knocked.
@@ -1459,10 +1427,9 @@ class Handles extends CineLaat.Straps:
 ## the pair over her nose, the pair aft), the mouth's blue, the two beacons,
 ## her bay's four lamps and the lamp over the rack. (The renderer takes eight
 ## lamps an object: no cut has more than that reaching any one thing.)
-## The roof lamps are turned well down for the alarm (v0.149.2: the bigger
-## hangar's are nearly three times as strong as the old room's four, and at
-## the old shares the scramble was as bright as an ordinary watch; these
-## give the dark room the red beams were made for).
+## The roof lamps are turned well down for the alarm: they are strong, and much
+## higher shares make the scramble as bright as an ordinary watch. These give
+## the dark room the red beams are made for.
 const MIX := {
 	"alarm": {"far": 0.27, "fore": 0.27, "aft": 0.27, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 1.0], "rack": 1.0},
 	"rack": {"far": 0.27, "fore": 0.27, "aft": 0.0, "mouth": 1.0, "red": 0.35, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 1.0},
@@ -1957,7 +1924,7 @@ static func transit(opts := {}) -> CineShot:
 	var motes := []
 	for i in DUST:
 		motes.append([Vector3(rng.randf_range(-0.5, 0.5) * DUST_BOX.x + 8.0, rng.randf_range(-0.5, 0.5) * DUST_BOX.y, rng.randf() * DUST_BOX.z), rng.randf_range(0.7, 1.5), rng.randf_range(1.6, 4.5)])
-	# (Casper, Dec 24: "I think the sound effects of the wings folding down in flight could be a little louder": -14 before.)
+	# (servo_turn: her wings folding down)
 	s.sounds = [[0.5, "servo_turn", -9.0], [2.6, "boom_far", -20.0]]
 	s.beds = [[0.0, -1.0, "shuttle_in", 0.0, 0.8]]
 	s.step(func(t: float, _dt: float):
@@ -2000,14 +1967,10 @@ static func transit(opts := {}) -> CineShot:
 
 # ================================================================ the landing
 
-## Casper, Dec 22: "once it is done loading, I want another scene where the
-## ship lands in the enemy bay, we cut to the pilot pressing a button, and
-## then we cut to the rear side of the shuttle where the door opens, the
-## clones rush out and assume defensive positions, and the squad leader
-## begins to walk, we cut to the squad leader inspecting his weapon up close
-## like the LAAT shot, then picking up the pace as he runs out to his squad,
-## press his comms and the shuttle flies off, then we cut to combat." (And,
-## asked which door: "Nose ramp".)
+## She lands in the prize's bay: the pilot presses a button, her nose ramp
+## comes down, the clones rush out to defensive positions, and their leader
+## walks out after them, looks his weapon over close up, picks up the pace to
+## his squad and presses his comms. Then the fight.
 ##
 ## She comes in through the prize's torn blast doors (CineBreach's bay) and
 ## stands nose down the bay. The men are planned in the space of where she
@@ -2017,33 +1980,27 @@ const LAND_AT := Vector3(1.0, 0.0, -4.0)
 const L_IN := 5.0              ## she comes in and sets down: her legs are on the deck at L_DOWN
 const L_DOWN := 4.2
 ## With her wings spread she is 14.5 m from wing tip to fin and 32 m across,
-## and the prize's doorway is 12 m by 34: she came in through its lintel, and
-## folded her wings up through the roof (Casper: "Initially it clips through
-## the roof"). So her wings are up before she is at the doorway (9.7 m then,
-## as she stands on a deck), and she comes in this high over the deck: a
-## metre under the lintel, with as much under her belly.
+## and the prize's doorway is 12 m by 34: she would come in through its lintel,
+## and fold her wings up through the roof. So her wings are up before she is at
+## the doorway (9.7 m then, as she stands on a deck), and she comes in this high
+## over the deck: a metre under the lintel, with as much under her belly.
 const L_LOW := 1.3
 const L_PILOT := 1.75          ## the pilot's button
 const L_HATCH := 1.6           ## her hatch comes down in this
 const L_FIRST := 0.1           ## the first man is at its sill this long after it is down
 ## The ride's music stays up through the landing and goes down as the squad
-## moves off into the ship, so that it is at the level it would have under a
-## fight as the scene ends; what is left goes in the fight's first seconds
-## (main._board_prize: Sfx.let_go) while the deck's own song comes up. Casper,
-## Dec 28: "The music needs to fade from when they leave the Nu Class shuttle
-## to when they start the battle, it currently just cuts off", and of a fade
-## that began with the first boot on the hatch: "The fade happens too soon".
-## Only where the scene is told to (`music_sinks`): the fight that follows
-## has other music.
+## moves off into the ship (from the first boot on the hatch would be too
+## soon), so that it is at the level it would have under a fight as the scene
+## ends; what is left goes in the fight's first seconds (main._board_prize:
+## Sfx.let_go) while the deck's own song comes up. Only where the scene is told
+## to (`music_sinks`): the fight that follows has other music.
 const L_MUSIC := -16.0         ## where it has sunk to as the scene ends, dB
 const L_ROOM_OUT := 2.6        ## the bay's own sound takes this long to go, under the first moments of the fight: no hard edge there either
 const L_RUNS := 4.14           ## the pace "run_to_knee" is entered at
 const L_BOSS := 0.9            ## their leader is on his way this long after the last man is at the sill
 const L_WALKS := 2.4           ## ... at a walk this long before he looks his carbine over
-## Casper: "I want the commander to, once he takes a kneel, give a hand signal
-## to the others, looking to his left. The comms message should be after he
-## gives the hand signal, the other troopers in the background should start to
-## move again, and he gets up and begins walking while he uses his comms."
+## Once on his knee he looks to his left and gives the others a hand signal.
+## Then they move again, and he gets up and walks on as he uses his comms.
 const SIGNAL := "board/knee_signal"
 const RISE := "board/rise_comms"
 const L_KNEELS := 0.45         ## on his knee this long before he looks round at them
@@ -2051,12 +2008,10 @@ const L_SIGNAL := 2.92         ## the signal, until his hand is back on his carb
 const L_UP := 0.55             ## into his getting up, we cut to him close
 const L_WORD := 2.7            ## ... for this long: his fingers on his comlink as he walks
 const L_ON := 2.3              ## and from beside her, after them all: she stays where she is
-## His word is to her pilot, and she shuts up behind them (Casper, Dec 24:
-## "when he uses the commlink, the door of the shuttle in the background folds
-## up, as if he told the pilot to close the door"). Her hatch starts up this
-## long after his fingers are on his comlink, and is up in this: just before
-## we leave him, so that it is all seen over his shoulder, and what we see
-## next is her standing shut with her lamps on.
+## His word is to her pilot, and she shuts up behind them. Her hatch starts up
+## this long after his fingers are on his comlink, and is up in this: just
+## before we leave him, so that it is all seen over his shoulder, and what we
+## see next is her standing shut with her lamps on.
 const L_SHUT_AFTER := 0.35
 const L_SHUTS := 1.5
 ## Where they go down on a knee: an arc before her ramp (degrees off her
@@ -2072,8 +2027,7 @@ const COVER := [[-22.0, 9.8], [13.0, 9.2], [-38.0, 9.6], [33.0, 10.0], [-11.0, 6
 ## his place (her space, z).
 const OFF_RAMP := -12.95
 const KNEE := "shuttle/run_to_knee"
-## No two of them come out of her alike (Casper: "the troopers running out
-## all run out the exact same way"): the run each comes out at and how fast
+## No two of them come out of her alike: the run each comes out at and how fast
 ## (m/s, and the metres a second of its clip covers), where across her ramp,
 ## how long after the man before him, how he waits on his knee (carbine
 ## across him, or up to his eye) and where his eyes go meanwhile (degrees
@@ -2101,9 +2055,8 @@ const UPS := {
 	"go": {"clip": "board/rise_go", "walk": "loco/walk_forward", "pace": 1.65, "v": 1.5, "treads": {"len": 1.0, "l": [0.29, 0.8], "r": [0.79, 1.36]}},
 	"low": {"clip": "board/rise_low", "walk": "loco/walk_crouching_forward", "pace": 1.9, "v": 1.55, "treads": {"len": 1.0, "l": [0.28, 0.82], "r": [0.79, 1.4]}},
 }
-## How a man runs out who has no carbine (Casper, Dec 25: "the arc trooper does
-## the run as if he was holding a dc-15s, make sure the z6 doesn't do this
-## too"): the run, the pace it is made for, and how much slower he is with it.
+## How a man runs out who has no carbine, so that he doesn't run as if he held
+## one: the run, the pace it is made for, and how much slower he is with it.
 ## Two pistols: the plain run, shoulders square, and GunHold has them up beside
 ## his head. A Z-6: never the sprint, and a little behind the others' pace (not
 ## the boarding's HEAVY: the man behind him would be on his heels by the knee).
@@ -2323,9 +2276,8 @@ static func _land_frame(sc: Scene, dt: float) -> void:
 		if rig.gun == "twin":
 			# (his pistols are out before he is down her ramp, up beside his
 			# head as he has them wherever he runs, and they stay there on
-			# his knee and as he moves on. Until v0.173 they were in their
-			# holsters until he knelt, and his empty hands ran as the men
-			# with carbines do.)
+			# his knee and as he moves on. With them in their holsters his
+			# empty hands would run as the men with carbines do.)
 			rig.carry = "run" if t <= float(m.t_knee) + 0.15 else ("low" if t < float(m.t_up) + 0.5 else "walk")
 		if String((m.out as Dictionary).run) == JOG:
 			# (in one hand on that run, until both have it again as he stops)
@@ -2392,14 +2344,12 @@ static func _land_frame(sc: Scene, dt: float) -> void:
 
 
 ## A carbine in his right hand alone as he runs with his arms going (the
-## hub's run). Left to hang it pointed straight at the deck however his fist
-## went (Casper, Dec 24: "The third guy running has his blaster super stiffly
-## pointed at the ground kind of disjointed from his body"). A man with three
-## kilos in one hand doesn't pump that arm as he does the other: it swings
-## less than half as far, close in by his hip, and the carbine lies along his
-## forearm, its muzzle ahead of him and down, rising as his hand comes
-## forward and dipping as it goes back. `w`: how much of this (0 = as the
-## clip has him). After his clip has run, every frame.
+## hub's run). Left to hang it points straight at the deck however his fist
+## goes. A man with three kilos in one hand doesn't pump that arm as he does
+## the other: it swings less than half as far, close in by his hip, and the
+## carbine lies along his forearm, its muzzle ahead of him and down, rising as
+## his hand comes forward and dipping as it goes back. `w`: how much of this
+## (0 = as the clip has him). After his clip has run, every frame.
 const PUMPS := Vector3(-0.07, -0.33, -0.02)     ## the middle of his right fist's swing in that run (from his shoulder: x his left, z ahead)
 const CARRIES_AT := Vector3(-0.075, -0.355, 0.07)
 const CARRY_SWINGS := Vector3(0.3, 0.4, 0.45)
@@ -2420,10 +2370,7 @@ static func _runs_with(rig: TrooperRig, w: float) -> void:
 	rig.regrip()
 
 
-## A man moving up with his eyes open (Casper, Dec 24: "when the troopers
-## begin walking forward can we have some of them scanning around the area as
-## theyre moving, and maybe slightly varied animations on some like raising
-## their blaster slightly to their eye"). His head goes `round` to his left
+## A man moving up with his eyes open. His head goes `round` to his left
 ## and `down` (degrees); his chest takes `body` of that turn, and his carbine
 ## goes where his chest does. `eye`: his carbine brought up out of the walk's
 ## hold toward his eye, 0 to 1, his head down to it. After his clip has run,
@@ -2638,8 +2585,7 @@ static func land(opts := {}) -> CineShot:
 		CineKit.throttle(ours, 0.4)
 		# ---- her: her wings up as she comes to the doorway, in under its
 		# lintel low over the deck, and down. She stays: they are not
-		# stranded here (Casper: "lets make it so it stays here so the guys
-		# arent stranded").
+		# stranded here.
 		var far := 95.0 * pow(1.0 - clampf(t / 3.5, 0.0, 1.0), 2.2)
 		var high := L_LOW + 2.4 * (1.0 - E(t, 0.0, 1.25)) - L_LOW * E(t, 2.5, L_DOWN)
 		var jolt := CineLaat._ring(t - L_DOWN, 0.7, 0.28) if t > L_DOWN else 0.0

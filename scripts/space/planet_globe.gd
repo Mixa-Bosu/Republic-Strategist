@@ -1,10 +1,10 @@
 class_name PlanetGlobe
 extends Node3D
 
-## The world under a space battle (v0.73). Every planet has a face of its own:
-## seas, land, mountains, ice, storms, city lights and lava, worked out from a
-## few numbers in WORLDS (below) and painted once, when the battle opens, onto
-## the side that faces it. After that it costs three texture reads a pixel.
+## The world under a space battle. Every planet has a face of its own: seas,
+## land, mountains, ice, storms, city lights and lava, worked out from a few
+## numbers in WORLDS (below) and painted once, when the battle opens, onto the
+## side that faces it. After that it costs three texture reads a pixel.
 ##
 ## make(pid, radius, to_us, sun): to_us = the way from the planet to the
 ## battle, sun = the way to its sun.

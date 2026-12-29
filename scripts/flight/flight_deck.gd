@@ -1,12 +1,10 @@
 class_name FlightDeck
 extends RefCounted
-## Where your own fighter stands in the Mixoo-1's hangar (Casper, Dec 29:
-## "climbing a ladder to the second floor/catwalk area where they climb into
-## the ship", "On the catwalk let's also make a terminal where you can buy
-## upgrades for your ship"): two berths beside the starboard catwalk, the one
-## by the ladder yours and the other your wing pilot's, a walkway out to each
-## cockpit that slides back before she lifts, and between the two a balcony
-## with the workshop's terminal, looking out over the pad.
+## Where your own fighter stands in the Mixoo-1's hangar: two berths beside the
+## starboard catwalk, the one by the ladder yours and the other your wing
+## pilot's, a walkway out to each cockpit that slides back before she lifts, and
+## between the two a balcony with the workshop's terminal, looking out over the
+## pad.
 ##
 ## HangarBay.shell leaves the catwalk's rail open at GAPS; everything else of
 ## it is made here, in the hangar's own space.

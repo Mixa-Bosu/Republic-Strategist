@@ -1,9 +1,8 @@
 class_name MiasmaChats
 extends RefCounted
-## What you can overhear while the 83rd's six are aboard (Casper, Dec 28: "Yeah
-## lets give them a bunch of lines so we can prep for when they board"): first
-## the six among themselves, then with your crew. Same shape as CrewChats, and
-## CrewTalk plays both.
+## What you can overhear while the 83rd's six are aboard: first the six among
+## themselves, then with your crew. Same shape as CrewChats, and CrewTalk plays
+## both.
 ##
 ## Whoever speaks is called by his id in Cast ("creed", "minks"). CrewTalk finds
 ## the 83rd's men wherever they are aboard, and leaves a chat out while one of

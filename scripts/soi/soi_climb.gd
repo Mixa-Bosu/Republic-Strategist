@@ -5,10 +5,9 @@ extends VetPart
 ## gantry with a running jump onto the gunship that comes up beside it. From
 ## her door you set the charges off (SoiBlast).
 ##
-## All of it can be done by one man (Casper, Dec 28: "if you get to the top with
-## just one clone you can still complete the mission"): the other shoots with
-## you if he is up there by then, sets charges of his own, and never stands
-## between you and the next thing.
+## All of it can be done by one man: the other shoots with you if he is up there
+## by then, sets charges of his own, and never stands between you and the next
+## thing.
 ##
 ##   begin({"team": [soldier]})       or two of them
 ##   over({"how": "won"})             nobody can lose up here

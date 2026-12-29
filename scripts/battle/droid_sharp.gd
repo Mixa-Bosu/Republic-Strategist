@@ -1,10 +1,9 @@
 class_name DroidSharp
 extends RefCounted
-## How a sharpshooter droid spends its turn (Casper, Dec 23: "Droids never seem
-## to go on overwatch, can we make it so a sharpshooter droid class can go on
-## overwatch"). A sure shot it takes. Otherwise it finds itself a place with a
-## long view, high up if there is one, gets down on a knee and watches the lane
-## your men have to come through. It doesn't go looking for anybody.
+## How a sharpshooter droid spends its turn: on overwatch when it can. A sure
+## shot it takes. Otherwise it finds itself a place with a long view, high up if
+## there is one, gets down on a knee and watches the lane your men have to come
+## through. It doesn't go looking for anybody.
 
 const SURE := 72              # a shot this good it takes at once, percent (out in the open, seen from a hill)
 const PATIENT := 35           # ... and this one will do when it has watched for a round and nobody came

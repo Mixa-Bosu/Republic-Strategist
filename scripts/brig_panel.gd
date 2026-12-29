@@ -1,8 +1,8 @@
 extends Control
-## The brig (Casper, v0.23.1): a captured Separatist admiral, and what you
-## do with them. It plays as a transmission from Lt. Rook in the same chunky
-## box as the story dialogue (Casper, v0.26): his live portrait on the
-## left, his name plate, the line typed out, and your answers in boxes.
+## The brig: a captured Separatist admiral, and what you do with them. It plays
+## as a transmission from Lt. Rook in the same chunky box as the story dialogue:
+## his live portrait on the left, his name plate, the line typed out, and your
+## answers in boxes.
 ##  * Republic Intelligence: everything about the Separatist world they know
 ##    best, and a good deal about two more. They never come back.
 ##  * Ransom through the Hutts: credits now, but they go back to the war and
@@ -20,7 +20,7 @@ const KEYS_ASK := "↑ ↓: choose   ·   Enter: answer   ·   Esc: later"
 const KEYS_DONE := "Enter: continue   ·   Esc: close"
 var _opts: Array = []        # [{text, sub, act}]
 var _pick := 0
-var _line: Speech      # what is being said: types it, stops for breath, hums (v0.56)
+var _line: Speech      # what is being said: types it, stops for breath, hums
 
 var _pic_holder: Control
 var _name: Label

@@ -47,17 +47,17 @@ const POSES := {
 	"check": {"g": [Vector3(0.3, -1, 0.35), Vector3(-0.5, 0.25, 1)], "o": [Vector3(0.15, -0.8, 0.7), Vector3(-0.6, 0.35, 0.6)]},
 	"console": {"g": [Vector3(0.1, -0.8, 0.5), Vector3(-0.15, -0.5, 1)], "o": [Vector3(0.12, -1, 0.05), Vector3(0.06, -1, 0.2)]},
 	"lean": {"g": [Vector3(0.18, -0.7, 0.7), Vector3(0.1, -0.75, 0.65)], "o": [Vector3(0.18, -0.7, 0.7), Vector3(0.1, -0.75, 0.65)]},
-	# Riding a gunship (v0.46): one hand up on a strap (that arm reaches for
+	# Riding a gunship: one hand up on a strap (that arm reaches for
 	# hand_targets[0]), the rifle carried low in the other.
 	"strap": {"g": [Vector3(0.16, -1, 0.06), Vector3(0.04, -0.8, 0.6)], "o": [Vector3(0.35, 0.8, 0.35), Vector3(-0.1, 1, 0.1)]},
-	# A cutscene drives the arms itself (v0.47, see `act`); this is what an
-	# arm does when the scene has nothing to say about it.
+	# A cutscene drives the arms itself (see `act`); this is what an arm does
+	# when the scene has nothing to say about it.
 	"act": {"g": [Vector3(0.16, -1, 0.06), Vector3(0.04, -0.92, 0.4)], "o": [Vector3(0.12, -1, 0.0), Vector3(0.06, -1, 0.15)]},
 }
 
-## Casper's animations (v0.32): Mixamo clips he retargeted onto the clone
-## skeleton, baked by tools/bake_anims.gd into two libraries. "hub" holds the
-## story clones' idles, "loco" the rifle locomotion pack for ground battles.
+## The animations: Mixamo clips retargeted onto the clone skeleton, baked by
+## tools/bake_anims.gd into two libraries. "hub" holds the story clones' idles,
+## "loco" the rifle locomotion pack for ground battles.
 ## With an anim_set the rig plays those instead of posing bones in code.
 const ANIM_LIBS := {"hub": "res://assets/anims/hub.res", "loco": "res://assets/anims/loco.res",
 	"gest": "res://assets/anims/gest.res", "hurt": "res://assets/anims/hurt.res", "pistol": "res://assets/anims/pistol.res",
@@ -69,10 +69,10 @@ const LOCO_FOR := {IDLE: "idle", RUN: "run_forward", WALK: "walk_forward", AIM: 
 	CROUCH: "idle_crouching", CROUCH_AIM: "idle_crouching_aiming"}
 const DEATHS := ["death_front", "death_back", "death_right", "death_front_head", "death_back_head"]
 static var _libs := {}
-## Casper's Dec 21 packs (v0.53), on the Mixamo skeleton and retargeted onto
-## the clone's by tools/retarget_mixamo.gd. Every clone's player carries
-## them all under their library names ("gest/nod", "hurt/walk", "pistol/idle",
-## "act/hard_landing", "melee/react_gut"), beside his own set's clips.
+## More clips, on the Mixamo skeleton and retargeted onto the clone's by
+## tools/retarget_mixamo.gd. Every clone's player carries them all under their
+## library names ("gest/nod", "hurt/walk", "pistol/idle", "act/hard_landing",
+## "melee/react_gut"), beside his own set's clips.
 ## ("walk" is each hub clone's own way of walking: tools/bake_walks.gd.)
 ## ("rescue", "life" and "stride" are free clips from Mesh2Motion and
 ## Carnegie Mellon's motion capture: tools/bake_free.gd says which is what. A
@@ -103,11 +103,11 @@ const PISTOL_FOR := {IDLE: "pistol/idle", AIM: "pistol/idle", WALK: "pistol/walk
 const HANG := Vector3(0.05, -0.9, 0.35)
 
 var state := IDLE
-var anim_set := ""            ## "" = posed in code; "hub" or "loco" = Casper's animations
+var anim_set := ""            ## "" = posed in code; "hub" or "loco" = plays that library's clips
 ## Only being looked at (the lockers, the class page). The rifle pack stands him
-## side on, and an ARC with a pistol in each fist has his chest square to you:
-## his body hung off his hips like somebody else's (Casper, Dec 25). There he
-## stands on both legs instead.
+## side on, and an ARC with a pistol in each fist has his chest square to you, so
+## his body hangs off his hips like somebody else's. There he stands on both legs
+## instead.
 var on_show := false
 const SHOWS := {"twin": "gest/idle_neutral"}
 var anim := ""                ## hub: the clip to loop
@@ -120,15 +120,14 @@ var _loco_state := -1
 var _turn := 0.0
 var _dying := false
 ## "lean" pose: where his hands rest (world space, [left, right]); the arms
-## reach for them with bent elbows (Casper: Chime's hands should touch the table).
+## reach for them with bent elbows (Chime's hands on the table).
 var hand_targets: Array = []
 var hand_dirs: Array = []       ## world directions the fingers lie along (optional)
 var _toe_rest := 0.0
 var pose := ""                ## story pose: "", "crossed", "behind", "lean", "console" or "strap" (overrides state)
 var ride := Vector2.ZERO      ## "strap" pose: how far the deck's roll (x) and pitch (y) lean him, in degrees
-## Riding, a body that gives (v0.69.1; Casper: "like their backs are replaced
-## with metal rods"). `ride` leans his legs from his feet; these bend the rest
-## of him, each on its own clock (CineLaat.ride sets them). All in degrees,
+## Riding, a body that gives. `ride` leans his legs from his feet; these bend the
+## rest of him, each on its own clock (CineLaat.ride sets them). All in degrees,
 ## `bend` and `ride` the same way round: x over to his right, y forward.
 var bend := Vector2.ZERO      ## his back, curved away from the line of his legs (his waist and chest share it; his head stays level)
 var twist := 0.0              ## his shoulders turned against his hips (+ to his left)
@@ -144,7 +143,7 @@ var head_tilt := 0.0          ## posed: degrees his head is tipped over to his l
 var head_free := 1.0          ## how much his head wanders on its own while he stands (0 = a cutscene has it)
 var chest_turn := 0.0         ## posed: degrees his shoulders are turned (+ to his left)
 var chest_lean := 0.0         ## posed: degrees his chest is bent forward
-## "act" pose (v0.47): a cutscene moves the arms itself, frame by frame.
+## "act" pose: a cutscene moves the arms itself, frame by frame.
 ## Every key is optional:
 ##   g, o       [upper arm, forearm] directions for the gun arm and the other arm (as in POSES)
 ##   o_to       a point (world space) the other hand's wrist reaches for instead
@@ -172,12 +171,12 @@ var act := {}
 ## and how far it has gone over to that (0 = as the clip holds it).
 var one_hand := Vector3.ZERO
 var one_hand_w := 0.0
-## His rifle is laid somewhere instead of carried (v0.55: across the lap of
-## the man sat in a gunship's door): where, in his own space (a Transform3D,
-## barrel along -Z). null = it is in his hands.
+## His rifle is laid somewhere instead of carried (across the lap of the man
+## sat in a gunship's door): where, in his own space (a Transform3D, barrel
+## along -Z). null = it is in his hands.
 var gun_rest = null
 ## Both hands are needed for something else: his rifle hangs at his side on
-## its sling (0 in his hands, 1 on the sling; v0.78.2).
+## its sling (0 in his hands, 1 on the sling).
 var gun_away := false                              # it's somewhere else: his hands are empty
 var both_hands := false                            # somebody else keeps his arms round it, whatever his clip
 var slung := 0.0
@@ -185,29 +184,29 @@ const BENDS := 1.0                                 # metres his meshes may be of
 const SLUNG_AT := Vector3(-0.05, -0.15, -0.12)     # the grip, from his right shoulder: out, down, back
 const SLUNG_WAY := Vector3(0.1, -1.0, 0.04)        # where the barrel points: it hangs, however he bends
 var _sling: Array[MeshInstance3D] = []             # the strap it hangs by, in three straight bits
-## Ground battles (v0.53): badly hurt, he limps; an officer carries a pistol.
+## Ground battles: badly hurt, he limps; an officer carries a pistol.
 var hurt := false
 var sidearm := false
 var gun := ""                 ## what he carries: "" his DC-15S, or a key of Guns.LIST (set before he's in the tree)
-## How a scene has him carry it where his clip can't say (v0.150; "" = as he
-## moves). "port": upright before his chest in both hands. "run", "walk",
-## "rest", "low": that hold whatever his clip does with his arms. "one": in his
-## right hand alone. "stand": a DC-15A on its butt or a Z-6 on
-## its muzzle on the deck, a hand on it; "trail": that one low at his side, on
-## the way there. "away": pistols in their holsters. Not for a DC-15S.
+## How a scene has him carry it where his clip can't say ("" = as he moves).
+## "port": upright before his chest in both hands. "run", "walk", "rest", "low":
+## that hold whatever his clip does with his arms. "one": in his right hand
+## alone. "stand": a DC-15A on its butt or a Z-6 on its muzzle on the deck, a
+## hand on it; "trail": that one low at his side, on the way there. "away":
+## pistols in their holsters. Not for a DC-15S.
 var carry := ""
 var points := false           ## he points at something with a pistol still in his left hand (he doesn't put it away for that)
 var hold: GunHold             ## and how he holds that (null: a rifle, held by the rifle's own clips)
 var _gesture_left := 0.0
 var _gesture := ""
 ## How long he takes from the end of a gesture back into the way he stands
-## (seconds). 0 = as quick as a fight or a talk wants it. (The title's hologram,
-## Casper on Rook there: "the transition is very sudden".)
+## (seconds). 0 = as quick as a fight or a talk wants it, too sudden for the
+## title's hologram.
 var settle := 0.0
 var libs: Array = []          ## clip libraries of ANIM_LIBS he has besides EXTRA_LIBS (set before he's in the tree)
-## v0.61: in a battle his Fighter says which clip he plays between one-off
-## moves, and how fast ("" = by `state`, as before). `body` is what his back,
-## head and hands do on top of it.
+## In a battle his Fighter says which clip he plays between one-off moves, and
+## how fast ("" = by `state`). `body` is what his back, head and hands do on top
+## of it.
 var _drive := ""
 var _drive_speed := 1.0
 var _drive_blend := 0.2
@@ -218,7 +217,7 @@ var flow: CrewFlow            ## one of the crew aboard: how he goes from one cl
 var _cycle_clip := ""
 var _hang_w := 0.0
 
-## A pose laid over whatever he is doing (v0.47.1; a jump out of a gunship):
+## A pose laid over whatever he is doing (a jump out of a gunship):
 ## bone key -> [swing, turn, tilt] in degrees as _swing takes them, mixed in by
 ## over_w (0-1). A rig that plays clips has to be told when the clip has
 ## been applied: call apply_over() after its AnimationPlayer has run.
@@ -261,10 +260,10 @@ static func look_for(t: Dictionary) -> String:
 	var look: String = t.get("look", "")
 	if t.get("scientist", false):
 		return "scientist"
-	# Regiment kits (v0.24-v0.25): every clone outside the heroes wears a kit
-	# from his regiment, with his rank's gear and his Armoury choices. One
-	# model per kit, parts shown and hidden (see Bodygroups). The
-	# "clone_unassigned:" prefix is kept for any kit.
+	# Regiment kits: every clone outside the heroes wears a kit from his
+	# regiment, with his rank's gear and his Armoury choices. One model per
+	# kit, parts shown and hidden (see Bodygroups). The "clone_unassigned:"
+	# prefix is kept for any kit.
 	if String(t.get("cast", "")) != "" or (look == "" and not t.get("hero", false)):
 		return "clone_unassigned:" + Bodygroups.encode(Bodygroups.of(t))
 	return look
@@ -355,10 +354,9 @@ static func anim_lib(set_name: String) -> AnimationLibrary:
 	return _libs[set_name]
 
 
-## With a launcher up his back he has no hands behind it (Casper, Dec 23: "The
-## clone with the RPS-6 launcher, when he does at ease, his hands clip through
-## the launcher"): under the same names his player has the same stands with
-## one hand over the other before his belt.
+## With a launcher up his back he has no hands behind it, they would go through
+## it: under the same names his player has the same stands with one hand over the
+## other before his belt.
 const LOADED := {"at_ease": "at_ease_front", "parade": "parade_front"}
 
 static func _lib_loaded() -> AnimationLibrary:
@@ -421,14 +419,14 @@ func hold_still() -> void:
 
 ## Off the hub floor (Armoury, title screen, Chime's office, portraits) each
 ## story clone plays his hub clip when it needs no prop (a wall, a crate, a
-## table); everyone else plays Casper's unarmed idle. Casper (Dec 18, v0.36):
-## no code poses there, Rook included, just the idle clips.
+## table); everyone else plays the unarmed idle. No code poses there, Rook
+## included, just the idle clips.
 const STAGE := {
 	"hunker": {"cycle": [["unarmed_idle", 24.0, 45.0], ["gest/weight_shift", 9.0, 18.0], ["bored", 10.5, 10.7]]},
 }
 
 
-## Casper's clips for a story clone standing on his own (see STAGE).
+## The clips for a story clone standing on his own (see STAGE).
 func stage(cast_id: String) -> void:
 	var st: Dictionary = STAGE.get(cast_id, {})
 	anim_set = "hub"
@@ -454,9 +452,9 @@ func skeleton() -> Skeleton3D:
 
 # ---------------------------------------------------------------- what comes off
 
-## His helmet on or off, and whatever he carries on his back, on the model
-## he's already wearing (v0.78: they take them off to eat). It only shows and
-## hides what's there, so it costs nothing.
+## His helmet on or off, and whatever he carries on his back, on the model he's
+## already wearing (they take them off to eat). It only shows and hides what's
+## there, so it costs nothing.
 func wear(helmet: bool, back := true) -> void:
 	if not outfit.begins_with("clone_unassigned:"):
 		return
@@ -670,9 +668,9 @@ func _play_on(clip: String, blend: float) -> void:
 	_player.play(clip, blend)
 
 
-## A one-off clip (v0.53), then back to whatever he was doing: a nod as he
-## talks, a flinch when he's hit, a hard landing off a gunship. `clip` is
-## "lib/name" from EXTRA_LIBS or one of his own set's. False if he can't.
+## A one-off clip, then back to whatever he was doing: a nod as he talks, a
+## flinch when he's hit, a hard landing off a gunship. `clip` is "lib/name" from
+## EXTRA_LIBS or one of his own set's. False if he can't.
 ## speed: how fast it plays; from, to: the part of it that is played (seconds
 ## into the clip; to 0 = its end).
 func gesture(clip: String, blend := 0.3, speed := 1.0, from := 0.0, to := 0.0) -> bool:
@@ -692,8 +690,8 @@ func gesture(clip: String, blend := 0.3, speed := 1.0, from := 0.0, to := 0.0) -
 
 static var _unknown := {}                # clips somebody asked for that aren't there (each told once)
 
-## Which clip he plays until told otherwise (v0.61, his Fighter's), how fast,
-## and how long he takes to get into it. "" = by his `state` again.
+## Which clip he plays until told otherwise (his Fighter's), how fast, and how
+## long he takes to get into it. "" = by his `state` again.
 func drive(clip: String, speed := 1.0, blend := 0.2) -> void:
 	_drive = clip if clip == "" or (_player != null and _player.has_animation(clip)) else ""
 	if _drive != clip and _player != null and not _unknown.has(clip):
@@ -706,12 +704,12 @@ func drive(clip: String, speed := 1.0, blend := 0.2) -> void:
 ## How long a driven clip takes to make up a small drift from its clock.
 const CATCH_UP := 0.1
 
-## The same, on somebody else's clock (v0.94.3, the jump out of a gunship: a
-## man has to leave the sill and meet the ground at set moments): he plays
-## `clip` and is `at` seconds into it NOW. Called every frame. The clip is
-## started there if he isn't in it, eased back onto it when he is a little off,
-## and put right at once if he has drifted more than `slack` seconds (a dropped
-## frame). A clip that loops takes any `at`.
+## The same, on somebody else's clock (the jump out of a gunship: a man has to
+## leave the sill and meet the ground at set moments): he plays `clip` and is
+## `at` seconds into it NOW. Called every frame. The clip is started there if he
+## isn't in it, eased back onto it when he is a little off, and put right at once
+## if he has drifted more than `slack` seconds (a dropped frame). A clip that
+## loops takes any `at`.
 func drive_to(clip: String, at: float, speed := 1.0, blend := 0.2, slack := 0.07) -> void:
 	drive(clip, speed, blend)
 	if _drive == "" or _player == null or _dying:
@@ -801,7 +799,7 @@ func is_gesturing() -> bool:
 
 ## From one clip into another. An AnimationPlayer fades them at one flat speed,
 ## so that every change starts and ends with a jerk: a man in a battle goes
-## over on his own momentum instead (BodyLayer.ease_over, v0.150).
+## over on his own momentum instead (BodyLayer.ease_over).
 func _go(clip: String, blend: float, pace := 1.0) -> void:
 	if body != null and blend > 0.0:
 		body.ease_over(blend)
@@ -830,8 +828,8 @@ func _drop_guns() -> void:
 		_tube_back.visible = true
 
 
-## What a battle clone plays for his state (v0.53: limping when badly hurt,
-## the pistol pack for an officer).
+## What a battle clone plays for his state (limping when badly hurt, the pistol
+## pack for an officer).
 func _loco_clip() -> String:
 	if on_show and state == IDLE and SHOWS.has(gun) and _player.has_animation(SHOWS[gun]):
 		return SHOWS[gun]
@@ -986,8 +984,8 @@ func reach_hand(s: String, target_world: Vector3, fingers_world := Vector3.UP, e
 
 ## Lay the middle of a hand's palm on a point (world space), the palm turned
 ## to face along `palm_world` and the fingers lying along `fingers_world`:
-## a hand on a door's edge, or on a rifle in his lap (v0.55). As reach_hand,
-## for a rig that plays clips: call it after its AnimationPlayer has run.
+## a hand on a door's edge, or on a rifle in his lap. As reach_hand, for a rig
+## that plays clips: call it after its AnimationPlayer has run.
 ## `thumb_hook` (0 to 1): the thumb out of the palm, round an edge beside it.
 func lay_hand(s: String, point_world: Vector3, fingers_world: Vector3, palm_world: Vector3, elbow_hint := Vector3.ZERO, grip := 0.5, thumb_hook := -1.0, weight := 1.0) -> void:
 	if _sk == null or not _side.has(s) or weight <= 0.001:
@@ -1010,9 +1008,8 @@ func lay_hand(s: String, point_world: Vector3, fingers_world: Vector3, palm_worl
 
 ## Degrees his wrist bends at most, to and from the palm, and sideways, for
 ## whoever lays a hand on things that turn as they go (CrewHands): the hand then
-## lies as nearly the way that was asked for as a wrist allows. (Casper, Dec 28,
-## of the man at the case with the detonators: "the fact that his hand is
-## broken as he loads the charges". It was folded back along his own arm.)
+## lies as nearly the way that was asked for as a wrist allows. (Without it, the
+## hand of a man loading charges folds back along his own arm.)
 var wrist_most := Vector2.ZERO
 
 
@@ -1074,11 +1071,10 @@ func _part_way(i: int, from: Quaternion, to: Quaternion, w: float) -> Quaternion
 ## Put a boot somewhere (world space: where its ankle goes) whatever his clip
 ## has that leg doing: a boot that stays where it trod while he turns or his
 ## clips change over, a step onto something higher than the one the clip was
-## recorded on (v0.113.1; Casper on the men boarding a gunship: "The soldiers
-## jump in and turn super weirdly", their boots slid). His knee takes it up,
-## on the side of the leg it is on already. `lies`: how the boot is turned in
-## the world (a Basis, as bone_basis gives it for "l_foot"); left out, it
-## stays turned as the clip has it. As reach_hand, for a rig that plays
+## recorded on. (Without it the boots of men boarding a gunship slide.) His knee
+## takes it up, on the side of the leg it is on already. `lies`: how the boot is
+## turned in the world (a Basis, as bone_basis gives it for "l_foot"); left out,
+## it stays turned as the clip has it. As reach_hand, for a rig that plays
 ## clips: call it after its AnimationPlayer has run, every frame. `weight`
 ## eases it on and off. Returns how far short of the place the leg is (metres:
 ## 0 unless it is out of reach).
@@ -1412,8 +1408,8 @@ func _process(delta: float) -> void:
 
 ## Riding (see `bend`): both boots stay where they stand on the deck,
 ## whatever his hips are doing above them, and his knees take up the
-## difference. (His legs used to be two straight sticks that tipped over with
-## the rest of him.) A boot can be up on its toe (see `heel`).
+## difference, so his legs aren't two straight sticks that tip over with the
+## rest of him. A boot can be up on its toe (see `heel`).
 func _stand(w: float) -> void:
 	if _leg.is_empty():
 		return
@@ -1469,7 +1465,7 @@ func chest_ride() -> Transform3D:
 
 
 ## Leaning on something: keep the toes on the floor (the body tips forward
-## from the feet, which used to push them through the deck).
+## from the feet, which would push them through the deck).
 func _plant_feet() -> void:
 	if not _bone.has("l_toe") or not _bone.has("r_toe"):
 		return
@@ -1518,13 +1514,12 @@ func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO, elb
 			_palm(s, palm_world)
 
 
-## The arms ("l", "r") whose elbows a reach also turns the right way round
-## (v0.157). _point only aims a bone: an upper arm aimed at its elbow keeps
-## whatever roll the swing from its rest left it, and the elbow's joint, its
-## cap and the armour round it can lie a quarter turn off the way the arm
-## then bends. (Casper, of the man sat in a gunship's door, his hand up on
-## the door beside him: "his arm is bent backwards, literally just bend his
-## elbow the other way".) Off for everybody who does not ask for it.
+## The arms ("l", "r") whose elbows a reach also turns the right way round.
+## _point only aims a bone: an upper arm aimed at its elbow keeps whatever roll
+## the swing from its rest left it, and the elbow's joint, its cap and the armour
+## round it can lie a quarter turn off the way the arm then bends. (On the man
+## sat in a gunship's door, his hand up on the door beside him, the arm looks
+## bent backwards.) Off for everybody who does not ask for it.
 var hinged := {}
 ## Metres short of a straight arm from where on it only gets straighter little
 ## by little, for whoever moves his hands from frame to frame (CrewHands): an
@@ -1569,9 +1564,8 @@ func _hinge(s: String, to_elbow: Vector3, to_hand: Vector3) -> void:
 
 ## Turn a hand about the line of its own fingers until its palm faces as
 ## nearly as it can along `palm_world`. (_point only aims the fingers: which
-## way the palm then faces is whatever the forearm left it. v0.47.3; Casper
-## on a hand round a rifle: "still isnt holding his rifle correctly", and on
-## a hand at a comlink: "crooked at a weird angle".)
+## way the palm then faces is whatever the forearm left it, and a hand round a
+## rifle or at a comlink looks crooked.)
 func _palm(s: String, palm_world: Vector3) -> void:
 	if not _bone.has(s + "_hand") or not _fingers.has(s + "_mid1") or not _fingers.has(s + "_index"):
 		return
@@ -1741,9 +1735,9 @@ func _outward(v: Vector3, s: String) -> Vector3:
 	return Vector3(v.x * _side[s], v.y, v.z)
 
 
-## Casper's DC-15S blaster carbine (Dec 18, v0.40.1; from his Republic
-## weapons pack). In the file the barrel runs along +Z with the trigger at the
-## origin, at the clone models' own scale (a clone is CLONE_NATIVE tall there).
+## The DC-15S blaster carbine, from the Republic weapons pack. In the file the
+## barrel runs along +Z with the trigger at the origin, at the clone models' own
+## scale (a clone is CLONE_NATIVE tall there).
 const BLASTER := "res://assets/models/dc15s.fbx"
 const BLASTER_TEX := "res://assets/models/dc15s.jpg"
 const CLONE_NATIVE := 1.42
@@ -1756,11 +1750,9 @@ static var _blaster_checked := false
 ## its barrel sits above that: in the file's units, after blaster_model's
 ## half turn (so the barrel runs along -Z and the grip is behind the trigger
 ## at +Z). It is the top of the grip: his middle finger lies under the
-## trigger guard and his first finger is level with the trigger. (Until
-## v0.79.2 it was the middle of the grip, (0, -0.045, 0.09) and a rise of
-## 0.075, which put his first finger two centimetres under the guard;
-## Casper: "their back hand is just a tad low its not even touching near the
-## trigger".)
+## trigger guard and his first finger is level with the trigger. (The middle of
+## the grip, (0, -0.045, 0.09) and a rise of 0.075, puts his first finger two
+## centimetres under the guard.)
 const BLASTER_GRIP := Vector3(0, -0.022, 0.074)
 const BLASTER_RISE := 0.052
 ## A riding man's first finger: along the side of his rifle's grip to the
@@ -1768,7 +1760,7 @@ const BLASTER_RISE := 0.052
 ## middle joint, its last joint and its tip go: in the rifle's own space and
 ## the file's units, for a right hand (a left hand's are mirrored).
 const TRIGGER_AT := [Vector3(0.0103, 0.0118, 0.0284), Vector3(-0.0087, 0.0126, 0.0229), Vector3(-0.0174, 0.0126, 0.0339)]
-## The DC-17's grip, the same way (v0.53).
+## The DC-17's grip, the same way.
 const PISTOL_GRIP := Vector3(0, -0.045, 0.042)
 
 var _grip_at := Vector3.ZERO      # the gun's grip in the gun's own space
@@ -1945,8 +1937,8 @@ func _make_fists() -> void:
 		var open := {}
 		var shut := {}
 		_index_chain[s] = chains[0]
-		# The thumb closes round from the other side (v0.47.1: it used to stand
-		# up beside whatever the hand held).
+		# The thumb closes round from the other side, or it stands up beside
+		# whatever the hand holds.
 		var thumb := []
 		for j in 3:
 			var a: String = src + "0" + ("" if j == 0 else str(j))
@@ -1979,7 +1971,7 @@ func _make_fists() -> void:
 				_sk.set_bone_pose_rotation(i, (pb.inverse() * (Basis(q) * g)).get_rotation_quaternion())
 				shut[i] = _sk.get_bone_pose_rotation(i)
 			# And hooked: straight out of the palm, to lie across the end of
-			# a door or a wall the palm is flat beside (v0.55.1).
+			# a door or a wall the palm is flat beside.
 			for i in thumb:
 				_sk.set_bone_pose_rotation(i, open[i])
 			var hooked := {}
@@ -2028,11 +2020,11 @@ func _grip(s: String, amount: float, point := 0.0, hook := -1.0) -> void:
 
 
 ## One finger by itself, once lay_hand or reach_hand has set the whole hand
-## (v0.189: a hand flat on a helmet's side, every finger on its wall by its
-## own amount). `finger`: 0 = the thumb, 1 = the index ... 4 = the little
-## finger. `amount` as the whole hand's: 0 = as the model holds it, 1 = shut,
-## a little below 0 = held out flat. `joint` (0 = its knuckle, 1, 2): only
-## that joint of it; left out, all three.
+## (a hand flat on a helmet's side, every finger on its wall by its own
+## amount). `finger`: 0 = the thumb, 1 = the index ... 4 = the little finger.
+## `amount` as the whole hand's: 0 = as the model holds it, 1 = shut, a little
+## below 0 = held out flat. `joint` (0 = its knuckle, 1, 2): only that joint of
+## it; left out, all three.
 func curl_finger(s: String, finger: int, amount: float, joint := -1) -> void:
 	if _sk == null or not _fist_shut.has(s):
 		return
@@ -2178,7 +2170,7 @@ var _tip_at := {}                 # "l"/"r" -> the same, for this rig
 ## space, read off the mesh. On these models the fingers do not lie along
 ## their bones (the index runs about two centimetres to one side of its
 ## own), so the bone alone puts a "fingertip" a button's width away from the
-## one you can see. (v0.47.2; Casper: "he's missing the buttons".)
+## one you can see.
 func _tip_local(s: String) -> Vector3:
 	if not _tip_at.has(s):
 		_tip_at[s] = tip_of((_index_chain[s] as Array)[2])
@@ -2451,7 +2443,7 @@ func _hold_gun() -> void:
 		var ahead := Vector3(0, -0.1, 1)
 		var level: float = 0.5 - 0.3 * _w.aim
 		if body != null:
-			# (His back to a wall, "forward" is the other way: v0.61.)
+			# (His back to a wall, "forward" is the other way.)
 			var turned := body.chest_yaw()
 			ahead = ahead.rotated(Vector3.UP, turned * TrooperRig.ease(absf(turned), 0.9, 1.7))
 			level *= 1.0 - TrooperRig.ease(body.aim_w)
@@ -2460,7 +2452,7 @@ func _hold_gun() -> void:
 		up = _roll_up(b, hand_up, 0.5 * (1.0 - _w.aim))
 	var basis := Basis.looking_at(b, up)
 	if _hang_w > 0.001:
-		# He's gesturing or limping (v0.53): the rifle hangs in his gun hand.
+		# He's gesturing or limping: the rifle hangs in his gun hand.
 		var hang := (_model.transform.basis * HANG).normalized()
 		var hung := Basis.looking_at(hang, _roll_up(hang, Vector3.ZERO, 0.0))
 		basis = Basis(basis.get_rotation_quaternion().slerp(hung.get_rotation_quaternion(), clampf(_hang_w, 0.0, 1.0)))
@@ -2533,12 +2525,10 @@ func _sling_up(to_rig: Transform3D) -> void:
 	_strap([_gun.transform * (_grip_at + Vector3(0, 0.05, 0.16) * k), top, sh + chest * Vector3(0.06, -0.03, 0.115) * k, _gun.transform * (_grip_at + Vector3(0, 0.03, -0.3) * k)])
 
 
-# ... The same for a man who has something else in his hands for longer (v0.156,
-# the launcher): his rifle goes behind him on a strap that lies across his
-# chest, from his left shoulder to his right hip, and hangs there slantwise
-# over his back. It has a weight: it swings after him and comes to rest.
-# (Casper: "the DC-15s hangs from his body and looks less like its slung
-# behind him, give it some sway and actually attach it to his body".)
+# ... The same for a man who has something else in his hands for longer (the
+# launcher): his rifle goes behind him on a strap that lies across his chest,
+# from his left shoulder to his right hip, and hangs there slantwise over his
+# back. It has a weight: it swings after him and comes to rest.
 const ACROSS_AT := Vector3(0.045, -0.07, -0.168)      # the grip, from between his shoulders (his left, up, ahead)
 const ACROSS_WAY := Vector3(-0.60, -0.80, 0.11)       # the way its muzzle points
 const ACROSS_LONG := Vector3(0.10, 0.06, 0.0)         # (a long one hangs higher)
@@ -2554,8 +2544,7 @@ var _in_hand := {}                # how his hands were on it when he let go: "l"
 
 
 # ... And for a man who needs both his hands and has no launcher (SoiMan: up a
-# ladder, at a charge). Casper (Dec 28): "While climbing the blaster strapped to
-# the clones back is floating, has no physics and clips through animations".
+# ladder, at a charge).
 var on_back := false:             ## he has it on his back, or is putting it there
 	set(v):
 		on_back = v
@@ -2571,8 +2560,7 @@ var _wears_of := ""
 
 
 ## It lies on his back as that is once everybody is done with it: after his clip,
-## his hips, and whatever has him bend over a case (ShipHands). (Casper, Dec 28,
-## a second time: "Still this issue with the rifles".)
+## his hips, and whatever has him bend over a case (ShipHands).
 class BackLayer extends SkeletonModifier3D:
 	var rig: TrooperRig
 
@@ -2640,9 +2628,7 @@ func _on_his_back() -> String:
 
 # How it lies there, for what he has on his back and for each gun: how far its
 # muzzle points in at him, and how far behind him it is, so that it touches
-# something at both ends and nothing goes in. Measured on every vertex. (Casper,
-# Dec 28: "Still this issue with the rifles". It hung a hand's breadth off his
-# back, and over a jetpack two.)
+# something at both ends and nothing goes in. Measured on every vertex.
 const LIES := {
 	"none": {"": [0.40, -0.063], "dc15a": [0.25, 0.005], "z6": [0.10, -0.021]},
 	"pack": {"": [0.35, 0.147], "dc15a": [0.20, 0.209], "z6": [0.10, 0.200]},
@@ -2935,7 +2921,7 @@ func gun_held() -> Transform3D:
 
 ## The same once somebody else (CrewBody) has moved his back, his hips or his
 ## arms after his clip: it goes where his hands are now, and his other hand onto
-## its barrel. (Casper: "Why is his rifle in the air".)
+## its barrel.
 func gun_follow() -> void:
 	_place_gun()
 	if _gun == null or not _gun.visible or gun_rest != null or sidearm or _held_by_layer() or _one_handed():
@@ -2979,9 +2965,8 @@ func gun_put(at: Transform3D) -> void:
 ## A scene has his rifle for a while: `at` (his own space), every frame after
 ## he is posed. It goes over to that from how he had it, and back into his own
 ## hold once the scene stops calling, over HAND_OVER seconds, so that neither
-## end shows as a jump. (Casper: "Theres a strange clip at the end of picking
-## the weapons up into the idle holding weapons animations".) `at_once`: it
-## came from somewhere else (off a rack), there is nothing to go over from.
+## end shows as a jump. `at_once`: it came from somewhere else (off a rack),
+## there is nothing to go over from.
 func gun_lead(at: Transform3D, at_once := false) -> void:
 	if _gun == null:
 		return
@@ -3174,7 +3159,7 @@ func gun_hands(what: String) -> Dictionary:
 	return {"l": 0.0 if one_hand_w > 0.3 or hand_busy("l") or c.begins_with("rescue/reload") else 1.0, "r": 0.0 if hand_busy("r") else 1.0}
 
 
-# ---------------------------------------------------------------- the launcher on his back (v0.150)
+# ---------------------------------------------------------------- the launcher on his back
 
 const TUBE_OUT := 2.25            # seconds from his back onto his shoulder
 const TUBE_IN := 2.1             # ... and back again (less haste once it hangs, and his own gun is in his hand)

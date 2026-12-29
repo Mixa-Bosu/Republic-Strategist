@@ -1,9 +1,9 @@
 class_name GasCloud
 extends MeshInstance3D
 ## A nebula on the battle map: a real cloud you can turn round, fly into and
-## see the stars through (v0.68). One pass through a box of noise for every
-## pixel it covers, stopping at whatever ship is in the way, so she sinks into
-## the gas as she flies in. It used to be thirty soft blobs.
+## see the stars through. One pass through a box of noise for every pixel it
+## covers, stopping at whatever ship is in the way, so she sinks into the gas as
+## she flies in.
 
 const FLAT := 0.42       ## how thick it is next to how wide
 

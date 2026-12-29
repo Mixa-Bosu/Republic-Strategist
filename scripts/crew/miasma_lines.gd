@@ -1,10 +1,9 @@
 class_name MiasmaLines
 extends RefCounted
-## The words of the 83rd's six (Cast.MIASMA) while they're aboard. Casper,
-## Dec 28: "Yeah lets give them a bunch of lines so we can prep for when they
-## board". MenLines picks from these instead of the lines any trooper has.
-## What they say to each other and to the crew is in MiasmaChats, in a fight in
-## KillLines, in the gunship in GoLines.
+## The words of the 83rd's six (Cast.MIASMA) while they're aboard. MenLines picks
+## from these instead of the lines any trooper has. What they say to each other
+## and to the crew is in MiasmaChats, in a fight in KillLines, in the gunship in
+## GoLines.
 ##
 ##   hello         a word as you pass; hello_hurt in bed, hello_sad after a death
 ##   talk          a few boxes if you stop
@@ -19,13 +18,12 @@ extends RefCounted
 ## another of the six is held back by itself while he isn't aboard; one that says
 ## "the Lieutenant" or "your Sergeant" as if he were here needs "aboard:creed".
 ##
-## NOT here, because the story is Casper's: how they came aboard, for how long,
-## what for, and their ship.
+## NOT here: how they came aboard, for how long, what for, and their ship.
 
 const MEN := {
-	## the Lieutenant. Casper: "calm, quiet, stubborn. One rule: nobody goes in alone.
-	## Lost half of Miasma to a gas attack he was ordered to walk into, so he questions
-	## every order, including yours." The forty strokes on his chest are those men.
+	## the Lieutenant. Calm, quiet, stubborn. One rule: nobody goes in alone. Lost
+	## half of Miasma to a gas attack he was ordered to walk into, so he questions
+	## every order, including yours. The forty strokes on his chest are those men.
 	"creed": {
 		"hello": [
 			"On your own, sir?", "You're early, sir. Good.", "Don't let me keep you, sir. Where are you going?",
@@ -83,9 +81,9 @@ const MEN := {
 		],
 		"meal": ["I ate mine ten minutes ago, sir. Nothing yet.", "Sit down, sir. I don't start till there's two of us."],
 	},
-	## the ARC. Casper: "superstitious and cocky. Walked out of three gas leaks that
-	## should have killed him, swears it's the green triangle. Taps your crew's helmets
-	## for luck, like it or not ... hes fine as he thinks everything will work out."
+	## the ARC. Superstitious and cocky. Walked out of three gas leaks that should
+	## have killed him, swears it's the green triangle. Taps your crew's helmets for
+	## luck, like it or not. Thinks everything will work out.
 	"hex": {
 		"hello": [
 			"Commander! Hold still. ...There.", "Seals checked, sir. Triangle checked.", "Left foot first through that door, sir. Good man.",
@@ -144,8 +142,8 @@ const MEN := {
 		],
 		"meal": ["You've got the lucky bowl, sir. I had it yesterday.", "Sit on my left, sir. Nothing's ever happened to anybody on my left."],
 	},
-	## Casper: "the curious one. Tests everything, collects samples in jars, talks
-	## about deadly toxins like pets, far too excited when something bubbles."
+	## the curious one. Tests everything, collects samples in jars, talks about
+	## deadly toxins like pets, far too excited when something bubbles.
 	"litmus": {
 		"hello": [
 			"Was that a sneeze, sir? It was nearly a sneeze.", "Say hello, Doris. I mean, hello, sir.", "Commander! It did a bubble.",
@@ -205,10 +203,10 @@ const MEN := {
 		],
 		"meal": ["Don't stir it, sir. Watch the middle. There! It did it again.", "Can I have your last spoonful, sir? Not to eat.", "It's a different colour at your end, sir."],
 	},
-	## Casper: "not the youngest, with the sharpest tongue. He complains about how
-	## scared these people are and is always the point man, first through the door, he
-	## has confidence in his skills ... brutally honest ... but weirdly not in a mean way."
-	## He never fibs, not even to be kind.
+	## not the youngest, with the sharpest tongue. Complains about how scared these
+	## people are, and is always the point man, first through the door, sure of his
+	## skills. Brutally honest, but not in a mean way. He never fibs, not even to
+	## be kind.
 	"acrid": {
 		"hello": [
 			"You can breathe, Commander. It's only me.", "Keep out of the doorways, sir.", "I heard you coming, sir. So would they.",
@@ -270,8 +268,8 @@ const MEN := {
 		"meal": ["It's bad, sir. I told him. He wrote it down and gave me more.", "I usually get the whole bench, sir. This is better."],
 	},
 	## the warm, funny scrounger. Always cold, always patching his cloth, pulls
-	## anything out from under it. Where the patches come from is Casper's to tell: here
-	## they "keep the wind out" and nobody asks twice.
+	## anything out from under it. Where the patches come from isn't told: here they
+	## "keep the wind out" and nobody asks twice.
 	"moth": {
 		"hello": [
 			"Mind the door, sir. You're letting the warm out.", "Is this yours, sir? ...It is now.", "Is it cold in here, sir? Everybody says no.",
@@ -329,9 +327,8 @@ const MEN := {
 		],
 		"meal": ["Both hands round the bowl, sir. Never mind the stew.", "Salt, sir? Keep it under the table. He's proud."],
 	},
-	## Casper: "a very capable and very kind person, he does most of the guys
-	## paintjobs as he is a pretty good artist and did the LAAT himself, hes super proud
-	## of it."
+	## a very capable and very kind man, and a pretty good artist: he does most of
+	## the men's paint jobs, painted the LAAT himself, and is super proud of it.
 	"flamsley": {
 		"hello": [
 			"Evening, sir. Don't lean on anything green.", "Hello, sir. Have you eaten?", "Commander! You look well, sir.",

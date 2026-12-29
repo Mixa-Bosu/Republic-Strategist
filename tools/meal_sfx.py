@@ -1,6 +1,6 @@
 """Two sounds of a dinner in the mess hall (PlayerMeal): a tray put down and a
 ladle of stew. Made here from noise and sines. (The spoon and the sip are
-recordings now, v0.129.)
+recordings.)
 
     python3 tools/meal_sfx.py        writes assets/audio/sfx/*.wav
 """

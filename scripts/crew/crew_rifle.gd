@@ -1,11 +1,9 @@
 class_name CrewRifle
 extends RefCounted
-## The rifle of whoever's on watch aboard (v0.80.1, Casper: "Lcpl Cider in the
-## hub doesn't need the holding rifle animation, give it to someone else, hes
-## a medic"). He stands watch by the war room's weapons rack with it in both
-## hands (WATCH). Going anywhere else he puts it back on its peg first, and
-## takes it down again when he comes back: nothing is ever hung on his back
-## (Casper: "stop trying to make soi put his rifle on his back").
+## The rifle of whoever's on watch aboard. He stands watch by the war room's
+## weapons rack with it in both hands (WATCH). Going anywhere else he puts it
+## back on its peg first, and takes it down again when he comes back: nothing is
+## ever hung on his back.
 ##
 ## The rack has a rifle of its own on that peg (RoomDressing), shown while his
 ## isn't in his hands. CrewWalk calls `tick` and sends him to the rack's `stop`;
@@ -20,10 +18,9 @@ const THERE := 0.54            # how far into that it's on the peg
 const HOLD := 5.0              # how fast his arms come round it as he sets off (1/s)
 const FORE := 0.3              # metres from its grip to his other hand
 const UNDER := -0.012          # and how far under the middle of its grip: the folded stock is there, his hand goes round that and the barrel
-## Casper (Dec 23): "his hands are clipping through his body". On watch the
-## muzzle is at the deck, on the rack it's up: turned over between his chest
-## and the wall it went through him. So he brings it up in front of him while
-## he has the room, carries it like that, and at the rack it only goes
+## On watch the muzzle is at the deck, on the rack it's up: turned over between
+## his chest and the wall it goes through him. So he brings it up in front of
+## him while he has the room, carries it like that, and at the rack it only goes
 ## straight ahead. Each is where its grip is from the middle of his chest, the
 ## way the barrel points and the way its top faces.
 const TURNED := [Vector3(-0.07, -0.16, 0.42), Vector3(0.35, 0.1, 0.93), Vector3(0.0, 1.0, 0.0)]

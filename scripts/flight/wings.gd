@@ -1,11 +1,10 @@
 class_name Wings
 extends RefCounted
-## Your own fighter in the campaign (Casper, Dec 28 and 29): Hunker gives her
-## to you after the first world you take after Anaxes and teaches you to fly
-## her, once. From then on you go up on Commander Minks's orders, with a clone
-## pilot of yours on your wing or alone, and spend credits on her at the
-## terminal on the catwalk. All of it is there to be left alone: nothing in the
-## campaign waits for it.
+## Your own fighter in the campaign: Hunker gives her to you after the first
+## world you take after Anaxes and teaches you to fly her, once. From then on
+## you go up on Commander Minks's orders, with a clone pilot of yours on your
+## wing or alone, and spend credits on her at the terminal on the catwalk. All
+## of it is there to be left alone: nothing in the campaign waits for it.
 ##
 ## Game.sides.wings = {
 ##   gift       "" | "ready" he has something to show you | "told"

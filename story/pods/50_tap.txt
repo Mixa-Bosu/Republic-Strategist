@@ -1,8 +1,7 @@
-# Something beginning with R (v0.164, pods.gd and beside.gd): Finch taps on the
-# old Bastion channel. Capt. Uro, Marker, Plasma and Finch are on Utapau with
-# the 50th Saberjowl. Casper (Dec 24): "we can go rescue their detachment, this
-# can lead into how we meet the saberjowl". In a campaign from before that the
-# 50th's own call plays instead (story/side/50_call.txt).
+# Something beginning with R (pods.gd and beside.gd): Finch taps on the old
+# Bastion channel. Capt. Uro, Marker, Plasma and Finch are on Utapau with the
+# 50th Saberjowl, which is how you meet the regiment. In a campaign from before
+# v0.164 the 50th's own call plays instead (story/side/50_call.txt).
 [place ship command quiet nomap]
 [music stop]
 [put chime post_chime]

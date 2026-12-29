@@ -1,10 +1,9 @@
 class_name VetLines
 extends RefCounted
-## What each man says on the way to 1140 and back, by who he is (the second tab
-## of Casper's script, "Who you bring", word for word). Bell, Halves and
-## Dumpling have their own; a man from Kamino gets one of three sets, and two of
-## them never the same one. Halves and Dumpling together are in the scenes
-## themselves.
+## What each man says on the way to 1140 and back, by who he is. Bell, Halves
+## and Dumpling have their own; a man from Kamino gets one of three sets, and
+## two of them never the same one. Halves and Dumpling together are in the
+## scenes themselves.
 ##
 ##   VetLines.of(role, "street")     Veteran.line() is the same thing
 ##

@@ -1,9 +1,9 @@
 class_name CloseFx
 extends RefCounted
-## Close combat, as it looks (v0.99): the vibrosword's cuts and how a man
-## takes them, ducks them or stops them with his rifle, and the boot he puts
-## into a droid before he shoots it from the next tile. DeckDroids and
-## battle.gd have the rules. Every function gives back how long it takes.
+## Close combat, as it looks: the vibrosword's cuts and how a man takes them,
+## ducks them or stops them with his rifle, and the boot he puts into a droid
+## before he shoots it from the next tile. DeckDroids and battle.gd have the
+## rules. Every function gives back how long it takes.
 
 const PACE := 1.25                 # a cut, against its clip
 ## [when the edge is there, where the clip is picked up, where it is let go]

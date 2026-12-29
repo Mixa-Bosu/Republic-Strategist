@@ -1,10 +1,10 @@
 class_name RangeLane
 extends Node3D
-## One lane of the firing range (v0.237): its two trolleys, the droids on them,
-## and whatever is left of those. A droid comes through the rubber, slides up
-## to a mark, stands there a while and goes home again, unless somebody hits
-## it: then it falls to pieces where it stood, and the trolley hauls the pieces
-## home with it.
+## One lane of the firing range: its two trolleys, the droids on them, and
+## whatever is left of those. A droid comes through the rubber, slides up to a
+## mark, stands there a while and goes home again, unless somebody hits it: then
+## it falls to pieces where it stood, and the trolley hauls the pieces home with
+## it.
 ##
 ## Nothing in here is on a clock of its own: RangeHall ticks it.
 

@@ -1,10 +1,10 @@
 class_name UITheme
 extends RefCounted
 ## The look of every menu, built in code so it's easy to tweak.
-## Blue hologram glass (Casper's pick, Dec 22): see-through blue panes with a
-## thin pale edge, one soft corner and one sharp one, faint scanlines, plain
-## short words in one condensed font. Amber means one thing only: this is
-## picked, or it needs you. Red is the enemy or something wrong.
+## Blue hologram glass: see-through blue panes with a thin pale edge, one soft
+## corner and one sharp one, faint scanlines, plain short words in one condensed
+## font. Amber means one thing only: this is picked, or it needs you. Red is the
+## enemy or something wrong.
 
 const BG := Color("04101c")
 const PANEL := Color(0.031, 0.165, 0.29, 0.84)
@@ -177,7 +177,7 @@ static func call_to(b: Button, on := true) -> Button:
 
 
 ## A flat tab button (Armoury, Army, ship sheet). Every state keeps the same
-## padding, so the text never gets squeezed on hover (Casper, round 18).
+## padding, so the text never gets squeezed on hover.
 static func tab_style(b: Button, on: bool) -> void:
 	b.set_meta("press", "ui_tab")      # (Sfx: a page turned, not a click)
 	var hot := hot_box(AMBER_DEEP, 8)
@@ -219,7 +219,7 @@ static func glass_material() -> ShaderMaterial:
 	return _glass_mat
 
 
-## Our own icons (assets/ui/icons, drawn for the game; Casper picked them).
+## Our own icons (assets/ui/icons, drawn for the game).
 static func icon_tex(id: String) -> Texture2D:
 	var path := "res://assets/ui/icons/%s.png" % id
 	return load(path) if ResourceLoader.exists(path) else null

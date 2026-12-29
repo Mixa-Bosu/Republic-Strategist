@@ -1,10 +1,6 @@
 class_name CineBreach
 extends RefCounted
-## The boarding scenes (v0.105.2; Casper, Dec 22: "one of the ship that we
-## turned to a prize burning and floating in space ... then a new animation
-## of the LAAT, its doors closed this time (if possible), flying toward the
-## ruined ship. And make mention that we blasted or hacked its blaster doors
-## open so the LAAT can enter").
+## The boarding scenes.
 ##
 ##   adrift   the prize, dead in space and burning, our ship standing off
 ##   breach   the gunship crossing to her with her bay doors shut, the wreck

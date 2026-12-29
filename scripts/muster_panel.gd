@@ -1,12 +1,9 @@
 class_name MusterPanel
 extends Control
-## The pick at the gunship (Casper, Dec 22: "select the squad/detachment to
-## go on the next ground mission / to assign on the LAAT", and after he saw
-## it: "at least allow me to select the dtachment I bring with on the LAAT"):
-## every detachment that can go is a row of its own, its leader up front, its
-## stats beside him and his men after, the way the deck console shows a team.
-## Click a row (or its number) and Launch. The hub's view stands back to the
-## gunship behind it, as it does for the console.
+## The pick at the gunship: every detachment that can go is a row of its own,
+## its leader up front, its stats beside him and his men after, the way the deck
+## console shows a team. Click a row (or its number) and Launch. The hub's view
+## stands back to the gunship behind it, as it does for the console.
 
 signal launched(army_id: int, squad_name: String)
 signal closed
@@ -46,7 +43,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_pane = PanelContainer.new()
-	# (Down the left since v0.148: with four detachments it stood right in
+	# (Down the left: with four detachments it would otherwise stand right in
 	# front of the ship it is about.)
 	_pane.offset_left = LEFT
 	_pane.offset_right = LEFT + WIDE
@@ -221,9 +218,8 @@ const ROW_H := 86
 const SEATS := 5
 
 ## A detachment: the face of the man who takes it down, bigger, its name and
-## its stats (Casper, Dec 22: "less like a sentence and more like stats:
-## Detachment Commander: Corporal Soi / Squad Size: 6/6 soldiers"), and the
-## men who go with him. The picked one is amber.
+## its stats (label and value, not a sentence), and the men who go with him.
+## The picked one is amber.
 func _row(i: int) -> Button:
 	var sq: Dictionary = _teams[i].sq
 	var men: Array = Muster.riders(sq)

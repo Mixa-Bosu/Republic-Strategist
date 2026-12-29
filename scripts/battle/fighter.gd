@@ -1,11 +1,11 @@
 class_name Fighter
 extends Node
-## One man (or droid) on the battle map: where his body is and what it does
-## (v0.61, the ground overhaul). The rules know him as a dictionary on a
-## tile; this moves the figure the way a soldier would. He runs at the speed
-## his legs are going, rounds corners, and gets down behind a rock or puts
-## his back to a wall when he arrives. To fire he stands up over the rock or
-## steps out from the wall, and goes back when it is done.
+## One man (or droid) on the battle map: where his body is and what it does. The
+## rules know him as a dictionary on a tile; this moves the figure the way a
+## soldier would. He runs at the speed his legs are going, rounds corners, and
+## gets down behind a rock or puts his back to a wall when he arrives. To fire he
+## stands up over the rock or steps out from the wall, and goes back when it is
+## done.
 ##
 ## BattleView makes one for each unit and asks it for things; every ask
 ## returns how long it will take, because battle.gd waits on those times.
@@ -185,9 +185,8 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 	if out.wall:
 		out.side = _step_side(cell, out.dir, near)
 	if tall and moves and not clone:
-		# A droid has no way to stand with its back to a wall: it had its nose to
-		# the rock. (Casper: "When droids take cover they just stare at the rock
-		# theyre looking at".) Its shoulder to it, near the edge, looking out.
+		# A droid has no way to stand with its back to a wall, and facing the wall it
+		# only stares at the rock. So: its shoulder to it, near the edge, looking out.
 		var round := int(out.side)
 		if round == 0:
 			var off := angle_difference(wall_yaw, float(out.yaw))
@@ -486,10 +485,9 @@ func _turns_back() -> bool:
 	return _made().get("two", false) and not bool(_job.aiming)
 
 
-## How long a step or two take him, `way` metres and `round` radians: nobody
-## spins on the spot. (Casper, v0.150: "at the end when he uses his DC-15s and
-## turns that seems really snappy on not smooth at all": a quarter turn took
-## 0.16 seconds.) With a Z-6 at his hip he takes his time over it.
+## How long a step or two take him, `way` metres and `round` radians. Nobody
+## spins on the spot: a quarter turn in 0.16 seconds is too snappy. With a Z-6
+## at his hip he takes his time over it.
 func _step_time(way: float, round: float, least: float, pace: float) -> float:
 	var t := least + way / _stride(pace)
 	if clone and absf(round) > 0.8 and _made().get("across", false) and Guns.stance_of(_clip) == "low":
@@ -537,9 +535,8 @@ func _made() -> Dictionary:
 
 
 ## A Z-6 is fired from the hip, so he steps out past the side of what he is
-## behind (Casper: "make him step out of cover whenever its used so that it
-## doesnt clip into a rock"). Where there is no room beside it he heaves it up
-## over the edge. From `pos`, firing the way `yaw`.
+## behind, or it would clip into the rock. Where there is no room beside it he
+## heaves it up over the edge. From `pos`, firing the way `yaw`.
 func _reach_over(pos: Vector3, yaw: float) -> void:
 	if not clone or not _made().has("reach"):
 		return
@@ -952,8 +949,7 @@ const PATCH_LONG := 1.75
 
 ## He sees to a man who is up, or down on one knee: in close beside him, a
 ## hand on his shoulder, the other from the pouch at his belt to the wound
-## with a bacta patch. Returns how long until the patch is on (v0.88.2: his
-## arms used to reach out for the man as stiff as boards).
+## with a bacta patch. Returns how long until the patch is on.
 func patch(other: Fighter) -> float:
 	if done or not clone or other == null or not (other.rig is TrooperRig):
 		return 0.0
@@ -1247,7 +1243,7 @@ func point(at: Vector3, wave := false) -> float:
 	return lead + 0.8
 
 
-# ================================================================ the free clips (v0.71)
+# ================================================================ the free clips
 
 ## He is hit and stays up: it goes through him with the rifle still in both
 ## hands. False if there is no clip for how he is standing just now.
@@ -1284,7 +1280,7 @@ func fired() -> void:
 			me.hold.show("reload", 1.0)
 			view.after(0.4, func(): Sfx.play_at("gun_reload", node, 0.0, 0.03, 1.25 if Guns.LIST[me.gun].get("small", false) else 0.8))
 			return
-		# (with his back to the wall he stays that way: he used to turn round to it)
+		# (with his back to the wall he stays that way)
 		var c := "rescue/reload_low" if stance.kind == LOW else (ClipMix.clip(me._player, _clip, "rescue/reload") if stance.kind == HIGH else "rescue/reload")
 		if (rig as TrooperRig).gesture(c, 0.25, 1.15):
 			_shots = 0

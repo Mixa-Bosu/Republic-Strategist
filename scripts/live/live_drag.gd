@@ -9,10 +9,9 @@ extends Node
 ## His legs: he squats, takes hold, stands up with him and squats again to put
 ## him down, all of it one clip ("rescue/grab_man") that is wound to and fro
 ## here. His boots are his own (Boots): each stays where it is on the deck until
-## he steps back with it, so they only go when he does (Casper, Dec 28: "he
-## walks in place for a bit, and continues walking once putting him down").
+## he steps back with it, so they only go when he does.
 ## And he looks: at the man in his arms, and over his shoulder at the way he
-## goes ("his head stays straight forward while he walks").
+## goes.
 
 signal over
 
@@ -35,10 +34,10 @@ const LOOKS := 2.3           # every so many seconds he looks where he's going
 const GLANCE := 0.85         # ... for so long
 const NECK := 66.0           # ... and that's how far his neck goes (degrees)
 # Where his hips are while he pulls, and while he squats at his head: how high,
-# how far behind his boots, how far tipped forward (metres, degrees). The clip
-# has his legs nearly straight and his back flat over them, so his backside was
-# the highest thing about him (Casper, Dec 28: "so his ass doesnt stick out as
-# much"): he sits into it now, knees bent, his back up.
+# how far behind his boots, how far tipped forward (metres, degrees). In the clip
+# his legs are nearly straight and his back is flat over them, which makes his
+# backside the highest thing about him: here he sits into it, knees bent, his
+# back up.
 const SITS := Vector3(0.65, -0.03, 20.0)
 const DOWN := Vector3(0.42, 0.04, 28.0)
 const GRIPS := Vector3(-0.02, 0.16, 0.08)     # where his hands are, from the man's armpits (out, up his back, forward): the straps on his shoulders

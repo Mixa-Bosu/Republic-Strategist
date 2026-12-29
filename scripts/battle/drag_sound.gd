@@ -1,10 +1,8 @@
 class_name DragSound
 extends RefCounted
-## Something heavy pulled over a floor: one long scrape for as long as it
-## moves. Casper (Dec 28, on Hunker pulling Wick out): "the noise so it isnt
-## repeating and is one continuous drag until he stops". (It was a one second
-## sound with a clack in it, set off once with every other heave.)
-## It breathes a little with how fast it goes, and dies away when it stands.
+## Something heavy pulled over a floor: one long scrape for as long as it moves,
+## with no repeats in it. It breathes a little with how fast it goes, and dies
+## away when it stands.
 ##
 ##   var s := DragSound.new(node)   s.slide(metres a second, delta)   s.stop()
 

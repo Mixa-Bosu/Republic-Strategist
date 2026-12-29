@@ -11,11 +11,11 @@ extends Control
 
 signal finished(planet_id: String, survivors: Dictionary, winner: String)
 signal test_finished(winner: String)   # dev menu test battles: nothing is applied to the campaign
-## One of your clones, or the 38th's tank (by.tank), has put a droid down
-## (v0.99). delay: seconds from now until you see it fall. how: "shot", "crit",
-## "watch" (overwatch), "blast", "melee" (a kick or a shield) or "turret" (a gun
-## turret fell, or a droid tank). Never in auto-resolve; a kill by a turret of
-## yours has nobody to speak of.
+## One of your clones, or the 38th's tank (by.tank), has put a droid down.
+## delay: seconds from now until you see it fall. how: "shot", "crit", "watch"
+## (overwatch), "blast", "melee" (a kick or a shield) or "turret" (a gun turret
+## fell, or a droid tank). Never in auto-resolve; a kill by a turret of yours
+## has nobody to speak of.
 signal pause_requested                  # Esc, or the button at the top right
 signal droid_down(by: Dictionary, droid: Dictionary, delay: float, how: String)
 
@@ -27,7 +27,7 @@ const CRATE := 1
 const WALL := 2
 
 var planet_id := ""
-var cols := FIELD_COLS         # the field is 14x9; a ship's deck is much longer (part 6)
+var cols := FIELD_COLS         # the field is 14x9; a ship's deck is much longer
 var rows := FIELD_ROWS
 var grid: Array = []          # grid[x][y] -> FLOOR/CRATE/WALL
 var units: Array = []         # Array of Dictionary
@@ -47,7 +47,7 @@ var _tutorial_step := 0
 var _log_lines: Array = []
 
 
-# Fire support from orbit (space overhaul part 5). Whoever holds the sky
+# Fire support from orbit. Whoever holds the sky
 # alone can shell the ground: you aim yours, theirs is marked a turn ahead.
 const STRIKE_CENTRE := 4
 const STRIKE_EDGE := 2
@@ -57,7 +57,7 @@ var foe_strikes := 0                 # bombardments their ships have left
 var strike_used := false             # one call a round
 var incoming := Vector2i(-1, -1)     # where theirs lands when your turn ends
 
-# The action bar (Casper, Dec 18). What a click does right now:
+# The action bar. What a click does right now:
 #   move      click a tile to go there (yellow = that ends his turn)
 #   shoot     a droid is lined up: click it again (or FIRE) to shoot, click another to swap
 #   overwatch the cone follows the mouse: click to set it
@@ -84,7 +84,7 @@ var aiming: bool:                    # (fire support) kept for the older code pa
 var doors: Array = []
 var props: Array = []                # {kind, cell, used, name, ...}: terminals, lockers, captives, consoles
 var compound := {}                   # Compound.place() for this field, or {} (with "rects": every building on it)
-var mission: Mission = null          # what this fight is about (v0.70), or null: decks, the tutorial, boarders
+var mission: Mission = null          # what this fight is about, or null: decks, the tutorial, boarders
 var next_mission := ""               # the kind the next _begin makes
 var _fight := 0                      # counts them, for whatever still waits in one that was left (_left)
 var op := {}                         # the job of a mission with several detachments this fight is (Operation.next), or {}
@@ -101,11 +101,11 @@ var rescued: Array = []              # troopers freed from a droid cell this bat
 var report := {}              # how the last fight went, for the report after it (BattleReport.ground)
 var perks: BattlePerks               # what the class perks do in this fight
 var chain := BattleCommand.new(self)         # who leads them, and what he does for them (command.gd)
-var aboard: DeckDroids               # the hard ones on a ship: a droideka in a doorway, a vibrosword (v0.99)
+var aboard: DeckDroids               # the hard ones on a ship: a droideka in a doorway, a vibrosword
 var radio := DroidRadio.new(self)    # the droid that calls for help, if one does
 var rockets := DroidRocket.new(self) # what their rocket B2s have aimed, and at what
-var air := FieldAir.new(self)        # night and bad weather (v0.105); empty aboard ships and in the tutorial
-var sight: FieldSight = null         # who sees what (v0.97: droids are hidden until spotted), or null: everybody sees everybody
+var air := FieldAir.new(self)        # night and bad weather; empty aboard ships and in the tutorial
+var sight: FieldSight = null         # who sees what (droids are hidden until spotted), or null: everybody sees everybody
 var spoils := {"credits": 0, "supplies": 0, "intel": []}   # what the squad picked up for the campaign
 var counted := false                 # a terminal has given away how many droids there are
 
@@ -184,8 +184,8 @@ func start_job(job: Dictionary) -> void:
 	_refresh_ui()
 
 
-## Dev menu test battle (Casper, round 17): made-up clones of the classes
-## you pick against droids, on a world of yours (defence) or theirs (siege).
+## Dev menu test battle: made-up clones of the classes you pick against
+## droids, on a world of yours (defence) or theirs (siege).
 ## Nothing from it is kept: no XP, no wounds, no deaths, no records.
 ## sky: who holds the orbit for this test ("ours", "theirs", "contested",
 ## "none"); "" takes the world as it really is.
@@ -248,8 +248,8 @@ func start_tutorial() -> void:
 	cis.append({"t": {"name": "OOM Commander", "rank": "sergeant", "role": "", "droid": true, "uid": -9}, "army": -1})
 	_tutorial_step = 0
 	if Prologue.step() == "outpost":
-		# The 5th Fleet opening (Casper, Dec 18): a droid outpost in the
-		# canyons of Anaxes, the survivors of the Bastion against its guard.
+		# The 5th Fleet opening: a droid outpost in the canyons of Anaxes, the
+		# survivors of the Bastion against its guard.
 		layout = "outpost"
 		_begin("tutorial", "outpost", "Capture the droid outpost!", rep, cis)
 	else:
@@ -290,11 +290,11 @@ func start_boarding(a: Dictionary, e: Dictionary) -> void:
 	_log_msg("Boarders: %s's crew. Objective: Neutralise all hostiles" % e.captain)
 
 
-## Beside another regiment (Soi's 496th, v0.52; beside.gd): one detachment of
-## yours lands beside three of theirs, and the droids round them. No space
-## battle first: the gunship slips past their fleet. Nothing about the world
-## changes, win or lose; their men fight under your orders but aren't yours
-## (no XP, no records).
+## Beside another regiment (Soi's 496th; beside.gd): one detachment of yours
+## lands beside three of theirs, and the droids round them. No space battle
+## first: the gunship slips past their fleet. Nothing about the world changes,
+## win or lose; their men fight under your orders but aren't yours (no XP, no
+## records).
 ## job: a fight their commander asked you to lead (Contacts.row), in place of
 ## the one you met them in.
 func start_relief(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> void:
@@ -543,8 +543,8 @@ func muster(pool: Array, room := MAX_DEPLOY, most := TeamSize.limit()) -> Array:
 	return out
 
 
-## Who rides the gunship down (v0.46): the troopers of a pool that will stand
-## on the field, officers first.
+## Who rides the gunship down: the troopers of a pool that will stand on the
+## field, officers first.
 func party_of(pool: Array) -> Array:
 	return muster(pool)[0].map(func(e): return e.t)
 
@@ -591,7 +591,7 @@ func _enemy_pool(pid: String) -> Array:
 
 
 ## The planet's own guns fire on the attackers before you move. (Ships in
-## orbit used to add to this; since part 5 they give fire support calls.)
+## orbit have no part in this: they give fire support calls.)
 func _defence_volley(pid: String) -> void:
 	var shots := Game.ground_guns(pid) * 2
 	var hits := 0
@@ -759,7 +759,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		_check_end(true)
 
 
-# ================================================================ the landing (v0.47)
+# ================================================================ the landing
 
 var _landing_cover: Control       # over everything while the gunship sets the detachment down
 var _landing_hid: Array = []      # [panel, its alpha] for everything hidden meanwhile
@@ -826,7 +826,7 @@ func _landing_begin() -> void:
 
 func _landing_over() -> void:
 	busy = false
-	Sfx.mission_music()         # they're down: the theme sinks under the fight (Casper, Dec 22)
+	Sfx.mission_music()         # they're down: the theme sinks under the fight
 	var tw := create_tween().set_parallel(true)
 	_landing_tw = tw
 	for e in _landing_hid:
@@ -1081,7 +1081,7 @@ func _make_map() -> void:
 			grid[c.x][c.y] = WALL
 		# The outpost's computer core (Rook pulls his intel from it after the
 		# fight) and its storeroom, locked: Chime, the squad's Signaller,
-		# can slice it open (Casper, Dec 18).
+		# can slice it open.
 		_build_compound(Compound.place(Compound.OUTPOST_STORE, 11, 6, false, false, "outpost_store"), "loot")
 		_add_terminal(OUTPOST_CORE, "core")
 		return
@@ -1113,8 +1113,8 @@ func _make_map() -> void:
 	_open_ways()
 
 
-## A mission's field (v0.70): FieldMap lays it out, the buildings go on it as
-## they do on a small field.
+## A mission's field: FieldMap lays it out, the buildings go on it as they do
+## on a small field.
 func _make_field() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = randi()
@@ -1422,8 +1422,8 @@ func _captive_trooper() -> Dictionary:
 		"captive": true}
 
 
-## Droid gun turrets (Casper: yes): one by the compound now and then. A turret
-## never moves; a terminal can shut it down, or a Signaller can turn it.
+## Droid gun turrets: one by the compound now and then. A turret never moves; a
+## terminal can shut it down, or a Signaller can turn it.
 func _place_turrets() -> void:
 	var odds := 1.0 if test and Compound.force == "always" else TURRET_ODDS
 	if compound.is_empty() or randf() >= odds or tutorial or air.blackout or (mission != null and mission.info.get("quiet", false)):
@@ -1500,7 +1500,7 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 	var u := {
 		"t": t, "army": army_id, "side": faction, "cell": cell,
 		"hp": (3 if droid else 5) + r.hp + DroidKinds.lead(t),
-		# Casper, Dec 18: clones are good shots, B1s famously aren't.
+		# Clones are good shots, B1s famously aren't.
 		"aim": (BASE_AIM_DROID if droid else BASE_AIM_CLONE) + r.bonus,
 		"move": 4 if droid else 5,
 		"range": 9,
@@ -1516,7 +1516,7 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 		for k in ["hp", "aim", "move", "range", "dmg"]:
 			u[k] += mine[k] - Classes.PLAIN[k]
 		u.weapon = mine.weapon
-		# What he carries instead of the carbine (v0.150).
+		# What he carries instead of the carbine.
 		var arms: Dictionary = Guns.FIGHTS.get(Guns.carried(t), {})
 		if not arms.is_empty():
 			u.weapon = arms.weapon
@@ -1542,7 +1542,7 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 			u.aim += 10
 			u.hp += 2
 	u.hp += int(t.get("armour", 0))
-	# Class perks (Casper, round 15), and his own buttons. Droids have none.
+	# Class perks, and his own buttons. Droids have none.
 	if faction == Game.REPUBLIC and not droid:
 		perks.arm(u, ours(planet_id))
 	if t.get("boss", false):
@@ -1739,7 +1739,7 @@ func move_cost(u: Dictionary, steps: int) -> int:
 
 ## How far he can go of all he can reach (moves) and still have an action or
 ## some steps left: blue on the ground. Any further is the end of his turn,
-## and yellow (Casper, Dec 23: also when he has only half a turn left).
+## and yellow (also when he has only half a turn left).
 func steps_to_spare(u: Dictionary, moves: Dictionary) -> int:
 	var most := 0
 	for n in range(1, int(moves.values().max() if not moves.is_empty() else 0) + 1):
@@ -1823,8 +1823,8 @@ func _clear_line(a: Vector2i, b: Vector2i) -> bool:
 	return true
 
 
-## XCOM's step out (v0.61): the tiles beside him he may lean out to when
-## something tall stands between him and `toward`.
+## XCOM's step out: the tiles beside him he may lean out to when something tall
+## stands between him and `toward`.
 func peeks(c: Vector2i, toward: Vector2i) -> Array:
 	var out := []
 	var way := Vector2(toward - c).normalized()
@@ -1904,8 +1904,8 @@ const RANGE_MOD := {
 	"rifle": [30, 30, 25, 20, 16, 12, 9, 6, 3, 0, -3, -6, -9, -12],
 	"sniper": [-10, -10, -5, 0, 3, 6, 9, 12, 12, 12, 12, 10, 8, 6, 4],
 	"pistol": [30, 30, 22, 15, 8, 0, -8, -16, -24],
-	# (v0.150) The long rifle wants a few tiles, two pistols none, and the Z-6
-	# is a wall of fire that thins out.
+	# The long rifle wants a few tiles, two pistols none, and the Z-6 is a wall of
+	# fire that thins out.
 	"dc15a": [0, 0, 6, 12, 14, 14, 13, 12, 10, 8, 6, 3, 0, -3],
 	"twin": [38, 38, 34, 27, 20, 12, 5, -3, -11, -20],
 	"z6": [22, 22, 24, 22, 18, 13, 8, 2, -4, -10],
@@ -2099,8 +2099,7 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 		if path.is_empty():
 			return mission.arrived(u, 0.0)
 	# Yours, on your orders: he calls out where he first sees a droid nobody had
-	# seen, and goes on to where he was sent (Casper, Dec 28: "I want them to
-	# still complete their move action to wherever I selected").
+	# seen, and still goes on to where he was sent.
 	var contact := sight.first_contact(u, path) if sight != null and animate and player_turn and u.side == Game.REPUBLIC else {}
 	if not contact.is_empty():
 		path = _round_them(u, path, bill)
@@ -2293,11 +2292,8 @@ const HURRY := 0.72
 
 
 ## Can a man who waits at `a` shoot at somebody who passes `c`? From where he
-## is, or with a step out from behind something tall, as in his own turn (Casper,
-## Dec 28: "if a trooper is in cover but they overwatch an area they can see,
-## I'd like them to still be triggered and the trooper steps out of cover to
-## shoot at them"). Whoever passes doesn't lean out for him, so this is less
-## than sight_line().
+## is, or with a step out from behind something tall, as in his own turn. Whoever
+## passes doesn't lean out for him, so this is less than sight_line().
 func covers(a: Vector2i, c: Vector2i) -> bool:
 	if line_of_sight(a, c):
 		return true
@@ -2415,9 +2411,8 @@ func _ready_for(u: Dictionary, shooters: Array) -> float:
 	return out
 
 
-## Does this one play as a little cutscene (AimCam.sentry)? Now and then, one of
-## your men's, and never two on one turn of the droids (Casper, Dec 28: "id also
-## like it to be random whether thats a mini cutscene like the RPS-6 or not").
+## Does this one play as a little cutscene (AimCam.sentry)? Now and then, at
+## random: only one of your men's, and never two on one turn of the droids.
 var film_odds := 0.4
 var _filmed := -1             # the round of the last one
 var _runs_on := Vector2i.ZERO # which way whoever is on the move goes on from there
@@ -2554,22 +2549,15 @@ func heal(u: Dictionary, target: Dictionary, with := "medkit") -> float:
 	return perks.fx.spray(u, target, n) if _cheb(u.cell, target.cell) > 1 else view.heal(target, u, n)
 
 
-# ================================================================ bleeding out (Casper, Dec 21)
-## "before a clone gets wounded or dies, i want a bleedout system like XCOM
-## ... standard is 3 but some perks may allow more, but if they go down you
-## have 3 turns to act before they are wounded for the first time if a medic
-## is present, or if they are killed after that 3 turn timer runs out (thats
-## a medics passive). During that three turns if someone runs over to them
-## within a radius they can stabilise them so they dont continue to bleed out."
-##
-## As built: a clone of yours who drops lies where he fell with u.down =
-## {turns, stable, out}. The timer runs down at the end of each of your
-## turns. A clone next to him (STABILISE_REACH) can Interact to stabilise
-## him: he goes home wounded. If the timer runs out he dies, unless a medic
-## is still standing and he has never been wounded before (the medic's
+# ================================================================ bleeding out
+## A clone of yours who drops lies where he fell with u.down = {turns, stable,
+## out}. The timer (BLEED_TURNS, more with some perks) runs down at the end of
+## each of your turns. A clone next to him (STABILISE_REACH) can Interact to
+## stabilise him: he goes home wounded. If the timer runs out he dies, unless a
+## medic is still standing and he has never been wounded before (the medic's
 ## passive: wounded instead). Whoever is still bleeding when the fight ends
-## lives, however it ends (Casper, Dec 22: "if we finish a mission while
-## people are bleeding out, they live"). A [C] (Cast "tag") never bleeds: he is only out cold. Auto-resolve, the tutorial and test battles kill nobody.
+## lives, however it ends. A [C] (Cast "tag") never bleeds: he is only out cold.
+## Auto-resolve, the tutorial and test battles kill nobody.
 const BLEED_TURNS := 3
 const BLEED_PERKS := {"medic_prep": 1}   # a perk on anyone deployed gives the whole squad this many more turns
 const STABILISE_REACH := 1               # tiles, diagonals count
@@ -2618,7 +2606,7 @@ func _bleed_sweep() -> void:
 			_log_msg("[color=#ff6060]%s is down[/color]" % u.t.name)
 			continue
 		if (Cast.safe(u.t) or u.get("holding", false) or VetLanding.on(self) or SoiFight.on(self) or ColdFight.on(self) or RidgeFight.on(self)) and not tutorial:
-			# A [C] (Casper, Dec 22): he can't be killed. Out of this fight, no more.
+			# A [C]: he can't be killed. Out of this fight, no more.
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is unconscious.[/color] Survives." % u.t.name)
 			continue
@@ -2714,7 +2702,7 @@ func _bleed_stops() -> void:
 		_log_msg("[color=#7dff9a]All bleeding clones stabilised by the medics[/color]")
 
 
-# ================================================================ interact (Casper, Dec 18)
+# ================================================================ interact
 
 func _cheb(a: Vector2i, b: Vector2i) -> int:
 	return maxi(absi(a.x - b.x), absi(a.y - b.y))
@@ -2791,7 +2779,7 @@ func interactions(u: Dictionary) -> Array:
 	if mission != null and not u.get("unarmed", false):
 		out.append_array(mission.options(u))
 		out.append_array(air.options(u))
-	# A clone bleeding out within reach (Casper, Dec 21).
+	# A clone bleeding out within reach.
 	for m in units:
 		if bleeding(m) and _cheb(u.cell, m.cell) <= STABILISE_REACH:
 			out.append({"kind": "down", "who": m, "act": "stabilise", "label": "Stabilise %s" % m.t.name, "cost": 1, "ok": true,
@@ -2864,8 +2852,7 @@ func _drag(u: Dictionary, m: Dictionary, c: Vector2i) -> float:
 	return t
 
 
-## What a terminal offers (one choice per terminal: Casper, "you can get a
-## choice on some things").
+## What a terminal offers (one choice per terminal).
 func _terminal_options(u: Dictionary, i: int) -> Array:
 	var p: Dictionary = props[i]
 	var out := []
@@ -3229,7 +3216,7 @@ func _ai_once(u: Dictionary) -> float:
 	var stays: bool = trench != null and TrenchWits.holds(self, u, goals)
 	var foes := alive(Game.REPUBLIC if u.side == Game.CIS else Game.CIS)
 	if sight != null and not foes.is_empty():
-		# Nobody goes by what he can't know (v0.97).
+		# Nobody goes by what he can't know.
 		if u.side == Game.CIS:
 			sight.droids_look()
 			foes = sight.foes()
@@ -3386,7 +3373,7 @@ func _ai_once(u: Dictionary) -> float:
 	return time
 
 
-## A droid speaks up now and then (v0.58): what, how often, and how far off.
+## A droid speaks up now and then: what, how often, and how far off.
 func _bark(u: Dictionary, family: String, chance := 1.0, delay := 0.0) -> void:
 	if animate and view and u.side == Game.CIS and randf() < chance:
 		view.grunt(u, family, 0.0, delay)
@@ -3757,7 +3744,7 @@ func standing() -> Dictionary:
 	return out
 
 
-## The fleet lost the orbit overhead while this fight was on (part 5): the
+## The fleet lost the orbit overhead while this fight was on: the
 ## landing force breaks contact and is lifted out. It counts as a lost
 ## fight; anyone already down is wounded.
 func pull_out() -> void:
@@ -3951,8 +3938,8 @@ func _still_in_there(winner: String) -> void:
 	p.inmate = props.filter(func(o): return o.kind == "captive" and not o.used)[0].t.duplicate(true)
 
 
-## On his feet, or down and still alive when it was over (Casper, Dec 22: "if
-## we finish a mission while people are bleeding out, they live").
+## On his feet, or down and still alive when it was over: whoever is bleeding
+## out when a mission ends lives.
 func _got_out(u: Dictionary) -> bool:
 	return u.hp > 0 or u.has("down") and String(u.down.out) != "dead"
 
@@ -3983,7 +3970,7 @@ func _bring_home() -> void:
 	Game.battle_spoils(planet_id, spoils, freed, army_id, squad_name)
 
 
-# ================================================================ boarding their ship (part 6)
+# ================================================================ boarding their ship
 
 ## A boarding action is fought on a ShipDeck instead of the open field: one
 ## long map with doors, a garrison that wakes up room by room, and their
@@ -4156,9 +4143,9 @@ func garrison(plan: Dictionary, d: Dictionary, rng: RandomNumberGenerator) -> Ar
 				var nm: String = GARRISON_NAMES[2 if guard else (1 if officer else 0)] % (rng.randi_range(10, 99) if guard else rng.randi_range(100, 999))
 				var dt := {"name": nm, "rank": "sergeant" if officer and not green else "private", "role": "", "droid": true, "uid": -1 - n}
 				if guard:
-					dt.model = "b2"   # Casper's B2 (v0.39) guards the bridge
+					dt.model = "b2"   # a B2 guards the bridge
 				elif not officer and String(plan.habit) != "full" and n % int({"capital": 7, "super": 5}.get(String(plan.size), 1000)) == 0:
-					DroidKinds.become(dt, "commando")      # (the big ships carry a few, v0.85)
+					DroidKinds.become(dt, "commando")      # (the big ships carry a few)
 				out.append({"t": dt, "army": -1, "cell": cells[k], "post": i, "guard": guard})
 	DeckDroids.post(plan, d, rng, out)
 	if not led:
@@ -4187,7 +4174,7 @@ func _deck_setup(rep: Array, cis: Array) -> void:
 	for dd in deck.doors:
 		doors.append({"cell": dd.cell, "state": "auto", "vault": false})
 	# The deck's consoles, the helm and the strongboxes: used with Interact
-	# (standing on them or next to them) since Casper's action bar.
+	# (standing on them or next to them).
 	for id in deck.poi:
 		var at = deck.poi[id]
 		if at is Vector2i:
@@ -4413,10 +4400,10 @@ func goal_state() -> Dictionary:
 	return mission.goal_state() if mission != null else {}
 
 
-## Do you know how many of them there are? (Casper, Dec 22: "only say hostiles
-## if intel has been provided", else "unknown".) On your own ground and ships,
-## on a prize (her card counts them), with 25% intel on the world as on the
-## landing screen, or once a terminal in the field has told you.
+## Do you know how many of them there are? (If not, the goal pane says
+## "Unknown".) On your own ground and ships, on a prize (her card counts them),
+## with 25% intel on the world as on the landing screen, or once a terminal in
+## the field has told you.
 func foes_known() -> bool:
 	if not deck.is_empty() or not boarding.is_empty() or planet_id == "ship" or counted:
 		return true
@@ -4700,8 +4687,8 @@ func _take_helm(u: Dictionary) -> float:
 	return time
 
 
-## Give it up and get back to the shuttle (v0.130: she stays on the deck). Whoever is standing gets out; a
-## leader already in binders comes along.
+## Give it up and get back to the shuttle (she stays on the deck). Whoever is
+## standing gets out; a leader already in binders comes along.
 func _on_withdraw() -> void:
 	if busy or not player_turn or _ending or ColdFight.on(self):
 		return
@@ -4767,8 +4754,7 @@ func _prize_lines() -> Array:
 
 
 ## Your first boarding is yours to fight: the computer doesn't take it over
-## (Casper, Dec 23: "Make the auto resolve feature disabled on first boarding
-## mission").
+## (no auto-resolve).
 func by_hand() -> bool:
 	return not deck.is_empty() and Game.must_board(prize)
 
@@ -4795,7 +4781,7 @@ func prize_result() -> Dictionary:
 # ================================================================ tutorial hints
 
 ## [event that moves it on, text, soft]. A soft hint also moves on when the
-## turn ends (so nobody is stuck on it). Casper's bar is taught here.
+## turn ends (so nobody is stuck on it). The action bar is taught here.
 const HINTS := [
 	["move", "Amber: selected clone\nClick a tile: move\nBlue tiles: 1 action left after.\nYellow tiles: end of the clone's turn.\nShield icons: cover", false],
 	["shoot", "Click a droid or press 1: aim\n1 again: fire. Tab: next droid.\nThe pane shows your hit chance.", false],
@@ -4924,7 +4910,7 @@ func _click(c: Vector2i) -> void:
 	if not can_act(selected):
 		return
 	if not u.is_empty() and u.side == Game.CIS and int(selected.ap) > 0:
-		# Casper: clicking a droid lines up the shot (it doesn't fire yet).
+		# Clicking a droid lines up the shot (it doesn't fire yet).
 		if in_sight(u) and shot_info(selected, u).ok:
 			begin_shoot(u)
 		return

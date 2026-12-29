@@ -1,9 +1,9 @@
 class_name CreditsView
 extends Control
-## The credits (Casper, Dec 23: "one on the main menu with every artist on
-## it"). The title screen's Credits button opens it: the parts of the game on
-## the left, the people on the right, each with what they made. A click on a
-## work or a name opens its page in the browser. Who is in it: credits.gd.
+## The credits, with every artist in them. The title screen's Credits button
+## opens it: the parts of the game on the left, the people on the right, each
+## with what they made. A click on a work or a name opens its page in the
+## browser. Who is in it: credits.gd.
 
 const LEFT := 232.0
 const RIGHT := 872.0

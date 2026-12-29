@@ -12,8 +12,8 @@ extends RefCounted
 ## Who they are: what it is, how far behind the first one and how far in from
 ## its lane it walks, where in its step it starts, how much it looks about, how
 ## it walks ("" = the crouch it fights in, its blaster up), what it carries and
-## how fast its feet go on that walk. (Casper, Dec 28: "the droids all walk in a
-## straight line with the same animation".)
+## how fast its feet go on that walk. No two are the same, so that they don't
+## march in one line and in step.
 const WHO := [["oom", 0.0, 0.45, 0.0, 0.25, "officer", "none", 1.0], ["b1", 1.9, 1.6, 0.37, 0.35, "", "", 1.55], ["b1", 4.1, 0.2, 0.71, 0.95, "slouch", "hang", 0.93]]
 const FILE := [0.0, 1.9, 4.1]
 const LINES := ["They are standing still.", "That is consistent with the curfew.", "The curfew is not until ten.", "Then they are early."]

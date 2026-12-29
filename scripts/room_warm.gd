@@ -1,12 +1,10 @@
 class_name RoomWarm
 extends CanvasLayer
-## Gets the ship ready before you first set foot in her (v0.81, Casper:
-## "walking into the medbay for the first time stuttered a ton ... add a
-## little loading notification in the bottom somewhere"). The rooms behind
-## shut doors aren't drawn, so the graphics card met each one's paint, lamps
-## and reflections for the first time as its door opened, and the game stood
-## still while it worked them out. This walks a camera through every room once,
-## behind the title picture, with a note at the bottom of the screen saying
+## Gets the ship ready before you first set foot in her. The rooms behind shut
+## doors aren't drawn, so the graphics card would meet each one's paint, lamps
+## and reflections for the first time as its door opened, and the game would
+## stand still while it worked them out. This walks a camera through every room
+## once, behind the title picture, with a note at the bottom of the screen saying
 ## which one it's on. It runs once each time the game is started.
 
 const FRAMES := 5      # a view is held this long: a room's reflections take about eight frames

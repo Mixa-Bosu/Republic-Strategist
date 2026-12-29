@@ -35,9 +35,7 @@ static func _along(line: Array, t: float) -> Transform3D:
 
 ## How far into `clip` he really is: his own player says it, whatever clock the
 ## scene runs on, so that what he holds can't get ahead of his hands or lag
-## behind them. (Casper on the first film: "The syncing on putting the helmets
-## on and grabbing the rifles is a bit out".) `t` only counts once he has gone
-## on to another clip.
+## behind them. `t` only counts once he has gone on to another clip.
 static func _now(rig: TrooperRig, clip: String, t: float) -> float:
 	return rig.clip_time() if rig.playing() == _path(clip) else t
 
@@ -100,7 +98,7 @@ static func rifle(rig: TrooperRig, clip: String, t := 0.0, leaves := -1.0, over 
 	return his
 
 
-## --- Off the wall, whatever he carries (v0.150) ---------------------------------
+## --- Off the wall, whatever he carries ------------------------------------------
 
 ## The clip that takes his gun off a rack. (A carbine's is "shuttle/rack_grab".)
 const GRABS := {"dc15a": "guns/grab_dc15a", "z6": "guns/grab_z6", "twin": "guns/grab_twin"}

@@ -1,8 +1,7 @@
 class_name HelpLibrary
 extends Control
-## The ? help library (Casper, round 18): pick a topic on the left, read how
-## it works on the right. Opened from the ? button at the holotable
-## or Help in the Esc menu.
+## The ? help library: pick a topic on the left, read how it works on the right.
+## Opened from the ? button at the holotable or Help in the Esc menu.
 
 const TOPICS := [
 	["The first mission", "Bastion, outpost, first space battle", [

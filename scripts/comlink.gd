@@ -1,13 +1,10 @@
 class_name Comlink
 extends Control
-## Your wrist comlink (Tab). Casper, Dec 28: "For the walking a long way to
-## talk to someone; the tab menu does a great job of solving this, maybe
-## making it looks a bit better and user friendly could be good", and of three
-## drafts he picked "Deck hologram": the ship's real decks in 3D (DeckMap)
-## with everybody where he stands. A click on a face and you stand in front of
-## him, a click on a room and you're in it. On the right is what waits for you;
-## Enter does the first of it. Calls (Hunker, a ship adrift, High Command) are
-## answered right here.
+## Your wrist comlink (Tab), which saves you the walk to somebody a long way
+## off: the ship's real decks in 3D (DeckMap) with everybody where he stands. A
+## click on a face and you stand in front of him, a click on a room and you're in
+## it. On the right is what waits for you; Enter does the first of it. Calls
+## (Hunker, a ship adrift, High Command) are answered right here.
 
 signal go(room: String, who: String)          ## room "" = wherever he is
 signal answer(id: String)

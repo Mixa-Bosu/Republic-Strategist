@@ -1,8 +1,8 @@
 class_name HubTags
 extends Control
-## Glass tags floating over things in the ship (Casper's hologram look): the
-## holotable, a clone who wants you, a door. Each hangs above its spot on a
-## thin line. The one you're looking at also shows its keys ([E] Talk).
+## Glass tags floating over things in the ship: the holotable, a clone who wants
+## you, a door. Each hangs above its spot on a thin line. The one you're looking
+## at also shows its keys ([E] Talk).
 ## The command room works out what to show; this only draws it.
 
 const FADE := 6.0            # how fast a tag comes and goes (per second)

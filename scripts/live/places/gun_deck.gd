@@ -1,7 +1,6 @@
 extends LiveSet
-## Number four gun, port side, aboard a Venator: where Hunker was a corporal
-## (Casper, Dec 26: "he was in the side cannons area when the venator was
-## struck and the cannons went ablaze").
+## Number four gun, port side, aboard a Venator: where Hunker was a corporal when
+## she was hit and the guns caught fire.
 ##
 ##   [place gun_deck]          years ago, before and after the hit (story/side/hunker_fire.txt)
 ##   [place gun_deck later]    today: a new gun, new paint, nobody aboard (emberwake_won.txt)

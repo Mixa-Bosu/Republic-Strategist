@@ -1,9 +1,7 @@
 extends Control
-## Prizes (Casper, space overhaul part 6): the crippled Separatist ships left
-## adrift after a battle you won, and what to do with each one. Redone on
-## Dec 22 ("lets make those options look a lot better, having them just as
-## reponses to him makes it feel a bit awkward"): the ship herself as a
-## hologram, with her fires burning, and three cards under her:
+## Prizes: the crippled Separatist ships left adrift after a battle you won, and
+## what to do with each one. The ship herself is a hologram, with her fires
+## burning, and there are three cards under her:
 ##   Board her           you fight your way along her deck
 ##   Send Hunker's team  the same boarding by the dice, with the odds on it
 ##   Strip her           quick, safe, and whoever is aboard gets away
@@ -385,7 +383,7 @@ func _fill_cards(d: Dictionary) -> void:
 
 	_add_plan()
 
-	# (The first one is yours to fight: Casper, Dec 23.)
+	# (The first one is yours to fight.)
 	var yours := "Not on your first boarding" if Game.must_board(d) else ""
 	c = _card("dice", "fighter", "Send Hunker", "Automatic. Result: report.", yours if yours != "" else problem)
 	if not odds.is_empty() and yours == "":

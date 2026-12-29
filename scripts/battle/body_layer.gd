@@ -1,11 +1,11 @@
 class_name BodyLayer
 extends SkeletonModifier3D
-## What a fighter's body does on top of the clip he is playing (v0.61): his
-## back, shoulders and head turn to what he aims at or watches, the shot
-## kicks through him, a hit rocks him, and both hands stay on his weapon.
-## It runs after the AnimationPlayer every frame and the skeleton forgets it
-## afterwards, so nothing here can pile up. Works on anything with
-## ValveBiped bones: the clones and both kinds of droid.
+## What a fighter's body does on top of the clip he is playing: his back,
+## shoulders and head turn to what he aims at or watches, the shot kicks through
+## him, a hit rocks him, and both hands stay on his weapon. It runs after the
+## AnimationPlayer every frame and the skeleton forgets it afterwards, so
+## nothing here can pile up. Works on anything with ValveBiped bones: the clones
+## and both kinds of droid.
 
 const VB := "ValveBiped.Bip01_"
 ## The bones that turn him, and how much of the turn each one takes.
@@ -31,7 +31,7 @@ var look_at = null
 ## elbow, grip, item: a thing in his palm}.
 var hands := {}
 ## 0 to 1: his back goes with his hands when they have far to reach, so that
-## his elbows stay bent (Casper, Dec 22: "his arms stretch out super straight").
+## his elbows stay bent.
 var lean_in := 0.0
 var _lean := 0.0
 var _lean_want := 0.0
@@ -45,8 +45,8 @@ var look_down := LOOK_PITCH
 ## stiffest): it sets off gently and comes to rest. 0 = straight at it, the old way.
 var look_quick := 0.0
 
-## A man who can't stand (v0.78.2): he lies on his back whatever clip he fell
-## in, and somebody may have him under the arms. null = he can. Else:
+## A man who can't stand: he lies on his back whatever clip he fell in, and
+## somebody may have him under the arms. null = he can. Else:
 ##   at    where his hips are on the ground (world space)
 ##   head  which way his head lies (radians: sin, cos)
 ##   w     0 to 1: how far he has gone over to this from the way he fell
@@ -226,9 +226,9 @@ func looks_yaw() -> float:
 	return atan2(_look_dir.x, _look_dir.z)
 
 
-## From one clip into the next (v0.150): he keeps the speed he had, slows
-## down into the new one and never stops dead or sets off with a jerk. How far
-## every bone was off the new clip's pose when it began dies away along
+## From one clip into the next: he keeps the speed he had, slows down into the
+## new one and never stops dead or sets off with a jerk. How far every bone was
+## off the new clip's pose when it began dies away along
 ## (1 + wt + (wt)^2 / 2) e^-wt, which has no kink at either end.
 var _easing := false
 var _ease_want := 0.0

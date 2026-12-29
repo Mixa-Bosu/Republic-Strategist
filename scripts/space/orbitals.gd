@@ -1,9 +1,7 @@
 class_name Orbitals
 extends RefCounted
-## Orbital defences (Casper, space overhaul part 4): "for defence platforms
-## make it something you build like how you can add structures to planets...
-## the same kind of vibe for the defence side of the house, but it costs
-## supplies and credits."
+## Orbital defences: built like the structures on a planet, for supplies and
+## credits.
 ##
 ## Every world of yours has ORBIT SLOTS next to its surface slots. What you
 ## build there fights in the space battle when the world is attacked, with or
@@ -82,10 +80,10 @@ static func fresh() -> Array:
 
 
 ## What a Separatist world of this tier has in orbit: [{kind}] (their own
-## builds of the same things). Loose worlds have nothing (v0.30 balance: the
-## first worlds you can take must stay takeable), medium ones a satellite
-## ring or a minefield and now and then a platform, heavy ones a ring of
-## platforms. Core and fortress worlds also get a planetary ion cannon.
+## builds of the same things). Loose worlds have nothing (the first worlds you
+## can take must stay takeable), medium ones a satellite ring or a minefield and
+## now and then a platform, heavy ones a ring of platforms. Core and fortress
+## worlds also get a planetary ion cannon.
 static func roll_enemy(tier: String, core: bool, fortress: bool, extra: int = 0) -> Array:
 	var out := []
 	match tier:

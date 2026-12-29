@@ -1,17 +1,17 @@
 class_name CrewTalk
 extends Node3D
-## What you overhear as you walk the ship (v0.63): the clones' chats, a line
-## at a time in a box over whoever's speaking (OverheadBox), a word to you as
-## you pass, and what they say when you walk in on one. CrewChats has the
-## words, CrewWalk the men.
+## What you overhear as you walk the ship: the clones' chats, a line at a time
+## in a box over whoever's speaking (OverheadBox), a word to you as you pass, and
+## what they say when you walk in on one. CrewChats has the words, CrewWalk the
+## men.
 ##
 ## A chat starts when the men it needs are together and you're near enough to
 ## hear it. If none can, two or three of them are sent to meet somewhere near
 ## you. None comes round again until you've heard all the others.
 ##
-## Since v0.93 they talk about the war as well (CrewMood): the fight they're
-## back from, a mate in the medbay, the one who isn't coming back. Those chats
-## name no names: `roles` says who may have them, and whoever fits is picked.
+## They talk about the war as well (CrewMood): the fight they're back from, a
+## mate in the medbay, the one who isn't coming back. Those chats name no names:
+## `roles` says who may have them, and whoever fits is picked.
 
 const EARSHOT := 7.5          # a chat waits for you to be this near
 const GONE := 15.0            # and gives up when you're this far off
@@ -25,7 +25,7 @@ const GREET_AT := 2.6         # metres you pass him at
 const GREET_AGAIN := 210.0    # seconds till the same man greets you again
 const GREET_GAP := 5.0        # and till anybody else does
 const SAME_MOVE := 20.0       # nobody makes a gesture somebody made this lately
-const WIDE_MOVE := 30.0       # nor swings his arms (Casper: "it makes more sense for them to just stand normally talking")
+const WIDE_MOVE := 30.0       # nor swings his arms: people mostly just stand as they talk
 const WIDE := ["gest/hands_forward", "gest/happy_hand", "gest/happy_hand2", "gest/dismissing", "gest/cocky", "gest/angry"]
 const SMALL := ["gest/acknowledging", "gest/nod", "gest/long_nod", "gest/thoughtful_shake", "gest/look_away", "gest/sarcastic_nod"]
 const TOLD := 4               # turns till they'd tell you again what they said about a fight
@@ -297,7 +297,7 @@ func _able(id: String, c: Dictionary) -> bool:
 	return _here(id) or (c.get("hurt", "") == id and crew.patient() == id)
 
 
-## Nobody says a name before you know it (Casper's rule since v0.53).
+## Nobody says a name before you know it.
 static func _names_known(c: Dictionary) -> bool:
 	var answers := [c.get("again", "")]
 	for y in c.get("you", []):
@@ -472,7 +472,7 @@ func _end() -> void:
 			mark_heard(chat.id)
 		# It breaks up the way chats do: one of them turns away first, or just
 		# walks off, and the others stand there a while yet, each as long as he
-		# likes (Casper: "they all turn back at the same time").
+		# likes, so that they don't all turn back at the same time.
 		var ids := speakers(chat)
 		ids.shuffle()
 		var wait := randf_range(1.0, 2.6)
@@ -558,9 +558,9 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 
 
 ## Somebody tells a joke over dinner: one or two of the men chuckle when he's
-## done, never both at once (Casper: "just some little chuckles"). First the
-## ones he told it to, then the other tables, and there whoever laughed longest
-## ago, so it isn't the same two every time.
+## done, never both at once. First the ones he told it to, then the other
+## tables, and there whoever laughed longest ago, so it isn't the same two every
+## time.
 func _joke(teller: String, box: OverheadBox, straight: Array) -> void:
 	var at: Vector3 = body(teller).position
 	if Game.mourning() != "" or CrewLife.room_at(at) != "mess":

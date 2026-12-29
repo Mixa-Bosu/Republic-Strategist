@@ -1,8 +1,7 @@
 class_name Debrief
 extends RefCounted
 ## What's said at the bottom of a battle report. Commander Minks does the fights
-## on the ground (Casper: "Yes have Minks say a line"), Sergeant Hunker the ones
-## in space and aboard crippled ships ("hunker can handle the space ones").
+## on the ground, Sergeant Hunker the ones in space and aboard crippled ships.
 ## They look at how it went before they open their mouths: the dead come first,
 ## then a beating, then whatever is worth a smile.
 ##

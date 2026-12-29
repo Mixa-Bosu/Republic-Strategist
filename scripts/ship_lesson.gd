@@ -1,11 +1,10 @@
 class_name ShipLesson
 extends HoloSpeaker
-## Sgt. Hunker talks you through a ship's own screen, once (Casper, Dec 25:
-## "SGT Hunker should talk you through upgrading ships and stuff at one
-## point"). He asks once Anaxes is free and there's money for a fitting; he
-## puts the ship up himself and stays on the comm while you do it: the three
-## fittings, buying one, the lock on level 2, repairs, her name. Each line goes
-## when you've done it. You can ask him for it again later.
+## Sgt. Hunker talks you through a ship's own screen, once. He asks once Anaxes
+## is free and there's money for a fitting; he puts the ship up himself and
+## stays on the comm while you do it: the three fittings, buying one, the lock
+## on level 2, repairs, her name. Each line goes when you've done it. You can
+## ask him for it again later.
 ## Where you are in it is kept in the campaign (Game.flags.ship_lesson).
 
 const WHO := "hunker"

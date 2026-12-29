@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The clones' voices: hums for talking and grunts for fighting (v0.56), and
-the droids' (v0.58).
+"""The clones' voices: hums for talking and grunts for fighting, and
+the droids'.
 
     pip install numpy scipy numba
     python3 tools/voices.py              all of them into assets/audio/voice/
@@ -152,10 +152,9 @@ def hums(m):
     return d
 
 
-# A tactical droid's syllables (v0.135; Casper, Dec 23: "make the tactical droids
-# mumble sound a lot more logical and deeper"): what his tongue and lips do to
-# start one, and which vowel is open after it. The game picks them by the
-# letters of the word, so the same word always sounds the same.
+# A tactical droid's syllables: what his tongue and lips do to start one, and
+# which vowel is open after it. The game picks them by the letters of the word,
+# so the same word always sounds the same.
 ONSETS = "bdrg"          # lips shut (b p m f v), tongue up (d t n s l), lips round (r w), throat (g k h, or a vowel)
 VOWELS = {"a": (AH, 1.3), "e": (EH, 1.0), "o": (OH, .55), "u": (UH, .9)}
 BEAT, LAST = .165, .34   # seconds: one syllable, and the one that ends a sentence

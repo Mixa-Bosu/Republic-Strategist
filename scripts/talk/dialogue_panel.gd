@@ -12,7 +12,7 @@ signal office_requested   # Chime: "Let's see the holonet office."
 signal channels_requested # Chime: "Get me one of the regiments."
 signal ship_requested(id: int)              # Hunker: "Show me."
 signal tremor                              ## the ship shudders ("!tremor" in a talk)
-signal line_said(who: String, text: String)   # v0.53: the clone in the hub talks with his hands
+signal line_said(who: String, text: String)   # the clone in the hub talks with his hands
 
 const WIDTH := 880.0
 const PIC := 192            # the portrait, in and out of its frame
@@ -27,7 +27,7 @@ var _lines: Array = []
 var _line_i := 0
 var _opts: Array = []        # current replies: [text, next, rel]
 var _pick := 0
-var _line: Speech            # what he is saying: types the words, stops for breath, hums (v0.56)
+var _line: Speech            # what he is saying: types the words, stops for breath, hums
 
 var _box: PanelContainer
 var _pic_holder: Control
@@ -55,8 +55,8 @@ func _ready() -> void:
 	_box.anchor_bottom = 1.0
 	_box.offset_left = 24
 	_box.offset_right = 24 + WIDTH
-	# Its foot stays put and it grows upward, however many answers there are
-	# (v0.120: a long list ran off the bottom of the screen).
+	# Its foot stays put and it grows upward, however many answers there are:
+	# a long list would run off the bottom of the screen otherwise.
 	_box.offset_top = -34
 	_box.offset_bottom = -34
 	_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -143,7 +143,7 @@ func open(char_id: String, where := "") -> void:
 		return
 	_speaking = ""
 	# A story talk comes first; he tells you who he is as he starts it
-	# (v0.53: otherwise your first talk with anyone is his hello).
+	# (otherwise your first talk with anyone is his hello).
 	var story_due := Prologue.urgent(char_id) or Pods.urgent(char_id) or ChipStory.urgent(char_id) or SideStories.urgent(char_id) or Kamino.urgent(char_id) or ShipLesson.urgent(char_id)
 	if story_due and not Cast.known(char_id):
 		Cast.meet([char_id])
@@ -153,15 +153,15 @@ func open(char_id: String, where := "") -> void:
 		return
 	var idle := false   # an ordinary talk: room to ask him about his handbook
 	if Greetings.pending(char_id) and not story_due:
-		_talk = Handbooks.weave(Greetings.talk(char_id, _joins(Greetings.with(char_id))), char_id)    # your first word with him (v0.53)
+		_talk = Handbooks.weave(Greetings.talk(char_id, _joins(Greetings.with(char_id))), char_id)    # your first word with him
 	elif Prologue.urgent(char_id):
 		_talk = Prologue.talk(char_id)     # the first mission on Anaxes
 	elif Pods.urgent(char_id):
-		_talk = Pods.talk(char_id)         # Vale's duty roster (v0.164)
+		_talk = Pods.talk(char_id)         # Vale's duty roster
 	elif ChipStory.urgent(char_id):
-		_talk = ChipStory.talk(char_id)    # the chip story after Anaxes (v0.51)
+		_talk = ChipStory.talk(char_id)    # the chip story after Anaxes
 	elif SideStories.urgent(char_id):
-		_talk = SideStories.talk(char_id)  # Soi's 496th (v0.52)
+		_talk = SideStories.talk(char_id)  # Soi's 496th
 	elif Kamino.urgent(char_id):
 		_talk = Kamino.talk(char_id)       # Chime's long-range array
 	elif ShipLesson.urgent(char_id):
@@ -195,9 +195,8 @@ func open(char_id: String, where := "") -> void:
 	_go("start")
 
 
-## A line or two from one of the crew in the dialogue box (v0.54, Casper:
-## "Make the dialogue all in text boxes not on just little text at the
-## bottom"): a radio call, Minks keeping the intel closed, and so on.
+## A line or two from one of the crew in the dialogue box: a radio call, Minks
+## keeping the intel closed, and so on.
 func say_lines(char_id: String, lines: Array, title := "") -> void:
 	var info := Cast.info(char_id)
 	if info.is_empty():
@@ -216,8 +215,8 @@ func say_lines(char_id: String, lines: Array, title := "") -> void:
 	_go("start")
 
 
-## You've walked in on some of the crew talking (v0.63, CrewTalk): what they
-## say to that, and your answer. "!talk" goes on to talking with him as usual.
+## You've walked in on some of the crew talking (CrewTalk): what they say to
+## that, and your answer. "!talk" goes on to talking with him as usual.
 func walk_in(char_id: String, talk: Dictionary) -> void:
 	var info := Cast.info(char_id)
 	if info.is_empty():
@@ -235,10 +234,10 @@ func walk_in(char_id: String, talk: Dictionary) -> void:
 	_go("start")
 
 
-## One of your own clones says a few lines in the box (v0.54: the medic who
-## runs the medbay once Cider's gone, and since v0.184 any man you stop on his
-## way). Not a cast member: no friendship bar. asks: what you may ask him, as in
-## Talks.ASK (the 83rd's men: MenLines.asks).
+## One of your own clones says a few lines in the box: the medic who runs the
+## medbay once Cider's gone, or any man you stop on his way. Not a cast member: no
+## friendship bar. asks: what you may ask him, as in Talks.ASK (the 83rd's men:
+## MenLines.asks).
 func say_trooper(t: Dictionary, lines: Array, where := "", asks := []) -> void:
 	_gain.text = ""
 	_gain_t = 0.0
@@ -312,7 +311,7 @@ func _small_talk() -> Dictionary:
 	elif chat.is_empty():
 		chat = ["..."]
 	var asks: Array = Talks.ASK.get(_id, []).map(_near_only)
-	# On duty in the reactor room, and the cook (v0.58.1): their own talk.
+	# On duty in the reactor room, and the cook: their own talk.
 	var reactor: bool = _id == "plasma" and Cast.posted.has(_id)
 	if reactor:
 		chat = Talks.REACTOR_CHAT
@@ -375,8 +374,8 @@ func _joins(who: String) -> String:
 	return "runs" if call_over.is_valid() and call_over.call(who, true) else ""
 
 
-## Is everyone who speaks in these lines near enough to say them? (Starrs used
-## to heckle Stew from the bunk room.)
+## Is everyone who speaks in these lines near enough to say them? (Starrs can't
+## heckle Stew from the bunk room.)
 func _all_there(lines: Array) -> bool:
 	for l in lines:
 		var who := String(l).get_slice("|", 0) if String(l).contains("|") else ""
@@ -411,7 +410,7 @@ func _refresh_plate() -> void:
 	var r := Game.rel(_id)
 	_rel_bar.value = r
 	var what := String(_talk.get("title", ""))
-	_sub.text = "%s  ·  %s" % [info.role, Cast.rel_name(r)]   # short and simple (v0.53)
+	_sub.text = "%s  ·  %s" % [info.role, Cast.rel_name(r)]   # short and simple
 
 
 func _go(node: String) -> void:
@@ -451,7 +450,7 @@ func covers() -> Rect2:
 
 func _show_line() -> void:
 	var line: String = _lines[_line_i] if _line_i < _lines.size() else ""
-	# "!met chime vale": from here on you know their names (v0.53).
+	# "!met chime vale": from here on you know their names.
 	# "!tremor": the ship shudders as the next line comes.
 	# "!run dumpling": he sets off, to join in (Greetings "runs").
 	while (line.begins_with("!met ") or line.begins_with("!run ") or line == "!tremor") and _line_i < _lines.size() - 1:
@@ -479,7 +478,7 @@ func _show_line() -> void:
 			_set_speaker(_id)
 			line_said.emit(_id, says.strip_edges())
 	elif line.contains("|") and not Cast.info(line.get_slice("|", 0)).is_empty():
-		# Someone else chimes in: their name and face take the plate (Casper).
+		# Someone else chimes in: their name and face take the plate.
 		who = line.get_slice("|", 0)
 		words = line.get_slice("|", 1)
 		_set_speaker(who)

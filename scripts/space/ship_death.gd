@@ -1,8 +1,8 @@
 class_name ShipDeath
 extends Node3D
-## A big ship going down (v0.60): blasts run along her hull while her lights
-## stutter out, then the reactor goes and she breaks in two. The halves drift
-## apart with their torn edges glowing, and burn away.
+## A big ship going down: blasts run along her hull while her lights stutter
+## out, then the reactor goes and she breaks in two. The halves drift apart with
+## their torn edges glowing, and burn away.
 ##
 ## The halves are her own meshes, cut by a shader: everything on the wrong
 ## side of a ragged line is left out.

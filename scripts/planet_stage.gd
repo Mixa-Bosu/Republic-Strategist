@@ -1,10 +1,9 @@
 class_name PlanetStage
 extends SubViewportContainer
-## The world behind the planet screen (Casper, Dec 22: "make it look nice and
-## new!"): the real sky and the real globe of the space battles, your ships
-## on a slow lap round it and what you've built in orbit, all in 3D. The
-## planet screen asks it where things are on the screen (spot) and draws its
-## tags there.
+## The world behind the planet screen: the real sky and the real globe of the
+## space battles, your ships on a slow lap round it and what you've built in
+## orbit, all in 3D. The planet screen asks it where things are on the screen
+## (spot) and draws its tags there.
 
 const SC := preload("res://scripts/space_combat.gd")
 const R := 10.0                         ## the planet

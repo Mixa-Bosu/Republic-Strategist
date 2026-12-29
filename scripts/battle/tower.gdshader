@@ -1,7 +1,7 @@
 shader_type spatial;
-// City towers (v0.59, MapLand): dressed by where the point is on the
-// building: floors, ribs, dark bands between the storeys, small windows with
-// some of the lights on, a glowing line round some of the setbacks.
+// City towers (MapLand): dressed by where the point is on the building:
+// floors, ribs, dark bands between the storeys, small windows with some of the
+// lights on, a glowing line round some of the setbacks.
 
 uniform vec3 wall = vec3(0.13, 0.145, 0.19);
 uniform vec3 lit = vec3(1.0, 0.70, 0.36);

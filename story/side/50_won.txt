@@ -1,6 +1,6 @@
-# TX-19 is scrap (v0.94). The 50th stand on the holotable in their own paint,
-# and their commander's channel is open from here on (Contacts; the armour
-# comes when he trusts you).
+# TX-19 is scrap. The 50th stand on the holotable in their own paint, and their
+# commander's channel is open from here on (Contacts; the armour comes when he
+# trusts you).
 [place ship command nomap]
 [music won]
 [sfx radio_static -14]

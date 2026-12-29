@@ -1,15 +1,13 @@
 class_name Classes
 extends RefCounted
-## Clone classes (Casper, round 15). A clone's class comes from his role in
-## the tracker (no role = Infantry). Clones the tracker doesn't know can be
-## given a class in the Armoury. Every class has a perk tree of its own since
-## Dec 22: Perks (scripts/perks.gd).
+## Clone classes. A clone's class comes from his role in the tracker (no role =
+## Infantry). Clones the tracker doesn't know can be given a class in the
+## Armoury. Every class has a perk tree of its own: Perks (scripts/perks.gd).
 ##
-## Eleven since Dec 23 (Casper: "Military police and riot can merge. Spotter
-## and ARF can merge. Sniper and recon can merge"). MERGED says where the
-## three that went have gone; a save, a tracker role or a man who still says
-## "riot" is read as Military Police everywhere. Classes.was() knows what he
-## was, so he keeps the look he had.
+## MERGED says where three older classes have gone (riot into Military Police,
+## spotter into ARF, recon into sniper); a save, a tracker role or a man who
+## still says "riot" is read as Military Police everywhere. Classes.was() knows
+## what he was, so he keeps the look he had.
 
 ## short, job, icon: how the class menu shows it (Armoury, Classes). base: what
 ## he has on top of a plain trooper (PLAIN), read by the fights and the menu.

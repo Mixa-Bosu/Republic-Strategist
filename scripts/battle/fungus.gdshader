@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
-// The giant plants of Felucia and Umbara (v0.59, MapLand). COLOR: the
-// part's own colour, a = how much light comes through it.
+// The giant plants of Felucia and Umbara (MapLand). COLOR: the part's own
+// colour, a = how much light comes through it.
 
 uniform float glow = 0.35;
 uniform vec3 spots = vec3(1.0, 0.9, 0.8);

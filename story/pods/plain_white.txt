@@ -1,6 +1,6 @@
-# The first two men from Kamino come aboard (v0.164, pods.gd). Privates without
-# a regiment, in plain white (RankRules.unassigned): lad1 and lad2 are the two
-# who were picked up, as they stand in your army.
+# The first two men from Kamino come aboard (pods.gd). Privates without a
+# regiment, in plain white (RankRules.unassigned): lad1 and lad2 are the two who
+# were picked up, as they stand in your army.
 [place ship_hangar shuttle shut]
 [music crew]
 [sfx shuttle_land]

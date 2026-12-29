@@ -1,12 +1,12 @@
 class_name GunHold
 extends RefCounted
-## How a clone holds anything that isn't his DC-15S (v0.150). The rifle clips
-## only know a rifle: an officer's pistol, a pair of them, a Z-6 or a launcher
-## in those hands sat wherever the clip had left the fists. Here the gun has a
-## place of its own against his chest for the way he is moving (Guns.HOLDS),
-## it goes there and follows him with the weight it has, and his arms are
-## bent to it, wrist, elbow and fingers, after whatever clip has run. So it
-## works in every clip there is, from a landing to a cough.
+## How a clone holds anything that isn't his DC-15S. The rifle clips only know a
+## rifle: an officer's pistol, a pair of them, a Z-6 or a launcher in those hands
+## would sit wherever the clip leaves the fists. Here the gun has a place of its
+## own against his chest for the way he is moving (Guns.HOLDS), it goes there and
+## follows him with the weight it has, and his arms are bent to it, wrist, elbow
+## and fingers, after whatever clip has run. So it works in every clip there is,
+## from a landing to a cough.
 ##
 ## His BodyLayer calls it (a man in a battle) or a Layer of its own does (the
 ## cutscenes, the hub, a gunship's riders). A scene says with TrooperRig.carry
@@ -815,9 +815,7 @@ func _off_his_legs(at: Transform3D, girth: Array, out: Vector3) -> Vector3:
 ## round to him; then upright round his right side, close by him, and past his
 ## own gun on its strap there; to his front, where his other hand comes up under
 ## it, and there it tips over, tail first, onto the shoulder. (Lying flat on its
-## way, one end of it can only go through his arm: Casper, "the RPS needs to be
-## brought around his body, at the moment he brings it from under and it clips
-## through his arm".)
+## way, one end of it can only go through his arm.)
 const ROUND_HIM := [
 	[GRABS, Vector3(-0.243, -0.386, -0.166), Vector3(0.12, -0.99, -0.08), Vector3(0.95, 0.14, -0.28)],
 	[0.363, Vector3(-0.355, -0.4, -0.19), Vector3(0.02, -0.98, -0.2), Vector3(0.77, 0.14, -0.62)],
@@ -916,9 +914,8 @@ static func _on_way(line: Array, t: float) -> Vector3:
 
 # ... and his hands with it. Each goes along a way of its own: a place in the
 # air, a turn of the hand and a way for the elbow, all three of them known at
-# every moment. (Blending the joints of two arms, as elsewhere here, wrung the
-# forearm: Casper, "his arm discombobulates when his front hand reaches for
-# the rocket launcher".)
+# every moment. (Blending the joints of two arms, as elsewhere here, wrings the
+# forearm as his front hand reaches for the launcher.)
 const LETS_GO := 0.15           # his right hand lets go of his own gun, at his side ...
 const STRAP := [0.01, 0.24, 0.39]      # his left one goes to the strap across his chest, is there, and leaves it ...
 const MEETS := 0.77              # ... and is under the tube
@@ -1133,10 +1130,9 @@ func _pad_stays(sk: Skeleton3D, s: String, much: float, lies := 0.0) -> void:
 			sk.set_bone_pose_rotation(i, Quaternion(Vector3.RIGHT, (lies + float(PADS[pad]) * sin(roll - lies) - roll) * much) * sk.get_bone_rest(i).basis.get_rotation_quaternion())
 
 
-# He looks at what he does (Casper: "would be good if the clone looked back at
-# what he's doing when switching with the RPS-6"): over his right shoulder as
-# his hand goes back for it, round with it as it comes, and up to the front as
-# it settles. [draw, how far to his left (degrees), how far down], from his chest.
+# He looks at what he does: over his right shoulder as his hand goes back for
+# it, round with it as it comes, and up to the front as it settles.
+# [draw, how far to his left (degrees), how far down], from his chest.
 const LOOKS := [[0.0, Vector3(-52.0, 8.0, 0.0)], [0.15, Vector3(-60.0, 12.0, 0.0)], [0.273, Vector3(-65.0, 14.0, 0.0)], [0.373, Vector3(-66.0, 15.0, 0.0)],
 	[0.466, Vector3(-61.0, 17.0, 0.0)], [0.573, Vector3(-51.0, 19.0, 0.0)], [0.669, Vector3(-36.0, 18.0, 0.0)], [0.782, Vector3(-17.0, 12.0, 0.0)], [0.9, Vector3(-3.0, 3.0, 0.0)], [1.0, Vector3.ZERO]]
 const CHIN_UP := 9.0             # ... and how far his head leans away from that shoulder for it (degrees): his chin is over the pad, not in it
@@ -1399,7 +1395,7 @@ func _shut(s: String, curl: float, straight: float, w: float) -> void:
 		sk.set_bone_pose_rotation(i, (was[i] as Quaternion).slerp(sk.get_bone_pose_rotation(i), w))
 
 
-## --- An ARC's pistols, and anybody's holster (v0.158) --------------------------
+## --- An ARC's pistols, and anybody's holster -----------------------------------
 
 ## Seconds it takes from his hold into the holster, and out of it again.
 const INTO := 0.60

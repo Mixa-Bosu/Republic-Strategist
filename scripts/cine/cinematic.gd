@@ -2,7 +2,7 @@ class_name Cinematic
 extends Control
 ## Plays a run of 3D shots full screen, like a cutscene in a film: black
 ## bars top and bottom, a title in the corner, hard cuts between the shots,
-## in from black and out to black. Space battles open with one (v0.46).
+## in from black and out to black. Space battles open with one.
 ## A click or a key skips it.
 
 signal finished
@@ -50,8 +50,8 @@ func _init() -> void:
 		bar.anchor_bottom = BAR if top else 1.0
 		add_child(bar)
 		_bars.append(bar)
-	# The words sit in the bottom bar, clear of the picture (v0.46.3: with a
-	# whole fleet in the frame there is no quiet corner left for them).
+	# The words sit in the bottom bar, clear of the picture (with a whole
+	# fleet in the frame there is no quiet corner left for them).
 	_title = _label(26, Color.WHITE, 600)
 	_title.anchor_top = 1.0
 	_title.anchor_bottom = 1.0
@@ -104,8 +104,8 @@ func _label(px: int, col: Color, weight: int) -> Label:
 ## a `veil` (a colour): the end is lost in that instead of black (the white
 ## of the cloud the gunship ride starts in). An entry's `tick` is called
 ## every frame it is on screen, and while its `hold` answers true it stays
-## on past its seconds (v0.119: the attack shuttle's crossing, behind which
-## the fight is read; the corner says LOADING meanwhile).
+## on past its seconds (the attack shuttle's crossing, behind which the
+## fight is read; the corner says LOADING meanwhile).
 func play(seq: Array, title: String, sub: String, then: Callable) -> void:
 	_then = then
 	if seq.is_empty():

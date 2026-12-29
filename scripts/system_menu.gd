@@ -1,17 +1,14 @@
 class_name SystemMenu
 extends Control
-## The game menu (v0.48; Casper, Dec 21: "you can pause whenever you want and
-## save and load, and there are also autosaves"). Esc on foot opens it; the
-## title screen's Load tile opens its load page.
+## The game menu: pause, save and load. Esc on foot opens it; the title screen's
+## Load tile opens its load page.
 ##
-## In the glass look since Dec 22 ("Redo the escape/pause menu to be in theme
-## with the UI"): the ship blurs behind two panes. On the left what you can
+## In the glass look: the ship blurs behind two panes. On the left what you can
 ## do, on the right how the war stands, or your saves when you pick those.
 ## The war stays paused while it's open.
 ##
-## In the middle of a ground battle (Casper, Dec 23: "the ability to pause would
-## be good while in a mission") everything on the field stands still behind it,
-## and the right pane shows how the fight stands. There is no saving there.
+## In the middle of a ground battle everything on the field stands still behind
+## it, and the right pane shows how the fight stands. There is no saving there.
 
 signal load_requested(slot: String)
 signal exit_requested           ## back to the title screen

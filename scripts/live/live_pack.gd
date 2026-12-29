@@ -2,9 +2,7 @@ class_name LivePack
 extends Node3D
 ## The pack on a man's back, open: its lid is hinged along the side of his neck
 ## and stands up at the back of his head, and what is put in at the top is gone
-## in the dark behind the edge. (Casper, Dec 28, about the detonators: "id like
-## it to be that they shove them in a backpack", and "it should open and flip up
-## toward the back of the head".) The pack he wears (Bodygroups "back") is cut
+## in the dark behind the edge. The pack he wears (Bodygroups "back") is cut
 ## along its own top; closed again he has his own one back.
 ##
 ##   var p := LivePack.of(rig)      null: he has nothing on his back

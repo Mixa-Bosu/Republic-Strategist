@@ -52,7 +52,7 @@ static func _shoot(look: String) -> void:
 		rig = CastPortrait.stage(vp, look, "head")
 	# A few frames so his pose and textures have settled. Every one of them is
 	# held at the same moment of the same idle, or each bust would be caught
-	# looking a different way (Casper).
+	# looking a different way.
 	for i in 8:
 		await tree.process_frame
 		if is_instance_valid(rig):

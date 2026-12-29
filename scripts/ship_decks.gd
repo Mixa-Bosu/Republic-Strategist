@@ -1,9 +1,7 @@
 class_name ShipDecks
 extends RefCounted
-## The decks off the war room's lift (v0.54). Casper: "in the elevator looking
-## door here, lets make it a working elevator with a button you can press to
-## go up ... up is just a cockpit that looks like it would be the Mixoo
-## cockpit, and thats where we can put Hunker".
+## The decks off the war room's lift: up to the Mixoo-1's cockpit, where Hunker
+## is, and down to the hangar.
 ##
 ## Each deck is built straight above or below the war room, far enough away
 ## that nothing of one can be seen from another, and hands the walker its own
@@ -50,7 +48,7 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 		# The canopy's side frame: a post where the roof starts and the rake.
 		RoomDressing._box(root, Vector3(0.16, CANOPY_TOP - CANOPY_SILL, 0.16), Vector3(s * HALF_W, (CANOPY_TOP + CANOPY_SILL) / 2.0, ROOF_FROM), trim)
 		RoomDressing._box(root, Vector3(0.18, 0.1, ROOF_FROM - FRONT), Vector3(s * HALF_W, CANOPY_SILL, (ROOF_FROM + FRONT) / 2.0), trim)
-	# v0.57: the kit over the plain slabs, and a floor of plates.
+	# The kit over the plain slabs, and a floor of plates.
 	ShipKit.deck(root, "Platform_CenterPlate", Vector2(-HALF_W + 0.1, FRONT), Vector2(HALF_W - 0.1, BACK), 0.004, "hall_deck", 1.6)
 	ShipKit.deck(root, "Platform_DarkPlates", Vector2(-HALF_W + 0.1, ROOF_FROM), Vector2(HALF_W - 0.1, BACK), CANOPY_TOP - 0.004, "ceil", 1.6, true)
 	for s in [-1.0, 1.0]:
@@ -126,16 +124,14 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 
 # ================================================================ the hangar
 
-## The hangar bay under the war room (v0.54, Casper: "Lets do a Hangar bay,
-## definitely love that idea"): the Mixoo-1's gunship parked nose to the open
-## mouth, crates and a fuel cart round her, the deck officer's console by the
-## lift (your ships), and Pte. Bell keeping her ready. The mouth looks out on
+## The hangar bay under the war room: the Mixoo-1's gunship parked nose to the
+## open mouth, crates and a fuel cart round her, the deck officer's console by
+## the lift (your ships), and Pte. Bell keeping her ready. The mouth looks out on
 ## whatever is outside the war room's window (space, or the canyon on Anaxes).
 const HANGAR_Y := -40.0
-## v0.148: the bay is 36 x 49 m and 17 m high (it was 22 x 25 x 12), and what
-## it is made of is HangarBay's. The crafts, the rack and the scenes that are
-## filmed round them (CineHangar, CineShuttle) keep their places: move the
-## walls, not the pad.
+## The bay is 36 x 49 m and 17 m high, and what it is made of is HangarBay's.
+## The crafts, the rack and the scenes that are filmed round them (CineHangar,
+## CineShuttle) keep their places: move the walls, not the pad.
 const HG_HALF_W := 18.0         ## side walls (x)
 const HG_FRONT := -34.0         ## the open mouth (z)
 const HG_BACK := 15.0           ## the lift wall (z)
@@ -154,9 +150,9 @@ const MOUTH_CUT := 3.0          ## its top corners are cut off by this much
 const BELL_AT := Vector3(2.0, 0, 3.6)    ## Pte. Bell by the gunship's tail
 const CONSOLE_AT := Vector3(HG_LIFT_X - 3.2, 0, HG_BACK - 0.7)
 const TEAMS_AT := Vector3(-1.5, 0, HG_BACK - 0.95)   ## the detachment terminal, on the same wall as the console
-## Where the attack shuttle stands while a boarding party is wanted (v0.130):
-## 0.7 m further forward than in her scenes (CineShuttle.PARK), so that you
-## can walk between her engines and the consoles on the back wall.
+## Where the attack shuttle stands while a boarding party is wanted: 0.7 m
+## further forward than in her scenes (CineShuttle.PARK), so that you can walk
+## between her engines and the consoles on the back wall.
 const SHUTTLE_AT := Vector3(0.0, 0.0, -2.3)
 const CART_ASIDE := Vector3(10.5, 0.0, -7.2)    ## the fuel cart then, out of her way (as in her scenes)
 const CART_TURN := -PI / 2.0 - 0.12
@@ -278,7 +274,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	hose.name = "FuelHose"
 	root.add_child(hose)
 	hose.transform = lies
-	# Cargo along the walls (v0.81: the ship's own modelled crates and cases).
+	# Cargo along the walls (the ship's own modelled crates and cases).
 	for e in [["crate", "Crate", Vector3(-16.3, 0, -4.6), 0.2, 1.1], ["crate", "Crate", Vector3(-16.3, 1.1, -4.6), 0.5, 0.9], ["crate", "Crate", Vector3(-16.2, 0, -6.1), -0.1, 1.1],
 			["crate", "Crate", Vector3(-16.3, 0, -17.4), 0.4, 1.1], ["case", "Case", Vector3(-16.3, 0, -12.4), PI / 2.0 + 0.1, 1.0], ["ammo", "Ammo", Vector3(-16.3, 0.8, -12.4), 0.1, 1.0],
 			["crate", "Crate", Vector3(16.3, 0, -8.6), 0.3, 1.1], ["case", "Case", Vector3(16.4, 0, -1.4), PI / 2.0, 1.05], ["crate", "Crate", Vector3(16.2, 0, 1.0), -0.2, 1.1]]:
@@ -318,7 +314,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	var door_w := 1.5
 	var door_h := 2.3
 	var lx := HG_LIFT_X
-	# v0.57: split round the reactor room's door as well.
+	# Split round the reactor room's door as well.
 	var rx0 := ReactorRoom.DOOR_X - ReactorRoom.DOOR_W / 2.0
 	var rx1 := ReactorRoom.DOOR_X + ReactorRoom.DOOR_W / 2.0
 	# (That door's casing covers the ends of the wall round it: they stop 1 cm
@@ -448,15 +444,12 @@ static func in_her_way(info: Dictionary, at: Vector3, margin := 0.6, shuttle := 
 	return false
 
 
-## The hangar's arms rack (v0.119; Casper, Dec 22: "we cut to the troopers
-## grabbing their weapons off the wall fast paced"): a lit cabinet with the
-## boarding parties' carbines upright on it. It hung on the port wall until
-## the walls moved out (v0.148); now it is let into the side of the ready
-## locker (HangarBay.locker), in the same place on the deck. RACK_AT is the
-## foot of the board's middle; a man who takes one down stands RACK_OUT from the board,
-## facing it, one man to a slot (RACK_SLOTS: metres along the wall, to his
-## left as he faces it). Returns the rifles on it (the attack shuttle's
-## scenes put the men's own there instead).
+## The hangar's arms rack: a lit cabinet with the boarding parties' carbines
+## upright on it, let into the side of the ready locker (HangarBay.locker).
+## RACK_AT is the foot of the board's middle; a man who takes one down stands
+## RACK_OUT from the board, facing it, one man to a slot (RACK_SLOTS: metres
+## along the wall, to his left as he faces it). Returns the rifles on it (the
+## attack shuttle's scenes put the men's own there instead).
 const RACK_AT := Vector3(-10.72, 0, -12.4)
 const RACK_FACES := -PI / 2.0     ## the way a man at it faces: the port wall
 const RACK_OUT := 0.66
@@ -506,10 +499,9 @@ static func arms_rack(root: Node3D) -> Array:
 	return rifles
 
 
-## The detachment terminal (v0.107, Casper: "a menu location at a different
-## terminal in the hangar to build detachments with a squad leader"): a round
-## projector with a squad standing on it as little holograms, the leader in
-## front, and a glass pane on the wall behind them.
+## The detachment terminal, where you build detachments and give each a squad
+## leader: a round projector with a squad standing on it as little holograms,
+## the leader in front, and a glass pane on the wall behind them.
 static func _teams_terminal(root: Node3D, info: Dictionary) -> void:
 	var pad := Node3D.new()
 	pad.name = "TeamsTerminal"          # (the hangar scenes look for it: CineHangar)
@@ -564,9 +556,9 @@ static func _teams_terminal(root: Node3D, info: Dictionary) -> void:
 	info.teams = root.position + TEAMS_AT + Vector3(0, 1.0, 0)
 
 
-## The craft terminal (v0.148, Casper: "a terminal where I can swap the LAAT
-## and the Nu class shuttle"): a desk aft of the pad with its screen tipped up
-## at you, and over it, small and turning, the craft that isn't out there.
+## The craft terminal, where you swap the LAAT and the Nu shuttle: a desk aft of
+## the pad with its screen tipped up at you, and over it, small and turning, the
+## craft that isn't out there.
 static func _craft_terminal(root: Node3D, info: Dictionary) -> void:
 	var desk := Node3D.new()
 	desk.name = "CraftTerminal"
@@ -626,9 +618,9 @@ static func craft_shown(info: Dictionary, shuttle_on_pad: bool) -> void:
 	(shows.gunship as Node3D).visible = shuttle_on_pad
 
 
-## The kit over the hangar's deck and back wall (v0.57), what stands about on
-## the one and hangs on the other (HangarBay), and a spot over the gunship so
-## she throws a shadow on her pad.
+## The kit over the hangar's deck and back wall, what stands about on the one
+## and hangs on the other (HangarBay), and a spot over the gunship so she throws
+## a shadow on her pad.
 static func _hangar_shell(root: Node3D, info: Dictionary) -> void:
 	var from := root.get_child_count()
 	HangarBay.locker(root, info)
@@ -664,8 +656,8 @@ static func seat(parent: Node3D, at: Vector3, face: Vector3) -> Node3D:
 	s.position = at
 	parent.add_child(s)
 	s.look_at(parent.global_transform * face if parent.is_inside_tree() else parent.position + face, Vector3.UP, true)
-	# v0.57: a real pilot's chair, its foot let into the deck so the cushion
-	# stays at 0.42 m.
+	# A real pilot's chair, its foot let into the deck so the cushion stays at
+	# 0.42 m.
 	var chair := ShipKit.prop(s, "seat", "Seat", Vector3(0, -0.128, 0.0), 0.0, Color(0.36, 0.37, 0.41))
 	if chair:
 		return s

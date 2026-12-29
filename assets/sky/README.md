@@ -1,10 +1,9 @@
 # Skies
 
 Panoramas (2048 x 1024, equirectangular) made from cube-face skyboxes on
-[OpenGameArt](https://opengameart.org). They stood
-behind the space battles from v0.34 until the skies below took over;
-`scripts/space/space_skies.gd` keeps the galaxy for the story's shots and all
-three for the dev menu (`gloomy.jpg` was Geonosis's sky until v0.62 and is spare now).
+[OpenGameArt](https://opengameart.org). The space battles have the skies
+further down; `scripts/space/space_skies.gd` keeps the galaxy for the story's shots and all
+three for the dev menu (`gloomy.jpg` is a spare).
 
 | File | Skybox | Author | Licence |
 | --- | --- | --- | --- |
@@ -22,7 +21,7 @@ three for the dev menu (`gloomy.jpg` was Geonosis's sky until v0.62 and is spare
   CC BY-SA 3.0 too. (OpenGameArt says CC BY 3.0 for Ulukai's set, the game Red
   Eclipse says CC BY-SA 3.0; we keep to the stricter one.)
 
-## Battlefield skies (v0.62)
+## Battlefield skies
 
 Sky photos from [Poly Haven](https://polyhaven.com),
 [CC0](https://creativecommons.org/publicdomain/zero/1.0/), used by
@@ -40,7 +39,7 @@ Sky photos from [Poly Haven](https://polyhaven.com),
 | `map_broken.jpg` | Kloppenheim 07 (Pure Sky) |
 | `map_towering.jpg` | Table Mountain 2 (Pure Sky) |
 | `map_evening.jpg` | Evening Road 01 (Pure Sky) |
-| `map_mire.jpg` (v0.236, Mimban) | Mud Road (Pure Sky) |
+| `map_mire.jpg` (Mimban) | Mud Road (Pure Sky) |
 
 By Greg Zaal and Jarod Guest (Kloofendal 48d Partly Cloudy, Kloppenheim 02 and 07, Table Mountain 2),
 Greg Zaal (Kloofendal Overcast), Sergej Majboroda and Jarod Guest (Scythian Tombs, Overcast Soil,
@@ -51,7 +50,7 @@ Zaal and Jarod Guest (Belfast Sunset).
   column, the brightest parts rolled off so it fits in a JPEG. Each world
   colours its own in the shader.
 
-## Space battle skies (v0.71)
+## Space battle skies
 
 Panoramas from [Sketchfab](https://sketchfab.com), all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
 used by `scripts/space/space_skies.gd` behind the space battles and the space

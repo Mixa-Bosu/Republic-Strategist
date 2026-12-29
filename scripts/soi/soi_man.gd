@@ -272,9 +272,7 @@ func fire(fx: BattleFx, beside := Vector3.ZERO) -> void:
 
 ## Up behind it, the key flat on its back, between the shoulders, and it goes
 ## out on its feet without a sound. done: () once it is over. job.click: () as
-## it shuts down. (It was a hand on a switch, then a knife. Casper, Dec 28:
-## "can we make it so that they are given a device by the 496th that can turn
-## droids off if you press it against their chest at the back?")
+## it shuts down.
 func take_down(w: SoiWatch, done := Callable()) -> void:
 	_eyes_off()
 	job = {"watch": w, "done": done, "steps": 2.5, "low_after": crouched}

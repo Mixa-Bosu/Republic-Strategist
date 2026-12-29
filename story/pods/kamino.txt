@@ -1,5 +1,5 @@
-# The long-range array is up (v0.164, pods.gd): Chime calls Kamino, and two men
-# are standing there already. Orders after that are on his Kamino page.
+# The long-range array is up (pods.gd): Chime calls Kamino, and two men are
+# standing there already. Orders after that are on his Kamino page.
 [place ship command]
 [music crew]
 [do globe on]

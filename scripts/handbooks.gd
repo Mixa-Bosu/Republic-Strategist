@@ -1,13 +1,8 @@
 class_name Handbooks
 extends RefCounted
-## Which classes you have, and how you get them (Casper, Dec 22): "by talking
-## to hunker for the first time and asking him about being a pilot he can give
-## you the handbook he crafted up when he was in pilot school, you can give
-## this to the research table in a classes tab and this is how you unlock a
-## pilot class, and it's also how you can unlock the 77th pilot skin", and "At
-## the start let's have just the basic class of infantry unlocked, people with
-## existing classes keep theirs but it means anyone new you bring in from
-## kamino can only be that class".
+## Which classes you have, and how you get them. You start with infantry only,
+## and every new man from Kamino is infantry until he is trained in a class that
+## is unlocked. Most of them you unlock with a handbook that somebody aboard wrote.
 ##
 ##   ask      whoever wrote the book gives it to you when you ask him about it
 ##            (weave() puts the question into any ordinary talk with him). The
@@ -23,16 +18,15 @@ extends RefCounted
 ## State: Game.handbooks {got: {class: turn}, known: {class: turn},
 ## study: {id, started, ends}} (saved). A book is called by its first class.
 ##
-## Some books are called by a class that has gone into another since (Dec 23,
-## Classes.MERGED): Soi's "recon" opens Sniper now, like Marker's, and your
-## second memory, "riot", is about Military Police like the first. Whichever
-## comes first opens the class. The other still has something to give: the
-## armour that came with it, and with both snipers' teachers the lessons are
-## shorter (Training.turns).
+## Some books are called by a class that is part of another one
+## (Classes.MERGED): Soi's "recon" opens Sniper, like Marker's, and your second
+## memory, "riot", is about Military Police like the first. Whichever comes
+## first opens the class. The other still has something to give: the armour that
+## came with it, and with both snipers' teachers the lessons are shorter
+## (Training.turns).
 ##
-## Who teaches what is Casper's (Dec 22, his list). The books' titles and
-## everybody's words are ours, for him to change. What no book opens is in
-## OTHERS: your own memories, and the trades nobody can teach yet.
+## What no book opens is in OTHERS: your own memories, and the trades nobody can
+## teach yet.
 
 const FREE := ["infantry"]
 ## Best of the best: only a clone of this rank or higher can train for these
@@ -122,15 +116,12 @@ const BOOKS := {
 			"...Somebody should use it. Only give it to men who've earned their stripes. And sir. I want it back."],
 		"reply": "\"You'll have it back, Rook.\""},
 }
-## Classes no book opens. memory: you knew the trade yourself, before the chip
-## (Casper, Dec 22: "your time as a Coruscant Guard trooper beforehand will
-## come back to you and this is how you unlock it"), and it's open the moment
-## you remember it (memories.gd). tryouts: no book, a commando squad leader runs
-## them aboard, and he's the teacher from then on (Casper, Dec 28: "Locked until
-## we have one of the commandos from our old squad, and it will be the squad
-## leader that teaches us, he can run Tryouts"). Whoever builds the squad's
-## arrival calls open("commando") once the first Tryouts are run, and gives the
-## row his "who", which puts his name in the training lines.
+## Classes no book opens. memory: you knew the trade yourself, from your time as
+## a Coruscant Guard trooper before the chip, and it's open the moment you
+## remember it (memories.gd). tryouts: no book, a commando squad leader runs them
+## aboard, and he's the teacher from then on; locked until he is here. Whoever
+## builds the squad's arrival calls open("commando") once the first Tryouts are
+## run, and gives the row his "who", which puts his name in the training lines.
 ## project: a project at Vale's desk opens it (the Heavy comes with the Z-6).
 const OTHERS := {
 	"mp": {"memory": "guard", "opens": ["mp"], "title": "The beat", "part": "patrol",
@@ -483,8 +474,9 @@ static func open(id: String, quiet := false) -> void:
 	Game._report("Class unlocked: %s. %s" % [names(id), what], "class_open", {"cls": names(id), "book": String(BOOKS[id].title), "what": what})
 
 
-## A campaign was loaded. Until v0.96 Finch, Vale, Crowe, Looker and Uro had
-## books of their own: whoever handed one of those over keeps what was in it.
+## A campaign was loaded. In saves from before v0.96 Finch, Vale, Crowe, Looker
+## and Uro have books of their own: whoever handed one of those over keeps what
+## was in it.
 static func sync() -> void:
 	var old: String = studying()
 	if old != "" and not BOOKS.has(old):

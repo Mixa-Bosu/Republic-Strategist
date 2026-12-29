@@ -1,12 +1,10 @@
 class_name ArmourPick
 extends HBoxContainer
 ## His name and his first own armour: a man who has just joined the regiment
-## (RankRules, Casper, Dec 24: "you get to change them to wear different armour
-## (the regiment armour for example)", and on his name: "you are forced to name
-## them or you can pick randomly generated"). He stands on the left in whatever
-## you point at. On the right you type him a name or roll one (CloneNames), and
-## under it are the regiments whose armour you have. A page of the
-## PromotionView, after the battle that made him one of the 77th.
+## (RankRules) has to get a name, and may change his armour. He stands on the
+## left in whatever you point at. On the right you type him a name or roll one
+## (CloneNames), and under it are the regiments whose armour you have. A page of
+## the PromotionView, after the battle that made him one of the 77th.
 
 signal chosen(reg: String, all: bool, called: String)
 signal called(text: String)       ## what's in the name field now ("" = no name yet)
@@ -109,8 +107,7 @@ func _ready() -> void:
 	_check()
 
 
-## A small "Default:" in front of the regiment's own (Casper, Dec 24: "a little
-## default: next to the 77th armour option").
+## A small "Default:" in front of the regiment's own armour.
 func _default(b: Button) -> void:
 	_std = UITheme.label("Default:", 14, UITheme.MUTED)
 	_std.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -1,5 +1,5 @@
-# Lieutenant Rook's story, the file (scene 8 of the script Casper read and passed
-# on Dec 28): Minks asks for five names, and Vale does something about the report.
+# Lieutenant Rook's story, the file (scene 8): Minks asks for five names, and
+# Vale does something about the report.
 [place ship bunks quiet]
 [view room only]
 [gone you]

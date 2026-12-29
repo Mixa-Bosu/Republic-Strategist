@@ -1,8 +1,8 @@
 class_name DroidKinds
 extends RefCounted
-## The droids above the line (v0.85): commando droids, droidekas and tactical
-## droids. Who they are in a fight, and which of a world's plain B1s they
-## take the place of. A trooper is one of them by his `model`.
+## The droids above the line: commando droids, droidekas and tactical droids.
+## Who they are in a fight, and which of a world's plain B1s they take the place
+## of. A trooper is one of them by his `model`.
 ##
 ## Commando droid: quick, a good shot, and hard to hit on overwatch.
 ## Droideka: rolls or fires, never both. Its shield stops bolts until it is
@@ -45,7 +45,7 @@ const MIX := [
 	[0.6, 0.2, 0.3, 0.5, 0.35],
 	[0.7, 0.3, 0.4, 0.6, 0.6],
 ]
-const LEADS := 1              # health a droid commander has on top of his rank's (Casper, Dec 23)
+const LEADS := 1              # health a droid commander has on top of his rank's
 const QUIET := 3              # your first fights are against plain B1s
 const WARM := 10              # by now nobody underrates you
 

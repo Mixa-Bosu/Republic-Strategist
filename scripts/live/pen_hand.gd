@@ -2,8 +2,7 @@ class_name PenHand
 extends RefCounted
 ## A pen or a pencil in somebody's fingers the way you write with it: between
 ## the pads of his thumb and his first finger, on the side of the second one,
-## its other end over the web of his thumb. (Casper, Dec 25: "When Minks writes
-## the names down his pen isn't in his hand its clipping through.")
+## its other end over the web of his thumb.
 ##
 ##   PenHand.hold(rig, k)        his fingers go round it (k: how far, 0 to 1). After the arm is posed
 ##   PenHand.lies(rig)           where the pen is in them then (world): y runs up it, from its point

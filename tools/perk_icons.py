@@ -188,7 +188,7 @@ PERKS = {
     'barc_drive': g(0, -3, .68, DROID) + p('M5 39h34M30.500 30.500l9.500 8.500-9.500 8.500', 'stroke-width="3.600"') + p('M31 6l12 12M43 6L31 18'),
     'barc_throttle': g(4, 8, .92, SPEEDER) + p('M1 14h14M4 7h20M8 45h26'),
     'barc_speed': g(-1, 14, .7, SPEEDER) + burst(37, 14, 11, .5, 9, 5) + p('M1 13h13M5 6h15'),
-    # officers (Dec 23)
+    # officers
     'off_voice': g(-3, 7, .74, HELMET) + p(arcs(28, 25, 6, [(-48, 48)]) + arcs(28, 25, 12.5, [(-48, 48)]) + arcs(28, 25, 19, [(-48, 48)]), 'stroke-width="3.400"'),
     'off_example': p('M9 46V3', 'stroke-width="4"') + p('M9 5h35l-7 12.500 7 12.500H9z', F) + g(12.500, 7, .43, STAR) + p('M3 46h13'),
     'off_plan': p('M3 9l14-5 14 5 14-5v35l-14 5-14-5-14 5z', F) + p('M17 4v35M31 9v35', 'stroke-width="2"') + p('M9 32c4-10 12 2 15-8 1.500-5 5-6 9-6', 'stroke-dasharray="4 4.500"') + p('M35 13l7 7M42 13l-7 7', 'stroke-width="3.600"'),

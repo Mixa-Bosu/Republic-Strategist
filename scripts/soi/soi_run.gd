@@ -1,11 +1,10 @@
 class_name SoiRun
 extends Node
-## Plays Corporal Soi's story on Mygeeto, one part after another (Casper, Dec
-## 26): the call, who goes up, the two gunships, Team A through the fortress
-## and up the tower, the city, the cannons, the shot across the valley, the
-## ledge. The scenes are story/soi/*.txt over main.gd's story player, the
-## playable parts VetPart, the fights battle.start_soi (SoiFight). Modelled on
-## VetRun.
+## Plays Corporal Soi's story on Mygeeto, one part after another: the call, who
+## goes up, the two gunships, Team A through the fortress and up the tower, the
+## city, the cannons, the shot across the valley, the ledge. The scenes are
+## story/soi/*.txt over main.gd's story player, the playable parts VetPart, the
+## fights battle.start_soi (SoiFight). Modelled on VetRun.
 ##
 ## Where you are is Soi.state().part, saved as each part begins: closing the
 ## game anywhere brings you back to the beginning of that part.

@@ -1,13 +1,12 @@
 class_name DroidekaRig
 extends DroidRig
-## A droideka (Dec 22): "Droideka" by Marcus Olsen, cut into stiff parts on the
-## B1's bone names, so the body layer, the wrecks and the Fighter treat it as
-## they do any droid. It scuttles on three legs, and when it has to run it
-## curls up where it stands, rolls there and opens again: the Fighter waits
-## for CURL and OPEN, and turns the wheel by the ground it covers (`spin`), so
-## nothing slides. Its clips are its own
-## (assets/anims/droid_droideka.res). The bubble shield is only the picture:
-## set_shield() and shield_hit() are for whoever writes the rule.
+## A droideka: "Droideka" by Marcus Olsen, cut into stiff parts on the B1's bone
+## names, so the body layer, the wrecks and the Fighter treat it as they do any
+## droid. It scuttles on three legs, and when it has to run it curls up where it
+## stands, rolls there and opens again: the Fighter waits for CURL and OPEN, and
+## turns the wheel by the ground it covers (`spin`), so nothing slides. Its clips
+## are its own (assets/anims/droid_droideka.res). The bubble shield is only the
+## picture: set_shield() and shield_hit() are for whoever writes the rule.
 
 const CURL := 0.42                     # seconds until it is a wheel (the clip settles a little longer)
 const OPEN := 0.65                     # seconds to get back on its legs

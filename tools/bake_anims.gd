@@ -1,13 +1,13 @@
 extends SceneTree
-## Bakes Casper's animation FBX files (anim_src/, not in git: Mixamo files
+## Bakes the animation FBX files (anim_src/, not in git: Mixamo files
 ## retargeted onto the clone's ValveBiped skeleton) into two animation
 ## libraries the game loads: assets/anims/hub.res and assets/anims/loco.res.
 ## Tracks are re-rooted to the Skeleton3D itself (".:Bone"), so they play on
 ## any of the clone models. Locomotion is made in-place (the battle moves the
 ## unit). Run: godot --headless --path . -s res://tools/bake_anims.gd
 ##
-## The droids (v0.37) play Casper's Lite Rifle Pack (anim_src/lite/), made on
-## the same clone skeleton and retargeted here onto each droid's own skeleton
+## The droids play the Lite Rifle Pack (anim_src/lite/), made on the same clone
+## skeleton and retargeted here onto each droid's own skeleton
 ## (assets/models/droid_b1.fbx, droid_b2.fbx): both are ValveBiped, but a
 ## droid's bones can point another way at rest (the B2's upper arms do), so
 ## every frame keeps each bone's world turn away from its rest, not its raw
@@ -29,7 +29,7 @@ const LOCO := {
 	"death_front": ["loco/death_from_the_front", false], "death_back": ["loco/death_from_the_back", false],
 	"death_right": ["loco/death_from_right", false], "death_front_head": ["loco/death_from_front_headshot", false],
 	"death_back_head": ["loco/death_from_back_headshot", false], "death_crouching": ["loco/death_crouching_headshot_front", false],
-	# The ground overhaul (v0.61): every way he can step while he faces a foe.
+	# Every way he can step while he faces a foe.
 	"run_backward": ["loco/run_backward", true], "run_left": ["loco/run_left", true], "run_right": ["loco/run_right", true],
 	"walk_backward": ["loco/walk_backward", true], "walk_left": ["loco/walk_left", true], "walk_right": ["loco/walk_right", true],
 	"walk_crouching_backward": ["loco/walk_crouching_backward", true], "walk_crouching_left": ["loco/walk_crouching_left", true],
@@ -44,13 +44,13 @@ const DROID := {
 	"run_left": ["lite/run_left", true], "run_right": ["lite/run_right", true],
 	"turn_90_left": ["lite/turn_90_left", false], "turn_90_right": ["lite/turn_90_right", false],
 	"death_front_head": ["lite/death_from_front_headshot", false],
-	# v0.61: the clones' own pack is on the same skeleton.
+	# The clones' own pack is on the same skeleton.
 	"idle_crouching_aiming": ["loco/idle_crouching_aiming", true], "walk_forward": ["loco/walk_forward", true],
 	"walk_left": ["loco/walk_left", true], "walk_right": ["loco/walk_right", true], "walk_backward": ["loco/walk_backward", true],
 	"death_front": ["loco/death_from_the_front", false], "death_back": ["loco/death_from_the_back", false],
 }
-## The mess hall's cook (v0.58.1): a B1 with no rifle in his hands, on the
-## clips the clones already have ("<library>:<clip>" in assets/anims).
+## The mess hall's cook: a B1 with no rifle in his hands, on the clips the
+## clones already have ("<library>:<clip>" in assets/anims).
 ## Run: ... -s res://tools/bake_anims.gd -- cook
 const COOK := {
 	"idle": ["hub:unarmed_idle", true], "bored": ["hub:bored", true],

@@ -1,7 +1,6 @@
 # Soi's story: Team B gets to the city. The three of them have seen the array
-# come down. "They've fooled the separatists so far into thinking that there is
-# a much larger force here ... the separatists are massing an even bigger force
-# to come take the city they're in."
+# come down. The droids still think a much larger force holds the city, and are
+# massing an even bigger one to take it.
 # b1 to b7: Team B, Soi first if he's in it. Flags: soi_team (a, b, none),
 # soi_at, soi_caught (yes, no), soi_rigged (0 to 3 tanks).
 [place soi_hold]

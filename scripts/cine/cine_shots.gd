@@ -1,9 +1,9 @@
 class_name CineShots
 extends RefCounted
-## The cutscene shots (Casper, Dec 20). Each one builds a CineShot: a small
-## 3D scene and the steps that move it. Story scripts play them with
-## [cine name], space battles open with a few of them in a row (see
-## Cinematic), and they all take the real ships of the moment as options.
+## The cutscene shots. Each one builds a CineShot: a small 3D scene and the
+## steps that move it. Story scripts play them with [cine name], space battles
+## open with a few of them in a row (see Cinematic), and they all take the real
+## ships of the moment as options.
 ##
 ##   arrival    ships drop out of hyperspace and pull up in front of the camera
 ##   engines    close behind a capital ship's engines as she heads for the fight
@@ -162,10 +162,10 @@ static func arrival(opts := {}) -> CineShot:
 	s.add_child(lead)
 	var at := 1.3
 	_jump(s, lead, Vector3.ZERO, 0.0, at, L * 0.07)
-	# The rest of the fleet (v0.46.3: all of it, Casper). Small ships and
-	# fighter wings close in round the lead; the other big ships run back
-	# off her starboard quarter in a staggered line, each further off than
-	# the last, so the whole fleet is in the frame from off her port bow.
+	# The rest of the fleet, all of it. Small ships and fighter wings close in
+	# round the lead; the other big ships run back off her starboard quarter in a
+	# staggered line, each further off than the last, so the whole fleet is in the
+	# frame from off her port bow.
 	var rest: Array = kinds.slice(1, MAX_FLEET)
 	var gap := minf(0.4, 2.8 / maxf(1.0, float(rest.size())))
 	var back := Vector3(sin(deg_to_rad(40.0)), 0, cos(deg_to_rad(40.0)))
@@ -404,10 +404,8 @@ static func ambush(opts := {}) -> CineShot:
 ## in the light, coming slowly on. Then her guns open up on us, when the
 ## story says so (its [flash ...]: CineShot.cue) or `fires` seconds in, and go
 ## on for as long as the shot is up: bolts past us on every side, and the
-## ships beside us going up. (Casper, Dec 25: "When scenes load we see a black
-## screen with some dialogue and i think its hunker talking about his hair".
-## That was no loading screen: it was this memory of his, told over a flyby
-## in deep space, a ship as big as a thumbnail going away into the dark.)
+## ships beside us going up. (A flyby won't do for this: in deep space a ship
+## going away is as big as a thumbnail, and the screen reads as black.)
 ## opts: ship, sky, planet (none by default), fires (seconds until she opens
 ## fire by herself; 0 = only when told).
 const HAIL_BLUE := Color(0.38, 0.62, 1.0)
@@ -797,9 +795,7 @@ static func _names(list: Array) -> String:
 	return text if list.size() <= 4 else "%s  ·  +%d more" % [text, list.size() - 4]
 
 
-## The cutscene one wave of a battle gets (v0.46.3; Casper: "any ship you
-## bring in your fleet move will be in the opening cutscene and any ships you
-## bring on their own just have their own"). A list of {shot, opts, secs,
+## The cutscene one wave of a battle gets. A list of {shot, opts, secs,
 ## title, sub} for Cinematic; empty when the wave has nothing to show.
 ##   wave 0, the fleet that opened the battle: the whole fleet drops out of
 ##     hyperspace, the second ship comes past, and we ride in behind the
@@ -859,6 +855,6 @@ static func wave_scenes(b: Dictionary, wave: int) -> Array:
 	return seq
 
 
-## The opening of a space battle (wave 0). Kept for callers from v0.46.
+## The opening of a space battle (wave 0).
 static func battle_intro(b: Dictionary) -> Array:
 	return wave_scenes(b, 0)

@@ -1,11 +1,10 @@
 class_name CrewPass
 extends RefCounted
-## Who goes first (v0.184). CrewWalk has a man step aside for whoever comes
-## the other way, and that is enough where there's room for two. A doorway or
-## the gap between two tables has room for one: until now two men who met
-## there stood nose to nose for a moment and then walked through each other,
-## and with every man aboard on his feet that happened a lot. Now whoever is
-## in it, or nearer to it, goes first, and the other waits a step back.
+## Who goes first. CrewWalk has a man step aside for whoever comes the other
+## way, and that is enough where there's room for two. A doorway or the gap
+## between two tables has room for one: left to themselves, two men who meet
+## there stand nose to nose for a moment and then walk through each other. So
+## whoever is in it, or nearer to it, goes first, and the other waits a step back.
 ## Two whose ways cross don't bump into each other either: the one who has the
 ## other on his right slows down.
 

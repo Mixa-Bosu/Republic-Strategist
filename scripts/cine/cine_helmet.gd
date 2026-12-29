@@ -1,18 +1,14 @@
 class_name CineHelmet
-## A clone puts his helmet on, seen through his own eyes. Casper (Dec 25, with
-## a recording of it): "an animation of a first person POV, putting on a clone
-## helmet, if we can perfectly recreate this it could be a good animation at
-## our disposal".
+## A clone puts his helmet on, seen through his own eyes.
 ##
-## As in the recording: it comes up in front of him with its back to us, his
-## hands flat on its sides. At the top it tips, its crown away from him, until
-## we look into it, and then it comes on over the camera and the picture goes
-## dark. `off` plays the same backwards: out of the dark, the helmet goes away
-## from his face and down.
+## It comes up in front of him with its back to us, his hands flat on its sides.
+## At the top it tips, its crown away from him, until we look into it, and then
+## it comes on over the camera and the picture goes dark. `off` plays the same
+## backwards: out of the dark, the helmet goes away from his face and down.
 ##
 ## It is his own helmet, in his paint, with whatever he has on it, in his own
 ## hands: opts.party[0] or opts.who is the trooper (left out: a plain one).
-## opts.back: the colour behind it (the recording's grey).
+## opts.back: the colour behind it (left out: grey, BACKDROP).
 ## opts.free: the shot leaves the camera alone (to look at him from outside).
 ## In a story: `[cine helmet_on]`, `[cine helmet_off]`.
 
@@ -422,9 +418,8 @@ static func _body(who: Dictionary) -> TrooperRig:
 
 ## Anaxes, the camp before the first fight: Corporal Soi stands bare-headed in
 ## the briefing, his helmet at his belt, and puts it on as the gunship loads,
-## seen through his eyes. false: he keeps it on throughout as before, and the
-## loading scene has no such moment. (A pick made while Casper slept, Dec 28:
-## his to keep, move or drop.)
+## seen through his eyes. false: he keeps it on throughout, and the loading
+## scene has no such moment.
 const AT_CAMP := true
 ## The picture stays dark so long after it has sealed, and the scene comes up
 ## out of the dark again in so long.

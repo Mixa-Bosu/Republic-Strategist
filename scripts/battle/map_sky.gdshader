@@ -1,6 +1,6 @@
 shader_type sky;
 render_mode use_debanding;
-// The sky over a battlefield (v0.59): the upper half of a Poly Haven sky photo
+// The sky over a battlefield: the upper half of a Poly Haven sky photo
 // (assets/sky/map_*.jpg, the sun in its middle column), graded for the world,
 // melting into haze at the horizon. MapLook sets it all.
 

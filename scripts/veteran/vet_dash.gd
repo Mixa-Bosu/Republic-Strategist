@@ -702,9 +702,8 @@ func _words(dt: float) -> void:
 		_once("last", func(): _tell("pilot", "Go on, then. You've missed four times. What's one more?"))
 
 
-## The cart is there to be found: not a word about it (Casper: "lets remove the
-## dialogue and only add it if the player looks really stuck"). Somebody who
-## doesn't get any further for a long time, or falls in there again, hears it once.
+## The cart is there to be found: not a word about it. Somebody who doesn't get
+## any further for a long time, or falls in there again, hears it once.
 func _the_cart(dt: float) -> void:
 	if stage != LOBBY or _busy or _said.has("cart"):
 		return

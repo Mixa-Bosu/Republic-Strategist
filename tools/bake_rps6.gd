@@ -1,21 +1,20 @@
 extends SceneTree
-## Puts Casper's RPS-6 (assets/models/rps6.glb) on a clone's back the way he
-## approved it on Whisk of the 50th (Dec 19: "straight and along the side of
-## the trooper ... touching the back, and not floating"): upright on the right
-## half, tied to the chest bone. Saves assets/models/rps6_back.scn, which
-## Bodygroups.add_parts hangs on the skeleton. Its paint is "50_rps6.jpg" (and
-## the 77th's "77_rps6.jpg": Pte. Bell, Dec 23); any other regiment's is
-## "unassigned_rps6.jpg", or its own "<reg>_rps6.jpg" if it has one.
+## Puts the RPS-6 (assets/models/rps6.glb) on a clone's back: upright on the
+## right half, touching his plate and not floating off it, tied to the chest
+## bone. Saves assets/models/rps6_back.scn, which Bodygroups.add_parts hangs on
+## the skeleton. Its paint is "50_rps6.jpg" (and the 77th's "77_rps6.jpg": Pte.
+## Bell); any other regiment's is "unassigned_rps6.jpg", or its own
+## "<reg>_rps6.jpg" if it has one.
 ##
-## It leans out four degrees, about its place on his shoulder blade (Dec 28):
-## dead straight it stood right behind his helmet, where he couldn't have turned
-## his head, and that much takes its end clear past the helmet's side.
+## It leans out four degrees, about its place on his shoulder blade: dead
+## straight it stands right behind his helmet, where he couldn't turn his head,
+## and that much takes its end clear past the helmet's side.
 ##
-## Two brackets on his back plate and a strap to his belt hold it (Dec 28): it
-## lay against the plate with nothing that kept it there, a loose pipe from the
-## side. They are a second surface in the same mesh, with the paint of his own
-## chest strap ("77_cross_strap.jpg"): its webbing round the tube, its buckles'
-## metal for the feet, so they show against the black.
+## Two brackets on his back plate and a strap to his belt hold it; without them
+## it looks like a loose pipe from the side. They are a second surface in the
+## same mesh, with the paint of his own chest strap ("77_cross_strap.jpg"): its
+## webbing round the tube, its buckles' metal for the feet, so they show against
+## the black.
 ##   godot --headless --path . -s tools/bake_rps6.gd
 ## prints TUBE_AT for scripts/battle/trooper_rig.gd, which has to be the same.
 

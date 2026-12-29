@@ -87,9 +87,9 @@ const SKIN := Vector3(1.0, 0.94, 0.87)      ## (everything is lit blue: a little
 ## What lies over what, in centimetres (the cloth shader's `lift`): his own top,
 ## legs, boots, shirt and hands, then his other clothes in the order of `looks`,
 ## and last his face. A skirt covers his knees whatever he does under it, a cape
-## covers a coat. The clothes were cut for the poses of the street in
-## Christophsis; with his arms folded, or shaking his fist, he came through them
-## in dark patches (Casper, Dec 28, about the first Coruscant memory).
+## covers a coat. The clothes are cut for the poses of the street in
+## Christophsis: without this he comes through them in dark patches with his
+## arms folded or shaking his fist.
 const OWN := [0.0, -4.5, -3.0, 0.0, 0.0]
 const LIFT := {
 	"neighbour": [0.8, 1.2, 1.8, 1.8, -2.5, 0, 0, 1.8], "hawker": [0.0, 0.8, 1.2, 1.8, 1.8, 0, 0, 1.8],

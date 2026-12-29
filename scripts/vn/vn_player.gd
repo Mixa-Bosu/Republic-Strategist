@@ -3,18 +3,17 @@ extends Control
 ## Art is looked up by name, and a placeholder is drawn when a file is missing,
 ## so dropping a PNG with the right name into assets/ is all it takes.
 ##
-## Motion (v0.41, Casper: "motion effects only"): the pictures stay still
-## pictures and the stage moves around them. Sprites slide in and out,
-## backgrounds cross-fade and drift, whoever speaks steps forward a touch,
-## and a script can shake the screen, flash it, fade to black, push the
-## camera in, wash the scene in a colour, raise an alarm and add drifting
-## particles (the commands are listed in scripts/vn/story.gd). The MOTION
-## button beside Skip turns the moving parts off for anyone they bother.
+## Motion: the pictures stay still pictures and the stage moves around them.
+## Sprites slide in and out, backgrounds cross-fade and drift, whoever speaks
+## steps forward a touch, and a script can shake the screen, flash it, fade to
+## black, push the camera in, wash the scene in a colour, raise an alarm and add
+## drifting particles (the commands are listed in scripts/vn/story.gd). The
+## MOTION button beside Skip turns the moving parts off for anyone they bother.
 
 signal finished
-## [holocall hc_army hc_navy] (v0.49): the scene goes see-through to the
-## command room, where main.gd stands these people on the holotable as
-## holograms. [holocall off] (or the story ending) sends an empty list.
+## [holocall hc_army hc_navy]: the scene goes see-through to the command room,
+## where main.gd stands these people on the holotable as holograms.
+## [holocall off] (or the story ending) sends an empty list.
 signal holocall(ids: Array)
 ## Esc in a scene that plays in real time: the game's menu, please.
 signal menu_wanted
@@ -45,9 +44,9 @@ const FOCUS := {
 }
 
 
-## A scene with no picture yet still gets a mood (v0.46): a pool of light in
-## the scene's colour, a floor, a slow haze and dark corners. The colour comes
-## in as the rectangle's own, so the old cross-fade still works.
+## A scene with no picture yet still gets a mood: a pool of light in the scene's
+## colour, a floor, a slow haze and dark corners. The colour comes in as the
+## rectangle's own, so the cross-fade still works.
 const MOOD_SHADER := "
 shader_type canvas_item;
 uniform float room = 1.0;       // 1 = indoors (wall seams, a floor), 0 = open air
@@ -95,7 +94,7 @@ var _steps: Array = []
 var _labels := {}
 var _i := 0
 var _typing := false
-var _line: Speech           # what is being said: types it, stops for breath, hums (v0.56)
+var _line: Speech           # what is being said: types it, stops for breath, hums
 var _holo: Array = []       # who is on the holotable ([holocall]): they sound like a comlink
 var _waiting := false
 var _ahead := {}                 # mark -> label: where the story catches up with you ([ahead])
@@ -122,7 +121,7 @@ var _wash_pulse := false    # true for an alarm
 
 ## What you hear of a place, under the words and the music: [background, sound,
 ## dB] (the first one its name begins with). The rooms of a ship are the ones
-## you walk through (RoomSound). Casper picked the sounds.
+## you walk through (RoomSound).
 const PLACES := [["mixoo_command", "room_war", -12.0], ["mixoo_medbay", "room_hall", -14.0], ["chip_scan", "room_hall", -14.0], ["mixoo_hangar", "room_hangar", -11.0], ["mixoo", "room_hall", -12.0],
 	["bastion_hangar", "room_hangar", -9.0], ["bastion", "room_hall", -10.0], ["convoy_hold", "room_hangar", -9.0], ["separatist_lab", "room_reactor", -7.0],
 	["stasis_pod", "bacta_tank", 0.0], ["venator_bridge_damaged", "fire_loop", -12.0], ["venator_bridge", "room_war", -11.0], ["outpost_comms", "console_work", 0.0],
@@ -161,7 +160,7 @@ var _back: ColorRect
 var _holocall := false       # the room shows through (a [holocall])
 
 ## From [place ...] on, a story isn't told in pictures but played, in 3D and in
-## real time (Dec 24; its commands are in live_stage.gd).
+## real time (its commands are in live_stage.gd).
 var live: LiveStage
 var paused := false:         # the game's menu is over it
 	set(yes):
@@ -223,7 +222,7 @@ func _build() -> void:
 	_stage.add_child(_bg_old)
 	_bg_rect = _picture()
 	_stage.add_child(_bg_rect)
-	# A living background: a 3D shot ([cine name], v0.46) over the picture.
+	# A living background: a 3D shot ([cine name]) over the picture.
 	_cine = CineStage.new()
 	_oversize(_cine)
 	_stage.add_child(_cine)
@@ -516,7 +515,7 @@ func _advance() -> void:
 			"set":
 				Game.flags[_arg(step, 0)] = _arg(step, 1, "true")
 			"meet":
-				# [meet halves dumpling]: they've told you their names (v0.53).
+				# [meet halves dumpling]: they've told you their names.
 				var ids := []
 				for a in step.args:
 					ids.append(String(VnBust.ALIAS.get(String(a), String(a))))
@@ -818,10 +817,10 @@ func _process(delta: float) -> void:
 
 ## over: his line comes in on the radio ("Finch (radio): ...").
 func _say(who: String, text: String, over := false) -> void:
-	# {flag} in a line is that story flag's value (v0.50: "{retaliate_from}").
+	# {flag} in a line is that story flag's value ("{retaliate_from}").
 	text = LiveStage.filled(text)
 	var info: Dictionary = _characters.get(who.to_lower(), {})
-	# A clone whose name you haven't learned yet is just "Trooper" (v0.53).
+	# A clone whose name you haven't learned yet is just "Trooper".
 	var cid: String = VnBust.ALIAS.get(who.to_lower(), who.to_lower())
 	var display: String = info.get("name", Cast.info(cid).get("short", who))
 	if display != "" and (not Cast.info(cid).is_empty() and not Cast.known(cid) or cid.begins_with("lad")):
@@ -866,7 +865,7 @@ func _say(who: String, text: String, over := false) -> void:
 	# Whoever speaks is lit and a step forward, everyone else dims a little.
 	for id in _sprites:
 		_sprites[id].lit = id == who.to_lower()
-	# ... and talks with his hands (v0.53, Casper's Gestures Pack).
+	# ... and talks with his hands (the Gestures Pack).
 	var speaker: Actor = _sprites.get(who.to_lower())
 	if speaker != null and speaker.node is VnBust and _motion:
 		(speaker.node as VnBust).say(text)
@@ -1031,21 +1030,20 @@ func _show_sprite(id: String, expression: String, slot: String, how: String = ""
 	var info: Dictionary = _characters.get(id, {})
 	var node: Control
 	var at: float = SLOTS.get(slot, 0.5)
-	# Whoever stands on that mark already steps off it (v0.53; Casper caught
-	# Rook walking on over Minks).
+	# Whoever stands on that mark already steps off it.
 	for other in _sprites.keys():
 		if absf((_sprites[other] as Actor).x - at) < 0.05:
 			_leave(_sprites[other], "fade")
 			_sprites.erase(other)
 	var half := 200.0
 	var top := 0.1
-	# From the waist up (Casper, Dec 20). Whoever has a model in the game
-	# stands here as that model, alive; a picture is cut to the same framing;
-	# the rest keep the drawn stand-in, which is a bust already.
+	# From the waist up. Whoever has a model in the game stands here as that
+	# model, alive; a picture is cut to the same framing; the rest keep the drawn
+	# stand-in, which is a bust already.
 	var bust := VnBust.make(id, at)
 	if bust != null:
 		node = bust
-		bust.mood(GesturePick.mood_idle(expression))   # [show id sad] (v0.53)
+		bust.mood(GesturePick.mood_idle(expression))   # [show id sad]
 		bust.stand_in(_place_name)
 		half = bust.half()
 		top = VnBust.TOP
@@ -1095,7 +1093,7 @@ func _move_sprite(id: String, slot: String) -> void:
 	var to: float = SLOTS.get(slot, 0.5)
 	for other in _sprites.keys():
 		if _sprites[other] != a and absf((_sprites[other] as Actor).x - to) < 0.05:
-			_leave(_sprites[other], "fade")   # no two on one mark (v0.53)
+			_leave(_sprites[other], "fade")   # no two on one mark
 			_sprites.erase(other)
 	if not _motion or not is_visible_in_tree():
 		a.x = to
@@ -1488,7 +1486,7 @@ func _set_fx(kind: String, colour: String = "", way: String = "") -> void:
 
 
 ## One spark is heard every few seconds while they fall, never two on top of
-## each other (Casper, on a handful of them: "too much stuff going on").
+## each other.
 func _crackle(sparks: Node) -> void:
 	var next := Timer.new()
 	next.one_shot = true

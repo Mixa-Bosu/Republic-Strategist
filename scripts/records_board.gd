@@ -1,12 +1,11 @@
 class_name RecordsBoard
 extends Node3D
-## The crew records' board on the corridor's wall, by the bunk room (Casper,
-## Dec 23: "somewhere else to access, not tied to an NPC"): everybody with a
-## story, how far along he is, and an amber mark on whoever has something for
-## you. E in front of it opens CrewRecords.
+## The crew records' board on the corridor's wall, by the bunk room, so you can
+## open them without going to anybody: everybody with a story, how far along he
+## is, and an amber mark on whoever has something for you. E in front of it opens
+## CrewRecords.
 ## From afar the picture is soft and lined, an old hologram screen; it comes
-## into focus when you stand in front of it and look (Casper, same day: "a bit
-## too high definition on the wall ... until you interact or get closer").
+## into focus when you stand in front of it and look.
 ## It is drawn once, off screen, and again only when something on it changed
 ## (looked at twice a second, and only while the corridor can be seen).
 

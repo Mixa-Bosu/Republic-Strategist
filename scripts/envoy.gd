@@ -1,6 +1,6 @@
 class_name Envoy
 extends RefCounted
-## Requisition by envoy (Casper's design, Dec 18).
+## Requisition by envoy.
 ## When your first Venator is lost, Commander Minks calls the hub together:
 ## the company needs another capital ship, High Command won't send one
 ## unasked, and you're needed at the front. Rook, Hunker and Minks have their
@@ -34,8 +34,8 @@ const OFFERS := {
 			"about": "Small, fast, hard to detect. Docks at stations."},
 	],
 	"kamino": [
-		# (The "Clone squad" offer is gone, Dec 18: fresh clones come through
-		# Chime's long-range array now and need a ship to fetch them, kamino.gd.)
+		# (No clone squads on offer here: fresh clones come through Chime's
+		# long-range array and need a ship to fetch them, kamino.gd.)
 		{"id": "express", "name": "Express transport", "kind": "express", "credits": 80, "supplies": 0, "need": 5, "cost": 0, "hours": 0.0, "tracker": true,
 			"about": "Every Dock delivers its next clone now"},
 		{"id": "bacta", "name": "Bacta shipment", "kind": "bacta", "credits": 120, "supplies": 0, "need": 5, "cost": 2, "hours": 0.0,
@@ -45,7 +45,7 @@ const OFFERS := {
 	],
 }
 ## A Venator this badly hurt (30% hull or less, where she breaks off an
-## attack) calls the council too (Casper, Dec 18).
+## attack) calls the council too.
 const WEAK := 0.3
 ## The ship you lost, replaced: the first Venator after the council.
 const REPLACEMENT := {"credits": 400, "supplies": 30, "need": 0, "cost": 0, "hours": 6.0}

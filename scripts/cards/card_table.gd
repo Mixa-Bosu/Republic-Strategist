@@ -1,9 +1,9 @@
 class_name CardTable
 extends Node3D
-## What lies on the card table in the mess (v0.235): the pack, everybody's
-## cards and the washers they play for, and how all of it moves. Its middle is
-## the middle of the table top: x away from you, y up, z to your right. Seat 0
-## is you, 1 to 3 are the men across from you, from your left to your right.
+## What lies on the card table in the mess: the pack, everybody's cards and the
+## washers they play for, and how all of it moves. Its middle is the middle of
+## the table top: x away from you, y up, z to your right. Seat 0 is you, 1 to 3
+## are the men across from you, from your left to your right.
 ##
 ## Nothing here knows the rules (CardHand) or whose turn it is (PlayerCards).
 ## `tick` moves everything, so a menu that opens stops the cards in the air.

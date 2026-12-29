@@ -2,8 +2,6 @@ class_name ShipNames
 extends RefCounted
 ## Minks in the bunk room with his book of names open on his knees: one hand on
 ## its edge, his pencil in the fingers of the other. ShipActs makes one for him.
-## (Casper, Dec 25: "When Minks is writing in his book, his book is floating in
-## front of him.")
 ##
 ##   [do hold ID book]            it lies open on his knees, and he looks at it
 ##   [do names ID write]          he writes the last two of the seven. He stops
@@ -12,14 +10,14 @@ extends RefCounted
 ##                                one after the other                        [wait_cue names]
 ##   [do names ID off]            he puts it away
 
-const LAP := Vector3(-0.01, 0.640, 0.392)  # his thighs are at 0.58. (Casper, Dec 28: "his writing hand clips through his chest": there's room for that arm between him and the book now)
+const LAP := Vector3(-0.01, 0.640, 0.392)  # his thighs are at 0.58; this far out there's room for his writing arm between his chest and the book
 const TIPS := 0.26                         # its far edge is the higher one ...
 const ROLL := -0.12                        # ... and so is the left one: that's on his hand
 const REST := Vector2(560, 720)            # where his pencil waits, over the right-hand page
 const LEANS := 6.0                         # degrees he's bent over it
 const WRITES := 14.0                       # seconds, for the last two of them
 const ELBOW_R := Vector3(0.95, -0.45, 0.10)    # well out to his side
-const NODS := 24.0                         # degrees his head goes down besides, to read what's on his knees ("he is also not looking down at his book")
+const NODS := 24.0                         # degrees his head goes down besides, to read what's on his knees
 const ELBOW_L := Vector3(0.55, -0.90, -0.40)
 
 var acts: ShipActs

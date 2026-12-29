@@ -1,6 +1,6 @@
 class_name Contacts
 extends RefCounted
-## The other regiments' commanders and what they think of you (Casper, Dec 23).
+## The other regiments' commanders and what they think of you.
 ## Chime puts them on for you at the regiment channels (regiment_office.gd);
 ## the jobs are in contact_jobs.gd, what everybody says in contact_lines.gd.
 ##
@@ -24,8 +24,7 @@ extends RefCounted
 const ORDER := ["38", "496", "91", "50", ""]     ## "" = the fifth channel, nobody's yet
 const PEOPLE := {"38": "bulwark", "496": "greystar", "91": "talon", "50": "myre"}
 
-## The ladder. The armour is on the middle step (Casper: "armour maybe you get
-## mid way through, not something right away").
+## The ladder. The armour is on the middle step.
 const STEPS := [[0, "New"], [10, "Known"], [30, "Trusted"], [55, "Allied"], [80, "Brothers"]]
 const TRUSTED := 2
 const ALLIED := 3
@@ -633,8 +632,7 @@ static func lent_to(reg: String) -> Dictionary:
 
 ## Who could go: [{t, army, squad}], the best for the job first. Not the
 ## wounded, the story's own men, the pilots of a squadron or whoever is on a
-## world's defence (Casper, Dec 25: "they cant be used elsewhere"), and nobody
-## off a ship that is in a battle.
+## world's defence, and nobody off a ship that is in a battle.
 static func lendable(j := {}) -> Array:
 	var all := []
 	for a in Game.armies:
@@ -1045,8 +1043,8 @@ static func o_title(reg: String, o: Dictionary) -> String:
 	return String(job_of(reg, o).get("title", "Mission"))
 
 
-## One big favour, and it's all right again (Casper: relations can go bad
-## enough that they stop talking).
+## One big favour, and it's all right again (relations can go bad enough that
+## they stop talking).
 static func _forgive(reg: String) -> void:
 	var s := state(reg)
 	s.silent = false

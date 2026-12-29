@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""The TX-130 in the colours of the 38th Armoured Division (Casper, Dec 23:
-"all armoured type things to be linked to jobs with the 38th"). White hull, tan
+"""The TX-130 in the colours of the 38th Armoured Division. White hull, tan
 hood with a white stripe each side like their helmets, black plates with a tan
 edge like their kama, and the spanner of their badge on the hatch and the sides.
 

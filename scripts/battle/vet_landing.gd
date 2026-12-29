@@ -16,13 +16,11 @@ extends Mission
 ##   Droids come up the stairs every other round, for as long as it lasts.
 ##   Somebody across the street watches one window a round. Whoever of your
 ##   two men stands in line with it when your turn ends is shot at, once.
-##   The neighbour's door opens in round 3, or when one of you stands near it:
+##   The neighbour's door opens in round 3 or when one of you stands near it:
 ##   her kitchen comes out by the lift.
 ##   The lift only leaves with everybody in it, on his feet: if either of your
-##   two men goes down it is lost, and VetRun has it played again (Casper, Dec
-##   25: "if someone dies you restart the mission where you try to get to the
-##   elevator, as we need two troopers in there"). That, and that you live, are
-##   objectives of their own, and they say so (Casper, Dec 28).
+##   two men goes down it is lost, and VetRun has it played again. That, and
+##   that you live, are objectives of their own, and they say so.
 ##   Nobody shoots at YOU, ever. Nothing on the screen says so (it is explained
 ##   at the very end of the chapter), so nothing here may either.
 

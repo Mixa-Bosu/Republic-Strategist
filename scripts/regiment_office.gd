@@ -1,13 +1,9 @@
 class_name RegimentOffice
 extends Control
-## The regiment channels (Casper, Dec 23: "a menu you can find somewhere in
-## the hub, itll be where you can get chime to contact the commanders of
-## regiments to see if they have any work for you ... I want to be able to
-## view relations with the 38th commander, 496th commander, saberjowl
-## commander, headhunter commander, and then one more regiment that im yet to
-## figure out"). The terminal behind Chime opens it. On the left the five
-## channels, in the middle the commander you called, as a hologram, and what
-## he says; on the right how he feels about you, and the work he has.
+## The regiment channels: Chime calls the commanders of five regiments for you,
+## to see if they have any work. The terminal behind him opens it. On the left
+## the five channels, in the middle the commander you called, as a hologram, and
+## what he says; on the right how he feels about you, and the work he has.
 ##
 ## The rules (relations, jobs, men lent out) are in contacts.gd, the words in
 ## contact_lines.gd; this is only the screen.
@@ -213,7 +209,7 @@ class Channel extends Button:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(col)
-		# (The regiment's full name has the whole line: Casper, Dec 23.)
+		# (The regiment's full name has the whole line.)
 		col.add_child(UITheme.title(Contacts.unit(reg), 17, UITheme.AMBER_TEXT if on else (UITheme.TEXT if open else UITheme.MUTED)))
 		var under := HBoxContainer.new()
 		under.mouse_filter = Control.MOUSE_FILTER_IGNORE

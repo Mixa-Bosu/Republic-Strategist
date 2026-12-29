@@ -1,7 +1,5 @@
-# Soi's story (Casper, Dec 26), the call. "On the ground during one of your
-# ground missions on the planet ... you get some comms come in passed through
-# the command hub on board the Mixoo, where the three boys I mentioned before
-# are raising comms to ask for a bit of help as they are pinned down".
+# Soi's story, the call. Piton, Drift and Ash are pinned down, and their call for
+# help is passed on through the command hub aboard the Mixoo-1.
 # After any ground mission won on Mygeeto, with the men who are still on their
 # feet. Flags (Soi.set_flags): soi_at = with, ship, hurt or dead.
 # m1 to m5: your men there, senior first. r1 to r3: who comes down to help out.
@@ -127,9 +125,9 @@ Ash (radio): Piton? What did they say? Is he there?
 Piton: Later, Ash.
 [jump plan]
 
-# "The guys mention how the separatists have armoured vehicles, and they're the
-# last three defending the large position, however they've fooled the
-# separatists so far into thinking that there is a much larger force here."
+# How things stand: the droids have armour, and the three of them are the last
+# ones holding the city. They've fooled the droids into thinking there's a much
+# larger force in it.
 [label plan]
 [wait 0.3]
 [cam holo]
@@ -203,8 +201,7 @@ Piton: You look well.
 Soi: You look blue.
 [jump split]
 
-# "You need to split your forces, 2 soldiers are to go on one mission and the
-# rest on another."
+# You split your men: two go on one mission, the rest on the other.
 [label split]
 [do holo]
 [do map all]

@@ -1,8 +1,7 @@
 class_name Mission
 extends RefCounted
-## What a ground battle is about (Casper, Dec 22: he picked "Bigger maps and
-## missions": "New reasons to fight, not only clearing droids"). battle.gd
-## makes one for every fight on a planet and asks it, step by step:
+## What a ground battle is about: a reason to fight, not only clearing droids.
+## battle.gd makes one for every fight on a planet and asks it, step by step:
 ##   spec()          the map it wants (FieldMap)
 ##   set_up()        the people and machines it adds
 ##   new_round()     before your turn: charges go off, the clock runs
@@ -86,7 +85,7 @@ const KINDS := {
 		"hills": 2, "posts": 4, "zone": "docks", "guard": "zone",
 		"brief": "Objective: Eliminate commander before lift-off",
 		"won": "Commander eliminated", "lost": "Commander escaped", "pay": {"credits": 60}},
-	# (The prison break, v0.112. Its last job is a "hold" with words of its own.)
+	# (The prison break. Its last job is a "hold" with words of its own.)
 	"power": {"title": "Power cut", "on": [], "odds": 0, "guards": true, "quiet": true, "alert": 4, "shut": 5,
 		"cols": 21, "rows": 13, "sites": [{"x": [0.25, 0.75], "plans": ["signal_station", "depot", "guard_post"]}],
 		"hills": 2, "posts": 5, "gens": 3, "guard": "gens",
@@ -97,7 +96,7 @@ const KINDS := {
 		"hills": 0, "posts": 5, "wall": "north", "guard": "site", "zone": "left",
 		"brief": "Objective: Free and extract prisoners", "optional": "Neutralise all hostiles",
 		"won": "Prisoners freed", "lost": "Prisoners lost", "pay": {"credits": 60}},
-	# (The siege gun, v0.115. Its last job is a "hold" too.)
+	# (The siege gun. Its last job is a "hold" too.)
 	"shield": {"title": "Shield assault", "on": [], "odds": 0, "guards": true,
 		"cols": 23, "rows": 13, "sites": [{"x": [0.2, 0.62], "plans": ["guard_post", "depot", "signal_station", "relay_L"]}],
 		"hills": 2, "posts": 5, "core": true, "guard": "core",
@@ -108,7 +107,7 @@ const KINDS := {
 		"hills": 2, "posts": 5, "big": true, "guard": "gens",
 		"brief": "Objective: Plant 3 charges",
 		"won": "Gun destroyed", "lost": "Gun still standing", "pay": {"credits": 80}},
-	# (The city, v0.118.)
+	# (The city.)
 	"bridge": {"title": "Bridge capture", "on": [], "odds": 0, "guards": true, "quiet": true, "alert": 4, "shut": 4,
 		"cols": 24, "rows": 13, "sites": [{"x": [0.62, 1.0], "plans": ["guard_post", "depot", "holding_block", "signal_station"]}],
 		"hills": 0, "posts": 5, "city": "canal", "guard": "gens",
@@ -127,7 +126,7 @@ const CHARGES := ["Turntable", "Ammo lift", "Power feed"]     # where they go on
 const WIRED := ["Near end", "Middle", "Far end"]              # ... and where theirs are on the bridge
 const WIRES := 2              # what one of those takes: one for an action, Ordnance does it in one
 const PRISON := ["rescue", "cells"]                # these are about getting somebody out of a cell
-const SWEEP_PAY := 60         # ... and pay this on top if every droid went down as well (Casper, Dec 24: "sub-objective")
+const SWEEP_PAY := 60         # ... and pay this on top if every droid went down as well (optional)
 const TIPPED := ["clear", "cannon", "general"]     # word can get out about these
 const TIP_ODDS := 0.34
 const KNOWN_BY := {"hold": "large landing", "trench": "trench lookouts", "relay_ours": "relay is their target", "clear_ours": "droid attack", "line_ours": "droid attack"}
@@ -162,7 +161,7 @@ const TANK_HP := 20           # one of theirs (less for a smaller detachment: _p
 const PLATE := 1              # what its armour takes off every blaster bolt
 const TANK_FAR := 14.0        # how far its gun reaches (not at whoever stands against its hull)
 const STICKY := 8             # a charge stuck on its hull, one for every man (two if the supply truck got through)
-const ARMOUR := {"name": "TX-130", "hp": 16, "aim": 70, "range": 13, "dmg": 4}     # the 38th Armoured's, who come with you (Casper, Dec 23)
+const ARMOUR := {"name": "TX-130", "hp": 16, "aim": 70, "range": 13, "dmg": 4}     # the 38th Armoured's, who come with you
 const CAPTURE := 3            # rounds with more of yours than theirs at the command post
 const VIP_HP := 9
 const LOUD_BY := 5            # the round their alarm goes off by itself
@@ -224,7 +223,7 @@ var waiting: Array = []      # real droids that didn't fit on the field: they co
 var strength := 8            # how many droids the world has here
 var over := ""               # set when the mission is decided
 var after := false           # the job is done, but one of ours is still in a cell: they stay for him
-var leaving := false         # they give up on him: the mission is lost (Casper, Dec 24)
+var leaving := false         # they give up on him: the mission is lost
 var swept := false           # every droid has been down at once (PRISON: the optional objective)
 var inmate := {}             # the man out of a cell on a mission that has a job of its own as well
 var calls := 0               # how often more droids were sent for because the field was empty
@@ -277,8 +276,7 @@ static func make(pid: String, kind: String) -> void:
 	p.radio = DroidRadio.roll(pid, kind)
 
 
-## Do they know you're coming, and how? "" = they don't (Casper, Dec 22: "lets
-## keep in mind some missions the enemy might already know youre there").
+## Do they know you're coming, and how? "" = they don't.
 ## Always: when it is their attack, or a landing nobody could miss, under their
 ## own ships, or where they have beaten you before. Now and then: word got out.
 ## Never: a prisoner's rescue and the scientist's walk, unless one of those is so.
@@ -1302,8 +1300,8 @@ func _stays() -> bool:
 	return after or kind in PRISON
 
 
-## Casper, Dec 23: with the last droid down the prisoner still has to be got
-## out, and there is a timer until more of them arrive.
+## With the last droid down the prisoner still has to be got out, and there is a
+## timer until more of them arrive.
 func _relief() -> void:
 	if not _stays() or not b.fighters(CIS).is_empty() or tanks.any(func(t): return int(t.hp) > 0):
 		return
@@ -2114,12 +2112,10 @@ func prize(u: Dictionary, f: Dictionary) -> int:
 # ================================================================ what you are shown
 
 ## For the goal pane: {title, lines: [{text, done, now, of}], stats: ["Label: value"],
-## rounds_left, warn}. A step is two or three words, verb first (Casper, Dec 22:
-## "less like a sentence and more like stats"). Casper, Dec 24: "Free Prisoner / Optional: Neutralise all hostiles / Extract
-## detachment. And base other objective trackers like this one, a bit more
-## simple and wording is nicer". So: a line for each goal, verb first, a count
-## when there are several of the same, what's optional after the main goals, and
-## the way out last. How it's done is on the buttons and in the help.
+## rounds_left, warn}. A step is two or three words, verb first, more like a stat
+## than a sentence ("Free Prisoner"). A line for each goal, a count when there are
+## several of the same, what's optional after the main goals, and the way out
+## last. How it's done is on the buttons and in the help.
 func goal_state() -> Dictionary:
 	var lines := []
 	var stats := []

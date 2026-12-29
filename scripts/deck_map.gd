@@ -1,9 +1,9 @@
 class_name DeckMap
 extends Control
-## The ship as a hologram (Casper's pick for the Tab menu, Dec 28: "Deck
-## hologram"): her three decks floating over each other, drawn from the real
-## floor plans with what stands in the rooms, and everybody aboard as a face
-## over the very spot he's standing on. Click a face or a room: `picked`.
+## The ship as a hologram (the Tab menu): her three decks floating over each
+## other, drawn from the real floor plans with what stands in the rooms, and
+## everybody aboard as a face over the very spot he's standing on. Click a face
+## or a room: `picked`.
 ##
 ## A room is a flat Button in the shape of its floor (_Room), a face is a round
 ## one (_Pin). Rooms are drawn once; the faces, their stems and the arrow that

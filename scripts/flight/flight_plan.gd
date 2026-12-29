@@ -1,9 +1,8 @@
 class_name FlightPlan
 extends Control
-## The page before a flight (Casper, Dec 29: "another clone pilot you nominate
-## beforehand (you can choose to fly solo but it's a lot harder ...)"): what
-## there is to fly, who is on your wing, and the state she is in. From the
-## holotable's checklist and list of ships, or from beside her on the catwalk.
+## The page before a flight: what there is to fly, who is on your wing (alone is
+## a lot harder), and the state she is in. From the holotable's checklist and
+## list of ships, or from beside her on the catwalk.
 ##
 ##   plan.open("table" or "deck")
 ##   plan.launched      what to fly, who with ({} = alone), and from where

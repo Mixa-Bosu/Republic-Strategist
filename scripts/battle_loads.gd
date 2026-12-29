@@ -1,15 +1,12 @@
 class_name BattleLoads
 extends RefCounted
-## What a ground battle reads off the disk, read ahead of time (v0.104.5).
-## Casper: "Lots of stuttering before the troops land, remember you can use
-## the idle time at the end of the gunship animation when its floating in the
-## sky at the side view near the end to load things to make it smoother."
+## What a ground battle reads off the disk, read ahead of time.
 ##
 ## A battle's field, rocks, props, droids and aircraft are some three hundred
-## files, and reading them was one frozen frame of two or three seconds as
-## the ride ended. They are read in the background while the ride plays
-## instead (LaatLoader calls ahead() and tick()), a couple at a time, and
-## held here until the battle has been built from them.
+## files, and reading them in one go freezes a frame for two or three seconds.
+## So they are read in the background while the gunship ride before it plays
+## (LaatLoader calls ahead() and tick()), a couple at a time, and held here
+## until the battle has been built from them.
 ##
 ## Which files a world needs is written down nowhere: the builders pick them
 ## as they go. So the game listens to what a battle reads while it is built
@@ -17,7 +14,7 @@ extends RefCounted
 ## that world in user://battle_loads/. data/battle_loads.json is the list a
 ## fresh install starts from, made the same way (ztest/loads_bake.gd): "all"
 ## is what every world's battle reads, and each world has the rest of its own.
-## A world in neither is read as before, once, and known from then on.
+## A world in neither is read in one go, once, and known from then on.
 
 const BAKED := "res://data/battle_loads.json"
 const LEARNED := "user://battle_loads/%s.json"

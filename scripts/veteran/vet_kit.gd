@@ -1,9 +1,7 @@
 class_name VetKit
 extends RefCounted
-## What the places of the Christophsis chapter are built from (Dec 24): boxes,
-## turned shapes and rods in worn paint, light, smoke, sparks and bolts. The
-## script's pictures were shot in sets made with these, so a place built from
-## them looks like its picture.
+## What the places of the Christophsis chapter are built from: boxes, turned
+## shapes and rods in worn paint, light, smoke, sparks and bolts.
 ##
 ## Every builder takes the node it goes into first. When a place is up, call
 ## weld() on it: everything that never moves becomes one mesh per material.

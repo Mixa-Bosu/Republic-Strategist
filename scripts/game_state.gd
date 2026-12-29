@@ -5,14 +5,14 @@ extends Node
 
 signal changed
 signal message(text: String)
-signal speak(who: String, text: String, title: String)   # a line from one of the crew, shown in a dialogue box (v0.54)
+signal speak(who: String, text: String, title: String)   # a line from one of the crew, shown in a dialogue box
 signal space_battle(key: String)       # a space battle started (live)
 signal space_ended(key: String)        # one is over: space_results[key].report says how it went
 signal encounter(e: Dictionary)        # pirates are hailing one of your ships (live)
 signal arrived_hostile(army_id: int)   # your ship reached a hostile world and waits for orders
-## Your team radios in (v0.19, Casper): kind picks who talks and their lines
-## (see talk/transmissions.gd), info fills them in, info.text is the plain
-## version for the toast and the intel console. Live only, never while catching up.
+## Your team radios in: kind picks who talks and their lines (see
+## talk/transmissions.gd), info fills them in, info.text is the plain version
+## for the toast and the intel console. Live only, never while catching up.
 signal radio(kind: String, info: Dictionary)
 
 const REPUBLIC := "republic"   # you
@@ -61,9 +61,9 @@ const AI_STAGING_TURNS := 6      # steps they mass troops before launching (1 ho
 
 const MIXOO_START := Vector2(140, 330)   # deep space near Anaxes, where the story begins
 
-# The war's clock (v0.48, see _now): only while you play. One "tick" (a turn)
-# moves fleets one step and lets the Separatists plan; credits come in every
-# 30 minutes.
+# The war's clock (see _now): only while you play. One "tick" (a turn) moves
+# fleets one step and lets the Separatists plan; credits come in every 30
+# minutes.
 const TICK_SECONDS := 600.0          # one turn (war step) is 10 minutes on the war's clock
 const INCOME_SECONDS := 1800.0       # credits every 3 turns
 const HUTT_GARRISON := 6             # squads guarding each Hutt world
@@ -109,9 +109,9 @@ var _next_fleet := 1
 var _space_tick := 0.0
 var hold := false            # main.gd holds the clock while a battle is being fought
 var in_scene := false        # a story scene is on (no saving in the middle of one)
-## A landing that waits for you at the gunship (v0.148): {pid, alone: as an
-## ordinary mission, where it could be one with several jobs}. The war is on
-## hold until it has gone down (or the dice have settled it).
+## A landing that waits for you at the gunship: {pid, alone: as an ordinary
+## mission, where it could be one with several jobs}. The war is on hold until
+## it has gone down (or the dice have settled it).
 var ground_call := {}
 var _quiet := false          # no sounds (dice-rolled fights, see auto_resolve)
 var promotions: Array = []   # {name, num, from, to, at}: copy these into your tracker
@@ -120,16 +120,16 @@ var promotions: Array = []   # {name, num, from, to, at}: copy these into your t
 ## tracker's "Import promotions" button. promo_feed is that file's list.
 var sync_promotions := false
 var promo_feed: Array = []
-## Regiment per tracker company (Casper, v0.27): company name -> "unassigned"
-## or "77" ("_untracked" = clones the tracker doesn't list). Missing = Auto.
+## Regiment per tracker company: company name -> "unassigned" or "77"
+## ("_untracked" = clones the tracker doesn't list). Missing = Auto.
 var regiments := {}
 ## Regiments met so far, whose armour is in the lockers (scripts/regiments.gd):
 ## regiment -> the turn. Plain armour and the 77th's are never in here.
 var armour_open := {}
 ## Classes unlocked through the crew's handbooks (Handbooks): got, known, study.
 var handbooks := {}
-## The craft on the hangar's pad (v0.148): "gunship" or "shuttle". You change
-## one for the other at the terminal down there (CommandRoom.swap_craft).
+## The craft on the hangar's pad: "gunship" or "shuttle". You change one for the
+## other at the terminal down there (CommandRoom.swap_craft).
 var pad_craft := "gunship"
 ## Secrets you've found round the ship (Finds): id -> {turn, shown}.
 var finds := {}
@@ -147,10 +147,10 @@ var directives := {}         # High Command directives, "army" / "navy" -> state
 var senate := {}             # Senate support (scripts/senate.gd)
 var envoy := {}              # L/Cpl. Chime's requisition trips (scripts/envoy.gd)
 var prologue := {}           # the 5th Fleet opening on Anaxes (scripts/prologue.gd); {} = over
-var chip := {}               # the chip story after Anaxes (scripts/chip_story.gd, v0.51)
-var sides := {}              # Hunker's and Soi's side stories (scripts/side_stories.gd, v0.52)
-## Whose names you know (v0.53, Casper: everyone is "Trooper" till you've
-## talked to him). id -> true; "_all" = every name (saves from before).
+var chip := {}               # the chip story after Anaxes (scripts/chip_story.gd)
+var sides := {}              # Hunker's and Soi's side stories (scripts/side_stories.gd)
+## Whose names you know: everyone is "Trooper" till you've talked to him.
+## id -> true; "_all" = every name (saves from before v0.53).
 var met := {}
 var pods := {}               # the seven in the escape pods, and the two men from Kamino (scripts/pods.gd); {} = a campaign from before that
 var kamino := {}             # clones ordered from Kamino through Chime's array (scripts/kamino.gd)
@@ -315,14 +315,13 @@ static func hostile(faction: String) -> bool:
 	return faction == CIS or faction == HUTT or faction == PIRATE
 
 
-## The Dawnbreaker clones aboard Mixoo-1. You command them from the
-## holotable: Casper (Dec 18, v0.40.1), "the commander should not be
-## participating in the battles", so there is no "Commander (You)" trooper
-## any more (Prologue.sync_roster takes him out of older saves).
+## The Dawnbreaker clones aboard Mixoo-1. You command them from the holotable
+## and don't fight yourself, so none of them is you (Prologue.sync_roster takes
+## the "Commander (You)" trooper out of older saves).
 func make_rescue_team() -> Dictionary:
 	var crew := []
 	var stay := []
-	# Casper's story clones (Cast.TUTORIAL): they fight the tutorial for you,
+	# The story clones (Cast.TUTORIAL): they fight the tutorial for you,
 	# as many of them as a detachment has room for.
 	for c in Cast.TUTORIAL:
 		var t := {"name": Cast.surname(String(c.id)), "num": c.num, "rank": c.rank, "role": c.role, "cast": c.id}
@@ -576,8 +575,7 @@ func eta_seconds(a: Dictionary) -> float:
 	return maxf(0.0, next_tick_at - _now()) + (n - 1) * TICK_SECONDS
 
 
-## "3 turns" (v0.48: ships are counted in turns, Casper's "multiple turns
-## to get to other places").
+## "3 turns": how long till a ship arrives, counted in turns.
 func eta_text(a: Dictionary) -> String:
 	var n := eta(a)
 	if n <= 0:
@@ -687,7 +685,7 @@ func ground_contest(pid: String) -> bool:
 	if is_station(pid):
 		return false
 	# A relief fleet fighting yours overhead doesn't stop the fight on the
-	# ground (part 5): every other space battle has to be settled first.
+	# ground: every other space battle has to be settled first.
 	var overhead: bool = battles.has(pid) and battles[pid].get("ground_on", false)
 	if battles.has(pid) and not overhead:
 		return false
@@ -750,8 +748,7 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 			continue
 		if battles.has(m.planet) and str(battles[m.planet].get("over", "")) == "":
 			# In a fight (a siege, say): they can leave, but need time to
-			# regroup and prepare first (Casper, Dec 17). They keep fighting
-			# until the jump.
+			# regroup and prepare first. They keep fighting until the jump.
 			if r.path.is_empty():
 				continue
 			m.recall = {"at": _now() + REGROUP_SECS, "path": r.path.duplicate(), "to": to_id}
@@ -897,9 +894,9 @@ func _enemy_arrives(a: Dictionary, path: Array) -> void:
 
 func recruit(planet_id: String, faction: String = REPUBLIC) -> bool:
 	if faction == REPUBLIC:
-		# Casper (Dec 18): no more "Recruit a squad". New clones come from
-		# Kamino through Chime's long-range array (kamino.gd), or from your
-		# tracker's docks in a tracker campaign.
+		# Nobody is recruited on the spot: new clones come from Kamino through
+		# Chime's long-range array (kamino.gd), or from your tracker's docks in
+		# a tracker campaign.
 		return false
 	var cost := squad_cost(faction)
 	if credits[faction] < cost or planets[planet_id].owner != faction:
@@ -992,10 +989,8 @@ func build_problem(planet_id: String, kind: String) -> String:
 
 
 # ================================================================ orbital defences
-## (Casper, space overhaul part 4: "for defence platforms make it something
-## you build like how you can add structures to planets... the same kind of
-## vibe for the defence side of the house, but it costs supplies and
-## credits.") The types and their numbers are in scripts/space/orbitals.gd.
+## Built on a world like its other structures, for supplies and credits. The
+## types and their numbers are in scripts/space/orbitals.gd.
 
 ## A world's orbital defences. Yours: Orbitals.SLOTS slots, {} = empty, else
 ## {kind, hull (0-1), ready_at}. A Separatist world's: [{kind, hull}], rolled
@@ -1229,7 +1224,7 @@ func sync_tracker(path: String) -> Dictionary:
 	tracker_path = path
 	var added := 0
 	# Refresh pictures (and names) of troopers you already have, and their
-	# unit chain (v0.25: a "50th" anywhere in it puts him in the 50th's armour).
+	# unit chain (a "50th" anywhere in it puts him in the 50th's armour).
 	var by_id := {}
 	for t in result.troopers:
 		by_id[t.tracker_id] = t
@@ -1260,20 +1255,14 @@ func dock_count() -> int:
 	return n
 
 
-# ================================================================ the war's clock (v0.48)
+# ================================================================ the war's clock
 
-## Casper (Dec 21): "I want to change the game so its not real time, you can
-## pause whenever you want and save and load, and there are also autosaves"
-## and "I still want ships and that to take multiple turns to get to other
-## places, I want it to be a slower paced game where you can take time and
-## really appreciate the story".
-##
-## So the war has a clock of its own: game seconds, saved with the campaign,
-## that only move while you are playing and haven't paused. Everything that
-## waits counts on it (turns, credit drops, docks, trips, space battles), so a
-## pause freezes all of it, and nothing happens while the game is closed.
-## One turn (a war step) is TICK_SECONDS on this clock; SPEEDS says how many
-## game seconds pass per real second at each speed.
+## The war isn't real time. It has a clock of its own: game seconds, saved with
+## the campaign, that only move while you are playing and haven't paused.
+## Everything that waits counts on it (turns, credit drops, docks, trips, space
+## battles), so a pause freezes all of it, and nothing happens while the game is
+## closed. One turn (a war step) is TICK_SECONDS on this clock; SPEEDS says how
+## many game seconds pass per real second at each speed.
 const EPOCH := 1000000.0      ## the clock when a campaign starts (Day 1, 06:00)
 const DAY_START := 6.0 * 3600.0
 const SPEEDS := [0.0, 10.0, 40.0, 120.0, 360.0]   ## game seconds per real second
@@ -1293,14 +1282,13 @@ var paused := false
 ## a ground battle, the title, a conversation...).
 var screen_blocked := Callable()
 ## The same for space battles. They carry on while you talk to the crew or look
-## something up aboard (Casper: "use this time to talk to the guys or check
-## out some stuff on the ship"), when the war itself waits.
+## something up aboard, when the war itself waits.
 var fight_blocked := Callable()
 ## Battle reports waiting for you at the holotable (main.gd, HubAlerts).
 var reports_waiting := 0
 var _turn_target := 0         ## "Next turn": pause once `turn` reaches this
-## ... or, in the opening on Anaxes (no war turns yet, v0.50), once the clock
-## reaches this: the shuttle and the Separatist fleet are turns away.
+## ... or, in the opening on Anaxes (no war turns yet), once the clock reaches
+## this: the shuttle and the Separatist fleet are turns away.
 var _clock_target := 0.0
 var _turn_speed := 0          ## ... and go back to this speed
 var _autosave_turn := 0       ## the turn of the last timed autosave
@@ -1837,7 +1825,7 @@ func field_squad(pid: String) -> Dictionary:
 			for sq in a.squads:
 				if sq.name == pick.squad and sq.troopers.any(func(t): return not t.get("wounded", false)):
 					return {"army": a, "squad": sq}
-	# On one of your worlds, its patrol answers first (v0.51).
+	# On one of your worlds, its patrol answers first.
 	if planets.has(pid) and planets[pid].owner == REPUBLIC:
 		var pat := patrol_of(pid)
 		if not pat.is_empty() and pat.squad.troopers.any(func(t): return not t.get("wounded", false)):
@@ -1993,7 +1981,7 @@ func _update_sieges() -> void:
 				and enemy_ships_at(pid).is_empty() and not battles.has(pid):
 			holder = REPUBLIC
 		elif not foes.is_empty() and rep.is_empty() and p.owner != foes[0].faction and not battles.has(pid):
-			# (Casper: no siege clock while the space battle is still being fought.)
+			# (No siege clock while the space battle is still being fought.)
 			# The Separatists leave the Core alone: your sector is the front line.
 			# A world one side holds can't be taken while the other side guards it.
 			var f: String = foes[0].faction
@@ -2043,7 +2031,7 @@ func _update_sieges() -> void:
 				_plan_counter_attack(pid)
 		else:
 			if holder == CIS:
-				# Freshly taken: they haven't dug in yet (Casper's loose defences).
+				# Freshly taken: they haven't dug in yet.
 				_set_tier(pid, "loose", "captured", randf_range(36.0, 60.0))
 				p.fleet = []
 			if was == REPUBLIC:
@@ -2103,7 +2091,7 @@ func _log(text: String, kind := "", info := {}) -> void:
 	if kind != "" and not d.has("pid"):
 		d.pid = _radio_pid(d)
 	if kind != "" and _quiet:
-		# While you were away: kept for the catch-up transmissions (v0.20).
+		# While you were away: kept for the catch-up transmissions.
 		missed_radio.append({"kind": kind, "info": d})
 		if missed_radio.size() > 40:
 			missed_radio.pop_front()
@@ -2141,7 +2129,7 @@ func take_missed_radio() -> Array:
 	return out
 
 
-# ---------------------------------------------------------------- intel (v0.20)
+# ---------------------------------------------------------------- intel
 
 const INTEL_COST := 150          # Bothan spies: +50% intel on a world
 const INTEL_STEP := 50
@@ -2190,8 +2178,8 @@ func buy_intel(pid: String) -> String:
 	return "Intel on %s: %d%%" % [planets[pid].name, intel_level(pid)]
 
 
-## Wait (v0.20): the ship holds at the system edge without nagging you; it
-## stops flashing until you give it orders.
+## Wait: the ship holds at the system edge without nagging you; it stops
+## flashing until you give it orders.
 func hold_position(a: Dictionary) -> String:
 	var group := fleet_members(a).filter(func(m): return m.planet == a.planet and not in_transit(m)) if a.has("fleet") else [a]
 	for m in group:
@@ -2226,14 +2214,14 @@ func _run_ai() -> void:
 	var squads := []
 	for a in armies_at(stage, CIS):
 		if a.has("story"):
-			continue   # the Emberwake keeps her station (v0.52)
+			continue   # the Emberwake keeps her station
 		squads.append_array(a.squads)
 		armies.erase(a)
 	if squads.size() > 1:
 		add_army({"name": "Droid Garrison", "squads": [squads.pop_back()]}, CIS, stage)
 	if not squads.is_empty():
-		# The staging world's own warships go with the offensive (Casper: forces
-		# drawn away to prep for a siege), leaving it loosely defended for a day.
+		# The staging world's own warships go with the offensive, leaving it
+		# loosely defended for a day.
 		var escort := [{"kind": "munificent"}, {"kind": "vulture"}]
 		var home_fleet: Array = planets[stage].get("fleet", [])
 		var taken := 0
@@ -2312,7 +2300,7 @@ func _ai_recruit() -> void:
 
 
 ## Your men have beaten every droid on pid and are taking it: nothing new is
-## built there under their noses (v0.112). Getting it back takes a relief fleet.
+## built there under their noses. Getting it back takes a relief fleet.
 func _beaten_at(pid: String) -> bool:
 	return enemies_at(pid).is_empty() and not armies_at(pid, REPUBLIC).is_empty()
 
@@ -2381,7 +2369,7 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 
 ## Who went down in a ground fight: everybody in these squads who isn't in
 ## `alive` and wasn't hurt already. Downed clones are mostly just wounded. Some
-## don't make it (Casper, Dec 17). A medic still standing halves the odds.
+## don't make it. A medic still standing halves the odds.
 func _toll(a: Dictionary, squads: Array, alive: Array, won_here: bool, guard: bool, planet_id: String) -> void:
 	var keep := {}
 	for t in alive:
@@ -2393,8 +2381,8 @@ func _toll(a: Dictionary, squads: Array, alive: Array, won_here: bool, guard: bo
 		for t in s.troopers:
 			if keep.has(t.uid) or t.get("wounded", false):
 				continue   # stood, or was already hurt and sat it out
-			# Casper: the first time a clone goes down he's always just
-			# wounded. Only a clone who's been wounded before can die.
+			# The first time a clone goes down he's always just wounded. Only a
+			# clone who's been wounded before can die.
 			if not t.get("hero", false) and not Cast.safe(t) and t.get("scarred", false) and randf() < odds:
 				if guard:
 					# Medic perk "Not on My Watch": the first one is saved.
@@ -2438,10 +2426,10 @@ func enlist(a: Dictionary, sq: Dictionary) -> void:
 	changed.emit()
 
 
-## What a ground squad brought home (Casper's action bar, Dec 18): intel
-## from compound terminals, credits and supplies from droid lockers, and
-## clones freed from droid cells. In a tracker campaign your army is your real
-## figures, so a freed clone is flown home instead and High Command pays for him.
+## What a ground squad brought home: intel from compound terminals, credits and
+## supplies from droid lockers, and clones freed from droid cells. In a tracker
+## campaign your army is your real figures, so a freed clone is flown home
+## instead and High Command pays for him.
 const RESCUE_BOUNTY := 120
 const TERMINAL_INTEL := 25
 
@@ -2497,8 +2485,8 @@ const KIA_LOST := 0.35
 
 
 ## A clone bled out on the field with nobody reaching him in time (ground
-## battles, v0.53.1): off his squad and onto the memorial, before the usual
-## rule looks at who else went down.
+## battles): off his squad and onto the memorial, before the usual rule looks at
+## who else went down.
 func bled_out(t: Dictionary, planet_id: String) -> void:
 	if Cast.safe(t):   # (nothing kills a [C])
 		t.wounded = true
@@ -2537,13 +2525,13 @@ func _killed(t: Dictionary, planet_id: String) -> void:
 
 func place_name(planet_id: String) -> String:
 	if planet_id.begins_with("ship:"):
-		return planet_id.substr(5)   # a fight aboard a ship that was boarded (part 6)
+		return planet_id.substr(5)   # a fight aboard a ship that was boarded
 	return String(planets[planet_id].name) if planets.has(planet_id) else "Mixoo-1"
 
 
-## One line in a clone's service record: the battles he's been part of.
-## (Casper: his backstory is made by showing the battles he fought.) kills -1 =
-## nobody counted them (in a fighter, or a boarding the dice decided).
+## One line in a clone's service record: the battles he's been part of are his
+## backstory. kills -1 = nobody counted them (in a fighter, or a boarding the
+## dice decided).
 func log_fight(t: Dictionary, planet_id: String, won: bool, kills: int, downed: bool) -> void:
 	if t.get("droid", false) or t.get("hero", false):
 		return
@@ -2562,7 +2550,7 @@ func log_fight(t: Dictionary, planet_id: String, won: bool, kills: int, downed: 
 
 
 ## The last fight anybody aboard was in, which is what they talk about in the
-## mess hall afterwards (v0.93, CrewMood): {turn, place, won, men: {who, as
+## mess hall afterwards (CrewMood): {turn, place, won, men: {who, as
 ## Aboard.id_of has it: his kills}, space: true}.
 const FIGHT_TALK := 2         # turns till they've talked it over
 
@@ -2598,10 +2586,8 @@ func cast_dead(id: String) -> bool:
 	return story.get("dead", {}).has(id)
 
 
-## The others mourn a fallen story clone for a while (Casper, Dec 17: two days,
-## when the war ran in real time). v0.93: twelve turns. The war's clock hardly
-## moves in a turn, and his death was noted by the clock on the wall, so
-## nobody ever got over it.
+## How long the others mourn a fallen story clone: twelve turns on the war's
+## clock.
 const MOURN_SECS := 12.0 * TICK_SECONDS
 
 
@@ -2702,7 +2688,7 @@ func auto_resolve(planet_id: String) -> String:
 		if e.t.get("boss", false):
 			tough = 10
 		sides[CIS].append({"t": e.t, "army": e.army, "hp": 3 + tough + rank_info(e.t.rank).hp + DroidKinds.lead(e.t)})
-	# Ground guns first, then whoever holds the sky (part 5): each fire
+	# Ground guns first, then whoever holds the sky: each fire
 	# support call is worth three hits, on either side.
 	var sky := orbit_state(planet_id)
 	var bonus := take_ground_bonus(planet_id)
@@ -2771,8 +2757,8 @@ func auto_resolve(planet_id: String) -> String:
 
 # ================================================================ difficulty
 
-## Casper's four difficulties. Shown on the difficulty screen; every number
-## here is listed there too.
+## The four difficulties. Shown on the difficulty screen; every number here is
+## listed there too.
 const DIFFICULTY := {
 	"acolyte": {"name": "Acolyte", "tag": "Easy", "credits": 600, "squads": -1, "extra_worlds": 0, "ai_income": 0.3,
 		"op_gap": 1.4, "enemy_xp": 0, "pirates": 0.6,
@@ -2943,10 +2929,10 @@ func save_block() -> String:
 	return ""
 
 
-## v4 (v0.48): the war's own clock. Older saves ran on real time.
+## v4: the war's own clock. Saves from before v0.48 ran on real time.
 const SAVE_VERSION := 4
-## 2 (v0.141): ranks, ships and worlds take longer. An older save is carried
-## over to the new numbers once (_carry_pace).
+## 2: ranks, ships and worlds take longer. A save from before v0.141 is carried
+## over to these numbers once (_carry_pace).
 const PACE := 2
 
 
@@ -2969,8 +2955,8 @@ func load_slot(slot: String) -> bool:
 	return load_data(data)
 
 
-## There are no Jedi in the game any more (Casper, Dec 22). A save from before
-## that may have one on loan, or a Jedi figure from the tracker: they go home.
+## There are no Jedi in the game. An old save may have one on loan, or a Jedi
+## figure from the tracker: they go home.
 func _drop_jedi() -> void:
 	var is_one := func(t): return String(t.get("look", "")) == "jedi" or t.has("loan_until") or String(t.get("rank", "")).begins_with("jedi")
 	for a in armies:
@@ -3039,7 +3025,7 @@ func load_data(data) -> bool:
 	eco = data.get("eco", preload("res://scripts/economy.gd").fresh())
 	story = data.get("story", {"rel": {}, "done": {}, "checkin_at": 0.0, "asked": {}})
 	fallen = data.get("fallen", [])
-	# Casper renamed Pte Winks to Pte Chime (Dec 17): carry old saves over.
+	# In old saves Pte Chime is called Winks: carry them over.
 	for k in ["rel", "dead"]:
 		if story.get(k, {}).has("winks"):
 			story[k]["chime"] = story[k]["winks"]
@@ -3047,7 +3033,7 @@ func load_data(data) -> bool:
 	for k in story.get("done", {}).keys():
 		if String(k).begins_with("winks_"):
 			story.done[String(k).replace("winks_", "chime_")] = true
-	# (deaths noted by the clock on the wall, before v0.93: long since mourned)
+	# (saves from before v0.93 noted deaths by the clock on the wall: long since mourned)
 	for k in story.get("dead", {}):
 		if float(story.dead[k]) > clock:
 			story.dead[k] = clock - MOURN_SECS
@@ -3192,9 +3178,9 @@ func promote(t: Dictionary) -> void:
 		message.emit("⭐ %s promoted to %s!" % [t.name, rank_info(t.rank).n])
 
 
-## New rank, new kit (Casper, v0.27): when a promotion adds something to his
-## armour (rank paint; attachments only in a LEGO campaign: GearShop), Rook says
-## so from the Armoury, or the story clone radios in about it himself.
+## New rank, new kit: when a promotion adds something to his armour (rank paint;
+## attachments only in a LEGO campaign: GearShop), Rook says so from the Armoury,
+## or the story clone radios in about it himself.
 func _kit_issued(t: Dictionary, before: Dictionary) -> void:
 	if not TrooperRig.look_for(t).begins_with("clone_unassigned:"):
 		return
@@ -3265,7 +3251,7 @@ func write_promo_file() -> bool:
 	var f := FileAccess.open(promo_file_path(), FileAccess.WRITE)
 	if f == null:
 		return false
-	# The fallen too (Casper, round 15): the tracker marks them KIA.
+	# The fallen too: the tracker marks them KIA.
 	var kia := []
 	for t in fallen:
 		if String(t.get("tracker_id", "")) != "" and not t.get("game_only", false):
@@ -3284,9 +3270,7 @@ func promotions_text() -> String:
 	return "\n".join(lines)
 
 
-## Once per day on the war's clock: High Command's supply drop. (It used to
-## be once per real day, with a streak for logging in on days in a row; the
-## war isn't real time any more, v0.48.)
+## Once per day on the war's clock: High Command's supply drop.
 const DROP_CREDITS := 150
 const DROP_SUPPLIES := 15
 
@@ -3396,8 +3380,7 @@ func _pay_bounties(planet_id: String) -> void:
 const DETECT := {"mixoo": 0.6, "frigate": 1.0, "venator": 2.0, "shuttle": 0.4, "dropship": 0.9, "command": 2.4}
 ## What a ship's name takes. A battle won is +3 (SHIP_REP_WIN), so Respected is
 ## nine of them, a few less for a ship that boards and does most of the work.
-## (Casper, Dec 23: "Id like a bit more to take the venator to get the
-## respected rank". It was five: OLD_REP_LEVELS.)
+## OLD_REP_LEVELS is what saves from before v0.141 count by.
 const REP_LEVELS := [0, 9, 27, 54, 90]
 const OLD_REP_LEVELS := [0, 6, 15, 30, 50]
 const SHIP_REP_WIN := 3
@@ -3421,8 +3404,8 @@ func enemy_ships_at(pid: String) -> Array:
 
 
 ## The guard ships a world starts with. Separatist worlds roll theirs from
-## their defence tier (v0.22, see space/defence_tiers.gd). The Hutts are very
-## well defended.
+## their defence tier (see space/defence_tiers.gd). The Hutts are very well
+## defended.
 func guard_fleet(pid: String) -> Array:
 	var p: Dictionary = planets[pid]
 	if p.get("kind", "") == "station":
@@ -3437,9 +3420,9 @@ func guard_fleet(pid: String) -> Array:
 	return []
 
 
-# ---------------------------------------------------------------- defence tiers (v0.22)
+# ---------------------------------------------------------------- defence tiers
 
-## Loose, Medium or Heavy (Casper). Only Separatist worlds have one.
+## Loose, Medium or Heavy. Only Separatist worlds have one.
 func defence_tier(pid: String) -> String:
 	var p: Dictionary = planets.get(pid, {})
 	if p.get("owner", "") != CIS:
@@ -3486,8 +3469,7 @@ func _set_tier(pid: String, tier: String, why: String, hours := 0.0) -> void:
 		roll_orbitals(pid)
 
 
-## The opening of a campaign (v0.30; Casper: "the separatists are way too
-## strong to begin with"): Separatist worlds within two jumps of Republic
+## The opening of a campaign: Separatist worlds within two jumps of Republic
 ## space are frontier posts, thinly held for the first days (hours of game
 ## time, by difficulty), so your first fleet has something it can take.
 ## After that they firm up like any other loose world.
@@ -3569,9 +3551,10 @@ func _thin_skies() -> void:
 				p[k] = DefenceTiers.thin(String(p.tier), p[k], _tier_extra())
 
 
-## Worlds the galaxy got after this campaign began (v0.236: Mimban) come into it
-## with their lanes and their garrison. The Separatists' if they hold a world
-## next door, else nobody's: no droids turn up behind your lines.
+## Worlds the galaxy got after this campaign began (Mimban, if that was before
+## v0.236) come into it with their lanes and their garrison. The Separatists' if
+## they hold a world next door, else nobody's: no droids turn up behind your
+## lines.
 func _new_worlds() -> void:
 	var new := []
 	for p in Galaxy.PLANETS:
@@ -3624,9 +3607,9 @@ func _roll_guard(pid: String) -> Array:
 	return out
 
 
-## The admiral leading a heavy Separatist world's fleet (v0.23): the world's
-## own if still about, otherwise one sent out from the reserve. {} if there
-## is nobody left to send.
+## The admiral leading a heavy Separatist world's fleet: the world's own if still
+## about, otherwise one sent out from the reserve. {} if there is nobody left to
+## send.
 func admiral_at(pid: String) -> Dictionary:
 	var p: Dictionary = planets.get(pid, {})
 	if p.get("owner", "") != CIS or defence_tier(pid) != "heavy":
@@ -3672,7 +3655,7 @@ func admiral_fate(id: String, fate: String, b: Dictionary, how := "") -> void:
 			_report("Admiral escaped: %s, from %s" % [adm.name, b.label], "admiral_fled", {"admiral": adm.name, "planet": b.label})
 
 
-## Admirals sitting in your brig, waiting for you to decide (v0.23.1).
+## Admirals sitting in your brig, waiting for you to decide.
 func prisoners() -> Array:
 	var out := []
 	for a in Admirals.LIST:
@@ -3731,7 +3714,7 @@ func prisoner_ransom(id: String) -> String:
 	return text
 
 
-# ---------------------------------------------------------------- dedicated squadrons (v0.23.1)
+# ---------------------------------------------------------------- dedicated squadrons
 
 ## What this carrier can fly today: the types Pte Vale has the plans for
 ## (and, for Y-wings, the bay to load them in).
@@ -3886,8 +3869,8 @@ func wing_callsign_check(a: Dictionary) -> String:
 
 
 ## After a battle: the pilots who flew earn XP, and the ground rule applies
-## to anyone shot down (Casper): the first time he's only wounded, after
-## that he can die (15% won / 35% lost, halved with a med bay aboard).
+## to anyone shot down: the first time he's only wounded, after that he can die
+## (15% won / 35% lost, halved with a med bay aboard).
 ## shot = the share of the squadron's craft that were lost. Returns lines
 ## for the result panel.
 func wing_after(a: Dictionary, uids: Array, shot: float, won: bool, b: Dictionary) -> Array:
@@ -4134,14 +4117,14 @@ func _repair_ships() -> void:
 
 
 # ---------------------------------------------------------------- repairs
-# Casper (Dec 18, v0.26): ships get repaired at your own docks, for free, or
-# at a trade outpost, for credits. Over your other worlds the crew patches
-# things up slowly, or you pay there too (v0.64: one button, no rules to learn).
+# Ships get repaired at your own docks, for free, or at a trade outpost, for
+# credits. Over your other worlds the crew patches things up slowly, or you pay
+# there too.
 
 const REPAIR_FIELD := 0.04     # hull per war step over a world of yours with no dock
-const REPAIR_FIELD_CAP := 0.5  # ...and the crew can't patch her past this (Casper)
+const REPAIR_FIELD_CAP := 0.5  # ...and the crew can't patch her past this
 const REPAIR_RUSH_COST := 2.0  # a rush job at an outpost: double the price,
-const REPAIR_RUSH_TIME := 0.5  # half the time (Casper)
+const REPAIR_RUSH_TIME := 0.5  # half the time
 const REPAIR_DOCK := 0.2       # hull per war step in your own dry dock
 ## Credits and minutes for a whole hull at an outpost (you pay for what's missing).
 const REPAIR_PRICE := {"shuttle": 90, "dropship": 120, "mixoo": 140, "frigate": 260, "venator": 480, "command": 700}
@@ -4211,8 +4194,8 @@ func repair_problem(a: Dictionary, rush := false) -> String:
 
 
 ## Pay to have the ship repaired: at an outpost, or over any world you hold
-## (v0.64; your own docks do it for nothing). She has to stay docked; if
-## she leaves early she keeps what was done, but the fee is gone.
+## (your own docks do it for nothing). She has to stay docked; if she leaves
+## early she keeps what was done, but the fee is gone.
 func buy_repair(a: Dictionary, rush := false) -> String:
 	var why := repair_problem(a, rush)
 	if why != "":
@@ -4359,7 +4342,7 @@ func awaiting_orders(a: Dictionary) -> bool:
 
 
 ## Awaiting orders and not told to Wait: flashes, and clicking it opens the
-## orders menu (v0.20).
+## orders menu.
 func needs_orders(a: Dictionary) -> bool:
 	return awaiting_orders(a) and not a.get("waiting", false)
 
@@ -4393,8 +4376,6 @@ func intel_level(pid: String) -> int:
 	return int(scouting.get(pid, 0))
 
 
-## Crossing 50% intel on a loosely held world: your scouts tell you it's
-## soft (Casper: vulnerabilities found through intel and scouting).
 ## The Separatist world nearest this one (not itself), "" if none is left.
 func nearest_cis_world(from_pid: String) -> String:
 	var best := ""
@@ -4411,6 +4392,7 @@ func nearest_cis_world(from_pid: String) -> String:
 	return best
 
 
+## Crossing 50% intel on a loosely held world: your scouts tell you it's soft.
 func _intel_reveals(pid: String, before: int) -> void:
 	if before < 50 and intel_level(pid) >= 50 and defence_tier(pid) == "loose":
 		_report("Intel: %s is lightly defended. %s" % [planets[pid].name, tier_reason(pid)], "loose_found",
@@ -4559,10 +4541,9 @@ func _run_counter_attacks() -> void:
 		_report("Stage 3: counter-attack on %s, from %s. ETA: %s." % [p.name, planets[from].name, _turns(f.hop)], "counter", {"planet": p.name, "staging": planets[from].name})
 
 
-# ---------------------------------------------------------------- orbital support (part 5)
+# ---------------------------------------------------------------- orbital support
 
-## Casper: "holding orbit gives you a bombardment for the ground fight ... I
-## want it so that this can go both ways". Warships alone over a world give
+## Bombardment from orbit, for either side: warships alone over a world give
 ## their side fire support calls in the ground battle. A space battle
 ## overhead means nobody gets any.
 const STRIKE_WEIGHT := {"venator": 1.0, "command": 1.0, "frigate": 0.5, "mixoo": 0.5}
@@ -4665,12 +4646,10 @@ func _run_shield_cuts() -> void:
 			_log("Planetary shield down: %s. Fire support available." % p.name, "shield_cut", {"planet": p.name})
 
 
-# ---------------------------------------------------------------- relief fleets (part 5)
+# ---------------------------------------------------------------- relief fleets
 
-## Casper: "you can find yourself in a space battle as they send
-## reinforcements while your troops are on the ground as well". After you win
-## the space stage, a nearby Separatist world may send ships to take the
-## orbit back. The ground fight carries on underneath.
+## Relief fleets. After you win the space stage, a nearby Separatist world may
+## send ships to take the orbit back. The ground fight carries on underneath.
 const RELIEF_ODDS := {"loose": 0.35, "medium": 0.65, "heavy": 0.9}
 const RELIEF_SHIPS := {"loose": 2, "medium": 3, "heavy": 4}
 const RELIEF_DELAY := [1200.0, 3000.0]
@@ -4980,21 +4959,20 @@ func finish_boarding(e: Dictionary, won: bool) -> void:
 	changed.emit()
 
 
-# ================================================================ prizes: boarding crippled ships (part 6)
+# ================================================================ prizes: boarding crippled ships
 
-## A big Separatist ship that is crippled in a battle you win stays adrift
-## over the world instead of being stripped on the spot (Casper, space
-## overhaul part 6). For a few hours you can send a detachment aboard to take
-## her and whoever commands her (a fight on her deck, see battle.gd), let
-## Hunker run the boarding by the dice, or strip her from outside as before.
-## A ship you take is towed home and sold to the Republic (Casper, Dec 18):
-## triple salvage, a schematic, intel on the nearest Separatist world, and
-## Senate support. No ship joins your fleet from it.
+## A big Separatist ship that is crippled in a battle you win stays adrift over
+## the world. For a few hours you can send a detachment aboard to take her and
+## whoever commands her (a fight on her deck, see battle.gd), let Hunker run the
+## boarding by the dice, or strip her from outside.
+## A ship you take is towed home and sold to the Republic: triple salvage, a
+## schematic, intel on the nearest Separatist world, and Senate support. No ship
+## joins your fleet from it.
 signal prize_adrift(pid: String)          # a ship was left adrift (the hub shows its PRIZES button)
 
 const PRIZE_SECS := 4.0 * 3600.0          # how long she drifts before her droids get her under way
 const PRIZE_DECK := {"munificent": "frigate", "recusant": "frigate", "providence": "capital", "subjugator": "super", "lucrehulk": "super",
-	"venator": "capital"}   # (only the Emberwake: no other Venator flies for them, v0.52)
+	"venator": "capital"}   # (only the Emberwake: no other Venator flies for them)
 const PRIZE_PARTY := {"frigate": 8, "capital": 10, "super": 12}      # the boarding party PRIZE_CREW is made for (prize_room: how many go in)
 const PRIZE_CREW := {"frigate": 15.0, "capital": 18.0, "super": 23.0}   # droids aboard at full strength
 const PRIZE_SENATE := {"frigate": 4, "capital": 7, "super": 10}      # Senate support for the hull
@@ -5011,20 +4989,18 @@ const PRIZE_AUTO_ODDS := 0.6              # Hunker only boards on his own with o
 const PRIZE_NAMES := ["Iron Tithe", "Ledger of Ruin", "Quiet Dividend", "Ninth Collateral", "Lawful Seizure", "Compound Interest",
 	"Foreclosure", "Guild's Patience", "Cold Arithmetic", "Writ of Passage", "Margin Call", "Unpaid Debt", "Silent Partner",
 	"Hostile Tender", "Final Audit", "Bonded Cargo", "Open Account", "Sum of Parts", "Dead Reckoner", "Price of Peace"]
-## Your first boardings are easier (Casper, Dec 22: "First boarding mission is
-## also a bit too hard"): the share of her crew still working, by how many
-## ships you have taken so far, and by difficulty.
+## Your first boardings are easier: the share of her crew still working, by how
+## many ships you have taken so far, and by difficulty.
 const PRIZE_EASE := [0.55, 0.7, 0.85]
 const PRIZE_DIFF := {"acolyte": 0.8, "warrior": 0.9, "master": 1.0, "lord": 1.1}
 ## The first ship you ever board, by difficulty: this many droids for a
-## detachment of four, her commander included (Casper, Dec 23: "This first
-## boarding mission I think does need to be a little bit harder").
+## detachment of four, her commander included.
 const PRIZE_FIRST := {"acolyte": 6.0, "warrior": 7.0, "master": 9.0, "lord": 10.0}
 const PRIZE_GREEN := 2                    # ... and for this many she has one B2, and nothing nastier
 
 
 ## Can this kind of ship be boarded at all? Frigates and capital ships of the
-## droid navy only (Casper: capital or large ships).
+## droid navy only.
 func prize_kind(kind: String) -> bool:
 	return PRIZE_DECK.has(kind)
 
@@ -5062,8 +5038,7 @@ func add_derelict(b: Dictionary, u: Dictionary, admiral := "", how := "") -> Dic
 	return d
 
 
-## Whoever commands a ship with no named admiral aboard is a tactical droid
-## (Casper, Dec 22; before v0.99 some had a made-up captain or overseer).
+## Whoever commands a ship with no named admiral aboard is a tactical droid.
 func _tactical_droid() -> Dictionary:
 	return {"name": "Tactical droid T%s-%02d" % [["X", "A", "J"][randi() % 3], randi_range(10, 99)], "droid": true}
 
@@ -5083,8 +5058,8 @@ func prize_room(deck: String) -> int:
 
 ## PRIZE_CREW is the crew for a boarding party of eight or more. A smaller
 ## detachment meets this part of it. Fitted to fights by the computer with new
-## clones (v0.139, 25 to 40 a number): four men take her about 8 times in 10
-## and lose 1 or 2 on the way, six the same, eight nearly always.
+## clones (25 to 40 a number): four men take her about 8 times in 10 and lose 1
+## or 2 on the way, six the same, eight nearly always.
 const PRIZE_SHARE := {4: {"frigate": 0.62, "capital": 0.64, "super": 0.55}, 6: {"frigate": 0.75, "capital": 0.79, "super": 0.68}}
 
 func prize_share(deck: String) -> float:
@@ -5135,8 +5110,7 @@ func prize_green(d: Dictionary) -> bool:
 
 ## The first ship of the campaign, over Anaxes (Prologue.first_prize): she has
 ## to be boarded, and by you. Nobody strips her, the dice don't take her and
-## she doesn't drift off (Casper, Dec 23: "make it forced that you have to do
-## the first boarding mission and can't just auto skip it").
+## she doesn't drift off.
 func must_board(d: Dictionary) -> bool:
 	return d.get("first", false)
 
@@ -5504,7 +5478,7 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 			lines.append("Navigation data: %s, intel %d%%" % [planets[near2].name, intel_level(near2)])
 		var sen: int = int(PRIZE_SENATE[String(d.deck)])
 		if d.has("story"):
-			# Hunker's Emberwake (v0.52): she joins the 77th, nobody sells her.
+			# Hunker's Emberwake: she joins the 77th, nobody sells her.
 			sen = 0
 			if has_leader and who == "aboard":
 				_leader_slips(d, "before the prize crew got in")
@@ -5593,8 +5567,8 @@ func ship_fighting(a: Dictionary) -> bool:
 	return false
 
 
-## Saves from before the space overhaul's part 3: old module names become the
-## new ones (Fittings.migrate does the rest).
+## Saves with the old module names: they become the new ones
+## (Fittings.migrate does the rest).
 func _rename_old_modules() -> void:
 	lab_state = {}
 	for a in armies:
@@ -5623,10 +5597,9 @@ func rename_ship(a: Dictionary, new_name: String) -> void:
 		changed.emit()
 
 
-# ================================================================ patrols (v0.51)
-## Casper (Dec 21): "assigning troopers to patrol a planet, only ONE
-## detachment can patrol a planet at a time, they act as the first
-## responders/first unit in defensive ground ops (MP role recommended)".
+# ================================================================ patrols
+## One detachment at a time can patrol a world of yours: the first to answer when
+## droids land, and best with Military Police in it.
 ## The patrol walks out of its ship into the world's garrison (an army with
 ## no ship) and the planet names it (p.patrol). Each turn on the streets it
 ## catches some of the trouble an unhappy world makes before it starts (more
@@ -5766,12 +5739,10 @@ func move_squad(from: Dictionary, sq: Dictionary, to: Dictionary) -> String:
 	return "%s moved to %s." % [sq.name, to.name]
 
 
-# ================================================================ detachments (v0.107)
-# Casper, Dec 22: "I don't see options where I can build detachments ... you
-# can make it a menu location at a different terminal in the hangar to build
-# detachments with a squad leader". A detachment is one of a ship's (or a
-# garrison's) squads. Its leader is the man you picked (t.lead), or else the
-# highest rank in it. Whoever isn't in one waits in the ship's "Reserves"
+# ================================================================ detachments
+# A detachment is one of a ship's (or a garrison's) squads. Its leader is the
+# man you picked (t.lead), or else the highest rank in it. You make them up at a
+# terminal in the hangar. Whoever isn't in one waits in the ship's "Reserves"
 # (sq.spare), which works like any other squad, so nobody gets lost.
 
 const RESERVES := "Reserves"
@@ -6022,7 +5993,7 @@ func _run_ships(now: float) -> bool:
 		if _run_repair(a, now):
 			did = true
 		if not ship_has(a, "medbay") or ChipStory.drained(a):
-			continue   # (Cider's full scan has all the Mixoo-1's power, v0.51)
+			continue   # (Cider's full scan has all the Mixoo-1's power)
 		var bay: Dictionary = a.get("medbay", {})
 		if not bay.is_empty() and now >= float(bay.ready_at):
 			var t := trooper_by_uid(bay.uid)

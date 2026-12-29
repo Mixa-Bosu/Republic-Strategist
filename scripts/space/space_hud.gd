@@ -1,10 +1,10 @@
 class_name SpaceHud
 extends Control
-## Everything on the glass over a space battle (Casper picked blue hologram
-## glass, Dec 22): the goals up top, your fleet down the left with the picked
-## ship's orders under it, her abilities along the bottom, the flight deck on
-## the right while a carrier is picked, a round radar and the war's clock
-## bottom right, and whoever is on the comm bottom left.
+## Everything on the screen over a space battle, as blue hologram glass: the
+## goals up top, your fleet down the left with the picked ship's orders under
+## it, her abilities along the bottom, the flight deck on the right while a
+## carrier is picked, a round radar and the war's clock bottom right, and
+## whoever is on the comm bottom left.
 ##
 ## space_view.gd flies the ships, takes the mouse and draws what floats over
 ## the ships; this shows the rest and hands every order back to it.
@@ -36,12 +36,12 @@ var _head: PanelContainer
 var _goal_box: PanelContainer
 var _goals: Control                   # drawn by hand, its rows can be clicked
 var _goal_rows := []                  # [{rect, kind, tip}]
-var _call: Button                     # Hunker's call, while one waits (part 5)
+var _call: Button                     # Hunker's call, while one waits
 var _switches: HBoxContainer
 var _speed_btn: Button                # test battles and the lesson only
-var _prize_btn: Button                # part 6: "take prizes" standing order
+var _prize_btn: Button                # "take prizes" standing order
 var _auto_btn: Button
-var _deck_pane: GlassPane             # the flight deck (v0.23)
+var _deck_pane: GlassPane             # the flight deck
 var _deck_title: Label
 var _deck_n: Label
 var _deck_types: HBoxContainer
@@ -60,8 +60,8 @@ var _note := ""                       # a message in the same place, first
 var _note_t := 0.0
 var _popup: PanelContainer
 var _result: BattleReport
-var _comm: HoloSpeaker                # who's talking (v0.54: no log, but the lines stay)
-var _comm_line: Speech                # types it, stops for breath, hums (v0.56)
+var _comm: HoloSpeaker                # who's talking (no log, but the lines stay)
+var _comm_line: Speech                # types it, stops for breath, hums
 var _comm_t := 0.0
 var _comm_last := ""
 var _speech := RegEx.create_from_string("([A-Z][A-Za-z.'/ -]{1,40}?): \"([^\"]+)\"")
@@ -305,7 +305,7 @@ func _build_radar() -> void:
 	var start := IconButton.new("overview", "Back to your fleet (Home)", 38)
 	start.pressed.connect(func(): view._look_from_start())
 	cams.add_child(start)
-	# The war's clock (v0.48): the battle only moves while it runs.
+	# The war's clock: the battle only moves while it runs.
 	_clock_ctl = TimeControls.new()
 	_clock_ctl.plain = true
 	_clock_ctl.brief = true
@@ -494,7 +494,7 @@ func _update_hint(b: Dictionary) -> void:
 	_hint.offset_bottom = low
 
 
-## Hunker's call (part 5): amber under the goals while he waits for an
+## Hunker's call: amber under the goals while he waits for an
 ## answer, with the time left. Click it to open the call.
 func _update_call(b: Dictionary) -> void:
 	var on: bool = view.mode == "battle" and b.has("call")
@@ -540,10 +540,9 @@ func _update_tips(b: Dictionary) -> void:
 		tips.stand_at(_corner())
 
 
-## Is this the moment for Hunker to send you off to see the crew (Casper: "if
-## space battles seem to be going on for a while and you've got it on auto, or
-## where theres not much to manage")? Once a battle, with a while still to go,
-## while your captains run it and you've not touched anything for a bit.
+## Is this the moment for Hunker to send you off to see the crew? Once a battle,
+## with a while still to go, while your captains run it and you've not touched
+## anything for a bit.
 func _slow_going(b: Dictionary) -> bool:
 	if b.is_empty() or b.get("offered", false) or b.get("test", false) or b.get("tutorial", false) or tips.offering():
 		return false
@@ -638,8 +637,8 @@ static func _count(list: Array) -> String:
 	return "%d ship%s" % [n, "" if n == 1 else "s"]
 
 
-## Any one of the goals wins the space stage (v0.22), and so does destroying
-## every ship. {kind, icon, title, note (short, on the right), tip, bar, col, done}
+## Any one of the goals wins the space stage, and so does destroying every ship.
+## {kind, icon, title, note (short, on the right), tip, bar, col, done}
 func _goal_list(b: Dictionary) -> Array:
 	var out := []
 	var goals: Dictionary = b.get("goals", {})
@@ -1127,7 +1126,7 @@ func open_formations() -> void:
 	_open_popup("Formation", items, func(f: String): view._apply_formation(f), cur)
 
 
-# ================================================================ the flight deck (v0.23)
+# ================================================================ the flight deck
 
 func _update_deck(b: Dictionary, u: Dictionary) -> void:
 	var on: bool = view.mode == "battle" and not u.is_empty() and u.side == Game.REPUBLIC and u.has("hangar") and u.hull > 0.0 and not u.gone

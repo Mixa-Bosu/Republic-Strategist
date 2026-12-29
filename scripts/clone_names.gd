@@ -1,10 +1,9 @@
 class_name CloneNames
 extends RefCounted
-## What the men from Kamino are called. Casper, Dec 24, on "new guys only have
-## a number until that first battle, and then they earn a name": "yes but you
-## are forced to name them or you can pick randomly generated". So a new man's
-## name is his number (Kamino.fresh_clone), and when he joins the regiment
-## (RankRules.join_up) you type him one or roll one: ArmourPick.
+## What the men from Kamino are called. A new man's name is his number
+## (Kamino.fresh_clone) until his first battle. When he joins the regiment
+## after it (RankRules.join_up) he has to have a name: you type him one or roll
+## one (ArmourPick).
 
 const MAX := 14               # letters in a name
 const EXTRA := " -'."         # fine in a name, but not a name by themselves

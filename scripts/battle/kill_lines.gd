@@ -1,10 +1,7 @@
 class_name KillLines
 extends RefCounted
-## What a clone says when he puts a droid down (Casper, Dec 22: "if a clone
-## kills a droid i want some text above their head as if theyre talking in the
-## hub that just says something like "Yeah! Take that" make it unique per story
-## character and generic for everyone else and make quite a few lines").
-## KillTalk says them.
+## What a clone says when he puts a droid down, as text over his head. KillTalk
+## says them.
 ##
 ## One row per man, by his id in Cast; ANY is for everyone without a row. What
 ## he can say depends on what he did, so each row has its lists by name:
@@ -48,9 +45,8 @@ const ANY := {
 	"hurt": ["Still standing!", "Hurts... but I got him!", "Not finished with me yet!", "That's for the hole in my armour!", "I'm fine! He isn't!"],
 }
 
-## The 38th's tank crew on the radio, from inside their TX-130 (Casper, Dec
-## 23: "all armoured type things to be linked to jobs with the 38th"). Each
-## entry is what is said in one go: [[who, words], ...], who = his id in Cast.
+## The 38th's tank crew on the radio, from inside their TX-130. Each entry is
+## what is said in one go: [[who, words], ...], who = his id in Cast.
 ##   here    she has just landed with you   kill   a droid      tank   one of theirs
 ##   low     half her health is gone        lost   knocked out: they get out alive
 const TANK := {

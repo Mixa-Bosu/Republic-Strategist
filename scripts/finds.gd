@@ -1,9 +1,6 @@
 class_name Finds
 extends RefCounted
-## Secrets hidden round the ship (Casper, Dec 23: "add it in the game as an
-## easter egg you can find in the hub somewhere", and "a system where if you
-## find that easter egg it will have the model spin around on your screen in
-## the middle and show a little like 'item unlocked'").
+## Secrets hidden round the ship.
 ##
 ##   hidden   a little thing stands somewhere aboard the Mixoo-1 (FindProp).
 ##            Nothing in the game points at it: it only glints now and then,
@@ -13,8 +10,6 @@ extends RefCounted
 ##   reveal   each skin of it turns on its own in the middle of the screen
 ##            (UnlockReveal). A skin for a class you haven't unlocked waits,
 ##            locked in the Armoury too, and gets its own reveal the day you do
-##            (Casper: "you can't unlock the skin for a class without
-##            unlocking the class first")
 ##
 ## Another secret needs a line in LIST and what it opens: armour is a line in
 ## Bodygroups.REGS with "find" set to its id. State: Game.finds {id: {turn,

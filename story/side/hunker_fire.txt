@@ -1,12 +1,8 @@
-# Hunker's gun deck (Casper, Dec 26): "he was in the side cannons area when the
-# venator was struck and the cannons went ablaze, a lot of good men were lost
-# and Hunker barely made it out with his life. Before any of this had happened
-# he had been a bit of a comedian, had a handlebar moustache which he was
-# consistently grilled for it by his higher ups ... When the explosion happened
-# he made it out unscathed but had to run back in there to stop fuel cells
-# rolling toward the fire and prevent it from spreading, in doing so he also
-# noticed a trooper burning in the flames, he ran in and dragged the trooper
-# out, and the fire caught him, taking his helmet off and being hosed down".
+# Hunker's gun deck: the day the Venator was hit and her side cannons went up in
+# flames. Before it he was a comedian with a handlebar moustache his superiors
+# grilled him for. He got out unscathed, ran back in to stop the fuel cells
+# rolling into the fire, and dragged a burning trooper out. That's when the fire
+# caught him.
 # It follows on from what he says in the cockpit (Talks, "Number four gun").
 # He doesn't say the ship's name yet: that is a chapter of its own.
 [music stop 2]

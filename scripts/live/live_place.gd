@@ -1,9 +1,6 @@
 class_name LivePlace
 extends Node3D
-## A place a scene can play in, in real time (Casper, Dec 24: "what if instead
-## of a visual novel style thing we had the scenes play out in real time with
-## text above their heads, and we're watching from either first person or a
-## locked camera in the corner of the room").
+## A place a scene can play in, in real time.
 ##
 ## It builds itself and hands over plain data. Whoever plays the scene (the
 ## scene player, the pilot's run, a test) reads that and never has to know how

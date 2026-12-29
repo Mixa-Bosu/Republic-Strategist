@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-// Something moved out there (v0.97, SightView): rings that spread over the
-// ground and fade, from the middle of a flat square.
+// Something moved out there (SightView): rings that spread over the ground and
+// fade, from the middle of a flat square.
 
 uniform vec4 tint : source_color = vec4(1.0, 0.35, 0.28, 1.0);
 uniform float power = 1.0;

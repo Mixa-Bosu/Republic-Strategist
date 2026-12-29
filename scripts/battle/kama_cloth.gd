@@ -1,9 +1,8 @@
 class_name KamaCloth
 extends Node
-## A clone's kama as cloth. The model's own is fixed stiff to his thighs, so
-## it bent like two boards with every step, stood off his knees when he sat
-## and stuck up like wings when he crouched. Casper, Dec 22: "all the
-## animations on people who wear kamas look super messed up".
+## A clone's kama as cloth. The model's own is fixed stiff to his thighs: left
+## like that it bends like two boards with every step, stands off his knees when
+## he sits and sticks up like wings when he crouches.
 ##
 ## Each half hangs from his belt on a small net of points (COLS by ROWS a
 ## side). They have weight, keep their distance from each other, stay outside

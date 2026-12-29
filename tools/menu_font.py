@@ -2,17 +2,16 @@
 """The menu font: Saira Condensed with a little more room between a small l (or
 a capital I) and the full stop, comma or dots after it.
 
-Casper (Dec 28): "why does Cpl Hunker read CpL Hunker when he speaks", "Just
-space it slightly". The l is a straight bar and the full stop sat right against
-its foot: small, the two of them make a capital L. Godot can't space one pair
-of letters of a .ttf by itself, so the pair is in the font now.
+In "Cpl." the l is a straight bar with the full stop right against its foot:
+small, the two of them read as a capital L. Godot can't space one pair of
+letters of a .ttf by itself, so the pair is spaced in the font.
 
 "Saira" is a reserved font name (SIL Open Font License, condition 3): a changed
 copy has to be called something else. Ours is Dawn Condensed.
 
     pip install fonttools
     tools/menu_font.py FOLDER      with SairaCondensed-400.ttf to -700.ttf in it
-                                   (Google Fonts, or this repository before v0.217)
+                                   (from Google Fonts)
 """
 import sys
 from pathlib import Path

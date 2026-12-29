@@ -1,9 +1,9 @@
 class_name TimeControls
 extends PanelContainer
-## The war's clock on screen (v0.48; Casper, Dec 21: "not real time, you can
-## pause whenever you want" ... "ships and that take multiple turns"):
-## the turn and day, how far into the turn the clock is, pause/play, four
-## speeds and Next turn (runs fast to the next turn, then pauses).
+## The war's clock on screen: the turn and day, how far into the turn the clock
+## is, pause/play, four speeds and Next turn (runs fast to the next turn, then
+## pauses). It isn't real time: you can pause whenever you want, and ships and
+## the like take several turns.
 ## Space pauses, + and - change speed (main.gd). Used in the hub and over the
 ## space battle map.
 

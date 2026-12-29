@@ -2,8 +2,6 @@ class_name PoseFlow
 extends SkeletonModifier3D
 ## A man you look at for a while and close up (a commander on the comm
 ## station): how he stands, changes the way he stands, and moves as he talks.
-## Casper, Dec 23: "I want super high effort, animations to be smooth and
-## natural looking and everything".
 ##
 ## An AnimationPlayer fades one clip into the next at one flat speed, so a
 ## hand that comes off a hip starts and stops with a snap (a change of 2 to 4

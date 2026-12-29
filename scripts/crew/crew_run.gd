@@ -1,8 +1,7 @@
 extends SkeletonModifier3D
-## How a man runs, on top of the clip he runs in (CrewLife.RUNNERS): the lean
-## he has, his elbows, his shoulders, how high he picks his feet up, a limp.
-## Casper, Dec 24, on five men running for the Mixoo-1: "make sure they're not
-## all running the same, they've all got the same pose in the still".
+## How a man runs, on top of the clip he runs in (CrewLife.RUNNERS), so that they
+## don't all run in the same pose: the lean he has, his elbows, his shoulders, how
+## high he picks his feet up, a limp.
 ##
 ## Its place is after the player and CrewFlow and before CrewBody, which then
 ## puts his boots on the deck. While he doesn't run it does nothing.

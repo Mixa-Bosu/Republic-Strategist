@@ -45,9 +45,9 @@ static func short(sq: Dictionary, room := 0) -> bool:
 	return fit(sq) < (sq.get("troopers", []) as Array).size() and (sq.get("spare", false) and room <= 0 or fit(sq) < _room(room))
 
 
-## What a detachment is, as stats (Casper, Dec 22: "less like a sentence and
-## more like stats: Detachment Commander: Corporal Soi / Squad Size: 6/6
-## soldiers"). Pairs of [name, value, is it bad news].
+## What a detachment is, as stats, not a sentence: "Detachment Commander:
+## Corporal Soi", "Squad Size: 6/6 soldiers". Pairs of [name, value, is it bad
+## news].
 static func lines(sq: Dictionary, room := 0) -> Array:
 	var out := []
 	if commander(sq) != "":

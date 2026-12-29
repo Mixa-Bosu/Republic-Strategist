@@ -3,8 +3,8 @@ extends RefCounted
 ## What people wear in the story's live scenes who the rest of the game never
 ## shows: you.
 
-## What you wear without armour: hood, half mask and visor (Casper picked it
-## out of four on Dec 24). "" = the black and gold set.
+## What you wear without armour: hood, half mask and visor. "" = the black and
+## gold set.
 const PICKED := "c"
 
 ## The model (assets/models/general.glb, on the clones' skeleton). Every mesh
@@ -20,8 +20,7 @@ const WEARS := {"c": "|poncho=1|cloth=general"}
 
 
 ## You, seen from outside. What the Separatists did to you in that lab keeps
-## you out of armour (Casper: "what you wouldve looked liked when you were able
-## to wear armour" is the black and gold set, from before).
+## you out of armour (the black and gold set is what you wore before that).
 static func you() -> String:
 	return "general:" + PICKED if PICKED != "" else VnBust.look_of("hc_you")
 

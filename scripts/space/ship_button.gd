@@ -1,8 +1,8 @@
 class_name ShipButton
 extends IconButton
-## A picture button with a small 3D model of a ship instead of a line-art
-## icon (Casper, v0.21): the squadrons a flight deck can ready. The model holds the
-## same view as the side-panel pictures and turns slowly while the ship is selected or hovered.
+## A picture button with a small 3D model of a ship instead of a line-art icon:
+## the squadrons a flight deck can ready. The model holds the same view as the
+## side-panel pictures and turns slowly while the ship is selected or hovered.
 ## Idle buttons stop re-rendering, so a big fleet stays cheap.
 
 var kind := ""

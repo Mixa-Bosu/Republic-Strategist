@@ -1,6 +1,6 @@
 extends SceneTree
 ## Free animations from two open libraries, fitted onto the clones' ValveBiped
-## skeleton and written to assets/anims/<lib>.res, beside Casper's own packs:
+## skeleton and written to assets/anims/<lib>.res, beside the packs' clips:
 ##
 ##   m2m  Mesh2Motion's human clips (github.com/Mesh2Motion/mesh2motion-app,
 ##        static/assets/human/animations, CC0). GLB, 24 fps, with fingers.
@@ -21,7 +21,8 @@ extends SceneTree
 ##
 ## The sources stay out of git (anim_src/ is ignored): copies are in the
 ## project files, strategist/anims/free/. Put them in anim_src/free/m2m,
-## anim_src/free/cmu and anim_src/free/poser, and Casper's loco/idle.fbx in anim_src/loco, then:
+## anim_src/free/cmu and anim_src/free/poser, and the loco pack's idle.fbx in
+## anim_src/loco, then:
 ##   godot --headless --path . -s res://tools/bake_free.gd [-- lib ...]
 
 const SRC := "res://anim_src/free/"
@@ -153,12 +154,10 @@ const LIBS := {
 		"drunk_walk": ["m2m/drunk-walk", {"loop": true, "ease": 0.0, "treads": true}], "pad_walk": ["m2m/texting-walk", {"loop": true, "ease": 0.0, "treads": true}], "push_crate": ["m2m/push", {"loop": true, "ease": 0.0, "treads": true}],
 		"lift_box": ["cmu/115_06", {"from": 0.3, "to": 2.2, "hands": "fist"}],
 	},
-	# Getting aboard a gunship or a shuttle (the cutscenes, v0.110.3). Casper on
-	# the loading scene, Dec 23: "Sois lower half does not move in the
-	# slightest", "The soldiers jump in and turn super weirdly", "have some step
-	# up, have some jump differently". All of it is real people now: a man
-	# waving traffic through, a step up onto a stool in his stride, a running
-	# leap, and men who walk, stop and turn about.
+	# Getting aboard a gunship or a shuttle (the cutscenes): some step up, some
+	# jump. All of it is recordings of real people: a man waving traffic through, a
+	# step up onto a stool in his stride, a running leap, and men who walk, stop
+	# and turn about.
 	"board": {
 		"wave_on": ["cmu/13_26", {"from": 5.0, "to": 9.6, "mirror": true, "root": true, "hands": ["flat", "relax"]}],
 		"wave_more": ["cmu/13_26", {"from": 12.4, "to": 14.45, "mirror": true, "root": true, "hands": ["flat", "relax"]}],
@@ -195,9 +194,8 @@ const LIBS := {
 		"salute": ["own/salute_at_ease"], "salute_hips": ["own/salute_hips"], "salute_idle": ["own/salute_idle"],
 		"comms": ["own/comms_at_ease"], "guard": ["own/guard", {"loop": true}], "shoulder": ["own/shoulder", {"loop": true}],
 	},
-	# Ways of running, each off another person (Casper, Dec 24: "make sure
-	# they're not all running the same"). RUNS in scripts/crew/crew_life.gd says
-	# who has which.
+	# Ways of running, each off another person, so that they're not all running
+	# the same. RUNS in scripts/crew/crew_life.gd says who has which.
 	"run": {
 		"neat": ["poser/35_20", {"from": 0.43, "to": 1.17, "ease": 0.25, "loop": true, "go": true, "lands": true, "hands": "fist"}],
 		"neat_gun": ["poser/35_20", {"from": 0.43, "to": 1.17, "ease": 0.25, "loop": true, "go": true, "lands": true, "carry": "loco/run_forward", "sway": 0.5}],

@@ -1,5 +1,5 @@
 shader_type spatial;
-// Battlefield ground from Casper's Poly Haven textures (v0.43, assets/ground).
+// Battlefield ground from Poly Haven textures (assets/ground).
 // Three layers, each an albedo, an OpenGL normal map and an "rh" map
 // (red = roughness, green = height):
 //   base  - the battlefield,
@@ -19,8 +19,8 @@ uniform sampler2D patch_rh : hint_default_white, filter_linear_mipmap_anisotropi
 uniform sampler2D slope_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D slope_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D slope_rh : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
-// The worn track across the field (v0.87): how wide it is to each side (0 =
-// none). UV2.x is how far off its middle a point lies, UV2.y how far along.
+// The worn track across the field: how wide it is to each side (0 = none).
+// UV2.x is how far off its middle a point lies, UV2.y how far along.
 uniform sampler2D path_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D path_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float path_size = 4.0;
@@ -55,7 +55,7 @@ uniform float wet = 0.0;
 // away) moves the colour, to hide the tiling.
 uniform float macro = 0.45;
 
-// Craters, burns and tread marks (v0.62, GroundScars).
+// Craters, burns and tread marks (GroundScars).
 uniform sampler2D scars : filter_linear, repeat_disable, hint_default_black;
 uniform float scars_wide = 0.0;          // metres it covers; 0 = none
 uniform vec3 earth = vec3(0.42, 0.34, 0.27);   // what a shell throws up
@@ -69,11 +69,11 @@ uniform float drift_most = 0.0;          // how thick it lies
 // (multipliers): one colour from end to end reads as painted.
 uniform vec3 tone_a = vec3(1.0);
 uniform vec3 tone_b = vec3(1.0);
-// Paving (v0.62): 1 = Coruscant's square, 2 = Kamino's landing platform,
-// 3 = a town's (v0.118): slabs without paint, and only where they show.
+// Paving: 1 = Coruscant's square, 2 = Kamino's landing platform, 3 = a town's:
+// slabs without paint, and only where they show.
 uniform int paving = 0;
-// Glowing cracks in black rock (v0.62, Mustafar): how much, and where the
-// field ends (they only open outside it).
+// Glowing cracks in black rock (Mustafar): how much, and where the field ends
+// (they only open outside it).
 uniform float lava = 0.0;
 uniform vec2 lava_from = vec2(24.0, 18.0);
 // Mud that never dries (Mimban): it shines where it is trodden smooth, and

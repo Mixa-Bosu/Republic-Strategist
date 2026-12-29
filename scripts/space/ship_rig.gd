@@ -1,11 +1,10 @@
 class_name ShipRig
 extends Node3D
-## One warship on the space battle map (v0.60). The node faces +Z and sits on
-## the ship's place; `tilt` under it holds the model, so she can bank and
-## list without turning the things pinned to her. Built on the cutscenes'
-## ships (CineKit): real engines and running lights, plus a shield that
-## ripples where she is hit, burns and embers on the plating, fires, and
-## guns that sit on her hull.
+## One warship on the space battle map. The node faces +Z and sits on the ship's
+## place; `tilt` under it holds the model, so she can bank and list without
+## turning the things pinned to her. Built on the cutscenes' ships (CineKit):
+## real engines and running lights, plus a shield that ripples where she is hit,
+## burns and embers on the plating, fires, and guns that sit on her hull.
 
 const NOZZLE_SHADER := "
 shader_type spatial;

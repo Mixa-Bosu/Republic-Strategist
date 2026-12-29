@@ -1,8 +1,7 @@
 class_name DroidRocket
 extends RefCounted
-## The rocket B2 (Casper, Dec 28: "how about a rocket b2 battle droid?", and he
-## picked the one with the launcher arm). Every battle has one of these
-## (battle.rockets); most of the time it is empty.
+## The rocket B2, a super battle droid with a launcher arm. Every battle has one
+## of these (battle.rockets); most of the time it is empty.
 ##
 ## It marks a red 3x3 on its turn, as ships and tanks do, and the rocket comes
 ## down when yours is over. Destroy it before that, stun it or shove it off its

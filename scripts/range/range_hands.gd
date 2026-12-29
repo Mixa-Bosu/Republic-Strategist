@@ -1,10 +1,10 @@
 class_name RangeHands
 extends Node3D
-## What you see of yourself in a lane of the firing range (v0.237): your arms
-## and the gun in them. This node is your eye, looking along its -z
-## (PlayerRange puts it there every frame); all else hangs in front of it. The
-## arms are your own figure's (LiveLooks.you) with the rest of him left out,
-## and his hands are laid on the gun wherever it goes.
+## What you see of yourself in a lane of the firing range: your arms and the gun
+## in them. This node is your eye, looking along its -z (PlayerRange puts it
+## there every frame); all else hangs in front of it. The arms are your own
+## figure's (LiveLooks.you) with the rest of him left out, and his hands are laid
+## on the gun wherever it goes.
 ##
 ## Nothing here is a clip: the gun hangs in springs. Turn, and it comes after
 ## you; fire, and it's thrown back; load it, and it goes over on its side for

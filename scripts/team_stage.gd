@@ -1,8 +1,8 @@
 class_name TeamStage
 extends Control
-## A detachment on the projector (v0.107, the detachment terminal in the
-## hangar): its men standing in formation as holograms, the leader out in
-## front, each with his name at his feet. Click one to pick him.
+## A detachment on the projector (the detachment terminal in the hangar): its men
+## standing in formation as holograms, the leader out in front, each with his
+## name at his feet. Click one to pick him.
 
 signal picked(t: Dictionary)          ## {} = the empty deck between them
 

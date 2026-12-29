@@ -1,8 +1,8 @@
 class_name Sfx
 extends RefCounted
-## Sound effects. Casper picked them one by one (Dec 23, v0.126), most of them
-## free recordings; who made them is on the Credits page and in the README. Each
-## file is at the loudness it has in the game, so 0 dB is right for most calls.
+## Sound effects, most of them free recordings; who made them is on the Credits
+## page and in the README. Each file is at the loudness it has in the game, so
+## 0 dB is right for most calls.
 ##   Sfx.play("ui_click")          one-shot
 ##   Sfx.play_at("blaster_clone", node)  3D, from a node's position
 ##   Sfx.loop("room_war", owner)   looping ambience that lives with owner
@@ -13,23 +13,19 @@ extends RefCounted
 ## time, never the same twice in a row.
 
 const DIR := "res://assets/audio/sfx/"
-## (radio_open: v0.79.4. Weighed as the ear hears them, a scene's static stood
-## 3 to 11 dB over the voices; now its first rush is 3 dB under a voice at a
-## cue's usual -6. Casper: "The static when Hunker contacts bastion is too
-## loud", "same with the static during other scenes".)
-## (ui_click, ui_confirm: v0.97.2. They stood 7 and 9 dB over a voice and more
-## than 20 over a space battle's guns and music, and "Got it" played both at
-## once. Casper: "The click sound in space battles, like when i click "got it"
-## for hunker is super loud". Now every click is 4 dB under a voice, so no
-## caller has to turn it down for itself.)
-## (v0.134: the new clicks are made at that loudness, so they are not in here.)
+## (radio_open: weighed as the ear hears it, the first rush of a scene's static
+## is 3 dB under a voice at a cue's usual -6. Without this a scene's static is 3
+## to 11 dB over the voices.)
+## (ui_click, ui_confirm: every click is 4 dB under a voice, so no caller has to
+## turn it down for itself. The files are made at that loudness, so they are not
+## in here.)
 const VOLUME := {"text_blip": -16.0, "radio_open": -10.0, "reveal_rise": -7.0,
 	# (louder than their files can be without breaking up)
 	"stun_shot": 1.7, "rifle_long": 1.2, "sniper_rifle": 0.5, "boom_big": 0.3, "boom_orbital": 1.7, "bridge_fall": 1.2, "wind_snow": 7.2, "wind_ash": 1.1, "war_far": 0.6,
 	"turn_yours": 1.6, "turn_droids": 1.7, "contact": 0.7, "kill_slow": 1.2, "report_won": 1.7, "report_lost": 2.5}
 ## Every moment in the game has a sound of its own, by its own name. Until its
 ## file is in the folder, one the game already had stands in: [file, dB, pitch].
-## A moment that is neither here nor in the folder is silent. (Nothing needs one since v0.151.)
+## A moment that is neither here nor in the folder is silent.
 const STAND_INS := {"own_guns": ["fighter_guns", 0.0, 1.0], "own_roll": ["fighter_pass", 0.0, 1.0]}     # (your own fighter's: a wing pilot's shots don't take their turn)
 ## What comes in crowds (a squad's boots, the bolts of a burst) starts at most
 ## once in this many milliseconds, whoever makes it.
@@ -44,10 +40,10 @@ const SPACING := {"step_ground": 60, "step_b1": 70, "step_b2": 90, "hit_ground":
 const ONCE := {"radio_static": "radio_open"}
 
 const MUSIC_DIR := "res://assets/audio/music/"
-## Your own music for your ears only (Casper, Dec 18): a file named after a
-## track (music_hub.mp3, music_menu.ogg...) in one of these folders plays
-## instead of ours. Neither folder ever goes to GitHub (local_music/ is in
-## .gitignore, user:// lives in your app data). .ogg, .mp3 or .wav.
+## Your own music for your ears only: a file named after a track (music_hub.mp3,
+## music_menu.ogg...) in one of these folders plays instead of ours. Neither
+## folder ever goes to GitHub (local_music/ is in .gitignore, user:// lives in
+## your app data). .ogg, .mp3 or .wav.
 const LOCAL_MUSIC_DIRS := ["user://music/", "res://local_music/"]
 const LOCAL_MUSIC_EXTS := ["ogg", "mp3", "wav"]
 
@@ -125,9 +121,8 @@ static var _once := {}
 
 
 ## A sound to play once: a file that loops (the radio static under
-## transmissions) gets a copy that doesn't. v0.53: a story's [sfx radio_static]
-## and the holocall played the looping file as a one-shot, so it never
-## stopped (Casper: "the entire time im playing there is a super loud static").
+## transmissions) gets a copy that doesn't. A story's [sfx radio_static] and the
+## holocall play that file as a one-shot, and as it is it would never stop.
 static func _one_shot(name: String, s: AudioStream) -> AudioStream:
 	if s is AudioStreamWAV and (s as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED:
 		if not _once.has(name):
@@ -549,9 +544,7 @@ static func _fade_music(p: AudioStreamPlayer, volume_db: float, secs: float) -> 
 ## Let the song that is playing go, slowly, before another scene's takes its
 ## place: call it just before the battle_music (or music) that brings the new
 ## one in. Without it a change of song drops the old one in about half a
-## second, which after a cutscene's theme at full is a cut (Casper, Dec 28:
-## "The music needs to fade from when they leave the Nu Class shuttle to when
-## they start the battle, it currently just cuts off"). The old song goes by
+## second, which after a cutscene's theme at full is a cut. The old song goes by
 ## loudness, not by decibels, so it is heard for the whole of `secs`.
 static func let_go(secs: float) -> void:
 	var old := _music
@@ -578,8 +571,7 @@ static func music_level(volume_db: float, secs: float = 2.0) -> void:
 
 
 ## Somebody on screen is saying a line: the ship's music makes room for him,
-## and comes back once he is done (Casper, Dec 23: "When the generals are
-## talking, the music is a bit loud"). Speech calls this every frame of a line
+## and comes back once he is done. Speech calls this every frame of a line
 ## that is typed out in a panel. Under a fight the music is low already, and a
 ## story scene has its own (StoryMusic).
 const TALK_DIP := -6.0
@@ -626,12 +618,10 @@ static var _holders := {}
 
 
 ## A story scene plays a song of its own, or wants quiet: the game's music
-## steps out, and waits where it was until the scene is over (v0.97.2). They
-## used to play on top of each other: the title's song ran all through the
-## opening (Casper: "After the ship leaves after rescuing me, I can hear two
-## songs at once"), and the hub's under every scene with a cue. Music asked
-## for meanwhile waits too. who: whoever asks (a scene, a screen with a song of
-## its own); it comes back when the last of them is done.
+## steps out, and waits where it was until the scene is over, or you'd hear two
+## songs at once. Music asked for meanwhile waits too. who: whoever asks (a
+## scene, a screen with a song of its own); it comes back when the last of them
+## is done.
 static func hold_music(on: bool, who := "story") -> void:
 	if on:
 		_holders[who] = true
@@ -657,17 +647,16 @@ static func hold_music(on: bool, who := "story") -> void:
 
 # ---------------------------------------------------------------- battle music
 
-## Dawnbreaker Company's theme (Casper, Dec 22): "fade in when you go ground
-## combat or space battle cutscenes, like the LAAT showing and that, and then
-## once its done loading it fades out to be quieter during the mission".
+## Dawnbreaker Company's theme: it fades in over the cutscene before a ground
+## fight or a space battle (the gunship ride and such), and goes down to be
+## quieter during the mission once that is loaded.
 ## It is "Star Wars: Special Operations Theme" by Luis Humanoide, cut to start
 ## 2.2 seconds before the motif (41.9 s into his track), so the fade-in ends
 ## as the tune lands.
 const THEME := "music_dawnbreaker"
-## Casper, Dec 22, on the gunship ride: "make the music louder and the sound
-## effect quieter". So over a cutscene the music is up 3 dB more (v0.55), the
-## engines step back 12 dB (they did 6) and the other cutscene sounds 5 dB.
-const THEME_LOUD := -1.0        # over a loading cutscene (the hub's music plays at -10). Was -3 until v0.69.1 (Casper: "get the music just a tad louder")
+## Over a cutscene the music comes first: the engines step back 12 dB for it and
+## the other cutscene sounds 5 dB.
+const THEME_LOUD := -1.0        # over a loading cutscene (the hub's music plays at -10)
 const THEME_QUIET := -17.0      # under the mission
 const THEME_IN := 2.2           # seconds to fade in: the motif lands as it gets there
 const THEME_DOWN := 3.5         # seconds to sink once the mission starts
@@ -867,9 +856,9 @@ static func _song_of_world(song: String) -> void:
 		_bags[_scene] = [song] + (_bags.get(_scene, []) as Array).filter(func(t): return t != song)
 
 
-## A scene that isn't a battle but has a list of its own in the table (v0.55:
-## the title screen): its tracks in turn at its level, or `fallback` looped
-## if none of them is on disk.
+## A scene that isn't a battle but has a list of its own in the table (the title
+## screen): its tracks in turn at its level, or `fallback` looped if none of them
+## is on disk.
 static func scene_music(scene: String, fallback: String) -> void:
 	if _first_song(scene) != "":
 		battle_music(false, scene)
@@ -877,9 +866,9 @@ static func scene_music(scene: String, fallback: String) -> void:
 		music(fallback)
 
 
-## A battle is won (v0.55): the victory track plays once through, wherever
-## the game goes next; the music asked for meanwhile (the hub's) waits and
-## follows it. Nothing happens if the table has no victory track on disk.
+## A battle is won: the victory track plays once through, wherever the game goes
+## next; the music asked for meanwhile (the hub's) waits and follows it. Nothing
+## happens if the table has no victory track on disk.
 static func victory_music() -> void:
 	_play_once(_first_song("victory"), float(_scene_of("victory").get("level", -10.0)), 0.6)
 
@@ -895,10 +884,10 @@ static func _play_once(song: String, volume_db: float, fade: float) -> void:
 	_start(_won, volume_db, fade, false)
 
 
-## The droids are on their way to one of your worlds, or already on it
-## (Casper, Dec 23, on the three songs for it: "All of these work ... add
-## all"): their march comes in over the ship's music, once through. Not on top
-## of a scene, a fight or a victory, and not again for every ship they send.
+## The droids are on their way to one of your worlds, or already on it: their
+## march (one of three songs) comes in over the ship's music, once through. Not
+## on top of a scene, a fight or a victory, and not again for every ship they
+## send.
 const ALARM_AGAIN := 300.0       # seconds from one march to the next
 static var _alarm_at := -ALARM_AGAIN
 
@@ -1028,13 +1017,12 @@ const ENGINES := ["gunship_ride", "laat_pass", "v19_pass", "cruiser_pass", "hype
 ## A loop asks every frame and follows the music's own fade, so nothing
 ## jumps. settled: for a one-shot, by the level the music is at or is heading
 ## for, whichever is louder: a fly-by as the theme fades in is already held
-## back, and so is one that starts just as it begins to sink (v0.55: thunder
-## and a V-19 pass came in at full as the landing ended, over the theme).
+## back, and so is one that starts just as it begins to sink (thunder or a V-19
+## pass as the landing ends would come in at full over the theme).
 ##
 ## A story scene's song counts too, all the way from its first note: in the
-## opening the Mixoo-1's engines were 15 to 20 dB over the song that comes up
-## with her (Casper, Dec 23: "The music doesn't really fade in when the Mixoo-1
-## comes into the cutscene during the opening").
+## opening the Mixoo-1's engines would be 15 to 20 dB over the song that comes
+## up with her.
 static func duck(settled: bool = false, fx: bool = false) -> float:
 	if story_song != null and is_instance_valid(story_song):
 		var up := 1.0 if settled else clampf(inverse_lerp(-30.0, StoryMusic.PICTURE, story_song.volume_db), 0.0, 1.0)

@@ -18,29 +18,29 @@ signal logistics_requested
 signal talk_requested(pid: String)
 signal cast_talk_requested(id: String)   # talk to a story clone in the hub
 signal high_command_requested(id: String)   # General Cross or Commodore Tallis, "" = whoever has something
-signal overheard(id: String, talk: Dictionary)   # you've walked in on two of them talking (v0.63)
+signal overheard(id: String, talk: Dictionary)   # you've walked in on two of them talking
 signal trooper_requested(uid: int)        # Halves or Dumpling in the bunk room: his record
-signal medic_talk_requested(t: Dictionary)  # the medic running the medbay after Cider (v0.54)
-signal hangar_requested     # the hangar deck's console: your ships (v0.54)
+signal medic_talk_requested(t: Dictionary)  # the medic running the medbay after Cider
+signal hangar_requested     # the hangar deck's console: your ships
 signal story_requested
 signal space_requested(key: String)
 signal defence_requested(pid: String)
 signal ship_requested(id: int)
 signal import_requested
 signal planet_requested(pid: String)
-signal patrol_requested(pid: String)        # a world's Patrol tab (v0.51)
+signal patrol_requested(pid: String)        # a world's Patrol tab
 signal build_requested(pid: String, tab: String)   # ... or its Surface or Orbit tab, for a goal
 signal chapter_requested                   # on with the way to Christophsis (VetRun)
 signal soi_answered                        # you answer the call from Mygeeto (Soi)
 signal cold_requested(what: String)         # the hunt for General Renn (Cold): "cold_pick", "cold_run", "cold_brig"
 signal relief_requested(army_id: int)       # RELIEVE: a detachment lands beside another regiment (beside.gd)
 signal brig_requested
-signal call_requested    # Sgt. Hunker is waiting for a decision in a space battle (part 5)
-signal prize_requested   # crippled Separatist ships are adrift, waiting to be boarded or stripped (part 6)
+signal call_requested    # Sgt. Hunker is waiting for a decision in a space battle
+signal prize_requested   # crippled Separatist ships are adrift, waiting to be boarded or stripped
 signal research_requested
 signal regiments_requested(reg: String)   # the regiment channels ("" = whoever has something for you)
 signal holonet_requested(page: String)   # Chime's holonet office ("" = where it was)
-signal menu_requested      # the game menu: save, load, exit (v0.48)
+signal menu_requested      # the game menu: save, load, exit
 signal flight_requested(from: String)     ## the page before a flight: "table", or "deck" from beside your fighter
 signal wings_requested                    ## Sergeant Hunker has something to show you (Wings)
 signal workshop_requested                 ## the terminal on the catwalk
@@ -54,9 +54,9 @@ const HOLO_Y := 1.30          # height of the projected map
 const HOLO_BLUE := Color(0.35, 0.75, 1.0)
 const ZOOM_MIN := 0.35
 const ZOOM_MAX := 3.6
-const ZOOM_TALK := 1.7        # transmissions only play when the camera is this close (Casper, v0.19)
+const ZOOM_TALK := 1.7        # transmissions only play when the camera is this close
 
-## How each owner reads on the planet panel (Casper, v0.19).
+## How each owner reads on the planet panel.
 const STATUS := {"republic": "Republic controlled", "ally": "Republic controlled", "cis": "Separatist controlled", "hutt": "Hutt controlled", "pirate": "Pirate held", "": "Unclaimed"}
 
 var holo: HoloMap
@@ -91,8 +91,8 @@ var _forecast_out := 0.0
 var _credits_label: Label
 var _income_label: Label
 var _supplies_label: Label
-var _senate_chip: _SenateChip   # Senate support, after the council (v0.30)
-var _hc_btn: Button          # High Command: only there while a directive is waiting or running (v0.28.2)
+var _senate_chip: _SenateChip   # Senate support, after the council
+var _hc_btn: Button          # High Command: only there while a directive is waiting or running
 var _calls_box: HBoxContainer   # calls with a clock running, under the strip
 var _calls_sig := ""
 var _alerts: Array = []         # what wants you, and where (HubAlerts)
@@ -121,7 +121,7 @@ var _army_list: VBoxContainer
 var _open_btn: Button
 var _hint: Label
 var _toast: Label
-var _side: PanelContainer      # the right-side panel (folds away, v0.29.2)
+var _side: PanelContainer      # the right-side panel (folds away)
 var _side_tab: _SideTab
 var _side_open := true
 var _side_tw: Tween
@@ -161,9 +161,9 @@ var covered := Callable()
 ## prompt, an alert), so the walker lets go of it.
 var needs_cursor := Callable()
 
-# ---- On foot (Casper, Dec 20): walk round the room in first person, WASD
-# and the mouse, E or a left click to use the holotable or talk to the crew,
-# a right click to free the mouse for the buttons and lock it again.
+# ---- On foot: walk round the room in first person, WASD and the mouse, E or
+# a left click to use the holotable or talk to the crew, a right click to free
+# the mouse for the buttons and lock it again.
 const WALK_FOV := 72.0
 const TABLE_FOV := 50.0
 const MOVE_TIME := 0.85        # seconds to glide between your eyes and the table view
@@ -187,19 +187,19 @@ var _back_btn: Button
 var _step_cd := 0.0
 var _view_t := 0.0                 # seconds into the glide
 var _door_open := 0.0              # the side door: 0 shut, 1 open
-var _deck := "hub"                 # where you are on foot (v0.54): "hub" (the war room and the corridor) or "cockpit"
+var _deck := "hub"                 # where you are on foot: "hub" (the war room and the corridor) or "cockpit"
 var _decks := {}                   # deck -> ShipDecks info (floor plan, lift, ...)
 var _lifting := false              # riding the lift: the walker waits
 var _fade: ColorRect               # the ride's dip to black
 var _hunker_spots := {}            # "hub" / "cockpit" -> [where, facing]
 var _bunkers: Array = []           # [{"id", "uid", "rig", "spot", "t"}] the 77th's named clones in the bunk room
 var _bunk_key := ""
-var _roam := CrewWalk.new()        # walks them round the ship (v0.63)
+var _roam := CrewWalk.new()        # walks them round the ship
 var _dinner: PlayerMeal            # your own meal in the mess hall
 var _cards: PlayerCards            # and your seat at the card table there
 var _range: PlayerRange            # and you at the firing range
 var _chat := CrewTalk.new()        # and has them talk, to each other and to you
-var catwalk := Catwalk.new(self)   # and you, up by your fighter (v0.238)
+var catwalk := Catwalk.new(self)   # and you, up by your fighter
 var staged: Node = null            # a scene that plays in these rooms has the camera and the walk (FlightLaunch)
 
 
@@ -236,8 +236,8 @@ func _build_room() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.8
 	env.glow_bloom = 0.05
-	# v0.57: softer whites under the ceiling panels, and dark creases where
-	# things meet the deck and the walls.
+	# Softer whites under the ceiling panels, and dark creases where things
+	# meet the deck and the walls.
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.35
 	env.ssao_enabled = true
@@ -259,7 +259,7 @@ func _build_room() -> void:
 	top.light_energy = 2.6
 	top.spot_range = 8.5
 	top.spot_angle = 52.0
-	# v0.57: the table and whoever stands at it throw shadows out across the deck.
+	# The table and whoever stands at it throw shadows out across the deck.
 	ShipKit.soften(top, true)
 	top.position = Vector3(0, 5, 0)
 	top.rotation_degrees = Vector3(-90, 0, 0)
@@ -276,12 +276,11 @@ func _build_room() -> void:
 		table = _placeholder_table()
 	add_child(table)
 
-	# The hub crew (Casper, Dec 18: v0.32 animations). Most of them are busy:
-	# Chime leans on the table, Vale and Bell work the tactical consoles either
-	# side of the window, Rook leans on a wall, Marker sits on a crate chatting
-	# to Cider. Hunker stares out of the window; Soi is the one standing about.
-	# Dec 20: the room is bigger and you can walk round it (Casper), so
-	# everyone has a spot in the new layout and stands in the walker's way.
+	# The hub crew. Most of them are busy: Chime leans on the table, Vale and
+	# Bell work the tactical consoles either side of the window, Rook leans on
+	# a wall, Marker sits chatting to Cider. Hunker stares out of the window;
+	# Soi is the one standing about. You can walk round the room, so everyone
+	# has a spot in its layout and stands in the walker's way.
 	var R := RoomDressing.RADIUS
 	var dais := RoomDressing.DAIS_H
 	var leaner := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("chime"), false)
@@ -315,13 +314,10 @@ func _build_room() -> void:
 		_crew[e[0]] = tech
 		if e[0] == "torque":
 			_bell_hub = tech.transform   # his console, aboard the Bastion
-	# Cider by the supply corner and Marker on a crate beside him: sitting,
-	# and now and then turning to talk to him. (Cider had a rifle until
-	# v0.80.1; Casper: "give it to someone else, hes a medic". Soi has it, and
-	# Cider reads his patients' notes.)
-	# v0.54 (Casper): they've moved to the medbay at the end of the corridor,
-	# Cider "chilling" between the beds and Marker on the first bed's edge
-	# yapping at him ("theyre buddies and marker yaps to cider a ton").
+	# Cider and Marker, in the medbay at the end of the corridor: Cider between
+	# the beds, reading his patients' notes (a medic, so no rifle), and Marker
+	# sitting on the first bed's edge, now and then turning to yap at him.
+	# Without a medbay: by the supply corner, Marker on a crate beside him.
 	var med: Dictionary = _dressing.get("med_spots", {})
 	var o3 := RoomDressing.wall_out(3)
 	var l3 := RoomDressing.wall_along(3)
@@ -347,8 +343,8 @@ func _build_room() -> void:
 	var pilot := _hub_rig("hunker", hunker_at, hunker_at + o0 * 3.0 + RoomDressing.wall_along(0) * 0.8)
 	pilot.anim_set = "hub"
 	pilot.anim_cycle = [["unarmed_idle", 24.0, 45.0], ["gest/weight_shift", 9.0, 18.0], ["bored", 10.5, 10.7]]
-	# Since v0.54 he lives in the cockpit once you're aboard the Mixoo-1 (the
-	# lift is locked aboard the Bastion, so he waits at the window then).
+	# Once you're aboard the Mixoo-1 he lives in the cockpit (the lift is
+	# locked aboard the Bastion, so he waits at the window then).
 	var ck: Dictionary = _decks.cockpit
 	var seat_at: Vector3 = (ck.root as Node3D).position + ShipDecks.PILOT
 	_hunker_spots = {"hub": [hunker_at, hunker_at + o0 * 3.0 + RoomDressing.wall_along(0) * 0.8],
@@ -359,8 +355,8 @@ func _build_room() -> void:
 	var out6 := RoomDressing.wall_out(6)
 	var rook_at := out6 * (R - 0.17) + RoomDressing.wall_along(6) * RoomDressing.LEAN_AT
 	var rook_face := rook_at - out6
-	# v0.54: he leans on the lockers in the armoury locker room instead (the
-	# crew spread round the ship so you meet them one at a time).
+	# With a locker room he leans on the lockers there instead (the crew are
+	# spread round the ship so you meet them one at a time).
 	var lock: Dictionary = _dressing.get("lock_spots", {})
 	if not lock.is_empty():
 		rook_at = lock.rook.at
@@ -370,15 +366,15 @@ func _build_room() -> void:
 	arc.anim = "leaning"
 	if not lock.is_empty():
 		_annex_layer.call_deferred(arc)
-	# Soi's on watch by the weapons rack, with his rifle (v0.80.1; he stood by
-	# the crew bank until he had to have somewhere to leave it).
+	# Soi's on watch by the weapons rack, with his rifle (he needs somewhere
+	# to leave it).
 	var peg: Dictionary = _dressing.get("watch_peg", {})
 	var soi_at: Vector3 = peg.get("post", RoomDressing.wall_out(5) * (R - 1.7))
 	var tessek := _hub_rig("tessek", soi_at, soi_at + (peg.get("way", -soi_at) as Vector3).normalized() * 4.0, true)
 	tessek.anim_set = "hub"
 	tessek.anim = CrewRifle.WATCH
-	# High Command (v0.28) isn't in the hub (Casper, Dec 18): Cross and Tallis
-	# call in by holo-call, and the High Command button opens the channel.
+	# High Command isn't in the hub: Cross and Tallis call in by holo-call, and
+	# the High Command button opens the channel.
 	for id in _crew:
 		(_crew[id] as Node3D).set_meta("look", Cast.look_of(String(id)))
 	Game.changed.connect(_refresh_crew)
@@ -691,9 +687,9 @@ func show_galaxy() -> void:
 
 # ================================================================ story moments
 
-## Back in the war room (Casper, Dec 20): you're on foot by the blast door,
-## and the holo-map flickers on over the table. The map waits zoomed in on
-## where you are for when you walk up to it.
+## Back in the war room: you're on foot by the blast door, and the holo-map
+## flickers on over the table. The map waits zoomed in on where you are for
+## when you walk up to it.
 func play_intro() -> void:
 	var home := home_focus()
 	_focus = Vector3(home.x, 0, home.z)
@@ -734,12 +730,10 @@ func play_travel(done: Callable) -> void:
 		done.call())
 
 
-## A call from High Command (v0.49; Casper, Dec 21: "use the two trooper
-## models, and make them holo like on the place where the map is in the
-## hub"). The story's [holocall ...] stands these people on the holotable as
-## Clone Wars blue holograms, each on a beam of light from the emitter, and
-## the camera stands at the table's edge looking up at them. The map and
-## the hub's screens step aside until end_holocall().
+## A call from High Command. The story's [holocall ...] stands these people on
+## the holotable as Clone Wars blue holograms, each on a beam of light from the
+## emitter, and the camera stands at the table's edge looking up at them. The
+## map and the hub's screens step aside until end_holocall().
 const HOLOCALL_HEIGHT := 0.92      # metres tall on the table
 const HOLOCALL_GAP := 0.62         # metres between two callers
 const HOLOCALL_YAW := -0.5         # which side of the table you stand at: the leaner and Minks off to the sides
@@ -921,7 +915,7 @@ func _crate(at: Transform3D) -> void:
 func _refresh_crew() -> void:
 	Aboard.forget()
 	_refresh_looks()
-	# Down in the canyon on Anaxes, the window shows the outside (v0.53).
+	# Down in the canyon on Anaxes, the window shows the outside.
 	RoomDressing.set_outside(_dressing, in_canyon())
 	_build_bunkers()
 	_place_hunker()
@@ -989,8 +983,7 @@ func _refresh_men() -> void:
 			return
 
 
-## Marker with Cider about: talking his ear off. Without him: quiet (Casper:
-## "if cider dies i want marker to not talk as much").
+## Marker with Cider about: talking his ear off. With Cider dead: quiet.
 const MARKER_CHATTY := [["sitting_talking", 12.0, 20.0], ["sitting_idle", 5.0, 9.0]]
 const MARKER_QUIET := [["sitting_idle", 30.0, 50.0], ["sitting_talking", 3.0, 5.0]]
 var _med_stand_in: TrooperRig      # a medic of yours in Cider's place once he's gone
@@ -1052,9 +1045,9 @@ const MOOD_FREE := ["minks", "pike", "hunker", "tessek"]
 var _base_moves := {}   # id -> [clip, cycle] before any mood
 
 
-## How he stands today (v0.53): a wounded clone favours his side, everyone is
-## low while the company mourns a brother, and Minks takes the Bastion hard
-## until the call home goes through.
+## How he stands today: a wounded clone favours his side, everyone is low
+## while the company mourns a brother, and Minks takes the Bastion hard until
+## the call home goes through.
 func _mood_clip(id: String) -> String:
 	if Game.cast_wounded(id):
 		return CrewLife.hurt_stand(id)
@@ -1113,10 +1106,10 @@ func _open_hc() -> void:
 	high_command_requested.emit("")
 
 
-## The story clones wear what you picked for them in the Armoury (Casper,
-## Dec 18): when one's look changes (bodygroups, kit, a promotion, or the save
-## loading after the room was built), his hub model is swapped for a new one
-## in the same spot and pose.
+## The story clones wear what you picked for them in the Armoury: when one's
+## look changes (bodygroups, kit, a promotion, or the save loading after the
+## room was built), his hub model is swapped for a new one in the same spot
+## and pose.
 func _refresh_looks() -> void:
 	for id in _crew.keys():
 		var old: TrooperRig = _crew[id]
@@ -1354,11 +1347,9 @@ func _dress_view(on_foot: bool) -> void:
 	_show_rooms(on_foot)
 
 
-## Glide the camera from where it is now to where the mode wants it.
-## Round 2 (Casper: "when you click the holotable id like it to drag your
-## view in just like you have it with the step back"): it starts from where
-## the camera is BEFORE the table view is worked out, and it runs on the
-## frame clock with long frames cut short, so a hitch can't skip it.
+## Glide the camera from where it is now to where the mode wants it. It starts
+## from where the camera is BEFORE the table view is worked out, and it runs on
+## the frame clock with long frames cut short, so a hitch can't skip it.
 func _start_glide() -> void:
 	_from_xf = _camera.transform
 	_from_fov = _camera.fov
@@ -1385,10 +1376,10 @@ func _glide(delta: float) -> void:
 
 ## Walk up to the holotable: the view glides from your eyes into the map
 ## view, from the side of the table you're standing at.
-## Aboard the Bastion the intel is closed to you (v0.53; Casper: command told
-## Minks to keep you in the dark for now, just in case, because of the chip).
-## (And aboard the Mixoo-1 until the outpost is taken, v0.105.1: she is down
-## in a canyon with a fight to get to, and the gunship waits in the hangar.)
+## Aboard the Bastion the intel is closed to you (command told Minks to keep
+## you in the dark for now, just in case, because of the chip).
+## (And aboard the Mixoo-1 until the outpost is taken: she is down in a canyon
+## with a fight to get to, and the gunship waits in the hangar.)
 func _intel_closed() -> bool:
 	return Prologue.step() == "setup" or Muster.waiting() == "outpost"
 
@@ -1477,7 +1468,7 @@ func walk_from_door() -> void:
 
 ## The side doors slide open as you walk up to them and shut behind you: the
 ## corridor's, the medbay's, the mess hall's, and down in the hangar the
-## reactor room's (v0.57) and the firing range's behind it (v0.237).
+## reactor room's and the firing range's behind it.
 func _side_door(delta: float) -> void:
 	for key in ["side_door", "med_door", "mess_door", "engine_door", "range_door"]:
 		var on := "hangar" if key in ["engine_door", "range_door"] else "hub"
@@ -1501,10 +1492,10 @@ func _side_door(delta: float) -> void:
 			(l[0] as Node3D).position.x = lerpf(float(l[1]), float(l[2]), k)
 
 
-# ================================================================ the lift and the decks (v0.54)
+# ================================================================ the lift and the decks
 
 ## Aboard the Bastion (the setup) the lift stays locked: the cockpit is the
-## Mixoo-1's (Casper: "the lift can stay locked yeah").
+## Mixoo-1's.
 func lift_locked() -> bool:
 	return Prologue.step() in ["rescue", "setup", "sabotage"]
 
@@ -1619,8 +1610,8 @@ func look_at_fighter(on: bool, now := false) -> void:
 	_fighter_tw.tween_property(self, "_fighter_k", 1.0 if on else 0.0, 0.6)
 
 
-## The little holograms on the detachment terminal (v0.107): the men of your
-## first detachment, their leader in front, standing still.
+## The little holograms on the detachment terminal: the men of your first
+## detachment, their leader in front, standing still.
 func dress_team_pad(team := {}) -> void:
 	var pad: Node3D = (_decks.get("hangar", {}) as Dictionary).get("team_pad")
 	if pad == null:
@@ -1741,7 +1732,7 @@ func ride_lift(to: String) -> void:
 
 
 ## Hunker: at the war room's window aboard the Bastion, in the Mixoo-1's
-## pilot seat after (v0.54).
+## pilot seat after.
 func _place_hunker() -> void:
 	if not _crew.has("hunker") or _hunker_spots.is_empty():
 		return
@@ -1765,18 +1756,17 @@ func _place_hunker() -> void:
 	_base_moves.erase("hunker")
 
 
-# ================================================================ the locker room (v0.54)
+# ================================================================ the locker room
 
-## Crowe, Finch and Looker change in the locker room with their helmets off
-## (Casper: "make them take their helmets off, give them unique hair for each
-## of the guys in there"). They're built with the bunk room's clones
+## Crowe, Finch and Looker change in the locker room with their helmets off,
+## each with hair of his own. They're built with the bunk room's clones
 ## (_build_bunkers, spots with "bare"); each one's helmet lies where he put it.
 var _talking_trooper: TrooperRig = null   # who say_trooper's lines belong to (the medbay medic)
 
 
 ## Pte. Bell (hub id torque): at his console in the war room aboard the
-## Bastion, then down in the hangar keeping the gunship ready (v0.54, the
-## crew spread over the ship so you meet them one at a time).
+## Bastion, then down in the hangar keeping the gunship ready (the crew are
+## spread over the ship so you meet them one at a time).
 var _bell_hub := Transform3D.IDENTITY
 
 func _place_bell() -> void:
@@ -1804,9 +1794,8 @@ func _place_bell() -> void:
 
 
 ## Once you're aboard the Mixoo-1, Hunker calls down from the cockpit (once)
-## and the crew point you up there until you've been (Casper: "the guys tell
-## you to go up to the cockpit as Hunker will show you the ropes for space
-## battles ... and hunker says you should come up and say hi").
+## and the crew point you up there until you've been: he shows you the ropes
+## for space battles.
 func _hunker_hail() -> void:
 	if lift_locked() or bool(Game.flags.get("cockpit_hail", false)) or not walking or _deck != "hub":
 		return
@@ -1819,25 +1808,24 @@ func _hunker_hail() -> void:
 
 # ================================================================ the bunk room
 
-## Some of your clones resting in the bunk room behind the side door (round
-## 2, Casper: "this is where we can find some of the extra clones"): clones
+## Some of your clones resting in the bunk room behind the side door: clones
 ## from your armies, not the story crew, the ones at home first, wounded
 ## ones on the bunks. Rebuilt only when who's there changes.
 func _build_bunkers() -> void:
 	var spots: Array = _dressing.get("bunk_spots", []).duplicate()
 	if spots.is_empty():
 		return
-	# Aboard the Mixoo-1 Plasma is on reactor duty (v0.58.1, Casper: one of
-	# the clones we have, till there's an engineer). On the Bastion the lift
-	# is locked, so he rests in the bunk room like the others.
+	# Aboard the Mixoo-1 Plasma is on reactor duty (there is no engineer). On
+	# the Bastion the lift is locked, so he rests in the bunk room like the
+	# others.
 	var duty: Dictionary = (_decks.get("hangar", {}) as Dictionary).get("duty", {})
 	Cast.posted.clear()
 	if not duty.is_empty() and not lift_locked() and not Cast.gone(String(duty.who)):
 		spots = spots.filter(func(sp): return String(sp.get("who", "")) != String(duty.who))
 		spots.append(duty)
 		Cast.posted[String(duty.who)] = String(duty.room)
-	# The locker room's three have their helmets off (v0.54): their looks
-	# and portraits show it.
+	# The locker room's three have their helmets off: their looks and
+	# portraits show it.
 	Cast.bare.clear()
 	for sp in spots:
 		if bool(sp.get("bare", false)) and not _roam.is_out(String(sp.who)):
@@ -1899,7 +1887,7 @@ func bare_headed(id: String) -> bool:
 
 
 ## A locker room clone puts his helmet on to go out, and off again when he's
-## back (v0.63). The one on the bench is gone while he wears it.
+## back. The one on the bench is gone while he wears it.
 func helmet_on(id: String, yes: bool) -> void:
 	var b := _bunker(id)
 	if b.is_empty() or not bare_headed(id) or bool(b.get("out", false)) == yes:
@@ -1931,13 +1919,13 @@ func aboard_as(id: String) -> Dictionary:
 
 
 ## The rooms off the war room, each with its own lights: the corridor's and
-## the mess hall (v0.57).
+## the mess hall.
 func _annexes() -> Array:
 	return [_dressing.get("annex"), _dressing.get("med"), _dressing.get("mess")].filter(func(n) -> bool: return n != null)
 
 
 ## Only the rooms you're in, or can see into through an open door, are drawn:
-## the rest are behind shut doors and would only cost frames (v0.57).
+## the rest are behind shut doors and would only cost frames.
 func _show_rooms(on_foot: bool) -> void:
 	var p := _walk.pos
 	var out3 := p.dot(RoomDressing.wall_out(3))
@@ -1969,8 +1957,8 @@ func _show_rooms(on_foot: bool) -> void:
 			(b.rig as Node3D).visible = (hangar.reactor as Node3D).visible
 
 
-## Every room at once, for RoomWarm to look into (v0.81); off puts them away
-## again. Nothing moves meanwhile.
+## Every room at once, for RoomWarm to look into; off puts them away again.
+## Nothing moves meanwhile.
 func warm(on: bool) -> void:
 	if on:
 		visible = true
@@ -2106,7 +2094,7 @@ func _find_under(o: Vector3, d: Vector3) -> String:
 	return ""
 
 
-## Stew behind the mess hall's hatch (v0.58.1), aboard the Mixoo-1 only.
+## Stew behind the mess hall's hatch, aboard the Mixoo-1 only.
 var _cook: MessCook
 
 func _place_cook() -> void:
@@ -2198,8 +2186,8 @@ func _walk_input(event: InputEvent) -> void:
 		if busy:
 			return
 		if event.button_index == MOUSE_BUTTON_RIGHT:
-			# Casper: a right click frees the mouse for the buttons, and
-			# another locks it again.
+			# A right click frees the mouse for the buttons, and another locks it
+			# again.
 			_free_cursor = not _free_cursor
 			get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_LEFT and not _free_cursor:
@@ -2319,7 +2307,7 @@ func _hush_talker() -> void:
 	_talker_id = ""
 
 
-## The clone you're talking to says a line: he talks with his hands (v0.53).
+## The clone you're talking to says a line: he talks with his hands.
 func crew_says(who: String, text: String) -> void:
 	if not visible:
 		return
@@ -2399,7 +2387,7 @@ func where_is(id: String) -> String:
 
 
 ## The first time you come close to someone you haven't met, he gives you a
-## wave (v0.53, Casper: "all the characters say hi to you").
+## wave.
 var _waved := {}
 
 
@@ -2422,8 +2410,8 @@ func _wave_hello() -> void:
 
 
 ## Can you talk to the crew standing in the room? Always, the opening
-## included (v0.53: aboard the Bastion you walk up to Minks to begin; Casper
-## found him out of reach once he'd walked off from the table).
+## included (aboard the Bastion you walk up to Minks to begin, and he may have
+## walked off from the table).
 func _crew_talkable() -> bool:
 	return Game.phase in ["campaign", "travel", "tutorial"]
 
@@ -2464,13 +2452,13 @@ func _interact() -> void:
 		"medic":
 			_talking_trooper = _med_stand_in
 			_facing = "medic"
-			# The medic who took over from Cider (v0.54): his own box.
+			# The medic who took over from Cider: his own box.
 			medic_talk_requested.emit(_med_stand_in.get_meta("trooper", {}))
 		_:
 			if _look_at.begins_with("lift:"):
 				ride_lift(_look_at.substr(5))
 			elif _look_at.begins_with("bunk:"):
-				# A real talk with the bunk room's clones too (v0.53, Casper).
+				# A real talk with the bunk room's clones too.
 				var b := _bunker(_look_at.substr(5))
 				if not b.is_empty():
 					_talk_to(String(b.id))
@@ -2512,7 +2500,7 @@ func dress_channels() -> void:
 
 
 ## He stops what he's doing and turns to you. In the middle of a chat, it's
-## the chat you've walked in on (v0.63).
+## the chat you've walked in on.
 func _talk_to(id: String) -> void:
 	var bed := _roam.abed(id)
 	if bed != null and bed.asleep() and not Game.has_new_talk(id):
@@ -2618,8 +2606,8 @@ func _use_desk() -> void:
 
 
 ## What's in the middle of your view and close enough to use: the holotable,
-## a door, a console or one of the crew (Casper: no dot on screen, just the
-## tag on the thing itself).
+## a door, a console or one of the crew (no dot on screen, just the tag on the
+## thing itself).
 func _walk_look() -> void:
 	_look_at = ""
 	_tag.hide()
@@ -2753,11 +2741,11 @@ func _gunship_at() -> Vector3:
 	return (_decks.hangar.root as Node3D).position + ShipDecks.LAAT_AT + Vector3(0, 0, 1.5)
 
 
-## Which craft stands in the hangar is yours to pick (v0.148, Casper: "a
-## terminal where I can swap the LAAT and the Nu class shuttle"): Game keeps
-## it, and the terminal aft of the pad changes it (swap_craft). A boarding
-## party goes by attack shuttle and a landing by gunship, so the terminal says
-## which one is needed while a mission waits (Muster.craft).
+## Which craft stands in the hangar is yours to pick, the gunship or the Nu
+## class shuttle: Game keeps it, and the terminal aft of the pad changes it
+## (swap_craft). A boarding party goes by attack shuttle and a landing by
+## gunship, so the terminal says which one is needed while a mission waits
+## (Muster.craft).
 const SHUTTLE_EYE := Vector3(11.0, 1.8, -18.5)
 const SHUTTLE_LOOK := Vector3(-0.6, 4.4, -7.0)
 const SHUTTLE_PICK := Vector3(3.6, 3.6, -5.0)    ## ... and where it looks for the squad pick
@@ -2968,10 +2956,8 @@ func _first_alert(id: String) -> String:
 
 
 ## Somebody (or something) wants you behind the corridor door or up the lift:
-## the door says so, or the lift button that takes you there (Casper, Dec 23:
-## "it says SGT Hunker wants you but the direction on the map point to the
-## hangar, make them hover over the elevator button to actually lead to
-## Hunker": it always hung on the first button, the hangar's).
+## the door says so, or the lift button that takes you there (the cockpit's
+## for Hunker, not just the first button).
 func _door_tags(out: Array) -> void:
 	var hall := ""
 	var mess := ""
@@ -3094,7 +3080,7 @@ func click_army(id: int) -> void:
 	selected_planet = selected_army.planet if not Game.in_transit(selected_army) else ""
 	Sfx.play("map_ship")
 	refresh()
-	# Waiting at a hostile world's edge: decide first (Casper, v0.20).
+	# Waiting at a hostile world's edge: decide first.
 	if Game.phase == "campaign" and Game.needs_orders(selected_army):
 		open_orders(selected_army)
 
@@ -3129,7 +3115,7 @@ func _on_order(a: Dictionary, order: String) -> void:
 	refresh()
 
 
-## Fly the camera to a world and select it (clicked transmissions, v0.20).
+## Fly the camera to a world and select it (clicked transmissions).
 func fly_to(pid: String) -> void:
 	if not Game.planets.has(pid) or _intro_playing:
 		return
@@ -3193,7 +3179,7 @@ func _build_hud() -> void:
 	_thumbs.rendered.connect(func(_k): _refresh_hud())
 
 	# Everything that belongs to the holotable. On foot none of it shows:
-	# there each menu lives in its own room (Casper, Dec 22).
+	# there each menu lives in its own room.
 	_table_ui = Control.new()
 	UITheme.fill(_table_ui)
 	_table_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3227,7 +3213,7 @@ func _build_hud() -> void:
 	_place_side(false)
 	_build_walk_ui(root)
 
-	# Transmissions from your team, top of the screen (Casper, v0.19).
+	# Transmissions from your team, top of the screen.
 	_transmit = TransmissionPanel.new()
 	_transmit.can_show = _zoomed_in
 	_transmit.can_force = _on_screen
@@ -3255,7 +3241,7 @@ func _build_hud() -> void:
 		selected_planet = pid
 		refresh()
 		focus_on(holo.planet_pos(pid), 0.9))
-	# The big orders menu for ships at a hostile world's edge (Casper, v0.20).
+	# The big orders menu for ships at a hostile world's edge.
 	_orders = OrdersMenu.new()
 	_orders.chosen.connect(_on_order)
 	root.add_child(_orders)
@@ -3342,13 +3328,13 @@ func _build_strip(root: Control) -> void:
 	_forecast.mouse_exited.connect(func(): _forecast_hover = false)
 	for c in money.get_children():
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Senate support (Casper's envoy story, Dec 18): shows from the council on.
+	# Senate support: shows from the council on.
 	_senate_chip = _SenateChip.new()
 	_senate_chip.pressed.connect(func(): holonet_requested.emit("senate"))
 	_senate_chip.visible = false
 	row.add_child(_senate_chip)
-	# Who's winning (Casper, round 18), and the Separatist core worlds left
-	# (Casper, v0.19): hover the hexagon for the list.
+	# Who's winning, and the Separatist core worlds left: hover the hexagon
+	# for the list.
 	_progress = ProgressStrip.new()
 	_progress.custom_minimum_size = Vector2(270, 34)
 	_progress.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3440,8 +3426,8 @@ func _build_planet_pane() -> void:
 	side.offset_bottom = 300
 	_table_ui.add_child(side)
 	_side = side
-	# Casper: the whole panel folds away to the right with a little arrow tab
-	# on its edge, and comes back the same way. Remembered between sessions.
+	# The whole panel folds away to the right with a little arrow tab on its
+	# edge, and comes back the same way. Remembered between sessions.
 	_side_tab = _SideTab.new()
 	_side_tab.anchor_left = 1
 	_side_tab.anchor_right = 1
@@ -3508,14 +3494,14 @@ func _build_table_keys() -> void:
 	rrow.offset_top = -70
 	rrow.offset_bottom = -26
 	_table_ui.add_child(rrow)
-	# High Command calls in by holo-call (Casper: they're not in the hub).
+	# High Command calls in by holo-call (they're not in the hub).
 	_hc_btn = _small_key(rrow, "comm", "Republic High Command. Amber: new directive.", _open_hc)
 	_hc_btn.visible = false
 	_small_key(rrow, "map", "Zoom out: galaxy", show_galaxy)
 	_small_key(rrow, "planet", "Zoom in: home world", focus_home)
 	_log_btn = _small_key(rrow, "book", "Comms log: all reports", func(): show_log(not _console.visible))
 	_small_key(rrow, "", "Help library", func(): help_requested.emit()).text = "?"
-	# The intel feed (Casper, v0.19): folded away until you open it.
+	# The intel feed: folded away until you open it.
 	_console = IntelConsole.new()
 	_console.anchor_left = 1
 	_console.anchor_right = 1
@@ -3711,7 +3697,7 @@ func _planet_panel() -> void:
 	if Game.is_station(selected_planet):
 		_station_panel(selected_planet)
 		return
-	# Casper (v0.19): who holds it first, then the facts in neat rows.
+	# Who holds it first, then the facts in neat rows.
 	var opening: bool = Prologue.active()
 	var owner_col: Color = (Game.FACTION_COLOR[p.owner] as Color).lightened(0.25)
 	var status := "[color=#%s]%s[/color]" % [owner_col.to_html(false), String(STATUS.get(p.owner, "Unclaimed"))]
@@ -3735,7 +3721,7 @@ func _planet_panel() -> void:
 	elif p.owner == Game.REPUBLIC and Game.phase == "campaign" and (not opening or Prologue.step() in ["dig_in", "defend"]):
 		_army_list.add_child(_act_button("shield", "Defence plan", func(): defence_requested.emit(selected_planet),
 			"Ship positions, formation, fire orders"))
-	# Winning worlds over is Chime's job (Casper, Dec 18): his holonet office.
+	# Winning worlds over is Chime's job: his holonet office.
 	if opening:
 		pass   # Chime's holonet work starts once Anaxes is free
 	elif p.owner == Game.REPUBLIC and Game.phase == "campaign" and p.get("kind", "") != "station":
@@ -3815,7 +3801,7 @@ func _refresh_mission() -> void:
 	var chip := not Prologue.active()
 	var list: Array = [] if not visible else (ChipStory.objectives() if chip else Prologue.objectives())
 	if visible and chip:
-		list = list + SideStories.objectives()   # Hunker's and Soi's side stories (v0.52)
+		list = list + SideStories.objectives()   # Hunker's and Soi's side stories
 	var open := list.filter(func(o): return not o.done)
 	_mission.visible = not open.is_empty()
 	# (Only its heading while a ship is picked: her orders need the room.)
@@ -4003,9 +3989,8 @@ func _place_side(animate: bool) -> void:
 		_side_tw.chain().tween_callback(func(): _side.visible = false)
 
 
-## Folded away while you pick something on the map: the tab glows (Casper,
-## Dec 18: "yes to the glowing tab"). Everything else that wants you shows
-## as an amber call or on the comlink.
+## Folded away while you pick something on the map: the tab glows. Everything
+## else that wants you shows as an amber call or on the comlink.
 func _side_attention() -> void:
 	if _side_tab == null:
 		return
@@ -4406,7 +4391,7 @@ func _section(text: String) -> void:
 	_army_list.add_child(UITheme.title(text.substr(0, 1) + text.substr(1).to_lower(), 16, UITheme.LINE))
 
 
-## The world's facts as label / value rows (Casper, v0.19).
+## The world's facts as label / value rows.
 func _planet_facts(pid: String) -> void:
 	var p: Dictionary = Game.planets[pid]
 	var grid := GridContainer.new()
@@ -4466,12 +4451,12 @@ func _planet_facts(pid: String) -> void:
 
 ## A ship (or garrison) row: a picture of the ship, its name and what it's
 ## doing. Click it to select it and fold out its drop-down: a spinning 3D
-## model, the highest rank aboard, Open ship, and its orders (Casper, v0.19).
+## model, the highest rank aboard, Open ship, and its orders.
 func _force_row(a: Dictionary, foldable: bool, overview := false) -> void:
 	var is_ship: bool = a.get("ship", "") != ""
 	var open: bool = a == selected_army
 	# A panel that grows with its text, so the status line never spills out
-	# of the frame (Casper, v0.20); it still clicks like a button.
+	# of the frame; it still clicks like a button.
 	var b := _Row.new()
 	b.hot = open
 	b.pressed.connect(func():
@@ -4605,7 +4590,7 @@ func _force_dropdown(a: Dictionary) -> void:
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hr.add_child(who)
 	if is_ship and a.faction == Game.REPUBLIC:
-		# Open ship: a drawn ship icon instead of the old cog (Casper, v0.19).
+		# Open ship: a drawn ship icon.
 		var ob := Button.new()
 		ob.focus_mode = Control.FOCUS_NONE
 		ob.custom_minimum_size = Vector2(0, 38)
@@ -4674,7 +4659,7 @@ func _highest_rank(a: Dictionary) -> Dictionary:
 	return best
 
 
-## A clickable side-panel row that sizes itself to what's in it (v0.20).
+## A clickable side-panel row that sizes itself to what's in it.
 class _Row extends PanelContainer:
 	signal pressed
 	var hot := false
@@ -4714,7 +4699,7 @@ class _Row extends PanelContainer:
 			pressed.emit()
 
 
-## Intel on a world as a bar with marks at 25 / 50 / 75 / 100 (v0.20).
+## Intel on a world as a bar with marks at 25 / 50 / 75 / 100.
 class _IntelBar extends Control:
 	var value := 0
 
@@ -4758,11 +4743,11 @@ func _update_core_badge() -> void:
 ## Your team radios in. Only while you're zoomed in on the map; otherwise it
 ## waits a little, and the plain message shows as a toast meanwhile.
 func _on_radio(kind: String, info: Dictionary) -> void:
-	var who := String(info.get("who", ""))   # a story clone speaking for himself (v0.27)
+	var who := String(info.get("who", ""))   # a story clone speaking for himself
 	if who == "" or Cast.gone(who):
 		who = Transmissions.speaker(kind, Cast.gone)
 	var text := Transmissions.line(kind, who, info) if who != "" else String(info.get("text", ""))
-	# Answers to your own orders play even zoomed out (v0.20).
+	# Answers to your own orders play even zoomed out.
 	var force := kind == "wait" or kind == "intel_bought"
 	_transmit.push(who, text, String(info.get("pid", "")), force, false, String(info.get("chan", "")), kind)
 	if not force and not _zoomed_in():
@@ -4775,8 +4760,7 @@ func _on_radio(kind: String, info: Dictionary) -> void:
 
 
 ## One of yours wants you at the holotable: over the comm, after whoever is
-## talking and before anybody who is waiting (Casper, Dec 23: "he initially
-## tries to raise you via comms and then his textbox cuts him off").
+## talking and before anybody who is waiting.
 func call_you(who: String, text: String) -> void:
 	_transmit.push(who if not Game.cast_dead(who) else "minks" if not Game.cast_dead("minks") else "", text, "", true, true)
 
@@ -4787,7 +4771,7 @@ func on_the_comm(mid_line := false) -> bool:
 	return not _transmit.current().is_empty() and (not mid_line or _transmit.talking())
 
 
-## Back from being away: the team catches you up over the radio (v0.20).
+## Back from being away: the team catches you up over the radio.
 ## These wait until the map is on screen, however long that takes.
 func play_catch_up() -> int:
 	var lines := Transmissions.catch_up(Game.take_missed_radio(), Cast.gone)
@@ -4805,13 +4789,13 @@ func _on_screen() -> bool:
 	return not (covered.is_valid() and covered.call())
 
 
-## Close enough to the map for the team to talk (Casper: only when zoomed in).
+## Close enough to the map for the team to talk (only when zoomed in).
 ## On foot in the room you hear them too.
 func _zoomed_in() -> bool:
 	return _on_screen() and not mustering and (walking or _moving_view or _distance <= ZOOM_TALK)
 
 
-## An enemy world's forces: only what you've found out (Casper, v0.20).
+## An enemy world's forces: only what you've found out.
 ## Ground troops at 25% intel, warships at 50%, their commander at 75% and
 ## weak spots at 100%. Scout it with a small ship or buy intel from Bothans.
 func _enemy_forces(pid: String, theirs: Array) -> void:
@@ -4858,7 +4842,7 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 			_army_list.add_child(UITheme.label("◆ Warships in orbit: none", 14, UITheme.MUTED))
 		for k in ships:
 			_army_list.add_child(UITheme.label("◆ %d× %s" % [ships[k], k], 15, col))
-		# How well the world is defended, and why (v0.22 space overhaul).
+		# How well the world is defended, and why.
 		var tier := Game.defence_tier(pid)
 		if tier != "" and p.owner == Game.CIS:
 			var ti: Dictionary = DefenceTiers.info(tier)
@@ -4869,7 +4853,7 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 			var why := Game.tier_reason(pid)
 			if why != "":
 				_army_list.add_child(UITheme.label(why, 11, UITheme.MUTED, true))
-			# What they have built in orbit (part 4).
+			# What they have built in orbit.
 			var orb := Orbitals.describe(Game.orbitals(pid), {})
 			var ol := UITheme.label("⬢ In orbit: %s" % orb if orb != "" else "⬢ No orbital defences", 13, col if orb != "" else UITheme.MUTED, true)
 			ol.set_meta("help", "Mines: front line. Satellites: anti-fighter. Gun platforms: ring around the orbit zone. Fire-control relay: boosts all of them. Ion cannon: disables your biggest ship for 1 minute, every 4 minutes (counter: Ion-hardened circuits). Destroyed defences stay down until rebuilt.")
@@ -4887,7 +4871,7 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 					if t.get("boss", false):
 						boss = t.name
 		_army_list.add_child(UITheme.label("★ Commander: %s" % (boss if boss != "" else "no general"), 14, UITheme.GOLD))
-		# The admiral on a heavy world's flagship, and what they're known for (v0.23).
+		# The admiral on a heavy world's flagship, and what they're known for.
 		var adm: Dictionary = Game.admiral_at(pid)
 		if not adm.is_empty():
 			var tr: Dictionary = Admirals.TRAITS[adm.trait]
@@ -4983,7 +4967,7 @@ func _station_modules(pid: String) -> void:
 
 
 ## The yard at an outpost: paid repairs for any ship of yours docked here
-## (Casper, v0.26; small outposts too since v0.64).
+## (at small outposts too).
 func _station_repairs(pid: String, big: bool) -> void:
 	var here: Array = Game.armies_at(pid, Game.REPUBLIC).filter(func(a): return a.has("ship"))
 	if big:
@@ -5005,7 +4989,7 @@ func _station_repairs(pid: String, big: bool) -> void:
 			_army_list.add_child(b)
 			_army_list.add_child(UITheme.label("Hull: %d%%  ·  Time: %s  ·  Stays docked%s" % [int(round(100.0 * (1.0 - Game.hull_missing(a)))), GS.duration_text(float(q.seconds)),
 				"  ·  Discount: %d%% (standing)" % int(Game.standing * Game.REPAIR_STANDING * 100.0) if Game.standing > 0 else ""], 12, UITheme.MUTED, true))
-			# A rush job: every crew in the yard on her (Casper).
+			# A rush job: every crew in the yard on her.
 			var qr: Dictionary = Game.repair_quote(a, true)
 			var rb := UITheme.button("Rush job  ·  %d credits  ·  %s" % [int(qr.cost), GS.duration_text(float(qr.seconds))], func():
 				toast(Game.deal(func(): return Game.buy_repair(a, true)))
@@ -5041,7 +5025,7 @@ func _ship_controls(a: Dictionary, into: Container) -> void:
 		stay.set_meta("help", "Cancel the jump. Ship stays in the battle.")
 		into.add_child(stay)
 	if Game.awaiting_orders(a):
-		# The choice itself is in the big orders menu (Casper, v0.20).
+		# The choice itself is in the big orders menu.
 		var waiting: bool = a.get("waiting", false)
 		into.add_child(UITheme.label("Holding at %s" % Game.planets[a.planet].name if waiting
 			else "Arriving at %s. Orders?" % Game.planets[a.planet].name, 14, UITheme.BLUE if waiting else UITheme.ORANGE, true))

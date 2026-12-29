@@ -2,8 +2,8 @@ extends LiveSet
 ## The bridge of General Renn's own ship (story/cold/bridge, scene 27), dead,
 ## with its engines gone: red emergency lamps, sparks out of one board, Umbara
 ## going slowly round in the window behind him, and everything that wasn't tied
-## down in the air. He sits in the only chair. You aren't here ("we're up there
-## with them, and you're not"): it's all seen through cameras.
+## down in the air. He sits in the only chair. You aren't here: it's all seen
+## through cameras.
 ##
 ##   marks   rook chime vale (before him), vale_by (beside him with the form), b1..b5, door, up (where he stands when he gets up)
 ##   cams    wide renn close rook two sky up sign paper

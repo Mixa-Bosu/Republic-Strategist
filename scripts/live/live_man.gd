@@ -39,8 +39,6 @@ const AT_ARMS := ["rifle_idle", "gest/idle_rifle"]      # ... with a rifle in bo
 const KNEES := Vector3(0, 0.652, 0.36)                 # where a tray lies on them
 const LOOSE := ["unarmed_idle", "gest/idle_neutral"]    # ... with nothing in his hands and nothing to do for them
 ## Clips of his arms: over the way he stands (or goes), his boots staying put.
-## (Casper, Dec 28, on a man who waves the others out: "the dance ... can we make
-## it so his feet dont move as much".)
 const PLANTED := ["board/wave_on", "board/wave_more"]
 const ALERT := ["act/idle", "melee/look", "melee/look2", "unarmed_idle", "gest/weight_shift"]    # ... while the alarm goes: arms free, looking about him
 const ALIKE := [["walk/hips", "walk/belt", "walk/akimbo", "walk/one_hip"], ["melee/look", "melee/look2"]]   # ... that look the same from across a room
@@ -988,8 +986,7 @@ func _play(c: String, blend: float, at := -1.0) -> void:
 	man.play_anim(c, blend, at)
 
 
-## The datapad he looks at while he walks or stands reading. (Casper, Dec 28:
-## "Cider looks at his hand not a holopad when he mentioned Scraped".)
+## The datapad he looks at while he walks or stands reading.
 func _reads(yes: bool) -> void:
 	yes = yes and held == "" and not full and not armed()
 	if not is_instance_valid(_pad) and yes:

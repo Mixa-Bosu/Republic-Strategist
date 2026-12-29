@@ -1,13 +1,10 @@
 class_name Muster
 extends RefCounted
-## A ground mission that waits for you at the gunship (Casper, Dec 22: "go to
-## the hangar to get the squad ready. This is where you can select the
-## squad/detachment to go on the next ground mission"). What waits there: the
-## first mission, straight after the Bastion is lost; a boarding party you
-## have called for from the prize screen; and since v0.148 every landing on a
-## world (Casper, Dec 23: "When I invade the ground of christopshis i still
-## want to go to the hangar first instead of selecting from the holotable"),
-## another regiment's fight that you join included.
+## A ground mission that waits for you at the gunship in the hangar, where you
+## pick the squad or detachment that goes. What waits there: the first mission,
+## straight after the Bastion is lost; a boarding party you have called for from
+## the prize screen; and every landing on a world, another regiment's fight that
+## you join included.
 
 ## A boarding party called to the hangar: {id (the ship adrift), army,
 ## squad (the detachment the card had picked)}. Not saved: it is a button you
@@ -23,10 +20,8 @@ static var relief := {}
 ## With more than one of them waiting: the one you asked for last goes first.
 static var last := ""
 
-## What the cockpit says when you send a boarding party (a draft: Casper
-## writes the crew's words. His ask: "make mention that we blasted or hacked
-## its blaster doors open so the LAAT can enter"; v0.130: it is the attack
-## shuttle that takes a boarding party, so he says "shuttle").
+## What the cockpit says when you send a boarding party: her blast doors are shot
+## open, so a shuttle can get in (it is the attack shuttle that takes them).
 const BOARD_CALL := "We've shot her hangar's blast doors open, sir: a shuttle can fly straight in. Your boarding party's wanted in the hangar."
 
 
@@ -282,10 +277,9 @@ static func seats(pid: String, kinds: Array) -> int:
 	return mini(TeamSize.limit(), TeamSize.MOST - (Contacts.help(pid, kinds).get("men", []) as Array).size())
 
 
-## Who rides in her bay for a detachment: its leader first (he is the one
-## who waves the others aboard, whoever he is: Casper, "my squad leader will
-## do what soi does"), then the rest, most senior first. The wounded stay
-## aboard: if its leader is one of them, the next man leads.
+## Who rides in her bay for a detachment: its leader first (he is the one who
+## waves the others aboard, whoever he is), then the rest, most senior first.
+## The wounded stay aboard: if its leader is one of them, the next man leads.
 static func riders(sq: Dictionary) -> Array:
 	var men: Array = (sq.troopers as Array).filter(func(t): return not t.get("wounded", false))
 	men.sort_custom(TeamSize.before)

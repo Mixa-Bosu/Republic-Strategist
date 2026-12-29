@@ -1,7 +1,7 @@
 class_name FleetOrders
 extends RefCounted
-## Orders for several ships at once in a space battle (v0.68): routes with
-## more than one stop, "fight on the way", and groups on the number keys.
+## Orders for several ships at once in a space battle: routes with more than one
+## stop, "fight on the way", and groups on the number keys.
 ## SpaceView owns the mouse and the keys and calls in here; what the orders
 ## do is in space_combat.gd (_act, _next_order).
 ##

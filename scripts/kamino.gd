@@ -1,11 +1,7 @@
 class_name Kamino
 extends RefCounted
-## Reinforcements from Kamino (Casper, Dec 18): "if you need reinforcements
-## you have to advance to the point where PTE Chime unlocks long range
-## communications on the Mixoo-1 and is able to send comms out to Kamino to
-## request and use supplies to acquire new soldiers, they are assigned a
-## random class upon pickup and you need to send a ship to Kamino (can be any
-## size) to pick them up." There is no "Recruit a squad" any more.
+## Reinforcements from Kamino, ordered with supplies over the Mixoo-1's
+## long-range array and picked up by a ship of yours.
 ##
 ## 1. Once the war is on and you hold a second world (or 12 hours in), Chime
 ##    has scrounged enough salvage for the array: his "!" in the hub. Building
@@ -16,12 +12,12 @@ extends RefCounted
 ## 3. Any ship of yours at Kamino takes aboard as many as she has room for.
 ##    Each has a CT number and nothing else: a private without a regiment, in
 ##    plain armour, until he has two battles behind him and you name him
-##    (Casper, Dec 24: RankRules.unassigned, CloneNames). They're all infantry (Casper, Dec 22: he
-##    picked "All infantry, train aboard"): the crew trains them (Training).
-## Since v0.164 the array is part of the main story: Vale's duty roster asks
-## for more men as soon as Anaxes is free, Chime builds it from what you can
-## pay (salvage is the rest), and the first two men are free (Pods). 1. is for
-## campaigns from before that.
+##    (RankRules.unassigned, CloneNames). They're all infantry: the crew trains
+##    them (Training).
+## The array is part of the main story: Vale's duty roster asks for more men as
+## soon as Anaxes is free, Chime builds it from what you can pay (salvage is the
+## rest), and the first two men are free (Pods). 1. is for campaigns from before
+## v0.164.
 ## Tracker campaigns don't use it: their clones are your real ones, through
 ## the docks. State lives in Game.kamino (saved).
 
@@ -31,7 +27,7 @@ const ARRAY_SUPPLIES := 30
 const ARRAY_HOURS := 2.0
 const CLONE_SUPPLIES := 15        # each fresh trooper (see price)
 const MAX_ORDER := 6              # this many clones ...
-const ORDER_TURNS := 3            # ... in this many turns (Casper, Dec 25: "Lets put a limit on how many clones you can order per like 3 turns")
+const ORDER_TURNS := 3            # ... in this many turns
 const READY_HOURS := 1.0
 const OFFER_WORLDS := 2           # the array is offered once you hold this many worlds...
 const OFFER_TURNS := 72           # ...or after 12 hours of war (10-minute war steps)

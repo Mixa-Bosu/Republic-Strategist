@@ -1,10 +1,10 @@
 extends SceneTree
-## The clips a man walks and runs with in a battle, evened out (v0.150): the
-## packs' keys had been thinned to straight lines, which showed as a tick in
-## his head three times a step, and the pistol pack's loops stood still for one
-## key where they close. Each is read over its own round, the still key is left
-## out, and every bone is smoothed over a few hundredths of a second, round and
-## round, so that the end runs into the beginning.
+## The clips a man walks and runs with in a battle, evened out: the packs' keys
+## are thinned to straight lines, which shows as a tick in his head three times a
+## step, and the pistol pack's loops stand still for one key where they close.
+## Each is read over its own round, the still key is left out, and every bone is
+## smoothed over a few hundredths of a second, round and round, so that the end
+## runs into the beginning.
 ##   godot --headless --path . -s res://tools/smooth_loops.gd [-- dry]
 ## Once is enough: a clip done is marked with the meta "even".
 

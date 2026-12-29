@@ -1,10 +1,6 @@
 class_name LiveComms
 extends RefCounted
-## A man of a live scene on his comms. (Casper, Dec 24: "If they're long
-## distance like starrs make sure they're using the comms in their helmet like
-## the commanding officer does leaving the Nu shuttle cutscene, and if changing
-## channels or cutting comms is necessary, then the pressing buttons on wrist
-## animation from the LAAT".)
+## A man of a live scene on his comms.
 ##   talk(true)   two fingers of his left hand to the grey square on the side of
 ##                his helmet, for as long as he talks (shuttle/comm_press); with
 ##                no helmet on he has the set on his right forearm up before his

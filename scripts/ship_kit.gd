@@ -1,11 +1,10 @@
 class_name ShipKit
 extends RefCounted
-## Real walls, decks and ceilings for the Mixoo-1's rooms (v0.57, Casper: "lets
-## rebuild the hubs textures and all that, make EVERYTHING look better"). The
-## rooms used to be flat-coloured boxes. This lays pieces of Quaternius's
-## Modular Sci-Fi MegaKit (CC0) over them, with their own panel lines, bolts
-## and wear, and lights them with lamps that cast shadows. The boxes stay
-## behind the pieces: they are what stops light and what the walker bumps into.
+## Real walls, decks and ceilings for the Mixoo-1's rooms. This lays pieces of
+## Quaternius's Modular Sci-Fi MegaKit (CC0) over the rooms' flat-coloured
+## boxes, with their own panel lines, bolts and wear, and lights them with lamps
+## that cast shadows. The boxes stay behind the pieces: they are what stops
+## light and what the walker bumps into.
 ##
 ## The kit's own numbers: walls are 4 m long and 3 m tall with their inside at
 ## x = -2, tops run from 3 to 5 m, decks are 4 x 4 m and flat.
@@ -301,7 +300,7 @@ static func prop(parent: Node3D, file: String, name: String, at: Vector3, yaw :=
 	return n
 
 
-# ================================================================ painted metal, doors and signs (v0.81)
+# ================================================================ painted metal, doors and signs
 
 const SKIN := "res://assets/ship/"
 const FITTINGS := "res://assets/env/ship_doors.glb"
@@ -311,10 +310,9 @@ static var _boxes := {}       # size -> chamfered box
 static var _fittings := {}    # name -> Mesh
 
 
-## Scuffed, painted metal in any colour (v0.81, Casper: "the map has little to
-## none of these blocky textures"). Every plain-coloured box aboard wears it:
-## the scratches and stains are laid on from three sides, so nothing needs its
-## own unwrapping. Meshes carry their worn edges in the vertex colour (flats
+## Scuffed, painted metal in any colour. Every plain-coloured box aboard wears
+## it: the scratches and stains are laid on from three sides, so nothing needs
+## its own unwrapping. Meshes carry their worn edges in the vertex colour (flats
 ## 0.8, edges 1.0).
 ## `coat`: "paint" is that; "satin" a smooth plate with a few hair scratches,
 ## for what you pass a hand's breadth from (the scuffs' patches look like marble

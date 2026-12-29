@@ -1,12 +1,12 @@
 class_name Abilities
 extends RefCounted
-## The XCOM-style action bar of a ground battle (Casper, Dec 18):
+## The XCOM-style action bar of a ground battle:
 ##   1 Shoot      aim at a droid (or click it), swap targets, click again or FIRE
 ##   2 Overwatch  a cone: the first enemy who moves inside it gets shot
 ##   3 Interact   doors, terminals, lockers, captives, consoles
-##   4 Utility    his class's (Casper: the grenade goes to infantry). The
-##                classes that were merged have two
-##   the next     what his perks added (Casper, Dec 22; scripts/perks.gd "gives")
+##   4 Utility    his class's (the grenade is the infantry's). The classes that
+##                were merged have two
+##   the next     what his perks added (scripts/perks.gd "gives")
 ##   the last     the leader's order (scripts/battle/command.gd)
 ## Every number a player sees in the bar comes from here or battle.gd.
 
@@ -25,8 +25,8 @@ const UTIL := {
 	"detonators": {"name": "Thermal Detonators", "short": "Detonators", "icon": "grenade", "uses": 2, "cost": 2, "target": "zone", "range": 8.0,
 		"dmg": 4, "edge": 3,
 		"desc": "Damage: 4 (edge 3)\nArea: 3x3, hits allies\nRange: 8 tiles\nUses: 2\nDestroys cover"},
-	# (Casper, Dec 23: an RPS-6 "ina utility slot for a trooper (can be carried
-	# by ordinance only so it replaces the grenade)": whoever has it on his back)
+	# Ordnance only, for whoever has it on his back: it takes the place of his
+	# grenade.
 	"rps6": {"name": "RPS-6 Launcher", "short": "RPS-6", "icon": "rps6", "uses": 2, "cost": 2, "target": "zone", "range": 13.0, "dmg": 5, "edge": 3, "go": "Fire", "still": true,
 		"desc": "Damage: 5 (edge 3)\nArea: 3x3, hits allies\nRange: 13 tiles\nUses: 2\nNot after moving\nDestroys cover"},
 	"medkit": {"name": "Medkit", "icon": "medkit", "uses": 3, "cost": 1, "target": "near", "range": 1.5, "heal": 3,
@@ -48,7 +48,7 @@ const UTIL := {
 		"desc": "Effect: +1 action\nCost: free\nUses: 1"},
 	"strafe": {"name": "LAAT Strafing Run", "short": "LAAT Run", "icon": "strafe", "uses": 1, "cost": 2, "target": "line", "dmg": 2,
 		"desc": "Damage: 2\nArea: line of 5 tiles, hits allies\nUses: 1\nNeeds: no enemy air control"},
-	# ---- from the sergeant's step of the perk trees (Casper, Dec 22)
+	# ---- from the sergeant's step of the perk trees
 	"suppress": {"name": "Suppressing Fire", "short": "Suppress", "icon": "suppress", "uses": -1, "cool": 2, "cost": 2, "target": "enemy", "range": 0.0, "go": "Suppress",
 		"desc": "Target: -40 aim, shot at if it moves\nDuration: 1 turn\nCooldown: 2 turns"},
 	"double": {"name": "Double Tap", "icon": "double", "uses": -1, "cool": 3, "cost": 2, "target": "enemy", "range": 0.0, "go": "Fire twice", "aim": -10,
@@ -111,17 +111,17 @@ const UTIL := {
 	# ---- a commando's mastery: the blade in the back of his gauntlet
 	"blade": {"name": "Vibroblade", "short": "Blade", "icon": "blade", "uses": -1, "cost": 1, "target": "enemy", "range": 1.5, "dmg": 5, "go": "Strike",
 		"desc": "Damage: 5, always hits\nRange: next tile\nCost: 1 action\nKill: +1 action"},
-	# ---- a Heavy's, with the Z-6 (v0.150)
+	# ---- a Heavy's, with the Z-6
 	"sweep": {"name": "Sweep", "icon": "sweep", "uses": -1, "cool": 3, "cost": 2, "target": "cone", "aim": -10, "half": 32.0, "go": "Fire",
 		"desc": "Shots: 1 at every droid in the cone\nCone: 64 degrees, full range\nAim: -10\nCooldown: 3 turns"},
 	"wall": {"name": "Wall of Fire", "short": "Wall", "icon": "wall", "uses": -1, "cool": 4, "cost": 2, "target": "cone", "shots": 3, "go": "Confirm",
 		"desc": "Overwatch: double-width cone\nShots: up to 3\nAim: no overwatch penalty\nCooldown: 4 turns"},
-	# ---- an officer's, from the lieutenant's step (Casper, Dec 23)
+	# ---- an officer's, from the lieutenant's step
 	"reserves": {"name": "Send the Reserves", "short": "Reserves", "icon": "reserves", "uses": 1, "cost": 2, "target": "self", "men": 2, "go": "Call them in",
 		"desc": "Arrive: 2 clones, at the landing zone\nCost: full turn\nUses: 1"},
 	"again": {"name": "Do It Again", "short": "Again", "icon": "again", "uses": 1, "cost": 1, "target": "ally", "range": 10.0, "go": "Give order",
 		"desc": "Target: 1 clone in sight\nEffect: all abilities ready again, full uses\nCost: 1 action\nUses: 1"},
-	# ---- what the leader can shout (Casper, Dec 22: the rank system; BattleCommand)
+	# ---- what the leader can shout (BattleCommand)
 	"order_move": {"name": "Move It", "icon": "order_move", "uses": 1, "cost": 0, "target": "ally", "range": 99.0, "go": "Give order",
 		"desc": "Target: 1 clone, any range\nEffect: +1 action\nCost: free\nUses: 1"},
 	"order_up": {"name": "Everybody Up", "short": "All up", "icon": "order_up", "uses": 1, "cost": 0, "target": "all", "range": 99.0, "heal": 3, "go": "Give order",
@@ -138,8 +138,7 @@ const UTIL := {
 		"desc": "Effect: +1 action, shots cost 1 action this turn\nCost: free\nUses: 1"},
 }
 
-## Each class's own buttons (Casper, Dec 18: infantry gets the grenade, the rest
-## as proposed). A merged class has one from each half.
+## Each class's own buttons. A merged class has one from each half.
 const FOR_CLASS := {
 	"infantry": ["grenade"], "ordnance": ["detonators"], "medic": ["medkit"], "sniper": ["pistol", "sprint"],
 	"signaller": ["rally"], "mp": ["stun", "shield"], "arf": ["mark", "sprint"], "barc": ["sprint"],
@@ -165,10 +164,9 @@ static func info(id: String) -> Dictionary:
 
 ## Overwatch cone by weapon: half-angle in degrees and reach (x his range).
 const CONE := {"rifle": [20.0, 0.75], "sniper": [12.0, 1.0], "pistol": [22.0, 0.75], "dc15a": [16.0, 0.85], "twin": [26.0, 0.6], "z6": [28.0, 0.75]}
-## Casper, Dec 21: "make the overwatch cones considerably smaller for those
-## not recon or spotter or anything like that". The scouts keep the wide
-## watch (80 degrees, their whole range); so does a gun turret, which can't
-## move. Everyone else, droids too, watches a narrow lane.
+## The scouts have the wide watch (80 degrees, their whole range); so does a
+## gun turret, which can't move. Everyone else, droids too, watches a narrow
+## lane.
 const CONE_WIDE := [40.0, 1.0]
 const CONE_SHARP := [15.0, 1.0]        # a sharpshooter droid's: a long lane
 const SCOUTS := ["arf", "barc"]

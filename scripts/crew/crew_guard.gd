@@ -1,7 +1,6 @@
 class_name CrewGuard
 extends RefCounted
-## The Military Police aboard (v0.123). Casper, Dec 23: "make sure anyone with
-## the military police role usually carries their rifle while in the hub".
+## The Military Police aboard, who usually carry their rifle in the hub.
 ##
 ## Nobody is one to begin with: it goes by the class a clone has now, so the
 ## room makes his rig with a rifle the day he's trained (`carries`) and

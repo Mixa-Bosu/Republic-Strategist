@@ -233,9 +233,7 @@ func _sell(delta: float) -> void:
 	lid.rotation = Vector3(deg_to_rad(-24.0 * up), 0, deg_to_rad(-46.0 * up))
 	var lw := A.hump(t, 0.25, 0.85, 4.5 if eat else 2.85, 5.1 if eat else 3.3)
 	VetPortAfter.hand(seller, "l", at(lid.transform * (LID_GRIP + Vector3(0, 0.012, 0))), way(lid.basis * Vector3(-0.35, -0.55, 1.0)), way(lid.basis * Vector3(0, -1, 0.1)), Vector3(0.8, -0.8, -0.1), 0.8, lw)
-	# (once each. It was the clang of a tray, and from the fifth second on it
-	# came again every frame. Casper: "the cooking sound of the dude at the cart
-	# ... sounds awful".)
+	# (once each, not every frame from there on)
 	if t > 0.90 and _lid_told < 1:
 		_lid_told = 1
 		Sfx.play_near("cart_lid_off", lid, 0.0, 2.0, 16.0)

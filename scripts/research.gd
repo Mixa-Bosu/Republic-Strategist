@@ -1,6 +1,6 @@
 class_name Research
 extends RefCounted
-## The research tree (Casper, part 3): Pte Vale runs it from the hub.
+## The research tree: Pte Vale runs it from the hub.
 ##
 ## Each project takes time, credits and supplies, one at a time. What it gives
 ## is either a better level of a ship fitting (every ship can then buy it on
@@ -67,9 +67,8 @@ const NODES := {
 		"needs": ["f_crews"], "gives": [], "perk": "sar", "about": "Replacement craft: half the supplies"},
 	"f_aces": {"name": "Ace instructors", "branch": "flight", "tier": 3, "row": 1, "hours": 8.0, "credits": 560, "supplies": 50,
 		"needs": ["f_sar"], "gives": [], "perk": "aces", "about": "Dedicated squadrons: +50% XP"},
-	# Which fighters a carrier can fly (Casper, Dec 22: "you have to unlock the
-	# other ships, including the arc-170 ... so the ship starts off with
-	# nothing"). Workshop.flies() reads the perk.
+	# Which fighters a carrier can fly: she starts with none, every kind has to
+	# be unlocked. Workshop.flies() reads the perk.
 	"f_v19": {"name": "V-19 Torrents", "branch": "flight", "tier": 1, "row": 2, "hours": 1.0, "credits": 120, "supplies": 10,
 		"needs": [], "gives": [], "perk": "fly_v19", "about": "V-19 Torrent: 6 interceptors, cheap, fast to ready"},
 	"f_vwing": {"name": "V-wings", "branch": "flight", "tier": 2, "row": 2, "hours": 3.0, "credits": 260, "supplies": 24,
@@ -91,7 +90,7 @@ const NODES := {
 		"needs": ["s_fab1"], "gives": [], "perk": "fab_2", "about": "Ship fittings: another -15% cost"},
 	"s_salvage": {"name": "Salvage analysis", "branch": "systems", "tier": 2, "row": 2, "hours": 4.0, "credits": 320, "supplies": 28,
 		"needs": [], "gives": [], "perk": "salvage", "about": "Salvage after a win: chance of new plans"},
-	# ---- orbital (part 4): platforms over your worlds, and gear for rough space
+	# ---- orbital: platforms over your worlds, and gear for rough space
 	"o_ion": {"name": "Ion minefields", "branch": "orbital", "tier": 1, "row": 0, "hours": 1.5, "credits": 160, "supplies": 12,
 		"needs": [], "gives": [], "perk": "orb_ion", "about": "Unlocks: ion mines. Strip shields in orbit."},
 	"o_platform": {"name": "Gun platforms", "branch": "orbital", "tier": 2, "row": 0, "hours": 4.5, "credits": 360, "supplies": 32,
@@ -106,15 +105,14 @@ const NODES := {
 		"needs": ["o_relay"], "gives": [], "perk": "orb_cannon", "about": "Unlocks: Planetary Ion Cannon. Disables capital ships."},
 	"o_harden": {"name": "Ion shielding", "branch": "orbital", "tier": 2, "row": 2, "hours": 4.0, "credits": 300, "supplies": 28,
 		"needs": [], "gives": ["hardening"], "about": "Ship special: ion damage taken -50%"},
-	# ---- ground (Casper, Dec 23: detachments start at 4, "maybe do the
-	# upgrades in two"). TeamSize reads the perks.
+	# ---- ground (detachments start at 4 and grow in two steps). TeamSize reads
+	# the perks.
 	"g_team6": {"name": "Detachments of 6", "branch": "ground", "tier": 2, "row": 0, "hours": 5.0, "credits": 400, "supplies": 40,
 		"needs": [], "gives": [], "perk": "team_6", "about": "Soldiers per detachment: 6 (from 4). Droids per fight: a few more."},
 	"g_team8": {"name": "Detachments of 8", "branch": "ground", "tier": 3, "row": 0, "hours": 10.0, "credits": 800, "supplies": 80,
 		"needs": ["g_team6"], "gives": [], "perk": "team_8", "about": "Soldiers per detachment: 8 (from 6). Droids per fight: a few more."},
-	# (Casper, Dec 23: "I want to be able to unlock a few blasters for the guys
-	# to use, dc-15a, rps-6 ina utility slot for a trooper ... and the z6 for a
-	# heavy class trooper or something". Guns.open reads the perks.)
+	# (Blasters for the men: the DC-15A, the Z-6 for the Heavy class, the RPS-6
+	# in place of the detonators. Guns.open reads the perks.)
 	"g_dc15a": {"name": "DC-15A rifles", "branch": "ground", "tier": 1, "row": 1, "hours": 2.5, "credits": 220, "supplies": 20,
 		"needs": [], "gives": [], "perk": "gun_dc15a", "about": "Unlocks: DC-15A rifle, in the lockers. +1 damage, +2 range."},
 	"g_z6": {"name": "Z-6 rotary cannon", "branch": "ground", "tier": 2, "row": 1, "hours": 5.0, "credits": 420, "supplies": 40,

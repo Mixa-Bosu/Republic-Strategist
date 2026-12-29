@@ -1,11 +1,10 @@
 class_name PlayerCards
 extends RefCounted
-## Your seat at the card table in the mess (v0.235, Casper: "a card game in the
-## mess ... i dont want to force it down their throats"). Sit down at the long
-## table by the counter and three of the men come over for six hands of All
-## Clear. CardHand has the rules and their heads, CardTable the cards and the
-## washers, CrewCards their hands, CardPanel your buttons. This has you: where
-## you look, what you're holding, and what happens when.
+## Your seat at the card table in the mess. Sit down at the long table by the
+## counter and three of the men come over for six hands of All Clear. CardHand
+## has the rules and their heads, CardTable the cards and the washers, CrewCards
+## their hands, CardPanel your buttons. This has you: where you look, what you're
+## holding, and what happens when.
 ##
 ## The command room asks what you're looking at (`aim`, `tag`), calls `use` on
 ## E, gives it the mouse and the keys (`input`) and runs `tick`. Nothing here

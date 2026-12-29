@@ -1,10 +1,9 @@
 class_name CrewPaths
 extends RefCounted
-## Ways round one deck for the clones who walk it (v0.63): a grid laid over
-## the floor plan the first-person walker already uses (boxes, half-plane
-## walls, the holotable), A* across it, the corners pulled tight and then
-## rounded off so nobody walks in zigzags. Doors count as open: they open as
-## somebody nears.
+## Ways round one deck for the clones who walk it: a grid laid over the floor
+## plan the first-person walker already uses (boxes, half-plane walls, the
+## holotable), A* across it, the corners pulled tight and then rounded off so
+## nobody walks in zigzags. Doors count as open: they open as somebody nears.
 
 const CELL := 0.125
 const BODY := 0.28          # a clone's radius on the plan: no shoulder in a wall

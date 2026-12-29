@@ -1,6 +1,5 @@
-# TX-19 is scrap and Uro's four come home (v0.164, pods.gd): the ledge, then
-# the rubber end of Minks's pencil. Commander Myre's channel opens from here on
-# (Contacts).
+# TX-19 is scrap and Uro's four come home (pods.gd): the ledge, then the rubber
+# end of Minks's pencil. Commander Myre's channel opens from here on (Contacts).
 [place ship command nomap]
 [music won]
 [sfx radio_static -14]

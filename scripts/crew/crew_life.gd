@@ -1,11 +1,8 @@
 class_name CrewLife
 extends RefCounted
-## Who walks where aboard the Mixoo-1 and how (v0.63). Casper, Dec 22: "the
-## clones are NPC's and walk around by themselves to different rooms to do
-## different things, some stay in certain areas", and of the first test: "I
-## dont like how the clones are in sync when they walk doesnt feel natural".
-## So each has a walk of his own, a pace of his own and his own ways of
-## standing about. CrewWalk moves them; this is only what they're like.
+## Who walks where aboard the Mixoo-1 and how. Each has a walk of his own, a
+## pace of his own and his own ways of standing about, so that they don't walk in
+## sync. CrewWalk moves them; this is only what they're like.
 
 ## The walks of tools/bake_walks.gd: metres a second his feet cover at the
 ## clip's own speed, and how long one round of it lasts (two steps).
@@ -30,13 +27,12 @@ const RUNS := {
 	"across": [3.12, 0.73, 0.00, 0.41, 0.50, 0.86], "hurry": [2.61, 0.63, 0.00, 0.53, 0.53, 0.05], "stiff": [2.63, 0.53, 0.00, 0.50, 0.44, 0.00],
 	"eager": [2.67, 0.67, 0.00, 0.30, 0.45, 0.80], "drive": [4.49, 0.60, 0.00, 0.28, 0.44, 0.78], "brake": [2.72, 0.60, 0.00, 0.44, 0.61, 0.06],
 }
-## Who runs how (Casper, Dec 24: "make sure they're not all running the same",
-## and Dec 25, on what that had become: "the running looks goofy on everyone").
-## So they all run as people run who mean it, off the clips that look like it,
-## and what's each man's own is small. Not "low", "dash" and "jog" (bent
-## double), nor "lumber", "stiff", "hurry", "loose" and "eager" (a walk with
-## swinging arms). ("pump" was one of the bent ones until crew_run.gd stood
-## everybody up in his run. Rook has it now, and only you have "drive".)
+## Who runs how. They all run as people run who mean it, off the clips that look
+## like it, and what's each man's own is small, enough that they don't all run
+## the same. Not "low", "dash" and "jog" (bent double), nor "lumber", "stiff",
+## "hurry", "loose" and "eager" (a walk with swinging arms). ("pump" is a bent
+## one too, but crew_run.gd stands everybody up in his run. Rook has it, and only
+## you have "drive".)
 ## `run` is the clip, `pace` how fast next to the others, `step` his steps next
 ## to the clip's (more: quicker and shorter ones). The rest is his own on top
 ## of it (scripts/crew/crew_run.gd), in degrees unless it says otherwise:
@@ -83,16 +79,15 @@ const RUNNERS := {
 ## Somebody who isn't one of those has one of these, always the same.
 const ANYBODY := ["steady", "easy", "roll", "long", "wary", "drive", "across", "tight", "light", "spring", "neat"]
 ## The wounded walk one of these two ways, always the same one: a hand pressed
-## to his ribs, or careful of a leg (Casper on the pack's own: "looks too
-## goofy, they sway their arms everywhere").
+## to his ribs, or careful of a leg. (The pack's own sway their arms everywhere.)
 const HURT_WALKS := ["sore", "limp"]
 const HURT_STANDS := {"sore": "walk/guarding", "limp": "walk/favouring"}
 
 ## gait, pace (m/s), the ways he stands, how much each room draws him, and
 ## how long he stays (seconds). To the hangar, the reactor and the cockpit
-## they ride the lift (v0.66). Chime (the table) and Hunker (the cockpit)
-## aren't here: they keep to their posts. `watch`: he stands watch at his post,
-## with his rifle (CrewRifle; Soi since v0.80.1, Cider before him).
+## they ride the lift. Chime (the table) and Hunker (the cockpit) aren't here:
+## they keep to their posts. `watch`: he stands watch at his post, with his
+## rifle (CrewRifle; that's Soi).
 const MEN := {
 	"minks": {"gait": "officer", "pace": 1.12, "stands": ["walk/at_ease", "walk/folded", "gest/idle_neutral", "walk/chin"],
 		"rooms": {"war": 6.0, "mess": 1.0, "bunk": 0.7, "hangar": 0.5, "cockpit": 0.4}, "stay": [90.0, 200.0], "wakeful": true},
@@ -129,11 +124,10 @@ const MEN := {
 ## The two piles of crates in the hangar, one of them by the gunship's door.
 const PILES := ["the crates", "the crates by the gunship"]
 
-## How a man stands while he talks to somebody or listens (Casper: "it makes
-## more sense for them to just stand normally talking"). Nobody has
-## gest/idle_happy any more: it swings its arms every three seconds and looks
-## like a dance. (And not with his hands behind his back: he has none to talk
-## with then, and stood there for a whole chat like a post.)
+## How a man stands while he talks to somebody or listens. Not gest/idle_happy:
+## it swings its arms every three seconds and looks like a dance. (And not with
+## his hands behind his back: he has none to talk with then, and stands there
+## for a whole chat like a post.)
 const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/hips", "walk/belt", "walk/folded"]
 
 ## At most this many of the hub's clones are walking at once: more of them on
@@ -207,7 +201,7 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 		out.append({"name": e[0], "room": e[1], "deck": "hub", "at": annex(float(e[2]), float(e[3])),
 			"face": annex(float(e[4]), float(e[5])), "kind": e[6]})
 	# (a man at his star jumps reaches 0.91 m to either side, at his push-ups
-	# 1.02 m ahead and 0.83 behind: Casper, "they clip into the actual lockers")
+	# 1.02 m ahead and 0.83 behind: any nearer and he clips into the lockers)
 	for e in [
 			["the deck by the bunks", "bunk", annex(-3.4, 13.4), annex(0.0, 13.4), ["push_ups", "jacks", "stretch"]],
 			["the guitar", "bunk", annex(0.13, 13.95), annex(0.65, 14.2), ["guitar"], annex(-1.8, 12.3)],

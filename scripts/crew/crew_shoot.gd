@@ -1,12 +1,11 @@
 class_name CrewShoot
 extends RefCounted
-## A clone in a lane of the firing range (v0.237): he takes the carbine off the
-## counter, puts it to his shoulder and does a round of twenty of his own, then
-## lays it back where it was. CrewJob has him there ("shoot") and calls `tick`
-## while he stands there and `pose` once the rest of him is posed; RangeLane
-## sends his droids, RangeMen knows how well he shoots and where his carbine
-## lies. Behind a shut door he only stands there: his round starts when
-## somebody comes in.
+## A clone in a lane of the firing range: he takes the carbine off the counter,
+## puts it to his shoulder and does a round of twenty of his own, then lays it
+## back where it was. CrewJob has him there ("shoot") and calls `tick` while he
+## stands there and `pose` once the rest of him is posed; RangeLane sends his
+## droids, RangeMen knows how well he shoots and where his carbine lies. Behind
+## a shut door he only stands there: his round starts when somebody comes in.
 ## In his own frame: x to his left, y up, z ahead.
 
 const TAKES := 1.9             # seconds to pick it up, and to lay it down

@@ -2,9 +2,9 @@ class_name VetShuttleWay
 extends Node3D
 ## The way up from the bay of the attack shuttle to her flight deck: a door in
 ## the bay's port wall, a steep stair beside the benches, a little hall over
-## them, and the door behind the two seats (Casper, Dec 28: "and then we walk to
-## the cockpit"). It's made of her own walls (VetShuttleCut): the forward half of
-## the bay once slanted and narrow for the stair, and once as it is for the hall.
+## them, and the door behind the two seats. It's made of her own walls
+## (VetShuttleCut): the forward half of the bay once slanted and narrow for the
+## stair, and once as it is for the hall.
 ##
 ##   var way := VetShuttleWay.make(ship, cab)     ship: AttackShuttle, cab: VetCockpitKit or null (then the hall ends at a shut door)
 ##   way.door(k)  way.deck_door(k)                0 shut, 1 open

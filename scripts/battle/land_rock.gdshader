@@ -1,8 +1,8 @@
 shader_type spatial;
-// Cliffs, spires, far hills and giant trunks (v0.59, MapLand): the photo is
-// laid on from three sides by where the point is in the world, so any shape
-// can wear it without stretching. Flat tops take the ground's own texture
-// (sand, snow, grass), as if it had settled there.
+// Cliffs, spires, far hills and giant trunks (MapLand): the photo is laid on
+// from three sides by where the point is in the world, so any shape can wear it
+// without stretching. Flat tops take the ground's own texture (sand, snow,
+// grass), as if it had settled there.
 
 uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;

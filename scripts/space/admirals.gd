@@ -1,8 +1,8 @@
 class_name Admirals
 extends RefCounted
-## Named Separatist admirals (Casper, v0.23): the flagship of every heavy
-## world is led by one, and not all of them are droids. Each has a trait that
-## changes how the fight goes. Made-up names, not canon.
+## Named Separatist admirals: the flagship of every heavy world is led by one,
+## and not all of them are droids. Each has a trait that changes how the fight
+## goes. Made-up names, not canon.
 ##
 ## Static data only (no Game autoload here, so --script tests can load it).
 ## Who is alive, dead or captured lives in Game.admirals.
@@ -54,7 +54,7 @@ const TRAITS := {
 	"swarm": {"name": "Swarm doctrine", "about": "Carriers: +3 squadrons, 40% faster to ready"},
 }
 
-## How an admiral who got away answers the way you beat them (Casper, v0.23.1).
+## How an admiral who got away answers the way you beat them.
 const COUNTERS := {
 	"fighters": {"name": "Flak screen", "about": "extra flak, +2 gunboats"},
 	"flagship": {"name": "Close escort", "about": "+1 frigate, stronger escorts"},

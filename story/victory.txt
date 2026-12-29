@@ -1,6 +1,5 @@
-# The sector is free. In real time since Dec 24, on the flagship's bridge:
-# scripts/live/places/venator_bridge.gd. Camera "close" comes in on Minks where
-# the drawn scene had its slow zoom.
+# The sector is free. On the flagship's bridge:
+# scripts/live/places/venator_bridge.gd. Camera "close" comes in on Minks.
 [place venator_bridge]
 [music won_war 3]
 [as lad1 trooper infantry corporal]

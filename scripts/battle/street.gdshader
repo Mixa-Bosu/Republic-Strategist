@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
-// The streets of a town (v0.118, CityView): asphalt with worn paint, paving
-// slabs beside it, the square, and the deck of the bridge. By the world's own
+// The streets of a town (CityView): asphalt with worn paint, paving slabs
+// beside it, the square, and the deck of the bridge. By the world's own
 // metres, so that no piece needs a layout. The country blows in over it, and
 // it takes burns like the ground does (GroundScars).
 

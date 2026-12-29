@@ -1,24 +1,18 @@
 class_name CrewBody
 extends SkeletonModifier3D
-## What no clip can know about a clone who moves about a real room (v0.63,
-## Casper: "still walk really stiff ... and move away from the table and stuff
-## like that really awkwardly"). It has the last word on his skeleton, after
-## his clips:
+## What no clip can know about a clone who moves about a real room. It has the
+## last word on his skeleton, after his clips:
 ##
 ## - a boot that's down stays where it is on the deck, however he turns or
 ##   slides or changes clips. When it's too far from where he now stands he
 ##   picks it up and takes a step, one foot at a time. So he sets off, stops
 ##   and gets up off a bench on his own feet;
-## - he turns round the way people do (v0.69, Casper: "They turn around really
-##   weirdly"): his head goes first, then his shoulders; the foot on that side
-##   opens out, the other comes round the front of it, and his hips follow
-##   his feet, his arms a moment behind;
-## - and he stays upright over his own two boots all the way round (v0.73.1,
-##   Casper: "he still leans into that turn a crazy amount"): standing clips
-##   lean back with the hips pushed out. Since v0.80.1 he doesn't slump into
-##   them when he's stood still or has just said something either (Casper:
-##   "goes back to this weird lean idle animation instead of just standing
-##   normally"), only a man on a seat or against a wall may;
+## - he turns round the way people do: his head goes first, then his shoulders;
+##   the foot on that side opens out, the other comes round the front of it, and
+##   his hips follow his feet, his arms a moment behind;
+## - and he stays upright over his own two boots all the way round, and when he's
+##   stood still or has just said something: standing clips lean back with the
+##   hips pushed out, and only a man on a seat or against a wall may do that;
 ## - no boot goes through the deck;
 ## - he looks where he's going before he turns there, and at whoever's
 ##   talking to him, with his eyes, neck and shoulders;
@@ -48,9 +42,8 @@ const TOES := 0.17
 const BALL := 0.11
 const NECK := [0.8, 0.25]     # radians his face turns off his chest freely, and how much further it gives after that
 ## A shake of his head that's meant to be seen, by the clip it goes with: degrees
-## to a side, seconds, how many times there and back. (Casper, Dec 25: "Needs a
-## bit more shake when Minks does the shake animation": the clips turn a head
-## three to eight degrees, and once.)
+## to a side, seconds, how many times there and back. (On their own the clips
+## turn a head three to eight degrees, and once.)
 const SHAKES := {"gest/annoyed_shake": [17.0, 2.1, 2.5], "gest/shake": [13.0, 1.5, 2.0], "gest/thoughtful_shake": [10.0, 2.2, 2.0]}
 const CHUCKLE := [0.2, 0.06, 0.075, 0.12, 0.13]    # a chuckle: seconds a "hm", and radians: his back bows for it, and with each; his shoulders lift with each; his chin's down
 const LOOKS := 7.0            # how quickly he looks round at something (a spring's pull: about half a second)
@@ -465,8 +458,7 @@ func nod() -> void:
 
 
 ## He takes his weight over onto his other leg, as people do while they stand
-## and talk (Casper: "it makes more sense for them to just stand normally
-## talking"). His boots stay where they are. Now and then he comes to stand on
+## and talk. His boots stay where they are. Now and then he comes to stand on
 ## both.
 func shift() -> void:
 	var way := -signf(_onto) if _onto != 0.0 else (1.0 if randf() < 0.5 else -1.0)
@@ -577,8 +569,8 @@ func _shaken(delta: float) -> float:
 
 
 ## A chuckle to himself: his chest and shoulders go with every "hm", his chin
-## comes down for it, and it dies away (Casper, Dec 28: "just some little
-## chuckles"). Voice's "chuckle" sounds have a "hm" every CHUCKLE[0] seconds.
+## comes down for it, and it dies away. Voice's "chuckle" sounds have a "hm"
+## every CHUCKLE[0] seconds.
 func chuckle(times := 5) -> void:
 	_chuckle = 0.0
 	_chuckles = times

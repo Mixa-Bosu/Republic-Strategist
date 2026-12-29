@@ -1,22 +1,20 @@
 class_name ShaderWarm
 extends Node3D
 ## Shows the graphics card everything a part will draw, behind the black before
-## it begins (v0.226). Casper: "Slows down during Soi's mission where I play as
-## the clone, a lot of the third person stuff like the pilot mission too, it
-## gets a bit stuttery".
+## it begins, so that it doesn't stutter while you play.
 ##
 ## The engine builds a small program for every kind of material in every mix of
 ## lights, and it builds each one the first time something is drawn that way.
 ## The picture stands still until it's done. So the first muzzle flash on a
-## wall, or the first time a searchlight and a shadow met on a man, was a stop
-## of a tenth of a second, and there were dozens in every mission.
+## wall, or the first time a searchlight and a shadow meet on a man, is a stop
+## of a tenth of a second, and there are dozens in every mission.
 ##
 ## Two things against that. A pair of lamps that give no light at all reaches
-## everything (_steady), so whether a lamp is near no longer makes a mix of its
-## own. And one small square of each kind of material goes through the mixes
-## that are left, far off from the place and under lamps of its own. What is
-## built once stays in the player's shader cache: the first time takes a few
-## seconds (there's a word in the corner), after that hardly any.
+## everything (_steady), so whether a lamp is near makes no mix of its own. And
+## one small square of each kind of material goes through the mixes that are
+## left, far off from the place and under lamps of its own. What is built once
+## stays in the player's shader cache: the first time takes a few seconds
+## (there's a word in the corner), after that hardly any.
 ## (Not quite everything: the engine takes the eight strongest lamps for a
 ## thing whether they're in the picture or not. A big piece of ground that
 ## eight lamps reach can have all eight behind you. Those go through the mixes

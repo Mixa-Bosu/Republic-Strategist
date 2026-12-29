@@ -1517,9 +1517,8 @@ func _fall(m: VetLiftMan) -> void:
 	# (as long as his clip has left, and there he stays)
 	await _until(func(): return m.rig.clip_left() < 0.05, 2.5)
 	m.rig.clip_speed(0.0)
-	# (no done_with() here: as that let go of him his back came up off the floor and
-	# went round once, half a second, just as the picture went dark. Casper: "After
-	# he gets shot he stands up a bit")
+	# (no done_with() here: as that lets go of him his back comes up off the floor and
+	# goes round once, half a second, just as the picture goes dark)
 
 
 ## He won't get up again: the scene player, who gives a man who has stood long

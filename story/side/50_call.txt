@@ -1,7 +1,5 @@
-# The 50th Saberjowl's call for help (v0.94, beside.gd). Casper (Dec 22)
-# picked "Fight beside them once" for how you meet each regiment. Mixa, Whisk
-# and the 50th's own Bell were painted for him on Dec 19; the words are ours
-# until he writes his own.
+# The 50th Saberjowl's call for help (beside.gd). You meet each regiment by
+# fighting beside them once. The Bell in it is the 50th's own.
 [place ship command]
 [music crew]
 [put chime post_chime]

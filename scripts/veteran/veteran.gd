@@ -1,18 +1,17 @@
 class_name Veteran
 extends RefCounted
-## The veteran on Christophsis (the script Casper read and passed on Dec 24):
-## a customs officer who knows the logo, a flat forty floors up, a lift. The
-## chapter's state, who came along, and which part comes next. The scenes are
-## in story/veteran/, the playable parts and their places in scripts/veteran/
-## and scripts/live/places/vet_*.gd. VetRun plays it from Christophsis' blockade
-## to Minks's book, one part after another.
+## The veteran on Christophsis: a customs officer who knows the logo, a flat
+## forty floors up, a lift. The chapter's state, who came along, and which part
+## comes next. The scenes are in story/veteran/, the playable parts and their
+## places in scripts/veteran/ and scripts/live/places/vet_*.gd. VetRun plays it
+## from Christophsis' blockade to Minks's book, one part after another.
 ##
 ## It begins with the lead that ends the hunt for the logo (ChipStory
 ## "lead_scene", story/veteran/lead.txt). State: Game.sides.veteran.step
 ##   hunker   talk to Hunker (talk to him: "!vet_hangar")
 ##   hangar   story/veteran/hangar.txt: the shuttle, and who flies her
 ##   pilot    a pilot of your own (ChipStory.pilot_goal). It can't start
-##            without one (Casper)
+##            without one
 ##   ready    ready.txt: the man you picked
 ##   minks    talk to Minks ("!vet_pick"): which two come along (VetPick)
 ##   flour    flour.txt
@@ -24,10 +23,10 @@ extends RefCounted
 ## and besides: part, men {first, second, pilot}, sets (VetLines), gives, lost,
 ## hurt {first, second}, air, kills {uid: n}, home_turn.
 ##
-## Whoever stays in the lift, and the pilot, are gone for good (Casper: "Yes").
+## Whoever stays in the lift, and the pilot, are gone for good.
 
 const WORLD := "christophsis"
-const FREE := ["torque", "halves", "dumpling"]      ## the only men of the story who can come (Casper)
+const FREE := ["torque", "halves", "dumpling"]      ## the only men of the story who can come
 const STORIES := ["hangar", "ready", "flour", "stamp"]
 const DOCKET_TURNS := 1        ## from coming home to Vale's half a stamp
 const AFTER := 8               ## ... and to the tapping on the old channel (Beside "50")

@@ -1,13 +1,12 @@
 extends Control
-## Research: Pte Vale's desk (Casper, space overhaul part 3). The tree, one
-## branch at a time: columns are the levels, lines show what needs what. One
-## project runs at a time. What it opens is bought on the ships' own screens
-## (the workshop and the fleet stores went in v0.64).
+## Research: Pte Vale's desk. The tree, one branch at a time: columns are the
+## levels, lines show what needs what. One project runs at a time. What it opens
+## is bought on the ships' own screens.
 ## Vale stands on the left like Rook does in the Armoury: tips, and a proper
 ## talk if you click him. Right-click anything and he explains it.
 ##
-## The Classes tab (v0.86) is where the crew's handbooks go: hand one in, Vale
-## reads it, and the class and its armour are unlocked (handbooks.gd).
+## The Classes tab is where the crew's handbooks go: hand one in, Vale reads it,
+## and the class and its armour are unlocked (handbooks.gd).
 
 signal talk_requested(id: String)
 

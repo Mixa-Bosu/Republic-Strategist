@@ -1,10 +1,9 @@
 class_name WingShop
 extends Control
-## The workshop's terminal on the catwalk (Casper, Dec 29: "On the catwalk
-## let's also make a terminal where you can buy upgrades for your ship"): five
-## parts of her, three steps each, and her paint. The view stands off to look
-## at her meanwhile (command_room.look_at_fighter), so what you buy and paint
-## is on the ship in front of you.
+## The workshop's terminal on the catwalk, where you buy upgrades for your
+## fighter: five parts of her, three steps each, and her paint. The view stands
+## off to look at her meanwhile (command_room.look_at_fighter), so what you buy
+## and paint is on the ship in front of you.
 
 signal closed
 signal painted

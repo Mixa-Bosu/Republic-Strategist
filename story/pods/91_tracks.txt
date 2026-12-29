@@ -1,6 +1,6 @@
-# The other one's got no boots (v0.164, pods.gd and beside.gd): the 91st
-# Headhunters have found Lt. Looker and Pte. Crowe on Saleucami. In a campaign
-# from before that the 91st's own call plays instead (story/side/91_call.txt).
+# The other one's got no boots (pods.gd and beside.gd): the 91st Headhunters
+# have found Lt. Looker and Pte. Crowe on Saleucami. In a campaign from before
+# v0.164 the 91st's own call plays instead (story/side/91_call.txt).
 [place ship command]
 [music crew]
 [put chime bank]

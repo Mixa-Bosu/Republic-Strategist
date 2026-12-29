@@ -188,7 +188,7 @@ var _select_ring: MeshInstance3D
 var _ship_ring: MeshInstance3D       # small flat ring: the world your selected ship is at
 var _threat_rings: Array = []
 const ORDERS_A := Color("e9b824")     # ships waiting for orders flash gold...
-const ORDERS_B := Color("4f9ae8")     # ...and blue (Casper, v0.19)
+const ORDERS_B := Color("4f9ae8")     # ...and blue
 
 
 func _ready() -> void:
@@ -313,7 +313,7 @@ func _build() -> void:
 		sl.text = ""
 		m.add_child(sl)
 		_siege_labels[pid] = sl
-		# Core worlds (v0.19): a small tag under the name.
+		# Core worlds: a small tag under the name.
 		if not Galaxy.core_info(pid).is_empty():
 			var cl := label.duplicate()
 			cl.font_size = 18
@@ -424,8 +424,8 @@ func refresh() -> void:
 	_refresh_markers()
 	_refresh_ships()
 
-	# Casper (v0.19): a selected ship gets the gold highlight and its world
-	# only a small, thin, steady ring, so you can tell the two apart.
+	# A selected ship gets the gold highlight and its world only a small,
+	# thin, steady ring, so you can tell the two apart.
 	var ship_sel: bool = not selected_army.is_empty() and selected_army.get("planet", "") == selected_planet
 	_select_ring.visible = selected_planet != "" and not ship_sel
 	_ship_ring.visible = selected_planet != "" and ship_sel
@@ -487,8 +487,8 @@ func _refresh_markers() -> void:
 			for a in Game.armies_at(pid, side[0]):
 				if a.get("ship", "") == "":
 					list.append(a)
-			# Hidden intel (Casper, v0.20): until you scout or buy intel you
-			# only see that someone's there, not how many.
+			# Hidden intel: until you scout or buy intel you only see that
+			# someone's there, not how many.
 			var unknown: bool = side[0] != Game.REPUBLIC and not Game.knows_ground(pid)
 			if unknown and list.size() > 1:
 				list = list.slice(0, 1)
@@ -584,7 +584,7 @@ func _refresh_ships() -> void:
 				e.eta.text = "? orders"
 				e.flash = true   # slowly flashes gold and blue (_process), selected or not
 			elif Game.awaiting_orders(a):
-				e.eta.text = "◷ waiting"   # told to Wait (v0.20): no more flashing
+				e.eta.text = "◷ waiting"   # told to Wait: it doesn't flash
 			elif a.get("stance", "") == "scout":
 				e.eta.text = "🔭 %d%%" % Game.intel_level(a.planet)
 		if not e.flash:
@@ -786,8 +786,8 @@ static func tint(n: Node, mat: Material) -> void:
 
 
 ## Holo materials draw after the table so the map always floats on top. It
-## floats well clear of the table, so it keeps the depth test (v0.53): a
-## clone standing in front of it hides it, as he should.
+## floats well clear of the table, so it keeps the depth test: a clone standing
+## in front of it hides it, as he should.
 static func glow(col: Color, alpha: float, vertex_colors: bool = false) -> StandardMaterial3D:
 	var m := Models.glow(col, alpha, vertex_colors)
 	m.render_priority = 12

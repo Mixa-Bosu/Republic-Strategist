@@ -175,11 +175,10 @@ func rocket(u: Dictionary, cell: Vector2i, hits: Array, straight := false) -> fl
 	var mark: Dictionary = hits[0].u if straight and not hits.is_empty() else {}
 	var to: Vector3 = _v.hit_place(mark, u) if not mark.is_empty() else _v.cell_pos(cell) + Vector3(0, 0.15, 0)
 	var lead := 0.35
-	# The launcher off his back and onto his shoulder, if he has one there (v0.150).
+	# The launcher off his back and onto his shoulder, if he has one there.
 	var tube: bool = f != null and f.clone and (f.rig as TrooperRig).has_tube()
 	if tube:
-		# (He takes aim before he fires. Casper: "needs a split second of
-		# aiming before he fires".)
+		# (He takes aim for a moment before he fires.)
 		lead = f.tube(to, mark) + TAKES_AIM
 	elif f != null and not mark.is_empty():
 		lead = f.aim_time(mark)

@@ -1,11 +1,10 @@
 class_name CrewRecords
 extends Control
-## The crew records (Casper, Dec 23: "somewhere else to access, not tied to an
-## NPC, and so that it shows the story progress for everyone who has a story
-## and a tip if they need"). Everybody with a story on the left, whoever you
-## picked alive in the middle, and what he has for you on the right, each with
-## what gets it going. The main story has a card of its own on top.
-## Opened from the board in the corridor and from the comlink.
+## The crew records. Everybody with a story on the left, whoever you picked
+## alive in the middle, and what he has for you on the right, each with what
+## gets it going. The main story has a card of its own on top.
+## Opened from the board in the corridor and from the comlink, so it isn't tied
+## to an NPC.
 ## What there is to show comes from CrewFile.
 
 signal talk_requested(id: String)

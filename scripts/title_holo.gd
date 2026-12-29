@@ -1,8 +1,7 @@
 class_name TitleHolo
 extends Control
-## The hologram on the title screen (Casper, Dec 23: "a hologram that rotates
-## and turns off and on, every time it turns on something new is there, the
-## LAAT, the Mixoo-1, Commander Minks, different each time").
+## The hologram on the title screen: it turns, goes off and on, and shows
+## something else every time (the LAAT, the Mixoo-1, Commander Minks ...).
 ##
 ## It stands on the holotable of the war room (TitleScreen has the photo): it
 ## builds itself up from the lens, turns for a while, sinks back into it and
@@ -31,9 +30,9 @@ const DARK := 0.85                    ## ... with nothing on the table
 
 ## What can stand there. `who` = a clone of the crew, with the ways he may be
 ## there (how he stands, then [seconds in, clip]). It has to make sense with
-## nobody else about: Casper on Minks explaining something to an empty room,
-## "what the fuck is minks doing lmaoo". (Bell stands with his feet together:
-## apart, the launcher on his back shows between his legs.)
+## nobody else about: Minks explaining something to an empty room looks silly.
+## (Bell stands with his feet together: apart, the launcher on his back shows
+## between his legs.)
 ## `ship` = CineKit's, `file` = any other model;
 ## `long` = how long it is on the table, `tip` = how far its deck is tipped
 ## towards you, `high` = its middle over the lens. `red` = the enemy.
@@ -72,9 +71,9 @@ const CRAFT := [
 	{"id": "v19", "ship": "v19", "name": "V-19 Torrent", "line": "Republic fighter", "long": 1.1, "tip": 14.0, "high": 1.0, "sway": 1.0},
 	{"id": "ywing", "ship": "ywing", "name": "Y-wing", "line": "Republic bomber", "long": 2.1, "tip": 18.0, "high": 1.05, "sway": 0.8},
 	{"id": "tx130", "file": "res://assets/env/field/tx130.glb", "name": "TX-130", "line": "38th Armoured Division", "long": 1.9, "tip": 10.0, "high": 0.78, "sway": 0.35},
-	# (nobody in the fireteam stands like the next one. Casper: "have some
-	# standing a little differently, the commander taking helmet comms". `at` =
-	# where: to his left, ahead of the middle; `faces` = degrees to his left)
+	# (nobody in the fireteam stands like the next one: the commander has two
+	# fingers to his helmet comms. `at` = where: to his left, ahead of the
+	# middle; `faces` = degrees to his left)
 	{"id": "squad", "squad": [
 		{"who": "minks", "at": Vector2(0.0, 0.62), "way": ["walk/parade", [1.0, COMMS]]},
 		{"who": "rook", "gun": true, "at": Vector2(-0.9, 0.1), "faces": -14.0, "way": [RIFLE, [3.0, CHECK]], "twin": [TWIRLS[0]]},
@@ -88,7 +87,7 @@ const ENEMY := [
 	{"id": "droideka", "droid": "droideka", "name": "Droideka", "line": "Separatist droid", "red": true},
 	{"id": "vulture", "ship": "vulture", "name": "Vulture droid", "line": "Separatist fighter", "long": 1.7, "tip": 16.0, "high": 1.0, "sway": 1.0, "red": true},
 ]
-const FIRST := ["laat", "mixoo", "minks"]      ## the ones Casper named come first, in any order
+const FIRST := ["laat", "mixoo", "minks"]      ## these come first, in any order
 
 const VIEW := "
 shader_type canvas_item;

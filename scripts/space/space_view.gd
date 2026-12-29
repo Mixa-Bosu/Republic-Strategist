@@ -15,27 +15,25 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 ## button and drag to look round, all 360 degrees (BattleCam has the rest of
 ## the camera's keys). 1-5 fire abilities, Esc closes.
 ##
-## v0.60 (Casper: "lets also add 360 view to the space battles ... we will
-## massively overhaul these so that theyre perfect"): the rules still work on
-## a flat map, but nothing you see is flat any more. Each ship flies at her
-## own height (_height) and is a ShipRig; fighters are flown one by one by
+## The rules work on a flat map, but nothing you see is flat. Each ship flies at
+## her own height (_height) and is a ShipRig; fighters are flown one by one by
 ## DogFight; bolts, fire and wreckage are SpaceFx; a big ship breaks up in
 ## ShipDeath; sky, sun, planet and dust are SpaceStage.
 ##
-## v0.22 (space overhaul): the objectives panel under the title (flagship,
-## orbit zone, planetary shield), hardpoint markers on big ships (right-click
-## one to aim at it), fires and hull breaches as ships take damage, crippled
-## ships tumbling adrift, and a follow camera (F).
+## Also on the map: the objectives panel under the title (flagship, orbit zone,
+## planetary shield), hardpoint markers on big ships (right-click one to aim at
+## it), fires and hull breaches as ships take damage, crippled ships tumbling
+## adrift, and a follow camera (F).
 ##
-## v0.23 (part 2): squadrons are clusters of small craft that lose one each
-## time a craft is shot down. Select a carrier for its FLIGHT DECK panel:
-## pick a squadron to ready (supplies), watch the deck crews work, and it
-## launches. Squadrons take orders like ships, plus Escort and Return to
-## hangar. Heavy flagships carry a named admiral.
+## Squadrons are clusters of small craft that lose one each time a craft is shot
+## down. Select a carrier for its FLIGHT DECK panel: pick a squadron to ready
+## (supplies), watch the deck crews work, and it launches. Squadrons take orders
+## like ships, plus Escort and Return to hangar. Heavy flagships carry a named
+## admiral.
 
 signal closed
 signal leave_requested          # Hunker's "go and see the crew": you walk off, your captains fight on
-signal call_requested(key: String)   # the Hunker banner was clicked (part 5)
+signal call_requested(key: String)   # the Hunker banner was clicked
 
 const K := 0.02                       # world units per map unit
 const SHIP_LEN := 3.6                 # a ship's length on screen, from her size in SpaceCombat.SHIPS
@@ -145,7 +143,7 @@ var _overlay: Control
 var _time := 0.0
 var _pick_move := false     # the next left click says where to
 var _pick_sweep := false    # ... and they fight on the way (the "Fight there" button)
-var _orders := FleetOrders.new(self)   # routes and groups (v0.68)
+var _orders := FleetOrders.new(self)   # routes and groups
 var _flanks := FlankMarks.new(self)
 var _follow := -1            # unit id the camera follows (-1: none)
 var _hp_spots := []          # hardpoint markers drawn this frame: [{uid, i, p}]
@@ -966,10 +964,10 @@ func _land_hits(b: Dictionary) -> void:
 	_hits = still
 
 
-## The guns are heard (v0.55, Casper's sounds): a ship's bolt is the slow
-## tape pull. Not every one of them: a fleet fires ten a second. The further
-## off, the quieter (v0.60). Fighters and gun platforms have their own:
-## fighter_guns, fighter_guns_droid, fighter_guns_pad.
+## The guns are heard: a ship's bolt is the slow tape pull. Not every one of
+## them: a fleet fires ten a second. The further off, the quieter. Fighters and
+## gun platforms have their own: fighter_guns, fighter_guns_droid,
+## fighter_guns_pad.
 func _gun_sound(far := 20.0) -> void:
 	var now := Time.get_ticks_msec()
 	if now - _gun_ms > 560:
@@ -1694,7 +1692,7 @@ func _show_result() -> void:
 	_hud.show_result(res.report)
 
 
-# ================================================================ v0.22: goals, hardpoints, damage
+# ================================================================ goals, hardpoints, damage
 
 ## The planetary shield bubble around the planet (while its projector lives).
 func _make_bubble() -> void:
@@ -1927,7 +1925,7 @@ func _fire_fx(v: Dictionary, at: Vector3, smoke: bool) -> CPUParticles3D:
 
 # ---- orbit zone
 
-# ================================================================ terrain and orbital defences (part 4)
+# ================================================================ terrain and orbital defences
 
 ## Scenery where the battle's terrain zones are: rock fields and gas clouds.
 func _make_terrain(list: Array) -> void:
@@ -2378,7 +2376,7 @@ func _draw_hp_tip(b: Dictionary) -> void:
 		_overlay.draw_string(f, Vector2(x, r.end.y - 12), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.AMBER_TEXT)
 
 
-# ================================================================ v0.23: squadrons and the flight deck
+# ================================================================ squadrons and the flight deck
 
 ## Send the selected squadrons home to repair and rearm.
 func _dock_selected() -> void:

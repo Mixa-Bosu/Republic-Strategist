@@ -1,7 +1,7 @@
 shader_type spatial;
-// The houses along a town's streets (v0.118, CityView.House): plaster or stone
-// from the world's own photos, windows floor by floor with a light on here and
-// there, shutters down at street level, and what the fighting has done to them.
+// The houses along a town's streets (CityView.House): plaster or stone from the
+// world's own photos, windows floor by floor with a light on here and there,
+// shutters down at street level, and what the fighting has done to them.
 // UV is metres along the wall and up it, UV2 the wall's length and height;
 // COLOR.r says what it is (0 wall, 0.25 roof, 0.5 trim, 0.75 plain wall),
 // COLOR.g is the house's own number.

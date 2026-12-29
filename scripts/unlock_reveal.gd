@@ -1,10 +1,9 @@
 class_name UnlockReveal
 extends Control
-## Something you've found, turning in the middle of your screen (Casper, Dec
-## 23: "have the model spin around on your screen in the middle and show a
-## little like 'item unlocked' or something, kinda like those gatcha games").
-## The ship goes dark, a dark shape comes up out of the projector spinning
-## faster and faster, and with a flash it's him. Works for anything in Finds.
+## Something you've found, turning in the middle of your screen with "Item
+## unlocked" beside it, like the reveals in gacha games. The ship goes dark, a
+## dark shape comes up out of the projector spinning faster and faster, and with
+## a flash it's him. Works for anything in Finds.
 ##
 ## open([[find, kit], ...], done): one after the other. E or the button goes
 ## on, a click hurries the build-up along, dragging turns him.

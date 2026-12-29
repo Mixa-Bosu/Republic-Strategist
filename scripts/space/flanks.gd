@@ -1,11 +1,10 @@
 class_name Flanks
 extends RefCounted
-## Where a hit lands counts (Casper picked "Make flanking matter", Dec 23).
-## A frigate or a capital ship is toughest from the front: guns that hit her
-## side do SIDE times the damage, at her stern STERN times. She keeps her bow on
-## whoever she is shooting at, and turns slowly, so one ship can hold her
-## attention while another goes round. Fighters are everywhere at once: their
-## hits never count as flanking.
+## Where a hit lands counts. A frigate or a capital ship is toughest from the
+## front: guns that hit her side do SIDE times the damage, at her stern STERN
+## times. She keeps her bow on whoever she is shooting at, and turns slowly, so
+## one ship can hold her attention while another goes round. Fighters are
+## everywhere at once: their hits never count as flanking.
 ##
 ## space_combat.gd keeps u.face (which way she points, an angle on the map) and
 ## calls in here; space_view.gd turns the models the same way and draws the arcs.

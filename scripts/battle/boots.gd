@@ -1,9 +1,8 @@
 class_name Boots
 extends RefCounted
-## His boots stay where he puts them (v0.156). A clip only knows the ground it
-## was recorded on: when he set off, stopped, turned on the spot or stepped
-## out of his cover, its feet slid over ours. (Casper, on the DC-15A film: "the
-## walk he slides idk if this is intentional or not".) Here
+## His boots stay where he puts them. A clip only knows the ground it was
+## recorded on: when he sets off, stops, turns on the spot or steps out of his
+## cover, its feet would slide over ours. Here
 ##  - a boot that is on the ground keeps its place in the world, whatever the
 ##    clip and his body do over it, and when it lifts it goes back to the clip
 ##    on its way through the air

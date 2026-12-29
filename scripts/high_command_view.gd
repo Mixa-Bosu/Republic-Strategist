@@ -1,11 +1,9 @@
 class_name HighCommandView
 extends Control
-## The line to High Command (Casper, Dec 23: "The call from high command UI and
-## to pick which I go for is not like the UI or menus we currently have, lets
-## fix it"). It was a plain pop-up list and then the crew's talk box; now both
-## officers stand on the projector like the regiments' commanders
-## (RegimentOffice), General Cross on the left, Commodore Tallis on the right,
-## each with his order on a pane beside him: take one, both or neither.
+## The line to High Command: both officers stand on the projector like the
+## regiments' commanders (RegimentOffice), General Cross on the left, Commodore
+## Tallis on the right, each with his order on a pane beside him: take one, both
+## or neither.
 ##
 ## The rules and the words are in directives.gd; this is only the screen.
 

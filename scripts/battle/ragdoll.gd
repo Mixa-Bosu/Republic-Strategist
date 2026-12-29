@@ -2,9 +2,7 @@ class_name Ragdoll
 extends SkeletonModifier3D
 ## A clone or a battle droid that goes down for good, limp: no clip, he falls
 ## the way he was going and the way the bolt pushed him, over whatever is there.
-## (Casper: "When the pilot dies I want there to be a ragdoll animation", and
-## Dec 28, for ground battles: "Clones and droids "B" option but the droids blow
-## to bits if you use explosives". Those bits are DroidWreck.)
+## (A droid caught by explosives goes to bits instead: DroidWreck.)
 ##
 ## Twenty points of him (hips, waist, chest, shoulders, head, elbows, hands,
 ## knees, feet, and the pack on his back) are held together by the lengths of

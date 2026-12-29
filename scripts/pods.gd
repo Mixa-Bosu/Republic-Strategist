@@ -1,13 +1,9 @@
 class_name Pods
 extends RefCounted
 ## The night the Bastion was lost, and the seven who weren't aboard the
-## Mixoo-1 (Dec 24). Casper: "less clones would be better so you dont just
-## think ah well ive got a bunch of clones ... when the venator blew up they
-## went to a different escape pod and we learn later that theyre alive, so we
-## can go rescue their detachment", and "Soi, Bell, Halves, Dumpling are the
-## only survivors with you ... For the escape pods we can make Uro, Marker,
-## Plasma and Finch in one and the other Looker, Crowe, the rest And Starrs can
-## be on his own so we can find each of the regiments separately".
+## Mixoo-1. Soi, Bell, Halves and Dumpling got out with you (WITH_YOU); the seven
+## went to other escape pods, and you learn later that they're alive and can go
+## and get them back.
 ##
 ## Three pods, each found by another regiment (Beside):
 ##   uro     the 50th Saberjowl Regiment, on Utapau
@@ -16,8 +12,8 @@ extends RefCounted
 ##           yet, so for now he can only be missing
 ## A pod is "aboard" (the Bastion is still there), "lost" or "home".
 ##
-## The rest of it is how the crew grows again before the next chapter. "Then
-## before then you are forced to recruit 2 guys from Kamino": state().kam
+## The rest of it is how the crew grows again before the next chapter: you have
+## to recruit two men from Kamino first. state().kam
 ##   ""      the opening, on Anaxes
 ##   ask     Vale has done the duty roster (talk to Vale: "!pod_roster")
 ##   roster  story/pods/roster.txt. Chime starts on the long-range array
@@ -38,8 +34,8 @@ const PODS := {
 }
 const MARKER := {"id": "sully", "num": "CT-6604", "rank": "private", "role": ""}
 ## The four who got out with you. The next chapter is theirs, so nothing kills
-## them before it (Cast.tag; Casper, Dec 22: whoever has a mission leading to
-## something is a [C] until that part is done).
+## them before it (Cast.tag: whoever has a mission leading to something is a [C]
+## until that part is done).
 const WITH_YOU := ["tessek", "torque", "halves", "dumpling"]
 const STORIES := {"night": "res://story/pods/night.txt", "roster": "res://story/pods/roster.txt", "call": "res://story/pods/kamino.txt",
 	"white": "res://story/pods/plain_white.txt"}

@@ -1,7 +1,7 @@
 class_name DeckDroids
 extends RefCounted
-## The hard ones aboard a ship (v0.99; Casper, Dec 22: "a droideka holds a
-## doorway, a commando has a vibrosword", in boarding fights only).
+## The hard ones aboard a ship, in boarding fights only: a droideka that holds a
+## doorway, and a commando with a vibrosword.
 ##
 ## The droideka stands IN a bulkhead door on the way to the bridge. It doesn't
 ## leave: it fires, or watches the corridor. Its shield is thicker there. Shot

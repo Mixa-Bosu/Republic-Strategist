@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Sounds for the cutscenes (v0.46), synthesised from scratch with numpy.
+"""Sounds for the cutscenes, synthesised from scratch with numpy.
 
     python3 tools/cine_sfx.py            writes into assets/audio/sfx/
 
 gunship_ride   a loop: wind past an open troop bay over a gunship's engines
-radio_open     a comm channel opening: a short rush of static that dies away to a hiss (v0.79.4)
+radio_open     a comm channel opening: a short rush of static that dies away to a hiss
 
     python3 tools/cine_sfx.py radio_open     writes that one only
 """
@@ -77,11 +77,10 @@ def _burst(n, lo, hi, decay, seed):
 def radio_open():
     """What a story's [sfx radio_static] plays (Sfx.ONCE). The looping
     radio_static.wav is 3.6 s of flat, full-band hiss: fine as a faint bed
-    under a transmission, but played once in a scene it stood well over the
-    voices for all of that time (Casper: "The static when Hunker contacts
-    bastion is too loud"). This is the same kind of hiss with the top taken
-    off, as a comm channel has it: a quarter second of it, then down to a
-    third and away inside two seconds, with the flutter and ticks of a set."""
+    under a transmission, but played once in a scene it stands well over the
+    voices for all of that time. This is the same kind of hiss with the top
+    taken off, as a comm channel has it: a quarter second of it, then down to
+    a third and away inside two seconds, with the flutter and ticks of a set."""
     secs = 1.9
     n = int(RATE * secs)
     t = np.arange(n) / RATE

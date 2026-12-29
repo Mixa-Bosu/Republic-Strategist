@@ -1,9 +1,9 @@
-# The Bastion is lost (Casper, Dec 21): a traitor's sabotage, the Admiral goes
-# for the reactor, everyone else runs for the Mixoo-1. Seven of them end up on
-# the wrong side of a door (v0.164, pods.gd). Then the visions,
-# Cider's first scan and the logo, no fuel, and down to Anaxes. Ends just
-# before the outpost fight. Vale carries a box of papers out with him, taken
-# the day the General was rescued (Casper, Dec 24). Format: scripts/vn/story.gd.
+# The Bastion is lost: a traitor's sabotage, the Admiral goes for the reactor,
+# everyone else runs for the Mixoo-1. Seven of them end up on the wrong side of
+# a door (pods.gd). Then the visions, Cider's first scan and the logo, no fuel,
+# and down to Anaxes. Ends just before the outpost fight. Vale carries a box of
+# papers out with him, taken the day the General was rescued. Format:
+# scripts/vn/story.gd.
 [music stop]
 [place bastion]
 [put you walk_in]

@@ -1,9 +1,8 @@
 class_name Handlebar
 extends RefCounted
-## Corporal Hunker's moustache (Casper, Dec 26: "had a handlebar moustache
-## which he was consistently grilled for it by his higher ups"): waxed, curled,
-## four centimetres past regulation on each side. A shape of our own on the
-## clones' head. And what the fire left of him: no moustache, soot, a burn.
+## Corporal Hunker's handlebar moustache: waxed, curled, four centimetres past
+## regulation on each side. A shape of our own on the clones' head. And what the
+## fire left of him: no moustache, soot, a burn.
 
 const CM := 0.01 / 123.69                                   # a centimetre in the clones' own units
 const LIP := Vector3(0.000058, -0.00073, 0.01259)            # the middle of his upper lip, where he stands at rest (his front is -y, z is up)
@@ -12,13 +11,12 @@ const LINE := [[0.0, 0.0, 0.25, 0.42], [1.1, 0.12, 0.12, 0.68], [2.5, 0.02, -0.2
 	[7.0, -1.35, 1.05, 0.28], [7.5, -1.35, 2.3, 0.21], [6.9, -1.15, 3.25, 0.15], [6.0, -0.95, 3.35, 0.10], [5.55, -0.85, 2.85, 0.05]]
 const COLOUR := Color("2c1c12")
 
-## What a fire leaves on a man who was hosed down in time (Casper, Dec 28, on
-## the first one: "it covers his skin and does not look good at all"). His
-## armour is still white: scorched from the boots up, on both forearms and
-## across one side of his chest, soft like smoke and darkest in the middle. On
-## his face three smudges and a burn where the moustache was. All of it is laid
-## out on the man as he stands at rest (CUSTOM0, in metres: x to his left, y to
-## his back, z up), so it stays where it is on him however he moves.
+## What a fire leaves on a man who was hosed down in time. His armour is still
+## white: scorched from the boots up, on both forearms and across one side of his
+## chest, soft like smoke and darkest in the middle. On his face three smudges
+## and a burn where the moustache was. All of it is laid out on the man as he
+## stands at rest (CUSTOM0, in metres: x to his left, y to his back, z up), so it
+## stays where it is on him however he moves.
 const SOOT := "
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, shadows_disabled;

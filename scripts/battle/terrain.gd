@@ -16,7 +16,7 @@ const BIOMES := {
 	"utapau": {"ground": ["9c8c74", "b5a68c", "7a6c58"], "rock": "8a7a62", "sky": "b8a688", "horizon": "dccaa8", "sun": "fff0d8", "tall": "spire"},
 	"kamino": {"ground": ["3c4650", "56626c", "2c343c"], "rock": "6d7780", "sky": "3a444e", "horizon": "7a8692", "sun": "c8d6e4", "tall": "block"},
 	"ship": {"ground": ["3a3f47", "454b55", "2c3036"], "rock": "6b7480", "sky": "05070c", "horizon": "141a24", "sun": "c8d4ff", "tall": "block", "indoor": true},
-	# Worlds of their own among the red ones (v0.62).
+	# Worlds of their own among the red ones.
 	"mustafar": {"ground": ["2a2422", "3a302c", "191514"], "rock": "3a2e2a", "sky": "3a1510", "horizon": "8a3a20", "sun": "ffb084", "tall": "spire"},
 	"tatooine": {"ground": ["c8aa78", "dcc090", "a08458"], "rock": "a88a62", "sky": "a9bccb", "horizon": "e8d4ac", "sun": "fff0c8", "tall": "spire"},
 	"coruscant": {"ground": ["4a4f57", "5d636c", "3a3e44"], "rock": "6e747d", "sky": "c98a5a", "horizon": "f0b27a", "sun": "ffe0b0", "tall": "block"},
@@ -25,15 +25,15 @@ const BIOMES := {
 	"outpost": {"ground": ["7d6c5a", "93816b", "5f5245"], "rock": "857462", "sky": "a9b4bc", "horizon": "e0d6c4", "sun": "fff0d8", "tall": "block"},
 }
 
-## How each world is dressed with Casper's environment packs (v0.33, see
-## EnvProps). tint: the scanned rocks' colour for that world; cover: scanned
-## rocks or the sci-fi kit's crates; pillars: tall cover is a standing rock;
-## plants / trees: what grows there. The sky and the light are MapLook's, the
-## far country and the landmarks MapLand's (v0.62).
-## v0.44, Casper's Sketchfab packs: base = how many Fort Sunfire buildings
-## stand around the field (on levelled ground), pylon = the odds of the
-## Moss comms mast on the skyline, lab = Kamino's cloning tanks and lab
-## consoles, cafe = the Genesis kitchen's benches and tables as city cover.
+## How each world is dressed with the environment packs (see EnvProps).
+## tint: the scanned rocks' colour for that world; cover: scanned rocks or the
+## sci-fi kit's crates; pillars: tall cover is a standing rock; plants / trees:
+## what grows there. The sky and the light are MapLook's, the far country and
+## the landmarks MapLand's.
+## From the Sketchfab packs: base = how many Fort Sunfire buildings stand around
+## the field (on levelled ground), pylon = the odds of the Moss comms mast on
+## the skyline, lab = Kamino's cloning tanks and lab consoles, cafe = the
+## Genesis kitchen's benches and tables as city cover.
 const DRESS := {
 	"geonosis": {"tint": "f0a070", "cover": "rock", "pillars": true, "plants": [], "base": 4, "pylon": 0.5},
 	"mustafar": {"tint": "6a5a54", "cover": "rock", "pillars": true, "plants": [], "base": 3, "pylon": 0.5},
@@ -52,14 +52,14 @@ const DRESS := {
 	"outpost": {"tint": "d8c8b0", "cover": "kit", "plants": ["shrub", "succulent"], "base": 4, "pylon": 1.0},
 }
 
-## Ground textures per world (v0.43): Casper's Poly Haven sets in
-## assets/ground, mixed by scripts/battle/ground.gdshader. Each layer is
-## [texture, metres per tile, colour multiplier, desaturate 0-1], and for
-## the patch an optional angle in radians (Mygeeto's snow ruts).
+## Ground textures per world: the Poly Haven sets in assets/ground, mixed by
+## scripts/battle/ground.gdshader. Each layer is [texture, metres per tile,
+## colour multiplier, desaturate 0-1], and for the patch an optional angle in
+## radians (Mygeeto's snow ruts).
 ## base: the battlefield. patch: blended in by a slow noise ("patches" = how
 ## much of the field). slope: steep ground and the hills ("hills" = how rocky
 ## the far hills get). "wet": rain-soaked, darker and glossier (Kamino).
-## path (v0.87): the worn track that winds across the field, see path_z.
+## path: the worn track that winds across the field, see path_z.
 ## Ship decks keep the painted deck plating.
 const GROUND := {
 	"geonosis": {"base": ["gravelly_sand", 7.0, "ffe8d4", 0.0], "patch": ["mud_cracked_dry_03", 5.0, "c49070", 0.45], "slope": ["rocky_terrain", 10.0, "f0b090", 0.8], "path": ["dirt_floor", 4.0, "a87c5c", 0.1], "patches": 0.42, "hills": 0.85},
@@ -73,7 +73,7 @@ const GROUND := {
 	"mustafar": {"base": ["rock035", 7.0, "fff0e8", 0.55], "patch": ["mud_cracked_dry_03", 5.0, "544c4a", 0.8], "slope": ["dark_rock", 10.0, "a89890", 0.6], "path": ["tarred_gravel", 4.0, "a89c98", 0.5], "patches": 0.45, "hills": 0.8, "lava": 1.0},
 	"tatooine": {"base": ["dense_sand", 8.0, "fff0d0", 0.0], "patch": ["mud_cracked_dry_03", 5.0, "c8b894", 0.1], "slope": ["rocky_terrain", 11.0, "f4dcb8", 0.6], "path": ["dirt_floor", 4.0, "b4b4a4", 0.15], "patches": 0.3, "hills": 0.6},
 	"mimban": {"base": ["brown_mud_02", 5.0, "fff0dc", 0.0], "patch": ["brown_mud_03", 5.0, "dccab4", 0.1], "slope": ["brown_mud_rocks_01", 5.0, "d8ccbc", 0.15], "path": ["muddy_tracks", 4.0, "d0e0dc", 0.55], "patches": 0.45, "hills": 0.35, "mire": 1.0},
-	# The cities (v0.43.1): Kamino's rain-soaked platforms, Coruscant's streets.
+	# The cities: Kamino's rain-soaked platforms, Coruscant's streets.
 	"kamino": {"base": ["concrete_floor_damaged_01", 9.0, "f4faff", 0.75], "patch": ["dirty_concrete", 9.0, "b4bcc4", 0.85], "slope": ["concrete_slab_wall", 9.0, "d8e0ec", 0.3], "patches": 0.3, "hills": 0.9, "wet": 0.6, "paving": 2},
 	"coruscant": {"base": ["concrete_floor_damaged_01", 8.0, "e4e8f4", 0.6], "patch": ["hangar_concrete_floor", 6.0, "ffffff", 0.7], "slope": ["concrete_wall_006", 9.0, "e8e8e8", 0.3], "patches": 0.3, "hills": 0.9, "wet": 0.2, "paving": 1},
 	"mygeeto": {"base": ["snow_02", 7.0, "f4f8ff", 0.0], "patch": ["ice003", 7.0, "d8e4f4", 0.55], "slope": ["snow_field_aerial", 24.0, "ffffff", 0.0], "path": ["snow013", 4.0, "e8eef8", 0.0], "patches": 0.24, "hills": 0.9},
@@ -136,14 +136,14 @@ static func land(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> flo
 	var hills := smoothstep(1.0, 2.2, d) * float(noise.get_meta("hills", 1.0))
 	var h := noise.get_noise_2d(x, z) * (0.25 + hills * 9.0) + hills * 2.5
 	if noise.has_meta("pads"):
-		# Level ground under the buildings around the field (v0.44): each pad
-		# is {c: centre, half: half size, level}, eased into the hills.
+		# Level ground under the buildings around the field: each pad is
+		# {c: centre, half: half size, level}, eased into the hills.
 		for p in noise.get_meta("pads"):
 			var q := Vector2(absf(x - p.c.x), absf(z - p.c.y)) - Vector2(p.half)
 			var w := 1.0 - smoothstep(0.0, float(p.get("ease", 5.0)), maxf(q.x, q.y))
 			if w > 0.0:
 				h = lerpf(h, float(p.level), w)
-	# The hills men fight from on a mission's field (v0.70, FieldMap).
+	# The hills men fight from on a mission's field (FieldMap).
 	if noise.has_meta("mounds"):
 		h += mound(noise, x, z) * FieldMap.HILL_UP
 	if noise.has_meta("mire"):
@@ -163,8 +163,8 @@ static func mound(noise: FastNoiseLite, x: float, z: float) -> float:
 	return up
 
 
-## The track across a battlefield (v0.87): where it runs at x (metres). It
-## winds from the clones' end to the droids' and on into the hills.
+## The track across a battlefield: where it runs at x (metres). It winds from
+## the clones' end to the droids' and on into the hills.
 static func path_z(noise: FastNoiseLite, x: float, flat: Vector2) -> float:
 	var s := noise.seed * 0.37
 	return flat.y * (0.34 * sin(x * 0.055 + s) + 0.13 * sin(x * 0.142 + s * 2.3)) + flat.y * 0.12 * sin(s * 5.1)
@@ -252,8 +252,8 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 1.0
 	if not noise.has_meta("indoor"):
-		# Grit and pebbles (v0.33): a fine noise in the colour and the
-		# normals, so the ground stops looking like flat paint.
+		# Grit and pebbles: a fine noise in the colour and the normals, so
+		# the ground doesn't look like flat paint.
 		mat.albedo_texture = _grit(noise.seed, false)
 		mat.normal_enabled = true
 		mat.normal_texture = _grit(noise.seed, true)
@@ -435,7 +435,7 @@ static func make_tall(kind: String, rng: RandomNumberGenerator, col: Color, h: f
 
 
 ## The plain environment: aboard a ship, and outdoors only when a sky photo is
-## missing (MapLook has the real ones since v0.62).
+## missing (MapLook has the real ones).
 static func make_environment(b: Dictionary) -> Environment:
 	if b.get("indoor", false):
 		var e := Environment.new()

@@ -1,9 +1,9 @@
 class_name CompoundKit
 extends RefCounted
-## How a droid compound looks (v0.91): battered walls between heavy posts, a
-## steel cap with a lit groove under it, struts, vents and pipes, plated
-## floors, awnings over the doors. Each world builds with what it has: clay,
-## old stone, tree trunks, cast concrete or steel (SKINS).
+## How a droid compound looks: battered walls between heavy posts, a steel cap
+## with a lit groove under it, struts, vents and pipes, plated floors, awnings
+## over the doors. Each world builds with what it has: clay, old stone, tree
+## trunks, cast concrete or steel (SKINS).
 ## Compound has the plans; BattleView hands over the tiles. The plan's
 ## measures are kept: a wall fills its tile's middle and stands as tall as
 ## cover_top says, because men lean on it and shoot past its corners.

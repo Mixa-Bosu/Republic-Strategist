@@ -1,7 +1,7 @@
 class_name ResourceForecast
 extends PanelContainer
-## The fold-out under "Resources in 15:51" (Casper, round 18): everything
-## coming in and going out over the next 24 hours, with a timer for each.
+## The fold-out under "Resources in 15:51": everything coming in and going out
+## over the next 24 hours, with a timer for each.
 
 const GS := preload("res://scripts/game_state.gd")
 

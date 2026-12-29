@@ -1,9 +1,7 @@
-# The second memory (v0.96): Cider puts a small current beside the chip on
-# purpose, a few turns into the patrols. Casper on riot control: "same with
-# the military police". Played by memories.gd. The words are placeholders for
-# Casper to write over. In real time since Dec 24: aboard in
-# scripts/live/places/ship.gd, the memory itself in memory_steps.gd, through
-# your own eyes only.
+# The second memory: Cider puts a small current beside the chip on purpose, a
+# few turns into the patrols. It opens riot control. Played by memories.gd:
+# aboard in scripts/live/places/ship.gd, the memory itself in memory_steps.gd,
+# through your own eyes only.
 [music stop]
 [place ship medbay]
 [put you exam_lie]

@@ -1,6 +1,6 @@
-# Both guns are gone, and Looker and Crowe come home (v0.164, pods.gd).
-# Commander Talon's channel opens from here on (Contacts), and the 91st's
-# manual opens ARF and BARC.
+# Both guns are gone, and Looker and Crowe come home (pods.gd). Commander
+# Talon's channel opens from here on (Contacts), and the 91st's manual opens
+# ARF and BARC.
 [place ship command nomap]
 [music won]
 [sfx radio_static -6]

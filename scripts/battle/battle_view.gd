@@ -23,7 +23,7 @@ var _cam_pitch := 58.0
 var _cam_dist := 24.0
 var _dragging := false
 var _sun: DirectionalLight3D
-var _air: CineWeather.Field   # v0.55: the weather the gunship came down through, on the field
+var _air: CineWeather.Field   # the weather the gunship came down through, on the field
 var mire: MireFog              # the fog that lies on a muddy field, or null
 var _trench_view: TrenchView      # what stands in its trenches, or null
 var _marks: TrenchMarks           # ... and the marks that go down into them
@@ -31,41 +31,41 @@ var _flyby_timer := -1.0
 var scars: GroundScars         # craters and burns in the ground (null on a ship)
 var _dress := {}               # Terrain.DRESS for this battle's world
 var _pan := Vector2(20, 15)   # how far the camera may slide from the middle
-var _world := ""              # the battle's biome key: droids dress for it (v0.39.2)
+var _world := ""              # the battle's biome key: droids dress for it
 var _planet := ""             # and the planet, for paints a planet has of its own
-var _deck := {}               # part 6: door leaves, marks and pod lamps of a ship's deck
+var _deck := {}               # door leaves, marks and pod lamps of a ship's deck
 var _door_open := []
 var _field_doors := []        # compound doors on an open field: {left, right, lamp, across_x}
 var _props := []              # one Node3D per battle prop (terminal, locker, captive), or null
 var solid: Solid = null       # what a body or a bolt can't go through
-var _rects: Array = []           # the droid buildings' tiles, the main one first (v0.44: barricades around them)
+var _rects: Array = []           # the droid buildings' tiles, the main one first (barricades around them)
 var _plates: Array[Rect2i] = []  # tiles with plated ground: yards, landing pads, a canal's gangway
 var _plated := NAN               # how high the plated ground of a mission's field lies (FieldMap.plates)
 var _decks: Array = []           # raised platforms in metres (_plan_decks)
 var _floors := {}               # a town's: {tile: how high its street, pavement, deck or water lies} (CityView)
-var lights: FieldLights          # lamps and flares on a night fight (v0.105), or null
-var eyes: SightView              # what your men see and don't (v0.97), or null: everything shows
-var goals: MissionView           # what the mission put on the field (v0.70), or null
-var _compound_cells := {}     # v0.44.1: its plan (tile -> char; blank tiles are open field)
+var lights: FieldLights          # lamps and flares on a night fight, or null
+var eyes: SightView              # what your men see and don't, or null: everything shows
+var goals: MissionView           # what the mission put on the field, or null
+var _compound_cells := {}     # its plan (tile -> char; blank tiles are open field)
 var _mast_at := Vector2i(-1, -1)   # the wall corner the comms mast stands on
-var _outpost := []            # v0.44: fort buildings planned around the field (see _plan_outpost)
+var _outpost := []            # fort buildings planned around the field (see _plan_outpost)
 var _tweens: Array[Tween] = []   # effects in flight (killed when the field is rebuilt)
-var _roots_mats := {}         # pine-root material name -> its cut-out version, or null (v0.43.1)
-## The landing that opens a field battle (v0.47; Casper, Dec 21): the
-## gunship hovers beside the field and the detachment jumps out and runs to
-## its places. `drop` is set while it plays; `landed` fires when it is over.
+var _roots_mats := {}         # pine-root material name -> its cut-out version, or null
+## The landing that opens a field battle: the gunship hovers beside the field
+## and the detachment jumps out and runs to its places. `drop` is set while it
+## plays; `landed` fires when it is over.
 signal landed
 var drop: DropOff
-var lull: Lull                 # v0.173: idle fire, a man who looks his rifle over
-var aim: AimCam               # v0.53.1: the over-the-shoulder aim view and the kill shot
+var lull: Lull                 # idle fire, a man who looks his rifle over
+var aim: AimCam               # the over-the-shoulder aim view and the kill shot
 var _berth := Rect2()         # where their shuttle stands, out over the edge of the field (MissionView.berth)
 var _lz := {}                 # where she comes down (DropOff.zone), or {} for the old fly-over
 var _grid: Array = []
-var fx: BattleFx              # v0.61: flashes, sparks, burns and smoke
-var close: CloseFx            # v0.99: a vibrosword's cuts, a boot into a droid
-var rules: Node               # v0.61: battle.gd, for what is cover and who can see whom
+var fx: BattleFx              # flashes, sparks, burns and smoke
+var close: CloseFx            # a vibrosword's cuts, a boot into a droid
+var rules: Node               # battle.gd, for what is cover and who can see whom
 var _tall_things := {}        # grid cell -> the rock, tree or slab standing on it (_cover has the low ones)
-var field: FieldProps         # what this world's cover is made of, and what stands beside the field (v0.78)
+var field: FieldProps         # what this world's cover is made of, and what stands beside the field
 var _pointed := Vector2i(-1, -1)   # the tile under his mouse
 var _doomed: Array = []       # cover that goes when the next blast reaches it
 var _was := {}                # where the player had the camera before that
@@ -249,7 +249,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	_berth = MissionView.berth(mission)
 	var town := CityView.town(mission) if not indoor else ""
 	if town != "":
-		# (v0.118) Streets all round, level from one end to the other.
+		# Streets all round, level from one end to the other.
 		CityView.level(mission, _noise, cols, rows)
 		_floors = CityView.floors(mission)
 		_plated = 0.0
@@ -262,8 +262,8 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_level_berth()
 		_plan_decks(mission.map.decks)
 	_compound_cells = compound.get("cells", {}) if not compound.is_empty() else {}
-	# Where the gunship lands the detachment (v0.47): beside the field, level
-	# with their places. Nothing is built or grown on that ground.
+	# Where the gunship lands the detachment: beside the field, level with their
+	# places. Nothing is built or grown on that ground.
 	_grid = grid
 	if not indoor and CineLaat.style() == "full" and not SoiFight.on(rules) and not RidgeFight.on(rules):
 		var sum := 0.0
@@ -293,7 +293,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	_scenery.add_child(ground)
 	scars = null
 	if ground.material_override is ShaderMaterial:
-		# v0.62: a field that has seen fighting before. scar() adds to it.
+		# A field that has seen fighting before. scar() adds to it.
 		scars = GroundScars.new()
 		var g: Dictionary = MapLand.WORLDS.get(_world, {})
 		var n: Array = g.get("war", [13, 9, 3])
@@ -314,9 +314,9 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		tv.build(dug, func(x: float, z: float) -> float: return Terrain.land(_noise, x, z, _flat), rng, func(at: Vector2) -> bool:
 			var c := dug.tile(at.x, at.y)
 			return c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows and int(grid[c.x][c.y]) != 0)
-	# v0.55: the field stands under the sky the gunship came down through
-	# (CineWeather): its time of day, and whatever is falling. v0.59: a real
-	# sky with the world's own light and haze (MapLook).
+	# The field stands under the sky the gunship came down through (CineWeather):
+	# its time of day, and whatever is falling. It is a real sky with the world's
+	# own light and haze (MapLook).
 	var look_name := CineWeather.look_for(planet_id)
 	var sky_look := CineWeather.look(look_name)
 	var land := MapLook.row(_world, look_name)
@@ -517,7 +517,7 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 		ColdView.build(self, d, grid, units)
 		return
 	_clear()
-	_world = "ship"   # boarding decks: security and pilot droids (v0.39.2)
+	_world = "ship"   # boarding decks: security and pilot droids
 	_planet = ""
 	cols = grid.size()
 	rows = grid[0].size()
@@ -540,7 +540,7 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 				n.position = cell_pos(c)
 				_scenery.add_child(n)
 				_cover[c] = n
-	# (v0.130: the attack shuttle that set them down, where the gunship was.)
+	# (The attack shuttle that set them down is parked in the hangar.)
 	_deck.merge(DeckLook.dress(d, _scenery, DeckLook.parked_shuttle()))
 	for i in d.doors.size():
 		_door_open.append(false)
@@ -629,9 +629,8 @@ func escape(u: Dictionary) -> float:
 	return 1.0
 
 
-## Leave a mark on the ground at a point (v0.62): "scorch" for a grenade or
-## a blaster burn, "crater" for a shell; size in metres. Nothing happens
-## aboard a ship.
+## Leave a mark on the ground at a point: "scorch" for a grenade or a blaster
+## burn, "crater" for a shell; size in metres. Nothing happens aboard a ship.
 func scar(at: Vector3, size := 1.6, kind := "scorch") -> void:
 	if scars != null:
 		scars.stamp(at, size, kind)
@@ -729,8 +728,8 @@ func _muddy() -> bool:
 	return _world != "ship" and float((Terrain.GROUND.get(_world, {}) as Dictionary).get("mire", 0.0)) > 0.0
 
 
-## Scenery around the edges. v0.62: the country out to the horizon and the
-## world's landmarks are MapLand's; here are the trees and boulders between.
+## Scenery around the edges. The country out to the horizon and the world's
+## landmarks are MapLand's; here are the trees and boulders between.
 func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) -> void:
 	var trees: Array = _dress.get("trees", [])
 	var land := MapLand.has(_world)
@@ -784,9 +783,9 @@ func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) 
 		_scenery.add_child(n)
 
 
-## Casper's environment packs on an outdoor field (v0.33): rocky outcrops and
-## rock fields around the edges, plants for the world, pebbles and the odd
-## succulent between the cells.
+## The environment packs on an outdoor field: rocky outcrops and rock fields
+## around the edges, plants for the world, pebbles and the odd succulent
+## between the cells.
 func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
 	if not EnvProps.has(EnvProps.ROCKS.outcrop_a) or _dress.get("cover", "") != "rock" or not _floors.is_empty():
 		return
@@ -842,10 +841,10 @@ func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
 			_scenery.add_child(n)
 
 
-## Pine roots (v0.43.1, Casper: "yeah do that"): the scan is a disc of black
-## forest soil with the roots in it, which read as a dark blob on the textured
-## ground. <clump>_cut.png is the same scan, lightened, with the soil made
-## transparent, so only the roots and twigs show on the ground around them.
+## Pine roots: the scan is a disc of black forest soil with the roots in it,
+## which reads as a dark blob on the textured ground. <clump>_cut.png is the
+## same scan, lightened, with the soil made transparent, so only the roots and
+## twigs show on the ground around them.
 func _cut_soil(n: Node3D) -> void:
 	if n == null:
 		return
@@ -922,9 +921,9 @@ func _pillar(rng: RandomNumberGenerator, h: float) -> Node3D:
 	return outer
 
 
-## The cover that belongs to this world (v0.78). Two tiles of it side by side
-## become one piece two tiles long: `_cover` / `_tall_things` then have the
-## same node for both.
+## The cover that belongs to this world. Two tiles of it side by side become
+## one piece two tiles long: `_cover` / `_tall_things` then have the same node
+## for both.
 func _lay_cover(rng: RandomNumberGenerator, grid: Array, built: Dictionary) -> void:
 	var up: Dictionary = rules.lift if rules != null else {}
 	var decks: Dictionary = rules.decks if rules != null else {}
@@ -987,9 +986,9 @@ func _keep_tall(rng: RandomNumberGenerator) -> bool:
 
 
 ## Half cover on a cell: a scanned boulder (or crates and barrels indoors and
-## in cities), about waist high and no wider than the cell. v0.44: the fort's
-## barricades around a droid compound, lab consoles on Kamino, cafe benches
-## in the cities.
+## in cities), about waist high and no wider than the cell. Around a droid
+## compound the fort's barricades, on Kamino lab consoles, in the cities cafe
+## benches.
 func _make_cover(rng: RandomNumberGenerator, c := Vector2i(-99, -99)) -> Node3D:
 	if _compound_cells.has(c):
 		var crate := _kit_cover(rng)
@@ -1040,8 +1039,8 @@ func _kit_cover(rng: RandomNumberGenerator) -> Node3D:
 
 
 ## Full cover on a cell, h metres tall: a standing rock, a fir tree, or a
-## pipe column / stacked crates indoors and in cities. v0.44: a slab of the
-## fort's wall or a fence by a droid compound, a cloning tank on Kamino.
+## pipe column / stacked crates indoors and in cities. By a droid compound a
+## slab of the fort's wall or a fence, on Kamino a cloning tank.
 func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float, c := Vector2i(-99, -99)) -> Node3D:
 	if b.tall == "stump" and TrenchView.has():
 		return TrenchView.trunk(["trunk_mid", "trunk_thin", "trunk_high", "trunk_tall"][rng.randi() % 4], rng)
@@ -1102,7 +1101,7 @@ func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float, c := Vector2i(-9
 	return null
 
 
-# ---------------------------------------------------------------- Casper's Sketchfab packs (v0.44)
+# ---------------------------------------------------------------- the Sketchfab packs
 
 ## Within three tiles of the droid compound (and not inside it).
 func _near_compound(c: Vector2i) -> bool:
@@ -1177,8 +1176,8 @@ func _cafe(rng: RandomNumberGenerator) -> Node3D:
 func _plan_outpost(rng: RandomNumberGenerator) -> Array:
 	var out := []
 	var n: int = int(_dress.get("base", 0)) if EnvProps.has_prop("fort") else 0
-	# v0.80: with camps, yards and wrecks round the field (_plan_sets) the big
-	# buildings are fewer and stand behind those.
+	# With camps, yards and wrecks round the field (_plan_sets) the big buildings
+	# are fewer and stand behind those.
 	var back := 0.0
 	if FieldProps.has(_world):
 		n = mini(n, 3)
@@ -1400,8 +1399,8 @@ func _mast_cell(cells: Dictionary) -> Vector2i:
 	return best
 
 
-## v0.44.1: the ground under the compound is levelled (the same pads as the
-## fort buildings around the field), so its floors and walls sit flat.
+## The ground under the compound is levelled (the same pads as the fort
+## buildings around the field), so its floors and walls sit flat.
 func _level_compound() -> void:
 	for r in _rects:
 		if (r as Rect2i).size != Vector2i.ZERO:
@@ -1465,9 +1464,9 @@ func _level_berth() -> void:
 	_noise.set_meta("pads", pads)
 
 
-## Ship interior from Quaternius's sci-fi kit (v0.33): deck plates, bulkheads
-## with a cable run along the top on the far side, corner columns, consoles,
-## barrels and wall lights. False when the kit isn't there.
+## Ship interior from Quaternius's sci-fi kit: deck plates, bulkheads with a
+## cable run along the top on the far side, corner columns, consoles, barrels
+## and wall lights. False when the kit isn't there.
 func _build_ship_interior(grid: Array, rng: RandomNumberGenerator) -> bool:
 	if not EnvProps.has(EnvProps.KIT):
 		return false
@@ -1620,8 +1619,8 @@ func _add_unit(u: Dictionary) -> void:
 	else:
 		rig = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false), "radio" if u.get("kind", "") == "radio" else DroidRig.kind_for(u.t), DroidRig.variant_for(u.t, _world, _planet)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t), not u.get("unarmed", false))
 	if rig is TrooperRig:
-		(rig as TrooperRig).anim_set = "loco"   # Casper's rifle locomotion pack (v0.32)
-		# Officers carry a DC-17 and move with the pistol pack (v0.53).
+		(rig as TrooperRig).anim_set = "loco"   # the rifle locomotion pack
+		# Officers carry a DC-17 and move with the pistol pack.
 		# (What else a man has in his hands comes with his look: Guns.carried.)
 		(rig as TrooperRig).sidearm = not droid and String(u.t.get("rank", "")) in OFFICER_RANKS and (rig as TrooperRig).gun == ""
 	node.add_child(rig)
@@ -1856,7 +1855,7 @@ func update_unit(u: Dictionary, selected: bool) -> void:
 	v.ring.scale = Vector3.ONE * (1.25 if selected else 1.0)
 	if v.rig is DroidekaRig and int(v.get("shots", 0)) <= 0:
 		_set_bubble(u, float(u.get("bubble", 0)) / maxf(1.0, float(u.get("bubble_max", 1))))
-	# Badly hurt, he limps (v0.53).
+	# Badly hurt, he limps.
 	if v.rig is TrooperRig:
 		(v.rig as TrooperRig).hurt = u.hp > 0 and u.hp * 3 <= int(u.max_hp) and int(u.max_hp) > 1
 	# The foes may have moved: he turns to them, or takes his cover another way.
@@ -1944,7 +1943,7 @@ func _look_in(p: Vector3, near: float, seconds: float) -> void:
 	after(seconds, func(): look_from(dist, steep))
 
 
-## Who moves this unit's figure (v0.61), or null for a turret.
+## Who moves this unit's figure, or null for a turret.
 func fighter(u: Dictionary) -> Fighter:
 	return _units.get(u.t.uid, {}).get("fighter")
 
@@ -1957,10 +1956,10 @@ func move_unit(u: Dictionary, path: Array, delay := 0.0, dash := false, going_on
 	return f.move(path, delay, dash, going_on) if f != null else 0.0
 
 
-## A droid's walk where your men don't see all of it (v0.97): seen[i] says
-## whether it shows on path[i]. It starts one tile before it comes out and
-## goes on for one more once it is out of sight; the rest it just is there.
-## The camera gets to it before it steps out.
+## A droid's walk where your men don't see all of it: seen[i] says whether it
+## shows on path[i]. It starts one tile before it comes out and goes on for one
+## more once it is out of sight; the rest it just is there. The camera gets to
+## it before it steps out.
 func walk_in_dark(u: Dictionary, path: Array, seen: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	var v: Dictionary = _units.get(u.t.uid, {})
 	var f := fighter(u)
@@ -2237,9 +2236,9 @@ func has_room(p: Vector3, who: Dictionary) -> bool:
 
 
 ## The way a shot between these two goes, as they stand on the field and not
-## on the grid (v0.80.2): {from: the shooter's feet, to: his foe's, up: how high
-## on him it lands, clear}. Whoever stands badly for it shifts a little, or
-## leans out further, until nothing solid is in between.
+## on the grid: {from: the shooter's feet, to: his foe's, up: how high on him it
+## lands, clear}. Whoever stands badly for it shifts a little, or leans out
+## further, until nothing solid is in between.
 func shot_line(u: Dictionary, target: Dictionary) -> Dictionary:
 	var f := fighter(u)
 	var tf := fighter(target)
@@ -2402,7 +2401,7 @@ func gun_sound(u: Dictionary, stun := false) -> Array:
 		return ["blaster_sniper" if u.side == Game.CIS else "sniper_rifle", 0.0]
 	if rig is TrooperRig and Guns.LIST.has((rig as TrooperRig).gun):
 		return (Guns.LIST[(rig as TrooperRig).gun].sound as Array).duplicate()
-	# (Casper's own two, v0.55: a clone's rifle, a droid's E-5.)
+	# (A droid's E-5, a clone's rifle.)
 	return ["blaster_light", 0.0] if u.side == Game.CIS else ["blaster_clone", 2.0]
 
 
@@ -2655,8 +2654,8 @@ func _miss_place(u: Dictionary, target: Dictionary, from: Vector3, runs := false
 	return [wall.position, "cover"] if not wall.is_empty() else [p, ends]
 
 
-## A clone hit and still standing flinches away from the shot (v0.53, Casper's
-## melee pack reactions), then goes back to what he was doing.
+## A clone hit and still standing flinches away from the shot (the melee pack's
+## reactions), then goes back to what he was doing.
 func flinch(target: Dictionary, from: Vector3) -> void:
 	var tv: Dictionary = _units.get(target.t.uid, {})
 	if tv.is_empty() or target.hp <= 0:
@@ -2681,7 +2680,7 @@ func flinch(target: Dictionary, from: Vector3) -> void:
 
 
 ## The fight is won: the clones still standing cheer, each in his own way and
-## not all at once (v0.53).
+## not all at once.
 func cheer(units: Array) -> void:
 	var clips := ["melee/battlecry", "melee/chest_thump", "gest/happy_hand", "gest/hard_nod", "melee/battlecry"]
 	var i := randi() % clips.size()
@@ -2701,7 +2700,7 @@ func cheer(units: Array) -> void:
 				grunt(u, "cheer"))
 
 
-## The droids have won it: a few of those left standing gloat (v0.58).
+## The droids have won it: a few of those left standing gloat.
 func gloat(units: Array) -> void:
 	var left := units.filter(func(u): return u.side == Game.CIS and u.hp > 0 and _heard(u))
 	left.shuffle()
@@ -2709,9 +2708,8 @@ func gloat(units: Array) -> void:
 		grunt(left[i], "cheer", 0.0, 0.3 + 0.55 * i)
 
 
-## Someone speaks up on the field, from where he stands: a clone grunts
-## (v0.56; Casper: "hummings and grunting") and a droid hums in its own metal
-## voice (v0.58; Casper: "give them robot humms and that for in combat").
+## Someone speaks up on the field, from where he stands: a clone grunts and a
+## droid hums in its own metal voice.
 ## family: ready, go, heave, hurt, down, groan, relief, cheer (voice.gd);
 ## droids also have order, spot, panic, zap and chat. Asking for a noise his
 ## kind doesn't make is fine: nothing is heard.
@@ -3122,8 +3120,7 @@ func gesture(u: Dictionary, clip: String, speed := 1.0) -> void:
 
 ## push: the way he is thrown (metres a second); blown: by an explosion. A bolt
 ## and he goes limp, whoever he is (Ragdoll); an explosion throws a man and blows
-## a droid to bits (DroidWreck). (Casper, Dec 28: "Clones and droids "B" option
-## but the droids blow to bits if you use explosives".)
+## a droid to bits (DroidWreck).
 func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 	var v: Dictionary = _units[u.t.uid]
 	if v.get("fallen", false):
@@ -3172,7 +3169,7 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 	if limp:
 		_goes_limp(u, v, push, blown, off)
 		return
-	# A droid comes to pieces, and the pieces stay on the field (v0.61).
+	# A droid comes to pieces, and the pieces stay on the field.
 	if v.rig is DroidRig and (v.rig as DroidRig).body != null:
 		var wreck := DroidWreck.from_rig(v.rig, _fx, push, blown, ground_height)
 		if wreck != null:
@@ -4030,7 +4027,7 @@ func _flyby() -> void:
 		tw.tween_callback(f.queue_free)
 
 
-# ================================================================ the action bar's effects (Casper, Dec 18)
+# ================================================================ the action bar's effects
 
 ## Run f after delay seconds (battle.gd schedules the beats of a move that
 ## draws overwatch fire this way).
@@ -4097,7 +4094,7 @@ const WALL_COL := Color("8a8273")
 
 
 ## Walls, floors and doors of a droid compound (Compound.place cells). What it
-## all looks like is CompoundKit's (v0.91).
+## all looks like is CompoundKit's.
 func _build_compound(cells: Dictionary, doors: Array) -> void:
 	_mast_at = _mast_cell(cells)
 	CompoundKit.build(self, _scenery, _world, cells, doors)
@@ -4111,8 +4108,8 @@ func _room_tile(cells: Dictionary, c: Vector2i) -> bool:
 	return String(cells.get(c, "")) in [".", "c", "T", "V", "D", "X"]
 
 
-## A wall's height: cut low on the camera side of a room (XCOM cutaway);
-## v0.44.1: the tall walls around a vault rise into a strongroom.
+## A wall's height: cut low on the camera side of a room (XCOM cutaway); the
+## tall walls around a vault rise into a strongroom.
 func _wall_h(cells: Dictionary, c: Vector2i) -> float:
 	var h := _wall_height(cells, c)
 	if h < WALL_H:
@@ -4127,8 +4124,8 @@ func _wall_h(cells: Dictionary, c: Vector2i) -> float:
 func _wall_height(cells: Dictionary, c: Vector2i) -> float:
 	if _cut_low(cells, c):
 		return WALL_LOW
-	# v0.44.1: a corner on the camera side of the building follows the cut
-	# wall beside it (so odd outlines don't leave tall posts in the way).
+	# A corner on the camera side of the building follows the cut wall beside it
+	# (so odd outlines don't leave tall posts in the way).
 	if not cells.has(c + Vector2i(0, 1)):
 		for d in [Vector2i.LEFT, Vector2i.RIGHT]:
 			if String(cells.get(c + d, "")) == "#" and _cut_low(cells, c + d):
@@ -4189,8 +4186,8 @@ func _make_door(d: Dictionary) -> Dictionary:
 	return {"left": left, "right": right, "lamp": lamp, "light": light, "open": false, "state": ""}
 
 
-## v0.44: the science lab's door (Desant_Art), its frame stretched to the
-## tile and the wall's height; a vault door's leaves are rust red.
+## The science lab's door (Desant_Art), its frame stretched to the tile and the
+## wall's height; a vault door's leaves are rust red.
 func _lab_door(d: Dictionary, holder: Node3D) -> Dictionary:
 	var door := EnvProps.prop("lab", "Door", Color(0.72, 0.7, 0.66))
 	if door == null:
@@ -4205,7 +4202,7 @@ func _lab_door(d: Dictionary, holder: Node3D) -> Dictionary:
 	var h := 2.45
 	door.scale = Vector3(CELL / maxf(s.x, 0.01), h / maxf(s.y, 0.01), 0.3 / maxf(s.z, 0.01))
 	holder.add_child(door)
-	# (v0.91: its frame in the building's own steel, not the pack's yellow)
+	# (its frame in the building's own steel, not the pack's yellow)
 	var frame := inner.get_node_or_null("Frame") as MeshInstance3D
 	if frame != null:
 		frame.material_override = CompoundKit.mat(_world, "frame")
@@ -4517,7 +4514,7 @@ func strafe(cells: Array, hits: Array) -> float:
 
 
 ## A Separatist gun turret: a squat base, a head that turns, twin barrels, a
-## red eye. (Procedural until Casper has a model for one.)
+## red eye. (Built from simple shapes when the model isn't there.)
 class TurretRig extends Node3D:
 	var state := 0
 	var _head: Node3D
@@ -4579,8 +4576,8 @@ class TurretRig extends Node3D:
 		_eye.position = Vector3(0, 0.12, 0.43)
 		_head.add_child(_eye)
 
-	## Casper's DF.9 turret (v0.44, judpro): the column fits the tile, the
-	## head kicks back when it fires, and a lamp on the head shows whose it is.
+	## The DF.9 turret (judpro): the column fits the tile, the head kicks back when
+	## it fires, and a lamp on the head shows whose it is.
 	func _build_model() -> bool:
 		var m := EnvProps.prop("turret", "Turret")
 		if m == null:

@@ -1,13 +1,13 @@
 class_name ShipDeck
 extends RefCounted
-## Part 6 (boarding): the inside of a crippled Separatist ship, laid out on
-## the battle grid and built from ThisisBranden's spaceship modules pack
+## Boarding: the inside of a crippled Separatist ship, laid out on the battle
+## grid and built from ThisisBranden's spaceship modules pack
 ## (https://thisisbranden.itch.io/spaceship-modules).
 ##
 ## The kit is made of 8 m modules. At scale 0.85 one module is exactly four
 ## battle tiles: three tiles of floor, then one tile that is wall or a door
 ## before the next module. Which module is what comes from the ship's own map
-## (DeckPlans, v0.137; until then every ship was one straight corridor).
+## (DeckPlans).
 ##
 ## plan() only works out the layout (tiles, doors, rooms, where things are);
 ## build() makes the 3D deck from it, with the roof and the top of every wall
@@ -272,8 +272,7 @@ static func _hangar(d: Dictionary, at: Vector2i, open: Dictionary, sealed: bool,
 	d.exits = exits
 	d.rooms.append({"kind": "hangar", "cells": _cells(o.x, o.y, o.x + 10, o.y + 10), "door": exits[0], "name": ROOM_NAMES.hangar})
 	# The attack shuttle stands at the stern, where she set you down, and
-	# nobody can stand under her. (Until v0.130 it was the gunship that was
-	# parked on these squares, which is why the prop is still called "laat".)
+	# nobody can stand under her. (The prop is called "laat" all the same.)
 	for x in range(0, 5):
 		for y in range(3, 8):
 			d.grid[o.x + x][o.y + y] = WALL

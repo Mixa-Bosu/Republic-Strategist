@@ -25,7 +25,7 @@ assets/models/recusant_*.jpg.import
 local_music/*
 !local_music/README.md
 
-# Casper's raw animation FBX files: tools/bake_anims.gd bakes them into
+# The raw animation FBX files: tools/bake_anims.gd bakes them into
 # assets/anims. Only the baked libraries go in the repo.
 anim_src/
 
@@ -34,24 +34,24 @@ assets/env/**/*.jpg
 assets/env/**/*.png
 assets/env/**/*.jpg.import
 assets/env/**/*.png.import
-# ...but not our own cut-out pine roots (v0.43.1)
+# ...but not our own cut-out pine roots
 !assets/env/plants/*_cut.png
 !assets/env/plants/*_cut.png.import
-# ...and the grass cards (v0.60)
+# ...and the grass cards
 !assets/env/clutter/grass.png
 !assets/env/clutter/grass.png.import
 
-# ...and the props on the battlefields, whose pictures lie beside them (v0.80)
+# ...and the props on the battlefields, whose pictures lie beside them
 !assets/env/field/*.jpg
 !assets/env/field/*.png
 !assets/env/field/*.jpg.import
 !assets/env/field/*.png.import
 
-# ...and the bunks' own paint (v0.230)
+# ...and the bunks' own paint
 !assets/env/props/ship/bunk_paint.jpg
 !assets/env/props/ship/bunk_paint.jpg.import
 
-# ...and what the trenches on Mimban are made of (v0.236)
+# ...and what the trenches on Mimban are made of
 !assets/env/trench/*.jpg
 !assets/env/trench/*.jpg.import
 

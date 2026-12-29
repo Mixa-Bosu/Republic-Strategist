@@ -1,10 +1,9 @@
 class_name GroundScars
 extends RefCounted
-## What the fighting does to the ground (v0.62): craters, burnt patches and
-## tread marks, drawn into one picture that the ground shader reads
-## (red = burnt, green = height, blue = fresh broken earth). Old ones are
-## there when you land; stamp() adds a new one at any time, for the price of
-## one small texture upload.
+## What the fighting does to the ground: craters, burnt patches and tread marks,
+## drawn into one picture that the ground shader reads (red = burnt, green =
+## height, blue = fresh broken earth). Old ones are there when you land; stamp()
+## adds a new one at any time, for the price of one small texture upload.
 
 const SHEET := "res://assets/ground/scars.png"
 const PIX := 1024                 # the picture, square

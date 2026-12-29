@@ -1,8 +1,8 @@
 class_name Guns
 extends RefCounted
-## Every blaster a clone can carry (v0.150): its model, where a hand goes on
-## it, and how he holds it for each way of moving. The holds are worked out by
-## GunHold; the DC-15S is not in here, its clips are the rifle pack's own.
+## Every blaster a clone can carry: its model, where a hand goes on it, and how
+## he holds it for each way of moving. The holds are worked out by GunHold; the
+## DC-15S is not in here, its clips are the rifle pack's own.
 ##
 ## Places on a gun are in its own space (barrel along -Z, top up +Y, his right
 ## +X), in metres for a man of 1.8 m. A hand on it: `at` where the middle of
@@ -66,8 +66,8 @@ const BY_BARREL := {"at": Vector3(-0.040, 0.070, 0.07), "fingers": Vector3(-0.51
 
 const LIST := {
 	# The DC-17 in both hands: his right high up on the grip, his left closed
-	# round it from the other side. (Until v0.150 his fist sat 2 cm lower, on
-	# the bottom of the grip; Casper: "too low and doesn't sit right".)
+	# round it from the other side. (On the bottom of the grip, 2 cm lower, his fist
+	# doesn't sit right.)
 	"dc17": {"file": "dc17", "small": true, "main": "grip", "burst": {"n": 2, "gap": 0.17}, "sound": ["blaster_pistol", 0.0], "follow": 30.0, "rise": 11.0, "back": 0.035, "raise": 0.34,
 		"grip": Vector3(0.0, -0.038, 0.058), "muzzle": Vector3(0.0, 0.022, -0.166),
 		"hands": {
@@ -151,8 +151,8 @@ const HOLDS := {
 		"jump": {"at": Vector3(-0.150, -0.235, 0.290), "way": Vector3(0.40, 0.84, 0.36), "up": Vector3(0.31, 0.93, -0.20), "elbow": Vector3(-0.85, -0.48, -0.22), "main": "high", "both": 0.0, "swap": 0.45},
 		# Up across his chest, clear of everybody (just off the wall).
 		"port": {"at": Vector3(-0.128, -0.274, 0.268), "way": Vector3(0.411, 0.845, 0.342), "up": Vector3(0.31, 0.93, -0.20), "elbow": Vector3(-0.85, -0.48, -0.22), "elbow_o": Vector3(0.39, -0.86, 0.34), "main": "high", "time": 0.6, "swap": 0.45, "out": 0.6},
-		# Across him on its side: he looks down at its power pack and knocks it
-		# home with his left palm (Casper: "what is he doing there too?").
+		# Across him on its side: he looks down at its power pack and knocks it home
+		# with his left palm.
 		"check": {"at": Vector3(-0.121, -0.305, 0.254), "way": Vector3(0.850, 0.241, 0.468), "up": Vector3(0.55, 0.44, -0.71), "elbow": Vector3(-0.92, -0.35, 0.15), "elbow_o": Vector3(0.69, -0.55, 0.47), "main": "high", "other": "pack", "look": 0.9, "time": 0.62, "out": 0.62, "sway": 1.7,
 			"pats": [[0.62, 0.0], [0.82, 0.13], [0.92, -0.003], [1.16, 0.0]], "tips": [[0.66, 0.0], [0.88, 3.0], [0.98, -7.0], [1.22, -1.5], [1.45, 0.0]], "knock": 0.92},
 		# Upright at his side, his hand round it where it balances; and stood on
@@ -161,13 +161,11 @@ const HOLDS := {
 		"stand": {"at": Vector3(-0.38, -1.065, 0.09), "way": Vector3(-0.107, 1.0, -0.143), "up": Vector3(-0.13, 0.0, -0.99), "deck": Vector3(-0.363, 0.005, -0.024), "foot": Vector3(0.0, 0.045, 0.391), "main": "up", "both": 0.0, "elbow": Vector3(-0.52, -0.15, -0.84), "swap": 0.5, "out": 0.7},
 		"aim": {"at": Vector3(0.055, -0.045, 0.30), "way": Vector3(0.74, 0.0, 0.67), "elbow": Vector3(-0.85, -0.50, -0.20), "sway": 0.3},
 	},
-	# Both up, side by side, a fist either side of his chin: that is how a man
-	# has a pair of them whatever he does (Casper: "they usually hold them upright
-	# in parallel ... dont make them stiff", and then "make it so that's the
-	# default hold position / rest position": Rex and the ARCs in The Clone Wars).
-	# They come after his chest on a soft spring and nod over his fists, his
-	# shoulders bounce and his elbows go with his legs. The right one is a little
-	# higher than the left: no two hands are alike.
+	# Both up, side by side, a fist either side of his chin: that is how a man has
+	# a pair of them whatever he does, as Rex and the ARCs in The Clone Wars. They
+	# come after his chest on a soft spring and nod over his fists, his shoulders
+	# bounce and his elbows go with his legs, so he isn't stiff. The right one is a
+	# little higher than the left: no two hands are alike.
 	"twin": {
 		"rest": {"at": Vector3(-0.246, 0.026, 0.232), "way": Vector3(0.02, 0.985, 0.14), "up": Vector3(0.0, 0.14, -1.0), "elbow": Vector3(-0.42, -0.90, -0.10), "turned": -7.0, "steady": 0.2, "follow": 0.35, "time": 0.44, "out": 0.42,
 			"loose": 15.0, "nod": 160.0, "sway": 2.6, "eases": 1.0, "hop": 0.5, "pump": Vector2(3.0, 0.0),
@@ -194,9 +192,9 @@ const HOLDS := {
 		"aim": {"at": Vector3(-0.155, -0.02, 0.47), "way": Vector3(0.0, 0.0, 1.0), "sight": Vector3(0.0, 0.0, 1.0)},
 	},
 	# At his right hip, outside of it and ahead of it, the barrels across to his
-	# left: until v0.157 they lay in his thighs (Casper: "Walking with the z6 it
-	# clips through his leg, same with firing it"). His back leans away from it
-	# and turns after it, as a man's does with that much in his arms.
+	# left. Any closer in and they go through his thighs as he walks and fires. His
+	# back leans away from it and turns after it, as a man's does with that much in
+	# his arms.
 	"z6": {
 		"rest": {"at": Vector3(-0.240, -0.369, 0.273), "way": Vector3(0.86, -0.35, 0.37), "up": Vector3(0.07, 0.98, -0.18), "lean": Vector3(-12.0, 2.0, -4.9), "elbow": Vector3(-0.92, -0.01, -0.38), "elbow_o": Vector3(0.23, -0.97, 0.11)},
 		"walk": {"at": Vector3(-0.241, -0.314, 0.276), "way": Vector3(0.85, -0.26, 0.46), "up": Vector3(0.07, 0.99, -0.14), "lean": Vector3(-20.3, -27.3, -1.5), "elbow": Vector3(-0.90, -0.31, -0.30), "elbow_o": Vector3(0.93, -0.27, -0.24), "swing": Vector3(0.014, -0.005, -0.011), "tip": -3.3},
@@ -231,13 +229,11 @@ const HOLDS := {
 
 # ================================================================ who carries what
 
-## The blasters by name (Casper, Dec 23: "I want to be able to unlock a few
-## blasters for the guys to use"). weapon: how a fight counts it (Battle
-## RANGE_MOD, CRIT_BASE; Abilities.CONE). dmg, range: on top of his own.
-## perk: the project of Pte Vale's that opens it. The DC-15A is bought man by
-## man (GearShop "gun_dc15a"); two pistols come with the ARC class and the Z-6
-## with the Heavy class. In the lockers "dc15s" is the carbine, picked; in a
-## look it is "".
+## The blasters by name. weapon: how a fight counts it (Battle RANGE_MOD,
+## CRIT_BASE; Abilities.CONE). dmg, range: on top of his own. perk: the project
+## of Pte Vale's that opens it. The DC-15A is bought man by man (GearShop
+## "gun_dc15a"); two pistols come with the ARC class and the Z-6 with the Heavy
+## class. In the lockers "dc15s" is the carbine, picked; in a look it is "".
 const NAMES := {"": "DC-15S carbine", "dc15s": "DC-15S carbine", "dc15a": "DC-15A rifle", "twin": "Two DC-17 pistols", "z6": "Z-6 rotary cannon", "dc17": "DC-17 pistol"}
 const SHORT := {"": "DC-15S", "dc15s": "DC-15S", "dc15a": "DC-15A", "twin": "Two DC-17s", "z6": "Z-6", "rps6": "RPS-6", "dc17": "DC-17"}
 const FIGHTS := {
@@ -287,8 +283,7 @@ static func carried(t: Dictionary) -> String:
 const OFFICERS := ["2lt", "lieutenant", "captain", "major", "commander", "marshal"]
 
 
-## The RPS-6 on his back is for an ordnance man (Casper: "can be carried by
-## ordinance only so it replaces the grenade").
+## The RPS-6 on his back is for an ordnance man only, in place of his grenade.
 static func tube_ok(t: Dictionary) -> bool:
 	return Classes.of(t) == "ordnance" or String(Cast.info(String(t.get("cast", ""))).get("body", {}).get("back", "")) == "rocket"
 

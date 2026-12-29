@@ -1,10 +1,8 @@
 class_name Training
 extends RefCounted
-## Men learn their class aboard. Casper, Dec 22: "At the start let's have just
-## the basic class of infantry unlocked, people with existing classes keep
-## theirs but it means anyone new you bring in from kamino can only be that
-## class", and, asked how they get another one, he picked "All infantry, train
-## aboard": they always arrive as infantry and take a few turns to learn.
+## Men learn their class aboard. Infantry is the only class at the start:
+## everybody new from Kamino arrives as infantry and takes a few turns to learn
+## another. Men who already have a class keep it.
 ##
 ##   which    any class you've unlocked (Handbooks), ARC and Commando only
 ##            from Sergeant up; clones without a tracker role only

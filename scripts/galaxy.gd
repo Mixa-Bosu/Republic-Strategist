@@ -128,7 +128,7 @@ const SHOP := [
 	{"id": "armour", "name": "Prototype armour", "cost": 350, "standing": 3, "about": "All clones aboard: +1 health, permanent"},
 ]
 
-## Ship fittings (three per ship since v0.64: see fittings.gd for the rules).
+## Ship fittings (three per ship: see fittings.gd for the rules).
 ##   slot:  "off" = weapon, "def" = defence, "util" = special
 ##   tier:  its level; levels 2 and 3 need research
 ##   cost:  what one ship pays for it (credits)
@@ -205,7 +205,7 @@ const MODULES := {
 	"sensors": {"name": "Long-range sensors", "slot": "util", "tier": 1, "cost": 220, "start": true, "about": "Pirate attacks: half"},
 	"hyperdrive": {"name": "Hyperdrive", "slot": "util", "tier": 1, "cost": 250, "start": true, "about": "25% faster in hyperspace."},
 	"recovery": {"name": "Recovery bay", "slot": "util", "tier": 1, "cost": 260, "start": true, "about": "Collects escape pods in battle"},
-	# Rough space (part 4): each one answers one kind of terrain.
+	# Rough space: each one answers one kind of terrain.
 	"deflectors": {"name": "Rock deflectors", "slot": "util", "tier": 1, "cost": 260, "start": true, "icon": "deflectors",
 		"fx": {"rock_safe": 1.0}, "about": "Asteroid fields: no damage, 85% speed"},
 	"nebsensors": {"name": "Nebula sensors", "slot": "util", "tier": 1, "cost": 240, "start": true, "icon": "nebsensors",
@@ -217,7 +217,7 @@ const MODULES := {
 	"smuggler_hold": {"name": "Smuggler's hold", "slot": "util", "tier": 1, "cost": 250, "dark": true, "about": "Customs searches: find nothing"},
 }
 const SLOT_NAMES := {"off": "Weapon", "def": "Defence", "util": "Special"}
-## Modules from before part 3 and what they became.
+## Module names in old saves and what they became.
 const OLD_MODULES := {"guns": "turbolaser_2", "plating": "plating_2"}
 
 ## Ship abilities in space battles. Your captains use them on their own when
@@ -304,9 +304,8 @@ const FORMATIONS := {
 
 
 ## Where each ship of a formation sits, biggest first (offsets from its
-## middle, -y = further back). Roomy on purpose (Casper, v0.30: "I want the
-## ships to stay further apart, sometimes it's too close and it becomes way
-## too cluttered"): a Venator is about 390 long on this scale.
+## middle, -y = further back). Roomy on purpose, any closer looks cluttered: a
+## Venator is about 390 long on this scale.
 static func formation_slots(kind: String, n: int, spacing: float = 380.0) -> Array:
 	var out := []
 	# A battle line longer than seven ships forms two staggered rows, so it
@@ -370,9 +369,9 @@ static func module_fx(mods: Array) -> Dictionary:
 	return out
 
 
-## Separatist core worlds (Casper, v0.19): the worlds that keep the droid war
-## machine running, the way Kamino (clones) and Coruscant (the Senate) keep the
-## Republic's. Take all of them to win the war. Each one you take hurts them.
+## Separatist core worlds: the worlds that keep the droid war machine running,
+## the way Kamino (clones) and Coruscant (the Senate) keep the Republic's. Take
+## all of them to win the war. Each one you take hurts them.
 const CIS_CORE := [
 	{"id": "geonosis", "role": "Droid foundries", "short": "droid foundries", "about": "Role: droid production",
 		"effect": "If captured: droid squads cost +50%"},

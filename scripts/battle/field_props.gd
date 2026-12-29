@@ -1,7 +1,7 @@
 class_name FieldProps
 extends RefCounted
-## What stands on and round the big fields (v0.78): cover that belongs to the
-## world it is on, and camps, droid yards and wrecks beside the field.
+## What stands on and round the big fields: cover that belongs to the world it is
+## on, and camps, droid yards and wrecks beside the field.
 ## The models are in assets/env/field (Poly Haven, ambientCG and our own, CC0;
 ## the wrecks are cut from the game's own ships, CC BY, see README).
 ##

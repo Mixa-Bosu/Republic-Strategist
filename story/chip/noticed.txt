@@ -1,7 +1,6 @@
-# After the sky over Anaxes is taken (v0.50; Casper: "the separatist take
-# notice, and immediately send forces from their closest planet to retaliate,
-# you are then introduced to the defensive mechanics when it comes to space
-# battles"). {retaliate_from} is the nearest Separatist world.
+# After the sky over Anaxes is taken: the Separatists send a fleet from their
+# nearest world to take it back, and you learn to defend in a space battle.
+# {retaliate_from} is that world.
 [cine orbit ships=fleet planet=green]
 [music crew]
 [fade in 0.8]

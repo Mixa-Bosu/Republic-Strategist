@@ -1,9 +1,9 @@
 class_name CrewMood
 extends RefCounted
-## How the war is going, as the men aboard feel it (v0.93): where they'd
-## rather be, and what they'd rather talk about. After a win the mess hall
-## fills up, after a loss they keep to themselves, and when one of them is
-## hurt his mates drop in on him in the medbay.
+## How the war is going, as the men aboard feel it: where they'd rather be, and
+## what they'd rather talk about. After a win the mess hall fills up, after a
+## loss they keep to themselves, and when one of them is hurt his mates drop in
+## on him in the medbay.
 
 ## Rooms that draw every man more (or less) than they do on an ordinary day.
 const PULL := {

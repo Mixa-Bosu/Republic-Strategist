@@ -1,8 +1,8 @@
 class_name IntelConsole
 extends PanelContainer
 ## The intel feed as a little terminal at the bottom of the command room's
-## side panel (Casper, v0.19). Oldest at the top, newest at the bottom with a
-## timestamp, new lines type themselves out, and a cursor blinks at the end.
+## side panel. Oldest at the top, newest at the bottom with a timestamp, new
+## lines type themselves out, and a cursor blinks at the end.
 
 const GS := preload("res://scripts/game_state.gd")
 const MONO_PATH := "res://assets/fonts/ShareTechMono.ttf"

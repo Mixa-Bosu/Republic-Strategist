@@ -1,10 +1,10 @@
 class_name VetName
 extends Control
 ## A man who never got a name gets one before Minks writes him down (the end
-## of the Christophsis chapter; Casper: "you are forced to name them or you
-## can pick randomly generated"). The same box and the same rules as when a man
-## joins the regiment (ArmourPick, CloneNames), by itself over the room: his
-## number, a line to write on, and the dice.
+## of the Christophsis chapter): typed in or rolled at random, but he has to
+## have one. The same box and the same rules as when a man joins the regiment
+## (ArmourPick, CloneNames), by itself over the room: his number, a line to
+## write on, and the dice.
 
 signal done
 

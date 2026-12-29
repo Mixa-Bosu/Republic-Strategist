@@ -1,9 +1,9 @@
 class_name Solid
 extends Node3D
-## What a body or a bolt can't go through (v0.80.2): the walls, doors, rocks and
-## crates of a battlefield as they are drawn, not as the grid has them. The
-## fighters ask it where to stand and where to fire from, and a bolt that
-## misses ends in the first thing it meets.
+## What a body or a bolt can't go through: the walls, doors, rocks and crates of
+## a battlefield as they are drawn, not as the grid has them. The fighters ask it
+## where to stand and where to fire from, and a bolt that misses ends in the
+## first thing it meets.
 
 const LAYER := 1 << 11
 const FLOOR := 1 << 10            # the ground and all that lies flat: only what falls asks for it

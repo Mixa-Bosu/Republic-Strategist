@@ -3,9 +3,9 @@ extends RefCounted
 ## Loads your 3D models (assets/models/) and gets them ready to use:
 ## scaled, textured, arms down. Used by the holotable room and battles.
 
-const UNASSIGNED_MODELS := ["res://assets/models/clone_unassigned.glb", "res://assets/models/clone_unassigned.fbx"]   # plain trooper, no legion (Casper)
-## Casper's one-file trooper with every attachment as its own mesh: bodygroups
-## are shown and hidden in code (see Bodygroups).
+const UNASSIGNED_MODELS := ["res://assets/models/clone_unassigned.glb", "res://assets/models/clone_unassigned.fbx"]   # plain trooper, no legion
+## The one-file trooper with every attachment as its own mesh: bodygroups are
+## shown and hidden in code (see Bodygroups).
 const UNASSIGNED_ALL := ["res://assets/models/clone_unassigned_all.glb", "res://assets/models/clone_unassigned_all.fbx"]
 const TROOPER_TURN := 0.0     # degrees to spin your trooper model if it faces the wrong way
 
@@ -35,7 +35,7 @@ static func load_model(paths: Array) -> Node3D:
 static func make_trooper(height: float, variant := "") -> Node3D:
 	var scene := find_scene(UNASSIGNED_MODELS)
 	if variant.begins_with("unassigned:"):
-		# The unassigned regiment (Casper, Dec 18): one file per kit.
+		# The unassigned regiment: one file per kit.
 		var kit := String(Bodygroups.decode(variant.get_slice(":", 1)).armour)
 		var all := find_scene([Bodygroups.file_of(kit)] + UNASSIGNED_ALL)
 		if all:
@@ -126,9 +126,9 @@ static func bounds(n: Node, xf: Transform3D) -> AABB:
 ## If the model's textures weren't found, give it clean armour colours instead of grey.
 ## prefix: look for "<prefix><material>.jpg" first (the unassigned trooper's
 ## plain textures), then "<material>.jpg".
-## Materials with no texture of their own borrow another sheet. Casper: the
-## right eye uses the clone face, the ammo pouch the regular attachments sheet
-## (v0.28; it gives the dark ARF chest pouch).
+## Materials with no texture of their own borrow another sheet: the right eye
+## uses the clone face, the ammo pouch the regular attachments sheet (it gives
+## the dark ARF chest pouch).
 const MAT_ALIAS := {"right_eye": "face_clone", "ammopouch": "clone_attachments"}
 
 

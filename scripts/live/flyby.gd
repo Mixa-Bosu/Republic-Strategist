@@ -1,7 +1,6 @@
 class_name Flyby
 extends Node
 ## What flies over your head can be heard: it comes, goes past and is gone.
-## Casper (Dec 28): "theres not enough traffic flying overhead, i cant hear it".
 ## Each kind has a few recordings of a whole pass, whose loudest moment is known
 ## (PEAK): the sound is started just so far ahead that this moment falls where
 ## the ship is nearest to your ears, and it comes from where the ship is.

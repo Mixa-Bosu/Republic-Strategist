@@ -1,8 +1,8 @@
 class_name Senate
 extends RefCounted
-## Senate support (Casper, Dec 18): how much the Republic's politicians back
-## your command. The Senate decides what Coruscant and Kamino release to you,
-## so it's what your envoy spends on new ships and troops (see envoy.gd).
+## Senate support: how much the Republic's politicians back your command. The
+## Senate decides what Coruscant and Kamino release to you, so it's what your
+## envoy spends on new ships and troops (see envoy.gd).
 ## You earn it the way a war is won in the holonews: claim unclaimed worlds,
 ## take Separatist ones, build, keep your worlds happy, free prisoners, finish
 ## High Command's directives, and spread the word with holonet broadcasts.

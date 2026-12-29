@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-// The fort's slabs, barricades and buildings (v0.95, see CompoundKit.fort).
+// The fort's slabs, barricades and buildings (see CompoundKit.fort).
 // The pack has only a drawing of its panels. They keep that as seams, with
 // a wall photo of the world's own behind it: rust and chips along the seams,
 // water run down from the top, earth at the foot, a faded band of paint on

@@ -1,4 +1,4 @@
-# Field props (v0.82.1)
+# Field props
 
 Cover, rocks, camps, wrecks, mission pieces and desert houses for the ground battles
 (`scripts/battle/field_props.gd`). Everything is in metres, stands on the floor and faces +z.

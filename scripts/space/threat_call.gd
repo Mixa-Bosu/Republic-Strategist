@@ -1,10 +1,10 @@
 class_name ThreatCall
 extends Control
-## A droid admiral calls you before the shooting starts (Casper, v0.98), on an
-## open channel. One of yours says who is on the air, the droid stands there as
-## a blue hologram and threatens the whole fleet, you answer or cut it off, and
-## one of yours has the last word. The war waits meanwhile. Once for each
-## battle; the words are in Threats, what an answer does to the battle in Parley.
+## A droid admiral calls you before the shooting starts, on an open channel. One
+## of yours says who is on the air, the droid stands there as a blue hologram and
+## threatens the whole fleet, you answer or cut it off, and one of yours has the
+## last word. The war waits meanwhile. Once for each battle; the words are in
+## Threats, what an answer does to the battle in Parley.
 ## Keys: Up/Down (or W/S) pick, Enter/Space goes on, 1-3 answer, Esc skips it.
 
 const WAIT := 0.9            # after the battle's opening has faded

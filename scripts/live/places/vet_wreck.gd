@@ -1,8 +1,6 @@
 extends VetPlace
-## Inside the shuttle, right after she came down (Casper, Dec 28: "Before we cut
-## to being outside the Nu shuttle when it crash lands I want an animation of the
-## clone stumbling as you walk through the Nu shuttle and he presses the button
-## to get out of the shuttle. He asks if you're ok"). Her bay in the dark, over on
+## Inside the shuttle, right after she came down: your man stumbles through her
+## and gets the hatch open, before the scene outside. Her bay in the dark, over on
 ## her port side with her nose in the ground, two red lamps, smoke under the
 ## ceiling, and what was lashed down lies about. The pilot sits belted into the
 ## last seat with a blanket over him, as VetFieldsPilot has him in vet_fields.

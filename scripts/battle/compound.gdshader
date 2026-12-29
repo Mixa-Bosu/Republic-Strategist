@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-// The droid compound's walls, posts and floors (v0.91, see CompoundKit).
+// The droid compound's walls, posts and floors (see CompoundKit).
 // One photo laid on from whichever side a face looks, in metres, so a wall
 // and the post beside it line up. On top of it, worked out from the place on
 // the wall: earth thrown up at the foot, dark runs from under the cap, edges

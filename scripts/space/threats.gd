@@ -1,13 +1,14 @@
 class_name Threats
 extends RefCounted
-## What the droid admirals say to you before a space battle (Casper, v0.98:
-## "say they sent it on an open channel"). No code on it, so your crews hear
-## every word, and so does the answer you give. Played by ThreatCall.
+## What the droid admirals say to you before a space battle, on an open channel:
+## no code on it, so your crews hear every word, and so does the answer you give.
+## Played by ThreatCall.
 ##
 ## "first": threats for a first meeting, one is picked. "again": for one who
 ## got away from you once ({at} is where, {how} the way you beat them, from
 ## "how"). "say": your answers, what comes back and what it does to the battle
-## (a kind of Parley's): "cut" ends the call in the middle of a word. {planet} and {n} (your ships) are filled in.
+## (a kind of Parley's): "cut" ends the call in the middle of a word. {planet}
+## and {n} (your ships) are filled in.
 
 const LINES := {
 	"abacus": {
@@ -78,9 +79,9 @@ const HEARD := [
 	["minks", ["Sir, a message from their flagship. It's on an open channel, so every man in the fleet is about to hear it too."]],
 	["", ["A transmission from the enemy flagship. Sent on an open channel."]],
 ]
-## ... and Hunker has the last word (Casper: "make Hunker come in ... lets hope
-## that worked commander"): by kind of answer, "steady" = you hung up. He only
-## hopes: nobody tells you what an answer really does, so don't write it here.
+## ... and Hunker has the last word: by kind of answer, "steady" = you hung up.
+## He only hopes it worked: nobody tells you what an answer really does, so don't
+## write it here.
 const AFTER := {
 	"cheer": {
 		"hunker": ["Let's hope the gunners heard that, Commander. They always shoot better when they're laughing.",

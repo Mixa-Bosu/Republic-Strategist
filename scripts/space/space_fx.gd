@@ -1,10 +1,10 @@
 class_name SpaceFx
 extends Node3D
-## Everything that flashes, burns or flies in a space battle (v0.60): bolts,
-## flashes, fireballs, shock rings, wreckage and the light trails behind
-## fighters. Each kind is one MultiMesh whose shader moves its pieces along
-## by itself from the moment they are made, so a hundred bolts cost no more
-## than writing them down once.
+## Everything that flashes, burns or flies in a space battle: bolts, flashes,
+## fireballs, shock rings, wreckage and the light trails behind fighters. Each
+## kind is one MultiMesh whose shader moves its pieces along by itself from the
+## moment they are made, so a hundred bolts cost no more than writing them down
+## once.
 ##
 ## The clock is `now`, the battle's own time in seconds: stop it and every
 ## bolt hangs where it is.

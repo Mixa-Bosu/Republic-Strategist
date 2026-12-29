@@ -9,10 +9,6 @@ extends RefCounted
 ##   [sneak on|off]                C or Ctrl: down low (place.you_low), and slower
 ##   [pull first MARK a line]      he has you by the shoulder, takes you back there, and
 ##                                 says it (from a place's own code: stage.pulled(...))
-##
-## Casper, Dec 25, on Christophsis: "I also cant talk to anyone, no pilot, no two
-## clones i bring"; "if you get too close the troopers pull you back and tell you
-## that you dont wanna be seen".
 
 const REACH := 2.6             # metres
 const AIM := 0.42              # radians he may be off the middle of your view

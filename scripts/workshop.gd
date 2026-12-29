@@ -1,5 +1,5 @@
 extends RefCounted
-## Pte Vale's research desk (Casper, part 3): Game.lab.
+## Pte Vale's research desk: Game.lab.
 ##
 ##  * Research: one project at a time from the tree in research.gd. It costs
 ##    credits and supplies and takes time (it carries on while you are away).

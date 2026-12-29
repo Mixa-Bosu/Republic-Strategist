@@ -399,8 +399,7 @@ func cue(what: String, args := []) -> bool:
 
 
 ## His hands on the side of it, his weight behind them, and it goes as fast as
-## his boots do (Casper, Dec 25: "the guy pushing the box has his hands above
-## the box and ends up pushing air once it stops"). There it stands, he lets go.
+## his boots do. Once it stands still, he lets go.
 func _pushing(delta: float) -> void:
 	if _pusher == null:
 		return

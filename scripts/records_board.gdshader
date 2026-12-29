@@ -1,7 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
-// The crew records' board on the wall (Casper, Dec 23: "a little fuzzed ...
-// until you interact or get closer"): from afar an old hologram screen, soft
+// The crew records' board on the wall: from afar an old hologram screen, soft
 // and lined, that comes into focus when you stand in front of it (RecordsBoard).
 
 uniform sampler2D picture : source_color, filter_linear_mipmap, repeat_disable, hint_default_black;

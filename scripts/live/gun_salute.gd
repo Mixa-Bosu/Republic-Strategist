@@ -1,10 +1,9 @@
 extends RefCounted
 ## A man with a rifle in his hands salutes ([clip id life/salute], LiveMan.once).
-## (Casper, Dec 28: "when they salute they salute with their guns to their
-## head".) His right hand lets go of the grip, goes up to his helmet and comes
-## back to it. The rifle stays in his left hand, which keeps the hold it had:
-## without the other one its butt sinks and its muzzle comes up before his
-## left shoulder. His boots and his back are those of any salute.
+## His right hand lets go of the grip, goes up to his helmet and comes back to
+## it. The rifle stays in his left hand, which keeps the hold it had: without
+## the other one its butt sinks and its muzzle comes up before his left shoulder.
+## His boots and his back are those of any salute.
 ##
 ## All of it is laid over the way he holds the rifle at that moment and starts
 ## and ends exactly there, whatever that is: nothing jumps.

@@ -3,9 +3,8 @@ extends RefCounted
 ## A man's fingers go to a moustache that isn't there any more (the fire,
 ## story/side/hunker_fire.txt): up to where the curl of it stood beside his
 ## cheek, nothing; in along his lip to the middle of it, nothing; and there
-## they stay until off(). (Casper, Dec 28: "When Hunker goes to touch his
-## moustache he also misses his face and clips his nose". No clip knows where
-## his face is: the fingertip is laid on it here, measured, and put right.)
+## they stay until off(). No clip knows where his face is: the fingertip is laid
+## on it here, measured, and put right.
 ## Everything in his head's own way round (x to his left, y up, z ahead), so
 ## his hand goes with his head as he looks round.
 

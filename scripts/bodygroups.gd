@@ -1,14 +1,14 @@
 class_name Bodygroups
 extends RefCounted
-## Garry's Mod style bodygroups (Casper, Dec 17-18). The only clone models in
-## the game are the unassigned regiment's; every regiment is our own paint on
-## them (Casper, Dec 23). Every kit is one FBX that holds all its attachments as separate meshes; we
-## show the ones a clone has picked and hide the rest.
+## Garry's Mod style bodygroups. The only clone models in the game are the
+## unassigned regiment's; every regiment is our own paint on them. Every kit is
+## one FBX that holds all its attachments as separate meshes; we show the ones a
+## clone has picked and hide the rest.
 ## A clone's own choices live in trooper["body"] (only the keys he changed) and
 ## are saved with the campaign. Everything else comes from his class and rank,
 ## so a promotion shows up on his armour straight away.
 
-## The kits (Casper's unassigned regiment, Dec 18). "file" = assets/models/<file>.fbx.
+## The kits (the unassigned regiment's). "file" = assets/models/<file>.fbx.
 ## "std" = wears the standard Phase II helmet, so helmet add-ons (comms, visor,
 ## rangefinder) fit it. "pick" = false keeps it out of the Armoury's list.
 const KITS := {
@@ -21,32 +21,30 @@ const KITS := {
 	"para": {"label": "Paratrooper", "file": "clone_unassigned_para"},
 	"pilot": {"label": "Pilot", "file": "clone_unassigned_pilot"},
 	"specops": {"label": "Spec Ops", "file": "clone_unassigned_specops"},
-	# A Republic commando's own armour (Casper's model of Dec 19), unpainted:
-	# another suit altogether, so no regiment has a version of it and nothing
-	# off the clones' armour goes on it but the backpack it came with.
+	# A Republic commando's own armour, unpainted: another suit altogether, so
+	# no regiment has a version of it and nothing off the clones' armour goes on
+	# it but the backpack it came with.
 	"commando": {"label": "Commando", "file": "commando_unassigned"},
-	# The 77th Expeditionary Fleet (our own paint, Dec 19-20): the story cast's
-	# regiment since Casper's recast (Dec 20). No models of its own: the
-	# unassigned files in the 77th's textures ("77_" names); the other classes
-	# come from REGS as fill-ins.
+	# The 77th Expeditionary Fleet (our own paint): the story cast's regiment.
+	# No models of its own: the unassigned files in the 77th's textures ("77_"
+	# names); the other classes come from REGS as fill-ins.
 	"77_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "77"},
-	# The 496th Special Environment Battalion (our own paint, Dec 19), in the
-	# lockers once you've met them on Mygeeto. Like the 77th it is our sheets
-	# on the unassigned files; the other classes come from REGS as fill-ins.
+	# The 496th Special Environment Battalion (our own paint), in the lockers
+	# once you've met them on Mygeeto. Like the 77th it is our sheets on the
+	# unassigned files; the other classes come from REGS as fill-ins.
 	"496_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "496"},
-	# Soi's old squad (Casper, Dec 22). "tex" = the kit's own sheets, "like" =
-	# the unassigned model it is painted on. These kits come bare: what a man
-	# carries is in his "body", not from his class or rank.
+	# Soi's old squad. "tex" = the kit's own sheets, "like" = the unassigned
+	# model it is painted on. These kits come bare: what a man carries is in his
+	# "body", not from his class or rank.
 	"496_brothers": {"label": "Soi's old squad", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "496_", "like": "trooper"},
-	# The 38th Armoured Division (our own paint, Dec 19), in the lockers once
-	# you've fought beside them on Christophsis. Its tank crew are painted one
-	# by one: "marks" in a man's body is his own sheets ("38_hatch_...").
+	# The 38th Armoured Division (our own paint), in the lockers once you've
+	# fought beside them on Christophsis. Its tank crew are painted one by one:
+	# "marks" in a man's body is his own sheets ("38_hatch_...").
 	"38_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "38"},
 	"38_crew": {"label": "Tank crew", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "38_", "like": "trooper"},
-	# The other three regiments you fight beside (v0.94), all our own paint
-	# from Dec 19-20, each with men painted one by one. The 91st Headhunters
-	# (Saleucami), the 100th Clone Company (Umbara) and the 50th Saberjowl
-	# (Utapau).
+	# The other three regiments you fight beside, all our own paint, each with
+	# men painted one by one. The 91st Headhunters (Saleucami), the 100th Clone
+	# Company (Umbara) and the 50th Saberjowl (Utapau).
 	"91_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "91"},
 	"91_man": {"label": "His own", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "91_", "like": "trooper"},
 	"91_rider": {"label": "BARC, his own", "file": "clone_unassigned_barc", "std": true, "pick": false, "tex": "91_", "like": "barc"},
@@ -57,58 +55,52 @@ const KITS := {
 	"50_man": {"label": "His own", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "50_", "like": "trooper"},
 	# The 9th GICC skin, a secret of the ship's (Finds): the General Infantry
 	# Combat Corps, our paint after inksans_fan2166's concept art. A trooper
-	# and an ARF, no more (Casper, Dec 23).
+	# and an ARF, no more.
 	"9_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "9"},
-	# Two more of them, after @SmacksArt's drawings (Casper: "lets just add
-	# those as easter eggs too"): a sharpshooter, for the sniper class, and a
-	# trooper of the 341st.
+	# Two more easter eggs, after @SmacksArt's drawings: a sharpshooter, for the
+	# sniper class, and a trooper of the 341st.
 	"sharp_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "sharp"},
 	"341_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "341"},
-	# And one of our own design, the first to wear our radio backpack with the
-	# respirator tubes (Casper, Dec 24: "make him a rare find and just rename
-	# him to the 83rd Contagion Company skin").
+	# And one of our own design, a rare find: the 83rd Contagion Company, in our
+	# radio backpack with the respirator tubes.
 	"contagion_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "contagion"},
-	# The 83rd Chemical Warfare Regiment (Casper's own, Dec 24), charcoal and
-	# acid green, all with the radio backpack and its tubes. Miasma Company's
-	# men are painted one by one.
+	# The 83rd Chemical Warfare Regiment, charcoal and acid green, all with the
+	# radio backpack and its tubes. Miasma Company's men are painted one by one.
 	"83_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "83"},
 	"83_man": {"label": "His own", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "83_", "like": "trooper"},
 	"83_ace": {"label": "ARC, his own", "file": "clone_unassigned_arc", "std": true, "pick": false, "tex": "83_", "like": "arc"},
-	# The Coruscant Guard you were one of: red, and only in your memories
-	# (Casper, Dec 22: "use a red coruscant guard that we make").
+	# The Coruscant Guard you were one of: red, our own paint, and only in your
+	# memories.
 	"cg_man": {"label": "Coruscant Guard", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "cg_", "like": "trooper"},
-	# Republic High Command in our own paint (Casper, Dec 22), a dress
-	# uniform in three colours: the Army's crimson on the ARC model, the
-	# Navy's blue, and the black and gold you wore before you were captured.
+	# Republic High Command in our own paint, a dress uniform in three colours:
+	# the Army's crimson on the ARC model, the Navy's blue, and the black and
+	# gold you wore before you were captured.
 	"hc_army": {"label": "High Command (Army)", "file": "clone_unassigned_arc", "std": true, "pick": false, "tex": "hcarmy_", "like": "arc"},
 	"hc_navy": {"label": "High Command (Navy)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "hcnavy_", "like": "trooper"},
 	"hc_you": {"label": "High Command (you)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "hcyou_", "like": "trooper"},
 }
 
-## The kit each class wears unless the player picks another (Casper can change these).
+## The kit each class wears unless the player picks another.
 const CLASS_KIT := {
 	"arc": "arc", "arf": "arf", "barc": "barc", "pilot": "pilot", "commando": "commando",
 	"ordnance": "engineer",
 	# (Classes.look: men from before riot control and recon went into others)
-	"heavy": "heavy", "riot": "heavy", "recon": "arf",   # Casper: recon wears the ARF
+	"heavy": "heavy", "riot": "heavy", "recon": "arf",
 }
 
-## Regiments with their own kits (v0.36). "name" is what every screen calls it,
-## in full (Casper, Dec 23: "make sure their full regiment names are
-## displayed"), "said" what a man calls it out loud (Regiments.title, said).
+## Regiments with their own kits. "name" is what every screen calls it, in full,
+## "said" what a man calls it out loud (Regiments.title, said).
 ## "tex" is the regiment's own texture prefixes after its paint.
-## Casper's standing rule (Dec 18): every regiment gets every class. Where a
-## regiment has no model for a class, kits() makes one from the unassigned
-## model with the regiment's textures on it: its armour sheet always (every
-## class shares the trooper's armour UVs), and its helmet paint baked across
-## onto that helmet where we've made one ("<prefix><helmet material>.jpg",
-## e.g. 77_spec_helmet.jpg); otherwise the unassigned helmet. A new
-## regiment only needs a line here and its kits/textures.
-## "bare": no backpack unless he's a medic (Casper's call, regiment by
-## regiment). "officer": what a 2nd Lt and up wears.
-## "strict": nothing from his rank but what stands here and the pauldron, the
-## way Casper approved each model; "pack": the trooper and engineer models
-## carry one; "commander": what a commander wears on top.
+## Every regiment gets every class. Where a regiment has no model for a class,
+## kits() makes one from the unassigned model with the regiment's textures on it:
+## its armour sheet always (every class shares the trooper's armour UVs), and its
+## helmet paint baked across onto that helmet where we've made one
+## ("<prefix><helmet material>.jpg", e.g. 77_spec_helmet.jpg); otherwise the
+## unassigned helmet. A new regiment only needs a line here and its kits/textures.
+## "bare": no backpack unless he's a medic. "officer": what a 2nd Lt and up wears.
+## "strict": nothing from his rank but what stands here and the pauldron;
+## "pack": the trooper and engineer models carry one; "commander": what a
+## commander wears on top.
 ## "only": the borrowed models it comes in (left out: all of FILL_KITS); every
 ## other class wears the 77th's. "painted": worn as it was painted, whatever
 ## his rank and class (base kit -> its parts). "find": a secret aboard the ship
@@ -183,21 +175,21 @@ const DEFAULT := {"armour": "trooper", "helmet": true, "binos": "none", "back": 
 	"antenna": false, "holster": false, "straps": false, "cross": false, "chest": false, "kilt": false, "pouch": false,
 	"clip": false, "gear": false, "comms2": false, "poncho": false, "cloth": "", "marks": "none", "hair": "hair", "face": "", "gun": ""}
 
-## Rank markings (Casper's regiment textures, Dec 18): the same colours as the
-## tracker's ranks. Texture prefix "unassigned_<value>_" (armor, helmet, pilot).
+## Rank markings: the same colours as the tracker's ranks. Texture prefix
+## "unassigned_<value>_" (armor, helmet, pilot).
 const MARKS := [["none", "Plain"], ["sgt", "Green (Sgt.)"], ["lt", "Blue (Lt.)"], ["cpt", "Red (Capt.)"], ["com", "Yellow (Cmdr.)"]]
-## The 77th's (Dec 20): prefix "77_<value>_", then the 77th's own gold and
-## blue-grey ("77_"). Each story clone also has his own paint, named after
-## him ("77_minks_helmet.jpg" ...): Cast "paint".
+## The 77th's: prefix "77_<value>_", then the 77th's own gold and blue-grey
+## ("77_"). Each story clone also has his own paint, named after him
+## ("77_minks_helmet.jpg" ...): Cast "paint".
 const PAINTS_77 := [["none", "Gold and blue-grey"], ["medic", "Medic"], ["arc", "ARC helmet"]]
 ## The 496th's: prefix "496_<value>_", then the 496th's own light grey ("496_").
 ## Novastone Company is the 496th's climbers, charcoal: its ARF, BARC and
-## heavy troopers are all Novastone's (Casper's list, Dec 19).
+## heavy troopers are all Novastone's.
 const PAINTS_496 := [["none", "Grey"], ["arc", "ARC helmet"], ["nova", "Novastone Company"]]
 ## The 38th's: prefix "38_<value>_", then the 38th's own tan and black ("38_").
 const PAINTS_38 := [["none", "Tan"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
 ## The 91st's: prefix "91_<value>_", then dark red and grey. Recon and Veteran
-## are the two extra troopers Casper asked for (Dec 19).
+## are two extra troopers.
 const PAINTS_91 := [["none", "Red"], ["vet", "Veteran"], ["recon", "Recon"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "BARC commander"]]
 ## The 100th's: black on white.
 const PAINTS_100 := [["none", "Black"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
@@ -218,16 +210,15 @@ const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38, "91": 
 ## A personal paint that only covers part of the kit borrows the rest from
 ## these (Cider wears the medic's armour under his own helmet).
 const PAINT_77_BASE := {"cider": ["77_medic_"], "mpoff": ["77_mp_"]}
-## The Military Police's (Casper, Dec 22): the Coruscant Guard's pattern in
-## the 77th's blue-grey with the Guard's red where the gold was (his pick of
-## three), and an MP badge in the middle of the right shoulder. Open once your first memory is back (Memories), on the 77th's
-## standard armour. The 77th's MPs change into it by themselves; anyone else
-## may pick it. An officer's belt is blue-grey.
+## The Military Police's: the Coruscant Guard's pattern in the 77th's blue-grey,
+## with the Guard's red where the 77th has gold, and an MP badge in the middle of
+## the right shoulder. Open once your first memory is back (Memories), on the
+## 77th's standard armour. The 77th's MPs change into it by themselves; anyone
+## else may pick it. An officer's belt is blue-grey.
 const POLICE_77 := [["mp", "Military Police"], ["mpoff", "MP officer"]]
-## Casper (Dec 21): "lets make those guys regular troops and they paint it
-## when the supplies come in to remember the 77th". Vale's V's, Chime's
-## stripe and Cider's visor frame wait for the supply shuttle on Anaxes
-## (painted()); until then each wears this regular 77th paint instead.
+## Paint in memory of the 77th: Vale's V's, Chime's stripe and Cider's visor
+## frame wait for the supply shuttle on Anaxes (painted()); until then each wears
+## this regular 77th paint instead.
 const MEMORIAL_77 := {"vale": "none", "chime": "none", "cider": "medic"}
 
 ## Haircuts: mesh name (without "_smd") -> label. Only seen with the helmet off.
@@ -270,29 +261,24 @@ const UNDER_PONCHO := ["shoulder", "chest", "straps", "cross", "clip", "gear", "
 ## What he can carry over one: nothing, or the radio backpack.
 const OVER_PONCHO := ["none", "radio"]
 ## The old chest strap in the BARC, heavy and para files never shows: our own
-## bandolier is the standard one for everybody (Casper, Dec 23: "make sure
-## that bandoiler model is standard for our bodygroups from now on"), and so
-## is our own strap across the chest under it ("the strap going across them
-## should also be present as well as the single strap that we made ourselves").
+## bandolier is the standard one for everybody, and so is our own strap across
+## the chest under it.
 
 
-## The regiments a company can be set to in the Armoury (v0.27). Another
-## legion only needs its kits (KITS "reg"), textures and a line in REGS, plus
-## a line here.
+## The regiments a company can be set to in the Armoury. Another legion only
+## needs its kits (KITS "reg"), textures and a line in REGS, plus a line here.
 const REGIMENTS := ["", "unassigned", "77", "496", "38", "91", "100", "50", "83", "9", "341", "contagion"]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
-## The 327th, 212th and 5th Fleet have no armour in the game (Casper, Dec 23):
-## those figures from the tracker wear the 77th's.
+## The 327th, 212th and 5th Fleet have no armour in the game: those figures from
+## the tracker wear the 77th's.
 const REGIMENT_TAGS := {"327": "77", "212": "77", "5th Fleet": "77", "77th": "77", "496": "496", "38th": "38", "91st": "91",
 	"100th": "100", "50th": "50", "83rd": "83"}
 
 
-## His regiment: "77" for the story cast (Casper's recast, Dec 20: they're
-## the 77th Expeditionary Fleet's now, in our own paint). Otherwise his
-## company's Armoury setting, else the one he came with (t.reg: Kamino's
-## clones for Dawnbreaker are the 77th's), else what a unit above him has in
-## its name (REGIMENT_TAGS), else "unassigned". One
-## you haven't met yet gives way to the 77th (Regiments).
+## His regiment: "77" for the story cast. Otherwise his company's Armoury
+## setting, else the one he came with (t.reg: Kamino's clones for Dawnbreaker are
+## the 77th's), else what a unit above him has in its name (REGIMENT_TAGS), else
+## "unassigned". One you haven't met yet gives way to the 77th (Regiments).
 static func regiment_of(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
 		return "77"
@@ -408,7 +394,7 @@ static func painted() -> bool:
 static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 	var cast := String(t.get("cast", ""))
 	if reg_of(kit) == "77":
-		# A story clone's own 77th paint (Casper approved each one, Dec 20).
+		# A story clone's own 77th paint.
 		var paint := String(Cast.info(cast).get("paint", "")) if cast != "" else ""
 		if MEMORIAL_77.has(paint) and not painted():
 			paint = ""   # (not painted yet: the supplies haven't come in)
@@ -522,9 +508,9 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		for k in ["hair", "face"]:
 			b[k] = head.get(k, b[k])
 		return comms_rule(_fit_kit(b, kit))
-	# The story cast in the 77th (Dec 20): each wears exactly the look Casper
-	# approved (Cast "body" over a bare kit, his own "paint"), not his class's
-	# or rank's gear. The 77th keeps its backpacks off.
+	# The story cast in the 77th: each wears exactly his own look (Cast "body"
+	# over a bare kit, his own "paint"), not his class's or rank's gear. The 77th
+	# keeps its backpacks off.
 	if String(t.get("cast", "")) != "" and reg_of(kit) == "77":
 		var ci := Cast.info(String(t.cast))
 		b.marks = String(ci.get("paint", "none"))
@@ -554,14 +540,13 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		"arf":
 			b.kilt = true; b.holster = true; b.pouch = true
 		"barc":
-			b.cross = true      # (Casper, Dec 25: "The BARC only needs the strap that goes across")
+			b.cross = true      # (a BARC has only the strap that goes across)
 		"heavy", "para":
 			b.straps = true; b.cross = true
 	# Officer gear by rank (Sergeant and up), heaviest at the top.
 	var r := Ranks.order(String(t.get("rank", "private")))
 	if reg_of(kit) == "77":
-		# Our own regiments show jobs in paint too, and keep their packs off
-		# (Casper, Dec 19).
+		# Our own regiments show jobs in paint too, and keep their packs off.
 		b.back = "none"
 		b.marks = "arc" if kit == "77_arc" else ("medic" if Classes.of(t) == "medic" else "none")
 		if Classes.of(t) == "mp" and kit == "77_trooper" and Memories.had("guard"):
@@ -606,7 +591,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		b.plate = true
 		if std:
 			b.visor = true
-			b.comms = true   # comms hang off the sun visor (Casper: never one without it)
+			b.comms = true   # comms hang off the sun visor, never without it
 	if r <= Ranks.order("commander"):
 		b.antenna = true
 		if reg_of(kit) != "77" and not our.get("bare", false) and b.back in ["none", "pack"]:
@@ -614,16 +599,15 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	if our.get("strict", false):
 		_strict(b, our, Classes.of(t), base_kit(kit), r)
 	if b.visor:
-		b.range = "none"   # the sun visor or the antenna, never both (Casper, Dec 22)
+		b.range = "none"   # the sun visor or the antenna, never both
 	# Story clones keep the look they're known by (Cast "body"), on top of rank.
 	if String(t.get("cast", "")) != "":
 		b.merge(Cast.info(String(t.cast)).get("body", {}), true)
 	return comms_rule(_fit_kit(b, kit))   # (Bell has a pack where the armour takes no launcher)
 
 
-## Our own regiments as Casper approved them (REGS "strict"): of what rank
-## and class put on him, his tools and an ARC's holsters stay; the rest is the
-## regiment's own list.
+## Our own regiments' fixed looks (REGS "strict"): of what rank and class put on
+## him, his tools and an ARC's holsters stay; the rest is the regiment's own list.
 static func _strict(b: Dictionary, our: Dictionary, cls: String, base: String, r: int) -> void:
 	if base != "arc" and cls != "mp":
 		b.holster = false
@@ -655,10 +639,9 @@ static func _fit_kit(b: Dictionary, kit: String) -> Dictionary:
 	return b
 
 
-## Casper (Dec 18): the comms piece only fits on the sun visor, so it never
-## shows on its own.
-## Casper (Dec 18, on Tessek): the ammo pouch hangs off the pauldron, so
-## without one it would float: no pouch on a bare shoulder either.
+## The comms piece only fits on the sun visor, so it never shows on its own.
+## The ammo pouch hangs off the pauldron, so without one it would float: no pouch
+## on a bare shoulder either.
 ## The comms with one aerial are the other kind of the same thing: one or the
 ## other, and never without the visor.
 static func comms_rule(b: Dictionary) -> Dictionary:
@@ -710,9 +693,8 @@ static func helmet_locked(t: Dictionary) -> bool:
 	return Cast.info(String(t.get("cast", ""))).get("helmet_locked", false)
 
 
-## Does he ever take his poncho off? (Moth never does: Casper, Dec 24, "lets
-## make him permanantly wear the cloth".) Whatever armour he's in, it's over it.
-## (Also when he's only aboard to try out, by the dev menu: "tries".)
+## Does he ever take his poncho off? (Moth never does.) Whatever armour he's in,
+## it's over it. (Also when he's only aboard to try out, by the dev menu: "tries".)
 static func poncho_locked(t: Dictionary) -> bool:
 	return his_poncho(t) != ""
 
@@ -746,9 +728,9 @@ static func of(t: Dictionary) -> Dictionary:
 	return fit_rules(man, GearShop.strip(man, raw(man)))
 
 
-## What goes with what on a man (Casper): the sun visor or the antenna, never
-## both (what was picked for him wins from what his class or rank brought), and
-## the rest of comms_rule().
+## What goes with what on a man: the sun visor or the antenna, never both (what
+## was picked for him wins from what his class or rank brought), and the rest of
+## comms_rule().
 static func fit_rules(t: Dictionary, b: Dictionary) -> Dictionary:
 	if b.visor and b.range != "none":
 		var have := parts(String(b.armour))
@@ -835,27 +817,25 @@ static func decode(code: String) -> Dictionary:
 
 
 ## The pieces that are in no kit's file, in assets/models/, painted per
-## regiment ("77_bandolier.jpg" ...): our own bandolier and chest strap (Dec
-## 23), and out of AussiWozzi's packs only the shapes of the comm box with its
-## aerial, the shoulder clip and the comms with one aerial (Casper: "we can
-## use the bodygroups from the packs ... just have to texture it to be our
-## own").
-## tools/bake_pieces.gd makes them. The launcher is Casper's RPS-6, up the
-## right side of the back (tools/bake_rps6.gd). The radio backpack and the
-## tubes from it to the holes in the helmet are our own model (Dec 24), two
-## meshes on one sheet ("contagion_radio_pack.jpg"). All the files have the
-## same skeleton, so they sit and bend the same.
+## regiment ("77_bandolier.jpg" ...): our own bandolier and chest strap, and out
+## of AussiWozzi's packs only the shapes of the comm box with its aerial, the
+## shoulder clip and the comms with one aerial (the textures are our own).
+## tools/bake_pieces.gd makes them. The launcher is the RPS-6, up the right side
+## of the back (tools/bake_rps6.gd). The radio backpack and the tubes from it to
+## the holes in the helmet are our own model, two meshes on one sheet
+## ("contagion_radio_pack.jpg"). All the files have the same skeleton, so they
+## sit and bend the same.
 const ADD_ONS := {"bandolier": "bandolier.scn", "cross_strap": "cross_strap.scn", "comm_box": "comm_box.scn", "shoulder_clip": "shoulder_clip.scn",
 	"one_aerial": "one_aerial.scn", "rps6_launcher": "rps6_back.scn", "radio_pack": "radio_pack.scn", "radio_hoses": "radio_hoses.scn", "poncho_scarf": "poncho_scarf_bare.scn"}
 ## The same bandolier and chest strap, lying over what is under them: "p" an
 ## officer's pauldron, "c" the chest strap (for the bandolier), "g" the
 ## canister on the comm box (for the chest strap). "o": the radio backpack over
 ## a poncho, "a" with its straps over an ARC's chest plate and collar, "c", "s"
-## and "cs" over the chest strap, the bandolier and both (Casper, Dec 25:
-## "make sure they dont clip over each others things"), "p" with them under an officer's pauldron; "r": the poncho's scarf over that backpack's straps.
-## "k" (and "ck" ...): the bandolier's end on his shoulder blade goes in under
-## a pack, "j": the chest strap lies flat under a jetpack
-## (tools/tuck_bandolier.gd; Casper, Dec 28).
+## and "cs" over the chest strap, the bandolier and both, so that nothing clips
+## through anything, "p" with them under an officer's pauldron; "r": the poncho's
+## scarf over that backpack's straps. "k" (and "ck" ...): the bandolier's end on
+## his shoulder blade goes in under a pack, "j": the chest strap lies flat under
+## a jetpack (tools/tuck_bandolier.gd).
 const FITS := {"bandolier": {"p": "bandolier_pauldron.scn", "c": "bandolier_cross.scn", "cp": "bandolier_both.scn",
 		"k": "bandolier_k.scn", "pk": "bandolier_pk.scn", "ck": "bandolier_ck.scn", "cpk": "bandolier_cpk.scn"},
 	"cross_strap": {"p": "cross_strap_pauldron.scn", "g": "cross_strap_comm.scn", "gp": "cross_strap_comm_pauldron.scn",
@@ -867,9 +847,8 @@ const TUCKS := ["radio", "pack", "jet"]
 
 ## The holsters of a man whose DC-17s are real guns (tools/bake_holsters.gd):
 ## the leather, and a pistol of the right size home in each, on their own so
-## that GunHold can take them out (Casper, Dec 24: "have the holsters but no
-## pistols in them ... swap ... once he puts them away"). Everybody else keeps
-## the ones in his armour's file, pistols and all.
+## that GunHold can take them out and leave the holsters empty. Everybody else
+## keeps the ones in his armour's file, pistols and all.
 const HOLSTERS := "res://assets/models/holsters_dc17.scn"
 
 ## A commando's file has one haircut and no beards: his own comes off here.

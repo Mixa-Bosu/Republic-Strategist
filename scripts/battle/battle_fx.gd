@@ -1,10 +1,9 @@
 class_name BattleFx
 extends Node3D
-## What a fight does to the air and the ground (v0.61): muzzle flashes,
-## bolts with a trail, sparks and dirt where they land, scorch marks that
-## stay, explosions, smoke off a wreck. The pictures are Kenney's Particle
-## Pack (CC0), in assets/fx; the scorch marks are there for anyone who wants
-## burnt ground.
+## What a fight does to the air and the ground: muzzle flashes, bolts with a
+## trail, sparks and dirt where they land, scorch marks that stay, explosions,
+## smoke off a wreck. The pictures are Kenney's Particle Pack (CC0), in
+## assets/fx; the scorch marks are there for anyone who wants burnt ground.
 ##
 ## The renderer gives a mesh at most eight lamps, and the ground is one
 ## mesh, so all of this shares LAMPS lights: the newest flash takes the

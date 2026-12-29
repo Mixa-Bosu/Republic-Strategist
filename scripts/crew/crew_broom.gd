@@ -1,13 +1,11 @@
 class_name CrewBroom
 extends RefCounted
-## A man sweeping, a push at a time (v0.205). He stands half side-on to the way
-## he's going, his left boot ahead: that one goes forward, his weight and the
-## broom go after it, and as he draws the broom back his right boot closes up.
+## A man sweeping, a push at a time. He stands half side-on to the way he's
+## going, his left boot ahead: that one goes forward, his weight and the broom go
+## after it, and as he draws the broom back his right boot closes up.
 ##
-## (Before this it was a clip of somebody sweeping in short strokes of his own,
-## slid along the deck, with his hands put on a broom that kept another time.
-## Casper: "When a trooper is sweeping in the mess they start shaking and
-## clipping through themselves, looks real awkward.")
+## (Not a sweeping clip slid along the deck: its short strokes keep another time
+## than the broom his hands are on, and he shakes and clips through himself.)
 ##
 ## Everything's in the frame of the way he's going: x to its left, y up from the
 ## deck, z along it. CrewJob calls `tick` and puts him where `root` says, its

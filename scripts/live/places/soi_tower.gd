@@ -446,8 +446,8 @@ func _deck() -> void:
 
 ## A gantry out over the clouds, where their own transports put things down:
 ## long enough for a gunship's bay to lie at its end with her wings clear of
-## the deck (Casper's pictures, Dec 28: her nose and a ball turret stood in the
-## rail). No rail at the end, nor where her wing goes over it.
+## the deck. No rail at the end, nor where her wing goes over it: her nose and a
+## ball turret would stand in it.
 func _gantry() -> void:
 	var k := CompoundKit.Kit.new()
 	var trim := steel("trim")

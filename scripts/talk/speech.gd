@@ -1,8 +1,7 @@
 class_name Speech
 extends RefCounted
-## Someone says a line: the letters come one by one, stop for breath where
-## you would (v0.56; Casper, Dec 22: "pauses as they would read, like pauses
-## with commas, fullstops, etc"), and the speaker hums along (voice.gd).
+## Someone says a line: the letters come one by one, stop for breath where you
+## would (commas, full stops and so on), and the speaker hums along (voice.gd).
 ##
 ## In a panel, on a label:
 ##     _line = Speech.type_out(_text, "rook", text)     # starts the line
@@ -17,9 +16,10 @@ extends RefCounted
 ##
 ## who: see voice.gd; "" says nothing aloud, for narration. Words in [i] or
 ## [color] tags are narration too: they are typed, not hummed.
-## opts: cps letters a second (else his own in data/voices.json, or CPS) · at a Node3D he speaks from · unit how far that
-## carries (metres at full voice, 4) · db · radio through a comlink · max the
-## most seconds it may take (a long line is then said faster).
+## opts: cps letters a second (else his own in data/voices.json, or CPS) · at a
+## Node3D he speaks from · unit how far that carries (metres at full voice, 4) ·
+## db · radio through a comlink · max the most seconds it may take (a long line is
+## then said faster).
 
 const CPS := 42.0
 ## Seconds of quiet after a mark, at CPS letters a second (a slower typist
@@ -95,11 +95,10 @@ static func type_out(label: Control, who_: String, text: String, opts := {}) -> 
 	return s
 
 
-## A line of the game's own, nobody's voice: "War clock: paused" (Casper, Dec
-## 23: "the text at the bottom ... i want to have a typewriting effect too").
-## It types itself on the label, nothing to tick. What it shares with the line
-## that stands there stays, so of "War clock: paused" only the last word is
-## typed when the clock runs again. Returns the seconds it takes.
+## A line of the game's own, nobody's voice: "War clock: paused". It types itself
+## on the label, nothing to tick. What it shares with the line that stands there
+## stays, so of "War clock: paused" only the last word is typed when the clock
+## runs again. Returns the seconds it takes.
 static func caption(label: Control, text: String) -> float:
 	var was := String(label.get("text"))
 	var old: Variant = label.get_meta("typing") if label.has_meta("typing") else null
@@ -128,9 +127,8 @@ static func caption(label: Control, text: String) -> float:
 	return s.total - from
 
 
-## Is somebody else in the middle of a line on screen? Whoever has to wait
-## his turn asks this first (Casper, Dec 22: "let's make Minks wait until
-## hunker is done"). A line on a hidden or stopped panel doesn't count.
+## Is somebody else in the middle of a line on screen? Whoever has to wait his
+## turn asks this first. A line on a hidden or stopped panel doesn't count.
 static func others(me: Speech) -> bool:
 	for w in _typed:
 		var s: Speech = w.get_ref()
@@ -362,10 +360,8 @@ func _compose() -> void:
 		n += 1
 
 
-## A tactical droid's tune (v0.135; Casper, Dec 23: "Let's make the tactical
-## droids mumble sound a lot more logical and deeper"). He used to jump
-## between a few notes at random. Now nothing is left to chance: he says the
-## syllables that are written there, evenly, like a clock; he opens each part
+## A tactical droid's tune, deep and logical. Nothing is left to chance: he says
+## the syllables that are written there, evenly, like a clock; he opens each part
 ## of a sentence a step up, holds one note, stays up at a comma (this...) and
 ## drops a fourth at the full stop (...therefore that).
 func _reckon() -> void:

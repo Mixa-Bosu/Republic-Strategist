@@ -1,6 +1,5 @@
 extends Control
-## One of your ships up close (v0.64, Casper's pick "Three fittings, bought on
-## the spot"). Everything about her is on one page:
+## One of your ships up close. Everything about her is on one page:
 ##   left    her health (one button repairs her), her crew, her fighters
 ##   middle  the hull, turning slowly over a projector (drag to turn her)
 ##   right   her weapon, defence and special: click one to open it, pick what
@@ -43,10 +42,9 @@ var _pad: Node3D              # the projector under her
 var _drag := false
 var _clock := 0.0
 var _tick := 0.0
-# The fittings fold out and shut (Casper, Dec 23: "theres no fold out animation
-# for the menus, lets spice it up there a little"). Everything is laid out at
-# once and only drawn on its way there, so a click never has to wait: the next
-# fold starts from wherever this one has got to (_fold_to, _fold_step).
+# The fittings fold out and shut. Everything is laid out at once and only drawn
+# on its way there, so a click never has to wait: the next fold starts from
+# wherever this one has got to (_fold_to, _fold_step).
 var _fold := 99.0             # seconds since the last one started
 var _tall := {}               # slot -> how tall its pane is now
 var _from := {}               # slot -> how tall it was when the fold began
@@ -1182,9 +1180,9 @@ func _squad(owner: Dictionary, sq: Dictionary, targets: Array, aboard: bool) -> 
 
 # ---------------------------------------------------------------- fighters
 
-## The ship's own squadron (Casper, v0.23.1): it launches free at the start
-## of every battle, keeps its name and rank, and can be flown by your own
-## Pilot clones. Others are launched during a battle, for supplies.
+## The ship's own squadron: it launches free at the start of every battle, keeps
+## its name and rank, and can be flown by your own Pilot clones. Others are
+## launched during a battle, for supplies.
 func _fighter_sheet(a: Dictionary) -> void:
 	var w: Dictionary = Game.wing_of(a)
 	if w.is_empty():

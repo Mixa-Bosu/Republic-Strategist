@@ -1,9 +1,9 @@
 class_name ShipSkin
 extends RefCounted
-## What a warship's hull needs in a space battle (v0.60): points on the
-## plating for hits, fires and burns (data/ship_points.json, baked by
-## tools/bake_ship_points.gd), and plating with lit windows for the models
-## that came in plain colours (tools/hull_panels.py).
+## What a warship's hull needs in a space battle: points on the plating for
+## hits, fires and burns (data/ship_points.json, baked by
+## tools/bake_ship_points.gd), and plating with lit windows for the models that
+## came in plain colours (tools/hull_panels.py).
 ##
 ## Everything here is in ship lengths from the middle of the hull, with the
 ## bow along +Z and the deck up +Y, like SpaceCombat.HP.

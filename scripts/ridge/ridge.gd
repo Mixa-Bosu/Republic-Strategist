@@ -1,8 +1,7 @@
 class_name Ridge
 extends RefCounted
 ## Lieutenant Rook's story in the campaign: a ridge on Mimban, six men in three
-## holes and a joke with a long middle (the script Casper read and passed on
-## Dec 28).
+## holes and a joke with a long middle.
 ##
 ##   1  Somebody nods off at Chime's console, and Rook has the whole bunk room
 ##      up at three in the morning (bunks.txt). From the turn he has told you

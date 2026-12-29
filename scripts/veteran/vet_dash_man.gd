@@ -1099,9 +1099,8 @@ class Sway extends SkeletonModifier3D:
 		m.surface_end()
 
 
-	## His left hand round the handle of the one at his hip, whenever it has
-	## nothing else to do (Casper: "they kind of just clip to him instead of
-	## holding").
+	## His left hand round the handle of the one at his hip, whenever it has nothing
+	## else to do, so he holds it and it isn't just stuck to him.
 	func _hold_bar(dt: float) -> void:
 		var b := man.rig.body
 		if b == null or bar == null:

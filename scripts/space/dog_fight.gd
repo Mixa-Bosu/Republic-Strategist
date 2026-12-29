@@ -1,9 +1,9 @@
 class_name DogFight
 extends Node3D
-## The fighters of a space battle (v0.60). The rules still know a squadron as
-## one unit in one place; this flies every craft of it for real, in all three
-## directions: they cruise in formation, dive at big ships and break away
-## over the hull, and chase each other's tails. Losses go down spinning.
+## The fighters of a space battle. The rules know a squadron as one unit in one
+## place; this flies every craft of it for real, in all three directions: they
+## cruise in formation, dive at big ships and break away over the hull, and
+## chase each other's tails. Losses go down spinning.
 ##
 ## All craft of one kind are one MultiMesh, their engines another; the light
 ## trails are SpaceFx's.

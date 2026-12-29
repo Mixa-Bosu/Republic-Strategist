@@ -1,9 +1,9 @@
 class_name FlightHub
 extends Node
-## Everything about your own fighter that main.gd has to hold (Casper, Dec 28
-## and 29): the page before a flight, the workshop's page, the scene in which
-## Hunker gives her to you, and the flight that is on (FlightRun). main.gd
-## makes one, and asks it covers() and busy().
+## Everything about your own fighter that main.gd has to hold: the page before a
+## flight, the workshop's page, the scene in which Hunker gives her to you, and
+## the flight that is on (FlightRun). main.gd makes one, and asks it covers() and
+## busy().
 
 const GIFT := "res://story/side/wings_gift.txt"
 

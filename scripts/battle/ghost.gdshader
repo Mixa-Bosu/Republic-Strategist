@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled, fog_disabled;
-// A droid as your men remember it (v0.97, SightView): a red hologram, bright
-// at its outline, with lines running up it. Also the flash over a droid that
-// has just been spotted.
+// A droid as your men remember it (SightView): a red hologram, bright at its
+// outline, with lines running up it. Also the flash over a droid that has just
+// been spotted.
 
 uniform vec4 tint : source_color = vec4(1.0, 0.32, 0.24, 1.0);
 uniform float power = 1.0;

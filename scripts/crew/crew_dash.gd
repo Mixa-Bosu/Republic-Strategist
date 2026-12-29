@@ -1,8 +1,7 @@
 class_name CrewDash
 extends RefCounted
 ## One of the crew comes over at a run, because of what you're saying to
-## somebody else (Casper, Dec 25, on Dumpling, who had a word in your talk with
-## the cook from another room: "make him run over or something").
+## somebody else (Dumpling, from another room, while you talk to the cook).
 ##
 ## CrewWalk has men who walk. This is the one who doesn't: CrewWalk.run_over
 ## starts him off where you can't see him, far enough away to come in at a run,

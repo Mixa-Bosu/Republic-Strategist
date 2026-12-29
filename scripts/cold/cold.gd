@@ -1,11 +1,11 @@
 class_name Cold
 extends RefCounted
 ## Cold Store Nine: the hunt for General Renn on Umbara (scenes 24 to 29 of the
-## script Casper read and passed on Dec 24). It begins where the lift's chapter
-## ends (Veteran.step "general", which stays there for good). ColdRun plays it
-## in one go, from the ride down to the crews coming home; the brig is a scene
-## of its own a turn later. The scenes are story/cold/*.txt, the places
-## scripts/live/places/cold_*.gd, the two fights ColdFight.
+## script). It begins where the lift's chapter ends (Veteran.step "general",
+## which stays there for good). ColdRun plays it in one go, from the ride down to
+## the crews coming home; the brig is a scene of its own a turn later. The scenes
+## are story/cold/*.txt, the places scripts/live/places/cold_*.gd, the two fights
+## ColdFight.
 ##
 ## State: Game.sides.cold {
 ##   step    ""     pick who comes down with you ("cold_pick" on the goal list)
@@ -18,11 +18,10 @@ extends RefCounted
 ##   hurt, down, kills, fights, foes     how it went so far (ColdFight.out)
 ##   home_turn, told, trial }
 ##
-## Casper: "I want it to go wrong and he flees into space ... you bring Rook,
-## Vale and Chime for this mission since he didnt bring many droids on, and you
-## can choose to fill a det with any other characters you may have left on board
-## the Mixoo from your pool." Losing one of the three = that fight again. Of the
-## others nobody dies in here: whoever goes down is wounded when it's over.
+## It goes wrong, and Renn flees into space with few droids aboard. Rook, Vale
+## and Chime board his ship, with whoever you add from the men left on the Mixoo.
+## Losing one of the three = that fight again. Of the others nobody dies in
+## here: whoever goes down is wounded when it's over.
 
 const WORLD := "umbara"
 const THREE := ["rook", "vale", "chime"]

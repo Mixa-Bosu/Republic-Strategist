@@ -1,6 +1,6 @@
 class_name Transmissions
 extends RefCounted
-## What your team says over the radio (Casper, v0.19, XCOM 2 style).
+## What your team says over the radio, XCOM 2 style.
 ## Game.radio(kind, info) picks a speaker and one of their lines here, so
 ## the same event sounds a bit different each time. {ship}, {planet},
 ## {staging}, {target}, {eta}, {role}, {left}, {general}, {rep}, {hull}, {n}
@@ -31,7 +31,6 @@ const SPEAKERS := {
 	"scouted": ["tessek", "rook", "minks"],
 	"spotted": ["tessek", "rook", "minks"],
 	"runaway": ["rook", "tessek", "minks"],   # a commander who got away turns up again (operation.gd)
-	# v0.20
 	"wait": ["minks", "tessek", "rook"],
 	"delivered": ["vale", "chime", "minks"],
 	"built": ["torque", "minks", "vale"],
@@ -40,12 +39,12 @@ const SPEAKERS := {
 	"broke": ["torque", "minks", "vale"],
 	"intel_bought": ["vale", "tessek", "minks"],
 	"welcome": ["minks", "rook", "tessek"],
-	# v0.22 space overhaul
+	# space battles
 	"loose_found": ["tessek", "rook", "minks"],
 	"flagship_down": ["hunker", "rook", "minks"],
 	"orbit_held": ["hunker", "minks", "rook"],
 	"shield_down": ["hunker", "rook", "minks"],
-	# v0.23 squadrons and admirals
+	# squadrons and admirals
 	"ship_award": ["hunker", "minks", "rook"],
 	"admiral_down": ["rook", "hunker", "minks"],
 	"admiral_taken": ["rook", "minks", "hunker"],
@@ -57,16 +56,16 @@ const SPEAKERS := {
 	"schematic_found": ["vale", "tessek"],
 	"prisoner_intel": ["rook", "tessek", "minks"],
 	"prisoner_ransom": ["rook", "minks"],
-	# v0.30 orbital defences
+	# orbital defences
 	"orbital_ready": ["torque", "hunker", "minks"],
 	"orbital_lost": ["hunker", "rook", "minks"],
-	# part 5: Hunker's calls, orbital support, relief fleets
+	# Hunker's calls, orbital support, relief fleets
 	"hunker_call": ["hunker", "minks"],
 	"hunker_auto": ["hunker", "minks"],
 	"relief": ["rook", "hunker", "minks"],
 	"relief_lost": ["minks", "rook", "hunker"],
 	"shield_cut": ["hunker", "minks"],
-	# part 6: boarding crippled ships
+	# boarding crippled ships
 	"prize_adrift": ["hunker", "minks"],
 	"prize_first": ["hunker", "minks"],
 	"prize_taken": ["hunker", "rook", "minks"],
@@ -78,19 +77,19 @@ const SPEAKERS := {
 	"ember_down": ["hunker"],
 	"ember_lost": ["hunker"],
 	"ember_mended": ["hunker"],
-	# v0.39 Kamino reinforcements (kamino.gd)
+	# Kamino reinforcements (kamino.gd)
 	"kamino_offer": ["chime", "minks"],
 	"kamino_online": ["chime", "vale", "minks"],
 	"kamino_ready": ["chime", "minks"],
 	"kamino_aboard": ["minks", "hunker"],
 	"officer_post": ["minks", "rook"],   # enough soldiers for another officer (officers.gd)
-	# v0.27 regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
+	# regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
 	"kit": ["rook", "minks"],
 	"regimented": ["minks", "rook", "hunker"],   # new men who have their names (RankRules.welcome)
 	"kit_self": ["minks"],
 	"class_open": ["vale", "minks"],   # a class unlocked at the research table (handbooks.gd)
 	"class_back": ["minks", "rook"],   # one you remembered yourself (memories.gd)
-	"class_more": ["vale", "minks"],   # a second book, or memory, of a class you had (Dec 23)
+	"class_more": ["vale", "minks"],   # a second book, or memory, of a class you had
 	"class_more_back": ["pike", "minks"],
 	"book_left": ["minks", "rook"],
 	"trained": ["minks", "rook"],   # a man has learned his class, told by whoever taught him (training.gd)
@@ -236,7 +235,6 @@ const LINES := {
 		"minks": ["{name}'s back, sir. He has the droid base on {planet}. Half the company has a bone to pick with him."],
 		"*": ["{name}, who got away on {from}, has taken over the droid base on {planet}."],
 	},
-	# ---- v0.20
 	"wait": {
 		"minks": [
 			"Roger, Commander. {ship} will wait for further instructions.",
@@ -589,7 +587,7 @@ const LINES := {
 	},
 }
 
-## New rank, new kit (v0.27). {name}, {rank}, {gear}.
+## New rank, new kit. {name}, {rank}, {gear}.
 const KIT_LINES := {
 	"kit": {
 		"rook": ["{name} made {rank}. There's {gear} waiting on his bench in the Armoury. He'll earn it.",
@@ -679,8 +677,8 @@ const KIT_LINES := {
 }
 
 
-## Catch-up after you've been away (v0.20): the order things are told in,
-## and what's said when the same thing happened more than once.
+## Catch-up after you've been away: the order things are told in, and what's said
+## when the same thing happened more than once.
 const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "space_won", "space_held", "admiral_taken", "admiral_down", "admiral_fled", "ship_award", "general",
 	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "runaway", "spotted", "scouted", "new_ship",
 	"hunker_auto", "relief", "relief_lost", "shield_cut",

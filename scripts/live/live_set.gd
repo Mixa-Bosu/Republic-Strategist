@@ -450,8 +450,7 @@ static func _cut_out(a: Array, to: Transform3D, box_: AABB) -> void:
 
 ## The kit's halls have gratings along both sides, a hand's breadth over the
 ## deck, and no two pieces have them alike. How high the floor is, off the
-## pieces themselves (Casper, Dec 25: "Watch clipping of feet again in the
-## escape bit"). For a place's floor_at.
+## pieces themselves, so nobody's feet go into them. For a place's floor_at.
 func kit_floor(p: Vector2) -> float:
 	var y := 0.0
 	for e in _kit_lies:
@@ -749,10 +748,9 @@ func fire(at: Vector3, size: float, reach := 5.0, power := 3.0) -> Dictionary:
 	return f
 
 
-## A torn cable that spits now and then (Casper, Dec 27, on its sound: "its
-## pretty bad"; it was one dry tick, the same every time). It buzzes and snaps,
-## another way each time, the light jumps and sparks fly at every snap, and the
-## last of them tick on the deck.
+## A torn cable that spits now and then. It buzzes and snaps, another way each
+## time, the light jumps and sparks fly at every snap, and the last of them tick
+## on the deck.
 func sparks(at: Vector3, way: Vector3, every := 3.0) -> void:
 	var showers := []
 	for i in 3:              # (a shower that starts again takes the one in the air away: they take turns)

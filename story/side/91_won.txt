@@ -1,6 +1,6 @@
-# Both guns on Saleucami are gone (v0.94). The 91st stand on the holotable in
-# their own paint, and their commander's channel is open from here on
-# (Contacts; the armour comes when he trusts you). Their manual opens ARF and BARC (Casper, Dec 22: "learned from the headhunters").
+# Both guns on Saleucami are gone. The 91st stand on the holotable in their own
+# paint, and their commander's channel is open from here on (Contacts; the
+# armour comes when he trusts you). Their manual opens ARF and BARC.
 [place ship command nomap]
 [music won]
 [sfx radio_static -6]

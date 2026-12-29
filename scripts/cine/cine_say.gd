@@ -1,9 +1,7 @@
 class_name CineSay
 extends Control
 ## A line said in a cutscene, in a small box over whoever says it, the way
-## a clone's line hangs over his head in a fight (KillTalk) and in the hub
-## (Casper, Dec 23, on the gunship taking the next detachment down: "include
-## some overhead text saying 'Got that lads?' or something").
+## a clone's line hangs over his head in a fight (KillTalk) and in the hub.
 ##
 ## The shot lists its lines in `CineShot.says`; the stage draws them here,
 ## on the screen and under its white, always the same size. One at a time:

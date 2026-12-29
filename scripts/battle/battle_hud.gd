@@ -1,12 +1,12 @@
 class_name BattleHud
 extends Control
-## The hologram HUD of a ground battle (Casper's blue glass, Dec 22). Out on
-## the field: what you're there to do (top left), your men (left), the action
-## buttons with their keys (bottom), the round, fire support and End turn
-## (bottom right). Pick an action and the men make room for one leaning pane
-## with the odds, big, and what goes into them; the droids you can hit sit in
-## a row over an amber button that does it. battle.gd owns the rules; this
-## only shows them and passes clicks back.
+## The hologram HUD of a ground battle, in blue glass. Out on the field: what
+## you're there to do (top left), your men (left), the action buttons with their
+## keys (bottom), the round, fire support and End turn (bottom right). Pick an
+## action and the men make room for one leaning pane with the odds, big, and what
+## goes into them; the droids you can hit sit in a row over an amber button that
+## does it. battle.gd owns the rules; this only shows them and passes clicks
+## back.
 
 ## The action buttons, in key order: 1, 2, 3...
 const ACTIONS := ["shoot", "overwatch", "interact", "util1", "util2", "util3", "util4", "util5", "util6"]
@@ -650,9 +650,9 @@ func _man_status(u: Dictionary) -> String:
 	return st.left(1).to_upper() + st.substr(1)
 
 
-## The box at the top left, as Casper settled it (Dec 22): the mission's name,
-## its steps with a tick box each, then "Label: value" lines. "Remaining
-## hostiles" is always there: a number with intel, else "Unknown".
+## The box at the top left: the mission's name, its steps with a tick box each,
+## then "Label: value" lines. "Remaining hostiles" is always there: a number
+## with intel, else "Unknown".
 func _fill_goal() -> void:
 	var g := goals()
 	_goal_text.text = String(g.title)
@@ -1128,9 +1128,9 @@ func _pane_util(u: Dictionary) -> void:
 ## Several things in reach (or a terminal's choices). Built once when it
 ## opens: a refresh must not rebuild buttons under the mouse. What each choice
 ## does lies one over the other below them, only one of them to be seen, so the
-## box is as tall as the longest from the start: when it grew and shrank with
-## the words, the buttons moved, another one came under the mouse, and the two
-## took turns (Casper, Dec 28: "rapidly flickers as if im hovering over both").
+## box is as tall as the longest from the start. If it grew and shrank with the
+## words, the buttons would move, another one would come under the mouse, and the
+## two would flicker in turns.
 func open_menu(opts: Array, ap: int) -> void:
 	close_menu()
 	_choices.columns = 2 if opts.size() > 2 else 1
@@ -1239,7 +1239,7 @@ func _bounce(c: Control, start: float) -> void:
 	tw.tween_property(c, "scale", Vector2.ONE, 0.24).from(Vector2(start, start))
 
 
-## Interact pulses while something is in reach (Casper).
+## Interact pulses while something is in reach.
 func _glow(btn: Button, on: bool) -> void:
 	if on == _glowing:
 		return

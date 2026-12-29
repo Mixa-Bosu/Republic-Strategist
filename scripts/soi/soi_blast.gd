@@ -1,9 +1,7 @@
 class_name SoiBlast
 extends Node3D
 ## The array goes up, seen from the gunship and then from a way off (Soi's
-## story, the end of Team A). It used to topple off the side of its deck.
-## (Casper, Dec 28: "instead of having it fall off sideways make something else
-## happen, that looks too janky".) Now:
+## story, the end of Team A):
 ##   0.75    the four charges, one after another
 ##   GLOWS   what they cut runs away: arcs all over the dish, brighter and brighter
 ##   BURSTS  the dish goes to pieces, the masts with it, a ring runs out over the clouds

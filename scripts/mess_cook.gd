@@ -1,10 +1,9 @@
 class_name MessCook
 extends Node3D
-## Stew, the mess hall's cook (v0.58.1): a B1 Pte. Bell rewired for the galley.
-## Casper, Dec 22: "give him some unique paint and make some of the clones
-## verbally abuse him or something". Galley white with a checked bib, sooty
-## arms and a gold 77th stripe (assets/models/droid_cook_*.jpg), and whatever
-## the troopers have written on him.
+## Stew, the mess hall's cook: a B1 Pte. Bell rewired for the galley. Galley
+## white with a checked bib, sooty arms and a gold 77th stripe
+## (assets/models/droid_cook_*.jpg), and whatever the troopers have written on
+## him.
 ##
 ## He stands behind the hatch and stirs the stew: his clips are the clones'
 ## own, baked onto a B1 (tools/bake_anims.gd, "cook"), and his right hand
@@ -137,8 +136,8 @@ func _pose() -> void:
 	ladle.basis = Basis.looking_at((tip - hand).normalized(), Vector3.RIGHT)
 
 
-## Forward from the waist, his head kept up (v0.80.1, Casper: "droid phases
-## through soup": he used to tip over from his feet, chest first into the pot).
+## Forward from the waist, his head kept up: tipped over from his feet he would
+## go chest first into the pot.
 func _bend(by: float) -> void:
 	if by < 0.002 or int(_bones.Spine) < 0:
 		return

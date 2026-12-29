@@ -616,10 +616,10 @@ func _ship_line(a: Dictionary) -> String:
 	return "%s. Lovely ship. Let's have a look under the hood." % a.name
 
 
-## Which regiment's armour a company wears (Casper, v0.27): Auto (a number
-## like "77th" in the unit names), plain, the 77th, or any other regiment
-## you've met (Casper, Dec 22; Regiments). Clones whose armour you picked by
-## hand keep it; the story cast always wears the 77th's.
+## Which regiment's armour a company wears: Auto (a number like "77th" in the
+## unit names), plain, the 77th, or any other regiment you've met (Regiments).
+## Clones whose armour you picked by hand keep it; the story cast always wears
+## the 77th's.
 func _regiment_button(key: String) -> Button:
 	var open := Bodygroups.REGIMENTS.filter(Regiments.unlocked)
 	# A regiment set before the lock shows as what the company wears for now.

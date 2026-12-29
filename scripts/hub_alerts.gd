@@ -85,9 +85,7 @@ static func _crew(room_of: Callable, out: Array) -> Array:
 
 ## Which story goes on when you talk to him: "Main story" (the campaign waits
 ## for it), "Side story", "Personal story" (his own), "" = nothing new.
-## (Casper, Dec 23: "make it known that clones with "new topic" or "wants to
-## talk with you" as we currently have it, mean that you can progress some
-## story with them if you interact".) The order is DialoguePanel.open's.
+## The order is DialoguePanel.open's.
 static func story_of(id: String) -> String:
 	if Prologue.urgent(id) or Pods.urgent(id) or ChipStory.urgent(id):
 		return "Main story"

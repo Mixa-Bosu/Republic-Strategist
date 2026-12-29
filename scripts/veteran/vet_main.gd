@@ -1,10 +1,9 @@
 class_name VetMain
 extends VetPart
 ## The pilot, off the ramp, with a pistol, a respirator on his back and another
-## one by its handle: the way you all sneaked round this evening, straight down
-## the middle (Casper: "when things go sideways, the pilot has to kill the
-## droids while we control him and he just takes the main street"). The dash
-## (VetDash) begins where this ends.
+## one by its handle. You play him: the way you all sneaked round this evening,
+## but straight down the main street, through the droids. The dash (VetDash)
+## begins where this ends.
 ##
 ##   begin({"filters": [71, 66, 68]})     what is left in the helmets upstairs
 ##   over({"how": "won", "filters": [..], "downed": n})
@@ -753,8 +752,7 @@ func _left() -> int:
 
 ## The one with the rifle says hello, and it misses: he gets down behind the
 ## next best thing and says who it is. From there he goes on (VetDash). It
-## mustn't look like the end of him (Casper: "so it doesnt just cut to the
-## sniper bit if I die early").
+## mustn't look like he dies here.
 func _finish() -> void:
 	if not quick:
 		var from := Vector3(VetPortTown.HOUSE.x - 6.0, 13.0, -106.0)

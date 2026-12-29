@@ -1,8 +1,7 @@
 class_name LiveBody
 extends RefCounted
-## Your own body, for your own eyes (Casper, Dec 25: "Id also like to be able to
-## see my own legs in person"): look down and there are your chest, your belt,
-## your legs and your boots, and they walk as you walk.
+## Your own body, for your own eyes: look down and there are your chest, your
+## belt, your legs and your boots, and they walk as you walk.
 ##
 ## It is the figure everybody else would see (LiveLooks.you), stood under the
 ## camera with its head taken off, a hand's breadth behind your eyes.

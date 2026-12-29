@@ -1,8 +1,8 @@
 class_name RangePanel
 extends Control
-## What's on the screen while you stand in a lane of the firing range (v0.237):
-## the small sight, what's left in your gun, your keys, and how a round went.
-## PlayerRange says what's in it.
+## What's on the screen while you stand in a lane of the firing range: the small
+## sight, what's left in your gun, your keys, and how a round went. PlayerRange
+## says what's in it.
 
 const EDGE := 34.0
 

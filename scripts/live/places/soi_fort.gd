@@ -5,8 +5,7 @@ extends SoiLand
 ## the middle of the fort the hall where droids hang charging, with open ground
 ## on both sides of it; and the yard of the tower whose top is above the
 ## clouds, with their command hub off to the west.
-## (Wide on purpose. Casper, Dec 28: "the sneaking bit needs to be easier and
-## less clanky, the map needs to be more open". No lane under 4 metres.)
+## (Wide on purpose, so there is room to sneak: no lane under 4 metres.)
 ##
 ## [place soi_fort]
 ## The droids on watch, the search lamp and the rules are SoiSneak's: it reads
@@ -247,7 +246,7 @@ func _yard() -> void:
 
 
 ## Where on this one a charge sits flat against its skin, and where he kneels
-## for it. (Measured on the mesh: they used to hang in the air before it.)
+## for it. (Measured on the mesh, or they'd hang in the air before it.)
 func _spots(n: Node3D) -> void:
 	if _hull == null:
 		var tris := PackedVector3Array()

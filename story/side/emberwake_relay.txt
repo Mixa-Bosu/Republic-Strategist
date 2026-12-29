@@ -1,8 +1,8 @@
 # The Emberwake's trail, 2: what the droids' relay on Chandrila had been
 # sending her. {ember_warned}: "yes" if the droids there got a call out
-# (Emberwake.relay_over), and then she's ready for you at Kuat. Casper, Dec 26:
-# he asked "that while the venator was being repaired that they look at the
-# shields, but this was too expensive and he was told to mind his own business".
+# (Emberwake.relay_over), and then she's ready for you at Kuat. Hunker once
+# asked for her shields to be looked at while she was in for repairs. It was too
+# expensive, and he was told to mind his own business.
 [place ship command]
 [music crew]
 [put chime post_chime]

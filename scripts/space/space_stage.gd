@@ -1,9 +1,8 @@
 class_name SpaceStage
 extends Node3D
-## Everything round a space battle that isn't in it (v0.60): the sky with its
-## stars, the sun, the world below with its air, and specks of dust that
-## drift past the camera so you can feel it move. Built to hold up whichever
-## way you look.
+## Everything round a space battle that isn't in it: the sky with its stars, the
+## sun, the world below with its air, and specks of dust that drift past the
+## camera so you can feel it move. Built to hold up whichever way you look.
 
 const SUN_ROT := Vector3(-30, 152, 0)
 const DUST_BOX := 26.0

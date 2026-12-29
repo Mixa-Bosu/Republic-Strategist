@@ -18,7 +18,7 @@ var _who: Label
 var _line: Label
 var _reply: Label
 var _buttons: HBoxContainer
-var _trading := false        # looking at what's in their hold (part 3)
+var _trading := false        # looking at what's in their hold
 
 
 func _ready() -> void:

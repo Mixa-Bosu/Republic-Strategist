@@ -360,13 +360,11 @@ func handle_up() -> Array:
 	return out
 
 
-## --- The handle, held (v0.132) -------------------------------------------------
-## Casper on handle_up, close up in her bay: "When he holds the handle his hand
-## is clipping through it, and his fingers dont wrap around properly". Her
-## handles are a bar 16 cm long and 2 cm thick, hung from the roof by its ends
-## and lying across the man under it, from his left to his right. handle_up
-## shut his fist on the bar's own middle, his knuckles a quarter turn off it:
-## the bar went through his fingers. Here his hand comes up behind the bar,
+## --- The handle, held ----------------------------------------------------------
+## Her handles are a bar 16 cm long and 2 cm thick, hung from the roof by its
+## ends and lying across the man under it, from his left to his right. A fist
+## shut on the bar's own middle, its knuckles a quarter turn off it (handle_up),
+## has the bar going through his fingers. Here his hand comes up behind the bar,
 ## its palm to it, his fingers go over it and shut round it: the bar lies in
 ## the crook of his fingers, his thumb under it, his knuckles along it.
 const BAR_R := 0.011
@@ -485,9 +483,8 @@ func _shut_on(p: Dictionary, along: Vector3, palm: Vector3, w: float) -> void:
 
 
 ## His thumb goes under the bar and up its near side to meet his first
-## finger: a hand shut round a bar and not hooked over it (Casper: "his
-## fingers dont wrap around properly"). Where its two joints and its tip
-## are then, from the bar's middle line (his own space).
+## finger: a hand shut round a bar and not hooked over it. Where its two
+## joints and its tip are then, from the bar's middle line (his own space).
 const THUMB_ROUND := [Vector3(-0.028, -0.054, -0.014), Vector3(-0.030, -0.030, 0.002), Vector3(-0.030, -0.013, 0.019)]
 
 func _thumb_round(p: Dictionary, bar: Vector3, w: float) -> void:
@@ -592,9 +589,8 @@ func handle_take() -> Array:
 ## 8 s that begins where handle_take ends. His weight goes over onto his
 ## other leg and comes back, he hangs on it a little more and a little less,
 ## he looks down the bay and at the deck, and once he shifts his grip. Each
-## man plays it from his own moment at his own pace (Casper, of men who all
-## stood the same: "they all look like they have got metal rods in their
-## backs, and are all staring staight forward").
+## man plays it from his own moment at his own pace, so that no two of them
+## stand the same.
 const HOLD_LOOP := 8.0
 
 func handle_hold() -> Array:
@@ -618,19 +614,15 @@ func handle_hold() -> Array:
 	return out
 
 
-## --- The hatch's button (v0.132) -----------------------------------------------
-## Their leader shuts her hatch. Casper, of an arm laid on the button over a
-## man standing still: "The hand pressing the button needs to be smoothed out,
-## just dont raise and then extend and press, do it at the same time to be
-## more natural, and his body doesnt need to seem so stiff throughout it".
-## So it is one move of all of him. His eyes are on the button first; his
-## weight goes onto the boot nearer it and into it, his left shoulder with it;
-## his hand comes up off his side and out to it in one arc, turning flat as it
-## goes (half a second of it: a man's reach, not a jab), is on it at 0.6 s,
-## in with it by 0.68, and off as he looks
-## round to his left to see her hatch come up. 2.3 s. The button is at the
-## note "button" from where he stands (his own space); "press" is the moment
-## it is in.
+## --- The hatch's button --------------------------------------------------------
+## Their leader shuts her hatch, in one move of all of him: raise, reach and
+## press run into each other. His eyes are on the button first; his weight goes
+## onto the boot nearer it and into it, his left shoulder with it; his hand
+## comes up off his side and out to it in one arc, turning flat as it goes (half
+## a second of it: a man's reach, not a jab), is on it at 0.6 s, in with it by
+## 0.68, and off as he looks round to his left to see her hatch come up. 2.3 s.
+## The button is at the note "button" from where he stands (his own space);
+## "press" is the moment it is in.
 const BUTTON := Vector3(0.17, 1.33, 0.46)
 
 func press_hatch() -> Array:
@@ -706,30 +698,15 @@ func _step(p: Dictionary, s: String, foot: Vector3, turned: Quaternion, knee: Ve
 
 ## --- "Go, go, go!" ---------------------------------------------------------------
 
-## Their leader by her door, sending them in with his left hand. Casper, of
-## five goes at it. An arm posed on a man standing still: "his lower half does
-## not move in the slightest ... his elbow bends but his arm doesnt". A
-## recording of a man waving traffic through: "keeps his fingers and hand in
-## the same position while his body moves the entire time ... swinging his
-## whole arm around rather than just directing, he does a little kick with his
-## legs as well". Five jabs in under four seconds: "does too much pointing
-## there, slow it down you dont need him to be so vicious with it, and his
-## body leans into it too much, I want him to look natural and less like his
-## hand is guiding his body, but I dont want his legs to stand up stiff as
-## well, find a balance". A soft point from the elbow, drawn back before his
-## chest and put out again: "still doing this weird thing with his arm, I want
-## it so that he raises his arm up, his fingers outstretch to be flat and he
-## brings it straight out, at the gunship and then puts his arm and fingers
-## back to a natural position, his other arm with the rifle can be put over
-## his shoulder like hes resting the blaster there".
-## So it is one plain signal, the same one each time round: his hand comes up
-## beside his helmet, opening flat as it comes, its edge to her door; goes
-## straight out at the door until his arm is straight, and is held there; and
-## comes down to hang at his side as it hung, his fingers easy again. His
-## body does one slow thing of its own in that time, not one for each of his
-## hand's: his weight settles onto the leg nearer the door a little before
-## his hand goes up, stays there, and goes back as it comes down, and his
-## chest is a few degrees round to the door for as long.
+## Their leader by her door, sending them in with his left hand: one plain
+## signal, the same one each time round. His hand comes up beside his helmet,
+## opening flat as it comes, its edge to her door; goes straight out at the door
+## until his arm is straight, and is held there; and comes down to hang at his
+## side as it hung, his fingers easy again. His body does one slow thing of its
+## own in that time, not one for each of his hand's: his weight settles onto the
+## leg nearer the door a little before his hand goes up, stays there, and goes
+## back as it comes down, and his chest is a few degrees round to the door for
+## as long.
 ## His rifle (direct_on) rests on his right shoulder the while, its grip in
 ## his right hand before his chest, the way a man carries one he will not
 ## need for a minute: its top on his shoulder, his hand as it would hold it
@@ -857,12 +834,9 @@ func _directs_at(t: float, armed: bool, guns: Array) -> Dictionary:
 	hand(p, "L_", to, along, palm, elbow, curls(EASY, KNIFE, flat), u)
 	# His hand goes with his forearm, the way a flat hand does: up beside his
 	# helmet his fingers are straight up, and they come over to her door only
-	# as his arm goes out to it, in one line with it when it is out. (Casper,
-	# Dec 24: "hand seems to be always pointed at the direction instead of
-	# initially pointed up and then moving sideways as he extends his arm ...
-	# his hand is just ever so slightly pointing too much down and its
-	# slightly clipping through his armour": it was turned to the door on its
-	# own, ahead of his arm, and a touch below the line of it once out.)
+	# as his arm goes out to it, in one line with it when it is out. (Turned to
+	# the door on its own it gets there ahead of his arm, and a touch below that
+	# line it clips through his armour.)
 	var with_arm := smoothstep(0.55, 1.0, rise) * (1.0 - smoothstep(0.1, 0.7, fall))
 	if with_arm > 0.0:
 		for i in 3:
@@ -882,8 +856,7 @@ func _grip_raked(p: Dictionary, x: Transform3D, over: float) -> void:
 	var fingers := Vector3(0.0, -lerpf(0.3, 0.56, over), -lerpf(0.954, 0.83, over)).normalized()
 	# (Over his shoulder his elbow is down and a little out to his side, not
 	# forward under his hand: the butt of it comes down before his chest
-	# there, and his forearm was in it.
-	# Casper, Dec 24: "Sois forearm at the end clips into the butt of his rifle".)
+	# there, and his forearm would be in it.)
 	var elbow := Vector3(-0.3, -0.4, -0.85).lerp(Vector3(-0.62, -0.75, 0.22), over)
 	hand(p, "R_", x.origin, x.basis * fingers, -x.basis.x, elbow, ON_GRIP)
 
@@ -928,14 +901,8 @@ func _direct_off(from: float) -> Array:
 
 ## --- Off at a run -----------------------------------------------------------------
 
-## Their leader goes himself. (Casper, Dec 24, of the run he had, a clip slid
-## along a line from a stand: "he runs like a little bitch ... it feels like
-## hes not using any of the animations we had, plus he pulls his gun down
-## really slowly before he begins moving ... as he starts running he puts
-## his gun down. Also at the beginning of his run his legs clip", "his
-## blaster seems to be attached to something and is in a fixed position
-## rather than moving with him".) His legs and hips are a man's who breaks
-## from a stand into a run (CMU 104_54: "run_off" in tools/bake_free.gd): his
+## Their leader goes himself. His legs and hips are a man's who breaks from a
+## stand into a run (CMU 104_54: "run_off" in tools/bake_free.gd): his
 ## weight goes forward, his left boot steps out, and two strides on he is at
 ## three metres a second. On top of that, here:
 ##   - he turns as he goes. The recording runs straight; he stands half
@@ -1121,15 +1088,13 @@ func helmet_on() -> Array:
 	return out
 
 
-## --- Seating his helmet (v0.132) -------------------------------------------------
-## Casper, of a helmet put on in the shuttle: "Ditch the helmet being put on
-## here, just cut to someone looking like theyre securing their helmet". He
-## has it on. Both hands come up in front of him to its cheeks, his elbows
-## down before his chest (not out, as a man's are who lifts one on); a push
-## down into it and a small twist either way until it sits, his chin going
-## down with the push; his right hand is off it first, his left gives it one
-## more press and follows, and he looks up. 2.3 s; his hands are on it from
-## "on" to "off".
+## --- Seating his helmet ----------------------------------------------------------
+## He has it on, and makes sure it sits. Both hands come up in front of him to
+## its cheeks, his elbows down before his chest (not out, as a man's are who
+## lifts one on); a push down into it and a small twist either way until it sits,
+## his chin going down with the push; his right hand is off it first, his left
+## gives it one more press and follows, and he looks up. 2.3 s; his hands are on
+## it from "on" to "off".
 func helmet_seat() -> Array:
 	notes["on"] = 0.52
 	notes["off"] = 1.5
@@ -1171,10 +1136,9 @@ func helmet_seat() -> Array:
 	return out
 
 
-## (Casper, Dec 24: "He doesnt actually touch his helmet when he readjusts it,
-## his hands his a little far out". They were at the width of its ear pieces,
-## which its cheeks are narrower than, and half shut on air. From the front
-## and from over him now: his palms lie on it, his fingers along it.)
+## (Its cheeks are narrower than its ear pieces: at the width of those his hands
+## would shut on air. Seen from the front and from over him, his palms lie on it,
+## his fingers along it.)
 const SEAT_OUT := 0.1          # the middle of his palm from the middle of his helmet, on its cheek
 const ON_CHEEK := [0.3, 0.2, 0.22, 0.25, 0.3]
 
@@ -1209,9 +1173,8 @@ func comm_press() -> Array:
 
 
 ## The first two fingers of his left hand to the grey square high on the ear
-## piece of his helmet (Casper: "his hand just doesnt meet the grey square on
-## the side of his helmet"), `u` of the way there from where the pose has that
-## hand; press: how far they push it in (0..1).
+## piece of his helmet, `u` of the way there from where the pose has that hand;
+## press: how far they push it in (0..1).
 func _to_comlink(p: Dictionary, u: float, press := 0.0) -> void:
 	if u <= 0.0:
 		return
@@ -1246,8 +1209,8 @@ const ARMED := "hub/rifle_idle"
 ## In both hands before him, as rifle_idle has it, muzzle to the deck.
 const HELD := [Vector3(-0.10, 1.02, 0.26), Vector3(0.69, -0.63, 0.37), Vector3(0.49, 0.77, 0.40)]
 ## The same on the move: up by his right ribs, elbows out, muzzle low to his
-## left and clear of his knees. (Casper on the first one, down at his belt:
-## "I think his right arm is being pulled back and the rifle is too far down".)
+## left and clear of his knees. (Down at his belt his right arm looks pulled
+## back.)
 const ON_THE_MOVE := [Vector3(-0.13, 1.17, 0.27), Vector3(0.82, -0.40, 0.40), Vector3(0.36, 0.88, 0.22)]
 ## ... and at a run, as loco/sprint_forward has it at its beginning.
 const AT_A_RUN := [Vector3(-0.01, 0.85, 0.33), Vector3(0.92, -0.38, 0.13), Vector3(0.09, 0.52, 0.85)]
@@ -1404,8 +1367,7 @@ func roll_of(p: Dictionary, side: String) -> float:
 
 ## His forearm rolled until that is `to`; his hand stays as it is. Worked out
 ## from the hand alone (hand()) it can jump half a turn from one frame to the
-## next, with his left under a rifle (Casper: "a strange clip at the end of
-## picking the weapons up").
+## next, with his left under a rifle.
 func rolled(p: Dictionary, side: String, to: float) -> void:
 	var i := bone(side + "Forearm")
 	var k := bone(side + "Hand")
@@ -1844,9 +1806,8 @@ func walk_to_run() -> Array:
 		var walk := pose_of(STROLL, enter + t)
 		steady(walk, 0.5)
 		# His legs are the recording's. The man in it had empty hands and threw
-		# himself into it, chin out over his knees (Casper: "its like his chest
-		# and skull are trying to escape from his body"); a man with a rifle
-		# only leans as far as the run he is going into.
+		# himself into it, chin out over his knees; a man with a rifle only leans as
+		# far as the run he is going into.
 		var u := on([[0.3, 0.0], [1.15, 1.0]], t)
 		var feet := [_footing(p, "L_"), _footing(p, "R_")]
 		var back := walk.duplicate()
@@ -1993,13 +1954,11 @@ func at_seam(p: Dictionary, side: String) -> Array:
 	return [spot_of(p, "Pelvis") + Vector3(me * 0.235, -0.115, 0.012), Vector3(me * 0.03, -1.0, 0.1).normalized(), Vector3(-me, 0.0, 0.0)]
 
 
-## The salute, out of whatever he is doing with his hands and back into it.
-## Casper on the first one, which was cut off at his side and faded into the
-## next clip: "The end of Minks' salute into his at ease looks a little like
-## the transition between animations isnt smooth". So he does it all himself:
-## his hands come out from behind him to his sides, up goes the right one,
-## held; it comes down past his chest as his elbow drops, rests on the seam
-## for a breath, and then both go round behind him, the left one first.
+## The salute, out of whatever he is doing with his hands and back into it, so
+## that nothing has to be faded into the next clip: his hands come out from
+## behind him to his sides, up goes the right one, held; it comes down past his
+## chest as his elbow drops, rests on the seam for a breath, and then both go
+## round behind him, the left one first.
 func salute_at_ease() -> Array:
 	return _saluting("walk/parade", Vector3(0.32, 0.92, -0.24))
 
@@ -2198,9 +2157,8 @@ const SIGNAL_UP := Vector3(0.3, 1.11, 0.25)
 const SIGNAL_OUT := Vector3(0.21, 0.87, 0.67)
 const SIGNAL_LOOKS := 56.0     ## how far round to his left he looks at them (degrees)
 
-## Their leader on his knee among his men (Casper: "I want the commander to,
-## once he takes a kneel, give a hand signal to the others, looking to his
-## left"). He looks round at them, his left hand comes off his carbine and up
+## Their leader on his knee among his men, with a hand signal for them. He looks
+## round at them to his left, his left hand comes off his carbine and up
 ## beside his helmet, flat, and goes out ahead of him twice: that way. Then it
 ## is back under the barrel and his eyes are to his front again. His chest
 ## comes round a little with his head and goes forward with his hand. 3.2 s,
@@ -2235,11 +2193,9 @@ func knee_signal() -> Array:
 		var elbow := Vector3(0.8, -0.8, -0.1).lerp(Vector3(0.8, -0.55, 0.2), u).lerp(Vector3(0.55, -0.83, 0.0), go)
 		hand(p, "L_", to, along, palm, elbow, curls(ON_FORE, KNIFE, smoothstep(0.15, 0.6, u)), smoothstep(0.0, 0.2, u))
 		# His hand goes with his forearm, as their leader's does by the gunship
-		# (_directs_at; Casper, Dec 24, of this one: "same with the hand signal
-		# and sois notes"): straight up beside his helmet, over only as his
-		# forearm comes over, and in one line with it once it is out. It was
-		# level out there with his forearm twenty degrees up: bent down at the
-		# wrist.
+		# (_directs_at): straight up beside his helmet, over only as his forearm
+		# comes over, and in one line with it once it is out. Held level out there,
+		# with his forearm twenty degrees up, it would be bent down at the wrist.
 		var with_arm := smoothstep(0.55, 1.0, u)
 		if with_arm > 0.0:
 			for i in 3:
@@ -2393,10 +2349,9 @@ const RISE_LONG := 1.04
 const COMMS_ON := [0.5, 1.95]    ## his fingers are on his comlink from, to (seconds after he is up)
 
 ## Their leader up off his knee and after his men at a walk, two fingers of
-## his left hand to the comlink on his helmet as he goes (Casper: "he gets up
-## and begins walking while he uses his comms"). shuttle/walk_rifle's walk,
-## his carbine low in his right hand while his left is up. 4.6 s; his way is in
-## "root" (CineSteps.root_at), and the walk goes on from "leave" at "speed".
+## his left hand to the comlink on his helmet as he goes. shuttle/walk_rifle's
+## walk, his carbine low in his right hand while his left is up. 4.6 s; his way
+## is in "root" (CineSteps.root_at), and the walk goes on from "leave" at "speed".
 ## "arms": from when the carbine is where the note "gun" has it; "free": when
 ## it is his own again; "press", "off": his fingers on the comlink.
 func rise_comms() -> Array:
@@ -2477,12 +2432,11 @@ static func flow(line: Array, t: float) -> Vector3:
 
 ## Her floor is half a metre off the deck: nobody in armour walks up that as
 ## up a stair. The recordings (a man stepping up onto a box, "step_up" and
-## "step_up_2" of tools/bake_free.gd) give his legs and his hips; his arms hung
+## "step_up_2" of tools/bake_free.gd) give his legs and his hips; his arms hang
 ## dead still at his sides in them from the first frame to the last, so a man
-## came off his run and his arms dropped (Casper, Dec 24: "their arms snap
-## beside them ... make their arms and bodies look natural as if theyre
-## actually heaving themselves up"). His back, his head and both his arms
-## are worked here, on top of the recording, two ways.
+## who comes off his run would just drop his arms. His back, his head and both
+## his arms are worked here, on top of the recording, two ways, so that he
+## heaves himself up.
 ## `at`: when his knee starts up, his boot is on her floor, he starts to push
 ## and he is up (seconds of the recording).
 
@@ -2605,11 +2559,9 @@ func _easy_turn(poses: Array, root: PackedFloat32Array, rifle: bool) -> void:
 
 ## --- Their leader into the gunship: round in the air ---------------------------
 
-## Their leader ran in, landed on one leg still going forward, and then had to
-## come round more than a quarter turn and a step to his left on the spot: no
-## turn we have does that, and what was made of them tipped his hips and left
-## his boots pointing the way he came (Casper: "his hips and body all contorts
-## and look a bit weird"). A man who jumps in to face his men comes round IN
+## A man who runs in and lands on one leg, still going forward, would have to
+## come round more than a quarter turn and a step to his left on the spot to
+## face his men, and no turn we have does that. So their leader comes round IN
 ## THE AIR. CMU 91_51 is a man who jumps a metre forward and a quarter turn to
 ## his left, landing on both feet: "board/leap_in" is the run-in and take-off
 ## of "board/leap_2" (the others' leap), his legs gathered under him over the
@@ -2628,8 +2580,8 @@ const IN_SPLIT := 1.1
 const IN_FAR := 1.1
 ## Her floor over the deck (CineHangar.FLOOR_UP), and how he gets up there:
 ## as a thing thrown does, with so much fall in it (metres he would drop in
-## the time, were he not going up: 1.13 is the earth's). Casper: "his jump is
-## a little high": at 1.0 his hips top out a hand under where they stand.
+## the time, were he not going up: 1.13 is the earth's, and looks a little
+## high). At 1.0 his hips top out a hand under where they stand.
 const IN_UP := 0.49
 const IN_FALL := 1.0
 ## His legs go from the one recording's to the other's between these.

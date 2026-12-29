@@ -1,7 +1,7 @@
 class_name CardLines
 extends RefCounted
-## What the men say over their cards in the mess (v0.235). "{n}" is the number
-## he calls. "words|joke": somebody at the other tables may chuckle at it.
+## What the men say over their cards in the mess. "{n}" is the number he calls.
+## "words|joke": somebody at the other tables may chuckle at it.
 
 const WORD := ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]
 

@@ -32,8 +32,8 @@ static func sit(up: Node3D, ship: Node3D, rig: TrooperRig, n: int) -> VetFieldsP
 	return p
 
 
-## The blanket somebody has pulled up over his head (Casper, Dec 28), as it
-## fell: dropped on him once, cloth on limbs, and there it came to rest
+## The blanket somebody has pulled up over his head, as it fell: dropped on
+## him once, cloth on limbs, and there it came to rest
 ## (assets/env/veteran/vet_pilot_blanket.res, made by ztest/vet_blanket.gd).
 static func blanket(ship: Node3D, n: int) -> MeshInstance3D:
 	var s := AttackShuttle.spot(ship, "Seat%d" % n)

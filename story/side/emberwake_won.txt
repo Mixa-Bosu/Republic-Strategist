@@ -1,7 +1,6 @@
-# The Emberwake is taken (Casper, Dec 26): "the 77th claims it as another
-# addition to their fleet". First her bridge, the morning after, then the gun
-# deck. {ember_captain}: "caught" (her captain is in your brig) or "gone".
-# scripts/live/places/venator_bridge.gd and gun_deck.gd.
+# The Emberwake is taken, and joins the 77th's fleet. First her bridge, the
+# morning after, then the gun deck. {ember_captain}: "caught" (her captain is in
+# your brig) or "gone". scripts/live/places/venator_bridge.gd and gun_deck.gd.
 [place venator_bridge damaged taken]
 [music won]
 [put you aft_right]

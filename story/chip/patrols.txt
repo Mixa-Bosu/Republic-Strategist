@@ -1,9 +1,7 @@
-# Minks's patrols on Anaxes (v0.51; Casper: "Minks begins sending out
-# patrols on Anaxes cities asking around about the logo, this then
-# introduces you to the propaganda system, taking planets as well as
-# building on them, and a NEW mechanic, assigning troopers to patrol a
-# planet, only ONE detachment can patrol a planet at a time, they act as the
-# first responders/first unit in defensive ground ops (MP role recommended)").
+# Minks's patrols on Anaxes, asking round the cities about the logo. It
+# introduces winning people over, taking worlds and building on them, and
+# patrols: one detachment to a world at a time, which is first on the ground if
+# the droids land there. Military Police are best at it.
 [place ship command]
 [music crew]
 [do globe on]

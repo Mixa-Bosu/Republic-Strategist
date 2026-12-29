@@ -1,11 +1,9 @@
 class_name CrewAsk
 extends RefCounted
-## You stand in somebody's way (v0.205). Casper: "if you stand still for too
-## long blocking someone they will start asking stuff like "Sir, sorry to be a
-## pain but could you move?" "Sir, excuse me."" He stops before you, waits a
-## moment, and asks; asks again if you're still there; and after that he goes
-## the long way round, or somewhere else, if there is one. Out of his way in
-## time, you get a thank you.
+## You stand in somebody's way. He stops before you, waits a moment, and asks
+## you to move; asks again if you're still there; and after that he goes the
+## long way round, or somewhere else, if there is one. Out of his way in time,
+## you get a thank you.
 ##
 ## CrewWalk says who's held up by you (`held_up`), CrewTalk has the box over
 ## his head. Like everything they say, a line that names a man or something

@@ -1,10 +1,8 @@
 extends Node
-## A walk of his own for every clone who wanders the ship (Casper, Dec 22: "I
-## dont like how the clones are in sync when they walk doesnt feel natural",
-## and of the first set of these: "still walk really stiff, swing their arms a
-## ton"). His packs hold one plain walk (the legs come from it) with a hero's
-## big arm swing, no weight going from foot to foot (the retarget keeps the
-## hips on the spot) and long strides made for a faster pace.
+## A walk of his own for every clone who wanders the ship, so that they don't
+## walk in step. The packs hold one plain walk (the legs come from it) with a
+## hero's big arm swing, no weight going from foot to foot (the retarget keeps
+## the hips on the spot) and long strides made for a faster pace.
 ## So only the feet are the clip's. Each walk is put together the way people
 ## walk: hips that sway over the foot that carries him, dip as both feet land
 ## and drop a little on the free side; shoulders turning against the hips;
@@ -51,9 +49,8 @@ const WALKS := {
 	"stiff": {"secs": 1.06, "stride": 0.78, "swing": 15.0, "elbow": 13.0, "bend": 6.0, "out": 9.0, "twist": 2.0, "sway": 0.016, "list": 1.6, "lean": -1.5},
 	"tired": {"secs": 1.3, "stride": 0.68, "swing": 11.0, "mid": -3.0, "elbow": 14.0, "bend": 6.0, "twist": 3.0, "sway": 0.03, "bob": 0.012, "list": 3.0, "lean": 5.0, "head": 9.0},
 	"plain": {"secs": 1.1, "stride": 0.78, "swing": 18.0, "elbow": 20.0, "bend": 11.0, "out": 12.0, "sway": 0.02, "lean": 0.5},
-	# (the wounded: Casper on the pack's own injured walk, "looks too goofy, they
-	# sway their arms everywhere": its arms swung 167 degrees. A hand on his
-	# ribs, and one who favours a leg)
+	# (the wounded: a hand on his ribs, and one who favours a leg. The pack's own
+	# injured walk is no use for them: its arms swing 167 degrees)
 	"sore": {"secs": 1.42, "stride": 0.56, "swing": 7.0, "mid": -1.0, "elbow": 22.0, "bend": 4.0, "out": 10.0, "twist": 1.8, "sway": 0.024, "bob": 0.01, "list": 1.6,
 		"lean": 10.0, "head": 8.0, "limp": 0.022, "dip": 0.01, "guard": 4.5, "hands": "ribs"},
 	"limp": {"secs": 1.36, "stride": 0.58, "swing": 11.0, "mid": -1.0, "elbow": 21.0, "bend": 6.0, "out": 12.0, "twist": 2.4, "sway": 0.026, "bob": 0.01, "list": 1.6,
@@ -65,9 +62,9 @@ const STANDS := {
 	# (the same without shifting his weight about: on the title's hologram a hip
 	# out to the side looks odd)
 	"parade": {"body": "hub/unarmed_idle", "hands": "at_ease"},
-	# (v0.150, for whoever has a launcher on his back; Casper: "when he does at
-	# ease, his hands clip through the launcher": one hand over the other before
-	# his belt. TrooperRig.LOADED puts them in the place of the two above.)
+	# (for whoever has a launcher on his back, which hands behind him would go
+	# through: one hand over the other before his belt. TrooperRig.LOADED puts
+	# them in the place of the two above.)
 	"at_ease_front": {"body": "gest/idle_neutral", "hands": "front"},
 	"parade_front": {"body": "hub/unarmed_idle", "hands": "front"},
 	"folded": {"body": "gest/weight_shift", "arms": "life/folded"},
@@ -92,16 +89,15 @@ const HANDS := {
 	"console": {"l": [Vector3(0.2, -1, 0.34), Vector3(-0.2, -0.02, 1)], "r": [Vector3(0.2, -1, 0.42), Vector3(-0.14, -0.06, 1)]},
 	"carry": {"l": [Vector3(0.22, -1, 0.3), Vector3(-0.1, 0.08, 1)], "r": [Vector3(0.22, -1, 0.3), Vector3(-0.1, 0.08, 1)]},
 }
-## Hands that lie on something of his own (Casper on the first folded arms:
-## "their hands are clipping into their forearms instead of crossing"). Where
-## each palm is as he stands at rest, the way its fingers point, the way it
-## faces, where the elbow points, how far it's shut, and the bone it goes
-## with. x is out to the side. "elbow" is under the other arm's elbow.
+## Hands that lie on something of his own, on it and not in it. Where each palm
+## is as he stands at rest, the way its fingers point, the way it faces, where
+## the elbow points, how far it's shut, and the bone it goes with. x is out to
+## the side. "elbow" is under the other arm's elbow.
 const LAID := {
 	"behind": {"l": [Vector3(-0.01, 1.01, -0.078), Vector3(-1, -0.3, 0), Vector3(0, 0, -1), Vector3(1, -0.2, 0.05), 0.35, "Spine1"],
 		"r": [Vector3(-0.03, 1.0, -0.118), Vector3(-1, -0.3, 0.1), Vector3(0, 0, 1), Vector3(1, -0.2, 0.05), 0.6, "Spine1"]},
 	# (standing, his chest is further ahead of his hips, and his hands go in with
-	# it. Casper on Vale: "his hands need to be a tad closer to his body")
+	# it, closer to his body)
 	"at_ease": {"l": [Vector3(-0.01, 1.01, -0.035), Vector3(-1, -0.3, 0), Vector3(0, 0, -1), Vector3(1, -0.2, 0.05), 0.35, "Spine1"],
 		"r": [Vector3(-0.03, 1.0, -0.075), Vector3(-1, -0.3, 0.1), Vector3(0, 0, 1), Vector3(1, -0.2, 0.05), 0.6, "Spine1"]},
 	"front": {"r": [Vector3(0.0, 0.935, 0.185), Vector3(-0.72, -0.69, 0.05), Vector3(0, 0, -1), Vector3(1, -0.3, -0.12), 0.75, "Pelvis"],
@@ -172,8 +168,8 @@ func _ready() -> void:
 		print("WALK %s  %.2f m/s  (%.2f s)" % [k, a[1], (a[0] as Animation).length])
 	for k in STANDS:
 		out.add_animation(k, _stand(STANDS[k]))
-	# His "bored" idle let his boots down through the deck and off it again
-	# (Casper: "his feet clip through the floor"): the same clip, feet on it.
+	# As it is in the pack, his "bored" idle lets his boots down through the deck
+	# and off it again: the same clip, feet on it.
 	var hub: AnimationLibrary = TrooperRig.anim_lib("hub")
 	var bored := _on_the_deck(hub.get_animation("bored"))
 	hub.remove_animation("bored")

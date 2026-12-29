@@ -1,9 +1,9 @@
 class_name RangeLines
 extends RefCounted
-## What the men say at the firing range (v0.237): about your round of twenty
-## ("all", "high", "middle", "low", and "beat" when it's better than their own
-## best), and about theirs ("full" for all twenty, "done", "bad", "better"). "words|joke": somebody else
-## there may chuckle at it.
+## What the men say at the firing range: about your round of twenty ("all",
+## "high", "middle", "low", and "beat" when it's better than their own best), and
+## about theirs ("full" for all twenty, "done", "bad", "better"). "words|joke":
+## somebody else there may chuckle at it.
 
 const OF := {
 	"sully": {

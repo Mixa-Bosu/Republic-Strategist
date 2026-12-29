@@ -1,10 +1,10 @@
 class_name RocketRig
 extends DroidRig
 ## A super battle droid with a rocket launcher for a left hand (DroidKinds
-## "rocket"): Casper's own B2, his rocket paint and the cannon arm that came
-## with it. Its right arm shoots as any B2's does. For a rocket the left one
-## comes up and stays on the spot: the nose of the round shows in the tube, a
-## red light goes with it, and when it has flown the tube smokes.
+## "rocket"): the B2 in its rocket paint, with the cannon arm that came with it.
+## Its right arm shoots as any B2's does. For a rocket the left one comes up and
+## stays on the spot: the nose of the round shows in the tube, a red light goes
+## with it, and when it has flown the tube smokes.
 
 const TUBE := "cgi_b2_cannon"
 const HAND := "cgi_b2_normalhand"

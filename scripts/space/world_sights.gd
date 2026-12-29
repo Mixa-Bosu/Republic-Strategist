@@ -1,7 +1,6 @@
 class_name WorldSights
-## Where a world stands in a space battle and what hangs round it: moons,
-## rings, a gas giant far behind, a second sun, stations in orbit (v0.76,
-## Casper: "so its not just the same planet every space battle").
+## Where a world stands in a space battle and what hangs round it: moons, rings,
+## a gas giant far behind, a second sun, stations in orbit.
 ##
 ## Places in the sky are Vector2(degrees left of straight ahead, degrees above
 ## the horizon). A battle opens looking down at about -7 to -57 degrees, so

@@ -1,5 +1,5 @@
-# Ante is out (v0.94). The 100th stand on the holotable in their own paint,
-# and their armour is in your lockers from here on.
+# Ante is out. The 100th stand on the holotable in their own paint, and their
+# armour is in your lockers from here on.
 [place ship command nomap]
 [music won]
 [sfx radio_static -6]

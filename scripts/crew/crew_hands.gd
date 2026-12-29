@@ -9,8 +9,8 @@ extends RefCounted
 ## flat hand under something how far its thumb is hooked up round the edge].
 
 ## Under a tray's short side: flat along the bottom of it, the thumb up round
-## the rim, so that no finger goes through it (from its middle, his left hand;
-## Casper: "his hands go through the tray"). Measured on the glove.
+## the rim, so that no finger goes through it (from its middle, his left hand).
+## Measured on the glove.
 const TRAY := [Vector3(0.204, -0.018, -0.03), Vector3(-0.49, 0.03, 0.9), Vector3(-0.38, 1.0, -0.41), -0.33, 0.5]
 const EASY := 0.02             # metres before his arm is straight (TrooperRig.easy_reach)
 const TRAY_ELBOW := Vector3(1.1, -0.3, -0.4)

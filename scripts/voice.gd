@@ -1,7 +1,6 @@
 class_name Voice
 extends RefCounted
-## The clones' voices (v0.56; Casper, Dec 22: "lets go all with hummings and
-## grunting for now"): they hum their lines, Undertale style, and grunt in a
+## The clones' voices: they hum their lines, Undertale style, and grunt in a
 ## fight. They are clones, so it is one voice with small changes per man.
 ##
 ##   Voice.grunt(who, "hurt", {"at": node3d})   a grunt, laugh or sigh
@@ -21,7 +20,7 @@ const DIR := "res://assets/audio/voice/"
 const TABLE := "res://data/voices.json"
 const PREFS := "user://ui.cfg"
 const HUM_DB := -7.0
-const GRUNT_DB := -1.0          # (v0.56.1: -5 was lost under the battle music)
+const GRUNT_DB := -1.0          # (-5 is lost under the battle music)
 const PLAIN := ["clone1", "clone2", "clone3", "clone4", "clone5"]
 ## Names the story scripts use for the same people.
 const ALIAS := {"stew": "b1", "soi": "tessek", "cider": "pike", "marker": "sully", "bell": "torque", "vulpes": "halves",
@@ -81,9 +80,9 @@ static func offset(t: Dictionary) -> float:
 
 
 ## A trooper's voice: the story clone he is, or a plain clone's by his number.
-## Droids (v0.58) speak by their kind: b1, oom (the yellow officer), b2, droid
-## (tactical and commando droids) and turret (droidekas too). The Hutts' and the pirates' men only stand in
-## for droids on the field: they are living, and grunt like it.
+## Droids speak by their kind: b1, oom (the yellow officer), b2, droid (tactical
+## and commando droids) and turret (droidekas too). The Hutts' and the pirates'
+## men only stand in for droids on the field: they are living, and grunt like it.
 static func of(t: Dictionary) -> String:
 	if t.get("droid", false):
 		var called := String(t.get("name", "")).to_lower()
@@ -267,9 +266,7 @@ static func talking() -> bool:
 	return v >= 0 and AudioServer.get_bus_peak_volume_left_db(v, 0) > -42.0
 
 
-## Your own voice (Casper, Dec 27: "I want the generals mumbles (ourselves) to
-## be more muffled and mysterious"; of three he picked C, "Whisper through
-## cloth, less muffled"): it comes through the half mask and out of the hood.
+## Your own voice, muffled: it comes through the half mask and out of the hood.
 ## The mask takes the bottom and the top off, the hollow behind it hums along
 ## (eq: dB at 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz), and a little of it
 ## stays under the hood.

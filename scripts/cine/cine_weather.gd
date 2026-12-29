@@ -1,9 +1,7 @@
 class_name CineWeather
 extends RefCounted
-## What the sky is doing when the gunship goes in (v0.55). Casper, Dec 22:
-## "Can we make variations of the LAAT scene, I want like depending on the
-## planet, weather effects, nighttime and the lights in the LAAT showing or
-## lighting effects, make it look cool".
+## What the sky is doing when the gunship goes in: weather, night and her own
+## lights, by planet.
 ##
 ## A LOOK is one row of numbers: the sky's colours, the light, the cloud she
 ## flies through, what falls through the air, and how much of her own
@@ -12,7 +10,7 @@ extends RefCounted
 ## to LOOKS (anything a row leaves out is as on a clear day, or as in the
 ## look named by its "base").
 
-## A clear day high over the cloud tops: the ride as it was before v0.55.
+## A clear day high over the cloud tops.
 const DAY := {
 	"title": "Clear day",
 	# The sky: overhead, half way down, at the horizon.
@@ -202,7 +200,7 @@ const LOOKS := {
 
 ## Which world gets which look. A world that is not here goes by its
 ## battlefield's kind (BIOMES), and anything else is a clear day.
-## (Anaxes stays the clear day of the opening, which Casper signed off.)
+## (Anaxes stays the clear day of the opening.)
 const WORLDS := {
 	"anaxes": "day",
 	"kamino": "storm", "carida": "storm",

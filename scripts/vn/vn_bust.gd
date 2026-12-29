@@ -1,9 +1,8 @@
 class_name VnBust
 extends TextureRect
-## A story character from the waist up, alive (v0.46; Casper, Dec 20: "body
-## up shots instead of their full model on display"). It is the game's own
-## 3D model in his current armour, playing his idle clip in a little world
-## of his own, so the story always shows the clone you have in the hub.
+## A story character from the waist up, alive. It is the game's own 3D model in
+## his current armour, playing his idle clip in a little world of his own, so
+## the story always shows the clone you have in the hub.
 ##
 ## The story player stands one on a mark like any other sprite. The droid is
 ## the tactical droid of the battles (VnDroid). A character with no model
@@ -143,7 +142,7 @@ func _build(cid: String, look: String, x: float) -> void:
 	who.rotation_degrees.y = (0.5 - x) * 60.0 if absf(x - 0.5) > 0.05 else 6.0
 	_vp.add_child(who)
 	if rig != null:
-		rig.stage(cid)     # Casper's idle clips, as everywhere off the hub floor
+		rig.stage(cid)     # his idle clips, as everywhere off the hub floor
 	for mi in who.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).extra_cull_margin = 1.0
 	var cam := Camera3D.new()

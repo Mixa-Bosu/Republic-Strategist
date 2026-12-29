@@ -1,8 +1,6 @@
 class_name CrewFlow
 extends PoseFlow
-## The commanders' movement (PoseFlow) for the crew aboard. Casper, Dec 23, on
-## "Hub crew": "yes please"; and before that "I want super high effort,
-## animations to be smooth and natural looking and everything".
+## The commanders' movement (PoseFlow) for the crew aboard.
 ##
 ## A man on the comm station only stands there. The crew walk, sit, eat and
 ## work as well, so their AnimationPlayer keeps going and this comes right

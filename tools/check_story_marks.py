@@ -1,5 +1,4 @@
-"""Finds story lines where a clone steps onto a mark someone already stands on
-(v0.53; Casper: "make sure in all scenes the characters dont overlap").
+"""Finds story lines where a clone steps onto a mark someone already stands on.
 Follows every branch ([jump], [jump_if], choices). Run from the repo root:
     python3 tools/check_story_marks.py
 The story player also moves whoever is on a mark off it, so this only finds

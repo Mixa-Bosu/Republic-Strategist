@@ -1,9 +1,9 @@
 class_name FieldAir
 extends RefCounted
-## Night and bad weather in a ground fight (Casper, Dec 22, picked "Night and
-## bad weather": dark or stormy fights where both sides see less far, with
-## flares and lamps). Every mission on a planet has one of these (battle.air),
-## and on most days it is empty; aboard ships it stays null.
+## Night and bad weather in a ground fight: dark or stormy fights where both
+## sides see less far, with flares and lamps. Every mission on a planet has one
+## of these (battle.air), and on most days it is empty; aboard ships it stays
+## null.
 ##
 ## What it is like down there goes by the world and the turn (at), so the
 ## landing screen, the ride down and the fight agree, and a player who doesn't

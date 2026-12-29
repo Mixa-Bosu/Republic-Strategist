@@ -4,9 +4,7 @@ extends RefCounted
 ## still, his rifle in his hands, and looks over his shoulder at it; the other
 ## one lets his own hang, lifts the lid of the pack up to the back of the first
 ## one's head, takes them out of the case one after the other, pushes each down
-## into it, brings the lid down again and pats it. (Casper, Dec 28: "there is a
-## weird animation, and they hover, id like it to be that they shove them in a
-## backpack", and "it should open and flip up toward the back of the head".)
+## into it, brings the lid down again and pats it.
 ##
 ##   var p := PackUp.new(place, giver, carrier, charges)     charges: the ones in the case, in the order he takes them
 ##   p.tick(dt)      `began` once he starts, `over` when his hands are his own again

@@ -1,7 +1,7 @@
 class_name CineBreak
 extends RefCounted
-## A big ship whose back breaks (v0.220, for the end of the Bastion: the line
-## says "The Bastion breaks apart behind her", and she stayed in one piece).
+## A big ship whose back breaks (for the end of the Bastion, where the line says
+## "The Bastion breaks apart behind her").
 ##
 ## Her hull is there twice, once as her bow and once as her stern. A shader
 ## leaves out what lies on the other side of a torn line across her, so until
@@ -9,8 +9,7 @@ extends RefCounted
 ## soot, plates and beams stick out of them, and between the hull's skins you
 ## see her decks. The same shader blows holes in her: `wounds`, each
 ## [where, in ship lengths, how big, the second it opens] (for wear() also the
-## way it faces). wear() gives a ship
-## that stays whole her wounds alone.
+## way it faces). wear() gives a ship that stays whole her wounds alone.
 
 const SHADER := """
 shader_type spatial;

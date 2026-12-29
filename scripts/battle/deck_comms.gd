@@ -1,14 +1,13 @@
 class_name DeckComms
 extends HoloSpeaker
-## Pte. Vale on the comm during your first boarding (Casper, Dec 23: "Would
-## also be good to have Vale on comms during the first boarding mission to tell
-## you that the consoles are a good source for getting things"). He sees what
-## the squad's helmets see: he says his piece as you start, names each console
-## as somebody gets near it, and logs what you do with it. By the book, as ever.
+## Pte. Vale on the comm during your first boarding, to tell you that the
+## consoles are a good source of credits, intel and more. He sees what the
+## squad's helmets see: he says his piece as you start, names each console as
+## somebody gets near it, and logs what you do with it. By the book, as ever.
 ##
 ## Nothing waits for him, and he waits for you: not a word over a kill shot, a
 ## landing or the droids' turn. Only on the ship that has to be boarded
-## (Battle.by_hand). The words are drafts: Casper writes the crew's.
+## (Battle.by_hand).
 
 const WHO := "vale"
 const NEAR := 6               # steps from a console when he brings it up

@@ -1,7 +1,7 @@
 class_name DefenceTiers
 extends RefCounted
-## Separatist world defences (Casper, v0.22 space overhaul): every droid world
-## is Loose, Medium or Heavy, and its guard fleet is rolled from that.
+## Separatist world defences: every droid world is Loose, Medium or Heavy, and
+## its guard fleet is rolled from that.
 ##
 ##   Loose  - recently captured, or its fleet was drawn away to prepare an
 ##            offensive. Intel and scouting are how you find these.
@@ -11,8 +11,8 @@ extends RefCounted
 ##            capital ships.
 ##
 ## length = on screen at Normal speed. No battle runs past a quarter of an hour
-## (SpaceCombat.LIMIT). Lighter since v0.101, when the fighters became something
-## to unlock.
+## (SpaceCombat.LIMIT). The fleets are kept light because your fighters are
+## something to unlock.
 ##
 ## Static helpers only (no Game autoload here, so --script tests can load it).
 
@@ -106,13 +106,12 @@ static func roll_fleet(tier: String, core: bool, fortress: bool, extra: int = 0)
 	return out
 
 
-## The most a guard fleet holds since v0.101: [capitals, frigates, small fry].
+## The most a guard fleet holds: [capitals, frigates, small fry].
 const MOST := {"loose": [1, 1, 3], "medium": [2, 1, 3], "heavy": [4, 2, 5]}
 
 
-## A guard fleet from before the skies got lighter (Casper, Dec 22: "in
-## exchange lets make the defences in the sky a little lighter on the enemy
-## side"), without what is over the top. The flagship always stays.
+## A guard fleet from a save before v0.101, when they were bigger, without what
+## is over the top. The flagship always stays.
 static func thin(tier: String, fleet: Array, extra := 0) -> Array:
 	var n := [0, 0, 0]
 	var most: Array = MOST.get(tier, MOST.medium)

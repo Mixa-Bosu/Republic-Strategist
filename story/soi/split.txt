@@ -1,11 +1,8 @@
-# Soi's story: the two teams part. "I want the teams to have animations where
-# the LAAT lands and they split up into the LAATs on the ground ... each of the
-# troopers are given detonators before going in the LAAT". The take-off itself
-# is a cutscene after this. first, second: Team A. b1 to b7: Team B. Soi is
-# first in his team, whichever it is.
-# The key: "can we make it so that they are given a device by the 496th that can
-# turn droids off if you press it against their chest at the back?" (Casper,
-# Dec 28). keeper: a trooper of the 496th, down from Greystar's ships.
+# Soi's story: the detonators are handed out and the two teams part, each to its
+# own gunship. The take-off itself is a cutscene after this. first, second:
+# Team A. b1 to b7: Team B. Soi is first in his team, whichever it is.
+# The key: a device of the 496th's that turns a droid off when it is pressed
+# against its back. keeper: a trooper of the 496th, down from Greystar's ships.
 # Flags: soi_team = a, b or none.
 [place soi_lz two]
 [as keeper trooper 496]

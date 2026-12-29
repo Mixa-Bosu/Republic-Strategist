@@ -1,5 +1,5 @@
-# The full scan's results (v0.51; Casper: "origin unknown, strange logo").
-# High Command's archive search on the logo comes back empty too.
+# The full scan's results: origin unknown, and a strange logo. High Command's
+# archive search on the logo comes back empty too.
 [place ship medbay low]
 [music scan]
 [sfx cockpit_on -4]

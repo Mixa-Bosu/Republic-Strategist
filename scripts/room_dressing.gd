@@ -6,12 +6,10 @@ extends RefCounted
 ## and moody the way the visual novel scenes need it, with a few pieces from
 ## Quaternius's sci-fi kit (the blast door's frame, crates, pipes).
 ##
-## Dec 20 (Casper: "expand the hub a little, make it a bit bigger and better,
-## keep the dark theme ... the holotable being the main focus"): you can walk
-## round it now (HubWalk), so it's bigger and has more in it: a blast door at
-## the back where you come in, tactical screens either side of the window,
-## console banks, a supply corner, a weapons rack, ceiling beams. build()
-## also hands back what's solid for the walker.
+## You can walk round it (HubWalk), the holotable being the main focus: a blast
+## door at the back where you come in, tactical screens either side of the
+## window, console banks, a supply corner, a weapons rack, ceiling beams.
+## build() also hands back what's solid for the walker.
 
 const RADIUS := 8.4          # centre to wall
 const HEIGHT := 5.2
@@ -39,16 +37,14 @@ const OVERHEAD_LAYER := 3
 ## they don't shine through its walls (no shadows in this renderer).
 const TABLE_LAYER := 4
 const ANNEX_LAYER := 5
-## Dec 20, round 2 (Casper: "that panel next to the door you came in open,
-## and there be a corridor with a closed door at the end and a room to the
-## right ... bunk beds ... sleeping quarters"): the supply wall (3) has a
-## sliding side door at its end beside the blast door. Metres along the wall
-## (wall_along) to its middle, its width and height.
+## The side door to the corridor and the bunk room: it slides, at the end of the
+## supply wall (3) beside the blast door. Metres along the wall (wall_along) to
+## its middle, its width and height.
 const SIDE_WALL := 3
 const SIDE_AT := 1.95
 const SIDE_W := 1.7
 const SIDE_H := 2.7
-## The mess hall's door (v0.57), in wall 6 where its sealed door used to be.
+## The mess hall's door, in wall 6.
 const MESS_WALL := 6
 const MESS_AT := 2.1
 const MESS_W := 1.2
@@ -63,22 +59,21 @@ const BUNK_DRAWER := 0.525             # ... and the front of the drawers under 
 const BUNK_BOW := 10.0                  # ... leaning forward so many degrees: the panel of the bunk above starts at his neck
 const BUNK_CORNER := 2                  # the one in the corner, with the end of another bunk before its pillow
 const BUNK_BENCH := Vector3(-5.35, 0, 12.87)   # the bench at the far end: far enough from the bunk by the post to turn round before it
-const BUNK_X := Vector2(-8.2, 0.9)      # bunk room's inside walls (v0.81: 3.6 m longer)
+const BUNK_X := Vector2(-8.2, 0.9)      # bunk room's inside walls
 const BUNK_Z := Vector2(10.0, 15.5)
 const BUNK_DOOR := Vector2(11.7, 13.3)  # the gap from the corridor into it
 const ANNEX_H := 3.0
-const MED_X := Vector2(-1.4, 5.4)       # medbay's inside walls (v0.54), past the corridor's end door
+const MED_X := Vector2(-1.4, 5.4)       # medbay's inside walls, past the corridor's end door
 const MED_Z := Vector2(15.8, 21.3)
-const LOCK_X := Vector2(3.0, 7.0)       # the armoury locker room's inside walls (v0.54), off the corridor's right
+const LOCK_X := Vector2(3.0, 7.0)       # the armoury locker room's inside walls, off the corridor's right
 const LOCK_Z := Vector2(9.8, 15.0)
 const LOCK_DOOR := Vector2(11.1, 12.4)  # the gap from the corridor into it
 const MED_H := 2.3                  # how high the medbay's and the rooms' doorways are
 const BUNK_H := 2.42
 const LOCK_H := 2.3
 
-## Outside the window while the Mixoo-1 sits in the canyon on Anaxes (v0.53,
-## Casper: "while on anaxes ground lets change the backdrop in the hub to just
-## the outside"): the canyon the story walks about in, in a picture all round.
+## Outside the window while the Mixoo-1 sits in the canyon on Anaxes: the canyon
+## the story walks about in, in a picture all round.
 ## By direction from the eye, so the flat screen and the dome agree.
 ## `ahead` = the window's way out (world).
 const CANYON_SHADER := """
@@ -200,8 +195,8 @@ static func build(parent: Node3D) -> Dictionary:
 			_:
 				_wall(pivot, side_len, apothem, i, kind, info)
 		# The wall itself is a slab you can't walk through, split round the
-		# side door on its wall (round 2: half-planes would have walled off
-		# the bunk room behind it).
+		# side door on its wall (half-planes would wall off the bunk room
+		# behind it).
 		var spans := [Vector2(-side_len / 2.0 - 0.3, side_len / 2.0 + 0.3)]
 		if i == SIDE_WALL:
 			spans = [Vector2(-side_len / 2.0 - 0.3, SIDE_AT - SIDE_W / 2.0), Vector2(SIDE_AT + SIDE_W / 2.0, side_len / 2.0 + 0.3)]
@@ -221,7 +216,7 @@ static func build(parent: Node3D) -> Dictionary:
 		var a := i * step + step / 2.0
 		var r := apothem / cos(step / 2.0) - 0.3
 		var at := Vector3(-sin(a) * r, 0, -cos(a) * r)
-		# v0.57: the kit's hollow columns where the plain pillars were.
+		# The kit's hollow columns, or plain pillars without the kit.
 		_solid(info, Transform3D(Basis(Vector3.UP, a), at), Vector3(0.8, 0, 0.8))
 		if ShipKit.ready():
 			ShipKit.put(room, "Column_Hollow", at, a, Vector3(0.68, HEIGHT / 5.0, 0.68), "war")
@@ -330,8 +325,8 @@ static func _floor(room: Node3D) -> void:
 			m.position = Vector3((x - (n - 1) / 2.0) * tile, -0.02 if ShipKit.ready() else 0.0, (z - (n - 1) / 2.0) * tile)
 			m.material_override = sm
 			room.add_child(m)
-	# v0.57: the kit's deck plates over it. What sticks out under the angled
-	# walls lies below the corridor's own deck.
+	# The kit's deck plates over it. What sticks out under the angled walls lies
+	# below the corridor's own deck.
 	var step8 := 2.0 * RADIUS / 8.0
 	for x in 8:
 		for z in 8:
@@ -398,8 +393,8 @@ static func _dais(room: Node3D) -> void:
 		room.add_child(ring)
 
 
-## The holotable's light rising from its top to the map (Casper's hologram
-## pictures: the Clone Wars' tables glow pale blue under the projection).
+## The holotable's light rising from its top to the map, the pale blue glow
+## under the projection that the Clone Wars' tables have.
 ## Walking only: from the table view it would wash the map out.
 static func _holo_beam(room: Node3D) -> void:
 	var beam := MeshInstance3D.new()
@@ -452,8 +447,8 @@ static func _wall(pivot: Node3D, width: float, dist: float, index: int, kind: St
 		_box(pivot, Vector3(door.y, HEIGHT - door.z, 0.24), Vector3(door.x, (HEIGHT + door.z) / 2.0, dist + 0.12), slab)
 	else:
 		_box(pivot, Vector3(width, HEIGHT, 0.24), Vector3(0, HEIGHT / 2.0, dist + 0.12), slab)
-	# v0.57: the kit's panels up to 3 m, its tops above them with the cable
-	# trays, a line of light where they meet.
+	# The kit's panels up to 3 m, its tops above them with the cable trays, a line
+	# of light where they meet.
 	var end := g0 - 0.14 if gap else width / 2.0
 	ShipKit.wall(pivot, "WallAstra_Straight_Flat", Vector3(-width / 2.0, 0, dist), Vector3(end, 0, dist), Vector3.FORWARD, "war", 3.0, 3.0)
 	_tops(pivot, width, dist)
@@ -465,7 +460,7 @@ static func _wall(pivot: Node3D, width: float, dist: float, index: int, kind: St
 		"bank":
 			_console(pivot, width * 0.56, dist, index, info, false)
 			# Two standing terminals from the kit at the ends, clear of the
-			# corner pillars (round 2: Casper saw them sunk into the wall).
+			# corner pillars, or they'd be sunk into the wall.
 			for s in [-1.0, 1.0]:
 				_terminal(pivot, s * TERMINAL_AT, dist, info)
 			_channels(pivot, dist, info)
@@ -473,8 +468,7 @@ static func _wall(pivot: Node3D, width: float, dist: float, index: int, kind: St
 			# A shorter bank, leaving room by the corner for Rook to lean.
 			_console(pivot, width * 0.38, dist, index, info, false, -0.5)
 			_terminal(pivot, -TERMINAL_AT, dist, info)
-			# v0.54: Rook's moved to the locker room; in his gap, the mess
-			# hall's door (open since v0.57: MessHall.build).
+			# In the gap by the corner is the mess hall's door (MessHall.build).
 		"supply":
 			_supply(pivot, width, dist, info)
 		"rack":
@@ -491,9 +485,9 @@ static func _tops(pivot: Node3D, width: float, dist: float) -> void:
 			m.layers |= 1 << (OVERHEAD_LAYER - 1)
 
 
-## The regiment channels on the crew bank, behind Chime (Casper, Dec 23): five
-## small projectors in a row, one for each commander (command_room.gd's
-## dress_channels stands them there), under a sign.
+## The regiment channels on the crew bank, behind Chime: five small projectors
+## in a row, one for each commander (command_room.gd's dress_channels stands
+## them there), under a sign.
 const CHANNEL_GAP := 0.56
 static func _channels(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	var row := Node3D.new()
@@ -543,11 +537,11 @@ static func _terminal(pivot: Node3D, x: float, dist: float, info: Dictionary) ->
 
 
 ## A console desk along the wall, with a sloped top and rows of round red and
-## white buttons (the Clone Wars' consoles in Casper's pictures). Tactical
-## walls get a glass pane over the desk (wall 7's shows a Venator, with a
-## hologram of one turning over the desk); the crew bank shows two recon
-## feeds in visor frames between a radar and a red targeting tube; the short
-## bank by Rook runs a targeting computer and a pink bar graph.
+## white buttons, like the Clone Wars' consoles. Tactical walls get a glass pane
+## over the desk (wall 7's shows a Venator, with a hologram of one turning over
+## the desk); the crew bank shows two recon feeds in visor frames between a
+## radar and a red targeting tube; the short bank by Rook runs a targeting
+## computer and a pink bar graph.
 static func _console(pivot: Node3D, w: float, dist: float, index: int, info: Dictionary, tactical: bool, x := 0.0) -> void:
 	var desk := _box(pivot, Vector3(w, 0.92, 0.75), Vector3(x, 0.46, dist - 0.4), Models.mat(Color("121821"), 0.7, 0.45))
 	desk.name = "Console"
@@ -616,8 +610,8 @@ static func _console(pivot: Node3D, w: float, dist: float, index: int, info: Dic
 			key.rotation.x = deg_to_rad(-12)
 
 
-## Sealed crates, supply cases and ammunition stacked in the corner (v0.81:
-## the ship's own modelled cargo, where there were cube crates and barrels).
+## Sealed crates, supply cases and ammunition stacked in the corner (the ship's
+## own modelled cargo).
 static func _supply(pivot: Node3D, _width: float, dist: float, info: Dictionary) -> void:
 	for e in [["crate", "Crate", Vector3(-2.15, 0, -0.75), 0.12, 1.1], ["crate", "Crate", Vector3(-2.12, 1.1, -0.78), 0.5, 0.85],
 			["crate", "Crate", Vector3(-0.92, 0, -0.7), -0.08, 1.0], ["case", "Case", Vector3(0.45, 0, -0.55), 0.04, 0.95],
@@ -646,8 +640,7 @@ static func _rack(pivot: Node3D, width: float, dist: float, info: Dictionary) ->
 	_box(pivot, Vector3(2.8, 1.9, 0.02), Vector3(0, 1.45, dist - 0.36), Models.mat(Color("1e2631"), 0.4, 0.6))
 	_box(pivot, Vector3(3.0, 0.04, 0.03), Vector3(0, 2.52, dist - 0.38), _emit(ORANGE, 0.9))
 	_box(pivot, Vector3(3.0, 0.04, 0.03), Vector3(0, 0.38, dist - 0.38), _emit(ORANGE, 0.6))
-	# Round 2 (Casper: "can we change these to actual DC-15A, S, etc"): the
-	# real guns from his Republic weapons pack, upright on pegs, side on.
+	# The real guns from the Republic weapons pack, upright on pegs, side on.
 	# DC-15A rifles on the left, two DC-15S carbines over four DC-17
 	# pistols in the middle, the Z-6 rotary cannon on the right.
 	var face := dist - 0.37
@@ -668,13 +661,13 @@ static func _rack(pivot: Node3D, width: float, dist: float, info: Dictionary) ->
 	spot.transform = Transform3D(Basis.looking_at(Vector3(0, 1.3, dist) - from, Vector3.UP), from)
 	pivot.add_child(spot)
 	for s in [-1.0, 1.0]:
-		# (v0.81: two modelled lockers; it was a plain box)
+		# (two modelled lockers)
 		for x in [1.86, 2.47]:
 			ShipKit.prop(pivot, "locker", "LockerShut", Vector3(s * x, 0, dist - 0.3), PI)
 		_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(s * 2.17, 0, dist - 0.3))), Vector3(1.2, 0, 0.6))
 
 
-## Casper's Republic weapons pack (round 2): DC-15A, DC-15S, DC-17, Z-6.
+## The Republic weapons pack: DC-15A, DC-15S, DC-17, Z-6.
 ## In the files the barrel runs along +Z at the clone models' scale; each
 ## mesh's material name picks its texture (cgi_dc15a -> dc15a.jpg ...).
 const WEAPON_TEX := {"cgi_dc15a": "dc15a", "cgi_dc15s": "dc15s", "cgi_dc17": "dc17", "cgi_z6": "z6",
@@ -781,9 +774,9 @@ static func _viewport_wall(pivot: Node3D, width: float, dist: float, info: Dicti
 	for x in [-0.5, -0.17, 0.17, 0.5]:
 		_box(pivot, Vector3(0.14, win_h, 0.24), Vector3(x * width, sill + win_h / 2.0, dist - 0.05), Models.mat(TRIM, 0.7, 0.4))
 	_box(pivot, Vector3(width, 0.12, 0.24), Vector3(0, sill + win_h * 0.66, dist - 0.05), Models.mat(TRIM, 0.7, 0.4))
-	# Space beyond the glass. The holotable camera keeps the old flat screen;
-	# on foot it's a dome all round the room (round 2: Casper could see the
-	# flat one's edges from the side of the window).
+	# Space beyond the glass. The holotable camera has a flat screen; on foot
+	# it's a dome all round the room, because from the side of the window you
+	# would see the flat one's edges.
 	var space := MeshInstance3D.new()
 	var qm := QuadMesh.new()
 	qm.size = Vector2(width * 3.0, 9.0)
@@ -831,8 +824,8 @@ static func _viewport_wall(pivot: Node3D, width: float, dist: float, info: Dicti
 	info.window_glow = glow
 
 
-## Out of the window: space, or the canyon on Anaxes (v0.53). The table's flat
-## screen and the walker's dome both change; the planet goes.
+## Out of the window: space, or the canyon on Anaxes. The table's flat screen
+## and the walker's dome both change; the planet goes.
 static func set_outside(info: Dictionary, canyon: bool) -> void:
 	if not info.has("window_space"):
 		return
@@ -880,8 +873,8 @@ static func _door_wall(pivot: Node3D, width: float, dist: float, info: Dictionar
 		for s in [-1.0, 1.0]:
 			_box(pivot, Vector3(0.5, 3.6, 0.4), Vector3(s * 1.6, 1.8, dist - 0.1), Models.mat(TRIM, 0.7, 0.4))
 		_box(pivot, Vector3(3.7, 0.5, 0.4), Vector3(0, 3.55, dist - 0.1), Models.mat(TRIM, 0.7, 0.4))
-	# The wall, round the doorway (v0.54: it's the lift now, with the car
-	# waiting behind it).
+	# The wall, round the doorway (it's the lift, with the car waiting behind
+	# it).
 	var side_w := width / 2.0 - door_w / 2.0
 	for s in [-1.0, 1.0]:
 		_box(pivot, Vector3(side_w, HEIGHT, 0.24), Vector3(s * (door_w / 2.0 + side_w / 2.0), HEIGHT / 2.0, dist + 0.12), Models.mat(WALL, 0.5, 0.6))
@@ -891,7 +884,7 @@ static func _door_wall(pivot: Node3D, width: float, dist: float, info: Dictionar
 		ShipKit.wall(pivot, "WallAstra_Straight_Flat", Vector3(s * 1.95, 0, dist), Vector3(s * width / 2.0, 0, dist), Vector3.FORWARD, "war", 3.0, 3.0)
 	_tops(pivot, width, dist)
 	# Two heavy leaves meeting in the middle, sliding into the wall's thickness
-	# (v0.81: modelled ones, ShipKit.leaves).
+	# (ShipKit.leaves).
 	var leaves := ShipKit.leaves(pivot, "Lift", Vector3(0, 0, dist + 0.1), door_w - 0.14, Color("5c6673"), ORANGE, 1)
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(0, 0, dist - 0.05))), Vector3(4.6, 0, 0.5))
 	# The call panels either side: up to the cockpit on the left, down to the
@@ -981,8 +974,7 @@ static func lift_car(parent: Node3D, at: Vector3, w: float, h: float, d: float) 
 ## opening with one heavy leaf that slides into the wall as you walk up
 ## (the command room moves it: info.side_door).
 static func _side_door(pivot: Node3D, dist: float, info: Dictionary) -> void:
-	# v0.81 (Casper: "these doors are still all these blocky textures"): two
-	# modelled leaves in a bolted casing, one half of it in each room.
+	# Two modelled leaves in a bolted casing, one half of it in each room.
 	var at := Vector3(SIDE_AT, 0, dist + 0.09)
 	var leaves := ShipKit.leaves(pivot, "Side", at, SIDE_W, Color("66717f"), BLUE, 1 | 1 << (ANNEX_LAYER - 1))
 	ShipKit.casing(pivot, info.annex, "Side", at, 0.0, Color("5a6675"), Color("66727f"), ORANGE)
@@ -991,11 +983,11 @@ static func _side_door(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	info.side_door = {"leaves": leaves, "at": _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(SIDE_AT, 0, dist))).origin}
 
 
-## Behind the side door (round 2): a corridor running out from the room to a
-## sealed door, and off its right side the bunk room, where some of your
-## other clones are resting. Built in the side wall's frame. Everything here
-## is on ANNEX_LAYER, lit only by its own lights; info.annex is its root (the
-## command room hides it at the table) and info.bunk_spots where clones go.
+## Behind the side door: a corridor running out from the room to a sealed door,
+## and off its right side the bunk room, where some of your other clones are
+## resting. Built in the side wall's frame. Everything here is on ANNEX_LAYER,
+## lit only by its own lights; info.annex is its root (the command room hides it
+## at the table) and info.bunk_spots where clones go.
 static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	var root := Node3D.new()
 	root.name = "Annex"
@@ -1018,22 +1010,20 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	var hl := HALL_END - z0
 	_box(root, Vector3(hw + 0.2, 0.02, hl + 0.3), Vector3(hx, -0.004, hz), fm)
 	_box(root, Vector3(hw + 0.2, 0.1, hl + 0.3), Vector3(hx, ANNEX_H + 0.05, hz), Models.mat(Color("0b0e13"), 0.5, 0.6))
-	# v0.57: the kit's panels over the slabs, plates underfoot and overhead.
+	# The kit's panels over the slabs, plates underfoot and overhead.
 	var f := float(ShipKit.DEPTH.WallAstra_Straight_Flat)
 	for e in [[HALL_X.x, z0, BUNK_DOOR.x - 0.12, 1.0], [HALL_X.x, BUNK_DOOR.y + 0.12, HALL_END, 1.0],
 			[HALL_X.y, z0, LOCK_DOOR.x - 0.12, -1.0], [HALL_X.y, LOCK_DOOR.y + 0.12, HALL_END, -1.0]]:
 		ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(e[0], 0, e[1]), Vector3(e[0], 0, e[2]), Vector3(e[3], 0, 0), "hall", ANNEX_H, 2.8)
 	ShipKit.deck(root, "Platform_CenterPlate", Vector2(HALL_X.x, z0 - 0.1), Vector2(HALL_X.y, HALL_END + 0.2), 0.012, "hall_deck", 1.7)
 	ShipKit.deck(root, "Platform_DarkPlates", Vector2(HALL_X.x, z0), Vector2(HALL_X.y, HALL_END), ANNEX_H - 0.015, "ceil", 1.7, true)
-	# Right wall with the locker room's doorway (v0.54); left wall with the
-	# bunk room's.
+	# Right wall with the locker room's doorway; left wall with the bunk room's.
 	_wall_slab(root, info, Vector3(HALL_X.y + 0.1, 0, z0), Vector3(HALL_X.y + 0.1, 0, LOCK_DOOR.x), wall)
 	_wall_slab(root, info, Vector3(HALL_X.y + 0.1, 0, LOCK_DOOR.y), Vector3(HALL_X.y + 0.1, 0, zb), wall)
 	_box(root, Vector3(0.2, ANNEX_H - LOCK_H, LOCK_DOOR.y - LOCK_DOOR.x), Vector3(HALL_X.y + 0.1, (ANNEX_H + LOCK_H) / 2.0, (LOCK_DOOR.x + LOCK_DOOR.y) / 2.0), wall)
 	ShipKit.casing(root, root, "Armoury", Vector3(HALL_X.y + 0.15, 0, (LOCK_DOOR.x + LOCK_DOOR.y) / 2.0), PI / 2.0, Color("66727f"), Color("717d80"), Color("ffcf6a"))
-	# (v0.81) their names on blades standing out from the wall, under the
-	# pipes, where you read them walking up (Casper: the old one clipped into
-	# the roof).
+	# Their names on blades standing out from the wall, under the pipes, where
+	# you read them walking up. Any higher and they clip into the roof.
 	ShipKit.board(root, "Blade", "ARMOURY", Vector3(HALL_X.y - 0.115 - 0.47, 2.3, LOCK_DOOR.x - 0.24), PI, Color("ffc85a"), 0.9)
 	ShipKit.board(root, "Blade", "BUNKS", Vector3(HALL_X.x + 0.115 + 0.47, 2.3, BUNK_DOOR.x - 0.24), 0.0, Color("ffa85a"), 0.9)
 	_wall_slab(root, info, Vector3(HALL_X.x - 0.1, 0, z0), Vector3(HALL_X.x - 0.1, 0, BUNK_DOOR.x), wall)
@@ -1044,16 +1034,16 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 		_over_door(root, e[0], e[1], e[2], e[3], e[4])
 	_jambs(root, (HALL_X.x + BUNK_X.y) / 2.0, BUNK_DOOR, BUNK_H, Color("8a857c"))
 	_jambs(root, (HALL_X.y + LOCK_X.x) / 2.0 + 0.05, LOCK_DOOR, LOCK_H, Color("717d80"))
-	# Ribs, a low light strip each side and a pipe run along the right wall.
-	# (v0.81: bolted arches, clear of the two doorways)
+	# Bolted arches, clear of the two doorways, a low light strip each side and a
+	# pipe run along the right wall.
 	for z in [z0 + 0.38, 10.68, 13.78]:
 		var arch := ShipKit.fitting("Rib", Color("5a6675"), BLUE)
 		root.add_child(arch)
 		arch.position = Vector3(hx, 0, z)
 	for e in [[HALL_X.x + f + 0.01, z0, BUNK_DOOR.x - 0.15], [HALL_X.x + f + 0.01, BUNK_DOOR.y + 0.15, HALL_END], [HALL_X.y - f - 0.01, z0, LOCK_DOOR.x - 0.15], [HALL_X.y - f - 0.01, LOCK_DOOR.y + 0.15, HALL_END]]:
 		_box(root, Vector3(0.02, 0.02, float(e[2]) - float(e[1])), Vector3(e[0], 0.1, (float(e[1]) + float(e[2])) / 2.0), _emit(BLUE, 0.7))
-	# Light panels between the ribs (Casper's panel pictures), in dark frames.
-	# (The left wall before the bunk room has the crew records' board.)
+	# Light panels between the ribs, in dark frames. (The left wall before the
+	# bunk room has the crew records' board.)
 	var rec_at := Vector3(HALL_X.x + f, 1.52, RECORDS_Z)
 	info.records_board = RecordsBoard.place(root, rec_at, PI / 2.0)
 	info.records_at = _xf(pivot, Transform3D(Basis.IDENTITY, rec_at)).origin
@@ -1078,7 +1068,7 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	for lz in [z0 + 1.2, hz, HALL_END - 0.8]:
 		ShipKit.lamp(root, Vector3(hx, ANNEX_H - 0.55, lz), Color("b4cdee"), 1.15, 4.2, false)
 	ShipKit.probe(root, Vector3(hx, ANNEX_H / 2.0, hz), Vector3(hw + 0.2, ANNEX_H + 0.2, hl + 0.2), Color("7f94b0"), 0.42)
-	# The door at the end (v0.54): into the medbay, sliding open as you come.
+	# The door at the end: into the medbay, sliding open as you come.
 	for sx in [-1.0, 1.0]:
 		var piece := _box(root, Vector3(0.5, ANNEX_H, 0.2), Vector3(hx + sx * 0.95, ANNEX_H / 2.0, HALL_END + 0.12), wall)
 		_solid(info, _xf(pivot, piece.transform), Vector3(0.5, 0, 0.3))
@@ -1096,8 +1086,8 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	pivot.add_child(med)
 	info.med = med
 	# The leaves hang from the wall itself: neither the corridor nor the
-	# medbay may take them along when it is put away (v0.81: that left a hole
-	# onto the stars, Casper: "i just see space").
+	# medbay may take them along when it is put away, or there is a hole onto
+	# the stars.
 	var med_at := Vector3(hx, 0, HALL_END + 0.3)
 	info.med_door = {"leaves": ShipKit.leaves(pivot, "Med", med_at, 1.4, Color("aab6bd"), Color("7fe0c0"), 1 << (ANNEX_LAYER - 1)),
 		"at": _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(hx, 0, HALL_END))).origin}
@@ -1115,8 +1105,8 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	_wall_slab(root, info, Vector3(BUNK_X.x - 0.1, 0, BUNK_Z.x - 0.2), Vector3(BUNK_X.x - 0.1, 0, zb), wall)
 	_wall_slab(root, info, Vector3(BUNK_X.x - 0.2, 0, BUNK_Z.x - 0.1), Vector3(HALL_X.x - 0.2, 0, BUNK_Z.x - 0.1), wall)
 	_wall_slab(root, info, Vector3(BUNK_X.x - 0.2, 0, BUNK_Z.y + 0.1), Vector3(HALL_X.x - 0.2, 0, BUNK_Z.y + 0.1), wall)
-	# v0.57: the kit's walls (the bunks and lockers stand in front of their
-	# deepest part), plates on the floor and the ceiling.
+	# The kit's walls (the bunks and lockers stand in front of their deepest part),
+	# plates on the floor and the ceiling.
 	var bf := f
 	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(BUNK_X.x, 0, BUNK_Z.x), Vector3(BUNK_X.x, 0, BUNK_Z.y), Vector3.RIGHT, "bunk_wall", ANNEX_H, 2.8)
 	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(BUNK_X.x, 0, BUNK_Z.x), Vector3(BUNK_X.y, 0, BUNK_Z.x), Vector3.BACK, "bunk_wall", ANNEX_H, 2.8)
@@ -1130,8 +1120,7 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	_box(root, Vector3(0.02, 0.025, bl - 0.2), Vector3(BUNK_X.x + bf, 0.12, bz), _emit(BLUE, 0.5))
 	_box(root, Vector3(bw - 0.2, 0.025, 0.02), Vector3(bx, 0.12, BUNK_Z.y - bf), _emit(BLUE, 0.5))
 	# Bunks: two along the far wall, four along the back and one by the
-	# lockers, two men to each (v0.81, Casper: "maybe expand the bunks area to
-	# add more beds").
+	# lockers, two men to each.
 	var nth := 0
 	for e in [[BUNK_X.x + 0.5, 11.2, PI / 2.0], [BUNK_X.x + 0.5, 13.38, PI / 2.0], [-6.85, BUNK_Z.y - 0.5, PI], [-4.67, BUNK_Z.y - 0.5, PI],
 			[-2.49, BUNK_Z.y - 0.5, PI], [-0.3, BUNK_Z.y - 0.5, PI], [-5.44, BUNK_Z.x + 0.5, 0.0]]:
@@ -1182,10 +1171,8 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	# Where the 77th's named clones go (Cast.BUNK): [who, where (room space),
 	# what they face, clip]. Halves and Dumpling's spots stay empty until
 	# they've arrived.
-	# Crowe, Looker and Finch changed in the locker room (v0.54, Casper:
-	# v0.57: Starrs and Dumpling are in the mess hall (MessHall.build).
-	# "put a few of the guys who are in ... that room where the new boys like
-	# Looker were in the locker here and make them take their helmets off").
+	# Crowe, Looker and Finch are in the locker room with their helmets off,
+	# Starrs and Dumpling in the mess hall (MessHall.build).
 	var spots := [
 		["uro", Vector3(-0.85, 0, 12.95), tat, "standing"],
 		["plasma", Vector3(BUNK_X.x + 0.5 + BUNK_SEAT, 0, 13.48), Vector3(0.0, 0, 13.48), "sitting_idle"],
@@ -1238,12 +1225,9 @@ static func _jambs(root: Node3D, x: float, z: Vector2, h: float, paint: Color) -
 					root.add_child(b)
 
 
-## A wall in the annex from a to b (on the floor), floor to ceiling, solid.
-## The medbay (v0.54, Casper: "where the barracks bit is with the new boys,
-## lets make a medbay of some sorts where Cider can chill"): two beds, a bacta
-## tank, a scanner over the second bed, cabinets, clean white light. Cider
-## stands between the beds and Marker sits on the first one's edge yapping at
-## him (info.med_spots, room space).
+## The medbay: two beds, a bacta tank, a scanner over the second bed, cabinets,
+## clean white light. Cider stands between the beds and Marker sits on the first
+## one's edge yapping at him (info.med_spots, room space).
 static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	var wall := Models.mat(Color("6c7784"), 0.25, 0.6)   # paler than the war room: a clean room
 	var trim := Models.mat(TRIM, 0.6, 0.45)
@@ -1268,8 +1252,8 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	_wall_slab(root, info, Vector3(MED_X.x - 0.2, 0, MED_Z.x - 0.1), Vector3(hx - 0.75, 0, MED_Z.x - 0.1), wall)
 	_wall_slab(root, info, Vector3(hx + 0.75, 0, MED_Z.x - 0.1), Vector3(MED_X.y + 0.2, 0, MED_Z.x - 0.1), wall)
 	_box(root, Vector3(1.5, ANNEX_H - MED_H, 0.2), Vector3(hx, (ANNEX_H + MED_H) / 2.0, MED_Z.x - 0.1), wall)
-	# v0.57: the kit's white panels, a rib with drawers between the two beds,
-	# and a green-white strip along the skirting.
+	# The kit's white panels, a rib with drawers between the two beds, and a
+	# green-white strip along the skirting.
 	var f := float(ShipKit.DEPTH.WallAstra_Straight_Flat)
 	ShipKit.wall(root, "WallAstra_Straight_Divided", Vector3(MED_X.x, 0, MED_Z.x), Vector3(MED_X.x, 0, MED_Z.y), Vector3.RIGHT, "med", ANNEX_H)
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(MED_X.x + 0.25, 0, mz))), Vector3(0.55, 0, 0.5))
@@ -1285,9 +1269,9 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	_box(root, Vector3(0.02, 0.025, ml - 0.3), Vector3(MED_X.y - f - 0.01, 0.1, mz), _emit(Color("8fe8c8"), 0.8))
 	_box(root, Vector3(mw - 0.3, 0.025, 0.02), Vector3(mx, 0.1, MED_Z.y - f - 0.01), _emit(Color("8fe8c8"), 0.8))
 	var shell := root.get_child_count()
-	# v0.57: a padded examination bed for Marker with a curtain on the door's
-	# side and a vital signs monitor, and an operating table under its surgical
-	# arms in the middle (Casper: "medbay of some sorts where Cider can chill").
+	# A padded examination bed for Marker with a curtain on the door's side and a
+	# vital signs monitor, and an operating table under its surgical arms in the
+	# middle.
 	var beds: Array[Vector3] = [Vector3(MED_X.x + 1.2, 0, 17.25), Vector3(1.15, 0, 19.65)]
 	ShipKit.prop(root, "med_bed", "Bed", beds[0])
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, beds[0])), Vector3(2.0, 0, 0.86))
@@ -1305,11 +1289,11 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	var rig := EnvProps.scene_part("props/ship/surgery.glb", "Rig")
 	if rig:
 		root.add_child(rig)
-		# (its arms folded up: whoever works at the table walks under them. Casper: "Cider clips through the medical thing hanging from the ceiling")
+		# (its arms folded up: whoever works at the table walks under them)
 		rig.transform = Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis.from_scale(Vector3(0.86, 0.58, 0.86)), beds[1] + Vector3(0, ANNEX_H - 0.12 - 2.706 * 0.58, 0))
 	var over := ShipKit.spot(root, beds[1] + Vector3(0, ANNEX_H - 0.2, 0), beds[1], Color("dff4ff"), 3.0, 34.0, 3.6)
 	over.light_specular = 0.6
-	# (v0.81: by the cabinets, clear of the desk it used to stand in)
+	# (by the cabinets, clear of the desk)
 	var drum_at := Vector3(MED_X.y - 1.05, 0, MED_Z.x + 0.52)
 	ShipKit.prop(root, "surgery", "Drum", drum_at, 0.4)
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, drum_at)), Vector3(0.5, 0, 0.5))
@@ -1379,9 +1363,8 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 		var lz := MED_Z.x + 1.6 + k * 2.6
 		# (their shadows faint: he who lies on the table is close under it, and his lay across the deck twice his size)
 		ShipKit.lamp(root, Vector3(mx - 0.4, ANNEX_H - 0.8, lz), Color("e6f0ff"), 1.5, 6.5, lz > MED_Z.x + 2.5).shadow_opacity = 0.35
-	# (v0.81: the second panel hung through the surgical arms' ring, Casper: it
-	# "clips through the light". Its place is over the desks now, and the ring
-	# has a lamp of its own.)
+	# (The second panel hangs over the desks: further in it would go through
+	# the surgical arms' ring, which has a lamp of its own.)
 	ShipKit.ceiling_panel(root, Vector3(mx - 0.4, ANNEX_H - 0.02, MED_Z.x + 1.5), 1.8, 0.9, Color("eef6ff"), 1.7)
 	ShipKit.ceiling_panel(root, Vector3(3.75, ANNEX_H - 0.02, 19.1), 0.9, 1.8, Color("eef6ff"), 1.7)
 	for k in 7:
@@ -1411,7 +1394,7 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 		[tank_at, Vector2(1.0, 1.0), 0.0, 0.7, 0.24], [term_at, Vector2(0.86, 0.6), 0.0, 0.7, 0.20],
 		[Vector3(MED_X.y - f - 0.27, 0, MED_Z.x + 1.22), Vector2(0.52, 1.80), 0.0, 0.7, 0.20], [counter_at, Vector2(0.62, 1.92), 0.0, 0.7, 0.20]])
 	# Where Cider stands and Marker sits (room space).
-	var marker_at := beds[0] + Vector3(0.25, 0.18, 0.12)   # well onto the mattress (Casper: "sit a bit more on the bed")
+	var marker_at := beds[0] + Vector3(0.25, 0.18, 0.12)   # well onto the mattress
 	var cider_at := Vector3(beds[0].x + 0.55, 0, 18.5)
 	info.med_spots = {
 		"pike": {"at": _xf(pivot, Transform3D(Basis.IDENTITY, cider_at)).origin, "face": _xf(pivot, Transform3D(Basis.IDENTITY, marker_at)).origin},
@@ -1419,11 +1402,10 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	}
 
 
-## The armoury locker room (v0.54, Casper: "lets do the armoury locker room,
-## some guys may even have their helmet off (and if you can, put the helmet
-## on the floor or on the bench or something)"): lockers down the far wall
-## and along the back, a couple standing open with armour inside, a bench
-## down the middle. Rook leans on the lockers; the lockers open the Armoury.
+## The armoury locker room: lockers down the far wall and along the back, a
+## couple standing open with armour inside, a bench down the middle. Some of the
+## men have their helmets off. Rook leans on the lockers; the lockers open the
+## Armoury.
 ## info.lock_spots (world): rook, the clones' places, where the loose
 ## helmets go.
 static func _locker_room(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
@@ -1446,7 +1428,7 @@ static func _locker_room(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	_wall_slab(root, info, Vector3(LOCK_X.y + 0.1, 0, LOCK_Z.x - 0.2), Vector3(LOCK_X.y + 0.1, 0, LOCK_Z.y + 0.2), wall)
 	_wall_slab(root, info, Vector3(HALL_X.y + 0.2, 0, LOCK_Z.x - 0.1), Vector3(LOCK_X.y + 0.2, 0, LOCK_Z.x - 0.1), wall)
 	_wall_slab(root, info, Vector3(HALL_X.y + 0.2, 0, LOCK_Z.y + 0.1), Vector3(LOCK_X.y + 0.2, 0, LOCK_Z.y + 0.1), wall)
-	# v0.57: the kit's panels where no locker stands, plates and lamps.
+	# The kit's panels where no locker stands, plates and lamps.
 	for e in [[LOCK_Z.x, LOCK_DOOR.x - 0.12], [LOCK_DOOR.y + 0.12, LOCK_Z.y]]:
 		ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(LOCK_X.x, 0, e[0]), Vector3(LOCK_X.x, 0, e[1]), Vector3.RIGHT, "lock_wall", ANNEX_H, 2.8)
 	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(LOCK_X.x, 0, LOCK_Z.x), Vector3(LOCK_X.y, 0, LOCK_Z.x), Vector3.BACK, "lock_wall", ANNEX_H, 2.8)
@@ -1618,6 +1600,7 @@ static func _no_shadow(n: Node3D) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## A wall in the annex from a to b (on the floor), floor to ceiling, solid.
 static func _wall_slab(root: Node3D, info: Dictionary, a: Vector3, b: Vector3, mat: Material) -> void:
 	var mid := (a + b) / 2.0
 	var len := a.distance_to(b)
@@ -1627,8 +1610,8 @@ static func _wall_slab(root: Node3D, info: Dictionary, a: Vector3, b: Vector3, m
 	_solid(info, _xf(root.get_meta("pivot", root.get_parent()), m.transform), Vector3(size.x, 0, size.z))
 
 
-## The sleeping rota on the bunk room's wall: 14 beds, three watches (v0.81,
-## Casper: the men "rotate shifts as we need 3 people awake at all times").
+## The sleeping rota on the bunk room's wall: 14 beds, three watches (three men
+## are awake at all times).
 static func _rota(root: Node3D, at: Vector3, yaw: float) -> void:
 	var h := Node3D.new()
 	h.position = at
@@ -1663,9 +1646,9 @@ static func _bunk(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, ya
 	b.position = at
 	b.rotation.y = yaw
 	root.add_child(b)
-	# v0.57: two sleeping pods, one on the other, their fronts to +z, on a
-	# plinth so the lower mattress top is at 0.42 m. `front` turns the open
-	# side to the room for the bunks along the back wall.
+	# Two sleeping pods, one on the other, their fronts to +z, on a plinth so the
+	# lower mattress top is at 0.42 m. `front` turns the open side to the room for
+	# the bunks along the back wall.
 	_box(b, Vector3(2.1, 0.14, 0.86), Vector3(0, 0.07, 0), Models.mat(DARK, 0.5, 0.6))
 	var steel := ShipKit.metal(Color("44474a"), 0.3, 0.6, "satin")
 	for row in 2:
@@ -1675,7 +1658,7 @@ static func _bunk(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, ya
 		# left the same way, and every pillow lies as somebody threw it down.
 		# The lower mattress comes out over the front of its pod, on its drawers: there
 		# is no room to sit under the panel of the upper one, so that's where they
-		# sit (Casper, Dec 28: "Dumpling still sits in the wall").
+		# sit.
 		var kind: String = ["Low", "Up"][row]
 		var k := nth * 2 + row
 		_bedding(b, "Mattress" + kind, Vector3(0, y, 0))
@@ -1804,7 +1787,7 @@ static func _ceiling(room: Node3D, apothem: float) -> void:
 	ceil.position.y = HEIGHT
 	ceil.material_override = Models.mat(Color("07090d"), 0.4, 0.7)
 	room.add_child(ceil)
-	# v0.57: plates and ribs overhead instead of plain black.
+	# Plates and ribs overhead.
 	var plates := Node3D.new()
 	room.add_child(plates)
 	var step8 := 2.0 * RADIUS / 8.0
@@ -1920,7 +1903,7 @@ static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> 
 	var m := MeshInstance3D.new()
 	m.mesh = ShipKit.box(size)
 	m.position = pos
-	m.material_override = ShipKit.dressed(mat)   # v0.81: scuffed paint, cut edges
+	m.material_override = ShipKit.dressed(mat)   # scuffed paint, cut edges
 	parent.add_child(m)
 	return m
 

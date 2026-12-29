@@ -1,8 +1,8 @@
 class_name VetProps
 extends RefCounted
 ## Furniture and things for the Christophsis chapter: the veteran's flat, the
-## lobby, his landing, the street (Dec 24). Found models (Poly Haven, CC0, and
-## the speeders, cart, crystals, lift doors and mast from Sketchfab, CC BY), cut
+## lobby, his landing, the street. Found models (Poly Haven, CC0, and the
+## speeders, cart, crystals, lift doors and mast from Sketchfab, CC BY), cut
 ## down, toned to the clones' colours, with our own dirt and dust on them.
 ## What each looks like: ztest/PROPS.md. The files: assets/env/veteran.
 ##
@@ -138,9 +138,9 @@ const PROPS := {
 	"crate_tote": {"size": Vector3(0.631, 0.419, 0.457)},
 	"barrel": {"size": Vector3(0.563, 0.88, 0.563), "tops": [0.87]},
 	"barrel_old": {"size": Vector3(0.634, 0.93, 0.639), "tops": [0.902]},
-	# droids and port things (Dec 28; "as": it wears that one's pictures). The
-	# fly_ ones hang in the air: "at" is their middle. A droid that goes about
-	# is VetDroid's, out of its parts.
+	# droids and port things ("as": it wears that one's pictures). The fly_
+	# ones hang in the air: "at" is their middle. A droid that goes about is
+	# VetDroid's, out of its parts.
 	"gonk": {"size": Vector3(0.392, 1.12, 0.519), "box": Vector3(0.45, 1.12, 0.52), "glow": 1.4},
 	"gonk_body": {"size": Vector3(0.392, 0.876, 0.519), "low": 0.244, "as": "gonk", "glow": 1.4},
 	"gonk_leg_l": {"size": Vector3(0.139, 0.257, 0.263), "as": "gonk"},

@@ -1,8 +1,6 @@
 class_name CrewJob
 extends RefCounted
-## What a clone gets on with once he's got where he was going (v0.84). Casper,
-## Dec 22: "walk around by themselves to different rooms to do different
-## things", and of the free animations: "yeah lets use those". Bell cuts and
+## What a clone gets on with once he's got where he was going. Bell cuts and
 ## welds under the gunship, Halves sweeps the mess hall, Rook does his
 ## push-ups, Soi has six strings in the bunk room, and Finch dances until he
 ## sees you.

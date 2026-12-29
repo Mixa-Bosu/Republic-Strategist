@@ -1,14 +1,11 @@
 class_name DeckChart
 extends Control
-## The deck of a ship you could board as a hologram, on the boarding card
-## (Casper, Dec 24: "a small deck plan on the boarding card. yeah draft that up
-## and show me"). The first draft was drawn as flat boxes on a dark plate:
-## "looks very blocky and AI like", "like a png slapped in there, doesnt really
-## blend in with the UI of the option". So it is the real deck now (DeckStage:
-## the one you fight on, roof off), as light on the card itself: amber when the
-## card is picked, blue when it isn't. Hangar on the left, bridge on the right.
-## Droids, crates, barricades and strongboxes stay off it: those you find out
-## aboard. names: the big one, with every room's name.
+## The deck of a ship you could board as a hologram, on the boarding card. Flat
+## boxes on a dark plate look blocky and pasted on, so it is the real deck
+## (DeckStage: the one you fight on, roof off), as light on the card itself:
+## amber when the card is picked, blue when it isn't. Hangar on the left, bridge
+## on the right. Droids, crates, barricades and strongboxes stay off it: those
+## you find out aboard. names: the big one, with every room's name.
 
 const RUN_IN := 1.1            # seconds for the light to run from the hangar to the bridge
 const HOLO := "

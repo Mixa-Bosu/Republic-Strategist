@@ -1,9 +1,8 @@
 class_name HubHud
 extends Control
-## What's on the screen while you walk the ship (Casper's hologram look, Dec
-## 22): the room's name, one objective, the comlink, and tags on the things
-## themselves. No button row: every menu lives in its own room, and the
-## comlink (Tab) gets you there.
+## What's on the screen while you walk the ship: the room's name, one objective,
+## the comlink, and tags on the things themselves. No button row: every menu
+## lives in its own room, and the comlink (Tab) gets you there.
 
 var tags: HubTags
 var _head: VBoxContainer
@@ -171,8 +170,7 @@ func set_room(title: String) -> void:
 
 ## The first objective still open, and how many of the list are done. When
 ## that one is only a wait ("wait": how long), it says how to pass the time
-## (Casper, Dec 22: "while youre waiting for the supply ship to come you need
-## to click next turn").
+## ("Next turn").
 func set_goals(list: Array) -> void:
 	_goal.visible = false
 	var done := 0

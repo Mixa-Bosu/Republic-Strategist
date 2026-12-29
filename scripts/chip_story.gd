@@ -1,13 +1,9 @@
 class_name ChipStory
 extends RefCounted
-## The chip story after Anaxes (v0.51). Casper (Dec 21): "Then the medics
-## full scan with the Mixoo-1 med facilities (drains power), origin unknown,
-## strange logo. Minks begins sending out patrols on Anaxes cities asking
-## around about the logo, this then introduces you to the propaganda system,
-## taking planets as well as building on them, and a NEW mechanic, assigning
-## troopers to patrol a planet ... After you take a couple of planets as well
-## as patrolling planets, you come across a new lead, someone knows the logo
-## (story ends there for now)."
+## The chip story after Anaxes. The medics' full scan finds a strange logo of
+## unknown origin, and Minks sends patrols out to ask around about it. That
+## brings in propaganda, taking worlds and building on them, and troopers on
+## patrol, until somebody turns up who knows the logo.
 ##
 ## Steps (Game.chip.step), each waiting on the one before:
 ##   scan        Cider asks for the full scan (talk to Cider: "!chip_scan")
@@ -33,8 +29,8 @@ const PATROL_TURNS := 12    # turns of patrolling, all worlds added up
 const STORIES := {"full_scan": "res://story/chip/full_scan.txt", "scan_result": "res://story/chip/scan_result.txt",
 	"patrols": "res://story/chip/patrols.txt", "lead_scene": "res://story/veteran/lead.txt"}
 ## What the patrols hear while they ask around: a line in the comms log now and
-## then. Each of them once in a campaign, and RUMOUR_GAP turns apart (Casper,
-## Dec 25: "A child on anaxes drew the eye... is repeated too often").
+## then. Each of them once in a campaign, and RUMOUR_GAP turns apart, so that
+## none of them is heard too often.
 const RUMOUR_GAP := 3
 const RUMOURS := [
 	"The patrol on %s showed the logo round a cantina. Nobody's seen it. One old spacer spat on the floor and left.",
@@ -163,7 +159,7 @@ static func drained(a: Dictionary) -> bool:
 	return step() == "scanning" and not a.is_empty() and int(state().get("drained", -1)) == int(a.get("id", -2))
 
 
-## Cider says why the Mixoo-1 can't fly (v0.54: in a dialogue box).
+## Cider says why the Mixoo-1 can't fly (in a dialogue box).
 static func drained_say() -> Array:
 	var n := maxi(1, int(state().get("scan_turn", 0)) - Game.turn)
 	return [Memories.doctor(), "Every watt she has is in my scanner, sir. %s.\n*The Mixoo-1 can't leave until the full scan is done." % ("One more turn" if n == 1 else "%d more turns" % n)]
@@ -201,9 +197,8 @@ static func note(what: String) -> void:
 
 
 ## Something new stands on a world of yours or over it. Every world has one pad,
-## and Anaxes' has been full since the opening, so the orbit slots count too
-## (Casper, Dec 23, got stuck building in orbit). Saves from before that: what
-## was put up there since the hunt began.
+## and Anaxes' has been full since the opening, so the orbit slots count too.
+## Saves from before "built" was kept: what was put up there since the hunt began.
 static func has_built() -> bool:
 	if bool(state().get("built", false)):
 		return true
@@ -290,8 +285,8 @@ static func steps_left() -> Array:
 	return []
 
 
-## Your own men who can fly (Casper: "you cant start the story mission like i
-## said without a pilot"). Nobody of the story: "one of the new men".
+## Your own men who can fly: without a pilot the story mission can't start.
+## Nobody of the story: "one of the new men".
 static func pilots() -> Array:
 	return _flyers(func(t): return Classes.of(t) == "pilot")
 

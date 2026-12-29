@@ -1,9 +1,9 @@
 class_name WalkLesson
 extends HoloSpeaker
-## The controls on foot, taught once per campaign (Casper: no key list on the
-## screen, "this can be taught to you"). Commander Minks takes you through
-## them on the comm on your first walk; each line goes when you've done it.
-## Where you are in it is kept in the campaign (Game.flags.walk).
+## The controls on foot, taught once per campaign instead of a key list on the
+## screen. Commander Minks takes you through them on the comm on your first
+## walk; each line goes when you've done it. Where you are in it is kept in the
+## campaign (Game.flags.walk).
 
 ## what finishes it, what he says
 const STEPS := [

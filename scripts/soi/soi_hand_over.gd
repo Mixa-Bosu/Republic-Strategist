@@ -3,7 +3,7 @@ extends RefCounted
 ## The shutdown key from one man's hands into another's: he comes with it in his
 ## fist, lays it on his other palm to show it, holds it out with the handle
 ## first; the other one takes it by the handle, has a look at it, and hangs it
-## on his belt. (Casper, Dec 28: "they are given a device by the 496th".)
+## on his belt.
 ##
 ##   var g := SoiHandOver.new(place, giver)     it is in his fist from here on
 ##   g.shows()                 `shown` once it lies on his palm
@@ -40,7 +40,7 @@ func _init(p: LivePlace, giver: LiveMan) -> void:
 	h.closed["r"] = 0.85
 	a.full = true
 	# (up before him, not down beside his leg: a plate this size goes through it at
-	# every step. Casper, Dec 28: "it clips through his leg")
+	# every step)
 	h.to("r", "carries", func(): return _hand(_carried(), SoiKey.fist("r", true), 0.85), 0.01, Vector3(0.75, -1.0, -0.35))
 
 

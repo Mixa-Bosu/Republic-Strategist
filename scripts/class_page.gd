@@ -1,12 +1,10 @@
 class_name ClassPage
 extends Control
-## The Armoury's Classes tab (Casper, Dec 23: "The class menu in the armoury
-## needs an overhaul it needs to be more user friendly and simple to
-## understand"; out of three drafts he picked "One class at a time"). One big
-## clone of the class with his numbers and his buttons in a fight on the left,
-## every perk with its words on the right, and all the classes along the bottom.
-## Arrows (or left and right) flip through them. "Train a clone" lists who can
-## learn it, where the perks were.
+## The Armoury's Classes tab, one class at a time. One big clone of the class
+## with his numbers and his buttons in a fight on the left, every perk with its
+## words on the right, and all the classes along the bottom. Arrows (or left and
+## right) flip through them. "Train a clone" lists who can learn it, in the
+## place of the perks.
 ##
 ## No class is named in here: whatever Classes.ORDER, Perks.tree and Handbooks
 ## say is what it shows. The last tile is no class: OFFICER, what a man gets on

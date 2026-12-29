@@ -1,11 +1,11 @@
 class_name MapLand
 extends RefCounted
-## The land around a ground battle (v0.59): the country out to the horizon
-## (mesas, mountains, forest hills, a city, the seas of Kamino), each world's
-## landmarks (rock spires, crystals, Felucia's giant fungus, Kashyyyk's great
-## trees, Umbara's lantern plants), and what lies about on the ground (grass,
-## ferns, stones, driftwood). Shapes are built here and dressed by shaders;
-## the small plants and stones are Poly Haven scans (assets/env/clutter, CC0).
+## The land around a ground battle: the country out to the horizon (mesas,
+## mountains, forest hills, a city, the seas of Kamino), each world's landmarks
+## (rock spires, crystals, Felucia's giant fungus, Kashyyyk's great trees,
+## Umbara's lantern plants), and what lies about on the ground (grass, ferns,
+## stones, driftwood). Shapes are built here and dressed by shaders; the small
+## plants and stones are Poly Haven scans (assets/env/clutter, CC0).
 ## Nothing here is cover: it stands off the field, or lies too low to hide in.
 
 ## rock: [texture in assets/ground, metres per tile, tint, desaturate];
@@ -15,7 +15,7 @@ extends RefCounted
 ## (as rock and level); settle, dust: how much lies on them (scan_rock.gdshader).
 ## clutter: [file, how many, smallest, biggest scale, where] with where =
 ## "all" (the field too) or "edge" (outside it); a tint as a sixth.
-## v0.87, scans in assets/env/nature:
+## The rest are scans in assets/env/nature:
 ## cliffs: [files, how many walls of them, tint ("" = they wear the world's own
 ## rock), biggest scale]: faces ten metres high and more round the back.
 ## grow: [file, or file:piece, how many, smallest, biggest scale, where, tint]:
@@ -1291,7 +1291,7 @@ static func chip_mat(key: String) -> Material:
 	return _mats[id]
 
 
-# ---------------------------------------------------------------- cliffs, arches, trees and tall plants (v0.87)
+# ---------------------------------------------------------------- cliffs, arches, trees and tall plants
 
 const NATURE := "res://assets/env/nature/"
 

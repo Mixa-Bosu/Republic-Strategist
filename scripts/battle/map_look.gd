@@ -1,6 +1,6 @@
 class_name MapLook
 extends RefCounted
-## The sky, the light and the haze over a ground battle (v0.59). Two tables:
+## The sky, the light and the haze over a ground battle. Two tables:
 ## LOOKS is the hour and the weather (the same names as CineWeather.LOOKS, so
 ## the field stands under the sky the gunship came down through), LAND is what
 ## the world itself adds. BOTH is for the pairs that want their own numbers.

@@ -1,8 +1,7 @@
 class_name HoldHand
 extends RefCounted
 ## A hand round something flat: a book, a datapad, a few cards. The clips' own
-## hands curl, and curled fingers come up through a cover. (Casper, Dec 25:
-## "he clips it through his body"; the fingers did too.)
+## hands curl, and curled fingers come up through a cover.
 ##
 ##   HoldHand.ways("under", high, s)    it lies on his palm and his fingers, his thumb over the edge on top of it
 ##   HoldHand.ways("hang", high, s)     his arm hangs, it hangs from his hand: fingers down the outside, his thumb round the top edge

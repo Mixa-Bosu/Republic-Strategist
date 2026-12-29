@@ -7,9 +7,9 @@ extends RefCounted
 ##   ask   - lore questions you can ask any time ([question, [answer lines]]).
 ##   chat  - small talk, one entry picked at random when nothing else is up:
 ##           a line, or a list of lines he says one box after the other.
-## Anything about something that happens in the story waits for it (v0.98):
-## "after" in a chapter, a third entry in a question, and {"after", "say"} for
-## a line of small talk. The names are SoFar's.
+## Anything about something that happens in the story waits for it: "after" in a
+## chapter, a third entry in a question, and {"after", "say"} for a line of small
+## talk. The names are SoFar's.
 ## What he does ("*He nods.") has to fit wherever he is: they walk about.
 ## A conversation is a set of nodes: {"say": [lines], "opts": [[reply, next node, relationship change]]}.
 ## Lines are spoken by the character unless they start with "<id>|" (someone
@@ -17,8 +17,8 @@ extends RefCounted
 
 const PLOT := {
 	"minks": [
-		# Casper (Dec 18): Minks is a little in shock, and sad at how many
-		# troopers were killed when the Bastion went down.
+		# Minks is a little in shock, and sad at how many troopers were killed
+		# when the Bastion went down.
 		{"id": "minks_1", "title": "Heads at mess", "turn": 0, "rel": 0, "after": "outpost", "nodes": {
 			"start": {"say": ["General. Got a minute? I've been meaning to... I don't actually know what I've been meaning to do.",
 				"I keep counting heads at mess. Then I count again, like the Bastion's lot might still walk in.",
@@ -88,9 +88,9 @@ const PLOT := {
 		}},
 	],
 	"hunker": [
-		# v0.54 (Casper): up in the cockpit, the co-pilot who didn't make it out
-		# of the Bastion, and who flies if Hunker goes down. Only once you're
-		# aboard the Mixoo-1 ("after").
+		# Up in the cockpit, the co-pilot who didn't make it out of the Bastion,
+		# and who flies if Hunker goes down. Only once you're aboard the Mixoo-1
+		# ("after").
 		{"id": "hunker_seat", "title": "The empty seat", "turn": 0, "rel": 0, "after": "lost", "nodes": {
 			"start": {"say": ["*Hunker's boots are up on the dash. They come down fast when he sees you.",
 				"General! Welcome to my office. Mind the left pedal, it sticks.",
@@ -133,9 +133,9 @@ const PLOT := {
 			"paint": {"say": ["...", "General. You are a genius. You are wasted on strategy.", "*By evening, his helmet has a magnificent painted moustache."], "opts": [["\"Looks good.\"", "", 3]]},
 			"cost": {"say": ["Less than a hyperdrive, more than my dignity. Fair trade."], "opts": [["*Laugh.", "", 2]]},
 		}},
-		# His own story (Casper, Dec 26): the days of the handlebar, the gun deck
-		# (its last line goes on into story/side/hunker_fire.txt: Emberwake.told),
-		# the bombing run, and the ship he can't forgive. Emberwake has the rest.
+		# His own story: the days of the handlebar, the gun deck (its last line
+		# goes on into story/side/hunker_fire.txt: Emberwake.told), the bombing
+		# run, and the ship he can't forgive. Emberwake has the rest.
 		{"id": "hunker_days", "title": "The handlebar", "turn": 36, "rel": 20, "after": "outpost", "nodes": {
 			"start": {"say": ["You want to see something, sir? Promise not to laugh. No. Promise you will.",
 				"*He holds up a small dented tin. Moustache wax. It has been empty for a long time.*",
@@ -285,8 +285,8 @@ const PLOT := {
 			"right": {"say": ["It was on the back of a ration box, sir.", "...I suppose they had the space to fill."], "opts": [["*Laugh.", "", 2]]},
 			"quiet": {"say": ["Thank you, sir.", "*The two of you stand there for a while. It's oddly nice."], "opts": [["*Nod.", "", 2]]},
 		}},
-		# (Casper heard this one at the start of a campaign, before there was
-		# an outpost, and from a man in the medbay cleaning his rifle)
+		# (It's about your call at the outpost, so it waits for that. He may be in
+		# the medbay when he says it, so nothing about cleaning his rifle.)
 		{"id": "sully_2", "title": "Good call", "turn": 0, "rel": 20, "after": "outpost", "pods": false, "nodes": {
 			"start": {"say": ["Sir. Been meaning to say something.", "Good call at the outpost. For someone a month out of a cell.",
 				"I had the ramp and the comm, see. That's my spot. You notice things from there.",
@@ -339,7 +339,7 @@ static func _known_ship(c: Dictionary) -> Dictionary:
 	return out
 
 
-## Minks checks in on you every so often (Casper: "checks in on you to see if you're doing okay").
+## Minks checks in on you every so often, to see if you're doing okay.
 const CHECKIN := {"every": 6.0 * 3600.0, "nodes": {
 	"start": {"say": ["Just doing the rounds, sir. How are you keeping?"],
 		"opts": [["\"Tired, but managing.\"", "tired", 3], ["\"Good, thanks Minks.\"", "good", 2], ["\"The memories... some are coming back.\"", "mem", 4]]},
@@ -349,11 +349,9 @@ const CHECKIN := {"every": 6.0 * 3600.0, "nodes": {
 }}
 
 ## A topic with a third entry only comes up once that's so (SoFar).
-## PAINT: the crew's memorial paint. Casper (Dec 21): "lets make those guys
-## regular troops and they paint it when the supplies come in to remember the
-## 77th". The supply shuttle on Anaxes brings Bastion paint stock (Prologue.
-## arrivals sets the flag); Vale, Chime and Cider each paint a mark of
-## somebody the 77th lost with the Bastion (the stories are ours).
+## PAINT: the crew's memorial paint, to remember the 77th. The supply shuttle on
+## Anaxes brings Bastion paint stock (Prologue.arrivals sets the flag); Vale,
+## Chime and Cider each paint a mark of somebody the 77th lost with the Bastion.
 const PAINT := "shuttle"
 
 const ASK := {
@@ -455,7 +453,7 @@ const ASK := {
 			"I was assault. My job was to break doors. Then one day we needed a door to shut, quick, and I was the only one who knew how they came apart.",
 			"Turns out it's the same job backwards.", "I like backwards better. You break a door and that's it, it's broken. You fix one and somebody walks through it tomorrow and never thinks about you once.",
 			"That's the dream, that, sir. Nobody thinking about it."]]],
-	# The rest of the 77th (v0.98: they only had lines to share till then).
+	# The rest of the 77th.
 	"uro": [["\"What does a captain do all day?\"", ["Walks round, sir. That's the secret. They think I'm checking on things.",
 			"I look in on every room, and I say something about boots. Then they know somebody's about, and they stand up straighter, and they talk to each other about how I went on about boots.",
 			"Nothing brings men together like a captain and his boots."]],
@@ -506,7 +504,7 @@ static func ask_open(q: Array) -> bool:
 	return SoFar.has(after) and (SoFar.about_missing(after) or SoFar.fits([q[0]] + q[1]))
 
 
-## What they say while wounded (Casper: "they will tell you how it hurts").
+## What they say while wounded: how it hurts.
 const HURT := {
 	"tessek": ["*Soi goes to salute, and thinks better of it.", "Took a bolt through the shoulder, sir. Spotted the droid. Just... a second too late.", "Can't hold the macrobinoculars steady. That's the part that stings."],
 	"pike": ["*Cider is trying to read his own chart upside down.", "Don't look at me like that, sir. I've had worse. I've stitched worse. On me.", "Ow. Ow. Okay, that one hurt."],
@@ -545,7 +543,7 @@ static func memorial(name: String, short: String) -> Dictionary:
 
 
 ## What Rook and Hunker say when you talk to them in their own rooms (the
-## Armoury and the Hangar). Casper, round 18: unique dialogue there.
+## Armoury and the Hangar).
 const WORK := {
 	"rook": ["Armoury. Every rifle in here's been cleaned twice. Once by them, once by me.",
 		"You looking at the roster or at me? Roster's more interesting.",
@@ -578,10 +576,9 @@ const WORK_ASK := {
 	],
 }
 
-## Plasma on reactor duty (v0.58.1; Casper: a clone we already have, and "he
-## can mention how when we expand hed like to be replaced by an engineer who
-## knows more about this"). FIRST: the first time you find him down there,
-## if you'd met him before.
+## Plasma on reactor duty. He'd like to be replaced by an engineer who knows more
+## about this when you expand. FIRST: the first time you find him down there, if
+## you'd met him before.
 const REACTOR_FIRST := ["Sir. Yes, it's me. Yes, I'm a medic.",
 	"Somebody read my name off a list and gave me the reactor. My name is from the time I blew UP a fuel cell.",
 	"When we expand, sir, get a proper engineer down here. Someone who knows what half of this does. Until then I'm watching the green lights and hoping."]
@@ -595,8 +592,8 @@ const REACTOR_ASK := [
 	["\"You'd rather be in the medbay.\"", ["Every minute, sir. People tell you where it hurts. This thing just gets warmer.", "Put an engineer on the list for when we expand. One who reads the big words. I'll teach him first aid, he'll need it."]],
 ]
 
-## Stew the cook, and what he puts up with (v0.58.1). Each entry is one
-## exchange; Starrs is always at his table.
+## Stew the cook, and what he puts up with. Each entry is one exchange; Starrs is
+## always at his table.
 const STEW_CHAT := [
 	["starrs|Oi, clanker! There's a bolt in my stew!", "That is garnish, Corporal.", "starrs|It's from your NECK."],
 	["starrs|I've had better meals out of a boot.", "Noted. Tomorrow: boot."],
@@ -621,9 +618,8 @@ const STEW_ASK := [
 		"starrs|That's... huh.", "starrs|Don't you DARE make me feel bad, clanker.", "Twenty."]],
 ]
 
-## Aboard the Mixoo-1, till you've been up to the cockpit (v0.54, Casper:
-## "the guys tell you to go up to the cockpit as Hunker will show you the
-## ropes for space battles").
+## Aboard the Mixoo-1, till you've been up to the cockpit: they send you there,
+## where Hunker shows you the ropes for space battles.
 const COCKPIT_NUDGE := {
 	"minks": "Hunker's asking for you up in the cockpit, sir. Lift's at the back of the room. He'll show you the ropes for space battles.",
 	"rook": "Hunker won't stop calling down for you. Lift's at the back. Go, before he starts singing.",
@@ -633,11 +629,10 @@ const COCKPIT_NUDGE := {
 }
 const COCKPIT_NUDGE_ANY := "Hunker's up in the cockpit asking for you, sir. Lift's at the back of the war room."
 
-## Marker once Cider's gone (v0.54, Casper: "if cider dies i want marker to
-## not talk as much").
+## Marker once Cider's gone: he doesn't talk as much.
 const MARKER_QUIET := ["...", "*Marker nods. That's all you get.", "Sir.", "*He's turning a gold visor frame over in his hands. He doesn't look up."]
 
-## The medic who runs the medbay once Cider's gone (v0.54). Short and plain.
+## The medic who runs the medbay once Cider's gone. Short and plain.
 const MEDIC_LINES := [
 	["Medbay's mine now, sir.", "Doc Cider left it tidy. I'm trying to keep it that way."],
 	["*He checks a scanner reading, then looks up.", "Headache any better, sir? Come see me if it isn't."],
@@ -645,12 +640,12 @@ const MEDIC_LINES := [
 	["Bacta's stocked. Beds are clean.", "That's all I can promise, sir."],
 ]
 
-## Crowe, Finch and Looker in the locker room, helmets off (v0.54).
+## Crowe, Finch and Looker in the locker room, helmets off.
 const LOCKER_CHAT := ["Don't mind the hair, sir. Regs say short. I say it's short enough.",
 	"Feels good to breathe air that isn't my own, sir.", "Kit's checked and stowed, sir. Ready when you are.",
 	"Rook's had us clean everything twice today, sir. I think he likes it.", "Five minutes with the bucket off, sir. Then it's back on."]
 
-## The rest of the 77th in the bunk room (v0.53: a real talk, not a toast).
+## The rest of the 77th in the bunk room (a real talk, not a toast).
 const BUNK_CHAT := ["Evening, sir.", "Sir. Anything you need?", "Don't mind the cards, sir. Strictly for practice.",
 	"Ready when you are, sir.", "Quiet shift, sir. I'll take it.", "Five minutes off my feet, sir. Then I'm all yours."]
 
@@ -679,8 +674,8 @@ const CHAT := {
 	"vale": ["All logs current, sir.", "Regulation 3-4 suggests a ten-minute break every four hours. I've scheduled yours.",
 		["Sir, I have a complaint on file. It's from me. It's about Chime.", "It says he hums while he works. I've attached the tune.", "...It has been in my head for four days, sir. That is the second complaint."],
 		["I have been asked to round my reports down, sir. For readability.", "I tried it. I got one to a single page.", "I didn't sleep. I've put the other eleven back."],
-		# (Casper, Dec 24: "lets make this mentioned beforehand that this was
-		# taken but we didnt have enough time to analyse it")
+		# (So you hear about the papers beforehand: they were taken, and there
+		# hasn't been time to go through them.)
 		{"after": "free !lift", "say": ["I have a box of papers to read, sir. It is from the transport we found you on.", "There are four hundred pages. I have read nine of them.", "It is not that they are dull, sir. It is that there is a war."]},
 		{"after": "renn", "say": ["I filed you under furniture, sir.", "I have written a correction. It is eleven pages long. It says sorry on most of them."]},
 		{"after": "ridge_named", "say": ["Somebody has changed a report in pencil, sir. There is no form for it.", "...I know who it was, sir. I would rather not say."]}],

@@ -1,11 +1,10 @@
 class_name PlayerRange
 extends RefCounted
-## You at the firing range (v0.237, Casper: "a firing range ... could be really
-## good ... i dont want to force it down their throats"). Take a blaster off
-## the rack, step up to a lane and shoot at droids in training paint for as
-## long as you like, or do a round of twenty for the board. RangeRoom is the
-## room, RangeHall the droids and the bolts, RangeHands your hands, RangePanel
-## what's on the screen, RangeMen the others there.
+## You at the firing range. Take a blaster off the rack, step up to a lane and
+## shoot at droids in training paint for as long as you like, or do a round of
+## twenty for the board. RangeRoom is the room, RangeHall the droids and the
+## bolts, RangeHands your hands, RangePanel what's on the screen, RangeMen the
+## others there.
 ##
 ## The command room asks what you're looking at (`aim`, `tag`), calls `use` on
 ## E, gives it the mouse and the keys (`input`) and runs `tick`. Nothing here

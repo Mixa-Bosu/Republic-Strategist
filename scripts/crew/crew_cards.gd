@@ -1,9 +1,9 @@
 class_name CrewCards
 extends CrewMeal
-## A man at the card table in the mess (v0.235). He sits down as he would to a
-## meal, but there's no tray: his pack comes off, his helmet stays on, and his
-## hands are on the table. What they do there is laid down in here, move by
-## move (`play`), and they follow the real cards (CardTable) as they go.
+## A man at the card table in the mess. He sits down as he would to a meal, but
+## there's no tray: his pack comes off, his helmet stays on, and his hands are on
+## the table. What they do there is laid down in here, move by move (`play`), and
+## they follow the real cards (CardTable) as they go.
 ##
 ## PlayerCards tells him when. Everything is in his own frame, as in CrewMeal:
 ## x to his left, y up, z ahead.

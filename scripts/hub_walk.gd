@@ -1,13 +1,13 @@
 class_name HubWalk
 extends RefCounted
-## Walking round the war room in first person (Casper, Dec 20): WASD and the
-## mouse, no jumping or crouching, no body of your own. Collisions are worked
-## out on the floor plan (x, z) against what RoomDressing and the command room
-## hand over: the walls, boxes (consoles, crates, pillars) and circles (the
-## holotable, the crew). Everything the walker needs is plain maths, so it
-## runs the same in a headless test.
+## Walking round the war room in first person: WASD and the mouse, no jumping or
+## crouching, no body of your own. Collisions are worked out on the floor plan
+## (x, z) against what RoomDressing and the command room hand over: the walls,
+## boxes (consoles, crates, pillars) and circles (the holotable, the crew).
+## Everything the walker needs is plain maths, so it runs the same in a headless
+## test.
 
-const EYE := 1.57          # eye height: just under a clone's visor (round 2, Casper: "a tad tall")
+const EYE := 1.57          # eye height: just under a clone's visor
 const SPEED := 2.3         # m/s, a brisk walk
 const ACCEL := 9.0         # how fast you get up to speed and stop
 const BODY := 0.3          # your radius on the floor plan

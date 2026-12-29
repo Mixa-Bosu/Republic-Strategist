@@ -1,6 +1,6 @@
 class_name EnvProps
 extends RefCounted
-## Casper's environment packs (v0.33) for the ground battles:
+## The environment packs for the ground battles:
 ## - photo-scanned rocks and plants from Poly Haven (CC0, by whom:
 ##   assets/env/README.md), cut down to a few thousand triangles in Blender
 ##   (tools/README in the project files has the steps);
@@ -28,9 +28,9 @@ const PLANTS := {
 }
 const KIT := "scifi_kit.glb"
 
-## Casper's Sketchfab packs (v0.44), all CC BY 4.0 (credits in the README).
-## Cut down in Blender to the pieces the battles use; tools/README in the
-## project files has the steps.
+## The Sketchfab packs, all CC BY 4.0 (credits in the README). Cut down in
+## Blender to the pieces the battles use; tools/README in the project files has
+## the steps.
 const PROPS := {
 	# "Star Wars - DF.9 Turret Battle of Hoth" by judpro: Turret (Base + Head,
 	# barrel along +z, head pivot at the top of the column). 3 m tall.
@@ -42,13 +42,14 @@ const PROPS := {
 	# "Star Wars Genesis - kitchen_assets_kit" by Leonard_Doye / Leoskateman:
 	# tables, benches, stools, a chair and three cookers, real size.
 	"kitchen": "props/kitchen.glb",
-	# Our own comms mast (v0.79.5): Tower (53 m, dishes and a lattice top; its foot
-	# sinks 2.4 m into the pad) and Pad (24 m landing ring).
+	# Our own comms mast: Tower (53 m, dishes and a lattice top; its foot sinks
+	# 2.4 m into the pad) and Pad (24 m landing ring).
 	"pylon": "props/pylon.glb",
 	# "Star Wars Outlaws Fort Sunfire (Ext) Assets" by honky: buildings,
 	# sloped walls, barricades and fences. The pack came with no colours, only
-	# a drawing of its panels: CompoundKit.fort paints it for each world. Exported at the pack's own scale: x FORT_SCALE
-	# in battle (a barricade is then about 1.2 m, a sloped wall 5.5 m).
+	# a drawing of its panels: CompoundKit.fort paints it for each world. Exported
+	# at the pack's own scale: x FORT_SCALE in battle (a barricade is then about
+	# 1.2 m, a sloped wall 5.5 m).
 	"fort": "props/sunfire.glb",
 }
 const FORT_SCALE := 1.5
@@ -142,7 +143,7 @@ static func scene_part(file: String, piece_name: String) -> Node3D:
 	return holder
 
 
-## A piece of one of Casper's Sketchfab packs (PROPS key, piece name).
+## A piece of one of the Sketchfab packs (PROPS key, piece name).
 static func prop(pack: String, piece_name: String, tint := Color.WHITE) -> Node3D:
 	return named(PROPS.get(pack, ""), piece_name, tint)
 

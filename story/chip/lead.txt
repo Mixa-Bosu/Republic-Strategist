@@ -1,7 +1,5 @@
-# The first lead (v0.51; Casper: "After you take a couple of planets as well
-# as patrolling planets, you come across a new lead, someone knows the logo
-# (story ends there for now)"). {lead_world} is where the patrols have
-# walked longest.
+# The first lead, once you have taken and patrolled a few worlds: someone knows
+# the logo. {lead_world} is where the patrols have walked longest.
 [place ship command]
 [music crew]
 [sfx call_in 3]

@@ -1,9 +1,9 @@
 class_name HolonetOffice
 extends Control
-## Chime's holonet office (Casper, Dec 18): every world's mood, propaganda and
-## reputation, the Senate, and requisition trips, in one place. Laid out like
-## Pte Vale's research desk: Chime on the left (a hologram while he's away on
-## a trip), the page on the right.
+## Chime's holonet office: every world's mood, propaganda and reputation, the
+## Senate, and requisition trips, in one place. Laid out like Pte Vale's research
+## desk: Chime on the left (a hologram while he's away on a trip), the page on
+## the right.
 ##  WORLDS:        your worlds, how each feels about you and what that does;
 ##                 visits, holonet campaigns and a local voice.
 ##  UNCLAIMED:     worlds nobody holds yet: beam the word before you go.
@@ -42,7 +42,7 @@ var _status: Label
 var _body: VBoxContainer
 var _who: Label
 var _line: RichTextLabel
-var _said: Speech           # Chime talking: types it, stops for breath, hums (v0.56)
+var _said: Speech           # Chime talking: types it, stops for breath, hums
 var _view: SubViewport
 var _chime: Node3D
 var _chime_ghost: Node3D      # his hologram, while he's away
@@ -365,7 +365,7 @@ func _place_chime() -> void:
 			if r != null:
 				r.queue_free()
 		_chime = TrooperRig.create(1.8, Color.WHITE, look, false)
-		_chime.stage(Holonet.WHO)   # Casper's idle clip (v0.34), hologram too
+		_chime.stage(Holonet.WHO)   # his idle clip, for the hologram too
 		_view.add_child(_chime)
 		_chime_ghost = TrooperRig.create(1.8, Color.WHITE, look, false)
 		_chime_ghost.stage(Holonet.WHO)
@@ -973,8 +973,8 @@ func _requisitions_page() -> void:
 
 # ---------------------------------------------------------------- kamino
 
-## The long-range array on the Mixoo-1 (Casper, Dec 18): order fresh clones
-## from Kamino with supplies; any ship of yours at Kamino picks them up.
+## The long-range array on the Mixoo-1: order fresh clones from Kamino with
+## supplies; any ship of yours at Kamino picks them up.
 func _kamino_page() -> void:
 	var col := _scroller("kamino", _body)
 	var arr := _section(col, "Long-range array", "Long-range array: opens clone orders from Kamino")

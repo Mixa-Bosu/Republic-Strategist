@@ -1,5 +1,4 @@
-# Cider's full scan in the Mixoo-1's med bay (v0.51; Casper: "Then the
-# medics full scan with the Mixoo-1 med facilities (drains power)"). The
+# Cider's full scan in the Mixoo-1's med bay, which drains the ship's power. The
 # scan runs for two turns; scan_result.txt has what it finds.
 [place ship medbay]
 [music scan]

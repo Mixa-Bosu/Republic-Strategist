@@ -1,8 +1,7 @@
-# The supply shuttle slips through the blockade and lands in the canyon
-# (v0.50; Casper: "a small ship to come, slip behind enemy lines and give you
-# supplies. You are given two troopers which join your team and some fuel and
-# supplies, the ship leaves"). In real time since Dec 24, from where she comes
-# over the ridge: scripts/live/places/canyon.gd.
+# The supply shuttle slips through the blockade and lands in the canyon. She
+# brings fuel, supplies and two troopers for your team, and leaves.
+# In real time from where she comes over the ridge:
+# scripts/live/places/canyon.gd.
 [cine descent ship=shuttle]
 [music crew]
 [fade in 0.6]

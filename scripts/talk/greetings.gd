@@ -1,18 +1,16 @@
 class_name Greetings
 extends RefCounted
-## Meeting the crew (v0.53). Casper, Dec 21: "when you get the hub for the
-## first time, all the characters say hi to you and all that, I want it to
-## start as it actually would, they know nothing about you just war stories
-## that have been told by Minks on the way to the mission", and "make them all
-## called Trooper until you talk to them and find out their name, some might
-## not even give it immediately, and depending on their personality (chime
-## (vale needs to step in and say as hes "shy") chime grills him for it)".
+## Meeting the crew. When you first get the hub they all say hello, and they know
+## nothing about you but the war stories Minks told on the way to the mission.
+## Everybody is called Trooper until you've talked to him and found out his name.
+## Not everybody gives it at once: Vale has to step in for Chime, who is shy, and
+## Chime grills him for it.
 ##
 ## Each clone's first talk is his hello. "!met id" in a line is where you
 ## learn a name (Cast.meet). Someone who holds his name back ("held") gives
 ## it the second time you talk to him. Hub ids: Soi is "tessek", Cider
-## "pike", Marker "sully", Bell "torque". The war stories are Minks's (we
-## made them up: Kothlis, the Tarn bridge, the month the droids had you).
+## "pike", Marker "sully", Bell "torque". The war stories are Minks's, made up
+## for the game (Kothlis, the Tarn bridge, the month the droids had you).
 
 const HELLO := {
 	"rook": {
@@ -135,7 +133,7 @@ const HELLO := {
 		"reply": "\"...Carry on, Stew.\""},
 }
 
-## Plasma, if you first meet him down in the reactor room (v0.58.1).
+## Plasma, if you first meet him down in the reactor room.
 const REACTOR_HELLO := {
 	"say": ["!met plasma",
 		"Private Plasma, sir. Medic. Somebody read my name off a list and gave me the reactor.",
@@ -185,8 +183,7 @@ static func _pod_hello(id: String) -> bool:
 
 ## Who has a part in his hello, "" if it's his alone. ("alone": how many of its
 ## lines are his own when that one isn't about. "runs": what comes before the
-## rest when he wasn't there and comes running: Casper, Dec 25, on Dumpling in
-## the cook's hello, "make him run over or something".)
+## rest when he wasn't there and comes running, like Dumpling in the cook's hello.)
 static func with(id: String) -> String:
 	return String(_hello(id).get("with", ""))
 

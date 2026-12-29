@@ -1,8 +1,7 @@
 class_name CraftSwap
 extends Node3D
-## One craft on the pad for the other, in front of you (v0.148). Casper, Dec
-## 23: "I want a terminal where I can swap the LAAT and the Nu class shuttle,
-## and the holograms will fade the ships in."
+## One craft on the pad for the other, in front of you: the gunship and the Nu
+## class shuttle, swapped at the terminal and faded in as holograms.
 ##
 ## The ring in the deck lights up, a line of light goes down the craft that
 ## stands there and leaves a hologram behind it, the hologram breaks up and

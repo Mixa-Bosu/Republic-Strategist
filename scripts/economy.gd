@@ -1,5 +1,5 @@
 extends RefCounted
-## Supplies, upkeep, branded parts, loans and world reputation (Casper, Dec 17).
+## Supplies, upkeep, branded parts, loans and world reputation.
 ##
 ##  * Supplies: a second currency next to credits. Your worlds send some every
 ##    30 minutes. Buildings, ship modules and repairs need them, and every
@@ -43,7 +43,7 @@ const LENDER := "the Hutt Cartels"
 
 ## How your home world feels about you on day one (every other world: 0).
 const HOME_REP := 20
-const OLD_HOME_REP := 30             # before v0.141 (such a save has it as `rep0`)
+const OLD_HOME_REP := 30             # in saves from before v0.141 (they have it as `rep0`)
 ## Chance, every 3 turns, that a world's mood goes 1 back to where it settles.
 const DRIFT := 0.05
 const REP_NAMES := [[-100, "Rebellious"], [-50, "Hostile"], [-20, "Uneasy"], [10, "Calm"], [40, "Friendly"], [70, "Loyal"]]
@@ -107,7 +107,7 @@ func upkeep_of(p: Dictionary) -> int:
 			n += UPKEEP[s.kind]
 	if n > 0:
 		n += WORLD_UPKEEP
-	return n + g.orbital_upkeep(p)   # platforms in orbit (part 4)
+	return n + g.orbital_upkeep(p)   # platforms in orbit
 
 
 func daily_upkeep() -> int:
@@ -400,8 +400,8 @@ func _rebels(offline: bool) -> void:
 		var r := rep(p)
 		if r > -20 or Holonet.calm(p):
 			continue     # (Chime's relief convoys and "Stay vigilant" keep it quiet)
-		# A patrol on the streets (v0.51) catches some of it first, and
-		# nobody hires droids under its nose.
+		# A patrol on the streets catches some of it first, and nobody hires
+		# droids under its nose.
 		var patrol: Dictionary = g.patrol_of(pid)
 		if randf() < 0.05:
 			if not patrol.is_empty() and randf() < g.patrol_catch(patrol.squad):

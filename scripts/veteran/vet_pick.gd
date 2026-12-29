@@ -1,10 +1,9 @@
 class_name VetPick
 extends Control
 ## "Two men, sir. That was the deal. Your choice." Who goes to Christophsis
-## (scene 5 of Casper's script): everybody aboard, by what keeps them here, and
-## two of the free ones. Each of them says something about it when you pick
-## him, and Rook and Soi do when you try. The look is the gunship's pick
-## (MusterPanel).
+## (scene 5): everybody aboard, by what keeps them here, and two of the free
+## ones. Each of them says something about it when you pick him, and Rook and
+## Soi do when you try. The look is the gunship's pick (MusterPanel).
 
 signal picked(a: Dictionary, b: Dictionary)
 signal closed

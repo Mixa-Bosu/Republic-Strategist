@@ -1,9 +1,7 @@
-# Soi's story (Casper, Dec 26): "it came as a bit of a shock that when you go
-# over the space of a separatist controlled planet that has a harsh environment
-# the 496th welcome you to their area of operations, and how they're posted on
-# this planet for the time being. It is contested space where the separatists
-# fight REALLY hard to retake it every time the 496th take it, and the ground
-# is no better." The first ship of yours over Mygeeto (Soi.take_due).
+# Soi's story: the 496th welcome you to Mygeeto, a harsh world in Separatist
+# space where they are posted for the time being. The Separatists fight hard to
+# retake it every time the 496th take it, and the ground is no better. It comes
+# with the first ship of yours over Mygeeto (Soi.take_due).
 # Flags: soi_at (with, hurt, dead), soi_close (he knows you well enough),
 # soi_told (he's told you about them), soi_linked (a campaign from before this
 # story, in which you've met Greystar).

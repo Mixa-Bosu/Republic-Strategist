@@ -1,6 +1,6 @@
 """Two sounds of the clones at work aboard the Mixoo-1 (CrewJob): a cloth, and
 a slow tune on six strings. Made here from noise and sines. (The torch, the
-hammer, the broom and the crates are recordings now, v0.129.)
+hammer, the broom and the crates are recordings.)
 
     python3 tools/job_sfx.py        writes assets/audio/sfx/job_*.wav
 """

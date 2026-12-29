@@ -1,5 +1,5 @@
 shader_type spatial;
-// The seas of Kamino round the platform (v0.59, MapLand).
+// The seas of Kamino round the platform (MapLand).
 
 uniform vec3 deep = vec3(0.02, 0.05, 0.075);
 uniform vec3 foam = vec3(0.6, 0.68, 0.72);

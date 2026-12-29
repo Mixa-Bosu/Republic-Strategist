@@ -149,8 +149,8 @@ func _runner() -> void:
 	var paint := worn(Color("7d7a76"), 1.8, 0.9, 0.6, 0.2, 0.0)       # (her own grey)
 	var belly := -0.45 * BOAT_K
 	# The way into her. Her hull has none, so there's one with and one without,
-	# and she wears the whole one in the air. (Casper, Dec 25: "the troopers
-	# grabbing stuff from it clip inside the shuttle".)
+	# and she wears the whole one in the air. (Uncut, the men who fetch things
+	# out of her would go through her hull.)
 	for m: MeshInstance3D in _boat.find_children("*", "MeshInstance3D", true, false):
 		_hull.append([m, m.mesh])
 	cut(_boat, _boat.transform * Transform3D(Basis.IDENTITY, Vector3(0, belly + 0.98, -GANG_AT - GANG * 0.5 + 0.75)), Vector3(2.7, 2.6, GANG + 1.5))
@@ -665,8 +665,8 @@ func _ramp(steel: Material, dark: Material) -> void:
 	for i in 17:
 		var k := (i + 0.7) / 17.4
 		box(Vector3(WIDE - 0.4, 0.05, 0.1), Vector3(0, RISE * k + 0.02, -RAMP * k), dark, n, Vector3(tilt, 0, 0))
-	# Her hull has no way in there, so one is cut (Casper, Dec 25: "the ramp
-	# leads to nothing"), and behind it is the room behind her hatch.
+	# Her hull has no way in there and the ramp would lead to nothing, so one is
+	# cut, and behind it is the room behind her hatch.
 	cut(_ship, n.transform * Transform3D(Basis.IDENTITY, Vector3(0, RISE + 1.42, -RAMP - 3.0)), Vector3(4.2, 3.2, 12.4))
 	var gate := Node3D.new()
 	n.add_child(gate)

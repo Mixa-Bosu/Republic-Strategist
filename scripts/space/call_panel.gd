@@ -1,9 +1,9 @@
 extends Control
-## Hunker's call (Casper, space overhaul part 5): the decision Sgt Hunker
-## radios in during a space battle, played as a transmission in the same
-## chunky box as the story dialogue and the brig: his live portrait on the
-## left, the line typed out, your choices in boxes with what each one does,
-## and the time you have left. The battle keeps running behind it.
+## Hunker's call: the decision Sgt Hunker radios in during a space battle,
+## played as a transmission in the same chunky box as the story dialogue and the
+## brig: his live portrait on the left, the line typed out, your choices in
+## boxes with what each one does, and the time you have left. The battle keeps
+## running behind it.
 ## Keys: Up/Down (or W/S) pick, Enter/Space confirms, 1-3 pick directly,
 ## Esc puts it off (he waits until the clock runs out, then takes the safe
 ## choice himself).
@@ -18,7 +18,7 @@ var _speaker := ""
 var _stage := "ask"          # "ask" or "done" (his reply)
 var _opts: Array = []        # [{label, sub, off}]
 var _pick := 0
-var _line: Speech      # what is being said: types it, stops for breath, hums (v0.56)
+var _line: Speech      # what is being said: types it, stops for breath, hums
 var _call_at := -1.0         # which call the options were built for
 
 var _pic_holder: Control
@@ -47,7 +47,7 @@ func _ready() -> void:
 	box.offset_right = 24 + WIDTH
 	box.offset_top = -34
 	box.offset_bottom = -34
-	box.grow_vertical = Control.GROW_DIRECTION_BEGIN   # (its foot stays put, v0.120)
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN   # (its foot stays put)
 	box.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 16))
 	add_child(box)
 	var row := HBoxContainer.new()

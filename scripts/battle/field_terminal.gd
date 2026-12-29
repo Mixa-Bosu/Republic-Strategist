@@ -1,9 +1,8 @@
 class_name FieldTerminal
 extends RefCounted
-## The terminal of a droid compound (v0.231): the world's own worn steel, as
-## the posts and doors beside it, with two live screens, a board of keys and a
-## holo pane over it. It was the science lab's console, a clean white box out
-## on the sand. Its screens face +z; about 1.4 m wide and high.
+## The terminal of a droid compound: the world's own worn steel, as the posts and
+## doors beside it, with two live screens, a board of keys and a holo pane over
+## it. Its screens face +z; about 1.4 m wide and high.
 
 const WIDE := 1.24               # between the cheeks
 const LEAN := 24.0               # how far back the screens lean, degrees

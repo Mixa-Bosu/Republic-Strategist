@@ -1,6 +1,6 @@
-# The chip story's opening (Casper, Dec 21). Who you are, the chip, the 77th's
-# rescue, and the call from High Command on the Mixoo-1's holotable. Then the
-# hub opens aboard the Bastion (Prologue step "setup"). Format: scripts/vn/story.gd.
+# The chip story's opening. Who you are, the chip, the 77th's rescue, and the
+# call from High Command on the Mixoo-1's holotable. Then the hub opens aboard
+# the Bastion (Prologue step "setup"). Format: scripts/vn/story.gd.
 [music stop]
 # Your own ship, the day it happened: down the corridor to her bridge.
 [place sep_lab corvette]

@@ -69,8 +69,8 @@ func _ready() -> void:
 			col.add_child(UITheme.label("Unlocks at: %s" % String(Ranks.info(Perks.RANKS[int(perk.tier)]).n).to_lower(), 15, UITheme.MUTED))
 
 
-## What a swap to the other perk of the pair does to him (Casper, Dec 22:
-## credits, and he goes down a rank).
+## What a swap to the other perk of the pair does to him: it costs credits, and
+## he goes down a rank.
 static func swap_words(t: Dictionary, id: String) -> String:
 	var down := RankRules.below(t)
 	var stays := down == String(t.rank)      # (a second lieutenant: he only loses his XP)

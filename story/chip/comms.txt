@@ -1,10 +1,9 @@
-# Chime calls the Republic on the outpost's tower (v0.50; Casper: "You then
-# use the comms in the outpost (which can be traced), to contact the republic
-# and tell them what happened and ask for reinforcements"). The call is on the
-# Mixoo-1's holotable; the droids trace it and the tower burns.
-# In real time since Dec 24: the comms room is scripts/live/places/
-# outpost_comms.gd (you stand in it as light, on the little projector), the
-# call itself at the Mixoo-1's table (ship.gd).
+# Chime calls the Republic on the outpost's tower, tells them what happened and
+# asks for reinforcements. The call is on the Mixoo-1's holotable; the droids
+# trace it and the tower burns.
+# The comms room is scripts/live/places/outpost_comms.gd (you stand in it as
+# light, on the little projector), the call itself is at the Mixoo-1's table
+# (ship.gd).
 [place outpost_comms]
 [music crew]
 [put you you]

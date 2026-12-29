@@ -1,9 +1,9 @@
 class_name OrdersMenu
 extends Control
-## The orders menu (Casper, v0.20): click a ship waiting at the edge of a
-## hostile world and this opens in the middle of the screen. Pass through,
-## Scout, Siege or Wait: the ship doesn't move on until you pick one. Wait
-## (or Esc) just lets go of the ship, and Cmdr. Minks radios to confirm.
+## The orders menu: click a ship waiting at the edge of a hostile world and
+## this opens in the middle of the screen. Pass through, Scout, Siege or Wait:
+## the ship doesn't move on until you pick one. Wait (or Esc) just lets go of
+## the ship, and Cmdr. Minks radios to confirm.
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 
@@ -153,7 +153,7 @@ func _build() -> void:
 		card.text = blurb(army, o)
 		card.why = why_not(army, o)
 		if o == "siege":
-			# Sgt Hunker's read on the fight (v0.30), once their fleet is known.
+			# Sgt Hunker's read on the fight, once their fleet is known.
 			var odds: Dictionary = Game.space.odds(pid, Game.armies_at(pid, Game.REPUBLIC).filter(func(m): return m.get("ship", "") != "" and not Game.in_transit(m)))
 			if not odds.is_empty() and not Game.enemy_ships_at(pid).is_empty():
 				card.note = "Hunker's read: %s\n\"%s\"" % [odds.word, odds.text]

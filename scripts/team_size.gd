@@ -1,8 +1,6 @@
 class_name TeamSize
-## How many soldiers a detachment has room for (Casper, Dec 23: "Only let
-## detachments of up to 4 form to begin with, base difficulty around this, and
-## make it so you can research or unlock some way to upgrade ... the first
-## upgrade allows you to then bring 6 and then the second upgrade to 8").
+## How many soldiers a detachment has room for: 4 to begin with, 6 with the first
+## upgrade, 8 with the second.
 ##
 ## The number does three things:
 ##   * nobody can be added to a full detachment (Game.move_man)
@@ -21,8 +19,8 @@ const START := 4
 const MOST := 8                # what a battlefield has room for (Battle.MAX_DEPLOY)
 const UPGRADES := [["team_6", 6], ["team_8", 8]]      # [the project's perk, soldiers]
 ## How much of a fight made for eight clones there is for fewer. (Less than
-## their share would be easier than it was with eight, a bit more keeps the
-## upgrades worth having. Measured: CHANGELOG, "Detachments of 4".)
+## their share would be easier than it is with eight, a bit more keeps the
+## upgrades worth having.)
 const SHARE := {4: 0.6, 6: 0.85, 8: 1.0}
 const LEAST := 3               # droids in any fight
 

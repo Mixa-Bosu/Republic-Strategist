@@ -1,9 +1,9 @@
 class_name ThanksScreen
 extends Control
-## The page at the end of the story as far as it is written: thank you, what
-## you did, what there is still to do aboard, and on with the game (Casper: "add
-## a screen that says like thanks for playing this far"). main.gd shows it once,
-## after General Renn has talked in the brig. The Mixoo-1 flies on behind it.
+## The page at the end of the story as far as it is written: thank you for
+## playing this far, what you did, what there is still to do aboard, and on with
+## the game. main.gd shows it once, after General Renn has talked in the brig.
+## The Mixoo-1 flies on behind it.
 
 signal closed        ## back to the ship
 signal to_title

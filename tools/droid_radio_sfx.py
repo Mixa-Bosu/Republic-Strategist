@@ -1,6 +1,7 @@
 """A droid's long-range radio (DroidRadio): the call cut off, and the answer
-(its call going out is a recording since v0.134). Short bursts of data tones through a small speaker, all
-made here. (No wailing, up and down or two-tone: Casper wants no sirens.)
+(its call going out is a recording). Short bursts of data tones through a
+small speaker, all made here. No wailing, up and down or two-tone: it must not
+sound like a siren.
 
     python3 tools/droid_radio_sfx.py      writes assets/audio/sfx/droid_radio_*.wav
 """

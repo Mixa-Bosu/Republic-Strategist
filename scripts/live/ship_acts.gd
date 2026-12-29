@@ -301,7 +301,7 @@ static func chest(m: LiveMan) -> Vector3:
 
 ## The same with the way his chest is turned: when he turns round his feet and
 ## his chest don't turn as one, and what he holds before himself goes with his
-## chest. (Casper, Dec 25: "he clips it through his body".)
+## chest, or it would pass through his body.
 static func front(m: LiveMan, across := 0.6) -> Transform3D:
 	var c := chest(m)
 	var f := m.rig.global_basis.orthonormalized().inverse() * m.man.chest_faces()
@@ -465,8 +465,7 @@ func _other_hand(id: String) -> void:
 
 
 ## Till he has turned round to that man. An arm that sets off for where he will
-## be looking goes through himself. (Casper, Dec 25: "When the pilot hands the
-## book back to Hunker he clips it through his body".)
+## be looking goes through himself.
 func _turned(m: LiveMan, to: Callable, least := 0.5) -> void:
 	var till := t + 2.5
 	while t < till and is_instance_valid(m.rig):
@@ -719,8 +718,7 @@ func _shelve(id: String) -> void:
 	on.stays = false
 	h.lean = 13.0
 	# Up before the bunk till it's over the edge of the mattress, and only then
-	# in over it (Casper, Dec 28: "he clips his hand through the bunk to reach
-	# the top one").
+	# in over it: straight there his hand would go through the bunk.
 	var bunk := (home.get_parent() as Node3D).global_transform.orthonormalized()      # its front to z+
 	var lies := bunk.affine_inverse() * to.origin
 	var way := Curve3D.new()
@@ -751,8 +749,7 @@ func _shelve(id: String) -> void:
 
 
 ## His bag down on his bunk, both hands to his helmet, that beside the bag, and
-## a bar out of it (Casper: "when he takes his helmet off theres also no
-## animation").
+## a bar out of it.
 func _settle(id: String, then: String) -> void:
 	var m := man(id)
 	var h := hands(id)

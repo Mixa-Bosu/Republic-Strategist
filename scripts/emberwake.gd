@@ -1,15 +1,14 @@
 class_name Emberwake
 extends RefCounted
-## Sergeant Hunker's story and the ship in it (Casper, Dec 26, in his thread;
-## it takes the place of the short one of v0.52). In Casper's words: "SGT
-## Hunker talks about his days the more you get to know him and eventually says
-## the name of the venator which had burnt his hair". He was a corporal at her
-## side guns when her shields failed; he pulled a man out of the fire, who flew
-## with him from then on (Wick, the empty seat). Her shields had been faulty
-## since the yards rushed her out, and he was told to mind his own business.
-## Then the Separatists take her, "to fool republic forces into believing its a
-## friendly, before opening fire". Minks won't have her shot to pieces: he gets
-## her back for the 77th instead, and mends the shields himself.
+## Sergeant Hunker's story and the ship in it, the Venator Emberwake. He talks
+## about his days the more you get to know him and eventually tells you the name
+## of the ship that burnt his hair. He was a corporal at her side guns when her
+## shields failed; he pulled a man out of the fire, who flew with him from then
+## on (Wick, the empty seat). Her shields had been faulty since the yards rushed
+## her out, and he was told to mind his own business.
+## Then the Separatists take her, to pass her off as a friendly before opening
+## fire. Minks won't have her shot to pieces: he gets her back for the 77th
+## instead, and mends the shields himself.
 ##
 ## What he tells you up in the cockpit is in Talks.PLOT.hunker, a chapter at a
 ## time as he trusts you more. One of them ends in a scene of its own (FIRE):
@@ -465,7 +464,7 @@ static func old() -> bool:
 	return bool(state().get("old", false))
 
 
-## Saves from the short story of v0.52: she was hiding behind the lines, and
+## Saves with the short story of v0.52: she was hiding behind the lines, and
 ## her name came from a radio message. If she's adrift or taken, that stands:
 ## he tells you what he knows all the same, and mends her.
 static func sync() -> void:

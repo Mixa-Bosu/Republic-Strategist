@@ -1,11 +1,10 @@
 class_name DroidRig
 extends Node3D
-## A battle droid. Since v0.39 it's Casper's rigged GMod droids
-## (assets/models/droid_b1.fbx, droid_b2.fbx, on the clone's ValveBiped
-## skeleton) playing his Lite Rifle Pack, retargeted onto each droid by
-## tools/bake_anims.gd. Without those files: the older one-piece B1
-## (b1_droid.glb) rocked about in code, else one built from simple shapes.
-## Same states as TrooperRig so the battle can treat both alike.
+## A battle droid: the rigged GMod droids (assets/models/droid_b1.fbx,
+## droid_b2.fbx, on the clone's ValveBiped skeleton) playing the Lite Rifle
+## Pack, retargeted onto each droid by tools/bake_anims.gd. Without those files:
+## the one-piece B1 (b1_droid.glb) rocked about in code, else one built from
+## simple shapes. Same states as TrooperRig so the battle can treat both alike.
 
 enum { IDLE, RUN, AIM }
 
@@ -23,11 +22,11 @@ const MODEL_TURN := 0.0   # degrees to spin the model if it faces the wrong way
 
 var _body: Node3D        # the one-piece model, when there is one
 
-## Casper's rigged droids: model, clips, height (B1s 1.91 m, B2s a head taller and broader).
+## The rigged droids: model, clips, height (B1s 1.91 m, B2s a head taller and broader).
 const RIGGED := {
 	"b1": {"model": "res://assets/models/droid_b1.fbx", "anims": "res://assets/anims/droid_b1.res", "height": 1.91},
 	"b2": {"model": "res://assets/models/droid_b2.fbx", "anims": "res://assets/anims/droid_b2.res", "height": 2.05},
-	# The new droids (Dec 22): on the B1's bones, with their own paint.
+	# These are on the B1's bones, with their own paint.
 	"tactical": {"model": "res://assets/models/droid_tactical.glb", "anims": "res://assets/anims/droid_tactical.res", "height": 1.95, "own_paint": true, "gun": true},
 	"commando": {"model": "res://assets/models/droid_commando.glb", "anims": "res://assets/anims/droid_commando.res", "height": 1.91, "own_paint": true, "gun": true},
 	"blade": {"model": "res://assets/models/droid_commando.glb", "anims": "res://assets/anims/droid_commando.res", "height": 1.91, "own_paint": true},
@@ -36,7 +35,7 @@ const RIGGED := {
 	"droideka": {"model": "res://assets/models/droid_droideka.glb", "anims": "res://assets/anims/droid_droideka.res", "height": 1.71, "own_paint": true},
 }
 const CLIP_FOR := {IDLE: "idle", RUN: "run_forward", AIM: "idle_aiming"}
-## Casper's droid materials (v0.39.2, converted from the addon's VTFs):
+## The droid materials (converted from the addon's VTFs):
 ## droid_<variant>_<material>.jpg, else the plain droid_<material>.jpg. A
 ## variant only ships the sheets it changes. Without any texture: flat paint
 ## per material [colour, metal, rough].
@@ -62,14 +61,14 @@ var _arm_r := []               # upper arm and forearm
 var _arm_l := []
 var _model: Node3D
 var _model_z := 0.0
-var _drive := ""               # v0.61: the clip his Fighter has him play ("" = by `state`)
+var _drive := ""               # the clip his Fighter has him play ("" = by `state`)
 var _drive_speed := 1.0
 var _drive_blend := 0.2
 var body: BodyLayer            # his back, head and gun arm, on top of the clip
 
 
-## Paint jobs per world (Casper's droid variants): [variant, weight]; "" is
-## the plain tan B1. Commanders wear OOM yellow everywhere.
+## Paint jobs per world: [variant, weight]; "" is the plain tan B1. Commanders
+## wear OOM yellow everywhere.
 const WORLD_LOOK := {
 	"geonosis": [["", 6], ["geonosis", 3], ["pointrain", 1]],
 	"mygeeto": [["snow", 1]],
@@ -164,7 +163,7 @@ static func _lib(path: String) -> AnimationLibrary:
 	return _anim_libs[path]
 
 
-## Casper's rigged droid, scaled to its height, painted, with its clips.
+## The rigged droid, scaled to its height, painted, with its clips.
 func _build_rigged(droid_kind: String, commander: bool, variant: String) -> bool:
 	if not RIGGED.has(droid_kind):
 		return false

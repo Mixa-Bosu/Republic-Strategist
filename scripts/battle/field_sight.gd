@@ -1,8 +1,8 @@
 class_name FieldSight
 extends RefCounted
-## Who sees what on open ground (v0.97; Casper, Dec 22, picked "Droids hidden
-## until spotted"). Every mission on a planet has one (battle.sight); aboard
-## ships, in the tutorial and against boarders it is null and nothing here runs.
+## Who sees what on open ground: droids are hidden until spotted. Every mission
+## on a planet has one (battle.sight); aboard ships, in the tutorial and against
+## boarders it is null and nothing here runs.
 ##
 ## Your side: a droid shows while any of your men has it in sight (in_sight).
 ## Sight reaches further than anything can shoot, so whatever can hit you, you

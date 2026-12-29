@@ -1,8 +1,8 @@
 class_name ShipThumbs
 extends Node
-## Little stills of each ship class for the command room's side panel
-## (Casper, v0.19). Each class is rendered once in a hidden viewport and kept
-## as a texture; until then the panel shows the line-art ship glyph.
+## Little stills of each ship class for the command room's side panel. Each
+## class is rendered once in a hidden viewport and kept as a texture; until then
+## the panel shows the line-art ship glyph.
 ## Also builds the spinning 3D ship view for the ship drop-down.
 
 signal rendered(kind: String)

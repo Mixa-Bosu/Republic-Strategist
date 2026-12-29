@@ -1,5 +1,5 @@
-# Lieutenant Rook's lockers again, when he has told all of it (scene 7 of the
-# script Casper read and passed on Dec 28). Nobody says what to think of it.
+# Lieutenant Rook's lockers again, when he has told all of it (scene 7). Nobody
+# says what to think of it.
 [place ship lockers quiet]
 [view room only]
 [music last 4]

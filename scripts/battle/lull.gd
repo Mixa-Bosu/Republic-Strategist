@@ -1,9 +1,8 @@
 class_name Lull
 extends Node
-## The field while you think (v0.173). Casper: "some idle fire that happens
-## between the troopers and droids", "some idle animations like very
-## occasionally one checks their rifle". Nothing here touches the rules: no
-## shot hits, nobody moves a tile, the dice aren't asked. It waits until
+## The field while you think: some idle fire between the troopers and droids, and
+## very occasionally a man who checks his rifle. Nothing here touches the rules:
+## no shot hits, nobody moves a tile, the dice aren't asked. It waits until
 ## nothing else is going on and stops the moment you do something.
 
 const CALM := 2.2                   # seconds of quiet before anything starts

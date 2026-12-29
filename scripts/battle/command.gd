@@ -1,7 +1,7 @@
 class_name BattleCommand
 extends RefCounted
-## Who leads the detachment on the field, and what he does for it (Casper,
-## Dec 22: the rank system). battle.gd makes one of these for every fight.
+## Who leads the detachment on the field, and what he does for it. battle.gd
+## makes one of these for every fight.
 ##
 ##   corporal up      the men near him shoot better (STEADY, within NEAR tiles)
 ##   sergeant         once a battle one man gets another action

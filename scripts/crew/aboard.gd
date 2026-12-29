@@ -1,13 +1,10 @@
 class_name Aboard
 extends RefCounted
 ## Who is on the ship with you, and the men of yours who have no name in the
-## story. Casper, Dec 25: "Do the new unassigned guys show up around the ship?
-## I cant see them", and "I only want troopers to not appear if theyre doing
-## defense on a planet or something where they actually aren't there, and they
-## cant be used elsewhere".
+## story.
 ##
-## Until then only the story's crew had bodies (CrewLife.MEN). Now everybody on
-## your roster who is aboard walks about: the numbers from Kamino, whoever has
+## Not only the story's crew (CrewLife.MEN) have bodies. Everybody on your
+## roster who is aboard walks about: the numbers from Kamino, whoever has
 ## joined since, the men of the ships that fly with you. In the hub each goes by
 ## an id like one of the crew's: "ct_" and his uid ("ct_41"). Cast.info() and
 ## Game.cast_trooper() know them, so his tag, his looks, his voice and his

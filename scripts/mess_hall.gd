@@ -1,10 +1,9 @@
 class_name MessHall
 extends RefCounted
-## The mess hall (v0.57, Casper: "we can get to work on the eating area"),
-## behind the door in the war room's wall 6 that used to be sealed: four long
-## tables, a serving hatch with the galley glowing behind it, a drinks machine,
-## and a window along the whole back wall. Built in wall 6's own frame (x along
-## the wall, z out of the room), lit only by its own lamps like the annex.
+## The mess hall, behind the door in the war room's wall 6: four long tables, a
+## serving hatch with the galley glowing behind it, a drinks machine, and a
+## window along the whole back wall. Built in wall 6's own frame (x along the
+## wall, z out of the room), lit only by its own lamps like the annex.
 
 const X := Vector2(-4.6, 4.4)       # inside walls
 const Z := Vector2(8.8, 17.6)
@@ -141,8 +140,8 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	stops.append([vend + Vector3(-1.15, 0, 0), vend, "stand", 0.0])
 	stops.append([Vector3(-1.5, 0, Z.y - 0.75), Vector3(-1.5, 0, Z.y + 3.0), "stand", 0.0])
 	RoomDressing.add_stops(info, pivot, stops)
-	# Nobody eats at the card table (v0.235). Your seat there, and across from
-	# you the three others', from your left to your right.
+	# Nobody eats at the card table. Your seat there, and across from you the
+	# three others', from your left to your right.
 	info.card_seats = []
 	for k in [CARDS * 6 + 1, CARDS * 6 + 3, CARDS * 6 + 4, CARDS * 6 + 5]:
 		info.card_seats.append([RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, info.mess_seats[k][0])).origin,
@@ -184,7 +183,7 @@ static func _with_room(table: Node3D) -> void:
 ## The door in wall 6, one leaf sliding left into the wall (command_room moves
 ## it, like the side door's).
 static func _door(pivot: Node3D, root: Node3D, dist: float, info: Dictionary) -> void:
-	# v0.81: modelled leaves and casing, and its name on a lit board.
+	# Modelled leaves and casing, and its name on a lit board.
 	var x := RoomDressing.MESS_AT
 	var h := RoomDressing.MESS_H
 	var warm := Color("ffc27a")
@@ -277,8 +276,7 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 		RoomDressing._box(root, Vector3(0.34, HATCH_Y.y - HATCH_Y.x + 0.1, 0.12), Vector3(X.y, (HATCH_Y.x + HATCH_Y.y) / 2.0, z), frame)
 	RoomDressing._box(root, Vector3(0.34, 0.12, z1 - z0 + 0.2), Vector3(X.y, HATCH_Y.y + 0.02, zm), frame)
 	ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(X.y - 0.03, HATCH_Y.y + 0.08, z0), Vector3(X.y - 0.03, HATCH_Y.y + 0.08, z1), Vector3.LEFT, "mess", H - HATCH_Y.y - 0.08, 1.0, 2.0)
-	# The menu (v0.81, Casper: it ran off the side of its sign): two columns,
-	# measured to stay inside the board.
+	# The menu: two columns, measured to stay inside the board.
 	RoomDressing._box(root, Vector3(0.06, 0.46, 2.5), Vector3(X.y - 0.09, H - 0.40, zm), dark)
 	for row in [["TODAY", "ration stew", 0.1], ["TOMORROW", "ration stew", -0.1]]:
 		for col in 2:
@@ -432,10 +430,10 @@ static func _pot(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, ste
 		"pot": here.call(at + Vector3(0, 0.25, 0))}
 
 
-## The line at the counter (v0.78), left to right: clean trays, mugs and
-## bowls, the pot where Stew fills them, and at the far end a slot the used
-## trays go into. info.mess_line has it all in room space for the clones who
-## come to eat (CrewMeal): where they stand, and where things are.
+## The line at the counter, left to right: clean trays, mugs and bowls, the pot
+## where Stew fills them, and at the far end a slot the used trays go into.
+## info.mess_line has it all in room space for the clones who come to eat
+## (CrewMeal): where they stand, and where things are.
 static func _line(root: Node3D, info: Dictionary, pivot: Node3D, steel: Material, dark: Material) -> void:
 	var face := Basis(Vector3.UP, PI / 2.0)          # as a man at the counter has it: x to his left, z ahead
 	var top := HATCH_Y.x + 0.031

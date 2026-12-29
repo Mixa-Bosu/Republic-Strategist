@@ -1,17 +1,17 @@
 class_name TransmissionPanel
 extends Control
-## XCOM 2-style transmissions (Casper, v0.19): one of your team radios in at
-## the top of the screen with their portrait on the right. Only shows while
-## you're zoomed in on the holotable; anything said while you're zoomed out
-## waits (for a little while) until you zoom back in.
-## v0.20: click one to fly the camera to where it happened; "force" lines
-## (your own orders) play even zoomed out; catch-up lines never go stale.
+## XCOM 2-style transmissions: one of your team radios in at the top of the
+## screen with their portrait on the right. Only shows while you're zoomed in on
+## the holotable; anything said while you're zoomed out waits (for a little
+## while) until you zoom back in.
+## Click one to fly the camera to where it happened; "force" lines (your own
+## orders) play even zoomed out; catch-up lines never go stale.
 
 signal clicked(pid: String)
-signal speaker_clicked(who: String)   # e.g. a High Command call: click to answer it (v0.28.2)
+signal speaker_clicked(who: String)   # e.g. a High Command call: click to answer it
 
-## The radio key-up before someone talks (Casper picked B, then asked for
-## it slower and longer, with static under the whole transmission).
+## The radio key-up before someone talks: slow and long, with static under the
+## whole transmission.
 ## The big news is heard before it is read: instead of the radio's beep.
 const NEWS := {
 	"launch": "warn_attack", "counter": "warn_attack", "ambush": "warn_attack",
@@ -43,7 +43,7 @@ var _dot: ColorRect
 var _pic_slot: PanelContainer
 var _name: Label
 var _tw: Tween
-var _line: Speech      # what is being said: types it, stops for breath, hums (v0.56)
+var _line: Speech      # what is being said: types it, stops for breath, hums
 var _view: Label
 var _static: AudioStreamPlayer
 var _stw: Tween

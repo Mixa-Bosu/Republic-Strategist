@@ -1,10 +1,10 @@
 class_name RangeKit
 extends RefCounted
-## What the firing range is made with (v0.237): small makers, the painted marks
-## (all on one sheet, assets/range/marks.png) and the heap everything that
-## stands still goes into. A room of three thousand boxes and bolts, and the
-## graphics card gets a dozen things to draw per bay: what differs only in
-## colour is one paint with its colour in the corners.
+## What the firing range is made with: small makers, the painted marks (all on
+## one sheet, assets/range/marks.png) and the heap everything that stands still
+## goes into. A room of three thousand boxes and bolts, and the graphics card
+## gets a dozen things to draw per bay: what differs only in colour is one paint
+## with its colour in the corners.
 
 const AT := "res://assets/range/"
 const SHEET := Vector2(2048, 1536)

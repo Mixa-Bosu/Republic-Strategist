@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
-// The speeder lanes over a city world (v0.59, MapLand): each streak runs
-// along its own lane, wrapped round.
+// The speeder lanes over a city world (MapLand): each streak runs along its own
+// lane, wrapped round.
 
 uniform float lane = 320.0;
 uniform float haze_at = 260.0;

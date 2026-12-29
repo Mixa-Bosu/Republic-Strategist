@@ -1,5 +1,4 @@
-# Soi's story: the attack is over, and now the cannons. "Once complete they need
-# to retake the republic cannons that were seized."
+# Soi's story: the attack is over, and now the cannons the droids have seized.
 # first, second: the two from the tower, who came in on their gunship during the
 # fight. b1 to b7: the others who are still on their feet. Flags: soi_team
 # (a, b, none), soi_at, soi_two (is there a b2?), soi_left (yes: he got no

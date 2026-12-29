@@ -1,12 +1,11 @@
 class_name Parley
 extends RefCounted
-## What you say to a droid admiral counts (Casper picked "Let your answer sway
-## admirals", Dec 23). Every answer in Threats is one of these kinds, and so is
-## cutting the channel. Its mark on the battle is b.answer = {kind, at, by}.
+## What you say to a droid admiral counts. Every answer in Threats is one of
+## these kinds, and so is cutting the channel. Its mark on the battle is
+## b.answer = {kind, at, by}.
 ## Said nothing (Esc), or your captains fought it alone: no mark.
-## Nobody tells the player what an answer does (Casper, Dec 23: "Don't say what
-## it does haha dont spoil it"): no hints, numbers or report lines, only Hunker
-## hoping it worked (Threats.AFTER).
+## Nobody tells the player what an answer does: no hints, numbers or report
+## lines, only Hunker hoping it worked (Threats.AFTER).
 ##
 ## space_combat.gd asks in here what it changes; ThreatCall sets it.
 

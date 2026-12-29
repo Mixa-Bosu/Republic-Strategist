@@ -1,9 +1,8 @@
 class_name CineSteps
 extends RefCounted
-## Men who go where a recording went, and whose boots stay where they tread
-## (v0.113.1. Casper on the men boarding the gunship, Dec 23: "The soldiers
-## jump in and turn super weirdly". They were walk clips slid along a line and
-## turned on the spot: nothing held a boot to the deck.)
+## Men who go where a recording went, and whose boots stay where they tread.
+## (A walk clip slid along a line and turned on the spot looks wrong: nothing
+## holds a boot to the deck.)
 ##
 ## Two things:
 ##   - a clip of the "board" library carries beside it where the man it was

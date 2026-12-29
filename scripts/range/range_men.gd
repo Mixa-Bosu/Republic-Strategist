@@ -1,8 +1,8 @@
 class_name RangeMen
 extends RefCounted
-## The men at the firing range (v0.237): who shoots how well, the carbines on
-## the counters for them, whose lane is whose, and what they say about your
-## rounds and theirs. CrewShoot is a man doing it.
+## The men at the firing range: who shoots how well, the carbines on the counters
+## for them, whose lane is whose, and what they say about your rounds and theirs.
+## CrewShoot is a man doing it.
 
 ## The most each of them has hit in a round of twenty, when you come aboard.
 const BEST := {"sully": 20, "rook": 19, "pike": 17, "chime": 9, "dumpling": 6}

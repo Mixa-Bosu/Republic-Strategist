@@ -25,11 +25,11 @@ static func make_sized(char_id: String, px: Vector2i, live: bool, framing := "he
 	c.add_child(vp)
 	var info := Cast.info(char_id)
 	if info.has("droid"):
-		stage_droid(vp, String(info.droid))   # Stew the cook (v0.58.1)
+		stage_droid(vp, String(info.droid))   # Stew the cook
 		return c
 	c.rig = stage(vp, Cast.look_of(char_id) if not info.is_empty() else "", framing)
 	if c.rig != null and Cast.CAST.has(char_id):
-		c.rig.stage(char_id)   # Casper's idle clip, not a code pose (v0.36)
+		c.rig.stage(char_id)   # his idle clip, not a code pose
 	if not live:
 		# Render a few frames (the rig settles its pose), then freeze.
 		c.ready.connect(func():
@@ -39,8 +39,8 @@ static func make_sized(char_id: String, px: Vector2i, live: bool, framing := "he
 	return c
 
 
-## Any clone's live portrait from his look (v0.54: a clone of yours talking,
-## helmet off or on, as he really is).
+## Any clone's live portrait from his look: a clone of yours talking, helmet off
+## or on, as he really is.
 static func make_look(look: String, px: int) -> CastPortrait:
 	var c := CastPortrait.new()
 	c.stretch = true
@@ -86,7 +86,7 @@ static func stage_droid(vp: SubViewport, _paint: String) -> void:
 	cam.look_at_from_position(Vector3(0.12, 1.7, 1.45), Vector3(0, 1.63, 0.05), Vector3.UP)
 
 
-## The tactical droid's (the Separatists' droid admirals, v0.98).
+## The tactical droid's (the Separatists' droid admirals).
 static func stage_officer(vp: SubViewport) -> void:
 	_studio(vp)
 	var d := VnDroid.create()

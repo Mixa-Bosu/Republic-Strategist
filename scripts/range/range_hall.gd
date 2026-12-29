@@ -1,10 +1,10 @@
 class_name RangeHall
 extends Node3D
-## What goes on in the firing range (v0.237): the droids in the three lanes,
-## every bolt down them and where it ends, the rubber the droids come through,
-## the scores on the wall. It stands in RangeRoom's room and has the same space:
-## you look down it along +z, your left is +x. The command room ticks it while
-## there's anybody to see it.
+## What goes on in the firing range: the droids in the three lanes, every bolt
+## down them and where it ends, the rubber the droids come through, the scores on
+## the wall. It stands in RangeRoom's room and has the same space: you look down
+## it along +z, your left is +x. The command room ticks it while there's anybody
+## to see it.
 
 const SPEED := 108.0             # a bolt, metres a second
 const BLUE := Color(0.32, 0.66, 1.0)

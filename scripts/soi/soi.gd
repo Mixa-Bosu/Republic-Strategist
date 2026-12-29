@@ -1,12 +1,9 @@
 class_name Soi
 extends RefCounted
-## Corporal Soi's story in the campaign (Casper, Dec 26, in his own words at
-## the top of story/soi/*.txt). It takes the place of the short one of v0.52.
+## Corporal Soi's story in the campaign (story/soi/*.txt).
 ##
 ##   1  He tells you about 2 Platoon (story/soi/ask.txt): AFTER turns into the
-##      hunt, once he knows you well enough (Cast.MISSION_REL, Casper: "a
-##      friendship level minimum before we can start seeing the troopers
-##      stories")
+##      hunt, once he knows you well enough (Cast.MISSION_REL)
 ##   2  The first ship of yours over Mygeeto is welcomed by the 496th (met.txt),
 ##      whether you've heard about them or not. From then on their ships fight
 ##      beside yours there (allies)
@@ -17,7 +14,7 @@ extends RefCounted
 ##   5  If he's alive: the discs of 2 Platoon, still on Umbara (SoiDiscs)
 ##
 ## Game.sides.soi = {
-##   v 2        this story (1, or nothing: the one of v0.52. See sync)
+##   v 2        this story (1, or nothing: the short one in older saves. See sync)
 ##   ask        "" | "ready" he wants a word | "told"
 ##   met        the 496th have welcomed you
 ##   won        you've won on the ground there: the call can come
@@ -207,9 +204,8 @@ static func after_story(what: String) -> void:
 
 # ================================================================ the sky over Mygeeto
 
-## Casper: "In the space for this planet the 496th is always there to support
-## your efforts in the space battles." What fights beside you at a world, as
-## [kind, name], once they've welcomed you.
+## What fights beside you at a world, as [kind, name], once they've welcomed you:
+## in the space over Mygeeto the 496th always support your battles.
 static func beside(pid: String) -> Array:
 	return SHIPS if pid == WORLD and state().get("met", false) else []
 
@@ -239,9 +235,8 @@ static func allies(b: Dictionary) -> void:
 	Game.space._log(b, "496th beside you: %s" % ", ".join(there.map(func(s): return s[1])))
 
 
-## "It is contested space where the separatists fight REALLY hard to retake it
-## every time the 496th take it": they come for Mygeeto sooner, with more, and
-## again and again for as long as a world of theirs is next to it.
+## Mygeeto is contested: the Separatists come for it sooner, with more, and again
+## and again for as long as a world of theirs is next to it.
 static func never_let_go(pid: String) -> bool:
 	return pid == WORLD
 
@@ -432,9 +427,7 @@ const BAGS := ["pack", "radio", "arc"]
 
 
 ## Which of Team A has the detonators on his back: whoever wears a backpack
-## anyway, else the first of them, who puts one on for this (Casper, Dec 28:
-## "shove them in a backpack and now one of them wears a backpack bodygroup if
-## they dont have it already").
+## anyway, else the first of them, who puts one on for this.
 static func carrier(two: Array) -> int:
 	for i in two.size():
 		if String(Bodygroups.of(two[i]).get("back", "none")) in BAGS:

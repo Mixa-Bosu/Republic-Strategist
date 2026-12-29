@@ -1,8 +1,7 @@
 class_name CineHangar
 extends RefCounted
-## The hangar scenes (Casper, Dec 22: "we see a shot of the commander of the
-## detachment waving the troopers into the screen where they come running
-## onto the LAAT and the LAAT takes off out of the ship into the space").
+## The hangar scenes: the commander of the detachment waves the troopers in, they
+## run aboard the gunship, and she takes off out of the ship into space.
 ##
 ## They are filmed in the ship's own hangar: the same room ShipDecks builds
 ## under the war room, built again in the shot's own world, with the gunship
@@ -94,11 +93,10 @@ const DUST := {"mygeeto": Color(0.90, 0.93, 0.97, 0.5), "kamino": Color(0.75, 0.
 	"umbara": Color(0.34, 0.34, 0.40, 0.5), "mustafar": Color(0.30, 0.25, 0.23, 0.6), "coruscant": Color(0.62, 0.62, 0.64, 0.35), "christophsis": Color(0.70, 0.80, 0.86, 0.45)}
 
 
-## She stands on the ground of a world, not in the hangar (Casper, Dec 25, of
-## the first mission on Anaxes: "can we make it so that the LAAT is on the
-## ground and we just load up and do the cutscene from there?"). In the
-## shot's own space she stands where she stands in the hangar, and the ground
-## is the deck: everything the loading scene knows of her holds.
+## She stands on the ground of a world, not in the hangar, and the men board her
+## there (the first mission on Anaxes). In the shot's own space she stands where
+## she stands in the hangar, and the ground is the deck: everything the loading
+## scene knows of her holds.
 ## look: "canyon" is the camp by the Mixoo-1 on Anaxes, the story's own place
 ## (CineCamp: its sand levelled under her). Anything else is a world of the
 ## battle maps, under the sky it has today: see Open.
@@ -221,9 +219,8 @@ class Open extends LiveLand:
 const DECK := -PARK.y
 const DOOR_X := 1.34
 const FLOOR_UP := CineLaat.FLOOR - DECK
-## How a man crosses the deck (Casper, Dec 23: "I want the other troopers to
-## not board with the animation like theyre about to shoot"). Nobody has his
-## rifle up at his shoulder:
+## How a man crosses the deck. Nobody has his rifle up at his shoulder, as if he
+## were about to shoot:
 ##   port   low across his body in both hands
 ##   trail  in one hand at his side, his other arm swinging: a plain run
 ## The clip that is, with its marks (1.8 m clone, ztest/marks): the pace he
@@ -234,11 +231,10 @@ const RUNS := {
 	"port": {"clip": "sprint_forward", "pace": 4.9, "v": 6.75, "cycle": 0.5, "l": 0.10, "r": 0.35, "down": 0.17},
 	"trail": {"clip": "act/run", "pace": 3.9, "v": 4.0, "cycle": 0.7, "l": 0.07, "r": 0.42, "down": 0.3},
 }
-## The ways aboard (Casper, Dec 23: "instead of doing that little jump onto
-## the gunship, have some step up, have some jump differently"). Each is a
-## recording of somebody doing it (the "board" library, tools/bake_free.gd),
-## and the man goes where that somebody went (CineSteps). Its marks, in
-## seconds of the clip and metres from where the clip begins:
+## The ways aboard: some of the men step up, some jump. Each is a recording of
+## somebody doing it (the "board" library, tools/bake_free.gd), and the man goes
+## where that somebody went (CineSteps). Its marks, in seconds of the clip and
+## metres from where the clip begins:
 ##   run    how he carries his rifle up to it
 ##   rate   how fast it is played
 ##   from   the moment of it he comes into it, off his run
@@ -272,10 +268,10 @@ const WAYS_IN := {
 	"step_up_2": {"clip": "board/step_up_2", "run": "trail", "rate": 1.9, "from": 0.45, "boot": "l", "down": 0.60, "off": 0.735, "out": 0.455,
 		"lift": [1.5, 2.05], "arc": 1.0, "over": 1.88, "on": "r", "v_in": 0.8, "v_out": 0.6, "slow": 0.55},
 }
-## Once he is in he turns to face the way he rides (Casper: "The soldiers
-## jump in and turn super weirdly": a walk clip was turned on the spot). The
-## turns are recordings too, of a man who walks up, turns about and stops:
-## the boot each begins on ("" = from a stand), and the pace it begins at.
+## Once he is in he turns to face the way he rides. The turns are recordings too
+## (a walk clip turned on the spot looks wrong), of a man who walks up, turns
+## about and stops: the boot each begins on ("" = from a stand), and the pace it
+## begins at.
 const TURNS := {
 	"board/about_left": {"on": "r", "v": 0.45},
 	"board/about_right": {"on": "l", "v": 0.75},
@@ -320,9 +316,8 @@ const TREADS := {
 ##   via    a point his way down the bay swings by (x, z), and `head` the way
 ##          he is going as he gets to his place (degrees), where the straight
 ##          way would take him through somebody
-##   rate   how fast he does it, where not as fast as the way is given (Casper,
-##          Dec 24: "lets make the speeds for these people getting up
-##          different for each person")
+##   rate   how fast he does it, where not as fast as the way is given: each of
+##          them gets up at a speed of his own
 ## No two men of a party of six come aboard the same way.
 const ORDER := [7, 5, 3, 6, 4, 1]
 const PLANS := {
@@ -334,12 +329,10 @@ const PLANS := {
 	1: {"in": "step_up_2", "lane": 0.62, "turn": "board/about_left", "walk": false, "rate": 1.45},
 	# (their leader, last of all and from where he stood by her side: in on
 	# the slant through the fore end of her door, clear of the man by it, and
-	# round to his left IN THE AIR to land facing them. Casper, Dec 24, on
-	# the leap that landed him running on one leg and then turned him on the
-	# spot: "his jump is a little high and ... his hips and body all contorts
-	# and look a bit weird". A place can also give `reach`, `arc` and `over`
-	# where they are not as the way has them, and `turn_rate`, `turn_from`
-	# for its turn. See _boss_plan.)
+	# round to his left IN THE AIR to land facing them. Landing at a run on
+	# one leg and then turning on the spot twists his hips and his body. A
+	# place can also give `reach`, `arc` and `over` where they are not as the
+	# way has them, and `turn_rate`, `turn_from` for its turn. See _boss_plan.)
 	0: {"in": "leap_in", "lane": 0.4, "yaw": -128.0, "turn": "board/land_in", "walk": false, "turn_rate": 1.0},
 }
 ## Seconds between one man's going up into her and the next's (no two gaps
@@ -364,8 +357,7 @@ const GIVE_MOST := 2.4
 const GIVE_W := [7.0, 16.0]
 ## A recorded turn can be asked for this much more or less than it is (radians).
 const TURN_WARP := 0.75
-## Getting into his place (Casper: "less clicky about getting into position,
-## make it a smooth transition"):
+## Getting into his place, in one smooth move:
 ##   - the rifle of a man who had it in both hands is in the one within
 ##     HANG_T of his landing, well before he gets there;
 ##   - he stands easy as his turn ends (SETTLE to get into it), and his hand
@@ -401,15 +393,7 @@ const PASS := [-1.15, 1.1]
 ## the run he breaks into, RUN_OFF, ends where his leap begins.)
 const BOSS_AT := Vector2(3.03, 2.48)
 const BOSS_YAW := 128.0
-## "Go, go, go!" (Casper, Dec 23: "standing there and pointing at the LAAT,
-## bringing his arm back and stretching his hand out to give direction
-## again"). The fifth go at it; what he said of the others is with the move
-## itself (tools/bake_moves.gd, direct_on). Of the last: "still doing this
-## weird thing with his arm, I want it so that he raises his arm up, his
-## fingers outstretch to be flat and he brings it straight out, at the
-## gunship and then puts his arm and fingers back to a natural position, his
-## other arm with the rifle can be put over his shoulder like hes resting the
-## blaster there". So it is that, and nothing more: his hand up beside his
+## "Go, go, go!" (tools/bake_moves.gd, direct_on): his hand up beside his
 ## helmet, flat; straight out at her door and held; down to hang at his side.
 ## His carbine lies back over his right shoulder the while, and comes down
 ## off it into his hand before he runs (DIRECT_OFF from his left hand held
@@ -431,19 +415,6 @@ const DIRECT_RATES := [0.84, 1.12]
 const BOSS_LOOKS := 0.55
 ## He goes himself as the last of them turns into his place (BOSS_LEAD
 ## before that man stands in it), and we stay with him: there is no cut.
-## (Casper, Dec 24: "When Soi is done with his animation he runs like a
-## little bitch ... it feels like hes not using any of the animations we
-## had, plus he pulls his gun down really slowly before he begins moving
-## which looks awkward, I think we can fix this by as he starts running he
-## puts his gun down. Also at the beginning of his run his legs clip", "his
-## blaster seems to be attached to something and is in a fixed position
-## rather than moving with him", "I'd like for the scene of the gunship out
-## the hanger to be where soi is running, he begins climbing the LAAT and
-## the camera zooms out to the position it needs to be in for the LAAT to
-## leave the hangar, all while Soi is doing his animation to get into
-## position". He was a run clip slid along a line from a stand, his rifle
-## brought down first and hung in his fist, and we cut as he got to her
-## door.) Now:
 ##   - he breaks into his run from where his hand is, held out at her door
 ##     or down (RUN_OFF, RUN_OFF_LOW: a recording of a man doing that, turned
 ##     to her door as he goes; his carbine comes down off his shoulder into
@@ -467,15 +438,13 @@ const BOSS_PORT := [0.05, -0.05]
 ## What is left of his leap as he lands: he is this far short of where he
 ## turns (metres), coming at such a pace (m/s), and there after so long.
 const BOSS_ON := [0.2, 1.0, 0.4]
-## The man sat in her door (Casper, Dec 23: "Lets make it so the dude sitting
-## down moves over slightly and looks around to see his troopers boarding
-## instead of standing there so stiff"). Two clips made for him ("shuttle"
-## library): in the first he looks to the men coming, shuffles over toward
-## the door he holds, out of their way, and looks round over his shoulder as
-## the first of them goes in past him; the second goes on from there, round
-## and round: he watches each man come and climb in. The first leaves him
-## SEAT_BY to his right of where it began, so he begins that far to the left
-## of where he rides. He begins it SEAT_LEAD before the first man goes up.
+## The man sat in her door. Two clips made for him ("shuttle" library): in the
+## first he looks to the men coming, shuffles over toward the door he holds, out
+## of their way, and looks round over his shoulder as the first of them goes in
+## past him; the second goes on from there, round and round: he watches each man
+## come and climb in. The first leaves him SEAT_BY to his right of where it
+## began, so he begins that far to the left of where he rides. He begins it
+## SEAT_LEAD before the first man goes up.
 const SEAT_OVER := "shuttle/seat_over"
 const SEAT_WATCH := "shuttle/seat_watch"
 const SEAT_BY := 0.16
@@ -498,13 +467,11 @@ const LEAVE_FOV := 50.0
 const PULL_BACK := [0.5, 0.5]
 ## Her engines start as he runs (seconds after he goes: from, to).
 const SPOOL := [0.3, 1.5]
-## The same from the ground (Casper, Dec 26, of the gunships on a world: "it
-## plays the take off animation but this time its from ground to sky instead
-## of hangar to sky"): how long until the picture is lost, how high she
-## hangs over her own dust before she goes, how hard she then climbs and
-## runs (metres a second, each second), how much of her going we follow with
-## our eyes (the rest of it she moves up the picture), and where we watch
-## from, off her starboard quarter (her own space where she stood, metres
+## The same from the ground (the gunships on a world): how long until the picture
+## is lost, how high she hangs over her own dust before she goes, how hard she
+## then climbs and runs (metres a second, each second), how much of her going we
+## follow with our eyes (the rest of it she moves up the picture), and where we
+## watch from, off her starboard quarter (her own space where she stood, metres
 ## over the ground).
 const UP_AWAY := 6.2
 const SKIDS_UP := [1.5, 3.1]             # her skids come up between these seconds of her lift (she is clear of the ground by the first)
@@ -930,9 +897,8 @@ static func _boss_plan(m: Dictionary, last: float, waves: bool, rider: Node3D, s
 		rate = float(fit[0])
 		first = float(fit[1])
 		low = bool(fit[2])
-	# (It is how he stands from the first frame we have of him: nothing to
-	# come to it from. Casper, Dec 24: "Soi's gun flicks up at about 0:04, it
-	# needs to start over his shoulder instead of flicking there".)
+	# (It is how he stands from the first frame we have of him, his gun over his
+	# shoulder already: nothing to come to it from.)
 	var stands := {"kind": "stand", "clip": clip, "t0": -1.0, "at": here, "rate": rate, "phase": first, "blend": 0.0}
 	# ---- his way in, as any man's, from where his run ends
 	var off := RUN_OFF_LOW if low else RUN_OFF

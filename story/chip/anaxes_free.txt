@@ -1,5 +1,5 @@
-# The retaliation is beaten (v0.50): Anaxes is yours and the war begins.
-# Cider wants you in the Mixoo-1's med bay next (v0.51).
+# The retaliation is beaten: Anaxes is yours and the war begins. Cider wants
+# you in the Mixoo-1's med bay next.
 [cine orbit ships=fleet planet=green]
 [music won]
 [sfx boom_ship -2]

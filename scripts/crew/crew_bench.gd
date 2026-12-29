@@ -1,11 +1,11 @@
 class_name CrewBench
 extends RefCounted
-## In to a mess table and out again (v0.210). A bench stands so near the table
-## that there's no room to stand between the two: whoever stepped over it with
-## his face to the table had his shins in the bench and his thighs in the table
-## top. So he does what people do there: he stands side-on behind the bench,
-## gets one leg over it, sits down astride, turns to the table and brings the
-## other leg over after him. Out it goes the other way round.
+## In to a mess table and out again. A bench stands so near the table that
+## there's no room to stand between the two: whoever steps over it with his face
+## to the table has his shins in the bench and his thighs in the table top. So he
+## does what people do there: he stands side-on behind the bench, gets one leg
+## over it, sits down astride, turns to the table and brings the other leg over
+## after him. Out it goes the other way round.
 ##
 ## The whole of it is laid down here from moment to moment, his hips and both
 ## his boots, in the seat's own frame: x along the bench the way he faces as he

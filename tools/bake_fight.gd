@@ -1,9 +1,9 @@
 extends SceneTree
-## The moves no pack has (v0.61, the ground overhaul), put together from the
-## clips that are baked already: the legs and body of one with the rifle arms
-## of another, and two or three run into each other. Writes
-## assets/anims/fight.res; every battle clone carries it as "fight/...".
-## Needs no source files (it reads the libraries in assets/anims). Run:
+## The moves no pack has, put together from the clips that are baked already:
+## the legs and body of one with the rifle arms of another, and two or three run
+## into each other. Writes assets/anims/fight.res; every battle clone carries it
+## as "fight/...". Needs no source files (it reads the libraries in
+## assets/anims). Run:
 ##   godot --headless --path . -s res://tools/bake_fight.gd
 
 const OUT := "res://assets/anims/fight.res"

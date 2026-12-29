@@ -1,6 +1,6 @@
-# Lieutenant Rook's story, the first of it (the script Casper read and passed on
-# Dec 28): "a few turns earlier, somebody nods off at Chime's console at night,
-# and Rook gets the whole bunk room out of bed." Nobody says why.
+# Lieutenant Rook's story, the first of it: a few turns earlier, somebody nods
+# off at Chime's console at night, and Rook gets the whole bunk room out of
+# bed. Nobody says why.
 [place ship command quiet nomap]
 [view room only]
 [gone you]

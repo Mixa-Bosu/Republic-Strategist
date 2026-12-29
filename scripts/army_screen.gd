@@ -1,13 +1,10 @@
 extends Control
-## Your detachments (v0.107, Casper, Dec 22: "I don't see options where I can
-## build detachments ... you can make it a menu location at a different
-## terminal in the hangar to build detachments with a squad leader"). The
-## detachment stands on the projector in the middle, its leader in front. On
-## the left the others aboard the same ship, on the right the men you can put
-## in it. A click on a man on the projector picks him: make him the leader, or
-## send him to the reserves. The rules are in Game (new_team, move_man,
-## set_leader, disband); whoever goes down in the gunship is picked there
-## (Muster).
+## Your detachments, at the management terminal in the hangar. The detachment
+## stands on the projector in the middle, its leader in front. On the left the
+## others aboard the same ship, on the right the men you can put in it. A click
+## on a man on the projector picks him: make him the leader, or send him to the
+## reserves. The rules are in Game (new_team, move_man, set_leader, disband);
+## whoever goes down in the gunship is picked there (Muster).
 ##
 ## A full detachment (TeamSize: four at first, more with research) takes nobody
 ## else: then the right list is for swapping. Pick a man on the projector, then

@@ -1,14 +1,10 @@
 class_name FlightLaunch
 extends Node3D
-## From the holotable to your fighter (Casper, Dec 29: "I want an animation of
-## the holotable zooming out, and in third person the general's model and
-## another clone pilot you nominate beforehand ... the holotable zooms out and
-## the pilot is standing behind the general, the general turns around and both
-## nod at each other before the pilot pressed the elevator button, the scene
-## then cuts to the two of them running out and climbing a ladder to the second
-## floor/catwalk area where they climb into the ship, and the ship takes off
-## into space (the LAAT and Nu do their despawn animation as you get in so
-## nothing blocks)").
+## From the holotable to your fighter. The camera backs away from the map until
+## you see yourself at the table, your wing pilot behind you. You turn round, the
+## two of you nod, and he presses the lift's button. Cut to both of you running
+## out and up the ladder to the catwalk, into the ships, and off into space. The
+## craft on the pad fades out as you get in, so nothing is in the way.
 ##
 ## It plays in the Mixoo-1's own rooms (command_room.gd): nothing is loaded
 ## and nothing pops, the view you had of the map is where the camera starts.

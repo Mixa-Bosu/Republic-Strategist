@@ -1,8 +1,8 @@
 shader_type canvas_item;
-// Blue hologram glass (Casper's pick, Dec 22): faint scanlines over every
-// pane, and a pane can lean like a projected sheet: one edge a little
-// shorter than the other. Everything inside a leaning pane shares this
-// material (use_parent_material), so text and buttons lean with it.
+// Blue hologram glass: faint scanlines over every pane, and a pane can lean like
+// a projected sheet: one edge a little shorter than the other. Everything inside
+// a leaning pane shares this material (use_parent_material), so text and buttons
+// lean with it.
 
 uniform vec4 pane = vec4(0.0);   // x, y, w, h on the screen; w 0 = flat
 uniform float lean = 0.0;        // how much shorter the far edge is (- = the left edge)

@@ -1,7 +1,6 @@
 class_name Fittings
 extends RefCounted
-## What a ship is fitted with (Casper, v0.64: "Three fittings, bought on the
-## spot"): Game.fittings.
+## What a ship is fitted with: Game.fittings.
 ##
 ## Every ship has ONE weapon, ONE defence and ONE special. Each comes in up to
 ## three levels. You pick by what it does, pay credits and it's on the ship:
@@ -48,7 +47,8 @@ const FAMILIES := {
 	"smuggler_hold": {"slot": "util", "name": "Smuggler's hold", "does": "Hidden from searches", "icon": "lock", "levels": ["smuggler_hold"], "dark": true},
 }
 
-## Branded parts that only ship modules used (gone in v0.64): paid back.
+## Branded parts that only ship modules used: paid back to saves from before
+## v0.64.
 const OLD_PARTS := {"hyperdrive_mk1": 180, "turbolaser_coils": 140, "durasteel_plates": 120, "sensor_array": 110}
 ## Research projects that are gone because level 1 of everything is free to
 ## buy now: what a save gets back if Vale was working on one.

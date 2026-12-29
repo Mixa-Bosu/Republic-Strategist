@@ -1,37 +1,28 @@
 class_name DropOff
 extends Node3D
-## The landing (v0.47; Casper, Dec 21, off the Umbara landing he sent): a
-## ground battle opens with the gunship coming down to hover beside the field
-## in her own dust, the detachment jumping out of her door and running to
-## their places with their rifles up, and her climbing away. The battle's
-## camera watches from low on the ground, then lifts to where the fight is
-## played from. A click or a key skips it.
+## The landing: a ground battle opens with the gunship coming down to hover
+## beside the field in her own dust, the detachment jumping out of her door and
+## running to their places, and her climbing away. The battle's camera watches
+## from low on the ground, then lifts to where the fight is played from. A click
+## or a key skips it.
 ##
-## v0.94.3 (Casper: "Lets improve the animations drastically for everyone
-## jumping / climbing out the LAAT when it lands"): the jump is no longer five
-## leg poses laid over a man who stands aiming. Every man plays the rifle
-## set's own jump (crouch, launch, tuck, landing: assets/anims/loco.res) on
-## this clock, his hips fly the arc a thrown thing flies from the sill to the
-## ground, his boots are held to the deck until they leave it and to the
-## ground from the moment they meet it, and his run starts at the pace his
-## landing leaves him and plays as fast as his feet go. They leave four ways
-## (STYLES) and two at a time, one from each half of the door.
+## The jump: every man plays the rifle set's own (crouch, launch, tuck, landing:
+## assets/anims/loco.res) on this clock, his hips fly the arc a thrown thing
+## flies from the sill to the ground, his boots are held to the deck until they
+## leave it and to the ground from the moment they meet it, and his run starts at
+## the pace his landing leaves him and plays as fast as his feet go. They leave
+## four ways (STYLES) and two at a time, one from each half of the door.
 ##
-## v0.97.1 (Casper: "they also all run out with their gun up, can we have
-## some of them run out in a regular running pose or holding their gun
-## differently"): three ways of carrying a rifle on the run to their tiles
-## (CARRY), each at its own pace, and every one has it up as he stops.
+## The run: three ways of carrying a rifle to their tiles (CARRY), each at its own
+## pace, and every one has it up as he stops.
 ##
-## v0.104.1 (Casper: "I also mean from when they are in the ship to jumping
-## out, at the start when they're all on the ship too"): they ride her down
-## six ways (ABOARD: four of them on a strap from her roof, the rifle hanging
-## or upright in the other hand), each turned his own way and at his own
-## place in his standing clip, and two jump with it in one hand still (SOLO).
+## The ride down: six ways (ABOARD: four of them on a strap from her roof, the
+## rifle hanging or upright in the other hand), each turned his own way and at his
+## own place in his standing clip, and two jump with it in one hand still (SOLO).
 ##
-## v0.104.5 (Casper: "Lots of stuttering before the troops land"): the ride's
-## loader holds the landing at its start behind the white for a few frames
-## and has every part of it drawn once (hold, rehearse, release), so nothing
-## is drawn for the first time where it is seen.
+## So that it doesn't stutter, the ride's loader holds the landing at its start
+## behind the white for a few frames and has every part of it drawn once (hold,
+## rehearse, release): nothing is drawn for the first time where it is seen.
 ##
 ## It runs after the clones' AnimationPlayers, so it can read how each is
 ## posed this frame. Everything is placed from the clock, so skipping is
@@ -49,8 +40,7 @@ const BRAKE := 0.7            ## seconds his last strides take to bring him down
 const BRAKE_LONG := 1.3       ## ... at the most, when he has a turn to make in them
 const TURN_EARLY := 2.2       ## and he is slowing this many metres before that turn
 const V_END := 0.45           ## what is left of it as his last boot goes down (m/s)
-## How they leave her, by the order they go (Casper: "they jump out, some
-## drop, one grabs the door to assist him"):
+## How they leave her, by the order they go:
 ##   post   he rides in with a hand on the door post's handle, his rifle in
 ##          the other, and steps off the sill holding it until his arm is
 ##          straight (kneeling or crouched, it is out of his reach)
@@ -79,9 +69,7 @@ const CARRIES := {
 ## little ahead of him), and how far it swings with his arm.
 const TRAIL := Vector3(0.05, -0.9, 0.38)
 const TRAIL_SWING := 0.9
-## How each rides her down, before his turn to go (v0.104.1; Casper: "from
-## when they are in the ship to jumping out, at the start when they're all on
-## the ship too"):
+## How each rides her down, before his turn to go:
 ##   post    at the forward door post with a hand on its handle (STYLES)
 ##   kneel   the first out: on a knee at the sill, rifle up over the ground
 ##   ready   on his feet, rifle in both hands at his chest
@@ -329,7 +317,7 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 	for at in CineLaat.NOZZLES:
 		n += 1
 		ship.add_child(CineKit.engine(at, 0.4, Color(0.62, 0.84, 1.0), float(n) * 2.3))
-	# Her own lights, as on the ride down (v0.55): by the world's sky.
+	# Her own lights, as on the ride down: by the world's sky.
 	CineWeather.lights(ship, CineWeather.look(CineWeather.look_for(String(view.get("_planet")))))
 	# The bay's lamp, green: go.
 	_lamp = OmniLight3D.new()
@@ -1642,10 +1630,9 @@ static func _flown(y: float, hips: float, since: float, air: float, high: float,
 	return lerpf(y, high + up * tau - 0.5 * GRAVITY * tau * tau - hips, flying)
 
 
-## Anything but a carbine rides her down as the man on a strap can have it
-## (v0.150): a Z-6 or a DC-15A stood on her deck by his boot, two pistols in
-## their holsters. As he sets off it comes into both hands; an ARC draws as he
-## lets go of her.
+## Anything but a carbine rides her down as the man on a strap can have it: a Z-6
+## or a DC-15A stood on her deck by his boot, two pistols in their holsters. As he
+## sets off it comes into both hands; an ARC draws as he lets go of her.
 func _bears(m: Dictionary, rig: TrooperRig, ab: String, grab: float, t: float) -> void:
 	if rig.gun == "twin":
 		# (An ARC with no hand on her as he goes out has them up before his

@@ -3,7 +3,8 @@ extends VetFieldsMan
 ## One of the two as they leave the flat with rifles. At the wall by the door
 ## he has his up close before him, its muzzle at the ceiling and out of the
 ## way of the door, or he has it as his clip does: then his chest, his muzzle
-## and his eyes go round together, and he watches what it points at. His boots are VetFieldsMan's.
+## and his eyes go round together, and he watches what it points at. His boots
+## are VetFieldsMan's.
 ##
 ##   m.go([places], yaw)      he walks there (rifle up)
 ##   m.ready = 1              rifle up close, muzzle high (0: as his clips have it)
@@ -12,8 +13,7 @@ extends VetFieldsMan
 ##   m.nod()                  that's a yes
 ##   m.free_hand(true)        his left hand is wanted: his right has the rifle
 ##   m.dashes([places], yaw, {"run": "drive", "pace": 5.0})
-##                            for all he's worth, and down behind what is there (Casper, Dec 28:
-##                            "the troopers dash to cover")
+##                            for all he's worth, and down behind what is there
 ##   m.rises(point)           up over it with his rifle on that; m.down() again
 ##   m.kicks()                one shot of it
 ##   m.flinch()               something went off right by his head

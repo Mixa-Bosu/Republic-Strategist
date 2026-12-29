@@ -16,8 +16,8 @@ const DEEP := 0.52               ## ... and how far they go in over it
 static func ladder(set_: Node3D, at: Vector3, high: float, cage := true, up: Node3D = null, off := 0.5, floor_ := 0.0) -> void:
 	## off: how far behind it stands what it is fixed to, above the first three metres
 	## floor_: how high the floor is he gets off at. No rungs above that: its rails
-	## go apart, on up and in over the floor, and he walks between them (Casper,
-	## Dec 28: "When they get off the ladder they clip through it")
+	## go apart, on up and in over the floor, and he walks between them, so he
+	## doesn't clip through the ladder.
 	var steel := LiveSet.worn(Color("7c848e"), 1.2, 0.9, 0.5, 0.5, 0.0)
 	if floor_ > 0.0:
 		high = floor_ + 0.02

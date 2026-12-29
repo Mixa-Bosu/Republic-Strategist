@@ -1,8 +1,8 @@
 class_name CityView
 extends Node3D
-## A mission fought in a town (v0.118, Mission.info.city): the streets and the
-## canal with its bridge (FieldMap has the tiles), the blocks of houses round
-## the field on every world, their tanks and ours, and the command post.
+## A mission fought in a town (Mission.info.city): the streets and the canal
+## with its bridge (FieldMap has the tiles), the blocks of houses round the field
+## on every world, their tanks and ours, and the command post.
 ## battle_view.gd asks for the floors before it builds anything (heights) and
 ## mission_view.gd makes one of these.
 

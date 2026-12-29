@@ -251,7 +251,7 @@ func _swap_model(blip := true) -> void:
 	if _rig:
 		_rig.queue_free()
 	_rig = TrooperRig.create(1.8, Color.WHITE, _code(), true)
-	_rig.anim_set = "loco"   # rifle at ease from Casper's pack (v0.34)
+	_rig.anim_set = "loco"   # rifle at ease
 	_rig.on_show = true
 	_rig.rotation.y = _spin
 	_view.add_child(_rig)
@@ -311,8 +311,7 @@ func _guns() -> Array:
 	return Guns.choices(_t).filter(func(g): return Guns.open(g)).map(func(g): return [g, String(Guns.SHORT[g])])
 
 
-## [kit, its name, whose it is] (the regiment's full name has a line of its
-## own: Casper, Dec 23).
+## [kit, its name, whose it is] (the regiment's full name has a line of its own).
 func _kits() -> Array:
 	var all := Bodygroups.kits()
 	var auto := Bodygroups.auto_kit(_t)
@@ -616,8 +615,8 @@ func _fill_record() -> void:
 	_fill_stats(Game.record_of(t))
 
 
-## His service as numbers (Casper): where it began, then battles fought,
-## battles won and kills.
+## His service as numbers: where it began, then battles fought, battles won and
+## kills.
 func _fill_stats(rec: Dictionary) -> void:
 	var first := HBoxContainer.new()
 	first.add_child(UITheme.label("First battle", 15, UITheme.MUTED))
@@ -677,7 +676,7 @@ func _fill_notes() -> void:
 
 # ================================================================ the kit
 
-## Every part his armour has, like the bodygroups in Garry's Mod (Casper).
+## Every part his armour has, like the bodygroups in Garry's Mod.
 func _fill_kit() -> void:
 	var t := _t
 	var kit := Bodygroups.kit_of(t)

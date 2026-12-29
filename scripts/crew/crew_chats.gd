@@ -1,16 +1,14 @@
 class_name CrewChats
 extends RefCounted
-## What the hub's clones say to each other, and to you as you walk past
-## (v0.63). Casper, Dec 22: "you can overhear conversation", "if you interact
-## with them as theyre talking, their conversation shifts a little", and
-## "when you walk by the clones, the above head textbox will say something
-## like Commander. / Sir! Good to see you". CrewTalk plays them.
+## What the hub's clones say to each other, and to you as you walk past. You
+## overhear them, and if you cut in on a chat it shifts a little to take you in.
+## As you walk by, a man greets you in the box over his head. CrewTalk plays them.
 ##
 ## A chat:
 ##   id, room      where they have it ("any" = wherever they happen to be)
 ##   say           "who|words", one box at a time. A man with more to say than
-##                 fits has several boxes in a row (Casper, v0.98). "who|words|joke":
-##                 one or two of the men in the mess chuckle at that line
+##                 fits has several boxes in a row. "who|words|joke": one or two
+##                 of the men in the mess chuckle at that line
 ##   cut           what they say when you walk in on it, in the dialogue box
 ##   you           your answers: [reply, what they say to that, friendship]
 ##   again         the second time you cut in on it
@@ -57,9 +55,8 @@ const CHATS := [
 		"you": [["\"Everyone accounted for?\"", ["minks|Every one. That's a good day, sir. I'll take it."], 1],
 			["\"As you were.\"", ["minks|Sir."], 0]],
 		"again": "minks|Same number, sir. Best kind of number."},
-	# (Casper, Dec 22: "Minks saying he understands there are not many beds so
-	# others just find a spot or rotate shifts as we need 3 people awake at
-	# all times to man everything")
+	# (There aren't many beds, so the men find a spot or sleep in shifts: three
+	# of them have to be awake at all times to man everything.)
 	{"id": "beds", "after": "lost", "room": "war", "soon": true, "say": ["finch|Sir, there's more of us than there are beds.", "minks|I know, Finch. Find yourself a spot, or take a bunk when a shift comes off.", "finch|And if they're all on shift, sir?", "minks|They're not. Three men awake at all times, to man everything. The rest of you sleep."],
 		"cut": ["minks|Commander. We don't have many beds, so the men find a spot or sleep in shifts. The rota's up by the bunks.", "finch|I've got a good one behind the lockers, sir. It hums."],
 		"you": [["\"Who's awake right now?\"", ["minks|Three men at least, sir. One on the consoles, one on the reactor, one on watch.", "finch|And him. He never counts himself."], 1],
@@ -123,7 +120,7 @@ const CHATS := [
 		"cut": ["torque|Commander! We were just... counting the cards. For the inventory.", "plasma|All present, sir. Mostly."],
 		"you": [["\"Deal me in.\"", ["starrs|Sit where I can see your hands, sir.", "plasma|He means me, sir. I think he means me."], 1], ["\"Carry on.\"", ["torque|Yes, sir. Inventory's nearly done, sir."], 0]],
 		"again": "torque|Still counting, sir."},
-	# Below decks and up in the cockpit (v0.66).
+	# Below decks and up in the cockpit.
 	{"id": "noise", "after": "lost", "room": "reactor", "say": ["starrs|Should it be making that noise?", "plasma|That's the good noise.", "starrs|What's the bad noise?", "plasma|You won't have time to ask.", "starrs|What about that one? That little tick?", "plasma|...What tick?", "starrs|That. There.", "plasma|That's new.", "plasma|That's all right. I'll put it on the list.", "starrs|What's the list called?", "plasma|\"New\"."],
 		"cut": ["plasma|Everything's fine, sir.", "starrs|He didn't ask yet, Plasma."],
 		"you": [["\"What's that noise?\"", ["plasma|The good one, sir. I've got a list.", "starrs|The list has one thing on it."], 1], ["\"Keep it that way.\"", ["plasma|That's the whole plan, sir."], 0]],
@@ -156,8 +153,7 @@ const CHATS := [
 		"cut": ["hunker|Commander. Just... keeping the seat warm.", "minks|It can wait, sir. What do you need?"],
 		"you": [["\"Tell me about him.\"", ["hunker|Best hands I ever flew with. He'd sit there, not laughing, and we'd both be home for dinner.", "minks|He laughed, Hunker. He went outside to do it.", "hunker|...Did he?"], 2], ["\"As you were.\"", ["minks|Sir."], 0]],
 		"again": "minks|Give him a minute, sir."},
-	# At the table and at the counter, now that they eat (v0.78). Casper: "make
-	# some of the clones verbally abuse him or something".
+	# At the table and at the counter, where some of the men have a go at Stew.
 	{"id": "forty", "room": "mess", "say": ["finch|I've shot forty of you, you know.", "stew|Roger roger. Seconds?", "finch|...Yes please.", "crowe|Don't thank it.", "finch|He was asking nicely!", "stew|I do not hold it against you, Corporal. I have met the others.", "stew|They did not like stew. They did not like anything. They stood in rows.", "crowe|...What did you do all day?", "stew|I stood in a row. This is better. There is a window."],
 		"cut": ["finch|Sir! We were just, uh... counting.", "stew|He has shot forty of me, sir. I was offering him more stew."],
 		"you": [["\"Forty?\"", ["finch|Forty-one, sir. One was standing behind one.", "stew|Very efficient, Corporal."], 1], ["\"Be nice to the cook.\"", ["crowe|It's a toaster, sir.", "finch|It's a really good toaster."], 1]],
@@ -198,9 +194,7 @@ const CHATS := [
 		"cut": ["looker|Commander. We were discussing rations.", "dumpling|Mmf. Sir."],
 		"you": [["\"Save one for me.\"", ["dumpling|...Yes, sir.", "looker|He's never said yes to that before, sir."], 1], ["\"Two each.\"", ["dumpling|Each what, sir?", "looker|Don't answer that, sir."], 0]],
 		"again": "dumpling|Sixth, sir."},
-	# Longer ones (v0.98). Casper: "Lets make some conversations longer, if you
-	# wanted a trooper to say more at once, he can just give him multiple
-	# textboxes".
+	# Longer ones: a man with more to say at once has several boxes in a row.
 	{"id": "tarn", "room": "bunk", "say": ["finch|So the Commander's on the bridge at Tarn. Eight men. Eight!", "crowe|Six.", "finch|Minks said eight.", "crowe|Minks said six at breakfast.", "finch|Let me TELL it. So there's eight men, and the droids have got tanks.", "finch|Two tanks. No. Four. And it's raining.", "crowe|It wasn't raining.", "finch|It's raining in mine.", "finch|And the Commander looks at the tanks, and looks at the bridge, and says...", "crowe|What?", "finch|...I've forgotten. Something good, though."],
 		"cut": ["finch|Commander! What did you say at Tarn? On the bridge? I've lost the ending.", "crowe|He's lost the middle too, sir."],
 		"you": [["\"I said 'run'.\"", ["finch|Run! That's it! ...Is that it?", "crowe|That's the first part of this story I've believed."], 1], ["\"I don't remember, Finch.\"", ["finch|That's all right, sir. I'll make you up something good.", "crowe|He will, too."], 1]],
@@ -257,10 +251,9 @@ const CHATS := [
 		"cut": ["a|Sir! Tell him how many droids there were on {place}.", "b|Tell me about the glove, sir."],
 		"you": [["\"There were a lot of droids.\"", ["a|See? A lot.", "b|I believe the droids. I'm worried about the glove."], 1], ["\"I saw you looking for it.\"", ["a|...You saw that, sir?", "b|Ha! He SAW it!"], 1]],
 		"again": "b|He's lost a boot now, sir. It's the same story."},
-	# The ones who aren't here (v0.164): while the men from the escape pods are
-	# missing. Casper, Dec 24: "lets also add some dialogue which mentions some
-	# of these guys". The first eight are the script's (scene D); what they
-	# wonder about here gets its answer when the pods are found.
+	# The ones who aren't here: while the men from the escape pods are missing.
+	# The first eight are the script's (scene D); what they wonder about here gets
+	# its answer when the pods are found.
 	{"id": "gone_spy", "after": "missing:finch", "room": "mess", "soon": true, "say": ["halves|I spy, with my little eye...", "tessek|Don't.", "halves|I was only...", "tessek|That's Finch's.", "tessek|...Sorry, Halves. Go on. What is it?", "halves|I hadn't picked one yet."],
 		"cut": ["halves|Sir. We were just... It's nothing, sir.", "tessek|It was my fault. It's a good game."],
 		"you": [["\"Is it something beginning with S?\"", ["halves|...It could be, sir.", "tessek|It's stew. It's always stew. He never got tired of it."], 2], ["\"Finch will want his game back.\"", ["tessek|Then we'd better keep it warm, sir.", "halves|I spy something beginning with D."], 2]],
@@ -363,9 +356,8 @@ const CHATS := [
 		"cut": ["finch|Sir! He's really good at it!", "halves|It's always stew, sir."],
 		"you": [["\"Something beginning with F.\"", ["finch|Floor! Fork! Flour? Why's there flour up there?", "halves|...It's you, Finch.", "finch|OH."], 3], ["\"Carry on, you two.\"", ["finch|I spy something beginning with T!", "halves|Tray.", "finch|He's SO good, sir."], 1]],
 		"again": "finch|It was stew again, sir!"},
-	# Christophsis (v0.168). The box first: Casper, Dec 24, "lets make this
-	# mentioned beforehand that this was taken but we didnt have enough time to
-	# analyse it so its not out of the blue".
+	# Christophsis. The box first: they talk about it beforehand (it was taken, and
+	# nobody has had the time to analyse it), so it's not out of the blue later.
 	{"id": "box_nine", "after": "free !lift", "room": "war", "soon": true, "say": ["chime|What's in the box?", "vale|Papers. From the transport we found the Commander on.", "chime|Anything good?", "vale|I do not know. There are four hundred pages.", "chime|How far have you got?", "vale|Page nine.", "chime|It's been WEEKS, Vale.", "vale|There has been a war on, Chime."],
 		"cut": ["vale|Sir. It is the box from your transport. I have not had the time.", "chime|He's on page nine, sir."],
 		"you": [["\"What's on page nine?\"", ["vale|A form for requesting forms, sir. It is very well laid out.", "chime|He read it twice."], 1], ["\"When you get a minute.\"", ["vale|I have one booked, sir."], 0]],
@@ -441,7 +433,7 @@ const CHATS := [
 		"cut": ["a|Sir. We were just talking about {dead}.", "b|Trying to, sir."],
 		"you": [["\"Tell me about him.\"", ["b|He'd have hated that, sir.", "a|He'd have loved it. Sit down, sir."], 2], ["\"I miss him too.\"", ["a|Yes, sir.", "b|...Thank you, sir."], 1]],
 		"again": "a|Still nothing better, sir."},
-	# Back from a fight (v0.93). They tell it once each.
+	# Back from a fight. They tell it once each.
 	{"id": "win_fell", "room": "mess", "when": "win", "roles": {"a": "vet", "b": "mate"}, "say": ["a|Did you see me back there, on {place}?", "b|I heard you fell over a droid.", "a|It was already down.", "b|So were you.|joke"], "straight": ["a"],
 		"cut": ["a|Sir! I was just telling him how I took cover.", "b|Behind a droid he'd tripped on, sir."],
 		"you": [["\"I saw it. Very brave.\"", ["a|See? Brave.", "b|He said it with a straight face too. Well done, sir."], 1], ["\"Is the droid all right?\"", ["b|Better than his knee, sir.", "a|It's a flesh knee. I mean wound."], 1]],

@@ -1,7 +1,6 @@
 class_name Saves
 extends RefCounted
-## Save slots (v0.48; Casper, Dec 21: "you can pause whenever you want and
-## save and load, and there are also autosaves").
+## Save slots: you can save and load whenever you want, and there are autosaves.
 ##
 ## Every slot is two files in user://saves/: <slot>.save (the campaign, from
 ## Game.save_data) and <slot>.meta (a small summary for the lists, so the
@@ -164,7 +163,7 @@ static func save_new(name: String) -> String:
 	return slot
 
 
-## When a slot was written, in your own time zone ("21 Dec 14:05").
+## When a slot was written, in your own time zone (day, month, hh:mm).
 static func when_text(unix: float) -> String:
 	var bias: int = Time.get_time_zone_from_system().get("bias", 0)
 	var d := Time.get_datetime_dict_from_unix_time(int(unix) + bias * 60)

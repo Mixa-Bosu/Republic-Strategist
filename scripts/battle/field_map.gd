@@ -1,9 +1,8 @@
 class_name FieldMap
 extends RefCounted
-## The open fields ground missions are fought on (Casper, Dec 22: "Bigger
-## maps and missions"): up to 22x14 tiles instead of 14x9, with two or three
-## droid buildings, hills you can shoot from, and cover laid out in groups
-## you can move between instead of single crates dropped anywhere.
+## The open fields ground missions are fought on: bigger than a small field (14x9
+## tiles), with two or three droid buildings, hills you can shoot from, and cover
+## laid out in groups you can move between.
 ##
 ## make(spec, rng) returns
 ##   cols, rows, grid   the battle grid (battle.gd's FLOOR / CRATE / WALL)

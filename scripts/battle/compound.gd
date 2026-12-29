@@ -1,9 +1,9 @@
 class_name Compound
 extends RefCounted
-## Droid compounds on the open field (Casper, Dec 18): a building with walls,
-## automatic doors, a terminal, sometimes a locked vault (loot, or a captured
-## clone) that only a Signaller can slice open. Laid out on the battle grid
-## from small hand-drawn plans, flipped at random.
+## Droid compounds on the open field: a building with walls, automatic doors, a
+## terminal, sometimes a locked vault (loot, or a captured clone) that only a
+## Signaller can slice open. Laid out on the battle grid from small hand-drawn
+## plans, flipped at random.
 ##
 ##   #  wall (full cover)          D  automatic door (opens for whoever is next to it)
 ##   X  vault door (locked)        T  terminal (half cover; use it from next to it)
@@ -43,8 +43,7 @@ const PLANS := {
 		"D...D",
 		"##.##",
 	],
-	# v0.44.1 (Casper: "its kind of just a square though"): buildings that
-	# aren't boxes. Blank cells are open field.
+	# Buildings that aren't boxes. Blank cells are open field.
 	"relay_L": [
 		"#####   ",
 		"#V#T#   ",
@@ -81,7 +80,7 @@ const PLANS := {
 
 ## Buildings a mission asks for by name; they never turn up by themselves.
 const ONLY := {
-	# The droids' prison (v0.112): a row of cells, each with a lock of its own.
+	# The droids' prison: a row of cells, each with a lock of its own.
 	"prison": [
 		"#########",
 		"#V#V#V#T#",

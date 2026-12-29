@@ -1,16 +1,17 @@
 class_name KillTalk
 extends Control
 ## A clone puts a droid down and says something about it, in a small dialogue
-## box over his head, like in the hub (Casper, Dec 22). The words are in
-## KillLines: the story clones have their own, everyone else shares a pile.
+## box over his head, like in the hub. The words are in KillLines: the story
+## clones have their own, everyone else shares a pile.
 ##
 ## The hub's boxes hang in the room (OverheadBox); from up here nobody could
 ## read those, so this one is drawn on the screen, always the same size, on
 ## top of whatever UnitTags shows over him.
 ##
 ## Nobody and nothing waits for it. It keeps out of the kill shot's and the
-## sword fight's cameras and says it when they come back up. One man talks at a time; whoever
-## drops a droid while someone else is talking has his turn if it's soon.
+## sword fight's cameras and says it when they come back up. One man talks at a
+## time; whoever drops a droid while someone else is talking has his turn if it's
+## soon.
 ##
 ## The 38th's tank crew talk the same way, from inside their tank (tell()):
 ## when they land with you, when they hit something, when she is hit.

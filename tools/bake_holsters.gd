@@ -1,22 +1,20 @@
 extends SceneTree
 ## The holsters of a man who carries real DC-17s (an ARC's two, an officer's
 ## one), off their own mesh in the armour files: assets/models/holsters_dc17.scn.
-## (Casper, Dec 24: "editing a bodygroup to have the holsters but no pistols in
-## them would also look better because we can then swap to that bodygroup where
-## the holster has the pistols in them once he puts them away".)
 ##
 ## In the armour files each holster and the pistol in it are one mesh, on one
 ## sheet, and that pistol is a DC-17 at four fifths of its size: swapped for the
 ## one out of his hand it would shrink in front of your eyes. So here is
 ##   holster_open_l, holster_open_r         each holster, empty (their insides
-##                     were always there, behind the pistols), a little wider and
-##                     deeper so that a whole DC-17 fits: its rails came through
-##                     the sides;
+##                     are there already, behind the pistols), a little wider and
+##                     deeper so that a whole DC-17 fits: its rails would come
+##                     through the sides;
 ##   holster_pistol_l, holster_pistol_r     a DC-17 of the right size home in each.
 ## Bodygroups puts them on, GunHold shows a pistol there or in his hand.
 ## The paint of the leather is each regiment's own ("<reg>_clone_attachments.jpg").
-## All of it is fixed to his hips: the old one went a sixth with his thigh, and
-## shrank by a seventh whenever he crouched. (Holsters lets them swing.)
+## All of it is fixed to his hips: as weighted in the armour files, a sixth to
+## his thigh, a holster shrinks by a seventh whenever he crouches. (Holsters lets
+## them swing.)
 ##   godot --headless --path . -s res://tools/bake_holsters.gd
 ## Prints where a DC-17 lies in them: GunHold.HOME.
 

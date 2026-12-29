@@ -7,10 +7,10 @@ extends RefCounted
 ##   [bg command_deck]                 background (assets/vn/backgrounds/command_deck.png), cross-fading in;
 ##                                     [bg name cut] cuts, [bg name 1.5] takes 1.5 s. A new background is a
 ##                                     new scene: zoom, tint, alarm and particles all reset.
-##   [cine arrival ships=venator]      a 3D shot as the background instead (v0.46): the shots and their
-##                                     options are listed in scripts/cine/cine_shots.gd. Add the word
-##                                     `wait` to hold the story until the shot has made its move.
-##                                     ships=fleet uses the ships you really have. [cine off] ends it.
+##   [cine arrival ships=venator]      a 3D shot as the background instead: the shots and their options are
+##                                     listed in scripts/cine/cine_shots.gd. Add the word `wait` to hold
+##                                     the story until the shot has made its move. ships=fleet uses the
+##                                     ships you really have. [cine off] ends it.
 ##   [show captain neutral left]       a character at left/center/right, from the waist up: his 3D model
 ##                                     if the game has one (VnBust), or assets/vn/characters/captain_neutral.png.
 ##                                     It slides in from the nearest side; a fourth word forces how:
@@ -25,14 +25,14 @@ extends RefCounted
 ##   [jump name]                       go to a label
 ##   [jump_if flag value name]         go to a label only if Game.flags[flag] == value
 ##   [set flag value]                  store a flag the game can read (Game.flags)
-##   [meet id ...]                     you now know their names (v0.53; till then they are "Trooper")
+##   [meet id ...]                     you now know their names (till then they are "Trooper")
 ##   [credits 100]                     give the player credits
-##   [holocall hc_army hc_navy]        (v0.49) a call on the command room's holotable: the story goes
-##                                     see-through to the room, and these people stand on the table as
-##                                     holograms (cast ids). [holocall off] ends the call.
+##   [holocall hc_army hc_navy]        a call on the command room's holotable: the story goes see-through
+##                                     to the room, and these people stand on the table as holograms
+##                                     (cast ids). [holocall off] ends the call.
 ##   [end]                             leave the story
 ##
-## Motion and sound (v0.41). The pictures stay still; these move the scene:
+## Motion and sound. The pictures stay still; these move the scene:
 ##   [shake 14 0.5]                    screen shake: strength in pixels (up to 40), seconds
 ##   [flash white 0.5]                 one flash that fades: white, red, blue, orange, gold, green or #hex
 ##   [fade out 0.8]                    to black, and the story waits for it; then change the [bg] and

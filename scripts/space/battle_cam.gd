@@ -1,8 +1,7 @@
 class_name BattleCam
 extends Camera3D
-## The camera of the space battle map (v0.60, Casper: "lets also add 360 view
-## to the space battles"). It circles a point, all the way round and right
-## over or under the fight:
+## The camera of the space battle map. It circles a point, all the way round and
+## right over or under the fight:
 ##
 ##   hold the right mouse button and drag   turn and tilt
 ##   middle mouse drag, WASD                slide over the battle

@@ -1,11 +1,9 @@
 class_name HangarBay
 extends RefCounted
-## The hangar as a building (v0.148). Casper, Dec 23: "The Nu is way too big
-## for the hangar, we either need to make the hangar bigger, or make a second
-## hangar." So it is one bigger hangar: 36 x 49 m and 17 m to the roof where
-## it was 22 x 25 and 12. The walls moved and the pad did not: the crafts, the
-## rifle rack and everything the loading scenes are timed to stand where they
-## stood (ShipDecks: LAAT_AT, SHUTTLE_AT, RACK_AT).
+## The hangar as a building: 36 x 49 m and 17 m to the roof, so that the Nu has
+## room in it. The crafts, the rifle rack and everything else the loading scenes
+## are timed by have fixed places (ShipDecks: LAAT_AT, SHUTTLE_AT, RACK_AT),
+## whatever the walls do.
 ##
 ## ShipDecks.build_hangar calls this for the shell and what stands about in
 ## it. What a scene looks up by name is made there, not here.
@@ -19,8 +17,7 @@ const RIDGE := 13.6                  ## ...and meet the flat roof this far from 
 const WALK_Y := 4.4                  ## the catwalks
 const WALK_W := 1.7
 ## The ready locker: a block on the open deck that carries the rifle rack on
-## its side to the pad. (The rack used to hang on the port wall, which stood
-## right behind it.)
+## its side to the pad.
 const LOCKER_X := Vector2(-13.7, -11.02)
 const LOCKER_Z := Vector2(-15.3, -9.0)
 const LOCKER_H := 3.1

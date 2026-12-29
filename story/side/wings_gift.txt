@@ -1,6 +1,5 @@
-# Hunker's present: your own fighter (Casper, Dec 28 and 29). He has asked you
-# down to the hangar after the first world you freed. The words are ours and
-# Casper's to change.
+# Hunker's present: your own fighter. He has asked you down to the hangar after
+# the first world you freed.
 # Flags: wings_now = yes when you go up with him at once.
 [place ship_hangar gunship fighters]
 [music crew]

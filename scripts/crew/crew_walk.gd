@@ -1,13 +1,11 @@
 class_name CrewWalk
 extends Node
-## Walks the hub's clones round the ship by themselves (v0.63, Casper: "the
-## clones are NPC's and walk around by themselves to different rooms to do
-## different things, some stay in certain areas"). CrewLife says who goes
+## Walks the hub's clones round the ship by themselves. CrewLife says who goes
 ## where and how he walks, CrewPaths finds the way; this moves them, a step a
 ## frame: he gets up, turns to where he's off to, walks, steps aside for you
 ## and for each other, turns to face what he came for and stands about in his
 ## own way. CrewBody keeps his boots on the deck through all of it. To another
-## deck he takes the lift, one man at a time (v0.66).
+## deck he takes the lift, one man at a time.
 ##
 ## The command room still makes the clones (its _crew and _bunkers) and puts
 ## each at his post. That's where he lives: he waits there when he has
@@ -147,13 +145,13 @@ func setup(r: Node3D) -> void:
 		_plans["cockpit"] = CrewPaths.new(c.boxes, c.walls, [])
 
 
-## A boarding call (v0.130): the attack shuttle stands in the hangar in the
-## gunship's place, and she fills it. Nobody works or waits where she is (the
-## welding under the gunship, the fuel cart, the crates by its door), whoever
-## is posted there stands by the mouth, the crates are all on the pile by the
-## wall, and the ways round the deck are worked out again. `yes` false: the
-## gunship is back, and so are they. Called with the deck's boxes changed
-## already (ShipDecks.craft_in), while nobody is looking.
+## A boarding call: the attack shuttle stands in the hangar in the gunship's
+## place, and she fills it. Nobody works or waits where she is (the welding
+## under the gunship, the fuel cart, the crates by its door), whoever is posted
+## there stands by the mouth, the crates are all on the pile by the wall, and the
+## ways round the deck are worked out again. `yes` false: the gunship is back,
+## and so are they. Called with the deck's boxes changed already
+## (ShipDecks.craft_in), while nobody is looking.
 const CLEAR_POST := [Vector3(6.9, 0.0, -9.6), Vector3(1.0, 0.0, -11.0)]   ## where a man posted under her stands, and what he looks at
 
 func clear_hangar(yes: bool, live := false) -> void:
@@ -2156,8 +2154,7 @@ func _settled(m: Man, blend: float) -> void:
 # ---------------------------------------------------------------- standing about
 
 ## Something to turn to in `wait` seconds (or nothing: Vector3.INF). Nobody
-## does it the moment somebody else does (Casper: "they all turn back at the
-## same time, looks unnatural").
+## does it the moment somebody else does: all turning at once looks unnatural.
 func turn_to(m: Man, at: Vector3, wait := 0.0) -> void:
 	m.looks = at
 	m.look_in = wait
@@ -2224,12 +2221,11 @@ func _stay(m: Man, delta: float) -> void:
 
 
 ## One of his own ways of standing, never one that somebody near him is
-## doing already (Casper: "same with bell, plasma having the same animation").
+## doing already.
 func _stand_clip(m: Man) -> String:
 	if m.place.kind == "console" and m.doing in [STAY, TURN, SETTLE] and not m.held and m.look == Vector3.INF:
 		return CONSOLE
-	# (first of all: with his rifle in his hands that's the only way he stands.
-	# Casper on Soi: "he only does that animation if hes not holding his rifle")
+	# (first of all: with his rifle in his hands that's the only way he stands)
 	if armed(m) or (m.life.get("watch", false) and m.place == m.post and not on):
 		return CrewRifle.WATCH
 	var sad: String = hurt_or_sad(m.id)

@@ -2,17 +2,16 @@ class_name SideStories
 extends RefCounted
 ## The side stories' front door: what is due, what is said, what plays. Each
 ## has a script of its own:
-##   Emberwake   Sergeant Hunker's, and the Venator in it (Casper, Dec 26)
-##   Soi         Corporal Soi's, and the 496th on Mygeeto (Casper, Dec 26)
-##   Ridge       Lieutenant Rook's, on Mimban (Casper, Dec 28)
-##   Beside      the fights beside another regiment (v0.89)
+##   Emberwake   Sergeant Hunker's, and the Venator in it
+##   Soi         Corporal Soi's, and the 496th on Mygeeto
+##   Ridge       Lieutenant Rook's, on Mimban
+##   Beside      the fights beside another regiment
 ## They wait until the chip story's hunt has begun (ChipStory step "hunt" or
 ## later), so the opening and the scan aren't crowded; what Hunker tells you in
 ## the cockpit doesn't have to.
 ##
-## "Helping them opens links with the 496th." (Casper, Dec 21) What is Soi's
-## alone is that link: the 496th share what they see every LINK_TURNS turns
-## once Jygat has been held.
+## What is Soi's alone is the link with the 496th: they share what they see every
+## LINK_TURNS turns once Jygat has been held.
 ##
 ## Game.sides = {"ember": {...}, "soi": {...}, "ridge": {...}, "hunt_turn": n}
 

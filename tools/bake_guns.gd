@@ -1,11 +1,9 @@
 extends "res://tools/bake_moves.gd"
-## Off the wall, a move for each gun that isn't a carbine (v0.150; Casper, Dec
-## 23: "I want animations for each of these on what it would look like walking
-## running crouching firing grabbing off the wall and in cutscenes"). For
-## tools/bake_free.gd ("gun/<name>" in its table), saved as
-## assets/anims/guns.res. "shuttle/rack_grab" is the carbine's; these start
-## the way it does (in on the left boot, out of a last step), so that a scene
-## can put any of them in its place.
+## Off the wall, a move for each gun that isn't a carbine. For tools/bake_free.gd
+## ("gun/<name>" in its table), saved as assets/anims/guns.res.
+## "shuttle/rack_grab" is the carbine's; these start the way it does (in on the
+## left boot, out of a last step), so that a scene can put any of them in its
+## place.
 ##
 ## Notes: "grab" when it leaves the wall, "rack" / "rack_l" where it hangs till
 ## then, "gun" / "gun_l" where it is every 1/30 s after that (its grip, his own
@@ -281,12 +279,11 @@ static func through(line: Array, t: float) -> Transform3D:
 ## Two DC-17s, 1.5 s: one hand a pistol, his right a breath before his left:
 ## straight back off their rods, out past his sides and once round his fingers
 ## on the way ("spin", the left one at "spin_l"), and from there GunHold takes
-## them in over the back edges of his holsters ("away", "free"), butts behind his hips: his weight is on its
-## way to where he goes by then, and he is off ("leaves") while they still slide
-## in. "gun" is where his hands have them: only the pistols go round
-## (GunHold.twirl). (Casper: "hes hands do a full 360 snapping every bone in that
-## mans wrist, the animation is otherwise good except that the pistols ... land
-## not in his holsters".)
+## them in over the back edges of his holsters ("away", "free"), butts behind
+## his hips: his weight is on its way to where he goes by then, and he is off
+## ("leaves") while they still slide in. "gun" is where his hands have them:
+## only the pistols go round (GunHold.twirl), or his wrists would turn right
+## over with them.
 func grab_twin() -> Array:
 	notes["grab"] = 0.29
 	notes["grab_l"] = 0.34

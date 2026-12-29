@@ -1,10 +1,7 @@
 class_name Holonet
 extends RefCounted
-## Chime's holonet office (Casper, Dec 18: "move all the propaganda management
-## for worlds you control, and all the reputation related stuff ... give all
-## of this stuff to PTE Chime"). Commander Minks used to do this from the
-## planet panel; now Chime runs it from his console, with a proper office
-## screen (holonet_office.gd):
+## Chime's holonet office: propaganda and reputation on your worlds, run from his
+## console, with a proper office screen (holonet_office.gd):
 ##   - one-off visits on a world you hold (walk the markets, meet the
 ##     officials, a relief convoy), one at a time: the next one on the same
 ##     world has to wait a few hours,
@@ -19,12 +16,10 @@ extends RefCounted
 ## World state sits on the planet dictionary (saved with it): campaign,
 ## voice, calm_until, talk_cd, rep_log.
 ##
-## Winning a world over takes time (Casper, Dec 23: "Same with making
-## reputation harder on planets, in just the first i see the reputation screen
-## i can get it +60 with what stuff i have already"). With everything Chime has
-## and no patrol, your home world is Friendly after 9 hours (54 turns) and
-## Loyal after a day and a half, a world you've just taken is Friendly after
-## a little more than a day, sooner with a patrol.
+## Winning a world over takes time. With everything Chime has and no patrol,
+## your home world is Friendly after 9 hours (54 turns) and Loyal after a day and
+## a half, a world you've just taken is Friendly after a little more than a day,
+## sooner with a patrol.
 
 const WHO := "chime"
 

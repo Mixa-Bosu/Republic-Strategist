@@ -1,13 +1,11 @@
 class_name ContactJobs
 extends RefCounted
-## The work the four commanders have for you (contacts.gd). Casper, Dec 23:
-## "I want there to literally be two types of missions that are given, the
-## commanders could give you a mission where they want you to command it, and
-## they could give you another one where they just need to borrow some men for
-## a few days". And which regiment does what: "I'd like all armoured type
-## things to be linked to jobs with the 38th", the 496th where the weather is
-## at its worst, the 91st scouting, ambushes and "droid commanders and high
-## profile targets", the 50th jungles, swamps and "long dismounted tasks".
+## The work the four commanders have for you (contacts.gd), in two kinds: a
+## mission they want you to command, or some of your men they need to borrow for
+## a few days. Each regiment has its own sort: the 38th anything armoured, the
+## 496th where the weather is at its worst, the 91st scouting, ambushes, droid
+## commanders and high-profile targets, the 50th jungles, swamps and long tasks
+## on foot.
 ##
 ## COMMAND: a ground fight you lead, with two of their men along. "mission" is
 ## its Mission.KINDS row and "own" what it says and does differently; "men" who

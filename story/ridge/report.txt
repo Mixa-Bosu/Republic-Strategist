@@ -1,6 +1,6 @@
-# Lieutenant Rook's story: Vale reads the old report from the ridge out (scene 1
-# of the script Casper read and passed on Dec 28). Rook goes back to his lockers
-# after it, and that's where you find him.
+# Lieutenant Rook's story: Vale reads the old report from the ridge out
+# (scene 1). Rook goes back to his lockers after it, and that's where you find
+# him.
 [place ship command nomap]
 [view room only]
 [music haze 4]

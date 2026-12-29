@@ -10,7 +10,7 @@ extends RefCounted
 ## Map units: the field is 3000 x 2000. The attacker arrives at the top, the
 ## planet (if any) sits below the bottom edge with its orbit zone in front.
 ##
-## v0.22 space overhaul (Casper):
+## The fight:
 ## - Separatist worlds are Loose, Medium or Heavy (DefenceTiers), so fights
 ##   run about 1-2, 2-3 or up to 6 hours.
 ## - Medium and capital ships have hardpoints (shield generator, hangar,
@@ -22,7 +22,7 @@ extends RefCounted
 ## - Auto: a commander moves your ships, picks targets and fires abilities.
 ##   Off: your orders only (ships still shoot what's in range).
 ##
-## v0.23 space overhaul, part 2 (Casper): fighter squadrons.
+## Fighter squadrons:
 ## - A squadron is one unit, a cluster of craft (stats "craft"). Its hull is
 ##   the whole cluster's: as it drops, craft are lost one by one and its
 ##   firepower drops with them (craft_left).
@@ -52,7 +52,7 @@ const RESCUE_RANGE := 90.0
 const CMD_EVERY := 30.0            # seconds between a commander's decisions
 const PRECISION := 0.85            # aimed fire at a hardpoint: a bit less damage overall
 const WRECK_ODDS := 0.4            # a downed Separatist frigate/capital drifts instead of blowing up
-## "Take prizes" (part 6): your gunners aim to cripple big droid ships instead
+## "Take prizes": your gunners aim to cripple big droid ships instead
 ## of destroying them, so they can be boarded. Nearly every one of them then
 ## ends up adrift, but finishing a ship carefully takes longer.
 const PRIZE_FIRE_ODDS := 0.9       # ... with the order on
@@ -65,12 +65,11 @@ const FLAG_TOUGH := 1.5            # flagships: half as tough again
 const SCREEN_RANGE := 700.0        # escorts this close shield their flagship
 const SCREEN_PER := 0.15           # damage kept off the flagship per escort (max 60%)
 
-## Elbow room (Casper, v0.30: "I want the ships in the space battle to stay
-## further apart... sometimes it's too close and it becomes way too
-## cluttered"). Ships ease apart until they have SPACING map units between
-## them for every point of size (two Venators: about 340, a little under a
-## Venator's length). Ships of opposite sides may close to SPACING_FOES of
-## that. The smaller ship gives way; stations and wrecks don't move at all.
+## Elbow room: ships too close together clutter the map. They ease apart until
+## they have SPACING map units between them for every point of size (two
+## Venators: about 340, a little under a Venator's length). Ships of opposite
+## sides may close to SPACING_FOES of that. The smaller ship gives way; stations
+## and wrecks don't move at all.
 const SPACING := 150.0
 const SPACING_FOES := 0.7
 const SQ_SPACING := 135.0       # squadrons of the same side keep this far apart
@@ -99,7 +98,7 @@ const SHIPS := {
 	"vwing":     {"name": "V-wing squadron", "cls": "fighter", "hull": 560, "shield": 0, "dph": 660, "range": 230, "speed": 18.0, "size": 0.14, "fighter": true, "craft": 8, "dogfight": 1.75, "strike": 0.35},
 	"ywing":     {"name": "Y-wing bomber squadron", "cls": "fighter", "hull": 960, "shield": 0, "dph": 480, "range": 240, "speed": 9.0, "size": 0.2, "fighter": true, "bomber": true, "craft": 4, "dogfight": 0.5},
 	"battery":   {"name": "Orbital battery", "cls": "station", "hull": 4000, "shield": 1500, "dph": 900, "range": 800, "speed": 0.0, "size": 0.5, "track": 1.0},
-	# Orbital defences (part 4): either side can have them, none of them move.
+	# Orbital defences: either side can have them, none of them move.
 	# pieces = a cluster that loses one model at a time (like a squadron's
 	# craft). track = how well its guns follow fighters. ion = strips shields
 	# only. relay = the fire-control satellite. ion_gun = the planetary cannon.
@@ -134,10 +133,9 @@ const SHIPS := {
 		"hp": ["shield", "guns", "engines", "bridge"]},
 }
 
-## Hardpoints on medium and capital ships (Casper: "target shields, hangars,
-## guns, engines or the bridge on big ships"). frac = share of the hull it
-## has as its own health. at = where it sits on the hull (x across, y up,
-## z along the ship, in ship lengths; +z is the bow).
+## Hardpoints on medium and capital ships: shields, hangars, guns, engines or the
+## bridge. frac = share of the hull it has as its own health. at = where it sits
+## on the hull (x across, y up, z along the ship, in ship lengths; +z is the bow).
 const HP := {
 	"shield": {"name": "Shield generator", "icon": "hp_shield", "frac": 0.18, "at": [Vector3(0, 0.16, 0.05)],
 		"about": "If destroyed: shields gone for good"},
@@ -160,10 +158,9 @@ const HP_SPOTS := {
 	},
 }
 
-## Squadrons a carrier can ready (Casper, v0.23): pick one, pay supplies, the
-## deck crews "cook" it (pilots to their ships, fuelling, arming) and it
-## launches as one cluster. prep = seconds on the deck. needs = the module
-## the carrier must have fitted.
+## Squadrons a carrier can ready: pick one, pay supplies, the deck crews "cook"
+## it (pilots to their ships, fuelling, arming) and it launches as one cluster.
+## prep = seconds on the deck. needs = the module the carrier must have fitted.
 const SQUADRONS := {
 	"arc170": {"short": "ARC-170", "role": "Heavy fighter", "supplies": 8, "prep": 600.0,
 		"about": "Craft: 4. All-round, tail gunners."},
@@ -191,7 +188,7 @@ const DOCK_RANGE := 70.0           # a squadron this close to its carrier lands
 ## can't follow them, gunboats and corvettes can. Point defence (the flak
 ## ability) makes it four times better. A ship with its own "track" in SHIPS
 ## uses that instead: Republic warships and orbital batteries carry proper
-## point-defence crews (v0.30, after droid swarms proved near unkillable).
+## point-defence crews, or droid swarms would be near unkillable.
 const TRACKING := {"capital": 0.15, "station": 0.3, "medium": 0.3, "small": 0.9}
 ## AUTO pulls a badly hurt ship out of the line at this much hull, and your
 ## last big ship in an attack sooner still, taking the fleet with her: a
@@ -205,14 +202,14 @@ const ODDS_EVEN := 0.8
 const ODDS_BAD := 0.6
 const SQ_REFUND := 0.5             # supplies back for a squadron you stand down (by craft left)
 const SQ_NAMES := ["Blue", "Gold", "Red", "Green", "Grey", "Amber", "Cobalt", "Lancer", "Talon", "Ember", "Javelin", "Kestrel"]
-## A carrier's own squadron (Casper, v0.23.1): it keeps its name from battle
-## to battle and earns ranks. Each rank is worth this much firepower and
-## toughness; a full roster of your own Pilot clones is worth WING_PILOTS more.
+## A carrier's own squadron: it keeps its name from battle to battle and earns
+## ranks. Each rank is worth this much firepower and toughness; a full roster of
+## your own Pilot clones is worth WING_PILOTS more.
 const WING_RANKS := [[0, "Green"], [6, "Blooded"], [15, "Veteran"], [30, "Ace"]]
 const WING_RANK_BONUS := 0.12
 const WING_PILOTS := 0.25
 const WING_NAMES := ["Dawn", "Ember", "Lantern", "Kestrel", "Vanguard", "Tempest", "Halo", "Corsair", "Anvil", "Wraith"]
-## A squadron that makes Ace earns a callsign (Casper, v0.26). Made up.
+## A squadron that makes Ace earns a callsign. Made up.
 const WING_CALLSIGNS := ["Stormcrows", "Nightjars", "Sunhawks", "Last Word", "Longshots", "Gravediggers", "Lucky Sevens",
 	"Hellions", "Wolfpack", "Lamplighters", "Ironsides", "Firebrands"]
 
@@ -340,7 +337,7 @@ func _republic_units(armies: Array, top: bool, formation := "line", layout := {}
 		var u := _unit(g.REPUBLIC, kind, pos, {"army_id": a.id, "name": a.name,
 			"rep_level": g.ship_rep_level(a), "doctrine": a.get("doctrine", "nearest")})
 		u.dph *= 1.0 + 0.15 * g.ship_rep_level(a)
-		# What her modules do (part 3): flat bonuses now, the rest is read
+		# What her modules do: flat bonuses now, the rest is read
 		# from u.fx when she fires and when she's hit.
 		var fx: Dictionary = g.ship_fx(a)
 		u.dph *= 1.0 + float(fx.get("dmg", 0.0))
@@ -380,7 +377,7 @@ func _enemy_layout(list: Array, top: bool) -> void:
 		row.sort_custom(func(x, y): return x.get("flag", false) and not y.get("flag", false))
 		# Middle out: the first (the flagship, if any) sits in the centre and
 		# the rest take turns left and right, each with the room its size
-		# needs (v0.30). A row that would run off the map starts a second line.
+		# needs. A row that would run off the map starts a second line.
 		var left := 0.0
 		var right := 0.0
 		var line := 0
@@ -408,7 +405,7 @@ func _enemy_layout(list: Array, top: bool) -> void:
 
 
 ## Starts (or joins) the space battle at a world. kind: siege, defence,
-## clash, scout, or relief (part 5: you hold the orbit of a world you're
+## clash, scout, or relief (you hold the orbit of a world you're
 ## still taking, and a Separatist fleet arrives to win it back).
 func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictionary:
 	if g.battles.has(pid):
@@ -452,8 +449,8 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 			var e: Dictionary = a.ships[i]
 			var extra := {"army_id": a.id, "ship_slot": i, "flag": e.get("flag", false)}
 			if e.has("story"):
-				# Hunker's Emberwake (v0.52): she has a name, never runs, and
-				# stays in one piece when she's beaten.
+				# Hunker's Emberwake: she has a name, never runs, and stays in one
+				# piece when she's beaten.
 				extra.story = String(e.story)
 				extra.name = String(e.get("ship_name", "Emberwake"))
 			var u := _enemy_unit(a.faction, e.kind, Vector2.ZERO, int(e.get("xp", 0)), extra)
@@ -496,11 +493,11 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 	return b
 
 
-## Who came with whom (v0.46.3; Casper): the ships of one fleet move are a
-## "wave", and a ship that came on her own is a wave of one. The battle's
-## opening cutscene shows wave 0, the biggest, and every other wave gets a
-## cutscene of its own (CineShots.wave_scenes). Ships on station when the
-## enemy arrives (`together`) are all wave 0.
+## Who came with whom: the ships of one fleet move are a "wave", and a ship that
+## came on her own is a wave of one. The battle's opening cutscene shows wave 0,
+## the biggest, and every other wave gets a cutscene of its own
+## (CineShots.wave_scenes). Ships on station when the enemy arrives (`together`)
+## are all wave 0.
 func _tag_waves(b: Dictionary, together: bool) -> void:
 	var groups := {}
 	for u in b.units:
@@ -544,7 +541,7 @@ func _join_wave(b: Dictionary, a: Dictionary) -> int:
 	return top + 1
 
 
-## A world's orbital defences as battle units (part 4). Yours: whatever is
+## A world's orbital defences as battle units. Yours: whatever is
 ## built and assembled in its orbit slots, plus a planetary ion cannon on the
 ## surface. Theirs: what the world's defence tier rolled.
 func _orbital_units(pid: String, side: String) -> Array:
@@ -677,7 +674,7 @@ func start_pirates(a: Dictionary, enc: Dictionary) -> Dictionary:
 	return b
 
 
-# ================================================================ squadrons and flight decks (v0.23)
+# ================================================================ squadrons and flight decks
 
 ## Craft still flying in a squadron (0 for anything that isn't one).
 static func craft_left(u: Dictionary) -> int:
@@ -773,9 +770,8 @@ func hangar_free(b: Dictionary, u: Dictionary) -> int:
 	return int(u.hangar.bays) - squadrons_out(b, u).size() - u.hangar.queue.size()
 
 
-## The hangar as it is for Hunker's lesson: ARC-170s on loan, and nothing to
-## pay for them (Casper: "keep the ARC-170s in the first mission just for
-## information purposes and hunker teaching you about it").
+## The hangar as it is for Hunker's lesson: ARC-170s on loan, and nothing to pay
+## for them. They're only there for him to teach you about flight decks.
 func lend_fighters(b: Dictionary) -> void:
 	b.loan = true
 	for u in b.units:
@@ -1063,7 +1059,7 @@ func _hangar_ai(b: Dictionary, u: Dictionary) -> void:
 			return
 
 
-# ================================================================ admirals (v0.23)
+# ================================================================ admirals
 
 ## A named admiral takes the flagship and bends the battle to their trait.
 func _apply_admiral(b: Dictionary, adm: Dictionary) -> void:
@@ -1098,8 +1094,8 @@ func _apply_admiral(b: Dictionary, adm: Dictionary) -> void:
 	_apply_grudge(b, adm, flag)
 
 
-## An admiral who got away from you once has thought about why they lost
-## (Casper, v0.23.1): they bring a counter to the way you won.
+## An admiral who got away from you once has thought about why they lost: they
+## bring a counter to the way you won.
 func _apply_grudge(b: Dictionary, adm: Dictionary, flag: Dictionary) -> void:
 	var gr: Dictionary = g.admiral_grudge.get(adm.id, {})
 	if gr.is_empty() or b.get("test", false):
@@ -1167,9 +1163,9 @@ func admiral_of(b: Dictionary) -> Dictionary:
 
 # ================================================================ win goals
 
-## Any one of these wins the space stage (Casper): kill their flagship, hold
-## orbit, or drop the planet's shield. When they attack one of your worlds,
-## they win by holding your orbit; you win by breaking their flagship.
+## Any one of these wins the space stage: kill their flagship, hold orbit, or
+## drop the planet's shield. When they attack one of your worlds, they win by
+## holding your orbit; you win by breaking their flagship.
 func _setup_goals(b: Dictionary, defending: bool) -> void:
 	var flag := {}
 	for u in b.units:
@@ -1284,11 +1280,10 @@ func _rout(b: Dictionary, side: String, why: String) -> void:
 
 # ================================================================ running
 
-## A battle lasts a quarter of an hour at the very most, in real minutes on
-## your clock (Casper: "these space battles take too long, lets make them last
-## a maximum of 15 minutes"). Most are over in three to eight. One that runs
-## long speeds up by itself, however slow the war is set, and at LIMIT the
-## side that is losing breaks off. A paused battle doesn't count.
+## A battle lasts a quarter of an hour at the very most, in real minutes on your
+## clock. Most are over in three to eight. One that runs long speeds up by
+## itself, however slow the war is set, and at LIMIT the side that is losing
+## breaks off. A paused battle doesn't count.
 const LIMIT := 14.0 * 60.0
 ## [real seconds into the battle, game seconds a second it runs at, at least].
 const PACE := [[240.0, 0.0], [360.0, 40.0], [600.0, 40.0], [720.0, 70.0]]
@@ -1381,7 +1376,7 @@ func advance_all(until: float) -> void:
 			# Developer test battles keep their own clock, and it can run
 			# faster than the war clock (the SPEED button on the battle map).
 			# So does the space tutorial over Anaxes (Prologue).
-			# On real seconds of play, not the war's clock (v0.48).
+			# On real seconds of play, not the war's clock.
 			var now_real: float = g.play_secs
 			var seen: float = float(b.get("seen", now_real))
 			var real := maxf(0.0, now_real - seen)
@@ -1481,10 +1476,10 @@ func hp_down(u: Dictionary, k: String) -> bool:
 	return hp_working(u, k) < hp_total(u, k)
 
 
-## Ships that are too close ease apart (v0.30, see SPACING). The smaller
-## one gives way more; what can't move (stations, wrecks, a ship with dead
-## engines or stunned by an ion cannon) stays put and the other goes round.
-## Squadrons only keep clear of their own side's squadrons.
+## Ships that are too close ease apart (see SPACING). The smaller one gives way
+## more; what can't move (stations, wrecks, a ship with dead engines or stunned
+## by an ion cannon) stays put and the other goes round. Squadrons only keep
+## clear of their own side's squadrons.
 func _separate(b: Dictionary, dt: float) -> void:
 	if b.get("no_sep", false):
 		return   # (balance sims compare with and without)
@@ -1614,7 +1609,7 @@ func _auto(b: Dictionary) -> bool:
 
 func step(b: Dictionary, dt: float) -> void:
 	var now: float = b.last + dt
-	# Fire-control relays (part 4): a side with one alive hits harder.
+	# Fire-control relays: a side with one alive hits harder.
 	b.relay_rep = false
 	b.relay_foe = false
 	for u in b.units:
@@ -1704,7 +1699,7 @@ func step(b: Dictionary, dt: float) -> void:
 
 
 func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
-	# Where she is (part 4): in the rocks, in the gas, or hit by an ion bolt.
+	# Where she is: in the rocks, in the gas, or hit by an ion bolt.
 	var terr: Array = b.get("terrain", [])
 	var mods: Dictionary = u.get("fx", {})
 	u.in_rock = not terr.is_empty() and ST.at(terr, u.pos, "asteroids")
@@ -1855,8 +1850,8 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 	_fire(b, u, foes, dt)
 
 
-## She has done what she was told: on to the next stop of her route (v0.68),
-## or `rest` when that was the last.
+## She has done what she was told: on to the next stop of her route, or `rest`
+## when that was the last.
 func _next_order(u: Dictionary, rest: Dictionary) -> void:
 	var then: Array = u.order.get("then", [])
 	if then.is_empty():
@@ -1883,7 +1878,7 @@ func reach(u: Dictionary) -> float:
 	return float(u.range)
 
 
-## The planetary ion cannon (part 4): every few minutes, one bolt at the
+## The planetary ion cannon: every few minutes, one bolt at the
 ## biggest hostile ship in reach. It does no damage: her shields drop and she
 ## is dead in space for a minute. Ion-hardened circuits halve both.
 func _ion_cannon(b: Dictionary, u: Dictionary) -> void:
@@ -2001,7 +1996,7 @@ func _fire(b: Dictionary, u: Dictionary, foes: Array, dt: float) -> void:
 	if fighter or stats(u.kind).get("mine", false):
 		dmg *= 1.0 - float(tfx.get("pd", 0.0))
 	dmg *= 1.0 - float(tfx.get("ecm", 0.0))
-	# Terrain and orbital defences (part 4): rocks get in the way of guns
+	# Terrain and orbital defences: rocks get in the way of guns
 	# firing into a field from outside, and a fire-control relay sharpens
 	# everyone's aim on its side.
 	if target.get("in_rock", false) and not u.get("in_rock", false) and not fighter:
@@ -2042,7 +2037,7 @@ func _hit(b: Dictionary, src: Dictionary, target: Dictionary, dmg: float, aim: i
 	# Ion cannons strip shields faster: each point of their damage takes off
 	# more shield, so less of the volley is wasted on it.
 	var ion: float = maxf(1.0, float(src.get("fx", {}).get("vs_shield", 1.0)))
-	# Ion mines (part 4) only ever touch shields, three times as fast as guns.
+	# Ion mines only ever touch shields, three times as fast as guns.
 	var ion_only: bool = stats(String(src.get("kind", ""))).get("ion", false)
 	if ion_only:
 		ion = 3.0
@@ -2151,7 +2146,7 @@ func _downed(b: Dictionary, u: Dictionary) -> void:
 	if b.get("tutorial", false) and String(b.get("lesson", "")) != "defence":
 		odds = 1.0   # the space tutorial always leaves her to board
 	if u.has("story"):
-		odds = 1.0   # the Emberwake is there to be boarded (v0.52)
+		odds = 1.0   # the Emberwake is there to be boarded
 	if u.side != g.REPUBLIC and is_big(u.kind) and not u.get("crippled", false) and randf() < odds:
 		u.hull = u.max_hull * 0.04
 		_cripple(b, u, "%s: disabled, adrift" % u.name)
@@ -2209,7 +2204,7 @@ func _move_toward(b: Dictionary, u: Dictionary, to: Vector2, dt: float) -> void:
 	var sp := speed_of(u)
 	if sp <= 0.0:
 		return
-	# Asteroid fields (part 4): big ships crawl inside one, and swing around
+	# Asteroid fields: big ships crawl inside one, and swing around
 	# it unless that's where they're headed. Navigation deflectors let them
 	# cut straight through.
 	var terr: Array = b.get("terrain", [])
@@ -2287,10 +2282,8 @@ func time_left(b: Dictionary) -> float:
 
 # ================================================================ commanders
 
-## AUTO (Casper: "if you press auto it will automatically do all this for
-## you"): a commander moves your ships, picks targets and hardpoints. Off,
-## your orders stand (ships still shoot what's in range). Offline it's
-## always on.
+## AUTO: a commander moves your ships, picks targets and hardpoints. Off, your
+## orders stand (ships still shoot what's in range). Offline it's always on.
 ## Fighting weight of one ship for the pre-battle read (see `odds`):
 ## [toughness, firepower]. Fighters count for what they do to ships.
 func _weight(kind: String, hull_frac := 1.0, lvl := 0, flag := false) -> Array:
@@ -2316,10 +2309,10 @@ func _weight(kind: String, hull_frac := 1.0, lvl := 0, flag := false) -> Array:
 	return [hp, dph]
 
 
-## A rough read on a siege before it starts (v0.30): the ships you would
-## bring against the guard fleet and what the world has in orbit. Returns {}
-## when their fleet isn't known, otherwise {ratio, word, text, col}:
-## ratio above 1 is in your favour. It is a pilot's guess, not a promise.
+## A rough read on a siege before it starts: the ships you would bring against
+## the guard fleet and what the world has in orbit. Returns {} when their fleet
+## isn't known, otherwise {ratio, word, text, col}: ratio above 1 is in your
+## favour. It is a pilot's guess, not a promise.
 func odds(pid: String, ships: Array) -> Dictionary:
 	if not g.planets.has(pid) or not g.knows_ships(pid):
 		return {}
@@ -2447,7 +2440,7 @@ func _commander_rep(b: Dictionary, now: float) -> void:
 		# breaks off while she can still make the jump, and the fleet goes
 		# with her. (Defending a world, she stays: there is nowhere better.)
 		# Holding the orbit of a world that isn't yours yet counts as away
-		# from home too (a relief battle, part 5).
+		# from home too (a relief battle).
 		if (attacking or b.get("kind", "") == "relief") and is_big(u.kind) and big.size() == 1 and (u.has("army_id") or b.get("test", false)) \
 				and u.hull < u.max_hull * PULL_OUT_LAST and not b.get("no_pull_out", false):
 			if o != "retreat":
@@ -2564,7 +2557,7 @@ func _hp_index(u: Dictionary, k: String) -> int:
 	return -1
 
 
-# ================================================================ Hunker's calls (part 5)
+# ================================================================ Hunker's calls
 #
 # Every 30 to 60 minutes of a battle over a world, Sgt Hunker radios a
 # situation with two or three choices (the words are in
@@ -3043,8 +3036,8 @@ func _finish(b: Dictionary) -> void:
 	b.pods.clear()
 	RankRules.settle()
 	# Separatist wrecks. Frigates and capital ships of the droid navy stay
-	# adrift over the world to be boarded (part 6); anything else is stripped
-	# by salvage crews on the spot, as before.
+	# adrift over the world to be boarded; anything else is stripped by salvage
+	# crews on the spot.
 	if won:
 		var cr := 0
 		var sup := 0
@@ -3145,9 +3138,9 @@ func _finish(b: Dictionary) -> void:
 
 
 
-## Ship of the battle (Casper, v0.23): the ship of yours that did the most
-## (damage dealt, its squadrons' included, plus the ships it finished) gets
-## extra reputation and a mention. Needs at least two of your ships there.
+## Ship of the battle: the ship of yours that did the most (damage dealt, its
+## squadrons' included, plus the ships it finished) gets extra reputation and a
+## mention. Needs at least two of your ships there.
 func _award(b: Dictionary, won: bool, result: Dictionary) -> void:
 	if not won:
 		return
@@ -3240,7 +3233,7 @@ func _admiral_fate(b: Dictionary, won: bool, result: Dictionary) -> void:
 			g.admiral_fate(adm.id, "dead", b)
 	elif f.get("crippled", false) and won and _prize_ok(b, f):
 		# Still aboard the drifting flagship: yours if a boarding party gets to
-		# the bridge before the escape pods are away (part 6).
+		# the bridge before the escape pods are away.
 		f.admiral_aboard = true
 		result.lines.append("%s is still aboard the flagship. Board before the pods launch." % adm.name)
 	elif f.get("crippled", false) and won:

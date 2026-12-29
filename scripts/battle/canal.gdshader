@@ -1,6 +1,6 @@
 shader_type spatial;
-// The water of a town's canal (v0.118, CityView): it slides along between its
-// walls, a skin of light on it and scum by the stones. `heat` makes it lava.
+// The water of a town's canal (CityView): it slides along between its walls, a
+// skin of light on it and scum by the stones. `heat` makes it lava.
 
 uniform vec3 deep = vec3(0.012, 0.04, 0.05);
 uniform vec3 shallow = vec3(0.05, 0.12, 0.13);

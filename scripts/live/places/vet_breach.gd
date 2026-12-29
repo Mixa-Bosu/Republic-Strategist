@@ -1,12 +1,6 @@
 extends "res://scripts/live/places/vet_flat.gd"
-## Out of the flat (Casper, Dec 25: "when we leave the apartment door, much like
-## the Nu class shuttle animation I would like a breaching animation where they
-## open the door and walk out rifles pointed up", and Dec 28: "When they breach
-## out of the flat I want there to be some idle fire and the troopers dash to
-## cover, and they dont pose up at the door at the same time, make it look
-## natural by having their timing off. And then when they take cover it cuts to
-## the combat"): the flat as the floor part left it, and the real landing
-## outside its door (VetBreachLanding).
+## Out of the flat, a breach under fire: the flat as the floor part left it, and
+## the real landing outside its door (VetBreachLanding).
 ##
 ##   [place vet_breach]
 ##   [view seat you_eyes only]     your eyes; the place walks you
@@ -18,9 +12,9 @@ extends "res://scripts/live/places/vet_flat.gd"
 ## are shot at through it. The first one waits for a gap and runs for the sofa,
 ## and shoots over it while the other one runs for the armchair. You are in the
 ## doorway by then. As he gets down something hits the frame by your head. The
-## fight on the landing begins with both of them where
-## they are (VetLanding.START): the view goes up out of your eyes into it, in one
-## shot (VetRise).
+## fight on the landing begins with both of them where they are
+## (VetLanding.START): the view goes up out of your eyes into it, in one shot
+## (VetRise). No two of them move in step.
 
 const Landing := preload("res://scripts/veteran/vet_breach_landing.gd")
 const EYES := 1.57

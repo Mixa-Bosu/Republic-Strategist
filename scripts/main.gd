@@ -9,11 +9,11 @@ const TUTORIAL_END := "res://story/tutorial_end.txt"
 const ARRIVAL := "res://story/arrival.txt"
 const VICTORY := "res://story/victory.txt"
 const DEFEAT := "res://story/defeat.txt"
-# The opening (Prologue in scripts/prologue.gd), Casper's chip story (Dec 21):
-# v0.49 the rescue, High Command's call and the Bastion's loss.
+# The opening (Prologue in scripts/prologue.gd), the chip story: the rescue,
+# High Command's call and the Bastion's loss.
 const OPENING := "res://story/chip/opening.txt"
 const SABOTAGE := "res://story/chip/sabotage.txt"
-# v0.50, Anaxes: the call, the supply shuttle, the retaliation, Anaxes free.
+# Anaxes: the call, the supply shuttle, the retaliation, Anaxes free.
 const OUTPOST_END := "res://story/chip/outpost_end.txt"
 const COMMS := "res://story/chip/comms.txt"
 const RUNNER := "res://story/chip/runner.txt"
@@ -46,9 +46,9 @@ var _help: PanelContainer
 var _help_text: RichTextLabel
 var hail: Control
 var brig: Control
-var calls: Control           # Hunker's call (space overhaul part 5)
-var threats: ThreatCall      # a droid admiral's threat before a space battle (v0.98)
-var prizes: Control          # ships adrift: board, dice or strip (space overhaul part 6)
+var calls: Control           # Hunker's call
+var threats: ThreatCall      # a droid admiral's threat before a space battle
+var prizes: Control          # ships adrift: board, dice or strip
 var report: BattleReport      # the short report after a fight
 var promotion: PromotionView  # and whoever moved up a rank in it
 var thanks: ThanksScreen      # the end of the story as far as it is written
@@ -57,8 +57,8 @@ var plan: OpPlan              # who does which job in a mission with several det
 var _prize_fresh := false    # a ship was left adrift while you watched the space battle
 var _alert: PanelContainer
 var _landing_pick: OptionButton
-var system_menu: SystemMenu   # save, load, exit (v0.48)
-var credits_view: CreditsView # who made what, from the title screen (v0.117)
+var system_menu: SystemMenu   # save, load, exit
+var credits_view: CreditsView # who made what, from the title screen
 var _ui: Control
 var _title: TitleScreen
 var _title_note: Label
@@ -78,7 +78,7 @@ var soi_run: SoiRun         # Corporal Soi's story on Mygeeto, while it plays
 var cold_pick: ColdPick     # who comes down to Umbara
 var cold_run: ColdRun       # ... and the hunt for General Renn while it plays
 var ridge_run: RidgeRun     # ... and what Lt. Rook tells you about Mimban
-var _warm: RoomWarm        # the note while the ship is got ready (v0.81)
+var _warm: RoomWarm        # the note while the ship is got ready
 
 
 func _ready() -> void:
@@ -107,7 +107,7 @@ func _ready() -> void:
 	room.patrol_requested.connect(_open_planet.bind("patrol"))
 	room.build_requested.connect(_open_planet)
 	room.relief_requested.connect(_call_relief)
-	# Transmissions wait while a full-screen panel covers the map (v0.19).
+	# Transmissions wait while a full-screen panel covers the map.
 	room.covered = func() -> bool:
 		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, thanks, plan, muster, vet_pick, cold_pick, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
@@ -175,7 +175,7 @@ func _ready() -> void:
 	armoury.hide()
 	_ui.add_child(armoury)
 	armoury.ship_requested.connect(_open_ship)
-	# Pte Vale's research desk (space overhaul, part 3).
+	# Pte Vale's research desk.
 	research = preload("res://scripts/research_view.gd").new()
 	research.hide()
 	_ui.add_child(research)
@@ -200,7 +200,7 @@ func _ready() -> void:
 	logistics.hide()
 	_ui.add_child(logistics)
 	room.logistics_requested.connect(func(): logistics.open())
-	# The brig: a captured admiral waits for your decision (v0.23.1).
+	# The brig: a captured admiral waits for your decision.
 	brig = preload("res://scripts/brig_panel.gd").new()
 	brig.hide()
 	_ui.add_child(brig)
@@ -209,8 +209,8 @@ func _ready() -> void:
 		# Only pop up over the command room; otherwise the Brig button waits.
 		if room.visible and not room.covered.call():
 			brig.open())
-	# Chime's holonet office (Casper, Dec 18: all the world reputation and
-	# propaganda is his job now, not Minks's).
+	# Chime's holonet office: all the world reputation and propaganda is his job,
+	# not Minks's.
 	office = HolonetOffice.new()
 	office.hide()
 	_ui.add_child(office)
@@ -222,7 +222,7 @@ func _ready() -> void:
 	office.focus_requested.connect(func(pid):
 		office.close()
 		room.fly_to(pid))
-	# The regiments' commanders, on the terminal behind Chime (Dec 23).
+	# The regiments' commanders, on the terminal behind Chime.
 	channels = RegimentOffice.new()
 	channels.hide()
 	_ui.add_child(channels)
@@ -241,17 +241,17 @@ func _ready() -> void:
 	high_command.focus_requested.connect(func(pid):
 		high_command.close()
 		room.fly_to(pid))
-	# Hunker's calls (part 5): a decision in a space battle, as a transmission.
+	# Hunker's calls: a decision in a space battle, as a transmission.
 	calls = preload("res://scripts/space/call_panel.gd").new()
 	calls.hide()
 	_ui.add_child(calls)
 	room.call_requested.connect(func(): calls.open())
 	space_view.call_requested.connect(func(k: String): calls.open(k))
-	# A droid admiral's threat on an open channel, before the shooting (v0.98).
+	# A droid admiral's threat on an open channel, before the shooting.
 	threats = ThreatCall.new()
 	threats.map = space_view
 	_ui.add_child(threats)
-	# Prizes (part 6): crippled ships adrift, as a transmission from Hunker.
+	# Prizes: crippled ships adrift, as a transmission from Hunker.
 	prizes = preload("res://scripts/space/prize_panel.gd").new()
 	prizes.hide()
 	_ui.add_child(prizes)
@@ -372,8 +372,7 @@ func _ready() -> void:
 
 	_build_title()
 	_build_prompt()
-	# The game menu (v0.48): save, load, exit. Esc on foot, the title's
-	# Load tile.
+	# The game menu: save, load, exit. Esc on foot, the title's Load tile.
 	vet_pick = VetPick.new()
 	_ui.add_child(vet_pick)
 	vet_pick.picked.connect(func(a: Dictionary, b: Dictionary): Veteran.take(a, b))
@@ -398,17 +397,17 @@ func _ready() -> void:
 	system_menu.sync_requested.connect(func(): room.import_requested.emit())
 	system_menu.dev_requested.connect(func(): room.dev_requested.emit())
 	# The war's clock only runs while the map or a space battle is on screen
-	# with nothing over it (v0.48; Casper: "not real time").
+	# with nothing over it.
 	Game.screen_blocked = _clock_blocked
 	Game.fight_blocked = _fight_blocked
-	# The crew's lines go in a dialogue box, when the hub is free (v0.54).
+	# The crew's lines go in a dialogue box, when the hub is free.
 	Game.speak.connect(func(who: String, text: String, title: String):
 		var e := [who, text, title]
 		if _speak_q.has(e) or (dialogue.visible and dialogue._id == who and dialogue._talk.get("id", "") == "chat"):
 			return   # the same line twice (a second click on a locked jump)
 		_speak_q.append(e)
 		_speak_next())
-	# The squad pick at the gunship, when a mission waits there (v0.105.1).
+	# The squad pick at the gunship, when a mission waits there.
 	muster = MusterPanel.new()
 	_ui.add_child(muster)
 	muster.door_from = func() -> Vector2: return room.gunship_door
@@ -457,8 +456,8 @@ func _ready() -> void:
 	get_window().files_dropped.connect(func(files: PackedStringArray):
 		if files.size() > 0:
 			_link_tracker(files[0]))
-	# The title's music from the moment the game opens (v0.55: it only
-	# played after "Exit to title screen", so a fresh start was silent).
+	# The title's music from the moment the game opens, not only after "Exit to
+	# title screen".
 	if _title != null and _title.visible:
 		Sfx.scene_music("title", "music_menu")
 
@@ -477,8 +476,8 @@ func talk_to(id: String, where := "") -> void:
 	dialogue.open(id, where)
 
 
-## New campaign: without a linked tracker, say what that means first
-## (Casper, Dec 18), then pick a difficulty.
+## New campaign: without a linked tracker, say what that means first, then
+## pick a difficulty.
 func new_game() -> void:
 	if Game.tracker_path == "" or not FileAccess.file_exists(Game.tracker_path):
 		_ask_no_tracker()
@@ -558,8 +557,8 @@ func _outpost_is_ours() -> void:
 		_play_night())
 
 
-## The first night on Anaxes (v0.164): Minks's book of names, and seven of them
-## in pencil. Then the hub opens.
+## The first night on Anaxes: Minks's book of names, and seven of them in
+## pencil. Then the hub opens.
 func _play_night() -> void:
 	if not Pods.night_due():
 		_enter_room(true)
@@ -579,9 +578,8 @@ func _after_opening() -> void:
 
 
 ## The Bastion is lost, and the Mixoo-1 comes down on Anaxes: the outpost.
-## The hub opens aboard her, the lift is free, and the gunship waits in the
-## hangar (v0.105.1; Casper, Dec 22: "after talking to Minks, unlock the
-## elevator and go to the hangar to get the squad ready").
+## The first mission leaves from the camp (_camp_go); without the cutscenes the
+## hub opens aboard her, the lift is free, and the gunship waits in the hangar.
 func _play_sabotage() -> void:
 	Prologue.state().due = ""
 	_play_story(SABOTAGE, func():
@@ -591,14 +589,11 @@ func _play_sabotage() -> void:
 		_camp_go())
 
 
-## The first mission leaves from the camp itself (Casper, Dec 25: "The
-## soldiers also then walk off and then we cut to being on board with an
-## LAAT? For the starting mission here can we make it so that the LAAT is on
-## the ground and we just load up and do the cutscene from there?"): the
-## gunship stands on the sand by the camp, the rescue team runs aboard, she
-## lifts out of the canyon, and the ride and the fight follow as they do out
-## of the hangar. Without the cutscenes it is the hub and the pick at the
-## gunship (a lost fight and a save from here come back that way too).
+## The first mission leaves from the camp itself: the gunship stands on the
+## sand by the camp, the rescue team runs aboard, she lifts out of the canyon,
+## and the ride and the fight follow as they do out of the hangar. Without the
+## cutscenes it is the hub and the pick at the gunship (a lost fight and a save
+## from here come back that way too).
 func _camp_go() -> void:
 	var teams: Array = Muster.teams()
 	var party: Array = []
@@ -693,11 +688,10 @@ func _fly_down(party: Array, team: String, pid: String, begin: Callable) -> void
 		_drop_in(party, String(Game.planets[pid].name), begin, pid, CineLaat.style() == "full"))
 
 
-## The loading scene (v0.105.1; Casper: "the commander of the detachment
-## waving the troopers into the screen where they come running onto the LAAT
-## and the LAAT takes off out of the ship"): `party` in the ship's own
-## hangar, then `more` shots, then `then` behind the last frame. veil: the
-## colour the last shot is lost in (the ride's cloud), or null for black.
+## The loading scene: the detachment's commander waves the troopers aboard the
+## LAAT and she takes off out of the ship. `party` in the ship's own hangar,
+## then `more` shots, then `then` behind the last frame. veil: the colour the
+## last shot is lost in (the ride's cloud), or null for black.
 func _embark(party: Array, team: String, more: Array, veil, then: Callable, scene := "ground", on_ground := "") -> void:
 	if party.is_empty() or cinematic == null or CineLaat.style() != "full":
 		then.call()
@@ -716,23 +710,19 @@ func _embark(party: Array, team: String, more: Array, veil, then: Callable, scen
 	cinematic.play(seq, team, "%d aboard" % mini(party.size(), CineLaat.SPOTS.size()), then)
 
 
-## A boarding party's loading scene (Casper, Dec 22: "the alarms will start
-## blaring ... the troopers grabbing their weapons off the wall ... the squad
-## leader rushing them onto the Nu Class shuttle ... a side profile view of
-## the ship as it flies through space, its at this point where the screen
-## will sit as long as it needs here to load" and then "the ship lands in the
-## enemy bay ... then we cut to combat"): the fight's files are read behind
-## the first two scenes (the crossing stays for as long as that takes), she
-## sets them down in the prize's hangar, and `begin` puts the fight on
-## behind the last frame of that.
+## A boarding party's loading scene: the alarm goes, they take their weapons off
+## the wall and their leader rushes them aboard the Nu shuttle, then she is seen
+## from the side as she flies through space. The fight's files are read behind
+## these first two scenes (the crossing stays for as long as that takes), she
+## sets them down in the prize's hangar, and `begin` puts the fight on behind the
+## last frame of that.
 func _shuttle_out(party: Array, team: String, d: Dictionary, begin: Callable) -> void:
 	if party.is_empty() or cinematic == null or CineLaat.style() != "full":
 		begin.call()
 		room.craft_check(true)
 		return
-	# (The gunship ride's music: "I want the same music from the LAAT to kick
-	# in too". The deck fight puts its own on when it begins, so the ride's
-	# goes down as they leave the shuttle: `music_sinks`.)
+	# (The gunship ride's music. The deck fight puts its own on when it begins,
+	# so the ride's goes down as they leave the shuttle: `music_sinks`.)
 	Sfx.battle_music(true, "ground")
 	var look := _prize_look(d)
 	var landing := look.duplicate()
@@ -755,13 +745,10 @@ func _shuttle_out(party: Array, team: String, d: Dictionary, begin: Callable) ->
 	room.craft_check(true)
 
 
-## The Nu shuttle leaves with nobody running for her (Casper, Dec 25: "where is
-## the cutscene or at least parts of it such as just using the bit where the
-## commanding officer, you in this case, closes the door to the Nu shuttle with
-## the two other troopers in there when you go for the christophsis mission?"):
-## `men` stand in her bay already, you come up her ramp to them and shut the
-## hatch, `pilot_look` takes her out of the hangar. No alarm, no battle music.
-## `then` behind black when she is gone (or it was skipped).
+## The Nu shuttle leaves with nobody running for her: `men` stand in her bay
+## already, you come up her ramp to them and shut the hatch, `pilot_look` takes
+## her out of the hangar. No alarm, no battle music. `then` behind black when
+## she is gone (or it was skipped).
 func _shuttle_leaves(men: Array, pilot_look: String, where: String, then: Callable) -> void:
 	if cinematic == null or CineLaat.style() != "full":
 		then.call()
@@ -913,15 +900,14 @@ func start_tutorial(whited := false) -> void:
 	battle.start_tutorial()
 
 
-## A ground battle opens with the gunship ride down (v0.46; Casper, Dec 20):
-## the screen goes to white cloud, the LAAT flies out of it with `party`
-## hanging on in her bay, she sinks back into the cloud, and `begin` builds
-## the battle behind the white.
-## planet_id picks the weather she flies through (v0.55: CineWeather).
+## A ground battle opens with the gunship ride down: the screen goes to white
+## cloud, the LAAT flies out of it with `party` hanging on in her bay, she sinks
+## back into the cloud, and `begin` builds the battle behind the white.
+## planet_id picks the weather she flies through (CineWeather).
 func _drop_in(party: Array, where: String, begin: Callable, planet_id := "", whited := false) -> void:
 	room.visible = false
-	# The company's theme fades in over the ride (Casper, Dec 22); the battle
-	# takes it down once the gunship has set them down (Sfx.mission_music).
+	# The company's theme fades in over the ride; the battle takes it down once
+	# the gunship has set them down (Sfx.mission_music).
 	var ride := not party.is_empty() and loader != null
 	Sfx.battle_music(ride, "ground", planet_id)
 	if not ride:
@@ -971,7 +957,7 @@ func _on_vn_finished() -> void:
 	_after_vn = Callable()
 	if next.is_valid():
 		next.call()
-	# Every story beat is an autosave (v0.48), once the scene's results are in.
+	# Every story beat is an autosave, once the scene's results are in.
 	_autosave_soon("Story")
 
 
@@ -1007,7 +993,7 @@ func _next_battle() -> void:
 	_prompt.set_meta("planet", pid)
 	if Game.planets[pid].owner == Game.REPUBLIC:
 		Sfx.attack_music()      # (they are on one of your worlds)
-	# A mission with several jobs (v0.110; one detachment can do them all, v0.111).
+	# A mission with several jobs (one detachment can do them all).
 	if _op_here(pid) and not _by_gunship(pid):
 		plan.open(pid, Operation.offer(pid))
 		return
@@ -1020,9 +1006,7 @@ func _op_here(pid: String) -> bool:
 	return Muster.jobs_at(pid) != ""
 
 
-## Does this fight start in the hangar? Every landing does (v0.148; Casper,
-## Dec 23: "When I invade the ground of christopshis i still want to go to the
-## hangar first instead of selecting from the holotable"): the call at the
+## Does this fight start in the hangar? Every landing does: the call at the
 ## holotable says what is waiting down there, and who goes is picked at the
 ## gunship.
 func _by_gunship(pid: String) -> bool:
@@ -1104,13 +1088,13 @@ func _next_battle_text(pid: String) -> void:
 	var guns := Game.ground_guns(pid)
 	var sky: Dictionary = Game.orbit_state(pid)
 	_fill_landing(pid)
-	# What this fight is about (v0.70), known before anyone goes down.
+	# What this fight is about, known before anyone goes down.
 	var job: Dictionary = Mission.KINDS[Mission.for_world(pid)]
 	var title := String(job.title)
 	_prompt_text.text = "Mission: %s\nLocation: %s\n%s\nSquad size: %d\nHostiles: %s%s%s" % [title, Game.planets[pid].name, Mission.brief(job, "\n"), rep,
 		str(foes) if Game.knows_ground(pid) else "Unknown", " (Hutt enforcers)" if hutts else "", "\nPlanet guns: %d" % guns if guns > 0 else ""]
 	_prompt_plan.visible = _op_here(pid) and not down
-	# Do they know? (v0.99)
+	# Do they know?
 	var known := Mission.expected(pid)
 	if known != "":
 		_prompt_text.text += "\nDroids: alerted (%s)" % known
@@ -1120,11 +1104,11 @@ func _next_battle_text(pid: String) -> void:
 	var help := Contacts.help_text(pid, [Mission.for_world(pid)])
 	if help != "":
 		_prompt_text.text += "\n" + help
-	# Night or a storm down there (v0.105)
+	# Night or a storm down there
 	var air := FieldAir.told(pid)
 	if air != "":
 		_prompt_text.text += "\n" + air
-	# Who holds the sky decides who gets fire support down there (part 5).
+	# Who holds the sky decides who gets fire support down there.
 	if String(sky.line) != "":
 		_prompt_text.text += "\n" + String(sky.line)
 	if boss != "":
@@ -1143,7 +1127,7 @@ func _next_battle_text(pid: String) -> void:
 	# take it instead.)
 	_landing_pick.visible = _landing_pick.visible and (not down or Game.planets[pid].owner == Game.REPUBLIC \
 		and Game.armies_at(pid, Game.REPUBLIC).any(func(a): return not a.has("ship") and Game.fit_count(a) > 0))
-	# The world's patrol answers first (v0.51).
+	# The world's patrol answers first.
 	var pat := Game.patrol_of(pid)
 	if not pat.is_empty() and not field.is_empty() and field.squad == pat.squad:
 		_prompt_text.text += "\nFirst in: %s (patrol)" % pat.squad.name
@@ -1236,12 +1220,9 @@ func _fight(auto: bool) -> void:
 		_drop_in(battle.drop_party(pid), String(Game.planets[pid].name), func(): battle.start(pid), pid)
 
 
-## A detachment goes aboard a crippled ship (part 6): the fight on her deck.
-## First it musters in the hangar (v0.105.2; Casper, Dec 22: "us being told to
-## go to the hangar and prepare a boarding party, I select the detachment,
-## then the animation of them boarding the LAAT plays"): the card's
-## detachment is the one the pick at the gunship opens on. mustered: that is
-## done (or pass true to go straight in).
+## A detachment goes aboard a crippled ship: the fight on her deck. First it
+## musters in the hangar: the card's detachment is the one the pick at the
+## gunship opens on. mustered: that is done (or pass true to go straight in).
 func _board_prize(id: int, army_id: int, squad_name: String, mustered := false) -> void:
 	var d: Dictionary = Game.derelict_by_id(id)
 	var a := Game.army_by_id(army_id)
@@ -1576,7 +1557,7 @@ func _on_arrived_hostile(id: int) -> void:
 	var a := Game.army_by_id(id)
 	if a.is_empty():
 		return
-	# A ship waits for orders at a hostile world: the war stops for you (v0.48).
+	# A ship waits for orders at a hostile world: the war stops for you.
 	Game.auto_pause("%s at %s: waiting for orders" % [a.name, Game.place_name(a.planet)])
 	if not room.visible:
 		return
@@ -1619,9 +1600,9 @@ func _open_space(key: String) -> void:
 		_alert.hide()
 	if Game.battles[key].planet:
 		WorldSights.fetch(String(Game.battles[key].get("pid", "")))
-	# The fleet pulls up (v0.46; Casper, Dec 20): the first time you take
-	# command of a battle, a short cutscene made from the ships really in it.
-	# The company's theme fades in over it and sinks when you take command.
+	# The fleet pulls up: the first time you take command of a battle, a short
+	# cutscene made from the ships really in it. The company's theme fades in
+	# over it and sinks when you take command.
 	if _space_scenes(key, func():
 			_ring(key)
 			threats.open(key)
@@ -1633,9 +1614,9 @@ func _open_space(key: String) -> void:
 	space_view.open(key)
 
 
-## Plays the cutscenes a space battle still owes you (v0.46.3): its opening,
-## with every ship of the fleet that started it, and one for each ship or
-## fleet that came on its own. `then` runs behind black when they are over.
+## Plays the cutscenes a space battle still owes you: its opening, with every
+## ship of the fleet that started it, and one for each ship or fleet that came
+## on its own. `then` runs behind black when they are over.
 ## False when there was nothing to play.
 func _space_scenes(key: String, then: Callable) -> bool:
 	if cinematic == null or not Game.battles.has(key):
@@ -1670,7 +1651,7 @@ func _arrivals_poll() -> void:
 
 func _open_defence(pid: String) -> void:
 	if pid == Prologue.HOME:
-		Prologue.saw_plan()   # the defence lesson's checklist (v0.50)
+		Prologue.saw_plan()   # the defence lesson's checklist
 	room.visible = false
 	if _alert:
 		_alert.hide()
@@ -1764,7 +1745,7 @@ func _scene_waits() -> void:
 	vn.paused = system_menu.visible or help_library != null and help_library.visible or dev_menu != null and dev_menu.visible
 
 
-## Developer menu (Casper, round 16): F10 or the DEV MENU button.
+## Developer menu: F10 or the DEV MENU button.
 func toggle_dev_menu() -> void:
 	if dev_menu == null:
 		dev_menu = DevMenu.new()
@@ -1892,9 +1873,9 @@ func _input(event: InputEvent) -> void:
 			_show_help(text, event.position)
 
 
-## The war's clock and saves from the keyboard (v0.48): Space pauses, + and -
-## change speed, N goes to the next turn (at the table, or anywhere aboard
-## while the story waits on time), F5 quicksaves, F9 quickloads. Only over the map or a space
+## The war's clock and saves from the keyboard: Space pauses, + and - change
+## speed, N goes to the next turn (at the table, or anywhere aboard while the
+## story waits on time), F5 quicksaves, F9 quickloads. Only over the map or a space
 ## battle, never while a panel that uses those keys is up or you're typing.
 func _time_keys(event: InputEventKey) -> bool:
 	if Game.phase != "campaign" or _title.visible or vn.visible:   # (nor in a story's scene: a holocall plays over the hub)
@@ -2016,9 +1997,8 @@ func _report_next() -> bool:
 	return true
 
 
-## Hunker on the comm, once: something is waiting for you at the holotable
-## (Casper: "get called back over to the table to progress the mission once
-## done"). It's on the objective line too until you go (HubAlerts).
+## Hunker on the comm, once: something is waiting for you at the holotable.
+## It's on the objective line too until you go (HubAlerts).
 var _called := ""
 
 
@@ -2139,8 +2119,8 @@ func _prologue_poll() -> void:
 				_enter_room(false))
 
 
-## The chip story after Anaxes (v0.51): the scan, the results, the
-## patrols, the lead. Same rules as the opening's scenes.
+## The chip story after Anaxes: the scan, the results, the patrols, the lead.
+## Same rules as the opening's scenes.
 func _chip_poll() -> void:
 	if Game.phase != "campaign" or Game.game_over != "" or not ChipStory.active():
 		return
@@ -2164,8 +2144,8 @@ func _chip_poll() -> void:
 			_enter_room(false), ChipStory.stand_in(what))
 
 
-## The scenes in which the crew grows again (v0.164): Vale's duty roster, the
-## call to Kamino, the two men in plain white. Same rules.
+## The scenes in which the crew grows again: Vale's duty roster, the call to
+## Kamino, the two men in plain white. Same rules.
 func _pods_poll() -> void:
 	if Game.phase != "campaign" or Game.game_over != "" or vn.visible:
 		return
@@ -2416,8 +2396,7 @@ func _side_poll() -> void:
 
 
 ## The order to land beside another regiment, or their commander's word to go:
-## it waits at the gunship like every landing (v0.148), and there you pick who
-## goes.
+## it waits at the gunship like every landing, and there you pick who goes.
 func _call_relief(army_id: int) -> void:
 	var a := Game.army_by_id(army_id)
 	if a.is_empty() or Muster.relief_row(a).is_empty():
@@ -2431,9 +2410,8 @@ func _call_relief(army_id: int) -> void:
 	_to_gunship()
 
 
-## RELIEVE (v0.52, beside.gd since v0.89): a detachment lands beside a
-## regiment that called for help. No space battle; the world stays theirs
-## either way.
+## RELIEVE (beside.gd): a detachment lands beside a regiment that called for
+## help. No space battle; the world stays theirs either way.
 ## from, squad_name: the detachment picked there, else the best one aboard.
 func _start_relief(army_id: int, from := -1, squad_name := "") -> void:
 	var a := Game.army_by_id(army_id)
@@ -2474,9 +2452,8 @@ func _start_relief(army_id: int, from := -1, squad_name := "") -> void:
 		_drop_in(battle.party_of(mine), String(Game.planets[f.world].name), begin, String(f.world))
 
 
-## Title screen: New campaign with no tracker linked (Casper, Dec 18: "you
-## will be prompted at the start menu if you are sure you want to play like
-## this and the differences will be announced here").
+## Title screen: New campaign with no tracker linked. Asks if you're sure you
+## want to play like this and says what is different.
 func _ask_no_tracker() -> void:
 	if _no_tracker == null:
 		# The room blurs behind it, as behind the pause menu.
@@ -2610,7 +2587,7 @@ func _build_title() -> void:
 	_title.back_picked.connect(func():
 		if _no_tracker != null:
 			_no_tracker.hide())
-	# Everybody whose work is in the game (Casper, Dec 23).
+	# Everybody whose work is in the game.
 	credits_view = CreditsView.new()
 	_title.add_child(credits_view)
 	_title.credits_picked.connect(func(): credits_view.open())

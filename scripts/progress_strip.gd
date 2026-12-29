@@ -1,8 +1,8 @@
 class_name ProgressStrip
 extends Control
-## The war at a glance: how much of the galaxy each side holds.
-## Casper (round 18): it sits in its own slim section under the top bar, and
-## only says which colour is which faction when you hover over it.
+## The war at a glance: how much of the galaxy each side holds. It sits in its
+## own slim section under the top bar, and only says which colour is which
+## faction when you hover over it.
 
 const ORDER := ["republic", "hutt", "", "cis"]
 const NAMES := {"republic": "Republic", "cis": "Separatists", "hutt": "Hutts", "": "Unclaimed"}

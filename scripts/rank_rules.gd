@@ -1,15 +1,13 @@
 class_name RankRules
 extends RefCounted
-## Who can hold which rank, and how many of them (Casper, Dec 22): "Recruiting
-## troopers; they climb ranks but you can only have a maximum of 3 warrant
-## officers, 5 sergeants, and 14 corporals. 1 corporal leads a detachment but
-## you can have two in them, a sergeant can lead a detachment but usually
-## leads bigger missions with two detachments", a warrant officer three. "I
-## want you to be able to recruit officers, these guys follow the officer
-## ranks, you can have 1 officer every 32 soldiers."
+## Who can hold which rank, and how many of them: at most 3 warrant officers, 5
+## sergeants and 14 corporals. A corporal leads a detachment, and it can have two
+## of them; a sergeant can lead one too but usually leads bigger missions with
+## two detachments, a warrant officer three. Officers are recruited, one for
+## every 32 soldiers.
 ##
 ## So a rank from corporal to warrant officer is a SEAT. A trooper earns it
-## with XP as before, and if every seat is taken he waits in line until one
+## with XP, and if every seat is taken he waits in line until one
 ## opens (somebody moved up, or fell). First in line: the men who brought
 ## their detachment home after its leader went down (`star`), then whoever has
 ## the most XP: he keeps earning while he waits.
@@ -19,20 +17,15 @@ extends RefCounted
 ## captain. Nobody ever loses a rank he already has: men who join you with one
 ## keep it, over the limit too, and only new promotions wait.
 ##
-## Under all of that is one more step (Casper, Dec 24): "I want the troopers we
-## get from kamino to be unassigned, and theres a rank called PTE as well but
-## its just not regimented, so you can get promoted from PTE to PTE, you dont
-## get any perks but you get to change them to wear different armour (the
-## regiment armour for example)". Such a man is a private with `unassigned` on
-## him. He wears plain armour and nothing else, and goes by his number. How long
-## (Casper, the same day): "Lets change it so its after 2 battles", "3 if they
-## got no kills in one mission". Then he's a private of the 77th, and you give
-## him a name and pick his armour (`new_armour` on him until you have:
+## Under all of that is one more step: the troopers from Kamino are unassigned.
+## Such a man is a private with `unassigned` on him. He wears plain armour and
+## nothing else, and goes by his number. After 2 battles (3 if he got no kills in
+## one of them) he's a private of the 77th. That brings him no perks, but you
+## give him a name and pick his armour (`new_armour` on him until you have:
 ## PromotionView, CloneNames, Regiments.dress).
 ##
-## The LEGO tracker ignores all of this (Casper: "LEGO Tracker ignores this
-## and can do whatever they want"): its clones climb one long ladder with no
-## limits, as they always did.
+## The LEGO tracker ignores all of this: its clones climb one long ladder with
+## no limits.
 ##
 ## Every number is here. What a leader does in a fight: scripts/battle/command.gd.
 
@@ -53,13 +46,10 @@ const TRACKER := ["cadet", "private", "lance", "corporal", "sergeant", "warrant"
 ## The XP it takes to leave each rank. A ground fight brings a man 2 to 3 (one
 ## for standing at the end, one for the win, one a droid), so he's a lance
 ## corporal after 3 fights (never sooner: FIRST_RANK), a corporal after 8, a sergeant after 14 and a
-## warrant officer after 22. (Casper, Dec 23: "Also make it harder to rank up
-## for each soldier". It was half of that: OLD_NEED.)
+## warrant officer after 22. (OLD_NEED is what saves from before v0.141 went by.)
 const NEED := {"cadet": 5, "private": 8, "lance": 13, "corporal": 19, "sergeant": 25, "warrant": 27, "2lt": 28, "lieutenant": 34}
 ## A private's first rank takes him this many battles won as well, however many
-## droids he got in them. (Casper, Dec 28: "Still confused as to why Dumpling
-## gets promoted on the first ground mission we get": he hadn't been in the
-## fight for the outpost, and four droids in the next two made him one.)
+## droids he got in them: two fights with four droids would be XP enough.
 const FIRST_RANK := 3
 const BATTLES := 2                   # an unassigned man joins the regiment after this many...
 const BATTLES_QUIET := 3             # ...or this many, if he got nobody in one of them

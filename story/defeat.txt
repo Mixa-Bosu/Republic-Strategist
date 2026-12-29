@@ -1,5 +1,5 @@
-# The sector is lost. In real time since Dec 24, on what's left of the
-# flagship's bridge: scripts/live/places/venator_bridge.gd.
+# The sector is lost. On what's left of the flagship's bridge:
+# scripts/live/places/venator_bridge.gd.
 [place venator_bridge damaged]
 [alarm on]
 [music lost 3]

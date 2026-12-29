@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
-// Grass, ferns and leaves on a battlefield (v0.59, MapLand): cut out, lit
-// through from behind, and moving in the wind.
+// Grass, ferns and leaves on a battlefield (MapLand): cut out, lit through from
+// behind, and moving in the wind.
 
 uniform sampler2D leaf : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 tint = vec3(1.0);

@@ -1,14 +1,14 @@
 class_name TitleScreen
 extends Control
-## The title screen (Casper, Dec 23: "redo the main menu when you start the
-## game to fit in line with the UI we have now", and the hologram: title_holo.gd).
+## The title screen, in the look of the rest of the UI. The hologram is
+## title_holo.gd.
 ##
 ## The war room of the ship, dark and empty: two photos of the game's own room
 ## (env_tools/ui/titlebooth.gd takes them), one with the holotable off and one
 ## in the light of what stands on it. The hologram's `power` mixes them, so
-## the whole room comes and goes with it (a little after it), and a third picture says how close
-## everything is, so it gives a little when you move the mouse. On the left
-## the same glass and rows as the pause menu.
+## the whole room comes and goes with it (a little after it), and a third picture
+## says how close everything is, so it gives a little when you move the mouse. On
+## the left the same glass and rows as the pause menu.
 
 signal continue_picked
 signal new_picked
@@ -133,7 +133,7 @@ static func _art(what: String) -> Texture2D:
 	return load(ART % what) if ResourceLoader.exists(ART % what) else null
 
 
-## The newest version in the changelog ("" when the file isn't there).
+## The newest version in the change log ("" when the file isn't there).
 static func version_text() -> String:
 	var f := FileAccess.open("res://CHANGELOG.md", FileAccess.READ)
 	while f != null and not f.eof_reached():

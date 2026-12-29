@@ -1,7 +1,7 @@
 # After the outpost battle on Anaxes (the opening). Then the hub opens
 # with the first mission: build, Rook's intel, Chime's call, the skies.
-# In real time since Dec 24: scripts/live/places/outpost.gd. You walk in with
-# Cider as the last droid goes down; the others are at work in the yard.
+# Set in scripts/live/places/outpost.gd. You walk in with Cider as the last
+# droid goes down; the others are at work in the yard.
 [place outpost]
 [music crew]
 [do droid]

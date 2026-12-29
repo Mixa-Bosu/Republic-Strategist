@@ -1,11 +1,6 @@
 class_name AimCam
 extends Node
-## Ground battles: the over-the-shoulder aim view and the kill shot
-## (Casper, Dec 21: "if you click on a droid or press 1 to ready a shot, the
-## trooper will assume the animation of aiming in and the camera zooms to an
-## over the shoulder shot and will have some cinematics when you shoot to
-## kill a droid ... put systems in place to make sure the camera doesnt clip
-## into objects").
+## Ground battles: the over-the-shoulder aim view and the kill shot.
 ##
 ##   aim(u, target, grid)   he turns and aims; the camera eases in over his shoulder
 ##   release()              back to the tactical view
@@ -14,8 +9,8 @@ extends Node
 ##                          the droid in slow motion. Returns the extra seconds
 ##                          the action takes.
 ##   duel(u, who, land, secs, killed)
-##                          close combat (v0.99): in beside the two of them
-##                          until it is over
+##                          close combat: in beside the two of them until it is
+##                          over
 ##   launch(u, ...)         a man with the RPS-6: him, and then where it lands
 ##   sentry(u, who, ...)    an overwatch shot: him as he steps out, then the droid
 ##   watch(u, secs)         in front of one droid that is up to something
@@ -249,7 +244,7 @@ func aim(u: Dictionary, target: Dictionary, grid: Array) -> bool:
 	_target = target
 	_aimer = u
 	# The stance first: that happens whether or not the camera finds room.
-	# (v0.61: up over his cover or out past it, see Fighter.)
+	# (Up over his cover or out past it, see Fighter.)
 	var f := view.fighter(u)
 	if f != null:
 		f.aim(target)
@@ -462,14 +457,12 @@ func watch(u: Dictionary, secs: float) -> bool:
 	return false
 
 
-## The little cutscene of a man firing a launcher off his shoulder (Casper,
-## Dec 25: "when they fire the RPS-6 I want it to zoom in on them like a
-## little cutscene"). The camera comes in on him while he takes it off his
-## back, and keeps its eye on him as he steps out to `from`, where he fires
-## from. Time runs slow for a moment as it leaves the tube, `fires` game
-## seconds from now. Then a cut: from behind him it is seen to land on
-## `toward` at `lands`, and the camera goes home. False if there is no clear
-## spot by him (the tactical camera stays).
+## The little cutscene of a man firing a launcher off his shoulder. The camera
+## comes in on him while he takes it off his back, and keeps its eye on him as
+## he steps out to `from`, where he fires from. Time runs slow for a moment as
+## it leaves the tube, `fires` game seconds from now. Then a cut: from behind
+## him it is seen to land on `toward` at `lands`, and the camera goes home.
+## False if there is no clear spot by him (the tactical camera stays).
 func launch(u: Dictionary, toward: Vector3, from: Vector3, fires: float, lands: float) -> bool:
 	if _state != OFF or not kill_shots or view.landing():
 		return false
@@ -535,10 +528,9 @@ func _launch_spot(u: Dictionary, toward: Vector3, from: Vector3) -> Dictionary:
 	return {}
 
 
-## The little cutscene of an overwatch shot (Casper, Dec 28: "id also like it to
-## be random whether thats a mini cutscene like the RPS-6 or not"; Battle._films
-## has the odds). launch() for a rifle: the camera comes in on him and goes with
-## him as he steps out of his cover, and as his first bolt leaves it cuts to the
+## The little cutscene of an overwatch shot, played at random (Battle._films has
+## the odds). launch() for a rifle: the camera comes in on him and goes with him
+## as he steps out of his cover, and as his first bolt leaves it cuts to the
 ## droid that is hit. caught: BattleView.catches. False if there is no room.
 func sentry(u: Dictionary, who: Dictionary, caught: Dictionary, fires: float, lands: float, killed: bool) -> bool:
 	if u.hp <= 0 or not launch(u, (caught.to as Vector3) + Vector3(0, 1.0, 0), caught.from, fires, lands):

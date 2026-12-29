@@ -1,9 +1,7 @@
-# Soi's story (Casper, Dec 26), the first of it: he tells you. "CPL Soi is a
-# former 212th member who transferred to the 77th after his platoon (212th
-# Attack Battalion, Aurek Company, 2 Platoon) was disbanded after a failed
-# mission on the battle of Umbara ... the only ones to survive were his former
-# Corporal (this was when Soi was a LCPL) Piton, their platoon's sniper Drift,
-# who had lost his spotter during the battle, and Ash, the platoon medic".
+# Soi's story, the first of it: he tells you. He was with the 212th (Aurek
+# Company, 2 Platoon) until the platoon was lost on Umbara and disbanded. The
+# others who came back: Piton, his corporal (Soi was a lance corporal then),
+# Drift, the platoon's sniper, who lost his spotter there, and Ash, the medic.
 # Flags: soi_met = yes when you've been over Mygeeto already.
 [place ship command]
 [music farewell]

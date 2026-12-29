@@ -1,20 +1,20 @@
 class_name Directives
 extends RefCounted
-## Republic High Command directives (Casper picked this, Dec 18).
-## Two liaison officers call in by holo-call (Casper: they're not in the hub;
-## the HIGH COMMAND button in the top bar opens the channel): General Cross
-## (Army, red High Command armour) sets ground goals, Commodore Tallis
-## (Navy, blue) space goals. Each offers one directive at a time. Accept it and a real-time clock
-## starts. Done in time: credits and supplies (every third in a row with the
-## same officer is a commendation, +50%). Out of time: no penalty but a frosty
-## call and a longer wait for the next one.
+## Republic High Command directives.
+## Two liaison officers call in by holo-call (they're not in the hub; the HIGH
+## COMMAND button in the top bar opens the channel): General Cross (Army, red
+## High Command armour) sets ground goals, Commodore Tallis (Navy, blue) space
+## goals. Each offers one directive at a time. Accept it and a clock starts. Done
+## in time: credits and supplies (every third in a row with the same officer is a
+## commendation, +50%). Out of time: no penalty but a frosty call and a longer
+## wait for the next one.
 ## Progress listens to the radio events (Game._log kinds), so hardly anything in
 ## the battle code knows about directives (only "rescued": freed on a mission,
 ## which has no radio line of its own). State lives in Game.directives (saved).
 ##
-## An order can always be done (v0.124.1, "can it be done?" below): it's only
-## offered when it can, an offer that went stale makes room for another one, and
-## doing it some other way than by the book counts too.
+## An order can always be done ("can it be done?" below): it's only offered when
+## it can, an offer that went stale makes room for another one, and doing it some
+## other way than by the book counts too.
 
 const OFFICERS := {"hc_army": "army", "hc_navy": "navy"}
 

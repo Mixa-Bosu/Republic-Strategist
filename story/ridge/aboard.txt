@@ -1,6 +1,6 @@
-# Lieutenant Rook at his lockers (the script Casper read and passed on Dec 28):
-# "He hands you a rifle to clean, which he's already cleaned, and tells you."
-# It fades into the ridge, at last light (RidgeRun).
+# Lieutenant Rook at his lockers. He hands you a rifle to clean, which he's
+# already cleaned, and tells you. It fades into the ridge, at last light
+# (RidgeRun).
 [place ship lockers quiet]
 [view room only]
 [music stop 3]

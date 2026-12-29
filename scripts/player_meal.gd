@@ -1,14 +1,13 @@
 class_name PlayerMeal
 extends RefCounted
-## Your own dinner in the mess hall (v0.82, Casper: "I'd like to be able to
-## grab a meal and sit down"). Take a tray off the pile, hold it out to Stew,
-## carry it to any free seat and eat, with whoever is at the table; then the
-## tray goes in the slot at the end of the counter, like everybody's.
+## Your own dinner in the mess hall. Take a tray off the pile, hold it out to
+## Stew, carry it to any free seat and eat, with whoever is at the table; then
+## the tray goes in the slot at the end of the counter, like everybody's.
 ##
 ## The command room asks what you're looking at (`aim`), shows its `tag`, and
 ## calls `use` on E and `drink` on F; `tick` runs the rest. No hands and no
-## body of your own (Casper: no player model): the tray is held in front of
-## you and the spoon comes up to where your mouth is.
+## body of your own: the tray is held in front of you and the spoon comes up to
+## where your mouth is.
 
 enum {NONE, TAKE, CARRY, SERVE, READY, SIT, EAT, UP, DROP}
 

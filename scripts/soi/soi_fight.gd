@@ -41,7 +41,7 @@ const HARD := {
 	"master": {"tower": [2.5, 1.0], "hold": [0.7, 1.15], "guns": [1.0, 0.45], "aim": -3, "tough": 1},
 	"lord": {"tower": [3.0, 1.0], "hold": [0.8, 1.3], "guns": [1.1, 0.5], "aim": 0, "tough": 0},
 }
-const CAUGHT := 1.35           # ... and this many more once they know (Casper: "if Team A was found there are more waves of droids")
+const CAUGHT := 1.35           # ... and this many more once they know: more waves of droids if Team A was found
 
 static var next := {}          # the fight battle._begin is about to make
 static var hour := ""          # the sky over it: "" the world's own, "night" (FieldAir.at)

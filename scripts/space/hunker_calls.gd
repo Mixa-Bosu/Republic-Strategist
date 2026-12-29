@@ -1,10 +1,9 @@
 class_name HunkerCalls
 extends RefCounted
-## Hunker's calls (Casper, space overhaul part 5): every 30 to 60 minutes of
-## a space battle Sgt Hunker radios a situation with two or three choices.
-## You have ten minutes to answer, from the battle map or from the hub. If
-## you don't (you're away, or the game is closed), Hunker takes the safe
-## option himself. The safe option is never the best one.
+## Hunker's calls: every 30 to 60 minutes of a space battle Sgt Hunker radios a
+## situation with two or three choices. You have ten minutes to answer, from the
+## battle map or from the hub. If you don't (you're away, or the game is closed),
+## Hunker takes the safe option himself. The safe option is never the best one.
 ##
 ## This file is only the words: what he says, what each choice is called and
 ## what it promises. Whether a call can come up, and what a choice does, is

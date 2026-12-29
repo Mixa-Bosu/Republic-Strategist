@@ -1,7 +1,7 @@
 # Cliffs, trees and plants round the battlefields
 
 Scanned models from [Poly Haven](https://polyhaven.com),
-[CC0](https://creativecommons.org/publicdomain/zero/1.0/), since v0.87. We simplified them, scaled
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/). We simplified them, scaled
 them, cut their feet flat and shrank their textures; some are bent, recoloured or
 put together out of parts for this game. `MapLand.WORLDS` in
 `scripts/battle/map_land.gd` says which world uses which, how many, how big and in what tint.

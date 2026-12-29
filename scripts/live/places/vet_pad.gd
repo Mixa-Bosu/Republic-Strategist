@@ -1046,8 +1046,8 @@ func _drift(delta: float) -> void:
 var _air_time := 0.0
 
 
-# ================================================================ the way in (Casper, Dec 28: "I want to see the other
-# trooper close the shuttle door as another shot misses and just hits the inside of the ship, and then we walk to the cockpit")
+# ================================================================ the way in: the hatch shut by hand, the shot that
+# comes in through it, and the walk up to the cockpit
 
 var _led := {}                       # who of them his VetFieldsMan moves now
 var _ramp_secs := RAMP_SECS

@@ -1,11 +1,10 @@
 class_name Gaze
 extends RefCounted
-## What a man looks at while nobody asks anything of him (v0.173). Casper: "The
-## heads of all the troopers staring toward the enemy as they take cover looks a
-## little awkward, can we have some looking forward, some looking at the enemy".
-## Each makes up his own mind: one of the enemy, round the edge of his cover,
-## the way he faces, out to a side, a mate, his rifle. Nobody stares into the
-## rock he is behind: what stands right before his eyes is looked past.
+## What a man looks at while nobody asks anything of him, so that they don't all
+## stare at the enemy from their cover. Each makes up his own mind: one of the
+## enemy, round the edge of his cover, the way he faces, out to a side, a mate,
+## his rifle. Nobody stares into the rock he is behind: what stands right before
+## his eyes is looked past.
 ##
 ## His Fighter asks `at()` every frame; `stir()` tells him that something
 ## happens over there.

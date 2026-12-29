@@ -1,17 +1,13 @@
 class_name Operation
 extends RefCounted
-## Missions with several detachments (Casper, Dec 22: "you may have a team whos
-## job is to slice the door, then the next det deploys to secure the area and
-## the last det deploys to capture the landing docks to prevent him from
-## escaping"). One mission is a row of jobs. Each job is a ground battle of its
-## own (Mission) with a detachment of its own, and how it goes changes the next
-## one. A job that fails doesn't end the mission, it makes the next one harder.
-## v0.111 (Casper: "if you dont have enough detachments or decide not to fill it
-## for whatever reason, you can still run the mission but your one or two teams
-## will be brought from their previous mission via LAAT to the next, and ones who
-## were bleeding out are sent back to the medbay and dont come along to the next
-## stage"): so every job is always done by somebody (crew).
-## v0.120 (Casper: "Yeah keep their wounds."): whoever is flown on lands with the
+## Missions with several detachments. One mission is a row of jobs (one team
+## slices the door, the next secures the area, the last takes the landing docks
+## so that their commander can't escape). Each job is a ground battle of its own
+## (Mission) with a detachment of its own, and how it goes changes the next one.
+## A job that fails doesn't end the mission, it makes the next one harder.
+## For a job nobody was given, a team is flown on by gunship from an earlier one,
+## so every job is always done by somebody (crew). Its men who were bleeding out
+## go back to the medbay and don't come along. Whoever is flown on lands with the
 ## health he had left (live.hurt, lack). His gear is topped up aboard, and the
 ## medkits a medic still had go to whoever needs them most on the way (_patch_up).
 ##
@@ -46,8 +42,8 @@ extends RefCounted
 ##   rush      more droids on the way in from the first round
 ##   tank      one of their tanks is there too
 ##   tank_over one of the 38th's drives over to the jobs that are left
-##             (live.armour, until it is knocked out). Armour is theirs, always
-##             (Casper, Dec 23), so she only comes once you've met them (tank());
+##             (live.armour, until it is knocked out). Armour is theirs, always,
+##             so she only comes once you've met them (tank());
 ##             before that a truck of supplies does (live.truck: one more of
 ##             everything they carry, Mission._unload)
 ##   unmet     what is said and written instead as long as you haven't
@@ -229,7 +225,7 @@ const BOUNTY := 150            # for a commander who isn't one of the Separatist
 const KIT := 3                  # health a medkit gives back on the flight to the next job
 ## How many of a job's droids there are for teams of 4 and 6. (Less than in a
 ## fight on its own, TeamSize.SHARE: a job has more droids for every clone, and
-## there are three of them in a row. Measured: CHANGELOG, "Detachments of 4".)
+## there are three of them in a row.)
 const SHARE := {4: 0.42, 6: 0.72, 8: 1.0}
 const FEWER := 4               # droids less for a team that has lost as many men, and how many there are at least (for eight: _few)
 const HOME_AGAIN := [30, 60]   # turns until one who got away turns up somewhere

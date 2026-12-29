@@ -2274,14 +2274,12 @@ static func _mirror(a: Animation, sk: Skeleton3D) -> Animation:
 
 
 ## The holotable's keys are on the slant round its edge, lower than a console's:
-## the clip of a man at a console typed in the air over them (Casper, Dec 25:
-## "Clone trooper next to the ARC twitching his hands weirdly during the
-## hologram call"). So his hands go to the keys by themselves, and off them
-## while somebody is on the line: then he looks up like everybody else.
-## His eyes are on his keys while he types. Looks he up at somebody, his fingers
-## stay on the keys they're on till he has looked down again (Casper, Dec 28:
-## "during talk or cutscenes he looks up and keeps typing, id like him to only
-## type when he looks down"). The same goes for whoever stands at a console.
+## the clip of a man at a console would type in the air over them. So his hands
+## go to the keys by themselves, and off them while somebody is on the line: then
+## he looks up like everybody else.
+## His eyes are on his keys while he types. If he looks up at somebody, his
+## fingers stay on the keys they're on till he has looked down again. The same
+## goes for whoever stands at a console.
 const KEYS := {"post_chime": [0.332, 0.945, 30.0], "terminal": [0.60, 0.815, 6.0]}     # how far before him, how high, how steep
 const EYES_DOWN := 0.5           # seconds till his eyes are back on his keys
 var _typing := {}                # man -> {"l", "r": how long that hand has been at it, "down": how long he has looked at it, "rest": where his hands lie at a console}
@@ -2450,9 +2448,8 @@ func _seated(id: String, m: LiveMan, eyes: bool, delta: float) -> void:
 			m._stand(0.6)              # (his hands come off the keys first)
 		m.rig.set_meta("turned_round", true)
 		if s.own:
-			# (his hands come off it first, and he turns once they hang: he went on
-			# typing with his back to it. Casper, Dec 28: "When soi turns around he
-			# is still in the animation of pressing buttons")
+			# (his hands come off it first, and he turns once they hang: or he'd go
+			# on typing with his back to it)
 			m.doing = LiveMan.STAND
 			m.arrived = false
 			m.turn = {}

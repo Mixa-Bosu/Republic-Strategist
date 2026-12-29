@@ -2,12 +2,8 @@ class_name StoryMusic
 extends Node
 ## The music of a story scene: one song at a time, and it goes round until the
 ## scene is over. Songs come up and die away, and sit lower while somebody is
-## talking. Casper, Dec 23: "The music doesn't really fade in when the Mixoo-1
-## comes into the cutscene during the opening", "When the generals are talking,
-## the music is a bit loud", "the music cuts out after staying on the screen
-## where the republic high command are talking to you". (A cue used to start its
-## file at full level, about 9 dB over the voices, and play it once: the war
-## room's song is 64 seconds long.)
+## talking. (At full level a file is about 9 dB over the voices, and some are
+## short: the war room's song is 64 seconds long.)
 ##
 ##   [music name]        the song comes up over IN seconds
 ##   [music name 6]      ...over 6 seconds ([music name 0] = at once)
@@ -103,7 +99,7 @@ func level() -> float:
 func _find(name: String, track: String) -> AudioStream:
 	var s := Sfx.track_stream(track)
 	if s == null and name.begins_with("music/"):
-		s = Sfx.track_stream(name.get_file())       # (Casper's own file for it, or ours)
+		s = Sfx.track_stream(name.get_file())       # (the player's own file for it, or ours)
 	for ext in [".ogg", ".mp3", ".wav"]:
 		if s == null and ResourceLoader.exists(DIR + name + ext):
 			s = load(DIR + name + ext)

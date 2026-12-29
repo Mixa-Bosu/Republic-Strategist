@@ -1,8 +1,7 @@
 # Scene 23: one item, asleep. Half a stamp on Odom's docket, and the other half
-# in the box Vale carried off the Bastion (story/chip/sabotage.txt). It names
-# one prison on Umbara, where the 38th are stuck outside. (Casper, Dec 24:
-# "scan documents that were taken from when they captured me ... trace it to
-# umbara".) What the chip can see is NOT said here: that's the brig's.
+# in the box of papers Vale carried off the Bastion (story/chip/sabotage.txt).
+# It names one prison on Umbara, where the 38th are stuck outside. What the chip
+# can see is NOT said here: that's the brig's.
 [place ship command]
 [view room]
 [music crew]

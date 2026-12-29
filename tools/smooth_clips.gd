@@ -1,7 +1,6 @@
 extends SceneTree
 ## Takes the jolts out of clips that are in the game already, and turns knees
-## that bend the wrong way round to the front. Casper, Dec 24: "check all these
-## animations to see if they're smooth, bones and joints bend right".
+## that bend the wrong way round to the front.
 ##
 ##  - a bone that changes its speed by more in one frame than a man can is
 ##    evened out over the few frames round it. The rest of the clip stays as it

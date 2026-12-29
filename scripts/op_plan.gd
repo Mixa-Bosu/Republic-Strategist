@@ -1,13 +1,11 @@
 class_name OpPlan
 extends Control
-## The plan for a mission with several detachments (Operation; Casper, Dec 22:
-## "the pick detachments and which job they get sounds really good"). The jobs
-## stand side by side in the order they're done, each with the detachment that
-## does it. Click a job, then one of your detachments below. A job nobody was
-## given goes to a team that is flown on from an earlier one (Casper: "your one
-## or two teams will be brought from their previous mission via LAAT to the
-## next"), and one detachment can be given several. It opens with a plan that
-## makes sense, so Go is always one click away.
+## The plan for a mission with several detachments (Operation). The jobs stand
+## side by side in the order they're done, each with the detachment that does
+## it. Click a job, then one of your detachments below. A job nobody was given
+## goes to a team that is flown on by LAAT from an earlier one, and one
+## detachment can be given several. It opens with a plan that makes sense, so Go
+## is always one click away.
 
 signal go(plan: Dictionary, dice: bool)
 signal alone                 # the ordinary mission after all

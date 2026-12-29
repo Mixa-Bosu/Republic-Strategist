@@ -1,8 +1,8 @@
 class_name CardPanel
 extends Control
-## What's on the screen at the card table (v0.235): a plate over each man, your
-## buttons at the bottom right, what everybody had once a hand is over, and the
-## two sheets, the rules and how it ended. PlayerCards says what's in them.
+## What's on the screen at the card table: a plate over each man, your buttons at
+## the bottom right, what everybody had once a hand is over, and the two sheets,
+## the rules and how it ended. PlayerCards says what's in them.
 
 signal chose(what: String)     # a button, or its number on the keyboard
 signal rules_asked

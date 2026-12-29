@@ -1,10 +1,10 @@
 class_name MissionView
 extends Node3D
-## What a mission puts on the field (v0.70): their two cannons and the
-## charges on them, the relay, the landing zones, the marks over what you are
-## after, and the gunship that comes for you at the end. battle_view.gd makes
-## one for every fight that has a mission; battle.gd's mission.marks() says
-## what is marked right now.
+## What a mission puts on the field: their two cannons and the charges on them,
+## the relay, the landing zones, the marks over what you are after, and the
+## gunship that comes for you at the end. battle_view.gd makes one for every
+## fight that has a mission; battle.gd's mission.marks() says what is marked
+## right now.
 
 const COLS := {"blue": Color(0.45, 0.8, 1.0), "gold": Color(1.0, 0.78, 0.25), "red": Color(1.0, 0.32, 0.22)}
 const GUN_W := 3.5            # metres across, on 2x2 tiles
@@ -588,7 +588,7 @@ func _gun(r: Rect2i) -> Dictionary:
 	var node := Node3D.new()
 	node.position = at
 	add_child(node)
-	# v0.80: a real one, on its own mount. It turns and lifts to fire.
+	# A real one, on its own mount. It turns and lifts to fire.
 	var big := EnvProps.scene_part("field/big_gun.glb", "big_gun")
 	if big != null:
 		var k := BIG_GUN if r.size.x < FieldMap.SIEGE_GUN.x else SIEGE

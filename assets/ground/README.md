@@ -5,7 +5,7 @@ Ground textures from [Poly Haven](https://polyhaven.com),
 Dense Sand, Gravelly Sand, Grass Ground, Rocky Terrain, Rocky Terrain 02,
 Snow 02, Snow 04, Snow Field Aerial, Farm Soil, Dark Rock, Dirty Concrete,
 Concrete Wall 006, Concrete Slab Wall, Hangar Concrete Floor and Asphalt 02.
-Since v0.62 also Cliff Side, Marble Cliff 03 and Bark Brown 02 (colour and
+Also Cliff Side, Marble Cliff 03 and Bark Brown 02 (colour and
 normal map only) for the cliffs, spires and great trees round the field
 (`scripts/battle/land_rock.gdshader`).
 
@@ -15,7 +15,7 @@ Savva (Dense Sand, Concrete Slab Wall, Hangar Concrete Floor), Dario Barresi (Gr
 Charlotte Baglioni (Grass Ground), Dario Barresi and Charlotte Baglioni (Concrete Wall 006), and
 James Ray Cock, Jenelle van Heerden and Dario Barresi (Cliff Side).
 
-Since v0.87 also these, all CC0, evened out so they repeat without a pattern:
+Also these, all CC0, evened out so they repeat without a pattern:
 
 | Set | Photo by |
 | --- | --- |
@@ -28,8 +28,8 @@ Since v0.87 also these, all CC0, evened out so they repeat without a pattern:
 | `brown_mud_03` | brown_mud_03 by Rob Tuytel, Poly Haven |
 | `ground031` | Ground031 by ambientCG (Lennart Demes) |
 | `rock058` | Rock058 by ambientCG (Lennart Demes) |
-| `brown_mud_02` | brown_mud_02 by Rob Tuytel, Poly Haven (v0.236, Mimban) |
-| `brown_mud_rocks_01` | brown_mud_rocks_01 by Rob Tuytel, Poly Haven (v0.236, Mimban) |
+| `brown_mud_02` | brown_mud_02 by Rob Tuytel, Poly Haven (Mimban) |
+| `brown_mud_rocks_01` | brown_mud_rocks_01 by Rob Tuytel, Poly Haven (Mimban) |
 | `ice003` | Ice003 by ambientCG (Lennart Demes) |
 | `mud_cracked_dry_03` | mud_cracked_dry_03 by Dario Barresi, Dimitrios Savva, Poly Haven |
 | `coral_mud_01` | coral_mud_01 by Rob Tuytel, Poly Haven |
@@ -40,7 +40,7 @@ Since v0.87 also these, all CC0, evened out so they repeat without a pattern:
 | `decal_pitted` | Concrete044B by ambientCG (Lennart Demes) |
 | `decal_stripes` | RoadLines022B by ambientCG (Lennart Demes) |
 
-Since v0.91 the droid compounds' walls, posts and floors, all CC0 too
+The droid compounds' walls, posts and floors, all CC0 too
 (`CompoundKit.SKINS` says which world has which):
 
 | Set | Photo by |

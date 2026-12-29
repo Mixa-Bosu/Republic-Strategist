@@ -1,11 +1,9 @@
 class_name RangeRoom
 extends RefCounted
-## The firing range (v0.237, Casper: "a firing range ... could be really good, I
-## like the idea and really want to spice up the hub content ... i dont want to
-## force it down their throats"): a service tunnel behind the reactor room's
-## back wall. Three lanes, two tracks to a lane for the droids, a trap at the
-## far end that eats the bolts. In the hangar's own space, on its own light
-## layer. You look down it along +z: your left is +x.
+## The firing range: a service tunnel behind the reactor room's back wall. Three
+## lanes, two tracks to a lane for the droids, a trap at the far end that eats
+## the bolts. In the hangar's own space, on its own light layer. You look down it
+## along +z: your left is +x.
 ##
 ## This is what stands still, in one heap (RangeKit). What moves is RangeLane's
 ## (the droids), PlayerRange's (you) and CrewShoot's (the men).

@@ -1,13 +1,13 @@
 extends SceneTree
-## Casper's Dec 21 animation packs come on the Mixamo skeleton (mixamorig
-## bones, Y up, T-pose at rest), not on the clones' ValveBiped one like his
-## earlier clips. This bakes them onto ValveBiped and writes animation
+## The Mixamo animation packs come on the Mixamo skeleton (mixamorig bones, Y
+## up, T-pose at rest), not on the clones' ValveBiped one like the clips of
+## tools/bake_anims.gd. This bakes them onto ValveBiped and writes animation
 ## libraries the game loads (assets/anims/<lib>.res), with tracks re-rooted to
-## the Skeleton3D (".:Bone") like tools/bake_anims.gd's.
+## the Skeleton3D (".:Bone") like that tool's.
 ##
 ## How: every frame, each clone bone takes the world turn its Mixamo bone made
 ## away from the Mixamo T-pose, applied to the clone's own T-pose (the rest
-## carried by Casper's ValveBiped clip files, anim_src/loco/idle.fbx). The two
+## carried by the ValveBiped clip files, anim_src/loco/idle.fbx). The two
 ## skeletons are first lined up by their rests (hips to head, shoulder to
 ## shoulder), so either may face any way. Bones the Mixamo rig hasn't got (the
 ## clone's twist helpers, Spine4) keep their rest under their parent. The
@@ -18,8 +18,8 @@ extends SceneTree
 ## files, strategist/anims/dec21/. Put a pack's clips in anim_src/mx/<pack>/
 ## with lower_case names (see LIBS), import, then:
 ##   godot --headless --path . -s res://tools/retarget_mixamo.gd [lib ...]
-## `-- check` compares the Mixamo rifle idle against Casper's own ValveBiped
-## copy of it (anim_src/mx/rifle8/idle.fbx vs anim_src/loco/idle.fbx).
+## `-- check` compares the Mixamo rifle idle against the ValveBiped copy of it
+## (anim_src/mx/rifle8/idle.fbx vs anim_src/loco/idle.fbx).
 
 const TPOSE := "res://anim_src/loco/idle.fbx"   # ValveBiped, its rest is the T-pose
 const FPS := 30.0
@@ -74,8 +74,8 @@ const LIBS := {
 		"react_left": ["Pro_Melee_Axe_Pack/standing_react_large_from_left", false], "react_right": ["Pro_Melee_Axe_Pack/standing_react_large_from_right", false],
 		"react_gut": ["Pro_Melee_Axe_Pack/standing_react_large_gut", false], "battlecry": ["Pro_Melee_Axe_Pack/standing_taunt_battlecry", false],
 		"chest_thump": ["Pro_Melee_Axe_Pack/standing_taunt_chest_thump", false], "block": ["Pro_Melee_Axe_Pack/standing_block_react_large", false],
-		# v0.61: a hand to the belt, one over the shoulder to the pack, down on
-		# one's haunches, a leap.
+		# a hand to the belt, one over the shoulder to the pack, down on one's
+		# haunches, a leap.
 		"to_belt": ["Pro_Melee_Axe_Pack/unarmed_equip_underarm", false], "to_pack": ["Pro_Melee_Axe_Pack/unarmed_equip_over_shoulder", false],
 		"haunches": ["Pro_Melee_Axe_Pack/crouch_idle", true], "leap": ["Pro_Melee_Axe_Pack/standing_melee_run_jump_attack", false],
 	},
@@ -180,8 +180,7 @@ static func _open_src(path: String) -> Src:
 
 
 ## Retarget one Mixamo clip. Returns an Animation with ".:ValveBiped..." tracks.
-## A clip already on ValveBiped (Casper retargeted the Action Adventure pack
-## himself) is only re-rooted.
+## A clip already on ValveBiped (the Action Adventure pack) is only re-rooted.
 func retarget(path: String, loop: bool) -> Animation:
 	var s := _open_src(path)
 	if s == null:
@@ -298,8 +297,8 @@ func _bake_lib(lib: String) -> void:
 	print("saved assets/anims/%s.res err=%d anims=%d" % [lib, err, out.get_animation_list().size()])
 
 
-## Mixamo's rifle idle against Casper's own ValveBiped copy of the same clip:
-## the world turn of the big bones, frame by frame, in degrees.
+## Mixamo's rifle idle against the ValveBiped copy of the same clip: the world
+## turn of the big bones, frame by frame, in degrees.
 func _check() -> void:
 	var mine := retarget("res://anim_src/mx/rifle8/idle.fbx", true)
 	var tn: Node = (load(TPOSE) as PackedScene).instantiate()

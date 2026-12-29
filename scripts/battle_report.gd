@@ -1,9 +1,8 @@
 class_name BattleReport
 extends Control
-## The short report after a fight, on the ground or in space (Casper: "a short
-## battle report after each fight would be good"). How it went, four numbers,
-## every man or ship with how they came out of it, and what you brought home.
-## ground(), space(), prize() and stripped() put the words together, open()
+## The short report after a fight, on the ground or in space. How it went, four
+## numbers, every man or ship with how they came out of it, and what you brought
+## home. ground(), space(), prize() and stripped() put the words together, open()
 ## shows them.
 ##
 ## A card: {won, title, sub, stats: [[number, word, colour]], rows: [{t or ship,

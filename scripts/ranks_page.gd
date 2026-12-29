@@ -1,10 +1,10 @@
 class_name RanksPage
 extends GlassPane
-## Every rank and who holds it (Casper, Dec 22: the rank system). One row a
-## rank: officers' posts, then the seats of the warrant officers, sergeants
-## and corporals, each with the man in it or an empty frame. Under a full rank
-## the men who have earned it and wait. A page of the Squad management
-## terminal (army_screen.gd); the rules are in RankRules and Officers.
+## Every rank and who holds it. One row a rank: officers' posts, then the seats
+## of the warrant officers, sergeants and corporals, each with the man in it or
+## an empty frame. Under a full rank the men who have earned it and wait. A page
+## of the Squad management terminal (army_screen.gd); the rules are in RankRules
+## and Officers.
 
 signal picked(t: Dictionary)          ## show me his detachment
 signal recruit()                      ## a post is open: who are the candidates?

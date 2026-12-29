@@ -1,8 +1,6 @@
 class_name Regiments
 extends RefCounted
-## Whose armour is in the lockers (Casper, Dec 22: "in the armoury you have
-## only unlocked the regular 77th armour or plain armour, and nothing else
-## yet, when you meet the other regiments you can unlock other armour").
+## Whose armour is in the lockers. Another regiment's opens when you meet it.
 ##
 ## START is there from the first day: plain armour and the 77th's, every
 ## class of both. Any other regiment's comes the day you meet it: the story
@@ -26,12 +24,11 @@ const HOME := "77"          ## the regiment your own men join (RankRules.join_up
 const STORY := {"496": "496th", "38": "38th", "91": "91st", "100": "100th", "50": "50th"}   # regiment -> the Game.flags key its story sets
 
 
-## Nothing in the story opens these yet: the 83rd's part is Casper's to write.
-## Until then only the dev menu does.
+## Nothing in the story opens these yet, only the dev menu does.
 const TO_COME := ["83"]
 
 
-## A regiment's name as every screen shows it, in full (Casper, Dec 23).
+## A regiment's name as every screen shows it, in full.
 static func title(reg: String) -> String:
 	return String({"": "Auto", "unassigned": "Plain armour"}.get(reg, Bodygroups.REGS.get(reg, {}).get("name", reg)))
 
@@ -129,21 +126,18 @@ static func sync() -> void:
 
 # ================================================================ armour that left the game
 
-## The 327th's, the 212th's and the 5th Fleet's armour left the game (Casper,
-## Dec 23: "I don't want the other packs in the game"). Whoever wore it in an
-## older save wears the 77th's of the same class, which is what he looked like
-## anyway while they were locked. Works on the save before anything reads it.
+## The 327th's, the 212th's and the 5th Fleet's armour isn't in the game.
+## Whoever wears it in an older save gets the 77th's of the same class. Works on
+## the save before anything reads it.
 const GONE := ["327", "212", "5"]
 const GONE_KITS := {"kco": "trooper", "bly": "trooper", "commander": "trooper"}
 
 
 ## Which pieces a save knows. 2 (v0.146): the strap across the chest is one of
-## its own. Before that the bandolier was all there was: who has it gets the
-## strap with it (Casper: "the strap going across them should also be present
-## as well as the single strap"). 3 (v0.178): a rider goes with only the strap
-## across (Casper, Dec 25: "The BARC only needs the strap that goes across"),
-## and Bell with only the bandolier his launcher hangs on. (What a man had in
-## his locker stays there.)
+## its own. Saves before that have only the bandolier: who wears it gets the
+## strap with it. 3 (v0.178): a rider goes with only the strap across, and Bell
+## with only the bandolier his launcher hangs on. (What a man had in his locker
+## stays there.)
 const PIECES := 3
 
 
@@ -191,7 +185,7 @@ static func _redress(what: Variant, strap := false) -> void:
 			if String(what.get("reg", "")) in GONE:
 				what.reg = STAND_IN
 			if what.get("look", "") is String and String(what.get("look", "")).begins_with("clone_"):
-				what.look = ""      # (the 327th's own specialist models, before v0.25)
+				what.look = ""      # (saves from before v0.25: the 327th's own specialist models)
 			if what.get("body") is Dictionary:
 				_new_body(what.body, String(what.get("cast", "")) != "")
 			if what.get("owned") is Array and "sash" in what.owned:

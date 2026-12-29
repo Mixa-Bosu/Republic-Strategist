@@ -1,10 +1,8 @@
 class_name ContactLines
 extends RefCounted
 ## What is said on the regiment channels (regiment_office.gd, contacts.gd).
-## Casper, Dec 23, on how they talk: "you still technically outrank them so
-## the strangers wording needs to be careful there, but maybe still give each
-## commander a personality". So nobody is ever rude to you, however little he
-## knows you: he is only more formal.
+## You outrank the commanders, so nobody is ever rude to you, however little he
+## knows you: he is only more formal. Each has a personality of his own:
 ##
 ##   Bulwark (38th)   cheerful, loves the tanks more than the men
 ##   Greystar (496th) dry; nothing is ever "that cold"
@@ -21,7 +19,7 @@ extends RefCounted
 ## his arms folded or a hand on his chin, Myre at his ease or with a hand on
 ## his hip. The two of one man are made on the same idle, so his boots stay
 ## where they are (PoseFlow). Not gest/idle_happy: it swings both arms round
-## behind him every three seconds (Casper, Dec 23: "Bulwark is doing a strange pose").
+## behind him every three seconds.
 const STANCE := {
 	"38": [["walk/akimbo", 14.0, 24.0], ["unarmed_idle", 8.0, 12.0]],
 	"496": [["walk/parade", 13.0, 22.0], ["unarmed_idle", 9.0, 14.0]],

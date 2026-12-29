@@ -1,6 +1,6 @@
 shader_type spatial;
-// Living crystal (v0.59, MapLand): clear at the edges, light deep inside,
-// growth lines and cracks, brighter toward the tip.
+// Living crystal (MapLand): clear at the edges, light deep inside, growth lines
+// and cracks, brighter toward the tip.
 
 uniform vec3 deep = vec3(0.05, 0.25, 0.45);
 uniform vec3 bright = vec3(0.45, 0.85, 1.0);

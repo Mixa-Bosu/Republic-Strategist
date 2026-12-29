@@ -1,6 +1,6 @@
 # Battle environment models
 
-- `clutter/` (v0.62): what lies about on the battlefields, from
+- `clutter/`: what lies about on the battlefields, from
   [Poly Haven](https://polyhaven.com), [CC0](https://creativecommons.org/publicdomain/zero/1.0/),
   cut down to a few hundred triangles a piece with 512 px textures:
   `fern.glb` (Fern 02), `broadleaf.glb` (Anthurium Botany 01), `bush.glb` (Wild
@@ -11,7 +11,7 @@
   Jenelle van Heerden (Wild Rooibos Bush), Rico Cilliers (Dry Branches Medium 01), Greg Zaal
   and Jenelle van Heerden (Dead Quiver Branch 01, Namaqualand Stones 01) and Rob Tuytel
   (Dead Tree Trunk).
-- `nature/` (v0.87): cliffs, arches, trees and tall plants round the fields, see
+- `nature/`: cliffs, arches, trees and tall plants round the fields, see
   its own `README.md`.
 - `rocks/` and `plants/`: photo-scanned models from [Poly Haven](https://polyhaven.com),
   [CC0](https://creativecommons.org/publicdomain/zero/1.0/). By Rob Tuytel (Coast Rocks
@@ -39,7 +39,7 @@
   [Quaternius](https://quaternius.com), [CC0](https://creativecommons.org/publicdomain/zero/1.0/),
   bundled into one file with 1024 px textures.
 
-- `props/`: Casper's Sketchfab packs (v0.44), all [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/),
+- `props/`: Sketchfab packs, all [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/),
   cut down in Blender to the pieces the battles use (textures at 1024 px, the fort's at 2048):
 
   | File | Sketchfab model | Pieces |
@@ -48,24 +48,24 @@
   | `props/lab.glb` | ["Sci Fi Science Lab"](https://skfb.ly/pArrF) by Desant_Art | Terminal, Door (Frame, LeafL, LeafR), Tank |
   | `props/kitchen.glb` | ["Star Wars Genesis - kitchen_assets_kit"](https://skfb.ly/pQLx7) by Léonard_Doye / Leoskateman | 13 benches, tables, stools, chair, cookers |
   | `props/sunfire.glb` | ["Star Wars Outlaws Fort Sunfire (Ext) Assets"](https://skfb.ly/pKwr7) by honky | 25 buildings, walls, barricades, fences |
-  | `props/pylon.glb` | our own comms mast (v0.79.5) | Tower, Pad |
+  | `props/pylon.glb` | our own comms mast | Tower, Pad |
 
   Fort Sunfire came with a black base colour only, so its pieces wear our own
   paint (grey panels, dark seams and grime worked out from the pack's own
   normal map). The lab tank's liquid is drawn solid.
 
-- `ship_kit.glb` (v0.57): 71 more pieces of the same Quaternius kit (CC0) for the Mixoo-1's walls, decks,
+- `ship_kit.glb`: 71 more pieces of the same Quaternius kit (CC0) for the Mixoo-1's walls, decks,
   ceilings and columns, with 2048 px textures. The kit's red stripes are swapped for its plain sheets and its
   logo decals are left out. The rooms tint it (`PAINT` in `scripts/ship_kit.gd`).
 
-- `ship_doors.glb` (v0.81): the Mixoo-1's doors, door frames, corridor arches, name boards, door
+- `ship_doors.glb`: the Mixoo-1's doors, door frames, corridor arches, name boards, door
   controls and screen frames. Our own models, made by `tools/ship_doors.py` (Blender's Python module).
   Their paint is `../ship/paint_*.jpg`, mixed by `tools/ship_paint.py` from Metal 038, Metal 027 and
   Painted Metal 004 by [ambientCG](https://ambientcg.com),
   [CC0](https://creativecommons.org/publicdomain/zero/1.0/). `../ship/letters.png` is the made-up
   lettering on the ship's screens, our own (`tools/ship_letters.py`).
 
-- `props/ship/`: the furniture and machines in the Mixoo-1's rooms (v0.57), from Sketchfab, all [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- `props/ship/`: the furniture and machines in the Mixoo-1's rooms, from Sketchfab, all [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
   Decimated in Blender, scaled to metres, standing on the floor with the front to +z, textures at 512 to 1024 px:
 
   | File | Sketchfab model | Pieces | Changed |
@@ -90,7 +90,7 @@
   | `props/ship/ammo.glb` | ["Sci-Fi crate / ammunition box (2)"](https://sketchfab.com/3d-models/sci-fi-crate-ammunition-box-2-342efe4d70f94d37a4edd66a15c39502) by [ul1tka](https://sketchfab.com/ul1tka) | Ammo | size only |
   | `props/ship/case.glb` | ["Star Wars Imperial Crate"](https://sketchfab.com/3d-models/star-wars-imperial-crate-c148bb00b7ba4c838fb2697aae9c009f) by [Ioana Oprisan](https://sketchfab.com/ioanaoprisan) | Case | size only |
 
-- `field/`: props for the bigger battlefields (v0.82.1). Sources and licences are in `field/README.md`; unlike the
+- `field/`: props for the bigger battlefields. Sources and licences are in `field/README.md`; unlike the
   other folders, its textures are in git.
 
 Godot extracts the textures next to each model on import; those files are

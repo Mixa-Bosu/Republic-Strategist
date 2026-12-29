@@ -1,10 +1,9 @@
 class_name OfficerPick
 extends Control
-## The three officers High Command has for an open post (Casper, Dec 22: "I
-## want you to be able to recruit officers"). They stand on the projector, a
-## card under each: his style, what his ship gets from it and the order he can
-## shout in a fight. Click one, then recruit him. A page of the Squad
-## management terminal (army_screen.gd); the rules are in Officers.
+## The three officers High Command has for an open post. They stand on the
+## projector, a card under each: his style, what his ship gets from it and the
+## order he can shout in a fight. Click one, then recruit him. A page of the
+## Squad management terminal (army_screen.gd); the rules are in Officers.
 
 signal done(t: Dictionary)            ## he's aboard ({} = changed your mind)
 

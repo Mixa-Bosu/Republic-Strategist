@@ -1,8 +1,8 @@
 class_name CoreWorldsPanel
 extends PanelContainer
-## The fold-out under the core-world counter in the war strip (Casper, v0.19):
-## which Separatist core worlds are still standing, what each one does for
-## them, and what taking it costs them. Click a world to find it on the map.
+## The fold-out under the core-world counter in the war strip: which Separatist
+## core worlds are still standing, what each one does for them, and what taking
+## it costs them. Click a world to find it on the map.
 
 signal focus_requested(pid: String)
 

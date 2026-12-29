@@ -4,9 +4,9 @@ extends RefCounted
 
 ## Same ranks as the clone army tracker (without its Jedi), top to bottom.
 ## bonus = aim bonus in battle. short = how the rank is written before a name,
-## always with its full stop (Casper, Dec 23: "Capt. Uro", "make sure all the
-## ranks are like this"). This is the only place that spells them: everybody
-## else asks shorten() or called(), and Cast's short names come from here too.
+## always with its full stop ("Capt. Uro"). This is the only place that spells
+## them: everybody else asks shorten() or called(), and Cast's short names come
+## from here too.
 const LIST := [
 	{"k": "marshal", "n": "Marshal Commander", "short": "M/Cmdr.", "c": "e9b824", "bonus": 15, "hp": 2},
 	{"k": "commander", "n": "Commander", "short": "Cmdr.", "c": "e9b824", "bonus": 12, "hp": 2},
@@ -70,9 +70,9 @@ static func info(key: String) -> Dictionary:
 	return LIST[order(key)]
 
 
-# ---------------------------------------------------------------- insignia (v0.21)
-# The same rank insignia as the clone army tracker (Casper): built as the
-# tracker's SVG and rasterised once per rank and size. Privates have none.
+# ---------------------------------------------------------------- insignia
+# The same rank insignia as the clone army tracker: built as the tracker's
+# SVG and rasterised once per rank and size. Privates have none.
 
 static var _icons := {}
 

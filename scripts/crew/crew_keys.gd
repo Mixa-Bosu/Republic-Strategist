@@ -1,7 +1,7 @@
 class_name CrewKeys
 extends RefCounted
 ## A movement laid down as a list of moments, [when, x, y, z ...], and what lies
-## between them (v0.205: CrewBroom).
+## between them (CrewBroom, CrewBench).
 
 ## Smoothly through all of them, and never past one: at a key where it turns
 ## back, or that it stays at, it comes to rest.

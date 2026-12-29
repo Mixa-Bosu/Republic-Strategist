@@ -1,9 +1,8 @@
 class_name RoomScreens
 extends RefCounted
-## The war room's screens, glass panes, holograms and light panels, styled
-## off Casper's reference pictures (Dec 20, round 3: holograms, glass,
-## schematics, visors, screens, panels and targeting, from the Clone Wars and
-## the films). RoomDressing places them.
+## The war room's screens, glass panes, holograms and light panels, styled off
+## the Clone Wars and the films: holograms, glass, schematics, visors, screens,
+## panels and targeting. RoomDressing places them.
 
 const BLUE := Color(0.35, 0.75, 1.0)
 const HOLO := Color(0.42, 0.74, 1.0)
@@ -32,7 +31,7 @@ float noise(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-// One of the ship's own letters (v0.81: drawn strokes, they were 3x5 blocks)
+// One of the ship's own letters, drawn in strokes,
 // out of assets/ship/letters.png; c runs one unit a letter.
 uniform sampler2D letters : filter_linear_mipmap;
 float glyph(vec2 c, float id) {
@@ -292,10 +291,10 @@ void fragment() {
 }
 """
 
-## The tactical walls are glass now (Casper's glass pictures: the Clone
-## Wars' see-through panes with a bright edge, cyan grid lines and arcs). The
-## pane adds light over whatever is behind it. Mode 0: a turning wireframe
-## globe with range rings, sweep and blips; mode 1: a Venator's schematic.
+## The tactical walls are glass, like the Clone Wars' see-through panes with a
+## bright edge, cyan grid lines and arcs. The pane adds light over whatever is
+## behind it. Mode 0: a turning wireframe globe with range rings, sweep and
+## blips; mode 1: a Venator's schematic.
 const GLASS_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
@@ -396,8 +395,8 @@ void fragment() {
 }
 """
 
-## Holograms (Casper's hologram pictures): Clone Wars blue, see-through, a
-## bright rim, scanlines that crawl up, a band rolling through and a flicker.
+## Holograms: Clone Wars blue, see-through, a bright rim, scanlines that crawl
+## up, a band rolling through and a flicker.
 const HOLO_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
@@ -448,9 +447,8 @@ void fragment() {
 }
 """
 
-## Wall readouts (v0.81; they were grids of lit squares, and Casper wants the
-## blocky bits gone): the ship from above in fine lines, her decks lighting up
-## in turn, a gauge and four slim level bars, on dark glass.
+## Wall readouts: the ship from above in fine lines, her decks lighting up in
+## turn, a gauge and four slim level bars, on dark glass.
 const PANEL_SHADER := """
 shader_type spatial;
 render_mode unshaded;
@@ -574,8 +572,8 @@ static func glass(pivot: Node3D, w: float, h: float, pos: Vector3, mode: int, se
 		RoomDressing._box(pivot, Vector3(0.05, 0.05, 0.3), pos + Vector3(s * w * 0.22, h / 2.0 + 0.025, 0.17), dark)
 
 
-## A hologram of a ship from assets/models turning over a projector (Casper's
-## hologram pictures). length = its longest side. Returns the turning node.
+## A hologram of a ship from assets/models turning over a projector.
+## length = its longest side. Returns the turning node.
 static func holo_ship(pivot: Node3D, file: String, foot: Vector3, height: float, length: float) -> Node3D:
 	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.4)
 	var puck := MeshInstance3D.new()
@@ -656,8 +654,7 @@ static func holo_man(look: String, size: float) -> Node3D:
 	return rig
 
 
-## A small tube monitor on a desk (Casper's screen and targeting pictures),
-## facing the room. at = the middle of its foot.
+## A small tube monitor on a desk, facing the room. at = the middle of its foot.
 static func crt(pivot: Node3D, at: Vector3, mode: int, tint: Color, seed: float) -> void:
 	var root := Node3D.new()
 	root.position = at

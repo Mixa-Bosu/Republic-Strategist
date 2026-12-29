@@ -1,11 +1,10 @@
 class_name ClassTab
 extends VBoxContainer
 ## One clone's class and perks on one page (the Class tab beside him in the
-## lockers; Casper, Dec 23, the third of the class menu drafts). 1: every class
-## as an icon, with a tick on what he can switch to and the turns it takes to
-## learn the others. Click one: what it is, and the button that does it. 2: the
-## perks, a step at a time, the two he can pick from side by side. An officer
-## has three more steps after his class's four, behind a line.
+## lockers). 1: every class as an icon, with a tick on what he can switch to and
+## the turns it takes to learn the others. Click one: what it is, and the button
+## that does it. 2: the perks, a step at a time, the two he can pick from side by
+## side. An officer has three more steps after his class's four, behind a line.
 
 signal changed                     ## his class or perks: redraw the rest of him
 
@@ -328,8 +327,8 @@ func _card(p: Dictionary) -> Control:
 	return box
 
 
-## The way back: the other one of the pair, for credits and a rank (Casper,
-## Dec 22). The first click says what he loses, the second does it.
+## The way back: the other one of the pair, for credits and a rank. The first
+## click says what he loses, the second does it.
 func _swap(col: VBoxContainer, id: String) -> void:
 	if _sure != id:
 		_act(col, "Swap: %d credits, 1 rank" % Perks.swap_cost(t), false, func():

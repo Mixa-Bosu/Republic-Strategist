@@ -1,7 +1,7 @@
 class_name CardHand
 extends RefCounted
-## One hand of All Clear, the card game in the mess (v0.235): the rules, and
-## how each man plays. No pictures in here.
+## One hand of All Clear, the card game in the mess: the rules, and how each man
+## plays. No pictures in here.
 ##
 ## Everyone holds two troopers and a droid.
 ## 1. Everyone lays one card face down.

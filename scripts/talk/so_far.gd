@@ -1,9 +1,7 @@
 class_name SoFar
 extends RefCounted
 ## What has happened in this campaign so far, for lines that only make sense
-## after something has (Casper, Dec 22: "He also says good call at the outpost
-## but I have just started the campaign ... make sure some dialogue stays
-## locked until certain events are done").
+## after something has.
 ##
 ## Anything a clone can say may carry an "after": one of the names below, more
 ## than one of them with spaces between ("lost shuttle": both), and "!" before

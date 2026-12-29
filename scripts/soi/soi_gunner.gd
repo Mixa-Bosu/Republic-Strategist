@@ -1,9 +1,8 @@
 class_name SoiGunner
 extends VetPart
-## The last of it (Soi's story, Casper: "they can then fire on the command hub
-## where Team A was, and destroy the remaining droids there"): at one of the
-## cannons they took back, over the valley from the droids' fortress
-## (places/soi_ridge). You lay the gun, Drift watches where they fall and tells
+## The last of it (Soi's story): at one of the cannons they took back, over the
+## valley from the droids' fortress (places/soi_ridge), you fire on the command
+## hub where Team A was. You lay the gun, Drift watches where they fall and tells
 ## you: up a mark, right half a one. Three shells for the hub, then whatever
 ## comes running out of the gate.
 ##

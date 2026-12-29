@@ -1,11 +1,10 @@
 class_name TalkView
 extends RefCounted
 ## Where you look while you talk to somebody aboard. The text box covers the
-## lower left of the screen, and a clone right in front of you talked with
-## hands you never saw. So the view turns a little as the talk opens: he
-## stands to the right, with his head and his hands clear of the box, and it
-## turns back when you're done. (Casper, Dec 24, on "turn the view a little
-## when a talk opens": "Sure".)
+## lower left of the screen, and with it the hands of a clone right in front of
+## you. So the view turns a little as the talk opens: he stands to the right,
+## with his head and his hands clear of the box, and it turns back when you're
+## done.
 ##
 ## It lies on top of where you look yourself (HubWalk's yaw and pitch stay as
 ## they are), so nothing is lost and nothing jumps when the mouse is yours

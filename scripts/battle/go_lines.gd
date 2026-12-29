@@ -1,11 +1,10 @@
 class_name GoLines
 extends RefCounted
 ## What a leader says to his men in the gunship once he's heard how the job
-## before went (Casper, Dec 23: ""Got that lads?" lets get some dynamic voice
-## lines, not all the same please"). Operation.handover puts it together: how
-## he starts, and then what the news means for the job in front of them (the
-## job's own `says` in Operation.JOBS). A man with a story talks his own way,
-## and some of the time he says a line of his own instead.
+## before went. Operation.handover puts it together: how he starts, and then what
+## the news means for the job in front of them (the job's own `says` in
+## Operation.JOBS). A man with a story talks his own way, and some of the time he
+## says a line of his own instead.
 ##
 ##   open     how he starts, whatever he heard
 ##   clean    a whole line: it went well     (true for every job! One of them

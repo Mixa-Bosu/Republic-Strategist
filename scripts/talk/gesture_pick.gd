@@ -1,9 +1,9 @@
 class_name GesturePick
 extends RefCounted
-## What a clone does with his hands while he says a line (v0.53, Casper's
-## Gestures Pack): a nod for a yes, a shake for a no, open hands for a
-## question, a sigh for bad news. Story busts and the crew you talk to in the
-## hub both use it. About half the plain lines get nothing, so nobody flails.
+## What a clone does with his hands while he says a line (the Gestures Pack): a
+## nod for a yes, a shake for a no, open hands for a question, a sigh for bad
+## news. Story busts and the crew you talk to in the hub both use it. About half
+## the plain lines get nothing, so nobody flails.
 
 const NO := ["no", "no.", "no,", "nope", "never", "not", "negative", "don't", "can't", "won't"]
 const YES := ["yes", "aye", "understood", "copy", "roger", "will do", "good", "right", "sir.", "sir!", "of course", "that's the idea"]

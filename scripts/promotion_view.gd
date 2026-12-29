@@ -126,7 +126,7 @@ func _show(t: Dictionary, was: String) -> void:
 		_joined(t, col, top, words)
 		return
 	words.add_child(UITheme.title("%s %s" % [now.n, t.name], 32))
-	# (what he did for it: Casper, Dec 28, was "still confused as to why")
+	# (what he did for it)
 	var rec := Game.record_of(t)
 	words.add_child(UITheme.label("Battles won: %d. Kills: %d" % [rec.won, rec.kills], 16, UITheme.TEXT))
 	var got := []

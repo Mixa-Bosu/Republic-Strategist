@@ -1,12 +1,9 @@
 class_name CrewMeal
 extends RefCounted
-## One clone's meal in the mess hall (v0.78, the last of the walking clones'
-## rooms Casper asked for: "walk around by themselves to different rooms to do
-## different things"). At the counter he takes a tray, a bowl and a mug, Stew
-## fills the bowl, he carries it to his seat, takes off his pack (Casper:
-## "make sure he takes it off if he sits at mess") and his helmet, and eats.
-## When he goes it all happens the other way round, and the tray goes in the
-## slot at the end of the counter.
+## One clone's meal in the mess hall. At the counter he takes a tray, a bowl and
+## a mug, Stew fills the bowl, he carries it to his seat, takes off his pack and
+## his helmet, and eats. When he goes it all happens the other way round, and the
+## tray goes in the slot at the end of the counter.
 ##
 ## CrewWalk takes him from place to place and calls `tick`; CrewBody calls
 ## `pose` once his clip, his back and his legs are done, for this to put
@@ -20,8 +17,7 @@ const HELD := Vector3(0, 1.03, 0.36)         # a tray in both hands, standing
 const HELD_LOW := Vector3(0, 0.84, 0.4)      # and sitting
 const TRAY_OUT := MessHall.SIT - MessHall.PLACE     # how far ahead of him it is on the table
 const HAT_AT := Vector3(0.36, 0, 0.03)       # his helmet on the table, from his tray
-# His right hand with a strap of his pack in it (Casper: "he still bends his
-# arm backwards to take his backpack off"): from his chest out over his
+# His right hand with a strap of his pack in it: from his chest out over his
 # shoulder and down till his arm hangs at his side. It never goes behind him,
 # the pack does: it slides down his back and stands on the deck.
 const PACK_WAY := [Vector3(-0.15, 0.92, 0.2), Vector3(-0.34, 0.95, 0.24), Vector3(-0.44, 0.72, 0.1), Vector3(-0.4, 0.46, -0.06)]

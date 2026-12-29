@@ -115,7 +115,7 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 			ci.draw_arc(c, s * 0.6, 0, TAU, 24, col, w)
 			ci.draw_polyline(PackedVector2Array([P.call(0.05, -0.6), P.call(-0.15, -0.15), P.call(0.15, 0.1), P.call(-0.05, 0.6)]), col, w, true)
 		"core":
-			# A core world (v0.19): hexagon with a hexagonal heart and six spokes.
+			# A core world: hexagon with a hexagonal heart and six spokes.
 			var outer := PackedVector2Array()
 			var inner := PackedVector2Array()
 			for k in 7:
@@ -133,7 +133,7 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 			ci.draw_colored_polygon(PackedVector2Array([P.call(-0.6, 0.0), P.call(0.45, -0.32), P.call(0.65, 0.0), P.call(0.45, 0.32)]), col)
 			ci.draw_line(P.call(-0.2, -0.12), P.call(-0.05, -0.34), col, w)
 		"order_pass":
-			# Pass through (v0.20): a ship arrow slipping past a planet's edge.
+			# Pass through: a ship arrow slipping past a planet's edge.
 			ci.draw_arc(P.call(-0.35, 0.35), s * 0.42, -PI * 0.5, PI, 20, Color(col, 0.55), w)
 			for k in 3:
 				var x: float = -0.55 + k * 0.28
@@ -158,7 +158,7 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 				ci.draw_line(P.call(x, top), P.call(x, -0.08), col, w)
 				ci.draw_colored_polygon(PackedVector2Array([P.call(x - 0.15, -0.14), P.call(x + 0.15, -0.14), P.call(x, 0.08)]), col)
 		"order_relief":
-			# Relieve (v0.52): one arrow down onto a ridge with a flag on it.
+			# Relieve: one arrow down onto a ridge with a flag on it.
 			ci.draw_polyline(PackedVector2Array([P.call(-0.85, 0.7), P.call(-0.3, 0.05), P.call(0.05, 0.35), P.call(0.45, -0.05), P.call(0.85, 0.7)]), col, w * 1.2)
 			ci.draw_line(P.call(0.45, -0.05), P.call(0.45, -0.62), col, w)
 			ci.draw_colored_polygon(PackedVector2Array([P.call(0.45, -0.62), P.call(0.8, -0.5), P.call(0.45, -0.38)]), col)
@@ -270,7 +270,7 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 		"lock":
 			ci.draw_arc(P.call(0, -0.2), s * 0.3, PI, TAU, 10, col, w * 1.4)
 			ci.draw_rect(Rect2(P.call(-0.42, -0.2), Vector2(0.84, 0.7) * s), col)
-		# ---- hardpoints and battle goals (v0.22)
+		# ---- hardpoints and battle goals
 		"hp_shield":
 			# A shield generator dome on its base.
 			ci.draw_arc(P.call(0, 0.25), s * 0.55, PI, TAU, 16, col, w * 1.3)

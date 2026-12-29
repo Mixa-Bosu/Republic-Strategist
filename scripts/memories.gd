@@ -1,20 +1,16 @@
 class_name Memories
 extends RefCounted
-## What comes back to you (v0.96). Casper (Dec 22), on how Military Police is
-## unlocked: "This one you unlock by remembering some of your own memories, as
-## the story progresses you will have some experimenting done on you which will
-## jog old memories, your time as a Coruscant Guard trooper beforehand will
-## come back to you and this is how you unlock it", and riot control "same with
-## the military police" (one class with Military Police since Dec 23). Asked who does the experiments, he picked "Cider,
-## testing the chip".
+## What comes back to you: your time as a Coruscant Guard trooper, jogged loose
+## as the story goes on and Cider tests the chip. That is how Military Police is
+## unlocked, and riot control the same way (one class with Military Police).
 ##
 ## Each one is a scene, and a class is open the moment it has played
 ## (Handbooks.OTHERS): you know the trade yourself, so you teach it yourself.
 ##   guard     right after Cider's full scan: the scanner stirred it up
 ##   shields   TEST_AFTER turns into the patrols Cider wants to try a small
 ##             current beside the chip (talk to Cider: "!chip_test")
-## The words are ours, short, for Casper to write over: one file per memory.
-## More of them: a line here, a story file, and its class in OTHERS.
+## One file per memory. More of them: a line here, a story file, and its class
+## in OTHERS.
 ##
 ## State: Game.chip.memories {had: {id: turn}, due: id, wait: turn}
 

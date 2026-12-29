@@ -1,7 +1,6 @@
-# More of us (v0.164, pods.gd): Vale's duty roster is mostly gaps, so Chime
-# builds the long-range array. Casper (Dec 24): "it encourages you to go to
-# kamino to get more, which by the way is a system which I think needs a bit
-# of explaining".
+# More of us (pods.gd): Vale's duty roster is mostly gaps, so Chime builds the
+# long-range array. It sends you to Kamino for more men and explains how that
+# works.
 [place ship command]
 [music crew]
 [do roster on]

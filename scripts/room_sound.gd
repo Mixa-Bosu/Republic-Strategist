@@ -1,9 +1,8 @@
 class_name RoomSound
 extends Node3D
-## What you hear in the ship's rooms, under everything else (Casper picked them,
-## Dec 23): every room has a background of its own, and what stands in it makes
-## its own small noise where it stands. The rooms fade into each other as you
-## walk through a door.
+## What you hear in the ship's rooms, under everything else: every room has a
+## background of its own, and what stands in it makes its own small noise where
+## it stands. The rooms fade into each other as you walk through a door.
 
 ## The room (CommandRoom._room_at) and its background: [sound, dB]. The files
 ## all stand at the same loudness, so the numbers compare the rooms.

@@ -1,8 +1,8 @@
 class_name VetGunshipLeaf
 extends MeshInstance3D
-## The sliding leaf of the gunship's side door, starboard (Casper, Dec 28: "They
-## phase through the door of the LAAT here"). The model has only the opening and,
-## behind it, her flank: a hollow wall 8 cm thick. The leaf runs in that hollow.
+## The sliding leaf of the gunship's side door, starboard. The model has only the
+## opening and, behind it, her flank: a hollow wall 8 cm thick. The leaf runs in
+## that hollow.
 ## Every point of it follows her wall wherever it is on its way, so it never comes
 ## out through her skin (ROWS: her outer skin at three places along her, measured
 ## off the model).

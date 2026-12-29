@@ -4,8 +4,7 @@ extends Node3D
 ## for the price of a handful. Each figure is drawn as often as he's in the
 ## crowd, in one go, and the shader moves him: what a clip does with his bones
 ## is read into a picture once (_learn), and everybody plays it from a moment
-## of his own. (v0.174, Casper on the memories: "The people in your flashbacks
-## look very AI generated". Before, they were coats made out of rings of points.)
+## of his own.
 ##
 ##   var c := FolkCrowd.new()
 ##   add_child(c)                                   # (in the tree first)
