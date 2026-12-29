@@ -3,6 +3,27 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.237 (Dec 29): Cover's a bit thin
+Lieutenant Rook's story. Casper: "I want to have a pretty tragic backstory and maybe we even play as a lower rank him in a flashback or something while he retells a war story, I really want the player to respect rook", and to the draft: "I like Rooks story I just dont like the name sorry". That trooper is called Bump now.
+
+It begins by itself once Rook has told you about his eleven and Mimban is within reach. Developer menu (F10): **"Rook on Mimban"**, every part on its own.
+
+- **Aboard.** Somebody nods off at Chime's console, and Rook has the whole bunk room up at three in the morning. A few turns later Vale reads out what became of the last men on Mimban's ridge: three listening holes, asleep on watch, she has underlined it. Rook goes back to his lockers. Talk to him there, and he tells you.
+- **You're Private Rook.** Six men lie in three holes in the fog, and one wire goes out to them.
+  - **The soup.** You carry it out along the wire, from hole to hole, and meet all six.
+  - **The set.** Keep them awake. Hold E to talk, let go to listen. While you talk you can't hear them.
+  - **The trench.** Four waves out of the fog, with the mouse and WASD. Three's lamp stays lit.
+  - **The wire.** You go out alone in the dark, hole to hole, and carry home the one who can still talk.
+- **Afterwards** Minks has a book and room in it for five names, and Vale has a report to put right.
+- **A night on the same ridge, a battle of its own.** Rook asks you for it when a ship of yours is over Mimban, and picks nine men, six for the holes.
+  - Each turn you pick one: **Listen** shows you the droids near the holes, **Talk** lets the men out there move and shoot.
+  - Three lamps on the set tell you which hole has droids close to it.
+  - Hold until the recall, then bring all six back.
+- **The end of the joke.** First light, the same ridge, Rook at the set with his helmet off. One sentence at a time.
+- Seven new voices, and pages to read in their hands: the report, his three corrections, a sheet with five numbers.
+- Rook's record has a chapter for it, and says what it waits for.
+- In every scene aboard: nobody holds both hands out in front of him any more when somebody stands right there.
+
 ## v0.236 (Dec 29): Mimban, mud, fog and trenches
 Casper: "New planets, loving the Mimban idea", and he picked "Build it, both moods" of the pictures.
 

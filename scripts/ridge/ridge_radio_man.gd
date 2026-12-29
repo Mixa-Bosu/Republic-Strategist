@@ -15,7 +15,7 @@ extends RefCounted
 const EAR := Vector3(-0.112, 1.635, 0.040)
 const MOUTH := Vector3(-0.052, 1.520, 0.158)
 const AWAY := Vector3(-0.082, 1.492, 0.132)
-const HOLDS := Vector3(0.160, 1.365, 0.222)        # his left hand on the blanket's edge
+const HOLDS := Vector3(0.160, 1.365, 0.202)        # his left hand on the blanket's edge
 const CHIN := Vector3(0.000, 1.500, 0.180)         # and where it is when it's pulled up to here
 
 const LAP := Vector3(-0.135, 1.270, 0.300)         # the handset when he isn't using it

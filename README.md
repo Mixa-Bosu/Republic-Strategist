@@ -238,7 +238,7 @@ Ships in a battle (a siege, say) can be sent somewhere else: they need 15 minute
 
 ## Write story scenes
 
-Stories are plain text files in `story/`: `chip/` is the main story, `pods/` the men who went in the escape pods, `veteran/` the customs officer on Christophsis, `cold/` General Renn and his prison on Umbara, `side/` the regiments' calls and Sergeant Hunker's own story (the gun deck, and the Venator *Emberwake*), `soi/` Corporal Soi's story (2 Platoon, Mygeeto, Umbara); `victory.txt` and `defeat.txt` play at the end. (`intro.txt`, `tutorial_end.txt` and `arrival.txt` are the old opening, kept for old saves.)
+Stories are plain text files in `story/`: `chip/` is the main story, `pods/` the men who went in the escape pods, `veteran/` the customs officer on Christophsis, `cold/` General Renn and his prison on Umbara, `side/` the regiments' calls and Sergeant Hunker's own story (the gun deck, and the Venator *Emberwake*), `soi/` Corporal Soi's story (2 Platoon, Mygeeto, Umbara), `ridge/` Lieutenant Rook's (the ridge on Mimban; the parts you play are in `scripts/ridge/`); `victory.txt` and `defeat.txt` play at the end. (`intro.txt`, `tutorial_end.txt` and `arrival.txt` are the old opening, kept for old saves.)
 
 A scene plays in **real time in a place**: `[place ship command]` builds the Mixoo-1 round you, and people walk, run, turn, sit down, work and talk in it with their words over their heads. A camera in the corner of the room watches and cuts to the next one as you walk from room to room; the **V** key changes to first person, where you can walk about yourself. Somebody far away talks over his helmet's comms, two fingers to it, and works them with the buttons on his wrist.
 
@@ -338,6 +338,7 @@ scripts/battle/aim_cam.gd   the over-the-shoulder aim view, the kill shot and th
 scripts/models.gd         loads and prepares your 3D models
 scripts/army_import.gd    reads clone army tracker exports
 scripts/vn/               story reader and player
+scripts/ridge/            Lieutenant Rook's story on Mimban: the soup, the set, the trench, the wire, and the night with Talk or Listen
 scripts/live/             the story's real-time scenes: the stage, the men, and places/ to play them in
 scripts/cine/             cutscenes: 3D shots, the loading scene in the hangar, the gunship ride before ground battles (one gunship a detachment), lines said in a shot (cine_say.gd), men who go where a recording went with their boots held to the deck (cine_steps.gd), the flight to a prize (cine_breach.gd), the helmet going on through his own eyes (cine_helmet.gd), the space battle intro
 scripts/hangar_bay.gd     the hangar's shell: walls, roof, mouth, floor markings, beacons, stores and workshop corner (what stands on the pad is ship_decks.gd)

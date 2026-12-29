@@ -452,9 +452,9 @@ static func _fold(u: float, v: float, pulled: bool, n: FastNoiseLite) -> Vector3
 	var p := Vector3(out.x * (r[1] + w), r[0], out.z * (r[2] + w) + r[3])
 	# (his left arm is under it, bent, his fist at the edge)
 	if u > 0.0:
-		var arm := exp(-pow((v - (0.66 if not pulled else 0.60)) / 0.20, 2.0))
+		var arm := exp(-pow((v - (0.63 if not pulled else 0.58)) / 0.20, 2.0))
 		p.x += 0.045 * arm * smoothstep(deg_to_rad(40.0), deg_to_rad(95.0), a) * smoothstep(deg_to_rad(165.0), deg_to_rad(120.0), a)
-		p.z += 0.066 * arm * smoothstep(deg_to_rad(80.0), deg_to_rad(125.0), a)
+		p.z += 0.158 * arm * smoothstep(deg_to_rad(75.0), deg_to_rad(118.0), a) * lerpf(1.0, 0.66, smoothstep(deg_to_rad(134.0), deg_to_rad(152.0), a))
 	# the front hangs straight down off his shoulders, not round his belly
 	var front := smoothstep(deg_to_rad(95.0), deg_to_rad(150.0), absf(a))
 	p.z += 0.035 * front * smoothstep(0.1, 0.4, v)
@@ -462,6 +462,8 @@ static func _fold(u: float, v: float, pulled: bool, n: FastNoiseLite) -> Vector3
 		p.y += 0.055 * smoothstep(0.35, 0.0, v) + 0.075 * front * smoothstep(0.5, 0.0, v) * (1.0 if u > 0.0 else 0.4)
 		p.z += 0.045 * front * smoothstep(0.35, 0.05, v)
 		p.x += (0.02 if u > 0.0 else 0.0) * front
+		if u > 0.0:            # (over his wrist, up at his chin)
+			p.z += 0.085 * exp(-pow((v - 0.41) / 0.10, 2.0)) * smoothstep(deg_to_rad(108.0), deg_to_rad(145.0), a) * lerpf(1.0, 0.5, smoothstep(deg_to_rad(165.0), deg_to_rad(190.0), a))
 	# its hem isn't level
 	p.y += 0.020 * n.get_noise_2d(a * 1.6, 9.0) * smoothstep(0.7, 1.0, v)
 	return p
