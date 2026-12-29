@@ -76,6 +76,7 @@ const SKIN := 0.002
 ## recording, and the pad in its crown.
 const HOLLOW := [0.03, 0.175, 0.098, -0.02]
 const HOLLOW_BACK := -0.086
+const RIM := [0.03, -0.05, 0.06]      # a trooper's: metres up it, looked for that far behind its middle, where it's that wide on both sides (`low`)
 ## The cup: [metres up it from its rim, half its width there] (it begins with
 ## a flat brim out to the shell, so that nothing shows past it), turned round a
 ## line CUP_MID ahead of the helmet's middle, CUP_DEEP times as deep (front to
@@ -190,7 +191,7 @@ const HIP_THIGH := 0.078
 const HIP_ROOM := 0.004
 
 
-## Lined loose helmets, kept to copy (see Hip._build): "meshes and paint" -> the helmet.
+## Lined loose helmets, kept to copy (see lined): "meshes and paint" -> the helmet.
 static var _hung := {}
 
 
@@ -216,6 +217,42 @@ static func back_on(rig: TrooperRig, hip: Node3D) -> void:
 		hip.queue_free()
 	if rig != null and is_instance_valid(rig):
 		rig.wear(true)
+
+
+## A loose helmet (TrooperRig.take_off, already in the tree) with its lining in
+## it: this one, or a copy in its place.
+## (Lining a helmet takes a twentieth of a second, and a story may hang the same
+## one again when it gives him his rifle: a lined one is kept to copy, by its
+## meshes and paint.)
+static func lined(hat: Node3D) -> Node3D:
+	var key := ""
+	for mi in hat.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		key += (m.mesh.resource_path if m.mesh.resource_path != "" else str(m.mesh.get_instance_id())) + ":"
+		for sf in m.mesh.get_surface_count():
+			# (each rig has materials of its own over shared pictures)
+			var mat := m.get_active_material(sf)
+			var skin := mat as BaseMaterial3D
+			if skin != null and skin.albedo_texture != null:
+				var paint := skin.albedo_texture
+				key += (paint.resource_path if paint.resource_path != "" else str(paint.get_instance_id())) + skin.albedo_color.to_html() + ","
+			else:
+				key += "%d," % (mat.get_instance_id() if mat != null else 0)
+	var kept: Node3D = _hung.get(key)
+	if kept != null and is_instance_valid(kept):
+		var under := hat.get_parent()
+		hat.free()
+		hat = kept.duplicate()
+		under.add_child(hat)
+		return hat
+	_line(hat)
+	if _hung.size() >= 4:
+		for old in _hung.values():
+			if is_instance_valid(old):
+				(old as Node).free()
+		_hung.clear()
+	_hung[key] = hat.duplicate()
+	return hat
 
 
 ## The helmet at his belt. This node is the clip: it goes with his pelvis,
@@ -252,36 +289,8 @@ class Hip extends Node3D:
 		var face := _n.rotated(_t, -deg_to_rad(HIP_TILT))
 		var turn := Basis(crown.cross(face), crown, face)
 		var rim := (Vector3.DOWN * HIP_STRAP + _n * HIP_RIM_OUT) * k
-		# (Lining a helmet takes a twentieth of a second, and a story may hang
-		# the same one again when it gives him his rifle: a lined one is kept
-		# to copy, by its meshes and paint.)
-		var key := ""
-		for mi in hat.find_children("*", "MeshInstance3D", true, false):
-			var m := mi as MeshInstance3D
-			key += (m.mesh.resource_path if m.mesh.resource_path != "" else str(m.mesh.get_instance_id())) + ":"
-			for sf in m.mesh.get_surface_count():
-				# (each rig has materials of its own over shared pictures)
-				var mat := m.get_active_material(sf)
-				var skin := mat as BaseMaterial3D
-				if skin != null and skin.albedo_texture != null:
-					var paint := skin.albedo_texture
-					key += (paint.resource_path if paint.resource_path != "" else str(paint.get_instance_id())) + skin.albedo_color.to_html() + ","
-				else:
-					key += "%d," % (mat.get_instance_id() if mat != null else 0)
-		var kept: Node3D = CineHelmet._hung.get(key)
-		if kept != null and is_instance_valid(kept):
-			hat.free()
-			hat = kept.duplicate()
-			swing.add_child(hat)
-		else:
-			swing.add_child(hat)
-			CineHelmet._line(hat)
-			if CineHelmet._hung.size() >= 4:
-				for old in CineHelmet._hung.values():
-					if is_instance_valid(old):
-						(old as Node).free()
-				CineHelmet._hung.clear()
-			CineHelmet._hung[key] = hat.duplicate()
+		swing.add_child(hat)
+		hat = CineHelmet.lined(hat)
 		hat.transform = Transform3D(turn, rim - turn * (HIP_RIM as Vector3))
 		# The strap: from the clip to the rim, over it, and a little way down inside.
 		var cloth := CineHelmet._dull(HIP_STRAP_COLOUR)
@@ -868,9 +877,23 @@ static func _wall(walls: Dictionary, side: String, y: float, z: float) -> float:
 	return lerpf(lerpf(a, b, tz), lerpf(c, d, tz), ty)
 
 
+## How much further up a loose helmet its rim is than a trooper's: what a
+## pilot's mask has on it, hoses and their box, hangs below that.
+static func low(hat: Node3D) -> float:
+	var walls := _walls(hat)
+	if walls.is_empty():
+		return 0.0
+	var y := 0.0
+	while y < 0.25 and minf(_wall(walls, "l", y, RIM[1]), _wall(walls, "r", y, RIM[1])) < float(RIM[2]):
+		y += 0.005
+	return y - float(RIM[0]) if y > float(RIM[0]) + 0.015 and y < 0.25 else 0.0
+
+
 ## The lining of a loose helmet (TrooperRig.take_off), put into it. The
 ## helmet has to be in the tree.
 static func _line(hat: Node3D) -> void:
+	var hangs := low(hat)
+	var from_rim := Transform3D(Basis.IDENTITY, Vector3.DOWN * hangs) * hat.global_transform.affine_inverse()
 	var dark := _dull(Color(0.05, 0.055, 0.065))
 	dark.cull_mode = BaseMaterial3D.CULL_FRONT
 	dark.roughness = 0.9
@@ -880,7 +903,7 @@ static func _line(hat: Node3D) -> void:
 		# (As near the eye as this, Godot is quick to leave a thing out.)
 		mi.extra_cull_margin = 1.0
 		# Out with the hollow: the shell is left.
-		var to_hat := hat.global_transform.affine_inverse() * mi.global_transform
+		var to_hat := from_rim * mi.global_transform
 		var shell := ArrayMesh.new()
 		for sfc in mi.mesh.get_surface_count():
 			var arr := mi.mesh.surface_get_arrays(sfc)
@@ -908,7 +931,10 @@ static func _line(hat: Node3D) -> void:
 		inner.extra_cull_margin = 1.0
 		mi.add_child(inner)
 	var size: Vector3 = hat.get_meta("size", Vector3(0.23, 0.28, 0.26))
-	var room := _room(left, size.y)
+	var room := _room(left, size.y - hangs)
+	var inside := Node3D.new()
+	inside.position.y = hangs
+	hat.add_child(inside)
 	# The cup, turned round its middle line: its brim out to the shell, then
 	# a row every few millimetres up to its crown.
 	var st := SurfaceTool.new()
@@ -941,7 +967,7 @@ static func _line(hat: Node3D) -> void:
 	cm.roughness = 0.75
 	cup.material_override = cm
 	cup.extra_cull_margin = 1.0
-	hat.add_child(cup)
+	inside.add_child(cup)
 	# The rings: each a tube round the cup at its height.
 	for r: Array in RINGS:
 		var thick := float(r[1])
@@ -972,7 +998,7 @@ static func _line(hat: Node3D) -> void:
 		rm.cull_mode = BaseMaterial3D.CULL_DISABLED
 		ring.material_override = rm
 		ring.extra_cull_margin = 1.0
-		hat.add_child(ring)
+		inside.add_child(ring)
 	# Ribs up the cup from the first ring to the second.
 	var rib_m := _dull(RIB_COLOUR)
 	var y0 := float(RINGS[0][0])
@@ -991,7 +1017,7 @@ static func _line(hat: Node3D) -> void:
 				rib.material_override = rib_m
 				rib.transform = Transform3D(Basis(Quaternion(Vector3.UP, (p - last).normalized())), (p + last) * 0.5)
 				rib.extra_cull_margin = 1.0
-				hat.add_child(rib)
+				inside.add_child(rib)
 			last = p
 	var pad := MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -1002,7 +1028,7 @@ static func _line(hat: Node3D) -> void:
 	pad.position = Vector3(0.0, float(PAD[0]), CUP_MID)
 	pad.scale = Vector3(1.0, 1.0, CUP_DEEP)
 	pad.extra_cull_margin = 1.0
-	hat.add_child(pad)
+	inside.add_child(pad)
 
 
 ## The cup's brim, the way `a` round it (0 = the helmet's front, a quarter

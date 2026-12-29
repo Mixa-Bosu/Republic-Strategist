@@ -2,6 +2,18 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.247 (Dec 29): Brace up
+Three new moves for men who meet an officer. They are ready to use in any scene, and no scene uses them yet.
+
+- **Brace up.** A man with a DC-15S, as everybody in the scenes and aboard has, doesn't salute: he brings it up before him, forearms level and elbows out, closes his heels and stands straight, and his head follows whoever walks by. When they're past he takes it down again and stands the way he did.
+- **Helmet under his arm.** A man can carry his helmet at his left hip, over the end of his belt, with his forearm down the outside and his hand under its edge, standing, walking and running. With a rifle as well, that hangs from his other hand.
+- **Salute with the helmet under his arm.** His right hand goes up to his bare brow and the helmet stays where it is.
+- No two men do it in step, and rifle and helmet keep clear of pouches, straps, hoses and holsters on every kit. If a man has to walk off half way, he lets the rifle or his hand down as he goes.
+- **To look at them:** F10, "Moves", "Brace up, helmet, salute". Three men in a corridor show one move at a time, or all of them as you walk by.
+- **For a scene:** `[brace ID]`, `[salute ID]` and `[helmet ID arm]` (`scripts/live/live_stage.gd` has the whole list). For men anywhere else in the game: `ParadeMoves.on_rig` in `scripts/crew/parade_moves.gd`.
+- **A pilot's helmet off his head** has its lining inside it now, not hanging out below like a funnel.
+- `[gun ID off]` in a scene now puts away the rifle of a man who came with one.
+
 ## v0.246 (Dec 29): A guided tour of the brig
 - **Talk to the highest-ranking Military Police in the brig** and he offers to show you round: the cells, a shield, the evidence locker, the platform, the watch and your own console. He walks ahead, waits when you fall behind, opens a cell from the platform and puts his arm to a shield. It takes about a minute and a half. E is the next stop, F the end of it, and you can ask him for it again.
 - **Your console** stands at the foot of the platform's steps, with the seven cells over it as a small hologram, each in the light its own door has. It has the guard, the cells, the evidence and two upgrades.

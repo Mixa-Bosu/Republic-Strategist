@@ -13,6 +13,7 @@ signal catch_up_requested
 signal joke_requested(told: Array)      # somebody tells one in the mess; `told` gets who
 signal cards_requested                  # to the card table in the mess
 signal range_requested
+signal moves_requested
 signal promotion_requested(men: Array)   # PromotionView's list, [[man, the rank he had]]
 signal cold_requested(what: String)     # the hunt for General Renn: "" = Cold.try_out has set where, "pick" who comes, or one scene
 signal soi_requested                    # Soi's chapter, from the part that Soi.try_out has set
@@ -228,6 +229,9 @@ func _ready() -> void:
 	eggs.append(["Highlight the hiding spots", _mark_finds, "On or off: a beam of light and a name on every spot, through the walls, also where you've already been. One on another deck shows at the lift."])
 	eggs.append(["Hide them all again", _hide_finds, "Every skin you found is locked and its little figure is back where it was. The answer says where they are."])
 	_section(body, "SECRETS ABOARD (v0.116)", eggs)
+	_section(body, "MOVES", [
+		["Brace up, helmet, salute", _moves, "A corridor with three men in it. Pick a move and they do it, or walk by and see all of them.\nV: from the corner. In a story: [brace ID], [helmet ID arm], [salute ID]", true],
+	])
 	_section(body, "CALLS FOR HELP (v0.89)", [
 		["Next call", _next_call, "The next regiment calls for help now: somebody aboard wants a word with you about it."],
 		["Down beside them", _relieve_now, "Your first ship with a detachment is there already, and lands beside whoever has called (or would call next)."],
@@ -2000,6 +2004,12 @@ func _cards() -> String:
 		return "The ship is in mourning: nobody plays now."
 	cards_requested.emit()
 	return "Close this menu: you're at the card table."
+
+
+func _moves() -> String:
+	hide()
+	moves_requested.emit()
+	return ""
 
 
 func _range() -> String:

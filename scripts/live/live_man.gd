@@ -43,6 +43,7 @@ const PLANTED := ["board/wave_on", "board/wave_more"]
 const ALERT := ["act/idle", "melee/look", "melee/look2", "unarmed_idle", "gest/weight_shift"]    # ... while the alarm goes: arms free, looking about him
 const ALIKE := [["walk/hips", "walk/belt", "walk/akimbo", "walk/one_hip"], ["melee/look", "melee/look2"]]   # ... that look the same from across a room
 const READS := ["walk/pad", "walk/reading", "life/datapad"]    # what he does with a datapad in his left hand
+const UNDER_ARM := ["gest/idle_neutral", "gest/weight_shift", "unarmed_idle"]     # ... with his helmet under his left one (the last: not with a rifle in the other hand)
 const EYES := 1.62
 const CLIMBS := 16.0          # how quickly he's as high as the floor under him (a spring's pull)
 
@@ -109,6 +110,10 @@ var _hugs := 0.0               # how close he holds a box, from hanging on his a
 var _arms := CrewHands.new()  # both hands, for what takes two
 var comms: LiveComms          # two fingers to his helmet, or a button on his wrist
 var salute: GunSalute         # with a rifle in his hands: the rifle stays in the left one
+var moves: ParadeMoves        # he braces up, or has his helmet under his arm
+var for_whom: LiveMan         # ... and who that's for (nobody: you)
+var _minds_him := false       # his eyes are on them for it
+var _minded := Vector3.INF    # ... and where they were before
 var hat := true               # has he his helmet on
 var up := false               # he holds it up for somebody to see
 var _up := 0.0
@@ -129,6 +134,8 @@ static func make(s: LiveStage, who: String, r: Node3D) -> LiveMan:
 func wear(r: Node3D) -> void:
 	ClipLegs.set_right()
 	salute = null
+	var bare := has_hat()
+	moves = null
 	rig = r
 	man = r as TrooperRig
 	yaw = CrewBody._yaw(rig.global_basis if rig.is_inside_tree() else rig.basis)
@@ -148,6 +155,8 @@ func wear(r: Node3D) -> void:
 		body.after = _posed
 		if man.outfit.begins_with("clone_unassigned:"):
 			hat = bool(Bodygroups.decode(man.outfit.trim_prefix("clone_unassigned:")).helmet)
+	if bare:
+		under_arm()
 
 
 ## His own code has had him: go on from where that left him.
@@ -202,6 +211,8 @@ func put(at: Transform3D) -> void:
 	total = 0.0          # (or the walk he hadn't finished goes on from here)
 	gone = 0.0
 	wait = 0.0
+	if moves != null:
+		moves.reset()
 	if body != null:
 		body.reset()
 		running.off()
@@ -284,6 +295,7 @@ func go(points: Array, face: Variant, fast := false) -> bool:
 	side_now = 0.0                 # (his way starts where he is, beside yours or not)
 	to = {"at": points[-1], "yaw": face}
 	runs = fast
+	_sets_off()
 	if fast:
 		_his_run()
 		if man != null:
@@ -304,8 +316,16 @@ func go(points: Array, face: Variant, fast := false) -> bool:
 	return true
 
 
+## His rifle or his hand comes down first.
+func _sets_off() -> void:
+	if moves != null and moves.busy():
+		moves.ease()
+		wait = maxf(wait, moves.left())
+
+
 ## Half a step behind him, wherever he goes.
 func follow(who: LiveMan, on_side: float, back := KEEP) -> void:
+	_sets_off()
 	boss = who
 	keep = back
 	lane = on_side
@@ -334,6 +354,7 @@ func leads(dir: Vector2, at_pace: float, fast: bool) -> void:
 	total = far
 	gone = 0.0
 	wait = 0.0
+	_sets_off()
 	arrived = false
 	if doing == STAND:
 		doing = TURN if absf(angle_difference(yaw, atan2(dir.x, dir.y))) > 0.9 else GO
@@ -380,6 +401,9 @@ func _heading() -> float:
 # ---------------------------------------------------------------- a frame
 
 func tick(delta: float) -> void:
+	if moves != null and (free or backs >= 0.0) and is_instance_valid(rig):
+		moves.stands = false      # (somebody else moves him: down it comes meanwhile)
+		moves.tick(delta)
 	if backs >= 0.0 and man != null and is_instance_valid(rig):
 		_backing()
 		return
@@ -414,6 +438,12 @@ func tick(delta: float) -> void:
 		body.gaze = looks if looks != Vector3.INF else work
 		if man.flow != null:
 			man.flow.minds = doing == STAND and looks != Vector3.INF and not man.is_gesturing()
+		if moves != null:
+			moves.body = body
+			moves.stands = doing != GO
+			moves.on_feet = stands
+			moves.whom = _officer()
+			moves.tick(delta)
 	match doing:
 		STAND:
 			_standing(delta)
@@ -429,10 +459,11 @@ func _standing(delta: float) -> void:
 		var gap := total - gone
 		if gap > keep + 0.55:
 			doing = GO
+			_sets_off()
 			return
 		if gap < keep + 0.4 and boss.doing == STAND and turn.is_empty() and boss.arrived and looks == Vector3.INF:
 			pass
-	if pose != "":
+	if pose != "" or moves != null and moves.busy():
 		return
 	stood -= delta
 	if man != null and stood > 0.0 and (man.clip_left() < 0.6 or _ran_out()):
@@ -847,11 +878,20 @@ func _mind(delta: float) -> void:
 	elif doing == GO or (doing == TURN and gone < total - 0.1):
 		var on := CrewPaths.at(way, minf(gone + (3.0 if on_run else 1.9), total))
 		looks = Vector3(on.x, rig.position.y + 1.45, on.y) if boss == null or total - gone > 1.6 else Vector3.INF
+	elif moves != null and moves.raised() and _officer() != Vector3.INF:
+		if not _minds_him:
+			_minds_him = true
+			_minded = looks
+		looks = _officer()      # (his head follows them as they walk by)
+		return
 	else:
+		if _minds_him:
+			looks = _minded
 		if look_in > 0.0:
 			look_in -= delta
 			if look_in <= 0.0:
 				looks = next_look
+	_minds_him = false
 
 
 # ---------------------------------------------------------------- his clips
@@ -865,27 +905,36 @@ func _has_gun() -> bool:
 	return man != null and man.armed and man.gun_node() != null and man.gun_node().visible
 
 
+## Both his hands on it: with his helmet under one arm it hangs from the other hand.
+func _at_arms() -> bool:
+	return armed() and not has_hat()
+
+
+func has_hat() -> bool:
+	return moves != null and moves.has_hat()
+
+
 func _run_clip() -> String:
 	if run.is_empty():
 		_his_run()       # (he follows somebody who runs)
-	return "run/" + String(run.run) + ("_gun" if armed() else "")
+	return "run/" + String(run.run) + ("_gun" if _at_arms() else "")
 
 
 func _gait() -> String:
-	if armed():
+	if _at_arms():
 		return WALK_GUN
 	return "walk/" + _own_gait()
 
 
 ## His way of walking. (A step or two he takes plainly: nobody gets his datapad out for that.)
 func _own_gait() -> String:
-	return "plain" if String(life.gait) == "pad" and boss == null and total < 1.5 else String(life.gait)
+	return "plain" if String(life.gait) == "pad" and (boss == null and total < 1.5 or has_hat()) else String(life.gait)
 
 
 func _gait_of() -> Array:
 	if on_run:
 		return CrewLife.RUNS[String(run.run)]
-	return ARMED if armed() else CrewLife.GAITS[_own_gait()]
+	return ARMED if _at_arms() else CrewLife.GAITS[_own_gait()]
 
 
 ## The clip of a run: which one.
@@ -930,6 +979,9 @@ func _stand(blend: float) -> void:
 			_play(pose, maxf(blend, 0.0))
 		return
 	var near := stage.clips_near(self)
+	if has_hat():
+		_play(_rarest(UNDER_ARM.slice(0, 2) if armed() else UNDER_ARM, near), blend)
+		return
 	if armed():
 		_play(AT_ARMS[1] if near.has(AT_ARMS[0]) else AT_ARMS[0], blend)
 		return
@@ -998,15 +1050,84 @@ func _reads(yes: bool) -> void:
 ## [clip id lib/clip]: once, laid over the way he stands if it's his arms, or
 ## all of him if it's more than that.
 func once(c: String, pace_ := 1.0) -> void:
-	if c == GunSalute.SALUTE and armed():
+	if c == GunSalute.SALUTE and moves != null and moves.salute(ParadeMoves.SALUTES, pace_):
+		return
+	if c == GunSalute.SALUTE and _at_arms():
 		if salute == null:
 			salute = GunSalute.new(self)
 		if salute.go(pace_):
 			return
+	if c == GunSalute.SALUTE and has_hat() and armed():
+		c = "gest/nod"       # (there's no hand left for it)
 	if man != null and not (c in PLANTED and man.flow != null and man.flow.gesture(c, true)):
 		man.gesture(c, 0.3, pace_)
 	if body != null:
 		body.shake(c)
+
+
+## [brace id]: the rifle in his hands up before him for whoever walks by.
+## False: he hasn't both of them on a DC-15S.
+func braces(secs := ParadeMoves.BRACES, late := 0.0) -> bool:
+	return _parade() and moves.brace(secs, 1.0, late)
+
+
+## [salute id] with his helmet under his arm. False: it isn't there, or his
+## rifle's in the other hand.
+func salutes(secs := ParadeMoves.SALUTES, late := 0.0) -> bool:
+	return _parade() and moves.salute(secs, 1.0, late)
+
+
+## The eyes of whoever he does it for.
+func _officer() -> Vector3:
+	if for_whom != null and is_instance_valid(for_whom.rig):
+		return for_whom.eyes()
+	return stage.your_eyes() if stage.me != null and self != stage.me else Vector3.INF
+
+
+func at_ease(late := 0.0) -> void:
+	if moves != null:
+		moves.ease(late)
+
+
+## [helmet id arm]: off his head and under his left arm, from now on.
+func under_arm() -> void:
+	if has_hat() or not _parade():
+		return
+	man.wear(true)       # (it's his own, whether he had it on or not)
+	if not moves.helmet(true):
+		man.wear(hat)
+		return
+	hat = false
+	LiveStage.show_up(moves.hat.hat)
+	if doing == STAND and pose == "":
+		_stand(0.5)
+
+
+## [helmet id on|off]
+func wears(helmet: bool) -> void:
+	var had := has_hat()
+	if had:
+		moves.helmet(false)
+	man.wear(helmet)
+	hat = helmet
+	if had and doing == STAND and pose == "":
+		_stand(0.5)
+
+
+func _parade() -> bool:
+	if man == null:
+		return false
+	if not is_instance_valid(body):
+		# (somewhere he's had another one since)
+		_find_body()
+		if body == null:
+			return false
+		body.after = _posed
+	if moves == null:
+		moves = ParadeMoves.new(man, body)
+		moves.stands = doing != GO
+	moves.body = body
+	return true
 
 
 ## He laughs to himself, and you hear it.
@@ -1055,6 +1176,8 @@ func _posed(delta: float) -> void:
 		man.gun_follow()     # (his back, his hips and his run have moved his arms since: the rifle goes where they are now)
 	if salute != null and salute.busy():
 		salute.apply(delta)
+	if moves != null:
+		moves.apply(delta)
 	if held in LiveThings.BOTH:
 		_in_arms(delta)
 	else:
@@ -1077,7 +1200,8 @@ func on_comms(what: String) -> void:
 		comms = LiveComms.new(self)
 	match what:
 		"tap", "cut":
-			comms.tap()
+			if not has_hat():      # (that arm is taken)
+				comms.tap()
 		_:
 			comms.listens = what == "hold"
 			comms.talk(what != "off")

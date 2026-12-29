@@ -51,6 +51,10 @@ const KEEPS := Vector3(0.92, 0.5, 0.7)   # how much of the looking about in his 
 const BENDS := 16.0           # how quickly his back follows (`bow`)
 const AROUND := 0.45          # radians his shoulders come round if he looks over one of them
 const STOOD := 0.62           # how much his hips keep over his boots when he only stands there
+const HEELS := 0.165          # metres between his ankles with his heels together
+const TOES_OUT := 0.24        # radians each boot is turned out then
+const SWINGS := 0.42          # seconds the one he stands on takes to come round on its heel
+const EVENS := 1.6            # 1 / seconds: what's slower than that in his clip goes at attention. He still breathes
 ## His weight from one leg onto the other (`shift`): how much of the way from the
 ## middle of his boots to one of them his hips go and metres at most, radians
 ## the hip he stands on is higher, how far his shoulders come round with it and
@@ -85,6 +89,10 @@ var loose := false            # his arms hang free, to swing as he turns
 var floor_at := Callable()    # how high the floor is at an (x, z), where it isn't level: a ramp, a step
 var across := 0.0             # metres: off an edge no higher than this he may stand with his heel up on it and his toes down (a plank in the mud, no stairs)
 var after := Callable()       # what has his hands once he's posed: after.call(delta)
+var braced := 0.0             # 0 to 1, at attention: his hips and his chest square to the way he faces, his back straight, his chin level (GunBrace)
+var waits := false            # his boots stay where they are: he's about to bring his heels together
+var onto_right := 0.0         # 0 to 1: his weight goes onto his right boot, for the left one to leave the deck
+var proud := 0.0              # and radians his chest is out for it
 var head := Transform3D.IDENTITY   # from his model at rest to where his head is now (world)
 var back := Transform3D.IDENTITY   # and his chest, with what's on his back
 
@@ -135,6 +143,9 @@ var _once := 0.0              # he's in the middle of a one-off move: ducking, l
 var _over := Vector3.ZERO     # the place over his boots (world)
 var _far_out: Foot            # a boot he can't reach from where his hips are
 var _turn := {}               # the turn he's in: {by, secs, t, steps}
+var _heels := false           # his heels are together (`heels`)
+var _second := []             # the boot that goes once the other one's down for it, and its seconds
+var _held := []               # at attention: how his hips, his chest and his head are turned in his clip (his own space), evened out
 
 
 class Foot:
@@ -179,6 +190,16 @@ class Foot:
 	var stood := true             # it was on the deck as he set off, and has yet to come down again
 	var up_at := -1.0             # how far through his walk it left it then
 	var up := 0.0                 # metres it's held higher for that
+	var way := 0.0                # which way it pointed a frame ago, if it stood where it belongs
+	var home := Vector2.INF       # where it belongs with his heels together (his own space) ...
+	var home_way := 0.0           # ... and how far its toes are to his left
+	var other_way := 0.0          # radians that is off the way his clip has it
+	var moved := false            # that has just changed
+	var called := 0.0             # seconds it has to get there: it goes now
+	var drills := false           # that's the step it's taking
+	var from_deck := 0.0          # how high the floor was where that step began
+	var swings := 0.0             # radians it is off that as it comes round on its heel ...
+	var swung := INF              # ... and how far through that it is
 
 
 static func on_rig(r: TrooperRig, old: CrewBody = null) -> CrewBody:
@@ -277,6 +298,19 @@ func reset() -> void:
 	tilt = Vector2.ZERO
 	legs = null
 	still = false
+	braced = 0.0
+	onto_right = 0.0
+	proud = 0.0
+	waits = false
+	_heels = false
+	_held = []
+	_second = []
+	for f: Foot in _feet:
+		f.home = Vector2.INF
+		f.moved = false
+		f.called = 0.0
+		f.drills = false
+		f.swung = INF
 
 
 ## What he stands on has moved, and he with it (somebody moved his rig as well):
@@ -347,6 +381,67 @@ func turn(by: float, secs: float) -> void:
 	_turn = {"by": by, "secs": secs, "t": 0.0, "steps": steps}
 
 
+## His heels together: his left boot comes in beside his right one, in `takes`
+## seconds. Or it goes back out to where his clip has it.
+func heels(together: bool, takes := 0.34) -> void:
+	if together == _heels or _feet.is_empty() or _fresh:
+		return
+	_heels = together
+	_second = []
+	var l: Foot = _feet[0]
+	var r: Foot = _feet[1]
+	var first := l
+	if not together:
+		l.home = Vector2.INF
+		r.home = Vector2.INF
+		# (the one he stands on comes round on its heel again)
+		r.swings = wrapf(r.turn + r.other_way, -PI, PI)
+		r.swung = 0.0
+		_second = [r, takes]
+	else:
+		var me := rig.global_transform.orthonormalized()
+		r.home_way = -TOES_OUT
+		l.home_way = TOES_OUT
+		# (it stays where it is, only its toes come round on the heel)
+		var to := _yaw(me.basis) + r.home_way
+		r.swings = angle_difference(to, r.way + r.turn)
+		r.swung = 0.0
+		var back := Vector3(0.0, 0.0, -0.07)
+		var at := me.affine_inverse() * (r.at + back.rotated(Vector3.UP, to + r.swings) - back.rotated(Vector3.UP, to))
+		r.home = Vector2(at.x, at.z)
+		var aside := _on_one_level(me, r.home)
+		if aside != 0.0:
+			# (not with one boot up on a kerb: both go, the one that makes room first)
+			r.home.x += aside
+			r.swung = INF
+			first = r if aside < 0.0 else l
+			_second = [l if first == r else r, takes]
+		l.home = r.home + Vector2(HEELS * rig.size(), 0.0)
+	l.moved = true
+	r.moved = true
+	first.called = takes
+
+
+## Metres to his left (or right: less than 0) from where he has both boots on
+## the same floor with his right ankle there and his heels together.
+func _on_one_level(me: Transform3D, ankle: Vector2) -> float:
+	if not floor_at.is_valid():
+		return 0.0
+	for i in 17:
+		var aside := 0.03 * ceilf(i * 0.5) * (1.0 if i % 2 else -1.0)
+		var least := INF
+		var most := -INF
+		for x: float in [-0.045, 0.045, HEELS * rig.size() - 0.045, HEELS * rig.size() + 0.045]:
+			for z: float in [-HEEL, (TOES - HEEL) * 0.5, TOES]:
+				var p := me * Vector3(ankle.x + aside + x, 0.0, ankle.y + z)
+				var h := float(floor_at.call(Vector2(p.x, p.z)))
+				least = minf(least, h)
+				most = maxf(most, h)
+		if most - least < 0.02:
+			return aside
+	return 0.0
+
+
 ## Is a boot of his in the air?
 func stepping() -> bool:
 	return _feet.any(func(f: Foot): return f.step >= 0.0)
@@ -383,6 +478,10 @@ func _process_modification_with_delta(delta: float) -> void:
 			f.turn_v = 0.0
 			f.on = -1
 			f.step = -1.0
+			f.moved = false
+			f.called = 0.0
+			f.drills = false
+			f.swung = INF
 	# How he's moving, for where the next step should land.
 	var k := 1.0 - exp(-14.0 * delta)
 	_vel = _vel.lerp((me.origin - _was.origin) / delta, k)
@@ -396,9 +495,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	_calm = _calm + delta if _vel.length() < 0.05 and absf(_spin) < 0.12 else 0.0
 	# (up straight quickly, and back to how he stands in his own time)
 	var turns := not still and not walking and (not _turn.is_empty() or absf(_spin) > 0.35)
-	var stands := upright and not still and not walking
+	var stands := (upright or braced > 0.0) and not still and not walking
 	_tall = move_toward(_tall, 1.0 if turns or walking or stands else 0.0, delta * (5.0 if turns or walking else 0.9))
-	_centre = move_toward(_centre, 1.0 if turns else (STOOD if stands else 0.0), delta * (7.0 if turns else (3.0 if walking else 1.4)))
+	_centre = move_toward(_centre, 1.0 if turns else (lerpf(STOOD, 1.0, braced) if stands else 0.0), delta * (7.0 if turns else (3.0 if walking else 1.4)))
 	_give = move_toward(_give, 0.0 if turns or walking else GIVES, delta)
 	_once = move_toward(_once, 1.0 if rig._gesture_left > 0.0 else 0.0, delta * 6.0)
 	if _fresh and stands:
@@ -469,7 +568,7 @@ func shift() -> void:
 ## On his way there: it gets going and comes to rest slowly.
 func _shifts(delta: float) -> void:
 	var stands := upright and not walking and not still and not afloor and legs == null
-	if not stands:
+	if not stands or braced > 0.0:
 		_onto = 0.0
 		_opens = 0.0
 	# (turning round he has both his feet to see to)
@@ -614,6 +713,7 @@ static func _twist(sk: Skeleton3D, world: Quaternion, bone: int, by: Quaternion)
 func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	var world := sk.global_transform.basis.get_rotation_quaternion()
 	_straighten(sk, world, me)
+	_square(sk, world, me, delta)
 	_shifts(delta)
 	if _fresh:
 		_bent = bow
@@ -673,7 +773,7 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	_look += _look_v * dt
 	_nod = maxf(0.0, _nod - delta / float(NOD[0]))
 	# (a clip that looks about does so round whoever he's talking to)
-	var keeps := rig.flow.strays.clampf(-1.2, 1.2) * KEEPS if rig.flow != null else Vector3.ZERO
+	var keeps := rig.flow.strays.clampf(-1.2, 1.2) * KEEPS * (1.0 - braced) if rig.flow != null else Vector3.ZERO
 	var yaws := _look.x - keeps.x + _shaken(delta) + tilt.x
 	var nod := _look.y + tilt.y - keeps.y - deg_to_rad(_bent) * 0.55 + float(NOD[1]) * up_and_down(_nod) + float(CHUCKLE[4]) * (laughs.x - 0.35 * laughs.y)
 	if absf(yaws) + absf(nod) + absf(keeps.z) < 0.01:
@@ -737,6 +837,34 @@ func _straighten(sk: Skeleton3D, world: Quaternion, me: Transform3D) -> void:
 	_twist(sk, world, _neck[3][0], half.inverse())
 
 
+## At attention: his hips, his chest and his head each come round to the way he
+## faces, upright. Only the slow part of what his clip has them turned by goes.
+func _square(sk: Skeleton3D, world: Quaternion, me: Transform3D, delta: float) -> void:
+	if braced <= 0.001 or _neck.size() < 4 or _back < 0 or _pelvis < 0:
+		_held = []
+		return
+	var facing := me.basis.orthonormalized().get_rotation_quaternion()
+	var fresh := _held.is_empty()
+	var parts := [[_pelvis, [_pelvis], 0.0], [_neck[1][0], [_back, _neck[0][0], _neck[1][0]], -proud], [_neck[3][0], [_neck[2][0], _neck[3][0]], 0.0]]
+	for i in parts.size():
+		var bone: int = parts[i][0]
+		var now := world * sk.get_bone_global_pose(bone).basis.get_rotation_quaternion() * (world * sk.get_bone_global_rest(bone).basis.get_rotation_quaternion()).inverse()
+		now = (facing.inverse() * now * facing).normalized()
+		if fresh:
+			_held.append(now)
+		_held[i] = (_held[i] as Quaternion).slerp(now, 1.0 - exp(-EVENS * delta))
+	var under := Quaternion.IDENTITY       # what the part below it has brought it round by
+	for i in parts.size():
+		var by := (Quaternion(Vector3.RIGHT, parts[i][2]) * (_held[i] as Quaternion).inverse()).normalized()
+		by = Quaternion.IDENTITY.slerp(by if by.w >= 0.0 else -by, braced)
+		var own := (by * under.inverse()).normalized()
+		under = by
+		own = Quaternion.IDENTITY.slerp(own if own.w >= 0.0 else -own, 1.0 / (parts[i][1] as Array).size())
+		own = facing * own * facing.inverse()
+		for b: int in parts[i][1]:
+			_twist(sk, world, b, own)
+
+
 ## As he turns: his shoulders ahead of his hips, his arms behind them.
 func _shoulders(sk: Skeleton3D, world: Quaternion, me: Transform3D, delta: float) -> void:
 	var to := clampf(_spin * 0.09, -0.16, 0.16)
@@ -779,6 +907,12 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	if _fresh:
 		_long = stride if walking else 1.0
 		_long_v = 0.0
+	if _heels and (walking or still or afloor):
+		# (called away in the middle of it: his boots go on from where they are)
+		_heels = false
+		for f: Foot in _feet:
+			f.home = Vector2.INF
+			f.moved = not _fresh
 	var goal := []
 	for f: Foot in _feet:
 		var foot := w * sk.get_bone_global_pose(f.foot)
@@ -791,6 +925,44 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		var under := [foot * f.heel + moved, foot * f.ball + moved, toe * f.tip + moved]
 		var low := minf(minf(under[0].y, under[1].y), under[2].y) - deck
 		var yaw := _yaw(foot.basis * Basis(_rest_yaw(sk, f)))
+		var lies := foot.basis.get_rotation_quaternion()
+		f.other_way = 0.0
+		if (f.home != Vector2.INF or braced > 0.0) and not walking:
+			var to := yaw
+			var there := at
+			if f.home != Vector2.INF:
+				to = _yaw(me.basis) + f.home_way
+				there = me.origin + me.basis.orthonormalized() * Vector3(f.home.x, 0, f.home.y)
+				there.y = at.y
+				f.other_way = angle_difference(yaw, to)
+			lies = Quaternion(Vector3.UP, to - yaw) * lies
+			# (and flat on the deck)
+			lies = lies.slerp(Quaternion(Vector3.UP, to) * _rest_yaw(sk, f).inverse(), braced)
+			var goes := lies * foot.basis.get_rotation_quaternion().inverse()
+			var lowest := INF
+			for p in 3:
+				under[p] = there + goes * (under[p] - at)
+				lowest = minf(lowest, under[p].y)
+			var down_by := (lowest - deck) * braced
+			there.y -= down_by
+			for p in 3:
+				under[p].y -= down_by
+			at = there
+			yaw = to
+		if f.moved:
+			# (where it belongs is elsewhere now, it itself is where it was)
+			f.off += _flat(f.was - at)
+			f.from_off += _flat(f.was - at)
+			f.turn += angle_difference(yaw, f.way)
+			f.from_turn += angle_difference(yaw, f.way)
+			f.moved = false
+		if f.called > 0.0:
+			if f.step < 0.0:
+				_begin_step(f, f.called, 0.032)
+				f.drills = true
+				f.from_deck = f.deck
+			f.called = 0.0
+		f.way = yaw
 		var on := (0 if under[0].y < under[1].y - 0.012 else 1) if low < DOWN else -1
 		var clear := 0.0
 		if not walking:
@@ -836,6 +1008,7 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			on = -1
 			if f.step >= 1.0:
 				f.step = -1.0
+				f.drills = false
 				on = 1
 		if on < 0 and low < LANDS and f.step < 0.0 and _walked and not walking and not still and not afloor and f.low <= _other(f).low:
 			# (the lower one of two that are both nearly there: he stands on that one)
@@ -848,6 +1021,9 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			f.stops = true
 		if f.step >= 0.0 and on >= 0:
 			on = -1
+		if f.swung < 1.0 and not walking:
+			f.swung += delta / SWINGS
+			on = 0 if f.step < 0.0 else -1
 		var off_was := f.off
 		var turn_was := f.turn
 		if on >= 0:
@@ -857,6 +1033,9 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 				f.pin = _out(f, at, c)
 				if f.on < 0:
 					f.pin_yaw = yaw + f.turn
+			if f.swung < INF and not walking:
+				f.pin_yaw = yaw + f.swings * (1.0 - TrooperRig.ease(f.swung))
+				f.swung = f.swung if f.swung < 1.0 else INF
 			f.turn = angle_difference(yaw, f.pin_yaw)
 			f.wound = maxf(WOUND, absf(f.turn) if f.on < 0 else f.wound - UNWINDS * dt)
 			if absf(f.turn) > f.wound and not walking:
@@ -887,12 +1066,24 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		f.down = down
 		f.on = on
 		_floor_under(f, me, foot.basis * Basis(_rest_yaw(sk, f)), delta)
-		goal.append([at, foot.basis.get_rotation_quaternion(), under])
+		goal.append([at, lies, under])
+	if walking or still or afloor:
+		_second = []
+		for f: Foot in _feet:
+			f.swung = INF
+			f.drills = false
 	_walked = walking
 	var busy := (_feet[0] as Foot).step >= 0.0 or (_feet[1] as Foot).step >= 0.0
+	if not _second.is_empty() and not busy and (_feet[0] as Foot).called + (_feet[1] as Foot).called <= 0.0:
+		var f: Foot = _second[0]
+		if f.home != Vector2.INF or f.off.length() > 0.03:
+			f.called = _second[1]
+			f.swung = INF
+		_second = []
 	if not walking and not still and not busy and not afloor:
 		if _turn.is_empty():
-			_next_step()
+			if not waits and _second.is_empty() and (_feet[0] as Foot).called + (_feet[1] as Foot).called <= 0.0:
+				_next_step()
 		else:
 			_next_of_turn(me, goal)
 	elif still and not busy and _far_out != null:
@@ -947,6 +1138,7 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		var f: Foot = _feet[i]
 		if f.step >= 0.0:
 			onto += (0.2 if i == 0 else -0.2) * up_and_down(f.step)
+	onto = lerpf(onto, 0.85, onto_right)
 	var mid := _flat((outs[0][0] as Vector3).lerp(outs[1][0], onto)) + _flat(me.basis.z).normalized() * 0.045
 	_over = mid if _fresh or _centre <= 0.0 else _over.lerp(mid, 1.0 - exp(-12.0 * delta))
 	if _centre > 0.0:
@@ -979,7 +1171,7 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			var h := w * sk.get_bone_global_pose(f.thigh).origin + give
 			var knee := w * sk.get_bone_global_pose(f.calf).origin + give
 			var ankle := w * sk.get_bone_global_pose(f.foot).origin + give
-			long = (h.distance_to(knee) + knee.distance_to(ankle)) * lerpf(STANDS, STEPS, _soft)
+			long = (h.distance_to(knee) + knee.distance_to(ankle)) * lerpf(STANDS, STEPS, _soft * (1.0 - braced))
 			legs_go.append((outs[i][0] as Vector3) - h)
 		# One boot ahead of the other: his weight goes to where both legs are
 		# as straight, not all of the bend in one knee.
@@ -995,18 +1187,20 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			two -= way * by
 		var room := INF
 		for i in 2:
-			if (_feet[i] as Foot).step < 0.0:
+			# (closing his heels he comes up or down with the step, not after it)
+			if (_feet[i] as Foot).step < 0.0 or (_feet[i] as Foot).drills:
 				var d := one if i == 0 else two
 				room = minf(room, sqrt(maxf(long * long - _flat(d).length_squared(), 0.0)) + d.y)
 		if room > 0.0 and room < INF:
-			give.y += minf(room, 0.07) * (1.0 - smoothstep(0.09, 0.16, room)) * _tall
+			give.y += minf(room, lerpf(0.07, 0.16, braced)) * lerpf(1.0 - smoothstep(0.09, 0.16, room), 1.0, braced) * _tall
 	if _fresh:
 		_hip = give
 		_hip_v = Vector3.ZERO
 	else:
 		# (down at once if a leg has to reach, else in their own time)
 		# (worked out, not stepped: this quick a spring shudders at 50 frames a second)
-		var quick := Vector3(HIPS, HIPS * 2.4 if give.y < _hip.y else HIPS, HIPS)
+		var drills := (_feet[0] as Foot).drills or (_feet[1] as Foot).drills
+		var quick := Vector3(HIPS, HIPS * ((1.1 if drills else 2.4) if give.y < _hip.y else (0.7 if drills else 1.0)), HIPS)
 		var off := _hip - give
 		var goes := (_hip_v + quick * off) * dt
 		var left := Vector3(exp(-quick.x * dt), exp(-quick.y * dt), exp(-quick.z * dt))
@@ -1051,9 +1245,13 @@ func _floor_under(f: Foot, me: Transform3D, foot: Basis, delta: float) -> void:
 		f.under_him = deck
 		f.slope *= 1.0 - soon
 		return
-	var ahead := _flat(foot.z).normalized().rotated(Vector3.UP, f.turn)
+	var ahead := _flat(foot.z).normalized().rotated(Vector3.UP, 0.0 if f.drills else f.turn)
 	var at := f.stands
-	if not f.down and f.step < 0.0:
+	var stands := f.down or f.drills
+	if f.drills:
+		# (to where it's going)
+		at -= f.off
+	elif not f.down and f.step < 0.0:
 		# (where it'll be by the time it has got there)
 		at += f.goes.limit_length(3.0) * 0.06
 	var h := []
@@ -1063,19 +1261,25 @@ func _floor_under(f: Foot, me: Transform3D, foot: Basis, delta: float) -> void:
 	var lie := (float(h[2]) - float(h[0])) / (HEEL + TOES)
 	var y := float(h[0]) + lie * HEEL
 	var off_it := float(h[0]) - float(h[2])
-	if off_it > 0.02 and off_it < across and float(h[0]) - float(h[1]) > 0.02 and (f.down or _flat(at - me.origin).dot(_flat(me.basis.z)) > 0.1):
+	if off_it > 0.02 and off_it < across and float(h[0]) - float(h[1]) > 0.02 and (stands or _flat(at - me.origin).dot(_flat(me.basis.z)) > 0.1):
 		pass
 	elif absf(float(h[1]) - (float(h[0]) + float(h[2])) * 0.5) > 0.02:
 		# The edge of a step. Up it goes on the ball of his foot, down it's what's
 		# under most of it, and while it's behind him it stays up till it's past.
 		y = maxf(h[1], h[3])
-		if not f.down and _flat(at - me.origin).dot(_flat(me.basis.z)) < 0.1:
+		if not stands and _flat(at - me.origin).dot(_flat(me.basis.z)) < 0.1:
 			y = maxf(maxf(h[0], h[1]), h[2])
 		lie = 0.0
 	if absf(y - deck) > 0.5:
 		y = deck
 		lie = 0.0
-	f.deck = lerpf(f.deck, y, soon)
+	if f.drills:
+		# Up onto something first and then over it, down from it once it's past the edge.
+		var by := absf(y - f.from_deck)
+		f.takes = maxf(f.takes, 0.34 + by * 1.6)
+		f.deck = lerpf(f.from_deck, y, TrooperRig.ease(f.step, 0.0, 0.7) if y > f.from_deck else TrooperRig.ease(f.step, 0.2, 1.0))
+	else:
+		f.deck = lerpf(f.deck, y, soon)
 	f.under_him = deck
 	f.slope = lerpf(f.slope, atan(lie), soon)
 
@@ -1181,20 +1385,22 @@ func _reach(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, to: Vect
 	if bent < 1.0:
 		var front := world * sk.get_bone_global_pose(f.thigh).basis.get_rotation_quaternion() * f.front
 		pole = ((front - was * front.dot(was)).normalized() * 0.09).lerp(pole, bent)
-	pole = pole.rotated(Vector3.UP, f.turn * 0.55)
+	var turned := f.turn + f.other_way
+	pole = pole.rotated(Vector3.UP, turned * 0.55)
 	if knee != Vector3.ZERO:
 		pole = pole.normalized().slerp(knee, sure)
 	var d := to - h
 	# (nearly straight, a knee would snap the last of the way: it gets there more and more slowly)
-	var easy := l1 + l2 - NOT_STRAIGHT
+	var short := NOT_STRAIGHT * (1.0 - 0.6 * braced)
+	var easy := l1 + l2 - short
 	var r := maxf(d.length(), absf(l1 - l2) + 0.02)
 	if r > easy:
-		r = easy + NOT_STRAIGHT * (1.0 - exp((easy - r) / NOT_STRAIGHT))
+		r = easy + short * (1.0 - exp((easy - r) / short))
 	var dir := d.normalized()
 	pole = (pole - dir * pole.dot(dir)).normalized()
 	var ang := acos(clampf((l1 * l1 + r * r - l2 * l2) / (2.0 * l1 * r), -1.0, 1.0))
 	var t1 := (dir * cos(ang) + pole * sin(ang)).normalized()
-	_twist(sk, world, f.thigh, Quaternion(t1, -f.turn * 0.4) * Quaternion((k - h).normalized(), t1))
+	_twist(sk, world, f.thigh, Quaternion(t1, -turned * 0.4) * Quaternion((k - h).normalized(), t1))
 	k = w * sk.get_bone_global_pose(f.calf).origin
 	var t2 := (h + dir * r - k).normalized()
 	# (a knee is a hinge: where his calf goes, the front of his thigh goes too)
@@ -1206,6 +1412,6 @@ func _reach(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, to: Vect
 		if absf(past) > 0.001:
 			_twist(sk, world, f.thigh, Quaternion(t1, past))
 	a = w * sk.get_bone_global_pose(f.foot).origin
-	_twist(sk, world, f.calf, Quaternion(t2, -f.turn * 0.35) * Quaternion((a - k).normalized(), t2))
+	_twist(sk, world, f.calf, Quaternion(t2, -turned * 0.35) * Quaternion((a - k).normalized(), t2))
 	var pq := world * sk.get_bone_global_pose(f.calf).basis.get_rotation_quaternion()
 	sk.set_bone_pose_rotation(f.foot, (pq.inverse() * way).normalized())

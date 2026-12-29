@@ -178,6 +178,7 @@ var gun_rest = null
 ## Both hands are needed for something else: his rifle hangs at his side on
 ## its sling (0 in his hands, 1 on the sling).
 var gun_away := false                              # it's somewhere else: his hands are empty
+var left_full := false                             # something else is under his left arm: his rifle hangs from the other hand (HelmetArm)
 var both_hands := false                            # somebody else keeps his arms round it, whatever his clip
 var slung := 0.0
 const BENDS := 1.0                                 # metres his meshes may be off where he'd stand up straight
@@ -843,8 +844,10 @@ func _loco_clip() -> String:
 ## Does the clip he is playing leave his rifle in one hand?
 func _one_handed() -> bool:
 	var c := String(_player.current_animation) if _player != null else ""
-	if not armed or sidearm or both_hands:
+	if not armed or sidearm:
 		return false
+	if left_full or both_hands:
+		return left_full
 	return c == "fight/throw" or c.begins_with("mix/comm") or (c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride", "board", "shuttle", "title"] and not BOTH_HANDS.has(c))
 
 

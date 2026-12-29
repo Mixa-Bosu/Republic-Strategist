@@ -150,7 +150,7 @@ Day one, and now:
 | **23 Dec** | 0.106 to 0.146 | Bases, prisons, siege guns and cities, each three battles long. The regiment channels, ranks, the attack shuttle, and sound for nearly everything. |
 | **24 Dec** | 0.147 to 0.172 | Every story scene moved into real 3D rooms. The missing crew, chapters 7 to 9, and the 83rd's armour. |
 | **28 Dec** | 0.173 to 0.233 | Hunker's and Soi's stories, chapters 10 and 11 on Umbara, the ship as a hologram, and people who fall over properly. |
-| **29 Dec** | 0.234 to 0.246 | Mimban and its trenches, rocket droids, Rook's story, a card table, a firing range, a fighter of your own, a title card for every chapter, a brig you can walk into, and a back door on Umbara. |
+| **29 Dec** | 0.234 to 0.247 | Mimban and its trenches, rocket droids, Rook's story, a card table, a firing range, a fighter of your own, a title card for every chapter, a brig you can walk into, and a back door on Umbara. |
 | **Now** | | Polishing. Nothing new for a bit, just making what's there look, sound and play better. |
 | **Later** | | The next chapters, the 83rd's story, a commando squad, and more worlds. |
 

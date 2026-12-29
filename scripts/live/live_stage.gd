@@ -21,6 +21,15 @@ extends Control
 ##   [follow ID ID]  [stay ID]  [face ID MARK]  [look ID MARK]  [look ID off]
 ##                              (you, in a seat: your head turns there)
 ##   [clip ID lib/clip]         once;  [pose ID lib/clip] until [pose ID off]
+##   [brace ID]                 the rifle in his hands up before him, heels
+##                              together, until you're past
+##   [helmet ID arm]            his helmet off and under his left arm, standing or
+##                              walking, until [helmet ID on|off] (all at once:
+##                              before you see him, or in a cut)
+##   [salute ID]                with it there: his hand to his bare brow, until
+##                              you're past (anybody else: life/salute)
+##                              [brace|salute ID WHO] for somebody else who comes by,
+##                              [brace|salute ID stay] until [brace|salute ID off]
 ##   [chuckle ID]               he laughs to himself, his mouth shut
 ##   [helmet ID on|off]  [gun ID on|off]  [carry ID bag|off] [carry ID bag up]  [gone ID]
 ##   [carry ID box]           a box of papers, in both arms
@@ -61,9 +70,9 @@ signal talked(label: String)                ## you talked to somebody ([talk ID 
 const PLACES := "res://scripts/live/places/%s.gd"
 const PREFS := "user://ui.cfg"
 const FOV_EYES := 72.0
-const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "follow", "stay", "face", "look", "clip", "chuckle", "pose", "helmet", "gun", "carry", "prop", "comms", "gone",
+const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "follow", "stay", "face", "look", "clip", "brace", "salute", "chuckle", "pose", "helmet", "gun", "carry", "prop", "comms", "gone",
 	"do", "after", "meanwhile", "pace", "as", "keep", "sound", "double", "chat", "talk", "sneak", "pull"]
-const OF_MEN := ["put", "walk", "run", "follow", "stay", "face", "look", "clip", "chuckle", "pose", "helmet", "gun", "carry", "comms", "gone", "chat", "talk", "pull"]      # (his name comes first)
+const OF_MEN := ["put", "walk", "run", "follow", "stay", "face", "look", "clip", "brace", "salute", "chuckle", "pose", "helmet", "gun", "carry", "comms", "gone", "chat", "talk", "pull"]      # (his name comes first)
 const CLONE := 1.8
 const MEN_LAYER := 1 << 9            # what the men are drawn on besides the first layer
 const TAKES_OVER := 1.1              # seconds after you let go of the keys that the scene walks you again
@@ -873,6 +882,27 @@ func run(what: String, words: Array) -> void:
 			var thrown: bool = a1.begins_with("hurt/") or a1.begins_with("rescue/")
 			if m != null and not (thrown and m == me and view in ["eyes", "free"]):
 				m.once(a1, float(words[2]) if words.size() > 2 else 1.0)
+		"brace", "salute":
+			var late := 0.0
+			for id in a0.split(","):
+				var m := _man(id)
+				if m == null:
+					continue
+				if a1 == "off":
+					m.at_ease(late)
+					late += randf_range(0.14, 0.34)
+					continue
+				m.for_whom = men.get(key(a1)) if a1 != "" and a1 != "stay" else null
+				if m.for_whom == null and a1 != "" and a1 != "stay":
+					push_warning("Live scene: %s isn't here for %s to %s for" % [a1, id, what])
+				if what == "brace":
+					if not m.braces(INF if a1 == "stay" else ParadeMoves.BRACES, late):
+						push_warning("Live scene: %s can't brace up, he hasn't both hands on a DC-15S" % id)
+				elif not m.salutes(INF if a1 == "stay" else ParadeMoves.SALUTES, late):
+					m.once("life/salute")
+					if m.has_hat():
+						push_warning("Live scene: %s has no hand left to salute with" % id)
+				late += randf_range(0.14, 0.34)
 		"chuckle":
 			for id in a0.split(","):
 				var m := _man(id)
@@ -884,10 +914,13 @@ func run(what: String, words: Array) -> void:
 				if m != null:
 					m.holds("" if a1 == "off" else a1)
 		"helmet":
-			var m := _man(a0)
-			if m != null and m.man != null:
-				m.man.wear(a1 != "off")
-				m.hat = a1 != "off"
+			for id in a0.split(","):
+				var m := _man(id)
+				if m != null and m.man != null:
+					if a1 == "arm":
+						m.under_arm()
+					else:
+						m.wears(a1 != "off")
 		"gun":
 			for id in a0.split(","):
 				_gun(id, a1 != "off")
@@ -1175,6 +1208,9 @@ func _gun(id: String, yes: bool) -> void:
 		m._stand(0.0)
 	elif m.man.gun_node() != null:
 		m.man.gun_node().visible = yes
+		m.man.gun_away = not yes       # (his rig would have it back a frame later)
+		if m.doing == LiveMan.STAND and m.pose == "" and (m.clip in LiveMan.AT_ARMS) != yes:
+			m._stand(0.5)
 
 
 # ---------------------------------------------------------------- waiting
@@ -1245,6 +1281,10 @@ func be_there() -> void:
 
 func you_at() -> Vector2:
 	return me.pos() if view == "room" or me == null else Vector2(you.pos.x, you.pos.z)
+
+
+func your_eyes() -> Vector3:
+	return me.eyes() if view == "room" and me != null else you.pos + Vector3(0.0, LiveMan.EYES, 0.0)
 
 
 # ---------------------------------------------------------------- lines
