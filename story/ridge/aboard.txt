@@ -1,0 +1,67 @@
+# Lieutenant Rook at his lockers (the script Casper read and passed on Dec 28):
+# "He hands you a rifle to clean, which he's already cleaned, and tells you."
+# It fades into the ridge, at last light (RidgeRun).
+[place ship lockers quiet]
+[view room only]
+[music stop 3]
+[put rook lock_rack]
+[helmet rook off]
+[do rifle rook looks]
+[put you lockers_out]
+[cam lock_rack]
+[fade in 1.2]
+[wait 0.6]
+[walk you lock_in]
+[wait_for you]
+[do rifle rook]
+[look rook you]
+[wait 0.5]
+Rook: That one wants doing, sir.
+[walk you lock_seat_2]
+[do rifle rook port]
+[look rook off]
+[after 0.8 cam lock_two_b]
+[wait_for you]
+[walk rook lock_before]
+[wait_for rook]
+[wait 0.4]
+[do rifle rook you]
+[wait_cue rifle]
+[cam lock_lap]
+[wait 1.6]
+? There isn't a mark on it.
+- "This one's clean, Rook." -> clean
+- Clean it. -> start
+
+[label clean]
+[cam lock_him]
+Rook: Twice, sir. Do it again.
+[label start]
+[do rifle you cleans]
+[cam lock_two]
+[look rook 0,0]
+[wait 1.4]
+[music last 5]
+Rook: Mimban. I was a private.
+[wait 0.8]
+[cam lock_him]
+Rook: The fog's so thick there your helmet goes dead after ten paces. So we ran a wire.
+Rook: One set in the trench. Three holes out in front of it, two men in each.
+[cam lock_you]
+[wait 0.5]
+Rook: One man at a time. While any key's down, nobody else gets through.
+[wait 0.8]
+[cam lock_two_b]
+Rook: Mutter and Dibs. Bump and Snag. Lobe.
+[wait 0.6]
+[look rook you]
+[cam lock_him]
+Rook: And a new one, came up that Tuesday. Fives-Two.
+[do rifle you rests]
+[wait 1.6]
+[look rook 0,0]
+Rook: Fourth day. It was getting dark. I took them their soup.
+[wait 0.8]
+[music stop 3]
+[fade out 1.6]
+[end]

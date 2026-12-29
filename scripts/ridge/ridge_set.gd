@@ -239,7 +239,7 @@ func _run(delta: float) -> bool:
 
 
 static func voice(who: String) -> String:
-	return {"rook": "rook", "sgt": "clone3", "mutter": "clone3", "dibs": "clone4", "bump": "clone5", "snag": "clone1", "lobe": "dumpling", "fives": "clone2", "new": "clone2"}.get(who, "clone1")
+	return "clone2" if who == "new" else who
 
 
 func _by_itself(delta: float) -> void:

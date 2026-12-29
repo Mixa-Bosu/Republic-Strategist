@@ -22,6 +22,8 @@ extends RefCounted
 ##   [do names ID write|rub WHO|off]   Minks with his book of names on his knees: ShipNames
 ##   [do free ID]              his hands are his own again
 ##   [do dinner|letter|form|margin|halve|clean ID ...]   what he does sat down: ShipSat
+##   [do report ID read]  [do paper ID low]     Vale's folder with an old report in it, and one sheet
+##   [do rifle|leaf|cross|five|nods ID ...]   [do lamp on|off]   Lieutenant Rook's scenes (story/ridge): RidgeActs
 
 const HUG := [Vector3(-0.04, -0.01, 0.245), Vector3(0.93, 0.20, 0.12), Vector3(0.12, 0.05, -0.98)]      # from his chest: point, fingers, palm
 const LOW := [Vector3(-0.145, -0.10, 0.30), Vector3(0.30, 0.02, 0.95), Vector3(0.12, 1.0, 0.0)]
@@ -44,6 +46,7 @@ var _how := {}                   # man's id -> how he holds it
 var _fold := {}                  # book -> [now, wanted]
 var _sat := {}                   # man's id -> ShipSat
 var names := {}                  # man's id -> ShipNames
+var _ridge: RidgeActs
 
 
 func _init(p: LivePlace) -> void:
@@ -100,10 +103,12 @@ func hands(id: String) -> ShipHands:
 func cue(what: String, args: Array) -> bool:
 	var a := String(args[0]).to_lower() if args.size() > 0 else ""
 	var b := String(args[1]).to_lower() if args.size() > 1 else ""
+	if what == "lamp" and stage != null:
+		return _rook().cue(what, a, b)
 	if stage == null or a == "" or man(a) == null:
 		return false
 	match what:
-		"book", "permits", "lunch", "hold":
+		"book", "permits", "lunch", "report", "paper", "hold":
 			if what == "hold":        # (the ship's word: [do hold ID book])
 				what = b if b in ["book", "pad", "bar", "permits", "lunch"] else "book"
 				b = "off" if b == "off" else ("side" if b == "bar" else "low")
@@ -153,8 +158,14 @@ func cue(what: String, args: Array) -> bool:
 				_sat.erase(man(a).id)
 			hands(a).free_up()
 		_:
-			return false
+			return what in RidgeActs.WORDS and _rook().cue(what, a, b)
 	return true
+
+
+func _rook() -> RidgeActs:
+	if _ridge == null:
+		_ridge = RidgeActs.new(self)
+	return _ridge
 
 
 # ---------------------------------------------------------------- something in his hand
@@ -169,7 +180,9 @@ func _make(what: String) -> Node3D:
 			return CrewWalk._datapad()
 		"bar":
 			return LiveThings.bar()
-	var b := VetAboardThings.handbook()
+		"paper":
+			return RidgeReport.sheet()
+	var b := RidgeReport.make() if what == "report" else VetAboardThings.handbook()
 	_fold[b] = [0.0, 0.0]
 	return b
 
@@ -230,6 +243,8 @@ const SIZE := {
 	"permits": Vector3(0.11, 0.010, 0.11),
 	"lunch": Vector3(0.121, 0.064, 0.157),
 	"bar": Vector3(0.045, 0.021, 0.16),
+	"report": Vector3(0.20, 0.013, 0.28),
+	"paper": Vector3(0.157, 0.003, 0.217),
 }
 
 

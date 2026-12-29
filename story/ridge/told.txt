@@ -1,0 +1,88 @@
+# Lieutenant Rook's lockers again, when he has told all of it (scene 7 of the
+# script Casper read and passed on Dec 28). Nobody says what to think of it.
+[place ship lockers quiet]
+[view room only]
+[music last 4]
+[put you lock_seat_2]
+[put rook lock_before]
+[helmet rook off]
+[do rifle you rests]
+[look rook 0,0]
+[look you rook]
+[cam lock_two]
+[fade in 1.8]
+[wait 1.6]
+Rook: The report had gone by the time we were in.
+Rook: Three holes asleep. Alarm raised by Private Rook.
+? He's looking at the door.
+- "Why did he write that?" -> why
+- "And what did you do?" -> did
+
+[label why]
+[cam lock_him]
+Rook: The talking was his idea, sir. He'd have had to put that in as well.
+[jump stripe]
+
+[label did]
+[cam lock_him]
+Rook: I wrote to them, sir. Three times.
+[jump stripe]
+
+[label stripe]
+[wait 0.8]
+Rook: I got my first stripe for it.
+[cam lock_two]
+[wait 0.6]
+Rook: Then the ARCs came looking for the man who raised the alarm. I told them what happened.
+[wait 0.5]
+Rook: They wrote down "modest".
+[wait 1.8]
+[look rook you]
+[cam lock_him]
+Rook: Thirty-eight seconds, sir. If I'd let go, the sergeant calls them in. They had time.
+[wait 2.2]
+[look rook 0,0]
+[cam lock_you]
+[wait 1.0]
+[cam lock_two]
+Rook: Fives-Two made ARC as well. He was in my squad. He never stopped talking after that night, and I never told him to.
+[wait 0.6]
+Rook: He asked me about the man with the blanket for two years. I said later.
+[wait 0.8]
+[cam lock_him]
+Rook: Then there was that speeder with no doors. He wasn't there for it.
+Rook: Two hours, and nobody said a word. I didn't like it. So I said it. ...Fives-Two was livid. He wouldn't let Looker tell him the end.
+[wait 1.4]
+[look rook you]
+Rook: I was going to tell him after the Bastion.
+[wait 2.6]
+[cam lock_two]
+? The rifle's as clean as it was.
+- "It's clean, Rook." -> says
+- Give it back to him. -> gives
+
+[label says]
+[set ridge_rifle says]
+[do rifle you rook]
+[wait_cue rifle]
+[do rifle rook looks]
+[wait 1.6]
+Rook: ...It is, sir.
+[jump end]
+
+[label gives]
+[set ridge_rifle gives]
+[do rifle you rook]
+[wait_cue rifle]
+[do rifle rook looks]
+[wait 1.6]
+Rook: It's clean, sir.
+[label end]
+[do rifle rook port]
+[wait 0.8]
+[walk rook lock_rack]
+[cam lock_rack]
+[wait 2.6]
+[music stop 4]
+[fade out 2.0]
+[end]
