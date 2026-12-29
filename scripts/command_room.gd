@@ -194,6 +194,7 @@ var _bunk_key := ""
 var _roam := CrewWalk.new()        # walks them round the ship (v0.63)
 var _dinner: PlayerMeal            # your own meal in the mess hall
 var _cards: PlayerCards            # and your seat at the card table there
+var _range: PlayerRange            # and you at the firing range
 var _chat := CrewTalk.new()        # and has them talk, to each other and to you
 
 
@@ -400,6 +401,7 @@ func _build_room() -> void:
 	_chat.setup(self, _roam)
 	_dinner = PlayerMeal.new(self)
 	_cards = PlayerCards.new(self)
+	_range = PlayerRange.new(self)
 	_walk_obstacles()
 	_walk.pos = _dressing.spawn
 	_walk.yaw = _dressing.spawn_yaw
@@ -1216,6 +1218,8 @@ func _walk_process(delta: float) -> void:
 		input.y = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
 	if _cards.tick(delta):
 		pass   # (nor at the card table: PlayerCards)
+	elif _range.tick(delta):
+		pass   # (nor in a lane of the firing range: PlayerRange)
 	elif _dinner.tick(delta, input):
 		pass   # (you're sat at a table with your stew: PlayerMeal moves you)
 	elif walking and not _lifting:
@@ -1270,7 +1274,11 @@ func _apply_view() -> void:
 	if _camera == null:
 		return
 	var to_xf := eyes() if walking else _table_xf
-	var to_fov := (_cards.wide(WALK_FOV) if _cards != null and _cards.sits() else WALK_FOV) if walking else TABLE_FOV
+	var to_fov := WALK_FOV if walking else TABLE_FOV
+	if walking and _cards != null and _cards.sits():
+		to_fov = _cards.wide(WALK_FOV)
+	elif walking and _range != null and _range.shoots():
+		to_fov = _range.wide(WALK_FOV)
 	if _moving_view:
 		var k := _view_p
 		var q := _from_xf.basis.get_rotation_quaternion().slerp(to_xf.basis.get_rotation_quaternion(), k)
@@ -1298,6 +1306,8 @@ func _apply_view() -> void:
 			var door := ShipDecks.SHUTTLE_AT + SHUTTLE_DOOR if _desk_shuttle else ShipDecks.LAAT_AT + Vector3(1.6, 1.5, 0.4)
 			gunship_door = _camera.unproject_position(base + door) if k > 0.98 else Vector2.INF
 			_desk.set_door(gunship_door)
+	if _range != null:
+		_range.follow(_camera.global_transform)
 	# The beams and the projector housing only while you're on your feet:
 	# from the table they'd hang between you and the map. The same goes for
 	# the starfield dome, the corridor and the bunk room; the table keeps its
@@ -1368,10 +1378,17 @@ func at_cards() -> bool:
 	return _cards != null and _cards.points()
 
 
-## Up from it at once, the game off (another campaign is loaded).
+## Or in a lane of the firing range (PlayerRange)?
+func at_range() -> bool:
+	return _range != null and _range.shoots()
+
+
+## Up from it at once, the game off (another campaign is loaded), and out of
+## the lane.
 func leave_cards() -> void:
 	if _cards != null:
 		_cards.clear()
+		_range.clear()
 
 
 func enter_table() -> void:
@@ -1418,6 +1435,7 @@ func walk_from_door() -> void:
 	if _dinner != null:
 		_dinner.clear()
 		_cards.clear()
+		_range.clear()
 	if _view_tw and _view_tw.is_valid():
 		_view_tw.kill()
 	walking = true
@@ -1435,10 +1453,10 @@ func walk_from_door() -> void:
 
 ## The side doors slide open as you walk up to them and shut behind you: the
 ## corridor's, the medbay's, the mess hall's, and down in the hangar the
-## reactor room's (v0.57).
+## reactor room's (v0.57) and the firing range's behind it (v0.237).
 func _side_door(delta: float) -> void:
-	for key in ["side_door", "med_door", "mess_door", "engine_door"]:
-		var on := "hangar" if key == "engine_door" else "hub"
+	for key in ["side_door", "med_door", "mess_door", "engine_door", "range_door"]:
+		var on := "hangar" if key in ["engine_door", "range_door"] else "hub"
 		var sd: Dictionary = (_dressing if on == "hub" else _decks.get("hangar", {}) as Dictionary).get(key, {})
 		if sd.is_empty():
 			continue
@@ -1853,11 +1871,17 @@ func _show_rooms(on_foot: bool) -> void:
 	var side: bool = ajar.call(_dressing, "side_door")
 	var med: bool = ajar.call(_dressing, "med_door")
 	var hangar: Dictionary = _decks.get("hangar", {})
+	var in_range := _deck == "hangar" and p.z > RangeRoom.BACK + 0.2
+	var gun_door: bool = ajar.call(hangar, "range_door")
 	for e in [[_dressing.get("annex"), in_hall or side or med], [_dressing.get("med"), in_med or med],
 			[_dressing.get("mess"), in_mess or ajar.call(_dressing, "mess_door")],
-			[hangar.get("reactor"), _deck == "hangar" and (p.z > ShipDecks.HG_BACK or ajar.call(hangar, "engine_door"))]]:
+			[hangar.get("reactor"), _deck == "hangar" and ((p.z > ShipDecks.HG_BACK and not in_range) or ajar.call(hangar, "engine_door") or gun_door)],
+			[hangar.get("range"), _deck == "hangar" and (in_range or gun_door)]]:
 		if e[0] != null and (e[0] as Node3D).visible != bool(e[1]):
 			(e[0] as Node3D).visible = bool(e[1])
+	# In the range with its door shut the bay behind two walls isn't drawn at all.
+	if _camera != null:
+		_camera.set_cull_mask_value(1, not (in_range and on_foot and not gun_door))
 	# (and whoever is in them)
 	if _cook != null:
 		_cook.visible = (_dressing.mess as Node3D).visible and not lift_locked()
@@ -1872,7 +1896,9 @@ func warm(on: bool) -> void:
 	if on:
 		visible = true
 	set_process(not on)
-	for r in [_dressing.get("annex"), _dressing.get("med"), _dressing.get("mess"), (_decks.get("hangar", {}) as Dictionary).get("reactor")]:
+	if _range != null:
+		_range.warm(on)
+	for r in [_dressing.get("annex"), _dressing.get("med"), _dressing.get("mess"), (_decks.get("hangar", {}) as Dictionary).get("reactor"), (_decks.get("hangar", {}) as Dictionary).get("range")]:
 		if r != null:
 			(r as Node3D).visible = on
 	for k in _decks:
@@ -1899,7 +1925,9 @@ func warm_spots() -> Array:
 		out.append([e[0], mess.call(e[1], 1.6, e[2]), mess.call(e[3], 1.2, e[4])])
 	for e in [["Cockpit", "cockpit", Vector3(0, 1.6, 2.6), Vector3(0, 1.1, -2.6)], ["Cockpit", "cockpit", Vector3(0, 1.6, -0.9), Vector3(0, 1.3, 3.2)],
 			["Hangar", "hangar", Vector3(6.4, 1.8, 13.0), Vector3(-3.0, 2.4, -6.0)], ["Hangar", "hangar", Vector3(-7.5, 1.8, -28.0), Vector3(-1.0, 3.2, 4.0)],
-			["Reactor room", "hangar", Vector3(-6.0, 1.7, ReactorRoom.Z.x + 0.6), Vector3(-5.5, 2.4, ReactorRoom.CORE.z)], ["Reactor room", "hangar", Vector3(-0.6, 1.7, ReactorRoom.Z.x + 10.2), Vector3(-6.4, 2.0, ReactorRoom.Z.x + 3.6)]]:
+			["Reactor room", "hangar", Vector3(-6.0, 1.7, ReactorRoom.Z.x + 0.6), Vector3(-5.5, 2.4, ReactorRoom.CORE.z)], ["Reactor room", "hangar", Vector3(-0.6, 1.7, ReactorRoom.Z.x + 10.2), Vector3(-6.4, 2.0, ReactorRoom.Z.x + 3.6)],
+			["Firing range", "hangar", Vector3(RangeRoom.DOOR_X, 1.6, RangeRoom.Z0 + 0.4), Vector3(RangeRoom.DOOR_X, 1.2, RangeRoom.END)],
+			["Firing range", "hangar", Vector3(RangeRoom.DOOR_X, 1.6, RangeRoom.STAND), Vector3(RangeRoom.DOOR_X, 1.4, RangeRoom.BACK)]]:
 		if _decks.has(e[1]):
 			var base := Vector3(0, float((_decks[e[1]] as Dictionary).y), 0)
 			out.append([e[0], base + e[2], base + e[3]])
@@ -2079,7 +2107,7 @@ func _walk_input(event: InputEvent) -> void:
 	if not walking or _moving_view:
 		return
 	var busy := _ui_busy()
-	if not busy and _cards.input(event):
+	if not busy and (_cards.input(event) or _range.input(event)):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseMotion:
@@ -2369,6 +2397,8 @@ func _interact() -> void:
 				_dinner.use(_look_at)
 			elif _look_at == "cards":
 				_cards.use()
+			elif _look_at.begins_with("range_"):
+				_range.use(_look_at)
 			elif _look_at.begins_with("find:"):
 				item_found.emit(_look_at.substr(5))
 			else:
@@ -2512,7 +2542,7 @@ func _use_desk() -> void:
 func _walk_look() -> void:
 	_look_at = ""
 	_tag.hide()
-	if not walking or _moving_view or _ui_busy() or _lifting or _cards.sits():
+	if not walking or _moving_view or _ui_busy() or _lifting or _cards.sits() or _range.shoots():
 		_hud.tags.show_tags([], _camera, get_process_delta_time())
 		return
 	var o := _camera.global_position
@@ -2598,6 +2628,10 @@ func _walk_look() -> void:
 		_look_at = mine[0]
 	elif not _cards.aim(o, d, best, _look_at).is_empty():
 		_look_at = "cards"
+	else:
+		var lane := _range.aim(o, d, best, _look_at)
+		if lane != "":
+			_look_at = lane
 	var secret := _find_under(o, d)
 	if secret != "":
 		_look_at = "find:" + secret
@@ -2758,6 +2792,8 @@ func _make_tags() -> Array:
 			out.append(tag)
 	elif _look_at == "cards":
 		out.append(_cards.tag())
+	elif _look_at.begins_with("range_"):
+		out.append(_range.tag(_look_at))
 	elif _look_at.begins_with("find:"):
 		var p: Node3D = _finds[_look_at.substr(5)]
 		out.append({"id": "find", "at": p.global_position + Vector3(0, FindProp.TALL + 0.03, 0), "lift": 34.0, "title": String(Finds.LIST[_look_at.substr(5)].tag),
@@ -2898,7 +2934,7 @@ func _lift_tag(pn: Dictionary, why: String) -> Dictionary:
 
 ## The deck a room is on, as the lift's buttons call it.
 static func _deck_of(room: String) -> String:
-	return "hangar" if room == "reactor" else (room if room in LIFT_ROOMS else "hub")
+	return "hangar" if room in ["reactor", "range"] else (room if room in LIFT_ROOMS else "hub")
 
 
 func _room_name(room: String) -> String:
@@ -3947,6 +3983,8 @@ func _room_at(p: Vector3) -> String:
 	if p.y > 20.0:
 		return "cockpit"
 	if p.y < -20.0:
+		if p.z > RangeRoom.BACK + 0.2:
+			return "range"
 		return "reactor" if p.z > ShipDecks.HG_BACK and p.x < ReactorRoom.X.y + 0.3 else "hangar"
 	if _dressing.get("mess") != null and p.dot(RoomDressing.wall_out(RoomDressing.MESS_WALL)) > RoomDressing.RADIUS + 0.3:
 		return "mess"
@@ -3974,7 +4012,7 @@ func _room_list() -> Dictionary:
 			hurt.append(Cast.short_of(id).get_slice(" ", Cast.short_of(id).get_slice_count(" ") - 1))
 	var about := {
 		"war": "Holotable, research, holonet", "cockpit": "Flight deck", "hangar": "Ships, dock, gunship",
-		"lockers": "Armoury", "bunks": "Beds", "mess": "Meals", "reactor": "Ships and fittings",
+		"lockers": "Armoury", "bunks": "Beds", "mess": "Meals", "reactor": "Ships and fittings", "range": "Blasters, three lanes",
 		"medbay": "Wounded: none" if hurt.is_empty() else ("Wounded: %s" % hurt[0] if hurt.size() == 1 else "Wounded: %d" % hurt.size()),
 	}
 	for id in Comlink.PLACES:
@@ -4091,13 +4129,18 @@ func to_cards() -> void:
 	_walk.pitch = -0.35
 
 
+## To the firing range (the developer menu).
+func to_range() -> void:
+	go_to_room("range")
+
+
 ## Rooms you need the lift for.
-const LIFT_ROOMS := ["cockpit", "hangar", "reactor"]
+const LIFT_ROOMS := ["cockpit", "hangar", "reactor", "range"]
 
 
 ## Put the walker in a room, looking at what matters there.
 func _stand_in(id: String, who: String) -> void:
-	_set_deck("hangar" if id == "reactor" else (id if id in LIFT_ROOMS else "hub"))
+	_set_deck(_deck_of(id))
 	var at: Vector3
 	var look: Vector3
 	if id in ["cockpit", "hangar"]:
@@ -4107,6 +4150,10 @@ func _stand_in(id: String, who: String) -> void:
 		var deck: Node3D = _decks.hangar.root
 		at = deck.position + Vector3(ReactorRoom.DOOR_X, 0, ReactorRoom.Z.x + 1.0)
 		look = deck.position + ReactorRoom.CORE
+	elif id == "range":
+		var deck: Node3D = _decks.hangar.root
+		at = deck.position + Vector3(RangeRoom.DOOR_X, 0, RangeRoom.Z0 + 0.75)
+		look = deck.position + Vector3(RangeRoom.DOOR_X, 0, RangeRoom.END)
 	elif id == "mess" and _dressing.get("mess") != null:
 		var mx: Transform3D = (_dressing.mess as Node3D).global_transform
 		at = mx * Vector3(RoomDressing.MESS_AT, 0, MessHall.Z.x + 0.9)

@@ -12,6 +12,7 @@ const PULL := {
 	"mourn": {"bunk": 1.5},
 }
 const VISIT := 2.5             # and the medbay, when somebody's lying there
+const COMPANY := 3.0           # and the firing range, while you're there
 
 
 ## What there is to talk about: "mourn", "win" or "loss", "hurt", "bastion".
@@ -33,6 +34,8 @@ static func tags(crew: CrewWalk) -> Array:
 
 static func pull(where: String, crew: CrewWalk) -> float:
 	var out := VISIT if where == "med" and crew.patient() != "" else 0.0
+	if where == "range" and Game.mourning() == "" and crew.room.walking and crew.room._deck == "hangar" and CrewLife.room_at(crew.room._walk.pos) == "range":
+		out += COMPANY
 	for t in tags(crew):
 		out += float((PULL.get(t, {}) as Dictionary).get(where, 0.0))
 	return out

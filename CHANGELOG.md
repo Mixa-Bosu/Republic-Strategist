@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.237 (Dec 29): The firing range
+Casper: "card game in the mess, a firing range, and a trophy wall could be really good ... i dont want to force it down their throats". He picked "Build all three"; this is the second.
+
+- **A new door at the back of the reactor room** leads to three lanes.
+- **Take a blaster off the rack:** DC-15S, E-5 or DC-17, and the DC-15A and the Z-6 once you've unlocked them. Each handles its own way: how it kicks, how often it fires, how wide it goes and how it's loaded.
+- **Step up to a counter (E)** and shoot at whatever the trolleys bring, or press Space for a round of 20. B1s and B2s in training paint roll out, some of them behind a steel plate. It starts easy and gets quicker: the last eight only look out for a moment.
+- **You see your own hands there,** in gloves, with the blaster in them. Only in a lane: walking about, nothing of you shows and there is no sight on the screen.
+- **A droid you hit falls to pieces where it stood,** and the trolley hauls the pieces home. Bolts leave burn marks on the walls and on the trap at the far end.
+- **The crew comes too.** Cider, Marker, Rook, Crowe, Finch, Looker, Halves and Dumpling go there by themselves now and then. They pick the carbine up off the counter, shoot a round of 20 in the lane beside yours and lay it back. How well depends on the man: Marker hardly misses, Dumpling mostly does. They have something to say about your round, and about their own.
+- **A board with everybody's best round,** yours too.
+- **All optional.** No mission, no marker, no reminder.
+- Nobody shoots for fun while the ship mourns. You can.
+- Help has it under "Around the ship", the Tab menu shows the room, the dev menu takes you there.
+
 ## v0.236.1 (Dec 29): Mimban from close by
 - Men who cross a shell hole stand in the water, up to the shins. It was drawn behind the mud on their boots, so they seemed to walk on top of it.
 - Shell holes have round rims instead of jagged ones, no smeared stripes down their sides and no puddles lying on a slope.

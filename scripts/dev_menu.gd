@@ -12,6 +12,7 @@ signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v
 signal catch_up_requested
 signal joke_requested(told: Array)      # v0.217: somebody tells one in the mess; `told` gets who
 signal cards_requested                  # v0.235: to the card table in the mess
+signal range_requested
 signal promotion_requested(men: Array)   # v0.160: PromotionView's list, [[man, the rank he had]]
 signal cold_requested(what: String)     # the hunt for General Renn: "" = Cold.try_out has set where, "pick" who comes, or one scene
 signal soi_requested                    # v0.185: Soi's chapter, from the part that Soi.try_out has set
@@ -188,6 +189,7 @@ func _ready() -> void:
 		["Dock arrivals now", _docks, "Docks and infirmaries finish whatever they're working on."],
 		["A joke in the mess", _joke, "Stand in the mess: two of them sit down and one tells a joke, to see who chuckles."],
 		["Card table", _cards, "To your seat at the card table in the mess: E sits you down, the three come over in about 12 seconds."],
+		["Firing range", _range, "To the firing range behind the reactor room: a blaster off the rack, then a lane."],
 	])
 	_section(body, "ARMOUR (v0.80)", [
 		["Meet: 496th Special Environment Battalion", func(): return _meet("496"), "Their armour is in the lockers, as if they'd welcomed you over Mygeeto. (The story itself doesn't move.)"],
@@ -1824,6 +1826,11 @@ func _cards() -> String:
 		return "The ship is in mourning: nobody plays now."
 	cards_requested.emit()
 	return "Close this menu: you're at the card table."
+
+
+func _range() -> String:
+	range_requested.emit()
+	return "Close this menu: you're at the firing range."
 
 
 func _heal() -> String:

@@ -141,7 +141,7 @@ func muzzle(at: Vector3, way: Vector3, col: Color, size := 1.0) -> void:
 	add_child(holder)
 	holder.position = at
 	if way.cross(Vector3.UP).length() > 0.01:
-		holder.look_at(at + way, Vector3.UP)
+		holder.basis = Basis.looking_at(way, Vector3.UP)
 	var mat := paint(name, Color(hot, 1.0), true, false)
 	for i in 2:
 		var m := MeshInstance3D.new()
@@ -173,7 +173,7 @@ func bolt(from: Vector3, to: Vector3, col: Color, what := "air", size := 1.0) ->
 	var holder := Node3D.new()
 	add_child(holder)
 	holder.position = from
-	holder.look_at(from + way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT)
+	holder.basis = Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT)
 	var core := MeshInstance3D.new()
 	var cap := CapsuleMesh.new()
 	cap.radius = 0.028 * size
@@ -403,7 +403,7 @@ func mark(at: Vector3, out: Vector3, size: float, col := Color.TRANSPARENT) -> v
 	add_child(m)
 	var n := out.normalized()
 	m.position = at + n * 0.03
-	m.look_at(m.position - n, Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT)
+	m.basis = Basis.looking_at(-n, Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT)
 	m.rotate_object_local(Vector3(0, 0, 1), randf() * TAU)
 	m.scale = Vector3.ONE * size * randf_range(0.85, 1.2)
 	_marks.append(m)

@@ -44,15 +44,14 @@ static func build(deck: Node3D, back: float, info: Dictionary) -> void:
 			[Vector3((d1 + X.y + 0.2) / 2.0, H / 2.0, Z.x - 0.1), Vector3(X.y + 0.2 - d1, H, 0.2), true],
 			[Vector3(DOOR_X, (H + DOOR_H) / 2.0, Z.x - 0.1), Vector3(DOOR_W, H - DOOR_H, 0.2), false],
 			[Vector3(X.x - 0.1, H / 2.0, mid.z), Vector3(0.2, H, l + 0.4), true],
-			[Vector3(X.y + 0.1, H / 2.0, mid.z), Vector3(0.2, H, l + 0.4), true],
-			[Vector3(mid.x, H / 2.0, Z.y + 0.1), Vector3(w + 0.4, H, 0.2), true]]:
+			[Vector3(X.y + 0.1, H / 2.0, mid.z), Vector3(0.2, H, l + 0.4), true]]:
 		RoomDressing._box(root, e[1], e[0], wall)
 		if e[2]:
 			RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(e[0].x, 0, e[0].z)), Vector3(e[1].x + 0.1, 0, e[1].z + 0.1))
 	for e in [[Vector3(X.x, 0, Z.x), Vector3(d0 - 0.14, 0, Z.x), Vector3.BACK], [Vector3(d1 + 0.14, 0, Z.x), Vector3(X.y, 0, Z.x), Vector3.BACK],
-			[Vector3(X.x, 0, Z.y), Vector3(X.y, 0, Z.y), Vector3.FORWARD],
 			[Vector3(X.x, 0, Z.x), Vector3(X.x, 0, Z.y), Vector3.RIGHT], [Vector3(X.y, 0, Z.x), Vector3(X.y, 0, Z.y), Vector3.LEFT]]:
 		ShipKit.wall(root, "WallAstra_Straight_Flat", e[0], e[1], e[2], "engine_wall", 3.4, 4.0)
+	RangeRoom.doorway(root, info, wall)                  # (v0.237: the back wall has the firing range's door in it)
 	# (over the door: plates, from its casing up to where the tops begin)
 	var over := DOOR_H + 0.17
 	ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(d0 - 0.16, over, Z.x + 0.1), Vector3(d1 + 0.16, over, Z.x + 0.1), Vector3.BACK, "engine_wall", 3.4 - over, 1.0, 1.9)
@@ -187,7 +186,6 @@ static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 	# Coolant: big runs along the walls, from the core's crown to the walls,
 	# and the red feed lines.
 	var pipes := [["RunB", Vector3(X.y - 0.35, 1.1, Z.x + 6.0), 0.0, 1.0], ["RunA", Vector3(X.x + 0.35, 2.6, Z.x + 7.8), PI, 0.9],
-		["RunA", Vector3(-8.4, 2.3, Z.y - 0.35), PI / 2.0, 0.9], ["RunC", Vector3(-3.6, 0.4, Z.y - 0.4), PI / 2.0, 1.1],
 		["RedRun", Vector3(X.y - 0.32, 0.5, Z.x + 3.2), 0.0, 1.0], ["RedStraight", Vector3(X.y - 0.3, 2.95, Z.x + 8.2), 0.0, 1.2],
 		["RedRun", Vector3(-9.6, 0.6, Z.x + 0.35), PI / 2.0, 1.0]]
 	# Behind the engineer's desk three of them come up through the deck and go on

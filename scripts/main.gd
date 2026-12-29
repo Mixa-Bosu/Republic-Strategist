@@ -1765,6 +1765,9 @@ func toggle_dev_menu() -> void:
 		dev_menu.cards_requested.connect(func():
 			_dev_out()
 			room.to_cards())
+		dev_menu.range_requested.connect(func():
+			_dev_out()
+			room.to_range())
 		dev_menu.promotion_requested.connect(func(men: Array):
 			dev_menu.toggle()
 			promotion.open(men))
@@ -1883,7 +1886,7 @@ func _time_keys(event: InputEventKey) -> bool:
 	var typing := get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit
 	if typing:
 		return false
-	if event.keycode in [KEY_SPACE, KEY_N] and room.visible and room.at_cards():
+	if event.keycode in [KEY_SPACE, KEY_N] and room.visible and (room.at_cards() or room.at_range()):
 		return false   # (they're for the cards then)
 	match event.keycode:
 		KEY_SPACE:
