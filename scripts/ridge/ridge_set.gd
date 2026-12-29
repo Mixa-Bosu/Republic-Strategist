@@ -137,6 +137,11 @@ func _measure() -> void:
 		_bits.append((Speech.new("", s, {"cps": 15.0}).total + 0.55) * k)
 
 
+## The droids that go by behind him are only made while he talks.
+func later() -> Array:
+	return super() + [DroidRig.create(false, false, false, "blade")]
+
+
 # ================================================================ every frame
 
 func _process(delta: float) -> void:

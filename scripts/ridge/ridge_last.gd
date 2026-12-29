@@ -83,6 +83,10 @@ func begin(what := {}) -> void:
 		rook.picks_up(true)
 
 
+func later() -> Array:
+	return []
+
+
 func _opens() -> void:
 	_to(OUT)
 
