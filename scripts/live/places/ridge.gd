@@ -85,6 +85,7 @@ func at(c: Vector2i) -> Vector3:
 
 func _dig() -> void:
 	dug = Trenches.new(COLS, ROWS, 19)
+	dug._bowl.offset = Vector3(-345.6, -173.8, 0.0)     # (what shape the holes have: the one by Hole Five runs out flat on the side where the two of them lie, and its rim is low where the camera looks over it)
 	for i in LINE.size():
 		var b: Array = LINE[i]
 		for y in range(b[1], b[2] + 1):

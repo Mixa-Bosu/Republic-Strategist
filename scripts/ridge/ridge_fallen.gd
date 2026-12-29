@@ -55,3 +55,35 @@ func hand(s: String, h: Array) -> void:
 ## Moved so that his hips are there.
 func hips_at(p: Vector3) -> void:
 	rig.global_position += p - rig.bone_pos("pelvis")
+
+
+var _limp := []        # [bone, its child, how it was turned, where it points once he's down (the world)]
+
+## Turned over onto his back, his arms and legs don't stay as they were: they
+## come down beside him. head: which way that is from his hips, flat.
+func lets_fall(head: Vector3) -> void:
+	settle()
+	_limp.clear()
+	for s: String in ["l", "r"]:
+		# (what's his left now is his right once he's over)
+		var o := rig.bone_pos(s + "_thigh") - rig.bone_pos(("r" if s == "l" else "l") + "_thigh")
+		var side := -(o - head * o.dot(head)).normalized() * Vector3(1, 0, 1)
+		var bent := 0.34 if s == "r" else 0.10
+		for b: Array in [["_thigh", "_calf", -head + side * bent + Vector3.DOWN * 0.10], ["_calf", "_foot", -head - side * bent * 0.9 + Vector3.DOWN * 0.07],
+				["_upper", "_fore", -head * 0.75 + side * 0.72 + Vector3.DOWN * 0.22], ["_fore", "_hand", -head * 0.95 + side * 0.25 + Vector3.DOWN * 0.10]]:
+			var bone: String = s + b[0]
+			_limp.append([bone, s + b[1], rig._sk.get_bone_pose_rotation(rig._bone[bone]), (b[2] as Vector3).normalized()])
+
+
+## k: 0 as he was, 1 down.
+func falls(k: float) -> void:
+	var sk: Skeleton3D = rig._sk
+	for m: Array in _limp:
+		var i: int = rig._bone[m[0]]
+		sk.set_bone_pose_rotation(i, m[2])
+		var g := sk.get_bone_global_pose(i)
+		var now := (sk.get_bone_global_pose(rig._bone[m[1]]).origin - g.origin).normalized()
+		var to := (sk.global_basis.orthonormalized().inverse() * (m[3] as Vector3)).normalized()
+		var turn := Basis(Quaternion.IDENTITY.slerp(Quaternion(now, to), k))
+		var up := sk.get_bone_global_pose(sk.get_bone_parent(i)).basis
+		sk.set_bone_pose_rotation(i, (up.inverse() * turn * g.basis).get_rotation_quaternion())

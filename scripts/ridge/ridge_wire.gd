@@ -777,7 +777,7 @@ func _at_five() -> void:
 	acts.hand("l", hip, 0.01)
 	# (across the water, low: the two of them, and him over them)
 	var w: Vector3 = place.pool()
-	look_from(Vector3(p.origin.x, w.y + 0.62, p.origin.z) + f * 2.7 + r * 0.9, Vector3(p.origin.x, w.y + 0.42, p.origin.z) - f * 0.25, 40.0, 0.01)
+	look_from(Vector3(p.origin.x, w.y + 0.74, p.origin.z) + f * 2.7 + r * 0.9, Vector3(p.origin.x, w.y + 0.42, p.origin.z) - f * 0.25, 40.0, 0.01)
 	hud.fade_in(0.8)
 	await _secs(1.5)
 	_said["lift"] = true
@@ -788,7 +788,7 @@ func _at_five() -> void:
 			_said.erase("lift")
 		await ticked
 	hud.prompt()
-	_roll = {"t": 0.0, "from": l.global_transform, "about": l.bone_pos("pelvis"), "along": (l.bone_pos("head") - l.bone_pos("pelvis")).normalized(), "to": f}
+	_turns_over(f)
 	acts.bow(8.0, 1.4)
 	Sfx.play_from("water_splash_1", place, p.origin, -8.0, 0.05, 0.8)
 	await _secs(0.9)
@@ -813,7 +813,20 @@ func _at_five() -> void:
 	_goes_home()
 
 
-## Lobe goes over onto his back, beside them.
+## Lobe goes over onto his back, beside them. f: away from the one who does it.
+func _turns_over(f: Vector3) -> void:
+	var l: TrooperRig = dead.lobe.rig
+	var hips := l.bone_pos("pelvis")
+	var along := (l.bone_pos("head") - hips).normalized()
+	# (down onto what's there, under the water or not)
+	var on := -INF
+	for k in [-0.35, 0.0, 0.3, 0.55]:
+		var q: Vector3 = hips + f * 0.74 + along * k
+		on = maxf(on, place.lie(q.x, q.z))
+	_roll = {"t": 0.0, "from": l.global_transform, "about": hips, "along": along, "to": f, "down": clampf(hips.y - 0.13 - on, 0.0, 0.42)}
+	(dead.lobe as RidgeFallen).lets_fall((along * Vector3(1, 0, 1)).normalized())
+
+
 func _rolls(dt: float) -> void:
 	if _roll.is_empty():
 		return
@@ -823,8 +836,9 @@ func _rolls(dt: float) -> void:
 	var about: Vector3 = _roll.about
 	var out: Vector3 = _roll.to
 	var turn := Basis(_roll.along, PI * 0.94 * u * (1.0 if (_roll.along as Vector3).cross(Vector3.UP).dot(out) > 0.0 else -1.0))
-	var over := out * 0.74 * u + Vector3.UP * (0.10 * sin(PI * u) - 0.30 * u)
+	var over := out * 0.74 * u + Vector3.UP * (0.10 * sin(PI * u) - float(_roll.down) * u)
 	dead.lobe.rig.global_transform = Transform3D(turn * x.basis, about + turn * (x.origin - about) + over)
+	(dead.lobe as RidgeFallen).falls(smoothstep(0.35, 1.0, clampf(_roll.t, 0.0, 1.0)))
 	if float(_roll.t) >= 1.0:
 		_roll = {}
 
@@ -837,11 +851,13 @@ func _from_the_pool() -> void:
 	held = true
 	for i in 6:
 		await get_tree().process_frame
-	(dead.lobe as RidgeFallen).rig.global_transform = (dead.lobe as RidgeFallen).rig.global_transform.translated(Vector3(1.4, -0.3, 0.4))
 	you.rig.visible = false
 	acts.rig.visible = true
 	rigs["rook"] = acts.rig
 	var s := carry.stand(_where_he_lies())
+	_turns_over(s.basis.z.normalized())
+	_roll.t = 1.0
+	_rolls(0.0)
 	_stands(s.origin, atan2(s.basis.z.x, s.basis.z.z))
 	_goes_home()
 
