@@ -483,6 +483,13 @@ func _mission_kinds() -> Array:
 	return [""] + Mission.KINDS.keys().filter(func(k): return side in Mission.KINDS[k].on)
 
 
+## The world on the button: one of these if it says "any".
+func _world_for(any: Array) -> String:
+	if _is_dug(_mission_kinds()[_mission_i % _mission_kinds().size()]):
+		return TRENCH_WORLD
+	return String(any.pick_random()) if _world_i == 0 else String(_test_worlds()[_world_i])
+
+
 func _is_dug(kind: String) -> bool:
 	return Mission.KINDS.get(kind, {}).has("trench")
 
@@ -524,9 +531,7 @@ func _start_test() -> void:
 		_status.text = "No world to fight on."
 		return
 	var kind: String = _mission_kinds()[_mission_i % _mission_kinds().size()]
-	var pid: String = worlds[randi() % worlds.size()] if _world_i == 0 else _test_worlds()[_world_i]
-	if _is_dug(kind):
-		pid = TRENCH_WORLD
+	var pid := _world_for(worlds)
 	var rep := _test_clones()
 	var k := rep.size()
 	var cis := []
@@ -584,7 +589,7 @@ func _start_op_test(op: String) -> void:
 	hide()
 	Compound.force = ""
 	Mission.force_side = "attack"
-	op_test_requested.emit(worlds.pick_random() if _world_i == 0 else _test_worlds()[_world_i], op, test_teams(3), String(TEST_SKY[_sky][0]))
+	op_test_requested.emit(_world_for(worlds), op, test_teams(3), String(TEST_SKY[_sky][0]))
 
 
 func test_teams(n: int) -> Array:

@@ -489,7 +489,7 @@ static func way(pid: String) -> int:
 		if a.faction != Game.REPUBLIC or not a.has("ship"):
 			continue
 		var from := String(a.planet)
-		best = mini(best, int(Game.find_route(from, pid, Game.is_small_ship(a), Veteran.blocked()).turns))
+		best = mini(best, int(Game.find_route(from, pid, Game.is_small_ship(a), Veteran.blocked(), true).turns))
 	return best if best < 999 else 0
 
 

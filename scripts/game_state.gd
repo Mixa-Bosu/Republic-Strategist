@@ -506,6 +506,8 @@ func ship_lane_turns(a: Dictionary, from_id: String, to_id: String) -> int:
 
 const SHIP_SPEED := {"mixoo": 1.6, "frigate": 1.3, "venator": 1.0, "shuttle": 2.0, "dropship": 1.4, "command": 0.9}
 
+const WARY := 1.6             # times as long through hostile space
+
 func _own_lane_turns(a: Dictionary, from_id: String, to_id: String) -> int:
 	var n := float(lane_turns(from_id, to_id))
 	if a.get("faction", "") != REPUBLIC:
@@ -513,13 +515,15 @@ func _own_lane_turns(a: Dictionary, from_id: String, to_id: String) -> int:
 	n /= hyperdrive * SHIP_SPEED.get(a.get("ship", ""), 1.0) * (1.25 if ship_has(a, "hyperdrive") else 1.0)
 	# Hostile space: you creep through it.
 	if hostile(planets[from_id].owner) or hostile(planets[to_id].owner):
-		n *= 1.6
+		n *= WARY
 	return maxi(1, ceili(n))
 
 
 ## Fastest way between two worlds: {"path": [next, ..., to], "turns": n}.
-## round = a world nobody gets past (Veteran.blocked).
-func find_route(from_id: String, to_id: String, small: bool = true, round := "") -> Dictionary:
+## round = a world nobody gets past (Veteran.blocked). wary: for a ship of
+## yours, which creeps through hostile space (_own_lane_turns): round it, if
+## that is quicker. (turns: without that, as the lanes are.)
+func find_route(from_id: String, to_id: String, small: bool = true, round := "", wary := false) -> Dictionary:
 	if from_id == to_id or not planets.has(from_id) or not planets.has(to_id):
 		return {"path": [], "turns": 0}
 	var dist := {from_id: 0}
@@ -536,7 +540,7 @@ func find_route(from_id: String, to_id: String, small: bool = true, round := "")
 				continue
 			if l == round and l != to_id:
 				continue
-			var nd: int = dist[cur] + lane_turns(cur, l)
+			var nd := float(dist[cur]) + lane_turns(cur, l) * (WARY if wary and (hostile(planets[cur].owner) or hostile(planets[l].owner)) else 1.0)
 			if not dist.has(l) or nd < dist[l]:
 				dist[l] = nd
 				prev[l] = cur
@@ -547,7 +551,10 @@ func find_route(from_id: String, to_id: String, small: bool = true, round := "")
 	var path := [to_id]
 	while prev[path[0]] != from_id:
 		path.push_front(prev[path[0]])
-	return {"path": path, "turns": dist[to_id]}
+	var turns := lane_turns(from_id, path[0])
+	for i in path.size() - 1:
+		turns += lane_turns(path[i], path[i + 1])
+	return {"path": path, "turns": turns}
 
 
 ## Total turns left until a moving army arrives.
@@ -732,7 +739,7 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 		message.emit("%s: small ships only. Capital ships need a large outpost: %s." % [planets[to_id].name, big_dock_names()])
 		return false
 	var start: String = path[0] if not path.is_empty() else a.planet
-	var r := find_route(start, to_id, is_small_ship(a), Veteran.blocked())
+	var r := find_route(start, to_id, is_small_ship(a), Veteran.blocked(), a.get("faction", "") == REPUBLIC)
 	if start == to_id:
 		r = {"path": []}
 	elif r.path.is_empty():
@@ -3071,6 +3078,7 @@ func load_data(data) -> bool:
 		_rename_old_modules()
 	if int(data.get("pace", 1)) < PACE:
 		_carry_pace()
+	_new_worlds()               # (before anything below tells the screens to draw the galaxy)
 	Prologue.sync_paint()
 	Prologue.sync_roster()
 	Pods.sync()
@@ -3089,7 +3097,6 @@ func load_data(data) -> bool:
 	fittings.migrate()
 	lab.sync_fighters()
 	_thin_skies()
-	_new_worlds()
 	space_results.clear()
 	for pid in planets:
 		# Saves from before v0.22: give Separatist worlds a tier and a fresh
@@ -4082,7 +4089,7 @@ func ship_retreat(a: Dictionary) -> void:
 	if home == "" or home == a.planet:
 		a.path = []
 		return
-	var r := find_route(a.planet, home, is_small_ship(a), Veteran.blocked())
+	var r := find_route(a.planet, home, is_small_ship(a), Veteran.blocked(), a.get("faction", "") == REPUBLIC)
 	a.path = r.path
 	if not r.path.is_empty():
 		a.hop = ship_lane_turns(a, a.planet, r.path[0])
