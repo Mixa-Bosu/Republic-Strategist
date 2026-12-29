@@ -45,7 +45,7 @@ func _build_rigged(_kind: String, commander: bool, _variant: String) -> bool:
 
 func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 	super(layer, w * (1.0 - _up), aim)
-	if _dying or _limp or _hand_l == -1:
+	if _dying or _hand_l == -1:
 		return
 	var to_rig := global_transform.affine_inverse() * _sk.global_transform
 	if _up > 0.001:
@@ -124,20 +124,14 @@ func cut_as() -> String:
 	return "rocket"
 
 
-## It goes down in one piece: the round, if there is one, stays in the tube
-## wherever that ends up.
+## It goes down in one piece, its arm from wherever that was; the round, if
+## there is one, stays in the tube. (The arm is still held up in the picture in
+## which it dies: the fall starts from what that shows.)
 func goes_limp() -> void:
-	at = null
 	_limp = true
 	_lamp.visible = false
 	_round.visible = loaded
-	var hand := BoneAttachment3D.new()
-	hand.bone_name = _sk.get_bone_name(_hand_l)
-	_sk.add_child(hand)
-	# (Its own place is only worked out with the next frame: seen from the hand as it was drawn.)
-	var at_hand := (_sk.global_transform * body.last_pose(_hand_l)).affine_inverse() * _round.global_transform
-	_round.reparent(hand, false)
-	_round.transform = at_hand
+	_sk.skeleton_updated.connect(func(): _seat(global_transform.affine_inverse() * _sk.global_transform))
 
 
 func play_death() -> bool:

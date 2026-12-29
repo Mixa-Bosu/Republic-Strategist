@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.234.1 (Dec 29): The rocket B2's arm when it falls
+- Its launcher arm jumped down in one frame when it was shot while aiming, and the rocket hung loose for that frame. The arm now falls with it, rocket in the tube.
+
 ## v0.234 (Dec 29): The rocket B2
 Casper: "how about a rocket b2 battle droid?", and he picked the one with the launcher arm.
 
