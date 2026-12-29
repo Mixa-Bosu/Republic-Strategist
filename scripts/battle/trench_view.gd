@@ -5,6 +5,7 @@ extends Node3D
 ## water in the low places. The pieces are our own (assets/env/trench).
 
 const KIT := "res://assets/env/trench/trench.glb"
+const WOOD := "res://assets/env/trench/wood.glb"       # the dead trees (tools/dead_wood.py)
 const DIR := "res://assets/env/trench/%s_%s.jpg"
 const WALLS := ["wall_boards_a", "wall_boards_b", "wall_boards_c", "wall_upright_a", "wall_upright_b", "wall_iron_a", "wall_iron_b", "wall_broken"]
 const ODDS := [5, 5, 5, 2, 2, 3, 2, 2]
@@ -68,14 +69,15 @@ static func skin(name_: String) -> ShaderMaterial:
 ## A piece of the kit, with its materials on.
 static func mesh(piece: String) -> Mesh:
 	if _meshes.is_empty():
-		var root: Node = (load(KIT) as PackedScene).instantiate()
-		for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-			var m := mi.mesh.duplicate() as ArrayMesh
-			for i in m.get_surface_count():
-				var had := m.surface_get_material(i)
-				m.surface_set_material(i, skin(String(had.resource_name) if had != null else "trench_wood"))
-			_meshes[String(mi.name)] = m
-		root.free()
+		for file: String in [KIT, WOOD]:
+			var root: Node = (load(file) as PackedScene).instantiate()
+			for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+				var m := mi.mesh.duplicate() as ArrayMesh
+				for i in m.get_surface_count():
+					var had := m.surface_get_material(i)
+					m.surface_set_material(i, skin(String(had.resource_name) if had != null else "trench_wood"))
+				_meshes[String(mi.name)] = m
+			root.free()
 	return _meshes.get(piece)
 
 
@@ -98,6 +100,11 @@ static func trunk(piece: String, rng: RandomNumberGenerator) -> Node3D:
 
 ## What is left of the forest round the field. free.call(p) = how high the
 ## ground is there, NAN where nothing may stand.
+const LOW_WOOD := ["trunk_low", "trunk_mid", "trunk_stub", "trunk_low", "trunk_fallen", "trunk_mid"]
+const HIGH_WOOD := ["trunk_high", "trunk_thin", "trunk_tall", "trunk_split", "trunk_lean", "trunk_snapped", "trunk_high", "trunk_thin", "trunk_tall", "trunk_mid", "trunk_stub", "trunk_fallen"]
+const LIES := {"trunk_fallen": 5.2, "trunk_snapped": 2.9}      # how far off its other end is on the ground (metres)
+const APART := 6.0          # never two of a kind closer than this
+
 static func wood(root: Node3D, count: int, rng: RandomNumberGenerator, inner: Vector2, free: Callable) -> void:
 	var lots := {}
 	var drift := FastNoiseLite.new()
@@ -109,16 +116,44 @@ static func wood(root: Node3D, count: int, rng: RandomNumberGenerator, inner: Ve
 		var p := Vector3(rng.randf_range(-44, 44), 0, rng.randf_range(-44, 30))
 		if absf(p.x) < inner.x + 1.0 and absf(p.z) < inner.y + 1.0 or rng.randf() > smoothstep(-0.3, 0.3, drift.get_noise_2d(p.x, p.z)):
 			continue
-		# (low on the camera's side)
-		var piece: String = ["trunk_low", "trunk_mid"][rng.randi() % 2] if p.z > inner.y - 4.0 else ["trunk_low", "trunk_mid", "trunk_high", "trunk_high", "trunk_thin", "trunk_thin", "trunk_tall", "trunk_tall"][rng.randi() % 8]
 		var y: float = free.call(p)
 		if is_nan(y):
 			continue
 		p.y = y - 0.05
+		# (low on the camera's side)
+		var kinds: Array = LOW_WOOD if p.z > inner.y - 4.0 else HIGH_WOOD
+		var piece := ""
+		for k in 6:
+			var may: String = kinds[rng.randi() % kinds.size()]
+			if not (lots.get(may, []) as Array).any(func(t: Transform3D) -> bool: return Vector2(t.origin.x - p.x, t.origin.z - p.z).length() < APART):
+				piece = may
+				break
+		if piece == "":
+			continue
+		var turn := Basis(Vector3.UP, rng.randf() * TAU)
+		var grow := rng.randf_range(0.8, 1.25)
+		var high := grow * rng.randf_range(0.8, 1.35)
+		if LIES.has(piece):
+			var end: Vector3 = p + turn.x * float(LIES[piece]) * grow
+			var there: float = free.call(end)
+			if is_nan(there) or absf(there - y) > 1.6 or absf(end.x) < inner.x + 1.5 and absf(end.z) < inner.y + 1.5:
+				continue
+			turn = turn * Basis(Vector3.BACK, atan2(there - y, float(LIES[piece]) * grow))
+			high = grow
+		else:
+			var tips := 0.32 if rng.randf() < 0.16 else 0.09
+			turn = turn * Basis.from_euler(Vector3(rng.randf_range(-tips, tips), 0, rng.randf_range(-tips, tips)))
+			# (no root hangs in the air on a slope or where it leans: it is that much deeper in the ground)
+			var hangs := 0.0
+			for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+				var foot := p + turn * d * 1.2 * grow
+				var there: float = free.call(foot)
+				if not is_nan(there):
+					hangs = maxf(hangs, foot.y - there)
+			p.y -= minf(hangs, 0.6)
 		if not lots.has(piece):
 			lots[piece] = []
-		var grow := rng.randf_range(0.8, 1.35)
-		lots[piece].append(Transform3D((Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_euler(Vector3(rng.randf_range(-0.1, 0.1), 0, rng.randf_range(-0.1, 0.1)))).scaled(Vector3(grow, grow * rng.randf_range(0.9, 1.3), grow)), p))
+		lots[piece].append(Transform3D(turn.scaled_local(Vector3(grow, high, grow)), p))
 		count -= 1
 	for piece in lots:
 		var mm := MultiMesh.new()

@@ -13,6 +13,8 @@ var line: Speech
 var clock := 0.0               ## seconds of it said so far
 var who := ""
 var side := 0                  ## 0: over the point, 1: right of it, -1: left of it
+var off := Rect2()             ## it keeps off this part of the picture (somebody's head), as far as its tip lets it: aside, side 0 only
+var _aside := 0.0              # pixels it hangs to the right of the point for that
 var _box: PanelContainer
 var _name: Label
 var _words: Label
@@ -128,11 +130,24 @@ func at(point: Vector2, delta: float) -> void:
 	_box.reset_size()
 	var s := _box.size
 	var p := Vector2(point.x - s.x * 0.5, point.y - s.y - 13.0)
+	var to := _keeps_off(Rect2(Vector2(p.x, maxf(p.y, EDGE)), s), point.x)
+	_aside = to if _fade <= 0.0 else lerpf(_aside, to, 1.0 - exp(-9.0 * delta))
+	p.x += _aside
 	if side != 0:
 		p = Vector2(point.x + 16.0 if side > 0 else point.x - 16.0 - s.x, point.y - s.y * 0.5)
 	_box.position = Vector2(clampf(p.x, EDGE, maxf(EDGE, size.x - s.x - EDGE)), clampf(p.y, EDGE, maxf(EDGE, size.y - s.y - EDGE))).round()
 	_tip = point
 	queue_redraw()
+
+
+## How far aside a box has to go: to the side of it where the one who speaks is.
+func _keeps_off(r: Rect2, x: float) -> float:
+	if not off.has_area() or off.end.y < r.position.y - 6.0 or off.position.y > r.end.y + 6.0:
+		return 0.0
+	var most := maxf(0.0, r.size.x * 0.5 - 24.0)
+	if x >= off.get_center().x:
+		return clampf(off.end.x + 8.0 - r.position.x, 0.0, most)
+	return clampf(off.position.x - 8.0 - r.end.x, -most, 0.0)
 
 
 func _tail() -> void:

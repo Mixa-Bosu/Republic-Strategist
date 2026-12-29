@@ -56,6 +56,19 @@ const GUNS := {
 const SHOULDER := Vector3(-0.16, -0.40, -0.25)
 const CUFF := 0.004              # where a cuff starts, from the wrist
 const DOWN := Vector3(-0.06, -0.55, 0.10)            # a gun that's put away, from where you hold it
+## How you have it while you walk about in there: before your eyes as `at` and
+## `turn` are, muzzle down and across you. (The view is wider then than in a
+## lane, so it lies further down than it looks.)
+const CARRY := {
+	"dc15s": [Vector3(0.150, -0.270, -0.405), Vector3(-27.0, 30.0, 16.0)],
+	"dc15a": [Vector3(0.165, -0.284, -0.345), Vector3(-27.0, 32.0, 16.0)],
+	"e5": [Vector3(0.150, -0.322, -0.405), Vector3(-25.0, 30.0, 13.0)],
+	"dc17": [Vector3(0.080, -0.244, -0.435), Vector3(-34.0, 16.0, 6.0)],
+	"z6": [Vector3(0.200, -0.370, -0.125), Vector3(-10.0, 16.0, 4.0)],
+}
+const TUCK := Vector3(0.02, -0.15, 0.13)             # ... and with something right before you: down and in
+const TAKES := 0.6                                   # seconds from the rack to there
+const HUNG := Vector3(62.0, 0.0, 0.0)                # how it's turned on the rack: muzzle up
 const RELOAD := 1.75
 const COOL := 2.9                # the Z-6 has nothing to load: it has to cool
 const SWAP := 0.62
@@ -76,6 +89,12 @@ var key := ""
 var near := 0.0                  ## how close you look (0 to 1)
 var turn := Vector2.ZERO         ## how fast you turn: left and up, radians a second
 var shown := false
+var carry := 0.0                 ## 1: held low, for walking about
+var tuck := 0.0                  ## 1: there's no room for it before you
+var away := false                ## out of sight for a moment, whatever else you do with it
+var step := Vector2.ZERO         ## where you are in your stride (radians), and how long that is
+var _taken := 0.0                # 1: still on the rack, 0: it's down where you carry it
+var _rack := Vector3.ZERO        # ... from there, before your eyes
 var _rig: TrooperRig
 var _guns := {}                  # key -> {node, pack, spins}
 var _cuffs := {}
@@ -173,7 +192,8 @@ static func _mine(n: Node) -> void:
 
 
 func _lamps() -> void:
-	for e in [[Vector3(-0.9, 1.5, -1.3), RangeRoom.COOL, 2.1, 4.0, 0.5], [Vector3(1.3, 0.9, 0.6), Color("f2ead8"), 0.9, 3.0, 0.2], [Vector3(-0.1, 0.0, -1.35), Color("7cc8ff"), 0.22, 1.1, 0.2]]:
+	for e in [[Vector3(-0.9, 1.5, -1.3), RangeRoom.COOL, 2.1, 4.0, 0.5], [Vector3(1.3, 0.9, 0.6), Color("f2ead8"), 0.9, 3.0, 0.2], [Vector3(-0.1, 0.0, -1.35), Color("7cc8ff"), 0.22, 1.1, 0.2],
+			[Vector3(-0.4, 0.25, 0.7), RangeRoom.COOL, 0.8, 3.0, 0.12]]:      # (from behind you, for the near side of the gun)
 		var l := OmniLight3D.new()
 		l.position = e[0]
 		l.light_color = e[1]
@@ -245,6 +265,9 @@ static func _tongues(n: int) -> ArrayMesh:
 	return st.commit()
 
 
+## The hide is brown: the gloves you wear aboard are dark grey.
+const TINTS := {"glove": Color(1.10, 1.22, 1.60), "cuff": Color(0.86, 0.98, 1.32)}
+
 static var _skins := {}
 static func _skin(file: String, bumps: float) -> StandardMaterial3D:
 	if not _skins.has(file):
@@ -256,6 +279,7 @@ static func _skin(file: String, bumps: float) -> StandardMaterial3D:
 		m.roughness = 0.62
 		m.metallic_specular = 0.35
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		m.albedo_color = TINTS[file]
 		_skins[file] = m
 	return _skins[file]
 
@@ -271,7 +295,7 @@ static func _cloth(mi: MeshInstance3D) -> void:
 		m.uv2_scale = Vector3(26, 26, 26)
 		m.detail_albedo = load(RangeKit.AT + "cloth.jpg")
 		m.detail_normal = load(RangeKit.AT + "cloth_n.jpg")
-		m.albedo_color = Color(1.6, 1.55, 1.45)
+		m.albedo_color = Color(1.65, 1.95, 2.30)
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		(mi.mesh as ArrayMesh).surface_set_material(s, m)
 
@@ -485,8 +509,9 @@ func _pack_on(yes: bool) -> void:
 
 # ================================================================ what you do with it
 
-## Up into sight with that one.
-func show_gun(k: String) -> void:
+## Up into sight with that one: from below, or off the rack from `from` (a
+## place before your eyes, as far off as your arm goes).
+func show_gun(k: String, from := Vector3.ZERO) -> void:
 	shown = true
 	visible = true
 	_rig.process_mode = Node.PROCESS_MODE_INHERIT
@@ -496,6 +521,12 @@ func show_gun(k: String) -> void:
 	_at.x = GUNS[k].at + DOWN
 	_at.v = Vector3.ZERO
 	_turn.x = Vector3(-24.0, 12.0, 0.0) + (GUNS[k].turn as Vector3)
+	if from != Vector3.ZERO:
+		_up = 1.0
+		_at.x = from
+		_turn.x = HUNG
+		_rack = from
+		_taken = 1.0
 	_turn.v = Vector3.ZERO
 	_kick.x = Vector3.ZERO
 	_kick.v = Vector3.ZERO
@@ -508,6 +539,7 @@ func _take(k: String) -> void:
 		(_guns[o].node as Node3D).visible = false
 	_gun(k)
 	key = k
+	_taken = 0.0
 	(_guns[k].node as Node3D).visible = true
 	_load = -1.0
 	_on = 1.0
@@ -528,6 +560,14 @@ func warm(at: Transform3D) -> void:
 		(_guns[k].node as Node3D).position = Vector3(0.0, -0.2, -0.6)
 
 
+## Whatever you were doing to it, you let be: both hands on it.
+func let_be() -> void:
+	if _load >= 0.0:
+		_load = -1.0
+		_hold(false)
+		_pack_on(true)
+
+
 ## Down out of sight.
 func put_away() -> void:
 	shown = false
@@ -539,6 +579,8 @@ func put_away() -> void:
 func clear() -> void:
 	shown = false
 	visible = false
+	carry = 0.0
+	away = false
 	_want_up = 0.0
 	_up = 0.0
 	_load = -1.0
@@ -607,7 +649,7 @@ func tick(delta: float) -> void:
 	var g: Dictionary = GUNS[key]
 	_breath += delta
 	_squeeze = maxf(0.0, _squeeze - delta * 7.0)
-	_up = move_toward(_up, _want_up, delta / (SWAP * 0.5))
+	_up = move_toward(_up, _want_up if not away or _next != "" else 0.0, delta / (SWAP * 0.5))
 	if _up <= 0.0:
 		if _next != "":
 			_take(_next)
@@ -622,11 +664,23 @@ func tick(delta: float) -> void:
 	# Where you mean to have it...
 	var at: Vector3 = (g.at as Vector3).lerp(g.near, near) + (over[0] as Vector3)
 	var to: Vector3 = (g.turn as Vector3).lerp(g.near_turn, near) + (over[1] as Vector3)
+	if carry > 0.0:
+		var low: Array = CARRY[key]
+		var k := smoothstep(0.0, 1.0, carry)
+		# (your stride: it swings once from side to side in two steps, and dips in each)
+		var swing := Vector3(sin(step.x) * 0.011, -absf(cos(step.x)) * 0.013, 0.0) * step.y
+		at = at.lerp((low[0] as Vector3) + TUCK * tuck + swing, k)
+		to = to.lerp((low[1] as Vector3) + Vector3(-16.0 * tuck, 0.0, sin(step.x) * 1.6 * step.y), k)
+	if _taken > 0.0:
+		_taken = maxf(0.0, _taken - delta / TAKES)
+		var k := smoothstep(0.0, 1.0, _taken)
+		at = at.lerp(_rack, k)
+		to = to.lerp(HUNG, k)
 	var down := 1.0 - smoothstep(0.0, 1.0, _up)
 	at += DOWN * down
 	to += Vector3(-26.0, 10.0, 0.0) * down
 	# (looking down: higher, or the roll along the counter goes through your other hand)
-	at.y += 0.06 * smoothstep(0.15, 0.36, global_basis.z.y)
+	at.y += 0.06 * smoothstep(0.15, 0.36, global_basis.z.y) * (1.0 - carry)
 	# ... and where it is.
 	_at.go(at, delta, g.heft)
 	_turn.go(to, delta, g.heft)

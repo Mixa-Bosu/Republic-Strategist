@@ -35,6 +35,7 @@ var _spare: Array[Node3D] = []
 var _push := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 var _push_v := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 var _calm := true
+var _glow := PackedFloat32Array([0, 0, 0])      # how bright each lane is (RangeDown.glow)
 var still := false               ## you're in a menu: nothing moves here
 
 
@@ -48,7 +49,7 @@ class Fx:
 
 	func _mine(n: Node) -> void:
 		if n is Light3D:
-			(n as Light3D).light_cull_mask = 1 << (RangeRoom.LAYER - 1) | 1 << (RangeHands.LAYER - 1)
+			(n as Light3D).light_cull_mask = 1 << (RangeRoom.LAYER - 1) | 1 << (RangeHands.LAYER - 1) | 1 << (RangeDown.DROID_LAYER - 1)
 		if n is VisualInstance3D:
 			(n as VisualInstance3D).layers = 1 << (RangeRoom.LAYER - 1)
 		else:
@@ -85,8 +86,27 @@ static func make(of_info: Dictionary) -> RangeHall:
 		h.add_child(l)
 		h.lanes.append(l)
 		RoomDressing._set_layer(l, RangeRoom.LAYER)
+		for c in l.carts:
+			for n in 2:
+				(c.node.get_child(n) as VisualInstance3D).layers |= 1 << (RangeDown.DROID_LAYER - 1)      # (or he'd stand on a shadow)
 	h.show_lanes()
+	h._kerbs()
 	return h
+
+
+## The low walls between the lanes, for what falls off a droid to stop at.
+func _kerbs() -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = Solid.LAYER
+	body.collision_mask = 0
+	add_child(body)
+	for x: float in RangeRoom.SPLIT + RangeDown.SIDES:
+		var shape := CollisionShape3D.new()
+		var b := BoxShape3D.new()
+		b.size = Vector3(RangeDown.THICK, RangeDown.HIGH, RangeDown.TO - RangeDown.FROM)
+		shape.shape = b
+		shape.position = Vector3(x, RangeDown.HIGH / 2.0, (RangeDown.TO + RangeDown.FROM) / 2.0)
+		body.add_child(shape)
 
 
 ## Everything it'll need, made and drawn once while the ship loads, or the
@@ -167,6 +187,11 @@ func tick(delta: float) -> void:
 		l.tick(delta)
 	_flies(delta)
 	_swings(delta)
+	for i in 3:
+		var want := 1.0 if lanes[i].name_ != "" else 0.0
+		if _glow[i] != want:
+			_glow[i] = move_toward(_glow[i], want, delta / 0.7)
+			RangeDown.glow(info, i, smoothstep(0.0, 1.0, _glow[i]))
 	show_lanes()
 
 
@@ -232,6 +257,16 @@ static func wall(from: Vector3, way: Vector3) -> Dictionary:
 		var d := (float(e[1]) - from.dot(n)) / to
 		if d > 0.0 and d < float(out.d):
 			out = {"d": d, "n": n, "what": e[2]}
+	# (the low walls between the lanes)
+	for x: float in RangeRoom.SPLIT:
+		if absf(way.x) < 0.001:
+			break
+		var d := (x - signf(way.x) * RangeDown.THICK / 2.0 - from.x) / way.x
+		if d <= 0.0 or d >= float(out.d):
+			continue
+		var p := from + way * d
+		if p.y < RangeDown.HIGH and p.z > RangeDown.FROM and p.z < RangeDown.TO:
+			out = {"d": d, "n": Vector3(-signf(way.x), 0, 0), "what": "cover"}
 	var at := from + way * float(out.d)
 	if out.n == Vector3.FORWARD and at.y < RangeRoom.GATE.y:
 		for c: float in RangeRoom.LANES:

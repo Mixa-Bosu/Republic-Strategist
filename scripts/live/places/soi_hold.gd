@@ -22,8 +22,9 @@ const SHIP := Vector3(7.6, 0.0, 4.6)
 const SHIP_YAW := 8.0
 const WALL := -5.2                   ## z of the barricade
 const FAR := Vector3(-16.0, -26.0, -300.0)
-const TOWER := Vector3(22.0, 0.0, -6.0)
+const TOWER := Vector3(12.0, 0.0, -4.0)        ## SoiGunner's fortress has its stump there
 const HIGH := 78.0
+const BASE := 7.0                    ## its legs stand on that
 const LEDGE := Vector3(47.0, 14.0, -66.0)      ## the middle of the ledge over the city
 const GUNS := [Vector3(-11.8, 1.1, 3.2), Vector3(-0.6, 1.1, 11.8)]      ## our cannons on it, from there
 
@@ -32,7 +33,7 @@ var after := false
 var posts: Array = []                ## the helmets on poles
 var _array: Node3D
 var _shaft: Node3D                   # what holds it up, and what is left of that
-var _stub: MeshInstance3D
+var _stub: Node3D
 var _bits: Array = []                # [node, how it goes, how it turns]
 var _dust: Array = []                # [quad, seconds, how wide it gets]
 var _gone := -1.0                    # seconds since it went
@@ -352,97 +353,15 @@ func _over_there(r: RandomNumberGenerator) -> void:
 	if after:
 		_seen_by_day()
 		return
-	var c := Node3D.new()
-	c.position = FAR
-	add_child(c)
+	var fort := _fort()
+	var c: Node3D = fort[0]
+	_stub = fort[1]
+	_stub.visible = false
+	_tower(c)
 	var stone := StandardMaterial3D.new()
 	stone.albedo_color = Color("3f4154")
 	stone.roughness = 1.0
 	stone.disable_fog = true         # (darker than the haze they stand in)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lit := SurfaceTool.new()
-	lit.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var put := func(to: SurfaceTool, at: Vector3, s: Vector3) -> void:
-		var b := BoxMesh.new()
-		b.size = s
-		to.append_from(b, 0, Transform3D(Basis.IDENTITY, at))
-	# The wall with its towers, the hub and the barracks behind it.
-	put.call(st, Vector3(0, 4, 38), Vector3(118, 10, 3))
-	for x in [-59, -30, -5, 14, 38, 59]:
-		put.call(st, Vector3(x, 6.5, 38), Vector3(5, 15, 5))
-		put.call(lit, Vector3(x, 12.6, 40.6), Vector3(2.4, 0.7, 0.3))
-	for e in [[-20, -10, 34, 17, 24], [-24, -12, 15, 25, 12], [30, -20, 34, 11, 15], [44, 12, 22, 9, 13], [-46, 18, 18, 10, 16]]:
-		put.call(st, Vector3(e[0], e[3] * 0.5, e[1]), Vector3(e[2], e[3], e[4]))
-		for i in 4:
-			if r.randf() < 0.7:
-				put.call(lit, Vector3(e[0] + r.randf_range(-0.4, 0.4) * e[2], maxf(11.0, e[3] * r.randf_range(0.6, 0.86)), e[1] + e[4] * 0.5 + 0.3), Vector3(2.6, 0.7, 0.3))
-	for x in [-26, -15]:
-		put.call(st, Vector3(x, 31, -10), Vector3(0.7, 14, 0.7))
-	# The tower: four legs that lean in, a landing every so often.
-	_shaft = Node3D.new()
-	_shaft.position = TOWER
-	c.add_child(_shaft)
-	var up := SurfaceTool.new()
-	up.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stub := SurfaceTool.new()
-	stub.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var high := HIGH
-	var steps := 11
-	for i in steps:
-		var a := i / float(steps)
-		var y := high * (a + 0.5 / steps)
-		var w := lerpf(5.4, 2.2, a)
-		for x in [-1, 1]:
-			for z in [-1, 1]:
-				put.call(up, Vector3(x * w, y, z * w), Vector3(0.95, high / steps + 0.4, 0.95))
-		put.call(up, Vector3(0, high * a, 0), Vector3(w * 2.3, 0.6, w * 2.3))
-	for e in [[-5.2, 5.2, 9.0], [5.2, 5.2, 14.5], [5.2, -5.2, 11.0], [-5.2, -5.2, 17.0], [-1.6, 3.0, 8.6], [2.4, -1.0, 9.4]]:
-		put.call(stub, Vector3(e[0], e[2] * 0.5, e[1]), Vector3(0.95, e[2], 0.95) if absf(e[0]) > 5.0 else Vector3(6.0, e[2], 5.0))
-	put.call(st, TOWER + Vector3(0, 3.5, 0), Vector3(14, 7, 14))
-	for e in [[up, _shaft], [stub, c]]:
-		var m := MeshInstance3D.new()
-		m.mesh = (e[0] as SurfaceTool).commit()
-		m.material_override = stone
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		(e[1] as Node3D).add_child(m)
-		_stub = m
-	_stub.position = TOWER
-	_stub.visible = false
-	for e in [[st, stone], [lit, Models.glow(Color("ff9a58"), 1.6)]]:
-		var m := MeshInstance3D.new()
-		m.mesh = (e[0] as SurfaceTool).commit()
-		m.material_override = e[1]
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		c.add_child(m)
-	# The array at the top of it, above the cloud.
-	_array = Node3D.new()
-	_array.position = TOWER + Vector3(0, HIGH, 0)
-	c.add_child(_array)
-	var iron := StandardMaterial3D.new()
-	iron.albedo_color = Color("4a4c60")
-	iron.disable_fog = true
-	iron.metallic = 0.4
-	iron.roughness = 0.6
-	for e in [[7.6, 2.0, 2.2, 0.8], [8.4, 8.4, 0.7, 2.2], [3.2, 2.6, 2.6, 4.0], [0.4, 0.8, 9.0, 8.5]]:
-		var y := CylinderMesh.new()
-		y.top_radius = e[0]
-		y.bottom_radius = e[1]
-		y.height = e[2]
-		y.radial_segments = 20
-		y.rings = 1
-		var m := MeshInstance3D.new()
-		m.mesh = y
-		m.position.y = e[3]
-		m.material_override = iron
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_array.add_child(m)
-	for a in 3:
-		var b := MeshInstance3D.new()
-		b.mesh = ShipKit.box(Vector3(1.0, 1.0, 0.4))
-		b.position = Vector3(cos(a * TAU / 3.0) * 8.0, 2.8, sin(a * TAU / 3.0) * 8.0)
-		b.material_override = Models.glow(Color("ff4a2e"), 3.0)
-		_array.add_child(b)
 	# The cloud it goes up through.
 	_cloud(r, c, Color(0.72, 0.62, 0.68))
 	# What they send: three columns out of the gate, lamps on, and their tanks.
@@ -474,20 +393,131 @@ func _cloud(r: RandomNumberGenerator, c: Node3D, cloud: Color) -> void:
 		c.add_child(m)
 
 
-## By day you can see what it is: the fortress as SoiGunner has it before his
-## barrel, and what is left of the tower, still burning.
-func _seen_by_day() -> void:
+## The fortress as SoiGunner has it before his barrel: [all of it, what is left
+## of the tower, where it burns].
+func _fort() -> Array:
 	var ridge: SoiLand = (load("res://scripts/live/places/soi_ridge.gd") as GDScript).new()
 	ridge._fortress()
-	for c in ridge.get_children():
-		if c is Node3D and c.position == ridge.FAR:
-			ridge.remove_child(c)
-			c.position = FAR
-			add_child(c)
-	for at in ridge.smokes:
-		var tower: bool = at == ridge.smokes[0]
-		_smoke(at - ridge.FAR + FAR, 60.0 if tower else 26.0, 7.0 if tower else 4.0)
+	var yard: Node3D = ridge.stump.get_parent()
+	ridge.remove_child(yard)
+	yard.position = FAR
+	add_child(yard)
+	var burns: Array = ridge.smokes.map(func(at: Vector3) -> Vector3: return at - ridge.FAR + FAR)
+	var out := [yard, ridge.stump, burns]
 	ridge.free()
+	return out
+
+
+## After it the tower is a stump, still burning.
+func _seen_by_day() -> void:
+	var burns: Array = _fort()[2]
+	for i in burns.size():
+		_smoke(burns[i], 60.0 if i == 0 else 26.0, 7.0 if i == 0 else 4.0)
+
+
+## The tower while it stands: four legs that lean in, braced crosswise, a landing
+## every so often with a cabin or a cable drum on it, the hoist up the middle,
+## stays to the yard, and the array at the top, above the cloud. The legs are one
+## mesh, which sinks into its foot when it goes.
+func _tower(c: Node3D) -> void:
+	_shaft = Node3D.new()
+	_shaft.position = TOWER
+	c.add_child(_shaft)
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color("30333d")
+	iron.roughness = 0.85
+	iron.disable_fog = true          # (it stands against the sky, not in the haze over the snow)
+	var frame := SurfaceTool.new()
+	frame.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var beam := func(a: Vector3, b: Vector3, wide: float) -> void:
+		var m := BoxMesh.new()
+		m.size = Vector3(wide, a.distance_to(b), wide)
+		frame.append_from(m, 0, Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5))
+	var slab := func(at: Vector3, s: Vector3) -> void:
+		var m := BoxMesh.new()
+		m.size = s
+		frame.append_from(m, 0, Transform3D(Basis.IDENTITY, at))
+	var steps := 9
+	var half := func(i: int) -> float: return lerpf(4.4, 1.9, float(i) / steps)
+	var up := func(i: int) -> float: return BASE + (HIGH - BASE) * float(i) / steps
+	var sides := [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]
+	for i in steps:
+		var w: float = half.call(i)
+		var v: float = half.call(i + 1)
+		var y: float = up.call(i)
+		var z: float = up.call(i + 1)
+		for k in 4:
+			var a: Vector2 = sides[k]
+			var b: Vector2 = sides[(k + 1) % 4]
+			beam.call(Vector3(a.x * w, y, a.y * w), Vector3(a.x * v, z, a.y * v), 0.8 - 0.03 * i)
+			beam.call(Vector3(a.x * w, y, a.y * w), Vector3(b.x * v, z, b.y * v), 0.3)
+			beam.call(Vector3(b.x * w, y, b.y * w), Vector3(a.x * v, z, a.y * v), 0.3)
+			# (the rail round the landing)
+			var r1 := v + 1.0
+			beam.call(Vector3(a.x * r1, z + 1.3, a.y * r1), Vector3(b.x * r1, z + 1.3, b.y * r1), 0.2)
+			beam.call(Vector3(a.x * r1, z, a.y * r1), Vector3(a.x * r1, z + 1.4, a.y * r1), 0.22)
+		slab.call(Vector3(0, z, 0), Vector3(2.0 * v + 2.4, 0.5, 2.0 * v + 2.4))
+		if i % 3 == 1:
+			slab.call(Vector3(v * 0.5, z + 1.5, v + 0.2), Vector3(2.6, 2.6, 2.0))
+		elif i % 3 == 2:
+			slab.call(Vector3(-v - 0.6, z + 1.1, 0.4), Vector3(1.6, 1.8, 2.8))
+	slab.call(Vector3(0, (BASE + HIGH) * 0.5, 0), Vector3(1.5, HIGH - BASE, 1.5))
+	# (the stays: from the third and the sixth landing)
+	for e in [[6, 27.0], [3, 17.0]]:
+		for k in 4:
+			var d: Vector2 = sides[k]
+			var w: float = half.call(e[0])
+			beam.call(Vector3(d.x * w, up.call(e[0]), d.y * w), Vector3(d.x * e[1], 1.0, d.y * e[1] * 0.8), 0.2)
+	var legs := MeshInstance3D.new()
+	legs.mesh = frame.commit()
+	legs.material_override = iron
+	legs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shaft.add_child(legs)
+	var red := Models.glow(Color("ff4a2e"), 3.0)
+	for i in [3, 6]:
+		for s in [-1.0, 1.0]:
+			var w: float = half.call(i)
+			_bit(_shaft, ShipKit.box(Vector3.ONE * 0.7), Vector3(s * (w + 1.0), float(up.call(i)) + 1.7, w + 1.0), red)
+	_array = Node3D.new()
+	_array.position = TOWER + Vector3(0, HIGH, 0)
+	c.add_child(_array)
+	# A drum on a ring of struts, three dishes that look outwards, masts between them.
+	for e in [[7.4, 6.6, 0.7, 0.6], [3.0, 2.6, 4.6, 3.0], [3.8, 3.8, 0.5, 5.4], [1.6, 2.2, 2.6, 6.8]]:
+		_bit(_array, _drum(e[0], e[1], e[2]), Vector3(0, e[3], 0), iron)
+	for k in 12:
+		var a := TAU * k / 12.0
+		_bit(_array, ShipKit.box(Vector3(0.25, 1.3, 0.25)), Vector3(sin(a) * 7.0, 1.4, cos(a) * 7.0), iron)
+	for k in 3:
+		var a := TAU * k / 3.0 + 0.35
+		var out := Vector3(sin(a), 0, cos(a))
+		var dish := _bit(_array, _drum(3.7, 0.5, 1.5), out * 5.4 + Vector3(0, 4.6, 0), iron)
+		dish.basis = Basis(Quaternion(Vector3.UP, (out + Vector3.UP * 0.55).normalized()))
+		_bit(dish, _drum(0.1, 0.14, 2.6), Vector3(0, 1.6, 0), iron)
+		_bit(dish, ShipKit.box(Vector3.ONE * 0.5), Vector3(0, 3.0, 0), iron)
+		_bit(_array, ShipKit.box(Vector3.ONE * 0.8), out.rotated(Vector3.UP, 1.05) * 7.2 + Vector3(0, 2.4, 0), red)
+	for e in [[0.0, 0.0, 9.0], [1.2, -0.9, 5.0], [-1.1, 0.8, 6.0]]:
+		_bit(_array, ShipKit.box(Vector3(0.24, e[2], 0.24)), Vector3(e[0], 8.0 + float(e[2]) * 0.5, e[1]), iron)
+	_bit(_array, ShipKit.box(Vector3.ONE * 0.8), Vector3(0, 17.3, 0), red)
+
+
+func _drum(top: float, foot: float, high: float) -> CylinderMesh:
+	var y := CylinderMesh.new()
+	y.top_radius = top
+	y.bottom_radius = foot
+	y.height = high
+	y.radial_segments = 20
+	y.rings = 1
+	return y
+
+
+func _bit(up: Node3D, mesh: Mesh, at: Vector3, mat: Material) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.position = at
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	up.add_child(m)
+	return m
 
 
 ## The ledge over the city, on the other side of the slope before the gate: a

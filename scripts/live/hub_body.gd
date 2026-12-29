@@ -8,6 +8,7 @@ extends RefCounted
 var room: Node3D              # the command room
 var own: LiveBody
 var _lit := 0
+var _ghost := false           # only your shadow is there
 
 
 func _init(r: Node3D) -> void:
@@ -32,6 +33,8 @@ func tick(delta: float) -> void:
 	own.show(yours)
 	if not yours:
 		return
+	# (your arms hang at your sides: with a blaster in your hands you'd have four)
+	_shade_only(room._range != null and room._range.carries())
 	var you: HubWalk = room._walk
 	own.crew.floor_at = you.floor_at if you.floor_at.is_valid() and room._deck == "hub" else Callable()
 	own.walks(delta, you)
@@ -40,6 +43,19 @@ func tick(delta: float) -> void:
 		room._roam.shade.keep(own.rig, you.pos.y, 0.6)
 	else:
 		room._roam.shade_under(own.rig, CrewLife.room_at(you.pos))
+
+
+func _shade_only(yes: bool) -> void:
+	if yes == _ghost:
+		return
+	_ghost = yes
+	for g: GeometryInstance3D in own.rig.find_children("*", "GeometryInstance3D", true, false):
+		if yes and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			g.set_meta("ghost", true)
+		elif not yes and g.has_meta("ghost"):
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			g.remove_meta("ghost")
 
 
 ## The rooms have lights of their own (CrewWalk.LIT).

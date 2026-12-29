@@ -64,7 +64,9 @@ var _ui: Control
 var _title: TitleScreen
 var _title_note: Label
 var _prompt: PanelContainer
-var _prompt_text: Label
+var _prompt_text: Label      # the mission's name
+var _prompt_place: Label
+var _prompt_facts: VBoxContainer
 var _prompt_plan: Button     # back to the plan, where there is one
 var _prompt_go: Button       # to the hangar, or straight to the fight (Muster.lands)
 var _prompt_later: Button    # "Not yet", on a landing's call you read again
@@ -1112,7 +1114,8 @@ func _landing_poll() -> void:
 
 func _next_battle_text(pid: String) -> void:
 	var down := _by_gunship(pid)
-	_prompt_go.text = "To the hangar" if down else "Fight ⚔"
+	_prompt_go.text = "To the hangar" if down else "Fight"
+	_prompt_go.icon = UITheme.line_tex("ship" if down else "target")
 	_prompt_later.visible = not Game.ground_call.is_empty()
 	if down and _op_here(pid) and not bool(Game.ground_call.get("alone", false)):
 		_op_text(pid)
@@ -1137,41 +1140,37 @@ func _next_battle_text(pid: String) -> void:
 	_fill_landing(pid)
 	# What this fight is about, known before anyone goes down.
 	var job: Dictionary = Mission.KINDS[Mission.for_world(pid)]
-	var title := String(job.title)
-	_prompt_text.text = "Mission: %s\nLocation: %s\n%s\nSquad size: %d\nHostiles: %s%s%s" % [title, Game.planets[pid].name, Mission.brief(job, "\n"), rep,
-		str(foes) if Game.knows_ground(pid) else "Unknown", " (Hutt enforcers)" if hutts else "", "\nPlanet guns: %d" % guns if guns > 0 else ""]
+	var lines: Array = Array(Mission.brief(job, "\n").split("\n"))
+	lines.append("Squad size: %d" % rep)
+	lines.append("Hostiles: %s%s" % [str(foes) if Game.knows_ground(pid) else "Unknown", " (Hutt enforcers)" if hutts else ""])
+	if guns > 0:
+		lines.append("Planet guns: %d" % guns)
 	for l in TeamStats.care(Game.landing_team(field).slice(0, rep)):
-		_prompt_text.text += "\n%s: %s" % [l[0], l[1]]
+		lines.append("%s: %s" % [l[0], l[1]])
 	_prompt_plan.visible = _op_here(pid) and not down
 	# Do they know?
 	var known := Mission.expected(pid)
 	if known != "":
-		_prompt_text.text += "\nDroids: alerted (%s)" % known
+		lines.append("Droids: alerted (%s)" % known)
 	elif GS.hostile(Game.planets[pid].owner):
-		_prompt_text.text += "\nDroids: not alerted"
-	# Another regiment standing by (Contacts)
-	var help := Contacts.help_text(pid, [Mission.for_world(pid)])
-	if help != "":
-		_prompt_text.text += "\n" + help
-	# Night or a storm down there
-	var air := FieldAir.told(pid)
-	if air != "":
-		_prompt_text.text += "\n" + air
-	# Who holds the sky decides who gets fire support down there.
-	if String(sky.line) != "":
-		_prompt_text.text += "\n" + String(sky.line)
+		lines.append("Droids: not alerted")
+	# Another regiment standing by (Contacts), night or a storm down there, and
+	# who holds the sky: that decides who gets fire support.
+	for more in [Contacts.help_text(pid, [Mission.for_world(pid)]), FieldAir.told(pid), String(sky.line)]:
+		if more != "":
+			lines.append(more)
 	if boss != "":
-		_prompt_text.text += "\n★ Enemy commander: %s" % boss
+		lines.append("Enemy commander: %s" % boss)
 	# What else is down there, and what to know about a kind you haven't met.
 	var them := _droids_at(pid)
 	var sighted := DroidKinds.sighted(them, Game.knows_ground(pid) and foes == them.size())      # (how many of each only when all of them are in the fight)
 	if sighted != "":
-		_prompt_text.text += "\nSighted: %s" % sighted
+		lines.append("Sighted: %s" % sighted)
 	if DroidRadio.at(pid):
-		_prompt_text.text += "\nLong-range radio: 1 droid can call for help"
+		lines.append("Long-range radio: 1 droid can call for help")
 	var tip := DroidKinds.tip_for(them)
 	if tip != "":
-		_prompt_text.text += "\n" + tip
+		lines.append(tip)
 	# (Who goes is picked at the gunship, unless the garrison down there could
 	# take it instead.)
 	_landing_pick.visible = _landing_pick.visible and (not down or Game.planets[pid].owner == Game.REPUBLIC \
@@ -1179,7 +1178,8 @@ func _next_battle_text(pid: String) -> void:
 	# The world's patrol answers first.
 	var pat := Game.patrol_of(pid)
 	if not pat.is_empty() and not field.is_empty() and field.squad == pat.squad:
-		_prompt_text.text += "\nFirst in: %s (patrol)" % pat.squad.name
+		lines.append("First in: %s (patrol)" % pat.squad.name)
+	_fill_call(String(job.title), pid, lines)
 
 
 ## The call for a landing with several jobs: what it is about, and how much is
@@ -1189,16 +1189,38 @@ func _op_text(pid: String) -> void:
 	var op: Dictionary = Operation.OPS[kind]
 	DroidKinds.call_up(pid)
 	var known := Operation.expected(pid)
-	var lines := ["Mission: %s" % op.title, "Location: %s" % Game.planets[pid].name,
-		"Jobs: %s" % ", ".join(op.jobs.map(func(id): return String(Operation.JOBS[id].name))),
+	var lines := ["Jobs: %s" % ", ".join(op.jobs.map(func(id): return String(Operation.JOBS[id].name))),
 		"Detachments: %d" % Operation.teams(pid).size(),
 		"Droids: alerted (%s)" % known if known != "" else "Droids: not alerted"]
 	for more in [Contacts.help_text(pid, op.jobs.map(func(id): return Operation.JOBS[id].kind)), FieldAir.told(pid), String(Game.orbit_state(pid).line)]:
 		if more != "":
 			lines.append(more)
-	_prompt_text.text = "\n".join(lines)
 	_prompt_plan.visible = false
 	_landing_pick.visible = false
+	_fill_call(String(op.title), pid, lines)
+
+
+## The mission's name, its world, and one row for each "Label: value".
+func _fill_call(title: String, pid: String, lines: Array) -> void:
+	_prompt_text.text = title
+	_prompt_place.text = Game.planets[pid].name
+	_prompt_facts.add_theme_constant_override("separation", 5 if lines.size() <= 11 else (0 if lines.size() <= 14 else -3))      # (all of it has to fit)
+	for c in _prompt_facts.get_children():
+		_prompt_facts.remove_child(c)
+		c.queue_free()
+	for line: String in lines:
+		var at := line.find(": ")
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		_prompt_facts.add_child(row)
+		var what := UITheme.label(line.left(at), 16, UITheme.MUTED)
+		what.custom_minimum_size.x = 148
+		what.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(what)
+		var said := line.substr(at + 2)
+		var much := UITheme.label(said.left(1).to_upper() + said.substr(1), 16, UITheme.ACCENT if line.begins_with("Droids: alerted") else UITheme.TEXT, true)
+		much.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(much)
 
 
 ## Everyone they have on the ground there.
@@ -1716,23 +1738,25 @@ func _show_alert(title: String, text: String, buttons: Array) -> void:
 		_alert.offset_left = -260
 		_alert.offset_right = 260
 		_alert.offset_top = 110
-		_alert.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.9), UITheme.ORANGE, 0, 16))
+		_alert.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.92), UITheme.LINE, 18))
 		_ui.add_child(_alert)
 	for c in _alert.get_children():
+		_alert.remove_child(c)
 		c.queue_free()
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	_alert.add_child(col)
-	col.add_child(UITheme.label(title, 22, UITheme.ORANGE))
-	col.add_child(UITheme.label(text, 15, UITheme.TEXT, true))
+	col.add_child(UITheme.title(title, 22))
+	col.add_child(UITheme.label(text, 16, UITheme.TEXT, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	col.add_child(row)
 	for bt in buttons:
 		var cb: Callable = bt[1]
-		row.add_child(UITheme.button(bt[0], func():
+		var b := UITheme.button(bt[0], func():
 			_alert.hide()
-			cb.call()))
+			cb.call())
+		row.add_child(UITheme.call_to(b, is_same(bt, buttons[0]) and buttons.size() > 1))
 	_alert.show()
 
 
@@ -2703,50 +2727,71 @@ func _build_title() -> void:
 
 
 func _build_prompt() -> void:
-	_prompt = PanelContainer.new()
-	_prompt.anchor_left = 0.5
-	_prompt.anchor_right = 0.5
-	_prompt.anchor_top = 0.5
-	_prompt.anchor_bottom = 0.5
-	_prompt.offset_left = -260
-	_prompt.offset_right = 260
-	_prompt.offset_top = -90
-	_prompt.offset_bottom = 90
+	_prompt = GlassPane.new(0.0, false, 22)
+	_prompt.set_anchors_preset(Control.PRESET_CENTER)
+	_prompt.offset_left = -290
+	_prompt.offset_right = 290
 	_prompt.grow_vertical = Control.GROW_DIRECTION_BOTH      # (long orders stay in the middle of the screen)
-	_prompt.add_theme_stylebox_override("panel", UITheme.box(UITheme.PANEL, UITheme.ORANGE, 12, 20))
+	_prompt.resized.connect(_clear_of_bar)
 	_prompt.hide()
 	_ui.add_child(_prompt)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 14)
 	_prompt.add_child(col)
-	_prompt_text = UITheme.label("", 19, UITheme.TEXT, true)
-	_prompt_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(_prompt_text)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
-	col.add_child(row)
+	var head := VBoxContainer.new()
+	head.add_theme_constant_override("separation", 0)
+	col.add_child(head)
+	head.add_child(UITheme.label("Mission", 15, UITheme.MUTED))
+	_prompt_text = UITheme.title("", 28)
+	_prompt_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.add_child(_prompt_text)
+	var place := HBoxContainer.new()
+	place.add_theme_constant_override("separation", 8)
+	head.add_child(place)
+	place.add_child(UITheme.line_icon("planet", 18, UITheme.LINE))
+	_prompt_place = UITheme.label("", 18)
+	place.add_child(_prompt_place)
+	col.add_child(UITheme.rule())
+	_prompt_facts = VBoxContainer.new()
+	_prompt_facts.add_theme_constant_override("separation", 5)
+	col.add_child(_prompt_facts)
 	_landing_pick = OptionButton.new()
+	_landing_pick.focus_mode = Control.FOCUS_NONE
 	_landing_pick.item_selected.connect(func(i: int):
 		var pid: String = _prompt.get_meta("planet", "")
 		var m: Dictionary = _landing_pick.get_item_metadata(i)
 		Game.landing_choice[pid] = m
 		_next_battle_text(pid))
 	col.add_child(_landing_pick)
-	_prompt_plan = UITheme.button("Plan jobs", func():
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	col.add_child(row)
+	# (Only when you read it again while the landing waits: the first time it
+	# wants an answer.)
+	_prompt_later = UITheme.key_button("Esc", "Not yet", func(): _prompt.hide())
+	_prompt_later.hide()
+	row.add_child(_prompt_later)
+	_prompt_plan = UITheme.icon_button("person", "Plan jobs", func():
 		_prompt.hide()
 		plan.open(_prompt.get_meta("planet"), Operation.offer(_prompt.get_meta("planet"))))
 	row.add_child(_prompt_plan)
-	_prompt_go = UITheme.button("Fight ⚔", func():
+	row.add_child(UITheme.icon_button("ff", "Auto-resolve", func(): _prompt_dice()))
+	_prompt_go = UITheme.call_to(UITheme.icon_button("target", "Fight", func():
 		var pid: String = _prompt.get_meta("planet")
 		if _by_gunship(pid):
 			_to_hangar(pid)
 		else:
-			_fight(false))
+			_fight(false)))
 	row.add_child(_prompt_go)
-	row.add_child(UITheme.button("Auto-resolve", func(): _prompt_dice()))
-	# (Only when you read it again while the landing waits: the first time it
-	# wants an answer.)
-	_prompt_later = UITheme.button("Not yet", func(): _prompt.hide())
-	_prompt_later.hide()
-	row.add_child(_prompt_later)
+	for b: Button in row.get_children():
+		b.custom_minimum_size.y = 44
+
+
+## The mission call stays in the middle of the screen, but under the bar at its
+## top while there's room for that.
+func _clear_of_bar() -> void:
+	var spare := (get_viewport().get_visible_rect().size.y - _prompt.size.y) * 0.5
+	var down := clampf(94.0 - spare, 0.0, maxf(spare - 8.0, 0.0))
+	_prompt.offset_top = down
+	_prompt.offset_bottom = down

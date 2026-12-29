@@ -2,6 +2,31 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.252 (Dec 30): Your own hands, dusk over Christophsis and menus in one look
+The bigger half of the polish round. No new features.
+
+**On board**
+- **At the card table** you see your own gloves and sleeves. They pick the cards up, hold them and put them down.
+- **At the firing range** you take the blaster off the rack and carry it to the lane. It used to vanish until you stepped up.
+- **The lanes** have lamps of their own, low walls with a thin blue line, distances on the deck and a lit end wall.
+- **The reactor's core** is made of worn plates with light in the seams instead of a smooth white ball.
+
+**Menus**
+- **The call before a landing** is one pane with a row for each fact, below the bar at the top.
+- **Research and the Holonet office** have the glass look and larger words. Vale and Chime stand beside them as holograms.
+- **A pirate's call** shows the ship that calls, turning in its frame, and your answers have numbers.
+
+**Battles**
+- **A won fight** ends with the camera going down to your men, who cheer over the title. It takes about four seconds, a click skips it.
+- **Bars** hang only over hurt men and the one you command. The list on the left still shows everybody.
+
+**Places and stories**
+- **Christophsis** has a violet evening sky. Its far towers fade into it, and don't stand like cut paper in front of black.
+- **Soi's morning on the ridge** shows the real droid fort instead of a row of boxes.
+- **Dead trees** on Mimban and Rook's ridge have roots, broken tops and bare branches.
+- **Rook's blanket** is cloth that hangs over his shoulders and moves with him.
+- **The radio scene and the soup:** the men lean in, look at each other and use their hands, Rook serves with a ladle, and the camera has more places.
+
 ## v0.251 (Dec 29): Mimban, and how men and droids fall
 Still no new features.
 

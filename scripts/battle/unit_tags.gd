@@ -6,6 +6,7 @@ extends Control
 ## only the target is marked, with amber brackets and a line to the numbers.
 
 const SHIELD := Color("8fd8ff")      # a droideka's bubble, over its health
+const HIT_SHOWS := 3.0         # seconds the bar of one of yours stays after his health has changed
 const HIS_MARK := Vector2(20, 15)    # the arrow over the man who fires, and how far over his helmet it stands
 const HIS_MARK_UP := 5.0
 
@@ -18,6 +19,7 @@ var from := Vector2.ZERO      # where the line to the target starts (the aim pan
 var _unseen := UITheme.line_tex("eye")
 var _up := {}                 # uid -> how far his tags are pushed up now, to clear somebody else's
 var _dt := 0.0                # seconds since the last picture
+var _hp := {}                 # uid -> [his health, how long ago it changed]
 
 
 func _init() -> void:
@@ -134,6 +136,17 @@ func _mark_him() -> void:
 	draw_polyline(arrow, Color(0.01, 0.07, 0.13, 0.8 * a), 1.5, true)
 
 
+## Does he need his bar? One of yours who is whole has none until he is picked,
+## pointed at, aimed at or was just hit: the squad pane shows them all.
+func _needs_bar(u: Dictionary, over: bool) -> bool:
+	if u.side != Game.REPUBLIC or not u.t.has("uid") or u.get("thing", false) or u.get("vip", false) or u.get("turret", false):
+		return true
+	var was: Array = _hp.get_or_add(u.t.uid, [int(u.hp), HIT_SHOWS])
+	was[1] = 0.0 if was[0] != int(u.hp) else float(was[1]) + _dt
+	was[0] = int(u.hp)
+	return int(u.hp) < int(u.max_hp) or over or is_same(u, battle.selected) or is_same(u, battle.target) or was[1] < HIT_SHOWS
+
+
 ## What floats over a unit, from his head up: [[what, how high, how wide, ...]].
 func _bits(u: Dictionary, over: bool) -> Array:
 	var out := []
@@ -143,7 +156,10 @@ func _bits(u: Dictionary, over: bool) -> Array:
 	var most := int(u.max_hp)
 	var w := clampf(most * 7.0, 28.0, 56.0)
 	w = clampf(w, 22.0, maxf(22.0, _tile_wide(u) * 0.8))
-	out.append(["bar", 9.0, w + (18.0 if star else 0.0) + (20.0 if idle else 0.0), u, foe, w, star, idle])
+	if _needs_bar(u, over):
+		out.append(["bar", 9.0, w + (18.0 if star else 0.0) + (20.0 if idle else 0.0), u, foe, w, star, idle])
+	elif star:
+		out.append(["star", 16.0, 16.0])
 	if u.has("bubble_max"):
 		out.append(["bubble", 8.0, w, u])
 	if battle.radio != null and battle.radio.carries(u):
@@ -180,6 +196,8 @@ func _stack(bits: Array, at: Vector2) -> float:
 					_star_at(mid - Vector2(b[5] * 0.5 + 9.0, 0))
 				if b[7]:
 					_no_idea(mid + Vector2(b[5] * 0.5 + 10.0, 0))
+			"star":
+				_star_at(mid)
 			"bubble":
 				HealthBar.paint(self, Rect2(mid.x - b[2] * 0.5, mid.y - 3.0, b[2], 6.0), int(b[3].bubble), int(b[3].bubble_max), SHIELD)
 			"chip":

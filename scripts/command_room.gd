@@ -2011,6 +2011,8 @@ func warm(on: bool) -> void:
 		_range.warm(on)
 	if _brig != null:
 		_brig.warm(on)
+	if _cards != null:
+		_cards.warm(on)
 	for r in [_dressing.get("annex"), _dressing.get("med"), _dressing.get("mess"), (_decks.get("hangar", {}) as Dictionary).get("reactor"), (_decks.get("hangar", {}) as Dictionary).get("range"), (_decks.get("hangar", {}) as Dictionary).get("brig")]:
 		if r != null:
 			(r as Node3D).visible = on

@@ -16,7 +16,14 @@ const EAR := Vector3(-0.112, 1.635, 0.040)
 const MOUTH := Vector3(-0.052, 1.520, 0.158)
 const AWAY := Vector3(-0.082, 1.492, 0.132)
 const HOLDS := Vector3(0.160, 1.365, 0.202)        # his left hand on the blanket's edge
-const CHIN := Vector3(0.022, 1.450, 0.228)         # and where it is when it's pulled up to here
+const CHIN := Vector3(0.020, 1.448, 0.192)         # and where it is when it's pulled up to here,
+const HALF := Vector3(0.102, 1.4215, 0.242)        # and halfway there (RidgeKit.along)
+## The blanket goes where his shoulders go: they turn further than his chest when
+## he looks round. How they were turned against it as the blanket was draped.
+const YOKE := Transform3D(Vector3(0.9996, -0.0200, 0.0192), Vector3(0.0173, 0.9913, 0.1301), Vector3(-0.0216, -0.1298, 0.9913), Vector3(-0.0242, 0.0119, -0.1822))
+## Where his hips were by the blanket then: round his shoulders, and up at his chin.
+const HIPS := [Transform3D(Vector3(0.9971, 0.0458, -0.0605), Vector3(-0.0695, 0.8705, -0.4872), Vector3(0.0304, 0.4900, 0.8712), Vector3(0.0765, 0.1357, 0.5442)),
+	Transform3D(Vector3(0.9979, 0.0525, -0.0367), Vector3(-0.0636, 0.8804, -0.4700), Vector3(0.0076, 0.4714, 0.8819), Vector3(0.0707, 0.1251, 0.5254))]
 
 const LAP := Vector3(-0.135, 1.270, 0.300)         # the handset when he isn't using it
 const ELBOW := Vector3(-0.300, 1.120, 0.130)       # and his right elbow with it at his ear, for the way his forearm comes
@@ -33,6 +40,9 @@ var blanket: MeshInstance3D    ## round his shoulders, or null
 var talks := false
 var looks_at := Vector3.INF
 var bow := 11.0                ## degrees he sits bent over it
+var tells := false             ## he tells them something: he leans in to the set (and sits back to listen)
+var stoops := 0.0              ## degrees he bends further down over it
+var beat := Vector3.ZERO       ## metres his left fist goes from where it is, with the blanket in it: what he shows while he talks
 var up_to_here := 0.0
 var rests := false             ## the handset's down in front of him: he's talking to somebody here
 var free := false              ## he has put it down (something else moves him now)
@@ -43,10 +53,21 @@ var _k := 0.0                  # how much it's at his mouth
 var _press := 0.0              # how far the key is down
 var _pull := 0.0
 var _rest := 0.0
+var _yoke := -1                # the bone his shoulders hang from
 var _cord: MeshInstance3D
 var _cord_mesh := ImmediateMesh.new()
 var _cord_mat: Material
 var _sway := Vector3.ZERO
+var _t := 0.0
+var _in := 0.0                 # how far he's bent by now (degrees), and how fast that changes
+var _in_v := 0.0
+var _beat := Vector3.ZERO      # where his fist is by now, and how fast it goes
+var _beat_v := Vector3.ZERO
+var _onto := 0.0               # which side he has his weight on, the same
+var _onto_v := 0.0
+var _onto_to := 0.0
+var _shifts := 5.0             # seconds till he shifts it
+var _at_it := 0.0              # 1: he sits at the set
 
 
 func _init(p: LiveSet, r: TrooperRig, seat: Transform3D, plug: Vector3, wrapped := true) -> void:
@@ -62,6 +83,8 @@ func _init(p: LiveSet, r: TrooperRig, seat: Transform3D, plug: Vector3, wrapped 
 	if wrapped:
 		blanket = RidgeKit.blanket()
 		p.add_child(blanket)
+		_yoke = rig._sk.find_bone("ValveBiped.Bip01_Spine4")
+		rig._sk.skeleton_updated.connect(_over_his_arms)
 	_cord = MeshInstance3D.new()
 	_cord.mesh = _cord_mesh
 	_cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -69,13 +92,42 @@ func _init(p: LiveSet, r: TrooperRig, seat: Transform3D, plug: Vector3, wrapped 
 	p.add_child(_cord)
 
 
+const HAULS := 0.7             ## seconds he takes to pull the blanket up
+
 func tick(delta: float) -> void:
 	_k = lerpf(_k, 1.0 if talks else 0.0, 1.0 - exp(-9.0 * delta))
 	_press = lerpf(_press, 1.0 if talks else 0.0, 1.0 - exp(-30.0 * delta))
-	_pull = lerpf(_pull, up_to_here, 1.0 - exp(-4.5 * delta))
+	_pull = move_toward(_pull, up_to_here, delta / HAULS)
 	_rest = move_toward(_rest, 1.0 if rests else 0.0, delta / 0.8)
 	body.gaze = looks_at
-	body.bow = lerpf(body.bow, bow - 3.0 * _k, 1.0 - exp(-3.0 * delta))
+	_sits(delta)
+
+
+const LEANS_IN := [-2.5, 4.0]  ## degrees from `bow`: while he listens, and while he tells something
+const PULLS := [2.6, 7.0, 2.2] ## how quickly he leans, his fist goes, he shifts his weight (a spring's pull, that comes to rest at once)
+
+## Nobody sits still for two minutes: he leans in to talk and back to listen,
+## and every so often he takes his weight onto his other side.
+func _sits(delta: float) -> void:
+	delta = minf(delta, 0.05)      # (the springs run away on longer steps)
+	if _t == 0.0:
+		_in = bow
+	_t += delta
+	_at_it = move_toward(_at_it, 0.0 if free else 1.0, delta / 1.5)
+	var to: float = bow + (float(LEANS_IN[1 if tells else 0]) + stoops) * _at_it
+	_in_v += (to - _in) * PULLS[0] * PULLS[0] * delta - 2.0 * PULLS[0] * _in_v * delta
+	_in += _in_v * delta
+	_beat_v += (beat - _beat) * PULLS[1] * PULLS[1] * delta - 2.0 * PULLS[1] * _beat_v * delta
+	_beat += _beat_v * delta
+	_shifts -= delta
+	if _shifts <= 0.0:
+		_shifts = randf_range(7.0, 13.0)
+		_onto_to = -signf(_onto_to) * randf_range(0.6, 1.0) if _onto_to != 0.0 else 1.0
+	_onto_v += (_onto_to - _onto) * PULLS[2] * PULLS[2] * delta - 2.0 * PULLS[2] * _onto_v * delta
+	_onto += _onto_v * delta
+	body.bow = _in
+	body.dip = (0.045 * _onto + 0.008 * sin(_t * 0.61)) * _at_it
+	body.swing = (0.030 * _onto + 0.022 * sin(_t * 0.37 + 1.0)) * _at_it
 
 
 func _posed(delta: float) -> void:
@@ -121,11 +173,37 @@ func _posed(delta: float) -> void:
 	hands.on("r", "phone", [mid + z * 0.027 - y * 0.012, round_it(at.basis, mid - c * ELBOW), -z, 0.62 + 0.06 * _press], reaches)
 	if blanket != null:
 		var pull := smoothstep(0.0, 1.0, _pull)
-		blanket.global_transform = body.back
-		(blanket.material_override as ShaderMaterial).set_shader_parameter("pull", pull)
-		hands.on("l", "blanket", [c * HOLDS.lerp(CHIN, pull), c.basis * Vector3(-0.80, 0.42, 0.42).lerp(Vector3(-0.72, 0.66, 0.2), pull), c.basis * Vector3(-0.35, -0.10, -0.93).lerp(Vector3(-0.3, -0.35, -0.88), pull), 0.86], 0.6)
+		var on_him := _shoulders() * YOKE.affine_inverse()
+		blanket.global_transform = on_him
+		var fist := RidgeKit.along(HOLDS, HALF, CHIN, pull)
+		var hips := on_him.affine_inverse() * rig.bone_moved("pelvis")
+		var wool := blanket.material_override as ShaderMaterial
+		wool.set_shader_parameter("pull", pull)
+		wool.set_shader_parameter("fist", fist)
+		wool.set_shader_parameter("tug", _beat)
+		wool.set_shader_parameter("lap", Projection(hips * (HIPS[0] as Transform3D).interpolate_with(HIPS[1], pull).affine_inverse()))
+		var w := me.affine_inverse() * on_him
+		hands.on("l", "blanket", [w * (fist + _beat), w.basis * Vector3(-0.80, 0.42, 0.42).lerp(Vector3(-0.72, 0.66, 0.2), pull), w.basis * Vector3(-0.35, -0.10, -0.93).lerp(Vector3(-0.3, -0.35, -0.88), pull), 0.86], 0.6)
 	hands.apply(rig, delta, {"phone": Vector3(0.22, -1.0, 0.12), "blanket": Vector3(0.24, -1.0, 0.05)})
 	_cord_shape(me * (at * Vector3(0, -0.10, 0.012)), delta)
+
+
+## Where his shoulders have gone off how his model stands at rest, as CrewBody.back.
+func _shoulders() -> Transform3D:
+	var sk := rig._sk
+	return sk.global_transform * sk.get_bone_global_pose(_yoke) * sk.get_bone_global_rest(_yoke).affine_inverse() * rig._to_model.affine_inverse()
+
+
+## The blanket goes over his arms wherever they are by now (its shader does it).
+func _over_his_arms() -> void:
+	var to := blanket.global_transform.affine_inverse()
+	var wool := blanket.material_override as ShaderMaterial
+	wool.set_shader_parameter("shoulder", to * rig.bone_pos("l_upper"))
+	wool.set_shader_parameter("elbow", to * rig.bone_pos("l_fore"))
+	wool.set_shader_parameter("wrist", to * rig.bone_pos("l_hand"))
+	wool.set_shader_parameter("shoulder_r", to * rig.bone_pos("r_upper"))
+	wool.set_shader_parameter("elbow_r", to * rig.bone_pos("r_fore"))
+	wool.set_shader_parameter("wrist_r", to * rig.bone_pos("r_hand"))
 
 
 ## Which way his fingers lie as they close round the bar of a handset that lies

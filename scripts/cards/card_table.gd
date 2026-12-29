@@ -31,6 +31,7 @@ const PACK := Vector2(0.12, 0.0)       # the pack when nobody plays, and the was
 const TIN := Vector2(0.02, 0.20)
 const DEAL := Vector2(0.285, 0.0)      # and in front of the man in the middle, who deals
 const EACH := 12                       # washers a man sits down with
+const EDGE := Vector3(-0.44, 0.0, -0.10)     # where your cards leave your hand and come to it: you don't see that far down
 
 const FACE := {false: preload("res://assets/cards/trooper.jpg"), true: preload("res://assets/cards/droid.jpg")}
 
@@ -86,6 +87,7 @@ class Piece:
 	var rim := 0.0             # how bright its rim glows, and what that's on its way to
 	var rim_to := 0.0
 	var gold := false
+	var in_hand := false       # yours: CardArms has its shadow
 
 	## Over there in `secs`, when it's done with what it's doing. `to`: a Pose,
 	## or a Callable that gives one. `arc`: metres it's lifted on the way.
@@ -126,6 +128,9 @@ class Piece:
 					r.then.call()
 		if runs.is_empty() and follow.is_valid():
 			pose = follow.call()
+		if follow.is_valid() != in_hand:
+			in_hand = not in_hand
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if in_hand else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		rim = move_toward(rim, rim_to, delta * 6.0)
 		node.transform = pose.xf()
 
@@ -207,6 +212,7 @@ func put_away() -> void:
 		var p := pieces[i]
 		p.stop()
 		p.follow = Callable()
+		p.tick(0.0)
 		p.seat = -1
 		p.card = null
 		p.rim = 0.0
@@ -218,9 +224,12 @@ func put_away() -> void:
 	_draw_small()
 
 
-## Where seat `s` lays card `i` of `n`.
+## Where seat `s` lays card `i` of `n`. (Yours stay where you put them: the
+## first in the middle, then one on either side.)
 static func laid_at(s: int, i: int, n: int) -> Vector3:
 	var at: Vector2 = SPOT[s].laid
+	if s == 0:
+		return Vector3(at.x, 0.0, at.y + [0.0, 1.0, -1.0][i] * ASIDE)
 	return Vector3(at.x, 0.0, at.y + (i - (n - 1) / 2.0) * ASIDE)
 
 
@@ -241,17 +250,27 @@ func piece_of(c: CardHand.Card) -> Piece:
 # ---------------------------------------------------------------- the cards
 
 ## All the cards slide in to the man in the middle, face down again. How long it takes.
-func gather() -> float:
+## `late`: seconds till your hand is down with the ones you still have: those
+## come over the edge of the table before you.
+func gather(late := 0.0) -> float:
 	var last := 0.0
 	var n := 0
 	var order := pieces.duplicate()
 	order.sort_custom(func(a: Piece, b: Piece): return a.pose.at.distance_squared_to(_flat(DEAL)) < b.pose.at.distance_squared_to(_flat(DEAL)))
 	for p: Piece in order:
 		p.stop()
-		p.follow = Callable()
 		p.rim_to = 0.0
+		if not p.follow.is_valid() and (Basis(p.pose.rot) * Vector3.RIGHT).x < 0.0:
+			# (a card looks the same upside down: none has to come round on its way)
+			p.pose.rot *= Quaternion(Vector3.UP, PI)
 		var wait := 0.12 + n * 0.028
 		var far := p.pose.at.distance_to(_flat(DEAL))
+		if p in stacks[0] and p.follow.is_valid() and late > 0.0:
+			p.go(p.follow, late)
+			p.go(Pose.of(EDGE + Vector3(_askew(0.02), 0, _askew(0.05)), _askew(0.3)), 0.001)
+			far = EDGE.distance_to(_flat(DEAL))
+			last = maxf(last, late + wait + 0.34 + far * 0.45)
+		p.follow = Callable()
 		var secs := 0.34 + far * 0.45
 		var turns := absf(p.pose.tip) + absf(p.pose.flip) > 0.5
 		p.go(Pose.of(_flat(DEAL, n * STEP) + Vector3(_askew(0.012), 0, _askew(0.012)), _askew(0.25)), secs, 0.075 if turns else 0.004, wait)
@@ -298,9 +317,8 @@ func deal(yours: Array, held: Callable) -> float:
 			stacks[s].append(p)
 			if s == 0:
 				_faces(p, yours[k])
-				p.go(Pose.of(Vector3(-0.27, 0.0, 0.02 + _askew(0.02)), _askew(0.2)), 0.34, 0.012, at, false)
+				p.go(Pose.of(EDGE + Vector3(_askew(0.01), k * STEP, _askew(0.02)), _askew(0.2)), 0.42, 0.012, at, false)
 				p.follow = held.bind(p)
-				p.go(held.bind(p), 0.42, 0.0, 0.05 + 0.04 * k)
 			else:
 				var to := _flat(SPOT[s].stack, k * STEP) + Vector3(_askew(0.006), 0, _askew(0.006))
 				p.go(Pose.of(to, PI + _askew(0.09)), 0.24 + 0.24 * to.distance_to(_flat(DEAL)), 0.012, at, false)
@@ -327,13 +345,13 @@ func rests(s: int) -> Dictionary:
 	var n: int = laid[s].size()
 	for i in n:
 		# (the newest is the one nearest to where it came from)
-		var place := i if SPOT[s].from > 0.0 else n - 1 - i
+		var place := i if SPOT[s].from > 0.0 or s == 0 else n - 1 - i
 		var p: Piece = laid[s][i]
 		var way := p.home if p.home != null else p.pose
 		var yaw := _askew(0.05)
 		if i < n - 1 and way != null:
-			yaw = way.rot.get_euler().y - (PI if s > 0 else 0.0)
-		var to := Pose.of(laid_at(s, place, n), yaw + (PI if s > 0 else 0.0))
+			yaw = way.rot.get_euler().y - PI
+		var to := Pose.of(laid_at(s, place, n), yaw + PI)
 		out[p] = to
 	return out
 
@@ -353,19 +371,6 @@ static func turned(p: Piece) -> Pose:
 	else:
 		to.tip = PI
 	return to
-
-
-## One of your own turns over: up off the table, over, and down again. How long.
-func flip_yours(p: Piece, holds: float) -> float:
-	var to := turned(p)
-	var high := p.home.copy()
-	high.at += Vector3(0.05, 0.13, 0)
-	high.tip = 0.75
-	high.flip = PI
-	high.air = true
-	p.go(high, 0.5, 0.02)
-	p.go(to, 0.32, 0.0, holds)
-	return 0.5 + holds + 0.32
 
 
 ## Everything still face down on the table turns over where it lies.
@@ -426,8 +431,9 @@ func hand_in() -> float:
 
 
 ## One washer from seat `a` to seat `b`. (A man with none left has written it on a bit of paper.)
-func pay(a: int, b: int, wait: float, then: Callable) -> void:
-	_flying.append({"a": a, "b": b, "t": 0.0, "secs": 0.46, "wait": wait, "to": b, "rings": true, "then": then, "one": true})
+## `slides`: pushed, along the table.
+func pay(a: int, b: int, wait: float, then: Callable, slides := false) -> void:
+	_flying.append({"a": a, "b": b, "t": 0.0, "secs": 0.62 if slides else 0.46, "wait": wait, "to": b, "rings": true, "then": then, "one": true, "slides": slides})
 
 
 func _fly(a: Vector3, b: Vector3, wait: float, secs: float, to: int, rings: bool) -> void:
@@ -480,15 +486,20 @@ func tidy() -> void:
 		stacks[s] = []
 		laid[s] = []
 	var up := 0
+	var held := 0
 	var order := pieces.duplicate()
 	order.sort_custom(func(a: Piece, b: Piece): return a.pose.at.distance_squared_to(_flat(PACK)) < b.pose.at.distance_squared_to(_flat(PACK)))
 	for p: Piece in order:
+		# (the ones in your hand go first, and off at once: it's on its way down)
+		var mine := p.follow.is_valid()
+		var wait := (held if mine else up) * 0.03
+		held += int(mine)
 		p.stop()
 		p.follow = Callable()
 		p.seat = -1
 		p.card = null
 		p.rim_to = 0.0
-		p.go(Pose.of(_flat(PACK, up * STEP) + Vector3(_askew(0.001), 0, _askew(0.001)), 0.14 + _askew(0.02)), 0.4 + p.pose.at.distance_to(_flat(PACK)) * 0.4, 0.05, up * 0.03)
+		p.go(Pose.of(_flat(PACK, up * STEP) + Vector3(_askew(0.001), 0, _askew(0.001)), 0.14 + _askew(0.02)), 0.4 + p.pose.at.distance_to(_flat(PACK)) * 0.4, 0.05, wait, not mine)
 		up += 1
 	pieces.assign(order)
 	_stale = true
@@ -596,6 +607,11 @@ func _draw_small() -> void:
 			var u: float = clampf(f.t / f.secs, 0.0, 1.0)
 			var e := u * u * (3.0 - 2.0 * u)
 			var a: Vector3 = f.a
+			if f.get("slides", false):
+				# (your fingers take it as far as they go, and it runs on from there)
+				w.set_instance_transform(k, Transform3D(Basis(Vector3.UP, u * 2.0), a.lerp(f.b, 1.0 - pow(1.0 - u, 2.2) * (1.0 + 1.2 * u))))
+				k += 1
+				continue
 			var at := a.lerp(f.b, e) + Vector3(0, minf(0.13, 0.05 + 0.12 * a.distance_to(f.b)) * sin(PI * u), 0)
 			w.set_instance_transform(k, Transform3D(Basis(Vector3(0.3, 0, 1).normalized(), sin(PI * u) * 1.4) * Basis(Vector3.UP, u * 5.0), at))
 			k += 1

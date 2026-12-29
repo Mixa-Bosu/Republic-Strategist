@@ -163,6 +163,7 @@ static func build(deck: Node3D, info: Dictionary) -> void:
 	_line(h, root, info)
 	_trap(h, root)
 	_rails(h)
+	RangeDown.build(h)
 	h.done(root)
 	RangeKit.clear()
 	_light(root, info)
@@ -184,8 +185,12 @@ static func own_light(deck: Node3D, info: Dictionary) -> void:
 	for lt: Light3D in deck.find_children("*", "Light3D", true, false):
 		if (info.range as Node3D).is_ancestor_of(lt):
 			lt.light_cull_mask = 1 << (LAYER - 1)
+			# (the fills down the range)
+			if lt is OmniLight3D and lt.position.z > LINE:
+				lt.light_cull_mask |= 1 << (RangeDown.DROID_LAYER - 1)
 		else:
-			lt.light_cull_mask &= ~(1 << (LAYER - 1) | 1 << (ROOM_LAYER - 1))
+			lt.light_cull_mask &= ~(1 << (LAYER - 1) | 1 << (ROOM_LAYER - 1) | 1 << (RangeDown.DROID_LAYER - 1))
+	(info.range_on_droids as Light3D).light_cull_mask = 1 << (RangeDown.DROID_LAYER - 1)
 	(info.range_on_room as Light3D).light_cull_mask = 1 << (ROOM_LAYER - 1)
 	info.range.visible = false
 
@@ -230,16 +235,10 @@ static func _shell(h: RangeKit.Heap, info: Dictionary) -> void:
 	var deep := DARK_END - END
 	for e in [[Vector3(w + 0.6, H, 0.1), Vector3(mx, H / 2.0, DARK_END + 0.05)], [Vector3(w + 0.6, 0.1, deep), Vector3(mx, -0.05, END + deep / 2.0)], [Vector3(w + 0.6, 0.1, deep), Vector3(mx, H + 0.05, END + deep / 2.0)],
 			[Vector3(0.1, H, deep), Vector3(X.x - 0.2, H / 2.0, END + deep / 2.0)], [Vector3(0.1, H, deep), Vector3(X.y + 0.2, H / 2.0, END + deep / 2.0)]]:
-		h.add(ShipKit.box(e[0]), Transform3D(Basis.IDENTITY, e[1]), RoomDressing._emit(Color("050607"), 1.0), false)
+		h.add(ShipKit.box(e[0]), Transform3D(Basis.IDENTITY, e[1]), RoomDressing._emit(Color("0e1217"), 1.0), false)
+	lit(h, Vector3(w - 0.5, 0.05, 0.04), Vector3(mx, 1.95, DARK_END - 0.03), Color("9fc4ff"), 0.8)
 	box(h, Vector3(DOOR_W, 0.03, 0.42), Vector3(DOOR_X, 0.006, (BACK + Z0) / 2.0), TRIM)
 	h.take(tmp)
-	# Drilled plates between the frames, with felt behind them: it's loud enough
-	# in here.
-	for k in 4:
-		for sx in [-1.0, 1.0]:
-			var x := X.x if sx < 0.0 else X.y
-			for i in 2:
-				drilled(h, Vector2(1.38, 0.98), Transform3D(Basis(Vector3.UP, -sx * PI / 2.0), Vector3(x - sx * 0.035, 1.62, LINE + BAY * k + 1.34 + i * 1.50)))
 	# --- where you can't walk
 	_solid(info, X.x - 0.6, X.x + 0.06, Z0 - 0.4, LINE + 1.0)
 	_solid(info, X.y - 0.06, X.y + 0.6, Z0 - 0.4, LINE + 1.0)
@@ -605,7 +604,7 @@ static func _stand(h: RangeKit.Heap, root: Node3D, info: Dictionary, at: Vector3
 static func _trap(h: RangeKit.Heap, root: Node3D) -> void:
 	var w := X.y - X.x
 	var mx := (X.x + X.y) / 2.0
-	var burnt := Color("24272b")
+	var burnt := Color("3a3e44")
 	var frame := Color("3a3f45")
 	var tops := GATE.y + 0.06
 	var holes := []
@@ -621,7 +620,7 @@ static func _trap(h: RangeKit.Heap, root: Node3D) -> void:
 		edge = x - GATE.x / 2.0
 	box(h, Vector3(w, 0.16, 0.60), Vector3(mx, tops + 0.05, END - 0.32), frame)
 	box(h, Vector3(w, 0.24, 0.60), Vector3(mx, H - 0.12, END - 0.33), frame)
-	box(h, Vector3(w, H - tops - 0.1, 0.05), Vector3(mx, (H + tops) / 2.0, END - 0.03), Color("131518"))
+	box(h, Vector3(w, H - tops - 0.1, 0.05), Vector3(mx, (H + tops) / 2.0, END - 0.03), Color("22262b"))
 	for k in 3:
 		box(h, Vector3(w - 0.1, 0.035, 0.40), Vector3(mx, tops + 0.30 + k * 0.29, END - 0.32), burnt, Basis(Vector3.RIGHT, -0.72))
 	h.add(ShipKit.box(Vector3(w, 0.10, 0.02)), Transform3D(Basis.IDENTITY, Vector3(mx, tops + 0.06, END - 0.63)), HangarBay.hazard(), false)
@@ -712,7 +711,7 @@ void fragment() {
 	float edge = smoothstep(0.0, 0.10, min(UV.x, 1.0 - UV.x));
 	float worn = fract(sin(dot(floor(UV2 * 7.0), vec2(12.9, 78.2))) * 437.5);
 	float scuff = smoothstep(0.55, 1.0, sin(UV.y * 31.0 + worn * 20.0) * 0.5 + 0.5) * smoothstep(0.25, 0.7, UV.y) * 0.4;
-	ALBEDO = mix(vec3(0.012), vec3(0.034, 0.035, 0.037), edge) * (0.75 + 0.5 * worn) + scuff * 0.02;
+	ALBEDO = mix(vec3(0.018), vec3(0.052, 0.054, 0.058), edge) * (0.75 + 0.5 * worn) + scuff * 0.02;
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.35;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
@@ -770,23 +769,30 @@ static func _light(root: Node3D, info: Dictionary) -> void:
 	var under := ShipKit.lamp(root, Vector3(mx, 0.75, LINE - 1.35), Color("a9c4ea"), 0.9, 4.4, false)
 	under.light_specular = 0.0
 	under.omni_attenuation = 0.7
-	# Down the range: one strip to a bay, light in pools.
+	# Down the range: a strip over the first bay, a lamp to every lane further on
+	# (RangeDown), and what the walls give back of them.
+	var first := ShipKit.spot(root, Vector3(mx, H - 0.22, LINE + 2.6), Vector3(mx, 0, LINE + 2.601), COOL, 5.6, 66.0, 6.5, false)
+	first.spot_angle_attenuation = 0.8
 	for k in 5:
-		var z := LINE + BAY * (k + 0.5) if k < 4 else END - 2.2
-		var l := ShipKit.spot(root, Vector3(mx, H - 0.22, z), Vector3(mx, 0, z + 0.001), COOL, 4.6, 66.0, 7.5, false)
-		l.spot_angle_attenuation = 0.8
-		var fill := ShipKit.lamp(root, Vector3(mx, H - 1.35, z), COOL, 2.5, 6.0, false)
+		var z := LINE + BAY * (k + 0.5) if k < 4 else END - 1.5
+		var fill := ShipKit.lamp(root, Vector3(mx, H - 1.6, z), Color("bcd0f4"), [3.3, 2.6, 2.6, 2.7, 3.6][k], 5.6, false)
 		fill.light_specular = 0.05
+	RangeDown.light(root, info)
 	ShipKit.probe(root, Vector3(mx, H / 2.0, (Z0 + LINE) / 2.0), Vector3(X.y - X.x + 0.6, H + 0.2, LINE - Z0 + 0.2), Color("8497b0"), 0.55)
 	ShipKit.probe(root, Vector3(mx, H / 2.0, (LINE + END) / 2.0), Vector3(X.y - X.x + 0.6, H + 0.2, END - LINE + 0.2), Color("7f91aa"), 0.42)
 	# (what you see of them)
 	var h := RangeKit.Heap.new([LINE + 0.45, LINE + BAY, LINE + BAY * 2.0, LINE + BAY * 3.0, LINE + BAY * 4.0])
-	for k in 5:
-		var z := LINE + BAY * (k + 0.5) if k < 4 else END - 2.2
-		box(h, Vector3(2.5, 0.09, 0.20), Vector3(mx, H - 0.12, z), TRIM, Basis.IDENTITY, false)
-		for sx in [-1.0, 1.0]:
-			box(h, Vector3(0.05, 0.13, 0.22), Vector3(mx + sx * 1.25, H - 0.13, z), PLATE, Basis.IDENTITY, false)
-		lit(h, Vector3(2.42, 0.035, 0.12), Vector3(mx, H - 0.178, z), COOL, 1.7)
+	box(h, Vector3(2.5, 0.09, 0.20), Vector3(mx, H - 0.12, LINE + 2.6), TRIM, Basis.IDENTITY, false)
+	for sx in [-1.0, 1.0]:
+		box(h, Vector3(0.05, 0.13, 0.22), Vector3(mx + sx * 1.25, H - 0.13, LINE + 2.6), PLATE, Basis.IDENTITY, false)
+	lit(h, Vector3(2.42, 0.035, 0.12), Vector3(mx, H - 0.178, LINE + 2.6), COOL, 1.2)
+	for x: float in LANES:
+		for z: float in RangeDown.LAMPS + [RangeDown.LAST_AT]:
+			var tilt := Basis(Vector3.RIGHT, -0.42)
+			box(h, Vector3(1.02, 0.075, 0.21), Vector3(x, H - 0.215, LINE + z), TRIM, tilt, false)
+			for sx in [-1.0, 1.0]:
+				box(h, Vector3(0.05, 0.12, 0.23), Vector3(x + sx * 0.50, H - 0.225, LINE + z), PLATE, tilt, false)
+				box(h, Vector3(0.03, 0.20, 0.03), Vector3(x + sx * 0.32, H - 0.10, LINE + z), TRIM, Basis.IDENTITY, false)
 	for z in [LINE - 3.3, LINE - 1.3]:
 		var at := Vector3(mx, H - 0.02, z)
 		box(h, Vector3(2.36, 0.05, 0.58), at + Vector3(0, -0.015, 0), Color("1b2026"), Basis.IDENTITY, false)

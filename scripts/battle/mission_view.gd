@@ -1233,10 +1233,15 @@ func _process(delta: float) -> void:
 
 # ================================================================ the way home
 
+## Does it end with the gunship, or with a look at what they came for?
+func comes_down() -> bool:
+	return mission.zone.size != Vector2i.ZERO and mission.kind != "cells"     # (they still have a landing zone to get to)
+
+
 ## The mission is won: the gunship comes down on the zone. Returns how much
 ## longer that is worth watching than the usual cheer.
 func pick_up() -> float:
-	if mission.zone.size == Vector2i.ZERO or mission.kind == "cells":     # (they still have a landing zone to get to)
+	if not comes_down():
 		return 0.0
 	if not mission.line.is_empty():
 		return _gunships()

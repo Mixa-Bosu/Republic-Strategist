@@ -58,6 +58,7 @@ func build(_args: Array) -> void:
 	VetPortKit.traffic(self, lanes)
 	Flyby.lanes(self, lanes, 11.0)
 	_weather()
+	VetPortKit.airy(self, env, _sky, [Vector3(0.055, 0.110, 0.24), Vector3(0.024, 0.052, 0.135), Vector3(0.006, 0.015, 0.048)])
 	_ship()
 	_floor()
 	mark("start", Vector3(0.0, 0, -13.9), 180.0)

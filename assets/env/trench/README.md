@@ -1,5 +1,6 @@
 # Trenches (Mimban)
 
+`wood.glb`: the shot-up trees round the field, made by `tools/dead_wood.py`.
 `trench.glb`: planks, sandbags, duckboards, corrugated iron, posts, wire and shot-up
 trees, modelled by us for the trenches (`scripts/battle/trench_view.gd`). They wear three
 photo sets from [Poly Haven](https://polyhaven.com),

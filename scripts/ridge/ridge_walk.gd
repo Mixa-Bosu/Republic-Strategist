@@ -7,6 +7,7 @@ extends VetPart
 ##
 ##   talk([["dibs", "I've got one."], 0.6, ["rook", "No."], func(): ...], then)
 ##   look_from(at, look, fov)      the camera stands there instead, back() it's yours again
+##   closes_in(0.07)               and goes in slowly, by that much of the fov in the end
 
 const LEASH := 6.5               ## metres off the wire he goes, no further
 const BY_IT := 0.62              ## ... and no nearer than this while he follows it: it hangs at his knees
@@ -316,6 +317,11 @@ func look_from(at: Vector3, look: Vector3, fov := 45.0, secs := 1.1) -> void:
 	_shot_secs = secs
 
 
+func closes_in(by: float) -> void:
+	_shot["in"] = by
+	_shot["t"] = 0.0
+
+
 func back(secs := 0.9) -> void:
 	_shot_secs = secs
 	_shot.erase("on")
@@ -337,7 +343,11 @@ func _camera(dt: float) -> void:
 	# (somebody holds it)
 	to = to.rotated_local(Vector3.UP, 0.005 * sin(clock * 0.6)).rotated_local(Vector3.RIGHT, 0.004 * sin(clock * 0.83 + 1.0))
 	cam.global_transform = Transform3D(Basis(cam.global_basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), e)), cam.global_position.lerp(to.origin, e))
-	cam.fov = lerpf(cam.fov, float(_shot.fov), e)
+	var fov := float(_shot.fov)
+	if _shot.has("in"):
+		_shot["t"] = float(_shot.t) + dt
+		fov *= 1.0 - float(_shot["in"]) * (1.0 - exp(-float(_shot.t) / 7.0))
+	cam.fov = lerpf(cam.fov, fov, e)
 	you.rig.visible = not held and cam.global_position.distance_to(you.head_at()) > 0.45
 
 

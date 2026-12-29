@@ -9,8 +9,23 @@ extends RidgeWalk
 const HOLES := ["three", "four", "five"]
 const MEN := {"three": ["mutter", "dibs"], "four": ["bump", "snag"], "five": ["lobe", "fives"]}
 const STANDS := 1.46             ## metres west of the middle of a hole that he kneels
-const RESTS := 0.99              ## ... and the can stands
+const RESTS := 1.10              ## ... and the can stands
 const IDLES := {"mutter": "walk/one_hip", "dibs": "bored", "bump": "unarmed_idle", "snag": "walk/belt", "lobe": "walk/at_ease_front", "fives": "unarmed_idle"}
+## Where one sees them from: [from, at (both from the middle of the hole, at the
+## height of the can's foot), degrees]. It changes only between two lines.
+const SHOTS := {
+	"behind": [Vector3(-2.55, 1.30, 2.35), Vector3(-0.42, 0.42, 0.02), 37.0],     # past his shoulder: their faces, and the last of the light on them
+	"second": [Vector3(-0.44, 0.88, -0.78), Vector3(0.12, 0.62, 0.62), 40.0],     # the one on the right, from beside Rook's knee
+	"bags": [Vector3(-0.55, 0.32, 2.50), Vector3(-0.42, 0.62, -0.10), 40.0],      # low along the bags
+	"inside": [Vector3(1.35, 0.80, 0.10), Vector3(-1.20, 0.66, -0.06), 46.0],     # up at Rook, over their shoulders
+	"front": [Vector3(2.30, 0.62, 0.35), Vector3(-0.50, 0.60, -0.10), 40.0],      # from out where they look, Rook between the two
+	"mugs": [Vector3(-1.95, 0.98, 1.55), Vector3(-0.52, 0.35, 0.42), 34.0],       # over the boards at what they have in their hands
+}
+const FIRST := {"three": "behind", "four": "bags", "five": "inside"}
+const HELD_OUT := 1.72           ## seconds till a mug goes back from the can
+const COMES := [Vector3(-0.44, 0, 0.14), Vector3(-0.44, 0, 0.42)]    ## where they stand to get their soup (from the middle of the hole)
+const SPLASH := 40               ## drops out of a mug that's knocked over
+const ELBOW := 0.10              ## metres from the joint of an elbow to a mug it knocks against
 const NEAR := 2.3
 const PACES := 7.6               ## metres, as far as a helmet's comms go in this
 
@@ -25,7 +40,11 @@ var _fx: BattleFx
 var _near := false
 var _stop := 0.0
 var _bump_hands := CrewHands.new()
+var _hole := ""                  # where the soup is just now
+var _eyes := ""                  # and whom Rook looks at there
 var _drop := {}
+var _knock := -1.0               # seconds since Bump turned round with his elbow out, -1: it's over
+var _spilt: Array = []           # drops of soup on their way down: [MeshInstance3D, metres a second, radius, seconds till it's out of the mug]
 
 
 func set_up(called := "ridge", w := ["dusk"]) -> void:
@@ -118,6 +137,8 @@ func _part(dt: float) -> void:
 	if sgt_body != null:
 		sgt_body.gaze = you.head_at()
 	_bump(dt)
+	_knocking(dt)
+	_drops(dt)
 	var near := false
 	if at < 3 and not busy:
 		var h: Vector3 = place.holes[HOLES[at]]
@@ -189,35 +210,117 @@ func _snag_fires() -> void:
 
 func _hands_out(k: String) -> void:
 	busy = true
+	_hole = k
+	_eyes = MEN[k][0]
 	var h: Vector3 = place.holes[k]
-	var on := Vector3(h.x - RESTS, 0, h.z + 0.05)
+	var on := Vector3(h.x - RESTS, 0, h.z + 0.24)
 	on.y = place.lie(on.x, on.z)
 	var stand := Vector3(h.x - STANDS, 0, h.z + 0.02)
 	you.sprint = false
 	you.want = Vector3.ZERO
-	you.work({"at": stand, "face": h, "point": on + Vector3.UP * 0.35, "secs": 9999.0, "kneel": true, "lean": 0.05})
+	you.work({"at": stand, "face": h, "point": _rook_sees.bind(on + Vector3.UP * 0.35), "secs": 9999.0, "kneel": true, "lean": 0.0})
 	for who: String in MEN[k]:
 		var m: RidgeHoleMan = men[who]
 		m.faces = atan2(-1.0, 0.18 if who == MEN[k][0] else -0.18)
 		m.gaze = you.rig
-	# (from behind his shoulder, down there with him: their faces, and the last of the light on them)
-	look_from(Vector3(h.x - 2.55, on.y + 1.30, h.z + 2.35), Vector3(h.x - 0.42, on.y + 0.42, h.z + 0.02), 37.0, 1.5)
+	_from(FIRST[k], 1.5 if FIRST[k] == "behind" else 0.01).call()
 	var tw := create_tween()
 	tw.tween_interval(1.25)
-	tw.tween_callback(func() -> void: you.puts_can(Transform3D(Basis(Vector3.UP, 0.7), on)))
+	tw.tween_callback(func() -> void: you.puts_can(Transform3D(Basis(Vector3.UP, 0.35), on)))
 	call("_at_" + k, on)
+
+
+## (For talk().)
+func _from(shot: String, secs := 0.01) -> Callable:
+	return func() -> void:
+		var h: Vector3 = place.holes[_hole]
+		var o := Vector3(h.x, place.lie(h.x - RESTS, h.z + 0.05), h.z)
+		look_from(o + (SHOTS[shot][0] as Vector3), o + (SHOTS[shot][1] as Vector3), SHOTS[shot][2], secs)
+		closes_in(0.08)
+
+
+## Everybody there looks at the one who has the word, and he at whoever he says
+## it to: the "to" of a line, else at Rook.
+func _says(e: Array) -> void:
+	super(e)
+	if _hole == "" or not (_who == "rook" or men.has(_who)):
+		return
+	var to := String((e[2] as Dictionary).get("to", "rook")) if e.size() > 2 else "rook"
+	if _who != "rook":
+		_eyes = _who
+	elif men.has(to):
+		_eyes = to
+	for who: String in MEN[_hole]:
+		var m: RidgeHoleMan = men[who]
+		m.gaze = rigs[to if who == _who else _who]
+		if who != _who and randf() < 0.5:
+			m.body.listens()
+
+
+## What they say doesn't hang in front of his head, in the places one sees them from here.
+func _hang(dt: float) -> void:
+	words.off = Rect2()
+	var head := you.part("head") + Vector3.UP * 0.08 + you.fore() * 0.06
+	if _hole != "" and _shot_k > 0.5 and not cam.is_position_behind(head):
+		var k := maxf(hud.scale.x, 0.01)
+		var p := cam.unproject_position(head) / k
+		var r := cam.unproject_position(head + cam.global_basis.x * 0.17).distance_to(cam.unproject_position(head)) / k
+		words.off = Rect2(p - Vector2(r, r * 1.15), Vector2(r, r * 1.15) * 2.0)
+	super(dt)
+
+
+## Rook's eyes: on what he's doing with the soup, else on whoever it is. (Bent
+## over the can as he is, to look right down at it would break his neck.)
+func _rook_sees(on_can: Vector3) -> Vector3:
+	if not you._serves.is_empty() or not rigs.has(_eyes):
+		return on_can + Vector3(0.52, 0.20, -0.08)
+	return (rigs[_eyes] as TrooperRig).bone_pos("head")
+
+
+## (For talk().) His left hand goes along with it, and he leans that way.
+func _tells(who: String, secs: float, leans := 0.0) -> Callable:
+	return func() -> void:
+		var m: RidgeHoleMan = men[who]
+		m.tells(secs)
+		m.leans = leans
 
 
 ## His mug goes to the can and comes back full.
 func _filled(who: String, on: Vector3) -> Callable:
 	return func() -> void:
 		var m: RidgeHoleMan = men[who]
+		var i: int = MEN[_hole].find(who)
 		m.gets_mug()
-		m.out_at = on + Vector3(0.13, 0.33, 0.10 * signf(m.rig.position.z - on.z))
+		m.out_at = on + Vector3(0.18, 0.33, [-0.12, -0.06][i])
 		m.mug_to = "out"
+		m.stands = _at_can(i)
+		# (he who has his makes room)
+		var other: RidgeHoleMan = men[MEN[_hole][1 - i]]
+		if other.stands != other.home.origin:
+			other.stands = _at_can(1 - i) + Vector3(0, 0, 0.28 if i == 0 else -0.28)
 		var tw := create_tween()
-		tw.tween_interval(1.15)
+		tw.tween_interval(maxf(you.till_free(), 0.01))
+		tw.tween_callback(you.ladles.bind(m.mug))
+		tw.tween_interval(RidgeWalker.LADLES[1] + 0.04)
+		tw.tween_property(m, "full", 1.0, 0.32)
+		tw.tween_interval(HELD_OUT - RidgeWalker.LADLES[1] - 0.36)
 		tw.tween_callback(func() -> void: m.mug_to = "chest")
+		if _hole != "four":        # (Bump and Snag are still at it as he turns round)
+			tw.tween_interval(0.25)
+			tw.tween_callback(func() -> void: m.stands = m.home.origin)
+
+
+## (For talk().) It doesn't go on before everybody has his soup who has held his
+## mug out: one can click the lines away faster than Rook ladles.
+func _served() -> void:
+	if not you._serves.is_empty() or MEN[_hole].any(func(who: String) -> bool: return men[who].mug_to == "out"):
+		_lines.push_front(_served)
+		_lines.push_front(0.05)
+
+
+func _at_can(i: int) -> Vector3:
+	var h: Vector3 = place.holes[_hole]
+	return Vector3(h.x, men[MEN[_hole][i]].home.origin.y, h.z) + (COMES[i] as Vector3)
 
 
 func _drinks(who: String) -> Callable:
@@ -238,31 +341,117 @@ func _chuckles(who: String) -> Callable:
 const MUMBLE := "[i](He says something. Nobody gets it.)[/i]"
 
 func _at_three(on: Vector3) -> void:
-	talk([1.3, ["rook", "Soup."], _filled("mutter", on), 0.3, ["mutter", MUMBLE, {"voice": ""}], ["rook", "What?"], ["mutter", MUMBLE, {"voice": ""}], _filled("dibs", on), ["rook", "Speak up, Mutter."],
-		["dibs", "He says is it hot."], ["rook", "No."], _drinks("mutter"), _chuckles("dibs"), 0.5, ["dibs", "I've got one about cold soup."], _chuckles("dibs"), 0.7, ["dibs", "No, wait. You'll like this one."],
-		_chuckles("dibs"), 1.3, ["rook", "Tell me on the way back, Dibs."], _drinks("dibs")], _goes_on)
+	talk([1.3, ["rook", "Soup."], _filled("mutter", on), 0.3, ["mutter", MUMBLE, {"voice": ""}], ["rook", "What?"], ["mutter", MUMBLE, {"voice": ""}], _served, _filled("dibs", on), ["rook", "Speak up, Mutter."],
+		["dibs", "He says is it hot."], ["rook", "No.", {"to": "mutter"}], _served, _from("second"), _drinks("mutter"), _chuckles("dibs"), 0.5, _tells("dibs", 2.2, 5.0), ["dibs", "I've got one about cold soup."], _chuckles("dibs"), 0.7, _tells("dibs", 2.6, 7.0), ["dibs", "No, wait. You'll like this one."],
+		_chuckles("dibs"), 1.3, _from("behind"), _tells("dibs", 0.0), ["rook", "Tell me on the way back, Dibs.", {"to": "dibs"}], _drinks("dibs")], _goes_on)
 
 
 func _at_four(on: Vector3) -> void:
-	talk([1.3, _filled("snag", on), ["snag", "I knew it was you."], ["rook", "You fired twice."], ["snag", "The second time I knew."], _filled("bump", on), 0.9, _knocks, ["bump", "Sorry."], ["snag", "That was my soup."], ["bump", "Sorry."],
-		_drinks("snag"), 0.5, ["rook", "Is it always like this?"], ["snag", "It's worse in the dark."], 0.2, ["bump", "...Sorry."]], _goes_on)
+	talk([1.3, _filled("snag", on), ["snag", "I knew it was you."], ["rook", "You fired twice.", {"to": "snag"}], _served, _filled("bump", on), ["snag", "The second time I knew."], _served, _from("mugs"), 0.45, _knocks, _knocked, 0.6, ["bump", "Sorry.", {"to": "snag"}], _tells("snag", 1.6), ["snag", "That was my soup.", {"to": "bump"}], ["bump", "Sorry.", {"to": "snag"}],
+		_rights, _from("behind"), _drinks("bump"), 0.5, ["rook", "Is it always like this?", {"to": "snag"}], ["snag", "It's worse in the dark."], 0.2, ["bump", "...Sorry."]], _goes_on)
 
 
-## Bump's elbow, Snag's mug.
+## Bump has his soup and turns round to go, with his eyes on it and his elbow
+## out: into the mug that Snag is just about to drink from.
 func _knocks() -> void:
 	var s: RidgeHoleMan = men["snag"]
 	var b: RidgeHoleMan = men["bump"]
-	b.faces += 0.55
-	s.clip("melee/react_left", 0.12)
+	s.mug_to = "lips"
+	s.gaze = you.rig
+	b.elbow_out = true
+	b.stares = b.mug
+	b.faces -= 1.0
+	_knock = 0.0
+
+
+func _knocking(dt: float) -> void:
+	if _knock < 0.0:
+		return
+	_knock += dt
+	var s: RidgeHoleMan = men["snag"]
+	var b: RidgeHoleMan = men["bump"]
+	if b.rig.bone_pos("l_fore").distance_to(s.mug.global_transform * Vector3(0, 0.045, 0)) > ELBOW and _knock < 0.7:
+		return
+	_knock = -1.0
+	_spills(s.mug.global_transform * Vector3(0, 0.08, 0), s.rig.global_basis.orthonormalized())
+	s.jolted(Vector3(0.08, 0, 0.55))
+	s.stands += Vector3(0.04, 0, 0.10)
+	Sfx.play_at("spoon_bowl", s.rig, -4.0, 0.05, 0.62)
 	Sfx.play_at("armour_move_1", s.rig, -4.0)
+	Sfx.play_at("water_splash", s.rig, -10.0, 0.05, 1.3)
+	b.stands = b.home.origin
 	var tw := create_tween()
-	tw.tween_interval(0.8)
-	tw.tween_callback(func() -> void: b.faces -= 0.55)
+	tw.tween_interval(0.45)
+	tw.tween_callback(func() -> void:
+		# (he looks round for what that was)
+		b.elbow_out = false
+		b.stares = null
+		b.faces += 1.5)
+	tw.tween_interval(1.0)
+	tw.tween_callback(func() -> void: s.stares = null)
+
+
+## (For talk().) It goes on once he has.
+func _knocked() -> void:
+	if _knock >= 0.0:
+		_lines.push_front(_knocked)
+		_lines.push_front(0.01)
+
+
+## (For talk().) His mug's the right way up again, with nothing in it.
+func _rights() -> void:
+	men["snag"].mug_to = "chest"
+
+
+## A mug of soup, out of it at `at_`. `his`: the way he stands who had it.
+func _spills(at_: Vector3, his: Basis) -> void:
+	var soup := ((you.can.get_meta("ladle") as Node3D).get_meta("soup") as MeshInstance3D).material_override
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 12
+	ball.rings = 6
+	for i in SPLASH:
+		var n := MeshInstance3D.new()
+		n.mesh = ball
+		n.material_override = soup
+		n.visible = false
+		n.position = at_ + his * Vector3(randf_range(-0.02, 0.02), 0, randf_range(-0.02, 0.02))
+		place.add_child(n)
+		# (most of it in one go, the rest after it and not so far)
+		var u := i / float(SPLASH)
+		var v := his * Vector3(0.75, 0.85, 1.05) * lerpf(1.15, 0.45, u) + Vector3(randf_range(-0.3, 0.3), randf_range(-0.25, 0.35), randf_range(-0.3, 0.3)) * (0.5 + 0.6 * u)
+		_spilt.append([n, v, lerpf(0.012, 0.0035, sqrt(u)) * randf_range(0.8, 1.2), 0.13 * u * u + 0.01])
+
+
+## The drops: drawn out the way they fly, and flat where they land.
+func _drops(dt: float) -> void:
+	for e: Array in _spilt:
+		var n: MeshInstance3D = e[0]
+		e[3] = float(e[3]) - dt
+		if float(e[3]) > 0.0:
+			continue
+		var v: Vector3 = e[1]
+		var r: float = e[2]
+		v.y -= 9.8 * dt
+		e[1] = v
+		n.visible = true
+		var to := n.position + v * dt
+		var on: float = place.lie(to.x, to.z)
+		if to.y < on + 0.005:
+			n.transform = Transform3D(Basis.from_scale(Vector3(r * 2.2, 0.004, r * 2.2)), Vector3(to.x, on + 0.004, to.z))
+			e[3] = INF
+			continue
+		var z := v.normalized()
+		var x := Vector3.UP.cross(z).normalized() if absf(z.y) < 0.98 else Vector3.RIGHT
+		n.transform = Transform3D(Basis(x * r, z.cross(x) * r, z * r * (1.0 + 0.9 * v.length())), to)
+	if not _spilt.is_empty() and _spilt.all(func(e: Array) -> bool: return is_inf(e[3])):
+		_spilt.clear()
 
 
 func _at_five(on: Vector3) -> void:
-	talk([1.3, ["lobe", "You're late."], _filled("lobe", on), ["rook", "You heard me coming."], ["lobe", "I heard you put the lid on."], _filled("fives", on), 0.3, ["rook", "Who's this?"], ["lobe", "New man. Came up on Tuesday."],
-		["fives", "Fives-Two."], ["rook", "That's a call sign."], ["fives", "It's all I've got so far."], _drinks("lobe"), 0.3, ["lobe", "Mind the water there. He's been in it twice."], 0.5, ["fives", "Does anything ever happen out here?"],
+	talk([1.3, ["lobe", "You're late."], _filled("lobe", on), ["rook", "You heard me coming."], ["lobe", "I heard you put the lid on."], _served, _filled("fives", on), 0.3, ["rook", "Who's this?", {"to": "lobe"}], _tells("lobe", 1.8), ["lobe", "New man. Came up on Tuesday."],
+		_served, _from("second"), ["fives", "Fives-Two."], ["rook", "That's a call sign.", {"to": "fives"}], _tells("fives", 1.6), ["fives", "It's all I've got so far."], _drinks("lobe"), 0.3, _from("behind"), ["lobe", "Mind the water there. He's been in it twice."], 0.5, _from("front"), ["fives", "Does anything ever happen out here?", {"to": "lobe"}],
 		_look_out, 1.9, ["lobe", "Soup."], 0.9], func() -> void:
 			hud.fade_out(1.3)
 			talk([1.5], func() -> void: _end({"how": "won"})))
@@ -277,6 +466,11 @@ func _look_out() -> void:
 
 ## Up, the can in his hand again, and on.
 func _goes_on() -> void:
+	for who: String in MEN[_hole]:
+		men[who].gaze = you.rig
+		men[who].leans = 0.0
+		men[who].stands = men[who].home.origin
+	_hole = ""
 	you.lifts_can()
 	at += 1
 	reached.emit({"at": at})

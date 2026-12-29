@@ -217,6 +217,7 @@ func _lamps() -> void:
 
 func _figures(delta: float) -> void:
 	rook.talks = held
+	rook.tells = held
 	var far: Vector3 = _seat.origin + Vector3(9.0, 1.75 + 0.2 * sin(_t * 0.31), 2.2 * sin(_t * 0.23) - 1.0)
 	var at := far
 	match state:

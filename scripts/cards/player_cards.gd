@@ -22,14 +22,13 @@ const EYE := Vector3(-0.81, 0.59, 0.0)       # from the middle of the table top
 const LOOK := Vector3(0.34, 0.135, 0.0)
 const HIGHER := 0.27           # metres you look up from there while they come in, or they'd have no heads
 const FOV := 54.0
-const HELD := Vector3(-0.60, -0.66, 0.56)    # your cards: across and up the screen (1 is its edge), and metres ahead
-const DOWN := 0.30             # how much further down you hold them while you've nothing to lay
 const LONGEST := 45.0                         # seconds anybody has to get here
 const FILE := 0.3                             # seconds between one man setting off from the door and the next
 
 var room: Node3D
 var table: CardTable
 var panel: CardPanel
+var arms: CardArms             # your own
 var phase := NONE
 var t := 0.0
 var near := 0.0                # how far the view is in at the table: 0 on your feet, 1 sat there
@@ -45,8 +44,8 @@ var _flow: Flow
 var _ask: Wait                 # what you're being asked
 var _can := ""                 # and which cards you may click: "hand", "pick" or ""
 var _over: CardTable.Piece     # the one under the mouse
-var _rise := {}                # piece -> how far it's up out of your hand
-var _low := 1.0                # and your hand is down, so that you see the table
+var _rise := {}                # piece -> how far it's up out of your hand (0 to 1)
+var _off := {}                 # and its place in it, from the middle to the right
 var _took: CardTable.Piece     # the one you're laying
 var _tally := {}               # id -> [hands his habit showed, with his droid down]
 var _flows := {}               # id -> washers he's paid you, all told
@@ -217,6 +216,7 @@ func use() -> void:
 	_flow = Flow.new()
 	_call_them()
 	_make_panel()
+	_make_arms()
 
 
 # ---------------------------------------------------------------- the men
@@ -441,6 +441,22 @@ func _make_panel() -> void:
 	panel.visible = false
 
 
+func _make_arms() -> void:
+	if arms == null:
+		arms = CardArms.sat(table)
+
+
+## While the ship gets ready (RoomWarm): your arms over the table, or the first
+## sight of them would hold everything up.
+func warm(on: bool) -> void:
+	if table == null:
+		return
+	_make_arms()
+	arms.below = 0.0 if on else 1.0
+	arms.want_below = arms.below
+	arms.tick_at(table.global_transform * Transform3D(Basis.looking_at(LOOK - EYE), EYE), FOV, Vector2(1280, 720), 0.0)
+
+
 func _story() -> Dictionary:
 	if not Game.story.has("cards"):
 		Game.story.cards = {"sittings": 0, "won": 0, "memory": {}, "seen": {}, "paid": {}, "turn": -1}
@@ -618,7 +634,8 @@ func tick(delta: float) -> bool:
 	_hang_words()
 	if not busy:
 		_raise(delta)
-		table.tick(delta)
+	arms.tick_at(room.eyes(), lerpf(room.WALK_FOV, fov, near), room.get_viewport().get_visible_rect().size, 0.0 if busy else delta)
+	table.tick(0.0 if busy else delta)      # (your cards stay in your hand, wherever you look)
 	_plates(delta)
 	return true
 
@@ -701,34 +718,19 @@ func wide(walk: float) -> float:
 	return lerpf(walk, fov, near)
 
 
-## A card in your hand: where it hangs before your eyes, as the table has it.
+## A card in your hand, as the table has it.
 func _held(p: CardTable.Piece) -> CardTable.Pose:
-	var mine: Array = table.stacks[0]
-	var i := maxi(mine.find(p), 0)
-	var off := i - (mine.size() - 1) / 2.0
-	var inv: Transform3D = table.global_transform.affine_inverse() * room.eyes()
-	var b := inv.basis.orthonormalized()
-	# (as big on the screen however far the view is in)
-	var half := tan(deg_to_rad(fov) / 2.0)
-	var far := HELD.z * tan(deg_to_rad(FOV) / 2.0) / half
-	var size: Vector2 = room.get_viewport().get_visible_rect().size
-	var high := half * far
-	var up := 0.0 if _level else float(_rise.get(p, 0.0))
-	var roll := -off * 0.15
-	var at := Vector3(HELD.x * high * minf(size.x / maxf(size.y, 1.0), 2.0), (HELD.y - DOWN * _low) * high, -far)
-	at += Vector3(sin(-roll) * 0.40, (cos(roll) - 1.0) * 0.40, 0.0) + Vector3(sin(-roll), cos(roll), 0.0) * 0.022 * up + Vector3(0, 0, i * 0.003 + 0.004 * up)
-	at.y += 0.0022 * sin(Time.get_ticks_msec() * 0.0011)
-	var o := CardTable.Pose.new()
-	var top := b.y.rotated(b.z, roll)
-	o.rot = Basis(top, b.z, top.cross(b.z)).get_rotation_quaternion()
-	o.flip = PI
-	o.at = inv * at
-	return o
+	return arms.pose_of(arms.card(float(_off.get(p, 0.0)), 0.0 if _level else 0.022 * float(_rise.get(p, 0.0))))
 
 
+## They close up as one goes, and the one under the mouse stands out.
 func _raise(delta: float) -> void:
-	_low = lerpf(_low, 0.0 if _can == "hand" else 1.0, 1.0 - exp(-5.0 * delta))
-	for p in table.stacks[0]:
+	arms.low = lerpf(arms.low, 0.0 if _can == "hand" else 1.0, 1.0 - exp(-5.0 * delta))
+	var mine: Array = table.stacks[0]
+	for i in mine.size():
+		var p: CardTable.Piece = mine[i]
+		var off := i - (mine.size() - 1) / 2.0
+		_off[p] = lerpf(float(_off.get(p, off)), off, 1.0 - exp(-9.0 * delta))
 		_rise[p] = lerpf(float(_rise.get(p, 0.0)), 1.0 if p == _over and _can == "hand" else 0.0, 1.0 - exp(-14.0 * delta))
 
 
@@ -751,7 +753,7 @@ func _plates(delta: float) -> void:
 		if s in [1, 3]:
 			p.z = CardTable.SPOT[s].stack.y + signf(pile.y) * 0.070
 			edge[id] = cam.unproject_position(table.global_transform * p).x
-	panel.hang(at, edge, room._chat.on_screen(cam), room._hud.top_right(), delta)
+	panel.hang(at, edge, room._chat.on_screen(cam) + arms.covers(cam), room._hud.top_right(), delta)
 
 
 # ---------------------------------------------------------------- a sitting
@@ -820,7 +822,12 @@ func _one_hand() -> void:
 	panel.prompt("")
 	_look_all(Vector3.INF)
 	# Everything in to the man in the middle, a shuffle, and three each.
-	var secs := table.gather()
+	var mine: Array = table.laid[0]
+	if arms.want_below == 0.0 and not mine.is_empty():
+		_sweep(mine)
+		await _flow.secs(CardArms.SHOVES - 0.08)
+	var secs := table.gather(0.42 if arms.want_below == 0.0 else 0.0)
+	arms.want_below = 1.0
 	_does(2, "gather", {"secs": secs + 0.35})
 	if no > 0:
 		_does(1, "push")
@@ -832,13 +839,16 @@ func _one_hand() -> void:
 	_flow.later(0.3, Sfx.play.bind("card_shuffle", -2.0, 0.04))
 	await _flow.secs(secs + 0.1)
 	_rise.clear()
-	_low = 0.0
+	_off.clear()
 	secs = table.deal([false, false, true], _held)
 	_does(2, "deal", {"secs": secs + 0.35})
 	for i in 12:
 		_flow.later(0.05 + i * CardTable.FLICK, Sfx.play.bind("card_slide", -9.0, 0.09))
-	_flow.later(secs - 0.35, Sfx.play.bind("card_fan", -5.0, 0.04))
-	await _flow.secs(secs + 0.2)
+	_flow.later(secs - 0.05, func():
+		arms.low = 0.0
+		arms.want_below = 0.0
+		Sfx.play("card_fan", -5.0, 0.04))
+	await _flow.secs(secs + 0.35)
 	await _flow.when(_all_here)
 	var after := 0.1
 	for s in [1, 3, 2]:
@@ -863,6 +873,14 @@ func _one_hand() -> void:
 			"over":
 				await _hand_over()
 				break
+
+
+## The ones you've laid, pushed on to the man who has the pack.
+func _sweep(mine: Array) -> void:
+	var at := Vector3.ZERO
+	for p: CardTable.Piece in mine:
+		at += p.home.at / mine.size()
+	arms.shove(at - Vector3(0.03, 0, 0), Vector3(CardTable.DEAL.x, 0, CardTable.DEAL.y))
 
 
 func _your_turn(wants: String) -> Signal:
@@ -940,11 +958,13 @@ func _laid(e: Dictionary) -> void:
 			for q: CardTable.Piece in table.stacks[0]:
 				if q.droid == card.droid:
 					p = q
+		var off := float(_off.get(p, 0.0))
+		var up := 0.022 * float(_rise.get(p, 0.0))
 		table.take(0, card, p)
-		_settle(0, 0.5, 0.05)
+		var secs := arms.lay(p, off, up, table.rests(0)[p])
 		Sfx.play("card_slide", -5.0, 0.06)
-		_flow.later(0.42, Sfx.play.bind("card_place", -3.0, 0.06))
-		await _flow.secs(0.62)
+		_flow.later(secs, Sfx.play.bind("card_place", -3.0, 0.06))
+		await _flow.secs(secs + 0.12)
 	else:
 		_plate(by).says("")
 		if table.stacks[by].is_empty():
@@ -979,8 +999,10 @@ func _called(by: int, n: int) -> void:
 		if hand.empty(0) and n == 1:
 			panel.prompt("Out of cards: you call 1")
 			await _flow.secs(0.8)
+		arms.knock()
+		await _flow.secs(CardArms.KNOCKS[0])
 		Sfx.play("knuckles", -1.0, 0.05)
-		await _flow.secs(0.28)
+		await _flow.secs(CardArms.KNOCKS[1] - CardArms.KNOCKS[0])
 		Sfx.play("knuckles", 0.0, 0.05)
 		_plate(0).says("Called %d" % n)
 		await _flow.secs(0.45)
@@ -1035,7 +1057,7 @@ func _flipped(e: Dictionary) -> void:
 	var holds := 1.0 if card.droid else 0.45
 	if whose == 0:
 		Sfx.play("card_slide", -6.0, 0.06)
-		var secs := table.flip_yours(p, holds)
+		var secs := arms.turn_over(p, holds)
 		_flow.later(secs - 0.05, Sfx.play.bind("card_place", -4.0, 0.06))
 		await _flow.secs(secs + (0.1 if not card.droid else -0.35))
 	else:
@@ -1152,6 +1174,10 @@ func _pay(r: Dictionary) -> void:
 	var gives := {}
 	var wait := 0.3
 	for e in list:
+		if e[0] == 0 and not gives.has(0):
+			gives[0] = true
+			arms.shove(CardTable.washer_at(0, 0, 1) + Vector3(-0.01, 0, 0), Vector3(CardTable.SPOT[e[1]].pile.x, 0.0, CardTable.SPOT[e[1]].pile.y) if r.out != "own" else Vector3(0.2, 0, 0.1))
+			wait = maxf(wait, CardArms.SHOVES)
 		if e[0] > 0 and not gives.has(e[0]):
 			gives[e[0]] = true
 			_flow.later(maxf(0.0, wait - 0.3), _does.bind(e[0], "pay", {"to": Vector3(CardTable.SPOT[e[1]].pile.x, 0.0, CardTable.SPOT[e[1]].pile.y)}))
@@ -1163,8 +1189,8 @@ func _pay(r: Dictionary) -> void:
 			elif e[0] == 0:
 				_flows[men[e[1] - 1]] -= 1
 			_washers(e[0])
-			_washers(e[1]))
-		wait += 0.13
+			_washers(e[1]), e[0] == 0)
+		wait += 0.13 if e[0] > 0 else 0.03
 	await _flow.secs(wait + 0.5)
 	for s in 4:
 		table.purse[s] = maxi(purse[s], 0)
@@ -1204,7 +1230,8 @@ func _ended() -> void:
 	_again = false
 	panel.ended("You win" if won else "%s wins" % _name(line[0]), "Washers: %s to %s" % [START, purse[0]] if purse[0] >= 0 else "Washers: %d to IOU %d" % [START, -purse[0]], rows)
 	await _flow.when(func(): return _again)
-	var secs := maxf(table.gather(), table.hand_in())
+	var secs := maxf(table.gather(0.42 if arms.want_below == 0.0 else 0.0), table.hand_in())
+	arms.want_below = 1.0
 	_does(2, "gather", {"secs": secs})
 	await _flow.secs(secs + 0.2)
 	_sitting()
@@ -1224,6 +1251,7 @@ func _get_up() -> void:
 	hand = null
 	panel.wipe()
 	panel.visible = false
+	arms.stop()                # (it lets go of a card before that's tidied away)
 	table.tidy()
 	_tidies = 3.0
 	var ahead: Vector3 = (((_seat.face - _seat.at) as Vector3) * Vector3(1, 0, 1)).normalized()
@@ -1271,4 +1299,6 @@ func clear() -> void:
 	if room._walk.tall < HubWalk.EYE:
 		room._walk.tall = HubWalk.EYE
 	table.put_away()
+	if arms != null:
+		arms.stop(true)
 	_gone()

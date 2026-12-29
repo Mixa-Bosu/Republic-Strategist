@@ -108,6 +108,7 @@ func build(_args: Array) -> void:
 	flying = VetPortFly.new()
 	add_child(flying)
 	_weather()
+	VetPortKit.airy(self, env, _sky, [Vector3(0.055, 0.110, 0.24), Vector3(0.024, 0.052, 0.135), Vector3(0.006, 0.015, 0.048)])
 	_ship()
 	_floor()
 	_marks()

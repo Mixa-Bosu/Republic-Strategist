@@ -107,6 +107,7 @@ func build(_args: Array) -> void:
 	VetPortKit.motes(self, 300)
 	VetPortKit.traffic(_world, [[Vector3(-160, 42, -70), Vector3(170, 50, -84), 3], [Vector3(60, 64, 120), Vector3(38, 58, -300), 3]])
 	_weather()
+	VetPortKit.airy(self, env, _sky, [Vector3(0.024, 0.070, 0.185), Vector3(0.010, 0.030, 0.095), Vector3(0.003, 0.0085, 0.030)])
 	cab = VetCockpitKit.make(self)
 	ship = cab.hull()
 	AttackShuttle.legs(ship, 1.0)

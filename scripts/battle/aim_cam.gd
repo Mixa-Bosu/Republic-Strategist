@@ -28,7 +28,7 @@ extends Node
 ## (_views); the way in and out is tested too (a blocked way becomes a hard
 ## cut). If no spot passes, the tactical camera simply stays where it is.
 
-enum { OFF, IN, HOLD, SHOT, KILL, OUT, DUEL }
+enum { OFF, IN, HOLD, SHOT, KILL, OUT, DUEL, LENT }
 
 const FOV_TACTICAL := 45.0
 const FOV_AIM := 47.0          # the widest lens of the aim view (degrees up and down)...
@@ -135,6 +135,7 @@ const KILL_SLOW := 0.4
 const KILL_SLOW_END := 0.08
 const KILL_FULL := 0.42
 const KILL_HOME := 1.5
+const LAST_STAYS := 1.0        # seconds more by the last droid of a won fight, for whoever has the camera next
 const SHOT_HOME := 1.0         # a shot that doesn't kill: the camera starts home after this
 
 var view: BattleView
@@ -267,16 +268,33 @@ func _head_moved() -> void:
 
 ## Is a shot playing (nothing may take the camera away meanwhile)?
 func playing() -> bool:
-	return _state in [SHOT, KILL, DUEL]
+	return _state in [SHOT, KILL, DUEL, LENT]
 
 
 func cinematic() -> bool:
-	return _state == KILL or watching() or (_state == DUEL and _tube)
+	return _state in [KILL, LENT] or watching() or (_state == DUEL and _tube)
 
 
 ## In front of one droid that is up to something (watch)?
 func watching() -> bool:
 	return _state == DUEL and _alone
+
+
+## Is what was to be seen over? (It may stay by it a little yet, _stays_on.)
+func over() -> bool:
+	return not playing() or _state == KILL and _g - _death >= KILL_HOME or _state == DUEL and _g >= _ends
+
+
+## With the last droid down the camera waits there for whoever has it next: it
+## doesn't climb home first.
+func _stays_on() -> float:
+	return LAST_STAYS if view.rules != null and view.rules.won_next() else 0.0
+
+
+## Somebody else has the camera from here to the end of the fight (WonCam).
+func lend() -> void:
+	reset()
+	_state = LENT
 
 
 ## A new field: forget everything.
@@ -775,7 +793,8 @@ func _duel_step(real: float) -> void:
 		Engine.time_scale = lerpf(slow, 1.0, TrooperRig.ease(at, 0.06, KILL_FULL))
 	if _g >= _ends:
 		Engine.time_scale = 1.0
-		_spent()
+		if _g >= _ends + _stays_on():
+			_spent()
 
 
 ## Where he is now to look at, or the biggest piece of him.
@@ -875,7 +894,8 @@ func _kill_step(real: float) -> void:
 		Engine.time_scale = lerpf(KILL_SLOW, 1.0, TrooperRig.ease(at, KILL_SLOW_END, KILL_FULL))
 	if at >= KILL_HOME:
 		Engine.time_scale = 1.0
-		_spent()
+		if at >= KILL_HOME + _stays_on():
+			_spent()
 
 
 ## The shooter turns to face his target like a man, not a turntable.

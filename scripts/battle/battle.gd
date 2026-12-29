@@ -3864,14 +3864,22 @@ func _finish(winner: String) -> void:
 	var longer := 0.0
 	if animate and view and mission != null and winner == Game.REPUBLIC:
 		longer = view.pick_up()
+	var film := winner == Game.REPUBLIC and longer == 0.0 and _seen_out()      # (no gunship)
 	if animate and view and winner == Game.REPUBLIC:
-		view.cheer(units)
+		if not film:
+			view.cheer(units)
 		if not tutorial and op.get("last", true):        # (the opening's fight goes straight into its story scene, a job into the next one)
 			Sfx.victory_music()
 	elif animate and view:
 		view.gloat(units)
 	_refresh_ui()
-	if animate:
+	if film:
+		film = await _won_film(fight)
+		if _left(fight):
+			return
+		if not film:
+			view.cheer(units)
+	if animate and not film:
 		await get_tree().create_timer(2.2 + longer).timeout
 		if _left(fight):
 			return      # (dropped)
@@ -3930,6 +3938,40 @@ func _finish(winner: String) -> void:
 		for u in units:
 			u.t.erase("wounded")
 	finished.emit("relief" if not relief.is_empty() else planet_id, survivors, winner)
+
+
+## Does the camera come down to the men who won it (WonCam)? Not where a story
+## scene follows or the next job is waiting.
+func _seen_out() -> bool:
+	return animate and view != null and not tutorial and op.get("last", true)
+
+
+## The last of them is down and that will be all: the camera needn't go home. Not
+## in a fight that has an ending of its own, or where a gunship comes for them.
+func won_next() -> bool:
+	if VetLanding.on(self) or SoiFight.on(self) or ColdFight.on(self) or RidgeFight.on(self) or view.goals != null and view.goals.comes_down():
+		return false
+	return _seen_out() and (fighters(Game.CIS).is_empty() if mission == null else mission._outcome() == Game.REPUBLIC and not mission._locked_up())
+
+
+## It does. False if there was no room for it.
+func _won_film(fight: int) -> bool:
+	while not _left(fight) and not view.aim.over():      # (the last one still falls)
+		await get_tree().process_frame
+	if _left(fight):
+		return false
+	var end := WonCam.new(view)
+	hud.add_child(end)
+	var words := "Area clear"
+	if not deck.is_empty():
+		words = "Ship captured"
+	elif mission != null:
+		words = mission.last_word(Game.REPUBLIC)
+	var there := end.begin(units, words, Game.place_name(planet_id) if Game.planets.has(planet_id) else "")
+	if there:
+		await end.over
+	end.queue_free()
+	return there
 
 
 ## What the report after the fight needs, noted down while everyone is still

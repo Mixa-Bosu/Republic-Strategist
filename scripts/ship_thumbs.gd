@@ -198,6 +198,10 @@ static func spinning(a: Dictionary, px: Vector2i) -> SharpView:
 	var vp := SubViewport.new()
 	svc.add_child(vp)
 	stage(vp, String(a.get("ship", "")), String(a.get("paint", "")), true)
+	if px.x < px.y * 1.3:            # (a square frame: from further off, or her nose turns out of it)
+		var cam: Camera3D = vp.find_children("*", "Camera3D", false, false)[0]
+		cam.fov = 22
+		cam.position *= 2.4
 	return svc
 
 

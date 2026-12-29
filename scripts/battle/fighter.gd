@@ -75,6 +75,7 @@ var watch_dir = null                # overwatch: which way he covers (radians on
 var _hips := 0.98                   # how high his hips are (metres), for NATURAL
 var _clip := ""
 var _plan := Vector3.ZERO           # where he will be once everything he was told is done
+var at_ease := false           # the fight is over: no cover any more (stands_easy)
 var _job := {}:                     # what he is doing: a run or a shift
 	set(to):
 		if not is_same(to, _job):
@@ -625,11 +626,34 @@ func idle() -> bool:
 	return not done and not held and not waits and target.is_empty() and _job.is_empty()
 
 
+## The fight is over: he gets up out of his cover to the middle of his tile and
+## turns that way. Returns how long that takes.
+func stands_easy(yaw: float) -> float:
+	if done or held or not clone or not moves:
+		return 0.0
+	at_ease = true
+	target = {}
+	watch_dir = null
+	tube_at = null
+	small = ""
+	if _made().has("reach"):
+		view.after(0.6, func():
+			if not done and (rig as TrooperRig).hold != null:
+				(rig as TrooperRig).hold.clear = 0.0)
+	var to := view.cell_pos(u.cell)
+	to = view.fit(to, to)
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": to, "yaw": yaw, "wall": false}
+	_plan = to
+	var way := Vector2(to.x - node.position.x, to.z - node.position.z).length()
+	var round := absf(angle_difference(_yaw, yaw))
+	return _shift(to, yaw, maxf(_step_time(way, round, 0.2, 2.2), 0.5 + round * 0.3), false)
+
+
 ## Into the best stance his tile has (after a move, or when the foes have moved).
 func settle() -> float:
 	if done or held or waits or _wheeling or _curled or not target.is_empty() or not moves or view.landing() and not view.rising():
 		return 0.0
-	if not _job.is_empty() and _job.do == "run":
+	if at_ease or not _job.is_empty() and _job.do == "run":
 		return 0.0
 	var st := plan_stance(u.cell)
 	if clone and _made().has("reach"):

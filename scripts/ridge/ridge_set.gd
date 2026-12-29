@@ -13,6 +13,7 @@ const HISS := -30.0
 const CLOSER := 0.96           ## the camera, by the end of the last of it
 const LIFTS := 1.0
 const OFF_TABLE := 0.42        ## the lantern's light off the table, while none of the lamps is lit
+const OFF_TABLE_SGT := 1.6     ## ... and how much of it from where the sergeant stands: that side of his face is the dark one
 
 ## The joke, as far as he gets with it before the last time he presses the key.
 ## say: his words · lamp: which hole wants to say something about it · back:
@@ -34,6 +35,23 @@ const SPUN := 38.0
 const GO_ON := [["fives", "GO ON! What does he say?"], ["lobe", "You can't stop there."], ["fives", "Rook? What does he say?"], ["lobe", "Go on. The new man's sat up."]]
 ## Nobody has said anything for a while: what's said then, one after the other.
 const QUIET := [[["lobe", "Keep talking, Rook. Snag's snoring."], ["snag", "I'm not."], ["bump", "Sorry. Was that me?"]], [["dibs", "Rook? We're still up. Mostly."]]]
+
+## Where one sees it from: [from, at (both from where he sits), degrees]. "set"
+## is the place's own. It changes only between one line and the next.
+const SHOTS := {
+	"lamps": [Vector3(1.16, 1.00, 0.62), Vector3(0.02, 1.02, -0.22), 40.0],      # past the lamps: him, and the sergeant behind him
+	"sgt": [Vector3(0.51, 1.34, -1.37), Vector3(0.13, 1.00, 0.16), 40.0],        # from where the sergeant stands, the hand with the blanket
+}
+const SEEN := ["set", "lamps", "sgt", "set", "lamps", "lamps"]     ## by the line of JOKE; all of the last of it from the first place
+## What his fist does with the edge of the blanket while he tells it: the line
+## (of JOKE, or of LAST), how much of it is out when it begins and ends, and
+## metres to his left, up and ahead.
+const BEATS := {
+	"joke": {0: [[0.10, 0.42, Vector3(0.01, 0.035, 0.03)], [0.60, 0.95, Vector3(0.0, -0.03, 0.04)]], 1: [[0.25, 0.8, Vector3(0.02, -0.02, 0.05)]],
+		3: [[0.12, 0.34, Vector3(0.015, 0.02, 0.05)], [0.74, 1.01, Vector3(-0.02, 0.05, 0.085)]], 5: [[0.2, 0.7, Vector3(0.02, 0.03, 0.05)]]},
+	"last": {0: [[0.45, 0.95, Vector3(0.0, -0.045, 0.04)]], 1: [[0.15, 0.7, Vector3(0.035, 0.01, 0.06)]], 5: [[0.35, 0.9, Vector3(0.01, 0.025, 0.05)]]},
+}
+const HOLDS_IT := 0.7          ## seconds his fist stays there once he has said all of it
 
 enum {OPENS, YOURS, THEIRS, ASIDE, LASTS, GONE}
 
@@ -72,9 +90,17 @@ var _over_t := 0.0
 var _hole_said := -1           # whose lamp is lit because he's talking to us
 var _want := [false, false, false]
 var _to_himself := 9.0         # seconds since the sergeant was done with him
+var _shot := "set"
+var _after_word := 0.0         # seconds since his line was all out
+var _lit := [false, false, false]
+var _glance := -1              # the lamp that has just come on, and how long he goes on looking at it
+var _glance_t := 0.0
+var _sgt_t := 3.0              # seconds till the sergeant does something else,
+var _sgt_at := 0               # and what he looks at
 var _off_table: OmniLight3D
 
 
+## (Two men and a table, and it hardly moves.)
 func smooth_edges() -> bool:
 	return true
 
@@ -137,6 +163,7 @@ func begin(what := {}) -> void:
 		state = YOURS
 	else:
 		_opens()
+	_sees_from(_seen(step) if state == YOURS else "set")
 	hud.goal("Keep them awake")
 	hud.fade_in(1.4)
 
@@ -360,6 +387,7 @@ func _begin_next() -> void:
 		_after()
 	else:
 		state = YOURS
+	_sees_from(_seen(step) if state == YOURS else "set")
 
 
 ## The last line of `joke` has had its answer.
@@ -372,6 +400,7 @@ func _after() -> void:
 ## Two shots, out in the fog.
 func _shots() -> void:
 	state = ASIDE
+	_sees_from("set")
 	hud.prompt()
 	_fires(2, 0.42)
 	_queue = [["sgt", "That's Snag.", 1.3], ["snag", "Thought I saw something.", 0.5], ["bump", "He thought he saw something last night. It was me.", 0.45]]
@@ -442,6 +471,7 @@ func _talks_on(delta: float) -> void:
 		till += _bits[i]
 	if last_t >= till and _bit < LAST.size() - 1:
 		_bit += 1
+		_after_word = 0.0
 		words.hush()
 	rook.up_to_here = 1.0 if _bit == 2 and words.part() > 0.55 or _bit == 3 and words.part() < 0.4 else 0.0
 
@@ -554,7 +584,7 @@ func _lamps() -> void:
 		l.want = 1.0 if on[i] else 0.0
 		lit += l.k
 	if _off_table != null:
-		_off_table.light_energy = OFF_TABLE * (1.0 - 0.3 * lit)
+		_off_table.light_energy = OFF_TABLE * (1.0 - 0.3 * lit) * (OFF_TABLE_SGT if _shot == "sgt" else 1.0)
 
 
 func _lamp_at(i: int) -> Vector3:
@@ -575,12 +605,81 @@ func _figures(delta: float) -> void:
 		at = place.marks["set"].origin + Vector3(9.0, 1.9, 0.8)      # (where that came from)
 	elif _hole_said >= 0:
 		at = _lamp_at(_hole_said)
-	rook.looks_at = at
+	rook.looks_at = _tells(at, delta)
 	rook.tick(delta)
-	sgt_body.gaze = rook.rig.global_position + Vector3(0, 1.2, 0) if state == OPENS and _queue.size() > 0 else sgt.global_position + Vector3(9.0, 1.4, 2.0 * sin(_t * 0.17))
+	_sergeant(delta)
 	for s: Dictionary in _shapes:
 		_shape(s, delta)
 	_shapes = _shapes.filter(func(s): return not s.has("over"))
+
+
+func _seen(i: int) -> String:
+	return SEEN[i] if joke == JOKE and i < SEEN.size() else "set"
+
+
+func _sees_from(what: String) -> void:
+	if what == _shot or joke != JOKE:
+		return
+	_shot = what
+	var c: Dictionary = place.cams["set"]
+	var f: Vector3 = place.marks["set"].origin
+	var from: Vector3 = c.at if what == "set" else f + (SHOTS[what][0] as Vector3)
+	_eye = Transform3D(Basis.IDENTITY, from).looking_at(c.look if what == "set" else f + (SHOTS[what][1] as Vector3))
+	_fov = c.fov if what == "set" else SHOTS[what][2]
+
+
+## What he does with himself while he tells it: he leans in, his fist goes along
+## with some of the words, and he looks at a lamp when it comes on. Gives back
+## where he looks (`at`: else).
+func _tells(at: Vector3, delta: float) -> Vector3:
+	rook.tells = held and words.shows()
+	rook.stoops = 0.0
+	rook.beat = Vector3.ZERO
+	if joke != JOKE:
+		return at
+	for i in 3:
+		var on: bool = (place.radio.lamps[i] as RidgeKit.Lamp).want > 0.5
+		if on and not _lit[i]:
+			_glance = i
+			_glance_t = 1.3
+		_lit[i] = on
+	_glance_t -= delta
+	var last := state == LASTS
+	var n := _bit if last else step
+	var said := words.part() if words.shows() else 0.0
+	_after_word = _after_word + delta if said >= 0.999 else 0.0
+	if held:
+		for b: Array in BEATS["last" if last else "joke"].get(n, []):
+			if said > float(b[0]) and (said < float(b[1]) or float(b[1]) > 1.0 and _after_word < HOLDS_IT):
+				rook.beat = b[2]
+	if last and held and last_t < SPUN:
+		var f: Vector3 = place.marks["set"].origin
+		match n:
+			1:                   # (all round him)
+				return f + Vector3(4.0, 1.3, lerpf(-3.2, 3.4, smoothstep(0.1, 0.9, said)))
+			4:                   # (as the sergeant in it has a look at him)
+				rook.stoops = 4.0 * smoothstep(0.1, 0.4, said)
+				return f + Vector3(0.62, 0.70, 0.02)
+	return _lamp_at(_glance) if _glance_t > 0.0 and _hole_said < 0 and not _here() else at
+
+
+const SGT_LOOKS := [Vector3(9.0, 1.4, 1.2), Vector3(8.0, 1.6, -3.4), Vector3(9.0, 1.2, 4.0)]    ## over the wall, from where he stands
+
+## The sergeant listens with half an ear: he looks out over the wall, down at
+## Rook, takes his weight onto his other leg, and at the shots he's round at once.
+func _sergeant(delta: float) -> void:
+	_sgt_t -= delta
+	if _sgt_t <= 0.0:
+		_sgt_t = randf_range(3.6, 7.0)
+		_sgt_at = (_sgt_at + randi_range(1, 3)) % 4
+		if randf() < 0.55:
+			sgt_body.shift()
+	var to: Vector3 = sgt.global_position + (SGT_LOOKS[_sgt_at % 3] as Vector3)
+	if _sgt_at == 3 or state == OPENS and _queue.size() > 0:
+		to = rook.rig.global_position + Vector3(0, 1.2, 0)
+	if state == ASIDE and _here():
+		to = sgt.global_position + Vector3(9.0, 1.5, 3.4)
+	sgt_body.gaze = to
 
 
 ## Is it the sergeant he has to do with, and not whoever is on the wire?

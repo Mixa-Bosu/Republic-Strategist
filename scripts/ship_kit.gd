@@ -310,8 +310,9 @@ const PIPE_ENDS := {"RunA": [[Vector3(0, 1.64, -2.58), Vector3.FORWARD], [Vector
 
 ## A run of pipe along a wall that goes somewhere at both its ends: down through
 ## the deck, or round a bend and into the wall. `wall`: from the pipe to the face of
-## that wall, straight.
-static func pipe_run(parent: Node3D, name: String, at: Vector3, yaw: float, tint: Color, k: float, wall: Vector3) -> void:
+## that wall, straight. `painted`: in the ship's own scuffed paint, for one you
+## pass close by (its own picture is coarse).
+static func pipe_run(parent: Node3D, name: String, at: Vector3, yaw: float, tint: Color, k: float, wall: Vector3, painted := false) -> void:
 	var run := prop(parent, "pipes", name, at, yaw, tint, k)
 	if run == null:
 		return
@@ -319,6 +320,8 @@ static func pipe_run(parent: Node3D, name: String, at: Vector3, yaw: float, tint
 	var r := (0.042 if red else 0.1) * k
 	var steel := metal(Color("3a3f45"), 0.35, 0.5, "satin")
 	var paint := metal(Color("6b3a2a"), 0.35, 0.5, "satin")
+	var coat: Material = null if not painted else (paint if red else metal(Color("8c8576"), 0.3, 0.55))
+	_coated(run, coat)
 	for e in PIPE_ENDS[name]:
 		var from: Vector3 = run.transform * (e[0] as Vector3)
 		var way: Vector3 = run.basis.orthonormalized() * (e[1] as Vector3)
@@ -334,6 +337,7 @@ static func pipe_run(parent: Node3D, name: String, at: Vector3, yaw: float, tint
 				# The bend: it comes in along z and leaves along y, 0.16 m further on.
 				var b := Basis(on.cross(way), on, way)
 				var bend := prop(parent, "pipes", "Elbow", from, 0.0, tint)
+				_coated(bend, coat)
 				bend.transform = Transform3D(b.scaled_local(Vector3.ONE * k), from - b * Vector3(0, 0.12, -0.35) * k)
 				from = bend.transform * Vector3(0, 0.28, 0.23)
 				to = from + wall - on * 0.16 * k
@@ -341,10 +345,17 @@ static func pipe_run(parent: Node3D, name: String, at: Vector3, yaw: float, tint
 			EmptyBeds._tube(parent, from, to, r, paint)
 		else:
 			var rest := prop(parent, "pipes", "Straight", from, 0.0, tint)
+			_coated(rest, coat)
 			var side := on.cross(Vector3.BACK if absf(on.z) < 0.5 else Vector3.RIGHT).normalized()
 			rest.transform = Transform3D(Basis(side * k, on.cross(side) * k, on * from.distance_to(to) / 2.26), (from + to) * 0.5)
 			rest.position -= rest.basis.y * 0.124
 		EmptyBeds._tube(parent, to - on * 0.035, to + on * 0.22, r * 1.65, steel)
+
+
+static func _coated(n: Node3D, mat: Material) -> void:
+	if mat != null:
+		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			mi.material_override = mat
 
 
 # ================================================================ painted metal, doors and signs

@@ -30,7 +30,7 @@ class Lamp extends Node3D:
 	func show_at(v: float) -> void:
 		pane.set_shader_parameter("power", 0.05 + 2.2 * v)
 		glass.set_shader_parameter("power", 0.03 + 0.80 * v)
-		light.light_energy = 0.95 * v
+		light.light_energy = 0.72 * v
 		light.visible = v > 0.01
 
 
@@ -252,6 +252,32 @@ static func can(p: LiveSet, up: Node3D) -> Node3D:
 		var a := i / 8.0 * PI
 		hoop.append(Vector3(cos(a) * 0.106, 0.225 + sin(a) * 0.15, 0))
 	p.cable(hoop, 0.0032, LiveSet.worn(Color("7c7f80"), 0.5, 0.7, 0.45, 0.6, 0.0, true), n)
+	var l := _ladle(p, n, soup)
+	l.transform = LADLE_RESTS
+	n.set_meta("ladle", l)
+	return n
+
+
+## How the ladle leans in the can, clear of the hoop (from the foot of the can).
+const LADLE_RESTS := Transform3D(Basis(Vector3(0.3352, 0.2094, -0.9186), Vector3(-0.3500, 0.9329, 0.0850), Vector3(0.8747, 0.2930, 0.3860)), Vector3(0.024, 0.064, 0.047))
+const LADLE_GRIP := 0.318        ## where on its handle a hand has it, over its bowl
+const LADLE_BACK := 0.037        ## and how far the handle is from the middle of that
+
+## Its bowl on the origin, open to +y, its handle up from the edge at -z.
+static func _ladle(p: LiveSet, up: Node3D, soup: Material) -> Node3D:
+	var n := Node3D.new()
+	n.name = "Ladle"
+	up.add_child(n)
+	var tin := LiveSet.worn(Color("8a8c8a"), 0.45, 0.8, 0.4, 0.6, 0.0, true)
+	p.lathe([[0.0, 0.0], [0.016, 0.002], [0.029, 0.011], [0.036, 0.030], [0.0345, 0.030], [0.027, 0.013], [0.015, 0.0045], [0.0, 0.003]], tin, Vector3.ZERO, 0.0, 360.0, 28, n)
+	p.cable([Vector3(0, 0.024, -0.035), Vector3(0, 0.07, -LADLE_BACK), Vector3(0, 0.20, -LADLE_BACK), Vector3(0, 0.345, -LADLE_BACK), Vector3(0, 0.366, -0.049), Vector3(0, 0.352, -0.062)], 0.0042, tin, n)
+	var full := p.lathe([[0.0, 0.024], [0.0335, 0.024]], soup, Vector3.ZERO, 0.0, 360.0, 24, n)
+	n.set_meta("soup", full)
+	var pours := p.rod(Vector3.ZERO, Vector3(0, -1.0, 0), 0.0042, soup, n)
+	pours.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pours.top_level = true
+	pours.visible = false
+	n.set_meta("pours", pours)
 	return n
 
 
@@ -342,24 +368,90 @@ const WOOL := "
 shader_type spatial;
 render_mode cull_disabled;
 // An army blanket: grey-brown wool gone thin, two darker stripes near its
-// hem, a mended corner, mud along the bottom. `pull`: from how it lies round
-// his shoulders to held shut under his chin (that shape is in CUSTOM0).
+// hem, mud along the bottom. `pull`: from how it lies round his shoulders to
+// held shut under his chin. Halfway there is in CUSTOM0, the end in CUSTOM1 and
+// its normals in CUSTOM2.
 uniform sampler2D weave : filter_linear_mipmap, repeat_enable;
 uniform sampler2D grime : source_color, filter_linear_mipmap, repeat_enable;
 uniform float pull = 0.0;
-uniform vec3 wool = vec3(0.33, 0.30, 0.255);
+// where his fist has hold of it, and how far that is off the place it was draped for
+uniform vec3 fist = vec3(0.0);
+uniform vec3 tug = vec3(0.0);
+// what lies in his lap stays with his hips: from there to where it is by his chest
+uniform mat4 lap = mat4(1.0);
+// his left arm under it,
+uniform vec3 shoulder = vec3(0.0, -9.0, 0.0);
+uniform vec3 elbow = vec3(0.0, -9.0, 0.1);
+uniform vec3 wrist = vec3(0.0, -9.0, 0.2);
+// and the right one
+uniform vec3 shoulder_r = vec3(0.0, -9.0, 0.0);
+uniform vec3 elbow_r = vec3(0.0, -9.0, 0.1);
+uniform vec3 wrist_r = vec3(0.0, -9.0, 0.2);
+
+// How far a point goes that needs `need` to be outside: eased in, and what lay
+// further out stays a little further out, or two folds end up in one place.
+float eased(float need) {
+	return (need < 0.02 ? (need + 0.02) * (need + 0.02) / 0.08 : need) + 0.012 * exp(-max(need, 0.0) / 0.04) * smoothstep(-0.02, 0.02, need);
+}
+
+// v out from the upright line through his back, till it lies over the arm from
+// a to b (thick.x at a, thick.y at b), down from it at a slant and rounded off.
+vec3 over(vec3 v, vec3 a, vec3 b, vec2 thick) {
+	vec3 d = vec3(v.x, 0.0, v.z + 0.05);
+	float off = length(d);
+	d /= max(off, 0.0001);
+	vec3 ax = b - a;
+	float da = dot(d, ax);
+	float s = clamp((dot(v - a, ax) - dot(v - a, d) * da) / max(dot(ax, ax) - da * da, 0.000001), 0.0, 1.0);
+	vec3 c = a + ax * s;
+	float t = dot(c - v, d);
+	float w = distance(v + d * t, c);
+	float r = mix(thick.x, thick.y, s);
+	float need = t + (w < 0.75 * r ? sqrt(r * r - w * w) : 0.661 * r - (w - 0.75 * r) * 1.134);
+	if (t < -0.16 || need < -0.02) {
+		return v;
+	}
+	return v + d * eased(need) * smoothstep(1.75 * r, 1.2 * r, w) * smoothstep(0.02, 0.10, off);
+}
+
+vec3 over_arms(vec3 v) {
+	v = over(v, mix(shoulder, elbow, 0.35), elbow, vec2(0.066, 0.074));
+	v = over(v, elbow, mix(elbow, wrist, 0.88), vec2(0.080, 0.058));
+	v = over(v, mix(shoulder_r, elbow_r, 0.05), elbow_r, vec2(0.090, 0.085));
+	v = over(v, elbow_r, mix(elbow_r, wrist_r, 0.88), vec2(0.085, 0.058));
+	// (with the handset in his lap his elbow sticks out behind him: it hangs down from there)
+	vec3 low = vec3(elbow_r.x * 0.65, elbow_r.y, (elbow_r.z + 0.05) * 0.65 - 0.05) + vec3(0.011, -0.42, 0.157);
+	v = over(v, elbow_r, mix(elbow_r, low, smoothstep(0.20, 0.06, elbow_r.z)), vec2(0.085, 0.050));
+	// over the plate on his shoulder, a ball round the joint
+	vec3 d = v - shoulder_r;
+	float need = 0.115 - length(d);
+	return need < -0.02 ? v : v + normalize(d) * eased(need);
+}
+
+uniform vec3 wool = vec3(0.245, 0.215, 0.175);
 uniform vec3 band = vec3(0.17, 0.10, 0.085);
 void vertex() {
-	VERTEX = mix(VERTEX, CUSTOM0.xyz, pull);
-	NORMAL = normalize(mix(NORMAL, CUSTOM1.xyz, pull));
+	float k = pull;
+	VERTEX = VERTEX * (1.0 - k) * (1.0 - 2.0 * k) + CUSTOM0.xyz * 4.0 * k * (1.0 - k) + CUSTOM1.xyz * k * (2.0 * k - 1.0);
+	NORMAL = normalize(mix(NORMAL, CUSTOM2.xyz, k));
+	float d = distance(VERTEX, fist);
+	VERTEX = mix(VERTEX, (lap * vec4(VERTEX, 1.0)).xyz, smoothstep(1.16, 0.88, VERTEX.y));
+	VERTEX += tug * exp(-d * d / 0.022);
+	vec3 p = VERTEX;
+	VERTEX = over_arms(p);
+	if (distance(p, VERTEX) > 0.0005) {
+		vec3 a = normalize(cross(NORMAL, abs(NORMAL.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+		vec3 b = cross(NORMAL, a);
+		NORMAL = normalize(cross(over_arms(p + a * 0.008) - VERTEX, over_arms(p + b * 0.008) - VERTEX));
+	}
 }
 void fragment() {
-	vec4 w = texture(weave, UV * vec2(9.0, 7.0));
+	vec4 w = texture(weave, UV * vec2(9.0, 4.4));
 	vec3 g = texture(grime, UV * vec2(1.3, 0.9)).rgb;
 	float dirt = clamp(dot(g, vec3(0.333)) * 1.7, 0.0, 1.0);
 	float s = smoothstep(0.803, 0.808, UV.y) * (1.0 - smoothstep(0.842, 0.847, UV.y)) + smoothstep(0.862, 0.866, UV.y) * (1.0 - smoothstep(0.876, 0.880, UV.y));
 	vec3 c = mix(wool, band, s);
-	c *= 0.55 + 0.75 * dirt;
+	c *= 0.70 + 0.38 * dirt;
 	float pile = dot(w.rgb, vec3(0.333));
 	c *= 0.62 + 0.75 * pile;
 	// (mud up from the hem, uneven)
@@ -374,115 +466,26 @@ void fragment() {
 	// wool catches the light along its edge
 	RIM = 0.35;
 	RIM_TINT = 0.7;
+	// and lets some of it through: no black dents where it comes in at a slant
+	BACKLIGHT = vec3(0.14);
 }
 "
 
-## [height, half as wide, half as deep, how far back its middle is] of the
-## blanket round a man of 1.83 m as he stands at rest, from his neck down.
-## (Up at his neck it keeps clear of a head that turns and nods.)
-const ROUND := [[1.522, 0.134, 0.122, -0.020], [1.518, 0.146, 0.130, -0.020], [1.505, 0.184, 0.140, -0.019], [1.482, 0.242, 0.152, -0.018], [1.436, 0.298, 0.170, -0.018], [1.360, 0.330, 0.190, -0.020],
-	[1.250, 0.340, 0.205, -0.022], [1.120, 0.345, 0.222, -0.026], [0.980, 0.360, 0.248, -0.032], [0.850, 0.385, 0.285, -0.040]]
+const DRAPED := "res://assets/models/ridge_blanket.res"
 
-## A blanket round a man's shoulders, in the space of his model at rest: it goes
-## where his chest goes (CrewBody.back). `pull` on its material: 0 to 1.
-static func blanket(seed_v := 3) -> MeshInstance3D:
-	var n := FastNoiseLite.new()
-	n.seed = seed_v
-	n.frequency = 1.0
-	var nu := 72
-	var nv := 34
-	var both := [PackedVector3Array(), PackedVector3Array()]
-	var uv := PackedVector2Array()
-	for j in nv + 1:
-		var v := float(j) / nv
-		for i in nu + 1:
-			var u := float(i) / nu * 2.0 - 1.0          # -1 his right hand's edge, 1 his left's
-			uv.append(Vector2(u * 0.5 + 0.5, v))
-			for pulled in 2:
-				both[pulled].append(_fold(u, v, pulled == 1, n))
-	var ix := PackedInt32Array()
-	for j in nv:
-		for i in nu:
-			var q := j * (nu + 1) + i
-			for k in [q, q + nu + 1, q + 1, q + 1, q + nu + 1, q + nu + 2]:
-				ix.append(k)
-	var ns := [_normals(both[0], ix), _normals(both[1], ix)]
-	var a := []
-	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = both[0]
-	a[Mesh.ARRAY_NORMAL] = ns[0]
-	a[Mesh.ARRAY_TEX_UV] = uv
-	a[Mesh.ARRAY_INDEX] = ix
-	a[Mesh.ARRAY_CUSTOM0] = (both[1] as PackedVector3Array).to_byte_array().to_float32_array()
-	a[Mesh.ARRAY_CUSTOM1] = (ns[1] as PackedVector3Array).to_byte_array().to_float32_array()
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+## The three shapes of the blanket are one curve through all of them: where a
+## thing goes that moves along with it.
+static func along(a: Vector3, half: Vector3, b: Vector3, k: float) -> Vector3:
+	return a * (1.0 - k) * (1.0 - 2.0 * k) + half * 4.0 * k * (1.0 - k) + b * k * (2.0 * k - 1.0)
+
+
+## A blanket round the shoulders of a man who sits, in the space of his model at
+## rest: it goes where his chest goes (CrewBody.back). It was draped over him as
+## cloth, with its edge in his left fist (RidgeRadioMan.HOLDS and CHIN).
+static func blanket() -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = "Blanket"
-	mi.mesh = m
+	mi.mesh = load(DRAPED)
 	mi.material_override = CineKit.shader_mat(WOOL, {"weave": load("res://assets/models/poncho_weave.png"), "grime": load(LiveSet.GRIME)})
-	mi.custom_aabb = AABB(Vector3(-0.7, 0.5, -0.7), Vector3(1.4, 1.4, 1.4))
+	mi.custom_aabb = AABB(Vector3(-0.8, 0.3, -0.7), Vector3(1.6, 1.4, 1.6))
 	return mi
-
-
-static func _fold(u: float, v: float, pulled: bool, n: FastNoiseLite) -> Vector3:
-	var at := v * (ROUND.size() - 1)
-	var k := mini(int(at), ROUND.size() - 2)
-	var f := at - k
-	var r := []
-	for i in 4:
-		# (smooth from one height to the next)
-		var p0: float = ROUND[maxi(k - 1, 0)][i]
-		var p1: float = ROUND[k][i]
-		var p2: float = ROUND[k + 1][i]
-		var p3: float = ROUND[mini(k + 2, ROUND.size() - 1)][i]
-		r.append(cubic_interpolate(p1, p2, p0, p3, f))
-	# How far round it comes: over both shoulders, open in front; his right arm
-	# is out of it, his left hand has the other edge.
-	var right := lerpf(148.0, 104.0, smoothstep(0.10, 0.42, v))
-	var left := lerpf(152.0, 134.0, smoothstep(0.60, 1.0, v))
-	if pulled:
-		left = lerpf(196.0, 146.0, smoothstep(0.15, 0.85, v))
-		right = lerpf(158.0, 112.0, smoothstep(0.12, 0.42, v))
-	var a := deg_to_rad(absf(u) * (left if u > 0.0 else right)) * signf(u)
-	var big := smoothstep(0.22, 1.0, v)
-	# folds that start at his shoulders and open downwards
-	var w := 0.020 * big * cos(a * 8.0 + 2.2 * n.get_noise_2d(a * 0.8, v * 0.7)) + 0.012 * big * cos(a * 17.0 + 1.1) + 0.014 * n.get_noise_3d(cos(a) * 2.0, v * 2.6, sin(a) * 2.0)
-	w += 0.010 * sin(v * 21.0 + 3.0 * n.get_noise_2d(a, 4.0)) * exp(-pow((v - 0.16) / 0.14, 2.0))      # bunched round his neck
-	var out := Vector3(sin(a), 0, -cos(a))
-	var p := Vector3(out.x * (r[1] + w), r[0], out.z * (r[2] + w) + r[3])
-	# (his left arm is under it, bent, his fist at the edge)
-	if u > 0.0:
-		var arm := exp(-pow((v - (0.63 if not pulled else 0.58)) / 0.20, 2.0))
-		p.x += 0.045 * arm * smoothstep(deg_to_rad(40.0), deg_to_rad(95.0), a) * smoothstep(deg_to_rad(165.0), deg_to_rad(120.0), a)
-		p.z += 0.158 * arm * smoothstep(deg_to_rad(75.0), deg_to_rad(118.0), a) * lerpf(1.0, 0.66, smoothstep(deg_to_rad(134.0), deg_to_rad(152.0), a))
-	# the front hangs straight down off his shoulders, not round his belly
-	var front := smoothstep(deg_to_rad(95.0), deg_to_rad(150.0), absf(a))
-	p.z += 0.035 * front * smoothstep(0.1, 0.4, v)
-	# (and at his throat it falls open)
-	var top := smoothstep(0.40, 0.0, v)
-	if not pulled or u <= 0.0:
-		p.y -= 0.075 * front * top
-		p.z += 0.030 * front * top
-	else:
-		# (up at his chin and round it, no higher: his mouth is at 1.52)
-		p.y += 0.012 * smoothstep(0.0, 0.25, u) * top - 0.052 * front * top
-		p.z += 0.088 * front * top
-		p.x += 0.02 * front
-		# (over his wrist, up at his chin)
-		p.z += 0.085 * exp(-pow((v - 0.41) / 0.10, 2.0)) * smoothstep(deg_to_rad(108.0), deg_to_rad(145.0), a) * lerpf(1.0, 0.5, smoothstep(deg_to_rad(165.0), deg_to_rad(190.0), a))
-	# its hem isn't level
-	p.y += 0.020 * n.get_noise_2d(a * 1.6, 9.0) * smoothstep(0.7, 1.0, v)
-	return p
-
-
-static func _normals(vs: PackedVector3Array, ix: PackedInt32Array) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	out.resize(vs.size())
-	for i in range(0, ix.size(), 3):
-		var c := (vs[ix[i + 2]] - vs[ix[i]]).cross(vs[ix[i + 1]] - vs[ix[i]])
-		for k in 3:
-			out[ix[i + k]] += c
-	for i in out.size():
-		out[i] = out[i].normalized()
-	return out

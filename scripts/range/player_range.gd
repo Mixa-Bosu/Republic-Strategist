@@ -34,6 +34,7 @@ const DOWN := 24.0
 const UP := 14.0
 const STEP_TIME := 0.75
 const AWAY_TIME := 0.55
+const ROOM := Rect2(RangeRoom.X.x + 0.1, RangeRoom.Z0, RangeRoom.RACK.x - 0.16 - RangeRoom.X.x - 0.1, RangeRoom.LINE - 0.3 - RangeRoom.Z0)      # what you walk about in there
 const COUNT := 0.75             # seconds from one beep to the next before a round
 
 var room: Node3D
@@ -67,6 +68,8 @@ var _round := false
 var _shots := 0
 var _done_t := 0.0
 var _was_there := false
+var _yaw_was := Vector2.ZERO     # which way you looked a frame ago, on your feet
+var _back := ""                  # the one that's on its way back to the rack
 var _rng := RandomNumberGenerator.new()
 
 
@@ -101,11 +104,12 @@ static func open(key: String) -> bool:
 	return not key in ["dc15a", "z6"] or Guns.open(key)
 
 
-## What hangs on the rack: all you may shoot, but for the one you have.
+## What hangs on the rack: all you may shoot, but for the one you have (or
+## still have in your hands).
 func _racks() -> void:
 	var guns: Dictionary = room._decks.hangar.range_rack.guns
 	for k in guns:
-		(guns[k].node as Node3D).visible = open(k) and k != gun
+		(guns[k].node as Node3D).visible = open(k) and k != gun and k != _back
 
 
 func _take(key: String) -> void:
@@ -150,13 +154,17 @@ func warm(on: bool) -> void:
 	if on:
 		for s in SOUNDS:
 			Sfx.stream(s)
-		if hands == null:
-			hands = RangeHands.make(room)
-			hands.loaded.connect(_loaded)
+		_have_hands()
 		hands.warm(Transform3D(Basis(Vector3.UP, PI), _base() + Vector3(RangeRoom.LANES[1], EYE, RangeRoom.LINE + 1.2)))
 	elif hands != null:
 		hands.clear()
 	hall.warm(on)
+
+
+func _have_hands() -> void:
+	if hands == null:
+		hands = RangeHands.make(room)
+		hands.loaded.connect(_loaded)
 
 
 ## Can anybody see in there? (Through its open door as well.)
@@ -220,7 +228,7 @@ func use(what: String) -> void:
 		return
 	if what.begins_with("range_gun:"):
 		var k := what.trim_prefix("range_gun:")
-		_take("" if k == gun else k)
+		_off_rack(k)
 		Sfx.play("rack_grab", -2.0, 0.05)
 		return
 	var i := int(what.trim_prefix("range_lane:"))
@@ -228,6 +236,84 @@ func use(what: String) -> void:
 		Sfx.play("ui_refused")
 		return
 	_step_up(i)
+
+
+# ---------------------------------------------------------------- in your hands on your feet
+
+## You take that one off the rack, or hang it back if it's the one you have.
+func _off_rack(k: String) -> void:
+	_have_hands()
+	if k == gun:
+		_puts_down()
+	elif hands.shown and hands.visible:
+		_back = hands.key
+		_take(k)
+		hands.swap(k)
+	else:
+		_back = ""
+		_take(k)
+		_yaw_was = Vector2(room._walk.yaw, room._walk.pitch)
+		hands.turn = Vector2.ZERO
+		var at: Vector3 = _eye().affine_inverse() * (_base() + (room._decks.hangar.range_rack.guns[k].at as Vector3))
+		hands.show_gun(k, at.limit_length(0.62) + Vector3(0.06, -0.12, 0.0))
+		hands.carry = 1.0
+
+
+## Down with it: it hangs on the rack again as soon as it's out of your hands.
+func _puts_down() -> void:
+	if hands != null and hands.visible:
+		_back = hands.key
+		hands.put_away()
+	_take("")
+
+
+## On your feet in there with a blaster: it goes where you go, held low, out of
+## the way while you talk to somebody, and down when you go out of the door.
+func _carries(delta: float) -> void:
+	if _back != "" and (hands == null or not hands.visible or hands.shown and hands.key != _back):
+		_back = ""
+		_racks()
+	if hands == null or not hands.visible:
+		return
+	var w: HubWalk = room._walk
+	var look := Vector2(w.yaw, w.pitch)
+	if phase == NONE:
+		var at := w.pos - _base()
+		if (gun != "" or hands.shown) and at.z < RangeRoom.Z0 - 0.02:
+			_puts_down()
+			Sfx.play("rack_grab", -9.0, 0.05)
+		hands.near = 0.0
+		hands.carry = 1.0
+		hands.turn = hands.turn.lerp(Vector2(wrapf(look.x - _yaw_was.x, -PI, PI), look.y - _yaw_was.y) / maxf(delta, 0.0001), 1.0 - exp(-14.0 * delta))
+		hands.tuck = lerpf(hands.tuck, 1.0 - smoothstep(0.55, 0.95, _free_ahead(Vector2(at.x, at.z), w.forward(), w.pitch)), 1.0 - exp(-9.0 * delta))
+		hands.away = room._ui_busy() or room._facing != ""
+	else:
+		hands.away = false
+	hands.step = Vector2(w._bob, w._stride)
+	_yaw_was = look
+
+
+## How far it is from there to a wall, the rack or the counters. You hold it
+## above a counter unless you look down at that, and the door is open by the
+## time you're near it.
+func _free_ahead(at: Vector2, way: Vector3, pitch: float) -> float:
+	var out := 9.0
+	var line := ROOM.end.y + 0.9 * (1.0 - smoothstep(0.35, 0.70, -pitch))
+	for e in [[at.x, way.x, ROOM.position.x, ROOM.end.x], [at.y, way.z, ROOM.position.y, line]]:
+		if absf(float(e[1])) > 0.01:
+			out = minf(out, maxf(0.0, ((float(e[3]) if float(e[1]) > 0.0 else float(e[2])) - float(e[0])) / float(e[1])))
+	if way.z < -0.01:
+		var side := ROOM.position.x if way.x < 0.0 else ROOM.end.x
+		var through := at.x + way.x * (ROOM.position.y - at.y) / way.z
+		if absf(through - RangeRoom.DOOR_X) < RangeRoom.DOOR_W / 2.0 - 0.15:
+			out = (side - at.x) / way.x if absf(way.x) > 0.01 else 9.0
+	return out
+
+
+## Have you got a blaster before your eyes while you walk? (The rest of you is
+## out of sight then: HubBody.)
+func carries() -> bool:
+	return phase == NONE and hands != null and hands.visible and hands._up > 0.0
 
 
 # ---------------------------------------------------------------- into a lane and out of it
@@ -238,6 +324,8 @@ func _step_up(i: int) -> void:
 	if gun == "":
 		_take(_yours())
 		Sfx.play("rack_grab", -4.0, 0.05)
+	if not left.has(gun):
+		left[gun] = GUNS[gun].load
 	var w: HubWalk = room._walk
 	_from = {"pos": w.pos, "yaw": w.yaw, "pitch": w.pitch}
 	w.vel = Vector3.ZERO
@@ -267,9 +355,7 @@ func _step_up(i: int) -> void:
 	panel.visible = true
 	panel.tally("")
 	_keys()
-	if hands == null:
-		hands = RangeHands.make(room)
-		hands.loaded.connect(_loaded)
+	_have_hands()
 	hands.near = 0.0
 
 
@@ -292,7 +378,7 @@ func _step_back() -> void:
 	_pulls = false
 	_wants_close = false
 	_whine_off()
-	hands.put_away()
+	hands.let_be()
 	_lane_shut()
 	var w: HubWalk = room._walk
 	_from = {"pos": w.pos, "yaw": w.yaw, "pitch": w.pitch, "close": close}
@@ -322,13 +408,14 @@ func clear() -> void:
 		room._walk.tall = HubWalk.EYE
 		room._hud.at_table(false)
 		_whine_off()
-		if hands != null:
-			hands.clear()
 		if panel != null and is_instance_valid(panel):
 			panel.visible = false
+	if hands != null:
+		hands.clear()
 	near = 0.0
 	close = 0.0
 	gun = ""
+	_back = ""
 	_was_there = false
 	hall.clear()
 	_racks()
@@ -538,6 +625,7 @@ func tick(delta: float) -> bool:
 	if not busy:
 		hall.tick(delta)
 		men.tick(delta)
+	_carries(delta)
 	if phase == NONE:
 		return false
 	if not room.walking or room._lifting or phase == LANE and (room._walk.pos as Vector3).distance_to(_spot(lane)) > 0.8:
@@ -558,9 +646,8 @@ func tick(delta: float) -> bool:
 			w.tall = lerpf(HubWalk.EYE, EYE, near)
 			w.yaw = lerp_angle(_from.yaw, PI + _aim.x, near)
 			w.pitch = lerpf(_from.pitch, _aim.y, near)
+			hands.carry = 1.0 - near
 			if t > STEP_TIME * 0.45 and not hands.shown:
-				if not left.has(gun):
-					left[gun] = GUNS[gun].load
 				hands.show_gun(gun)
 			if t >= STEP_TIME:
 				phase = LANE
@@ -574,6 +661,8 @@ func tick(delta: float) -> bool:
 			var k := TrooperRig.ease(t / AWAY_TIME)
 			near = 1.0 - k
 			close = move_toward(close, 0.0, delta * 5.0)
+			hands.near = TrooperRig.ease(close)
+			hands.carry = k
 			w.pos = (_from.pos as Vector3).lerp(_spot(lane) + Vector3(0, 0, -0.45), k)
 			w.tall = lerpf(EYE, HubWalk.EYE, k)
 			if t >= AWAY_TIME:
@@ -583,7 +672,6 @@ func tick(delta: float) -> bool:
 				w.tall = HubWalk.EYE
 				room._hud.at_table(false)
 				panel.visible = false
-				hands.clear()
 				return false
 	return true
 
@@ -670,6 +758,6 @@ func _counts(delta: float) -> void:
 ## After the camera is where it goes this frame (the command room, _apply_view).
 func follow(eye: Transform3D) -> void:
 	if hands != null and hands.visible:
-		if phase == STEP or phase == AWAY:
+		if phase != LANE:
 			hands.tick(room.get_process_delta_time())
 		hands.global_transform = eye

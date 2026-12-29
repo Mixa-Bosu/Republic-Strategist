@@ -217,6 +217,22 @@ static func reflect_in(mat: ShaderMaterial, near: Vector3, shines: Array) -> voi
 
 # ================================================================ the city
 
+## The air over the city: its colour that way (v, from the eye), low over the
+## horizon, higher and overhead, and the last light at the end of the street. The
+## sky is this, and it is what the towers fade into with distance.
+const AIR := "
+uniform vec3 low = vec3(0.145, 0.225, 0.40); uniform vec3 mid = vec3(0.075, 0.125, 0.27); uniform vec3 high = vec3(0.018, 0.034, 0.095);
+uniform vec3 band = vec3(0.95, 0.42, 0.22); uniform float glow = 0.6; uniform vec3 west = vec3(0.0, 0.0, -1.0);
+float dusk(vec3 v) { return pow(clamp(0.5 + 0.5 * dot(normalize(v.xz + 1e-5), normalize(west.xz)), 0.0, 1.0), 3.0); }
+vec3 air(vec3 v) {
+	float y = max(v.y, 0.0);
+	vec3 c = mix(low, mid, smoothstep(0.0, 0.22, y)); c = mix(c, high, smoothstep(0.18, 0.75, y));
+	float w = dusk(v);
+	float up = (y - 0.22) * 5.0;
+	return c + glow * w * (band * exp(-y * 7.0) + vec3(0.176, 0.077, 0.165) * exp(-up * up));
+}
+"
+
 ## The crystal towers. Behind their windows are rooms: you see a wall, a floor
 ## and a ceiling, and they move as you walk by.
 const CITY := "shader_type spatial;
@@ -285,6 +301,52 @@ static func city_mat(lit := 1.0) -> ShaderMaterial:
 	return _mats[key]
 
 
+## The city in a place with a sky: after this its towers fade into the sky's own
+## colours, as thick as the fog of `env`. (In one flat fog colour the furthest
+## stand before a dark sky like cut paper.) So do the ships of the lanes, dark
+## against it. What else is out there has the fog of `env`: that goes half way to
+## the air a little over the horizon. `rows`: low, mid and high of AIR.
+static func airy(place: Node, env: Environment, sky_mat: ShaderMaterial, rows: Array) -> void:
+	var code := CITY.replace("varying vec3 p;", AIR + "uniform float thick = 0.0058; varying vec3 off; varying vec3 p;") \
+		.replace("void vertex() {", "void vertex() { off = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD;")
+	code = code.left(code.rfind("}")) + "\tFOG = vec4(air(normalize(off)), 1.0 - exp(-length(off) * thick));\n}"
+	var towers := CineKit.shader_mat(code, {"lit": 1.0, "thick": env.fog_density})
+	_mats["city_air"] = towers
+	var hull := VetPortSkyLanes.HULL
+	hull = hull.replace(", fog_disabled", "").replace("varying vec3 c;", AIR + "varying vec3 off; varying vec3 c;")
+	hull = hull.replace("	far = clamp(", "	off = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD;\n	far = clamp(")
+	hull = hull.left(hull.rfind("void fragment()")) + "void fragment() { ALBEDO = c * (k.x > 0.3 ? 1.0 : 0.3); FOG = vec4(air(normalize(off)), far * (k.x > 0.3 ? 0.25 : 0.75)); }"
+	var ships := CineKit.shader_mat(hull)
+	for mi: MultiMeshInstance3D in place.find_children("*", "MultiMeshInstance3D", true, false):
+		if mi.name == &"Far ships":
+			mi.material_override = ships
+	# (those near enough to have a skin of their own: the dusk over it, the more the further off)
+	var over := CineKit.shader_mat("shader_type spatial; render_mode blend_mix, cull_disabled, unshaded, depth_draw_never, shadows_disabled, fog_disabled;" + AIR + "varying vec3 off;
+void vertex() {
+	off = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD;
+	VERTEX = mix(VERTEX, (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz, 0.004);      // (a little before its skin)
+}
+void fragment() { ALBEDO = air(normalize(off)) * mix(0.3, 0.55, smoothstep(50.0, 118.0, length(off))); ALPHA = smoothstep(14.0, 65.0, length(off)) * 0.75; }")
+	var near := place.find_child("SkyLanes", true, false)
+	if near != null:
+		for mi: MeshInstance3D in near.find_children("*", "MeshInstance3D", true, false):
+			mi.material_overlay = over
+	for m: ShaderMaterial in [towers, sky_mat, ships, over]:
+		for i in 3:
+			m.set_shader_parameter(["low", "mid", "high"][i], rows[i])
+		for k in ["glow", "west"]:
+			m.set_shader_parameter(k, sky_mat.get_shader_parameter(k))
+	var air: Vector3 = (rows[0] as Vector3).lerp(rows[1], 0.57) + Vector3(0.547, 0.24, 0.224) * 0.35 * float(sky_mat.get_shader_parameter("glow"))
+	env.fog_light_color = env.fog_light_color.lerp(Color(air.x, air.y, air.z).linear_to_srgb(), 0.5)
+	var plain := city_mat(1.0)
+	for mi: MeshInstance3D in place.find_children("*", "MeshInstance3D", true, false):
+		if mi.material_override == plain:
+			mi.material_override = towers
+		for i in mi.get_surface_override_material_count():
+			if mi.get_active_material(i) == plain:
+				mi.set_surface_override_material(i, towers)
+
+
 ## The far light that comes and goes on the towers (0 to 1), from that way.
 static func flash(k: float, way: Vector3) -> void:
 	for key: String in _mats:
@@ -325,19 +387,21 @@ static func city(up: Node3D, seed_: int, mid: Vector2, reach: float, keep: Array
 
 ## The sky: the last light low over the end of the street, cloud, a few stars.
 const SKY := "shader_type spatial;
-render_mode unshaded, fog_disabled, shadows_disabled, cull_front;
+render_mode unshaded, shadows_disabled, cull_front;
 uniform sampler2D noise : source_color, filter_linear_mipmap, repeat_enable;
-uniform vec3 low = vec3(0.145, 0.225, 0.40); uniform vec3 mid = vec3(0.075, 0.125, 0.27); uniform vec3 high = vec3(0.018, 0.034, 0.095);
-uniform vec3 band = vec3(0.95, 0.42, 0.22); uniform float glow = 0.6; uniform float stars = 0.5;
-uniform vec3 west = vec3(0.0, 0.0, -1.0); uniform float flash = 0.0; uniform vec3 fdir = vec3(0.0, 0.2, -1.0);
-varying vec3 d;
+uniform float stars = 0.5; uniform float flash = 0.0; uniform vec3 fdir = vec3(0.0, 0.2, -1.0);
+varying vec3 d;" + AIR + "
 float h(vec3 q) { return fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-void vertex() { d = VERTEX; }
+void vertex() {
+	// (round whoever looks, just inside what his camera still draws: the far
+	// plane is one of the two that the projection has)
+	float a = PROJECTION_MATRIX[2].z; float b = PROJECTION_MATRIX[3].z;
+	float far = min(1800.0, 0.95 * max(abs(b / (a + 1.0)), abs(b / (a - 1.0))));
+	d = VERTEX; VERTEX = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz + normalize(VERTEX) * far;
+}
 void fragment() {
-	vec3 v = normalize(d); float y = max(v.y, 0.0);
-	vec3 c = mix(low, mid, smoothstep(0.0, 0.22, y)); c = mix(c, high, smoothstep(0.18, 0.75, y));
-	float w = pow(clamp(0.5 + 0.5 * dot(normalize(v.xz + 1e-5), normalize(west.xz)), 0.0, 1.0), 3.0);
-	c += band * glow * w * exp(-y * 7.0) + vec3(0.32, 0.14, 0.30) * glow * w * exp(-pow((y - 0.22) * 5.0, 2.0)) * 0.55;
+	vec3 v = normalize(d); float y = max(v.y, 0.0); float w = dusk(v);
+	vec3 c = air(v);
 	vec2 u = v.xz / (y + 0.18);
 	float n = texture(noise, u * 0.11 + TIME * 0.0006).r * 0.6 + texture(noise, u * 0.31 - TIME * 0.0009).r * 0.4;
 	float cl = smoothstep(0.42, 0.66, n) * smoothstep(0.02, 0.2, y);
@@ -347,7 +411,8 @@ void fragment() {
 	c += vec3(0.7, 0.85, 1.0) * s * h(g + 3.0) * stars * (0.7 + 0.3 * sin(TIME * 2.0 + h(g) * 60.0));
 	float a = max(dot(v, normalize(fdir)), 0.0);
 	c += vec3(0.75, 0.85, 1.0) * flash * (pow(a, 6.0) * 0.55 + pow(a, 40.0) * 0.9) * (0.35 + 0.9 * cl);
-	ALBEDO = c;
+	// (as the towers get it: the two have to come out alike)
+	ALBEDO = vec3(0.0); FOG = vec4(c, 1.0);
 }"
 
 

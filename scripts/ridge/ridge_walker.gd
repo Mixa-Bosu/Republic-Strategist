@@ -7,18 +7,26 @@ extends SoiMan
 ##   you.takes_can(can)                       in his right hand from now on
 ##   you.puts_can(transform)                  down there, his hand still on the handle
 ##   you.lifts_can()
+##   you.ladles(mug)                          while it stands there: soup into that one
 
 const WALK := 1.75               ## metres a second, with the can, and at a trot
 const TROT := 3.0
+const PUT_DOWN := 0.55          ## seconds till the can stands where he puts it
 const HANDLE := 0.372            ## how high its handle is over its foot
+const CLEAR_OF := 0.22             ## metres from the middle of the can to the middle of his thigh as he kneels with it
 
 var can: Node3D
 var _can_to: Variant = null      # Transform3D: where it stands, or null: in his hand
 var _can_k := 0.0                # how far it is on its way there
+var _aside := 0.0                # metres he holds it further out than he would, clear of his thigh
 var _dangle := Vector2.ZERO      # how it hangs out of the straight (radians: ahead, to his right)
 var _dangle_v := Vector2.ZERO
 var _was_v := Vector3.ZERO
 var _stride := 0.0
+var _stood := false              # it's down, and he has let go of it
+var _takes := -1.0               # seconds till his hand is on its hoop to lift it, -1: he isn't at that
+var _low := 0.0                  # how far down he is for the ladle: he stays there till it's back
+var _serves := {}                # {t: seconds at it, mug, over: where the bowl of the ladle goes to (world)}
 
 
 func takes_can(c: Node3D) -> void:
@@ -31,10 +39,102 @@ func takes_can(c: Node3D) -> void:
 
 func puts_can(at_: Transform3D) -> void:
 	_can_to = at_
+	_stood = false
+	bend = true
 
 
 func lifts_can() -> void:
-	_can_to = null
+	bend = true
+	_takes = TO_HOOP
+	reach("r", _on_handle, TO_HOOP)
+
+
+## Seconds from when his right hand sets off for the ladle: he has it, it's over
+## the mug, that's full, it's upright again, and back in the can.
+const LADLES := [0.56, 1.24, 1.58, 1.76, 2.38]
+const POURS := 1.02              ## radians he tips it, to his right
+const TO_HOOP := 0.38           ## seconds till his hand is back on the can's hoop
+
+const IDLE_LOW := 0.09           ## ... and when he only kneels there
+const LOW := 0.50                ## radians he bends down to the can for it, or more if his arm needs it
+
+func ladles(mug: Node3D) -> void:
+	_stood = true
+	_serves = {"t": 0.0, "mug": mug, "over": mug.global_position}
+	bend = true
+	reach("r", _on_ladle, LADLES[0])
+
+
+## Seconds till he can start on the next mug.
+func till_free() -> float:
+	return maxf((1.0 - _can_k) * PUT_DOWN, 0.0 if _serves.is_empty() else LADLES[4] - float(_serves.t) + 0.05)
+
+
+func _over_mug() -> Vector3:
+	return (_serves.mug as Node3D).global_position + Vector3.UP * 0.128 - right() * 0.046
+
+
+func _tips(k: float) -> float:
+	return smoothstep(LADLES[1] - 0.12, LADLES[1] + 0.14, k) * (1.0 - smoothstep(LADLES[2] - 0.04, LADLES[3] + 0.04, k))
+
+
+## Where the ladle is by then: up out of the can, over in a bow, tipped, back.
+func _ladle_at(k: float) -> Transform3D:
+	var rests := can.global_transform * RidgeKit.LADLE_RESTS
+	var u := smoothstep(LADLES[0], LADLES[1], k) * (1.0 - smoothstep(LADLES[3] - 0.08, LADLES[4], k))
+	var high := can.global_position + Vector3.UP * 0.52 + right() * 0.11 + fore() * 0.05
+	var p := rests.origin * (1.0 - u) * (1.0 - u) + high * 2.0 * u * (1.0 - u) + (_serves.over as Vector3) * u * u
+	var tips := _tips(k)
+	var q := rests.basis.get_rotation_quaternion().slerp(Quaternion(Vector3.UP, yaw), smoothstep(0.0, 0.55, u))
+	return Transform3D(Basis(q) * Basis(Vector3.BACK, POURS * tips), p)
+
+
+## It stands there: his arm over his knee, and his back comes up again.
+func _hand_rests() -> void:
+	reach("r", _on_thigh, 0.55)
+
+
+func _on_thigh() -> Array:
+	var r := right()
+	var f := fore()
+	return [part("l_calf") + Vector3.UP * 0.095 - f * 0.15 + r * 0.055, (f * 0.72 - r * 0.62 + Vector3.DOWN * 0.18).normalized(), (Vector3.DOWN * 0.96 + f * 0.1).normalized(), 0.22, (r * 0.85 + Vector3.DOWN * 0.35 - f * 0.25).normalized()]
+
+
+## (His right hand doesn't let go of the can when he's done here.)
+func let_hand(s: String, secs := 0.4) -> void:
+	if s != "r" or not laden():
+		super(s, secs)
+
+
+## His fist round its handle, his thumb at the top of it.
+func _on_ladle() -> Array:
+	var l := _ladle_at(float(_serves.get("t", 0.0)))
+	var b := l.basis
+	# (his elbow comes up and out as he tips it)
+	var elbow := (Vector3.DOWN * 0.8 + right() * 0.55 - fore() * 0.15).lerp(right() + Vector3.DOWN * 0.15 - fore() * 0.25, _tips(float(_serves.get("t", 0.0))))
+	return [l * Vector3(-0.020, RidgeKit.LADLE_GRIP, -RidgeKit.LADLE_BACK), (b.z - b.y * 0.30).normalized(), b.x, 0.92, elbow.normalized()]
+
+
+func _dips(dt: float) -> void:
+	var l: Node3D = can.get_meta("ladle")
+	var pours: MeshInstance3D = l.get_meta("pours")
+	pours.visible = false
+	if _serves.is_empty():
+		return
+	var k: float = _serves.t
+	l.global_transform = _ladle_at(k)
+	var out := k > LADLES[1] + 0.03 and k < LADLES[2] + 0.02
+	if out:
+		# (from its lip down into the mug)
+		var lip := l.global_transform * Vector3(-0.035, 0.029, 0)
+		var deep := maxf(0.01, lip.y - (_serves.mug as Node3D).global_position.y - 0.07)
+		pours.global_transform = Transform3D(Basis.from_scale(Vector3(1, deep, 1)), lip + Vector3.DOWN * deep * 0.5)
+		pours.visible = true
+	(l.get_meta("soup") as Node3D).visible = k < LADLES[1] + 0.10 or k > LADLES[4] - 0.1
+	if k >= LADLES[4]:
+		l.transform = RidgeKit.LADLE_RESTS
+		_serves = {}
+		_hand_rests()
 
 
 ## Carrying it, does he still have a hand for his rifle? No.
@@ -77,9 +177,35 @@ func _free(dt: float) -> void:
 
 
 func tick(dt: float) -> void:
+	if not _serves.is_empty():
+		_serves.t = float(_serves.t) + dt
+		if float(_serves.t) < LADLES[2]:
+			_serves.over = _over_mug()
 	super(dt)
 	if can != null and dt > 0.0:
 		_carry(dt)
+		_dips(dt)
+		if _takes >= 0.0:
+			_takes -= dt
+			if _takes < 0.0:
+				_can_to = null
+				bend = false
+
+
+## Down there by the can he takes his weight from one knee to the other.
+func _standing_there(dt: float) -> void:
+	if can != null:
+		if _can_k >= 1.0 and not _stood and _takes < 0.0:
+			_stood = true
+			_hand_rests()
+	super(dt)
+	if can != null:
+		# (not with his sway: that comes after his arms, and pulls his hands off what they hold)
+		_low = move_toward(_low, IDLE_LOW + 0.035 * sin(clock * 0.6) if _serves.is_empty() else LOW, dt * (0.45 if _serves.is_empty() else 1.5))
+		rig.body._lean_want = maxf(rig.body._lean_want, _low)
+		if not _serves.is_empty():
+			_low = rig.body._lean_want
+		sway.tip_to += right() * 0.010 * sin(clock * 0.47)
 
 
 ## His right hand: round the handle, his arm nearly straight, a little out so
@@ -87,11 +213,27 @@ func tick(dt: float) -> void:
 func _on_handle() -> Array:
 	var r := right()
 	var f := fore()
+	return [_handle_at() + r * _aside + Vector3.UP * 0.01, (Vector3.DOWN * 0.9 + f * 0.25 - r * 0.18).normalized(), (-r * 0.95 + Vector3.DOWN * 0.15).normalized(), 0.94, (r * 0.25 - f * 0.9 + Vector3.DOWN * 0.1).normalized()]
+
+
+func _handle_at() -> Vector3:
 	var v := clampf(speed / WALK, 0.0, 1.4)
-	var hang := pos + r * 0.275 + Vector3.UP * (0.775 + 0.010 * v * sin(_stride * 2.0)) + f * (0.035 + 0.045 * v * sin(_stride))
+	var low_ := TrooperRig.ease(_k)
+	var hang := pos + right() * 0.275 + Vector3.UP * (0.775 - 0.27 * low_ + 0.010 * v * sin(_stride * 2.0)) + fore() * (0.035 + 0.13 * low_ + 0.045 * v * sin(_stride))
 	if _can_k > 0.0 and _can_to is Transform3D:
 		hang = hang.lerp((_can_to as Transform3D) * Vector3(0, HANDLE, 0), TrooperRig.ease(_can_k))
-	return [hang + Vector3.UP * 0.01, (Vector3.DOWN * 0.9 + f * 0.25 - r * 0.18).normalized(), (-r * 0.95 + Vector3.DOWN * 0.15).normalized(), 0.94, (r * 0.25 - f * 0.9 + Vector3.DOWN * 0.1).normalized()]
+	return hang
+
+
+## How far to the side the can has to go so that it doesn't get into his right
+## thigh: metres.
+func _off_his_leg() -> float:
+	var foot := _handle_at() - Vector3.UP * HANDLE
+	var p := Geometry3D.get_closest_points_between_segments(part("r_thigh"), part("r_calf"), foot, foot + Vector3.UP * 0.24)
+	var off := p[1] - p[0]
+	var clear := lerpf(0.17, CLEAR_OF, TrooperRig.ease(_k))
+	var past := clear * clear - off.length_squared()
+	return sqrt(pow(off.dot(right()), 2.0) + past) - off.dot(right()) if past > 0.0 else 0.0
 
 
 ## The other swings by his side as he walks, out a little further against the weight.
@@ -107,7 +249,8 @@ func _free_arm() -> Array:
 
 
 func _carry(dt: float) -> void:
-	_can_k = move_toward(_can_k, 1.0 if _can_to is Transform3D else 0.0, dt / 0.55)
+	_can_k = move_toward(_can_k, 1.0 if _can_to is Transform3D else 0.0, dt / PUT_DOWN)
+	_aside = lerpf(_aside, _off_his_leg(), 1.0 - exp(-12.0 * dt))
 	var acc := (vel - _was_v) / dt
 	_was_v = vel
 	var to := Vector2(acc.dot(fore()), acc.dot(right())) * -0.028 + Vector2(0.05 * sin(_stride + 0.7), 0.03 * sin(_stride * 0.5)) * clampf(speed / WALK, 0.0, 1.2)
@@ -115,7 +258,7 @@ func _carry(dt: float) -> void:
 	_dangle += _dangle_v * dt
 	_dangle = _dangle.limit_length(0.42)
 	var grip := part("r_palm")
-	var b := Basis(Vector3.UP, yaw + PI * 0.5) * Basis(Vector3.RIGHT, 0.0)
+	var b := Basis(Vector3.UP, yaw - PI * 0.5)           # (the ladle on the side away from his leg)
 	b = Basis(right(), _dangle.x) * Basis(fore(), _dangle.y) * b
 	var hangs := Transform3D(b, grip - b.y * HANDLE)
 	if _can_k > 0.0 and _can_to is Transform3D:
@@ -129,7 +272,7 @@ func _on_it(s: String, how: Dictionary) -> Array:
 		if s == "r":
 			return _on_handle()
 		# (his left on his own knee)
-		return [part("l_calf") + Vector3.UP * 0.07 + fore() * 0.05, (fore() * 0.8 + right() * 0.45 + Vector3.DOWN * 0.25).normalized(), (Vector3.DOWN * 0.95 - fore() * 0.1).normalized(), 0.25, (-right() * 0.8 - fore() * 0.4).normalized()]
+		return [part("l_calf") + Vector3.UP * 0.075 - fore() * 0.045, (fore() * 0.8 + right() * 0.45 + Vector3.DOWN * 0.25).normalized(), (Vector3.DOWN * 0.95 - fore() * 0.1).normalized(), 0.25, (-right() * 0.8 - fore() * 0.4).normalized()]
 	return super(s, how)
 
 

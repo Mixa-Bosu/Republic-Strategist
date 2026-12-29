@@ -1978,6 +1978,8 @@ static func animate(info: Dictionary, t: float) -> void:
 		var e := float(p.base) + float(p.amp) * sin(t * float(p.speed))
 		if p.has("light"):
 			(p.light as Light3D).light_energy = e
+		elif p.mat is ShaderMaterial:
+			(p.mat as ShaderMaterial).set_shader_parameter("energy", e)
 		elif (p.mat as BaseMaterial3D).emission_enabled:
 			(p.mat as BaseMaterial3D).emission_energy_multiplier = e
 		else:

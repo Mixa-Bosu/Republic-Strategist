@@ -148,8 +148,8 @@ static var _bare: Array = []         # the paint they come in: let go of, the ne
 ## The training paint, as worn as they are here and in bands you can tell from
 ## the line.
 static func paint(d: DroidRig) -> void:
+	_layers(d)
 	for m: MeshInstance3D in d.find_children("*", "MeshInstance3D", true, false):
-		m.layers = 1 << (RangeRoom.LAYER - 1)
 		for s in m.mesh.get_surface_count():
 			var old := m.get_surface_override_material(s) as StandardMaterial3D
 			if old == null or old.albedo_texture == null:
@@ -167,6 +167,13 @@ static func paint(d: DroidRig) -> void:
 					_paints[k] = n
 					_bare.append(old.albedo_texture)
 				m.set_surface_override_material(s, _paints[k])
+
+
+## Lit by the lamp that is only for droids, not by those of the lanes: white
+## armour burns out right under one.
+static func _layers(n: Node) -> void:
+	for v: VisualInstance3D in n.find_children("*", "VisualInstance3D", true, false):
+		v.layers = 1 << (RangeDown.DROID_LAYER - 1)
 
 
 ## A droid of that kind for this trolley: the one it had before, mended.
@@ -466,7 +473,7 @@ func _breaks(c: Cart, way: Vector3, power: float, hit: Dictionary) -> void:
 	if w == null:
 		return
 	_knocks(w, hall.global_basis * way, hit)
-	RoomDressing._set_layer(w, RangeRoom.LAYER)
+	_layers(w)
 	c.wreck = w
 	c.rig.visible = false
 	c.rig.process_mode = Node.PROCESS_MODE_DISABLED
@@ -525,7 +532,10 @@ func _ground(x: float, z: float) -> float:
 	return hall.global_position.y + 0.03
 
 
-## The pieces go home with their trolley: it drags them along by a magnet.
+const OVER := 1.08               # from there on a piece lies behind a low wall, or in it
+
+## The pieces go home with their trolley: it drags them along by a magnet, and
+## over the low wall if that's in the way.
 func _hauls(c: Cart, delta: float) -> void:
 	c.wreck._t = minf(c.wreck._t, 1.0)
 	var on := c.node.global_position
@@ -534,6 +544,10 @@ func _hauls(c: Cart, delta: float) -> void:
 		b.sleeping = false
 		var off := b.global_position - on
 		var want := Vector3(clampf(-off.x * 2.4, -2.5, 2.5), b.linear_velocity.y, c.v + clampf((clampf(off.z, -0.75, 0.45) - off.z) * 5.0, -4.0, 4.0))
+		var x := hall.to_local(b.global_position).x - position.x
+		if absf(x) > OVER:
+			var up := b.global_position.y - hall.global_position.y > RangeDown.HIGH + 0.16
+			want = Vector3(-signf(x) * 3.5 if up else 0.0, 1.4 if up else 4.2, want.z)
 		var k := 1.0 - exp(-7.0 * delta)
 		b.linear_velocity = b.linear_velocity.lerp(want, k)
 		b.angular_velocity = b.angular_velocity.lerp(Vector3.ZERO, k * 0.35)

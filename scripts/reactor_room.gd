@@ -76,8 +76,8 @@ static func build(deck: Node3D, back: float, info: Dictionary) -> void:
 	_desk(root, deck, info, trim, dark)
 
 	# --- light: the core's own, amber work lamps, a cool one at the door
-	var heart := ShipKit.lamp(root, CORE + Vector3(0, 0.9, 0), GLOW, 2.6, 8.5, false)
-	info.pulses.append({"light": heart, "base": 2.6, "amp": 0.35, "speed": 1.7})
+	var heart := ShipKit.lamp(root, CORE + Vector3(0, 0.9, 0), GLOW, 3.0, 11.0, false)
+	info.pulses.append({"light": heart, "base": 3.0, "amp": 0.55, "speed": 1.7})
 	ShipKit.lamp(root, CORE + Vector3(0, 7.0, 0), Color("bfe6ff"), 1.8, 8.0, false)
 	for e in [[Vector3(X.x + 1.6, 4.0, Z.x + 2.2), Color("ffb877"), 2.4, 8.5, true], [Vector3(X.y - 1.6, 4.0, Z.y - 2.2), Color("ffb877"), 2.4, 8.5, true],
 			[Vector3(X.x + 1.6, 3.2, Z.y - 2.4), Color("9fc4e8"), 1.3, 6.5, false], [Vector3(X.y - 1.7, 3.0, Z.x + 2.0), Color("dfe9ff"), 1.5, 6.0, false]]:
@@ -113,16 +113,7 @@ static func _core(root: Node3D, info: Dictionary, trim: Material, dark: Material
 	ShipKit.put(root, "Platform_Round1", CORE + Vector3(0, 0.03, 0), 0.0, Vector3(1.02, 1.6, 1.02), "engine_deck")
 	var core := ShipKit.prop(root, "reactor", "Core", CORE + Vector3(0, 0.2, 0), 0.35)
 	if core:
-		for mi in core.find_children("*", "MeshInstance3D", true, false):
-			for s in (mi as MeshInstance3D).mesh.get_surface_count():
-				var m := mi.get_active_material(s) as BaseMaterial3D
-				if m and m.resource_name.begins_with("LIGHT"):
-					var c := m.duplicate() as BaseMaterial3D
-					c.emission_enabled = true
-					c.emission = GLOW
-					c.emission_energy_multiplier = 3.0
-					mi.set_surface_override_material(s, c)
-					info.pulses.append({"mat": c, "base": 3.0, "amp": 1.0, "speed": 1.7})
+		ReactorPaint.core(core, info, GLOW)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, CORE), Vector3(RAIL_R * 1.9, 0, RAIL_R * 1.1))
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, CORE), Vector3(RAIL_R * 1.1, 0, RAIL_R * 1.9))
 	RoomDressing._solid(info, Transform3D(Basis(Vector3.UP, PI / 4.0), CORE), Vector3(RAIL_R * 1.9, 0, RAIL_R * 1.1))
@@ -176,9 +167,10 @@ static func _gallery(root: Node3D, trim: Material, dark: Material) -> void:
 ## The plant round the walls: two generators, server cabinets, pipes.
 static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 	for at in [Vector3(X.x + 1.75, 0, Z.y - 1.6), Vector3(X.y - 1.75, 0, Z.y - 1.6)]:
-		var gen := ShipKit.prop(root, "generator", "Generator", at, 0.4, Color(1.5, 1.5, 1.5))
+		var gen := ShipKit.prop(root, "coil_tower", "Tower", at, 0.4)
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, at), Vector3(2.0, 0, 2.0))
 		if gen != null:
+			ReactorPaint.tower(gen, info, GLOW)
 			RoomDressing._stands(info, gen.transform, Vector2(EnvProps.size_of(gen).x, EnvProps.size_of(gen).z) * 0.94)
 		ShipKit.lamp(root, at + Vector3(0, 1.8, -1.3), GLOW, 0.7, 2.6, false)
 	for e in [["ServerA", Z.x + 2.6], ["ServerB", Z.x + 4.7]]:
@@ -198,7 +190,7 @@ static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 	for e in pipes:
 		var at: Vector3 = e[1]
 		var wall := Vector3(X.y - at.x, 0, 0) if at.x > X.y - 1.0 else (Vector3(X.x - at.x, 0, 0) if at.x < X.x + 1.0 else Vector3(0, 0, Z.x - at.z))
-		ShipKit.pipe_run(root, String(e[0]), at, float(e[2]), Color(1.5, 1.5, 1.5), float(e[3]), wall)
+		ShipKit.pipe_run(root, String(e[0]), at, float(e[2]), Color.WHITE, float(e[3]), wall, true)
 	# ("Why's there a bandage on my coolant pipe?" Plasma put it on. It's holding.)
 	EmptyBeds.bandage(root, Vector3(X.y - 0.35, 1.86, Z.x + 4.85), Vector3(X.y - 0.35, 1.86, Z.x + 5.3), 0.122)
 	for k in 4:
@@ -210,7 +202,7 @@ static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 		cm.bottom_radius = 0.2
 		cm.height = 5.2
 		duct.mesh = cm
-		duct.material_override = Models.mat(Color("6d7278") if k % 2 == 0 else Color("7a4430"), 0.5, 0.45)
+		duct.material_override = ShipKit.metal(Color("7c838a") if k % 2 == 0 else Color("7f4a34"), 0.35, 0.5)
 		duct.basis = Basis(Quaternion(Vector3.UP, dir))
 		duct.position = CORE + Vector3(0, 6.75, 0) + dir * 3.2
 		root.add_child(duct)
@@ -232,7 +224,7 @@ static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 	km.bottom_radius = 0.62
 	km.height = 1.75
 	crown.mesh = km
-	crown.material_override = Models.mat(Color("3a4048"), 0.5, 0.45)
+	crown.material_override = ShipKit.metal(Color("4c545d"), 0.35, 0.5)
 	crown.position = CORE + Vector3(0, 7.1, 0)
 	root.add_child(crown)
 	# Tool chest and spares by the door.

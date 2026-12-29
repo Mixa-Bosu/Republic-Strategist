@@ -15,6 +15,7 @@ const FAR := Vector3(0.0, -66.0, -344.0)     ## the middle of their yard
 const HUB := Vector3(-20.0, 0.0, -10.0)       ## and the hub in it
 const HUB_SIZE := Vector3(34.0, 17.0, 24.0)
 const HUB_HITS := 3
+const TOWER := Vector3(12.0, 0.0, -4.0)     ## where the tower stood
 const LEDGE := 4.5
 const PLINTH := 1.15                 ## how high the gun stands over the snow: they have to see into the valley
 
@@ -29,6 +30,7 @@ var hub_left := HUB_HITS
 var route := PackedVector3Array()
 var blocks: Array = []               ## [AABB]: what a shell goes off against over there
 var smokes: Array = []
+var stump: Node3D                    ## what is left of the tower, but for its foot
 var fx: BattleFx
 var _lit := false
 var _rough := FastNoiseLite.new()
@@ -346,12 +348,15 @@ func _hub(c: Node3D) -> void:
 
 ## Team A's work: the tower went straight down, floor on floor. What is left:
 ## its foot, four legs broken off at different heights, and the heap between them.
-func _stump(c: Node3D) -> void:
-	var at := Vector3(34.0, 0, -4.0) + Vector3(-22.0, 0, 0)
+func _stump(yard: Node3D) -> void:
+	var at := TOWER
 	var k := CompoundKit.Kit.new()
 	k.level(0.0, 4.0)
 	k.post(at, [[7.0, 7.0, -1.0, steel("trim"), 0.6, 0.0], [6.4, 6.4, 2.0, steel("wall"), 0.2, 0.0], [5.0, 5.0, 6.0, steel("wall"), 0.0, 0.0], [5.4, 5.4, 7.0, steel("trim"), 1.0, 0.0], [5.4, 5.4, 8.0, steel("trim"), 0.0, 0.0]], 1.2)
-	k.commit(c)
+	k.commit(yard)
+	stump = Node3D.new()
+	yard.add_child(stump)
+	var c := stump
 	var iron := worn(Color("4c535c"), 2.6, 0.9, 0.6, 0.35, 0.0)
 	var legs := [[-1.0, 1.0, 15.0, Vector3(-0.9, 0, 0.7)], [1.0, 1.0, 20.5, Vector3(1.6, 0, 0.4)], [1.0, -1.0, 13.0, Vector3(0.6, 0, -1.4)], [-1.0, -1.0, 26.0, Vector3(1.2, 0, 0.6)]]
 	for e in legs:
