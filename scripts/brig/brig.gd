@@ -9,8 +9,8 @@ extends RefCounted
 ##   working   two of those police fit for duty. Only then can anybody be taken
 ##             alive: a living admiral or the Emberwake's captain (Game.
 ##             prize_problem), General Renn (Cold.problem)
-##   cells     CELLS, one for each of the people there are to catch. Droid
-##             admirals leave a memory core and need none
+##   cells     CELLS, and UPSTAIRS more with a second floor (upgrade "floor").
+##             Droid admirals leave a memory core and need none
 ##
 ## A tracker campaign has the figures you own and no others. With no police
 ## among them and nobody who could be trained, two of the Coruscant Guard stand
@@ -19,6 +19,7 @@ extends RefCounted
 const DUTY := "brig"
 const LEAST := 2
 const CELLS := 7
+const UPSTAIRS := 8                 # and on its second floor
 
 
 # ================================================================ the guard
@@ -183,6 +184,10 @@ static func leave_problem(t: Dictionary, for_him := {}) -> String:
 
 # ================================================================ who sits in it
 
+static func cells() -> int:
+	return CELLS + (UPSTAIRS if has("floor") else 0)
+
+
 ## Everybody locked up in it: [{id, name, who, kind, cell}], by cell (from 0).
 ## kind: "admiral" (Game.prisoners; you decide what becomes of him), "captain"
 ## (Teske of the Emberwake), "general" (Renn)
@@ -221,7 +226,7 @@ static func _give_cells(all: Array) -> void:
 			now[e.id] = CELLS / 2
 		elif had.has(e.id):
 			now[e.id] = int(had[e.id])
-	for i in [2, 4, 1, 5, 0, 6, 3]:
+	for i in [2, 4, 1, 5, 0, 6, 3] + (range(CELLS, cells()) as Array):
 		for e in all:
 			if not now.has(e.id) and not i in now.values():
 				now[e.id] = i
@@ -239,9 +244,13 @@ static func _give_cells(all: Array) -> void:
 ##   interview   a prisoner handed to Intelligence gives up one more world
 ##   tag         the admirals you've ransomed (Game.flags.brig_tags = [admiral id])
 ##               show on the galaxy map
+##   floor       cells 8 to 15 (BrigUpper). Vale draws it up first (Research,
+##               "brig_floor"), then whoever shows you round has the plans for you
+##               (BrigTour.weave, Game.flags.brig_plans)
 const UPGRADES := {
 	"interview": {"name": "Interview room", "icon": "eye", "credits": 300, "about": "Prisoner handed to Intelligence: +1 world"},
 	"tag": {"name": "Tracking tag", "icon": "target", "credits": 250, "about": "Ransomed admirals: shown on the galaxy map"},
+	"floor": {"name": "Second floor", "icon": "up", "credits": 600, "about": "Cells: 15 instead of 7"},
 }
 const WORLDS := 3
 
@@ -255,12 +264,46 @@ static func up_open() -> bool:
 	return BrigTour.done() or not (Game.flags.get("brig_up", []) as Array).is_empty()
 
 
+## Is the second floor drawn up?
+static func plans() -> bool:
+	return Game.lab != null and Game.lab.has_perk("brig_floor")
+
+
+## Do they still wait for your word on it? (The two who stand in just do it.)
+static func plans_due() -> bool:
+	return Game.phase == "campaign" and plans() and not has("floor") and not lent() and BrigTour.done() and not bool(Game.flags.get("brig_plans", false))
+
+
+## You've told them to go ahead.
+static func go_ahead() -> void:
+	Game.flags["brig_plans"] = true
+	Game._log("Brig: second floor, %d credits at your console" % UPGRADES.floor.credits)
+	Game.queue_save()
+	Game.changed.emit()
+
+
+## What has to happen before it's for sale at all ("" = nothing).
+static func up_first(id: String) -> String:
+	if id != "floor" or has(id):
+		return ""
+	if not plans():
+		return "Research: %s" % Research.perk_project("brig_floor")
+	if not BrigTour.done():
+		return "Guided tour: not done"
+	if plans_due():
+		return "Plans: %s" % Cast.short_of(BrigTour.guide()) if BrigTour.open() else problem()
+	return ""
+
+
 ## Why it can't be bought now ("" = it can).
 static func up_problem(id: String) -> String:
 	if has(id):
 		return "Installed"
 	if not up_open():
 		return "Guided tour: not done"
+	var first := up_first(id)
+	if first != "":
+		return first
 	if int(Game.credits[Game.REPUBLIC]) < int(UPGRADES[id].credits):
 		return "Credits: %d/%d" % [Game.credits[Game.REPUBLIC], UPGRADES[id].credits]
 	return ""

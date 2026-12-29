@@ -15,11 +15,13 @@ const LONG := 7.0             # metres of it he can see down
 const ROOM := 1.0             # a wider bit in it, shorter than this, is no place to get by
 const LINE := 1.15            # and how far before a stop at the counter
 const TIRED := 9.0            # seconds he waits before he's had enough
+const AGAIN := 0.15           # metres he walks before that's worked out again
 const NEAR := 0.45            # nearer than this to somebody who stands there isn't past him
 
 var crew: CrewWalk
 var _narrow := {}             # CrewPaths -> {cell: is there only room for one}
 var _seen := {}               # id -> what is ahead of him: {from, inside, points, ways}
+var _kept := {}               # id -> [his way, how far along it he was, what was ahead of him there]
 var _waits := {}              # id -> seconds he has waited
 var _beside := {}             # id -> how far to the side of his way he waits
 var _shut := {}               # id -> how often he couldn't get anywhere
@@ -61,7 +63,16 @@ func narrow(plan: CrewPaths, p: Vector2) -> bool:
 func _ahead(m: CrewWalk.Man) -> Dictionary:
 	if m.leg != "" or not m.doing in [CrewWalk.WALK, CrewWalk.TURN, CrewWalk.RISE] or m.gone >= m.total - 0.05:
 		return {}
-	return _stretch(crew._plans[m.deck], m.way, m.gone, m.total)
+	var was: Array = _kept.get(m.id, [])
+	if was.is_empty() or m.gone < was[1] or m.gone > was[1] + AGAIN or m.way != was[0]:
+		was = [m.way, m.gone, _stretch(crew._plans[m.deck], m.way, m.gone, m.total)]
+		_kept[m.id] = was
+	if (was[2] as Dictionary).is_empty():
+		return {}
+	var now: Dictionary = (was[2] as Dictionary).duplicate()
+	now.from = maxf(0.0, float(now.from) - (m.gone - float(was[1])))
+	now.inside = now.inside or now.from < 0.1
+	return now
 
 
 ## The first narrow stretch of a way from `gone` on: {from: how far it is,
@@ -83,14 +94,16 @@ func _stretch(plan: CrewPaths, way: PackedVector2Array, gone: float, total: floa
 				break
 		if tight or not points.is_empty():
 			points.append(p)
-			ways.append((CrewPaths.smooth(way, minf(at + 0.2, total), total) - CrewPaths.smooth(way, maxf(at - 0.05, 0.0), total)).normalized())
 		at += 0.2
 	for i in roundi(wide / 0.2):      # (what is left of the wider bit at its end)
 		if points.size() > 1:
 			points.remove_at(points.size() - 1)
-			ways.remove_at(ways.size() - 1)
 	if points.is_empty():
 		return {}
+	for i in points.size() - 1:
+		ways.append((points[i + 1] - points[i]).normalized())
+	var end := gone + from + 0.2 * (points.size() - 1)
+	ways.append((CrewPaths.smooth(way, minf(end + 0.2, total), total) - CrewPaths.smooth(way, maxf(end - 0.05, 0.0), total)).normalized())
 	var inside := from < 0.1
 	var back := 0.2
 	while not inside and from + back < ROOM and gone - back > 0.0:      # (or in a wider bit of one)

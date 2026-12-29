@@ -8,14 +8,16 @@ extends MultiMeshInstance3D
 ##   shade.keep(rig, 0.0, 1.0)                    every frame: his floor's height, how dark
 ##   shade.keep(rig, 0.0, 1.0, CrewShade.DAIS)    in a room with a raised floor in it
 
-const MOST := 40              # men
+const MOST := 48              # men
 const EACH := 4               # spots a man has: under him, the same on the raised floor, two boots
 const FLOATS := 16            # a spot in the buffer: 12 of its transform, 4 of its colour
 const UP := 0.021             # metres over the floor (its painted lines are 12 mm, RoomDressing's own shade 17)
 const BOOT := Vector2(0.215, 0.33)     # metres from the middle of a boot to where its spot ends
 const BODY := Vector2(0.60, 0.52)      # and of his body's, across him and front to back
 const DARK := [0.40, 0.62]    # under his body, under a boot
-enum {FLAT, DAIS, PIT}        # what else there is to stand on: the war room's raised floor, the brig's platform and its steps
+enum {FLAT, DAIS, PIT, TALL}  # what else there is to stand on: the war room's raised floor, the brig's platform and its steps, and with its second floor
+const GALLERY := 4.0          # what a spot in the brig lies on (_lies): its second floor
+const STAIRS := 8.0           # ... or the stairs, and which step of them
 
 const SHADER := "
 shader_type spatial;
@@ -25,10 +27,13 @@ uniform float much = 1.0;
 uniform vec3 col;
 uniform vec4 pit;              // the brig: its platform's middle (x, z), and which way its steps go down
 uniform vec3 steps;            // its radius, half as wide as the steps, how deep each is
+uniform vec4 stairs;           // the way up to its second floor: from and to the side of the middle, where it begins, how deep a step is
+uniform vec3 above;            // where the floor up there is open over the stairs: from, to; and how far out its edge is
 varying vec2 at;
 // COLOR.r: it lies on the raised floor. That is dished: up a little towards its rim and down
 // again before it (metres; Platform_Round1 in RoomDressing._dais), and the spot ends where it does.
 // COLOR.g: it lies in the brig, COLOR.b thirds of the platform's height up, and is seen on what is that high.
+// COLOR.b 4 is the second floor, 8 and more a step of the stairs.
 float level(vec2 p) {
 	vec2 q = p - pit.xy;
 	float down = dot(q, pit.zw);
@@ -40,6 +45,20 @@ float level(vec2 p) {
 	}
 	return clamp(2.0 - floor((down - steps.x) / steps.z), 0.0, 2.0);
 }
+bool off(vec2 p, float on) {
+	if (on < 3.5) {
+		return abs(level(p) - on) > 0.5;
+	}
+	vec2 q = p - pit.xy;
+	float down = dot(q, pit.zw);
+	float side = q.y * pit.z - q.x * pit.w;
+	bool there = side > stairs.x && side < stairs.y;
+	if (on > 7.5) {
+		return !there || abs(floor((down - stairs.z) / stairs.w) + 9.0 - on) > 0.5;
+	}
+	vec2 a = abs(q);
+	return max(max(a.x, a.y), (a.x + a.y) * 0.70710678) < above.z || (there && down > above.x && down < above.y);
+}
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	float r = length(at);
@@ -49,7 +68,7 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float in_ = max(0.0, 1.0 - dot(p, p));
 	float cut = mix(1.0, 1.0 - smoothstep(edge - 0.04, edge, length(at)), COLOR.r);
-	if (COLOR.g > 0.5 && abs(level(at) - COLOR.b) > 0.5) {
+	if (COLOR.g > 0.5 && off(at, COLOR.b)) {
 		cut = 0.0;
 	}
 	ALBEDO = col;
@@ -90,13 +109,15 @@ static func material() -> ShaderMaterial:
 		_mat.set_shader_parameter("edge", RoomDressing.DAIS_R)
 		_mat.set_shader_parameter("col", Vector3(ShipShade.COL.r, ShipShade.COL.g, ShipShade.COL.b))
 		_mat.set_shader_parameter("steps", Vector3(BrigRoom.DECK_R + 0.04, BrigRoom.STEPS_W, BrigRoom.STEP))
+		_mat.set_shader_parameter("stairs", Vector4(BrigUpper.STAIRS.x, BrigUpper.STAIRS.y, -BrigUpper.LOW, BrigUpper.TREAD))
+		_mat.set_shader_parameter("above", Vector3(-BrigUpper.OVER, -BrigUpper.HIGH, BrigRoom.R - 0.18))
 		_mat.render_priority = -10       # (glass and light in the air go over it)
 	return _mat
 
 
-## Which of the raised floors that room has.
-static func raised(room: String) -> int:
-	return DAIS if room == "war" else (PIT if room == "brig" else FLAT)
+## Which of the raised floors that room has. `two`: the brig has its second one.
+static func raised(room: String, two := false) -> int:
+	return DAIS if room == "war" else ((TALL if two else PIT) if room == "brig" else FLAT)
 
 
 func _init() -> void:
@@ -142,7 +163,7 @@ func keep(rig: TrooperRig, floor_y: float, dark := 1.0, on := FLAT) -> void:
 	u.floor_y = floor_y
 	u.dark = dark
 	u.on = on
-	if on == PIT and _pit != brig:
+	if on >= PIT and _pit != brig:
 		_pit = brig
 		var mid := brig * BrigRoom.MID
 		var down := brig.basis * Vector3.FORWARD
@@ -181,7 +202,7 @@ func _lie(u: Under) -> void:
 		var f: Array = u.feet[i]
 		var ankle := (to * u.sk.get_bone_global_pose(f[0])).origin
 		var toe := (to * u.sk.get_bone_global_pose(f[1])).origin
-		var y := _floor(u, ankle)
+		var y := _floor(u, ankle if u.on != TALL else (ankle + toe) / 2.0)
 		var h0 := ankle.y - y - float(f[2])
 		var h1 := toe.y - y - float(f[3])
 		low = minf(low, minf(h0, h1))
@@ -209,10 +230,17 @@ func _lie(u: Under) -> void:
 	var z := Vector3(0, 0, sqrt(maxf(zz - l1 * l1, 0.0001)))
 	var dark: float = DARK[0] * u.dark * (1.0 - smoothstep(0.06, 0.45, low))
 	var at := Vector3(mid.x, u.floor_y + UP, mid.z)
-	if u.on == PIT:
-		var up := _floor(u, mid) - u.floor_y
+	var over := _floor(u, mid) - u.floor_y
+	if u.on == TALL and (over > BrigUpper.UP - 0.1 or _on_stairs(mid)):
+		# (on the stairs only his boots have theirs)
+		var there := _in_brig(mid)
+		var way := minf(BrigUpper.LOW - there.y, there.y - BrigUpper.HIGH) if over < BrigUpper.UP - 0.1 else 0.0
+		var high := maxf(over, BrigUpper.UP) if over > BrigUpper.UP / 2.0 else 0.0
+		_spot(u, 0, x, z, at + Vector3(0, high, 0), dark * (1.0 - smoothstep(0.0, 0.3, way)), Vector3(0, 1, GALLERY if high > 0.0 else 0.0))
+		_spot(u, 1, x, z, at, 0.0, Vector3.ZERO)
+	elif u.on >= PIT:
 		_spot(u, 0, x, z, at, dark, Vector3(0, 1, 0))
-		_spot(u, 1, x, z, at + Vector3(0, up, 0), dark * _on_step(mid) if up > 0.01 else 0.0, _lies(u, up))
+		_spot(u, 1, x, z, at + Vector3(0, over, 0), dark * _on_step(mid) if over > 0.01 else 0.0, _lies(u, over, mid))
 	else:
 		var far := Vector2(mid.x, mid.z).length() if u.on == DAIS else 99.0
 		_spot(u, 0, x, z, at, dark if far > RoomDressing.DAIS_R - 0.7 else 0.0, Vector3.ZERO)
@@ -220,20 +248,34 @@ func _lie(u: Under) -> void:
 	_new = true
 
 
-## What the shader is told of a spot that lies `up` metres over the deck (COLOR).
-static func _lies(u: Under, up: float) -> Vector3:
-	if u.on == PIT:
+## What the shader is told of a spot that lies `up` metres over the deck at `p` (COLOR).
+func _lies(u: Under, up: float, p: Vector3) -> Vector3:
+	if u.on == TALL and up > BrigUpper.UP - 0.1:
+		return Vector3(0, 1, GALLERY)
+	if u.on == TALL and _on_stairs(p):
+		return Vector3(0, 1, STAIRS + roundf(up / BrigUpper.RISE))
+	if u.on >= PIT:
 		return Vector3(0, 1, roundf(up / BrigRoom.HIGH * 3.0))
 	return Vector3(1, 0, 0) if up > 0.01 else Vector3.ZERO
+
+
+## From the middle of the brig's platform, as BrigRoom has it.
+func _in_brig(p: Vector3) -> Vector2:
+	var l := brig.affine_inverse() * p - BrigRoom.MID
+	return Vector2(l.x, l.z)
+
+
+func _on_stairs(p: Vector3) -> bool:
+	return BrigUpper.on_stairs(_in_brig(p))
 
 
 ## 0 to 1: how much of his body is over that one step (as he goes on to the next
 ## his spot goes with him, and would jump).
 func _on_step(p: Vector3) -> float:
-	var l := brig.affine_inverse() * p - BrigRoom.MID
-	if -l.z < BrigRoom.DECK_R - 0.1 or absf(l.x) > BrigRoom.STEPS_W:
+	var l := _in_brig(p)
+	if -l.y < BrigRoom.DECK_R - 0.1 or absf(l.x) > BrigRoom.STEPS_W:
 		return 1.0
-	var d := (-l.z - BrigRoom.DECK_R - 0.04) / BrigRoom.STEP
+	var d := (-l.y - BrigRoom.DECK_R - 0.04) / BrigRoom.STEP
 	return smoothstep(0.0, 0.3, absf(d - roundf(d)))
 
 
@@ -257,7 +299,7 @@ func _boot(u: Under, i: int, ankle: Vector3, toe: Vector3, y: float, h0: float, 
 	var long := lerpf(0.72, 1.0, clampf(minf(on0, on1), 0.0, 1.0))
 	var dark: float = DARK[1] * u.dark * maxf(on0, on1)
 	var up := y - u.floor_y
-	_spot(u, i, Vector3(way.z, 0, -way.x) * BOOT.x * wide, way * BOOT.y * wide * long, Vector3(at.x, u.floor_y + UP + 0.001 * i + (up if u.on == PIT else 0.0), at.z), dark, _lies(u, up))
+	_spot(u, i, Vector3(way.z, 0, -way.x) * BOOT.x * wide, way * BOOT.y * wide * long, Vector3(at.x, u.floor_y + UP + 0.001 * i + (up if u.on >= PIT else 0.0), at.z), dark, _lies(u, up, (ankle + toe) / 2.0))
 
 
 func _floor(u: Under, p: Vector3) -> float:
@@ -266,7 +308,12 @@ func _floor(u: Under, p: Vector3) -> float:
 			return u.floor_y + RoomDressing.floor_at(Vector2(p.x, p.z))
 		PIT:
 			var l := brig.affine_inverse() * p
-			return u.floor_y + BrigRoom.floor_at(Vector2(l.x, l.z))
+			return u.floor_y + BrigRoom.floor_at(Vector2(l.x, l.z), 0.0, false)
+		TALL:
+			var l := brig.affine_inverse() * p
+			var high := u.rig.global_position.y - u.floor_y
+			var up := BrigUpper.step_at(_in_brig(p), high)
+			return u.floor_y + (up if not is_nan(up) else BrigRoom.floor_at(Vector2(l.x, l.z), high, false))
 	return u.floor_y
 
 

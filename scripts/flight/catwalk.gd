@@ -63,8 +63,7 @@ func set_up(yes: bool) -> void:
 	else:
 		w.walls = h.walls
 		w.boxes = h.boxes
-		var y := _y()
-		w.floor_at = func(_p: Vector2) -> float: return y
+		w.floor_at = room.hangar_floor
 	room._walk_obstacles()
 
 

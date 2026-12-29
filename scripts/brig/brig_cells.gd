@@ -49,7 +49,8 @@ func _init(room: Dictionary, solid: Array) -> void:
 		_hit.append(0.0)
 		_hum.append(null)
 		_power.append(1.0)
-		boxes.append(r.box)
+		if r.has("box"):      # (not upstairs in a scene: BrigSet)
+			boxes.append(r.box)
 	for i in rows.size():
 		_show(i)
 
@@ -114,7 +115,7 @@ func warm(on: bool) -> void:
 ## Where a prisoner stands: behind his shield, looking out.
 func stand(i: int) -> Transform3D:
 	var x: Transform3D = rows[i].x
-	return Transform3D(x.basis * Basis(Vector3.UP, PI), x * Vector3(0, 0.058, BrigRoom.STAND))
+	return Transform3D(x.basis * Basis(Vector3.UP, PI), x * Vector3(0, BrigRoom.SILL, BrigRoom.STAND))
 
 
 ## Or where he sits, on the bunk.
@@ -221,11 +222,13 @@ func _show(i: int) -> void:
 	(r.keys[0] as ShaderMaterial).set_shader_parameter("power", 1.25 if wide[i] else 0.28)
 	(r.keys[1] as ShaderMaterial).set_shader_parameter("power", 0.28 if wide[i] else 1.25)
 	var mode := 4 if taken else 0
-	for e in [r.screen, r.over]:
+	for e in [r.get("screen"), r.get("over"), r.get("back")]:
+		if e == null:
+			continue
 		var q := e as MeshInstance3D
 		var sm := q.material_override as ShaderMaterial
 		if sm == null:
-			sm = RoomScreens.screen_material(mode, col, float(r.n) * 1.7 + (0.0 if e == r.screen else 9.0), 1.7)
+			sm = RoomScreens.screen_material(mode, col, float(r.n) * 1.7 + (0.0 if e == r.get("screen") else 9.0), 1.7)
 			q.material_override = sm
 		sm.set_shader_parameter("mode", mode)
 		sm.set_shader_parameter("tint", col.lerp(Color.WHITE, 0.2))

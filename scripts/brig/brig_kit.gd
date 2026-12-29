@@ -193,12 +193,15 @@ static func opening(out := 0.0) -> Array:
 
 
 ## The front wall: `wide` metres of it and `high`, with the opening. `light`:
-## what the shield comes out of.
-static func front(h: RangeKit.Heap, x: Transform3D, wide: float, high: float, light: Variant) -> void:
-	var w := wide / 2.0
+## what the shield comes out of. `ends`: how far it goes to its -x and its +x where
+## that isn't half of `wide` (0 = it is).
+static func front(h: RangeKit.Heap, x: Transform3D, wide: float, high: float, light: Variant, ends := Vector2.ZERO) -> void:
 	var o := opening(0.13)
 	var mid := FRONT / 2.0
 	for s in [-1.0, 1.0]:
+		var w := ends.x if s < 0.0 else ends.y
+		if w == 0.0:
+			w = wide / 2.0
 		plate(h, x, [Vector2(s * w, 0), Vector2(s * o[6].x, 0), Vector2(s * o[5].x, o[5].y), Vector2(s * o[4].x, o[4].y), Vector2(s * o[4].x, high), Vector2(s * w, high)], mid, FRONT, WALL)
 		# a plate proud of it beside the door, with a red band
 		var jx: float = s * (w + o[6].x) / 2.0
@@ -398,8 +401,9 @@ const KEYS_Z := [-0.13, 0.03]
 
 ## The commander's own console, on its foot: a slanted desk with a screen, and the
 ## brig over it as a small hologram, every cell in its own light (`tints`, at
-## `angles`). You stand at -z. Returns its screen.
-static func command(h: RangeKit.Heap, up: Node3D, x: Transform3D, tints: Array, angles: Array) -> MeshInstance3D:
+## `angles`), a second floor over the first (`tints2`, `angles2`). You stand at -z.
+## Returns its screen.
+static func command(h: RangeKit.Heap, up: Node3D, x: Transform3D, tints: Array, angles: Array, tints2 := [], angles2 := []) -> MeshInstance3D:
 	var at := x * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)       # (+z towards you, +x to your right)
 	var side := Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT)            # (a profile, z and y, cut across it)
 	var prof := func(pts: Array, wide: float, mid: float, col: Color) -> void:
@@ -447,7 +451,43 @@ static func command(h: RangeKit.Heap, up: Node3D, x: Transform3D, tints: Array, 
 		h.add(ShipKit.box(Vector3(0.066, 0.016, 0.050)), plan * Transform3D(Basis(Vector3.UP, deg_to_rad(float(angles[i])) + PI), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0.004, 0.142)), tints[i], false)
 	for s in [-1.0, 1.0]:
 		h.add(ShipKit.box(Vector3(0.005, 0.005, 0.07)), plan * Transform3D(Basis.IDENTITY, Vector3(s * 0.034, 0.002, 0.135)), line, false)
+	if not tints2.is_empty():
+		var over := plan * Transform3D(Basis.IDENTITY, Vector3(0, 0.085, 0))
+		h.add(arc([Vector2(0.136, 0.0), Vector2(0.136, 0.005), Vector2(0.142, 0.005), Vector2(0.142, 0.0)], 22.5, 382.5, 8, true), over, line, false)
+		for i in tints2.size():
+			h.add(ShipKit.box(Vector3(0.066, 0.016, 0.050)), over * Transform3D(Basis(Vector3.UP, deg_to_rad(float(angles2[i])) + PI), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0.004, 0.176)), tints2[i], false)
 	return scr
+
+
+## The second floor's console: a drum in the middle of the platform. Every cell up
+## there has a wedge of its top, on the side the cell is on.
+const DRUM_R := 0.40
+const DRUM_TILT := 0.20               # its top falls away to the rim
+
+static func drum(h: RangeKit.Heap, x: Transform3D) -> void:
+	h.add(arc([Vector2(0.31, 0.0), Vector2(0.31, 0.05), Vector2(0.24, 0.12), Vector2(0.21, 0.30), Vector2(0.21, 0.58), Vector2(0.26, 0.76), Vector2(0.39, 0.88), Vector2(DRUM_R + 0.015, 0.92), Vector2(DRUM_R + 0.015, 0.965), Vector2(DRUM_R, 0.985)], 0, 360, 48), x, m(PLATE))
+	h.add(arc([Vector2(0.213, 0.34), Vector2(0.213, 0.40)], 0, 360, 48), x, m(RED), false)
+	h.add(arc([Vector2(0.213, 0.50), Vector2(0.213, 0.53)], 0, 360, 48), x, RoomDressing._emit(COOL, 1.2), false)
+	fine(h, arc([Vector2(DRUM_R, 0.985), Vector2(0.13, 0.985 + (DRUM_R - 0.13) * tan(DRUM_TILT))], 0, 360, 48), x, DARK, false)
+	var top := 0.985 + (DRUM_R - 0.13) * tan(DRUM_TILT)
+	h.add(arc([Vector2(0.13, top - 0.02), Vector2(0.13, top + 0.03), Vector2(0.115, top + 0.045), Vector2(0.0, top + 0.045)], 0, 360, 32), x, m(BLACK))
+	h.add(arc([Vector2(0.085, top + 0.047), Vector2(0.060, top + 0.047)], 0, 360, 32), x, RoomDressing._emit(OPEN, 1.5), false)
+	for i in 8:
+		var s := x * Transform3D(Basis(Vector3.UP, deg_to_rad(22.5 + i * 45.0)), Vector3.ZERO) * Transform3D(Basis(Vector3.RIGHT, DRUM_TILT), Vector3(0, 0.985 + (DRUM_R - 0.26) * tan(DRUM_TILT), 0.26))
+		box(h, s, Vector3(0.010, 0.012, 0.26), Vector3(0, 0.002, 0), TRIM, Basis.IDENTITY, false)
+
+
+## One wedge's two keys and the light at the rim that says how its cell is. `x`: its
+## frame, +z out to the cell. Returns the middle of it.
+static func drum_keys(h: RangeKit.Heap, x: Transform3D, light: Material, keys: Array) -> Vector3:
+	var at := func(z: float) -> Transform3D:
+		return x * Transform3D(Basis(Vector3.RIGHT, DRUM_TILT), Vector3(0, 0.985 + (DRUM_R - z) * tan(DRUM_TILT), z))
+	for i in 2:
+		var kx := 0.036 if i == 0 else -0.036
+		h.add(ShipKit.box(Vector3(0.062, 0.012, 0.062)), (at.call(0.218) as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(kx, 0.002, 0)), m(BLACK), false)
+		h.add(ShipKit.box(Vector3(0.045, 0.014, 0.045)), (at.call(0.218) as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(kx, 0.006, 0)), keys[i], false)
+	h.add(ShipKit.box(Vector3(0.22, 0.014, 0.022)), (at.call(0.380) as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0.004, 0)), light, false)
+	return (at.call(0.28) as Transform3D).origin
 
 
 ## The platform: round, `r` wide, `high`, two steps up it at -z.
@@ -466,8 +506,9 @@ static func platform(h: RangeKit.Heap, x: Transform3D, r: float, high: float) ->
 
 
 ## What hangs over it: a ring of lamps on three arms, a screen to each cell.
-## Returns the screens.
-static func crown(h: RangeKit.Heap, up: Node3D, x: Transform3D, y: float, top: float, angles: Array, r := 1.75) -> Array:
+## Returns the screens. `both`: they show it to the outside as well, for who looks
+## down on them, and it's [inside, outside].
+static func crown(h: RangeKit.Heap, up: Node3D, x: Transform3D, y: float, top: float, angles: Array, both := false, r := 1.75) -> Array:
 	h.add(arc([Vector2(r - 0.13, y), Vector2(r + 0.13, y), Vector2(r + 0.19, y + 0.07), Vector2(r + 0.19, y + 0.20), Vector2(r + 0.13, y + 0.27), Vector2(r - 0.13, y + 0.27), Vector2(r - 0.17, y + 0.20), Vector2(r - 0.17, y + 0.05), Vector2(r - 0.13, y)], 0, 360, 48), x, m(Color("3c4550")))
 	h.add(arc([Vector2(r - 0.07, y - 0.006), Vector2(r + 0.07, y - 0.006)], 0, 360, 48), x, RoomDressing._emit(COOL, 1.7), false)
 	h.add(arc([Vector2(r + 0.196, y + 0.10), Vector2(r + 0.196, y + 0.16)], 0, 360, 48), x, m(RED), false)
@@ -490,7 +531,14 @@ static func crown(h: RangeKit.Heap, up: Node3D, x: Transform3D, y: float, top: f
 		s.mesh = q
 		up.add_child(s)
 		s.transform = face
-		out.append(s)
+		if not both:
+			out.append(s)
+			continue
+		var t := s.duplicate() as MeshInstance3D
+		t.name = "Out%d" % (i + 1)
+		up.add_child(t)
+		t.transform = face * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -0.07))
+		out.append([s, t])
 	return out
 
 

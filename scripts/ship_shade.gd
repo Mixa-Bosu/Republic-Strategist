@@ -108,7 +108,8 @@ func fade(k: float) -> void:
 
 ## The brig's (BrigRoom): round its platform, under its desks and posts, along the
 ## foot of its walls and in the cells. `root` has the room where the hangar has it.
-static func brig(root: Node3D, layer: int) -> ShipShade:
+## `two`: it has its second floor.
+static func brig(root: Node3D, layer: int, two := false) -> ShipShade:
 	var spots := []
 	var R := BrigRoom.R
 	var up := BrigRoom.HIGH
@@ -117,26 +118,67 @@ static func brig(root: Node3D, layer: int) -> ShipShade:
 	spots.append_array(under(BrigRoom.out(180.0, BrigRoom.DECK_R + 0.32), Vector2(BrigRoom.STEPS_W * 2.0, 0.66), 0.7))
 	spots.append_array(under(BrigRoom.command() * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.02)), Vector2(0.96, 0.62)))
 	var edge := BrigKit.OW / 2.0 + 0.10
+	var stairs := BrigUpper.CORNER if two else INF
 	for i in 8:
 		var a := i * 45.0
-		spots.append_array(under(BrigRoom.out(a + 22.5, R / cos(PI / 8.0) - 0.16), Vector2(1.06, 0.74), 0.9))
+		if a + 22.5 != stairs:
+			spots.append_array(under(BrigRoom.out(a + 22.5, R / cos(PI / 8.0) - 0.16), Vector2(1.06, 0.74), 0.9))
 		for s: float in [-1.0, 1.0]:
-			spots.append([BrigRoom.out(a, R) * Transform3D(Basis.IDENTITY, Vector3(s * (edge + 1.75) / 2.0, 0, 0.14)), Vector2(1.75 - edge, 0.34), 0.5, 0.32])
+			if a + 22.5 != stairs or s < 0.0:
+				spots.append([BrigRoom.out(a, R) * Transform3D(Basis.IDENTITY, Vector3(s * (edge + 1.75) / 2.0, 0, 0.14)), Vector2(1.75 - edge, 0.34), 0.5, 0.32])
 	for i in BrigRoom.ANGLES.size():
 		var a: float = BrigRoom.ANGLES[i]
 		# (its foot on the platform, the side its guard stands on)
 		spots.append([BrigRoom.out(a, 1.62, up), Vector2(1.16, 0.30), 0.55, 0.26])
-		var x := BrigRoom.out(a, R, 0.058)
-		var deep := BrigKit.FRONT + BrigKit.CELL_D
-		var side := BrigRoom.bunk(i)
-		spots.append([x * Transform3D(Basis.IDENTITY, Vector3(side * (BrigKit.CELL_W / 2.0 - 0.37), 0, deep - 1.01)), Vector2(0.74, 2.03), 0.6, 0.24])
-		spots.append([x * Transform3D(Basis.IDENTITY, Vector3(-side * (BrigKit.CELL_W / 2.0 - 0.25), 0, deep - 0.52)), Vector2(0.5, 1.05), 0.55, 0.22])
+		spots.append_array(_in_cell(BrigRoom.out(a, R, 0.058), i))
 	# the passage: its walls, the scanner's two posts
 	var z0 := BrigRoom.Z0
 	var z1 := BrigRoom.MID.z - R - BrigKit.FRONT
 	for s: float in [-1.0, 1.0]:
 		spots.append([Transform3D(Basis.IDENTITY, Vector3(BrigRoom.DOOR_X + s * BrigRoom.HALF, 0, (z0 + z1) / 2.0)), Vector2(0.06, z1 - z0), 0.5, 0.36])
 		spots.append_array(under(Transform3D(Basis.IDENTITY, Vector3(BrigRoom.DOOR_X + s * (BrigRoom.HALF - 0.12), 0, (z0 + z1) / 2.0 - 0.1)), Vector2(0.46, 0.68), 0.9))
+	if two:
+		spots.append_array(_upstairs())
 	var it := lay(root, spots)
 	it.layers = layer
 	return it
+
+
+## Under a cell's bunk and its basin.
+static func _in_cell(x: Transform3D, i: int) -> Array:
+	var deep := BrigKit.FRONT + BrigKit.CELL_D
+	var side := BrigRoom.bunk(i)
+	return [[x * Transform3D(Basis.IDENTITY, Vector3(side * (BrigKit.CELL_W / 2.0 - 0.37), 0, deep - 1.01)), Vector2(0.74, 2.03), 0.6, 0.24],
+		[x * Transform3D(Basis.IDENTITY, Vector3(-side * (BrigKit.CELL_W / 2.0 - 0.25), 0, deep - 0.52)), Vector2(0.5, 1.05), 0.55, 0.22]]
+
+
+## The brig's second floor (BrigUpper): under its posts, along the foot of its walls,
+## in its cells and at the head of the stairs, and round the column on the platform.
+static func _upstairs() -> Array:
+	var spots := []
+	var U := BrigUpper.UP
+	var R := BrigUpper.R
+	var mid := BrigRoom.MID
+	var edge := BrigKit.OW / 2.0 + 0.10
+	spots.append([Transform3D(Basis.IDENTITY, mid + Vector3(0, BrigRoom.HIGH, 0)), Vector2(0.62, 0.0), 0.62, 0.12])
+	spots.append([Transform3D(Basis.IDENTITY, mid + Vector3(0, BrigRoom.HIGH, 0)), Vector2(0.72, 0.0), 0.40, 0.34])
+	for i in BrigUpper.ANGLES.size():
+		var a: float = BrigUpper.ANGLES[i]
+		if a + 22.5 != BrigUpper.CORNER:
+			spots.append_array(under(BrigRoom.out(a + 22.5, R / cos(PI / 8.0) - 0.16, U), Vector2(1.22, 0.74), 0.9))
+		for s: float in [-1.0, 1.0]:
+			var to := BrigUpper.SIDE / 2.0
+			if a == 135.0 and s > 0.0:
+				to = BrigKit.CELL_W / 2.0 + 0.12
+			elif a == 180.0 and s < 0.0:
+				to = BrigUpper.STAIRS.x
+			spots.append([BrigRoom.out(a, R, U) * Transform3D(Basis.IDENTITY, Vector3(s * (edge + to) / 2.0, 0, 0.14)), Vector2(to - edge, 0.34), 0.5, 0.32])
+		spots.append_array(_in_cell(BrigRoom.out(a, R, U + 0.058), Brig.CELLS + i))
+	var back := BrigUpper.BACK_Z
+	var x0 := BrigUpper.STAIRS.x
+	var x1 := BrigUpper.SIDE_X
+	spots.append([Transform3D(Basis.IDENTITY, mid + Vector3((x0 + x1) / 2.0, U, back)), Vector2(x1 - x0, 0.06), 0.5, 0.36])
+	spots.append([Transform3D(Basis.IDENTITY, mid + Vector3(x0, U, (back + BrigUpper.HIGH) / 2.0)), Vector2(0.06, BrigUpper.HIGH - back), 0.5, 0.36])
+	spots.append_array(under(Transform3D(Basis.IDENTITY, mid + Vector3(x1 - 0.24, U, -7.95)), Vector2(0.44, 1.86)))
+	spots.append([Transform3D(Basis.IDENTITY, mid + Vector3((x0 + BrigUpper.STAIRS.y) / 2.0, 0, BrigUpper.LOW)), Vector2(BrigUpper.STAIRS.y - x0, 0.04), 0.5, 0.26])
+	return spots

@@ -2,6 +2,15 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.255 (Dec 30): The brig's second floor
+- **Eight more cells, fifteen in all.** Stairs beside the way in go up to a gallery that runs all the way round the room, with cells 8 to 15 on it, over the ones downstairs. You can walk up there and look down on the platform.
+- **How you get it:** the new project "Two-storey brig" (research, Systems: 5 hours, 400 credits, 40 supplies), then a word with whoever shows you round in the brig, then "Second floor" at your console for 600 credits. They cut while you're out of the way: the lights go out, and when they come back it stands.
+- **The platform has a second set of door controls** for the gallery, a column in the middle with two keys and a light for each cell up there. Its numbers turn to whichever side you stand on. The detachment commander goes round it to stay out of your way.
+- **The guard** goes up there too. Nobody sits up there yet: there are seven people you can take alive so far.
+- **Your console** shows all fifteen cells, in two rows.
+- **Small fixes in the brig:** you stand on a cell's floor and no longer 6 cm in it, prisoners and the lent Coruscant Guards have the soft shadow under their boots, and the platform's steps still work after you've been up the hangar's ladder.
+- **Dev menu:** "Brig, second floor" puts it in or takes it out.
+
 ## v0.254 (Dec 30): Soi can be lost
 - **Corporal Soi can be killed from the first battle on,** under the same rule as everybody else. Until now he was only knocked out while his story was still to come.
 - **The 496th's chapter goes on without him.** Piton, Drift and Ash still call from Jygat, your men tell them he is gone, and everybody holds the city together.

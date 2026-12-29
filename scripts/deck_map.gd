@@ -137,7 +137,8 @@ func build(ship: Dictionary) -> void:
 		_mids[id] = mid
 	for deck in ship.boxes:
 		for b in ship.boxes[deck]:
-			_stand(deck, b[0], b[1])
+			if b.size() < 4 or b[2] == -INF:       # (what stands on the brig's second floor isn't on it)
+				_stand(deck, b[0], b[1])
 	_solid.war.append([_round(Vector2.ZERO, 1.75, 16), 0.95])                  # the holotable
 	for id in _solid:
 		(_solid[id] as Array).sort_custom(func(a, b): return _deep(a[0]) < _deep(b[0]))
@@ -176,17 +177,18 @@ static func plans(annex: Transform3D, mess: Transform3D) -> Dictionary:
 ## The brig's: its passage, the round room and the cells round it.
 static func _brig() -> PackedVector2Array:
 	var mid := Vector2(BrigRoom.MID.x, BrigRoom.MID.z)
+	var r := BrigRoom.R
 	var out := PackedVector2Array()
 	var put := func(a: float, x: float, z: float) -> void:
 		var t := deg_to_rad(a)
 		out.append(mid + Vector2(sin(t), cos(t)) * z + Vector2(cos(t), -sin(t)) * x)
 	put.call(180.0, -BrigRoom.HALF, BrigRoom.MID.z - BrigRoom.Z0)
 	put.call(180.0, BrigRoom.HALF, BrigRoom.MID.z - BrigRoom.Z0)
-	put.call(180.0, BrigRoom.HALF, BrigRoom.R)
+	put.call(180.0, BrigRoom.HALF, r)
 	for i in range(BrigRoom.ANGLES.size() - 1, -1, -1):
-		for c in [[-1.0, BrigRoom.R], [-1.0, BrigRoom.R + BrigKit.FRONT + BrigKit.CELL_D], [1.0, BrigRoom.R + BrigKit.FRONT + BrigKit.CELL_D], [1.0, BrigRoom.R]]:
+		for c in [[-1.0, r], [-1.0, r + BrigKit.FRONT + BrigKit.CELL_D], [1.0, r + BrigKit.FRONT + BrigKit.CELL_D], [1.0, r]]:
 			put.call(BrigRoom.ANGLES[i], c[0] * BrigKit.CELL_W / 2.0, c[1])
-	put.call(180.0, -BrigRoom.HALF, BrigRoom.R)
+	put.call(180.0, -BrigRoom.HALF, r)
 	return out
 
 

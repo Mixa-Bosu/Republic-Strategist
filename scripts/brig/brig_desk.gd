@@ -14,6 +14,7 @@ const EVERY := 0.5              # seconds between two looks at who sits in there
 const DESK_REACH := 2.2
 const CELL_REACH := 2.7
 const BUMP := 0.40              # this near a shut shield it feels you
+const WORKS := 4.2              # seconds it's dark while the second floor goes in
 
 var room: Node3D
 var info: Dictionary
@@ -32,6 +33,9 @@ var _late: Array = []           # cells that shut once you're out of them
 var _buzz := 0.0
 var _ask := 0.0
 var _lent: Array = []
+var _turn := 0.0                # which way up the drum's numbers are
+var _works: Tween               # they're putting the second floor in
+var _torch: AudioStreamPlayer
 
 
 func _init(r: Node3D) -> void:
@@ -40,6 +44,56 @@ func _init(r: Node3D) -> void:
 	if not info.has("brig"):
 		return
 	cells = BrigCells.new(info.brig_cells, info.boxes)
+
+
+## The room is built again: it has its second floor now, or this campaign hasn't.
+## While nobody is looking.
+func fit() -> void:
+	scattered()
+	_late = []
+	for r in cells.rows:
+		(info.boxes as Array).erase(r.box)
+	var was: Array = info.brig_stops
+	BrigRoom.fit(info)
+	BrigRoom.tall = info.brig_two
+	cells = BrigCells.new(info.brig_cells, info.boxes)
+	for r in _lent:
+		(r as Node3D).queue_free()
+	_lent = []
+	room._roam.brig_fitted(was)
+	refresh()
+
+
+## You've bought it: it goes dark, they cut, and you stand at the gate and see it.
+func _raise() -> void:
+	console_shut()
+	room._lifting = true
+	room._hud.tags.clear()
+	room._make_fade()
+	Sfx.play("torch_strike", -4.0)
+	_works = room.create_tween()
+	var tw := _works
+	tw.tween_method(func(k: float): room._fade.modulate.a = k, 0.0, 1.0, 0.7)
+	tw.tween_callback(func():
+		_torch = Sfx.play("torch_above", -7.0)
+		fit()
+		var walk: HubWalk = room._walk
+		walk.pos = _base() + BrigRoom.MID + Vector3(0, 0, -BrigRoom.R + 0.7)
+		walk.vel = Vector3.ZERO
+		walk.yaw = PI
+		walk.pitch = 0.24
+		room._apply_view())
+	var at := 0.0
+	for e in [[0.5, "hammer_metal"], [0.95, "hammer_metal"], [1.7, "crate_land"], [2.3, "hammer_metal"], [2.65, "hammer_metal"], [3.5, "module_fit"]]:
+		tw.tween_interval(float(e[0]) - at)
+		tw.tween_callback(func(): Sfx.play(e[1], -5.0, 0.08))
+		at = e[0]
+	tw.tween_callback(func(): Sfx.fade_out(_torch, 0.6))
+	tw.tween_interval(WORKS - at)
+	tw.tween_method(func(k: float): room._fade.modulate.a = 1.0 - k, 0.0, 1.0, 1.1)
+	tw.tween_callback(func():
+		room._lifting = false
+		room._fade.hide())
 
 
 func _base() -> Vector3:
@@ -86,6 +140,11 @@ func tick(delta: float) -> void:
 	if not (info.brig as Node3D).visible:
 		return
 	cells.tick(delta, _near)
+	for r in cells.folk + _line.map(func(g: Dictionary) -> TrooperRig: return g.rig) + _lent:
+		if is_instance_valid(r):
+			room._roam.shade_under(r, "brig")
+	if BrigRoom.tall:
+		_numbers(delta)
 	for i in _late.duplicate():
 		if not _inside(i):
 			_late.erase(i)
@@ -161,24 +220,25 @@ func close(i: int) -> void:
 ## Do you stand in it, or in its doorway?
 func _inside(i: int) -> bool:
 	var l: Vector3 = (cells.rows[i].x as Transform3D).affine_inverse() * (room._walk.pos - _base())
-	return here() and l.z > -0.45 and l.z < 3.2 and absf(l.x) < 1.5
+	return here() and l.z > -0.45 and l.z < 3.2 and absf(l.x) < 1.5 and absf(l.y) < 1.0
 
 
 ## Is anybody on his feet that near to a spot of the hangar's?
 func _near(at: Vector3, reach: float) -> bool:
 	var p := Vector2(at.x + _base().x, at.z + _base().z)
-	if here() and Vector2(room._walk.pos.x, room._walk.pos.z).distance_to(p) < reach:
+	var high := at.y + _base().y
+	if here() and Vector2(room._walk.pos.x, room._walk.pos.z).distance_to(p) < reach and absf(room._walk.pos.y - high) < 1.0:
 		return true
 	if walked != null and walked.near(p, reach):
 		return true
 	return (room._roam.men as Dictionary).values().any(func(m) -> bool:
-		return m.rig != null and m.deck == "hangar" and m.doing in [CrewWalk.WALK, CrewWalk.RUN] and m.pos().distance_to(p) < reach)
+		return m.rig != null and m.deck == "hangar" and m.doing in [CrewWalk.WALK, CrewWalk.RUN] and m.pos().distance_to(p) < reach and absf(m.rig.position.y - high) < 1.0)
 
 
 ## On the platform?
 func _up() -> bool:
 	var p: Vector3 = room._walk.pos - _base()
-	return p.y > BrigRoom.HIGH - 0.02
+	return absf(p.y - BrigRoom.HIGH) < 0.02 and Vector2(p.x - BrigRoom.MID.x, p.z - BrigRoom.MID.z).length() < BrigRoom.DECK_R + 0.1
 
 
 ## Their commander makes way for you up there: off the middle as you come up, and
@@ -188,7 +248,12 @@ func _makes_way() -> void:
 	if Vector2(at.x - BrigRoom.MID.x, at.z - BrigRoom.MID.z).length() > BrigRoom.DECK_R + 0.8:
 		return
 	for m in (room._roam.men as Dictionary).values():
-		if m.rig == null or m.doing != CrewWalk.STAY or m.held or m.busy or not m.place.has("guard") or m.rig.position.y < _base().y + BrigRoom.HIGH - 0.05:
+		if m.rig == null or m.held or m.busy or not m.place.has("guard") or absf(m.rig.position.y - _base().y - BrigRoom.HIGH) > 0.05:
+			continue
+		if BrigRoom.tall:
+			_round_the_drum(m)
+			continue
+		if m.doing != CrewWalk.STAY:
 			continue
 		var his := (m.rig.position as Vector3) - (room._walk.pos as Vector3)
 		var faces: Vector3 = room._walk.forward()
@@ -209,13 +274,48 @@ func _makes_way() -> void:
 			room._roam.go(m, best)
 
 
+## With the drum in the middle there's only the way round it: come near him, or
+## stand in his way, and he goes to the console furthest from you that he gets to
+## without passing you.
+func _round_the_drum(m: CrewWalk.Man) -> void:
+	var angle := func(p: Vector3) -> float: return rad_to_deg(atan2(p.x - _base().x - BrigRoom.MID.x, p.z - _base().z - BrigRoom.MID.z))
+	var you: float = angle.call(room._walk.pos)
+	var gap := wrapf(float(angle.call(m.rig.position)) - you, -180.0, 180.0)      # (from you to him)
+	if not _up() or not (m.doing == CrewWalk.STAY and absf(gap) < 75.0 or m.doing == CrewWalk.WALK and m.stuck > 0.4):
+		return
+	var best := {}
+	var most := absf(gap) + 10.0
+	for s in info.brig_stops:
+		if s.kind != "console" or room._roam.somebodys(s, m):
+			continue
+		var off := absf(wrapf(float(angle.call(s.at)) - you, -180.0, 180.0))
+		if off > most:
+			most = off
+			best = s
+	if not best.is_empty() and m.place != best:
+		room._roam._divert(m, best)
+
+
+## The numbers on the drum are the right way up from wherever you stand.
+func _numbers(delta: float) -> void:
+	var to: Vector3 = _base() + BrigRoom.MID - (room._walk.pos as Vector3)
+	if Vector2(to.x, to.z).length() > BrigRoom.DECK_R + 1.0:
+		return
+	_turn = lerp_angle(_turn, atan2(to.x, to.z), 1.0 - exp(-7.0 * delta))
+	var ahead := Vector3(sin(_turn), 0, cos(_turn))
+	for r in cells.rows.slice(Brig.CELLS):
+		var n: Vector3 = (r.x as Transform3D).basis * Basis(Vector3.RIGHT, BrigKit.DRUM_TILT) * Vector3.UP
+		var up := ahead.slide(n).normalized()
+		(r.number as Node3D).basis = Basis(up.cross(n), up, n)
+
+
 ## You've walked into a shut one: it ripples there.
 func _bump() -> void:
 	for i in cells.rows.size():
 		if cells.wide[i]:
 			continue
 		var l: Vector3 = (cells.rows[i].x as Transform3D).affine_inverse() * (room._walk.pos - _base())
-		if absf(l.z + 0.05) < BUMP and absf(l.x) < BrigKit.OW / 2.0:
+		if absf(l.z + 0.05) < BUMP and absf(l.x) < BrigKit.OW / 2.0 and absf(l.y) < 1.0:
 			_buzz = 0.8
 			cells.touch(i, _base() + (cells.rows[i].x as Transform3D) * Vector3(l.x, 1.25, 0))
 			Sfx.play_near("cell_touch", cells.rows[i].shield, -4.0, 1.5, 8.0)
@@ -226,6 +326,9 @@ func _bump() -> void:
 func refresh() -> void:
 	_wait = EVERY
 	if cells == null:
+		return
+	if bool(info.brig_two) != Brig.has("floor") and not here():
+		fit()
 		return
 	var held := Brig.held()
 	var gone := cells.fill(held)
@@ -263,7 +366,7 @@ static func board(info: Dictionary) -> void:
 	var front: Dictionary = info.brig_front
 	(front.police as Label3D).text = "%d / %d" % [n, Brig.LEAST] if n < Brig.LEAST else str(n)
 	(front.police as Label3D).modulate = Color(0.62, 0.84, 1.0) if n >= Brig.LEAST else BrigKit.AMBER.lightened(0.2)
-	(front.cells as Label3D).text = "%d / %d" % [held, Brig.CELLS]
+	(front.cells as Label3D).text = "%d / %d" % [held, Brig.cells()]
 	var lamp: Color = BrigKit.HOT if held > 0 else (BrigKit.OPEN if n >= Brig.LEAST else BrigKit.IDLE)
 	(front.tint as ShaderMaterial).set_shader_parameter("tint", lamp)
 	(front.tint as ShaderMaterial).set_shader_parameter("power", 1.3 if n >= Brig.LEAST or held > 0 else 0.45)
@@ -322,6 +425,12 @@ func scattered() -> void:
 ## Another campaign, or you're somewhere else at once.
 func clear() -> void:
 	scattered()
+	if _works != null and _works.is_valid():
+		_works.kill()
+		room._lifting = false
+		room._fade.hide()
+		if _torch != null and is_instance_valid(_torch) and _torch.playing:
+			Sfx.fade_out(_torch, 0.3)
 	_late = []
 	if cells != null:
 		cells.shut()
@@ -341,7 +450,8 @@ func bodies() -> Array:
 				some.append(cells.folk[i])
 	if walked != null and is_instance_valid(walked.rig):
 		some.append(walked.rig)
-	return some.map(func(r: Node3D): return Vector2(r.global_position.x, r.global_position.z))
+	return some.filter(func(r: Node3D): return absf(r.global_position.y - room._walk.pos.y) < BrigUpper.HALFWAY) \
+		.map(func(r: Node3D): return Vector2(r.global_position.x, r.global_position.z))
 
 
 ## Is its panel up? Then the mouse is for that.
@@ -370,7 +480,16 @@ func aim(o: Vector3, d: Vector3, best: float, was: String) -> String:
 		return "brig_post" if t >= 0.0 and t < minf(best, 3.0) else ""
 	var me := Vector2(from.x - BrigRoom.MID.x, from.z - BrigRoom.MID.z)
 	if me.length() < BrigRoom.INSIDE + 0.25:
-		for r in cells.rows:
+		if BrigRoom.tall and d.y < -0.05:
+			# (the drum: the wedge you look down on)
+			var down := (BrigRoom.HIGH + 1.01 - from.y) / d.y
+			var hit := me + Vector2(d.x, d.z) * down
+			if hit.length() < BrigKit.DRUM_R + 0.05 and down < minf(best, DESK_REACH):
+				var a := rad_to_deg(atan2(hit.x, hit.y))
+				for i in BrigUpper.ANGLES.size():
+					if absf(wrapf(a - BrigUpper.ANGLES[i], -180.0, 180.0)) <= 22.5:
+						return "brig_desk:%d" % (Brig.CELLS + i)
+		for r in cells.rows.slice(0, Brig.CELLS):
 			var t := HubWalk.ray_cylinder(from, d, (r.desk as Vector3) - Vector3(0, 0.62, 0), 0.36, 1.27)
 			if t >= 0.0 and t < minf(best, DESK_REACH):
 				best = t
@@ -424,7 +543,7 @@ func tag(what: String) -> Dictionary:
 	var who: Dictionary = cells.who[i]
 	var r: Dictionary = cells.rows[i]
 	if what.begins_with("brig_desk:"):
-		out.merge({"at": _base() + (r.desk as Vector3) + Vector3(0, 0.42, 0), "title": "Cell %d" % r.n, "sub": String(who.get("name", "Empty"))})
+		out.merge({"at": _base() + (r.desk as Vector3) + Vector3(0, 0.42 if i < Brig.CELLS else 0.26, 0), "title": "Cell %d" % r.n, "sub": String(who.get("name", "Empty"))})
 		if i in cells.leaves:
 			out.sub = "Handed over"
 		elif _locked(i):
@@ -438,6 +557,11 @@ func tag(what: String) -> Dictionary:
 		out["keys"] = [["E", todo]]
 		out["amber"] = who.kind == "general"
 	return out
+
+
+## Where the sound of its keys comes from.
+func key_of(i: int) -> Node3D:
+	return cells.rows[i].get("screen", cells.rows[i].get("number"))
 
 
 ## With fewer than two police on their feet nobody opens a cell with somebody in it.
@@ -471,7 +595,7 @@ func use(what: String) -> void:
 		if i in cells.leaves or _locked(i):
 			Sfx.play("ui_refused")
 			return
-		Sfx.play_near("cell_key", cells.rows[i].screen, 0.0, 1.0, 6.0)
+		Sfx.play_near("cell_key", key_of(i), 0.0, 1.0, 6.0)
 		_late.erase(i)
 		cells.open(i, not cells.wide[i])
 	elif decides(who) == "Decide":
@@ -507,6 +631,7 @@ func _open_board() -> void:
 		room._hud.get_parent().add_child(console)
 		Sfx.screen(console)
 		console.changed.connect(refresh)
+		console.raised.connect(_raise)
 		console.guard_wanted.connect(func():
 			if not Handbooks.known("mp"):
 				Sfx.play("ui_refused")

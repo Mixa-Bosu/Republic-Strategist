@@ -179,6 +179,7 @@ func _ready() -> void:
 	_section(body, "SQUADRONS & ADMIRALS (v0.23.1)", [
 		["Add 4 pilots", _add_pilots, "Four throwaway Pilot clones board your first carrier, to try assigning pilots to her dedicated squadron (Ships tab, Tactics)."],
 		["Staff the brig", _staff_brig, "Two Military Police on guard in the brig, two new men if you have none."],
+		["Brig, second floor", _brig_floor, "Cells 8 to 15 stand from the next time you come to the hangar. Again: only the ground floor."],
 		["Capture an admiral", _capture_admiral, "A Separatist admiral lands in your brig: hand them to Intelligence or ransom them."],
 		["Admiral grudge", _grudge, "Every living admiral remembers being beaten by your fighters and brings the counter next time."],
 		["Squadron +5 XP", _wing_xp, "Your first carrier's dedicated squadron gains 5 XP. At 30 it makes Ace and earns a callsign."],
@@ -1923,6 +1924,17 @@ func _staff_brig() -> String:
 	Game._tag(sq)
 	Game.changed.emit()
 	return "On guard: %s, two new men." % sq.name
+
+
+func _brig_floor() -> String:
+	var up: Array = (Game.flags.get("brig_up", []) as Array).duplicate()
+	if Brig.has("floor"):
+		up.erase("floor")
+	else:
+		up.append("floor")
+	Game.flags["brig_up"] = up
+	Game.changed.emit()
+	return "Cells in the brig: %d." % Brig.cells()
 
 
 func _capture_admiral() -> String:

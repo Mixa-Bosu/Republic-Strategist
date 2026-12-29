@@ -15,6 +15,7 @@ const POSTS := [1, 3, 4]                        # of BrigRoom's stops: where the
 
 var p: LivePlace
 var cells: BrigCells
+var _two := false                               # it has its second floor
 
 
 static func middle() -> Vector3:
@@ -39,8 +40,22 @@ static func make(place: LivePlace) -> BrigSet:
 	s.transform = turned()
 	var info := {"boxes": place.boxes}
 	BrigRoom.passage(s, info)
-	var rows := BrigRoom.room(s, BrigRoom.MID, s.transform)
-	BrigRoom.solids(info, s.transform)
+	s._two = Brig.has("floor")
+	var had := place.boxes.size()
+	var rows := BrigRoom.room(s, BrigRoom.MID, s.transform, s._two)
+	BrigRoom.solids(info, s.transform, s._two)
+	if s._two:
+		# (a scene keeps to the ground floor: only what stands on that is in anybody's way)
+		for b in place.boxes.slice(had):
+			if b.size() > 2 and b[2] != -INF:
+				place.boxes.erase(b)
+			b.resize(2)
+		for r in rows.cells:
+			if int(r.n) > Brig.CELLS:
+				r.erase("box")
+			else:
+				r.box.resize(2)
+		RoomDressing._solid(info, s.transform * BrigRoom.out(BrigUpper.CORNER, BrigRoom.R + 0.4), Vector3(1.4, 0, 0.5))
 	RoomDressing._solid(info, s.transform * Transform3D(Basis.IDENTITY, Vector3(BrigRoom.DOOR_X, 0, ShipDecks.HG_BACK)), Vector3(BrigRoom.DOOR_W, 0, 0.5))
 	var door := Vector3(BrigRoom.DOOR_X, 0, ShipDecks.HG_BACK + 0.11)
 	ShipKit.door(s, s, "Reactor", door, BrigRoom.DOOR_W, Color("59626d"), Color("7d8288"), BrigKit.HOT, 1)
@@ -63,7 +78,7 @@ static func before(x: float, z: float, y := 0.0) -> Vector3:
 func _marks() -> void:
 	var spot := func(called: String, at: Vector3, to: Vector3) -> void:
 		p.mark(called, at, rad_to_deg(atan2(to.x - at.x, to.z - at.z)))
-	spot.call("cell", before(0.0, -1.1, 0.058), before(0, 3))
+	spot.call("cell", before(0.0, -1.1, BrigRoom.SILL), before(0, 3))
 	spot.call("cell_front", before(0.1, 0.95), AT)
 	spot.call("cell_left", before(-1.15, 0.6), before(0, -0.8))
 	spot.call("cell_right", before(1.2, 0.6), before(0, -0.8))
@@ -75,7 +90,7 @@ func _marks() -> void:
 
 ## The men on duty, or the two of the Coruscant Guard who stand in for them.
 func _guard() -> void:
-	var stops := BrigRoom._stops(self)
+	var stops := BrigRoom._stops(self, _two)
 	var men := Brig.roster().filter(func(t): return not t.get("wounded", false) and not Cast.safe(t))
 	for i in POSTS.size():
 		var r: TrooperRig
@@ -99,11 +114,7 @@ func _guard() -> void:
 
 func floor_at(q: Vector2) -> float:
 	var l := transform.affine_inverse() * Vector3(q.x, 0, q.y)
-	for r in cells.rows:
-		var c: Vector3 = (r.x as Transform3D).affine_inverse() * l
-		if absf(c.x) < 1.4 and c.z > 0.16 and c.z < 3.0:
-			return 0.058
-	return BrigRoom.floor_at(Vector2(l.x, l.z))
+	return BrigRoom.floor_at(Vector2(l.x, l.z), 0.0, _two)
 
 
 ## `walkers`: where everybody stands who can open the gate.

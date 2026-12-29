@@ -1,10 +1,11 @@
 class_name BrigBoard
 extends Control
-## Your console in the brig: who has the guard, who sits in the seven cells, and
+## Your console in the brig: who has the guard, who sits in which cell, and
 ## what the place can be fitted with (Brig.UPGRADES). Up and down go through all
 ## of it, Enter or a click does it.
 
 signal changed
+signal raised                  # the second floor is bought
 signal guard_wanted            # who's on guard (BrigPost)
 signal prisoner_wanted(id: String)     # what becomes of him, or "core": of the memory cores
 
@@ -147,11 +148,10 @@ func _fill() -> void:
 		row.add_child(UITheme.label("Decide", 15, UITheme.GOLD))
 		col.add_child(b)
 	var many := Brig.UPGRADES.keys().filter(Brig.has).size()
-	col.add_child(_section("Upgrades", "Locked: guided tour" if not Brig.up_open() else "%d / %d" % [many, Brig.UPGRADES.size()], Brig.up_open()))
+	var how := "%d / %d" % [many, Brig.UPGRADES.size()] if Brig.up_open() else "Locked: guided tour"
+	col.add_child(_section("Upgrades", _said if _said != "" else how, _said == "" and Brig.up_open()))
 	for id in Brig.UPGRADES:
 		col.add_child(_upgrade(id))
-	if _said != "":
-		col.add_child(UITheme.label(_said, 14, UITheme.GOLD))
 	_pick = clampi(_pick, 0, maxi(_items.size() - 1, 0))
 	for i in _items.size():
 		if _items[i].key == on:
@@ -225,18 +225,32 @@ func _guard() -> Control:
 	return b
 
 
-## One tile a cell, in the light its door has.
+## Two rows of cells: everything has to be a little lower to fit.
+static func _tall() -> bool:
+	return Brig.cells() > Brig.CELLS
+
+
+## One tile a cell, in the light its door has. A row for each floor.
 func _cells(held: Array) -> Control:
+	var floors := VBoxContainer.new()
+	floors.add_theme_constant_override("separation", 6)
+	floors.add_child(_floor(held, 0, Brig.CELLS))
+	if _tall():
+		floors.add_child(_floor(held, Brig.CELLS, Brig.cells()))
+	return floors
+
+
+func _floor(held: Array, from: int, to: int) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	for i in Brig.CELLS:
+	for i in range(from, to):
 		var who := {}
 		for h in held:
 			if int(h.cell) == i:
 				who = h
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(0, 70)
+		b.custom_minimum_size = Vector2(0, 68 if _tall() else 70)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.clip_contents = true
 		var light: Color = BrigKit.IDLE if who.is_empty() else BrigKit.HOT
@@ -274,13 +288,14 @@ static func _short(who: Dictionary) -> String:
 
 func _upgrade(id: String) -> Control:
 	var u: Dictionary = Brig.UPGRADES[id]
-	var b := _bar(56)
+	var b := _bar(50 if _tall() else 56)
 	var row: HBoxContainer = b.get_meta("row")
 	var own := Brig.has(id)
 	var why := Brig.up_problem(id)
 	_item(id, b, func(): _buy(id))
 	row.add_child(UITheme.line_icon(u.icon, 26, UITheme.GREEN if own else (UITheme.LINE if why == "" else UITheme.MUTED)))
-	row.add_child(_words(u.name, _trail() if id == "tag" and not Brig.tracked().is_empty() else String(u.about), UITheme.TEXT if own or why == "" else UITheme.MUTED))
+	var first := Brig.up_first(id) if Brig.up_open() else ""
+	row.add_child(_words(u.name, _trail() if id == "tag" and not Brig.tracked().is_empty() else (first if first != "" else String(u.about)), UITheme.TEXT if own or why == "" else UITheme.MUTED))
 	if own:
 		row.add_child(UITheme.line_icon("check", 20, UITheme.GREEN))
 	else:
@@ -299,6 +314,9 @@ static func _trail() -> String:
 func _buy(id: String) -> void:
 	_said = Brig.buy(id)
 	Sfx.play("ui_confirm" if _said == "" else "ui_refused")
+	if _said == "" and id == "floor":
+		raised.emit()
+		return
 	changed.emit()
 	_fill()
 

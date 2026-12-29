@@ -131,7 +131,7 @@ func _fill() -> void:
 	head.add_child(names)
 	names.add_child(UITheme.title("Brig", 22))
 	names.add_child(UITheme.label(Brig.counted("Military Police on guard"), 15, UITheme.GREEN if Brig.working() else UITheme.GOLD))
-	names.add_child(UITheme.label("Prisoners: %d   Cells: %d" % [Brig.held().size(), Brig.CELLS], 14, UITheme.MUTED))
+	names.add_child(UITheme.label("Prisoners: %d   Cells: %d" % [Brig.held().size(), Brig.cells()], 14, UITheme.MUTED))
 	var change := UITheme.icon_button("helmet", "Change teams", func():
 		close()
 		teams_requested.emit(), 18)

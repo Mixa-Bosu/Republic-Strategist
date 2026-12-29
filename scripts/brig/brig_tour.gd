@@ -20,12 +20,15 @@ const STOPS := [
 	["console", "And this one's yours. Who's on guard, who's inside, and what the place could do with."],
 ]
 
+## What he has for you once the second floor is drawn up (Brig.plans_due).
+const PLANS := "The plans for the second floor came through, sir. Eight more cells. Say the word and we'll start cutting."
+
 const EAR := 3.5            # metres: near enough for him to begin
 const BEHIND := 5.0         # he goes slower when you're further behind than that
 const LOST := 9.0           # and that far off you aren't with him any more
 const GONE := 12.0          # seconds of that, and he goes back to his post
 const AFTER := 1.3          # seconds he waits when he has said it
-const COMING := 20.0        # seconds he has to get to a stop
+const COMING := 20.0        # seconds he has to get to a stop, or as many as it is metres if it's far
 const ZAP := [0.40, 0.63]   # how far into his words he touches the shield
 
 var desk: BrigDesk
@@ -33,6 +36,7 @@ var him: CrewWalk.Man
 var k := 0                  # which stop
 var state := GO
 var _t := 0.0
+var _coming := COMING
 var _alone := 0.0
 var _sent := false
 var _cell := -1             # the one he shows it on
@@ -73,22 +77,33 @@ static func due() -> bool:
 static func weave(talk: Dictionary) -> Dictionary:
 	var out := talk.duplicate(true)
 	var hello := {"say": [HELLO], "opts": [["\"Lead the way.\"", "!brig_tour>", 0], ["\"Not now.\"", "", 0]]}
+	var first := {}
 	if due():
+		first = hello
+	elif Brig.plans_due():
+		first = {"say": [PLANS], "opts": [["\"Start cutting.\"", "!brig_plans>", 0], ["\"Not now.\"", "", 0]]}
+	if not first.is_empty():
 		# (what he'd have said to you otherwise is an answer away)
 		for n in out.nodes:
 			for o in out.nodes[n].get("opts", []):
 				if String(o[1]) == "start":
 					o[1] = "usual"
 		out.nodes["usual"] = out.nodes.start
-		out.nodes["start"] = hello
-		(hello.opts as Array).insert(1, ["\"Something else...\"", "usual", 0])
+		out.nodes["start"] = first
+		(first.opts as Array).insert(1, ["\"Something else...\"", "usual", 0])
+	if is_same(first, hello):
 		return out
 	out.nodes["tour"] = hello
-	for n in ["start", "more"]:
+	for n in ["usual" if out.nodes.has("usual") else "start", "more"]:
 		var opts: Array = out.nodes.get(n, {}).get("opts", [])
 		if not opts.is_empty():
 			opts.insert(opts.size() - 1, ["\"Show me round.\"", "tour", 0])
 	return out
+
+
+## What he says at a stop. With the second floor in there are more of them.
+static func says(stop_: int) -> String:
+	return String(STOPS[stop_][1]).replace("Seven", "Fifteen") if Brig.has("floor") else String(STOPS[stop_][1])
 
 
 # ---------------------------------------------------------------- round he goes
@@ -130,12 +145,12 @@ func tick(delta: float) -> bool:
 				_sent = _t > 0.4 and _set_off()
 			elif _there():
 				_next(WAIT)
-			if _t > COMING and far > 1.5 and far < BEHIND:
+			if _t > _coming and far > 1.5 and far < BEHIND:
 				_next(WAIT)      # (he can't get there, and it isn't you: he says it from here)
 		WAIT:
 			_looks()
 			if far < EAR and _t > 0.35 or _t > 25.0 and far < BEHIND:
-				_box = room._chat.tell(him.id, STOPS[k][1])
+				_box = room._chat.tell(him.id, says(k))
 				_heard = 0.0
 				_shows(true)
 				_next(SAY)
@@ -163,6 +178,7 @@ func on() -> bool:
 		stop()
 		return false
 	_sent = false
+	_coming = COMING
 	_next(GO)
 	return true
 
@@ -206,7 +222,10 @@ func _set_off() -> bool:
 		return true
 	him.look = Vector3.INF
 	to.merge({"name": "the tour's stop %d" % k, "room": "brig", "deck": "hangar", "kind": "stand", "guard": true})
-	return desk.room._roam.go(him, to.merged(BrigWalk._with_rifle(him)))
+	if not desk.room._roam.go(him, to.merged(BrigWalk._with_rifle(him))):
+		return false
+	_coming = maxf(COMING, him.total + 5.0)
+	return true
 
 
 ## Where he stands for it, in the world: {at, face, up: on the platform}.

@@ -23,7 +23,7 @@ var vel := Vector3.ZERO
 var tall := EYE            # your eyes off the deck now (lower when you sit)
 var fast := 1.0            # times that pace (a story scene you run in)
 var walls: Array = []      # [Vector2 outward normal, float distance]: keep n.p <= d
-var boxes: Array = []      # [Transform2D (box -> floor plan), Vector2 half size]
+var boxes: Array = []      # [Transform2D (box -> floor plan), Vector2 half size], or with three more: only there for feet from this high to that, and whether the crew mind it too (BrigUpper.only)
 var circles: Array = []    # [Vector2 centre, float radius]
 var floor_at := Callable() # floor height at an (x, z), or empty for a flat floor
 var _bob := 0.0
@@ -97,6 +97,8 @@ func resolve(p: Vector2) -> Vector2:
 			if d.length() < r:
 				p = c[0] + (d.normalized() if d.length() > 0.0001 else Vector2(0, 1)) * r
 		for bx in boxes:
+			if bx.size() > 2 and (pos.y < bx[2] or pos.y >= bx[3]):
+				continue
 			var xf: Transform2D = bx[0]
 			var half: Vector2 = bx[1]
 			var l := xf.affine_inverse() * p

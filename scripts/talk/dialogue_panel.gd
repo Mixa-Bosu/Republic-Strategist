@@ -590,6 +590,8 @@ func _choose(i: int) -> void:
 			_go(next)
 			tour_requested.emit(who)
 			return
+		elif what == "brig_plans":
+			Brig.go_ahead()
 		elif what == "channels":
 			_go(next)
 			channels_requested.emit()

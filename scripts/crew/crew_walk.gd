@@ -213,6 +213,33 @@ func clear_hangar(yes: bool, live := false) -> void:
 		_put(m, to)
 
 
+## The brig has been built again, with a second floor or without (BrigDesk.fit):
+## there are other places in it, `was` being the ones it had, other ways round it,
+## and whoever is in there stands at his post.
+func brig_fitted(was: Array) -> void:
+	var h: Dictionary = room._decks.hangar
+	places = places.filter(func(p): return not p in was) + h.brig_stops
+	for k in _making:
+		WorkerThreadPool.wait_for_task_completion(_making[k][0])
+	_making.clear()
+	_floors.clear()
+	_plans["hangar"] = _floor_of(h, bool(h.get("shuttle_in", false)))
+	for at in guard._faces.keys():
+		if absf((at as Vector3).y - float(h.y)) < 5.0:
+			guard._faces.erase(at)
+	for m: Man in men.values():
+		for i in mini(was.size(), BrigRoom.HOMES):
+			for p: Dictionary in [m.post, m.post.get("home", {})]:
+				if p.get("guard", false) and (p.at as Vector3).distance_to(was[i].at) < 0.05:
+					p.at = h.brig_stops[i].at
+					p.face = h.brig_stops[i].face
+	for m: Man in men.values():
+		if m.rig != null and (BrigRoom.has(m.rig.position) and m.deck == "hangar" or [m.place, m.next].any(func(p): return p in was)):
+			# (one of the crew who has the watch has his own post elsewhere: he stays in here)
+			var to := free_near(m, "brig", m.rig.position, 0.0) if m.life.has("duty") and not m.post.has("guard") else {}
+			_put(m, m.post if to.is_empty() else to)
+
+
 ## The hangar's floor plan with either craft on the pad. (Kept: working one
 ## out takes a moment, and nothing else down there moves. The other one is
 ## made on another thread while the first fades out: make_way.)
@@ -233,6 +260,7 @@ static func _boxes_with(h: Dictionary, shuttle: bool) -> Array:
 		for c in h.brig_cells.cells:
 			if not c.box in fixed:
 				fixed.append(c.box)
+		fixed = fixed.filter(func(b): return b.size() < 5 or b[4]) + h.brig_bars      # (what's only there for you, and only for them)
 	return fixed + (h.shuttle_boxes if shuttle else h.gunship_boxes)
 
 
@@ -1280,6 +1308,11 @@ static func _yaw_to(from: Vector3, to: Vector3) -> float:
 	return atan2(to.x - from.x, to.z - from.z)
 
 
+## The brig's gallery goes round over its floor: are you both on the same one?
+func _on_your_floor(m: Man) -> bool:
+	return absf(room._walk.pos.y - m.rig.position.y) < BrigUpper.HALFWAY
+
+
 ## The people on a deck he'd walk round: [where, radius].
 func _crowd(m: Man) -> Array:
 	var out := []
@@ -1290,7 +1323,7 @@ func _crowd(m: Man) -> Array:
 		var r: Node3D = room._crew[id]
 		if not men.has(id) and r.visible and absf(r.position.y - m.rig.position.y) < 3.0:
 			out.append([Vector2(r.position.x, r.position.z), 0.55])
-	if room.walking and room._deck == m.deck:
+	if room.walking and room._deck == m.deck and _on_your_floor(m):
 		out.append([Vector2(room._walk.pos.x, room._walk.pos.z), 0.6])
 	if room._swap != null and m.deck == "hangar":
 		out.append_array(room._swap.road_left())     # (the fuel cart's coming through there)
@@ -1772,7 +1805,7 @@ func _gaze(m: Man) -> Vector3:
 		return m.job.gaze()
 	if m.doing in [STAY, SETTLE]:
 		return m.look + eyes if m.look != Vector3.INF else m.eyes
-	if room.walking and room._deck == m.deck:
+	if room.walking and room._deck == m.deck and _on_your_floor(m):
 		var you := Vector2(room._walk.pos.x, room._walk.pos.z) - m.pos()
 		if you.length() < 2.6 and you.normalized().dot(Vector2(sin(m.yaw), cos(m.yaw))) > 0.45:
 			return room._walk.pos + eyes
@@ -2146,7 +2179,7 @@ func _others(m: Man) -> Array:
 		var r: Node3D = room._crew[id]
 		if not men.has(id) and r.visible and absf(r.position.y - m.rig.position.y) < 3.0:
 			out.append([Vector2(r.position.x, r.position.z), Vector2.ZERO, false, 0.0])
-	if room.walking and room._deck == m.deck and not room._lifting:
+	if room.walking and room._deck == m.deck and not room._lifting and _on_your_floor(m):
 		out.append([Vector2(room._walk.pos.x, room._walk.pos.z), Vector2(room._walk.vel.x, room._walk.vel.z), true, 0.0])
 	if m.deck == "hangar" and room._brig != null and room._brig.walked != null:
 		var led: Array = room._brig.walked.body()
@@ -2649,7 +2682,7 @@ func _show(m: Man) -> void:
 
 ## The soft dark on the deck under somebody in that room, this frame.
 func shade_under(rig: TrooperRig, where: String) -> void:
-	shade.keep(rig, DECK_Y.get(where, 0.0), SHADE.get(where, 1.0), CrewShade.raised(where))
+	shade.keep(rig, DECK_Y.get(where, 0.0), SHADE.get(where, 1.0), CrewShade.raised(where, BrigRoom.tall))
 
 
 func _open(key: String) -> bool:

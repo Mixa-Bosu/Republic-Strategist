@@ -32,8 +32,11 @@ const STEPS_W := 0.75
 const INSIDE := 1.18                            # from its middle to a desk's edge
 const DESK_HALF := 22.4                         # degrees to either side of a console
 const RING_Y := 3.0                             # the lamps over it
+const SILL := 0.058                             # how high a cell's floor is
 const STAND := 1.55                             # how far behind his shield a prisoner stands
 const FRONT_W := 3.55                           # half of the armoured front in the hangar
+
+static var tall := false                        # the one you walk in has its second floor (BrigUpper)
 
 
 ## The frame that looks out from the middle of a room at `mid`: +z is outward.
@@ -48,12 +51,18 @@ static func bunk(i: int) -> float:
 
 
 ## How high the brig's floor is off the hangar's deck at (x, z): the platform and
-## its two steps.
-static func floor_at(p: Vector2) -> float:
+## its two steps, the cells, and with a second floor the stairs and the gallery. `y`: how high
+## whoever asks stands, for you and those who go up and down with you; the crew
+## always know which floor they're on by where they are (BrigUpper.floor_at).
+static func floor_at(p: Vector2, y := INF, two := tall) -> float:
 	var q := p - Vector2(MID.x, MID.z)
 	var r := q.length()
+	if two and r > DECK_R + 1.0 and q.y > BrigUpper.BACK_Z - 0.2:
+		var h := BrigUpper.floor_at(q, y)
+		if not is_nan(h):
+			return h
 	if r > DECK_R + 0.7:
-		return 0.0
+		return SILL if y != INF and in_cell(q, R, ANGLES) else 0.0
 	if r <= DECK_R + 0.04:
 		return HIGH
 	if absf(q.x) > STEPS_W or q.y > 0.0:
@@ -62,6 +71,14 @@ static func floor_at(p: Vector2) -> float:
 		if -q.y <= DECK_R + 0.04 + k * STEP:
 			return HIGH * (1.0 - k / 3.0)
 	return 0.0
+
+
+## Is it inside one of the cells that stand `r` metres out? (from the middle)
+static func in_cell(q: Vector2, r: float, angles: Array) -> bool:
+	var far := q.length() - r
+	return far > 0.16 and far < 3.3 and angles.any(func(a: float) -> bool:
+		var c := q.rotated(deg_to_rad(a))
+		return absf(c.x) < 1.4 and c.y - r > 0.16 and c.y - r < 3.0)
 
 
 ## Your own console: at the platform's foot, left of its steps. Its frame, +z away
@@ -176,10 +193,7 @@ static func build(deck: Node3D, info: Dictionary) -> void:
 	deck.add_child(root)
 	info.brig = root
 	passage(root, info)
-	info.brig_cells = room(root, MID)
-	solids(info)
-	info.brig_stops = _stops(deck)
-	RangeKit.clear()
+	fit(info)
 	var at := Vector3(DOOR_X, 0, ShipDecks.HG_BACK + 0.11)
 	var leaves := ShipKit.door(deck, root, "Reactor", at, DOOR_W, Color("59626d"), Color("7d8288"), BrigKit.HOT, 1 | 1 << (LAYER - 1))
 	info.brig_door = {"leaves": leaves, "at": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, Vector3(DOOR_X, 0, ShipDecks.HG_BACK))).origin,
@@ -189,6 +203,34 @@ static func build(deck: Node3D, info: Dictionary) -> void:
 	BrigDesk.board(info)
 	# (nobody in there moves while you can't see them)
 	root.visibility_changed.connect(func(): root.process_mode = Node.PROCESS_MODE_INHERIT if root.visible else Node.PROCESS_MODE_DISABLED)
+
+
+## The round room itself, with its second floor if you have it. Again once you get
+## one, or when the campaign you load has none (BrigDesk.fit).
+static func fit(info: Dictionary) -> void:
+	var two := Brig.has("floor")
+	info.brig_two = two
+	if info.has("brig_room"):
+		(info.brig_room as Node3D).hide()
+		(info.brig_room as Node3D).queue_free()
+	for b in info.get("brig_boxes", []):
+		(info.boxes as Array).erase(b)
+	var root := Node3D.new()
+	root.name = "Room"
+	(info.brig as Node3D).add_child(root)
+	info.brig_room = root
+	var on := Transform3D(Basis.IDENTITY, Vector3(0, float(info.y), 0))
+	info.brig_cells = room(root, MID, on, two)
+	info.brig_bars = []
+	var had: int = info.boxes.size()
+	solids(info, on, two)
+	info.brig_boxes = info.boxes.slice(had)
+	info.brig_stops = _stops(info.root, two)
+	RangeKit.clear()
+	RoomDressing._set_layer(root, LAYER)
+	ShipShade.brig(root, 1 << (LAYER - 1), two)
+	for lt: Light3D in root.find_children("*", "Light3D", true, false):
+		lt.light_cull_mask = 1 << (LAYER - 1)
 
 
 ## Its lamps light nothing else, and no other room's lamps light it.
@@ -201,11 +243,11 @@ static func own_light(deck: Node3D, info: Dictionary) -> void:
 	info.brig.visible = false
 
 
-## The round room, its middle at `mid`: {cells, gate}. A cell's row: {n, node, x
+## The round room, its middle at `mid`: {cells, gate}. `two`: with its second floor. A cell's row: {n, node, x
 ## (the frame at its front, +z going in), tint (the paint of all that says how it
 ## is), keys (its console's two), shield, lamp, screen, over, box}. `up`: where the
 ## hangar's deck is for whoever keeps the boxes.
-static func room(root: Node3D, mid: Vector3, up := Transform3D.IDENTITY) -> Dictionary:
+static func room(root: Node3D, mid: Vector3, up := Transform3D.IDENTITY, two := false) -> Dictionary:
 	ShipKit.deck(root, "Platform_Metal2", Vector2(mid.x - R - 0.4, mid.z - R - 0.3), Vector2(mid.x + R + 0.4, mid.z + R + 0.4), 0.0, "lock_deck", 1.9)
 	var cells := []
 	var tints := []
@@ -217,7 +259,7 @@ static func room(root: Node3D, mid: Vector3, up := Transform3D.IDENTITY) -> Dict
 		var tint := BrigKit.glow(BrigKit.IDLE)
 		tints.append(tint)
 		var h := RangeKit.Heap.new([])
-		BrigKit.front(h, x, SIDE, TALL, tint)
+		BrigKit.front(h, x, SIDE, TALL, tint, Vector2(0, BrigKit.CELL_W / 2.0 + 0.12) if two and i == 0 else Vector2.ZERO)
 		BrigKit.inside(h, x, bunk(i))
 		BrigKit.lead(h, out(ANGLES[i], 0.0, 0.0, mid), DECK_R + 0.12, R - 0.15, tint)
 		h.done(node)
@@ -228,6 +270,8 @@ static func room(root: Node3D, mid: Vector3, up := Transform3D.IDENTITY) -> Dict
 		var lamp := ShipKit.lamp(node, x * Vector3(0, 1.2, -0.5), BrigKit.HOT, 0.75, 2.6, false)
 		cells.append({"n": i + 1, "node": node, "x": x, "tint": tint, "shield": BrigKit.shield(node, x, BrigKit.IDLE), "lamp": lamp,
 			"box": HubWalk.box_from(up * x * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.05)), Vector3(BrigKit.OW, 0, 0.30))})
+		if two:
+			cells[-1].box = BrigUpper.only(cells[-1].box, up.origin.y, false)
 	# the way in
 	var gate_tint := BrigKit.glow(BrigKit.OPEN)
 	var gate := Node3D.new()
@@ -244,9 +288,11 @@ static func room(root: Node3D, mid: Vector3, up := Transform3D.IDENTITY) -> Dict
 	var s := RangeKit.Heap.new([])
 	var k := 1.0 / cos(PI / 8.0)
 	for i in 8:
-		BrigKit.post(s, out(22.5 + i * 45.0, R * k - 0.18, 0.0, mid), 1.0, TALL)
+		if not (two and 22.5 + i * 45.0 == BrigUpper.CORNER):
+			BrigKit.post(s, out(22.5 + i * 45.0, R * k - 0.18, 0.0, mid), 1.0, TALL)
 	s.add(BrigKit.arc([Vector2((R - 0.95) * k, 0.006), Vector2((R - 1.05) * k, 0.006)], 22.5, 382.5, 8, true), Transform3D(Basis.IDENTITY, mid), BrigKit.m(BrigKit.AMBER), false)
-	_ceiling(s, mid)
+	if not two:
+		_ceiling(s, mid)
 	_put(s, root, "Shell")
 	# the middle
 	var mx := Transform3D(Basis.IDENTITY, mid)
@@ -262,13 +308,35 @@ static func room(root: Node3D, mid: Vector3, up := Transform3D.IDENTITY) -> Dict
 		cells[i].screen = BrigKit.console(d, desks, at, tan(deg_to_rad(DESK_HALF)), tints[i], keys, i + 1)
 		cells[i].desk = at * Vector3(0, BrigKit.DESK_Y, BrigKit.DESK_R)
 		cells[i].number = _number(desks, BrigKit.desk_at(at) * Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(0.13, 0.012, -0.10)), str(i + 1), 0.17)
-	var over := BrigKit.crown(d, desks, mx, RING_Y, TOP, ANGLES)
+	if two:
+		BrigUpper.build(root, mid)
+		cells.append_array(BrigUpper.cells(root, mid, tints, up))
+		_drum(d, desks, mid, cells, tints)
+	else:
+		_light(root, mid)
+	var over := BrigKit.crown(d, desks, mx, BrigUpper.RING_Y if two else RING_Y, BrigUpper.TOP if two else TOP, BrigUpper.ANGLES if two else ANGLES, two)
 	for i in over.size():
-		cells[i].over = over[i]
-	BrigKit.command(d, desks, command(mid), tints, ANGLES)
+		if two:
+			cells[ANGLES.size() + i].over = over[i][0]
+			cells[ANGLES.size() + i].back = over[i][1]
+		else:
+			cells[i].over = over[i]
+	BrigKit.command(d, desks, command(mid), tints.slice(0, ANGLES.size()), ANGLES, tints.slice(ANGLES.size()), BrigUpper.ANGLES)
 	d.done(desks)
-	_light(root, mid)
 	return {"cells": cells, "gate": {"shield": gate_shield, "tint": gate_tint, "at": gx.origin}}
+
+
+## The second floor's own console, in the middle of the ring of them.
+static func _drum(h: RangeKit.Heap, desks: Node3D, mid: Vector3, cells: Array, tints: Array) -> void:
+	var at := Transform3D(Basis.IDENTITY, mid + Vector3(0, HIGH, 0))
+	BrigKit.drum(h, at)
+	for i in BrigUpper.ANGLES.size():
+		var keys := [BrigKit.glow(BrigKit.OPEN, 0.3), BrigKit.glow(BrigKit.HOT, 1.2)]
+		var x := out(BrigUpper.ANGLES[i], 0.0, HIGH, mid)
+		var r: Dictionary = cells[ANGLES.size() + i]
+		r.keys = keys
+		r.desk = BrigKit.drum_keys(h, x, tints[ANGLES.size() + i], keys)
+		r.number = _number(desks, x * Transform3D(Basis(Vector3.LEFT, BrigKit.DRUM_TILT) * Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP), Vector3(0, 1.013, 0.308)), str(BrigUpper.FIRST + i), 0.068)
 
 
 static func _put(h: RangeKit.Heap, root: Node3D, called: String) -> void:
@@ -301,21 +369,21 @@ static func _light(root: Node3D, mid: Vector3) -> void:
 
 ## Leaning in from the walls' heads to a flat middle, a girder over each post, a
 ## lamp in every field.
-static func _ceiling(h: RangeKit.Heap, mid: Vector3) -> void:
+static func _ceiling(h: RangeKit.Heap, mid: Vector3, r := R, high := TALL, inner := INNER, top := TOP) -> void:
 	var at := Transform3D(Basis.IDENTITY, mid)
 	var k := 1.0 / cos(PI / 8.0)
-	var foot := TALL + 0.16
-	h.add(BrigKit.arc([Vector2(INNER * k, TOP), Vector2(R * k, foot)], 22.5, 382.5, 8, true), at, BrigKit.m(Color("4a535e")))
-	h.add(BrigKit.arc([Vector2(R * k, foot), Vector2((R - 0.10) * k, TALL + 0.12), Vector2((R - 0.10) * k, TALL - 0.04), Vector2(R * k, TALL - 0.08)], 22.5, 382.5, 8, true), at, BrigKit.m(BrigKit.TRIM))
-	h.add(BrigKit.arc([Vector2(0.0, TOP), Vector2(INNER * k, TOP)], 22.5, 382.5, 8, true), at, BrigKit.m(Color("3a424c")))
-	var tip := atan2(TOP - foot, R - INNER)
+	var foot := high + 0.16
+	h.add(BrigKit.arc([Vector2(inner * k, top), Vector2(r * k, foot)], 22.5, 382.5, 8, true), at, BrigKit.m(Color("4a535e")))
+	h.add(BrigKit.arc([Vector2(r * k, foot), Vector2((r - 0.10) * k, high + 0.12), Vector2((r - 0.10) * k, high - 0.04), Vector2(r * k, high - 0.08)], 22.5, 382.5, 8, true), at, BrigKit.m(BrigKit.TRIM))
+	h.add(BrigKit.arc([Vector2(0.0, top), Vector2(inner * k, top)], 22.5, 382.5, 8, true), at, BrigKit.m(Color("3a424c")))
+	var tip := atan2(top - foot, r - inner)
 	for i in 8:
 		var a := 22.5 + i * 45.0
-		var low := out(a, R * k - 0.28, TALL - 0.1, mid).origin
-		var head := out(a, INNER * k - 0.05, TOP - 0.06, mid).origin
+		var low := out(a, r * k - 0.28, high - 0.1, mid).origin
+		var head := out(a, inner * k - 0.05, top - 0.06, mid).origin
 		h.add(ShipKit.box(Vector3(0.34, 0.24, low.distance_to(head) + 0.1)), Transform3D(Basis.looking_at((head - low).normalized(), Vector3.UP), (low + head) / 2.0), BrigKit.m(BrigKit.TRIM))
-		h.add(ShipKit.box(Vector3(0.30, 0.20, INNER * k - 1.0)), out(a, (INNER * k + 1.0) / 2.0, TOP - 0.10, mid), BrigKit.m(BrigKit.TRIM))
-		var u := out(i * 45.0, (R + INNER) / 2.0 - 0.02, (foot + TOP) / 2.0 - 0.03, mid) * Transform3D(Basis(Vector3.RIGHT, tip), Vector3.ZERO)
+		h.add(ShipKit.box(Vector3(0.30, 0.20, inner * k - 1.0)), out(a, (inner * k + 1.0) / 2.0, top - 0.10, mid), BrigKit.m(BrigKit.TRIM))
+		var u := out(i * 45.0, (r + inner) / 2.0 - 0.02, (foot + top) / 2.0 - 0.03, mid) * Transform3D(Basis(Vector3.RIGHT, tip), Vector3.ZERO)
 		h.add(ShipKit.box(Vector3(1.9, 0.05, 0.42)), u, BrigKit.m(BrigKit.BLACK), false)
 		h.add(ShipKit.box(Vector3(1.7, 0.05, 0.24)), u * Transform3D(Basis.IDENTITY, Vector3(0, -0.012, 0)), RoomDressing._emit(BrigKit.COOL, 1.35), false)
 		for s in [-0.45, 0.0, 0.45]:
@@ -334,7 +402,7 @@ static func passage(root: Node3D, info: Dictionary) -> void:
 	var d := DOOR_W / 2.0
 	var tmp := Node3D.new()
 	ShipKit.deck(tmp, "Platform_Metal2", Vector2(DOOR_X - HALF, ShipDecks.HG_BACK), Vector2(DOOR_X + HALF, z1 + 0.32), 0.012, "lock_deck", 1.6)
-	BrigKit.box(h, T, Vector3(HALF * 2.0 + 0.6, 0.12, long + 0.6), Vector3(0, TALL + 0.07, zm), slab)
+	BrigKit.box(h, T, Vector3(HALF * 2.0 + 0.44, 0.12, long + 0.6), Vector3(0, TALL + 0.07, zm), slab)
 	for s in [-1.0, 1.0]:
 		BrigKit.box(h, T, Vector3(0.2, TALL + 0.1, long + 0.5), Vector3(s * (HALF + 0.12), TALL / 2.0, zm), slab)
 		ShipKit.wall(tmp, "WallAstra_Straight_Flat", Vector3(DOOR_X + s * HALF, 0, Z0), Vector3(DOOR_X + s * HALF, 0, z1), Vector3(-s, 0, 0), "lock", TALL, 1.9)
@@ -514,18 +582,18 @@ static func _loop(r: float) -> PackedVector3Array:
 ## their commander.
 const HOMES := 8
 
-static func _stops(deck: Node3D) -> Array:
+static func _stops(deck: Node3D, two := false) -> Array:
 	var out_ := []
 	var add := func(called: String, at: Vector3, face: Vector3, kind := "stand", rifle := true, where := "brig") -> void:
 		var e := {"name": called, "room": where, "deck": "hangar", "at": deck.position + at, "face": deck.position + face, "kind": kind, "guard": true}
 		if rifle:
 			e.watch = true
-		if at.y > 0.0:
+		if at.y > 0.0 and at.y < 1.0:
 			e.boss = true
 		out_.append(e)
 	var up := Vector3(0, HIGH, 0)
-	add.call("the brig's platform", MID + up + Vector3(0, 0, 0.42), MID + up + Vector3(0, 0, -6.0), "stand", false)
-	for a in [-157.5, 157.5, 67.5, -67.5]:
+	add.call("the brig's platform", MID + up + Vector3(0, 0, INSIDE - 0.42 if two else 0.42), MID + up + Vector3(0, 0, -6.0), "stand", false)
+	for a in [-157.5, 112.5 if two else 157.5, 67.5, -67.5]:
 		var x := out(a, R / cos(PI / 8.0) - 1.0)
 		add.call("brig post %d" % a, x.origin, x * Vector3(0, 0, -3.0))
 	for s in [1.0, -1.0]:
@@ -536,33 +604,49 @@ static func _stops(deck: Node3D) -> Array:
 	for a in [0.0, 90.0, -90.0]:
 		var x := out(a, INSIDE - 0.42, HIGH)
 		add.call("the brig's desk %d" % a, x.origin, x * Vector3(0, 0, 2.0), "console", false)
+	if two:
+		# (beside a cell with his back to the wall: you get by between him and the rail)
+		for e in [[0.0, 1.0], [-45.0, -1.0], [90.0, 1.0], [-90.0, -1.0]]:
+			var x := out(e[0], BrigUpper.R - 0.39, BrigUpper.UP) * Transform3D(Basis.IDENTITY, Vector3(e[1] * 1.50, 0, 0))
+			add.call("the brig's gallery %d" % e[0], x.origin, x * Vector3(0, 0, -3.0))
 	return out_
 
 
 # ================================================================ where you can't walk
 
-## `up`: where the hangar's deck is for whoever keeps the boxes (BrigSet).
-static func solids(info: Dictionary, up := Transform3D.IDENTITY) -> void:
-	var add := func(x: Transform3D, x0: float, x1: float, z0: float, z1: float) -> void:
-		RoomDressing._solid(info, up * x * Transform3D(Basis.IDENTITY, Vector3((x0 + x1) / 2.0, 0, (z0 + z1) / 2.0)), Vector3(x1 - x0, 0, z1 - z0))
+## `up`: where the hangar's deck is for whoever keeps the boxes (BrigSet). With a
+## second floor a box is there on one floor only (BrigUpper.only), and some of them
+## not for the crew: under the gallery that's what the cells have inside.
+static func solids(info: Dictionary, up := Transform3D.IDENTITY, two := false) -> void:
+	var place := func(x: Transform3D, x0: float, x1: float, z0: float, z1: float) -> Array:
+		return HubWalk.box_from(up * x * Transform3D(Basis.IDENTITY, Vector3((x0 + x1) / 2.0, 0, (z0 + z1) / 2.0)), Vector3(x1 - x0, 0, z1 - z0))
+	var add := func(x: Transform3D, x0: float, x1: float, z0: float, z1: float, crew := true) -> void:
+		var box: Array = place.call(x, x0, x1, z0, z1)
+		info.boxes.append(BrigUpper.only(box, up.origin.y, false, crew) if two else box)
 	var edge := BrigKit.OW / 2.0 + 0.02
 	var deep := BrigKit.FRONT + BrigKit.CELL_D
 	var cw := BrigKit.CELL_W / 2.0
 	for i in ANGLES.size():
 		var x := out(ANGLES[i], R)
-		add.call(x, edge, 1.75, -0.03, 0.34)
-		add.call(x, -1.75, -edge, -0.03, 0.34)
-		add.call(x, cw - 0.06, cw + 0.3, 0.2, deep + 0.2)
-		add.call(x, -cw - 0.3, -cw + 0.06, 0.2, deep + 0.2)
-		add.call(x, -cw, cw, deep - 0.06, deep + 0.3)
+		var on := cw + 0.12 if two and i == 0 else 1.75
+		add.call(x, edge, on, -0.03, 0.34, not two)
+		add.call(x, -1.75, -edge, -0.03, 0.34, not two)
+		if two and info.has("brig_bars"):
+			# (thinner for the crew, who have the gallery right behind it)
+			info.brig_bars.append(place.call(x, edge, on, -0.03, 0.10))
+			info.brig_bars.append(place.call(x, -1.75, -edge, -0.03, 0.10))
+		add.call(x, cw - 0.06, cw + (0.12 if two else 0.3), 0.2, deep + 0.2, not two)
+		add.call(x, -cw - 0.3, -cw + 0.06, 0.2, deep + 0.2, not two)
+		add.call(x, -cw, cw, deep - 0.06, deep + 0.3, not two)
 		var side := bunk(i)
-		add.call(x, minf(side * (cw - 0.74), side * cw), maxf(side * (cw - 0.74), side * cw), deep - 2.03, deep)
-		add.call(x, minf(-side * (cw - 0.5), -side * cw), maxf(-side * (cw - 0.5), -side * cw), deep - 1.05, deep)
+		add.call(x, minf(side * (cw - 0.74), side * cw), maxf(side * (cw - 0.74), side * cw), deep - 2.03, deep, not two)
+		add.call(x, minf(-side * (cw - 0.5), -side * cw), maxf(-side * (cw - 0.5), -side * cw), deep - 1.05, deep, not two)
 	var gate := out(180.0, R)
 	add.call(gate, edge, 1.75, -0.03, 0.34)
 	add.call(gate, -1.75, -edge, -0.03, 0.34)
 	for i in 8:
-		add.call(out(22.5 + i * 45.0, R / cos(PI / 8.0) - 0.18), -0.5, 0.5, -0.36, 0.4)
+		if not (two and 22.5 + i * 45.0 == BrigUpper.CORNER):
+			add.call(out(22.5 + i * 45.0, R / cos(PI / 8.0) - 0.18), -0.5, 0.5, -0.36, 0.1 if two else 0.4)
 	# the passage
 	var T := Transform3D(Basis.IDENTITY, Vector3(DOOR_X, 0, 0))
 	var z1 := MID.z - R - BrigKit.FRONT
@@ -570,7 +654,7 @@ static func solids(info: Dictionary, up := Transform3D.IDENTITY) -> void:
 	for s in [-1.0, 1.0]:
 		var side := func(a: float, b: float, za: float, zb: float) -> void:
 			add.call(T, minf(s * a, s * b), maxf(s * a, s * b), za, zb)
-		side.call(HALF, HALF + 0.4, ShipDecks.HG_BACK, z1 + 0.4)
+		side.call(HALF, HALF + (0.2 if two else 0.4), ShipDecks.HG_BACK, z1 + 0.4)
 		side.call(DOOR_W / 2.0, HALF + 0.2, ShipDecks.HG_BACK, Z0 + 0.06)
 		side.call(HALF - 0.32, HALF, sz - 0.34, sz + 0.34)
 		side.call(HALF - 0.20, HALF, sz + 0.3, z1)
@@ -584,3 +668,13 @@ static func solids(info: Dictionary, up := Transform3D.IDENTITY) -> void:
 	add.call(command(), -0.48, 0.48, -0.34, 0.30)
 	for s in [-1.0, 1.0]:
 		add.call(out(180.0), minf(s * (STEPS_W + 0.02), s * 1.45), maxf(s * (STEPS_W + 0.02), s * 1.45), 1.75, DECK_R + 0.06)
+	if two:
+		for turn in [0.0, 45.0]:
+			add.call(out(turn), -0.29, 0.29, -0.29, 0.29)
+		BrigUpper.solids(func(x: Transform3D, x0: float, x1: float, z0: float, z1: float, on: int, crew: bool) -> void:
+			var box: Array = place.call(x, x0, x1, z0, z1)
+			if on == 2:
+				if info.has("brig_bars"):
+					info.brig_bars.append(box)
+			else:
+				info.boxes.append(box if on < 0 else BrigUpper.only(box, up.origin.y, on == 1, crew)), MID)

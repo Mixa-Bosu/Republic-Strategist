@@ -273,6 +273,7 @@ func _build_room() -> void:
 	_dressing = RoomDressing.build(self)
 	_decks["cockpit"] = ShipDecks.build_cockpit(self)
 	_decks["hangar"] = ShipDecks.build_hangar(self)
+	BrigRoom.tall = _decks.hangar.brig_two
 	_sound = RoomSound.new()
 	add_child(_sound)
 
@@ -1200,9 +1201,13 @@ func _walk_obstacles() -> void:
 		_walk.circles = c         # (nobody else is up there)
 		return
 	var floor_y := _deck_y()
+	var high := 3.0
+	if _deck == "hangar" and BrigRoom.tall and BrigRoom.has(_walk.pos):
+		floor_y = _walk.pos.y        # (those who are on your floor of it)
+		high = BrigUpper.HALFWAY
 	for id in _crew:
 		var rig: Node3D = _crew[id]
-		if rig.visible and absf(rig.position.y - floor_y) < 3.0:
+		if rig.visible and absf(rig.position.y - floor_y) < high:
 			c.append([Vector2(rig.position.x, rig.position.z), 0.3])
 	for b in _bunkers:
 		if absf((b.rig as Node3D).position.y - floor_y) < 3.0:
@@ -1508,7 +1513,7 @@ func _side_door(delta: float) -> void:
 		if sd.is_empty():
 			continue
 		var at: Vector3 = sd.at
-		var near := (Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and walking and _deck == on and not bool(sd.get("shut", false))) or _roam.at_door(at)
+		var near := (Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and absf(_walk.pos.y - at.y) < 2.0 and walking and _deck == on and not bool(sd.get("shut", false))) or _roam.at_door(at)
 		var was := float(sd.get("k", 0.0))
 		var now := move_toward(was, 1.0 if near else 0.0, delta / 0.6)
 		sd.k = now
@@ -1583,7 +1588,7 @@ func _set_deck(deck: String) -> void:
 		var y := float(d.y)
 		_walk.walls = d.walls
 		_walk.boxes = d.boxes
-		_walk.floor_at = func(p: Vector2) -> float: return y + (BrigRoom.floor_at(p) if deck == "hangar" else 0.0)
+		_walk.floor_at = hangar_floor if deck == "hangar" else func(_p: Vector2) -> float: return y
 	for k in _decks:
 		((_decks[k] as Dictionary).root as Node3D).visible = k == deck or _lifting
 	if deck == "hangar":
@@ -1594,6 +1599,13 @@ func _set_deck(deck: String) -> void:
 			_brig.refresh()
 		ShipDecks.shuttle_of(_decks.hangar)     # (made now, and not when you press the terminal's key)
 	_walk_obstacles()
+
+
+## How high the hangar's deck is at (x, z), from where you stand: in the brig it
+## goes up (BrigRoom.floor_at).
+func hangar_floor(p: Vector2) -> float:
+	var y := float(_decks.hangar.y)
+	return y + BrigRoom.floor_at(p, _walk.pos.y - y)
 
 
 ## Your fighter and your wing pilot's stand on their cradles once Hunker has
@@ -3106,7 +3118,7 @@ func _crew_tag(id: String, at: Vector3, hot: bool, why: Dictionary) -> Dictionar
 	var role := "Wounded" if Game.cast_wounded(id) else String(info.get("role", ""))
 	var tag := {"id": "crew:" + id, "at": at, "lift": 30.0, "title": Cast.short_of(id), "sub": role if Cast.known(id) else "", "amber": false}
 	if not why.is_empty():
-		tag.sub = {"research": "No project running", "book": "Handbook to hand in", "tour": "Guided tour"}.get(why.id, HubAlerts.topic(id))
+		tag.sub = {"research": "No project running", "book": "Handbook to hand in", "tour": "Guided tour", "plans": "Plans: second floor"}.get(why.id, HubAlerts.topic(id))
 		tag.amber = true
 	elif hot and HubAlerts.topic(id) != "":
 		tag.sub = HubAlerts.topic(id)
@@ -4285,7 +4297,7 @@ func go_to_room(id: String, who := "") -> void:
 	# (What waits at the gunship goes before anybody there who wants a word.)
 	if who == "" and not (id == "hangar" and Muster.waiting() != ""):
 		for a in _alerts:
-			if a.room == id and a.who != "" and a.id != "tour" and crew_rig(a.who) != null:
+			if a.room == id and a.who != "" and not a.id in ["tour", "plans"] and crew_rig(a.who) != null:
 				who = a.who
 				break
 	_lifting = true
@@ -4396,14 +4408,19 @@ func _stand_in(id: String, who: String) -> void:
 	var rig := crew_rig(who) if who != "" else null
 	if rig != null and _room_with(who) == id:
 		look = rig.global_position
-		# In front of him, or the nearest side of him with room to stand.
+		_walk.pos = look
+		_walk_obstacles()
+		# In front of him, or the nearest side of him with room to stand, on his floor.
 		# (Hunker sits facing the dash: stay by the lift and look at him.)
-		for turn in ([] if id == "cockpit" else [0.0, 0.9, -0.9, 1.8, -1.8, 2.6]):
+		for turn in ([] if id == "cockpit" else [0.0, 0.9, -0.9, 1.4, -1.4, 1.8, -1.8, 2.6]):
 			var want := rig.global_position + rig.global_basis.z.normalized().rotated(Vector3.UP, turn) * 1.5
 			var free := _walk.resolve(Vector2(want.x, want.z))
-			if free.distance_to(Vector2(want.x, want.z)) < 0.12 and _room_at(Vector3(free.x, look.y, free.y)) == id:
-				at = Vector3(free.x, at.y, free.y)
+			if free.distance_to(Vector2(want.x, want.z)) < 0.12 and _room_at(Vector3(free.x, look.y, free.y)) == id \
+					and (id != "brig" or absf(float(_walk.floor_at.call(free)) - look.y) < 0.6):
+				at = Vector3(free.x, look.y, free.y)
 				break
+	_walk.pos = at
+	_walk_obstacles()
 	var p := _walk.resolve(Vector2(at.x, at.z))
 	_walk.pos = Vector3(p.x, float(_walk.floor_at.call(p)), p.y)
 	var to := Vector2(look.x - p.x, look.z - p.y)

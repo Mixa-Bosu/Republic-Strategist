@@ -177,7 +177,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	root.position = Vector3(0, HANGAR_Y, 0)
 	parent.add_child(root)
 	var info := {"root": root, "y": HANGAR_Y, "boxes": [], "circles": [], "blinkers": [], "spinners": [],
-		"walls": [[Vector2(1, 0), BrigRoom.MID.x + 9.0], [Vector2(-1, 0), HG_HALF_W - 0.4], [Vector2(0, -1), -HG_FRONT - 1.2]]}    # (the brig is wider than the bay: that side of it is a solid)
+		"walls": [[Vector2(1, 0), BrigRoom.MID.x + 10.0], [Vector2(-1, 0), HG_HALF_W - 0.4], [Vector2(0, -1), -HG_FRONT - 1.2]]}    # (the brig is wider than the bay: that side of it is a solid)
 	var wall := Models.mat(Color("1b222c"), 0.55, 0.6)
 	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
 	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.45)
@@ -387,7 +387,6 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	RangeRoom.own_light(root, info)
 	BrigRoom.build(root, info)
 	BrigRoom.own_light(root, info)
-	ShipShade.brig(info.brig, 1 << (BrigRoom.LAYER - 1))
 	info.bell = {"at": root.position + BELL_AT, "face": root.position + LAAT_AT + Vector3(1.0, 0, 3.0)}
 	info.spawn = info.lift.step
 	info.spawn_yaw = 0.0

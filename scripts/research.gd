@@ -16,7 +16,7 @@ const BRANCHES := {
 	"weapons": {"name": "Weapons", "icon": "guns", "about": "Weapon upgrades"},
 	"defence": {"name": "Defence", "icon": "shields", "about": "Defence upgrades"},
 	"flight": {"name": "Flight ops", "icon": "launch", "about": "Fighters, flight decks, deck crews"},
-	"systems": {"name": "Systems", "icon": "scan", "about": "Fleet bonuses, salvage"},
+	"systems": {"name": "Systems", "icon": "scan", "about": "Fleet bonuses, salvage, the brig"},
 	"orbital": {"name": "Orbital", "icon": "orbit", "about": "Orbital platforms, ion shielding"},
 	"ground": {"name": "Ground", "icon": "troop_bay", "about": "Bigger detachments, new blasters"},
 }
@@ -90,6 +90,9 @@ const NODES := {
 		"needs": ["s_fab1"], "gives": [], "perk": "fab_2", "about": "Ship fittings: another -15% cost"},
 	"s_salvage": {"name": "Salvage analysis", "branch": "systems", "tier": 2, "row": 2, "hours": 4.0, "credits": 320, "supplies": 28,
 		"needs": [], "gives": [], "perk": "salvage", "about": "Salvage after a win: chance of new plans"},
+	# (Built from the brig's console, once the Military Police have told you: Brig.up_first.)
+	"s_brig": {"name": "Two-storey brig", "branch": "systems", "tier": 2, "row": 3, "hours": 5.0, "credits": 400, "supplies": 40,
+		"needs": [], "gives": [], "perk": "brig_floor", "about": "Brig: second floor, +8 cells. Built from your console there."},
 	# ---- orbital: platforms over your worlds, and gear for rough space
 	"o_ion": {"name": "Ion minefields", "branch": "orbital", "tier": 1, "row": 0, "hours": 1.5, "credits": 160, "supplies": 12,
 		"needs": [], "gives": [], "perk": "orb_ion", "about": "Unlocks: ion mines. Strip shields in orbit."},
@@ -135,6 +138,7 @@ const PERKS := {
 	"fab_1": "Ship fittings: -15% cost",
 	"fab_2": "Ship fittings: another -15% cost",
 	"salvage": "Salvage: chance of new plans",
+	"brig_floor": "Second floor of the brig: plans ready",
 	"orb_ion": "Ion mines: unlocked",
 	"orb_platform": "Gun platforms: unlocked",
 	"orb_armour": "Orbital defences: +30% hull and shields",

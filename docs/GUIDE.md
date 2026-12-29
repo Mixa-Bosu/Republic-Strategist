@@ -145,7 +145,7 @@ You command ships in 3D, live, for 15 minutes at the very most. Leave whenever y
 - **Auto** flies everything for you. Orders you give by hand still count.
 - **Asteroids** slow big ships down and scrape them, **nebulae** hide them and stop their shields.
 - **Hunker's calls:** now and then he radios in with a problem and two or three ways out.
-- **Admirals** run the heavy worlds. One who gets away comes back with an answer to what you did last time. One you catch sits in your brig, and for that the brig needs a guard: one detachment with at least two Military Police in it. They stay aboard as long as they have the watch. The highest-ranking of them shows you round, and after that you can fit the place out at your console by the platform.
+- **Admirals** run the heavy worlds. One who gets away comes back with an answer to what you did last time. One you catch sits in your brig, and for that the brig needs a guard: one detachment with at least two Military Police in it. They stay aboard as long as they have the watch. The highest-ranking of them shows you round, and after that you can fit the place out at your console by the platform. It has seven cells. Eight more can go in upstairs once Vale has drawn them up (research, Systems).
 
 **Boarding.** A frigate or capital ship you cripple drifts over the world for 24 turns. Board her with a detachment and fight from her hangar to her bridge, let Hunker's team roll for it, or strip her for parts. Switch **Prizes** on in the battle and your gunners try to leave more of them in one piece.
 

@@ -11,7 +11,7 @@ extends RefCounted
 enum {CALL, COME, OPEN, RISE, WALK, RIDE, STAND}
 
 const PATIENCE := 8.0            # seconds to wait for two of them to have time
-const COMING := 14.0             # and for them to get there
+const COMING := 14.0             # and for them to get there, or more if it's a long way
 const RISES := 1.15              # to get up off the bunk
 const GAIT := "walk/officer"     # his hands stay behind his back
 const WAITS := "walk/parade"
@@ -28,6 +28,7 @@ var lead: CrewWalk.Man
 var rear: CrewWalk.Man
 var _sits := false
 var _t := 0.0
+var _coming := COMING
 var _x := Transform3D()          # the cell, in the world
 var _way := PackedVector2Array()
 var _total := 0.0
@@ -70,11 +71,11 @@ func tick(delta: float) -> bool:
 			elif _t > PATIENCE:
 				_next(STAND)
 		COME:
-			if _t > COMING and not (_near(lead) and _near(rear)):
+			if _t > _coming and not (_near(lead) and _near(rear)):
 				_give_up()
-			elif (_there(lead) and _there(rear)) or _t > COMING:
+			elif (_there(lead) and _there(rear)) or _t > _coming:
 				desk.cells.open(i, true)
-				Sfx.play_near("cell_key", desk.cells.rows[i].screen, 0.0, 1.0, 9.0)
+				Sfx.play_near("cell_key", desk.key_of(i), 0.0, 1.0, 9.0)
 				_next(OPEN)
 		OPEN:
 			if _t > 0.75:
@@ -85,6 +86,7 @@ func tick(delta: float) -> bool:
 				var k := smoothstep(0.0, 1.0, _t / RISES)
 				rig.global_position = _from.lerp(_to, k)
 				if _t < RISES:
+					_shade(true)
 					return true
 			_set_off()
 			_next(WALK)
@@ -99,6 +101,8 @@ func tick(delta: float) -> bool:
 				return false
 	if state < STAND:
 		_show()
+	else:
+		_shade(true)
 	return true
 
 
@@ -109,17 +113,22 @@ func _next(s: int) -> void:
 
 ## Two of them who have time: police before the others, their commander last.
 func _call() -> bool:
+	var door := _x * Vector3(0, 0, -0.8) - desk._base()
+	if absf(BrigRoom.floor_at(Vector2(door.x, door.z)) - door.y) > 0.5:
+		return false      # (cell 15: they don't go over the way in)
 	var room := desk.room
 	var free := (room._roam.men as Dictionary).values().filter(func(m: CrewWalk.Man) -> bool:
 		return m.rig != null and m.life.has("duty") and m.deck == "hangar" and m.doing == CrewWalk.STAY and not m.held and not m.busy \
 			and BrigRoom.has(m.rig.position) and not room._roam.hurt(m.id))
 	if free.size() < 2:
 		return false
-	var far := func(m: CrewWalk.Man) -> float:
-		return (100.0 if int(m.life.duty) == 0 else 0.0) + (20.0 if m.rifle == null else 0.0) + m.rig.position.distance_to(_x.origin)
-	free.sort_custom(func(a, b): return far.call(a) < far.call(b))
-	# The first stands on the side they'll leave by.
 	var plan: CrewPaths = room._roam._plans.get("hangar")
+	var far := {}
+	for m in free:
+		var there: float = m.rig.position.distance_to(_x.origin) if not BrigRoom.tall else CrewPaths.length(plan.way(m.pos(), Vector2(door.x, door.z) + Vector2(desk._base().x, desk._base().z)))
+		far[m] = (100.0 if int(m.life.duty) == 0 else 0.0) + (20.0 if m.rifle == null else 0.0) + there
+	free.sort_custom(func(a, b): return far[a] < far[b])
+	# The first stands on the side they'll leave by.
 	var step: Vector3 = room._lift_of("hangar").step
 	var before := _x * Vector3(0, 0, -1.2)
 	var way := plan.way(plan.nearest(Vector2(before.x, before.z)), Vector2(step.x, step.z))
@@ -138,6 +147,7 @@ func _call() -> bool:
 		return false
 	lead = a
 	rear = b
+	_coming = maxf(COMING, maxf(a.total, b.total) / 1.1 + 5.0)
 	return true
 
 
@@ -146,7 +156,7 @@ func _send(m: CrewWalk.Man, at: Vector3, face := Vector3.INF, called := "the cel
 	var p := plan.nearest(Vector2(at.x, at.z))
 	m.busy = true
 	return desk.room._roam.go(m, {"name": "%s %s" % [called, m.id], "room": "brig" if BrigRoom.has(at) else "hangar", "deck": "hangar",
-		"at": Vector3(p.x, desk._base().y, p.y), "face": _x * Vector3(0, 0, 0.4) if face == Vector3.INF else face, "kind": "stand", "guard": true}.merged(_with_rifle(m)))
+		"at": Vector3(p.x, desk._base().y + BrigRoom.floor_at(p), p.y), "face": _x * Vector3(0, 0, 0.4) if face == Vector3.INF else face, "kind": "stand", "guard": true}.merged(_with_rifle(m)))
 
 
 ## They can't get to him: they go back, and he stays where he is.
@@ -236,7 +246,7 @@ func _walk(delta: float) -> void:
 	var now := CrewPaths.smooth(_way, _gone, _total)
 	var dir := (to - now).normalized() if to.distance_to(now) > 0.01 else Vector2(sin(_yaw), cos(_yaw))
 	var you := Vector2(room._walk.pos.x, room._walk.pos.z) - at
-	var blocked := you.dot(dir) > 0.0 and you.length() < YOU + 0.25 and absf(you.dot(Vector2(-dir.y, dir.x))) < 0.5
+	var blocked := absf(room._walk.pos.y - rig.position.y) < BrigUpper.HALFWAY and you.dot(dir) > 0.0 and you.length() < YOU + 0.25 and absf(you.dot(Vector2(-dir.y, dir.x))) < 0.5
 	if blocked and _held < GIVES_UP:
 		_held += delta
 		want = 0.0
@@ -259,7 +269,7 @@ func _walk(delta: float) -> void:
 	if state == RIDE and not _in:
 		lead.t = 0.0          # (the doors wait for him)
 	var p := CrewPaths.smooth(_way, _gone, _total)
-	var y := desk._base().y + (0.058 if l.z > 0.0 and l.z < 3.0 and absf(l.x) < 1.4 else BrigRoom.floor_at(p))
+	var y := _x.origin.y + BrigRoom.SILL if l.z > 0.0 and l.z < 3.0 and absf(l.x) < 1.4 else desk._base().y + BrigRoom.floor_at(p)
 	rig.position = Vector3(p.x, lerpf(rig.position.y, y, 1.0 - exp(-14.0 * delta)), p.y)
 	rig.rotation = Vector3(0, _yaw, 0)
 	var going := _speed > 0.12
@@ -303,6 +313,7 @@ func _into_lift() -> void:
 ## Lit by the room he's in, and drawn when that is.
 func _show() -> void:
 	if state < RISE:
+		_shade(true)
 		return
 	var there := BrigRoom.has(rig.position)
 	var lit := BrigRoom.LAYER if there else 1
@@ -310,6 +321,12 @@ func _show() -> void:
 		_lit = lit
 		RoomDressing._set_layer(rig, lit)
 	rig.visible = (desk.info.brig as Node3D).visible or not there
+	_shade(there)
+
+
+func _shade(there: bool) -> void:
+	if rig.is_visible_in_tree():
+		desk.room._roam.shade_under(rig, "brig" if there else "hangar")
 
 
 func _unseen() -> bool:

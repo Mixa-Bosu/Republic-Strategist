@@ -262,7 +262,7 @@ func build(args: Array) -> void:
 	_cockpit()
 	if not args.is_empty() and String(args[0]).to_lower() == "brig":
 		brig = BrigSet.make(self)
-		ShipShade.brig(brig, 1 << (RoomDressing.ANNEX_LAYER - 1))
+		ShipShade.brig(brig, 1 << (RoomDressing.ANNEX_LAYER - 1), brig._two)
 		shade.brig = brig.transform
 	_scanner()
 	_melt_all()
@@ -1792,6 +1792,10 @@ func _see_yards(args: Array) -> void:
 
 
 func _dress_men() -> void:
+	if brig != null and bool(_shown.get("brig", true)):
+		for r in brig.cells.folk:
+			if r != null:
+				shade.keep(r, 0.0, CrewWalk.SHADE.brig, CrewShade.raised("brig", brig._two))
 	var rigs := []
 	for c in get_children():
 		if c is TrooperRig and not c.has_meta("holo"):
@@ -1811,7 +1815,7 @@ func _dress_men() -> void:
 		elif _stage != null and _stage.me != null and r == _stage.me.rig:
 			bits |= YOURS
 		if bits != 0 and r.visible:
-			shade.keep(r, 0.0, CrewWalk.SHADE.get(is_in, 1.0), CrewShade.raised(is_in))
+			shade.keep(r, 0.0, CrewWalk.SHADE.get(is_in, 1.0), CrewShade.raised(is_in, brig != null and brig._two))
 		if int(_layer.get(r.get_instance_id(), -1)) == bits and i != _turn_of:
 			continue
 		_layer[r.get_instance_id()] = bits
