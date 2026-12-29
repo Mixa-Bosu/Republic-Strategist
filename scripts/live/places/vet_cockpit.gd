@@ -347,6 +347,7 @@ func _home() -> void:
 	_mixoo.rotation_degrees.y = 90.0
 	var info := ShipDecks.build_hangar(_out)
 	_bay = info.root
+	FlightDeck.dress(info)
 	_bay.transform = Transform3D(Basis(Vector3.UP, PI), HOME) * Transform3D(Basis.IDENTITY, -Vector3(0, 0, ShipDecks.SHUTTLE_AT.z))
 	for n in _bay.get_children():
 		if n.name in ["ParkedGunship", "FuelHose"] or String(n.name).begins_with("PadLine") or String(n.name).begins_with("PadBlock"):

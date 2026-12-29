@@ -101,25 +101,25 @@ const MEN := {
 	"tessek": {"gait": "stroll", "pace": 1.1, "stands": ["unarmed_idle", "melee/look", "gest/weight_shift", "walk/belt"],
 		"rooms": {"war": 4.0, "mess": 2.0, "bunk": 1.0, "med": 0.4, "cockpit": 0.8, "hangar": 1.2}, "jobs": ["guitar", "stretch"], "stay": [60.0, 150.0], "watch": true},
 	"uro": {"gait": "march", "pace": 1.4, "stands": ["walk/reading", "melee/look2", "walk/at_ease", "walk/hips"],
-		"rooms": {"bunk": 1.0, "lock": 1.0, "med": 1.0, "mess": 1.0, "hangar": 1.0, "cockpit": 1.0, "war": 1.4}, "stay": [35.0, 80.0], "rounds": true, "wakeful": true},
+		"rooms": {"bunk": 1.0, "lock": 1.0, "med": 1.0, "mess": 1.0, "hangar": 1.0, "range": 1.0, "cockpit": 1.0, "war": 1.4}, "stay": [35.0, 80.0], "rounds": true, "wakeful": true},
 	"pike": {"gait": "pad", "pace": 1.12, "stands": ["walk/reading", "gest/idle_neutral", "melee/idle", "walk/chin"],
-		"rooms": {"med": 5.0, "mess": 2.0, "war": 0.5}, "stay": [70.0, 160.0]},
+		"rooms": {"med": 5.0, "mess": 2.0, "war": 0.5, "range": 1.0}, "jobs": ["shoot"], "stay": [70.0, 160.0]},
 	"sully": {"gait": "jaunty", "pace": 1.3, "stands": ["gest/idle_happy2", "melee/look", "unarmed_idle", "walk/hips"],
-		"rooms": {}, "stay": [70.0, 160.0], "follows": "pike"},
+		"rooms": {}, "jobs": ["shoot"], "stay": [70.0, 160.0], "follows": "pike"},
 	"rook": {"gait": "prowl", "pace": 1.24, "stands": ["walk/folded", "gest/weight_shift", "melee/look2", "walk/belt"],
-		"rooms": {"lock": 4.0, "war": 1.0, "bunk": 1.0, "mess": 0.8, "hangar": 0.6}, "jobs": ["push_ups", "jacks"], "stay": [90.0, 200.0]},
+		"rooms": {"lock": 4.0, "war": 1.0, "bunk": 1.0, "mess": 0.8, "hangar": 0.6, "range": 2.0}, "jobs": ["push_ups", "jacks", "shoot"], "stay": [90.0, 200.0]},
 	"crowe": {"gait": "slouch", "pace": 1.04, "stands": ["gest/idle_neutral", "walk/folded", "melee/look", "walk/belt"],
-		"rooms": {"lock": 3.0, "bunk": 1.5, "mess": 1.5, "hangar": 0.8}, "jobs": ["push_ups", "guitar", "haul"], "stay": [80.0, 180.0]},
+		"rooms": {"lock": 3.0, "bunk": 1.5, "mess": 1.5, "hangar": 0.8, "range": 1.0}, "jobs": ["push_ups", "guitar", "haul", "shoot"], "stay": [80.0, 180.0]},
 	"finch": {"gait": "bounce", "pace": 1.34, "stands": ["gest/idle_happy2", "unarmed_idle", "melee/idle", "walk/hips"],
-		"rooms": {"lock": 2.0, "war": 1.5, "mess": 1.5, "bunk": 1.0, "hangar": 1.0, "cockpit": 0.8}, "jobs": ["dance", "push_ups", "jacks", "haul"], "stay": [40.0, 110.0]},
+		"rooms": {"lock": 2.0, "war": 1.5, "mess": 1.5, "bunk": 1.0, "hangar": 1.0, "cockpit": 0.8, "range": 1.2}, "jobs": ["dance", "push_ups", "jacks", "haul", "shoot"], "stay": [40.0, 110.0]},
 	"looker": {"gait": "swagger", "pace": 1.06, "stands": ["walk/hips", "melee/look2", "walk/belt", "walk/chin"],
-		"rooms": {"lock": 2.5, "hangar": 2.0, "war": 1.2, "mess": 1.0, "med": 0.4}, "jobs": ["wipe", "stretch", "haul"], "stay": [70.0, 170.0]},
+		"rooms": {"lock": 2.5, "hangar": 2.0, "war": 1.2, "mess": 1.0, "med": 0.4, "range": 1.4}, "jobs": ["wipe", "stretch", "haul", "shoot"], "stay": [70.0, 170.0]},
 	"starrs": {"gait": "easy", "pace": 1.28, "stands": ["walk/folded", "melee/idle", "gest/weight_shift", "walk/chin"],
 		"rooms": {"mess": 2.5, "bunk": 2.0, "war": 2.0, "reactor": 0.8, "hangar": 0.8, "cockpit": 0.4}, "jobs": ["hammer", "guitar", "sweep"], "stay": [70.0, 170.0]},
 	"halves": {"gait": "plain", "pace": 1.2, "stands": ["melee/look", "gest/idle_neutral", "unarmed_idle", "walk/folded"],
-		"rooms": {"bunk": 3.0, "lock": 1.0, "mess": 1.5}, "jobs": ["sweep", "jacks", "push_ups"], "stay": [80.0, 180.0]},
+		"rooms": {"bunk": 3.0, "lock": 1.0, "mess": 1.5, "range": 0.7}, "jobs": ["sweep", "jacks", "push_ups", "shoot"], "stay": [80.0, 180.0]},
 	"dumpling": {"gait": "waddle", "pace": 0.98, "stands": ["gest/idle_happy2", "gest/weight_shift", "gest/idle_neutral", "walk/belt"],
-		"rooms": {"mess": 5.0, "bunk": 1.5}, "jobs": ["sweep", "dance", "stretch"], "stay": [100.0, 220.0]},
+		"rooms": {"mess": 5.0, "bunk": 1.5, "range": 0.7}, "jobs": ["sweep", "dance", "stretch", "shoot"], "stay": [100.0, 220.0]},
 	"torque": {"gait": "heavy", "pace": 1.08, "stands": ["unarmed_idle", "walk/reading", "gest/weight_shift", "walk/chin"],
 		"rooms": {"hangar": 5.0, "reactor": 1.5, "bunk": 0.8, "mess": 0.6}, "jobs": ["fix", "hammer", "haul", "wipe"], "stay": [50.0, 120.0]},
 	"plasma": {"gait": "tired", "pace": 0.92, "stands": ["gest/idle_neutral", "melee/look2", "unarmed_idle", "walk/hips"],
@@ -256,6 +256,8 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 				["by the mouth", Vector3(5.7, hy, ShipDecks.HG_FRONT + 4.0), Vector3(4.4, hy, ShipDecks.HG_FRONT - 3.0)],
 				["by the fuel tank", Vector3(12.6, hy, -16.7), Vector3(15.2, hy, -18.0)]]:
 			out.append({"name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": e[2], "kind": "console" if e[0] == "hangar console" else "stand"})
+		for s in hangar.get("range_stops", []):
+			out.append((s as Dictionary).merged({"room": "range", "deck": "hangar"}))
 	var cockpit: Dictionary = decks.get("cockpit", {})
 	if not cockpit.is_empty():
 		# (nobody sits in the co-pilot's seat)
@@ -289,15 +291,17 @@ static func mess(x: float, z: float) -> Vector3:
 
 
 static func deck_of(where: String) -> String:
-	return {"cockpit": "cockpit", "hangar": "hangar", "reactor": "hangar"}.get(where, "hub")
+	return {"cockpit": "cockpit", "hangar": "hangar", "reactor": "hangar", "range": "hangar"}.get(where, "hub")
 
 
 ## Which room a point is in: "war", "hall", "bunk", "lock", "med", "mess",
-## "hangar", "reactor" or "cockpit".
+## "hangar", "reactor", "range" or "cockpit".
 static func room_at(p: Vector3) -> String:
 	if p.y > 20.0:
 		return "cockpit"
 	if p.y < -20.0:
+		if p.z > RangeRoom.BACK + 0.2:
+			return "range"
 		return "reactor" if p.z > ShipDecks.HG_BACK else "hangar"
 	var out := p.dot(RoomDressing.wall_out(RoomDressing.SIDE_WALL))
 	if out > RoomDressing.HALL_END:

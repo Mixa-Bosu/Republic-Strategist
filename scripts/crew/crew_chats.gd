@@ -630,6 +630,7 @@ const AT_WORK := {
 	"jacks": ["Sir! Yes! Sir!", "Good! For the! Heart! Sir!"],
 	"stretch": ["Ahh. Morning, sir.", "Armour pinches, sir. Don't get old."],
 	"guitar": ["Any requests, sir?", "I know two songs, sir. This is both of them.", "Six strings, sir. Used to be a ration tin."],
+	"shoot": ["One moment, sir. Safe. ...Go on.", "Mind your ears, sir.", "You had me at eighteen, sir."],
 	"haul": ["Coming through, sir!", "Lift with your knees, they said. Heavy knees, sir."],
 }
 const CAUGHT := ["...", "...You saw nothing, sir.", "I was stretching, sir.", "How long have you been standing there, sir?", "Checking the floor, sir. It's... solid."]

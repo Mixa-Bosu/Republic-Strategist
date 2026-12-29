@@ -129,8 +129,10 @@ func _process(_delta: float) -> void:
 func _where(what: Variant) -> Transform3D:
 	if what is Node3D:
 		return (what as Node3D).global_transform.orthonormalized()
+	# (a ship may be drawn smaller than she is: FlightShip)
 	var t: Transform3D = what
-	return (space.global_transform if space != null else rig.global_transform).orthonormalized() * t
+	var on := space.global_transform if space != null else rig.global_transform
+	return Transform3D(on.basis.orthonormalized() * t.basis, on * t.origin)
 
 
 func _learn() -> void:
@@ -151,7 +153,7 @@ func _leg(s: String, pedal: Transform3D) -> void:
 	var ahead := rig.global_basis.z.normalized().rotated(rig.global_basis.y.normalized(), deg_to_rad(TOES_OUT * side))
 	var z := (ahead - y * ahead.dot(y)).normalized()
 	var inv := rig._model.global_transform.affine_inverse()
-	var foot := inv * Transform3D(Basis(y.cross(z), y, z), pedal.origin) * (_boot[s] as Transform3D)
+	var foot := Transform3D(inv.basis.orthonormalized() * Basis(y.cross(z), y, z), inv * pedal.origin) * (_boot[s] as Transform3D)
 	var hip: Vector3 = rig._to_model * rig._bone_global(rig._bone[s + "_thigh"]).origin
 	var a := float(L.a)
 	var b := float(L.b)
@@ -178,6 +180,7 @@ func _hand(s: String, grip: Transform3D) -> void:
 	var up := grip.basis.y.normalized()
 	var hint := Vector3(side * float(elbows[s]), -1.0, -0.25)
 	var to := grip.origin
+	var small := rig.global_basis.get_scale().x
 	var fix := Quaternion.IDENTITY
 	for pass_i in 6:
 		var fore := rig.bone_pos(s + "_hand") - rig.bone_pos(s + "_fore") if pass_i > 0 else rig.global_basis.z
@@ -186,7 +189,7 @@ func _hand(s: String, grip: Transform3D) -> void:
 		rig._reach(s, to, fix * fingers, hint, 0.0, fix * palm)
 		rig._grip(s, float(CLOSE[s]), 0.0, THUMB_OFF)
 		var got: Array = rig.grip_of(s)
-		to += grip.origin + Basis(palm, up, fingers) * (IN_FIST[s] as Vector3) - (got[0] as Vector3)
+		to += grip.origin + Basis(palm, up, fingers) * (IN_FIST[s] as Vector3) * small - (got[0] as Vector3)
 		fix = Quaternion((got[1] as Vector3).normalized(), up) * fix
 	var thumb: Array = (rig._thumb_hook.get(s, {}) as Dictionary).keys()
 	if thumb.size() == 3:

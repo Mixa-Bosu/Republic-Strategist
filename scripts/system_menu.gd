@@ -223,7 +223,7 @@ func _walk_out(icon: String, text: String, go: Callable) -> void:
 			l.text = "Back to the last save. Sure?" if kept else "Battle is lost. Sure?"
 		else:
 			go.call())
-	b.tooltip_text = "Saved: beginning of this part" if kept else "This battle is not saved"
+	b.tooltip_text = String(_fight.standing().get("saved", "Saved: beginning of this part")) if kept else "This battle is not saved"
 	b.mouse_exited.connect(func(): (_rows[at].label as Label).text = text)
 
 
@@ -316,7 +316,7 @@ func _build_fight() -> void:
 	if f.get("chapter", false):
 		# (A part of the Christophsis chapter: VetRun.)
 		_head(String(f.title), String(f.place))
-		_line("flag", "Saved: beginning of this part")
+		_line("flag", String(f.get("saved", "Saved: beginning of this part")))
 		_foot([["Esc", "Resume"]])
 		return
 	_head(String(f.title), "%s, round %d" % [f.place, int(f.round)])

@@ -362,7 +362,10 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		if l.position == pc + Vector3(0, 7.0, 0):
 			info.pad_lamp = l       # (CraftSwap's light, for as long as one lasts)
 	_hangar_shell(root, info)
+	FlightDeck.build(root, info)
 	ReactorRoom.build(root, HG_BACK, info)
+	RangeRoom.build(root, info)
+	RangeRoom.own_light(root, info)
 	info.bell = {"at": root.position + BELL_AT, "face": root.position + LAAT_AT + Vector3(1.0, 0, 3.0)}
 	info.spawn = info.lift.step
 	info.spawn_yaw = 0.0

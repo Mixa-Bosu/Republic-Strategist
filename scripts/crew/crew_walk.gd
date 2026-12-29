@@ -33,7 +33,7 @@ const AWAY := 25000           # ms gone from the ship: they've all moved on when
 const CONSOLE := "walk/console"
 const READS := ["walk/pad", "walk/reading"]   # with a datapad in his hand
 const HANGING := ["gest/idle_neutral", "gest/idle_happy", "gest/idle_happy2", "gest/idle_sad", "gest/weight_shift", "unarmed_idle", "bored", "melee/idle", "melee/look", "melee/look2"]   # his arms hang free
-const LIT := {"war": 1, "hall": 16, "bunk": 16, "lock": 16, "med": 16, "mess": 16, "hangar": 1, "reactor": 32, "cockpit": 1}
+const LIT := {"war": 1, "hall": 16, "bunk": 16, "lock": 16, "med": 16, "mess": 16, "hangar": 1, "reactor": 32, "range": 1 << (RangeRoom.LAYER - 1), "cockpit": 1}
 
 
 class Man:
@@ -699,6 +699,10 @@ func _follow(m: Man) -> void:
 		return
 	var near := _free_places(m, boss.place.room)
 	if near.is_empty():
+		return
+	var busy := near.filter(func(p): return p.has("jobs"))
+	if not busy.is_empty():
+		go(m, busy.pick_random())      # (the lane next to his, at the firing range)
 		return
 	near = guard.rather(m, near, boss.place.room != "mess" or randf() < CrewGuard.HOLDS)
 	near.sort_custom(func(a, b): return (a.at as Vector3).distance_to(boss.place.at) < (b.at as Vector3).distance_to(boss.place.at))
@@ -1520,6 +1524,8 @@ func _work(m: Man, delta: float) -> bool:
 		return false
 	m.idle = randf_range(8.0, 20.0)
 	var some := CrewLife.jobs_at(m.life, m.place).filter(func(j): return CrewJob.can(self, m, j))
+	if m.left < 20.0 and not m.life.has("follows"):
+		some.erase("shoot")      # (not with one foot out of the door: he'd pick it up to lay it down)
 	if some.is_empty():
 		return false
 	m.job = CrewJob.new(self, m, some.pick_random())
@@ -2478,9 +2484,9 @@ func _show(m: Man) -> void:
 			seen = _open("annex")
 		"med", "mess":
 			seen = _open(where)
-		"hangar", "reactor":
+		"hangar", "reactor", "range":
 			var h: Dictionary = room._decks.hangar
-			seen = seen and (h.root as Node3D).visible and (where == "hangar" or (h.reactor as Node3D).visible)
+			seen = seen and (h.root as Node3D).visible and (where == "hangar" or (h[where] as Node3D).visible)
 		"cockpit":
 			seen = seen and (room._decks.cockpit.root as Node3D).visible
 	if seen and not room.walking and room._deck == "hub" and room._camera.global_position.distance_to(m.rig.position + Vector3(0, 1.4, 0)) < 0.9:

@@ -14,7 +14,7 @@ extends RefCounted
 ## for his hands and what's in them.
 
 ## Jobs that won't do with somebody dead.
-const CHEERFUL := ["guitar", "dance", "jacks"]
+const CHEERFUL := ["guitar", "dance", "jacks", "shoot"]
 ## And how much room one takes on the deck, when it's more than he does.
 const WIDE := {"push_ups": 1.0, "jacks": 0.95}
 const FUN := 5.0               # metres off when he sees you've seen him dance
@@ -61,6 +61,7 @@ var _heard := ""
 var _last := 0.0               # where his clip was a frame ago
 var _seen := false
 var _broom: CrewBroom          # how he sweeps: that has his legs, his hips and the broom
+var _shoot: CrewShoot          # a round at the firing range: his carbine, his droids
 var _back := false             # he's on his way back
 var _at_it := 0.0              # the broom: at his side (0) or sweeping (1)
 var _swept := UPRIGHT          # and where he last had it for that, from him
@@ -70,6 +71,8 @@ func _init(w: CrewWalk, man: CrewWalk.Man, what: String) -> void:
 	walk = w
 	m = man
 	kind = what
+	if kind == "shoot":
+		_shoot = CrewShoot.new(self)
 	beats = _plan()
 	m.rig.set_meta("job", kind)
 	if m.pad != null:
@@ -97,6 +100,7 @@ static func can(w: CrewWalk, man: CrewWalk.Man, what: String) -> bool:
 	match what:
 		"sweep": return w.tools.has("broom")
 		"guitar": return w.tools.has("guitar")
+		"shoot": return w.room._range != null and w.room._range.men != null
 		"haul":
 			# (one pair of hands at a time, or they'd carry them round in circles)
 			return man.place.name in CrewLife.PILES and w.can_haul(CrewLife.PILES.find(man.place.name))
@@ -130,6 +134,10 @@ func _plan() -> Array:
 		"guitar":
 			out = [_b("take", stand, 0.0, 0.0, 0.5, 1.6), _b("turn", stand, 0.0, 0.0, 0.5, 1.8), _b("work", "life/guitar", 0.0, 4.0, 0.7, 23.04 * randi_range(1, 2)),
 				_b("home", stand, 0.0, 0.0, 0.6, 1.9), _b("put", stand, 0.0, 0.0, 0.5, 1.95)]
+		"shoot":
+			if not stand in LOOSE:
+				stand = LOOSE.pick_random()
+			out = [_b("take", stand, 0.0, 0.0, 0.5, CrewShoot.TAKES), _b("work", "loco/idle_aiming", 0.0, 0.0, 0.7, 100.0), _b("put", stand, 0.0, 0.0, 0.7, CrewShoot.TAKES)]
 		"push_ups":
 			out = [_b("down", "life/burpees", 2.3, 3.32, 0.4), _b("work", "life/push_ups", 0.0, 1.57, 0.2, 1.567 * randi_range(9, 18)),
 				_b("up", "life/burpees", 0.0, 1.14, 0.25), _b("after", "life/stretch", 0.0, 5.6, 0.9)]      # (up, and not on into the jump)
@@ -240,6 +248,8 @@ func _start(k: int, midway := false) -> bool:
 			if b.do == "work":
 				if midway:
 					t = randf() * float(b.secs) * 0.6
+					if kind == "shoot":
+						_hands_full("shoot", 0.01)
 					if kind == "sweep":
 						_sweeps(true)
 					for key in ["broom", "guitar"]:
@@ -296,6 +306,9 @@ func dress() -> void:
 ## It's over: everything's where it was, or left where it is.
 func clear() -> void:
 	_stop_work()
+	if _shoot != null:
+		_shoot.clear()
+		_shoot = null
 	if _tool != null and is_instance_valid(_tool):
 		var hold := _tool.get_parent()
 		(hold if hold is BoneAttachment3D else _tool).queue_free()
@@ -401,6 +414,15 @@ func _torch(yes: bool) -> void:
 func _work(b: Dictionary, delta: float) -> void:
 	var to := 0.0
 	match kind:
+		"shoot":
+			if b.do == "work" and _shoot.tick(delta):
+				b.secs = t
+				m.left = minf(m.left, randf_range(3.0, 12.0))      # (one round, and he's off)
+			elif b.do == "work" and _shoot.on:
+				b.secs = t + 60.0          # (a round that's begun is shot to its end)
+			elif b.do != "work":
+				_shoot.rests(delta)
+			to = _shoot.lean(b.do, t)
 		"fix":
 			if _tool != null:
 				_tool.visible = b.do == "work" or (t > 0.55 if b.do == "down" else t < 0.8)
@@ -548,6 +570,8 @@ func gaze() -> Vector3:
 	if m.look != Vector3.INF and kind in ["guitar", "sweep", "hammer", "wipe"] and doing() in ["work", "look"]:
 		return m.look + Vector3(0, 1.62, 0)
 	var me := m.rig.global_transform
+	if _shoot != null:
+		return _shoot.gaze(doing())
 	match doing():
 		"take", "put":
 			return (_things.node as Node3D).global_transform * Vector3(0, 0.6 if kind == "sweep" else 0.0, 0) if not _things.is_empty() else Vector3.INF
@@ -580,6 +604,11 @@ func pose(delta: float) -> void:
 	var me := m.rig.global_transform
 	var inv := me.affine_inverse()
 	match kind:
+		"shoot":
+			_shoot.pose(doing(), t, _hands)
+			_hands.apply(m.rig, delta, CrewShoot.ELBOWS)
+			_shoot.sleeve()
+			return
 		"fix":
 			if _tool != null and _tool.visible:
 				m.rig.close_hand("r", 0.92)

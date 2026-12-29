@@ -73,6 +73,7 @@ var _after_vn := Callable()
 var _no_tracker: Control   # "Play without a tracker?" on the title screen
 var vet_pick: VetPick       # which two come along to Christophsis
 var vet_run: VetRun         # ... and the way there and back while it plays
+var fly := FlightHub.new()  # your own fighter: its pages, and the flight that is on
 var soi_run: SoiRun         # Corporal Soi's story on Mygeeto, while it plays
 var cold_pick: ColdPick     # who comes down to Umbara
 var cold_run: ColdRun       # ... and the hunt for General Renn while it plays
@@ -111,14 +112,14 @@ func _ready() -> void:
 		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, thanks, plan, muster, vet_pick, cold_pick, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
-		return _story_run() != null
+		return _story_run() != null or fly.covers()
 
 	# On foot in the war room, the walker lets go of the mouse for these too.
 	room.needs_cursor = func() -> bool:
 		return (_prompt != null and _prompt.visible) or (_alert != null and _alert.visible) or (_no_tracker != null and _no_tracker.visible) \
 			or (_title != null and _title.visible) or (vn != null and vn.visible) or (difficulty_view != null and difficulty_view.visible) \
 			or (loader != null and loader.visible) or (cinematic != null and cinematic.visible) or (muster != null and muster.visible) \
-			or (vet_pick != null and vet_pick.visible) or (cold_pick != null and cold_pick.visible)
+			or (vet_pick != null and vet_pick.visible) or (cold_pick != null and cold_pick.visible) or fly.pages()
 
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -421,6 +422,8 @@ func _ready() -> void:
 		muster.connect("teams_requested", _open_army)
 	room.muster_requested.connect(_open_muster)
 	room.brief_requested.connect(_ground_brief)
+	add_child(fly)
+	fly.set_up(self)
 	# The gunship ride before a ground battle, over everything else.
 	loader = LaatLoader.new()
 	loader.hide()
@@ -824,6 +827,7 @@ func _close_all() -> void:
 	if vet_run != null:
 		vet_run.stop()
 		vet_run = null
+	fly.stop()
 	if soi_run != null:
 		soi_run.stop()
 		soi_run = null
@@ -1775,6 +1779,9 @@ func toggle_dev_menu() -> void:
 		dev_menu.cards_requested.connect(func():
 			_dev_out()
 			room.to_cards())
+		dev_menu.range_requested.connect(func():
+			_dev_out()
+			room.to_range())
 		dev_menu.promotion_requested.connect(func(men: Array):
 			dev_menu.toggle()
 			promotion.open(men))
@@ -1896,7 +1903,7 @@ func _time_keys(event: InputEventKey) -> bool:
 	var typing := get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit
 	if typing:
 		return false
-	if event.keycode in [KEY_SPACE, KEY_N] and room.visible and room.at_cards():
+	if event.keycode in [KEY_SPACE, KEY_N] and room.visible and (room.at_cards() or room.at_range()):
 		return false   # (they're for the cards then)
 	match event.keycode:
 		KEY_SPACE:
@@ -2290,7 +2297,7 @@ func _run_soi() -> void:
 
 ## The chapter that plays now (VetRun, SoiRun, ColdRun or RidgeRun), or null.
 func _story_run() -> Node:
-	for r in [vet_run, soi_run, cold_run, ridge_run]:
+	for r in [fly.run, vet_run, soi_run, cold_run, ridge_run]:
 		if r != null:
 			return r
 	return null
@@ -2356,7 +2363,7 @@ func _run_cold() -> void:
 ## Lieutenant Rook's story (Ridge), once you've said you have time for it. The
 ## scenes before and after it are side stories like the others (_side_poll).
 func _ridge_poll() -> void:
-	if not Ridge.on() or Game.phase != "campaign" or Game.game_over != "" or vn.visible or _story_run() != null:
+	if not Ridge.on() or Game.phase != "campaign" or Game.game_over != "" or vn.visible or fly.covers() or _story_run() != null:
 		return
 	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible or not Game.ground_call.is_empty():
 		return
@@ -2385,7 +2392,7 @@ func _run_ridge() -> void:
 
 ## The side stories' scenes (Hunker's, Soi's, Rook's and the calls for help), same rules.
 func _side_poll() -> void:
-	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or _story_run() != null:
+	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or fly.covers() or _story_run() != null:
 		return
 	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
 		return

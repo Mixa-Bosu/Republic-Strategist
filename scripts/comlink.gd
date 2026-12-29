@@ -14,11 +14,11 @@ signal answer(id: String)
 signal records
 
 const NAMES := {"cockpit": "Cockpit", "bunks": "Bunks", "medbay": "Medbay", "lockers": "Lockers", "war": "War room",
-	"reactor": "Reactor room", "hangar": "Hangar", "mess": "Mess hall", "hall": "Corridor"}
+	"reactor": "Reactor room", "range": "Firing range", "hangar": "Hangar", "mess": "Mess hall", "hall": "Corridor"}
 ## Every room you can be sent to.
-const PLACES := ["cockpit", "bunks", "medbay", "lockers", "war", "reactor", "hangar", "mess"]
+const PLACES := ["cockpit", "bunks", "medbay", "lockers", "war", "reactor", "range", "hangar", "mess"]
 const ICONS := {"cockpit": "ship", "bunks": "bed", "medbay": "med", "lockers": "helmet", "war": "map",
-	"reactor": "wrench", "hangar": "fighter", "mess": "mess"}
+	"reactor": "wrench", "range": "target", "hangar": "fighter", "mess": "mess"}
 const SIZE := Vector2(1280, 720)
 const LIST := Rect2(912, 112, 324, 520)
 const FRESH := 0.4           ## seconds between two looks at who is where and what waits
@@ -176,7 +176,7 @@ func _under(a: Dictionary) -> String:
 	var room := String(NAMES.get(a.room, ""))
 	if a.direct:
 		return "Time left: %s" % a.clock if a.clock != "" else "Call: answer from here"
-	if _shut and a.room in ["cockpit", "hangar", "reactor"]:
+	if _shut and a.room in ["cockpit", "hangar", "reactor", "range"]:
 		return "%s: lift locked" % room
 	if String(a.id).begins_with("talk:"):
 		var story := HubAlerts.story_of(a.who)

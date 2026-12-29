@@ -12,6 +12,7 @@ signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v
 signal catch_up_requested
 signal joke_requested(told: Array)      # v0.217: somebody tells one in the mess; `told` gets who
 signal cards_requested                  # v0.235: to the card table in the mess
+signal range_requested
 signal promotion_requested(men: Array)   # v0.160: PromotionView's list, [[man, the rank he had]]
 signal cold_requested(what: String)     # the hunt for General Renn: "" = Cold.try_out has set where, "pick" who comes, or one scene
 signal soi_requested                    # v0.185: Soi's chapter, from the part that Soi.try_out has set
@@ -189,6 +190,7 @@ func _ready() -> void:
 		["Dock arrivals now", _docks, "Docks and infirmaries finish whatever they're working on."],
 		["A joke in the mess", _joke, "Stand in the mess: two of them sit down and one tells a joke, to see who chuckles."],
 		["Card table", _cards, "To your seat at the card table in the mess: E sits you down, the three come over in about 12 seconds."],
+		["Firing range", _range, "To the firing range behind the reactor room: a blaster off the rack, then a lane."],
 	])
 	_section(body, "ARMOUR (v0.80)", [
 		["Meet: 496th Special Environment Battalion", func(): return _meet("496"), "Their armour is in the lockers, as if they'd welcomed you over Mygeeto. (The story itself doesn't move.)"],
@@ -276,6 +278,17 @@ func _ready() -> void:
 	ridge.append(["The last scene", func(): return _ridge_part("last"), "The night after it, at the set."])
 	ridge.append(["Not told yet", func(): return _ridge_part(""), "Back to before all of it."])
 	_section(body, "ROOK ON MIMBAN", ridge)
+	_section(body, "YOUR FIGHTER (v0.238)", [
+		["Hunker's surprise", _wings.bind("gift"), "Sgt. Hunker waits by the ladder in the hangar, without a world taken for it. The lesson comes after it."],
+		["Yours, and taught", _wings.bind("taught"), "The V-19 is on its cradle and the lesson is behind you. Orders come from now on."],
+		["Order: scouts", _wings.bind("scouts"), "Cmdr. Minks wants the droid scouts gone. Launch at the holotable or up on the catwalk."],
+		["Order: listening posts", _wings.bind("posts"), "The same with three listening posts."],
+		["Order: courier", _wings.bind("courier"), "The same with a droid courier."],
+		["Harder orders", _wings.bind("harder"), "The next order from these buttons is one step harder, up to 5 of 5, and then back to 1."],
+		["Two clone pilots", _wings.bind("pilots"), "Two clones aboard the Mixoo-1 are pilots now, for your wing."],
+		["Repairs done", _wings.bind("mended"), "It flies again after you were shot down."],
+		["Not yours yet", _wings.bind(""), "Back to before Hunker's surprise, upgrades and all."],
+	])
 	_section(body, "CLASSES (v0.86)", [
 		["Next memory", _next_memory, "The next thing you remember comes back to you now, scene and all: Military Police, then the shield line and its heavy armour. Close this menu to see it."],
 		["Get every handbook", func(): return _books("got"), "Every handbook is yours, as if you'd asked everyone and fought beside the 91st Headhunters Company. Hand them in at the research table, Classes tab."],
@@ -825,6 +838,56 @@ func _ember(what: String) -> String:
 				return "The Emberwake's shields hold."
 	Game.changed.emit()
 	return "Close this menu." if what != "" else "Nobody has heard of the Emberwake yet."
+
+
+## Your own fighter (Wings), any state of it.
+var _wings_step := 0
+
+func _wings(what: String) -> String:
+	if what == "":
+		Game.sides.erase("wings")
+		Wings.tick()
+		return "Hunker hasn't shown you anything yet."
+	var s := Wings.state()
+	if not s.has("had"):
+		s.had = Wings._worlds()
+	match what:
+		"gift":
+			s.gift = "ready"
+			return "Close this menu: the ladder in the hangar."
+		"taught":
+			s.gift = "told"
+			s.lesson = true
+			return "It's yours: the ladder in the hangar, or the checklist at the holotable."
+		"scouts", "posts", "courier":
+			s.gift = "told"
+			s.lesson = true
+			s.hurt = 0
+			s.order = {"kind": what, "level": _wings_step, "turn": Game.turn, "seed": randi() % 100000}
+			return "%s, %d of 5." % [Wings.KINDS[what].name, _wings_step + 1]
+		"harder":
+			_wings_step = (_wings_step + 1) % 5
+			return "The next one is %d of 5." % (_wings_step + 1)
+		"pilots":
+			var n := 0
+			for c in _clones():
+				if n < 2 and int(c.a.id) == int(Game.mixoo_ship().get("id", -1)) and String(c.t.get("cast", "")) == "" and not c.t.get("wounded", false) and Classes.of(c.t) != "pilot":
+					Training.set_class(c.t, "pilot")
+					n += 1
+			var a := Game.mixoo_ship()
+			while n < 2 and Kamino.used() and Game.ship_capacity(a) > Game.army_size(a):
+				var t := Kamino.fresh_clone()
+				var sq: Dictionary = Game.reserves_of(a)
+				sq.troopers.append(t)
+				Game._tag(sq)
+				Game._reserves_last(a)
+				Training.set_class(t, "pilot")
+				n += 1
+			return "%d new pilots aboard." % n
+		"mended":
+			s.hurt = 0
+			s.erase("soot")
+	return "Done."
 
 
 ## Corporal Soi's story, any part of it (Soi.try_out has the campaign's side).
@@ -1864,6 +1927,11 @@ func _cards() -> String:
 		return "The ship is in mourning: nobody plays now."
 	cards_requested.emit()
 	return "Close this menu: you're at the card table."
+
+
+func _range() -> String:
+	range_requested.emit()
+	return "Close this menu: you're at the firing range."
 
 
 func _heal() -> String:
