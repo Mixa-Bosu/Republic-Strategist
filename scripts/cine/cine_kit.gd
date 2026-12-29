@@ -12,7 +12,8 @@ const UNIT := 10.0
 ## What the shots need to know about each ship: its length in metres, which
 ## way its bow points in the file (+1 = +Z), a roll to level it, the engine
 ## nozzles (x, y, z, radius in ship lengths from the middle of the hull,
-## +z = aft) and the colour they burn.
+## +z = aft) and the colour they burn. plates = the material of flat lit discs
+## in the file's own nozzles: they go dark, the fire here is drawn over them.
 const SHIPS := {
 	"venator": {"metres": 1137.0, "bow": 1, "glow": Color(0.55, 0.78, 1.0),
 		"engines": [[-0.055, -0.078, 0.474, 0.021], [0.055, -0.078, 0.474, 0.021], [-0.1, -0.058, 0.419, 0.021], [0.1, -0.058, 0.419, 0.021],
@@ -22,8 +23,9 @@ const SHIPS := {
 	"frigate": {"metres": 139.0, "bow": 1, "lamps": "mixoo", "glow": Color(0.62, 0.82, 1.0),
 		"engines": [[-0.22, -0.015, 0.5, 0.075], [0.0, -0.015, 0.5, 0.075], [0.22, -0.015, 0.5, 0.075]]},
 	"command": {"metres": 900.0, "bow": 1, "glow": Color(0.55, 0.78, 1.0), "engines": [[-0.194, 0.117, 0.45, 0.028], [0.194, 0.117, 0.45, 0.028], [-0.238, 0.234, 0.342, 0.022], [0.238, 0.234, 0.342, 0.022], [0.0, 0.254, 0.36, 0.022]]},
-	"munificent": {"metres": 825.0, "bow": -1, "roll": 14.0, "glow": Color(0.86, 0.7, 1.0),
-		"engines": [[0.0, -0.035, 0.47, 0.03], [-0.04, -0.03, 0.46, 0.02], [0.04, -0.03, 0.46, 0.02]]},
+	"munificent": {"metres": 825.0, "bow": 1, "roll": 14.0, "plates": "Thrusters", "glow": Color(0.86, 0.7, 1.0), "wash": [0.0013, -0.012, 0.45, 0.028],
+		"engines": [[-0.0203, -0.0173, 0.385, 0.0098], [0.0229, -0.0173, 0.385, 0.0098], [0.0013, 0.0156, 0.385, 0.0098],
+			[-0.0334, -0.0452, 0.357, 0.0066], [0.0359, -0.0453, 0.357, 0.0066], [-0.0163, -0.0568, 0.313, 0.006], [0.0189, -0.0568, 0.313, 0.006]]},
 	"providence": {"metres": 1088.0, "bow": 1, "glow": Color(0.86, 0.7, 1.0), "engines": [[0.0, 0.0, 0.49, 0.04]]},
 	"recusant": {"metres": 1187.0, "bow": 1, "glow": Color(0.5, 0.86, 1.0), "engines": [[0.0, 0.065, 0.318, 0.022], [0.055, -0.03, 0.375, 0.022], [-0.055, -0.03, 0.375, 0.022]]},
 	"subjugator": {"metres": 4845.0, "bow": 1, "glow": Color(0.86, 0.7, 1.0),
@@ -249,7 +251,8 @@ uniform vec4 col : source_color = vec4(0.4, 0.7, 1.0, 1.0);
 uniform float power = 1.0;
 void fragment() {
 	float side = 1.0 - abs(UV.x * 2.0 - 1.0);
-	ALBEDO = mix(col.rgb, vec3(1.0), pow(side, 3.0) * 0.8) * pow(side, 0.7) * power * 2.0;
+	float ends = smoothstep(0.0, 0.08, UV.y) * smoothstep(1.0, 0.3, UV.y);     // (y = 0 is the head)
+	ALBEDO = mix(col.rgb, vec3(1.0), pow(side, 4.0) * 0.8) * pow(side, 1.1) * ends * power * 2.4;
 }
 "
 
@@ -322,6 +325,8 @@ static func ship(kind: String, length := 0.0, engines := true, lights := true) -
 		model.scale = model.scale * k
 		model.position = -b.get_center() * k
 		turn.add_child(model)
+		if si.has("plates"):
+			ShipSkin.put_out(model, String(si.plates))
 		if int(si.get("bow", 1)) > 0:
 			turn.rotation.y = PI
 		if si.has("yaw"):
@@ -341,6 +346,8 @@ static func ship(kind: String, length := 0.0, engines := true, lights := true) -
 		for e in si.get("engines", []):
 			n += 1
 			holder.add_child(engine(Vector3(float(e[0]), float(e[1]), float(e[2])) * length, float(e[3]) * length, glow, float(n) * 1.7), true)      # (named engine, engine2 ...: throttle() goes by it)
+		if si.has("wash"):
+			holder.add_child(engine(Vector3(float(si.wash[0]), float(si.wash[1]), float(si.wash[2])) * length, 0.0, glow, 0.9, float(si.wash[3]) * length), true)
 	var lamp_kind := String(si.get("lamps", kind))
 	if lights and model != null and LAMPS.has(lamp_kind):
 		holder.add_child(Lamps.new(LAMPS[lamp_kind], length, float(si.metres)))
@@ -348,16 +355,22 @@ static func ship(kind: String, length := 0.0, engines := true, lights := true) -
 
 
 ## One engine: the white-hot mouth of the nozzle, the exhaust behind it and
-## a big soft glow round it. `at` is the nozzle, +Z = aft.
-static func engine(at: Vector3, radius: float, col: Color, seed := 0.0) -> Node3D:
+## a big soft glow round it. `at` is the nozzle, +Z = aft. `fire`: the fire and
+## the glow are as big as those of a nozzle with this radius (0 = with its own).
+## No `radius`: the fire alone.
+static func engine(at: Vector3, radius: float, col: Color, seed := 0.0, fire := 0.0) -> Node3D:
 	var e := Node3D.new()
 	e.name = "engine"
 	e.position = at
-	var disc := MeshInstance3D.new()
-	disc.mesh = quad()
-	disc.scale = Vector3(radius * 2.0, radius * 2.0, 1.0)
-	disc.material_override = shader_mat(DISC_SHADER, {"col": col})
-	e.add_child(disc)
+	var heart := 0.15                    # (no nozzle for the white heart of the glow to sit in)
+	if radius > 0.0:
+		heart = 1.0
+		var disc := MeshInstance3D.new()
+		disc.mesh = quad()
+		disc.scale = Vector3(radius * 2.0, radius * 2.0, 1.0)
+		disc.material_override = shader_mat(DISC_SHADER, {"col": col})
+		e.add_child(disc)
+	radius = maxf(radius, fire)
 	var plume := MeshInstance3D.new()
 	var cone := CylinderMesh.new()
 	cone.top_radius = radius * 0.85
@@ -376,7 +389,7 @@ static func engine(at: Vector3, radius: float, col: Color, seed := 0.0) -> Node3
 	halo.mesh = quad()
 	halo.scale = Vector3(radius * 7.0, radius * 7.0, 1.0)
 	halo.position.z = radius * 0.4
-	halo.material_override = shader_mat(GLOW_SHADER, {"col": col, "seed": seed, "aft": 1.0, "power": 1.0})
+	halo.material_override = shader_mat(GLOW_SHADER, {"col": col, "seed": seed, "aft": 1.0, "power": 1.0, "core": heart})
 	halo.extra_cull_margin = radius * 6.0
 	e.add_child(halo)
 	return e
@@ -532,10 +545,11 @@ static func bolt_mesh() -> ArrayMesh:
 class Bolts:
 	extends Node3D
 	var items: Array = []
+	var gone := Vector3.ZERO     ## how far what they are aimed at has moved: every `to` goes along, no `from` does
 
 	## A bolt from one point to another, leaving at `at` seconds, flying at
 	## `speed`; `every` > 0 repeats it. It ends in a flash `hit` across
-	## (0 = a miss that flies on).
+	## (0 = a miss that flies on). It is 14 times as long as it is wide.
 	func add(from: Vector3, to: Vector3, at: float, speed: float, col: Color, width: float, every := 0.0, hit := 0.0) -> void:
 		var m := MeshInstance3D.new()
 		m.mesh = CineKit.bolt_mesh()
@@ -560,13 +574,14 @@ class Bolts:
 			node.visible = local >= 0.0 and local <= life
 			if node.visible:
 				var from: Vector3 = b.from
-				var to: Vector3 = b.to
+				var to: Vector3 = b.to + gone
 				var head := from.lerp(to, local / life)
 				var dir := (to - from).normalized()
 				var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT
 				# -Z of the mesh trails behind the head.
 				node.transform = Transform3D(Basis.looking_at(-dir, up).scaled_local(Vector3(float(b.width), float(b.width), float(b.len))), head)
 			if b.flash != null:
+				(b.flash as MeshInstance3D).position = b.to + gone
 				CineKit.set_power(b.flash, CineKit.bump(local, life - 0.03, life, life + 0.05, life + 0.45) * 2.2)
 
 

@@ -293,6 +293,15 @@ static func dress(model: Node, kind: String, length: float) -> void:
 			(mi as MeshInstance3D).set_surface_override_material(i, _plated(m, kind, plate, _to_ship(mi, top, length)))
 
 
+## Dark bells instead of the lit plates of the material called `plate`.
+static func put_out(model: Node, plate: String) -> void:
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if m != null and m.resource_name == plate:
+				mi.set_surface_override_material(i, _bell(m))
+
+
 ## From a mesh's own space to ship lengths, her bow ahead (+Z).
 static func _to_ship(mi: Node, top: Node, length: float) -> Transform3D:
 	var x := Transform3D.IDENTITY

@@ -83,7 +83,7 @@ var _pitch := 0.0
 var _pitch_v := 0.0
 var _jolt := Vector3.ZERO      # what a near one does to your eyes: down, to a side, tipped
 var _jolt_v := Vector3.ZERO
-var _pistol: Node3D
+var _hands: VetHands
 var _taken := false
 var _steps_next := 0.3
 var _my_step := 0.0
@@ -188,15 +188,13 @@ func _mine_now() -> void:
 		l.free = true
 		l.running = null                      # (he'd turn it off again every frame)
 	_dead("odom")                             # (the scene player has him only now: he'd have got up for it)
-	_pistol = Guns.model("dc17")
-	if _pistol != null:
-		stage.cam.add_child(_pistol)
-		LiveStage.show_up(_pistol)
+	_hands = VetHands.on(stage.cam)
+	_hands.have()
 
 
 func _exit_tree() -> void:
-	if _pistol != null and is_instance_valid(_pistol):
-		_pistol.queue_free()
+	if _hands != null and is_instance_valid(_hands):
+		_hands.queue_free()
 
 
 func _do_go() -> void:
@@ -436,12 +434,12 @@ func _you_walk(delta: float) -> void:
 	# (you make yourself small from the first one on)
 	eyes.y += j.x - 0.14 * smoothstep(PRESS + 0.35, PRESS + 0.75, _t)
 	stage._seat = Transform3D(Basis.from_euler(Vector3(_pitch - j.x * 0.5, _yaw + j.y * 0.5, j.z * 0.4)), eyes)
-	if _pistol != null:
-		var bob := Vector3(0.002 * sin(_clock * 1.1) + 0.006 * sin(phase) * k, 0.003 * sin(_clock * 1.9) - 0.007 * absf(cos(phase)) * k - j.x * 0.25, 0)
-		_pistol.transform = Transform3D(Basis.from_euler(Vector3(0.05, 0.10, -0.03)), VetFloor.RACK + bob + Vector3(0, -2.6 * _left * _left, 0.3 * _left))
+	if _hands != null:
+		var bob := Vector3(0.006 * sin(phase) * k, -0.007 * absf(cos(phase)) * k - j.x * 0.25, 0)
 		if _leaves_you:
-			_left += dt               # (it stays with your hand)
-			_pistol.visible = _left < 0.5
+			_left += dt               # (they stay with you)
+			_hands.visible = _left < 0.5
+		_hands.follow(dt, bob + Vector3(0, -2.6 * _left * _left, 0.3 * _left))
 
 
 func _you_right() -> Vector3:

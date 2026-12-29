@@ -24,6 +24,7 @@ const PACK_WAY := [Vector3(-0.15, 0.92, 0.2), Vector3(-0.34, 0.95, 0.24), Vector
 const PACK_AT := Vector3(-0.34, 0, -0.46)    # and where it stands on the deck
 const LONG_AT := Vector3(0, 0, -0.34)         # a rocket launcher lies along the bench, behind him
 const BENCH_TOP := 0.455                      # its low end comes to rest there as he sits down
+const PACK_LOOK := Vector3(-0.62, 0.98, 0.42) # and where he looks for it: no lower, or his head hangs off his neck
 const PACKED := 2.1                          # seconds until it's on his back again
 const MOUTH := Vector3(0, 1.54, 0.155)      # as his model stands at rest
 const BITES := 14.0
@@ -220,8 +221,8 @@ func _pack_steps() -> void:
 func _pack_turn() -> void:
 	var p := _off() if phase in [PACK_OFF, PACK_ON] else 0.0
 	var after := smoothstep(0.25, 0.85, p) * (1.0 - smoothstep(2.05, 2.6, t) if phase == PACK_OFF else smoothstep(0.0, 0.5, t))
-	swing = -0.22 * after
-	dip = -0.13 * after * smoothstep(0.55, 1.0, p)
+	swing = -0.17 * after
+	dip = -0.08 * after * smoothstep(0.55, 1.0, p)
 
 
 func _next(p: int) -> void:
@@ -250,7 +251,8 @@ func gaze() -> Vector3:
 		HAT_ON:
 			return _hat.global_position if _hat != null and t < 0.8 else Vector3.INF
 		PACK_OFF, PACK_ON:
-			return me * Vector3(-0.8, 0.4, 0.3) if _off() > 0.15 or (phase == PACK_ON and t < 1.0) else Vector3.INF
+			# (a look down past his shoulder as it leaves his hand or comes to it, no longer)
+			return me * PACK_LOOK if (_off() > 0.12 and _off() < 0.8 if phase == PACK_OFF else t < 1.1) else Vector3.INF
 		EAT:
 			if _bite >= 0.0 and _bite < 0.95:
 				return _bowl.global_position

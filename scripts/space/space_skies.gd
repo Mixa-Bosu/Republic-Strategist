@@ -24,7 +24,7 @@ const SKIES := {
 		"worlds": ["tatooine", "ryloth", "florrum", "utapau", "nal_hutta", "saleucami", "brentaal"]},
 	"bluehaze": {"name": "Blue haze", "energy": 0.8, "rot": Vector3.ZERO, "at": Vector2(0.05, 0.61), "to": SUN,
 		"worlds": ["mandalore", "carida", "chandrila", "corporate_hub"]},
-	# These three are half as sharp: the story's shots use the galaxy, the dev menu all.
+	# These three are half as sharp: the hangars look out on the galaxy, the dev menu has all.
 	"galaxy": {"name": "Galaxy", "energy": 1.0, "rot": Vector3(0, 0, 0), "old": true},
 	"corona": {"name": "Corona", "energy": 1.1, "rot": Vector3(0, 95, 0), "old": true},
 	"redeclipse": {"name": "Red eclipse", "energy": 0.7, "rot": Vector3(0, 110, 55), "old": true},

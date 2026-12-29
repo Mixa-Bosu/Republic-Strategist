@@ -2,8 +2,8 @@
 
 Panoramas (2048 x 1024, equirectangular) made from cube-face skyboxes on
 [OpenGameArt](https://opengameart.org). The space battles have the skies
-further down; `scripts/space/space_skies.gd` keeps the galaxy for the story's shots and all
-three for the dev menu (`gloomy.jpg` is a spare).
+further down; `scripts/space/space_skies.gd` keeps the galaxy for the view out of the
+hangars and all three for the dev menu (`gloomy.jpg` is a spare).
 
 | File | Skybox | Author | Licence |
 | --- | --- | --- | --- |
@@ -68,8 +68,10 @@ cutscenes (4096 x 2048):
 - Changes: the picture taken off the model's sphere and resized, the haze
   between the clouds darkened and the brightest parts rolled off, so ships and
   bolts stand out; colours toned down a little. The gold cloud's two ends were
-  matched where they join, and the blue haze's sun, burnt out to flat white,
-  was given a glow that builds to its middle. The spiral galaxies' middles
-  were clipped the same way: `tools/spiral_core.py` runs their arms on inwards.
+  matched where they join, its clouds carried on over the join and thinned out, and
+  six round black holes in it, where a star had been cut out, filled from their
+  edges; the blue haze's sun, burnt out to flat white, was given a glow that builds
+  to its middle. The spiral galaxies' middles were clipped the same way:
+  `tools/spiral_core.py` runs their arms on inwards.
 - Which world gets which sky is the `worlds` list in `space_skies.gd`; `at`
   and `to` say which spot of the picture hangs where.

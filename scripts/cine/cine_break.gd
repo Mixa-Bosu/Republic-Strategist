@@ -19,9 +19,15 @@ uniform sampler2D bumps : hint_normal, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D rough : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 col : source_color = vec4(1.0);
 uniform vec3 shine = vec3(0.0);
+uniform sampler2D lights : source_color, hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;   // her lit windows
+uniform vec3 lit = vec3(0.0);
 uniform bool textured = true;
 uniform float metal = 1.0;
 uniform float rougher = 1.0;
+uniform sampler2D plates : filter_linear_mipmap_anisotropic, repeat_enable;        // hull_plates.png: tone, joints, dirt
+uniform sampler2D plates_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float plated = 0.0;          // how often that sheet repeats over her length, on top of her own paint (0: not)
+uniform float deck = 0.004;          // the height of a deck
 uniform mat4 to_ship = mat4(1.0);    // from the mesh to the ship, her length 1
 uniform float line = 0.04;           // where she breaks, along her
 uniform float aft = 1.0;             // 1: her stern is what's left, -1: her bow
@@ -33,8 +39,12 @@ uniform int many = 0;
 uniform vec4 wounds[16];             // where, and how big
 uniform float born[16];
 uniform float through = 0.0;         // 1: a hole is a hole, she's thin there
+uniform vec4 gate = vec4(0.0);       // a doorway torn open in her flank: its middle, half its width along her (0: none)
+uniform vec2 gate_more = vec2(0.0);  // half its height, how far into her nothing is left
 varying vec3 at;
 varying flat vec3 eye;
+varying vec3 faces;
+varying flat mat3 to_view;
 
 float dice(vec3 p) {
 	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
@@ -51,6 +61,8 @@ float lumps(vec3 p) {
 void vertex() {
 	at = (to_ship * vec4(VERTEX, 1.0)).xyz;
 	eye = (to_ship * inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	faces = mat3(to_ship) * NORMAL;
+	to_view = mat3(MODELVIEW_MATRIX) * inverse(mat3(to_ship));
 }
 
 void fragment() {
@@ -74,6 +86,33 @@ void fragment() {
 		METALLIC = metal * r.b;
 		NORMAL_MAP = texture(bumps, UV).rgb;
 	}
+	// Small plates, their joints and the dirt on them, and short rows of
+	// windows along her decks: most are dark, she has next to no power.
+	vec3 lamp = vec3(0.0);
+	if (plated > 0.0) {
+		vec3 n = abs(normalize(faces));
+		bool flank = n.x >= max(n.y, n.z);
+		bool top = !flank && n.y > n.z;
+		vec2 uv = (flank ? vec2(at.z, -at.y) : (top ? at.zx + 0.37 : vec2(at.x, -at.y) + 0.71)) * plated;
+		vec3 d = texture(plates, uv).rgb;
+		vec2 bump = texture(plates_n, uv).xy * 2.0 - 1.0;
+		float joint = clamp((0.5 - d.g) * 2.4, 0.0, 1.0);
+		c.rgb *= (1.0 + (d.r - 0.5) * 0.7) * (1.0 - 0.55 * joint) * (1.0 + 0.3 * clamp((d.g - 0.53) * 4.0, 0.0, 1.0)) * mix(1.0, 0.72, smoothstep(0.5, 0.95, d.b));
+		ROUGHNESS = clamp(ROUGHNESS + (0.5 - d.r) * 0.45 + joint * 0.3, 0.15, 1.0);
+		NORMAL = normalize(NORMAL + to_view * ((flank || top ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)) * bump.x + (top ? vec3(1.0, 0.0, 0.0) : vec3(0.0, -1.0, 0.0)) * bump.y) / length(to_view[0]) * 0.35);
+		if (n.y < 0.5) {
+			vec2 q = vec2((flank ? at.z : at.x) / (deck * 0.55), at.y / deck + 400.0);
+			vec2 cell = floor(q);
+			vec2 f = abs(fract(q) - 0.5);
+			vec2 e = clamp(fwidth(q), vec2(0.02), vec2(1.0));
+			float row = dice(vec3(floor(cell.x / 9.0), cell.y, 1.0));
+			float pane = smoothstep(0.24 + e.x, 0.24 - e.x, f.x) * smoothstep(0.11 + e.y, 0.11 - e.y, f.y) * step(0.80, row) * clamp(1.6 - max(e.x, e.y) * 1.6, 0.0, 1.0);
+			c.rgb *= 1.0 - 0.9 * pane;
+			ROUGHNESS = mix(ROUGHNESS, 0.12, pane);
+			lamp = vec3(1.0, 0.62, 0.30) * pane * step(0.955, row) * step(0.35, dice(vec3(cell, 4.0))) * 0.9;
+		}
+	}
+	lamp += texture(lights, UV).rgb * lit;
 	// The holes in her: how far this is out of the nearest (1 = its rim), how
 	// black it is round them, and the light of what burns in there.
 	float open = 9.0;
@@ -91,6 +130,21 @@ void fragment() {
 		black = max(black, smoothstep(4.2, 1.1, k + (lumps(at * vec3(1.6, 1.6, 0.6) / r) - 0.5) * 3.0));
 		fire += exp(-k * k * 0.075) * (0.8 + 0.2 * sin(t * 9.0 + float(i) * 2.0) * sin(t * 3.7 + float(i))) * on;
 	}
+	if (gate.w > 0.0 && (loose < 0.5 || loose > 1.5)) {
+		vec3 v = at - gate.xyz;
+		float r = gate_more.x;
+		vec2 side = max(abs(v.zy) - vec2(gate.w - r * 0.5, r * 0.5), 0.0);
+		float k = 0.5 + length(side) / r;          // 1 on its rim, and one more for every half height out
+		k += (lumps(at * 1.7 / r) - 0.5) * 0.30 + (lumps(at * 6.0 / r + 3.0) - 0.5) * 0.22;
+		if (abs(v.x) < gate_more.y) {
+			if (k < 1.0) {
+				discard;
+			}
+			open = min(open, k);
+			black = max(black, smoothstep(2.6, 1.0, k + (lumps(at * 1.6 / r) - 0.5) * 1.6));
+			fire += exp(-k * k * 0.30) * (0.75 + 0.25 * sin(t * 8.0) * sin(t * 2.9));
+		}
+	}
 	float soot = max(burnt * smoothstep(0.16, 0.0, d + (lumps(at * 40.0) - 0.5) * 0.09), black);
 	// The torn rim itself is hot, and here and there the plating behind it.
 	float rim = burnt * smoothstep(0.0042 * mix(0.5, 1.0, heat), 0.0, d + (lumps(at * 190.0) - 0.4) * 0.006) * smoothstep(0.30, 0.65, lumps(at * 38.0));
@@ -106,7 +160,7 @@ void fragment() {
 	ALBEDO = c.rgb * (1.0 - 0.92 * soot);
 	METALLIC *= 1.0 - soot;
 	ROUGHNESS = mix(ROUGHNESS, 0.85, soot);
-	EMISSION = shine * (1.0 - soot) + c.rgb * vec3(1.0, 0.36, 0.09) * min(fire, 1.6) * 0.42
+	EMISSION = (shine + lamp) * (1.0 - soot) + c.rgb * vec3(1.0, 0.36, 0.09) * min(fire, 1.6) * 0.42
 		+ vec3(1.0, 0.30, 0.06) * rim * mix(0.6, 1.8, heat) + vec3(0.9, 0.13, 0.02) * ember * mix(0.25, 1.0, heat);
 	if (loose > 0.5 && loose < 1.5) {
 		ALBEDO = c.rgb * COLOR.r;
@@ -133,6 +187,10 @@ void fragment() {
 	}
 }
 """
+
+## The ships whose own paint is too coarse for a camera as near as `wear`'s:
+## how often the sheet of plates repeats over them, and a deck's height in ship lengths.
+const PLATED := {"munificent": [18.0, 0.0044]}
 
 var bow: Node3D                          # both turn round the middle of the break
 var stern: Node3D
@@ -189,20 +247,36 @@ static func of(ship: Node3D, line: float, wounds := []) -> CineBreak:
 
 
 ## Blows holes in a ship that stays in one piece. `through`: her hull is only a
-## shell there, you see out of the other side.
-static func wear(ship: Node3D, wounds: Array, through := true) -> CineBreak:
+## shell there, you see out of the other side. `gate`: a doorway torn open in
+## her starboard side with nothing left behind it, so that a room can stand
+## there: [its middle, half its size (along her, up), how deep], in ship lengths.
+static func wear(ship: Node3D, wounds: Array, through := true, gate := []) -> CineBreak:
 	var b := CineBreak.new()
 	b._w = float(ship.get_meta("length"))
 	var shader := Shader.new()
 	shader.code = SHADER
+	var fine: Array = PLATED.get(String(ship.get_meta("kind")), [])
 	for m: MeshInstance3D in ship.get_child(0).find_children("*", "MeshInstance3D", true, false):
 		var here := Transform3D(Basis.from_scale(Vector3.ONE / b._w), Vector3.ZERO) * _within(m, ship)
 		for i in m.mesh.get_surface_count():
 			var was := m.get_active_material(i) as BaseMaterial3D
-			if was != null and was.emission_texture == null:
+			# (a hull that comes with a picture of her lit windows is only cut for a doorway)
+			if was != null and (was.emission_texture == null or not gate.is_empty()):
 				var now := b._paint(shader, was, here, 0.0, 0.0)
 				now.set_shader_parameter("through", 1.0 if through else 0.0)
+				if not fine.is_empty() and not was.emission_enabled:
+					now.set_shader_parameter("plates", load(HullPaint.PLATES))
+					now.set_shader_parameter("plates_n", load(HullPaint.PLATES_N))
+					now.set_shader_parameter("plated", fine[0])
+					now.set_shader_parameter("deck", fine[1])
 				m.set_surface_override_material(i, now)
+				if was.emission_texture != null and m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					# (walls that are modelled inside out: with both sides drawn they'd throw their shadow on themselves)
+					var cast := MeshInstance3D.new()
+					cast.mesh = m.mesh
+					cast.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+					m.add_child(cast)
+					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# (the plates that were over each hole, blown out and hanging by their hinges)
 	var r := RandomNumberGenerator.new()
 	r.seed = 3
@@ -217,8 +291,21 @@ static func wear(ship: Node3D, wounds: Array, through := true) -> CineBreak:
 			var way := one.rotated(up, TAU * (i + r.randf_range(-0.3, 0.3)) / n)
 			b._peel(st, r, Transform3D(Basis(up.cross(-way), up, -way), (w[0] as Vector3) + way * big * r.randf_range(0.95, 1.25) - up * big * 0.05),
 				big * r.randf_range(0.45, 1.1), big * r.randf_range(0.5, 1.15), r.randf_range(1.0, 2.7))
+	if not gate.is_empty():
+		var half: Vector2 = gate[1]
+		for i in 22:
+			# (evenly round its rim: the long sides first, then the short ones)
+			var a := TAU * (i + r.randf_range(-0.3, 0.3)) / 22.0
+			var rim := Vector3(0, clampf(sin(a) * 1.3, -1.0, 1.0) * half.y, clampf(cos(a) * 1.15, -1.0, 1.0) * half.x)
+			var way := (Vector3(0, rim.y, 0) * (1.0 if absf(rim.y) >= half.y * 0.98 else 0.15) + Vector3(0, 0, rim.z) * (1.0 if absf(rim.z) >= half.x * 0.98 else 0.05)).normalized()
+			b._peel(st, r, Transform3D(Basis(Vector3.RIGHT.cross(-way), Vector3.RIGHT, -way), (gate[0] as Vector3) + rim * r.randf_range(1.02, 1.12) - Vector3(half.y * 0.04, 0, 0)),
+				half.y * r.randf_range(0.4, 0.9), half.y * r.randf_range(0.35, 0.85), r.randf_range(1.4, 2.8))
 	b._torn_bits(st, ship, shader, 0.0, 0.0)
 	b._open(wounds)
+	for m: ShaderMaterial in b.parts if not gate.is_empty() else []:
+		var mid: Vector3 = gate[0]
+		m.set_shader_parameter("gate", Vector4(mid.x, mid.y, mid.z, (gate[1] as Vector2).x))
+		m.set_shader_parameter("gate_more", Vector2((gate[1] as Vector2).y, float(gate[2])))
 	return b
 
 
@@ -287,7 +374,14 @@ func _paint(shader: Shader, of_: BaseMaterial3D, here: Transform3D, side: float,
 	m.set_shader_parameter("metal", of_.metallic)
 	m.set_shader_parameter("rougher", of_.roughness)
 	if of_.emission_enabled:
-		m.set_shader_parameter("shine", Vector3(of_.emission.r, of_.emission.g, of_.emission.b) * of_.emission_energy_multiplier)
+		var own := Vector3(of_.emission.r, of_.emission.g, of_.emission.b) * of_.emission_energy_multiplier
+		if of_.emission_texture == null:
+			m.set_shader_parameter("shine", own)
+		else:
+			var add := of_.emission_operator == BaseMaterial3D.EMISSION_OP_ADD
+			m.set_shader_parameter("shine", own if add else Vector3.ZERO)
+			m.set_shader_parameter("lights", of_.emission_texture)
+			m.set_shader_parameter("lit", Vector3.ONE * of_.emission_energy_multiplier if add else own)
 	m.set_shader_parameter("to_ship", Projection(here))
 	m.set_shader_parameter("line", line)
 	m.set_shader_parameter("aft", side)

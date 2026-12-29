@@ -10,9 +10,10 @@ extends Node3D
 ##   f.tick(dt)
 ##   f.fires                      0 to 1: how bright it is over there just now
 ##   f.dust                       0 to 1: how thick it is round you
-##   rolls (signal): it's here ; flat (signal): there's nothing left to fall
+##   lands (signal): a blast you feel, 1.0 = the hardest ; rolls (signal): it's here ; flat (signal): there's nothing left to fall
 
 signal rolls
+signal lands(hard: float)
 signal flat
 
 const FLIES := 0.62               ## seconds a shell is on its way
@@ -186,6 +187,49 @@ void fragment() {
 	ALBEDO = c * d * own.x;
 }
 "
+## Broken stone thrown out of the wall by a shell. The instance's place is the
+## hit, its axes the piece's size; COLOR: the way it flies, m/s; CUSTOM: when,
+## its own number, how hot it leaves, how light it is.
+const RUBBLE := "
+shader_type spatial;
+render_mode cull_back, world_vertex_coords, shadows_disabled;
+uniform sampler2D g : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float clock = -1.0;
+varying vec3 own;
+varying vec3 q_;
+float ground(float z) { return -4.6 * smoothstep(-15.0, -58.0, z); }
+void vertex() {
+	float t = clock - INSTANCE_CUSTOM.x;
+	float s = INSTANCE_CUSTOM.y * 100.0;
+	vec3 from = MODEL_MATRIX[3].xyz;
+	vec3 o = VERTEX - from;
+	q_ = o + s;
+	vec3 v = COLOR.rgb;
+	float k = 9.8;
+	float rest = ground(from.z + v.z * 1.2) + 0.08;
+	float down = (v.y + sqrt(max(v.y * v.y + 2.0 * k * (from.y - rest), 0.0))) / k;
+	float f = clamp(t, 0.0, down);
+	float after = max(t - down, 0.0);
+	vec3 p = from + v * f - vec3(0.0, 0.5 * k * f * f, 0.0);
+	p.xz += v.xz * 0.12 * (1.0 - exp(-after * 5.0));
+	vec3 a = normalize(vec3(sin(s), cos(s * 1.7), sin(s * 2.3 + 1.0)));
+	float turn = (4.0 + 7.0 * fract(s * 0.37)) * (f + 0.10 * (1.0 - exp(-after * 6.0)));
+	float c = cos(turn), n = sin(turn), m = 1.0 - c;
+	mat3 r = mat3(vec3(c + a.x * a.x * m, a.y * a.x * m + a.z * n, a.z * a.x * m - a.y * n),
+		vec3(a.x * a.y * m - a.z * n, c + a.y * a.y * m, a.z * a.y * m + a.x * n),
+		vec3(a.x * a.z * m + a.y * n, a.y * a.z * m - a.x * n, c + a.z * a.z * m));
+	VERTEX = p + r * o * step(0.0, t) * smoothstep(0.0, 0.05, t);
+	NORMAL = r * NORMAL;
+	own = vec3(INSTANCE_CUSTOM.z * exp(-max(t, 0.0) * 3.2), INSTANCE_CUSTOM.w, 0.0);
+}
+void fragment() {
+	float d = dot(texture(g, q_.xy * 0.6 + q_.zz * 0.4).rgb, vec3(0.333));
+	ALBEDO = mix(vec3(0.045, 0.052, 0.074), vec3(0.115, 0.105, 0.112), own.y) * (0.4 + 1.2 * d);
+	ROUGHNESS = 0.92;
+	EMISSION = vec3(1.0, 0.36, 0.09) * own.x * smoothstep(0.20, 0.32, d) * 1.6;
+}
+"
+const SCRAPS := 16                ## of them, for every shell
 
 var place: ColdLand
 var wall: ColdLandWall
@@ -196,7 +240,10 @@ var fires := 0.0
 var dust := 0.0
 var _smoke: ShaderMaterial
 var _blaze: ShaderMaterial
+var _rubble: ShaderMaterial
 var _glow: OmniLight3D
+var _flash: DirectionalLight3D      # the blasts on everything that faces them
+var _side := 0.0                    # where along the wall the last ones were, metres
 var _shot := 0                     # how many have left
 var _hit := 0
 var _done := {}
@@ -221,6 +268,14 @@ func make(p: ColdLand, w: ColdLandWall, g: ColdLandGuns) -> void:
 	_glow.light_energy = 0.0
 	_glow.visible = false
 	add_child(_glow)
+	_flash = DirectionalLight3D.new()
+	_flash.light_color = Color(1.0, 0.52, 0.24)
+	_flash.light_energy = 0.0
+	_flash.light_specular = 0.6
+	_flash.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	_flash.visible = false
+	_flash.rotation.y = PI
+	add_child(_flash)
 
 
 ## The wall's face, in the place.
@@ -340,6 +395,57 @@ func _build() -> void:
 	for c in get_children():
 		if c is MultiMeshInstance3D:
 			c.visible = false
+	_scraps()
+
+
+## (They are there from the start, nothing to be seen of them before their hit.)
+func _scraps() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 12
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = _lump(r)
+	mm.instance_count = wall.hits.size() * SCRAPS
+	mm.custom_aabb = AABB(Vector3(-260, -12, -190), Vector3(520, 90, 260))
+	var i := 0
+	for h: Array in wall.hits:
+		var at: Vector3 = (h[1] as Vector3) + wall.position
+		for k in SCRAPS:
+			var big := lerpf(0.22, 1.05, pow(r.randf(), 2.4))
+			var a := r.randf_range(-1.3, 1.3)
+			var v := r.randf_range(5.0, 17.0) * lerpf(1.15, 0.7, big)
+			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(big * r.randf_range(0.7, 1.3), big * r.randf_range(0.35, 0.9), big)), at + Vector3(r.randf_range(-1.6, 1.6), r.randf_range(-1.3, 1.3), 0.3)))
+			mm.set_instance_color(i, Color(sin(a) * v, cos(a) * v * 0.75 + 2.5, r.randf_range(3.0, 13.0)))
+			mm.set_instance_custom_data(i, Color(float(h[0]) + r.randf() * 0.03, r.randf(), 1.0 if r.randf() < 0.3 else 0.0, r.randf()))
+			i += 1
+	var m := MultiMeshInstance3D.new()
+	m.multimesh = mm
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rubble = CineKit.shader_mat(RUBBLE, {"g": load(LiveSet.GRIME)})
+	m.material_override = _rubble
+	add_child(m)
+
+
+## A piece of broken stone about a metre across, all flat sides.
+static func _lump(r: RandomNumberGenerator) -> ArrayMesh:
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 6
+	ball.rings = 2
+	var moved := {}
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for v in ball.get_faces():
+		var key := v.snappedf(0.01)
+		if not moved.has(key):
+			moved[key] = v * r.randf_range(0.62, 1.12) + Vector3(r.randf_range(-0.09, 0.09), r.randf_range(-0.09, 0.09), r.randf_range(-0.09, 0.09))
+		st.add_vertex(moved[key])
+	st.generate_normals()
+	return st.commit()
 
 
 func begin() -> void:
@@ -365,6 +471,7 @@ func tick(dt: float) -> void:
 	wall.light(clock)
 	_smoke.set_shader_parameter("clock", clock)
 	_blaze.set_shader_parameter("clock", clock)
+	_rubble.set_shader_parameter("clock", clock)
 	_blaze.set_shader_parameter("veil", smoothstep(7.0, 9.5, clock) * (1.0 - smoothstep(HERE + 3.0, FLAT - 3.5, clock)))
 	while _shot < wall.hits.size() and clock >= float(wall.hits[_shot][0]) - FLIES:
 		var h: Array = wall.hits[_shot]
@@ -373,6 +480,7 @@ func tick(dt: float) -> void:
 	var burst := 0.0
 	while _hit < wall.hits.size() and clock >= float(wall.hits[_hit][0]):
 		burst += 0.16 if clock > 3.0 else 0.22
+		_side = lerpf(_side, (wall.hits[_hit][1] as Vector3).x, 0.5)
 		if _hit % 3 == 0:
 			_boom(_hit)
 		_hit += 1
@@ -384,6 +492,8 @@ func tick(dt: float) -> void:
 	_smoke.set_shader_parameter("fires", maxf(_lit, 0.42 * smoothstep(8.0, 13.0, clock)))
 	place.sky_mat.set_shader_parameter("flash", _lit * 0.42)
 	_glow.light_energy = maxf(_lit * 2.3, 0.35 * smoothstep(8.0, 13.0, clock))
+	_flash.light_energy = _lit * 0.7 * (1.0 - smoothstep(7.0, 9.5, clock))
+	_flash.rotation = Vector3(-0.10, lerp_angle(_flash.rotation.y, PI - clampf(_side, -70.0, 70.0) / 70.0 * 0.95, 1.0 - exp(-dt * 6.0)), 0.0)
 	_sounds()
 	_air()
 
@@ -404,11 +514,13 @@ func _sounds() -> void:
 			s.shake(k, secs)
 	if _once("lands", 0.95):
 		shake.call(5.0, 0.9)
+		lands.emit(0.8)
 	if _once("cracks", 2.9):
 		Sfx.play("floor_groan_4", -2.0, 0.0, 0.62)
 	if _once("goes", ColdLandWall.STARTS + 0.2):
 		Sfx.play("boom_orbital", -7.0, 0.0, 0.9)
 		shake.call(9.0, 2.4)
+		lands.emit(1.0)
 	if _once("falls", ColdLandWall.STARTS + 0.9):
 		Sfx.play("bridge_fall", -3.0, 0.0, 0.86)
 	if _once("falls2", ColdLandWall.STARTS + 3.0):

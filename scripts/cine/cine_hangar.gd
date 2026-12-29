@@ -749,6 +749,11 @@ static func _plan(b: Boarding, party: Array, ship: Node3D) -> float:
 		t_up += EVERY + float(GAPS[k % GAPS.size()])
 	var boss := _actor(party[0], ship)
 	b.boss = boss
+	# (the dark under their boots is these men's, not the riders' who stay hidden)
+	var under: CineLaat.Underfoot = ship.get_meta("underfoot")
+	for m in b.runners:
+		under.men[m.place] = m.rig
+	under.men[0] = boss.rig
 	_boss_plan(boss, last, not b.runners.is_empty(), riders[0], straps)
 	return float(boss.t_land)
 

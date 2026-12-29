@@ -227,22 +227,23 @@ static func _hit(hull: Dictionary, from: Vector3, dir: Vector3) -> Array:
 	return out
 
 
-## Where the ship in "adrift" was hit: [where, in her lengths, the way that
+## Where the Munificent in "adrift" was hit: [where, in her lengths, the way that
 ## faces, how big the hole is, how much burns in it (0: it has burnt out)]. All
 ## on the side the camera sees and well in from her edges.
 const HITS := [
-	[Vector3(-0.016, 0.023, -0.096), Vector3(0.0, 1.0, 0.0), 0.024, 1.25], [Vector3(-0.078, 0.040, -0.205), Vector3(-0.32, 0.95, -0.04), 0.042, 1.0],
-	[Vector3(-0.083, 0.049, 0.072), Vector3(-0.43, 0.89, -0.13), 0.034, 0.9], [Vector3(0.046, 0.046, -0.200), Vector3(0.04, 1.0, -0.03), 0.026, 0.0],
-	[Vector3(-0.040, 0.041, -0.318), Vector3(-0.04, 1.0, -0.06), 0.015, 0.0], [Vector3(0.003, 0.016, 0.098), Vector3(0.0, 1.0, 0.0), 0.017, 0.7],
-	[Vector3(-0.128, 0.004, 0.120), Vector3(-0.88, 0.48, 0.02), 0.013, 0.0], [Vector3(-0.028, 0.048, 0.215), Vector3(-0.60, 0.80, 0.0), 0.015, 0.45],
+	[Vector3(0.016, 0.023, 0.096), Vector3(0.0, 1.0, 0.0), 0.024, 1.25], [Vector3(0.078, 0.040, 0.205), Vector3(0.32, 0.95, 0.04), 0.042, 1.0],
+	[Vector3(0.083, 0.049, -0.072), Vector3(0.43, 0.89, 0.13), 0.034, 0.9], [Vector3(-0.046, 0.046, 0.200), Vector3(-0.04, 1.0, 0.03), 0.026, 0.0],
+	[Vector3(0.040, 0.041, 0.318), Vector3(0.04, 1.0, 0.06), 0.015, 0.0], [Vector3(-0.003, 0.016, -0.098), Vector3(0.0, 1.0, 0.0), 0.017, 0.7],
+	[Vector3(0.128, 0.004, -0.120), Vector3(0.88, 0.48, -0.02), 0.013, 0.0], [Vector3(0.028, 0.048, -0.215), Vector3(0.60, 0.80, 0.0), 0.015, 0.45],
 ]
 
 ## Fires, small blasts and wreckage for a hull that has been shot to a
 ## standstill. `W` is her length in the shot's units, `hull` her skin
 ## (_hull): the fires sit on her skin, most on her back, some on the side
 ## `flank` (+1 starboard), each in the hole it burnt (CineBreak.wear); `hits` =
-## or just there (as HITS). Returns what _burn_frame needs.
-static func _burn(big: Node3D, W: float, rng: RandomNumberGenerator, hull: Dictionary, flank := 1.0, fires := 12, bits := 90, hits := []) -> Dictionary:
+## or just there (as HITS). `gate`: her doorway (CineBreak.wear). Returns what
+## _burn_frame needs.
+static func _burn(big: Node3D, W: float, rng: RandomNumberGenerator, hull: Dictionary, flank := 1.0, fires := 12, bits := 90, hits := [], gate := []) -> Dictionary:
 	var flames := CineFire.new(rng.randi() % 1000)
 	big.add_child(flames)
 	var out := {"fires": [], "flames": flames, "W": W, "spots": []}
@@ -255,7 +256,11 @@ static func _burn(big: Node3D, W: float, rng: RandomNumberGenerator, hull: Dicti
 		if hit.is_empty():
 			hit = _hit(hull, Vector3(rng.randf_range(-0.04, 0.04) * W, W, z), Vector3(0, -1, 0))
 		if not hit.is_empty():
-			holes.append([(hit[0] as Vector3) / W, hit[1], rng.randf_range(0.012, 0.026), 1.0])
+			var size := rng.randf_range(0.012, 0.026)
+			var at := (hit[0] as Vector3) / W
+			# (a round one through the edge of the doorway would spoil its shape)
+			if gate.is_empty() or absf(at.z - gate[0].z) > gate[1].x + size * 1.6 or absf(at.y - gate[0].y) > gate[1].y + size * 1.6:
+				holes.append([at, hit[1], size, 1.0])
 	for i in holes.size():
 		var h: Array = holes[i]
 		var up: Vector3 = h[1]
@@ -273,7 +278,7 @@ static func _burn(big: Node3D, W: float, rng: RandomNumberGenerator, hull: Dicti
 		flames.burn(at + up * size * 0.15, size * 3.0 * float(h[3]), up, -4.0, 1.9, 18, Vector3(0.15, 0.0, 1.0))
 		if i % 2 == 0:
 			flames.fume(at + up * size, size * 4.2, up * 0.6 + Vector3(0.1, 0.3, 1.0), -14.0, 7.0, 10)
-	out["wears"] = CineBreak.wear(big, holes.map(func(h): return [h[0], h[2], -9.0, h[1]]), not hits.is_empty())
+	out["wears"] = CineBreak.wear(big, holes.map(func(h): return [h[0], h[2], -9.0, h[1]]), not hits.is_empty(), gate)
 	var blasts := CineKit.Blasts.new()
 	big.add_child(blasts)
 	out["blasts"] = blasts
@@ -286,12 +291,26 @@ static func _burn(big: Node3D, W: float, rng: RandomNumberGenerator, hull: Dicti
 		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.5, 0.9), rng.randf_range(-1, 1)).normalized()
 		var from: Vector3 = out.spots[i % maxi(out.spots.size(), 1)] if not out.spots.is_empty() else Vector3.ZERO
 		var far := rng.randf()
-		scrap.piece(from + dir * W * lerpf(0.02, 0.26, far * far), dir * W * rng.randf_range(0.002, 0.01), W * scrap.some_size(0.004, 0.026 * (1.1 - far)), rng.randf_range(0.15, 0.7))
+		var at := from + dir * W * lerpf(0.02, 0.26, far * far)
+		var drift := dir * W * rng.randf_range(0.002, 0.01)
+		if gate.is_empty() or not _before(gate, W, at + drift * (CROSS + WIDE * 0.5)):
+			scrap.piece(at, drift, W * scrap.some_size(0.004, 0.026 * (1.1 - far)), rng.randf_range(0.15, 0.7))
 	for h in holes:
 		for k in 4:
 			var dir := ((h[1] as Vector3) * 1.2 + scrap.way() * 0.8).normalized()
-			scrap.piece((h[0] as Vector3) * W + dir * W * rng.randf_range(0.03, 0.12), dir * W * rng.randf_range(0.002, 0.007), W * float(h[2]) * rng.randf_range(0.7, 1.7), rng.randf_range(0.1, 0.35))
+			var at := (h[0] as Vector3) * W + dir * W * rng.randf_range(0.03, 0.12)
+			var drift := dir * W * rng.randf_range(0.002, 0.007)
+			if gate.is_empty() or not _before(gate, W, at + drift * (CROSS + WIDE * 0.5)):
+				scrap.piece(at, drift, W * float(h[2]) * rng.randf_range(0.7, 1.7), rng.randf_range(0.1, 0.35))
 	return out
+
+
+## Does what hangs there (metres, her own space) hide her doorway, or the
+## gunship on its way to it, from the camera of the wide part (`stand`)?
+static func _before(gate: Array, W: float, at: Vector3) -> bool:
+	var off := at - (gate[0] as Vector3) * W
+	var k := off.x / WIDE_FROM
+	return k > 0.0 and k < 1.2 and absf(off.z) < 40.0 + 62.0 * k and off.y > -32.0 and off.y < 32.0 + 58.0 * k
 
 
 ## A small blast on her skin at `when`, somewhere that is already burning.
@@ -328,13 +347,17 @@ static func adrift(opts := {}) -> CineShot:
 	var o := opts.duplicate()
 	var s := CineShots._space(o, Vector3(-24, 128, 0))
 	s.length = 8.0
-	var big := CineKit.ship(String(o.get("kind", "munificent")), 0.0, false)
+	var kind := String(o.get("kind", "munificent"))
+	var big := CineKit.ship(kind, 0.0, false)
 	var W := float(big.get_meta("length"))
 	s.add_child(big)
 	_dead(big)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
-	var burn := _burn(big, W, rng, {}, -1.0, 0, 90, HITS)
+	# The Munificent lies with her engines to the camera, the others with their
+	# bows (at any other turn her shell hides the rest of her).
+	var stern := kind == "munificent"
+	var burn := _burn(big, W, rng, {}, 1.0, 0, 90, HITS) if stern else _burn(big, W, rng, _hull(big), -1.0, 9, 90)
 	(burn.flames as CineFire).lit_from(s.sun_dir())
 	var booms: Array = []
 	for i in 5:
@@ -351,8 +374,8 @@ static func adrift(opts := {}) -> CineShot:
 	ours.rotation_degrees = Vector3(0, -118, 0)
 	s.step(func(t: float, _dt: float):
 		_burn_frame(burn, t)
-		# She turns slowly, listing, her bow dropping.
-		big.rotation_degrees = Vector3(-6.0 - t * 0.3, 205.0 + t * 0.9, 11.0 + t * 0.7)
+		# She turns slowly, listing, the end that is nearer to us dropping.
+		big.rotation_degrees = Vector3(6.0 + t * 0.3, 25.0 + t * 0.9, -11.0 - t * 0.7) if stern else Vector3(-6.0 - t * 0.3, 205.0 + t * 0.9, 11.0 + t * 0.7)
 		CineKit.throttle(ours, 0.35)
 		ours.position.x = -W * 0.75 + t * L * 0.03
 		# The camera drifts in along her from above her sunlit side.
@@ -368,7 +391,12 @@ const CROSS := 4.4          ## seconds beside the gunship
 const WIDE := 3.6           ## ... looking in at the doorway on her flank, the gunship going at it
 const INSIDE := 4.6         ## ... in her hangar, as the gunship comes in through the doors
 const WIDE_FROM := 260.0    ## metres out from the doorway its camera stands
+## Where her doorway is, when it isn't looked for (_flank): z and y in her
+## lengths, and where the camera of the wide part stands (see `stand`). The
+## Munificent's is in the long flat beam along her side, clear of her antenna boom.
+const DOORS := {"munificent": [0.046, -0.0452, Vector2(62, 30)]}
 const MOUTH := Vector2(34.0, 12.0)    ## her hangar's doorway, metres
+const GATE := 0.8           ## the hole in her plating is this much wider than the doorway on every side
 const BAY := Vector3(46.0, 15.0, 60.0)    ## the hangar behind it
 const SET_AT := Vector3(0, -9000, 0)      ## where the hangar is built, far from the rest
 
@@ -377,11 +405,11 @@ const SET_AT := Vector3(0, -9000, 0)      ## where the hangar is built, far from
 ## found by rays straight in from her side, so the way to it along her own
 ## x axis is clear of the rest of her, and that is the line the gunship
 ## flies.
-static func _flank(hull: Dictionary, W: float) -> Array:
+static func _flank(hull: Dictionary, W: float, zs := [0.03, -0.06, 0.12, -0.14, 0.2, -0.22], ys := [0.0, 0.012, -0.012, 0.03, -0.03, 0.05, -0.05]) -> Array:
 	var best: Array = []
 	var top := -INF
-	for z: float in [0.03, -0.06, 0.12, -0.14, 0.2, -0.22]:
-		for y: float in [0.0, 0.012, -0.012, 0.03, -0.03, 0.05, -0.05]:
+	for z: float in zs:
+		for y: float in ys:
 			var mid := _hit(hull, Vector3(W, y * W, z * W), Vector3(-1, 0, 0))
 			if mid.is_empty():
 				continue
@@ -401,6 +429,72 @@ static func _flank(hull: Dictionary, W: float) -> Array:
 	if best.is_empty():
 		return [Vector3(W * 0.06, 0, 0), Vector3(1, 0, 0), 0.0]
 	return best
+
+
+## How far in (x, her own space) the hangar has to begin for its end wall, its
+## roof and its deck to lie under her plating everywhere.
+static func _behind(hull: Dictionary, W: float, flank: Array) -> float:
+	var mid: Vector3 = flank[0]
+	var x := mid.x - float(flank[2])
+	for y: float in [-0.5, 0.0, 0.5, BAY.y / MOUTH.y - 0.45]:
+		for k in 7:
+			var h := _hit(hull, Vector3(W, mid.y + y * MOUTH.y, mid.z + lerpf(-0.5, 0.5, k / 6.0) * BAY.x), Vector3(-1, 0, 0))
+			if not h.is_empty():
+				x = minf(x, (h[0] as Vector3).x)
+	return x - 1.4
+
+
+## What is between the hole in her plating and the hangar: burnt walls from the
+## hangar's doorway out to just under her skin, and from there a rim that goes
+## on under the skin all round, for whoever looks in past the edge of the hole.
+## `mid`, `front`: the middle of the doorway, and where the hangar begins (x).
+static func _throat(big: Node3D, hull: Dictionary, W: float, mid: Vector3, front: float) -> void:
+	const UNDER := 0.5                       # metres under her skin
+	const OUT := [0.0, 0.6, 1.4, 2.6, 3.4]   # how far out from the doorway her plating is looked up
+	var round_: Array = []                   # round the doorway: [(z, y) from its middle, the way out]
+	for side in 4:
+		var turn := Vector2(1, 0) if side == 0 else (Vector2(0, -1) if side == 1 else (Vector2(-1, 0) if side == 2 else Vector2(0, 1)))
+		var out := Vector2(-turn.y, turn.x)
+		var cuts := 16 if side % 2 == 0 else 6
+		for i in cuts:
+			round_.append([(out + turn * lerpf(-1.0, 1.0, float(i) / cuts)) * MOUTH * 0.5, out if i > 0 else (out - turn)])
+	var n := round_.size()
+	var rings: Array = [round_.map(func(p): return Vector3(front, mid.y + p[0].y, mid.z + p[0].x))]
+	var deep: Array = []                     # her plating out there, ring by ring; none = all the way in
+	for off: float in OUT:
+		deep.append(round_.map(func(p):
+			var at: Vector2 = p[0] + p[1] * off
+			var h := _hit(hull, Vector3(W, mid.y + at.y, mid.z + at.x), Vector3(-1, 0, 0))
+			return front if h.is_empty() else (h[0] as Vector3).x))
+	for k in OUT.size() - 1:
+		var ring: Array = []
+		for i in n:
+			var at: Vector2 = round_[i][0] + round_[i][1] * float(OUT[k])
+			# (the lowest of what is next to it: a step in her plating would let it out)
+			var x := INF
+			for by: Array in ([deep[k]] if k == 0 else [deep[k], deep[k + 1]]):
+				x = minf(x, minf(by[i], minf(by[(i + 1) % n], by[(i + n - 1) % n])))
+			ring.append(Vector3(maxf(x - UNDER, front), mid.y + at.y, mid.z + at.x))
+		rings.append(ring)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in rings.size() - 1:
+		for i in n:
+			var a: Vector3 = rings[k][i]
+			var b: Vector3 = rings[k][(i + 1) % n]
+			var c: Vector3 = rings[k + 1][(i + 1) % n]
+			var d: Vector3 = rings[k + 1][i]
+			for tri: Array in [[a, b, c], [a, c, d]]:
+				var up := ((tri[2] as Vector3) - (tri[0] as Vector3)).cross((tri[1] as Vector3) - (tri[0] as Vector3)).normalized()
+				for face: Array in [[tri, up], [[tri[0], tri[2], tri[1]], -up]]:
+					for p: Vector3 in face[0]:
+						st.set_normal(face[1])
+						st.add_vertex(p)
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = HullPaint.room(Color(0.13, 0.125, 0.125), 26.0, 0.75, 0.3, 0.2, true)
+	m.layers = BAY_BIT
+	big.add_child(m)
 
 
 ## Is the straight line from a to b (her own space) clear of her hull?
@@ -440,12 +534,58 @@ static func _lit(col: Color, energy: float) -> StandardMaterial3D:
 ## black hole in the pool of a ship's landing lights.)
 static func _guide(energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.2, 0.23, 0.28)
-	m.roughness = 0.45
+	m.albedo_color = Color(0.085, 0.1, 0.125)
+	m.roughness = 0.28
 	m.emission_enabled = true
 	m.emission = Color(0.55, 0.75, 1.0)
 	m.emission_energy_multiplier = energy
 	return m
+
+
+const HOT := "
+shader_type spatial;
+render_mode cull_disabled;
+void fragment() {
+	// COLOR.r: how hot the metal is, 0 where the plate ends to 1 at the hottest tip
+	float h = COLOR.r * COLOR.r * COLOR.r;
+	ALBEDO = vec3(0.035, 0.03, 0.03);
+	ROUGHNESS = 0.9;
+	EMISSION = vec3(2.4 * h, 0.95 * h * h, 0.3 * h * h * h);
+}
+"
+
+## The torn end of a plate, `long` metres of it along y from `at` up, teeth out
+## to `out` metres along x: black where it burnt, red to yellow at the tips.
+static func _ragged(parent: Node3D, at: Vector3, long: float, out: float, thick: float, seed_: int, rot_deg := Vector3.ZERO) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := maxi(5, int(long / 0.3))
+	var rows: Array = []        # one a point along the edge: [y, where it leaves the plate, its tip, how hot]
+	var tear := rng.randf_range(0.3, 0.7)       # how far it is torn here: it wanders from tooth to tooth
+	for i in n + 1:
+		var y := long * clampf((i + (rng.randf_range(-0.4, 0.4) if i > 0 and i < n else 0.0)) / n, 0.0, 1.0)
+		tear = clampf(tear + rng.randf_range(-0.35, 0.35), 0.0, 1.0)
+		var tip := out * tear * (rng.randf_range(0.7, 1.0) if i % 2 == 0 else rng.randf_range(0.25, 0.8))
+		rows.append([y, -out * rng.randf_range(0.2, 0.5), tip, rng.randf_range(0.45, 1.0) * lerpf(0.8, 1.0, tear)])
+	var z := thick * 0.5
+	for i in n:
+		var a: Array = rows[i]
+		var b: Array = rows[i + 1]
+		for face: float in [-1.0, 1.0]:
+			# (its two sides, a hair off the plate's own, and drawn together at the tips)
+			var quad := [[Vector3(a[1], a[0], z * 1.04 * face), 0.0], [Vector3(b[1], b[0], z * 1.04 * face), 0.0], [Vector3(b[2], b[0], z * 0.25 * face), b[3]], [Vector3(a[2], a[0], z * 0.25 * face), a[3]]]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				st.set_color(Color(float(quad[k][1]), 0, 0))
+				st.set_normal(Vector3(0.3, 0, face).normalized())
+				st.add_vertex(quad[k][0])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = CineKit.shader_mat(HOT, {})
+	mi.position = at
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
 
 
 ## What is left of a blast door leaf in its frame: plates torn off at
@@ -463,9 +603,7 @@ static func _torn(root: Node3D, at: Vector3, height: float, into: float, blown: 
 		hinge.rotation_degrees = Vector3(rng.randf_range(-5, 5), -bend, rng.randf_range(-7, 7))
 		root.add_child(hinge)
 		_slab(hinge, Vector3(w, h * 1.04, 0.3), Vector3(w * 0.5 * into, 0, 0), Vector3.ZERO, leaf)
-		# Its broken end: hot metal, brighter in the middle.
-		_slab(hinge, Vector3(0.1, h * rng.randf_range(0.5, 0.9), 0.32), Vector3((w + 0.01) * into, 0, 0), Vector3(0, 0, rng.randf_range(-8, 8)), _lit(Color(1.0, 0.3, 0.06), rng.randf_range(0.7, 1.4)))
-		_slab(hinge, Vector3(0.05, h * 0.25, 0.34), Vector3((w + 0.04) * into, rng.randf_range(-0.3, 0.3) * h, 0), Vector3.ZERO, _lit(Color(1.0, 0.8, 0.45), 2.2))
+		_ragged(hinge, Vector3(w * into, -h * 0.52 * into, 0), h * 1.04, rng.randf_range(0.35, 0.9), 0.3, rng.randi(), Vector3(0, 0, 0.0 if into > 0.0 else 180.0))
 
 
 ## Her hangar, seen from inside: a long dark bay, the doorway at -Z with
@@ -509,7 +647,8 @@ static func _hangar(s: CineShot, rng: RandomNumberGenerator) -> Dictionary:
 	for i in 9:
 		for side: float in [-1.0, 1.0]:
 			var on := rng.randf() < 0.5
-			var strip := _slab(root, Vector3(0.35, 0.04, 2.6), Vector3(8.5 * side, 0.03, zf + 6.0 + i * 5.8), Vector3.ZERO, _guide(1.5 if on else 0.05))
+			var strip := _slab(root, Vector3(0.3, 0.04, 2.6), Vector3(8.5 * side, -0.004, zf + 6.0 + i * 5.8), Vector3.ZERO, _guide(1.5 if on else 0.0))
+			_slab(root, Vector3(0.42, 0.04, 2.74), Vector3(8.5 * side, -0.011, zf + 6.0 + i * 5.8), Vector3.ZERO, scorch)
 			if on and rng.randf() < 0.5:
 				lamps.append([strip, rng.randf() * 9.0])
 	# Emergency lamps on the walls, and what little other light is left.
@@ -548,21 +687,35 @@ static func _hangar(s: CineShot, rng: RandomNumberGenerator) -> Dictionary:
 		hinge.rotation_degrees = Vector3(rng.randf_range(-40, 46), rng.randf_range(-10, 10), rng.randf_range(-6, 6))
 		root.add_child(hinge)
 		_slab(hinge, Vector3(w, drop, 0.3), Vector3(0, -drop * 0.5, 0), Vector3.ZERO, leaf)
-		_slab(hinge, Vector3(w * rng.randf_range(0.5, 0.9), 0.08, 0.3), Vector3(0, -drop - 0.02, 0), Vector3.ZERO, _lit(Color(1.0, 0.34, 0.07), rng.randf_range(0.8, 1.6)))
+		_ragged(hinge, Vector3(-w * 0.5, -drop, 0), w, rng.randf_range(0.3, 0.8), 0.3, rng.randi(), Vector3(0, 0, -90.0))
 	_slab(root, Vector3(mw * 0.8, 0.5, MOUTH.y * 0.8), Vector3(-mw * 0.36, 0.6, zf + 10.5), Vector3(-5, 27, 4), leaf)
-	_slab(root, Vector3(mw * 0.6, 0.1, 0.3), Vector3(-mw * 0.52, 0.95, zf + 6.4), Vector3(-5, 27, 4), _lit(Color(1.0, 0.36, 0.08), 1.1))
+	# (its edge towards the doorway, along the plate's own -z)
+	var lies := Basis.from_euler(Vector3(deg_to_rad(-5.0), deg_to_rad(27.0), deg_to_rad(4.0)))
+	var edge := Node3D.new()
+	edge.transform = Transform3D(lies * Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0)), Vector3(-mw * 0.36, 0.6, zf + 10.5) + lies * Vector3(-mw * 0.4, 0, -MOUTH.y * 0.4))
+	root.add_child(edge)
+	_ragged(edge, Vector3.ZERO, mw * 0.8, 0.9, 0.5, 5)
 	_slab(root, Vector3(MOUTH.x + 4.0, 0.04, 9.0), Vector3(0, 0.03, zf + 4.4), Vector3.ZERO, scorch)
 	for i in 26:
 		# What the blast threw down the bay.
 		var size := rng.randf_range(0.25, 1.3)
 		_slab(root, Vector3(size, size * rng.randf_range(0.2, 0.6), size * rng.randf_range(0.5, 1.4)), Vector3(rng.randf_range(-mw, mw * 0.8), size * 0.2, zf + rng.randf_range(1.0, 26.0)),
 			Vector3(rng.randf_range(-20, 20), rng.randf_range(0, 180), rng.randf_range(-20, 20)), leaf)
-	# Fires at the doorway, and the light of them.
+	# Fires at the doorway, and the light of them. (No sun in here: their smoke
+	# is only as light as the bay.)
 	var fires: Array = []
+	var flames := CineFire.new(31)
+	(flames.material_override as ShaderMaterial).set_shader_parameter("smoke_dark", Color(0.05, 0.05, 0.055))
+	(flames.material_override as ShaderMaterial).set_shader_parameter("smoke_lit", Color(0.2, 0.19, 0.19))
+	root.add_child(flames)
 	for at: Vector3 in [Vector3(-mw + 1.8, 0.9, zf + 1.4), Vector3(mw - 1.5, 1.6, zf + 0.6), Vector3(-mw * 0.42, 1.0, zf + 9.0), Vector3(mw - 2.4, MOUTH.y - 1.2, zf + 0.2), Vector3(-mw + 1.0, MOUTH.y * 0.72, zf + 0.3)]:
 		var fire := CineKit.glow(rng.randf_range(2.6, 4.6), Color(1.0, 0.48, 0.16), 0.0, 0.6)
 		fire.position = at
 		root.add_child(fire)
+		var low := at.y < 2.0          # on the deck, or up on the door's frame
+		flames.burn(at - Vector3(0, 0.5 if low else 0.2, 0), 4.2 if low else 2.8, Vector3(0, 1, 0.12), -4.0, 1.1, 20 if low else 14, Vector3(1, 0, 0))
+		if low and absf(at.x) > mw * 0.6:          # (none in the middle: it would hide whoever comes in)
+			flames.fume(at + Vector3(0, 2.4, 0.5), 3.6, Vector3(0, 1, 0.5), -8.0, 4.0, 7)
 		var light := OmniLight3D.new()
 		light.light_color = Color(1.0, 0.52, 0.22)
 		light.omni_range = 30.0
@@ -610,7 +763,35 @@ static func _hangar(s: CineShot, rng: RandomNumberGenerator) -> Dictionary:
 			_slab(root, Vector3(1.1, 0.34, 3.2), Vector3(at.x, top + 0.05, at.z), Vector3.ZERO, leaf)
 			_slab(root, Vector3(0.1, 0.18, 0.5), Vector3((hw - 6.65) * side, top, at.z), Vector3.ZERO, _lit(Color(1.0, 0.16, 0.08), 1.3))
 			_slab(root, Vector3(5.4, 0.16, 4.6), Vector3(at.x, 0.08, at.z), Vector3.ZERO, leaf)
-	return {"root": root, "fires": fires, "lamps": lamps, "mm": mm, "falls": falls}
+	return {"root": root, "fires": fires, "flames": flames, "lamps": lamps, "mm": mm, "falls": falls, "dims": [dim, dim2]}
+
+
+## Her hangar at `t`: its fires, its failing lamps, the sparks off the door frame.
+static func _bay_frame(bay: Dictionary, t: float) -> void:
+	(bay.flames as CineFire).frame(t)
+	for f in bay.fires:
+		var p := 0.7 + 0.3 * sin(t * 8.0 + float(f[2])) * sin(t * 2.7 + float(f[2]) * 2.0)
+		CineKit.set_power(f[0], 0.3 * p)
+		(f[1] as OmniLight3D).light_energy = 1.1 * p
+	for l in bay.lamps:
+		((l[0] as MeshInstance3D).material_override as StandardMaterial3D).emission_energy_multiplier = 1.5 if fposmod(sin(t * 31.0 + float(l[1])) * 43758.5, 1.0) > 0.3 else 0.1
+	var mm: MultiMesh = bay.mm
+	for i in (bay.falls as Array).size():
+		var f: Array = bay.falls[i]
+		var age := fposmod(t + float(f[1]), float(f[2]))
+		var size := 1.0 - age / float(f[2])
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), (f[0] as Vector3) + (f[3] as Vector3) * age + Vector3(0, -1.7 * age * age, 0)))
+
+
+const BAY_BIT := 1 << 10     ## the render layer of the hangar's meshes while it stands in the wreck
+
+## The hangar where the wreck has it, behind the hole in her side (`at`), or
+## apart from everything, for the part inside. In the wreck its lamps reach
+## nothing but the hangar: they would shine out through her plating.
+static func _bay_at(bay: Dictionary, at: Transform3D, in_wreck: bool) -> void:
+	(bay.root as Node3D).transform = at
+	for l: OmniLight3D in bay.omnis:
+		l.light_cull_mask = BAY_BIT if in_wreck else 0xFFFFF
 
 
 ## The gunship crosses to the prize with her doors shut and flies in through
@@ -630,33 +811,20 @@ static func breach(opts := {}) -> CineShot:
 	s.add_child(big)
 	_dead(big, -10.0)
 	var skin := _hull(big)
-	var burn := _burn(big, W, rng, skin, 1.0, 12, 110)
+	var known: Array = DOORS.get(kind, [])
+	var flank := _flank(skin, W) if known.is_empty() else _flank(skin, W, [known[0]], [known[1]])
+	# The doorway is a hole in her side (GATE wider than the frame), and her
+	# hangar stands behind it, so far in that nothing of it comes out through
+	# her plating.
+	var front := _behind(skin, W, flank)
+	var gate := [(flank[0] as Vector3) / W, (MOUTH * 0.5 + Vector2.ONE * GATE) / W, ((flank[0] as Vector3).x - front + BAY.z + 4.0) / W]
+	var burn := _burn(big, W, rng, skin, 1.0, 12, 110, [], gate)
 	(burn.flames as CineFire).lit_from(s.sun_dir())
 	for i in 6:
 		_pop(burn, rng, 0.9 + 1.7 * i + rng.randf(), rng.randf_range(0.04, 0.08))
 	big.rotation_degrees = Vector3(-5, 0, 9)
-	var flank := _flank(skin, W)
 	var door: Vector3 = big.transform * (flank[0] as Vector3)
 	var out: Vector3 = big.transform.basis.x.normalized()
-	# The doorway from outside: dark, fire in it, torn metal round it, and
-	# a dark box behind it where her side is not flat.
-	var mouth := Node3D.new()
-	mouth.transform = Transform3D(Basis.looking_at(-out, big.transform.basis.y.normalized()), door + out * 0.5)
-	s.add_child(mouth)
-	var deep := float(flank[2]) + 4.0
-	_slab(mouth, Vector3(MOUTH.x, MOUTH.y, deep), Vector3(0, 0, -deep * 0.5 - 0.05), Vector3.ZERO, _lit(Color(0.02, 0.015, 0.012), 1.0))
-	var mouth_dark := MeshInstance3D.new()
-	var mq := QuadMesh.new()
-	mq.size = Vector2(MOUTH.x, MOUTH.y)
-	mouth_dark.mesh = mq
-	mouth_dark.material_override = _lit(Color(0.02, 0.015, 0.012), 1.0)
-	mouth.add_child(mouth_dark)
-	var leaf := Models.mat(Color(0.3, 0.32, 0.38), 0.55, 0.5)
-	_torn(mouth, Vector3(-MOUTH.x * 0.5, -MOUTH.y * 0.5, 0.3), MOUTH.y, 1.0, 1.0, rng, leaf)
-	_torn(mouth, Vector3(MOUTH.x * 0.5, -MOUTH.y * 0.5, 0.3), MOUTH.y, -1.0, 1.0, rng, leaf)
-	var mouth_fire := CineKit.glow(40.0, Color(1.0, 0.5, 0.18), 0.0, 0.7)
-	mouth_fire.position = Vector3(0, 0, 3.0)
-	mouth.add_child(mouth_fire)
 	CineShots._planet(s, o, Vector3(-W * 3.0, -W * 4.4, -W * 6.5), W * 4.0)
 	# Ours, far behind the gunship.
 	var ours_kind := String(o.get("ship", "mixoo"))
@@ -700,7 +868,7 @@ static func breach(opts := {}) -> CineShot:
 	# is between it and the gunship.
 	var stand := Vector2(0.0, 34.0)
 	var back := big.transform.affine_inverse()
-	for c: Vector2 in [Vector2(-62, 30), Vector2(62, 30), Vector2(-45, 58), Vector2(45, 58), Vector2(0, 50)]:
+	for c: Vector2 in ([] if known.is_empty() else [known[2]]) + [Vector2(-62, 30), Vector2(62, 30), Vector2(-45, 58), Vector2(45, 58), Vector2(0, 50)]:
 		var seen := true
 		var eye := back * (door + out * WIDE_FROM + right * c.x + up * c.y)
 		for g: float in [3.0, 30.0, 75.0, 130.0, 185.0]:
@@ -716,6 +884,15 @@ static func breach(opts := {}) -> CineShot:
 	# ---- her hangar, for the last part, and ours again out of its doorway
 	var bay := _hangar(s, rng)
 	var zf := -BAY.z * 0.5
+	_throat(big, skin, W, flank[0], front)
+	bay["omnis"] = (bay.root as Node3D).find_children("*", "OmniLight3D", true, false)
+	for v: VisualInstance3D in (bay.root as Node3D).find_children("*", "GeometryInstance3D", true, false):
+		v.layers = BAY_BIT
+	var in_wreck := Transform3D(Basis.looking_at(out, big.transform.basis.y.normalized()), Vector3.ZERO)
+	in_wreck.origin = door - out * ((flank[0] as Vector3).x - front) - in_wreck.basis * Vector3(0, MOUTH.y * 0.5, zf)
+	_bay_at(bay, in_wreck, true)
+	s.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	s.sun.directional_shadow_max_distance = WIDE_FROM * 2.0
 	var ours_far := CineKit.ship(ours_kind, float(CineKit.info(ours_kind).metres))
 	ours_far.position = SET_AT + Vector3(-190.0, 95.0, zf - 1500.0)
 	ours_far.rotation_degrees = Vector3(0, 62, 0)
@@ -725,9 +902,10 @@ static func breach(opts := {}) -> CineShot:
 	var sun_e := s.sun.light_energy
 	var fill_e := s.fill.light_energy
 	var amb_e := s.env.ambient_light_energy
+	var was := {"inside": false}
 	s.step(func(t: float, _dt: float):
 		_burn_frame(burn, t)
-		CineKit.set_power(mouth_fire, 0.5 + 0.2 * sin(t * 9.0) * sin(t * 3.1))
+		_bay_frame(bay, t)
 		CineKit.throttle(ours, 0.4)
 		CineKit.throttle(ours_far, 0.4)
 		for e in engines:
@@ -739,13 +917,17 @@ static func breach(opts := {}) -> CineShot:
 		s.sun.light_energy = 0.0 if inside else sun_e
 		s.fill.light_energy = 0.04 if inside else fill_e
 		s.env.ambient_light_energy = 0.24 if inside else amb_e
-		(bay.root as Node3D).visible = inside
+		if inside != bool(was.inside):
+			was.inside = inside
+			_bay_at(bay, Transform3D(Basis.IDENTITY, SET_AT) if inside else in_wreck, not inside)
+		# (the sun falls in at the doorway, and her own shape throws shadows on her)
+		s.sun.shadow_enabled = t >= CROSS and not inside
 		ours_far.visible = inside
 		big.visible = not inside
-		mouth.visible = not inside
 		ours.visible = not inside
 		s.dark = 0.0
 		var lit := 0.0
+		var lens_size := 1.5
 		if t < CROSS:
 			# From behind her starboard quarter: her shut door, her engines,
 			# and the wreck ahead of her getting bigger.
@@ -775,6 +957,7 @@ static func breach(opts := {}) -> CineShot:
 			var u := t - CROSS - WIDE
 			var k := u / INSIDE
 			var far := 230.0 * pow(1.0 - CineKit.ramp(u, 0.0, 4.2), 1.7) - 30.0 * CineKit.ramp(u, 2.9, INSIDE)
+			lens_size = lerpf(1.5, 7.0, CineKit.ramp(far, 15.0, 200.0))      # (far off her lights are all there is of her)
 			var at := SET_AT + Vector3(lerpf(3.0, 1.0, k), lerpf(7.4, 6.2, CineKit.ramp(u, 1.0, 3.6)), zf - far)
 			ship.transform = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3(1, 0, 0), deg_to_rad(lerpf(-1.0, 5.0, CineKit.ramp(u, 2.0, 3.8)))) * Basis(Vector3(0, 0, 1), deg_to_rad(2.5 * sin(u * 1.1))), at)
 			var eye := SET_AT + Vector3(-9.5, 2.4, zf + 31.0 - 2.0 * k)
@@ -783,22 +966,10 @@ static func breach(opts := {}) -> CineShot:
 			s.shake = 0.1 + 0.9 * CineKit.ramp(u, 2.7, 3.9)
 			s.dark = CineKit.ramp(u, INSIDE - 0.5, INSIDE - 0.05)
 			lit = 1.0
-			for f in bay.fires:
-				var p := 0.7 + 0.3 * sin(u * 8.0 + float(f[2])) * sin(u * 2.7 + float(f[2]) * 2.0)
-				CineKit.set_power(f[0], p)
-				(f[1] as OmniLight3D).light_energy = 1.1 * p
-			for l in bay.lamps:
-				((l[0] as MeshInstance3D).material_override as StandardMaterial3D).emission_energy_multiplier = 1.5 if fposmod(sin(u * 31.0 + float(l[1])) * 43758.5, 1.0) > 0.3 else 0.1
-			var mm: MultiMesh = bay.mm
-			for i in (bay.falls as Array).size():
-				var f: Array = bay.falls[i]
-				var age := fposmod(u + float(f[1]), float(f[2]))
-				var size := 1.0 - age / float(f[2])
-				mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), (f[0] as Vector3) + (f[3] as Vector3) * age + Vector3(0, -1.7 * age * age, 0)))
 		var wide := t >= CROSS and not inside
 		for b in beams:
 			(b[0] as SpotLight3D).light_energy = 9.0 * lit if inside else 0.0
-			(b[1] as MeshInstance3D).scale = Vector3.ONE * (5.0 if wide else 1.5)
+			(b[1] as MeshInstance3D).scale = Vector3.ONE * (5.0 if wide else lens_size)
 			CineKit.set_power(b[1], 1.6 * lit)
 		for tail in tails:
 			(tail as MeshInstance3D).scale = Vector3.ONE * (7.0 if wide else 2.2)

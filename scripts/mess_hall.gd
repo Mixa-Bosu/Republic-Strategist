@@ -16,11 +16,16 @@ const SEAT := 0.44
 const TABLE_Y := 0.755
 const TOP := 0.75                      # and exactly, for what lies flat on it
 const CARDS := 1                       # the table they play cards at (PlayerCards)
+const CLOTH := 0.0016                  # how thick the cloth on it is
+# What mugs left behind: which table, where on it, turned how far.
+const RINGS := [[1, 0.425, -0.43, 0.6], [1, 0.40, 0.425, 2.3], [1, 0.02, 1.0, 4.0], [1, 0.075, 1.035, 1.2], [0, -0.12, 0.42, 5.1], [2, 0.10, -0.40, 0.2], [3, -0.06, 0.55, 3.3], [3, 0.01, 0.51, 1.9]]
 # The bench stood 7 cm from the table: no leg got in between. It's further out
 # now and the top a little narrower (metres either way), the seats closer in.
 const WIDER := 0.05
 const SIT := 0.91                   # from the middle of the table to a man on its bench
 const PLACE := 0.39                 # and to his tray
+const STEEL := Color(0.68, 0.71, 0.76)
+const WORN := Vector2(2.93, 1.02)   # metres mess_wear is for (tools/mess_table.py)
 const APART := 0.86                 # from one man to the next
 const RAILS := Vector2(3.53, 0.888)  # x and height of a tray slid along the counter
 
@@ -146,7 +151,10 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	for k in [CARDS * 6 + 1, CARDS * 6 + 3, CARDS * 6 + 4, CARDS * 6 + 5]:
 		info.card_seats.append([RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, info.mess_seats[k][0])).origin,
 			RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, info.mess_seats[k][1])).origin])
-	info.card_table = TABLES[CARDS] + Vector3(0, TOP, 0)
+	_wool(root, Vector2(0.625, 1.66), TABLES[CARDS] + Vector3(0.045, TOP, 0))
+	for e in RINGS:
+		_ring(root, TABLES[e[0]] + Vector3(e[1], TOP + 0.0004, e[2]), e[3])
+	info.card_table = TABLES[CARDS] + Vector3(0, TOP + CLOTH, 0)
 
 	RoomDressing._set_layer(root, RoomDressing.ANNEX_LAYER)
 	for lt in root.find_children("*", "Light3D", true, false):
@@ -154,7 +162,8 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 
 
 ## The table with its benches further out and its top narrower, for legs to get
-## in between.
+## in between, and all three of brushed steel (the model's own is stretched
+## eight times along them).
 static var _roomy: ArrayMesh
 
 static func _with_room(table: Node3D) -> void:
@@ -165,19 +174,147 @@ static func _with_room(table: Node3D) -> void:
 			_roomy = ArrayMesh.new()
 			# (its benches run along x in the mesh)
 			var half: float = n.mesh.get_aabb().end.z
+			# The benches (-1, 1) and the top (0): how high, and the corners of its rim: where, normal
+			var tops := {}
+			for k in [-1, 0, 1]:
+				tops[k] = [TOP if k == 0 else SEAT, PackedVector3Array(), PackedVector3Array()]
 			for i in n.mesh.get_surface_count():
 				var a: Array = n.mesh.surface_get_arrays(i)
 				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var whose := PackedInt32Array()
+				whose.resize(v.size())
 				for j in v.size():
 					var out := absf(v[j].z)
 					if out > half * 0.632:
+						whose[j] = int(signf(v[j].z))
 						v[j].z += WIDER * signf(v[j].z)
 					elif v[j].y > 0.6885:
 						v[j].z *= 1.0 - WIDER / 0.584
 				a[Mesh.ARRAY_VERTEX] = v
+				var rest := PackedInt32Array()
+				var up: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+				var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+				for j in range(0, ix.size(), 3):
+					var top: Array = tops[whose[ix[j]]]
+					var least := minf(v[ix[j]].y, minf(v[ix[j + 1]].y, v[ix[j + 2]].y))
+					if least > float(top[0]) - (0.052 if top[0] == TOP else 0.068):
+						for k in 3:
+							top[1].append(v[ix[j + k]])
+							top[2].append(up[ix[j + k]])
+					else:
+						rest.append_array(ix.slice(j, j + 3))
+				a[Mesh.ARRAY_INDEX] = rest
 				_roomy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 				_roomy.surface_set_material(i, n.mesh.surface_get_material(i))
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for k: int in tops:
+				_top(st, tops[k], 0.5 + 0.26 * k)
+			_roomy = st.commit(_roomy)
+			_roomy.surface_set_material(_roomy.get_surface_count() - 1, _worn("mess_top", "mess_wear", STEEL, Vector2(1.0, 2.0)))
 		n.mesh = _roomy
+
+
+## A top with its rounded rim. The first UV is metres, running on down the rim;
+## the second says where on `mess_wear` it lies: its middle is at `along` across that.
+static func _top(st: SurfaceTool, top: Array, along: float) -> void:
+	var at: PackedVector3Array = top[1]
+	var up: PackedVector3Array = top[2]
+	var all := Rect2(at[0].x, at[0].z, 0.0, 0.0)
+	for p in at:
+		all = all.expand(Vector2(p.x, p.z))
+	var mid := all.get_center()
+	for j in at.size():
+		var p := at[j]
+		var n := up[j] if p.y < float(top[0]) - 0.001 else Vector3.UP
+		var q := Vector2(p.x, p.z) - mid + Vector2(n.x, n.z).normalized() * (float(top[0]) - p.y)
+		st.set_uv(q + mid)
+		st.set_uv2(q / WORN + Vector2(0.5, along))
+		st.set_normal(n)
+		st.set_tangent(Plane(1, 0, 0, 1))
+		st.add_vertex(p)
+
+
+## A picture that repeats (`tile` times over the whole), its bumps, and over it
+## what happened to this one thing: that lies on the second UV, once.
+static func _worn(what: String, wear: String, col: Color, tile: Vector2) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.albedo_texture = load(ShipKit.SKIN + what + ".jpg")
+	m.normal_enabled = true
+	m.normal_texture = load(ShipKit.SKIN + what + "_n.jpg")
+	m.uv1_scale = Vector3(tile.x, tile.y, 1.0)
+	m.detail_enabled = true
+	m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+	m.detail_albedo = load(ShipKit.SKIN + wear + ".png")
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if what == "mess_top":
+		m.metallic = 0.6
+		m.roughness = 0.62
+		m.roughness_texture = load(ShipKit.SKIN + what + "_r.jpg")
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	else:
+		m.roughness = 1.0
+		m.metallic_specular = 0.15
+	return m
+
+
+## The cloth they play on: a thin slab of wool, its edge not quite straight.
+## `size` along x and z, its middle at `at` on the table.
+static func _wool(root: Node3D, size: Vector2, at: Vector3) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := Vector2i(50, 20)
+	# (one row more on every side: its thickness, down to the table)
+	for i in n.x + 3:
+		for j in n.y + 3:
+			var u := Vector2(clampf((i - 1.0) / n.x, 0, 1), clampf((j - 1.0) / n.y, 0, 1))
+			var p := (u - Vector2(0.5, 0.5)) * size
+			var rim := Vector2(absf(u.x - 0.5), absf(u.y - 0.5)) * 2.0
+			p.x += signf(p.x) * pow(rim.x, 12.0) * (0.0022 * sin(u.y * 9.0 + signf(p.x)) + 0.0010 * sin(u.y * 31.0) - 0.004 * pow(rim.y, 16.0))
+			p.y += signf(p.y) * pow(rim.y, 12.0) * (0.0022 * sin(u.x * 17.0 + signf(p.y)) + 0.0010 * sin(u.x * 53.0) - 0.004 * pow(rim.x, 40.0))
+			var low := i == 0 or j == 0 or i == n.x + 2 or j == n.y + 2
+			var out := Vector2(signf(i - 1.0 - n.x / 2.0) if i == 0 or i == n.x + 2 else 0.0, signf(j - 1.0 - n.y / 2.0) if j == 0 or j == n.y + 2 else 0.0)
+			p += out * 0.0008
+			st.set_uv(u)
+			st.set_uv2(Vector2(u.y, u.x))
+			st.set_normal(Vector3(out.x, 0.35, out.y).normalized() if low else Vector3.UP)
+			st.set_tangent(Plane(1, 0, 0, 1))
+			st.add_vertex(Vector3(p.x, 0.0 if low else CLOTH, p.y))
+	for i in n.x + 2:
+		for j in n.y + 2:
+			var q := i * (n.y + 3) + j
+			for v in [q, q + n.y + 3, q + 1, q + 1, q + n.y + 3, q + n.y + 4]:
+				st.add_index(v)
+	var mi := MeshInstance3D.new()
+	mi.name = "Cloth"
+	mi.mesh = st.commit()
+	mi.material_override = _worn("card_cloth", "card_wear", Color(0.36, 0.43, 0.54), size / 0.16)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	mi.position = at
+
+
+static func _ring(root: Node3D, at: Vector3, yaw: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = "Ring"
+	var g := PlaneMesh.new()
+	g.size = Vector2(0.092, 0.092)
+	mi.mesh = g
+	if _stain == null:
+		_stain = StandardMaterial3D.new()
+		_stain.albedo_texture = load(ShipKit.SKIN + "mug_ring.png")
+		_stain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_stain.roughness = 0.45
+	mi.material_override = _stain
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	mi.position = at
+	mi.rotation.y = yaw
+
+
+static var _stain: StandardMaterial3D
 
 
 ## The door in wall 6, one leaf sliding left into the wall (command_room moves

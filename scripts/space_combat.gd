@@ -156,6 +156,10 @@ const HP_SPOTS := {
 		"guns": [Vector3(0, -0.087, 0.33), Vector3(0.068, -0.044, 0.29), Vector3(-0.068, -0.044, 0.29)],
 		"engines": [Vector3(0, 0.065, -0.3)], "bridge": [Vector3(0, 0.006, 0.414)], "shield": [Vector3(0, 0.082, -0.01)],
 	},
+	"munificent": {
+		"guns": [Vector3(0, -0.066, 0.36), Vector3(0.06, 0.056, 0.1), Vector3(-0.06, 0.057, 0.1)],
+		"engines": [Vector3(0, -0.006, -0.375)], "bridge": [Vector3(0, 0.088, 0.35)], "shield": [Vector3(0, 0.057, 0.2)],
+	},
 }
 
 ## Squadrons a carrier can ready: pick one, pay supplies, the deck crews "cook"

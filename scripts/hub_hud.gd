@@ -16,10 +16,13 @@ var _wait_text: Label
 var _goal_bar: TextureProgressBar
 var _goal_n: Label
 var _link: PanelContainer
+var _link_word: Label
 var _badge: PanelContainer
 var _badge_n: Label
 var _why: Label
 var _free: Label          # "Mouse free", only while it is
+var _waits := 0           # how many things wait for you on the comlink
+var _new_till := 0        # till when the newest is shown at the table, too (ticks)
 var lesson: WalkLesson    # Minks shows you round, once per campaign
 
 
@@ -99,7 +102,8 @@ func _ready() -> void:
 	lrow.add_theme_constant_override("separation", 10)
 	_link.add_child(lrow)
 	lrow.add_child(UITheme.key_cap("Tab"))
-	lrow.add_child(UITheme.label("Comlink", 18))
+	_link_word = UITheme.label("Comlink", 18)
+	lrow.add_child(_link_word)
 	_badge = UITheme.key_cap("0", UITheme.GOLD)
 	_badge_n = _badge.get_child(0)
 	lrow.add_child(_badge)
@@ -130,8 +134,9 @@ func _ready() -> void:
 		(n as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## At the card table (PlayerCards) the bottom of the screen is for your cards:
-## the comlink goes up to the corner, and the room's name and the objective wait.
+## At the card table (PlayerCards) and in a lane of the range the screen is for
+## what you do there: the comlink is a small faint thing up in the corner till
+## something new comes in, and the room's name and the objective wait.
 func at_table(yes: bool) -> void:
 	if yes == _seated:
 		return
@@ -145,11 +150,25 @@ func at_table(yes: bool) -> void:
 	_link.grow_vertical = Control.GROW_DIRECTION_END if yes else Control.GROW_DIRECTION_BEGIN
 	for n: Control in [_head, _goal, _free, lesson]:
 		n.modulate.a = 0.0 if yes else 1.0
+	_new_till = 0
+	_seated_link()
+	_link.modulate.a = LINK_FAINT if yes else 1.0
+
+
+const LINK_FAINT := 0.55
+const LINK_NEW := 7000         # milliseconds something new is shown for
+
+func _seated_link() -> void:
+	var small := _seated and Time.get_ticks_msec() >= _new_till
+	_link_word.visible = not small
+	_why.visible = not small
+	if _seated:
+		_link.modulate.a = move_toward(_link.modulate.a, LINK_FAINT if small else 1.0, get_process_delta_time() * 2.0)
 
 
 ## What's up there in that corner then.
 func top_right() -> Array:
-	return [_link.get_global_rect(), _why.get_global_rect()].filter(func(r: Rect2): return r.has_area())
+	return [_link, _why].filter(func(c: Control): return c.visible).map(func(c: Control): return c.get_global_rect()).filter(func(r: Rect2): return r.has_area())
 
 
 ## The cards round the edge of the screen: no tag may lie under one.
@@ -197,6 +216,9 @@ func set_goals(list: Array) -> void:
 func set_alerts(alerts: Array, here := "") -> void:
 	_badge.visible = not alerts.is_empty()
 	_badge_n.text = str(alerts.size())
+	if alerts.size() > _waits and _seated:
+		_new_till = Time.get_ticks_msec() + LINK_NEW
+	_waits = alerts.size()
 	if alerts.is_empty():
 		_why.text = ""
 	else:
@@ -207,6 +229,8 @@ func set_alerts(alerts: Array, here := "") -> void:
 
 
 func tick(free_mouse: bool) -> void:
+	if _seated:
+		_seated_link()
 	if _wait.visible:
 		var go := Game.running_next_turn()
 		_wait_text.text = "Time is passing" if go else "Next turn"

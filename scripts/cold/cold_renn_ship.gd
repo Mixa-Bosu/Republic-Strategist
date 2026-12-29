@@ -20,7 +20,8 @@ const RED := Color("ff2a18")
 const SKY := "
 shader_type spatial;
 render_mode unshaded, cull_front, shadows_disabled, fog_disabled, depth_draw_never;
-// Stars, and the dark side of Umbara with a violet seam of light along its edge.
+// Stars, and the light in the air round Umbara. The world itself (`wide`: how
+// far it reaches, radians) hangs before this.
 uniform vec3 at = vec3(0.0, 0.0, -1.0);
 uniform vec3 sun = vec3(1.0, 0.0, 0.0);
 uniform float wide = 0.62;
@@ -48,19 +49,7 @@ void fragment() {
 	float a = acos(clamp(dot(v, normalize(at)), -1.0, 1.0));
 	vec3 side = normalize(v - at * dot(v, at));
 	float day = dot(side, normalize(sun - at * dot(sun, at)));
-	float over = a - wide;
-	float px = fwidth(a) + 0.0015;
-	float disc = smoothstep(px, -px, over);
-	float k = clamp(a / wide, 0.0, 1.0);
-	float up = sqrt(max(1.0 - k * k, 0.0));
-	vec3 nn = normalize(side * k - at * up);
-	float lit = clamp(dot(nn, normalize(sun)) * 1.15 + 0.12, 0.0, 1.0);
-	float cl = n3(nn * vec3(5.0, 15.0, 5.0)) * 0.6 + n3(nn * vec3(11.0, 36.0, 11.0) + 9.0) * 0.4;
-	vec3 land = mix(vec3(0.010, 0.009, 0.020), vec3(0.060, 0.045, 0.105), smoothstep(0.35, 0.75, cl));
-	land += vec3(0.33, 0.27, 0.62) * lit * (0.22 + 0.9 * smoothstep(0.4, 0.8, cl));
-	land += vec3(0.05, 0.42, 0.44) * smoothstep(0.80, 0.93, n3(nn * 26.0)) * (1.0 - lit) * 0.35;
-	float air = exp(-max(over, 0.0) * 26.0) * (1.0 - disc) + disc * pow(k, 9.0) * 0.75;
-	c = mix(c, land, disc);
+	float air = exp(-max(a - wide, 0.0) * 26.0);
 	c += mix(vec3(0.16, 0.10, 0.42), vec3(0.42, 0.62, 1.0), smoothstep(-0.1, 0.9, day)) * air * (0.16 + 1.25 * smoothstep(-0.35, 1.0, day));
 	ALBEDO = c;
 }
@@ -69,6 +58,7 @@ void fragment() {
 var p: LiveSet
 var steel := ColdRooms.Steel.new()
 var sky: MeshInstance3D
+var globe: PlanetGlobe
 var sun: SpotLight3D
 var red: Array[OmniLight3D] = []
 var flash: OmniLight3D
@@ -421,16 +411,23 @@ func _sky() -> void:
 	ball.radial_segments = 32
 	ball.rings = 16
 	sky.mesh = ball
+	# Umbara, turning with the stars, the sun over its right edge. (Its near half
+	# has to fit into the ball of stars.)
 	var at := Vector3(-0.24, -0.35, -0.90).normalized()
-	sky.material_override = CineKit.shader_mat(SKY, {"at": at, "sun": Vector3(0.62, 0.70, -0.20).normalized(), "wide": 0.60})
+	var day := Vector3(0.611, 0.671, -0.422)
+	sky.material_override = CineKit.shader_mat(SKY, {"at": at, "sun": day, "wide": asin(96.0 / 170.0)})
 	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sky.extra_cull_margin = 400.0
 	p.add_child(sky)
+	globe = PlanetGlobe.make("umbara", 96.0, -at, day, 4)
+	globe.position = at * 170.0
+	sky.add_child(globe)
 
 
 func tick(dt: float) -> void:
 	t += dt
 	sky.basis = Basis(_axis, t * TURNS)
+	globe.drift(dt)
 	# what light there is outside comes round with the stars
 	var a := t * TURNS
 	sun.position = Vector3(2.6 - 5.2 * smoothstep(0.0, 1.0, a / 2.6), 2.9 + 0.5 * sin(a), -7.4)

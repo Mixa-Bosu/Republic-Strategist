@@ -71,6 +71,7 @@ func _bank() -> void:
 		fall = ColdLandFall.new()
 		add_child(fall)
 		fall.make(self, wall, guns)
+		fall.lands.connect(func(hard: float) -> void: people.flinch(hard))
 		fall.rolls.connect(func() -> void: people.duck())
 		fall.flat.connect(func() -> void: done.emit("flat"))
 	camp.men(after)

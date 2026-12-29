@@ -36,6 +36,8 @@ varying float raw;
 varying float trim;
 varying float lamp;
 varying float hot;
+varying vec3 got_to;                 // where it is on its way
+varying vec4 side_;                  // where on its own face, 0 to 1, and how big that is
 mat3 round_(vec3 a, float r) {
 	float s = sin(r), c = cos(r), k = 1.0 - c;
 	return mat3(vec3(c + a.x * a.x * k, a.y * a.x * k + a.z * s, a.z * a.x * k - a.y * s),
@@ -58,7 +60,8 @@ void vertex() {
 	float tau = clock - CUSTOM0.w;
 	// (his lamp line goes down with it, and out bit by bit)
 	lamp = COLOR.b * (tau < -1.3 ? 1.0 : step(0.30 + 0.32 * max(tau, 0.0), fract(sin(floor(clock * 9.0) * 12.9 + floor(CUSTOM0.w * 7.0)) * 437.5)));
-	hot = tau > 0.0 ? exp(-tau * 0.42) : 0.0;
+	hot = tau > 0.0 ? exp(-tau * 2.6) * (0.35 + 0.65 * UV2.y) : 0.0;
+	side_ = CUSTOM2;
 	vec3 p = VERTEX;
 	if (clock > 0.0 && tau <= 0.0) {
 		// (it shakes before it goes)
@@ -95,15 +98,15 @@ void vertex() {
 			mat3 rr = round_(ax, turned);
 			// (what lands goes to pieces and into the mud: under its own dust nobody sees it)
 			off = rr * off * mix(1.0, 0.36 + 0.26 * abs(rnd.x), smoothstep(0.0, 1.4, after));
+			// (what a shell knocks out goes to pieces at once, inside the fireball)
+			off *= UV2.y > 0.0 ? mix(1.0, 0.34 + 0.16 * abs(rnd.z), smoothstep(0.0, 0.16, b)) : 1.0;
 			n = rr * n;
 		}
 		p = at + off;
 		NORMAL = n;
 	}
 	VERTEX = p;
-}
-float dust_on(vec3 q) {
-	return dot(texture(g, q.xz * 0.05 + q.xy * 0.07).rgb, vec3(0.333));
+	got_to = p;
 }
 void fragment() {
 	vec3 an = abs(rn);
@@ -119,7 +122,15 @@ void fragment() {
 	float d = dot(texture(g, q * 0.045).rgb, vec3(0.333));
 	vec3 col = mix(vec3(0.028, 0.034, 0.052), vec3(0.060, 0.070, 0.095), trim) * (0.85 + 0.3 * tone) * (0.7 + 0.6 * d);
 	col *= 1.0 - 0.7 * seam;
-	vec3 inside = vec3(0.085, 0.078, 0.088) * (0.5 + d);
+	// (broken stone: rough, with paler grains and dark hollows in it)
+	float grain = 0.5;
+	if (raw > 0.5) {
+		// (the picture's own middle is 0.25, and it seldom goes 0.1 off that)
+		vec3 lump = vec3(texture(g, rp.xy * 0.13 + rp.zz * 0.11).g, texture(g, rp.zy * 0.17 + rp.xx * 0.07).g, texture(g, rp.xz * 0.15 + rp.yy * 0.09).g) - 0.24;
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(lump, 0.0)).xyz * 5.0);
+		grain = clamp(0.5 + (lump.x + lump.y + texture(g, rp.xz * 0.43 + rp.yy * 0.37).g - 0.24) * 2.4, 0.0, 1.0);
+	}
+	vec3 inside = vec3(0.150, 0.140, 0.150) * (0.18 + 0.82 * grain);
 	ALBEDO = mix(col, inside, raw);
 	ROUGHNESS = mix(0.36 + 0.12 * tone, 0.95, raw);
 	METALLIC = mix(0.55, 0.0, raw);
@@ -137,15 +148,17 @@ void fragment() {
 	for (int i = 0; i < 24; i++) {
 		float t = clock - blast[i].z;
 		if (t > 0.0 && t < 1.6) {
-			vec2 o = rp.xy - blast[i].xy;
+			// (his window lies further back than the wall)
+			vec3 o = got_to - vec3(blast[i].xy, face + (blast[i].y > foot + 18.0 ? -13.6 : 0.4));
 			float r = blast[i].w;
 			glow += vec3(1.0, 0.50, 0.20) * exp(-dot(o, o) / (r * r)) * exp(-t * 3.4) * (0.35 + 1.2 * d) * 1.5;
 			glow += vec3(1.0, 0.42, 0.14) * exp(-dot(o, o) / (r * r * 0.05)) * exp(-t * 1.4) * 0.9;
 		}
 	}
-	// Broken edges are hot, for a while.
-	float e2 = dust_on(rp);
-	glow += vec3(1.0, 0.36, 0.10) * raw * hot * smoothstep(0.35, 0.75, e2 + 0.25 * hot) * 1.6;
+	// Broken edges are hot, for less than a second.
+	vec2 rim = min(side_.xy, 1.0 - side_.xy) * side_.zw;
+	float edge = 1.0 - smoothstep(0.02, 0.30, min(rim.x, rim.y) + (grain - 0.5) * 0.45);
+	glow += vec3(1.0, 0.36, 0.10) * raw * hot * edge * 2.2;
 	EMISSION = glow;
 }
 "
@@ -168,6 +181,7 @@ var _ns := PackedVector3Array()
 var _cs := PackedColorArray()
 var _c0 := PackedFloat32Array()
 var _c1 := PackedFloat32Array()
+var _c2 := PackedFloat32Array()
 var _uv := PackedVector2Array()
 var _uv2 := PackedVector2Array()
 var _idx := PackedInt32Array()
@@ -323,6 +337,8 @@ func _piece(c: Array, outer: Array, hinge: float, lamp: float, trim: float, up: 
 				nn = -nn
 		var base := _vs.size()
 		var turned := ((c[q[1]] as Vector3) - (c[q[0]] as Vector3)).cross((c[q[2]] as Vector3) - (c[q[0]] as Vector3)).dot(nn) > 0.0
+		var wide := (c[q[0]] as Vector3).distance_to(c[q[1]])
+		var high := (c[q[1]] as Vector3).distance_to(c[q[2]])
 		for i in 4:
 			_vs.append(c[q[i]])
 			_ns.append(nn)
@@ -331,6 +347,7 @@ func _piece(c: Array, outer: Array, hinge: float, lamp: float, trim: float, up: 
 			_uv2.append(Vector2(maxf(leave, 0.0), kick))
 			_c0.append_array([mid.x, mid.y, mid.z, t0])
 			_c1.append_array([rnd[0], rnd[1], rnd[2], size])
+			_c2.append_array([1.0 if i in [1, 2] else 0.0, 1.0 if i in [2, 3] else 0.0, wide, high])
 		_idx.append_array([base, base + 2, base + 1, base, base + 3, base + 2] if turned else [base, base + 1, base + 2, base, base + 2, base + 3])
 
 
@@ -344,9 +361,10 @@ func _commit() -> void:
 	arr[Mesh.ARRAY_TEX_UV2] = _uv2
 	arr[Mesh.ARRAY_CUSTOM0] = _c0
 	arr[Mesh.ARRAY_CUSTOM1] = _c1
+	arr[Mesh.ARRAY_CUSTOM2] = _c2
 	arr[Mesh.ARRAY_INDEX] = _idx
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT))
 	var m := MeshInstance3D.new()
 	m.name = "Pieces"
 	m.mesh = mesh
@@ -354,5 +372,5 @@ func _commit() -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.extra_cull_margin = 40.0
 	add_child(m)
-	for a in [_vs, _ns, _cs, _c0, _c1, _uv, _uv2, _idx]:
+	for a in [_vs, _ns, _cs, _c0, _c1, _c2, _uv, _uv2, _idx]:
 		a.clear()

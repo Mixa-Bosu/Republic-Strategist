@@ -9,7 +9,23 @@ const MODELS := ["res://assets/models/laat.glb"]
 ## The model's own measurements, in metres (nose along -Z, starboard +X).
 const FLOOR := -1.55
 const ROOF := 1.14
-const NOZZLES := [Vector3(-1.27, 3.42, 7.54), Vector3(1.27, 3.42, 7.54)]
+const NOZZLES := [Vector3(-1.317, 3.295, 7.47), Vector3(1.317, 3.295, 7.47)]
+const NOZZLE_R := 0.235      ## just inside their rims
+const NOZZLE_FIRE := 0.4
+const EYES := [Vector2(1.175, 0.128), Vector2(1.228, 1.122), Vector2(1.280, 2.118)]     ## the tie-down eyes in her deck (x, z), and the same on the other side
+const UNDERFOOT := "
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, fog_disabled;
+uniform float dark = 1.0;
+void fragment() {
+	// two boots, a hand's width to either side of his middle
+	vec2 p = UV * 2.0 - 1.0;
+	float d = min(length((p - vec2(0.28, 0.0)) * vec2(1.35, 1.0)), length((p + vec2(0.28, 0.0)) * vec2(1.35, 1.0)));
+	float k = clamp(1.0 - d, 0.0, 1.0);
+	ALBEDO = vec3(0.0);
+	ALPHA = k * k * (3.0 - 2.0 * k) * 0.62 * dark * smoothstep(1.0, 0.85, max(abs(p.x), abs(p.y)));
+}
+"
 const CLONE := 1.8
 const SEAT := 0.42           ## how high the sitting clip sits a clone
 const SPEED := 62.0          ## how fast the cloud goes by, metres a second
@@ -527,7 +543,7 @@ static func _strap(parent: Node3D) -> Dictionary:
 
 ## The gunship with the detachment aboard. `party` is a list of troopers
 ## (as the battle has them), most senior first; up to eight get a place.
-## Meta: "straps" (the Straps node), "rigs", "lamp", "lamp_mat".
+## Meta: "straps" (the Straps node), "rigs", "underfoot", "lamp", "lamp_mat".
 static func gunship(party: Array, lively := false) -> Node3D:
 	var ship := Node3D.new()
 	ship.name = "gunship"
@@ -539,7 +555,7 @@ static func gunship(party: Array, lively := false) -> Node3D:
 		n += 1
 		# (each by its own name: a second "engine" is renamed to something
 		# no throttle finds, and burned all through the loading scene)
-		var burn := CineKit.engine(at, 0.4, Color(0.62, 0.84, 1.0), float(n) * 2.3)
+		var burn := CineKit.engine(at, NOZZLE_R, Color(0.62, 0.84, 1.0), float(n) * 2.3, NOZZLE_FIRE)
 		burn.name = "engine%d" % n
 		ship.add_child(burn)
 	# The bay's lamp: red on the way in, green when it's time to go.
@@ -617,6 +633,10 @@ static func gunship(party: Array, lively := false) -> Node3D:
 		ship.add_child(ship.get_meta("seat") as Node)
 	ship.set_meta("straps", straps)
 	ship.set_meta("rigs", rigs)
+	ship.add_child(_eyes())
+	var under := Underfoot.new(rigs)
+	ship.add_child(under)
+	ship.set_meta("underfoot", under)
 	if lively:
 		# One of them looks down and shuffles his feet; another has his rifle
 		# at the high ready (see _bay_life).
@@ -631,6 +651,74 @@ static func gunship(party: Array, lively := false) -> Node3D:
 				if found:
 					break
 	return ship
+
+
+## The six tie-down eyes in her deck. The model has a black, mirror-smooth spot
+## for each (roughness 0), which shows as a white splinter against a bright sky.
+static func _eyes() -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cap := CylinderMesh.new()
+	cap.top_radius = 0.036
+	cap.bottom_radius = 0.044
+	cap.height = 0.008
+	cap.radial_segments = 14
+	cap.rings = 0
+	for at: Vector2 in EYES:
+		for side: float in [-1.0, 1.0]:
+			st.append_from(cap, 0, Transform3D(Basis.IDENTITY, Vector3(at.x * side, FLOOR + 0.005, at.y)))
+	var m := MeshInstance3D.new()
+	m.name = "Eyes"
+	m.mesh = st.commit()
+	m.material_override = Models.mat(Color(0.13, 0.13, 0.135), 0.4, 0.62)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return m
+
+
+## The dark under each man's boots, where the sky's light doesn't get: he stands
+## on the deck by it when there is no sun to throw his shadow. It goes where he
+## goes, and is there only while he stands in the bay.
+class Underfoot extends Node3D:
+	const SILL := 1.34             ## her open side: nothing lies out past it
+	var men: Array = []            ## whose boots they are (TrooperRig), as in Meta "rigs"
+	var patches: Array = []        ## his patch, null for the man sat on the sill
+	var _dark: Array = []
+
+	func _init(rigs: Array) -> void:
+		name = "Underfoot"
+		process_priority = 10      # (after CineHangar.Boarding has moved them)
+		var q := QuadMesh.new()
+		q.size = Vector2(1.0, 0.82)
+		q.orientation = PlaneMesh.FACE_Y
+		for r: TrooperRig in rigs:
+			var m: MeshInstance3D = null
+			if r.position.y > FLOOR - 0.01:
+				m = MeshInstance3D.new()
+				m.mesh = q
+				m.material_override = CineKit.shader_mat(UNDERFOOT)
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(m)
+			men.append(r)
+			patches.append(m)
+			_dark.append(1.0)
+		_process(0.0)
+
+	func _process(_delta: float) -> void:
+		for i in men.size():
+			var m: MeshInstance3D = patches[i]
+			if m == null:
+				continue
+			var r: TrooperRig = men[i]
+			var at := r.position
+			var k := smoothstep(SILL, SILL - 0.4, absf(at.x)) * smoothstep(0.3, 0.04, at.y - FLOOR) if r.visible else 0.0
+			m.visible = k > 0.01
+			if not m.visible:
+				continue
+			m.position = Vector3(at.x, FLOOR + 0.007, at.z)
+			m.rotation.y = r.rotation.y
+			if absf(k - float(_dark[i])) > 0.01:
+				_dark[i] = k
+				(m.material_override as ShaderMaterial).set_shader_parameter("dark", k)
 
 
 ## The bay lamp: 0 = red, 1 = green.
@@ -1505,28 +1593,37 @@ static func drop_length(cut := "") -> float:
 	return (float(FULL_CUTS[0]) + float(LOAD_CUTS[-1]) + float(FULL_CUTS[1]) + float(FULL_CUTS[2])) / PACE
 
 
-## The light in the bay: harder and darker for the close-ups, so the little
-## lights carry (0 = the open daylight of the other shots, 1 = the close-ups).
-static func _mood(s: CineShot, ship: Node3D, close: float, look: Dictionary = CineWeather.DAY) -> void:
-	s.env.ambient_light_energy = float(look.ambient_e) * lerpf(1.0, 0.7, close)
+## The light in the bay. `close` = 1 in the close-ups: harder and darker, so the
+## little lights carry. `bay` = 1 with all the men in the picture: the roof is over
+## them, so less of the sky's light gets in. 0 and 0: she is seen from outside.
+static func _mood(s: CineShot, ship: Node3D, close: float, look: Dictionary = CineWeather.DAY, bay := 0.0) -> void:
+	# At night the bay lamp is the main light in there, and the sky's is little as it is.
+	var night := float(look.night)
+	s.env.ambient_light_energy = float(look.ambient_e) * lerpf(1.0, lerpf(0.6, 0.85, night), bay) * lerpf(1.0, 0.7, close)
 	s.env.glow_intensity = float(look.glow) + 0.4 * close
 	s.env.glow_hdr_threshold = float(look.glow_at) - 0.15 * close
-	s.sun.light_energy = float(look.sun) * lerpf(1.0, 1.35, close)
-	s.fill.light_energy = float(look.fill_e) * lerpf(1.0, 0.4, close)
-	# The bay lamp: by day a touch more of it in the close-ups; at night it is
-	# the main light in there, so close up it comes down (or a man is all red)
-	# and the cold strip lights come up to give his armour a second colour.
-	var night := float(look.night)
+	s.sun.light_energy = float(look.sun) * (1.0 + 0.1 * bay + 0.35 * close)
+	s.fill.light_energy = float(look.fill_e) * lerpf(1.0, 0.4, maxf(bay, close))
+	# By day a touch more of the bay lamp in the close-ups; at night it comes
+	# down for them (or a man is all red) and the cold strip lights come up to
+	# give his armour a second colour.
 	(ship.get_meta("lamp") as OmniLight3D).light_energy = float(look.lamp) * lerpf(1.0, lerpf(1.27, 0.6, night), close)
 	for row in (ship.get_meta("lights", {}) as Dictionary).get("omni", []):
 		(row[0] as OmniLight3D).light_energy = float(row[1]) * lerpf(1.0, 1.7, close)
-	# Hard sunlight through the open doors, and the roof's shadow over the men.
-	s.sun.shadow_enabled = close > 0.5
+
+
+## Sunlight through her open doors, and the shadow of her roof and of the men on
+## her deck, out to `far` metres from the camera (0 = none). With no sun in the
+## sky (rain, a storm) the shadows are weak and have no edges.
+static func _shade(s: CineShot, look: Dictionary, far: float) -> void:
+	var clear := clampf(float(look.disc), 0.0, 1.0)
+	s.sun.shadow_enabled = far > 0.0
 	s.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	s.sun.directional_shadow_max_distance = 7.0
+	s.sun.directional_shadow_max_distance = maxf(far, 1.0)
 	s.sun.shadow_bias = 0.03
 	s.sun.shadow_normal_bias = 1.0
-	s.sun.shadow_blur = 1.6
+	s.sun.shadow_blur = lerpf(3.0, 1.6, clear)
+	s.sun.shadow_opacity = lerpf(0.8, 1.0, clear)
 
 
 ## The other gunships of a flight, one for each detachment besides ours. They
@@ -1664,7 +1761,11 @@ static func drop(opts: Dictionary) -> CineShot:
 		set_lamp(ship, go)
 		var bob := Vector3(0, 0.22 * sin(t * 1.1) + 0.07 * sin(t * 3.1 + 1.0), 0)
 		var close := t >= a_end and t < l_end
-		_mood(s, ship, 1.0 if close else 0.0, look)
+		var out := t < a_end                     # she is seen from outside, in the open light
+		var leaves := TrooperRig.ease(t - c_end, float(E_PULL[0]), float(E_PULL[1])) if t >= c_end else 0.0
+		_mood(s, ship, 1.0 if close else 0.0, look, 0.0 if out or close else 1.0 - 0.8 * leaves)
+		# (one length for a whole shot: the shadows crawl while it changes)
+		_shade(s, look, 0.0 if out else (7.0 if close else (13.0 if t < c_end else 44.0)))
 		if not close:
 			_at_ease(ship, kit)
 		if t < a_end:

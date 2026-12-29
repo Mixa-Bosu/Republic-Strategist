@@ -2,6 +2,29 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.248 (Dec 29): The card table and the big shots in space
+No new features: what was already there looks and moves better.
+
+**The mess and the card table**
+- **Sitting down at a mess table:** a man swings his far leg low round behind him and over the bench. It used to go up before his chest, and at dinner through his tray.
+- **Table tops and benches** are worn brushed steel, one like the other. The card table has a wool cloth to play on, and rings where mugs stood.
+- **At the card table** the men sit down sooner and you see their faces as they come in. Two never climb in at once, a man called away from his broom puts it back first, and nobody stays behind when the game is over.
+- Nothing lies on the cards any more, and the message box keeps off your own cards and washers.
+
+**Ships and space**
+- **The Munificent flies bow first.** She went backwards in the cutscenes and in space battles. Her engines, lamps, guns and burning spots now lie where her hull has them.
+- **Ships left adrift** burn on their own hull, whichever class they are. The hangar your shuttle lands in has flames, and torn metal that still glows round its doors.
+- **The ambush:** the three ships stand apart, and bolts leave their guns and end in points.
+- **Ships that arrive** have the flash behind them, so it no longer wipes them out.
+- **The gold cloud sky** has no straight edge any more, and shots without a sky of their own have a sharp one instead of a blurred one.
+- **Coming down through the clouds:** the sun is on one side of the ship, she has shadows of her own, and the white of her hull keeps its plate lines.
+
+**The other cutscenes**
+- **The gunship ride and the droid hangar:** men stand on the floor with shadows under their boots, daylight comes in by the open door, and there are no flat plates in the gunship's engines.
+- **Pistol fights in the story:** gloved hands hold your pistol, and catch it when somebody throws it over.
+- **The falling wall on Umbara** breaks into stone instead of flat glowing squares. Its light falls on the men, and they duck.
+- **The bridge over Umbara:** the planet below is a globe that turns, not a painted disc.
+
 ## v0.247 (Dec 29): Brace up
 Three new moves for men who meet an officer. They are ready to use in any scene, and no scene uses them yet.
 

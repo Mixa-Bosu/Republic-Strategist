@@ -63,6 +63,7 @@ var _low_told := 0.0
 var _end := {}
 var _crawl := 0.0
 var _pistol: Node3D
+var _yours: VetHands             # your hands, once it is thrown to you
 var _voices := {"first": "", "second": ""}
 var _head := Vector3.ZERO        # his
 
@@ -96,6 +97,9 @@ func begin(what := {}) -> void:
 	set_up("vet_flat", ["shot"])
 	fx = VetDashFx.new().setup(place, cam)
 	place.add_child(fx)
+	# (drawn once while it is black: see _pistol_on)
+	_yours = VetHands.on(cam)
+	_yours.have()
 	gun = VetShooter.new().setup(solids)
 	place.add_child(gun)
 	gun.eye = K.far_man()
@@ -861,7 +865,8 @@ const DOOR_YOU := Vector3(1.28, 0, 1.30)
 const DOOR_FIRST := Vector3(-0.36, 0, 1.93)
 const AT_CASE := Vector3(-0.30, 0, 2.31)
 const DOOR_SECOND := Vector3(0.82, 0, 2.42)
-const RACK := Vector3(0.25, -0.275, -0.47)      ## your pistol, from your eyes
+const FLIES := 0.62            ## seconds the pistol is in the air to you
+const REACH_FOR := 0.40        ## and how long before it's there your hands come up
 
 func _ending(dt: float) -> void:
 	if _end.is_empty():
@@ -1128,29 +1133,32 @@ func _arm(m: VetFloorMan, g: Node3D) -> void:
 
 func _pistol_on(dt: float) -> void:
 	if _pistol == null or not _end.has("toss"):
+		if _yours.shown and clock > 0.05:
+			_yours.clear()
 		return
 	var f: Dictionary = _end.toss
 	f.t += dt
-	var u := clampf(float(f.t) / 0.62, 0.0, 1.0)
-	var c := cam.global_transform
-	var bob := Vector3(0.002 * sin(clock * 1.1), 0.003 * sin(clock * 1.9), 0)
-	var home := c * Transform3D(Basis.from_euler(Vector3(0.05, 0.10, -0.03)), RACK + bob)
-	var before := c * Transform3D(Basis.from_euler(Vector3(1.0, 0.7, 0.5)), Vector3(0.05, -0.02, -0.46))
-	var a: Transform3D = f.from
-	if u < 1.0:
-		var p := a.origin.lerp(before.origin, u) + Vector3.UP * 0.22 * 4.0 * u * (1.0 - u)
-		var q := a.basis.get_rotation_quaternion().slerp(before.basis.get_rotation_quaternion(), u)
-		_pistol.global_transform = Transform3D(Basis(q), p)
-	else:
-		if not f.has("got"):
-			f.got = true
-			Sfx.play("rack_grab", 0.0, 0.05, 1.2)
-			_note("pistol")
-		var v := TrooperRig.ease((float(f.t) - 0.62) / 0.45)
-		if v >= 1.0 and not f.has("check"):
+	var u := clampf(float(f.t) / FLIES, 0.0, 1.0)
+	if f.t >= FLIES - REACH_FOR and not f.has("hands"):
+		f.hands = true
+		_yours.reach()
+	_yours.follow(dt)
+	if f.has("got"):
+		if f.t >= FLIES + 0.45 and not f.has("check"):
 			f.check = true
 			Sfx.play("rifle_check", -4.0, 0.05, 1.15)
-		_pistol.global_transform = before.interpolate_with(home, v)
+		return
+	var a: Transform3D = f.from
+	var to := _yours.wants() if f.has("hands") else cam.global_transform * Transform3D(Basis.IDENTITY, VetHands.CATCH_AT)
+	# (it goes for where they'll be, and only at the end for just how they are)
+	var p := a.origin.lerp((cam.global_transform * VetHands.CATCH_AT).lerp(to.origin, smoothstep(0.6, 1.0, u)), u) + Vector3.UP * 0.22 * 4.0 * u * (1.0 - u)
+	_pistol.global_transform = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), u)), p)
+	if u >= 1.0:
+		f.got = true
+		_pistol.visible = false
+		_yours.caught()
+		Sfx.play("rack_grab", 0.0, 0.05, 1.2)
+		_note("pistol")
 
 
 func _go_dark() -> void:

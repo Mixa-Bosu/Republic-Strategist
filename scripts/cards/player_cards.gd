@@ -20,10 +20,12 @@ const SIT_TIME := 1.35
 const UP_TIME := 1.0
 const EYE := Vector3(-0.81, 0.59, 0.0)       # from the middle of the table top
 const LOOK := Vector3(0.34, 0.135, 0.0)
+const HIGHER := 0.27           # metres you look up from there while they come in, or they'd have no heads
 const FOV := 54.0
 const HELD := Vector3(-0.60, -0.66, 0.56)    # your cards: across and up the screen (1 is its edge), and metres ahead
 const DOWN := 0.30             # how much further down you hold them while you've nothing to lay
 const LONGEST := 45.0                         # seconds anybody has to get here
+const FILE := 0.3                             # seconds between one man setting off from the door and the next
 
 var room: Node3D
 var table: CardTable
@@ -54,6 +56,7 @@ var _eye := EYE                # where your eyes are, where they look, and how f
 var _eye_v := Vector3.ZERO
 var _look := LOOK
 var _look_v := Vector3.ZERO
+var _up := 0.0                 # how much of HIGHER
 var _fov_v := 0.0
 var _to := Vector3.INF         # somewhere on the table worth leaning in to, and how much
 var _to_k := 0.0
@@ -197,11 +200,12 @@ func use() -> void:
 	near = 0.0
 	fov = FOV
 	_eye = EYE
-	_look = LOOK
+	_look = LOOK + Vector3(0, HIGHER, 0)
 	_eye_v = Vector3.ZERO
 	_look_v = Vector3.ZERO
 	_fov_v = 0.0
 	_to_k = 0.0
+	_up = 1.0
 	_leaves = false
 	_again = false
 	_said = false
@@ -224,7 +228,7 @@ func _call_them() -> void:
 		var m := _man(i + 1)
 		m.busy = true
 		m.left = 600.0
-		_coming[men[i]] = {"t": 0.0, "wait": 0.0, "sent": false}
+		_coming[men[i]] = {"t": 0.0, "wait": 0.0, "sent": false, "door": false}
 
 
 func _man(seat: int) -> CrewWalk.Man:
@@ -243,10 +247,11 @@ func _place(seat: int) -> Dictionary:
 
 
 ## Somebody in the room with you walks over; whoever is somewhere else comes in
-## at the door.
+## at the door: the one for the seat at the far end first, or he'd have to get
+## past the others.
 func _bring(delta: float) -> void:
 	var crew: CrewWalk = room._roam
-	for i in men.size():
+	for i in range(men.size() - 1, -1, -1):
 		var id: String = men[i]
 		var c: Dictionary = _coming[id]
 		var m := _man(i + 1)
@@ -264,13 +269,17 @@ func _bring(delta: float) -> void:
 			if c.t < 12.0 or crew.watched(m):
 				continue
 		var here: bool = CrewLife.room_at(m.rig.position) == "mess"
-		if not crew.watched(m) and (not here or m.meal != null or m.bench != null) and not c.sent:
+		if not crew.watched(m) and (not here or m.meal != null or m.bench != null) and not c.sent and not c.door:
 			var by := _by_door(m)
 			if by.is_empty():
 				continue
 			crew._put(m, by)
 			m.busy = true
 			m.left = 600.0
+			c.door = true
+			if i < men.size() - 1:
+				c.wait = FILE * (men.size() - 1 - i)
+				continue
 		if not crew.go(m, _place(i + 1)) and c.t > LONGEST:
 			crew._put(m, _place(i + 1))
 			m.busy = true
@@ -281,8 +290,8 @@ func _bring(delta: float) -> void:
 		_leaves = true
 
 
-## A spot outside the mess door that you can't see, a step behind whoever came
-## to stand there before.
+## A spot outside the mess door that you can't see, behind whoever came to stand
+## there before, so that they walk in one after the other.
 func _by_door(m: CrewWalk.Man) -> Dictionary:
 	var crew: CrewWalk = room._roam
 	var plan: CrewPaths = crew._plans.get("hub")
@@ -293,8 +302,8 @@ func _by_door(m: CrewWalk.Man) -> Dictionary:
 	var seat := CrewWalk._flat(room._dressing.card_seats[2][0])
 	var out := (CrewWalk._flat(RoomDressing.wall_out(RoomDressing.MESS_WALL)) * -1.0).normalized()
 	var along := Vector2(-out.y, out.x)
-	for step in [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0]:
-		var p := plan.nearest(at + out * 0.95 + along * step * 0.95)
+	for step: Vector2 in [Vector2(0.95, 0), Vector2(1.8, 0), Vector2(2.65, 0), Vector2(0.95, 0.95), Vector2(0.95, -0.95), Vector2(0.95, 1.9), Vector2(0.95, -1.9), Vector2(0.95, 2.85), Vector2(0.95, -2.85)]:
+		var p := plan.nearest(at + out * step.x + along * step.y)
 		if p.distance_to(at) > 4.5 or p.distance_to(seat) < at.distance_to(seat) - 0.2:
 			continue
 		if crew.men.values().any(func(o: CrewWalk.Man): return o != m and o.rig != null and (o.pos().distance_to(p) < 0.8 or CrewWalk._flat(o.place.at).distance_to(p) < 0.8)):
@@ -308,6 +317,23 @@ func _all_here() -> bool:
 		if _at(s) == null or not _at(s).plays():
 			return false
 	return true
+
+
+## Are they all in their seats, or as good as?
+func _nearly_down() -> bool:
+	for s in [1, 2, 3]:
+		if _at(s) == null or _man(s).bench != null and _man(s).bench.u < 0.6:
+			return false
+	return true
+
+
+## Enough of them to begin: all three sat down, and the man who deals has his
+## hands free. (The others may still have a pack to put away.)
+func _sat_down() -> bool:
+	for s in [1, 2, 3]:
+		if _at(s) == null or _man(s).doing != CrewWalk.STAY:
+			return false
+	return _at(2).plays()
 
 
 func _let_go() -> void:
@@ -567,7 +593,7 @@ func tick(delta: float) -> bool:
 			_bring(delta)
 			var here := [1, 2, 3].filter(func(s): return _at(s) != null).size()
 			panel.prompt("Players: %d of 3" % here, "On their way over" if here < 3 else "")
-			if _all_here() and not panel.sheet_open():
+			if _sat_down() and not panel.sheet_open():
 				phase = PLAY
 				t = 0.0
 				_sitting()
@@ -631,6 +657,8 @@ func _view(delta: float) -> void:
 	var on := _spring(_eye, _eye_v, to_eye, delta)
 	_eye = on[0]
 	_eye_v = on[1]
+	_up = lerpf(_up, 0.0 if phase == PLAY or _nearly_down() else 1.0, 1.0 - exp(-1.7 * delta))
+	to_look.y += HIGHER * _up
 	on = _spring(_look, _look_v, to_look, delta)
 	_look = on[0]
 	_look_v = on[1]
@@ -704,22 +732,26 @@ func _raise(delta: float) -> void:
 		_rise[p] = lerpf(float(_rise.get(p, 0.0)), 1.0 if p == _over and _can == "hand" else 0.0, 1.0 - exp(-14.0 * delta))
 
 
+## Everybody's plate stands just behind his washers.
 func _plates(delta: float) -> void:
 	if not panel.visible:
 		return
 	var cam: Camera3D = room._camera
 	var at := {}
-	for s in men.size():
-		var m := _man(s + 1)
-		if _at(s + 1) == null or m.rig == null:
+	var edge := {}
+	for s in men.size() + 1:
+		if s > 0 and (_at(s) == null or _man(s).rig == null) or s == 0 and phase != PLAY:
 			continue
-		var p := m.rig.global_position + Vector3(0, 1.62, 0)
-		if not cam.is_position_behind(p):
-			at[men[s]] = cam.unproject_position(p)
-	var mine: Vector3 = table.global_transform * Vector3(-0.27, 0.0, CardTable.SPOT[0].pile.y)
-	if phase == PLAY and not cam.is_position_behind(mine):
-		at["you"] = Vector2(cam.unproject_position(mine).x, panel.size.y - 22.0)
-	panel.hang(at, room._chat.on_screen(cam), room._hud.top_right(), delta)
+		var pile: Vector2 = CardTable.SPOT[s].pile
+		var p := Vector3(pile.x + 0.074, 0.0, pile.y)
+		if cam.is_position_behind(table.global_transform * p):
+			continue
+		var id: String = "you" if s == 0 else men[s - 1]
+		at[id] = cam.unproject_position(table.global_transform * p)
+		if s in [1, 3]:
+			p.z = CardTable.SPOT[s].stack.y + signf(pile.y) * 0.070
+			edge[id] = cam.unproject_position(table.global_transform * p).x
+	panel.hang(at, edge, room._chat.on_screen(cam), room._hud.top_right(), delta)
 
 
 # ---------------------------------------------------------------- a sitting
@@ -750,7 +782,8 @@ func _sitting() -> void:
 	if not _said:
 		_hellos()
 	Sfx.play("washer", -3.0, 0.05)
-	await _flow.secs(table.hand_out())
+	table.hand_out()
+	await _flow.secs(0.5)      # (the last of them land while the cards are gathered in)
 	while no < HANDS:
 		panel.count("Hand %d of %d" % [no + 1, HANDS])
 		await _one_hand()
@@ -806,11 +839,12 @@ func _one_hand() -> void:
 		_flow.later(0.05 + i * CardTable.FLICK, Sfx.play.bind("card_slide", -9.0, 0.09))
 	_flow.later(secs - 0.35, Sfx.play.bind("card_fan", -5.0, 0.04))
 	await _flow.secs(secs + 0.2)
+	await _flow.when(_all_here)
 	var after := 0.1
 	for s in [1, 3, 2]:
 		_flow.later(after + randf_range(0.0, 0.25) + (0.4 if s == 2 else 0.0), _does.bind(s, "peek"))
 		after += randf_range(0.25, 0.7)
-	await _flow.secs(1.1)
+	await _flow.secs(1.1 if no % 4 != 0 else 0.5)
 	# And then whatever CardHand says.
 	while true:
 		var e := hand.next()
@@ -850,18 +884,17 @@ func _your_turn(wants: String) -> Signal:
 		if mine[1] > 0:
 			lays.append(["droid", "Lay the droid", "", false])
 	var down := "Their cards on the table: %d" % hand.others(0)
-	if hand.has_droid(0):
-		down += "\nYour droid: down"
+	var mine_down := "Your droid: down" if hand.has_droid(0) else ""
 	match wants:
 		"first":
 			panel.prompt("Lay a card face down")
 			panel.buttons(lays)
 		"turn":
-			panel.prompt("Lay one more, or call", down)
+			panel.prompt("Lay one more, or call", down, mine_down)
 			panel.buttons([["bid", "Call 1", "Turn over 1 of theirs", true]] + lays)
 		"raise":
 			var n := hand.bid + 1
-			panel.prompt("%s calls %d" % [_name(hand.top), hand.bid], down)
+			panel.prompt("%s calls %d" % [_name(hand.top), hand.bid], down, mine_down)
 			panel.buttons([["bid", "Call %d" % n, "Turn over %d of theirs" % n, true], ["pass", "Pass", "", false]])
 	return _asks()
 
@@ -1082,7 +1115,7 @@ func _hand_over() -> void:
 			_tally[id][0] += 1
 			if hand.has_droid(s):
 				_tally[id][1] += 1
-		rows.append([_name(s), table.across(s).map(func(p): return p.droid), CrewCards.HABIT.get(id, "") if gave else "Kept still"])
+		rows.append([id, CrewCards.HABIT.get(id, "") if gave else "Kept still", gave])
 	panel.recap(rows)
 	panel.buttons([["next", "Next hand" if no + 1 < HANDS else "See result", "", true]])
 	await _asks()

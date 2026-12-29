@@ -251,6 +251,7 @@ class Scene extends Node3D:
 	var landing := false      ## the scene in the prize's bay: `pad` is where she stands there, the men are its children
 	var quiet := false        ## nobody has sounded the alarm: she leaves on an ordinary watch
 	var pad: Node3D
+	var under: MultiMesh      ## the dark under their boots and knees
 	var _was := -1.0
 	var _set := false
 
@@ -262,11 +263,61 @@ class Scene extends Node3D:
 		_was = t
 		if landing:
 			CineShuttle._land_frame(self, dt)
+			CineShuttle._under_frame(self)
 			return
 		if not _set:
 			_set = true
 			CineShuttle._late(self)
 		CineShuttle._frame(self, dt)
+
+
+const UNDER := "
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, fog_disabled;
+void fragment() {
+	float k = clamp(1.0 - length(UV * 2.0 - 1.0), 0.0, 1.0);
+	ALBEDO = vec3(0.0);
+	ALPHA = k * k * (3.0 - 2.0 * k) * COLOR.a;
+}
+"
+const UNDER_AT := [["l_foot", "l_toe"], ["r_foot", "r_toe"], ["l_calf", "l_calf"], ["r_calf", "r_calf"]]      ## from bone to bone: boots, knees
+
+## A soft dark patch on the deck under each boot and each knee of every man in
+## the bay: where he touches it, no lamp gets in.
+static func _under(sc: Scene, root: Node3D) -> void:
+	var men := sc.men.size() + (0 if sc.boss.is_empty() else 1)
+	var q := QuadMesh.new()
+	q.orientation = PlaneMesh.FACE_Y
+	sc.under = MultiMesh.new()
+	sc.under.transform_format = MultiMesh.TRANSFORM_3D
+	sc.under.use_colors = true
+	sc.under.mesh = q
+	sc.under.instance_count = men * UNDER_AT.size()
+	sc.under.custom_aabb = AABB(Vector3(-30, -1, -35), Vector3(60, 3, 70))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = sc.under
+	mi.material_override = CineKit.shader_mat(UNDER)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+
+static func _under_frame(sc: Scene) -> void:
+	var to_deck := (sc.pad.get_parent() as Node3D).global_transform.affine_inverse()
+	for i in sc.under.instance_count:
+		var j := i / UNDER_AT.size()
+		var rig: TrooperRig = (sc.men[j] if j < sc.men.size() else sc.boss).rig
+		var two: Array = UNDER_AT[i % UNDER_AT.size()]
+		var a := to_deck * rig.bone_pos(two[0])
+		var b := to_deck * rig.bone_pos(two[1])
+		var boot: bool = i % UNDER_AT.size() < 2
+		var way := Vector3(b.x - a.x, 0.0, b.z - a.z)
+		way = way.normalized() if way.length() > 0.01 else Vector3.BACK
+		# (an ankle is 0.1 over the deck, a knee on it 0.07)
+		var over := clampf((minf(a.y, b.y) - 0.07) / 0.3, 0.0, 1.0)
+		var size := Vector3(0.36 if boot else 0.44, 1.0, 0.62 if boot else 0.44) * (1.0 + 0.5 * over)
+		var at := (a + b) * 0.5
+		sc.under.set_instance_transform(i, Transform3D(Basis(Vector3.UP.cross(way), Vector3.UP, way).scaled_local(size), Vector3(at.x, 0.012, at.z)))
+		sc.under.set_instance_color(i, Color(0, 0, 0, 0.72 * (1.0 - over) * (1.0 - over) if rig.visible else 0.0))
 
 
 ## What can only be done once the men are in the tree: what they carry, on the
@@ -2454,7 +2505,26 @@ static func land(opts := {}) -> CineShot:
 	var zf := -CineBreach.BAY.z * 0.5
 	s.sun.light_energy = 0.0
 	s.fill.light_energy = 0.04
-	s.env.ambient_light_energy = 0.3
+	s.env.ambient_light_energy = 0.22
+	# One lamp still burns under the roof, over where his men kneel: it puts
+	# their shadows on the deck, which the bay's own lamps don't.
+	for d: OmniLight3D in bay.dims:
+		d.light_energy *= 0.7
+	var work_lamp := SpotLight3D.new()
+	work_lamp.position = Vector3(3.5, CineBreach.BAY.y - 1.1, 3.5)
+	work_lamp.basis = Basis.looking_at(Vector3(0.8, 0.0, 15.5) - work_lamp.position, Vector3.UP)
+	work_lamp.light_color = Color(0.8, 0.89, 1.0)
+	work_lamp.light_energy = 6.5
+	work_lamp.spot_range = 34.0
+	work_lamp.spot_angle = 46.0
+	work_lamp.spot_attenuation = 0.8
+	work_lamp.spot_angle_attenuation = 0.7
+	work_lamp.shadow_enabled = true
+	work_lamp.shadow_bias = 0.03
+	work_lamp.shadow_normal_bias = 1.0
+	work_lamp.shadow_blur = 1.4
+	root.add_child(work_lamp)
+	CineBreach._slab(root, Vector3(1.6, 0.1, 0.5), work_lamp.position + Vector3(0, 0.16, 0), Vector3.ZERO, CineBreach._lit(Color(0.8, 0.89, 1.0), 2.4))
 	var ours_kind := String(o.get("ship", "mixoo"))
 	var ours := CineKit.ship(ours_kind, float(CineKit.info(ours_kind).metres))
 	ours.position = CineBreach.SET_AT + Vector3(-190.0, 95.0, zf - 1500.0)
@@ -2532,6 +2602,7 @@ static func land(opts := {}) -> CineShot:
 	pad.add_child(sc)
 	var cut := _land_plan(sc, o.get("party", []))
 	sc.cut = cut
+	_under(sc, root)
 	s.length = float(cut.end)
 	s.set_meta("cuts", cut)
 	var cab := ShuttleCockpit.on(ship)
@@ -2570,18 +2641,7 @@ static func land(opts := {}) -> CineShot:
 			crew.seat = cab.seat(flier)
 		var seat: PilotSeat = crew.seat
 		# ---- the bay: its fires, its failing lamps, sparks off the door frame
-		for f in bay.fires:
-			var p := 0.7 + 0.3 * sin(t * 8.0 + float(f[2])) * sin(t * 2.7 + float(f[2]) * 2.0)
-			CineKit.set_power(f[0], p)
-			(f[1] as OmniLight3D).light_energy = 1.1 * p
-		for l in bay.lamps:
-			((l[0] as MeshInstance3D).material_override as StandardMaterial3D).emission_energy_multiplier = 1.5 if fposmod(sin(t * 31.0 + float(l[1])) * 43758.5, 1.0) > 0.3 else 0.1
-		var mm: MultiMesh = bay.mm
-		for i in (bay.falls as Array).size():
-			var f: Array = bay.falls[i]
-			var age := fposmod(t + float(f[1]), float(f[2]))
-			var size := 1.0 - age / float(f[2])
-			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), (f[0] as Vector3) + (f[3] as Vector3) * age + Vector3(0, -1.7 * age * age, 0)))
+		CineBreach._bay_frame(bay, t)
 		CineKit.throttle(ours, 0.4)
 		# ---- her: her wings up as she comes to the doorway, in under its
 		# lintel low over the deck, and down. She stays: they are not

@@ -9,7 +9,7 @@ extends RefCounted
 ##   h.home()       they come (cue home) ; counted     signal through place.done
 ##   h.her()        "Where's my tank?"                 h.polished()
 ##   h.look_at_it() the line breaks up, you go up to the front
-##   h.word()       "Four minutes, Commander."         h.duck()   h.after_it()
+##   h.word()       "Four minutes, Commander."         h.flinch(1.0)   h.duck()   h.after_it()
 
 ## The way they come: from behind the tanks on the left, through the light of
 ## their lamps, to where the polished one stands.
@@ -396,6 +396,45 @@ func word() -> void:
 	if b != null:
 		acts.hands("bulwark").free_up("r")
 		b.holds("walk/at_ease")
+
+
+## A blast over there: heads go down for a moment, a knee gives, one or two have
+## an arm up, and then they look again. Bulwark stands as he stood.
+func flinch(hard: float) -> void:
+	var k := 0
+	for id in acts.yours() + all:
+		k += 1
+		_flinches(id, k, hard)
+
+
+func _flinches(id: String, k: int, hard: float) -> void:
+	var m := acts.man(id)
+	if m == null or not m.arrived:
+		return
+	await acts.wait(0.03 + 0.045 * ((k * 5) % 7))
+	var h := acts.hands(id)
+	var way := (k * 7 + int(hard * 10.0)) % 6
+	# (the springs in ShipHands take 0.4 s: he's halfway down when it lets go of him)
+	h.lean = hard * [24.0, 13.0, 30.0, 8.0, 18.0, 5.0][way]
+	h.sink = hard * [0.12, 0.05, 0.20, 0.03, 0.09, 0.02][way]
+	h.head = Vector2([8.0, 0.0, -12.0, 22.0, 0.0, -16.0][way], [16.0, 20.0, 24.0, 6.0, 12.0, 9.0][way]) * hard
+	h.turn = hard * [0.0, 9.0, 0.0, 14.0, -10.0, -7.0][way]
+	var s := "l" if k % 2 == 0 else "r"
+	if way == 2:
+		var d := 1.0 if s == "l" else -1.0
+		h.to(s, "eyes", func() -> Array: return [Vector3(-d * 0.02, 1.62 - h.sink * 0.8, 0.31 + h.lean * 0.005), Vector3(-d * 0.93, 0.30, 0.05).normalized(), Vector3(-d * 0.05, 0.12, 1.0).normalized(), 0.12], 0.36, Vector3(0.95, 0.15, 0.1))
+	await acts.wait(0.36)
+	h.lean *= 0.32
+	h.sink *= 0.35
+	h.turn *= 0.4
+	h.head = Vector2(h.head.x * 0.2, 3.0)
+	await acts.wait(0.55 + 0.17 * ((k * 3) % 6))
+	if h.does(s) == "eyes":
+		h.free_up(s)
+	h.lean = 0.0
+	h.sink = 0.0
+	h.turn = 0.0
+	h.head = Vector2.ZERO
 
 
 ## The dust is here. Heads go down, an arm before the eyes, a shoulder into it,

@@ -23,16 +23,23 @@ const HIPS := [[0.0, 0.22, 0.895, -0.40], [0.10, 0.22, 0.885, -0.435], [0.23, 0.
 const NEAR := [[0.0, 0.25, 0.115, -0.30], [0.08, 0.25, 0.115, -0.30], [0.15, 0.30, 0.42, -0.31], [0.215, 0.34, 0.635, -0.18], [0.28, 0.34, 0.645, 0.08],
 	[0.345, 0.31, 0.50, 0.30], [0.42, 0.28, 0.115, 0.33], [0.62, 0.28, 0.115, 0.33], [0.69, 0.12, 0.165, 0.37], [0.77, -1.0, 0.0, 0.0]]
 const FAR := [[0.0, 0.25, 0.115, -0.49], [0.27, 0.25, 0.115, -0.49], [0.40, 0.275, 0.195, -0.48], [0.455, 0.285, 0.19, -0.41], [0.505, 0.28, 0.115, -0.32], [0.59, 0.28, 0.115, -0.32],
-	[0.655, 0.37, 0.42, -0.31], [0.72, 0.42, 0.625, -0.18], [0.785, 0.42, 0.63, 0.05], [0.85, 0.37, 0.49, 0.27], [0.92, 0.21, 0.17, 0.34], [0.985, -1.0, 0.0, 0.0]]
+	[0.645, 0.37, 0.28, -0.46], [0.70, 0.52, 0.49, -0.27], [0.755, 0.50, 0.565, -0.02], [0.80, 0.46, 0.55, 0.13], [0.85, 0.39, 0.45, 0.27], [0.92, 0.21, 0.17, 0.34], [0.985, -1.0, 0.0, 0.0]]
 # Which way he faces, and his boots: 1 along the bench, 0 to the table.
-const TURNS := [[0.0, 1.0], [0.58, 1.0], [0.76, 0.5], [0.95, 0.0], [1.0, 0.0]]
+const TURNS := [[0.0, 1.0], [0.60, 1.0], [0.78, 0.56], [0.955, 0.0], [1.0, 0.0]]
 const NEAR_TURNS := [[0.0, 1.0], [0.62, 1.0], [0.77, 0.0], [1.0, 0.0]]
 const FAR_TURNS := [[0.0, 1.0], [0.66, 1.0], [0.80, 0.8], [0.88, 0.32], [0.95, 0.0], [1.0, 0.0]]
 const HEEL := [[0.0, 0.0], [0.27, 0.0], [0.40, 0.44], [0.455, 0.34], [0.505, 0.0], [1.0, 0.0]]     # the far one up on its toes as he sits down over the other (radians)
-# And which way his knees bend: ahead, out to the sides of the bench, up as the leg goes over.
+# And which way his knees bend: ahead, out to the sides of the bench, up as the near leg goes over. (The far
+# one goes round outside: straight up, it stands before his chest and in his tray.)
 const NEAR_KNEE := [[0.0, 1.0, 0.6, 0.0], [0.18, 1.0, 0.6, 0.0], [0.30, 0.7, 0.45, 0.55], [0.42, 0.72, 0.45, 0.5], [0.60, 0.7, 0.45, 0.5], [0.76, 0.3, 0.6, 0.8], [0.93, 0.0, 0.6, 0.8], [1.0, 0.0, 0.6, 0.8]]
-const FAR_KNEE := [[0.0, 1.0, 0.6, 0.0], [0.40, 1.0, 0.6, 0.0], [0.49, 0.75, 0.45, -0.5], [0.58, 0.75, 0.45, -0.45], [0.66, 0.7, 0.7, 0.0], [0.72, 0.5, 0.85, 0.2], [0.785, 0.25, 0.95, 0.1], [0.84, 0.35, 0.92, -0.1],
-	[0.885, 0.75, 0.55, 0.2], [0.93, 0.4, 0.5, 0.6], [0.975, 0.0, 0.6, 0.8], [1.0, 0.0, 0.6, 0.8]]
+const FAR_KNEE := [[0.0, 1.0, 0.6, 0.0], [0.40, 1.0, 0.6, 0.0], [0.49, 0.75, 0.45, -0.5], [0.58, 0.75, 0.45, -0.45], [0.64, 0.35, 0.87, -0.22], [0.70, 0.05, 0.78, -0.58], [0.755, 0.1, 0.74, -0.66], [0.80, 0.3, 0.72, -0.60],
+	[0.845, 0.55, 0.72, -0.40], [0.885, 0.85, 0.45, 0.25], [0.93, 0.4, 0.5, 0.6], [0.975, 0.0, 0.6, 0.8], [1.0, 0.0, 0.6, 0.8]]
+# At the card table you look at it from the front, so there it stays behind his arm, no higher than the table top.
+const LOW_FAR := [[0.0, 0.25, 0.115, -0.49], [0.27, 0.25, 0.115, -0.49], [0.40, 0.275, 0.195, -0.48], [0.455, 0.285, 0.19, -0.41], [0.505, 0.28, 0.115, -0.32], [0.59, 0.28, 0.115, -0.32],
+	[0.645, 0.37, 0.28, -0.46], [0.70, 0.49, 0.495, -0.27], [0.755, 0.46, 0.57, -0.01], [0.80, 0.43, 0.55, 0.14], [0.85, 0.37, 0.45, 0.27], [0.92, 0.21, 0.17, 0.34], [0.985, -1.0, 0.0, 0.0]]
+const LOW_KNEE := [[0.0, 1.0, 0.6, 0.0], [0.40, 1.0, 0.6, 0.0], [0.49, 0.75, 0.45, -0.5], [0.58, 0.75, 0.45, -0.45], [0.64, 0.30, 0.45, -0.80], [0.70, -0.20, 0.14, -0.96], [0.755, 0.05, 0.02, -1.0], [0.80, 0.30, 0.08, -0.94],
+	[0.845, 0.62, 0.30, -0.70], [0.885, 0.85, 0.40, 0.15], [0.93, 0.4, 0.5, 0.6], [0.975, 0.0, 0.6, 0.8], [1.0, 0.0, 0.6, 0.8]]
+const LOW_TURNS := [[0.0, 1.0], [0.58, 1.0], [0.76, 0.5], [0.95, 0.0], [1.0, 0.0]]
 const SITS := 0.40            # from here on it's his sitting clip he moves in
 const TAKES := 0.5            # seconds that takes over
 const BOWS := [[0.0, 0.0], [0.20, 4.0], [0.40, 17.0], [0.52, 15.0], [0.62, 2.0], [0.78, -7.0], [0.90, 2.0], [1.0, 0.0]]      # degrees forward
@@ -43,6 +50,7 @@ var body: CrewBody
 var seat := Transform3D.IDENTITY      # on the deck under it, z to the table (world)
 var way := 1.0                        # to which side of it he faces as he stands there: 1 his left at the table
 var out := false
+var leg_low := false
 var u := 0.0
 var sitting := false                  # his clip's the sitting one now
 var _rig_from := Transform3D.IDENTITY # where his rig was as it began
@@ -56,7 +64,8 @@ var _spin := 0.0
 
 ## to: the seat, z to the table. side: 1 or -1, `way`. v, spin: how fast he
 ## still moves and turns.
-static func on(b: CrewBody, to: Transform3D, side: float, gets_up := false, v := Vector3.ZERO, spin := 0.0) -> CrewBench:
+## leg_down: his far one stays low (LOW_FAR).
+static func on(b: CrewBody, to: Transform3D, side: float, gets_up := false, v := Vector3.ZERO, spin := 0.0, leg_down := false) -> CrewBench:
 	var it := CrewBench.new()
 	it.body = b
 	it.seat = _deck(to)
@@ -67,6 +76,7 @@ static func on(b: CrewBody, to: Transform3D, side: float, gets_up := false, v :=
 	it._rig_from = b.rig.global_transform
 	it._v = v
 	it._spin = spin
+	it.leg_low = leg_down
 	b.legs = it
 	return it
 
@@ -93,7 +103,7 @@ func tick(delta: float) -> bool:
 func root() -> Transform3D:
 	var hips := CrewKeys.at(HIPS, u)
 	var sat := smoothstep(SITS, 0.58, u)
-	var turned := Basis(Vector3.UP, way * PI / 2.0 * CrewKeys.one(TURNS, u))
+	var turned := Basis(Vector3.UP, way * PI / 2.0 * CrewKeys.one(LOW_TURNS if leg_low else TURNS, u))
 	var x := seat * Transform3D(turned, Vector3(hips.x * way, SEAT * sat, hips.z) - turned.z * lerpf(0.063, 0.094, sat))
 	# (from where he really was)
 	var k := 1.0 - TrooperRig.ease((1.0 - u if out else u) / 0.22)
@@ -178,7 +188,7 @@ func pose(sk: Skeleton3D, b: CrewBody, _delta: float) -> void:
 		var home := TrooperRig.ease((u - 0.93) / 0.07)
 		at = at.lerp(foot.origin - by, home)
 		q = q.slerp(foot.basis.get_rotation_quaternion(), home)
-		var knee := CrewKeys.at(NEAR_KNEE if i == 0 else FAR_KNEE, u)
+		var knee := CrewKeys.at(NEAR_KNEE if i == 0 else (LOW_KNEE if leg_low else FAR_KNEE), u)
 		var pole := (seat.basis * Vector3(knee.x * way, knee.y, knee.z)).normalized()
 		var turned := angle_difference(CrewBody._yaw(foot.basis * Basis(b._rest_yaw(sk, f))), CrewBody._yaw(Basis(q) * Basis(b._rest_yaw(sk, f))))
 		f.turn = turned * (1.0 - weight)
@@ -204,7 +214,7 @@ func _still(i: int) -> float:
 
 
 func _boot(i: int, at: float) -> Vector3:
-	var keys: Array = NEAR if i == 0 else FAR
+	var keys: Array = NEAR if i == 0 else (LOW_FAR if leg_low else FAR)
 	var full := []
 	for k: Array in keys:
 		if k.size() == 4 and float(k[1]) == -1.0:

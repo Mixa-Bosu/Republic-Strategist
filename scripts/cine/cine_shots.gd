@@ -21,6 +21,7 @@ extends RefCounted
 
 const JUMP := 0.42   ## seconds a ship takes to drop out of hyperspace
 const JUMP_BOOM := 0.6   ## seconds into hyper_in until she slams to a stop
+const STORY_SKY := "goldcloud"   ## behind a shot that names no sky: the one over Anaxes, where the story begins
 
 
 static func names() -> Array:
@@ -90,7 +91,7 @@ static func make(shot_name: String, opts := {}) -> CineShot:
 static func _space(opts: Dictionary, sun_deg := Vector3(-24, 150, 0)) -> CineShot:
 	var s := CineShot.new()
 	s.sun.rotation_degrees = sun_deg
-	CineKit.space_sky(s.env, String(opts.get("sky", "galaxy")), float(opts.get("sky_energy", 0.85)), float(opts.get("sky_turn", 0.0)))
+	CineKit.space_sky(s.env, String(opts.get("sky", STORY_SKY)), float(opts.get("sky_energy", 0.85)), float(opts.get("sky_turn", 0.0)))
 	return s
 
 
@@ -135,8 +136,9 @@ static func _jump(s: CineShot, ship: Node3D, mark: Vector3, yaw: float, at: floa
 			pos = mark + fwd * (speed * after + length * 0.05 * (1.0 - exp(-after * 3.0)))
 		ship.transform = Transform3D(turn.scaled_local(Vector3(1, 1, stretch)), pos)
 		CineKit.throttle(ship, 1.0 + 2.5 * CineKit.bump(t, at - JUMP, at - 0.05, at, at + 0.9))
-		flash.position = mark - fwd * length * 0.1
-		CineKit.set_power(flash, CineKit.bump(t, at - 0.16, at - 0.02, at, at + 0.55) * 1.6)
+		# (on the far side of her as the camera sees it: through the middle of her it wipes out half of her)
+		flash.position = mark + (mark - s.cam.position).normalized() * length * 0.75
+		CineKit.set_power(flash, CineKit.bump(t, at - 0.16, at - 0.02, at, at + 0.38) * 1.6)
 		# A pinprick of light where she is about to be.
 		streak.position = mark - fwd * length * 0.3
 		CineKit.set_power(streak, CineKit.bump(t, at - JUMP - 0.35, at - JUMP, at - JUMP + 0.05, at - 0.1) * 1.2))
@@ -154,7 +156,10 @@ const MAX_FLEET := 16   ## ships one shot will draw
 static func arrival(opts := {}) -> CineShot:
 	# (the sun off her port quarter, not behind the camera: with a side in the
 	# dark she has a shape, and her tower stands out from her deck)
-	var s := _space(opts, Vector3(-27, 288, 0))
+	var o := opts.duplicate()
+	if not o.has("sky"):
+		o["sky_turn"] = 165.0      # (this camera looks straight at the brightest cloud of STORY_SKY)
+	var s := _space(o, Vector3(-27, 288, 0))
 	s.length = 7.0
 	var kinds: Array = opts.get("ships", ["venator"])
 	var lead := CineKit.ship(String(kinds[0]))
@@ -346,6 +351,24 @@ static func _foes(s: CineShot, kinds: Array, centre: Vector3, spread: float) -> 
 	return out
 
 
+## A place on `ship`'s plating that looks towards `at`, for a bolt to leave from
+## (both in the shot's space).
+static func _gun(ship: Node3D, at: Vector3, rng: RandomNumberGenerator) -> Vector3:
+	# (ShipSkin's points have the bow along +Z, a ship here along -Z)
+	var x := ship.transform * Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * float(ship.get_meta("length"))), Vector3.ZERO)
+	var toward := (x.affine_inverse() * at).normalized()
+	var best := x.origin
+	var most := -9.0
+	var list := ShipSkin.points(String(ship.get_meta("kind")))
+	for i in (12 if not list.is_empty() else 0):
+		var p: Array = list[rng.randi() % list.size()]
+		var faces := (p[1] as Vector3).dot(toward) + rng.randf() * 0.3
+		if faces > most:
+			most = faces
+			best = x * (p[0] as Vector3)
+	return best
+
+
 ## A ship drops out of hyperspace straight into the guns of a waiting line:
 ## the red fire starts the moment she arrives, and she starts to burn.
 ## opts: ship, foes, sky, planet (none by default: deep space).
@@ -363,6 +386,10 @@ static func ambush(opts := {}) -> CineShot:
 	_planet(s, o, Vector3(L * 30.0, -L * 40.0, -L * 90.0), L * 40.0)
 	var kinds: Array = o.get("foes", ["munificent", "munificent", "recusant"])
 	var line := _foes(s, kinds, Vector3(-L * 1.2, L * 0.5, -L * 7.5), L * 5.5)
+	if line.size() > 2:
+		# (in line with the others the third lies behind the first, for this camera: she stands further off and higher)
+		(line[2] as Node3D).position = Vector3(-8.4, 3.0, -11.7) * L
+		(line[2] as Node3D).rotation.y = deg_to_rad(160.0)
 	var bolts := CineKit.Bolts.new()
 	s.add_child(bolts)
 	var blasts := CineKit.Blasts.new()
@@ -371,22 +398,22 @@ static func ambush(opts := {}) -> CineShot:
 	rng.seed = 12
 	var red := Color(1.0, 0.22, 0.16)
 	var n := 0
-	for f in line:
+	for f: Node3D in line:
 		for k in 7:
 			n += 1
-			var from: Vector3 = (f as Node3D).position + Vector3(rng.randf_range(-3, 3), rng.randf_range(-1, 1), rng.randf_range(0, 4)) * L * 0.25
+			var from := _gun(f, Vector3.ZERO, rng)
 			var hit := rng.randf() < 0.4
 			var to := Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.08, 0.1), rng.randf_range(-0.4, 0.4)) * L
 			if not hit:
 				# A miss goes by her and on past the camera.
 				to = Vector3(rng.randf_range(-2.5, 2.5), rng.randf_range(-1.2, 1.6), rng.randf_range(2.0, 6.0)) * L
-			bolts.add(from, to + Vector3(0, 0, -L * 0.4), at + 0.25 + rng.randf() * 1.6, L * 14.0, red, L * 0.075, rng.randf_range(1.1, 2.2), L * 0.5 if hit else 0.0)
+			bolts.add(from, to + Vector3(0, 0, -L * 0.4), at + 0.25 + rng.randf() * 1.6, L * 14.0, red, L * (0.055 if hit else 0.036), rng.randf_range(1.1, 2.2), L * 0.5 if hit else 0.0)
 	for b in [[1.9, Vector3(0.1, 0.05, 0.2), 0.7], [3.1, Vector3(-0.12, 0.02, -0.15), 0.9], [4.4, Vector3(0.05, 0.08, 0.3), 1.2]]:
 		blasts.add((b[1] as Vector3) * L, float(b[0]), L * float(b[2]))
 	s.sounds = [[at - JUMP_BOOM, "hyper_in", -1.0], [1.9, "boom_big", -14.0], [3.1, "boom_big", -13.0], [4.4, "boom_big", -11.0]]
 	s.step(func(t: float, _dt: float):
-		bolts.position = ship.position if t >= at else Vector3.ZERO
-		blasts.position = bolts.position
+		bolts.gone = ship.position if t >= at else Vector3.ZERO
+		blasts.position = bolts.gone
 		bolts.frame(t)
 		blasts.frame(t)
 		var k := CineKit.ramp(t, 0.0, s.length)
@@ -693,6 +720,20 @@ static func descent(opts := {}) -> CineShot:
 	var L := float(ship.get_meta("length"))
 	s.add_child(ship)
 	s.cam.far = 20000.0
+	# The sun off her starboard side and a little of the clouds' light from
+	# below: one flank lit, her belly in the shade.
+	s.sun.rotation_degrees = Vector3(-34.0, 58.0, 0.0)
+	s.sun.light_energy = 0.85              # (a white hull loses its plate lines above that)
+	s.sun.shadow_enabled = true
+	s.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	s.sun.directional_shadow_max_distance = L * 3.6
+	s.sun.shadow_bias = 0.05
+	s.sun.shadow_normal_bias = 1.5
+	sky_mat.set_shader_parameter("sun_to", s.sun.transform.basis.z)
+	s.env.ambient_light_energy = 0.38
+	s.fill.rotation_degrees = Vector3(70.0, 20.0, 0.0)
+	s.fill.light_color = Color(0.86, 0.91, 1.0)
+	s.fill.light_energy = 0.22
 	s.sounds = [[0.6, "cruiser_pass", -3.0]]
 	s.step(func(t: float, _dt: float):
 		clouds.frame(t * 240.0)
@@ -705,7 +746,8 @@ static func descent(opts := {}) -> CineShot:
 		s.look(eye, ship.position + Vector3(0, L * 0.03, -L * 0.1), 4.0 - 6.0 * k)
 		s.cam.fov = lerpf(34.0, 50.0, k)
 		CineLaat.set_cloud(s, sky_mat, 0.3 * (1.0 - CineKit.ramp(t, 0.0, 2.4)))
-		s.env.fog_density *= 0.3      # (a ship this size is seen from much further off)
+		# (a ship this size is seen from much further off: once she is out of it the haze is thin)
+		s.env.fog_density *= lerpf(0.3, 0.1, CineKit.ramp(t, 0.6, 2.4))
 		s.shake = 0.15 + 0.3 * CineKit.bump(t, 3.5, 5.0, 5.5, 7.0))
 	return s
 

@@ -126,6 +126,7 @@ var _hurt := {}                # and id -> true: he's wounded
 var _ask := 0
 var _held_at := 0
 var _stacked := 0.0            # seconds till somebody moves the crates again
+var _climbs := 0.0             # seconds till the next man may get in to a mess table
 var _clear := false            # the attack shuttle fills the pad: nobody under her (clear_hangar)
 var _floors := {}              # the hangar's floor plan, by whether she is there: true, false (_floor_of)
 var _making := {}              # ... and one that is being made on another thread: [its task, [the plan]]
@@ -495,6 +496,7 @@ func tick(delta: float) -> void:
 	_last = now
 	_restock(now)
 	_stacked -= delta
+	_climbs -= delta
 	if on:
 		_ask_one()
 		_send_somebody(delta)
@@ -717,7 +719,7 @@ func _send_somebody(delta: float) -> void:
 			_follow(m)
 			continue
 		m.left -= delta
-		if m.left > 0.0 or _walking() >= most:
+		if m.left > 0.0 or _walking() >= most + (3 if m.place.has("cards") else 0):      # (nobody sits on where a game is over)
 			continue
 		if m.at_post() and room.bare_headed(m.id) and watched(m) and m.left > -40.0:
 			continue   # (he puts his helmet on when you aren't looking)
@@ -949,6 +951,11 @@ func go(m: Man, to: Dictionary) -> bool:
 		if m.next.is_empty():
 			m.next = to
 			m.job.pack()
+		return true
+	if m.job != null and m.job.on_the_way and m.job.doing() == "home":
+		# He's on his way to put his things back: that first, or he takes his job along.
+		m.next = to
+		m.job.pack()
 		return true
 	if m.rest != null:
 		# He's in bed: he gets up first.
@@ -1393,6 +1400,11 @@ func _step(m: Man, delta: float) -> void:
 				_set_off(m)
 				m.speed = 0.4
 			elif there and off < (0.3 if sits_at(goal) and not _at_table(goal) else 0.06) and not (_at_table(goal) and b != null and b.stepping()):
+				if _at_table(goal):
+					# (two at once would climb in like one man)
+					if _climbs > 0.0:
+						return
+					_climbs = randf_range(0.45, 0.7)
 				_sit_or_stand(m)
 		WALK:
 			_walk(m, delta)
@@ -1421,7 +1433,7 @@ func _step(m: Man, delta: float) -> void:
 func _over_bench(m: Man, delta: float) -> void:
 	var up := m.doing == RISE
 	if m.bench == null:
-		m.bench = CrewBench.on(m.body, m.from if up else _seat_of(m.place), m.side_on, up, Vector3(m.vel.x, 0, m.vel.y), m.spin)
+		m.bench = CrewBench.on(m.body, m.from if up else _seat_of(m.place), m.side_on, up, Vector3(m.vel.x, 0, m.vel.y), m.spin, m.meal is CrewCards)
 		m.vel = Vector2.ZERO
 		m.spin = 0.0
 		m.turn = {}
@@ -2369,6 +2381,8 @@ func _pace(m: Man) -> float:
 			p = clampf(float(boss.life.pace) * (1.2 if m.pos().distance_to(boss.pos()) > 1.5 else 1.0), 0.9, 1.6)
 	if m.brisk:
 		p = clampf(p * 1.3, 1.45, 1.75)      # (off the pad: something's coming in on it)
+	elif m.place.has("cards"):
+		p = clampf(p * 1.2, 1.25, 1.45)      # (you're sat there waiting for him)
 	return p
 
 

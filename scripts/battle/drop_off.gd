@@ -316,7 +316,7 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 	var n := 0
 	for at in CineLaat.NOZZLES:
 		n += 1
-		ship.add_child(CineKit.engine(at, 0.4, Color(0.62, 0.84, 1.0), float(n) * 2.3))
+		ship.add_child(CineKit.engine(at, CineLaat.NOZZLE_R, Color(0.62, 0.84, 1.0), float(n) * 2.3, CineLaat.NOZZLE_FIRE))
 	# Her own lights, as on the ride down: by the world's sky.
 	CineWeather.lights(ship, CineWeather.look(CineWeather.look_for(String(view.get("_planet")))))
 	# The bay's lamp, green: go.

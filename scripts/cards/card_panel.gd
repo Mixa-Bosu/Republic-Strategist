@@ -1,24 +1,23 @@
 class_name CardPanel
 extends Control
-## What's on the screen at the card table: a plate over each man, your buttons at
-## the bottom right, what everybody had once a hand is over, and the two sheets,
-## the rules and how it ended. PlayerCards says what's in them.
+## What's on the screen at the card table: a plate behind everybody's washers,
+## your buttons at the bottom right, and the two sheets, the rules and how it
+## ended. PlayerCards says what's in them.
 
 signal chose(what: String)     # a button, or its number on the keyboard
 signal rules_asked
 signal left
 signal sheet_done(what: String)
 
-const WIDE := 336.0
-const PLATE_Y := 58.0
+const WIDE := 352.0            # its left edge stays right of your washers
 
 var plates := {}               # id -> Plate
-var _head: VBoxContainer
+var _head: HBoxContainer
 var _count: Label
 var _box: PanelContainer
 var _prompt: Label
 var _hint: Label
-var _recap: GridContainer
+var _note: Label
 var _buttons: VBoxContainer
 var _keys: Array = []          # what the number keys stand for: ["bid", ...]
 var _sheet: Control
@@ -35,32 +34,34 @@ class Plate:
 	var turn := false
 	var out := false
 	var look: StyleBoxFlat
+	var off := Vector2.INF     # how far it's moved out of something's way
 
 	func _init(title: String) -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		look = UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.LINE, 9)
-		look.set_corner_radius_all(9)
-		look.content_margin_top = 4
-		look.content_margin_bottom = 4
+		look = UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.LINE, 8)
+		look.set_corner_radius_all(8)
+		look.content_margin_top = 1
+		look.content_margin_bottom = 2
 		add_theme_stylebox_override("panel", look)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
+		row.add_theme_constant_override("separation", 7)
 		add_child(row)
-		words = UITheme.label(title, 17)
+		words = UITheme.label(title, 16)
 		words.add_theme_font_override("font", UITheme.font(700))
 		row.add_child(words)
 		row.add_child(Ring.new())
-		purse = UITheme.label("12", 17, UITheme.MUTED)
+		purse = UITheme.label("12", 16, UITheme.MUTED)
 		row.add_child(purse)
-		did = UITheme.label("", 17, UITheme.BLUE)
+		did = UITheme.label("", 16, UITheme.BLUE)
 		did.add_theme_font_override("font", UITheme.font(600))
 		did.visible = false
 		row.add_child(did)
 		for n in find_children("*", "Control", true, false):
 			(n as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func says(what: String, passed := false) -> void:
+	func says(what: String, passed := false, col := UITheme.BLUE) -> void:
 		did.text = what
+		did.add_theme_color_override("font_color", col)
 		did.visible = what != ""
 		out = passed
 		reset_size()
@@ -116,60 +117,61 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_head = VBoxContainer.new()
-	_head.position = Vector2(34, 24)
-	_head.add_theme_constant_override("separation", 0)
+	# (all in one line at the very top: under it is the first man's helmet)
+	_head = HBoxContainer.new()
+	_head.position = Vector2(34, 16)
+	_head.add_theme_constant_override("separation", 20)
 	add_child(_head)
-	var title := UITheme.title("All Clear", 28)
-	_head.add_child(title)
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", -3)
+	_head.add_child(names)
+	var title := UITheme.title("All Clear", 26)
+	names.add_child(title)
 	_count = UITheme.label("", 16, UITheme.MUTED)
-	_head.add_child(_count)
+	names.add_child(_count)
 	for l in [title, _count]:
 		l.add_theme_color_override("font_shadow_color", Color(0, 0.02, 0.05, 0.8))
 		l.add_theme_constant_override("shadow_outline_size", 5)
 	_row = HBoxContainer.new()
 	_row.add_theme_constant_override("separation", 8)
+	_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_head.add_child(_row)
-	_head.move_child(_row, 2)
 	for e in [["Rules", func(): rules_asked.emit()], ["Leave table", func(): left.emit()]]:
 		var b := UITheme.button(e[0], e[1])
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 15)
 		_row.add_child(b)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 8
-	_head.add_child(gap)
-	_head.move_child(gap, 2)
 
 	_box = PanelContainer.new()
-	_box.add_theme_stylebox_override("panel", UITheme.frame(UITheme.PANEL, UITheme.LINE, 14))
+	_box.add_theme_stylebox_override("panel", UITheme.frame(UITheme.PANEL, UITheme.LINE, 10))
 	var side := VBoxContainer.new()      # (it keeps to the bottom, however much is in it)
 	side.alignment = BoxContainer.ALIGNMENT_END
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side.anchor_left = 1
 	side.anchor_right = 1
 	side.anchor_bottom = 1
-	side.offset_right = -30
-	side.offset_left = -30 - WIDE
-	side.offset_bottom = -26
+	side.offset_right = -26
+	side.offset_left = -26 - WIDE
+	side.offset_bottom = -16
 	add_child(side)
 	side.add_child(_box)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 7)
+	col.add_theme_constant_override("separation", 5)
 	_box.add_child(col)
-	_prompt = UITheme.label("", 21, UITheme.TEXT, true)
+	_prompt = UITheme.label("", 20, UITheme.TEXT, true)
 	col.add_child(_prompt)
-	_hint = UITheme.label("", 16, UITheme.MUTED, true)
-	col.add_child(_hint)
-	_recap = GridContainer.new()
-	_recap.columns = 3
-	_recap.add_theme_constant_override("h_separation", 12)
-	_recap.add_theme_constant_override("v_separation", 7)
-	col.add_child(_recap)
+	var under := HBoxContainer.new()
+	col.add_child(under)
+	_hint = UITheme.label("", 15, UITheme.MUTED, true)
+	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	under.add_child(_hint)
+	_note = UITheme.label("", 15, UITheme.MUTED)
+	under.add_child(_note)
 	_buttons = VBoxContainer.new()
-	_buttons.add_theme_constant_override("separation", 6)
+	_buttons.add_theme_constant_override("separation", 5)
 	col.add_child(_buttons)
 	_box.visible = false
+	_box.size_flags_horizontal = Control.SIZE_SHRINK_END
 
 
 # ---------------------------------------------------------------- what's in it
@@ -197,94 +199,112 @@ func turn_of(id: String) -> void:
 		plates[k].turn = k == id
 
 
-func prompt(text: String, hint := "") -> void:
+## `note` stands on the same line as `hint`, at its other end.
+func prompt(text: String, hint := "", note := "") -> void:
 	_prompt.text = text
 	_hint.text = hint
+	_note.text = note
 	_prompt.visible = text != ""
-	_hint.visible = hint != ""
-	_recap.visible = false
+	(_hint.get_parent() as Control).visible = hint != "" or note != ""
 	_box.visible = text != "" or not _keys.is_empty()
+	_fit()
+
+
+## With one thing to press, or nothing, it's only as wide as its words: your
+## washers and cards come under it when you look to the left.
+func _fit() -> void:
+	var wide := WIDE
+	if _keys.size() < 2:
+		var long := func(l: Label) -> float: return l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+		wide = minf(WIDE, ceilf(maxf(long.call(_prompt), long.call(_hint) + long.call(_note) + 12.0) + _box.get_theme_stylebox("panel").get_minimum_size().x) + 4.0)
+	_box.custom_minimum_size.x = wide
 
 
 ## list: [[what `chose` gives, words, what it means, is it the main one], ...]
-## (Those without a word of explanation share a row.)
+## (Two to a row; what it means goes under the words.)
 func buttons(list: Array) -> void:
-	var share: HBoxContainer
-	for b in _buttons.get_children():
-		_buttons.remove_child(b)
-		b.queue_free()
+	for c in _buttons.get_children():
+		_buttons.remove_child(c)
+		c.queue_free()
 	_keys = []
+	var row: HBoxContainer
 	for e in list:
 		_keys.append(e[0])
 		var b := UITheme.key_button(str(_keys.size()), e[1], chose.emit.bind(e[0]))
+		b.custom_minimum_size.y = 44.0 if String(e[2]) != "" else 40.0
 		if String(e[2]) != "":
-			var small := UITheme.label(e[2], 15, UITheme.MUTED)
-			small.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			small.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			small.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var row: HBoxContainer = b.get_child(0)
-			row.offset_right = -13
-			row.add_child(small)
+			_under(b, e[2])
 		if e[3]:
 			UITheme.call_to(b)
-		if String(e[2]) != "":
-			_buttons.add_child(b)
-			continue
-		if share == null:
-			share = HBoxContainer.new()
-			share.add_theme_constant_override("separation", 6)
-			_buttons.add_child(share)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		share.add_child(b)
+		if row == null or row.get_child_count() == 2 or list.size() == 3 and _keys.size() == 2:
+			row = HBoxContainer.new()
+			row.add_theme_constant_override("separation", 6)
+			_buttons.add_child(row)
+		row.add_child(b)
 	_buttons.visible = not list.is_empty()
 	_box.visible = _prompt.visible or not list.is_empty()
+	_fit()
 
 
-## What everybody had: [[name, [droid?, ...], what he did], ...]
+## A second, smaller line under a button's words.
+func _under(b: Button, text: String) -> void:
+	var row: HBoxContainer = b.get_child(0)
+	var words: Label = row.get_child(1)
+	row.remove_child(words)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", -5)
+	row.add_child(col)
+	col.add_child(words)
+	var small := UITheme.label(text, 14, UITheme.MUTED)
+	small.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(small)
+	b.custom_minimum_size.x = row.get_combined_minimum_size().x + 24.0
+
+
+## What each man did with his hands, once his cards lie open: [[id, what, was
+## it his habit], ...]. It stands on his plate, his cards are right beside it.
 func recap(rows: Array) -> void:
-	for c in _recap.get_children():
-		_recap.remove_child(c)
-		c.queue_free()
 	for r in rows:
-		var who := UITheme.label(r[0], 17)
-		who.add_theme_font_override("font", UITheme.font(600))
-		who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_recap.add_child(who)
-		var cards := HBoxContainer.new()
-		cards.add_theme_constant_override("separation", 4)
-		for d in r[1]:
-			cards.add_child(Face.new(d, 42.0))
-		_recap.add_child(cards)
-		var what := UITheme.label(r[2], 16, UITheme.MUTED)
-		what.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_recap.add_child(what)
-	_recap.visible = true
+		(plates[r[0]] as Plate).says(r[1], false, UITheme.GOLD if r[2] else UITheme.MUTED)
 
 
-## The plates hang over the men: `at` has where each of their heads is on the
-## screen, `busy` what's in the way (their words), `keep` what else is up there.
-func hang(at: Dictionary, busy: Array, keep: Array, delta: float) -> void:
+## The plates stand behind the washers on the table: `at` has where that is on
+## the screen (the middle of a plate's foot), `edge` where the cards beside it end
+## (x, for the ones who have any), `busy` what may cover them (somebody's words),
+## `keep` what else is on the screen.
+func hang(at: Dictionary, edge: Dictionary, busy: Array, keep: Array, delta: float) -> void:
 	var fixed := keep.duplicate()
 	fixed.append(corner())
-	if _box.visible:
-		fixed.append(_box.get_global_rect())
+	var pane := _box.get_global_rect() if _box.visible else Rect2()
 	for id in plates:
 		var p: Plate = plates[id]
 		var hidden := not at.has(id)
 		if not hidden:
 			var to: Vector2 = at[id]
-			p.position = (to - Vector2(p.size.x * 0.5, p.size.y)).clamp(Vector2(12, 12), Vector2(maxf(12.0, size.x - p.size.x - 12.0), maxf(12.0, size.y - p.size.y - 12.0)))
-			var r := Rect2(p.position, p.size)
+			var left := to.x - p.size.x * 0.5
+			if edge.has(id):
+				left = maxf(left, edge[id]) if to.x > edge[id] else minf(left, edge[id] - p.size.x)
+			var by := Vector2(left, to.y - p.size.y).clamp(Vector2(12, 12), Vector2(maxf(12.0, size.x - p.size.x - 12.0), maxf(12.0, size.y - p.size.y - 12.0)))
+			var no_room: bool = edge.has(id) and absf(by.x - left) > 8.0      # (it would lie on his cards)
+			var r := Rect2(by, p.size)
+			var off := Vector2.ZERO
+			if pane.has_area() and pane.grow(6.0).intersects(r):
+				off.y = pane.position.y - 6.0 - r.end.y
 			for o: Rect2 in fixed:
 				if o.grow(8.0).intersects(r):
 					# (beside it, on the side nearest the middle)
-					p.position.x = o.end.x + 10.0 if o.get_center().x < size.x / 2.0 else o.position.x - p.size.x - 10.0
+					off.x = (o.end.x + 10.0 if o.get_center().x < size.x / 2.0 else o.position.x - p.size.x - 10.0) - by.x
+			p.off = off if p.off == Vector2.INF or p.modulate.a < 0.01 else p.off.lerp(off, 1.0 - exp(-14.0 * delta))
+			p.position = by + p.off
 			r = Rect2(p.position, p.size)
-			hidden = busy.any(func(o: Rect2): return o.has_area() and o.grow(4.0).intersects(r))   # (his words come first)
+			hidden = no_room or busy.any(func(o: Rect2): return o.has_area() and o.grow(4.0).intersects(r))   # (his words come first)
 		p.fade(delta, hidden)
 
 
-## Where its title is, and the two buttons under it.
+## Where its title is, and the two buttons beside it.
 func corner() -> Rect2:
 	return Rect2(_head.position, _head.size)
 
@@ -305,9 +325,10 @@ func key(code: int) -> bool:
 	return true
 
 
-## Is the mouse over one of the panes (so a click isn't for the cards)?
+## Is the mouse over something to press (so a click isn't for the cards)? A pane
+## that only says something is in nobody's way.
 func over_pane(at: Vector2) -> bool:
-	return sheet_open() or (_box.visible and _box.get_global_rect().has_point(at)) or _row.get_global_rect().has_point(at)
+	return sheet_open() or (_box.visible and not _keys.is_empty() and _box.get_global_rect().has_point(at)) or _row.get_global_rect().has_point(at)
 
 
 # ---------------------------------------------------------------- the sheets
