@@ -35,6 +35,8 @@ var _lean := 0                  # which of each pair of perks the test clones ge
 var _uro := false             # Captain Uro in the test squad (Cast.guest)
 var _compound := 0
 var _mission_i := 0          # which mission the test fight has (0 = any)
+var _world_i := 0            # where it is fought: _test_worlds (0 = any)
+const TRENCH_WORLD := "mimban"   # the missions with trenches are always fought here
 const TEST_SPECIAL := ["Special droids: none", "Special droids: a few", "Special droids: more", "Special droids: stronghold"]   # (DroidKinds.MIX)
 const TEST_COMPOUND := [["", "Compound: 3 in 4"], ["always", "Compound + turret: always"], ["none", "Compound: none"]]
 var _deck_i := 0             # which class of DeckPlans.SHIPS, or (last) your first boarding
@@ -357,8 +359,9 @@ func _build_test() -> void:
 	sky.tooltip_text = "Who holds the orbit over the test fight. Ours: you get two fire support calls to aim. Theirs: their ships shell you twice, marked a turn ahead. Contested: nobody gets anything."
 	sky.set_meta("help", sky.tooltip_text)
 	row2.add_child(sky)
-	var rowx := HBoxContainer.new()
-	rowx.add_theme_constant_override("separation", 10)
+	var rowx := HFlowContainer.new()
+	rowx.add_theme_constant_override("h_separation", 10)
+	rowx.add_theme_constant_override("v_separation", 6)
 	_test_box.add_child(rowx)
 	var lean := UITheme.button("Perks: %s of each pair" % ("second" if _lean else "first"), func():
 		_lean = 1 - _lean
@@ -405,6 +408,15 @@ func _build_test() -> void:
 	job.tooltip_text = Mission.brief(Mission.KINDS[kinds[_mission_i]]) if kinds[_mission_i] != "" else "What the fight is about. Attacking and defending have different ones."
 	job.set_meta("help", job.tooltip_text)
 	rowx.add_child(job)
+	var worlds := _test_worlds()
+	var dug := _is_dug(kinds[_mission_i])
+	var place := UITheme.button("World: %s" % (String(Game.planets[TRENCH_WORLD].name) if dug else ("any" if _world_i == 0 else String(Game.planets[worlds[_world_i]].name))), func():
+		_world_i = (_world_i + 1) % worlds.size()
+		_build_test())
+	place.disabled = dug
+	place.tooltip_text = "Where it is fought, whoever holds it. One world for each kind of ground. Trenches: only on Mimban."
+	place.set_meta("help", place.tooltip_text)
+	rowx.add_child(place)
 	var n := 1 if _uro else 0
 	for id in _mix:
 		n += int(_mix[id])
@@ -463,6 +475,20 @@ func _mission_kinds() -> Array:
 	return [""] + Mission.KINDS.keys().filter(func(k): return side in Mission.KINDS[k].on)
 
 
+func _is_dug(kind: String) -> bool:
+	return Mission.KINDS.get(kind, {}).has("trench")
+
+
+## The worlds a test fight can be on: "" (any), and one for each kind of ground.
+func _test_worlds() -> Array:
+	var by := {}
+	for pid in Game.planets:
+		var ground := Terrain.biome_key(pid)
+		if String(Game.planets[pid].get("kind", "")) != "station" and (not by.has(ground) or pid == ground):
+			by[ground] = pid
+	return [""] + by.values()
+
+
 func _step(fn: Callable, text: String) -> Button:
 	var b := UITheme.button(text, fn)
 	b.custom_minimum_size = Vector2(34, 32)
@@ -489,7 +515,10 @@ func _start_test() -> void:
 	if worlds.is_empty():
 		_status.text = "No world to fight on."
 		return
-	var pid: String = worlds[randi() % worlds.size()]
+	var kind: String = _mission_kinds()[_mission_i % _mission_kinds().size()]
+	var pid: String = worlds[randi() % worlds.size()] if _world_i == 0 else _test_worlds()[_world_i]
+	if _is_dug(kind):
+		pid = TRENCH_WORLD
 	var rep := _test_clones()
 	var k := rep.size()
 	var cis := []
@@ -502,7 +531,8 @@ func _start_test() -> void:
 			cis.append({"t": t, "army": -1})
 	hide()
 	Compound.force = String(TEST_COMPOUND[_compound][0])
-	Mission.force = _mission_kinds()[_mission_i % _mission_kinds().size()]
+	Mission.force = kind
+	Mission.force_side = "defend" if _defend else "attack"
 	test_requested.emit(pid, rep, cis, String(TEST_SKY[_sky][0]))
 
 
@@ -545,7 +575,8 @@ func _start_op_test(op: String) -> void:
 		return
 	hide()
 	Compound.force = ""
-	op_test_requested.emit(worlds.pick_random(), op, test_teams(3), String(TEST_SKY[_sky][0]))
+	Mission.force_side = "attack"
+	op_test_requested.emit(worlds.pick_random() if _world_i == 0 else _test_worlds()[_world_i], op, test_teams(3), String(TEST_SKY[_sky][0]))
 
 
 func test_teams(n: int) -> Array:

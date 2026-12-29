@@ -346,7 +346,7 @@ func _roomy(c: Vector2i, taken: Dictionary, start: Array) -> bool:
 	if not b.in_bounds(c) or int(b.grid[c.x][c.y]) != b.FLOOR or taken.has(c) or b._doors.has(c) or b.ramps.has(c) or b.decks.has(c) \
 			or (b.compound.get("cells", {}) as Dictionary).has(c) or not b.unit_at(c).is_empty() or b.mission.zone.has_point(c):
 		return false
-	if b.trench != null and (b.trench.has(c) or b.trench.dents.has(c)):
+	if b.trench != null and (b.trench.has(c) or b.trench.mud.has(c)):
 		return false
 	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		if b._doors.has(c + d) or b.ramps.has(c + d) or taken.has(c + d):

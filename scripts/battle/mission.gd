@@ -161,6 +161,7 @@ const RELIEF_MOST := 6        # ... and never more of them than this at once (fo
 const SCIENTISTS := ["Dr. Orrin Vell", "Dr. Soren Marsk", "Dr. Halo Prenn", "Dr. Tavi Korr", "Dr. Ivo Doran"]
 
 static var force := ""       # the dev menu and tests: always this kind (test battles only)
+static var force_side := ""  # the same: "attack" or "defend", whoever holds the world
 
 var kind := "clear"
 var info := {}
