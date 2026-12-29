@@ -147,7 +147,7 @@ const SAP_ROUNDS := [3, 5]    # when more come up the communication trenches. La
 const SAP_LOT := 0.16         # ... and how many of n each time
 const LINE_FIRST := 0.4       # of n: already half way over as you get there
 const LINE_FIRST_MOST := 6
-const LINE_MORE := 1.15       # ... and how many times n come after them. The knob for how hard it is to hold
+const LINE_MORE := 1.5       # ... and how many times n come after them. The knob for how hard it is to hold
 const LINE_LAST := 0.36       # the part of those that comes in the last lot, all at once
 const LINE_LAST_AT := 3       # rounds before the end that lot sets off: they need two to three to get to you
 const FLANK_ROUNDS := [3, 5]  # these lots come along the old trench on the flank
@@ -1951,6 +1951,16 @@ func _to_trench(u: Dictionary, ours: bool) -> Array:
 		u.erase("outpost")
 	var foes: Array = b.fighters(CIS if ours else REP).filter(func(f): return line.has(f.cell)).map(func(f): return f.cell)
 	return foes if not foes.is_empty() and (line.has(u.cell) or kind == "line" and ours) else line.keys()
+
+
+## Do the droids run for a trench of yours here, once they are near enough?
+func storming() -> bool:
+	return kind == "line" and not line.is_empty()
+
+
+## ... whoever is near then, for there isn't much time left.
+func nearly() -> bool:
+	return held >= hold_for() - 2
 
 
 ## Where the droids think that one is ([] = no idea: they fight and search).

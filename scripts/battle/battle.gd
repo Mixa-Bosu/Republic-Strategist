@@ -3241,6 +3241,12 @@ func _ai_once(u: Dictionary) -> float:
 		sure = TrenchWits.sure(self, u, foes, stays)
 		if stays and TrenchWits.sits(self, u, foes) and best.chance <= 0:
 			return TrenchWits.wait(self, u)
+		if TrenchWits.storms(self, u, stays):
+			sure = 101
+			var into := TrenchWits.leap(self, u, foes)
+			if into.x >= 0:
+				_bark(u, "go", 0.7)
+				return move_unit(u, into)
 	if best.chance >= sure or (u.get("turret", false) and best.chance > 0):
 		_bark(u, "spot", 0.4)
 		return shoot(u, best.target)
@@ -3338,6 +3344,11 @@ func _ai_once(u: Dictionary) -> float:
 			foes = sight.our_foes()
 	foes = foes.filter(func(f): return f.hp > 0)
 	var after := _best_target(u, foes)
+	if trench != null and TrenchWits.hurries(self, u, stays, int(after.chance)):
+		var on := TrenchWits.tile(self, u, foes, field, cones, stays)
+		if on != u.cell:
+			await pause(time)
+			return move_unit(u, on)
 	if after.chance > 0:
 		if animate and time > 0:
 			# Let the walk finish before the shot starts.

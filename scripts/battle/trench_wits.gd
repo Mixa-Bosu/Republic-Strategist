@@ -26,6 +26,9 @@ const GAIN := 2               # who has nobody to shoot at goes at least this mu
 const MUSTER := 2             # rounds droids wait in their trench for the others, to come over together
 const FRONT := 3              # ... for whoever is this much further back, unless somebody is this much ahead
 const OUT := 60.0             # a droideka in a trench
+const STORM := 9              # steps to go: this near, they get up and run for the trench they are after ...
+const RUSH := 3               # ... once there are this many of them, or it is nearly over
+const POOR := 30              # ... and further off they keep running while a shot is worse than this
 
 
 ## Has this one a trench to hold? The droids where you come to them, your men
@@ -41,6 +44,56 @@ static func holds(b: Node, u: Dictionary, goals: Array) -> bool:
 	if u.side == Game.CIS:
 		return b.mission.guards and not (b.sight != null and b.sight.closing)
 	return not b.mission.attacking
+
+
+## The last bit of the way to a trench that is held: they don't lie out there
+## shooting till they are all dead, they get up together and run for it.
+static func storms(b: Node, u: Dictionary, stays: bool) -> bool:
+	if stays or u.side != Game.CIS or b.mission == null or not b.mission.storming() or b.mission.line.has(u.cell) or not _runs(u):
+		return false
+	if _to_go(b, u) > STORM:
+		return false
+	return b.mission.nearly() or b.alive(Game.CIS).filter(func(o): return _runs(o) and _to_go(b, o) <= STORM).size() >= RUSH
+
+
+## After his first move: does he run on, sooner than fire a poor shot out in
+## the open? Until he is near, there he waits for the others in a shell hole.
+static func hurries(b: Node, u: Dictionary, stays: bool, chance: int) -> bool:
+	if stays or u.side != Game.CIS or int(u.ap) <= 0 or b.mission == null or not b.mission.storming() or not _runs(u):
+		return false
+	return chance < POOR and _to_go(b, u) > STORM
+
+
+static func _runs(u: Dictionary) -> bool:
+	return not u.has("bubble_max") and not u.get("turret", false) and not u.get("thing", false) and u.get("kind", "") not in ["sharp", "tactical", "rocket"]
+
+
+static func _to_go(b: Node, u: Dictionary) -> int:
+	return b.mission.line.keys().map(func(c): return b._cheb(c, u.cell)).min()
+
+
+## Where he jumps in if all his steps together get him there: he has no time
+## left to shoot then. (-1, -1): they don't, or one move is enough.
+static func leap(b: Node, u: Dictionary, foes: Array) -> Vector2i:
+	var ways: Dictionary = b.reachable(u)
+	var into: Array = ways.keys().filter(func(c): return b.mission.line.has(c))
+	if into.is_empty() or into.any(func(c): return int(ways[c]) <= int(u.move)):
+		return Vector2i(-1, -1)
+	var best := Vector2i(-1, -1)
+	var top := -INF
+	for c: Vector2i in into:
+		# (Beside somebody, so that the next shot can't miss, but not in a heap.)
+		var s := -float(ways[c]) * 0.5
+		for f in foes:
+			if b.trench.joined(c, f.cell):
+				s += 4.0 - 0.5 * b._cheb(c, f.cell)
+		for p in b.alive(u.side):
+			if b._cheb(p.cell, c) <= 1:
+				s -= 3.0
+		if s > top:
+			top = s
+			best = c
+	return best
 
 
 ## What he shoots at once for, percent.
@@ -140,7 +193,10 @@ static func tile(b: Node, u: Dictionary, foes: Array, field: Dictionary, cones: 
 		worth[c] = s + b.mission.taste(u, c)
 	# Nobody worth a shot from here: then he goes on, from cover to cover.
 	var some: Array = worth.keys()
-	if not stays and not startled and int(odds[here]) < FAIR:
+	var over: Array = some.filter(func(c): return b.mission.line.has(c)) if not startled and storms(b, u, stays) else []
+	if not over.is_empty():
+		some = over
+	elif not stays and not startled and int(odds[here]) < FAIR:
 		if _musters(b, u, field):
 			some = some.filter(func(c): return dug.has(c) != wheels and int(field.get(c, 999)) <= int(field.get(here, 999)))
 		for gain in [GAIN, 1] if some.size() == worth.size() else []:

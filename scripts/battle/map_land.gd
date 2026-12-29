@@ -60,7 +60,6 @@ const WORLDS := {
 		"clutter": [["grass", 3200, 0.8, 1.9, "all", "d0f090"], ["broadleaf", 170, 1.0, 2.4, "edge", "c0f0a8"], ["fern", 160, 1.0, 2.2, "edge", "a8e890"], ["stones", 200, 1.0, 3.0, "all", "b8b0a8"]]},
 	"mimban": {"level": 0.24, "stone": 0.2, "settle": 0.8, "boulder": ["rocky_terrain", 12.0, "b4aca0", 0.8], "rock": ["brown_mud_rocks_01", 8.0, "c8bcac", 0.3], "shape": "hills", "high": 12.0,
 		"war": [16, 5, 5], "grow": [["dead_trunk", 12, 0.8, 1.5, "edge", "6a6054"]],
-		"marks": [["puddle", 14, 1.6, 4.4]],
 		"clutter": [["stones", 380, 0.8, 2.6, "all", "7c7264"], ["branch", 90, 0.7, 1.4, "all", "7a6e60"], ["driftwood", 40, 0.8, 1.7, "all", "6e6458"], ["log", 6, 1.0, 1.8, "edge", "6a6054"]]},
 	"christophsis": {"level": 0.32, "stone": 0.4, "rock": ["rocky_terrain", 12.0, "a8b8d8", 0.9], "shape": "ridges", "high": 18.0, "crystals": [30, 5.0, 17.0, 60, 18.0, 62.0],
 		"crystal": ["0c3a66", "8fe4ff", 0.75], "cliffs": [["cliff_boulders", "cliff_strata_a", "cliff_strata_b"], 2, "", 1.25],
