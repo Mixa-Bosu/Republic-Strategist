@@ -1267,7 +1267,7 @@ func _plan_sets(rng: RandomNumberGenerator) -> void:
 		taken.append(Rect2(float(_lz.x) - 12.5, float(_lz.z) - 13.0, float(_lz.edge) - float(_lz.x) + 13.0, 27.0))
 	for o in _outpost:
 		taken.append(Rect2(o.at - o.half - Vector2(1.5, 1.5), o.half * 2.0 + Vector2(3, 3)))
-	var ours: bool = rules != null and rules.mission != null and String(rules.mission.kind) in ["relay", "escort", "hold"]
+	var ours: bool = rules != null and rules.mission != null and String(rules.mission.kind) in ["relay", "escort", "hold", "line"]
 	var pads: Array = _noise.get_meta("pads", [])
 	var own := String(rules.mission.info.get("landmark", "")) if rules != null and rules.mission != null else ""
 	for s in field.sets(ours):
