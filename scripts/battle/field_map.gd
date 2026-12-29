@@ -378,8 +378,11 @@ func _dig_in(how: String, at_y: int) -> void:
 		_keep[c] = true
 		for d in DIRS4:
 			_keep[c + d] = true
-	# (Out in front of the trench that is attacked nobody has anything to hide behind.)
+	# (Out in front of the trench that is attacked nobody has anything to hide
+	# behind, and behind yours nothing is in the way of who comes running.)
 	for y in rows:
+		for x in front[y]:
+			_keep[Vector2i(x, y)] = true
 		for k in range(1, NEAR_LIP):
 			_keep[Vector2i(far[y] - k if attack else front[y] + k, y)] = true
 	# Two covered ways over, and the dry one between them.
@@ -410,17 +413,27 @@ func _note_line(whose: String) -> void:
 
 
 ## Where your men stand in their trench: with the earth in front of them, and
-## open ground behind, for that is where they come running from. The middle
-## first, with a tile between every two for as long as that goes.
+## behind them open ground all the way from where the gunship lands, for that is
+## how they come. The middle first, with a tile between every two for as long
+## as that goes.
 func _fire_steps(x: int, at_y: int) -> Array:
+	var behind := {Vector2i(0, at_y): true}
+	var queue := behind.keys()
+	while not queue.is_empty():
+		var q: Vector2i = queue.pop_front()
+		for d in DIRS4:
+			if _in(q + d) and q.x + d.x < x + 3 and not trench.has(q + d) and not behind.has(q + d):
+				behind[q + d] = true
+				queue.append(q + d)
 	var ours: Array = trench.of("ours").filter(func(c): return c.x >= x)
 	ours.sort_custom(func(a, b): return absi(a.y - at_y) < absi(b.y - at_y))
-	var steps := ours.filter(func(c): return not trench.has(c + Vector2i.RIGHT) and not trench.has(c + Vector2i.LEFT))
+	var run_in := ours.filter(func(c): return behind.has(c + Vector2i.LEFT))
+	var steps := run_in.filter(func(c): return not trench.has(c + Vector2i.RIGHT))
 	var out := []
 	for c in steps:
 		if not out.any(func(o): return (o - c).length() < 2.0):
 			out.append(c)
-	for c in steps + ours:
+	for c in steps + run_in + ours:
 		if not out.has(c):
 			out.append(c)
 	return out
@@ -449,7 +462,7 @@ func _dig_out(y: int) -> Array:
 ## The way back out of yours: to the rear, and off the field at one end of it
 ## (the gunship comes down behind the middle).
 func _dig_back(high: bool) -> void:
-	var y := _rng.randi_range(1, 2) if high else rows - _rng.randi_range(2, 3)
+	var y := 1 if high else rows - 2
 	var x: int = trench.of("ours").filter(func(c): return c.y == y).map(func(c): return c.x).min()
 	while x > 1:
 		x -= 1
