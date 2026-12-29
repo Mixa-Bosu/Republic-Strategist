@@ -395,7 +395,7 @@ static func answer() -> void:
 	s.step = "run"
 	s.part = ""
 	s.erase("ring")
-	for k in ["team_a", "caught", "rigged", "left", "hurt", "down", "kills", "fights", "foes"]:
+	for k in ["team_a", "caught", "rigged", "left", "hurt", "down", "lost", "kills", "fights", "foes"]:
 		s.erase(k)
 
 
@@ -498,6 +498,18 @@ static func book(won: Dictionary, fought: Array) -> void:
 	for t in fought:
 		fights[str(t.uid)] = int(fights.get(str(t.uid), 0)) + 1
 	s.foes = int(s.get("foes", 0)) + int(won.get("foes", 0))
+	# (Whoever has to lie down for it does so at the end: finish(). The dead are
+	# gone now, and the parts that are left go on without them.)
+	for u in won.get("fate", {}):
+		var t := Game.trooper_by_uid(int(u))
+		if t.is_empty():
+			continue
+		if String(won.fate[u]) == "dead":
+			Game.log_fight(t, WORLD, true, int(kills.get(str(u), 0)), true)
+			Downed.book(t, "dead", WORLD)
+			s.get_or_add("lost", []).append(int(u))
+		elif String(won.fate[u]) != "fine":
+			Downed.book(t, "up", WORLD)
 
 
 ## What each of them goes into the next part without ({uid: health}): between
@@ -530,9 +542,10 @@ static func finish() -> Dictionary:
 		# The two who climbed the tower get two more.)
 		Game.award_xp(t, 2 * int(fights.get(str(u), 1)) + k + (2 if a.any(func(x): return is_same(x, t)) else 0), true)
 		Game.log_fight(t, WORLD, true, k, fell)
-		if fell:
-			t.wounded = true
-			t.scarred = true
+		Downed.book(t, "wounded" if fell else "fine", WORLD)
+	for t in Game.fallen:
+		if (s.get("lost", []) as Array).any(func(u): return int(u) == int(t.get("uid", -1))):
+			men.append({"t": t, "army": -3, "kills": int(kills.get(str(int(t.uid)), 0)), "rank": RankRules.step(t), "down": true, "dead": true, "ko": false})
 	s.step = "done"
 	s.part = ""
 	s.ask = "told"
@@ -542,7 +555,7 @@ static func finish() -> Dictionary:
 		Game.add_rel("tessek", 12)
 		s.discs = "open"
 	Beside._met("496")
-	for k in ["men", "r", "team_a", "left", "hurt", "down", "kills", "fights", "ring"]:
+	for k in ["men", "r", "team_a", "left", "hurt", "down", "lost", "kills", "fights", "ring"]:
 		s.erase(k)
 	var lines := [["star", "Jygat held. Array and command hub destroyed"], ["comm", "Intel from the 496th: every %d turns" % SideStories.LINK_TURNS]]
 	return {"won": true, "title": "Jygat held", "place": String(Game.planets.get(WORLD, {}).get("name", "Mygeeto")), "what": "Four parts", "foes": int(s.get("foes", 0)), "foes_left": 0,

@@ -2,6 +2,22 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.243 (Dec 29): Bring a medic
+One rule now for going down, the same in every ground fight: landings, boardings, operations, the fights beside other regiments, Corporal Soi's chapter and Rook's ridge.
+
+- **The first time a man goes down** he bleeds, and somebody has 5 turns (it was 3) to get to him and stabilise him. He goes home wounded. If nobody comes, he dies.
+- **The next time he goes down**, in the same fight or any later one, he is killed on the spot.
+- **With a medic on the team** nobody is killed on the spot: there are always 5 turns, however often a man goes down. The medic counts while he is down himself, but not once he is dead or flown out.
+- **A mark on his record.** Whoever has been wounded once wears an amber plaster on his picture, wherever you see him: the detachment terminal, the lockers, the gunship, the crew records, the squad list in a fight. His page says where: "Wounded before: Christophsis". The mark stays for good, and men wounded in older saves have it already.
+- **Where you pick a team** it says who the medic is. Without one it says so in red, and names the men who would be killed if they went down.
+- **In a fight** the plaster turns red on whoever the next fall would kill.
+- **You are told once in the field**, when your first man drops, and once more by Lance Corporal Cider, on the report after your first wounded man. He has the medic's handbook.
+- **The report** says how a man died: "Down before, no medic" or "Not stabilised in time".
+- **Auto-resolve and automatic boardings** go by the same rule instead of by chance. Hunker's automatic boarding never takes men along who could be killed that way.
+- **Corporal Soi's chapter:** your men can be lost there now. A fight you lose is still played again, and then counts for nobody.
+- **Rook's ridge:** the aid post in the trench counts as a medic. A man you drag into the trench is safe. If one of the men bleeds out, the night is played again. Fewer droids come than before, because there is a clock on every man who goes down.
+- Minks, Rook, Hunker, Chime, whoever still has a story to tell, and men of other regiments are only knocked out, as before. The first fight on Anaxes kills nobody.
+
 ## v0.242 (Dec 29): One on my tail, sir!
 Your wing pilot can get into trouble now, and calls you.
 

@@ -267,7 +267,8 @@ func _row(i: int) -> Button:
 	if not sq.get("spare", false) and not men.is_empty() and not is_same(boss, Game.leader_of(sq)):
 		facts = facts.slice(0, 2)
 		facts.append(["Acting Commander", "%s %s" % [Ranks.info(String(boss.rank)).n, boss.name], false])
-	facts = facts.slice(0, 3)
+	facts = facts.slice(0, 4)
+	b.set_meta("help", TeamStats.CARE)
 	b.custom_minimum_size.y = ROW_H + 16 * maxi(facts.size() - 2, 0)
 	for e in facts:
 		var fact := HBoxContainer.new()
@@ -299,4 +300,5 @@ func _seat(t: Dictionary, px: int) -> Control:
 	seat.tooltip_text = String(t.get("name", ""))
 	seat.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	seat.add_child(HoloHeads.bust(t, px, HoloHeads.BLUE))
+	TeamStats.scar_on(seat, t)
 	return seat

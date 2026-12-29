@@ -3,7 +3,8 @@ extends GlassPane
 ## The detachment down the left side of a ground battle: a blue hologram bust,
 ## his name, his health and the actions he has left. Amber = the one you
 ## command, red = hurt or bleeding, grey = out of the fight, a star = the man
-## who leads them. Click a man to take him over.
+## who leads them, a plaster = he has been down before (red: the next time kills
+## him, there is no medic). Click a man to take him over.
 
 signal picked(u: Dictionary)
 
@@ -24,7 +25,8 @@ func _ready() -> void:
 	add_child(_col)
 
 
-func refresh(men: Array, selected: Dictionary, status: Callable, boss := {}) -> void:
+## medic: is there one with them (Downed)?
+func refresh(men: Array, selected: Dictionary, status: Callable, boss := {}, medic := true) -> void:
 	var sig := ",".join(men.map(func(u): return str(u.t.get("uid", ""))))
 	if sig != _sig:
 		_sig = sig
@@ -44,7 +46,7 @@ func refresh(men: Array, selected: Dictionary, status: Callable, boss := {}) -> 
 		# (The same men in the next fight are new entries: he shows this
 		# fight's health, not what he had left in the last one.)
 		_rows[i].u = men[i]
-		_rows[i].show_state(is_same(men[i], selected), String(status.call(men[i])), not boss.is_empty() and is_same(men[i], boss))
+		_rows[i].show_state(is_same(men[i], selected), String(status.call(men[i])), not boss.is_empty() and is_same(men[i], boss), medic)
 
 
 class _Man extends Button:
@@ -54,6 +56,9 @@ class _Man extends Button:
 	var _status := ""
 	var _lead := false
 	var _star := UITheme.line_tex("star")      # (held here, or it's gone before it is painted)
+	var _plaster := UITheme.line_tex("scar")
+	var _mark: Control
+	var _scar := 0             # 1: down before. 2: and the next time kills him
 
 	func _init(who: Dictionary, h: float) -> void:
 		u = who
@@ -69,16 +74,33 @@ class _Man extends Button:
 		_bust.position = Vector2(5, (h - px) * 0.5)
 		_bust.size = Vector2(px, px)
 		add_child(_bust)
+		_mark = Control.new()      # (a child after the bust, or his shoulder covers it)
+		_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_mark.position = _bust.position + _bust.size - Vector2(8.0, 7.0)
+		_mark.draw.connect(_draw_mark)
+		add_child(_mark)
 
-	func show_state(on: bool, status: String, lead := false) -> void:
+	func _draw_mark() -> void:
+		if _scar > 0:
+			_mark.draw_circle(Vector2.ZERO, 9.0, Color(0.02, 0.1, 0.18, 0.92))
+			_mark.draw_texture_rect(_plaster, Rect2(-7, -7, 14, 14), false, UITheme.ACCENT if _scar == 2 else UITheme.GOLD)
+
+	func show_state(on: bool, status: String, lead := false, medic := true) -> void:
 		_on = on
-		if lead != _lead:
-			_lead = lead
-			tooltip_text = "%s leads" % u.t.name if lead else ""
+		_lead = lead
+		var again: bool = Downed.before(u.t) or u.get("fell", false)
+		_scar = 0 if not again or int(u.hp) <= 0 else (2 if Downed.kills(u.t, medic, true) else 1)
+		var tips := PackedStringArray()
+		if lead:
+			tips.append("%s leads" % u.t.name)
+		if _scar > 0:
+			tips.append("Down before. Next time: %s" % ("killed, no medic" if _scar == 2 else ("%d turns to stabilise" % Downed.TURNS if Downed.can_die(u.t) else "knocked out")))
+		tooltip_text = "\n".join(tips)
 		_status = status
 		disabled = int(u.hp) <= 0
 		_bust.modulate = HoloHeads.DOWN if disabled and _status == "" else (HoloHeads.HURT if int(u.hp) * 5 <= int(u.max_hp) * 2 else HoloHeads.BLUE)
 		queue_redraw()
+		_mark.queue_redraw()
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)

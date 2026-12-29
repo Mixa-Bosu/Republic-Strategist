@@ -590,6 +590,7 @@ func _seat(t: Dictionary, px: int) -> Control:
 	seat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	seat.tooltip_text = String(t.name) + (", wounded" if hurt else "")
 	seat.add_child(HoloHeads.bust(t, px, HoloHeads.HURT if hurt else HoloHeads.BLUE))
+	TeamStats.scar_on(seat, t)
 	return seat
 
 

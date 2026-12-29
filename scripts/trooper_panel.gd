@@ -495,6 +495,13 @@ func _fill_head() -> void:
 			_head.add_child(UITheme.label("Status: in the infirmary", 14, UITheme.GREEN))
 		elif hurt:
 			_head.add_child(UITheme.label("Status: wounded. Needs an infirmary or med bay", 14, UITheme.ACCENT))
+		if Downed.before(t):
+			var scar := HBoxContainer.new()
+			scar.add_theme_constant_override("separation", 7)
+			scar.set_meta("help", TeamStats.scar_help(t))
+			scar.add_child(UITheme.line_icon("scar", 19, UITheme.GOLD))
+			scar.add_child(UITheme.label(TeamStats.scar_words(t), 15, UITheme.GOLD))
+			_head.add_child(scar)
 	var ready := _fill_tab_row()
 	if ready > 0 and _tab == "record":
 		var go := UITheme.call_to(UITheme.icon_button("star", "Pick a perk", func():

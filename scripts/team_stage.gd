@@ -260,7 +260,7 @@ func _ring(at: Vector3, col: Color, w: float) -> void:
 
 
 ## His name at his feet: a star for the leader, his rank, and a red cross if
-## he's hurt.
+## he's hurt, or a plaster if he has been before.
 func _plate(m: Dictionary) -> void:
 	var t: Dictionary = m.t
 	var lead: bool = led and is_same(m, _men[0])
@@ -281,6 +281,8 @@ func _plate(m: Dictionary) -> void:
 	var hurt: bool = t.get("wounded", false)
 	if hurt:
 		pics.append([_icon("med"), 16.0, UITheme.ACCENT])
+	elif Downed.before(t):
+		pics.append([_icon("scar"), 16.0, UITheme.GOLD])
 	# (He's in it, but there's no room for him in a fight.)
 	var stays: bool = stay_aboard.any(func(o): return is_same(o, t))
 	if stays:

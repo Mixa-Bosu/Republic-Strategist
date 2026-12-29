@@ -139,7 +139,7 @@ const TOPICS := [
 		"[b]Class and rank kit[/b]\nButton on the Kit tab: tries on the usual parts\nSergeant and up: pauldron\nPlain armour: holsters from warrant officer, kama from captain, sun visor with comms from major\nBuy all of it, or take it off and pick",
 		"[b]Change a clone[/b]\nLockers: pick a clone, click a part\nKit tab: all other parts\nPart with a price: he tries it on, then Buy or Take off\nStory clones: always 77th Expeditionary Fleet",
 		"[b]Change a company[/b]\nRegiment button in the list\nAuto: from the tracker unit name, else plain",
-		"[b]Who can die[/b]\nNever: Minks, Rook, Hunker, Chime\nNot yet: clones with a handbook or story still to give\nEveryone else: yes",
+		"[b]Who can die[/b]\nNever: Minks, Rook, Hunker, Chime\nNot yet: clones with a handbook or story still to give\nOther regiments' soldiers: no, only knocked out\nEveryone else: yes, see Wounds and the fallen",
 	]],
 	["High Command", "Directives", [
 		"[b]Contacts[/b]\n[color=#d64545]General Cross[/color]: army\n[color=#4f9ae8]Commodore Tallis[/color]: navy\nButton: High Command, amber when a directive is ready",
@@ -180,7 +180,7 @@ const TOPICS := [
 		"[b]Terminals, pick one[/b]\nIntel: +25% on the nearest Separatist world\nDoors: open all or lock all\nCameras: all droids visible until the end of your next turn\nRadio: distress calls blocked\nLights: off\nTurret: off, or yours (Signaller)",
 		"[b]Droid buildings[/b]\nVault: loot or a captured clone\nFreed clone: joins the squad, or the reserves if it's full. Tracker campaign: goes home, +120 credits\nTurret: can't move, not counted as a hostile to destroy",
 		"[b]Class abilities[/b]\nInfantry: thermal detonator, 3x3\nOrdnance: 2 detonators, or 2 RPS-6 rockets with the launcher on his back\nHeavy: Suppressing Fire\nMedic: medkit, 3 uses\nARF: mark (+15 aim and crit), sprint\nSniper: sidearm, sprint\nSignaller: +1 action for a clone\nMilitary Police: stun shot, shield\nBARC: sprint\nPilot: LAAT strafing run",
-		"[b]Bleeding out[/b]\nTime: 3 turns\nStabilise: interact, next to him. Result: wounded\nDrag: up to 2 tiles, into cover\nTime over: dead (first time with a medic standing: wounded)\nBattle over: everyone still bleeding survives",
+		"[b]Going down[/b]\nFirst time: bleeding, 5 turns to stabilise\nEvery time after that, in any battle: killed\nWith a medic on the team: bleeding, 5 turns, every time\nStabilise: interact, next to him. Result: wounded\nDrag: up to 2 tiles, into cover\nTime over: killed, medic or not\nBattle over: everyone still bleeding survives",
 		"[b]XP[/b]\nBattle: 1. Victory: 1. Kill: 1\nXP for each rank: see Ranks and leaders",
 	]],
 	["Base raids", "Three jobs, one to three detachments", [
@@ -218,8 +218,11 @@ const TOPICS := [
 		"[b]Effects on the next job[/b]\nBridge secured without alarm: support, streets unaware\nBridge secured, alarm raised: support, streets alerted\nBridge destroyed: no support, streets alerted, reinforcements in round 1\nTanks destroyed fast: command post unaware\nTanks destroyed late: command post alerted, reinforcements in round 1\nStreets lost: 1 droid tank at the command post, reinforcements in round 1",
 	]],
 	["Wounds and the fallen", "Infirmary, med bay, KIA", [
-		"[b]Fought by you[/b]\nDown: bleeding out, 3 turns (see Ground battles)",
-		"[b]Auto-resolve[/b]\nFirst time down: wounded\nWounded before: 15% death after a win, 35% after a loss. Medic standing: half",
+		"[b]Going down[/b]\nFirst time: 5 turns to stabilise, then wounded. Nobody comes: killed\nDown again, same battle or any later one: killed\nMedic on the team: 5 turns to stabilise, every time",
+		"[b]Medic[/b]\nCounts: any medic in the battle, also while down himself\nTrain one: ask Cider for his handbook, hand it in to Vale, then the lockers",
+		"[b]Wounded before[/b]\nMark: amber plaster on his picture, line on his page\nStays for good. Any wound counts\nPicking a team: \"Killed If Down\" lists them when no medic goes along",
+		"[b]Auto-resolve, automatic boardings[/b]\nFirst time down: wounded\nWounded before: killed. Medic on the team: wounded",
+		"[b]Shot down in a fighter[/b]\nFirst time: wounded\nWounded before: 15% killed after a win, 35% after a loss. Ship med bay: half",
 		"[b]Healing[/b]\nInfirmary or ship med bay",
 		"[b]Fallen[/b]\nListed in the Armoury. Story clones mourn for 2 days",
 	]],

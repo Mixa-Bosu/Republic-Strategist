@@ -555,7 +555,11 @@ func _service(id: String) -> void:
 	grid.add_theme_constant_override("h_separation", 40)
 	grid.add_theme_constant_override("v_separation", 0)
 	_list.add_child(grid)
-	for row in [["Fights", str(int(rec.fought))], ["Won", str(int(rec.won))], ["Kills", str(int(rec.kills))], ["First fight", String(rec.first)]]:
+	var rows := [["Fights", str(int(rec.fought))], ["Won", str(int(rec.won))], ["Kills", str(int(rec.kills))], ["First fight", String(rec.first)]]
+	if Downed.before(t):
+		var words := TeamStats.scar_words(t)
+		rows.append(["Wounded before", words.get_slice(": ", 1) if ": " in words else "Yes"])
+	for row in rows:
 		grid.add_child(UITheme.label(row[0], 16, UITheme.MUTED))
 		grid.add_child(UITheme.label(row[1], 16))
 

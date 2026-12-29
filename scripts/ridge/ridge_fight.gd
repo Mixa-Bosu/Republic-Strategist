@@ -16,9 +16,11 @@ extends Mission
 ##
 ##   battle.start_ridge({"trench": [soldiers, Rook the first], "holes": [six soldiers], "hurt": {uid: health he lacks}})
 ##   ... battle.finished says "ridge", and RidgeFight.out holds {"how": "won" | "lost", "why", "hurt", "down": [uid],
-##   "kills": {uid: n}, "rounds", "foes" (droids down), "back" (how many of the six), "talks", "listens"}
+##   "fate": {uid: Downed.fate}, "kills": {uid: n}, "rounds", "foes" (droids down), "back" (how many of the six), "talks", "listens"}
 ##
-## Nobody is killed in here: whoever goes down is out, and has to be fetched.
+## Whoever goes down bleeds (battle.gd). There is an aid post in the trench: it
+## counts as the medic, and a man who lies in the trench is seen to. One of the
+## six dead: the night is lost, and played again.
 
 const PID := "ridge"
 const WORLD := "mimban"
@@ -45,10 +47,10 @@ const FULL := 6                # that many out, that many back
 ## you hold and the ones that come after, what it does to their aim, and how much
 ## more your men can take.
 const HARD := {
-	"acolyte": {"first": 4, "waves": [2, 2, 2, 3, 2], "late": [2, 2], "aim": -10, "tough": 3},
-	"warrior": {"first": 5, "waves": [2, 2, 3, 2, 2], "late": [2, 2], "aim": -7, "tough": 2},
-	"master": {"first": 5, "waves": [2, 3, 2, 3, 2], "late": [2, 2], "aim": -5, "tough": 2},
-	"lord": {"first": 5, "waves": [3, 3, 3, 3, 2], "late": [2, 2], "aim": -3, "tough": 2},
+	"acolyte": {"first": 4, "waves": [2, 1, 2, 1, 1], "late": [1], "aim": -14, "tough": 4},
+	"warrior": {"first": 5, "waves": [2, 1, 2, 1, 2], "late": [1], "aim": -7, "tough": 3},
+	"master": {"first": 5, "waves": [2, 2, 2, 1, 2], "late": [1], "aim": -5, "tough": 3},
+	"lord": {"first": 5, "waves": [2, 2, 3, 2, 2], "late": [2], "aim": -3, "tough": 3},
 }
 const KINDS_IN := ["OOM", "B1", "B1", "B2", "B1", "B1", "BX", "B1", "B2", "B1"]
 
@@ -421,7 +423,7 @@ func new_round() -> float:
 		_say(rook, "All holes. Come home." if not six().is_empty() else "", 0.5)
 		if _shown():
 			Sfx.play("goal_done")
-			b.hud.lesson("Recall: all six men back to the trench. Holes move on Talk only. Man down: drag to the trench.")
+			b.hud.lesson("Recall: all six men back to the trench. Holes move on Talk only. Man down: stabilise, then drag to the trench.")
 	return 0.0
 
 
@@ -447,7 +449,7 @@ func _shown() -> bool:
 func _outcome() -> String:
 	if over != "":
 		return over
-	if not rook.is_empty() and int(rook.hp) <= 0 or b.fighters(REP).is_empty():
+	if not rook.is_empty() and int(rook.hp) <= 0 or b.fighters(REP).is_empty() or six().any(_dead):
 		return CIS
 	if back() >= six().size():
 		return REP
@@ -457,11 +459,21 @@ func _outcome() -> String:
 
 
 func result() -> String:
+	b._bleed_sweep()
 	for u in men:
-		if int(u.hp) <= 0 and not u.has("down"):
-			u.down = {"turns": 0, "stable": true, "out": ""}
+		if b.bleeding(u) and is_back(u):
+			u.down.stable = true
+			b._log_msg("[color=#7dff9a]%s: at the aid post[/color]" % u.t.name)
 	_counts()
 	return _outcome()
+
+
+func _dead(u: Dictionary) -> bool:
+	return String(u.get("down", {}).get("out", "")) == "dead"
+
+
+func aid_post() -> bool:
+	return true
 
 
 ## Rook counts them in.
@@ -480,6 +492,8 @@ func _counts() -> void:
 func last_word(winner: String) -> String:
 	if winner == REP:
 		return String(info.won) if back() >= six().size() else "Ridge held"
+	if six().any(_dead):
+		return "Man lost"
 	return "Rook is down" if not rook.is_empty() and int(rook.hp) <= 0 else String(info.lost)
 
 
@@ -716,12 +730,13 @@ func wrap_up(winner: String) -> void:
 	b._log_msg("[b]%s[/b]" % last_word(winner))
 	b._bleed_stops()
 	var won := winner == REP
-	out = {"how": "won" if won else "lost", "why": "" if won else last_word(winner), "hurt": {}, "down": [], "kills": {}, "rounds": int(b.round_no),
+	out = {"how": "won" if won else "lost", "why": "" if won else last_word(winner), "hurt": {}, "down": [], "fate": {}, "kills": {}, "rounds": int(b.round_no),
 		"foes": b.units.filter(func(u): return u.side == CIS and int(u.hp) <= 0).size(), "back": back(), "talks": talks, "listens": listens}
 	for u in men:
 		var id: Variant = u.t.get("uid", 0)
 		out.hurt[id] = maxi(0, int(u.max_hp) - maxi(0, int(u.hp))) if not b._lifted(u) else 0
 		out.kills[id] = int(u.get("kills", 0))
+		out.fate[id] = Downed.fate(u)
 		if int(u.hp) <= 0 and not b._lifted(u):
 			out.down.append(id)
 	b._refresh_ui()

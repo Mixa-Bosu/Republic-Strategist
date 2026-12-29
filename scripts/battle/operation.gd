@@ -755,7 +755,6 @@ static func job_done(b, winner: String) -> void:
 			_note(u.t, int(u.hp), int(u.max_hp))
 			kits += maxi(0, int(u.get("left", {}).get("medkit", 0)))
 	j.kits = kits
-	j.guard = b.units.any(func(u): return u.side == REP and b._perk(u, "medic_guardian")) and not b._guard_used
 	var fell: Array = b.units.filter(func(u): return u.side == CIS and u.hp <= 0 and int(u.army) >= 0).map(func(u): return u.t)
 	if not live.hush:
 		live.strikes = int(b.strikes)
@@ -790,7 +789,7 @@ static func _settle(j: Dictionary, went: String, up: Array, fell: Array, report:
 	if not live.test:
 		# (The ones who weren't on this job haven't come to any harm.)
 		var away: Array = j.sq.troopers.filter(func(t): return not j.men.any(func(m): return is_same(m, t)))
-		Game.squad_home(int(j.army), j.sq, up + away, went != "lost", live.pid, j.get("guard", false))
+		Game.squad_home(int(j.army), j.sq, up + away, Downed.medic_in(j.men + _helpers()), live.pid)
 		Game.droids_gone(live.pid, fell)
 	for m in report.get("men", []):
 		_add_up(m)

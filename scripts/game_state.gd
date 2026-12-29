@@ -2331,9 +2331,9 @@ func _ai_weakest_world() -> String:
 
 # ================================================================ battles
 
-## Apply a battle result. survivors: army id -> Array of trooper dicts still standing.
-## Your troopers who fell are wounded, not lost: patch them up in an Infirmary.
-## Droids that fall are scrap.
+## Apply a battle result. survivors: army id -> Array of trooper dicts still standing,
+## and "_booked" when battle.gd has written down already how your men came out of it.
+## Your troopers who fell: Downed.toll. Droids that fall are scrap.
 func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> void:
 	if String(planets.get(planet_id, {}).get("owner", "")) == REPUBLIC:
 		landing_choice.erase(planet_id)      # (picked for this fight, not for every one on a world of yours)
@@ -2343,7 +2343,10 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 		for t in alive:
 			keep[t.uid] = true
 		if a.faction == REPUBLIC:
-			_toll(a, a.squads, alive, winner == REPUBLIC, survivors.get("_guard", {}).has(a.id), planet_id)
+			if not survivors.has("_booked"):
+				for s in a.squads.duplicate():
+					var men: Array = s.troopers
+					Downed.toll(men, alive, Downed.medic_in(men), planet_id)
 			a.squads = a.squads.filter(func(s): return not s.troopers.is_empty())
 		else:
 			for s in a.squads:
@@ -2367,43 +2370,11 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 	changed.emit()
 
 
-## Who went down in a ground fight: everybody in these squads who isn't in
-## `alive` and wasn't hurt already. Downed clones are mostly just wounded. Some
-## don't make it. A medic still standing halves the odds.
-func _toll(a: Dictionary, squads: Array, alive: Array, won_here: bool, guard: bool, planet_id: String) -> void:
-	var keep := {}
-	for t in alive:
-		keep[t.uid] = true
-	var medic := alive.any(func(t): return "medic" in String(t.get("role", "")).to_lower() and not t.get("wounded", false))
-	var odds := (KIA_WON if won_here else KIA_LOST) * (0.5 if medic else 1.0) * (0.7 if not a.is_empty() and Officers.bonus(a, "careful") > 0 else 1.0)
-	var dead := []
-	for s in squads:
-		for t in s.troopers:
-			if keep.has(t.uid) or t.get("wounded", false):
-				continue   # stood, or was already hurt and sat it out
-			# The first time a clone goes down he's always just wounded. Only a
-			# clone who's been wounded before can die.
-			if not t.get("hero", false) and not Cast.safe(t) and t.get("scarred", false) and randf() < odds:
-				if guard:
-					# Medic perk "Not on My Watch": the first one is saved.
-					guard = false
-					t.wounded = true
-					message.emit("%s survived (medic aboard)" % t.name)
-					continue
-				dead.append([s, t])
-			else:
-				t.wounded = true
-				t.scarred = true
-	for d in dead:
-		d[0].troopers.erase(d[1])
-		_killed(d[1], planet_id)
-
-
 ## One detachment comes back from its job in a mission with several
 ## (Operation): the same rule for the men who went down, for this team alone.
-func squad_home(army_id: int, sq: Dictionary, up: Array, won_here: bool, planet_id: String, guard := false) -> void:
+func squad_home(army_id: int, sq: Dictionary, up: Array, with_medic: bool, planet_id: String) -> void:
+	Downed.toll(sq.troopers, up, with_medic, planet_id)
 	var a := army_by_id(army_id)
-	_toll(a, [sq], up, won_here, guard, planet_id)
 	if not a.is_empty():
 		a.squads = a.squads.filter(func(s): return not s.troopers.is_empty())
 	changed.emit()
@@ -2478,15 +2449,14 @@ func battle_spoils(pid: String, spoils: Dictionary, rescued: Array, army_id: int
 	changed.emit()
 
 
-## How likely a downed clone is killed rather than wounded (only once he's
-## been wounded before: the first time is always just a wound).
+## How likely a pilot who is shot down is killed rather than wounded (only once
+## he's been wounded before: the first time is always just a wound).
 const KIA_WON := 0.15
 const KIA_LOST := 0.35
 
 
-## A clone bled out on the field with nobody reaching him in time (ground
-## battles): off his squad and onto the memorial, before the usual rule looks at
-## who else went down.
+## A clone killed in a ground fight (Downed.book): off his squad and onto the
+## memorial.
 func bled_out(t: Dictionary, planet_id: String) -> void:
 	if Cast.safe(t):   # (nothing kills a [C])
 		t.wounded = true
@@ -3874,8 +3844,8 @@ func wing_callsign_check(a: Dictionary) -> String:
 	return w.callsign
 
 
-## After a battle: the pilots who flew earn XP, and the ground rule applies
-## to anyone shot down: the first time he's only wounded, after that he can die
+## After a battle: the pilots who flew earn XP. Anyone shot down is only wounded
+## the first time, after that he can die
 ## (15% won / 35% lost, halved with a med bay aboard).
 ## shot = the share of the squadron's craft that were lost. Returns lines
 ## for the result panel.
@@ -5342,7 +5312,8 @@ func _run_prizes() -> void:
 			continue
 		if eco.get("prize_board", false) and not d.get("auto_tried", false):
 			d.auto_tried = true
-			var parties := prize_parties(pid)
+			# (Nobody goes on a standing order who would be killed if he goes down.)
+			var parties := prize_parties(pid).filter(func(p): return Downed.at_risk(prize_men(d, p.squad)).is_empty())
 			if not parties.is_empty() and float(prize_odds(d, parties[0].squad).take) >= PRIZE_AUTO_ODDS:
 				board_prize_dice(d, parties[0].army, parties[0].squad, true)
 				continue
@@ -5402,30 +5373,14 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 	var pname: String = planets[pid].name
 	var title := prize_title(d)
 	var taken: bool = res.get("taken", false)
-	# ---- the men (same rule as on the ground: wounded first, then the odds)
-	var medic := false
-	for t in sq.troopers:
-		medic = medic or (standing.has(t.uid) and "medic" in String(t.get("role", "")).to_lower() and not t.get("wounded", false))
-	var odds := (KIA_WON if taken else KIA_LOST) * (0.5 if medic else 1.0)
-	var hurt := 0
-	var dead := []
-	for t in sq.troopers:
-		if standing.has(t.uid) or t.get("wounded", false):
-			continue
-		if not t.get("hero", false) and not Cast.safe(t) and t.get("scarred", false) and randf() < odds:
-			dead.append(t)
-		else:
-			t.wounded = true
-			t.scarred = true
-			hurt += 1
-	for t in dead:
-		sq.troopers.erase(t)
-		_killed(t, "ship:the " + String(d.name))
+	# ---- the men (battle.gd has seen to them already if it was fought on her deck)
+	var toll := {"hurt": [], "dead": []}
+	if res.get("dice", false):
+		toll = Downed.toll(sq.troopers, sq.troopers.filter(func(t): return standing.has(t.uid)), Downed.medic_in(prize_men(d, sq)), "ship:the " + String(d.name))
 	if a.has("squads"):
 		a.squads = a.squads.filter(func(s): return not s.troopers.is_empty())
-	# (Whoever bled on her deck has been seen to already: battle.gd's _bleed_resolve.)
-	hurt += int(res.get("hurt", 0))
-	var lost := dead.size() + int(res.get("dead", 0))
+	var hurt: int = toll.hurt.size() + int(res.get("hurt", 0))
+	var lost: int = toll.dead.size() + int(res.get("dead", 0))
 	if hurt > 0 or lost > 0:
 		lines.append("Wounded: %d%s" % [hurt, ", killed: %d" % lost if lost > 0 else ""])
 	# ---- their leader

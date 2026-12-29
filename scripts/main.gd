@@ -1137,6 +1137,8 @@ func _next_battle_text(pid: String) -> void:
 	var title := String(job.title)
 	_prompt_text.text = "Mission: %s\nLocation: %s\n%s\nSquad size: %d\nHostiles: %s%s%s" % [title, Game.planets[pid].name, Mission.brief(job, "\n"), rep,
 		str(foes) if Game.knows_ground(pid) else "Unknown", " (Hutt enforcers)" if hutts else "", "\nPlanet guns: %d" % guns if guns > 0 else ""]
+	for l in TeamStats.care(Game.landing_team(field).slice(0, rep)):
+		_prompt_text.text += "\n%s: %s" % [l[0], l[1]]
 	_prompt_plan.visible = _op_here(pid) and not down
 	# Do they know?
 	var known := Mission.expected(pid)
@@ -1465,19 +1467,8 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 			ridge_run.fought(winner == Game.REPUBLIC)
 		return
 	if pid == "relief":
-		# Beside another regiment: the ground rule for the men who went down
-		# (wounded, as aboard ship), then the story.
+		# Beside another regiment: what comes of it for the story.
 		var reg := String(battle.relief.get("reg", "496"))
-		var ra := Game.army_by_id(int(battle.relief.get("army", -1)))
-		if not ra.is_empty():
-			var up := {}
-			for t in survivors.get(ra.id, []):
-				up[t.uid] = true
-			for sq in ra.squads:
-				if String(sq.name) == String(battle.relief.get("squad", "")):
-					for t in sq.troopers:
-						if not up.has(t.uid):
-							t.wounded = true
 		var job: Dictionary = battle.relief.get("job", {})
 		battle.relief = {}
 		var more := []
@@ -1509,15 +1500,6 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		return
 	if pid == "boarding":
 		var e: Dictionary = battle.boarding
-		var a := Game.army_by_id(e.get("army_id", -1))
-		if not a.is_empty():
-			var keep := {}
-			for t in survivors.get(a.id, []):
-				keep[t.uid] = true
-			for sq in a.squads:
-				for t in sq.troopers:
-					if not keep.has(t.uid):
-						t.wounded = true
 		Game.finish_boarding(e, winner == Game.REPUBLIC)
 		battle.boarding = {}
 		room.visible = true

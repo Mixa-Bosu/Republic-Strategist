@@ -277,7 +277,14 @@ static func ground(r: Dictionary) -> Dictionary:
 		sub += ". Hostiles left: %d %s" % [int(r.foes_left), foe]
 	return {"won": r.won, "title": String(r.get("title", "")) if String(r.get("title", "")) != "" else ("Victory on %s" if r.won else "Defeat on %s") % r.place, "sub": sub,
 		"stats": [[int(r.foes), "%s destroyed" % foe.capitalize() if r.get("droids", true) else "Enemies defeated", UITheme.TEXT]] + _toll(c),
-		"rows": rows, "gains": gains, "next": next, "say": Debrief.ground(r, rows) if not Game.cast_dead("minks") else ""}
+		"rows": rows, "gains": gains, "next": next}.merged(_said(Debrief.ground(r, rows) if not Game.cast_dead("minks") else "", "minks", rows, r.get("test", false)))
+
+
+## Who has the last word on it: whoever usually does, or Cider, the first time
+## one of yours comes back wounded.
+static func _said(words: String, who: String, rows: Array, test := false) -> Dictionary:
+	var care := "" if test else Debrief.care(rows)
+	return {"say": words, "who": who} if care == "" else {"say": care, "who": "pike", "radio": false}
 
 
 ## A crippled ship was boarded, on her deck or by the dice; read after
@@ -309,8 +316,8 @@ static func prize(r: Dictionary, d: Dictionary, taken: bool, squad: String, line
 	var place := String(Game.planets[d.pid].name)
 	return {"won": taken, "title": ("Captured: %s" if taken else "Boarding failed: %s") % String(d.name),
 		"sub": "%s, over %s%s" % [squad, place, ", " + _rounds(int(r.rounds)) if fought and int(r.get("rounds", 0)) > 0 else ""],
-		"stats": stats + _toll(c), "rows": c.rows, "gains": gains, "next": "",
-		"say": Debrief.prize(taken, c.rows, leader, String(d.get("leader", {}).get("name", ""))) if Debrief.flier() != "" else "", "who": Debrief.flier(), "radio": true}
+		"stats": stats + _toll(c), "rows": c.rows, "gains": gains, "next": "", "radio": true}.merged(
+			_said(Debrief.prize(taken, c.rows, leader, String(d.get("leader", {}).get("name", ""))) if Debrief.flier() != "" else "", Debrief.flier(), c.rows), true)
 
 
 ## Salvage crews stripped a crippled ship from outside. got: Game.strip_value.
@@ -361,6 +368,7 @@ static func _men(men: Array) -> Dictionary:
 		if m.get("dead", false) or Game.fallen.any(func(f): return is_same(f, t)):
 			row.status = "Killed"
 			row.tone = UITheme.ACCENT
+			row.note = String({"again": "Down before, no medic", "bled": "Not stabilised in time"}.get(m.get("how", t.get("fell", {}).get("how", "")), ""))
 			dead += 1
 		elif m.get("ko", false) and m.get("down", false):
 			row.status = "Knocked out"
@@ -371,7 +379,7 @@ static func _men(men: Array) -> Dictionary:
 			hurt += 1
 		else:
 			fit += 1
-		if RankRules.step(t) != String(m.rank):
+		if row.status != "Killed" and RankRules.step(t) != String(m.rank):
 			row.note = "Now %s" % Game.rank_info(String(t.rank)).n
 			if String(m.rank) == Ranks.UNASSIGNED and String(t.rank) == "private":
 				row.note = "Joined: %s" % Regiments.title(Regiments.HOME)

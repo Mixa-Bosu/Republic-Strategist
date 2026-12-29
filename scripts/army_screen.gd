@@ -647,6 +647,10 @@ func _man_row(t: Dictionary, a: Dictionary) -> Button:
 		e.clip_text = true
 		e.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		col.add_child(e)
+	if TeamStats.scar(t) != null and not hurt:
+		var scar := TeamStats.scar(t, 17)
+		scar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(scar)
 	if Ranks.icon(String(t.get("rank", "private"))) != null:
 		row.add_child(Ranks.badge(String(t.rank), 22))
 	row.add_child(UITheme.line_icon("swap" if swap else ("lock" if full else "plus"), 18, UITheme.GOLD if swap else (UITheme.MUTED if full else UITheme.BLUE)))
@@ -700,6 +704,15 @@ func _fill_bar() -> void:
 	if Ranks.icon(String(t.rank)) != null:
 		top.add_child(Ranks.badge(String(t.rank), 22))
 	top.add_child(UITheme.title(String(t.name), 20))
+	if Downed.before(t):
+		var mark := TeamStats.scar(t, 17)
+		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(mark)
+		var words := UITheme.label(TeamStats.scar_words(t), 15, UITheme.GOLD)
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		words.mouse_filter = Control.MOUSE_FILTER_STOP
+		words.set_meta("help", TeamStats.scar_help(t))
+		top.add_child(words)
 	var rec := Game.record_of(t)
 	var did := _job(t)
 	if int(rec.fought) > 0:

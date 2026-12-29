@@ -219,7 +219,10 @@ func _args() -> Dictionary:
 				two = up
 			Soi.state().left = left
 		return {"team": Soi.packed(two), "left": left.size()}
-	var all := Soi.everybody()
+	var all: Array = Soi.everybody()
+	if all.is_empty():
+		all = Beside.men("496")            # (none of yours left)
+		return {"gunner": all[0], "men": all.slice(1)}
 	return {"gunner": all[0], "men": Beside.men("496") + all.slice(1)}
 
 

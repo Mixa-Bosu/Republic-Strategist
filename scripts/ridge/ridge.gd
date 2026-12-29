@@ -308,6 +308,7 @@ static func finish_night() -> Dictionary:
 	var out: Dictionary = s.get("out", {})
 	var down: Array = out.get("down", [])
 	var kills: Dictionary = out.get("kills", {})
+	var fate: Dictionary = out.get("fate", {})
 	var rows := []
 	var t2 := teams()
 	for t in t2.trench + t2.holes:
@@ -320,9 +321,8 @@ static func finish_night() -> Dictionary:
 		# (As after any fight: one for being there, one for the win, one for each droid.)
 		Game.award_xp(t, 2 + k, true)
 		Game.log_fight(t, WORLD, true, k, fell)
-		if fell:
-			t.wounded = true
-			t.scarred = true
+		var how := String(fate.get(u, fate.get(str(u), "fine")))
+		Downed.book(t, "wounded" if fell and how != "dead" else how, WORLD)
 	var card := {"kind": "ridge", "won": true, "title": "Ridge held", "place": String(Game.planets.get(WORLD, {}).get("name", "Mimban")), "what": TITLE, "foes": int(out.get("foes", 0)),
 		"foes_left": 0, "droids": true, "men": rows, "freed": [], "lines": [["star", "Men out: 6. Men back: 6"]]}
 	for k in ["part", "men", "out"]:

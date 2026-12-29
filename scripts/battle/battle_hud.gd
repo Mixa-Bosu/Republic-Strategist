@@ -72,6 +72,7 @@ var _sky: Label
 var _set: RidgeRadio             # the field radio on the ridge (RidgeFight)
 var _strike: Button
 var _auto: Button
+var told := ""                 # what the lesson box says
 var _leave: Button
 var _leave_asked := false         # pressed once: it says what that costs
 var _end: Button
@@ -485,8 +486,17 @@ func place() -> String:
 	return _goal_place.text
 
 
-## A lesson in the tutorial ("" = none).
+## For the auto-resolve button: who would be killed if he went down.
+func _risk() -> String:
+	if Downed.medic(battle):
+		return ""
+	var who: Array = battle.alive(Game.REPUBLIC).filter(func(u): return battle._bleeds(u) and Downed.kills(u.t, false, u.get("fell", false))).map(func(u): return String(u.t.name))
+	return "" if who.is_empty() else "\nMedic: None\nKilled If Down: " + ", ".join(who)
+
+
+## A lesson in the box at the top ("" = none).
 func lesson(text: String) -> void:
+	told = text
 	_hint.visible = text != ""
 	Speech.caption(_hint_label, text)
 
@@ -587,7 +597,7 @@ func refresh() -> void:
 	_fill_turn(act)
 	var men: Array = battle.units.filter(func(w): return w.side == Game.REPUBLIC and not w.get("holding", false))      # (nobody you can't give orders to)
 	squad.position = Vector2(EDGE, _goal.position.y + _goal.size.y + 20.0)
-	squad.refresh(men, u, _man_status, battle.chain.boss)
+	squad.refresh(men, u, _man_status, battle.chain.boss, Downed.medic(battle))
 	squad.visible = not aimed
 	tags.work_out(act)
 	_acts.visible = not aimed and mine and not u.is_empty()
@@ -741,7 +751,7 @@ func _fill_turn(_act_now: bool) -> void:
 	_leave.tooltip_text = "Leave the prisoner behind. Mission: lost." if stay else "Leave the ship. Squad and captives get out. Ship: lost."
 	_leave.disabled = not free
 	_auto.disabled = battle.busy or battle.by_hand() or VetLanding.by_hand(battle)
-	_auto.tooltip_text = "Not on your first boarding" if battle.by_hand() else ("Not in this fight" if VetLanding.by_hand(battle) else "Finish the battle automatically")
+	_auto.tooltip_text = "Not on your first boarding" if battle.by_hand() else ("Not in this fight" if VetLanding.by_hand(battle) else "Finish the battle automatically" + _risk())
 	_end.disabled = not free
 
 

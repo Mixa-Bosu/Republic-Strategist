@@ -54,11 +54,83 @@ static func lines(sq: Dictionary, room := 0) -> Array:
 		out.append(["Detachment Commander", commander(sq), Game.leader_of(sq).get("wounded", false)])
 	var hurt: int = (sq.get("troopers", []) as Array).size() - fit(sq)
 	out.append(["Fit For Duty" if sq.get("spare", false) and room <= 0 else "Squad Size", soldiers(sq, room), short(sq, room)])
+	if not sq.get("spare", false) or room > 0:
+		out.append_array(care(going(sq, room)))
 	if waiting(sq, room) > 0:
 		out.append(["Waiting Aboard", str(waiting(sq, room)), false])
 	if hurt > 0:
 		out.append(["Wounded", str(hurt), true])
 	return out
+
+
+## The ones who would go down now: fit, and as many as there's room for.
+static func going(sq: Dictionary, room := 0) -> Array:
+	var men := (sq.get("troopers", []) as Array).filter(func(t): return not t.get("wounded", false))
+	men.sort_custom(TeamSize.before)
+	return men.slice(0, _room(room))
+
+
+## Is there a medic with them, and who would be killed if he went down, because
+## there isn't (Downed)? Lines like lines().
+static func care(men: Array) -> Array:
+	if men.is_empty():
+		return []
+	var medics := men.filter(func(t): return Classes.of(t) == "medic").map(func(t): return String(t.name))
+	var risk := Downed.at_risk(men).map(func(t): return String(t.name))
+	var out := [["Medic", ", ".join(medics) if not medics.is_empty() else "None", not risk.is_empty()]]
+	if not risk.is_empty():
+		out.append(["Killed If Down", ", ".join(risk.slice(0, 3)) + (", +%d" % (risk.size() - 3) if risk.size() > 3 else ""), true])
+	return out
+
+
+## The same in one line, where there is no room for two: [words, bad news].
+static func care_line(men: Array) -> Array:
+	var all := care(men)
+	if all.size() > 1:
+		return ["No medic, killed if down: %s" % all[1][1], true]
+	return ["%s: %s" % [all[0][0], all[0][1]], false] if not all.is_empty() else ["", false]
+
+
+## The rule behind it, for a right click.
+const CARE := "First time down: %d turns to stabilise\nDown again: killed. With a medic on the team: %d turns, every time" % [Downed.TURNS, Downed.TURNS]
+
+
+## The mark of a man who has been wounded before, for a list. null: he hasn't.
+static func scar(t: Dictionary, px := 15) -> Control:
+	if not Downed.before(t) or t.has("fell"):
+		return null
+	var pic := UITheme.line_icon("scar", px, UITheme.GOLD)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pic
+
+
+## That mark on the corner of a picture (a PanelContainer).
+static func scar_on(seat: PanelContainer, t: Dictionary) -> void:
+	var pic := scar(t, 14)
+	if pic == null:
+		return
+	var disc := PanelContainer.new()
+	disc.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.1, 0.18, 0.94), Color.TRANSPARENT, 9, 2))
+	disc.size_flags_horizontal = Control.SIZE_SHRINK_END
+	disc.size_flags_vertical = Control.SIZE_SHRINK_END
+	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	disc.add_child(pic)
+	seat.add_child(disc)
+
+
+## The same with words, for his own page: "Wounded before: Geonosis".
+static func scar_words(t: Dictionary) -> String:
+	if not Downed.before(t):
+		return ""
+	var where := []
+	for f in t.get("battles", []):
+		if f.get("hurt", false) and not f.get("kia", false) and not String(f.p) in where:
+			where.append(String(f.p))
+	return "Wounded before" + (": " + ", ".join(where.slice(-2)) if not where.is_empty() else "")
+
+
+static func scar_help(t: Dictionary) -> String:
+	return "Down again: killed. With a medic on the team: %d turns to stabilise" % Downed.TURNS if Downed.can_die(t) else "Down again: knocked out. Can't be killed"
 
 
 ## How big a detachment can be, and the way to more, for the screen where you
@@ -96,5 +168,9 @@ static func block(sq: Dictionary, px := 16, centred := false, full := false) -> 
 			row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(UITheme.label("%s:" % e[0], px, UITheme.MUTED))
 		row.add_child(UITheme.label(String(e[1]), px, UITheme.ACCENT if e[2] else UITheme.TEXT))
+		if String(e[0]) in ["Medic", "Killed If Down"]:
+			for l: Label in row.get_children():
+				l.mouse_filter = Control.MOUSE_FILTER_STOP
+				l.set_meta("help", CARE)
 		col.add_child(row)
 	return col

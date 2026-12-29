@@ -164,6 +164,23 @@ static func ground(r: Dictionary, rows: Array) -> String:
 	return pick.pick_random().call()
 
 
+## Cider, the first time one of yours comes back wounded who can die (Downed):
+## what it means, and where medics come from. "" = not now. Said once.
+const CARE := {
+	"book": "{name} will be up again, sir. Next time he goes down he's gone, unless there's a medic with him. Ask me for my handbook, and we'll train one.",
+	"soon": "{name} will be up again, sir. Next time he goes down he's gone, unless there's a medic with him. Don't let them leave without one.",
+}
+
+static func care(rows: Array) -> String:
+	if Game.flags.get("medic_told", false) or Cast.gone("pike") or Pods.missing("pike") or Game.cast_wounded("pike") or not _names(rows, "Killed").is_empty():
+		return ""
+	var hurt := rows.filter(func(row): return row.status == "Wounded" and Downed.before(row.t) and Downed.can_die(row.t))
+	if hurt.is_empty():
+		return ""
+	Game.flags["medic_told"] = true
+	return String(CARE["book" if Handbooks.from("pike") == "medic" else "soon"]).replace("{name}", String(hurt[0].name))
+
+
 ## Who does the talking about ships: Hunker, Minks if he's gone, "" if both are.
 static func flier() -> String:
 	return "hunker" if not Game.cast_dead("hunker") else ("minks" if not Game.cast_dead("minks") else "")

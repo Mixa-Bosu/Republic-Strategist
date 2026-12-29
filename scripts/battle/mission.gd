@@ -1385,6 +1385,11 @@ func last_word(winner: String) -> String:
 	return String(info.won if winner == REP else info.lost)
 
 
+## Is there somebody besides a class who does a medic's work (Downed)?
+func aid_post() -> bool:
+	return false
+
+
 ## Winning pays something on top of the ground you take.
 func pay(spoils: Dictionary) -> void:
 	for k in info.pay:

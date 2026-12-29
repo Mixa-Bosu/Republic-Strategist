@@ -526,6 +526,10 @@ func _name_row(e: Dictionary) -> Button:
 	sl.clip_text = true
 	sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(sl)
+	var scar := TeamStats.scar(t, 17)
+	if scar != null:
+		scar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(scar)
 	if Ranks.icon(String(t.rank)) != null:
 		row.add_child(Ranks.badge(String(t.rank), 22))
 	return b
@@ -697,6 +701,8 @@ func _about(e: Dictionary) -> String:
 		bits.append(xp + ".")
 	if t.get("wounded", false):
 		bits.append("[color=#ff7070]Wounded. Needs an Infirmary or med bay.[/color]")
+	if Downed.before(t):
+		bits.append("[color=#ffd166]%s. %s.[/color]" % [TeamStats.scar_words(t), TeamStats.scar_help(t)])
 	if int(t.get("kills", 0)) > 0:
 		bits.append("Droids destroyed: %d." % int(t.kills))
 	return " ".join(bits)

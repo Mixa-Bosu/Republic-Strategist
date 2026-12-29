@@ -644,6 +644,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	spoils = {"credits": 0, "supplies": 0, "intel": []}
 	counted = false
 	_guard_used = false
+	_down_tip = {}
 	lift = {}
 	ramps = {}
 	decks = {}
@@ -2553,16 +2554,18 @@ func heal(u: Dictionary, target: Dictionary, with := "medkit") -> float:
 ## A clone of yours who drops lies where he fell with u.down = {turns, stable,
 ## out}. The timer (BLEED_TURNS, more with some perks) runs down at the end of
 ## each of your turns. A clone next to him (STABILISE_REACH) can Interact to
-## stabilise him: he goes home wounded. If the timer runs out he dies, unless a
-## medic is still standing and he has never been wounded before (the medic's
-## passive: wounded instead). Whoever is still bleeding when the fight ends
-## lives, however it ends. A [C] (Cast "tag") never bleeds: he is only out cold.
-## Auto-resolve, the tutorial and test battles kill nobody.
-const BLEED_TURNS := 3
+## stabilise him: he goes home wounded. If the timer runs out he dies. Whoever
+## is still bleeding when the fight ends lives, however it ends.
+## A man who has been down before is dead at once, without a medic on the team
+## (Downed has that rule, and who can't die at all: they are only out cold).
+## u.fell stays on whoever has been down in this fight, also when he is back up.
+## Auto-resolve: nobody bleeds. The tutorial and test battles book nothing.
+const BLEED_TURNS := Downed.TURNS
 const BLEED_PERKS := {"medic_prep": 1}   # a perk on anyone deployed gives the whole squad this many more turns
 const STABILISE_REACH := 1               # tiles, diagonals count
 var _guard_used := false                 # "Not on My Watch" saved someone on the field
 var _bled := {"hurt": 0, "dead": 0}      # what it came to in the end (for a boarding's result)
+var _down_tip := {}                      # the lesson about going down: {who, before: what stood there}, {} = not up
 var _felled: Array = []                  # droids put down by something that isn't a shot: [by, who, how]
 
 
@@ -2583,7 +2586,7 @@ func lies(u: Dictionary) -> bool:
 	return u.hp <= 0 and u.has("down") and String(u.down.out) == "" and not u.t.get("hero", false)
 
 
-## How many turns a downed clone has: 3, plus perks and a careful officer.
+## How many turns a downed clone has: BLEED_TURNS, plus perks and a careful officer.
 func bleed_turns(who := {}) -> int:
 	var n: int = BLEED_TURNS + chain.more_turns(who)
 	for id in BLEED_PERKS:
@@ -2594,32 +2597,61 @@ func bleed_turns(who := {}) -> int:
 
 ## Whoever has just gone down starts bleeding out. Runs after every step of
 ## the rules (from _refresh_ui), so it catches every way a clone can drop:
-## a shot, a blast, a bombardment, a strafing run.
-func _bleed_sweep() -> void:
-	if not animate or _ending:
-		return      # (auto-resolve: nobody is there to help; the campaign's own rule decides)
+## a shot, a blast, a bombardment, a strafing run. last: the fight is over, and
+## its last shot may have hit one more.
+func _bleed_sweep(last := false) -> void:
+	if _ending and not last:
+		return
 	for u in units:
-		if u.hp > 0 or u.has("down") or not _bleeds(u):
-			continue
-		if u.t.get("hero", false):
-			u.down = {"turns": 0, "stable": true, "out": ""}
-			_log_msg("[color=#ff6060]%s is down[/color]" % u.t.name)
-			continue
-		if (Cast.safe(u.t) or u.get("holding", false) or VetLanding.on(self) or SoiFight.on(self) or ColdFight.on(self) or RidgeFight.on(self)) and not tutorial:
-			# A [C]: he can't be killed. Out of this fight, no more.
-			u.down = {"turns": 0, "stable": true, "out": ""}
-			_log_msg("[color=#ff6060]%s is unconscious.[/color] Survives." % u.t.name)
-			continue
-		var medic := {} if _guard_used else _ally_perk(Game.REPUBLIC, "medic_guardian")
-		if not medic.is_empty():
-			# Not on My Watch: the first one doesn't bleed out.
-			_guard_used = true
-			u.down = {"turns": 0, "stable": true, "out": ""}
-			_log_msg("[color=#7dff9a]%s is down. Stabilised by %s.[/color]" % [u.t.name, medic.t.name])
-			perks.fx.word(u, "Stable", 0.8)
-			continue
-		u.down = {"turns": bleed_turns(u), "stable": false, "out": ""}
-		_log_msg("[color=#ff6060]%s is bleeding out. Turns left: %d.[/color]" % [u.t.name, int(u.down.turns)])
+		if u.hp <= 0 and not u.has("down") and _bleeds(u):
+			_goes_down(u)
+			u.fell = true
+
+
+func _goes_down(u: Dictionary) -> void:
+	var who := String(u.t.name)
+	u.down = {"turns": 0, "stable": true, "out": ""}
+	if u.t.get("hero", false):
+		_log_msg("[color=#ff6060]%s is down[/color]" % who)
+		return
+	if (not Downed.can_die(u.t) or u.get("holding", false) or VetLanding.on(self) or ColdFight.on(self)) and not tutorial:
+		_log_msg("[color=#ff6060]%s is unconscious.[/color] Survives." % who)
+		return
+	if not tutorial and Downed.kills(u.t, Downed.medic(self), u.get("fell", false)):
+		u.down.out = "dead"
+		u.down.how = "again"
+		_log_msg("[color=#ff6060]KIA: %s.[/color] Down before, no medic on the team." % who)
+		if animate and view:
+			view.update_down(u)
+		return
+	if not animate:
+		return      # (auto-resolve: somebody gets to him)
+	var medic := {} if _guard_used else _ally_perk(Game.REPUBLIC, "medic_guardian")
+	if not medic.is_empty():
+		# Not on My Watch: the first one doesn't bleed out.
+		_guard_used = true
+		_log_msg("[color=#7dff9a]%s is down. Stabilised by %s.[/color]" % [who, medic.t.name])
+		perks.fx.word(u, "Stable", 0.8)
+		return
+	u.down.turns = bleed_turns(u)
+	u.down.stable = false
+	_log_msg("[color=#ff6060]%s is bleeding out. Turns left: %d.[/color]" % [who, int(u.down.turns)])
+	if not test and not Game.flags.get("down_told", false):
+		Game.flags["down_told"] = true
+		_down_tip = {"who": u, "before": hud.told}
+		hud.lesson("Down: %s. Turns to stabilise: %d\n3, next to him: stabilise\nDown again, in any battle: killed\nMedic on the team: %d turns, every time" % [who, int(u.down.turns), Downed.TURNS])
+
+
+## The lesson about the first man who goes down stays up until he is seen to.
+func _down_tip_over() -> void:
+	if _down_tip.is_empty() or bleeding(_down_tip.who):
+		return
+	var before := String(_down_tip.before)
+	_down_tip = {}
+	if tutorial:
+		_hint_next()
+	else:
+		hud.lesson(before)
 
 
 ## The end of your turn: everyone still bleeding loses one.
@@ -2634,14 +2666,13 @@ func _bleed_tick() -> void:
 
 ## Nobody reached him in time.
 func _bled_out(u: Dictionary) -> void:
-	var medic := alive(Game.REPUBLIC).any(func(m): return _bleeds(m) and Classes.of(m.t) == "medic")
-	if tutorial or (medic and not u.t.get("scarred", false)):
-		# The medic's passive: the first time, he pulls through.
+	if tutorial:
 		u.down.out = "wounded"
-		_log_msg("[color=#ffd166]%s survives, wounded (medic aboard).[/color]" % u.t.name)
+		_log_msg("[color=#ffd166]%s survives, wounded.[/color]" % u.t.name)
 	else:
 		u.down.out = "dead"
-		_log_msg("[color=#ff6060]%s bled out.[/color]" % u.t.name)
+		u.down.how = "bled"
+		_log_msg("[color=#ff6060]KIA: %s. Bled out.[/color]" % u.t.name)
 	if animate and view:
 		view.update_down(u)
 
@@ -2664,29 +2695,21 @@ func _stabilise(u: Dictionary, m: Dictionary) -> float:
 	return 0.0
 
 
-## The fight is over: what bleeding out did, before the campaign's own rule
-## looks at who is not standing. Stabilised, or still bleeding when it ended,
-## won or lost: wounded. Bled out: gone.
+## The fight is over: how each of yours came out of it goes into his file
+## (Downed.fate, Downed.book).
 func _bleed_resolve(where: String) -> void:
 	_bled = {"hurt": 0, "dead": 0}
 	if test or tutorial:
 		return
 	for u in units:
-		if u.t.get("ally", false) or u.t.get("captive", false) or u.t.get("hero", false):
+		if not _bleeds(u) or u.t.get("ally", false) or u.t.get("captive", false):
 			continue
-		# (The shot that ended it may have put him down: no time for u.down.)
-		if not u.has("down") and not (animate and u.hp <= 0 and _bleeds(u)):
-			continue
-		var how: String = String(u.down.out) if u.has("down") else ""
-		if how in ["", "wounded"]:
-			u.t.wounded = true
-			u.t.scarred = true
+		var how := Downed.fate(u)
+		if how == "wounded":
 			_bled.hurt += 1
-		elif how == "lifted":
-			u.t.erase("wounded")
 		elif how == "dead":
 			_bled.dead += 1
-			Game.bled_out(u.t, where)
+		Downed.book(u.t, how, where)
 
 
 ## It's over: nobody out there is bleeding any more.
@@ -2784,7 +2807,7 @@ func interactions(u: Dictionary) -> Array:
 		if bleeding(m) and _cheb(u.cell, m.cell) <= STABILISE_REACH:
 			out.append({"kind": "down", "who": m, "act": "stabilise", "label": "Stabilise %s" % m.t.name, "cost": 1, "ok": true,
 				"desc": "Stops the bleeding\nAfter the battle: wounded"})
-			var to := drag_spot(u, m)
+			var to := drag_spot(u, m) if not RidgeFight.on(self) else Vector2i(-1, -1)      # (there he goes to the trench)
 			if to.x >= 0:
 				out.append({"kind": "down", "who": m, "act": "drag", "to": to, "label": "Drag %s to cover" % m.t.name, "cost": 1, "ok": true,
 					"desc": "Distance: up to %d tiles, into cover\nStill needs stabilising" % DRAG})
@@ -3671,6 +3694,7 @@ func auto_resolve() -> void:
 				rockets.land()
 				if _decided():
 					break
+			_bleed_sweep()
 			_turn_start(side)
 			if side == Game.CIS and not deck.is_empty():
 				await _leader_turn()
@@ -3753,10 +3777,6 @@ func pull_out() -> void:
 	_ending = true
 	busy = true
 	aiming = false
-	for u in units:
-		if u.side == Game.REPUBLIC and u.hp <= 0 and not u.t.get("hero", false):
-			u.t.wounded = true
-			u.t.scarred = true
 	if not op.is_empty():
 		Operation.live.off = true
 	_log_msg("[color=#ff6060]Orbit lost. Emergency extraction: all squads.[/color]")
@@ -3818,6 +3838,7 @@ func _finish(winner: String) -> void:
 	else:
 		_log_msg("[b]%s[/b]" % ("Victory! All hostiles neutralised." if winner == Game.REPUBLIC else "Defeat"))
 	if not tutorial:
+		_bleed_sweep(true)
 		_bleed_stops()
 	var longer := 0.0
 	if animate and view and mission != null and winner == Game.REPUBLIC:
@@ -3877,13 +3898,7 @@ func _finish(winner: String) -> void:
 				survivors[u.army] = []
 			survivors[u.army].append(u.t)
 	_bleed_resolve(where)
-	# Medic perk "Not on My Watch": tell the campaign which armies it covers.
-	var guard := {}
-	for u in units:
-		if u.side == Game.REPUBLIC and _perk(u, "medic_guardian") and not _guard_used:
-			guard[u.army] = true
-	if not guard.is_empty():
-		survivors["_guard"] = guard
+	survivors["_booked"] = true
 	if landed > 0:
 		survivors["_landed"] = landed
 	hide()
@@ -3924,7 +3939,7 @@ func _note_report(winner: String) -> void:
 				report.freed.append(String(u.t.name))
 			continue
 		report.men.append({"t": u.t, "army": int(u.army), "kills": int(u.get("kills", 0)), "rank": RankRules.step(u.t), "down": u.hp <= 0 and not _lifted(u),
-			"dead": test and u.has("down") and String(u.down.out) == "dead", "ko": u.t.get("ally", false)})   # (a guest: his own regiment sees to him)
+			"dead": test and u.has("down") and String(u.down.out) == "dead", "how": String(u.get("down", {}).get("how", "")), "ko": u.t.get("ally", false)})   # (a guest: his own regiment sees to him)
 
 
 ## A prisoner nobody got to is still in his cell: the next fight there is
@@ -4794,6 +4809,8 @@ const HINTS := [
 
 
 func _hint_next() -> void:
+	if not _down_tip.is_empty():
+		return                   # (first things first)
 	if not tutorial or _tutorial_step >= HINTS.size():
 		hud.lesson("")
 		return
@@ -5260,6 +5277,7 @@ func _refresh_ui() -> void:
 	if hud == null:
 		return
 	_bleed_sweep()
+	_down_tip_over()
 	chain.check()
 	var can_act := player_turn and not busy
 	hud.refresh()

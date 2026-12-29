@@ -12,7 +12,7 @@ signal alone                 # the ordinary mission after all
 signal closed                # "Not yet": it waits at the gunship (at_ship)
 
 const WIDE := 1140.0
-const CARD := Vector2(352, 280)
+const CARD := Vector2(352, 300)
 const TEAM := Vector2(276, 58)
 
 var pid := ""
@@ -255,6 +255,8 @@ func _seat(id: String) -> Control:
 	col.add_child(_cut(UITheme.title(String(e.sq.name), 19)))
 	col.add_child(_cut(UITheme.label("Commander: %s" % _ranked(e.boss), 15, UITheme.MUTED)))
 	col.add_child(_cut(UITheme.label("Squad Size: %s" % TeamStats.soldiers(e.sq, _seats()), 15, UITheme.MUTED)))
+	var care := TeamStats.care_line(TeamStats.going(e.sq, _seats()))
+	col.add_child(_cut(UITheme.label(care[0], 15, UITheme.ACCENT if care[1] else UITheme.MUTED)))
 	row.add_child(col)
 	if not _crew[id].own:
 		p.modulate.a = 0.72      # (nobody gave them this one: they're flown on to it)
@@ -281,6 +283,7 @@ func _team(e: Dictionary) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = TEAM
 	b.set_meta("team", String(e.sq.name))
+	b.set_meta("help", TeamStats.CARE)
 	b.pressed.connect(give.bind(e))
 	var row := _face(b)
 	var pic := HoloHeads.bust(e.boss, 44)
@@ -295,6 +298,8 @@ func _team(e: Dictionary) -> Button:
 	var about := TeamStats.soldiers(e.sq, _seats())
 	if e.men.any(func(t): return Abilities.can_slice(t)):
 		about += ", Signaller"
+	if Downed.medic_in(TeamStats.going(e.sq, _seats())):
+		about += ", Medic"
 	col.add_child(_cut(UITheme.label(about, 14, UITheme.MUTED)))
 	row.add_child(col)
 	var jobs: Array = Operation.OPS[kind].jobs

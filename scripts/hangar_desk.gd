@@ -197,6 +197,8 @@ func _fill_team() -> void:
 	if Ranks.icon(String(boss.rank)) != null:
 		named.add_child(Ranks.badge(String(boss.rank), 24))
 	who.add_child(UITheme.label("Squad Size: %s" % TeamStats.soldiers(sq), 14, UITheme.MUTED))
+	for l in TeamStats.care(TeamStats.going(sq)) if not sq.get("spare", false) else []:
+		who.add_child(UITheme.label("%s: %s" % [l[0], l[1]], 14, UITheme.ACCENT if l[2] else UITheme.MUTED))
 	var rule := ColorRect.new()
 	rule.color = Color(UITheme.LINE, 0.4)
 	rule.custom_minimum_size = Vector2(1, 0)
@@ -217,6 +219,7 @@ func _seat(t: Dictionary, px: int) -> Control:
 	seat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	seat.tooltip_text = String(t.name) + (", wounded" if hurt else "")
 	seat.add_child(HoloHeads.bust(t, px, HoloHeads.HURT if hurt else HoloHeads.BLUE))
+	TeamStats.scar_on(seat, t)
 	return seat
 
 

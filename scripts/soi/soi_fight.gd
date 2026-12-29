@@ -11,9 +11,11 @@ extends Mission
 ##   battle.start_soi("hold", {"men": [soldiers], "later": [soldiers], "hurt": {uid: health he lacks},
 ##       "tanks": n, "caught": bool})
 ##   ... battle.finished says "soi", and SoiFight.out holds {"what", "how": "won" | "lost",
-##   "hurt": {uid: health he lacks}, "down": [uid], "kills": {uid: n}, "rounds", "tanks" (destroyed)}
+##   "hurt": {uid: health he lacks}, "down": [uid], "fate": {uid: Downed.fate}, "kills": {uid: n},
+##   "rounds", "tanks" (destroyed)}
 ##
-## Nobody is killed in here: whoever goes down is out until the next part.
+## Going down follows the usual rule (Downed). Whoever was stabilised is out
+## until the next part. A lost fight is played again, and counts for nobody.
 ## Whoever doesn't fit on the field (battle.MAX_DEPLOY) comes when there's room.
 
 const PID := "soi"
@@ -556,14 +558,16 @@ func _dummies(mv: MissionView) -> void:
 ## No report and nothing on the map: how they are goes back to SoiRun.
 func wrap_up(winner: String) -> void:
 	b._log_msg("[b]%s[/b]" % last_word(winner))
+	b._bleed_sweep(true)
 	b._bleed_stops()
 	var won := winner == REP
-	out = {"what": what, "how": "won" if won else "lost", "hurt": {}, "down": [], "kills": {}, "rounds": int(b.round_no), "tanks": fell,
+	out = {"what": what, "how": "won" if won else "lost", "hurt": {}, "down": [], "fate": {}, "kills": {}, "rounds": int(b.round_no), "tanks": fell,
 		"foes": b.units.filter(func(u): return u.side == CIS and not u.get("turret", false) and not u.get("thing", false) and int(u.hp) <= 0).size()}
 	for u in men:
 		var id: Variant = u.t.get("uid", 0)
 		out.hurt[id] = maxi(0, int(u.max_hp) - maxi(0, int(u.hp)))
 		out.kills[id] = int(u.get("kills", 0))
+		out.fate[id] = Downed.fate(u)
 		if int(u.hp) <= 0:
 			out.down.append(id)
 	b._refresh_ui()

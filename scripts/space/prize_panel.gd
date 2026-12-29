@@ -367,6 +367,7 @@ func _fill_cards(d: Dictionary) -> void:
 	_party = posmod(_party, maxi(1, parties.size()))
 	var p: Dictionary = parties[_party] if not parties.is_empty() else {}
 	var odds: Dictionary = Game.prize_odds(d, p.squad) if not p.is_empty() else {}
+	var care := TeamStats.care_line(Game.prize_men(d, p.squad)) if not p.is_empty() else ["", false]
 	var crew := roundi(Game.prize_crew(d))
 	var name := _leader(d)
 	_fill_team(parties)
@@ -375,9 +376,10 @@ func _fill_cards(d: Dictionary) -> void:
 	if not odds.is_empty():
 		c.add_child(_versus(int(odds.men), crew))
 		c.add_child(_chip("person", String(p.squad.name), UITheme.MUTED, 15))
-		if name != "":
-			c.add_child(_chip("star", "Can be captured: %s" % name, UITheme.MUTED, 15))
+		c.add_child(_chip("med", care[0], UITheme.ACCENT if care[1] else UITheme.MUTED, 15))
 		var along := Cast.along_line(String(d.get("story", "")))
+		if name != "" and along == "":
+			c.add_child(_chip("star", "Can be captured: %s" % name, UITheme.MUTED, 15))
 		if along != "":
 			c.add_child(_chip("plus", along.trim_suffix("."), UITheme.MUTED, 15))
 
@@ -405,6 +407,8 @@ func _fill_cards(d: Dictionary) -> void:
 		if float(odds.catch) > 0.0:
 			c.add_child(_chip("star", "%d%%: capture %s" % [roundi(float(odds.take) * float(odds.catch) * 100.0), "commander" if not bool(d.leader.get("droid", false)) else "tactical droid"], UITheme.MUTED, 15))
 		c.add_child(_chip("med", "Expected casualties: %d of %d" % [roundi(float(odds.down) * int(odds.men)), int(odds.men)], UITheme.MUTED, 15))
+		if care[1]:
+			c.add_child(_chip("x", care[0], UITheme.ACCENT, 15))
 
 	var v2: Dictionary = Game.strip_value(d)
 	c = _card("strip", "wrench", "Strip for parts", "Salvaged from outside", "Not available: story ship" if d.has("story") else yours)
@@ -491,7 +495,7 @@ func _card(act: String, icon: String, text: String, sub: String, off: String) ->
 	var i := _cards.size()
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(WIDE.x if i == 0 else WIDE.y, 204)
+	b.custom_minimum_size = Vector2(WIDE.x if i == 0 else WIDE.y, 210)
 	b.disabled = off != ""
 	b.mouse_entered.connect(func():
 		if off == "":
@@ -518,7 +522,7 @@ func _card(act: String, icon: String, text: String, sub: String, off: String) ->
 	h.add_child(UITheme.key_cap(str(i + 1), Color("d8f3ff"), 14))
 	v.add_child(UITheme.label(sub, 15, UITheme.MUTED))
 	var more := VBoxContainer.new()
-	more.add_theme_constant_override("separation", 2)
+	more.add_theme_constant_override("separation", -3)
 	more.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(more)
 	var gap := Control.new()
