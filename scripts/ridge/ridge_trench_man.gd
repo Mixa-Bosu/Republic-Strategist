@@ -50,7 +50,7 @@ func dies(push: Vector3) -> void:
 		to = pos + Vector3(randf_range(-0.12, 0.12), 0, k * randf_range(0.42, 0.6))
 		if place.dug.has(place.dug.tile(to.x, to.z)):
 			break
-	to.y = float(place.floor_at.call(Vector2(to.x, to.z))) + 0.07
+	to.y = float(place.floor_at.call(Vector2(to.x, to.z))) + 0.05
 	var way := Vector3(randf_range(-0.7, 0.7), 0, s).normalized()
 	_falls = {"t": 0.0, "from": g.global_transform, "to": to, "way": Basis.looking_at(way, way.cross(Vector3.UP)).get_rotation_quaternion()}
 

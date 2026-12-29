@@ -145,6 +145,7 @@ var _hit_c := false              # the one who goes down has gone down
 var _behind := false
 var _said := 0
 var _ground: PackedFloat32Array
+var _clod: SphereMesh
 var _pool := {"blade": [], "gun": []}
 var _pool_t := 0.0
 var _around: Array = []          # whom he walks round: the others, and what is down here with him
@@ -477,6 +478,7 @@ func _over_ground() -> void:
 		up = lerpf(0.25, 0.74 if c.x > man.pos.x else 0.52, smoothstep(0.0, 0.3, off)) if off < 9.0 else 0.4
 	# (down in it: over the table, not under it)
 	cam.position.y = maxf(c.y, _high(c.x, c.z) + up)
+	dress.looks_from(cam.position)
 
 
 func _step(at: Vector3, speed: float) -> void:
@@ -791,7 +793,7 @@ func _flies(from: Vector3, way: Vector3, col: Color, reach: float) -> Vector3:
 	var to := from + way * minf(g, most)
 	var secs := _bolt(from, to, col, "ground" if g < most else ("cover" if not h.is_empty() else "air"))
 	if g < most or not h.is_empty() and h.tag != "table":
-		_soon.append([clock + secs, func() -> void: fx.dirt(to, 7, 0.7)])
+		_soon.append([clock + secs, func() -> void: mud(to, 11, 0.7)])
 	return to
 
 
@@ -816,6 +818,19 @@ func _through_fog(from: int) -> void:
 		for m: Node in [c] + c.get_children():
 			if m is MeshInstance3D and (m as MeshInstance3D).material_override is BaseMaterial3D:
 				((m as MeshInstance3D).material_override as BaseMaterial3D).disable_fog = true
+
+
+## Mud thrown up: clods. (BattleFx's are made for a battlefield one sees from
+## further off; here they fly past his helmet.)
+func mud(at: Vector3, n: int, power: float) -> void:
+	fx.dirt(at, n, power)
+	if _clod == null:
+		_clod = SphereMesh.new()
+		_clod.radius = 0.026
+		_clod.height = 0.040
+		_clod.radial_segments = 6
+		_clod.rings = 3
+	(fx.get_child(fx.get_child_count() - 1) as CPUParticles3D).mesh = _clod
 
 
 ## The fog takes the colour of what is fired in it.
@@ -948,7 +963,7 @@ func _lands(d: RidgeTrenchDroid) -> void:
 	var far := d.pos.distance_to(man.pos)
 	Sfx.play_from("boots_land", place, d.pos, 1.0, 0.08, 0.9)
 	Sfx.play_from("water_splash", place, d.pos, -9.0, 0.1, 1.2)
-	fx.dirt(d.pos + Vector3.UP * 0.05, 14, 1.1)
+	mud(d.pos + Vector3.UP * 0.05, 20, 0.95)
 	bits.shake = maxf(bits.shake, 0.55 * clampf(1.0 - far / 6.0, 0.0, 1.0))
 	_note("lands %s %.1f m" % [d.kind, far])
 
@@ -1206,6 +1221,7 @@ func _last_look() -> void:
 			return
 	var c: Dictionary = place.cams["set"]
 	cam.transform = Transform3D(Basis.IDENTITY, c.at).looking_at(c.look)
+	dress.looks_from(c.at)
 	cam.fov = c.fov
 	man.rig.visible = true
 	man.goal = null

@@ -10,6 +10,7 @@ const SOUTH := 11.7
 var place: LivePlace
 var phone: Phone
 var walls: StaticBody3D
+var ends: Array = []
 var fire_at := Vector3.ZERO
 
 
@@ -20,6 +21,8 @@ func setup(p: LivePlace) -> RidgeTrenchDress:
 	# (what is further off than anybody gets here is only work for whoever asks)
 	p.solids.list.assign(p.solids.list.filter(func(b: VetDashSolids.Box) -> bool: return b.xf.origin.x < -22.0 and absf(b.xf.origin.z) < 24.0))
 	_nook()
+	_ends_of_the_sheet()
+	_boards()
 	_lights()
 	_fallen_in()
 	_burning()
@@ -51,6 +54,48 @@ func _nook() -> void:
 	_box((a + b) * 0.5, Vector3(a.distance_to(b), 0.10, 3.9), "tarp", false, atan2(b.y - a.y, b.x - a.x))
 
 
+## One stands on the duckboards, not in them: how high they lie, over the floor
+## of the trench, every ten centimetres of it.
+const TOP := 0.08
+const FROM := Vector2(-34.0, -18.0)
+const FINE := 0.1
+const WIDE := Vector2i(80, 360)
+var _tops := PackedFloat32Array()
+
+func _boards() -> void:
+	_tops.resize(WIDE.x * WIDE.y)
+	for n: MultiMeshInstance3D in place.find_children("*", "MultiMeshInstance3D", true, false):
+		var size: Vector3 = n.multimesh.mesh.get_aabb().size if n.multimesh != null and n.multimesh.mesh != null else Vector3.ZERO
+		if size.y > 0.14 or size.y < 0.08 or absf(size.x - 1.7) > 0.02 or size.z < 0.8 or size.z > 1.0:
+			continue
+		for i in n.multimesh.instance_count:
+			var x := n.global_transform * n.multimesh.get_instance_transform(i)
+			var at := Vector2(x.origin.x, x.origin.z)
+			var c := Vector2i(((at - FROM) / FINE).round())
+			if c.x < 12 or c.y < 12 or c.x > WIDE.x - 13 or c.y > WIDE.y - 13:
+				continue
+			var back := x.affine_inverse()
+			for j in range(c.y - 11, c.y + 12):
+				for k in range(c.x - 11, c.x + 12):
+					var p := back * Vector3(FROM.x + k * FINE, x.origin.y, FROM.y + j * FINE)
+					var off := Vector2(maxf(absf(p.x) - 0.85, 0.0), maxf(absf(p.z) - 0.42, 0.0)).length()
+					var o := j * WIDE.x + k
+					_tops[o] = maxf(_tops[o], TOP * (1.0 - smoothstep(0.0, 0.16, off)))
+	var was: Callable = place.floor_at
+	place.floor_at = func(p: Vector2) -> float: return float(was.call(p)) + _top(p)
+
+
+func _top(p: Vector2) -> float:
+	var u := (p.x - FROM.x) / FINE
+	var v := (p.y - FROM.y) / FINE
+	if u < 0.0 or v < 0.0 or u >= WIDE.x - 1.0 or v >= WIDE.y - 1.0:
+		return 0.0
+	var i := int(u)
+	var j := int(v)
+	var o := j * WIDE.x + i
+	return lerpf(lerpf(_tops[o], _tops[o + 1], u - i), lerpf(_tops[o + WIDE.x], _tops[o + WIDE.x + 1], u - i), v - j)
+
+
 ## One more lantern, a small one, on a nail in the wall where it's darkest (that
 ## is where somebody goes down). And Three's lamp, so that one sees from
 ## anywhere in the trench that it's lit.
@@ -74,8 +119,62 @@ func _lights() -> void:
 		lamp.add_child(m)
 
 
-## The same for the camera, and a few things more that only it runs into: it
-## stays in under the sheet with him, and not in the bags or outside of it.
+## The sheet over the nook hangs down at both sides. Those two ends by
+## themselves: from beside the nook the camera has one of them right in front.
+func _ends_of_the_sheet() -> void:
+	var m: Vector2 = (place.dug.mid(place.NOOK[0]) + place.dug.mid(place.NOOK[1])) * 0.5
+	for n: MeshInstance3D in place.find_children("*", "MeshInstance3D", true, false):
+		if n.mesh == null or n.mesh.get_surface_count() != 1:
+			continue
+		var box := n.global_transform * n.mesh.get_aabb()
+		if absf(box.size.z - 3.9) > 0.5 or box.size.x < 2.2 or box.size.x > 3.2 or absf(box.get_center().z - m.y) > 0.3 or box.size.y > 1.6:
+			continue
+		var t := MeshDataTool.new()
+		if t.create_from_surface(n.mesh, 0) != OK:
+			return
+		var parts := [SurfaceTool.new(), SurfaceTool.new(), SurfaceTool.new()]
+		for p: SurfaceTool in parts:
+			p.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for f in t.get_face_count():
+			# (the furthest of its corners: cut along the threads, not in teeth)
+			var z := 0.0
+			for k in 3:
+				var o := (n.global_transform * t.get_vertex(t.get_face_vertex(f, k))).z - m.y
+				z = o if absf(o) > absf(z) else z
+			var p: SurfaceTool = parts[0 if absf(z) < 1.68 else (1 if z < 0.0 else 2)]
+			for k in 3:
+				var v := t.get_face_vertex(f, k)
+				p.set_normal(t.get_vertex_normal(v))
+				p.set_tangent(t.get_vertex_tangent(v))
+				p.set_uv(t.get_vertex_uv(v))
+				p.set_color(t.get_vertex_color(v))
+				p.add_vertex(t.get_vertex(v))
+		var paint := n.get_active_material(0)
+		for i in 3:
+			var one := MeshInstance3D.new()
+			one.mesh = (parts[i] as SurfaceTool).commit()
+			one.material_override = paint
+			one.transform = n.global_transform
+			one.cast_shadow = n.cast_shadow
+			place.add_child(one)
+			if i > 0:
+				ends.append([one, Vector2(m.x, m.y + (-1.75 if i == 1 else 1.75)), -1.0 if i == 1 else 1.0, n.cast_shadow])
+		n.visible = false
+		return
+
+
+## Where the camera is now: the end that hangs in front of it only throws its
+## shadow.
+func looks_from(c: Vector3) -> void:
+	for e: Array in ends:
+		var p: Vector2 = e[1]
+		var out: float = (c.z - p.y) * float(e[2])
+		var hides := out > -0.12 and out < 2.4 and c.x > p.x - 1.5
+		(e[0] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if hides else e[3]
+
+
+## The same for the camera, and one thing more that only it runs into: in the
+## nook it stays on this side of the bags.
 func for_the_eye() -> VetDashSolids:
 	var m: Vector2 = (place.dug.mid(place.NOOK[0]) + place.dug.mid(place.NOOK[1])) * 0.5
 	var y: float = place.bare(m.x, m.y) - Trenches.DEEP
@@ -86,8 +185,6 @@ func for_the_eye() -> VetDashSolids:
 	# post in front of it for a moment is better than his helmet all over it)
 	out.list.assign(place.solids.list.filter(func(b: VetDashSolids.Box) -> bool: return b.tag not in ["lip", "post"]))
 	out.add(Vector3(m.x + 1.02, y + 1.1, m.y), Vector3(0.3, 2.4, 3.5), 0.0, "front")
-	for s: float in [-1.0, 1.0]:
-		out.add(Vector3(m.x + 0.30, y + 1.72, m.y + s * 1.84), Vector3(1.8, 0.75, 0.2), 0.0, "flap")
 	return out
 
 
