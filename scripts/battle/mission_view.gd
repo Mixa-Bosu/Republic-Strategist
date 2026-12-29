@@ -996,11 +996,6 @@ func _rim(cells: Array, col: Color, text: String) -> void:
 				if not dug.has(next) and d.x != 0:
 					_lamp_at(ends[-1], col)
 			_band(im, ends[0], ends[1], 0.16, Color(col, 0.9))
-			# (Slanted stripes along the outside, as a landing zone has inside its edge.)
-			var n := int(ends[0].distance_to(ends[1]) / 0.85)
-			for i in n:
-				var p := ends[0].lerp(ends[1], (i + 0.5) / n) + Vector2(d) * 0.34
-				_band(im, p - along * 0.17 - Vector2(d) * 0.16, p + along * 0.17 + Vector2(d) * 0.16, 0.14, Color(col, 0.4))
 	im.surface_end()
 	_lie(im)
 	var mid: Vector2i = cells.reduce(func(a, b): return b if absi(b.y - dug.rows / 2) < absi(a.y - dug.rows / 2) else a)
@@ -1268,10 +1263,10 @@ func _gunships() -> float:
 	var mid := _mid(mission.zone)
 	var from_x := mid.x + 4.0
 	var to_x: float = view.cell_pos(Vector2i(mission.map.cols - 1, 0)).x + 3.0
-	view.look_at_place(Vector3(lerpf(mid.x, to_x, 0.3), 0, mid.z), 26.0, 34.0)
+	view.look_at_place(Vector3(lerpf(mid.x, to_x, 0.3), 0, mid.z), 26.0, 28.0)
 	var shot := []
 	for i in 2:
-		var laat: Node3D = view._air_model(view.LAAT_MODELS, 12.0, view.LAAT_TURN)
+		var laat: Node3D = view._air_model(view.LAAT_MODELS, 12.0, 180.0)      # (nose first)
 		if laat == null:
 			break
 		var z: float = mid.z + PASS_Z[i]
@@ -1281,9 +1276,9 @@ func _gunships() -> float:
 		laat.visible = false
 		var fly := func(k: float) -> void:
 			# (Down low over the trench, and up and off to her side past it.)
-			laat.position = Vector3(lerpf(-PASS_FAR, PASS_FAR, k), 8.5 + 26.0 * pow(absf(k - 0.45), 2.0) + 14.0 * pow(maxf(k - 0.62, 0.0) / 0.38, 2.0), z + signf(z - mid.z) * 16.0 * pow(maxf(k - 0.62, 0.0) / 0.38, 2.0))
+			laat.position = Vector3(lerpf(-PASS_FAR, PASS_FAR, k), 7.5 + 26.0 * pow(absf(k - 0.45), 2.0) + 14.0 * pow(maxf(k - 0.62, 0.0) / 0.38, 2.0), z + signf(z - mid.z) * 16.0 * pow(maxf(k - 0.62, 0.0) / 0.38, 2.0))
 			laat.rotation.x = deg_to_rad(lerpf(7.0, -11.0, smoothstep(0.3, 0.8, k)))
-			laat.rotation.z = deg_to_rad(-signf(z - mid.z) * 18.0 * smoothstep(0.55, 0.9, k))
+			laat.rotation.z = deg_to_rad(signf(z - mid.z) * 18.0 * smoothstep(0.55, 0.9, k))
 		var start := 0.35 + i * PASS_LATE
 		view.after(start, func():
 			laat.visible = true
