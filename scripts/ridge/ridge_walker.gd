@@ -131,3 +131,25 @@ func _on_it(s: String, how: Dictionary) -> Array:
 		# (his left on his own knee)
 		return [part("l_calf") + Vector3.UP * 0.07 + fore() * 0.05, (fore() * 0.8 + right() * 0.45 + Vector3.DOWN * 0.25).normalized(), (Vector3.DOWN * 0.95 - fore() * 0.1).normalized(), 0.25, (-right() * 0.8 - fore() * 0.4).normalized()]
 	return super(s, how)
+
+
+# ================================================================ up a ladder that ends at the edge
+
+## There are no rails up there: the last thing he has hold of is the ground.
+func _hold_at(n: float, k: float) -> Vector3:
+	var out: Vector3 = job.out
+	var top := float(job.top)
+	var past := smoothstep(-0.5, 0.5, n - top - 0.5)
+	return job.at + Vector3.UP * minf(n * SoiKit.RUNG, top * SoiKit.RUNG + 0.075) + right() * k * lerpf(0.13, 0.27, past) + out * lerpf(0.03, -0.24, past)
+
+
+func _on_rung(s: String) -> Array:
+	var h := super(s)
+	if job.has("at"):
+		var k := 1.0 if s == "r" else -1.0
+		var g := _goes_on(s, 4)
+		var past := smoothstep(-0.5, 0.5, lerpf(g[0], g[1], g[2]) - float(job.top) - 0.5)
+		h[1] = (h[1] as Vector3).lerp((fore() * 0.9 - right() * k * 0.25).normalized(), past).normalized()
+		h[2] = (h[2] as Vector3).lerp((Vector3.DOWN * 0.95 + fore() * 0.1).normalized(), past).normalized()
+		h[3] = lerpf(h[3], 0.25, past)
+	return h

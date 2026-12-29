@@ -24,6 +24,9 @@ const OUT := Vector2i(4, 10)                          # the ladder
 var dug: Trenches
 var hour := "night"
 var mist: MireFog
+var ladder := Vector3.ZERO    ## the foot of the one you go out by
+var rifles := {}              ## "three" -> [the left man's, the right man's], on the bags
+var phones := {}              ## "three" -> RidgeKit.field_phone
 var holes := {}               ## "three" -> its middle on the ground (Vector3, at the bottom)
 var ways := {}                ## "three" -> the stakes on the way there from the one before
 var tops := {}                ## the same, the tops of them
@@ -59,6 +62,8 @@ func build(args: Array) -> void:
 	view.build(dug, bare, r, _kept_free)
 	_wires()
 	_nook()
+	_posts()
+	_way_out()
 	_country(r)
 	_edges()
 	_marks()
@@ -133,10 +138,13 @@ const SKIES := {
 		"tint": "a8886a", "gain": 0.55, "fog": [4.0, 46.0, 1.0], "thick": 0.16, "tall": 2.2, "shade": "4a443c", "bright": "a07a52"},
 	"night": {"look": "dark", "fog_look": "night", "yaw": 118.0, "pitch": -38.0, "sun_e": 0.34, "ambient": 0.62, "exposure": 1.35, "sun": "8fa6cc", "fill": "3c4f70", "haze": "25303c",
 		"tint": "5a6a80", "gain": 0.30, "fog": [1.8, 17.0, 1.0], "thick": 0.30, "tall": 3.2, "shade": "1b232d", "bright": "46566a", "glow_yaw": -90.0},
+	# some hours on: a moon somewhere behind it, or one couldn't find a stake
+	"late": {"look": "dark", "fog_look": "night", "yaw": 142.0, "pitch": -34.0, "sun_e": 0.62, "ambient": 1.05, "exposure": 1.4, "sun": "a4bce0", "fill": "465c80", "haze": "2a3745",
+		"tint": "62748c", "gain": 0.34, "fog": [1.8, 19.0, 1.0], "thick": 0.26, "tall": 2.8, "shade": "202a36", "bright": "50637a", "glow_yaw": -90.0},
 }
 
 func _air() -> void:
-	var s: Dictionary = SKIES["dusk" if hour == "dusk" else "night"]
+	var s: Dictionary = SKIES.get(hour, SKIES.night)
 	sky("mimban", s.look, {"sky": "mire", "tint": s.tint, "gain": s.gain, "haze": s.haze, "haze_high": 0.5, "haze_most": 1.0, "sun": s.sun, "sun_e": s.sun_e, "pitch": s.pitch, "yaw": s.yaw,
 		"ambient": s.ambient, "fill": s.fill, "fog": s.fog, "exposure": s.exposure}, 40.0)
 	rim = 0.25
@@ -165,6 +173,53 @@ func _wires() -> void:
 	tops["three"] = RidgeKit.wire(self, self, ways["three"], ground, r, Vector3(-27.15, bare(-27.15, -1.35) + 0.30, -1.35), lip.call("three", -1.0))
 	tops["four"] = RidgeKit.wire(self, self, ways["four"], ground, r, lip.call("three", 1.0), lip.call("four", -1.0))
 	tops["five"] = RidgeKit.wire(self, self, ways["five"], ground, r, lip.call("four", 1.0), lip.call("five", -1.0))
+
+
+## The ladder one goes out by: no bags in the way over it, and none on the side
+## of a hole where one kneels.
+func _way_out() -> void:
+	var c := dug.mid(OUT)
+	ladder = Vector3(c.x + Trenches.CELL * 0.5 - 0.13, DOWN + bare(c.x, c.y), c.y)
+	RidgeKit.ladder(self, self, ladder, Vector3(-1, 0, 0), SoiKit.RUNG * 3.0)
+	clear(ladder + Vector3(0.1, 0, 0), 1.0)
+
+
+## Bags, steps and the ladders that came with the wall, away from round there.
+func clear(p: Vector3, r: float) -> void:
+	var names: Array = view._lots.keys()
+	var i := 0
+	for n in view.get_children():
+		if not n is MultiMeshInstance3D or i >= names.size():
+			continue
+		var called := String(names[i])
+		i += 1
+		if not (called.begins_with("bag") or called == "step" or called == "ladder"):
+			continue
+		var m := (n as MultiMeshInstance3D).multimesh
+		for k in m.instance_count:
+			var x := m.get_instance_transform(k)
+			if Vector2(x.origin.x - p.x, x.origin.z - p.z).length() < r:
+				m.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), x.origin + Vector3.DOWN * 5.0))
+
+
+## What two men have in their hole: their rifles on the bags, pointing out, and
+## the telephone between them.
+func _posts() -> void:
+	for k: String in holes:
+		var h: Vector3 = holes[k]
+		rifles[k] = []
+		for i in 2:
+			var g := Guns.model("dc15a")
+			if g == null:
+				continue
+			add_child(g)
+			var at := Vector3(h.x + 0.98, bare(h.x + 1.0, h.z) + 0.47, h.z + (-0.86 if i == 0 else 0.80))
+			g.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5 + (0.12 if i == 0 else -0.09)) * Basis(Vector3.RIGHT, 0.05) * Basis(Vector3.BACK, 0.10 if i == 0 else -0.16), at)
+			rifles[k].append(g)
+		var f := RidgeKit.field_phone(self, self)
+		f.node.position = Vector3(h.x + 0.90, bare(h.x + 0.9, h.z) + 0.36, h.z - 0.06)
+		f.node.rotation.y = -PI * 0.5 + 0.2
+		phones[k] = f
 
 
 # ================================================================ where the set stands

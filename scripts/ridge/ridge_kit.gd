@@ -178,6 +178,64 @@ static func handset(p: LiveSet, up: Node3D) -> Dictionary:
 	return {"node": n, "key": k}
 
 
+## The box at the other end of the line: a crank, two posts for the wire and the
+## handset across the top. {node, phone: its handset}
+static func field_phone(p: LiveSet, up: Node3D) -> Dictionary:
+	var n := Node3D.new()
+	n.name = "FieldPhone"
+	up.add_child(n)
+	var green := LiveSet.worn(GREEN, 0.9, 0.75, 0.62, 0.15, 0.0, true)
+	var steel := LiveSet.worn(Color("7c7f80"), 0.5, 0.7, 0.45, 0.6, 0.0, true)
+	var black := LiveSet.worn(Color("191a1c"), 0.45, 0.7, 0.42, 0.1, 0.0, true)
+	p.box(Vector3(0.24, 0.13, 0.15), Vector3(0, 0.065, 0), green, n)
+	p.box(Vector3(0.25, 0.012, 0.16), Vector3(0, 0.132, 0), green, n)
+	for x: float in [-0.095, 0.095]:
+		p.box(Vector3(0.016, 0.034, 0.05), Vector3(x, 0.152, 0), steel, n)
+	p.cable([Vector3(0.12, 0.07, 0.0), Vector3(0.15, 0.07, 0.0)], 0.007, steel, n)
+	p.cable([Vector3(0.15, 0.07, 0.0), Vector3(0.152, 0.115, 0.02)], 0.006, steel, n)
+	p.cable([Vector3(0.152, 0.115, 0.02), Vector3(0.185, 0.115, 0.02)], 0.009, black, n)
+	for x: float in [-0.05, -0.02]:
+		p.cable([Vector3(x, 0.10, 0.074), Vector3(x, 0.10, 0.094)], 0.006, steel, n)
+	var h := handset(p, n)
+	h.node.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.UP, PI), Vector3(0, 0.178, 0))
+	# (a small lamp that is lit while a key's down on it, here or at the far end)
+	p.cable([Vector3(0.075, 0.10, 0.074), Vector3(0.075, 0.10, 0.086)], 0.011, steel, n)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color("2a1a08")
+	glass.roughness = 0.25
+	glass.emission_enabled = true
+	glass.emission = Color(1.0, 0.42, 0.05)
+	glass.emission_energy_multiplier = 0.0
+	var lens := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.0095
+	ball.height = 0.019
+	ball.radial_segments = 14
+	ball.rings = 7
+	lens.mesh = ball
+	lens.material_override = glass
+	lens.position = Vector3(0.075, 0.10, 0.088)
+	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(lens)
+	return {"node": n, "phone": h.node, "key": h.key, "lamp": glass, "lens": lens}
+
+
+## A wooden ladder against a wall of earth: `at` is its foot in the plane of
+## the rungs, `out` the way from it to whoever climbs. Rungs as SoiKit's.
+static func ladder(p: LiveSet, up: Node3D, at: Vector3, out: Vector3, high: float) -> void:
+	var n := Node3D.new()
+	up.add_child(n)
+	n.transform = Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), at)
+	var wood := LiveSet.worn(Color("5a4a38"), 0.6, 1.0, 0.95, 0.0, 0.0)
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	for s: float in [-1.0, 1.0]:
+		p.box(Vector3(0.062, high + 0.29 + 0.05 * s, 0.045), Vector3(s * 0.235, (high + 0.29 + 0.05 * s) * 0.5 - 0.15, 0.0), wood, n)
+	for i in range(1, int(round(high / SoiKit.RUNG)) + 1):
+		var b := p.box(Vector3(0.55, 0.052, 0.030), Vector3(r.randf_range(-0.012, 0.012), i * SoiKit.RUNG, 0.022), wood, n)
+		b.rotation.z = r.randf_range(-0.035, 0.035)
+
+
 ## A soup can with a wire handle, warm. Its lid is off.
 static func can(p: LiveSet, up: Node3D) -> Node3D:
 	var n := Node3D.new()

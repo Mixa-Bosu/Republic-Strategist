@@ -10,6 +10,8 @@ extends VetPart
 
 const LEASH := 6.5               ## metres off the wire he goes, no further
 
+var _shut_at := 26.35            # how far west he may go (minus x): the trench is behind it
+
 var you: RidgeWalker
 var eye := VetRunCam.new()
 var pad := Callable()            ## a test plays: () -> {"move": Vector2, "yaw": float, "low": bool, "run": bool, "use": bool, "skip": bool}
@@ -18,6 +20,7 @@ var rigs := {}                   ## who: the rig his words hang over
 var voices := {}
 var clock := 0.0
 var busy := true                 ## he isn't yours just now
+var held := false                ## another rig has his part (rigs.rook): yours stands still and isn't seen
 var _use := false
 var _use_was := false
 var _skip := false
@@ -64,7 +67,7 @@ func _shuts() -> void:
 	for k: String in place.holes:
 		var h: Vector3 = place.holes[k]
 		place.boxes.append([Transform2D(0.0, Vector2(h.x, h.z)), Vector2(0.85 + 0.30, 1.70 + 0.30)])
-	place.walls.append([Vector2(-1, 0), 26.35])
+	place.walls.append([Vector2(-1, 0), _shut_at])
 	you.walk.walls = place.walls
 	you.walk.boxes = place.boxes
 
@@ -132,9 +135,10 @@ func step(dt: float) -> void:
 	you.sprint = _run and w.length() > 0.1
 	if you.sprint and you.crouched:
 		you.crouched = false
-	if not you.busy() and not busy:
-		you.look = you.pos + Vector3.UP * 1.4 + eye.ahead() * 8.0
-	you.tick(dt)
+	if not held:
+		if not you.busy() and not busy:
+			you.look = you.pos + Vector3.UP * 1.4 + eye.ahead() * 8.0
+		you.tick(dt)
 	_part(dt)
 	place.tick(dt)
 	eye.tick(you, dt)
@@ -254,8 +258,11 @@ func _hang(dt: float) -> void:
 	var r: Variant = rigs.get(_who)
 	if _who == "rook":
 		p = Vector2(size.x * 0.5, size.y * 0.30)
-		if _shot_k < 0.5 or not cam.is_position_behind(you.head_at()):
-			p = cam.unproject_position(you.head_at() + Vector3.UP * 0.30)
+		var top := you.head_at()
+		if held and r is TrooperRig:
+			top = (r as TrooperRig).bone_pos("head")
+		if _shot_k < 0.5 or not cam.is_position_behind(top):
+			p = cam.unproject_position(top + Vector3.UP * 0.30)
 	elif r is Node3D or r is Vector3:
 		var at: Vector3 = _over_him(r)
 		if not cam.is_position_behind(at):
@@ -290,9 +297,11 @@ func _camera(dt: float) -> void:
 	if _shot.is_empty():
 		return
 	_shot_k = move_toward(_shot_k, 0.0 if _shot.has("off") else 1.0, dt / maxf(_shot_secs, 0.01))
+	# (what there is to do goes with the walking, not with a picture)
+	hud._goal.modulate.a = 1.0 - smoothstep(0.0, 0.5, _shot_k)
 	if _shot_k <= 0.0 and _shot.has("off"):
 		_shot = {}
-		you.rig.visible = true
+		you.rig.visible = not held
 		return
 	var e := TrooperRig.ease(_shot_k)
 	var to := Transform3D(Basis.IDENTITY, _shot.at).looking_at(_shot.look)
@@ -300,7 +309,7 @@ func _camera(dt: float) -> void:
 	to = to.rotated_local(Vector3.UP, 0.005 * sin(clock * 0.6)).rotated_local(Vector3.RIGHT, 0.004 * sin(clock * 0.83 + 1.0))
 	cam.global_transform = Transform3D(Basis(cam.global_basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), e)), cam.global_position.lerp(to.origin, e))
 	cam.fov = lerpf(cam.fov, float(_shot.fov), e)
-	you.rig.visible = cam.global_position.distance_to(you.head_at()) > 0.45
+	you.rig.visible = not held and cam.global_position.distance_to(you.head_at()) > 0.45
 
 
 func skip() -> void:
