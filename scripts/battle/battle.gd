@@ -1228,11 +1228,15 @@ func _deploy_field(rep: Array, cis: Array) -> void:
 func _dug_posts(post: Array, t: Dictionary) -> Array:
 	if DroidRig.kind_for(t) == "droideka" and not post.is_empty():
 		var at: Vector2i = post[0]
-		var out := []
-		for x in range(at.x, cols):
-			for y in rows:
-				if not trench.has(Vector2i(x, y)) and not trench.mud.has(Vector2i(x, y)):
-					out.append(Vector2i(x, y))
+		var near := {at: true}      # (and not shut in behind a wall)
+		var queue := [at]
+		while not queue.is_empty():
+			var c: Vector2i = queue.pop_front()
+			for d in DIRS4:
+				if not near.has(c + d) and passable(c + d) and can_step(c, c + d):
+					near[c + d] = true
+					queue.append(c + d)
+		var out := near.keys().filter(func(c): return c.x >= at.x and not trench.has(c) and not trench.mud.has(c))
 		out.sort_custom(func(a, b): return Vector2(a).distance_squared_to(Vector2(at)) < Vector2(b).distance_squared_to(Vector2(at)))
 		return out
 	var alone := post.filter(func(c): return not units.any(func(u): return u.side == Game.CIS and _cheb(u.cell, c) <= 1))
@@ -2039,7 +2043,7 @@ func path_to(u: Dictionary, goal: Vector2i, budget := -1) -> Array:
 	var path := [goal]
 	var c := goal
 	if trench != null:
-		while absi(c.x - u.cell.x) + absi(c.y - u.cell.y) > 1:
+		while absi(c.x - u.cell.x) + absi(c.y - u.cell.y) > 1 or int(dist[c]) != trench.cost(u.cell, c) or not can_step(u.cell, c):
 			for d in DIRS4:
 				var n: Vector2i = c + d
 				if int(dist.get(n, -9)) == int(dist[c]) - trench.cost(n, c) and can_step(n, c):
@@ -2127,6 +2131,7 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 			# (Nobody Gets Past, a snare mine: he goes no further.)
 			u.erase("halt")
 			u.erase("rolling")
+			u.halted = round_no
 			return t
 	u.steps = int(u.get("steps", 0)) + path.size() - from_i
 	u.cell = path[-1]
@@ -2805,6 +2810,10 @@ func drag_spot(u: Dictionary, m: Dictionary) -> Vector2i:
 	for c in dist:
 		if c == u.cell or c == m.cell or trench != null and trench.climbs(u.cell, c) > 0:
 			continue
+		if trench != null and trench.has(c):
+			var way := path_to(u, c, DRAG)
+			if not trench.has(way[-2] if way.size() > 1 else u.cell):
+				continue      # (he would leave the man lying on the lip behind him)
 		var r: float = risk.call(c) + 2.0 * int(dist[c])
 		if r < low:
 			low = r
@@ -3339,7 +3348,7 @@ func _ai_once(u: Dictionary) -> float:
 			foes = sight.our_foes()
 	foes = foes.filter(func(f): return f.hp > 0)
 	var after := _best_target(u, foes)
-	if trench != null and TrenchWits.hurries(self, u, stays, int(after.chance)):
+	if trench != null and int(u.get("halted", -1)) != round_no and TrenchWits.hurries(self, u, stays, int(after.chance)):
 		var on := TrenchWits.tile(self, u, foes, field, cones, stays)
 		if on != u.cell:
 			await pause(time)

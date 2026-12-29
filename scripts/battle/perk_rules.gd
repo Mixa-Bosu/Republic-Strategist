@@ -831,7 +831,7 @@ func state(u: Dictionary, id: String) -> Dictionary:
 		return {"ok": false, "why": {"medkit": "No wounded in range", "patch": "No wounded in range", "rally": "No target in sight",
 			"revive": "No downed clone in range", "dustoff": "No clones down", "fallin": "No clones within 6 tiles",
 			"probe": "All droids are marked", "again": "No one in sight has used an ability", "order_move": "Everyone has full actions", "order_up": "No one is down or wounded",
-			"order_kit": "No items to refill"}.get(id, "No one in range")}
+			"order_kit": "No items to refill", "antiarmour": "No one in range" if b.trench == null else "No target outside a trench"}.get(id, "No one in range")}
 	return {"ok": true, "why": ""}
 
 

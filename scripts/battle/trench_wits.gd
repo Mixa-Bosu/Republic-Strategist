@@ -25,6 +25,7 @@ const HOLE := 6.0             # a shell hole, for whoever is on his way over
 const GAIN := 2               # who has nobody to shoot at goes at least this much further
 const MUSTER := 2             # rounds droids wait in their trench for the others, to come over together
 const FRONT := 3              # ... for whoever is this much further back, unless somebody is this much ahead
+const RED := 80.0             # where a rocket of theirs is about to come down
 const OUT := 60.0             # a droideka in a trench
 const STORM := 9              # steps to go: this near, they get up and run for the trench they are after ...
 const RUSH := 3               # ... once there are this many of them, or it is nearly over
@@ -90,6 +91,8 @@ static func leap(b: Node, u: Dictionary, foes: Array) -> Vector2i:
 		for p in b.alive(u.side):
 			if b._cheb(p.cell, c) <= 1:
 				s -= 3.0
+		if b.rockets.in_zone(c):
+			s -= RED
 		if s > top:
 			top = s
 			best = c
@@ -190,10 +193,12 @@ static func tile(b: Node, u: Dictionary, foes: Array, field: Dictionary, cones: 
 			for w in cones:
 				if b.in_cone(w, c):
 					s -= 30.0
+		if b.rockets.in_zone(c):
+			s -= RED
 		worth[c] = s + b.mission.taste(u, c)
 	# Nobody worth a shot from here: then he goes on, from cover to cover.
 	var some: Array = worth.keys()
-	var over: Array = some.filter(func(c): return b.mission.line.has(c)) if not startled and storms(b, u, stays) else []
+	var over: Array = some.filter(func(c): return b.mission.line.has(c) and not b.rockets.in_zone(c)) if not startled and storms(b, u, stays) else []
 	if not over.is_empty():
 		some = over
 	elif not stays and not startled and int(odds[here]) < FAIR:

@@ -24,6 +24,8 @@ const PIECES := {
 const SETTLE := 5.0               # after this it is just lying there
 const FLOORS_FROM := 12           # the first collision layer the pieces' floors use, one each
 
+const MUDDY := 90                # ... no more pieces than this carry the mud over (every one of them takes a place of its own in the shaders)
+
 static var _cuts := {}            # droid kind -> {piece: {mesh, box}}
 static var _falling: Array = []   # the ones still coming down
 
@@ -53,6 +55,7 @@ static func cut(rig: DroidRig) -> Dictionary:
 			j = sk.get_bone_parent(j)
 		piece_of[i] = own[j] if j != -1 else "body"
 	var tools := {}                # piece -> [[mesh index, surface, SurfaceTool], ...]
+	var rest := TrooperMud.rest_of(rig)      # (the mud on it goes by where a point was on the whole droid)
 	var boxes := {}
 	var meshes := rig._model.find_children("*", "MeshInstance3D", true, false)
 	for mi_i in meshes.size():
@@ -87,11 +90,11 @@ static func cut(rig: DroidRig) -> Dictionary:
 					if ws[v * per + k] > top:
 						top = ws[v * per + k]
 						bind_of[v] = bs[v * per + k]
-			var out := {}         # piece -> [verts, normals, uvs]
+			var out := {}         # piece -> [verts, normals, uvs, where they were]
 			for tri in idx.size() / 3:
 				var p: String = piece_of.get(bone_of_bind[bind_of[idx[tri * 3]]], "body")
 				if not out.has(p):
-					out[p] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array()]
+					out[p] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedVector3Array()]
 				var o: Array = out[p]
 				for c in 3:
 					var v := idx[tri * 3 + c]
@@ -103,6 +106,7 @@ static func cut(rig: DroidRig) -> Dictionary:
 					o[0].append(at)
 					o[1].append((x.basis * ns[v]).normalized())
 					o[2].append(uv[v] if v < uv.size() else Vector2.ZERO)
+					o[3].append(rest * vs[v])
 					boxes[p] = (boxes[p] as AABB).expand(at) if boxes.has(p) else AABB(at, Vector3.ZERO)
 			for p in out:
 				var arr := []
@@ -110,9 +114,10 @@ static func cut(rig: DroidRig) -> Dictionary:
 				arr[Mesh.ARRAY_VERTEX] = out[p][0]
 				arr[Mesh.ARRAY_NORMAL] = out[p][1]
 				arr[Mesh.ARRAY_TEX_UV] = out[p][2]
+				arr[Mesh.ARRAY_CUSTOM0] = (out[p][3] as PackedVector3Array).to_byte_array().to_float32_array()
 				if not tools.has(p):
 					tools[p] = {"mesh": ArrayMesh.new(), "from": []}
-				(tools[p].mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+				(tools[p].mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 				tools[p].from.append([String(mi.name), s])
 	for p in tools:
 		tools[p].box = boxes[p]
@@ -164,6 +169,10 @@ func _break(rig: DroidRig, parts: Dictionary, push: Vector3, blown: bool) -> voi
 			if src != null:
 				mi.set_surface_override_material(s, src.get_active_material(int(parts[p].from[s][1])))   # (its own paint, or the one it was given)
 				mi.material_overlay = src.material_overlay
+				if rig.has_meta("mud") and get_tree().get_nodes_in_group("muddy_bits").size() < MUDDY:
+					mi.add_to_group("muddy_bits")
+					for what in ["mud", "joint", "own"]:
+						mi.set_instance_shader_parameter(what, src.get_instance_shader_parameter(what))
 		b.add_child(mi)
 		var box: AABB = parts[p].box
 		var cs := CollisionShape3D.new()

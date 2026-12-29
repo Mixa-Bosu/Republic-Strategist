@@ -732,7 +732,7 @@ func _next_wave() -> Dictionary:
 ## Droids walk in from the edge. They act from their next turn.
 func _arrive(w: Dictionary) -> float:
 	var side := way_in(String(w.side), int(w.n))
-	var spots := _entry(side, int(w.n))
+	var spots := _entry(side, mini(int(w.n), _open_edge(side).size()))
 	var t := 0.0
 	var got := 0
 	for e in spots:
@@ -746,7 +746,9 @@ func _arrive(w: Dictionary) -> float:
 			t = maxf(t, b.view.arrive(u, e[1], got * 0.35))
 		if b.sight != null and not b.in_sight(u):
 			b.sight.moved_unseen(u)
-	w.n = 0
+	# (No room for all of them: the rest come next round.)
+	w.n = int(w.n) - got if got > 0 else 0
+	w.at = int(b.round_no) + 1
 	_came += got
 	_quiet = false
 	if got > 0:
@@ -766,7 +768,8 @@ func _recruit() -> Dictionary:
 
 
 ## The side n droids can come in from as things stand: the one they mean to use,
-## or another if your men are standing too close to it. "" = nowhere.
+## or another if your men are standing too close to it. With room for them all
+## nowhere: where most of them fit.
 func way_in(side: String, n: int) -> String:
 	var order := [side]
 	for s in ["right", "top", "bottom", "left"]:
@@ -775,7 +778,8 @@ func way_in(side: String, n: int) -> String:
 	for s in order:
 		if _open_edge(s).size() >= n:
 			return s
-	return ""
+	order.sort_custom(func(x, y): return _open_edge(x).size() > _open_edge(y).size())
+	return order[0]
 
 
 ## The tiles along one side with nobody on them and none of your men near.
@@ -791,7 +795,7 @@ func _entry(side: String, n: int) -> Array:
 	if side == "flank":
 		way = Vector2i.UP if map.edges.flank[0].y == 0 else Vector2i.DOWN
 	var free := _open_edge(side)
-	if free.size() < n:
+	if free.is_empty() or free.size() < n:
 		return []
 	var c0: Vector2i = free[randi() % free.size()]
 	free.sort_custom(func(x, y): return Vector2(x).distance_squared_to(Vector2(c0)) < Vector2(y).distance_squared_to(Vector2(c0)))

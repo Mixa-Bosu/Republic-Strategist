@@ -25,7 +25,8 @@ vec2 rings(vec2 p, float t) {
 	mid += 0.25 * (vec2(hash2(id + floor(beat)), hash2(id - floor(beat))) - 0.5);
 	vec2 to = p - mid;
 	float r = length(to);
-	float wave = sin((r - age * 0.42) * 46.0) * exp(-pow((r - age * 0.42) * 13.0, 2.0)) * (1.0 - age);
+	float off = r - age * 0.42;
+	float wave = sin(off * 46.0) * exp(-off * off * 169.0) * (1.0 - age);
 	return to / max(r, 0.001) * wave;
 }
 

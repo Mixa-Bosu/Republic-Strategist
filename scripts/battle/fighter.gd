@@ -71,7 +71,11 @@ var watch_dir = null                # overwatch: which way he covers (radians on
 var _hips := 0.98                   # how high his hips are (metres), for NATURAL
 var _clip := ""
 var _plan := Vector3.ZERO           # where he will be once everything he was told is done
-var _job := {}                      # what he is doing: a run or a shift
+var _job := {}:                     # what he is doing: a run or a shift
+	set(to):
+		if not is_same(to, _job):
+			_job.erase("lane")      # (it holds the run that holds it: neither would ever be let go)
+		_job = to
 var _wheel := 0.0                   # a droideka's turns by the end of what it was told,
 var _wheeling := false              # and whether it is to stay a wheel there and go on
 var _curled := false                # it lies there as a wheel now, waiting for that
@@ -301,6 +305,12 @@ func _foes() -> Array:
 		if f.side != u.side and f.hp > 0 and view.rules.in_sight(f):
 			out.append(f)
 	return out
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_planned.erase("lane")
+		_job.erase("lane")
 
 
 # ================================================================ asks
@@ -1424,6 +1434,7 @@ func knock(push: Vector3) -> float:
 		node.rotation.y = _yaw, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	view.after(0.6, func():
 		if flat and not done:
+			_soil(Vector4(0.1, 0.1, 0.35, 0.35))
 			_rise("rescue/up_from_back", 0.05))
 	return 0.6 + (4.3 - 0.35) / UP_SPEED
 
@@ -1548,6 +1559,7 @@ func busy() -> bool:
 
 func _begin(job: Dictionary) -> void:
 	if done or not is_instance_valid(node):
+		job.erase("lane")
 		return
 	if clone:
 		(rig as TrooperRig).end_gesture()
@@ -1852,7 +1864,12 @@ const MUD := Color("2b2017")
 ## Mud flies up where he puts his boot down, and some of it stays on him.
 func _spatter(at: Vector3, power: float) -> void:
 	view.fx.dirt(at + Vector3(randf_range(-0.12, 0.12), 0.05, randf_range(-0.12, 0.12)), 5, power, MUD)
-	TrooperMud.add(rig, Vector4(0.05, 0.015, 0.03, 0.008))
+	_soil(Vector4(0.05, 0.015, 0.03, 0.008))
+
+
+## (legs, knees, splashes, arms)
+func _soil(how: Vector4) -> void:
+	TrooperMud.add(rig, how)
 
 
 ## Both his boots on the ground again after a lip: heavily down in the trench,

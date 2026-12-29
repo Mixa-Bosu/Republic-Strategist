@@ -7,8 +7,6 @@ const SHADER := "res://scripts/battle/trooper_mud.gdshader"
 const GRIME := "res://assets/ground/dirty_concrete_albedo.jpg"     # (VetKit.GRIME)
 const CLEAN := ["hair", "beard", "new_head", "visor", "eye", "glass"]   # (not "head": b1_head)
 const VB := "ValveBiped.Bip01_"
-static var everyone := Vector4.ZERO      # what a man has on him as he arrives; the place sets it AND clears it
-static var here := false                 # is this a muddy place?
 static var _mat: ShaderMaterial
 
 static func paint() -> ShaderMaterial:
@@ -43,20 +41,24 @@ static func at_rest(src: ArrayMesh, to_rig: Transform3D) -> ArrayMesh:
 	src.set_meta("rest", out)
 	return out
 
+## From his skeleton to where he stands.
+static func rest_of(rig: Node3D) -> Transform3D:
+	if rig is TrooperRig:
+		return rig._to_model
+	var to := Transform3D.IDENTITY
+	var n: Node = rig._sk
+	while n != rig:
+		if n is Node3D:
+			to = (n as Node3D).transform * to
+		n = n.get_parent()
+	return to
+
 ## Safe to call again (new holsters, helmet back on).
-static func wear(rig: Node3D, level := everyone, wet := 1.0) -> void:
+static func wear(rig: Node3D, level: Vector4, wet := 1.0) -> void:
 	var sk: Skeleton3D = rig._sk
 	if sk == null or rig._model == null:
 		return
-	var to := Transform3D.IDENTITY
-	if rig is TrooperRig:
-		to = rig._to_model
-	else:
-		var n: Node = sk
-		while n != rig:
-			if n is Node3D:
-				to = (n as Node3D).transform * to
-			n = n.get_parent()
+	var to := rest_of(rig)
 	var j := Vector4(0.094, 0.489, 0.30, 0.0)
 	var knee := sk.find_bone(VB + "L_Calf")
 	var elbow := sk.find_bone(VB + "L_Forearm")

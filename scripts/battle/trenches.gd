@@ -28,6 +28,7 @@ var cells := {}               # tile -> whose: "ours", "theirs". The tiles past 
 var mud := {}                 # tile -> true: deep mud, slow going. The bottom of every shell hole is
 var dents := {}               # tile -> which of the holes it lies in (its number): half cover from every side
 var holes: Array = []         # shell craters: [{"at" (metres), "r", "deep", "tile"}]
+var high := PackedFloat32Array()   # the ground at each of its corners, row by row (Terrain.build_ground), for the water
 var _rough := FastNoiseLite.new()
 
 

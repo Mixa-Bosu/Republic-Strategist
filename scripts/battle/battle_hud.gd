@@ -995,6 +995,8 @@ func _pane_util(u: Dictionary) -> void:
 					words = "damage (edge %d). Destroys cover." % int(a.edge)
 					if ok and battle.trench != null and battle.trench.has(cell) and uid != "firemission":
 						words = "damage, inside the trench only"
+					elif uid in ["rocket", "rps6"] and battle.in_bounds(cell) and not battle.flies_into(u.cell, cell):
+						words = "Not into a trench from here: only along it or from its edge."
 					if perks.has(u, "ord_safe"):
 						men = ["Clones in area", "safe" if ours > 0 else "0", GOOD if ours > 0 else UITheme.MUTED]
 					rows = [droids, men]
@@ -1087,6 +1089,8 @@ func _pane_util(u: Dictionary) -> void:
 					words = "tiles closer, out of cover"
 				"sticky":
 					words = "damage at end of turn. Adjacent: %d." % int(a.edge)
+					if got and battle.trench != null and battle.trench.has(t.cell):
+						words = "damage at end of turn, all in this trench within 1 tile"
 				"antiarmour":
 					words = "damage, ignores shields. Adjacent: %d." % int(a.edge)
 				"slice":

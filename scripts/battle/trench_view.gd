@@ -296,10 +296,13 @@ func _water() -> MeshInstance3D:
 	var xs := _dug.lines(true, Terrain.SIZE, 1.0)
 	var zs := _dug.lines(false, Terrain.SIZE, 1.0)
 	var high := []
-	for z in zs:
+	for i in zs.size():
+		if _dug.high.size() == xs.size() * zs.size():
+			high.append(_dug.high.slice(i * xs.size(), (i + 1) * xs.size()))
+			continue
 		var row := PackedFloat32Array()
 		for x in xs:
-			row.append(float(_land.call(x, z)) + _dug.delta(x, z))
+			row.append(float(_land.call(x, zs[i])) + _dug.delta(x, zs[i]))
 		high.append(row)
 	# How high it stands in every shell hole. Two that touch share one pool.
 	var pools := []
@@ -341,5 +344,4 @@ func _water() -> MeshInstance3D:
 	m.render_priority = -112      # under the fog, the tiles and everything else that lets light through
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta("ground", true)
 	return mi
