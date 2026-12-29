@@ -70,6 +70,7 @@ cutscenes (4096 x 2048):
   between the clouds darkened and the brightest parts rolled off, so ships and
   bolts stand out; colours toned down a little. The gold cloud's two ends were
   matched where they join, and the blue haze's sun, burnt out to flat white,
-  was given a glow that builds to its middle.
+  was given a glow that builds to its middle. The spiral galaxies' middles
+  were clipped the same way: `tools/spiral_core.py` runs their arms on inwards.
 - Which world gets which sky is the `worlds` list in `space_skies.gd`; `at`
   and `to` say which spot of the picture hangs where.

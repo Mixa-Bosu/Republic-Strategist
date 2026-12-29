@@ -182,12 +182,47 @@ var stick: Node3D
 var throttle: Node3D
 var hull_mats: Array = []
 var glass_mat: ShaderMaterial
+const FLAME := "
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+// What burns behind a nozzle: a flat flame along +Z that always has its broad
+// side to you. The harder she burns, the longer it gets.
+uniform vec4 col : source_color = vec4(0.5, 0.75, 1.0, 1.0);
+uniform float power = 1.0;
+uniform float stretch = 1.0;
+uniform float seed = 0.0;
+varying float long_;
+varying float seen;
+void vertex() {
+	long_ = (0.25 + 1.35 * pow(max(power, 0.0), 1.6)) * stretch;
+	long_ *= 1.0 + 0.035 * sin(TIME * 47.0 + seed * 5.0) + 0.025 * sin(TIME * 71.0 + seed * 9.0);
+	vec3 way = (MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
+	vec3 p = MODEL_MATRIX[3].xyz + way * (long_ * UV.y - 0.04);
+	vec3 eye = CAMERA_POSITION_WORLD - p;
+	vec3 side = cross(way, eye) + vec3(0.00001);
+	seen = clamp(length(side) / (length(way) * length(eye)) * 3.4, 0.0, 1.0);
+	p += normalize(side) * (UV.x - 0.5) * 0.92 * length(way);
+	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
+}
+void fragment() {
+	float x = abs(UV.x * 2.0 - 1.0);
+	float y = UV.y;
+	float w = mix(0.50, 0.12, pow(y, 0.65));
+	float left = 1.0 - y;
+	float glow = exp(-pow(x / w, 2.0) * 2.0) * pow(left, 1.5);
+	float core = exp(-pow(x / (w * 0.45), 2.0) * 2.2) * pow(left, 3.2);
+	float beat = 1.0 + 0.13 * sin(y * long_ * 8.0 - TIME * 38.0 + seed) * smoothstep(0.0, 0.15, y);
+	ALBEDO = (col.rgb * glow * 0.75 + mix(col.rgb, vec3(1.0), 0.75) * core * 0.85) * beat * min(power, 1.5) * (0.25 + 0.75 * seen);
+}
+"
+
 var jets: Array = []
 var fold := 0.0          # 0 = flying, 1 = folded
 var fin_in := 0.0        # the fin: 0 = down, 1 = tucked under a wing
 var fin_side := 1.0      # ... the starboard one (1), or the port one (-1)
 var open := 0.0          # the canopy
 var power := 0.0
+var stretch := 1.0       # how long her flames are drawn: longer in flight, where you look along them
 var _parts := {}
 var _rest := {}
 var _glow: OmniLight3D
@@ -208,6 +243,11 @@ func _init(lights := true) -> void:
 	for i in NOZZLES.size():
 		var e := CineKit.engine(NOZZLES[i], 0.225, FIRE, i * 1.7)
 		add_child(e)
+		var flame := e.get_child(1) as MeshInstance3D   # (a cone fades out seen from behind, and that's where you are)
+		flame.mesh = CineKit.quad()
+		flame.transform = Transform3D.IDENTITY
+		flame.custom_aabb = AABB(Vector3(-1, -1, -0.5), Vector3(2, 2, 14))
+		flame.material_override = CineKit.shader_mat(FLAME, {"col": FIRE, "seed": i * 1.7})
 		jets.append(e)
 	if lights:
 		_glow = OmniLight3D.new()
@@ -284,6 +324,7 @@ func burn(p: float) -> void:
 			var m := (part as MeshInstance3D).material_override as ShaderMaterial
 			if m:
 				m.set_shader_parameter("power", p)
+				m.set_shader_parameter("stretch", stretch)
 	if _glow:
 		_glow.light_energy = p * 1.7
 		_glow.visible = p > 0.01

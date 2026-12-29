@@ -57,11 +57,6 @@ var _torps: Array = []
 var _kinds := {}                     # kind -> [MultiMesh, scale]
 var _gun_t := 0.0
 var _gun_i := 0
-var _p_from := []
-var _p_piece := []
-var _p_ways := []
-var _p_last := []
-var _p_t := -9.0
 var _planet_at := Vector3.ZERO
 var _dust := MultiMesh.new()
 var _dust_mat := ShaderMaterial.new()
@@ -75,16 +70,22 @@ var _smoke := 0.0
 
 # ================================================================ the place
 
-## where: the world whose sky it is. turn: which part of the sky lies ahead.
-func build(world_id: String, turn := PI) -> void:
+## where: the world whose sky it is. turn: where the sun and the planet are (as
+## it is: the sun to your left, the planet low on your right). sky: which part of
+## the sky lies ahead.
+func build(world_id: String, turn := 2.0, sky := PI) -> void:
 	where = world_id
 	stage = SpaceStage.new()
+	stage.one_sun = true
 	add_child(stage)
 	stage.dress(world_id, world_id)
 	stage._dust.hide()               # (its own specks stand still: these ones streak)
 	_planet_at = stage.planet_at
 	stage.rotation.y = turn
-	stage.env.sky_rotation.y += turn
+	if stage._sights:
+		WorldSights.light(stage._sights, stage.basis * stage.sun_dir())
+	# (a sky with a glow of its own for the sun goes round with the sun)
+	stage.env.sky_rotation.y += turn if SpaceSkies.SKIES[SpaceSkies.pick(world_id)].get("to", Vector2.ZERO) == SpaceSkies.SUN else sky
 	fx = SpaceFx.new()
 	add_child(fx)
 	_dust_up()
@@ -120,6 +121,7 @@ func wing(look: String, coat: Variant = null) -> FlightFlyer:
 	mate.own = 0.37
 	mate.node = StarFighter.new(false)
 	mate.node.scale = Vector3.ONE * FlightShip.SCALE
+	mate.node.stretch = 2.1
 	mate.node.set_coat(coat)
 	add_child(mate.node)
 	mate.pilot = FlightSeat.put(mate.node, look)
@@ -415,7 +417,6 @@ func frame(dt: float) -> void:
 	_shot_frame(dt)
 	_torp_frame(dt)
 	if not ship.dead:
-		_your_trail()
 		_your_smoke(dt)
 	hit_mark = maxf(0.0, hit_mark - dt * 4.0)
 	kill_mark = maxf(0.0, kill_mark - dt * 1.6)
@@ -752,38 +753,15 @@ func _trail(f: FlightFlyer, burning: bool) -> void:
 	if since <= 0.0:
 		return
 	var ink := Color(1.0, 0.42, 0.12, 0.95) if burning else (Color(BLUE, 0.6) if f.ours else Color(1.0, 0.36, 0.25, 0.6))
+	if f == mate:
+		# (beside you he has his flames; the line is there to find him by from afar)
+		ink.a *= smoothstep(18.0, 45.0, f.pos.distance_to(ship.position))
 	f.piece = fx.trail(f.from, f.last_way, f.last_t, at, f.fwd, fx.now, minf(f.size, 1.6) * 0.24, ink, f.own, burning, f.piece)
 	if since >= 0.09:
 		f.from = at
 		f.piece = -1
 		f.last_way = f.fwd
 		f.last_t = fx.now
-
-
-func _your_trail() -> void:
-	var since := fx.now - _p_t
-	var fresh := since > 0.5
-	var ink := Color(0.35, 0.62, 1.0, 0.8 if ship.boosting() else 0.30)
-	var ends := since >= 0.05
-	for i in 2:
-		var at := ship.spot(StarFighter.NOZZLES[i] + Vector3(0, 0, 0.5))
-		if _p_from.size() <= i:
-			_p_from.append(at)
-			_p_piece.append(-1)
-			_p_ways.append(ship.fwd())
-			_p_last.append(at)
-		# (each engine leaves its own line: she rolls, and they wind round each other)
-		var went: Vector3 = at - (_p_last[i] as Vector3)
-		var way: Vector3 = went.normalized() if went.length() > 0.01 else ship.fwd()
-		_p_last[i] = at
-		if not fresh and since > 0.0:
-			_p_piece[i] = fx.trail(_p_from[i], _p_ways[i], _p_t, at, way, fx.now, 0.12, ink, 0.3 + i * 0.2, false, _p_piece[i])
-		if fresh or ends:
-			_p_from[i] = at
-			_p_piece[i] = -1
-			_p_ways[i] = way
-	if fresh or ends:
-		_p_t = fx.now
 
 
 ## A hurt ship smokes, and worse than that she burns.

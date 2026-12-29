@@ -56,7 +56,7 @@ func begin(what := {}) -> void:
 	hud.black()
 	w = FlightWorld.new()
 	add_child(w)
-	w.build(String(args.get("world", "naboo")), float(args.get("turn", PI)))
+	w.build(String(args.get("world", "naboo")), float(args.get("turn", 2.0)))
 	w.home = w.rig("mixoo", "republic", Vector3.ZERO, 180.0)
 	w.home.engines(true, 0.35)
 	w.friend(w.home, "Mixoo-1", Vector3.ZERO, 1000.0)["shown"] = false

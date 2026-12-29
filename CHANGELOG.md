@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.239.1 (Dec 29): Your fighter, a closer look
+Casper: "let's root out any low quality animations or anything like that". Found by filming the whole flight and watching it back.
+
+- **Engine flames** that grow when you boost, in place of two blue lines that ran across the whole screen.
+- **The wings fold down on the way out of the hangar.** Before, that happened while the screen was black.
+- **The sun stands to your side:** rocks, ships and the planet have a lit side and a dark one, and the light on the planet comes from the sun you see. The glow at the planet's edge used to sit on its night side.
+- **The spiral galaxies** over Kamino, Christophsis, Mygeeto and Muunilinst have a bright heart now, not a flat grey spot. In the big space battles too.
+- Your wing pilot no longer drags a line behind him when he's next to you. Far off he still does, so you can find him.
+
 ## v0.239 (Dec 29): Cover's a bit thin
 Lieutenant Rook's story. Casper: "I want to have a pretty tragic backstory and maybe we even play as a lower rank him in a flashback or something while he retells a war story, I really want the player to respect rook", and to the draft: "I like Rooks story I just dont like the name sorry". That trooper is called Bump now.
 

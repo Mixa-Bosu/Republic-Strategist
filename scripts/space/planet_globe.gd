@@ -489,7 +489,8 @@ void vertex() { out_way = VERTEX; }
 void fragment() {
 	vec3 n = normalize(out_way);
 	vec4 s = texture(surface, spot(n, surface_arc));
-	vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	// (the way to your eyes as the world itself has it: a flight turns the sky)
+	vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz * mat3(MODEL_MATRIX));
 	float day0 = dot(n, sun);
 	float day = smoothstep(-0.12, 0.7, day0);
 	vec3 col = s.rgb;
@@ -522,16 +523,18 @@ uniform vec3 sun = vec3(0.0, 0.3, 1.0);
 uniform float rad = 150.0;
 varying vec3 at;
 varying flat vec3 mid;
+varying flat vec3 light;
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	mid = MODEL_MATRIX[3].xyz;
+	light = normalize(mat3(MODEL_MATRIX) * sun);
 }
 void fragment() {
 	vec3 ray = normalize(at - CAMERA_POSITION_WORLD);
 	vec3 to = mid - CAMERA_POSITION_WORLD;
 	vec3 near = CAMERA_POSITION_WORLD + ray * dot(to, ray) - mid;
 	float h = (length(near) / rad - 0.995) / 0.05;
-	float lit = smoothstep(-0.25, 0.6, dot(normalize(near), sun));
+	float lit = smoothstep(-0.25, 0.6, dot(normalize(near), light));
 	ALBEDO = col.rgb * exp(-max(h, 0.0) * 4.5) * smoothstep(1.0, 0.5, h) * (0.05 + 0.95 * lit) * 0.6;
 }
 "

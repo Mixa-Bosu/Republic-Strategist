@@ -629,6 +629,7 @@ func _play_out(dt: float) -> void:
 	var eye := _up(Vector3(-5.2, 2.3, -15.0))
 	_look(eye, _follow("to", to + Vector3(0, 0.3, 0), 16.0, dt), lerpf(58.0, 40.0, _e(1.2, 3.4, t)), 1.4)
 	_once("go", 0.9, func(): Sfx.play("v19_pass", -2.0, 0.0, 1.0))
+	_once("fold", maxf(0.05, UP_AT + RISE * 0.80 + 0.75 - _said_t), func(): Sfx.play("servo_turn", -7.0, 0.0, 0.85))
 	_fade.color = Color(0, 0, 0, _e(3.0, 3.5, t))
 	if t > 3.6 and (not hold.is_valid() or not hold.call()):
 		_finish()
@@ -653,6 +654,9 @@ func _fly_out(at: float) -> void:
 		var yaw := atan2(-v.x * smoothstep(0.0, 4.0, -v.z), maxf(-v.z, 0.0) + 2.0)
 		s.rotation = Vector3(0.05 * _e(UP_AT, UP_AT + 1.0, u) - clampf(-acc.z * 0.008, -0.05, 0.12) , yaw * 0.7, clampf(-acc.x * 0.055, -0.38, 0.38) + sin(u * 1.4 + i) * 0.008 * on)
 		s.burn(0.14 * _e(0.15, 0.7, u) + 0.45 * _e(0.6, 1.5, u) + 0.9 * _e(UP_AT + RISE + 0.4, UP_AT + RISE + 1.6, u))
+		# (her wings come down once she's off the cradle with room on both sides)
+		var free := UP_AT + RISE * 0.80 + (1.1 if i == 0 else 0.75)
+		s.set_fold(1.0 - _e(free, free + 1.65, u))
 		var f: FlightSeat = seats[i]
 		f.looks(-14.0 * _e(0.2, 0.6, u) * (1.0 - _e(1.3, 1.8, u)) + 22.0 * _e(1.6, 2.2, u) * (1.0 - _e(3.0, 3.6, u)), 2.0)
 		s.hands(-0.5 * _e(UP_AT, UP_AT + 0.6, u) * (1.0 - _e(UP_AT + 1.4, UP_AT + 2.0, u)), clampf(-acc.x * 0.08, -1.0, 1.0), clampf(u * 0.4 - 0.4, -0.2, 1.0))
@@ -697,6 +701,7 @@ func put_back() -> void:
 		s.rotation = Vector3.ZERO
 		s.burn(0.0)
 		s.set_canopy(1.0)
+		s.set_fold(1.0)
 		s.hands(0, 0, 0)
 		FlightDeck.bridge(info, i, 1.0)
 	if away != null and is_instance_valid(away):

@@ -35,6 +35,7 @@ var fill := DirectionalLight3D.new()
 var planet: PlanetGlobe
 var planet_at := Vector3.ZERO       ## its middle, from the middle of the battle (WorldSights.SEATS)
 var planet_r := 0.0                ## 0: deep space
+var one_sun := false               ## the planet in the very light the ships are in (a battle has it lit from where it looks best)
 var _sights: Node3D
 var _disc: MeshInstance3D
 var _twin: MeshInstance3D          ## Tatooine's second sun
@@ -91,14 +92,15 @@ func dress(where: String, planet_id: String) -> void:
 	SpaceSkies.fit(env.sky.sky_material, sky, seat.sky)
 	planet_at = seat.at
 	planet_r = seat.r
-	planet = PlanetGlobe.make(planet_id, planet_r, -planet_at, seat.sun)
+	var light: Vector3 = sun_dir() if one_sun else seat.sun
+	planet = PlanetGlobe.make(planet_id, planet_r, -planet_at, light)
 	planet.position = planet_at
 	add_child(planet)
 	if planet_id == "tatooine":
 		_twin = CineKit.glow(105.0, Color(1.0, 0.62, 0.38), 1.3)
 		_twin.extra_cull_margin = 2000.0
 		add_child(_twin)
-	_sights = WorldSights.make(planet_id)
+	_sights = WorldSights.make(planet_id, light)
 	add_child(_sights)
 
 
@@ -122,9 +124,10 @@ func _build_dust() -> void:
 
 
 func frame(cam: Camera3D, dt: float) -> void:
-	_disc.global_position = cam.global_position + sun_dir() * 1000.0
+	var way := global_basis * sun_dir()
+	_disc.global_position = cam.global_position + way * 1000.0
 	if _twin:
-		_twin.global_position = cam.global_position + sun_dir().rotated(Vector3.UP, 0.13) * 990.0 + Vector3.DOWN * 45.0
+		_twin.global_position = cam.global_position + way.rotated(Vector3.UP, 0.13) * 990.0 + Vector3.DOWN * 45.0
 	_dust_mat.set_shader_parameter("cam", cam.global_position)
 	if planet:
 		planet.drift(dt)

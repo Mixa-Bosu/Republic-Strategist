@@ -111,7 +111,7 @@ void fragment() {
 	vec3 c = textureGrad(map, uv, dx, dy).rgb;
 	float l = dot(n, sun);
 	float day = mix(smoothstep(-0.02, 0.45, l), smoothstep(-0.18, 0.85, l), air);
-	vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz * mat3(MODEL_MATRIX));
 	float edge = clamp(dot(n, view), 0.0, 1.0);
 	ALBEDO = c * (vec3(0.018, 0.024, 0.04) + day * 0.86) * mix(1.0, smoothstep(0.0, 0.5, edge) * 0.5 + 0.5, air);
 }
@@ -165,12 +165,21 @@ static func way(at: Vector2) -> Vector3:
 	return Vector3(sin(left) * cos(up), sin(up), cos(left) * cos(up))
 
 
-## Everything that hangs round this world, in one node.
-static func make(pid: String) -> Node3D:
+## A sky that was turned as a whole: which way the light comes from now. (A ring
+## has its lean, so it counts in the directions of the place it hangs in.)
+static func light(root: Node3D, from: Vector3) -> void:
+	for n in root.get_children():
+		if n is MeshInstance3D and (n.material_override as ShaderMaterial).shader == CineKit.shader(RING):
+			n.material_override.set_shader_parameter("sun", from)
+
+
+## Everything that hangs round this world, in one node. light: where its light
+## comes from, if not from where it looks best.
+static func make(pid: String, light := Vector3.ZERO) -> Node3D:
 	var root := Node3D.new()
 	root.name = "sights"
 	var s := seat(pid)
-	var sun: Vector3 = (s.sun as Vector3).normalized()
+	var sun: Vector3 = (s.sun as Vector3 if light == Vector3.ZERO else light).normalized()
 	if RINGS.has(pid):
 		var ring := _ring(RINGS[pid], float(s.r), sun)
 		ring.position = s.at

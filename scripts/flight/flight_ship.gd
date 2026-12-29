@@ -69,6 +69,7 @@ func setup(look: String, with := {}) -> void:
 	body.add_child(craft)
 	craft.set_canopy(0.0)
 	craft.set_fold(0.0)
+	craft.stretch = 2.1
 	craft.set_coat(stats.get("coat"))
 	craft.screens()
 	if look != "":
