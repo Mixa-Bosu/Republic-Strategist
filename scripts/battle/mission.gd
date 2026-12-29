@@ -520,7 +520,7 @@ func _man_outposts() -> void:
 	for i in mini(_few(OUTPOSTS), mini(spots.size(), mini(plain.size(), men.size() / 2))):
 		plain[i].cell = spots[i]
 		plain[i].outpost = spots[i]
-	for u in men.filter(func(o): return o.has("bubble_max")):
+	for u in men.filter(func(o): return o.has("bubble_max") and b.trench.has(o.cell)):
 		var back := range(zone.end.x, int(b.cols)).map(func(x): return Vector2i(x, u.cell.y)).filter(func(c): return b.walkable(c) and not b.trench.has(c))
 		if not back.is_empty():
 			u.cell = back[0]
