@@ -1,4 +1,4 @@
-# Trenches (Mimban, v0.233)
+# Trenches (Mimban, v0.236)
 
 `trench.glb`: planks, sandbags, duckboards, corrugated iron, posts, wire and shot-up
 trees, modelled by us for the trenches (`scripts/battle/trench_view.gd`). They wear three

@@ -3562,7 +3562,7 @@ func _thin_skies() -> void:
 				p[k] = DefenceTiers.thin(String(p.tier), p[k], _tier_extra())
 
 
-## Worlds the galaxy got after this campaign began (v0.233: Mimban) come into it
+## Worlds the galaxy got after this campaign began (v0.236: Mimban) come into it
 ## with their lanes and their garrison. The Separatists' if they hold a world
 ## next door, else nobody's: no droids turn up behind your lines.
 func _new_worlds() -> void:

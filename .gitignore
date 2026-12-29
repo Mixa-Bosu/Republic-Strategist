@@ -51,7 +51,7 @@ assets/env/**/*.png.import
 !assets/env/props/ship/bunk_paint.jpg
 !assets/env/props/ship/bunk_paint.jpg.import
 
-# ...and what the trenches on Mimban are made of (v0.233)
+# ...and what the trenches on Mimban are made of (v0.236)
 !assets/env/trench/*.jpg
 !assets/env/trench/*.jpg.import
 
