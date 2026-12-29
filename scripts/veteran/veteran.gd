@@ -287,6 +287,7 @@ static func is_man(role: String, id: String) -> bool:
 static func set_flags() -> void:
 	var f: Dictionary = Game.flags
 	f.v_book = _book()
+	f.v_wings = "yes" if Wings.yours() else "no"
 	f.v_pilot = name_of("pilot") if state().has("men") else String(pilot().get("name", "Pilot"))
 	f.v_help = _venator()
 	f.v_skulls = "yes" if Finds.found("contagion") else "no"

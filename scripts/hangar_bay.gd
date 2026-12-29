@@ -26,8 +26,8 @@ const LOCKER_Z := Vector2(-15.3, -9.0)
 const LOCKER_H := 3.1
 ## The masts that light the pad, and the alarm beacon on each (the shuttle's
 ## scene lights them: CineShuttle.stage).
-const BEACONS := [Vector3(-10.5, 6.3, -9.5), Vector3(10.5, 6.3, -4.0)]
-const MASTS := [Vector3(-11.45, LOCKER_H, -9.5), Vector3(11.45, 0.0, -4.0)]
+const BEACONS := [Vector3(-10.5, 6.3, -9.5), Vector3(10.5, 6.3, -0.95)]
+const MASTS := [Vector3(-11.45, LOCKER_H, -9.5), Vector3(11.45, 0.0, -0.95)]      # (the second between the two fighters: FlightDeck)
 ## Flight control, on the port catwalk.
 const BOOTH_Z := Vector2(-3.1, 8.6)
 const BOOTH_X := -14.9
@@ -179,10 +179,10 @@ static func shell(root: Node3D, info: Dictionary) -> void:
 		var edge: float = sx * (W - WALK_W)
 		_run(root, WALK_W, 0.12, x, WALK_Y, F + 0.5, B - 0.5, dark)
 		_run(root, 0.03, 0.03, edge, WALK_Y - 0.08, F + 0.6, B - 0.6, amber)
-		for e in ([[F + 0.5, BOOTH_Z.x], [BOOTH_Z.y, B - 0.5]] if sx < 0.0 else [[F + 0.5, B - 0.5]]):
+		for e in ([[F + 0.5, BOOTH_Z.x], [BOOTH_Z.y, B - 0.5]] if sx < 0.0 else _between(F + 0.5, B - 0.5)):
 			_run(root, 0.06, 0.06, edge + sx * 0.04, WALK_Y + 1.05, e[0], e[1], trim)
 			_run(root, 0.04, 0.04, edge + sx * 0.04, WALK_Y + 0.55, e[0], e[1], trim)
-			var n := roundi((float(e[1]) - float(e[0])) / 2.04)
+			var n := maxi(1, roundi((float(e[1]) - float(e[0])) / 2.04))
 			for i in n + 1:
 				RoomDressing._box(root, Vector3(0.05, 1.05, 0.05), Vector3(edge + sx * 0.04, WALK_Y + 0.55, lerpf(e[0], e[1], float(i) / n)), trim)
 		for z: float in ribs():
@@ -220,6 +220,18 @@ static func shell(root: Node3D, info: Dictionary) -> void:
 	RoomDressing._box(crane, Vector3(0.5, 0.46, 0.3), Vector3(-5.2, -3.7, 0), Models.mat(Color("a8842a"), 0.2, 0.6))
 	RoomDressing._box(crane, Vector3(0.09, 0.4, 0.09), Vector3(-5.2, -4.1, 0), steel)
 	_mouth(root, slab, trim, dark)
+
+
+## The starboard rail, open where the fighters' deck goes off it.
+static func _between(z0: float, z1: float) -> Array:
+	var cuts := FlightDeck.GAPS.duplicate()
+	cuts.sort_custom(func(a: Vector2, b: Vector2): return a.x < b.x)
+	var out := []
+	for g: Vector2 in cuts:
+		out.append([z0, g.x])
+		z0 = g.y
+	out.append([z0, z1])
+	return out
 
 
 ## A frame lying in the leaning eaves of one side: x up the slope, z down the

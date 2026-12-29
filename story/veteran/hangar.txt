@@ -1,6 +1,7 @@
 # Scene 3: how to fly, and mostly land. {v_book} says how far you are:
 # no (nobody has read the book), read (Vale has), pilot (you have a pilot),
 # nobody (no men from Kamino yet), sent (a tracker campaign: Hunker sends for one).
+# {v_wings} says whether you have a fighter of your own by now (yes, no).
 [place ship_hangar shuttle]
 [view room]
 [music crew]
@@ -34,7 +35,12 @@ Hunker: On this ship? Rook. He'd land her perfectly and never let me forget it. 
 [label own]
 [cam talk_minks]
 [pose minks off]
+[jump_if v_wings yes torrent]
 Minks: Hunker stays with the ship, and so does Rook. You need a pilot of your own, sir. One of the new men. He's got nothing to unlearn.
+[jump whose]
+[label torrent]
+Minks: Hunker stays with the ship, and so does Rook. And before you offer, sir, a shuttle is not a Torrent. You need a pilot of your own. One of the new men. He's got nothing to unlearn.
+[label whose]
 [jump_if v_book read read]
 [jump_if v_book pilot pilot]
 [jump_if v_book nobody nobody]

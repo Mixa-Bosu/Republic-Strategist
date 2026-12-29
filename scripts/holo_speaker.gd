@@ -45,8 +45,9 @@ func _init(width := 330.0) -> void:
 
 ## Whose bust it is: a story clone's id, HoloHeads.DROID for a droid admiral
 ## (a red edge), or "" for someone without a face here (an enemy captain): no
-## bust, a red edge.
-func show_face(cid: String) -> void:
+## bust, a red edge. him: a man who isn't in the story, as HoloHeads.bust()
+## takes one.
+func show_face(cid: String, him := {}) -> void:
 	if cid == _face:
 		return
 	_face = cid
@@ -57,7 +58,7 @@ func show_face(cid: String) -> void:
 	if cid in ["", HoloHeads.DROID]:
 		sb.border_color = UITheme.ACCENT
 	if cid != "":
-		var b := HoloHeads.bust({"cast": cid}, FACE)
+		var b := HoloHeads.bust(him if not him.is_empty() else {"cast": cid}, FACE)
 		b.size = Vector2(FACE, FACE)
 		_bust.add_child(b)
 	_box.add_theme_stylebox_override("panel", sb)

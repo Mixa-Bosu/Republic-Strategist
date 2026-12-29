@@ -123,6 +123,7 @@ const SECTIONS := [
 			["Munificent frigate", "Munificent-Class Star Frigate", "https://skfb.ly/oFuBJ", BY4],
 			["Vulture droid", "Vulture Droid", "https://skfb.ly/oEWHB", BY4],
 		]},
+		{"who": "AirStudios", "works": [["Your own V-19", "V-19 Torrent - Star Wars - Clone Wars", SKM + "v-19-torrent-star-wars-clone-wars-d10a382ebe764df5afa5ad87ad12ebde", BY4]]},
 		{"who": "DrEgguin", "url": SK + "DrEgguin", "works": [
 			["Lucrehulk", "Lucrehulk-class Battleship (Unfinished/WIP)", "https://skfb.ly/oHM8t", BY4],
 			["V-wing", "Republic V-wing Starfighter", "https://skfb.ly/oIEI7", BY4],

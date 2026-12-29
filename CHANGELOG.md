@@ -3,6 +3,25 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.238 (Dec 29): Your own fighter
+Casper: "Fly a fighter yourself, in third person", and for the way there: "an animation of the holotable zooming out ... the general turns around and both nod at each other before the pilot pressed the elevator button, the scene then cuts to the two of them running out and climbing a ladder to the second floor/catwalk area where they climb into the ship, and the ship takes off into space".
+
+- **Hunker has something for you in the hangar** after the first world you take past Anaxes: a V-19 Torrent of your own. He takes you up and teaches you: rings, boost, rolling out of his shots, guns, a torpedo, and then a real fight.
+- **Orders from Commander Minks,** every few turns, a few minutes each. They get harder as you get better, and easier again when you're shot down.
+  - **Droid scouts:** they come in waves.
+  - **Listening posts:** three of them among the rocks, with fighters asleep beside them.
+  - **Droid courier:** shoot out its engines before it jumps.
+  - Pay: 70 to 150 credits. Posts and couriers also bring intel on a Separatist world.
+- **Ring course:** 3 laps against your own best time, whenever you like.
+- **Pick a clone pilot for your wing.** He calls out what is behind you and where they come from. Alone you get your orders and nothing else, and one more fighter goes for you at a time.
+- **The way there plays in the ship itself:** back from the holotable, a nod, the lift button, the run, the ladder, into the cockpits and out through the hangar. The craft on the pad makes room meanwhile. A click skips it. You fly home the same way and land on the cradle.
+- **A catwalk on the right side of the hangar,** with a ladder you climb yourself, both fighters, and a terminal: guns, engines, shields, hull and torpedo racks in 3 steps each, and 6 paints.
+- **You never die up there.** Shot down means the seat goes out, a gunship picks you up, and your fighter needs 2 turns of repairs. Its shot holes stay till the turn is over.
+- **You can come home early,** and the order still stands.
+- **A new V-19,** close enough to touch: the old one stays in the big space battles.
+- **Both fighters hang in the hangar in story scenes and cutscenes too,** in the paint you picked, and Minks knows you can fly one when he looks for a shuttle pilot for Christophsis.
+- Everything about it is optional. Help has it under "Around the ship", the dev menu has every part of it.
+
 ## v0.237 (Dec 29): The firing range
 Casper: "card game in the mess, a firing range, and a trophy wall could be really good ... i dont want to force it down their throats". He picked "Build all three"; this is the second.
 

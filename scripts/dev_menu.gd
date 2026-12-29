@@ -262,6 +262,17 @@ func _ready() -> void:
 		["The discs come home", func(): return _soi_part("home"), "The last scene. Close this menu to see it."],
 		["Not told yet", func(): return _soi_part(""), "Back to before all of it."],
 	])
+	_section(body, "YOUR FIGHTER (v0.238)", [
+		["Hunker's surprise", _wings.bind("gift"), "Sgt. Hunker waits by the ladder in the hangar, without a world taken for it. The lesson comes after it."],
+		["Yours, and taught", _wings.bind("taught"), "The V-19 is on its cradle and the lesson is behind you. Orders come from now on."],
+		["Order: scouts", _wings.bind("scouts"), "Cmdr. Minks wants the droid scouts gone. Launch at the holotable or up on the catwalk."],
+		["Order: listening posts", _wings.bind("posts"), "The same with three listening posts."],
+		["Order: courier", _wings.bind("courier"), "The same with a droid courier."],
+		["Harder orders", _wings.bind("harder"), "The next order from these buttons is one step harder, up to 5 of 5, and then back to 1."],
+		["Two clone pilots", _wings.bind("pilots"), "Two clones aboard the Mixoo-1 are pilots now, for your wing."],
+		["Repairs done", _wings.bind("mended"), "It flies again after you were shot down."],
+		["Not yours yet", _wings.bind(""), "Back to before Hunker's surprise, upgrades and all."],
+	])
 	_section(body, "CLASSES (v0.86)", [
 		["Next memory", _next_memory, "The next thing you remember comes back to you now, scene and all: Military Police, then the shield line and its heavy armour. Close this menu to see it."],
 		["Get every handbook", func(): return _books("got"), "Every handbook is yours, as if you'd asked everyone and fought beside the 91st Headhunters Company. Hand them in at the research table, Classes tab."],
@@ -811,6 +822,56 @@ func _ember(what: String) -> String:
 				return "The Emberwake's shields hold."
 	Game.changed.emit()
 	return "Close this menu." if what != "" else "Nobody has heard of the Emberwake yet."
+
+
+## Your own fighter (Wings), any state of it.
+var _wings_step := 0
+
+func _wings(what: String) -> String:
+	if what == "":
+		Game.sides.erase("wings")
+		Wings.tick()
+		return "Hunker hasn't shown you anything yet."
+	var s := Wings.state()
+	if not s.has("had"):
+		s.had = Wings._worlds()
+	match what:
+		"gift":
+			s.gift = "ready"
+			return "Close this menu: the ladder in the hangar."
+		"taught":
+			s.gift = "told"
+			s.lesson = true
+			return "It's yours: the ladder in the hangar, or the checklist at the holotable."
+		"scouts", "posts", "courier":
+			s.gift = "told"
+			s.lesson = true
+			s.hurt = 0
+			s.order = {"kind": what, "level": _wings_step, "turn": Game.turn, "seed": randi() % 100000}
+			return "%s, %d of 5." % [Wings.KINDS[what].name, _wings_step + 1]
+		"harder":
+			_wings_step = (_wings_step + 1) % 5
+			return "The next one is %d of 5." % (_wings_step + 1)
+		"pilots":
+			var n := 0
+			for c in _clones():
+				if n < 2 and int(c.a.id) == int(Game.mixoo_ship().get("id", -1)) and String(c.t.get("cast", "")) == "" and not c.t.get("wounded", false) and Classes.of(c.t) != "pilot":
+					Training.set_class(c.t, "pilot")
+					n += 1
+			var a := Game.mixoo_ship()
+			while n < 2 and Kamino.used() and Game.ship_capacity(a) > Game.army_size(a):
+				var t := Kamino.fresh_clone()
+				var sq: Dictionary = Game.reserves_of(a)
+				sq.troopers.append(t)
+				Game._tag(sq)
+				Game._reserves_last(a)
+				Training.set_class(t, "pilot")
+				n += 1
+			return "%d new pilots aboard." % n
+		"mended":
+			s.hurt = 0
+			s.erase("soot")
+	return "Done."
 
 
 ## Corporal Soi's story, any part of it (Soi.try_out has the campaign's side).

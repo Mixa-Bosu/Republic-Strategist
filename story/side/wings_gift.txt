@@ -1,0 +1,83 @@
+# Hunker's present: your own fighter (Casper, Dec 28 and 29). He has asked you
+# down to the hangar after the first world you freed. The words are ours and
+# Casper's to change.
+# Flags: wings_now = yes when you go up with him at once.
+[place ship_hangar gunship fighters]
+[music crew]
+[put hunker wing_h]
+[put you wing_in]
+[look hunker her]
+[cam wings]
+[fade in 0.8]
+[walk you wing_you]
+[wait 1.6]
+Hunker: Don't look up yet, sir.
+[wait_for you]
+[look you her]
+[wait 1.1]
+[look hunker off]
+[face hunker you]
+[cam wings_2]
+[wait 0.5]
+Hunker: ...You looked up.
+[clip hunker gest/hands_forward]
+Hunker: V-19 Torrents. The yard on Anaxes was going to melt the pair of them down for spoons.
+? They fill half the hangar.
+- "How did you get them?" -> got
+- "Do they fly?" -> fly
+
+[label got]
+[look you hunker]
+Hunker: I told them we were short of spoons, sir.
+[chuckle hunker]
+[wait 1.2]
+[jump on]
+[label fly]
+[look you hunker]
+Hunker: One of them does. The other one does if you talk to her nicely.
+[chuckle hunker]
+[wait 1.2]
+[label on]
+[do point hunker her 1.8]
+[look you her]
+[after 0.5 cam wings_ship]
+Hunker: This one's yours. New engines, new guns, fresh paint. The seat's original. Sorry about the seat.
+[wait 0.3]
+[cam wings_both]
+Hunker: The other one's for whoever you want beside you.
+[wait 0.4]
+[cam wings_you]
+[look you hunker]
+[wait 0.6]
+[face hunker her_2]
+[cam wings_2]
+[wait 0.8]
+Hunker: Take somebody, sir. It gets very quiet out there.
+[wait 1.4]
+[face hunker you]
+[wait 0.5]
+Hunker: Anyway! Ladder's at the back, workshop's at the top. I'll teach you to fly her in five minutes. Ten if you scream.
+? He's already looking at the ladder.
+- "Show me." -> now
+- "Later, Sergeant." -> later
+
+[label now]
+[set wings_now yes]
+[clip hunker gest/hard_nod]
+Hunker: Ha! I was hoping you'd say that. Last one up, sir!
+[run hunker ladder]
+[after 0.7 run you ladder_2]
+[after 0.7 cam wings_go]
+[wait 4.0]
+[fade out 0.5]
+[end]
+
+[label later]
+[set wings_now no]
+[clip hunker gest/long_nod]
+Hunker: She'll wait, sir. That's what the clamps are for.
+[look you her]
+[cam wings_ship]
+[wait 1.8]
+[fade out 0.6]
+[end]

@@ -8,6 +8,7 @@ extends LiveSet
 ##   canyon    the mouth looks out on the canyon on Anaxes, by daylight
 ##   shut      the shuttle's ramp is up when we get here
 ##   empty     nobody has parked anything
+##   fighters  your V-19 and your wing pilot's are on their cradles under the starboard catwalk
 ##
 ##   [do ramp open|shut]            the shuttle's hatch       [wait_cue ramp]
 ##   [do engines on|off]            hers: they light and hum
@@ -116,7 +117,13 @@ func build(args: Array) -> void:
 		_shuttle("shut" in args)
 	elif "empty" in args:
 		_nothing()
+	if "fighters" in args:
+		FlightDeck.park(info, 2)
+	else:
+		FlightDeck.dress(info)
 	_keys("shuttle" in args)
+	if "fighters" in args:
+		_under_the_wings()
 	_beacon_lamps()
 	_marks()
 	_cameras()
@@ -247,6 +254,31 @@ func _shuttle(shut: bool) -> void:
 		_burners.append(e)
 	_glare = ShipKit.lamp(ship, Vector3(0, 2.0, 11.0), Color(0.6, 0.82, 1.0), 0.0, 9.0, false)
 	_glare.visible = false
+
+
+## Below the two fighters, where Hunker shows them to you (story/side/wings_gift.txt).
+func _under_the_wings() -> void:
+	var b: Vector3 = FlightDeck.BERTHS[0]
+	mark("wing_h", Vector3(8.15, 0, 1.15), 62.0)
+	mark("wing_you", Vector3(6.55, 0, 2.55), 128.0)
+	mark("wing_in", Vector3(5.6, 0, 8.2), 180.0)
+	mark("her", b + Vector3(-0.6, 0.2, -1.6), 0.0)                 # yours, and the other one: what he points at
+	mark("her_2", FlightDeck.BERTHS[1] + Vector3(-0.6, 0.2, -1.6), 0.0)
+	mark("ladder", Vector3(FlightDeck.LADDER.x - 0.95, 0, FlightDeck.LADDER.z), 90.0)
+	mark("ladder_2", Vector3(FlightDeck.LADDER.x - 2.0, 0, FlightDeck.LADDER.z + 0.3), 90.0)
+	camera("wings", Vector3(7.9, 1.2, 7.4), Vector3(8.9, 2.75, 0.4), 60.0)
+	camera("wings_2", Vector3(9.55, 1.62, 3.55), Vector3(7.35, 1.5, 1.35), 46.0)
+	camera("wings_you", Vector3(8.9, 1.7, -0.4), Vector3(6.7, 1.45, 2.3), 46.0)
+	camera("wings_ship", Vector3(8.6, 1.4, -2.6), Vector3(12.1, 4.6, 4.2), 50.0)
+	cams["wings_ship"].thing = true
+	camera("wings_both", Vector3(16.5, 6.7, 11.4), Vector3(12.1, 4.2, -1.0), 54.0)
+	cams["wings_both"].thing = true
+	camera("wings_go", Vector3(10.6, 1.45, 11.5), "hunker", 50.0)
+	for e in [[Vector3(4.4, 8.2, -2.4), Vector3(8.4, 1.2, 2.0), Color("ffe3bf"), 9.0, 40.0, 14.0]]:
+		var l := ShipKit.spot(self, e[0], e[1], e[2], e[3], e[4], e[5], true)
+		l.distance_fade_enabled = false
+		l.set_meta("on", e[1])
+		_lights.key.append([l, float(e[3])])
 
 
 func _nothing() -> void:

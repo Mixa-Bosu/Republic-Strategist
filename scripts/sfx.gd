@@ -30,12 +30,12 @@ const VOLUME := {"text_blip": -16.0, "radio_open": -10.0, "reveal_rise": -7.0,
 ## Every moment in the game has a sound of its own, by its own name. Until its
 ## file is in the folder, one the game already had stands in: [file, dB, pitch].
 ## A moment that is neither here nor in the folder is silent. (Nothing needs one since v0.151.)
-const STAND_INS := {}
+const STAND_INS := {"own_guns": ["fighter_guns", 0.0, 1.0], "own_roll": ["fighter_pass", 0.0, 1.0]}     # (your own fighter's: a wing pilot's shots don't take their turn)
 ## What comes in crowds (a squad's boots, the bolts of a burst) starts at most
 ## once in this many milliseconds, whoever makes it.
 const SPACING := {"step_ground": 60, "step_b1": 70, "step_b2": 90, "hit_ground": 70, "hit_metal": 70, "hit_armour": 70, "bolt_past": 110,
 	"shield_hit": 60, "boom_grenade": 60, "cover_smash": 120, "body_fall": 60, "droid_break": 60, "droid_break_deck": 60, "water_splash": 90, "charge_beep": 300,
-	"fighter_guns": 320, "fighter_guns_droid": 320, "fighter_guns_pad": 320, "flak": 260, "ship_shield_hit": 420, "hull_hit": 460, "torpedo": 700, "torpedo_hit": 500, "boom_fighter": 220, "pod_launch": 350, "fighter_launch": 900, "fighter_pass": 5200,
+	"fighter_guns": 320, "own_guns": 320, "own_roll": 600, "fighter_guns_droid": 320, "fighter_guns_pad": 320, "flak": 260, "ship_shield_hit": 420, "hull_hit": 460, "torpedo": 700, "torpedo_hit": 500, "boom_fighter": 220, "pod_launch": 350, "fighter_launch": 900, "fighter_pass": 5200,
 	"ui_hover": 40, "map_zoom": 45, "contact": 400}
 ## Played once, these are another file: radio_static.wav is the flat hiss that
 ## loops, faintly, under a transmission; a scene's [sfx radio_static] and the

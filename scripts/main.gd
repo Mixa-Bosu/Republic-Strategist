@@ -73,6 +73,7 @@ var _after_vn := Callable()
 var _no_tracker: Control   # "Play without a tracker?" on the title screen
 var vet_pick: VetPick       # which two come along to Christophsis
 var vet_run: VetRun         # ... and the way there and back while it plays
+var fly := FlightHub.new()  # your own fighter: its pages, and the flight that is on
 var soi_run: SoiRun         # Corporal Soi's story on Mygeeto, while it plays
 var cold_pick: ColdPick     # who comes down to Umbara
 var cold_run: ColdRun       # ... and the hunt for General Renn while it plays
@@ -110,14 +111,14 @@ func _ready() -> void:
 		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, thanks, plan, muster, vet_pick, cold_pick, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
-		return vet_run != null or soi_run != null or cold_run != null
+		return vet_run != null or soi_run != null or cold_run != null or fly.covers()
 
 	# On foot in the war room, the walker lets go of the mouse for these too.
 	room.needs_cursor = func() -> bool:
 		return (_prompt != null and _prompt.visible) or (_alert != null and _alert.visible) or (_no_tracker != null and _no_tracker.visible) \
 			or (_title != null and _title.visible) or (vn != null and vn.visible) or (difficulty_view != null and difficulty_view.visible) \
 			or (loader != null and loader.visible) or (cinematic != null and cinematic.visible) or (muster != null and muster.visible) \
-			or (vet_pick != null and vet_pick.visible) or (cold_pick != null and cold_pick.visible)
+			or (vet_pick != null and vet_pick.visible) or (cold_pick != null and cold_pick.visible) or fly.pages()
 
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -420,6 +421,8 @@ func _ready() -> void:
 		muster.connect("teams_requested", _open_army)
 	room.muster_requested.connect(_open_muster)
 	room.brief_requested.connect(_ground_brief)
+	add_child(fly)
+	fly.set_up(self)
 	# The gunship ride before a ground battle, over everything else.
 	loader = LaatLoader.new()
 	loader.hide()
@@ -821,6 +824,7 @@ func _close_all() -> void:
 	if vet_run != null:
 		vet_run.stop()
 		vet_run = null
+	fly.stop()
 	if soi_run != null:
 		soi_run.stop()
 		soi_run = null
@@ -2279,6 +2283,8 @@ func _run_soi() -> void:
 
 ## The chapter that plays now (VetRun, SoiRun or ColdRun), or null.
 func _story_run() -> Node:
+	if fly.run != null:
+		return fly.run
 	return vet_run if vet_run != null else (soi_run if soi_run != null else cold_run)
 
 
@@ -2341,7 +2347,7 @@ func _run_cold() -> void:
 
 ## The side stories' scenes (Hunker's, Soi's and the calls for help), same rules.
 func _side_poll() -> void:
-	if Game.phase != "campaign" or Game.game_over != "" or vn.visible:
+	if Game.phase != "campaign" or Game.game_over != "" or vn.visible or fly.covers():
 		return
 	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
 		return

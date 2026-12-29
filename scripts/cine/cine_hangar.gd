@@ -20,6 +20,7 @@ static func stage(s: CineShot, party: Array, outside := "space", opts := {}, cra
 	var info := ShipDecks.build_hangar(s)
 	var root: Node3D = info.root
 	root.position = Vector3.ZERO
+	FlightDeck.dress(info)
 	for n in ["ParkedGunship", "FuelHose"]:
 		var old := root.find_child(n, false, false)
 		if old != null:

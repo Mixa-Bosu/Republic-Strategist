@@ -41,6 +41,9 @@ signal research_requested
 signal regiments_requested(reg: String)   # the regiment channels ("" = whoever has something for you)
 signal holonet_requested(page: String)   # Chime's holonet office ("" = where it was)
 signal menu_requested      # the game menu: save, load, exit (v0.48)
+signal flight_requested(from: String)     ## the page before a flight: "table", or "deck" from beside your fighter
+signal wings_requested                    ## Sergeant Hunker has something to show you (Wings)
+signal workshop_requested                 ## the terminal on the catwalk
 signal muster_requested    # a mission waits at the gunship: the squad pick (Muster)
 signal brief_requested     # ... and its call again: what is waiting down there
 signal item_found(id: String)   # you've picked up one of the ship's secrets (Finds)
@@ -196,6 +199,8 @@ var _dinner: PlayerMeal            # your own meal in the mess hall
 var _cards: PlayerCards            # and your seat at the card table there
 var _range: PlayerRange            # and you at the firing range
 var _chat := CrewTalk.new()        # and has them talk, to each other and to you
+var catwalk := Catwalk.new(self)   # and you, up by your fighter (v0.238)
+var staged: Node = null            # a scene that plays in these rooms has the camera and the walk (FlightLaunch)
 
 
 func _ready() -> void:
@@ -558,6 +563,9 @@ func _process(delta: float) -> void:
 		if waits_on != "":
 			_refresh_mission()        # it counts the turns down
 	holo.position.y = HOLO_Y + sin(_time * 1.3) * 0.004
+	if staged != null:
+		RoomDressing.animate(_dressing if _deck == "hub" else _decks[_deck], _time)
+		return
 	_sync_panes()
 	if _table_ui.visible:
 		_lead.queue_redraw()
@@ -826,7 +834,7 @@ func _set_view(yaw: float, pitch: float, distance: float) -> void:
 # ================================================================ input
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or _intro_playing:
+	if not visible or _intro_playing or staged != null:
 		return
 	if walking or _moving_view:
 		_walk_input(event)
@@ -1175,6 +1183,9 @@ func _hover_hub() -> void:
 ## come and go.
 func _walk_obstacles() -> void:
 	var c := [[Vector2.ZERO, 1.12]] if _deck == "hub" else []
+	if catwalk.up:
+		_walk.circles = c         # (nobody else is up there)
+		return
 	var floor_y := _deck_y()
 	for id in _crew:
 		var rig: Node3D = _crew[id]
@@ -1194,7 +1205,7 @@ func _walk_obstacles() -> void:
 ## Anything on screen that needs the mouse: a panel, a prompt, the pause
 ## box, the orders menu.
 func _ui_busy() -> bool:
-	if _intro_playing:
+	if _intro_playing or staged != null:
 		return true
 	if covered.is_valid() and covered.call():
 		return true
@@ -1216,6 +1227,7 @@ func _walk_process(delta: float) -> void:
 	if walking and not busy and not _moving_view and not (get_viewport().gui_get_focus_owner() is LineEdit):
 		input.x = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 		input.y = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
+	catwalk.tick(delta)
 	if _cards.tick(delta):
 		pass   # (nor at the card table: PlayerCards)
 	elif _range.tick(delta):
@@ -1273,6 +1285,9 @@ func _shudder() -> Transform3D:
 func _apply_view() -> void:
 	if _camera == null:
 		return
+	if staged != null:
+		_dress_view(true)
+		return
 	var to_xf := eyes() if walking else _table_xf
 	var to_fov := WALK_FOV if walking else TABLE_FOV
 	if walking and _cards != null and _cards.sits():
@@ -1306,13 +1321,22 @@ func _apply_view() -> void:
 			var door := ShipDecks.SHUTTLE_AT + SHUTTLE_DOOR if _desk_shuttle else ShipDecks.LAAT_AT + Vector3(1.6, 1.5, 0.4)
 			gunship_door = _camera.unproject_position(base + door) if k > 0.98 else Vector2.INF
 			_desk.set_door(gunship_door)
+		if _fighter_k > 0.0 and _deck == "hangar":
+			var off: Vector3 = (_decks.hangar.root as Node3D).position
+			var k := _fighter_k * _fighter_k * (3.0 - 2.0 * _fighter_k)
+			var there := Transform3D(Basis.looking_at(FIGHTER_LOOK - FIGHTER_EYE, Vector3.UP), off + FIGHTER_EYE)
+			_camera.transform = _camera.transform.interpolate_with(there, k)
+			_camera.fov = lerpf(_camera.fov, 50.0, k)
 	if _range != null:
 		_range.follow(_camera.global_transform)
+	_dress_view(walking or _moving_view)
+
+
+func _dress_view(on_foot: bool) -> void:
 	# The beams and the projector housing only while you're on your feet:
 	# from the table they'd hang between you and the map. The same goes for
 	# the starfield dome, the corridor and the bunk room; the table keeps its
 	# old flat star screen behind the window.
-	var on_foot := walking or _moving_view
 	_camera.set_cull_mask_value(RoomDressing.OVERHEAD_LAYER, on_foot)
 	_camera.set_cull_mask_value(RoomDressing.ANNEX_LAYER, on_foot)
 	_camera.set_cull_mask_value(RoomDressing.TABLE_LAYER, not on_foot)
@@ -1507,7 +1531,7 @@ func _lift_label(to: String) -> String:
 
 ## Tab: the comlink. (Here, before the buttons get the key.)
 func _input(event: InputEvent) -> void:
-	if not visible or not (event is InputEventKey) or not event.pressed or event.echo or event.keycode not in [KEY_TAB, KEY_ESCAPE]:
+	if staged != null or not visible or not (event is InputEventKey) or not event.pressed or event.echo or event.keycode not in [KEY_TAB, KEY_ESCAPE]:
 		return
 	if _comlink != null and _comlink.visible:
 		_comlink.close()
@@ -1521,6 +1545,11 @@ func _input(event: InputEvent) -> void:
 func _set_deck(deck: String) -> void:
 	var came := _deck != deck
 	_deck = deck
+	catwalk.up = false
+	if catwalk.going != 0:
+		_lifting = false           # (taken off the ladder half way up)
+	catwalk.going = 0
+	catwalk.own.stop()
 	craft_check(came)
 	if deck == "hub":
 		_walk.walls = _dressing.walls
@@ -1535,9 +1564,59 @@ func _set_deck(deck: String) -> void:
 	for k in _decks:
 		((_decks[k] as Dictionary).root as Node3D).visible = k == deck or _lifting
 	if deck == "hangar":
+		dress_fighters()
+		catwalk.own.ready()
 		dress_team_pad()
 		ShipDecks.shuttle_of(_decks.hangar)     # (made now, and not when you press the terminal's key)
 	_walk_obstacles()
+
+
+## Your fighter and your wing pilot's stand on their cradles once Hunker has
+## given them to you, in the paint you picked.
+func dress_fighters() -> void:
+	if staged != null or not _decks.has("hangar"):
+		return
+	FlightDeck.dress(_decks.hangar)
+
+
+## On your feet in the hangar all at once: "hangar" by the lift, "catwalk" up
+## by your fighter (home from a flight).
+func stand_on_deck(where: String) -> void:
+	if _dinner != null:
+		_dinner.clear()
+	leave_cards()
+	if _view_tw and _view_tw.is_valid():
+		_view_tw.kill()
+	walking = true
+	_moving_view = false
+	_view_p = 1.0
+	_free_cursor = false
+	_lifting = false
+	look_at_fighter(false, true)
+	_stand_in("hangar", "")
+	if where == "catwalk":
+		catwalk.put()
+	_apply_view()
+	_set_mode_ui()
+
+
+## The pages about your fighter are a list down the left (FlightPlan, WingShop):
+## the view stands behind the terminal, with her to the right of it.
+const FIGHTER_EYE := Vector3(16.6, 7.6, -4.5)
+const FIGHTER_LOOK := Vector3(14.6, 4.0, 5.2)
+var _fighter_k := 0.0
+var _fighter_tw: Tween
+
+func look_at_fighter(on: bool, now := false) -> void:
+	if on and (_deck != "hangar" or not walking):
+		return
+	if _fighter_tw != null and _fighter_tw.is_valid():
+		_fighter_tw.kill()
+	if now:
+		_fighter_k = 0.0
+		return
+	_fighter_tw = create_tween()
+	_fighter_tw.tween_property(self, "_fighter_k", 1.0 if on else 0.0, 0.6)
 
 
 ## The little holograms on the detachment terminal (v0.107): the men of your
@@ -2372,6 +2451,8 @@ func _interact() -> void:
 			story_requested.emit()
 		"craft":
 			swap_craft()
+		"cat:ladder", "cat:fighter", "cat:shop":
+			catwalk.use(_look_at)
 		"gunship":
 			# A mission that waits on you here: who goes (Muster). Else your teams.
 			if not Muster.craft_ready():
@@ -2580,6 +2661,11 @@ func _walk_look() -> void:
 		if tg >= 0.0 and tg < best + 0.6 and _look_at == "" and _swap == null:
 			best = tg
 			_look_at = "gunship"
+	if _deck == "hangar":
+		var cat := catwalk.aim(o, d, best)
+		if not cat.is_empty():
+			best = cat[1]
+			_look_at = cat[0]
 	if _crew_talkable():
 		for id in _crew:
 			var rig: Node3D = _crew[id]
@@ -2845,6 +2931,8 @@ func _make_tags() -> Array:
 					tag["keys"] = [["E", _lift_label(to)]]
 	if _deck == "hangar" and here == "hangar":
 		_craft_tag(out)
+		if _look_at.begins_with("cat:"):
+			out.append(catwalk.tag(_look_at))
 	_mark_spots(out)
 	return out
 
@@ -3568,8 +3656,42 @@ func _ships_overview() -> void:
 	_into = _ships_list
 	for a in ships:
 		_force_row(a, true, true)
+		if Wings.yours() and a == Game.mixoo_ship():
+			_fighter_row()
 	_into = _army_list
 	_wrap_buttons(_ships_list)
+
+
+## Under the ship she stands in: your own fighter. A click opens the page
+## before a flight.
+func _fighter_row() -> void:
+	var b := _Row.new()
+	b.pressed.connect(func(): flight_requested.emit("table"))
+	_into.add_child(b)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	b.add_child(row)
+	var tr := TextureRect.new()
+	tr.texture = _thumbs.thumb("v19")
+	tr.modulate = Color(0.62, 0.95, 1.35)
+	tr.custom_minimum_size = Vector2(72, 42)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(tr)
+	var txt := VBoxContainer.new()
+	txt.add_theme_constant_override("separation", 1)
+	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	txt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(txt)
+	var no := Wings.problem()
+	var why := Wings.wants()
+	txt.add_child(UITheme.title("Your fighter", 17))
+	txt.add_child(UITheme.label(no if no != "" else (why if why != "" else "Ready to fly"), 14, UITheme.GOLD if no != "" or why != "" else UITheme.MUTED))
+	for c: Label in txt.get_children():
+		c.clip_text = true
+		c.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	for c: Control in row.find_children("*", "Control", true, false) + [row]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 ## The world you picked: who holds it, the facts, what you can do there.
@@ -3793,6 +3915,10 @@ func _mission_act(act: String) -> void:
 			holonet_requested.emit("")
 		"lockers":
 			go_to_room("lockers")
+		"wings":
+			flight_requested.emit("table")
+		"wings_gift":
+			wings_requested.emit()
 		"research":
 			research_requested.emit()
 		"ember_relay":

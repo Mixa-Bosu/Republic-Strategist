@@ -171,6 +171,8 @@ var t := 0.0
 var waited := 0.0
 var rate := 1.0                    ## (a test may hurry it)
 var over := false
+var only_goes := false             ## nothing comes after it: the pad stays empty (leave)
+var quiet := false                 ## it went while nobody was looking
 var along := Callable()            ## () -> Array: crates in the way, that the projector takes along and sets down on `gone`
 var road := Callable()             ## (points, how near, seconds ahead) -> int: who is in the cart's way there (CrewWalk.road_taken)
 var kept := Callable()             ## -> bool: you're talking to somebody who stands on the pad
@@ -216,6 +218,37 @@ static func begin(hangar: Dictionary, shuttle: bool, crates := Callable()) -> Cr
 	(hangar.root as Node3D).add_child(s)
 	s._set_up()
 	return s
+
+
+## Only the first half: whatever stands on the pad goes, and nothing comes for
+## it (your fighter is on its way out over it, FlightLaunch). back() has it
+## there again, at once.
+static func leave(hangar: Dictionary, pace := 1.35) -> CraftSwap:
+	var s := CraftSwap.new()
+	s.name = "CraftSwap"
+	s.info = hangar
+	s.to_shuttle = not bool(hangar.get("shuttle_in", false))
+	s.only_goes = true
+	s.rate = pace
+	s.quiet = pace > 10.0
+	(hangar.root as Node3D).add_child(s)
+	s._set_up()
+	return s
+
+
+func back() -> void:
+	var here := not to_shuttle
+	if _old.node != null:
+		(_old.node as Node3D).visible = true
+	to_shuttle = here
+	finish()
+	if _hose != null:
+		_hose.visible = not here
+	for e in _blocks:
+		(e[0] as Node3D).visible = not here
+	for n: Node3D in _lines:
+		n.visible = not here
+	ShipDecks.craft_boxes(info, here)
 
 
 ## The seconds from its start to the moment the pad is empty, and to the end
@@ -450,6 +483,15 @@ func advance(delta: float) -> void:
 	if was <= warn and t > warn and (waited < PATIENCE or _is_kept()) and clears_in.is_valid() and clears_in.call() > DOWN + BREAK - 0.2:
 		waited += delta
 		t = warn
+	if only_goes and t > empty:
+		if not _emptied:
+			_emptied = true
+		t = minf(t, empty + 1.2)
+		_frame(delta)
+		if t >= empty + 1.2 and (_cart_k >= 1.0 or not to_shuttle):
+			_hum.stream_paused = true
+			set_process(false)
+		return
 	if t >= empty:
 		if not _emptied:
 			_empty()
@@ -522,7 +564,7 @@ static func _e(x: float, a: float, b: float) -> float:
 
 
 func _once(what: String, sound: String, db := 0.0, pitch := 1.0) -> void:
-	if not _said.has(what):
+	if not quiet and not _said.has(what):
 		_said[what] = true
 		Sfx.play_from(sound, self, Vector3(0, 1.5, -2.3), db, 0.0, pitch)
 
@@ -531,7 +573,7 @@ func _once(what: String, sound: String, db := 0.0, pitch := 1.0) -> void:
 func _frame(delta: float) -> void:
 	var warn := WARN if to_shuttle else SHUT
 	var empty := empty_at(to_shuttle)
-	var end := length(to_shuttle)
+	var end := length(to_shuttle) if not only_goes else empty + 1.2
 	var on := _e(t, 0.0, 0.8) * (1.0 - _e(t, end - 1.2, end))
 	var clock := t + waited
 	# ---- the ring, its curtain and the hum
@@ -544,11 +586,11 @@ func _frame(delta: float) -> void:
 	_curtain.set_shader_parameter("power", on * (0.8 + 0.2 * beat))
 	_motes.emitting = t > 0.5 and t < end - REST - 1.0
 	if _hum != null:
-		_hum.volume_db = linear_to_db(maxf(on * 0.8, 0.0001))
+		_hum.volume_db = linear_to_db(maxf(0.0 if quiet else on * 0.8, 0.0001))
 	_once("up", "power_up", -4.0)
 	# ---- the little ship on the terminal goes out to the pad, and the one
 	# that was out there is on it at the end
-	if not _shows.is_empty():
+	if not _shows.is_empty() and not only_goes:
 		var shut := 1.0 - _e(t, 0.0, 0.5)
 		var up := _e(t, end - 1.0, end - 0.2)
 		for e in [[_shows["shuttle" if to_shuttle else "gunship"], shut], [_shows["gunship" if to_shuttle else "shuttle"], up]]:
@@ -581,7 +623,7 @@ func _frame(delta: float) -> void:
 	if t >= empty and not _crates.is_empty():
 		_line(_crates, UNDER, UNDER, 0.0)      # (they're by the wall by now, and drawn with her)
 	# ---- the one that comes
-	if _new.node != null:
+	if _new.node != null and not only_goes:
 		var ship: Node3D = _new.node
 		var u := t - empty
 		if u > 0.0:
@@ -619,7 +661,7 @@ func _frame(delta: float) -> void:
 		_lamp.position = (_lamp_was[0] as Vector3).lerp(Vector3((_lamp_was[0] as Vector3).x, clampf(line + 1.0, 1.2, 9.0), (_lamp_was[0] as Vector3).z), k)
 	# ---- the gunship's pad: her hose, her cart, her blocks and lines
 	var away := t - warn - DOWN + 0.2 if to_shuttle else -(t - empty - 0.1)
-	var down := _e(away, 0.0, 0.7) if to_shuttle else _e(away, -0.7, 0.0)
+	var down := 1.0 if only_goes and not to_shuttle else (_e(away, 0.0, 0.7) if to_shuttle else _e(away, -0.7, 0.0))
 	for e in _blocks:
 		(e[0] as Node3D).position.y = lerpf(e[1], -0.4, down)
 		(e[0] as Node3D).visible = down < 1.0
@@ -633,7 +675,7 @@ func _frame(delta: float) -> void:
 			_once("hose", "tow_cable", -10.0, 1.3)
 		if t > 0.3 + HOSE_T:
 			_roll(delta, 1.0)
-	else:
+	elif not only_goes:
 		if t > empty + 0.1:
 			_roll(delta, 0.0)
 		_wind(_e(t, end - HOSE_T - 0.2, end - 0.2))

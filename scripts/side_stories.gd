@@ -38,6 +38,7 @@ static func _open() -> bool:
 
 ## With the war's clock and after every war step.
 static func tick() -> void:
+	Wings.tick()          # your own fighter doesn't wait for the hunt
 	if not _open():
 		return
 	var s := state()
@@ -127,6 +128,7 @@ static func objectives() -> Array:
 	out.append_array(Soi.objectives())
 	out.append_array(Beside.objectives())
 	out.append_array(Contacts.objectives())     # what you promised another regiment
+	out.append_array(Wings.objectives())
 	return out
 
 

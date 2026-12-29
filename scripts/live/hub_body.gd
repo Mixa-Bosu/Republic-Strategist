@@ -16,8 +16,10 @@ func _init(r: Node3D) -> void:
 
 func tick(delta: float) -> void:
 	# (Not at a desk or on your way to one: the view isn't in your head then.
-	# And not at the table with your stew, or with your cards.)
-	var yours: bool = room.walking and not room._moving_view and room._desk_k <= 0.0 and not room._dinner.sits() and not room._cards.sits() and not room.at_range()
+	# And not at the table with your stew, with your cards, at the range, on the
+	# ladder, or on the pages about your fighter, which look at her from behind you.)
+	var yours: bool = room.walking and not room._moving_view and room._desk_k <= 0.0 and not room._dinner.sits() and not room._cards.sits() and not room.at_range() \
+			and room.catwalk.going == 0 and room._fighter_k <= 0.0
 	if own == null:
 		if not yours:
 			return
