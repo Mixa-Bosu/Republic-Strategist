@@ -99,6 +99,16 @@ func _ready() -> void:
 		l.offset_top = e[1]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(l)
+	# (on a dark strip as wide as its words: aiming brings the lamps up behind them)
+	_tally.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_tally.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_tally.offset_top = 24.0
+	_tally.offset_bottom = 24.0
+	var strip := UITheme.box(Color(UITheme.PANEL, 0.78), Color(UITheme.LINE, 0.0), 10, 5)
+	strip.content_margin_left = 16.0
+	strip.content_margin_right = 16.0
+	_tally.add_theme_stylebox_override("normal", strip)
+	_tally.visible = false
 	_sheet = PanelContainer.new()
 	_sheet.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.92), UITheme.LINE, 18))
 	_sheet.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -150,7 +160,11 @@ func count(what: String) -> void:
 
 
 func tally(what: String) -> void:
+	if what == _tally.text:
+		return
 	_tally.text = what
+	_tally.visible = what != ""
+	_tally.reset_size()
 
 
 ## One of your shots is home: what it did.
@@ -198,6 +212,8 @@ func tick(delta: float, ready_: bool) -> void:
 	_sight.hit = maxf(0.0, _sight.hit - delta)
 	_sight.dim = move_toward(_sight.dim, 1.0 if ready_ else 0.0, delta * 6.0)
 	_sight.queue_redraw()
+	# (your eye is down the barrel then, and the lane's screen comes up behind them)
+	_keys.modulate.a = 1.0 - smoothstep(0.1, 0.6, close)
 	_count_t = maxf(0.0, _count_t - delta / 0.55)
 	_count.modulate.a = smoothstep(0.0, 0.5, _count_t)
 	if _sheet.visible:

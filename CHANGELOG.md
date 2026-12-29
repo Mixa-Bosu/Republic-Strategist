@@ -24,6 +24,10 @@ It begins by itself once Rook has told you about his eleven and Mimban is within
 - Rook's record has a chapter for it, and says what it waits for.
 - In every scene aboard: nobody holds both hands out in front of him any more when somebody stands right there.
 
+## v0.238.1 (Dec 29): Firing range, reading the screen
+- While you look down the barrel the keys in the corner fade out. They sat on top of your lane's own screen.
+- The score of a round has a dark strip behind it, so the ceiling lamps no longer drown it.
+
 ## v0.238 (Dec 29): Your own fighter
 Casper: "Fly a fighter yourself, in third person", and for the way there: "an animation of the holotable zooming out ... the general turns around and both nod at each other before the pilot pressed the elevator button, the scene then cuts to the two of them running out and climbing a ladder to the second floor/catwalk area where they climb into the ship, and the ship takes off into space".
 
