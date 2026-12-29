@@ -2,6 +2,10 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.256 (Dec 30): The briefing's camera holds still
+- **The camera shook through the whole briefing.** The rattle of the take-off was already on when the scene began. Now it is only there for the take-off itself, and softer.
+- **The deck officer's datapad** is as dark as he is when the gunships leave.
+
 ## v0.255 (Dec 30): The brig's second floor
 - **Eight more cells, fifteen in all.** Stairs beside the way in go up to a gallery that runs all the way round the room, with cells 8 to 15 on it, over the ones downstairs. You can walk up there and look down on the platform.
 - **How you get it:** the new project "Two-storey brig" (research, Systems: 5 hours, 400 credits, 40 supplies), then a word with whoever shows you round in the brig, then "Second floor" at your console for 600 credits. They cut while you're out of the way: the lights go out, and when they come back it stands.

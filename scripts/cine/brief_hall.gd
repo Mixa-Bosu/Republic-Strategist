@@ -1254,7 +1254,7 @@ func expose(env: Environment) -> void:
 
 
 const KEPT := ["background_color", "ambient_light_color", "ambient_light_energy", "tonemap_mode", "tonemap_exposure", "fog_enabled", "fog_light_color", "fog_light_energy",
-	"fog_density", "fog_sky_affect", "glow_enabled", "glow_intensity", "glow_bloom", "glow_hdr_threshold", "glow_strength", "fog_mode"]
+	"fog_density", "fog_sky_affect", "glow_enabled", "glow_intensity", "glow_bloom", "glow_hdr_threshold", "glow_strength", "fog_mode", "fog_depth_begin", "fog_depth_end", "fog_depth_curve"]
 
 
 ## The first cut and the last have the hall's own air and exposure; between

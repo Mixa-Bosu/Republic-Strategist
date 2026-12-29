@@ -820,6 +820,7 @@ func frame(t: float, cut: int, _dt: float, s: CineShot) -> void:
 		for burn: Node in far.find_children("engine*", "", false, false):
 			(burn as Node3D).visible = not last
 	if not last:
+		s.shake = 0.0
 		for l: SpotLight3D in _tops.values():
 			l.visible = false
 		_lit(ours, 0.0, eye)
@@ -866,4 +867,4 @@ func frame(t: float, cut: int, _dt: float, s: CineShot) -> void:
 	CineKit.throttle(ours, 0.08 * TrooperRig.ease(t, 62.2, 63.2))
 	CineKit.throttle(near, 0.08 * TrooperRig.ease(t, 63.0, 63.9))
 	_fly(t)
-	s.shake = 0.10 * TrooperRig.ease(t, 63.6, 64.6) * (1.0 - TrooperRig.ease(t, 65.2, 66.0))
+	s.shake = 0.06 * TrooperRig.ease(t, 63.6, 64.6) * (1.0 - TrooperRig.ease(t, 65.2, 66.0))

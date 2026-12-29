@@ -692,6 +692,8 @@ func _holds(m: Dictionary) -> void:
 	var what := _held(m)
 	if what == "pad" and not m.has("pad"):
 		m["pad"] = rig.hand_prop(CrewWalk._datapad())
+		for g: MeshInstance3D in (m.pad as Node3D).find_children("*", "MeshInstance3D", true, false) + ([m.pad] if m.pad is MeshInstance3D else []):
+			g.material_overlay = _shade.get(rig)
 	if m.has("pad"):
 		(m.pad as Node3D).visible = what == "pad"
 	if what == "box" and not m.has("box"):
