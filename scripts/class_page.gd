@@ -474,7 +474,7 @@ func _fill_ranks() -> void:
 func _fill_orders() -> void:
 	_clear(_kit)
 	_kit.columns = 2
-	_kit_head.text = "Order in a fight: by style"
+	_kit_head.text = "Order in a fight"
 	for id in Officers.STYLES:
 		var s: Dictionary = Officers.STYLES[id]
 		var shout := String(s.shout).trim_prefix("Order: ")
@@ -488,7 +488,7 @@ static func _post_words() -> String:
 	if not Officers.used():
 		return "Officers: set by the tracker"
 	if Officers.open_posts() > 0:
-		return "Post open: recruit at Squad management, hangar"
+		return "Posts open: %d" % Officers.open_posts()
 	return "Next officer: %d more soldiers" % Officers.short_of_next()
 
 
@@ -549,7 +549,7 @@ func _fill_tiles() -> void:
 func _fill_perks() -> void:
 	_clear(_side)
 	var brass := cls == OFFICER
-	_side_head.text = "Perks: pick 1 of 2 per rank" if not brass else "Officer perks: on top of the class perks"
+	_side_head.text = "Perks" if not brass else "Officer perks"
 	var steps := Perks.tree(cls) if not brass else Perks.officer_tree()
 	for i in steps.size():
 		var row := HBoxContainer.new()
@@ -613,7 +613,7 @@ func _fill_pupils() -> void:
 		refresh.call_deferred()
 		return
 	if can.any(func(p): return p.can == "train"):
-		_side.add_child(_words("Training: %s\nDuring training: fights as before" % Training.terms(cls), 14))
+		_side.add_child(_words("Training: %s" % Training.terms(cls), 14))
 	for p in can:
 		var t: Dictionary = p.e.t
 		var b := Button.new()

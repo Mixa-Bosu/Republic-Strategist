@@ -68,7 +68,6 @@ func _ready() -> void:
 	_stage.add_child(map)
 	map.picked.connect(func(room: String, who: String): go.emit(room, who))
 	_words("Comlink", 34, Vector2(44, 26), true)
-	_words("Click a face or a room: go there.  Star: new personal story", 16, Vector2(44, 68))
 	_build_list()
 	# Under the ship: the crew records, from wherever you are.
 	_records = UITheme.icon_button("person", "Crew records", func(): records.emit(), 20)

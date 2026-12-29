@@ -346,7 +346,7 @@ func _research_page() -> void:
 	strip.add_child(srow)
 	var act: Dictionary = lab.active()
 	if act.is_empty():
-		var idle := UITheme.label("Project: none. Pick one below.", 14, UITheme.MUTED, true)
+		var idle := UITheme.label("Project: none", 14, UITheme.MUTED, true)
 		idle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		srow.add_child(idle)
 	else:
@@ -430,15 +430,14 @@ func _research_page() -> void:
 					nb.queue_redraw())
 
 	# The project you clicked.
+	if _node_pick == "" or not Research.NODES.has(_node_pick):
+		return
 	var det := _panel(12)
 	det.custom_minimum_size.y = 150
 	_body.add_child(det)
 	var dcol := VBoxContainer.new()
 	dcol.add_theme_constant_override("separation", 4)
 	det.add_child(dcol)
-	if _node_pick == "" or not Research.NODES.has(_node_pick):
-		dcol.add_child(UITheme.label("Click a project for cost and effect. Green: done. Gold: in progress. Grey: locked.", 13, UITheme.MUTED, true))
-		return
 	_node_detail(dcol, _node_pick)
 
 
@@ -563,8 +562,8 @@ func _study_strip() -> void:
 	var id := Handbooks.studying()
 	if id == "":
 		var held := Handbooks.held()
-		strip.add_child(UITheme.label("Handbooks: ask the crew" if held.is_empty()
-			else ("Handbooks ready: 1. Hand in below." if held.size() == 1 else "Handbooks ready: %d. Hand in below." % held.size()),
+		strip.add_child(UITheme.label("Handbooks ready: none" if held.is_empty()
+			else "Handbooks ready: %d" % held.size(),
 			14, UITheme.MUTED if held.is_empty() else UITheme.GOLD, true))
 		return
 	var col := VBoxContainer.new()
@@ -700,7 +699,7 @@ func _book_detail(id: String) -> void:
 		foot.add_child(UITheme.label("✔ Unlocked. Teacher: you." if b.has("memory") else "✔ Unlocked", 14, UITheme.GREEN))
 		return
 	var why := Handbooks.problem(id)
-	var say_it := UITheme.label(why if why != "" else "Reading time: %s. Runs next to ship projects." % GS.duration_text(Handbooks.study_seconds(id)), 14, UITheme.TEXT, true)
+	var say_it := UITheme.label(why if why != "" else "Reading time: %s" % GS.duration_text(Handbooks.study_seconds(id)), 14, UITheme.TEXT, true)
 	say_it.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(say_it)
 	if Handbooks.holding(id):

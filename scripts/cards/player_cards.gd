@@ -839,7 +839,7 @@ func _your_turn(wants: String) -> Signal:
 		_can = "pick"
 		for c in hand.left:
 			table.piece_of(c).rim_to = 1.0
-		panel.prompt("Turn over: %d of theirs" % hand.need, "Hover: watch him. Click: turn it over.")
+		panel.prompt("Turn over: %d of theirs" % hand.need)
 		return _asks()
 	var mine: Array = hand.hand[0]
 	var lays := []
@@ -851,10 +851,10 @@ func _your_turn(wants: String) -> Signal:
 			lays.append(["droid", "Lay the droid", "", false])
 	var down := "Their cards on the table: %d" % hand.others(0)
 	if hand.has_droid(0):
-		down += "\nYour droid: down. You want a higher call."
+		down += "\nYour droid: down"
 	match wants:
 		"first":
-			panel.prompt("Lay a card face down", "The droid catches whoever turns it over. That can be you.")
+			panel.prompt("Lay a card face down")
 			panel.buttons(lays)
 		"turn":
 			panel.prompt("Lay one more, or call", down)

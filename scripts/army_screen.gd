@@ -123,7 +123,7 @@ func _ready() -> void:
 	_sub.offset_right = _head.offset_right
 	_sub.offset_top = 68
 	add_child(_sub)
-	_empty = UITheme.label("Empty\nClick a clone on the right: add", 18, UITheme.MUTED)
+	_empty = UITheme.label("Empty", 18, UITheme.MUTED)
 	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -433,7 +433,7 @@ func refresh() -> void:
 	var go := TeamSize.landing(men.filter(func(t): return not t.get("wounded", false)))
 	_stage.show_men(men, not spare, [] if spare or TeamStats.waiting(_sq) == 0 else men.filter(func(t): return not t.get("wounded", false) and not go.any(func(o): return is_same(o, t))))
 	_empty.visible = men.is_empty()
-	_empty.text = "No one aboard" if _sq.is_empty() else "Empty\nAdd soldiers from the list on the right"
+	_empty.text = "No one aboard" if _sq.is_empty() else "Empty"
 	_head.visible = not _sq.is_empty()
 	if not _name.has_focus():
 		_name.text = String(_sq.get("name", ""))
@@ -577,7 +577,6 @@ func _fill_free(a: Dictionary) -> void:
 	_full.visible = full
 	if full:
 		_full.add_child(UITheme.label("Squad full: %d/%d" % [_sq.troopers.size(), TeamSize.limit()], 15, UITheme.MUTED))
-		_full.add_child(UITheme.label("Swap: click one of yours" if _man.is_empty() else "Click: replacement", 15, UITheme.MUTED if _man.is_empty() else UITheme.AMBER_TEXT))
 	if a.is_empty():
 		return
 	_gap(6)
@@ -685,8 +684,6 @@ func _fill_bar() -> void:
 	var spare: bool = _sq.get("spare", false)
 	if _man.is_empty():
 		if not _sq.is_empty() and not spare:
-			if not _sq.troopers.is_empty():
-				_bar.add_child(UITheme.label("Click a soldier: command, reserves%s" % (", swap" if _is_full() else ""), 16, UITheme.MUTED))
 			_btn("Disband", "x", "Disband" if not _sq.troopers.is_empty() else "Cancel", func():
 				Game.disband(_here(), _sq)
 				_sq = {}
@@ -775,7 +772,6 @@ func _fill_promos() -> void:
 			Game.promotions.clear()
 			Game.queue_save()
 			_fill_promos()))
-	_promo_col.add_child(UITheme.label("Promoted by: battles, wins, kills%s" % (", up to captain" if Game.json_led else ""), 16, UITheme.MUTED))
 	if Game.sync_promotions:
 		var sync := HBoxContainer.new()
 		sync.add_theme_constant_override("separation", 10)

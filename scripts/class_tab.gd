@@ -43,7 +43,7 @@ func _fill() -> void:
 		remove_child(c)
 		c.queue_free()
 	var pick := Classes.can_pick(t)
-	add_child(_heading("1", "Class", "Tick: can switch now    Number: turns to train" if pick else ("" if t.has("fell") else ("Set by the tracker" if Game.json_led else "Fixed for this clone"))))
+	add_child(_heading("1", "Class", "" if pick else ("" if t.has("fell") else ("Set by the tracker" if Game.json_led else "Fixed for this clone"))))
 	if pick:
 		add_child(_grid())
 	add_child(_about())
@@ -82,7 +82,7 @@ func _grid() -> Control:
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size.y = 46
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.set_meta("help", String(info.name))
+		b.set_meta("help", String(info.name) + (": learned" if c in knows and not his else ": %d turns" % Training.turns(c) if c in open else ""))
 		ClassPage._glass(b, his, not can)
 		if c == _cls() and not his:
 			b.add_theme_stylebox_override("normal", UITheme.box(Color(UITheme.BLUE, 0.3), UITheme.LINE, 8, 0))
@@ -171,7 +171,7 @@ func _about() -> Control:
 		var names := ClassPage.buttons_of(c).map(func(id): return String(Abilities.info(String(id)).name))
 		line.text = "%s in a fight: %s" % ["Button" if names.size() == 1 else "Buttons", ", ".join(names)]
 	elif c in Training.ready(t):
-		line.text = "Learned: switch any time. Perks are saved per class"
+		line.text = "Learned"
 		if busy == "":
 			act = UITheme.call_to(UITheme.button("Switch", func():
 				Training.set_class(t, c)
@@ -179,7 +179,7 @@ func _about() -> Control:
 				Sfx.play("ui_confirm")
 				_done()))
 	elif c in Training.open_to(t):
-		line.text = "Training: %s. Fights as %s until then" % [Training.terms(c), TrooperPanel._plain(Classes.of(t))]
+		line.text = "Training: %s" % Training.terms(c)
 		if busy == "":
 			act = UITheme.call_to(UITheme.button("Train", func():
 				if Training.start(t, c) == "":

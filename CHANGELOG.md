@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.239.4 (Dec 29): Less small print
+Casper, on the line under "Comlink" in the Tab menu: "The small text here, what did we say about AI like text, remove it". That line is gone, and so is every line of its kind in the other menus: the ones that told you how to click, or what the screen in front of you is for. What's left on the screens are names and numbers.
+
+- **Tab menu, Research, Logistics, Squad management, Classes, the lockers' Class tab, Holonet office, planet screen, holotable panels, ship screen, orders menu, save screen, difficulty and title screen, card table, boarding screen.**
+- **Research** shows the pane at the bottom once you've clicked a project. Before, it stood there empty with instructions in it.
+- **Class tab:** hover a class for its training time. The tick and the number in the corner stay.
+- **Kit tab:** "Locked: 5 more" for the armour you haven't got yet.
+- Still there: right-click help, the key hints in fights and conversations, and whatever the crew tells you.
+
 ## v0.239.3 (Dec 29): Light where you run
 Three dull spots on the way to your fighter, found by watching it back.
 

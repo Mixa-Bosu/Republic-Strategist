@@ -4896,7 +4896,6 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 		buy.disabled = Game.credits[Game.REPUBLIC] < cost
 		buy.set_meta("help", "Bothan spies: +%d%% intel now. Or: scout with a small ship." % Game.INTEL_STEP)
 		_army_list.add_child(buy)
-		_army_list.add_child(UITheme.label("Or: scout with a small ship. Help: Scouting and intel.", 11, UITheme.MUTED, true))
 
 
 func _unknown_line(what: String, at: int) -> Label:
@@ -4915,7 +4914,7 @@ func _station_panel(pid: String) -> void:
 	_station_repairs(pid, big)
 	var ship := Game.docked_ship(pid)
 	if ship.is_empty():
-		_army_list.add_child(UITheme.label("To trade: send a small ship (Mixoo-1)", 14, UITheme.MUTED, true))
+		_army_list.add_child(UITheme.label("Docked: none", 14, UITheme.MUTED, true))
 		return
 	_army_list.add_child(UITheme.label("Docked: %s.  Standing: %s" % [ship.name, Game.standing_name()], 15, UITheme.GOLD))
 	# Bounty board: clear a nearby world, earn credits and the traders' trust.
@@ -4999,8 +4998,7 @@ func _station_repairs(pid: String, big: bool) -> void:
 			rb.set_meta("help", "Price: x2. Time: half.")
 			_army_list.add_child(rb)
 	if big and not any:
-		_army_list.add_child(UITheme.label("Damaged ships docked: none. Repairs cost credits, all ship sizes." if here.is_empty()
-			else "Damaged ships docked: none", 12, UITheme.MUTED, true))
+		_army_list.add_child(UITheme.label("Damaged ships docked: none", 12, UITheme.MUTED, true))
 
 
 ## Orders for one of your ships: what to do at a hostile world, fleets, cloak.

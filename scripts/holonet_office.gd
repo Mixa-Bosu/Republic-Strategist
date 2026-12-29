@@ -748,8 +748,8 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 
 func _outreach_page() -> void:
 	var col := _scroller("outreach", _body)
-	var intro := _section(col, "Expansion", "Neutral worlds")
-	intro.add_child(UITheme.label("Enemy fleets: none. How to claim: park a ship, set it to siege. Senate support: +%d per world, more per building. Opinion %d or more: half the claim time. Opinion is kept after the claim." % [Senate.CLAIM, Holonet.SYMPATHETIC], 14, UITheme.TEXT, true))
+	var intro := _section(col, "Expansion", "How to claim: park a ship, set it to siege. Enemy fleets: none. Every building: more Senate support. Opinion is kept after the claim.")
+	intro.add_child(UITheme.label("Senate support: +%d per world  ·  Claim time: half at opinion %d" % [Senate.CLAIM, Holonet.SYMPATHETIC], 14, UITheme.TEXT, true))
 	if Senate.sympathy():
 		var left := float(Senate.state().get("sympathy_until", 0.0)) - GS._now()
 		intro.add_child(UITheme.label("Call to the Outer Rim: active. All neutral worlds sympathetic. Time left: %s." % GS.duration_text(left), 14, UITheme.GOLD, true))
@@ -904,7 +904,6 @@ func _requisitions_page() -> void:
 				wl.text = "L/Cpl. Chime is %s." % _where_text())
 	match String(s.state):
 		"home":
-			st.add_child(UITheme.label("Coruscant: warships. Kamino: transports, bacta. Mixoo-1: fast, leaves the front. Freighter: slow.", 14, UITheme.MUTED, true))
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 8)
 			st.add_child(row)
@@ -997,15 +996,13 @@ func _kamino_page() -> void:
 			arr.add_child(UITheme.label("Status: online", 14, Color("6fd07a")))
 	if not Kamino.online():
 		return
-	var od := _section(col, "Order clones", "Price per clone in supplies. Class: infantry. Time: 1 hour.")
+	var od := _section(col, "Order clones", "New clones: private, unassigned, a number, plain armour. After %d battles (%d without a kill): private, %s. Unlocks: a name, armour, paint." % [RankRules.BATTLES, RankRules.BATTLES_QUIET, Regiments.title(Regiments.HOME)])
 	od.add_child(UITheme.label("Price: %d supplies per clone. Time: %s. Class: infantry." % [Kamino.price(), GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
 	var left := Kamino.orders_left()
 	od.add_child(UITheme.label("Orders left: %d/%d. Limit: %d clones in %d turns.%s" % [left, Kamino.MAX_ORDER, Kamino.MAX_ORDER, Kamino.ORDER_TURNS,
 		" More in: %s." % ("1 turn" if Kamino.orders_back_in() == 1 else "%d turns" % Kamino.orders_back_in()) if left < Kamino.MAX_ORDER else ""],
 		14, UITheme.GOLD if left < Kamino.MAX_ORDER else UITheme.TEXT, true))
-	od.add_child(UITheme.label("Rank: private, unassigned. Name: none, a number. Armour: plain.", 14, UITheme.TEXT, true))
-	od.add_child(UITheme.label("After %d battles (%d if he gets no kills in one): private, %s. Unlocks: a name, armour, paint." % [RankRules.BATTLES, RankRules.BATTLES_QUIET, Regiments.title(Regiments.HOME)], 14, UITheme.TEXT, true))
-	od.add_child(UITheme.label("Training: lockers, Classes" if Training.any_open() else "Training: no classes unlocked. Handbooks: ask the crew.", 14, UITheme.MUTED, true))
+	od.add_child(UITheme.label("Rank: private, unassigned", 14, UITheme.TEXT, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	od.add_child(row)

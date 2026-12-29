@@ -401,7 +401,7 @@ func _rows() -> Array:
 				if o.is_empty() and held:
 					continue
 				if o.is_empty():
-					out.append({"icon": "plus", "name": "Free slot", "sub": "Pick a defence", "on": i == _orbit, "i": i, "free": true})
+					out.append({"icon": "plus", "name": "Free slot", "sub": "Empty", "on": i == _orbit, "i": i, "free": true})
 					continue
 				var ready: bool = Game.orbital_ready(o)
 				var hull := roundi(float(o.get("hull", 1.0)) * 100.0)
@@ -589,7 +589,7 @@ func _more_surface() -> void:
 		_card("wrench", "Repair", "Condition: %d%% (missed upkeep)" % roundi(cond), [["crate", str(ceili((100.0 - cond) / 10.0))]], "", _repair)
 	match s.kind:
 		"dock":
-			_line("helmet", "%s: %s" % [s.current.name, _turns(Game.seconds_left(s))] if s.has("current") else "Incoming: none. Add figures in the tracker.")
+			_line("helmet", "%s: %s" % [s.current.name, _turns(Game.seconds_left(s))] if s.has("current") else "Incoming: none")
 			if not Game.arrivals.is_empty():
 				_line("person", "Waiting to ship: %d" % Game.arrivals.size())
 		"infirmary":
@@ -601,7 +601,7 @@ func _more_surface() -> void:
 			var act: Dictionary = Game.lab.active()
 			_line("ff", "Research speed: +%d%%" % roundi((Game.lab.speed() - 1.0) * 100.0))
 			_line("flask", "Stations: %d. Project level: %d" % [st, 3 if st >= 2 else 2])
-			_line("play", "%s, %s left" % [Research.NODES[act.id].name, _turns(Game.lab.research_left())] if not act.is_empty() else "Project: none. Start one with Vale, war room.")
+			_line("play", "%s, %s left" % [Research.NODES[act.id].name, _turns(Game.lab.research_left())] if not act.is_empty() else "Project: none")
 		"ioncannon":
 			_line("bolt", "Fires every: %d minutes. Target: biggest ship" % int(Orbitals.ION_EVERY / 60.0))
 			_line("shield", "Effect: shields down, stunned %d seconds" % int(Orbitals.ION_STUN))
@@ -690,7 +690,7 @@ func _more_orbit() -> void:
 	if Game.orbital_guard(planet_id):
 		_line("check", "Raider defence: active", UITheme.GREEN)
 	else:
-		_line("shield", "Raider defence: none. Build guns.", UITheme.MUTED)
+		_line("shield", "Raider defence: none", UITheme.MUTED)
 	for k in _sky():
 		var l := _line("rock" if k.kind == "asteroids" else "cloud", "%s. Safe with: %s" % [k.name, k.counter.to_lower()], UITheme.MUTED)
 		l.tooltip_text = k.about

@@ -340,7 +340,7 @@ func _build_fight() -> void:
 ## How the war stands, in numbers.
 func _build_war() -> void:
 	if Game.phase == "new":
-		_head("No campaign yet", "Start one from the title screen")
+		_head("No campaign yet", "")
 	else:
 		_head(Saves.chapter_text(Game.save_data()), "Turn %d, %s" % [Game.turn, Game.day_text().to_lower().replace(" · ", ", ")])
 	var men := 0
@@ -474,7 +474,7 @@ func _picture() -> Control:
 
 
 func _build_save() -> void:
-	_head("Save game", "New save, or overwrite one")
+	_head("Save game", "")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	_box.add_child(row)

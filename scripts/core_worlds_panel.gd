@@ -53,7 +53,6 @@ func _build() -> void:
 	var t := UITheme.label("Separatist core worlds left", 15, UITheme.ORANGE)
 	t.add_theme_font_override("font", UITheme.kfont())
 	_col.add_child(t)
-	_col.add_child(UITheme.label("Capture all of them to win the war", 12, UITheme.MUTED, true))
 	for c in Galaxy.CIS_CORE:
 		var pid: String = c.id
 		if not Game.planets.has(pid):

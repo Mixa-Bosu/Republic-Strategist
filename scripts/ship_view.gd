@@ -598,7 +598,7 @@ func _fighter_pane(a: Dictionary) -> void:
 	if w.is_empty() and SC.is_carrier(String(a.get("ship", ""))):
 		# Nothing to fly yet: every type is a project of Vale's.
 		var none := _pane(_left, "Fighters")
-		none.add_child(UITheme.label("Hangar: empty. Unlock fighters: Pte. Vale", 15, UITheme.MUTED, true))
+		none.add_child(UITheme.label("Hangar: empty", 15, UITheme.MUTED, true))
 		var go := UITheme.icon_button("fighter", "Unlock fighters", func(): research_requested.emit("f_v19"))
 		go.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		go.custom_minimum_size.y = 42
@@ -1070,7 +1070,7 @@ func _her_sheet(a: Dictionary) -> void:
 		bar.max_value = float(Game.REP_LEVELS[lvl + 1] - Game.REP_LEVELS[lvl])
 		bar.value = float(rep - Game.REP_LEVELS[lvl])
 		_page.add_child(bar)
-	var line := "Reputation bonus: +%d%% firepower." % (15 * lvl) if lvl > 0 else "Reputation bonus: none. Win space battles for +15% firepower per level."
+	var line := "Reputation bonus: +%d%% firepower." % (15 * lvl) if lvl > 0 else "Reputation bonus: none."
 	if lvl < Game.REP_LEVELS.size() - 1:
 		line += " Next level: %s, %d/%d. Victory: +%d." % [Game.REP_NAMES[lvl + 1], rep, int(Game.REP_LEVELS[lvl + 1]), Game.SHIP_REP_WIN]
 	if int(a.get("awards", 0)) > 0:

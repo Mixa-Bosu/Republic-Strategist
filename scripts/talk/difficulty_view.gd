@@ -31,9 +31,6 @@ func _ready() -> void:
 	t.add_theme_font_override("font", UITheme.font(500))
 	t.position = Vector2(64, 40)
 	add_child(t)
-	var sub := UITheme.label("Pick a difficulty", 15, UITheme.MUTED)
-	sub.position = Vector2(66, 98)
-	add_child(sub)
 
 	var row := HBoxContainer.new()
 	row.position = Vector2(64, 150)
@@ -91,12 +88,6 @@ func _ready() -> void:
 	_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brow.add_child(_go)
 
-	var hint := UITheme.label("◀ ▶: choose   ·   Enter: start   ·   S: sync   ·   Esc: back", 14, UITheme.MUTED)
-	hint.anchor_top = 1.0
-	hint.anchor_bottom = 1.0
-	hint.offset_left = 64
-	hint.offset_top = -60
-	add_child(hint)
 	Sfx.wire_buttons(self)
 	_select(_pick)
 

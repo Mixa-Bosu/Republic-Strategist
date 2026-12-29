@@ -113,7 +113,11 @@ static func _put_on(t: Dictionary, reg: String) -> void:
 
 ## Is there armour you haven't unlocked yet? (A secret isn't let on about.)
 static func any_locked() -> bool:
-	return Bodygroups.REGS.keys().any(func(r): return not unlocked(r) and not r in TO_COME and not Bodygroups.REGS[r].has("find"))
+	return still_locked() > 0
+
+
+static func still_locked() -> int:
+	return Bodygroups.REGS.keys().filter(func(r): return not unlocked(r) and not r in TO_COME and not Bodygroups.REGS[r].has("find")).size()
 
 
 ## A campaign was loaded: open what its story has already earned.

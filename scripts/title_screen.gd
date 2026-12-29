@@ -273,8 +273,7 @@ func refresh() -> void:
 				r.side.text = "Turn %d  ·  %s" % [int(newest.get("turn", 1)), Saves.when_text(float(newest.get("saved_at", 0.0)))] if not newest.is_empty() else ""
 			"link":
 				r.side.text = "Linked" if linked else "Not linked"
-	note.text = "Tracker linked: %s" % Game.tracker_path.get_file() if linked \
-		else "Tip: drop your clone army tracker export on this window"
+	note.text = "Tracker linked: %s" % Game.tracker_path.get_file() if linked else ""
 	_pick = 0
 	_step(0)
 

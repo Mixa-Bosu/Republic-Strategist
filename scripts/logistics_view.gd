@@ -43,7 +43,6 @@ func _ready() -> void:
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override("separation", 14)
 	scroll.add_child(_body)
-	root.add_child(UITheme.label("Right-click: help   ·   Esc: back", 13, UITheme.MUTED))
 	Game.changed.connect(func():
 		if visible:
 			_rebuild())

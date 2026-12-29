@@ -163,9 +163,6 @@ func _build() -> void:
 		card.picked.connect(_pick)
 		row.add_child(card)
 		_cards[o] = card
-	var foot := UITheme.label("Ship waiting for orders   ·   1-%d: pick   ·   Esc: wait" % orders.size(), 13, UITheme.MUTED)
-	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(foot)
 
 
 func _pick(order: String) -> void:

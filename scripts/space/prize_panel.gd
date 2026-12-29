@@ -385,7 +385,7 @@ func _fill_cards(d: Dictionary) -> void:
 
 	# (The first one is yours to fight.)
 	var yours := "Not on your first boarding" if Game.must_board(d) else ""
-	c = _card("dice", "fighter", "Send Hunker", "Automatic. Result: report.", yours if yours != "" else problem)
+	c = _card("dice", "fighter", "Send Hunker", "Automatic", yours if yours != "" else problem)
 	if not odds.is_empty() and yours == "":
 		var take := roundi(float(odds.take) * 100.0)
 		var good := UITheme.GREEN if take >= 65 else (UITheme.TEXT if take >= 40 else UITheme.ACCENT)
