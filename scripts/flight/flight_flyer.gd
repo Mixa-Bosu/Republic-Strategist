@@ -3,11 +3,12 @@ extends RefCounted
 ## One droid fighter, or your wing pilot: where it is and what it is up to.
 ## FlightWorld moves them all with think().
 
-enum {RUN, BREAK, JINK, DYING, SLEEP, FORM, LOOSE, AWAY, TOWED}
+enum {RUN, BREAK, JINK, DYING, SLEEP, FORM, LOOSE, AWAY, TOWED, TAIL, FLEE}
 ## RUN: at its prey, guns first. BREAK: off to one side, to come round again.
 ## JINK: shot at, throws itself about. SLEEP: folded up on a hull. FORM: beside
 ## its leader. LOOSE: circling, waiting its turn. AWAY: leaving the fight. TOWED: a dead one,
-## drifting along for practice.
+## drifting along for practice. TAIL: hangs on behind your wing pilot. FLEE: your wing
+## pilot with one of those behind him.
 
 var kind := "vulture"
 var node: StarFighter               ## a ship of its own (your wing pilot), or null: one of many (MultiMesh)
@@ -46,6 +47,7 @@ var tag := ""
 var tow := Vector3.ZERO             ## TOWED: what it goes round, how wide and how fast it does
 var tow_r := 0.0
 var tow_v := 0.0
+var bite := 1.0                     ## TAIL: what each of its hits takes off him
 var gone := false                   ## aboard the Mixoo-1 again (your wing pilot, badly hit)
 
 

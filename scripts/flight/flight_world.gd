@@ -12,6 +12,7 @@ signal dodged                        ## a shot that would have hit went by while
 signal mark_hit(mark: Dictionary, by_torpedo: bool)
 signal mark_down(mark: Dictionary)
 signal mate_down
+signal mate_freed                    ## the one behind him is shot down
 
 const BLUE := Color(0.25, 0.55, 1.0)
 const RED := Color(1.0, 0.2, 0.12)
@@ -22,6 +23,11 @@ const REACH := 150.0
 const LOCK := 140.0                  ## how far a torpedo can see
 const LOCK_CONE := 0.24
 const LOCK_TIME := 0.95
+const TAIL_GAP := 15.0               ## how far behind your wing pilot a droid hangs on
+const TAIL_AIM := 0.05               ## ... and how wide it shoots
+const TAIL_HITS := 30.0              ## so many of its hits and he has to go home, however hurt he was before
+const HELP_FAR := 130.0              ## further off than this he doesn't count on you
+const FLEE_WIDE := 60.0              ## how wide the circles are that he flies till you come
 
 var stage: SpaceStage
 var fx: SpaceFx
@@ -42,6 +48,8 @@ var lock := 0.0
 var torpedoes := 4
 var kills := 0
 var mate_kills := 0
+var tail: FlightFlyer = null         ## the droid that is after your wing pilot (chase_mate), or null
+var tail_on := false                 ## ... and it sits right behind him
 var on_you := 2                      ## how many go for you at one time, at the most
 var hit_mark := 0.0
 var kill_mark := 0.0
@@ -57,6 +65,10 @@ var _torps: Array = []
 var _kinds := {}                     # kind -> [MultiMesh, scale]
 var _gun_t := 0.0
 var _gun_i := 0
+var _flee_at := Vector3.ZERO         # the middle of his circles
+var _flee_way := 1.0
+var _flee_roll := 0.0
+var _mate_look := 0.0
 var _planet_at := Vector3.ZERO
 var _dust := MultiMesh.new()
 var _dust_mat := ShaderMaterial.new()
@@ -361,13 +373,13 @@ func _hunting_you() -> int:
 ## pilot, or it circles till it's its turn.
 func _new_prey(f: FlightFlyer) -> void:
 	var can := []
-	if _hunting_you() < on_you and not ship.dead:
+	if _hunting_you() < (on_you if not tail_on else maxi(1, on_you - 1)) and not ship.dead:
 		can.append(ship)
 		can.append(ship)
 	for x in friends:
 		if x.hp > 0.0:
 			can.append(x)
-	if mate_up():
+	if mate_up() and tail == null:
 		can.append(mate)
 	f.prey = can.pick_random() if not can.is_empty() else null
 	f.state = FlightFlyer.RUN if f.prey != null else FlightFlyer.LOOSE
@@ -412,7 +424,7 @@ func frame(dt: float) -> void:
 		_think(f, dt)
 	if mate != null:
 		_think(mate, dt)
-		_show_mate()
+		_show_mate(dt)
 	_mark_guns(dt)
 	_shot_frame(dt)
 	_torp_frame(dt)
@@ -475,7 +487,7 @@ func _draw() -> void:
 		(_kinds[kind][0] as MultiMesh).visible_instance_count = n.get(kind, 0)
 
 
-func _show_mate() -> void:
+func _show_mate(dt: float) -> void:
 	if mate.gone:
 		return
 	var b := mate.basis()
@@ -487,7 +499,11 @@ func _show_mate() -> void:
 	mate.node.set_flash(mate.hot * 0.8)
 	if mate.pilot:
 		var to := mate.basis().inverse() * (mate.wp - mate.pos)
-		mate.pilot.looks(clampf(rad_to_deg(atan2(to.x, maxf(to.z, 1.0))) * 0.6, -45.0, 45.0), 0.0, 0.0)
+		var look := clampf(rad_to_deg(atan2(to.x, maxf(to.z, 1.0))) * 0.6, -45.0, 45.0)
+		if mate.state == FlightFlyer.FLEE and tail != null and fmod(time, 3.4) < 1.5:
+			look = 78.0 * signf((mate.basis().inverse() * (tail.pos - mate.pos)).x)      # (over his shoulder at it)
+		_mate_look = lerpf(_mate_look, look, 1.0 - exp(-dt * 7.0))
+		mate.pilot.looks(_mate_look, 0.0, 0.0)
 
 
 # ================================================================ how they fly
@@ -522,6 +538,12 @@ func _think(f: FlightFlyer, dt: float) -> void:
 				return
 			_steer(f, f.wp - f.pos, 40.0, 1.2, dt)
 			_trail(f, false)
+			return
+		FlightFlyer.TAIL:
+			_hang_on(f, dt)
+			return
+		FlightFlyer.FLEE:
+			_flee(f, dt)
 			return
 		FlightFlyer.LOOSE:
 			f.wp = ship.position + Vector3(sin(time * 0.35 + f.own * TAU), sin(time * 0.2 + f.own * 9.0) * 0.35, cos(time * 0.35 + f.own * TAU)) * 62.0
@@ -571,6 +593,101 @@ func _think(f: FlightFlyer, dt: float) -> void:
 		pace *= 1.12
 	_steer(f, f.wp - f.pos, pace * f.pace, nimble, dt)
 	_shoot_at(f, dt)
+	_trail(f, false)
+
+
+# ---------------------------------------------------------------- one behind him
+
+## A droid goes for your wing pilot and doesn't let go: the one with the
+## shortest way to his tail. False: there is none that could.
+func chase_mate() -> bool:
+	if tail != null or not mate_up() or mate.hp < mate.full * 0.2 or ship.dead or mate.pos.distance_to(ship.position) > HELP_FAR:
+		return false
+	var best: FlightFlyer = null
+	var bd := 130.0
+	for f in foes:
+		if f.awake() and f != target and f != behind_you and f.state in [FlightFlyer.RUN, FlightFlyer.BREAK, FlightFlyer.LOOSE]:
+			var d := f.pos.distance_to(mate.pos - mate.fwd * TAIL_GAP)
+			if d < bd and (f.pos.distance_to(mate.pos) > TAIL_GAP or _is_behind(f) and f.fwd.dot(mate.fwd) > 0.2):      # (not through him)
+				bd = d
+				best = f
+	if best == null:
+		return false
+	tail = best
+	tail_on = false
+	tail.state = FlightFlyer.TAIL
+	tail.prey = mate
+	tail.bite = mate.hp / TAIL_HITS
+	for f in foes:
+		if f != tail and f.awake() and f.prey is FlightFlyer and f.prey == mate:
+			_new_prey(f)
+	return true
+
+
+## It sits behind him: from now on he does nothing but fly for his life.
+func mate_flees() -> void:
+	tail_on = true
+	tail.bite = mate.hp / TAIL_HITS
+	mate.state = FlightFlyer.FLEE
+	mate.prey = null
+	_flee_at = mate.pos.lerp(ship.position + ship.fwd() * 40.0, 0.5)
+	_flee_way = 1.0 if (mate.pos - _flee_at).cross(mate.fwd).y > 0.0 else -1.0
+	_flee_roll = 2.2
+
+
+## It didn't get there: it looks for somebody else.
+func call_off() -> void:
+	var f := tail
+	_let_go()
+	if f != null and f.awake():
+		_new_prey(f)
+
+
+## Has it got there?
+func behind_mate() -> bool:
+	var gap := tail.pos.distance_to(mate.pos) if tail != null else INF
+	return gap > 6.0 and gap < TAIL_GAP * 1.7 and _is_behind(tail) and tail.fwd.dot(mate.fwd) > 0.3
+
+
+func _is_behind(f: FlightFlyer) -> bool:
+	return mate.fwd.dot((f.pos - mate.pos).normalized()) < -0.5
+
+
+## Round to the place behind him, and there as close as it can, guns first,
+## whatever hits it.
+func _hang_on(f: FlightFlyer, dt: float) -> void:
+	var off := f.pos - mate.pos
+	var there := _is_behind(f)
+	f.wp = _prey_at(f) if there else mate.pos - mate.fwd * TAIL_GAP
+	if not there:
+		var by := Geometry3D.get_closest_point_to_segment(mate.pos, f.pos, f.wp) - mate.pos
+		if by.length() < 11.0:                                  # (he is in the way: round him)
+			f.wp = mate.pos + (by.normalized() if by.length() > 0.5 else mate.up) * 18.0
+	var want := f.wp - f.pos
+	if off.length() < 10.0:
+		want = want.normalized() + off.normalized() * (10.0 - off.length()) * 0.5      # (never into him)
+	_steer(f, want, clampf(mate.speed + ((off.length() if there else want.length()) - (TAIL_GAP if there else 0.0)) * 0.7, 15.0, 48.0), 2.2, dt)
+	if there:
+		_shoot_at(f, dt)
+	_trail(f, false)
+
+
+## Round and round in the open where you can get at them, never quite straight,
+## and after you when you fly on.
+func _flee(f: FlightFlyer, dt: float) -> void:
+	var far := _flee_at.distance_to(ship.position)
+	if far > 45.0:
+		_flee_at = _flee_at.move_toward(ship.position, dt * minf(26.0, (far - 45.0) * 0.5))
+	var l := f.pos - _flee_at
+	var a := atan2(l.x, l.z) + 0.6 * _flee_way
+	f.wp = _flee_at + Vector3(sin(a) * FLEE_WIDE, sin(time * 0.6 + f.own * 9.0) * 13.0, cos(a) * FLEE_WIDE)
+	f.wp += f.basis() * Vector3(sin(time * 1.3) * 9.0, cos(time * 0.9) * 7.0, 0.0)
+	_flee_roll -= dt
+	if _flee_roll < 0.0 and f.roll_t < 0.0:
+		_flee_roll = randf_range(3.0, 5.0)
+		f.roll_t = 0.0
+		f.roll_dir = 1.0 if randf() < 0.5 else -1.0
+	_steer(f, f.wp - f.pos, 23.0 + clampf((far - 60.0) * 0.35, 0.0, 13.0), 1.9, dt)
 	_trail(f, false)
 
 
@@ -783,15 +900,15 @@ func shoot(from: Vector3, dir: Vector3, mine: bool, dmg: float, col: Color, pace
 
 
 func _shoot_at(f: FlightFlyer, dt: float) -> void:
-	f.gun -= dt * f.rate
-	if still or f.state != FlightFlyer.RUN or f.gun > 0.0 or f.prey == null:
+	f.gun -= dt * (f.rate if f.state != FlightFlyer.TAIL else 1.0)
+	if still or not f.state in [FlightFlyer.RUN, FlightFlyer.TAIL] or f.gun > 0.0 or f.prey == null:
 		return
 	var to := f.wp - f.pos
 	if to.length() > 65.0 or f.fwd.angle_to(to) > 0.16:
 		f.gun = 0.1
 		return
 	var b := f.basis()
-	var spread := f.aim
+	var spread := f.aim if f.state != FlightFlyer.TAIL else TAIL_AIM
 	for s in [-1.0, 1.0]:
 		var from: Vector3 = f.pos + b * Vector3(s * f.size * 0.25, 0, f.size * 0.4)
 		if f.node != null:
@@ -895,7 +1012,7 @@ func _shot_hits(s: Dictionary, a: Vector3, b: Vector3) -> bool:
 				s.near = true
 				Sfx.play("bolt_past", -10.0, 0.12)
 		if mate_up() and Geometry3D.get_closest_point_to_segment(mate.pos, a, b).distance_to(mate.pos) < mate.size * 0.6 and mate.roll_t < 0.0:
-			_hit_mate(s.dmg)
+			_hit_mate(s.own.bite if s.own is FlightFlyer and s.own == tail else s.dmg)
 			return true
 	for r in rigs:
 		if (r.side == "republic") == s.mine or (b - r.position).length() > r.size * 0.55:
@@ -960,7 +1077,7 @@ func _hit(f: FlightFlyer, dmg: float, yours: bool) -> void:
 		Sfx.play("hit_metal", -4.0, 0.1)
 	if f.hp <= 0.0:
 		kill(f, yours)
-	elif not f.state in [FlightFlyer.JINK, FlightFlyer.TOWED] and randf() < 0.6:
+	elif not f.state in [FlightFlyer.JINK, FlightFlyer.TOWED, FlightFlyer.TAIL] and randf() < 0.6:
 		f.state = FlightFlyer.JINK
 		f.t = randf_range(1.0, 1.9)
 		if randf() < 0.35:
@@ -989,7 +1106,21 @@ func kill(f: FlightFlyer, yours := true, at_once := false) -> void:
 		f.spin = (1.0 if randf() < 0.5 else -1.0) * randf_range(6.0, 12.0)
 		fx.pop(f.pos, f.size * 0.9, f.vel)
 		Sfx.play_from("boom_fighter", self, f.pos, -4.0, 0.1)
+	var free := f == tail and tail_on
+	if f == tail:
+		_let_go()
 	killed.emit(f, yours)
+	if free:
+		mate.hp = maxf(mate.hp, mate.full * 0.4)          # (or the next stray shot sends him home after all)
+		mate.node.set_hurt(clampf(1.0 - mate.hp / mate.full, 0.0, 1.0) * 0.8)
+		mate_freed.emit()
+
+
+func _let_go() -> void:
+	tail = null
+	tail_on = false
+	if mate.state == FlightFlyer.FLEE:
+		_mate_prey(mate)
 
 
 func _hit_mate(dmg: float) -> void:
@@ -1003,9 +1134,11 @@ func _hit_mate(dmg: float) -> void:
 	if mate.hp <= 0.0:
 		mate.hp = 1.0
 		mate.state = FlightFlyer.AWAY
+		if tail != null:
+			_let_go()
 		mate.wp = bay + Vector3.DOWN * 16.0 if home != null else mate.pos + mate.fwd * 900.0
 		for f in foes:
-			if f.prey is FlightFlyer and f.prey == mate:
+			if f.awake() and f.prey is FlightFlyer and f.prey == mate:
 				_new_prey(f)
 		mate_down.emit()
 
@@ -1235,8 +1368,13 @@ func _knock(out: Vector3, at: Vector3, deep: float) -> void:
 			you_down.emit()
 
 
-## The nearest droid to where you look, or the nearest of all.
+## The nearest droid to where you look, or the nearest of all. The one behind
+## your wing pilot before any other, once he has called.
 func next_target() -> void:
+	if tail_on and target != tail:
+		target = tail
+		Sfx.play("target_ping", -9.0)
+		return
 	var best: FlightFlyer = null
 	var bd := 1e9
 	for f in foes:

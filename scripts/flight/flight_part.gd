@@ -30,6 +30,7 @@ var keys := {}                       ## what the hand holds: gas, slide, boost, 
 var mate_voice := "pilot"
 var mate_name := "Pilot"
 var eject: FlightEject
+var help: FlightHelp                 ## your wing pilot in trouble (null: you fly alone)
 var _look := Vector2.ZERO
 var _engine: AudioStreamPlayer
 var _wind: AudioStreamPlayer
@@ -72,10 +73,11 @@ func begin(what := {}) -> void:
 		mate_name = String(m.name)
 		if m.has("face"):
 			hud.faces[mate_voice] = m.face
+		help = FlightHelp.new(self)
 	w.you_hit.connect(_on_hit)
 	w.you_down.connect(_on_down)
 	w.mate_down.connect(func():
-		say(mate_voice, mate_name, ["I'm hit! I can't stay, sir. Going home.", "She's coming apart, sir. I'm heading back."].pick_random(), true)
+		say(mate_voice, mate_name, help.lost() if help.called else ["I'm hit! I can't stay, sir. Going home.", "She's coming apart, sir. I'm heading back."].pick_random(), true)
 		hud.knows = false)
 	w.killed.connect(_on_kill)
 	eject = FlightEject.new()
@@ -249,6 +251,8 @@ func _process(delta: float) -> void:
 		step(dt)
 		_calls(dt)
 		_door()
+		if help != null and w.mate_up() and not ended:
+			help.frame(dt)
 	if _over_t >= 0.0:
 		_over_t -= dt
 		if _over_t < 0.0:
@@ -307,7 +311,7 @@ func finish(res := {"how": "won"}, wait := 0.7) -> void:
 		return
 	ended = true
 	live = false
-	_end = {"kills": w.kills, "mate_kills": w.mate_kills, "hull": w.ship.hull / float(w.ship.stats.hull), "mate_home": w.mate != null and w.mate.state == FlightFlyer.AWAY}
+	_end = {"kills": w.kills, "mate_kills": w.mate_kills, "hull": w.ship.hull / float(w.ship.stats.hull), "mate_home": w.mate != null and w.mate.state == FlightFlyer.AWAY, "saved": help.saved if help != null else 0}
 	_end.merge(res, true)
 	hud.fade_out(wait)
 	for p in [_engine, _wind]:
@@ -339,7 +343,7 @@ func mate_says(text: String, now := false) -> void:
 ## when you fly alone.
 func _calls(dt: float) -> void:
 	_call_t -= dt
-	if not w.mate_up() or w.still:
+	if not w.mate_up() or w.still or help.called:
 		return
 	_tail_t = _tail_t + dt if w.behind_you != null else 0.0
 	if _call_t > 0.0 or hud.talking():
@@ -378,7 +382,7 @@ func side_of(at: Vector3) -> String:
 
 
 func _on_kill(_f: FlightFlyer, by_you: bool) -> void:
-	if not w.mate_up() or hud.talking() or _call_t > 0.0:
+	if not w.mate_up() or help.called or hud.talking() or _call_t > 0.0:
 		return
 	if by_you and _once("good", 16.0):
 		mate_says(_fresh("good", ["Good hit, sir.", "That's one.", "Got him, sir."]))

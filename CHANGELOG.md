@@ -2,6 +2,17 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.242 (Dec 29): One on my tail, sir!
+Your wing pilot can get into trouble now, and calls you.
+
+- **When there are three droids or more** there's a chance that one gets behind your wing pilot. The more of them there are, the more likely it is. Twice in one flight at the most, and never when you fly alone.
+- **The call:** your wing pilot says where to look and stops fighting to shake it off, round in wide circles with a barrel roll now and then.
+- **F** picks the droid that is doing it. It has "Tailing" and your pilot's name over it, and an arrow at the edge of the screen when it's out of sight. The goal box says "Optional: Help" and the name.
+- **Shoot it off** and your wing pilot thanks you and goes back to work. The report afterwards counts the calls you answered.
+- **Leave it** and your wing pilot lasts about half a minute, then flies home damaged, and you finish alone.
+- While it goes on, one droid fewer goes for you, and Commander Minks tells you about new ones coming.
+- **In the flying lesson** Hunker shouts for you once, so you know it when you hear it.
+
 ## v0.241.6 (Dec 29): Umbara, the small things
 - **Blaster lamps.** Aboard General Renn's ship the lights are clamped to your men's blasters instead of their helmets, on the bridge and in the fight. They light what the barrel points at, and go out while a blaster is on somebody's back.
 - **"What? Why did he sign?"** Chime asks it from behind Rook, right after General Renn has put his name on the form.

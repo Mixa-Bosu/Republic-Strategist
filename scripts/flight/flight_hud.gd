@@ -19,6 +19,9 @@ var sights := true                   ## the gunsight and the boxes
 var faces := {}                      ## voice -> him, for a man who isn't in the story (HoloHeads.bust)
 var _glass := Control.new()
 var _comm: HoloSpeaker
+var _aside: Label
+var _tag_way := 1.0                  # on which side of the droid's box his name stands
+var _tag_off := 0.0
 var _said := 0.0
 var _shield := 100.0
 var _hull := 100.0
@@ -37,6 +40,9 @@ func _init() -> void:
 	_comm.hide()
 	_root.add_child(_comm)
 	_root.move_child(_comm, _black.get_index())
+	_aside = UITheme.label("", 15, UITheme.MUTED)
+	_aside.hide()
+	_goal_col.add_child(_aside)
 	_prompt.offset_top = -78             # (under your ship, not over her)
 	_prompt.offset_bottom = -40
 
@@ -83,6 +89,13 @@ func _talk(delta: float) -> void:
 func hush() -> void:
 	super()
 	_comm.visible = false
+
+
+## One more line under the goal, for something you needn't do ("" = none).
+func aside(text := "") -> void:
+	_aside.text = text
+	_aside.visible = text != ""
+	_goal.size = Vector2.ZERO
 
 
 ## Nothing that still waits its turn is worth hearing any more.
@@ -175,8 +188,10 @@ func _ships() -> void:
 	if w.mate != null and w.mate.alive() and w.mate.node.visible:
 		var p := _at(w.mate.pos + Vector3.UP * 1.1)
 		if _seen(p) and w.mate.pos.distance_to(w.cam.position) > 7.0:
+			if w.tail_on:
+				p = _beside_tail(p)
 			_text(p + Vector2(0, -8), w.mate.tag, 14, Color(BLUE, 0.85), 1)
-			if w.mate.hp < w.mate.full * 0.98:
+			if w.mate.hp < w.mate.full * 0.98 or w.tail_on:
 				_meter(p + Vector2(-22, -4), 44, 4, w.mate.hp / w.mate.full, GOOD if w.mate.hp > w.mate.full * 0.4 else HURT)
 
 
@@ -204,7 +219,7 @@ func _droids() -> void:
 			_edge_arrow(at, HURT, 14.0)
 	var n := 0
 	for f in w.foes:
-		if not f.awake() or f == w.target:
+		if not f.awake() or f == w.target or f == w.tail and w.tail_on:
 			continue
 		var p := _at(f.pos)
 		var d := f.pos.distance_to(w.ship.position)
@@ -223,13 +238,26 @@ func _droids() -> void:
 		if _seen(p):
 			var r := clampf(430.0 / d, 15.0, 46.0)
 			_corners(p, r, AMBER if w.hit_mark < 0.5 else Color.WHITE, 2.5)
-			_text(p + Vector2(r + 8, 4), _far(f.pos), 14, AMBER)
+			if f == w.tail and w.tail_on:
+				_behind_mate(p, r)
+				_text(p + Vector2(0, r + 19), _far(f.pos), 14, AMBER, 1)
+			else:
+				_text(p + Vector2(r + 8, 4), _far(f.pos), 14, AMBER)
 			if d < 120.0:
 				var q := _at(w.lead(f))
 				_glass.draw_arc(q, 7.0, 0, TAU, 20, AMBER, 2.0, true)
 				_glass.draw_line(p, q, Color(AMBER, 0.35), 1.0, true)
 		else:
-			_edge_arrow(f.pos, AMBER, 15.0)
+			_edge_arrow(f.pos, AMBER, 15.0, w.mate.tag if f == w.tail and w.tail_on else "")
+	if w.tail_on and w.tail != f:
+		var p := _at(w.tail.pos)
+		var beat := Color(HURT, 0.7 + 0.3 * sin(_t * 8.0))
+		if _seen(p):
+			var r := _tail_box()
+			_corners(p, r, beat, 2.5)
+			_behind_mate(p, r)
+		else:
+			_edge_arrow(w.tail.pos, beat, 16.0, w.mate.tag)
 	# Somebody shoots at you: from there.
 	if w.danger_t > 0.0 and not w.ship.dead:
 		var l: Vector3 = w.cam.global_transform.affine_inverse() * w.danger
@@ -237,6 +265,34 @@ func _droids() -> void:
 		if d.length() > 0.001 and not _seen(_at(w.danger)):
 			var a := d.angle()
 			_glass.draw_arc(_root.size * 0.5, 118.0, a - 0.32, a + 0.32, 18, Color(HURT, minf(1.0, w.danger_t * 1.6)), 5.0, true)
+
+
+## Where his name goes with a droid behind him: beside its box and never on it,
+## or his bar would read as the droid's.
+func _beside_tail(p: Vector2) -> Vector2:
+	var off := p - _at(w.tail.pos)
+	var free := _tail_box() + 84.0
+	if absf(off.x) > 30.0:
+		_tag_way = signf(off.x)
+	var want := 0.0
+	if absf(off.x) < free and absf(off.y) < free - 40.0:
+		want = _tag_way * free - off.x
+	_tag_off = lerpf(_tag_off, want, 1.0 - exp(-get_process_delta_time() * 9.0))
+	return p + Vector2(_tag_off, 0.0)
+
+
+func _tail_box() -> float:
+	return clampf(430.0 / w.tail.pos.distance_to(w.ship.position), 15.0, 46.0)
+
+
+## The droid that is after your wing pilot, r wide on the glass: whose tail it
+## is on, and a line to him.
+func _behind_mate(p: Vector2, r: float) -> void:
+	_text(p + Vector2(0, -r - 9), "Tailing %s" % w.mate.tag, 14, HURT, 1)
+	var q := _at(w.mate.pos)
+	if _seen(q) and q.distance_to(p) > r + 14.0:
+		var way := (q - p).normalized()
+		_glass.draw_dashed_line(p + way * (r + 4.0), q - way * 10.0, Color(HURT, 0.45), 1.5, 7.0, true, true)
 
 
 func _lock_marks() -> void:

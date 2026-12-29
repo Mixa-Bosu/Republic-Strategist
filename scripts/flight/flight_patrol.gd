@@ -6,7 +6,8 @@ extends FlightPart
 ##   courier   a droid shuttle with a clock on it: shoot out its engines
 ##   course    no orders: rings against the clock
 ## With a wing pilot you hear where they come from. Alone you get your orders
-## and nothing else, and one more of them goes for you at a time.
+## and nothing else, and one more of them goes for you at a time. In a bad
+## fight he may need you as well (FlightHelp).
 ##
 ## args: as for FlightPart, and kind, level (0 to 4), best (the course, seconds).
 
@@ -89,6 +90,15 @@ func minks(text: String, now := false) -> void:
 	say("minks", "Cmdr. Minks", text, now)
 
 
+## What your wing pilot sees and you should know. With a droid behind him he has
+## no eyes for it: Commander Minks says it instead, once he has said where he is.
+func _spots(text: String, now := false) -> void:
+	if help != null and help.called:
+		minks(text, now and not hud.talking())
+	else:
+		mate_says(text, now)
+
+
 func step(dt: float) -> void:
 	match kind:
 		"scouts": _do_scouts(dt)
@@ -100,7 +110,7 @@ func step(dt: float) -> void:
 		if not may_land or reach < LAND:
 			hud.ways = [{"at": bay, "text": "Hangar"}]
 		if w.mate_up():
-			mate_says("She won't take much more, sir. Hangar's open.", true)
+			_spots("She won't take much more, sir. Hangar's open.", true)
 		else:
 			minks("Hangar's open if you need it, sir.", true)
 
@@ -175,7 +185,7 @@ func _wave(waves: Array) -> void:
 	if stage == 1:
 		mate_says("%s of them, sir, %s. I'm with you." % [NUMBER[many], side_of(from)])
 	else:
-		mate_says("%s more, sir, %s!" % [NUMBER[many], side_of(from)], true)
+		_spots("%s more, sir, %s!" % [NUMBER[many], side_of(from)], true)
 
 
 # ================================================================ listening posts
@@ -216,7 +226,7 @@ func _stir(m: Dictionary) -> void:
 				w.wake(f)
 			p.guards = []
 			if slept and _once("stir", 20.0):
-				mate_says("%s coming off those rocks, sir!" % ("One fighter" if many == 1 else "%s fighters" % NUMBER[many]), true)
+				_spots("%s coming off those rocks, sir!" % ("One fighter" if many == 1 else "%s fighters" % NUMBER[many]), true)
 
 
 func _post_down(m: Dictionary) -> void:
@@ -230,7 +240,7 @@ func _post_down(m: Dictionary) -> void:
 	_count_posts()
 	var n: int = posts.reduce(func(k, p): return k + int(not p.up), 0)
 	if n < POSTS.size():
-		mate_says(["That's one off the air.", "Two down. One to go, sir."][n - 1])
+		_spots(["That's one off the air.", "Two down. One to go, sir."][n - 1])
 
 
 func _count_posts() -> void:
@@ -318,7 +328,7 @@ func _engine_out(m: Dictionary) -> void:
 	var out: int = _engines.reduce(func(n, x): return n + int(not x.mark.alive), 0)
 	SeparatistShuttle.engines(courier, 0.5 if out == 1 else 0.0)
 	if out == 1:
-		mate_says("One engine's out! It's slowing down.", true)
+		_spots("One engine's out! It's slowing down.", true)
 	else:
 		_going = false
 		for x in w.marks:
@@ -348,7 +358,7 @@ func _do_courier(dt: float) -> void:
 		hud.goal("Shoot out engines", "Engines: %d/2\nJump: %d:%02d" % [out, int(maxf(clock, 0.0)) / 60, int(maxf(clock, 0.0)) % 60])
 		if clock < 15.0 and _once("jump", 999.0):
 			Sfx.play("alarm_low", -8.0)
-			mate_says("It's lining up to jump, sir!", true)
+			_spots("It's lining up to jump, sir!", true)
 		if clock <= 0.0:
 			_going = false
 			_gone = 0.0

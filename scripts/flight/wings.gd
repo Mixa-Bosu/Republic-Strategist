@@ -379,6 +379,8 @@ static func landed(o: Dictionary, res: Dictionary, with: Dictionary) -> Dictiona
 	var stats := [[int(res.get("kills", 0)), "Your kills", UITheme.TEXT]]
 	if how != "down":
 		stats.append(["%d%%" % roundi(float(res.get("hull", 1.0)) * 100.0), "Hull left", UITheme.GREEN if float(res.get("hull", 1.0)) > 0.5 else UITheme.ACCENT])
+	if int(res.get("saved", 0)) > 0:
+		stats.append([int(res.saved), "Calls answered", UITheme.TEXT])
 	return _done({"won": won, "title": title, "sub": "%s, %s" % [String(KINDS[kind].name), String(Game.planets[world()].name)], "stats": stats, "rows": rows, "gains": gains,
 		"next": "" if (s.order as Dictionary).is_empty() else "Order still open", "say": _minks(kind, how) if not Cast.gone("minks") else ""})
 

@@ -189,7 +189,7 @@ The campaign never waits for any of these.
 
 <img src="img/screens/range.jpg" alt="The firing range aboard, with three lanes and a scoreboard" width="800">
 
-- **Your own fighter:** a V-19, once you've taken a world past Anaxes. Mouse to steer, W and S for speed, Shift to boost, Q and E to roll, left click for guns, hold right click to lock a torpedo. Getting shot down costs two turns of repairs.
+- **Your own fighter:** a V-19, once you've taken a world past Anaxes. Mouse to steer, W and S for speed, Shift to boost, Q and E to roll, left click for guns, hold right click to lock a torpedo. When there are too many of them your wing pilot may call for help: F picks the droid on that tail, and if nobody shoots it off, you finish alone. Getting shot down costs two turns of repairs.
 - **The card table** in the mess: All Clear, a bluffing game for washers. Every man has a habit that gives him away, most of the time.
 - **The firing range** behind the reactor room: rounds of 20 droids, with everybody's best on the board.
 - A few armour skins are hidden around the ship.

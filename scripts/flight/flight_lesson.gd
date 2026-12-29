@@ -22,6 +22,7 @@ var _volley := -1.0
 var _volleys := 0
 var _rolled := false
 var _step := 0
+var _seen_t := 0.0
 var _was := Vector3.ZERO
 var _ring_mark := []
 var _embers := 0.0
@@ -29,6 +30,12 @@ var _embers := 0.0
 
 func build() -> void:
 	no_end = true
+	help.by_chance = false           # (once, near the end of the fight)
+	help.lines = {
+		"call": ["One's got on my tail, sir! Shoot him off me! I'm %s!"],
+		"still": ["Any time you like, sir! It's getting warm back here!"],
+		"free": ["HA! Beautiful! When your wing pilot shouts like that, sir, that's what it means."],
+		"lost": ["That's me done, sir."]}
 	w.still = true
 	w.on_you = 2
 	for r in RINGS:
@@ -327,13 +334,18 @@ func _do_fight() -> void:
 		say("minks", "Cmdr. Minks", "Hunker. Five fighters on my screen. Tell me that's the lesson.")
 		hunker("It is now, sir!")
 		hud.prompt("F", "Nearest target")
-	if at_t > 11.0 and _step == 1:
+	# Then somebody gets behind him, once, as it may happen to any wing pilot.
+	if _step == 1 and help.times == 0 and w.tail == null and n >= 2 and (at_t > 8.0 and not hud.talking() or at_t > 14.0):
+		w.mate.hp = w.mate.full
+		help.call_him()
+	if _step == 1 and not help.called and (help.times > 0 or at_t > 20.0):
 		_step = 2
+		_seen_t = at_t
 		hud.prompt("C", "Cockpit view")
-	if at_t > 18.0 and _step == 2:
+	if _step == 2 and at_t > _seen_t + 7.0:
 		_step = 3
 		hud.prompt()
-	if n <= 0:
+	if n <= 0 and (help.saved == 0 or not hud.talking()):       # (his thanks first)
 		_go_on("home")
 
 
