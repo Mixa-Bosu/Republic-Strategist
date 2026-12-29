@@ -993,6 +993,8 @@ func _pane_util(u: Dictionary) -> void:
 					words = "damage, first droid within 1 tile. Stops it."
 				_:
 					words = "damage (edge %d). Destroys cover." % int(a.edge)
+					if ok and battle.trench != null and battle.trench.has(cell) and uid != "firemission":
+						words = "damage, inside the trench only"
 					if perks.has(u, "ord_safe"):
 						men = ["Clones in area", "safe" if ours > 0 else "0", GOOD if ours > 0 else UITheme.MUTED]
 					rows = [droids, men]

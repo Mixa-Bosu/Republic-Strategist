@@ -50,6 +50,7 @@ func _draw() -> void:
 			var at: Vector3 = battle.view.cell_pos(battle.hover_cell) + Vector3(0, 0.3, 0)
 			if not battle.view.camera.is_position_behind(at):
 				_text(battle.view.camera.unproject_position(at) + Vector2(0, 34), "In sword range", 14, UITheme.ACCENT)
+		_ground()
 	for u in battle.units:
 		if int(u.hp) <= 0:
 			if u.has("down"):
@@ -94,6 +95,18 @@ func _draw() -> void:
 		tops[u.t.uid] = y
 	if not aiming:
 		_says()
+
+
+## Round trenches: what it costs him to go where you point, and what the ground
+## there does for him (Battle._tile_says).
+func _ground() -> void:
+	var at: Vector3 = battle.view.cell_pos(battle.hover_cell) + Vector3(0, 0.3, 0)
+	if battle.tile_says.is_empty() or battle.view.camera.is_position_behind(at):
+		return
+	var p: Vector2 = battle.view.camera.unproject_position(at) + Vector2(0, 52 if battle.noticed_by > 0 else 34)
+	for line in battle.tile_says:
+		_text(p, line, 13, UITheme.TEXT)
+		p.y += 18.0
 
 
 ## What nobody sees any more, or has only heard: said when you point at it.
