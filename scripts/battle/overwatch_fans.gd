@@ -131,8 +131,9 @@ func _fan(im: ImmediateMesh, cone: Dictionary, open: float, solid: float) -> voi
 			# Each tile lights up as the edge of the fan gets to it.
 			var lit := clampf((reach - Vector2(c).distance_to(Vector2(cone.cell))) * 0.7 + 1.0, 0.0, 1.0) if open < 1.0 else 1.0
 			if lit > 0.0:
-				view._quad(im, c, 0.46, Color(col, (0.18 if preview else 0.12) * solid * lit))
+				view._quad(im, c, 0.46, Color(col, (0.18 if preview else 0.12) * solid * lit), true)
 	var at: Vector3 = view.cell_pos(cone.cell)
+	at.y = view.lid(at.x, at.z)       # (out over the lip of a trench, not down in it)
 	var dir := float(cone.dir)
 	var half := float(cone.half) * lerpf(0.12, 1.0, open)
 	var fill := Color(col, (0.16 if preview else (0.02 if quiet else 0.1)) * solid)
@@ -141,7 +142,7 @@ func _fan(im: ImmediateMesh, cone: Dictionary, open: float, solid: float) -> voi
 	for i in SEG + 1:
 		var a := dir - half + 2.0 * half * i / SEG
 		var p := at + Vector3(cos(a), 0, sin(a)) * reach * float(view.CELL)
-		p.y = view.ground_height(p.x, p.z) + 0.12
+		p.y = view.lid(p.x, p.z) + 0.12
 		pts.append(p)
 	var o := at + Vector3(0, 0.12, 0)
 	for i in SEG:

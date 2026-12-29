@@ -13,6 +13,7 @@ const BAGS := ["bags_a", "bags_b", "bags_c", "bags_d"]
 ## trench fires over them, and climbs out over them.
 const TOPS := {"bags_a": 0.27, "bags_b": 0.27, "bags_c": 0.17, "bags_d": 0.28, "dugout": 0.33}
 const SUNK := {"bags_a": 0.02, "bags_b": 0.03, "bags_c": -0.02, "bags_d": 0.13}
+const BOARDS := 0.14        # how far the boards stand into the trench
 const DUCKS := ["duck_a", "duck_a", "duck_b", "duck_c"]
 const FIELD_WATER := -0.1   # the puddles stand this high
 ## surface of the kit -> its picture, and how it takes the light
@@ -139,6 +140,42 @@ static func soft(dug: Trenches, x: float, z: float) -> float:
 	return smoothstep(0.0, 0.3, gap)
 
 
+## Where the deep mud lies, for the ground's own shader: a pixel to a tile.
+static func slough(dug: Trenches, ground: ShaderMaterial) -> void:
+	if dug.mud.is_empty():
+		return
+	var lo := Vector2i(999, 999)
+	var hi := -lo
+	for c: Vector2i in dug.mud:
+		lo = lo.min(c)
+		hi = hi.max(c)
+	lo -= Vector2i.ONE
+	var size := hi + Vector2i(2, 2) - lo
+	var im := Image.create(size.x, size.y, false, Image.FORMAT_R8)
+	for c: Vector2i in dug.mud:
+		im.set_pixelv(c - lo, Color.WHITE)
+	var at := dug.mid(lo) - Vector2.ONE * Trenches.CELL * 0.5
+	ground.set_shader_parameter("slough", ImageTexture.create_from_image(im))
+	ground.set_shader_parameter("slough_at", Vector4(at.x, at.y, size.x * Trenches.CELL, size.y * Trenches.CELL))
+
+
+## The earth on every side of the trenches and the bags on top of it, as boxes
+## (Solid): a bolt ends in them, and a man keeps clear of them.
+func earth() -> Array:
+	var out := []
+	for k in tops:
+		var c: Vector2i = k[0]
+		var d: Vector2i = k[1]
+		var at := _dug.mid(c) + Vector2(d) * Trenches.CELL * 0.5
+		var lies := Basis(Vector3.UP, atan2(float(d.x), float(d.y)))
+		var lip: float = _land.call(at.x + d.x * 0.3, at.y + d.y * 0.3)
+		out.append([Transform3D(lies, Vector3(at.x, lip - 0.8, at.y) - Vector3(d.x, 0.0, d.y) * (BOARDS - 0.3)), Vector3(Trenches.CELL, 1.6, 0.6)])
+		if float(tops[k]) > 0.1:
+			var high := snappedf(float(tops[k]) * 0.92, 0.01)
+			out.append([Transform3D(lies, Vector3(at.x, lip + high * 0.5, at.y) + Vector3(d.x, 0.0, d.y) * 0.18), Vector3(Trenches.CELL, high, 0.3)])
+	return out
+
+
 func _put(piece: String, at: Vector3, yaw: float, tilt := Vector3.ZERO, grow := 1.0) -> void:
 	if not _lots.has(piece):
 		_lots[piece] = []
@@ -161,12 +198,12 @@ func build(dug: Trenches, land: Callable, rng: RandomNumberGenerator, taken: Cal
 		for d: Vector2i in Trenches.DIRS4:
 			if dug.has(c + d):
 				open.append(d)
-		# Duckboards, along the way it runs.
-		if rng.randf() < 0.86:
+		# Duckboards, along the way it runs, trodden down to where men's boots are.
+		if rng.randf() < 0.86 and not dug.mud.has(c):
 			var along := absf(Vector2(open[0]).x) > 0.5 if not open.is_empty() else false
 			if open.size() > 1:
 				along = open.filter(func(d): return d.x != 0).size() >= open.filter(func(d): return d.y != 0).size()
-			_put(DUCKS[rng.randi() % DUCKS.size()], Vector3(m.x + rng.randf_range(-0.05, 0.05), floor_y - 0.01, m.y + rng.randf_range(-0.05, 0.05)), (0.0 if along else PI / 2) + PI * (rng.randi() % 2) + rng.randf_range(-0.04, 0.04))
+			_put(DUCKS[rng.randi() % DUCKS.size()], Vector3(m.x + rng.randf_range(-0.05, 0.05), floor_y - 0.085, m.y + rng.randf_range(-0.05, 0.05)), (0.0 if along else PI / 2) + PI * (rng.randi() % 2) + rng.randf_range(-0.04, 0.04))
 		var foe := Vector2i.RIGHT if whose == "ours" else Vector2i.LEFT
 		for d: Vector2i in Trenches.DIRS4:
 			if dug.has(c + d):

@@ -52,6 +52,23 @@ func add(thing: Node3D) -> void:
 		cs.global_transform = mi.global_transform
 
 
+## Plain boxes, [where its middle is and how it lies, its size]: the earth round
+## a trench, which is a hole in the ground and nothing that is drawn.
+func boxes(of: Array) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = LAYER
+	body.collision_mask = 0
+	add_child(body)
+	for b: Array in of:
+		if not _shapes.has(b[1]):
+			_shapes[b[1]] = BoxShape3D.new()
+			(_shapes[b[1]] as BoxShape3D).size = b[1]
+		var cs := CollisionShape3D.new()
+		cs.shape = _shapes[b[1]]
+		cs.transform = b[0]
+		body.add_child(cs)
+
+
 ## The shapes of everything that stands here, one list for each thing.
 func standing() -> Array:
 	return _of.values().filter(is_instance_valid).map(func(b): return (b as Node).get_children())
