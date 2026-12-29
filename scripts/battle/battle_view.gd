@@ -706,6 +706,11 @@ func _follow_step(delta: float) -> void:
 	_update_camera()
 
 
+## Does everything here stand in mud (Mimban)?
+func _muddy() -> bool:
+	return _world != "ship" and float((Terrain.GROUND.get(_world, {}) as Dictionary).get("mire", 0.0)) > 0.0
+
+
 ## Scenery around the edges. v0.62: the country out to the horizon and the
 ## world's landmarks are MapLand's; here are the trees and boulders between.
 func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) -> void:
@@ -1654,11 +1659,6 @@ static func _ring_of(side: String) -> Color:
 ## The trenches of this field, or null.
 func trenches() -> Trenches:
 	return _noise.get_meta("trenches") if _noise != null and _noise.has_meta("trenches") else null
-
-
-## Does everything here stand in mud (Mimban)?
-func _muddy() -> bool:
-	return _world != "ship" and float((Terrain.GROUND.get(_world, {}) as Dictionary).get("mire", 0.0)) > 0.0
 
 
 func ground_height(x: float, z: float) -> float:
