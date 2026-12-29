@@ -9,10 +9,17 @@ extends RefCounted
 ## pack stand on the deck beside him meanwhile. CrewWalk calls `tick`,
 ## CrewBody `pose` instead of what it does for a man on his feet.
 
-## How he lies: the clip and where in it, and where his model stands in the
-## bed's own frame (x towards the pillow, y up, the middle of the mattress at
-## its origin).
-const LIES := "life/lie_down"
+## How he lies: flat on his back, a hand on his chest, and where his model stands
+## in the bed's own frame (x towards the pillow, y up, the middle of the mattress
+## at its origin).
+const LIES := "life/sleeping"
+const FLAT := Vector3(-0.06, -0.127, 0.04)
+## His other arm the clip throws out beside him, past the edge of a bunk: it lies
+## by his hip instead, or on his belly. [palm, fingers, the way the palm faces,
+## elbow, how far shut], in his own frame (x to his right, y up, z to his head).
+const ARM := [[Vector3(0.28, 0.135, 0.0), Vector3(0.10, 0.0, -1.0), Vector3.DOWN, Vector3(1.0, -0.2, 0.1), 0.25],
+	[Vector3(0.07, 0.405, 0.27), Vector3(-0.95, 0.0, 0.2), Vector3.DOWN, Vector3(1.0, -0.35, -0.1), 0.2]]
+## And after life/lie_down, for who gets into his bunk before your eyes.
 const LIES_AT := 0.995
 const IN_BED := Vector3(-0.52, -0.08, 0.08)
 const SLEEPERS := 2                  # as many as this are asleep at a time
@@ -31,7 +38,8 @@ var _hat: Node3D
 var _pack: Node3D
 var _look := 0.0               # radians his head is turned out of the pillow
 var _axis := Vector3.UP
-var _side := 0.0               # and which way it lolls while he sleeps
+var _side := 0.0               # and how far it's turned aside while he sleeps
+var _lays := randi() % 2       # what his right arm does (ARM)
 var _breath := randf() * 6.0
 
 
@@ -40,7 +48,9 @@ func _init(w: CrewWalk, man: CrewWalk.Man) -> void:
 	m = man
 	place = m.place
 	hurt = w.hurt(m.id)
-	_side = randf_range(0.25, 0.5) * (1.0 if randf() < 0.5 else -1.0)
+	# (his face goes to the wall: nobody aboard can shut his eyes)
+	var bed: Transform3D = place.bed
+	_side = -signf(((place.at as Vector3) - bed.origin).dot(bed.basis.z)) * randf_range(0.85, 1.05)
 
 
 ## A frame of it. True when he's up again and can go.
@@ -61,7 +71,7 @@ func tick(delta: float) -> bool:
 func lie() -> void:
 	down = true
 	var bed: Transform3D = place.bed
-	m.rig.global_transform = bed * Transform3D(Basis(Vector3.UP, PI), IN_BED)
+	m.rig.global_transform = bed * Transform3D(Basis(Vector3.UP, PI / 2.0), FLAT)
 	m.yaw = m.rig.rotation.y
 	if m.body != null:
 		m.body.reset()
@@ -112,7 +122,7 @@ func bare() -> bool:
 func _settle() -> void:
 	m.rig.set_meta("job", "rest")   # (he doesn't talk with his hands)
 	m.clip = LIES
-	m.rig.play_anim(LIES, 0.0, LIES_AT)
+	m.rig.play_anim(LIES, 0.0, 0.5)
 	m.rig.clip_speed(0.0)
 	m.rig.lies_down(1.8)
 
@@ -166,6 +176,9 @@ func pose(sk: Skeleton3D, body: CrewBody, delta: float) -> void:
 	var bed := (place.bed as Transform3D).basis.orthonormalized()
 	if body.chest_bone() >= 0:
 		body._twist(sk, world, body.chest_bone(), Quaternion(bed.z, 0.022 * sin(_breath)))
+	var me := m.rig.global_transform.orthonormalized()
+	var arm: Array = ARM[_lays]
+	m.rig.lay_hand("r", me * (arm[0] as Vector3), me.basis * (arm[1] as Vector3), me.basis * (arm[2] as Vector3), arm[3], arm[4])
 	var to := 0.0
 	if asleep():
 		_axis = bed.x

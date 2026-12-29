@@ -94,8 +94,10 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	var laid := []            # seats with somebody's tray still on the table
 	for t in TABLES.size():
 		var at: Vector3 = TABLES[t]
-		_with_room(ShipKit.prop(root, "mess_table", "Table", at, PI / 2.0, Color(1.35, 1.3, 1.22)))
+		_with_room(ShipKit.prop(root, "mess_table", "Table", at, PI / 2.0, Color(1.2, 1.17, 1.12)))
 		RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, at)), Vector3(2.0, 0, 3.0))
+		for x in [-1.0, 0.0, 1.0]:
+			RoomDressing._stands(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, at + Vector3(x * 0.88, 0, 0))), Vector2(0.30 if x != 0.0 else 0.9, 2.7), 0.42)
 		for side in [-1.0, 1.0]:
 			for k in 3:
 				var z := at.z + (k - 1) * APART
@@ -108,10 +110,10 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	# --- the drinks machine at the back, stores by the door
 	var vend := Vector3(X.y - 0.75, 0, Z.y - 1.15)
 	ShipKit.prop(root, "vending", "Vending", vend, -PI / 2.0, Color(1.25, 1.25, 1.25))
-	RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, vend)), Vector3(1.2, 0, 1.2))
+	RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, vend)), Vector3(1.2, 0, 1.2), 0.85)
 	for e in [["crate", "Crate", Vector3(X.x + 0.75, 0, Z.y - 0.95), 0.12, 0.85], ["case", "Case", Vector3(X.x + 0.72, 0.85, Z.y - 0.95), 0.5, 0.62]]:
 		ShipKit.prop(root, e[0], e[1], e[2], e[3], Color.WHITE, e[4])
-	RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(X.x + 0.75, 0, Z.y - 0.95))), Vector3(1.05, 0, 1.05))
+	RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(X.x + 0.75, 0, Z.y - 0.95))), Vector3(1.05, 0, 1.05), 0.85)
 
 	# --- light: a warm panel over each table, the window's cool, the machine's
 	for t in TABLES.size():
@@ -156,6 +158,7 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 		_ring(root, TABLES[e[0]] + Vector3(e[1], TOP + 0.0004, e[2]), e[3])
 	info.card_table = TABLES[CARDS] + Vector3(0, TOP + CLOTH, 0)
 
+	RoomDressing._lay_shade(root, info, pivot.transform)
 	RoomDressing._set_layer(root, RoomDressing.ANNEX_LAYER)
 	for lt in root.find_children("*", "Light3D", true, false):
 		(lt as Light3D).light_cull_mask = 1 << (RoomDressing.ANNEX_LAYER - 1)
@@ -389,6 +392,7 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 	for x in [cx - 0.62, cx - 0.55, cx - 0.48]:
 		RoomDressing._box(root, Vector3(0.025, 0.025, z1 - z0 + 0.3), Vector3(x, 0.86, zm), steel)
 	RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(cx - 0.08, 0, zm))), Vector3(1.0, 0, z1 - z0 + 0.4))
+	RoomDressing._stands(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(cx, 0, zm))), Vector2(0.8, z1 - z0 + 0.3), 0.85)
 	_pot(root, info, pivot, Vector3(cx + 0.18, HATCH_Y.x + 0.03, 12.47), steel, _food("stew", 2.1))
 	var what := ["stew", "beans", "rice"]
 	for k in 3:

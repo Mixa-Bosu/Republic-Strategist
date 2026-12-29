@@ -379,7 +379,8 @@ void fragment() {
 
 ## [height, half as wide, half as deep, how far back its middle is] of the
 ## blanket round a man of 1.83 m as he stands at rest, from his neck down.
-const ROUND := [[1.565, 0.100, 0.095, -0.012], [1.545, 0.120, 0.108, -0.012], [1.520, 0.172, 0.128, -0.014], [1.490, 0.238, 0.146, -0.016], [1.440, 0.297, 0.168, -0.018], [1.360, 0.330, 0.190, -0.020],
+## (Up at his neck it keeps clear of a head that turns and nods.)
+const ROUND := [[1.522, 0.134, 0.122, -0.020], [1.518, 0.146, 0.130, -0.020], [1.505, 0.184, 0.140, -0.019], [1.482, 0.242, 0.152, -0.018], [1.436, 0.298, 0.170, -0.018], [1.360, 0.330, 0.190, -0.020],
 	[1.250, 0.340, 0.205, -0.022], [1.120, 0.345, 0.222, -0.026], [0.980, 0.360, 0.248, -0.032], [0.850, 0.385, 0.285, -0.040]]
 
 ## A blanket round a man's shoulders, in the space of his model at rest: it goes
@@ -458,12 +459,18 @@ static func _fold(u: float, v: float, pulled: bool, n: FastNoiseLite) -> Vector3
 	# the front hangs straight down off his shoulders, not round his belly
 	var front := smoothstep(deg_to_rad(95.0), deg_to_rad(150.0), absf(a))
 	p.z += 0.035 * front * smoothstep(0.1, 0.4, v)
-	if pulled:
-		p.y += 0.055 * smoothstep(0.35, 0.0, v) + 0.075 * front * smoothstep(0.5, 0.0, v) * (1.0 if u > 0.0 else 0.4)
-		p.z += 0.045 * front * smoothstep(0.35, 0.05, v)
-		p.x += (0.02 if u > 0.0 else 0.0) * front
-		if u > 0.0:            # (over his wrist, up at his chin)
-			p.z += 0.085 * exp(-pow((v - 0.41) / 0.10, 2.0)) * smoothstep(deg_to_rad(108.0), deg_to_rad(145.0), a) * lerpf(1.0, 0.5, smoothstep(deg_to_rad(165.0), deg_to_rad(190.0), a))
+	# (and at his throat it falls open)
+	var top := smoothstep(0.40, 0.0, v)
+	if not pulled or u <= 0.0:
+		p.y -= 0.075 * front * top
+		p.z += 0.030 * front * top
+	else:
+		# (up at his chin and round it, no higher: his mouth is at 1.52)
+		p.y += 0.012 * smoothstep(0.0, 0.25, u) * top - 0.052 * front * top
+		p.z += 0.088 * front * top
+		p.x += 0.02 * front
+		# (over his wrist, up at his chin)
+		p.z += 0.085 * exp(-pow((v - 0.41) / 0.10, 2.0)) * smoothstep(deg_to_rad(108.0), deg_to_rad(145.0), a) * lerpf(1.0, 0.5, smoothstep(deg_to_rad(165.0), deg_to_rad(190.0), a))
 	# its hem isn't level
 	p.y += 0.020 * n.get_noise_2d(a * 1.6, 9.0) * smoothstep(0.7, 1.0, v)
 	return p

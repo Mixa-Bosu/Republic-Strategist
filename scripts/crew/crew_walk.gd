@@ -32,6 +32,10 @@ const CONSOLE := "walk/console"
 const READS := ["walk/pad", "walk/reading"]   # with a datapad in his hand
 const HANGING := ["gest/idle_neutral", "gest/idle_happy", "gest/idle_happy2", "gest/idle_sad", "gest/weight_shift", "unarmed_idle", "bored", "melee/idle", "melee/look", "melee/look2"]   # his arms hang free
 const LIT := {"war": 1, "hall": 16, "bunk": 16, "lock": 16, "med": 16, "mess": 16, "hangar": 1, "reactor": 32, "range": 1 << (RangeRoom.LAYER - 1), "brig": 1 << (BrigRoom.LAYER - 1), "cockpit": 1}
+const DECK_Y := {"cockpit": ShipDecks.COCKPIT_Y, "hangar": ShipDecks.HANGAR_Y, "reactor": ShipDecks.HANGAR_Y, "range": ShipDecks.HANGAR_Y, "brig": ShipDecks.HANGAR_Y}
+## How dark the deck is under him, by room: less where the lamps are low and close.
+const SHADE := {"bunk": 0.75, "lock": 0.8, "mess": 0.8, "med": 0.8, "reactor": 0.85, "brig": 0.8}
+const HANGS := 0.4            # how far the head hangs of a man who leans on a wall (a slope)
 
 
 class Man:
@@ -74,6 +78,9 @@ class Man:
 	var busy := false          # he's in a chat, or on his way to one: he stays till it's over
 	var look := Vector3.INF    # something he turns to while he stands
 	var looks := Vector3.INF   # what that will be in a moment
+	var eyes := Vector3.INF    # sitting or leaning somewhere: what he has his eyes on for a while
+	var eyes_in := 4.0         # and how long till he looks at something else
+	var turned := Vector2.ZERO # radians his shoulders are round to his left as he sits, and will be
 	var look_in := -1.0        # and how long till then
 	var lit := 0
 	var last := Transform3D.IDENTITY   # where he was a frame ago, whatever rig he wore
@@ -111,6 +118,7 @@ var _shook := INF              # seconds since the ship shuddered (startle)
 var _starts := {}              # and what each man makes of it: [when he looks down, for how long, up for how long, to which side]
 var places: Array = []
 var tools := {}                # what there is to work with (CrewTools.stock)
+var shade: CrewShade           # the soft dark under everybody aboard
 var on := false
 var ask := true                # (a test may have them roam whatever they'd like to tell you)
 var guard: CrewGuard           # the Military Police and their rifles
@@ -134,6 +142,8 @@ var _making := {}              # ... and one that is being made on another threa
 
 func setup(r: Node3D) -> void:
 	room = r
+	shade = CrewShade.new()
+	add_child(shade)
 	places = CrewLife.places(r._dressing, r._decks)
 	tools = CrewTools.stock(r)
 	guard = CrewGuard.new(self, r._dressing, r._decks)
@@ -848,6 +858,7 @@ func stack(crate: Node3D, k: int) -> void:
 	crate.set_meta("pile", k)
 	crate.set_meta("slot", slot)
 	crate.global_transform = tools.piles[k][mini(slot, 2)]
+	CrewTools.shade(crate)
 
 
 ## Is it somebody's: is he there, or on his way, or is it where he always sits?
@@ -1303,7 +1314,9 @@ func _step(m: Man, delta: float) -> void:
 		b.bow = RoomDressing.BUNK_BOW if m.doing in [STAY, SETTLE] and m.place.kind in ["sit", "bunk"] and m.place.room == "bunk" else 0.0
 		if m.doing in [STAY, SETTLE]:
 			m.bowed = b.bow
-		b.swing = 0.0
+		if m.doing != STAY or m.rest != null:
+			m.turned.x *= exp(-5.0 * delta)
+		b.swing = m.turned.x
 		b.dip = 0.0
 		b.tilt = Vector2.ZERO
 		b.sat = m.held and room.walking and m.doing == STAY and sits_at(m.place)
@@ -1758,7 +1771,7 @@ func _gaze(m: Man) -> Vector3:
 	if m.job != null and m.doing == STAY:
 		return m.job.gaze()
 	if m.doing in [STAY, SETTLE]:
-		return m.look + eyes if m.look != Vector3.INF else Vector3.INF
+		return m.look + eyes if m.look != Vector3.INF else m.eyes
 	if room.walking and room._deck == m.deck:
 		var you := Vector2(room._walk.pos.x, room._walk.pos.z) - m.pos()
 		if you.length() < 2.6 and you.normalized().dot(Vector2(sin(m.yaw), cos(m.yaw))) > 0.45:
@@ -2202,6 +2215,7 @@ func _settled(m: Man, blend: float) -> void:
 	if m.left <= 0.0 or blend > 0.0:
 		m.left = randf_range(stay[0], stay[1])
 	m.clip = ""
+	m.eyes = Vector3.INF
 	if m.place == m.post:
 		m.rig.talk_turn = m.post.turn
 		if m.post.kind in ["sit", "lean"] or not on:
@@ -2216,7 +2230,11 @@ func _settled(m: Man, blend: float) -> void:
 			m.rig.play_anim("sitting_idle", blend)
 			_hold_pad(m, false)
 		"bunk":
-			m.rig.play_anim("sitting_idle", blend)
+			# (with a man next to him he has something to say now and then)
+			if men.values().any(func(o: Man): return o != m and o.rig != null and o.deck == m.deck and o.doing == STAY and o.pos().distance_to(m.pos()) < 2.6):
+				m.rig.play_cycle([["sitting_idle", 16.0, 34.0], ["sitting_talking", 6.0, 11.0]], blend)
+			else:
+				m.rig.play_anim("sitting_idle", blend)
 			_hold_pad(m, false)
 		"sit":
 			m.rig.play_cycle([["sitting_idle", 14.0, 30.0], ["sitting_talking", 6.0, 11.0]], blend)
@@ -2247,6 +2265,53 @@ func _look_back(m: Man, delta: float) -> void:
 			m.look = m.looks
 
 
+## With his back on a wall or on the edge of a bed he isn't a statue either: his eyes
+## go to whoever comes by, to the room, to his own hands, and his shoulders
+## come round a little with them.
+func _sits_about(m: Man, delta: float) -> void:
+	if m.body == null or m.rig == null or not m.rig.is_visible_in_tree():
+		return
+	var free: bool = not m.held and not m.busy and m.look == Vector3.INF and m.meal == null and m.job == null and m.clip in ["", "leaning"]
+	m.eyes_in -= delta
+	if not free:
+		m.eyes = Vector3.INF
+		m.turned.y = 0.0
+	elif m.eyes_in <= 0.0:
+		var ahead := Vector3(sin(m.yaw), 0, cos(m.yaw))
+		var by := _comes_by(m, ahead)
+		if m.eyes != Vector3.INF and by == Vector3.INF and randf() < 0.55:
+			m.eyes = Vector3.INF
+			m.eyes_in = randf_range(3.0, 8.0)
+		else:
+			var to := randf_range(0.25, 0.85) * (1.0 if randf() < 0.5 else -1.0)
+			var leans: bool = m.place.kind == "lean"
+			m.eyes = by if by != Vector3.INF else (m.rig.position + ahead * 0.9 + Vector3(0, 0.85, 0) if not leans and randf() < 0.3 \
+				else m.rig.position + ahead.rotated(Vector3.UP, to) * 3.0 + Vector3(0, randf_range(1.35 if leans else 0.5, 1.7), 0))
+			if leans:
+				# (his head hangs in that clip, and a look adds to how it is held)
+				m.eyes.y += (m.eyes - m.rig.position).slide(Vector3.UP).length() * HANGS
+			m.eyes_in = randf_range(0.8, 1.6) if by != Vector3.INF else randf_range(2.2, 6.0)
+			m.turned.y = 0.0 if m.place.kind in ["lean", "eat"] else clampf(to, -0.5, 0.5) * 0.18
+	m.turned.x = lerpf(m.turned.x, m.turned.y, 1.0 - exp(-1.8 * delta))
+	m.body.swing = m.turned.x
+
+
+## Whoever walks past in front of him (you, or one of the crew), or Vector3.INF.
+func _comes_by(m: Man, ahead: Vector3) -> Vector3:
+	var best := 3.6
+	var out := Vector3.INF
+	var seen := func(at: Vector3) -> float:
+		var to := (at - m.rig.position) * Vector3(1, 0, 1)
+		return to.length() if to.normalized().dot(ahead) > 0.3 else INF
+	if room.walking and room._deck == m.deck and seen.call(room._walk.pos) < best:
+		return room._walk.pos + Vector3(0, 1.62, 0)
+	for o: Man in men.values():
+		if o != m and o.rig != null and o.deck == m.deck and o.doing == WALK and seen.call(o.rig.position) < best:
+			best = seen.call(o.rig.position)
+			out = o.rig.position + Vector3(0, 1.62, 0)
+	return out
+
+
 func _stay(m: Man, delta: float) -> void:
 	_look_back(m, delta)
 	if m.hatted and m.place == m.post and not watched(m):
@@ -2256,6 +2321,7 @@ func _stay(m: Man, delta: float) -> void:
 			m.body.reset()
 		_settled(m, 0.0)
 	if not m.place.kind in ["stand", "console", "cot"]:
+		_sits_about(m, delta)
 		return
 	var aim: Vector3 = m.place.face
 	if m.held and room.walking:
@@ -2568,6 +2634,8 @@ func _show(m: Man) -> void:
 	if m.rig.visible != seen:
 		m.rig.visible = seen
 		m.rig.process_mode = Node.PROCESS_MODE_INHERIT if seen else Node.PROCESS_MODE_DISABLED
+	if seen:
+		shade_under(m.rig, where)
 	if not on and m.at_post():
 		return
 	var layers: int = LIT[where]
@@ -2577,6 +2645,11 @@ func _show(m: Man) -> void:
 		m.lit = layers
 		for v in m.rig.find_children("*", "VisualInstance3D", true, false):
 			(v as VisualInstance3D).layers = layers
+
+
+## The soft dark on the deck under somebody in that room, this frame.
+func shade_under(rig: TrooperRig, where: String) -> void:
+	shade.keep(rig, DECK_Y.get(where, 0.0), SHADE.get(where, 1.0), CrewShade.raised(where))
 
 
 func _open(key: String) -> bool:

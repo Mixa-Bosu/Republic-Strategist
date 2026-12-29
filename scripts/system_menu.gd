@@ -503,8 +503,7 @@ func _build_load() -> void:
 	_head("Load game", "Newest first")
 	_box.add_child(_slots(Saves.list(), false))
 	if not _in_game:
-		var b := UITheme.icon_button("left", "Back", close)
-		b.custom_minimum_size.y = 42
+		var b := UITheme.key_button("Esc", "Back", close)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		_box.add_child(b)
 
@@ -524,7 +523,7 @@ func _slots(list: Array, saving: bool) -> Control:
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 7)
-	scroll.add_child(col)
+	UITheme.scroll_into(scroll, col)
 	if list.is_empty():
 		col.add_child(UITheme.label("No saves yet" if saving else "No saves yet", 16, UITheme.MUTED))
 	for m in list:

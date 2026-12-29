@@ -3,16 +3,19 @@ extends RefCounted
 ## How finely the game is drawn, set in the pause menu (kept in user://ui.cfg):
 ## High has smooth edges everywhere and soft shadows where things meet, Medium
 ## smooth edges in the story, the cutscenes and space only, Low is for a PC
-## that can't keep up.
+## that can't keep up. A part of a story one plays oneself is drawn straight on
+## the screen: it only counts as a scene if it says so (VetPart.smooth_edges).
 
 const PREFS := "user://ui.cfg"
 const LEVELS := ["Low", "Medium", "High"]
 const ABOUT := ["Rough edges", "Smooth edges in scenes", "Smooth edges, soft shadows"]
 const GROUP := &"soft_shadow"
 const VIEWS := &"fine_view"     # the story's and the cutscenes' own pictures
+const SHARP := &"sharp_view"    # the 3D pictures in the menus (SharpView)
 
 static var _level := -1
 static var _flat := false      # a battle in space: nothing there stands on anything
+static var _played := 0        # parts of a story on the screen that count as a scene (one may come as the last one goes)
 
 
 static func level() -> int:
@@ -33,10 +36,11 @@ static func set_level(n: int, tree: SceneTree) -> void:
 
 ## The screen itself (the ship, the battles), and every soft shadow there is.
 static func apply(tree: SceneTree) -> void:
-	tree.root.msaa_3d = edges(_flat)      # (thin hulls against black: space counts as a scene)
+	tree.root.msaa_3d = edges(_flat or _played > 0)      # (thin hulls against black: space counts as a scene)
 	CineStage.msaa = edges(true)
 	for v: SubViewport in tree.get_nodes_in_group(VIEWS):
 		v.msaa_3d = CineStage.msaa
+	tree.call_group(SHARP, "fit")
 	for s in tree.get_nodes_in_group(GROUP):
 		s.visible = level() == 2 and not _flat
 
@@ -63,4 +67,10 @@ static func soften(place: Node) -> void:
 ## In space, and back.
 static func in_space(yes: bool, tree: SceneTree) -> void:
 	_flat = yes
+	apply(tree)
+
+
+## A part of a story that counts as a scene comes onto the screen, or is gone again.
+static func in_part(yes: bool, tree: SceneTree) -> void:
+	_played = maxi(0, _played + (1 if yes else -1))
 	apply(tree)

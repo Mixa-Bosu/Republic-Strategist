@@ -94,10 +94,11 @@ static func build(deck: Node3D, back: float, info: Dictionary) -> void:
 		[DESK + Vector3(0, 0, -1.05), DESK, "console", 0.0],
 		[Vector3(X.x + 1.9, 0, Z.x + 3.6), Vector3(X.x, 0, Z.x + 3.6), "console", 0.0],
 		[CORE + Vector3(-RAIL_R - 0.55, 0, 0), CORE, "stand", 0.0],
-		[CORE + Vector3(-RAIL_R * 0.72 - 0.42, 0, -RAIL_R * 0.72 - 0.42), CORE, "work", 0.0],
+		[CORE + Vector3(-1, 0, -1).normalized() * (RAIL_R + 0.895), CORE, "work", 0.0],      # (a post of the rail is as far ahead of him as his torch reaches)
 		[CORE + Vector3(0.6, 0, RAIL_R + 0.55), CORE, "lean", 0.0],
 		[CORE + Vector3(-1.4, 0, -RAIL_R - 0.5), CORE, "stand", 0.0]])
 
+	RoomDressing._lay_shade(root, info)
 	RoomDressing._set_layer(root, LAYER)
 	for lt in deck.find_children("*", "Light3D", true, false):
 		var ours := root.is_ancestor_of(lt)
@@ -175,25 +176,29 @@ static func _gallery(root: Node3D, trim: Material, dark: Material) -> void:
 ## The plant round the walls: two generators, server cabinets, pipes.
 static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 	for at in [Vector3(X.x + 1.75, 0, Z.y - 1.6), Vector3(X.y - 1.75, 0, Z.y - 1.6)]:
-		ShipKit.prop(root, "generator", "Generator", at, 0.4, Color(1.5, 1.5, 1.5))
+		var gen := ShipKit.prop(root, "generator", "Generator", at, 0.4, Color(1.5, 1.5, 1.5))
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, at), Vector3(2.0, 0, 2.0))
+		if gen != null:
+			RoomDressing._stands(info, gen.transform, Vector2(EnvProps.size_of(gen).x, EnvProps.size_of(gen).z) * 0.94)
 		ShipKit.lamp(root, at + Vector3(0, 1.8, -1.3), GLOW, 0.7, 2.6, false)
 	for e in [["ServerA", Z.x + 2.6], ["ServerB", Z.x + 4.7]]:
 		var at := Vector3(X.x + 0.62, 0, float(e[1]))
 		ShipKit.prop(root, "servers", String(e[0]), at, PI / 2.0, Color(1.6, 1.6, 1.65))
-		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, at), Vector3(0.75, 0, 2.0))
+		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, at), Vector3(0.75, 0, 2.0), 1.0)
 	# Coolant: big runs along the walls, from the core's crown to the walls,
 	# and the red feed lines.
 	var pipes := [["RunB", Vector3(X.y - 0.35, 1.1, Z.x + 6.0), 0.0, 1.0], ["RunA", Vector3(X.x + 0.35, 2.6, Z.x + 7.8), PI, 0.9],
-		["RedRun", Vector3(X.y - 0.32, 0.5, Z.x + 3.2), 0.0, 1.0], ["RedStraight", Vector3(X.y - 0.3, 2.95, Z.x + 8.2), 0.0, 1.2],
-		["RedRun", Vector3(-9.6, 0.6, Z.x + 0.35), PI / 2.0, 1.0]]
+		["RedRun", Vector3(X.y - 0.32, 0.5, Z.x + 3.85), 0.0, 1.0], ["RedStraight", Vector3(X.y - 0.3, 2.95, Z.x + 8.2), 0.0, 1.2],
+		["RedRun", Vector3(-9.3, 0.6, Z.x + 0.35), PI / 2.0, 1.0]]
 	# Behind the engineer's desk three of them come up through the deck and go on
 	# to the roof, one with a valve on it.
 	for e in [[-1.62, 0.085, Color("454d53")], [-1.32, 0.085, Color("454d53")], [-1.07, 0.05, Color("633a2b")]]:
 		RoomDressing._pipe(root, Vector3(e[0], 0.03, Z.x + 0.42), Vector3(e[0], H, Z.x + 0.42), e[1], e[2], 1.6, 0.30)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(-1.35, 0, Z.x + 0.35)), Vector3(0.85, 0, 0.5))
 	for e in pipes:
-		ShipKit.prop(root, "pipes", String(e[0]), e[1], float(e[2]), Color(1.5, 1.5, 1.5), float(e[3]))
+		var at: Vector3 = e[1]
+		var wall := Vector3(X.y - at.x, 0, 0) if at.x > X.y - 1.0 else (Vector3(X.x - at.x, 0, 0) if at.x < X.x + 1.0 else Vector3(0, 0, Z.x - at.z))
+		ShipKit.pipe_run(root, String(e[0]), at, float(e[2]), Color(1.5, 1.5, 1.5), float(e[3]), wall)
 	# ("Why's there a bandage on my coolant pipe?" Plasma put it on. It's holding.)
 	EmptyBeds.bandage(root, Vector3(X.y - 0.35, 1.86, Z.x + 4.85), Vector3(X.y - 0.35, 1.86, Z.x + 5.3), 0.122)
 	for k in 4:
@@ -232,8 +237,10 @@ static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 	root.add_child(crown)
 	# Tool chest and spares by the door.
 	for e in [["ammo", "Ammo", Vector3(X.x + 2.2, 0, Z.x + 0.75), PI / 2.0, 1.0], ["crate", "Crate", Vector3(X.y - 1.75, 0, Z.x + 4.8), 0.1, 0.9]]:
-		ShipKit.prop(root, e[0], e[1], e[2], e[3], Color(1.1, 1.1, 1.1), e[4])
+		var p := ShipKit.prop(root, e[0], e[1], e[2], e[3], Color(1.1, 1.1, 1.1), e[4])
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, e[2]), Vector3(1.05, 0, 1.0))
+		if p != null:
+			RoomDressing._stands(info, p.transform, Vector2(EnvProps.size_of(p).x, EnvProps.size_of(p).z) * float(e[4]))
 
 
 ## The engineer's desk, looking past the rail at the core.
@@ -254,6 +261,7 @@ static func _desk(root: Node3D, deck: Node3D, info: Dictionary, trim: Material, 
 		half.position = DESK + (e[0] as Vector3) + (Vector3(0, 0, 0.74) if e[1] == 0.0 else Vector3(0, 0, 0.75))
 		half.rotation.y = e[1]
 		root.add_child(half)
+		RoomDressing._stands(info, half.transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.25)), Vector2(float(e[2]) - 0.1, 0.36))
 		RoomDressing._box(half, Vector3(float(e[2]) - 0.1, 0.42, 0.36), Vector3(0, 0.21, -0.25), ShipKit.metal(Color("1d232b"), 0.35, 0.5, "satin"))
 		for x in [-0.36, 0.36]:
 			RoomDressing._box(half, Vector3(0.60, 0.22, 0.016), Vector3(x, 0.58, 0.004), case)

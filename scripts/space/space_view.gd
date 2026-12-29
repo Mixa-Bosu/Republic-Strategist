@@ -153,6 +153,7 @@ var _hover_mine := -1        # ... and yours
 var _ride: Node3D            # sits on the fighter the film camera chases
 var _ride_of = null
 var _bubble: MeshInstance3D  # the planetary shield around the planet
+var _orbit_sign := INF         # where on the ring the orbit's sign sits, radians; INF = none
 var _bubble_on := false
 const ION_COL := Color(0.62, 0.85, 1.0)
 var _terrain := []           # scenery for the battle's terrain zones: [{node, kind}]
@@ -2222,15 +2223,24 @@ func _draw_orbit_zone(b: Dictionary) -> void:
 	var frac: float = clampf(float(goals.orbit) / maxf(1.0, float(goals.orbit_need)), 0.0, 1.0)
 	if frac > 0.0:
 		_arc3d(center, r * 1.02, -PI / 2, -PI / 2 + TAU * frac, Color(FRIEND if ours else FOE, 0.95), 4.0, maxi(4, int(64 * frac)), false)
-	var side_pt := center + Vector3(-r, 0, 0)
-	if _cam.is_position_behind(side_pt):
-		return
-	var p := _cam.unproject_position(side_pt) + Vector2(10, 0)
-	# (How long it has been held is up in the goals.)
+	# The sign sits on the ring, as far to the left as it can be read. (How long
+	# it has been held is up in the goals.)
 	var f := UITheme.font(600)
 	var t := "Orbit: %s" % state
-	var plate := Rect2(p + Vector2(0, -12), Vector2(f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 18.0, 24))
-	_overlay.draw_style_box(UITheme.box(Color(0.01, 0.07, 0.13, 0.6), Color(col, 0.7), 7), plate)
+	var big := Vector2(f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 18.0, 24)
+	var clear: Rect2 = _hud.clear_space().grow_individual(-big.x * 0.5, -big.y * 0.5, -big.x * 0.5, -big.y * 0.5)
+	var best := -1
+	for i in pts.size():
+		if clear.has_point(pts[i]) and (best < 0 or pts[i].x < pts[best].x):
+			best = i
+	if best < 0:
+		_orbit_sign = INF
+		return
+	var a := TAU * best / 64.0
+	_orbit_sign = a if _orbit_sign == INF else lerp_angle(_orbit_sign, a, 1.0 - exp(-get_process_delta_time() * 6.0))
+	var on := _cam.unproject_position(center + Vector3(cos(_orbit_sign), 0, sin(_orbit_sign)) * r)
+	var plate := Rect2(on.clamp(clear.position, clear.end) - big * 0.5, big)
+	_overlay.draw_style_box(UITheme.box(Color(0.01, 0.07, 0.13, 0.75), Color(col, 0.7), 7), plate)
 	_overlay.draw_string(f, plate.position + Vector2(9, 17), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.95))
 
 

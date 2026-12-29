@@ -2,6 +2,38 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.249 (Dec 29): The ship, the menus and Rook's night
+Again no new features: what was already there looks and moves better.
+
+**Aboard**
+- **Nothing floats any more.** Men, crates, carts, tables and consoles have a soft dark patch on the deck under them, and a walking man has one under each boot. The brig and the shuttle have it too.
+- **The lift** is a real car with metal walls, a handrail and a floor. It was a black box.
+- **Welders** kneel at a real seam with a small blue flame and thin sparks, and their arms no longer jump. The man with the cloth has a cloth, and it lies on the hull.
+- **The bunk room:** painted metal lockers instead of glowing white ones, proper ladders, reading lights, the mess's deck of cards on the table. A sleeping man lies flat with his face to the wall.
+- **Men who sit or lean** look round: at you, at whoever walks by, at the room.
+- **When you talk to a man** the room stays bright, and only the bottom behind the panel is darker.
+- **Screens** in the corridor and the cockpit show the real ship from above, the panels round the holotable have small screens and keys, and the names on the galaxy map no longer lie on top of each other.
+- **Pipes** end in a wall and hang on brackets.
+
+**Menus**
+- **Soldiers and ships in the menus** are drawn in your screen's own pixels, as sharp as the text.
+- **Holograms of ships** have a light side, a dark side and a bright rim. The command ship was one flat blue patch.
+- **Answers** in calls, in the brig and in story talks have a key cap with their number, and the price of an answer is readable. A box no longer jumps when you answer.
+- **One Esc button** everywhere you leave a screen, tabs that look like buttons, scroll bars beside the cards instead of on them, bars without stair steps.
+- **Planet screen:** ships and their names keep clear of the panes at the sides.
+- **Space battle:** the sign at the orbit stays on the screen, and order menus keep off the hint and the abilities.
+- **Supplies** coming in and going out are both counted per day.
+- **Comlink:** your own men in the medbay count as wounded there.
+- **Fixed:** the game could close by itself when you flipped through the crew records quickly past a man who is missing or dead.
+- **Fixed:** the Classes page ran off the screen with some handbooks.
+
+**Rook's night on Mimban**
+- **The trench fight:** droids stand out dark in the mist, light up for a moment when you hit them, and your own bolts can be seen.
+- **The handset:** Rook's arm takes it, lifts it and holds it at his ear like an arm.
+- His face can be seen by the lantern while no lamp on the set is lit, and the blanket stays below his chin.
+- The droids' light fades out ahead of them, the path along the wire starts beside it instead of in it, and the telephones stand on a sandbag.
+- Edges are smooth on Medium in the two radio scenes.
+
 ## v0.248 (Dec 29): The card table and the big shots in space
 No new features: what was already there looks and moves better.
 

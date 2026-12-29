@@ -289,10 +289,7 @@ func _fill(id: String) -> void:
 	top.add_child(t)
 	t.add_child(UITheme.title(String(info.name), 22))
 	t.add_child(UITheme.label("Army orders" if id == "hc_army" else "Navy orders", 15, UITheme.MUTED))
-	var rule := ColorRect.new()
-	rule.color = Color(UITheme.BLUE, 0.4)
-	rule.custom_minimum_size.y = 2
-	col.add_child(rule)
+	col.add_child(UITheme.rule(Color(UITheme.BLUE, 0.4)))
 	if d.state == "idle":
 		col.add_child(UITheme.label("Orders: none right now", 16, UITheme.MUTED))
 	else:

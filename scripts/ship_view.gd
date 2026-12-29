@@ -30,7 +30,7 @@ const PLACES := {"off": Vector3(0.12, 0.3, -0.12), "def": Vector3(0.3, 0.05, 0.1
 var _id := -1
 var _open := "off"            # which fitting's pane is open
 var _sheet := ""              # what lies over the page: "", "her", "crew" or "fighters"
-var _stage: SubViewportContainer
+var _stage: SharpView
 var _cam: Camera3D
 var _rig: ShipRig
 var _rig_key := ""
@@ -184,9 +184,8 @@ func _ready() -> void:
 
 
 func _build_stage() -> void:
-	_stage = SubViewportContainer.new()
+	_stage = SharpView.new()
 	UITheme.fill(_stage)
-	_stage.stretch = true
 	_stage.gui_input.connect(_stage_input)
 	add_child(_stage)
 	var vp := SubViewport.new()
@@ -368,7 +367,7 @@ func _draw_lines() -> void:
 		var pane: Control = _panes[slot]
 		if not is_instance_valid(pane) or not _spots.has(slot):
 			continue
-		var at := _cam.unproject_position(_rig.to_world(_spots[slot]))
+		var at := _stage.on_picture(_cam.unproject_position(_rig.to_world(_spots[slot])))
 		var from := Vector2(pane.global_position.x, pane.global_position.y + minf(pane.size.y * 0.5, 74.0))
 		var bend := Vector2(from.x - 92.0, from.y)
 		var col := UITheme.GOLD if slot == _open else UITheme.LINE
@@ -611,7 +610,7 @@ func _fighter_pane(a: Dictionary) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
-	row.add_child(_craft(w.kind, Vector2(84, 48)))
+	row.add_child(_thumbs.row_pic(w.kind, Vector2(84, 48)))
 	var txt := VBoxContainer.new()
 	txt.add_theme_constant_override("separation", -2)
 	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -629,18 +628,6 @@ func _fighter_pane(a: Dictionary) -> void:
 	b.custom_minimum_size.y = 42
 	b.add_theme_font_size_override("font_size", 18)
 	col.add_child(b)
-
-
-## A ship or fighter as a blue hologram.
-func _craft(kind: String, px: Vector2) -> TextureRect:
-	var tr := TextureRect.new()
-	tr.texture = _thumbs.thumb(kind)
-	tr.modulate = Color(0.62, 0.95, 1.35)
-	tr.custom_minimum_size = px
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return tr
 
 
 # ---------------------------------------------------------------- right: the three fittings
@@ -819,7 +806,7 @@ func _open_pane(a: Dictionary, slot: String) -> void:
 	rows.add_theme_constant_override("separation", 4 if small else 8)
 	_list = ScrollContainer.new()
 	_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_list.add_child(rows)
+	UITheme.scroll_into(_list, rows)
 	col.add_child(_list)
 	for f in fams:
 		var one := _choice(a, f, small)
@@ -981,7 +968,7 @@ func _fill_sheet(a: Dictionary) -> void:
 	_page = VBoxContainer.new()
 	_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_page.add_theme_constant_override("separation", 12)
-	sc.add_child(_page)
+	UITheme.scroll_into(sc, _page)
 	match _sheet:
 		"her":
 			_her_sheet(a)
@@ -1233,7 +1220,7 @@ func _fighter_sheet(a: Dictionary) -> void:
 		v.add_theme_constant_override("separation", -2)
 		UITheme.fill(v)
 		b.add_child(v)
-		var pic := _craft(String(k), Vector2(90, 48))
+		var pic := _thumbs.row_pic(String(k), Vector2(90, 48))
 		pic.modulate.a = 0.4 if locked or not plans else 1.0
 		v.add_child(pic)
 		for l in [UITheme.title(sq.short, 16, UITheme.AMBER_TEXT if k == w.kind else UITheme.TEXT), UITheme.label("Needs a bomber bay" if locked else sq.role if plans else "Unlock", 13, UITheme.MUTED)]:

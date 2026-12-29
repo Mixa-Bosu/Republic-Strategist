@@ -1,5 +1,5 @@
 class_name PlanetStage
-extends SubViewportContainer
+extends SharpView
 ## The world behind the planet screen: the real sky and the real globe of the
 ## space battles, your ships on a slow lap round it and what you've built in
 ## orbit, all in 3D. The planet screen asks it where things are on the screen
@@ -8,7 +8,9 @@ extends SubViewportContainer
 const SC := preload("res://scripts/space_combat.gd")
 const R := 10.0                         ## the planet
 const FOV := 40.0
-const AWAY := 45.0                      ## how far off we look at it
+const AWAY := 45.0                      ## how far off we look at it: on a wide screen (2.1 to 1)
+const AWAY_NARROW := 54.0               ## and at 16:9, where the panes leave less room beside it
+const REACH_NARROW := 0.86              ## the ships' lap there, squeezed from the side
 const SUN := Vector3(0.7, 0.42, -0.62)  ## (we look along +Z, so +X is on the left)
 const LAP := 0.045                      ## radians a second
 const RING := 1.5                       ## the ships' lap, in planet radii
@@ -24,18 +26,18 @@ const GROUP := [Vector3(0, 0, 0), Vector3(1.5, 0.5, 0.6), Vector3(-1.4, 0.55, -0
 var stage: SpaceStage
 var cam: Camera3D
 var globe: PlanetGlobe
-var _vp: SubViewport
 var _rigs := {}                         ## army id -> ShipRig
 var _arcs: Array[ShipRig] = []
 var _orbs: Array = [{}, {}, {}, {}]     ## {kind, ready, node}
 var _t := 0.0
 var _in := 0.0                          ## the camera's glide in, 0 to 1
 var _sway := Vector2.ZERO
+var _room := 1.0                        ## 0 = 16:9 or narrower, 1 = 2.1 to 1 or wider
 
 
 func _init() -> void:
 	UITheme.fill(self)
-	stretch = true
+	most = 1080.0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
@@ -69,6 +71,7 @@ func frame(dt: float) -> void:
 	_in = minf(1.0, _in + dt / 1.1)
 	var want := Vector2.ZERO
 	var s := get_viewport_rect().size
+	_room = clampf(remap(size.x / maxf(size.y, 1.0), 16.0 / 9.0, 2.1, 0.0, 1.0), 0.0, 1.0)
 	if s.x > 0.0 and is_inside_tree():
 		want = ((get_viewport().get_mouse_position() / s) - Vector2(0.5, 0.5)).clampf(-0.5, 0.5)
 	_sway = _sway.lerp(want, 1.0 - exp(-dt * 3.0))
@@ -93,7 +96,7 @@ func frame(dt: float) -> void:
 
 func _look() -> void:
 	var ease := 1.0 - pow(1.0 - _in, 3.0)
-	var d := AWAY * lerpf(1.45, 1.0, ease)
+	var d := lerpf(AWAY_NARROW, AWAY, _room) * lerpf(1.45, 1.0, ease)
 	cam.position = Vector3(-_sway.x * 3.0, 1.6 - _sway.y * 2.0, -d)
 	cam.look_at(Vector3(0, 0.35, 0))
 
@@ -107,8 +110,9 @@ func _lap(i: int, n: int) -> float:
 func _fly(rig: ShipRig, a: float, ring: float, up: float, dt: float) -> void:
 	# The lap leans towards us: under the middle in front, over it behind.
 	var lean := Basis(Vector3.RIGHT, -0.2)
-	var at := lean * (Vector3(cos(a), 0, sin(a)) * R * ring) + Vector3.UP * up
-	var to := lean * Vector3(-sin(a), 0, cos(a))
+	var wide := lerpf(REACH_NARROW, 1.0, _room) if ring == RING else 1.0
+	var at := lean * (Vector3(cos(a) * wide, 0, sin(a)) * R * ring) + Vector3.UP * up
+	var to := lean * Vector3(-sin(a) * wide, 0, cos(a)).normalized()
 	rig.position = at
 	rig.basis = Basis.looking_at(-to, Vector3.UP)   # her bow is along +Z
 	rig.frame(_t, dt)
@@ -184,4 +188,4 @@ func spot(at: Vector3) -> Vector2:
 	var near := -cam.position.dot(along)
 	if near > 0.0 and near < to.length() - 0.5 and (cam.position + along * near).length() < R:
 		return Vector2.INF
-	return cam.unproject_position(at) * size / Vector2(_vp.size)
+	return on_picture(cam.unproject_position(at))

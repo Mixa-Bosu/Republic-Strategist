@@ -17,6 +17,7 @@ signal line_said(who: String, text: String)   # the clone in the hub talks with 
 
 const WIDTH := 880.0
 const PIC := 192            # the portrait, in and out of its frame
+const ROW := 31.0           # an answer's height: a long list stays low on the screen
 const TWO_COLUMNS := 5      # this many short answers stand in two columns
 
 var where_is := Callable()    # the room somebody is in: where_is.call(id) -> String
@@ -40,17 +41,21 @@ var _text: RichTextLabel
 var _list: GridContainer
 var _gain: Label
 var _gain_t := 0.0
+var _veil: ColorRect         # over the map or another screen: what's behind steps back
+const VEIL := 0.35
+var before_you := Callable() # does he stand in the room with you? (main: then the room keeps its light)
 
 
 func _ready() -> void:
 	UITheme.fill(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0.01, 0.03, 0.35)
-	UITheme.fill(dim)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
+	_veil = ColorRect.new()
+	_veil.color = Color(0, 0.01, 0.03, VEIL)
+	UITheme.fill(_veil)
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_veil)
+	visibility_changed.connect(_veils)      # (before the first frame of a talk is drawn)
 
 	_box = PanelContainer.new()
 	_box.anchor_top = 1.0
@@ -98,12 +103,9 @@ func _ready() -> void:
 	_rel_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_rel_bar.set_meta("help", "Friendship. Changes with your answers.")
 	plate.add_child(_rel_bar)
-	_sub = UITheme.label("", 13, UITheme.MUTED)
+	_sub = UITheme.label("", 14, UITheme.MUTED)
 	col.add_child(_sub)
-	var rule := ColorRect.new()
-	rule.color = Color(UITheme.BLUE, 0.45)
-	rule.custom_minimum_size.y = 2
-	col.add_child(rule)
+	col.add_child(UITheme.rule())
 	_text = RichTextLabel.new()
 	_text.bbcode_enabled = true
 	_text.fit_content = true
@@ -120,7 +122,7 @@ func _ready() -> void:
 	_list.add_theme_constant_override("h_separation", 6)
 	_list.add_theme_constant_override("v_separation", 4)
 	col.add_child(_list)
-	var keys := UITheme.label("Arrows: choose   ·   Enter: answer   ·   Esc: leave", 11, Color(UITheme.MUTED, 0.8))
+	var keys := UITheme.label("Arrows: choose   ·   Enter: answer   ·   Esc: leave", 13, Color(UITheme.MUTED, 0.85))
 	col.add_child(keys)
 
 
@@ -512,15 +514,11 @@ func _build_opts() -> void:
 	_list.columns = 1
 	for i in _opts.size():
 		var o: Array = _opts[i]
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var txt := String(o[0])
-		b.text = ("%d   %s" % [i + 1, txt.substr(1) if txt.begins_with("*") else txt])
-		b.add_theme_font_size_override("font_size", 14)
+		var words := String(o[0]).trim_prefix("*")
+		var on: bool = words.begins_with("▸ ")      # (not an answer: on to his next line, or out)
+		var b := AnswerRow.make(0 if on else i + 1, words.trim_prefix("▸ "), "", "", "right" if on else "")
+		b.custom_minimum_size.y = ROW
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for st in ["normal", "hover", "pressed", "hover_pressed"]:
-			b.add_theme_stylebox_override(st, _row_box(false))
 		b.mouse_entered.connect(func():
 			_pick = i
 			_mark())
@@ -528,27 +526,14 @@ func _build_opts() -> void:
 		_list.add_child(b)
 	if _opts.size() >= TWO_COLUMNS:
 		var half := (WIDTH - PIC - 16.0 - 18.0 - 28.0 - 6.0) * 0.5
-		if _list.get_children().all(func(b): return b.get_combined_minimum_size().x <= half):
+		if _list.get_children().all(func(b): return (b as AnswerRow).need <= half):
 			_list.columns = 2
 	_mark()
 
 
-## One answer's box: flat, so a long list stays low on the screen.
-static func _row_box(on: bool) -> StyleBoxFlat:
-	var s := UITheme.hot_box(Color(UITheme.ORANGE, 0.14), 8) if on else UITheme.btn_box(8)
-	s.content_margin_top = 3
-	s.content_margin_bottom = 3
-	return s
-
-
 func _mark() -> void:
 	for i in _list.get_child_count():
-		var b: Button = _list.get_child(i)
-		var on := i == _pick
-		for st in ["normal", "hover", "pressed", "hover_pressed"]:
-			b.add_theme_stylebox_override(st, _row_box(on))
-		for st in ["font_color", "font_hover_color", "font_pressed_color"]:
-			b.add_theme_color_override(st, UITheme.GOLD if on else UITheme.TEXT)
+		(_list.get_child(i) as AnswerRow).mark(i == _pick)
 
 
 func _choose(i: int) -> void:
@@ -656,9 +641,14 @@ func _gain_rel(n: int) -> void:
 	_refresh_plate()
 
 
+func _veils() -> void:
+	_veil.visible = not (before_you.is_valid() and before_you.call())
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_veils()
 	if _line != null:
 		_line.tick(delta)
 	if _gain_t > 0.0:

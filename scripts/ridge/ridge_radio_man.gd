@@ -16,9 +16,13 @@ const EAR := Vector3(-0.112, 1.635, 0.040)
 const MOUTH := Vector3(-0.052, 1.520, 0.158)
 const AWAY := Vector3(-0.082, 1.492, 0.132)
 const HOLDS := Vector3(0.160, 1.365, 0.202)        # his left hand on the blanket's edge
-const CHIN := Vector3(0.000, 1.500, 0.180)         # and where it is when it's pulled up to here
+const CHIN := Vector3(0.022, 1.450, 0.228)         # and where it is when it's pulled up to here
 
 const LAP := Vector3(-0.135, 1.270, 0.300)         # the handset when he isn't using it
+const ELBOW := Vector3(-0.300, 1.120, 0.130)       # and his right elbow with it at his ear, for the way his forearm comes
+const LEANS := 38.0            ## degrees his fingers lie along the bar towards its ear, at most: so his wrist stays straight
+const TAKES_IT := 1.75         ## seconds from the moment he reaches for it till it's at his ear,
+const GRIPS := 0.42            ## and how much of them till his hand is shut round it
 
 var place: LiveSet
 var rig: TrooperRig
@@ -69,7 +73,7 @@ func tick(delta: float) -> void:
 	_k = lerpf(_k, 1.0 if talks else 0.0, 1.0 - exp(-9.0 * delta))
 	_press = lerpf(_press, 1.0 if talks else 0.0, 1.0 - exp(-30.0 * delta))
 	_pull = lerpf(_pull, up_to_here, 1.0 - exp(-4.5 * delta))
-	_rest = move_toward(_rest, 1.0 if rests else 0.0, delta / 0.55)
+	_rest = move_toward(_rest, 1.0 if rests else 0.0, delta / 0.8)
 	body.gaze = looks_at
 	body.bow = lerpf(body.bow, bow - 3.0 * _k, 1.0 - exp(-3.0 * delta))
 
@@ -99,10 +103,12 @@ func _posed(delta: float) -> void:
 		y = at.basis.y
 		z = at.basis.z
 		mid = at.origin
+	var reaches := 0.5
 	if _lift < 1.0:
 		# (his hand's on it first, then it comes up)
-		_lift = minf(1.0, _lift + delta / 1.25)
-		var up_ := smoothstep(0.34, 1.0, _lift)
+		_lift = minf(1.0, _lift + delta / TAKES_IT)
+		reaches = GRIPS * TAKES_IT * 0.92
+		var up_ := smoothstep(GRIPS, 1.0, _lift)
 		at = (me.affine_inverse() * _lies).interpolate_with(at, up_)
 		at.origin += Vector3(0, 0.05, 0.06) * sin(PI * up_)
 		x = at.basis.x
@@ -111,16 +117,23 @@ func _posed(delta: float) -> void:
 		mid = at.origin
 	(phone.node as Node3D).global_transform = me * at
 	(phone.key as Node3D).position.z = -0.006 + 0.005 * _press
-	var fingers := x if x.y > 0.0 else -x
-	hands.on("r", "phone", [mid + z * 0.027 - y * 0.012, fingers, -z, 0.62 + 0.06 * _press], 0.5)
+	var c := me.affine_inverse() * body.back
+	hands.on("r", "phone", [mid + z * 0.027 - y * 0.012, round_it(at.basis, mid - c * ELBOW), -z, 0.62 + 0.06 * _press], reaches)
 	if blanket != null:
 		var pull := smoothstep(0.0, 1.0, _pull)
 		blanket.global_transform = body.back
 		(blanket.material_override as ShaderMaterial).set_shader_parameter("pull", pull)
-		var c := me.affine_inverse() * body.back
 		hands.on("l", "blanket", [c * HOLDS.lerp(CHIN, pull), c.basis * Vector3(-0.80, 0.42, 0.42).lerp(Vector3(-0.72, 0.66, 0.2), pull), c.basis * Vector3(-0.35, -0.10, -0.93).lerp(Vector3(-0.3, -0.35, -0.88), pull), 0.86], 0.6)
 	hands.apply(rig, delta, {"phone": Vector3(0.22, -1.0, 0.12), "blanket": Vector3(0.24, -1.0, 0.05)})
 	_cord_shape(me * (at * Vector3(0, -0.10, 0.012)), delta)
+
+
+## Which way his fingers lie as they close round the bar of a handset that lies
+## like `b`. His thumb is always at the ear of it: a hand that takes it the
+## other way round has its wrist bent right back. `arm`: the way his forearm comes.
+static func round_it(b: Basis, arm: Vector3) -> Vector3:
+	var a := deg_to_rad(LEANS) * clampf(arm.normalized().dot(b.y.normalized()) * 1.25, -0.2, 1.0)
+	return (b.x.normalized() * cos(a) + b.y.normalized() * sin(a)).normalized()
 
 
 ## The cord from the mouthpiece down to the set: it hangs, and swings a little

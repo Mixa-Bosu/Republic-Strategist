@@ -130,8 +130,8 @@ func beam(lit := true, col := Color("ffe2b0")) -> SoiWatch:
 	_beam.mesh = m
 	_beam.material_override = CineKit.shader_mat(BEAM, {"col": Vector3(col.r, col.g, col.b), "k": 0.07})
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# (its narrow end at the lamp, the wide one ahead)
-	_beam.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0).scaled_local(Vector3(1.9, 7.6, 1.9)), Vector3(0, 0, 3.8))
+	# (its narrow end at the lamp, the wide one ahead: the light is gone about where one isn't seen any more)
+	_beam.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0).scaled_local(Vector3(2.6, 10.4, 2.6)), Vector3(0, 0, 5.2))
 	lamp.add_child(_beam)
 	if lit:
 		_spot = SpotLight3D.new()
@@ -151,10 +151,12 @@ shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec3 col = vec3(1.0, 0.9, 0.7);
 uniform float k = 0.07;
+uniform float ends = 1.0;      // 1: it fades out along its last half; 0: it ends in something (the snow)
 void fragment() {
 	float rim = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.6);
-	float u = clamp(UV.y, 0.0, 1.0);
-	float fade = pow(1.0 - u, 1.5) * smoothstep(0.0, 0.04, u);
+	// (the side of an engine's cylinder has only half of UV.y)
+	float u = clamp(UV.y * 2.0, 0.0, 1.0);
+	float fade = (1.0 - 0.65 * u) * (1.0 - ends * smoothstep(0.45, 1.0, u)) * smoothstep(0.0, 0.04, u);
 	// (thin where the camera stands close to it, or in it)
 	fade *= smoothstep(0.6, 3.5, -VERTEX.z);
 	ALBEDO = col;

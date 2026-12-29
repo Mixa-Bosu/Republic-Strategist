@@ -12,6 +12,7 @@ const KEY_DOWN := "switches"
 const HISS := -30.0
 const CLOSER := 0.96           ## the camera, by the end of the last of it
 const LIFTS := 1.0
+const OFF_TABLE := 0.42        ## the lantern's light off the table, while none of the lamps is lit
 
 ## The joke, as far as he gets with it before the last time he presses the key.
 ## say: his words · lamp: which hole wants to say something about it · back:
@@ -70,6 +71,12 @@ var _shapes: Array = []        # the droids going by behind him: [rig, from, to,
 var _over_t := 0.0
 var _hole_said := -1           # whose lamp is lit because he's talking to us
 var _want := [false, false, false]
+var _to_himself := 9.0         # seconds since the sergeant was done with him
+var _off_table: OmniLight3D
+
+
+func smooth_edges() -> bool:
+	return true
 
 
 func set_up(called := "ridge", w := ["night"]) -> void:
@@ -89,6 +96,7 @@ func set_up(called := "ridge", w := ["night"]) -> void:
 	hud._prompt.offset_top = -92
 	hud._prompt.offset_bottom = -54
 	_men()
+	_light_him()
 	_hiss = AudioStreamPlayer.new()
 	_hiss.stream = Sfx.looped("radio_static")
 	_hiss.volume_db = -60.0
@@ -102,12 +110,21 @@ func _men() -> void:
 	var table: Node3D = place.radio.table
 	rook = RidgeRadioMan.new(place, r, place.marks["set"], table.to_global(place.radio.jack))
 	rook._rest = 1.0
+	rook.body.sat = true
 	r.set_meta("ridge", "rook")
 	sgt = RidgeMen.make(place, "sgt", {"helmet": false})
 	sgt.transform = place.marks["sergeant"]
 	sgt.play_anim("walk/folded", 0.0, 0.0)
 	sgt_body = CrewBody.on_rig(sgt)
 	sgt_body.upright = true
+
+
+## The lantern hangs at one side of him: some of its light comes back off the
+## table, or half his face is black while no lamp is lit.
+func _light_him() -> void:
+	(place.lantern.light as OmniLight3D).shadow_opacity = 0.62
+	_off_table = ShipKit.lamp(place, (place.radio.table as Node3D).to_global(Vector3(0.0, 0.20, 0.32)), Color("ffb469"), OFF_TABLE, 1.6, false)
+	_off_table.light_specular = 0.2
 
 
 func begin(what := {}) -> void:
@@ -531,8 +548,13 @@ func _lamps() -> void:
 			on = _want.duplicate()
 	if _hole_said >= 0 and not held:
 		on[_hole_said] = true
+	var lit := 0.0
 	for i in 3:
-		(place.radio.lamps[i] as RidgeKit.Lamp).want = 1.0 if on[i] else 0.0
+		var l: RidgeKit.Lamp = place.radio.lamps[i]
+		l.want = 1.0 if on[i] else 0.0
+		lit += l.k
+	if _off_table != null:
+		_off_table.light_energy = OFF_TABLE * (1.0 - 0.3 * lit)
 
 
 func _lamp_at(i: int) -> Vector3:
@@ -541,12 +563,16 @@ func _lamp_at(i: int) -> Vector3:
 
 func _figures(delta: float) -> void:
 	rook.talks = held
-	# (while the sergeant's talking to him it's down in front of him)
-	rook.rests = state == OPENS and not (_queue.is_empty() and backs.said())
+	# (while somebody here is talking to him it's down in front of him, and he has
+	# looked away from him again before it comes up)
+	_to_himself = 0.0 if _here() else _to_himself + delta
+	rook.rests = _to_himself < 0.35
 	# His eyes: on the lamp that's lit, else out over the set at nothing much.
 	var at: Vector3 = place.marks["set"].origin + Vector3(3.0, 0.9 + 0.12 * sin(_t * 0.31), 0.9 * sin(_t * 0.23))
-	if state == OPENS and backs.who == "sgt" and backs.shows() or state == ASIDE and backs.who == "sgt" and backs.shows():
+	if backs.who == "sgt" and backs.shows() and _here():
 		at = sgt.global_position + Vector3(0, 1.6, 0)
+	elif state == ASIDE and _here():
+		at = place.marks["set"].origin + Vector3(9.0, 1.9, 0.8)      # (where that came from)
 	elif _hole_said >= 0:
 		at = _lamp_at(_hole_said)
 	rook.looks_at = at
@@ -555,6 +581,17 @@ func _figures(delta: float) -> void:
 	for s: Dictionary in _shapes:
 		_shape(s, delta)
 	_shapes = _shapes.filter(func(s): return not s.has("over"))
+
+
+## Is it the sergeant he has to do with, and not whoever is on the wire?
+func _here() -> bool:
+	var sgt_said := backs.who == "sgt" and backs.said()
+	match state:
+		OPENS:
+			return not (_queue.is_empty() and sgt_said)
+		ASIDE:
+			return not _queue.is_empty() and _queue[0][0] == "sgt" or backs.who == "sgt" and backs.shows() and not sgt_said
+	return false
 
 
 func _shape(s: Dictionary, delta: float) -> void:

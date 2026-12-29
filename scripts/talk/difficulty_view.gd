@@ -6,6 +6,7 @@ signal chosen(id: String)
 signal cancelled
 
 const ORDER := ["acolyte", "warrior", "master", "lord"]
+const WIDE := 1176.0
 
 var _pick := 1
 var _cards: Array = []
@@ -27,15 +28,19 @@ func _ready() -> void:
 	UITheme.fill(shade)
 	add_child(shade)
 
-	var t := UITheme.label("Choose your difficulty", 40, UITheme.ORANGE)
-	t.add_theme_font_override("font", UITheme.font(500))
-	t.position = Vector2(64, 40)
-	add_child(t)
-
+	# The heading, the four cards and the pane: one block in the middle.
+	var page := VBoxContainer.new()
+	page.anchor_left = 0.5
+	page.anchor_right = 0.5
+	page.offset_left = -WIDE * 0.5
+	page.offset_right = WIDE * 0.5
+	page.offset_top = 48
+	page.add_theme_constant_override("separation", 40)
+	add_child(page)
+	page.add_child(UITheme.title("Choose your difficulty", 40))
 	var row := HBoxContainer.new()
-	row.position = Vector2(64, 150)
 	row.add_theme_constant_override("separation", 14)
-	add_child(row)
+	page.add_child(row)
 	for i in ORDER.size():
 		var card := _card(i)
 		row.add_child(card)
@@ -43,48 +48,35 @@ func _ready() -> void:
 
 	# Details panel on the right.
 	var panel := PanelContainer.new()
-	panel.anchor_left = 1.0
-	panel.anchor_right = 1.0
-	panel.offset_left = -400
-	panel.offset_right = -40
-	panel.offset_top = 150
-	panel.offset_bottom = 600
-	panel.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 18))
-	add_child(panel)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size.y = 440
+	panel.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.LINE, 18))
+	row.add_child(panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	panel.add_child(col)
-	_title = UITheme.label("", 30, UITheme.ORANGE)
-	_title.add_theme_font_override("font", UITheme.kfont())
+	_title = UITheme.title("", 28)
 	col.add_child(_title)
-	_tag = UITheme.label("", 14, UITheme.MUTED)
+	_tag = UITheme.label("", 15, UITheme.MUTED)
 	col.add_child(_tag)
-	_about = UITheme.label("", 15, UITheme.TEXT, true)
+	_about = UITheme.label("", 16, UITheme.TEXT, true)
 	col.add_child(_about)
-	var rule := ColorRect.new()
-	rule.color = Color(UITheme.BLUE, 0.45)
-	rule.custom_minimum_size.y = 2
-	col.add_child(rule)
+	col.add_child(UITheme.rule())
 	_details = VBoxContainer.new()
-	_details.add_theme_constant_override("separation", 4)
+	_details.add_theme_constant_override("separation", 6)
 	col.add_child(_details)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.custom_minimum_size.y = 6
 	col.add_child(spacer)
 	# XCOM-style option checkbox at the bottom of the panel.
 	_sync = _option("Sync ranks & KIA to tracker?")
 	col.add_child(_sync)
-	var rule2 := ColorRect.new()
-	rule2.color = Color(UITheme.BLUE, 0.3)
-	rule2.custom_minimum_size.y = 1
-	col.add_child(rule2)
 	var brow := HBoxContainer.new()
 	brow.add_theme_constant_override("separation", 10)
 	col.add_child(brow)
-	brow.add_child(UITheme.button("◀ Back", func():
-		hide()
-		cancelled.emit()))
-	_go = UITheme.button("Begin", _confirm)
+	brow.add_child(UITheme.key_button("Esc", "Back", _leave))
+	_go = UITheme.call_to(UITheme.button("Begin", _confirm))
 	_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brow.add_child(_go)
 
@@ -107,7 +99,7 @@ func _option(text: String) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.flat = true
-	b.custom_minimum_size = Vector2(0, 40)
+	b.custom_minimum_size = Vector2(0, 48)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(func():
 		_sync_on = not _sync_on
@@ -116,10 +108,10 @@ func _option(text: String) -> Button:
 		var off := b.disabled
 		var hot := b.is_hovered() and not off
 		var col := UITheme.MUTED if off else (UITheme.GOLD if hot else UITheme.TEXT)
-		b.draw_string(UITheme.font(), Vector2(4, 26), text, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 50, 18, col)
+		b.draw_string(UITheme.font(), Vector2(4, 20 if off else 30), text, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 50, 18, col)
 		if off:
-			b.draw_string(UITheme.font(), Vector2(4, 40), "Needs a linked tracker (title screen)", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.MUTED)
-		var r := Rect2(b.size.x - 34, 8, 24, 24)
+			b.draw_string(UITheme.font(), Vector2(4, 40), "Needs a linked tracker (title screen)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.MUTED)
+		var r := Rect2(b.size.x - 28, 12, 24, 24)
 		b.draw_rect(r, Color(0, 0.02, 0.05, 0.9))
 		b.draw_rect(r, col, false, 2.0)
 		if _sync_on:
@@ -139,7 +131,7 @@ func _card(i: int) -> Button:
 	var id: String = ORDER[i]
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(186, 410)
+	b.custom_minimum_size = Vector2(186, 0)
 	b.mouse_entered.connect(func(): _select(i))
 	b.pressed.connect(func():
 		if _pick == i:
@@ -157,7 +149,7 @@ func _draw_card(b: Button, i: int) -> void:
 	var col := UITheme.GOLD if on else UITheme.TEXT
 	var sz := b.size
 	# Rank emblem: one to four chevrons in a ring.
-	var c := Vector2(sz.x * 0.5, sz.y * 0.48)
+	var c := Vector2(sz.x * 0.5, sz.y * 0.55)
 	b.draw_arc(c, 54, 0, TAU, 48, Color(col, 0.8), 3.0)
 	b.draw_arc(c, 62, 0, TAU, 48, Color(UITheme.BLUE, 0.4), 1.5)
 	for k in i + 1:
@@ -166,8 +158,6 @@ func _draw_card(b: Button, i: int) -> void:
 	var f := UITheme.kfont()
 	b.draw_string(f, Vector2(0, 52), String(d.name), HORIZONTAL_ALIGNMENT_CENTER, sz.x, 26, col)
 	b.draw_string(UITheme.font(), Vector2(0, 80), String(d.tag), HORIZONTAL_ALIGNMENT_CENTER, sz.x, 14, UITheme.MUTED)
-	if on:
-		b.draw_rect(Rect2(20, 0, sz.x - 40, 5), UITheme.ORANGE)
 
 
 func _select(i: int) -> void:
@@ -178,9 +168,16 @@ func _select(i: int) -> void:
 	_tag.text = "%s difficulty" % d.tag
 	_about.text = d.about
 	for c in _details.get_children():
+		_details.remove_child(c)
 		c.queue_free()
-	for line in Game.difficulty_details(id):
-		_details.add_child(UITheme.label("▸ " + line, 14, UITheme.TEXT, true))
+	for line: String in Game.difficulty_details(id):
+		var fact := HBoxContainer.new()
+		var what := UITheme.label(line.get_slice(": ", 0), 15, UITheme.MUTED)
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fact.add_child(what)
+		var much := line.get_slice(": ", 1)
+		fact.add_child(UITheme.label(much.left(1).to_upper() + much.substr(1), 15))
+		_details.add_child(fact)
 	_go.text = "Begin as %s" % String(d.name)
 	for k in _cards.size():
 		var on: bool = k == _pick
@@ -193,6 +190,11 @@ func _confirm() -> void:
 	Game.sync_promotions = _sync_on and Game.tracker_path != ""
 	hide()
 	chosen.emit(ORDER[_pick])
+
+
+func _leave() -> void:
+	hide()
+	cancelled.emit()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -209,8 +211,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 			_confirm()
 		KEY_ESCAPE:
-			hide()
-			cancelled.emit()
+			_leave()
 		_:
 			return
 	get_viewport().set_input_as_handled()

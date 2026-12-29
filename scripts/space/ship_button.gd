@@ -7,6 +7,7 @@ extends IconButton
 
 var kind := ""
 var _vp: SubViewport
+var _view: SharpView
 var _holder: Node3D
 var _warm := 0.25          # seconds of rendering before an idle button rests
 var _resting := false
@@ -18,14 +19,13 @@ func _init(k := "", tip := "", size_px := 76.0) -> void:
 
 
 func _ready() -> void:
-	var svc := SubViewportContainer.new()
-	svc.stretch = true
-	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	svc.position = Vector2(3, 3)
-	svc.size = custom_minimum_size - Vector2(6, 20)
-	add_child(svc)
+	_view = SharpView.new()
+	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view.position = Vector2(3, 3)
+	_view.size = custom_minimum_size - Vector2(6, 20)
+	add_child(_view)
 	_vp = SubViewport.new()
-	svc.add_child(_vp)
+	_view.add_child(_vp)
 	_holder = ShipThumbs.stage(_vp, kind, "", false)
 	mouse_entered.connect(queue_redraw)
 	mouse_exited.connect(queue_redraw)
@@ -40,7 +40,7 @@ func _process(delta: float) -> void:
 		_warm -= delta
 		if _resting:
 			_resting = false
-			_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			_view.thaw()
 	elif not _resting:
 		_resting = true
-		_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_view.freeze()

@@ -385,7 +385,7 @@ static func locker(root: Node3D, info: Dictionary) -> void:
 	var mid := Vector3((LOCKER_X.x + LOCKER_X.y) / 2.0, 0, (LOCKER_Z.x + LOCKER_Z.y) / 2.0)
 	var size := Vector3(LOCKER_X.y - LOCKER_X.x, LOCKER_H, LOCKER_Z.y - LOCKER_Z.x)
 	RoomDressing._box(root, size, mid + Vector3(0, LOCKER_H / 2.0, 0), body)
-	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, mid), Vector3(size.x + 0.1, 0, size.z + 0.1))
+	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, mid), Vector3(size.x + 0.1, 0, size.z + 0.1), 1.0)
 	# (The rifles on its front stick out of it.)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(ShipDecks.RACK_AT.x - 0.06, 0, ShipDecks.RACK_AT.z)), Vector3(0.4, 0, 3.6))
 	RoomDressing._box(root, Vector3(size.x + 0.16, 0.2, size.z + 0.16), mid + Vector3(0, LOCKER_H + 0.05, 0), trim)
@@ -419,7 +419,7 @@ static func _mast(root: Node3D, info: Dictionary, foot: Vector3, beacon: Vector3
 	RoomDressing._box(root, Vector3(0.26, top - foot.y, 0.26), Vector3(foot.x, (top + foot.y) / 2.0, foot.z), steel)
 	if foot.y < 0.1:
 		RoomDressing._box(root, Vector3(0.5, 1.3, 0.5), foot + Vector3(0, 0.65, 0), hazard())
-		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, foot), Vector3(0.75, 0, 0.75))
+		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, foot), Vector3(0.75, 0, 0.75), 0.9)
 	var side := signf(foot.x)
 	# The arm, and the beacon's red glass at the end of it.
 	var reach := absf(foot.x - beacon.x)
@@ -567,7 +567,7 @@ static func stores(root: Node3D, info: Dictionary) -> void:
 		n.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * scale), at)
 		if at.y < 0.1:
 			var s := EnvProps.size_of(n) * scale
-			RoomDressing._solid(info, Transform3D(Basis(Vector3.UP, yaw), at), Vector3(s.x + 0.1, 0, s.z + 0.1))
+			RoomDressing._solid(info, Transform3D(Basis(Vector3.UP, yaw), at), Vector3(s.x + 0.1, 0, s.z + 0.1), 0.95)
 	var grey := Color(0.78, 0.84, 0.92)
 	var rust := Color(0.95, 0.62, 0.5)
 	for e in [["full_container", Vector3(-15.0, 0, -29.6), PI / 2.0, 1.25, grey], ["full_container", Vector3(-15.0, 0, -23.4), PI / 2.0 + 0.04, 1.25, rust],

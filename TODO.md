@@ -4,6 +4,7 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## To tune and check
+- [ ] **v0.249 the ship, menus and Rook's night, to tune:** how dark the soft patches under men and furniture are (`SHADE` in `scripts/crew/crew_walk.gd`, `scripts/ship_shade.gd`); the light and the rim of the ships' holograms (`scripts/ship_thumbs.gd`); how far menus go up with a big screen (`scripts/sharp_view.gd`); which parts of a story have smooth edges on Medium (`smooth_edges` in `scripts/veteran/vet_part.gd`; only the two radio scenes for now, because nobody has timed it on a real graphics card).
 - [ ] **v0.248 the card table and the space shots, to tune:** the steel and the cloth (`tools/mess_table.py`, colours in `scripts/mess_hall.gd`); how a man swings his leg over the bench (`scripts/crew/crew_bench.gd`); how bright the sun is on a ship coming down through the clouds (`descent` in `scripts/cine/cine_shots.gd`); the Munificent's engine glow (`wash` in `scripts/cine/cine_kit.gd`). To check on a slower graphics card: the gunship ride and the droid hangar, which have shadows now.
 - [ ] **The shot of the gunship flying into a wreck's torn side** (`breach` in `scripts/cine/cine_breach.gd`) is finished, but no scene plays it.
 - [ ] **v0.247 bracing up, helmet and salute, to place:** no scene uses them yet, men salute as before. The places where men salute now are `life/salute` in `story/` and the holograms on the title screen. The Military Police on watch in the hub don't salute, and could brace up (`ParadeMoves.on_rig`).

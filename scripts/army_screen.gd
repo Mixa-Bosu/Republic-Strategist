@@ -46,6 +46,8 @@ var _note: Label
 var _promo: GlassPane
 var _promo_col: VBoxContainer
 var _promo_btn: Button
+var _done_btn: Button                 ## with its Esc cap: on the detachments page, where Esc closes
+var _done_plain: Button               ## without: on the pages where Esc goes one back
 var _news_btn: Button                 ## the last promotions, from the ranks page
 var _ranks: RanksPage
 var _pick: OfficerPick
@@ -174,7 +176,7 @@ func _ready() -> void:
 	_free = VBoxContainer.new()
 	_free.add_theme_constant_override("separation", 5)
 	_free.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_free_scroll.add_child(_free)
+	UITheme.scroll_into(_free_scroll, _free)
 
 	# ---- the promotions page
 	_promo = GlassPane.new(0.0, true, 20)
@@ -213,16 +215,18 @@ func _ready() -> void:
 	foot.offset_bottom = -20
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(foot)
-	var back := UITheme.icon_button("left", "Done", close)
-	back.custom_minimum_size = Vector2(110, 42)
-	foot.add_child(back)
+	_done_btn = UITheme.key_button("Esc", "Done", close)
+	foot.add_child(_done_btn)
+	_done_plain = UITheme.button("Done", close)
+	_done_plain.focus_mode = Control.FOCUS_NONE
+	foot.add_child(_done_plain)
 	_promo_btn = UITheme.icon_button("up", "Promotions", func(): _turn(_up()))
 	_promo_btn.name = "Second"
-	_promo_btn.custom_minimum_size = Vector2(0, 42)
+	_promo_btn.custom_minimum_size = Vector2(0, 44)
 	foot.add_child(_promo_btn)
 	_news_btn = UITheme.icon_button("up", "Last promotions", func(): _turn("promos"))
 	_news_btn.name = "News"
-	_news_btn.custom_minimum_size = Vector2(0, 42)
+	_news_btn.custom_minimum_size = Vector2(0, 44)
 	foot.add_child(_news_btn)
 	Sfx.wire_buttons(foot)
 	_note = UITheme.label("", 16, UITheme.ACCENT)
@@ -326,6 +330,8 @@ func _turn(page: String) -> void:
 	_ranks.visible = page == "ranks"
 	_pick.visible = page == "officers"
 	_stage.wake(teams)
+	_done_btn.visible = teams
+	_done_plain.visible = not teams
 	var to: Array = {"promos": ["Promotions", "up"], "ranks": ["Ranks", "star"], "teams": ["Detachments", "person"]}[_up()]
 	_promo_btn.text = to[0]
 	_promo_btn.icon = UITheme.line_tex(to[1])
@@ -489,7 +495,7 @@ func _fill_list(a: Dictionary) -> void:
 	_teams = VBoxContainer.new()
 	_teams.add_theme_constant_override("separation", 7)
 	_teams.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_teams_scroll.add_child(_teams)
+	UITheme.scroll_into(_teams_scroll, _teams)
 	for sq in a.squads:
 		if not sq.get("spare", false) or not sq.troopers.is_empty():
 			_teams.add_child(_team_row(sq))
@@ -564,6 +570,13 @@ func _team_row(sq: Dictionary) -> Button:
 	return b
 
 
+## A wounded man keeps his place in the squad, though its size counts only men
+## who are fit.
+func _full_text() -> String:
+	var hurt: int = _sq.troopers.filter(func(t): return t.get("wounded", false)).size()
+	return "Squad full: %d/%d" % [_sq.troopers.size(), TeamSize.limit()] + (", wounded: %d" % hurt if hurt > 0 else "")
+
+
 ## The right pane: everyone aboard who isn't in this detachment, by the one
 ## they're in, then the men of your other ships at the same world.
 func _fill_free(a: Dictionary) -> void:
@@ -578,7 +591,7 @@ func _fill_free(a: Dictionary) -> void:
 	_free_head.text = "Add soldiers" if not full else ("Swap soldiers" if _man.is_empty() else "Swap for %s" % _man.name)
 	_full.visible = full
 	if full:
-		_full.add_child(UITheme.label("Squad full: %d/%d" % [_sq.troopers.size(), TeamSize.limit()], 15, UITheme.MUTED))
+		_full.add_child(UITheme.label(_full_text(), 15, UITheme.MUTED))
 	if a.is_empty():
 		return
 	_gap(6)
@@ -598,7 +611,7 @@ func _fill_free(a: Dictionary) -> void:
 				_free.add_child(_man_row(t, a))
 				n += 1
 	if n == 0:
-		_free.add_child(UITheme.label("No one left to add" if not _sq.is_empty() else "No one aboard", 16, UITheme.MUTED, true))
+		_free.add_child(UITheme.label("No one left to add" if not _sq.is_empty() else "No one aboard", 16, UITheme.MUTED))
 	# Lent to another regiment (Contacts): off this ship, and back in some turns.
 	for g in Contacts.out():
 		var gone: Array = g.men.filter(func(m): return int(m.army) == int(a.id))
@@ -626,7 +639,7 @@ func _man_row(t: Dictionary, a: Dictionary) -> Button:
 	b.set_meta("uid", int(t.get("uid", 0)))
 	var full := _is_full()
 	var swap := full and not _man.is_empty()
-	b.tooltip_text = "Swap: %s for %s" % [_man.name, t.name] if swap else ("Squad full: %d/%d" % [_sq.troopers.size(), TeamSize.limit()] if full else "Add %s to %s" % [t.name, _sq.get("name", "")])
+	b.tooltip_text = "Swap: %s for %s" % [_man.name, t.name] if swap else (_full_text() if full else "Add %s to %s" % [t.name, _sq.get("name", "")])
 	b.pressed.connect(func(): _add(t, a))
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -828,7 +841,7 @@ func _fill_promos() -> void:
 		var col := VBoxContainer.new()
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_theme_constant_override("separation", 6)
-		scroll.add_child(col)
+		UITheme.scroll_into(scroll, col)
 		for p in Game.promotions:
 			var line := HBoxContainer.new()
 			line.custom_minimum_size.y = 36

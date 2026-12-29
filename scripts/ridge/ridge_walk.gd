@@ -9,6 +9,7 @@ extends VetPart
 ##   look_from(at, look, fov)      the camera stands there instead, back() it's yours again
 
 const LEASH := 6.5               ## metres off the wire he goes, no further
+const BY_IT := 0.62              ## ... and no nearer than this while he follows it: it hangs at his knees
 
 var _shut_at := 26.35            # how far west he may go (minus x): the trench is behind it
 
@@ -36,6 +37,7 @@ var _shot_k := 0.0
 var _shot_secs := 0.9
 var _path := PackedVector2Array()
 var _strayed := 0.0
+var _side := 1.0                 # which side of the wire he is on: 1 his right as one goes out
 var _own_words: Array = []
 
 
@@ -129,7 +131,7 @@ func step(dt: float) -> void:
 		h = Vector2.ZERO
 	var w := eye.flat(h)
 	if h != Vector2.ZERO:
-		w = _on_leash(w, dt)
+		w = _beside_it(_on_leash(w, dt))
 	if not (busy and you.goal != null):
 		you.want = w
 	you.sprint = _run and w.length() > 0.1
@@ -172,6 +174,33 @@ func _on_leash(w: Vector3, dt: float) -> Vector3:
 			_strayed = 14.0
 			_astray()
 	return w
+
+
+## Following the wire he keeps a step to the side of it. (Straight across it he
+## goes as he likes.)
+func _beside_it(w: Vector3) -> Vector3:
+	var p := Vector2(you.pos.x, you.pos.z)
+	var least := BY_IT
+	var out := Vector2.ZERO
+	for k in ["three", "four", "five"]:
+		var way: PackedVector2Array = place.ways[k]
+		for i in way.size() - 1:
+			var q := Geometry2D.get_closest_point_to_segment(p, way[i], way[i + 1])
+			var d := q.distance_to(p)
+			if d < least:
+				least = d
+				var on := (way[i + 1] - way[i]).normalized()
+				var right := Vector2(-on.y, on.x)
+				if d > 0.05:
+					_side = 1.0 if (p - q).dot(right) >= 0.0 else -1.0
+				out = (p - q) / d if d > 0.05 else right * _side
+	if out == Vector2.ZERO:
+		return w
+	var to := Vector2(w.x, w.z)
+	var along := 1.0 - absf(to.normalized().dot(out))
+	to += out * smoothstep(0.0, 1.0, (BY_IT - least) / BY_IT * 2.0) * smoothstep(0.1, 0.6, along) * to.length()
+	to = to.limit_length(w.length())
+	return Vector3(to.x, w.y, to.y)
 
 
 func _astray() -> void:

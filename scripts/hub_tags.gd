@@ -39,6 +39,7 @@ func show_tags(list: Array, cam: Camera3D, delta: float) -> void:
 	for id in _tags.keys():
 		var tag: _Tag = _tags[id]
 		var on: bool = wanted.has(id)
+		tag.on = on
 		tag.modulate.a = move_toward(tag.modulate.a, 1.0 if on else 0.0, delta * FADE)
 		if not on and tag.modulate.a <= 0.0:
 			tag.queue_free()
@@ -64,6 +65,11 @@ func _keep_apart(delta: float) -> void:
 		tag.push = push if tag.modulate.a < 0.2 else lerpf(tag.push, push, 1.0 - exp(-14.0 * delta))
 		tag.position.y += tag.push
 		done.append(r)
+
+
+## Does one of them say this already?
+func says(text: String) -> bool:
+	return text != "" and _tags.values().any(func(t: _Tag): return t.sub == text and t.on)
 
 
 func clear() -> void:
@@ -103,6 +109,8 @@ func _round_words(from: Vector2, to: Vector2) -> Array:
 class _Tag extends PanelContainer:
 	var point := Vector2.INF
 	var amber := false
+	var sub := ""
+	var on := false          # still wanted, or on its way out
 	var push := 0.0          # how far it has moved aside, in pixels
 	var _sig := ""
 
@@ -116,6 +124,7 @@ class _Tag extends PanelContainer:
 			return
 		_sig = sig
 		amber = bool(t.get("amber", false))
+		sub = String(t.get("sub", ""))
 		add_theme_stylebox_override("panel", UITheme.frame(UITheme.PANEL, UITheme.GOLD if amber else UITheme.LINE, 9))
 		for c in get_children():
 			remove_child(c)

@@ -72,6 +72,7 @@ var _red := 0.0
 var _red_to := 0.0
 var _gone := -1.0             # seconds since she let go of the deck
 var _eyes: Array = []         # the cameras that go with her
+var shade: CrewShade          # the soft dark under the men
 var acts := ShipActs.new(self)
 var stew: ShipStew
 var flour: VetAboardFlour
@@ -84,6 +85,8 @@ func build(args: Array) -> void:
 	sound_db = -6.0
 	rim = 0.55
 	info = ShipDecks.build_hangar(self)
+	shade = CrewShade.new()
+	add_child(shade)
 	root = info.root
 	root.position = Vector3.ZERO
 	# (nobody goes in there)
@@ -686,6 +689,10 @@ func tick(delta: float) -> void:
 		var s: LiveMan = acts.stage._spoke
 		stew.sees = s.eyes() if s != null and s.rig != stew and is_instance_valid(s.rig) else Vector3.INF
 	RoomDressing.animate(info, t)
+	for c in get_children():
+		# (none on her ramp or in her hold: that floor isn't level)
+		if c is TrooperRig and c.visible and not c.has_meta("holo") and _floor(Vector2(c.position.x, c.position.z)) < 0.01:
+			shade.keep(c, 0.0)
 	if _open != _want:
 		_open = move_toward(_open, _want, delta / RAMP_T)
 		AttackShuttle.hatch(ship, _open)
@@ -724,6 +731,7 @@ func _fly(delta: float) -> void:
 	var up := 1.5 * smoothstep(0.6, 3.2, _gone)
 	var out := maxf(0.0, _gone - 2.8)
 	var to := AT + Vector3(0.05 * sin(_gone * 1.3) * up, up + 0.04 * sin(_gone * 2.1) * up, -1.9 * out * out - 0.25 * pow(out, 3.0))
+	ShipDecks.shade_of(ship, 1.0 - clampf(up / 1.2, 0.0, 1.0))
 	var aboard := get_children().filter(_is_aboard)
 	# (you, looking out of your own eyes: her hatch is shut, you only hear it)
 	if aboard.any(func(n: Node) -> bool: return not (n as Node3D).visible):

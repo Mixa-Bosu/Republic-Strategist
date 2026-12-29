@@ -26,7 +26,7 @@ var _speed := 0.0
 var _drag := false
 var _back: ColorRect
 var _sh: ShaderMaterial
-var _box: SubViewportContainer
+var _box: SharpView
 var _view: SubViewport
 var _cam: Camera3D
 var _rig: TrooperRig
@@ -76,8 +76,7 @@ func _init() -> void:
 	_sh.shader = preload("res://scripts/unlock_back.gdshader")
 	_back.material = _sh
 	add_child(_back)
-	_box = SubViewportContainer.new()
-	_box.stretch = true
+	_box = SharpView.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UITheme.fill(_box)
 	add_child(_box)

@@ -129,7 +129,8 @@ static func cover(kind: String, rng: RandomNumberGenerator, face := Vector2i(0, 
 			bank.position = -Vector3(face.x, 0, face.y) * 0.4
 		"bunk":
 			# One of the crew's sleeping pods, like the ones in the bunk room.
-			var pod := ShipKit.prop(root, "bunk", "Pod", Vector3(0, 0.14, 0), 0.0, Color(1.7, 1.75, 1.85))
+			var pod := ShipKit.prop(root, "bunk", "Pod", Vector3(0, 0.14, 0))
+			RoomDressing.pod_paint(pod, face.x != 0)
 			pod.scale.x = 0.86
 			for b in [[Vector3(1.8, 0.14, 0.86), Vector3(0, 0.07, 0), "23262d"], [Vector3(1.42, 0.12, 0.74), Vector3(0.19, 0.356, 0.02), "5d6878"],
 					[Vector3(0.28, 0.09, 0.5), Vector3(0.72, 0.46, 0), "b9bfc7"], [Vector3(0.7, 0.03, 0.76), Vector3(-0.17, 0.43, 0.02), "7a2f33" if rng.randf() < 0.3 else "3a4a61"]]:

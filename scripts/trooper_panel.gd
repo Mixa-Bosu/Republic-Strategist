@@ -22,7 +22,7 @@ var _cam: Camera3D
 var _rig: TrooperRig
 var _spin := 0.0
 var _drag := false
-var _model_box: SubViewportContainer
+var _model_box: SharpView
 var _calls: VBoxContainer
 var _lines: Control
 var _pane: GlassPane
@@ -42,8 +42,7 @@ var _buy: VBoxContainer        # the card that sells it, under the pane's list
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# ---- the middle: the clone himself, over the room
-	_model_box = SubViewportContainer.new()
-	_model_box.stretch = true
+	_model_box = SharpView.new()
 	_model_box.set_meta("help", "Drag: turn")
 	_model_box.gui_input.connect(_model_input)
 	UITheme.fill(_model_box)
@@ -118,7 +117,7 @@ func _ready() -> void:
 	_info = VBoxContainer.new()
 	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.add_theme_constant_override("separation", 8)
-	_scroll.add_child(_info)
+	UITheme.scroll_into(_scroll, _info)
 	_buy = VBoxContainer.new()
 	col.add_child(_buy)
 
@@ -438,7 +437,7 @@ func _spot(id: String) -> Vector2:
 	var p := _rig.bone_at(s[0])
 	if p == Vector3.INF:
 		p = turn * (s[2] as Vector3)
-	return _model_box.position + _cam.unproject_position(p + turn * (s[1] as Vector3))
+	return _model_box.position + _model_box.on_picture(_cam.unproject_position(p + turn * (s[1] as Vector3)))
 
 
 func _draw_lines() -> void:

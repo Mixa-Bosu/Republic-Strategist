@@ -52,14 +52,11 @@ func _ready() -> void:
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 4)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(_list)
+	UITheme.scroll_into(_scroll, _list, false, 5)
 	_detail = VBoxContainer.new()
 	_detail.add_theme_constant_override("separation", 3)
 	col.add_child(_detail)
-	var rule := ColorRect.new()
-	rule.color = Color(UITheme.LINE, 0.35)
-	rule.custom_minimum_size.y = 1
-	_detail.add_child(rule)
+	_detail.add_child(UITheme.rule(Color(UITheme.LINE, 0.35), 1.0))
 	var top := HBoxContainer.new()
 	_detail.add_child(top)
 	who = UITheme.title("", 18)
@@ -123,6 +120,7 @@ func refresh(ships: Array, wings: Array, picked: Dictionary, room: float) -> voi
 
 ## One ship (or squadron) in the list.
 class _Row extends Button:
+	const NONE := Color(UITheme.LINE, 0.2)      ## what is gone: the empty part of a bar
 	var u := {}
 	var wing := false
 	var picked := false
@@ -130,6 +128,7 @@ class _Row extends Button:
 
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		for st in ["normal", "hover", "pressed", "hover_pressed"]:
 			add_theme_stylebox_override(st, StyleBoxEmpty.new())
 
@@ -151,7 +150,7 @@ class _Row extends Button:
 			var left := int(ceil(full * float(u.hull) / maxf(1.0, float(u.max_hull))))
 			var gap := minf(9.0, (size.x - 122.0) / maxf(1.0, full))
 			for i in full:
-				draw_rect(Rect2(114 + i * gap, 9, gap - 2.5, 8), UITheme.GREEN if i < left else Color(UITheme.LINE, 0.22))
+				draw_style_box(UITheme.slab(UITheme.GREEN if i < left else NONE, 1), Rect2(114 + i * gap, 9, gap - 2.5, 8))
 			return
 		var tex := pane.thumbs.holo(String(u.kind))
 		var hull: float = float(u.hull) / maxf(1.0, float(u.max_hull))
@@ -182,5 +181,6 @@ class _Row extends Button:
 		draw_string(UITheme.font(700), at + Vector2(0, 13), str(g), HORIZONTAL_ALIGNMENT_CENTER, 15, 13, Color("06263c"))
 
 	func _bar(x: float, y: float, w: float, k: float, col: Color) -> void:
-		draw_rect(Rect2(x, y, w, 5), Color(UITheme.LINE, 0.18))
-		draw_rect(Rect2(x, y, w * clampf(k, 0.0, 1.0), 5), col)
+		draw_style_box(UITheme.slab(NONE), Rect2(x, y, w, 5))
+		if k > 0.0:
+			draw_style_box(UITheme.slab(col), Rect2(x, y, maxf(3.0, w * minf(k, 1.0)), 5))

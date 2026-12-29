@@ -42,11 +42,12 @@ func _ready() -> void:
 	_head = head
 	_room = UITheme.title("", 28)
 	head.add_child(_room)
-	_day = UITheme.label("", 16, UITheme.MUTED)
+	_day = UITheme.label("", 17, Color(UITheme.TEXT, 0.92))
+	_day.add_theme_font_override("font", UITheme.font(600))
 	head.add_child(_day)
-	for l in [_room, _day]:
-		l.add_theme_color_override("font_shadow_color", Color(0, 0.02, 0.05, 0.8))
-		l.add_theme_constant_override("shadow_outline_size", 5)
+	_room.add_theme_color_override("font_shadow_color", Color(0, 0.02, 0.05, 0.8))
+	_room.add_theme_constant_override("shadow_outline_size", 5)
+	_inked(_day)
 	# Bottom left: the one thing to do next.
 	_goal = PanelContainer.new()
 	_goal.add_theme_stylebox_override("panel", UITheme.frame(UITheme.PANEL, UITheme.LINE, 12))
@@ -117,8 +118,8 @@ func _ready() -> void:
 	_why.offset_top = -108
 	_why.offset_bottom = -84
 	_why.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_why.add_theme_color_override("font_shadow_color", Color(0, 0.02, 0.05, 0.8))
-	_why.add_theme_constant_override("shadow_outline_size", 5)
+	_why.add_theme_font_override("font", UITheme.font(600))
+	_inked(_why)
 	add_child(_why)
 	_free = UITheme.label("Mouse free. Right-click: walk", 15, UITheme.GOLD)
 	_free.anchor_right = 1
@@ -132,6 +133,13 @@ func _ready() -> void:
 	add_child(lesson)
 	for n in find_children("*", "Control", true, false):
 		(n as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## Small words with no glass behind them: a dark line round each letter, or they
+## are lost before a white wall.
+static func _inked(l: Label) -> void:
+	l.add_theme_color_override("font_outline_color", Color(0.01, 0.04, 0.08, 0.88))
+	l.add_theme_constant_override("outline_size", 6)
 
 
 ## At the card table (PlayerCards) and in a lane of the range the screen is for
@@ -238,4 +246,6 @@ func tick(free_mouse: bool) -> void:
 	_day.text = ("Turn %d, %s" % [Game.turn, Game.day_text().get_slice(" ·", 0).to_lower()] if Game.phase == "campaign" and not Prologue.active() else "") \
 		+ ("  ·  paused" if Game.phase == "campaign" and Game.is_paused() else "")
 	_free.visible = free_mouse and not lesson.visible
+	# (a tag in view that says the same is enough)
+	_why.modulate.a = move_toward(_why.modulate.a, 0.0 if tags.says(_why.text) else 1.0, get_process_delta_time() * 4.0)
 	lesson.stand_at(Vector2((size.x - lesson.size.x) * 0.5, size.y - 26.0))

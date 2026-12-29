@@ -23,7 +23,13 @@ const NECK := Vector3(0.955, 0.27, 0.1)
 const STRUM := -5.0            # dB
 const ARMS_UP := [30.0, 26.0]  # degrees over level his arms go up freely as he jumps, and how much further they give after that
 const PAD_UP := 0.5            # and how much of his arm's way up from its rest his shoulder pad goes along
-const SEAM := Vector3(0.05, 0.3, 0.92)    # what he's welding
+const SEAM := Vector3(0, 0.5, 0.87)       # what he's welding, in his own frame, where his place has no other
+const RUN := 0.06              # metres to either side of there his flame goes along it
+const TIP := 0.175             # and from his palm to that flame
+const AGAIN := 0.5             # seconds from one round of it into the next
+const CLEAR := 0.2             # metres his palm is off what he wipes before it turns over, and the seconds from there onto it
+const CLEARS := 0.3
+const BELT := [Vector3(0.22, 1.08, 0.26), Vector3(-0.6, -0.2, 0.75), Vector3(-0.35, -0.85, -0.5), 0.7]      # and where he takes it down to: let go up there, his arm would swing out straight
 const LOOSE := ["gest/idle_neutral", "gest/weight_shift", "unarmed_idle"]     # ways to stand with a hand free
 const ROUND := Vector3(0.24, 0.0, 0.2)      # his left hand to the broom: round his belt, not through it
 const UPRIGHT := [Vector3(-0.33, 0.15, 0.40), Vector3(-0.29, 1.2, 0.37)]     # the broom at his side: where its handle goes in, and his hand
@@ -63,6 +69,9 @@ var _shoot: CrewShoot          # a round at the firing range: his carbine, his d
 var _back := false             # he's on his way back
 var _at_it := 0.0              # the broom: at his side (0) or sweeping (1)
 var _swept := UPRIGHT          # and where he last had it for that, from him
+var _hung := 1.0               # the cloth: under his palm (0) or hanging from his fist (1)
+var _wiped := []               # where his hand is clear of what he wipes
+var _lies := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)      # and how the cloth lies
 
 
 func _init(w: CrewWalk, man: CrewWalk.Man, what: String) -> void:
@@ -284,7 +293,7 @@ func _play(b: Dictionary, blend: float) -> void:
 	if b.do == "set":
 		m.rig.play_part(b.clip, b.from, b.to, blend, -1.0)
 	elif float(b.to) > 0.0:
-		m.rig.play_part(b.clip, b.from, b.to, blend, randf_range(0.95, 1.05) if b.do == "work" and kind != "guitar" else 1.0, 0.65 if kind == "jacks" else -1.0)
+		m.rig.play_part(b.clip, b.from, b.to, blend, randf_range(0.95, 1.05) * (0.65 if kind == "wipe" else 1.0) if b.do == "work" and kind != "guitar" else 1.0, 0.65 if kind == "jacks" else -1.0)
 	else:
 		m.rig.clip_speed(1.0)
 		m.rig.play_anim(b.clip, blend)
@@ -334,6 +343,8 @@ func _take_tool() -> void:
 	_tool = m.rig.hand_prop(n, s, 0.004 if kind == "wipe" else 0.022)
 	if _tool == null:
 		return
+	if kind == "wipe":
+		_lies = CrewTools.hang(_tool, TrooperRig.ease(_hung), _tool.global_basis, _lies)
 	if kind == "fix":
 		_fire = CrewTools.sparks(_tool, Vector3(0.175, 0, 0))
 		(_fire.light as OmniLight3D).light_cull_mask = m.lit if m.lit != 0 else 1
@@ -424,6 +435,9 @@ func _work(b: Dictionary, delta: float) -> void:
 		"fix":
 			if _tool != null:
 				_tool.visible = b.do == "work" or (t > 0.55 if b.do == "down" else t < 0.8)
+			if b.do == "work" and m.rig.clip_time() > float(b.to) - AGAIN:
+				# (the end of this part isn't where it begins: over into it, not back to it)
+				_play(b, AGAIN)
 			if b.do == "work" and is_instance_valid(_fire.get("glow")):
 				_burst -= delta
 				if _burst <= 0.0:
@@ -432,14 +446,14 @@ func _work(b: Dictionary, delta: float) -> void:
 					_torch(now)
 				if (_fire.light as Light3D).visible:
 					var k := randf_range(0.55, 1.0)
-					(_fire.light as OmniLight3D).light_energy = 0.9 * k
-					(_fire.glow as Node3D).scale = Vector3.ONE * (0.7 + 0.6 * k)
+					(_fire.light as OmniLight3D).light_energy = 2.2 * k
+					(_fire.glow as Node3D).scale = Vector3.ONE * (0.6 + 0.6 * k)
 		"hammer", "wipe":
 			if _tool != null:
 				_tool.visible = b.do != "stow" or t < 0.35
 			if b.do == "work":
 				var at := m.rig.clip_phase()
-				var hit := 0.52 if kind == "hammer" else 0.25
+				var hit := 0.33 if kind == "hammer" else 0.25
 				if at >= hit and _last < hit and t > 0.4:
 					if kind == "hammer":
 						_play_sound("hammer_metal", 0.0, 3.5)
@@ -608,19 +622,24 @@ func pose(delta: float) -> void:
 			_shoot.sleeve()
 			return
 		"fix":
-			if _tool != null and _tool.visible:
-				m.rig.close_hand("r", 0.92)
-				# (its flame's on the seam, whatever his wrist does)
-				var from := m.rig.palm_point("r")
-				var d := from.direction_to(me * SEAM)
-				var side := (me.basis.x - d * d.dot(me.basis.x)).normalized()
-				_tool.global_transform = Transform3D(Basis(d, side.cross(d) * -1.0, side), from + Vector3(0, 0.02, 0)).orthonormalized()
+			_with_torch(me, inv, delta)
+			return
 		"hammer":
 			if _tool != null and _tool.visible:
 				m.rig.close_hand("r", 0.92)
+			if doing() == "work" and m.place.has("rest"):
+				_hands.on("l", "lid", [m.place.rest, Vector3(-0.4, 0, 1), Vector3.DOWN, 0.08], 0.6)
+			else:
+				_lets_go("l")
 		"wipe":
+			_with_rag(inv, delta)
+			_hands.apply(m.rig, delta, {"rag": Vector3(0.35, -1.0, 0.15), "clear": Vector3(0.35, -1.0, 0.15), "belt": Vector3(0.9, -0.6, -0.3)})
 			if _tool != null and _tool.visible:
-				m.rig.close_hand("l", 0.12)
+				# (his thumb flat beside the rest of them, not into what he wipes)
+				m.rig.curl_finger("l", 0, lerpf(-0.4, 0.7, _hung))
+				var sk := m.rig.skeleton()
+				_lies = CrewTools.hang(_tool, TrooperRig.ease(_hung), (sk.global_transform * sk.get_bone_global_pose((_tool.get_parent() as BoneAttachment3D).bone_idx) * _tool.transform).basis, _lies)
+			return
 		"sweep":
 			_with_broom(me, inv, delta)
 		"guitar":
@@ -630,7 +649,70 @@ func pose(delta: float) -> void:
 		"jacks", "push_ups", "stretch":
 			if kind == "jacks" or beat().get("clip", "") == "life/stretch":
 				_arms_up(kind == "jacks")
-	_hands.apply(m.rig, delta, {"broom": Vector3(0.75, -0.8, -0.25), "neck": Vector3(0.5, -1.0, 0.1), "strings": Vector3(0.9, -0.3, -0.35), "crate": Vector3(0.8, -0.6, -0.35)})
+	_hands.apply(m.rig, delta, {"broom": Vector3(0.75, -0.8, -0.25), "neck": Vector3(0.5, -1.0, 0.1), "strings": Vector3(0.9, -0.3, -0.35), "crate": Vector3(0.8, -0.6, -0.35), "lid": Vector3(0.9, -0.3, -0.35)})
+
+
+## His clip works away at nothing in particular: the hand with the torch goes along
+## with it a third of the way, and for the rest it's where the flame meets the seam.
+func _with_torch(me: Transform3D, inv: Transform3D, delta: float) -> void:
+	if _tool == null:
+		return
+	var seam: Vector3 = m.place.get("seam", SEAM)
+	seam.x += float(m.place.get("run", RUN)) * sin(t * 0.5)
+	if doing() == "work":
+		var way := ((inv * m.rig.palm_point("r")).lerp(seam + Vector3(-0.03, -0.05, -0.2), 0.65)).direction_to(seam)
+		_hands.on("r", "torch", [seam - way * TIP - Vector3(0, 0.02, 0), Vector3(0.3, -0.85, 0.42), Vector3(0.9, 0.2, -0.4), 0.92], 0.6)
+	else:
+		_lets_go("r")
+	if _tool.visible:
+		m.rig.close_hand("r", 0.92)
+	_hands.apply(m.rig, delta, {"torch": Vector3(0.7, 0.15, -0.3)})
+	if _tool.visible:
+		var from := m.rig.palm_point("r") + Vector3(0, 0.02, 0)
+		var d := from.direction_to(me * seam)
+		var side := (me.basis.x - d * d.dot(me.basis.x)).normalized()
+		_tool.global_transform = Transform3D(Basis(d, d.cross(side), -side), from).orthonormalized()
+
+
+## His palm and the cloth on the skin of the thing, wherever his clip has them; and
+## when he stops to look, the cloth hangs from his fist. He comes to it and leaves
+## it with his hand flat, and turns that over only when it's CLEAR of the skin.
+func _with_rag(inv: Transform3D, delta: float) -> void:
+	if _tool == null or not _tool.visible:
+		_lets_go("l")
+		return
+	var on := doing() == "work" and m.place.has("skin")
+	if on or t > 0.1:
+		_hung = move_toward(_hung, 0.0 if on else 1.0, delta / (0.5 if on else 0.3))
+	m.rig.close_hand("l", lerpf(0.12, 0.7, _hung))
+	if not on:
+		if t < CLEARS and _hands.holds("l") != "":
+			_hands.on("l", "clear", _wiped, CLEARS)
+		elif t < CLEARS + 0.35 and _hands.holds("l") != "":
+			_hands.on("l", "belt", BELT, 0.35)
+		else:
+			_lets_go("l")
+		return
+	var at := inv * m.rig.palm_point("l")
+	var x := 0.18 + 0.17 * tanh((at.x - 0.35) / 0.3)
+	var u := 0.105 + 0.135 * tanh((at.y - 1.47) / 0.28)
+	var skin: Array = m.place.skin
+	var off: float = skin[0] + skin[1] * x + skin[2] * u + skin[3] * x * x + skin[4] * x * u + skin[5] * u * u
+	var over_x: float = skin[1] + 2.0 * skin[3] * x + skin[4] * u      # (how much further off it is a metre to his left, and a metre up)
+	var over_y: float = skin[2] + skin[4] * x + 2.0 * skin[5] * u
+	var to := [Vector3(x, u + 1.25, off - 0.018), Vector3(-0.3, 0.9, over_y * 0.9 - over_x * 0.3), Vector3(-over_x, -over_y, 1.0), -0.3]
+	_wiped = [(to[0] as Vector3) - (to[2] as Vector3).normalized() * CLEAR, to[1], to[2], to[3]]
+	if t > CLEARS or _hands.holds("l") == "rag":
+		_hands.on("l", "rag", to, CLEARS)
+	else:
+		_hands.on("l", "clear", _wiped, CLEARS)
+
+
+## His arm sinks back into his clip, no faster than an arm does.
+func _lets_go(s: String) -> void:
+	if _hands.holds(s) != "":
+		_hands.free_up([s])
+		_hands.takes_longer(s, 0.9)
 
 
 ## From where it stands to where he has it, and back.
@@ -785,6 +867,7 @@ func _with_crate(me: Transform3D, inv: Transform3D) -> void:
 			_crate.global_transform = _swung(home, held, _up)
 		_:
 			_crate.global_transform = held
+	CrewTools.shade(_crate)
 	var x := inv * _crate.global_transform
 	# (whichever way round it is, a hand on each end of it)
 	var long := x.basis.x.normalized() * signf(x.basis.x.x if absf(x.basis.x.x) > 0.01 else 1.0)

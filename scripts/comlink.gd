@@ -113,7 +113,7 @@ func _build_list() -> void:
 	_rows = VBoxContainer.new()
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override("separation", 9)
-	roll.add_child(_rows)
+	UITheme.scroll_into(roll, _rows)
 
 
 ## rooms: id -> {sub, open: bool, here: bool, count: how many alerts}.
@@ -278,7 +278,7 @@ func _input(event: InputEvent) -> void:
 			_pick = posmod(_pick + (1 if event.keycode == KEY_DOWN else -1), _needs.size())
 			_show_pick()
 			map.hint(_needs[_pick].room, _needs[_pick].who)
-			(_rows.get_parent() as ScrollContainer).ensure_control_visible(_rows.get_child(_pick))
+			(_rows.get_parent().get_parent() as ScrollContainer).ensure_control_visible(_rows.get_child(_pick))
 			Sfx.play("ui_hover")
 		_:
 			return

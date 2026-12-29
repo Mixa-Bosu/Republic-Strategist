@@ -14,6 +14,7 @@ signal closed                # "Not yet": it waits at the gunship (at_ship)
 const WIDE := 1140.0
 const CARD := Vector2(352, 300)
 const TEAM := Vector2(276, 58)
+const SEAT_W := 196.0        # the words beside the commander's picture
 
 var pid := ""
 var kind := ""
@@ -117,7 +118,7 @@ func _fill() -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	for e in teams:
 		grid.add_child(_team(e))
-	scroll.add_child(grid)
+	UITheme.scroll_into(scroll, grid)
 	scroll.custom_minimum_size.y = mini(2, ceili(teams.size() / 4.0)) * (TEAM.y + 10.0) - 10.0
 	col.add_child(scroll)
 	col.add_child(_foot())
@@ -233,7 +234,7 @@ func _seat(id: String) -> Control:
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.custom_minimum_size.y = 72
-	p.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.BG, 0.45), Color(UITheme.LINE, 0.45), 10, 8))
+	p.add_theme_stylebox_override("panel", UITheme.inset(8))
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 10)
@@ -253,7 +254,7 @@ func _seat(id: String) -> Control:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	col.add_child(_cut(UITheme.title(String(e.sq.name), 19)))
-	col.add_child(_cut(UITheme.label("Commander: %s" % _ranked(e.boss), 15, UITheme.MUTED)))
+	col.add_child(_cut(_boss(e.boss, SEAT_W)))
 	col.add_child(_cut(UITheme.label("Squad Size: %s" % TeamStats.soldiers(e.sq, _seats()), 15, UITheme.MUTED)))
 	var care := TeamStats.care_line(TeamStats.going(e.sq, _seats()))
 	col.add_child(_cut(UITheme.label(care[0], 15, UITheme.ACCENT if care[1] else UITheme.MUTED)))
@@ -328,11 +329,20 @@ static func _ranked(t: Dictionary) -> String:
 	return "%s %s" % [Ranks.info(String(t.rank)).n, t.name]
 
 
+## Who leads a detachment, with the short rank where the full one doesn't fit
+## into `wide` pixels.
+static func _boss(t: Dictionary, wide: float) -> Label:
+	var l := UITheme.label("Commander: %s" % _ranked(t), 15, UITheme.MUTED)
+	if UITheme.font().get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > wide:
+		l.text = "Commander: %s" % Ranks.called(t)
+	return l
+
+
 func _foot() -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	if at_ship:
-		var back := UITheme.icon_button("left", "Not yet", close)
+		var back := UITheme.key_button("Esc", "Not yet", close)
 		back.custom_minimum_size.y = 46
 		h.add_child(back)
 	if not test and Contacts.joint_at(pid) == "":
@@ -352,7 +362,7 @@ func _foot() -> Control:
 	dice.custom_minimum_size.y = 46
 	h.add_child(dice)
 	var ok := UITheme.icon_button("up", "Launch", _start.bind(false))
-	ok.custom_minimum_size = Vector2(150, 46)
+	ok.custom_minimum_size.y = 46
 	h.add_child(ok)
 	for b in [dice, ok]:
 		b.disabled = no != ""

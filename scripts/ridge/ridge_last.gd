@@ -69,10 +69,16 @@ func _men() -> void:
 	r.play_anim("gest/idle_neutral", 0.0, 0.0)
 
 
-## The handset's place on top of the set.
+## (It's getting light: he doesn't need more.)
+func _light_him() -> void:
+	pass
+
+
+## The handset's place on top of the set, the ear of it to his left: that's how
+## his right hand takes it.
 func _cradle() -> Transform3D:
 	var n: Node3D = place.radio.node
-	return n.global_transform * Transform3D(Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)), Vector3(0, RidgeKit.SET.y + 0.052, 0.095))
+	return n.global_transform * Transform3D(Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)), Vector3(0, RidgeKit.SET.y + 0.052, 0.095))
 
 
 func begin(what := {}) -> void:
@@ -132,7 +138,7 @@ func _process(delta: float) -> void:
 		SITTING:
 			_sits_down(delta)
 		TAKES:
-			if _s > 1.35:
+			if _s > RidgeRadioMan.TAKES_IT + 0.1:
 				state = YOURS
 				_quiet = 0.0
 		NOTHING:

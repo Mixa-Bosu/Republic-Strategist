@@ -223,6 +223,43 @@ func bags(x: float, z: float) -> float:
 	return y
 
 
+## How high the bags are under a box round (x, z), its sides `size` metres long:
+## 25 places, the lowest first. (bags() is the top of the whole row, higher than
+## most of it.)
+func under(x: float, z: float, size: Vector2) -> PackedFloat32Array:
+	var on := []
+	for piece: String in view._lots:
+		if piece.begins_with("bags"):
+			for t: Transform3D in view._lots[piece]:
+				if Vector2(t.origin.x - x, t.origin.z - z).length() < 0.8:
+					on.append([TrenchView.mesh(piece).generate_triangle_mesh(), t, t.affine_inverse()])
+	var ys := PackedFloat32Array()
+	for i in 25:
+		var p := Vector3(x + (i % 5 - 2) * 0.25 * size.x, DOWN + 4.0, z + (i / 5 - 2) * 0.25 * size.y)
+		var y := bare(p.x, p.z)
+		for e: Array in on:
+			var into: Transform3D = e[2]
+			var hit: Dictionary = (e[0] as TriangleMesh).intersect_ray(into * p, (into.basis * Vector3.DOWN).normalized())
+			if not hit.is_empty():
+				y = maxf(y, ((e[1] as Transform3D) * (hit.position as Vector3)).y)
+		ys.append(y)
+	ys.sort()
+	return ys
+
+
+## Where the telephone stands, near (x, z): all of it on one bag and none of it
+## over the gap to the next.
+func _stands(x: float, z: float) -> Vector3:
+	var at := Vector3.ZERO
+	var best := -INF
+	for dz: float in [0.0, -0.05, 0.05, -0.10, 0.10, -0.15, 0.15, -0.20, 0.20]:
+		var ys := under(x, z + dz, Vector2(0.15, 0.24))
+		if ys[2] > best + 0.01:
+			best = ys[2]
+			at = Vector3(x, ys[17], z + dz)
+	return at
+
+
 ## What two men have in their hole: their rifles on the bags, pointing out, and
 ## the telephone between them.
 func _posts() -> void:
@@ -239,7 +276,7 @@ func _posts() -> void:
 			g.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5 + (0.12 if i == 0 else -0.09)) * Basis(Vector3.RIGHT, 0.05) * Basis(Vector3.BACK, 0.10 if i == 0 else -0.16), at)
 			rifles[k].append(g)
 		var f := RidgeKit.field_phone(self, self)
-		f.node.position = Vector3(h.x + 0.90, bags(h.x + 0.87, h.z - 0.06) - 0.012, h.z - 0.06)
+		f.node.position = _stands(h.x + 0.98, h.z - 0.06)
 		f.node.rotation.y = -PI * 0.5 + 0.2
 		phones[k] = f
 

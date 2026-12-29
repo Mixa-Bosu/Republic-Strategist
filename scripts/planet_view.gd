@@ -938,10 +938,16 @@ func _pic(icon: String) -> Texture2D:
 func _name(at: Vector2, middle: Vector2, text: String, sub: String, on: bool, tab: String, i: int) -> void:
 	var f := UITheme.font(600)
 	var w := maxf(f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, 40.0)
-	var col := _col(on, tab, i)
+	var push := _aside(Rect2(at.x - maxf(w, 72.0) * 0.5, at.y - 6, maxf(w, 72.0), 40))
+	var show := clampf((60.0 - absf(push)) / 20.0, 0.0, 1.0)
+	if show <= 0.0:
+		return
+	at.x += push
 	var x := at.x - w * 0.5
+	var col := _col(on, tab, i)
 	for pass_ in 2:
 		var c := Color(0, 0.02, 0.05, 0.85) if pass_ == 0 else (UITheme.AMBER_TEXT if on else Color(UITheme.TEXT, 0.95))
+		c.a *= show
 		if pass_ == 0:
 			_tags.draw_string_outline(f, Vector2(x, at.y + 14), text, HORIZONTAL_ALIGNMENT_CENTER, w, 16, 5, c)
 			if sub != "":
@@ -949,9 +955,19 @@ func _name(at: Vector2, middle: Vector2, text: String, sub: String, on: bool, ta
 		else:
 			_tags.draw_string(f, Vector2(x, at.y + 14), text, HORIZONTAL_ALIGNMENT_CENTER, w, 16, c)
 			if sub != "":
-				_tags.draw_string(UITheme.font(500), Vector2(at.x - 60, at.y + 31), sub, HORIZONTAL_ALIGNMENT_CENTER, 120, 14, UITheme.MUTED)
-	_tags.draw_line(Vector2(x, at.y - 3), Vector2(x + w, at.y - 3), Color(col, 0.8), 1.5, true)
+				_tags.draw_string(UITheme.font(500), Vector2(at.x - 60, at.y + 31), sub, HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color(UITheme.MUTED, show))
+	_tags.draw_line(Vector2(x, at.y - 3), Vector2(x + w, at.y - 3), Color(col, 0.8 * show), 1.5, true)
 	_hits.append({"rect": Rect2(middle - Vector2(46, 32), Vector2(92, 64)).merge(Rect2(x, at.y - 6, w, 40)), "tab": tab, "i": i})
+
+
+## How far a name has to move sideways to stand clear of the panes.
+func _aside(r: Rect2) -> float:
+	var push := 0.0
+	for p: Control in [_left, _right]:
+		var q := p.get_global_rect().grow(8.0)
+		if p.visible and q.intersects(r):
+			push = q.end.x - r.position.x if p == _left else q.position.x - r.end.x
+	return push
 
 
 ## A pad on the ground: a pin with what stands there.

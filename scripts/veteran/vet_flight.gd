@@ -134,6 +134,7 @@ func begin(what := {}) -> void:
 
 
 func _exit_tree() -> void:
+	super()
 	for p in [_engine, _wind, _alarm]:
 		if is_instance_valid(p):
 			p.queue_free()

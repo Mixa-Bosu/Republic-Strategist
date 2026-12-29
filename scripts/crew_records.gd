@@ -407,11 +407,8 @@ func _man_view(id: String, under: Control, dead: bool) -> void:
 	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	disc.draw.connect(func(): GlassPane.draw_disc(disc, Vector2(room.x * 0.5, room.y - 27.0), minf(room.x * 0.4, 140.0)))
 	_mid.add_child(disc)
-	# As many dots as the window really has, or he'd be soft on a big screen.
-	var k := maxf(1.0, get_window().size.y / get_viewport_rect().size.y)
-	var p := CastPortrait.make_sized(id, Vector2i(room * k), not dead, "full")
-	p.scale = Vector2.ONE / k
-	p.size = room * k
+	var p := CastPortrait.make_sized(id, Vector2i(room), not dead, "full")
+	p.size = room
 	p.name = "Man"
 	if dead:
 		p.modulate = Color(0.45, 0.52, 0.62)

@@ -76,7 +76,7 @@ func setup(points: Array, half := 2.0, housing := true) -> SoiLamp:
 	c.cap_bottom = false
 	_beam = MeshInstance3D.new()
 	_beam.mesh = c
-	_beam.material_override = CineKit.shader_mat(SoiWatch.BEAM, {"col": Vector3(_col.r, _col.g, _col.b), "k": 0.055})
+	_beam.material_override = CineKit.shader_mat(SoiWatch.BEAM, {"col": Vector3(_col.r, _col.g, _col.b), "k": 0.055, "ends": 0.0})
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_head.add_child(_beam)
 	_light = SpotLight3D.new()

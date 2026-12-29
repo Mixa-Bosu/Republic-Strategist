@@ -486,6 +486,7 @@ class _Row extends Control:
 		else:
 			_pic = TextureRect.new()
 			_pic.texture = thumbs.holo(String(r.ship))
+			_pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			_pic.position = Vector2(4, 5)

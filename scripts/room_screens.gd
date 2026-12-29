@@ -447,46 +447,31 @@ void fragment() {
 }
 """
 
-## Wall readouts: the ship from above in fine lines, her decks lighting up in
-## turn, a gauge and four slim level bars, on dark glass.
+## Wall readouts: the ship from above in fine lines, off her own model
+## (tools/ship_plan.py), a slow light running down her decks, a gauge and four
+## slim level bars, on dark glass.
 const PANEL_SHADER := """
 shader_type spatial;
 render_mode unshaded;
 uniform float seed = 0.0;
 uniform vec4 tint : source_color = vec4(0.45, 0.8, 1.0, 1.0);
 uniform float aspect = 0.75;
+uniform sampler2D ship : filter_linear_mipmap_anisotropic, repeat_disable;
 float line(float d, float w) { float a = fwidth(d); return 1.0 - smoothstep(w, w + a * 1.5, abs(d)); }
-float seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a; vec2 e = b - a; return length(q - e * clamp(dot(q, e) / dot(e, e), 0.0, 1.0)); }
 float bar(vec2 p, vec2 a, float len, float r) { return length(vec2(max(abs(p.x - a.x - len * 0.5) - len * 0.5, 0.0), p.y - a.y)) - r; }
-float hull(vec2 p) {
-	// her outline: a long wedge with a block at the tail
-	p.x = abs(p.x);
-	float d = seg(p, vec2(0.0, 0.33), vec2(0.045, 0.25));
-	d = min(d, seg(p, vec2(0.045, 0.25), vec2(0.075, 0.02)));
-	d = min(d, seg(p, vec2(0.075, 0.02), vec2(0.17, -0.05)));
-	d = min(d, seg(p, vec2(0.17, -0.05), vec2(0.17, -0.15)));
-	d = min(d, seg(p, vec2(0.17, -0.15), vec2(0.09, -0.17)));
-	d = min(d, seg(p, vec2(0.09, -0.17), vec2(0.0, -0.17)));
-	return d;
-}
 void fragment() {
 	vec2 p = vec2((UV.x - 0.5) * aspect, 0.5 - UV.y);
 	float t = TIME;
 	float lit = 0.0;
 	float faint = 0.0;
-	vec2 s = p - vec2(0.0, 0.08);
-	lit += line(hull(s), 0.0022);
-	faint += exp(-hull(s) * 60.0) * 0.35;
-	// decks across her, one after another
-	float inside = step(abs(s.x), mix(0.055, 0.02, clamp(s.y / 0.28, 0.0, 1.0)));
-	for (int i = 0; i < 5; i++) {
-		float y = -0.12 + float(i) * 0.085;
-		float on = smoothstep(0.3, 0.0, abs(fract(t * 0.11 + seed * 0.37) * 5.0 - float(i) - 0.5));
-		lit += line(s.y - y, 0.0014) * inside * 0.6;
-		faint += inside * step(y, s.y) * step(s.y, y + 0.085) * on * 0.5;
-	}
+	// (the picture is two parts wide and three high)
+	vec2 s = vec2((p.x + 0.035) / 0.40 + 0.5, 0.5 - (p.y - 0.135) / 0.60);
+	vec2 plan = texture(ship, s).rg * step(abs(s.x - 0.5), 0.5) * step(abs(s.y - 0.5), 0.5);
+	lit += plan.r;
+	float at = fract(t * 0.07 + seed * 0.37) * 1.3;
+	faint += plan.g * (0.16 + 0.5 * smoothstep(0.16, 0.0, at - s.y) * step(s.y, at));
 	// a sweep round a small gauge
-	vec2 g = p - vec2(0.235 * aspect / 0.75, 0.33);
+	vec2 g = p - vec2(0.255 * aspect / 0.75, 0.345);
 	float r = length(g);
 	float a = atan(g.x, g.y) / 6.28318 + 0.5;
 	lit += line(r - 0.062, 0.0016) * 0.8;
@@ -706,5 +691,6 @@ static func light_panel(parent: Node3D, w: float, h: float, pos: Vector3, yaw: f
 	sm.set_shader_parameter("seed", seed)
 	sm.set_shader_parameter("tint", tint)
 	sm.set_shader_parameter("aspect", w / h)
+	sm.set_shader_parameter("ship", load("res://assets/ship/ship_plan.png"))
 	m.material_override = sm
 	holder.add_child(m)

@@ -50,6 +50,8 @@ class Caller extends Control:
 shader_type canvas_item;
 render_mode blend_add;
 uniform float jolt = 0.0;             // 1 = nothing but static
+uniform float paint = 0.46;           // how much of his own colours is in the blue
+uniform float whole = 0.0;            // 1 = his boots are in the picture
 void fragment() {
 	float t = floor(TIME * 13.0);
 	float row = floor(UV.y * 60.0);
@@ -59,16 +61,19 @@ void fragment() {
 	float lines = 0.87 + 0.13 * sin(UV.y * 780.0 - TIME * 5.0);
 	vec3 blue = mix(vec3(0.02, 0.15, 0.32), vec3(0.74, 0.95, 1.0), smoothstep(0.03, 0.72, light)) * smoothstep(0.004, 0.05, light);
 	// his legs run out into the projector's own light
-	float foot = smoothstep(1.0, 0.80, UV.y);
+	float foot = mix(smoothstep(1.0, 0.80, UV.y), 1.0, whole);
 	float snow = fract(sin(dot(floor(UV * vec2(150.0, 170.0)) + t, vec2(12.9898, 78.233))) * 43758.5453);
 	vec3 hiss = vec3(0.25, 0.6, 0.85) * step(0.86, snow) * jolt * 0.5 * smoothstep(0.42, 0.1, abs(UV.x - 0.5)) * smoothstep(0.0, 0.2, UV.y);
-	COLOR = vec4((mix(blue, c * 1.35, 0.46) * lines * (1.0 - 0.75 * jolt) + hiss) * foot, 1.0);
+	COLOR = vec4((mix(blue, c * 1.35, paint) * lines * (1.0 - 0.75 * jolt) + hiss) * foot, 1.0);
 }
 "
 	const FOV := 24.0
 	const LOW := 0.42                 ## metres up his legs where the picture starts
 	const HIGH := 2.02
 
+	const WHOLE := Vector2(-0.16, 1.96)      ## the same for all of him, standing on the disc
+
+	var whole := false                ## set before he's put in: all of him, in his own paint
 	var jolt := 1.0                   ## runs down to `calm`
 	var calm := 0.0
 	var _vp: SubViewport
@@ -118,8 +123,13 @@ void fragment() {
 		cam.fov = FOV
 		_vp.add_child(cam)
 		_cam = cam
-		var mid := (LOW + HIGH) * 0.5
-		cam.look_at_from_position(Vector3(0, mid + 0.06, (HIGH - LOW) * 0.5 / tan(deg_to_rad(FOV * 0.5))), Vector3(0, mid, 0), Vector3.UP)
+		var from := WHOLE if whole else Vector2(LOW, HIGH)
+		var mid := (from.x + from.y) * 0.5
+		cam.look_at_from_position(Vector3(0, mid + 0.06, (from.y - from.x) * 0.5 / tan(deg_to_rad(FOV * 0.5))), Vector3(0, mid, 0), Vector3.UP)
+		if whole:
+			_mat.set_shader_parameter("whole", 1.0)
+			_mat.set_shader_parameter("paint", 0.8)
+		get_window().size_changed.connect(_measure, CONNECT_DEFERRED)
 		resized.connect(_measure)
 		_measure()
 
@@ -366,11 +376,9 @@ func _ready() -> void:
 	foot.offset_bottom = -20
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(foot)
-	var back := UITheme.icon_button("left", "Done", close)
-	back.custom_minimum_size = Vector2(110, 42)
-	foot.add_child(back)
+	foot.add_child(UITheme.key_button("Esc", "Done", close))
 	_talk = UITheme.icon_button("comm", "Talk", _chat)
-	_talk.custom_minimum_size = Vector2(110, 42)
+	_talk.custom_minimum_size.y = 44
 	foot.add_child(_talk)
 	for c in [foot, _list, _work_col, _rel_col]:
 		Sfx.wire_buttons(c)
@@ -724,7 +732,7 @@ func _fill_pick() -> void:
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 5)
-	scroll.add_child(list)
+	UITheme.scroll_into(scroll, list)
 	var all := Contacts.lendable(j)
 	for e in all:
 		list.add_child(_man(j, e))

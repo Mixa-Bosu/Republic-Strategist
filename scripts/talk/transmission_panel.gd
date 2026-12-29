@@ -88,11 +88,11 @@ func _ready() -> void:
 	_dot.color = UITheme.GOLD
 	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hr.add_child(_dot)
-	_head = UITheme.label("Incoming transmission", 11, UITheme.ORANGE)
+	_head = UITheme.label("Incoming transmission", 13, UITheme.ORANGE)
 	_head.add_theme_font_override("font", UITheme.kfont())
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hr.add_child(_head)
-	_view = UITheme.label("▸ View", 11, UITheme.BLUE)
+	_view = UITheme.label("▸ View", 13, UITheme.BLUE)
 	_view.add_theme_font_override("font", UITheme.kfont())
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hr.add_child(_view)
@@ -119,7 +119,7 @@ func _ready() -> void:
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.9), Color(UITheme.LINE, 0.9), 0, 3))
 	right.add_child(plate)
-	_name = UITheme.label("", 12, UITheme.TEXT)
+	_name = UITheme.label("", 14, UITheme.TEXT)
 	_name.add_theme_font_override("font", UITheme.kfont())
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	plate.add_child(_name)

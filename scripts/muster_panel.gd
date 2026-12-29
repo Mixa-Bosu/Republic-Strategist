@@ -60,10 +60,8 @@ func _ready() -> void:
 	_foot.offset_bottom = -26
 	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_foot)
-	var back := UITheme.icon_button("left", "Not yet", close)
-	back.custom_minimum_size = Vector2(0, 44)
-	_foot.add_child(back)
-	_jobs = UITheme.icon_button("menu", "Plan jobs", func():
+	_foot.add_child(UITheme.key_button("Esc", "Not yet", close))
+	_jobs = UITheme.icon_button("person", "Plan jobs", func():
 		hide()
 		jobs_requested.emit())
 	_dice = UITheme.icon_button("ff", "Auto-resolve", func(): _send(dice))
@@ -71,7 +69,7 @@ func _ready() -> void:
 		b.custom_minimum_size = Vector2(0, 44)
 		_foot.add_child(b)
 	var go := UITheme.call_to(UITheme.icon_button("up", "Launch", _launch))
-	go.custom_minimum_size = Vector2(150, 44)
+	go.custom_minimum_size.y = 44
 	_foot.add_child(go)
 	Sfx.wire_buttons(_foot)
 
@@ -195,18 +193,19 @@ func _fill() -> void:
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 6)
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var scroll: ScrollContainer = null
 	if _teams.size() > 4:
-		var scroll := ScrollContainer.new()
+		scroll = ScrollContainer.new()
 		scroll.custom_minimum_size.y = 4 * (ROW_H + 6)
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		col.add_child(scroll)
-		scroll.add_child(rows)
+		UITheme.scroll_into(scroll, rows)
 	else:
 		col.add_child(rows)
 	for i in _teams.size():
 		rows.add_child(_row(i))
-	if rows.get_parent() is ScrollContainer:
-		(rows.get_parent() as ScrollContainer).ensure_control_visible.call_deferred(rows.get_child(_pick))
+	if scroll != null:
+		scroll.ensure_control_visible.call_deferred(rows.get_child(_pick))
 	Sfx.wire_buttons(_pane)
 	queue_redraw()
 

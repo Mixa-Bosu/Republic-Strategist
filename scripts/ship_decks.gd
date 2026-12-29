@@ -85,7 +85,7 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 	info.pilot_seat = seat(root, PILOT, Vector3(0.6, 0, 1.6))
 	info.copilot_seat = seat(root, COPILOT, COPILOT + Vector3(0, 0, -1))
 	for p in [PILOT, COPILOT]:
-		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, p), Vector3(0.6, 0, 0.6))
+		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, p), Vector3(0.6, 0, 0.6), 0.8)
 	# The back wall with the lift in it.
 	var door_w := 1.5
 	var door_h := 2.3
@@ -117,6 +117,7 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 		l.omni_attenuation = 1.2
 		l.light_specular = 0.06      # (no white blot of it on the roof)
 		root.add_child(l)
+	RoomDressing._lay_shade(root, info)
 	info.spawn = info.lift.step
 	info.spawn_yaw = 0.0
 	return info
@@ -211,6 +212,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		root.add_child(laat)
 		laat.name = "ParkedGunship"     # (the hangar scenes swap her for one with men in her: CineHangar)
 		laat.position = LAAT_AT + Vector3(0, -LAAT_LOW + LAAT_LIFT, 0)
+		_craft_shade(laat, [[Vector3(0, 0, 1.6), Vector2(3.4, 13.0), 0.55, 1.1], [Vector3(0, 0, -0.4), Vector2(2.3, 8.6), 0.55, 0.4]])
 	else:
 		RoomDressing._box(root, Vector3(LAAT_BODY.x * 2.0, 3.0, LAAT_BODY.y), pc + Vector3(0, 1.8, 0), Models.mat(Color("8e938d"), 0.3, 0.6))
 	# What she stands on: two low cradles across the deck, their rubber pads
@@ -229,6 +231,10 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		for b: Array in bits:
 			RoomDressing._box(root, b[0], LAAT_AT + (b[1] as Vector3), b[2]).name = "PadBlock%d" % blocks
 			blocks += 1
+	var feet := []
+	for z: float in [-2.75, 1.9]:
+		feet.append_array(ShipShade.under(Transform3D(Basis.IDENTITY, LAAT_AT + Vector3(0, 0, z)), Vector2(2.6, 0.9)))
+	ShipShade.lay(root, feet).name = "PadBlockShade"
 	# (close in, so the crew can get at her: her hull, and the ball turrets
 	# either side of the doors)
 	var craft_box: int = info.boxes.size()
@@ -283,6 +289,8 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 			if pz == null:
 				RoomDressing._box(root, Vector3(1.1, 1.1, 1.1), e[2] + Vector3(0, 0.55, 0), Models.mat(Color("5b6470"), 0.3, 0.6))
 			RoomDressing._solid(info, Transform3D(Basis.IDENTITY, e[2]), Vector3(1.3, 0, 1.3))
+			var ps := EnvProps.size_of(pz) if pz != null else Vector3(1.1, 1.1, 1.1)
+			RoomDressing._stands(info, Transform3D(Basis(Vector3.UP, e[3]), e[2]), Vector2(ps.x, ps.z) * float(e[4]), 1.35)
 	# The deck officer's console by the lift: your ships.
 	var con := EnvProps.kit("Prop_Computer", Color(0.85, 0.88, 0.95))
 	if con:
@@ -302,6 +310,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	root.add_child(scr)
 	RoomDressing._box(root, Vector3(1.7, 1.0, 0.05), scr.position + Vector3(0, 0, 0.04), dark)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, CONSOLE_AT), Vector3(1.4, 0, 0.9))
+	RoomDressing._stands(info, Transform3D(Basis.IDENTITY, CONSOLE_AT), Vector2(0.5, 0.5), 0.9)
 	info.console = root.position + CONSOLE_AT + Vector3(0, 1.0, 0)
 	_teams_terminal(root, info)
 	_craft_terminal(root, info)
@@ -355,17 +364,30 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		l.light_energy = e[2]
 		l.omni_range = e[3]
 		l.omni_attenuation = 1.0
-		l.light_specular = 0.35
+		# (the low ones hang on nothing: they fill the dark under the gallery, and no wall may show a spot of them)
+		l.light_specular = 0.35 if e[0].y > 6.0 else 0.0
 		root.add_child(l)
 		if l.position == pc + Vector3(0, 7.0, 0):
 			info.pad_lamp = l       # (CraftSwap's light, for as long as one lasts)
 	_hangar_shell(root, info)
 	FlightDeck.build(root, info)
+	# (nor of the lamps under the gallery)
+	for l: OmniLight3D in (info.flight.root as Node3D).find_children("*", "OmniLight3D", true, false):
+		if l.position.y < HangarBay.WALK_Y:
+			l.light_specular = 0.0
+	for b: Vector3 in FlightDeck.BERTHS:
+		for p: Vector3 in [FlightDeck.FORE, FlightDeck.AFT]:
+			for sx in [-1.0, 1.0]:
+				RoomDressing._stands(info, Transform3D(Basis.IDENTITY, b + Vector3(sx * p.x, 0, p.z)), Vector2(0.62, 0.62))
+		# (and the berth itself, four metres up)
+		(info.shade as Array).append([Transform3D(Basis.IDENTITY, Vector3(b.x, 0, b.z + 0.4)), Vector2(3.4, 7.0), 0.24, 2.0])
+	RoomDressing._lay_shade(root, info)
 	ReactorRoom.build(root, HG_BACK, info)
 	RangeRoom.build(root, info)
 	RangeRoom.own_light(root, info)
 	BrigRoom.build(root, info)
 	BrigRoom.own_light(root, info)
+	ShipShade.brig(info.brig, 1 << (BrigRoom.LAYER - 1))
 	info.bell = {"at": root.position + BELL_AT, "face": root.position + LAAT_AT + Vector3(1.0, 0, 3.0)}
 	info.spawn = info.lift.step
 	info.spawn_yaw = 0.0
@@ -395,6 +417,8 @@ static func craft_in(info: Dictionary, shuttle: bool) -> void:
 	if ship != null:
 		ship.visible = shuttle
 		AttackShuttle.hatch(ship, 1.0)
+	for n: Node3D in [root.find_child("ParkedGunship", false, false), info.get("shuttle")]:
+		shade_of(n, 1.0)
 	craft_boxes(info, shuttle)
 	craft_shown(info, shuttle)
 
@@ -412,8 +436,30 @@ static func shuttle_of(info: Dictionary) -> Node3D:
 		AttackShuttle.wings(ship, 1.0)
 		AttackShuttle.hatch(ship, 1.0)
 		AttackShuttle.legs(ship, 1.0)
+		# (her belly and the two engines are 0.4 m off the deck, only her feet are on it)
+		var under := [[Vector3(0, 0, 1.5), Vector2(11.2, 14.4), 0.42, 1.8], [Vector3(0, 0, -8.6), Vector2(3.4, 4.0), 0.4, 1.4]]
+		for sx: float in [-1.0, 1.0]:
+			under.append([Vector3(sx * 4.8, 0, 1.7), Vector2(1.8, 14.0), 0.58, 0.85])
+			for z in [-1.4, 5.9]:
+				under.append([Vector3(sx * 2.55, 0, z), Vector2(0.8, 1.3), 0.6, 0.18])
+		_craft_shade(ship, under)
 		info["shuttle"] = ship
 	return ship
+
+
+## The soft dark on the deck under a craft: hers, so it is there when she is.
+## [[where, how big, how dark, how far it spreads], ...] from her own middle.
+static func _craft_shade(craft: Node3D, spots: Array) -> void:
+	var s := ShipShade.lay(craft, spots.map(func(e: Array) -> Array: return [Transform3D(Basis.IDENTITY, e[0]), e[1], e[2], e[3]]))
+	s.position.y = -craft.position.y
+
+
+## How much of that there is (0 to 1), as she comes and goes.
+static func shade_of(craft: Node3D, k: float) -> void:
+	var s: Node3D = craft.get_node_or_null("SoftShade") if craft != null else null
+	if s != null:
+		s.visible = k > 0.001
+		s.scale = Vector3(maxf(k, 0.001), 1, maxf(k, 0.001))
 
 
 ## What of the craft on the pad you can walk into: the one list, changed in
@@ -557,6 +603,7 @@ static func _teams_terminal(root: Node3D, info: Dictionary) -> void:
 			l.scale.x /= 1.4
 	ShipKit.lamp(root, TEAMS_AT + Vector3(0, 1.7, -0.1), RoomDressing.BLUE, 1.1, 3.2, false)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, TEAMS_AT), Vector3(1.45, 0, 1.5))
+	RoomDressing._stands(info, Transform3D(Basis.IDENTITY, TEAMS_AT), Vector2(1.3, 1.3))
 	info.teams = root.position + TEAMS_AT + Vector3(0, 1.0, 0)
 
 
@@ -610,6 +657,7 @@ static func _craft_terminal(root: Node3D, info: Dictionary) -> void:
 	info["craft_shows"] = shows
 	craft_shown(info, false)
 	RoomDressing._solid(info, desk.transform, Vector3(1.75, 0, 0.95))
+	RoomDressing._stands(info, desk.transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.05)), Vector2(1.7, 0.8))
 	info.craft_desk = root.position + CRAFT_AT + Vector3(0, 1.0, 0)
 
 
@@ -646,8 +694,9 @@ static func _hangar_shell(root: Node3D, info: Dictionary) -> void:
 		ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(e[0] - e[1], e[2], z - 0.05), Vector3(e[0] + e[1], e[2], z - 0.05), Vector3.FORWARD, "hangar", 3.9 - float(e[2]), 1.0, 2.2)
 	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(-HG_HALF_W, 7.4, z), Vector3(HG_HALF_W, 7.4, z), Vector3.FORWARD, "hangar", 5.0, 6.0)
 	ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(-HG_HALF_W, 12.4, z), Vector3(HG_HALF_W, 12.4, z), Vector3.FORWARD, "hangar", 4.6, 6.0)
-	for e in [["RunB", Vector3(-HG_HALF_W + 0.55, 2.4, 11.4), 0.0, 1.0], ["RunA", Vector3(HG_HALF_W - 0.55, 2.5, -5.0), 0.0, 1.0]]:
-		ShipKit.prop(root, "pipes", e[0], e[1], e[2], Color(1.5, 1.5, 1.5), e[3])
+	# (each goes into the wall between two ribs, clear of the light on them)
+	for e in [["RunB", Vector3(-HG_HALF_W + 0.55, 2.4, 11.4), 0.0, 1.0], ["RunA", Vector3(HG_HALF_W - 0.55, 2.5, -6.44), 0.0, 0.94]]:
+		ShipKit.pipe_run(root, e[0], e[1], e[2], Color(1.5, 1.5, 1.5), e[3], Vector3(signf(e[1].x) * 0.55, 0, 0))
 	HangarBay.batch(root, from)
 	var over := LAAT_AT + Vector3(0.6, HG_H - 3.2, 1.5)
 	ShipKit.spot(root, over, LAAT_AT + Vector3(0, 0, 1.5), Color("ffe6c4"), 8.6, 40.0, 20.0, true).distance_fade_shadow = 30.0

@@ -243,6 +243,7 @@ var dock: Node3D               # the hangar outside, when she's parked in one
 var _dome_at := Vector3.ZERO
 var _planet_at := Vector3.ZERO
 var _pilots := {}              # seat -> {node, yaw, want, mark}
+var shade: CrewShade          # the soft dark under the men
 var acts := ShipActs.new(self)
 var papers: ShipPapers
 var yards: ShipYards
@@ -253,12 +254,16 @@ func build(args: Array) -> void:
 	_env()
 	room = null
 	info = RoomDressing.build(self)
+	shade = CrewShade.new()
+	add_child(shade)
 	room = get_node("WarRoom")
 	_holotable()
 	_hub_boxes()
 	_cockpit()
 	if not args.is_empty() and String(args[0]).to_lower() == "brig":
 		brig = BrigSet.make(self)
+		ShipShade.brig(brig, 1 << (RoomDressing.ANNEX_LAYER - 1))
+		shade.brig = brig.transform
 	_scanner()
 	_melt_all()
 	_part_rooms()
@@ -315,7 +320,7 @@ static func ms(x: float, z: float, y := 0.0) -> Vector3:
 # ---------------------------------------------------------------- the rooms
 
 func _holotable() -> void:
-	var table := Models.load_model(["res://assets/models/holotable.glb", "res://assets/models/holotable.gltf"])
+	var table := RoomDressing.holotable()
 	if table != null:
 		room.add_child(table)
 		_table = table
@@ -1804,6 +1809,8 @@ func _dress_men() -> void:
 			bits = 0
 		elif _stage != null and _stage.me != null and r == _stage.me.rig:
 			bits |= YOURS
+		if bits != 0 and r.visible:
+			shade.keep(r, 0.0, CrewWalk.SHADE.get(is_in, 1.0), CrewShade.raised(is_in))
 		if int(_layer.get(r.get_instance_id(), -1)) == bits and i != _turn_of:
 			continue
 		_layer[r.get_instance_id()] = bits

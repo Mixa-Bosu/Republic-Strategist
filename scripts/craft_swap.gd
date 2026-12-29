@@ -609,6 +609,7 @@ func _frame(delta: float) -> void:
 		line = lerpf(high, UNDER, u)
 		sheet = _e(t, warn - 0.2, warn + 0.3) * (1.0 - _e(t, warn + DOWN - 0.4, warn + DOWN + 0.1))
 		_line(_old, line, 1000.0, apart * apart)
+		ShipDecks.shade_of(_old.node, 1.0 - u)
 		_take_along(warn)
 		if not _crates.is_empty():
 			_line(_crates, line, 1000.0, apart * apart)
@@ -632,6 +633,7 @@ func _frame(delta: float) -> void:
 			var cut := lerpf(UNDER, tall, _e(u, DRAW, DRAW + FILL))
 			_wear(_new, u < DRAW + FILL + 0.05)
 			_line(_new, cut, top if u < DRAW + 0.3 else 1000.0, 0.0)
+			ShipDecks.shade_of(ship, _e(u, DRAW, DRAW + FILL))
 			if not _crates.is_empty():
 				_wear(_crates, u < DRAW + FILL + 0.05)
 				_line(_crates, cut, top if u < DRAW + 0.3 else 1000.0, 0.0)

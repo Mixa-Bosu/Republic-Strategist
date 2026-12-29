@@ -133,6 +133,11 @@ static func speech_box(pad: int = 10) -> StyleBoxFlat:
 	return frame(Color(PANEL, 0.93), LINE, pad)
 
 
+## A dark field inside a pane: a card, a seat, a row.
+static func inset(pad: int = 10) -> StyleBoxFlat:
+	return box(Color(BG, 0.45), Color(LINE, 0.45), 10, pad)
+
+
 ## A normal button: a lighter blue pane.
 static func btn_box(pad: int = 10) -> StyleBoxFlat:
 	var s := box(BLUE_DEEP, BLUE, 11, pad)
@@ -197,6 +202,23 @@ static func tab_style(b: Button, on: bool) -> void:
 	b.add_theme_color_override("font_hover_color", AMBER_TEXT if on else TEXT)
 	b.add_theme_color_override("font_pressed_color", AMBER_TEXT)
 	b.add_theme_color_override("font_focus_color", AMBER_TEXT if on else MUTED)
+
+
+## A small amber "!" on a button's corner: something waits behind it.
+static func badge(b: Button, on: bool) -> void:
+	var mark := b.get_node_or_null("Badge") as Control
+	if mark == null and on:
+		mark = key_cap("!", GOLD, 12)
+		mark.name = "Badge"
+		mark.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		mark.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		mark.offset_left = 7
+		mark.offset_right = 7
+		mark.offset_top = -8
+		mark.offset_bottom = -8
+		b.add_child(mark)
+	if mark != null:
+		mark.visible = on
 
 
 ## Scanlines on every pane, wherever it's built: main.gd calls this once and
@@ -310,16 +332,24 @@ static func key_button(key: String, text: String, on: Callable) -> Button:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 9)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(key_cap(key, Color("d8f3ff"), 14))
+	var cap := key_cap(key, Color("d8f3ff"), 14)
+	cap.custom_minimum_size.x = 22
+	row.add_child(cap)
 	var l := label(text, 17)
 	l.add_theme_font_override("font", font(600))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(l)
 	b.add_child(row)
 	fill(row)
-	row.offset_left = 12
-	b.custom_minimum_size = Vector2(row.get_combined_minimum_size().x + 28, 44)
+	row.offset_left = 13
+	key_fit(b)
+	b.custom_minimum_size.y = 44
 	return b
+
+
+## As wide as a key button's words ask for (again, when they change).
+static func key_fit(b: Button) -> void:
+	b.custom_minimum_size.x = b.get_child(0).get_combined_minimum_size().x + 26
 
 
 ## A heading: heavier than the text round it.
@@ -349,11 +379,11 @@ static func bar(colour: String = "blue", h: float = 8.0) -> TextureProgressBar:
 	b.tint_under = Color(LINE, 0.25)
 	b.tint_progress = {"gold": GOLD, "green": GREEN, "red": ACCENT}.get(colour, LINE)
 	b.nine_patch_stretch = true
-	b.stretch_margin_left = 3
-	b.stretch_margin_right = 3
-	b.stretch_margin_top = 3
-	b.stretch_margin_bottom = 3
-	b.custom_minimum_size = Vector2(80, minf(h, 10.0))
+	b.stretch_margin_left = 4
+	b.stretch_margin_right = 4
+	b.stretch_margin_top = 4
+	b.stretch_margin_bottom = 4
+	b.custom_minimum_size = Vector2(80, minf(h, 10.0) + 2.0)      # (the picture's clear rim)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.max_value = 100
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -361,15 +391,53 @@ static func bar(colour: String = "blue", h: float = 8.0) -> TextureProgressBar:
 
 
 static var _pill_tex: ImageTexture
+static var _slabs := {}
 
 
-## A small white rounded square the bars stretch.
+## A plain bar of one colour with smooth edges, for whoever draws his own: one
+## box a colour, kept.
+static func slab(col: Color, radius := 2) -> StyleBoxFlat:
+	var key := [col, radius]
+	if not _slabs.has(key):
+		var s := StyleBoxFlat.new()
+		s.bg_color = col
+		s.set_corner_radius_all(radius)
+		s.corner_detail = 3
+		_slabs[key] = s
+	return _slabs[key]
+
+
+## A thin line across a pane.
+static func rule(col := Color(BLUE, 0.45), h := 2.0) -> Panel:
+	var p := Panel.new()
+	p.custom_minimum_size.y = h
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", slab(col, 0))
+	return p
+
+
+## Puts a column into a ScrollContainer with room between it and the bar.
+## keep = the room stays when there is nothing to scroll.
+static func scroll_into(sc: ScrollContainer, col: Control, keep := false, gap := 8) -> void:
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.size_flags_vertical = col.size_flags_vertical
+	sc.add_child(pad)
+	pad.add_child(col)
+	var bar := sc.get_v_scroll_bar()
+	var fit := func(): pad.add_theme_constant_override("margin_right", gap if keep or bar.visible else 0)
+	bar.visibility_changed.connect(fit)
+	fit.call()
+
+
+## A small white rounded square the bars stretch. One clear pixel all round, or
+## a bar in a leaning pane has steps along its edge.
 static func _pill() -> ImageTexture:
 	if _pill_tex == null:
-		var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
-		for y in 8:
-			for x in 8:
-				var d := (Vector2(x, y) - Vector2(3.5, 3.5)).abs() - Vector2(1.0, 1.0)
+		var img := Image.create(10, 10, false, Image.FORMAT_RGBA8)
+		for y in 10:
+			for x in 10:
+				var d := (Vector2(x, y) - Vector2(4.5, 4.5)).abs() - Vector2(1.0, 1.0)
 				var r := Vector2(maxf(d.x, 0.0), maxf(d.y, 0.0)).length()
 				img.set_pixel(x, y, Color(1, 1, 1, clampf(3.0 - r, 0.0, 1.0)))
 		_pill_tex = ImageTexture.create_from_image(img)

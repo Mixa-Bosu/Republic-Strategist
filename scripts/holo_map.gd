@@ -175,6 +175,7 @@ var travel_pos = null                 # local position of Mixoo-1 while it flies
 
 var _time := 0.0
 var _planet_nodes := {}               # id -> MeshInstance3D
+var names: HoloNames
 var _siege_labels := {}               # id -> Label3D
 var _tags := {}                       # id -> Label3D: an admiral with a tracking tag is there (Brig.tagged)
 var _marker_nodes := {}               # army id -> {"node", "label", "col"}
@@ -274,6 +275,8 @@ func _build() -> void:
 	for z in Galaxy.ZONES:
 		_flat_label(z.name.to_upper(), z.c, 0.0008, Color(z.col.lightened(0.5), 0.55))
 
+	names = HoloNames.new()
+	add_child(names)
 	for pid in Game.planets:
 		var p: Dictionary = Game.planets[pid]
 		var m := MeshInstance3D.new()
@@ -294,35 +297,10 @@ func _build() -> void:
 		m.position = to_local_pos(p.pos)
 		add_child(m)
 		_planet_nodes[pid] = m
-		var label := Label3D.new()
-		label.font = UITheme.font(400)
-		label.text = p.name
-		label.font_size = 30
-		label.pixel_size = 0.0008
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.modulate = Color(0.5, 0.85, 1.0, 0.8) if station else Color(0.9, 0.96, 1.0, 0.95)
-		if station:
-			label.font_size = 22
-		label.outline_size = 8
-		label.render_priority = 13
-		label.outline_render_priority = 12
-		label.position = Vector3(0, -0.03, 0)
-		m.add_child(label)
-		var sl := label.duplicate()
-		sl.modulate = UITheme.GOLD
-		sl.position = Vector3(0, 0.035, 0)
-		sl.text = ""
-		m.add_child(sl)
-		_siege_labels[pid] = sl
-		# Core worlds: a small tag under the name.
-		if not Galaxy.core_info(pid).is_empty():
-			var cl := label.duplicate()
-			cl.font_size = 18
-			var cis: bool = pid in Galaxy.cis_core_ids()
-			cl.text = "Separatist core" if cis else "Republic core"
-			cl.modulate = Color(0.55, 0.78, 1.0, 0.9) if cis else Color(1.0, 0.55, 0.5, 0.9)
-			cl.position = Vector3(0, -0.058, 0)
-			m.add_child(cl)
+		var info := Galaxy.core_info(pid)
+		var cis: bool = pid in Galaxy.cis_core_ids()
+		names.add(pid, p.name, m.position, _planet_radius(pid), station, "" if info.is_empty() else ("Separatist core" if cis else "Republic core"), cis)
+		_siege_labels[pid] = names.siege(pid)
 
 	_lanes = MeshInstance3D.new()
 	_lanes.mesh = ImmediateMesh.new()
@@ -722,6 +700,9 @@ func _process(delta: float) -> void:
 			node.rotation.y = lerp_angle(node.rotation.y, atan2(heading.x, heading.z), clamp(delta * 6.0, 0.0, 1.0))
 		node.position = new_pos
 		node.position.y = target.y + sin(_time * 2.0 + id) * 0.003
+		se.eta.scale = Vector3.ONE * names.grows(new_pos)
+	for id in _marker_nodes:
+		_marker_nodes[id].label.scale = Vector3.ONE * names.grows(_marker_nodes[id].node.position)
 
 
 # ================================================================ picking

@@ -122,8 +122,8 @@ func _ready() -> void:
 	_status.mouse_filter = Control.MOUSE_FILTER_PASS
 	_status.set_meta("help", "Research Stations: +25% speed each (max 4). 1 station: level 2 projects. 2 stations: level 3.")
 	head.add_child(_status)
-	var close_b := UITheme.button("✕ Close", close)
-	close_b.set_meta("help", "Back (Esc)")
+	var close_b := UITheme.key_button("Esc", "Close", close)
+	close_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(close_b)
 
 	var cols := HBoxContainer.new()
@@ -455,7 +455,6 @@ func _branch_tabs() -> void:
 			_branch = bid
 			_node_pick = ""
 			_rebuild())
-		tb.flat = true
 		tb.set_meta("help", Research.BRANCHES[bid].about)
 		UITheme.tab_style(tb, bid == _branch)
 		tabs.add_child(tb)
@@ -463,11 +462,9 @@ func _branch_tabs() -> void:
 	var cb := UITheme.button("Classes  %d/%d" % [open, Handbooks.ORDER.size()], func():
 		_branch = "classes"
 		_rebuild())
-	cb.flat = true
 	cb.set_meta("help", "Classes: most unlock with a handbook from the crew")
 	UITheme.tab_style(cb, _branch == "classes")
-	if _branch != "classes" and Handbooks.studying() == "" and not Handbooks.held().is_empty():
-		cb.add_theme_color_override("font_color", UITheme.GOLD)   # (a book to hand in)
+	UITheme.badge(cb, _branch != "classes" and Handbooks.studying() == "" and not Handbooks.held().is_empty())   # (a book to hand in)
 	tabs.add_child(cb)
 
 
@@ -551,7 +548,7 @@ func _node_detail(col: VBoxContainer, id: String) -> void:
 
 # ---------------------------------------------------------------- classes
 
-const BOOK_CARD := Vector2(212, 96)
+const BOOK_CARD := Vector2(212, 89)
 var _book_pick := ""
 
 
@@ -639,11 +636,13 @@ func _book_card(id: String) -> Button:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 10)
 	UITheme.fill(row)
-	for side in ["left", "top", "right", "bottom"]:
-		row.set("offset_" + side, 9.0 if side in ["left", "top"] else -9.0)
+	row.offset_left = 9
+	row.offset_right = -9
+	row.offset_top = 5
+	row.offset_bottom = -5
 	card.add_child(row)
 	var have := Handbooks.holding(id) or Handbooks.studying() == id or Handbooks.done(id)
-	row.add_child(BookCover.make(id, have, Vector2(55, 78)))
+	row.add_child(BookCover.make(id, have, Vector2(50, 71)))
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -671,7 +670,7 @@ func _book_detail(id: String) -> void:
 	row.add_child(BookCover.make(id, have, Vector2(85, 120)))
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 4)
+	col.add_theme_constant_override("separation", 0)
 	row.add_child(col)
 	col.add_child(UITheme.label(String(b.title) if have else Handbooks.entry(id), 19, UITheme.TEXT))
 	if have:
@@ -684,7 +683,11 @@ func _book_detail(id: String) -> void:
 		gives.append("Training: %d turns, %d with both teachers" % [Training.BASIC_TURNS, Training.BOTH])
 	var wear := Handbooks.armour_words(id)
 	if wear != "":
-		gives.append("Armour: " + (wear if id in ["medic", "mp"] else wear.trim_suffix(")") + ", plain)"))
+		var worn := "Armour: " + (wear if id in ["medic", "mp"] else wear.trim_suffix(")") + ", plain)")
+		if String(gives[-1]).begins_with("Training"):      # (one line, or a book with two classes runs off the screen)
+			gives[-1] += "  ·  " + worn
+		else:
+			gives.append(worn)
 	if Handbooks.PICKED_MEN.has(id):
 		gives.append("Needs: Sergeant or higher")
 	for g in gives:

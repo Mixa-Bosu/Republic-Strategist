@@ -1,60 +1,137 @@
 class_name ShipThumbs
 extends Node
-## Little stills of each ship class for the command room's side panel. Each
-## class is rendered once in a hidden viewport and kept as a texture; until then
-## the panel shows the line-art ship glyph.
+## Little stills of each ship class for lists: every ship as a hologram. Each
+## class is drawn once in a hidden viewport and kept as a texture; until then
+## a list shows the line-art ship glyph, or nothing.
 ## Also builds the spinning 3D ship view for the ship drop-down.
 
 signal rendered(kind: String)
 
-const THUMB := Vector2i(160, 90)
+const SHOT := Vector2i(480, 270)      # the ship as she is lit
+const THUMB := Vector2i(320, 180)     # the hologram made of that
+## Grey, for whoever shows it to tint: her light and dark sides pulled apart
+## (lo..hi is what the picture has, some hulls are one plain grey), the seams of
+## her plates, and a bright line round her.
+const HOLO := "
+shader_type canvas_item;
+uniform sampler2D ship : source_color, filter_linear_mipmap;
+uniform float lo = 0.1;
+uniform float hi = 0.9;
+float grey(vec2 at) {
+	return dot(textureLod(ship, at, 0.6).rgb, vec3(0.3, 0.59, 0.11));
+}
+void fragment() {
+	vec2 px = 1.0 / vec2(textureSize(ship, 0));
+	float hull = texture(ship, UV).a;
+	float gap = 0.0;
+	for (int i = 0; i < 12; i++) {
+		vec2 way = vec2(cos(float(i) * 0.5236), sin(float(i) * 0.5236));
+		gap += 1.0 - textureLod(ship, UV + way * px * 4.5, 0.0).a;
+	}
+	float rim = smoothstep(0.5, 4.0, gap);
+	float seam = abs(grey(UV + px * vec2(2.0, 0.0)) - grey(UV - px * vec2(2.0, 0.0))) + abs(grey(UV + px * vec2(0.0, 2.0)) - grey(UV - px * vec2(0.0, 2.0)));
+	float lit = clamp((grey(UV) - lo) / (hi - lo), 0.0, 1.0);
+	float v = mix(0.3, 0.92, lit) + min(seam * 0.6, 0.22);
+	COLOR = vec4(vec3(mix(v, 1.0, rim * 0.85)), hull);
+}
+"
 
-static var cache := {}          # ship kind -> Texture2D
-static var _holo := {}         # the same, grey, for the hologram panes
+static var _holo := {}          # ship kind -> Texture2D
+static var _dye: Shader
 var _busy := {}
 
 
-## The still for this ship kind, or null while it's still being drawn.
-func thumb(kind: String) -> Texture2D:
-	if cache.has(kind):
-		return cache[kind]
+## A picture of this ship kind as a hologram, grey and bright: tint it
+## (HoloHeads.BLUE, or HURT for a ship in trouble). Null while it's being drawn.
+func holo(kind: String) -> Texture2D:
+	if _holo.has(kind):
+		return _holo[kind]
 	if not _busy.has(kind) and is_inside_tree():
 		_busy[kind] = true
 		_render(kind)
 	return null
 
 
+## The same in a frame of its own for a row in a list.
+func row_pic(kind: String, px: Vector2) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = holo(kind)
+	tr.modulate = HoloHeads.BLUE
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	tr.custom_minimum_size = px
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
+
+
 func _render(kind: String) -> void:
 	var vp := SubViewport.new()
-	vp.size = THUMB
+	vp.size = SHOT
 	add_child(vp)
 	stage(vp, kind, "")
-	for i in 3:
-		await RenderingServer.frame_post_draw
-	if not is_instance_valid(vp):
-		return
-	var img := vp.get_texture().get_image()
-	if img != null and not img.is_empty():
-		cache[kind] = ImageTexture.create_from_image(img)
-	vp.queue_free()
+	var img := await _taken(vp)
+	if img != null:
+		img = await _dyed(img)
 	_busy.erase(kind)
-	if cache.has(kind):
+	if img != null:
+		img.generate_mipmaps()
+		_holo[kind] = ImageTexture.create_from_image(img)
 		rendered.emit(kind)
 
 
-## The same still as a blue hologram: grey and bright, tinted by whoever
-## shows it (HoloHeads.BLUE, or red for a ship in trouble).
-func holo(kind: String) -> Texture2D:
-	if _holo.has(kind):
-		return _holo[kind]
-	var t := thumb(kind)
-	if t == null:
+## What a viewport shows after a few frames. It goes with it.
+func _taken(vp: SubViewport) -> Image:
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	if not is_instance_valid(vp):
 		return null
-	var img := t.get_image()
-	img.convert(Image.FORMAT_RGBA8)
-	img.adjust_bcs(1.7, 1.05, 0.0)
-	_holo[kind] = ImageTexture.create_from_image(img)
-	return _holo[kind]
+	var img := vp.get_texture().get_image()
+	vp.queue_free()
+	return img if img != null and not img.is_empty() else null
+
+
+func _dyed(img: Image) -> Image:
+	if _dye == null:
+		_dye = Shader.new()
+		_dye.code = HOLO
+	var span := _span(img)
+	img.generate_mipmaps()
+	var vp := SubViewport.new()
+	vp.size = THUMB
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var pic := ColorRect.new()
+	pic.size = Vector2(THUMB)
+	var m := ShaderMaterial.new()
+	m.shader = _dye
+	m.set_shader_parameter("ship", ImageTexture.create_from_image(img))
+	m.set_shader_parameter("lo", span.x)
+	m.set_shader_parameter("hi", span.y)
+	pic.material = m
+	vp.add_child(pic)
+	return await _taken(vp)
+
+
+## How dark and how bright the drawn part of a picture gets, 0..1, without the
+## few darkest and brightest spots.
+static func _span(img: Image) -> Vector2:
+	var small := img.duplicate() as Image
+	small.resize(64, 36, Image.INTERPOLATE_BILINEAR)
+	var all := PackedFloat32Array()
+	for y in 36:
+		for x in 64:
+			var c := small.get_pixel(x, y)
+			if c.a > 0.6:
+				all.append(c.get_luminance())
+	if all.is_empty():
+		return Vector2(0.0, 1.0)
+	all.sort()
+	var lo := all[int(all.size() * 0.06)]
+	return Vector2(lo, maxf(all[int(all.size() * 0.9)], lo + 0.12))
 
 
 static func model_paths(kind: String) -> Array:
@@ -114,13 +191,11 @@ static func stage(vp: SubViewport, kind: String, paint: String, spin := false) -
 
 
 ## A live, slowly turning view of one of your ships.
-static func spinning(a: Dictionary, px: Vector2i) -> SubViewportContainer:
-	var svc := SubViewportContainer.new()
-	svc.stretch = true
+static func spinning(a: Dictionary, px: Vector2i) -> SharpView:
+	var svc := SharpView.new()
 	svc.custom_minimum_size = Vector2(px)
 	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vp := SubViewport.new()
-	vp.size = px
 	svc.add_child(vp)
 	stage(vp, String(a.get("ship", "")), String(a.get("paint", "")), true)
 	return svc

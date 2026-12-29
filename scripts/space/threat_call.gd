@@ -234,7 +234,7 @@ func _reply(i: int) -> void:
 	_kind = "steady" if _cut else String(said[i][2])
 	Game.space.answer(Game.battles.get(key, {}), _kind)
 	_opts = []
-	_build([], "Enter  go on")
+	_build([], "Enter: go on")
 	_head.add_theme_color_override("font_color", UITheme.LINE)
 	_head.text = "You:  %s" % (String(said[i][0]) if not _cut else "you reach for the switch")
 	_droid_says(Threats.LINES[_id].cut if _cut else String(said[i][1]))

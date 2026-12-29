@@ -35,6 +35,34 @@ const TOUCHES := 1.62            ## as far as its edge gets
 const CUT_PACE := 1.12
 const EYE := Vector3(0.067, -0.176, 0.0475)      ## its right eye, from its head bone (the left one: -z)
 
+## The mist is laid over whatever is solid, by how far off it is, and at ten
+## metres a droid has its colour. This is drawn after the mist: the dark shape
+## of the droid, with what light there is on its edges. Near by one sees the
+## droid itself, and far off nothing but its eyes.
+##   glow: a light on all of it (a hit, its own shot); its alpha is how much.
+const SHAPE := "shader_type spatial;
+render_mode unshaded, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
+uniform vec3 dark : source_color = vec3(0.075, 0.095, 0.125);
+uniform vec3 pale : source_color = vec3(0.62, 0.76, 0.95);
+uniform vec4 glow : source_color = vec4(1.0, 1.0, 1.0, 0.0);
+uniform float most = 0.66;
+uniform float ground_y = -100.0;
+void fragment() {
+	float far = length(VERTEX);
+	float face = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float up = (INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).y;
+	float edge = pow(1.0 - face, 2.6) * (0.55 + 0.45 * up);
+	float high = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y - ground_y;
+	float there = smoothstep(3.0, 8.0, far) * (1.0 - smoothstep(14.5, 20.0, far));
+	there *= most * mix(0.35, 1.0, smoothstep(0.0, 0.9, high));
+	ALBEDO = mix(mix(dark, pale, edge), glow.rgb * (0.55 + 0.45 * face), glow.a);
+	ALPHA = max(there, glow.a * 0.9);
+}"
+const MOST := 0.66
+const STRUCK := Color(0.80, 0.92, 1.0)           ## a bolt has it: all of it goes white
+const STRUCK_FOR := 0.16
+const FIRES := Color(1.0, 0.36, 0.20)            ## its own shot, on itself
+
 var up: Node3D                   ## the part: place, fx, lie(), trees, chain, clear(), mates
 var kind := "gun"
 var rig: DroidRig
@@ -74,6 +102,10 @@ var _stuck := 0.0
 var _eyes: Array = []            # their materials
 var _halo: StandardMaterial3D
 var _look: BoneAttachment3D
+var _shape: ShaderMaterial
+var _lit_by := Color.TRANSPARENT
+var _lit_for := 0.0
+var _lit_t := -1.0
 var _trail: MeshInstance3D
 var _been := []
 var _trail_t := -1.0
@@ -90,6 +122,7 @@ func setup(part: Node3D, what: String, from: Vector2, more := {}) -> RidgeTrench
 		up.place.add_child(rig)
 	if rig.body != null:
 		rig.body.keep_pose = true
+	_shape = rig.get_meta("shape")
 	_lights_up()
 	stands = (more.get("stands", []) as Array).duplicate()
 	over = float(more.get("over", 0.0))
@@ -109,6 +142,11 @@ func setup(part: Node3D, what: String, from: Vector2, more := {}) -> RidgeTrench
 static func made(what: String) -> DroidRig:
 	var r := DroidRig.create(false, false, false, "blade" if what == "blade" else "commando")
 	_seen_at_night(r)
+	var s := CineKit.shader_mat(SHAPE)
+	s.render_priority = -10          # over the mist, under its eyes
+	for m: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
+		m.material_overlay = s
+	r.set_meta("shape", s)
 	return r
 
 
@@ -225,6 +263,7 @@ func tick(dt: float) -> void:
 	_place()
 	_feet()
 	_shine()
+	_glimmers(dt)
 	_edge(dt)
 
 
@@ -397,6 +436,7 @@ func _shoot() -> void:
 	shots += 1
 	var from := rig.muzzle()
 	rig.recoil()
+	_lights(Color(FIRES, 0.42), 0.12)
 	fired.emit(self, from)
 
 
@@ -541,8 +581,11 @@ func hit(at: Vector3, way: Vector3) -> bool:
 		return false
 	lives -= 1
 	var fx: BattleFx = up.fx
+	var n := fx.get_child_count()
 	if lives > 0:
 		fx.sparks(at, -way, 12, Color(1.0, 0.75, 0.35), 1.0)
+		up.through_fog(n)
+		_lights(STRUCK, STRUCK_FOR)
 		if rig.body != null:
 			rig.body.rock(Vector3(way.x, 0, way.z), 2.2)
 		if mode in [HUNTS, CUTS] or mode == SHOOTS:
@@ -564,6 +607,7 @@ func hit(at: Vector3, way: Vector3) -> bool:
 	_look.visible = false
 	fx.sparks(at, -way, 20, Color(1.0, 0.75, 0.35), 1.2)
 	fx.puff(at, 3, Color(0.12, 0.12, 0.12, 0.6), 0.55, 1.0, 1.0)
+	up.through_fog(n)
 	fx.crackle(at, 3, 0.55)
 	Sfx.play_from("droid_break", up.place, at, 1.0, 0.07)
 	var push := way * _rng.randf_range(1.7, 2.6)
@@ -573,6 +617,7 @@ func hit(at: Vector3, way: Vector3) -> bool:
 	wrecked = DroidWreck.from_rig(rig, up.place, push, false, func(x: float, z: float) -> float: return up.lie(x, z))
 	if wrecked != null:
 		_drops_it(push)
+		_dies_down()
 		rig.visible = false
 		rig.process_mode = Node.PROCESS_MODE_DISABLED
 		if wrecked.body() != null:
@@ -654,6 +699,39 @@ func _shine() -> void:
 	_halo.albedo_color.a = k * 0.62 * smoothstep(2.5, 9.0, d)
 	# (far off there's more fog for them to light)
 	(_look.get_child(2) as Node3D).scale = Vector3.ONE * lerpf(1.0, 2.2, smoothstep(4.0, 14.0, d))
+
+
+## A light on all of it, that goes out again.
+func _lights(col: Color, secs: float) -> void:
+	_lit_by = col
+	_lit_for = secs
+	_lit_t = 0.0
+
+
+func _glimmers(dt: float) -> void:
+	_shape.set_shader_parameter("ground_y", pos.y)
+	if _lit_t < 0.0:
+		return
+	var k := 1.0 - _lit_t / _lit_for
+	_lit_t = _lit_t + dt if k > 0.0 else -1.0
+	_shape.set_shader_parameter("glow", Color(_lit_by, _lit_by.a * clampf(k * 1.6, 0.0, 1.0)))
+
+
+## What is left of it: white for a moment, and in the end it lies in the mist
+## like everything else.
+func _dies_down() -> void:
+	var s := _shape
+	var bits := wrecked.find_children("*", "MeshInstance3D", true, false)
+	for m: MeshInstance3D in bits:
+		m.material_overlay = s
+	s.set_shader_parameter("glow", STRUCK)
+	var tw := wrecked.create_tween().set_parallel()
+	tw.tween_method(func(k: float) -> void: s.set_shader_parameter("glow", Color(STRUCK, k)), 1.0, 0.0, 0.24)
+	tw.tween_method(func(k: float) -> void: s.set_shader_parameter("most", k), MOST, 0.0, 3.5)
+	tw.chain().tween_callback(func() -> void:
+		for m: MeshInstance3D in bits:
+			if is_instance_valid(m):
+				m.material_overlay = null)
 
 
 ## The light the edge leaves in the air, for as long as it's moving (CloseFx).

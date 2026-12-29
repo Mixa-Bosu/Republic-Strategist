@@ -106,7 +106,8 @@ func _start(n: int) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(l.x - 0.75, place.lie(l.x - 0.75, l.z), l.z + 0.2))
 	var way: PackedVector2Array = place.ways[HOLES[n]]
 	var d := (way[1] - way[0]).normalized()
-	return Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3(way[0].x, place.lie(way[0].x, way[0].y), way[0].y))
+	var by := way[0] + Vector2(-d.y, d.x) * BY_IT          # (beside its first stake)
+	return Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3(by.x, place.lie(by.x, by.y), by.y))
 
 
 # ================================================================ who is out there
@@ -222,10 +223,13 @@ func _phone_hand() -> void:
 	(dead.mutter as RidgeFallen).hand("l", [hips + s * 0.36 + f * 0.16 + Vector3.DOWN * 0.10, (f + s * 0.3).normalized(), Vector3.DOWN, Vector3(0.8, 0.2, -0.3), 0.3])
 
 
+## Where his right elbow is as he talks into it, down on one knee (his own space).
+const ELBOW := Vector3(-0.27, 0.61, 0.15)
+
 ## A fist round a handset that lies like `x`: [palm, fingers, palm's way, elbow, grip].
-static func _fist_on(x: Transform3D) -> Array:
-	var fingers := x.basis.x if x.basis.x.y > 0.0 else -x.basis.x
-	return [x * Vector3(0, -0.012, 0.027), fingers.normalized(), -x.basis.z.normalized(), Vector3(-0.45, -0.85, 0.05), 0.68]
+func _fist_on(x: Transform3D) -> Array:
+	var palm := x * Vector3(0, -0.012, 0.027)
+	return [palm, RidgeRadioMan.round_it(x.basis, palm - acts.rig.global_transform * ELBOW), -x.basis.z.normalized(), Vector3(-0.80, -1.0, 0.0), 0.68]
 
 
 ## Out of the deepest of it, his head to the hole: where the water is a hand deep.
@@ -586,6 +590,14 @@ func _is_down() -> void:
 	_boots(true)
 
 
+## ... and with his back straight. (Bent over somebody he has no room for an arm
+## at his ear.)
+func _sits_up() -> void:
+	acts.rig.play_anim("loco/idle_crouching", 0.0, 0.0)
+	acts.rig.clip_speed(1.0)
+	_boots(true)
+
+
 func _boots(clip: bool) -> void:
 	acts.body.upright = not clip
 	acts.body.loose = not clip
@@ -663,14 +675,13 @@ func _at_three() -> void:
 	_moon.global_position = Vector3(h.x - 0.75, y + 1.9, h.z + 1.6)
 	_lets_go_of_it()
 	_phone_with = _at_his_helmet
-	acts.hand("r", func() -> Array:
-		var q := _fist_on(_at_his_helmet())
-		q[3] = Vector3(-0.85, -0.55, 0.30)
-		return q, 0.01)
-	acts.bow(6.0, 0.01)
+	_stands(Vector3(h.x + 0.30, 0, h.z - 0.40), -0.30)
+	_sits_up()
+	acts.hand("r", func() -> Array: return _fist_on(_at_his_helmet()), 0.01)
+	acts.bow(4.0, 0.01)
 	acts.look(Vector3(h.x + 3.0, y + 1.5, h.z + 6.0))
 	acts.turn_bone("head", Vector3(6, 0, -8), 0.01)
-	look_from(Vector3(h.x - 0.55, y + 1.22, h.z + 1.50), Vector3(h.x + 0.12, y + 0.92, h.z - 0.10), 40.0, 0.01)
+	look_from(Vector3(h.x - 0.78, y + 1.05, h.z + 0.95), Vector3(h.x + 0.05, y + 0.88, h.z - 0.15), 48.0, 0.01)      # (all three of them in it)
 	while talking():
 		await ticked
 	var said := [false]

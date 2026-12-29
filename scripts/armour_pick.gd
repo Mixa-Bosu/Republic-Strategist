@@ -42,8 +42,7 @@ func _ready() -> void:
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.BLUE_DEEP, 0.35), Color(UITheme.LINE, 0.35), 10, 0))
 	add_child(frame)
-	var box := SubViewportContainer.new()
-	box.stretch = true
+	var box := SharpView.new()
 	box.custom_minimum_size = STAGE
 	box.set_meta("help", "Drag: turn")
 	box.gui_input.connect(_on_him)
@@ -77,7 +76,7 @@ func _ready() -> void:
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 6)
-	scroll.add_child(list)
+	UITheme.scroll_into(scroll, list)
 	for id in Regiments.choices(trooper):
 		var b := UITheme.button(Regiments.title(id), show_in.bind(String(id)))
 		b.focus_mode = Control.FOCUS_NONE

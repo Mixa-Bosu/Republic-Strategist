@@ -10,9 +10,12 @@ const SIZE := Vector2(300, 330)
 static func make(a: Dictionary, on_press: Callable) -> Control:
 	var panel := Button.new()
 	panel.custom_minimum_size = SIZE
-	panel.add_theme_stylebox_override("normal", UITheme.box(UITheme.PANEL, Color(UITheme.LINE, 0.5), 0, 0))
-	panel.add_theme_stylebox_override("hover", UITheme.hot_box(Color(UITheme.ORANGE, 0.06), 0))
-	panel.add_theme_stylebox_override("pressed", UITheme.hot_box(Color(UITheme.ORANGE, 0.12), 0))
+	var flat := UITheme.btn_box()
+	flat.bg_color = Color(UITheme.BLUE_DEEP, 0.4)
+	panel.add_theme_stylebox_override("normal", flat)
+	panel.add_theme_stylebox_override("hover", UITheme.hover_box())
+	panel.add_theme_stylebox_override("pressed", UITheme.hover_box())
+	panel.focus_mode = Control.FOCUS_NONE
 	panel.pressed.connect(on_press)
 	var col := VBoxContainer.new()
 	UITheme.fill(col)
@@ -24,22 +27,21 @@ static func make(a: Dictionary, on_press: Callable) -> Control:
 	col.add_theme_constant_override("separation", 3)
 	panel.add_child(col)
 	# A still of the ship, rendered once.
-	var svc := SubViewportContainer.new()
+	var svc := SharpView.new()
 	svc.custom_minimum_size = Vector2(SIZE.x - 20, 170)
-	svc.stretch = false
 	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(svc)
 	var vp := SubViewport.new()
-	vp.size = Vector2i(int(SIZE.x - 20), 170)
 	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
 	vp.transparent_bg = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	svc.add_child(vp)
 	# Render a few frames, then freeze: it's only a still.
 	svc.ready.connect(func():
 		await svc.get_tree().create_timer(0.4).timeout
-		if is_instance_valid(vp):
-			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
+		if is_instance_valid(svc):
+			svc.freeze())
 	var cam := Camera3D.new()
 	cam.fov = 36
 	vp.add_child(cam)
@@ -62,19 +64,17 @@ static func make(a: Dictionary, on_press: Callable) -> Control:
 			for mi in m.find_children("*", "MeshInstance3D", true, false):
 				mi.material_overlay = over
 		vp.add_child(m)
-	var name := UITheme.label(String(a.name), 18, UITheme.ORANGE)
-	name.clip_text = true
-	col.add_child(name)
+	col.add_child(_line(UITheme.title(String(a.name), 19)))
 	var lvl: int = Game.ship_rep_level(a)
-	col.add_child(UITheme.label("%s  ·  %s %s" % [hull_name(a), "★".repeat(lvl) + "☆".repeat(4 - lvl), Game.ship_rep_name(a)], 12, UITheme.GOLD))
-	col.add_child(UITheme.label("%s  ·  %d / %d aboard" % [where(a), Game.army_size(a), Game.ship_capacity(a)], 12, UITheme.MUTED))
+	col.add_child(_line(UITheme.label("%s  ·  %s %s" % [hull_name(a), "★".repeat(lvl) + "☆".repeat(4 - lvl), Game.ship_rep_name(a)], 14)))
+	col.add_child(_line(UITheme.label("%s  ·  %d / %d aboard" % [where(a), Game.army_size(a), Game.ship_capacity(a)], 14, UITheme.MUTED)))
 	var hf: float = float(a.get("hull", SpaceStats.max_hull(a))) / SpaceStats.max_hull(a)
 	var bar := Control.new()
-	bar.custom_minimum_size = Vector2(0, 6)
+	bar.custom_minimum_size = Vector2(0, 7)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.draw.connect(func():
-		bar.draw_rect(Rect2(Vector2.ZERO, bar.size), Color(0, 0, 0, 0.6))
-		bar.draw_rect(Rect2(Vector2.ZERO, Vector2(bar.size.x * hf, bar.size.y)), Color("6fd36f") if hf > 0.6 else Color("e9b824") if hf > 0.3 else Color("e05a5a")))
+		bar.draw_style_box(UITheme.slab(Color(0, 0, 0, 0.6)), Rect2(Vector2.ZERO, bar.size))
+		bar.draw_style_box(UITheme.slab(Color("6fd36f") if hf > 0.6 else Color("e9b824") if hf > 0.3 else Color("e05a5a")), Rect2(Vector2.ZERO, Vector2(bar.size.x * hf, bar.size.y))))
 	col.add_child(bar)
 	var mods := HBoxContainer.new()
 	mods.add_theme_constant_override("separation", 4)
@@ -85,6 +85,13 @@ static func make(a: Dictionary, on_press: Callable) -> Control:
 		var ic := UITheme.line_icon(Fittings.icon_of(mid) if mid != "" else "plus", 22, UITheme.LINE if mid != "" else Color(UITheme.LINE, 0.3))
 		mods.add_child(ic)
 	return panel
+
+
+static func _line(l: Label) -> Label:
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
 
 
 ## The ship's class name (Venator, Republic frigate...).

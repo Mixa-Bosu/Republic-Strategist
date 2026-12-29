@@ -33,6 +33,7 @@ const PAINT := {
 	# The corridor.
 	"hall": {"MI_Trim_03": "8a97a8", "MI_Trim_01": "7c899a", "MI_Trim_02": "6f7e92", "MI_Trim_03_Dark": "6a7789"},
 	"hall_deck": {"*": "66707d"},
+	"lift_deck": {"*": "c2ccd8"},
 	# The war room: the darkest, so the holotable is what you look at.
 	"war": {"MI_Trim_03": "6c7d93", "MI_Trim_01": "66768b", "MI_Trim_02": "5f7088", "MI_Trim_03_Dark": "55647a"},
 	"war_deck": {"*": "8794a4"},
@@ -110,8 +111,8 @@ static func _paint(paint: String, m: Material) -> Material:
 	# dark: painted metal takes the lamps' light instead.
 	c.metallic = 0.25
 	c.roughness = 0.9
-	if not paint.contains("deck") and not paint.begins_with("ceil"):
-		# (a lamp on a wall is a soft light on paint, not a white spot)
+	if not paint.contains("deck"):
+		# (a lamp on a wall or a roof is a soft light on paint, not a white spot)
 		c.metallic_specular = 0.15
 	if m.resource_name.begins_with("M_Light"):
 		c.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -298,6 +299,52 @@ static func prop(parent: Node3D, file: String, name: String, at: Vector3, yaw :=
 	parent.add_child(n)
 	n.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * scale), at)
 	return n
+
+
+## The loose ends of the runs of pipe, in each one's own frame: where, and which
+## way it looks. The coolant's pipes are 0.1 m thick (radius), the red ones 0.042.
+const PIPE_ENDS := {"RunA": [[Vector3(0, 1.64, -2.58), Vector3.FORWARD], [Vector3(0, 0.12, 1.9), Vector3.FORWARD]],
+	"RunB": [[Vector3(-0.01, 0.32, -3.44), Vector3.DOWN], [Vector3(-0.02, 0.81, 3.51), Vector3.BACK]],
+	"RedRun": [[Vector3(0, 0.01, -0.96), Vector3.DOWN], [Vector3(0, 0.01, 0.96), Vector3.DOWN]],
+	"RedStraight": [[Vector3(0, 0.057, -0.88), Vector3.FORWARD], [Vector3(0, 0.057, 0.88), Vector3.BACK]]}
+
+## A run of pipe along a wall that goes somewhere at both its ends: down through
+## the deck, or round a bend and into the wall. `wall`: from the pipe to the face of
+## that wall, straight.
+static func pipe_run(parent: Node3D, name: String, at: Vector3, yaw: float, tint: Color, k: float, wall: Vector3) -> void:
+	var run := prop(parent, "pipes", name, at, yaw, tint, k)
+	if run == null:
+		return
+	var red := name.begins_with("Red")
+	var r := (0.042 if red else 0.1) * k
+	var steel := metal(Color("3a3f45"), 0.35, 0.5, "satin")
+	var paint := metal(Color("6b3a2a"), 0.35, 0.5, "satin")
+	for e in PIPE_ENDS[name]:
+		var from: Vector3 = run.transform * (e[0] as Vector3)
+		var way: Vector3 = run.basis.orthonormalized() * (e[1] as Vector3)
+		var to := Vector3(from.x, 0.0, from.z)
+		var on := Vector3.DOWN
+		if way.y > -0.5:
+			on = wall.normalized()
+			if red:
+				# (a block on its end, and a stub out of that)
+				EmptyBeds._tube(parent, from - way * 0.05, from + way * 0.05, r * 1.7, steel)
+				to = from + wall
+			else:
+				# The bend: it comes in along z and leaves along y, 0.16 m further on.
+				var b := Basis(on.cross(way), on, way)
+				var bend := prop(parent, "pipes", "Elbow", from, 0.0, tint)
+				bend.transform = Transform3D(b.scaled_local(Vector3.ONE * k), from - b * Vector3(0, 0.12, -0.35) * k)
+				from = bend.transform * Vector3(0, 0.28, 0.23)
+				to = from + wall - on * 0.16 * k
+		if red:
+			EmptyBeds._tube(parent, from, to, r, paint)
+		else:
+			var rest := prop(parent, "pipes", "Straight", from, 0.0, tint)
+			var side := on.cross(Vector3.BACK if absf(on.z) < 0.5 else Vector3.RIGHT).normalized()
+			rest.transform = Transform3D(Basis(side * k, on.cross(side) * k, on * from.distance_to(to) / 2.26), (from + to) * 0.5)
+			rest.position -= rest.basis.y * 0.124
+		EmptyBeds._tube(parent, to - on * 0.035, to + on * 0.22, r * 1.65, steel)
 
 
 # ================================================================ painted metal, doors and signs

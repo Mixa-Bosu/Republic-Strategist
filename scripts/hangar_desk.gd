@@ -66,9 +66,7 @@ func _ready() -> void:
 	foot.offset_bottom = -26
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(foot)
-	var back := UITheme.icon_button("left", "Leave console", close)
-	back.custom_minimum_size = Vector2(0, 44)
-	foot.add_child(back)
+	foot.add_child(UITheme.key_button("Esc", "Leave console", close))
 	var sup := UITheme.icon_button("crate", "Supplies", func(): supplies_requested.emit())
 	sup.custom_minimum_size = Vector2(0, 44)
 	foot.add_child(sup)
@@ -234,15 +232,7 @@ func _fill_ships() -> void:
 		row.offset_left = 8
 		row.offset_right = -10
 		b.add_child(row)
-		var tr := TextureRect.new()
-		tr.texture = _thumbs.thumb(a.ship)
-		tr.modulate = Color(0.62, 0.95, 1.35)
-		tr.custom_minimum_size = Vector2(76, 44)
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(tr)
+		row.add_child(_thumbs.row_pic(a.ship, Vector2(76, 44)))
 		var txt := VBoxContainer.new()
 		txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		txt.add_theme_constant_override("separation", 0)

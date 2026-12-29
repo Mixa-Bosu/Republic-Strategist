@@ -200,7 +200,7 @@ func _ready() -> void:
 	add_child(root)
 
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 16)
+	head.add_theme_constant_override("separation", 8)
 	root.add_child(head)
 	_title = UITheme.label("Holonet", 34, UITheme.ORANGE)
 	_title.custom_minimum_size.x = 190
@@ -211,7 +211,8 @@ func _ready() -> void:
 			["requisitions", "Requisitions", "Requisitions: ships, transports, bacta. Chime travels to Coruscant or Kamino."],
 			["kamino", "Kamino", "Clone orders from Kamino. Cost: supplies. Pickup: any ship."]]:
 		var tb := UITheme.button(k[1], func(): open(k[0]))
-		tb.flat = true
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		tb.set_meta("help", k[2])
 		head.add_child(tb)
 		_tabs[k[0]] = tb
@@ -220,8 +221,8 @@ func _ready() -> void:
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status.mouse_filter = Control.MOUSE_FILTER_PASS
 	head.add_child(_status)
-	var close_b := UITheme.button("✕ Close", close)
-	close_b.set_meta("help", "Back (Esc)")
+	var close_b := UITheme.key_button("Esc", "Close", close)
+	close_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(close_b)
 
 	var cols := HBoxContainer.new()
@@ -501,12 +502,7 @@ func _rebuild() -> void:
 		var tb: Button = _tabs[k]
 		tb.visible = _page_open(k)
 		UITheme.tab_style(tb, k == mode)
-		if k == "requisitions" and k != mode and (Envoy.there() or not Envoy.state().get("orders", []).is_empty()):
-			tb.add_theme_color_override("font_color", UITheme.GOLD)
-		if k == "senate" and k != mode and Envoy.has_news(Holonet.WHO):
-			tb.add_theme_color_override("font_color", UITheme.GOLD)
-		if k == "kamino" and k != mode and (Kamino.waiting() > 0 or Kamino.array() == "offered"):
-			tb.add_theme_color_override("font_color", UITheme.GOLD)
+		UITheme.badge(tb, k != mode and _waits(k))
 	_status.text = ("Senate support %d · %s" % [Senate.support(), Senate.standing()]) if Envoy.unlocked() else ""
 	_status.set_meta("help", Senate.summary())
 	if is_visible_in_tree():
@@ -525,6 +521,18 @@ func _rebuild() -> void:
 	Sfx.wire_buttons(_body)
 
 
+## Is there something for you on this page?
+func _waits(page: String) -> bool:
+	match page:
+		"requisitions":
+			return Envoy.there() or not Envoy.state().get("orders", []).is_empty()
+		"senate":
+			return Envoy.has_news(Holonet.WHO)
+		"kamino":
+			return Kamino.waiting() > 0 or Kamino.array() == "offered"
+	return false
+
+
 func _scroller(key: String, into: Control) -> VBoxContainer:
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -534,7 +542,7 @@ func _scroller(key: String, into: Control) -> VBoxContainer:
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 10)
-	sc.add_child(col)
+	UITheme.scroll_into(sc, col)
 	_scrolls[key] = sc
 	var keep: int = int(_scroll.get(key, 0))
 	if keep > 0:
@@ -881,13 +889,13 @@ func _where_text() -> String:
 	match String(s.state):
 		"out":
 			if int(s.get("ship_id", -1)) >= 0:
-				return "on Mixoo-1, destination %s" % w
+				return "on Mixoo-1, on the way to %s" % w
 			return "on a freighter to %s, %s left" % [w, GS.duration_text(maxf(0.0, float(s.get("arrive_at", 0.0)) - GS._now()))]
 		"there":
-			return "requisition office, %s" % w
+			return "at the requisition office on %s" % w
 		"back":
 			if int(s.get("ship_id", -1)) >= 0:
-				return "on Mixoo-1, returning from %s" % w
+				return "on Mixoo-1, on the way back from %s" % w
 			return "on a freighter from %s, %s left" % [w, GS.duration_text(maxf(0.0, float(s.get("back_at", 0.0)) - GS._now()))]
 	return "in the hub"
 

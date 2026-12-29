@@ -29,6 +29,8 @@ const HEAL_AFTER := 2.8
 const HEAL := 0.3                # per second
 const FAR := 40.0
 const BLUE := Color("5ab4ff")
+const OURS := Color("3a92ff")    # a bolt of ours: on this mist a paler one can't be seen
+const THICK := 1.65              # ... nor one as thin as theirs
 const RED := Color("ff4a2a")
 const MOON := 3.0                # so much more of it than in the other scenes: here you
 const SKY := 3.0                 # run about, and past the lanterns the walls were black
@@ -229,9 +231,13 @@ func later() -> Array:
 	var out := super() + [VetDashFx.looks(), RidgeTrenchDroid.glare(Color.WHITE), RidgeTrenchDroid.ribbon()]
 	var streak := BattleFx.paint("streak", Color.WHITE, true, false)
 	var core := Models.glow(Color.WHITE, 1.0)
+	core.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for m: BaseMaterial3D in [streak, core]:
 		m.disable_fog = true
 		out.append(m)
+	for e: Array in BattleFx.looks().filter(func(x: Variant) -> bool: return x is Array and (x[0] as BaseMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED):
+		(e[0] as BaseMaterial3D).disable_fog = true
+		out.append(e)
 	for k in ["blade", "commando"]:
 		out.append(RidgeTrenchDroid.made(k))
 	return out
@@ -776,8 +782,9 @@ func mate_fires(m: RidgeTrenchMate, d: RidgeTrenchDroid) -> void:
 	if on:
 		var h: Dictionary = place.solids.ray(from, to)
 		if h.is_empty():
-			var secs := _bolt(from, to, BLUE, "armour")
+			var secs := _bolt(from, to, BLUE, "air")
 			_soon.append([clock + secs, func() -> void:
+				_strikes(to, way)
 				if d.about() and d.hit(to, way):
 					theirs += 1])
 			return
@@ -812,23 +819,37 @@ func _flies(from: Vector3, way: Vector3, col: Color, reach: float) -> Vector3:
 ## but not over those, or one wouldn't know where one is fired at from.
 func _bolt(from: Vector3, to: Vector3, col: Color, what: String) -> float:
 	var n := fx.get_child_count()
-	var secs := fx.bolt(from, to, col, what, 0.95)
-	_through_fog(n)
+	var ours := col == BLUE
+	var secs := fx.bolt(from, to, OURS if ours else col, what, 0.95)
+	through_fog(n)
+	if secs > 0.0:
+		var b := fx.get_child(n) as Node3D
+		if ours:
+			b.scale = Vector3(THICK, THICK, 1.2)
+		# (the mist is laid over what is solid: not over what one sees through)
+		((b.get_child(0) as MeshInstance3D).material_override as BaseMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return secs
+
+
+## A bolt of ours has got one of them.
+func _strikes(at: Vector3, way: Vector3) -> void:
+	var n := fx.get_child_count()
+	fx.impact(at, way, "armour", OURS, 1.15)
+	through_fog(n)
 
 
 func _muzzle(at: Vector3, way: Vector3, col: Color, size := 1.0) -> void:
 	var n := fx.get_child_count()
 	fx.muzzle(at, way, col, size)
-	_through_fog(n)
+	through_fog(n)
 
 
-func _through_fog(from: int) -> void:
+func through_fog(from: int) -> void:
 	for i in range(from, fx.get_child_count()):
 		var c := fx.get_child(i)
 		for m: Node in [c] + c.get_children():
-			if m is MeshInstance3D and (m as MeshInstance3D).material_override is BaseMaterial3D:
-				((m as MeshInstance3D).material_override as BaseMaterial3D).disable_fog = true
+			if m is GeometryInstance3D and (m as GeometryInstance3D).material_override is BaseMaterial3D:
+				((m as GeometryInstance3D).material_override as BaseMaterial3D).disable_fog = true
 
 
 ## Mud thrown up: clods. (BattleFx's are made for a battlefield one sees from
@@ -1133,8 +1154,9 @@ func _shoot() -> void:
 	var secs := from.distance_to(to) / BattleFx.SPEED
 	if d.mode in [RidgeTrenchDroid.RUNS, RidgeTrenchDroid.HUNTS]:
 		to += d.vel * secs
-	_bolt(from, to, BLUE, "armour")
+	_bolt(from, to, BLUE, "air")
 	_soon.append([clock + secs, func() -> void:
+		_strikes(to, way)
 		if d.about():
 			d.hit(to, way)
 			sight.hit()])

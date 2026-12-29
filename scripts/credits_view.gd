@@ -99,7 +99,6 @@ func _build_menu() -> void:
 	var t := UITheme.title("Credits", 30)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
-	head.add_child(UITheme.key_cap("Esc", Color("d8f3ff"), 13))
 	for i in Credits.SECTIONS.size() + 1:
 		var last := i == Credits.SECTIONS.size()
 		var b := UITheme.icon_button("book" if last else String(Credits.SECTIONS[i].icon),
@@ -111,10 +110,7 @@ func _build_menu() -> void:
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	push.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu.add_child(push)
-	var back := UITheme.icon_button("left", "Back", close)
-	back.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	back.custom_minimum_size.y = 40
-	_menu.add_child(back)
+	_menu.add_child(UITheme.key_button("Esc", "Back", close))
 
 
 func _go(i: int) -> void:

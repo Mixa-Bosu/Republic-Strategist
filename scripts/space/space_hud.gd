@@ -483,7 +483,7 @@ func _update_hint(b: Dictionary) -> void:
 		t = "Right-click: add stop. Shift + number: select group."
 	elif _hint_t > 0.0:
 		t = "Right-click: move or attack. Hold: look around. Shift: routes and groups." if view.mode == "battle" else "Drag ships into position. Hold right button: look around."
-	_hint.visible = t != ""
+	_hint.visible = t != "" and (not _popup.visible or _note_t > 0.0)
 	if t == "":
 		return
 	Speech.caption(_hint, t)
@@ -492,6 +492,10 @@ func _update_hint(b: Dictionary) -> void:
 	var low := -24.0 - (ring.reach() if ring.visible else 0.0)
 	_hint.offset_top = low
 	_hint.offset_bottom = low
+	# (Beside an open menu, not half under it.)
+	var past := _popup.position.x + _popup.size.x + 12.0 - (size.x - _hint.get_combined_minimum_size().x) * 0.5 if _popup.visible else 0.0
+	_hint.offset_left = maxf(0.0, past)
+	_hint.offset_right = _hint.offset_left
 
 
 ## Hunker's call: amber under the goals while he waits for an
@@ -751,7 +755,7 @@ func _draw_goals() -> void:
 		var c := _strength_of(theirs) * half
 		for r in [[Rect2(w * 0.5 - 2 - half, 5, half, 7), Color(UITheme.LINE, 0.16)], [Rect2(w * 0.5 + 2, 5, half, 7), Color(UITheme.LINE, 0.16)],
 				[Rect2(w * 0.5 - 2 - a, 5, a, 7), view.OURS], [Rect2(w * 0.5 + 2, 5, c, 7), UITheme.ACCENT]]:
-			_goals.draw_rect(r[0], r[1])
+			_goals.draw_style_box(UITheme.slab(r[1]), r[0])
 	var mouse := _goals.get_local_mouse_position()
 	var y := 24.0
 	for row in list:
@@ -763,8 +767,9 @@ func _draw_goals() -> void:
 		_goals.draw_string(f, Vector2(32, y + 17), row.title, HORIZONTAL_ALIGNMENT_LEFT, w - 120, 17, ink)
 		_goals.draw_string(UITheme.font(500), Vector2(32, y + 16), "Done" if row.done else row.note, HORIZONTAL_ALIGNMENT_RIGHT, w - 32, 14, UITheme.GREEN if row.done else UITheme.MUTED)
 		if not row.done:
-			_goals.draw_rect(Rect2(32, y + 23, w - 32, 5), Color(UITheme.LINE, 0.16))
-			_goals.draw_rect(Rect2(32, y + 23, (w - 32) * float(row.bar), 5), row.col)
+			_goals.draw_style_box(UITheme.slab(Color(UITheme.LINE, 0.16)), Rect2(32, y + 23, w - 32, 5))
+			if float(row.bar) > 0.0:
+				_goals.draw_style_box(UITheme.slab(row.col), Rect2(32, y + 23, maxf(3.0, (w - 32) * float(row.bar)), 5))
 		_goal_rows.append({"rect": rr, "kind": row.kind, "tip": row.tip})
 		y += 34.0
 
@@ -1063,6 +1068,17 @@ func tell(text: String) -> void:
 	_note_t = NOTE_SECS
 
 
+## The part of the screen no pane covers.
+func clear_space() -> Rect2:
+	var a := Vector2(12, _goal_box.get_global_rect().end.y + 8.0)
+	var b := size - Vector2(12, 12.0 + (ring.reach() if ring.visible else 0.0))
+	if fleet.is_visible_in_tree():
+		a.x = fleet.get_global_rect().end.x + 10.0
+	if _deck_pane.is_visible_in_tree():
+		b.x = _deck_pane.get_global_rect().position.x - 10.0
+	return Rect2(a, (b - a).max(Vector2.ZERO))
+
+
 # ================================================================ small menus
 
 func popup_open() -> bool:
@@ -1105,7 +1121,9 @@ func _open_popup(title: String, items: Array, on_pick: Callable, current: String
 	_popup.show()
 	var r := fleet.get_global_rect()
 	var sz := _popup.get_combined_minimum_size()
-	_popup.position = Vector2(r.end.x + 14, r.end.y - sz.y).clamp(Vector2(8, 8), size - sz - Vector2(8, 8))
+	# (above her abilities)
+	var low := size.y - 8.0 - (ring.reach() + 16.0 if ring.visible else 0.0)
+	_popup.position = Vector2(r.end.x + 14, minf(r.end.y, low) - sz.y).clamp(Vector2(8, 8), size - sz - Vector2(8, 8))
 
 
 func open_doctrines() -> void:
@@ -1267,10 +1285,10 @@ func _draw_deck() -> void:
 		_deck.draw_string(f, r.position + Vector2(10, 23), head, HORIZONTAL_ALIGNMENT_LEFT, 100, 16, col)
 		_deck.draw_string(thin, r.position + Vector2(10, 22 if int(marks[1]) == 0 and frac < 0.0 else 16), sub, HORIZONTAL_ALIGNMENT_RIGHT, w - 20, 14, col if amber else UITheme.MUTED)
 		if frac >= 0.0:
-			_deck.draw_rect(Rect2(r.position + Vector2(w - 110, 24), Vector2(100, 5)), Color(UITheme.LINE, 0.18))
-			_deck.draw_rect(Rect2(r.position + Vector2(w - 110, 24), Vector2(100 * frac, 5)), UITheme.LINE)
+			_deck.draw_style_box(UITheme.slab(Color(UITheme.LINE, 0.18)), Rect2(r.position + Vector2(w - 110, 24), Vector2(100, 5)))
+			_deck.draw_style_box(UITheme.slab(UITheme.LINE), Rect2(r.position + Vector2(w - 110, 24), Vector2(maxf(3.0, 100 * frac), 5)))
 		for k in int(marks[1]):
-			_deck.draw_rect(Rect2(r.position + Vector2(w - 10 - (int(marks[1]) - k) * 11 + 3, 23), Vector2(8, 7)), UITheme.GREEN if k < int(marks[0]) else Color(UITheme.LINE, 0.2))
+			_deck.draw_style_box(UITheme.slab(UITheme.GREEN if k < int(marks[0]) else Color(UITheme.LINE, 0.2), 1), Rect2(r.position + Vector2(w - 10 - (int(marks[1]) - k) * 11 + 3, 23), Vector2(8, 7)))
 		_deck_slots.append({"rect": r, "it": it})
 	_deck.tooltip_text = tip
 

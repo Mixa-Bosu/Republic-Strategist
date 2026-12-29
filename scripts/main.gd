@@ -330,6 +330,7 @@ func _ready() -> void:
 		else:
 			room.do_act(act))
 	dialogue = DialoguePanel.new()
+	dialogue.before_you = func() -> bool: return room.visible and room.faces_him()
 	_ui.add_child(dialogue)
 	room.cast_talk_requested.connect(talk_to)
 	room.overheard.connect(func(id: String, talk: Dictionary): dialogue.walk_in(id, talk))

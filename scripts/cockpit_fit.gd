@@ -180,7 +180,7 @@ static func fit(root: Node3D, info: Dictionary, half_w: float, front: float, roo
 	board(root, Vector3(0, 0.36, front + 0.781), Vector3.BACK, Vector3.UP, Vector2(w - 0.1, 0.36), Vector2(0.4, 0.55), 0.35)
 	for e in [[pilot.x, 3, Color("ffb347"), 0.56], [0.0, 1, Color("6fe39a"), 0.36], [copilot.x, 0, RoomDressing.BLUE, 0.56]]:
 		screen(root, mid + Vector3(float(e[0]), 0, 0) + up * 0.02, n, up, Vector2(e[3], 0.30), int(e[1]), e[2], float(e[0]) * 3.1 + 7.0)
-	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(0, 0, front + 0.5)), Vector3(half_w * 2.0, 0, 1.04))
+	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(0, 0, front + 0.5)), Vector3(half_w * 2.0, 0, 1.04), 0.8)
 	# ---- yokes: a column out of the dash, a hub, and two horns with grips.
 	for x: float in [pilot.x, copilot.x]:
 		var hub := Vector3(x, 0.80, front + 1.24)
@@ -199,7 +199,7 @@ static func fit(root: Node3D, info: Dictionary, half_w: float, front: float, roo
 	var pb := Vector3(0, 0.74, front + 0.96)
 	var pup := (pb - pa).normalized()
 	board(root, (pa + pb) / 2.0, Vector3(0, -pup.z, pup.y), pup, Vector2(pw - 0.03, pa.distance_to(pb) - 0.02), Vector2(0.60, 0.0))
-	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(0, 0, (pz + front + 0.78) / 2.0)), Vector3(pw + 0.02, 0, pz - front - 0.78))
+	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(0, 0, (pz + front + 0.78) / 2.0)), Vector3(pw + 0.02, 0, pz - front - 0.78), 0.8)
 	var block := pa.lerp(pb, 0.42)
 	prism(root, [Vector2(block.z - 0.13, block.y), Vector2(block.z + 0.13, block.y - 0.02), Vector2(block.z + 0.09, block.y + 0.05), Vector2(block.z, block.y + 0.075), Vector2(block.z - 0.09, block.y + 0.055)], 0.0, 0.27, rb)
 	for k in 3:
@@ -219,7 +219,7 @@ static func fit(root: Node3D, info: Dictionary, half_w: float, front: float, roo
 		var out := (a - b).normalized()
 		board(root, (a + b) / 2.0, Vector3(-s * 0.12, 0.36, 0).normalized(), out, Vector2(zb - za - 0.05, 0.34), Vector2(0.05 if s < 0 else 0.42, 0.5))
 		rod(root, Vector3(s * inner, 0.63, za + 0.03), Vector3(s * inner, 0.63, zb - 0.03), 0.02, rb)
-		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(s * (half_w - 0.26), 0, (za + zb) / 2.0)), Vector3(0.4, 0, zb - za))
+		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(s * (half_w - 0.26), 0, (za + zb) / 2.0)), Vector3(0.4, 0, zb - za), 0.8)
 	# ---- overhead: a panel hung from the roof's edge, tipped to the seats.
 	var oc := Vector3(0, roof - 0.17, roof_from + 0.42)
 	prism(root, [Vector2(oc.z - 0.38, roof), Vector2(oc.z + 0.42, roof), Vector2(oc.z + 0.40, roof - 0.05), Vector2(oc.z - 0.34, roof - 0.355), Vector2(oc.z - 0.40, roof - 0.33)], 0.0, 2.0, st)
@@ -259,7 +259,7 @@ static func fit(root: Node3D, info: Dictionary, half_w: float, front: float, roo
 			if k != 1:
 				rod(root, Vector3(s * (half_w - 0.70), 0.50, hz - 0.07), Vector3(s * (half_w - 0.70), 0.50, hz + 0.07), 0.009, rb)
 		rod(root, Vector3(s * (half_w - 0.735), 0.81, za + 0.03), Vector3(s * (half_w - 0.735), 0.81, zb - 0.03), 0.024, rb)
-		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(s * (half_w - 0.4), 0, zc)), Vector3(0.66, 0, zb - za))
+		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(s * (half_w - 0.4), 0, zc)), Vector3(0.66, 0, zb - za), 0.8)
 		screen(root, Vector3(s * (half_w - 0.17), 1.58, zc), Vector3(-s, 0, 0), Vector3.UP, Vector2(1.2, 0.6), 1 if s < 0.0 else 4, Color("6fe39a") if s < 0.0 else RoomDressing.BLUE, 11.0 + s)
 		RoomScreens.light_panel(root, 0.5, 0.7, Vector3(s * (half_w - 0.18), 1.5, 2.2), -s * PI / 2.0, 3.0 + s)
 		# conduits along the roof's corner, with their clips

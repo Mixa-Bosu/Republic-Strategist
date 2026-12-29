@@ -371,7 +371,7 @@ func _once_more(down: Array) -> void:
 		_again = null
 		_play(at))))
 	for b in foot.get_children():
-		(b as Control).custom_minimum_size = Vector2(170, 46)
+		(b as Control).custom_minimum_size.y = 46
 	Sfx.wire_buttons(foot)
 	_again.modulate.a = 0.0
 	_again.create_tween().tween_property(_again, "modulate:a", 1.0, 0.5)

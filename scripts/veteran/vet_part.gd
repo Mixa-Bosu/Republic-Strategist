@@ -21,6 +21,22 @@ var ended := false
 var _read_ahead: Array = []    # (what warm_up read)
 
 
+## Has it smooth edges on Medium too (Picture)? They cost most where there is
+## fog: a part that can afford them says true.
+func smooth_edges() -> bool:
+	return false
+
+
+func _enter_tree() -> void:
+	if smooth_edges():
+		Picture.in_part(true, get_tree())
+
+
+func _exit_tree() -> void:
+	if smooth_edges():
+		Picture.in_part(false, get_tree())
+
+
 ## Load a place and stand a camera in it. words: what [place] would give it.
 func set_up(called: String, words := []) -> void:
 	hud = VetHud.new()

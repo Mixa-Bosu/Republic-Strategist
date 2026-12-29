@@ -121,6 +121,8 @@ var _army_list: VBoxContainer
 var _open_btn: Button
 var _hint: Label
 var _toast: Label
+var _toast_box: PanelContainer
+const TOAST_W := 640.0            # a longer message wraps
 var _side: PanelContainer      # the right-side panel (folds away)
 var _side_tab: _SideTab
 var _side_open := true
@@ -274,9 +276,10 @@ func _build_room() -> void:
 	_sound = RoomSound.new()
 	add_child(_sound)
 
-	var table := Models.load_model(HOLOTABLE_MODELS)
+	var table := RoomDressing.holotable(HOLOTABLE_MODELS)
 	if table == null:
 		table = _placeholder_table()
+	_keys = table.get_meta("keys", null)
 	add_child(table)
 
 	# The hub crew. Most of them are busy: Chime leans on the table, Vale and
@@ -596,7 +599,7 @@ func _process(delta: float) -> void:
 		RoomDressing.animate(_decks.hangar, _time)
 	if _toast_time > 0:
 		_toast_time -= delta
-		_toast.modulate.a = clamp(_toast_time, 0.0, 1.0)
+		_toast_box.modulate.a = clamp(_toast_time, 0.0, 1.0)
 	if _ui_busy():
 		_busy_frame = Engine.get_process_frames()
 	elif Engine.get_process_frames() - _busy_frame > 20:
@@ -608,6 +611,8 @@ func _process(delta: float) -> void:
 		if _men_wait <= 0.0:
 			_refresh_men()
 	_roam.tick(delta)
+	if _med_stand_in != null and (_dressing.med as Node3D).visible:
+		_roam.shade_under(_med_stand_in, "med")
 	_chat.tick(delta)
 	if walking or _moving_view:
 		_walk_process(delta)
@@ -1293,6 +1298,8 @@ func _shudder() -> Transform3D:
 		Vector3(0.4 * sin(t * 4.7), sin(t * 6.9 + 0.7), 0.0) * 0.006 * k)
 
 
+var _keys: BaseMaterial3D       # the lit keys round the holotable's rim
+
 ## Where the camera is: your eyes, the holotable view, or a glide between.
 func _apply_view() -> void:
 	if _camera == null:
@@ -1352,6 +1359,12 @@ func _dress_view(on_foot: bool) -> void:
 	_camera.set_cull_mask_value(RoomDressing.OVERHEAD_LAYER, on_foot)
 	_camera.set_cull_mask_value(RoomDressing.ANNEX_LAYER, on_foot)
 	_camera.set_cull_mask_value(RoomDressing.TABLE_LAYER, not on_foot)
+	if holo != null and holo.names != null:
+		holo.names.at_table = not on_foot
+	if _keys != null:
+		# (seen through the map, a bright key looks like a world)
+		var over := (_view_p if _moving_view else 1.0) if not walking and staged == null else ((1.0 - _view_p) if _moving_view else 0.0)
+		_keys.emission_energy_multiplier = lerpf(RoomDressing.KEYS_LIT, RoomDressing.KEYS_LOW, over)
 	# Down in the hangar the sky goes where you go (its dome hangs round the
 	# war room, 40 m up, and the bay's mouth would be too near its side).
 	var dome: Node3D = _dressing.get("window_dome")
@@ -1986,6 +1999,8 @@ func _show_rooms(on_foot: bool) -> void:
 			(b.rig as Node3D).visible = (hangar.reactor as Node3D).visible
 
 
+var _warm_torch: Node3D
+
 ## Every room at once, for RoomWarm to look into; off puts them away again.
 ## Nothing moves meanwhile.
 func warm(on: bool) -> void:
@@ -2001,6 +2016,11 @@ func warm(on: bool) -> void:
 			(r as Node3D).visible = on
 	for k in _decks:
 		((_decks[k] as Dictionary).root as Node3D).visible = on or k == _deck
+	if on and _decks.has("hangar"):
+		_warm_torch = CrewTools.warm((_decks.hangar as Dictionary).root, Vector3(5.2, 1.7, 10.5))
+	elif _warm_torch != null:
+		_warm_torch.queue_free()
+		_warm_torch = null
 	if not on:
 		_camera.make_current()
 		_apply_view()
@@ -2184,12 +2204,12 @@ func _sync_panes() -> void:
 	if _walk_ui.visible and not on_foot:
 		_raise_toast(0.0)
 	_walk_ui.visible = on_foot
-	_toast.visible = clear
+	_toast_box.visible = clear
 
 
 func _raise_toast(up: float) -> void:
-	_toast.offset_top = -132.0 - up
-	_toast.offset_bottom = -84.0 - up
+	_toast_box.offset_top = -84.0 - up
+	_toast_box.offset_bottom = -84.0 - up
 
 
 ## Show what belongs to the mode: the map's panes at the table; the tags,
@@ -2287,6 +2307,11 @@ func _face_talk(delta: float) -> void:
 		_facing = ""
 	var him := _facing_at() if _facing != "" else []
 	_talk_view.tick(delta, Vector2(_walk.yaw, _walk.pitch), _walk.pos + Vector3(0, _walk.tall, 0), him, box, get_viewport().get_visible_rect().size, WALK_FOV)
+
+
+## Do you stand before the man you talk to?
+func faces_him() -> bool:
+	return _facing != ""
 
 
 ## Your eyes, where they look right now (in a talk that isn't quite where you
@@ -3255,22 +3280,25 @@ func _build_hud() -> void:
 	_pause_panel.visible = false
 	root.add_child(_pause_panel)
 
+	# A message at the bottom: a small pane as wide as its words.
+	_toast_box = PanelContainer.new()
+	var smoke := UITheme.box(Color(UITheme.PANEL, 0.86), Color(UITheme.BLUE, 0.5), 0, 8)
+	smoke.content_margin_left = 16
+	smoke.content_margin_right = 16
+	_toast_box.add_theme_stylebox_override("panel", smoke)
+	_toast_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_toast_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_box.modulate.a = 0
+	root.add_child(_toast_box)
 	_toast = UITheme.label("", 18, Color.WHITE)
-	_toast.anchor_right = 1
-	_toast.anchor_top = 1
-	_toast.anchor_bottom = 1
-	_toast.offset_left = 300
-	_toast.offset_right = -300
-	_toast.offset_top = -132
-	_toast.offset_bottom = -84
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_toast.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_toast.add_theme_color_override("font_shadow_color", Color(0, 0.02, 0.05, 0.9))
-	_toast.add_theme_constant_override("shadow_outline_size", 6)
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast.modulate.a = 0
-	root.add_child(_toast)
+	_toast_box.add_child(_toast)
+	_raise_toast(0.0)
 	_place_side(false)
 	_build_walk_ui(root)
 
@@ -3470,7 +3498,7 @@ func _build_ships_pane() -> void:
 	_ships_list = VBoxContainer.new()
 	_ships_list.add_theme_constant_override("separation", 7)
 	_ships_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ships_scroll.add_child(_ships_list)
+	UITheme.scroll_into(_ships_scroll, _ships_list, true)
 
 
 ## The right side of the map: the world you picked. Nothing picked, no pane.
@@ -3517,7 +3545,7 @@ func _build_planet_pane() -> void:
 	_army_list = VBoxContainer.new()
 	_army_list.add_theme_constant_override("separation", 7)
 	_army_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_side_scroll.add_child(_army_list)
+	UITheme.scroll_into(_side_scroll, _army_list)
 	_into = _army_list
 	_hint = UITheme.label("", 14, UITheme.MUTED, true)
 	col.add_child(_hint)
@@ -3590,8 +3618,7 @@ func _small_key(row: HBoxContainer, icon: String, help: String, on: Callable) ->
 func show_log(on: bool) -> void:
 	_console.visible = on
 	UITheme.call_to(_log_btn, on)
-	_toast.offset_top = -286.0 if on else -132.0
-	_toast.offset_bottom = -232.0 if on else -84.0
+	_raise_toast(148.0 if on else 0.0)
 	if on:
 		_console.refresh()
 
@@ -3661,7 +3688,9 @@ func toast(text: String) -> void:
 	# (The same words again once they've faded are a new message.)
 	if _toast_time <= 0.0:
 		_toast.text = ""
-	_toast.modulate.a = 1.0
+	var wide := _toast.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	_toast.custom_minimum_size.x = minf(ceilf(wide) + 2.0, TOAST_W)
+	_toast_box.modulate.a = 1.0 if text != "" else 0.0
 	_toast_time = 3.5 + Speech.caption(_toast, text)
 
 
@@ -3719,13 +3748,7 @@ func _fighter_row() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	b.add_child(row)
-	var tr := TextureRect.new()
-	tr.texture = _thumbs.thumb("v19")
-	tr.modulate = Color(0.62, 0.95, 1.35)
-	tr.custom_minimum_size = Vector2(72, 42)
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	row.add_child(tr)
+	row.add_child(_thumbs.row_pic("v19", Vector2(72, 42)))
 	var txt := VBoxContainer.new()
 	txt.add_theme_constant_override("separation", 1)
 	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4076,6 +4099,7 @@ func _refresh_alerts() -> void:
 		_comlink.refresh(_room_list(), _alerts, lift_locked())
 	_refresh_hc()
 	(_link_btn.get_child(0).get_child(1) as Label).text = "Comlink" if _alerts.is_empty() else "Comlink  %d" % _alerts.size()
+	UITheme.key_fit(_link_btn)
 	UITheme.call_to(_link_btn, _alerts.any(func(a): return (not a.direct or a.id in ["muster", "ground"]) and a.id not in ["orders", "battle"]))
 	var sig := ""
 	for a in _alerts:
@@ -4186,6 +4210,9 @@ func _room_list() -> Dictionary:
 	var hurt := []
 	for id in Cast.CAST:
 		if Game.cast_wounded(id) and Cast.known(id):
+			hurt.append(Cast.short_of(id).get_slice(" ", Cast.short_of(id).get_slice_count(" ") - 1))
+	for id in Aboard.men():      # (your own men on the beds, red on the map)
+		if _room_with(id) == "medbay" and Comlink.face(id).get("wounded", false):
 			hurt.append(Cast.short_of(id).get_slice(" ", Cast.short_of(id).get_slice_count(" ") - 1))
 	var about := {
 		"war": "Holotable, research, holonet", "cockpit": "Flight deck", "hangar": "Ships, dock, gunship",
@@ -4493,7 +4520,7 @@ func _planet_facts(pid: String) -> void:
 	row.call("Income", "+%d credits every 3 turns" % Game.income_of_world(p), UITheme.GOLD,
 		"World income, every 3 turns" if p.owner != Game.REPUBLIC else "Your income here, every 3 turns. Rises with reputation.")
 	if p.owner == Game.REPUBLIC:
-		row.call("Supplies", "+%d every 3 turns  ·  upkeep: %d/day" % [Game.econ.supply_of(p), Game.econ.upkeep_of(p)], Color("6fd18b"))
+		row.call("Supplies", "+%d/day  ·  upkeep: %d/day" % [Game.econ.supply_of(p) * LogisticsView.STEPS, Game.econ.upkeep_of(p)], Color("6fd18b"))
 		var rv: int = Game.econ.rep(p)
 		row.call("People", "%s (%+d)" % [Game.econ.rep_name(p), rv], LogisticsView._rep_col(rv))
 		if not Game.is_station(pid) and not Prologue.active():
@@ -4558,17 +4585,8 @@ func _force_row(a: Dictionary, foldable: bool, overview := false) -> void:
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
-	var tex: Texture2D = _thumbs.thumb(a.ship) if is_ship else null
-	if tex != null:
-		var tr := TextureRect.new()
-		tr.texture = tex
-		tr.modulate = Color(0.62, 0.95, 1.35)      # a blue hologram of her
-		tr.custom_minimum_size = Vector2(72, 42)
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(tr)
+	if is_ship and _thumbs.holo(a.ship) != null:
+		row.add_child(_thumbs.row_pic(a.ship, Vector2(72, 42)))
 	else:
 		var g := _Glyph.new()
 		g.id = SpaceIcons.ship_glyph(a.ship) if is_ship else "troop_bay"
@@ -4644,7 +4662,7 @@ func _force_dropdown(a: Dictionary) -> void:
 		col.add_child(urgent)
 		_ship_controls(a, urgent)
 	if is_ship:
-		var view := ShipThumbs.spinning(a, Vector2i(256, 112))
+		var view := ShipThumbs.spinning(a, Vector2i(236, 112))      # (any wider and the pane grows when a ship is picked)
 		view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(view)
 	var top := _highest_rank(a)

@@ -121,10 +121,38 @@ static func cards(root: Node3D, top: Vector3, to: Vector3) -> void:
 	var way := Vector3(to.x - top.x, 0, to.z - top.z).normalized()
 	hand.position = top + way * 0.3
 	hand.rotation.y = atan2(way.x, way.z)
-	for k in 5:
-		var card := RoomDressing._box(hand, Vector3(0.06, 0.003, 0.09), Vector3(-0.056 + k * 0.028, 0.001 + k * 0.0032, 0.004 * absf(k - 2.0)), Models.mat(Color("a33a2c") if k % 2 == 0 else Color("963427"), 0.0, 0.7))
-		card.rotation.y = (2 - k) * 0.12
+	lay(hand, fan(5, 0.2))
 	leave(hand, "starrs")
+
+
+## Where the cards of a hand lie, spread `apart` (radians) from one to the next, for
+## whoever sits towards z+.
+static func fan(n: int, apart: float) -> Array:
+	var out := []
+	for k in n:
+		var turn := Basis(Vector3.UP, ((n - 1) / 2.0 - k) * apart)
+		out.append(Transform3D(turn * Basis(Vector3.UP, PI / 2.0), Vector3(0, k * CardTable.STEP, 0.07) + turn * Vector3(0, 0, -0.10)))
+	return out
+
+
+## Cards of the 77th's own pack (CardTable), face down: a Transform3D for each, its
+## long side along x. The ones on the table itself have their soft dark under them.
+static func lay(root: Node3D, at: Array) -> void:
+	var down := at.filter(func(x: Transform3D) -> bool: return x.origin.y < CardTable.STEP * 0.5)
+	for e in [[CardTable._sheet(), CardTable._shade(false), down, 0.0003], [CardTable._card(), CardTable._paper(false), at, CardTable.THICK]]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = e[0]
+		mm.instance_count = (e[2] as Array).size()
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, (e[2][i] as Transform3D).translated(Vector3(0, e[3], 0)))
+			mm.set_instance_color(i, Color.WHITE if e[3] > 0.0005 else Color(0, 0, 0, 0.5))
+		var n := MultiMeshInstance3D.new()
+		n.name = "Cards"
+		n.multimesh = mm
+		n.material_override = e[1]
+		root.add_child(n)
 
 
 ## A shaving mirror with the lieutenant's name on it, and the number Vale has

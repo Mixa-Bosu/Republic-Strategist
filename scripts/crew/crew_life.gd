@@ -123,6 +123,10 @@ const MEN := {
 
 ## The two piles of crates in the hangar, one of them by the gunship's door.
 const PILES := ["the crates", "the crates by the gunship"]
+## The gunship's flank as whoever wipes it has it before him: how many metres
+## ahead of him its skin is, x to his left and u over 1.25 m up: the factors of
+## 1, x, u, x*x, x*u and u*u.
+const FLANK := [0.518, -0.09, 0.52, 0.23, -0.537, 0.426]
 
 ## How a man stands while he talks to somebody or listens. Not gest/idle_happy:
 ## it swings its arms every three seconds and looks like a dance. (And not with
@@ -222,16 +226,18 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 		for s in hangar.get("stops", []):
 			out.append({"name": "reactor %d" % out.size(), "room": "reactor", "deck": "hangar", "at": s.at, "face": s.face, "kind": "console" if s.kind == "console" else "stand"})
 			if s.kind == "work":
-				out[-1].merge({"jobs": ["fix"], "work": s.face})
+				out[-1].merge({"jobs": ["fix"], "work": s.face, "seam": Vector3(0, 0.565, 0.87), "run": 0.015})      # (where a post holds the lower rail)
+		# (what a torch or a cloth is on is just as far ahead of each of them as his
+		# arm reaches: CrewJob has the seam and the skin in his own frame)
 		for e in [
-				["under the gunship", Vector3(0.82, hy, -1.9), Vector3(-1.5, hy, -1.9), ["fix"]],
-				["the gunship's side", Vector3(-4.0, hy, -1.4), Vector3(-1.5, hy, -1.4), ["fix"]],
-				["the end of the fuel cart", Vector3(3.1, hy, -2.33), Vector3(3.1, hy, -3.5), ["hammer"]],
-				["the gunship's cheek", Vector3(0.75, hy, -7.9), Vector3(-1.5, hy, -7.9), ["wipe"]],
-				["the workbench", Vector3(-14.95, hy, 3.4), Vector3(-16.0, hy, 3.4), ["fix"]],
-				[PILES[0], Vector3(11.85, hy, 0.1), Vector3(13.0, hy, 0.1), ["haul"]],
-				[PILES[1], Vector3(1.29, hy, -3.95), Vector3(0.0, hy, -3.95), ["haul"]]]:
-			out.append({"name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": e[2], "kind": "stand", "jobs": e[3], "work": e[2]})
+				["under the gunship", Vector3(0.97, hy, -2.85), Vector3(-1.5, hy, -2.85), ["fix"], {"seam": Vector3(0, 0.43, 0.875)}],      # its door's sill, clear of the hose
+				["the gunship's side", Vector3(-4.1, hy, -1.4), Vector3(-1.5, hy, -1.4), ["fix"], {}],
+				["the end of the fuel cart", Vector3(3.44, hy, -2.08), Vector3(3.44, hy, -3.5), ["hammer"], {"rest": Vector3(0.35, 0.94, 0.64)}],      # at the corner of its hatch that stands up
+				["the gunship's flank", Vector3(0.7, hy, -0.5), Vector3(-1.5, hy, -0.5), ["wipe"], {"skin": FLANK}],
+				["the store cart", Vector3(-14.93, hy, 1.5), Vector3(-16.0, hy, 1.5), ["fix"], {}],
+				[PILES[0], Vector3(11.85, hy, 0.1), Vector3(13.0, hy, 0.1), ["haul"], {}],
+				[PILES[1], Vector3(1.29, hy, -3.95), Vector3(0.0, hy, -3.95), ["haul"], {}]]:
+			out.append({"name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": e[2], "kind": "stand", "jobs": e[3], "work": e[2]}.merged(e[4]))
 		for e in [
 				["gunship nose", Vector3(-1.5, hy, -11.6), Vector3(-1.5, hy, -8)],
 				["gunship door", Vector3(-4.75, hy, -4.5), Vector3(-2, hy, -4.5)],

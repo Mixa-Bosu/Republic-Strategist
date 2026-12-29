@@ -97,7 +97,7 @@ const TOPICS := [
 	["Chime's holonet office", "Reputation and campaigns", [
 		"[b]Open it[/b]\nWar room: F at Chime\nAlso: planet panel, supply desk, Senate number over the map",
 		"[b]Visits[/b]\nMarket walk: free, random result, needs a ship in orbit\nOfficials: supplies\nRelief convoy: no trouble for 1 day\nNext visit, same world: 3 hours later\nEach visit: own cooldown",
-		"[b]Campaigns[/b]\nLength: 1 day, 1 world\nAt once: 2 (3 when Chime is Lance Corporal)\nHearts and minds: reputation +12\nVolunteer drive: +1 supplies every 3 turns\nStay vigilant: no sabotage, protests or rebels",
+		"[b]Campaigns[/b]\nLength: 1 day, 1 world\nAt once: 2 (3 when Chime is Lance Corporal)\nHearts and minds: reputation +12\nVolunteer drive: +48 supplies per day\nStay vigilant: no sabotage, protests or rebels",
 		"[b]Local voice[/b]\nLimit: 1 per world\nEffect: mood settles at Friendly, not Calm",
 		"[b]Neutral worlds[/b]\nBroadcast first. Opinion 30+: half the claim time, better start",
 	]],
@@ -392,11 +392,10 @@ func _ready() -> void:
 	panel.add_child(col)
 	var head := HBoxContainer.new()
 	col.add_child(head)
-	var t := UITheme.label("Help library", 26, UITheme.ORANGE)
-	t.add_theme_font_override("font", UITheme.kfont())
+	var t := UITheme.title("Help library", 28)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
-	head.add_child(UITheme.button("✕", hide))
+	head.add_child(UITheme.key_button("Esc", "Close", hide))
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 16)
@@ -408,7 +407,7 @@ func _ready() -> void:
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 4)
-	ls.add_child(list)
+	UITheme.scroll_into(ls, list)
 	for i in TOPICS.size():
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE

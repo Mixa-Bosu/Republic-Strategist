@@ -101,7 +101,7 @@ func _ready() -> void:
 	_name_list = VBoxContainer.new()
 	_name_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_list.add_theme_constant_override("separation", 4)
-	_names.add_child(_name_list)
+	UITheme.scroll_into(_names, _name_list)
 
 	# ---- every other page
 	_scroll = ScrollContainer.new()
@@ -115,7 +115,7 @@ func _ready() -> void:
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 8)
-	_scroll.add_child(_list)
+	UITheme.scroll_into(_scroll, _list)
 
 	_classes = ClassPage.new()
 	UITheme.fill(_classes)
@@ -269,6 +269,7 @@ func open_trooper(uid: int) -> void:
 			_selected = e.t
 	open("troops")
 	say(_about(_entry(_selected)), "arc")
+	_to_row()
 
 
 func close() -> void:
@@ -542,6 +543,17 @@ func _show_clone(e: Dictionary, tab := "") -> void:
 		_panel.turn_to(tab)
 	open("troops")
 	say(_about(e), "arc")
+	_to_row()
+
+
+## The list scrolls to the clone who is picked: opened from somewhere else he may
+## be far down in it.
+func _to_row() -> void:
+	for i in 2:      # (the rows' places, and _rebuild_roster putting the list back where it was)
+		await get_tree().process_frame
+	var row: Control = _rows.get(int(_selected.get("uid", -1)))
+	if visible and is_instance_valid(row):
+		_names.scroll_vertical = int(row.position.y - (_names.size.y - row.size.y) * 0.5)
 
 
 func _rebuild_memorial() -> void:

@@ -77,13 +77,11 @@ func _ready() -> void:
 	_foot.offset_bottom = -26
 	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_foot)
-	var back := UITheme.icon_button("left", "Not yet", close)
-	back.custom_minimum_size = Vector2(0, 44)
-	_foot.add_child(back)
+	_foot.add_child(UITheme.key_button("Esc", "Not yet", close))
 	_count = UITheme.label("", 16, UITheme.MUTED)
 	_foot.add_child(_count)
 	_go = UITheme.call_to(UITheme.icon_button("up", "Go", _leave))
-	_go.custom_minimum_size = Vector2(150, 44)
+	_go.custom_minimum_size.y = 44
 	_foot.add_child(_go)
 	Sfx.wire_buttons(_foot)
 

@@ -36,6 +36,10 @@ func tick(delta: float) -> void:
 	own.crew.floor_at = you.floor_at if you.floor_at.is_valid() and room._deck == "hub" else Callable()
 	own.walks(delta, you)
 	_light()
+	if room.catwalk.up:
+		room._roam.shade.keep(own.rig, you.pos.y, 0.6)
+	else:
+		room._roam.shade_under(own.rig, CrewLife.room_at(you.pos))
 
 
 ## The rooms have lights of their own (CrewWalk.LIT).

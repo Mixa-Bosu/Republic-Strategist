@@ -207,6 +207,11 @@ static func _fix_materials(file: String, root: Node) -> void:
 				# compatibility renderer): keep some of the shine, not all.
 				m.metallic = minf(m.metallic, 0.35)
 				m.roughness = maxf(m.roughness, 0.5)
+				if file.ends_with("mess_table.glb"):
+					# (its own roughness picture makes a mirror of every seat under a lamp)
+					m.metallic = 0.15
+					m.roughness_texture = null
+					m.roughness = 0.62
 			if m and m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and file.begins_with("plants/"):
 				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 				m.alpha_scissor_threshold = 0.45

@@ -1,5 +1,5 @@
 class_name CastPortrait
-extends SubViewportContainer
+extends SharpView
 ## A view of a story character's 3D model, rendered into a little viewport.
 ## live = keeps animating (dialogue, Story menu: breathing, glancing around);
 ## otherwise it renders once and freezes.
@@ -17,11 +17,9 @@ static func make(char_id: String, px: int, live: bool) -> CastPortrait:
 static func make_sized(char_id: String, px: Vector2i, live: bool, framing := "head") -> CastPortrait:
 	var c := CastPortrait.new()
 	c.id = char_id
-	c.stretch = true
 	c.custom_minimum_size = Vector2(px)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vp := SubViewport.new()
-	vp.size = px
 	c.add_child(vp)
 	var info := Cast.info(char_id)
 	if info.has("droid"):
@@ -34,8 +32,8 @@ static func make_sized(char_id: String, px: Vector2i, live: bool, framing := "he
 		# Render a few frames (the rig settles its pose), then freeze.
 		c.ready.connect(func():
 			await c.get_tree().create_timer(0.35).timeout
-			if is_instance_valid(vp):
-				vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
+			if is_instance_valid(c):      # (the page can be shut by then)
+				c.freeze())
 	return c
 
 
@@ -43,11 +41,9 @@ static func make_sized(char_id: String, px: Vector2i, live: bool, framing := "he
 ## or on, as he really is.
 static func make_look(look: String, px: int) -> CastPortrait:
 	var c := CastPortrait.new()
-	c.stretch = true
 	c.custom_minimum_size = Vector2(px, px)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vp := SubViewport.new()
-	vp.size = Vector2i(px, px)
 	c.add_child(vp)
 	c.rig = stage(vp, look, "head")
 	return c

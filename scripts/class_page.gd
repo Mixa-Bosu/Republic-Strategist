@@ -37,7 +37,7 @@ var _name: Label
 var _foot: VBoxContainer              ## under the name: the button, or how it opens
 var _tiles: HBoxContainer
 var _view: SubViewport
-var _stage: SubViewportContainer
+var _stage: SharpView
 var _rig: TrooperRig
 var _shown := ""                      ## the look on the stage
 var _spin := deg_to_rad(12)
@@ -59,8 +59,7 @@ func _build_stage() -> void:
 	disc.draw.connect(func(): GlassPane.draw_disc(disc, Vector2(_mid(), disc.size.y - 225.0), 140.0, 0.3))     # (as steep as his camera looks: both boots on it)
 	disc.resized.connect(disc.queue_redraw)
 	add_child(disc)
-	_stage = SubViewportContainer.new()
-	_stage.stretch = true
+	_stage = SharpView.new()
 	_stage.set_meta("help", "Drag: turn")
 	_stage.anchor_left = 0.5
 	_stage.anchor_right = 0.5
@@ -171,7 +170,7 @@ func _build_left() -> void:
 	_mine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mine.add_theme_constant_override("h_separation", 8)
 	_mine.add_theme_constant_override("v_separation", 8)
-	sc.add_child(_mine)
+	UITheme.scroll_into(sc, _mine)
 
 
 func _build_right() -> void:
@@ -186,7 +185,7 @@ func _build_right() -> void:
 	_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_side.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_side.add_theme_constant_override("separation", 6)
-	_side_scroll.add_child(_side)
+	UITheme.scroll_into(_side_scroll, _side)
 
 
 func _build_strip() -> void:
