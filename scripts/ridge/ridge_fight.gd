@@ -407,7 +407,7 @@ func new_round() -> float:
 		_say(rook, "All holes. Come home." if not six().is_empty() else "", 0.5)
 		if _shown():
 			Sfx.play("goal_done")
-			b.hud.lesson("Recall: all six men back to the trench. Hole men move on Talk only. Man down: drag him in.")
+			b.hud.lesson("Recall: all six men back to the trench. Hole men move: Talk only. Man down: drag back.")
 	return 0.0
 
 
