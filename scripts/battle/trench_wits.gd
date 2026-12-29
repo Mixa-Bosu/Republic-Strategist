@@ -21,17 +21,23 @@ const ALONG := 14.0           # firing down the length of a trench (they've no c
 const BESIDE := 12.0          # out in the open right beside a trench
 const SLOW := 7.0             # to end up in mud
 const ELBOWS := 9.0           # somebody of his own right beside him in the trench
+const HOLE := 6.0             # a shell hole, for whoever is on his way over
 const GAIN := 2               # who has nobody to shoot at goes at least this much further
+const MUSTER := 2             # rounds droids wait in their trench for the others, to come over together
+const FRONT := 3              # ... for whoever is this much further back, unless somebody is this much ahead
 const OUT := 60.0             # a droideka in a trench
 
 
 ## Has this one a trench to hold? The droids where you come to them, your men
 ## where the droids do, and whoever stands where his mission wants him.
 static func holds(b: Node, u: Dictionary, goals: Array) -> bool:
-	if b.mission == null or not b.trench.has(u.cell) or u.has("bubble_max") or u.get("turret", false):
+	var dug: Trenches = b.trench
+	if b.mission == null or u.has("bubble_max") or u.get("turret", false) or not dug.has(u.cell) and not dug.dents.has(u.cell):
 		return false
 	if not goals.is_empty():
 		return goals.has(u.cell)
+	if not dug.has(u.cell):
+		return false
 	if u.side == Game.CIS:
 		return b.mission.guards and not (b.sight != null and b.sight.closing)
 	return not b.mission.attacking
@@ -83,13 +89,13 @@ static func tile(b: Node, u: Dictionary, foes: Array, field: Dictionary, cones: 
 	var pals: Array = b.alive(u.side).filter(func(p): return not is_same(p, u)).map(func(p): return p.cell)
 	var toward := _next(b, here, field)
 	var worth := {}
+	var odds := {}            # his best shot from there
 	var eyes := {}            # how many of them can hit him there
-	var shots := false
 	for c: Vector2i in ways:
 		u.cell = c
 		var shot: Dictionary = b._best_target(u, foes) if not startled else {"chance": 0, "target": {}}
 		u.cell = here
-		shots = shots or int(shot.chance) > 0
+		odds[c] = int(shot.chance)
 		var near := float(field.get(c, 999))
 		# Whoever can fire at him there: the worst of the cover, and how many they are.
 		var cov := -1
@@ -120,6 +126,8 @@ static func tile(b: Node, u: Dictionary, foes: Array, field: Dictionary, cones: 
 			s += STAY
 		if dug.mud.has(c) and (wheels or not dug.dents.has(c)):
 			s -= SLOW
+		elif dug.dents.has(c) and not stays:
+			s += HOLE
 		if seen and cov < Trenches.DENT_COVER and not dug.has(c) and Trenches.DIRS8.any(func(d): return dug.has(c + d)):
 			s -= BESIDE
 		for p: Vector2i in pals:
@@ -130,16 +138,17 @@ static func tile(b: Node, u: Dictionary, foes: Array, field: Dictionary, cones: 
 				if b.in_cone(w, c):
 					s -= 30.0
 		worth[c] = s + b.mission.taste(u, c)
-	# Nobody to fire at from anywhere he gets to: then he goes on, and does it
-	# from cover to cover.
+	# Nobody worth a shot from here: then he goes on, from cover to cover.
 	var some: Array = worth.keys()
-	if not shots and not stays and not startled:
-		for gain in [GAIN, 1]:
-			var on := some.filter(func(c): return int(field.get(c, 999)) <= int(field.get(here, 999)) - gain)
+	if not stays and not startled and int(odds[here]) < FAIR:
+		if _musters(b, u, field):
+			some = some.filter(func(c): return dug.has(c) != wheels and int(field.get(c, 999)) <= int(field.get(here, 999)))
+		for gain in [GAIN, 1] if some.size() == worth.size() else []:
+			var on := some.filter(func(c): return int(field.get(c, 999)) <= int(field.get(here, 999)) - gain or int(odds[c]) >= FAIR)
 			if not on.is_empty():
 				some = on
 				break
-	elif not shots and stays and u.get("ducks", false):
+	elif stays and u.get("ducks", false) and int(odds.values().max()) <= 0:
 		# Down the trench, out of reach of whoever it is that hits him.
 		for c: Vector2i in some:
 			worth[c] = -100.0 * int(eyes[c]) - float(ways[c]) if dug.has(c) else -INF
@@ -150,6 +159,20 @@ static func tile(b: Node, u: Dictionary, foes: Array, field: Dictionary, cones: 
 			top = worth[c]
 			best = c
 	return best
+
+
+## Droids don't come over one by one: whoever gets to their trench first waits in
+## it for the ones behind him, a round or two.
+static func _musters(b: Node, u: Dictionary, field: Dictionary) -> bool:
+	if u.side != Game.CIS or not Trenches.DIRS8.any(func(d): return b.trench.cells.get(u.cell + d, "") == "theirs"):
+		return false
+	var at := int(field.get(u.cell, 999))
+	var others: Array = b.alive(u.side).filter(func(p): return p.get("awake", true) and not p.get("turret", false) and not p.get("thing", false))
+	if others.any(func(p): return int(field.get(p.cell, 999)) < at - FRONT) or not others.any(func(p): return int(field.get(p.cell, 999)) > at + FRONT):
+		return false
+	if not u.has("mustered"):
+		u.mustered = int(b.round_no)
+	return int(b.round_no) < int(u.mustered) + MUSTER
 
 
 ## A few tiles along the way he is going: whoever turns up comes from there.

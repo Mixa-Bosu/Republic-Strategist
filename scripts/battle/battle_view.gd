@@ -3438,7 +3438,7 @@ func draw_overlay(o: Dictionary) -> void:
 	# The route, blue or yellow, and where it walks into someone's cone.
 	var path: Array = o.get("path", [])
 	if not path.is_empty():
-		var col := yellow if path.size() > mv else blue
+		var col := yellow if int(moves.get(path[-1], path.size())) > mv else blue
 		var prev := Vector2i(-99, -99)
 		for c in path:
 			if prev.x != -99:

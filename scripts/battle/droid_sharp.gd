@@ -19,7 +19,9 @@ static func act(b: Node, u: Dictionary) -> float:
 	if b.sight != null:
 		b.sight.droids_look()
 	# (It gets up from overwatch when its turn begins: Battle._turn_start.)
-	var sure: int = PATIENT if int(u.get("watched", -9)) == int(b.round_no) - 1 else SURE
+	var sure: int = SURE
+	if int(u.get("watched", -9)) == int(b.round_no) - 1:
+		sure = PATIENT if b.trench == null else TrenchWits.FAIR      # (nobody in a trench is a better shot than that)
 	var shot: Dictionary = b._best_target(u, foes(b))
 	if int(shot.chance) >= sure:
 		b._bark(u, "spot", 0.4)
@@ -96,6 +98,15 @@ static func nest(b: Node, u: Dictionary, way: Dictionary) -> Vector2i:
 	var all := 0.0
 	for c in way:
 		all += float(way[c])
+	# (Coming at your trench with nobody worth a shot, it goes along with the others.)
+	if b.trench != null and b.mission != null and not b.mission.guards and int(b._best_target(u, men).chance) < TrenchWits.FAIR:
+		var goals: Array = b.mission.pull(u)
+		var on: Dictionary = b._walk_field(goals if not goals.is_empty() else b.mission.map.get("start", []))
+		for c in options.keys():
+			if c != u.cell and int(on.get(c, 999)) > int(on.get(u.cell, 999)) - TrenchWits.GAIN:
+				options.erase(c)
+		if options.size() > 1:
+			options.erase(u.cell)
 	var best: Vector2i = u.cell
 	var top := -INF
 	b._los.clear()
@@ -116,7 +127,10 @@ static func nest(b: Node, u: Dictionary, way: Dictionary) -> Vector2i:
 			s -= absf(near - BEST) * 1.5 + (25.0 if near < CLOSE else 0.0)
 		else:
 			# Nobody in sight: with its back to something, and something in front.
-			s += 0.25 * float(b.DIRS4.map(func(d): return b.cover_at(c + d)).max())
+			var back: int = b.DIRS4.map(func(d): return b.cover_at(c + d)).max()
+			if b.trench != null and (b.trench.has(c) or b.trench.dents.has(c)):
+				back = maxi(back, Trenches.COVER if b.trench.has(c) else Trenches.DENT_COVER)
+			s += 0.25 * back
 		for w in cones:
 			if b.in_cone(w, c):
 				s -= 30.0
