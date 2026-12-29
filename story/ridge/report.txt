@@ -56,7 +56,7 @@ Rook: What does it say on them?
 [wait 1.5]
 Vale: "Closed."
 [wait 0.7]
-[cam war_low]
+[cam ridge_out]
 [wait 0.5]
 [look rook off]
 [walk rook side_door]

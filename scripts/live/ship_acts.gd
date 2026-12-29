@@ -270,6 +270,9 @@ func _grip(what: String, how: String, s := "r", turned := false) -> Array:
 	if what == "lunch":
 		shape = "beside"
 	x.origin = HoldHand.lies(shape, size, s)
+	if what == "paper":                # (one sheet hides no fingers in it: it lies on them, further out, sloped as they are)
+		x.origin += Vector3(0, 0.018, 0.036)
+		return [shape, 0.018, Transform3D(Basis(Vector3.RIGHT, -0.13) * x.basis, x.origin), 0.0]
 	if what == "permits":
 		x.origin.z -= 0.03
 	return [shape, size.y, x, 0.0]

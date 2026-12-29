@@ -16,6 +16,7 @@ const PAGE := Vector2(0.196, 0.271)
 const RESTS := 0.16                         # how far a leaf that lies open comes up (VetAboardThings.fold)
 const FLIP := 0.95                          # seconds a page takes from one side to the other
 const ELBOW := Vector3(0.75, -0.75, -0.15)
+const LIFTED := Vector3(0.95, -0.38, -0.10)  # ... and while his arm is over the folder
 
 var acts: ShipActs
 var id := ""
@@ -103,6 +104,14 @@ func _me() -> LiveMan:
 	return acts.man(id)
 
 
+## Where his right hand goes round the folder's edge, not up through it: out from
+## under it, and in over the page. y: how far above the page.
+func _beside(n: Node3D, y: float) -> Array:
+	var x := _me().rig.global_transform.affine_inverse() * (n.get_node("Right") as Node3D).global_transform
+	var b := x.basis.orthonormalized()
+	return [x * Vector3(PAGE.x + 0.065, y, 0.080), (b * Vector3(-0.72, -0.10, -0.68)).normalized(), (b * Vector3(-0.15, -0.98, 0.0)).normalized(), 0.15]
+
+
 ## A page over to the left, by its lower corner.
 func turn() -> void:
 	var n := _folder()
@@ -123,8 +132,12 @@ func turn() -> void:
 		var palm := (b * Vector3(-0.25, -0.97, 0.0)).slerp(b * Vector3(-0.30, -0.92, -0.25), over)
 		return [x * Vector3(PAGE.x - 0.012, 0.014, 0.075), (b * Vector3(-0.62, -0.18, -0.76)).normalized(), palm.normalized(), 0.18]
 	h.grips("r")
-	h.to("r", "leaf", corner, 0.42, ELBOW)
-	await acts.wait(0.45)
+	h.to("r", "leaf_out", _beside.bind(n, -0.005), 0.30, LIFTED)
+	await acts.wait(0.28)
+	if not is_instance_valid(leaf):
+		return
+	h.to("r", "leaf", corner, 0.30, LIFTED)
+	await acts.wait(0.32)
 	if not is_instance_valid(leaf):
 		return
 	Sfx.play_from("broom_sweep_1", acts.place, leaf.global_position, -24.0, 0.1, 1.9)
@@ -136,9 +149,9 @@ func turn() -> void:
 		var u := TrooperRig.ease((acts.t - began) / FLIP)
 		leaf.basis = Basis(Vector3.BACK, u * (PI - 2.0 * RESTS))
 		at.u = u
-		if u > 0.55 and not gone:
+		if u > 0.62 and not gone:
 			gone = true
-			acts.holds(id, "read")          # (it falls over by itself, and his hand goes back under)
+			h.to("r", "leaf_off", _beside.bind(n, 0.045), 0.38, LIFTED)          # (it falls over by itself)
 		await acts.ticked
 	# The one that was turned lies on the left now, face down; the next is on top.
 	var page := int(n.get_meta("page")) + 1
@@ -153,6 +166,7 @@ func turn() -> void:
 	(leaf.get_node("Page") as MeshInstance3D).material_override = _look("fix_a" if page == 1 else "fix_b")
 	(n.get_node("Right/Page") as MeshInstance3D).material_override = _look("fix_b")
 	LiveStage.show_up(n)
+	acts.holds(id, "read")
 	_busy = false
 	acts.place.done.emit("leaf")
 
@@ -169,14 +183,18 @@ func cross(what: String) -> void:
 	var h := ShipHands.of(m)
 	var leaf := n.get_node("Right/Leaf") as Node3D
 	var lines := RidgePage.crosses(3 if what == "rook" else 2)
+	h.grips("r")
 	if _pencil == null:
+		h.to("r", "pencil_out", _beside.bind(n, 0.03), 0.32, LIFTED)
+		await acts.wait(0.32)
+		if not is_instance_valid(leaf) or not is_instance_valid(m.rig):
+			return
 		_pencil = ShipSat.make_pencil()
 		acts.place.add_child(_pencil)
 		LiveStage.show_up(_pencil)
 		h.keep(_pencil, func() -> Transform3D: return _held(h, leaf))
 	_pencil.visible = true
 	h.pen["r"] = 1.0
-	h.grips("r")
 	_nib = spot((lines[0] as PackedVector2Array)[0], 0.03)
 	h.to("r", "pencil", func() -> Array:
 		var x := m.rig.global_transform.affine_inverse() * leaf.global_transform
@@ -242,13 +260,20 @@ func _held(h: ShipHands, leaf: Node3D) -> Transform3D:
 	return PenHand.along(tip, held * Vector3(0, 0.07, 0) - tip)
 
 
-## He puts the pencil away.
+## He puts the pencil away, and his hand back under the folder.
 func stop() -> void:
 	var m := _me()
+	var n := _folder()
 	if m != null and _pencil != null:
 		var h := ShipHands.of(m)
+		h.to("r", "pencil_off", _beside.bind(n, 0.03), 0.35, LIFTED)
+		await acts.wait(0.35)
+		if not is_instance_valid(_pencil) or not is_instance_valid(m.rig):
+			return
 		h.pen.erase("r")
 		h.drop(_pencil)
 		_pencil.queue_free()
 		_pencil = null
 		h.lean = 0.0
+		if _folder() != null:
+			acts.holds(id, "read")

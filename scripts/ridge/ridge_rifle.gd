@@ -121,8 +121,8 @@ func _tick(delta: float) -> void:
 	gun.global_transform = _x
 	if _wipes:
 		# (long strokes, now and then a short one, and he moves on along it)
-		_rub = lerpf(WIPES.x, WIPES.y, 0.5 + 0.5 * sin(_t * 0.31 + 0.6)) + sin(_t * 2.7) * (0.085 + 0.03 * sin(_t * 0.8))
-		_rub = clampf(_rub, WIPES.x - 0.02, WIPES.y + 0.04)
+		var way := lerpf(WIPES.x, WIPES.y, 0.5 + 0.5 * sin(_t * 0.31 + 0.6)) + sin(_t * 2.7) * (0.085 + 0.03 * sin(_t * 0.8))
+		_rub = move_toward(_rub, clampf(way, WIPES.x - 0.02, WIPES.y + 0.04), delta * 0.55)
 
 
 func _goes(to: Callable, secs: float, arc := 0.0) -> void:

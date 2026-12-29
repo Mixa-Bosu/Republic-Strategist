@@ -8,8 +8,8 @@ extends RefCounted
 ##   [do lamp on|off|still]   a small amber lamp on Chime's console, that wants an answer
 
 const WORDS := ["rifle", "leaf", "cross", "five", "nods", "lamp"]
-const LAMP := Vector3(-0.617, 1.000, -0.555)
-const LAMP_COL := Color("ffb347")
+const LAMP := Vector3(-0.390, 0.999, -0.733)
+const LAMP_COL := Color("ff9a33")
 const SLEEPS := [Vector2(3.0, 32.0), Vector2(0.45, -30.0), Vector2(1.1, 6.0), Vector2(3.4, 30.0)]     # seconds, and how much further his head goes down in them
 
 var acts: ShipActs
@@ -89,8 +89,8 @@ func _tick(delta: float) -> void:
 	if _light != null:
 		# (on for a moment, and a long nothing)
 		var k := 1.0 if not _blinks else smoothstep(0.0, 0.06, fposmod(_t, 1.7)) * smoothstep(0.62, 0.40, fposmod(_t, 1.7))
-		_glass.emission_energy_multiplier = 0.12 + 3.4 * k
-		_light.light_energy = 1.5 * k
+		_glass.emission_energy_multiplier = 0.10 + 1.5 * k
+		_light.light_energy = 1.1 * k
 
 
 ## The lamp of a line that wants an answer.
