@@ -997,7 +997,7 @@ func get_up(lie: Dictionary) -> float:
 
 const LYING := 0.08
 ## How far a man gets from where he lay while he gets up (metres, his own space).
-const RISE_WAY := {"rescue/up_from_back": Vector3(0.1, 0, 0.76), "rescue/up_from_front": Vector3(0, 0, -0.88)}
+const RISE_WAY := {"rescue/up_from_back": Vector3(0.14, 0, 0.72), "rescue/up_from_front": Vector3(-0.1, 0, -1.03)}
 
 
 ## Up from the ground. The clip takes him a step away from where he lay: the
@@ -1009,23 +1009,33 @@ func _rise(clip: String, blend: float) -> float:
 	var time: float = (me._player.current_animation_length - 0.35) / UP_SPEED
 	var from := node.position
 	var way: Vector3 = RISE_WAY[clip]
+	# (When he is done with the clip his figure goes back over the ring in the
+	# same moment, and his body doesn't notice: BodyLayer.goes_home.)
+	var on_way := [false]
 	var tw := view._tw()
 	tw.tween_method(func(k: float):
-		if done or not flat:
+		if done or not flat or on_way[0] and not me.body.goes_home:
 			return
 		var on := way * smoothstep(0.2, 0.9, k)
 		var p := from + Basis(Vector3.UP, _yaw) * on
-		node.position = Vector3(p.x, view.ground_height(p.x, p.z), p.z)
-		rig.position = Vector3(-on.x, rig.position.y, -on.z), 0.0, 1.0, time)
+		node.position = Vector3(p.x, view._even_height(p, way.normalized().rotated(Vector3.UP, _yaw) * 0.35), p.z)
+		rig.position = Vector3(-on.x, rig.position.y, -on.z)
+		if k > 0.15 and not on_way[0] and me.body != null:
+			on_way[0] = true
+			me.body.goes_home = true, 0.0, 1.0, time)
 	tw.tween_callback(func():
 		if flat and not done:
 			flat = false
 			held = false
 			settle())
 	var last := [Vector3.ZERO]
-	tw.tween_callback(func(): last[0] = rig.position * Vector3(1, 0, 1))
+	tw.tween_interval(0.4)
+	tw.tween_callback(func():
+		if me.body != null:
+			me.body.goes_home = false
+		last[0] = rig.position * Vector3(1, 0, 1))
 	tw.tween_method(func(k: float):
-		if not done:
+		if not done and (last[0] as Vector3).length() > 0.001:
 			rig.position = (last[0] as Vector3) * k + Vector3(0, rig.position.y, 0), 1.0, 0.0, 0.2)
 	return time
 

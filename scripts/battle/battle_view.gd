@@ -2659,6 +2659,7 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 	for c in path:
 		pts.append(cell_pos(c))
 	pts[0] = (mv.node as Node3D).position
+	at_rest(mv)
 	if f == null or not f.clone or not (mv.rig is TrooperRig) or (mv.rig as TrooperRig).body == null:
 		(mv.node as Node3D).position = pts[-2]
 		return move_unit(u, path.slice(1), 0.0)
@@ -2690,15 +2691,17 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 	var lead := f._shift(first, a1 + PI, 0.35 + 0.3 * ((v.node as Node3D).position - first).length(), false)
 	f.stance = {"kind": Fighter.OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": first, "yaw": a1 + PI, "wall": false}
 	var grip := 0.85
-	var limp := {"at": hips0, "head": a0, "w": 0.0 if old == null else 1.0, "lift": 0.0, "slope": 0.0, "sway": 0.0}
-	tr.body.limp = limp
+	var sway0: float = 0.0 if old == null else float(old.sway)
+	var limp := {"at": hips0, "head": a0, "w": 1.0, "lift": 0.0, "slope": 0.0, "sway": sway0}
+	tr.body.laid_out(limp, 0.8)
 	var mine: BodyLayer = r.body
 	var lay := func(at: Vector3, a: float):           # his hips there, his head that way
 		var d := Vector3(sin(a), 0, cos(a)) * 0.6
-		at.y = ground_height(at.x, at.z)
+		at.y = _even_height(at, d)
 		limp.at = at
 		limp.head = a
-		limp.slope = atan2(ground_height(at.x + d.x, at.z + d.z) - ground_height(at.x - d.x, at.z - d.z), 1.2)
+		var tilt := clampf(atan2(ground_height(at.x + d.x, at.z + d.z) - ground_height(at.x - d.x, at.z - d.z), 1.2), -0.5, 0.5)
+		limp.slope = lerpf(limp.slope, tilt, 1.0 - exp(-7.0 * get_process_delta_time()))
 		f.eyes_on = at + Vector3(0, 0.3, 0)
 	var hold := func(w: float):                       # his hands on him
 		var p: Array = tr.body.pits()
@@ -2720,19 +2723,20 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 		hold.call(1.0)
 		mn.position = limp.at
 		var q := at + Vector3(sin(a), 0, cos(a)) * DRAG_REACH
-		q.y = ground_height(q.x, q.z)
+		q.y = _even_height(q, Vector3(sin(a), 0, cos(a)) * 0.35)
 		v.node.position = q
 		f._yaw = a + PI
 		v.node.rotation.y = f._yaw
 		f.stance.pos = q
 		f.stance.yaw = f._yaw
 	var ring0: Vector3 = mn.position
+	lead = maxf(lead, 0.45 + 0.3 * absf(angle_difference(a0, a1)))     # (nobody is spun round in a flash)
 	var tw := _tw()
 	# (On his back first, while the other one is on his way over.)
 	tw.tween_method(func(k: float):
-		limp.w = maxf(limp.w, k)
+		limp.sway = sway0 * (1.0 - k)
 		mn.position = ring0.lerp(hips0, k)
-		lay.call(hips0, lerp_angle(a0, a1, k)), 0.0, 1.0, maxf(lead, 0.45)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		lay.call(hips0, lerp_angle(a0, a1, k)), 0.0, 1.0, lead).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(func():
 		mine.look_down = 62.0
 		r.gesture("rescue/drag_man", 0.35, DRAG_STEPS, 0.0, (grip + pull) * DRAG_STEPS))
@@ -2758,10 +2762,19 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 		r.end_gesture()
 		f.settle())
 	tw.tween_method(func(k: float): r.puts_away(k), 1.0, 0.0, 0.35)
-	lead = maxf(lead, 0.45)
 	grunt(u, "heave", 0.0, lead + 0.2)
 	grunt(m, "groan", 0.0, lead + 0.9)
 	return lead + grip + pull + 0.8
+
+
+## How high the ground is from `reach` behind him to `reach` ahead of him, all in
+## all: a doorstep on the way is a slope to whoever is dragged over it.
+func _even_height(at: Vector3, reach: Vector3) -> float:
+	var sum := 0.0
+	for i in 9:
+		var p := at + reach * (i / 4.0 - 1.0)
+		sum += ground_height(p.x, p.z)
+	return sum / 9.0
 
 
 ## A medkit: he goes down beside the man (or sees to himself), a hand on the
@@ -2794,6 +2807,7 @@ func v_of(u: Dictionary) -> Node3D:
 ## How a man on the ground lies: {hips: on the ground, head: which way it
 ## lies (radians), back: on his back}. {} if he has no skeleton to tell by.
 func lies(u: Dictionary) -> Dictionary:
+	at_rest(_units[u.t.uid])
 	var tr := _units[u.t.uid].rig as TrooperRig
 	if tr == null or not tr.is_animated():
 		return {}
@@ -2811,6 +2825,7 @@ func tend(u: Dictionary, down: Dictionary) -> float:
 	if f == null:
 		return 0.4
 	var mv: Dictionary = _units[down.t.uid]
+	at_rest(mv)
 	var at: Vector3 = mv.node.position + Vector3(0, 0.3, 0)
 	var spot = null
 	if mv.rig is TrooperRig and (mv.rig as TrooperRig).is_animated():
@@ -2991,7 +3006,10 @@ func gesture(u: Dictionary, clip: String, speed := 1.0) -> void:
 		(v.rig as TrooperRig).gesture(clip, 0.15, speed)
 
 
-## push: the way he is thrown (metres a second); blown: by an explosion.
+## push: the way he is thrown (metres a second); blown: by an explosion. A bolt
+## and he goes limp, whoever he is (Ragdoll); an explosion throws a man and blows
+## a droid to bits (DroidWreck). (Casper, Dec 28: "Clones and droids "B" option
+## but the droids blow to bits if you use explosives".)
 func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 	var v: Dictionary = _units[u.t.uid]
 	if v.get("fallen", false):
@@ -3005,8 +3023,10 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 	v.rig.state = TrooperRig.IDLE
 	if v.has("fighter"):
 		(v.fighter as Fighter).fall()
-	if not v.rig is TurretRig:
-		if u.t.get("droid", false):
+	var droid: bool = u.t.get("droid", false)
+	var limp: bool = Ragdoll.can(v.rig) and not (droid and blown)
+	if not v.rig is TurretRig and not limp:
+		if droid:
 			Sfx.play_at("droid_break_deck" if on_metal(v.node.position) else "droid_break", v.node)
 		else:
 			after(0.45, func(): Sfx.play_at("body_fall", v.node))      # (as he gets to the ground)
@@ -3025,13 +3045,19 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 		fx.explosion(v.node.position + Vector3(0, 0.6, 0), 0.7)
 		fx.smoulder(v.node, 12.0)
 		return
-	if push == Vector3.ZERO:
+	var off := push == Vector3.ZERO and droid      # (nobody shot it: it is switched off, and folds up where it stands)
+	if off and limp:
+		push = Vector3(randf_range(-0.7, 0.7), 0.0, randf_range(-0.7, 0.7))
+	elif push == Vector3.ZERO:
 		push = -(v.node as Node3D).global_transform.basis.z * 1.6 + Vector3(0, 0.6, 0)
 	if v.rig is RadioRig:
 		(v.rig as RadioRig).call_cut(true)
 		Sfx.play_at("droid_radio_cut", v.node, -2.0)
 	if v.rig is BladeRig:
 		(v.rig as BladeRig).drop(_fx, push, ground_height((v.node as Node3D).position.x, (v.node as Node3D).position.z))
+	if limp:
+		_goes_limp(u, v, push, blown, off)
+		return
 	# A droid comes to pieces, and the pieces stay on the field (v0.61).
 	if v.rig is DroidRig and (v.rig as DroidRig).body != null:
 		var wreck := DroidWreck.from_rig(v.rig, _fx, push, blown, ground_height)
@@ -3050,9 +3076,9 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 			after(0.55, func(): fx.puff((v.node as Node3D).position + Vector3(0, 0.1, 0), 5, Color(fx.dust.lightened(0.1), 0.5), 0.9, 0.7))
 			return
 	# One of yours stays where he fell: he may be bleeding out (battle.gd's u.down).
-	var stays: bool = u.side == Game.REPUBLIC and not u.t.get("droid", false)
+	var stays: bool = u.side == Game.REPUBLIC and not droid
 	var tw := _tw().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	if (v.rig is TrooperRig and (v.rig as TrooperRig).play_death(_death_way(v.node, push) if prism == null else prism.way_down(v.node, push))) or (v.rig is DroidRig and (v.rig as DroidRig).play_death()):
+	if (v.rig is TrooperRig and (v.rig as TrooperRig).play_death(_death_way(v.node, push))) or (v.rig is DroidRig and (v.rig as DroidRig).play_death()):
 		if stays:
 			tw.tween_interval(1.4)
 			tw.tween_callback(func(): v.lying = true; update_down(u))
@@ -3066,6 +3092,74 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 			return
 		tw.tween_interval(2.5)
 	tw.tween_property(v.rig, "position:y", -0.6, 1.2)
+
+
+## From here on nobody holds him up. off: a droid nobody shot, only switched off.
+func _goes_limp(u: Dictionary, v: Dictionary, push: Vector3, blown: bool, off: bool) -> void:
+	var node: Node3D = v.node
+	var droid: bool = u.t.get("droid", false)
+	if v.rig is RadioRig:
+		(v.rig as RadioRig).hangs_up()
+	var rag := Ragdoll.fall(v.rig, push, func(p: Vector2) -> float: return ground_height(p.x, p.y), solid, blown)
+	v.rag = rag
+	rag.into = _fx
+	rag.follow = node                          # (the ring, the tag and whoever looks for him go along)
+	rag.keeps_near()
+	rag.slides_off = not droid
+	for o: Dictionary in _units.values():
+		if o != v and o.has("fighter") and not o.get("fallen", false) and (o.node as Node3D).visible and (o.node as Node3D).global_position.distance_to(node.global_position) < 3.4:
+			rag.stands((o.node as Node3D).global_position, 1.75 * (o.fighter as Fighter).tall())
+	rag.landed.connect(func(at: Vector3, fast: float) -> void:
+		var hard := on_metal(at)
+		if droid:
+			Sfx.play_from("droid_break_deck" if hard else "droid_break", _fx, at, clampf(-13.0 + fast * 2.0, -12.0, -4.0), 0.1)
+		else:
+			Sfx.play_from("body_fall", _fx, at, clampf(-9.0 + fast * 2.5, -9.0, 0.0), 0.08)
+		if not hard:
+			fx.puff(at, 4, Color(fx.dust.lightened(0.1), 0.45), 0.7, 0.6))
+	if droid:
+		var at := hit_place(u)
+		if not off:
+			Sfx.play_at("droid_break_deck", node, -6.0)
+			fx.sparks(at, push.normalized(), 22, Color(1.0, 0.75, 0.35), 1.3)
+			fx.puff(at, 4, Color(0.12, 0.12, 0.12, 0.6), 0.6, 1.0, 1.1)
+			var smoke := Node3D.new()
+			smoke.position.y = 0.25
+			node.add_child(smoke)
+			fx.smoulder(smoke, randf_range(5.0, 9.0))
+		fx.crackle(at, 4, 0.6)
+		rag.rested.connect(func(): (v.rig as Node3D).process_mode = Node.PROCESS_MODE_DISABLED)
+		return
+	# One of yours stays where he fell: he may be bleeding out (battle.gd's u.down).
+	var tw := _tw()
+	if u.side == Game.REPUBLIC:
+		tw.tween_interval(1.4)
+		tw.tween_callback(func():
+			v.lying = true
+			update_down(u))
+		return
+	tw.tween_interval(3.6)
+	tw.tween_callback(_sinks_in.bind(v))
+
+
+## Still falling or not: that is how he lies, and somebody can see to him, take
+## hold of him or help him up.
+func at_rest(v: Dictionary) -> void:
+	var rag = v.get("rag")
+	if is_instance_valid(rag):
+		(rag as Ragdoll).rest()
+
+
+## The ground takes him, and what fell out of his hands.
+func _sinks_in(v: Dictionary) -> void:
+	at_rest(v)
+	var tw := _tw().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(v.rig, "position:y", -0.8, 1.4)
+	var rag = v.get("rag")
+	if is_instance_valid(rag):
+		for n: Node3D in (rag as Ragdoll).dropped:
+			if is_instance_valid(n) and not n is BoneAttachment3D:
+				tw.tween_property(n, "position:y", n.position.y - 0.4, 1.2)
 
 
 ## Which way he goes down: away from what hit him.
@@ -3096,7 +3190,7 @@ func update_down(u: Dictionary) -> void:
 		label.visible = false
 		ring.visible = false
 		_float_text(v.node.position + Vector3(0, 1.4, 0), "KIA", Color("ff6060"))
-		_tw().tween_property(v.rig, "position:y", -0.6, 1.4).set_delay(0.8)
+		after(0.8, _sinks_in.bind(v))
 		return
 	label.visible = true
 	ring.visible = true

@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.233 (Dec 28): Men and droids go limp when they fall
+Casper: "Clones and droids "B" option but the droids blow to bits if you use explosives".
+
+- **Clones go limp** where they're hit, in every ground battle. Shot on the run, he goes on falling the way he was running. On a slope he lies along it, against a rock he leans on it. A grenade throws him.
+  - His rifle drops out of his hands and lands beside him. It vanished before.
+  - If he falls over a barrier he slides off it, so a medic can reach him.
+- **Droids go limp from blasters** and lie there smoking. **Explosives still blow them to bits:** grenades, rockets, tanks, shells from the air.
+- **Medic, dragging and getting up** go from however he lies. He was turned into one fixed pose first. When he's saved he gets up from there, and his feet no longer slide at the end.
+- Fixed: a clone who was saved stood up straight for one frame before he got up.
+- Ten droids falling in the same moment cost under 1 ms a frame.
+
 ## v0.232 (Dec 28): Your ship, her cockpit, the droid hangar, and a Picture setting
 The four bigger ones from the same list ("Animations/Assets not looking smooth, blending in or overall looking low effort"). Casper saw the pictures first and picked "All four".
 

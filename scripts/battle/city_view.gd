@@ -541,6 +541,11 @@ func blow_bridge(hits: Array) -> float:
 				continue
 			if is_instance_valid(v.label):
 				(v.label as Node3D).hide()
+			view.at_rest(v)
+			if is_instance_valid(v.get("rag")):
+				for n: Node3D in (v.rag as Ragdoll).dropped:
+					if is_instance_valid(n) and not n is BoneAttachment3D:
+						_sink(n, randf_range(0.0, 0.25))
 			var wreck = v.get("wreck")
 			_sink(wreck if is_instance_valid(wreck) else v.node, randf_range(0.0, 0.25)))
 	for i in _spans.size():
@@ -585,6 +590,16 @@ func _drown(u: Dictionary) -> void:
 		return
 	view.after(0.35, func():
 		if not is_instance_valid(v.node):
+			return
+		var rag = v.get("rag")
+		if is_instance_valid(rag):
+			# (Limp, he falls by himself once there is nothing under him.)
+			(rag as Ragdoll).falls_through()
+			view.after(0.75, func():
+				if is_instance_valid(v.node):
+					splash(Vector3(v.node.position.x, WATER, v.node.position.z), 0.6)
+					v.node.hide()
+					(rag as Ragdoll).clear_up())
 			return
 		var tw: Tween = v.node.create_tween()
 		tw.tween_property(v.node, "position:y", WATER - 1.6, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

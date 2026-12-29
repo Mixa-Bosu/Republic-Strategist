@@ -686,6 +686,9 @@ func _where(v: Dictionary) -> Vector3:
 	var wreck = v.get("wreck")
 	if wreck != null and is_instance_valid(wreck) and is_instance_valid(wreck.body()):
 		return (wreck.body() as Node3D).global_position + Vector3(0, 0.45, 0)
+	var rag = v.get("rag")
+	if is_instance_valid(rag):
+		return (rag as Ragdoll).middle() + Vector3(0, 0.25, 0)
 	return (v.node as Node3D).global_position + Vector3(0, 1.0, 0) if is_instance_valid(v.node) else _to.look
 
 
