@@ -167,6 +167,7 @@ const TOPICS := [
 		"[b]Unaware droids[/b]\nRed dashed line: would see you on that tile\nThey wake up: sight, shots nearby, hits, explosions",
 		"[b]Alerted droids[/b]\nAlways: their attack, landing zone defence, enemy orbit, world lost before\nSometimes: word got out\nShown on: landing screen",
 		"[b]Night[/b]\nFrom: battle 4\nSight: about a third less\nLamps and flares: visible as by day, +10 to be hit\nTarget not visible to the shooter: -15\nLamps off: interact, shoot (9 tiles), terminal, explosions\nFlares: 1 per clone, 5x5 tiles, 2 turns",
+		"[b]Fog[/b]\nWhere: Mimban, every day\nSight: 8 tiles instead of 10\nTarget not visible to the shooter: -10\nThick fog: 6 tiles, -15",
 		"[b]Storms[/b]\nSight, hearing: reduced. High ground: no sight bonus\nSand, snow, ash: -15 aim past 5 tiles\nThunder: every 3rd round everything is visible",
 		"[b]Distress call[/b]\n1 droid with a radio, shown on the landing screen\nCall time: 2 turns\nStop it: any hit, stun, Blackout, terminal\nIf it gets through: more droids, red arrows",
 		"[b]Prisoners[/b]\nObjective: free prisoner, extract detachment. Prisoner not out: mission lost\nHow: breach the cell, free him, bring him to the LAAT\nOptional: neutralise all hostiles, +60 credits\nArea clear, prisoner still locked up: enemy reinforcements in 4 to 6 rounds, shown at the top\nFall back button: mission lost, prisoner stays in his cell. Next mission there: get him out",
