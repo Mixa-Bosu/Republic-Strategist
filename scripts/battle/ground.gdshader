@@ -286,10 +286,10 @@ void fragment() {
 			float hz = noise2((p + e.yx) * 2.7) * 0.6 + noise2((p + e.yx) * 6.7) * 0.4 - h;
 			h += (dot(a, vec3(0.333)) - 0.25) * 0.5;
 			pool = smoothstep(0.47, 0.40, h) * smoothstep(0.50, 0.75, m);
-			vec3 pulp = grade(a, vec3(0.80, 0.62, 0.46), 0.1) * (0.34 + 0.55 * h) * albedo_scale;
+			vec3 pulp = grade(a, vec3(0.82, 0.71, 0.54), 0.5) * (0.30 + 0.60 * h) * albedo_scale;
 			pulp *= 1.0 - 0.45 * smoothstep(0.52, 0.45, h) * (1.0 - pool);          // (wet through round the water)
-			alb = mix(alb, mix(pulp, vec3(0.045, 0.034, 0.023), pool), bog);
-			vec2 lumps = vec2(-hx, hz) * 1.7 + n * 0.4;
+			alb = mix(alb, mix(pulp, vec3(0.040, 0.034, 0.026), pool), bog);
+			vec2 lumps = vec2(-hx, hz) * 1.35 + n * 0.75;
 			nrm = mix(nrm, vec3(0.5 + lumps * (1.0 - pool), 1.0), bog);
 			rough = mix(rough, mix(0.58, 0.08, pool), bog);
 		}

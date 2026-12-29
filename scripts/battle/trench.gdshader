@@ -57,5 +57,5 @@ void fragment() {
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = depth;
 	// (light off the fog finds its way down between the walls)
-	EMISSION = ALBEDO * 0.16;
+	EMISSION = ALBEDO * 0.4;
 }

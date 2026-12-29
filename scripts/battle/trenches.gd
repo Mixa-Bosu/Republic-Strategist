@@ -58,11 +58,12 @@ func delta(x: float, z: float) -> float:
 	for h in holes:
 		var t := Vector2(x, z).distance_to(h.at) / float(h.r)
 		if t < 1.5:
-			# (never a clean circle)
+			# (never a clean circle, but it has run out by here)
+			var some := 1.0 - smoothstep(1.2, 1.5, t)
 			t *= 1.0 + 0.95 * _rough.get_noise_2d(x * 0.55 + 50.0, z * 0.55)
 			if t < 1.0:
-				out -= float(h.deep) * pow(1.0 - t * t, 1.5)
-			out += 0.13 * exp(-pow((t - 1.08) / 0.17, 2.0)) * float(h.r) / 1.6
+				out -= float(h.deep) * pow(1.0 - t * t, 1.5) * some
+			out += 0.13 * exp(-pow((t - 1.08) / 0.17, 2.0)) * float(h.r) / 1.6 * some
 	var c := tile(x, z)
 	if cells.has(c):
 		return -DEEP + 0.035 * _rough.get_noise_2d(x * 2.0, z * 2.0)

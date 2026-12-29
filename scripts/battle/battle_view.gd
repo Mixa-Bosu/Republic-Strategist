@@ -1687,11 +1687,15 @@ func footing(x: float, z: float) -> float:
 	var dug := trenches()
 	if dug == null:
 		return h
-	var c := dug.tile(x, z)
-	if dug.dents.has(c) or Trenches.DIRS8.any(func(d): return dug.dents.has(c + d)):
+	var hole := 0.0
+	if not dug.has(dug.tile(x, z)):
+		for o in dug.holes:
+			hole = maxf(hole, 1.0 - smoothstep(1.2, 1.5, Vector2(x, z).distance_to(o.at) / float(o.r)))
+	if hole > 0.0:
+		var about := h
 		for d: Vector2i in Trenches.DIRS4:
-			h += ground_height(x + d.x * 0.32, z + d.y * 0.32)
-		h /= 5.0
+			about += lid(x + d.x * 0.32, z + d.y * 0.32)
+		h = lerpf(h, about / 5.0, hole)
 	return h - TrenchView.soft(dug, x, z) * SINKS
 
 

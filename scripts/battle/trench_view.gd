@@ -15,6 +15,7 @@ const TOPS := {"bags_a": 0.27, "bags_b": 0.27, "bags_c": 0.17, "bags_d": 0.28, "
 const SUNK := {"bags_a": 0.02, "bags_b": 0.03, "bags_c": -0.02, "bags_d": 0.13}
 const BOARDS := 0.14        # how far the boards stand into the trench
 const DUCKS := ["duck_a", "duck_a", "duck_b", "duck_c"]
+const TRODDEN := 0.34       # the wire men run over is this flat (beyond the field it stands)
 const FIELD_WATER := -0.1   # the puddles stand this high
 ## surface of the kit -> its picture, and how it takes the light
 const SKINS := {
@@ -259,7 +260,8 @@ func build(dug: Trenches, land: Callable, rng: RandomNumberGenerator, taken: Cal
 	add_child(_water())
 
 
-## Wire a few metres out in front of each line, with gaps to go through.
+## Wire a few metres out in front of each line, with gaps in it. Where men come
+## over it, it has been trodden into the ground long ago.
 func _wire(rng: RandomNumberGenerator, taken: Callable) -> void:
 	for whose in ["ours", "theirs"]:
 		var out := 1 if whose == "ours" else -1
@@ -275,7 +277,10 @@ func _wire(rng: RandomNumberGenerator, taken: Callable) -> void:
 				var x: int = maxi(front[y] * out, front[y + 1] * out) * out
 				var at := _dug.mid(Vector2i(x, y)) + Vector2(out * (2.55 * Trenches.CELL + rng.randf_range(-0.2, 0.3)), Trenches.CELL * 0.5)
 				if not taken.call(at) and _dug.out_of(at.x, at.y) > 0.9:
-					_put("wire_a" if rng.randf() < 0.5 else "wire_b", Vector3(at.x, _on_ground(at), at.y), PI / 2 + rng.randf_range(-0.16, 0.16), Vector3(rng.randf_range(-0.05, 0.05), 0, rng.randf_range(-0.05, 0.05)), rng.randf_range(0.95, 1.1))
+					var wire := "wire_a" if rng.randf() < 0.5 else "wire_b"
+					_put(wire, Vector3(at.x, _on_ground(at), at.y), PI / 2 + rng.randf_range(-0.16, 0.16), Vector3(rng.randf_range(-0.05, 0.05), 0, rng.randf_range(-0.05, 0.05)), rng.randf_range(0.95, 1.1))
+					if y >= -1 and y < _dug.rows:
+						_lots[wire][-1] = _lots[wire][-1].scaled_local(Vector3(1.0, TRODDEN, 1.15))
 			y += 2
 
 
