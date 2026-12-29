@@ -15,6 +15,7 @@ const LOOKS := {
 }
 const STEPS := [6, 9, 14]     # looks along the way for each Picture setting: it's all this costs
 const FAR_FIRE := Color(1.0, 0.48, 0.16)
+const SMOKE := preload("res://scripts/battle/mire_smoke.gdshader")
 
 var mat := ShaderMaterial.new()
 var quiet := false            # no guns
@@ -60,6 +61,52 @@ func dress(look: String) -> void:
 		mat.set_shader_parameter(k, Vector3(c.r, c.g, c.b))
 	for k in ["thick", "tall", "smooth_part", "air"]:
 		mat.set_shader_parameter(k, l.get(k))      # (null: the shader's own)
+
+
+## What smoke and dust are made of while this lies on the field (BattleFx).
+func smoke(tex: Texture2D, col: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SMOKE
+	m.set_shader_parameter("tex", tex)
+	m.set_shader_parameter("tint", Vector3(col.r, col.g, col.b))
+	for k in ["shade", "bright", "sun_way", "thick", "tall", "near_clear"]:
+		m.set_shader_parameter(k, mat.get_shader_parameter(k))
+	return m
+
+
+## A speck of that under the ground for the first few seconds, so that the first
+## shot doesn't wait for its smoke.
+func warm() -> void:
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 0.01
+	p.mesh = q
+	p.material_override = smoke(BattleFx.tex("smoke_a"), Color.BLACK)
+	p.amount = 1
+	p.gravity = Vector3.ZERO
+	p.position = Vector3(0, -4, 0)
+	add_child(p)
+	var tw := create_tween()
+	tw.tween_interval(6.0)
+	tw.tween_callback(p.queue_free)
+
+
+## The fog between `eye` and p: its colour there, and how much of p is lost in
+## it (as in mire_smoke.gdshader).
+func veil(eye: Vector3, p: Vector3) -> Color:
+	var tall := _own("tall", 1.5)
+	var y0 := maxf(eye.y, 0.0)
+	var y1 := maxf(p.y, 0.0)
+	var low := tall * (exp(-y0 / tall) - exp(-y1 / tall)) / (y1 - y0) if absf(y1 - y0) > 0.02 else exp(-y0 / tall)
+	var to := p - eye
+	var toward := maxf(to.normalized().dot((mat.get_shader_parameter("sun_way") as Vector3).normalized()), 0.0)
+	var c := (mat.get_shader_parameter("shade") as Vector3).lerp(mat.get_shader_parameter("bright"), 0.25 + 0.75 * pow(toward, 2.5))
+	return Color(c.x, c.y, c.z, 1.0 - exp(-_own("thick", 0.19) * low * maxf(to.length() - _own("near_clear", 3.0) - 2.0, 0.0)))
+
+
+func _own(k: String, shaders: float) -> float:
+	var v = mat.get_shader_parameter(k)
+	return shaders if v == null else float(v)
 
 
 func _finely(level: int) -> void:

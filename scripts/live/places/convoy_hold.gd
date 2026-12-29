@@ -60,6 +60,8 @@ func build(_args: Array) -> void:
 	open_eyes()
 	fx = BattleFx.new()
 	fx.dust = Color("7a746a")
+	fx.floor_at = func(_x: float, _z: float) -> float: return 0.0
+	fx.bare = func(_at: Vector3) -> bool: return true
 	add_child(fx)
 	_hold()
 	_cargo()

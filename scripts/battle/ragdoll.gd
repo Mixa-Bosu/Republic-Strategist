@@ -28,6 +28,7 @@ const STEP := 1.0 / 120.0
 const ROUNDS := 7                # how often each step goes over all his joints
 const PULL := 9.8
 const CARRY := 0.42              # seconds his legs still try
+const CALM := Vector3(1.3, 3.0, 0.6)   # from when to when he may be moving less and less when he comes to rest, and how long that takes him
 const FAR := Vector2(0.9, 1.8)   # metres from where he stood: from here on he slows down, no further than that (half a metre more by a blast)
 const STEEP := 0.4               # ground that is so much higher is a wall
 const MEN := 0.24                # how thick somebody is who stands beside him
@@ -127,6 +128,8 @@ var _spine: Array = []           # [bone, how much of his chest's turn it has, i
 var _ends: Array = []            # neck, head, collarbones
 var _legs: Array = []            # [hip, foot, how far apart they were, how long that lasts]
 var _tall := 1.0                 # how upright his back is (0: he lies)
+var _aloft := 0.0                # ... and how high he is over the ground
+var _calm := -1.0                # how long he has been coming to rest
 var _back := PACK
 var _arms: Array = []            # [shoulder, wrist, fingers, how long an arm that gives is]
 var _touch := PackedByteArray()
@@ -390,6 +393,7 @@ func _step() -> void:
 	var keep := lerpf(0.997, 0.965, smoothstep(0.9, 2.3, secs))
 	var most := 8.0 * STEP
 	var down := Vector3.DOWN * PULL * STEP * STEP
+	var was := _p.duplicate()
 	# (No further than that from where he stood.)
 	var out := Vector3.ZERO
 	var holds := 0.0
@@ -415,13 +419,24 @@ func _step() -> void:
 		var far := 0.0
 		for i in _was.size():
 			far = maxf(far, _was[i].distance_to(_p[i]))
-		still = secs > 1.0 and not _was.is_empty() and far < 0.006 or secs > 7.0
+		still = secs > 1.0 and not _was.is_empty() and far < 0.006
+		if _calm < 0.0 and (secs > 5.0 or not _was.is_empty() and secs > CALM.x and _tall < 0.35 and _aloft < 0.4
+				and far < lerpf(0.03, 0.15, smoothstep(CALM.x, CALM.y, secs))):
+			_calm = 0.0
 		_was = _p.duplicate()
 	for k in ROUNDS:
 		_joints(1.0 if k > 0 else 0.8)
 		_meets(k == ROUNDS - 1)
 		if _solid != null and _near and (k == 3 or k == ROUNDS - 1):
 			_feels()
+	# (His own joints would go on pushing him along over the ground.)
+	if _calm >= 0.0:
+		_calm += STEP
+		var much := smoothstep(0.0, CALM.z, _calm)
+		for i in n:
+			_p[i] = _p[i].lerp(was[i], much)
+			_q[i] = was[i]
+		still = still or _calm > CALM.z
 
 
 ## Nobody limp sits up by himself: what is left upright of his back goes on over,
@@ -430,8 +445,9 @@ func _topples() -> void:
 	var up := _p[NK] - (_p[HL] + _p[HR]) / 2.0
 	var tall := up.y / maxf(up.length(), 0.01)
 	_tall = tall
+	var high := maxf(_p[CH].y - _ground[CH], (_p[HL].y + _p[HR].y - _ground[HL] - _ground[HR]) / 2.0) / _size
+	_aloft = high
 	if slides_off and secs > 0.9:
-		var high := maxf(_p[CH].y - _ground[CH], (_p[HL].y + _p[HR].y - _ground[HL] - _ground[HR]) / 2.0) / _size
 		if high > 0.4:
 			var back := _from - (_p[HL] + _p[HR] + _p[CH]) / 3.0
 			back.y = 0.0

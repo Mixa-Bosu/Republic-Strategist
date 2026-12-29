@@ -60,6 +60,7 @@ func build(args: Array) -> void:
 	_quiet = far
 	add_child(_fx)
 	_fx.dust = Color("b07a56")
+	_fx.floor_at = func(x: float, z: float) -> float: return _floor(Vector2(x, z))
 	_noise.seed = 77
 	_noise.frequency = 0.035
 	_noise.fractal_octaves = 4

@@ -728,6 +728,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		view.build_deck(deck, grid, units)
 	_pod_watches()
 	view.show()
+	hud.modulate.a = 1.0      # (left while the last film of the one before was on)
 	hud.begin(title)
 	if not tutorial:
 		hud.lesson("")
@@ -3873,7 +3874,8 @@ func _finish(winner: String) -> void:
 	if animate:
 		await get_tree().create_timer(2.2 + longer).timeout
 		if _left(fight):
-			return
+			return      # (dropped)
+		hud.modulate.a = 1.0
 	_note_report(winner)
 	if test:
 		test = false

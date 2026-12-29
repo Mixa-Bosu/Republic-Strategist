@@ -13,6 +13,7 @@ static var _plane: PlaneMesh
 
 var view: BattleView
 var radius := MAN
+var over := 0.0                # metres it hangs over the ground (Fighter._keep_ring)
 var _mat := ShaderMaterial.new()
 var _at := Vector3.INF         # where the ground was last looked at
 var _shown := -1.0
@@ -74,7 +75,7 @@ func _look() -> void:
 	var r: float = _mat.get_shader_parameter("radius")
 	var h := PackedFloat32Array()
 	for d: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
-		var up := view.ground_height(_at.x + d.x * r, _at.z + d.y * r) - _at.y
+		var up := view.ground_height(_at.x + d.x * r, _at.z + d.y * r) + over - _at.y
 		h.append(up if absf(up) < LIP * maxf(1.0, r) else 0.0)
 	_mat.set_shader_parameter("mid", h[0])
 	_mat.set_shader_parameter("lie", Vector4(h[1], h[2], h[3], h[4]))

@@ -16,8 +16,10 @@ var _flat := Vector2(16, 11)
 var _units := {}              # unit dict (by uid key) -> {"node", "rig", "label", "ring"}
 var _overlay: MeshInstance3D
 var marks_in := 1.0             # the tiles, cones and rings: 0 away, 1 there (_marks_step)
+var _filmed := false            # the fight is over and shown from down on the field (film)
 var _ghost := BEHIND            # how much of what is drawn next is seen through what stands before it (_tri)
 var fans: OverwatchFans         # the overwatch cones
+var moves_shown := false        # is it drawn on the ground how far a man can walk
 var _cover := {}              # grid cell -> the crate/rock standing on it
 var _scenery: Node3D
 var _fx: Node3D
@@ -82,7 +84,8 @@ var cold: ColdView            # Cold Store Nine and General Renn's ship, while t
 const PANEL_SHIFT := 0.09
 const FOLLOW_DIST := 17.0      # how near the camera comes on the droids' turn
 const PILLAR_SUNK := 0.22      # how much of a standing rock is in the ground
-const LAAT_TURN := 0.0   # spin if the gunship flies sideways
+const LAAT_TURN := 180.0   # (the model's nose is at -z)
+const LAAT_GUN := Vector3(0.47, -1.6, 5.7)      # her left chin gun, nose at +z and 12 m long
 const V19_TURN := 0.0
 const LAAT_MODELS := ["res://assets/models/laat.glb"]
 const V19_MODELS := ["res://assets/models/v19_torrent.glb"]
@@ -146,7 +149,7 @@ static func _plain_paint() -> StandardMaterial3D:
 ## The rings, the tiles and the cones are for the camera high above: they fade
 ## while it is down among the men, and come back with it.
 func _marks_step(delta: float) -> void:
-	var up := not landing() and not aim.away()
+	var up := not landing() and not aim.away() and not _filmed
 	var k := move_toward(marks_in, 1.0 if up else 0.0, delta / maxf(Engine.time_scale, 0.01) / (0.3 if up else 0.15))
 	if k != marks_in:
 		_show_marks(k)
@@ -169,6 +172,7 @@ func _show_marks(k: float) -> void:
 # ================================================================ building
 
 func _clear() -> void:
+	_filmed = false
 	if lull != null:
 		lull.reset()
 	_floors = {}
@@ -189,6 +193,10 @@ func _clear() -> void:
 		_marks.queue_free()
 	_marks = null
 	fx.burns = Callable()
+	fx.floor_at = Callable()
+	fx.bare = Callable()
+	fx.dust = Color("8a7a66")
+	Shards.forget()
 	for k in _units:
 		_units[k].node.queue_free()
 	_units.clear()
@@ -268,6 +276,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	var b := Terrain.biome(planet_id)
 	_dress = Terrain.dress(planet_id)
 	fx.dust = Color(b.ground[1]) if b.has("ground") else Color("8a7a66")
+	lay_fx()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = randi()
 	_noise = FastNoiseLite.new()
@@ -345,8 +354,6 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		gm.set_shader_parameter("scars", scars.texture())
 		gm.set_shader_parameter("scars_wide", GroundScars.WIDE)
 		gm.set_shader_parameter("lava_from", Vector2(cols, rows) * CELL * 0.62)
-		if dug != null:
-			TrenchView.slough(dug, gm)
 	if dug != null:
 		fx.burns = scar
 		_marks = TrenchMarks.new(self, dug, _plain_paint())
@@ -357,6 +364,8 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		tv.build(dug, func(x: float, z: float) -> float: return Terrain.land(_noise, x, z, _flat), rng, func(at: Vector2) -> bool:
 			var c := dug.tile(at.x, at.y)
 			return c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows and int(grid[c.x][c.y]) != 0)
+		if ground.material_override is ShaderMaterial:
+			TrenchView.slough(dug, ground.material_override, tv.wet)
 	# The field stands under the sky the gunship came down through (CineWeather):
 	# its time of day, and whatever is falling. It is a real sky with the world's
 	# own light and haze (MapLook).
@@ -371,6 +380,11 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	if land.has("ground_fog"):
 		mire = MireFog.new(String(land.ground_fog), float(land.yaw), Vector2(cols, rows) * CELL * 0.5)
 		_scenery.add_child(mire)
+		mire.warm()
+	fx.mist = mire
+	fx.light = Color.WHITE if indoor else MapLook.on_dust(land)
+	var ground_is: Dictionary = Terrain.GROUND.get(_world, {})
+	fx.wet = 0.0 if indoor else clampf(maxf(float(ground_is.get("mire", 0.0)), float(ground_is.get("wet", 0.0))), 0.0, 1.0)
 	if not indoor and (String(sky_look.weather) != "" or bool(sky_look.lightning)):
 		_air = CineWeather.Field.new(sky_look, _sun, camera.environment)
 		_air.told_when = rules != null and rules.air.kind == "thunder"
@@ -418,6 +432,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 				else:
 					r = Terrain.make_rock(rng, rock_col.lerp(Color(b.ground[2]), rng.randf() * 0.3), rng.randf_range(0.9, 1.15))
 					r.position = cell_pos(c) + Vector3(0, 0.25, 0)
+					r.set_meta("made", "rock")
 				_scenery.add_child(r)
 				_cover[c] = r
 			elif t == 2:
@@ -453,6 +468,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		add_child(goals)
 		goals.build(self, mission)
 	_lay_solid()
+	_cut_soon()
 	if ground.material_override is ShaderMaterial:
 		_lay_feet(ground.material_override, rng)
 	for u in units:
@@ -503,6 +519,26 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	var start_d := _cam_dist + 14.0
 	var tw := _tw().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(d: float): _cam_dist = d; _update_camera(), start_d, _cam_dist, 1.6)
+
+
+## What the effects have to know of this field, and the first look at them (or the
+## first blast stops the picture). bare: (place) -> nothing there to throw up?
+func lay_fx(bare := on_metal) -> void:
+	fx.floor_at = ground_height
+	fx.bare = bare
+	after(0.1, func(): BattleFx.warm(get_viewport().get_camera_3d()))
+
+
+## What low cover breaks into is cut before anybody fires at it: beside the game,
+## during the ride and the first seconds. With it what may be left standing of a
+## longer piece (_rest_of).
+func _cut_soon() -> void:
+	for c in _cover:
+		if rules == null or not rules._fixed.has(c):
+			Shards.soon(_cover[c])
+	if field != null:
+		for n in field.shorter():
+			Shards.soon(n, true)
 
 
 func _on_landed() -> void:
@@ -564,6 +600,7 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 	rows = grid[0].size()
 	_noise = null
 	_flat = Vector2(cols * CELL * 0.6, rows * CELL * 0.6)
+	lay_fx()
 	_grid = grid
 	_scenery = Node3D.new()
 	add_child(_scenery)
@@ -586,6 +623,7 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 	for i in d.doors.size():
 		_door_open.append(false)
 	_lay_solid()
+	_cut_soon()
 	for u in units:
 		_add_unit(u)
 	for u in units:
@@ -1071,6 +1109,7 @@ func _make_cover(rng: RandomNumberGenerator, c := Vector2i(-99, -99)) -> Node3D:
 		var s := EnvProps.size_of(r) * r.scale.x
 		if maxf(s.x, s.z) > CELL * 1.2:
 			r.scale *= CELL * 1.2 / maxf(s.x, s.z)
+		r.set_meta("made", "rock")
 	return r
 
 
@@ -1746,10 +1785,43 @@ func footing(x: float, z: float) -> float:
 	return h - TrenchView.soft(dug, x, z) * SINKS
 
 
+## Is there anything to stand on but one level floor?
+func uneven() -> bool:
+	return _noise != null or prism != null
+
+
+## What a foot there stands on, of somebody who stands at height y himself. NAN:
+## something else than what he stands on (the ground over a trench he is in,
+## another floor).
+func underfoot(x: float, z: float, y: float) -> float:
+	var dug := trenches()
+	if dug == null:
+		var h := ground_height(x, z)
+		return h if absf(h - y) < 0.5 else NAN
+	var over := Terrain.land(_noise, x, z, _flat)
+	if dug.has(dug.tile(x, z)):
+		if y > over - Trenches.DEEP * 0.5:
+			return NAN
+		return maxf(ground_height(x, z), over - Trenches.DEEP + (_trench_view.step_up(x, z) if _trench_view != null else 0.0)) - TrenchView.soft(dug, x, z) * SINKS
+	var h := lid(x, z)
+	return h - TrenchView.soft(dug, x, z) * SINKS if h - y < 0.5 else NAN
+
+
 ## How far the sandbags (or whatever else lies there) stand up over the lip of
 ## a trench tile on that side (metres).
 func lip_top(c: Vector2i, d: Vector2i) -> float:
 	return float(_trench_view.tops.get([c, d], 0.0)) if _trench_view != null else 0.0
+
+
+## Where a man stands who looks out over the lip there: this far along the
+## wall from the middle of the tile (metres, TrenchView.along).
+func lip_aside(c: Vector2i, d: Vector2i) -> float:
+	return _trench_view.clear_of_ladder(c, d) if _trench_view != null else 0.0
+
+
+## (TrenchView.room)
+func trench_room(c: Vector2i) -> Vector4:
+	return _trench_view.room(c) if _trench_view != null else Vector4.ONE * CELL
 
 
 func ground_height(x: float, z: float) -> float:
@@ -1897,8 +1969,10 @@ func update_unit(u: Dictionary, selected: bool) -> void:
 		return
 	if v.ring is UnitRing:         # (the neighbour's is only for show)
 		var dug := trenches()
-		var big := 1.25 if dug == null or not dug.has(u.cell) else 1.12      # (a trench is no wider)
-		v.ring.paint(UITheme.GOLD if selected else v.team, 1.0 if selected else 0.8, big if selected else 1.0)
+		var big := 1.25 if selected else 1.0
+		if dug != null and dug.has(u.cell):
+			big = 0.8                  # (a trench is no wider: Fighter.RING)
+		v.ring.paint(UITheme.GOLD if selected else v.team, 1.0 if selected else 0.8, big)
 	if v.rig is DroidekaRig and int(v.get("shots", 0)) <= 0:
 		_set_bubble(u, float(u.get("bubble", 0)) / maxf(1.0, float(u.get("bubble_max", 1))))
 	# Badly hurt, he limps.
@@ -2199,7 +2273,7 @@ func _lay_solid() -> void:
 			solid.add(n)
 	if _trench_view != null:
 		solid.boxes(_trench_view.earth())
-	solid.lay_floor([_scenery] + ([goals] if goals != null else []))
+	solid.lay_floor([_scenery] + ([goals] if goals != null else []), _cover.values())
 
 
 ## Shade, drifts and rubble where things stand on the ground (GroundFeet).
@@ -2247,7 +2321,10 @@ func cover_gap(c: Vector2i, d: Vector2i) -> float:
 
 ## The place nearest to `want` where a man fits between the things that stand
 ## about: on the way back to `mid` (the middle of his tile), or round it.
-func fit(mid: Vector3, want: Vector3, r := 0.2) -> Vector3:
+## stays: he stands there, and doesn't only run through.
+func fit(mid: Vector3, want: Vector3, r := 0.2, stays := true) -> Vector3:
+	if stays:
+		want = _off_the_bank(want)
 	if solid == null:
 		return want
 	for k in 7:
@@ -2267,6 +2344,41 @@ func fit(mid: Vector3, want: Vector3, r := 0.2) -> Vector3:
 		if way < INF:
 			return best
 	return want
+
+
+## Where a bank is too steep for him to have a foot on it and one beside it
+## (Underfoot.MOST_UP), a leveller place on his tile, as near as can be and
+## rather up than down.
+func _off_the_bank(p: Vector3) -> Vector3:
+	var dug := trenches()
+	if dug == null or dug.has(dug.tile(p.x, p.z)):
+		return p
+	var best := p
+	var least := _tilt(p)
+	if least < Underfoot.MOST_UP:
+		return p
+	for far: float in [0.25, 0.5]:
+		for k in 8:
+			var q := p + Vector3(cos(k * PI / 4), 0, sin(k * PI / 4)) * far
+			var t := _tilt(q) + maxf(0.0, p.y - footing(q.x, q.z)) * 0.4
+			if t < least and dug.tile(q.x, q.z) == dug.tile(p.x, p.z):
+				least = t
+				best = q
+		if least < Underfoot.MOST_UP * 0.8:
+			break
+	best.y = footing(best.x, best.z)
+	return best
+
+
+## The most the ground goes up or down from there to where his feet may be.
+func _tilt(p: Vector3) -> float:
+	var h := ground_height(p.x, p.z)
+	var out := 0.0
+	for k in 8:
+		var way := Vector2.from_angle(k * PI / 4)
+		out = maxf(out, absf(ground_height(p.x + way.x * 0.22, p.z + way.y * 0.22) - h))
+		out = maxf(out, absf(ground_height(p.x + way.x * 0.4, p.z + way.y * 0.4) - h) * 0.75)
+	return out
 
 
 ## Can this man stand here for a moment: in nothing solid, on nobody's toes?
@@ -2798,14 +2910,21 @@ func open_ground(p: Vector3) -> bool:
 
 
 const DRAG_PACE := 0.85         # metres a second, in a hurry
-const DRAG_REACH := 0.86        # from the hips of the man on the ground to the heels of the one who has him
-const DRAG_LIFT := 0.72         # how far his back is off the ground (radians)
+const DRAG_REACH := 1.06        # from the hips of the man on the ground to the heels of the one who has him under the arms (his shins clear of the helmet),
+const DRAG_ASIDE := 0.18        # ... and so far to one side: the boot he has in front goes past the helmet
+const DRAG_CLEAR := 0.15        # ... and so much further off while he turns one over who lies on his face
+const DRAG_REACH_FEET := 1.2    # ... or by the boots
+const DRAG_LIFT := 0.72         # how far his back is off the ground (radians),
+const DRAG_LEGS := 0.46         # ... or his legs
+const DRAG_SQUAT := 0.2         # how far he goes down in the knees to take hold (metres)
 const DRAG_HEAVE := 1.7         # pulls a second
 const DRAG_STEPS := 2.0         # how fast his feet go against the clip
+const DRAG_STANCE := 0.5        # where in it (seconds) he stands while he takes hold: his feet side by side
 
-## u has hold of m under the arms and pulls him along `path` (tiles, from the
-## one m lies on), walking backwards, and lets go one tile short of his own.
-## Returns how long it takes.
+## u takes hold of m and pulls him along `path` (tiles, from the one m lies on),
+## walking backwards, and lets go one tile short of his own: under the arms, or
+## by the boots if they are nearer to where he has to go. The man on the ground
+## doesn't move before there are hands on him. Returns how long it takes.
 func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 	var f := fighter(u)
 	var v: Dictionary = _units[u.t.uid]
@@ -2827,7 +2946,7 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 	var old = tr.body.limp                            # (dragged before: that is how he lies)
 	var hips0: Vector3 = (tr.bone_pos("pelvis") if old == null else old.at) * flat
 	var head0: Vector3 = tr.bone_pos("head") * flat - hips0
-	var a0 := atan2(head0.x, head0.z) if old == null else float(old.head)     # which way his head lies...
+	var a0 := atan2(head0.x, head0.z) if old == null else float(old.head)     # which way his head lies
 	hips0.y = ground_height(hips0.x, hips0.z)
 	pts[0] = hips0
 	var way := Curve3D.new()
@@ -2836,19 +2955,28 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 	var stop := way.get_baked_length() - CELL         # (how far the man himself goes)
 	var pull := stop / DRAG_PACE
 	var ahead: Vector3 = (way.sample_baked(DRAG_REACH) - hips0) * flat
-	var a1 := a0                                      # ...and where it has to be to pull him
-	if not open_ground(hips0 + Vector3(sin(a0), 0, cos(a0)) * DRAG_REACH) or absf(angle_difference(a0, atan2(ahead.x, ahead.z))) > 1.9:
-		a1 = atan2(ahead.x, ahead.z)
-	# He goes round to the man's head and takes him under the arms...
-	var first := hips0 + Vector3(sin(a1), 0, cos(a1)) * DRAG_REACH
+	var hold := _drag_end(hips0, a0, atan2(ahead.x, ahead.z))
+	var feet: bool = hold.feet
+	var side := PI if feet else 0.0                   # (from the way he is pulled to the way his head lies)
+	var reach := DRAG_REACH_FEET if feet else DRAG_REACH
+	var h1: float = hold.from                         # which way from his hips the other one stands
+	var roll0 := tr.body.rolled(a0) if old == null else 0.0
+	var over := absf(roll0) > 0.9                     # (on his face or his side: he is turned onto his back first)
+	var clear := DRAG_CLEAR if over and not feet else 0.0
+	# He goes round to that end of him and takes hold...
+	var stands := func(at: Vector3, a: float, off := 0.0) -> Vector3:
+		return at + Vector3(sin(a), 0, cos(a)) * (reach + off) + Vector3(cos(a), 0, -sin(a)) * (0.0 if feet else DRAG_ASIDE)
+	var first: Vector3 = stands.call(hips0, h1, clear)
 	first.y = ground_height(first.x, first.z)
 	f.held = true
-	var lead := f._shift(first, a1 + PI, 0.35 + 0.3 * ((v.node as Node3D).position - first).length(), false)
-	f.stance = {"kind": Fighter.OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": first, "yaw": a1 + PI, "wall": false}
-	var grip := 0.85
+	var lead := maxf(0.45, f._shift(first, h1 + PI, 0.35 + 0.3 * ((v.node as Node3D).position - first).length(), false))
+	f.stance = {"kind": Fighter.OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": first, "yaw": h1 + PI, "wall": false}
+	f.eyes_on = hips0 + Vector3(0, 0.3, 0)
+	var grip := 1.15 + (0.85 if over else 0.0)
 	var sway0: float = 0.0 if old == null else float(old.sway)
-	var limp := {"at": hips0, "head": a0, "w": 1.0, "lift": 0.0, "slope": 0.0, "sway": sway0}
-	tr.body.laid_out(limp, 0.8)
+	var trail0: float = 0.0 if old == null else float(old.get("trail", 0.0))
+	var limp := {"at": hips0, "head": a0, "w": 0.0 if old == null else 1.0, "lift": 0.0, "slope": 0.0 if old == null else float(old.slope),
+		"sway": sway0, "roll": roll0, "roll0": roll0, "legs": 0.0, "trail": trail0}
 	var mine: BodyLayer = r.body
 	var lay := func(at: Vector3, a: float):           # his hips there, his head that way
 		var d := Vector3(sin(a), 0, cos(a)) * 0.6
@@ -2858,26 +2986,38 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 		var tilt := clampf(atan2(ground_height(at.x + d.x, at.z + d.z) - ground_height(at.x - d.x, at.z - d.z), 1.2), -0.5, 0.5)
 		limp.slope = lerpf(limp.slope, tilt, 1.0 - exp(-7.0 * get_process_delta_time()))
 		f.eyes_on = at + Vector3(0, 0.3, 0)
-	var hold := func(w: float):                       # his hands on him
-		var p: Array = tr.body.pits()
-		if p.size() == 2:
-			mine.hands["l"] = [p[0], w, 0.0]
-			mine.hands["r"] = [p[1], w, 0.0]
+	var holds := func(w: float, turned := 1.0):       # his hands on him; turned: 0 = still on what of him comes up as he is turned over
+		var p: Array = tr.body.ankles() if feet else tr.body.pits()
+		if p.size() < 2:
+			return
+		if turned < 1.0:
+			var up := tr.body.grip(("L" if roll0 > 0.0 else "R") + ("_Calf" if feet else "_UpperArm"))
+			var by := Vector3(cos(h1), 0, -sin(h1)) * 0.07
+			p = [(up - by).lerp(p[0], turned), (up + by).lerp(p[1], turned)]
+		mine.hands["l"] = [p[0], w, 0.0]
+		mine.hands["r"] = [p[1], w, 0.0]
 	var scrape := DragSound.new(mn)
+	var in_line := minf(stop, 0.7 + 0.75 * absf(angle_difference(h1, atan2(ahead.x, ahead.z))))      # (in so many metres he has him in line behind him)
 	var step := func(s: float):
 		# He goes in heaves: a pull, and his feet catch up.
 		var t := s / DRAG_PACE * DRAG_HEAVE * TAU
 		scrape.slide(DRAG_PACE * (1.0 - 0.75 * cos(t)), get_process_delta_time())
 		s = clampf(s - sin(t) * 0.75 * DRAG_PACE / (DRAG_HEAVE * TAU), 0.0, stop)
 		var at: Vector3 = way.sample_baked(s)
-		var dir: Vector3 = (way.sample_baked(s + DRAG_REACH) - at) * flat
-		var a := lerp_angle(a1, atan2(dir.x, dir.z), smoothstep(0.0, 1.1, s))
+		var dir: Vector3 = (way.sample_baked(s + reach) - at) * flat
+		var k := smoothstep(0.0, in_line, s)
+		var a := lerp_angle(h1, atan2(dir.x, dir.z), k)
 		limp.sway = sin(t * 0.5)
-		limp.lift = DRAG_LIFT - 0.05 * cos(t)
-		lay.call(at, a)
-		hold.call(1.0)
+		if feet:
+			limp.legs = DRAG_LEGS - 0.04 * cos(t)
+			limp.trail = maxf(trail0, smoothstep(0.0, 1.1, s))
+		else:
+			limp.lift = DRAG_LIFT - 0.05 * cos(t)
+			limp.trail = trail0 * (1.0 - smoothstep(0.0, 1.1, s))
+		lay.call(at, lerp_angle(a0, atan2(dir.x, dir.z) + side, k))
+		holds.call(1.0)
 		mn.position = limp.at
-		var q := at + Vector3(sin(a), 0, cos(a)) * DRAG_REACH
+		var q: Vector3 = stands.call(at, a, clear * (1.0 - smoothstep(0.0, 0.5, s)))
 		q.y = eased(q, Vector3(sin(a), 0, cos(a)))
 		v.node.position = q
 		f._yaw = a + PI
@@ -2885,32 +3025,46 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 		f.stance.pos = q
 		f.stance.yaw = f._yaw
 	var ring0: Vector3 = mn.position
-	lead = maxf(lead, 0.45 + 0.3 * absf(angle_difference(a0, a1)))     # (nobody is spun round in a flash)
+	var up0 := (DRAG_LEGS - 0.04) if feet else (DRAG_LIFT - 0.05)
 	var tw := _tw()
-	# (On his back first, while the other one is on his way over.)
-	tw.tween_method(func(k: float):
-		limp.sway = sway0 * (1.0 - k)
-		mn.position = ring0.lerp(hips0, k)
-		lay.call(hips0, lerp_angle(a0, a1, k)), 0.0, 1.0, lead).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(lead)
 	tw.tween_callback(func():
+		tr.body.laid_out(limp, 0.05)
 		mine.look_down = 62.0
-		r.gesture("rescue/drag_man", 0.35, DRAG_STEPS, 0.0, (grip + pull) * DRAG_STEPS))
+		r.gesture("rescue/drag_man", 0.35, 0.01, DRAG_STANCE, DRAG_STANCE + (grip + 0.5) * 0.01))
 	tw.tween_method(func(k: float):
-		r.puts_away(clampf(k * 2.0, 0.0, 1.0))
-		hold.call(smoothstep(0.15, 0.55, k))
-		limp.lift = (DRAG_LIFT - 0.05) * smoothstep(0.45, 1.0, k), 0.0, 1.0, grip)
+		var t := k * grip
+		r.puts_away(clampf(t / 0.42, 0.0, 1.0))
+		mine.lean_in = smoothstep(0.05, 0.4, t)
+		mine.squat = DRAG_SQUAT * smoothstep(0.05, 0.4, t) * (1.0 - smoothstep(grip - 0.5, grip, t))
+		var turned := clampf((t - 0.46) / 0.98, 0.0, 1.0) if over else 1.0
+		if old == null:
+			limp.w = turned if over else clampf((t - 0.42) / 0.62, 0.0, 1.0)      # (BodyLayer eases it)
+			limp.roll = roll0 * (1.0 - TrooperRig.ease(limp.w))
+		holds.call(smoothstep(0.1, 0.42, t), smoothstep(0.55, 1.0, turned))
+		mn.position = ring0.lerp(hips0, TrooperRig.ease(limp.w))
+		lay.call(hips0, a0)
+		limp["legs" if feet else "lift"] = up0 * smoothstep(grip - 0.55, grip, t), 0.0, 1.0, grip)
 	# ...they go...
+	tw.tween_callback(func(): r.gesture("rescue/drag_man", 0.2, DRAG_STEPS, 0.0, pull * DRAG_STEPS))
 	tw.tween_method(step, 0.0, stop, pull)
-	tw.tween_callback(scrape.stop)
+	var held := {}
+	tw.tween_callback(func():
+		scrape.stop()
+		held.up = limp["legs" if feet else "lift"])
 	# ...and he lets him down.
 	tw.tween_method(func(k: float):
-		limp.lift = (DRAG_LIFT - 0.05) * (1.0 - smoothstep(0.0, 0.8, k))
+		limp["legs" if feet else "lift"] = float(held.up) * (1.0 - smoothstep(0.0, 0.8, k))
 		limp.sway = lerpf(limp.sway, 0.3, k)
-		hold.call(1.0 - smoothstep(0.6, 1.0, k)), 0.0, 1.0, 0.45)
+		mine.lean_in = 1.0 - smoothstep(0.6, 1.0, k)
+		mine.squat = DRAG_SQUAT * smoothstep(0.0, 0.5, k) * (1.0 - smoothstep(0.6, 1.0, k))
+		holds.call(1.0 - smoothstep(0.6, 1.0, k)), 0.0, 1.0, 0.45)
 	tw.tween_callback(func():
 		mine.hands.erase("l")
 		mine.hands.erase("r")
 		mine.look_down = BodyLayer.LOOK_PITCH
+		mine.lean_in = 0.0
+		mine.squat = 0.0
 		f.eyes_on = null
 		f._plan = v.node.position
 		f.held = false
@@ -2920,6 +3074,22 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 	grunt(u, "heave", 0.0, lead + 0.2)
 	grunt(m, "groan", 0.0, lead + 0.9)
 	return lead + grip + pull + 0.8
+
+
+## Which end of a man on the ground to take hold of: {feet, from: which way from
+## his hips to stand}. `head`: the way his head lies, `to`: where he has to go. He
+## is turned round as little as can be, and there has to be room to stand there.
+func _drag_end(hips: Vector3, head: float, to: float) -> Dictionary:
+	var best := {"feet": absf(angle_difference(head, to)) > PI * 0.5, "from": to}
+	var least := INF
+	for feet: bool in [false, true]:
+		var end := head + (PI if feet else 0.0)
+		for off: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4]:
+			var cost := absf(angle_difference(end + off, to)) + absf(off) * 1.3 + (0.35 if feet else 0.0)
+			if cost < least and open_ground(hips + Vector3(sin(end + off), 0, cos(end + off)) * (DRAG_REACH_FEET if feet else DRAG_REACH)):
+				least = cost
+				best = {"feet": feet, "from": end + off}
+	return best
 
 
 ## How high the ground is from `reach` behind him to `reach` ahead of him, all in
@@ -3098,6 +3268,37 @@ func watch(at: Callable, dist: float, pitch: float, yaws: Vector2, seconds: floa
 		_tw().tween_method(func(_k: float):
 			_cam_target = at.call(1.0)
 			_update_camera(), 0.0, 1.0, 12.0))
+
+
+## The end of a fight, seen from down on the field: the camera goes to `eye` and
+## looks at `at`, a place that may move (its argument is the seconds since). What
+## was only drawn for the player goes off the ground. Nothing gives the camera
+## back: that comes with the next field.
+func film(eye: Vector3, at: Callable, seconds: float, long: float) -> void:
+	if landing():
+		return
+	# (Won by an aimed shot: that camera is still out there, and this goes on from where it is.)
+	aim.reset()
+	var from := camera.transform
+	var fov := camera.fov
+	_follow = {}
+	_filmed = true
+	_show_marks(0.0)
+	for uid in _units:
+		_units[uid].label.visible = false
+		_units[uid].ring.visible = false
+	var look0 := from.origin - from.basis.z * (clampf(from.origin.y / from.basis.z.y, 2.0, 60.0) if from.basis.z.y > 0.05 else 10.0)
+	_tw().tween_method(func(t: float):
+		var k := TrooperRig.ease(t, 0.0, seconds)
+		camera.fov = lerpf(fov, 45.0, k)
+		var look := look0.lerp(at.call(t), k)
+		# (down in a bow, not through whatever lies in between)
+		var off := from.origin.lerp(eye, k) + Vector3.UP * sin(k * PI) * 2.0 - look
+		_cam_target = look
+		_cam_dist = off.length()
+		_cam_pitch = rad_to_deg(asin(off.y / _cam_dist))
+		_cam_yaw = atan2(off.x, off.z)
+		_update_camera(), 0.0, long, long)
 
 
 ## Back to how far off and how steep the player had it.
@@ -3292,16 +3493,11 @@ func _goes_limp(u: Dictionary, v: Dictionary, push: Vector3, blown: bool, off: b
 		fx.crackle(at, 4, 0.6)
 		rag.rested.connect(func(): (v.rig as Node3D).process_mode = Node.PROCESS_MODE_DISABLED)
 		return
-	# One of yours stays where he fell: he may be bleeding out (battle.gd's u.down).
-	var tw := _tw()
+	# He stays where he fell. One of yours may be bleeding out (battle.gd's u.down).
 	if u.side == Game.REPUBLIC:
-		tw.tween_interval(1.4)
-		tw.tween_callback(func():
+		after(1.4, func():
 			v.lying = true
 			update_down(u))
-		return
-	tw.tween_interval(3.6)
-	tw.tween_callback(_sinks_in.bind(v))
 
 
 ## Still falling or not: that is how he lies, and somebody can see to him, take
@@ -3310,18 +3506,6 @@ func at_rest(v: Dictionary) -> void:
 	var rag = v.get("rag")
 	if is_instance_valid(rag):
 		(rag as Ragdoll).rest()
-
-
-## The ground takes him, and what fell out of his hands.
-func _sinks_in(v: Dictionary) -> void:
-	at_rest(v)
-	var tw := _tw().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(v.rig, "position:y", -0.8, 1.4)
-	var rag = v.get("rag")
-	if is_instance_valid(rag):
-		for n: Node3D in (rag as Ragdoll).dropped:
-			if is_instance_valid(n) and not n is BoneAttachment3D:
-				tw.tween_property(n, "position:y", n.position.y - 0.4, 1.2)
 
 
 ## Which way he goes down: away from what hit him.
@@ -3448,7 +3632,7 @@ func _falls_in(node: Node3D, clip: String) -> String:
 
 
 ## The tag and ground ring of one of yours who is down: how many turns he
-## has, that he is stable, or (bled out) nothing: he sinks away.
+## has, that he is stable, or (bled out) neither: he only lies there.
 func update_down(u: Dictionary) -> void:
 	var v: Dictionary = _units.get(u.t.uid, {})
 	var d: Dictionary = u.get("down", {})
@@ -3465,7 +3649,9 @@ func update_down(u: Dictionary) -> void:
 		label.visible = false
 		ring.visible = false
 		_float_text(v.node.position + Vector3(0, 1.4, 0), "KIA", Color("ff6060"))
-		after(0.8, _sinks_in.bind(v))
+		# (killed outright he may still be falling: Ragdoll lets him lie still by itself)
+		if v.rig is TrooperRig and (v.rig as TrooperRig).body != null and (v.rig as TrooperRig).body.limp != null:
+			(v.rig as TrooperRig).body.limp.dead = true
 		return
 	label.visible = true
 	ring.visible = true
@@ -3492,22 +3678,44 @@ func clear_cover(c: Vector2i) -> void:
 	_gaps.clear()
 	if not is_instance_valid(n):
 		return
+	var whole = n.get_meta("rest_of") if n.has_meta("rest_of") else null
+	if is_instance_valid(whole) and whole in _doomed:
+		# (its other tile goes in the same blast: nobody has seen the shorter
+		# piece yet, and all of the long one breaks)
+		n.queue_free()
+		n = whole
+		n.remove_meta("rest")
+		var half = n.get_meta("shards") if n.has_meta("shards") else null
+		if is_instance_valid(half):
+			(half as Shards).free()
+		n.set_meta("shards", Shards.make(n, _fx, ground_height))
+		n.set_meta("gone", n.get_meta("gone") + PackedVector3Array([cell_pos(c)]))
+		return
 	# Two tiles long, and only one of them hit: a shorter piece is left.
+	var stays := Vector3.INF
 	for o in n.get_meta("cells", []):
 		if o != c and _cover.get(o) == n:
+			stays = cell_pos(o)
 			var rest := _rest_of(n)
 			rest.rotation.y = n.rotation.y
 			_stand(rest, [o], false)
 			rest.visible = false
+			rest.set_meta("rest_of", n)
 			n.set_meta("rest", rest)
+	n.set_meta("shards", Shards.make(n, _fx, ground_height, cell_pos(c) if stays != Vector3.INF else Vector3.INF, stays))
+	n.set_meta("gone", PackedVector3Array([cell_pos(c)]))
 	_doomed.append(n)
 	var at := n.position
 	after(4.0, func(): _shatter(at, 0.5))
 	# Whoever is behind it stays down until it's gone.
 	for uid in _units:
 		var v: Dictionary = _units[uid]
-		if v.has("fighter") and Vector2(v.node.position.x - n.position.x, v.node.position.z - n.position.z).length() < CELL * 1.6:
-			(v.fighter as Fighter).held = true
+		if v.has("fighter") and _is_behind(v.node, n):
+			(v.fighter as Fighter).waits = true
+
+
+func _is_behind(man: Node3D, thing: Node3D) -> bool:
+	return Vector2(man.position.x - thing.position.x, man.position.z - thing.position.z).length() < CELL * 1.6
 
 
 ## What is left on one tile of a piece that lay over two.
@@ -3521,11 +3729,14 @@ func _rest_of(n: Node3D) -> Node3D:
 			out = field.cover(false, false, not FieldProps.KINDS.get(kind, {}).get("rock", false))
 	if out == null:
 		out = Terrain.make_rock(field.rng, _tint(), 1.0)
+		out.set_meta("made", "rock")
 	return out
 
 
-## The blast reaches the cover round it: it flies apart, and the lumps stay.
+## The blast reaches the cover round it: it flies apart, and the pieces stay.
 func _shatter(at: Vector3, reach: float) -> void:
+	if _doomed.is_empty():
+		return
 	for n in _doomed.duplicate():
 		if not is_instance_valid(n):
 			_doomed.erase(n)
@@ -3538,43 +3749,42 @@ func _shatter(at: Vector3, reach: float) -> void:
 		if n.has_meta("rest") and is_instance_valid(n.get_meta("rest")):
 			(n.get_meta("rest") as Node3D).visible = true
 			solid.add(n.get_meta("rest"))
-		var away: Vector3 = ((n.position - at) * Vector3(1, 0, 1))
-		away = away.normalized() if away.length() > 0.1 else Vector3.ZERO
 		Sfx.play_from("cover_smash", _fx, n.position)
-		fx.puff(n.position + Vector3(0, 0.4, 0), 6, Color(fx.dust, 0.7), 1.0, 1.8, 1.2)
-		for i in 7:
-			var bit := n.duplicate() as Node3D
-			_fx.add_child(bit)
-			bit.position = n.position + Vector3(randf_range(-0.3, 0.3), randf_range(0.2, 0.8), randf_range(-0.3, 0.3))
-			bit.scale = n.scale * randf_range(0.12, 0.3) * (0.6 if long else 1.0)
-			bit.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
-			var to: Vector3 = bit.position + away * randf_range(0.4, 2.2) + Vector3(randf_range(-1.4, 1.4), 0, randf_range(-1.4, 1.4))
-			to.y = ground_height(to.x, to.z)
-			var from := bit.position
-			var high := randf_range(0.6, 1.8)
-			var spin := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0.3).normalized()
-			var time := randf_range(0.5, 0.8)
-			var tw := _tw()
-			tw.bind_node(bit)
-			tw.tween_method(func(t: float):
-				var p := from.lerp(to, t)
-				p.y += sin(t * PI) * high
-				bit.position = p
-				bit.rotate(spin, 0.16 * (1.0 - t * 0.6)), 0.0, 1.0, time)
-		n.queue_free()
+		var bits = n.get_meta("shards") if n.has_meta("shards") else null
+		var made := Shards.row(n)
+		var col: Color = made.dust[0] if (made.dust[0] as Color).a > 0.0 else _tint().lerp(fx.dust, 0.4)
+		var much: float = made.dust[1]
+		var from: Vector3 = n.position
+		if is_instance_valid(bits):
+			from = (bits as Shards).middle()
+			(bits as Shards).go(at, _men_near(from, 5.0), n.get_meta("gone"))
+		fx.puff(from + Vector3(0, 0.4, 0), int(7 * much), Color(col, 0.75), 1.1 * sqrt(much), 1.9, 1.3)
+		fx.dirt(from + Vector3(0, 0.45, 0), int(22 * much), 0.75, col)
+		# (its pieces are drawn from the next frame on: till then it stands there)
+		get_tree().process_frame.connect(n.queue_free, CONNECT_ONE_SHOT)
 	for uid in _units:
 		var v: Dictionary = _units[uid]
-		if v.has("fighter") and (v.fighter as Fighter).held and not (v.fighter as Fighter).busy_hands:
+		if v.has("fighter") and (v.fighter as Fighter).waits and not _doomed.any(func(n): return is_instance_valid(n) and _is_behind(v.node, n)):
 			after(0.5, func():
-				if is_instance_valid(v.fighter):
-					(v.fighter as Fighter).held = false
+				if is_instance_valid(v.fighter) and (v.fighter as Fighter).waits:
+					(v.fighter as Fighter).waits = false
 					(v.fighter as Fighter).settle())
+
+
+## Where the men and droids round there stand (on the ground).
+func _men_near(at: Vector3, reach: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for uid in _units:
+		var v: Dictionary = _units[uid]
+		if is_instance_valid(v.node) and v.node.visible and (v.node.position as Vector3).distance_to(at) < reach:
+			out.append(v.node.position)
+	return out
 
 
 ## A salvo from orbit: heavy bolts fall on every tile of the zone, then the
 ## damage shows. hits: [{u, dmg, killed}]. Returns how long it takes.
 func strike(centre: Vector2i, cells: Array, hits: Array, ours: bool) -> float:
-	var col := Color("6fd0ff") if ours else Color("ff4a3a")
+	HeavyBolt.warm(camera)
 	var order := cells.duplicate()
 	order.shuffle()
 	var lean := Vector3(-9.0 if ours else 9.0, 38.0, -6.0)
@@ -3586,7 +3796,7 @@ func strike(centre: Vector2i, cells: Array, hits: Array, ours: bool) -> float:
 		var c: Vector2i = order[i]
 		tw.tween_callback(func():
 			var to := cell_pos(c) + Vector3(randf_range(-0.3, 0.3), 0.1, randf_range(-0.3, 0.3))
-			_heavy_bolt(to + lean, to, col))
+			heavy_bolt(to + lean, to, not ours, 0.6))
 		tw.tween_interval(0.09)
 	tw.tween_interval(0.75)
 	tw.tween_callback(func():
@@ -3594,24 +3804,13 @@ func strike(centre: Vector2i, cells: Array, hits: Array, ours: bool) -> float:
 	return 0.25 + order.size() * 0.09 + 0.75 + 0.5
 
 
-func _heavy_bolt(from: Vector3, to: Vector3, col: Color) -> void:
-	var m := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.16
-	cap.height = 3.2
-	m.mesh = cap
-	m.material_override = Models.glow(col, 1.0)
-	m.material_override.emission_energy_multiplier = 6.0
-	_fx.add_child(m)
-	m.position = from
-	m.look_at_from_position(from, to, Vector3.UP)
-	m.rotate_object_local(Vector3.RIGHT, PI / 2)
-	var tw := m.create_tween()
-	tw.tween_property(m, "position", to, 0.42)
-	tw.tween_callback(func():
-		_blast(to, col)
-		scar(to, randf_range(2.6, 3.6), "crater")
-		m.queue_free())
+## One bolt of a gun that size comes down on the field and tears a hole in it.
+func heavy_bolt(from: Vector3, to: Vector3, red := false, thick := 0.42) -> void:
+	after(HeavyBolt.shot(fx, from, to, red, "earth", thick), func():
+		_shatter(to, CELL * 0.8)
+		Sfx.play_from("boom_grenade", _fx, to, -3.0, 0.12)
+		fx.shake = maxf(fx.shake, 0.22)
+		scar(to, randf_range(2.6, 3.6), "crater"))
 
 
 ## The flash and the dirt where a heavy bolt or a grenade lands.
@@ -3640,7 +3839,7 @@ func _blown(at: Vector3, hits: Array) -> void:
 			die(h.u, push, true)
 		else:
 			if hv.has("fighter") and (hv.fighter as Fighter).knock(push) <= 0.0:
-				(hv.fighter as Fighter).rock(push.normalized(), 1.8)
+				(hv.fighter as Fighter).shaken(push)
 			grunt(h.u, "hurt")
 
 
@@ -3670,6 +3869,7 @@ func draw_overlay(o: Dictionary) -> void:
 	fans.set_all(o.get("cones", []))
 	_ghost = BEHIND
 	var moves: Dictionary = o.get("moves", {})
+	moves_shown = not moves.is_empty()
 	var mv := int(o.get("move", 0))
 	var blue := Color(0.35, 0.75, 1.0)
 	var yellow := Color(1.0, 0.78, 0.2)
@@ -3969,6 +4169,7 @@ func _open_crowns() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	Shards.ahead()
 	_open_crowns()
 	_marks_step(delta)
 	if _flyby_timer > 0.0:
@@ -4549,20 +4750,25 @@ func strafe(cells: Array, hits: Array) -> float:
 		var tw := _tw()
 		tw.tween_property(laat, "position", end, run)
 		tw.tween_callback(laat.queue_free)
-	# The guns: a heavy bolt on every tile, in order, as it passes.
-	var t0 := run * 0.42
-	if laat != null:
-		after(t0 - 0.1, func():
-			if is_instance_valid(laat):
-				Sfx.play_at("gunship_guns", laat))
+	# The guns: a heavy bolt on every tile, in order, out of her nose. She opens
+	# up well short of the first one and is all but over the last.
+	HeavyBolt.warm(camera)
+	var way := Vector2(end.x - start.x, end.z - start.z).length()
+	var last := 0.0
 	for i in cells.size():
-		var c: Vector2i = cells[i]
-		after(t0 + i * 0.12, func():
-			var to := cell_pos(c) + Vector3(randf_range(-0.3, 0.3), 0.1, randf_range(-0.3, 0.3))
-			_heavy_bolt(to + Vector3(-dir.x * 6.0, 9.0, -dir.z * 6.0), to, Color("6fd0ff")))
-	after(t0 + cells.size() * 0.12 + 0.8, func():
+		var to := cell_pos(cells[i])
+		var short := lerpf(23.0, 9.0, float(i) / maxi(1, cells.size() - 1))
+		last = maxf(last, run * ((to - a).dot(dir) + 40.0 - short) / way)
+		after(last, func():
+			if i == 0 and is_instance_valid(laat):
+				Sfx.play_at("gunship_guns", laat)
+			var at := to + Vector3(randf_range(-0.3, 0.3), 0.1, randf_range(-0.3, 0.3))
+			var gun := laat.to_global(LAAT_GUN * Vector3(1 if i % 2 == 0 else -1, 1, 1)) if is_instance_valid(laat) else to - dir * short + Vector3(0, 9, 0)
+			HeavyBolt.muzzle(fx, gun, (at - gun).normalized(), false, 0.3, laat)
+			heavy_bolt(gun, at))
+	after(last + 0.6, func():
 		_blown((a + b) * 0.5, hits))
-	return t0 + cells.size() * 0.12 + 1.3
+	return last + 1.1
 
 
 ## A Separatist gun turret: a squat base, a head that turns, twin barrels, a

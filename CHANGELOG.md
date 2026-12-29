@@ -2,6 +2,27 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.251 (Dec 29): Mimban, and how men and droids fall
+Still no new features.
+
+**Mimban**
+- **The gunships at the end** of a mission come in low over the trench, seen from the ground, and what they hit goes up in earth, fire and smoke. It was a row of flat blue sticks. The gunship run and the strike from orbit on the other worlds blow up the same way, and the gunship flies nose first now.
+- **The fog** is smooth: no dots, no bands, no black lines through it. Smoke and burn marks are lost in it like everything else.
+- **Water** in the shell holes has a ragged wet shore and lies level. The mud has no straight edges any more, and doesn't glitter at night.
+- **Men at a trench wall** keep clear of the ladders, stand up on the fire step and don't all stand alike.
+- **The line round a trench** is pale and steps aside while you pick where a man goes. The trench's name stands beside it and is large enough to read.
+- **The goal box** is ticked when the trench is won.
+
+**Every ground battle**
+- **Feet stand on the ground** on slopes, in holes and on stairs. They could hang half a metre over it.
+- **Droids plant their feet** when they walk and run. They used to slide.
+- **Blown-up cover** breaks into what it is made of: sandbags, planks, bent plates, lumps of rock. The pieces land and stay. The man who knelt behind it is thrown on his back and gets up again.
+- **A wounded man** is turned over by hand before he is dragged. He used to spin on the ground by himself, with his helper standing in his helmet.
+- **Explosions** throw up dark earth in the colour of the ground, or snow.
+- **The dead** stay where they fell, and lie still after two or three seconds. Half of them used to creep along the ground for up to seven and then stop dead.
+- **Smoke** over a wrecked droid is one thin plume, not a row of balls. The dust under a landing gunship takes the light of the place.
+- **Fixed:** if you left a fight during its last shots, the next fight could start without its buttons and close by itself.
+
 ## v0.250 (Dec 29): Story scenes, ground battles and the firing range
 No new features again: the same scenes, fights and range, but they look and move better.
 

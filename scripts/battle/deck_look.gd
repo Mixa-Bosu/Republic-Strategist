@@ -95,6 +95,7 @@ static func make_cover(d: Dictionary, c: Vector2i, rng: RandomNumberGenerator) -
 		if n != null:
 			n.scale *= Vector3(0.94, 1.0, 0.94)
 			var root := Node3D.new()
+			root.set_meta("made", pick)      # (Shards)
 			root.add_child(n)
 			root.rotation.y = atan2(face.x, face.y) if kind == "barrier" else (rng.randi() % 4) * PI / 2.0
 			return root

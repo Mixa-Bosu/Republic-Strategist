@@ -150,7 +150,6 @@ var _hit_c := false              # the one who goes down has gone down
 var _behind := false
 var _said := 0
 var _ground: PackedFloat32Array
-var _clod: SphereMesh
 var _pool := {"blade": [], "gun": []}
 var _pool_t := 0.0
 var _around: Array = []          # whom he walks round: the others, and what is down here with him
@@ -176,6 +175,8 @@ func set_up(called := "ridge", w := ["night"]) -> void:
 	(place.radio.lamps[0] as RidgeKit.Lamp).k = 1.0
 	fx = BattleFx.new()
 	fx.dust = Color("3a332b")
+	fx.mist = place.mist
+	fx.floor_at = lie
 	place.add_child(fx)
 	bits = VetDashFx.new().setup(place, cam)
 	place.add_child(bits)
@@ -240,6 +241,7 @@ func later() -> Array:
 		out.append(e)
 	for k in ["blade", "commando"]:
 		out.append(RidgeTrenchDroid.made(k))
+	out.append([place.mist.smoke(BattleFx.tex("smoke_a"), Color.WHITE), true, false])
 	return out
 
 
@@ -809,7 +811,7 @@ func _flies(from: Vector3, way: Vector3, col: Color, reach: float) -> Vector3:
 	var most := reach * float(h.t) if not h.is_empty() else reach
 	var g := _earth(from, way, most)
 	var to := from + way * minf(g, most)
-	var secs := _bolt(from, to, col, "ground" if g < most else ("cover" if not h.is_empty() else "air"))
+	var secs := _bolt(from, to, col, "ground" if g < most else ("air" if h.is_empty() else ("trunk" if h.tag == "trunk" else "cover")))
 	if g < most or not h.is_empty() and h.tag != "table":
 		_soon.append([clock + secs, func() -> void: mud(to, 16, 0.7)])
 	return to
@@ -855,14 +857,7 @@ func through_fog(from: int) -> void:
 ## Mud thrown up: clods. (BattleFx's are made for a battlefield one sees from
 ## further off; here they fly past his helmet.)
 func mud(at: Vector3, n: int, power: float) -> void:
-	fx.dirt(at, n, power)
-	if _clod == null:
-		_clod = SphereMesh.new()
-		_clod.radius = 0.016
-		_clod.height = 0.024
-		_clod.radial_segments = 6
-		_clod.rings = 3
-	(fx.get_child(fx.get_child_count() - 1) as CPUParticles3D).mesh = _clod
+	fx.dirt(at, n, power, Color.TRANSPARENT, Vector2(0.015, 0.045))
 
 
 ## The fog takes the colour of what is fired in it.

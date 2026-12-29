@@ -152,6 +152,16 @@ static func sky_of(pid: String) -> String:
 	return DIR % String(r.sky) if r.has("sky") else ""
 
 
+## What a cloud of dust or smoke is lit with here, by the air at the horizon:
+## white on a clear day, dark and blue at night. (Clouds are drawn unshaded.)
+static func on_dust(r: Dictionary) -> Color:
+	var air := Color(String(r.get("haze", DAY.haze)))
+	var clear := Color(String(DAY.haze))
+	var much := lerpf(0.3, 1.0, pow(clampf(air.get_luminance() / clear.get_luminance(), 0.0, 1.0), 0.7))      # (a cloud stands out a little against the dark)
+	var own := Color(air.r / clear.r, air.g / clear.g, air.b / clear.b)
+	return Color(much, much, much).lerp(own * (much / own.get_luminance()), 0.45)
+
+
 static func has(row: Dictionary) -> bool:
 	return ResourceLoader.exists(DIR % String(row.sky))
 
@@ -200,7 +210,8 @@ static func apply(r: Dictionary, sun: DirectionalLight3D) -> Environment:
 	e.glow_intensity = float(r.glow)
 	e.glow_hdr_threshold = 1.05
 	e.glow_bloom = 0.02
-	e.ssao_enabled = true
+	# (it is laid over the finished picture: on a field with fog on the ground it would draw round everything the fog hides)
+	e.ssao_enabled = not r.has("ground_fog")
 	e.ssao_radius = 1.4
 	e.ssao_intensity = 2.2
 	e.adjustment_enabled = true

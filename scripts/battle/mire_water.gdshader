@@ -2,7 +2,9 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, shadows_disabled;
 // Brown water in the low places of a muddy field (TrenchView): puddles, shell
 // holes, the bottom of a trench. Red of the vertex colour = how deep it is
-// there (metres), so its edge is the mud's own.
+// there (metres), so its edge is the mud's own. Green = how steep the ground
+// goes down under it: that edge wanders in and out by a hand's breadth,
+// whatever the slope.
 
 uniform vec3 deep : source_color = vec3(0.100, 0.084, 0.062);
 uniform vec3 thin : source_color = vec3(0.225, 0.188, 0.142);
@@ -36,9 +38,10 @@ void vertex() {
 
 void fragment() {
 	vec2 p = v_world.xz;
-	float d = COLOR.r + (noise2(p * 1.4) - 0.5) * 0.05 + (noise2(p * 5.0) - 0.5) * 0.03 + (noise2(p * 17.0) - 0.5) * 0.012 - 0.012;
-	float a = smoothstep(0.0, 0.035, d);
-	float murk = smoothstep(0.01, 0.12, d);
+	float ragged = noise2(p * 1.5) * 0.5 + noise2(p * 4.3) * 0.32 + noise2(p * 13.0) * 0.18;
+	float d = COLOR.r - 0.012 + (0.5 - ragged) * 0.07 - ragged * 0.42 * COLOR.g;
+	float a = smoothstep(0.0, 0.045 + 0.05 * COLOR.g, d);
+	float murk = smoothstep(0.015, 0.26, d);
 	vec2 slow = vec2(noise2(p * 2.1 + TIME * 0.12) - 0.5, noise2(p * 2.1 + 9.0 - TIME * 0.1) - 0.5) * 0.035;
 	vec2 n = slow + (rings(p * 2.3, TIME) + rings(p * 3.7 + 4.0, TIME * 1.2)) * 0.22 * rain;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(n.x, 1.0, n.y)), 0.0)).xyz);
@@ -46,10 +49,28 @@ void fragment() {
 	// all sky, and never the same grey all over.
 	float low = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
 	float cloud = noise2(p * 0.33 + TIME * 0.015) * 0.6 + noise2(p * 0.95 - TIME * 0.02) * 0.4;
-	float scum = smoothstep(0.35, 0.85, noise2(p * 1.3 + 3.0) * 0.6 + noise2(p * 4.0) * 0.25 + noise2(p * 13.0) * 0.15);
-	ALBEDO = mix(mix(thin, deep, murk) * mix(0.75, 0.5, low), thin * 0.62, scum * 0.4 * (1.0 - low));
-	ROUGHNESS = mix(0.09, 0.3, scum * 0.6);
+	// What floats on it gathers along the shore, in threads.
+	float grain = noise2(p * 4.0) * 0.6 + noise2(p * 13.0) * 0.4;
+	float shore = 1.0 - smoothstep(0.02, 0.16, d);
+	float scum = smoothstep(0.35, 0.85, noise2(p * 1.3 + 3.0) * 0.6 + grain * 0.4 + shore * 0.22);
+	float open = 1.0 - 0.75 * scum;
+	// The sky in it, brighter where the clouds are thin.
+	float sky = smoothstep(0.38, 0.68, noise2(vec2(p.x * 0.42 + p.y * 0.2, p.y * 0.95 - p.x * 0.3) + TIME * 0.02) * 0.7 + cloud * 0.3);
+	ALBEDO = mix(mix(thin, deep, murk) * mix(0.66, 0.5, low), thin * 0.62, scum * 0.5 * (1.0 - low));
+	ROUGHNESS = mix(0.19, 0.36, scum * 0.7);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.24, 0.5, low) * mix(0.55, 1.35, cloud);
-	ALPHA = a * mix(0.55, 0.96, murk);
+	SPECULAR = mix(mix(0.30, 0.46, sky) * open, 0.5 * mix(0.55, 1.35, cloud), low);
+	ALPHA = a * mix(0.4, 0.96, murk);
+}
+
+// The usual shine (GGX), but it levels off: sun and moon are a pale sheen on
+// it and no white blob.
+void light() {
+	float to = max(dot(NORMAL, LIGHT), 0.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * to / PI;
+	float h = max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0);
+	float r = ROUGHNESS * ROUGHNESS * ROUGHNESS * ROUGHNESS;
+	float peak = h * h * (r - 1.0) + 1.0;
+	float shine = r / (PI * peak * peak) * 0.25 * to * SPECULAR_AMOUNT * SPECULAR_AMOUNT * 0.16;
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * shine / (1.0 + shine / 0.06);
 }

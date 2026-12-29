@@ -12,6 +12,7 @@ const FLAT := 0.3                 # square metres: smaller than this is no floor
 
 var field := AABB(Vector3.ONE * -500.0, Vector3.ONE * 1000.0)     # nothing outside it counts
 var _of := {}                     # the thing drawn -> its StaticBody3D
+var _flat_of := {}                # ... and the one for its low parts, if it can be blown up
 var _shapes := {}                 # Mesh -> its shape: a hundred crates share a few
 var _capsule := CapsuleShape3D.new()
 var _ask := PhysicsShapeQueryParameters3D.new()
@@ -75,12 +76,10 @@ func standing() -> Array:
 
 
 ## The ground, floors, steps and whatever else is too low to stop a man, as
-## they are drawn: a droid's pieces come to rest on them (DroidWreck).
-func lay_floor(roots: Array) -> void:
-	var body := StaticBody3D.new()
-	body.collision_layer = FLOOR
-	body.collision_mask = 0
-	add_child(body)
+## they are drawn: a droid's pieces come to rest on them (DroidWreck). loose: the
+## things that can be blown up. What is low of them goes with them (drop()).
+func lay_floor(roots: Array, loose := []) -> void:
+	var body := _flat_body()
 	for r in roots:
 		for m in (r as Node3D).find_children("*", "MeshInstance3D", true, false):
 			var mi := m as MeshInstance3D
@@ -96,8 +95,21 @@ func lay_floor(roots: Array) -> void:
 				continue
 			var cs := CollisionShape3D.new()
 			cs.shape = _shapes[mi.mesh]
-			body.add_child(cs)
+			var n: Node = mi
+			while n != r and not n in loose:
+				n = n.get_parent()
+			if n != r and not _flat_of.has(n):
+				_flat_of[n] = _flat_body()
+			_flat_of.get(n, body).add_child(cs)
 			cs.global_transform = mi.global_transform
+
+
+func _flat_body() -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = FLOOR
+	body.collision_mask = 0
+	add_child(body)
+	return body
 
 
 ## Hidden, or part of something with a body of its own (a door's leaf)?
@@ -139,10 +151,11 @@ static func _airy(mi: MeshInstance3D) -> bool:
 
 ## It is gone (a crate blown up, a gun wrecked).
 func drop(thing) -> void:
-	if _of.has(thing):
-		if is_instance_valid(_of[thing]):
-			_of[thing].queue_free()
-		_of.erase(thing)
+	for of: Dictionary in [_of, _flat_of]:
+		if of.has(thing):
+			if is_instance_valid(of[thing]):
+				of[thing].queue_free()
+			of.erase(thing)
 
 
 ## A door's leaves: open, they are inside the wall.

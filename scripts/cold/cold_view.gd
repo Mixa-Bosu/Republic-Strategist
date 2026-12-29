@@ -80,6 +80,7 @@ static func build(view: BattleView, deck: Dictionary, grid: Array, units: Array)
 	view._noise = null
 	view._flat = Vector2(view.cols * CELL * 0.6, view.rows * CELL * 0.6)
 	view._grid = grid
+	view.lay_fx()
 	view._scenery = Node3D.new()
 	view.add_child(view._scenery)
 	var me: ColdView = null
@@ -138,6 +139,7 @@ func _build(units: Array) -> void:
 		v._deck.doors.append({"top": e.left, "bottom": e.right})
 		v._door_open.append(false)
 	v._lay_solid()
+	v._cut_soon()
 	for e in doors:
 		_leaves(e, false)
 	for u in units:

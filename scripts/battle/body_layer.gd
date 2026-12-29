@@ -24,6 +24,11 @@ var lowers := 9.0                ## ... and at most how fast it goes down again
 ## What he keeps an eye on when he isn't aiming (world space); null = nothing.
 var look_at = null
 
+## Where the ground is under his feet (Underfoot.under), on a field that isn't
+## flat; not set = the floor he stands on is.
+var under: Callable
+var _underfoot: Underfoot
+
 ## Hands with something to do: "l" or "r" -> [a point in world space, how
 ## far it is there (0 to 1), how much it fidgets]. The rig's free hand types,
 ## bandages, reaches out. A fourth entry lays the palm flat on the point
@@ -53,8 +58,15 @@ var look_quick := 0.0
 ##   lift  how far his back is off the ground (radians)
 ##   slope the ground under him, up towards his head (radians)
 ##   sway  his legs and head, thrown about by every pull (-1 to 1)
+## and, if they are there:
+##   roll  how far he is turned over about his own length (radians, PI = on his
+##         face), roll0 how far he was as he lay
+##   legs  how far his legs are lifted by the boots (radians); trail (0 to 1):
+##         pulled along by them, his arms stay behind, over his head
+##   dead  he doesn't breathe
 var limp = null
 var _breath := randf() * 6.0
+var _alive := 1.0
 
 var aim_w := 0.0                 ## 0 to 1: how far his weapon is up
 var keep_pose := false           ## remember where every bone ended up (a droid that may be shot to pieces)
@@ -69,6 +81,7 @@ var _time := 0.0
 var dt := 0.0                    ## this frame, in seconds (0.05 at most)
 var _rock := Vector2.ZERO        # a hit: x = tipped back, y = tipped to his left (radians), a spring
 var _rock_v := Vector2.ZERO
+var ducks := 0.0                 ## seconds he still keeps his head down after a blast near him
 var _back: Array = []            # [[bone, share], ...]
 var _head := -1
 var _neck := -1
@@ -87,6 +100,7 @@ func setup(of: Node3D) -> void:
 	_neck = sk.find_bone(VB + "Neck1")
 
 
+const DUCK := Vector2(-0.95, 0.0) # how far he bends forward when he ducks (_rock)
 const HIPS_UP := 0.12            # his hips off the ground when he lies on them (metres)
 const LIES_ON := 0.055           # ... and the bones of his arms
 ## Bones in the order they hang, and what each does when he is limp: [bone,
@@ -107,19 +121,26 @@ const LIMP_LIMBS := [
 ## his back has it.
 func _go_limp(sk: Skeleton3D, dt: float) -> void:
 	_breath += dt
+	_alive = move_toward(_alive, 0.0 if limp.get("dead", false) else 1.0, dt)
 	var w := TrooperRig.ease(float(limp.w))
-	var lift: float = float(limp.lift) + sin(_breath * 2.4) * 0.018
+	var lift: float = float(limp.lift) + sin(_breath * 2.4) * 0.018 * _alive
 	var sway: float = limp.sway
-	var on := Basis(Vector3.UP, float(limp.head) + PI) * Basis(Vector3.RIGHT, float(limp.slope))
+	var roll: float = limp.get("roll", 0.0)
+	var legs: float = limp.get("legs", 0.0)
+	var taut := smoothstep(0.1, 0.5, legs)          # (held by his boots, his legs are straight)
+	var ground := Basis(Vector3.UP, float(limp.head) + PI) * Basis(Vector3.RIGHT, float(limp.slope))
+	var on := ground * Basis(Vector3.BACK, roll)
+	var over := (on * Basis(Vector3.BACK, -float(limp.get("roll0", 0.0))) * ground.inverse()).get_rotation_quaternion()      # (what he has been turned over so far)
 	var sb := sk.global_transform.basis.orthonormalized()
 	var stand := rig.global_transform.basis.orthonormalized().inverse() * sb      # (the skeleton at rest, standing up)
 	var from := {}
+	over = sb.get_rotation_quaternion().inverse() * over * sb.get_rotation_quaternion()
 	for i in sk.get_bone_count():
-		from[i] = sk.get_bone_global_pose(i).basis.get_rotation_quaternion()
+		from[i] = over * sk.get_bone_global_pose(i).basis.get_rotation_quaternion()
 	# `b`: how his standing body is turned to lie there, in the world.
 	var put := func(i: int, b: Basis):
 		var q := (sb.inverse() * b * stand * sk.get_bone_global_rest(i).basis.orthonormalized()).get_rotation_quaternion()
-		_set_global(sk, i, (from[i] as Quaternion).slerp(q, w))
+		_set_global(sk, i, q if w >= 1.0 else _part_way(i, from[i], q, w))
 	var laid := func(up: float) -> Basis:
 		return on * Basis(Vector3.RIGHT, up - PI * 0.5)
 	for e in LIMP_BACK:
@@ -131,7 +152,7 @@ func _go_limp(sk: Skeleton3D, dt: float) -> void:
 			b = b * Basis(Vector3.RIGHT, 0.12 + 0.1 * absf(sway)) * Basis(Vector3.UP, 0.2 * sway) * Basis(Vector3.BACK, 0.12 + 0.16 * sway)
 		put.call(i, b)
 		if e[0] == "Pelvis":
-			var at := sk.global_transform.affine_inverse() * ((limp.at as Vector3) + on * Vector3(0, HIPS_UP, 0))
+			var at := sk.global_transform.affine_inverse() * ((limp.at as Vector3) + ground * Vector3(0, HIPS_UP, 0))
 			var pa := sk.get_bone_parent(i)
 			var px := sk.get_bone_global_pose(pa) if pa != -1 else Transform3D.IDENTITY
 			sk.set_bone_pose_position(i, sk.get_bone_pose_position(i).lerp(px.affine_inverse() * at, w))
@@ -147,39 +168,86 @@ func _go_limp(sk: Skeleton3D, dt: float) -> void:
 		var left: bool = String(e[0]).begins_with("L")
 		var leg: bool = "Thigh" in e[0] or "Calf" in e[0]
 		var d: Vector3 = e[2]
+		if leg:
+			d = d.normalized().lerp(LEG_TAUT[int("Calf" in e[0])], taut)
+		elif left and limp.has("trail"):
+			d = d.normalized().slerp(ARM_BEHIND[FREE_ARM.find(e[0])].normalized(), float(limp.trail))
 		d.x *= 1.0 if left else -1.0
 		if leg:
-			d.x += 0.09 * sway
-		var body: Basis = laid.call(0.0 if leg else lift)
+			d.x += 0.09 * sway * (1.0 - taut * 0.7)
+		var body: Basis = laid.call(-legs if leg else lift)
 		var rest := (stand * (sk.get_bone_global_rest(j).origin - sk.get_bone_global_rest(i).origin)).normalized()
 		d = d.normalized()
 		if not leg:
 			# His arms lie on the ground, not in it: no elbow, wrist or finger
 			# goes lower than it is thick.
-			var a := (sk.global_transform * sk.get_bone_global_pose(i).origin - (limp.at as Vector3)).dot(on.y)
+			var a := (sk.global_transform * sk.get_bone_global_pose(i).origin - (limp.at as Vector3)).dot(ground.y)
 			var far := (sk.global_transform.basis * (sk.get_bone_global_rest(j).origin - sk.get_bone_global_rest(i).origin)).length()
 			var way := body * d
-			var up := way.dot(on.y)
-			var least := clampf((LIES_ON - a) / maxf(far, 0.01), -0.98, 0.7)
-			if up < least and w > 0.5:
-				var flat := (way - on.y * up).normalized()
-				d = body.inverse() * (flat * sqrt(1.0 - least * least) + on.y * least)
+			var up := way.dot(ground.y)
+			var least := lerpf(-0.98, clampf((LIES_ON - a) / maxf(far, 0.01), -0.98, 0.7), smoothstep(0.1, 0.7, w))
+			if up < least:
+				var flat := (way - ground.y * up).normalized()
+				d = body.inverse() * (flat * sqrt(1.0 - least * least) + ground.y * least)
 		put.call(i, body * Basis(Quaternion(rest, d)))
 	for s in ["L", "R"]:
 		var f := sk.find_bone(VB + s + "_Foot")
 		if f != -1:           # his boots fall outwards
-			put.call(f, (laid.call(0.0) as Basis) * Basis(Vector3.UP, 0.55 if s == "L" else -0.45) * Basis(Vector3.RIGHT, 0.35))
+			put.call(f, (laid.call(-legs) as Basis) * Basis(Vector3.UP, (0.55 if s == "L" else -0.45) * (1.0 - 0.6 * taut)) * Basis(Vector3.RIGHT, 0.35))
 
 
-## Where to take hold of him: behind his left and right armpits (world space).
+## From one way a bone lies to another, w of it. The two may move: about half a
+## turn apart it goes on round the side it began on (the shorter way would jump
+## from one side to the other).
+func _part_way(bone: int, a: Quaternion, b: Quaternion, w: float) -> Quaternion:
+	var d := (a.inverse() * b).normalized()
+	if d.dot(_round.get(bone, Quaternion.IDENTITY)) < 0.0:
+		d = -d
+	_round[bone] = d
+	var axis := Vector3(d.x, d.y, d.z)
+	if axis.length() < 0.0001:
+		return b
+	return a * Quaternion(axis.normalized(), 2.0 * atan2(axis.length(), d.w) * w)
+
+
+var _round := {}                 # bone -> the way it is going round (_part_way)
+
+
+## Where to take hold of him (world space): behind his left and right armpits,
+## or by his ankles. In the order the one who has him needs them, his left hand
+## first: he looks at him from over his head, or from his feet.
 func pits() -> Array:
-	var sk := get_parent() as Skeleton3D
-	if limp == null or sk == null:
-		return []
-	return _pits
+	return _pits if limp != null else []
+
+
+func ankles() -> Array:
+	return _ankles if limp != null else []
+
+
+## ... or what sticks up of him while he is turned over: a shoulder ("L_UpperArm")
+## or a knee ("L_Calf"), where it is right now.
+func grip(bone: String) -> Vector3:
+	return _grips.get(bone, Vector3.ZERO)
+
+
+## How far he lies turned over about his own length: 0 on his back, PI on his
+## face. head: which way his head lies (radians).
+func rolled(head: float) -> float:
+	var up := (rig as TrooperRig).chest_faces() if rig is TrooperRig else Vector3.UP
+	up = Basis(Vector3.UP, head + PI).inverse() * up
+	return atan2(-up.x, up.y)
 
 
 var _pits: Array = []
+var _ankles: Array = []
+var _grips := {}
+
+
+## His legs when somebody has him by the boots (thigh, shin), and the arm that
+## isn't on his wound when he is pulled along by them: as LIMP_LIMBS.
+const LEG_TAUT := [Vector3(0.1, -0.99, 0.05), Vector3(0.05, -0.99, -0.05)]
+const FREE_ARM := ["L_UpperArm", "L_Forearm", "L_Hand"]
+const ARM_BEHIND := [Vector3(0.62, 0.78, -0.1), Vector3(0.12, 0.98, 0.06), Vector3(-0.1, 0.98, -0.1)]
 
 
 ## The weapon goes off. `power`: 1 is a rifle shot.
@@ -330,6 +398,7 @@ func laid_out(how: Dictionary, blend: float) -> void:
 			_hips2 = _hips1
 		_seen = 2
 		ease_over(blend)
+		_round.clear()
 	limp = how
 
 
@@ -344,6 +413,7 @@ func quiet() -> void:
 	_kick_v = 0.0
 	_rock = Vector2.ZERO
 	_rock_v = Vector2.ZERO
+	ducks = 0.0
 	_easing = false
 	_ease_want = 0.0
 
@@ -364,9 +434,14 @@ func _what_eases(sk: Skeleton3D) -> void:
 
 func _ease_step(sk: Skeleton3D) -> void:
 	_what_eases(sk)
-	if dt <= 0.0:
-		return
 	var n := _eased.size()
+	if dt <= 0.0:                      # (looked at a second time in one frame: he is as he was the first time)
+		if _seen >= 2 and (_easing or _ease_want > 0.0):
+			for k in n:
+				sk.set_bone_pose_rotation(_eased[k], _was1[k])
+			if _hips != -1:
+				sk.set_bone_pose_position(_hips, _hips1)
+		return
 	if _ease_want > 0.0 and _seen >= 2:
 		if goes_home:
 			goes_home = false
@@ -420,9 +495,11 @@ func _ease_step(sk: Skeleton3D) -> void:
 ## Clips whose feet only stand, walk or run: over those his boots stay where
 ## they are on the ground (Boots). Anything else (a roll, a kick, a man getting
 ## up) has footwork of its own.
-const FOOTWORK := ["act/run", "act/walk", "gest/idle_neutral", "hurt/idle", "hurt/walk", "hurt/run", "fight/wall", "fight/wall_l", "fight/pwall", "fight/pwall_l", "fight/low", "fight/low_l", "trench/wade_run"]
+const FOOTWORK := ["act/run", "act/walk", "gest/idle_neutral", "hurt/idle", "hurt/walk", "hurt/run", "fight/wall", "fight/wall_l", "fight/pwall", "fight/pwall_l", "fight/low", "fight/low_l", "trench/wade_run", "rescue/drag_man"]
 var boots: Boots
+var battles := false             ## a droid with a Fighter: Boots for it as well
 var stoop := 0.0                 ## how far he keeps his head down, knees bent, until he has somebody in his sights (metres: a man at the lip of a trench)
+var squat := 0.0                 ## how far he bends his knees to get his hands down to somebody (metres)
 var stand_at = null              ## where he is about to stand (the rig's transform in the world), while a few steps take him there
 
 func _boots_step(sk: Skeleton3D) -> void:
@@ -432,7 +509,8 @@ func _boots_step(sk: Skeleton3D) -> void:
 	if boots == null:
 		boots = Boots.new(r)
 	var c := String(r._player.current_animation)
-	var goes := "walk" in c or "run" in c or "sprint" in c or "strafe" in c
+	var drags := "drag" in c
+	var goes := "walk" in c or "run" in c or "sprint" in c or "strafe" in c or drags and r._player.speed_scale > 0.1
 	var mine := limp == null and not r._dying and (not "/" in c or c.begins_with("pistol/") or c.begins_with("mix/") or c in FOOTWORK)
 	var hold := r.in_hands()
 	if hold != null:
@@ -445,7 +523,42 @@ func _boots_step(sk: Skeleton3D) -> void:
 		boots.shove = Vector3.ZERO
 	if stoop > 0.0 and not goes:
 		boots.brace = maxf(boots.brace, stoop * (1.0 - TrooperRig.ease(aim_w)) * r.size())
+	boots.brace = maxf(boots.brace, squat * r.size())
+	if drags and not goes:             # (held still in it: he stands as he does there)
+		c = "%s@%.1f" % [c, r._player.current_animation_position]
 	boots.step(sk, dt, c, goes, mine, stand_at)
+
+
+## The same for a droid that goes on two legs. (Its clips are a man's, put on
+## other legs: there's no foot of its own that this would spoil.) A long way off
+## it is left to its clips.
+const FEET_TO := 36.0            # metres from the camera
+var _near := true
+
+func _droid_boots(sk: Skeleton3D) -> void:
+	var r := rig as DroidRig
+	if not battles or r._player == null:
+		return
+	var cam := r.get_viewport().get_camera_3d()
+	_near = cam == null or cam.global_position.distance_squared_to(r.global_position) < FEET_TO * FEET_TO
+	if not _near and (boots == null or boots.on <= 0.0):
+		if boots != null:
+			boots.forget()
+		return
+	if boots == null:
+		r._to_model = r.global_transform.affine_inverse() * sk.global_transform
+		boots = Boots.new(r)
+	var c := String(r._player.current_animation)
+	var goes := "walk" in c or "run" in c or "sprint" in c or "strafe" in c
+	boots.step(sk, dt, c, goes, _near and not r._dying and not "/" in c and not "death" in c, stand_at)
+
+
+func _ground_step(sk: Skeleton3D, player: AnimationPlayer, dying: bool) -> void:
+	if not under.is_valid() or player == null:
+		return
+	if _underfoot == null:
+		_underfoot = Underfoot.new(sk, rig.global_transform.affine_inverse() * sk.global_transform, under)
+	_underfoot.step(sk, rig, dt, limp == null and not dying and Underfoot.stands_in(String(player.current_animation)))
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -457,12 +570,16 @@ func _process_modification_with_delta(delta: float) -> void:
 		if limp == null:
 			_ease_step(sk)
 		_boots_step(sk)
+		_ground_step(sk, (rig as TrooperRig)._player, (rig as TrooperRig)._dying)
 	elif rig is DroidRig and (rig as DroidRig).kind != "droideka":
 		_ease_step(sk)
+		_droid_boots(sk)
+		_ground_step(sk, (rig as DroidRig)._player, (rig as DroidRig)._dying or not _near)
 	# The springs: stiff enough to be over in about a third of a second.
 	_kick_v += (-260.0 * _kick - 22.0 * _kick_v) * dt
 	_kick += _kick_v * dt
-	_rock_v += (-150.0 * _rock - 13.0 * _rock_v) * dt
+	ducks = maxf(0.0, ducks - dt)
+	_rock_v += (-150.0 * (_rock - (DUCK if ducks > 0.0 else Vector2.ZERO)) - 13.0 * _rock_v) * dt
 	_rock += _rock_v * dt
 	if limp != null:
 		_go_limp(sk, dt)
@@ -470,10 +587,15 @@ func _process_modification_with_delta(delta: float) -> void:
 		for i in _eased:
 			_lay[sk.get_bone_name(i)] = sk.get_bone_pose(i)
 		_pits = []
-		var back := Basis(Vector3.UP, float(limp.head) + PI) * Basis(Vector3.RIGHT, float(limp.slope) + float(limp.lift) - PI * 0.5)
+		var back := Basis(Vector3.UP, float(limp.head) + PI) * Basis(Vector3.RIGHT, float(limp.slope)) * Basis(Vector3.BACK, float(limp.get("roll", 0.0))) * Basis(Vector3.RIGHT, float(limp.lift) - PI * 0.5)
 		for s in ["L", "R"]:
-			var a := sk.find_bone(VB + s + "_UpperArm")
-			_pits.append(sk.global_transform * sk.get_bone_global_pose(a).origin + back * Vector3(0.05 if s == "L" else -0.05, -0.1, -0.07))
+			var a := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(VB + s + "_UpperArm")).origin
+			_grips[s + "_UpperArm"] = a
+			_pits.append(a + back * Vector3(0.05 if s == "L" else -0.05, -0.1, -0.07))
+		_ankles = []
+		for s in ["R", "L"]:
+			_ankles.append(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(VB + s + "_Foot")).origin)
+			_grips[s + "_Calf"] = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(VB + s + "_Calf")).origin
 		return
 	aim_w = move_toward(aim_w, 1.0 if aim_at != null else 0.0, dt * (aim_rate if aim_at != null else minf(aim_rate * 0.7, lowers)))
 	_look_w = move_toward(_look_w, 1.0 if look_at != null and aim_at == null else 0.0, dt * 2.6)

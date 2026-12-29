@@ -151,6 +151,7 @@ func _air() -> void:
 	var s: Dictionary = SKIES.get(hour, SKIES.night)
 	sky("mimban", s.look, {"sky": "mire", "tint": s.tint, "gain": s.gain, "haze": s.haze, "haze_high": 0.5, "haze_most": 1.0, "sun": s.sun, "sun_e": s.sun_e, "pitch": s.pitch, "yaw": s.yaw,
 		"ambient": s.ambient, "fill": s.fill, "fog": s.fog, "exposure": s.exposure}, 40.0)
+	env.ssao_enabled = false      # (MapLook.apply: it would show through the fog)
 	rim = 0.25
 	rim_col = Color("ffd0a0") if hour in ["dusk", "dawn"] else Color("a8c4ff")
 	sound = "wind"

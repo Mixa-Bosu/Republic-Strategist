@@ -2184,9 +2184,11 @@ func goal_state() -> Dictionary:
 			if slip > 0:
 				warn = "%s contested. Lost at end of turn." % String(info.get("zone_name", "Landing zone"))
 		"trench":
-			lines.append(_goal("Take the droid trench", over == REP))
-			stats.append("Hostiles in trench: %s" % (str(_inside(CIS)) if b.foes_known() or _inside(REP) > 0 else "Unknown"))
-			stats.append("Soldiers in trench: %d/%d" % [mini(_inside(REP), takers()), takers()])
+			var won := _outcome() == REP
+			lines.append(_goal("Take the droid trench", won))
+			if not won:
+				stats.append("Hostiles in trench: %s" % (str(_inside(CIS)) if b.foes_known() or _inside(REP) > 0 else "Unknown"))
+				stats.append("Soldiers in trench: %d/%d" % [mini(_inside(REP), takers()), takers()])
 		"line":
 			lines.append(_goal("Hold the trench", held >= hold_for()))
 			left = hold_for() - held
@@ -2201,7 +2203,7 @@ func goal_state() -> Dictionary:
 			lines.append(_all_foes())
 			stats.append("Relay health: %d/%d" % [maxi(0, int(relay.get("hp", 0))), RELAY_HP])
 		"escort":
-			lines.append(_goal("Extract %s" % (vip.t.name if not vip.is_empty() else "scientist"), over == REP))
+			lines.append(_goal("Extract %s" % (vip.t.name if not vip.is_empty() else "scientist"), _outcome() == REP))
 		"slice":
 			lines.append(_line("Slice gate lock", LOCK if over == REP else int(gate.cut), LOCK))
 			if loud:

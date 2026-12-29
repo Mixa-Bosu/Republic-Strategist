@@ -106,6 +106,7 @@ uniform float alpha = 1.0;
 uniform float near = 30.0;
 uniform float flash = 0.0;       // lightning: the cloud lights up
 uniform float land = -100000.0;  // the ground, where she flies low: a bank thins out before it cuts into it
+uniform vec4 veil = vec4(0.0);   // fog in front of it: its colour, and how much of the cloud is lost in it
 varying float fade;
 varying float high;
 
@@ -129,7 +130,7 @@ void fragment() {
 	// (gone by the edge of its card, or a dark sky shows the card's square)
 	body *= smoothstep(1.0, 0.7, max(abs(p.x), abs(p.y)));
 	float top = clamp(0.5 - p.y * 0.6 + (n2 - 0.5) * 0.7, 0.0, 1.0);
-	ALBEDO = mix(shade, lit, smoothstep(0.1, 0.8, top)) + vec3(0.78, 0.87, 1.0) * flash * (0.3 + 0.5 * n);
+	ALBEDO = mix(mix(shade, lit, smoothstep(0.1, 0.8, top)) + vec3(0.78, 0.87, 1.0) * flash * (0.3 + 0.5 * n), veil.rgb, veil.a);
 	ALPHA = body * alpha * fade * smoothstep(land, land + 14.0, high);
 }
 "
@@ -634,7 +635,7 @@ static func gunship(party: Array, lively := false) -> Node3D:
 	ship.set_meta("straps", straps)
 	ship.set_meta("rigs", rigs)
 	ship.add_child(_eyes())
-	var under := Underfoot.new(rigs)
+	var under := FloorShade.new(rigs)
 	ship.add_child(under)
 	ship.set_meta("underfoot", under)
 	if lively:
@@ -678,14 +679,14 @@ static func _eyes() -> MeshInstance3D:
 ## The dark under each man's boots, where the sky's light doesn't get: he stands
 ## on the deck by it when there is no sun to throw his shadow. It goes where he
 ## goes, and is there only while he stands in the bay.
-class Underfoot extends Node3D:
+class FloorShade extends Node3D:
 	const SILL := 1.34             ## her open side: nothing lies out past it
 	var men: Array = []            ## whose boots they are (TrooperRig), as in Meta "rigs"
 	var patches: Array = []        ## his patch, null for the man sat on the sill
 	var _dark: Array = []
 
 	func _init(rigs: Array) -> void:
-		name = "Underfoot"
+		name = "FloorShade"
 		process_priority = 10      # (after CineHangar.Boarding has moved them)
 		var q := QuadMesh.new()
 		q.size = Vector2(1.0, 0.82)

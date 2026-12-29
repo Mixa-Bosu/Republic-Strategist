@@ -71,6 +71,7 @@ func begin(what := {}) -> void:
 		drift = three[0]
 	fx = BattleFx.new()
 	fx.dust = Color("c8d0dc")
+	fx.floor_at = place.land
 	place.add_child(fx)
 	HeavyBolt.warm(cam)
 	_stand_them(three)

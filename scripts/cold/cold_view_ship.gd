@@ -946,6 +946,8 @@ func _tick(delta: float) -> void:
 		(e[0] as ShaderMaterial).set_shader_parameter("power", float(e[1]) * k)
 		(e[3] as Light3D).light_energy = float(e[4]) * k
 	for e in _loose:
+		if not is_instance_valid(e[0]):       # (blown up)
+			continue
 		var own := float(e[2]) * TAU
 		var b := e[1] as Transform3D
 		(e[0] as Node3D).transform = Transform3D(Basis(Vector3.UP, 0.035 * sin(_t * 0.43 + own)) * Basis(Vector3.RIGHT, 0.028 * sin(_t * 0.37 + own * 2.0)) * b.basis, b.origin + Vector3(0, 0.030 * sin(_t * 0.61 + own), 0))

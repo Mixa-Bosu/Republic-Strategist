@@ -79,7 +79,8 @@ uniform vec2 lava_from = vec2(24.0, 18.0);
 // Mud that never dries (Mimban): it shines where it is trodden smooth, and
 // the earth walls of a trench take their picture from the side.
 uniform float mire = 0.0;
-// Deep mud (Trenches.mud): which tiles are, a pixel to each.
+// Deep mud (Trenches.mud), from TrenchView.slough: red where it lies, green how
+// high water stands there (1 = level 0, 0 = 2 m under it or none), blue that some does.
 uniform sampler2D slough : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 slough_at = vec4(0.0);      // its corner and its size (metres); w = 0: there is none
 
@@ -273,10 +274,19 @@ void fragment() {
 
 	float bog = 0.0;
 	float pool = 0.0;
+	float shore = 0.0;
+	float shine = 0.0;
 	if (slough_at.w > 0.0) {
-		vec2 off = vec2(noise2(p * 0.8 + 3.0) + 0.5 * noise2(p * 2.6), noise2(p * 0.8 + 21.0) + 0.5 * noise2(p * 2.6 + 11.0)) - 0.75;
-		float m = texture(slough, (p + off * 0.75 - slough_at.xy) / slough_at.zw).r;
-		bog = smoothstep(0.34, 0.52, m + (noise2(p * 7.0) - 0.5) * 0.14) * (1.0 - wall);
+		vec2 off = vec2(noise2(p * 0.8 + 3.0) + 0.6 * noise2(p * 2.1) + 0.3 * noise2(p * 5.3), noise2(p * 0.8 + 21.0) + 0.6 * noise2(p * 2.1 + 11.0) + 0.3 * noise2(p * 5.3 + 7.0)) - 0.95;
+		float m = texture(slough, (p + off * 0.8 - slough_at.xy) / slough_at.zw).r;
+		vec2 water = texture(slough, (p - slough_at.xy) / slough_at.zw).gb;
+		if (water.y > 0.0) {
+			float over = v_world.y - (water.x * 2.0 - 2.0) - 0.09 * noise2(p * 2.3) - 0.04 * noise2(p * 8.0);
+			shore = (1.0 - smoothstep(-0.02, 0.13, over)) * smoothstep(0.1, 0.75, water.y) * (1.0 - wall);
+		}
+		// (it thins out into clods: what stands up of the ground is clear of it first)
+		float clods = (noise2(p * 7.0) - 0.5) * 0.22 + (noise2(p * 17.0) - 0.5) * 0.14 + (0.5 - rh.g) * 0.25;
+		bog = smoothstep(0.30, 0.58, m + clods * (1.0 - smoothstep(0.6, 0.95, m))) * (1.0 - wall);
 		if (bog > 0.0) {
 			// Trodden to a pulp: ruts, clods, and water in whatever lies low.
 			mat2 about = mat2(vec2(0.83, 0.56), vec2(-0.56, 0.83));
@@ -288,13 +298,18 @@ void fragment() {
 			float hx = noise2((p + e.xy) * 2.7) * 0.6 + noise2((p + e.xy) * 6.7) * 0.4 - h;
 			float hz = noise2((p + e.yx) * 2.7) * 0.6 + noise2((p + e.yx) * 6.7) * 0.4 - h;
 			h += (dot(a, vec3(0.333)) - 0.25) * 0.5;
-			pool = smoothstep(0.47, 0.40, h) * smoothstep(0.50, 0.75, m) * smoothstep(0.86, 0.96, v_wnormal.y);     // (none on the side of a hole)
+			// (none on the side of a hole or where the mud thins out: it draws back there, with an edge)
+			float lies = h + 0.5 - 0.5 * smoothstep(0.50, 0.75, m) * smoothstep(0.93, 0.99, v_wnormal.y);
+			pool = smoothstep(0.48, 0.39, lies);
+			// (thin along its edge, and not the same sky in all of them)
+			shine = smoothstep(0.47, 0.33, lies) * (0.3 + 0.7 * smoothstep(0.2, 0.7, noise2(p * 0.9 + 5.0)));
 			vec3 pulp = grade(a, vec3(0.86, 0.66, 0.44), 0.92) * (0.34 + 0.62 * h) * albedo_scale;
 			pulp *= 1.0 - 0.45 * smoothstep(0.52, 0.45, h) * (1.0 - pool);          // (wet through round the water)
-			alb = mix(alb, mix(pulp, vec3(0.074, 0.056, 0.037), pool), bog);
+			alb = mix(alb, mix(pulp, vec3(0.066, 0.054, 0.040), pool), bog);
 			vec2 lumps = vec2(-hx, hz) * 1.35 + n * 0.75;
-			nrm = mix(nrm, vec3(0.5 + lumps * (1.0 - pool), 1.0), bog);
-			rough = mix(rough, mix(0.66, 0.14, pool), bog);
+			// (the clods lie flat before the water begins, or their edges glitter)
+			nrm = mix(nrm, vec3(0.5 + lumps * (1.0 - smoothstep(0.53, 0.45, lies)), 1.0), bog);
+			rough = mix(rough, mix(0.72, 0.25, pool), bog);
 		}
 	}
 
@@ -328,10 +343,13 @@ void fragment() {
 		soaked = (1.0 - bog) * mire * clamp(0.15 + 0.35 * low * sheen + 0.35 * sheen, 0.0, 1.0) * (1.0 - 0.6 * wall);
 		nrm = mix(nrm, vec3(0.5, 0.5, 1.0), 0.45 * low * sheen * (1.0 - bog));
 	}
-	ALBEDO = alb * (1.0 - 0.3 * soaked);
-	ROUGHNESS = mire > 0.0 ? mix(max(mix(rough, rough * 0.4, soaked), 0.5), rough, bog) : mix(rough, rough * 0.3, soaked);
-	SPECULAR = mire > 0.0 ? mix(0.15, mix(0.2, 0.3, pool), bog) : 0.35;
+	ALBEDO = alb * (1.0 - 0.3 * soaked) * (1.0 - 0.45 * shore);
+	ROUGHNESS = mire > 0.0 ? mix(mix(max(mix(rough, rough * 0.4, soaked), 0.5), rough, bog), 0.58, shore) : mix(rough, rough * 0.3, soaked);
+	SPECULAR = mire > 0.0 ? mix(mix(0.15, mix(0.2, 0.17 + 0.09 * shine, pool), bog), 0.2, shore) : 0.35;
 	EMISSION = glow;
+	if (pool > 0.0) {
+		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, pool * bog));      // (water is level, whatever it lies on)
+	}
 	NORMAL_MAP = clamp(nrm, 0.0, 1.0);
 	NORMAL_MAP_DEPTH = normal_strength * (mire > 0.0 ? 0.7 : 1.0);
 }

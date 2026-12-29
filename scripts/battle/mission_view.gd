@@ -7,6 +7,8 @@ extends Node3D
 ## right now.
 
 const COLS := {"blue": Color(0.45, 0.8, 1.0), "gold": Color(1.0, 0.78, 0.25), "red": Color(1.0, 0.32, 0.22)}
+## (the line round a trench: pale, never like the edge of how far a man can walk)
+const RIM_COLS := {"blue": Color(0.80, 0.92, 1.0), "gold": Color(1.0, 0.94, 0.80), "red": Color(1.0, 0.32, 0.22)}
 const GUN_W := 3.5            # metres across, on 2x2 tiles
 const GUN_SUNK := 3.2         # how much of the model's lower half stays in sight (its own units)
 const RELAY_H := 3.1
@@ -23,6 +25,9 @@ var _names: Array = []         # what stands over them: BattleView.places()
 var _sig := ""
 var _spin: Array = []         # marks that bob and turn: [node, height]
 var _pulse: Array = []        # materials that breathe: [material, alpha]
+var _rims: Array = []         # the line round a trench, whole and in dashes: their materials
+var _steps_aside := 0.0       # 1 = in dashes: the ground is wanted for how far a man can walk
+var _urgent := false          # ... which it never is while the other side holds it
 var _t := 0.0
 var _shot_in := 4.0
 var _landmark: Node3D         # the wreck this fight is about (beside.gd), if it has one
@@ -921,13 +926,15 @@ func set_goals(list: Array) -> void:
 	_names.clear()
 	_spin.clear()
 	_pulse.clear()
+	_rims.clear()
 	for m in list:
 		var col: Color = COLS.get(String(m.col), COLS.blue)
 		match String(m.kind):
 			"zone":
 				_zone(m.rect, col, String(m.text))
 			"trench":
-				_rim(m.cells, col, String(m.text))
+				_rim(m.cells, col, RIM_COLS.get(String(m.col), RIM_COLS.blue), String(m.text))
+				_urgent = String(m.col) == "red"
 			"gun":
 				_pointer(_mid(m.rect) + Vector3(0, 4.6, 0), col, String(m.text))
 			"spot":
@@ -977,18 +984,24 @@ func _zone(r: Rect2i, col: Color, text: String) -> void:
 const RIM := 0.72             # metres from a trench's wall to that line: just past the sandbags
 
 ## A trench to take or to hold: a line on the earth along both sides of it that
-## goes round every corner, with a lamp where it turns. It is open where other
-## trenches run into this one.
-func _rim(cells: Array, col: Color, text: String) -> void:
+## goes round every corner, with a lamp where it turns, open where other trenches
+## run into this one. While the ground is drawn that a man can walk to, it is
+## thin, in dashes and faint, and goes across those as well (unless it is red).
+func _rim(cells: Array, col: Color, pale: Color, text: String) -> void:
 	var dug: Trenches = mission.b.trench
 	var half := Trenches.CELL * 0.5
-	var im := ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var whole := ImmediateMesh.new()
+	var dashes := ImmediateMesh.new()
+	whole.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	dashes.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for c: Vector2i in cells:
 		for d: Vector2i in Trenches.DIRS4:
-			if dug.has(c + d):
-				continue
 			var along := Vector2(d.y, d.x)
+			if dug.has(c + d):
+				if not cells.has(c + d):
+					var across := dug.mid(c) + Vector2(d) * (half + RIM)
+					_dashed(dashes, across - along * half, across + along * half, 0.08, pale)
+				continue
 			var ends: Array[Vector2] = []
 			for s: float in [-1.0, 1.0]:
 				var next := c + Vector2i(along * s)
@@ -997,13 +1010,36 @@ func _rim(cells: Array, col: Color, text: String) -> void:
 				ends.append(dug.mid(c) + Vector2(d) * (half + RIM) + along * s * far)
 				if not dug.has(next) and d.x != 0:
 					_lamp_at(ends[-1], col)
-			_band(im, ends[0], ends[1], 0.16, Color(col, 0.9))
-	im.surface_end()
-	_lie(im)
+			_band(whole, ends[0], ends[1], 0.16, Color(pale, 0.9))
+			_dashed(dashes, ends[0], ends[1], 0.08, pale)
+	for im: ImmediateMesh in [whole, dashes]:
+		im.surface_end()
+		_lie(im)
+		_rims.append(_pulse.pop_back()[0])
+	_show_rims()
 	var mid: Vector2i = cells.reduce(func(a, b): return b if absi(b.y - dug.rows / 2) < absi(a.y - dug.rows / 2) else a)
 	var at := Vector3(dug.mid(mid).x, 0.0, dug.mid(mid).y)
 	_beam(at, col)
-	_label(at + Vector3(0, 3.0, 0), text, col)
+	# (its name beside it, clear of what stands over the men in it: on the side away from the middle of the field)
+	var out := 1 if mid.x * 2 > dug.cols else -1
+	if dug.has(mid + Vector2i(out, 0)) or dug.has(mid + Vector2i(out * 2, 0)):
+		out = -out
+	at.x += out * 3.3
+	at.y = view.ground_height(at.x, at.z) + 0.9
+	_label(at, text, col)
+
+
+## A band in dashes, half a metre and a bit from one to the next.
+func _dashed(im: ImmediateMesh, a: Vector2, b: Vector2, w: float, col: Color) -> void:
+	var n := maxi(1, roundi(a.distance_to(b) / 0.57))
+	for i in n:
+		_band(im, a.lerp(b, (i + 0.2) / n), a.lerp(b, (i + 0.8) / n), w, Color(col, 0.9))
+
+
+func _show_rims() -> void:
+	for i in _rims.size():
+		var much := 1.0 - _steps_aside if i % 2 == 0 else _steps_aside * 0.42
+		(_rims[i] as StandardMaterial3D).albedo_color.a = much * (0.75 + 0.25 * sin(_t * 2.6) * (1.0 - _steps_aside))
 
 
 ## Droids are on their way in from this side: a row of arrows along it, pointing
@@ -1165,6 +1201,9 @@ func _process(delta: float) -> void:
 	var breath := 0.75 + 0.25 * sin(_t * 2.6)
 	for p in _pulse:
 		(p[0] as StandardMaterial3D).albedo_color.a = float(p[1]) * breath
+	if not _rims.is_empty():
+		_steps_aside = move_toward(_steps_aside, float(view.moves_shown and not _urgent), delta * 5.0)
+		_show_rims()
 	if _dome != null:
 		_hit_t += delta
 		_dome_mat.set_shader_parameter("hit", Vector4(_hit_at.x, _hit_at.y, _hit_at.z, _hit_t))
@@ -1249,63 +1288,125 @@ func pick_up() -> float:
 	return 4.8
 
 
-const PASS := 2.7             # seconds a gunship takes over the field and away
-const PASS_FAR := 58.0        # metres from the middle where it comes in and goes out
-const PASS_Z := [-5.5, 6.5]   # where across the field the two fly, and how much later the second is
-const PASS_LATE := 0.45
+const PASS_SPEED := 27.0      # metres a second a gunship comes over the field at
+const PASS_FROM := 34.0       # metres behind the camera where she sets out
+const PASS_Z := [-6.0, 4.5]   # where across the field the two fly (the camera's side is +), and how much later the second is
+const PASS_LATE := 0.5
+const PASS_CLEAR := 5.0       # metres round your own men that her guns keep out of
+const PASS_NEAR := 13.0       # ... and round the camera
+const PASS_EYE := 2.7         # how high the camera stands
+const PASS_CAM := 1.7         # ... and how long it takes to get there
 
 ## A trench held, or taken: two gunships come in low over it from your side and
 ## fire on whatever is out in front. The droids they catch go down (mission.struck).
+## It is seen from the ground, from behind them.
 func _gunships() -> float:
 	_home = true
+	HeavyBolt.warm(view.camera)
+	var hud: Control = mission.b.hud
+	view._tw().tween_property(hud, "modulate:a", 0.0, 0.3)      # (Battle._finish has it back for the next one)
+	for u in mission.struck:
+		if view.eyes != null:
+			view.eyes.reveal(u)
 	var mid := _mid(mission.zone)
 	var from_x := mid.x + 4.0
 	var to_x: float = view.cell_pos(Vector2i(mission.map.cols - 1, 0)).x + 3.0
-	view.look_at_place(Vector3(lerpf(mid.x, to_x, 0.3), 0, mid.z), 26.0, 28.0)
+	var out := Vector3(clampf(lerpf(from_x, to_x, 0.4), mid.x + 2.0, mid.x + 13.0), 0, mid.z)
+	var eye := _low_eye(out)
+	var side := signf(eye.z - out.z)
+	view.film(eye, func(t: float) -> Vector3:
+		# (up to them as they come over, and down with their fire)
+		var k := TrooperRig.ease(t, PASS_CAM * 0.8, PASS_CAM * 0.8 + 1.7)
+		return out + Vector3(lerpf(-2.0, 3.0, k), lerpf(7.0, 3.2, k), 0), PASS_CAM, 9.0)
+	var x0 := eye.x - PASS_FROM
 	var shot := []
+	var ours: Array = mission.b.alive(Game.REPUBLIC).map(func(u): return view.cell_pos(u.cell))
+	var clear := func(p: Vector3) -> bool:
+		return Vector2(eye.x - p.x, eye.z - p.z).length() > PASS_NEAR and not ours.any(func(c: Vector3) -> bool: return Vector2(c.x - p.x, c.z - p.z).length() < PASS_CLEAR)
 	for i in 2:
 		var laat: Node3D = view._air_model(view.LAAT_MODELS, 12.0, 180.0)      # (nose first)
 		if laat == null:
 			break
-		var z: float = mid.z + PASS_Z[i]
+		var z: float = mid.z + PASS_Z[i] * side
+		var off := signf(z - mid.z)
 		add_child(laat)
-		laat.position = Vector3(-PASS_FAR, 13.0, z)
-		laat.look_at(Vector3(PASS_FAR, 13.0, z), Vector3.UP, true)
+		laat.position = Vector3(x0, 14.0, z)
+		laat.look_at(Vector3(x0 + 10.0, 14.0, z), Vector3.UP, true)
 		laat.visible = false
-		var fly := func(k: float) -> void:
+		var facing := laat.rotation
+		var fly := func(x: float) -> void:
 			# (Down low over the trench, and up and off to her side past it.)
-			laat.position = Vector3(lerpf(-PASS_FAR, PASS_FAR, k), 7.5 + 26.0 * pow(absf(k - 0.45), 2.0) + 14.0 * pow(maxf(k - 0.62, 0.0) / 0.38, 2.0), z + signf(z - mid.z) * 16.0 * pow(maxf(k - 0.62, 0.0) / 0.38, 2.0))
-			laat.rotation.x = deg_to_rad(lerpf(7.0, -11.0, smoothstep(0.3, 0.8, k)))
-			laat.rotation.z = deg_to_rad(signf(z - mid.z) * 18.0 * smoothstep(0.55, 0.9, k))
-		var start := 0.35 + i * PASS_LATE
+			var past := maxf(0.0, x - to_x + 6.0) / 30.0
+			laat.position = Vector3(x, 8.2 + 7.0 * smoothstep(eye.x - 2.0, eye.x - PASS_FROM, x) + 7.0 * past * past, z + off * 8.0 * past * past)
+			laat.rotation = Vector3(deg_to_rad(8.0 - 19.0 * smoothstep(0.0, 0.9, past)), facing.y - off * minf(1.0, past) * 0.5, deg_to_rad(off * 24.0 * smoothstep(0.0, 0.8, past)))
+		var start := 0.6 + i * PASS_LATE
 		view.after(start, func():
 			laat.visible = true
 			Sfx.play("laat_pass", -2.0 - 3.0 * i)
 			var tw := laat.create_tween()
-			tw.tween_method(fly, 0.0, 1.0, PASS)
+			tw.tween_method(fly, x0, to_x + 48.0, (to_x + 48.0 - x0) / PASS_SPEED)
 			tw.tween_callback(laat.queue_free))
-		# Her guns: a bolt every tenth of a second on the ground ahead of her,
-		# on the droids if there are any there.
-		var fires := start + PASS * (from_x - 14.0 + PASS_FAR) / (2.0 * PASS_FAR)
-		view.after(fires, func(): Sfx.play_at("gunship_guns", laat))
-		for k in 9:
-			var at := Vector3(lerpf(from_x, to_x, (k + 0.5) / 9.0), 0, z + randf_range(-2.6, 2.6))
+		# Her guns: left and right by turns on the ground ahead of her, on the
+		# droids if there are any there.
+		var ahead := 17.0
+		view.after(start + (from_x - ahead - x0) / PASS_SPEED, func():
+			if is_instance_valid(laat):
+				Sfx.play_at("gunship_guns", laat))
+		var n := clampi(roundi((to_x - from_x) / 2.4), 7, 13)
+		for k in n:
+			var at := Vector3(lerpf(from_x, to_x, (k + 0.5) / n), 0, z + randf_range(-2.6, 2.6))
+			var fires := start + (at.x - ahead - x0) / PASS_SPEED
 			for u in mission.struck:
 				var c: Vector3 = view.cell_pos(u.cell)
-				if not shot.has(u) and absf(c.x - at.x) < 2.6 and signf(c.z - mid.z) == signf(PASS_Z[i]):
+				if not shot.has(u) and absf(c.x - at.x) < 2.6 and signf(c.z - mid.z) == off and clear.call(c):
 					at = c
 					shot.append(u)
-					view.after(fires + k * 0.1 + 0.44, func(): view.die(u))
+					view.after(fires + 0.3, func(): view.die(u, Vector3(3.5, 3.0, randf_range(-1.5, 1.5)), true))
 					break
+			if not clear.call(at):
+				continue
 			at.y = view.ground_height(at.x, at.z)
-			view.after(fires + k * 0.1, func():
+			view.after(fires, func():
 				if is_instance_valid(laat):
-					view._heavy_bolt(laat.position + Vector3(4.6, -1.2, randf_range(-1.4, 1.4)), at, Color("6fd0ff")))
+					var gun := laat.to_global(view.LAAT_GUN * Vector3(1 if k % 2 == 0 else -1, 1, 1))
+					HeavyBolt.muzzle(view.fx, gun, (at - gun).normalized(), false, 0.3, laat)
+					view.heavy_bolt(gun, at))
 	# (Whoever was too far off to the side for that has had enough as well.)
 	for u in mission.struck:
 		if not shot.has(u):
-			view.after(1.9 + randf() * 0.7, func(): view.die(u))
-	return 2.4
+			view.after(3.2 + randf() * 0.6, func(): view.die(u))
+	return 2.6
+
+
+## A clear place to stand for the camera behind and beside `out`, on the side
+## the player looks from if there is one, with two or three of your men in the
+## picture if that can be had.
+func _low_eye(out: Vector3) -> Vector3:
+	var first := Vector3.INF
+	var half: float = view.rows * view.CELL * 0.5 - 0.6
+	var men: Array = mission.b.alive(Game.REPUBLIC).map(func(u): return view.cell_pos(u.cell) + Vector3(0, 1.4, 0))
+	for side: float in [1.0, -1.0]:
+		var best := Vector3.INF
+		var most := -1
+		for far: float in [19.0, 16.0, 22.0]:
+			for turn: float in [1.02, 0.86, 1.18]:
+				var p := out + Vector3(-sin(turn) * far, 0, cos(turn) * far * side)
+				p.z = clampf(p.z, -half, half)
+				p.y = maxf(view.ground_height(p.x, p.z), -0.2) + PASS_EYE
+				if first == Vector3.INF:
+					first = p
+				if not view.aim.clear_to(p, out + Vector3.UP * 3.0) or not view.aim.clear_to(p, out + Vector3(4.0, 6.0, -side * 5.0)):
+					continue
+				var way := Vector2(out.x + 3.0 - p.x, out.z - p.z)
+				var seen := men.filter(func(m: Vector3) -> bool:
+					var to := Vector2(m.x - p.x, m.z - p.z)
+					return to.length() > 5.0 and to.length() < 17.0 and absf(way.angle_to(to)) < 0.5 and view.aim.clear_to(p, m)).size()
+				if mini(seen, 3) > most:
+					most = mini(seen, 3)
+					best = p
+		if best != Vector3.INF:
+			return best
+	return first
 
 
 # ================================================================ the projector

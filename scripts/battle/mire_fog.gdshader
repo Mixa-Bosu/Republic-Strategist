@@ -20,11 +20,15 @@ uniform vec2 wind = vec2(-0.55, 0.22);
 uniform int flashes = 0;                          // how many of these are burning
 uniform vec4 flash[6];                            // xyz = where, w = how bright just now
 uniform vec3 flash_col[6];
+const float SPOT = 0.1095;                        // one over the metres a flash's glow reaches
+const float NEAR_STEP = 3.0;                      // the smaller, the shorter the first steps
 
-float bank(vec3 p) {
+// How much of it hangs at p between the banks, over a stretch of `reach` metres:
+// the longer that is, the softer the picture it is read from.
+float bank(vec3 p, float reach) {
 	vec2 q = p.xz - wind * TIME;
-	float a = textureLod(billows, q * 0.021 + vec2(0.0, p.y * 0.02), 0.0).r;
-	float b = textureLod(billows, q * 0.058 - wind * TIME * 0.03 + vec2(0.31 + p.y * 0.05, 0.77), 0.0).r;
+	float a = textureLod(billows, q * 0.021 + vec2(0.0, p.y * 0.02), clamp(log2(reach * 2.7), 0.0, 4.0)).r;
+	float b = textureLod(billows, q * 0.058 - wind * TIME * 0.03 + vec2(0.31 + p.y * 0.05, 0.77), clamp(log2(reach * 7.4), 0.0, 5.0)).r;
 	float n = smoothstep(0.34, 0.74, a * 0.62 + b * 0.38);
 	return mix(n * 2.0, 1.0, smooth_part);
 }
@@ -57,28 +61,52 @@ void fragment() {
 		to = min(to, (top - eye.y) / way.y);
 	}
 	to = max(to, from);
-	float len = (to - from) / float(steps);
-	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	// Short steps in front of the lens, long ones far off, where the fog has
+	// closed anyway. What changes fast along the way (the height, the glow of a
+	// shell) is added up over the whole step, not looked up at one point of it:
+	// so there are no bands, and nothing has to be hidden with grain.
+	float grow = NEAR_STEP + from * 2.0;
+	float ratio = log(1.0 + (to - from) / grow) / float(steps);
 	float through = 1.0;
-	vec3 glow = vec3(0.0);
 	float toward = max(dot(way, normalize(sun_way)), 0.0);
 	vec3 col = mix(shade, bright, 0.25 + 0.75 * pow(toward, 2.5));
 	vec3 sum = vec3(0.0);
+	float spot_at[6];             // along the way: where it passes each flash,
+	float spot_n[6];              // ... how bright that is there,
+	float spot_in[6];             // ... and how much of its glow lies before this step
+	for (int k = 0; k < flashes; k++) {
+		vec3 o = flash[k].xyz - eye;
+		spot_at[k] = dot(o, way);
+		spot_n[k] = flash[k].w * exp((spot_at[k] * spot_at[k] - dot(o, o)) * SPOT * SPOT);
+		spot_in[k] = tanh(1.2 * SPOT * (from - spot_at[k]));
+	}
+	float t0 = from;
+	float y0 = max(eye.y + way.y * from, 0.0);
+	float e0 = exp(-y0 / tall);
 	for (int i = 0; i < steps; i++) {
-		float t = from + (float(i) + jitter) * len;
+		float t1 = from + (exp(ratio * float(i + 1)) - 1.0) * grow;
+		float len = max(t1 - t0, 0.0001);
+		float t = (t0 + t1) * 0.5;
 		vec3 p = eye + way * t;
-		float d = thick * exp(-max(p.y, 0.0) / tall) * bank(p) * smoothstep(near_clear, near_clear + 5.0, t) + air * 0.35;
+		float y1 = max(eye.y + way.y * t1, 0.0);
+		float e1 = exp(-y1 / tall);
+		float low = abs(y1 - y0) > 0.02 ? tall * (e0 - e1) / (y1 - y0) : e0;
+		float d = thick * low * bank(p, len) * smoothstep(near_clear, near_clear + 5.0, t) + air * 0.35;
 		float keep = exp(-d * len);
 		vec3 lit = col * (0.86 + 0.14 * clamp(p.y / 2.0, 0.0, 1.0));
 		for (int k = 0; k < flashes; k++) {
-			vec3 o = p - flash[k].xyz;
-			lit += flash_col[k] * flash[k].w * exp(-dot(o, o) * 0.012);
+			float upto = tanh(1.2 * SPOT * (t1 - spot_at[k]));
+			lit += flash_col[k] * spot_n[k] * (upto - spot_in[k]) * 0.8862 / (SPOT * len);
+			spot_in[k] = upto;
 		}
 		sum += through * (1.0 - keep) * lit;
 		through *= keep;
 		if (through < 0.02) {
 			break;
 		}
+		t0 = t1;
+		y0 = y1;
+		e0 = e1;
 	}
 	// The haze behind and above all that.
 	float rest = exp(-air * max(far - near_clear, 0.0));

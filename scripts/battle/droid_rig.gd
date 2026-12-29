@@ -60,6 +60,7 @@ var _hand_l := -1
 var _arm_r := []               # upper arm and forearm
 var _arm_l := []
 var _model: Node3D
+var _to_model := Transform3D.IDENTITY   # from the skeleton to this (Boots)
 var _model_z := 0.0
 var _drive := ""               # the clip his Fighter has him play ("" = by `state`)
 var _drive_speed := 1.0

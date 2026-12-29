@@ -750,7 +750,7 @@ static func _plan(b: Boarding, party: Array, ship: Node3D) -> float:
 	var boss := _actor(party[0], ship)
 	b.boss = boss
 	# (the dark under their boots is these men's, not the riders' who stay hidden)
-	var under: CineLaat.Underfoot = ship.get_meta("underfoot")
+	var under: CineLaat.FloorShade = ship.get_meta("underfoot")
 	for m in b.runners:
 		under.men[m.place] = m.rig
 	under.men[0] = boss.rig

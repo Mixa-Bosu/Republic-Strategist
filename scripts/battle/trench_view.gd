@@ -14,6 +14,7 @@ const BAGS := ["bags_a", "bags_b", "bags_c", "bags_d"]
 const TOPS := {"bags_a": 0.27, "bags_b": 0.27, "bags_c": 0.17, "bags_d": 0.28, "dugout": 0.33}
 const SUNK := {"bags_a": 0.02, "bags_b": 0.03, "bags_c": -0.02, "bags_d": 0.13}
 const BOARDS := 0.14        # how far the boards stand into the trench
+const STEP := Vector3(0.84, 0.29, 0.39)      # a fire step: half as long as this, this high, this far in from the wall
 const DUCKS := ["duck_a", "duck_a", "duck_b", "duck_c"]
 const TRODDEN := 0.34       # the wire men run over is this flat (beyond the field it stands)
 const FIELD_WATER := -0.1   # the puddles stand this high
@@ -32,6 +33,9 @@ static var _meshes := {}
 static var _mats := {}
 
 var tops := {}                # [tile, the side of it] -> how far the lip stands up there (TOPS)
+var ladders := {}             # ... -> how far from the middle of it a ladder stands (metres along TrenchView.along)
+var steps := {}               # ... -> true: a fire step
+var _room := {}               # tile -> room()
 var _lots := {}               # piece -> [Transform3D]
 var _dug: Trenches
 var _land: Callable           # the ground without the trenches
@@ -141,8 +145,12 @@ static func soft(dug: Trenches, x: float, z: float) -> float:
 	return smoothstep(0.0, 0.3, gap)
 
 
-## Where the deep mud lies, for the ground's own shader: a pixel to a tile.
-static func slough(dug: Trenches, ground: ShaderMaterial) -> void:
+## Where the deep mud lies, for the ground's own shader: red, GRAIN pixels to a
+## tile, its corners worn off. `wet`: where water stands (_wet) - green is how
+## high, blue that there is some, fading out round it.
+const GRAIN := 4
+const LOWEST := 2.0         # metres under 0 that green can say
+static func slough(dug: Trenches, ground: ShaderMaterial, wet := []) -> void:
 	if dug.mud.is_empty():
 		return
 	var lo := Vector2i(999, 999)
@@ -150,14 +158,49 @@ static func slough(dug: Trenches, ground: ShaderMaterial) -> void:
 	for c: Vector2i in dug.mud:
 		lo = lo.min(c)
 		hi = hi.max(c)
+	for w in wet:
+		lo = lo.min(dug.tile(w[0].position.x, w[0].position.y))
+		hi = hi.max(dug.tile(w[0].end.x, w[0].end.y))
 	lo -= Vector2i.ONE
 	var size := hi + Vector2i(2, 2) - lo
-	var im := Image.create(size.x, size.y, false, Image.FORMAT_R8)
+	var mud := Image.create(size.x * GRAIN, size.y * GRAIN, false, Image.FORMAT_R8)
 	for c: Vector2i in dug.mud:
-		im.set_pixelv(c - lo, Color.WHITE)
+		var k := (c - lo) * GRAIN
+		mud.fill_rect(Rect2i(k, Vector2i.ONE * GRAIN), Color.WHITE)
+		for d: Vector2i in Trenches.DIRS8:
+			if d.x != 0 and d.y != 0 and not dug.mud.has(c + Vector2i(d.x, 0)) and not dug.mud.has(c + Vector2i(0, d.y)):
+				var on := k + Vector2i(GRAIN - 1 if d.x > 0 else 0, GRAIN - 1 if d.y > 0 else 0)
+				mud.set_pixelv(on, Color.BLACK)
+				mud.set_pixelv(on - Vector2i(d.x, 0), Color(0.45, 0, 0))
+				mud.set_pixelv(on - Vector2i(0, d.y), Color(0.45, 0, 0))
+	_soften(mud, 2)
 	var at := dug.mid(lo) - Vector2.ONE * Trenches.CELL * 0.5
-	ground.set_shader_parameter("slough", ImageTexture.create_from_image(im))
+	var stands := Image.create(mud.get_width(), mud.get_height(), false, Image.FORMAT_R8)
+	var some := Image.create(mud.get_width(), mud.get_height(), false, Image.FORMAT_R8)
+	for w in wet:
+		var r: Rect2 = w[0]
+		var from := Vector2i(((r.position - at) / Trenches.CELL * GRAIN).floor()) - Vector2i.ONE
+		var to := Vector2i(((r.end - at) / Trenches.CELL * GRAIN).ceil()) + Vector2i.ONE
+		stands.fill_rect(Rect2i(from, to - from), Color((float(w[1]) + LOWEST) / LOWEST, 0, 0))
+		some.fill_rect(Rect2i(from + Vector2i.ONE, to - from - Vector2i.ONE * 2), Color.WHITE)
+	_soften(some, 4)
+	var a := mud.get_data()
+	var b := stands.get_data()
+	var c := some.get_data()
+	var all := PackedByteArray()
+	all.resize(a.size() * 3)
+	for i in a.size():
+		all[i * 3] = a[i]
+		all[i * 3 + 1] = b[i]
+		all[i * 3 + 2] = c[i]
+	ground.set_shader_parameter("slough", ImageTexture.create_from_image(Image.create_from_data(mud.get_width(), mud.get_height(), false, Image.FORMAT_RGB8, all)))
 	ground.set_shader_parameter("slough_at", Vector4(at.x, at.y, size.x * Trenches.CELL, size.y * Trenches.CELL))
+
+
+static func _soften(im: Image, by: int) -> void:
+	var n := im.get_size()
+	im.resize(maxi(1, n.x / by), maxi(1, n.y / by), Image.INTERPOLATE_BILINEAR)
+	im.resize(n.x, n.y, Image.INTERPOLATE_CUBIC)
 
 
 ## The earth on every side of the trenches and the bags on top of it, as boxes
@@ -175,6 +218,43 @@ func earth() -> Array:
 			var high := snappedf(float(tops[k]) * 0.92, 0.01)
 			out.append([Transform3D(lies, Vector3(at.x, lip + high * 0.5, at.y) + Vector3(d.x, 0.0, d.y) * 0.18), Vector3(Trenches.CELL, high, 0.3)])
 	return out
+
+
+## Along the wall on that side of a tile.
+static func along(d: Vector2i) -> Vector2i:
+	return Vector2i(-d.y, d.x)
+
+
+## How high over the duckboards a boot is there: on a fire step, or 0.
+func step_up(x: float, z: float) -> float:
+	if steps.is_empty():
+		return 0.0
+	var c := _dug.tile(x, z)
+	var at := Vector2(x, z) - _dug.mid(c)
+	for d: Vector2i in Trenches.DIRS4:
+		if steps.has([c, d]) and Trenches.CELL * 0.5 - at.dot(Vector2(d)) < STEP.z and absf(at.dot(Vector2(along(d)))) < STEP.x:
+			return STEP.y
+	return 0.0
+
+
+## How far a tile of the trench is open from its middle, to the left, right, up
+## and down (metres): to the boards, to a fire step, or on into the next tile.
+func room(c: Vector2i) -> Vector4:
+	if not _room.has(c):
+		var out := Vector4.ONE * Trenches.CELL
+		for i in 4:
+			var d: Vector2i = Trenches.DIRS4[i]
+			if not _dug.has(c + d):
+				out[i] = Trenches.CELL * 0.5 - (STEP.z if steps.has([c, d]) else BOARDS)
+		_room[c] = out
+	return _room[c]
+
+
+## Where along the wall a man stands who looks out over it: out of the way of a
+## ladder (metres from the middle of the tile).
+func clear_of_ladder(c: Vector2i, d: Vector2i) -> float:
+	var at := float(ladders.get([c, d], 0.0))
+	return -signf(at) * maxf(0.0, 0.78 - absf(at))
 
 
 func _put(piece: String, at: Vector3, yaw: float, tilt := Vector3.ZERO, grow := 1.0) -> void:
@@ -231,11 +311,17 @@ func build(dug: Trenches, land: Callable, rng: RandomNumberGenerator, taken: Cal
 					_put(bag, Vector3(at.x, lip - float(SUNK[bag]), at.y), yaw + rng.randf_range(-0.03, 0.03))
 					tops[[c, d]] = float(TOPS[bag])
 				if d == foe and rng.randf() < 0.16:
-					# (to one side: the middle is where they climb out)
-					var aside := Vector2(-d.y, d.x) * (0.44 if rng.randf() < 0.5 else -0.44)
+					# (to one side: the middle is where they climb out, and where a man stands who looks over it)
+					var by := along(d)
+					var hand := 1 if rng.randf() < 0.5 else -1
+					if not dug.has(c + by * hand) and dug.has(c - by * hand):
+						hand = -hand
+					ladders[[c, d]] = hand * (0.6 if dug.has(c + by * hand) and not dug.has(c + by * hand + d) else 0.46)
+					var aside := Vector2(by) * float(ladders[[c, d]])
 					_put("ladder", Vector3(at.x + aside.x, floor_y, at.y + aside.y), yaw)
 				elif d == foe and rng.randf() < 0.3:
 					_put("step", Vector3(at.x, floor_y, at.y), yaw)
+					steps[[c, d]] = true
 		# A post on every inner corner.
 		for a: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
 			for b: Vector2i in [Vector2i.UP, Vector2i.DOWN]:
@@ -289,53 +375,75 @@ func _on_ground(at: Vector2) -> float:
 
 
 ## The water: the ground's own corners again, lying flat wherever the ground
-## is lower than it.
+## is lower than it. What would be no more than a wet spot is left out.
+const LEAST := 0.06         # metres deep somewhere, or it isn't a puddle
+const LEAST_WIDE := 0.5     # ... and this many square metres
+var wet := []               # [Rect2, how high the water stands in it]: all there is outside the trenches
+
 func _water() -> MeshInstance3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var xs := _dug.lines(true, Terrain.SIZE, 1.0)
 	var zs := _dug.lines(false, Terrain.SIZE, 1.0)
-	var high := []
-	for i in zs.size():
-		if _dug.high.size() == xs.size() * zs.size():
-			high.append(_dug.high.slice(i * xs.size(), (i + 1) * xs.size()))
-			continue
-		var row := PackedFloat32Array()
-		for x in xs:
-			row.append(float(_land.call(x, zs[i])) + _dug.delta(x, zs[i]))
-		high.append(row)
-	# How high it stands in every shell hole. Two that touch share one pool.
-	var pools := []
-	for h in _dug.holes:
-		pools.append({"at": h.at, "r": float(h.r), "level": float(_land.call(h.at.x, h.at.y)) - float(h.deep) * 0.62})
-	for i in pools.size():
-		for j in i:
-			if pools[i].at.distance_to(pools[j].at) < pools[i].r + pools[j].r:
-				pools[i].level = minf(pools[i].level, pools[j].level)
-				pools[j].level = pools[i].level
+	var nx := xs.size()
+	var high := _dug.high
+	if high.size() != nx * zs.size():
+		high = PackedFloat32Array()
+		for z in zs:
+			for x in xs:
+				high.append(float(_land.call(x, z)) + _dug.delta(x, z))
+	var pools := _pools()
+	# How high it stands in each square of them (NONE: dry).
+	var level := PackedFloat32Array()
+	level.resize(nx * zs.size())
+	level.fill(NONE)
+	var dug := {}
 	for iz in zs.size() - 1:
-		for ix in xs.size() - 1:
+		for ix in nx - 1:
+			var k := iz * nx + ix
 			var mx := (xs[ix] + xs[ix + 1]) * 0.5
 			var mz := (zs[iz] + zs[iz + 1]) * 0.5
-			var level := FIELD_WATER
+			var stands := FIELD_WATER
 			if _dug.has(_dug.tile(mx, mz)):
-				level = -Trenches.DEEP - 0.045
+				stands = -Trenches.DEEP - 0.045
+				dug[k] = true
 			elif _dug.out_of(mx, mz) < Trenches.CUT_OUT + 0.02:
 				continue
 			else:
 				var near := 1.4
 				for h in pools:
-					var k := Vector2(mx, mz).distance_to(h.at) / float(h.r)
-					if k < near:
-						near = k
-						level = h.level
-			var corners := [[ix, iz], [ix + 1, iz], [ix, iz + 1], [ix + 1, iz], [ix + 1, iz + 1], [ix, iz + 1]]
-			if corners.all(func(q): return high[q[1]][q[0]] > level + 0.02):
+					var t := Vector2(mx, mz).distance_to(h.at) / float(h.r)
+					if t < near:
+						near = t
+						stands = h.level
+			if minf(minf(high[k], high[k + 1]), minf(high[k + nx], high[k + nx + 1])) <= stands + 0.02:
+				level[k] = stands
+	_no_drops(level, high, xs, zs, dug)
+	wet.clear()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for iz in zs.size() - 1:
+		for ix in nx - 1:
+			var k := iz * nx + ix
+			var stands := level[k]
+			if stands == NONE:
 				continue
-			for q in corners:
-				st.set_color(Color(clampf(level - high[q[1]][q[0]] + 0.02, 0.0, 1.0), 0, 0))
+			if not dug.has(k):
+				wet.append([Rect2(xs[ix], zs[iz], xs[ix + 1] - xs[ix], zs[iz + 1] - zs[iz]), stands])
+			for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var i := ix + q.x
+				var j := iz + q.y
+				var deep := clampf(stands - high[j * nx + i] + 0.02, 0.0, 1.0)
+				var steep := 0.0
+				if not dug.has(k) and i > 0 and j > 0:
+					# (its edge is never a cut: next to water that stands higher or lower it has run out)
+					for o in [j * nx + i, j * nx + i - 1, (j - 1) * nx + i, (j - 1) * nx + i - 1]:
+						if level[o] != stands:
+							deep = 0.0 if level[o] != NONE else deep
+					var i2 := mini(i + 1, nx - 1)
+					var j2 := mini(j + 1, zs.size() - 1)
+					steep = maxf(absf(high[j * nx + i2] - high[j * nx + i - 1]) / (xs[i2] - xs[i - 1]), absf(high[j2 * nx + i] - high[(j - 1) * nx + i]) / (zs[j2] - zs[j - 1]))
+				st.set_color(Color(deep, clampf(steep, 0.0, 1.0), 0))
 				st.set_normal(Vector3.UP)
-				st.add_vertex(Vector3(xs[q[0]], level, zs[q[1]]))
+				st.add_vertex(Vector3(xs[i], stands, zs[j]))
 	var mi := MeshInstance3D.new()
 	mi.name = "Water"
 	mi.mesh = st.commit()
@@ -345,3 +453,46 @@ func _water() -> MeshInstance3D:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
+
+
+## How high it stands in every shell hole. Two that touch share one pool.
+func _pools() -> Array:
+	var out := []
+	for h in _dug.holes:
+		out.append({"at": h.at, "r": float(h.r), "level": float(_land.call(h.at.x, h.at.y)) - float(h.deep) * 0.62})
+	for i in out.size():
+		for j in i:
+			if out[i].at.distance_to(out[j].at) < out[i].r + out[j].r:
+				out[i].level = minf(out[i].level, out[j].level)
+				out[j].level = out[i].level
+	return out
+
+
+## Takes out what is too small or too shallow to be a puddle.
+const NONE := -99.0
+func _no_drops(level: PackedFloat32Array, high: PackedFloat32Array, xs: PackedFloat32Array, zs: PackedFloat32Array, dug: Dictionary) -> void:
+	var nx := xs.size()
+	var seen := {}
+	for from in level.size():
+		if level[from] == NONE or dug.has(from) or seen.has(from):
+			continue
+		var all := [from]
+		seen[from] = true
+		var deep := 0.0
+		var wide := 0.0
+		var i := 0
+		while i < all.size():
+			var k: int = all[i]
+			i += 1
+			var under := 0
+			for q in [k, k + 1, k + nx, k + nx + 1]:
+				deep = maxf(deep, level[k] - high[q])
+				under += int(high[q] < level[k])
+			wide += (xs[k % nx + 1] - xs[k % nx]) * (zs[k / nx + 1] - zs[k / nx]) * under / 4.0
+			for o in [k - 1, k + 1, k - nx, k + nx]:
+				if o >= 0 and o < level.size() and level[o] == level[k] and not dug.has(o) and not seen.has(o):
+					seen[o] = true
+					all.append(o)
+		if deep < LEAST or wide < LEAST_WIDE:
+			for k in all:
+				level[k] = NONE

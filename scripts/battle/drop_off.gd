@@ -256,6 +256,7 @@ var held := false             ## waiting at its start: nothing moves, nothing so
 var _quiet := false           # rehearsing: no sounds, no voices
 var _sounding := false
 var _kick := Color.WHITE      # the dust a boot kicks up here
+var _thick := 0.74            # how much one of her clouds hides at most
 
 
 func _init() -> void:
@@ -896,7 +897,22 @@ func _make_dust() -> void:
 	var sun := Color(String(b.get("sun", "ffffff")))
 	var lit := ground.lerp(sun, 0.35)
 	var shade := ground.darkened(0.3)
+	# (Off wet ground it is spray: paler, and the colour of the air.)
+	var g: Dictionary = Terrain.GROUND.get(Terrain.biome_key(view._planet), {})
+	var wet := clampf(maxf(float(g.get("mire", 0.0)), float(g.get("wet", 0.0))), 0.0, 1.0)
+	var grey := lit.get_luminance()
+	var pale := maxf(grey, 0.68)
+	lit = lit.lerp(Color(pale, pale, pale), 0.7 * wet)
+	shade = shade.lerp(Color(grey, grey, grey) * 0.6, 0.7 * wet)
+	_thick = lerpf(0.74, 0.68, wet)
 	_kick = Color(lit.r, lit.g, lit.b, 0.5)
+	# (And all of it takes the light there is: a puff by itself, BattleFx.light.
+	# Dry dust only how much of it: the sun's colour is in it already.)
+	var light: Color = view.fx.light
+	var top := minf(maxf(light.r, maxf(light.g, light.b)), 1.0)
+	light = Color(top, top, top).lerp(light, wet)
+	lit *= light
+	shade *= light
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var tex := CineLaat.noise()
@@ -1212,7 +1228,9 @@ func _apply(t: float) -> void:
 		mesh.position = under + Vector3(cos(ang) * out, 0.25 + 1.7 * life * life + 0.5 * float(d[3]), sin(ang) * out * 1.15)
 		var size := 2.4 + 6.5 * life
 		mesh.scale = Vector3(size, size * 0.6, 1.0)
-		(d[1] as ShaderMaterial).set_shader_parameter("alpha", 0.74 * low * sin(life * PI))
+		(d[1] as ShaderMaterial).set_shader_parameter("alpha", _thick * low * sin(life * PI))
+		if view.mire != null and low > 0.0:
+			(d[1] as ShaderMaterial).set_shader_parameter("veil", view.mire.veil(view.camera.global_position, mesh.global_position))
 
 	# ---- the camera
 	var cam: Camera3D = view.camera

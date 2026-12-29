@@ -8,6 +8,7 @@ extends Node3D
 ##   make(red, thick)      one that somebody else moves; it flies towards its -z
 ##   shot(...)             one that flies by itself and bursts
 ##   muzzle(...), burst(...)
+##   upheaval(...)         where one of a gunship's comes down on open ground
 ##   warm(camera)          before the first one, so that it doesn't stutter
 ##
 ## All of them share five meshes and a few materials. The bolt's mesh is one
@@ -221,8 +222,8 @@ func _exit_tree() -> void:
 
 
 ## One flies from `from` to `to` and bursts there. `what` it ends in: as in
-## BattleFx.bolt ("air": in nothing). arc: how high it goes in between. lit: it
-## lights what it passes. Returns its time in the air.
+## BattleFx.bolt ("air": in nothing, "earth": upheaval). arc: how high it goes in
+## between. lit: it lights what it passes. Returns its time in the air.
 static func shot(fx: BattleFx, from: Vector3, to: Vector3, is_red: bool, what: String, thick := 0.36, time := -1.0, arc := 0.0, lit := true) -> float:
 	var far := from.distance_to(to)
 	if far < 0.05:
@@ -243,20 +244,27 @@ static func shot(fx: BattleFx, from: Vector3, to: Vector3, is_red: bool, what: S
 		b.drop_light()
 		if what == "air":
 			return
-		if BattleFx.HEARD.has(what):
-			Sfx.play_from(BattleFx.HEARD[what][0], fx, to, fx.heard + float(BattleFx.HEARD[what][1]) + 4.0, 0.08, 1.0, fx.heard_most)
-		burst(fx, to, (to - from).normalized(), what, is_red, thick * 2.4))
+		var heard := "ground" if what == "earth" else what
+		if BattleFx.HEARD.has(heard):
+			Sfx.play_from(BattleFx.HEARD[heard][0], fx, to, fx.heard + float(BattleFx.HEARD[heard][1]) + 4.0, 0.08, 1.0, fx.heard_most)
+		if what == "earth":
+			upheaval(fx, to, is_red, thick * 2.4)
+		else:
+			burst(fx, to, (to - from).normalized(), what, is_red, thick * 2.4))
 	return time
 
 
 # ---------------------------------------------------------------- where it leaves, and where it ends
 
-## The gun goes off at `at`, barrel along `way`.
-static func muzzle(fx: BattleFx, at: Vector3, way: Vector3, is_red: bool, thick := 0.4) -> void:
-	_lump_of(fx, at - way * thick * 0.4, way, is_red, thick * 2.6, 2.1, 0.17)
+## The gun goes off at `at`, barrel along `way`. on: what it sits on, if that moves.
+static func muzzle(fx: BattleFx, at: Vector3, way: Vector3, is_red: bool, thick := 0.4, on: Node3D = null) -> void:
+	var lumps := [_lump_of(fx, at - way * thick * 0.4, way, is_red, thick * 2.6, 2.1, 0.17)]
 	var side := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized().rotated(way, randf() * TAU)
 	for i in 3:
-		_lump_of(fx, at, (side.rotated(way, TAU * i / 3.0 + randf_range(-0.4, 0.4)) + way * 0.35).normalized(), is_red, thick * randf_range(1.0, 1.4), 1.9, 0.12)
+		lumps.append(_lump_of(fx, at, (side.rotated(way, TAU * i / 3.0 + randf_range(-0.4, 0.4)) + way * 0.35).normalized(), is_red, thick * randf_range(1.0, 1.4), 1.9, 0.12))
+	if is_instance_valid(on):
+		for m: Node3D in lumps:
+			m.reparent(on)
 	_bits(fx, at + way * thick, way, 9, int(is_red), thick * 0.09, 13.0 * sqrt(thick / 0.4), 26.0, 0.3)
 	fx.flash(at + way * thick * 2.0, LIGHT[int(is_red)], 9.0 * thick / 0.4, 5.0 + 8.0 * thick, 0.16)
 	fx.puff(at + way * thick * 1.2, 4, Color(0.42, 0.42, 0.44, 0.5), thick * 2.2, 1.4, 0.9)
@@ -287,7 +295,123 @@ static func burst(fx: BattleFx, at: Vector3, way: Vector3, what: String, is_red:
 			fx.mark(at - way * 0.05, -way, 0.8 * size)
 
 
-static func _lump_of(fx: BattleFx, at: Vector3, way: Vector3, is_red: bool, size: float, drawn: float, time: float) -> void:
+## A bolt off a gunship, or out of orbit, goes into the ground: a flash with
+## hardly any of the bolt's own colour in it, fire at the foot of a column of
+## earth (and of water, off wet ground) that falls back, and smoke that stays.
+## size: 1 throws it some five metres up.
+static func upheaval(fx: BattleFx, at: Vector3, is_red: bool, size := 1.0, soot := true) -> void:
+	var p := sqrt(size)
+	var up := Vector3(0, size, 0)
+	_lump_of(fx, at + up * 0.1, Vector3.UP, is_red, 0.6 * size, 1.0, 0.07)
+	var glare := fx._pop("dot", at + up * 0.5, Color(1.0, 0.72, 0.4, 0.8), 5.0 * size, 9.0 * size, 0.13)
+	_soft(glare.material_override)
+	fx.flash(at + up * 0.9, Color(1.0, 0.62, 0.3), 7.0 * size, 5.0 + 4.0 * size, 0.45 * p)
+	var earth := fx.dust.darkened(lerpf(0.38, 0.58, fx.wet))
+	var clods := earth.darkened(0.3)
+	# (lit from below for a moment)
+	var ember := Color(earth.r * 4.0 + 0.5, earth.g * 2.4 + 0.16, earth.b * 1.2)
+	_throw(fx, "fire", at, 11, Vector2(0.3, 2.5) * p, 42.0, 1.2, Vector2(1.1, 2.2) * size, 0.6 * p, [[0.0, Color(3.0, 2.2, 1.1)], [0.18, Color(2.6, 1.1, 0.2)], [0.45, Color(1.3, 0.4, 0.07, 0.95)], [0.75, Color(0.5, 0.13, 0.04, 0.6)], [1.0, Color(0.14, 0.05, 0.03, 0.0)]], 0.35, false)
+	_throw(fx, "smoke_c", at, 26, Vector2(3.0, 16.5) * p, 9.0, -14.0, Vector2(0.9, 2.3) * size, 1.45 * p, [[0.0, ember], [0.1, earth], [0.6, Color(earth, 0.92)], [1.0, Color(earth.lightened(0.12), 0.0)]])
+	_throw(fx, "smoke_a", at, 14, Vector2(3.0, 10.0) * p, 27.0, -13.0, Vector2(0.7, 1.9) * size, 1.1 * p, [[0.0, ember], [0.1, earth], [0.5, Color(earth, 0.8)], [1.0, Color(earth, 0.0)]], 0.1)
+	_throw(fx, "dirt", at, 9, Vector2(6.0, 15.0) * p, 15.0, -17.0, Vector2(0.6, 1.4) * size, 1.15 * p, [[0.0, ember], [0.1, clods], [0.5, clods], [1.0, Color(clods, 0.0)]], 0.15)
+	# What runs out over the ground round it.
+	var low := fx.dust.darkened(0.3)
+	_throw(fx, "smoke_a", at, 13, Vector2(3.0, 8.5) * p, 180.0, 0.3, Vector2(0.9, 2.6) * size, 1.5 * p, [[0.0, ember], [0.12, Color(low, 0.85)], [0.5, Color(low, 0.5)], [1.0, Color(low, 0.0)]], 0.05, true, true)
+	if fx.wet > 0.0:
+		var water := Color(0.66, 0.67, 0.66)
+		_throw(fx, "smoke_b", at, 9, Vector2(5.0, 12.0) * p, 21.0, -13.0, Vector2(0.5, 2.0) * size, 1.0 * p, [[0.0, Color(water, 0.8 * fx.wet)], [0.4, Color(water, 0.5 * fx.wet)], [1.0, Color(water, 0.0)]], 0.2)
+		_throw(fx, "dirt", at, 6, Vector2(6.0, 13.0) * p, 30.0, -17.0, Vector2(0.4, 1.2) * size, 0.95 * p, [[0.0, water], [0.5, Color(water, 0.7 * fx.wet)], [1.0, Color(water, 0.0)]], 0.25)
+	_throw(fx, "smoke_b", at + up * 0.8, 10, Vector2(0.4, 3.8) * p, 22.0, 0.4, Vector2(1.5, 3.8) * size, 3.0 * p, [[0.0, Color(0.12, 0.11, 0.1, 0.0)], [0.09, Color(0.12, 0.11, 0.1, 0.72)], [0.4, Color(0.17, 0.16, 0.15, 0.52)], [0.75, Color(0.24, 0.23, 0.22, 0.2)], [1.0, Color(0.28, 0.27, 0.26, 0.0)]], -0.4)
+	fx.sparks(at + up * 0.3, Vector3.UP, int(22 * size), Color(1.0, 0.6, 0.2), 2.3 * p)
+	_bits(fx, at + Vector3(0, 0.1, 0), Vector3.UP, 26, -1, 0.075 * minf(size, 2.0), 11.0 * p, 32.0, 1.4, earth)
+	if soot:
+		fx.mark(at, Vector3.UP, 1.9 * size)
+
+
+## n pictures (BattleFx.tex) thrown up at once. speed: the slowest and the fastest,
+## m/s. size: metres across at first and in the end. looks: [[when, 0 to 1, its
+## colour then], …]. near: drawn that much nearer than it is. lit: it takes the
+## light of the place; fire has its own. flat: out over the ground, not up.
+static func _throw(fx: BattleFx, name: String, at: Vector3, n: int, speed: Vector2, spread: float, pull: float, size: Vector2, time: float, looks: Array, near := 0.0, lit := true, flat := false) -> void:
+	var p := CPUParticles3D.new()
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2.ONE * size.y
+	p.mesh = mesh
+	if lit:
+		p.material_override = fx._cloud(name, Color.WHITE)
+	else:
+		p.material_override = _fire(name)
+	p.one_shot = true
+	p.explosiveness = 0.94
+	p.amount = n
+	p.lifetime = time
+	p.lifetime_randomness = 0.3
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = size.x * 0.35
+	p.direction = Vector3.RIGHT if flat else Vector3.UP
+	p.flatness = 0.94 if flat else 0.0
+	p.spread = spread
+	p.gravity = Vector3(0.3, pull, 0.05)
+	p.initial_velocity_min = speed.x
+	p.initial_velocity_max = speed.y
+	p.damping_min = speed.y * (0.8 if flat else 0.12)
+	p.damping_max = speed.y * (1.1 if flat else 0.3)
+	p.angle_max = 360.0
+	p.angular_velocity_min = -50.0
+	p.angular_velocity_max = 50.0
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.15
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, size.x / size.y))
+	grow.add_point(Vector2(0.3, lerpf(size.x / size.y, 1.0, 0.6)))
+	grow.add_point(Vector2(1, 1))
+	p.scale_amount_curve = grow
+	var g := Gradient.new()
+	g.set_color(0, looks[0][1])
+	g.set_color(1, looks[-1][1])
+	for k in range(1, looks.size() - 1):
+		g.add_point(looks[k][0], looks[k][1])
+	p.color_ramp = g
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.sorting_offset = near
+	p.position = at
+	fx.add_child(p)
+	p.emitting = true
+	fx._later(p, time * 1.3 + 0.1)
+
+
+## Makes a glow of it: round, with no edge to it, and the ground doesn't cut it off.
+static func _soft(m: StandardMaterial3D) -> StandardMaterial3D:
+	if not _mats.has("soft"):
+		var g := Gradient.new()
+		g.set_color(0, Color.WHITE)
+		g.set_color(1, Color(1, 1, 1, 0))
+		for k in range(1, 8):
+			g.add_point(k / 8.0, Color(1, 1, 1, pow(1.0 - k / 8.0, 2.6)))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 128
+		t.height = 128
+		_mats["soft"] = t
+	m.albedo_texture = _mats["soft"]
+	m.no_depth_test = true
+	return m
+
+
+static func _fire(name: String) -> StandardMaterial3D:
+	if not _mats.has(name):
+		var m := BattleFx.paint(name, Color.WHITE, false)
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.vertex_color_use_as_albedo = true
+		m.disable_fog = true
+		_mats[name] = m
+	return _mats[name]
+
+
+static func _lump_of(fx: BattleFx, at: Vector3, way: Vector3, is_red: bool, size: float, drawn: float, time: float) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = _mesh("lump")
 	m.material_override = _mat("lump", is_red)
@@ -302,6 +426,7 @@ static func _lump_of(fx: BattleFx, at: Vector3, way: Vector3, is_red: bool, size
 	var tw := m.create_tween()
 	tw.tween_method(burn, 0.0, 1.0, time)
 	tw.tween_callback(m.queue_free)
+	return m
 
 
 ## Drops of it that fly off, fall and go dark. (which: 0 blue, 1 red, -1
@@ -354,6 +479,14 @@ static func warm(cam: Camera3D) -> void:
 			m.scale = Vector3.ONE * 0.0004
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			all.add_child(m)
+	var flat: Array = ["fire", "dirt", "smoke_a", "smoke_b", "smoke_c", "flare"].map(_fire)
+	flat.append(_soft(BattleFx.paint("dot", Color.WHITE, true)))
+	for mat: Material in flat:
+		var m := MeshInstance3D.new()
+		m.mesh = QuadMesh.new()
+		m.material_override = mat
+		m.scale = Vector3.ONE * 0.0004
+		all.add_child(m)
 	var tw := all.create_tween()
 	tw.tween_interval(0.5)
 	tw.tween_callback(all.queue_free)

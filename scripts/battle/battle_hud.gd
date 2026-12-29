@@ -678,8 +678,8 @@ func _man_status(u: Dictionary) -> String:
 
 
 ## The box at the top left: the mission's name, its steps with a tick box each,
-## then "Label: value" lines. "Remaining hostiles" is always there: a number
-## with intel, else "Unknown".
+## then "Label: value" lines. "Remaining hostiles" is there until the fight is
+## over: a number with intel, else "Unknown".
 func _fill_goal() -> void:
 	var g := goals()
 	_goal_text.text = String(g.title)
@@ -716,7 +716,8 @@ func goals() -> Dictionary:
 		steps = [{"text": "Neutralise all hostiles", "done": battle.fighters(Game.CIS).is_empty()}]
 		steps.append_array(battle.compound_steps() if battle.deck.is_empty() else battle.prize_steps())
 		stats = battle._compound_lines() if battle.deck.is_empty() else battle._prize_lines()
-	stats.push_front("Remaining hostiles: %s" % (str(battle.fighters(Game.CIS).size()) if battle.foes_known() else "Unknown"))
+	if not battle._ending:
+		stats.push_front("Remaining hostiles: %s" % (str(battle.fighters(Game.CIS).size()) if battle.foes_known() else "Unknown"))
 	if battle.air.line() != "":
 		stats.append(battle.air.line())
 	return {"title": title, "steps": steps, "stats": stats, "warn": String(job.get("warn", ""))}

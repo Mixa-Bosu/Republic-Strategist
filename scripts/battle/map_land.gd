@@ -60,7 +60,7 @@ const WORLDS := {
 		"clutter": [["grass", 3200, 0.8, 1.9, "all", "d0f090"], ["broadleaf", 170, 1.0, 2.4, "edge", "c0f0a8"], ["fern", 160, 1.0, 2.2, "edge", "a8e890"], ["stones", 200, 1.0, 3.0, "all", "b8b0a8"]]},
 	"mimban": {"level": 0.24, "stone": 0.2, "settle": 0.8, "boulder": ["rocky_terrain", 12.0, "b4aca0", 0.8], "rock": ["brown_mud_rocks_01", 8.0, "c8bcac", 0.3], "shape": "hills", "high": 12.0,
 		"war": [16, 5, 5], "grow": [["dead_trunk", 12, 0.8, 1.5, "edge", "6a6054"]],
-		"clutter": [["stones", 380, 0.8, 2.6, "all", "4e4c3e"], ["branch", 90, 0.7, 1.4, "all", "5a564a"], ["driftwood", 40, 0.8, 1.7, "all", "565246"], ["log", 6, 1.0, 1.8, "edge", "6a6054"]]},
+		"clutter": [["stones", 380, 0.8, 2.6, "all", "4e4c3e"], ["branch", 110, 0.7, 1.5, "all", "5a564a"], ["driftwood", 22, 0.8, 1.7, "all", "565246"], ["log", 6, 1.0, 1.8, "edge", "6a6054"]]},
 	"christophsis": {"level": 0.32, "stone": 0.4, "rock": ["rocky_terrain", 12.0, "a8b8d8", 0.9], "shape": "ridges", "high": 18.0, "crystals": [30, 5.0, 17.0, 60, 18.0, 62.0],
 		"crystal": ["0c3a66", "8fe4ff", 0.75], "cliffs": [["cliff_boulders", "cliff_strata_a", "cliff_strata_b"], 2, "", 1.25],
 		"clutter": [["stones", 700, 0.9, 3.6, "all", "98a8c8"]]},
@@ -575,6 +575,25 @@ static func _rooted(to: Array, at: Transform3D, h: float, ground: Callable) -> v
 static func _stand(p: Vector3, s: float, rng: RandomNumberGenerator, tilt := 0.0) -> Transform3D:
 	var b := Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf() * tilt) * Basis(Vector3.UP, rng.randf() * TAU)
 	return Transform3D(b.scaled(Vector3.ONE * s), p)
+
+
+## A thing whose long way in its file is up lies on the ground, along it, on its
+## flat side (a fork has both its ends down), and is in it by a third.
+static func _lay(p: Vector3, s: float, rng: RandomNumberGenerator, box: AABB, high: Callable) -> Transform3D:
+	var way := Vector3.BACK.rotated(Vector3.UP, rng.randf() * TAU)
+	var side_up := rng.randf() * 2.0
+	var roll := (0.0 if box.size.x >= box.size.z else PI * 0.5) + floorf(side_up) * PI + (fposmod(side_up, 1.0) - 0.5) * 0.5
+	var half := box.size.y * 0.42 * s
+	var a := p - way * half
+	var b := p + way * half
+	a.y = high.call(a)
+	b.y = high.call(b)
+	var up := (b - a).normalized()
+	up = up.rotated(up.cross(Vector3.UP).normalized(), rng.randf_range(-0.05, 0.05))
+	var side := up.cross(Vector3.UP).normalized()
+	var lies := (Basis(side, up, side.cross(up)) * Basis(Vector3.UP, roll)).scaled(Vector3.ONE * s)
+	var mid := (a + b) * 0.5 + Vector3.UP * minf(box.size.x, box.size.z) * 0.5 * s * rng.randf_range(0.15, 0.4)
+	return Transform3D(lies, mid - lies * box.get_center())
 
 
 static func _many(root: Node3D, mesh: Mesh, mat: Material, at: Array, shadow: bool, colors := []) -> MultiMeshInstance3D:
@@ -1200,7 +1219,8 @@ static func _scatter(root: Node3D, c: Array, noise: FastNoiseLite, flat: Vector2
 		if in_field and file == "stones":
 			s = minf(s, 1.6)
 		p.y = Terrain.height(noise, p.x, p.z, flat) - 0.015 * s
-		sets[rng.randi() % sets.size()].append(_stand(p, s, rng, 0.14))
+		var k := rng.randi() % sets.size()
+		sets[k].append(_lay(p, s, rng, meshes[k].get_aabb(), func(q: Vector3) -> float: return Terrain.height(noise, q.x, q.z, flat)) if file == "driftwood" else _stand(p, s, rng, 0.14))
 		left -= 1
 	for k in meshes.size():
 		_many(root, meshes[k], _clutter_mat(file, meshes[k], String(c[5]) if c.size() > 5 else "ffffff", 1.0), sets[k], not low)

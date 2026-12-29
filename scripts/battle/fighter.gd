@@ -23,6 +23,8 @@ const NATURAL := {"run_forward": 5.02, "sprint_forward": 7.54, "walk_forward": 2
 	"walk_crouching_left": 2.13, "walk_crouching_right": 2.13, "hurt/run": 2.42, "hurt/walk": 1.22,
 	"act/run": 4.7, "act/walk": 1.95,
 	"pistol/run": 4.76, "pistol/walk": 2.0, "pistol/walk_back": 2.0, "pistol/strafe": 2.0}
+## ... and how much further than that some droids' go, for their hips.
+const STRIDES := {"commando": 1.2, "blade": 1.2, "b2": 1.12}
 ## A man with no weapon (the scientist): the rifle clips would have him carry
 ## one that isn't there.
 const BARE_FOR := {"idle": "gest/idle_neutral", "run_forward": "act/run", "sprint_forward": "act/run", "walk_forward": "act/walk",
@@ -47,10 +49,12 @@ var node: Node3D
 var rig: Node3D
 var clone := false                  # a clone with the full set of clips
 var b2 := false
+var boots := false                  # his BodyLayer keeps his feet where he puts them (Boots)
 var moves := false                  # it has a skeleton and clips at all
 var done := false                   # he is down
 var hunkered := false
 var held := false                   # in the middle of a move that nothing may cut short
+var waits := false                  # the thing he is behind is about to be blown up: he stays down until it is
 var busy_hands := false             # down on a knee with something to do
 var eyes_on = null                  # what he is busy with and looks at (world space), whoever is out there
 var free := false                   # he has the free clips (TrooperRig "rescue"); not with a pistol in both hands
@@ -86,6 +90,9 @@ var _yaw_to := 0.0
 var _till_down := 0.0               # how long he still keeps a long barrel up once it is round
 var _ups := false                  # two pistols: he has them up beside his head before he turns with them
 var _till_up := 0.0                 # how long he still takes to his feet with it before he aims
+var _dug: Trenches                  # the trenches of this field, or null
+var _ring: UnitRing                 # what he has on the ground at his feet
+var _ring_off := Vector2.ZERO       # ... and how far beside them (_keep_ring)
 
 
 func setup(of: BattleView, unit: Dictionary, v: Dictionary) -> void:
@@ -94,6 +101,8 @@ func setup(of: BattleView, unit: Dictionary, v: Dictionary) -> void:
 	node = v.node
 	rig = v.rig
 	name = "Fighter"
+	_dug = view.trenches()
+	_ring = v.ring
 	_plan = node.position
 	_yaw = node.rotation.y
 	stance.pos = node.position
@@ -104,16 +113,23 @@ func setup(of: BattleView, unit: Dictionary, v: Dictionary) -> void:
 		if clone and not (rig as TrooperRig).sidearm:
 			pace = float(Guns.LIST.get((rig as TrooperRig).gun, {}).get("pace", 1.0))
 			free = (rig as TrooperRig).has_clip("rescue/hit_chest")
+		boots = clone
 	elif rig is DroidRig:
 		moves = (rig as DroidRig).is_animated()
 		b2 = (rig as DroidRig).kind in ["b2", "droideka"]
+		boots = moves and not rig is DroidekaRig and view.prism == null      # (there VetLandingBoots does it for them)
 	if moves:
 		var sk: Skeleton3D = rig._sk
 		var i := sk.find_bone("ValveBiped.Bip01_Pelvis")
 		if i != -1:
 			_hips = clampf((rig.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_rest(i)).origin.y * rig.scale.y, 0.5, 2.0)
+			if rig is DroidRig:
+				_hips *= float(STRIDES.get((rig as DroidRig).kind, 1.0))
 		if rig.body != null:
+			rig.body.battles = boots
 			gaze = Gaze.new(self)
+			# (a droid kneels in a man's clip: its foot behind it needs the ground on the flat as well)
+			rig.body.under = view.underfoot if boots and (view.uneven() or not clone) else Callable()
 
 
 # ================================================================ where to stand
@@ -236,6 +252,7 @@ func _dug_in(cell: Vector2i, near: Vector2, foes: Array, out: Dictionary) -> Dic
 	if near == Vector2.ZERO:
 		out.yaw = atan2(way.x, way.y)
 	out.lip = d
+	out.yaw = float(out.yaw) + _own(3) * 0.24
 	out.pos = _at_lip(cell, d)
 	return out
 
@@ -251,11 +268,17 @@ func _lip_to(cell: Vector2i, way: Vector2) -> Vector2i:
 	return best
 
 
-const STOOP := 0.13                 # how far he keeps his head down there while he only looks out (metres)
+const STOOP := [0.05, 0.12, 0.2]    # how far he keeps his head down there while he only looks out (metres), one of these
 
 func _at_lip(cell: Vector2i, d: Vector2i) -> Vector3:
 	var at := view.cell_pos(cell)
-	return view.fit(at, at + Vector3(d.x, 0.0, d.y) * (0.26 if b2 and not clone else 0.34))
+	var by := Vector2(TrenchView.along(d)) * (view.lip_aside(cell, d) + _own(1) * 0.07)
+	return view.fit(at, at + Vector3(d.x, 0.0, d.y) * ((0.26 if b2 and not clone else 0.34) - absf(_own(2)) * 0.05) + Vector3(by.x, 0.0, by.y))
+
+
+## Something of his own that never changes, -1 to 1: one number for every k.
+func _own(k: int) -> float:
+	return float(hash([int(u.t.uid), k]) % 2001) / 1000.0 - 1.0
 
 
 ## The way nearest to `yaw` in which nothing tall stands on the next tile.
@@ -318,6 +341,7 @@ func _notification(what: int) -> void:
 ## shoot at him there). Returns how long it takes, from `delay`.
 func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	held = false
+	waits = false
 	var end: Vector2i = path[-1]
 	var from := _plan
 	watch_dir = null
@@ -598,12 +622,12 @@ func stand_down() -> float:
 
 ## Is he in the middle of something of his own, or free to do as he's told?
 func idle() -> bool:
-	return not done and not held and target.is_empty() and _job.is_empty()
+	return not done and not held and not waits and target.is_empty() and _job.is_empty()
 
 
 ## Into the best stance his tile has (after a move, or when the foes have moved).
 func settle() -> float:
-	if done or held or _wheeling or _curled or not target.is_empty() or not moves or view.landing() and not view.rising():
+	if done or held or waits or _wheeling or _curled or not target.is_empty() or not moves or view.landing() and not view.rising():
 		return 0.0
 	if not _job.is_empty() and _job.do == "run":
 		return 0.0
@@ -726,7 +750,7 @@ func _standing(spots: Array) -> Array:
 ## Somebody is about to fire at him from there: if a wall stands between them
 ## he is caught leaning out past it (or the bolts would go through the wall).
 func lean_out(from: Dictionary, delay := 0.0) -> void:
-	if done or view.rules == null or not moves or held or not target.is_empty():
+	if done or view.rules == null or not moves or held or waits or not target.is_empty():
 		return
 	var to: Vector3 = view.shot_line(from, u).to
 	if Vector2(to.x - node.position.x, to.z - node.position.z).length() < 0.12:
@@ -743,7 +767,7 @@ func lean_out(from: Dictionary, delay := 0.0) -> void:
 ## The places he may be standing when a shot from `from` gets to him, the
 ## likeliest first: where he is, or leaning out from behind something.
 func hit_spots(from: Dictionary) -> Array:
-	if done or view.rules == null or not moves or held:
+	if done or view.rules == null or not moves or held or waits:
 		return [node.position]
 	if not target.is_empty():
 		return [_plan]
@@ -1271,7 +1295,7 @@ func fired() -> void:
 	if _shots < RELOAD_EVERY:
 		return
 	view.after(0.75, func():
-		if done or held or not target.is_empty() or not _job.is_empty() or watch_dir != null or (rig as TrooperRig).is_gesturing():
+		if done or held or waits or not target.is_empty() or not _job.is_empty() or watch_dir != null or (rig as TrooperRig).is_gesturing():
 			return
 		var me := rig as TrooperRig
 		if me.hold != null and not Guns.LIST[me.gun].get("rifle", false):
@@ -1406,6 +1430,7 @@ func knock(push: Vector3) -> float:
 		to = p
 	to = view.step_to(from, to)
 	held = true
+	waits = false
 	flat = true
 	target = {}
 	view.after(0.4, func(): Sfx.play_at("body_fall", node, -3.0))
@@ -1433,6 +1458,22 @@ func knock(push: Vector3) -> float:
 			_soil(Vector4(0.1, 0.1, 0.35, 0.35))
 			_rise("rescue/up_from_back", 0.05))
 	return 0.6 + (4.3 - 0.35) / UP_SPEED
+
+
+## A blast that doesn't throw him (a man with a pistol, a droid): on his feet he
+## takes it like a hit, else it rocks him back and he ducks.
+func shaken(push: Vector3) -> void:
+	if done or flat:
+		return
+	var way := push.normalized()
+	if clone and not held and not take() and stance.kind == OPEN and _job.is_empty():
+		var l := node.global_transform.basis.inverse() * way
+		(rig as TrooperRig).gesture("melee/react_gut" if absf(l.x) < absf(l.z) * 0.8 else ("melee/react_left" if l.x < 0.0 else "melee/react_right"), 0.07)
+		rock(way, 2.4)
+		return
+	rock(way, 2.4 if b2 else 5.0)
+	if moves and rig.body != null and not b2:
+		rig.body.ducks = 0.75
 
 
 ## Turn to face that way for a while (a terminal, a man he patches up).
@@ -1526,6 +1567,7 @@ func fall() -> void:
 	_let_go(0.0)
 	done = true
 	held = false
+	waits = false
 	target = {}
 	tube_at = null
 	_job = {}
@@ -1626,7 +1668,7 @@ func _process(delta: float) -> void:
 			_dress(0.24)
 			if not _curled:
 				_face(delta)
-		if clone:
+		if boots:
 			if absf(angle_difference(_yaw, _yaw_to)) > 0.03:
 				_stand_at(node.position, _yaw_to)
 			else:
@@ -1637,7 +1679,33 @@ func _process(delta: float) -> void:
 		_till_up -= delta
 		(rig as TrooperRig).muzzle_up = (_past_an_edge() or maxf(_till_down, _till_up) > 0.0 and stance.kind == LOW and target.is_empty()) and (rig as TrooperRig).hold.clear == 0.0
 		(rig as TrooperRig).muzzle_high = target.is_empty()
+	if _dug != null:
+		_keep_ring(delta)
 	_eyes()
+
+
+## Down in a trench his ring lies whole under him, clear of the boards. Where it
+## would run into a fire step it hangs level with the top of that, round his shins.
+const IN_FRONT := Trenches.CELL * 0.5 - TrenchView.BOARDS
+const RING := 0.45                  # metres from the middle of it to a little past its outer edge, down there
+func _keep_ring(delta: float) -> void:
+	var off := Vector2.ZERO
+	var up := 0.0
+	var c := _dug.tile(node.position.x, node.position.z)
+	if _dug.has(c):
+		var at := Vector2(node.position.x, node.position.z) - _dug.mid(c)
+		var room := view.trench_room(c)
+		for i in 2:
+			var lo := RING - maxf(room[i * 2], IN_FRONT)
+			var hi := maxf(room[i * 2 + 1], IN_FRONT) - RING
+			var to := (lo + hi) * 0.5 if lo > hi else clampf(at[i], lo, hi)
+			off[i] = to - at[i]
+			if maxf(RING - to - room[i * 2], RING + to - room[i * 2 + 1]) > 0.02:
+				up = TrenchView.STEP.y
+	_ring_off = _ring_off.move_toward(off, delta * 1.5)
+	var by := _ring_off.rotated(node.rotation.y)
+	_ring.over = move_toward(_ring.over, up, delta * 1.5)
+	_ring.position = Vector3(by.x, 0.05 + _ring.over, by.y)
 
 
 ## Is he getting down behind something, or up from there? A barrel a metre
@@ -1754,7 +1822,7 @@ func _run(delta: float) -> void:
 			_carry = Vector3(sin(_yaw), 0.0, cos(_yaw)) * pace
 			return
 		_dress(0.3 if j.wall else 0.2)
-		if clone and not j.wall:
+		if boots and not j.wall:
 			_stand_at(node.position, _yaw if j.going_on else float(st.yaw))
 
 
@@ -1906,9 +1974,9 @@ func _shifting(delta: float) -> void:
 	_yaw_v = angle_difference(was, _yaw) / maxf(delta, 0.001)
 	node.rotation.y = _yaw
 	var go := (j.to as Vector3) - (j.from as Vector3)
-	if clone:
+	if boots:
 		_stand_at(j.to, float(j.yaw1))
-	if float(j.way) > (OWN_STEPS if clone else 0.22) and x < (0.72 if clone else 0.86):
+	if float(j.way) > (OWN_STEPS if boots else 0.22) and x < (0.72 if clone else 0.86):
 		var step := _step_clip(go, float(j.way) / float(j.time))
 		_play(step, clampf(float(j.way) / float(j.time) / (float(NATURAL.get(step, 5.0)) * _hips), 0.55, 1.7) if rig is DroidekaRig else 1.0, 0.13)
 	else:                          # (with a long gun he gets down when it's round, and up with it not all at once)
@@ -2001,7 +2069,7 @@ func _dress(blend: float) -> void:
 	if clone:
 		(rig as TrooperRig).turned = float(stance.get("turned", 1.0))
 	if rig.body != null:
-		rig.body.stoop = STOOP if stance.has("lip") else 0.0
+		rig.body.stoop = float(STOOP[absi(int(u.t.uid)) % STOOP.size()]) if stance.has("lip") else 0.0
 	var c := "pistol/idle" if pistol else "idle"
 	if busy_hands and clone:
 		c = "pistol/kneel" if pistol else "idle_crouching"
@@ -2119,7 +2187,7 @@ func _up() -> float:
 func _straighten(from: Vector3, path: Array, last: Vector3) -> Array:
 	var all := [from]
 	for i in path.size() - 1:
-		all.append(view.fit(view.cell_pos(path[i]), view.cell_pos(path[i]), BODY))
+		all.append(view.fit(view.cell_pos(path[i]), view.cell_pos(path[i]), BODY, false))
 	all.append(last)
 	var out := [from]
 	var i := 0

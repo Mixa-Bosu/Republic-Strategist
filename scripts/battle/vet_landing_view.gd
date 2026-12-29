@@ -62,6 +62,7 @@ static func build(view: BattleView, grid: Array, units: Array) -> void:
 	view._noise = null
 	view._flat = Vector2(view.cols * CELL * 0.6, view.rows * CELL * 0.6)
 	view._grid = grid
+	view.lay_fx(func(_at: Vector3) -> bool: return true)      # (floors and carpets: no earth to throw up)
 	view._scenery = Node3D.new()
 	view.add_child(view._scenery)
 	var me := VetLandingView.new()
@@ -130,6 +131,7 @@ func _build(units: Array) -> void:
 	v.goals.mission = v.rules.mission if v.rules != null else null
 	v.add_child(v.goals)
 	v._lay_solid()
+	v._cut_soon()
 	for n in _behind:
 		n.visible = false          # (under its roof nobody sees it)
 	for d in _leaves:

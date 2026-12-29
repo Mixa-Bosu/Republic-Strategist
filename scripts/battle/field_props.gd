@@ -269,6 +269,20 @@ func make(kind: String, two: bool) -> Node3D:
 	return n
 
 
+## One of every kind of this map's half cover that fits a single tile: what may be
+## left of a longer piece. (Not counted: they aren't put anywhere.)
+func shorter() -> Array[Node3D]:
+	var was := _used.duplicate()
+	var out: Array[Node3D] = []
+	for kind: String in _low[0] + _low[1]:
+		if KINDS[kind].has("one"):
+			var n := make(kind, false)
+			if n != null:
+				out.append(n)
+	_used = was
+	return out
+
+
 ## Things that were brought here have a little of the world's dust on them.
 func _shade() -> Color:
 	return Color.WHITE.lerp(tint, 0.3) * 0.92

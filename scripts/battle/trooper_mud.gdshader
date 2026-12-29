@@ -13,7 +13,7 @@ void fragment() {
 	vec3 g3 = texture(grime, p.zy * 2.2).rgb * w.x + texture(grime, p.xz * 2.2).rgb * w.y + texture(grime, p.xy * 2.2).rgb * w.z;
 	float grain = clamp(dot(g3, vec3(0.333)) * 2.0, 0.0, 1.0);   // (tune to the picture's mean)
 	vec3 m = mud_on(p, mud, joint, own, grain);
-	ALBEDO = mix(MUD_DRY, MUD_WET, m.y) * (0.75 + 0.5 * grain);
+	ALBEDO = mix(MUD_DRY, MUD_WET * vec3(0.90, 0.93, 0.97), m.y) * (0.75 + 0.5 * grain);
 	// It lies on him in lumps.
 	float lump = mud_noise(p * 46.0) * 0.6 + mud_noise(p * 120.0) * 0.4;
 	ALBEDO *= 0.72 + 0.5 * lump;
@@ -24,7 +24,8 @@ void fragment() {
 	vec3 r2 = cross(NORMAL, across);
 	float det = dot(across, r1);
 	NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
-	ROUGHNESS = mix(0.95, 0.42, m.y);
-	SPECULAR = mix(0.15, 0.4, m.y);
+	// (hardly any shine: at a flat angle, on a sole or a toe, it would mirror the sky)
+	ROUGHNESS = mix(0.95, 0.7, m.y);
+	SPECULAR = mix(0.04, 0.12, m.y);
 	ALPHA = m.x * mix(0.90, 0.97, m.y) * step(1e-8, dot(p, p));   // (no CUSTOM0: nothing)
 }
