@@ -197,26 +197,35 @@ func tick(delta: float) -> bool:
 		HAT_ON:
 			if bare and t > 1.36:
 				_hatted()
-		PACK_OFF:
-			if t > 0.5:
-				slung = false
-				if not unpacked:
-					_unpack()
-		PACK_ON:
-			if unpacked and t > PACKED and not slung:
-				slung = TrooperRig.too_long(_pack)
-				if not slung:
-					_packed_up()
+		PACK_OFF, PACK_ON:
+			_pack_steps()
 	var to: float = {TAKE: 21.0, SERVE: 16.0 if t < 0.7 or t > 3.0 else 5.0, DROP: 17.0 if t < 1.0 else 0.0, CARRY: 0.0, DOWN: 15.0,
 		PACK_OFF: 9.0, PACK_ON: 9.0, HAT_OFF: 5.0, HAT_ON: 3.0, UP: 13.0, EAT: 9.0 + (6.0 if _bite > 0.3 and _bite < 2.1 else 0.0) - (6.0 if _drink > 0.8 else 0.0)}[phase]
 	lean = lerpf(lean, to, 1.0 - exp(-5.0 * delta))
+	_pack_turn()
+	if m.rig != null and not m.rig.is_visible_in_tree():
+		_things(m.rig.global_transform)   # (nobody's bones move behind a shut door)
+	return false
+
+
+## It comes off his back, or it's back on it.
+func _pack_steps() -> void:
+	if phase == PACK_OFF and t > 0.5:
+		slung = false
+		if not unpacked:
+			_unpack()
+	elif phase == PACK_ON and unpacked and t > PACKED and not slung:
+		slung = TrooperRig.too_long(_pack)
+		if not slung:
+			_packed_up()
+
+
+## His shoulders go with it.
+func _pack_turn() -> void:
 	var p := _off() if phase in [PACK_OFF, PACK_ON] else 0.0
 	var after := smoothstep(0.25, 0.85, p) * (1.0 - smoothstep(2.05, 2.6, t) if phase == PACK_OFF else smoothstep(0.0, 0.5, t))
 	swing = -0.22 * after
 	dip = -0.13 * after * smoothstep(0.55, 1.0, p)
-	if m.rig != null and not m.rig.is_visible_in_tree():
-		_things(m.rig.global_transform)   # (nobody's bones move behind a shut door)
-	return false
 
 
 func _next(p: int) -> void:
@@ -561,24 +570,8 @@ func pose(delta: float) -> void:
 				_both_on_tray(inv, 0.3)
 			else:
 				_hands.free_up(["l", "r"])
-		PACK_OFF:
-			if t < 0.45:
-				_straps(["l", "r"])
-			else:
-				if t < 2.0:
-					_hands.on("r", "pack", _on_pack(), 0.2)
-				else:
-					_hands.on("r", "rest", _rest(-1.0), 0.55)
-				_hands.on("l", "rest", _rest(1.0), 0.6)
-		PACK_ON:
-			if t < PACKED:
-				_hands.on("r", "pack", _on_pack(), 0.45)
-			else:
-				_straps(["r"])
-			if t > 1.6:
-				_straps(["l"])
-			else:
-				_hands.on("l", "rest", _rest(1.0), 0.45)
+		PACK_OFF, PACK_ON:
+			_pack_hands()
 		HAT_OFF, HAT_ON:
 			# (it stands to his left: his right hand doesn't go all the way)
 			for s in ["l", "r"]:
@@ -596,8 +589,33 @@ func pose(delta: float) -> void:
 				_hands.on("l", "mug", _on_mug(inv), 0.42)
 			else:
 				_hands.on("l", "rest", _rest(1.0), 0.5)
-	_hands.apply(m.rig, delta, {"tray": CrewHands.TRAY_ELBOW, "hat": Vector3(0.6, -1.0, -0.1), "strap": Vector3(0.45, -1.0, 0.1), "rest": Vector3(0.8, -0.35, -0.5), "pack": Vector3(0.45, -1.0, 0.1).slerp(Vector3(0.4, -0.35, -0.85), smoothstep(0.1, 0.6, _off())),
-		"mug": Vector3(0.85, -0.45, -0.3).slerp(Vector3(0.35, -1.0, 0.2).normalized(), _sip())})
+	_hands.apply(m.rig, delta, _elbows())
+
+
+func _elbows() -> Dictionary:
+	return {"tray": CrewHands.TRAY_ELBOW, "hat": Vector3(0.6, -1.0, -0.1), "strap": Vector3(0.45, -1.0, 0.1), "rest": Vector3(0.8, -0.35, -0.5), "pack": Vector3(0.45, -1.0, 0.1).slerp(Vector3(0.4, -0.35, -0.85), smoothstep(0.1, 0.6, _off())),
+		"mug": Vector3(0.85, -0.45, -0.3).slerp(Vector3(0.35, -1.0, 0.2).normalized(), _sip())}
+
+
+func _pack_hands() -> void:
+	if phase == PACK_OFF:
+		if t < 0.45:
+			_straps(["l", "r"])
+			return
+		if t < 2.0:
+			_hands.on("r", "pack", _on_pack(), 0.2)
+		else:
+			_hands.on("r", "rest", _rest(-1.0), 0.55)
+		_hands.on("l", "rest", _rest(1.0), 0.6)
+		return
+	if t < PACKED:
+		_hands.on("r", "pack", _on_pack(), 0.45)
+	else:
+		_straps(["r"])
+	if t > 1.6:
+		_straps(["l"])
+	else:
+		_hands.on("l", "rest", _rest(1.0), 0.45)
 
 
 func _both_on_tray(inv: Transform3D, takes: float) -> void:

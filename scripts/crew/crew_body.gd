@@ -83,6 +83,7 @@ var bow := 0.0                # degrees he's to be bent forward
 var upright := false          # he's on his feet with nothing to lean on
 var swing := 0.0              # radians his shoulders are turned to his left (after something beside him)
 var dip := 0.0                # and tipped to his left
+var tilt := Vector2.ZERO      # radians his head is turned to his left, and down, over and above what he looks at
 var sat := false              # he sits, and somebody talks to him: if that's behind him, he looks round over his shoulder
 var afloor := false           # he's down on the deck, or jumping: his boots go where his clip has them
 var lying: CrewRest           # he's in bed: that has the last word on him
@@ -280,6 +281,7 @@ func reset() -> void:
 	bow = 0.0
 	swing = 0.0
 	dip = 0.0
+	tilt = Vector2.ZERO
 	legs = null
 	still = false
 
@@ -680,8 +682,8 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	_nod = maxf(0.0, _nod - delta / float(NOD[0]))
 	# (a clip that looks about does so round whoever he's talking to)
 	var keeps := rig.flow.strays.clampf(-1.2, 1.2) * KEEPS if rig.flow != null else Vector3.ZERO
-	var yaws := _look.x - keeps.x + _shaken(delta)
-	var nod := _look.y - keeps.y - deg_to_rad(_bent) * 0.55 + float(NOD[1]) * up_and_down(_nod) + float(CHUCKLE[4]) * (laughs.x - 0.35 * laughs.y)
+	var yaws := _look.x - keeps.x + _shaken(delta) + tilt.x
+	var nod := _look.y + tilt.y - keeps.y - deg_to_rad(_bent) * 0.55 + float(NOD[1]) * up_and_down(_nod) + float(CHUCKLE[4]) * (laughs.x - 0.35 * laughs.y)
 	if absf(yaws) + absf(nod) + absf(keeps.z) < 0.01:
 		return
 	yaws = _as_far(sk, world, me, yaws)

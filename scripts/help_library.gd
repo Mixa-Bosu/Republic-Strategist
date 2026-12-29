@@ -34,6 +34,7 @@ const TOPICS := [
 		"[b]Gold tags[/b]\nMain story: talk to him, the campaign continues\nSide story: optional mission\nPersonal story: optional, new chapter with him\nLift button in gold: he is on that deck",
 		"[b]Rooms[/b]\nWar room: holotable, research (Vale), holonet office (Chime), regiment channels\nLockers: Armoury\nHangar: gunship, craft terminal, ships, dock, squad management, supplies, brig\nReactor room: ships\nBunks: beds\nCorridor, by the bunk room: crew records\nCockpit: Hunker, space battles\nMedbay: Cider, wounded",
 		"[b]Comlink (Tab)[/b]\nFaces: the crew, where they stand right now\nClick a face: go to them\nClick a room: go there\nGold face: story waiting. Star: new personal story\nSmall faces: your other troopers\nWhite arrow: you\nWaiting for you: Enter for the first, Up and Down for the others\nCalls: answered right here\nCrew records: opens from anywhere",
+		"[b]Card table (mess)[/b]\nOptional: missions never wait for it\nThe game: All Clear, 6 hands, about 5 minutes\nYour seat: bench on the left of the long table\nE: sit down, 3 of the crew come over\nRules: button at the table\nFinished game: friendship +1 with all 3, once a turn\nUnder 3 players aboard, or in mourning: closed",
 	]],
 	["The holotable", "Camera and ships", [
 		"[b]Camera[/b]\nWASD or middle-drag: move\nRight-drag or Q/E: turn\nWheel: zoom\nGalaxy: zoom out. Focus: home world",
