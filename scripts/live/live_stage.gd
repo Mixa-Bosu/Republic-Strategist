@@ -31,6 +31,7 @@ extends Control
 ##   [do WHAT words...]         something the place does (LivePlace.cue)
 ##   [after SECS command ...]   the same command a little later
 ##   [wait_for ID...]  [wait_cue WHAT]  [wait_near MARK SECS]
+##   [wait_cue WHAT long]       however long it takes (else a minute at most)
 ##   [cutaway NAME SECS]        that camera for a moment, then back (nothing in your own eyes)
 ##   [meanwhile]                the next line plays while the story goes on
 ##   [pace 0.7]                 lines stay up shorter ([pace 1])
@@ -38,6 +39,8 @@ extends Control
 ##   [as guard trooper arc sergeant 77]   "guard" is nobody by name: a class,
 ##                              a rank and a regiment, in any order, or none
 ##   [chat ID line | line]      E: talk to him, while you can walk about
+##   [talk ID LABEL]            E: the story goes on from LABEL. It has to stand at a
+##                              [wait_talk ELSE] (ELSE: where it goes with nobody to ask)
 ##   [sneak on|off]             C or Ctrl gets you down low
 ##   [pull ID MARK line]        he takes you by the shoulder, back to there
 ##   [keep]                     the place stays when the story ends
@@ -53,13 +56,14 @@ signal cue(what: String, words: Array)      ## a [do ...], for whoever runs the 
 signal said                                 ## a line is over
 signal chosen(index: int)                   ## ask(): which one, -1 when the time ran out
 signal viewed(mode: String)                 ## the view changed
+signal talked(label: String)                ## you talked to somebody ([talk ID LABEL])
 
 const PLACES := "res://scripts/live/places/%s.gd"
 const PREFS := "user://ui.cfg"
 const FOV_EYES := 72.0
 const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "follow", "stay", "face", "look", "clip", "chuckle", "pose", "helmet", "gun", "carry", "prop", "comms", "gone",
-	"do", "after", "meanwhile", "pace", "as", "keep", "sound", "double", "chat", "sneak", "pull"]
-const OF_MEN := ["put", "walk", "run", "follow", "stay", "face", "look", "clip", "chuckle", "pose", "helmet", "gun", "carry", "comms", "gone", "chat", "pull"]      # (his name comes first)
+	"do", "after", "meanwhile", "pace", "as", "keep", "sound", "double", "chat", "talk", "sneak", "pull"]
+const OF_MEN := ["put", "walk", "run", "follow", "stay", "face", "look", "clip", "chuckle", "pose", "helmet", "gun", "carry", "comms", "gone", "chat", "talk", "pull"]      # (his name comes first)
 const CLONE := 1.8
 const MEN_LAYER := 1 << 9            # what the men are drawn on besides the first layer
 const TAKES_OVER := 1.1              # seconds after you let go of the keys that the scene walks you again
@@ -926,6 +930,9 @@ func run(what: String, words: Array) -> void:
 		"chat":
 			for id in a0.split(","):
 				walkabout.chat(id, " ".join(words.slice(1)))
+		"talk":
+			for id in a0.split(","):
+				walkabout.ask(id, a1)
 		"sneak":
 			walkabout.sneak = a0 != "off"
 			_hints()
@@ -1208,7 +1215,7 @@ func waits(what: String, words: Array, t: float) -> bool:
 			if _done.has(String(words[0])):
 				_done.erase(String(words[0]))
 				return false
-			return t < 60.0
+			return t < 60.0 or "long" in words
 		"wait_near":
 			var at := spot(String(words[0])).origin
 			if you_at().distance_to(Vector2(at.x, at.z)) < 2.0:

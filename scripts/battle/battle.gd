@@ -334,7 +334,7 @@ func start_soi(which: String, args := {}) -> void:
 	SoiFight.start(self, which, args)
 
 
-## The two fights of the hunt for General Renn (ColdFight): "prison", "ship".
+## The fights of the hunt for General Renn (ColdFight): "alarms", "prison", "ship".
 func start_cold(which: String, args := {}) -> void:
 	ColdFight.start(self, which, args)
 
@@ -2619,7 +2619,7 @@ func _goes_down(u: Dictionary) -> void:
 	if u.t.get("hero", false):
 		_log_msg("[color=#ff6060]%s is down[/color]" % who)
 		return
-	if (not Downed.can_die(u.t) or u.get("holding", false) or VetLanding.on(self) or ColdFight.on(self)) and not tutorial:
+	if (not Downed.can_die(u.t) or u.get("holding", false) or VetLanding.on(self)) and not tutorial:
 		_log_msg("[color=#ff6060]%s is unconscious.[/color] Survives." % who)
 		return
 	if not tutorial and Downed.kills(u.t, Downed.medic(self), u.get("fell", false)):
@@ -3560,6 +3560,16 @@ func _enemy_turn() -> void:
 		if u.hp <= 0 or u.ap <= 0:
 			continue
 		var t := 0.0
+		if ColdFight.on(self):
+			t = await mission.droid_turn(u)
+			if t >= 0.0:
+				_refresh_ui()
+				if t > 0.0:
+					await get_tree().create_timer(t + 0.2).timeout
+				if _left(fight) or _check_end():
+					return
+				continue
+			t = 0.0
 		if _posted() and not _awake(u):
 			if not u.has("beat"):
 				continue
@@ -3707,6 +3717,10 @@ func auto_resolve() -> void:
 				if _ending:
 					return
 				if u.hp <= 0 or u.ap <= 0:
+					continue
+				if side == Game.CIS and ColdFight.on(self) and await mission.droid_turn(u) >= 0.0:
+					if _decided():
+						break
 					continue
 				if side == Game.CIS and _posted() and not _awake(u):
 					if u.has("beat"):
@@ -4399,6 +4413,8 @@ func _shot_heard(u: Dictionary, target_: Dictionary) -> void:
 	if not _posted():
 		return
 	_wake_post(target_)
+	if ColdFight.on(self):
+		mission.noise(u.cell)
 	if not deck.is_empty():
 		return
 	for o in alive(Game.CIS):
@@ -4408,7 +4424,7 @@ func _shot_heard(u: Dictionary, target_: Dictionary) -> void:
 
 ## Something went off (or came down) on this tile: droids near it wake up.
 func heard(_u: Dictionary, c: Vector2i) -> void:
-	if not _posted():
+	if not _posted() or ColdFight.on(self) and mission.noise(c):
 		return
 	for o in alive(Game.CIS):
 		if not o.get("awake", false) and Vector2(o.cell).distance_to(Vector2(c)) <= air.carry(SHOT_HEARD) and (deck.is_empty() or line_of_sight(o.cell, c)):
@@ -5339,6 +5355,8 @@ func _overlay(can_act: bool) -> Dictionary:
 			# the man or set another: six of them at once hid the ground.
 			cd.quiet = w.side == Game.REPUBLIC and hover_cell != w.cell and mode != "overwatch"
 			o.cones.append(cd)
+	if ColdFight.on(self):
+		o.cones.append_array(mission.sight_cones())
 	if incoming.x >= 0:
 		o.danger = strike_cells(incoming)
 	if mission != null:

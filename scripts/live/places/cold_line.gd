@@ -16,6 +16,7 @@ var acts: ColdLandActs
 var lit: ColdLandLamps
 var fall: ColdLandFall
 var people: ColdLandHome
+var free: ColdLandFree
 var yard: ColdLandYard
 
 
@@ -27,6 +28,7 @@ func build(args: Array) -> void:
 	rim = 0.95
 	rim_col = Color("a9d2ff")
 	acts = ColdLandActs.new(self)
+	free = ColdLandFree.new(self, acts)
 	ahead(word)
 	if word == "yard":
 		yard = ColdLandYard.new(self, acts)
@@ -72,6 +74,8 @@ func _bank() -> void:
 		fall.rolls.connect(func() -> void: people.duck())
 		fall.flat.connect(func() -> void: done.emit("flat"))
 	camp.men(after)
+	if not after:
+		free.things()
 	_marks()
 	if after:
 		people = ColdLandHome.new(self, acts)
@@ -103,6 +107,7 @@ func _marks() -> void:
 	camera("tank", Vector3(-1.50, 2.35, -1.90), Vector3(4.5, 0.95, -6.5), 52.0, AABB(Vector3(-9, -1, -9), Vector3(18, 5, 8)))
 	camera("plan", Vector3(0.72, 2.12, -2.15), Vector3(2.05, 1.25, -6.6), 52.0)
 	camera("step", Vector3(-7.1, 1.65, -1.9), Vector3(-1.9, 0.75, -4.1), 50.0)
+	camera("back", Vector3(3.55, 2.25, -1.55), Vector3(-2.2, 1.05, -3.9), 50.0)
 	if word == "after":
 		# The line of men, him and his tank, the wall over everybody's heads, and his face at the end.
 		camera("home", Vector3(1.05, 2.85, -4.05), Vector3(-1.0, 1.05, -12.2), 54.0)
@@ -136,6 +141,20 @@ func cue(what: String, args := []) -> bool:
 			acts.hush()
 		"plan":
 			acts.plan()
+		"posts":
+			acts.posts()
+		"free":
+			free.begin()
+		"met":
+			free.met(a0)
+		"tells":
+			free.tells(a0, String(args[1]))
+		"turns":
+			free.turns()
+		"goals":
+			free.over()
+		"back":
+			free.back(int(Game.flags.get("c_back", "2")), Cold.fate(int(Cold.trooper().uid)) == "")
 		"step":
 			acts.step_(true)
 		"leave":
@@ -171,6 +190,7 @@ func tick(dt: float) -> void:
 		return
 	guns.tick(dt)
 	camp.tick(dt)
+	free.tick(dt)
 	lit.tick(dt)
 	if fall != null:
 		fall.tick(dt)

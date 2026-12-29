@@ -1,0 +1,58 @@
+# Scene 24, an hour later. They come back along the planks, all on their own two
+# feet if it went well. c_back: how many of your two do. c_easy: nobody went down
+# at the alarm posts.
+[place cold_line line]
+[view eyes]
+[fade out 0.0]
+[as crew6 trooper corporal 38]
+[put you tank]
+[put bulwark gap]
+[put m1 g1 gun]
+[put m2 g2 gun]
+[put m3 g3 gun]
+[put m4 g4 gun]
+[put m5 g5 gun]
+[put m6 g6 gun]
+[put m7 g7 gun]
+[put m8 g8 gun]
+[do sling]
+[cam back]
+[do back]
+[fade in 1.2]
+[wait_cue back]
+[jump_if c_easy no hard]
+Crew6: That was it? I've had more trouble getting into the mess, sir.
+? Commander Bulwark
+- "That was too easy." -> easy
+- "Somebody left that door open." -> open
+[label easy]
+Bulwark: ...It was a BIT easy. I was enjoying it, so I didn't say.
+[jump guns]
+[label hard]
+? Commander Bulwark
+- "Somebody left that door open." -> open
+[label open]
+Bulwark: Then he can explain that to you himself, sir. You'll be inside.
+[label guns]
+[cam plan]
+[do plan]
+Bulwark: So. At the top of the hour, everything I've got goes at that front gate. Well. NEAR that front gate. It'll be the loudest thing on this planet. He'll look at me, and you go in round the back.
+? Commander Bulwark
+- "And Renn?" -> renn
+- "We'll bring them out." -> bring
+[label renn]
+Bulwark: He's yours, sir. I only want my men.
+[cam step]
+[do leave]
+[jump off]
+[label bring]
+[after 2.6 cam step]
+[do step]
+Bulwark: ...Thank you, sir. Mind the step.
+[label off]
+[music stop 5]
+[wait 1]
+[wait 3]
+[fade out 1]
+[wait 1]
+[end]

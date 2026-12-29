@@ -15,18 +15,21 @@ const PAD := Vector3(5.0, ROOF, -44.5)
 const LIFTS := 0.9                     ## seconds after the cue
 const CLIMBS := 2.3                    ## ... and how long she only floats
 const GONE := 15.5
+const AROUND := 1 << 8                 ## the layer of all that isn't men or ground
 ## Your men: where, which way he stands.
 const MEN := [[-1.75, 0.10, 192.0], [2.15, -0.85, 158.0], [-3.55, -2.30, 176.0], [4.15, 1.15, 205.0], [0.75, -4.20, 186.0], [-1.75, -5.70, 168.0], [5.30, -3.70, 190.0], [-4.95, 1.35, 150.0]]
 
 var place: ColdLand
 var acts: ColdLandActs
+var lights: ColdLandYardLights
+var walls: ColdLandYardWalls
+var things: ColdLandYardThings
 var ship: Node3D
 var clock := -1.0
 var _fire: Array = []
 var _light: OmniLight3D
 var _star: MeshInstance3D
 var _cloud: ShaderMaterial
-var _beacons: Array = []
 var _pitch := 0.0
 var _pv := 0.0
 var _led := 0.0
@@ -47,87 +50,48 @@ func build() -> void:
 	p.sound_db = -13.0
 	p.night(0.40)
 	p.env.fog_density = 0.0045
-	p.sun.light_energy = 0.50
+	# (the violet from the sky throws no shadow: a light with one draws the whole
+	# yard once more. What it gives without one is added before the picture is
+	# brightened, so it takes more of it)
+	p.sun.shadow_enabled = false
+	p.sun.light_energy = 1.5
 	var r := RandomNumberGenerator.new()
 	r.seed = 26
-	var here := Node3D.new()
-	p.add_child(here)
-	var wall := ColdLand.steel("wall")
-	var trim := ColdLand.steel("trim")
-	var line := ColdLand.line_mat(2.0)
-	# The ground: big plates, wet, swept.
-	for i in 3:
-		for j in 3:
-			var f := VetKit.box(here, Vector3(24.0, 0.2, 20.0), Vector3(-24.0 + 24.0 * j, -0.1, -20.0 + 20.0 * i), ColdLand.steel("floor"))
-			f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The store: its wall with the loading door, his floors on top, and the roof.
-	var door := Vector2(6.0, 4.6)
+	lights = ColdLandYardLights.new(p)
+	walls = ColdLandYardWalls.new(p, lights)
+	walls.build()
+	things = ColdLandYardThings.new(p, lights)
+	things.build()
+	ColdLandYardKit.one_shadow(p, Vector2(0.0, -24.0))
+	ColdLandYardKit.melt(p, Vector2(0.0, -24.0))
+	for m: GeometryInstance3D in p.find_children("*", "GeometryInstance3D", true, false):
+		if m.material_override != things.floor_mat:
+			m.layers = AROUND
+	_burning(r)
+	lights.done()
+	lights.feet(MEN.size())
 	for s: float in [-1.0, 1.0]:
-		VetKit.box(here, Vector3(36.0 - door.x * 0.5, LOWER, 2.0), Vector3(s * (36.0 + door.x * 0.5) * 0.5, LOWER * 0.5, FACE - 1.0), wall)
-		VetKit.box(here, Vector3(0.5, door.y + 0.4, 0.5), Vector3(s * (door.x * 0.5 + 0.2), (door.y + 0.4) * 0.5, FACE + 0.1), trim)
-	VetKit.box(here, Vector3(door.x, LOWER - door.y, 2.0), Vector3(0, (LOWER + door.y) * 0.5, FACE - 1.0), wall)
-	VetKit.box(here, Vector3(door.x + 0.9, 0.5, 0.5), Vector3(0, door.y + 0.25, FACE + 0.1), trim)
-	VetKit.box(here, Vector3(72.0, 0.6, 9.0), Vector3(0, LOWER + 0.3, FACE - 3.2), trim)
-	VetKit.box(here, Vector3(46.0, ROOF - LOWER, 20.0), Vector3(2.0, (ROOF + LOWER) * 0.5, UPPER - 10.0), wall)
-	VetKit.box(here, Vector3(48.0, 0.7, 22.0), Vector3(2.0, ROOF - 0.35, UPPER - 10.0), trim)
-	for x in 9:
-		VetKit.box(here, Vector3(0.7, LOWER, 0.5), Vector3(-32.0 + 8.0 * x + (0.0 if x != 4 else 100.0), LOWER * 0.5, FACE + 0.1), trim)
-	# The hall you came out of: light, and nothing else to be seen.
-	VetKit.box(here, Vector3(door.x, door.y, 0.1), Vector3(0, door.y * 0.5, FACE - 6.0), ColdLand.steel("wall"))
-	for s: float in [-1.0, 1.0]:
-		VetKit.box(here, Vector3(0.1, door.y, 6.0), Vector3(s * door.x * 0.5, door.y * 0.5, FACE - 3.0), trim)
-		VetKit.box(here, Vector3(0.05, 0.05, 5.6), Vector3(s * (door.x * 0.5 - 0.1), door.y - 0.3, FACE - 3.0), line)
-	VetKit.box(here, Vector3(door.x, 0.1, 6.0), Vector3(0, door.y, FACE - 3.0), wall)
-	VetKit.box(here, Vector3(door.x, 0.2, 6.0), Vector3(0, -0.1, FACE - 3.0), ColdLand.steel("floor"))
-	# The walls round the yard, and his thin lamps.
-	for s: float in [-1.0, 1.0]:
-		VetKit.box(here, Vector3(3.0, 14.0, 72.0), Vector3(s * 37.0, 7.0, -4.0), wall)
-		VetKit.box(here, Vector3(0.06, 0.10, 66.0), Vector3(s * 35.46, 12.4, -4.0), line)
-		VetKit.box(here, Vector3(0.05, 0.05, 66.0), Vector3(s * 35.46, 0.4, -4.0), line)
-	VetKit.box(here, Vector3(80.0, 14.0, 3.0), Vector3(0, 7.0, 32.0), wall)
-	for s: float in [-1.0, 1.0]:
-		VetKit.box(here, Vector3(31.0, 0.05, 0.05), Vector3(s * 19.0, 0.4, FACE + 0.06), line)
-	VetKit.box(here, Vector3(70.0, 0.10, 0.06), Vector3(0, LOWER - 0.7, FACE + 0.06), line)
-	VetKit.box(here, Vector3(44.0, 0.08, 0.06), Vector3(2.0, ROOF - 0.95, UPPER + 0.06), line)
-	# His window, and what's parked in the yard: everything square to everything else.
-	VetKit.box(here, Vector3(13.0, 1.5, 0.1), Vector3(-6.0, ROOF - 3.4, UPPER + 0.06), Models.glow(Color("d4e4ff"), 1.3))
-	for i in 5:
-		for s: float in [-1.0, 1.0]:
-			var high: int = ([1, 2, 2, 0, 1] if s < 0.0 else [2, 0, 1, 2, 2])[i]
-			for k in high:
-				_box_of_his(here, Vector3(s * 16.5, 1.3 + 2.6 * k, -23.0 + 7.0 * i), -s, trim, line)
-			if high > 0:
-				p.solid(Vector3(s * 16.5, 0, -23.0 + 7.0 * i), Vector3(6.0, 2.6, 2.5))
-	# Behind you: the way out to the road, shut, and what waits to go out by it.
-	for s: float in [-1.0, 1.0]:
-		VetKit.box(here, Vector3(1.4, 9.6, 1.2), Vector3(s * 6.4, 4.8, 30.2), ColdLand.steel("gate"))
-		VetKit.box(here, Vector3(5.55, 8.4, 0.3), Vector3(s * 2.84, 4.2, 30.35), ColdLand.steel("gate"))
-		VetKit.box(here, Vector3(0.05, 7.2, 0.05), Vector3(s * 0.32, 4.2, 30.17), line)
-		VetKit.box(here, Vector3(24.0, 0.05, 0.05), Vector3(s * 20.0, 0.4, 30.45), line)
-		for k in 3:
-			VetKit.box(here, Vector3(5.0, 0.18, 0.12), Vector3(s * 3.1, 2.1 + 2.1 * k, 30.15), wall)
-	VetKit.box(here, Vector3(14.2, 1.2, 1.2), Vector3(0, 9.0, 30.2), ColdLand.steel("gate"))
-	VetKit.box(here, Vector3(70.0, 0.10, 0.06), Vector3(0, 12.4, 30.45), line)
-	for e in [[-13.0, 24.5, 2], [-20.5, 24.5, 1], [14.0, 24.5, 1], [21.5, 24.5, 2]]:
-		for k in int(e[2]):
-			_box_of_his(here, Vector3(e[0], 1.3 + 2.6 * k, e[1]), signf(-float(e[0])), trim, line)
-		p.solid(Vector3(e[0], 0, e[1]), Vector3(6.0, 2.6, 2.5))
-	VetKit.weld(here)
-	for s: float in [-1.0, 1.0]:
-		p.sign_("COLD STORE 9", Vector3(s * 13.45, 1.9, -23.0), -90.0 * s, Color("c8d6ee"), 0.30)
-		p.wall_between(Vector2(s * 35.0, -40.0), Vector2(s * 35.0, 32.0), 1.0)
-	p.sign_("LOADING", Vector3(0, 5.45, FACE + 0.38), 0.0, Color("dce8ff"), 0.52)
+		p.wall_between(Vector2(s * ColdLandYardWalls.SIDE, -40.0), Vector2(s * ColdLandYardWalls.SIDE, 32.0), 1.0)
+	p.sign_("COLD STORE 9", Vector3(0.0, 9.4, FACE + 0.03), 0.0, Color("c8d6ee"), 0.46)
+	p.sign_("LOADING", Vector3(0, 5.75, FACE + 0.52), 0.0, Color("dce8ff"), 0.52)
 	p.wall_between(Vector2(-36, FACE), Vector2(36, FACE), 1.0)
 	p.wall_between(Vector2(-36, 30), Vector2(36, 30), 1.0)
-	# Light: out of the door, under the cornice, and one of theirs over you.
+	# The real lamps. Eight beams is the most there may be: a mesh takes no more, and
+	# what is one paint here is one mesh from one wall to the other.
 	p.beam(Vector3(0, 4.0, FACE - 4.0), Vector3(0, 0.0, FACE + 14.0), 7.0, 42.0, 30.0, false, Color("d6e4ff"))
 	ShipKit.lamp(p, Vector3(0, 3.6, FACE - 2.5), Color("dbe8ff"), 3.0, 9.0, false)
-	p.beam(Vector3(-13.0, 9.5, 6.0), Vector3(-0.5, 0.0, -2.0), 5.5, 38.0, 26.0, true, Color("c4d6ff"))
-	ShipKit.lamp(p, Vector3(12.8, 4.5, -2.0), Color("b9ccff"), 2.2, 13.0, false)
-	ColdLandLamps.cone(p, Vector3(-13.0, 9.5, 6.0), Vector3(-0.5, 0.0, -2.0), 10.0, Color("c4d6ff"), 0.05, 1.2)
+	# (the one your men throw their shadows in. A lamp with a shadow draws all it
+	# lights once more, so this one is for them and the ground alone)
+	p.beam(Vector3(-12.9, 9.1, 5.8), Vector3(-0.5, 0.0, -2.0), 5.5, 38.0, 26.0, true, Color("c4d6ff")).light_cull_mask = 1
+	p.beam(Vector3(-13.5, 9.1, 6.1), Vector3(-22.0, 0.0, 10.5), 6.5, 46.0, 24.0, false, Color("c4d6ff"))
+	p.beam(Vector3(-13.7, 10.7, -15.0), Vector3(-20.5, 1.5, -25.0), 11.0, 58.0, 30.0, false, Color("c4d6ff"))
+	p.beam(Vector3(13.6, 8.7, -6.4), Vector3(22.0, 1.5, -26.0), 12.0, 44.0, 34.0, false, Color("c4d6ff"))
+	p.beam(Vector3(13.7, 9.0, 17.0), Vector3(22.5, 0.5, 8.0), 8.0, 62.0, 25.0, false, Color("c4d6ff"))
+	ShipKit.lamp(p, Vector3(18.6, 7.2, -8.0), Color("b9ccff"), 5.0, 17.0, false)
+	ColdLandLamps.cone(p, Vector3(-12.9, 9.1, 5.8), Vector3(-0.5, 0.0, -2.0), 10.0, Color("c4d6ff"), 0.05, 1.2)
+	ColdLandLamps.cone(p, Vector3(-13.8, 10.7, -15.2), Vector3(-20.5, 0.5, -23.5), 11.0, Color("c4d6ff"), 0.05, 1.2)
+	ColdLandLamps.cone(p, Vector3(13.7, 9.0, 17.2), Vector3(20.8, 0.0, 17.5), 10.0, Color("c4d6ff"), 0.045, 1.2)
 	ColdLandLamps.cone(p, Vector3(0, 3.4, FACE - 4.0), Vector3(0, 0.4, FACE + 16.0), 11.0, Color("d6e4ff"), 0.09, 1.3)
-	p.beam(Vector3(0.0, 12.0, 21.0), Vector3(0.0, 2.6, 30.2), 15.0, 42.0, 24.0, false, Color("c4d6ff"))
-	ColdLandLamps.cone(p, Vector3(0.0, 11.6, 24.0), Vector3(0.0, 0.2, 28.6), 7.0, Color("c4d6ff"), 0.045, 1.2)
 	p.mist(AABB(Vector3(-34, 0.0, -30), Vector3(68, 1.6, 58)), 150, 6.0, Color("6a6f96"), 0.07)
 	_ship(r)
 	p.start = "start"
@@ -137,10 +101,52 @@ func build() -> void:
 	p.camera("wide", Vector3(-7.5, 1.1, 9.5), Vector3(3.5, 13.0, -30.0), 68.0)
 
 
-## One of his boxes: a thin lamp line at the end that looks at the yard.
-static func _box_of_his(up: Node3D, at: Vector3, side: float, steel_: Material, line: Material) -> void:
-	VetKit.box(up, Vector3(6.0, 2.5, 2.5), at, steel_)
-	VetKit.box(up, Vector3(0.05, 0.06, 1.7), at + Vector3(side * 3.01, 0.85, 0), line)
+## A shell has gone into the roof on the east side: it burns there, and sparks
+## and ash come down over the yard.
+func _burning(r: RandomNumberGenerator) -> void:
+	var at := Vector3(31.0, LOWER + 0.8, FACE - 6.5)
+	lights.puffs(at, 16, 2.6, 10.5, Vector3(13.0, 27.0, 1.0), 9.0, Color(0.040, 0.036, 0.048), 0.72, 1.5, 1.3, 1.1)
+	for i in 5:
+		lights.bulb(at + Vector3(r.randf_range(-2.4, 2.4), r.randf_range(0.2, 1.6), 1.0), r.randf_range(4.0, 9.0), Color("ff7a2c"), r.randf_range(0.35, 0.7), 3.0, r.randf() * 9.0)
+	lights.strip(at + Vector3(-4.0, 0.2, 2.6), at + Vector3(4.0, 0.2, 2.6), Vector3.BACK, 2.0, Color("ff7a2c"), 0.3)
+	_sparks(at + Vector3(0, 0.8, 0), Vector3(2.0, 0.3, 0.8), Vector3(2.2, 5.0, 1.2), 46, 4.2, Color(1.0, 0.55, 0.22))
+	_sparks(Vector3(0, 9.0, -9.0), Vector3(26.0, 5.0, 16.0), Vector3(1.2, -0.7, 0.8), 70, 9.0, Color(1.0, 0.42, 0.16), 0.045)
+
+
+func _sparks(at: Vector3, room: Vector3, way: Vector3, n: int, life: float, col: Color, size := 0.09) -> void:
+	var c := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * size
+	c.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	c.material_override = m
+	c.amount = n
+	c.lifetime = life
+	c.preprocess = life
+	c.lifetime_randomness = 0.4
+	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	c.emission_box_extents = room
+	c.direction = way.normalized()
+	c.spread = 24.0
+	c.gravity = Vector3(0.35, 0.10, 0.10)
+	c.initial_velocity_min = way.length() * 0.5
+	c.initial_velocity_max = way.length() * 1.2
+	c.scale_amount_min = 0.5
+	c.scale_amount_max = 1.2
+	var fade := Gradient.new()
+	fade.set_color(0, Color(col, 0.0))
+	fade.set_color(1, Color(col.r * 0.6, col.g * 0.25, 0.0, 0.0))
+	fade.add_point(0.10, col)
+	fade.add_point(0.60, Color(col.r * 0.9, col.g * 0.6, col.b * 0.5, 0.8))
+	c.color_ramp = fade
+	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.position = at
+	place.add_child(c)
 
 
 func _ship(r: RandomNumberGenerator) -> void:
@@ -168,11 +174,10 @@ func _ship(r: RandomNumberGenerator) -> void:
 	p.add_child(_light)
 	_star = CineKit.glow(1.0, Color("ffc48a"), 0.0)
 	p.add_child(_star)
-	for x in [[-0.5, 1.0], [18.0, 1.0]]:
-		var b := CineKit.glow(1.6, Color("ff3626"), 0.9)
-		b.position = Vector3(PAD.x - 9.0 + float(x[0]), ROOF + 0.5, UPPER + 0.6)
-		p.add_child(b)
-		_beacons.append(b)
+	# (her hull throws a shadow; her legs, her fires and what glows round them needn't)
+	for m: GeometryInstance3D in ship.find_children("*", "GeometryInstance3D", true, false) + [_star]:
+		if m.name != &"Hull":
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# What her engines blow off the roof: cold steam, down over the edges.
 	var puffs := []
 	for i in 74:
@@ -214,9 +219,12 @@ func _where() -> Array:
 func tick(dt: float) -> void:
 	var p := place
 	_all += dt
-	for i in _beacons.size():
-		(_beacons[i] as Node3D).visible = fposmod(_all + 0.3 * i, 1.4) < 0.7
 	_front(dt)
+	lights.tick(dt)
+	for i in MEN.size():
+		var m := acts.man("m%d" % (i + 1))
+		lights.feet_at(i, m.rig if m != null else null)
+	_hose()
 	if clock < 0.0:
 		return
 	clock += dt
@@ -235,7 +243,7 @@ func tick(dt: float) -> void:
 		CineKit.set_power(g, power * (0.75 + 0.55 * up) * (0.94 + 0.06 * sin(clock * 31.0)))
 	_light.position = at + ship.basis * Vector3(0, 0.6, 9.0)
 	_light.light_energy = power * 7.5 * exp(-high / 55.0) * (0.96 + 0.04 * sin(clock * 23.0))
-	_light.visible = _light.light_energy > 0.02
+	_light.visible = _light.light_energy > 0.12
 	ship.visible = far < 900.0
 	# (what's left of her: a spark, and then nothing)
 	var eye := Vector3(0, 1.6, 4.0)
@@ -271,7 +279,17 @@ func _front(dt: float) -> void:
 		Sfx.play("boom_far", -11.0, 0.1, 0.85)
 		_flash = randf_range(0.10, 0.22)
 	_flash *= exp(-dt * 2.2)
-	place.sky_mat.set_shader_parameter("flash", _flash * (1.0 - exp(-20.0 * _flash)))
+	# (something always burns over there: the sky low in the north never goes quite dark)
+	var glow := 0.20 + 0.03 * sin(_all * 2.3) + 0.02 * sin(_all * 5.1 + 1.0)
+	place.sky_mat.set_shader_parameter("flash", glow + 1.6 * _flash)
+	lights.fires = 0.8 * glow + 4.0 * _flash
+
+
+## The arm that fed her swings back when she tears loose, and comes to rest.
+func _hose() -> void:
+	var t := maxf(0.0, clock - LIFTS)
+	var out := 38.0 * smoothstep(0.0, 1.5, t)
+	walls.hose.rotation_degrees = Vector3(2.0 * sin(_all * 0.9), -out + 9.0 * sin(t * 2.6) * exp(-t * 0.35) * smoothstep(0.0, 0.6, t), 1.0 * sin(_all * 0.7))
 
 
 ## You look up after her, unless you look about yourself.

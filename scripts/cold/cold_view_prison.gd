@@ -8,9 +8,12 @@ extends ColdView
 const STEP := Vector2(0.36, 0.175)      # one step of the stairs: how deep, how high
 const STEPS := 13
 const BAR := 0.17                       # from one bar to the next
+const BARS_UP := ColdWalls.TALL - 0.30  # how high they go
 const WARM := Color("ffb27a")
 const CELL_BARS := Color("8496aa")
 
+var walls: ColdWalls                    # which of the high walls are up
+var high: ColdHigh                      # ... and what they are built of
 var _speakers: Array = []               # {lamp, light, on}
 var _talks := false
 var _pads: ShaderMaterial
@@ -22,6 +25,8 @@ var _flash := 0.0
 var _slits: ShaderMaterial
 var _blocks: Array = []                 # {bars, lamp, open, ...}
 var _boomed := 0
+var _fire: Array = []                   # [from, to] for each who aims at somebody, worked out once a frame
+var _fire_at := -1                      # ... in this frame
 var _on_you: OmniLight3D               # you wear dark things in a dark house: a little light goes with you
 
 
@@ -32,7 +37,95 @@ func zone(c: Vector2i) -> String:
 	return ""
 
 
+# The walls are ColdWalls' and ColdHigh's.
+
+func _steel() -> ColdRooms.Steel:
+	var s := ColdWalls.Steel.new()
+	s.walls = walls
+	return s
+
+
+func _glass(col: Color, power: float) -> ShaderMaterial:
+	return walls.paint(ColdRooms.PANE, {"glow": Vector3(col.r, col.g, col.b), "power": power})
+
+
+func _wash_paint() -> ShaderMaterial:
+	return walls.paint(WASH)
+
+
+func _breaks(a: Vector2i, b: Vector2i) -> bool:
+	return walls.at(a) != walls.at(b)
+
+
+## (Its lamp line is at the upper edge, and goes down with it.)
+func _measure(r: Dictionary) -> void:
+	super(r)
+	if String(r.kind).begins_with("l"):
+		var e: Array = _lines[-1]
+		var up := Vector3(0, ColdWalls.DROP, 0)
+		_lines[-1] = [e[0] + up, e[1] + up, e[2], e[3], [walls.at(r.a), e[0].y, e[0].y + ColdWalls.DROP]]
+
+
+func _give_lines(l: Dictionary) -> void:
+	for e in _near_lines(l):
+		l.steel.line(e[0], e[1], e[2], e[3])
+		l.steel.of.append(e[4] if e.size() > 4 else [])
+
+
+func _wall_side(r: Dictionary) -> void:
+	high.side(r)
+
+
+func _core(c: Vector2i, n: int) -> void:
+	high.core(c, n)
+
+
+func _door(i: int, e: Dictionary) -> Dictionary:
+	return high.door(i, e)
+
+
+## By the rules a door is open for whoever is on a tile beside it. To aim he may
+## step out further from it than HERE: it stays open for the shot.
+func _aimed_through(e: Dictionary) -> bool:
+	for l: Array in _lines_of_fire():
+		var a: Vector3 = l[0] - e.at
+		var b: Vector3 = l[1] - e.at
+		if e.across:
+			a = Vector3(a.z, 0, a.x)
+			b = Vector3(b.z, 0, b.x)
+		if a.z * b.z < 0.0 and absf(lerpf(a.x, b.x, a.z / (a.z - b.z))) < CELL * 0.5 + 0.2:
+			return true
+	return false
+
+
+## They are taller than a man. The rules say if a door is in the way of a shot,
+## and for one at somebody on the run they ask for the bolt's way (BattleView.catches)
+## before he is there to open it: only a locked one stops anything.
+func _leaves(e: Dictionary, open: bool) -> void:
+	super(e, open or not e.locked)
+
+
+## From where to where they aim just now, those who can be seen at it.
+func _lines_of_fire() -> Array:
+	if _fire_at == Engine.get_process_frames():
+		return _fire
+	_fire_at = Engine.get_process_frames()
+	_fire.clear()
+	if v.rules != null:
+		for u in v.rules.units:
+			var f: Fighter = v.fighter(u) if int(u.hp) > 0 and v._units.has(u.t.uid) else null
+			if f == null or f.target.is_empty() or not f.node.visible:
+				continue
+			var who: Dictionary = v._units.get(f.target.t.uid, {}) if f.target.has("t") else {}
+			if not who.is_empty() and (who.node as Node3D).visible:
+				_fire.append([f.node.position, (who.node as Node3D).position])
+	return _fire
+
+
 func _light() -> void:
+	walls = ColdWalls.new(self)
+	add_child(walls)
+	high = ColdHigh.new(self, walls)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("010204")
@@ -79,10 +172,10 @@ func _dress() -> void:
 	_forms = ColdRooms.paper()
 	_forms.set_shader_parameter("light", 0.9)
 	_pads = CineKit.shader_mat(ColdRooms.PAD, {"power": 0.55, "tall": 2.2})
-	_tube_glow = ColdRooms.pane(ColdRooms.COLD, 1.1)
+	_tube_glow = _glass(ColdRooms.COLD, 1.1)
 	_clear = CineKit.shader_mat(ColdRooms.GLASS, {"power": 0.8})
 	_shelves()
-	_loading_door()
+	high.loading_door()
 	_things()
 	_pillars()
 	_stairs()
@@ -92,12 +185,13 @@ func _dress() -> void:
 		_blocks.append(_block(i))
 	_voices()
 	_air()
+	walls.built()
 
 
 # ================================================================ the loading hall
 
 ## Three bays to a shelf, one tube in each, its form beside it. They look
-## towards you; the next shelf up is where the ceiling was.
+## towards you; over them is a tier of cases (ColdHigh.tier).
 func _shelves() -> void:
 	var rows: Array = ColdMaps.of(which)
 	var papers := []
@@ -132,23 +226,8 @@ func _shelves() -> void:
 				at.append(t)
 				papers.append([up.transform * t * Transform3D(Basis.IDENTITY, ColdRooms.HOOK + Vector3(0, 0, 0.012)), (x * 3 + y + i) % 5, 0.80])
 			ColdRooms.tubes(up, at, steel, _pads, _tube_glow, _clear, true)
+			high.tier(Vector2i(x, y), n)
 	ColdRooms.forms(v._scenery, papers, _forms, ColdRooms.FORM * 0.95)
-
-
-## The door you came in by, shut again.
-func _loading_door() -> void:
-	var steel: ColdRooms.Steel = lot(Vector2i(0, 11)).steel
-	var up := chunk(corner(1, 11.5))
-	var trim := steel.mat("trim")
-	var wide := 4.4
-	for i in 5:
-		VetKit.box(up, Vector3(0.06, CUT + 0.02, wide / 5.0 - 0.03), Vector3(0.03, (CUT + 0.02) * 0.5, (i - 2) * wide / 5.0), steel.mat("door"))
-	for y: float in [0.30, 0.95]:
-		VetKit.box(up, Vector3(0.03, 0.10, wide - 0.2), Vector3(0.07, y, 0), trim)
-	for s: float in [-1.0, 1.0]:
-		VetKit.box(up, Vector3(0.24, CUT + 0.10, 0.24), Vector3(0.06, (CUT + 0.10) * 0.5, s * (wide * 0.5 + 0.10)), trim)
-		ColdRooms.quiet(VetKit.box(up, Vector3(0.03, 0.9, 0.05), Vector3(0.19, 0.75, s * (wide * 0.5 + 0.10)), _tube_glow))
-	VetKit.weld(up)
 
 
 # ================================================================ what stands about
@@ -201,79 +280,30 @@ func _trolley(n: Node3D, steel: ColdRooms.Steel) -> void:
 
 ## Four of them carry the floor above. Their edges are lit.
 func _pillars() -> void:
-	var rows: Array = ColdMaps.of(which)
-	for y in v.rows:
-		for x in v.cols:
-			if rows[y][x] != "I":
-				continue
-			var n := chunk(v.cell_pos(Vector2i(x, y)))
-			var steel: ColdRooms.Steel = lot(Vector2i(x, y)).steel
-			var trim := steel.mat("trim")
-			var tall := CUT + 0.55
-			VetKit.box(n, Vector3(0.98, tall, 0.98), Vector3(0, tall * 0.5, 0), steel.mat("wall"))
-			VetKit.box(n, Vector3(1.16, 0.16, 1.16), Vector3(0, 0.08, 0), trim)
-			VetKit.box(n, Vector3(0.80, 0.02, 0.80), Vector3(0, tall + 0.004, 0), steel.mat("dark"))
-			for a: float in [-1.0, 1.0]:
-				for z: float in [-1.0, 1.0]:
-					VetKit.box(n, Vector3(0.14, tall + 0.02, 0.14), Vector3(a * 0.46, (tall + 0.02) * 0.5, z * 0.46), trim)
-				ColdRooms.quiet(VetKit.box(n, Vector3(0.03, tall - 0.36, 0.02), Vector3(a * 0.30, tall * 0.5 + 0.08, 0.494), _tube_glow))
-				ColdRooms.quiet(VetKit.box(n, Vector3(0.02, tall - 0.36, 0.03), Vector3(a * 0.494, tall * 0.5 + 0.08, 0.30), _tube_glow))
-			VetKit.weld(n)
+	for x in v.cols:
+		for y in v.rows:
+			if char_at(Vector2i(x, y)) == "I":
+				high.pillar(Vector2i(x, y))
 
 
 # ================================================================ the stairs
 
-## Up to General Renn: wide steps between two sloping walls with a line of
-## light in the rail. They go up into the ceiling, and his light comes down.
+## They go up into the ceiling, and his light comes down (ColdHigh.stairs).
 func _stairs() -> void:
+	high.stairs(STEP, STEPS)
 	var r := ColdMaps.STAIRS
 	var up := chunk(corner(r.position.x, r.position.y + r.size.y * 0.5))
-	var steel: ColdRooms.Steel = lot(ColdMaps.FOOT).steel
-	var trim := steel.mat("trim")
-	var wall := steel.mat("wall")
-	var dark := steel.mat("dark")
-	var wide := 3.6
 	var long := r.size.x * CELL
 	var deep := r.size.y * CELL
-	var x0 := 0.30
-	for i in STEPS:
-		var h := (i + 1) * STEP.y
-		VetKit.box(up, Vector3(STEP.x + 0.02, h, wide), Vector3(x0 + (i + 0.5) * STEP.x, h * 0.5, 0), dark)
-		VetKit.box(up, Vector3(STEP.x + 0.04, 0.03, wide), Vector3(x0 + (i + 0.5) * STEP.x - 0.02, h - 0.013, 0), trim)
-		ColdRooms.quiet(VetKit.box(up, Vector3(0.012, 0.022, wide - 0.5), Vector3(x0 + i * STEP.x - 0.036, h - 0.055, 0), _tube_glow))
 	var top := STEPS * STEP.y
-	var x1 := x0 + STEPS * STEP.x
-	VetKit.box(up, Vector3(long - x1, top, wide), Vector3((long + x1) * 0.5, top * 0.5, 0), dark)
-	VetKit.box(up, Vector3(long - x1, 0.03, wide), Vector3((long + x1) * 0.5, top + 0.002, 0), trim)
-	# the walls beside them: their upper edge goes up with the steps
-	for s: float in [-1.0, 1.0]:
-		var z := s * (wide * 0.5 + (deep - wide) * 0.25)
-		var t := (deep - wide) * 0.5
-		var pr := PrismMesh.new()
-		pr.size = Vector3(x1 - x0, top, t)
-		pr.left_to_right = 1.0
-		var m := MeshInstance3D.new()
-		m.mesh = pr
-		m.material_override = wall
-		m.position = Vector3((x0 + x1) * 0.5, top * 0.5 + 0.55, z)
-		up.add_child(m)
-		VetKit.box(up, Vector3(x1 - x0, 0.55, t), Vector3((x0 + x1) * 0.5, 0.275, z), wall)
-		VetKit.box(up, Vector3(long - x1, top + 0.55, t), Vector3((long + x1) * 0.5, (top + 0.55) * 0.5, z), wall)
-		VetKit.box(up, Vector3(0.30, 0.95, t + 0.02), Vector3(0.16, 0.475, z), trim)
-		var way := Vector3(x1 - x0, top, 0)
-		var a := atan2(way.y, way.x)
-		VetKit.box(up, Vector3(way.length(), 0.07, t + 0.03), Vector3((x0 + x1) * 0.5, top * 0.5 + 0.56, z), trim, Vector3(0, 0, rad_to_deg(a)))
-		ColdRooms.quiet(VetKit.box(up, Vector3(way.length() - 0.1, 0.03, 0.04), Vector3((x0 + x1) * 0.5, top * 0.5 + 0.60, z - s * (t * 0.5 - 0.04)), _tube_glow, Vector3(0, 0, rad_to_deg(a))))
-		ColdRooms.quiet(VetKit.box(up, Vector3(long - x1, 0.03, 0.04), Vector3((long + x1) * 0.5, top + 0.60, z - s * (t * 0.5 - 0.04)), _tube_glow))
-	# the back of the stairwell
-	VetKit.box(up, Vector3(0.16, top + 0.55, deep), Vector3(long - 0.08, (top + 0.55) * 0.5, 0), wall)
-	VetKit.weld(up)
 	VetKit.words(v._scenery, "OFFICE", up.position + Vector3(long * 0.62, 1.05, deep * 0.5 + 0.012), 0, 0.0062, Color("9ab4d8"), 96, 1.0)
 	# his light, down over the steps
 	var l := ShipKit.spot(v._scenery, up.position + Vector3(long + 1.5, 5.6, 0), up.position + Vector3(0.6, 0.0, 0), ColdRooms.COLD, 5.0, 24, 14.0, true)
 	l.spot_attenuation = 0.4
 	l.light_specular = 0.8
 	l.distance_fade_enabled = false
+	# (the stairs alone: once they are folded it would shine over their low sides onto the floor)
+	l.light_cull_mask = ColdHigh.STAIRS_LAYER
 	_lamps.append([l, 5.0])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -282,7 +312,9 @@ func _stairs() -> void:
 	_pour(st, Vector3(-0.1, 0.014, -2.2), Vector3(-0.1, 0.014, 2.2), Vector3(-2.6, 0.014, 2.6), Vector3(-2.6, 0.014, -2.6), 0.46, 0.0)
 	var beam := MeshInstance3D.new()
 	beam.mesh = st.commit()
-	beam.material_override = CineKit.shader_mat(WASH, {"power": 0.55})
+	var light := CineKit.shader_mat(WASH, {"power": 0.55})
+	walls.dim_with(light, walls.at(r.position), 0.22, 0.55)
+	beam.material_override = light
 	beam.set_meta("aim_skip", true)
 	ColdRooms.quiet(beam)
 	up.add_child(beam)
@@ -312,18 +344,20 @@ func _hairlines() -> void:
 
 func _names() -> void:
 	var col := Color("7f9cc4")
-	_flat("COLD STORE NINE", corner(5.5, 3.5, CUT + 0.012), 0.0072, col)
+	var on := func(text: String, x: float, y: float, px: float, c: Color) -> void:
+		walls.ride(_flat(text, corner(x, y, CUT + 0.012), px, c), Vector2i(floori(x), floori(y)))
+	on.call("COLD STORE NINE", 5.5, 3.5, 0.0072, col)
 	_flat("LOADING", corner(5.5, 11.5, 0.012), 0.0066, Color("50678a"))
 	for i in ColdMaps.BLOCKS.size():
 		var b: Dictionary = ColdMaps.BLOCKS[i]
 		var front: Vector3 = v.cell_pos(b.door + b.out)
 		_flat(str(i + 1), front + Vector3(b.out.x, 0, b.out.y) * 0.05 + Vector3(0, 0.013, 0), 0.0072, Color("86a5d2"), 200)
-	_flat("CELL BLOCK 1", corner(16.0, 4.5, CUT + 0.012), 0.0058, col)
-	_flat("CELL BLOCK 2", corner(16.0, 18.5, CUT + 0.012), 0.0058, col)
-	_flat("CELL BLOCK 3", corner(27.5, 9.0, CUT + 0.012), 0.0040, col)
-	_flat("6 ITEMS", corner(20.6, 4.5, CUT + 0.012), 0.0046, Color("5d7599"))
-	_flat("6 ITEMS", corner(20.6, 18.5, CUT + 0.012), 0.0046, Color("5d7599"))
-	_flat("7 ITEMS", corner(27.5, 13.6, CUT + 0.012), 0.0040, Color("5d7599"))
+	on.call("CELL BLOCK 1", 16.0, 4.5, 0.0058, col)
+	on.call("CELL BLOCK 2", 16.0, 18.5, 0.0058, col)
+	on.call("CELL BLOCK 3", 27.5, 9.0, 0.0040, col)
+	on.call("6 ITEMS", 20.6, 4.5, 0.0046, Color("5d7599"))
+	on.call("6 ITEMS", 20.6, 18.5, 0.0046, Color("5d7599"))
+	on.call("7 ITEMS", 27.5, 13.6, 0.0040, Color("5d7599"))
 
 
 # ================================================================ the cell blocks
@@ -359,12 +393,16 @@ func _block(i: int) -> Dictionary:
 		var bright := CineKit.shader_mat(SLICED, {"col": Vector3(0.40, 0.48, 0.58), "cut": CUT + 0.02})
 		var x := BAR * 0.6
 		while x < long:
-			VetKit.rod(n, way * x + Vector3(0, 0.02, 0), way * x + Vector3(0, 2.7, 0), 0.020, bright)
+			VetKit.rod(n, way * x + Vector3(0, 0.02, 0), way * x + Vector3(0, BARS_UP, 0), 0.020, bright)
 			x += BAR
-		for h: float in [0.10, 0.92, 1.80, 2.6]:
+		for h: float in [0.10, 0.92, 1.80, 2.62]:
 			VetKit.box(n, way.abs() * long + Vector3(0.026, 0.055, 0.026), way * long * 0.5 + Vector3(0, h, 0), bright)
 		VetKit.weld(n)
 		got.bars.append(n)
+		# (what they go up into stands as long as the walls left and right of it)
+		var front := Vector2i(r.position.x, r.end.y - 1 if out.y > 0 else r.position.y)
+		var beside := [front + Vector2i.LEFT, front + Vector2i(r.size.x, 0)] if out.y != 0 else [front + Vector2i.UP, front + Vector2i(0, r.size.y)]
+		walls.cut_with(bright, high.bars(p, q, r.position, beside, z), CUT + 0.02, ColdWalls.TALL - 0.38)
 		# the slot they stand in, lit red
 		VetKit.box(up, way.abs() * long + Vector3(0.16, 0.02, 0.16), p + way * long * 0.5 + Vector3(0, 0.012, 0), steel.mat("trim"))
 		var o := Vector3(out.x, 0, out.y)
@@ -472,6 +510,14 @@ func open_block(i: int) -> float:
 	return 1.3
 
 
+## Who of them speaks first: one who is on his feet already, for KillTalk.say().
+func first_out(i: int) -> Dictionary:
+	for m: Dictionary in _blocks[i].men:
+		if not m.sits:
+			return {"node": m.rig, "called": "Trooper", "t": {"uid": 7100 + i, "name": "Trooper", "rank": "private", "cls": "infantry", "reg": "38"}}
+	return {}
+
+
 func _open_step(b: Dictionary, delta: float) -> void:
 	if b.going < 0.0 or b.open >= 1.0 and b.going > 8.0:
 		return
@@ -487,7 +533,7 @@ func _open_step(b: Dictionary, delta: float) -> void:
 		var late: float = 0.35 + j * 0.22
 		if was < late and b.going >= late:
 			Sfx.play_at("field_door", b.bars[j], -6.0, 0.05, 0.75, 0.0, -2.0)
-		(b.bars[j] as Node3D).position.y = 2.75 * ColdRooms.eased((float(b.going) - late) / 1.1)
+		(b.bars[j] as Node3D).position.y = (BARS_UP + 0.05) * ColdRooms.eased((float(b.going) - late) / 1.1)
 	b.open = clampf((float(b.going) - 0.35) / 1.6, 0.0, 1.0)
 
 

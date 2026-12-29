@@ -10,7 +10,8 @@ extends Node3D
 ## it shows the lamp lines of the room it is in.
 ##
 ## The rules call set_doors(), slam(), guns(), open_block(), speakers() and
-## taken(); each says how long it takes.
+## taken(), and in the yard alarm(), post_off(), goes_open() and goes_in(); each
+## says how long it takes.
 
 const CELL := BattleView.CELL
 const CUT := ShipDeck.CUT
@@ -81,7 +82,14 @@ static func build(view: BattleView, deck: Dictionary, grid: Array, units: Array)
 	view._grid = grid
 	view._scenery = Node3D.new()
 	view.add_child(view._scenery)
-	var me: ColdView = ColdPrisonView.new() if String(deck.cold) == "coldstore" else ColdShipView.new()
+	var me: ColdView = null
+	match String(deck.cold):
+		"coldstore":
+			me = ColdPrisonView.new()
+		"yard":
+			me = ColdYardView.new()
+		_:
+			me = ColdShipView.new()
 	if plain:
 		me = ColdView.new()
 	me.v = view
@@ -130,6 +138,8 @@ func _build(units: Array) -> void:
 		v._deck.doors.append({"top": e.left, "bottom": e.right})
 		v._door_open.append(false)
 	v._lay_solid()
+	for e in doors:
+		_leaves(e, false)
 	for u in units:
 		v._add_unit(u)
 	for u in units:
@@ -196,6 +206,11 @@ func zone(_c: Vector2i) -> String:
 	return ""
 
 
+## Does one stretch of wall end between these two tiles, though it goes on?
+func _breaks(_a: Vector2i, _b: Vector2i) -> bool:
+	return false
+
+
 ## Has the wall over this tile a line of light, on the side `n`?
 func _line_on(_c: Vector2i, _n: Vector2i) -> bool:
 	return true
@@ -223,8 +238,12 @@ func lot(c: Vector2i) -> Dictionary:
 	if not _lots.has(k):
 		var n := Node3D.new()
 		v._scenery.add_child(n)
-		_lots[k] = {"node": n, "steel": ColdRooms.Steel.new(), "at": k}
+		_lots[k] = {"node": n, "steel": _steel(), "at": k}
 	return _lots[k]
+
+
+func _steel() -> ColdRooms.Steel:
+	return ColdRooms.Steel.new()
 
 
 ## Things that never move, put together in a few meshes.
@@ -237,8 +256,17 @@ func chunk(at := Vector3.ZERO) -> Node3D:
 
 func pane(z: String) -> ShaderMaterial:
 	if not _panes.has(z):
-		_panes[z] = ColdRooms.pane(ColdRooms.COLD, 1.15)
+		_panes[z] = _glass(ColdRooms.COLD, 1.15)
 	return _panes[z]
+
+
+## What a lamp is painted with, and the light it throws on the wall.
+func _glass(col: Color, power: float) -> ShaderMaterial:
+	return ColdRooms.pane(col, power)
+
+
+func _wash_paint() -> ShaderMaterial:
+	return CineKit.shader_mat(WASH, {})
 
 
 func _wash_of(z: String) -> SurfaceTool:
@@ -277,7 +305,7 @@ func _shell() -> void:
 				var kind := ("j" if is_door(c + n) else ("l" + zone(c + n) if _line_on(c, n) else "n")) if bare else ""
 				var before := along * (j - 1) + (Vector2i(0, i) if n.x == 0 else Vector2i(i, 0))
 				var last := ("j" if is_door(before + n) else ("l" + zone(before + n) if _line_on(before, n) else "n")) if from >= 0 else ""
-				if from >= 0 and (kind != last or j % LOT == 0):
+				if from >= 0 and (kind != last or j % LOT == 0 or _breaks(before, c)):
 					runs.append({"n": n, "along": along, "a": along * from + (Vector2i(0, i) if n.x == 0 else Vector2i(i, 0)), "b": before, "kind": last})
 					from = -1
 				if bare and from < 0:
@@ -294,16 +322,16 @@ func _shell() -> void:
 	for x in cols:
 		for y in rows:
 			var c := Vector2i(x, y)
-			if is_wall(c) and _near_floor(c) and (x == 0 or x % LOT == 0 or not (is_wall(c + Vector2i.LEFT) and _near_floor(c + Vector2i.LEFT))):
+			if is_wall(c) and _near_floor(c) and (x == 0 or x % LOT == 0 or not (is_wall(c + Vector2i.LEFT) and _near_floor(c + Vector2i.LEFT)) or _breaks(c + Vector2i.LEFT, c)):
 				var to := x
-				while to + 1 < cols and (to + 1) % LOT != 0 and is_wall(Vector2i(to + 1, y)) and _near_floor(Vector2i(to + 1, y)):
+				while to + 1 < cols and (to + 1) % LOT != 0 and is_wall(Vector2i(to + 1, y)) and _near_floor(Vector2i(to + 1, y)) and not _breaks(Vector2i(to, y), Vector2i(to + 1, y)):
 					to += 1
 				_core(c, to - x + 1)
 	_floors()
 	for i in d.doors.size():
 		doors.append(_door(i, d.doors[i]))
 	for z in _washes:
-		_panes["wash" + z] = CineKit.shader_mat(WASH, {})
+		_panes["wash" + z] = _wash_paint()
 		var m := MeshInstance3D.new()
 		m.mesh = (_washes[z] as SurfaceTool).commit()
 		m.material_override = _panes["wash" + z]
@@ -347,14 +375,18 @@ func _measure(r: Dictionary) -> void:
 
 
 ## The lines that a lot's steel can show: those nearest to it.
-func _give_lines(l: Dictionary) -> void:
+func _near_lines(l: Dictionary) -> Array:
 	var mid := corner((l.at.x + 0.5) * LOT, (l.at.y + 0.5) * LOT)
 	var got := _lines.duplicate()
 	var dist := func(e: Array) -> float:
 		var q := Geometry3D.get_closest_point_to_segment(mid, e[0], e[1])
 		return Vector2(q.x - mid.x, q.z - mid.z).length() - 0.12 * (e[0] as Vector3).distance_to(e[1])
 	got.sort_custom(func(p, q): return dist.call(p) < dist.call(q))
-	for e in got.slice(0, 12):
+	return got.slice(0, 12)
+
+
+func _give_lines(l: Dictionary) -> void:
+	for e in _near_lines(l):
 		l.steel.line(e[0], e[1], e[2], e[3])
 
 
@@ -573,6 +605,7 @@ func set_doors(_open: Array) -> void:
 			_lock(e)
 		elif state != "locked" and e.locked:
 			e.locked = false
+			_leaves(e, float(e.want) > 0.5)
 			_paint_door(e, ColdRooms.COLD)
 
 
@@ -607,7 +640,7 @@ func _door_step(e: Dictionary, delta: float) -> void:
 			_shuts(e)
 	elif e.due < 0.0 and not e.locked:
 		var state := String(v.rules.doors[e.i].state) if v.rules != null and e.i < v.rules.doors.size() else "auto"
-		_goes(e, 1.0 if state == "open" or e.has("held") or _somebody(e) else 0.0, 3.4)
+		_goes(e, 1.0 if state == "open" or e.has("held") or _somebody(e) or _aimed_through(e) else 0.0, 3.4)
 	var was := float(e.open)
 	if was != float(e.want):
 		e.open = move_toward(was, float(e.want), delta * float(e.speed))
@@ -633,13 +666,24 @@ func _somebody(e: Dictionary) -> bool:
 	return false
 
 
+## Is somebody aiming at somebody through it? (The leaves of a low door are not
+## in the way of that.)
+func _aimed_through(_e: Dictionary) -> bool:
+	return false
+
+
+## Do bolts, and what droids lose, go through where its leaves are?
+func _leaves(e: Dictionary, open: bool) -> void:
+	v.solid.let_through(e.left, open)
+	v.solid.let_through(e.right, open)
+
+
 func _goes(e: Dictionary, to: float, speed: float) -> void:
 	if float(e.want) == to:
 		return
 	e.want = to
 	e.speed = speed
-	v.solid.let_through(e.left, to > 0.5)
-	v.solid.let_through(e.right, to > 0.5)
+	_leaves(e, to > 0.5)
 	Sfx.play_at("field_door", e.node, -6.0 if to > 0.5 else -10.0, 0.03, 1.0 if to > 0.5 else 0.9, 0.0, -2.0)
 
 
@@ -647,9 +691,8 @@ func _shuts(e: Dictionary) -> void:
 	e.want = 0.0
 	e.speed = 9.0
 	e.open = maxf(float(e.open), 0.2)
-	v.solid.let_through(e.left, false)
-	v.solid.let_through(e.right, false)
 	_lock(e)
+	_leaves(e, false)
 
 
 ## The two leaves meet.
@@ -678,6 +721,22 @@ func open_block(_i: int) -> float:
 
 func taken(_u: Dictionary) -> float:
 	return 2.4
+
+
+func alarm(_i: int) -> float:
+	return 0.0
+
+
+func post_off(_i: int) -> float:
+	return 0.0
+
+
+func goes_open() -> float:
+	return 0.0
+
+
+func goes_in(_u: Dictionary, _t: float) -> float:
+	return 0.0
 
 
 ## The camera goes there by itself, this steep and this near.

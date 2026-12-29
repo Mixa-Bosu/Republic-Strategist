@@ -13,6 +13,7 @@ extends RefCounted
 ##   [do eyes ID WHO]   whom one of them looks at, once they're off ("off": where he's going)
 ##   [do out]           they set off, a hand on the shoulder in front ([wait_cue out]
 ##                      once they're past you)
+##   [do speaker on|off] his loudspeaker over the way out: "Renn: ..." comes from there
 
 const ColdPoint := preload("res://scripts/cold/cold_rooms_point.gd")
 const HALF := 2.0                 # half the corridor
@@ -28,6 +29,7 @@ const KEYS := [Vector2(1.27, 6.97), Vector2(1.32, 6.88), Vector2(1.23, 6.92), Ve
 var p                             # the place (cold_store.gd)
 var steel := ColdRooms.Steel.new()
 var chain: ColdChain
+var _speaker := {}
 var _glow: ShaderMaterial
 var _locks: ShaderMaterial        # the lamps over the cells
 var _gates: Array = []            # [node, how far up it goes, seconds late, its box]
@@ -121,6 +123,12 @@ func _corridor() -> void:
 		VetKit.box(lock, Vector3(0.050, 0.040, 0.014), Vector3((i % 3 - 1) * 0.066, 0.02 - (i / 3) * 0.056, 0.128), trim)
 	VetKit.weld(lock)
 	ColdRooms.quiet(VetKit.box(lock, Vector3(0.20, 0.045, 0.01), Vector3(0, 0.15, 0.128), _locks))
+	var over := Vector3(0, 2.97, BACK + 0.12)
+	_speaker = ColdRooms.speaker(p, over, 0, steel, 0.95)
+	p.men["renn"] = ColdRooms.voice_at(over + Vector3(0, 0, 0.12))
+	p.add_child(p.men["renn"])
+	p.on_air = ["renn"]
+	p.mark("speaker", over)
 	VetKit.words(p, "BLOCK %d" % int(Cold.state().get("block", 3)), Vector3(HALF - 0.012, 2.0, 1.95), -90, 0.0030, Color("6d86a6"), 72, 1.0)
 	VetKit.words(p, "9-C", Vector3(-HALF + 0.012, 2.0, 1.95), 90, 0.0034, Color("6d86a6"), 72, 1.0)
 
@@ -341,6 +349,7 @@ func tick(dt: float) -> void:
 	for m: LiveMan in _seats:
 		m.seated = true
 	chain.tick(dt)
+	ColdRooms.speaks(_speaker, p, dt)
 	# (you bump into them, and they into you)
 	p.movers = []
 	if chain.go:
@@ -396,6 +405,9 @@ func cue(what: String, args: Array) -> bool:
 			return true
 		"out":
 			_out()
+			return true
+		"speaker":
+			ColdRooms.talks(_speaker, p, args.is_empty() or String(args[0]) != "off")
 			return true
 	return false
 

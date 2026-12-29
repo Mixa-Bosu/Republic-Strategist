@@ -2,6 +2,13 @@
 # stand side by side in the mud, every gun on the same black wall, and none of
 # them fires. m1 to m8: whoever came down with you, senior first.
 [place cold_line line]
+[as crew1 trooper private 38]
+[as crew3 trooper private 38]
+[as crew5 trooper private 38]
+[as crew6 trooper corporal 38]
+[as crew9 trooper corporal 38]
+[set c_asked no]
+[set c_two yes]
 [view eyes]
 [put bulwark gap]
 [pose bulwark walk/at_ease]
@@ -53,24 +60,107 @@ Bulwark: It was Hatch last night. Sergeant Hatch. He said the soup's bad, and wo
 [do hush]
 [wait_cue hush]
 [cam plan]
-[do plan]
-Bulwark: So. At the top of the hour, everything I've got goes at that front gate. Well. NEAR that front gate. It'll be the loudest thing on this planet. He'll look at me, and you go in round the back.
+[do posts]
+Bulwark: There's one thing at the back, sir. Three alarm posts in the yard. If one of those goes, he shuts every door in there, and my men are behind them.
+Bulwark: So they go off first. Quietly. Two of your best, one of mine, and me.
 ? Commander Bulwark
-- "And Renn?" -> renn
-- "We'll bring them out." -> bring
-[label renn]
-Bulwark: He's yours, sir. I only want my men.
-[cam step]
-[do leave]
-[jump off]
-[label bring]
-[after 2.6 cam step]
-[do step]
-Bulwark: ...Thank you, sir. Mind the step.
-[label off]
-[music stop 5]
-[wait 1]
-[wait 3]
+- "You, Commander?" -> you
+- "Quietly?" -> quietly
+[label you]
+Bulwark: I've looked at that yard every night for three weeks. I could walk it with my eyes shut. I'd rather not.
+[jump walk]
+[label quietly]
+Bulwark: I can be quiet. Ask anybody. Don't ask them loudly.
+[label walk]
+Bulwark: Have a walk round, sir. Say hello to the boys, they've been looking at the same wall since we got here. Come and find me when you've got your two.
+
+# Your own legs, as long as you like. Five of them have something to say.
+[cam auto]
+[do free]
+[view free]
+[talk crew9 look]
+[talk crew3 seat]
+[talk crew5 stove]
+[talk crew1 quiet]
+[talk crew6 wires]
+[talk bulwark two]
+[label about]
+[wait_talk two]
+
+# The lookout, on the edge of the bank.
+[label look]
+[do met crew9]
+[do tells crew9 down]
+Crew9: There, sir. Left corner, three posts with a red light on top. A patrol goes past every ten minutes.
+? Trooper
+- "And tonight?" -> tonight
+[label tonight]
+[do tells crew9 round]
+Crew9: Tonight it's been twenty. I didn't like to say.
+[do tells crew9 up]
+[talk crew9 off]
+[chat crew9 Tonight it's been twenty. I didn't like to say.]
+[jump about]
+
+# At the cards: four places, three men.
+[label seat]
+[do met crew3]
+Crew3: That's Gauge's seat, sir. Nobody sits in it. The commander sat in it once. He got up again.
+? Trooper
+- "He'll be back in it." -> back_in_it
+[label back_in_it]
+Crew3: Good. It's freezing on that side.
+[talk crew3 off]
+[chat crew3 That's Gauge's seat, sir.]
+[jump about]
+
+# At the stove.
+[label stove]
+[do met crew5]
+Crew5: We used to turn the engines off when Renn rang, so we could hear them better. Then Tread asked us to leave one on.
+Crew5: He likes the noise.
+[talk crew5 off]
+[chat crew5 He likes the noise.]
+[jump about]
+
+# The one with the mug. He shows you how quiet he is.
+[label quiet]
+[do met crew1]
+[after 0.9 do tells crew1 tins]
+Crew1: Take me, sir. I'm very quiet.
+[wait 2.2]
+Crew1: ...I'm usually very quiet.
+[talk crew1 off]
+[chat crew1 I'm usually very quiet.]
+[jump about]
+
+# The one with the spanner is the one who comes along.
+[label wires]
+[do met crew6]
+[do tells crew6 ready]
+Crew6: I'm the one going along, sir. I used to fit alarms. It's the same three wires.
+? Trooper
+- "Which one do you cut?" -> which
+[label which]
+Crew6: All three, sir. Nobody ever asks what happens then. Nothing. Nothing happens.
+[talk crew6 off]
+[chat crew6 It's the same three wires.]
+[jump about]
+
+# Commander Bulwark, when you've got your two.
+[label two]
+[do turns]
+[jump_if c_asked yes page]
+[set c_asked yes]
+Bulwark: Got your two, sir?
+[label page]
+[do pick two]
+[wait_cue picked long]
+[jump_if c_two no about]
+[do goals off]
+Bulwark: Those two? Good. I'd have picked them myself, if I'd known who they were.
+[music stop 4]
+[wait 0.5]
 [fade out 1]
-[wait 1]
+[wait 0.8]
 [end]

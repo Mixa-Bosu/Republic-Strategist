@@ -19,12 +19,16 @@ const LINES := {
 	"door2": "I'd have picked that one too.",
 	"door3": "That one sticks.",
 	"stairs": "Left at the stairs. That's it.",
-	"cell1": "That's one. There are three.",
-	"cell2": "Two. You're very thorough.",
+	"cell1": "Oh. That was quick.",
+	"cell2": "There were eleven droids in that corridor, General. I counted them. ...I have counted them again.",
 	"down": "That's one of yours on the floor.",
 	"watch": "You're waiting for him to come round the corner. He won't.",
 	"quiet": "That was Commander Bulwark. He's missing the gate on purpose.",
 }
+## The first of them to find his voice when his bars go up. (Those of the last
+## block have theirs in story/cold/cells.txt.)
+const FREED := ["Is that the General? That's the General! Everybody look as if we were about to get out by ourselves.",
+	"Where did all the droids go? There were loads of them this morning."]
 const CAMERAS := "There aren't any cameras in here, sir. I've been looking."
 const DOORS := 3               # he shuts at most
 const DETOUR := 8             # steps the way round may be longer
@@ -373,8 +377,18 @@ func use(u: Dictionary, opt: Dictionary) -> float:
 	if _shown():
 		t = b.view.cold.open_block(i)
 	if opened.size() < ColdMaps.BLOCKS.size():
-		_renn("cell%d" % opened.size(), 1.6)
+		_renn("cell%d" % opened.size(), 1.6 + (_freed(i) if _shown() else 0.0))
 	return t
+
+
+## One of the tank crew, to whoever let him out. How long that takes.
+func _freed(i: int) -> float:
+	var who: Dictionary = b.view.cold.first_out(i)
+	if who.is_empty():
+		return 0.0
+	var words: String = FREED[mini(opened.size(), FREED.size()) - 1]
+	b.hud.talk.say(who, "", words, 1.5)
+	return 1.2 + words.length() / KillTalk.CPS + KillTalk.HOLD
 
 
 # ================================================================ how it stands

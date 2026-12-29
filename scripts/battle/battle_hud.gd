@@ -21,6 +21,7 @@ var _only_tags := false
 var tags: UnitTags                # what floats over the units
 var comms: DeckComms             # Vale on the comm, on your first boarding
 var loud: ColdSpeaker            # General Renn on his loudspeakers, in Cold Store Nine
+var helmets: ColdHelmets        # Commander Bulwark and his man, in the yard behind it
 var talk: KillTalk                # what they say when they put a droid down
 var squad: SquadPane
 
@@ -206,6 +207,9 @@ func _build_top() -> void:
 	loud = ColdSpeaker.new()
 	loud.battle = battle
 	mid.add_child(loud)
+	helmets = ColdHelmets.new()
+	helmets.battle = battle
+	mid.add_child(helmets)
 	_hint.hide()
 	_warn.hide()
 

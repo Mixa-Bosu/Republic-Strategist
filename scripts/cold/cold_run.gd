@@ -1,7 +1,7 @@
 class_name ColdRun
 extends Node
 ## Plays the hunt for General Renn on Umbara, one part after another: the ride
-## down, Bulwark and his tanks, the way in, the prison, the cells, the office,
+## down, Bulwark and his tanks, the alarm posts, the way in, the prison, the cells, the office,
 ## the yard, the chase, who goes with Rook, the boarding, the bridge, the wall.
 ## The scenes are story/cold/*.txt over main.gd's story player, the fights
 ## battle.start_cold (ColdFight), the flights Cinematic. Modelled on SoiRun.
@@ -18,6 +18,9 @@ signal over(card: Dictionary)
 const PARTS := [
 	["ride", "cine", "", "The way down", true],
 	["line", "story", "", "Men with legs", false],
+	["two", "pick", "", "Two of your best", false],
+	["alarms", "fight", "alarms", "The alarm posts", true],
+	["easy", "story", "", "Too easy", true],
 	["in", "story", "", "The loading door", false],
 	["prison", "fight", "prison", "Cold Store Nine", true],
 	["cells", "story", "", "The cells", true],
@@ -45,6 +48,7 @@ var _flown := 0.0              # ... for so many seconds
 var _skipped := false          # ... and you have had enough of it
 var _fought: Array = []        # who went into the fight that is on
 var _rise: ColdRise            # the first fight, built already: the scene before it goes up into it
+var _two_are_picked := false   # in the camp already
 
 
 static func row(called: String) -> Array:
@@ -81,6 +85,7 @@ func _ready() -> void:
 ## From where the campaign stands.
 func start(m: Node) -> void:
 	main = m
+	main.vn.live.cue.connect(_asked_for)
 	main.room.visible = false
 	Sfx.music("", -10.0, 1.5)
 	var from := String(Cold.state().get("part", ""))
@@ -93,6 +98,8 @@ func busy() -> bool:
 
 func stop() -> void:
 	_ended = true
+	if main.vn.live.cue.is_connected(_asked_for):
+		main.vn.live.cue.disconnect(_asked_for)
 	if _rise != null and is_instance_valid(_rise):
 		_rise.stop()
 	_rise = null
@@ -109,8 +116,14 @@ func _play(called: String) -> void:
 	if _rise != null and called != "prison":
 		_rise.stop()
 		_rise = null
+	if called == "two" and _two_are_picked:
+		_play(after(called))        # (in the camp, from Commander Bulwark)
+		return
+	if called == "line":
+		_two_are_picked = false
 	if called == "":
 		_ended = true
+		main.vn.live.cue.disconnect(_asked_for)
 		main.vn.live.names = {}
 		over.emit(Cold.finish())
 		return
@@ -126,13 +139,13 @@ func _play(called: String) -> void:
 		"story":
 			_story(called)
 		"pick":
-			_pick()
+			_pick("two" if called == "two" else "board")
 		"cine":
 			_ride() if called == "ride" else _across()
 		"fight":
 			_fight(String(r[2]))
 	# (The big places outside are unpacked while the scene before them plays.)
-	if after(called) in ["line", "yard", "wall"]:
+	if after(called) in ["line", "easy", "yard", "wall"]:
 		ColdLand.ahead(after(called))
 
 
@@ -226,17 +239,45 @@ func _across() -> void:
 
 # ================================================================ who goes
 
-func _pick() -> void:
+func _pick(what: String) -> void:
+	_open_page(what)
+	_page.chosen_men.connect(func(who: Array):
+		_drop_page()
+		if what == "two":
+			Cold.pick_two(who)
+		else:
+			Cold.pick_board(who)
+		_next(), CONNECT_ONE_SHOT)
+
+
+func _open_page(what: String, over_camp := false) -> void:
 	# (Among main.gd's own pages: over the story, and under the pause menu and
 	# the developer menu, which come to the front as they open.)
 	_page = ColdPick.new()
 	main._ui.add_child(_page)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_page.chosen_men.connect(func(who: Array):
+	_page.open_for(what, over_camp)
+
+
+## [do pick two] in the camp: the page over it. The story waits for "picked" and
+## finds in c_two whether you have your two.
+func _asked_for(what: String, _words: Array) -> void:
+	if what != "pick" or _page != null:
+		return
+	var live: LiveStage = main.vn.live
+	live.page_over = true      # (or the scene takes the mouse back every frame)
+	_open_page("two", true)
+	var over_ := func(who: Array) -> void:
 		_drop_page()
-		Cold.pick_board(who)
-		_next(), CONNECT_ONE_SHOT)
-	_page.open_for("board")
+		live.page_over = false
+		if not who.is_empty():
+			Cold.pick_two(who)
+			_two_are_picked = true
+		Game.flags.c_two = "yes" if not who.is_empty() else "no"
+		if live.on():
+			live.place.done.emit("picked")
+	_page.chosen_men.connect(over_, CONNECT_ONE_SHOT)
+	_page.closed.connect(over_.bind([]), CONNECT_ONE_SHOT)
 
 
 func _drop_page() -> void:
@@ -249,9 +290,14 @@ func _drop_page() -> void:
 # ================================================================ a fight
 
 func _who(which: String) -> Dictionary:
-	if which == "ship":
-		return {"men": Cold.three() + Cold.board(), "hurt": {}}
-	return {"men": Cold.men(), "hurt": Cold.state().get("hurt", {})}
+	var with := {"men": Cold.squad(), "hurt": Cold.state().get("hurt", {})}
+	match which:
+		"ship":
+			with.merge({"men": Cold.three() + Cold.board(), "hurt": {}}, true)
+		"alarms":
+			var mark: Dictionary = Cold.state().get("mark", {})
+			with.merge({"men": Cold.two(), "hurt": mark.get("hurt", {}), "mark": mark}, true)
+	return with
 
 
 func _fight(which: String) -> void:
@@ -300,6 +346,9 @@ func _comes_up() -> void:
 func fought(won: bool) -> void:
 	main.battle.hide()
 	if not won:
+		if at == "alarms":
+			Cold.state().mark = ColdFight.out.get("mark", {})      # (on from the last post that is off)
+			Game.queue_save()
 		_once_more()
 		return
 	_black()
@@ -307,7 +356,7 @@ func fought(won: bool) -> void:
 	_next()
 
 
-## Nobody dies of a lost fight in here: that one again, or a break. (The report
+## Nothing of a lost fight counts in here: that one again, or a break. (The report
 ## of every other fight, over the last picture of this one.)
 func _once_more() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -336,6 +385,8 @@ func _lost_card() -> Dictionary:
 	var stats := [[int(o.get("foes", 0)), "Droids destroyed", UITheme.TEXT], [down, "Down", UITheme.ACCENT if down > 0 else UITheme.MUTED]]
 	if o.has("open"):
 		stats.push_front(["%d/%d" % [(o.open as Array).size(), ColdMaps.BLOCKS.size()], "Cell blocks open", UITheme.TEXT])
+	if o.has("off"):
+		stats.push_front(["%d/%d" % [(o.off as Array).size(), ColdMaps.ALARMS.size()], "Alarms off", UITheme.TEXT])
 	return {"won": false, "title": String(o.get("why", r.lost)), "sub": "%s, %s" % [r.title, BattleReport._rounds(int(o.get("rounds", 1)))], "stats": stats,
 		"rows": men.map(func(m): return {"t": m[0], "name": String(m[0].name), "kills": int((o.get("kills", {}) as Dictionary).get(m[0].get("uid", 0), 0)),
 			"status": "Down" if m[1] else "Fit", "tone": UITheme.ACCENT if m[1] else UITheme.GREEN, "note": "", "best": false}),
@@ -348,7 +399,7 @@ func _lost_card() -> Dictionary:
 
 ## (In a scene and in a fight the pause menu is theirs to open.)
 func _unhandled_input(event: InputEvent) -> void:
-	if _page == null or not (event is InputEventKey) or not event.pressed or event.echo:
+	if _page == null or main.vn.live.page_over or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	if (event as InputEventKey).keycode == KEY_ESCAPE and not main.system_menu.visible:
 		get_viewport().set_input_as_handled()

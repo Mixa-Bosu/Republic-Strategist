@@ -14,7 +14,8 @@ extends Control
 ## soon.
 ##
 ## The 38th's tank crew talk the same way, from inside their tank (tell()):
-## when they land with you, when they hit something, when she is hit.
+## when they land with you, when they hit something, when she is hit. So can
+## somebody who is there without being in the fight (say()).
 
 const LATE := 0.35            # seconds from the droid going down to the first word
 const WAIT := 5.0             # after this long nobody remembers what it was about
@@ -87,6 +88,12 @@ func tell(tank: Dictionary, what: String, delay: float) -> void:
 		answer = true
 
 
+## Somebody has these words for you, `delay` seconds from now: one of the units,
+## or {node (his rig), called, t} for a man who isn't one.
+func say(who: Dictionary, id: String, words: String, delay := 0.0) -> void:
+	_told.append({"by": who, "id": id, "words": words, "at": _clock + delay, "answer": false})
+
+
 ## How she is doing, for the crew to talk about.
 func _watch_tank() -> void:
 	var a: Dictionary = battle.mission.armour if battle.mission != null else {}
@@ -145,6 +152,8 @@ func _process(delta: float) -> void:
 
 ## Is he still on his feet, where you can see him?
 func _up(u: Dictionary) -> bool:
+	if u.has("node"):
+		return is_instance_valid(u.node) and (u.node as Node3D).is_visible_in_tree()
 	var v: Dictionary = battle.view._units.get(u.t.uid, {})
 	return (int(u.hp) > 0 or u.get("tank", false)) and not v.is_empty() and is_instance_valid(v.node) and (v.node as Node3D).visible
 
@@ -162,9 +171,9 @@ func _say() -> void:
 func _speak(u: Dictionary, id: String, text: String) -> void:
 	by = u
 	var info := Cast.info(id)
-	_name.text = String(info.get("short", Ranks.called(by.t)))
+	_name.text = String(info.get("short", u.get("called", Ranks.called(by.t))))
 	_name.add_theme_color_override("font_color", Color(String(info.get("col", "bfe6ff"))).lerp(UITheme.TEXT, 0.25))
-	_line = Speech.new(id if id != "" else Voice.of(by.t), text, {"cps": CPS, "at": battle.view._units[by.t.uid].node, "unit": CARRIES})
+	_line = Speech.new(id if id != "" else Voice.of(by.t), text, {"cps": CPS, "at": _body(), "unit": CARRIES})
 	_words.text = _line.plain
 	_words.visible_characters = 0
 	var w := _words.get_theme_font("font").get_string_size(_line.plain, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 4.0
@@ -184,14 +193,18 @@ func _stop() -> void:
 	_box.hide()
 
 
+func _body() -> Node3D:
+	return by.node if by.has("node") else battle.view._units[by.t.uid].node
+
+
 ## Over his head and his tags. Out of the picture, he's only heard.
 func _place() -> void:
 	var view: BattleView = battle.view
-	var at: Vector3 = (view._units[by.t.uid].node as Node3D).global_position + Vector3.UP
+	var at := _body().global_position + Vector3.UP
 	_box.visible = not view.camera.is_position_behind(at)
 	if not _box.visible:
 		return
-	var head := view.unit_screen_pos(by)
+	var head := view.unit_screen_pos(by) if not by.has("node") else view.camera.unproject_position((by.node as TrooperRig).bone_pos("head") + Vector3(0, 0.34, 0))
 	_box.visible = Rect2(Vector2.ZERO, size).grow(30.0).has_point(head)
 	_tip = Vector2(head.x, minf(head.y - 4.0, float(tags.tops.get(by.t.uid, head.y)) - 2.0))
 	_box.reset_size()         # (a wrapped label knows its height a frame late)

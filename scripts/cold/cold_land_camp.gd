@@ -294,6 +294,7 @@ const LOOKS := {
 	"crew6": ["38", "ordnance", "corporal", 7506],
 	"crew7": ["38", "pilot", "sergeant", 7607],
 	"crew8": ["38", "infantry", "private", 7708],
+	"crew9": ["38", "infantry", "corporal", 7826],
 }
 
 
@@ -360,8 +361,8 @@ func men(after: bool) -> void:
 	_hat_of(i, p.on(TABLE.x + 1.62, TABLE.y + 0.76, 0.0), -60.0)
 	_plays(i, 2)
 	_warm_hands("crew5")
-	# With a spanner at the second tank.
-	var g := guns.hulls[1]
+	# With a spanner at the third tank.
+	var g := guns.hulls[2]
 	i = _add("crew6", g.transform * Vector3(-2.72, 0.05, -1.35), rad_to_deg(g.rotation.y) + 90.0, "life/wrench", false)
 	i.rig.position.y = p.lie(i.rig.position.x, i.rig.position.z)
 	_spanner(i)
@@ -369,7 +370,28 @@ func men(after: bool) -> void:
 	# Asleep against the crates, his chin on his chest.
 	i = _add("crew8", p.on(4.35, 9.9, 0.0), -78.0, "life/on_floor", true)
 	i.act = _dozes
-	t = t
+	# On the edge of the bank, between the tanks: the lookout.
+	i = _add("crew9", p.on(ColdLandFree.BANK.x, ColdLandFree.BANK.y), 180.0, "gest/idle_neutral", false)
+	i.act = p.get("free").looks_out
+
+
+## He leaves what he was at (`stays`: and is about), or isn't here at all.
+func let_off(id: String, stays := true) -> void:
+	for i: Idler in idle.duplicate():
+		if i.id != id:
+			continue
+		idle.erase(i)
+		if i.hands != null:
+			i.hands.free_up()
+			i.hands.lean = 0.0
+			i.hands.sink = 0.0
+			i.hands.head = Vector2.ZERO
+		if i.data.get("tool") is Node3D:
+			(i.data.tool as Node3D).hide()
+		i.rig.visible = stays
+		var m: LiveMan = place.stage.men.get(id) if place.stage != null else null
+		if m != null:
+			m.pose = ""
 
 
 ## Where he sits: as high as the mud under his boots, half a metre before him.
@@ -462,12 +484,16 @@ func _drinks(i: Idler, dt: float) -> void:
 		i.data["up"] = 0.0
 	var u := fposmod(i.t, 11.0)
 	i.data.up = move_toward(float(i.data.up), 1.0 if u < 2.6 else 0.0, dt / 1.1)
-	var k := smoothstep(0.0, 1.0, float(i.data.up))
-	var tip := smoothstep(0.75, 1.0, float(i.data.up))
+	# (and out to the side with it, as he says how quiet he is)
+	i.data["out"] = move_toward(float(i.data.get("out", 0.0)), float(i.data.get("toast", 0.0)), dt / 0.55)
+	var out := smoothstep(0.0, 1.0, float(i.data.out))
+	var k := smoothstep(0.0, 1.0, float(i.data.up)) * (1.0 - out)
+	var tip := smoothstep(0.75, 1.0, float(i.data.up)) * (1.0 - out)
 	i.hands.to("r", "mug", func() -> Array:
 		var low := _on_thigh(i, "r", 0.70) + Vector3(-0.045, 0.055, 0.0)
 		var chin := i.rig.global_transform.affine_inverse() * i.rig.bone_pos("head") + Vector3(-0.055, 0.0, 0.19)
 		var at := low.lerp(chin, k) + Vector3(-0.05, 0.02, 0.0) * sin(k * PI)
+		at = at.lerp(Vector3(-0.56, 1.02, 0.26), out)
 		return [at, Vector3(0.62, 0.12 + 0.35 * tip, 0.75).normalized(), Vector3(0.75, 0.05, -0.62).normalized(), 0.55], 0.01, Vector3(0.85, -0.65, -0.25))
 	i.hands.to("l", "knee", func() -> Array: return [_on_thigh(i, "l", 0.66), Vector3(-0.22, -0.12, 0.96), Vector3(0.05, -0.98, -0.12), 0.18], 0.01, Vector3(0.9, -0.3, -0.35))
 	i.hands.head = Vector2(0.0, -7.0 * tip)

@@ -14,14 +14,22 @@ extends RefCounted
 ##           brig   ("cold_brig")
 ##           done
 ##   men     who came down with you: [uid]
+##   two     the two of them who go to the alarm posts with Commander Bulwark
+##   mark    where that goes on from (ColdAlarms.mark), as long as it isn't won
 ##   board   who went with Rook, Vale and Chime: [uid], out of whoever was left
-##   hurt, down, kills, fights, foes     how it went so far (ColdFight.out)
+##   fates   {uid: "up" | "wounded" | "dead"}: who went down in a fight so far, and
+##           what became of him (Downed). Bulwark's own men are in it too
+##   lost    [uid] of those who died: they are off the roster already
+##   hurt, kills, fights, foes     how it went so far (ColdFight.out)
 ##   home_turn, told, trial }
 ##
 ## It goes wrong, and Renn flees into space with few droids aboard. Rook, Vale
 ## and Chime board his ship, with whoever you add from the men left on the Mixoo.
-## Losing one of the three = that fight again. Of the others nobody dies in
-## here: whoever goes down is wounded when it's over.
+## Losing one of the three = that fight again. For everybody else a fight in here
+## is like any other: whoever goes down has to be stabilised, and the second time
+## he dies without a medic. A fight that is lost is played again, so only a won
+## one counts. Whoever is wounded stays behind from there on (standing); with
+## fewer than LEAST left, men of the 38th come along (squad).
 
 const WORLD := "umbara"
 const THREE := ["rook", "vale", "chime"]
@@ -141,14 +149,61 @@ static func _them(key: String) -> Array:
 	return (state().get(key, []) as Array).map(func(u): return Game.trooper_by_uid(int(u))).filter(func(t): return not t.is_empty())
 
 
-## Who is down there with you (soldiers).
+## Who came down with you (soldiers), without those who died.
 static func men() -> Array:
-	return _them("men")
+	return _them("men").filter(func(t): return fate(int(t.uid)) != "dead")
 
 
 ## Who fills up the boarding party.
 static func board() -> Array:
-	return _them("board")
+	return _them("board").filter(func(t): return fate(int(t.uid)) != "dead")
+
+
+## What became of him in a fight so far: "" (nothing), "up" (went down and stands
+## again), "wounded" or "dead".
+static func fate(uid: int) -> String:
+	var s := state()
+	if (s.get("down", []) as Array).any(func(d): return int(d) == uid):
+		return "wounded"               # (a save from before the fates)
+	return String((s.get("fates", {}) as Dictionary).get(str(uid), ""))
+
+
+static func _stands(t: Dictionary) -> bool:
+	return fate(int(t.uid)) in ["", "up"]
+
+
+## Those of yours down there who are on their feet.
+static func standing() -> Array:
+	return men().filter(_stands)
+
+
+## Who goes in with you: them, and men of Bulwark's if there are fewer than LEAST.
+static func squad() -> Array:
+	var got := standing()
+	for i in 6:
+		if got.size() >= LEAST:
+			break
+		var t := trooper(i)
+		if _stands(t):
+			got.append(t)
+	return got
+
+
+## The two for the alarm posts. (Nobody picked, in a try-out: the first two.)
+static func two() -> Array:
+	var got := _them("two").filter(_stands)
+	return got if got.size() == LEAST else standing().slice(0, LEAST)
+
+
+static func pick_two(who: Array) -> void:
+	state().two = who.map(func(t): return int(t.uid))
+	state().erase("mark")
+	Game.queue_save()
+
+
+## ... those of them who are on their feet afterwards.
+static func two_back() -> Array:
+	return _them("two").filter(_stands)
 
 
 ## Rook, Vale and Chime as soldiers for that one fight. None of them is on a
@@ -165,6 +220,24 @@ static func three() -> Array:
 	return out
 
 
+## Commander Bulwark and his men: the first one used to fit alarms and goes to the
+## yard with him (ColdAlarms), the others fill up a squad that is too small. They
+## are the 38th's: nothing is booked on them.
+static func bulwark() -> Dictionary:
+	var t := Beside._man("38", "bulwark", -3301)
+	t.name = "Bulwark"
+	return t
+
+
+static func trooper(i := 0) -> Dictionary:
+	# (the first is the one with the spanner: ColdLandCamp.LOOKS)
+	var cls := "ordnance" if i == 0 else "infantry"
+	var t := {"name": "Trooper", "rank": "corporal" if i == 0 else "private", "role": String(Classes.info(cls).role), "cls": cls, "reg": "38", "uid": 7506 if i == 0 else 7810 + i * 101}
+	t.look = TrooperRig.look_for(t)
+	t.merge({"uid": -3302 - i, "ally": true}, true)
+	return t
+
+
 ## Who is who in the scene that plays now (ColdRun, the scene player's names).
 static func cast_for(called: String) -> Dictionary:
 	var out := {"you": null}
@@ -173,41 +246,45 @@ static func cast_for(called: String) -> Dictionary:
 			out[word + str(i + 1)] = who[i] if i < who.size() else null
 	put.call("m", _there(called), 8)
 	if called in ["who", "bridge"]:
-		put.call("b", board(), FILL[1])
+		put.call("b", board().filter(_stands), FILL[1])
 	return out
 
 
-## Who comes along inside: m1 at the last lock is whoever opened it, and nobody
-## who went down in the prison walks about in it a minute later (as long as two
-## of them are on their feet).
+## m1, m2 ... of a scene. At the tanks it is whoever of yours is on his feet, the
+## two who come back from the yard first. Inside it is the squad, and m1 at the
+## last lock is whoever opened it.
 static func _there(called: String) -> Array:
-	var all := men()
-	if not called in ["cells", "office"]:
-		return all
-	var down: Array = state().get("down", [])
-	var up := all.filter(func(t): return not down.any(func(d): return int(d) == int(t.uid)))
-	for t in all:
-		if up.size() < LEAST and not up.has(t):
-			up.append(t)
+	match called:
+		"line":
+			return men()
+		"easy":
+			var back := two_back()
+			return back + standing().filter(func(t): return not back.any(func(o): return is_same(o, t)))
+	var all := squad()
 	if called == "cells":
-		var by := up.find_custom(func(t): return int(t.uid) == int(state().get("by", 0)))
+		var by := all.find_custom(func(t): return int(t.uid) == int(state().get("by", 0)))
 		if by > 0:
-			up.push_front(up.pop_at(by))
-	return up
+			all.push_front(all.pop_at(by))
+	return all
 
 
 static func set_flags() -> void:
 	var f: Dictionary = Game.flags
-	f.c_men = str(men().size())
+	f.c_men = str(squad().size())
 	f.c_board = str(board().size())
+	f.c_back = str(two_back().size())      # (how many of the two came back on their feet)
+	f.c_easy = "yes" if two_back().size() == LEAST and _stands(trooper()) else "no"      # (nobody went down at the alarm posts)
 	f.c_first = "yes" if not ["496", "91", "50"].any(func(r): return Contacts.open(r)) else "no"      # (his is the first of the five)
 
 
 # ================================================================ how it went
 
-## A fight is won: what it cost them, and who did what (ColdFight.out).
+## A fight is won: what it cost them, and who did what (ColdFight.out). Whoever
+## died in it is off the roster from here on. All else goes on their records when
+## the chapter is over (finish).
 static func book(won: Dictionary, fought: Array) -> void:
 	var s := state()
+	_mend()
 	var hurt: Dictionary = s.get_or_add("hurt", {})
 	var lack: Dictionary = won.get("hurt", {})
 	for u in lack:
@@ -215,10 +292,6 @@ static func book(won: Dictionary, fought: Array) -> void:
 	var kills: Dictionary = s.get_or_add("kills", {})
 	for u in won.get("kills", {}):
 		kills[str(u)] = int(kills.get(str(u), 0)) + int(won.kills[u])
-	var down: Array = s.get_or_add("down", [])
-	for u in won.get("down", []):
-		if not down.any(func(d): return int(d) == int(u)):
-			down.append(int(u))
 	var fights: Dictionary = s.get_or_add("fights", {})
 	for t in fought:
 		fights[str(t.uid)] = int(fights.get(str(t.uid), 0)) + 1
@@ -226,36 +299,68 @@ static func book(won: Dictionary, fought: Array) -> void:
 	if won.has("open"):
 		s.by = int(won.get("by", 0))
 		s.block = int(won.open[-1]) + 1 if not (won.open as Array).is_empty() else 3
+	s.erase("mark")
+	for u in won.get("fates", {}):
+		var how := String(won.fates[u])
+		if how == "fine":
+			continue
+		s.fates[str(u)] = how
+		if how == "dead":
+			(s.get_or_add("lost", []) as Array).append(int(u))
+		var t := Game.trooper_by_uid(int(u))
+		if t.is_empty() or t.get("ally", false) or s.has("trial"):
+			continue
+		if how != "dead":
+			# (That he has been down is on his record from now on. Whoever has to
+			# lie down for it does so at the end: finish().)
+			Downed.book(t, "up", WORLD)
+			continue
+		Game.log_fight(t, WORLD, true, int(kills.get(str(u), 0)), true)
+		Downed.book(t, "dead", WORLD)
+
+
+## A save from before the fates kept only who went down.
+static func _mend() -> void:
+	var s := state()
+	var fates: Dictionary = s.get_or_add("fates", {})
+	for u in s.get("down", []):
+		fates[str(int(u))] = "wounded"
+	s.erase("down")
 
 
 ## All of it is over: experience, records, who has to lie down for a while. The
 ## card for the report (BattleReport.ground).
 static func finish() -> Dictionary:
 	var s := state()
+	_mend()
 	var rows := []
-	var down: Array = s.get("down", [])
 	var kills: Dictionary = s.get("kills", {})
 	var fights: Dictionary = s.get("fights", {})
 	for t in men() + three() + board():
 		var u := int(t.uid)
-		var fell: bool = down.any(func(d): return int(d) == u)
+		var how := fate(u)
 		var k := int(kills.get(str(u), 0))
-		rows.append({"t": t, "army": -3, "kills": k, "rank": RankRules.step(t), "down": fell, "dead": false, "ko": bool(t.get("ally", false))})
+		rows.append({"t": t, "army": -3, "kills": k, "rank": RankRules.step(t), "down": how == "wounded", "dead": false, "ko": bool(t.get("ally", false))})
 		if t.get("ally", false) or s.has("trial"):
 			continue
 		# (As after any fight: one for being there, one for the win, one for each droid.)
 		Game.award_xp(t, 2 * int(fights.get(str(u), 1)) + k, true)
-		Game.log_fight(t, WORLD, true, k, fell)
-		if fell:
-			t.wounded = true
-			t.scarred = true
+		Game.log_fight(t, WORLD, true, k, how != "")
+		Downed.book(t, "wounded" if how == "wounded" else "fine", WORLD)
+	for u in s.get("lost", []):
+		var t := Game.trooper_by_uid(int(u))
+		for f in Game.fallen:
+			if t.is_empty() and int(f.get("uid", 0)) == int(u):
+				t = f
+		if not t.is_empty():
+			rows.append({"t": t, "army": -3, "kills": int(kills.get(str(int(u)), 0)), "rank": RankRules.step(t), "down": true, "dead": true, "ko": false})
 	var card := {"won": true, "title": "General Renn captured", "place": String(Game.planets.get(WORLD, {}).get("name", "Umbara")), "what": "Cold Store Nine", "foes": int(s.get("foes", 0)),
 		"foes_left": 0, "droids": true, "men": rows, "freed": ["%d tank crew, 38th Armoured Division" % CREWS],
 		"lines": [["comm", "Channel open: Commander Bulwark"]]}
 	if s.has("trial"):
 		run_back()
 		return card
-	for k in ["part", "hurt", "down", "kills", "fights", "foes", "men", "board", "by", "block"]:
+	for k in ["part", "hurt", "fates", "lost", "kills", "fights", "foes", "men", "two", "mark", "board", "by", "block"]:
 		s.erase(k)
 	s.home_turn = Game.turn
 	_go("home")

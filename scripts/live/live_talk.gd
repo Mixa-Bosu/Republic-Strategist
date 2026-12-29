@@ -6,17 +6,24 @@ extends RefCounted
 ##   [chat first a line | another | the last one]   walk up to him, look at him, E: he
 ##                                 says the next of them. The last one he says again
 ##   [chat first off]
+##   [talk first LABEL]            the same, but it is a piece of the story: E, and the
+##                                 script goes on from LABEL. Only while it stands at a
+##                                 [wait_talk], which every such piece ends with again
+##   [talk first off]
 ##   [sneak on|off]                C or Ctrl: down low (place.you_low), and slower
 ##   [pull first MARK a line]      he has you by the shoulder, takes you back there, and
 ##                                 says it (from a place's own code: stage.pulled(...))
 
 const REACH := 2.6             # metres
+const CALLS := 3.3             # ... and somebody the story has you look for: across a table, too
 const AIM := 0.42              # radians he may be off the middle of your view
 const DOWN := 1.05             # metres your eyes are off the ground, crouched
 const FAR := 7.0               # metres: further than that and it goes dark in between
 
 var stage: LiveStage
 var says := {}                 # id -> [lines, which one is next]
+var asks := {}                 # id -> the label the story goes on from
+var waits := false             # the story stands at a [wait_talk]
 var sneak := false
 var low := false
 var held := {}                 # being pulled back: {man, way: PackedVector2Array, all, gone, secs, t, text, turns}
@@ -62,6 +69,8 @@ func _init(s: LiveStage) -> void:
 ## A new place, or the end: nobody has anything to say.
 func clear() -> void:
 	says.clear()
+	asks.clear()
+	waits = false
 	sneak = false
 	low = false
 	_toggle = false
@@ -79,22 +88,32 @@ func chat(id: String, text: String) -> void:
 	says[k] = [Array(text.split("|", false)).map(func(l): return String(l).strip_edges()), 0]
 
 
+func ask(id: String, label: String) -> void:
+	var k := stage.key(id)
+	if label in ["", "off"]:
+		asks.erase(k)
+	else:
+		asks[k] = label
+
+
 ## Whom you could talk to now: he stands near, you look at him, and nobody is
 ## saying anything.
 func whom() -> String:
-	if says.is_empty() or not stage.view in ["eyes", "free"] or stage.asking or not held.is_empty() or _said > 0.0:
+	var who := says.keys() + (asks.keys().filter(func(id): return not says.has(id)) if waits else [])
+	if who.is_empty() or not stage.view in ["eyes", "free"] or stage.asking or not held.is_empty() or _said > 0.0:
 		return ""
 	if stage.typing() or stage.talking():
 		return ""
 	var eye := stage.you.eye()
 	var best := ""
 	var least := AIM
-	for id in says:
+	for id in who:
 		var m: LiveMan = stage.men.get(id)
 		if m == null or not m.rig.visible:
 			continue
 		var to := m.eyes() + Vector3(0, -0.25, 0) - eye.origin
-		if to.length() > REACH + 0.4 or Vector2(to.x, to.z).length() > REACH:
+		var far := CALLS if waits and asks.has(id) else REACH
+		if to.length() > far + 0.4 or Vector2(to.x, to.z).length() > far:
 			continue
 		var off := (-eye.basis.z).angle_to(to)
 		if off < least:
@@ -106,10 +125,17 @@ func whom() -> String:
 func talk() -> bool:
 	if _at == "":
 		return false
-	var e: Array = says[_at]
-	var lines: Array = e[0]
 	var m: LiveMan = stage.men[_at]
 	m.hears(stage.you.eye().origin, 0.0)
+	if waits and asks.has(_at):
+		var label := String(asks[_at])
+		_at = ""
+		_prompt.visible = false
+		waits = false
+		stage.talked.emit(label)
+		return true
+	var e: Array = says[_at]
+	var lines: Array = e[0]
 	stage.aside(_at, String(lines[mini(e[1], lines.size() - 1)]))
 	e[1] = mini(int(e[1]) + 1, lines.size() - 1) if int(e[1]) < lines.size() - 1 else lines.size() - 1
 	_said = 1.2 + String(lines[mini(e[1], lines.size() - 1)]).length() / 30.0

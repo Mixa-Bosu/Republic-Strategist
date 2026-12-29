@@ -240,6 +240,7 @@ func _build() -> void:
 	add_child(live)
 	live.said.connect(_on_live_said)
 	live.chosen.connect(_on_live_chosen)
+	live.talked.connect(_on_live_talked)
 	live.motion = _motion
 	live.dark = func() -> float: return _curtain.color.a
 
@@ -560,6 +561,12 @@ func _advance() -> void:
 			"timer":
 				# [timer 25 label] before a choice: no answer in 25 seconds is one too.
 				_timer = [_num(step, 0, 20.0), _arg(step, 1)]
+			"wait_talk":
+				if live.on() and is_visible_in_tree():
+					_wait = {"what": "wait_talk", "words": step.args, "t": 0.0}
+					live.walkabout.waits = true
+					return
+				_goto(_arg(step, 0))
 			"wait_for", "wait_cue", "wait_near", "cutaway":
 				if step.type == "cutaway" and live.on() and live.view == "room":
 					live.camera(_arg(step, 0))
@@ -665,6 +672,15 @@ func _overtaken() -> bool:
 	return false
 
 
+## You talked to one of those the story waits for ([talk ID LABEL]).
+func _on_live_talked(label: String) -> void:
+	if String(_wait.get("what", "")) != "wait_talk":
+		return
+	_wait = {}
+	_goto(label)
+	_advance()
+
+
 func _on_live_chosen(i: int) -> void:
 	if _picks.is_empty():
 		return                # (code asked, not the story)
@@ -701,7 +717,7 @@ func _live_frame(delta: float) -> void:
 		return
 	elif not _wait.is_empty():
 		_wait.t += delta
-		if not live.waits(_wait.what, _wait.words, _wait.t):
+		if _wait.what != "wait_talk" and not live.waits(_wait.what, _wait.words, _wait.t):
 			_wait = {}
 			_advance()
 
@@ -771,6 +787,8 @@ func _on_next() -> void:
 		# (nobody walks faster for a click; only a test without a screen does)
 		if DisplayServer.get_name() == "headless":
 			live.be_there()
+			if _wait.get("what", "") == "wait_talk":
+				_goto(String(_wait.words[0]))
 			_wait = {}
 			_advance()
 	elif _live_line:

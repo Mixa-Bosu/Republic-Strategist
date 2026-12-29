@@ -146,7 +146,7 @@ static func tiles(start: Array, n: int) -> Array:
 ## from: whoever is furthest forward first, and no two of them together.
 func _men() -> void:
 	var there := {}
-	var men := Cold.men()
+	var men := Cold.squad()
 	for i in men.size():
 		there[men[i].uid] = "m%d" % (i + 1)
 	there[main.battle.mission.you.t.uid] = "you"

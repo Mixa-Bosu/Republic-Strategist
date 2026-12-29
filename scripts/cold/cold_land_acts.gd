@@ -630,12 +630,63 @@ func _over_there(id: String, late: float, her: Vector3) -> void:
 	m.hears(her, 0.05)
 
 
+## "There's one thing at the back." He comes back from her to you and points past
+## the far corner of the wall: once, twice, three times. Then two fingers for your
+## men, one for his, and his thumb on his own chest.
+func posts() -> void:
+	var b := man("bulwark")
+	if b == null:
+		return
+	_run += 1
+	var run := _run
+	var me := place.stage.me
+	var at := ColdLandFree.post(0)
+	var g := {"at": at}
+	var h := hands("bulwark")
+	h.free_up()
+	h.lean = 0.0
+	loose("bulwark")
+	b.look = you_eye()
+	if me != null:
+		me.look = b
+	b.pace = 1.2
+	b.go([place.on(2.72, -5.30)], -PI * 0.5 - 0.30)
+	await until(func() -> bool: return _there(b) or b.pos().distance_to(Vector2(2.72, -5.30)) < 0.2 and absf(angle_difference(b.yaw, -PI * 0.5 - 0.30)) < 0.5, 5.0)
+	b.pace = 0.0
+	if run != _run:
+		return
+	var s := point("bulwark", func() -> Vector3: return g.at, "r")
+	await wait(0.3)
+	b.look = at
+	if me != null:
+		me.look = ColdLandFree.post(1) - Vector3(0, 6.0, 0)
+	for id in yours():
+		man(id).hears(at, 0.4 + 0.17 * ((int(id.right(1)) * 3) % 8))
+	await wait(1.1)
+	# (one, two, three)
+	for i in 3:
+		var from := t
+		var a: Vector3 = g.at
+		var c := ColdLandFree.post(i)
+		while t - from < 0.45 and run == _run:
+			g.at = a.lerp(c, smoothstep(0.0, 0.3, t - from)) + Vector3(0, 1.6 * sin(clampf((t - from) / 0.45, 0.0, 1.0) * PI), 0)
+			await ticked
+	if run != _run:
+		return
+	b.look = you_eye()
+	await wait(0.9)
+	h.free_up(s)
+	if me != null:
+		me.look = b
+
+
 ## "At that front gate. Well. NEAR that front gate." And round the back. He
 ## comes back from her to you, and stands so that you have his face and the wall.
 func plan() -> void:
 	var b := man("bulwark")
 	if b == null:
 		return
+	_run += 1
 	var me := place.stage.me
 	var gate := Vector3(0.0, ColdLand.LOW + 5.0, ColdLandWall.Z)
 	var near := Vector3(-34.0, ColdLand.LOW + 5.0, ColdLandWall.Z)

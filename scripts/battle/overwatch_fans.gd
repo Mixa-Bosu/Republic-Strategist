@@ -1,6 +1,7 @@
 class_name OverwatchFans
 extends MeshInstance3D
-## The overwatch cones on the ground: yours blue, theirs red.
+## The overwatch cones on the ground: yours blue, theirs red. What a droid sees
+## that hasn't noticed anybody is a paler red (ColdAlarms).
 ##
 ## The rules say at once who watches where, and at once when that is over; what
 ## there is to see runs behind. So a droid's cone waits until it has got to its
@@ -124,7 +125,7 @@ func _fan(im: ImmediateMesh, cone: Dictionary, open: float, solid: float) -> voi
 	var ours: bool = cone.get("ours", true)
 	var preview: bool = cone.get("preview", false)
 	var quiet: bool = cone.get("quiet", false)
-	var col := Color(0.3, 0.85, 1.0) if ours else Color(1.0, 0.25, 0.18)
+	var col := Color(0.3, 0.85, 1.0) if ours else (Color(1.0, 0.45, 0.32) if cone.get("sees", false) else Color(1.0, 0.25, 0.18))
 	var reach := float(cone.range) * lerpf(0.25, 1.0, open)
 	if not quiet:
 		for c in cone.get("tiles", []):
@@ -136,7 +137,7 @@ func _fan(im: ImmediateMesh, cone: Dictionary, open: float, solid: float) -> voi
 	at.y = view.lid(at.x, at.z)       # (out over the lip of a trench, not down in it)
 	var dir := float(cone.dir)
 	var half := float(cone.half) * lerpf(0.12, 1.0, open)
-	var fill := Color(col, (0.16 if preview else (0.02 if quiet else 0.1)) * solid)
+	var fill := Color(col, (0.16 if preview else (0.02 if quiet else (0.05 if cone.get("sees", false) else 0.1))) * solid)
 	var line := Color(col, (0.95 if preview else (0.22 if quiet else 0.7)) * solid)
 	var pts := []
 	for i in SEG + 1:

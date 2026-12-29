@@ -1,6 +1,9 @@
 class_name ColdFight
 extends Mission
-## The two fights of the hunt for General Renn (Cold), both indoors:
+## The fights of the hunt for General Renn (Cold):
+##   "alarms"  the yard behind the prison, before it begins: two of your men,
+##             Commander Bulwark and a trooper of his switch off the alarm posts
+##             (ColdAlarms)
 ##   "prison"  Cold Store Nine: you and your men open the three cell blocks
 ##             while Renn shuts his doors in front of you and tells you what
 ##             you are about to do (ColdPrison)
@@ -9,25 +12,29 @@ extends Mission
 ##
 ##   battle.start_cold("prison", {"men": [soldiers], "hurt": {uid: health he lacks}})
 ##   ... battle.finished says "cold", and ColdFight.out holds {"what", "how": "won" | "lost",
-##   "why" (lost: who was lost), "hurt": {uid: health he lacks}, "down": [uid], "kills": {uid: n},
+##   "why" (lost: who was lost), "hurt": {uid: health he lacks}, "down": [uid],
+##   "fates": {uid: what became of whoever went down (Downed.fate)}, "kills": {uid: n},
 ##   "rounds", "foes" (droids down), prison: "open" [cell blocks, the last one last], "by" (uid of who opened that one),
-##   "you" {"t", "down"}}
+##   "you" {"t", "down"}, alarms: "off" [posts that are off], "mark" (where to go on from: ColdAlarms)}
 ##
-## Nobody is killed in here: whoever goes down is out for the rest of it.
+## Going down is as in any other fight (Downed). Nothing is booked on anybody in
+## here: Cold does it once the fight is won.
 ## The floor plans are ColdMaps, what it looks like is ColdView.
 
 const PID := "cold"
 const ROWS := {
+	"alarms": {"title": "The alarm posts", "brief": "Objective: Disable the alarms (3 posts). Must live: Commander Bulwark", "won": "Alarms off", "lost": "Squad down", "goal": "Disable the alarms", "pay": {}},
 	"prison": {"title": "Cold Store Nine", "brief": "Objective: Free the tank crews (3 cell blocks)", "won": "Cell blocks open", "lost": "Squad down", "goal": "Free the tank crews", "pay": {}},
 	"ship": {"title": "General Renn's ship", "brief": "Objective: Capture General Renn. Must live: Rook, Vale, Chime", "won": "Bridge taken", "lost": "Boarding failed", "goal": "Capture General Renn", "pay": {}},
 }
-## By how hard the campaign is: droids for every man of yours, what it does to
-## their aim, and how much more your men can take.
+## By how hard the campaign is: droids in the yard besides the patrol, droids
+## for every man of yours in the other two, what it does to their aim, and how
+## much more your men can take.
 const HARD := {
-	"acolyte": {"prison": 1.3, "ship": 1.2, "aim": -10, "tough": {"prison": 3, "ship": 7}},
-	"warrior": {"prison": 1.7, "ship": 1.4, "aim": -4, "tough": {"prison": 2, "ship": 6}},
-	"master": {"prison": 2.1, "ship": 1.6, "aim": 1, "tough": {"prison": 2, "ship": 5}},
-	"lord": {"prison": 2.15, "ship": 1.75, "aim": 4, "tough": {"prison": 1, "ship": 4}},
+	"acolyte": {"guards": 4, "prison": 1.3, "ship": 1.2, "aim": -10, "tough": {"alarms": 3, "prison": 3, "ship": 7}},
+	"warrior": {"guards": 5, "prison": 1.7, "ship": 1.4, "aim": -4, "tough": {"alarms": 2, "prison": 2, "ship": 6}},
+	"master": {"guards": 6, "prison": 2.1, "ship": 1.6, "aim": 1, "tough": {"alarms": 2, "prison": 2, "ship": 5}},
+	"lord": {"guards": 7, "prison": 2.15, "ship": 1.75, "aim": 4, "tough": {"alarms": 1, "prison": 1, "ship": 4}},
 }
 const LEAST := {"prison": 6, "ship": 5}
 const MOST := {"prison": 18, "ship": 9}
@@ -62,12 +69,17 @@ static func start(b: Node, which: String, with := {}) -> void:
 	b.reserves.clear()
 	b.next_mission = ""
 	b.next_op = {}
-	b._begin(PID, "ship", "Umbara", [], [], ColdMaps.plan("coldstore" if which == "prison" else "courier"))
+	b._begin(PID, "ship", "Umbara", [], [], ColdMaps.plan({"prison": "coldstore", "ship": "courier", "alarms": "yard"}[which]))
 
 
 ## The one that was asked for (battle._begin).
 static func begun(b: Node) -> ColdFight:
-	return ColdShip.new(b) if String(next.get("what", "")) == "ship" else ColdPrison.new(b)
+	match String(next.get("what", "")):
+		"ship":
+			return ColdShip.new(b)
+		"alarms":
+			return ColdAlarms.new(b)
+	return ColdPrison.new(b)
 
 
 static func stop() -> void:
@@ -201,6 +213,23 @@ func looks_away(_u: Dictionary) -> bool:
 ## ... and would it notice somebody on this tile all the same?
 func catches(_d: Dictionary, _at: Vector2i) -> bool:
 	return true
+
+
+## A droid's turn, if this fight has one of its own for it: how long it takes to
+## show. -1: it does what droids do.
+func droid_turn(_u: Dictionary) -> float:
+	return -1.0
+
+
+## A shot or a blast on this tile. true: who hears it is settled here.
+func noise(_c: Vector2i) -> bool:
+	return false
+
+
+## What the droids see that don't know about anybody, for the ground
+## (Battle._overlay).
+func sight_cones() -> Array:
+	return []
 
 
 ## Somebody of yours is on his way along this path. The step he stops after
@@ -373,9 +402,10 @@ func _and_out() -> void:
 ## No report and nothing on the map: how they are goes back to ColdRun.
 func wrap_up(winner: String) -> void:
 	b._log_msg("[b]%s[/b]" % last_word(winner))
+	b._bleed_sweep(true)
 	b._bleed_stops()
 	var won := winner == REP
-	out = {"what": what, "how": "won" if won else "lost", "hurt": {}, "down": [], "kills": {}, "rounds": int(b.round_no),
+	out = {"what": what, "how": "won" if won else "lost", "hurt": {}, "down": [], "fates": {}, "kills": {}, "rounds": int(b.round_no),
 		"foes": b.units.filter(func(u): return u.side == CIS and int(u.hp) <= 0).size()}
 	if not won:
 		out.why = why()
@@ -384,6 +414,9 @@ func wrap_up(winner: String) -> void:
 		var id: Variant = u.t.get("uid", 0)
 		out.hurt[id] = maxi(0, int(u.max_hp) - maxi(0, int(u.hp)))
 		out.kills[id] = int(u.get("kills", 0))
+		var how := Downed.fate(u)
+		if how != "fine":
+			out.fates[id] = how
 		if int(u.hp) <= 0:
 			out.down.append(id)
 	b._refresh_ui()

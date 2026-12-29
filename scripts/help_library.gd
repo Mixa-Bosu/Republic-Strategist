@@ -17,7 +17,7 @@ const TOPICS := [
 	["The chip and the hunt", "Full scan, patrols, the lead", [
 		"[b]Full scan[/b]\nStart: talk to Cider\nTime: 2 turns\nMeanwhile: Mixoo-1 can't move, med bay closed",
 		"[b]The logo[/b]\nStart: talk to Commander Minks\nNeeds: patrol on Anaxes, visit or campaign (Chime), 1 building (pad or orbit slot), 2 more worlds, 12 patrol turns\nReward: a lead",
-		"[b]Cold Store Nine[/b]\nStart: goal list, after the docket\nMixoo-1: parked, no battle over her world\nComing down: 2 soldiers at least, 1 full detachment at most\nBrig: 2 Military Police on guard\nStaying aboard: needed later. Keep some good soldiers there",
+		"[b]Cold Store Nine[/b]\nStart: goal list, after the docket\nMixoo-1: parked, no battle over her world\nComing down: 2 soldiers at least, 1 full detachment at most\nBrig: 2 Military Police on guard\nStaying aboard: needed later. Keep some good soldiers there\nFirst: 3 alarm posts. 2 of your men, Commander Bulwark, 1 trooper. A droid that sees somebody runs for an alarm",
 		"[b]Patrols[/b]\nSet in: Open planet > Patrol\nLimit: 1 detachment per world\nEffect: less sabotage, theft and protest. Reputation up, max Friendly\nDroid landing: the patrol fights first\nBest: Military Police\nEnd patrol: same tab",
 	]],
 	["Side stories", "Emberwake, 2 Platoon, other regiments", [

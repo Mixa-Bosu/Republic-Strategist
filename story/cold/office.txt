@@ -23,6 +23,10 @@
 [after 2.1 walk you mid]
 [after 2.4 look you chair]
 [after 3.0 walk m1 roof]
+[do speaker on]
+[wait 0.35]
+Renn: You were supposed to be tired by now.
+[do speaker off]
 [wait_for you m1]
 [after 0.2 do push m1]
 [wait 0.6]

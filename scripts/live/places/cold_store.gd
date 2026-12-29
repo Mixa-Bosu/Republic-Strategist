@@ -2,7 +2,7 @@ extends LiveSet
 ## Inside Cold Store Nine, General Renn's prison on Umbara (scene 25). Three
 ## rooms, one at a time:
 ##
-##   [place cold_store door]     the loading door from outside, and the hall behind it (ColdHall)
+##   [place cold_store door]     the bay with the loading door, and the hall behind it (ColdHall)
 ##   [place cold_store cells]    the last cell block, with some of the 38th's crews in it (ColdCells)
 ##   [place cold_store office]   his office under the roof, at the top of the stairs (ColdOffice)
 ##
@@ -16,7 +16,9 @@ extends LiveSet
 ##   [do lamps m1 m2]            the lamps on their blasters, on
 ##   [do speaker on|off]         his loudspeaker clicks, its lamp comes on. While he is in
 ##                               the place as "renn" his lines come from there ("Renn: ...")
-##   door: [do open]             the loading door slides open ([wait_cue open]; [do wide]: it stands open)
+##   door: [do stack]            a camera draws in on them where they wait at the door (ColdStack)
+##         [do go]               m1 opens it, they go in, the camera after them ([wait_cue in]: it is your eyes now)
+##         [do open]             the loading door slides open ([wait_cue open]; [do wide]: it stands open)
 ##         [do gate]             the inner door opens on the corridor
 ##         [do up]               the view goes up into the fight that waits (ColdRise; [wait_cue up]), or it gets dark
 ##   cells, office: see their files
@@ -130,7 +132,13 @@ func cue(what: String, args := []) -> bool:
 		"lamps":
 			for id in args:
 				if stage != null and not stage.out(String(id)) and stage.has_man(String(id)):
-					GunLamp.on(stage.men[stage.key(String(id))].man)
+					var l := GunLamp.on(stage.men[stage.key(String(id))].man, {"angle": 9.5, "reach": 10.0, "power": 0.9})
+					if l != null:
+						# (a clear edge to it, and nearly as bright far off as near: a pool, not a glow.
+						# The bay has these lamps in its paint)
+						l.light.spot_angle_attenuation = 2.6
+						l.light.spot_attenuation = 0.35
+						l.light.light_cull_mask &= ~ColdBay.LAYER
 			return true
 	return room.cue(what, args)
 

@@ -2,6 +2,20 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.245 (Dec 29): The back door
+There's a mission before the prison on Umbara now, and the prison looks more like one.
+
+- **A walk round the 38th's camp.** After Commander Bulwark's welcome you have some time. Five of his men have something to say, if you go up to them.
+- **New mission: the alarm posts.** Tell Commander Bulwark who your two best men are. They go into the yard behind Cold Store Nine with him and one of his troopers. You watch from the bank and hear them over the helmet comms. Three alarms to disable, then the loading door.
+- **Nobody has to fire a shot in there.** The red cones show where each droid looks. One that sees somebody runs for the nearest alarm that is still on. One that hears a blaster comes to have a look. From right behind, a droid can be switched off without a sound.
+- **If an alarm goes off,** you start again from the last post you disabled. Commander Bulwark can't be killed. If he goes down, the mission starts over.
+- **The loading door of the prison:** your men wait on both sides of it with the lights on their blasters, the door opens, and everybody goes in, one after the other, with you behind them.
+- **The walls in the prison** are more than one tile higher. A wall that stands between the camera and your men folds down until it's out of the way.
+- **The yard behind the prison** is a working yard now: tube racks, a crane, cooling tanks, a hauler on its pad, droids in their racks, guard towers and floodlights. It's the same yard in the mission and in the scene where General Renn's ship takes off.
+- **The crews you free** say something when their cells open, and General Renn isn't quite as calm as he was.
+- **Going down on Umbara** follows the rule every other fight has: the first time 5 turns to stabilise a man, after that he is killed unless there is a medic. Before, everybody down there was only knocked out. A fight you lose is still played again and counts for nobody. Rook, Vale and Chime can't be killed; lose one of them and the boarding starts over.
+- **The pages where you pick your men** for Umbara show the plaster, who the medic is and who would be killed without one.
+
 ## v0.244 (Dec 29): The brig
 The brig is a room now, and somebody has to guard it.
 

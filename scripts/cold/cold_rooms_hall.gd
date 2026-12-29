@@ -1,10 +1,12 @@
 class_name ColdHall
 extends RefCounted
-## The loading hall of Cold Store Nine ([place cold_store door]): the black
-## wall from outside with the loading door in it, and behind it the hall, 21 m
-## long and five shelves high. On every shelf stand empty stasis tubes with
-## the form still hanging on them. At the far end the inner door, his speaker
-## over it, and behind that the dark corridor. In is +z.
+## The loading hall of Cold Store Nine ([place cold_store door]): the roofed
+## bay outside with the loading door at its back (ColdBay), and behind the door
+## the hall, 21 m long and five shelves high. On every shelf stand empty stasis
+## tubes with the form still hanging on them. At the far end the inner door, his
+## speaker over it, and behind that the dark corridor. In is +z.
+##
+## How your men and you go in is ColdStack's.
 ##
 ## The place (cold_store.gd) calls build(), tick() and cue().
 
@@ -13,13 +15,15 @@ const HALF := 2.35               ## half the aisle: here the shelves begin
 const DEEP := 1.45               ## a shelf
 const FLOORS := 5
 const HIGH := 14.0
-const DOOR := Vector2(4.4, 3.4)  ## the loading door
+const DOOR := Vector2(3.9, 4.35)  ## the loading door
 const GATE := Vector2(3.2, 2.9)  ## the inner one
 const THICK := 0.9               ## the wall out there
-const KEYS := [Vector2(0.02, 0.03), Vector2(-0.05, 0.0), Vector2(0.05, 0.03), Vector2(0.0, -0.03), Vector2(0.0, 0.05), Vector2(0.02, 0.07)]     # which ones he presses, on the panel
+const DEEP_BAY := ColdBay.DEEP   ## and how far the bay reaches from it
 
 var p                            # the place (cold_store.gd)
 var steel := ColdRooms.Steel.new()
+var bay: ColdBay
+var stack: ColdStack
 var speaker := {}
 var sheets: ShaderMaterial           # the forms
 var _pads: ShaderMaterial
@@ -62,6 +66,12 @@ func build() -> void:
 	_shelves()
 	_room()
 	_end()
+	bay = ColdBay.new(self)
+	bay.build()
+	_leaves = bay.leaves
+	_way_out = [Transform2D(0.0, Vector2(0, THICK * 0.55)), Vector2(DOOR.x * 0.5, 0.2)]
+	p.boxes.append(_way_out)
+	stack = ColdStack.new(self)
 	_outside()
 	_lights()
 	_where()
@@ -286,42 +296,10 @@ void fragment() {
 }
 "
 
+## Before the bay: the ground, the sky, a few needles of rock.
 func _outside() -> void:
-	var here := Node3D.new()
-	p.add_child(here)
-	var wall := steel.mat("dark")
-	var trim := steel.mat("trim")
-	# the wall: smooth, black, no windows, wider than you can see
-	for s: float in [-1.0, 1.0]:
-		VetKit.box(here, Vector3(90, HIGH + 0.6, THICK), Vector3(s * (45.0 + DOOR.x * 0.5), HIGH * 0.5 - 0.3, THICK * 0.5), steel.mat("wall"))
-		VetKit.box(here, Vector3(0.22, DOOR.y + 0.2, THICK + 0.24), Vector3(s * (DOOR.x * 0.5 + 0.11), (DOOR.y + 0.2) * 0.5, THICK * 0.5), trim)
-		p.wall_between(Vector2(s * DOOR.x * 0.5, THICK * 0.5), Vector2(s * 14.0, THICK * 0.5), THICK)
-	VetKit.box(here, Vector3(DOOR.x, HIGH - DOOR.y, THICK), Vector3(0, (HIGH + DOOR.y) * 0.5, THICK * 0.5), steel.mat("wall"))
-	VetKit.box(here, Vector3(DOOR.x + 0.66, 0.24, THICK + 0.24), Vector3(0, DOOR.y + 0.12, THICK * 0.5), trim)
-	# a hood over the door with a line of light under it
-	VetKit.box(here, Vector3(DOOR.x + 1.4, 0.12, 0.9), Vector3(0, DOOR.y + 0.72, -0.40), trim)
-	ColdRooms.quiet(VetKit.box(here, Vector3(DOOR.x + 0.9, 0.025, 0.06), Vector3(0, DOOR.y + 0.645, -0.62), _dim_glow()))
-	# the panel beside it
-	VetKit.box(here, Vector3(0.34, 0.52, 0.12), Vector3(-DOOR.x * 0.5 - 0.72, 1.32, -0.06), trim)
-	VetKit.box(here, Vector3(0.26, 0.42, 0.03), Vector3(-DOOR.x * 0.5 - 0.72, 1.32, -0.13), wall)
-	# the sill, and the slab you stand on
-	VetKit.box(here, Vector3(DOOR.x + 0.4, 0.10, 1.3), Vector3(0, -0.05, 0.2), trim)
-	VetKit.box(here, Vector3(11, 0.4, 7.4), Vector3(0, -0.204, -3.7), _slab())      # (a hair under the sill: they stand on it, not over it)
-	VetKit.weld(here)
-	_panel = ColdRooms.pane(Color("ff5136"), 1.2)
-	ColdRooms.quiet(VetKit.box(p, Vector3(0.20, 0.035, 0.01), Vector3(-DOOR.x * 0.5 - 0.72, 1.47, -0.148), _panel))
-	for i in 12:
-		ColdRooms.quiet(VetKit.box(p, Vector3(0.040, 0.026, 0.012), Vector3(-DOOR.x * 0.5 - 0.72 + (i % 4 - 1.5) * 0.052, 1.39 - (i / 4) * 0.042, -0.148), _key_mat()))
-	VetKit.words(p, "9", Vector3(DOOR.x * 0.5 + 1.45, 2.3, -0.015), 180, 0.0062, Color("6d86a6"), 160, 1.0)
-	VetKit.words(p, "LOADING", Vector3(DOOR.x * 0.5 + 1.45, 1.55, -0.015), 180, 0.0030, Color("6d86a6"), 72, 1.0)
-	VetKit.words(p, "COLD STORE NINE", Vector3(0, DOOR.y + 0.42, -0.135), 180, 0.0024, Color("8fa8c8"), 72, 1.0)
-	_leaves = _pair(DOOR, Vector3(0, 0, THICK * 0.55), 0.2)
-	_way_out = [Transform2D(0.0, Vector2(0, THICK * 0.55)), Vector2(DOOR.x * 0.5, 0.2)]
-	p.boxes.append(_way_out)
-	# the ground, the sky, a few needles of rock
-	# (flat round the slab and rougher further out: no mud comes up through it)
 	var ground := VetKit.ground(p, "brown_mud_03", Color("2a2734"), 130.0, 3.4, 0.9, 0.08)
-	ground.position = Vector3(0, -0.25, -3.7)
+	ground.position = Vector3(0, -0.32, -DEEP_BAY - 3.7)
 	var dome := MeshInstance3D.new()
 	var ball := SphereMesh.new()
 	ball.radius = 160.0
@@ -340,42 +318,22 @@ func _outside() -> void:
 	r.seed = 24
 	for i in 16:
 		var a := deg_to_rad(r.randf_range(98, 262))
-		var d := r.randf_range(20, 60)
+		var d := r.randf_range(28, 68)
 		var tall := r.randf_range(4, 17)
 		var n := VetKit.lathe(rocks, [[tall * 0.16, 0.0], [tall * 0.13, tall * 0.24], [tall * 0.085, tall * 0.5], [tall * 0.05, tall * 0.78], [0.0, tall]], rock, Vector3(sin(a) * d, -0.6, cos(a) * d), 6)
 		n.rotation_degrees = Vector3(r.randf_range(-9, 9), r.randf_range(0, 360), r.randf_range(-9, 9))
 	VetKit.weld(rocks)
-	_mist = VetHaze.make(p, AABB(Vector3(-16, -0.2, -26), Vector3(32, 1.7, 25)), 90, 4.6, Color("5a5280"), 0.075)
+	_mist = VetHaze.make(p, AABB(Vector3(-16, -0.2, -DEEP_BAY - 24), Vector3(32, 1.7, 26)), 60, 4.6, Color("5a5280"), 0.075)
 	_mist.flow = Vector3(0.22, 0, 0.05)
-	p.wall_between(Vector2(-5.6, -8), Vector2(-5.6, 0.4), 0.2)
-	p.wall_between(Vector2(5.6, -8), Vector2(5.6, 0.4), 0.2)
-	p.wall_between(Vector2(-5.6, -7.4), Vector2(5.6, -7.4), 0.2)
-
-
-var _panel: ShaderMaterial
-var _hood: ShaderMaterial
-
-func _dim_glow() -> ShaderMaterial:
-	_hood = ColdRooms.pane(ColdRooms.COLD, 1.5)
-	return _hood
-
-
-func _key_mat() -> ShaderMaterial:
-	if _keys == null:
-		_keys = ColdRooms.pane(Color("9db4d2"), 0.30)
-	return _keys
-
-var _keys: ShaderMaterial
-
-
-func _slab() -> Material:
-	return VetKit.worn(Color("23252d"), 2.0, 0.9, 0.35, 0.1, 0.0)
 
 
 # ================================================================ light
 
+## (The hall's own lamps leave the bay alone: what falls out through the door is
+## _spill, and none of it goes through the leaves.)
 func _lamp(l: Light3D) -> Light3D:
 	_lamps.append([l, l.light_energy])
+	l.light_cull_mask &= ~ColdBay.LAYER
 	return l
 
 
@@ -398,16 +356,6 @@ func _lights() -> void:
 		_lamp(ShipKit.lamp(p, Vector3(0, 8.6, 4.0 + i * 6.6), Color("8fb0e6"), 1.5, 8.5, false))
 	var gate := _lamp(ShipKit.lamp(p, Vector3(0, 3.3, LONG - 1.1), ColdRooms.COLD, 1.1, 4.4, false))
 	gate.light_specular = 0.6
-	# outside: the line under the hood, and what the night gives
-	var hood := ShipKit.spot(p, Vector3(0, DOOR.y + 0.5, -0.8), Vector3(0, 0, -2.6), ColdRooms.COLD, 4.2, 62, 8.5, true)
-	hood.spot_attenuation = 0.6
-	# (and what comes back off the ground: the door and the wall round it are there to be seen)
-	for e in [[0.0, 0.5, -3.1, 1.5, 7.0], [-3.4, 2.7, -1.7, 1.1, 5.0], [3.4, 2.7, -1.7, 1.1, 5.0]]:
-		ShipKit.lamp(p, Vector3(e[0], e[1], e[2]), Color("9db8e6"), e[3], e[4], false).light_specular = 0.35
-	var violet := ShipKit.lamp(p, Vector3(-5.5, 2.2, -8.5), Color("8a6cff"), 2.6, 15.0, false)
-	violet.light_specular = 0.6
-	var teal := ShipKit.lamp(p, Vector3(6.5, 0.9, -6.5), Color("3fd0c8"), 1.5, 11.0, false)
-	teal.light_specular = 0.6
 	# the light that falls out once it's open
 	_spill = ShipKit.spot(p, Vector3(0, 6.4, 7.5), Vector3(0, 0.0, -2.6), ColdRooms.COLD, 0.0, 26, 20.0, true)
 	_spill.spot_attenuation = 0.2
@@ -424,23 +372,25 @@ func _lights() -> void:
 
 func _where() -> void:
 	p.start = "out"
-	# out in the dark, before the door
+	# out in the bay: on both sides of the door, close to its frame and to each
+	# other, and behind the cases (left and right as you go in)
 	p.mark("out", Vector3(0.35, 0, -4.7), 0.0)
-	p.mark("panel", Vector3(-DOOR.x * 0.5 - 0.72, 0, -0.62), 0.0)
-	p.mark("jamb", Vector3(DOOR.x * 0.5 + 0.75, 0, -0.95), -62.0)
-	p.mark("wait1", Vector3(-1.75, 0, -3.2), 14.0)
-	p.mark("wait2", Vector3(2.2, 0, -3.5), -20.0)
-	p.mark("wait3", Vector3(-1.15, 0, -5.7), 176.0)
-	p.mark("wait4", Vector3(-3.5, 0, -4.5), 152.0)
-	p.mark("wait5", Vector3(3.9, 0, -4.9), -165.0)
-	p.mark("wait6", Vector3(1.6, 0, -6.1), 200.0)
+	p.mark("right1", Vector3(-2.92, 0, -0.66), 97.0)
+	p.mark("right2", Vector3(-3.72, 0, -0.72), 92.0)
+	p.mark("right3", Vector3(-4.52, 0, -1.22), 108.0)
+	p.mark("left1", Vector3(3.20, 0, -0.70), -97.0)
+	p.mark("left2", Vector3(3.76, 0, -0.60), 172.0)
+	p.mark("left3", Vector3(4.52, 0, -1.30), -112.0)
+	p.mark("case_r", Vector3(-2.62, 0, -5.00), 27.0)
+	p.mark("case_l", Vector3(2.66, 0, -4.76), -54.0)
+	p.mark("case_f", Vector3(-1.20, 0, -8.62), 106.0)
 	# between the shelves
 	p.mark("sill_l", Vector3(-0.95, 0, 1.6), 0.0)
 	p.mark("sill_r", Vector3(0.95, 0, 1.6), 0.0)
 	# (before the doorway: round its corner, not through it with half a rifle)
-	p.mark("step_l", Vector3(-1.30, 0, -1.05), 0.0)
-	p.mark("step_r", Vector3(1.25, 0, -1.10), 0.0)
-	p.mark("in", Vector3(0.05, 0, 2.6), 0.0)
+	p.mark("round", Vector3(-2.88, 0, -1.42), 0.0)      # (round you, where you stand)
+	p.mark("step_l", Vector3(-1.62, 0, -1.08), 0.0)
+	p.mark("step_r", Vector3(1.60, 0, -1.08), 0.0)
 	p.mark("mid", Vector3(0.1, 0, 10.4), 0.0)
 	p.mark("lead", Vector3(-1.05, 0, 13.2), 6.0)
 	p.mark("cover", Vector3(1.25, 0, 14.6), -5.0)
@@ -462,8 +412,8 @@ func _where() -> void:
 	p.mark("ajar", Vector3(0, 1.7, THICK))
 	# the corner cameras
 	var all := AABB(Vector3(-5, -1, 0.6), Vector3(10, 16, LONG + 12))
-	p.camera("out", Vector3(4.7, 2.3, -6.6), "lead", 58, AABB(Vector3(-6, -1, -9), Vector3(12, 6, 9.7)))
-	p.camera("low", Vector3(-1.75, 0.55, 17.6), Vector3(0.25, 3.3, 5.0), 74, AABB(Vector3(-4, -1, 0.6), Vector3(8, 6, 6.4)))
+	p.camera("out", Vector3(4.2, 2.5, -7.6), "lead", 58, AABB(Vector3(-6, -1, -15), Vector3(12, 7, 15.7)))
+	p.camera("low", Vector3(0.22, 0.62, 17.7), Vector3(0.0, 2.5, 4.0), 66, AABB(Vector3(-4, -1, 0.6), Vector3(8, 6, 6.4)))
 	p.camera("gate", Vector3(1.9, 2.9, 5.6), "lead", 62, all)
 	p.camera("high", Vector3(-1.8, 7.4, 2.4), "lead", 62)
 	p.camera("voice", Vector3(-1.5, 1.7, LONG - 5.0), Vector3(0.2, GATE.y + 0.45, LONG), 52)
@@ -479,9 +429,10 @@ func tick(dt: float) -> void:
 			p.done.emit("up")
 	_cold.tick(dt)
 	_mist.tick(dt)
+	stack.tick(dt)
 	if _opens >= 0.0:
 		_opens += dt
-		_open = ColdRooms.eased((_opens - 0.25) / 2.6)
+		_open = ColdRooms.eased((_opens - 0.15) / 2.3)
 		for e in _leaves:
 			(e[0] as Node3D).position.x = lerpf(e[1], e[2], _open)
 		if _open > 0.55 and _way_out in p.boxes:
@@ -489,6 +440,7 @@ func tick(dt: float) -> void:
 			p.done.emit("open")
 		_cold.flow = Vector3(0, 0, -0.10 - 0.55 * exp(-maxf(0.0, _opens - 1.0) * 0.35) * clampf(_opens - 0.4, 0.0, 1.0))
 	_spill.light_energy = 6.5 * _open
+	bay.glare(1.0 - smoothstep(-4.0, 0.0, p.stage.cam.position.z) if p.stage != null else 1.0)
 	if _gate >= 0.0:
 		_gate += dt
 		var k := ColdRooms.eased((_gate - 0.15) / 1.7)
@@ -505,8 +457,12 @@ func tick(dt: float) -> void:
 	sheets.set_shader_parameter("stir", clampf(draught + _shiver, 0.0, 1.0))
 	_dip = maxf(0.0, _dip - dt * 1.8)
 	var burn := 1.0 - _dip * (0.45 + 0.35 * sin(p.t * 61.0) * sin(p.t * 23.0))
+	# (behind a shut door the hall is dark: its lamps have no shadows, and would shine through)
+	var in_here := smoothstep(0.0, 0.35, _open)
 	for e in _lamps:
-		(e[0] as Light3D).light_energy = float(e[1]) * burn
+		(e[0] as Light3D).light_energy = float(e[1]) * burn * in_here
+		(e[0] as Light3D).visible = in_here > 0.0
+	bay.tick(dt, _open, burn)
 	steel.burn(burn)
 	_glow.set_shader_parameter("power", 1.25 * burn)
 	_pads.set_shader_parameter("power", 0.62 * burn)
@@ -520,6 +476,7 @@ func tick(dt: float) -> void:
 ## One of Bulwark's: `k` how near it is, 0 to 1.
 func hit(k: float) -> void:
 	_flash = 0.5 + 0.5 * k
+	bay.hit(k)
 	_shiver = maxf(_shiver, 0.30 + 0.5 * k)
 	_dip = maxf(_dip, k * 0.8)
 	for i in _burst.size():
@@ -532,12 +489,18 @@ func cue(what: String, args: Array) -> bool:
 	match what:
 		"open":
 			_opens = 0.0
-			_panel.set_shader_parameter("glow", Vector3(0.75, 1.0, 0.9))
 			Sfx.play_from("ramp_move", p, Vector3(0, 2, 0), -6.0, 0.02, 0.8, -2.0)
 			return true
 		"wide":
 			# (it stands open already: a scene that begins inside)
 			_opens = 9.0
+			bay.unlock(1.0)
+			return true
+		"stack":
+			stack.begin()
+			return true
+		"go":
+			stack.go()
 			return true
 		"gate":
 			_gate = 0.0
@@ -545,9 +508,6 @@ func cue(what: String, args: Array) -> bool:
 			return true
 		"up":
 			_up()
-			return true
-		"press":
-			_press(String(args[0]))
 			return true
 		"reads":
 			_reads(String(args[0]))
@@ -570,6 +530,7 @@ func cue(what: String, args: Array) -> bool:
 ## The view leaves your eyes and goes up into the fight (ColdRise). Without one
 ## that waits for it the picture goes dark.
 func _up() -> void:
+	stack.over()
 	var rise := VetRise.waits as ColdRise
 	if rise == null or p.stage == null:
 		_goes_dark = 0.0
@@ -579,25 +540,6 @@ func _up() -> void:
 
 
 # ================================================================ hands on things
-
-## The keys beside the loading door: his left hand, a finger at a time.
-func _press(id: String) -> void:
-	var h := p.hands_of(id) as ShipHands
-	if h == null:
-		return
-	var began: float = p.t
-	h.to("l", "keys", func() -> Array:
-		var u: float = maxf(0.0, (p.t - began - 0.5) / 0.42)
-		var i := clampi(floori(u), 0, 5)
-		var f := u - i
-		# (over to the next one, and only then down on it; the last one he keeps down)
-		var over: Vector2 = (KEYS[maxi(i - 1, 0)] as Vector2).lerp(KEYS[i], TrooperRig.ease(clampf(f / 0.5, 0.0, 1.0)))
-		var on := smoothstep(0.45, 0.65, f) * (1.0 - (smoothstep(0.75, 1.0, f) if i < 5 else 0.0)) if u > 0.0 else 0.0
-		var key := Vector3(-DOOR.x * 0.5 - 0.72 + over.x, 1.30 + over.y, -0.215 + 0.045 * on)
-		# (and then his hand comes away from the wall: let go there it falls into it)
-		key += Vector3(0.04, -0.07, -0.20) * smoothstep(5.8, 6.7, u)
-		return p.his_way(h.rig, key, Vector3(0.12, 0.86, 0.5), Vector3(0, -0.35, 1.0), 0.32), 0.7, Vector3(0.75, -0.7, -0.1))
-
 
 ## He takes the form that hangs there by its edge, and turns it to the light.
 func _reads(id: String) -> void:

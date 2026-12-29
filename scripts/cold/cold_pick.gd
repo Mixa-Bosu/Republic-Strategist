@@ -1,14 +1,18 @@
 class_name ColdPick
 extends VetPick
-## Who comes along to Cold Store Nine, on VetPick's page. Twice:
+## Who comes along to Cold Store Nine, on VetPick's page. Three times:
 ##   open_for("down")    who goes down with you. The rest stay on the Mixoo-1
+##   open_for("two")     two of them for the alarm posts, with Commander Bulwark.
+##                       In the camp it lies over the scene and can be put off
 ##   open_for("board")   who goes with Rook, Vale and Chime, out of the rest.
 ##                       Nobody has to: the three go on their own if you like
 
 signal chosen_men(who: Array)
 
 var what := "down"
+var over_camp := false
 var _stage: TeamStage          ## the ones who go, standing on the projector
+var _care: VBoxContainer       ## is there a medic with them, and who dies if there is none
 var _back: TextureRect         ## behind the second page: nothing but dark blue
 
 
@@ -44,14 +48,22 @@ func _ready() -> void:
 	hidden.connect(func(): _stage.wake(false))
 
 
-func open_for(which: String) -> void:
+func open_for(which: String, over_scene := false) -> void:
 	what = which
+	over_camp = over_scene
 	chosen.clear()
 	_queue.clear()
 	_say_nothing()
-	_foot.get_child(0).visible = what == "down"      # ("Not yet")
-	_free = Cold.free_men() if what == "down" else Cold.left_aboard()
-	_back.visible = what == "board"
+	_foot.get_child(0).visible = what == "down" or over_camp      # ("Not yet")
+	match what:
+		"down":
+			_free = Cold.free_men()
+		"two":
+			_free = Cold.standing()
+			chosen = _free.duplicate() if _free.size() <= Cold.LEAST else []
+		"board":
+			_free = Cold.left_aboard()
+	_back.visible = what != "down" and not over_camp
 	_stage.wake(true)
 	show()
 	_frame()
@@ -62,11 +74,11 @@ func open_for(which: String) -> void:
 
 
 func _need() -> int:
-	return mini(Cold.LEAST, _free.size()) if what == "down" else 0
+	return mini(Cold.LEAST, _free.size()) if what != "board" else 0
 
 
 func _most() -> int:
-	return mini(Cold.most() if what == "down" else Cold.fill(), _free.size())
+	return mini({"down": Cold.most(), "two": Cold.LEAST, "board": Cold.fill()}[what], _free.size())
 
 
 func _leave() -> void:
@@ -81,13 +93,22 @@ func _leave() -> void:
 
 
 func close() -> void:
-	if what == "down":
+	if what == "down" or over_camp:
 		super()
 
 
-## (Esc is the pause menu on the second page: ColdRun.)
+## Over the camp its keys are its own: the scene behind it doesn't turn a line on
+## Enter, nor open the pause menu on Esc.
+func _input(event: InputEvent) -> void:
+	if over_camp and is_visible_in_tree() and event is InputEventKey and event.pressed and (event as InputEventKey).keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		if not event.echo:
+			super._unhandled_input(event)
+		get_viewport().set_input_as_handled()
+
+
+## (Where there is no way back, Esc is the pause menu: ColdRun.)
 func _unhandled_input(event: InputEvent) -> void:
-	if what == "board" and event is InputEventKey and (event as InputEventKey).keycode == KEY_ESCAPE:
+	if what != "down" and not over_camp and event is InputEventKey and (event as InputEventKey).keycode == KEY_ESCAPE:
 		return
 	super(event)
 
@@ -104,8 +125,10 @@ func _frame() -> void:
 	var names := VBoxContainer.new()
 	names.add_theme_constant_override("separation", -2)
 	col.add_child(names)
-	names.add_child(UITheme.title("Who comes down" if what == "down" else "Who goes", 24))
-	names.add_child(UITheme.label("Cold Store Nine, Umbara" if what == "down" else "General Renn's ship", 15, UITheme.GOLD))
+	names.add_child(UITheme.title({"down": "Who comes down", "two": "Two men", "board": "Who goes"}[what], 24))
+	names.add_child(UITheme.label({"down": "Cold Store Nine, Umbara", "two": "Alarm posts, Cold Store Nine", "board": "General Renn's ship"}[what], 15, UITheme.GOLD))
+	if what == "two":
+		names.add_child(UITheme.label("With them: Commander Bulwark, 1 trooper of the 38th", 15, UITheme.MUTED))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -121,11 +144,16 @@ func _frame() -> void:
 		all.add_child(row)
 		for t in Cold.three():
 			row.add_child(_fixed(t))
-	all.add_child(UITheme.label("%s: %d" % ["Free to pick" if what == "down" else "Left on the Mixoo-1", _free.size()], 14, UITheme.MUTED))
+	all.add_child(UITheme.label("%s: %d" % [{"down": "Free to pick", "two": "Down here", "board": "Left on the Mixoo-1"}[what], _free.size()], 14, UITheme.MUTED))
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 6)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	all.add_child(_list)
+	_care = VBoxContainer.new()
+	_care.add_theme_constant_override("separation", -1)
+	_care.tooltip_text = TeamStats.CARE
+	_care.mouse_filter = Control.MOUSE_FILTER_PASS
+	col.add_child(_care)
 
 
 func _fill() -> void:
@@ -138,7 +166,26 @@ func _fill() -> void:
 	_tally()
 	var go := chosen.duplicate()
 	go.sort_custom(TeamSize.before)
-	_stage.show_men((Cold.three() if what == "board" else []) + go, what == "board")
+	go = (Cold.three() if what == "board" else []) + go
+	_stage.show_men(go, what == "board")
+	_cares(go)
+
+
+## The rule every ground fight has (Downed), for the ones who are picked.
+func _cares(go: Array) -> void:
+	for c in _care.get_children():
+		_care.remove_child(c)
+		c.queue_free()
+	for e in TeamStats.care(go):
+		var l := UITheme.label("%s: %s" % [e[0], e[1]], 15, UITheme.AMBER_TEXT if e[2] else UITheme.MUTED)
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_care.add_child(l)
+
+
+func _seat(t: Dictionary, px: int) -> Control:
+	var seat: PanelContainer = super(t, px)
+	TeamStats.scar_on(seat, t)
+	return seat
 
 
 ## One of the three who go whatever you pick.
