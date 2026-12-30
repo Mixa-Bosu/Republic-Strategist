@@ -321,7 +321,7 @@ func _lets_off() -> void:
 	way = (to - from).normalized()
 	fx.glare(fx.to_local(from), fx.global_basis.inverse() * way, BLUE, 1.0, minf(LINE, from.distance_to(to)))
 	var secs := fx.bolt(fx.to_local(from + way * 0.4), fx.to_local(to), BLUE, into, 0.8)
-	Sfx.play_at("blaster_clone", rig, loud, 0.05)
+	Sfx.play_at("blaster_clone", rig, loud, 0.05, 1.0, 0.0, 3.0 + loud)     # (close by too)
 	fired.emit(from, to, secs)
 
 

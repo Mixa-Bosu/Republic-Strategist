@@ -515,6 +515,8 @@ func tick(delta: float) -> void:
 	if fires != null:
 		if charging and on_run and doing == GO and gone >= opens and total - gone > LAST_SHOT:
 			fires.start(fires.target)
+			# (ten of them together are no louder than one alone)
+			fires.loud = -linear_to_db(sqrt(maxf(1.0, stage.firing())))
 		else:
 			fires.stop()
 	match doing:

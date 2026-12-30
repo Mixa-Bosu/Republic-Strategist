@@ -389,7 +389,10 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	if lane != null:
 		job.lane = lane
 	else:
-		var foe := ChargeRun.at(self, path, from, st.pos, length)
+		# (not out of a sprint: he'd lose a third of his speed at one stroke)
+		var foe := {}
+		if float(job.get("flying", 0.0)) < ChargeRun.TOP + 0.3:
+			foe = ChargeRun.at(self, path, from, st.pos, length, job.has("flying") and _planned.has("foe"))
 		if not foe.is_empty():
 			job.foe = foe
 			job.clip = RunFire.CLIP

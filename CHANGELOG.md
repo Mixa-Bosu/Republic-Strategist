@@ -2,6 +2,13 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.260.1 (Dec 30): Firing on the run, five faults fixed
+- **A raised shield dome stops them.** A clone running at a droid under the dome holds his fire until he is inside, as the rules have it, and a shot that goes past a droid from inside bursts on the dome.
+- **Aboard a ship** nobody fires on the run at droids that are still asleep.
+- **Shot at on the way:** a clone who runs on past a droid's overwatch shot keeps firing to the end of his run. He used to lower his rifle for the last tiles.
+- **Story scenes:** nobody fires on behind the open game menu.
+- **The charge at the cannons is less loud.** Several men who fire on the run together are no louder than one alone.
+
 ## v0.260 (Dec 30): Firing on the run, in battles and at the cannons
 - **In battles a clone with a DC-15S fires as he runs at a droid he can see.** It's covering fire: these shots do no damage and cost nothing, and the droid ducks as they go by. He holds his fire while another clone or a piece of cover is in the way, and as long as no droid knows you're there.
 - **Under a leader's Charge order** the whole squad does it, on shorter runs too, and faster.

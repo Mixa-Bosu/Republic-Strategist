@@ -105,7 +105,12 @@ var locked := false                  # V does nothing here
 var cam: Camera3D
 var over := Control.new()            # the words: the story player puts it over its black curtain
 var motion := true
-var paused := false
+var paused := false:                 # everything stands still, and nobody fires on
+	set(yes):
+		paused = yes
+		for m: LiveMan in men.values():
+			if m.fires != null:
+				m.fires.holds = yes
 var page_over := false               ## a page of the game's lies over the scene (a name for Minks's book): the mouse is the page's
 var asking := false
 var options := VBoxContainer.new()   # the buttons of a choice
@@ -1148,6 +1153,11 @@ func walk(id: String, marks: Array, fast := false) -> void:
 		var yaw: Variant = CrewBody._yaw(end.basis)
 		m.go(points, yaw, fast)
 		_bound[m] = [end, false]
+
+
+## How many fire as they run just now.
+func firing() -> int:
+	return men.values().reduce(func(n: int, m: LiveMan) -> int: return n + int(m.fires != null and m.fires.on), 0)
 
 
 ## [charge ID MARK at TARGET]: he runs there and fires as he goes (RunFire), at a
