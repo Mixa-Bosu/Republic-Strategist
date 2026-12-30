@@ -2,14 +2,22 @@ class_name RunGate
 extends RefCounted
 ## The barricade across command's trench and the men behind it. A trooper has
 ## waved at them before, and he was a droid. So Rook shouts, gets a bolt beside
-## his head for it, stands up with his hands out and has a light go over him
-## before they pull a piece of it aside. If Epsilon is with him it stays shut,
-## and they put a short ladder over it.
+## his head for it, stands up with his hands out, has a light go over him and
+## takes his helmet off to show them his face, before they pull a piece of it
+## aside. If Epsilon is with him it stays shut, and they put a short ladder
+## over it.
 
 enum {FIGHT, QUIET, SHOUTED, STANDS, LIT, OPENS, OPEN, LADDER}
 
+enum {ON, ASKED, COMES_OFF, BARE, GOES_ON}      ## his helmet
+
 const PEEK := 0.10
-const LIGHT := 3.4               ## seconds from his boots to his helmet
+const LIGHT := 2.3               ## seconds from his boots to his helmet
+const RISES := 0.75              ## seconds his hands take out to his sides,
+const TO_HAT := 0.42             ## and from there to his helmet
+const ASKS := 1.75               ## seconds into the light they ask for it,
+const HEARS := 0.95              ## and he takes to hear that
+const LETS_IN := 1.18            ## so much more light there is without it
 
 var part: RunPart
 var far: RunFar
@@ -22,7 +30,12 @@ var _light := -1.0
 var _bright := 0.0
 var _open := -1.0
 var _out := false                # his hands are out
-var _told := false
+var helmet: RunHelmet
+var _hands_up := 0.0             # how far they are out, 0 to 1,
+var _at_hat := 0.0               # and how far on their way to his helmet
+var _hat := ON
+var _quiet := 0.0                # seconds nobody has said anything
+var _lit := 1.0                  # how bright it is through his helmet
 var ladder: Node3D
 var _over := -1.0                # seconds since they took hold of that ladder
 
@@ -40,6 +53,9 @@ func _init(p: RunPart) -> void:
 		m.careful = true
 		m.play("gest/idle_neutral", 0.0, 0.7 * i)
 		hands.append(m)
+	helmet = RunHelmet.for_man("rook", true)
+	part.add_child(helmet)
+	_lit = far.env.tonemap_exposure
 	ladder = Node3D.new()
 	far.add_child(ladder)
 	var up := Node3D.new()
@@ -71,8 +87,13 @@ func enters(after_fight: bool) -> void:
 	_bright = 0.0
 	_open = -1.0
 	_out = false
-	_told = false
 	_over = -1.0
+	_hands_up = 0.0
+	_at_hat = 0.0
+	_hat = ON
+	_quiet = 0.0
+	helmet.stops()
+	far.env.tonemap_exposure = _lit
 	ladder.visible = false
 	if part.mate != null:
 		part.mate.listens = true
@@ -191,19 +212,34 @@ func _hands_out() -> void:
 	_out = true
 	part.laden = true
 	part.hands.away = true
-	part.after(0.35, func() -> void:
-		part.work.lends(func(side: String, _k: float) -> Array:
-			var s := 1.0 if side == "r" else -1.0
-			var e := part.walk.eye()
-			var up := smoothstep(0.35, 1.1, _t)
-			var shy := 0.006 * sin(part.clock * 2.3 + s)
-			return [e * Vector3(0.315 * s, lerpf(-0.52, -0.165, up) + shy, -0.40), (e.basis.y + e.basis.x * 0.22 * s).normalized(), (-e.basis.z + e.basis.x * 0.12 * s).normalized(), 0.12]))
+	part.after(0.35, func() -> void: part.work.lends(_empty_hand))
+
+
+## Out beside his head, or on its way from there to the side of his helmet.
+func _empty_hand(side: String, _k: float) -> Array:
+	var s := 1.0 if side == "r" else -1.0
+	var e := part.walk.eye()
+	var up := smoothstep(0.0, 1.0, _hands_up)
+	var shy := 0.006 * sin(part.clock * 2.3 + s)
+	var out := Vector3(0.315 * s, lerpf(-0.52, -0.165, up) + shy, -0.40)
+	if _at_hat <= 0.0:
+		return [e * out, _turned(e, Vector3(0.22 * s, 1.0, 0.0)), _turned(e, Vector3(0.12 * s, 0.0, -1.0)), 0.12]
+	# (in towards him, his palms turning to each other, until they are beside his eyes)
+	var k := _at_hat * _at_hat * (3.0 - 2.0 * _at_hat)
+	var at := out.lerp(Vector3(0.215 * s, -0.150, -0.02), k) + Vector3(0.05 * s, -0.03, 0.0) * sin(PI * k)
+	return [e * at, _turned(e, Vector3(0.22 * s, 1.0, 0.0).lerp(Vector3(0.0, 0.92, -0.35), k)), _turned(e, Vector3(0.12 * s, 0.0, -1.0).slerp(Vector3(-s, 0.0, 0.0), k)), lerpf(0.12, 0.30, k)]
+
+
+static func _turned(e: Transform3D, v: Vector3) -> Vector3:
+	return (e.basis * v).normalized()
 
 
 # ================================================================ a frame
 
 func tick(dt: float) -> void:
 	_t += dt
+	if _out and part.laden:
+		part.hands.away = true
 	var near := part.walk.pos.distance_to(far.spots.over.origin) < 30.0
 	for m: RidgeTrenchMan in [sentry, second]:
 		m.rig.visible = near
@@ -218,13 +254,16 @@ func tick(dt: float) -> void:
 		return
 	match mode:
 		STANDS:
-			if not _out and not part.walk.low and part.walk.tall > 1.4 and _in_the_open():
+			_hands_up = minf(1.0, _hands_up + dt / RISES) if part.work.full() else 0.0
+			if not _out and not part.walk.low and part.walk.tall > 1.4 and _in_the_open() and part.papers.on == "" and part._throw < 0.0:
 				_t = 0.0
 				part.goal("Reach command")
 				_hands_out()
 				part.after(1.3, _asks)
 		LIT:
+			_hands_up = minf(1.0, _hands_up + dt / RISES)
 			_light += dt / LIGHT
+			_shows_face(dt)
 		OPENS:
 			_opening(dt)
 		LADDER:
@@ -261,11 +300,47 @@ func _shines(dt: float) -> void:
 
 # ================================================================ who he is
 
+## The light goes on at his boots, and up him.
 func _asks() -> void:
 	mode = LIT
 	_t = 0.0
-	_light = -0.5
+	_light = -0.15
 	Sfx.play_from("switches", part.place, far.flood.position, 6.0, 0.03, 0.7)
+	part.after(ASKS, func() -> void:
+		part.say("sentry", "Helmet off.")
+		_hat = ASKED)
+
+
+## He takes it off, they have a good look at him, and he puts it on again. None
+## of it before the last word is said, and nobody talks while he sees nothing.
+func _shows_face(dt: float) -> void:
+	_quiet = 0.0 if part.hud.talking() else _quiet + dt
+	match _hat:
+		ASKED:
+			if _t < ASKS + HEARS:
+				return
+			_at_hat = minf(1.0, _at_hat + dt / TO_HAT)
+			if _at_hat >= 1.0 and _quiet > 0.0:
+				_hat = COMES_OFF
+				part.walk.held = true
+				helmet.plays(false, _is_bare)
+				part.after(RunHelmet.SHUTS + 0.05, func() -> void:
+					part.work.lends(Callable())
+					far.env.tonemap_exposure = _lit * LETS_IN)
+		BARE:
+			if _quiet > 0.35 and _t > 1.0:
+				_hat = GOES_ON
+				part.walk.held = true
+				helmet.plays(true, _is_himself)
+				part.after(CineHelmet.DARK.y + 0.03, func() -> void: far.env.tonemap_exposure = _lit)
+				_let_in()
+
+
+## Without it, the light in his face: who is he?
+func _is_bare() -> void:
+	_hat = BARE
+	_t = 0.0
+	part.walk.held = false
 	var how := RunStory.epsilon()
 	var l := [["sentry", "What's your number?"]]
 	match how:
@@ -275,10 +350,17 @@ func _asks() -> void:
 			l += [["rook", "6612."], ["rook", "That's not mine."], ["second", "Look at the state of him."], ["sentry", "...Let him in."]]
 		_:
 			l += [["rook", "...Hang on."], ["sentry", "Hang on?"], ["second", "Look at the state of him."], ["sentry", "...Let him in."]]
-	part.after(0.8, func() -> void:
+	part.after(0.45, func() -> void:
 		for e: Array in l:
 			part.say(e[0], e[1]))
-	part.after(11.5, _let_in)
+
+
+## It is on again, and his hands are his own.
+func _is_himself() -> void:
+	_hat = ON
+	part.walk.held = false
+	part.laden = false
+	part.hands.away = false
 
 
 func _let_in() -> void:
@@ -287,10 +369,7 @@ func _let_in() -> void:
 		return
 	mode = OPENS
 	_t = 0.0
-	_open = -1.6
-	part.work.lends(Callable())
-	part.laden = false
-	part.hands.away = false
+	_open = -2.3
 	# one at its free edge, the other lifts it by the middle
 	hands[0].go([_by_gate(0.0, 0)], PI * 0.5)
 	hands[1].go([_by_gate(0.0, 1)], PI * 0.5)
@@ -355,10 +434,7 @@ const WAY := [[0.0, -0.46, -0.05, 0.0], [0.9, -0.48, 0.62, 0.05], [1.8, 0.02, 1.
 func _ladder_over() -> void:
 	mode = LADDER
 	_t = 0.0
-	_over = -1.4
-	part.work.lends(Callable())
-	part.laden = false
-	part.hands.away = false
+	_over = -2.0
 	ladder.visible = true
 	ladder.transform = _ladder_at(0.0)
 	_friend().gives_in(false)

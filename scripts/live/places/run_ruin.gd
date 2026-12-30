@@ -74,14 +74,14 @@ const LADDERS := {12: Vector2i(45, -7), 11: Vector2i(45, -5), 10: Vector2i(45, 0
 ## Where he comes in: no sandbags there.
 const GAP := Vector2i(45, -6)
 ## The dead, all at the front wall: tile, how far along the wall from its middle,
-## which of the poses (data/run_fallen.json), how he looks.
+## which of the poses (data/run_fallen.json), and what he has on him, if anything.
 const DEAD := [
-	[Vector2i(45, -5), 0.2, 0, "plain"], [Vector2i(45, -4), 0.5, 1, "hand"], [Vector2i(45, -1), 0.0, 2, "sentry"], [Vector2i(45, 0), 0.7, 3, "hand"], [Vector2i(45, 2), 0.0, 4, "plain"], [Vector2i(45, 3), 0.8, 5, "second"],
-	[Vector2i(43, 5), 0.8, 6, "hand"], [Vector2i(43, 7), -0.1, 7, "plain"], [Vector2i(43, 7), 0.9, 8, "medic"], [Vector2i(43, 8), 0.7, 9, "hand"],
-	[Vector2i(46, 10), 0.2, 10, "plain"], [Vector2i(46, 11), 0.4, 11, "hand"], [Vector2i(47, 13), 0.1, 12, "sentry"], [Vector2i(46, 14), 0.3, 13, "plain"],
-	[Vector2i(47, 18), 0.4, 14, "hand"], [Vector2i(47, 19), 0.8, 15, "plain"], [Vector2i(47, 21), 0.75, 16, "second"], [Vector2i(47, 23), 0.0, 17, "hand"],
-	[Vector2i(44, 25), 0.3, 18, "plain"], [Vector2i(47, 27), 0.4, 19, "hand"], [Vector2i(47, 28), 0.7, 20, "plain"], [Vector2i(47, 31), 0.0, 21, "hand"], [Vector2i(47, 31), 0.9, 22, "plain"],
-	[Vector2i(43, 33), 0.4, 23, "hand"], [Vector2i(43, 35), 0.1, 24, "plain"]]
+	[Vector2i(45, -5), 0.2, 0], [Vector2i(45, -4), 0.5, 1], [Vector2i(45, -1), 0.0, 2], [Vector2i(45, 0), 0.7, 3], [Vector2i(45, 2), 0.0, 4], [Vector2i(45, 3), 0.8, 5],
+	[Vector2i(43, 5), 0.8, 6], [Vector2i(43, 7), -0.1, 7], [Vector2i(43, 7), 0.9, 8, "packed"], [Vector2i(43, 8), 0.7, 9],
+	[Vector2i(46, 10), 0.2, 10], [Vector2i(46, 11), 0.4, 11], [Vector2i(47, 13), 0.1, 12], [Vector2i(46, 14), 0.3, 13],
+	[Vector2i(47, 18), 0.4, 14, "packed"], [Vector2i(47, 19), 0.8, 15], [Vector2i(47, 21), 0.75, 16, "glasses"], [Vector2i(47, 23), 0.0, 17],
+	[Vector2i(44, 25), 0.3, 18], [Vector2i(47, 27), 0.4, 19], [Vector2i(47, 28), 0.7, 20], [Vector2i(47, 31), 0.0, 21], [Vector2i(47, 31), 0.9, 22],
+	[Vector2i(43, 33), 0.4, 23], [Vector2i(43, 35), 0.1, 24]]
 const HOLE := Vector2(4.4, -15.6)                   ## where Rook gets down when he tries to cross
 const MINE := Vector2i(30, -7)
 ## Lanterns: where, which wall (a side of the tile), how bright, how far
@@ -194,7 +194,8 @@ func _roofs() -> void:
 		var doors := []
 		for c in tiles(e[1]):
 			doors.append([c, e[2] if e[2] != Vector2i.ZERO else (Vector2i(1, 0) if c.x > 35 else Vector2i(-1, 0))])
-		RunDugout.roof(self, tiles(e[0]), doors, 3 + doors.size() + String(e[0]).unicode_at(0))
+		# (a room with a door has no cloth in its doorway)
+		RunDugout.roof(self, tiles(e[0]), doors, 3 + doors.size() + String(e[0]).unicode_at(0), e[0] != "b")
 
 
 # ================================================================ the wall
@@ -245,11 +246,14 @@ func _ridge_party() -> void:
 	var t := a * Transform3D(Basis(Vector3.UP, 0.06), Vector3(5.72, 0, 0.62))
 	RunDress.table(timber, t, Vector3(1.0, 0.72, 0.62), 2)
 	solids.add(t * Vector3(0, 0.36, 0), Vector3(1.0, 0.72, 0.62), 0.0, "wood")
-	mug_at(t * Transform3D(Basis(Vector3.UP, 0.6), Vector3(-0.22, 0.72, 0.10)))
-	mug_at(t * Transform3D(Basis(Vector3.UP, 2.6), Vector3(0.12, 0.72, -0.12)))
-	RunDress.dim(RunDress.tin(self, self, t * Transform3D(Basis.IDENTITY, Vector3(0.31, 0.72, 0.08))))
+	mug_at(t * Transform3D(Basis(Vector3.UP, 0.6), Vector3(-0.36, 0.72, 0.13)))
+	mug_at(t * Transform3D(Basis(Vector3.UP, 2.6), Vector3(0.24, 0.72, -0.14)))
+	RunDress.dim(RunDress.tin(self, self, t * Transform3D(Basis.IDENTITY, Vector3(0.37, 0.72, 0.08))))
+	helmet(t * Transform3D(Basis(Vector3.UP, 0.5), Vector3(-0.06, 0.72, 0.02)), RunDugout.LIT * 1.4)
 	RunDress.bench(timber, a * Transform3D(Basis(Vector3.UP, 0.03), Vector3(5.70, 0, size.y - 0.42)), 1.3)
 	lamp(a * Vector3(3.6, 1.86, size.y * 0.5), 1.5, 7.0, true)
+	# hung on the post to the left of the way in, and open into it
+	spots["door"] = on_floor(Vector2i(41, -2), Vector2(0.60, 0.055), 90.0)
 
 
 func _cookhouse() -> void:
@@ -408,10 +412,11 @@ func _mine_mouth() -> void:
 
 
 func _fallen_in() -> void:
-	RunDugout.heap(self, [Vector2i(45, -9), Vector2i(45, -8)], 1.85, Vector2(0, 1), 4)
-	RunDugout.heap(self, [Vector2i(37, 5)], 1.8, Vector2(-1, 0), 7)
-	RunDugout.heap(self, [Vector2i(38, 5), Vector2i(39, 5)], 1.8, Vector2.ZERO, 5)
-	RunDugout.heap(self, [Vector2i(40, 5)], 1.75, Vector2(1, 0), 6)
+	RunDugout.heap(self, [Vector2i(45, -9), Vector2i(45, -8)], 2.05, Vector2(0, 1), 4)
+	RunDugout.roof(self, [Vector2i(37, 5)], [], 13, false)
+	RunDugout.heap(self, [Vector2i(37, 5)], 2.0, Vector2(-1, 0), 7)
+	RunDugout.heap(self, [Vector2i(38, 5), Vector2i(39, 5)], 2.1, Vector2.ZERO, 5)
+	RunDugout.heap(self, [Vector2i(40, 5)], 2.05, Vector2(1, 0), 6)
 	# all but a hollow by the door of that one
 	RunDugout.roof(self, [Vector2i(29, 40), Vector2i(28, 40)], [[Vector2i(30, 40), Vector2i(1, 0)]], 21)
 	RunDugout.heap(self, [Vector2i(28, 40), Vector2i(27, 40)], 2.2, Vector2(1, 0), 8)
@@ -427,10 +432,10 @@ func _about() -> void:
 	crates(Vector2i(30, 28), Vector2(-0.44, -0.2), 91.0, 0.8)
 	crates(Vector2i(33, 18), Vector2(0.0, -0.44), 1.0, 0.8)
 	# what the watch sat on, with their book
-	var seat := on_floor(Vector2i(47, 13), Vector2(0.28, 0.12), -84.0, -0.03)
+	var seat := on_floor(Vector2i(47, 13), Vector2(0.24, -0.52), 3.0, -0.03)
 	thing_at("field/half_wood_crates.glb", "", seat, 0.62, 1.0)
-	solids.add(seat.origin + Vector3.UP * 0.3, Vector3(0.80, 0.6, 0.34), -84.0, "crate")
-	spots["watch"] = seat * Transform3D(Basis(Vector3.UP, 0.12), Vector3(0.0, 0.60, 0.0))
+	solids.add(seat.origin + Vector3.UP * 0.3, Vector3(0.80, 0.6, 0.34), 3.0, "crate")
+	spots["watch"] = seat * Transform3D(Basis(Vector3.UP, -0.35), Vector3(-0.08, 0.60, 0.0))
 	_heap()
 	# what is left of them besides
 	var r := RandomNumberGenerator.new()
@@ -517,5 +522,5 @@ func barrier_at(k: float) -> Transform3D:
 func _dead() -> void:
 	for e: Array in DEAD:
 		var at := on_wall(e[0], 1, 0.0, e[1])
-		var r := RunDead.put(self, e[2], e[3], at)
+		var r := RunDead.put(self, e[2], e[3] if e.size() > 3 else "plain", at)
 		dead.append(r)

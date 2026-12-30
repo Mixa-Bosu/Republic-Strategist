@@ -10,6 +10,7 @@ extends RefCounted
 
 const BEHIND := Vector3(0.0, 0.235, 0.80)      ## his eyes, from what it tips on
 const GAP := 0.105
+const BITES := 2.6                             ## what one bolt of it does, next to his rifle
 const COOL := 0.35                             ## once it's too hot: until it's down to this
 const IN := 0.30
 const FAR := 60.0
@@ -132,4 +133,4 @@ func _fires() -> void:
 				part.mud(to, 14, 0.7)
 		elif d.alive():
 			part._strikes(to, go)
-			part.sight.hit(d.hit(to, go))])
+			part.sight.hit(d.hit(to, go, BITES))])

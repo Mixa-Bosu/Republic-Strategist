@@ -18,9 +18,6 @@ enum {FREE, HOLDS, WITH_YOU}     ## when he fires: as he likes, never, once you 
 const WIDE := 0.24
 const LEAVES := 3.1              ## metres you're ahead of him before he sets off
 const STOPS := 2.3               ## ... and where he stops again
-const RUNS := 2.42               # metres a second his clips go at their own speed
-const WALKS := 1.22
-const CREEPS := 2.05
 const HASTE := 3.8               # as fast as that leg lets him
 const POINT := 0.32              # metres between two points of your trail
 const SEES := 24.0
@@ -78,7 +75,7 @@ static func on(p: RunPart, at: Vector3, deg := 0.0) -> RunMate:
 
 func _made() -> void:
 	_rng.seed = 6612
-	rig = RidgeMen.make(self, "epsilon", {"gun": "dc17_one", "set": "loco", "mud": 0.75})
+	rig = RidgeMen.make(self, "epsilon", {"gun": "dc17_one", "set": "loco", "libs": ["limp"], "mud": 0.75})
 	TrooperMud.level_to(rig, BURIED)
 	body = RunMateBody.on(rig)
 	body.dusty()
@@ -171,7 +168,7 @@ func away() -> void:
 
 
 func turns_up(at: Vector3, deg := 0.0) -> void:
-	pos = Vector3(at.x, land.lie(at.x, at.z), at.z)
+	pos = Vector3(at.x, land.stands(at.x, at.z, at.y), at.z)
 	yaw = deg_to_rad(deg)
 	vel = Vector3.ZERO
 	if not _climb.is_empty():        # (he was on a ladder)
@@ -315,7 +312,7 @@ func tick(dt: float) -> void:
 
 
 func _place(dt: float) -> void:
-	var g := land.lie(pos.x, pos.z)
+	var g := land.stands(pos.x, pos.z, pos.y)
 	pos.y = g if absf(g - pos.y) > 0.6 else lerpf(pos.y, g, 1.0 - exp(-14.0 * dt))
 	rig.position = pos
 	rig.rotation = Vector3(-TIPS * TrooperRig.ease(_props), yaw, 0.0)
@@ -789,7 +786,6 @@ func _moves(dt: float) -> void:
 	pos.z = now.y
 	var real := was.distance_to(now) / maxf(dt, 0.001)
 	_stuck = _stuck + dt if real < vel.length() * 0.35 and vel.length() > 0.5 else maxf(0.0, _stuck - dt)
-	_strides(real, dt)
 
 
 func _free(a: Vector2, b: Vector2) -> bool:
@@ -910,19 +906,37 @@ func _squares(w: Dictionary) -> void:
 
 # ---------------------------------------------------------------- his boots, to hear
 
-var _gone := 0.0
-var _foot := false
+var _beat := 0.0                 # how far through his two steps he was
+var _off := {"l": false, "r": false}      # which of them was off the ground
 
-func _strides(real: float, dt: float) -> void:
-	_gone += real * dt
-	# (the good one goes far, the other is dragged after it)
-	if _gone < (0.86 if _foot else 0.42) * (0.75 if low else 1.0) or real < 0.3:
-		return
-	_gone = 0.0
-	_foot = not _foot
+## Each as it lands: walking, by his clip; a step on the spot, by his boots.
+func _strides() -> void:
+	var clip := rig.playing()
+	var now := rig.clip_phase()
+	var gone := fposmod(now - _beat, 1.0)
+	for s: String in _off:
+		var lands := false
+		if _strode:
+			var at := 0.0
+			for g: Dictionary in gaits("walk_low" if low else ""):
+				if s == "r" and g.clip == clip:
+					at = g.right
+			lands = gone < 0.5 and fposmod(at - _beat, 1.0) < gone
+			_off[s] = false
+		elif rig.body.boots != null and not rig.body.boots._leg.is_empty():
+			var up: bool = rig.body.boots._leg[s].step >= 0.0
+			lands = _off[s] and not up
+			_off[s] = up
+		if lands:
+			_treads(s == "r")
+	_beat = now
+
+
+## (He comes down hard on the good one, and puts the other one down with care.)
+func _treads(good: bool) -> void:
 	var wet: bool = land.has_method("slow") and float(land.call("slow", pos)) < 0.95
-	Sfx.play_from("water_splash" if wet else "step_ground", land, pos, (-13.0 if _foot else -19.0) - (6.0 if low else 0.0), 0.1, 0.95)
-	if _foot and _rng.randf() < 0.4:
+	Sfx.play_from("water_splash" if wet else "step_ground", land, pos, (-13.0 if good else -19.0) - (6.0 if low else 0.0) - (0.0 if _strode else 5.0), 0.1, 0.95)
+	if good and _strode and _rng.randf() < 0.4:
 		Sfx.play_from("armour_move", land, pos + Vector3.UP, -20.0, 0.15, 1.1)
 
 
@@ -944,7 +958,7 @@ func _begins_climb(c: Dictionary) -> void:
 	rig.carry = "away"
 
 
-## Hand over hand with the one he has. His pistol is in its holster meanwhile.
+## Hand over hand with the one he has. His pistol is on his thigh meanwhile.
 func _climbs(dt: float) -> void:
 	var c := _climb
 	c.t = float(c.t) + dt
@@ -959,7 +973,7 @@ func _climbs(dt: float) -> void:
 		var k := TrooperRig.ease(float(c.t) / 0.7)
 		var at: Vector3 = foot if c.up else Vector3(foot.x, a.y, foot.z)
 		pos = (c.from as Vector3).lerp(at, k)
-		rig.drive("hurt/walk", 0.8, 0.3)
+		rig.drive("limp/walk_85", 0.9, 0.3)
 	elif float(c.u) < rise:
 		c.u = minf(rise, float(c.u) + dt * 0.86 * (0.72 + 0.5 * absf(sin(float(c.u) / SoiKit.RUNG * PI * 0.5))))
 		var turns := float(c.u) / (SoiKit.RUNG * 2.0)
@@ -974,7 +988,7 @@ func _climbs(dt: float) -> void:
 			c.at = pos
 		c.over = minf(1.0, float(c.over) + dt / 0.9)
 		pos = (c.at as Vector3).lerp(b, TrooperRig.ease(float(c.over)))
-		rig.drive("hurt/walk", 0.9, 0.35)
+		rig.drive("limp/walk_85", 1.0, 0.35)
 		if float(c.over) >= 1.0:
 			var then: Callable = c.get("then", Callable())
 			_climb = {}
@@ -1008,20 +1022,13 @@ func _dresses(_dt: float) -> void:
 	var v := _flat(vel).length()
 	var ahead := v > 0.01 and Vector2(sin(yaw), cos(yaw)).dot(_flat(vel) / v) > 0.4
 	var stepping: bool = rig.body.stand_at != null
-	if v > (0.35 if _strode else 0.6) and ahead and not stepping:
+	if v > (0.3 if _strode else 0.45) and ahead and not stepping:
+		_goes_along(v, _dt)
 		_strode = true
-		if low:
-			rig.drive("walk_crouching_forward", clampf(v / CREEPS, 0.4, 1.2), 0.28)
-		elif v > (1.5 if _ran else 1.85):
-			_ran = true
-			rig.drive("hurt/run", clampf(v / RUNS, 0.72, 1.55), 0.3)
-		else:
-			_ran = false
-			rig.drive("hurt/walk", clampf(v / WALKS, 0.5, 1.6), 0.3)
 	else:
 		_strode = false
-		_ran = false
-		rig.drive("idle_crouching" if low else "hurt/idle", 1.0, 0.36)
+		rig.drive("idle_crouching" if low else "limp/stand", 1.0, 0.36)
+	_strides()
 	# (a low roof: he gets his head under it)
 	_roof_t -= _dt
 	if _roof_t <= 0.0:
@@ -1041,8 +1048,55 @@ func _dresses(_dt: float) -> void:
 	rig.body.bows = _bows * 1.5 - _tips * TrooperRig.ease(_props)
 
 
+## His walks, or his runs: the one made for a speed next to this. They all begin
+## with the same step, so from one to another he is as far through it as he was.
+func _goes_along(v: float, dt: float) -> void:
+	_fades -= dt * rig._player.speed_scale      # (the player counts it so too)
+	var best := {}
+	var least := INF
+	for g: Dictionary in gaits("walk_low" if low else ""):
+		var off := absf(log(v / (float(g.speed) * rig.size())))
+		if g.clip == rig.playing():
+			off = -1.0 if _fades > 0.0 else off - 0.05
+		if off < least:
+			least = off
+			best = g
+	var pace := clampf(v / (float(best.speed) * rig.size()), 0.6, 1.3)
+	if rig.playing() == best.clip or rig.is_gesturing():
+		rig.drive(best.clip, pace, 0.25)
+		return
+	if _strode and rig.playing().begins_with("limp/"):
+		# (they go in step, so one fades into the other, and is let finish)
+		var on := rig.clip_phase()
+		rig._player.play(best.clip, FADES * pace)
+		rig._player.seek(on * float(best.secs), true)
+		rig.drive(best.clip, pace, 0.25)
+		_fades = FADES * pace
+	else:                            # (from where he stands the bad one goes first)
+		rig.drive_to(best.clip, SETS_OFF * float(best.secs), pace, 0.32)
+		_beat = SETS_OFF
+		_fades = 0.0
+
+
+const FADES := 0.18
+var _fades := 0.0
+const SETS_OFF := 0.68
+static var _gaits := {}
+
+## Those in assets/anims/limp.res, upright or down: [{clip, speed, right: when
+## his right boot lands (the left one does at 0), secs}].
+static func gaits(which: String) -> Array:
+	if _gaits.is_empty():
+		_gaits = {"": [], "walk_low": []}
+		var lib := TrooperRig.anim_lib("limp")
+		for n in lib.get_animation_list():
+			var a := lib.get_animation(n)
+			if a.has_meta("speed"):
+				_gaits["walk_low" if String(n).begins_with("walk_low") else ""].append({"clip": "limp/" + n, "speed": a.get_meta("speed"), "right": a.get_meta("right"), "secs": a.length})
+	return _gaits[which]
+
+
 var _strode := false
-var _ran := false
 var _roof := 2.2                 # metres over his boots
 var _roof_t := 0.0
 var _bows := 0.0
@@ -1360,7 +1414,7 @@ func _fires_one() -> void:
 		part._soon.append([part.clock + secs, func() -> void:
 			if d.alive():
 				part._strikes(to, way)
-				d.hit(to, way)])
+				d.hit(to, way, 1.0 if d is RunHunter else 2.0)])
 		return
 	# Past it, high or to a side.
 	var side := way.cross(Vector3.UP).normalized()
@@ -1596,7 +1650,7 @@ func _falls(push: Vector3) -> void:
 
 ## The ground for his fall: a wall is so high that nothing of him goes over it.
 func _floor(p: Vector2) -> float:
-	var y := land.lie(p.x, p.y)
+	var y := land.stands(p.x, p.y, pos.y)
 	return y if land.keep_out(p, 0.03, pos.y).distance_to(p) < 0.004 else y + 2.4
 
 
@@ -1630,14 +1684,15 @@ func _lies(dt: float) -> void:
 
 func _lies_back() -> void:
 	var flat := Vector3(1, 0, 1)
+	var high := rig.bone_pos("pelvis").y
 	var hips := rig.bone_pos("pelvis") * flat
 	var to := rig.bone_pos("head") * flat - hips
 	var fits := _room_to_lie(_flat(hips), atan2(to.x, to.z))
 	hips = Vector3(fits[0].x, 0.0, fits[0].y)
 	var a: float = fits[1]
 	var way := Vector3(sin(a), 0, cos(a))
-	hips.y = land.lie(hips.x, hips.z)
-	var slope := clampf(atan2(land.lie(hips.x + way.x * 0.6, hips.z + way.z * 0.6) - land.lie(hips.x - way.x * 0.6, hips.z - way.z * 0.6), 1.2), -0.5, 0.5)
+	hips.y = land.stands(hips.x, hips.z, high)
+	var slope := clampf(atan2(land.stands(hips.x + way.x * 0.6, hips.z + way.z * 0.6, hips.y) - land.stands(hips.x - way.x * 0.6, hips.z - way.z * 0.6, hips.y), 1.2), -0.5, 0.5)
 	var roll := rig.body.rolled(a)
 	_limp = {"at": hips, "head": a, "w": 0.0, "lift": LIES, "slope": slope, "sway": 0.0, "roll": roll, "roll0": roll, "legs": 0.0, "since": _down_t}
 	pos = hips
@@ -1786,7 +1841,7 @@ func _you_kneel(dt: float, to: float) -> void:
 	var p := _came.lerp(_spot, k)
 	w.pos.x = p.x
 	w.pos.z = p.y
-	w.pos.y = lerpf(w.pos.y, land.lie(p.x, p.y), 1.0 - exp(-10.0 * dt))
+	w.pos.y = lerpf(w.pos.y, land.stands(p.x, p.y, w.pos.y), 1.0 - exp(-10.0 * dt))
 	w.tall = lerpf(HubWalk.EYE, 1.0, k)
 	var at: Vector3 = rig.bone_pos("head").lerp(rig.bone_pos("chest"), 0.5) if mode == DEAD else (body.seen.get("head", pos) as Vector3).lerp(_clasp, 0.6)
 	var d := at - w.eye().origin
@@ -1853,7 +1908,7 @@ func _comes_up() -> void:
 	rig.gun_away = true
 	rig.position = pos
 	rig.rotation.y = yaw
-	rig.drive("hurt/idle", 1.0, 0.4)
+	rig.drive("limp/stand", 1.0, 0.4)
 	rig.gesture("rescue/pulled_up", 0.0, 1.25)
 	rig.body.comes_from(lay, 0.8)
 	_rises = 0.0
@@ -1937,7 +1992,7 @@ func _you_go_back(dt: float) -> void:
 	var k := TrooperRig.ease(1.0 - _kneel)
 	var w := part.walk
 	var p := _spot.lerp(_leave, 0.55 * k + 0.45 * TrooperRig.ease(_rises, PULLED - 0.2, BACKED))
-	w.pos = Vector3(p.x, lerpf(w.pos.y, land.lie(p.x, p.y), 1.0 - exp(-10.0 * dt)), p.y)
+	w.pos = Vector3(p.x, lerpf(w.pos.y, land.stands(p.x, p.y, w.pos.y), 1.0 - exp(-10.0 * dt)), p.y)
 	w.tall = lerpf(1.0, HubWalk.EYE, k)
 	var d := (body.seen.get("head", pos) as Vector3).lerp(_clasp, 0.6 * body.gives_w) - w.eye().origin
 	var soft := 1.0 - exp(-7.0 * dt)
@@ -1951,11 +2006,11 @@ func _on_his_feet() -> void:
 	rig.position = pos
 	var p := _comes_to()
 	yaw += rig.body.chest_yaw()
-	pos = Vector3(p.x, land.lie(p.x, p.y), p.y)
+	pos = Vector3(p.x, land.stands(p.x, p.y, pos.y), p.y)
 	rig.position = pos
 	rig.rotation.y = yaw
 	rig.end_gesture()
-	rig.drive("hurt/idle", 1.0, 0.0)
+	rig.drive("limp/stand", 1.0, 0.0)
 	rig.body.comes_from(lay, 0.6)
 	rig.gun_away = not armed
 	_rises = -1.0

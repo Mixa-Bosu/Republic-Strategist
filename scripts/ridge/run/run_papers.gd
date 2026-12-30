@@ -153,6 +153,7 @@ func _put_out(key: String, opts: Dictionary) -> Dictionary:
 		n.add_child(hinge)
 		hinge.add_child(s)
 		s.position.x = RunSheet.DOOR.x * 0.5
+		n.add_child(RunSheet.hooks())
 	elif hangs:
 		n.add_child(s)
 		var hole: Vector2 = RunPage.SHEETS[key].get("nail", Vector2(0.5, 0.03))
@@ -366,6 +367,8 @@ func sheet() -> RunSheet:
 
 ## His hands are free, his feet are on the ground (and not on a trap), and nobody is after him.
 func _free() -> bool:
+	if part.laden:
+		return false
 	if part.traps.any(func(tr: RunTrap) -> bool: return tr.mode == RunTrap.CLICKED):
 		return false
 	return not part.hands.busy() and not part.work.full() and part.walk._climb.is_empty() and not part.walk.air and not near_one()

@@ -191,11 +191,12 @@ func set_up(called := "ridge", w := ["night"]) -> void:
 	place.add_child(fx)
 	bits = VetDashFx.new().setup(place, cam)
 	place.add_child(bits)
-	var r := RidgeMen.make(place, "rook", {"gun": "dc15s", "set": "loco"})
+	var r := RidgeMen.make(place, "rook", {"gun": "dc15a", "set": "loco"})
 	man = RidgeTrenchMan.new()
 	man.setup(r, place, place.solids, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(START.x, 0, START.y)))
 	man.walk.circles = _around
 	man.on_step = _step
+	_room_for(RidgeLongRifle.in_hands_of(r))
 	for k: String in MATES:
 		with.append(RidgeTrenchMate.new().setup(self, k, MATES[k]))
 	sight = VetMainSight.new()
@@ -287,6 +288,22 @@ func _survey() -> void:
 				cells.append(x)
 		for x: int in cells:
 			chain.append(place.dug.mid(Vector2i(x, row)))
+
+
+## His rifle is as long as the trench is wide: what stands there to run it into.
+func _room_for(it: RidgeLongRifle) -> void:
+	if it == null:
+		return
+	it.men = _around
+	it.tops = RidgeLongRifle.Tops.new(place.view, Rect2(-32.6, RidgeTrenchDress.NORTH - 0.5, 6.4, RidgeTrenchDress.SOUTH - RidgeTrenchDress.NORTH + 1.0), _high)
+	for b: VetDashSolids.Box in place.solids.list:
+		if b.tag in ["table", "post"]:
+			it.tops.box(b.xf.origin, b.half * 2.0)
+		elif b.tag == "tarp":
+			it.tops.roof = b
+	for m: MeshInstance3D in place.radio.table.find_children("*", "MeshInstance3D", true, false):
+		var all := m.global_transform * m.get_aabb()
+		it.tops.box(all.get_center(), all.size)
 
 
 ## How high one stands there: the ground, or the boards down in the trench.
@@ -1173,9 +1190,9 @@ func _shoot() -> void:
 	heat += HEAT
 	man.shot()
 	var way := (to - from).normalized()
-	_muzzle(from, way, BLUE, 1.0)
+	_muzzle(from, way, BLUE, 1.2)
 	_glows(from + way * 0.5, BLUE, 0.34)
-	Sfx.play_from("blaster_clone", place, from, 1.0, 0.04)
+	Sfx.play_from("rifle_long", place, from, 0.5, 0.05)
 	if heat >= 1.0:
 		_too_hot()
 	bits.shake = maxf(bits.shake, 0.2)
@@ -1307,6 +1324,8 @@ func _last_look() -> void:
 	man.put(Transform3D(Basis(Vector3.UP, -PI * 0.5 + 0.25), Vector3(-29.95, 0, 0.62)))
 	man.turn_to = man.pos + Vector3(-5, 0, 1.0)
 	man.look = man.pos + Vector3(-6, 1.3, 1.5)
+	if man.rig.hold is RidgeLongRifle:
+		(man.rig.hold as RidgeLongRifle).at_ease = true
 	_last_t = 0.0
 	hud.fade_in(0.6)
 	_last_t = 0.001

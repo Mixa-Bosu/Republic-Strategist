@@ -222,7 +222,6 @@ func eyes(dt: float, _lamp: float) -> void:
 		return
 	if _fog[0] == 0.0:
 		_fog = [env.fog_depth_end, float(mist.mat.get_shader_parameter("thick"))]
-	var c := dug.tile(cam.global_position.x, cam.global_position.z)
-	_in = move_toward(_in, 1.0 if roofs.has(c) and in_trench(cam.global_position.x, cam.global_position.z) else 0.0, dt * 1.6)
+	_in = move_toward(_in, 1.0 if roofed(cam.global_position) else 0.0, dt * 1.6)
 	env.fog_depth_end = lerpf(_fog[0], _fog[0] * 2.6, _in)
 	mist.mat.set_shader_parameter("thick", lerpf(_fog[1], _fog[1] * 0.15, _in))

@@ -18,8 +18,8 @@ const READS_AT := Vector2(0.40, -1.98)        ## where he reads the paper by the
 const TRAY_AT := Vector2(0.62, -1.88)         ## and where he lays it down
 const ON_PHONE := Vector2(-1.02, 0.02)        ## and where he takes the handset
 const WAKES_AT := Vector2(2.24, 0.44)         ## the signalman, to shake the medic
-const IN_DOOR := Vector2(0.34, 2.40)          ## the medic, in the end
-const PACKS_AT := Vector2(2.24, 0.50)         ## ... and where he sees to his bag
+const IN_DOOR := Vector2(0.42, 2.40)          ## the medic, in the end
+const WAITS_AT := Vector2(2.26, 0.28)         ## ... and where he waits with his pack on
 const LEAN := 33.0                            ## degrees the captain is bent over the map
 const BENDS := 17.0                           ## ... and his head further than his eyes go, over what he holds
 const DOWN := ["paper", "tray"]
@@ -90,8 +90,8 @@ var _hand_t := 1.0
 var _dozes := 0.0
 var _dozes_to := 0.0
 var _seat := {}                          # who -> [seat, stands, seconds into it, up or down]
-var _strap: MeshInstance3D
-var _bag_on := 0.0                       # the strap over his shoulder, 0 to 1
+var _gets_ready := false
+var pack: RunPack                        ## the medic's, on the floor beside him until he gets up
 var _cord: MeshInstance3D
 var _rng := RandomNumberGenerator.new()
 
@@ -141,11 +141,9 @@ func _things() -> void:
 	things.pencil = Thing.new(pencil, _pencil_held)
 	things.handset = Thing.new(room.phone.phone, _at_ear.bind("line"))
 	(room.phone.phone as Node3D).top_level = true
-	var bag := RunDesk.bag(room, room)
-	things.bag = Thing.new(bag.node, func() -> Transform3D: return BAG_LIES)
-	_strap = _ribbon(bag.cloth)
 	_cord = _ribbon(LiveSet.worn(Color("17181a"), 0.5, 0.4, 0.7, 0.0, 0.0, true))
-	medic.rig.wear(false, false)
+	pack = RunPack.new(medic, Transform3D(Basis(Vector3.UP, deg_to_rad(84.0)) * Basis(Vector3.RIGHT, PACK_LEANS), PACK_STANDS))
+	room.add_child(pack)
 
 
 func _ribbon(mat: Material) -> MeshInstance3D:
@@ -159,7 +157,8 @@ func _ribbon(mat: Material) -> MeshInstance3D:
 	return n
 
 
-const BAG_LIES := Transform3D(Basis(Vector3(-0.2588, 0, 0.9659), Vector3(0, 1, 0), Vector3(-0.9659, 0, -0.2588)), Vector3(2.98, RunCommand.FLOOR + 0.442 + 0.125, 0.50))
+const PACK_STANDS := Vector3(2.628, RunCommand.FLOOR - 0.006, -0.45)     ## by his right foot,
+const PACK_LEANS := 0.166                     ## and with its straps against the crate (radians)
 
 func _start() -> void:
 	# the captain: bent over it, his left hand on the table, writing
@@ -231,8 +230,8 @@ func _point(what: String) -> Vector3:
 			return room.on_table(PENCIL_LIES.x, PENCIL_LIES.z)
 		"tray":
 			return room.tray.global_position
-		"bag":
-			return (things.bag as Thing).node.global_position + Vector3(0, 0.1, 0)
+		"pack":
+			return pack.global_position + Vector3(0, 0.35, 0)
 		"paper":
 			# (further from him than it is: what's right under his chin he wouldn't bend to)
 			return (things.paper as Thing).node.global_position + _way(captain, Vector3(0, 0, 0.20)) if things.has("paper") else Vector3.INF
@@ -320,9 +319,6 @@ func _posed(dt: float, who: String) -> void:
 		"line":
 			(things.handset as Thing).tick(dt)
 			_cord_hangs()
-		"medic":
-			(things.bag as Thing).tick(dt)
-			_strap_lies()
 		"epsilon":
 			if things.has("helmet"):
 				(things.helmet as Thing).tick(dt)
@@ -629,11 +625,13 @@ func medic_wakes() -> void:
 	medic.bow(9.0, 1.3)
 	after(0.9, func() -> void:
 		# (over his eyes with one hand)
-		medic.hand("r", _wipes, 0.6)
-		medic.hand("l", _on_knee.bind("l"), 0.8))
+		if not _gets_ready:
+			medic.hand("r", _wipes, 0.6)
+			medic.hand("l", _on_knee.bind("l"), 0.8))
 	after(2.3, func() -> void:
-		medic.hand("r", _on_knee.bind("r"), 0.7)
-		sees("medic", "rook"))
+		if not _gets_ready:
+			medic.hand("r", _on_knee.bind("r"), 0.7)
+			sees("medic", "rook"))
 
 
 func _wipes() -> Array:
@@ -647,131 +645,47 @@ func _on_knee(s: String) -> Array:
 	return [_own(medic, Vector3(k * 0.155, 0.615, 0.400)), _way(medic, Vector3(-k * 0.25, -0.22, 0.95)).normalized(), Vector3.DOWN, Vector3(k * 0.80, -0.30, -0.45), 0.25]
 
 
-## He gets up, and sees to his bag for as long as the talk goes on.
+## He takes his pack by a strap, gets up with it and swings it onto his back.
+## Then he is ready, and waits.
 func medic_gets_up() -> void:
-	medic.bow(0.0, 1.0)
-	medic.let_go("l", 0.6)
-	medic.let_go("r", 0.6)
-	_gets_up("medic", SEAT.crate)
-	after(1.7, func() -> void:
-		sees("medic", "bag")
-		medic.go([PACKS_AT], deg_to_rad(90.0)))
-	after(3.6, _packs)
+	_gets_ready = true
+	sees("medic", "pack")
+	medic.bow(30.0, 0.65)
+	medic.turn_bone("chest", Vector3(4.0, -12.0, 10.0), 0.65)
+	medic.hand("r", pack.held.bind("r"), 0.65, _way(medic, Vector3(-0.08, 0.02, 0.0)))
+	after(0.72, func() -> void:
+		pack.lifted()
+		_gets_up("medic", SEAT.crate)
+		medic.let_go("l", 0.6)
+		medic.bow(9.0, 0.9)
+		medic.turn_bone("chest", Vector3(0.0, 0.0, -5.0), 0.9)
+		Sfx.play_from("cloth_sit", room, pack.global_position, -8.0, 0.1, 1.2))
+	after(0.72 + 1.15, func() -> void:
+		sees("medic", "captain")
+		medic.bow(12.0, 0.55)
+		medic.turn_bone("chest", Vector3(0.0, 14.0, 0.0), 0.5))
+	after(0.72 + RunPack.ON_AT - 0.10, func() -> void:
+		medic.bow(5.0, 0.7)
+		medic.turn_bone("chest", Vector3.ZERO, 0.6)
+		medic.hand("l", pack.held.bind("l"), 0.75, _way(medic, Vector3(0.10, 0.0, -0.04)))
+		Sfx.play_from("armour_move", room, medic.at() + Vector3.UP * 1.2, -8.0, 0.1, 0.9))
+	after(0.72 + RunPack.PULLS, func() -> void:
+		medic.bow(0.0, 0.6)
+		Sfx.play_from("cloth_sit", room, medic.at() + Vector3.UP * 1.2, -12.0, 0.1, 1.5))
+	after(0.72 + RunPack.TIGHT + 0.20, func() -> void:
+		medic.let_go("l", 0.7)
+		medic.let_go("r", 0.8)
+		medic.go([WAITS_AT], atan2(AT_MAP.x - WAITS_AT.x, AT_MAP.y - WAITS_AT.y)))
 
 
-## Both hands at the bag on the crate.
-func _packs() -> void:
-	medic.bow(30.0, 0.9)
-	medic.hand("l", _in_bag.bind("l"), 0.9)
-	medic.hand("r", _in_bag.bind("r"), 0.9)
-	sees("medic", "bag")
-
-
-func _in_bag(s: String) -> Array:
-	var b := (things.bag as Thing).node.global_transform.orthonormalized()
-	var k := 1.0 if s == "l" else -1.0
-	# (its flap is towards him: his left is its right)
-	var at := b * Vector3(k * 0.105 * -1.0, 0.135 + 0.010 * sin(_t * 2.3 + k), 0.030 + 0.016 * sin(_t * 1.7 + k * 1.3))
-	return [at, _way(medic, Vector3(-k * 0.25, -0.55, 0.80)).normalized(), _way(medic, Vector3(-k * 0.55, -0.75, -0.30)).normalized(), Vector3(k * 0.85, -0.25, -0.40), 0.45]
-
-
-## His bag onto his shoulder, and to the door.
+## To the door, his pack on his back.
 func medic_to_door() -> void:
-	medic.hand("r", _bag_strap, 0.5)
-	medic.let_go("l", 0.6)
-	after(0.55, func() -> void:
-		(things.bag as Thing).goes(_bag_worn, 1.1, Vector3(0, 0.12, 0))
-		medic.bow(0.0, 1.0)
-		medic.hand("r", _strap_top, 0.9, Vector3(0, 0.1, 0))
-		Sfx.play_from("cloth_sit", room, medic.at(), -8.0, 0.1, 1.2))
-	after(0.75, func() -> void: _bag_on = 0.001)
-	after(1.35, func() -> void: medic.hand("l", _on_bag, 0.6, Vector3(0.06, 0.10, 0)))
-	after(1.7, func() -> void:
-		sees("medic", "door")
-		medic.go([Vector2(1.55, 0.62), Vector2(0.86, 1.25), IN_DOOR], deg_to_rad(155.0)))
+	sees("medic", "door")
+	after(0.6, func() -> void: medic.go([Vector2(1.55, 0.62), Vector2(0.86, 1.25), IN_DOOR], deg_to_rad(155.0)))
 
 
 func at_door() -> bool:
-	return _bag_on > 0.99 and not medic.busy() and medic.at().z > 1.9
-
-
-## Where the strap meets the bag, on its two ends.
-func _bag_ends() -> Array:
-	var b := (things.bag as Thing).node.global_transform
-	return [b * Vector3(-0.168, 0.085, 0.0), b * Vector3(0.168, 0.085, 0.0)]
-
-
-func _bag_strap() -> Array:
-	var b := (things.bag as Thing).node.global_transform
-	return [b * Vector3(0, 0.175, 0.0), _way(medic, Vector3(0.75, -0.25, 0.60)).normalized(), _way(medic, Vector3(0.10, -0.95, 0.25)).normalized(), Vector3(-0.85, -0.25, -0.40), 0.85]
-
-
-## At his left hip, a little behind it, its flap out from him.
-func _bag_worn() -> Transform3D:
-	var hip := medic.rig.bone_pos("pelvis")
-	var b := medic.rig.global_basis.orthonormalized()
-	var out := (b * Vector3(1.0, 0, -0.30)).normalized()
-	var lie := Basis(Vector3.UP.cross(out), Vector3.UP, out).orthonormalized()
-	return Transform3D(lie * Basis(Vector3.RIGHT, 0.10), hip + b * Vector3(0.262, -0.140, -0.080))
-
-
-## His left hand on top of it as it hangs there.
-func _on_bag() -> Array:
-	var b := (things.bag as Thing).node.global_transform.orthonormalized()
-	return [b * Vector3(-0.035, 0.146, 0.004), _way(medic, Vector3(0.16, -0.10, 0.98)).normalized(), (b.basis * Vector3(0.0, -1.0, -0.10)).normalized(), Vector3(0.50, -0.30, -0.80), 0.25]
-
-
-## His right hand on the strap, on his chest.
-func _strap_top() -> Array:
-	var c := medic.body.back
-	return [c * Vector3(-0.012, 1.352, 0.252), (c.basis * Vector3(0.66, 0.74, 0.02)).normalized(), (c.basis * Vector3(0.02, 0.0, -1.0)).normalized(), Vector3(-0.70, -0.70, 0.10), 0.62]
-
-
-## The strap: loose over the bag, up in his hand, or over his right shoulder.
-func _strap_lies() -> void:
-	if _bag_on > 0.0:
-		_bag_on = minf(1.0, _bag_on + 0.02)
-	var e := _bag_ends()
-	var b := (things.bag as Thing).node.global_transform
-	var c := medic.body.back
-	var over: Array = []
-	# (round his chest and his back: points on his armour as he stands in the model,
-	# and a little off it where he holds it)
-	for p: Array in [[Vector3(0.142, 1.170, 0.183), Vector3(0.5, 0.0, 0.87)], [Vector3(0.068, 1.262, 0.222), Vector3(0.2, 0.05, 1.0)], [Vector3(-0.012, 1.352, 0.238), Vector3(0.0, 0.2, 1.0)], [Vector3(-0.072, 1.432, 0.168), Vector3(-0.1, 0.6, 0.8)], [Vector3(-0.108, 1.532, 0.030), Vector3(-0.1, 1.0, 0.0)],
-			[Vector3(-0.112, 1.490, -0.062), Vector3(-0.1, 0.8, -0.6)], [Vector3(-0.090, 1.432, -0.112), Vector3(0.0, 0.4, -0.9)], [Vector3(-0.030, 1.362, -0.114), Vector3(0.0, 0.1, -1.0)], [Vector3(0.045, 1.282, -0.108), Vector3(0.1, 0.0, -1.0)], [Vector3(0.114, 1.168, -0.142), Vector3(0.35, 0.15, -0.92)]]:
-		over.append([c * (p[0] as Vector3), (c.basis * (p[1] as Vector3)).normalized()])
-	var n := over.size()
-	var loose: Array = []
-	for i in n:
-		var u := (i + 1) / (n + 1.0)
-		var k := sin(PI * u)
-		loose.append([b * Vector3(lerpf(-0.168, 0.168, u) * (1.0 + 0.10 * k), 0.085 + 0.060 * k, -0.075 * k), (b.basis * Vector3(0, 0.8, -0.6)).normalized()])
-	var w := TrooperRig.ease(_bag_on)
-	var pts := PackedVector3Array([e[0]])
-	var faces := PackedVector3Array([(b.basis * Vector3(-1, 0, 0)).normalized()])
-	# (worn, its near end goes up his front)
-	if _front_last(e, over):
-		over.reverse()
-	for i in n:
-		pts.append((loose[i][0] as Vector3).lerp(over[i][0], w))
-		faces.append((loose[i][1] as Vector3).lerp(over[i][1], w).normalized())
-	pts.append(e[1])
-	faces.append((b.basis * Vector3(1, 0, 0)).normalized())
-	RunDesk.strap(_strap, _smooth(pts), _smooth(faces), 0.034)
-
-
-## Is it the other end of the bag that is nearer his front?
-func _front_last(e: Array, over: Array) -> bool:
-	return (e[1] as Vector3).distance_to(over[0][0]) < (e[0] as Vector3).distance_to(over[0][0])
-
-
-static func _smooth(p: PackedVector3Array) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	for i in p.size() - 1:
-		for k in 4:
-			out.append(p[i].cubic_interpolate(p[i + 1], p[maxi(i - 1, 0)], p[mini(i + 2, p.size() - 1)], k / 4.0))
-	out.append(p[-1])
-	return out
+	return pack.on and not medic.busy() and medic.at().z > 1.9
 
 
 # ================================================================ the one at the sets

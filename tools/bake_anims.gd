@@ -76,7 +76,12 @@ const BLADE := {
 	"swing": ["melee:swing", false], "chop": ["melee:chop", false], "backhand": ["melee:backhand", false],
 	"leap": ["melee:leap", false], "block": ["melee:block", false], "cry": ["melee:battlecry", false],
 	"react_left": ["melee:react_left", false], "react_right": ["melee:react_right", false], "react_gut": ["melee:react_gut", false],
+	"kick": ["melee:kick2", false],
 }
+## How it gets round somebody with the sword up: the legs of its own steps
+## under the rest of its idle.
+const ROUND := {"step_left": "walk_left", "step_right": "walk_right", "step_back": "walk_backward"}
+const LEGS := ["Pelvis", "Thigh", "Calf", "Foot", "Toe"]
 const CLONE_MODEL := "res://assets/models/clone_unassigned.fbx"
 const DROID_MODELS := {"droid_b1": "res://assets/models/droid_b1.fbx", "droid_b2": "res://assets/models/droid_b2.fbx"}
 const FPS := 30.0
@@ -98,7 +103,33 @@ func _init() -> void:
 		_bake_droid(DROID_MODELS.droid_b1, "res://assets/anims/droid_walks.res", WALKS)
 	if only.is_empty() or only.has("blade"):
 		_bake_droid("res://assets/models/droid_commando.glb", "res://assets/anims/droid_blade.res", BLADE)
+		_steps_round("res://assets/anims/droid_blade.res", "res://assets/anims/droid_commando.res")
 	quit()
+
+
+func _steps_round(path: String, from: String) -> void:
+	var lib: AnimationLibrary = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	var steps: AnimationLibrary = load(from)
+	var idle := lib.get_animation("idle")
+	for clip: String in ROUND:
+		var a: Animation = steps.get_animation(ROUND[clip]).duplicate(true)
+		for i in range(a.get_track_count() - 1, -1, -1):
+			var bone := String(a.track_get_path(i).get_concatenated_subnames())
+			if LEGS.any(func(l: String) -> bool: return bone.contains(l)):
+				continue
+			a.remove_track(i)
+		for i in idle.get_track_count():
+			var bone := String(idle.track_get_path(i).get_concatenated_subnames())
+			if idle.track_get_type(i) != Animation.TYPE_ROTATION_3D or LEGS.any(func(l: String) -> bool: return bone.contains(l)):
+				continue
+			# (one round of the steps takes one breath of the idle)
+			var n := a.add_track(Animation.TYPE_ROTATION_3D)
+			a.track_set_path(n, idle.track_get_path(i))
+			for k in 13:
+				a.rotation_track_insert_key(n, a.length * k / 12.0, idle.rotation_track_interpolate(i, idle.length * k / 12.0))
+		a.loop_mode = Animation.LOOP_LINEAR
+		lib.add_animation(clip, a)
+	ResourceSaver.save(lib, path, ResourceSaver.FLAG_COMPRESS)
 
 
 static func _skeleton(n: Node) -> Skeleton3D:

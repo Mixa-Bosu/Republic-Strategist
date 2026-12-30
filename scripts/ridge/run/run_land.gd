@@ -22,6 +22,7 @@ var ways: RunWays
 var _ways_up: RunWays
 var bags := {}                   ## tile and side -> how high the bags stand there over the ground (_key)
 var roofs := {}                  ## tile -> [its under side, its top]
+var mounds: Array = []           ## earth on a roof or in a trench: [Rect2, how high it is at x, z (NAN: none there)]
 var ladders: Array = []          ## [{foot, out: Vector2 to the wall, top}]
 var in_open := false             ## they walk on the ground up there, not in the trenches
 var wall := BOARDS               ## how far a wall stands into its tile
@@ -142,9 +143,14 @@ func in_trench(x: float, z: float) -> bool:
 	return dug.has(dug.tile(x, z))
 
 
+## Down in one, not on a roof over it?
+func down_in(p: Vector3) -> bool:
+	return in_trench(p.x, p.z) and p.y < top(p.x, p.z) - 0.8
+
+
 ## Under something nobody sees through from above?
 func roofed(p: Vector3) -> bool:
-	return in_trench(p.x, p.z) and roofs.has(dug.tile(p.x, p.z))
+	return in_trench(p.x, p.z) and roofs.has(dug.tile(p.x, p.z)) and p.y < float(roofs[dug.tile(p.x, p.z)][0])
 
 
 ## How high one stands there.
@@ -152,6 +158,24 @@ func lie(x: float, z: float) -> float:
 	if _n == 0:
 		return land(x, z)
 	return deck(x, z) if in_trench(x, z) else top(x, z)
+
+
+## The same for somebody whose feet are at y: a roof carries him, and so does
+## the earth in a trench that has fallen in.
+func stands(x: float, z: float, y: float) -> float:
+	var h := lie(x, z)
+	for m: Array in mounds:
+		if (m[0] as Rect2).has_point(Vector2(x, z)):
+			var up := float((m[1] as Callable).call(x, z))
+			if up > h and y > up - RISES - 0.1:
+				h = up
+	return h
+
+
+## The ground for something in the air there: the roof it's over, or the boards
+## under it.
+func under(p: Vector3) -> float:
+	return lie(p.x, p.z) if roofed(p) else stands(p.x, p.z, p.y)
 
 
 ## How deep one stands in water there.
@@ -200,7 +224,7 @@ func earth(from: Vector3, way: Vector3, most: float) -> float:
 			if y < low:
 				var y1 := from.y + way.y * t
 				return t + (to - t) * clampf((y1 - low) / maxf(y1 - y, 0.0001), 0.0, 1.0)
-			if way.y > 0.0 and roofs.has(c) and y > float(roofs[c][0]):
+			if way.y > 0.0 and roofs.has(c) and y > float(roofs[c][0]) and from.y + way.y * t <= float(roofs[c][0]):
 				return maxf(t, (float(roofs[c][0]) - from.y) / way.y)
 			if way.y < 0.0 and roofs.has(c) and y < float(roofs[c][1]) and from.y + way.y * t > float(roofs[c][1]):
 				return (float(roofs[c][1]) - from.y) / way.y

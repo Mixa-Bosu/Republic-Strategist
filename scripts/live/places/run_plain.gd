@@ -211,7 +211,7 @@ func _line() -> void:
 ## The one who went out to mend it, and what he brought along.
 func _signaller(rubber: Material) -> void:
 	var p := CUT + Vector2(-0.75, 0.25)
-	dead.append(RunDead.put(self, 25, "second", Transform3D(Basis(Vector3.UP, 0.6), lies(p, -0.02)), 0.9))
+	dead.append(RunDead.put(self, 25, "hand", Transform3D(Basis(Vector3.UP, 0.6), lies(p, -0.02)), 0.9))
 	# the drum of new wire, on its side
 	var steel := worn(Color("3b3d33"), 0.5, 0.8, 0.6, 0.2, 0.0)
 	var reel := Node3D.new()

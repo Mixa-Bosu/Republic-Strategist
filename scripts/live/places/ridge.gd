@@ -667,6 +667,7 @@ void fragment() {
 
 func _mired(n: Node3D, foot: float, deep: float, much: float) -> void:
 	var m := CineKit.shader_mat(MIRED, {"mud": load("res://assets/ground/brown_mud_02_albedo.jpg"), "g": load(GRIME), "foot": foot, "deep": deep, "much": much})
+	m.render_priority = -110       # (under the fog)
 	for x: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		x.material_overlay = m
 

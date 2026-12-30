@@ -43,6 +43,7 @@ var _sunk := 0.0                 # how far his hips are let down for a boot that
 var _sunk_v := 0.0
 var trails := FAR                ## as far as he lets one be left behind (SoiMan: less)
 var brace := 0.0                 ## how far he bends his knees for what he is about to fire (metres)
+var sure := false                ## his clip's own feet stay where they are on the ground: one that goes on, even slowly, has left it
 var shove := Vector3.ZERO        ## how far what he fires pushes him off his middle, his boots staying where they are (metres, in the world)
 static var _stands := {}         # clip -> {"l"/"r": where that foot is in it (the rig's space)}
 
@@ -226,7 +227,7 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 		elif it.down:
 			it.held = it.low >= DOWN * k       # (standing, it is he who lifts it)
 		# (as fast as he is or faster: it swings past the other, however low)
-		var swings := goes and _going > 1.0 and minf((fx.origin - it.clip).dot(gone_by), (tx - it.clip_toe).dot(gone_by)) > gone_by.length_squared() * 0.75
+		var swings := goes and _going > (0.2 if sure else 1.0) and minf((fx.origin - it.clip).dot(gone_by), (tx - it.clip_toe).dot(gone_by)) > gone_by.length_squared() * (0.2 if sure else 0.75)
 		it.down = mine and it.step < 0.0 and not swings and (it.held or it.low < (UP if it.down else DOWN) * k)
 		var off0 := it.off
 		var turn0 := it.turn

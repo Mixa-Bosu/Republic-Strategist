@@ -25,6 +25,8 @@ const MUSIC := "hunted"          ## while there's a fight
 const MUSIC_DB := -13.0
 const PIT := Vector2i(31, 4)     ## behind the back wall: the way to the command dugout
 const AFTER := 5.0               ## seconds it goes on when the last of them is down
+const CLOSE := 5.5               ## metres: so near the marching droids see who stands there
+const ANGRY := 6.0               ## seconds they fire after a shot of his
 
 var ruin: RunRuin
 var army: RunArmy
@@ -38,7 +40,7 @@ var _in := false
 var _way_out := {}               # the ladder, once it leans on the back wall
 var _bowl := {}                  # the pit's own
 var _barred := true
-var _lit := 0.0
+var _angry := -INF               # until then they fire at him
 var _lamps_at := INF
 var _hat: Node3D
 var _heard := {}
@@ -67,8 +69,8 @@ func _task_now() -> String:
 	if not past("ladders"):
 		return "Search the trench"
 	if not crossed:
-		return "Cross to command"
-	return "Reach the mine" if RunStory.get_of("map", false) else "Find another way"
+		return "Cross to command" if not _way_out.is_empty() else "Move ladder four"
+	return "Reach the mine" if RunStory.get_of("map", false) else "Find a map"
 
 
 func _enters(at: String) -> void:
@@ -120,10 +122,8 @@ func _enters(at: String) -> void:
 		after(1.6, func() -> void: say("rook", "This wasn't here when we came up."))
 	elif not past("ladders"):
 		goal("Search the trench" if not past("order") else "Cross to command")
-	elif not crossed:
-		goal("Cross to command")
 	else:
-		goal("Find another way" if not RunStory.get_of("map", false) else "Reach the mine")
+		goal(_task_now())
 		if RunStory.get_of("map", false):
 			after(3.0, _last_ones)
 	if past("ladders") and not crossed:
@@ -132,7 +132,7 @@ func _enters(at: String) -> void:
 
 
 func _in_the_pit() -> bool:
-	return not walk.held and place.in_trench(walk.pos.x, walk.pos.z)
+	return not walk.held and place.down_in(walk.pos)
 
 
 # ================================================================ what lies about
@@ -144,8 +144,7 @@ func _pages() -> void:
 	papers.lay("last", ruin.spots.log, {"bare": true})
 	papers.lay("list", ruin.spots.list)
 	papers.lay("map", ruin.spots.map, {"bare": true})
-	var door: Transform3D = ruin.on_floor(Vector2i(41, -2), Vector2(-0.78, 0.0), 90.0)
-	papers.lay("door", door, {"open": -76.0})
+	papers.lay("door", ruin.spots.door, {"open": -80.0})
 	if not papers.read.is_connected(_has_read):
 		papers.read.connect(_has_read)
 		papers.shut.connect(_put_away)
@@ -175,31 +174,19 @@ func _men() -> void:
 	for f: Array in FEELS:
 		var i: int = f[0]
 		var r := ruin.dead[i]
-		var neck := r.bone_pos("neck")
 		var gone := {}
-		var u := use(neck, "Check him", _feels.bind(i, String(f[1]), gone), func() -> bool: return gone.is_empty() and not _heard.has(i), 1.7)
+		var u := use(RunDead.pulse(r, r.global_position).at, "Check him", _feels.bind(i, String(f[1]), gone), func() -> bool: return gone.is_empty() and not _heard.has(i), 1.7)
 		u["who"] = i
 
 
 ## Two fingers under the edge of the helmet.
 func _feels(i: int, words: String, gone: Dictionary) -> void:
 	gone["yes"] = true
-	_heard[i] = true
-	var r := ruin.dead[i]
-	var neck := r.bone_pos("neck")
-	var head := r.bone_pos("head")
-	var from := (walk.pos - neck) * Vector3(1, 0, 1)
-	from = from.normalized() * 0.62 if from.length() > 0.1 else Vector3(-0.62, 0, 0)
-	var way := (neck - (neck + from + Vector3.UP * 0.55)).normalized()
-	var over := (head - neck).normalized()
-	work.at_it({"at": neck, "stand": neck + from, "tall": 0.62, "secs": 1.9,
-		"hands": func(side: String, k: float) -> Array:
-			if side == "l":
-				return []
-			return [neck + from.normalized() * 0.085 + Vector3.UP * (0.09 - 0.02 * smoothstep(0.0, 0.3, k)), (way + over * 0.25).normalized(), Vector3.DOWN, 0.18],
-		"then": func() -> void:
-			if words != "":
-				say("rook", words)})
+	work.feels_for(ruin.dead[i], func() -> void:
+		_heard[i] = true
+		if words != "":
+			say("rook", words),
+		func() -> void: gone.clear())
 
 
 func _doors() -> void:
@@ -211,7 +198,7 @@ func _clears() -> void:
 	var at := ruin.barrier.position
 	ruin.solids.drop("barrier")
 	Sfx.play_from("wood_creak", place, at, 0.0, 0.08)
-	work.at_it({"at": at + Vector3.UP * 0.55, "secs": 1.5,
+	work.at_it({"at": at + Vector3.UP * 0.55, "secs": 1.5, "sure": true,
 		"hands": func(side: String, k: float) -> Array:
 			var s := 1.0 if side == "r" else -1.0
 			var x := ruin.barrier_at(TrooperRig.ease(k))
@@ -327,8 +314,11 @@ func _commandos() -> void:
 		s.saw(you.head()))
 	s.done.connect(func() -> void:
 		mark("ladders")
-		goal("Cross to command")
-		_offers_ladder())
+		_offers_ladder()
+		after(2.5, func() -> void:
+			say("rook", "They'll have the front covered. I need a way out the back.")
+			say("rook", "One of these ladders will do.")
+			goal(_task_now())))
 
 
 ## Six over the back of the trench, once he has seen the map.
@@ -385,6 +375,9 @@ func _takes() -> void:
 		"then": func() -> void:
 			carries = true
 			laden = true
+			after(6.5 if mate != null and mate.here() else 0.6, func() -> void:
+				if carries and once("back wall"):
+					say("rook", "Now the back wall."))
 			_carry_k = 0.0
 			_carry_from = n.global_transform
 			work.lends(_on_rails.bind(n))
@@ -425,12 +418,13 @@ func _leans_it() -> void:
 	var from := n.global_transform
 	var to := _at_the_back()
 	var stand := to.origin + Vector3(0.75, 0, 0)
-	work.at_it({"at": to * Vector3(0, 1.25, 0), "stand": stand, "secs": 0.8, "hands": _on_rails.bind(n),
+	work.at_it({"at": to * Vector3(0, 1.25, 0), "stand": stand, "secs": 0.8, "sure": true, "hands": _on_rails.bind(n),
 		"each": func(k: float) -> void: n.global_transform = from.interpolate_with(to, TrooperRig.ease(k)),
 		"then": func() -> void:
 			n.global_transform = to
 			Sfx.play_from("boots_land", place, to.origin, -4.0, 0.1, 0.7)
-			_ladder_four(1)})
+			_ladder_four(1)
+			goal(_task_now())})
 
 
 func _climbs_out() -> void:
@@ -476,7 +470,8 @@ func _all_of_them() -> void:
 	_lamps_at = clock + 1.6
 	after(3.4, func() -> void: say("rook", "They're going for command."))
 	after(6.0, func() -> void:
-		goal("Find another way")
+		say("rook", "I need another way round. Somebody here had a map.")
+		goal(_task_now())
 		_note("another way"))
 
 
@@ -499,20 +494,29 @@ func _on_the_plain(dt: float) -> void:
 		if army.visible:
 			army.tick(dt, you.head())
 			army.lamps(smoothstep(_lamps_at, _lamps_at + 1.2, clock) if crossed else 0.0)
-		# Whoever stands up out there, or goes to them, is seen.
-		var up_there: bool = not place.in_trench(p.x, p.z) and walk.tall > 1.2 and not RunStory.get_of("map", false)
-		var near := p.x < hole.x - 2.6 or up_there and far > 3.0 and clock - _lit > 0.0 and p.x < 14.0
-		_lit = 0.0
-		if near and not busy():
+		# They march on, whoever watches them, till he fires or stands right beside them.
+		# (with the map in his pocket he has others to fire at, and they are past)
+		if you.noise > 20.0 and not RunStory.get_of("map", false):
+			_angry = clock + ANGRY
+		var by := army.nearest(p)
+		if (clock < _angry or not _in_a_hole() and by != Vector3.INF and by.distance_to(p) < CLOSE) and not busy():
 			_seen_t += dt
 			if _seen_t > 0.9:
-				_seen_t = 0.45
+				_seen_t = 0.35
 				_shot_at()
 		else:
 			_seen_t = maxf(0.0, _seen_t - dt)
+			if _seen_t == 0.0:
+				_wide = 2
+
+
+func _in_a_hole() -> bool:
+	var p := walk.pos
+	return place.down_in(p) or p.y < place.bare(p.x, p.z) - 0.45
 
 
 var _seen_t := 0.0
+var _wide := 2                   # so many of their shots go past him first: time to get down
 
 func _shot_at() -> void:
 	var from := army.nearest(walk.pos) if army != null else Vector3.INF
@@ -520,9 +524,20 @@ func _shot_at() -> void:
 		return
 	from += Vector3.UP * 1.35
 	var to := you.chest()
+	if not place.sees(from, to):
+		to = you.head()
+		if not place.sees(from, to):
+			return
+	var goes_by := _wide > 0
+	if goes_by:
+		_wide -= 1
+		var way := (to - from).normalized()
+		to += way.cross(Vector3.UP).normalized() * (0.8 if _wide else -0.6) + Vector3.UP * 0.35 + way * 14.0
 	_muzzle(from, (to - from).normalized(), RED)
 	Sfx.play_from("blaster_light", place, from, 0.0, 0.05)
 	var secs := _bolt(from, to, RED, "air")
+	if goes_by:
+		return
 	_soon.append([clock + secs, func() -> void:
 		if not busy():
 			_hit((to - from).normalized(), HURT)])
@@ -532,8 +547,8 @@ func _shot_at() -> void:
 
 func _runs(dt: float) -> void:
 	var c: Vector2i = place.dug.tile(walk.pos.x, walk.pos.z)
-	var in_it: bool = place.in_trench(walk.pos.x, walk.pos.z)
-	if not _in and in_it and walk.pos.y < place.top(walk.pos.x, walk.pos.z) - 1.0:
+	var in_it: bool = place.down_in(walk.pos)
+	if not _in and in_it:
 		_in = true
 		goal("Search the trench")
 		mark("in")
@@ -551,9 +566,19 @@ func _runs(dt: float) -> void:
 		_on_the_plain(dt)
 	if crossed and at_mark == "ladders" and in_it and c == PIT:
 		mark("plain")
-	if crossed and RunStory.get_of("map", false) and in_it and c.x == 30 and c.y <= -7 and once("mine"):
-		_goes_down()
+	if in_it and c.x == 30 and c.y <= -7:
+		if crossed and RunStory.get_of("map", false):
+			if once("mine"):
+				_goes_down()
+		elif clock > _stops_at:
+			_stops_at = clock + 12.0
+			say("rook", "Not without knowing where it goes.")
+			if crossed:
+				goal(_task_now())
+				after(4.0, func() -> void: say("rook", "They'd have a map in the command dugout."))
 
+
+var _stops_at := 0.0
 
 ## Their gunship crosses the trench while there's nobody in it but the dead.
 func _flies_over() -> void:
@@ -603,7 +628,7 @@ func _shouts() -> void:
 func _hints() -> void:
 	if not _in and not _shouted and walk.pos.x < 41.5 and clock > 4.0:
 		hud.prompt("E", "Shout")
-	elif crossed and army != null and not walk.low and place.lie(walk.pos.x, walk.pos.z) > -1.2 and at_mark == "ladders":
+	elif crossed and army != null and not walk.low and place.stands(walk.pos.x, walk.pos.z, walk.pos.y) > -1.2 and at_mark == "ladders":
 		hud.prompt("Space", "Get down")
 	elif not _leaned and _said.has("heard pile") and squads.has("pile") and (squads.pile as RunSquad).asleep:
 		_leaned = absf(walk.lean) > 0.4

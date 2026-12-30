@@ -271,7 +271,7 @@ func _guns_begin() -> void:
 		staff.sees("medic", "slit"))
 	after(11.0, func() -> void:
 		staff.sees("sets", "set")
-		staff.sees("medic", "bag"))
+		staff.sees("medic", "captain"))
 	if staff.epsilon != null:
 		staff.sees("epsilon", "slit")
 		after(8.0, staff.epsilon_sleeps)

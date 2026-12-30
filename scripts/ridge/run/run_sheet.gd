@@ -369,6 +369,19 @@ func _door() -> void:
 	VetKit.box(self, Vector3(0.018, 0.058, 0.016), Vector3(0.408, 0.615, 0.024), iron)
 
 
+## What it hangs on: two pins with their plates on the post.
+static func hooks() -> Node3D:
+	var n := Node3D.new()
+	var iron := VetKit.worn(Color("3b332d"), 0.35, 1.0, 0.7, 0.55, 0.0)
+	for y: float in [0.34, 1.77]:
+		VetKit.rod(n, Vector3(-0.498, y - 0.075, 0.014), Vector3(-0.498, y + 0.050, 0.014), 0.0065, iron)
+		VetKit.box(n, Vector3(0.085, 0.016, 0.016), Vector3(-0.538, y - 0.064, 0.014), iron)
+		VetKit.box(n, Vector3(0.010, 0.150, 0.046), Vector3(-0.566, y - 0.064, 0.014), iron)
+		for b: float in [-0.115, -0.013]:
+			VetKit.ball(n, Vector3(-0.560, y + b, 0.014), 0.0075, iron, 10)
+	return n
+
+
 # ================================================================ what they lie on
 
 ## A seed from there on for a plank that isn't bent: a page has to lie on it, or words run over it.

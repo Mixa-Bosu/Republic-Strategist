@@ -15,6 +15,7 @@ var lights := Vector3.ZERO
 var secs := SECS
 var strong := 1.0                ## how much of the fog behind them lights up
 var light := 0.0
+var now := Vector3.ZERO           ## where it is by now
 var up := false                  ## it has been sent up
 var _t := -1.0
 var _node: Node3D
@@ -62,7 +63,7 @@ func tick(dt: float) -> void:
 	var k := smoothstep(0.3, 1.3, _t) * (1.0 - smoothstep(secs - 4.0, secs, _t))
 	light = k
 	k *= 0.90 + 0.07 * sin(_t * 23.0) + 0.05 * sin(_t * 41.0 + 1.0)
-	var now := at + Vector3(sin(_t * 0.5), 2.0 * smoothstep(0.0, 1.0, _t) - 0.22 * _t, _t * 0.12 + 0.8 * sin(_t * 0.37))
+	now = at + Vector3(sin(_t * 0.5), 2.0 * smoothstep(0.0, 1.0, _t) - 0.22 * _t, _t * 0.12 + 0.8 * sin(_t * 0.37))
 	_node.position = now
 	for m: MeshInstance3D in _node.find_children("*", "MeshInstance3D", false, false):
 		(m.material_override as StandardMaterial3D).albedo_color.a = k * float(m.get_meta("k"))

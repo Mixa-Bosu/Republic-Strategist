@@ -37,24 +37,37 @@ const ROUNDS := [
 ## [kind, x, z, which way he looks]. It goes up once he is so far out.
 const WAIT := [["b1", 88.0, -15.2, 268.0], ["b1", 90.4, -11.6, 274.0], ["b1", 87.6, -7.0, 262.0], ["b2", 90.0, -4.4, 270.0], ["b1", 89.0, 0.4, 281.0], ["b1", 91.5, 3.2, 265.0], ["b1", 88.4, 8.0, 272.0], ["b2", 91.0, 13.0, 268.0],
 	["b1", 97.0, -13.0, 270.0], ["b2", 99.0, -7.8, 266.0], ["b1", 98.2, -1.8, 275.0], ["b1", 100.0, 1.6, 268.0], ["b1", 97.4, 6.4, 271.0], ["b1", 99.5, 11.0, 264.0]]
-## Dark shapes, no more, and nothing of them down where the fog lies: it would
-## swallow a droid at that distance.
-const SHAPE := "
+## They are drawn over the fog, which would swallow a droid at that distance: lit
+## by the flare over them and a little by the sky, and `k` thins them out into it.
+const STANDS := "
 shader_type spatial;
 render_mode unshaded, depth_draw_always, fog_disabled, shadows_disabled;
-uniform vec3 col = vec3(0.045, 0.062, 0.090);
+uniform sampler2D skin : source_color, hint_default_white, filter_linear_mipmap;
+uniform vec4 tone : source_color = vec4(1.0);
+uniform vec3 fire = vec3(0.0);
+uniform vec3 glare : source_color = vec3(0.80, 0.90, 1.0);
+uniform vec3 sky : source_color = vec3(0.36, 0.45, 0.58);
 uniform float k = 0.0;
 uniform float foot = 0.0;
-varying float high;
+varying vec3 at;
+varying vec3 way;
 void vertex() {
-	high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	way = mat3(MODEL_MATRIX) * NORMAL;
 }
 void fragment() {
-	ALBEDO = col;
-	ALPHA = k * smoothstep(foot + 0.05, foot + 1.25, high);
+	vec3 n = normalize(way) * (FRONT_FACING ? 1.0 : -1.0);
+	vec3 l = normalize(fire - at);
+	vec3 eye = normalize(CAMERA_POSITION_WORLD - at);
+	float falls = max(dot(n, l) * 0.8 + 0.2, 0.0);
+	float edge = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 2.5) * smoothstep(-0.2, 0.6, dot(n, l));
+	float shine = pow(max(dot(n, normalize(l + eye)), 0.0), 24.0);
+	vec3 c = texture(skin, UV).rgb * tone.rgb;
+	ALBEDO = c * (sky * (0.62 + 0.38 * n.y) + glare * falls * 1.5) + glare * (edge * 0.22 + shine * 0.14);
+	ALPHA = k * smoothstep(foot - 0.05, foot + 0.95, at.y);
 }
 "
-const FLARE := Vector3(100.0, 11.5, -2.0)
+const FLARE := Vector3(92.0, 11.0, -2.0)
 const FLARE_FROM := 61.4         ## metres east
 const FLARE_SECS := 14.0
 const LIT := 1.32                ## as much further a sentry sees a man who stands in its light
@@ -85,6 +98,7 @@ var _caught := false
 var _grace := 2.5                # seconds nobody sees him yet, after a start
 var _rings: SoiEyes
 var _look := {}
+var _out: Array = []              # him climbing out: seen from where, at what, and the same once he is up there
 var _said := {}
 var _phone_with := Callable()    # where the handset is, every frame
 var _lit := 1.0                  # the lamp on Hole Three's telephone
@@ -372,15 +386,30 @@ func _droids() -> void:
 		place.add_child(d)
 		d.position = Vector3(e[1], _ground(Vector2(e[1], e[2])), e[2])
 		d.rotation.y = deg_to_rad(e[3])
-		var shape := CineKit.shader_mat(SHAPE, {"foot": d.position.y})
-		shape.render_priority = 20
-		_shapes.append(shape)
-		for m: MeshInstance3D in d.find_children("*", "MeshInstance3D", true, false):
-			m.material_override = shape
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_shapes.append_array(_stands_there(d))
 		d.visible = false
 		d.process_mode = Node.PROCESS_MODE_DISABLED
 		_wait.append(d)
+
+
+func _stands_there(d: DroidRig) -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = []
+	for m: MeshInstance3D in d.find_children("*", "MeshInstance3D", true, false):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if m.mesh == null:
+			continue
+		for i in m.mesh.get_surface_count():
+			var own := m.get_active_material(i) as BaseMaterial3D
+			var mat := CineKit.shader_mat(STANDS, {"foot": d.position.y})
+			mat.render_priority = 20
+			mat.set_meta("x", d.position.x)
+			if own != null:
+				mat.set_shader_parameter("skin", own.albedo_texture)
+				mat.set_shader_parameter("tone", own.albedo_color)
+			m.set_surface_override_material(i, mat)
+			out.append(mat)
+		m.material_override = null
+	return out
 
 
 ## All at once it's light, and there they are. A man goes down where he stands.
@@ -398,8 +427,10 @@ func _flares(dt: float) -> void:
 		return
 	flare.tick(dt)
 	var k := flare.light
+	for m in _shapes:
+		m.set_shader_parameter("k", k * (0.64 if float(m.get_meta("x")) < 95.0 else 0.36))
+		m.set_shader_parameter("fire", flare.now)
 	for i in _wait.size():
-		_shapes[i].set_shader_parameter("k", k * (0.52 if (WAIT[i][1] as float) < 95.0 else 0.27))
 		_wait[i].visible = k > 0.03
 		if k > 0.02:             # (they don't move)
 			_wait[i].process_mode = Node.PROCESS_MODE_DISABLED
@@ -410,9 +441,10 @@ func _flares(dt: float) -> void:
 ## Out with it, whatever is going on.
 func _dark_again() -> void:
 	flare.burns_out()
-	for i in _wait.size():
-		_shapes[i].set_shader_parameter("k", 0.0)
-		_wait[i].visible = false
+	for m in _shapes:
+		m.set_shader_parameter("k", 0.0)
+	for d in _wait:
+		d.visible = false
 	for w in watches:
 		w.far = SEE
 
@@ -567,7 +599,9 @@ func _climbs() -> void:
 	_said["climbs"] = true
 	var l: Vector3 = place.ladder
 	# (from out there: his hands, his helmet, and the light behind him)
-	look_from(Vector3(l.x + 3.0, place.lie(l.x + 3.0, l.z - 0.9) + 0.42, l.z - 1.0), Vector3(l.x + 0.2, l.y + 1.75, l.z + 0.15), 42.0, 1.3)
+	_out = [Vector3(l.x + 3.0, place.lie(l.x + 3.0, l.z - 0.9) + 0.42, l.z - 1.0), Vector3(l.x + 0.2, l.y + 1.75, l.z + 0.15),
+		Vector3(l.x + 2.8, place.lie(l.x + 2.8, l.z - 3.0) + 0.90, l.z - 3.0), Vector3(l.x + 1.45, l.y + 2.02, l.z)]
+	look_from(_out[0], _out[1], 42.0, 1.3)
 	you.rise = 1.0
 	you.climb({"at": l, "out": Vector3(-1, 0, 0), "top": 3, "done": func() -> void:
 		place.walls[-1][1] = 28.35
@@ -576,8 +610,19 @@ func _climbs() -> void:
 		busy = false
 		eye.yaw = -PI * 0.5 - 0.1
 		back(1.4)
-		hud.goal(GOALS[0])
-		_hint = 7.0})
+		_hint = 7.0
+		# (what there is to do, once one is behind him again)
+		await _secs(1.4)
+		hud.goal(GOALS[0])})
+
+
+## As he comes up it goes round to his side, and keeps him in the middle.
+func _camera(dt: float) -> void:
+	if you.over != null and not _shot.is_empty():
+		var k := TrooperRig.ease(you.over.t, 1.5, RidgeOver.LONG)
+		_shot["at"] = (_out[0] as Vector3).lerp(_out[2], k)
+		_shot["look"] = (_out[1] as Vector3).lerp(_out[3], k)
+	super(dt)
 
 
 # ================================================================ every frame

@@ -64,7 +64,7 @@ const ANIM_LIBS := {"hub": "res://assets/anims/hub.res", "loco": "res://assets/a
 	"act": "res://assets/anims/act.res", "melee": "res://assets/anims/melee.res", "walk": "res://assets/anims/walk.res",
 	"fight": "res://assets/anims/fight.res", "rescue": "res://assets/anims/rescue.res", "life": "res://assets/anims/life.res",
 	"stride": "res://assets/anims/stride.res", "board": "res://assets/anims/board.res",
-	"shuttle": "res://assets/anims/shuttle.res", "run": "res://assets/anims/run.res", "guns": "res://assets/anims/guns.res", "title": "res://assets/anims/title.res",
+	"shuttle": "res://assets/anims/shuttle.res", "run": "res://assets/anims/run.res", "guns": "res://assets/anims/guns.res", "title": "res://assets/anims/title.res", "limp": "res://assets/anims/limp.res",
 	"brief_minks": "res://assets/anims/brief_minks.res", "brief_you": "res://assets/anims/brief_you.res", "brief_one": "res://assets/anims/brief_one.res", "brief_two": "res://assets/anims/brief_two.res"}
 const LOCO_FOR := {IDLE: "idle", RUN: "run_forward", WALK: "walk_forward", AIM: "idle_aiming",
 	CROUCH: "idle_crouching", CROUCH_AIM: "idle_crouching_aiming"}
@@ -83,7 +83,8 @@ static var _libs := {}
 ## the moves hardly anybody recorded, worked out by hand for the cutscenes:
 ## tools/bake_moves.gd, and CineMoves for what goes with them. "guns" is every
 ## other gun than the carbine off the wall: tools/bake_guns.gd. "title" is the
-## same for the people on the title's hologram, and only they have it: `libs`.)
+## same for the people on the title's hologram, and only they have it: `libs`.
+## So it is with "limp", PTE Epsilon's steps on a bad leg: tools/bake_limp.gd.)
 const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride", "board", "shuttle", "run", "guns"]
 ## The free clips that keep a rifle in both hands. In the others it hangs.
 const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle", "board/leap", "board/leap_2", "board/leap_in",
@@ -2622,6 +2623,21 @@ func _shoulders() -> Vector3:
 	return tube._mid if tube != null else (hold._mid if hold != null and hold._mid != Vector3.ZERO else Vector3(0, 0.1, 0))
 
 
+## The same for a man whose rifle has no GunHold: measured on his bones. (The
+## strap goes over him there; how the rifle lies was measured from the other.)
+func _between_shoulders() -> Vector3:
+	if tube != null or hold != null and hold._mid != Vector3.ZERO or not _bone.has("l_upper"):
+		return _shoulders()
+	if _mid_of == Vector3.ZERO:
+		var to_rig := global_transform.affine_inverse() * _sk.global_transform
+		var at := func(bone: String) -> Vector3: return to_rig * _sk.get_bone_global_rest(_bone[bone]).origin
+		_mid_of = (at.call("l_upper") + at.call("r_upper")) * 0.5 - at.call("chest")
+	return _mid_of
+
+
+var _mid_of := Vector3.ZERO
+
+
 ## What his rifle lies on: his back, or what he wears there.
 func _on_his_back() -> String:
 	if _wears == "" or _wears_of != outfit:
@@ -2857,7 +2873,7 @@ func _cross_strap(to_rig: Transform3D) -> void:
 		return
 	var c := chest()
 	var k := size()
-	var o := c.origin + c.basis * _shoulders()
+	var o := c.origin + c.basis * _between_shoulders()
 	var on: Array = SLUNG_BY.get(gun, SLUNG_BY[""])
 	var butt := _gun.transform * ((on[0] as Vector3) * k)
 	var front := _gun.transform * ((on[1] as Vector3) * k)

@@ -29,7 +29,7 @@ var gives_w := 0.0
 var lying := 0.0                 ## 1: on his back, that hand on his side
 var looks := Vector3.INF         ## ... and what he looks at from there (in the world)
 var seen := {}                   ## where these of him were drawn last (in the world)
-const SEEN := ["head", "chest", "r_upper", "l_upper", "l_fore", "l_foot", "r_foot"]
+const SEEN := ["head", "chest", "r_upper", "l_upper", "l_fore", "l_hand", "l_foot", "r_foot"]
 var _lying := 0.0
 var _look := Vector2.ZERO        # how far his head has gone round, and up
 var _t := 0.0
@@ -56,11 +56,68 @@ func dusty() -> void:
 
 
 var _wraps: Array[MeshInstance3D] = []
+var _dressing: ArrayMesh         # all of the one on his arm
 
 ## Has anybody tied up that arm yet, and hung it round his neck?
 func wrapped(arm: bool, strap: bool) -> void:
 	_wraps[0].visible = arm
 	_wraps[1].visible = strap
+	if arm and _dressing != null:
+		_wraps[0].mesh = _dressing
+
+
+## Where that dressing goes: its middle, and the way from his elbow to his hand
+## (in the world).
+func sore() -> Transform3D:
+	var up := bone_at("l_hand") - bone_at("l_fore")
+	return Transform3D(Basis(Quaternion(Vector3.UP, up.normalized())), bone_at("l_fore") + up * 0.56)
+
+
+func bone_at(b: String) -> Vector3:
+	return seen.get(b, rig.bone_pos(b))
+
+
+## The dressing as far as it has gone round, 0 to 1. Returns where the end of it
+## is; with a hand to hold the roll the strip runs on to there.
+func winding(k: float, roll := Vector3.INF) -> Vector3:
+	const ROW := 5
+	var strip := _wraps[0]
+	if _dressing == null:
+		_dressing = strip.mesh
+	strip.visible = k > 0.0
+	var all := _dressing.surface_get_arrays(0)
+	var pts: PackedVector3Array = all[Mesh.ARRAY_VERTEX]
+	var rows := pts.size() / ROW
+	var last := clampi(roundi(k * (rows - 1)), 1, rows - 1)
+	var x := strip.global_transform
+	if k > 0.0:
+		var from := last * ROW
+		var hold := x.affine_inverse() * roll if roll != Vector3.INF else pts[from + 2]
+		var into := []
+		into.resize(Mesh.ARRAY_MAX)
+		for i in all.size():
+			if i == Mesh.ARRAY_INDEX or all[i] == null:
+				continue
+			var each := 4 if i == Mesh.ARRAY_TANGENT else 1
+			into[i] = all[i].slice(0, (from + ROW) * each)
+			into[i].append_array(all[i].slice(from * each, (from + ROW) * each))
+		var got: PackedVector3Array = into[Mesh.ARRAY_VERTEX]
+		var tex: PackedVector2Array = into[Mesh.ARRAY_TEX_UV]
+		for j in ROW:
+			got[from + ROW + j] += hold - pts[from + 2]
+			tex[from + ROW + j].x += 0.55 * hold.distance_to(pts[from + 2]) / 0.06
+		into[Mesh.ARRAY_VERTEX] = got
+		into[Mesh.ARRAY_TEX_UV] = tex
+		var index := PackedInt32Array()
+		for i in last + (1 if roll != Vector3.INF else 0):
+			for j in ROW - 1:
+				for v: int in [0, ROW, 1, 1, ROW, ROW + 1]:
+					index.append(i * ROW + j + v)
+		into[Mesh.ARRAY_INDEX] = index
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, into)
+		strip.mesh = m
+	return x * pts[last * ROW + 2]
 
 
 func _process_modification_with_delta(delta: float) -> void:

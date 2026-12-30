@@ -1,7 +1,7 @@
 class_name RidgeTrenchMan
 extends SoiMan
 ## A man in our trench while they come over the back of it (RidgeTrench): Rook,
-## whom you play, and the sergeant with him. He runs with his DC-15S in both hands,
+## whom you play, and the sergeant with him. He runs with his rifle in both hands,
 ## goes any way he likes with it at his shoulder, and gets down behind the lip
 ## and up again to fire over it.
 ##
@@ -19,7 +19,7 @@ const WIDE := 0.22               ## as far as he is in somebody else's way (metr
 var aiming := false              ## he has it up, or is on his way
 var aim_to := Vector3.ZERO       ## where at (the world)
 var down := false                ## he keeps behind the lip when he isn't firing
-var hands_full := false          ## he has something else to do with them (the handset)
+var hands_full := false          ## his left one has something else to do (the handset)
 var _falls := {}                 # his rifle, on its way down
 var _way := ""                   # which way his legs go, with it up
 
@@ -36,6 +36,9 @@ func tick(dt: float) -> void:
 		return
 	if mode == FREE:
 		crouched = down and not aiming
+	hands_full = _own.has("l") and float(_own.l.to) > 0.0
+	if rig.hold is RidgeLongRifle:
+		(rig.hold as RidgeLongRifle).one_hand = hands_full and not aiming
 	super(dt)
 	if not _falls.is_empty():
 		_rifle_falls(dt)
@@ -56,6 +59,9 @@ func sits() -> void:
 ## holds; a rifle would stay where it was, in the air.)
 func dies(push: Vector3) -> void:
 	super(push)
+	if rig.hold is RidgeLongRifle and (rig.hold as RidgeLongRifle).tops != null:
+		RidgeRifleFalls.new().setup(self, push)
+		return
 	var g: Node3D = rig._gun
 	if g == null or not g.visible:
 		return

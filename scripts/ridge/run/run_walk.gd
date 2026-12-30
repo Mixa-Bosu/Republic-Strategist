@@ -38,6 +38,10 @@ var _dip_v := 0.0
 var _lean_to := 0.0
 var _looks := 0.0
 var _climb := {}
+var _aside := {}                 # a quick step: {way, far, t}
+var _tilt := 0.0
+
+const QUICK := 0.30              # seconds it takes
 
 
 func _init(l: RunLand = null) -> void:
@@ -46,6 +50,7 @@ func _init(l: RunLand = null) -> void:
 
 func _step(input: Vector2, dt: float) -> bool:
 	if held:
+		_aside = {}
 		return _climbs(dt)
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 	var want := forward() * input.y + right * input.x
@@ -53,10 +58,16 @@ func _step(input: Vector2, dt: float) -> bool:
 		want = want.normalized()
 	var fleet := runs and not low and not aims and asks == 0.0 and input.y > 0.35 and tired < 1.0
 	fast = RUN if fleet else (CREEP if low else 1.0) * (AIMED if aims or absf(lean) > 0.3 else 1.0)
-	wades = lerpf(wades, land.water(pos.x, pos.z) if not air else 0.0, 1.0 - exp(-8.0 * dt))
+	wades = lerpf(wades, land.water(pos.x, pos.z) if not air and pos.y < land.lie(pos.x, pos.z) + 0.3 else 0.0, 1.0 - exp(-8.0 * dt))
 	fast *= 1.0 - WADES * clampf(wades / 0.45, 0.0, 1.0)
 	var grip := 9.0 if not air else 1.6
 	vel = vel.lerp(want * PACE * fast * land.slow(pos), 1.0 - exp(-grip * dt))
+	if not _aside.is_empty():
+		_aside.t = float(_aside.t) + dt
+		var k := float(_aside.t) / QUICK
+		vel = (_aside.way as Vector3) * float(_aside.far) / QUICK * PI * 0.5 * cos(minf(k, 1.0) * PI * 0.5)
+		if k >= 1.0:
+			_aside = {}
 	if vel.length() < 0.01 and want == Vector3.ZERO:
 		vel = Vector3.ZERO
 	var before := Vector2(pos.x, pos.z)
@@ -67,7 +78,7 @@ func _step(input: Vector2, dt: float) -> bool:
 		bumps = 0.8
 	pos.x = p.x
 	pos.z = p.y
-	var h := land.lie(p.x, p.y)
+	var h := land.stands(p.x, p.y, pos.y)
 	if air or pos.y > h + 0.42:
 		air = true
 		up_v -= FALLS * dt
@@ -87,12 +98,20 @@ func _step(input: Vector2, dt: float) -> bool:
 	tall = lerpf(tall, minf(LOW if low else EYE, land.head_room(pos) - 0.11), 1.0 - exp(-11.0 * dt))
 	_dip_v += (-dip * 190.0 - _dip_v * 19.0) * dt
 	dip += _dip_v * dt
+	_tilt = lerpf(_tilt, 0.0, 1.0 - exp(-7.0 * dt))
 	_leans(dt)
 	var was := floori(_bob / PI)
 	if not air:
 		_bob += moved / (lerpf(STEP, STRIDE, clampf((going / PACE - 1.0) / (RUN - 1.0), 0.0, 1.0)) * clampf(going / PACE, 0.6, 1.0) * (0.85 if low else 1.0)) * PI
 	_stride = lerpf(_stride, clampf(going / PACE, 0.0, 1.7), 1.0 - exp(-8.0 * dt))
 	return floori(_bob / PI) != was and going > 0.4 and not air
+
+
+## A quick step that way, so many metres.
+func steps_aside(way: Vector3, far: float) -> void:
+	_aside = {"way": (way * Vector3(1, 0, 1)).normalized(), "far": far, "t": 0.0}
+	_dip_v -= 0.9
+	_tilt = -way.dot(Vector3(cos(yaw), 0.0, -sin(yaw))) * 0.075
 
 
 ## Is there room to get up here?
@@ -218,5 +237,5 @@ func eye() -> Transform3D:
 	var run := clampf((_stride - 1.0) / 0.7, 0.0, 1.0)
 	var bob := absf(sin(_bob)) * lerpf(0.022, 0.026, run) * _stride - 0.012 * _stride
 	var sway := right * sin(_bob) * lerpf(0.010, 0.012, run) * _stride
-	var roll := -lean * ROLLS + sin(_bob) * 0.004 * run
+	var roll := -lean * ROLLS + sin(_bob) * 0.004 * run + _tilt
 	return Transform3D(Basis.from_euler(Vector3(pitch, yaw, roll)), pos + Vector3(0.0, tall + bob + dip - absf(lean) * 0.05, 0.0) + sway + right * lean * LEANS)

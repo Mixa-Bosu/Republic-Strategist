@@ -67,6 +67,14 @@ func gesture(clip: String, blend := 0.12, speed := 1.0, from := 0.0, to := 0.0) 
 	return true
 
 
+## Out of the clip it is in, in so many seconds.
+func ends_gesture(blend := 0.15) -> void:
+	_act_left = 0.0
+	_act = ""
+	if _player != null and not _dying:
+		_play_state(blend)
+
+
 func _process(delta: float) -> void:
 	if _act_left > 0.0 and not _dying:
 		_t += delta

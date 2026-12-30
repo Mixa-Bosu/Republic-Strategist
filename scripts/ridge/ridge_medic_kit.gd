@@ -2,7 +2,7 @@ class_name RidgeMedicKit
 extends RefCounted
 ## The things in the trench while Fives-Two lies there (RidgeMedic): the line to
 ## command on its post, a crate, the sheet of paper the sergeant writes on, and
-## the two detonators off his belt. `p` is the place they stand in.
+## the box with the last two detonators. `p` is the place they stand in.
 
 const SHEET := Vector2(0.150, 0.205)      ## the paper, open
 const FOLDED := Vector2(0.075, 0.1025)    ## ... and in four
@@ -185,7 +185,7 @@ static func scrawl() -> Array[PackedVector2Array]:
 	return out
 
 
-## One of his detonators, asleep: its lamp is out.
+## A detonator, asleep: its lamp is out.
 static func detonator(up: Node3D) -> Node3D:
 	var b := RunBomb.new()
 	b._build()
@@ -203,11 +203,64 @@ static func detonator(up: Node3D) -> Node3D:
 	return b
 
 
+const CASE := Vector3(0.300, 0.105, 0.430)   ## the box they come in: three and two in it
+const CELL := 0.139
+
+## An open box of detonators on two crates, `at` the middle of their foot, its
+## long side along z. There are two left in it: "l" and "r" in what comes back,
+## as somebody has them who stands at -x of it.
+static func case_of_two(p: LivePlace, at: Vector3) -> Dictionary:
+	VetProps.put(p, "crate_long", at + Vector3(0.0, 0, 0.02), 91.0, 0.86)
+	var y: float = VetProps.tops_of("crate_long")[0] * 0.86
+	VetProps.put(p, "crate_wood", at + Vector3(0.01, y, 0), 86.0, 1.0)
+	y += VetProps.tops_of("crate_wood")[0]
+	var n := Node3D.new()
+	n.name = "Case"
+	p.add_child(n)
+	n.transform = Transform3D(Basis(Vector3.UP, 0.05), at + Vector3(0.0, y, 0.0))
+	var wood := LiveSet.worn(Color("55583f"), 0.7, 0.9, 0.8, 0.0, 0.0, true)
+	var bare := LiveSet.worn(Color("6d5a45"), 0.6, 1.0, 0.95, 0.0, 0.0, true)
+	var steel := LiveSet.worn(Color("4a4c4c"), 0.5, 0.6, 0.45, 0.7, 0.0, true)
+	var half := CASE * 0.5
+	p.box(Vector3(0.006, 0.058, CASE.z - 0.024), Vector3(0, 0.036, 0), bare, n)
+	p.box(Vector3(CASE.x, 0.010, CASE.z), Vector3(0, 0.005, 0), bare, n)
+	for s: float in [-1.0, 1.0]:
+		p.box(Vector3(0.012, CASE.y, CASE.z), Vector3(s * (half.x - 0.006), half.y, 0), wood, n)
+		p.box(Vector3(CASE.x - 0.024, CASE.y, 0.012), Vector3(0, half.y, s * (half.z - 0.006)), wood, n)
+		p.box(Vector3(CASE.x - 0.024, 0.058, 0.006), Vector3(0, 0.036, s * CELL * 0.5), bare, n)
+		# (corners, and a rope at each end to carry it by)
+		for t: float in [-1.0, 1.0]:
+			p.box(Vector3(0.030, 0.026, 0.030), Vector3(s * (half.x - 0.0135), CASE.y - 0.012, t * (half.z - 0.0135)), steel, n)
+		var ends := s * (half.z + 0.004)
+		p.cable([Vector3(-0.055, 0.074, ends), Vector3(-0.040, 0.046, ends + s * 0.012), Vector3(0.040, 0.046, ends + s * 0.012), Vector3(0.055, 0.074, ends)], 0.0065, bare, n)
+	# its lid, back against the wall
+	var lid := Node3D.new()
+	n.add_child(lid)
+	lid.transform = Transform3D(Basis(Vector3.BACK, -1.92), Vector3(half.x, CASE.y, 0))
+	p.box(Vector3(CASE.x, 0.012, CASE.z), Vector3(-half.x, 0.0, 0), wood, lid)
+	for s: float in [-1.0, 1.0]:
+		p.box(Vector3(CASE.x - 0.03, 0.014, 0.035), Vector3(-half.x, -0.012, s * (half.z - 0.05)), bare, lid)
+		p.box(Vector3(0.034, 0.004, 0.026), Vector3(0.002, 0.004, s * 0.13), steel, lid)
+	var out := {"node": n}
+	for s in ["l", "r"]:
+		var d := detonator(n)
+		d.transform = Transform3D(Basis(Vector3.UP, -1.3 if s == "l" else 0.4) * Basis(Vector3.RIGHT, 0.14 if s == "l" else -0.10), Vector3(-CELL * 0.5, 0.012 + RunBomb.R, CELL * (-1.0 if s == "l" else 0.0)))
+		out[s] = d
+	return out
+
+
 ## A rifle by itself, that somebody has left leaning: butt at `foot`, its barrel
 ## up along `way`, its top turned to `top`.
 static func leans(up: Node3D, kind: String, foot: Vector3, way: Vector3, top: Vector3) -> Node3D:
 	var g := TrooperRig.blaster_model(RidgeMen.TALL) if kind == "dc15s" else Guns.model(kind)
 	up.add_child(g)
+	lean(g, foot, way, top)
+	return g
+
+
+## One that is there already goes and leans somewhere else.
+static func lean(g: Node3D, foot: Vector3, way: Vector3, top: Vector3) -> void:
+	g.transform = Transform3D.IDENTITY
 	var x := Transform3D(Basis.looking_at(way.normalized(), top), foot)
 	# (its butt is the end of it at +z)
 	var end := 0.0
@@ -218,7 +271,6 @@ static func leans(up: Node3D, kind: String, foot: Vector3, way: Vector3, top: Ve
 		end = maxf(end, b.end.z)
 		low = minf(low, b.position.y)
 	g.transform = Transform3D(x.basis, foot - x.basis * Vector3(0, low * 0.5, end))
-	return g
 
 
 # ================================================================ in somebody's hand, or on him
@@ -263,7 +315,7 @@ static func on_belt(side: float) -> Transform3D:
 const TUCKED := Transform3D(Basis(Vector3(0.96, 0.10, -0.26), Vector3(-0.25, -0.10, -0.96), Vector3(-0.12, 0.99, -0.07)), Vector3(0.062, 1.045, 0.199))
 
 
-## All that the sergeant gives him, on his belt already.
+## All that he takes along, on his belt already.
 static func laden(rig: TrooperRig) -> void:
 	var on := on_bone(rig, "pelvis")
 	folded(on).transform = TUCKED

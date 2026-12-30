@@ -6,11 +6,12 @@ extends RefCounted
 ## (RunPart.mate) or he doesn't.
 
 const DOOR := Vector2i(30, 40)
+const STOOPS := [Vector2(0.17, 0.74), Vector2(0.34, 0.95), Vector2(0.26, 1.30)]     ## for each beam: how far before the door he stands, and how high his eyes are
 const HOLLOW := Vector2i(29, 40)
 const EAR := 17.0                ## metres: from here on he can be heard
 const CLOSE := 10.0              ## and that's when it is worth a word
 const LIFTS := 1.9               ## seconds a beam takes
-const BINDS := 2.4
+const BINDS := 4.6
 
 var part: RunTrench
 var beams: Array[Node3D] = []
@@ -47,7 +48,7 @@ func _builds() -> void:
 		n.transform = Transform3D(Basis(Vector3.UP, e[1]) * Basis(Vector3.RIGHT, e[2]), d + (e[0] as Vector3))
 		beams.append(n)
 		_lies.append(n.transform)
-	gun = land.rifle_at(land.on_floor(HOLLOW, Vector2(-0.62, 0.44)) * Transform3D(Basis(Vector3.UP, 2.5) * Basis(Vector3.RIGHT, 0.55), Vector3(0, 0.34, 0)), "dc15s")
+	gun = land.rifle_at(land.on_floor(HOLLOW, Vector2(-0.80, 0.47)) * Transform3D(Basis(Vector3.UP, 2.5) * Basis(Vector3.RIGHT, 0.55), Vector3(0, 0.36, 0)), "dc15s")
 	_lamp()
 	_roll = land.roll((land.spots.aid as Transform3D) * Transform3D(Basis(Vector3.UP, 0.4), Vector3(0.06, 0.0, 0.10)), true)
 
@@ -133,12 +134,14 @@ func _asks() -> void:
 		part.use(part.place.mid(DOOR) + Vector3(-0.2, 0.75, 0), "Lift the beam", _lift.bind(i), func() -> bool: return lifted == i and not (i == 2 and _company()), 1.9)
 	part.use(_roll.global_position, "Take a bandage", func() -> void:
 		cloth = true
+		if lifted == 3:
+			part.goal(part._task_now(), "Optional: Bandage his arm")
 		var at := _roll.global_position
 		part.work.at_it({"at": at, "secs": 0.25, "tall": 1.35,
 			"hands": func(side: String, _k: float) -> Array:
 				return [] if side == "l" else [at + Vector3(0, 0.05, 0), (at - part.walk.eye().origin).normalized(), Vector3.DOWN, 0.75],
 			"each": func(k: float) -> void: _roll.visible = k < 0.6}),
-		func() -> bool: return lifted == 3 and not cloth and not up, 1.7)
+		func() -> bool: return part._said.has("found him") and not cloth and not up, 1.7)
 
 
 # ================================================================ the beams
@@ -152,9 +155,10 @@ func _lift(i: int) -> void:
 	var n := beams[i]
 	var from := _lies[i]
 	var over := Transform3D(Basis(Vector3.UP, 0.05) * from.basis, from.origin + Vector3(0.25, 0.42, 0))
-	var stand: Vector3 = part.place.mid(DOOR) + Vector3(0.62, 0, 0.0)
+	var how: Vector2 = STOOPS[i]
+	var stand: Vector3 = part.place.mid(DOOR) + Vector3(how.x, 0, 0)
 	Voice.grunt("rook", "heave", {"db": -8.0})
-	part.work.at_it({"at": from.origin, "stand": stand, "tall": 1.05 if i < 2 else 1.35, "secs": LIFTS, "hold": true,
+	part.work.at_it({"at": from.origin, "stand": stand, "tall": how.y, "reach": 0.72, "secs": LIFTS, "hold": true,
 		"hands": func(side: String, _k: float) -> Array:
 			var s := 1.0 if side == "r" else -1.0
 			# (he looks west: his right hand is to the north)
@@ -188,6 +192,21 @@ func _off(i: int, from: Transform3D) -> void:
 		3:
 			_bar(false)
 			part.use(part.mate.bone("l_fore"), "Bandage his arm", _binds, func() -> bool: return cloth and not bound, 1.9)
+			part.use(part.mate.bone("l_fore"), "Check his arm", _wants_one, func() -> bool: return not cloth and not bound and part.clock > _word, 1.9)
+			_word = part.clock + 6.0
+			if cloth:
+				part.say("trooper", "Mind the arm. It's bleeding.")
+				part.goal(part._task_now(), "Optional: Bandage his arm")
+			else:
+				part.say("trooper", "I can't get up. My arm won't stop bleeding.")
+				part.say("trooper", "Get us a bandage. The aid post's right across the trench.")
+				part.goal(part._task_now(), "Optional: Find a bandage")
+
+
+func _wants_one() -> void:
+	_word = part.clock + 5.0
+	part.say("trooper", "It needs a bandage. Aid post, right across the trench.")
+	part.goal(part._task_now(), "Optional: Find a bandage")
 
 
 func _two_of_them() -> void:
@@ -206,26 +225,55 @@ func _two_of_them() -> void:
 
 func _binds() -> void:
 	var m := part.mate
-	var arm := m.bone("l_fore")
+	var arm := m.body.sore().origin
 	# (on his left, by that arm)
 	var by := (m.bone("l_upper") - m.bone("r_upper")) * Vector3(1, 0, 1)
-	var on := part.ruin.keep_out(Vector2(arm.x, arm.z) + Vector2(by.x, by.z).normalized() * 0.55, 0.24, part.walk.pos.y)
-	var stand := Vector3(on.x, arm.y, on.y)
-	part.work.at_it({"at": arm, "stand": stand, "tall": 0.72, "secs": BINDS, "hold": true,
-		"hands": func(side: String, k: float) -> Array:
-			var s := 1.0 if side == "r" else -1.0
-			var a := k * TAU * 3.0
-			var e := part.walk.eye().basis
-			var p: Vector3 = arm + e.x * 0.07 * s + (Vector3(0, sin(a), 0) * 0.05 + e.z * 0.05 * cos(a) if side == "r" else Vector3.ZERO) + Vector3.UP * 0.05
-			return [p, (-e.z + Vector3.DOWN * 0.3).normalized(), -e.x * s + Vector3.DOWN * 0.4, 0.6],
-		"each": func(k: float) -> void:
-			if k > 0.4:
-				m.is_bound(false),
+	var on := part.ruin.keep_out(Vector2(arm.x, arm.z) + Vector2(by.x, by.z).normalized() * 0.42, 0.24, part.walk.pos.y)
+	var how := {"end": arm}
+	part.work.at_it({"at": arm, "stand": Vector3(on.x, arm.y, on.y), "tall": 0.74, "in": 1.0, "out": 0.9, "secs": BINDS, "hold": true,
+		"hands": _winds.bind(how),
+		"each": func(k: float) -> void: how.k = k,
 		"else": func() -> void: m.body.wrapped(false, false),
 		"then": func() -> void:
 			bound = true
 			m.is_bound()
 			m.gets_up(_stands)})
+
+
+## His left hand has that arm by the wrist, his right one takes the roll over it
+## and comes back for it, and in the end lies flat on it.
+func _winds(side: String, k: float, how: Dictionary) -> Array:
+	var body := part.mate.body
+	var sore := body.sore()
+	var along := sore.basis.y
+	var e := part.walk.eye()
+	var up := e.origin - sore.origin
+	up = (up - along * up.dot(along)).normalized()
+	var right := along.cross(up)
+	if right.dot(e.basis.x) < 0.0:
+		right = -right
+	var root := e * (RunFists.SHOULDER * Vector3(1.0 if side == "r" else -1.0, 1, 1))
+	if side == "l":
+		var way := (-right * 0.86 + up * 0.5).normalized()
+		var at := sore.origin + along * 0.105 + way * 0.062
+		return [at, (at - root).normalized() + right * 0.25, -way, 0.9]
+	var done := smoothstep(0.90, 0.97, k)
+	var wound := clampf(k / 0.92, 0.0, 1.0)
+	var end := body.winding(wound)
+	var out := (end - sore.origin) - along * (end - sore.origin).dot(along)
+	var a := atan2(out.dot(up), out.dot(right))                  # 0 on his right, up over the top
+	var over := a > -0.5 and a < 2.5 and done <= 0.0
+	# (while the strip goes round underneath his hand comes back over the top)
+	var turn := a + 0.55 if over else lerpf(3.05, 0.05, smoothstep(0.0, 1.0, fposmod(a - 2.5, TAU) / (TAU - 3.0)))
+	turn = lerpf(turn, 1.35, done)
+	var from := right * cos(turn) + up * sin(turn)
+	var far := lerpf(0.098 if over else 0.125, 0.070, done)
+	how.far = lerpf(float(how.get("far", far)), far, 0.25)
+	var mid := sore.origin + along * ((end - sore.origin).dot(along) * (1.0 - done))
+	var p := mid + from * float(how.far)
+	if over and wound > 0.0:
+		body.winding(wound, p - from * 0.022)
+	return [p, (p - root).normalized() - right * 0.35 * sin(maxf(turn, 0.0)), -from, lerpf(0.85, 0.35, done)]
 
 
 ## On his feet: who he is, and what he went back for.
@@ -259,7 +307,7 @@ func _holds_it_out() -> void:
 	var m := part.mate
 	var from := gun.global_transform
 	var at := from.origin
-	part.work.at_it({"at": at, "secs": 1.6, "tall": 1.0,
+	part.work.at_it({"at": at, "secs": 1.6, "tall": 1.0, "sure": true,
 		"hands": func(side: String, _k: float) -> Array:
 			return [] if side == "l" else [gun.global_transform * Vector3(0, 0.02, -0.12), (at - part.walk.eye().origin).normalized(), Vector3.DOWN, 0.95],
 		"each": func(k: float) -> void:
@@ -288,7 +336,8 @@ func tick(dt: float) -> void:
 		_tap -= dt
 		if _tap <= 0.0:
 			_taps += 1
-			_tap = 0.42 if _taps % 3 else 2.1
+			# (he hasn't the strength to go on like that for long)
+			_tap = 0.42 if _taps % 3 else 2.1 if _taps < 15 else 7.0
 			Sfx.play_from("pipe_tap", part.place, where(), -1.0, 0.03)
 	if far < CLOSE and not loud:
 		if RunStory.epsilon() == "":

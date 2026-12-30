@@ -14,6 +14,7 @@ const VIEWS := &"fine_view"     # the story's and the cutscenes' own pictures
 const SHARP := &"sharp_view"    # the 3D pictures in the menus (SharpView)
 
 static var _level := -1
+static var _drags := -1
 static var _flat := false      # a battle in space: nothing there stands on anything
 static var _played := 0        # parts of a story on the screen that count as a scene (one may come as the last one goes)
 
@@ -32,6 +33,22 @@ static func set_level(n: int, tree: SceneTree) -> void:
 	cfg.set_value("picture", "level", _level)
 	cfg.save(PREFS)
 	apply(tree)
+
+
+## Motion blur: whether the picture drags behind as you turn (the sight in Rook's visor).
+static func drags() -> bool:
+	if _drags < 0:
+		var cfg := ConfigFile.new()
+		_drags = int(bool(cfg.get_value("picture", "motion_blur", true))) if cfg.load(PREFS) == OK else 1
+	return _drags == 1
+
+
+static func set_drags(yes: bool) -> void:
+	_drags = int(yes)
+	var cfg := ConfigFile.new()
+	cfg.load(PREFS)
+	cfg.set_value("picture", "motion_blur", yes)
+	cfg.save(PREFS)
 
 
 ## The screen itself (the ship, the battles), and every soft shadow there is.

@@ -12,6 +12,7 @@ const TIPS := 0.62                ## radians its back tips at the most
 var down := 0.0                   ## how much lower it is than it stands
 var reach := {}                   ## "r", "l" -> where that hand is instead (world space)
 var edge := []                    ## [where its blade goes from its hand, where the edge looks] (world space), or as its clip has it
+var press := []                   ## [where the fingers of its left hand go, where its palm looks] (world space)
 var arms := {}                    ## ... and where hand and elbow came out: side -> [hand, elbow]
 var _rig: DroidRig
 var _legs: Array = []
@@ -74,6 +75,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 		BodyLayer.arm_to(sk, sk.find_bone(arm + "UpperArm"), fore, hand, inv * (reach[s] as Vector3), false)
 		if s == "r" and not edge.is_empty():
 			_turns_blade(sk, hand, (inv.basis * (edge[0] as Vector3)).normalized(), (inv.basis * (edge[1] as Vector3)).normalized())
+		if s == "l" and not press.is_empty():
+			var x := (inv.basis * (press[0] as Vector3)).normalized()
+			var y := -(inv.basis * (press[1] as Vector3))
+			y = (y - x * y.dot(x)).normalized()
+			BodyLayer._set_global(sk, hand, Basis(x, y, x.cross(y)).get_rotation_quaternion())
 		arms[s] = [world * sk.get_bone_global_pose(hand).origin, world * sk.get_bone_global_pose(fore).origin]
 	# (its blade goes with its hand)
 	if _rig.has_method("hold_weapon"):

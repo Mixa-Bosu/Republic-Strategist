@@ -11,7 +11,9 @@ extends VetPart
 const BLUE := RidgeTrench.BLUE
 const OURS := RidgeTrench.OURS
 const RED := RidgeTrench.RED
-const HURT := 0.3                ## what a bolt does to you; at 1 you're down
+const HURT := 0.32               ## what a bolt does to you; at 1 you're down
+const GRACE := 1.0               ## seconds after one of them before the next can
+const OVER := 1.3                ## metres over your chest: from up there, down into a trench, they shoot badly
 const SLASH := 0.36
 const FAR := 60.0
 const VIEW := 64.0
@@ -79,7 +81,6 @@ var _turned := Vector2.ZERO
 var _whistled := 9.0
 var _said := {}
 var _shot := {}                  # squad -> which of them you have shot
-var _on: RunDroid
 var _near: Dictionary = {}
 var _pressed := false
 var _e_took := false             # E was pressed at something: it's not for leaning until you let go of it
@@ -174,6 +175,8 @@ func _starts() -> void:
 	walk.tall = HubWalk.EYE
 	walk.air = false
 	walk._climb = {}
+	walk._aside = {}
+	walk._tilt = 0.0
 	walk.up_v = 0.0
 	_punch = Vector2.ZERO
 	_punch_v = Vector2.ZERO
@@ -342,6 +345,7 @@ func step(dt: float) -> void:
 	elif not _busy and not papers.acts(h, dt) and not work.acts(h, dt):
 		_acts(h, dt)
 	_was = h
+	you.fists = rifle == "" and fists.up
 	you.tick(dt)
 	_whistled += dt
 	for e: Array in _soon.duplicate():
@@ -395,7 +399,7 @@ func _acts(h: Dictionary, dt: float) -> void:
 		lamp.on = not lamp.on
 		Sfx.play("switches", -10.0, 0.05, 1.3)
 	if rifle == "" and fists.up:
-		fists.acts(_fresh(h, "fire"), _fresh(h, "aim"), dt)
+		fists.acts(h, _fresh(h, "fire"), _fresh(h, "aim"), dt)
 	_guns(h, dt)
 	_presses(_fresh(h, "use"), bool(h.get("use", false)), dt)
 	# (E is for what lies there first; with nothing to press it at, you lean out)
@@ -505,7 +509,6 @@ func _guns(h: Dictionary, dt: float) -> void:
 	var g: Dictionary = PlayerRange.GUNS[rifle]
 	if _fresh(h, "load") and left < int(g.load) and not hands.busy():
 		_reload()
-	_point()
 	if not _fire or _throw >= 0.0 or not hands.ready_to_fire() or walk.held:
 		return
 	if walk.fast > 1.2 and walk.going > 3.0:
@@ -534,18 +537,6 @@ func _reload() -> void:
 func _loaded() -> void:
 	packs = maxi(0, packs - 1)
 	left = int(PlayerRange.GUNS[rifle].load)
-
-
-## What the middle of what you see is on.
-func _point() -> void:
-	var e := walk.eye()
-	var way := -e.basis.z
-	_on = _first(e.origin, way, _ahead(e.origin, way))[0]
-
-
-## How far that way until something solid.
-func _ahead(from: Vector3, way: Vector3) -> float:
-	return float(place.meets(from, way, FAR).far)
 
 
 ## Whom a shot meets first, and how far off.
@@ -635,7 +626,7 @@ func _throws(h: Dictionary, dt: float) -> void:
 
 ## big: 1 a detonator, 1.5 one of the engineers' charges.
 func _blast(at: Vector3, big := 1.0) -> void:
-	var g := Vector3(at.x, place.lie(at.x, at.z), at.z)
+	var g := Vector3(at.x, (place as RunLand).under(at), at.z)
 	var n := fx.get_child_count()
 	fx.explosion(g, 0.9 * big, Color(1.0, 0.72, 0.38))
 	through_fog(n)
@@ -655,7 +646,7 @@ func _blast(at: Vector3, big := 1.0) -> void:
 			continue
 		var way := (d.middle() - eye).normalized()
 		if d.kind == "b2" and far > 1.6:
-			d.hit(d.middle(), way, 5.0)
+			d.hit(d.middle(), way, 11.0)
 		else:
 			d.blown(way)
 	if mate != null:
@@ -699,10 +690,21 @@ func may_cut(d: RunHunter) -> bool:
 func _cut_by(d: RunHunter) -> void:
 	if busy() or not d.reaches(you.pos):
 		return
+	if d.duel != null:
+		d.duel.past = false
 	if fists.catches(d):
 		return
-	Sfx.play("blade_hit", -2.0, 0.06)
-	_hit(((you.pos - d.pos) * Vector3(1, 0, 1)).normalized(), SLASH)
+	var way := ((you.pos - d.pos) * Vector3(1, 0, 1)).normalized()
+	var kick := d.duels() and d.duel.called == "kick"
+	Sfx.play("blade_hit" if not kick else "hit_armour", -2.0, 0.06)
+	_hit(way, (float(d.duel.move.much) if d.duels() else SLASH) * pow(0.90, mini(_downs, 4)))
+	if kick and you.alive():
+		fists.shoved(way)
+
+
+## Up, and with his hands free?
+func alive_now() -> bool:
+	return you.alive() and not _busy and _down < 0.0
 
 
 # ================================================================ what is seen of it
@@ -778,11 +780,12 @@ func _incoming(d: RunDroid, from: Vector3) -> void:
 		var secs := _bolt(from, at, RED, "air")
 		_soon.append([clock + secs, func() -> void:
 			if you.chest().distance_to(at) < 0.6 and not busy():
+				_note("%s, %.0f m off, %.1f up" % [d.kind, far, from.y - at.y])
 				_hit(way, HURT * (1.0 if d.kind != "b2" else 0.8))])
 		return
 	# Past you: over the shoulder, into the wall, never at your face.
 	var side := way.cross(Vector3.UP).normalized()
-	var to := chest + side * (_rng.randf_range(0.42, 1.0) if not blind else _rng.randf_range(0.05, 0.4)) * (1.0 if _rng.randf() < 0.5 else -1.0) + Vector3.UP * _rng.randf_range(-0.45, 0.55)
+	var to := chest + side * (_rng.randf_range(0.05, 0.4) if blind else _rng.randf_range(0.7, 2.4) if from.y - chest.y > OVER else _rng.randf_range(0.42, 1.0)) * (1.0 if _rng.randf() < 0.5 else -1.0) + Vector3.UP * _rng.randf_range(-0.45, 0.55)
 	way = (to - from).normalized()
 	var m: Dictionary = place.meets(from, way, far + 16.0)
 	var end: Vector3 = m.at
@@ -794,13 +797,15 @@ func _incoming(d: RunDroid, from: Vector3) -> void:
 
 ## The odds that one hits.
 func _odds(from: Vector3, far: float) -> float:
-	if you.since < 0.8:
+	if you.since < GRACE:
 		return 0.0
 	var body: bool = place.sees(from, you.chest())
 	var head: bool = place.sees(from, you.head())
 	if not body and not head:
 		return 0.0
-	var p := lerpf(0.5, 0.2, clampf((far - 2.0) / 12.0, 0.0, 1.0))
+	var p := lerpf(0.55, 0.22, clampf((far - 2.0) / 12.0, 0.0, 1.0))
+	if from.y - you.chest().y > OVER:
+		p *= 0.22
 	if not body or absf(walk.lean) > 0.25:
 		p *= 0.45
 	if walk.going > 3.4:
@@ -871,7 +876,6 @@ func _falls(way: Vector3) -> void:
 	_note("you're down (%s)" % at_mark)
 	hud.hush()
 	hud.prompt()
-	sight.show_to = 0.0
 	hands.let_be()
 	hands.away = true
 	Sfx.play("body_fall", -4.0, 0.05)
@@ -999,7 +1003,7 @@ func _eye() -> Transform3D:
 		var a: Transform3D = _fall.from
 		var k := TrooperRig.ease(clampf(_down / 0.62, 0.0, 1.0))
 		k = k * k
-		var g: float = place.lie(a.origin.x, a.origin.z) + 0.2
+		var g: float = (place as RunLand).stands(a.origin.x, a.origin.z, a.origin.y - 1.2) + 0.2
 		var s: float = _fall.side
 		var b := a.basis.get_euler()
 		var at := a.origin
@@ -1014,10 +1018,6 @@ func _eye() -> Transform3D:
 # ================================================================ what is on the glass
 
 func _screen() -> void:
-	var armed := rifle != "" and not _busy and not walk.held and not laden
-	sight.show_to = 0.0 if not armed or hands.near > 0.4 or walk.fast > 1.2 and walk.going > 3.2 or hands.busy() else 0.8
-	sight.on = _on != null and armed
-	sight.spread = clampf(_bloom * 0.5 + 0.5 * clampf(walk.going / 4.0, 0.0, 1.0), 0.0, 1.0)
 	sight.shots = left if rifle != "" and not defuse.on() else -1
 	sight.packs = packs
 	sight.bombs = bombs

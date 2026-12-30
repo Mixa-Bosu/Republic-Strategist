@@ -15,7 +15,7 @@ extends Node3D
 ##   a.wakes(1.0)                              up they come, and march off to `to`
 ##   a.runners(from, to, 7)                    a group that jogs
 ##   a.tank(from, to)   a.tanks_wait(from, to, 5, face)   one that goes, a row that waits
-##   a.lamps(1.0)   the tanks' searchlights    a.tick(dt)
+##   a.lamps(1.0)   the tanks' headlamps    a.tick(dt)
 
 const MESH := "res://assets/env/march/%s.res"
 const WAY := "res://assets/env/march/%s_way.res"
@@ -27,8 +27,8 @@ const DEEP := 1.25
 const TANK := "field/aat.glb"
 const TIN := Color("8d8a80")     ## mud on their paint
 const FLOATS := 0.35             ## metres under a tank
-const LAMP := Vector3(0.24, 0.40, 0.48)                  ## the searchlight, on top of the block its gun comes out of
-const LAMP_WAY := Vector3(0, -0.0995, 0.995)
+const LAMP := Vector3(0.84, 0.45, 2.90)                  ## the headlamp on the left of its nose, low down (the other: x the other way)
+const LAMP_WAY := Vector3(0, -0.035, 0.9994)
 const MARCH := "invasion_march"
 const HEARD := 28.0              ## metres
 const MARCH_DB := Vector2(-9.0, -24.0)         ## beside them, and that far off
@@ -120,7 +120,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 uniform vec3 colour : source_color = vec3(1.0, 0.86, 0.62);
 uniform float on = 0.0;
 uniform float thick = 0.10;                                  // the fog
-uniform vec3 lamp_at = vec3(0.0);                            // on the block of the gun
+uniform vec3 lamp_at = vec3(0.0);                            // on the left of the nose; UV2.x: which of the two
 uniform float moving = 1.0;                                  // 0: it goes with the node it hangs on
 varying float seen;
 varying float glare;
@@ -130,13 +130,13 @@ void vertex() {
 	float t = fract((gone - lead) / stride + INSTANCE_CUSTOM.z) * frames;
 	int a = int(t) % int(frames);
 	int b = (a + 1) % int(frames);
-	vec4 q = turn_of(2, a, b, fract(t));
-	vec3 at = place_of(2, a, b, fract(t));
+	vec4 q = turn_of(0, a, b, fract(t));
+	vec3 at = place_of(0, a, b, fract(t));
 	vec3 by = vec3(INSTANCE_CUSTOM.y, texture(ground, vec2(along / long, fract(INSTANCE_CUSTOM.w))).r + lift, along) * moving;
-	vec3 lamp = turned(q, lamp_at) + at + by;
+	vec3 lamp = turned(q, lamp_at * vec3(UV2.x, 1.0, 1.0)) + at + by;
 	mat4 back = inverse(MODEL_MATRIX);
 	vec3 eye = (back * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
-	vec3 ahead = turned(q, vec3(0.0, -0.0995, 0.995));
+	vec3 ahead = turned(q, vec3(0.0, -0.035, 0.9994));
 	glare = UV2.y;
 	float far = distance(eye, lamp);
 	seen = on * exp(-thick * 0.55 * far) * (moving < 0.5 || (along >= 0.0 && along <= long) ? 1.0 : 0.0);
@@ -144,10 +144,10 @@ void vertex() {
 		float at_you = max(dot(ahead, normalize(eye - lamp)), 0.0);
 		vec3 right = normalize((back * vec4(INV_VIEW_MATRIX[0].xyz, 0.0)).xyz);
 		vec3 up = normalize((back * vec4(INV_VIEW_MATRIX[1].xyz, 0.0)).xyz);
-		VERTEX = lamp + (right * VERTEX.x + up * VERTEX.y) * (0.7 + 2.2 * at_you * at_you) + normalize(eye - lamp) * 0.25;
-		seen *= 0.45 + 1.6 * pow(at_you, 4.0);
+		VERTEX = lamp + (right * VERTEX.x + up * VERTEX.y) * (0.7 + 1.7 * at_you * at_you) + normalize(eye - lamp) * 0.25;
+		seen *= 0.40 + 1.1 * pow(at_you, 4.0);
 	} else {
-		VERTEX = turned(q, mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.995, 0.0995), vec3(0.0, -0.0995, 0.995)) * VERTEX) + lamp;
+		VERTEX = turned(q, mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.9994, 0.035), vec3(0.0, -0.035, 0.9994)) * VERTEX) + lamp;
 	}
 	out_ = normalize((MODEL_MATRIX * vec4(turned(q, NORMAL), 0.0)).xyz);
 }
@@ -408,7 +408,7 @@ func _one(row: Dictionary, m: Array) -> void:
 # ================================================================ tanks
 
 ## One tank of its own. round: once it has gone so far it begins again. lamp: it
-## has a searchlight (lamps()).
+## has headlamps (lamps()).
 func tank(from: Vector3, to: Vector3, start := 0.0, hum := true, round := 0.0, lamp := false) -> Node3D:
 	var d := (to - from) * Vector3(1, 0, 1)
 	var n := EnvProps.scene_part(TANK, "aat")
@@ -428,11 +428,12 @@ func tank(from: Vector3, to: Vector3, start := 0.0, hum := true, round := 0.0, l
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(m)
 		_beams.append([mat, e])
-		var box := MeshInstance3D.new()
-		box.mesh = lamp_box()
-		box.material_override = (e.turret as MeshInstance3D).get_active_material(0)
-		box.position = LAMP
-		(e.gun as Node3D).add_child(box)
+		for side: float in [1.0, -1.0]:
+			var box := MeshInstance3D.new()
+			box.mesh = lamp_box()
+			box.material_override = (e.turret as MeshInstance3D).get_active_material(0)
+			box.position = LAMP * Vector3(side, 1, 1)
+			n.add_child(box)
 	return n
 
 
@@ -475,7 +476,7 @@ func _line(from: Vector3, to: Vector3, at: Array, opt: Dictionary) -> void:
 		_beams.append([beam, line])
 
 
-## All the searchlights there are (opt lamps), from 0 to 1.
+## All the headlamps there are (opt lamps), from 0 to 1.
 func lamps(on: float) -> void:
 	for e: Array in _beams:
 		(e[0] as ShaderMaterial).set_shader_parameter("on", on)
@@ -485,32 +486,33 @@ func _beam(what: Dictionary) -> ShaderMaterial:
 	return CineKit.shader_mat(BEAM, {"way": _res("aat", WAY), "lamp_at": LAMP, "stride": float((_res("aat") as Mesh).get_meta("round"))}.merged(what))
 
 
-## A cone that opens ahead of the lamp, and a square for its glare.
+## A cone that opens ahead of each of the two lamps, and a square for its glare.
 static func _beam_mesh() -> ArrayMesh:
 	if not _made.has("beam"):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var ring := func(i: int, at: float) -> void:
-			var a := TAU * i / 20.0
-			st.set_normal(Vector3(cos(a), sin(a), 0))
-			st.set_uv(Vector2(i / 20.0, at))
-			st.set_uv2(Vector2.ZERO)
-			st.add_vertex(Vector3(cos(a), sin(a), 0) * lerpf(0.07, 2.1, at) + Vector3(0, 0, at * 15.0))
-		for j in 6:
-			for i in 20:
-				for c: Array in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
-					ring.call(i + int(c[0]), pow((j + float(c[1])) / 6.0, 1.6))
-		for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-			st.set_normal(Vector3.BACK)
-			st.set_uv(c)
-			st.set_uv2(Vector2(0, 1))
-			st.add_vertex(Vector3(c.x - 0.5, c.y - 0.5, 0))
+		for side: float in [1.0, -1.0]:
+			var ring := func(i: int, at: float) -> void:
+				var a := TAU * i / 20.0
+				st.set_normal(Vector3(cos(a), sin(a), 0))
+				st.set_uv(Vector2(i / 20.0, at))
+				st.set_uv2(Vector2(side, 0))
+				st.add_vertex(Vector3(cos(a), sin(a), 0) * lerpf(0.07, 1.5, at) + Vector3(0, 0, 0.09 + at * 13.0))
+			for j in 6:
+				for i in 20:
+					for c: Array in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+						ring.call(i + int(c[0]), pow((j + float(c[1])) / 6.0, 1.6))
+			for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+				st.set_normal(Vector3.BACK)
+				st.set_uv(c)
+				st.set_uv2(Vector2(side, 1))
+				st.add_vertex(Vector3(c.x - 0.5, c.y - 0.5, 0))
 		_made["beam"] = st.commit()
 	return _made["beam"]
 
 
-## The searchlight itself: a drum with a rim and dark glass in a fork on a foot,
-## painted out of the tank's own sheet. Its middle is the lamp.
+## A headlamp: a drum sunk into the slope of the nose, with a rim and dark
+## glass, painted out of the tank's own sheet. Its middle is the lamp.
 static func lamp_box() -> ArrayMesh:
 	if _made.has("lamp"):
 		return _made["lamp"]
@@ -519,19 +521,9 @@ static func lamp_box() -> ArrayMesh:
 	var ochre := Rect2(0.64, 0.26, 0.12, 0.10)
 	var dark := Rect2(0.13, 0.02, 0.20, 0.05)
 	var tilt := Basis(Quaternion(Vector3.BACK, LAMP_WAY))
-	_lathe(st, tilt, [Vector2(0.0, -0.170), Vector2(0.060, -0.165), Vector2(0.115, -0.120), Vector2(0.140, -0.040), Vector2(0.145, 0.050)], ochre)
-	_lathe(st, tilt, [Vector2(0.145, 0.050), Vector2(0.166, 0.054), Vector2(0.166, 0.096), Vector2(0.142, 0.096), Vector2(0.134, 0.060)], dark)
+	_lathe(st, tilt, [Vector2(0.150, -0.30), Vector2(0.150, 0.045)], ochre)
+	_lathe(st, tilt, [Vector2(0.150, 0.045), Vector2(0.172, 0.050), Vector2(0.172, 0.096), Vector2(0.142, 0.100), Vector2(0.134, 0.060)], dark)
 	_lathe(st, tilt, [Vector2(0.134, 0.060), Vector2(0.080, 0.074), Vector2(0.0, 0.080)], Rect2(0.55, 0.05, 0.02, 0.02))
-	_lathe(st, Basis(Vector3.RIGHT, -PI * 0.5), [Vector2(0.100, -0.200), Vector2(0.100, -0.176), Vector2(0.048, -0.166), Vector2(0.048, -0.160)], dark)
-	# the fork: half a ring from one side of the drum to the other
-	var steps := 8
-	for i in steps:
-		for side: Array in [[0.172, 0.172, -0.026, 0.026], [0.186, 0.186, 0.026, -0.026], [0.172, 0.186, 0.026, 0.026], [0.186, 0.172, -0.026, -0.026]]:
-			var p := []
-			for c: Array in [[i, 0], [i + 1, 0], [i + 1, 1], [i, 1]]:
-				var a := PI + PI * float(c[0]) / steps
-				p.append(Vector3(cos(a), sin(a), 0) * float(side[int(c[1])]) + Vector3(0, 0, float(side[2 + int(c[1])])))
-			_face(st, p, dark, float(i) / steps, float(i + 1) / steps)
 	_made["lamp"] = st.commit()
 	return _made["lamp"]
 

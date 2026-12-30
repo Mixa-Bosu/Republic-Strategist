@@ -1286,7 +1286,7 @@ func _arms(sk: Skeleton3D, to_rig: Transform3D, facing: Basis, w: float) -> void
 		g.bend_by = _swung_to(g.bend_by, h.get("elbow", made.elbow), 11.0)
 		g.bend = _swung_to(g.bend, g.bend_by, 11.0) if made.has("lets") else _swung_to(g.bend, h.get("elbow", made.elbow), 13.0 if g.hold == "hip" else 6.0)
 		var bends := g.bend
-		var there_on: Dictionary = made.hands[on]
+		var there_on: Dictionary = h.get("hand", made.hands[on])      # (`hand`: somewhere between two of them)
 		var far := false
 		g.wing_left *= exp(-9.0 * _dt)
 		g.wing = g.wing_left

@@ -16,6 +16,7 @@ const REACH := 7.6
 const POWER := 2.3
 const FOR_PALE := 0.32           # of that, for what is white
 const CLOSE := Vector2(0.35, 0.55)  # how much of its lamp and of its gain is left for what is close
+const DRAGS := 0.010             # seconds the picture lags behind when he turns
 const ON := 0.4                  # seconds until it's there
 const EDGES := "
 shader_type spatial;
@@ -69,9 +70,17 @@ void fragment() {
 	vec3 clean = textureLod(seen, uv, 0.0).rgb;
 	// it drags behind when he turns
 	float l = lum(clean) * 0.40;
-	l += lum(textureLod(seen, uv + turn * 0.33, 0.0).rgb) * 0.25;
-	l += lum(textureLod(seen, uv + turn * 0.66, 0.0).rgb) * 0.20;
-	l += lum(textureLod(seen, uv + turn, 1.0).rgb) * 0.15;
+	float off = hash(uv * size + vec2(t * 61.0, t * 37.0));
+	float soft = log2(max(length(turn * size) / 10.0, 1.0)) * 0.6;
+	float whole = 0.0;
+	float sum = 0.0;
+	for (int i = 0; i < 10; i++) {
+		float f = (float(i) + off) / 10.0;
+		float w = 1.0 - 0.75 * f;
+		sum += lum(textureLod(seen, uv + turn * f, soft).rgb) * w;
+		whole += w;
+	}
+	l += sum / whole * 0.60;
 	l *= gain;
 	// what is there comes out hard: black, a little grey, and lines
 	float round_ = lum(textureLod(seen, uv, 2.6).rgb) * gain;
@@ -169,7 +178,7 @@ func tick(dt: float, cam: Camera3D, bright: bool) -> void:
 	var d := Vector2(angle_difference(_was.x, a.x), angle_difference(_was.y, a.y))
 	_was = a
 	var wide := deg_to_rad(cam.fov)
-	_turn = _turn.lerp(Vector2(-d.x, d.y).limit_length(0.35) / wide / maxf(dt, 0.001) * 0.028, 1.0 - exp(-20.0 * dt))
+	_turn = _turn.lerp(Vector2(-d.x, d.y).limit_length(0.35) / wide / maxf(dt, 0.001) * DRAGS, 1.0 - exp(-20.0 * dt))
 	_shows()
 
 
@@ -188,5 +197,5 @@ func _shows() -> void:
 	_glass.set_shader_parameter("k", k)
 	_glass.set_shader_parameter("gain", lerpf(1.0, CLOSE.y, close))
 	_glass.set_shader_parameter("strain", (1.0 - settle) * 0.8 if on else 0.0)
-	_glass.set_shader_parameter("turn", _turn)
+	_glass.set_shader_parameter("turn", _turn if Picture.drags() else Vector2.ZERO)
 	_glass.set_shader_parameter("t", fmod(_t, 60.0))

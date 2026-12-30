@@ -31,6 +31,15 @@ var _low := 0.0                  # how far down he is for the ladle: he stays th
 var _serves := {}                # {t: seconds at it, mug, over: where the bowl of the ladle goes to (world)}
 
 
+func setup(r: TrooperRig, p: LivePlace, s: VetDashSolids, at_: Transform3D) -> VetDashMan:
+	super(r, p, s, at_)
+	var b := RidgeOver.Treads.new(r)
+	b.trails = 0.17
+	b.walker = self
+	r.body.boots = b
+	return self
+
+
 func takes_can(c: Node3D) -> void:
 	can = c
 	_can_to = null
@@ -288,21 +297,50 @@ func _on_it(s: String, how: Dictionary) -> Array:
 
 # ================================================================ up a ladder that ends at the edge
 
-## There are no rails up there: the last thing he has hold of is the ground.
-func _hold_at(n: float, k: float) -> Vector3:
-	var out: Vector3 = job.out
-	var top := float(job.top)
-	var past := smoothstep(-0.5, 0.5, n - top - 0.5)
-	return job.at + Vector3.UP * minf(n * SoiKit.RUNG, top * SoiKit.RUNG + 0.075) + right() * k * lerpf(0.13, 0.27, past) + out * lerpf(0.03, -0.24, past)
+var over: RidgeOver              ## how he gets over it, and where he is in that
+
+## The same words as SoiMan's, but there are no rails up there, and it's three
+## rungs: out of the trench, low (RidgeOver).
+func climb(l: Dictionary) -> void:
+	super(l)
+	over = RidgeOver.new(self, l)
 
 
-func _on_rung(s: String) -> Array:
-	var h := super(s)
-	if job.has("at"):
-		var k := 1.0 if s == "r" else -1.0
-		var g := _goes_on(s, 4)
-		var past := smoothstep(-0.5, 0.5, lerpf(g[0], g[1], g[2]) - float(job.top) - 0.5)
-		h[1] = (h[1] as Vector3).lerp((fore() * 0.9 - right() * k * 0.25).normalized(), past).normalized()
-		h[2] = (h[2] as Vector3).lerp((Vector3.DOWN * 0.95 + fore() * 0.1).normalized(), past).normalized()
-		h[3] = lerpf(h[3], 0.25, past)
-	return h
+func climbed() -> float:
+	return over.risen() if over != null else 0.0
+
+
+func _on_ladder(dt: float) -> void:
+	look = null
+	sway.tip_to = Vector3.ZERO
+	sway.crouch_to = 0.0
+	var in_ := atan2(over.fore.x, over.fore.z)
+	if over.t < 0.0:
+		# (over to it first, slower and slower. Somebody in his way: round him, or from where he is)
+		var d := over.spot() - pos
+		d.y = 0.0
+		over.waits += dt
+		var left := d.length() - RidgeOver.NEAR - maxf(0.0, over.waits - 3.0) * 0.6
+		look = over.foot + Vector3.UP * 1.0
+		if left > 0.0:
+			var stuck := over.waits > 0.5 and vel.length() < 0.3 and left > 0.15
+			over.aside = move_toward(over.aside, 1.0 if stuck else 0.0, dt * (4.0 if stuck else 0.7))
+			want = (d.normalized() - over.fore * 1.6 * over.aside).normalized() * clampf(left * 1.3, 0.14, 0.62)
+			_free(dt)
+			_mine_v = vel.length()
+			job["y"] = float(place.floor_at.call(Vector2(pos.x, pos.z)))
+			return
+		want = Vector3.ZERO
+		over.begin()
+	_play(RidgeOver.AFTER, 1.0, 0.35)
+	var was := pos
+	var done := over.step(dt)
+	pos = over.at()
+	job["y"] = pos.y
+	_mine_v = Vector2(pos.x - was.x, pos.z - was.z).length() / dt
+	_swing(in_, 9.0, 5.5, dt)
+	if done:
+		over = null
+		vel = Vector3.ZERO
+		level = null
+		_over()

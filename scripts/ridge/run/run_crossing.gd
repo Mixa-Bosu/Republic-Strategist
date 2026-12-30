@@ -16,6 +16,18 @@ const BY := [Vector2(8, 13), Vector2(20, 11.5), Vector2(31, 6.2), Vector2(40, 6.
 const HEAR := 13.0
 const LOSES := 5.0               ## seconds a searchlight keeps to where it saw you last
 const SHELL := 0.55              ## seconds one of the tank's takes
+## The pilot in his seat, all of it in the gunship's own space: how far Rook's
+## head goes in at the canopy from where he stands (RunCrash.HATCH), what he
+## looks at, and what his hand goes round by, over the sill.
+const LEANS_IN := Vector3(-0.49, 0.0, 0.0)
+const PILOT := Vector3(2.30, 2.12, -4.30)
+const OVER_IT := Vector3(2.80, 2.50, -4.52)
+## The hand on his shoulder: the middle of the palm, how the fingers lie, the
+## way out of the shoulder there, how far each of them is shut, and which way
+## the elbow goes.
+const SHOULDER := [Vector3(2.379, 2.146, -4.205), Vector3(-0.45, -0.18, 0.87), Vector3(0.65, 0.61, 0.46),
+	[Vector3(0.10, 0.10, 0.0), Vector3(0.0, 0.06, 0.05), Vector3(0.0, 0.08, 0.05), Vector3(0.03, 0.10, 0.08), Vector3(0.06, 0.14, 0.10)], Vector3(0.25, 0.75, -0.62)]
+const SHAKES := 1.05             ## seconds he shakes him
 
 var land: RunPlain
 var tank: Node3D
@@ -45,6 +57,8 @@ var _ticked := 0.0
 var _lying := 0.0
 var _lamps: Array[Node3D] = []
 var _watch: RunWatch
+var _shaken := -1.0              # seconds since he took him by the shoulder, less than 0: he hasn't
+var _pilot := {}                 # how the pilot sat, before that
 
 
 func set_up(called := "run_plain", w := []) -> void:
@@ -216,42 +230,87 @@ func _man_of_the_wire() -> void:
 	papers.lay("pad", land.spots.pad)
 	var gone := {}
 	var r := land.dead[0]
-	use(r.bone_pos("neck"), "Check him", func() -> void:
+	use(RunDead.pulse(r, r.global_position).at, "Check him", func() -> void:
 		gone["yes"] = true
-		_feels_for(r),
+		work.feels_for(r),
 		func() -> bool: return gone.is_empty(), 1.7)
 
 
-## The two who came down with the gunship.
+## The two who came down with the gunship. He has a word for the first of them,
+## and one for the other.
 func _at_the_wreck() -> void:
+	_shaken = -1.0
+	_pilot_sits(0.0)
 	var gone := {}
-	var says := func() -> void:
-		if once("not everyone"):
-			after(2.2, func() -> void: say("rook", "Not everyone made it out."))
+	var says := func(words: String) -> void:
+		var first := gone.size() == 1
+		after(2.2, func() -> void: say("rook", "Not everyone made it out." if first else words))
 	var t := land.crash.trooper
-	use(t.bone_pos("neck"), "Check him", func() -> void:
+	use(RunDead.pulse(t, t.global_position).at, "Check him", func() -> void:
 		gone["trooper"] = true
-		_feels_for(t)
-		says.call(),
+		work.feels_for(t)
+		says.call("He got clear. Not far enough."),
 		func() -> bool: return not gone.has("trooper") and _calm(), 1.7)
-	var p := land.crash.pilot
-	use(p.bone_pos("head"), "Check the pilot", func() -> void:
+	use(land.crash.pilot.bone_pos("head"), "Check the pilot", func() -> void:
 		gone["pilot"] = true
-		var h := land.crash.transform * RunCrash.HATCH
-		work.at_it({"at": p.bone_pos("head"), "stand": land.lies(Vector2(h.x, h.z)), "tall": 1.62, "secs": 1.9, "hands": func(_side: String, _k: float) -> Array: return []})
-		says.call(),
+		_leans_in()
+		says.call("Still strapped in."),
 		func() -> bool: return not gone.has("pilot") and _calm(), 2.6)
 
 
-## Two fingers on his neck.
-func _feels_for(r: TrooperRig) -> void:
-	var neck := r.bone_pos("neck")
-	var from := (walk.pos - neck) * Vector3(1, 0, 1)
-	from = from.normalized() * 0.62 if from.length() > 0.1 else Vector3(0.62, 0, 0)
-	var way := (neck - (neck + from + Vector3.UP * 0.55)).normalized()
-	work.at_it({"at": neck, "stand": neck + from, "tall": 0.62, "secs": 1.9,
-		"hands": func(side: String, k: float) -> Array:
-			return [] if side == "l" else [neck + from.normalized() * 0.085 + Vector3.UP * (0.09 - 0.02 * smoothstep(0.0, 0.3, k)), way, Vector3.DOWN, 0.18]})
+## Over the edge of the open canopy: a hand on the pilot's shoulder, and he
+## shakes him a little.
+func _leans_in() -> void:
+	var x := land.crash.global_transform
+	var up := x.basis.orthonormalized()
+	var h := x * RunCrash.HATCH
+	var stand := land.lies(Vector2(h.x, h.z))
+	work.at_it({"at": x * PILOT, "stand": stand, "over": up * LEANS_IN, "tall": 1.74, "in": 1.15, "secs": 2.6, "out": 1.05,
+		"by": x * OVER_IT,
+		"hands": func(side: String, _k: float) -> Array:
+			if side == "l":
+				return []
+			var back := _torso_turns(_shaken)
+			var spine: Vector3 = _pilot.spine
+			return [x * (spine + back * (SHOULDER[0] - spine)), up * (back * SHOULDER[1]), up * (back * -SHOULDER[2]), 0.3, SHOULDER[3], up * SHOULDER[4]],
+		"each": func(k: float) -> void:
+			if _shaken < 0.0 and k > 0.13:
+				_shaken = 0.0
+				Sfx.play("armour_move", -15.0, 0.08, 0.9)})
+
+
+## Twice, and not hard.
+func _torso_turns(t: float) -> Basis:
+	if t <= 0.0 or t >= SHAKES:
+		return Basis.IDENTITY
+	var u := t / SHAKES
+	var push := sin(u * TAU * 2.0) * sin(PI * u)
+	return Basis(Vector3(-0.25, 0.45, 0.86).normalized(), deg_to_rad(3.2) * push)
+
+
+## The pilot, that long after it: his head has rolled over to the side, and
+## that is how it stays.
+func _pilot_sits(t: float) -> void:
+	var r: TrooperRig = land.crash.pilot
+	var sk := r.skeleton()
+	if _pilot.is_empty():
+		var ship: Transform3D = land.crash.global_transform.affine_inverse() * sk.global_transform
+		_pilot = {"to": ship.basis.orthonormalized().inverse(), "bones": []}
+		for n: String in ["Spine", "Neck1", "Head1"]:
+			var b := sk.find_bone("ValveBiped.Bip01_" + n)
+			_pilot.bones.append([b, sk.get_bone_global_pose(sk.get_bone_parent(b)).basis.orthonormalized(), sk.get_bone_pose_rotation(b)])
+			if n == "Spine":
+				_pilot["spine"] = ship * sk.get_bone_global_pose(b).origin
+	# (it goes slowly at first, a little too far, and comes to rest)
+	var s := maxf(0.0, t - 0.22)
+	var rolls := 1.0 - exp(-3.4 * s) * (cos(5.2 * s) + 3.4 / 5.2 * sin(5.2 * s))
+	var over := Basis(Vector3.UP, deg_to_rad(-17.0)) * Basis(Vector3.RIGHT, deg_to_rad(-6.0)) * Basis(Vector3.BACK, deg_to_rad(26.0))
+	var turn := over.get_rotation_quaternion()
+	var all := [_torso_turns(t).get_rotation_quaternion(), Quaternion.IDENTITY.slerp(turn, 0.45 * rolls), Quaternion.IDENTITY.slerp(turn, 0.55 * rolls)]
+	for i in 3:
+		var e: Array = _pilot.bones[i]
+		var there: Basis = (e[1] as Basis).inverse() * (_pilot.to as Basis)
+		sk.set_bone_pose_rotation(e[0], ((there * Basis(all[i] as Quaternion) * there.inverse()).get_rotation_quaternion() * (e[2] as Quaternion)).normalized())
 
 
 ## Is nobody after him?
@@ -534,6 +593,9 @@ func _runs(dt: float) -> void:
 		l.tick(dt)
 	_by_the_wire()
 	_at_the_ship(dt)
+	if _shaken >= 0.0 and _shaken < 4.0:
+		_shaken += dt
+		_pilot_sits(_shaken)
 	_at_the_end()
 	_in_the_light(dt)
 	_by_the_tank(dt)

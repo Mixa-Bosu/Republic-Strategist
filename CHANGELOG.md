@@ -2,6 +2,34 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.264.1 (Dec 30): The long way to command, gone over
+**Fighting**
+- **Hand to hand is a real fight now.** A commando circles you, comes in with a slash, a chop or a rush, feints, kicks, and blocks what it sees coming. Right click as the blade comes and you have its arm: hit it, or throw it into the wall. Step aside from a kick or a leap (Shift and a direction), and hold the click to break its guard. Rook gets short of breath if you only swing.
+- **Nothing drops off the ceiling any more.** After the roof has come down on you, one of them walks through the light far down the tunnel, stops, looks, and runs. Under its blade, push while it draws back.
+- **Trench droids are nastier.** A B1 takes two hits (one in the head is enough), they step out sooner, fire longer, come for you if you hide, and four hits put you down. The ones up on the edge firing down shoot badly.
+- **The B2 takes a lot more**, less from behind. The heavy blaster goes through anything.
+- **The droids on the plain leave you alone** unless you shoot at them or get right up to them. Down in a hole they don't notice you at all.
+
+**What Rook holds**
+- He carries his DC-15A all through the ridge, in the fight as well. When he leaves for command the sergeant makes him take the DC-15S.
+- The sergeant stands clear of the wall, his arm keeps out of his chest, and the two detonators come out of a box.
+- No crosshair in first person: with the right mouse button the front sight shows where the bolt goes. No gap in the armour on his forearm.
+- He checks a dead man with a straight wrist, bows his head over Bump and Snag, and climbs out of a trench like somebody with a rifle in his way.
+- At command he takes his helmet off when the sentry calls for it, and puts it back on.
+
+**The second trench and the mine**
+- Epsilon walks with short, uneven steps. Once he's free he tells you he needs a bandage, and where to look, and Rook winds it round his arm.
+- Every dugout has a roof that carries you, and Epsilon, the droids and your detonators too.
+- The map comes before the mine, and Rook says he needs a way out before he takes ladder four.
+- The tins on a string are lengths of pipe hanging in the frame now, and you see them move.
+- The tanks' lamps sit low on the nose.
+- The pilot of the gunship can be checked too.
+- The dead are plain soldiers. One in ten has a backpack, one in twenty macrobinoculars.
+- The medic at command carries the medics' backpack.
+
+**Settings**
+- Motion blur in the pause menu, on or off, and there's a lot less of it when it's on.
+
 ## v0.264 (Dec 30): The long way to command
 Rook's story on Mimban goes on. Fives-Two is home, but the line is dead and he needs a medic, so Private Rook walks to command. Six new parts, played straight after the old ones, and all of it except the start is through his own eyes.
 

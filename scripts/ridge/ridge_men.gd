@@ -14,20 +14,23 @@ const COLS := {"rook": "9cc8ff", "sgt": "8fd6a4", "mutter": "d8c8a8", "dibs": "f
 const HOLE := {"mutter": 0, "dibs": 0, "bump": 1, "snag": 1, "lobe": 2, "fives": 2, "new": 0, "new4": 1, "new5": 2}
 const LOOKS := {
 	"rook": {"hair": "hair2_reference"},
-	"sgt": {"hair": "hair", "face": "fhair_stache", "marks": "sgt", "shoulder": "pauldron", "holster": true},
+	"sgt": {"hair": "hair", "face": "fhair_stache", "marks": "sgt", "shoulder": "pauldron"},
 	"mutter": {"hair": "hair4_reference", "face": "fhair1_reference", "straps": true},
 	"dibs": {"hair": "clone_hair_elvis", "cross": true, "clip": true},
 	"bump": {"hair": "hair5_reference", "face": "fhair2_reference", "pads": true},
-	"snag": {"hair": "clone_hair_irok", "range": "up"},
-	"lobe": {"hair": "", "face": "fhair_beard", "comms": true, "back": "pack"},
+	"snag": {"hair": "clone_hair_irok"},
+	"lobe": {"hair": "", "face": "fhair_beard", "back": "pack"},
 	"fives": {"hair": "hair"},
-	"epsilon": {"hair": "hair3_reference", "face": "fhair3_reference", "holster": true, "clip": true},
+	"epsilon": {"hair": "hair3_reference", "face": "fhair3_reference"},
 	# at command
 	"captain": {"hair": "hair2_reference", "face": "fhair1_reference", "marks": "cpt", "shoulder": "pauldron", "kama": true, "holster": true},
-	"medic": {"hair": "hair5_reference", "back": "pack"},
+	"medic": {"hair": "hair5_reference", "back": "pack", "marks": "medic"},
 	"sentry": {"hair": "hair4_reference", "visor": true, "comms": true},
-	"second": {"hair": "clone_hair_irok", "range": "up"},
+	"second": {"hair": "clone_hair_irok"},
 	"hand": {"hair": "hair"},
+	# of the men whose names nobody knows, one in ten and one in twenty
+	"packed": {"back": "pack"},
+	"glasses": {"binos": "up"},
 	# the one who flew the gunship
 	"pilot": {"armour": "pilot"},
 }
@@ -42,11 +45,12 @@ static func look(who: String, helmet := true, gun := "") -> String:
 
 
 ## One of them. opts: helmet (true) · gun ("" none, or one of Guns') · at, yaw ·
-## set ("hub", "loco") · mud 0 to 1 (0.6: up to his knees).
+## set ("hub", "loco") · libs (more clips: TrooperRig.libs) · mud 0 to 1 (0.6: up to his knees).
 static func make(up: Node3D, who: String, opts := {}) -> TrooperRig:
 	var gun := String(opts.get("gun", ""))
 	var r := TrooperRig.create(TALL, Color.WHITE, look(who, opts.get("helmet", true), gun), gun != "")
 	r.anim_set = String(opts.get("set", "hub"))
+	r.libs = opts.get("libs", [])
 	up.add_child(r)
 	r.position = opts.get("at", Vector3.ZERO)
 	r.rotation_degrees.y = opts.get("yaw", 0.0)

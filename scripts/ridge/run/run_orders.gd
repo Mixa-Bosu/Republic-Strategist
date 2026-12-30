@@ -320,9 +320,9 @@ func _finds() -> void:
 	var at: Vector3 = m.at
 	if m.what != "ground" and m.what != "":
 		at += (m.out as Vector3).slide(Vector3.UP) * 0.34
-	at.y = land.lie(at.x, at.z)
+	at.y = land.under(at)
 	var free := land.keep_out(Vector2(at.x, at.z), RunMate.WIDE, at.y)
-	at = Vector3(free.x, land.lie(free.x, free.y), free.y)
+	at = Vector3(free.x, land.stands(free.x, free.y, at.y), free.y)
 	var best := _behind(at, flat)
 	if best.is_empty():
 		best = _corner(at, flat)

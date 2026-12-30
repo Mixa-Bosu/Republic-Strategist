@@ -135,7 +135,7 @@ func _one() -> void:
 		elif d != null:
 			if d.alive():
 				part._strikes(stop, way)
-				d.hit(stop, way, 2.0 if d.kind == "b2" else 1.0)
+				d.hit(stop, way, 4.0 if d.kind == "b2" else 1.0)
 		elif not part.busy() and part.you.head().distance_to(stop) < 0.8 and not part.walk.low:
 			part._hit(way, RunPart.HURT)])
 

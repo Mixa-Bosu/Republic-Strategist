@@ -23,14 +23,15 @@ const CRATE := Vector2(-29.19, 3.55)
 const RIFLE := Vector2(-28.40, -0.62)
 const LONG_ONE := Vector2(-30.24, -0.12)   ## and the one he had with him out there
 const PEG := Vector3(-28.42, 1.44, 1.60)  ## where the blanket hangs (y over the floor)
+const CASE := Vector2(-29.16, 4.76)       ## the box of detonators, on its two crates
+const STANDS := Vector2(-30.22, 0.24)     ## his own rifle, while he kneels by Fives-Two
 const NEAR := 1.35
 const MEETS := Vector2(-29.82, 4.58)      ## you, when he gives you what he has
 ## How he holds things (his own space, his right hand): [palm, fingers, palm way, shut, elbow].
-const KEEPS := [Vector3(-0.19, 1.05, 0.30), Vector3(0.35, 0.10, 0.93), Vector3(0.75, 0.62, -0.25), 0.40, Vector3(-0.7, -0.7, -0.1)]
-const GIVES := [Vector3(-0.10, 1.14, 0.42), Vector3(0.10, 0.05, 0.99), Vector3(-0.40, 0.90, -0.10), 0.40, Vector3(-0.7, -0.7, -0.1)]
-const OFFERS := [Vector3(-0.15, 1.10, 0.44), Vector3(0.12, 0.05, 0.99), Vector3(0.10, 0.99, -0.05), 0.40, Vector3(-0.7, -0.7, -0.1)]
+const KEEPS := [Vector3(-0.27, 1.07, 0.38), Vector3(0.20, 0.12, 0.97), Vector3(0.75, 0.62, -0.25), 0.40, Vector3(-0.8, -0.6, -0.15)]
+const GIVES := [Vector3(-0.17, 1.14, 0.52), Vector3(0.06, 0.05, 0.99), Vector3(-0.40, 0.90, -0.10), 0.40, Vector3(-0.8, -0.6, -0.1)]
 const CALLS := Vector2(-29.50, -1.55)     ## where you stand to use the handset
-const BY_BACK := Vector2(-29.98, 5.52)    ## and the sergeant, by the back ladder
+const BY_BACK := Vector2(-29.82, 5.54)    ## and the sergeant, by the back ladder
 
 const LANTERN := 0.27            ## how high it is that he holds the lantern by
 
@@ -56,7 +57,7 @@ var long_one: Node3D            ## the rifle he came back with, once he has put 
 var glove: RidgeBlood            ## on whoever looks at him
 var writer: RidgeWriter
 var paper: Node3D                ## what he has written, folded
-var bombs := {}                  ## "l", "r": on which side of his belt
+var bombs := {}                  ## the last two: "l", "r", by the hand that takes it
 var sgt_looks := Callable()      ## what a sergeant with a cut leg looks at
 var _lamp_in := ""               # which of the sergeant's hands has it, "" none
 var _said := {}
@@ -134,6 +135,8 @@ func _furnish() -> void:
 	place.clear(back + Vector3(-0.1, 0, 0), 1.0)
 	RidgeMedicKit.seat(place, _on(CRATE))
 	place.boxes.append([Transform2D(0.0, CRATE), Vector2(0.27 + 0.2, 0.53 + 0.2)])
+	bombs = RidgeMedicKit.case_of_two(place, _on(CASE))
+	place.boxes.append([Transform2D(0.0, CASE), Vector2(0.22 + 0.2, 0.54 + 0.1)])
 	line = RidgeMedicKit.Line.new()
 	add_child(line)
 	line.on_post(place, _on(POST, RidgeMedicKit.Line.HIGH), Vector3(-1, 0, 0))
@@ -223,9 +226,6 @@ func _people() -> void:
 		sman = VetLiftMan.on_rig(sgt)
 		sman.gives = 0.6
 	sman.after.append(_lantern_goes)
-	for s in ["l", "r"]:
-		bombs[s] = RidgeMedicKit.detonator(RidgeMedicKit.on_bone(sgt, "pelvis"))
-		(bombs[s] as Node3D).transform = RidgeMedicKit.on_belt(1.0 if s == "l" else -1.0)
 	fives = RidgeMen.make(place, "fives", {"set": "hub", "mud": 1.0})
 	rigs["fives"] = fives
 	lying = RidgeLying.new(fives, _ground)
@@ -495,7 +495,7 @@ func _kneels_by_him() -> void:
 func _sits_with_lantern() -> void:
 	sgt.gun_away = true
 	sgt.slung = 1.0
-	var p := _on(Vector2(-29.24, 2.42))
+	var p := _on(Vector2(-29.38, 2.42))
 	sgt_hurt.sits(Transform3D(Basis(Vector3.UP, -PI * 0.5), p))
 	sgt_looks = func() -> Vector3: return fives.bone_pos("head")
 	sgt_hurt.look_at = func() -> Vector3: return sgt_looks.call()
@@ -928,6 +928,8 @@ func _gets_ready() -> void:
 	hud.goal(GOALS[at])
 	hud.fade_in(0.8)
 	busy = false
+	if at == 2 and not "rifle" in kit:
+		talk([1.0, ["sgt", "Leave the long one here, Rook."], 0.3, ["rook", "It shoots further."], 0.4, ["sgt", "You won't see that far. Take the DC-15S. It's made for close quarters."]])
 
 
 ## On the crate, the lantern next to him, and a sheet of paper on his knee.
@@ -979,7 +981,9 @@ func _waits_by_the_ladder() -> void:
 func _hand_of_his(s: String, how: Array, secs: float, arc := Vector3.ZERO) -> void:
 	sman.hand(s, func() -> Array:
 		var x := sgt.global_transform.orthonormalized()
-		return [x * (how[0] as Vector3), x.basis * (how[1] as Vector3), x.basis * (how[2] as Vector3), how[3], how[4]], secs, arc)
+		# (hurt, he hangs on the rail: his arm has to stay below his belt plates)
+		var at: Vector3 = (how[0] as Vector3) + (Vector3(0.0, -0.17, 0.03) if hurt else Vector3.ZERO)
+		return [x * at, x.basis * (how[1] as Vector3), x.basis * (how[2] as Vector3), how[3], how[4]], secs, arc)
 
 
 ## A thing from one of them to the other, or to his belt: it's there in `secs`.
@@ -1074,6 +1078,9 @@ func _covers() -> void:
 	held = true
 	him.visible = true
 	rigs["rook"] = him
+	if "rifle" in kit:
+		RidgeMedicKit.lean(rifle, _on(STANDS), Vector3(-0.22, 1.0, -0.04), Vector3(-0.2, 0, 1))
+		rifle.visible = true
 	cover.lies(_where_he_lies(), 0.0)
 	lying.looks = func() -> Vector3: return him.bone_pos("head") if is_instance_valid(him) else you.head_at()
 	look_from(Vector3(-28.86, y + 1.20, -0.46), Vector3(-29.62, y + 0.58, 1.02), 49.0, 0.01)
@@ -1096,13 +1103,14 @@ func _covers() -> void:
 	talk([0.3, ["fives", "Is that a thin blanket?"], 0.7, ["rook", "It's the only one."], 0.9])
 	await _says_it()
 	lying.looks = you.head_at
+	rifle.visible = not "rifle" in kit
 	_has("blanket")
 	_yours_again(Transform3D(Basis(Vector3.UP, 0.3), _on(Vector2(-30.02, 1.05))))
 
 
 ## Rook down by him, his hands where the blanket's edge will be.
 func _kneels_with_it() -> TrooperRig:
-	var r := _double(_on(Vector2(-30.16, 1.00)), PI * 0.5, "dc15s" if "rifle" in kit else "")
+	var r := _double(_on(Vector2(-30.16, 1.00)), PI * 0.5, "")
 	r.visible = false
 	if hurt:
 		_red_glove(r)
@@ -1173,8 +1181,8 @@ func _at_the_ladder() -> void:
 	you.let_hand("r", 0.5)
 	await _says_it()
 	await _secs(0.4)
-	await _the_two_off_his_belt()
-	talk([["rook", "That's both of them, Sergeant."], 0.4, _at_his_face, ["sgt", "I can count."], 1.0, ["sgt", "Rook. Don't stop for anybody."], 0.6])
+	await _the_last_two()
+	talk([["rook", "That's the last of them, Sergeant."], 0.4, _at_his_face, ["sgt", "I can count."], 1.0, ["sgt", "Rook. Don't stop for anybody."], 0.6])
 	await _says_it()
 	_said["ready"] = true
 	you.look = null
@@ -1190,55 +1198,43 @@ func _hands_free(rifle_too: bool) -> void:
 		you._slung_to = 1.0
 
 
-## One in each hand; or one after the other, with the hand he has free.
-func _the_two_off_his_belt() -> void:
-	var said := false
-	for turn: Array in ([["r"], ["l"]] if hurt else [["r", "l"]]):
-		for s: String in turn:
-			var side := 1.0 if s == "l" else -1.0
-			sman.hand("r" if hurt else s, func() -> Array: return _on_part(sgt, "pelvis", RidgeMedicKit.on_belt(side) * Vector3(0, 0.012, RunBomb.R + 0.004), Vector3(-0.55 * side, -0.80, 0.0), Vector3(-0.3 * side, -0.1, -0.95), 0.55, Vector3(0.8 * side, -0.4, -0.5)), 0.55)
-		await _secs(0.65)
-		for s: String in turn:
-			Sfx.play_from("ui_click", sgt, sgt.global_position + Vector3.UP, -14.0, 0.08, 0.6)
-			_passes(bombs[s], RidgeMedicKit.palm(sgt, "r" if hurt else s), RidgeMedicKit.IN_PALM, 0.12)
-		await _secs(0.12)
-		for s: String in turn:
-			_hand_of_his("r" if hurt else s, OFFERS if hurt or s == "r" else _mirrored(OFFERS), 0.6)
-		await _secs(0.4)
-		if not said:
-			said = true
-			talk([["sgt", "And these."]])
-		for s: String in turn:
-			# (his right one is across from your left)
-			var mine := "l" if s == "r" else "r"
-			var from := RidgeMedicKit.palm(sgt, "r" if hurt else s)
-			you.reach(mine, func() -> Array: return _takes_it(from.global_transform * RidgeMedicKit.IN_PALM.origin, mine), 0.6)
-		await _secs(0.75)
-		for s: String in turn:
-			var mine := "l" if s == "r" else "r"
-			_passes(bombs[s], RidgeMedicKit.palm(you.rig, mine), RidgeMedicKit.IN_PALM, 0.15)
-		await _secs(0.2)
-		for s: String in turn:
-			var mine := "l" if s == "r" else "r"
-			_hand_of_his("r" if hurt else s, KEEPS if hurt or s == "r" else _mirrored(KEEPS), 0.7)
-			you.reach(mine, _on_your_belt.bind(mine, 0.0), 0.65)
-		await _secs(0.65)
-		for s: String in turn:
-			var mine := "l" if s == "r" else "r"
-			Sfx.play_from("ui_click", you.rig, you.pos + Vector3.UP, -14.0, 0.08, 0.55)
-			_passes(bombs[s], RidgeMedicKit.on_bone(you.rig, "pelvis"), RidgeMedicKit.on_belt(1.0 if mine == "l" else -1.0), 0.15)
-		await _secs(0.2)
-		for s: String in turn:
-			you.let_hand("l" if s == "r" else "r", 0.5)
+## Out of their box and onto his belt, one after the other.
+func _the_last_two() -> void:
+	var case_at := (bombs.node as Node3D).global_position + Vector3.UP * 0.06
+	talk([["sgt", "There's two left in the box. Take them."]])
+	await _secs(0.7)
+	you.turn_to = case_at
+	you.look = case_at
+	_at_the_case()
+	if hurt:
+		sman.hand("r", _in_his_hand.bind(0.80), 0.8)
+	else:
+		sman.let_go("r", 0.8)
+	await _secs(1.0)
+	_takes_one("r", 0.0)
+	await _takes_one("l", 0.5)
 	await _says_it()
-	if not hurt:
-		sman.let_go("l", 0.6)
-		sman.let_go("r", 0.6)
+	_between_them()
+	you.turn_to = sgt.global_position
+	you.look = sgt.global_position + Vector3.UP * 1.62
+	await _secs(0.5)
 
 
-static func _mirrored(h: Array) -> Array:
-	var m := Vector3(-1, 1, 1)
-	return [h[0] * m, h[1] * m, h[2] * m, h[3], h[4] * m]
+func _takes_one(s: String, wait: float) -> void:
+	await _secs(wait)
+	var it: Node3D = bombs[s]
+	you.reach(s, func() -> Array: return _takes_it(it.global_position, s), 0.65)
+	await _secs(0.75)
+	Sfx.play_from("ui_click", it, it.global_position, -16.0, 0.08, 0.5)
+	await _passes(it, RidgeMedicKit.palm(you.rig, s), RidgeMedicKit.IN_PALM, 0.12)
+	var high := it.global_position + Vector3.UP * 0.20 - you.fore() * 0.10
+	you.reach(s, func() -> Array: return _takes_it(high, s), 0.35)
+	await _secs(0.35)
+	you.reach(s, _on_your_belt.bind(s, 0.0), 0.65)
+	await _secs(0.68)
+	Sfx.play_from("ui_click", you.rig, you.pos + Vector3.UP, -14.0, 0.08, 0.55)
+	await _passes(it, RidgeMedicKit.on_bone(you.rig, "pelvis"), RidgeMedicKit.on_belt(1.0 if s == "l" else -1.0), 0.15)
+	you.let_hand(s, 0.5)
 
 
 ## Your hand on the paper he holds out,
@@ -1272,6 +1268,13 @@ func _between_them() -> void:
 	look_from(Vector3(-28.36, y + 1.92, 5.12), Vector3(-29.90, y + 1.29, 5.04), 50.0, 0.8)
 
 
+## Down on the box from over the front wall.
+func _at_the_case() -> void:
+	var y := _on(LIES).y
+	look_from(Vector3(-28.62, y + 1.86, 3.66), Vector3(-29.54, y + 0.98, 4.70), 46.0, 0.01)
+	closes_in(0.08)
+
+
 func _at_his_face() -> void:
 	var y := _on(LIES).y
 	look_from(Vector3(-28.78, y + 1.74, 4.32), Vector3(-29.76, y + 1.44, 5.52), 36.0, 0.01)
@@ -1301,10 +1304,10 @@ func _climbs() -> void:
 	var foot := _on(BACK)
 	_makes_room()
 	look_from(foot + Vector3(1.42, 1.72, -1.35), foot + Vector3(0.05, 1.30, 0.06), 46.0, 0.01 if hurt else 0.9)
-	you.pace = 0.6
 	you.rise = 1.0
 	you.climb({"at": foot, "out": Vector3(1, 0, 0), "top": 3})
-	while you.climbed() < 0.08:
+	# (one still sees him push himself up, and get his chest over the edge)
+	while you.climbed() < 0.45:
 		await ticked
 	await hud.fade_out(0.7)
 	_end()

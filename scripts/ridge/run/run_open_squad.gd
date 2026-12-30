@@ -53,8 +53,8 @@ func stand_for(d: RunDroid) -> Dictionary:
 	return best
 
 
-func _spot(_d: RunDroid, p: Vector2, low: bool) -> Dictionary:
-	var at_ := Vector3(p.x, land.lie(p.x, p.y), p.y)
+func _spot(d: RunDroid, p: Vector2, low: bool) -> Dictionary:
+	var at_ := Vector3(p.x, land.stands(p.x, p.y, d.pos.y), p.y)
 	return {"hide": at_, "out": at_, "low": low, "tile": land.dug.tile(p.x, p.y)}
 
 

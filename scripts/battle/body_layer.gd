@@ -512,7 +512,7 @@ func _boots_step(sk: Skeleton3D) -> void:
 	var c := String(r._player.current_animation)
 	var drags := "drag" in c
 	var goes := "walk" in c or "run" in c or "sprint" in c or "strafe" in c or drags and r._player.speed_scale > 0.1
-	var mine := limp == null and not r._dying and (not "/" in c or c.begins_with("pistol/") or c.begins_with("mix/") or c in FOOTWORK)
+	var mine := limp == null and not r._dying and (not "/" in c or c.begins_with("pistol/") or c.begins_with("mix/") or c.begins_with("limp/") or c in FOOTWORK)
 	var hold := r.in_hands()
 	if hold != null:
 		var st: Array = hold.stand(TrooperRig.ease(aim_w))
@@ -527,6 +527,7 @@ func _boots_step(sk: Skeleton3D) -> void:
 	boots.brace = maxf(boots.brace, squat * r.size())
 	if drags and not goes:             # (held still in it: he stands as he does there)
 		c = "%s@%.1f" % [c, r._player.current_animation_position]
+	boots.sure = c.begins_with("limp/")
 	boots.step(sk, dt, c, goes, mine, stand_at)
 
 

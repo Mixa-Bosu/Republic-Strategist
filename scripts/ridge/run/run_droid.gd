@@ -15,16 +15,17 @@ signal fell(d: RunDroid)
 enum {POST, STARTLED, GO, HIDE, OUT, OPEN, BACK, REELS, OFF}
 
 const KINDS := {
-	"b1": {"lives": 1, "run": 3.9, "clip": 4.0, "step": 1.35, "tall": 1.86, "aim": [0.32, 0.52], "burst": [2, 3], "gap": [0.24, 0.36], "hides": [0.7, 1.9]},
-	"oom": {"lives": 2, "run": 3.9, "clip": 4.0, "step": 1.35, "tall": 1.86, "aim": [0.28, 0.46], "burst": [2, 3], "gap": [0.22, 0.34], "hides": [0.9, 2.1]},
-	"gun": {"lives": 2, "run": 4.6, "clip": 4.0, "step": 2.0, "tall": 1.86, "aim": [0.24, 0.4], "burst": [3, 4], "gap": [0.16, 0.24], "hides": [0.4, 1.1]},
+	"b1": {"lives": 2, "run": 4.2, "clip": 4.0, "step": 1.5, "tall": 1.86, "aim": [0.26, 0.44], "burst": [2, 4], "gap": [0.20, 0.32], "hides": [0.45, 1.4]},
+	"oom": {"lives": 3, "run": 4.2, "clip": 4.0, "step": 1.5, "tall": 1.86, "aim": [0.24, 0.40], "burst": [3, 4], "gap": [0.18, 0.28], "hides": [0.5, 1.5]},
+	"gun": {"lives": 3, "run": 4.6, "clip": 4.0, "step": 2.0, "tall": 1.86, "aim": [0.24, 0.4], "burst": [3, 4], "gap": [0.16, 0.24], "hides": [0.4, 1.1]},
 	"blade": {"lives": 2, "run": 4.4, "clip": 4.2, "step": 1.6, "tall": 1.86, "aim": [0.3, 0.4], "burst": [0, 0], "gap": [0.2, 0.2], "hides": [0.4, 0.8]},
-	"b2": {"lives": 10, "run": 1.45, "clip": 1.5, "step": 0.9, "tall": 1.95, "aim": [0.5, 0.7], "burst": [4, 6], "gap": [0.2, 0.28], "hides": [0.2, 0.4]},
+	"b2": {"lives": 22, "run": 1.45, "clip": 1.5, "step": 0.9, "tall": 1.95, "aim": [0.5, 0.7], "burst": [4, 6], "gap": [0.2, 0.28], "hides": [0.2, 0.4]},
 }
 const LOW := 1.24                ## how tall it is while it's down
 const WIDE := 0.25
 const SEES := 15.0               ## metres, before it has been told of you
-const BACKS := 4                 # a B2 from behind: so many hits do for it
+const HEAD := 0.85               # a hit higher up than that, of its height, is one in the head: that is enough for all but a B2
+const BACKS := 8                 # a B2 from behind: so many hits do for it
 
 var up: Node3D                   ## the part (RunPart): place, fx, you ..
 var squad: RunSquad
@@ -40,6 +41,7 @@ var vel := Vector3.ZERO
 var mode: int = POST
 var t := 0.0
 var lives := 1
+var _ducks := false              # hit, it goes back behind its corner (or it shoots back at once)
 var stand := {}                  ## where it fights from: {hide, out, low, tile}
 var orders := ""                 ## "press": it comes for you
 var shots := 0
@@ -242,12 +244,20 @@ func tick(dt: float) -> void:
 func comes_over(from: Vector3, to: Vector3, after := 0.0) -> void:
 	var way := (to - from) * Vector3(1, 0, 1)
 	var lip := to - way.normalized() * 1.35
-	_over = {"from": from, "lip": Vector3(lip.x, land.top(lip.x, lip.z) + 0.55, lip.z), "to": to, "t": -after, "was": false}
-	pos = Vector3(from.x, land.top(from.x, from.z), from.z)
+	if to.y > land.top(to.x, to.z) - 0.8:
+		to.y = _up_there(to)
+	_over = {"from": from, "lip": Vector3(lip.x, _up_there(lip) + 0.55, lip.z), "to": to, "t": -after, "was": false}
+	pos = Vector3(from.x, _up_there(from), from.z)
 	yaw = atan2(way.x, way.z)
 	rig.visible = false
 	rig.position = pos
 	rig.rotation.y = yaw
+
+
+## Up on the ground there, or on what stands on it.
+func _up_there(p: Vector3) -> float:
+	var g := land.top(p.x, p.z)
+	return maxf(g, land.stands(p.x, p.z, g + 0.6))
 
 
 func _vaults(dt: float) -> void:
@@ -264,7 +274,7 @@ func _vaults(dt: float) -> void:
 	var runs := Vector2(a.x, a.z).distance_to(Vector2(lip.x, lip.z)) / 4.6
 	if u < runs:
 		var p := a.lerp(lip, u / runs)
-		p.y = lerpf(land.top(p.x, p.z), lip.y, smoothstep(0.72, 1.0, u / runs))
+		p.y = lerpf(_up_there(p), lip.y, smoothstep(0.72, 1.0, u / runs))
 		pos = p
 	else:
 		if not _over.was:
@@ -297,7 +307,7 @@ func _go(m: int) -> void:
 
 
 func _place() -> void:
-	var g := land.lie(pos.x, pos.z)
+	var g := land.stands(pos.x, pos.z, pos.y)
 	pos.y = g if absf(g - pos.y) > 0.6 else lerpf(pos.y, g, 0.3)
 	rig.position = pos
 	rig.rotation.y = yaw
@@ -650,6 +660,8 @@ func hit(at: Vector3, way: Vector3, much := 1.0) -> bool:
 		return false
 	var behind := Vector2(sin(yaw), cos(yaw)).dot(Vector2(way.x, way.z).normalized()) > 0.35
 	lives -= ceili(much * (float(how.lives) / BACKS if kind == "b2" and behind else 1.0))
+	if kind != "b2" and at.y > pos.y + tall() * HEAD:
+		lives = 0
 	if mode == POST:
 		squad.wake(self)
 	if lives > 0:
@@ -658,8 +670,9 @@ func hit(at: Vector3, way: Vector3, much := 1.0) -> bool:
 			rig.body.rock(Vector3(way.x, 0, way.z), 2.0 if kind != "b2" else 0.8)
 		if kind != "b2":
 			_push = Vector3(way.x, 0, way.z).normalized() * 2.2
+			_ducks = mode in [OUT, BACK] and _rng.randf() < 0.5
 			_go(REELS)
-			_wait = 0.4
+			_wait = 0.26
 		return false
 	_falls_apart(at, way)
 	return true
@@ -694,9 +707,13 @@ func _reels(dt: float) -> void:
 	_moves(dt)
 	_push *= exp(-6.0 * dt)
 	rig.drive("idle_aiming", 1.0, 0.12)
-	if _wait <= 0.0:
-		_go(OPEN)
-		_rest()
+	if _wait > 0.0:
+		return
+	if _ducks:
+		_go(BACK)
+		return
+	_go(OPEN)
+	_rest()
 
 
 func _falls_apart(at: Vector3, way: Vector3, blown := false) -> void:
@@ -715,8 +732,9 @@ func _falls_apart(at: Vector3, way: Vector3, blown := false) -> void:
 	var flat := Vector3(way.x, 0, way.z).normalized()
 	var push := flat * minf(_rng.randf_range(1.7, 2.6), 0.6 + 1.6 * land.earth(pos + Vector3.UP * 0.8, flat, 2.0))
 	push.y = 0.5 if not blown else 2.4
-	var y := land.in_trench(pos.x, pos.z)
-	wrecked = DroidWreck.from_rig(rig, land, push, blown, func(x: float, z: float) -> float: return land.deck(x, z) if y else land.lie(x, z))
+	var y := land.down_in(pos)
+	var high := pos.y
+	wrecked = DroidWreck.from_rig(rig, land, push, blown, func(x: float, z: float) -> float: return land.deck(x, z) if y else land.stands(x, z, high))
 	if wrecked != null:
 		_drops(push)
 		for m: MeshInstance3D in wrecked.find_children("*", "MeshInstance3D", true, false):
@@ -742,7 +760,7 @@ func _drops(push: Vector3) -> void:
 	g.visible = true
 	var there := at.origin + push * 0.3 + Vector3(_rng.randf_range(-0.25, 0.25), 0, _rng.randf_range(-0.25, 0.25))
 	var p := land.keep_out(Vector2(there.x, there.z), 0.2, pos.y)
-	there = Vector3(p.x, land.lie(p.x, p.y) + 0.045, p.y)
+	there = Vector3(p.x, land.stands(p.x, p.y, pos.y) + 0.045, p.y)
 	var lies := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.BACK, PI / 2.0 * _side)
 	var size := at.basis.get_scale()
 	var secs := sqrt(maxf(at.origin.y - there.y, 0.1) * 2.0 / 9.8)

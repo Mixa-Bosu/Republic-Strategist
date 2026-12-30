@@ -9,14 +9,16 @@ extends RunDroid
 ## A sly one that has seen your lamp from afar does something else: it clicks
 ## once, puts its eyes out, goes round by the side ways and waits next to the
 ## way you're going until you're beside it.
+## Somebody with no rifle it fights at arm's length (RunDuel).
 ##
 ##   var d := part.put(squad, "blade", at, deg) as RunHunter
 ##   d.rounds = [Vector2i(34, -7), Vector2i(28, -7)]         tiles (or places); there and back
 
 signal cuts(d: RunHunter)         ## its edge is there
 signal spots(d: RunHunter)        ## it has seen you
+signal runs_at                    ## and it is right before you (goes_by)
 
-enum {ROUNDS = 20, LISTENS, COMES, HUNTS, CUTS, STILL, HELD, SLINKS, LURKS}
+enum {ROUNDS = 20, LISTENS, COMES, HUNTS, CUTS, STILL, HELD, SLINKS, LURKS, DUELS, BY}
 
 const LAMP_FAR := 17.0            ## metres: it sees a lamp
 const DARK := 2.3                 ## a man in the dark who walks
@@ -40,9 +42,8 @@ var sly := false                  ## it may lie in wait for you
 var last := Vector3.INF           ## where it thinks you are
 var warned := false
 var gone_by := 0                  ## how often it has cut at you
-var blows := 0                    ## fists it has taken
+var duel: RunDuel                 ## how it fights a man with his bare hands
 var t_all := 0.0
-var _last_blow := -9.0
 var _flies := false
 var _i := 0
 var _dir := 1
@@ -58,6 +59,8 @@ var _cut_at := false
 var _weave := 0.0
 var _weave_t := 0.0
 var _peer := 0.0
+var _flare := 0.0                 # its eyes light up: get out of the way of this one
+var _blind := false               # one of them is out
 var _click_t := 0.0
 var _trail: MeshInstance3D
 var _been: Array = []
@@ -155,7 +158,7 @@ func _look_out() -> void:
 
 
 func _shine(dt: float) -> void:
-	_bright_to = 0.0 if sleeps or mode in [OFF, SLINKS, LURKS] else 1.0 if mode in [HUNTS, CUTS, HELD, REELS] else 0.62 if mode in [COMES, LISTENS] else 0.30
+	_bright_to = 0.0 if sleeps or mode in [OFF, SLINKS, LURKS] else 1.0 if mode in [HUNTS, CUTS, HELD, REELS, DUELS] or mode == BY and _by_at > 1 else 0.62 if mode in [COMES, LISTENS] else 0.30
 	_bright = lerpf(_bright, _bright_to, 1.0 - exp(-9.0 * dt))
 	if not rig.is_inside_tree():
 		return
@@ -166,9 +169,12 @@ func _shine(dt: float) -> void:
 	var d := to.length()
 	var face := (-_head.global_basis.y).normalized().dot(to / maxf(d, 0.01))
 	var k := smoothstep(0.05, 0.5, face) * _bright
-	for m in _eyes:
-		m.albedo_color.a = k * (0.35 + 0.65 * smoothstep(1.5, 5.0, d))
-	_halo.albedo_color.a = k * k * 0.5 * smoothstep(1.5, 7.0, d)
+	_flare = maxf(0.0, _flare - dt * 1.7)
+	for i in _eyes.size():
+		_eyes[i].albedo_color = Color(0.92, 0.96, 1.0).lerp(Color(1.0, 0.30, 0.12), minf(_flare * 1.6, 1.0))
+		_eyes[i].albedo_color.a = k * maxf(0.35 + 0.65 * smoothstep(1.5, 5.0, d), minf(_flare * 1.6, 1.0)) * (0.0 if _blind and i == 0 else 1.0)
+	_halo.albedo_color = Color(0.55, 0.72, 1.0).lerp(Color(1.0, 0.25, 0.10), minf(_flare * 1.6, 1.0))
+	_halo.albedo_color.a = maxf(k * k * 0.5 * smoothstep(1.5, 7.0, d), 0.45 * minf(_flare, 1.0) * k)
 
 
 # ================================================================ a frame
@@ -187,8 +193,6 @@ func tick(dt: float) -> void:
 		_shine(dt)
 		return
 	_lost += dt
-	if blows > 0 and t_all - _last_blow > 3.0:
-		blows = 0
 	if _looked <= 0.0:
 		_looked = 0.10
 		_minds(0.10)
@@ -213,6 +217,10 @@ func tick(dt: float) -> void:
 			_slinks(dt)
 		LURKS:
 			_lurks(dt)
+		DUELS:
+			duel.tick(dt)
+		BY:
+			_by(dt)
 	_place()
 	if land is RunMine:
 		_fits(dt)
@@ -249,7 +257,7 @@ func _makes_out() -> float:
 	var on: bool = up.lamp.k > 0.4
 	if on and land is RunMine:
 		return _sees_lamp(d, ang)
-	var most := KEEPS if mode in [HUNTS, CUTS] else (LOW_DARK if who.walk.low or who.walk.going < 0.3 else DARK)
+	var most := KEEPS if mode in [HUNTS, CUTS, DUELS] else (LOW_DARK if who.walk.low or who.walk.going < 0.3 else DARK)
 	if on:
 		most = LAMP_FAR
 	elif land is RunMine:
@@ -277,6 +285,8 @@ func _sees_lamp(d: float, ang: float) -> float:
 
 
 func _minds(dt: float) -> void:
+	if mode in [BY, HELD, REELS]:
+		return
 	if sleeps:
 		if far() < 1.7 or foe.noise > far() * 2.0:
 			_wakes_up()
@@ -290,7 +300,7 @@ func _minds(dt: float) -> void:
 		return
 	if _sees:
 		_notices = minf(1.0, _notices + dt * (1.1 + 3.6 * k))
-		if mode in [HUNTS, CUTS]:
+		if mode in [HUNTS, CUTS, DUELS]:
 			last = foe.pos
 			_lost = 0.0
 		elif _notices >= 1.0:
@@ -301,7 +311,7 @@ func _minds(dt: float) -> void:
 			_go(LISTENS)
 			_peer = 1.6
 			_click(1.0)
-	elif mode not in [HUNTS, CUTS]:
+	elif mode not in [HUNTS, CUTS, DUELS]:
 		_notices = maxf(0.0, _notices - dt * 0.5)
 	if foe.noise > far():
 		hears(foe.pos, foe.noise)
@@ -309,7 +319,7 @@ func _minds(dt: float) -> void:
 
 ## Something made a noise there.
 func hears(at: Vector3, loud: float) -> void:
-	if mode in [OFF, CUTS, HELD, REELS, SLINKS, LURKS] or _carries(at, loud) > loud:
+	if mode in [OFF, CUTS, HELD, REELS, SLINKS, LURKS, DUELS, BY] or _carries(at, loud) > loud:
 		return
 	if sleeps:
 		_wakes_up()
@@ -442,6 +452,63 @@ func _gives_up() -> void:
 	_wait = 0.4
 
 
+# ================================================================ it crosses his way
+
+var _by_to := Vector3.ZERO
+var _by_waits := 0.0
+var _by_at := 0                   # 0: it walks, 1: stands and looks about, 2: has seen him, 3: runs
+
+
+## It walks there, stops, looks about, sees him and comes running.
+func goes_by(to: Vector3, waits: float) -> void:
+	_by_to = to
+	_by_waits = waits
+	_by_at = 0
+	_go(BY)
+
+
+func _by(dt: float) -> void:
+	match _by_at:
+		0:
+			_eyes_on(null)
+			var there := _heads(_by_to, CARE, dt)
+			_walks(CARE, dt)
+			if there or t > 9.0:
+				_by_at = 1
+				t = 0.0
+				_look = pos + (_by_to - foe.pos).normalized() * 4.0 + Vector3.UP * 1.4
+				_click(0.9)
+		1:
+			# (away from him first, then over its shoulder)
+			vel = vel.move_toward(Vector3.ZERO, 6.0 * dt)
+			rig.drive("idle", 0.8, 0.35)
+			_eyes_on(_look if t < _by_waits * 0.6 else foe.head() + Vector3(1.2, 0.6, 0.0) * smoothstep(_by_waits, _by_waits * 0.6, t))
+			_swing(yaw, 6.0, 2.0, dt)
+			if t > _by_waits:
+				_by_at = 2
+				t = 0.0
+				_notices = 1.0
+				last = foe.pos
+				_click(1.35)
+				spots.emit(self)
+		2:
+			vel = Vector3.ZERO
+			_eyes_on(foe.head())
+			_swing(_to_foe(), 9.0, 6.0, dt)
+			rig.drive("idle", 1.0, 0.2)
+			if t > 0.75:
+				_by_at = 3
+				t = 0.0
+		3:
+			_eyes_on(foe.head())
+			_heads(foe.pos, float(how.run) * 1.12, dt)
+			if vel.length() > 0.4:
+				_swing(atan2(vel.x, vel.z), 12.0, 9.0, dt)
+			rig.drive("run_forward", clampf(vel.length() / float(how.clip), 0.5, 1.3), 0.18)
+			if far() < RunStruggle.OFF + RunStruggle.COMES - 0.1 or t > 8.0:
+				runs_at.emit()
+
+
 # ================================================================ before it knows
 
 func _rounds(dt: float) -> void:
@@ -527,6 +594,12 @@ func _hunts(dt: float) -> void:
 	var d := far()
 	var free := land.sees(pos + Vector3.UP * 1.0, foe.pos + Vector3.UP * 0.9)
 	_eyes_on(foe.chest() if _sees else last + Vector3.UP * 1.3)
+	if d < 3.2 and free and foe == up.you and up.fists.up:
+		if duel == null:
+			duel = RunDuel.new(self)
+		_go(DUELS)
+		duel.begins()
+		return
 	if d < REACH and free:
 		_swing(_to_foe(), 12.0, 9.0, dt)
 		vel = vel.move_toward(Vector3.ZERO, 20.0 * dt)
@@ -576,10 +649,20 @@ func _cuts_at() -> void:
 
 ## Seconds until its edge is there.
 func lands_in() -> float:
+	if mode == CUTS and duels():
+		return duel.lands_in()
 	return (float(_cut[0]) - float(_cut[1])) / CUT_PACE - t if mode == CUTS else 9.0
 
 
+## Is this cut one of RunDuel's?
+func duels() -> bool:
+	return duel != null and not duel.move.is_empty()
+
+
 func _cutting(dt: float) -> void:
+	if duels():
+		duel.cutting(dt)
+		return
 	var land_at := (float(_cut[0]) - float(_cut[1])) / CUT_PACE
 	_eyes_on(foe.chest())
 	if t < land_at - 0.12:
@@ -600,6 +683,8 @@ func _cutting(dt: float) -> void:
 
 ## Would its edge get to somebody there?
 func reaches(p: Vector3) -> bool:
+	if duels():
+		return duel.reaches(p)
 	var d := (p - pos) * Vector3(1, 0, 1)
 	return d.length() < TOUCHES and absf(angle_difference(yaw, atan2(d.x, d.z))) < 0.95
 
@@ -654,32 +739,37 @@ func _reels(dt: float) -> void:
 	if _wait <= 0.0:
 		vel = Vector3.ZERO
 		_flies = false
-		_go(HUNTS)
+		_go(DUELS if duel != null and up.fists.up else HUNTS)
 		_wait = 0.1
 
 
 # ---------------------------------------------------------------- with bare hands
 
-## A fist has it. Three of them put it down, unless it gets to answer.
-func beaten(at: Vector3, way: Vector3, heavy := false) -> void:
+## A blow of his gets there ("jab", "heavy", ..). What it came to: RunDuel.takes().
+func struck_by(what: String, at: Vector3, way: Vector3) -> String:
 	if mode == OFF:
-		return
-	_last_blow = t_all
-	blows += 1
-	last = foe.pos
-	_lost = 0.0
-	_notices = 1.0
-	sleeps = false
-	_glow(Color(RidgeTrenchDroid.STRUCK, 0.22))
-	if blows >= RunFists.DOWN:
-		_head.visible = false
-		_trail_t = -1.0
-		_falls_apart(at, way)
-		return
-	# (its blade is on its way: nothing stops that any more)
-	if mode == CUTS and lands_in() < 0.24:
-		return
-	thrown(way, 1.9 if heavy else 1.2, 0.40)
+		return "down"
+	if duel == null:
+		duel = RunDuel.new(self)
+	var came := duel.takes(what, at, way)
+	if came != "down" and mode not in [HUNTS, CUTS, DUELS, REELS, HELD]:
+		_has_you()
+	return came
+
+
+func done_for(at: Vector3, way: Vector3) -> void:
+	_head.visible = false
+	_trail_t = -1.0
+	_falls_apart(at, way)
+
+
+## Its eyes light up before a blow nobody can catch.
+func flares() -> void:
+	_flare = 1.0
+
+
+func half_blind() -> void:
+	_blind = true
 
 
 ## He has it by the arm, or by the head.
@@ -704,6 +794,8 @@ func stays_at(p: Vector3, deg: float, dt: float) -> void:
 func flung(way: Vector3) -> void:
 	thrown(way, 6.2, 0.75)
 	_flies = true
+	if duel != null:
+		duel.shaken(0.7)
 
 
 func _slams() -> void:
@@ -714,8 +806,7 @@ func _slams() -> void:
 	up.noise_at(at, 6.0)
 	if land is RunMine:
 		(land as RunMine).trickle(pos + Vector3.UP * (land as RunMine).tall_at(pos.x, pos.z), 0.6)
-	blows += 1
-	beaten(at, _push.normalized())
+	struck_by("slam", at, _push.normalized())
 
 
 ## Its head comes off, without much noise.
@@ -739,7 +830,7 @@ func sword_arm() -> Vector3:
 func _drops(push: Vector3) -> void:
 	var b := rig as BladeRig
 	_dropped = b._sword
-	b.drop(land, push, land.lie(pos.x, pos.z))
+	b.drop(land, push, land.stands(pos.x, pos.z, pos.y))
 
 
 func away() -> void:

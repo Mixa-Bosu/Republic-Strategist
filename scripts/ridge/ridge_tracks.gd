@@ -271,6 +271,7 @@ func check(who: String) -> void:
 	part._is_down()
 	acts.bow(24.0, 0.01)
 	acts.look(r.bone_pos("head"))
+	_bows_his_head(1.0, 0.01)
 	acts.hand("l", _own_knee.bind("l"), 0.01)
 	acts.hand("r", _own_knee.bind("r"), 0.01)
 	var y := place.lie(chest.x, chest.z) as float
@@ -316,6 +317,14 @@ func check(who: String) -> void:
 	found.append(who)
 	part._mark()
 	await part._yours_again(Transform3D(Basis(Vector3.UP, atan2(-on.x, -on.z)), at + side * 0.25))
+	_bows_his_head(0.0, 0.01)
+
+
+## Whoever lies right before his knees is further down than his eyes alone take
+## his head.
+func _bows_his_head(k: float, secs: float) -> void:
+	part.acts.turn_bone("neck", Vector3(26, 0, 0) * k, secs)
+	part.acts.turn_bone("head", Vector3(38, 0, 0) * k, secs)
 
 
 ## A hand on his own knee, the left one, and on his other thigh.

@@ -11,7 +11,7 @@ extends Node
 ##   assets/env/march/b1_skin.jpg     its paint, pack, head and blaster on one sheet
 ##   assets/env/march/aat*            the same for the tank, whose turret looks about
 ##
-##   godot --headless --path . res://tools/bake_march.tscn       (then --import)
+##   godot --headless --path . res://tools/bake_march.tscn       (then --import; ONLY=tanks for those)
 
 const Moves := preload("res://tools/march_moves.gd")
 const Coarser := preload("res://tools/coarser.gd")
@@ -32,6 +32,10 @@ var moves: Moves
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TO))
+	if OS.get_environment("ONLY") == "tanks":
+		_tanks()
+		get_tree().quit()
+		return
 	rig = DroidRig.create(false)
 	add_child(rig)
 	rig._player.active = false
@@ -198,8 +202,9 @@ func _tanks() -> void:
 			_cut(m.mesh, s, [2600, 360, 360][s] if i == 0 else [560, 320][i - 1], paint.find(tex), func(v: int, a: Array, _per: int) -> Array:
 				return [a[Mesh.ARRAY_VERTEX][v], a[Mesh.ARRAY_NORMAL][v], i], out)
 	var lamp := RunArmy.lamp_box()
-	_cut(lamp, 0, 9999, paint.find(((who[1] as MeshInstance3D).get_active_material(0) as BaseMaterial3D).albedo_texture), func(v: int, a: Array, _per: int) -> Array:
-		return [(a[Mesh.ARRAY_VERTEX][v] as Vector3) + RunArmy.LAMP, a[Mesh.ARRAY_NORMAL][v], 2], out)
+	for side: float in [1.0, -1.0]:
+		_cut(lamp, 0, 9999, paint.find(((who[1] as MeshInstance3D).get_active_material(0) as BaseMaterial3D).albedo_texture), func(v: int, a: Array, _per: int) -> Array:
+			return [(a[Mesh.ARRAY_VERTEX][v] as Vector3) + RunArmy.LAMP * Vector3(side, 1, 1), a[Mesh.ARRAY_NORMAL][v], 0], out)
 	_save(out, "aat", {"round": 14.6})
 	_sheet(paint, "aat_skin")
 	# it floats, and its turret looks from side to side

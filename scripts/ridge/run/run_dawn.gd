@@ -211,17 +211,21 @@ func _takes_bandages() -> void:
 	work.at_it({"at": at, "secs": BANDAGE, "tall": 1.45,
 		"hands": func(side: String, k: float) -> Array:
 			var e := walk.eye()
-			if k < 0.22:
-				return [] if side == "l" else [at + Vector3(0, 0.05, 0), (at - e.origin).normalized(), Vector3.DOWN, 0.7]
-			# (his left arm across, the other goes round it)
-			var arm := e * Vector3(-0.02, -0.17, -0.40)
+			var b := e.basis
+			# (his left arm comes across, and the other goes from the shelf to it and round it)
+			var goes := TrooperRig.ease(k, 0.12, 0.32)
 			if side == "l":
-				return [e * Vector3(0.13, -0.10, -0.41), (e.basis.x * 0.9 + e.basis.y * 0.35).normalized(), -e.basis.z, 0.55]
-			var a := (k - 0.22) * TAU * 3.4
-			return [arm + e.basis.y * 0.062 * cos(a) - e.basis.z * 0.062 * sin(a), -e.basis.x, e.basis.y * -cos(a) + e.basis.z * sin(a), 0.8],
+				return [e * Vector3(-0.22, -0.66, -0.24).lerp(Vector3(0.13, -0.10, -0.41), goes), (b.x * 0.9 + b.y * 0.35).normalized(), -b.z, 0.55]
+			var a := maxf(0.0, k - 0.30) * TAU * 3.6
+			var round_ := e * Vector3(-0.02, -0.17, -0.40) + (b.y * cos(a) - b.z * sin(a)) * 0.088
+			var turns := 1.0 * sin(a)
+			return [(at + Vector3(0, 0.05, 0)).lerp(round_, goes) + b.y * 0.07 * sin(PI * goes), (at - e.origin).normalized().lerp(-b.x, goes), Vector3.DOWN.lerp(-b.y * cos(turns) + b.z * sin(turns), goes), 0.75],
 		"each": func(k: float) -> void:
 			if k > 0.2 and once("cloth"):
 				Sfx.play("medkit", -8.0, 0.05),
+		"else": func() -> void:
+			bandaged = false
+			_said.erase("cloth"),
 		"then": func() -> void:
 			you.hurt = 0.0
 			if mate != null and mate.alive():
@@ -233,7 +237,7 @@ func _takes_bandages() -> void:
 func _both_doors() -> void:
 	if squads.has("aid") or past("aid"):
 		return
-	var s := squad("aid", [place.zone(Vector2i(16, 15), Vector2i(23, 21))], 3)
+	var s := squad("aid", [place.zone(Vector2i(16, 15), Vector2i(23, 21))], 2)
 	put(s, "b2", place.mid(Vector2i(16, 18)), 0.0)
 	put(s, "b1", place.mid(Vector2i(16, 20)), 180.0)
 	put(s, "b1", place.mid(Vector2i(19, 15)), 90.0)
@@ -335,11 +339,8 @@ func _falls(way: Vector3) -> void:
 func _screen() -> void:
 	super()
 	if manned.on and not _busy:
-		sight.show_to = 0.8
-		sight.on = _on != null
 		sight.shots = -1
 		sight.loading = false
-		_point()
 
 
 func _blast(at: Vector3, big := 1.0) -> void:

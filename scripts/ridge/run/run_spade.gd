@@ -1,16 +1,16 @@
 class_name RunSpade
 extends Node3D
 ## The engineers' spade in Rook's hands. Left mouse swings it, from over his
-## right shoulder and back from the left: one good hit puts a commando down.
-## Right mouse holds the shaft out across him, and a blade that comes just then
-## goes no further. It hangs before his eyes, and his hands go where its shaft
+## right shoulder and back from the left: it goes through a commando's guard, and
+## three of them do for it. Right mouse holds the shaft out across him, and a
+## blade that comes just then goes no further. It hangs before his eyes, and his hands go where its shaft
 ## is (RunHands lays them there).
 
 const REACH := 2.05               ## metres, from you to it
 const LANDS := 0.27               ## seconds into a swing
 const LONG := 0.74                ## all of it
 const AGAIN := 0.58               ## the next one can start here
-const OPEN := 0.55                ## seconds in which the shaft stops a blade
+const OPEN := 0.30                ## seconds in which the shaft stops a blade
 const SLOW := 0.40                ## seconds until he can hold it out again
 const TOP := 0.50                 ## where his right hand is on it, metres up from its middle
 const DOWN := 0.05                ## ... and his left
@@ -69,13 +69,14 @@ func acts(hits: bool, holds: bool) -> void:
 	elif hits and _hold < 0.0 and (_t < 0.0 or _t > AGAIN):
 		_n = 1 - _n if _since < 1.2 else 0
 		_t = 0.0
+		part.fists._costs("blow" if part.fists.wind > 0.3 else "hook")
 		Voice.grunt("rook", "heave", {"db": -10.0})
 		Sfx.play("blade_swing", -11.0, 0.08, 0.55)
 
 
 ## Its edge is there: is the shaft in the way?
 func stops(d: RunHunter) -> bool:
-	if _hold < 0.0 or _hold > OPEN:
+	if _hold < 0.0 or _hold > OPEN + RunFists.KINDER * mini(part._downs, 4):
 		return false
 	var e := part.walk.eye()
 	var to := ((d.pos - part.you.pos) * Vector3(1, 0, 1)).normalized()
@@ -87,7 +88,10 @@ func stops(d: RunHunter) -> bool:
 	var n := part.fx.get_child_count()
 	part.fx.sparks(e.origin - e.basis.z * 0.55, -e.basis.z, 12, Color(1.0, 0.8, 0.5), 0.8)
 	part.through_fog(n)
-	d.thrown(to, 3.2, 0.85)
+	part.fists.knew("block")
+	d.thrown(to, 2.6, 0.55)
+	if d.duel != null:
+		d.duel.shaken(0.25)
 	part._note("stopped it")
 	return true
 
@@ -123,9 +127,9 @@ func _lands() -> void:
 	part.through_fog(n)
 	part._glows(at - way * 0.2, Color(1.0, 0.75, 0.45), 0.16, 0.14)
 	part.you.noise = maxf(part.you.noise, 7.0)
-	best.blows = RunFists.DOWN
 	var side := e.basis.x * (-1.0 if _n == 0 else 1.0)
-	best.beaten(at, (way + side * 0.8).normalized(), true)
+	best.struck_by("spade", at, (way + side * 0.6).normalized())
+	part.fists.knew("open")
 	part._note("spade")
 
 
@@ -142,7 +146,7 @@ func tick(dt: float, up: float) -> void:
 			_t = -1.0
 	if _hold >= 0.0:
 		_hold += dt
-		if _hold > OPEN + 0.10:
+		if _hold > OPEN + RunFists.KINDER * mini(part._downs, 4) + 0.10:
 			_hold = -1.0
 			_tired = SLOW
 	var to := _where()

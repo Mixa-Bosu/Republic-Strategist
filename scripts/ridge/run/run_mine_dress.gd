@@ -707,6 +707,9 @@ func _dark() -> void:
 	thing(up, "crate_old", stood(c + Vector2(0.55, -0.85), 80.0))
 	thing(up, "jerrycan", stood(c + Vector2(0.95, -0.2), 20.0), false)
 	helmet(up, stood(c + Vector2(0.55, -0.80), 250.0, 0.332))
+	# (what is left burning where the ways cross: whoever goes by there shows against it)
+	var mouth := mine.on_main(148.2).at as Vector3
+	hung(Vector2(mouth.x, mouth.z), 0.34, 3.6, 7.5)
 	drips.append_array([on(by("dark", 9.0, 0.2)), on(by("deast", 12.0)), on(by("dwest", 20.0)), on(by("deast2", 30.0, 0.1)), on(by("dark2", 14.0)), on(by("dloop", 24.0, 0.1))])
 
 

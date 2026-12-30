@@ -1,8 +1,8 @@
 class_name RunDesk
 extends RefCounted
 ## The things that lie about in the command room (RunCommand): the map, a tray
-## with papers in it, the medic's bag, coats on their pegs, a sheet of paper
-## that folds up (the sergeant's report, wet through).
+## with papers in it, coats on their pegs, a sheet of paper that folds up (the
+## sergeant's report, wet through).
 ##
 ## The two pictures, the map and the report, are drawn once by
 ## tools/bake_run_desk.gd: change them there.
@@ -125,64 +125,7 @@ static func tray(p: LiveSet, up: Node3D) -> Array:
 	return [n, y]
 
 
-## The medic's bag: canvas, a flap with two straps over it, a red band, and the
-## strap it hangs by. Its middle is at the origin, its flap towards +z.
-## {node, strap: the loop over it, lying}
-static func bag(p: LiveSet, up: Node3D) -> Dictionary:
-	var n := Node3D.new()
-	n.name = "Bag"
-	up.add_child(n)
-	var canvas := cloth(Color("7d7a62"), 2.4)
-	var dark := cloth(Color("4a4638"), 2.0)
-	var steel := LiveSet.worn(Color("8b8d8c"), 0.4, 0.6, 0.4, 0.6, 0.0, true)
-	var half := Vector3(0.17, 0.125, 0.075)
-	# (a soft box: what's in it pushes its sides out)
-	var soft := func(u: float, v: float, grow: float) -> Vector3:
-		var a := u * TAU
-		var y := lerpf(-1.0, 1.0, v)
-		var k := 1.0 / pow(pow(absf(cos(a)), 5.0) + pow(absf(sin(a)), 5.0), 0.2)
-		var r := pow(maxf(1.0 - pow(absf(y), 6.0), 0.0), 0.2)
-		return Vector3(cos(a) * k * r * half.x, y * half.y, sin(a) * k * r * half.z * (1.0 + 0.10 * (1.0 - y * y) + 0.03 * sin(a * 6.0 + y * 4.0))) * grow
-	var body := MeshInstance3D.new()
-	body.mesh = grid(40, 18, func(u: float, v: float) -> Vector3: return soft.call(u, v, 1.0), canvas, Rect2(0, 0, 1.4, 0.5))
-	n.add_child(body)
-	var flap := MeshInstance3D.new()
-	flap.mesh = grid(20, 16, func(u: float, v: float) -> Vector3:
-		var x := lerpf(-1.0, 1.0, u) * half.x * 1.03
-		var a := v * 1.9
-		var z := lerpf(-half.z * 0.9, half.z * 1.16, smoothstep(0.0, 0.55, v))
-		var y := half.y * 1.05 - maxf(0.0, v - 0.45) * 0.21 + 0.006 * sin(a * 2.0)
-		return Vector3(x, y - 0.012 * pow(absf(x) / half.x, 6.0), z + 0.004 * sin(x * 30.0) * v), canvas, Rect2(0.1, 0.1, 0.6, 0.4))
-	n.add_child(flap)
-	for s: float in [-1.0, 1.0]:
-		var x := s * half.x * 0.52
-		p.box(Vector3(0.026, 0.13, 0.005), Vector3(x, -0.005, half.z * 1.24), dark, n)
-		p.lump([[Vector3(0.036, 0.005, 0.006), Vector3(x, -0.022, half.z * 1.30)], [Vector3(0.036, 0.005, 0.006), Vector3(x, 0.004, half.z * 1.30)],
-			[Vector3(0.005, 0.030, 0.006), Vector3(x - 0.016, -0.009, half.z * 1.30)], [Vector3(0.005, 0.030, 0.006), Vector3(x + 0.016, -0.009, half.z * 1.30)]], steel, n)
-	p.box(Vector3(half.x * 2.0 * 0.99, 0.034, 0.004), Vector3(0, 0.062, half.z * 1.215), cloth(Color("8e2f26"), 1.5), n)
-	return {"node": n, "half": half, "cloth": dark}
-
-
-## The strap of a bag through some points (its own mesh again and again, as he moves).
-static func strap(n: MeshInstance3D, pts: PackedVector3Array, faces: PackedVector3Array, wide := 0.032) -> void:
-	var m := n.mesh as ImmediateMesh
-	m.clear_surfaces()
-	m.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in pts.size() - 1:
-		var q := []
-		for k in [i, i + 1]:
-			var way := (pts[mini(k + 1, pts.size() - 1)] - pts[maxi(k - 1, 0)]).normalized()
-			var side := way.cross(faces[k]).normalized() * wide * 0.5
-			q.append([pts[k] - side, faces[k], Vector2(0, k * 0.1)])
-			q.append([pts[k] + side, faces[k], Vector2(0.06, k * 0.1)])
-		for j: int in [0, 2, 1, 1, 2, 3]:
-			m.surface_set_normal(q[j][1])
-			m.surface_set_uv(q[j][2])
-			m.surface_add_vertex(q[j][0])
-	m.surface_end()
-
-
-## A round cord through some points, the same way.
+## A round cord through some points.
 static func cord(n: MeshInstance3D, pts: PackedVector3Array, r := 0.0042, corners := 6) -> void:
 	var m := n.mesh as ImmediateMesh
 	m.clear_surfaces()

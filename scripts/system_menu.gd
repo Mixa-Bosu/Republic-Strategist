@@ -380,6 +380,7 @@ func _foot(list: Array) -> void:
 	_box.add_child(push)
 	_box.add_child(_voices())
 	_box.add_child(_picture())
+	_box.add_child(_blur())
 	var keys := HBoxContainer.new()
 	keys.add_theme_constant_override("separation", 8)
 	_box.add_child(keys)
@@ -473,6 +474,27 @@ func _picture() -> Control:
 		h.add_child(b)
 	return h
 
+
+## Whether the picture drags behind as you turn.
+func _blur() -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 7)
+	h.add_child(UITheme.line_icon("ff", 21, UITheme.LINE))
+	var l := UITheme.label("Motion blur", 17)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	for yes: bool in [false, true]:
+		var b := UITheme.button("On" if yes else "Off", func():
+			Picture.set_drags(yes)
+			_build())
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(82, 36)
+		UITheme.tab_style(b, Picture.drags() == yes)
+		h.add_child(b)
+	return h
+
+
+# ---------------------------------------------------------------- save, load
 
 func _build_save() -> void:
 	_head("Save game", "")

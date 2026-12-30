@@ -56,8 +56,12 @@ func _arms() -> void:
 		_arms_only(m)
 		m.visible = m.mesh.get_surface_count() > 0
 		m.material_override = _glove(m.get_active_material(0) as BaseMaterial3D)
+	var suit: Material = null
+	for m: MeshInstance3D in r.find_children("body*", "MeshInstance3D", true, false):
+		suit = m.material_override if m.material_override != null else suit
 	for side: String in ["l", "r"]:
 		_cuffs[side] = _guard(side)
+		_cuffs[side].get_child(0).add_child(_stuffing(suit))
 		add_child(_cuffs[side])
 		_plates[side] = _back_of_hand(side)
 		add_child(_plates[side])
@@ -80,12 +84,10 @@ func _pose() -> void:
 	for side: String in ["l", "r"]:
 		var b := _rig.bone_basis(side + "_hand").orthonormalized()
 		var hand := _rig.bone_pos(side + "_hand")
-		(_plates[side] as Node3D).global_transform = Transform3D(Basis(b.z.cross(-b.x), -b.x, b.z).orthonormalized(), hand)
+		(_plates[side] as Node3D).global_transform = Transform3D(Basis(-b.z, -b.x, b.y), hand)
 		var y := ((_rig.bone_pos(side + "_fore") - hand).normalized() - b.x).normalized()
 		var z := (b.z - y * b.z.dot(y)).normalized()
 		(_gaiters[side] as Node3D).global_transform = Transform3D(Basis(y.cross(z), y, z), hand)
-		# (off the gun only its rim would be seen, by itself)
-		(_plates[side] as Node3D).visible = side == "r" or _says_w <= 0.0 and gives_w <= 0.0
 
 
 ## Running: across you with its nose ahead and to the left, the stock out past
@@ -94,6 +96,7 @@ const RUNS := {
 	"dc15s": [Vector3(0.184, -0.262, -0.392), Vector3(-3.5, 35.0, 9.0)],
 }
 const CANTS := 27.0              # degrees it tips over when you lean out
+const AIMS := {"dc15s": 6.2, "e5": 5.6}      # degrees higher than at the range, looking down it: its front sight is where the bolts go
 
 
 func _carried() -> Array:
@@ -116,6 +119,10 @@ func _strides() -> Array:
 ## You lean out with your head, and the rifle tips over to that side: round your
 ## line of sight when you look down it, or else round its own muzzle.
 func _tipped(x: Transform3D) -> Transform3D:
+	if near > 0.001 and carry < 1.0:
+		# (looking down he has it higher as it is)
+		var up := float(AIMS.get(key, 0.0)) - 4.2 * smoothstep(0.15, 0.36, global_basis.z.y)
+		x = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(up) * TrooperRig.ease(near) * (1.0 - carry)), Vector3.ZERO) * x
 	if absf(lean) < 0.001:
 		return x
 	var nose := x * (GUNS[key].muzzle as Vector3)
@@ -169,6 +176,49 @@ func _fists() -> void:
 		var flat := _rig.bone_basis(side + "_hand").z.normalized()
 		flat = (flat - up * flat.dot(up)).normalized()
 		(_cuffs[side] as Node3D).global_transform = Transform3D(Basis(up.cross(flat), up, flat).scaled_local(Vector3(1.04, 1.0, 1.10)), hand + up * CUFF)
+
+
+## Which way his forearm runs with his hand there, his shoulder there and his
+## elbow out that way (all in the world).
+func fore_way(side: String, root: Vector3, hand: Vector3, elbow: Vector3) -> Vector3:
+	var a := _rig.bone_pos(side + "_upper").distance_to(_rig.bone_pos(side + "_fore"))
+	var b := _rig.bone_pos(side + "_fore").distance_to(_rig.bone_pos(side + "_hand"))
+	var far := hand - root
+	root += far.normalized() * maxf(0.0, far.length() - 0.50)
+	far = hand - root
+	var d := clampf(far.length(), absf(a - b) + 0.01, a + b - 0.002)
+	var way := far.normalized()
+	var k := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
+	var pole := (elbow - way * elbow.dot(way)).normalized()
+	return (way * d - (way * k + pole * sqrt(1.0 - k * k)) * a).normalized()
+
+
+## His wrist from the middle of his palm: behind it, and back along his fingers.
+const WRIST := Vector2(0.022, 0.055)
+const BENDS := Vector2(0.44, 0.60)       ## radians it bends: easily, and at most
+
+## The way his fingers and his palm go with a hand laid there, as nearly as his
+## wrist lets them: [fingers, palm]. (All in the world.)
+func wrist(side: String, root: Vector3, at: Vector3, fingers: Vector3, palm: Vector3, elbow := Vector3.ZERO) -> Array:
+	var f := fingers.normalized()
+	var p := (palm - f * palm.dot(f)).normalized()
+	if elbow == Vector3.ZERO:
+		elbow = global_basis.orthonormalized() * Vector3(0.55 if side == "r" else -0.55, -0.83, 0.12)
+	var lies := Basis(p.cross(f), p, f)
+	var now := lies
+	for i in 4:
+		var way := fore_way(side, root, at - now.z * WRIST.y - now.y * WRIST.x, elbow)
+		var bent := way.angle_to(lies.z)
+		if bent <= BENDS.x:
+			now = lies
+			continue
+		var room := BENDS.y - BENDS.x
+		var goes := BENDS.x + room * (1.0 - exp(-(bent - BENDS.x) / room))
+		var round_ := way.cross(lies.z)
+		if round_.length() < 0.001:
+			break
+		now = Basis(round_.normalized(), goes - bent) * lies
+	return [now.z, now.y]
 
 
 ## His fingers under something flat, his thumb on top of it. palm: how his palm
@@ -389,6 +439,44 @@ static func _guard(side: String) -> Node3D:
 	return all
 
 
+## What fills it at the elbow: the suit under his armour is padded there. Two soft
+## rolls of it, gathered round his arm, from the plate to inside his sleeve, a
+## little out over the rim.
+static func _stuffing(suit: Material) -> MeshInstance3D:
+	if not _shell.has("stuffing"):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_smooth_group(0)
+		st.set_custom_format(0, SurfaceTool.CUSTOM_RGB_FLOAT)
+		var in_ := 36
+		for i in in_ + 1:
+			var t := float(i) / in_
+			for k in ROUND + 1:
+				var a := TAU * k / ROUND - PI
+				var off := 0.5 * sin(a * 2.0 + 0.7) + 0.3 * sin(a * 5.0 + 2.1) + 0.2 * sin(a * 3.0 - 1.0)
+				var r := lerpf(_guard_at(a, LONG).x - 0.0040, 0.019, t)
+				var big := sqrt(maxf(0.0, 1.0 - pow((t - 0.25 - 0.02 * off) / 0.28, 2.0)))
+				var small := sqrt(maxf(0.0, 1.0 - pow((t - 0.72 - 0.05 * off) / 0.25, 2.0)))
+				var high := maxf(0.0135 * big, (0.0105 + 0.0020 * off) * small)
+				var folds := sin(a * 31.0 + 2.4 * sin(a * 3.0)) * 0.5 + sin(a * 47.0 + 1.7 * sin(a * 2.0 + 1.0)) * 0.3
+				high += folds * 0.0009 * smoothstep(0.0, 0.2, t)
+				var p := Vector3(sin(a) * r, LONG - 0.0085 + high, cos(a) * r * 0.90)
+				st.set_custom(0, Color(p.x + 0.4, p.y, p.z))
+				st.set_uv(Vector2(0.2725, 0.0926))
+				st.add_vertex(p)
+		for i in in_:
+			for k in ROUND:
+				var a := i * (ROUND + 1) + k
+				for j: int in [a, a + ROUND + 1, a + 1, a + 1, a + ROUND + 1, a + ROUND + 2]:
+					st.add_index(j)
+		st.generate_normals()
+		_shell.stuffing = st.commit()
+	var m := MeshInstance3D.new()
+	m.mesh = _shell.stuffing
+	m.material_override = suit
+	return m
+
+
 ## How far out it stands there, and how deep in a groove and how much of an
 ## edge that is. a: round it, 0 on the outside. y: along it, metres.
 static func _guard_at(a: float, y: float) -> Vector3:
@@ -446,22 +534,24 @@ static func _formed(round_: int, along_: int, at: Callable, sleeve: bool) -> Arr
 			for j: int in [a, a + round_ + 1, a + 1, a + 1, a + round_ + 1, a + round_ + 2]:
 				st.add_index(j)
 	if sleeve:
-		# (its rim turns in, or it would be thin as paper)
+		# (its rim turns in and goes back a bit inside, or it would be thin as paper)
 		for e: Array in [[0, -1.0], [along_, 1.0]]:
-			var n0: int = (along_ + 1) * (round_ + 1) + (0 if e[0] == 0 else round_ + 1)
+			var n0: int = (along_ + 1) * (round_ + 1) + (0 if e[0] == 0 else 2 * (round_ + 1))
 			var y := LONG * int(e[0]) / along_
-			for k in round_ + 1:
-				var a := TAU * k / round_ - PI
-				var v: Vector3 = at.call(a, y)
-				st.set_color(Color(0.5, 0.2, 0.0))
-				st.set_uv(Vector2(float(k) / round_, 0.0))
-				st.add_vertex(Vector3(sin(a) * (v.x - 0.0045), y, cos(a) * (v.x - 0.0045) * 0.90))
-			for k in round_:
-				var a: int = int(e[0]) * (round_ + 1) + k
-				var b := n0 + k
-				var ix := [a, a + 1, b, a + 1, b + 1, b] if e[0] == 0 else [a, b, a + 1, a + 1, b, b + 1]
-				for j: int in ix:
-					st.add_index(j)
+			for deep: float in [0.0, 0.020]:
+				for k in round_ + 1:
+					var a := TAU * k / round_ - PI
+					var v: Vector3 = at.call(a, y)
+					st.set_color(Color(0.5, 0.2, 0.0))
+					st.set_uv(Vector2(float(k) / round_, 0.0))
+					st.add_vertex(Vector3(sin(a) * (v.x - 0.0045), y - deep * float(e[1]), cos(a) * (v.x - 0.0045) * 0.90))
+			for rows: Array in [[int(e[0]) * (round_ + 1), n0], [n0, n0 + round_ + 1]]:
+				for k in round_:
+					var a: int = rows[0] + k
+					var b: int = rows[1] + k
+					var ix := [a, a + 1, b, a + 1, b + 1, b] if e[0] == 0 else [a, b, a + 1, a + 1, b, b + 1]
+					for j: int in ix:
+						st.add_index(j)
 	st.generate_normals()
 	return st.commit()
 
@@ -511,14 +601,16 @@ static func _back_of_hand(side: String) -> Node3D:
 		for i in tall_:
 			for k in wide:
 				var a := i * (wide + 1) + k
-				for j: int in [a, a + wide + 1, a + 1, a + 1, a + wide + 1, a + wide + 2]:
+				for j: int in [a, a + 1, a + wide + 1, a + 1, a + wide + 2, a + wide + 1]:
 					st.add_index(j)
 		st.generate_normals()
 		_shell.hand = st.commit()
 	var m := MeshInstance3D.new()
 	m.mesh = _shell.hand
-	m.material_override = _paint(8.1 if side == "l" else 3.9, 0.56)
-	m.position.z = 0.0165
+	m.material_override = _paint(2.6 if side == "l" else 3.9, 0.50)
+	# (his left hand is thicker over its bone than his right)
+	m.position = Vector3(0.004 if side == "l" else -0.005, 0.0, 0.0165 if side == "l" else 0.0085)
+	m.scale = Vector3(0.88, 0.94, 1.0)
 	n.add_child(m)
 	return n
 
@@ -577,6 +669,7 @@ func tick(delta: float) -> void:
 	if bare or key == "" and (_says_w > 0.0 or gives_w > 0.0):
 		visible = true
 		_rig.process_mode = Node.PROCESS_MODE_INHERIT
+		_falls(delta)
 	elif key == "":
 		visible = false
 	else:

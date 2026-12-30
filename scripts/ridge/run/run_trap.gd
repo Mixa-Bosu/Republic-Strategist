@@ -10,7 +10,6 @@ extends Node3D
 ##   var t := RunTrap.wire(part, a, b)          a: where the charge is, b: where the wire ends
 ##   var t := RunTrap.board(part, at, yaw)      three planks, the right one is loose
 ##   var t := RunTrap.post(part, at, out)
-##   var t := RunTrap.cans(part, a, b)          no charge: tins on a string, chest high
 ##   t.hard = 3                                 0 to 5: how much there is to do in it, and how little time
 
 signal off(t: RunTrap)            ## it has gone off
@@ -28,8 +27,6 @@ const CLACK := 9.0                ## metres: a pin that comes down beside its no
 const SUNK := 0.052               ## metres in the floor, under its board
 const NEAR := 0.17                ## a bolt that comes this close to it sets it off
 const BOARD := Vector3(1.55, 0.034, 0.27)
-const STRING := 1.34              ## metres over the floor: how high the tins hang
-const RATTLES := 22.0             ## ... and how far off they can be heard
 const HINT := 1.15                ## with no light on it, it shows from this near
 const WIRE := "
 shader_type spatial;
@@ -90,9 +87,6 @@ var _rag: Node3D
 var _was := Vector3.INF           # where your feet were
 var _been := {}                   # and a droid's
 var seen := true                 ## there's light enough on it, or he's right beside it
-var _tins: Array[Node3D] = []     # each hangs from its own bit of string
-var _sway := 0.0                  # how much they swing
-var _quiet := 0.0                 # seconds until they can rattle again
 var _use := {}
 
 
@@ -104,12 +98,16 @@ var clock_left: float:
 
 static func _new(p: RunPart, what: String) -> RunTrap:
 	var n := RunTrap.new()
-	n.part = p
-	n.land = p.place
-	n.kind = what
-	n.land.add_child(n)
-	p.traps.append(n)
+	n._begins(p, what)
 	return n
+
+
+func _begins(p: RunPart, what: String) -> void:
+	part = p
+	land = p.place
+	kind = what
+	land.add_child(self)
+	p.traps.append(self)
 
 
 ## rag: a white rag hangs from the beam over it, on this side of it (ZERO: none).
@@ -163,33 +161,6 @@ static func post(p: RunPart, at: Vector3, face: Vector3, rag := Vector3.ZERO) ->
 	return n
 
 
-## Tins on a string from one wall to the other. They only make a noise: one can
-## go under them, or shoot them down to have the droids look there.
-static func cans(p: RunPart, from: Vector3, to: Vector3) -> RunTrap:
-	var n := _new(p, "cans")
-	n.a = from + Vector3.UP * STRING
-	n.b = to + Vector3.UP * STRING
-	n.out = ((to - from) * Vector3(1, 0, 1)).normalized()
-	n._strings()
-	var r := RandomNumberGenerator.new()
-	r.seed = hash(from)
-	var long := n.a.distance_to(n.b)
-	for i in 6:
-		var u := (i + 0.5 + r.randf_range(-0.26, 0.26)) / 6.0
-		# (as the thread hangs: each half from its own end)
-		var v := u * 2.0 if u < 0.5 else (1.0 - u) * 2.0
-		var hang := Node3D.new()
-		n.add_child(hang)
-		hang.position = n.a.lerp(n.b, u) + Vector3.DOWN * 0.006 * long * v * (2.0 - v)
-		hang.rotation.y = r.randf() * TAU
-		var short := r.randf_range(0.03, 0.13)
-		VetKit.rod(hang, Vector3.ZERO, Vector3(0, -short, 0), 0.0012, RunMineKit.rope())
-		var tin := RunMineKit.tool_(hang, "can", Transform3D(Basis(Vector3.RIGHT, PI + r.randf_range(-0.12, 0.12)), Vector3(0, -short, 0)))
-		tin.scale = Vector3.ONE * r.randf_range(0.62, 0.84)
-		n._tins.append(hang)
-	return n
-
-
 func _hand(at: Vector3, r: float) -> void:
 	_use = part.use(at, "Disarm it", func() -> void: part.defuse.starts(self), func() -> bool: return mode == SET and (works == null or not works.done), r)
 	_use["trap"] = self
@@ -216,7 +187,7 @@ func _charge(at: Vector3, face: Vector3) -> void:
 func _strings() -> void:
 	_mat = CineKit.shader_mat(WIRE)
 	var m := (a + b) * 0.5
-	for e: Array in [[a if kind == "cans" else _case.to_global(RunTin.TIED), m], [b, m]]:
+	for e: Array in [[_case.to_global(RunTin.TIED), m], [b, m]]:
 		var from: Vector3 = e[0]
 		var to: Vector3 = e[1]
 		var n := MeshInstance3D.new()
@@ -333,9 +304,6 @@ func tick(dt: float) -> void:
 		_mat.set_shader_parameter("lit", lit)
 	if land is RunMine:
 		_veil(lit)
-	if kind == "cans":
-		_hangs(dt)
-		return
 	var you: RunYou = part.you
 	if kind == "wire":
 		var q := Geometry2D.get_closest_point_to_segment(Vector2(you.pos.x, you.pos.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
@@ -363,7 +331,7 @@ func tick(dt: float) -> void:
 
 ## How much of the lamp's light, or a lantern's, falls on the wire.
 func _light() -> float:
-	var m := (a + b) * 0.5 if kind in ["wire", "cans"] else a
+	var m := (a + b) * 0.5 if kind == "wire" else a
 	var eye := part.walk.eye().origin
 	var k := lerpf(0.30, 0.85, part.lamp.k) if part.defuse.at(self) else 0.0
 	if part.lamp.shows(m) or m != a and (part.lamp.shows(a.lerp(b, 0.25)) or part.lamp.shows(a.lerp(b, 0.75))):
@@ -374,81 +342,15 @@ func _light() -> float:
 ## With no light on it one makes it out only from right beside it. (The small
 ## lamp of one on a post shows by itself.)
 func _veil(lit: float) -> void:
-	var m := a if kind != "wire" and kind != "cans" else Geometry3D.get_closest_point_to_segment(part.you.head(), a, b)
+	var m := a if kind != "wire" else Geometry3D.get_closest_point_to_segment(part.you.head(), a, b)
 	var yes := lit > 0.04 or m.distance_to(part.you.head()) < HINT + (0.45 if kind == "wire" else 0.0)
 	seen = yes
-	for n in _thread + _tins:
+	for n in _thread:
 		n.visible = yes
 	if _case != null:
 		for c in _case.get_children():
 			if c != _lamp:
 				(c as Node3D).visible = yes
-
-
-# ---------------------------------------------------------------- the tins
-
-func _hangs(dt: float) -> void:
-	_quiet -= dt
-	_sway *= exp(-1.1 * dt)
-	for i in _tins.size():
-		_tins[i].rotation.x = _sway * sin(t * (6.1 + i * 0.4) + i * 1.7)
-		_tins[i].rotation.z = _sway * 0.6 * sin(t * (5.3 + i * 0.5) + i)
-	var you: RunYou = part.you
-	if _was != Vector3.INF and not you.out and part.walk.tall > STRING - 0.17 and _crosses(_was, you.pos):
-		rattles(you.pos)
-	_was = you.pos
-	for d in part.droids:
-		if not d.alive():
-			_been.erase(d)
-			continue
-		if d.tall() > STRING and not d.knows_traps() and _crosses(_been.get(d, d.pos), d.pos):
-			rattles(d.pos)
-		_been[d] = d.pos
-
-
-func _crosses(was: Vector3, now: Vector3) -> bool:
-	return not was.is_equal_approx(now) and was.distance_to(now) < JUMPS and Geometry2D.segment_intersects_segment(Vector2(was.x, was.z), Vector2(now.x, now.z), Vector2(a.x, a.z), Vector2(b.x, b.z)) != null
-
-
-## Something has gone against them.
-func rattles(at: Vector3) -> void:
-	_sway = 0.5
-	if _quiet > 0.0:
-		return
-	_quiet = 1.1
-	Sfx.play_from("cans_rattle", land, (a + b) * 0.5, 2.0, 0.08)
-	part.noise_at(at, RATTLES)
-	part._note("cans")
-
-
-## Does a bolt from there to there go through the string, or a tin?
-func _by_tins(from: Vector3, to: Vector3) -> bool:
-	var e := Geometry3D.get_closest_points_between_segments(from, to, a, b)
-	if e[0].distance_to(e[1]) < 0.05:
-		return true
-	for n in _tins:
-		var c := n.position + Vector3.DOWN * 0.13
-		if Geometry3D.get_closest_point_to_segment(c, from, to).distance_to(c) < 0.08:
-			return true
-	return false
-
-
-## The string is through: they come down.
-func _come_down() -> void:
-	mode = GONE
-	Sfx.play_from("cans_rattle", land, (a + b) * 0.5, 4.0, 0.06, 0.9)
-	part.noise_at((a + b) * 0.5, RATTLES)
-	part._note("cans shot")
-	for n in _thread:
-		_drops(n)
-	for i in _tins.size():
-		var n := _tins[i]
-		var to := Vector3(n.position.x, land.lie(n.position.x, n.position.z) + 0.10, n.position.z) + out.cross(Vector3.UP) * (0.10 * (i % 3 - 1))
-		var secs := sqrt(maxf(0.0, n.position.y - to.y) * 2.0 / 9.8)
-		var tw := create_tween().set_parallel()
-		tw.tween_property(n, "position", to, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(n, "rotation", Vector3(PI * 0.5, n.rotation.y + i, 0.2 * i), secs)
-	off.emit(self)
 
 
 func _trips(was: Vector3, now: Vector3) -> bool:
@@ -615,11 +517,6 @@ func _drops(n: Node3D) -> void:
 func shot(from: Vector3, to: Vector3) -> bool:
 	if mode in [SAFE, GONE]:
 		return false
-	if kind == "cans":
-		if _by_tins(from, to):
-			_come_down()
-			return true
-		return false
 	var c := _case.global_position + _case.global_basis.z * 0.04
 	if Geometry3D.get_closest_point_to_segment(c, from, to).distance_to(c) > (NEAR if kind != "board" else 0.24):
 		return false
@@ -629,9 +526,6 @@ func shot(from: Vector3, to: Vector3) -> bool:
 
 func goes_off() -> void:
 	if mode in [SAFE, GONE]:
-		return
-	if kind == "cans":
-		_come_down()
 		return
 	mode = GONE
 	var at := _case.global_position + _case.global_basis.z.normalized() * 0.35

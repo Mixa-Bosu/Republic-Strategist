@@ -131,23 +131,7 @@ var _toe_ahead := {}        # and the way his toes point, in his foot's own turn
 
 
 func _ready() -> void:
-	var rig := TrooperRig.create(1.8, Color.WHITE, "clone_unassigned:" + Bodygroups.encode(Bodygroups.of({"rank": "private"})), false)
-	add_child(rig)
-	await get_tree().process_frame
-	_rig = rig
-	_sk = rig.find_children("*", "Skeleton3D", true, false)[0]
-	_xf = rig.global_transform.affine_inverse() * _sk.global_transform
-	_b = _xf.basis.orthonormalized()
-	for i in _sk.get_bone_count():
-		_i[_sk.get_bone_name(i).trim_prefix(VB)] = i
-		_names.append(_sk.get_bone_name(i).trim_prefix(VB))
-		_rests.append(_sk.get_bone_rest(i))
-		_ups.append(_sk.get_bone_parent(i))
-	_find_soles()
-	for S in ["L", "R"]:
-		var foot := _xf * _sk.get_bone_global_rest(_i[S + "_Foot"])
-		_stood[S] = foot.basis.get_rotation_quaternion()
-		_toe_ahead[S] = foot.basis.get_rotation_quaternion().inverse() * Vector3(0, 0, 1)
+	await _man()
 	# (ONLY=akimbo,belt bakes just those into the library as it is)
 	var only := OS.get_environment("ONLY").split(",", false)
 	if not only.is_empty():
@@ -178,6 +162,27 @@ func _ready() -> void:
 	var err := ResourceSaver.save(out, "res://assets/anims/walk.res", ResourceSaver.FLAG_COMPRESS)
 	print("saved assets/anims/walk.res err=%d" % err)
 	get_tree().quit()
+
+
+## The clone they are made on, and what is measured off him.
+func _man() -> void:
+	var rig := TrooperRig.create(1.8, Color.WHITE, "clone_unassigned:" + Bodygroups.encode(Bodygroups.of({"rank": "private"})), false)
+	add_child(rig)
+	await get_tree().process_frame
+	_rig = rig
+	_sk = rig.find_children("*", "Skeleton3D", true, false)[0]
+	_xf = rig.global_transform.affine_inverse() * _sk.global_transform
+	_b = _xf.basis.orthonormalized()
+	for i in _sk.get_bone_count():
+		_i[_sk.get_bone_name(i).trim_prefix(VB)] = i
+		_names.append(_sk.get_bone_name(i).trim_prefix(VB))
+		_rests.append(_sk.get_bone_rest(i))
+		_ups.append(_sk.get_bone_parent(i))
+	_find_soles()
+	for S in ["L", "R"]:
+		var foot := _xf * _sk.get_bone_global_rest(_i[S + "_Foot"])
+		_stood[S] = foot.basis.get_rotation_quaternion()
+		_toe_ahead[S] = foot.basis.get_rotation_quaternion().inverse() * Vector3(0, 0, 1)
 
 
 func _clip(key: String) -> Animation:

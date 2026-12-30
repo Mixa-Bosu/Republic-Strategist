@@ -6,7 +6,8 @@
 
 drip          water off the roof into a puddle, with the tunnel round it
 timber_creak  a pit prop that takes more weight than it likes
-cans_rattle   the tins on a string
+chimes        lengths of pipe that hang in a frame, pushed aside
+wood_creak    a gate or a ladder that is moved, out in the open
 wade          a leg through knee-deep water
 wire_cut      pliers through a trip wire, and the wire going slack
 ears_ring     what is left to hear after the roof came down
@@ -103,18 +104,39 @@ def timber_creak():
         save("timber_creak_%d" % (i + 1), tunnel(x, 0.8, 0.45, 2200, 95 + i), 0.75)
 
 
-def cans_rattle():
+def chimes():
+    # a pipe hung up free rings in the modes of a bar, the high ones only for a moment
     for i in range(3):
         rng = np.random.default_rng(110 + i)
-        x = np.zeros(int(RATE * 1.15))
+        x = np.zeros(int(RATE * 0.95))
         at = 0.0
-        for k in range(rng.integers(11, 16)):
-            f = rng.uniform(780, 1500)
-            hit = ring(secs(0.22), [[f, 0.7, 0.045], [f * 1.73, 1.0, 0.032], [f * 2.61, 0.8, 0.026], [f * 3.94, 0.6, 0.016], [f * 5.4, 0.35, 0.010]], 120 + k + i * 20)
-            add(hit, shaped_noise(int(0.006 * RATE), lambda q: band(q, 1500, 9000), k) * 0.8, 0.0)
-            add(x, hit, at, rng.uniform(0.35, 1.0) * np.exp(-at / 0.5))
-            at += rng.uniform(0.02, 0.10) * (1.0 + at * 1.5)
-        save("cans_rattle_%d" % (i + 1), tunnel(x, 0.7, 0.30, 5000, 130 + i), 0.8)
+        for k in range(6):
+            f = [1175, 1397, 1568, 1865, 2093, 2349][(k * 5 + i * 2) % 6] * rng.uniform(0.99, 1.01)
+            hit = ring(secs(0.6), [[f, 1.0, 0.16], [f * 1.004, 0.5, 0.13], [f * 2.756, 0.55, 0.060], [f * 5.404, 0.28, 0.022]], 120 + k + i * 20)
+            add(hit, shaped_noise(int(0.004 * RATE), lambda q: band(q, 2500, 9000), k) * 0.35, 0.0)
+            add(x, hit, at, rng.uniform(0.6, 1.0) * np.exp(-at / 0.30))
+            at += rng.uniform(0.045, 0.085) * (1.0 + at)
+        x = tunnel(x, 0.25, 0.16, 4200, 130 + i)
+        x *= np.clip((len(x) / RATE - secs(len(x) / RATE)[: len(x)]) / 0.35, 0, 1)
+        save("chimes_%d" % (i + 1), x, 0.55)
+
+
+def wood_creak():
+    for i in range(3):
+        rng = np.random.default_rng(170 + i)
+        long = rng.uniform(0.38, 0.55)
+        t = secs(long)
+        jolts = np.zeros(len(t))
+        at = 0.01
+        while at < long - 0.06:
+            k = at / long
+            jolts[int(at * RATE)] = rng.uniform(0.4, 1.0) * np.sin(np.pi * min(1.0, k * 1.1 + 0.06)) ** 0.7
+            at += rng.uniform(0.006, 0.013) * (1.0 + 1.8 * abs(k - 0.5))
+        base = rng.uniform(230, 330)
+        body = ring(secs(0.08), [[base, 1.0, 0.014], [base * 2.3, 0.8, 0.010], [base * 3.9, 0.55, 0.007], [base * 6.1, 0.3, 0.004]], 180 + i)
+        size = len(t) + len(body)
+        x = np.fft.irfft(np.fft.rfft(jolts, size) * np.fft.rfft(body, size), size)
+        save("wood_creak_%d" % (i + 1), x, 0.6)
 
 
 def wade():
@@ -248,7 +270,7 @@ def visor_off():
     save("visor_off", x, 0.45)
 
 
-ALL = [drip, timber_creak, cans_rattle, wade, wire_cut, ears_ring, roof_falls, stones_fall, spade_hit, claw, visor_on, visor_off]
+ALL = [drip, timber_creak, chimes, wood_creak, wade, wire_cut, ears_ring, roof_falls, stones_fall, spade_hit, claw, visor_on, visor_off]
 
 if __name__ == "__main__":
     for one in ALL:

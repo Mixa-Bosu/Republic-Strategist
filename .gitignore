@@ -64,3 +64,4 @@ assets/space/orbit/*_[0-9].jpg
 assets/space/orbit/*_[0-9][0-9].jpg
 assets/space/orbit/*_[0-9].jpg.import
 assets/space/orbit/*_[0-9][0-9].jpg.import
+__pycache__/

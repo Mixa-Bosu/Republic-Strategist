@@ -91,7 +91,7 @@ func _goes(d: float) -> void:
 			_knocks("hit_metal")
 			return
 	# The walls and the floor of the trench, and the ground beside it.
-	var g := land.top(to.x, to.z) if not land.in_trench(to.x, to.z) else land.deck(to.x, to.z)
+	var g := land.under(Vector3(to.x, position.y, to.z))
 	if to.y - R < g:
 		if g - (position.y - R) > 0.35:
 			# (the wall: back off it)

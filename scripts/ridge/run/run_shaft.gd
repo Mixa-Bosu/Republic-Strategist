@@ -25,7 +25,9 @@ const OUT := 344.5               ## the open air
 const CHARGES := ["way in", "gallery", "board", "water", "lift", "exit"]
 const HARD := [0, 1, 2, 3, 3, 4]    ## ... and how hard each is (RunWorks); easier each time one has gone off
 const LIE := 0.30                ## metres over the floor: his eyes, on his back
-const UP := 0.62                 ## radians he looks up then
+const UP := 0.62                 ## radians he looks up then, with one of them on him
+const ALONG := 0.10              ## ... and along the way, before that
+const SPOTS := 149.4             ## metres along the right way: where the first one turns its head
 
 var mine: RunMine
 var stir: RunStir
@@ -39,6 +41,7 @@ var _calm := 9.0                 # seconds since one of them was last after him
 var _loud := true                # the music is up
 var _lying := 0.0                # 1: on his back, 0: on his feet
 var _rises := false
+var _tips := 0.0                 # 1: he looks up at the one on him
 var _woke := 0                   # how often he has come to there
 var _lie_look := Vector2.ZERO
 var _way := Vector3.FORWARD      # from his head to his boots
@@ -99,6 +102,7 @@ func _enters(at: String) -> void:
 	_rises = false
 	_lying = 1.0 if at == "woken" else 0.0
 	_lie_look = Vector2.ZERO
+	_tips = 0.0
 	_calm = 9.0
 	_shown = -1.0
 	_shell_t = 9.0
@@ -121,7 +125,7 @@ func _enters(at: String) -> void:
 	walk.pitch = -0.06
 	gone = mine.gone_by(walk.pos)
 	_lays_charges(after_)
-	_lays_cans(i)
+	_hangs_chimes(i)
 	_uses(i)
 	_whos_there(i)
 	_mate_here(i)
@@ -208,17 +212,16 @@ func _wire(s: float, side: float, rag: bool) -> RunTrap:
 	return RunTrap.wire(self, from, to, -(p.way as Vector3) if rag else Vector3.ZERO)
 
 
-## Tins on strings, from wall to wall.
-func _lays_cans(i: int) -> void:
+## Lengths of pipe in two of the frames on the way.
+func _hangs_chimes(i: int) -> void:
 	var where := [98.0] if i <= _door("water") else [235.5] if i >= _door("woken") and i <= _door("pipes") else []
 	for s: float in where:
-		var p := mine.on_main(s)
-		var q := Vector2(p.at.x, p.at.z)
-		var x := (p.way as Vector3).cross(Vector3.UP)
-		var a: Vector3 = mine.dress.wall(q, x, RunTrap.STRING)[0]
-		var b: Vector3 = mine.dress.wall(q, -x, RunTrap.STRING)[0]
-		var y := mine.deck(q.x, q.y)
-		RunTrap.cans(self, Vector3(a.x, y, a.z), Vector3(b.x, y, b.z))
+		var best := {}
+		for f: Dictionary in mine.timber.frames:
+			if float(f.high) > 1.80 and (best.is_empty() or absf(float(f.gone) - s) < absf(float(best.gone) - s)):
+				best = f
+		if not best.is_empty():
+			RunChimes.hung(self, best)
 
 
 func made_safe(t: RunTrap) -> void:
@@ -399,7 +402,7 @@ func _runs(dt: float) -> void:
 		_look_t = 0.1
 		gone = mine.gone_by(you.pos)
 		_at_a_door()
-	_calm = 0.0 if droids.any(func(d: RunDroid) -> bool: return d.mode in [RunHunter.HUNTS, RunHunter.CUTS, RunDroid.REELS]) or struggle != null else _calm + dt
+	_calm = 0.0 if droids.any(func(d: RunDroid) -> bool: return d.mode in [RunHunter.HUNTS, RunHunter.CUTS, RunHunter.DUELS, RunHunter.HELD, RunDroid.REELS]) or struggle != null else _calm + dt
 	_sounds(dt)
 	_guns_above(dt)
 	_his_lamp(dt)
@@ -409,6 +412,7 @@ func _runs(dt: float) -> void:
 	stir.tick(dt, gone, _calm > 5.0 and _lying <= 0.0)
 	if struggle != null:
 		struggle.tick(dt)
+	_tips = move_toward(_tips, 1.0 if struggle != null else 0.0, dt / 0.42)
 	if _rises:
 		_lying = maxf(0.0, _lying - dt / 1.25)
 		if _lying <= 0.0:
@@ -562,16 +566,14 @@ func _wakes() -> void:
 		# (he has been here before, and knows what comes)
 		_said["way out"] = true
 		_goals()
-		after(1.8, _something_clicks)
-		after(3.2, _drops_in)
+		after(1.2, _one_goes_by.bind(0.6))
 		return
 	after(3.4, func() -> void: say("rook", "...Where's my rifle?"))
 	after(5.4, func() -> void:
 		_said["way out"] = true
 		_goals())
 	if mate == null:
-		after(7.6, _something_clicks)
-		after(9.4, _drops_in)
+		after(6.2, _one_goes_by.bind(2.6))
 		return
 	var there := {"at": mine.dress.behind_it, "unit": 5.0, "db": 5.0, "dull": 900.0}
 	for e: Array in [[7.4, "epsilon", "Rook?"], [9.0, "rook", "I've lost my rifle."], [11.2, "epsilon", "I've still got mine."], [13.4, "rook", "That's good."], [15.2, "epsilon", "There's a side tunnel. I'll come round to you. Stay there."]]:
@@ -580,25 +582,29 @@ func _wakes() -> void:
 				say("rook", e[2])
 			else:
 				hud.voice_from("epsilon", "Epsilon", e[2], there))
-	after(20.4, _something_clicks)
-	after(22.0, func() -> void: say("rook", "...I can't."))
-	after(23.0, _drops_in)
+	after(17.6, _one_goes_by.bind(2.6))
+	after(21.4, func() -> void: say("rook", "...I can't."))
 
 
-func _something_clicks() -> void:
-	var at := walk.pos + _way * 6.0 + Vector3.UP * 1.5
-	for i in 4:
-		after(i * 0.10, func() -> void: Sfx.play_from("knuckles", mine, at, 3.0, 0.08, 1.4))
-	after(0.8, func() -> void: Sfx.play_from("claw", mine, walk.pos + _way * 3.0 + Vector3.UP * 1.6, -4.0, 0.1))
-
-
-func _drops_in() -> void:
+## Far down the way one of them goes across, by the light that is left there.
+## Halfway it stops, and after `waits` seconds it turns its head to him.
+func _one_goes_by(waits: float) -> void:
 	# (it comes again, even if he had got it)
 	_shot.erase("first")
-	_on_top = _hunter("first", walk.pos + _way * RunStruggle.OFF, [], false)
+	var from := mine.along("dwest", 4.6).at as Vector3
+	_on_top = _hunter("first", from, [], false)
+	_on_top.goes_by(_main(SPOTS), waits)
+	_on_top.runs_at.connect(_leaps_at_him, CONNECT_ONE_SHOT)
+	_note("one goes by")
+
+
+## It has seen him move, and it is there.
+func _leaps_at_him() -> void:
+	if _dark or not you.alive():
+		return
 	struggle = RunStruggle.new(self, _on_top, _way)
 	struggle.over.connect(_rid_of_it)
-	_note("it drops on him")
+	_note("it leaps at him")
 	for i in 3:
 		var n := _over_him.get_child(i) as Node3D
 		var tw := n.create_tween().set_parallel()
@@ -730,6 +736,11 @@ func _acts(h: Dictionary, dt: float) -> void:
 			_shown = -1.0
 
 
+## Nor do they while he gets to his feet.
+func may_cut(d: RunHunter) -> bool:
+	return _lying <= 0.0 and super(d)
+
+
 ## On his back he can turn his head, not more.
 func _look(rel: Vector2) -> void:
 	if _lying <= 0.0 or struggle != null or _busy:
@@ -744,7 +755,7 @@ func _eye() -> Transform3D:
 		return e
 	var look := _lie_look if struggle == null else Vector2.ZERO
 	var breath := 0.012 * sin(clock * 1.7)
-	var b := Basis.from_euler(Vector3(UP + look.y + breath + _punch.y, atan2(-_way.x, -_way.z) + look.x + _punch.x, 0.05))
+	var b := Basis.from_euler(Vector3(lerpf(ALONG, UP, TrooperRig.ease(_tips)) + look.y + breath + _punch.y, atan2(-_way.x, -_way.z) + look.x + _punch.x, 0.05))
 	var on_back := Transform3D(b, walk.pos + Vector3.UP * (LIE + breath * 0.5))
 	if not _rises:
 		return on_back
@@ -775,7 +786,13 @@ func _view(dt: float) -> void:
 
 func _hints() -> void:
 	if struggle != null:
-		hud.prompt("E", "Push it off")
+		if struggle.draws():
+			hud.prompt("E", "Push")
+		else:
+			hud.prompt()
+	elif not fists.hint().is_empty():
+		var h := fists.hint()
+		hud.prompt(h[0], h[1])
 	elif _shown >= 0.0 and _shown < 9.0:
 		hud.prompt("F", "Lamp")
 	else:

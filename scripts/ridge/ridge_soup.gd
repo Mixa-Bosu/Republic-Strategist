@@ -450,7 +450,7 @@ func _drops(dt: float) -> void:
 
 
 func _at_five(on: Vector3) -> void:
-	talk([1.3, ["lobe", "You're late."], _filled("lobe", on), ["rook", "You heard me coming."], ["lobe", "I heard you put the lid on."], _served, _filled("fives", on), 0.3, ["rook", "Who's this?", {"to": "lobe"}], _tells("lobe", 1.8), ["lobe", "New man. Came up on Tuesday."],
+	talk([1.3, ["lobe", "You're late."], _filled("lobe", on), ["rook", "You heard me coming."], ["lobe", "I heard you put the lid on."], _served, _filled("fives", on), 0.3, ["rook", "Who's this?", {"to": "lobe"}], _tells("lobe", 1.8), ["lobe", "New man. Came up two rotations ago."],
 		_served, _from("second"), ["fives", "Fives-Two."], ["rook", "That's a call sign.", {"to": "fives"}], _tells("fives", 1.6), ["fives", "It's all I've got so far."], _drinks("lobe"), 0.3, _from("behind"), ["lobe", "Mind the water there. He's been in it twice."], 0.5, _from("front"), ["fives", "Does anything ever happen out here?", {"to": "lobe"}],
 		_look_out, 1.9, ["lobe", "Soup."], 0.9], func() -> void:
 			hud.fade_out(1.3)

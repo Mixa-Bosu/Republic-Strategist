@@ -54,6 +54,7 @@ static func roof(land: RunLand, tiles: Array, doors: Array, seed_v := 1, cloths 
 			return NAN
 		var k := 1.0 - smoothstep(0.0, PAST, here)
 		return lerpf(land.top(x, z) - 0.10, g + COVER + 0.16 * bump.get_noise_2d(x, z), k)
+	land.mounds.append([box.grow(PAST), high])
 	var mound := earth(land, _steps(box.position.x - PAST, box.end.x + PAST), _steps(box.position.y - PAST, box.end.y + PAST), high, 0.5)
 	n.add_child(mound)
 	n.add_child(_below(land, mound.mesh))
@@ -249,6 +250,7 @@ static func earth(land: RunLand, xs: PackedFloat32Array, zs: PackedFloat32Array,
 	var add := func(p: Vector3) -> void:
 		st.set_color(Color(0.86 + 0.2 * tint.get_noise_2d(p.x, p.z), 0.35 + 0.5 * tint.get_noise_2d(p.z + 40.0, p.x), 0.10))
 		st.set_uv(Vector2(p.x + p.y * 0.6, p.z + p.y * 0.6) * 0.1)
+		st.set_uv2(Vector2(99.0, 0.0))          # (far from any path)
 		st.add_vertex(p)
 	for j in zs.size() - 1:
 		for i in wide - 1:
@@ -298,8 +300,17 @@ static func heap(land: RunLand, tiles: Array, high := 1.6, open := Vector2.ZERO,
 			var far := (p - mid).dot(open) / (absf(box.size.dot(open.abs())) * 0.5)
 			k = 1.0 - smoothstep(-0.5, 1.25, far)
 		var side := 0.12 * absf((p - mid).dot(open.orthogonal() if open != Vector2.ZERO else Vector2(1, 0)))
+		if not land.in_trench(x, z) and not box.has_point(p):
+			# (and thins out there)
+			var past := Vector2(maxf(absf(x - mid.x) - box.size.x * 0.5, 0.0), maxf(absf(z - mid.y) - box.size.y * 0.5, 0.0)).length()
+			k *= 1.0 - 0.10 * smoothstep(0.25, 0.55, past)
 		return land.deck(x, z) - 0.12 + (high + 0.12 + side) * k + (0.34 * bump.get_noise_2d(x, z) + 0.10 * bump.get_noise_2d(x * 3.3, z * 3.3)) * (0.35 + 0.65 * k)
-	var grow := 0.12
+	# (one that fills the trench lies over its edges too)
+	var grow := 0.12 if high < 2.0 else 0.55
+	# (up there one walks on it as far down as it's worth climbing)
+	land.mounds.append([box, func(x: float, z: float) -> float:
+		var y := float(up.call(x, z))
+		return y if y > land.deck(x, z) + 1.0 else NAN])
 	n.add_child(earth(land, _steps(box.position.x - grow, box.end.x + grow), _steps(box.position.y - grow, box.end.y + grow), up))
 	var w := RunTimber.new()
 	n.add_child(w)

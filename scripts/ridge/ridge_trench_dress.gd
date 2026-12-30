@@ -479,10 +479,12 @@ class Phone extends Node3D:
 		var x := _now()
 		var z := x.basis.z.normalized()
 		var palm := x.origin + z * 0.027 - x.basis.y.normalized() * 0.012
-		# (the bar the same way in his hand from the cradle to his ear, and his thumb at the ear of it)
+		# (the bar the same way in his hand from the cradle to his ear, and his thumb at the ear of it;
+		# his elbow comes up before him: behind him his hand would have to turn right round on it)
+		var k := smoothstep(0.0, 0.6, up())
 		var elbow := man.pos + Vector3.UP * 1.12 - man.right() * 0.32 + man.fore() * 0.12
 		var fingers := RidgeRadioMan.round_it(Basis(-x.basis.x, x.basis.y, z), palm - elbow)
-		var h := [palm, fingers, -z, 0.62, (-man.right() * 0.8 + Vector3.DOWN + man.fore() * 0.2).normalized()]
+		var h := [palm, fingers, -z, 0.62, (-man.right() * lerpf(0.8, 0.45, k) + Vector3.DOWN + man.fore() * lerpf(0.2, 1.0, k)).normalized()]
 		_was = man
 		_held = man._in(h)
 		return h
