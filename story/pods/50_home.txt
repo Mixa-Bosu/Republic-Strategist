@@ -57,6 +57,7 @@ Myre: Myre, 50th Saberjowl Regiment. You came down that hole for my men, sir, an
 [put halves bench_2]
 [label crew_in]
 [put uro bunks_out]
+[helmet uro arm]
 [put plasma hall_3]
 [put finch hall_4]
 [walk uro bunks_in card_1]

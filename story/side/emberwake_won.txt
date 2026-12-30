@@ -5,6 +5,9 @@
 [music won]
 [put you aft_right]
 [put hunker helm]
+[put minks door2]
+[helmet minks arm]
+[gone minks]
 [cam console]
 [look hunker 0,-10.6]
 [pose hunker walk/console]
@@ -75,9 +78,11 @@ Hunker: ...Could you say that again, sir? Slowly?
 [clip minks gest/sigh]
 Minks: That's an order.
 [cam window]
-[after 0.6 walk minks door2]
 [clip hunker life/salute]
-[wait 2.0]
+[after 0.6 salute minks hunker]
+[after 2.2 salute minks off]
+[after 3.1 walk minks door2]
+[wait 3.6]
 [face hunker you]
 [look hunker you]
 Hunker: Come with me, sir. There's something I have to look at first.

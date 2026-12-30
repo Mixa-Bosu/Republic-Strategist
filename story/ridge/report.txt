@@ -8,7 +8,7 @@
 [put minks table_3]
 [put you table_2]
 [put rook table_8]
-[helmet rook off]
+[helmet rook arm]
 [put vale ridge_vale]
 [do report vale read]
 [look you,minks,rook vale]

@@ -1118,6 +1118,9 @@ func at_ease(late := 0.0) -> void:
 func under_arm() -> void:
 	if has_hat() or not _parade():
 		return
+	if Cast.info(stage.cast_of(id)).get("helmet_locked", false):
+		push_warning("Live scene: %s never takes his helmet off" % id)
+		return
 	man.wear(true)       # (it's his own, whether he had it on or not)
 	if not moves.helmet(true):
 		man.wear(hat)

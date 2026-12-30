@@ -332,7 +332,7 @@ func _can_start(c: Dictionary) -> bool:
 			return false
 		var m: CrewWalk.Man = crew.men.get(id)
 		if m != null:
-			if m.held or (crew.abed(id) != null and c.get("hurt", "") != id):
+			if m.held or crew.braced(m) or (crew.abed(id) != null and c.get("hurt", "") != id):
 				return false
 			if c.get("walk", false) != (m.doing == CrewWalk.WALK):
 				return false
@@ -359,7 +359,7 @@ func _ear(c: Dictionary) -> bool:
 
 func _movable(id: String) -> bool:
 	var m: CrewWalk.Man = crew.men.get(id)
-	return m != null and m.rig != null and m.doing == CrewWalk.STAY and not m.held and not m.busy and m.rest == null and not crew._news.get(id, false)
+	return m != null and m.rig != null and m.doing == CrewWalk.STAY and not m.held and not m.busy and m.rest == null and not crew.braced(m) and not crew._news.get(id, false)
 
 
 func _can_meet(c: Dictionary, here: String) -> bool:
@@ -736,7 +736,9 @@ func _greet(delta: float, here: String) -> void:
 	_greet_wait = GREET_GAP
 	var m: CrewWalk.Man = crew.men.get(who)
 	_say(_hi, who, CrewChats.NOD.pick_random() if talking else hello(who), [])
-	if m != null and m.doing == CrewWalk.STAY and not talking:
+	if m != null and m.moves != null and m.moves.raised():
+		pass      # (his head follows you as it is)
+	elif m != null and m.doing == CrewWalk.STAY and not talking:
 		m.look = you
 		crew.turn_to(m, Vector3.INF, randf_range(2.6, 4.5))
 		_eats_on(who)

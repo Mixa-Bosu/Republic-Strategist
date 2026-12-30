@@ -2,6 +2,21 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.258 (Dec 30): Rifles up, helmets off
+The moves from v0.247 are in the game now, in the story and aboard.
+
+**In the story**
+- **Men with a rifle brace up** instead of saluting with one hand: the two at the bridge door and the two at the foot of the ramp in the opening (those two carry rifles now), Vale when Soi's team leaves the camp, and the fresh squad off the first supply shuttle in a tracker campaign, seen from nearer.
+- **The call to High Command** has Minks and Rook salute with their helmets under their arms, with a new view past the two who called.
+- **The two new men in plain white** come down the ramp with their helmets under their arms and hold their salute for Dumpling and his two bowls, until Hunker tells them he's a private.
+- **More helmets under arms:** Lieutenant Starch at the inspection in Hunker's memory, Captain Uro when he comes home, Rook while the report on his men is read out, Soi with his helmet recordings, Halves when he gives his name (campaigns from before v0.164), and Minks on the bridge of the Emberwake and in the last scene. On the Emberwake he returns Hunker's salute before he goes.
+
+**Aboard**
+- **The Military Police on watch brace up as you walk past.** They have their rifles up before you're level with them, their eyes go with you, and they stand easy again once you're by. After that a man leaves it for about two minutes. The guards at the brig's door and at its gate do it too.
+- **The two Coruscant Guards** who stand in for missing police in a tracker campaign are in the brig now. They stood 40 metres above it, where nobody saw them.
+
+**For scenes:** a man doesn't start to talk with his hands while he salutes or braces, and `[helmet hunker arm]` does nothing, his stays on.
+
 ## v0.257.1 (Dec 30): Captain Uro can't be killed
 - **Captain Uro is only ever knocked out,** in every campaign. Once he was back aboard he could be killed like the others. He still goes on missions.
 

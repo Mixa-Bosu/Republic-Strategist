@@ -119,7 +119,7 @@ func _call() -> bool:
 	var room := desk.room
 	var free := (room._roam.men as Dictionary).values().filter(func(m: CrewWalk.Man) -> bool:
 		return m.rig != null and m.life.has("duty") and m.deck == "hangar" and m.doing == CrewWalk.STAY and not m.held and not m.busy \
-			and BrigRoom.has(m.rig.position) and not room._roam.hurt(m.id))
+			and BrigRoom.has(m.rig.position) and not room._roam.hurt(m.id) and not room._roam.braced(m))
 	if free.size() < 2:
 		return false
 	var plan: CrewPaths = room._roam._plans.get("hangar")

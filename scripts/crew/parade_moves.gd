@@ -107,10 +107,10 @@ class Hands extends SkeletonModifier3D:
 	var moves: ParadeMoves
 
 	func _process_modification_with_delta(delta: float) -> void:
+		if not moves.has_hat() and moves.rig.gun_node() != null and not (is_instance_valid(moves.body) and moves.body.after.is_valid()):
+			moves.rig.gun_follow()
 		if not moves.busy() and not moves.has_hat():
 			return
-		if not (is_instance_valid(moves.body) and moves.body.after.is_valid()) and moves.rig.gun_node() != null:
-			moves.rig.gun_follow()
 		moves.apply(delta)
 
 

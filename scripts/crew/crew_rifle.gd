@@ -95,6 +95,11 @@ func serve(delta: float) -> bool:
 	return true
 
 
+## On watch with it, his arms as his clip has them.
+func at_rest() -> bool:
+	return has and u < 0.0 and _w <= 0.0 and _up <= 0.0
+
+
 ## How far he leans in to it, degrees.
 func lean() -> float:
 	return 0.0 if u < 0.0 else 7.0 * CrewBody.up_and_down((u if _putting else 1.0 - u) / (THERE * 1.4))
@@ -116,8 +121,9 @@ func pose(delta: float) -> void:
 		_w = move_toward(_w, 1.0 if has and not watch else 0.0, delta * (1.2 if watch else HOLD))
 		if _w > 0.0:
 			rig.arms_to(_arms, TrooperRig.ease(_w))
+		rig.gun_follow()       # (his back and his hips have moved his arms since)
 		if _w > 0.0 or _up > 0.0:
-			var held := rig.gun_held()
+			var held := rig.gun_node().transform
 			if _up > 0.0:
 				var k := TrooperRig.ease(_up)
 				var at := _bend(held, _at(c, TURNED), _at(c, CARRY), k)

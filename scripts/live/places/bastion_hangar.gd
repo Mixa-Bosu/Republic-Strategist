@@ -1145,7 +1145,7 @@ func _plan() -> void:
 	mark("guest2", Vector3(17.75, 0, -28.15), -62.0)      # (between the two of you: from no camera behind anybody)
 	mark("guest3", Vector3(19.0, 0, -26.1), -104.0)
 	mark("guest4", Vector3(19.9, 0, -29.1), -80.0)
-	mark("guard", Vector3(20.6, 0, GATE.z + 2.25), -90.0)
+	mark("guard", Vector3(21.0, 0, GATE.z + 2.25), -90.0)
 	mark("guard2", Vector3(20.9, 0, GATE.z - 2.35), -90.0)     # (seen between the Commander and you, not right behind a head)
 	mark("guard3", Vector3(18.4, 0, GATE.z + 3.6), 180.0)
 	mark("guard4", Vector3(18.4, 0, GATE.z - 3.6), 0.0)

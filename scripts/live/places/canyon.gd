@@ -800,6 +800,7 @@ func _cameras() -> void:
 	camera("unload", Vector3(-12.4, 2.6, 13.2), Vector3(-12.6, 1.2, 4.0), 52.0)
 	camera("meet", Vector3(-11.5, 1.7, -1.3), Vector3(-11.8, 1.35, 2.4), 50.0)
 	camera("gang", Vector3(-7.4, 2.3, 0.2), Vector3(-18.6, 1.7, 10.2), 40.0)
+	camera("gang_near", Vector3(-13.6, 1.75, 5.6), Vector3(-16.4, 1.15, 10.0), 46.0)
 	# (from the open side of the crate: they're behind it, one on each side, and neither hides the other)
 	camera("tins", Vector3(-8.86, 1.98, 4.55), Vector3(-9.36, 0.64, 1.6), 49.0)
 	camera("out", Vector3(4.0, 2.9, -2.6), Vector3(-6.0, 1.2, 4.0), 54.0, AABB(Vector3(-30, -3, 6), Vector3(26, 9, 16)))

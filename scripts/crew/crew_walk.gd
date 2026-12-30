@@ -63,6 +63,7 @@ class Man:
 	var hatted := false        # back at his post with his helmet still on, as you were looking
 	var body: CrewBody
 	var rifle: CrewRifle       # if he has one
+	var moves: ParadeMoves     # he has braced up with it for you (CrewParade)
 	var leg := ""              # the lift: "in", then "turn", "shut", "away", "open", "out"
 	var off := 0.0             # metres of his way that are inside the lift
 	var stuck := 0.0
@@ -124,6 +125,7 @@ var ask := true                # (a test may have them roam whatever they'd like
 var guard: CrewGuard           # the Military Police and their rifles
 var polite: CrewPass           # who goes first where there's room for one
 var asks: CrewAsk              # and what he says if it's you who stands there
+var parade: CrewParade         # the men on watch, as you walk past them
 var _plans := {}               # deck -> CrewPaths
 var _rider: Man                # who has the lift, till its doors shut behind him
 var _mine := {}                # deck -> true: its doors are open for one of them
@@ -149,6 +151,7 @@ func setup(r: Node3D) -> void:
 	guard = CrewGuard.new(self, r._dressing, r._decks)
 	polite = CrewPass.new(self)
 	asks = CrewAsk.new(self)
+	parade = CrewParade.new(self)
 	_plans["hub"] = CrewPaths.new(r._dressing.boxes, r._dressing.walls, [[Vector2.ZERO, 1.12]])
 	if r._decks.has("hangar"):
 		var h: Dictionary = r._decks.hangar
@@ -542,6 +545,7 @@ func tick(delta: float) -> void:
 	guard.tick()
 	polite.tick()
 	asks.tick(delta)
+	parade.tick(delta)
 	for m: Man in men.values():
 		if m.rig == null:
 			continue
@@ -550,6 +554,7 @@ func tick(delta: float) -> void:
 			_step(m, delta)
 			if m.body != null:
 				m.body.walking = m.doing == RUN or m.doing == WALK and m.clip == _gait(m)   # (he may just have stopped, or set off)
+			parade.mind(m, delta)
 		_show(m)
 		m.last = m.rig.transform
 
@@ -598,6 +603,7 @@ func _find_men() -> void:
 			m.foot = null
 			m.body = CrewBody.on_rig(rig, was)
 			m.rifle = guard.rifle_for(m, rig)
+			m.moves = null
 		if m.post.is_empty() or m.moved:
 			_learn_post(m)
 			if _clear and _post_aside(m, true) or m.moved:
@@ -735,7 +741,7 @@ func _send_somebody(delta: float) -> void:
 	line.sort_custom(func(a: Man, b: Man): return a.left < b.left)
 	for m: Man in line:
 		m.tired -= delta
-		if m.rig == null or m.doing != STAY or m.held or m.busy or not m.next.is_empty():
+		if m.rig == null or m.doing != STAY or m.held or m.busy or not m.next.is_empty() or braced(m):
 			continue
 		if hurt(m.id):
 			# To the medbay with him, or to a bunk if the bed's taken.
@@ -1269,6 +1275,8 @@ func _put(m: Man, to: Dictionary) -> void:
 	m.lit = 0
 	if m.body != null:
 		m.body.reset()
+	if m.moves != null:
+		m.moves.reset()
 	if m.rifle != null:
 		if not _on_watch(m, to):
 			guard.rack_for(m, to)
@@ -1550,6 +1558,8 @@ func _pose_hands(delta: float, m: Man) -> void:
 		m.job.pose(delta)
 	if m.rifle != null:
 		m.rifle.pose(delta)
+	if m.moves != null:
+		m.moves.apply(delta)
 
 
 ## Sat in the mess hall with his meal, or getting up from it.
@@ -1803,6 +1813,8 @@ func _gaze(m: Man) -> Vector3:
 		return m.meal.gaze()
 	if m.job != null and m.doing == STAY:
 		return m.job.gaze()
+	if m.moves != null and m.moves.raised() and m.moves.whom != Vector3.INF:
+		return m.moves.whom + eyes
 	if m.doing in [STAY, SETTLE]:
 		return m.look + eyes if m.look != Vector3.INF else m.eyes
 	if room.walking and room._deck == m.deck and _on_your_floor(m):
@@ -2363,7 +2375,9 @@ func _stay(m: Man, delta: float) -> void:
 		aim = m.look
 	# (he looks round first; he turns if it's more than a glance)
 	var to := _yaw_to(m.rig.position, aim)
-	if not m.turn.is_empty() or absf(angle_difference(m.yaw, to)) > (0.2 if aim == m.place.face else 0.45):
+	if braced(m):
+		pass      # (his heels are together: his rifle comes down first)
+	elif not m.turn.is_empty() or absf(angle_difference(m.yaw, to)) > (0.2 if aim == m.place.face else 0.45):
 		_face(m, to, delta)
 	m.stood -= delta
 	if m.look != Vector3.INF or m.held:
@@ -2422,6 +2436,11 @@ func _stand_clip(m: Man) -> String:
 ## gestures, no job, no other way of standing.
 func armed(m: Man) -> bool:
 	return m != null and m.rifle != null and m.rifle.has
+
+
+## Has he his rifle up before him for you, or his boots still together from it?
+func braced(m: Man) -> bool:
+	return m.moves != null and m.moves.left() > 0.0
 
 
 ## Does he stand watch there? A wounded man leaves his rifle on the rack.
@@ -2666,6 +2685,8 @@ func _show(m: Man) -> void:
 		seen = false   # (he's walked in front of the holotable's camera)
 	if m.rig.visible != seen:
 		m.rig.visible = seen
+		if not seen and m.moves != null:
+			m.moves.reset()
 		m.rig.process_mode = Node.PROCESS_MODE_INHERIT if seen else Node.PROCESS_MODE_DISABLED
 	if seen:
 		shade_under(m.rig, where)

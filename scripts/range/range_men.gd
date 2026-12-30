@@ -72,7 +72,7 @@ func tick(delta: float) -> void:
 	if not w.on or not w.roaming() or Game.mourning() != "" or w.men.values().any(func(m): return m.rig != null and m.place.has("lane")):
 		return
 	var some: Array = w.men.values().filter(func(m): return m.rig != null and m.doing == CrewWalk.STAY and not m.held and not m.busy and m.next.is_empty() \
-			and m.meal == null and m.rest == null and "shoot" in m.life.get("jobs", []) and not m.life.has("follows") and not w.hurt(m.id) and not w._news.get(m.id, false))
+			and m.meal == null and m.rest == null and "shoot" in m.life.get("jobs", []) and not m.life.has("follows") and not w.hurt(m.id) and not w.braced(m) and not w._news.get(m.id, false))
 	some.shuffle()
 	for m: CrewWalk.Man in some:
 		var lanes := w._free_places(m, "range").filter(func(p): return p.has("lane"))

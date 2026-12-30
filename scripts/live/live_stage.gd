@@ -1451,7 +1451,7 @@ func _talks(m: LiveMan, text: String) -> void:
 				m.body.nod()
 			else:
 				m.body.shake(g)
-	elif g != "" and m.doing != LiveMan.GO and not m.man.is_gesturing():
+	elif g != "" and m.doing != LiveMan.GO and not m.man.is_gesturing() and not (m.moves != null and (m.moves.busy() or m.moves.raised())):
 		m.man.gesture(g, 0.35)
 		if m.body != null:
 			m.body.shake(g)

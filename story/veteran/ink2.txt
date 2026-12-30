@@ -57,7 +57,7 @@ He finds a pencil, and writes the answer in.
 [look minks,vale you]
 [jump_if v_soi no room]
 [put soi table_7]
-[pose soi life/folded]
+[helmet soi arm]
 [look minks,vale,you soi]
 [look soi you]
 [label room]
@@ -69,7 +69,6 @@ Soi: Sir. I've been through the helmet recordings. Your two were by the door, so
 [cam table]
 Minks: Then he missed.
 [look soi minks]
-[pose soi off]
 Soi: He took the paint off our pilot at a dead run, Commander. The General was standing still.
 [look minks,soi you]
 [wait 0.7]

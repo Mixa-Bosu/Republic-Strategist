@@ -6,6 +6,7 @@
 [sfx shuttle_land]
 [put lad1 ramp_top]
 [put lad2 hold3]
+[helmet lad1,lad2 arm]
 [put hunker hold2]
 [put you -2.3,-16.6,55]
 [put minks -2.7,-15.2,60]
@@ -29,8 +30,9 @@ Two men come down the ramp in plain white. No gold on them, no marks.
 [look dumpling lad1]
 [after 0.4 face you lad1]
 [after 0.8 face minks lad1]
-[after 0.3 clip lad1 life/salute]
-[after 0.75 clip lad2 life/salute]
+[look lad1,lad2 dumpling]
+[after 0.3 salute lad1 stay]
+[after 0.75 salute lad2 stay]
 They walk straight past you and stand to attention in front of a private with two bowls, because nobody's told them which one is the General.
 Lad1: Reporting for duty, sir!
 [look dumpling white_back]
@@ -40,9 +42,11 @@ Lad1: Reporting for duty, sir!
 [cam white_2]
 [clip hunker gest/shake]
 Hunker: That's a private, lad.
+[salute lad1,lad2 off]
+[look lad1,lad2 off]
 [face lad1 hunker]
 [after 0.35 face lad2 hunker]
-[wait 0.4]
+[wait 0.8]
 Lad1: Sorry, sir!
 Hunker: Sergeant.
 [clip lad1 gest/hands_forward]
@@ -61,8 +65,7 @@ Minks: The gold means you're one of ours. And that's the General.
 [after 0.3 face lad2 you]
 [look you lad1]
 [wait 0.6]
-[clip lad1 life/salute]
-[after 0.2 clip lad2 life/salute]
+[salute lad1,lad2]
 Lad1: ...Reporting for duty, General!
 [look you minks]
 [face minks you]
@@ -82,6 +85,7 @@ Dumpling: Have you eaten?
 [place ship bunks]
 [put you card_2]
 [put lad2 bunks_in]
+[helmet lad2 arm]
 [put halves bunks_1]
 [gun lad2 off]
 [put cider bunk_cider]

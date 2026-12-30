@@ -145,6 +145,7 @@ func tick(delta: float) -> void:
 			room._roam.shade_under(r, "brig")
 	if BrigRoom.tall:
 		_numbers(delta)
+	_lent_brace()
 	for i in _late.duplicate():
 		if not _inside(i):
 			_late.erase(i)
@@ -164,7 +165,7 @@ func _send_home(delta: float) -> void:
 		var m: CrewWalk.Man = e[0]
 		if m.rig == null or m.busy or not room._roam.on:
 			home.erase(e)
-		elif m.doing == CrewWalk.STAY and not m.held:
+		elif m.doing == CrewWalk.STAY and not m.held and not room._roam.braced(m):
 			e[1] -= delta
 			if e[1] <= 0.0:
 				home.erase(e)
@@ -392,13 +393,26 @@ func _stand_ins() -> void:
 		return
 	# (one policeman of yours on duty has the first post)
 	var first := 1 if Brig.squad().is_empty() else 3
-	for k in [first, first + 1]:
-		var s: Dictionary = info.brig_stops[k]
-		var rig := BrigFolk.coruscant(info.brig, k)
-		rig.position = (s.at as Vector3) - _base()
-		rig.look_at_from_position(rig.position, (s.face as Vector3) - _base(), Vector3.UP, true)
+	var free: Array = (info.brig_stops as Array).slice(first).filter(func(s): return s.room == "brig" and s.has("watch") and not room._roam.somebodys(s))
+	for s: Dictionary in free.slice(0, 2):
+		var rig := BrigFolk.coruscant(info.brig, 0)
+		rig.look_at_from_position(s.at, s.face, Vector3.UP, true)
 		RoomDressing._set_layer.call_deferred(rig, BrigRoom.LAYER)
+		ParadeMoves.on_rig(rig)
 		_lent.append(rig)
+
+
+## They aren't of the crew, but they brace up for you as well (CrewParade).
+func _lent_brace() -> void:
+	var parade: CrewParade = room._roam.parade
+	var you: Vector3 = room._walk.pos
+	for rig: TrooperRig in _lent:
+		var moves := ParadeMoves.on_rig(rig)
+		var here := here()
+		moves.whom = you - _base() if here else Vector3.INF
+		moves.body.gaze = you + Vector3(0, HubWalk.EYE, 0) if here and moves.raised() else Vector3.INF
+		if here and not room._ui_busy() and parade.may(rig) and CrewParade.comes(you, room._walk.vel, rig.global_position, rig.global_rotation.y):
+			parade.begins(rig, moves)
 
 
 ## While the ship gets ready (RoomWarm): somebody in there, every shield as it is

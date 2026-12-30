@@ -844,6 +844,7 @@ func _cameras() -> void:
 	camera("call_side", facing.call(Vector3(-1.95, 2.08, 1.35)), facing.call(Vector3(0.0, 1.84, 0.1)), 44.0)
 	camera("soi", Vector3(-4.1, 1.72, -0.40), Vector3(-6.6, 1.32, 0.72), 46.0)
 	camera("call_back", facing.call(Vector3(1.35, 2.25, -2.75)), facing.call(Vector3(-0.15, 1.62, 1.0)), 50.0)
+	camera("call_three", Vector3(2.2, 2.2, -2.5), Vector3(0.56, 1.5, 0.02), 40.0)      # (past the callers' backs: you, and who stands either side of the table)
 	camera("papers", Vector3(-0.02, 1.98, 1.30), Vector3(0.0, 1.93, -0.1), 60.0)
 	camera("papers_low", Vector3(1.28, 1.74, 1.85), Vector3(-0.5, 1.60, 0.30), 52.0)
 	camera("chime", Vector3(1.0, 1.72, -2.35), Vector3(-0.9, 1.40, -0.55), 48.0)

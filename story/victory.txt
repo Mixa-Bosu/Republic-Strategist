@@ -8,6 +8,7 @@
 [as lad4 trooper medic]
 [put you door]
 [put minks helm]
+[helmet minks arm]
 [put lad1 table_l]
 [put lad2 table_f]
 [put lad3 left_1]
