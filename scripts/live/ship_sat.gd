@@ -200,7 +200,7 @@ func _spoon_at() -> Transform3D:
 	var b := _me().basis
 	var bowl := _bowl.global_transform
 	var rest := MessHall.SPOON_REST.normalized()
-	var lying := bowl * Transform3D(Basis.looking_at(-rest, Vector3.UP), Vector3(0.012, 0.012 + 0.02 * _food, 0.012))
+	var lying := bowl * MessHall.spoon_lies()
 	if _bite < 0.2:
 		return lying
 	var round := PI * CrewMeal._ease(_bite, 0.35, 0.8)

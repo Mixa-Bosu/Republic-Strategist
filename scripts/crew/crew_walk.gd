@@ -139,6 +139,7 @@ var _stacked := 0.0            # seconds till somebody moves the crates again
 var _climbs := 0.0             # seconds till the next man may get in to a mess table
 var _clear := false            # the attack shuttle fills the pad: nobody under her (clear_hangar)
 var _floors := {}              # the hangar's floor plan, by whether she is there: true, false (_floor_of)
+var _sites := {}               # deck -> what stands about there while something is being built (stand)
 var _making := {}              # ... and one that is being made on another thread: [its task, [the plan]]
 
 
@@ -253,7 +254,15 @@ func _floor_of(h: Dictionary, shuttle: bool) -> CrewPaths:
 		_making.erase(shuttle)
 	if not _floors.has(shuttle):
 		_floors[shuttle] = CrewPaths.new(_boxes_with(h, shuttle), h.walls, [])
+	(_floors[shuttle] as CrewPaths).stand(_sites.get("hangar", []))
 	return _floors[shuttle]
+
+
+## What's in their way on a deck while rooms are being built there (WorksDesk).
+func stand(deck: String, boxes: Array) -> void:
+	_sites[deck] = boxes
+	if _plans.has(deck):
+		(_plans[deck] as CrewPaths).stand(boxes)
 
 
 static func _boxes_with(h: Dictionary, shuttle: bool) -> Array:

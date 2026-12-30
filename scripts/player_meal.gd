@@ -523,14 +523,15 @@ func _spoon_at(bowl: Transform3D, eye: Transform3D) -> Transform3D:
 	var b := bowl.basis.orthonormalized()
 	var rest := MessHall.SPOON_REST.normalized()
 	_lump.visible = _bite > 0.4 and _bite < 1.02
+	var lying := bowl * MessHall.spoon_lies()
 	if _bite < 0.0:
-		return bowl * Transform3D(Basis.looking_at(-rest, Vector3.UP), Vector3(0.012, 0.012 + 0.02 * food, 0.012))
+		return lying
 	var round := PI * CrewMeal._ease(_bite, 0.0, 0.45)
 	var in_it := bowl * Vector3(0.012 * cos(round) - 0.01, 0.012 + 0.02 * food + 0.012 * sin(round), 0.012 + 0.03 * sin(round))
 	var k := CrewMeal._ease(_bite, 0.42, 0.95) - CrewMeal._ease(_bite, 1.05, 1.5)
 	var tip := in_it.lerp(eye * Vector3(0.0, -0.1, -0.12), k) + Vector3(0, 0.02, 0) * sin(PI * k)
 	var dir := b * rest.slerp(Vector3(-0.75, -0.1, 0.55).normalized(), k)
-	return Transform3D(Basis.looking_at(-dir, Vector3.UP), tip)
+	return lying.interpolate_with(Transform3D(Basis.looking_at(-dir, Vector3.UP), tip), CrewMeal._ease(_bite, 0.0, 0.2) - CrewMeal._ease(_bite, BITE - 0.25, BITE))
 
 
 ## Off the counter and onto your tray, between two moments.

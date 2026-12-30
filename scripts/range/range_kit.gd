@@ -357,6 +357,28 @@ static func round_bar(r: float, long: float, sides := 12, r1 := -1.0) -> Mesh:
 	return _rounds[key]
 
 
+## A pipe's quarter turn, from along +z to straight up: `r` thick, `bend` round.
+static func elbow(r: float, bend: float) -> ArrayMesh:
+	const STEPS := 8
+	const SIDES := 32
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in STEPS + 1:
+		var a := PI / 2.0 * i / STEPS
+		for k in SIDES + 1:
+			var b := TAU * k / SIDES
+			var n := Vector3(cos(b), 0, 0) + Vector3(0, -cos(a), sin(a)) * sin(b)
+			st.set_normal(n)
+			st.set_uv(Vector2(float(k) / SIDES, a))
+			st.add_vertex(Vector3(0, bend, 0) + Vector3(0, -cos(a), sin(a)) * bend + n * r)
+	for i in STEPS:
+		for k in SIDES:
+			var q := i * (SIDES + 1) + k
+			for v in [q, q + 1, q + SIDES + 1, q + 1, q + SIDES + 2, q + SIDES + 1]:
+				st.add_index(v)
+	return st.commit()
+
+
 ## A cable through some points.
 static func cable(pts: PackedVector3Array, r: float) -> ArrayMesh:
 	var st := SurfaceTool.new()

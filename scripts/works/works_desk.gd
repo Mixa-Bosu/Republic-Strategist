@@ -17,6 +17,7 @@ var _tw: Tween
 var _torch: AudioStreamPlayer
 var _raising := ""
 var _wait := 0.0
+var _round := []               # what the crew's ways were last worked out for
 var _lit := ""                 # the room with its work lamps on
 
 
@@ -50,6 +51,16 @@ func refresh(now := false) -> void:
 			return
 		_swap(id, closed)
 	_lamps()
+	_ways()
+
+
+## The crew walk round what stands there.
+func _ways() -> void:
+	var now := [_lit, Works.JOBS.keys().map(shows_shut)]
+	if now != _round:
+		_round = now
+		room._roam.stand("hub", WorksSite.in_the_way(room._dressing))
+		room._roam.stand("hangar", WorksSite.in_the_way(_info("range")))
 
 
 func shows_shut(id: String) -> bool:
@@ -128,13 +139,14 @@ func _raise(id: String) -> void:
 		_torch = Sfx.play("torch_above", -7.0)
 		_swap(id, false)
 		_lamps()
+		_ways()
 		_look(id))
 	var at := 0.0
 	for e in BLOWS:
 		_tw.tween_interval(float(e[0]) - at)
 		_tw.tween_callback(func(): Sfx.play(e[1], -5.0, 0.08))
 		at = e[0]
-	_tw.tween_callback(func(): Sfx.fade_out(_torch, 0.6))
+	_tw.tween_callback(_torch_off.bind(0.6))
 	_tw.tween_interval(DARK - at)
 	_tw.tween_method(func(k: float): room._fade.modulate.a = 1.0 - k, 0.0, 1.0, 1.1)
 	_tw.tween_callback(func():
@@ -142,6 +154,11 @@ func _raise(id: String) -> void:
 		room._lifting = false
 		room._fade.hide()
 		refresh())
+
+
+## Is it dark just now while they finish a room?
+func in_the_dark() -> bool:
+	return _raising != ""
 
 
 ## You face it when it's light again.
@@ -175,9 +192,13 @@ func clear() -> void:
 			_tw.kill()
 		room._lifting = false
 		room._fade.hide()
-		if _torch != null and is_instance_valid(_torch) and _torch.playing:
-			Sfx.fade_out(_torch, 0.3)
+		_torch_off(0.3)
 	refresh(true)
+
+
+func _torch_off(secs: float) -> void:
+	if _torch != null and is_instance_valid(_torch) and _torch.playing:
+		Sfx.fade_out(_torch, secs)
 
 
 ## While the ship gets ready (RoomWarm): the wreck too, if it's still to come.

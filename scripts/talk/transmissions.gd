@@ -34,7 +34,7 @@ const SPEAKERS := {
 	"wait": ["minks", "tessek", "rook"],
 	"delivered": ["vale", "chime", "minks"],
 	"built": ["torque", "minks", "vale"],
-	"room_ready": ["torque", "minks"],        # a room of the ship is finished (Works)
+	"room_ready": ["torque", "minks"],        # a room of the ship is finished, and none of those who built it can say so (Works)
 	"fighters": ["hunker", "minks"],
 	"healed": ["pike", "minks"],
 	"broke": ["torque", "minks", "vale"],
@@ -258,6 +258,7 @@ const LINES := {
 	"room_ready": {
 		"torque": ["That's the {room} done, sir. I've been round every bolt twice.", "The {room}'s finished, sir. Nothing's fallen off it yet."],
 		"minks": ["The {room} is ready, sir. Good work from {men}."],
+		"*": ["The {room}'s done, sir. Come and have a look.", "That was the last of it, sir. The {room}'s ready."],
 	},
 	"fighters": {
 		"hunker": ["Fresh ARC-170s just rolled out at {planet}! Ooh, that new-ship smell.", "Another squadron of ARC-170s at {planet}, sir. Can I take one for a spin?"],

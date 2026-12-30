@@ -165,7 +165,7 @@ static func start(id: String, who: Array) -> String:
 	state().job = {"id": id, "done": 0.0, "since": Game._now()}
 	for t in who.slice(0, MOST):
 		_take(t, id)
-	Game._log("%s: work started, %d troopers" % [JOBS[id].name, hands()])
+	Game._log("%s: work started, %d %s" % [JOBS[id].name, hands(), "trooper" if hands() == 1 else "troopers"])
 	Game.queue_save()
 	Game.changed.emit()
 	return ""
@@ -250,11 +250,21 @@ static func tick(now: float) -> bool:
 	return true
 
 
+## Who tells you that it's done: one of those who built it, on his feet if there
+## is one. (Cast's id for him, "" = nobody is at it.)
+static func reporter() -> String:
+	var all := crew().filter(func(t): return not Cast.gone(Aboard.id_of(t)))
+	var up := all.filter(func(t): return not t.get("wounded", false))
+	var from := up if not up.is_empty() else all
+	return "" if from.is_empty() else Aboard.id_of(from.pick_random())
+
+
 ## The room is there.
 static func finish(id: String, quiet := false) -> void:
 	if state().is_empty() or not id in state().shut:
 		return
 	var names := crew().map(func(t): return String(t.name))
+	var says := reporter()
 	(state().shut as Array).erase(id)
 	if on(id):
 		state().erase("job")
@@ -262,7 +272,7 @@ static func finish(id: String, quiet := false) -> void:
 			t.erase("works")
 	if not quiet:
 		Game._report("%s: %s" % [JOBS[id].name, "repaired" if id == "mess" else "built"], "room_ready",
-			{"room": String(JOBS[id].name).to_lower(), "men": " and ".join([", ".join(names.slice(0, -1)), names[-1]]) if names.size() > 1 else (names[0] if not names.is_empty() else "the crew")})
+			{"who": says, "room": String(JOBS[id].name).to_lower(), "men": " and ".join([", ".join(names.slice(0, -1)), names[-1]]) if names.size() > 1 else (names[0] if not names.is_empty() else "the crew")})
 	Game.queue_save()
 	Game.changed.emit()
 

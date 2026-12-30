@@ -67,6 +67,14 @@ static func doorway(rr: Node3D, info: Dictionary, wall: Material) -> void:
 	ShipKit.prop(rr, "pipes", "RunC", Vector3(-2.55, 0.4, BACK - 0.4), PI / 2.0, Color(1.5, 1.5, 1.5), 0.825)
 	var old := ShipKit.metal(Color("b3aa9e"), 0.1, 0.5)
 	_into_wall(rr, Vector3(-8.05, 2.5 + 0.12 * 0.72, BACK - 0.35), -1.0, 0.080, old, BACK - 0.03)
+	# (the upright end goes on down, into the deck)
+	var foot := Vector3(-1.34, 0, BACK - 0.4)
+	for e in [[0.083, 0.43, 0.215], [0.112, 0.05, 0.40], [0.135, 0.03, 0.027]]:
+		var bar := MeshInstance3D.new()
+		bar.mesh = RangeKit.round_bar(e[0], e[1], 24)
+		bar.material_override = old
+		bar.position = foot + Vector3(0, e[2], 0)
+		rr.add_child(bar)
 	_into_wall(rr, Vector3(-2.55 - 1.6 * 0.825 + 0.02, 0.4 + 1.48 * 0.825, BACK - 0.4), -1.0, 0.092, old, BACK - 0.03)
 	info.range_whole = [ShipKit.board(rr, "Board12", "RANGE", Vector3(DOOR_X, 3.09, BACK - 0.17), 0.0, Color("ffc85a"), 1.55),
 		ShipKit.control(rr, Vector3(d1 + 0.62, 1.35, BACK - 0.24), 0.0, Color("7d8288"), ReactorRoom.GLOW, 0, 9.0)]      # (dark until it's built: WorksSite)

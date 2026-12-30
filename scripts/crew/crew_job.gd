@@ -69,6 +69,7 @@ var _shoot: CrewShoot          # a round at the firing range: his carbine, his d
 var _back := false             # he's on his way back
 var _at_it := 0.0              # the broom: at his side (0) or sweeping (1)
 var _swept := UPRIGHT          # and where he last had it for that, from him
+var _rested := 0.0             # seconds his free hand has been where it rests
 var _hung := 1.0               # the cloth: under his palm (0) or hanging from his fist (1)
 var _wiped := []               # where his hand is clear of what he wipes
 var _lies := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)      # and how the cloth lies
@@ -293,7 +294,7 @@ func _play(b: Dictionary, blend: float) -> void:
 	if b.do == "set":
 		m.rig.play_part(b.clip, b.from, b.to, blend, -1.0)
 	elif float(b.to) > 0.0:
-		m.rig.play_part(b.clip, b.from, b.to, blend, randf_range(0.95, 1.05) * (0.65 if kind == "wipe" else 1.0) if b.do == "work" and kind != "guitar" else 1.0, 0.65 if kind == "jacks" else -1.0)
+		m.rig.play_part(b.clip, b.from, b.to, blend, randf_range(0.95, 1.05) * (0.65 if kind == "wipe" else 1.0) if b.do == "work" and kind != "guitar" else 1.0, 0.65 if kind in ["jacks", "hammer"] else -1.0)      # (a hammer begins on its way up)
 	else:
 		m.rig.clip_speed(1.0)
 		m.rig.play_anim(b.clip, blend)
@@ -627,8 +628,13 @@ func pose(delta: float) -> void:
 		"hammer":
 			if _tool != null and _tool.visible:
 				m.rig.close_hand("r", 0.92)
-			if doing() == "work" and m.place.has("rest"):
-				_hands.on("l", "lid", [m.place.rest, Vector3(-0.4, 0, 1), Vector3.DOWN, 0.08], 0.6)
+			var rest: Vector3 = m.place.get("rest", Vector3.INF)
+			if rest != Vector3.INF and doing() in ["work", "look"]:
+				# (over the edge of what he leans on, not through it)
+				_rested = minf(_rested + delta, 0.6)
+				_hands.on("l", "lid", [rest + Vector3(0, 0.14 * sin(PI * _rested / 0.6), 0), Vector3(-0.4, 0, 1), Vector3.DOWN, 0.08], 0.6)
+			elif _rested > 0.0 and doing() == "stow" and t < 0.35:
+				_hands.on("l", "clear", [rest + Vector3(0, 0.10, -0.30), Vector3(-0.4, 0, 1), Vector3.DOWN, 0.08], 0.35)
 			else:
 				_lets_go("l")
 		"wipe":

@@ -480,7 +480,7 @@ func _mouth(me: Transform3D) -> Vector3:
 func _spoon_at(me: Transform3D, bowl: Transform3D) -> Transform3D:
 	var b := me.basis.orthonormalized()
 	var rest := MessHall.SPOON_REST.normalized()
-	var lying := bowl * Transform3D(Basis.looking_at(-rest, Vector3.UP), Vector3(0.012, 0.012 + 0.02 * food, 0.012))
+	var lying := bowl * MessHall.spoon_lies()
 	if _bite < 0.2:
 		return lying
 	var round := PI * _ease(_bite, 0.35, 0.8)

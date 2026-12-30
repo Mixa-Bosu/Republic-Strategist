@@ -27,7 +27,7 @@ const BALCONY := Rect2(15.08, -1.42, 1.22, 1.72)
 const DESK := Vector3(15.36, FLOOR, -0.56)
 const GAPS := [Vector2(LADDER.z - 0.42, LADDER.z + 0.42), Vector2(5.0 + 0.85, 5.0 + 1.75), Vector2(-1.42, 0.30), Vector2(-4.6 + 0.85, -4.6 + 1.75)]
 ## The stretch of the catwalk that's finished from below too (z).
-const UNDER := Vector2(-8.6, 13.4)
+const UNDER := Vector2(-8.6, 14.5)
 ## What carries her: pads under the roots of her wings, and under her engines.
 const FORE := Vector3(1.1, -0.07, -1.35)
 const AFT := Vector3(2.39, -0.34, 2.32)
@@ -301,7 +301,7 @@ static func _under(on: Node3D) -> void:
 	_bit(on, Vector3(0.06, 0.09, UNDER.y - UNDER.x), Vector3(EDGE + 0.09, y - 0.05, (UNDER.x + UNDER.y) * 0.5), steel())
 	for p in [[0.22, 0.055, pale()], [0.38, 0.032, LiveSet.worn(Color("8a4a30"), 1.1, 0.8, 0.5, 0.5, 0.0, true)]]:
 		var x: float = ShipDecks.HG_HALF_W - float(p[0])
-		_bar(on, Vector3(x, y - 0.18, UNDER.x), Vector3(x, y - 0.18, UNDER.y), p[1], p[2])
+		_bar(on, Vector3(x, y - 0.18, UNDER.x), Vector3(x, y - 0.18, ShipDecks.HG_BACK - 0.1), p[1], p[2])
 	for at in [LADDER.z - 2.2, 3.4, -5.6]:
 		_bit(on, Vector3(0.16, 0.06, 1.15), Vector3(mid - 0.1, y - 0.14, at), dark())
 		LampKit.on(on, Vector3(0.10, 0.02, 1.05), Vector3(mid - 0.1, y - 0.175, at), Color("ffe6c4"), 1.7, {"out": Vector3.DOWN, "throw": 0.0})

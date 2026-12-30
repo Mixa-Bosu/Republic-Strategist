@@ -2,6 +2,13 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.263.1 (Dec 30): The three rooms, done properly
+- **Nothing in the wrecked mess cuts through anything else.** Every table, bench, tray and ceiling plate was dropped and left to fall until it came to rest, so they lie on the floor and on each other the way heavy things do. The drinks machine is on its side with its cans on the floor, and the ceiling has come down in pieces with the cables hanging out of the holes.
+- **The mess hall itself is tidier.** Pipes run round their corners and out through the wall, the lamps sit between the beams, the tray rails stand on brackets, and used trays go into a cabinet at the end of the counter. The ladles, pots and trays look like steel, the stew pot has an inside, and a spoon left in a bowl leans on its rim.
+- **The building sites at the range and the brig were built again:** plates with their bolts, shoring and trestles that carry something, a bin for the wrecks, cables with two ends, and lamps on stands with a battery of their own. Behind the shoring in the hangar you can see the brig's door.
+- **The men working there** walk round things instead of through them, stand where they can reach the job, and put their free hand somewhere sensible.
+- **The call that a room is ready comes from a man who built it.** Bell makes it if he was one of them, otherwise somebody else who was there. It waits until the lights are back on.
+
 ## v0.263 (Dec 30): Rooms you have to earn
 Three rooms of the Mixoo-1 aren't ready when a new campaign starts. You put them right with credits, supplies and your own men.
 

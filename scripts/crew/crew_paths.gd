@@ -12,6 +12,8 @@ const NEAR_WALL := 2.6      # what a cell close to a wall costs
 const CROWD := 7.0          # what a cell with somebody stood in it costs
 
 var _grid := AStarGrid2D.new()
+var _stood := {}            # cells that `stand` changed -> what they cost before
+var _for_now := false
 
 
 func _init(boxes: Array, walls: Array, circles: Array) -> void:
@@ -37,11 +39,7 @@ func _init(boxes: Array, walls: Array, circles: Array) -> void:
 	_grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
 	_grid.update()
 	for bx in boxes:
-		var back: Transform2D = (bx[0] as Transform2D).affine_inverse()
-		var half: Vector2 = bx[1]
-		_mark(_reach(bx, BODY + ROOMY), func(p: Vector2) -> float:
-			var l := (back * p).abs() - half
-			return l.max(Vector2.ZERO).length())
+		_box(bx)
 	for c in circles:
 		var at: Vector2 = c[0]
 		var r := float(c[1])
@@ -58,6 +56,27 @@ func _init(boxes: Array, walls: Array, circles: Array) -> void:
 		elif n.y < -0.9999: all = all.intersection(Rect2(all.position.x, -1e4, all.size.x, 1e4 - d + strip))
 		_mark(all,
 			func(p: Vector2) -> float: return d - n.dot(p))
+
+
+## What stands there only for now, a building site: `boxes` in the place of
+## whatever the last call put there. ([]: nothing any more.)
+func stand(boxes: Array) -> void:
+	for c: Vector2i in _stood:
+		_grid.set_point_solid(c, false)
+		_grid.set_point_weight_scale(c, _stood[c])
+	_stood.clear()
+	_for_now = true
+	for bx in boxes:
+		_box(bx)
+	_for_now = false
+
+
+func _box(bx: Array) -> void:
+	var back: Transform2D = (bx[0] as Transform2D).affine_inverse()
+	var half: Vector2 = bx[1]
+	_mark(_reach(bx, BODY + ROOMY), func(p: Vector2) -> float:
+		var l := (back * p).abs() - half
+		return l.max(Vector2.ZERO).length())
 
 
 static func _reach(bx: Array, more: float) -> Rect2:
@@ -79,6 +98,8 @@ func _mark(over: Rect2, gap: Callable) -> void:
 			if _grid.is_point_solid(c):
 				continue
 			var g: float = gap.call(Vector2(c) * CELL)
+			if _for_now and g < BODY + ROOMY and not _stood.has(c):
+				_stood[c] = _grid.get_point_weight_scale(c)
 			if g < BODY:
 				_grid.set_point_solid(c)
 			elif g < BODY + ROOMY:
