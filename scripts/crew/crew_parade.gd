@@ -1,16 +1,18 @@
 class_name CrewParade
 extends RefCounted
 ## You walk past a man of the Military Police who stands watch: he braces up
-## before you're level with him, his eyes go with you, and once you're past he
-## takes his rifle down again (ParadeMoves). Then he leaves it for a minute or two.
+## while you're still coming, so that you see him do it, his eyes go with you,
+## and once you're past he takes his rifle down again (ParadeMoves). Then he
+## leaves it for a minute or two.
 ##
 ## CrewWalk has `mind` called for everybody aboard, each frame before he's
 ## posed. The two of the Coruscant Guard who may stand in down in the brig do
 ## the same (BrigDesk).
 
-const SOON := [0.45, 1.65]     # seconds till you're level with him: the rifle takes 0.9 of them
-const PASSES := 3.1            # metres you go by him at, at most (either side of the brig's door it's 2.7)
-const SEES := 7.0
+const SOON := [0.45, 3.2]      # seconds till you're level with him: the rifle takes 0.9 of them, and in the last one he's out of your sight
+const SURE := 0.2              # seconds you've been headed his way (you only turn round, and he stays as he is)
+const PASSES := 3.6            # metres you go by him at, at most (either side of the brig's door it's 2.7, and you may come at an angle)
+const SEES := 8.0
 const MOVES := 1.0             # m/s: slower than that, you're only standing about
 const BEHIND := -0.1           # he has you before him, or beside him at least
 const AGAIN := [90.0, 150.0]  # seconds till the same man does it again
@@ -20,6 +22,7 @@ const AFTER := [0.14, 0.34]    # ... this long, so that no two do it as one
 var crew: CrewWalk
 var _clock := 0.0
 var _next := {}                # who -> when he may again
+var _comes := {}               # who -> how long you've been headed his way
 var _last := -10.0             # when somebody began
 
 
@@ -45,8 +48,9 @@ func mind(m: CrewWalk.Man, delta: float) -> void:
 			m.moves.ease()
 		m.moves.tick(delta)
 	if not here or not may(m.id) or not on_post(m) or crew.room._ui_busy():
+		_comes.erase(m.id)
 		return
-	if CrewLife.room_at(m.rig.position) == CrewLife.room_at(you) and comes(you, crew.room._walk.vel, m.rig.position, m.yaw):
+	if sure(m.id, CrewLife.room_at(m.rig.position) == CrewLife.room_at(you) and comes(you, crew.room._walk.vel, m.rig.position, m.yaw), delta):
 		if m.moves == null:
 			m.moves = ParadeMoves.new(m.rig, m.body)
 		begins(m.id, m.moves)
@@ -67,6 +71,15 @@ func _on_platform(m: CrewWalk.Man) -> bool:
 ## Is it long enough ago? who: his id, or his rig if he has none.
 func may(who: Variant) -> bool:
 	return _clock > float(_next.get(who, -1.0))
+
+
+## You're headed his way, and have been for a moment.
+func sure(who: Variant, headed: bool, delta: float) -> bool:
+	if not headed:
+		_comes.erase(who)
+		return false
+	_comes[who] = float(_comes.get(who, 0.0)) + delta
+	return _comes[who] >= SURE
 
 
 ## Up it comes, until you're past.

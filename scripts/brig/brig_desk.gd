@@ -145,7 +145,7 @@ func tick(delta: float) -> void:
 			room._roam.shade_under(r, "brig")
 	if BrigRoom.tall:
 		_numbers(delta)
-	_lent_brace()
+	_lent_brace(delta)
 	for i in _late.duplicate():
 		if not _inside(i):
 			_late.erase(i)
@@ -403,7 +403,7 @@ func _stand_ins() -> void:
 
 
 ## They aren't of the crew, but they brace up for you as well (CrewParade).
-func _lent_brace() -> void:
+func _lent_brace(delta: float) -> void:
 	var parade: CrewParade = room._roam.parade
 	var you: Vector3 = room._walk.pos
 	for rig: TrooperRig in _lent:
@@ -411,7 +411,7 @@ func _lent_brace() -> void:
 		var here := here()
 		moves.whom = you - _base() if here else Vector3.INF
 		moves.body.gaze = you + Vector3(0, HubWalk.EYE, 0) if here and moves.raised() else Vector3.INF
-		if here and not room._ui_busy() and parade.may(rig) and CrewParade.comes(you, room._walk.vel, rig.global_position, rig.global_rotation.y):
+		if parade.sure(rig, here and not room._ui_busy() and parade.may(rig) and CrewParade.comes(you, room._walk.vel, rig.global_position, rig.global_rotation.y), delta):
 			parade.begins(rig, moves)
 
 

@@ -2,6 +2,9 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.259.1 (Dec 30): The Military Police see you coming
+- **The Military Police and the Coruscant Guards brace up earlier.** They began when you were about four metres off, so walking straight in at the brig's door you were past them before their rifles were up. Now they begin at about seven, and you see all of it.
+
 ## v0.259 (Dec 30): Firing on the run
 - **A clone can fire his DC-15S as he runs.** Bent forward, the rifle up beside his helmet, a blue flash and a bolt for each shot, and the kick goes through the rifle, both arms and his shoulders. He turns to whatever he fires at, up to about 70 degrees to either side.
 - **Every class can do it with a DC-15S in its hands** except the commandos, and the rifle stays clear of every helmet. ARF, BARC, engineer and Heavy hold it a little further out.
