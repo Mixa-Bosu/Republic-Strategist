@@ -18,6 +18,10 @@ const GROUND := "res://assets/ground/"
 const STEEL := ["blue_metal_plate", 3.0, "a8a298", 0.8, 1.7, 0.2, 1.35]
 const RUST := ["metal_plates_013", 4.0, "c4b8ac", 0.35, 1.2, 0.2, 1.25]
 const PLATE := ["metal_plates_013", 2.6, "b0a494", 0.45, 1.0, 0.25, 1.0]
+## Their lamps, as the glass has to be for them to burn orange.
+const AMBER := Color("ffba6c")
+## The frosted panes of a window with somebody at home.
+const WINDOW := Color("ffdcae")
 ## Over the doors' paint (scuff), and how much lighter the paint has to be under it.
 const SCUFF := "blue_metal_plate"
 const SCUFF_LIFT := 2.0
@@ -146,11 +150,12 @@ static func _v(c: String) -> Vector3:
 	return Vector3(k.r, k.g, k.b)
 
 
-static func _lamp(c: Color, power: float) -> StandardMaterial3D:
-	var id := "lamp%s%s" % [c, power]
-	if not _mats.has(id):
-		_mats[id] = CineLaat.glow_mat(c, power)
-	return _mats[id]
+## The lit groove under a wall's cap, on both faces of it: in the middle of a
+## length along `way`, `off` out from it.
+static func groove(k: Kit, mid: Vector3, way: Vector3, off: float, long: float, glow: Color, power: float) -> void:
+	for s: float in [-1.0, 1.0]:
+		var out := Vector3(way.z, 0, way.x).abs() * s
+		k.lamp(glow, mid + out * off, way.abs() * long + out.abs() * 0.03 + Vector3(0, 0.05, 0), out, power, {"throw": 0.0, "high": 0.030, "each": 0.75})
 
 
 ## The whole building into `scenery`. cells: tile -> char (Compound.place);
@@ -162,7 +167,9 @@ static func build(view: BattleView, scenery: Node3D, key: String, cells: Diction
 	var tile := view.cell_pos(Vector2i.ZERO)
 	plate.set_shader_parameter("plate_at", Vector2(tile.x, tile.z))
 	var dark := Models.mat(Color("26241f"), 0.3, 0.7)
-	var lamp: Material = Models.mat(Color("3a332c"), 0.1, 0.6) if view.dark_place() else _lamp(Color("ff8c32"), 0.9)
+	var off := view.dark_place()         # (no light burns there)
+	var glow := Color("b9a995") if off else AMBER
+	var power := 0.10 if off else 1.5
 	var k := Kit.new()
 	var mast: Vector2i = view._mast_cell(cells)
 
@@ -197,7 +204,7 @@ static func build(view: BattleView, scenery: Node3D, key: String, cells: Diction
 		elif straight and not by_door:
 			_middle(k, c, at, h, conn, _outside(view, cells, c, conn[0]), wall, trim, dark)
 		else:
-			_pillar(k, at, h, conn, by_door, wall, trim, lamp)
+			_pillar(k, at, h, conn, by_door, wall, trim, glow, power)
 
 		# The wall itself, right and down (each run once), and half runs into doors.
 		for d in [Vector2i.RIGHT, Vector2i(0, 1), Vector2i.LEFT, Vector2i(0, -1)]:
@@ -217,8 +224,7 @@ static func build(view: BattleView, scenery: Node3D, key: String, cells: Diction
 					[0.185, hh - 0.44, trim, 0.6, 0.0], [0.185, hh - 0.38, dark, 0.0, 0.0], [0.13, hh - 0.36, dark, 0.0, 0.0], [0.13, hh - 0.24, dark, 0.0, 0.0],
 					[0.22, hh - 0.22, trim, 0.4, 0.0], [0.22, hh - 0.05, trim, 1.0, 0.0], [0.17, hh, trim, 0.0, 0.0]])
 				if what == "#" and (c.x + c.y) % 2 == 0:
-					for s in [-1.0, 1.0]:
-						k.box(lamp, mid + Vector3(way.z, 0, way.x).abs() * s * 0.135 + Vector3(0, hh - 0.3, 0), way.abs() * 0.7 + Vector3(way.z, 0, way.x).abs() * 0.03 + Vector3(0, 0.05, 0))
+					groove(k, mid + Vector3(0, hh - 0.3, 0), way, 0.142, 0.7, glow, power)
 				var o := _outside(view, cells, c, d)
 				if what == "#" and o != Vector3.ZERO and (c.x + 2 * c.y) % 3 != 0:
 					_pipes(k, mid + o * 0.27, way, long, trim, dark)
@@ -244,7 +250,6 @@ static func build_decks(scenery: Node3D, key: String, decks: Array, ramps: Dicti
 	plate.set_shader_parameter("plate_at", Vector2(tile.x, tile.z))
 	var side := mat(key, "deck")
 	var dark := Models.mat(Color("26241f"), 0.3, 0.7)
-	var lamp := _lamp(Color("8fcfff"), 0.75)
 	var up := FieldMap.HILL_UP
 	var k := Kit.new()
 	for d in decks:
@@ -262,7 +267,7 @@ static func build_decks(scenery: Node3D, key: String, decks: Array, ramps: Dicti
 				if tiles.has_point(q + way):
 					continue
 				var o := Vector3(way.x, 0, way.y)
-				_bay(k, q, p + o * CELL * 0.5, o, up, ramps.has(q + way), [side, trim, dark, lamp])
+				_bay(k, q, p + o * CELL * 0.5, o, up, ramps.has(q + way), [side, trim, dark])
 		var c := Vector3(d.top.get_center().x, y, d.top.get_center().y)
 		for s in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
 			k.post(c + s * Vector3(d.top.size.x, 0, d.top.size.y) * 0.5 - s * 0.1, [[0.14, 0.14, 0.0, trim, 0.2, 0.0], [0.14, 0.14, 0.22, trim, 1.0, 0.0], [0.11, 0.11, 0.3, trim, 0.4, 0.0],
@@ -293,7 +298,7 @@ static func _bay(k: Kit, q: Vector2i, at: Vector3, o: Vector3, up: float, ramp: 
 	k.box(trim, out.call(-0.06, up - 0.262), along * CELL * 0.66 + o.abs() * 0.12 + Vector3(0, 0.035, 0), 0.9)
 	for s in [-1.0, 1.0]:
 		k.box(trim, out.call(-0.06, up - 0.295) + r * s * 0.63, along * 0.05 + o.abs() * 0.11 + Vector3(0, 0.075, 0), 0.9)
-	k.box(mats[3], out.call(-0.06, up - 0.298), along * CELL * 0.58 + o.abs() * 0.07 + Vector3(0, 0.032, 0))
+	k.lamp(Color("8fcfff"), out.call(-0.028, up - 0.300), along * CELL * 0.58 + o.abs() * 0.02 + Vector3(0, 0.036, 0), o, 1.2, {"throw": 0.0, "high": 0.034}, Basis(o.cross(Vector3.DOWN), deg_to_rad(24.0)))
 	for s in [-1.0, 1.0]:
 		k.box(trim, out.call(-0.09, up * 0.5) + r * s * 0.94, along * 0.12 + o.abs() * 0.12 + Vector3(0, up - 0.5, 0), 0.8)
 	var mid: Vector3 = out.call(-0.12, up * 0.49)
@@ -359,7 +364,7 @@ static func _outside(view: BattleView, cells: Dictionary, c: Vector2i, d: Vector
 
 
 ## The post at a corner, an end or beside a door.
-static func _pillar(k: Kit, at: Vector3, h: float, conn: Array, by_door: bool, wall: Material, trim: Material, lamp: Material) -> void:
+static func _pillar(k: Kit, at: Vector3, h: float, conn: Array, by_door: bool, wall: Material, trim: Material, glow: Color, power: float) -> void:
 	var tall := h > 2.0
 	var ph := h + (0.3 if tall else 0.12)
 	k.level(at.y, at.y + ph)
@@ -378,7 +383,7 @@ static func _pillar(k: Kit, at: Vector3, h: float, conn: Array, by_door: bool, w
 		# A steel plate bolted down the free faces, a lamp in it beside a door.
 		k.box(trim, at + o * 0.34 + Vector3(0, 1.12, 0), across * 0.34 + o.abs() * 0.08 + Vector3(0, 1.1, 0), 0.5)
 		if by_door:
-			k.box(lamp, at + o * 0.378 + Vector3(0, 1.2, 0), across * 0.07 + o.abs() * 0.02 + Vector3(0, 0.62, 0))
+			k.bars(glow, at + o * 0.38 + Vector3(0, 1.16, 0), o, 0.86, power, {"bar": 0.19, "edge": Vector2(0.17, 0.51), "throw": 0.0 if power < 0.5 else 0.4})
 
 
 ## Halfway along a wall: a steel rib, and outside a strut or a vent.
@@ -429,7 +434,7 @@ static func _awning(k: Kit, view: BattleView, cells: Dictionary, c: Vector2i, tr
 	var mid := at + out * 0.62 + Vector3(0, 2.8, 0)
 	k.box(trim, mid, along * CELL * 1.08 + out.abs() * 0.95 + Vector3(0, 0.07, 0), 0.7, tilt)
 	k.box(trim, mid + out * 0.47 + Vector3(0, -0.11, 0), along * CELL * 1.08 + out.abs() * 0.05 + Vector3(0, 0.16, 0), 0.9)
-	k.box(_lamp(Color("ff9c48"), 1.1), mid + Vector3(0, -0.07, 0), along * CELL * 0.6 + out.abs() * 0.09 + Vector3(0, 0.04, 0), 0.0, tilt)
+	k.lamp(AMBER, mid + tilt * Vector3(0, -0.055, 0), along * CELL * 0.6 + out.abs() * 0.09 + Vector3(0, 0.03, 0), Vector3.DOWN, 0.10 if view.dark_place() else 1.4, {"throw": 0.35}, tilt)
 	for s in [-1.0, 1.0]:
 		k.pipe(dark, at + along * s * CELL * 0.5 + out * 0.3 + Vector3(0, 2.25, 0), at + along * s * CELL * 0.5 + out * 1.0 + Vector3(0, 2.7, 0), 0.035)
 
@@ -445,8 +450,25 @@ class Kit:
 		var halves := PackedFloat32Array()   # ... and how far it is from there to the edges
 
 	var _parts := {}             # Material -> Part
+	var _lamps: RangeKit.Heap
 	var _low := 0.0
 	var _top := 1.0
+
+	## A lamp in its housing (LampKit.strip): `at` and `size` are its glass, along
+	## the axes of `turn`, and it looks along `out`.
+	func lamp(col: Color, at: Vector3, size: Vector3, out: Vector3, power := 1.3, o := {}, turn := Basis.IDENTITY) -> void:
+		var d := o.duplicate()
+		d.out = out
+		LampKit.strip(_heap(), Transform3D(turn, at), size, Vector3.ZERO, col, power, d)
+
+	## The lamp of a post or a wall: short bars one over the other, `long` high.
+	func bars(col: Color, at: Vector3, out: Vector3, long: float, power := 1.3, o := {}) -> void:
+		_heap().add(LampKit.upright(long, col, power, o), Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), at), null, false)
+
+	func _heap() -> RangeKit.Heap:
+		if _lamps == null:
+			_lamps = RangeKit.Heap.new([])
+		return _lamps
 
 	## From where to where the thing being built stands (for the dirt on it).
 	func level(low: float, top: float) -> void:
@@ -564,6 +586,8 @@ class Kit:
 	func commit(parent: Node3D) -> void:
 		for m in _parts:
 			var s: Part = _parts[m]
+			if s.points.is_empty():
+				continue
 			var arr := []
 			arr.resize(Mesh.ARRAY_MAX)
 			arr[Mesh.ARRAY_VERTEX] = s.points
@@ -580,3 +604,11 @@ class Kit:
 			mi.material_override = m
 			mi.set_meta("aim_skip", true)       # merged walls: the aim camera reads the grid for those
 			parent.add_child(mi)
+		if _lamps == null:
+			return
+		var had := parent.get_child_count()
+		_lamps.done(parent)
+		for i in range(had, parent.get_child_count()):
+			parent.get_child(i).name = "CompoundLamps"
+			parent.get_child(i).set_meta("aim_skip", true)
+		_lamps = null

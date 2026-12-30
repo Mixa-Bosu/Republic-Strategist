@@ -91,7 +91,7 @@ static func build(root: Node3D, info: Dictionary) -> void:
 	# Light up there: a strip along the wall by each fighter, and what it gives.
 	for z in [9.3, 5.9, -0.4, -3.3 - 2.9]:
 		_bit(on, Vector3(0.1, 0.1, 2.4), Vector3(ShipDecks.HG_HALF_W - 0.42, FLOOR + 2.35, z), dark())
-		_bit(on, Vector3(0.03, 0.06, 2.3), Vector3(ShipDecks.HG_HALF_W - 0.485, FLOOR + 2.34, z), RoomDressing._emit(Color("ffe6c4"), 1.5)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		LampKit.on(on, Vector3(0.03, 0.06, 2.3), Vector3(ShipDecks.HG_HALF_W - 0.485, FLOOR + 2.34, z), Color("ffe6c4"), 1.7, {"out": Vector3.LEFT, "each": 1.15})
 	for z in [7.6, -1.9]:
 		var l := OmniLight3D.new()
 		l.position = Vector3(16.6, FLOOR + 2.3, z)
@@ -208,18 +208,12 @@ static func _cradle(on: Node3D, info: Dictionary, at: Vector3) -> void:
 				var b := Vector3(at.x + sx * (p.x - 0.85), y - 0.06, at.z + p.z)
 				_bar(on, a, b, 0.035, steel())
 	# Painted on the deck under her: the box she stands in, and its number.
-	var paint := Models.mat(Color("c9a227"), 0.2, 0.7)
+	var paint := SignKit.deck_paint(Color("c9a227"))
 	var w := 3.2
 	for e in [[Vector3(0.12, 0.012, 7.6), Vector3(-w, 0.012, -0.55)], [Vector3(0.12, 0.012, 7.6), Vector3(w, 0.012, -0.55)], [Vector3(w * 2.0 + 0.12, 0.012, 0.12), Vector3(0, 0.012, -4.35)], [Vector3(w * 2.0 + 0.12, 0.012, 0.12), Vector3(0, 0.012, 3.25)]]:
 		_bit(on, e[0], Vector3(at.x, 0, at.z) + (e[1] as Vector3), paint).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var word := Label3D.new()
-	word.text = "1" if at == BERTHS[0] else "2"
-	word.font_size = 220
-	word.pixel_size = 0.0062
-	word.outline_size = 0
-	word.modulate = Color("c9a227")
-	word.shaded = true
-	word.position = Vector3(at.x - w + 0.72, 0.02, at.z + 2.55)
+	var word := SignKit.digits("1" if at == BERTHS[0] else "2", 0.95, Color("c9a227"), 1.0, false)
+	word.position = Vector3(at.x - w + 0.72, 0.012, at.z + 2.55)
 	word.rotation = Vector3(-PI / 2.0, -PI / 2.0, 0)
 	on.add_child(word)
 
@@ -243,8 +237,8 @@ static func _walkway(on: Node3D, me: Dictionary, at: Vector3) -> void:
 	_bit(on, Vector3(0.07, 0.15, wide), Vector3(SPUR_OUT + 0.035, FLOOR - 0.07, mz), HangarBay.hazard())
 	for z in [z0 + 0.03, z1 - 0.03]:
 		_rail(on, Vector3(EDGE + 0.05, FLOOR, z), Vector3(SPUR_OUT + 0.05, FLOOR, z))
-	_bit(on, Vector3(0.05, 0.02, 0.05), Vector3(SPUR_OUT + 0.05, FLOOR + 1.12, z0 + 0.03), RoomDressing._emit(RoomDressing.ORANGE, 1.2))
-	_bit(on, Vector3(0.05, 0.02, 0.05), Vector3(SPUR_OUT + 0.05, FLOOR + 1.12, z1 - 0.03), RoomDressing._emit(RoomDressing.ORANGE, 1.2))
+	for z in [z0 + 0.03, z1 - 0.03]:
+		LampKit.on(on, Vector3(0.05, 0.02, 0.05), Vector3(SPUR_OUT + 0.05, FLOOR + 1.12, z), RoomDressing.ORANGE, 1.6, {"out": Vector3.UP, "throw": 0.0})
 	# The part that slides: over her engine to the root of her wing, on two
 	# rails under the fixed one.
 	var b := Node3D.new()
@@ -310,7 +304,7 @@ static func _under(on: Node3D) -> void:
 		_bar(on, Vector3(x, y - 0.18, UNDER.x), Vector3(x, y - 0.18, UNDER.y), p[1], p[2])
 	for at in [LADDER.z - 2.2, 3.4, -5.6]:
 		_bit(on, Vector3(0.16, 0.06, 1.15), Vector3(mid - 0.1, y - 0.14, at), dark())
-		_bit(on, Vector3(0.10, 0.02, 1.05), Vector3(mid - 0.1, y - 0.175, at), RoomDressing._emit(Color("ffe6c4"), 1.5)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		LampKit.on(on, Vector3(0.10, 0.02, 1.05), Vector3(mid - 0.1, y - 0.175, at), Color("ffe6c4"), 1.7, {"out": Vector3.DOWN, "throw": 0.0})
 	var l := OmniLight3D.new()
 	l.position = Vector3(mid - 0.35, y - 0.75, LADDER.z - 1.9)
 	l.light_color = Color("ffe2bd")
@@ -350,7 +344,7 @@ static func _terminal(on: Node3D, info: Dictionary) -> void:
 	_bit(desk, Vector3(1.16, 0.06, 0.42), Vector3(0, 0.03, 0.0), frame)
 	for sx in [-1.0, 1.0]:
 		_bit(desk, Vector3(0.09, 0.86, 0.3), Vector3(sx * 0.46, 0.47, -0.02), trim)
-		_bit(desk, Vector3(0.02, 0.5, 0.025), Vector3(sx * 0.515, 0.5, 0.06), RoomDressing._emit(RoomDressing.ORANGE, 1.0))
+		LampKit.on(desk, Vector3(0.018, 0.5, 0.025), Vector3(sx * 0.515, 0.5, 0.075), RoomDressing.ORANGE, 1.3, {"out": Vector3.BACK, "throw": 0.0})
 	_bit(desk, Vector3(0.82, 0.5, 0.2), Vector3(0, 0.56, -0.03), pale())
 	for k in 3:
 		_bit(desk, Vector3(0.6, 0.012, 0.012), Vector3(0, 0.45 + 0.09 * k, 0.075), frame)

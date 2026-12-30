@@ -218,13 +218,9 @@ static func deck(parent: Node3D, name: String, lo: Vector2, hi: Vector2, y: floa
 				(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## A light panel in the ceiling: the kit's window frame with a bright pane.
+## A light panel in the ceiling, tubes behind a pane of cut glass.
 static func ceiling_panel(parent: Node3D, at: Vector3, w: float, d: float, col: Color, energy := 1.6) -> void:
-	RoomDressing._box(parent, Vector3(w + 0.16, 0.05, d + 0.16), at + Vector3(0, -0.015, 0), Models.mat(Color("1b2026"), 0.5, 0.45))
-	var pane := RoomDressing._box(parent, Vector3(w, 0.02, d), at + Vector3(0, -0.045, 0), RoomDressing._emit(col, energy))
-	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for k in [-0.25, 0.0, 0.25]:
-		RoomDressing._box(parent, Vector3(w, 0.03, 0.02), at + Vector3(0, -0.05, d * float(k)), Models.mat(Color("2a3038"), 0.5, 0.45)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	LampKit.put(parent, Transform3D(BrigKit.LYING * (Basis.IDENTITY if w >= d else Basis(Vector3.BACK, PI / 2.0)), at + Vector3(0, 0.005, 0)), LampKit.pane(Vector2(maxf(w, d), minf(w, d)), col, energy, {"high": 0.055, "throw": 0.0}))
 
 
 ## A lamp that casts shadows close by and drops them further off, so a room
@@ -502,6 +498,9 @@ static func fitting(name: String, paint: Color, glow: Color, energy := 1.0) -> M
 	var coat := "satin" if name.begins_with("Frame") else "paint"
 	for s in m.mesh.get_surface_count():
 		var kind := String(m.mesh.surface_get_material(s).resource_name)
+		if not kind in ["paint", "trim", "dark", "accent", "screen"]:
+			m.mesh = LampKit.relit(m.mesh, s, glow, energy * 1.25)
+			continue
 		var mat: Material
 		match kind:
 			"paint":
@@ -514,18 +513,8 @@ static func fitting(name: String, paint: Color, glow: Color, energy := 1.0) -> M
 				mat = metal(Color("c4811f"), 0.1, 0.6)
 			"screen":
 				mat = metal(Color("0b1016"), 0.1, 0.25)
-			_:
-				mat = _light(glow, energy)
 		m.set_surface_override_material(s, mat)
 	return m
-
-
-static var _lights := {}
-static func _light(col: Color, energy: float) -> Material:
-	var key := "%s/%.2f" % [col.to_html(), energy]
-	if not _lights.has(key):
-		_lights[key] = RoomDressing._emit(col, energy)
-	return _lights[key]
 
 
 ## A doorway with its two leaves. `front` and `back` are the rooms either side
@@ -571,14 +560,11 @@ static func board(parent: Node3D, kind: String, text: String, at: Vector3, yaw: 
 	b.position = at
 	b.rotation.y = yaw
 	b.scale = Vector3.ONE * scale
+	if not SignKit.WORDS.has(text):
+		return b
 	for side in ([0.0, PI] if kind == "Blade" else [0.0]):
-		var l := Label3D.new()
-		l.text = text
-		l.font_size = 72
-		l.pixel_size = 0.0019
-		l.outline_size = 0
-		l.modulate = col.lerp(Color.WHITE, 0.45)
-		l.position = Vector3(shift, 0.012, -0.050).rotated(Vector3.UP, side)
+		var l := SignKit.word(text, 0.0985, col.lerp(Color.WHITE, 0.1), 1.4)
+		l.position = Vector3(shift, 0.012, -0.054).rotated(Vector3.UP, side)
 		l.rotation.y = PI + side
 		b.add_child(l)
 	return b

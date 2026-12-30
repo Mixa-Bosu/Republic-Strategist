@@ -228,6 +228,26 @@ func _city() -> void:
 	h.lay(self)
 
 
+## A window with somebody's light on behind it: small panes, brighter at the
+## ceiling, a blind half down in some.
+const BAYS := "
+shader_type spatial;
+render_mode unshaded, shadows_disabled;
+varying vec3 at;
+float dice(float p) { return fract(sin(p * 91.3458) * 47453.5453); }
+void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float u = (at.x + at.z) / 0.62;
+	float v = at.y / 0.55;
+	float soft = clamp(max(fwidth(u), fwidth(v)) * 1.5, 0.02, 0.5);
+	float bars = smoothstep(0.0, soft, min(min(fract(u), 1.0 - fract(u)), min(fract(v), 1.0 - fract(v))) - 0.045);
+	float own = dice(floor(u) + 3.0);
+	float blind = own > 0.62 ? smoothstep(0.35, 0.40, fract(at.y * 0.43 + own)) : 0.0;
+	vec3 room = mix(vec3(0.62, 0.30, 0.10), vec3(1.05, 0.62, 0.27), 0.45 + 0.55 * sin(at.y * 1.7 + own * 5.0) * 0.5 + 0.2 * own);
+	ALBEDO = room * mix(1.0, 0.42, blind) * mix(0.10, 0.85, bars);
+}
+"
+
 ## The foot of those towers, from a to b along the square: fins that lean out
 ## under a heavy cornice, tall doorways between them with a lit pane over each,
 ## awnings, and the Republic's long red cloths. All of it is over the heads of
@@ -236,7 +256,7 @@ func _podium(h: Heap, a: Vector2, b: Vector2, high: float) -> void:
 	var wall := worn(Color("5f4f43"), 5.0, 0.7, 0.8, 0.0, 0.2)
 	var trim := worn(Color("7d6a59"), 3.0, 0.6, 0.75, 0.0, 0.0)
 	var glass := Models.mat(Color("1d1717"), 0.2, 0.25)
-	var lit := RoomDressing._emit(Color("ffbe6c"), 0.75)
+	var lit := CineKit.shader_mat(BAYS, {})
 	var cloth := worn(Color("6f171b"), 1.4, 0.5, 0.95, 0.0, 0.0)
 	var long := a.distance_to(b)
 	var way := Vector3((b - a).x, 0, (b - a).y).normalized()
@@ -253,7 +273,7 @@ func _podium(h: Heap, a: Vector2, b: Vector2, high: float) -> void:
 	# the cornice: three courses, each further out than the one under it
 	for k in 3:
 		put.call(Vector3(long + 0.6, 0.45 - k * 0.07, 1.0 + k * 0.55), long * 0.5, high - 0.75 + k * 0.42, 0.1 + k * 0.1, trim if k != 1 else wall)
-	put.call(Vector3(long, 0.10, 0.12), long * 0.5, high - 1.12, 0.42, lit)
+	put.call(Vector3(long, 0.10, 0.12), long * 0.5, high - 1.12, 0.42, RoomDressing._emit(Color("ffbe6c"), 0.75))
 	var n := int(long / 4.4)
 	var bay := long / n
 	for i in n + 1:

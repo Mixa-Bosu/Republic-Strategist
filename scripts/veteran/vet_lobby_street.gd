@@ -26,8 +26,8 @@ static func build(up: Node3D, rng: RandomNumberGenerator, night: bool) -> Dictio
 		VetKit.box(c, Vector3(10.0, 0.2, 3.2), Vector3(x, Y - 0.115, 4.4), kit.paint("kerb"))      # (a finger lower than the front's last step, which lies on it)
 		VetKit.box(c, Vector3(10.0, 0.36, 3.0), Vector3(x, Y - 0.05, 16.1), kit.paint("kerb"))
 		VetKit.box(c, Vector3(10.0, 0.012, 0.16), Vector3(x, Y + 0.004, 6.0), kit.paint("dark"))
-		kit.lightbox(c, Vector3(10.0, 0.026, 0.05), Vector3(x, Y + 0.013, 6.0), Color("6fd0ff"), 0.85 if night else 1.3)
-		kit.lightbox(c, Vector3(10.0, 0.03, 0.05), Vector3(x, Y + 0.12, 14.58), Color("6fd0ff"), 0.85 if night else 1.3)
+		kit.lamp_row(c, Vector3(10.0, 0.026, 0.05), Vector3(x, Y + 0.013, 6.0), Vector3.UP, Color("a8e2ff"), 0.95 if night else 1.4, 1.25)
+		kit.lamp_row(c, Vector3(10.0, 0.03, 0.05), Vector3(x, Y + 0.12, 14.58), Vector3.UP, Color("a8e2ff"), 0.95 if night else 1.4, 1.25)
 		for k in 5:
 			VetKit.box(c, Vector3(0.03, 0.004, 8.4), Vector3(x - 4.0 + k * 2.0, Y + 0.003, 10.3), kit.paint("dark"))
 		for z in [8.2, 12.3]:

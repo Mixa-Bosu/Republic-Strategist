@@ -171,20 +171,27 @@ static func car(up: Node3D) -> Dictionary:
 	var pn := Vector3(0.99, 1.32, z + 0.056)
 	VetKit.box(still, Vector3(0.3, 0.84, 0.02), pn, trim)
 	out.buttons = []
-	var plain := VetKit.worn(Color("d8d2c4"), 0.3, 0.5, 0.5, 0, 0)
+	# (worn ivory caps, hardly lit; the one that was pressed burns)
+	var caps := []
 	for i in 40:
-		var at := pn + Vector3(-0.108 + (i % 5) * 0.054, -0.33 + (i / 5) * 0.072, 0.014)
-		VetKit.box(still, Vector3(0.032, 0.032, 0.012), at, plain)
-	out.pressed = VetKit.glow_box(up, Vector3(0.034, 0.034, 0.014), pn + Vector3(-0.108 + 4 * 0.054, -0.33 + 7 * 0.072, 0.0145), Color("ffc36a"), 2.2)
+		caps.append([Vector2(-0.108 + (i % 5) * 0.054, -0.252 + (i / 5) * 0.072), Vector2(0.036, 0.036), Color("fff2dc"), (i * 7 + i / 5) % 30])
+	var tray := RangeKit.Heap.new([])
+	var panel_at := Transform3D(Basis.IDENTITY, pn + Vector3(0, -0.078, 0.006))
+	LampKit.add_keys(tray, panel_at, LampKit.keys(Vector2(0.27, 0.56), caps), LampKit.own_keys(Color.WHITE, 0.10))
+	tray.done(still)
+	out.pressed = Node3D.new()
+	up.add_child(out.pressed)
+	var one := RangeKit.Heap.new([])
+	LampKit.add_keys(one, panel_at * Transform3D(Basis.IDENTITY, Vector3(-0.108 + 4 * 0.054, -0.252 + 7 * 0.072, 0.0006)), LampKit.keys(Vector2(0.040, 0.040), [[Vector2.ZERO, Vector2(0.0365, 0.0365), Color("ffc36a"), (39 * 7 + 7) % 30]], {"paint": Color("2b2620")}), LampKit.own_keys(Color.WHITE, 2.0))
+	one.done(out.pressed)
 	VetKit.box(still, Vector3(0.2, 0.1, 0.012), pn + Vector3(0, 0.345, 0.014), dark)
 	VetKit.box(still, Vector3(0.3, 0.42, 0.006), Vector3(-1.0, 1.55, z + 0.055), VetKit.worn(Color("d9d2be"), 0.5, 0.5, 0.9, 0, 0))
 	VetKit.words(up, "MAX. LOAD\n8 PERSONS", Vector3(-1.0, 1.62, z + 0.062), 0, 0.0011, Color("3a342a"), 44)
 	VetKit.words(up, "PRISM COURT\nHOUSING OFFICE", Vector3(-1.0, 1.44, z + 0.062), 0, 0.0007, Color("5a5244"), 40)
 	# The lamp in the roof and the grilles.
-	out.panel = VetKit.box(up, Vector3(1.2, 0.03, 0.8), Vector3(0, LH - 0.012, -0.32), VetKit.lit(Color("ffe4b8"), 1.5))
-	(out.panel as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 9:
-		VetKit.box(still, Vector3(0.03, 0.02, 0.8), Vector3(-0.52 + i * 0.13, LH - 0.035, -0.32), dark)
+	out.panel = LampKit.own(Color("ffeccc"), 1.0, true)        # (the paint of both panes: it flickers and dies)
+	for s in [-1.0, 1.0]:
+		LampKit.on(up, Vector3(0.58, 0.03, 0.8), Vector3(s * 0.30, LH - 0.012, -0.32), out.panel, 1.35, {"out": Vector3.DOWN, "throw": 0.0, "lens_round": 0.02})
 	for g: Vector3 in GRILLES:
 		VetKit.box(still, Vector3(0.24, 0.03, 0.62), Vector3(g.x, LH - 0.01, g.z), black)
 		VetKit.box(still, Vector3(0.27, 0.025, 0.025), Vector3(g.x, LH - 0.03, g.z - 0.31), trim)

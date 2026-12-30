@@ -129,8 +129,8 @@ func _corridor() -> void:
 	p.add_child(p.men["renn"])
 	p.on_air = ["renn"]
 	p.mark("speaker", over)
-	VetKit.words(p, "BLOCK %d" % int(Cold.state().get("block", 3)), Vector3(HALF - 0.012, 2.0, 1.95), -90, 0.0030, Color("6d86a6"), 72, 1.0)
-	VetKit.words(p, "9-C", Vector3(-HALF + 0.012, 2.0, 1.95), 90, 0.0034, Color("6d86a6"), 72, 1.0)
+	SignKit.paint(p, "BLOCK %d" % int(Cold.state().get("block", 3)), Vector3(HALF - 0.012, 2.0, 1.95), -90, 0.151, Color("6d86a6"))
+	SignKit.paint(p, "9-C", Vector3(-HALF + 0.012, 2.0, 1.95), 90, 0.171, Color("6d86a6"))
 
 
 ## A grate of bars from x a to b, standing in z 0: it goes up all in one.

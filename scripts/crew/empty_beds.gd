@@ -60,8 +60,10 @@ static func bunk(b: Node3D, k: int) -> void:
 		RoomDressing._box(plate, Vector3(0.5, 0.1, 0.012), Vector3.ZERO, Models.mat(Color("141a22"), 0.4, 0.5))
 		var word := Label3D.new()
 		word.text = Cast.surname(id).to_upper()
-		word.font_size = 44
-		word.pixel_size = 0.0015
+		word.font = UITheme.font(600)
+		word.font_size = 64
+		word.pixel_size = 0.0012
+		word.shaded = true
 		word.outline_size = 0
 		word.modulate = Color("ffcf8a")
 		word.position.z = 0.0085
@@ -211,8 +213,10 @@ static func _tag(up: Node3D, text: String, at: Vector3, size: Vector2, back: Col
 	RoomDressing._box(t, Vector3(size.x, size.y, 0.006), Vector3.ZERO, Models.mat(back, 0.1, 0.8))
 	var word := Label3D.new()
 	word.text = text
-	word.font_size = 40
-	word.pixel_size = size.y * 0.62 / 40.0
+	word.font = UITheme.font(600)
+	word.font_size = 64
+	word.pixel_size = size.y * 0.82 / 64.0
+	word.shaded = true
 	word.outline_size = 0
 	word.modulate = ink
 	word.position.z = 0.0045

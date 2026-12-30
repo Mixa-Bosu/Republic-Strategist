@@ -28,7 +28,6 @@ static func build(deck: Node3D, back: float, info: Dictionary) -> void:
 	var wall := Models.mat(Color("1a1c20"), 0.5, 0.6)
 	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
 	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.45)
-	var yellow := Models.mat(Color("b8891f"), 0.2, 0.65)
 	var mid := Vector3((X.x + X.y) / 2.0, 0, (Z.x + Z.y) / 2.0)
 	var w := X.y - X.x
 	var l := Z.y - Z.x
@@ -70,7 +69,7 @@ static func build(deck: Node3D, back: float, info: Dictionary) -> void:
 	for x in [CORE.x - 3.4, CORE.x + 3.4]:
 		RoomDressing._box(root, Vector3(0.3, 0.34, l), Vector3(x, H - 0.2, mid.z), trim)
 
-	_core(root, info, trim, dark, yellow)
+	_core(root, info, trim, dark)
 	_gallery(root, trim, dark)
 	_plant(root, info, dark)
 	_desk(root, deck, info, trim, dark)
@@ -109,7 +108,7 @@ static func build(deck: Node3D, back: float, info: Dictionary) -> void:
 
 
 ## The core on its plinth: a pit of light under it, a hazard ring, the rail.
-static func _core(root: Node3D, info: Dictionary, trim: Material, dark: Material, yellow: Material) -> void:
+static func _core(root: Node3D, info: Dictionary, trim: Material, dark: Material) -> void:
 	ShipKit.put(root, "Platform_Round1", CORE + Vector3(0, 0.03, 0), 0.0, Vector3(1.02, 1.6, 1.02), "engine_deck")
 	var core := ShipKit.prop(root, "reactor", "Core", CORE + Vector3(0, 0.2, 0), 0.35)
 	if core:
@@ -119,7 +118,12 @@ static func _core(root: Node3D, info: Dictionary, trim: Material, dark: Material
 	RoomDressing._solid(info, Transform3D(Basis(Vector3.UP, PI / 4.0), CORE), Vector3(RAIL_R * 1.9, 0, RAIL_R * 1.1))
 	RoomDressing._solid(info, Transform3D(Basis(Vector3.UP, PI / 4.0), CORE), Vector3(RAIL_R * 1.1, 0, RAIL_R * 1.9))
 	# Rings: light round the plinth, a hazard line on the deck, two rails.
-	for e in [[2.42, 2.5, 0.2, _lit(info, GLOW, 2.4, 0.9)], [3.02, 3.1, 0.03, yellow],
+	var own := LampKit.own(GLOW, 1.7)
+	info.pulses.append({"own": own, "base": 1.7, "amp": 0.6, "speed": 1.7})
+	var lights := RangeKit.Heap.new([])
+	LampKit.hoop(lights, Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), CORE + Vector3(0, 0.2, 0)), 2.46, own, 1.2, {"out": true, "each": 0.52, "wide": 0.050, "throw": 0.30, "high": 0.040})
+	lights.done(root)
+	for e in [[3.02, 3.1, 0.03, SignKit.deck_paint(Color("c9a227"))],
 			[RAIL_R - 0.03, RAIL_R + 0.03, 1.05, trim], [RAIL_R - 0.018, RAIL_R + 0.018, 0.58, trim]]:
 		var ring := MeshInstance3D.new()
 		var tm := TorusMesh.new()
@@ -154,10 +158,10 @@ static func _gallery(root: Node3D, trim: Material, dark: Material) -> void:
 		var x := X.x + deep if sx == 0 else X.y - deep
 		for k in 2:
 			ShipKit.put(root, "Prop_Rail_4", Vector3(x, y + 0.05, Z.x + 0.3 + 2.6 + k * 5.2), 0.0, Vector3(1, 1.15, 1.28), "engine")
-		RoomDressing._box(root, Vector3(0.04, 0.04, Z.y - Z.x - deep), Vector3(x, y - 0.02, mid.z - deep / 2.0), RoomDressing._emit(RoomDressing.ORANGE, 0.8))
+		LampKit.on(root, Vector3(0.04, 0.036, Z.y - Z.x - deep), Vector3(x, y - 0.02, mid.z - deep / 2.0), RoomDressing.ORANGE, 1.2, {"out": Vector3.RIGHT if sx == 0 else Vector3.LEFT, "each": 1.6})
 	for k in 2:
 		ShipKit.put(root, "Prop_Rail_4", Vector3(X.x + deep + 2.35 + k * 4.7, y + 0.05, Z.y - deep), PI / 2.0, Vector3(1, 1.15, 1.17), "engine")
-	RoomDressing._box(root, Vector3(X.y - X.x - deep * 2.0, 0.04, 0.04), Vector3(mid.x, y - 0.02, Z.y - deep), RoomDressing._emit(RoomDressing.ORANGE, 0.8))
+	LampKit.on(root, Vector3(X.y - X.x - deep * 2.0, 0.036, 0.04), Vector3(mid.x, y - 0.02, Z.y - deep), RoomDressing.ORANGE, 1.2, {"out": Vector3.FORWARD, "each": 1.6})
 	# Brackets under it.
 	for z in [Z.x + 2.2, mid.z, Z.y - 2.2]:
 		for x in [X.x + deep / 2.0, X.y - deep / 2.0]:
@@ -282,7 +286,7 @@ static func _desk(root: Node3D, deck: Node3D, info: Dictionary, trim: Material, 
 		RoomDressing._box(h, Vector3(0.16, 0.20, 0.05), Vector3(0, -0.02, -0.12), trim)
 		RoomDressing._box(h, Vector3(0.06, 0.62, 0.05), Vector3(0, -0.34, -0.115), trim)
 		RoomDressing._box(h, Vector3(0.22, 0.03, 0.14), Vector3(0, -0.625, -0.09), trim)
-		RoomDressing._box(h, Vector3(0.05, 0.012, 0.008), Vector3(0, 0.05, -0.147), RoomDressing._emit(e[3], 1.2))
+		LampKit.on(h, Vector3(0.05, 0.05, 0.008), Vector3(0, 0.05, -0.147), e[3], 1.4, {"out": Vector3.FORWARD, "throw": 0.04})
 		var cable := Models.mat(Color("15181c"), 0.0, 0.8)
 		var way := [Vector3(0.30, -0.20, -0.09), Vector3(0.28, -0.31, -0.13), Vector3(0.17, -0.43, -0.14), Vector3(0.09, -0.54, -0.125), Vector3(0.075, -0.63, -0.10)]
 		for k in way.size() - 1:
@@ -307,10 +311,3 @@ static func _door(deck: Node3D, root: Node3D, back: float, info: Dictionary) -> 
 	ShipKit.board(deck, "Board12", "REACTOR", Vector3(DOOR_X, DOOR_H + 0.44, back - 0.3), 0.0, Color("ffc85a"), 1.55)
 	ShipKit.control(deck, Vector3(DOOR_X + DOOR_W / 2.0 + 0.55, 1.35, back - 0.27), 0.0, Color("8793a1"), GLOW, 0, 5.0)
 	info.engine_door = {"leaves": leaves, "at": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, Vector3(DOOR_X, 0, back))).origin}
-
-
-## A glowing paint that breathes with the core.
-static func _lit(info: Dictionary, col: Color, energy: float, amp: float) -> StandardMaterial3D:
-	var m := RoomDressing._emit(col, energy)
-	info.pulses.append({"mat": m, "base": energy, "amp": amp, "speed": 1.7})
-	return m

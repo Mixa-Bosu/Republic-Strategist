@@ -65,27 +65,13 @@ static func _box(size: Vector3, col: Color, metal := 0.4, rough := 0.6) -> MeshI
 	return m
 
 
-static func _lit(size: Vector3, col: Color, energy := 2.0) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = size
-	m.mesh = b
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.emission_enabled = true
-	mat.emission = col
-	mat.emission_energy_multiplier = energy
-	m.material_override = mat
-	return m
-
-
 ## What stands on a cover tile: cargo by default, a bridge console, a rack
 ## of folded droids, or the holo-table.
 static func make_cover(d: Dictionary, c: Vector2i, rng: RandomNumberGenerator) -> Node3D:
 	var kind := String((d.get("cover", {}) as Dictionary).get(c, ""))
 	var face: Vector2i = (d.get("faces", {}) as Dictionary).get(c, Vector2i(0, 1))
 	if kind != "" and kind != "barrier":
-		return cover(kind, rng, face)
+		return cover(kind, rng, _inward(d, c) if kind == "console" else face, String(d.get("ship", "")) if kind == "holotable" else "", Color(String(look(d).metal)))
 	var list: Array = look(d).cargo
 	var pick := "durasteel" if kind == "barrier" else String(list[rng.randi() % list.size()])
 	if FieldProps.KINDS.has(pick):
@@ -102,7 +88,20 @@ static func make_cover(d: Dictionary, c: Vector2i, rng: RandomNumberGenerator) -
 	return cover("", rng, face, pick if pick.begins_with("Prop_") else "")
 
 
-static func cover(kind: String, rng: RandomNumberGenerator, face := Vector2i(0, 1), piece := "") -> Node3D:
+## Which way a desk's man stands from it: on the side of the room's middle.
+static func _inward(d: Dictionary, c: Vector2i) -> Vector2i:
+	for r in d.rooms:
+		if r.kind in ["bridge", "ops"] and (r.cells as Array).any(func(o: Vector2i) -> bool: return (o - c).length_squared() <= 2):
+			var mid := Vector2.ZERO
+			for o in r.cells:
+				mid += Vector2(o) / r.cells.size()
+			var way := mid - Vector2(c)
+			return Vector2i(signi(roundi(way.x)), 0) if absf(way.x) > absf(way.y) + 0.1 else Vector2i(0, signi(roundi(way.y)))
+	return Vector2i(0, 1)
+
+
+## `piece`: a piece of the kit to use, or the ship's class for her own hologram.
+static func cover(kind: String, rng: RandomNumberGenerator, face := Vector2i(0, 1), piece := "", metal := Color("2b303b")) -> Node3D:
 	var root := Node3D.new()
 	# Cargo is the sci-fi kit's crates and barrels (Quaternius).
 	if kind == "":
@@ -138,21 +137,14 @@ static func cover(kind: String, rng: RandomNumberGenerator, face := Vector2i(0, 
 				var part := _box(b[0], Color(b[2]), 0.0, 0.95)
 				part.position = b[1]
 				root.add_child(part)
-			var lamp := _lit(Vector3(0.42, 0.015, 0.05), Color("ffd9a8"), 1.3)
-			lamp.position = Vector3(0.38, 1.09, 0.1)
-			root.add_child(lamp)
+			LampKit.on(root, Vector3(0.42, 0.015, 0.05), Vector3(0.38, 1.09, 0.1), Color("ffd9a8"), 1.5, {"out": Vector3.DOWN})
 			for n in root.get_children():
 				(n as Node3D).position.z -= 0.25
 			root.rotation.y = atan2(face.x, face.y)
 		"console":
-			var base := _box(Vector3(1.25, 0.85, 0.8), Color("2b303b"), 0.6, 0.45)
-			base.position.y = 0.425
-			root.add_child(base)
-			var screen := _lit(Vector3(1.05, 0.04, 0.55), Color("3fa9ff") if rng.randf() < 0.7 else Color("ff8a3a"), 0.9)
-			screen.position = Vector3(0, 0.87, 0)
-			screen.rotation_degrees.x = 8
-			root.add_child(screen)
-			root.rotation.y = rng.randi_range(0, 3) * PI / 2
+			root.free()
+			root = DeckThings.desk(metal, rng.randi() % 6)
+			root.rotation.y = atan2(face.x, face.y)
 		"rack":
 			# Half of the field's droid rack: two of them, folded up.
 			var rack := FieldProps.model("droid_rack", "DroidRack", Color.WHITE)
@@ -162,57 +154,11 @@ static func cover(kind: String, rng: RandomNumberGenerator, face := Vector2i(0, 
 				rack.scale = Vector3(1.6 / rs.x, 1.75 / rs.y, 0.85 / rs.z)
 				rack.position.z = -0.32
 				root.add_child(rack)
-			var strip := _lit(Vector3(1.3, 0.05, 0.05), Color("ff4a3a"), 1.6)
-			strip.position = Vector3(0, 0.06, 0.25)
-			root.add_child(strip)
+			LampKit.on(root, Vector3(1.3, 0.035, 0.02), Vector3(0, 0.06, 0.25), Color("ff4a3a"), 1.6, {"out": Vector3.BACK, "throw": 0.0})
 			root.rotation.y = atan2(face.x, face.y)
 		"holotable":
-			var foot := MeshInstance3D.new()
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.75
-			cyl.bottom_radius = 0.6
-			cyl.height = 0.8
-			foot.mesh = cyl
-			var fm := StandardMaterial3D.new()
-			fm.albedo_color = Color("262b35")
-			fm.metallic = 0.7
-			fm.roughness = 0.4
-			foot.material_override = fm
-			foot.position.y = 0.4
-			root.add_child(foot)
-			var disc := MeshInstance3D.new()
-			var dm := CylinderMesh.new()
-			dm.top_radius = 0.66
-			dm.bottom_radius = 0.66
-			dm.height = 0.03
-			disc.mesh = dm
-			var gm := StandardMaterial3D.new()
-			gm.albedo_color = Color("3fa9ff")
-			gm.emission_enabled = true
-			gm.emission = Color("3fa9ff")
-			gm.emission_energy_multiplier = 2.5
-			disc.material_override = gm
-			disc.position.y = 0.82
-			root.add_child(disc)
-			var holo := MeshInstance3D.new()
-			var pm := PrismMesh.new()
-			pm.size = Vector3(0.5, 0.9, 0.16)
-			holo.mesh = pm
-			var hm := StandardMaterial3D.new()
-			hm.albedo_color = Color(0.3, 0.75, 1.0, 0.35)
-			hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			hm.cull_mode = BaseMaterial3D.CULL_DISABLED
-			holo.material_override = hm
-			holo.rotation_degrees = Vector3(90, 0, 90)
-			holo.position.y = 1.25
-			root.add_child(holo)
-			var lamp := OmniLight3D.new()
-			lamp.light_color = Color("5fb8ff")
-			lamp.omni_range = 6.0
-			lamp.light_energy = 1.2
-			lamp.position.y = 1.6
-			root.add_child(lamp)
+			root.free()
+			root = DeckThings.bridge_table(metal, piece)
 		_:
 			var cols := [Color("4a4f3c"), Color("3d4654"), Color("5a4634"), Color("44484f")]
 			var w := rng.randf_range(1.05, 1.3)
@@ -220,9 +166,10 @@ static func cover(kind: String, rng: RandomNumberGenerator, face := Vector2i(0, 
 			var crate := _box(Vector3(w, h, w), cols[rng.randi() % cols.size()], 0.3, 0.7)
 			crate.position.y = h / 2.0
 			root.add_child(crate)
-			var band := _lit(Vector3(w + 0.02, 0.06, w + 0.02), Color("ffb347"), 0.9)
-			band.position.y = h * 0.72
-			root.add_child(band)
+			for t: float in [0.24, 0.72]:
+				var band := _box(Vector3(w + 0.03, 0.07, w + 0.03), Color("2b2f33"), 0.5, 0.5)
+				band.position.y = h * t
+				root.add_child(band)
 			if rng.randf() < 0.35:
 				var top := _box(Vector3(w * 0.6, h * 0.55, w * 0.6), cols[rng.randi() % cols.size()], 0.3, 0.7)
 				top.position.y = h + h * 0.275
@@ -283,7 +230,7 @@ static func dress(d: Dictionary, parent: Node3D, laat: Node3D) -> Dictionary:
 				ShipDeck._leaves(d, parent, pr.cell, pr.out, tint(d))
 			"console":
 				out.marks["console"] = _stand_here(d, parent, pr.cell, "Security console", Color("5fd0ff"))
-				_wall_panel(d, parent, pr.cell, pr.face, Color("5fd0ff"))
+				_wall_panel(d, parent, pr.cell, pr.face)
 			"data":
 				out.marks["data"] = _stand_here(d, parent, pr.cell, "Ship's computer", Color("5fd0ff"))
 				var term: Node3D = EnvProps.named(EnvProps.PROPS.lab, "Terminal")
@@ -295,10 +242,9 @@ static func dress(d: Dictionary, parent: Node3D, laat: Node3D) -> Dictionary:
 					parent.add_child(term)
 			"helm":
 				out.marks["helm"] = _stand_here(d, parent, pr.cell, "Helm", Color("ffd166"))
-				var desk := cover("console", RandomNumberGenerator.new())
-				desk.rotation.y = PI / 2
+				var desk := DeckThings.desk(Color(String(look(d).metal)), 7, 1.72)
+				desk.rotation.y = atan2(pr.face.x, pr.face.y)
 				desk.position = ShipDeck.tile_pos(d, Vector2(pr.cell) - Vector2(pr.face) * 0.85)
-				desk.scale = Vector3(1.4, 1.0, 0.7)
 				parent.add_child(desk)
 			"loot":
 				out.marks[String(pr.poi)] = _stand_here(d, parent, pr.cell, "Strongbox", Color("7dff9a"))
@@ -408,28 +354,11 @@ static func _lamps(d: Dictionary, parent: Node3D) -> void:
 		parent.add_child(lamp)
 
 
-static func _wall_panel(d: Dictionary, parent: Node3D, cell: Vector2i, face: Vector2i, col: Color) -> void:
-	var root := Node3D.new()
-	root.position = ShipDeck.tile_pos(d, Vector2(cell) - Vector2(face) * 0.47)
+static func _wall_panel(d: Dictionary, parent: Node3D, cell: Vector2i, face: Vector2i) -> void:
+	var root := DeckThings.station(Color(String(look(d).metal)))
+	root.position = ShipDeck.tile_pos(d, Vector2(cell) - Vector2(face) * 0.42)
 	root.rotation.y = atan2(face.x, face.y)
 	parent.add_child(root)
-	var base := _box(Vector3(1.2, 1.1, 0.3), Color(String(look(d).metal)), 0.6, 0.45)
-	base.position.y = 0.55
-	root.add_child(base)
-	# (Leaning back, so it can be read from above.)
-	var back := _box(Vector3(1.2, 0.62, 0.1), Color(String(look(d).metal)), 0.6, 0.45)
-	back.position = Vector3(0, 1.3, -0.02)
-	back.rotation_degrees.x = -24
-	root.add_child(back)
-	for k in [-1, 0, 1]:
-		var screen := _lit(Vector3(0.34, 0.44 if k == 0 else 0.3, 0.02), col if k == 0 else col.darkened(0.35), 0.55)
-		screen.position = back.position + back.basis * Vector3(k * 0.38, 0, 0.06)
-		screen.rotation_degrees.x = -24
-		root.add_child(screen)
-	var keys := _box(Vector3(1.1, 0.05, 0.3), Color("1a1f27"), 0.3, 0.6)
-	keys.position = Vector3(0, 1.02, 0.2)
-	keys.rotation_degrees.x = 14
-	root.add_child(keys)
 
 
 ## The hatches of the escape pods along a wall. Returns them: their lamps say
@@ -437,20 +366,9 @@ static func _wall_panel(d: Dictionary, parent: Node3D, cell: Vector2i, face: Vec
 static func _pods(d: Dictionary, parent: Node3D, pr: Dictionary) -> Array:
 	var out := []
 	for c in pr.cells:
-		var hatch := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.55
-		cyl.bottom_radius = 0.55
-		cyl.height = 0.12
-		hatch.mesh = cyl
-		var hm := StandardMaterial3D.new()
-		hm.albedo_color = Color("ff9a3a")
-		hm.emission_enabled = true
-		hm.emission = Color("ff9a3a")
-		hm.emission_energy_multiplier = 2.0
-		hatch.material_override = hm
-		hatch.rotation = Vector3(PI / 2.0, atan2(pr.face.x, pr.face.y), 0.0)
-		hatch.position = ShipDeck.tile_pos(d, Vector2(c) - Vector2(pr.face) * 0.58) + Vector3(0, 0.75, 0)
+		var hatch := DeckThings.pod_hatch(Color(String(look(d).metal)))
+		hatch.rotation.y = atan2(pr.face.x, pr.face.y)
+		hatch.position = ShipDeck.tile_pos(d, Vector2(c) - Vector2(pr.face) * 0.44) + Vector3(0, 0.76, 0)
 		parent.add_child(hatch)
 		out.append(hatch)
 	return out
@@ -475,81 +393,9 @@ static func _container(d: Dictionary, parent: Node3D, cells: Array) -> void:
 
 ## The table in the operations room: the war, in light, over a round desk.
 static func _op_table(d: Dictionary, parent: Node3D, cell: Vector2i) -> void:
-	var root := Node3D.new()
+	var root := DeckThings.war_table(Color(String(look(d).metal)), String(d.get("ship", "")))
 	root.position = ShipDeck.tile_pos(d, Vector2(cell))
 	parent.add_child(root)
-	var l := look(d)
-	for e in [[2.3, 2.05, 0.8, 0.4, String(l.metal)], [2.42, 2.42, 0.12, 0.86, String(l.metal)]]:
-		var m := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = e[0]
-		cyl.bottom_radius = e[1]
-		cyl.height = e[2]
-		cyl.radial_segments = 24
-		m.mesh = cyl
-		m.material_override = ShipKit.metal(Color(String(e[4])).lightened(0.08), 0.7, 0.4)
-		m.position.y = e[3]
-		root.add_child(m)
-	var col := Color("7fb8ff")
-	var disc := MeshInstance3D.new()
-	var dm := CylinderMesh.new()
-	dm.top_radius = 1.95
-	dm.bottom_radius = 1.95
-	dm.height = 0.03
-	disc.mesh = dm
-	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color("16345c")
-	gm.emission_enabled = true
-	gm.emission = Color("2f7fe0")
-	gm.emission_energy_multiplier = 0.9
-	disc.material_override = gm
-	disc.position.y = 0.94
-	root.add_child(disc)
-	var holo := Node3D.new()
-	holo.name = "Holo"
-	holo.position.y = 1.95
-	root.add_child(holo)
-	var ball := SphereMesh.new()
-	ball.radius = 0.62
-	ball.height = 1.24
-	ball.radial_segments = 20
-	ball.rings = 10
-	_holo(holo, ball, Vector3.ZERO, Vector3.ZERO, Color(col, 0.28))
-	for r in [0.95, 1.35, 1.75]:
-		var ring := TorusMesh.new()
-		ring.inner_radius = r - 0.012
-		ring.outer_radius = r + 0.012
-		_holo(holo, ring, Vector3.ZERO, Vector3(0.18, 0, 0.1), Color(col, 0.7))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = cell.x * 31 + cell.y
-	for i in 9:
-		var ship := PrismMesh.new()
-		ship.size = Vector3(0.16, 0.34, 0.07)
-		var a := rng.randf() * TAU
-		var far := [0.95, 1.35, 1.75][i % 3] as float
-		_holo(holo, ship, Vector3(cos(a) * far, sin(a) * 0.12, sin(a) * far), Vector3(PI / 2.0, -a, 0), Color("ff6a50", 0.85) if i % 3 != 1 else Color(col, 0.85))
-	var lamp := OmniLight3D.new()
-	lamp.light_color = col
-	lamp.omni_range = 8.0
-	lamp.light_energy = 1.6
-	lamp.position.y = 2.0
-	root.add_child(lamp)
-
-
-static func _holo(parent: Node3D, mesh: Mesh, at: Vector3, turn: Vector3, col: Color) -> void:
-	var m := MeshInstance3D.new()
-	m.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.position = at
-	m.rotation = turn
-	parent.add_child(m)
 
 
 ## The ion cannon's barrel along the middle of the ship, from module a to b:
@@ -577,11 +423,6 @@ static func _cannon(d: Dictionary, parent: Node3D, a: Vector2i, b: Vector2i) -> 
 		m.rotation.z = PI / 2.0
 		m.position = Vector3(x, 0.75, 0)
 		root.add_child(m)
-	var glow := StandardMaterial3D.new()
-	glow.albedo_color = Color("9fefff")
-	glow.emission_enabled = true
-	glow.emission = Color("4fd8ff")
-	glow.emission_energy_multiplier = 2.6
 	# (In pieces, one a coil: the renderer lights a mesh with eight lamps at most.)
 	var n := maxi(3, int(long / 3.4))
 	for i in n:
@@ -590,9 +431,7 @@ static func _cannon(d: Dictionary, parent: Node3D, a: Vector2i, b: Vector2i) -> 
 		tray.position = Vector3(x, -0.02, 0)
 		root.add_child(tray)
 		rod.call(1.35, long / n, x, metal)
-		rod.call(1.75, 0.55, x - 0.45, dark)
-		rod.call(1.6, 0.35, x, glow)
-		rod.call(1.75, 0.55, x + 0.45, dark)
+		DeckThings.coil(root, Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(x, 0.75, 0)), metal, dark)
 		if i % 2 == 0:
 			var lamp := OmniLight3D.new()
 			lamp.light_color = Color("6fe0ff")

@@ -65,7 +65,7 @@ func _put_room() -> void:
 	_room.name = "WarRoom"
 	add_child(_room)
 	_room.rotation_degrees.y = TURNED
-	var info := {"blinkers": [], "spinners": [], "walls": [], "boxes": [], "circles": []}
+	var info := {"spinners": [], "walls": [], "boxes": [], "circles": []}
 	var step := TAU / RoomDressing.SIDES
 	var side := 2.0 * RoomDressing.RADIUS * tan(step / 2.0)
 	RoomDressing._floor(_room)

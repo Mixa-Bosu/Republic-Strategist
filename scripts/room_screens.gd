@@ -551,7 +551,7 @@ static func glass(pivot: Node3D, w: float, h: float, pos: Vector3, mode: int, se
 	pivot.add_child(pane)
 	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.4)
 	RoomDressing._box(pivot, Vector3(w * 0.9, 0.06, 0.1), pos + Vector3(0, -h / 2.0 - 0.03, 0), dark)
-	RoomDressing._box(pivot, Vector3(w * 0.9, 0.012, 0.02), pos + Vector3(0, -h / 2.0 + 0.004, -0.04), RoomDressing._emit(BLUE, 1.1))
+	LampKit.on(pivot, Vector3(w * 0.86, 0.012, 0.014), pos + Vector3(0, -h / 2.0 + 0.002, -0.026), BLUE, 1.3, {"out": Vector3.UP, "throw": 0.0})
 	RoomDressing._box(pivot, Vector3(w * 0.5, 0.05, 0.08), pos + Vector3(0, h / 2.0 + 0.025, 0), dark)
 	for s in [-1.0, 1.0]:
 		RoomDressing._box(pivot, Vector3(0.05, 0.05, 0.3), pos + Vector3(s * w * 0.22, h / 2.0 + 0.025, 0.17), dark)
@@ -570,15 +570,7 @@ static func holo_ship(pivot: Node3D, file: String, foot: Vector3, height: float,
 	puck.material_override = dark
 	puck.position = foot + Vector3(0, 0.025, 0)
 	pivot.add_child(puck)
-	var lens := MeshInstance3D.new()
-	var lm := CylinderMesh.new()
-	lm.top_radius = 0.06
-	lm.bottom_radius = 0.06
-	lm.height = 0.008
-	lens.mesh = lm
-	lens.material_override = RoomDressing._emit(HOLO, 1.6)
-	lens.position = foot + Vector3(0, 0.052, 0)
-	pivot.add_child(lens)
+	LampKit.put(pivot, Transform3D(LampKit.FLAT, foot + Vector3(0, 0.040, 0)), LampKit.stud(0.056, HOLO, 1.7, {"throw": 0.0}))
 	var beam := MeshInstance3D.new()
 	var bm := CylinderMesh.new()
 	bm.top_radius = length * 0.38
@@ -658,16 +650,7 @@ static func crt(pivot: Node3D, at: Vector3, mode: int, tint: Color, seed: float)
 	scr.material_override = screen_material(mode, tint, seed, qm.size.x / qm.size.y)
 	root.add_child(scr)
 	for s in [-1.0, 1.0]:
-		var knob := MeshInstance3D.new()
-		var km := CylinderMesh.new()
-		km.top_radius = 0.012
-		km.bottom_radius = 0.012
-		km.height = 0.02
-		knob.mesh = km
-		knob.rotation.x = PI / 2.0
-		knob.material_override = RoomDressing._emit(Color("ff4040") if s < 0.0 else Color("e8eef5"), 1.2)
-		knob.position = Vector3(0.2 * s, 0.05, -0.1)
-		root.add_child(knob)
+		LampKit.on(root, Vector3(0.022, 0.022, 0.012), Vector3(0.2 * s, 0.05, -0.1), Color("ff4040") if s < 0.0 else Color("e8eef5"), 1.4, {"out": Vector3.FORWARD, "throw": 0.04})
 
 
 ## A wall readout (w x h) in its bolted bezel, on a wall that faces +z before

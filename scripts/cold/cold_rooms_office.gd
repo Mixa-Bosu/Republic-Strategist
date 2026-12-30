@@ -159,7 +159,7 @@ func _stairs() -> void:
 	VetKit.box(here, Vector3(WELL * 2.0, 0.1, 5.8), Vector3(0, 1.85, -2.9), steel.mat("dark"), Vector3(-14, 0, 0))
 	VetKit.box(here, Vector3(WELL * 2.0, 5.0, 0.2), Vector3(0, 0.5, -5.6), wall)
 	VetKit.weld(here)
-	VetKit.words(p, "OFFICE", Vector3(-WELL + 0.012, 1.05, -1.55), 90, 0.0022, Color("6d86a6"), 72, 1.0)
+	SignKit.paint(p, "OFFICE", Vector3(-WELL + 0.012, 1.05, -1.55), 90, 0.111, Color("6d86a6"))
 	p.solid(Vector3(0, 0, -5.5), Vector3(3, 1, 0.3))
 	p.floor_at = func(q: Vector2) -> float:
 		if q.y > 0.0:
@@ -378,7 +378,7 @@ func _roof_door() -> void:
 	VetKit.weld(_leaf)
 	_lock = ColdRooms.pane(ColdRooms.COLD, 1.4)
 	ColdRooms.quiet(VetKit.box(_leaf, Vector3(0.16, 0.035, 0.01), Vector3(-0.40, 1.30, -0.052), _lock))
-	VetKit.words(_leaf, "ROOF", Vector3(0.12, 1.42, -0.050), 180, 0.0034, Color("9db4d2"), 96, 1.0)
+	SignKit.paint(_leaf, "ROOF", Vector3(0.12, 1.42, -0.050), 180, 0.228, Color("9db4d2"))
 	_leaf.position = Vector3(ROOF.x + 0.92, 0, z + 0.02)
 	_slit = CineKit.shader_mat(SLIT, {})
 	var q := QuadMesh.new()
@@ -634,7 +634,7 @@ func _wall_things() -> void:
 		VetKit.box(here, Vector3(0.30, 0.44, 0.04), Vector3(HALF - 0.20, 0.22, z), trim)
 	VetKit.weld(here)
 	p.solid(Vector3(HALF - 0.2, 0, 3.6), Vector3(0.4, 1, 1.5))
-	VetKit.words(p, "COLD STORE NINE", Vector3(HALF - 0.012, 2.30, 3.6), -90, 0.0026, Color("6d86a6"), 72, 1.0)
+	SignKit.paint(p, "COLD STORE NINE", Vector3(HALF - 0.012, 2.30, 3.6), -90, 0.131, Color("6d86a6"))
 
 
 # ================================================================ light

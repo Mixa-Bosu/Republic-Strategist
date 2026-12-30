@@ -206,13 +206,14 @@ func _deck() -> void:
 	var i := 0
 	while z > FORE + 0.1:
 		var h := Heap.new()
+		var lit := RangeKit.Heap.new([])
 		var long := minf(2.2, z - FORE)
 		var mid := z - long * 0.5
 		h.box(Vector3(WIDE * 2.0, UP, long), Vector3(0, UP * 0.5 - 0.012, mid), dark)
 		for x: float in [-1.0, 1.0]:
 			h.box(Vector3(1.28, 0.02, long - 0.05), Vector3(x * 1.33, UP, mid), plate)
 			h.box(Vector3(0.13, 0.05, long), Vector3(x * (WIDE - 0.02), UP - 0.005, mid), pale)
-			h.box(Vector3(0.03, 0.045, long), Vector3(x * (WIDE + 0.02), UP - 0.12, mid), strip)
+			LampKit.edge(lit, Transform3D.IDENTITY, Vector3(x * WIDE, UP - 0.12, mid - long * 0.5), Vector3(x * WIDE, UP - 0.12, mid + long * 0.5), Vector3(x, 0, 0), strip, _strip_power(), {"each": 1.1, "wide": 0.026, "throw": 0.3})
 		h.box(Vector3(1.18, 0.026, long - 0.05), Vector3(0, UP, mid), pale)
 		h.box(Vector3(0.05, 0.03, long), Vector3(0, UP, mid), dark)
 		for x: float in [-1.0, 1.0]:
@@ -220,13 +221,14 @@ func _deck() -> void:
 			# the side deck
 			h.box(Vector3(5.2, 0.06, long - 0.04), Vector3(x * (WIDE + 2.6), -0.015, mid), plate if i % 2 == 0 else dark)
 		h.lay(self)
+		lit.done(self)
 		z -= long
 		i += 1
 	# two steps down on each side, by the table, and a rail where there are none
 	var s := Heap.new()
 	for x: float in [-1.0, 1.0]:
 		s.box(Vector3(0.36, UP * 0.5, 1.5), Vector3(x * (WIDE + 0.2), UP * 0.25, -1.2), pale)
-		s.box(Vector3(0.03, 0.02, 1.5), Vector3(x * (WIDE + 0.36), UP * 0.5, -1.2), strip)
+		shiny(Vector3(0.02, 0.026, 1.44), Vector3(x * (WIDE + 0.385), UP * 0.5 - 0.04, -1.2), Vector3(x, 0, 0), strip, _strip_power(), null, {"each": 0.72})
 		for e in [[-2.3, -4.9], [-5.9, -8.6]]:
 			var a := float(e[0])
 			var b := float(e[1])
@@ -238,9 +240,12 @@ func _deck() -> void:
 	s.lay(self)
 
 
-func _strip_light() -> Material:
-	var col := Vector3(0.45, 0.78, 1.0) if not hit else (Vector3(0.9, 0.55, 0.25) if taken else Vector3(1.0, 0.18, 0.08))
-	return CineKit.shader_mat(PANE, {"glow": col, "power": 1.5 if not hit else 0.8})
+func _strip_light() -> Color:
+	return Color("b4e4ff") if not hit else (Color("f2c48a") if taken else Color("ff755a"))
+
+
+func _strip_power() -> float:
+	return 1.5 if not hit else 0.8
 
 
 ## Seven panes under a heavy brow, leaning out over the bow, the middle one
@@ -250,6 +255,7 @@ func _window() -> void:
 	var dark := worn(Color("1a2028"), 1.5, 0.7, 0.5, 0.4, 0.0)
 	var strip := _strip_light()
 	var h := Heap.new()
+	var lit := RangeKit.Heap.new([])
 	var at := func(i: float, top: float) -> Vector3:
 		var u := i / 3.5
 		return Vector3(u * 6.75, lerpf(SILL, BROW, top), -11.75 - 0.95 * (1.0 - u * u) - 0.55 * top)
@@ -266,13 +272,14 @@ func _window() -> void:
 		var turn := rad_to_deg(-atan2(b.z - a.z, b.x - a.x))
 		var long := a.distance_to(b) + 0.06
 		h.box(Vector3(long, 0.2, 0.75), (a + b) * 0.5 + Vector3(0, -0.1, 0.12), steel, Vector3(0, turn, 0))
-		h.box(Vector3(long, 0.03, 0.04), (a + b) * 0.5 + Vector3(0, 0.01, 0.5), strip, Vector3(0, turn, 0))
+		LampKit.strip(lit, Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), (a + b) * 0.5 + Vector3(0, 0.0, 0.44)), Vector3(long - 0.1, 0.03, 0.035), Vector3.ZERO, strip, _strip_power(), {"out": Vector3.UP, "each": 1.0})
 		h.box(Vector3(long, 1.1, 0.12), (a + b) * 0.5 + Vector3(0, -0.72, 0.3), dark, Vector3(0, turn, 0))
 		var c: Vector3 = at.call(i - 3.5, 1.0)
 		var d: Vector3 = at.call(i - 2.5, 1.0)
 		h.box(Vector3(long, 0.5, 1.5), (c + d) * 0.5 + Vector3(0, 0.2, 0.55), steel, Vector3(9, turn, 0))
 		h.box(Vector3(long * 0.7, 0.05, 0.16), (c + d) * 0.5 + Vector3(0, -0.07, 0.92), dark, Vector3(9, turn, 0))
 	h.lay(self)
+	lit.done(self)
 	if hit:
 		return
 	# (the glass: you only see it where the room lies in it)
@@ -309,7 +316,7 @@ func _arches() -> void:
 			h.box(Vector3(a.distance_to(b) * 0.92, 0.1, 0.52), (a + b) * 0.5 + Vector3(0, 0.02, 0), dark, Vector3(0, 0, turn))
 			var inward := Vector3(-(b.y - a.y), b.x - a.x, 0).normalized()
 			if i != 0 and i != 6:
-				h.box(Vector3(a.distance_to(b) * 0.62, 0.05, 0.13), (a + b) * 0.5 + inward * 0.19, panes[j % 3], Vector3(0, 0, turn))
+				grid_lamp(Vector3(a.distance_to(b) * 0.62, 0.03, 0.11), (a + b) * 0.5 + inward * 0.185, Vector3.UP, j, 1.5, hold, {"throw": 0.0, "each": 0.9}).rotation_degrees.z = turn
 		h.lay(hold)
 		if j in gone:
 			# the piece that's missing, before it goes
@@ -346,14 +353,11 @@ func _station(at: Vector3, yaw: float, wide := 1.7, dead := false, tint := Vecto
 	h.box(Vector3(wide, 0.07, 0.60), Vector3(0, 0.80, 0.05), top, Vector3(12, 0, 0))
 	h.box(Vector3(wide * 0.9, 0.035, 0.05), Vector3(0, 0.765, 0.36), dark, Vector3(12, 0, 0))
 	h.pipe(Vector3(0, 0.75, -0.24), Vector3(0, 1.2, -0.3), 0.035, dark)
-	var cols := [_key(Color("9fd8ff"), 1.0), _key(Color("ffb45a"), 1.5), _key(Color("ff5a3c"), 1.6), _key(Color("e8f4ff"), 0.9)]
 	var tilt := Basis(Vector3.RIGHT, deg_to_rad(12))
-	for i in int(wide * 11.0):
-		for j in 4:
-			if dead and rng.randf() < 0.93 or rng.randf() < 0.34:
-				continue
-			var k: int = 0 if rng.randf() < 0.62 else 1 + rng.randi() % 3
-			h.box(Vector3(0.042, 0.016, 0.03), Vector3(0, 0.80, 0.05) + tilt * Vector3(-wide * 0.45 + i * 0.082, 0.04, -0.06 + j * 0.075), cols[k], Vector3(12, 0, 0))
+	var trays := maxi(2, roundi(wide / 0.6))
+	for i in trays:
+		var one := wide * 0.92 / trays
+		key_rows(n, Transform3D(tilt * LampKit.FLAT, Vector3(0, 0.80, 0.05) + tilt * Vector3((i - (trays - 1) / 2.0) * one, 0.032, 0.055)), Vector2(one - 0.05, 0.27), Vector2i(roundi(one / 0.088), 4), [Color("a8dcff"), Color("ffbe6e"), Color("ff7a5e"), Color("eef6ff")], 0.05 if dead else 0.62)
 	for s: float in [-1.0, 1.0]:
 		var w := wide * 0.46
 		h.box(Vector3(w + 0.06, 0.42, 0.045), Vector3(s * wide * 0.245, 1.22, -0.26), dark, Vector3(-11, -s * 9.0, 0))
@@ -368,13 +372,6 @@ func _station(at: Vector3, yaw: float, wide := 1.7, dead := false, tint := Vecto
 	if chair:
 		ShipKit.prop(n, "seat", "Seat", Vector3(0, 0, 1.02), PI, Color("6f7a86"), 0.95)
 	return n
-
-
-static var _keys := {}
-func _key(col: Color, power: float) -> ShaderMaterial:
-	if not _keys.has(col):
-		_keys[col] = CineKit.shader_mat(PANE, {"glow": Vector3(col.r, col.g, col.b), "power": power})
-	return _keys[col]
 
 
 const SIDES := [-9.1, -6.4, -3.2, 0.7]       # the stations along each wall
@@ -433,12 +430,12 @@ func _plot() -> void:
 	var dead := hit and not taken
 	lathe([[0.0, 0.0], [0.62, 0.0], [0.62, 0.06], [0.5, 0.1], [0.46, 0.5], [0.66, 0.7], [0.92, 0.78], [0.96, 0.84], [0.93, 0.88], [0.74, 0.88], [0.7, 0.82], [0.0, 0.82]], dark, TABLE, 0, 360, 48)
 	lathe([[0.935, 0.885], [0.95, 0.9], [0.83, 0.9], [0.82, 0.885]], steel, TABLE, 0, 360, 48)
-	lathe([[0.76, 0.872], [0.72, 0.878]], _strip_light(), TABLE, 0, 360, 48)
+	ring_lamp(0.782, TABLE + Vector3(0, 0.872, 0), _strip_light(), _strip_power(), null, {"each": 0.30, "wide": 0.028, "high": 0.016})
 	var h := Heap.new()
 	for i in 6:
 		var a := TAU * i / 6.0
 		h.box(Vector3(0.09, 0.5, 0.14), TABLE + Vector3(sin(a) * 0.56, 0.32, cos(a) * 0.56), steel, Vector3(0, rad_to_deg(a), 0))
-		h.box(Vector3(0.26, 0.02, 0.06), TABLE + Vector3(sin(a) * 0.88, 0.905, cos(a) * 0.88), _key(Color("9fd8ff"), 1.0) if i % 3 and not dead else dark, Vector3(0, rad_to_deg(a), 0))
+		key_rows(self, Transform3D(Basis(Vector3.UP, a) * LampKit.FLAT, TABLE + Vector3(sin(a) * 0.885, 0.896, cos(a) * 0.885)), Vector2(0.26, 0.046), Vector2i(5, 1), [Color("a8dcff"), Color("ffbe6e")], 0.0 if dead else 0.75)
 	h.lay(self)
 	_map = Node3D.new()
 	_map.position = TABLE + Vector3(0, 1.42, 0)
@@ -542,7 +539,7 @@ func _lights() -> void:
 			head.position = at + Vector3(0, 2.15, 0)
 			head.look_at(e[1])
 			box(Vector3(0.44, 0.28, 0.12), Vector3.ZERO, steel, head)
-			box(Vector3(0.38, 0.22, 0.02), Vector3(0, 0, -0.065), CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.86, 0.62), "power": 3.2}), head).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			shiny(Vector3(0.38, 0.22, 0.02), Vector3(0, 0, -0.065), Vector3.FORWARD, Color("fff0cf"), 2.6, head, {"throw": 0.0})
 			var l := ShipKit.spot(self, head.position + (e[1] - head.position).normalized() * 0.2, e[1], Color("ffdca4"), 5.4, 46.0, 13.0, e[2])
 			l.spot_attenuation = 0.25         # (the rail beside it isn't white)
 			l.distance_fade_shadow = 30.0

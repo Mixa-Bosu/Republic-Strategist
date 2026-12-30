@@ -710,16 +710,8 @@ static func lights(ship: Node3D, L: Dictionary) -> void:
 		ship.set_meta("lights", set)
 		return
 	# Strip lights in the bay: two cold bars under the roof, and the light they give.
-	var strip_mat := CineLaat.glow_mat(Color(0.74, 0.88, 1.0), 0.4 + 1.9 * night)
 	for at in STRIPS:
-		var bar := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.05, 0.025, STRIP_LONG)
-		bar.mesh = bm
-		bar.position = at
-		bar.material_override = strip_mat
-		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ship.add_child(bar)
+		LampKit.on(ship, Vector3(0.05, 0.025, STRIP_LONG), at, Color(0.78, 0.90, 1.0), 0.7 + 1.5 * night, {"out": Vector3.DOWN, "throw": 0.0, "each": 0.9})
 	var strip := OmniLight3D.new()
 	strip.position = Vector3(0, CineLaat.ROOF - 0.35, 0.4)
 	strip.omni_range = 3.2

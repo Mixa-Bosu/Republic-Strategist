@@ -47,7 +47,6 @@ var _beacons: Array = []
 var _hatch: Array = []    # the last pod's: [node, shut, light]
 var _pod_t := -1.0
 var _away := -1.0
-var _pod_lamps: Array = []
 
 
 func build(args: Array) -> void:
@@ -280,7 +279,7 @@ func _deck_nine() -> void:
 	sign_("REACTOR", NINE + Vector3(0.32, 2.40, wall + 0.006), 0.0, Color("ffb46a"), 0.30)
 	for i in 2:
 		for e in [1.0, -1.0]:
-			box(Vector3(0.21, 0.045, 0.006), NINE + Vector3(-0.68 + i * 0.16, 2.40 + e * 0.065, wall + 0.004), RoomDressing._emit(Color("ffb46a"), 1.0), null, Vector3(0, 0, e * 45.0))
+			shiny(Vector3(0.18, 0.030, 0.006), NINE + Vector3(-0.68 + i * 0.16, 2.40 + e * 0.065, wall + 0.004), Vector3.BACK, Color("ffb46a"), 1.4, null, {"throw": 0.10}).rotation_degrees.z = e * 45.0
 	box(Vector3(0.05, 0.42, 1.15), NINE + Vector3(-2.355, 2.42, -0.62 * M), plate)
 	sign_("DECK 9", NINE + Vector3(-2.324, 2.42, -0.62 * M), 90.0, Color("cfe6ff"), 0.26)
 
@@ -430,13 +429,16 @@ func _board(at: Vector3) -> void:
 	lump(ink, worn(Color("a9b1b8"), 0.5, 0.3, 0.7, 0.0, 0.0), p, false)
 	lump(metal, worn(Color("8d959c"), 0.5, 0.4, 0.35, 0.6, 0.0), p, false)
 	for i in 3:
-		lump(lit[i], RoomDressing._emit([Color("4fc4a0"), Color("ffae3c"), Color("ff3a22")][i], 0.8), p, false)
+		var lamps := RangeKit.Heap.new([])
+		for e in lit[i]:
+			LampKit.strip(lamps, Transform3D.IDENTITY, e[0], e[1], [Color("4fc4a0"), Color("ffae3c"), Color("ff3a22")][i], 1.1, {"out": Vector3.UP, "throw": 0.0})
+		lamps.done(p)
 	# dials: two by the keys, three to tune with by his left hand
 	for e in [[0.44, 0.06, 1.0, 30.0], [0.57, 0.06, 1.0, 100.0], [0.735, -0.092, 0.82, -40.0], [0.855, -0.092, 0.82, 65.0], [0.975, -0.092, 0.82, 10.0]]:
 		var knob := Vector3(e[0], 0.014, e[1])
 		var k := float(e[2])
 		lathe([[0.046 * k, 0.0], [0.046 * k, 0.006], [0.034 * k, 0.008], [0.031 * k, 0.026], [0.026 * k, 0.030], [0.0, 0.030]], worn(Color("59626b"), 0.5, 0.5, 0.4, 0.5, 0.0), knob, 0, 360, 24, p)
-		box(Vector3(0.004, 0.002, 0.024 * k), knob + Vector3(0.008, 0.031, 0.012), RoomDressing._emit(Color("d8ecff"), 0.8), p, Vector3(0, float(e[3]), 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		box(Vector3(0.004, 0.002, 0.024 * k), knob + Vector3(0.008, 0.031, 0.012), worn(Color("d3dde6"), 0.5, 0.2, 0.6, 0.0, 0.0), p, Vector3(0, float(e[3]), 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Keycaps as one mesh: narrower at the top, their top a little lower in front,
@@ -628,7 +630,7 @@ func _pod_bay() -> void:
 
 ## The frame round a way into a pod, its stripes, what it's called and its two
 ## lamps (green: there's one behind it). It looks along its own +z.
-func _hatch_frame(n: Node3D, called: String, here: bool) -> ShaderMaterial:
+func _hatch_frame(n: Node3D, called: String, here: bool) -> Array:
 	var steel := worn(Color("858e97"), 1.4, 0.5, 0.45, 0.45, 0.25)
 	var dark := worn(Color("23282e"), 1.4, 0.7, 0.55, 0.35, 0.2)
 	for s in [-1.0, 1.0]:
@@ -638,9 +640,9 @@ func _hatch_frame(n: Node3D, called: String, here: bool) -> ShaderMaterial:
 	box(Vector3(1.72, 0.32, 0.62), Vector3(0, 2.31, -0.17), steel, n)
 	box(Vector3(1.38, 0.05, 0.9), Vector3(0, 0.03, -0.3), dark, n)
 	sign_(called, Vector3(0, 2.32, 0.146), 0.0, Color("d8ecff"), 0.13, n)
-	var lamp := CineKit.shader_mat(PANE, {"glow": Vector3(0.3, 1.0, 0.45) if here else Vector3(1.0, 0.16, 0.08), "power": 1.6})
+	var lamp := own_paint(Vector3(0.3, 1.0, 0.45) if here else Vector3(1.0, 0.16, 0.08), 1.4)
 	for s in [-1.0, 1.0]:
-		box(Vector3(0.16, 0.05, 0.03), Vector3(s * 0.52, 2.32, 0.15), lamp, n).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		own_lamp(Vector3(0.16, 0.05, 0.03), Vector3(s * 0.52, 2.32, 0.15), Vector3.BACK, lamp, n)
 	return lamp
 
 
@@ -768,9 +770,7 @@ func _pod(j: int, here: bool) -> void:
 	_belts(belts, 0.042, strap, hull)
 	lump(buckles, worn(Color("8a939b"), 0.5, 0.5, 0.4, 0.5, 0.0), hull, false)
 	for s in [-1.0, 1.0]:
-		var strip := box(Vector3(0.05, 0.03, 2.2), Vector3(s * 0.5, 2.14, -1.35), CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.86, 0.66), "power": 0.95}), hull)
-		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_pod_lamps.append(strip.material_override)
+		shiny(Vector3(0.05, 0.03, 2.2), Vector3(s * 0.5, 2.14, -1.35), Vector3.DOWN, Color("fff0d8"), 1.3, hull, {"each": 0.74})
 	var port := lathe([[0.0, 0.0], [0.34, 0.0]], CineKit.shader_mat(PANE, {"glow": Vector3(0.05, 0.08, 0.16), "power": 1.0}), Vector3(0, 1.18, -3.0), 0, 360, 24, hull)
 	port.rotation_degrees.x = -90.0
 	lathe([[0.43, 0.0], [0.42, 0.05], [0.36, 0.06], [0.33, 0.0]], dark, Vector3(0, 1.18, -3.04), 0, 360, 28, hull).rotation_degrees.x = 90.0
@@ -830,7 +830,7 @@ func _bulkhead() -> void:
 			box(Vector3(1.8, 0.055, 0.006), Vector3(0, y + s * 0.31, 0.002), stripe, face)
 		box(Vector3(0.50, 0.105, 0.02), Vector3(0, y + 0.47, 0.058), dark, face)
 		sign_("BULKHEAD 7", Vector3(-0.07, y + 0.47, 0.0705), 0.0, Color("ffc48f"), 0.045, face)
-		box(Vector3(0.03, 0.03, 0.01), Vector3(0.19, y + 0.47, 0.068), RoomDressing._emit(Color("ff3418"), 4.0), face)
+		shiny(Vector3(0.03, 0.03, 0.01), Vector3(0.19, y + 0.47, 0.068), Vector3.BACK, Color("ff3418"), 3.0, face, {"throw": 0.10})
 	var g := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(sw, sh)
@@ -1107,7 +1107,7 @@ func tick(delta: float) -> void:
 		if was == 0.0:
 			Sfx.play_at("field_door", _hatch[0], 0.0)
 		if was < 0.7 and _pod_t >= 0.7:
-			(_hatch[1] as ShaderMaterial).set_shader_parameter("glow", Vector3(1.0, 0.16, 0.08))
+			paint_glow(_hatch[1], Vector3(1.0, 0.16, 0.08))
 			done.emit("pod")
 	if _away >= 0.0:
 		_away += delta

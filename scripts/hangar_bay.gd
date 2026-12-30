@@ -39,6 +39,7 @@ const RING_CUT := 2.6
 ## (a hair off).
 const MARK_PARTS := [[-1.4, 820.0 / 144.0, 0.0, 820.0 / 2048.0], [9.2, 1224.0 / 144.0, 824.0 / 2048.0, 1.0]]
 const MARK_HIGH := 820.0 / 144.0
+const WHEEL := 0.53            # the wheel's share of the sheet's height, to fit a plate
 const MARK_WALL := [[-2.78, -0.28], [-1.6, -0.28], [-1.46, -0.195], [1.8, -0.195], [2.2, -0.28], [2.85, -0.28]]
 
 const HAZARD_SHADER := """
@@ -61,20 +62,6 @@ void fragment() {
 	ALBEDO = paint * (0.55 + 0.6 * worn);
 	ROUGHNESS = 0.72;
 	METALLIC = 0.1;
-}
-"""
-
-## The lamps let into the deck from the pad out to the mouth: a light runs
-## along them, outward.
-const RUNWAY_SHADER := """
-shader_type spatial;
-render_mode unshaded;
-uniform vec4 tint : source_color = vec4(0.55, 0.82, 1.0, 1.0);
-varying vec3 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	float run = fract(wp.z * 0.045 + TIME * 0.42);
-	ALBEDO = tint.rgb * (0.35 + 1.5 * exp(-run * 9.0) + 0.5 * smoothstep(0.93, 1.0, run));
 }
 """
 
@@ -135,9 +122,6 @@ static func shell(root: Node3D, info: Dictionary) -> void:
 	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
 	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.45)
 	var steel := Models.mat(Color("5d6977"), 0.4, 0.5)
-	var blue := RoomDressing._emit(RoomDressing.BLUE, 0.9)
-	var amber := RoomDressing._emit(RoomDressing.ORANGE, 0.7)
-	var white := RoomDressing._emit(Color("e8f0ff"), 1.4)
 	var kit := ShipKit.ready()
 	# ---- the slabs behind it all, which are what stops the light
 	RoomDressing._box(root, Vector3(W * 2.0 + 0.4, 0.2, B - F + 0.4), Vector3(0, H + 0.1, (B + F) / 2.0), Models.mat(Color("0c1015"), 0.5, 0.6))
@@ -161,13 +145,12 @@ static func shell(root: Node3D, info: Dictionary) -> void:
 		for sx in [-1.0, 1.0]:
 			RoomDressing._box(root, Vector3(0.66, EAVES, 0.8), Vector3(sx * (W - 0.2), EAVES / 2.0, z), trim)
 			RoomDressing._box(root, Vector3(0.86, 1.1, 1.06), Vector3(sx * (W - 0.24), 0.55, z), dark)
-			RoomDressing._box(root, Vector3(0.05, 1.7, 0.26), Vector3(sx * (W - 0.56), 2.3, z), blue)
-			RoomDressing._box(root, Vector3(0.05, 2.6, 0.16), Vector3(sx * (W - 0.56), 8.6, z), white)
+			_rib_lamp(root, sx, z)
 			var lean := _eaves(root, sx)
 			RoomDressing._box(lean, Vector3(6.5, 0.7, 0.8), Vector3(0, -0.34 if sx < 0.0 else 0.34, z), trim)
 			RoomDressing._box(root, Vector3(RIDGE + 0.3, 0.7, 0.7), Vector3(sx * (RIDGE + 0.3) / 2.0, H - 0.35, z), trim)
 			for x in [4.4, 10.2]:
-				RoomDressing._box(root, Vector3(2.6, 0.05, 1.0), Vector3(sx * x, H - 0.73, z), white)
+				LampKit.put(root, Transform3D(BrigKit.LYING, Vector3(sx * x, H - 0.70, z)), LampKit.pane(Vector2(2.5, 0.56), Color("e8f0ff"), 1.7, {"high": 0.09, "collar": 0.05, "throw": 0.0}))
 	if kit:
 		ShipKit.deck(root, "Platform_DarkPlates", Vector2(-RIDGE, F), Vector2(RIDGE, B), H - 0.01, "ceil_dark", 6.2, true)
 	# ---- the catwalks, a rail and a line of light on each
@@ -175,7 +158,9 @@ static func shell(root: Node3D, info: Dictionary) -> void:
 		var x: float = sx * (W - WALK_W / 2.0)
 		var edge: float = sx * (W - WALK_W)
 		_run(root, WALK_W, 0.12, x, WALK_Y, F + 0.5, B - 0.5, dark)
-		_run(root, 0.03, 0.03, edge, WALK_Y - 0.08, F + 0.6, B - 0.6, amber)
+		var line := RangeKit.Heap.new([-13.0, -1.0, 9.0])
+		LampKit.edge(line, Transform3D.IDENTITY, Vector3(edge, WALK_Y - 0.075, F + 0.6), Vector3(edge, WALK_Y - 0.075, B - 0.6), Vector3(-sx, 0, 0), RoomDressing.ORANGE, 1.2, {"each": 1.9, "wide": 0.030, "throw": 0.0})
+		line.done(root)
 		for e in ([[F + 0.5, BOOTH_Z.x], [BOOTH_Z.y, B - 0.5]] if sx < 0.0 else _between(F + 0.5, B - 0.5)):
 			_run(root, 0.06, 0.06, edge + sx * 0.04, WALK_Y + 1.05, e[0], e[1], trim)
 			_run(root, 0.04, 0.04, edge + sx * 0.04, WALK_Y + 0.55, e[0], e[1], trim)
@@ -203,20 +188,78 @@ static func shell(root: Node3D, info: Dictionary) -> void:
 	# behind the pad
 	for sx in [-1.0, 1.0]:
 		_run(root, 0.34, 0.5, sx * 9.4, H - 1.0, F + 1.5, B - 0.8, steel)
+	var yellow := LiveSet.worn(Color("b08a24"), 1.3, 1.1, 0.6, 0.15, 0.0, true)
 	var crane := Node3D.new()
 	crane.position = Vector3(0, H - 1.45, 11.9)
 	root.add_child(crane)
 	for dz in [-0.55, 0.55]:
-		RoomDressing._box(crane, Vector3(19.4, 0.5, 0.22), Vector3(0, 0, dz), Models.mat(Color("a8842a"), 0.2, 0.6))
+		RoomDressing._box(crane, Vector3(19.4, 0.42, 0.05), Vector3(0, 0, dz), yellow)
+		for sy in [-1.0, 1.0]:
+			RoomDressing._box(crane, Vector3(19.4, 0.045, 0.28), Vector3(0, sy * 0.23, dz), yellow)
+		for k in 13:
+			for s in [-1.0, 1.0]:
+				RoomDressing._box(crane, Vector3(0.03, 0.42, 0.11), Vector3(-9.0 + k * 1.5, 0, dz + s * 0.075), yellow)
 	for sx in [-1.0, 1.0]:
 		RoomDressing._box(crane, Vector3(0.7, 0.44, 1.9), Vector3(sx * 9.4, 0.2, 0), dark)
 	RoomDressing._box(crane, Vector3(1.5, 0.6, 1.5), Vector3(-5.2, -0.1, 0), dark)
 	RoomDressing._box(crane, Vector3(1.54, 0.12, 1.54), Vector3(-5.2, 0.14, 0), hazard())
-	for dx in [-0.16, 0.16]:
-		RoomDressing._box(crane, Vector3(0.03, 3.2, 0.03), Vector3(-5.2 + dx, -2.0, 0), dark)
-	RoomDressing._box(crane, Vector3(0.5, 0.46, 0.3), Vector3(-5.2, -3.7, 0), Models.mat(Color("a8842a"), 0.2, 0.6))
-	RoomDressing._box(crane, Vector3(0.09, 0.4, 0.09), Vector3(-5.2, -4.1, 0), steel)
+	_hook(crane, Vector3(-5.2, -3.7, 0), yellow, steel, dark)
 	_mouth(root, slab, trim, dark)
+
+
+## The crane's block at `at`: two cheeks with the wheels between them, four falls of
+## cable up to the winch, and the hook under it on its swivel.
+static func _hook(crane: Node3D, at: Vector3, yellow: Material, steel: Material, dark: Material) -> void:
+	var n := Node3D.new()
+	n.position = at
+	crane.add_child(n)
+	var h := RangeKit.Heap.new([])
+	for sz in [-1.0, 1.0]:
+		var cheek := PackedVector2Array([Vector2(-0.22, 0.20), Vector2(0.22, 0.20), Vector2(0.27, 0.10), Vector2(0.27, -0.06), Vector2(0.12, -0.24), Vector2(-0.12, -0.24), Vector2(-0.27, -0.06), Vector2(-0.27, 0.10)])
+		h.add(_slab(cheek, 0.035), Transform3D(Basis.IDENTITY, Vector3(0, 0, sz * 0.125)), yellow)
+		for p in [Vector2(-0.14, 0.02), Vector2(0.14, 0.02), Vector2(0, -0.17)]:
+			h.add(RangeKit.round_bar(0.032, 0.03, 6), Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(p.x, p.y, sz * 0.150)), steel)
+	for sx in [-1.0, 1.0]:
+		h.add(RangeKit.round_bar(0.155, 0.045, 28), Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(sx * 0.14, 0.02, sx * 0.045)), dark)
+		for s in [-1.0, 1.0]:
+			h.add(RangeKit.round_bar(0.014, 3.45, 8), Transform3D(Basis.IDENTITY, Vector3(sx * 0.14 + s * 0.150, 1.75, sx * 0.045)), steel)
+	h.add(RangeKit.round_bar(0.07, 0.10, 16), Transform3D(Basis.IDENTITY, Vector3(0, -0.28, 0)), steel)
+	var bend := PackedVector3Array([Vector3(0, -0.32, 0), Vector3(0, -0.42, 0)])
+	for k in 12:
+		var a := deg_to_rad(80.0 - k * 24.0)
+		bend.append(Vector3(cos(a) * 0.13, -0.57 + sin(a) * 0.13, 0))
+	h.add(RangeKit.cable(bend, 0.032), Transform3D.IDENTITY, steel)
+	h.done(n)
+
+
+## A plate cut to this outline, its corners running clockwise.
+static func _slab(line: PackedVector2Array, thick: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tri := Geometry2D.triangulate_polygon(line)
+	for s in [-1.0, 1.0]:
+		st.set_normal(Vector3(0, 0, s))
+		for k in range(0, tri.size(), 3):
+			var c := [line[tri[k]], line[tri[k + 1]], line[tri[k + 2]]]
+			if ((c[1] - c[0]) as Vector2).cross(c[2] - c[0]) * s > 0.0:
+				c.reverse()
+			for p: Vector2 in c:
+				st.add_vertex(Vector3(p.x, p.y, s * thick / 2.0))
+	for i in line.size():
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		var out := Vector2(-(b - a).y, (b - a).x).normalized()
+		st.set_normal(Vector3(out.x, out.y, 0))
+		for e in [[a, 1.0], [a, -1.0], [b, 1.0], [b, 1.0], [a, -1.0], [b, -1.0]]:
+			st.add_vertex(Vector3((e[0] as Vector2).x, (e[0] as Vector2).y, float(e[1]) * thick / 2.0))
+	st.index()
+	return st.commit()
+
+
+static func _rib_lamp(root: Node3D, sx: float, z: float) -> void:
+	var face := Transform3D(Basis(Vector3.UP, -sx * PI / 2.0), Vector3(sx * (ShipDecks.HG_HALF_W - 0.53), 2.3, z))
+	LampKit.put(root, face, LampKit.upright(1.6, Color("a9dcff"), 1.5, {"edge": Vector2(0.38, 1.2)}))
+	LampKit.put(root, face.translated(Vector3(0, 6.3, 0)), LampKit.upright(2.6, Color("e8f0ff"), 1.6, {"edge": Vector2(0.38, 1.8)}))
 
 
 ## The starboard rail, open where the fighters' deck goes off it.
@@ -254,7 +297,6 @@ static func _mouth(root: Node3D, slab: Material, trim: Material, dark: Material)
 	var w := ShipDecks.MOUTH_W / 2.0
 	var h := ShipDecks.MOUTH_H
 	var c := ShipDecks.MOUTH_CUT
-	var line := RoomDressing._emit(RoomDressing.BLUE, 1.6)
 	var side := W - w
 	var kit := ShipKit.ready()
 	RoomDressing._box(root, Vector3(w * 2.0 + 0.6, H - h, 0.6), Vector3(0, (H + h) / 2.0, F), slab)
@@ -275,12 +317,12 @@ static func _mouth(root: Node3D, slab: Material, trim: Material, dark: Material)
 		beam.rotation.z = sx * PI / 4.0
 		root.add_child(beam)
 		RoomDressing._box(beam, Vector3(0.55, c * 1.42 + 0.4, 0.95), Vector3(sx * 0.27, 0, 0.1), hazard())
-		RoomDressing._box(beam, Vector3(0.07, c * 1.42 - 0.1, 0.09), Vector3(sx * -0.04, 0, 0.3), line)
+		LampKit.on(beam, Vector3(0.07, c * 1.42 - 0.1, 0.09), Vector3(sx * -0.04, 0, 0.3), RoomDressing.BLUE, 1.7, {"out": Vector3.BACK, "each": 1.4})
 		# Its upright, striped at a man's height and up to the cut. (5 mm proud
 		# of the wall's own edge, like the beam and the lintel: in one plane
 		# with it the stripes would flicker.)
 		RoomDressing._box(root, Vector3(0.6, h - c, 0.95), Vector3(sx * (w + 0.295), (h - c) / 2.0, F + 0.1), hazard())
-		RoomDressing._box(root, Vector3(0.07, h - c - 0.3, 0.09), Vector3(sx * (w - 0.04), (h - c) / 2.0, F + 0.3), line)
+		LampKit.on(root, Vector3(0.07, h - c - 0.3, 0.09), Vector3(sx * (w - 0.04), (h - c) / 2.0, F + 0.3), RoomDressing.BLUE, 1.7, {"out": Vector3.BACK, "each": 1.4})
 		RoomDressing._box(root, Vector3(1.3, 1.4, 1.5), Vector3(sx * (w + 0.75), 0.7, F + 0.3), dark)
 		if kit:
 			var a := Vector3(sx * (w + 0.6), 0, F + 0.3)
@@ -289,7 +331,7 @@ static func _mouth(root: Node3D, slab: Material, trim: Material, dark: Material)
 			ShipKit.tops(root, "TopCables_Straight", a, b, Vector3.BACK, "hangar", 4.5, 8.4, 4.1)
 			ShipKit.wall(root, "WallAstra_Straight_Flat", a + Vector3(0, 8.4, 0), b + Vector3(0, 8.4, 0), Vector3.BACK, "hangar", 4.6, 4.1)
 	RoomDressing._box(root, Vector3((w - c) * 2.0, 0.6, 0.95), Vector3(0, h + 0.295, F + 0.1), hazard())
-	RoomDressing._box(root, Vector3((w - c) * 2.0 - 0.2, 0.07, 0.09), Vector3(0, h - 0.04, F + 0.3), line)
+	LampKit.on(root, Vector3((w - c) * 2.0 - 0.2, 0.07, 0.09), Vector3(0, h - 0.04, F + 0.3), RoomDressing.BLUE, 1.7, {"out": Vector3.BACK, "each": 1.4})
 	if kit:
 		ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(-w, h + 0.6, F + 0.3), Vector3(w, h + 0.6, F + 0.3), Vector3.BACK, "hangar", H - h - 0.6, 5.6)
 	RoomDressing._box(root, Vector3(w * 2.0, 0.05, 0.9), Vector3(0, 0.0, F + 0.35), hazard())
@@ -314,26 +356,27 @@ static func _mouth(root: Node3D, slab: Material, trim: Material, dark: Material)
 	root.add_child(shield)
 	# The deck runs out past it a little, with its edge lights.
 	for k in 13:
-		RoomDressing._box(root, Vector3(0.3, 0.04, 0.3), Vector3(-w + 1.0 + k * (w * 2.0 - 2.0) / 12.0, 0.02, F - 1.6), RoomDressing._emit(Color("ffcf6a"), 1.4))
+		LampKit.on(root, Vector3(0.34, 0.02, 0.10), Vector3(-w + 1.0 + k * (w * 2.0 - 2.0) / 12.0, 0.02, F - 1.6), Color("ffcf6a"), 1.7, {"out": Vector3.UP})
 
 
 ## The way out marked on the deck: lamps either side from the pad to the
 ## mouth, a broken line between them, arrows, and the ring round the pad.
 static func markings(root: Node3D) -> void:
 	var F := ShipDecks.HG_FRONT
-	var paint := Models.mat(Color("c9a227"), 0.2, 0.7)
-	var pale := Models.mat(Color("aeb8c4"), 0.1, 0.8)
-	var lamp := ShaderMaterial.new()
-	lamp.shader = RoomScreens._shader("hangar_runway", RUNWAY_SHADER)
+	var paint := SignKit.deck_paint(Color("c9a227"))
+	var pale := SignKit.deck_paint(Color("aeb8c4"))
+	# (three short bars a lamp, the light running out to the mouth)
+	var way := LampKit.stack(3, Vector2(0.24, 0.05), 0.16, Color.WHITE, 1.5, {"high": 0.016, "paint": Color("39424d"), "throw": 0.4, "strong": 0.14, "round": 0.03})
+	var run := LampKit.runner(RoomDressing.BLUE, Vector2(0.045, 0.42))
+	var lamps := RangeKit.Heap.new([])
 	var from := RING.position.y - 1.0
 	for sx in [-1.0, 1.0]:
 		_run(root, 0.14, 0.012, sx * 8.9, 0.006, F + 1.4, from, paint)
 		var n := 9
 		for i in n:
 			var z := lerpf(from - 0.6, F + 2.2, float(i) / (n - 1))
-			RoomDressing._box(root, Vector3(0.44, 0.03, 0.7), Vector3(sx * 8.3, 0.008, z), Models.mat(Color("20262e"), 0.4, 0.5))
-			var glass := RoomDressing._box(root, Vector3(0.2, 0.02, 0.42), Vector3(sx * 8.3, 0.02, z), lamp)
-			glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			LampKit.add_own(lamps, Transform3D(LampKit.FLAT, Vector3(sx * 8.3, 0.006, z)), way, run)
+	lamps.done(root)
 	for i in 5:
 		var z := lerpf(from - 1.4, F + 4.0, float(i) / 4.0)
 		for sx in [-1.0, 1.0]:
@@ -342,9 +385,8 @@ static func markings(root: Node3D) -> void:
 			s.rotation.y = -sx * -0.72
 	# The ring: a painted line outside, and lit glass let into the deck inside
 	# it (CraftSwap turns that up).
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = RoomDressing.BLUE * 0.55
+	var glow := LampKit.own(RoomDressing.BLUE, 0.8)
+	var lights := RangeKit.Heap.new([])
 	var ring := Node3D.new()
 	ring.name = "SwapRing"
 	ring.set_meta("glow", glow)
@@ -353,8 +395,10 @@ static func markings(root: Node3D) -> void:
 	var outer := ring_points(0.42)
 	for i in pts.size():
 		_stroke(ring, outer[i], outer[(i + 1) % outer.size()], 0.16, 0.012, paint, 0.0)
-		_stroke(ring, pts[i], pts[(i + 1) % pts.size()], 0.24, 0.02, Models.mat(Color("20262e"), 0.4, 0.5), 0.0)
-		_stroke(ring, pts[i], pts[(i + 1) % pts.size()], 0.09, 0.03, glow, 0.28)
+		var a := pts[i] as Vector2
+		var b := pts[(i + 1) % pts.size()] as Vector2
+		LampKit.path(lights, Transform3D.IDENTITY, Vector3(a.x, 0.004, a.y), Vector3(b.x, 0.004, b.y), glow, 1.3, {"step": 0.82, "bar": Vector2(0.58, 0.055), "throw": 0.34})
+	lights.done(ring)
 
 
 ## The ring's corners, `out` metres outside it.
@@ -443,7 +487,7 @@ static func _mast(root: Node3D, info: Dictionary, foot: Vector3, beacon: Vector3
 		h.basis = Basis.looking_at(Vector3(-side, -0.75, 0.0), Vector3.UP)
 		root.add_child(h)
 		RoomDressing._box(h, Vector3(0.86, 0.6, 0.3), Vector3.ZERO, dark)
-		RoomDressing._box(h, Vector3(0.74, 0.48, 0.03), Vector3(0, 0, -0.16), RoomDressing._emit(Color("fff1d8"), 1.7))
+		LampKit.put(h, Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -0.13)), LampKit.pane(Vector2(0.66, 0.40), Color("fff1d8"), 2.0, {"high": 0.05, "throw": 0.0}))
 
 
 ## Flight control: a glazed room hung on the port catwalk, over the pad.
@@ -462,7 +506,9 @@ static func booth(root: Node3D) -> void:
 	for y in [y0, y1]:
 		_run(root, deep, 0.24, mx, y, z0, z1, dark)
 	_run(root, deep + 0.2, 0.1, mx + 0.1, y1 + 0.17, z0 - 0.1, z1 + 0.1, trim)
-	_run(root, 0.05, 0.05, BOOTH_X + 0.02, y0 - 0.02, z0, z1, RoomDressing._emit(RoomDressing.ORANGE, 0.9))
+	var line := RangeKit.Heap.new([])
+	LampKit.edge(line, Transform3D.IDENTITY, Vector3(BOOTH_X, y0 - 0.02, z0 + 0.05), Vector3(BOOTH_X, y0 - 0.02, z1 - 0.05), Vector3.RIGHT, RoomDressing.ORANGE, 1.3, {"each": 1.6, "wide": 0.040})
+	line.done(root)
 	# The sill all round, plates under the glass.
 	_run(root, 0.18, 0.95, BOOTH_X - 0.09, y0 + 0.58, z0, z1, pale)
 	for z in [z0, z1]:
@@ -500,24 +546,19 @@ static func booth(root: Node3D) -> void:
 		scr.rotation.y = PI / 2.0
 		root.add_child(scr)
 		RoomDressing._box(root, Vector3(0.06, 1.27, 2.22), Vector3(-W + 0.5, y0 + 2.0, z), dark)
-		RoomDressing._box(root, Vector3(0.5, 0.05, 1.9), Vector3(mx, y1 - 0.15, z), RoomDressing._emit(Color("ffe6c4"), 1.3))
+		LampKit.on(root, Vector3(0.42, 0.05, 1.8), Vector3(mx, y1 - 0.15, z), Color("ffe6c4"), 1.5)
 		# (the monitor on the desk has its back to the bay)
 		RoomDressing._box(root, Vector3(0.05, 0.34, 0.5), Vector3(BOOTH_X - 0.62, y0 + 1.3, z), dark)
 	ShipKit.lamp(root, Vector3(mx, y0 + 2.6, mz), Color("ffe0b8"), 1.5, 7.0, false)
-	# Its name, on the lip over the glass.
-	var word := Label3D.new()
-	word.text = "FLIGHT CONTROL"
-	word.font_size = 96
-	word.pixel_size = 0.0046
-	word.outline_size = 0
-	word.modulate = Color("ffdca0")
-	word.position = Vector3(BOOTH_X + 0.24, y1 + 0.02, mz)
-	word.rotation.y = PI / 2.0
-	root.add_child(word)
+	_booth_sign(root, Vector3(BOOTH_X, y0 + 0.60, mz))
 	# Brackets down to the wall.
-	for z in [z0 + 1.2, mz, z1 - 1.2]:
+	for z in [z0 + 1.2, mz - 1.75, mz + 1.75, z1 - 1.2]:
 		var b := RoomDressing._box(root, Vector3(3.4, 0.22, 0.24), Vector3(-W + 1.35, y0 - 1.05, z), trim)
 		b.rotation.z = 0.72
+
+
+static func _booth_sign(root: Node3D, at: Vector3) -> void:
+	SignKit.plate(root, Transform3D(Basis(Vector3.UP, PI / 2.0), at), "FLIGHT CONTROL", 0.36, Color("ffc070"), 1.5)
 
 
 ## The back wall: the brig's armoured front beside the lift (BrigRoom), the
@@ -529,12 +570,16 @@ static func back_wall(root: Node3D, info: Dictionary) -> void:
 	paint.albedo_texture = load("res://assets/ship/hangar_mark.png")
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	paint.roughness = 0.85
-	var mark := MeshInstance3D.new()
-	mark.mesh = _painted(MARK_PARTS, MARK_HIGH, MARK_WALL)
-	mark.material_override = paint
-	mark.position = Vector3(0, 10.2, ShipDecks.HG_BACK)
-	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mark)
+	# the wheel no bigger than one plate of the wall, the ship's name beside it
+	var whole: Array = MARK_PARTS[0]
+	for e in [[[MARK_PARTS[1]], MARK_HIGH, MARK_WALL, Vector3(0, 10.2, ShipDecks.HG_BACK)],
+			[[[0.0, whole[1] * WHEEL, whole[2], whole[3]]], MARK_HIGH * WHEEL, [[-1.51, 0.0], [1.51, 0.0]], Vector3(2.9, 10.37, ShipDecks.HG_BACK - 0.197)]]:
+		var mark := MeshInstance3D.new()
+		mark.mesh = _painted(e[0], e[1], e[2])
+		mark.material_override = paint
+		mark.position = e[3]
+		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mark)
 
 
 ## Parts of a sheet this high side by side on a wall that faces -z, following its

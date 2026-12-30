@@ -330,7 +330,7 @@ static func _door(pivot: Node3D, root: Node3D, dist: float, info: Dictionary) ->
 	var at := Vector3(x, 0, dist + 0.17)
 	var leaves := ShipKit.door(pivot, root, "Mess", at, RoomDressing.MESS_W, Color("6a6f76"), Color("9b9488"), warm, 1 | 1 << (RoomDressing.ANNEX_LAYER - 1))
 	var board := ShipKit.board(pivot, "Board12", "MESS HALL", Vector3(x, h + 0.33, dist - 0.14), 0.0, warm)
-	(board.get_child(-1) as Label3D).scale *= 1.35       # (to be read from the holotable)
+	(board.get_child(-1) as Node3D).scale *= 1.35       # (to be read from the holotable)
 	info.mess_door = {"leaves": leaves, "at": RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(x, 0, dist))).origin}
 
 
@@ -368,7 +368,7 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 		c.rotation.y = -PI / 2.0
 	# A shelf of tins and a hood over the cookers.
 	RoomDressing._box(root, Vector3(0.7, 0.3, 2.8), Vector3(back - 0.42, 2.45, zm), steel)
-	RoomDressing._box(root, Vector3(0.5, 0.02, 2.4), Vector3(back - 0.42, 2.29, zm), RoomDressing._emit(Color("ffd08a"), 1.6))
+	LampKit.on(root, Vector3(0.34, 0.02, 2.2), Vector3(back - 0.42, 2.27, zm), Color("ffd08a"), 1.5, {"throw": 0.0})
 	_shelf(root, back - 0.17, Vector2(12.35, 14.5), 1.66, steel)
 	# The counter: a front of plates, a steel top with four wells of food under
 	# a warming bar.
@@ -407,7 +407,7 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 		dish.position = pan.position + Vector3(0, -0.036, 0)
 		root.add_child(dish)
 	RoomDressing._box(root, Vector3(0.34, 0.06, 2.6), Vector3(cx + 0.14, 2.14, 12.78), steel)
-	RoomDressing._box(root, Vector3(0.24, 0.02, 2.5), Vector3(cx + 0.14, 2.10, 12.78), RoomDressing._emit(Color("ffb060"), 1.8))
+	LampKit.on(root, Vector3(0.09, 0.02, 2.4), Vector3(cx + 0.14, 2.085, 12.78), Color("ffb060"), 2.0, {"each": 0.8, "throw": 0.0, "high": 0.04})
 	for z in [11.52, 14.04]:
 		RoomDressing._box(root, Vector3(0.04, 1.2, 0.04), Vector3(cx + 0.14, 1.53, z), steel)
 	_line(root, info, pivot, steel, dark)
@@ -417,21 +417,29 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 		RoomDressing._box(root, Vector3(0.34, HATCH_Y.y - HATCH_Y.x + 0.1, 0.12), Vector3(X.y, (HATCH_Y.x + HATCH_Y.y) / 2.0, z), frame)
 	RoomDressing._box(root, Vector3(0.34, 0.12, z1 - z0 + 0.2), Vector3(X.y, HATCH_Y.y + 0.02, zm), frame)
 	ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(X.y - 0.03, HATCH_Y.y + 0.08, z0), Vector3(X.y - 0.03, HATCH_Y.y + 0.08, z1), Vector3.LEFT, "mess", H - HATCH_Y.y - 0.08, 1.0, 2.0)
-	# The menu: two columns, measured to stay inside the board.
-	RoomDressing._box(root, Vector3(0.06, 0.46, 2.5), Vector3(X.y - 0.09, H - 0.40, zm), dark)
-	for row in [["TODAY", "ration stew", 0.1], ["TOMORROW", "ration stew", -0.1]]:
-		for col in 2:
-			var word := Label3D.new()
-			word.text = row[col]
-			word.font_size = 52
-			word.pixel_size = 0.0028
-			word.outline_size = 0
-			word.modulate = Color(1.0, 0.8, 0.5) if col == 0 else Color(1.0, 0.92, 0.78)
-			word.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			# (you face +x here, so its left end is toward -z)
-			word.position = Vector3(X.y - 0.125, H - 0.40 + float(row[2]), zm + (-1.1 if col == 0 else 0.12))
-			word.rotation.y = -PI / 2.0
-			root.add_child(word)
+	# The menu: a letter board in a steel frame, a lamp over it.
+	var menu := Node3D.new()
+	menu.name = "Menu"
+	menu.transform = Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(X.y - 0.075, H - 0.40, zm))
+	root.add_child(menu)
+	RoomDressing._box(menu, Vector3(2.44, 0.45, 0.03), Vector3(0, 0, 0.005), dark)
+	for e in [[Vector3(2.54, 0.036, 0.05), Vector3(0, 0.235, 0.02)], [Vector3(2.54, 0.036, 0.05), Vector3(0, -0.235, 0.02)], [Vector3(0.036, 0.50, 0.05), Vector3(1.255, 0, 0.02)], [Vector3(0.036, 0.50, 0.05), Vector3(-1.255, 0, 0.02)]]:
+		RoomDressing._box(menu, e[0], e[1], steel)
+	var face := MeshInstance3D.new()
+	face.mesh = RangeKit.quad(Vector2(2.48, 0.465), Rect2(0, 0, 1, 1))
+	var board := StandardMaterial3D.new()
+	board.albedo_texture = load(ShipKit.SKIN + "menu_board.jpg")
+	board.normal_enabled = true
+	board.normal_texture = load(ShipKit.SKIN + "menu_board_n.jpg")
+	board.roughness = 0.62
+	face.material_override = board
+	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	face.position.z = 0.022
+	menu.add_child(face)
+	for x in [-0.62, 0.62]:
+		RoomDressing._box(menu, Vector3(0.02, 0.02, 0.20), Vector3(x, 0.275, 0.10), steel)
+	LampKit.put(menu, Transform3D(Basis(Vector3.RIGHT, PI * 0.72), Vector3(0, 0.285, 0.21)), LampKit.tube(Vector2(1.7, 0.035), Color("ffdca8"), 1.7, {"throw": 0.0, "bars": 0.0}))
+	ShipKit.spot(menu, Vector3(0, 0.55, 0.75), Vector3(0, -0.05, 0), Color("ffdca8"), 2.2, 62.0, 2.4)
 	ShipKit.lamp(root, Vector3(X.y + 0.35, 2.0, zm), Color("ffcf98"), 2.0, 4.4, false)
 	ShipKit.lamp(root, Vector3(cx - 0.2, 1.5, 12.8), Color("ffb060"), 0.7, 2.2, false)
 
@@ -605,7 +613,7 @@ static func _line(root: Node3D, info: Dictionary, pivot: Node3D, steel: Material
 	RoomDressing._box(root, Vector3(0.02, 0.24, 0.44), end + Vector3(0.17, 0.115, 0), steel)
 	RoomDressing._box(root, Vector3(0.32, 0.23, 0.02), end + Vector3(0, 0.115, 0.2), dark)
 	RoomDressing._box(root, Vector3(0.32, 0.09, 0.012), end + Vector3(0, 0.18, -0.2), Models.mat(Color("15171b"), 0.0, 0.9))
-	RoomDressing._box(root, Vector3(0.3, 0.012, 0.012), end + Vector3(0, 0.25, -0.215), RoomDressing._emit(Color("ffb060"), 1.2))
+	LampKit.on(root, Vector3(0.3, 0.014, 0.012), end + Vector3(0, 0.25, -0.215), Color("ffb060"), 1.4, {"out": Vector3.FORWARD, "throw": 0.08})
 	var here := func(p: Vector3) -> Vector3: return RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, p)).origin
 	var put := func(x: Transform3D) -> Transform3D: return RoomDressing._xf(pivot, x)
 	var stand := func(z: float, what: String) -> Dictionary:

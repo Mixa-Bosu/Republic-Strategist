@@ -123,7 +123,7 @@ static func _cabinet(h: RangeKit.Heap, at: Transform3D) -> void:
 			_put(h, at, Vector3(0.36, 0.014, 0.012), Vector3(s * 0.315, -0.30 - k * 0.032, 0.172), RangeRoom.BLACK, Basis(Vector3.RIGHT, 0.5))
 	h.add(ShipKit.box(Vector3(0.20, 0.11, 0.004)), at * Transform3D(Basis.IDENTITY, Vector3(-0.315, 0.26, 0.171)), HangarBay.hazard(), false)
 	for k in 3:
-		h.add(ShipKit.box(Vector3(0.026, 0.026, 0.010)), at * Transform3D(Basis.IDENTITY, Vector3(0.22 + k * 0.07, 0.36, 0.171)), RoomDressing._emit([Color("66ff9a"), Color("66ff9a"), Color("ffb04a")][k], 1.3), false)
+		LampKit.strip(h, at, Vector3(0.026, 0.026, 0.010), Vector3(0.22 + k * 0.07, 0.36, 0.171), [Color("66ff9a"), Color("66ff9a"), Color("ffb04a")][k], 1.5, {"out": Vector3.BACK, "throw": 0.05})
 	for dx in [-0.42, -0.34, 0.40]:
 		RangeRoom.rod(h, at * Vector3(dx, 0.55, 0.07), at * Vector3(dx, 0.80, 0.07), 0.020, RangeRoom.m(RangeRoom.TRIM))
 
@@ -145,7 +145,7 @@ static func _hatch(h: RangeKit.Heap, at: Transform3D) -> void:
 		var a := TAU * k / 3.0 + 0.4
 		RangeRoom.rod(h, up * (hub + Vector3(0, 0, 0.20)), up * (hub + Vector3(cos(a) * 0.19, sin(a) * 0.19, 0.20)), 0.011, RangeRoom.m(RangeRoom.STEEL), 8)
 	RangeRoom.rod(h, up * (hub + Vector3(0, 0, 0.10)), up * (hub + Vector3(0, 0, 0.215)), 0.030, RangeRoom.m(RangeRoom.STEEL), 12)
-	h.add(ShipKit.box(Vector3(0.30, 0.05, 0.05)), up * Transform3D(Basis.IDENTITY, Vector3(0, 2.24, 0.12)), RoomDressing._emit(Color("ff6a3c"), 0.9), false)
+	LampKit.strip(h, up, Vector3(0.30, 0.05, 0.05), Vector3(0, 2.24, 0.12), Color("ff6a3c"), 1.2, {"out": Vector3.BACK})
 
 
 ## An air vent: slats in a frame.

@@ -20,7 +20,7 @@ var _link_word: Label
 var _badge: PanelContainer
 var _badge_n: Label
 var _why: Label
-var _free: Label          # "Mouse free", only while it is
+var _free: PanelContainer # how you go on walking, only while the mouse is free
 var _waits := 0           # how many things wait for you on the comlink
 var _new_till := 0        # till when the newest is shown at the table, too (ticks)
 var lesson: WalkLesson    # Minks shows you round, once per campaign
@@ -121,14 +121,21 @@ func _ready() -> void:
 	_why.add_theme_font_override("font", UITheme.font(600))
 	_inked(_why)
 	add_child(_why)
-	_free = UITheme.label("Mouse free. Right-click: walk", 15, UITheme.GOLD)
-	_free.anchor_right = 1
+	_free = PanelContainer.new()
+	_free.add_theme_stylebox_override("panel", UITheme.frame(UITheme.PANEL, UITheme.LINE, 11))
+	_free.anchor_left = 0.5
+	_free.anchor_right = 0.5
 	_free.anchor_top = 1
 	_free.anchor_bottom = 1
-	_free.offset_top = -50
 	_free.offset_bottom = -26
-	_free.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_free.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_free.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_free)
+	var frow := HBoxContainer.new()
+	frow.add_theme_constant_override("separation", 10)
+	_free.add_child(frow)
+	frow.add_child(UITheme.key_cap("Right-click"))
+	frow.add_child(UITheme.label("Walk", 18))
 	lesson = WalkLesson.new()
 	add_child(lesson)
 	for n in find_children("*", "Control", true, false):

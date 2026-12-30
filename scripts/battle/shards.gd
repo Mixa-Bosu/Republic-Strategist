@@ -235,6 +235,8 @@ static func _raw(n: Node3D, meshes: Array[MeshInstance3D]) -> Dictionary:
 		var mesh := meshes[k].mesh
 		var x := Transform3D(Basis.from_scale(n.scale), Vector3.ZERO) * _place_in(n, meshes[k])
 		for s in mesh.get_surface_count():
+			if LampKit.melts(meshes[k].get_active_material(s)):
+				continue           # (the lamps and keys on it go out: no piece has light of its own)
 			var a := mesh.surface_get_arrays(s)
 			var many: int = (a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else a[Mesh.ARRAY_VERTEX]).size()
 			out.surfaces.append([a, RenderingServer.mesh_get_surface(mesh.get_rid(), s).get("lods", []) if many > int(out.most) else [], x])

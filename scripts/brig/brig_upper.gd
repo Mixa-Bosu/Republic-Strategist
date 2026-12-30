@@ -127,13 +127,17 @@ static func build(root: Node3D, mid: Vector3) -> void:
 	g.add(_ring(r + 0.02, R + 0.25, UP - 0.012, 1.0), T, BrigKit.m(Color("2c323a")))
 	g.add(_ring(r + 0.06, R + 0.1, UP - 0.20, -1.0), T, BrigKit.m(BrigKit.TRIM))
 	g.add(BrigKit.arc([Vector2((r + 0.06) * k, UP - 0.20), Vector2(r * k, UP - 0.14), Vector2(r * k, UP + 0.05), Vector2((r + 0.06) * k, UP + 0.05), Vector2((r + 0.06) * k, UP - 0.012)], 22.5, 382.5, 8, true), T, BrigKit.m(BrigKit.TRIM))
-	g.add(BrigKit.arc([Vector2((r - 0.003) * k, UP - 0.115), Vector2((r - 0.003) * k, UP - 0.09)], 22.5, 382.5, 8, true), T, RoomDressing._emit(BrigKit.COOL, 1.2), false)
 	g.add(BrigKit.arc([Vector2((r - 0.003) * k, UP - 0.07), Vector2((r - 0.003) * k, UP + 0.0)], 22.5, 382.5, 8, true), T, BrigKit.m(BrigKit.RED), false)
 	g.add(BrigKit.arc([Vector2((RAIL + 0.20) * k, UP + 0.008), Vector2((RAIL + 0.13) * k, UP + 0.008)], 22.5, 382.5, 8, true), T, BrigKit.m(BrigKit.AMBER), false)
 	for i in 8:
 		var a := BrigRoom.out(22.5 + i * 45.0, RAIL * k, UP).origin - BrigRoom.MID
 		var b := BrigRoom.out(67.5 + i * 45.0, RAIL * k, UP).origin - BrigRoom.MID
 		rail(g, T, a, b, i == 0)
+	for i in 8:
+		var e0 := BrigRoom.out(22.5 + i * 45.0, r * k, UP - 0.105).origin - BrigRoom.MID
+		var e1 := BrigRoom.out(67.5 + i * 45.0, r * k, UP - 0.105).origin - BrigRoom.MID
+		var in_ := -((e0 + e1) * Vector3(1, 0, 1)).normalized()
+		LampKit.edge(g, T, e0.lerp(e1, 0.02), e0.lerp(e1, 0.98), in_, BrigKit.COOL, 1.2, {"wide": 0.022, "throw": 0.0})
 	_put(g, root, "Gallery")
 	var s := RangeKit.Heap.new([])
 	for i in 8:
@@ -203,7 +207,7 @@ static func _stairs(root: Node3D, T: Transform3D) -> void:
 		var low := 0.0 if i < 3 else y - 0.44
 		BrigKit.box(h, T, Vector3(x1 - x0, y - low, TREAD + 0.02), Vector3(xm, (y + low) / 2.0, z), BrigKit.PLATE)
 		BrigKit.box(h, T, Vector3(x1 - x0 - 0.02, 0.014, 0.045), Vector3(xm, y + 0.002, z + TREAD / 2.0 - 0.02), BrigKit.AMBER, Basis.IDENTITY, false)
-		BrigKit.lit(h, T, Vector3(x1 - x0 - 0.30, 0.018, 0.012), Vector3(xm, y - 0.05, z + TREAD / 2.0 + 0.012), BrigKit.COOL, 0.75)
+		BrigKit.lit(h, T, Vector3(x1 - x0 - 0.30, 0.018, 0.012), Vector3(xm, y - 0.05, z + TREAD / 2.0 + 0.012), BrigKit.COOL, 0.8, Basis.IDENTITY, {"out": Vector3.BACK, "throw": 0.0})
 	# what closes them in: under the gallery to its floor, further back up to the ceiling
 	var wall := func(a: Vector2, b: Vector2, y0: float, y1: float) -> void:
 		var d := b - a
@@ -238,14 +242,14 @@ static func _stairs(root: Node3D, T: Transform3D) -> void:
 			var z := LOW - (i * 4 + 3.5) * TREAD
 			var y := (i * 4 + 4) * RISE + 0.24
 			BrigKit.box(h, T, Vector3(0.03, 0.15, 0.30), Vector3(wx + s * 0.004, y, z), BrigKit.BLACK, Basis.IDENTITY, false)
-			BrigKit.lit(h, T, Vector3(0.03, 0.05, 0.22), Vector3(wx + s * 0.010, y - 0.02, z), BrigKit.COOL, 1.4)
+			BrigKit.lit(h, T, Vector3(0.03, 0.05, 0.22), Vector3(wx + s * 0.014, y - 0.02, z), BrigKit.COOL, 1.4, Basis.IDENTITY, {"out": Vector3(s, 0, 0)})
 	var tilt := Basis(Vector3.RIGHT, atan2(RISE, TREAD))
 	var run := Vector2(LOW - HIGH, UP).length()
 	for s in [-1.0, 1.0]:
 		var wx: float = xm + s * ((x1 - x0) / 2.0 - 0.02)
 		var at := Vector3(wx, UP / 2.0 + 1.05, (LOW + HIGH) / 2.0 - 0.25)
 		BrigKit.box(h, T, Vector3(0.05, 0.05, run - 1.1), at, BrigKit.TRIM, tilt)
-		BrigKit.lit(h, T, Vector3(0.03, 0.02, run - 1.2), at - Vector3(0, 0.04, 0), BrigKit.COOL, 1.1, tilt)
+		BrigKit.lit(h, T, Vector3(0.03, 0.02, run - 1.2), at - Vector3(0, 0.04, 0), BrigKit.COOL, 1.2, tilt, {"out": Vector3.DOWN, "throw": 0.0})
 	# the doorway in the corner
 	var gate := Vector2(1.75, -5.2)
 	var cell := Vector2(2.64, -4.72)
@@ -257,7 +261,7 @@ static func _stairs(root: Node3D, T: Transform3D) -> void:
 	BrigKit.lit(h, head, Vector3(d.length() - 0.20, 0.03, 0.10), Vector3(0, 2.52, -0.02), BrigKit.COOL, 1.5)
 	for s in [-1.0, 1.0]:
 		BrigKit.box(h, head, Vector3(0.16, 2.62, 0.36), Vector3(s * (d.length() / 2.0 + 0.05), 1.31, -0.06), BrigKit.TRIM)
-		BrigKit.lit(h, head, Vector3(0.03, 1.9, 0.02), Vector3(s * (d.length() / 2.0 + 0.06), 1.35, 0.13), BrigKit.COOL, 1.2)
+		h.add(LampKit.upright(2.0, BrigKit.COOL, 1.4, {"bar": 0.09, "throw": 0.0, "screws": false}), head * Transform3D(Basis.IDENTITY, Vector3(s * (d.length() / 2.0 + 0.05), 1.35, 0.122)), null, false)
 	# up there: the floor at their head, the ceiling, a rail round the opening
 	var flat := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
 	var plate := func(pts: Array, y: float, thick: float, col: Color) -> void:
@@ -268,8 +272,7 @@ static func _stairs(root: Node3D, T: Transform3D) -> void:
 	for z in [-7.0, -7.75, -8.5]:
 		BrigKit.box(h, T, Vector3(SIDE_X - x0, 0.18, 0.14), Vector3((SIDE_X + x0) / 2.0, FOOT - 0.06, z), BrigKit.TRIM)
 	for e in [Vector2(xm, -7.4), Vector2(3.62, -7.4), Vector2(3.1, -8.95)]:
-		BrigKit.box(h, T, Vector3(0.95, 0.06, 0.42), Vector3(e.x, FOOT - 0.02, e.y), BrigKit.BLACK, Basis.IDENTITY, false)
-		BrigKit.lit(h, T, Vector3(0.80, 0.03, 0.26), Vector3(e.x, FOOT - 0.055, e.y), BrigKit.COOL, 1.35)
+		BrigKit.lit(h, T, Vector3(0.80, 0.03, 0.28), Vector3(e.x, FOOT - 0.045, e.y), BrigKit.COOL, 1.4)
 	var rx := x1 + 0.03
 	rail(h, T, Vector3(rx, UP, OVER + 0.05), Vector3(rx, UP, HIGH))
 	rail(h, T, Vector3(x0 - 0.03, UP, OVER + 0.05), Vector3(rx, UP, OVER + 0.05))

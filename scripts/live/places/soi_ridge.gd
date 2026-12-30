@@ -268,7 +268,7 @@ func _fortress() -> void:
 	c.position = FAR
 	add_child(c)
 	var k := CompoundKit.Kit.new()
-	var glow := Color("ffab58")
+	var glow := CompoundKit.AMBER
 	var h := 8.0
 	var hx := 58.0
 	var hz := 38.0
@@ -296,7 +296,6 @@ func _fortress() -> void:
 
 func _block(k: CompoundKit.Kit, at: Vector3, s: Vector3) -> void:
 	var trim := steel("trim")
-	var lit := CompoundKit._lamp(Color("ffb066"), 1.5)
 	var x := s.x * 0.5
 	var z := s.z * 0.5
 	facade(k, Vector2(at.x - x, at.z + z), Vector2(at.x + x, at.z + z), s.y, 0.6, 0.0, false)
@@ -305,7 +304,7 @@ func _block(k: CompoundKit.Kit, at: Vector3, s: Vector3) -> void:
 	facade(k, Vector2(at.x + x, at.z - z), Vector2(at.x + x, at.z + z), s.y, 0.6, 0.0, false)
 	k.box(trim, at + Vector3(0, s.y + 0.1, 0), Vector3(s.x + 0.6, 0.5, s.z + 0.6), 0.8)
 	for i in int(s.x / 5.0):
-		k.box(lit, at + Vector3(-x + 2.6 + i * 5.0, s.y * 0.62, z + 0.36), Vector3(2.0, 0.8, 0.06))
+		k.lamp(CompoundKit.WINDOW, at + Vector3(-x + 2.6 + i * 5.0, s.y * 0.62, z + 0.36), Vector3(2.0, 0.8, 0.06), Vector3.BACK, 1.0, {"bars": 0.7, "throw": 0.0})
 
 
 ## Their command hub: in pieces, so that it can go piece by piece.

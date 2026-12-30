@@ -296,7 +296,7 @@ func _stairs() -> void:
 	var long := r.size.x * CELL
 	var deep := r.size.y * CELL
 	var top := STEPS * STEP.y
-	VetKit.words(v._scenery, "OFFICE", up.position + Vector3(long * 0.62, 1.05, deep * 0.5 + 0.012), 0, 0.0062, Color("9ab4d8"), 96, 1.0)
+	SignKit.paint(v._scenery, "OFFICE", up.position + Vector3(long * 0.62, 1.05, deep * 0.5 + 0.012), 0, 0.417, Color("9ab4d8"))
 	# his light, down over the steps
 	var l := ShipKit.spot(v._scenery, up.position + Vector3(long + 1.5, 5.6, 0), up.position + Vector3(0.6, 0.0, 0), ColdRooms.COLD, 5.0, 24, 14.0, true)
 	l.spot_attenuation = 0.4

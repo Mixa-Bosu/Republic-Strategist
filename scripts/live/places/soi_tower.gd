@@ -468,7 +468,7 @@ func _gantry() -> void:
 	for i in 4:
 		box(Vector3(0.30, 0.012, 0.16), Vector3(GAP.x + 0.26 + i * 0.4, DECK + 0.008, OUT - 0.16), hazard(), top)
 	for s in [-1.0, 1.0]:
-		var l := box(Vector3(0.09, 0.07, 0.16), Vector3(x + s * (w * 0.5 - 0.06), DECK + 0.035, OUT - 0.3), Models.glow(Color("ffab58"), 2.4), top)
+		var l := shiny(Vector3(0.07, 0.03, 0.16), Vector3(x + s * (w * 0.5 - 0.06), DECK + 0.03, OUT - 0.3), Vector3.UP, Color("ffc27c"), 2.2, top)
 		l.name = "Lamp"
 	# (nobody walks off it)
 	solids_deck.add(Vector3(x, DECK + 0.5, OUT + 0.08), Vector3(w + 0.4, 1.0, 0.16), 0.0, "edge", true, false)

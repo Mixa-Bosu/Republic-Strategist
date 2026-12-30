@@ -427,9 +427,9 @@ func _front() -> void:
 	var plate := _group()
 	block(plate, Vector3(1.10, 1.62, 0.06), Vector3(4.12, 3.72, -0.17), mat("dark"), 0.02)
 	_done(plate)
-	_on(VetKit.words(p, "9", Vector3(4.12, 3.90, -0.204), 180, 0.0066, Color("7f9cc4"), 160, 0.55))
-	_on(VetKit.words(p, "LOADING", Vector3(4.12, 3.15, -0.204), 180, 0.0028, Color("7f9cc4"), 72, 0.5))
-	_on(VetKit.words(p, "COLD STORE NINE", Vector3(0, door.y + 0.56, -OUT - 0.115), 180, 0.0019, Color("8fa8c8"), 72, 0.55))
+	_painted(SignKit.paint(p, "9", Vector3(4.12, 3.90, -0.204), 180, 0.739, Color("7f9cc4")))
+	_painted(SignKit.paint(p, "LOADING", Vector3(4.12, 3.15, -0.204), 180, 0.141, Color("7f9cc4")))
+	_painted(SignKit.paint(p, "COLD STORE NINE", Vector3(0, door.y + 0.56, -OUT - 0.115), 180, 0.096, Color("8fa8c8")))
 	_keys()
 
 
@@ -454,6 +454,11 @@ func _keys() -> void:
 	for i in 12:
 		ColdRooms.quiet(VetKit.box(keys, Vector3(0.040, 0.026, 0.012), at + Vector3((i % 4 - 1.5) * 0.052, 0.07 - (i / 4) * 0.042, -0.072), lit))
 	_done(keys, false)
+
+
+func _painted(n: Node3D) -> void:
+	for w: VisualInstance3D in n.find_children("*", "VisualInstance3D", true, false):
+		w.layers = LAYER
 
 
 func _on(n: VisualInstance3D) -> VisualInstance3D:

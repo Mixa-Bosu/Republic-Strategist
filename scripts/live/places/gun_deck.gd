@@ -67,7 +67,7 @@ var _kick := -1.0
 var _bolts: Array = []                  # [node, seconds]
 var _flash: OmniLight3D
 var _fields: Array[ShaderMaterial] = []
-var _board: ShaderMaterial               # the row of lamps over each port: the shields
+var _board: Array                        # the row of lamps over each port: the shields
 var _shield := 1.0                      # how much of them there is
 var _shield_how := "on"
 var _shield_t := 0.0
@@ -245,8 +245,8 @@ func _shut(h: Bridge.Heap, at: Vector3, on: float, dark: Material, rib: Material
 	h.box(Vector3(1.5, 0.07, 0.03), at + Vector3(0, 2.56, 0.24 * on), hazard(0.18))
 	h.box(Vector3(0.26, 0.14, 0.09), at + Vector3(0, 1.16, 0.16 * on), dark)
 	h.box(Vector3(0.24, 0.36, 0.08), at + Vector3(1.42, 1.32, 0.05 * on), dark)
-	shiny(Vector3(0.15, 0.09, 0.012), at + Vector3(1.42, 1.41, 0.095 * on), Color(1.0, 0.36, 0.18), 1.3)
-	shiny(Vector3(0.3, 0.035, 0.02), at + Vector3(0, 2.68, 0.245 * on), Color(1.0, 0.36, 0.18), 1.5)
+	shiny(Vector3(0.15, 0.09, 0.012), at + Vector3(1.42, 1.41, 0.095 * on), Vector3(0, 0, on), Color(1.0, 0.36, 0.18), 1.5)
+	shiny(Vector3(0.3, 0.035, 0.02), at + Vector3(0, 2.68, 0.245 * on), Vector3(0, 0, on), Color(1.0, 0.36, 0.18), 1.7)
 
 
 ## The field over a gun port, and the row of lamps that says it's there.
@@ -262,10 +262,10 @@ func _port(z: float) -> void:
 	n.material_override = m
 	add_child(n)
 	_fields.append(m)
-	if _board == null:
-		_board = CineKit.shader_mat(PANE, {"glow": Vector3(0.25, 0.6, 1.0), "power": 1.2})
+	if _board.is_empty():
+		_board = own_paint(Vector3(0.25, 0.6, 1.0), 1.0)
 	for k in 7:
-		box(Vector3(0.05, 0.09, 0.26), Vector3(OUT + 0.02, PORT[2] + 0.17, z - 1.2 + k * 0.4), _board)
+		own_lamp(Vector3(0.05, 0.075, 0.28), Vector3(OUT + 0.02, PORT[2] + 0.17, z - 1.2 + k * 0.4), Vector3.RIGHT, _board)
 
 
 # ---------------------------------------------------------------- the guns
@@ -535,12 +535,12 @@ func _lights() -> void:
 	for e in [[-6.4, 0], [-2.1, 1], [2.3, 2], [6.6, 0]]:
 		var at := Vector3(1.7, HIGH - 0.42, e[0])
 		lamp_pair(at, 3.4 if not later else 5.2, 2.6, e[1], Color("ff2614"), 7.4)     # (white armour burns out under more)
-		box(Vector3(1.3, 0.07, 0.3), at + Vector3(0, 0.12, 0), panes[e[1]])
+		grid_lamp(Vector3(1.24, 0.07, 0.24), at + Vector3(0, 0.12, 0), Vector3.DOWN, e[1], 1.5, null, {"throw": 0.0})
 		box(Vector3(1.4, 0.1, 0.4), at + Vector3(0, 0.19, 0), worn(Color("262c34"), 1.2, 0.6, 0.5, 0.4, 0.0))
 	for z in [-7.3, -4.6, -1.2]:
 		var at := Vector3(5.9, HALL - 0.2, z)
 		lamp_pair(at, 3.0, 1.9, 1, Color("ff2614"), 5.0, z == -4.6)
-		box(Vector3(0.9, 0.05, 0.2), at + Vector3(0, 0.06, 0), panes[1])
+		grid_lamp(Vector3(0.9, 0.05, 0.2), at + Vector3(0, 0.06, 0), Vector3.DOWN, 1)
 	_flash = ShipKit.lamp(self, Vector3(OUT - 1.0, BORE + 0.3, 0), Color("7fb6ff"), 0.0, 9.0, false)
 	_flash.visible = false
 	_glow = ShipKit.lamp(self, Vector3(OUT + 0.7, 2.4, 0), Color("4a9cff"), 1.1, 5.0, false)
@@ -549,7 +549,7 @@ func _lights() -> void:
 		var l := ShipKit.spot(self, Vector3(1.6, 0.35, 1.9), Vector3(-1.9, 1.5, -0.4), Color("ffd9a6"), 5.5, 44.0, 9.0, true)
 		l.light_specular = 0.4
 		box(Vector3(0.16, 0.22, 0.26), Vector3(1.68, 0.3, 1.96), worn(Color("b8841e"), 0.6, 0.7, 0.6, 0.2, 0.0), null, Vector3(0, -30, 14))
-		box(Vector3(0.02, 0.15, 0.19), Vector3(1.585, 0.32, 1.92), CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.86, 0.62), "power": 2.4}), null, Vector3(0, -30, 14))
+		shiny(Vector3(0.02, 0.16, 0.20), Vector3(1.585, 0.32, 1.92), Vector3.LEFT, Color("fff0d2"), 2.4, null, {"throw": 0.0}).rotation_degrees = Vector3(0, -30, 14)
 
 
 func _flick(group: int) -> float:
@@ -999,7 +999,7 @@ func _shields(delta: float) -> void:
 	var out := Vector3(1.0, 0.16, 0.08) * (1.1 if fmod(t, 0.7) < 0.4 else 0.25)
 	if later:
 		out = Vector3(0.05, 0.06, 0.07)
-	_board.set_shader_parameter("glow", out.lerp(blue, _shield))
+	paint_glow(_board, out.lerp(blue, _shield))
 
 
 ## The other ship keeps shooting, somewhere out there.

@@ -158,12 +158,11 @@ func _breach(k: CompoundKit.Kit) -> void:
 func _gate(k: CompoundKit.Kit) -> void:
 	var trim := steel("trim")
 	var dark := Models.mat(Color("22252a"), 0.3, 0.7)
-	var lamp := CompoundKit._lamp(Color("ff4a2e"), 1.2)
 	var c := Vector3(GATE, 0, SOUTH)
 	k.level(0.0, HIGH + 1.0)
 	for s in [-1.0, 1.0]:
 		k.post(c + Vector3(s * (GATE_WIDE * 0.5 + 0.3), 0, 0), [[0.7, 0.95, 0.0, trim, 0.6, 0.0], [0.7, 0.95, 0.5, trim, 1.0, 0.0], [0.55, 0.8, 0.7, steel("wall"), 0.0, 0.0], [0.5, 0.72, HIGH + 0.2, trim, 0.6, 0.0], [0.58, 0.8, HIGH + 0.3, trim, 1.0, 0.0], [0.58, 0.8, HIGH + 0.9, trim, 0.0, 0.0]], 0.12)
-		k.box(lamp, c + Vector3(s * (GATE_WIDE * 0.5 + 0.3), 2.6, 0.82), Vector3(0.12, 1.3, 0.06))
+		k.bars(Color("ff4a2e"), c + Vector3(s * (GATE_WIDE * 0.5 + 0.3), 2.6, 0.778), Vector3.BACK, 1.5, 1.5, {"bar": 0.3, "edge": Vector2(0.4, 1.2)})
 	k.box(trim, c + Vector3(0, HIGH + 0.45, 0), Vector3(GATE_WIDE + 0.4, 0.8, 1.3), 0.15)
 	# Two leaves, ribbed, hazard stripes at the foot.
 	for s in [-1.0, 1.0]:
@@ -296,7 +295,7 @@ func _hall() -> void:
 		k.box(trim, c + Vector3(0, DOOR_HIGH + 0.12, 0), Vector3(DOOR_WIDE + 0.6, 0.34, 0.8), 0.35)
 		for s in [-1.0, 1.0]:
 			k.box(trim, c + Vector3(s * (half + 0.12), DOOR_HIGH * 0.5, 0), Vector3(0.3, DOOR_HIGH, 0.72), 0.25)
-		k.box(CompoundKit._lamp(Color("ff4a2e"), 1.2), c + Vector3(0, DOOR_HIGH + 0.14, e[2] * 0.42), Vector3(1.4, 0.07, 0.03))
+		k.lamp(Color("ff4a2e"), c + Vector3(0, DOOR_HIGH + 0.14, e[2] * 0.42), Vector3(1.4, 0.07, 0.03), Vector3(0, 0, e[2]), 1.5, {"edge": Vector2(1.2, 0.15)})
 		solids.add(c + Vector3(0, (h + DOOR_HIGH) * 0.5, 0), Vector3(DOOR_WIDE, h - DOOR_HIGH, 0.5), 0.0, "wall", false)
 	# The floor in plates (each small enough for its lamps), the roof and its beams.
 	k.commit(self)
@@ -330,8 +329,7 @@ func _hall() -> void:
 	for e in [[-7.4, -4.9, 0], [0.0, -4.9, 1], [7.4, -4.9, 0], [-7.4, -9.1, 1], [0.0, -9.1, 0], [7.4, -9.1, 1], [-6.0, -15.6, 0], [4.0, -13.2, 1]]:
 		var l := ShipKit.lamp(self, Vector3(e[0], 3.9, e[1]), Color("ff7a50"), 1.7, 7.5, false)
 		hall_lamps.append(l)
-		var g := box(Vector3(1.5, 0.07, 0.16), Vector3(e[0], 4.62, e[1]), Models.glow(Color("ff8a5c"), 1.0))
-		hall_lamps.append(g)
+		shiny(Vector3(1.5, 0.07, 0.14), Vector3(e[0], 4.62, e[1]), Vector3.DOWN, Color("ffb08a"), 1.5, null, {"throw": 0.0, "bars": 0.5, "high": 0.05})
 	thing("cabinets/CabinetWide", -9.9, 0.4, 0.0, 1.1, 1.0, Color("9aa4b0"))
 	thing("full_generator", 9.0, 0.2, 0.0, 0.85, 1.0, Color("9aa4b0"))
 
@@ -406,7 +404,7 @@ func _sides() -> void:
 		thing(e[0], e[1], e[2], e[3], e[4], 0.8, ice)
 	for s in [-1.0, 1.0]:
 		lamp_at(Vector3(s * 11.6, 3.9, -6.0), Color("ffd09c"), 2.8, 7.5, 3.4)
-		box(Vector3(0.2, 0.2, 0.5), Vector3(s * 11.35, 3.95, -6.0), Models.glow(Color("ffd09a"), 1.4))
+		shiny(Vector3(0.12, 0.14, 0.5), Vector3(s * 11.37, 3.95, -6.0), Vector3(s, 0, 0), Color("ffdcb0"), 1.8, null, {"bars": 0.17, "high": 0.07})
 
 
 # ================================================================ the yard of the tower
@@ -416,7 +414,6 @@ func _tower_yard() -> void:
 	var k := CompoundKit.Kit.new()
 	var trim := steel("trim")
 	var dark := Models.mat(Color("22252a"), 0.3, 0.7)
-	var glow := CompoundKit._lamp(Color("ffb066"), 1.3)
 	# Their command hub.
 	var h := 6.6
 	var x := HUB.x
@@ -428,8 +425,7 @@ func _tower_yard() -> void:
 	k.box(steel("wall"), Vector3(x - 0.8, h + 1.2, -36.0), Vector3(6.0, 2.2, 7.0))
 	k.box(trim, Vector3(x - 0.8, h + 2.4, -36.0), Vector3(6.4, 0.24, 7.4), 0.9)
 	for i in 5:
-		k.box(glow, Vector3(x + 5.98, 3.9, -27.4 - i * 2.9), Vector3(0.03, 0.55, 1.7))
-		k.box(dark, Vector3(x + 5.98, 3.9, -27.4 - i * 2.9), Vector3(0.05, 0.62, 0.06))
+		k.lamp(CompoundKit.WINDOW, Vector3(x + 6.0, 3.9, -27.4 - i * 2.9), Vector3(0.03, 0.55, 1.7), Vector3.RIGHT, 0.9, {"bars": 0.6, "throw": 0.0})
 	k.box(trim, Vector3(x + 6.1, 2.9, -33.6), Vector3(0.9, 0.16, 3.0), 1.0)
 	k.box(dark, Vector3(x + 5.96, 1.3, -33.6), Vector3(0.12, 2.6, 2.0))
 	solids.add(Vector3(x, h * 0.5, -33.5), Vector3(11.6, h, 17.2), 0.0, "hub")
@@ -498,9 +494,8 @@ func tick(delta: float) -> void:
 	if absf(hall_red - _hall_was) > 0.01:
 		_hall_was = hall_red
 		for l in hall_lamps:
-			if l is OmniLight3D:
-				l.light_color = Color("ff7a50").lerp(Color("ff1e10"), hall_red)
-				l.light_energy = lerpf(1.7, 3.4, hall_red)
+			l.light_color = Color("ff7a50").lerp(Color("ff1e10"), hall_red)
+			l.light_energy = lerpf(1.7, 3.4, hall_red)
 	var on_ := fposmod(t, 1.8) < 0.9
 	for l in _tower_lamps:
 		(l as Node3D).visible = on_

@@ -194,8 +194,7 @@ var _curtain: ShaderMaterial
 var _sheet: MeshInstance3D
 var _sheet_mat: ShaderMaterial
 var _motes: CPUParticles3D
-var _glow: StandardMaterial3D
-var _glow_was: Color
+var _glow := []                    ## the paints of the lamps in the ring (LampKit.own)
 var _lamp: OmniLight3D
 var _lamp_was := []
 var _hum: AudioStreamPlayer3D
@@ -281,7 +280,6 @@ func _set_up() -> void:
 		_cart.set_meta("home", _cart.transform)
 	var ring := root.find_child("SwapRing", false, false)
 	_glow = ring.get_meta("glow")
-	_glow_was = _glow.albedo_color
 	_lamp = info.get("pad_lamp")
 	if _lamp != null:
 		_lamp_was = [_lamp.position, _lamp.light_color, _lamp.light_energy, _lamp.omni_range]
@@ -545,7 +543,7 @@ func finish() -> void:
 		n.scale = Vector3.ONE
 	if _hose != null:
 		_wind(1.0)
-	_glow.albedo_color = _glow_was
+	_ring_light(0.0, 0.0)
 	if _lamp != null:
 		_lamp.position = _lamp_was[0]
 		_lamp.light_color = _lamp_was[1]
@@ -560,6 +558,13 @@ func finish() -> void:
 
 static func _e(x: float, a: float, b: float) -> float:
 	return smoothstep(0.0, 1.0, clampf((x - a) / (b - a), 0.0, 1.0))
+
+
+## The lamps in the ring: how far up they are, and where in its beat.
+func _ring_light(on: float, beat: float) -> void:
+	for m: ShaderMaterial in _glow:
+		m.set_shader_parameter("tint", RoomDressing.BLUE.lerp(RoomScreens.HOLO, on))
+		m.set_shader_parameter("power", lerpf(0.8, 1.7 + 0.8 * beat, on))
 
 
 func _once(what: String, sound: String, db := 0.0, pitch := 1.0) -> void:
@@ -581,7 +586,7 @@ func _frame(delta: float) -> void:
 		# (it ticks while the pad is being cleared)
 		_beat = floori(clock / 1.1)
 		Sfx.play_from("target_ping", self, Vector3(0, 1.0, -2.3), -10.0, 0.0, 0.8)
-	_glow.albedo_color = _glow_was.lerp(RoomScreens.HOLO * (1.6 + 0.7 * beat), on)
+	_ring_light(on, beat)
 	_curtain.set_shader_parameter("power", on * (0.8 + 0.2 * beat))
 	_motes.emitting = t > 0.5 and t < end - REST - 1.0
 	if _hum != null:

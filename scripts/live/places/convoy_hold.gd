@@ -103,16 +103,15 @@ func _hold() -> void:
 	hall("Room_Big_Square", Vector3.ZERO, 0.0, Color("6d6a66"), 0)
 	hall("Hall_NoLight", Vector3(0, 0, 5.6), 0.0, Color("7b7468"), 1)
 	hall("Hall_End", Vector3(0, 0, 5.6 + M), 180.0, Color("7b7468"), 1)
-	for p in panes:
-		p.set_shader_parameter("glow", Vector3(1.0, 0.78, 0.5))
-		p.set_shader_parameter("power", 0.05)
+	for i in panes.size():
+		pane_glow(i, Vector3(1.0, 0.78, 0.5), 0.05)
 	ShipKit.deck(self, "Platform_Metal2", Vector2(-7.3, -12.3), Vector2(7.3, 3.0), 0.03, "engine_deck")
 	# the door: two leaves of it, till they're blown in
 	for e in ["Door_Small_Top", "Door_Small_Bottom"]:
 		_leaf.append(hall(e, Vector3(0, 0, 4.5 * K), 0.0, Color("7a7f86"), 1))
 	# (an edge of light round it)
 	for x in [-1.0, 1.0]:
-		_leaf.append(_quiet(box(Vector3(0.018, 3.3, 0.02), Vector3(x * 0.79, 1.75, 4.5 * K - 0.16), RoomDressing._emit(Color("ffb878"), 1.1))))
+		_leaf.append(shiny(Vector3(0.018, 3.3, 0.02), Vector3(x * 0.79, 1.75, 4.5 * K - 0.16), Vector3.FORWARD, Color("ffb878"), 1.3, null, {"each": 1.1}))
 	# the light out of the corridor, once there's a hole in the wall
 	_door_light = ShipKit.spot(self, Vector3(0.15, 2.9, 7.6), Vector3(0.05, 0.7, -2.4), HOT, 0.0, 30, 17, true)
 	_door_light.spot_attenuation = 0.35

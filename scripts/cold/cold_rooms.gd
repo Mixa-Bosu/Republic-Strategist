@@ -371,7 +371,7 @@ static func speaker(up: Node3D, at: Vector3, yaw: float, steel: Steel, size := 1
 		VetKit.box(n, Vector3(w, 0.010, 0.012), Vector3(-0.10, y, 0.166), trim)
 	var glass := pane(Color("ff4a30"), 0.0)
 	quiet(VetKit.box(n, Vector3(0.055, 0.055, 0.016), Vector3(0.18, 0.09, 0.145), glass))
-	VetKit.words(n, "9", Vector3(0.18, -0.06, 0.142), 0, 0.0016, Color("8fa3bd"), 64, 0.8)
+	SignKit.paint(n, "9", Vector3(0.18, -0.06, 0.142), 0, 0.072, Color("8fa3bd"))
 	var l := OmniLight3D.new()
 	l.light_color = Color("ff5a3c")
 	l.light_energy = 0.0

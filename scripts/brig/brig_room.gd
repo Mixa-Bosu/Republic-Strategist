@@ -95,8 +95,17 @@ static func has(p: Vector3) -> bool:
 
 # ================================================================ the front, in the hangar
 
+## How many have the watch and how many are locked up, on the board by the door.
+static func tally(b: DotBoard, guards: int, held: int) -> void:
+	var cool := Color(0.62, 0.84, 1.0)
+	var few := guards < Brig.LEAST
+	var cells := "%d/%d" % [held, Brig.cells()]
+	b.write([["GUARDS", 9, 1, cool.darkened(0.25)], ["%d/%d" % [guards, Brig.LEAST] if few else str(guards), 20, 3, BrigKit.IDLE if few else cool],
+		["CELLS", 50, 1, cool.darkened(0.25)], [cells, 61, 3 if cells.length() < 4 else 2, cool]])
+
+
 ## Armour round the door, its lamps and its status board. info gets brig_front:
-## the paint of its lamps and the board's lines (BrigCells).
+## the paint of its lamps and the board (tally).
 static func front(root: Node3D, info: Dictionary) -> void:
 	var z := ShipDecks.HG_BACK - 0.16
 	var h := RangeKit.Heap.new([])
@@ -116,10 +125,7 @@ static func front(root: Node3D, info: Dictionary) -> void:
 		BrigKit.box(h, x, Vector3(1.10, 0.26, 0.42), Vector3(px, 4.98, -0.38), BrigKit.DARK)
 		BrigKit.box(h, x, Vector3(1.02, 0.52, 0.31), Vector3(px, 4.30, -0.41), BrigKit.RED)
 		BrigKit.box(h, x, Vector3(1.02, 0.10, 0.31), Vector3(px, 3.92, -0.41), BrigKit.RED)
-		BrigKit.box(h, x, Vector3(0.20, 2.5, 0.05), Vector3(px, 2.45, -0.56), BrigKit.BLACK)
-		BrigKit.lit(h, x, Vector3(0.07, 2.36, 0.03), Vector3(px, 2.45, -0.58), state)
-		for y in [1.18, 2.45, 3.72]:
-			BrigKit.box(h, x, Vector3(0.34, 0.10, 0.09), Vector3(px, y, -0.57), BrigKit.TRIM)
+		LampKit.add_own(h, x * Transform3D(Basis(Vector3.UP, PI), Vector3(px, 2.45, -0.55)), LampKit.upright(2.56, Color.WHITE, 1.3, {"edge": Vector2(0.48, 1.5)}), state.get_meta("lamp"))
 		RoomDressing._box(root, Vector3(1.0, 0.62, 0.05), x * Vector3(px, 0.68, -0.545), HangarBay.hazard())
 		# a lamp in its cage on the pier's head
 		BrigKit.box(h, x, Vector3(0.30, 0.05, 0.30), Vector3(px, 5.13, -0.38), BrigKit.BLACK)
@@ -137,7 +143,7 @@ static func front(root: Node3D, info: Dictionary) -> void:
 	BrigKit.plate(h, x, [Vector2(-(hole - 0.34), over), Vector2(hole - 0.34, over), Vector2(hole - 0.34, tall), Vector2(-(hole - 0.34), tall)], -0.14, 0.28, steel)
 	BrigKit.box(h, x, Vector3(1.90, 0.09, 0.36), Vector3(0, over + 0.02, -0.16), BrigKit.TRIM)
 	BrigKit.plate(h, x, [Vector2(-1.95, 3.30), Vector2(1.95, 3.30), Vector2(2.18, 3.52), Vector2(2.18, 4.32), Vector2(1.95, 4.54), Vector2(-1.95, 4.54), Vector2(-2.18, 4.32), Vector2(-2.18, 3.52)], -0.38, 0.22, BrigKit.DARK)
-	BrigKit.lit(h, x, Vector3(3.5, 0.035, 0.03), Vector3(0, 3.40, -0.495), state)
+	BrigKit.lit(h, x, Vector3(3.5, 0.034, 0.03), Vector3(0, 3.40, -0.505), state, 1.3)
 	for k in 4:
 		var y := 4.80 + k * 0.22
 		BrigKit.box(h, x, Vector3(3.5 - k * 0.12, 0.12, 0.12), Vector3(0, y, -0.32), BrigKit.PLATE, Basis(Vector3.RIGHT, 0.45))
@@ -153,30 +159,14 @@ static func front(root: Node3D, info: Dictionary) -> void:
 	node.name = "BrigFront"
 	root.add_child(node)
 	h.done(node)
-	var pane := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.66, 0.98)
-	pane.mesh = q
-	pane.material_override = RoomDressing._emit(Color("0c1a26"), 1.0)
-	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(pane)
-	pane.transform = x * Transform3D(Basis(Vector3.UP, PI), Vector3(-1.76, 1.72, -0.368))
-	var lines := []
-	for e in [["GUARDS", 2.12, 0.09, 0.7], ["0 / 2", 1.96, 0.19, 1.0], ["CELLS", 1.66, 0.09, 0.7], ["0 / 7", 1.50, 0.19, 1.0]]:
-		var l := Label3D.new()
-		l.text = e[0]
-		l.font_size = 64
-		l.pixel_size = float(e[2]) / 64.0
-		l.outline_size = 0
-		l.modulate = Color(0.62, 0.84, 1.0) * float(e[3])
-		l.modulate.a = 1.0
-		node.add_child(l)
-		l.transform = x * Transform3D(Basis(Vector3.UP, PI), Vector3(-1.76, e[1], -0.374))
-		lines.append(l)
+	var count := DotBoard.make(Vector2(0.66, 0.98), Vector2i(60, 89))
+	node.add_child(count)
+	count.transform = x * Transform3D(Basis(Vector3.UP, PI), Vector3(-1.76, 1.72, -0.368))
 	ShipKit.control(node, x * Vector3(1.72, 1.35, -0.30), 0.0, Color("7d8997"), BrigKit.HOT, 0, 11.0)
-	info.brig_front = {"tint": state, "police": lines[1], "cells": lines[3]}
+	tally(count, 0, 0)
+	info.brig_front = {"tint": state, "count": count}
 	# the deck before it
-	var yellow := Models.mat(Color("c9a227"), 0.2, 0.7)
+	var yellow := SignKit.deck_paint(Color("c9a227"))
 	for e in [[Vector3(4.2, 0.012, 0.10), Vector3(0, 0.008, -2.9)], [Vector3(0.10, 0.012, 2.4), Vector3(-2.1, 0.008, -1.7)], [Vector3(0.10, 0.012, 2.4), Vector3(2.1, 0.008, -1.7)]]:
 		RoomDressing._box(root, e[0], x * (e[1] as Vector3), yellow)
 	for s in [-1.0, 1.0]:
@@ -290,7 +280,7 @@ static func room(root: Node3D, mid: Vector3, up := Transform3D.IDENTITY, two := 
 	for i in 8:
 		if not (two and 22.5 + i * 45.0 == BrigUpper.CORNER):
 			BrigKit.post(s, out(22.5 + i * 45.0, R * k - 0.18, 0.0, mid), 1.0, TALL)
-	s.add(BrigKit.arc([Vector2((R - 0.95) * k, 0.006), Vector2((R - 1.05) * k, 0.006)], 22.5, 382.5, 8, true), Transform3D(Basis.IDENTITY, mid), BrigKit.m(BrigKit.AMBER), false)
+	s.add(BrigKit.arc([Vector2((R - 0.95) * k, 0.006), Vector2((R - 1.05) * k, 0.006)], 22.5, 382.5, 8, true), Transform3D(Basis.IDENTITY, mid), SignKit.deck_paint(BrigKit.AMBER), false)
 	if not two:
 		_ceiling(s, mid)
 	_put(s, root, "Shell")
@@ -302,7 +292,7 @@ static func room(root: Node3D, mid: Vector3, up := Transform3D.IDENTITY, two := 
 	root.add_child(desks)
 	BrigKit.platform(d, mx, DECK_R, HIGH)
 	for i in ANGLES.size():
-		var keys := [BrigKit.glow(BrigKit.OPEN, 0.3), BrigKit.glow(BrigKit.HOT, 1.2)]
+		var keys := [LampKit.own_keys(BrigKit.OPEN, 0.3), LampKit.own_keys(BrigKit.HOT, 1.2)]
 		var at := out(ANGLES[i], 0.0, HIGH, mid)
 		cells[i].keys = keys
 		cells[i].screen = BrigKit.console(d, desks, at, tan(deg_to_rad(DESK_HALF)), tints[i], keys, i + 1)
@@ -331,7 +321,7 @@ static func _drum(h: RangeKit.Heap, desks: Node3D, mid: Vector3, cells: Array, t
 	var at := Transform3D(Basis.IDENTITY, mid + Vector3(0, HIGH, 0))
 	BrigKit.drum(h, at)
 	for i in BrigUpper.ANGLES.size():
-		var keys := [BrigKit.glow(BrigKit.OPEN, 0.3), BrigKit.glow(BrigKit.HOT, 1.2)]
+		var keys := [LampKit.own_keys(BrigKit.OPEN, 0.3), LampKit.own_keys(BrigKit.HOT, 1.2)]
 		var x := out(BrigUpper.ANGLES[i], 0.0, HIGH, mid)
 		var r: Dictionary = cells[ANGLES.size() + i]
 		r.keys = keys
@@ -346,16 +336,11 @@ static func _put(h: RangeKit.Heap, root: Node3D, called: String) -> void:
 	h.done(n)
 
 
-static func _number(up: Node3D, at: Transform3D, text: String, high: float) -> Label3D:
-	var l := Label3D.new()
-	l.text = text
-	l.font_size = 48
-	l.pixel_size = high / 48.0
-	l.outline_size = 0
-	l.modulate = Color("ffe3bd")
-	up.add_child(l)
-	l.transform = at
-	return l
+static func _number(up: Node3D, at: Transform3D, text: String, high: float) -> Node3D:
+	var n := SignKit.digits(text, high * 0.72, Color("ffe3bd"))
+	up.add_child(n)
+	n.transform = at
+	return n
 
 
 static func _light(root: Node3D, mid: Vector3) -> void:
@@ -384,10 +369,7 @@ static func _ceiling(h: RangeKit.Heap, mid: Vector3, r := R, high := TALL, inner
 		h.add(ShipKit.box(Vector3(0.34, 0.24, low.distance_to(head) + 0.1)), Transform3D(Basis.looking_at((head - low).normalized(), Vector3.UP), (low + head) / 2.0), BrigKit.m(BrigKit.TRIM))
 		h.add(ShipKit.box(Vector3(0.30, 0.20, inner * k - 1.0)), out(a, (inner * k + 1.0) / 2.0, top - 0.10, mid), BrigKit.m(BrigKit.TRIM))
 		var u := out(i * 45.0, (r + inner) / 2.0 - 0.02, (foot + top) / 2.0 - 0.03, mid) * Transform3D(Basis(Vector3.RIGHT, tip), Vector3.ZERO)
-		h.add(ShipKit.box(Vector3(1.9, 0.05, 0.42)), u, BrigKit.m(BrigKit.BLACK), false)
-		h.add(ShipKit.box(Vector3(1.7, 0.05, 0.24)), u * Transform3D(Basis.IDENTITY, Vector3(0, -0.012, 0)), RoomDressing._emit(BrigKit.COOL, 1.35), false)
-		for s in [-0.45, 0.0, 0.45]:
-			h.add(ShipKit.box(Vector3(0.05, 0.07, 0.36)), u * Transform3D(Basis.IDENTITY, Vector3(s, -0.015, 0)), BrigKit.m(BrigKit.BLACK), false)
+		h.add(LampKit.pane(Vector2(1.7, 0.26), BrigKit.COOL, 1.4), u * Transform3D(BrigKit.LYING, Vector3(0, 0.02, 0)), null, false)
 
 
 # ================================================================ the passage
@@ -414,28 +396,21 @@ static func passage(root: Node3D, info: Dictionary) -> void:
 	h.take(tmp)
 	for s in [-1.0, 1.0]:
 		BrigKit.box(h, T, Vector3(0.34, 0.34, long), Vector3(s * (HALF - 0.12), TALL - 0.15, zm), BrigKit.PLATE)
-		BrigKit.lit(h, T, Vector3(0.02, 0.03, long - 0.2), Vector3(s * (HALF - 0.30), TALL - 0.26, zm), BrigKit.HOT, 0.9)
+		BrigKit.lit(h, T, Vector3(0.02, 0.028, long - 0.2), Vector3(s * (HALF - 0.31), TALL - 0.22, zm), BrigKit.HOT, 1.2)
 	# a strip of light down the middle of the ceiling
 	for z in [Z0 + 0.95, z1 - 0.95]:
-		BrigKit.box(h, T, Vector3(0.62, 0.06, 1.5), Vector3(0, TALL - 0.01, z), BrigKit.BLACK, Basis.IDENTITY, false)
-		BrigKit.lit(h, T, Vector3(0.42, 0.03, 1.3), Vector3(0, TALL - 0.045, z), BrigKit.COOL, 1.35)
-		for k in [-0.35, 0.0, 0.35]:
-			BrigKit.box(h, T, Vector3(0.5, 0.03, 0.04), Vector3(0, TALL - 0.06, z + k), BrigKit.BLACK, Basis.IDENTITY, false)
+		BrigKit.lit(h, T, Vector3(0.38, 0.03, 1.3), Vector3(0, TALL - 0.055, z), BrigKit.COOL, 1.4)
 	# the scanner: a frame you walk through, lit from inside
 	var sz := zm - 0.1
 	for s in [-1.0, 1.0]:
 		BrigKit.box(h, T, Vector3(0.34, TALL, 0.56), Vector3(s * (HALF - 0.12), TALL / 2.0, sz), BrigKit.PLATE)
 		BrigKit.box(h, T, Vector3(0.46, 0.30, 0.68), Vector3(s * (HALF - 0.12), 0.15, sz), BrigKit.DARK)
-		BrigKit.box(h, T, Vector3(0.06, 2.1, 0.34), Vector3(s * (HALF - 0.30), 1.42, sz), BrigKit.BLACK)
-		for z in [-0.11, 0.0, 0.11]:
-			BrigKit.lit(h, T, Vector3(0.02, 1.95, 0.025), Vector3(s * (HALF - 0.335), 1.42, sz + z), BrigKit.OPEN, 1.15)
+		h.add(LampKit.upright(2.1, BrigKit.OPEN, 1.5, {"bar": 0.30, "throw": 0.14, "edge": Vector2(0.27, 1.25)}), T * Transform3D(Basis(Vector3.UP, -s * PI / 2.0), Vector3(s * (HALF - 0.29), 1.42, sz)), null, false)
 		BrigKit.box(h, T, Vector3(0.40, 0.12, 0.60), Vector3(s * (HALF - 0.12), 2.62, sz), BrigKit.RED)
 	BrigKit.box(h, T, Vector3(HALF * 2.0, 0.42, 0.56), Vector3(0, TALL - 0.19, sz), BrigKit.PLATE)
-	BrigKit.box(h, T, Vector3(HALF * 2.0 - 0.7, 0.06, 0.34), Vector3(0, TALL - 0.42, sz), BrigKit.BLACK)
-	for z in [-0.11, 0.0, 0.11]:
-		BrigKit.lit(h, T, Vector3(HALF * 2.0 - 0.9, 0.02, 0.025), Vector3(0, TALL - 0.455, sz + z), BrigKit.OPEN, 1.15)
+	h.add(LampKit.upright(HALF * 2.0 - 0.8, BrigKit.OPEN, 1.5, {"bar": 0.30, "throw": 0.0}), T * Transform3D(BrigKit.LYING * Basis(Vector3.BACK, PI / 2.0), Vector3(0, TALL - 0.40, sz)), null, false)
 	for z in [-0.42, 0.42]:
-		BrigKit.box(h, T, Vector3(HALF * 2.0 - 0.5, 0.012, 0.07), Vector3(0, 0.022, sz + z), BrigKit.AMBER, Basis.IDENTITY, false)
+		h.add(ShipKit.box(Vector3(HALF * 2.0 - 0.5, 0.012, 0.07)), T * Transform3D(Basis.IDENTITY, Vector3(0, 0.022, sz + z)), SignKit.deck_paint(BrigKit.AMBER), false)
 	_evidence(h, root, info, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(DOOR_X + HALF - 0.05, 0, (sz + z1) / 2.0 + 0.17)))
 	_kit_rack(h, Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(DOOR_X - HALF + 0.05, 0, (sz + z1) / 2.0 + 0.17)))
 	_put(h, root, "Passage")
@@ -477,8 +452,8 @@ static func _evidence(h: RangeKit.Heap, root: Node3D, info: Dictionary, x: Trans
 			var T := Transform3D.IDENTITY
 			c.add(RangeKit.round_bar(0.085, 0.05, 20), Transform3D(Basis.IDENTITY, Vector3(0, -0.165, 0)), BrigKit.m(BrigKit.TRIM))
 			c.add(RangeKit.round_bar(0.062, 0.20, 20), Transform3D(Basis.IDENTITY, Vector3(0, -0.04, 0)), BrigKit.m(Color("6d5a3a")))
-			c.add(RangeKit.round_bar(0.066, 0.025, 20), Transform3D(Basis.IDENTITY, Vector3(0, -0.07, 0)), RoomDressing._emit(BrigKit.HOT, 1.4), false)
-			c.add(RangeKit.round_bar(0.066, 0.025, 20), Transform3D(Basis.IDENTITY, Vector3(0, 0.0, 0)), RoomDressing._emit(BrigKit.HOT, 1.4), false)
+			LampKit.hoop(c, Transform3D(BrigKit.LYING, Vector3(0, -0.07, 0)), 0.060, BrigKit.HOT, 1.5, {"out": true, "each": 0.032, "wide": 0.012, "throw": 0.03})
+			LampKit.hoop(c, Transform3D(BrigKit.LYING, Vector3(0, 0.0, 0)), 0.060, BrigKit.HOT, 1.5, {"out": true, "each": 0.032, "wide": 0.012, "throw": 0.03})
 			c.add(RangeKit.round_bar(0.045, 0.05, 20), Transform3D(Basis.IDENTITY, Vector3(0, 0.085, 0)), BrigKit.m(BrigKit.PALE))
 			BrigKit.lit(c, T, Vector3(0.42, 0.015, 0.02), Vector3(0, 0.178, -0.05), BrigKit.COOL, 1.4)
 			c.done(core)
@@ -504,7 +479,10 @@ static func _kit_rack(h: RangeKit.Heap, x: Transform3D) -> void:
 		BrigKit.rod(h, x, Vector3(bx, 0.88, -0.125), Vector3(bx, 1.14, -0.125), 0.024, BrigKit.BLACK, 10)
 		BrigKit.rod(h, x, Vector3(bx, 1.14, -0.125), Vector3(bx, 1.18, -0.125), 0.032, BrigKit.TRIM, 10)
 		BrigKit.rod(h, x, Vector3(bx, 1.18, -0.125), Vector3(bx, 1.80, -0.125), 0.017, Color("8b929a"), 10)
-		h.add(RangeKit.round_bar(0.022, 0.13, 10), x * Transform3D(Basis.IDENTITY, Vector3(bx, 1.86, -0.125)), RoomDressing._emit(Color("b9a2ff"), 1.0), false)
+		BrigKit.rod(h, x, Vector3(bx, 1.80, -0.125), Vector3(bx, 1.925, -0.125), 0.010, BrigKit.BLACK, 10)
+		for k in 4:
+			h.add(RangeKit.round_bar(0.021, 0.011, 14), x * Transform3D(Basis.IDENTITY, Vector3(bx, 1.812 + k * 0.034, -0.125)), BrigKit.m(Color("8b929a")), false)
+		LampKit.strip(h, x, Vector3(0.008, 0.115, 0.008), Vector3(bx, 1.863, -0.146), Color("b9a2ff"), 1.1, {"throw": 0.04, "out": Vector3.FORWARD})
 	for i in 3:
 		var hy := 1.86 - i * 0.40
 		BrigKit.box(h, x, Vector3(0.05, 0.05, 0.10), Vector3(0.42, hy, -0.10), BrigKit.TRIM)
@@ -531,7 +509,7 @@ static func _interview(up: Node3D) -> void:
 	BrigKit.box(h, x, Vector3(0.90, 0.09, 0.025), Vector3(0, 0.70, -0.06), BrigKit.RED)
 	# a pane you can't see in through, the light on behind it
 	BrigKit.box(h, x, Vector3(0.78, 0.44, 0.04), Vector3(0, 1.52, -0.065), BrigKit.BLACK)
-	BrigKit.lit(h, x, Vector3(0.68, 0.34, 0.01), Vector3(0, 1.52, -0.087), Color("8fb4c8"), 0.42)
+	BrigKit.lit(h, x, Vector3(0.66, 0.32, 0.01), Vector3(0, 1.52, -0.087), Color("8fb4c8"), 0.5, Basis.IDENTITY, {"high": 0.02, "throw": 0.0, "screws": false, "collar": 0.012})
 	for k in 6:
 		BrigKit.box(h, x, Vector3(0.70, 0.020, 0.012), Vector3(0, 1.375 + k * 0.058, -0.095), BrigKit.BLACK, Basis.IDENTITY, false)
 	BrigKit.box(h, x, Vector3(0.05, 0.22, 0.05), Vector3(0.38, 1.10, -0.075), BrigKit.DARK)
@@ -553,7 +531,7 @@ static func _trackers(up: Node3D) -> void:
 		BrigKit.box(h, x, Vector3(0.22, 0.34, 0.03), at + Vector3(0, 0, 0.02), BrigKit.PLATE)
 		h.add(RangeKit.round_bar(0.070, 0.035, 24), x * Transform3D(Basis(Vector3.RIGHT, PI / 2.0), at + Vector3(0, 0.03, -0.015)), BrigKit.m(BrigKit.BLACK))
 		h.add(RangeKit.round_bar(0.050, 0.010, 24), x * Transform3D(Basis(Vector3.RIGHT, PI / 2.0), at + Vector3(0, 0.03, -0.036)), BrigKit.m(BrigKit.PALE), false)
-		h.add(RangeKit.round_bar(0.018, 0.010, 16), x * Transform3D(Basis(Vector3.RIGHT, PI / 2.0), at + Vector3(0, 0.03, -0.042)), RoomDressing._emit(BrigKit.HOT if i < 2 else BrigKit.OPEN, 1.5), false)
+		BrigKit.lit(h, x, Vector3(0.036, 0.036, 0.010), at + Vector3(0, 0.03, -0.042), BrigKit.HOT if i < 2 else BrigKit.OPEN, 1.7)
 		BrigKit.lit(h, x, Vector3(0.10, 0.014, 0.01), at + Vector3(0, -0.11, 0.002), BrigKit.OPEN, 0.9)
 	h.done(up)
 	var q := QuadMesh.new()

@@ -125,10 +125,16 @@ void fragment() {
 const PANE := "
 shader_type spatial;
 render_mode unshaded;
+// A bulb or a tube, brightest where it faces you: what is flat shines evenly.
 uniform vec3 glow = vec3(1.0);
 uniform float power = 1.0;
+varying vec3 bend;
+void vertex() { bend = NORMAL; }
 void fragment() {
-	ALBEDO = glow * power + vec3(0.02, 0.022, 0.026);
+	float round_ = clamp(length(fwidth(bend)) * 400.0, 0.0, 1.0);
+	float f = pow(clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 1.6);
+	vec3 c = mix(glow, mix(glow * (0.42 + 0.68 * f), vec3(1.0), 0.35 * f * f), round_);
+	ALBEDO = c * power + vec3(0.02, 0.022, 0.026);
 }
 "
 
@@ -212,10 +218,13 @@ void fragment() {
 
 static var _worn := {}
 static var _own := {}
+static var _lit_kit := {}
 
 var t := 0.0
 var rng := RandomNumberGenerator.new()
 var panes: Array[ShaderMaterial] = []     # the lamps' glass, in three groups that don't flicker as one
+var _wide: Array[ShaderMaterial] = []     # the same for wide ones
+var _thrown: Array[ShaderMaterial] = []   # and the light they throw on the plate round them
 var lamps: Array = []                     # {light, cold, red, on}: see lamp_pair
 var _fires: Array = []
 var _sparks: Array = []
@@ -224,7 +233,11 @@ var _sparks: Array = []
 func _init() -> void:
 	rng.seed = 7
 	for i in 3:
-		panes.append(CineKit.shader_mat(PANE, {"glow": Vector3(0.85, 0.93, 1.0), "power": 1.0}))
+		var tube := LampKit.own(Color.WHITE)
+		panes.append(tube[0])
+		_thrown.append(tube[1])
+		_wide.append(LampKit.glass(true).duplicate())
+		pane_glow(i, Vector3(0.85, 0.93, 1.0), 1.0)
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("05070c")
@@ -281,6 +294,7 @@ func hall(called: String, at: Vector3, yaw := 0.0, tint := Color("aeb6c0"), grou
 		if not _worn_kit.has(key):
 			_worn_kit[key] = ShipDeck._pierced(mesh, holes)
 		mesh = _worn_kit[key]
+	mesh = _kit_lit(mesh)
 	n.mesh = mesh
 	for i in mesh.get_surface_count():
 		var m := mesh.surface_get_material(i) as BaseMaterial3D
@@ -319,17 +333,81 @@ func lump(parts: Array, mat: Material, up: Node3D = null, shade := true) -> Mesh
 	return n
 
 
-## A small thing that shines.
-func shiny(size: Vector3, at: Vector3, col: Color, power: float, up: Node3D = null) -> MeshInstance3D:
-	var n := MeshInstance3D.new()
-	var m := BoxMesh.new()
-	m.size = size
-	n.mesh = m
-	n.material_override = RoomDressing._emit(col, power)
+## A lamp this big whose glass looks to `out` (LampKit.strip).
+func shiny(size: Vector3, at: Vector3, out: Vector3, col: Color, power: float, up: Node3D = null, o := {}) -> Node3D:
+	var d := o.duplicate()
+	d["out"] = out
+	return LampKit.on(up if up != null else self, size, at, col, power, d)
+
+
+## The same on the place's own light: it goes out, flickers and turns red with
+## the rest of its group (light_up).
+func grid_lamp(size: Vector3, at: Vector3, out: Vector3, group: int, power := 1.5, up: Node3D = null, o := {}) -> Node3D:
+	var d := o.duplicate()
+	d["out"] = out
+	d.merge({"throw": 0.4})
+	return LampKit.on(up if up != null else self, size, at, grid_paint(size, group), power, d)
+
+
+## Glass and thrown light of one lamp or row of its own, for what blinks, changes
+## colour or goes out (paint_glow, paint_power). `wide`: for a pane.
+static func own_paint(glow: Vector3, power: float, wide := false) -> Array:
+	var mats := LampKit.own(Color.WHITE, power, wide)
+	paint_glow(mats, glow)
+	return mats
+
+
+static func paint_glow(mats: Array, glow: Vector3) -> void:
+	for m: ShaderMaterial in mats:
+		m.set_shader_parameter("tint", Color(glow.x, glow.y, glow.z).linear_to_srgb())
+
+
+static func paint_power(mats: Array, power: float) -> void:
+	for m: ShaderMaterial in mats:
+		m.set_shader_parameter("power", power)
+
+
+func own_lamp(size: Vector3, at: Vector3, out: Vector3, mats: Array, up: Node3D = null, o := {}) -> Node3D:
+	var d := o.duplicate()
+	d["out"] = out
+	d.merge({"throw": 0.4})
+	return LampKit.on(up if up != null else self, size, at, mats, 1.3, d)
+
+
+## A ring of short lamps lying flat: they look outward (`o`: {"out": true}), or up,
+## or down (`down`).
+func ring_lamp(r: float, at: Vector3, col: Variant, power: float, up: Node3D = null, o := {}, down := false) -> Node3D:
+	var n := Node3D.new()
 	n.position = at
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(up if up != null else self).add_child(n)
+	var h := RangeKit.Heap.new([])
+	LampKit.hoop(h, Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN) if down else LampKit.FLAT, Vector3.ZERO), r, col, power, o)
+	h.done(n)
 	return n
+
+
+## Rows of keys on a tray, some of them lit: `size` = the tray, it lies in the
+## frame `x` (LampKit.FLAT on a desk). `cols`: the colours, the first the most.
+func key_rows(up: Node3D, x: Transform3D, size: Vector2, many: Vector2i, cols: Array, live := 0.6) -> void:
+	var list := []
+	var one := size / Vector2(many)
+	for i in many.x:
+		for j in many.y:
+			if rng.randf() < 0.10:
+				continue
+			var at := Vector2((i + 0.5) * one.x, (j + 0.5) * one.y) - size / 2.0
+			var lit_ := rng.randf() < live
+			var col: Color = cols[0 if rng.randf() < 0.6 else rng.randi() % cols.size()] if lit_ else Color("39424c")
+			list.append([at, one * Vector2(0.74, 0.70), col, rng.randi() % 30 if lit_ and rng.randf() < 0.55 else -1, lit_ and rng.randf() < 0.12])
+	LampKit.put(up, x, LampKit.keys(size + Vector2.ONE * 0.022, list))
+
+
+## The two paints of a group, for a lamp laid in a heap.
+func grid_paint(size: Vector3, group: int) -> Array:
+	var by := [size.x, size.y, size.z]
+	by.sort()
+	var g := group % panes.size()
+	return [_wide[g] if by[1] > 0.15 else panes[g], _thrown[g]]
 
 
 ## What's behind the Mixoo-1's hatch: a narrow room with lockers, a bench and a
@@ -353,13 +431,13 @@ func hatch_room(gate: Node3D) -> void:
 		# a rail to hold, a bench folded down
 		rod(Vector3(1.2, 1.12, s * 1.56), Vector3(4.0, 1.12, s * 1.56), 0.02, worn(Color("4f5b67"), 3.4, 0.5, 0.52, 0.3, 0.12), gate)
 		lump([[Vector3(2.4, 0.08, 0.42), Vector3(6.2, 0.46, s * 1.46)], [Vector3(2.4, 0.5, 0.06), Vector3(6.2, 0.85, s * 1.62)]], red_, gate)
-		shiny(Vector3(5.8, 0.03, 0.09), Vector3(4.4, 2.46, s * 1.36), Color("ffe6c4"), 1.7, gate)
-		shiny(Vector3(6.6, 0.025, 0.03), Vector3(4.6, 0.03, s * 1.6), Color("6fb7ff"), 1.0, gate)
+		shiny(Vector3(5.8, 0.03, 0.09), Vector3(4.4, 2.46, s * 1.36), Vector3.DOWN, Color("ffe6c4"), 1.8, gate, {"each": 1.45})
+		shiny(Vector3(6.6, 0.025, 0.03), Vector3(4.6, 0.045, s * 1.6), Vector3(0, 0, -s), Color("6fb7ff"), 1.2, gate, {"each": 1.1})
 	lump([[Vector3(7.3, 0.16, 3.7), Vector3(4.6, 2.66, 0)], [Vector3(0.2, 0.2, 3.4), Vector3(2.4, 2.5, 0)], [Vector3(0.2, 0.2, 3.4), Vector3(5.2, 2.5, 0)]], dark, gate)
 	# the door further in
 	lump([[Vector3(0.2, 2.7, 0.95), Vector3(8.1, 1.3, -1.35)], [Vector3(0.2, 2.7, 0.95), Vector3(8.1, 1.3, 1.35)], [Vector3(0.2, 0.5, 2.0), Vector3(8.1, 2.45, 0)]], pale, gate)
 	lump([[Vector3(0.08, 2.25, 0.9), Vector3(8.16, 1.1, -0.46)], [Vector3(0.08, 2.25, 0.9), Vector3(8.16, 1.1, 0.46)], [Vector3(0.12, 0.14, 1.7), Vector3(8.12, 1.5, 0)], [Vector3(0.12, 0.14, 1.7), Vector3(8.12, 0.7, 0)]], red_, gate)
-	shiny(Vector3(0.03, 0.06, 0.7), Vector3(8.0, 2.31, 0), Color("7dffa0"), 1.4, gate)
+	shiny(Vector3(0.03, 0.06, 0.7), Vector3(8.0, 2.31, 0), Vector3.LEFT, Color("7dffa0"), 1.6, gate)
 	var pad := ShipKit.control(gate, Vector3(1.0, 1.32, 1.52), 0.0, Color("5b6878"), Color("ffb060"), 1, 4.0)
 	pad.rotation.y = 0.0
 	# cases, lashed down
@@ -498,6 +576,20 @@ static func _kit_worn(called: String) -> Mesh:
 	return _worn_kit.get(called, ShipDeck._meshes.get(called))
 
 
+## A piece of the kit whose lamps can wear LampKit's glass (their own paint still
+## tells which surface they are).
+static func _kit_lit(mesh: Mesh) -> Mesh:
+	if not _lit_kit.has(mesh):
+		var made := mesh
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i) as BaseMaterial3D
+			if m != null and m.emission_enabled and not m.resource_name.contains("Glass"):
+				made = LampKit.relit(made, i, Color.WHITE, 1.25)
+				(made as ArrayMesh).surface_set_material(i, m)
+		_lit_kit[mesh] = made
+	return _lit_kit[mesh]
+
+
 static func _kit_paint(_m: BaseMaterial3D, tint: Color) -> ShaderMaterial:
 	var key := "kit" + tint.to_html()
 	if not _own.has(key):
@@ -602,8 +694,14 @@ func cable(pts: Array, r := 0.022, mat: Material = null, up: Node3D = null) -> M
 	return m
 
 
-## Lit letters on a wall.
-func sign_(text: String, at: Vector3, yaw: float, col: Color, tall := 0.16, up: Node3D = null) -> Label3D:
+## Lit letters on a wall: the ones cut from steel (SignKit) where it has the word.
+func sign_(text: String, at: Vector3, yaw: float, col: Color, tall := 0.16, up: Node3D = null, lit := true) -> Node3D:
+	if SignKit.WORDS.has(text):
+		var w := SignKit.word(text, tall * 0.96, col, 1.4, lit)
+		w.position = at
+		w.rotation_degrees.y = yaw
+		(up if up != null else self).add_child(w)
+		return w
 	var l := Label3D.new()
 	l.text = text
 	l.double_sided = false
@@ -637,12 +735,19 @@ func lamp_pair(at: Vector3, cold: float, red: float, group := 0, red_col := Colo
 	lamps.append({"light": o, "cold": cold * 0.42, "red": red * 0.6, "col": red_col, "group": group})
 
 
+## One group of the place's lamps: what colour (as light, not as paint), how strong.
+func pane_glow(i: int, glow: Vector3, power: float) -> void:
+	var tint := Color(glow.x, glow.y, glow.z).linear_to_srgb()
+	for m: ShaderMaterial in [panes[i], _wide[i], _thrown[i]]:
+		m.set_shader_parameter("tint", tint)
+		m.set_shader_parameter("power", power)
+
+
 ## Everything on: 0 dark, 1 a normal day, and red on top of that (0 to 1).
 func light_up(day: float, red: float) -> void:
 	for i in panes.size():
 		var glow := Vector3(0.85, 0.93, 1.0).lerp(Vector3(1.0, 0.2, 0.13), clampf(red, 0.0, 1.0))
-		panes[i].set_shader_parameter("glow", glow)
-		panes[i].set_shader_parameter("power", maxf(day, red * 1.15) * _flick(i))
+		pane_glow(i, glow, maxf(day, red * 1.15) * _flick(i))
 	for e in lamps:
 		var l: Light3D = e.light
 		var c := float(e.cold) * day * (1.0 - red)

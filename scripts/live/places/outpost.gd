@@ -134,7 +134,6 @@ func _core_house() -> void:
 	var trim := CompoundKit.mat(COMPOUND, "trim")
 	var plate := CompoundKit.mat(COMPOUND, "floor")
 	var dark := Models.mat(Color("1b1a18"), 0.3, 0.8)
-	var lamp := CompoundKit._lamp(Color("ff8c32"), 0.9)
 	var west := -5.8
 	var east := 5.8
 	var back := -11.4
@@ -146,7 +145,7 @@ func _core_house() -> void:
 	# Over the door, and the roof with its lip.
 	k.level(0.0, HIGH)
 	k.box(trim, Vector3(DOOR.x, HIGH - 0.12, DOOR.y), Vector3(2.1, 0.5, 0.5), 0.7)
-	k.box(lamp, Vector3(DOOR.x, HIGH - 0.2, DOOR.y + 0.26), Vector3(1.1, 0.07, 0.03))
+	k.lamp(CompoundKit.AMBER, Vector3(DOOR.x, HIGH - 0.2, DOOR.y + 0.27), Vector3(1.1, 0.07, 0.03), Vector3.BACK, 1.4, {"edge": Vector2(1.0, 0.16)})
 	k.box(trim, Vector3(0, HIGH + 0.06, (DOOR.y + back) * 0.5), Vector3(east - west + 0.3, 0.16, DOOR.y - back + 0.3), 0.6)
 	k.box(trim, Vector3(DOOR.x, HIGH + 0.02, DOOR.y + 0.75), Vector3(2.5, 0.08, 1.2), 0.9, Basis(Vector3.RIGHT, deg_to_rad(8.0)))
 	for s in [-1.0, 1.0]:

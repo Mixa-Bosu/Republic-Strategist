@@ -122,7 +122,7 @@ static func box(h: RangeKit.Heap, size: Vector3, at: Vector3, col: Color, turn :
 
 
 static func lit(h: RangeKit.Heap, size: Vector3, at: Vector3, col: Color, energy: float) -> void:
-	h.add(ShipKit.box(size), Transform3D(Basis.IDENTITY, at), RoomDressing._emit(col, energy), false)
+	LampKit.strip(h, Transform3D.IDENTITY, size, at, col, energy)
 
 
 static func rod(h: RangeKit.Heap, a: Vector3, b: Vector3, r: float, mat: Material, sides := 12) -> void:
@@ -407,7 +407,7 @@ static func _rack(h: RangeKit.Heap, root: Node3D, info: Dictionary) -> void:
 		put.call(Vector3(wide + 0.04, 0.07, 0.30), Vector3(0, y, 0.02), TRIM)
 	for sx in [-1.0, 1.0]:
 		put.call(Vector3(0.07, hi - lo, 0.28), Vector3(sx * (wide / 2.0 - 0.015), mid, 0.02), TRIM)
-	h.add(ShipKit.box(Vector3(wide - 0.16, 0.022, 0.03)), at * Transform3D(Basis.IDENTITY, Vector3(0, hi - 0.045, -0.085)), RoomDressing._emit(Color("ffd9a0"), 1.2), false)
+	LampKit.strip(h, at, Vector3(wide - 0.16, 0.022, 0.03), Vector3(0, hi - 0.045, -0.085), Color("ffd9a0"), 1.5, {"out": Vector3.DOWN, "each": 1.0})
 	info.range_rack = {"at": at, "guns": {}}
 	for key: String in PEGS:
 		_peg(h, root, info, at, key)

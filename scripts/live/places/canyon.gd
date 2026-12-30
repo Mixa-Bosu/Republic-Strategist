@@ -165,7 +165,6 @@ func _runner() -> void:
 		_leg(Vector3(e[0], e[2], e[1]), steel, dark, paint)
 	_boat_face(steel, dark, paint)
 	# Over the ramp a way up between two walls, and behind it her hold.
-	var glow := RoomDressing._emit(Color("ffe0b4"), 1.7)
 	_well = Node3D.new()
 	_well.position = Vector3(0, belly, -GANG_AT)
 	_boat.add_child(_well)
@@ -184,7 +183,7 @@ func _runner() -> void:
 	lump([[Vector3(3.0, 0.14, up + 0.5), Vector3(0, 2.34, -up * 0.5 + 0.5)], [Vector3(2.7, 1.75, 0.12), Vector3(0, 1.55, -GANG - 0.02)]], dark, _well)
 	for s in [-1.0, 1.0]:
 		lump([[Vector3(0.10, 0.12, up - 0.3), Vector3(s * 1.33, 1.05, -up * 0.5 + 0.2)], [Vector3(0.22, 2.4, 0.22), Vector3(s * 1.30, 1.1, 0.42)]], steel, _well)
-		shiny(Vector3(0.03, 0.05, up - 0.9), Vector3(s * 1.34, 2.1, -up * 0.5 + 0.2), Color("ffe0b4"), 1.7, _well)
+		shiny(Vector3(0.03, 0.05, up - 0.9), Vector3(s * 1.34, 2.1, -up * 0.5 + 0.2), Vector3(-s, 0, 0), Color("ffe0b4"), 1.7, _well)
 	_gang = Node3D.new()
 	_gang.position = Vector3(0, belly, -GANG_AT)
 	_boat.add_child(_gang)
@@ -195,7 +194,7 @@ func _runner() -> void:
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.1, 0.2, long), Vector3(s * 1.27, 0.0, -long * 0.5), dark, _gang)
 		for i in 4:
-			box(Vector3(0.03, 0.03, 0.4), Vector3(s * 1.205, 0.05, -long * (i + 0.6) / 4.4), glow, _gang)
+			shiny(Vector3(0.03, 0.03, 0.4), Vector3(s * 1.205, 0.05, -long * (i + 0.6) / 4.4), Vector3(-s, 0, 0), Color("ffe0b4"), 1.7, _gang)
 	_hold_light = ShipKit.lamp(_boat, Vector3(0, belly - 0.5, -GANG_AT - 0.4), Color("ffd9a4"), 0.0, 6.0, false)
 	_hold_light.distance_fade_enabled = false
 	# What she blows about.
@@ -498,10 +497,8 @@ func _tin(kind: String) -> Node3D:
 				LiveThings._box(n, Vector3(0.11, 0.036, 0.004), Vector3(0, 0.1, f * (s.z * 0.5 - 0.008)), blue)
 				LiveThings._box(n, Vector3(0.036, 0.11, 0.004), Vector3(0, 0.1, f * (s.z * 0.5 - 0.008)), blue)
 		"cells":
-			var hot := RoomDressing._emit(Color("7fd6ff"), 1.0)
-			for i in 3:
-				LiveThings._box(n, Vector3(0.05, 0.012, 0.004), Vector3(-0.08 + i * 0.08, 0.215, s.z * 0.5 + 0.002), hot)
-				LiveThings._box(n, Vector3(0.05, 0.012, 0.004), Vector3(-0.08 + i * 0.08, 0.215, -s.z * 0.5 - 0.002), hot)
+			for f in [-1.0, 1.0]:
+				LampKit.on(n, Vector3(0.21, 0.012, 0.004), Vector3(0, 0.215, f * (s.z * 0.5 + 0.002)), Color("7fd6ff"), 1.2, {"out": Vector3(0, 0, f), "each": 0.07, "throw": 0.04})
 	return n
 
 
@@ -654,12 +651,11 @@ func _ramp(steel: Material, dark: Material) -> void:
 	var plate := worn(Color("6e7274"), 1.6, 1.0, 0.6, 0.35, 0.1)
 	var mid := Vector3(0, RISE * 0.5, -RAMP * 0.5)
 	box(Vector3(WIDE, 0.2, long), mid + Vector3(0, -0.1, 0), plate, n, Vector3(tilt, 0, 0))
-	var glow := RoomDressing._emit(Color("ffd9a8"), 1.5)
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.16, 0.34, long), mid + Vector3(s * (WIDE * 0.5 + 0.02), 0.02, 0), steel, n, Vector3(tilt, 0, 0))
 		for i in 6:
 			var k := (i + 0.6) / 6.6
-			box(Vector3(0.03, 0.05, 0.5), Vector3(s * (WIDE * 0.5 - 0.075), RISE * k + 0.12, -RAMP * k), glow, n, Vector3(tilt, 0, 0))
+			shiny(Vector3(0.03, 0.05, 0.5), Vector3(s * (WIDE * 0.5 - 0.075), RISE * k + 0.12, -RAMP * k), Vector3(-s, 0, 0), Color("ffd9a8"), 1.6, n).rotation_degrees.x = tilt
 		rod(Vector3(s * (WIDE * 0.5 + 0.35), RISE * 0.42, -RAMP * 0.44), Vector3(s * (WIDE * 0.5 + 0.35), RISE + 2.6, -RAMP + 0.85), 0.09, steel, n)
 		rod(Vector3(s * (WIDE * 0.5 + 0.35), RISE * 0.42, -RAMP * 0.44), Vector3(s * (WIDE * 0.5 + 0.35), RISE * 0.42, -RAMP * 0.44).lerp(Vector3(s * (WIDE * 0.5 + 0.35), RISE + 2.6, -RAMP + 0.85), 0.45), 0.14, dark, n)
 	for i in 17:
@@ -675,7 +671,7 @@ func _ramp(steel: Material, dark: Material) -> void:
 	lump([[Vector3(0.36, 3.5, 9.4), Vector3(2.22, RISE + 1.4, -RAMP - 3.7)], [Vector3(0.36, 3.5, 9.4), Vector3(-2.22, RISE + 1.4, -RAMP - 3.7)],
 			[Vector3(4.8, 0.36, 9.4), Vector3(0, RISE + 3.04, -RAMP - 3.7)], [Vector3(4.8, 0.3, 9.0), Vector3(0, RISE - 0.38, -RAMP - 4.1)]], dark, n)
 	for s in [-1.0, 1.0]:
-		shiny(Vector3(0.05, 2.3, 0.12), Vector3(s * 2.02, RISE + 1.4, -RAMP + 0.75), Color("ffd9a8"), 1.5, n)
+		shiny(Vector3(0.05, 2.3, 0.12), Vector3(s * 2.02, RISE + 1.4, -RAMP + 0.75), Vector3(-s, 0, 0), Color("ffd9a8"), 1.6, n)
 	var l := ShipKit.lamp(n, Vector3(0, RISE + 2.3, -RAMP + 0.4), Color("ffd2a0"), 3.0, 7.0, false)
 	l.distance_fade_enabled = false
 	# (nobody walks off the side of it)
@@ -728,7 +724,9 @@ func _projector() -> void:
 	solid(Vector3(TABLE.x, 0, TABLE.y), Vector3(1.25, 1, 1.25), 20.0)
 	var dark := worn(Color("2e3236"), 0.8, 0.7, 0.5, 0.3, 0.0)
 	lathe([[0.36, 0.0], [0.36, 0.05], [0.31, 0.09], [0.25, 0.1], [0.24, 0.085], [0.0, 0.085]], dark, Vector3(TABLE.x, y + top, TABLE.y), 0, 360, 32)
-	lathe([[0.245, 0.094], [0.2, 0.094]], RoomDressing._emit(Color("7fd0ff"), 1.8), Vector3(TABLE.x, y + top, TABLE.y), 0, 360, 32)
+	var ring := RangeKit.Heap.new([])
+	LampKit.hoop(ring, Transform3D(LampKit.FLAT, Vector3(TABLE.x, y + top + 0.080, TABLE.y)), 0.222, Color("7fd0ff"), 1.8, {"each": 0.105, "wide": 0.020, "throw": 0.0, "high": 0.016})
+	ring.done(self)
 	_map = Node3D.new()
 	_map.position = Vector3(TABLE.x, y + top + 0.3, TABLE.y)
 	add_child(_map)

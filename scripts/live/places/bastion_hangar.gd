@@ -105,6 +105,7 @@ void fragment() {
 static var _kept := {}      # the big meshes, cut once
 
 var is_red := false
+var _bars := RangeKit.Heap.new([-73.0, -62.0, -50.0, -39.0, -27.0, -16.0, -4.0])      # the lamps, a bay's at a time
 var day := 1.0
 var red := 0.0
 var turns := 0.0            # the beacons
@@ -168,6 +169,8 @@ func build(args: Array) -> void:
 	_corridor()
 	_mouths()
 	_dock()
+	_bars.done(self)
+	_bars = null
 	_mixoo("shut" in args)
 	_craft_about()
 	_stores()
@@ -195,7 +198,8 @@ static func _cells(mesh: Mesh, size: Vector3) -> Array:
 		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
+		var lamps_: bool = a[Mesh.ARRAY_TEX_UV2] != null and a[Mesh.ARRAY_COLOR] != null       # (LampKit's glass)
 		for i in range(0, idx.size(), 3):
 			var mid := (vs[idx[i]] + vs[idx[i + 1]] + vs[idx[i + 2]]) / 3.0
 			var key := Vector4i(roundi(mid.x / size.x), roundi(mid.y / size.y), floori(mid.z / size.z), s)
@@ -207,6 +211,9 @@ static func _cells(mesh: Mesh, size: Vector3) -> Array:
 				var v := idx[i + k]
 				st.set_normal(ns[v])
 				st.set_uv(uv[v])
+				if lamps_:
+					st.set_uv2(a[Mesh.ARRAY_TEX_UV2][v])
+					st.set_color(a[Mesh.ARRAY_COLOR][v])
 				st.add_vertex(vs[v])
 	var out := {}
 	for key: Vector4i in tools:
@@ -225,7 +232,7 @@ func _room(called: String, z: float, holes: Array) -> void:
 	if not _kept.has(called):
 		ShipDeck._load_kit()
 		var whole := [AABB(Vector3(-10.75, -1, -21), Vector3(21.5, 1.02, 27))]
-		_kept[called] = _cells(ShipDeck._pierced(_kit_worn("Room_Big_Square"), whole + holes), Vector3(8.0, 100.0, 6.0))
+		_kept[called] = _cells(_kit_lit(ShipDeck._pierced(_kit_worn("Room_Big_Square"), whole + holes)), Vector3(8.0, 100.0, 6.0))
 	for mesh: ArrayMesh in _kept[called]:
 		var n := MeshInstance3D.new()
 		n.mesh = mesh
@@ -238,17 +245,29 @@ func _room(called: String, z: float, holes: Array) -> void:
 		add_child(n)
 
 
-## A bar of light.
-func _glow(size: Vector3, at: Vector3, group := 0, up: Node3D = null) -> MeshInstance3D:
-	var n := MeshInstance3D.new()
-	var m := BoxMesh.new()
-	m.size = size
-	n.mesh = m
-	n.material_override = panes[group % panes.size()]
-	n.position = at
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	(up if up != null else self).add_child(n)
-	return n
+## A lamp of the grid's, in the heap with the rest: `out`, the way it looks.
+## Long ones come in lengths of `each` metres.
+func _glow(size: Vector3, at: Vector3, out: Vector3, group := 0, each := 1.5, power := 1.5) -> void:
+	var paint := grid_paint(size, group)
+	var by := [size.x, size.y, size.z]
+	by.sort()
+	if by[1] <= 0.15:
+		LampKit.strip(_bars, Transform3D.IDENTITY, size, at, paint, power, {"out": out, "throw": 0.4, "each": each})
+		return
+	var ax := size.max_axis_index()
+	var n := maxi(1, roundi(size[ax] / each))
+	var one := size
+	one[ax] = size[ax] / n - 0.07
+	var step := Vector3.ZERO
+	step[ax] = size[ax] / n
+	for i in n:
+		LampKit.strip(_bars, Transform3D.IDENTITY, one, at + step * (i - (n - 1) / 2.0), paint, power, {"out": out, "throw": 0.4, "lens_round": 0.03})
+
+
+## Short bars one over the other, on a post: `at` is its foot.
+func _bar_post(at: Vector3, out: Vector3, high: float, bar: float, group := 0) -> void:
+	var mesh := LampKit.upright(high, Color.WHITE, 1.5, {"bar": bar, "throw": 0.4})
+	LampKit.add_own(_bars, Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), at + Vector3(0, high / 2.0, 0)), mesh, grid_paint(Vector3(0.05, high, 0.1), group))
 
 
 # ---------------------------------------------------------------- the hall
@@ -287,7 +306,7 @@ func _steel() -> void:
 			lump([[Vector3(1.3, 13.2, 1.25), Vector3(x, 6.6, z)], [Vector3(1.75, 1.1, 1.7), Vector3(x, 0.55, z)], [Vector3(1.5, 0.35, 1.45), Vector3(x, 3.4, z)],
 					[Vector3(0.22, 9.4, 0.3), Vector3(x - s * 0.7, 7.9, z - 0.42)], [Vector3(0.22, 9.4, 0.3), Vector3(x - s * 0.7, 7.9, z + 0.42)],
 					[Vector3(1.1, 5.4, 1.2), Vector3(s * 20.1, 14.0, z), Vector3(0, 0, s * 40.0)]], steel)
-			_glow(Vector3(0.05, 3.0, 0.13), Vector3(x - s * 0.68, 5.6, z), i)
+			_bar_post(Vector3(x - s * 0.652, 4.2, z), Vector3(-s, 0, 0), 2.7, 0.34, i)
 		# a girder over to the other side, and its web
 		var web := [[Vector3(38.0, 0.42, 1.1), Vector3(0, 15.1, z)], [Vector3(38.0, 0.3, 0.7), Vector3(0, 13.5, z)]]
 		for k in 12:
@@ -299,14 +318,14 @@ func _steel() -> void:
 				var l: float = z - RIBS[i + 1] - 1.4
 				var m: float = (z + RIBS[i + 1]) / 2.0
 				box(Vector3(1.25, 0.3, l + 0.2), Vector3(x, 13.46, m), dark).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				_glow(Vector3(0.8, 0.1, l), Vector3(x, 13.28, m), i)
+				_glow(Vector3(0.8, 0.1, l), Vector3(x, 13.28, m), Vector3.DOWN, i, 1.7)
 	# over the opening to the dock
 	for i in 4:
 		var a: float = RIBS[i]
 		var b: float = RIBS[i + 1]
 		var m := (a + b) / 2.0
 		lump([[Vector3(1.2, 1.5, a - b - 1.2), Vector3(22.4, 13.0, m)], [Vector3(0.3, 0.3, a - b - 1.2), Vector3(21.75, 12.2, m)]], steel)
-		_glow(Vector3(0.12, 0.1, a - b - 2.4), Vector3(21.7, 12.42, m), i)
+		_glow(Vector3(0.1, 0.12, a - b - 2.4), Vector3(21.56, 12.42, m), Vector3.LEFT, i)
 	# the catwalk to port, its rail and brackets, and the pipes under it
 	for i in RIBS.size() - 1:
 		var a: float = RIBS[i]
@@ -387,7 +406,7 @@ func _deck() -> void:
 			rail.append([Vector3(0.05, 0.22, l), Vector3(EDGE + 0.3, 0.12, c)])
 		lump(rail, worn(Color("a5781e"), 0.9, 0.9, 0.6, 0.2, 0.0))
 		for k in 4:
-			shiny(Vector3(0.12, 0.03, 0.34), Vector3(EDGE - 0.55, 0.012, lerpf(a - 1.6, b + 1.6, k / 3.0)), Color("ffcf6a"), 1.3)
+			shiny(Vector3(0.12, 0.03, 0.34), Vector3(EDGE - 0.55, 0.012, lerpf(a - 1.6, b + 1.6, k / 3.0)), Vector3.UP, Color("ffcf6a"), 1.6)
 
 
 ## The way in: the big door of deck six's corridor, open, and a piece of the
@@ -405,8 +424,8 @@ func _corridor() -> void:
 			[Vector3(8.4, 0.35, 1.6), Vector3(x, 5.85, -0.2)], [Vector3(1.7, 5.4, 1.2), Vector3(x - 3.55, 2.7, 0.7)], [Vector3(1.7, 5.4, 1.2), Vector3(x + 3.55, 2.7, 0.7)], [Vector3(7.0, 0.1, 2.0), Vector3(x, -0.055, 0.4)], [Vector3(7.0, 0.7, 1.2), Vector3(x, 5.0, 0.7)], [Vector3(0.4, 5.0, 0.3), Vector3(x - 3.9, 2.5, -0.5)], [Vector3(0.4, 5.0, 0.3), Vector3(x + 3.9, 2.5, -0.5)]], steel)
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.34, 4.4, 0.05), Vector3(x + s * 2.95, 2.25, -0.83), hazard(0.8, Color("a87a1c")))
-		_glow(Vector3(0.07, 3.9, 0.06), Vector3(x + s * 2.72, 2.3, -0.78), 1)
-	_glow(Vector3(5.2, 0.09, 0.06), Vector3(x, 4.55, -0.8), 1)
+		_glow(Vector3(0.07, 3.9, 0.06), Vector3(x + s * 2.72, 2.3, -0.8), Vector3.FORWARD, 1, 1.3)
+	_glow(Vector3(5.2, 0.09, 0.06), Vector3(x, 4.55, -0.8), Vector3.FORWARD, 1)
 	sign_("DECK 6  AFT", Vector3(x, 5.14, -0.83), 180.0, Color("cfe6ff"), 0.42)
 	# the freight door beside it, shut: two leaves as high as the hall
 	var ribs := [[Vector3(3.3, 13.4, 0.5), Vector3(-1.66, 6.7, 0.5)], [Vector3(3.3, 13.4, 0.5), Vector3(1.66, 6.7, 0.5)]]
@@ -417,8 +436,8 @@ func _corridor() -> void:
 	lump([[Vector3(0.9, 13.6, 1.1), Vector3(-3.7, 6.8, 0.0)], [Vector3(0.9, 13.6, 1.1), Vector3(3.7, 6.8, 0.0)], [Vector3(8.3, 1.0, 1.1), Vector3(0, 13.4, 0.0)]], steel)
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.34, 13.0, 0.05), Vector3(s * 0.2, 6.6, 0.22), hazard(1.2, Color("a87a1c"))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_glow(Vector3(0.1, 4.0, 0.06), Vector3(s * 3.7, 3.2, -0.58), 0)
-	sign_("HANGAR 2", Vector3(0, 8.9, -0.0), 180.0, Color(0.66, 0.72, 0.78), 1.15).shaded = true
+		_bar_post(Vector3(s * 3.7, 1.7, -0.552), Vector3.FORWARD, 2.7, 0.34, 0)
+	sign_("HANGAR 2", Vector3(0, 8.9, -0.0), 180.0, Color(0.66, 0.72, 0.78), 1.15, null, false)
 	var l := ShipKit.lamp(self, Vector3(x, 4.1, 4.2), Color("d4e2ff"), 2.4, 6.0, false)
 	lamps.append({"light": l, "cold": 2.4, "red": 2.6, "col": Color("ff4a2a"), "group": 1})
 	var l2 := ShipKit.lamp(self, Vector3(x, 4.1, 8.6), Color("d4e2ff"), 2.2, 6.0, false)
@@ -434,10 +453,10 @@ func _mouths() -> void:
 	for s in [-1.0, 1.0]:
 		lump([[Vector3(1.6, H + 1.6, 2.6), Vector3(s * (W + 0.5), H / 2.0, FAR + 0.6)], [Vector3(0.5, H - 0.4, 0.5), Vector3(s * (W + 1.6), H / 2.0, FAR + 1.7)]], steel)
 		box(Vector3(0.7, H, 0.06), Vector3(s * (W + 0.55), H / 2.0, FAR + 1.93), hazard(1.5, Color("a87a1c")))
-		_glow(Vector3(0.18, H - 0.7, 0.12), Vector3(s * (W - 0.32), H / 2.0, FAR + 1.7), 0)
+		_glow(Vector3(0.12, H - 0.7, 0.14), Vector3(s * (W - 0.36), H / 2.0, FAR + 1.7), Vector3(-s, 0, 0), 0)
 	lump([[Vector3(W * 2.0 + 2.6, 1.6, 2.6), Vector3(0, H + 0.6, FAR + 0.6)], [Vector3(W * 2.0 + 2.6, 0.5, 2.6), Vector3(0, 0.04, FAR + 0.6)]], steel)
-	_glow(Vector3(W * 2.0 - 1.0, 0.2, 0.12), Vector3(0, H - 0.3, FAR + 1.7), 0)
-	_glow(Vector3(W * 2.0 - 1.0, 0.1, 0.12), Vector3(0, 0.34, FAR + 1.86), 0)
+	_glow(Vector3(W * 2.0 - 1.0, 0.12, 0.14), Vector3(0, H - 0.26, FAR + 1.7), Vector3.DOWN, 0)
+	_glow(Vector3(W * 2.0 - 1.0, 0.1, 0.12), Vector3(0, 0.34, FAR + 1.86), Vector3.UP, 0)
 	_shield(W * 2.0, H, Vector3(0, 0, FAR + 0.3))
 	# their leaves: thick, ribbed, striped down the edge that meets the other
 	for s in [-1.0, 1.0]:
@@ -491,8 +510,8 @@ func _dock() -> void:
 	lump([[Vector3(94, 9, 1), Vector3(68, -10.5, FAR)], [Vector3(94, 9, 1), Vector3(68, 24, FAR)]], far, null, false)
 	# rows of lamps, small and far: they tell how big it is
 	for i in 7:
-		_glow(Vector3(0.5, 0.16, 9.0), Vector3(48.0, 26.3, 40.0 - i * 20.0), i)
-		_glow(Vector3(0.16, 0.5, 7.0), Vector3(112.3, 9.0, 40.0 - i * 20.0), i + 1)
+		_glow(Vector3(0.5, 0.16, 9.0), Vector3(48.0, 26.3, 40.0 - i * 20.0), Vector3.DOWN, i, 3.0)
+		_glow(Vector3(0.16, 0.5, 7.0), Vector3(112.3, 9.0, 40.0 - i * 20.0), Vector3.LEFT, i + 1, 3.5)
 
 
 # ---------------------------------------------------------------- the Mixoo-1
@@ -616,10 +635,10 @@ func _hatch(gate: Node3D) -> void:
 	lump([[Vector3(0.16, 3.0, 0.16), Vector3(-0.2, 1.4, -1.9)], [Vector3(0.16, 3.0, 0.16), Vector3(-0.2, 1.4, 1.9)], [Vector3(0.7, 0.24, 1.9), Vector3(-0.2, 3.42, 0)]], dark, gate)
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.03, 2.5, 0.2), Vector3(-0.145, 1.3, s * 1.62), hazard(0.4, Color("b8841e")), gate).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		shiny(Vector3(0.05, 2.3, 0.05), Vector3(0.05, 1.3, s * 1.385), Color("ffe2b6"), 1.6, gate)
+		shiny(Vector3(0.05, 2.3, 0.05), Vector3(0.05, 1.3, s * 1.385), Vector3(0, 0, -s), Color("ffe2b6"), 1.7, gate, {"each": 1.2})
 		# her own floodlights, over the ramp
 		lump([[Vector3(0.45, 0.34, 0.5), Vector3(-0.35, 3.62, s * 0.7), Vector3(0, 0, 35)]], dark, gate)
-		shiny(Vector3(0.05, 0.22, 0.4), Vector3(-0.54, 3.5, s * 0.7), Color("fff0d8"), 3.0, gate).rotation_degrees.z = 35
+		shiny(Vector3(0.05, 0.22, 0.4), Vector3(-0.54, 3.5, s * 0.7), Vector3.LEFT, Color("fff0d8"), 2.6, gate, {"throw": 0.0}).rotation_degrees.z = 35
 
 
 ## Behind it: her lock (LiveSet.hatch_room).
@@ -665,7 +684,7 @@ func _ramp(gate: Node3D) -> void:
 	box(Vector3(0.3, 0.06, 2.4), Vector3(-RAMP - 0.12, -0.08, 0), hazard(0.5, Color("b8841e")), _tip, Vector3(0, 0, 8))
 	for i in 4:
 		for s in [-1.0, 1.0]:
-			shiny(Vector3(0.16, 0.02, 0.04), Vector3(-0.4 - i * 0.72, 0.055, s * 1.29), Color("ffcf8a"), 1.6, ramp)
+			shiny(Vector3(0.16, 0.02, 0.04), Vector3(-0.4 - i * 0.72, 0.055, s * 1.29), Vector3.UP, Color("ffcf8a"), 1.8, ramp)
 	for s in [-1.0, 1.0]:
 		var body := rod(Vector3.ZERO, Vector3(0, 1, 0), 0.075, dark, gate)
 		var thin := rod(Vector3.ZERO, Vector3(0, 1, 0), 0.042, worn(Color("b9bfc4"), 0.6, 0.3, 0.25, 0.7, 0.0), gate)

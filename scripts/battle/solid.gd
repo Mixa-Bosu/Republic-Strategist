@@ -144,8 +144,10 @@ const AIR := ["holo_mark", "mire_fog", "mire_water"]     # the shaders of what n
 
 static func _airy(mi: MeshInstance3D) -> bool:
 	var m := mi.get_active_material(0)
-	if m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.resource_path.get_file().get_basename() in AIR:
-		return true
+	if m is ShaderMaterial and (m as ShaderMaterial).shader != null:
+		var s := (m as ShaderMaterial).shader
+		if s.resource_path.get_file().get_basename() in AIR or s.code.contains("blend_add"):
+			return true
 	return m is BaseMaterial3D and ((m as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA or (m as BaseMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD)
 
 

@@ -202,7 +202,7 @@ func _show(i: int) -> void:
 	var k := float(up[i])
 	var col: Color = _tint[i]
 	var taken := _taken(i)
-	(r.tint as ShaderMaterial).set_shader_parameter("tint", col)
+	BrigKit.turn_to(r.tint, col)
 	var s := r.shield as MeshInstance3D
 	s.visible = k > 0.0
 	var m := s.material_override as ShaderMaterial

@@ -707,10 +707,7 @@ func places() -> Array:
 func set_pods_locked(locked: bool) -> void:
 	for h in _deck.get("pods", []):
 		if is_instance_valid(h):
-			var m: StandardMaterial3D = (h as MeshInstance3D).material_override
-			var col := Color("4aa8ff") if locked else Color("ff9a3a")
-			m.albedo_color = col
-			m.emission = col
+			DeckThings.turn_pod(h, DeckThings.COOL if locked else DeckThings.WARM)
 
 
 ## Their leader is away: a thump, a flash, and he's gone from the deck.
@@ -4435,11 +4432,7 @@ func _make_door(d: Dictionary) -> Dictionary:
 	var right := _box(Vector3(CELL * 0.5, h, 0.16), leaf_mat)
 	right.position = Vector3(CELL * 0.25, h / 2.0, 0)
 	holder.add_child(right)
-	var lamp_mat := Models.glow(Color("ffb347"), 0.95)
-	lamp_mat.emission_energy_multiplier = 3.0
-	var lamp := _box(Vector3(CELL * 0.7, 0.1, 0.5), lamp_mat)
-	lamp.position = Vector3(0, h + 0.3, 0)
-	holder.add_child(lamp)
+	var lamp := _door_lamp(holder, h + 0.25, 0.26)
 	var light := OmniLight3D.new()
 	light.omni_range = 3.5
 	light.light_energy = 0.6
@@ -4473,21 +4466,13 @@ func _lab_door(d: Dictionary, holder: Node3D) -> Dictionary:
 	# The leaves drop into the floor (the walls beside them are cut low, a leaf
 	# that slid aside stood out over them). Theirs is the door's own, unscaled space.
 	var drop := s.y * 1.02
-	var lamp_mat := Models.glow(Color("ffb347"), 0.95)
-	lamp_mat.emission_energy_multiplier = 3.0
 	# Its lamp says whether it opens: a strip of light in a steel housing, seen
 	# from both sides and from above.
 	var k := CompoundKit.Kit.new()
 	k.level(-h, 0.2)
 	k.box(CompoundKit.mat(_world, "trim"), Vector3(0, h + 0.06, 0), Vector3(CELL * 0.46, 0.16, 0.30), 0.9)
 	k.commit(holder)
-	var lamp := _box(Vector3(CELL * 0.36, 0.012, 0.055), lamp_mat)
-	lamp.position = Vector3(0, h + 0.143, 0)
-	holder.add_child(lamp)
-	for z in [-0.153, 0.153]:
-		var strip := _box(Vector3(CELL * 0.38, 0.05, 0.012), lamp_mat)
-		strip.position = Vector3(0, h + 0.07, z)
-		holder.add_child(strip)
+	var lamp := _door_lamp(holder, h + 0.143, 0.153)
 	var light := OmniLight3D.new()
 	light.omni_range = 3.5
 	light.light_energy = 0.6
@@ -4497,6 +4482,16 @@ func _lab_door(d: Dictionary, holder: Node3D) -> Dictionary:
 		"rest_l": left.position.y, "rest_r": right.position.y, "drop": drop}
 
 
+## A door's lamp: a tube along the top of its housing and one down each side.
+## Gives back their paint (LampKit.own), which says how the door stands.
+func _door_lamp(holder: Node3D, y: float, deep: float) -> Array:
+	var paint := LampKit.own(Color("ffb347"), 1.7)
+	LampKit.on(holder, Vector3(CELL * 0.38, 0.012, 0.055), Vector3(0, y, 0), paint, 1.4, {"out": Vector3.UP, "throw": 0.0})
+	for s: float in [-1.0, 1.0]:
+		LampKit.on(holder, Vector3(CELL * 0.38, 0.05, 0.012), Vector3(0, y - 0.073, s * deep), paint, 1.4, {"out": Vector3(0, 0, s), "throw": 0.0})
+	return paint
+
+
 func _set_field_doors(open: Array, states: Array) -> void:
 	for i in mini(open.size(), _field_doors.size()):
 		var d: Dictionary = _field_doors[i]
@@ -4504,8 +4499,8 @@ func _set_field_doors(open: Array, states: Array) -> void:
 		if d.state != st:
 			d.state = st
 			var col: Color = {"open": Color("7dff9a"), "locked": Color("ff4a3a")}.get(st, Color("ffb347"))
-			(d.lamp.material_override as StandardMaterial3D).albedo_color = col
-			(d.lamp.material_override as StandardMaterial3D).emission = col
+			for m: ShaderMaterial in d.lamp:
+				m.set_shader_parameter("tint", col)
 			d.light.light_color = col
 		if d.open == open[i]:
 			continue

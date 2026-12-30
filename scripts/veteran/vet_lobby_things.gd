@@ -207,7 +207,12 @@ static func _ceiling(up: Node3D, mid: float, night: bool) -> void:
 	# A ring of light on three rods, between the long ones.
 	for z in ([-6.4] if mid > -9.0 else [-11.6]):
 		var y := h - 0.62
-		S.hoop(up, 0.78, 0.045, KIT.glow(Color("ffe2b4"), 0.05 if night else 1.35), Vector3(0, y, z), Vector3.ZERO, 32).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if night:
+			S.hoop(up, 0.78, 0.045, KIT.glow(Color("ffe2b4"), 0.05), Vector3(0, y, z), Vector3.ZERO, 32).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			var ring := RangeKit.Heap.new([])
+			LampKit.hoop(ring, Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3(0, y + 0.02, z)), 0.78, Color("ffeccc"), 1.5, {"wide": 0.06, "each": 0.40, "throw": 0.0, "high": 0.04})
+			ring.done(up)
 		S.lathe(up, [[0.72, 0.09], [0.86, 0.09], [0.88, 0.02], [0.84, 0.0]], KIT.paint("trim"), Vector3(0, y + 0.02, z), 32, true)
 		for k in 3:
 			var d := Vector3(sin(TAU * k / 3.0), 0, cos(TAU * k / 3.0))
@@ -269,7 +274,7 @@ static func lockers(up: Node3D, side: float, z: float, night: bool) -> Node3D:
 	glyphs(n, 77, 9, 0.07, Vector3(-0.42, 1.97, 0.5015), KIT.paint("paper"))
 	VetKit.words(n, "PARCELS", Vector3(0.62, 1.97, 0.504), 0, 0.0016, Color("d9d2be"), 56)
 	if not night:
-		KIT.lightbox(n, Vector3(1.9, 0.012, 0.03), Vector3(0, 1.893, 0.47), Color("ffe2b4"), 1.4)
+		KIT.lamp_row(n, Vector3(1.9, 0.012, 0.03), Vector3(0, 1.893, 0.47), Vector3.DOWN, Color("ffeccc"), 1.5, 0.95)
 	VetKit.weld(n)
 	return n
 

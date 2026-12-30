@@ -272,7 +272,6 @@ func rampart(k: CompoundKit.Kit, a: Vector2, b: Vector2, h: float, out := Vector
 	var wall := CompoundKit.mat(COMPOUND, "wall")
 	var trim := CompoundKit.mat(COMPOUND, "trim")
 	var dark := Models.mat(Color("26241f"), 0.3, 0.7)
-	var lamp := CompoundKit._lamp(Color("ff8c32"), 0.9)
 	var long := a.distance_to(b)
 	var n := maxi(1, roundi(long / STEP))
 	var way := Vector3(b.x - a.x, 0, b.y - a.y) / long
@@ -283,7 +282,7 @@ func rampart(k: CompoundKit.Kit, a: Vector2, b: Vector2, h: float, out := Vector
 		var at := Vector3(a.x, low, a.y) + way * s * i
 		if i == 0 or i == n:
 			if ends[0 if i == 0 else 1]:
-				CompoundKit._pillar(k, at, h, [d if i == 0 else -d], false, wall, trim, lamp)
+				CompoundKit._pillar(k, at, h, [d if i == 0 else -d], false, wall, trim, CompoundKit.AMBER, 1.5)
 		else:
 			k.level(low, low + h)
 			CompoundKit._middle(k, Vector2i(i, 0), at, h, [d, -d], out, wall, trim, dark)
@@ -295,8 +294,7 @@ func rampart(k: CompoundKit.Kit, a: Vector2, b: Vector2, h: float, out := Vector
 				[0.185, h - 0.44, trim, 0.6, 0.0], [0.185, h - 0.38, dark, 0.0, 0.0], [0.13, h - 0.36, dark, 0.0, 0.0], [0.13, h - 0.24, dark, 0.0, 0.0],
 				[0.22, h - 0.22, trim, 0.4, 0.0], [0.22, h - 0.05, trim, 1.0, 0.0], [0.17, h, trim, 0.0, 0.0]])
 			if i % 2 == 0:
-				for e in [-1.0, 1.0]:
-					k.box(lamp, mid + Vector3(way.z, 0, way.x).abs() * e * 0.135 + Vector3(0, h - 0.3, 0), way.abs() * 0.7 + Vector3(way.z, 0, way.x).abs() * 0.03 + Vector3(0, 0.05, 0))
+				CompoundKit.groove(k, mid + Vector3(0, h - 0.3, 0), way, 0.142, 0.7, CompoundKit.AMBER, 1.5)
 			if piped and out != Vector3.ZERO and i % 3 != 1:
 				CompoundKit._pipes(k, mid + out * 0.27, way, s, trim, dark)
 		else:

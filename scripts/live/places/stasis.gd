@@ -571,16 +571,17 @@ func pod(at: Vector3, yaw: float, power := 1.0, held := "", seed_v := 0, light :
 	var steel := worn(Color("5d666e"), 1.2, 0.9, 0.5, 0.45, 0.25)
 	var dark := worn(Color("20252b"), 1.2, 0.8, 0.55, 0.3, 0.2)
 	var pad := worn(Color("39424b"), 0.9, 0.7, 0.8, 0.0, 0.2)
-	var glow := CineKit.shader_mat(PANE, {"glow": Vector3(light.r, light.g, light.b), "power": 1.5 * power})
-	var disc := CineKit.shader_mat(PANE, {"glow": Vector3(1, 1, 1).lerp(Vector3(light.r, light.g, light.b), 0.45), "power": 1.35 * power})
+	var glow := own_paint(Vector3(light.r, light.g, light.b), 1.5 * power)
+	var disc := own_paint(Vector3(1, 1, 1).lerp(Vector3(light.r, light.g, light.b), 0.45), 1.35 * power)
 	# foot and lid
 	lathe([[0.0, 0.0], [0.86, 0.0], [0.86, 0.1], [0.80, 0.16], [0.80, 0.24], [0.72, 0.30], [0.0, 0.30]], dark, Vector3.ZERO, 0, 360, 8, n)
 	lathe([[0.70, 0.30], [0.70, 0.36], [0.66, 0.40], [0.0, 0.40]], steel, Vector3.ZERO, 0, 360, 40, n)
-	_quiet(lathe([[0.815, 0.185], [0.815, 0.215]], glow, Vector3.ZERO, 0, 360, 8, n))
+	ring_lamp(0.80 * cos(PI / 8.0) + 0.004, Vector3(0, 0.200, 0), glow, 1.3, n, {"out": true, "each": 0.8, "wide": 0.026}).rotation_degrees.y = 22.5
 	lathe([[0.0, 2.52], [0.60, 2.52], [0.66, 2.56], [0.70, 2.62], [0.70, 2.78], [0.62, 2.86], [0.44, 2.92], [0.40, 3.02], [0.0, 3.02]], steel, Vector3.ZERO, 0, 360, 40, n)
 	lathe([[0.705, 2.66], [0.705, 2.74]], dark, Vector3.ZERO, 0, 360, 40, n)
-	_quiet(lathe([[0.0, 2.515], [0.46, 2.515]], disc, Vector3.ZERO, 0, 360, 40, n))
-	lathe([[0.46, 2.51], [0.47, 2.49], [0.50, 2.49], [0.51, 2.52]], dark, Vector3.ZERO, 0, 360, 40, n)
+	var top_ := RangeKit.Heap.new([])
+	LampKit.add_own(top_, Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3(0, 2.528, 0)), LampKit.stud(0.40, Color.WHITE, 1.4, {"high": 0.036, "collar": 0.05, "throw": 0.0}), disc)
+	top_.done(n)
 	# the shell behind him, ribbed padding inside, struts at its edges
 	lathe([[0.66, 0.38], [0.66, 2.56]], steel, Vector3.ZERO, 100, 260, 24, n)
 	var rib := []
@@ -591,7 +592,7 @@ func pod(at: Vector3, yaw: float, power := 1.0, held := "", seed_v := 0, light :
 	for a in [92.0, 268.0]:
 		var d := Vector3(sin(deg_to_rad(a)), 0, cos(deg_to_rad(a)))
 		box(Vector3(0.13, 2.2, 0.15), d * 0.65 + Vector3(0, 1.46, 0), dark, n, Vector3(0, a, 0))
-		_quiet(box(Vector3(0.03, 1.9, 0.02), d * 0.60 + Vector3(0, 1.46, 0.085), glow, n))
+		own_lamp(Vector3(0.03, 1.9, 0.02), d * 0.60 + Vector3(0, 1.46, 0.085), Vector3.BACK, glow, n, {"each": 0.64})
 		for y in [0.62, 1.05, 1.88, 2.3]:
 			box(Vector3(0.17, 0.09, 0.19), d * 0.66 + Vector3(0, y, 0), steel, n, Vector3(0, a, 0))
 	# the pane, in its rings and two uprights: all of it goes round together
@@ -676,10 +677,10 @@ func pod_keys(up: Node3D, at: Vector3, yaw := 0.0) -> Node3D:
 	scr.position = Vector3(0, 0.0295, -0.065)
 	scr.rotation_degrees.x = -90
 	top.add_child(_quiet(scr))
-	var cool := CineKit.shader_mat(PANE, {"glow": Vector3(0.55, 0.88, 1.0), "power": 0.75})
-	var warm := CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.62, 0.22), "power": 0.8})
+	var caps := []
 	for i in 10:
-		_quiet(box(Vector3(0.036, 0.012, 0.026), Vector3(-0.12 + 0.06 * (i % 5), 0.030, 0.022 + 0.045 * int(i / 5.0)), warm if i in [4, 5] else cool, top))
+		caps.append([Vector2(-0.12 + 0.06 * (i % 5), 0.0225 - 0.045 * int(i / 5.0)), Vector2(0.042, 0.031), Color("ffbe6a") if i in [4, 5] else Color("a4e4ff"), [3, 7, 12, 5, 21, 9, 14, 2, 17, 26][i], i == 5])
+	LampKit.put(top, Transform3D(LampKit.FLAT, Vector3(0, 0.0235, 0.0445)), LampKit.keys(Vector2(0.31, 0.10), caps, {"paint": Color("2b323a")}))
 	return top
 
 
@@ -698,8 +699,8 @@ func pane_to(p: Dictionary, k: float) -> void:
 func pod_light(p: Dictionary, k: float) -> void:
 	p.power = k
 	(p.spot as Light3D).light_energy = 5.0 * k
-	(p.glow as ShaderMaterial).set_shader_parameter("power", 1.5 * k)
-	(p.disc as ShaderMaterial).set_shader_parameter("power", 1.35 * k)
+	paint_power(p.glow, 1.5 * k)
+	paint_power(p.disc, 1.35 * k)
 
 
 ## What a captive wears: his armour, scuffed, and no helmet.
@@ -866,9 +867,8 @@ func build(_args: Array) -> void:
 
 func _room() -> void:
 	hall("Room_Medium_R", Vector3.ZERO, 0.0, Color("596878"), 0)
-	for p in panes:
-		p.set_shader_parameter("glow", Vector3(0.45, 0.78, 1.0))
-		p.set_shader_parameter("power", 0.42)
+	for i in panes.size():
+		pane_glow(i, Vector3(0.45, 0.78, 1.0), 0.42)
 	ShipKit.deck(self, "Platform_Metal2", Vector2(-2.5, -7.4), Vector2(7.6, 2.4), 0.03, "engine_deck")
 	# the others, across the room from you
 	pod(Vector3(X - 1.15, 0, -4.9), 8, 0.9, bare("hair", "fhair1_reference"), 1)

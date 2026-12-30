@@ -245,8 +245,8 @@ func _end() -> void:
 	_gate_box = [Transform2D(0.0, Vector2(0, LONG + 0.25)), Vector2(GATE.x * 0.5, 0.2)]
 	p.boxes.append(_gate_box)
 	# his number over it, taller than a man, and his voice
-	VetKit.words(p, "9", Vector3(0, 7.6, LONG - 0.015), 180, 0.0155, Color("41536a"), 256, 1.0)
-	VetKit.words(p, "COLD STORE", Vector3(0, 5.35, LONG - 0.015), 180, 0.0062, Color("5a708c"), 96, 1.0)
+	SignKit.paint(p, "9", Vector3(0, 7.6, LONG - 0.015), 180, 2.778, Color("41536a"))
+	SignKit.paint(p, "COLD STORE", Vector3(0, 5.35, LONG - 0.015), 180, 0.417, Color("5a708c"))
 	speaker = ColdRooms.speaker(p, Vector3(0, GATE.y + 0.92, LONG), 180, steel, 1.7)
 	p.men["renn"] = ColdRooms.voice_at(Vector3(0, GATE.y + 0.92, LONG - 0.1))
 	p.add_child(p.men["renn"])

@@ -204,7 +204,7 @@ var _calls: Array = []         # [id, rig]
 var _call: Node3D
 const CALLS_FACE := -0.5
 var _lamps: Array = []         # {l, e, col, room, own}
-var _glows: Array = []         # {mat, col, lamp}
+var _glows: Array = []         # {mat, col}, {label, col} or {lamp}
 var _screens: Array = []
 var _probes: Array = []
 var _shadows_for := ""
@@ -412,14 +412,12 @@ func _part_rooms() -> void:
 ## itself and again for every lamp with a shadow. What never moves is melted
 ## into one mesh for every few metres of room here, by its paint.
 func _melt_all() -> void:
-	_bunch(info, room, 5.0)
-	_bunch(deck, deck.root, 5.0)
 	var leave := {}
 	for k in ["window_space", "window_dome", "window_planet", "window_glow"]:
 		if info.has(k):
 			leave[info[k]] = true
 	for i in [info, deck]:
-		for e in i.get("blinkers", []) + i.get("spinners", []):
+		for e in i.get("spinners", []):
 			leave[e.node] = true
 	for d in [info.side_door, info.med_door, info.mess_door]:
 		for l in d.leaves:
@@ -450,35 +448,6 @@ static func _plain(b: BaseMaterial3D, seen: Dictionary) -> BaseMaterial3D:
 	if not seen.has(key):
 		seen[key] = b
 	return seen[key]
-
-
-## The consoles' little lamps blink in a few bunches instead of one by one.
-func _bunch(i: Dictionary, under: Node3D, cell: float) -> void:
-	var piles := {}
-	var seen := {}
-	var back := under.global_transform.affine_inverse()
-	var left := []
-	for e in i.get("blinkers", []):
-		var m := e.node as MeshInstance3D
-		if m == null or m.mesh == null or m.mesh.get_surface_count() != 1 or not m.get_active_material(0) is BaseMaterial3D:
-			left.append(e)
-			continue
-		var x := back * m.global_transform
-		var key := [_plain(m.get_active_material(0), seen), m.layers, floori(x.origin.x / cell), floori(x.origin.z / cell), int(float(e.phase) * 7.0) % 3]
-		if not piles.has(key):
-			piles[key] = [e, SurfaceTool.new()]
-		(piles[key][1] as SurfaceTool).append_from(m.mesh, 0, x)
-		m.mesh = null
-	for key in piles:
-		var m := MeshInstance3D.new()
-		var st: SurfaceTool = piles[key][1]
-		st.set_material(key[0])
-		m.mesh = st.commit()
-		m.layers = key[1]
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		under.add_child(m)
-		left.append({"node": m, "speed": piles[key][0].speed, "phase": piles[key][0].phase})
-	i.blinkers = left
 
 
 static func _is_wall(n: Node, top: Node) -> bool:
@@ -514,7 +483,11 @@ func _melt(under: Node3D, cell: float, leave: Dictionary) -> void:
 			cast = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var paints := []
 		for i in m.mesh.get_surface_count():
-			var b := m.get_active_material(i) as BaseMaterial3D
+			var lamp := m.get_active_material(i)
+			if LampKit.melts(lamp):
+				paints.append(lamp)
+				continue
+			var b := lamp as BaseMaterial3D
 			if b == null or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or b.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or b.grow:
 				paints = []
 				break
@@ -929,8 +902,9 @@ func _light_parts() -> void:
 		_probes.append([p, p.ambient_color_energy, p.intensity, p.ambient_color])
 
 
-## The lit panes, strips and buttons share their paint with the hub's own
-## rooms: here they get paint of their own, the first time it matters.
+## The lamps, signs, lit panes and buttons share their paint with the hub's own
+## rooms: here they get paint of their own, the first time it matters. (Not the
+## brig's coloured ones: those say how a cell stands, whatever the light.)
 func _own_glows() -> void:
 	if not _glows.is_empty():
 		return
@@ -950,15 +924,21 @@ func _own_glows() -> void:
 		for i in (1 if m.material_override != null else m.mesh.get_surface_count()):
 			var src := m.material_override if m.material_override != null else m.get_active_material(i)
 			var b := src as StandardMaterial3D
-			if b == null or b.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+			if LampKit.burns(src):
+				if not mine.has(src):
+					var all := LampKit.shared(src)
+					mine[src] = src.duplicate() if all else src
+					if all or brig == null or not brig.is_ancestor_of(m):
+						_glows.append({"lamp": mine[src]})
+			elif b == null or b.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
 				continue
-			if not mine.has(b):
+			elif not mine.has(b):
 				mine[b] = b.duplicate()
 				_glows.append({"mat": mine[b], "col": b.albedo_color})
 			if m.material_override != null:
-				m.material_override = mine[b]
+				m.material_override = mine[src]
 			else:
-				m.set_surface_override_material(i, mine[b])
+				m.set_surface_override_material(i, mine[src])
 	for l: Label3D in find_children("*", "Label3D", true, false):
 		if not _is_man(l):
 			_glows.append({"label": l, "col": l.modulate})
@@ -1027,6 +1007,9 @@ func _light_step(delta: float) -> void:
 	if brig != null:
 		brig.cells.dim(k)
 	for g in _glows:
+		if g.has("lamp"):
+			(g.lamp as ShaderMaterial).set_shader_parameter("room", (s.tint as Color) * float(s.glow))
+			continue
 		var c: Color = g.col
 		var t := c * (s.tint as Color)
 		t = Color(t.r * s.glow, t.g * s.glow, t.b * s.glow, c.a)
@@ -1104,7 +1087,7 @@ func _dock() -> void:
 		var x := -16.5 + 6.6 * i
 		ribs.append([Vector3(1.1, 18, 1.1), Vector3(x, 3, 0.4)])
 		ribs.append([Vector3(1.5, 1.0, 1.7), Vector3(x, 5.6, 0.5)])
-		shiny(Vector3(0.12, 3.0, 0.06), Vector3(x, 2.6, 0.97), Color("cfe0ff"), 1.7, dock)
+		LampKit.put(dock, Transform3D(Basis.IDENTITY, Vector3(x, 2.6, 0.95)), LampKit.upright(3.0, Color("cfe0ff"), 1.7))
 	lump([[Vector3(46, 18, 0.6), Vector3(0, 3, -0.3)], [Vector3(46, 0.6, 9.0), Vector3(0, -5.4, 4.0)]], wall, dock, false)
 	lump(ribs + [[Vector3(46, 0.7, 0.8), Vector3(0, 5.6, 0.2)], [Vector3(46, 0.35, 1.3), Vector3(0, -0.6, 0.6)], [Vector3(46, 0.08, 0.08), Vector3(0, 0.4, 1.2)], [Vector3(46, 0.08, 0.08), Vector3(0, -0.05, 1.2)],
 			[Vector3(0.5, 0.5, 20.0), Vector3(-3.3, 8.6, 9.7)], [Vector3(0.5, 0.5, 20.0), Vector3(9.9, 8.6, 9.7)]], steel, dock, false)      # (the beams go on over the ship)
@@ -1431,7 +1414,7 @@ void fragment() {
 	for s in [-1.0, 1.0]:
 		box(Vector3(1.46, 0.05, 0.02), Vector3(0, s * 0.345, 0.002), Models.mat(Color("8d98a2"), 0.3, 0.45), _scan)
 		box(Vector3(0.04, 0.74, 0.02), Vector3(s * 0.71, 0, 0.002), Models.mat(Color("8d98a2"), 0.3, 0.45), _scan)
-	box(Vector3(0.05, 0.008, 0.004), Vector3(0.6, -0.345, 0.014), RoomDressing._emit(Color("7fe0c0"), 1.4), _scan)
+	shiny(Vector3(0.05, 0.010, 0.004), Vector3(0.6, -0.345, 0.014), Vector3.BACK, Color("7fe0c0"), 1.5, _scan, {"throw": 0.05})
 	RoomDressing._set_layer(_scan, RoomDressing.ANNEX_LAYER)
 	var lit := ShipKit.lamp(_scan, Vector3(0, 0, 0.5), Color("8fd8d0"), 0.45, 2.2, false)
 	lit.light_cull_mask = A_BIT
@@ -1462,7 +1445,7 @@ func _scanner() -> void:
 	lathe([[0.531, -0.03], [0.536, -0.03], [0.536, 0.03], [0.531, 0.03]], dark, Vector3.ZERO, BORE.x, BORE.y, 56, turned)
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.22, 0.12, 0.12), Vector3(0, -0.24, s * 0.468), dark, _arch)
-		box(Vector3(0.12, 0.012, 0.014), Vector3(0, -0.2, s * 0.53), RoomDressing._emit(Color("7fd8ff"), 1.0), _arch)
+		shiny(Vector3(0.12, 0.014, 0.014), Vector3(0, -0.2, s * 0.53), Vector3(0, 0, s), Color("7fd8ff"), 1.3, _arch, {"throw": 0.06})
 	_band = CineKit.shader_mat("
 shader_type spatial;
 render_mode unshaded, cull_disabled;

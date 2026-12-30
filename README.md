@@ -151,7 +151,7 @@ Day one, and now:
 | **24 Dec** | 0.147 to 0.172 | Every story scene moved into real 3D rooms. The missing crew, chapters 7 to 9, and the 83rd's armour. |
 | **28 Dec** | 0.173 to 0.233 | Hunker's and Soi's stories, chapters 10 and 11 on Umbara, the ship as a hologram, and people who fall over properly. |
 | **29 Dec** | 0.234 to 0.251 | Mimban and its trenches, rocket droids, Rook's story, a card table, a firing range, a fighter of your own, a title card for every chapter, a brig you can walk into, and a back door on Umbara. |
-| **30 Dec** | 0.252 to 0.260 | Your own hands at the card table and the firing range, the menus in one look, a briefing in the hangar before the big missions, a second floor for the brig, guards who brace up when you walk by, and clones who fire as they run. |
+| **30 Dec** | 0.252 to 0.261 | Your own hands at the card table and the firing range, the menus in one look, a briefing in the hangar before the big missions, a second floor for the brig, guards who brace up when you walk by, clones who fire as they run, and new lamps and signs through the whole ship. |
 | **Now** | | Polishing. Nothing new for a bit, just making what's there look, sound and play better. |
 | **Later** | | The next chapters, the 83rd's story, a commando squad, and more worlds. |
 

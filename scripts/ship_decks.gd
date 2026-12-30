@@ -27,7 +27,7 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 	root.name = "Cockpit"
 	root.position = Vector3(0, COCKPIT_Y, 0)
 	parent.add_child(root)
-	var info := {"root": root, "y": COCKPIT_Y, "boxes": [], "circles": [], "blinkers": [], "spinners": [],
+	var info := {"root": root, "y": COCKPIT_Y, "boxes": [], "circles": [], "spinners": [],
 		"walls": [[Vector2(1, 0), HALF_W - 0.1], [Vector2(-1, 0), HALF_W - 0.1], [Vector2(0, -1), -FRONT - 0.3]]}
 	var wall := Models.mat(Color("1a212b"), 0.5, 0.6)
 	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
@@ -176,12 +176,12 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	root.name = "Hangar"
 	root.position = Vector3(0, HANGAR_Y, 0)
 	parent.add_child(root)
-	var info := {"root": root, "y": HANGAR_Y, "boxes": [], "circles": [], "blinkers": [], "spinners": [],
+	var info := {"root": root, "y": HANGAR_Y, "boxes": [], "circles": [], "spinners": [],
 		"walls": [[Vector2(1, 0), BrigRoom.MID.x + 10.0], [Vector2(-1, 0), HG_HALF_W - 0.4], [Vector2(0, -1), -HG_FRONT - 1.2]]}    # (the brig is wider than the bay: that side of it is a solid)
 	var wall := Models.mat(Color("1b222c"), 0.55, 0.6)
 	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
 	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.45)
-	var yellow := Models.mat(Color("c9a227"), 0.2, 0.7)
+	var yellow := SignKit.deck_paint(Color("c9a227"))
 	var fm := ShaderMaterial.new()
 	fm.shader = Shader.new()
 	fm.shader.code = RoomDressing.FLOOR_SHADER
@@ -527,15 +527,15 @@ static func arms_rack(root: Node3D) -> Array:
 	RoomDressing._box(pivot, Vector3(3.56, 0.08, 0.34), Vector3(0, 0.14, 0.11), trim)
 	for sx in [-1.0, 1.0]:
 		RoomDressing._box(pivot, Vector3(0.1, 2.5, 0.34), Vector3(sx * 1.73, 1.4, 0.11), trim)
-	RoomDressing._box(pivot, Vector3(3.36, 0.04, 0.03), Vector3(0, 2.56, -0.03), RoomDressing._emit(RoomDressing.ORANGE, 1.1))
-	RoomDressing._box(pivot, Vector3(3.36, 0.03, 0.03), Vector3(0, 0.36, -0.03), RoomDressing._emit(RoomDressing.ORANGE, 0.6))
+	LampKit.on(pivot, Vector3(3.30, 0.036, 0.03), Vector3(0, 2.56, -0.03), RoomDressing.ORANGE, 1.3, {"out": Vector3.FORWARD, "each": 1.1})
+	LampKit.on(pivot, Vector3(3.30, 0.026, 0.03), Vector3(0, 0.36, -0.03), RoomDressing.ORANGE, 0.9, {"out": Vector3.FORWARD, "each": 1.1})
 	var rifles := []
 	for i in RACK_SLOTS.size():
 		var x := float(RACK_SLOTS[i])
 		# Two pegs a rifle: under its fore-end and under its grip.
 		for peg in [Vector3(x - 0.063, 1.30, -0.03), Vector3(x - 0.063, 1.62, -0.03)]:
 			RoomDressing._box(pivot, Vector3(0.12, 0.025, 0.09), peg, trim)
-		RoomDressing._box(pivot, Vector3(0.5, 0.02, 0.012), Vector3(x - 0.063, 1.02, -0.006), RoomDressing._emit(RoomDressing.BLUE, 0.7))
+		LampKit.on(pivot, Vector3(0.46, 0.018, 0.012), Vector3(x - 0.063, 1.02, -0.006), RoomDressing.BLUE, 1.0, {"out": Vector3.FORWARD, "throw": 0.12})
 		var g := TrooperRig.blaster_model(1.8)
 		if g == null:
 			continue
@@ -569,16 +569,10 @@ static func _teams_terminal(root: Node3D, info: Dictionary) -> void:
 		m.position.y = e[3]
 		m.material_override = e[4]
 		pad.add_child(m)
-	for e in [[0.605, 0.628, 0.975, 1.2], [0.7, 0.71, 0.13, 0.9]]:
-		var ring := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = e[0]
-		tm.outer_radius = e[1]
-		tm.rings = 48
-		ring.mesh = tm
-		ring.position.y = e[2]
-		ring.material_override = RoomDressing._emit(RoomDressing.BLUE, e[3])
-		pad.add_child(ring)
+	var rings := RangeKit.Heap.new([])
+	LampKit.hoop(rings, Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(0, 0.970, 0)), 0.635, RoomDressing.BLUE, 1.4, {"each": 0.20, "wide": 0.026})
+	LampKit.hoop(rings, Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(0, 0.115, 0)), 0.655, RoomDressing.BLUE, 1.0, {"out": true, "each": 0.21, "wide": 0.022, "high": 0.030})
+	rings.done(pad)
 	var glow := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(1.24, 1.24)
@@ -597,9 +591,7 @@ static func _teams_terminal(root: Node3D, info: Dictionary) -> void:
 	RoomScreens.glass(root, 1.9, 0.95, TEAMS_AT + Vector3(0, 1.95, 0.62), 1, 33.0)
 	var board := ShipKit.board(root, "Board12", "SQUAD MANAGEMENT", TEAMS_AT + Vector3(0, 2.86, 0.72), 0.0, Color("ffc85a"), 1.3)
 	board.scale.x *= 1.4               # (a long name: a wider board, with its letters kept in shape)
-	for l in board.get_children():
-		if l is Label3D:
-			l.scale.x /= 1.4
+	board.get_child(-1).scale.x /= 1.4
 	ShipKit.lamp(root, TEAMS_AT + Vector3(0, 1.7, -0.1), RoomDressing.BLUE, 1.1, 3.2, false)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, TEAMS_AT), Vector3(1.45, 0, 1.5))
 	RoomDressing._stands(info, Transform3D(Basis.IDENTITY, TEAMS_AT), Vector2(1.3, 1.3))
@@ -617,14 +609,13 @@ static func _craft_terminal(root: Node3D, info: Dictionary) -> void:
 	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.45)
 	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
 	var pale := Models.mat(Color("56636f"), 0.35, 0.55)
-	var blue := RoomDressing._emit(RoomDressing.BLUE, 1.0)
 	# (its own space: you stand at +z)
 	RoomDressing._box(desk, Vector3(1.7, 0.1, 0.8), Vector3(0, 0.05, -0.05), dark)
 	for sx in [-1.0, 1.0]:
 		RoomDressing._box(desk, Vector3(0.16, 0.8, 0.5), Vector3(sx * 0.66, 0.48, -0.06), trim)
-		RoomDressing._box(desk, Vector3(0.03, 0.5, 0.03), Vector3(sx * 0.755, 0.5, 0.1), blue)
+		LampKit.on(desk, Vector3(0.06, 0.46, 0.03), Vector3(sx * 0.66, 0.5, 0.195), RoomDressing.BLUE, 1.3, {"out": Vector3.BACK, "throw": 0.0})
 	RoomDressing._box(desk, Vector3(1.18, 0.62, 0.34), Vector3(0, 0.5, -0.08), pale)
-	RoomDressing._box(desk, Vector3(1.0, 0.03, 0.02), Vector3(0, 0.66, 0.1), RoomDressing._emit(RoomDressing.ORANGE, 0.9))
+	LampKit.on(desk, Vector3(1.0, 0.026, 0.02), Vector3(0, 0.70, 0.092), RoomDressing.ORANGE, 1.2, {"out": Vector3.BACK})
 	# The slab on top: a screen in the half towards you, the projector behind.
 	var top := Node3D.new()
 	top.position = Vector3(0, 0.94, 0.12)
@@ -640,8 +631,12 @@ static func _craft_terminal(root: Node3D, info: Dictionary) -> void:
 	scr.position = Vector3(-0.18, 0.038, 0.0)
 	scr.material_override = RoomScreens.screen_material(1, RoomDressing.BLUE, 63.0, 2.5)
 	top.add_child(scr)
+	var caps := []
 	for i in 3:
-		RoomDressing._box(top, Vector3(0.12, 0.025, 0.09), Vector3(0.56, 0.045, -0.13 + 0.13 * i), RoomDressing._emit([RoomDressing.ORANGE, RoomDressing.BLUE, RoomDressing.BLUE][i], 0.9))
+		caps.append([Vector2(0, 0.135 - 0.105 * i), Vector2(0.13, 0.082), [RoomDressing.ORANGE, RoomDressing.BLUE, RoomDressing.BLUE][i], [9, 11, 12][i]])
+	for i in 4:
+		caps.append([Vector2(-0.0525 + i * 0.035, -0.150), Vector2(0.027, 0.024), Color("ff4a3c") if i == 3 else BrigKit.CAP, -1, i == 3])
+	LampKit.put(top, Transform3D(LampKit.FLAT, Vector3(0.56, 0.033, 0.0)), LampKit.keys(Vector2(0.20, 0.42), caps))
 	RoomDressing._box(desk, Vector3(1.62, 0.12, 0.42), Vector3(0, 0.98, -0.3), dark)
 	# One small ship for each craft: the one shown is the one you'd get.
 	var shows := {}

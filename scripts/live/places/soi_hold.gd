@@ -199,7 +199,10 @@ func _house(k: CompoundKit.Kit, lamps: CompoundKit.Kit, mid: Vector2, s: Vector3
 				continue
 			var on_ := (i + f * n) in lit
 			k.box(steel("trim"), at, Vector3(0.12, 1.5, 1.24), 0.4)
-			(lamps if on_ else k).box(CompoundKit._lamp(Color("ffa95a"), 1.0) if on_ else Models.mat(Color("161b24"), 0.6, 0.25), at + Vector3(side * 0.05, 0, 0), Vector3(0.06, 1.2, 0.95))
+			if on_:
+				lamps.lamp(CompoundKit.WINDOW, at + Vector3(side * 0.10, 0, 0), Vector3(0.03, 1.12, 0.88), Vector3(side, 0, 0), 0.85, {"bars": 0.4, "throw": 0.0, "high": 0.04})
+			else:
+				k.box(Models.mat(Color("161b24"), 0.6, 0.25), at + Vector3(side * 0.05, 0, 0), Vector3(0.06, 1.2, 0.95))
 
 
 func _houses() -> void:

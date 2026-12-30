@@ -365,12 +365,9 @@ static func board(info: Dictionary) -> void:
 	var n := Brig.watch()
 	var held := Brig.held().size()
 	var front: Dictionary = info.brig_front
-	(front.police as Label3D).text = "%d / %d" % [n, Brig.LEAST] if n < Brig.LEAST else str(n)
-	(front.police as Label3D).modulate = Color(0.62, 0.84, 1.0) if n >= Brig.LEAST else BrigKit.AMBER.lightened(0.2)
-	(front.cells as Label3D).text = "%d / %d" % [held, Brig.cells()]
+	BrigRoom.tally(front.count, n, held)
 	var lamp: Color = BrigKit.HOT if held > 0 else (BrigKit.OPEN if n >= Brig.LEAST else BrigKit.IDLE)
-	(front.tint as ShaderMaterial).set_shader_parameter("tint", lamp)
-	(front.tint as ShaderMaterial).set_shader_parameter("power", 1.3 if n >= Brig.LEAST or held > 0 else 0.45)
+	BrigKit.turn_to(front.tint, lamp, 1.3 if n >= Brig.LEAST or held > 0 else 0.45)
 
 
 ## Those who still wait for their guards are gone, unseen.

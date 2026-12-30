@@ -164,14 +164,14 @@ void fragment() {
 """
 
 
-## Adds the room to parent. Returns what animates ("blinkers") and what the
+## Adds the room to parent. Returns what turns ("spinners") and what the
 ## walker bumps into: "walls" [[normal, distance]], "boxes" [[Transform2D,
 ## half size]], "circles" [[centre, radius]], plus "spawn" / "spawn_yaw".
 static func build(parent: Node3D) -> Dictionary:
 	var room := Node3D.new()
 	room.name = "WarRoom"
 	parent.add_child(room)
-	var info := {"blinkers": [], "spinners": [], "walls": [], "boxes": [], "circles": []}
+	var info := {"spinners": [], "walls": [], "boxes": [], "circles": []}
 	var step := TAU / SIDES
 	var apothem := RADIUS
 	var side_len := 2.0 * apothem * tan(step / 2.0)
@@ -224,8 +224,7 @@ static func build(parent: Node3D) -> Dictionary:
 			ShipKit.put(room, "Column_Hollow", at, a, Vector3(0.68, HEIGHT / 5.0, 0.68), "war")
 		else:
 			_box(room, Vector3(0.7, HEIGHT, 0.7), at + Vector3(0, HEIGHT / 2.0, 0), Models.mat(TRIM, 0.6, 0.45)).rotation.y = a
-		var strip := _box(room, Vector3(0.05, HEIGHT - 1.4, 0.03), at * ((r - 0.42) / r) + Vector3(0, HEIGHT / 2.0, 0), _emit(ORANGE if i % 2 == 0 else BLUE, 0.9))
-		strip.rotation.y = a
+		LampKit.put(room, Transform3D(Basis(Vector3.UP, a), at * ((r - 0.41) / r) + Vector3(0, 2.45, 0)), LampKit.upright(1.9, ORANGE if i % 2 == 0 else BLUE, 1.5, {"bar": 0.24, "throw": 0.0}))
 
 	_ceiling(room, apothem)
 	_lay_shade(room, info)
@@ -341,29 +340,29 @@ static func _floor(room: Node3D) -> void:
 			if far < DAIS_R - 1.6:
 				continue
 			ShipKit.deck(room, "Platform_Metal2", lo, lo + Vector2(step8, step8), 0.0, "war_deck", step8)
-	# Radial seams of light out from the dais to the corners, and two lines of
-	# floor lights from the door to the table.
+	# Steel let into the deck from the dais out to the corners, and two lines of
+	# lamps from the door to the table.
 	var step := TAU / SIDES
+	var h := RangeKit.Heap.new([])
 	for i in SIDES:
 		var a := i * step + step / 2.0
+		var way := Vector3(sin(a), 0, cos(a))
 		var len := RADIUS / cos(step / 2.0) - 0.8 - (DAIS_R + 0.2)
-		var seam := _box(room, Vector3(0.035, 0.012, len), Vector3.ZERO, _emit(Color(0.2, 0.3, 0.45), 0.7))
-		seam.position = Vector3(sin(a), 0, cos(a)) * (DAIS_R + 0.2 + len / 2.0) + Vector3(0, 0.006, 0)
-		seam.rotation.y = a
+		var parts := roundi(len / 1.3)
+		for k in parts:
+			h.add(LampKit.plate(Vector2(0.13, len / parts - 0.012), {"high": 0.006, "round": 0.012, "screw_in": 0.022, "paint": Color("39424d")}),
+				Transform3D(Basis(Vector3.UP.cross(way), way, Vector3.UP), way * (DAIS_R + 0.2 + (k + 0.5) * len / parts)), null, false)
 	var door := wall_out(4)
 	var side := wall_along(4)
-	var run := RADIUS - 0.9 - (DAIS_R + 0.4)
 	for s in [-1.0, 1.0]:
-		var strip := _box(room, Vector3(0.05, 0.012, run), door * (DAIS_R + 0.4 + run / 2.0) + side * s * 1.3 + Vector3(0, 0.006, 0), _emit(BLUE, 0.9))
-		strip.rotation.y = atan2(door.x, door.z)
-		# Orange chevrons pointing in to the table every metre and a half.
-		for k in 3:
-			var at: Vector3 = door * (DAIS_R + 1.2 + k * 1.5) + side * s * 1.3
-			var chev := _box(room, Vector3(0.22, 0.014, 0.05), at + Vector3(0, 0.008, 0), _emit(ORANGE, 1.1))
-			chev.rotation.y = atan2(door.x, door.z) + s * deg_to_rad(35)
+		LampKit.path(h, Transform3D.IDENTITY, door * (DAIS_R + 0.35) + side * s * 1.05, door * (RADIUS - 0.5) + side * s * 1.05, BLUE, 1.3)
+	var lights := Node3D.new()
+	lights.name = "FloorLights"
+	room.add_child(lights)
+	h.done(lights)
 
 
-## The raised ring round the holotable, with a glowing edge.
+## The raised ring round the holotable, lamps let in along its edge.
 static func _dais(room: Node3D) -> void:
 	var dais := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
@@ -383,17 +382,10 @@ static func _dais(room: Node3D) -> void:
 	if ShipKit.ready():
 		dais.position.y -= 0.02
 		ShipKit.put(room, "Platform_Round1", Vector3(0, DAIS_H - 0.068, 0), 0.0, Vector3(DAIS_R / 2.98, 1.0, DAIS_R / 2.98), "war_dais")
-	for e in [[DAIS_R - 0.06, DAIS_R, DAIS_H + 0.005, 1.2], [DAIS_R - 0.9, DAIS_R - 0.86, DAIS_H + 0.004, 0.5]]:
-		var ring := MeshInstance3D.new()
-		var tor := TorusMesh.new()
-		tor.inner_radius = e[0]
-		tor.outer_radius = e[1]
-		tor.rings = 96
-		ring.mesh = tor
-		ring.scale.y = 0.4
-		ring.position.y = e[2]
-		ring.material_override = _emit(BLUE, e[3])
-		room.add_child(ring)
+	var h := RangeKit.Heap.new([])
+	LampKit.hoop(h, Transform3D(LampKit.FLAT, Vector3(0, DAIS_H - 0.006, 0)), DAIS_R - 0.05, BLUE, 1.3, {"each": 0.40, "wide": 0.032, "high": 0.016, "collar": 0.010, "throw": 0.24})
+	h.add(BrigKit.arc([Vector2(DAIS_R - 0.86, DAIS_H + 0.002), Vector2(DAIS_R - 0.862, DAIS_H + 0.005), Vector2(DAIS_R - 0.898, DAIS_H + 0.005), Vector2(DAIS_R - 0.90, DAIS_H + 0.002)], 0, 360, 96), Transform3D.IDENTITY, ShipKit.metal(TRIM, 0.45, 0.4, "satin"), false)
+	h.done(room)
 
 
 ## The holotable's light rising from its top to the map, the pale blue glow
@@ -455,8 +447,7 @@ static func _wall(pivot: Node3D, width: float, dist: float, index: int, kind: St
 	var end := g0 - 0.14 if gap else width / 2.0
 	ShipKit.wall(pivot, "WallAstra_Straight_Flat", Vector3(-width / 2.0, 0, dist), Vector3(end, 0, dist), Vector3.FORWARD, "war", 3.0, 3.0)
 	_tops(pivot, width, dist)
-	_box(pivot, Vector3(width - 0.9, 0.035, 0.05), Vector3(0, 3.0, dist - 0.2), _emit(BLUE if index % 2 == 0 else ORANGE, 0.8))
-	_box(pivot, Vector3(width - 0.9, 0.03, 0.03), Vector3(0, HEIGHT - 0.12, dist - 0.2), _emit(BLUE, 0.5))
+	LampKit.on(pivot, Vector3(width - 0.9, 0.026, 0.05), Vector3(0, 3.0, dist - 0.2), BLUE if index % 2 == 0 else ORANGE, 1.2, {"each": 1.2, "out": Vector3.FORWARD})
 	match kind:
 		"tactical":
 			_console(pivot, width * 0.6, dist, index, info, true)
@@ -502,24 +493,24 @@ static func _channels(pivot: Node3D, dist: float, info: Dictionary) -> void:
 		var at := Node3D.new()
 		at.position.x = (2 - i) * CHANNEL_GAP          # (the first on your left: +x is your left here)
 		row.add_child(at)
-		for e in [[0.1, 0.12, 0.05, 0.0, Models.mat(DARK, 0.6, 0.45)], [0.085, 0.085, 0.012, 0.03, _emit(BLUE, 0.9)]]:
-			var m := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = e[0]
-			cm.bottom_radius = e[1]
-			cm.height = e[2]
-			cm.radial_segments = 28
-			m.mesh = cm
-			m.position.y = e[3]
-			m.material_override = e[4]
-			at.add_child(m)
+		var m := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.1
+		cm.bottom_radius = 0.12
+		cm.height = 0.05
+		cm.radial_segments = 28
+		m.mesh = cm
+		m.material_override = Models.mat(DARK, 0.6, 0.45)
+		at.add_child(m)
+		var h := RangeKit.Heap.new([])
+		LampKit.hoop(h, Transform3D(LampKit.FLAT, Vector3(0, 0.018, 0)), 0.078, BLUE, 1.3, {"each": 0.061, "wide": 0.010, "high": 0.014, "collar": 0.003, "throw": 0.0})
+		h.add(RangeKit.round_bar(0.058, 0.014, 24), Transform3D(Basis.IDENTITY, Vector3(0, 0.027, 0)), ShipKit.metal(Color("1a2129"), 0.4, 0.4, "satin"), false)
+		h.done(at)
 		cups.append(at)
 	info.channel_pads = cups
 	var board := ShipKit.board(pivot, "Board12", "REGIMENT CHANNELS", Vector3(0, 2.5, dist - 0.16), 0.0, Color("ffc85a"), 1.3)
 	board.scale.x *= 1.4
-	for l in board.get_children():
-		if l is Label3D:
-			l.scale.x /= 1.4
+	(board.get_child(-1) as Node3D).scale.x /= 1.4
 	info.channels = []
 	for x in [-1.1, 0.0, 1.1]:
 		info.channels.append(_xf(pivot, Transform3D(Basis.IDENTITY, Vector3(x, 0, dist - 0.35))).origin)
@@ -552,7 +543,7 @@ static func _console(pivot: Node3D, w: float, dist: float, index: int, info: Dic
 	ShipKit.strip(pivot, "ShortWall_Triangles_Straight", Vector3(x - w / 2.0, 0.02, dist - 0.775), Vector3(x + w / 2.0, 0.02, dist - 0.775), Vector3.FORWARD, "war_desk", 0.84, 1.0, 2.2)
 	var top := _box(pivot, Vector3(w, 0.05, 0.6), Vector3(x, 0.95, dist - 0.48), Models.mat(Color("0b0f15"), 0.5, 0.4))
 	top.rotation.x = deg_to_rad(-12)
-	_box(pivot, Vector3(w + 0.02, 0.03, 0.02), Vector3(x, 0.9, dist - 0.79), _emit(BLUE, 0.7))
+	LampKit.on(pivot, Vector3(w - 0.04, 0.022, 0.02), Vector3(x, 0.9, dist - 0.79), BLUE, 1.1, {"throw": 0.10})
 	if tactical:
 		RoomScreens.glass(pivot, w * 0.95, 1.6, Vector3(x, 1.82, dist - 0.2), 1 if index == 7 else 0, float(index))
 		if index == 7:
@@ -568,7 +559,7 @@ static func _console(pivot: Node3D, w: float, dist: float, index: int, info: Dic
 			ped.position = at + Vector3(0, 0.5, 0)
 			ped.material_override = Models.mat(Color("141a23"), 0.7, 0.4)
 			pivot.add_child(ped)
-			_box(pivot, Vector3(0.02, 0.5, 0.02), at + Vector3(0, 0.55, -0.17), _emit(BLUE, 0.9))
+			LampKit.put(pivot, Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.08), at + Vector3(0, 0.55, -0.20)), LampKit.upright(0.62, BLUE, 1.4, {"bar": 0.10, "throw": 0.0, "screws": false}))
 			_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, at)), Vector3(0.5, 0, 0.5), 0.9)
 			var spin := RoomScreens.holo_ship(pivot, "res://assets/models/venator.glb", at + Vector3(0, 1.0, 0), 0.58, 0.95)
 			spin.rotation.z = 0.08
@@ -591,26 +582,29 @@ static func _console(pivot: Node3D, w: float, dist: float, index: int, info: Dic
 			RoomScreens.crt(pivot, Vector3(x + w * 0.38, 0.99, dist - 0.42), 5, Color.WHITE, 3.0)
 		else:
 			RoomScreens.crt(pivot, Vector3(x - w * 0.36, 0.99, dist - 0.42), 2, Color(1.0, 0.5, 0.85), 6.0)
-	# Round buttons, red, pink and white, and a row of small white keys.
-	var n := int(w / 0.12)
-	for b in n:
-		var bx := x + (b - (n - 1) / 2.0) * 0.12
-		var col := Color("ff3a3a") if b % 3 == 0 else (Color("ff7ab8") if b % 3 == 1 else Color("e8eef5"))
-		var btn := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.022
-		cm.bottom_radius = 0.022
-		cm.height = 0.016
-		cm.radial_segments = 12
-		btn.mesh = cm
-		btn.material_override = _emit(col, 1.4)
-		btn.position = Vector3(bx, 0.985, dist - 0.67)
-		btn.rotation.x = deg_to_rad(-12)
-		pivot.add_child(btn)
-		info.blinkers.append({"node": btn, "speed": 0.6 + randf() * 2.0, "phase": randf() * TAU})
-		if b % 2 == 0:
-			var key := _box(pivot, Vector3(0.07, 0.014, 0.03), Vector3(bx + 0.06, 1.0, dist - 0.58), _emit(Color("dfe8f2"), 0.9))
-			key.rotation.x = deg_to_rad(-12)
+	# Its keys: trays of them side by side, a block of small ones, three big ones
+	# with a light under each. Some are lit, some blink, most only wait.
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 71 + index
+	var trays := maxi(1, roundi((w - 0.1) / 0.62))
+	var one := (w - 0.1) / trays
+	var h := RangeKit.Heap.new([])
+	for t in trays:
+		var caps := []
+		for i in 6:
+			for j in 3:
+				var lights := dice.randf() < 0.30
+				caps.append([Vector2(-one / 2.0 + 0.045 + i * 0.043, (1 - j) * 0.036), Vector2(0.034, 0.027),
+					[RED_KEY, Color("ffb050"), Color("dfe8f2"), BLUE][dice.randi() % 4] if lights else BrigKit.CAP, dice.randi() % 40 if lights or j == 0 else -1, lights and dice.randf() < 0.45])
+		for i in 3:
+			var c: Color = [RED_KEY, Color("dfe8f2"), Color("ffb050"), BLUE][dice.randi() % 4]
+			caps.append([Vector2(-one / 2.0 + 0.325 + i * 0.078, 0.018), Vector2(0.062, 0.062), c, dice.randi() % 40, dice.randf() < 0.35])
+			caps.append([Vector2(-one / 2.0 + 0.325 + i * 0.078, -0.040), Vector2(0.050, 0.016), c if dice.randf() < 0.6 else BrigKit.CAP, -1])
+		h.add(LampKit.keys(Vector2(one - 0.012, 0.142), caps), Transform3D(Basis.IDENTITY, Vector3((t - (trays - 1) / 2.0) * one, 0, 0)), null, false)
+	var keys := Node3D.new()
+	keys.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-12)) * Basis(Vector3.UP, PI) * LampKit.FLAT, Vector3(x, 0.938, dist - 0.67))
+	pivot.add_child(keys)
+	h.done(keys)
 
 
 ## Sealed crates, supply cases and ammunition stacked in the corner (the ship's
@@ -632,7 +626,7 @@ static func _supply(pivot: Node3D, _width: float, dist: float, info: Dictionary)
 	lamp.omni_range = 3.2
 	lamp.position = Vector3(-0.8, 2.6, dist - 1.2)
 	pivot.add_child(lamp)
-	_box(pivot, Vector3(0.5, 0.06, 0.18), Vector3(-0.8, 2.75, dist - 1.2), _emit(Color("ffcf8a"), 1.4))
+	LampKit.on(pivot, Vector3(0.5, 0.05, 0.14), Vector3(-0.8, 2.72, dist - 1.2), Color("ffcf8a"), 1.6, {"throw": 0.0, "high": 0.06})
 
 
 ## A weapons rack: DC-15 shaped rifles on pegs behind a lit frame, and a
@@ -642,8 +636,8 @@ static func _rack(pivot: Node3D, width: float, dist: float, info: Dictionary) ->
 	_solid(info, _xf(pivot, frame.transform), Vector3(3.0, 0, 0.45), 0.7)
 	# A lit back board, so the rifles stand out against it.
 	_box(pivot, Vector3(2.8, 1.9, 0.02), Vector3(0, 1.45, dist - 0.36), Models.mat(Color("1e2631"), 0.4, 0.6))
-	_box(pivot, Vector3(3.0, 0.04, 0.03), Vector3(0, 2.52, dist - 0.38), _emit(ORANGE, 0.9))
-	_box(pivot, Vector3(3.0, 0.04, 0.03), Vector3(0, 0.38, dist - 0.38), _emit(ORANGE, 0.6))
+	LampKit.on(pivot, Vector3(2.9, 0.036, 0.03), Vector3(0, 2.46, dist - 0.38), Color("ffd9a0"), 1.5, {"each": 1.0, "throw": 0.35})
+	LampKit.on(pivot, Vector3(2.9, 0.026, 0.03), Vector3(0, 0.38, dist - 0.38), ORANGE, 1.1, {"each": 1.0, "out": Vector3.FORWARD})
 	# The real guns from the Republic weapons pack, upright on pegs, side on.
 	# DC-15A rifles on the left, two DC-15S carbines over four DC-17
 	# pistols in the middle, the Z-6 rotary cannon on the right.
@@ -773,7 +767,7 @@ static func _viewport_wall(pivot: Node3D, width: float, dist: float, info: Dicti
 	# A ledge under the glass with a light strip.
 	var ledge := _box(pivot, Vector3(width, 0.08, 0.5), Vector3(0, sill, dist - 0.2), Models.mat(TRIM, 0.6, 0.4))
 	_solid(info, _xf(pivot, ledge.transform), Vector3(width, 0, 0.5))
-	_box(pivot, Vector3(width - 0.4, 0.03, 0.03), Vector3(0, sill - 0.06, dist - 0.46), _emit(BLUE, 0.8))
+	LampKit.on(pivot, Vector3(width - 0.4, 0.026, 0.03), Vector3(0, sill - 0.075, dist - 0.46), BLUE, 1.2, {"out": Vector3.FORWARD})
 	# Window frame struts.
 	for x in [-0.5, -0.17, 0.17, 0.5]:
 		_box(pivot, Vector3(0.14, win_h, 0.24), Vector3(x * width, sill + win_h / 2.0, dist - 0.05), Models.mat(TRIM, 0.7, 0.4))
@@ -906,7 +900,7 @@ static func _door_wall(pivot: Node3D, width: float, dist: float, info: Dictionar
 	warm.omni_range = 4.0
 	warm.position = Vector3(0, 3.9, dist - 0.8)
 	pivot.add_child(warm)
-	_box(pivot, Vector3(1.6, 0.06, 0.2), Vector3(0, 4.0, dist - 0.2), _emit(Color("ffcf8a"), 1.3))
+	LampKit.on(pivot, Vector3(1.6, 0.10, 0.2), Vector3(0, 4.0, dist - 0.2), Color("ffcf8a"), 1.6, {"out": Vector3.FORWARD, "each": 9.0})
 	# The car behind the doors.
 	var car_at := Vector3(0, 0, dist + 0.24 + 1.25)
 	lift_car(pivot, car_at, door_w + 0.3, door_h + 0.3, 2.5)
@@ -918,18 +912,21 @@ static func _door_wall(pivot: Node3D, width: float, dist: float, info: Dictionar
 
 
 ## An arrow of lit pips on a call panel's screen, pointing up or down. Returns
-## its three materials, the way it points (light_arrow).
+## each one's own paints, the way it points (light_arrow).
 static func lift_arrow(panel: Node3D, up: bool) -> Array:
 	var pips := []
 	for k in 3:
-		var bar := _box(panel, Vector3(0.04 + 0.035 * (k if not up else 2 - k), 0.022, 0.006), Vector3(0, 0.045 + k * 0.038, -0.073), _emit(ARROW, 1.2))
-		bar.material_override = _emit(ARROW, 1.2)     # (its own, or every arrow aboard would change with it)
-		pips.append(bar.material_override)
+		var own := LampKit.own(ARROW, 1.0)
+		var h := RangeKit.Heap.new([])
+		LampKit.strip(h, Transform3D.IDENTITY, Vector3(0.045 + 0.035 * (k if not up else 2 - k), 0.020, 0.006), Vector3(0, 0.045 + k * 0.038, -0.073), own, 1.3, {"out": Vector3.FORWARD, "throw": 0.05, "screws": false})
+		h.done(panel)
+		pips.append(own)
 	if not up:
 		pips.reverse()
 	return pips
 
 
+const RED_KEY := Color("ff4a3c")
 const ARROW := Color("3fe07a")
 const ARROW_CALL := Color("ffb52e")
 
@@ -938,13 +935,11 @@ const ARROW_CALL := Color("ffb52e")
 ## lift would take you, because somebody that way is waiting for you.
 static func light_arrow(pips: Array, call: bool, t: float) -> void:
 	for k in pips.size():
-		var m: StandardMaterial3D = pips[k]
-		if not call:
-			m.albedo_color = ARROW * 1.2
-			continue
 		var on := fposmod(t * 1.1 - k * 0.2, 1.0)          # (one pip after the other, then a breath)
 		var glow := smoothstep(0.0, 0.12, on) * (1.0 - smoothstep(0.3, 0.75, on))
-		m.albedo_color = ARROW_CALL * lerpf(0.3, 1.25, glow)
+		for m: ShaderMaterial in pips[k]:
+			m.set_shader_parameter("tint", ARROW_CALL if call else ARROW)
+			m.set_shader_parameter("power", lerpf(0.22, 1.15, glow) if call else 1.0)
 
 
 ## A lift car, its open side at -z (toward the doors), centre of its floor at
@@ -996,7 +991,7 @@ static func lift_car(parent: Node3D, at: Vector3, w: float, h: float, d: float) 
 	for s in [-1.0, 1.0]:
 		# (the corners at the back, a line of light up each)
 		_box(car, Vector3(0.07, h - 0.3, 0.07), Vector3(s * (w / 2.0 - 0.035), h / 2.0, d / 2.0 - 0.035), trim)
-		_box(car, Vector3(0.02, h - 0.6, 0.02), Vector3(s * (w / 2.0 - 0.075), h / 2.0, d / 2.0 - 0.075), _emit(BLUE, 0.7)).rotation.y = PI / 4.0
+		LampKit.on(car, Vector3(0.022, h - 0.7, 0.02), Vector3(s * (w / 2.0 - 0.080), h / 2.0, d / 2.0 - 0.080), BLUE, 1.1, {"out": Vector3.FORWARD, "each": 0.62, "throw": 0.12}).rotation.y = s * PI / 4.0
 	ShipKit.ceiling_panel(car, Vector3(0, h - 0.01, 0), w * 0.46, d * 0.42, Color("dfeaff"), 1.0)
 	ShipKit.control(car, Vector3(w / 2.0 - 0.36, 1.36, d / 2.0 - 0.05), 0.0, Color("6d7a8a"), ORANGE, -1)
 	# (over the roof: from under it a helmet would be white and the deck black. It
@@ -1080,7 +1075,7 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 		root.add_child(arch)
 		arch.position = Vector3(hx, 0, z)
 	for e in [[HALL_X.x + f + 0.01, z0, BUNK_DOOR.x - 0.15], [HALL_X.x + f + 0.01, BUNK_DOOR.y + 0.15, HALL_END], [HALL_X.y - f - 0.01, z0, LOCK_DOOR.x - 0.15], [HALL_X.y - f - 0.01, LOCK_DOOR.y + 0.15, HALL_END]]:
-		_box(root, Vector3(0.02, 0.02, float(e[2]) - float(e[1])), Vector3(e[0], 0.1, (float(e[1]) + float(e[2])) / 2.0), _emit(BLUE, 0.7))
+		LampKit.on(root, Vector3(0.02, 0.022, float(e[2]) - float(e[1])), Vector3(e[0], 0.13, (float(e[1]) + float(e[2])) / 2.0), BLUE, 1.0, {"out": Vector3.RIGHT if float(e[0]) < hx else Vector3.LEFT, "each": 1.1})
 	# Light panels between the ribs, in dark frames. (The left wall before the
 	# bunk room has the crew records' board.)
 	var rec_at := Vector3(HALL_X.x + f, 1.52, RECORDS_Z)
@@ -1114,9 +1109,10 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	_box(root, Vector3(1.4, ANNEX_H - MED_H, 0.2), Vector3(hx, (ANNEX_H + MED_H) / 2.0, HALL_END + 0.12), wall)
 	# Its name and a medic's cross on a board over it.
 	var med_sign := ShipKit.board(root, "Board12", "MEDBAY", Vector3(hx, MED_H + 0.32, HALL_END - 0.0), 0.0, Color("7fe0c0"), 1.0, -0.09)
-	_box(med_sign, Vector3(0.15, 0.15, 0.012), Vector3(0.44, 0.012, -0.05), _emit(Color("c8322a"), 1.1))
-	_box(med_sign, Vector3(0.10, 0.03, 0.012), Vector3(0.44, 0.012, -0.054), _emit(Color("f2f2f2"), 1.2))
-	_box(med_sign, Vector3(0.03, 0.10, 0.012), Vector3(0.44, 0.012, -0.054), _emit(Color("f2f2f2"), 1.2))
+	var cross := Transform3D(Basis(Vector3.UP, PI), Vector3(0.44, 0.012, -0.046))
+	LampKit.put(med_sign, cross, LampKit.pane(Vector2(0.115, 0.115), Color("d8382c"), 1.15, {"high": 0.010, "collar": 0.008, "screws": false, "lens_round": 0.012, "round": 0.014, "throw": 0.10}))
+	for e in [Vector2(0.090, 0.026), Vector2(0.026, 0.090)]:
+		LampKit.put(med_sign, cross.translated_local(Vector3(0, 0, 0.010)), LampKit.tube(e, Color("f6f8fa"), 1.5, {"high": 0.004, "collar": 0.002, "throw": 0.0}))
 	# The medbay is a room of its own, so it can be put away while its door
 	# is shut (command_room._show_rooms).
 	var med := Node3D.new()
@@ -1158,8 +1154,8 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	ShipKit.deck(root, "Platform_DarkPlates", Vector2(BUNK_X.x, BUNK_Z.x), Vector2(BUNK_X.y, BUNK_Z.y), ANNEX_H - 0.015, "ceil", 1.9, true)
 	ShipKit.probe(root, Vector3(bx, ANNEX_H / 2.0, bz), Vector3(bw + 0.2, ANNEX_H + 0.2, bl + 0.2), Color("a08870"), 0.42)
 	# A dim strip round the floor, like a night light.
-	_box(root, Vector3(0.02, 0.025, bl - 0.2), Vector3(BUNK_X.x + bf, 0.12, bz), _emit(BLUE, 0.5))
-	_box(root, Vector3(bw - 0.2, 0.025, 0.02), Vector3(bx, 0.12, BUNK_Z.y - bf), _emit(BLUE, 0.5))
+	LampKit.on(root, Vector3(0.02, 0.022, bl - 0.2), Vector3(BUNK_X.x + bf, 0.13, bz), BLUE, 0.7, {"out": Vector3.RIGHT, "each": 1.1})
+	LampKit.on(root, Vector3(bw - 0.2, 0.022, 0.02), Vector3(bx, 0.13, BUNK_Z.y - bf), BLUE, 0.7, {"out": Vector3.FORWARD, "each": 1.1})
 	# Bunks: two along the far wall, four along the back and one by the
 	# lockers, two men to each.
 	var nth := 0
@@ -1323,8 +1319,8 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	ShipKit.deck(root, "Platform_Metal2", Vector2(MED_X.x, MED_Z.x - 0.3), Vector2(MED_X.y, MED_Z.y), 0.012, "med_deck", 1.9)
 	ShipKit.deck(root, "Platform_DarkPlates", Vector2(MED_X.x, MED_Z.x), Vector2(MED_X.y, MED_Z.y), ANNEX_H - 0.015, "ceil", 1.9, true)
 	ShipKit.probe(root, Vector3(mx, ANNEX_H / 2.0, mz), Vector3(mw + 0.2, ANNEX_H + 0.2, ml + 0.2), Color("b4c6d0"), 0.5)
-	_box(root, Vector3(0.02, 0.025, ml - 0.3), Vector3(MED_X.y - f - 0.01, 0.1, mz), _emit(Color("8fe8c8"), 0.8))
-	_box(root, Vector3(mw - 0.3, 0.025, 0.02), Vector3(mx, 0.1, MED_Z.y - f - 0.01), _emit(Color("8fe8c8"), 0.8))
+	LampKit.on(root, Vector3(0.02, 0.022, ml - 0.3), Vector3(MED_X.y - f - 0.01, 0.13, mz), Color("8fe8c8"), 1.0, {"out": Vector3.LEFT, "each": 1.1})
+	LampKit.on(root, Vector3(mw - 0.3, 0.022, 0.02), Vector3(mx, 0.13, MED_Z.y - f - 0.01), Color("8fe8c8"), 1.0, {"out": Vector3.FORWARD, "each": 1.1})
 	var shell := root.get_child_count()
 	# A padded examination bed for Marker with a curtain on the door's side and a
 	# vital signs monitor, and an operating table under its surgical arms in the
@@ -1374,7 +1370,7 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 		cm.height = 2.2
 		cyl.mesh = cm
 		cyl.position = tank_at + Vector3(0, 1.2, 0)
-		cyl.material_override = _emit(Color("5fd8a8"), 0.7)
+		cyl.material_override = _liquid()
 		root.add_child(cyl)
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, tank_at)), Vector3(1.2, 0, 1.2))
 	info.tank = _xf(pivot, Transform3D(Basis.IDENTITY, tank_at + Vector3(0, 1.3, 0))).origin
@@ -1425,17 +1421,8 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	ShipKit.ceiling_panel(root, Vector3(mx - 0.4, ANNEX_H - 0.02, MED_Z.x + 1.5), 1.8, 0.9, Color("eef6ff"), 1.7)
 	ShipKit.ceiling_panel(root, Vector3(3.75, ANNEX_H - 0.02, 19.1), 0.9, 1.8, Color("eef6ff"), 1.7)
 	for k in 7:
-		var bulb := MeshInstance3D.new()
-		var bm := CylinderMesh.new()
-		bm.top_radius = 0.1 if k < 6 else 0.13
-		bm.bottom_radius = bm.top_radius - 0.02
-		bm.height = 0.05
-		bulb.mesh = bm
 		var out := Vector3.ZERO if k == 6 else Vector3(0.29, 0, 0).rotated(Vector3.UP, k * TAU / 6.0)
-		bulb.position = beds[1] + Vector3(0, ANNEX_H - 0.06, 0) + out
-		bulb.material_override = _emit(Color("f2fbff"), 1.3)
-		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(bulb)
+		LampKit.put(root, Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), beds[1] + Vector3(0, ANNEX_H - 0.04, 0) + out), LampKit.stud(0.10 if k < 6 else 0.13, Color("f2fbff"), 3.2, {"throw": 0.0}))
 	# The one lamp with a shadow hangs in the middle of all this: the arms, the
 	# screen, a drip stand lay on the pale walls bigger than they are, with
 	# stepped edges. So only the men throw one (and the walls, for the rooms next
@@ -1540,7 +1527,7 @@ static func _locker_room(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	rack.rotation.y = -PI / 2.0
 	root.add_child(rack)
 	_box(rack, Vector3(0.88, 1.7, 0.22), Vector3(0, 1.0, -0.13), dark)
-	_box(rack, Vector3(0.78, 0.03, 0.03), Vector3(0, 1.8, -0.25), _emit(ORANGE, 0.9))
+	LampKit.on(rack, Vector3(0.76, 0.026, 0.03), Vector3(0, 1.8, -0.25), ORANGE, 1.2, {"out": Vector3.FORWARD})
 	for x in [-0.27, 0.27]:
 		_mount(rack, "dc15a", Vector3(x, 1.0, -0.24))
 	_peg(rack, _xf(pivot, rack.transform), Vector3(0, 1.3, -0.24), info, "lock")
@@ -1644,20 +1631,16 @@ static func _rota(root: Node3D, at: Vector3, yaw: float) -> void:
 	b.rotation.z = PI / 2.0
 	b.scale = Vector3(1.2, 1.2, 1.0)
 	h.add_child(b)
-	for row in [["REST ROTA", 0.0, 0.225, 60, "ffb060"], ["FIRST WATCH", 0.39, 0.09, 34, "dfe6ee"], ["0000 - 0800", -0.07, 0.09, 34, "9fb4c8"],
-			["SECOND WATCH", 0.39, 0.0, 34, "dfe6ee"], ["0800 - 1600", -0.07, 0.0, 34, "9fb4c8"], ["THIRD WATCH", 0.39, -0.09, 34, "dfe6ee"],
-			["1600 - 2400", -0.07, -0.09, 34, "9fb4c8"], ["THREE MEN AWAKE AT ALL TIMES", 0.0, -0.225, 30, "ff8a6a"]]:
-		var l := Label3D.new()
-		l.text = row[0]
-		l.font_size = row[3]
-		l.pixel_size = 0.0014
-		l.outline_size = 0
-		l.modulate = Color(String(row[4]))
-		if row[1] != 0.0:
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		l.position = Vector3(row[1], row[2], -0.02)
-		l.rotation.y = PI
-		h.add_child(l)
+	var face := DotBoard.make(Vector2(0.86, 0.645), Vector2i(176, 132))
+	face.position = Vector3(0, 0, -0.022)
+	face.rotation.y = PI
+	h.add_child(face)
+	var rows := [["REST ROTA", 14, 2, Color("ffb060")]]
+	for k in 3:
+		rows.append([["FIRST WATCH", "SECOND WATCH", "THIRD WATCH"][k], 48 + k * 17, 1, Color("dfe6ee"), 12])
+		rows.append([["0000 - 0800", "0800 - 1600", "1600 - 2400"][k], 48 + k * 17, 1, Color("8fb8dc"), 98])
+	rows.append(["THREE MEN AWAKE AT ALL TIMES", 112, 1, Color("ff8a6a")])
+	face.write(rows)
 
 
 ## A two-high bunk, 2 m long along its local x (yaw turns it), its middle on
@@ -1688,7 +1671,7 @@ static func _bunk(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, ya
 		_bedding(b, "Blanket%s%d" % [kind, (nth + row * 2) % 3], Vector3(0, y, 0))
 		_bedding(b, "Pillow%d" % (k % 3), Vector3(0.83 + 0.012 * sin(k * 2.3), y + 0.27, 0.02 * sin(k * 1.7)), 0.11 * sin(k * 2.9 + 0.6) + (PI if k % 4 > 1 else 0.0))
 		# A reading light in the pod's roof.
-		_box(b, Vector3(0.5, 0.015, 0.05), Vector3(0.45, y + 0.95, 0.1), _emit(Color("ffd9a8"), 1.3))
+		LampKit.on(b, Vector3(0.46, 0.015, 0.036), Vector3(0.45, y + 0.95, 0.1), Color("ffd9a8"), 1.6, {"out": Vector3.DOWN})
 	# Two drawers for their kit under it, from the deck up to the mattress, and a
 	# rim along its foot. (The one in the corner has the end of another bunk
 	# before its pillow: one drawer.)
@@ -1842,6 +1825,58 @@ static func _bed(info: Dictionary, x: Transform3D, room: String, mid: Vector3, a
 	info.beds.append({"room": room, "at": x * at, "face": x * (at + Vector3(0, 0, 2.0)), "bed": x * Transform3D(Basis.IDENTITY, mid), "hat": x * hat, "pack": x * pack})
 
 
+## What a man floats in: thick and lit from under and over, strings of bubbles
+## rising at the glass and behind it.
+const LIQUID := "
+shader_type spatial;
+render_mode unshaded, shadows_disabled;
+uniform vec4 tint : source_color = vec4(0.12, 0.50, 0.55, 1.0);
+uniform vec4 room : source_color = vec4(1.0);
+varying vec3 at;
+varying float mid;
+float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float soft(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	return mix(mix(dice(i), dice(i + vec2(1.0, 0.0)), f.x), mix(dice(i + vec2(0.0, 1.0)), dice(i + vec2(1.0)), f.x), f.y);
+}
+float strings(vec2 p, float many, float size, float speed) {
+	float col = floor(p.x * many);
+	float s = dice(vec2(col, many));
+	if (s < 0.62) return 0.0;
+	float y = p.y * 9.0 - TIME * speed * (0.6 + s);
+	float row = floor(y);
+	float k = dice(vec2(col, row));
+	vec2 q = vec2(fract(p.x * many) - 0.5 - 0.22 * sin(y * 0.8 + s * 30.0), fract(y) - 0.5);
+	q.x *= 9.0 / many;
+	float r = length(q);
+	float big = size * (0.4 + 0.6 * k);
+	return step(0.45, k) * (smoothstep(big, big * 0.75, r) * 0.35 + smoothstep(0.05, 0.0, abs(r - big * 0.85)) * 0.55);
+}
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	mid = NODE_POSITION_WORLD.y;
+}
+void fragment() {
+	float edge = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.6);
+	vec3 n = INV_VIEW_MATRIX[0].xyz;
+	float across = dot(at.xz - NODE_POSITION_WORLD.xz, normalize(n.xz));
+	float cloud = soft(vec2(across * 5.0 + 3.0, at.y * 3.2 - TIME * 0.10)) * 0.6 + soft(vec2(across * 12.0 - TIME * 0.05, at.y * 8.0 - TIME * 0.16)) * 0.4;
+	float ends = 0.55 + 0.45 * smoothstep(0.25, 1.05, abs(at.y - mid));
+	float k = mix(0.70, 1.25, cloud) * mix(1.0, 0.45, edge) * ends;
+	float bub = strings(vec2(across, at.y), 21.0, 0.15, 1.5) + 0.5 * strings(vec2(across + 0.31, at.y + 0.4), 34.0, 0.13, 1.0);
+	ALBEDO = (tint.rgb * k + vec3(0.55, 0.95, 0.95) * bub * 0.38 * (1.0 - edge) + vec3(0.25, 0.6, 0.62) * smoothstep(0.62, 1.0, edge) * 0.35) * room.rgb;
+}
+"
+static var _wet: ShaderMaterial
+
+
+static func _liquid() -> ShaderMaterial:
+	if _wet == null:
+		_wet = LampKit.know(CineKit.shader_mat(LIQUID, {}), true, false)
+	return _wet
+
+
 ## The lab's yellow tank as a bacta tank: white casing, blue-green liquid.
 static func _bacta(tank: Node3D) -> void:
 	for mi in tank.find_children("*", "MeshInstance3D", true, false):
@@ -1851,8 +1886,7 @@ static func _bacta(tank: Node3D) -> void:
 			if m == null:
 				continue
 			if m.resource_name.contains("Liquid"):
-				var wet := _emit(Color("2f9fae"), 0.75)
-				mi.set_surface_override_material(s, wet)
+				mi.set_surface_override_material(s, _liquid())
 			elif m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 				var c := m.duplicate() as BaseMaterial3D
 				c.albedo_texture = null
@@ -1893,15 +1927,9 @@ static func _ceiling(room: Node3D, apothem: float) -> void:
 			var lo := Vector2(-RADIUS + x * step8, -RADIUS + z * step8)
 			ShipKit.deck(plates, "Platform_X" if (x + z) % 3 == 0 else "Platform_DarkPlates", lo, lo + Vector2(step8, step8), HEIGHT - 0.01, "ceil_dark", step8, true)
 	_set_layer(plates, OVERHEAD_LAYER)
-	var pring := MeshInstance3D.new()
-	var pt := TorusMesh.new()
-	pt.inner_radius = 1.0
-	pt.outer_radius = 1.06
-	pt.rings = 48
-	pring.mesh = pt
-	pring.position.y = HEIGHT - 0.5
-	pring.material_override = _emit(BLUE, 1.0)
-	room.add_child(pring)
+	var pring := RangeKit.Heap.new([])
+	LampKit.hoop(pring, Transform3D(BrigKit.LYING, Vector3(0, HEIGHT - 0.50, 0)), 1.06, BLUE, 1.5, {"each": 0.30, "wide": 0.070, "high": 0.035, "collar": 0.014, "throw": 0.0})
+	pring.done(room)
 	var over := Node3D.new()
 	over.name = "Overhead"
 	room.add_child(over)
@@ -1924,8 +1952,7 @@ static func _ceiling(room: Node3D, apothem: float) -> void:
 		var beam := _box(over, Vector3(0.32, 0.36, r1 - r0), Vector3(sin(a) * (r0 + r1) / 2.0, HEIGHT - 0.3, cos(a) * (r0 + r1) / 2.0), Models.mat(Color("1a222c"), 0.5, 0.55))
 		beam.rotation.y = a
 		# Hanging lamps along the beams, between the dais and the walls.
-		var lamp := _box(over, Vector3(0.5, 0.05, 0.16), Vector3(sin(a) * 4.6, HEIGHT - 0.5, cos(a) * 4.6), _emit(Color("cfe4ff"), 0.9))
-		lamp.rotation.y = a + PI / 2.0
+		LampKit.on(over, Vector3(0.7, 0.05, 0.14), Vector3(sin(a) * 4.6, HEIGHT - 0.52, cos(a) * 4.6), Color("cfe4ff"), 1.5, {"throw": 0.0, "high": 0.05}).rotation.y = a + PI / 2.0
 		# What they throw up at the ceiling and the upper walls: dim and blue, and
 		# on nothing below, so the holotable stays what you look at.
 		if i % 2 == 0:
@@ -1967,10 +1994,8 @@ static func _set_layer(n: Node, layer: int) -> void:
 		_set_layer(c, layer)
 
 
-## Animate console buttons. Call every frame.
+## What turns and breathes in the room. Call every frame.
 static func animate(info: Dictionary, t: float) -> void:
-	for b in info.get("blinkers", []):
-		b.node.visible = sin(t * b.speed + b.phase) > -0.3
 	for s in info.get("spinners", []):
 		(s.node as Node3D).rotation.y = t * float(s.speed)
 	# Things that breathe: the reactor's lamp and its glowing paint.
@@ -1978,6 +2003,9 @@ static func animate(info: Dictionary, t: float) -> void:
 		var e := float(p.base) + float(p.amp) * sin(t * float(p.speed))
 		if p.has("light"):
 			(p.light as Light3D).light_energy = e
+		elif p.has("own"):
+			for m: ShaderMaterial in p.own:
+				m.set_shader_parameter("power", e)
 		elif p.mat is ShaderMaterial:
 			(p.mat as ShaderMaterial).set_shader_parameter("energy", e)
 		elif (p.mat as BaseMaterial3D).emission_enabled:

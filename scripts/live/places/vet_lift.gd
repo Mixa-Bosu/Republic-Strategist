@@ -401,8 +401,8 @@ func _mood(delta: float) -> void:
 	_lamps.back.light_energy = 0.75 * red
 	_lamps.red.visible = red > 0.01
 	_lamps.back.visible = red > 0.01
-	((car.panel as MeshInstance3D).material_override as BaseMaterial3D).emission_energy_multiplier = 1.5 * lit * flick + 0.004
-	((car.panel as MeshInstance3D).material_override as BaseMaterial3D).albedo_color = Color("ffe4b8") * (0.08 + 0.92 * lit)
+	for paint: ShaderMaterial in car.panel:
+		paint.set_shader_parameter("power", 0.05 + lit * flick)
 	(car.pressed as Node3D).visible = lit > 0.5
 	if red > 0.05 and not car.has("dome_lit"):
 		car.dome_lit = VetKit.lit(Kit.RED, 3.0)

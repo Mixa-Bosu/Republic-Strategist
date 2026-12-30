@@ -30,11 +30,11 @@ var _coil: ShaderMaterial
 var _core_light: OmniLight3D
 var _screens: Array = []                   # [material, its colour, dies]
 var _screen_light: OmniLight3D
-var _tube: ShaderMaterial
+var _tube: Array
 var _tube_light: SpotLight3D
 var _plate_k := 0.0
 var _plate_to := 0.0
-var _plate_mat: ShaderMaterial
+var _plate_mat: Array
 var _plate_light: OmniLight3D
 var _you: Node3D
 var _far: LivePlace
@@ -245,8 +245,6 @@ func _desks() -> void:
 	var body := worn(Color("574c42"), 1.2, 0.9, 0.55, 0.25, 0.3)
 	var top := worn(Color("3a342f"), 0.9, 0.7, 0.5, 0.3, 0.0)
 	var trim := worn(Color("8a7a68"), 0.9, 0.9, 0.5, 0.3, 0.0)
-	var lit := [RoomDressing._emit(Color("ffb060"), 1.1), RoomDressing._emit(Color("6fd0ff"), 1.0), RoomDressing._emit(Color("ff5a3c"), 1.2)]
-	var key := worn(Color("9a9084"), 0.5, 0.5, 0.6, 0.1, 0.0)
 	var cols := [Color(1.0, 0.62, 0.25), Color(0.35, 0.85, 1.0), Color(0.45, 1.0, 0.6)]
 	for i in 3:
 		var x := -1.35 + i * 1.36
@@ -255,12 +253,12 @@ func _desks() -> void:
 		slab(top, Vector3(1.32, 0.07, 0.74), Vector3(x, 0.86, NORTH + 0.42), Vector3(17, 0, 0))
 		slab(trim, Vector3(1.34, 0.05, 0.05), Vector3(x, 0.765, NORTH + 0.79))
 		slab(trim, Vector3(0.05, 0.86, 0.6), Vector3(x + 0.67, 0.44, NORTH + 0.38))
+		var keys := []
 		for k in 30:
-			var u := (k % 10 - 4.5) * 0.105
-			var v := int(k / 10.0) * 0.075
 			var on_ := rng.randf()
-			var p := Vector3(x + u, 0.905 - (0.08 + v) * 0.292, NORTH + 0.5 + v)
-			slab(lit[rng.randi() % 3] if on_ < 0.3 else key, Vector3(0.07, 0.022, 0.045), p, Vector3(17, 0, 0))
+			var hot := [Color("ffb060"), Color("6fd0ff"), Color("ff5a3c")][rng.randi() % 3] as Color if on_ < 0.3 else Color("847c70")
+			keys.append([Vector2((k % 10 - 4.5) * 0.105, (1 - int(k / 10.0)) * 0.078), Vector2(0.074, 0.050), hot, (k * 7 + i * 11) % 40 if on_ < 0.3 else -1, on_ < 0.05])
+		LampKit.put(self, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(17.0)) * LampKit.FLAT, Vector3(x, 0.847, NORTH + 0.575)), LampKit.keys(Vector2(1.10, 0.27), keys))
 		_screen(Vector2(0.98, 0.26), Vector3(x, 0.955, NORTH + 0.29), Vector3(-73, 0, 0), cols[i], i != 1)
 	pour()
 	# Two more on arms, one on the pier by the window.
@@ -302,7 +300,7 @@ func _transmitter() -> void:
 	slab(dark, Vector3(0.5, 0.62, 0.16), TX + Vector3(0.62, 1.2, 0.0), Vector3(0, 90, 0))
 	slab(steel, Vector3(0.12, 1.0, 0.12), TX + Vector3(0.6, 0.5, 0.0))
 	slab(steel, Vector3(0.04, 0.2, 0.04), TX + Vector3(0.75, 1.32, 0.14), Vector3(0, 0, -30))
-	slab(RoomDressing._emit(Color("ff5a3c"), 1.6), Vector3(0.05, 0.05, 0.05), TX + Vector3(0.8, 1.42, 0.14))
+	lathe(range(11).map(func(i): return [0.035 * sin(PI * i / 10.0), -0.035 * cos(PI * i / 10.0)]), ShipKit.metal(Color("a02c22"), 0.1, 0.35), TX + Vector3(0.8, 1.42, 0.14), 0, 360, 18)
 	pour()
 	_screen(Vector2(0.3, 0.22), TX + Vector3(0.71, 1.3, -0.06), Vector3(0, 90, 0), Color(1.0, 0.6, 0.25))
 	var c := worn(Color("191614"), 0.8, 0.5, 0.7, 0.1, 0.0)
@@ -330,8 +328,8 @@ func _rest() -> void:
 	# The projector.
 	var dark := worn(Color("2c2a29"), 0.8, 0.7, 0.5, 0.3, 0.0)
 	lathe([[0.0, 0.0], [0.46, 0.0], [0.46, 0.09], [0.4, 0.13], [0.36, 0.12], [0.0, 0.12]], dark, PLATE, 0, 360, 36)
-	_plate_mat = CineKit.shader_mat(PANE, {"glow": Vector3(0.45, 0.78, 1.0), "power": 0.0})
-	lathe([[0.35, 0.128], [0.29, 0.128]], _plate_mat, PLATE, 0, 360, 36)
+	_plate_mat = own_paint(Vector3(0.45, 0.78, 1.0), 0.0)
+	ring_lamp(0.325, PLATE + Vector3(0, 0.114, 0), _plate_mat, 1.4, null, {"each": 0.17, "wide": 0.034, "high": 0.016})
 	var c := worn(Color("191614"), 0.8, 0.5, 0.7, 0.1, 0.0)
 	cable([PLATE + Vector3(-0.3, 0.05, -0.3), Vector3(0.1, 0.02, -0.7), Vector3(-0.4, 0.02, -1.4), Vector3(-0.5, 0.2, -2.15)], 0.022, c)
 	# What hangs from the roof, and one that spits.
@@ -424,8 +422,8 @@ func _lights() -> void:
 	_screen_light = ShipKit.lamp(self, Vector3(0.2, 1.35, NORTH + 1.0), Color("7fc4ff"), 0.8, 3.0, false)
 	_plate_light = ShipKit.lamp(self, PLATE + Vector3(0, 1.0, 0), Color("6fbcff"), 0.0, 2.8, false)
 	# One tube overhead that still works, more or less, and one in the hall.
-	_tube = CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.9, 0.74), "power": 1.2})
-	box(Vector3(0.1, 0.05, 1.3), Vector3(-0.6, H - 0.24, 0.7), _tube)
+	_tube = own_paint(Vector3(1.0, 0.9, 0.74), 1.2)
+	own_lamp(Vector3(0.1, 0.05, 1.3), Vector3(-0.6, H - 0.24, 0.7), Vector3.DOWN, _tube, null, {"throw": 0.0, "high": 0.03, "bars": 0.45})
 	box(Vector3(0.2, 0.06, 1.44), Vector3(-0.6, H - 0.2, 0.7), worn(Color("4a4440"), 1.0, 0.8, 0.5, 0.3, 0.0))
 	_tube_light = ShipKit.spot(self, Vector3(-0.6, H - 0.3, 0.7), Vector3(-0.5, 0, 0.5), Color("ffe6c4"), 2.6, 68.0, 5.0, true)
 	ShipKit.lamp(self, Vector3(-1.8, 2.2, SOUTH + 1.6), Color("ffcf9c"), 1.8, 3.4, false)
@@ -549,10 +547,10 @@ func tick(delta: float) -> void:
 		f = 0.25 + 0.75 * absf(sin(beat * 31.0))
 	if _dead:
 		f *= 0.3
-	_tube.set_shader_parameter("power", 1.25 * f)
+	paint_power(_tube, 1.25 * f)
 	_tube_light.light_energy = 2.6 * f
 	_plate_k = move_toward(_plate_k, _plate_to, delta / 0.5)
-	_plate_mat.set_shader_parameter("power", 1.5 * _plate_k)
+	paint_power(_plate_mat, 1.5 * _plate_k)
 	_plate_light.light_energy = 1.5 * _plate_k * (0.92 + 0.08 * sin(t * 37.0))
 	_plate_light.visible = _plate_k > 0.01
 	if _you != null and _plate_k <= 0.01 and _plate_to == 0.0:

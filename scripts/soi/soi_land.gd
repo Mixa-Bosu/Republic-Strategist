@@ -274,11 +274,10 @@ static func steel(which: String) -> Material:
 
 ## A wall of theirs from a to b (along x or z): cast concrete between ribs, its
 ## foot battered, a steel cap with a lit groove. thick: at the top.
-func rampart_high(k: CompoundKit.Kit, a: Vector2, b: Vector2, h: float, thick := 0.7, glow := Color("ffab58"), base := 0.0, solid_too := true) -> void:
+func rampart_high(k: CompoundKit.Kit, a: Vector2, b: Vector2, h: float, thick := 0.7, glow := CompoundKit.AMBER, base := 0.0, solid_too := true) -> void:
 	var wall := steel("wall")
 	var trim := steel("trim")
 	var dark := Models.mat(Color("22252a"), 0.3, 0.7)
-	var lamp := CompoundKit._lamp(glow, 1.1)
 	var long := a.distance_to(b)
 	var way := Vector3(b.x - a.x, 0, b.y - a.y) / long
 	var out := Vector3(-way.z, 0, way.x)
@@ -293,8 +292,7 @@ func rampart_high(k: CompoundKit.Kit, a: Vector2, b: Vector2, h: float, thick :=
 			[t, h - 0.62, trim, 0.6, 0.0], [t + 0.10, h - 0.55, trim, 0.3, 0.0], [t + 0.10, h - 0.42, dark, 0.0, 0.0], [t - 0.02, h - 0.40, dark, 0.0, 0.0], [t - 0.02, h - 0.28, trim, 0.0, 0.0],
 			[t + 0.16, h - 0.26, trim, 0.7, 0.0], [t + 0.16, h - 0.06, trim, 1.0, 0.0], [t + 0.08, h, trim, 0.0, 0.0]])
 		if i % 2 == 0:
-			for e in [-1.0, 1.0]:
-				k.box(lamp, mid + out * e * (t + 0.005) + Vector3(0, h - 0.34, 0), way.abs() * s * 0.55 + out.abs() * 0.03 + Vector3(0, 0.06, 0))
+			CompoundKit.groove(k, mid + Vector3(0, h - 0.34, 0), way, t + 0.012, s * 0.55, glow, 1.4)
 	for i in bays + 1:
 		var at := Vector3(a.x, low, a.y) + way * s * i
 		var w := 0.62

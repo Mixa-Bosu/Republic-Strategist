@@ -190,7 +190,7 @@ static func fit(root: Node3D, info: Dictionary, half_w: float, front: float, roo
 			var elbow := hub + Vector3(s * 0.15, -0.02, 0.0)
 			rod(root, hub, elbow, 0.017, tr)
 			rod(root, elbow, elbow + Vector3(s * 0.035, 0.15, 0.03), 0.021, rb)
-			ball(root, elbow + Vector3(s * 0.04, 0.18, 0.035), 0.012, RoomDressing._emit(Color("ff4a3a"), 1.0))
+			ball(root, elbow + Vector3(s * 0.04, 0.18, 0.035), 0.012, ShipKit.metal(Color("a02c22"), 0.1, 0.35))
 	# ---- the pedestal between the seats, out of the dash, with the throttles.
 	var pz := pilot.z + 0.28
 	var pw := 0.36

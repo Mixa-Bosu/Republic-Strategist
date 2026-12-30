@@ -85,6 +85,24 @@ static func lightbox(up: Node3D, size: Vector3, at: Vector3, col: Color, power :
 	return m
 
 
+## A real lamp of that size, looking along `out`: lengths of tube, or panes of
+## `each` metres where it is wide.
+static func lamp_row(up: Node3D, size: Vector3, at: Vector3, out: Vector3, col: Color, power: float, each := 1.3) -> void:
+	var ax := size.max_axis_index()
+	var by := [size.x, size.y, size.z]
+	by.sort()
+	if by[1] <= 0.15:
+		LampKit.on(up, size, at, col, power, {"out": out, "each": each})
+		return
+	var n := maxi(1, roundi(size[ax] / each))
+	var one := size
+	one[ax] = size[ax] / n - 0.05
+	var step := Vector3.ZERO
+	step[ax] = size[ax] / n
+	for i in n:
+		LampKit.on(up, one, at + step * (i - (n - 1) / 2.0), col, power, {"out": out, "throw": 0.0, "lens_round": 0.02})
+
+
 static func _node(up: Node3D, called: String, at := Vector3.ZERO, yaw := 0.0) -> Node3D:
 	var n := Node3D.new()
 	n.name = called
@@ -130,14 +148,14 @@ static func room(up: Node3D, night: bool) -> Dictionary:
 			VetKit.box(c, Vector3(WALK_W, 0.24, 9.0 - (1.6 if k == 0 else 0.0)), Vector3(s * (W / 2.0 - WALK_W / 2.0), WALK_Y, mid - (0.8 if k == 0 else 0.0)), dark)
 			VetKit.box(c, Vector3(0.05, 0.06, 9.0 - (1.6 if k == 0 else 0.0)), Vector3(s * (W / 2.0 - WALK_W - 0.02), WALK_Y + 1.07, mid - (0.8 if k == 0 else 0.0)), trim)
 			VetKit.box(c, Vector3(0.025, 0.03, 9.0 - (1.6 if k == 0 else 0.0)), Vector3(s * (W / 2.0 - WALK_W - 0.02), WALK_Y + 0.62, mid - (0.8 if k == 0 else 0.0)), trim)
-			lightbox(c, Vector3(0.03, 0.05, 9.0 - (1.6 if k == 0 else 0.0)), Vector3(s * (W / 2.0 - WALK_W - 0.01), WALK_Y - 0.09, mid - (0.8 if k == 0 else 0.0)), Color("ffcf92"), 0.55 if night else 1.1)
+			lamp_row(c, Vector3(0.03, 0.05, 9.0 - (1.6 if k == 0 else 0.0)), Vector3(s * (W / 2.0 - WALK_W - 0.01), WALK_Y - 0.09, mid - (0.8 if k == 0 else 0.0)), Vector3(-s, 0, 0), Color("ffdcac"), 0.7 if night else 1.4)
 		for x in [-1.9, 1.9]:
 			# Long lamps in the ceiling: out at night.
 			VetKit.box(c, Vector3(0.62, 0.10, 6.6), Vector3(x, H - 0.05, mid), trim)
 			if night:
 				VetKit.box(c, Vector3(0.5, 0.04, 6.4), Vector3(x, H - 0.11, mid), paint("steel"))
 			else:
-				lightbox(c, Vector3(0.5, 0.04, 6.4), Vector3(x, H - 0.11, mid), Color("ffe2b4"), 1.35)
+				lamp_row(c, Vector3(0.5, 0.04, 6.4), Vector3(x, H - 0.11, mid), Vector3.DOWN, Color("ffeccc"), 1.35)
 	for i in 8:
 		VetKit.box(part.call(-1.1 - i * 2.2), Vector3(W, 0.004, 0.02), Vector3(0, 0.003, -1.1 - i * 2.2), dark)
 	for s in [-1.0, 1.0]:
@@ -277,7 +295,7 @@ static func car(up: Node3D) -> Node3D:
 	VetKit.box(n, Vector3(2.52, 2.55, 0.06), Vector3(0, 1.275, -1.2), wall)
 	VetKit.box(n, Vector3(1.6, 0.27, 0.05), Vector3(0, 2.42, 1.16), wall)
 	VetKit.rod(n, Vector3(-1.1, 1.08, -1.1), Vector3(1.1, 1.08, -1.1), 0.021, trim)
-	lightbox(n, Vector3(1.2, 0.03, 0.8), Vector3(0, 2.54, 0.1), Color("ffe4b8"), 1.5)
+	lamp_row(n, Vector3(1.2, 0.03, 0.8), Vector3(0, 2.54, 0.1), Vector3.DOWN, Color("ffeccc"), 1.35, 0.6)
 	VetKit.weld(n)
 	return n
 

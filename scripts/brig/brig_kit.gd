@@ -31,6 +31,8 @@ const OH := 2.36
 const CUT := 0.44                 # its corners, at the top...
 const CUT_LOW := 0.16             # ...and at the bottom
 
+const LYING := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)      # what stands (x, y) laid flat, its face down
+
 const GLOW := "
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
@@ -86,6 +88,33 @@ void fragment() {
 }
 "
 
+## Light standing in the air over a projector: a block's edges, rows of light
+## through its sides, a slow roll. UV = where on a side from its middle, UV2 =
+## half the side, both in metres.
+const AIR := "
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float power = 1.0;
+varying float up;
+void vertex() { up = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
+void fragment() {
+	vec2 rim = UV2 - abs(UV);
+	float d = min(rim.x, rim.y);
+	float w = fwidth(d) + 0.0004;
+	float line = 1.0 - smoothstep(0.0008, 0.0012 + w * 1.4, d);
+	float inner = exp(-max(d, 0.0) / 0.006);
+	float px = fwidth(up) / 0.0034;
+	float rows = mix(0.5 + 0.5 * sin(up * 6.2831 / 0.0034), 0.5, smoothstep(0.25, 0.7, px));
+	float roll = exp(-abs(fract(up * 1.9 - TIME * 0.17) - 0.5) * 22.0);
+	float beat = 0.94 + 0.06 * sin(TIME * 27.0) * sin(TIME * 3.7);
+	float k = line * 0.95 + inner * 0.30 + (0.10 + 0.16 * rows) + roll * 0.18;
+	ALBEDO = mix(tint.rgb, vec3(1.0), line * 0.35) * k * beat * power;
+}
+"
+
+const CAP := Color("6d7a86")      # a key that shows nothing
+
 static var _satin: StandardMaterial3D
 
 
@@ -113,18 +142,83 @@ static func fine(h: RangeKit.Heap, mesh: Mesh, at: Transform3D, col: Color, cast
 	h.add(own, at, _satin, casts)
 
 
-## A light whose colour can change (BrigCells).
+## A light whose colour can change (turn_to). It has paints for a lamp's glass and
+## for the light it throws with it.
 static func glow(col: Color, power := 1.0) -> ShaderMaterial:
-	return CineKit.shader_mat(GLOW, {"tint": col, "power": power})
+	var g := CineKit.shader_mat(GLOW, {"tint": col, "power": power})
+	g.set_meta("lamp", LampKit.own(col, power) + [air(col, power)])
+	return g
+
+
+static func air(col: Color, power := 1.0) -> ShaderMaterial:
+	return CineKit.shader_mat(AIR, {"tint": col, "power": power})
+
+
+## A block of light in a hologram, its middle at the origin.
+static func ghost(size: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ax in 3:
+		var u := (ax + 1) % 3
+		var v := (ax + 2) % 3
+		for s in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[ax] = s
+			st.set_normal(n)
+			st.set_uv2(Vector2(size[u], size[v]) / 2.0)
+			for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var p := Vector3.ZERO
+				p[ax] = size[ax] / 2.0 * s
+				p[u] = size[u] / 2.0 * c.x
+				p[v] = size[v] / 2.0 * c.y
+				st.set_uv(Vector2(p[u], p[v]))
+				st.add_vertex(p)
+	st.index()
+	return st.commit()
+
+
+## A flat ring of light in `seg` lengths.
+static func ghost_ring(r: float, wide: float, seg: int, turn := 0.0) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in seg:
+		var a := turn + TAU * i / seg
+		var b := turn + TAU * (i + 1) / seg
+		var long := r * TAU / seg
+		st.set_normal(Vector3.UP)
+		st.set_uv2(Vector2(long, wide) / 2.0 + Vector2(1.0, 0.0))      # (no line between two lengths)
+		for e in [[a, 0.0], [a, 1.0], [b, 1.0], [a, 0.0], [b, 1.0], [b, 0.0]]:
+			st.set_uv(Vector2(0.0, (float(e[1]) - 0.5) * wide))
+			st.add_vertex(Vector3(sin(e[0]), 0, cos(e[0])) * (r + (float(e[1]) - 0.5) * wide))
+	st.index()
+	return st.commit()
+
+static func turn_to(light: ShaderMaterial, col: Color, power := 1.0) -> void:
+	for g: ShaderMaterial in [light] + (light.get_meta("lamp", []) as Array):
+		g.set_shader_parameter("tint", col)
+		g.set_shader_parameter("power", power)
 
 
 static func box(h: RangeKit.Heap, x: Transform3D, size: Vector3, at: Vector3, col: Color, turn := Basis.IDENTITY, casts := true) -> void:
 	h.add(ShipKit.box(size), x * Transform3D(turn, at), m(col), casts)
 
 
-## `col`: a colour, or one of the paints whose colour changes.
-static func lit(h: RangeKit.Heap, x: Transform3D, size: Vector3, at: Vector3, col: Variant, k := 1.2, turn := Basis.IDENTITY) -> void:
-	h.add(ShipKit.box(size), x * Transform3D(turn, at), col if col is Material else RoomDressing._emit(col, k), false)
+## A lamp whose glass is this big (LampKit.strip). `col`: a colour, or one of the
+## paints whose colour changes. `out`: which way it looks, in the turned frame.
+static func lit(h: RangeKit.Heap, x: Transform3D, size: Vector3, at: Vector3, col: Variant, k := 1.2, turn := Basis.IDENTITY, o := {}) -> void:
+	var d := o.duplicate()
+	if turn != Basis.IDENTITY and not d.has("out"):
+		d.out = Vector3.FORWARD
+	if turn == Basis.IDENTITY:
+		LampKit.strip(h, x, size, at, (col as Material).get_meta("lamp") if col is Material else col, k, d)
+	else:
+		LampKit.strip(h, x * Transform3D(turn, at), size, Vector3.ZERO, (col as Material).get_meta("lamp") if col is Material else col, k, d)
+
+
+## One big key in a tray of its own, `x` as LampKit.keys has it. `paint`: whose colour
+## and strength can change (LampKit.own_keys).
+static func key(h: RangeKit.Heap, x: Transform3D, size: float, paint: Material, sign_ := -1) -> void:
+	LampKit.add_keys(h, x, LampKit.keys(Vector2.ONE * (size + 0.036), [[Vector2.ZERO, Vector2.ONE * size, Color.WHITE, sign_]]), paint)
 
 
 static func plate(h: RangeKit.Heap, x: Transform3D, pts: Array, z: float, thick: float, col: Color, casts := true) -> void:
@@ -214,7 +308,7 @@ static func front(h: RangeKit.Heap, x: Transform3D, wide: float, high: float, li
 	# the frame: three steps in, each further back
 	ring(h, x, 0.0, 0.17, -0.16, FRONT + 0.06, TRIM)
 	ring(h, x, 0.045, 0.125, -0.20, 0.06, BLACK)
-	ring(h, x, -0.012, 0.012, -0.04, 0.02, light)
+	# a tube let into its inner edge all the way round, clamped down
 	var p := opening(0.0)
 	for i in p.size() - 1:
 		var a: Vector2 = p[i]
@@ -225,22 +319,21 @@ static func front(h: RangeKit.Heap, x: Transform3D, wide: float, high: float, li
 		var turn := Basis(Vector3.BACK, (b - a).angle())
 		for k in n:
 			var q := a.lerp(b, (k + 0.5) / n)
-			box(h, x, Vector3(0.17, 0.055, 0.20), Vector3(q.x, q.y, -0.02), DARK, turn)
-			lit(h, x, Vector3(0.10, 0.060, 0.03), Vector3(q.x, q.y, -0.02), light, 1.7, turn)
+			box(h, x, Vector3(0.09, 0.075, 0.20), Vector3(q.x, q.y, -0.02), DARK, turn)
+		var c := a.lerp(b, 0.5)
+		lit(h, x, Vector3(a.distance_to(b) - 0.01, 0.020, 0.040), Vector3(c.x, c.y, -0.02), light, 1.6, turn, {"out": Vector3.DOWN, "each": 9.0, "throw": 0.0})
 	# its sill
 	box(h, x, Vector3(OW + 0.5, 0.07, FRONT + 0.30), Vector3(0, 0.02, FRONT / 2.0 - 0.02), TRIM)
 	lit(h, x, Vector3(OW - 0.5, 0.012, 0.03), Vector3(0, 0.058, -0.02), light, 1.5)
 
 
 ## A band round the opening, from `a` metres outside it to `b`, between two depths.
-static func ring(h: RangeKit.Heap, x: Transform3D, a: float, b: float, z0: float, z1: float, col: Variant) -> void:
+static func ring(h: RangeKit.Heap, x: Transform3D, a: float, b: float, z0: float, z1: float, col: Color) -> void:
 	var p := opening(a)
 	var q := opening(b)
-	for i in p.size():
-		var j := (i + 1) % p.size()
-		if i == p.size() - 1 and col is Color:
-			continue          # (the sill)
-		h.add(RangeKit.cut(PackedVector2Array([p[i], p[j], q[j], q[i]]), z1 - z0), x * Transform3D(Basis.IDENTITY, Vector3(0, 0, (z0 + z1) / 2.0)), m(col) if col is Color else col, col is Color)
+	for i in p.size() - 1:          # (the last is the sill)
+		var j := i + 1
+		h.add(RangeKit.cut(PackedVector2Array([p[i], p[j], q[j], q[i]]), z1 - z0), x * Transform3D(Basis.IDENTITY, Vector3(0, 0, (z0 + z1) / 2.0)), m(col))
 
 
 static func shield(up: Node3D, x: Transform3D, tint := HOT) -> MeshInstance3D:
@@ -291,9 +384,7 @@ static func inside(h: RangeKit.Heap, x: Transform3D, bunk := -1.0) -> void:
 	box(h, x, Vector3(CELL_W, 0.10, 0.16), Vector3(0, 2.32, z1 - 0.08), DARK)
 	lit(h, x, Vector3(CELL_W - 0.3, 0.05, 0.02), Vector3(0, 2.32, z1 - 0.165), COOL, 1.5)
 	box(h, x, Vector3(0.62, 0.05, 1.3), Vector3(0, CELL_H - 0.02, zm), BLACK)
-	lit(h, x, Vector3(0.46, 0.02, 1.12), Vector3(0, CELL_H - 0.05, zm), COOL, 1.45)
-	for k in [-0.28, 0.0, 0.28]:
-		box(h, x, Vector3(0.5, 0.02, 0.025), Vector3(0, CELL_H - 0.065, zm + k * 1.3), BLACK)
+	lit(h, x, Vector3(0.40, 0.02, 1.06), Vector3(0, CELL_H - 0.05, zm), COOL, 1.45)
 	# the bunk on its two arms, a thin mattress and a rolled blanket
 	var bx := bunk * (w - 0.38)
 	var bz := z1 - 1.05
@@ -303,7 +394,7 @@ static func inside(h: RangeKit.Heap, x: Transform3D, bunk := -1.0) -> void:
 	fine(h, ShipKit.box(Vector3(0.50, 0.09, 0.30)), x * Transform3D(Basis.IDENTITY, Vector3(bx, BUNK + 0.03, bz + 0.72)), Color("7f8a93"))
 	for k in [-0.7, 0.7]:
 		box(h, x, Vector3(0.62, 0.05, 0.06), Vector3(bx, BUNK - 0.19, bz + k), DARK, Basis(Vector3.BACK, bunk * -0.35))
-	lit(h, x, Vector3(0.02, 0.02, 1.7), Vector3(bx + bunk * 0.30, BUNK - 0.17, bz), COOL, 0.6)
+	lit(h, x, Vector3(0.02, 0.02, 1.7), Vector3(bx + bunk * 0.30, BUNK - 0.17, bz), COOL, 0.8, Basis.IDENTITY, {"out": Vector3.DOWN})
 	# the basin and the seat, one piece of steel
 	var sx := -bunk * (w - 0.27)
 	var sz := z1 - 0.40
@@ -314,7 +405,7 @@ static func inside(h: RangeKit.Heap, x: Transform3D, bunk := -1.0) -> void:
 	lit(h, x, Vector3(0.05, 0.05, 0.015), Vector3(sx + bunk * 0.05, 1.22, z1 - 0.075), OPEN, 1.0)
 	# an eye in the corner
 	box(h, x, Vector3(0.16, 0.12, 0.16), Vector3(-bunk * (w - 0.13), 2.62, z0 + 0.16), BLACK)
-	lit(h, x, Vector3(0.03, 0.03, 0.02), Vector3(-bunk * (w - 0.2), 2.60, z0 + 0.245), HOT, 1.6)
+	lit(h, x, Vector3(0.03, 0.03, 0.02), Vector3(-bunk * (w - 0.2), 2.60, z0 + 0.245), HOT, 1.6, Basis.IDENTITY, {"out": Vector3.BACK})
 
 
 ## Where somebody sits on that bunk, his back to the wall.
@@ -362,12 +453,8 @@ static func console(h: RangeKit.Heap, up: Node3D, x: Transform3D, half: float, l
 	fine(h, st.commit(), x, PLATE)
 	var desk := desk_at(x)
 	var w := DESK_R * half
-	var on := func(mat: Variant, size: Vector3, at: Vector3) -> void:
-		var to := desk * Transform3D(Basis.IDENTITY, at)
-		if mat is Material:
-			h.add(ShipKit.box(size), to, mat, false)
-		else:
-			fine(h, ShipKit.box(size), to, mat, false)
+	var on := func(col: Color, size: Vector3, at: Vector3) -> void:
+		fine(h, ShipKit.box(size), desk * Transform3D(Basis.IDENTITY, at), col, false)
 	on.call(DARK, Vector3(w * 2 - 0.10, 0.014, 0.50), Vector3(0, 0.002, 0))
 	on.call(BLACK, Vector3(0.50, 0.03, 0.31), Vector3(-w + 0.34, 0.006, -0.07))
 	var scr := MeshInstance3D.new()
@@ -378,22 +465,21 @@ static func console(h: RangeKit.Heap, up: Node3D, x: Transform3D, half: float, l
 	up.add_child(scr)
 	scr.transform = desk * Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(-w + 0.34, 0.0225, -0.07))
 	# two rows of keys, and the two that matter: open, shut
+	var caps := []
 	for i in 7:
 		for j in 2:
-			var kx := -w + 0.13 + i * 0.07
 			var lights: bool = (i * 5 + j * 3 + number) % 4 == 0
-			on.call(BLACK, Vector3(0.052, 0.012, 0.038), Vector3(kx, 0.010, 0.135 + j * 0.055))
-			on.call(RoomDressing._emit([IDLE, COOL, HOT, OPEN][(i + j + number) % 4] if lights else Color("39434e"), 0.95 if lights else 0.8), Vector3(0.036, 0.020, 0.022), Vector3(kx, 0.012, 0.135 + j * 0.055))
+			caps.append([Vector2((i - 3) * 0.060, (0.5 - j) * 0.050), Vector2(0.044, 0.034), [IDLE, COOL, HOT, OPEN][(i + j + number) % 4] if lights else CAP, (i * 3 + j * 11 + number) % 40 if lights else -1])
+	LampKit.add_keys(h, desk * Transform3D(LampKit.FLAT, Vector3(-w + 0.34, 0.006, 0.163)), LampKit.keys(Vector2(0.45, 0.118), caps))
 	var kx := w - 0.20
 	for i in 2:
-		on.call(BLACK, Vector3(0.13, 0.03, 0.13), Vector3(kx, 0.012, KEYS_Z[i]))
-		on.call(keys[i], Vector3(0.095, 0.035, 0.095), Vector3(kx, 0.018, KEYS_Z[i]))
+		key(h, desk * Transform3D(LampKit.FLAT, Vector3(kx, 0.006, KEYS_Z[i])), 0.095, keys[i], [17, 14][i])
 	on.call(RED, Vector3(0.13, 0.02, 0.07), Vector3(kx, 0.010, 0.165))
 	# its outside: a plate, a red band, the light under its lip that says how the cell is
 	var ow := 1.76 * half
 	box(h, x, Vector3(ow * 2 - 0.16, 0.46, 0.03), Vector3(0, 0.36, 1.755), Color("56616c"), Basis(Vector3.RIGHT, 0.08))
 	box(h, x, Vector3(ow * 2 - 0.16, 0.06, 0.035), Vector3(0, 0.68, 1.732), RED, Basis(Vector3.RIGHT, 0.08))
-	lit(h, x, Vector3(ow * 2 - 0.10, 0.03, 0.02), Vector3(0, 0.90, 1.775), light, 1.5, Basis(Vector3.RIGHT, 0.95))
+	lit(h, x, Vector3(ow * 2 - 0.10, 0.03, 0.02), Vector3(0, 0.90, 1.775), light, 1.5, Basis(Vector3.RIGHT, 0.95), {"out": Vector3.BACK})
 	return scr
 
 const KEYS_Z := [-0.13, 0.03]
@@ -411,18 +497,14 @@ static func command(h: RangeKit.Heap, up: Node3D, x: Transform3D, tints: Array, 
 	prof.call([Vector2(-0.20, 0.0), Vector2(0.10, 0.0), Vector2(0.03, 0.12), Vector2(0.09, 0.70), Vector2(0.27, 0.86), Vector2(0.29, 0.92), Vector2(-0.19, 1.14), Vector2(-0.27, 1.10), Vector2(-0.27, 0.96), Vector2(-0.19, 0.80)], 0.80, 0.0, PLATE)
 	for s in [-0.43, 0.43]:
 		prof.call([Vector2(-0.26, 0.0), Vector2(0.18, 0.0), Vector2(0.18, 0.06), Vector2(0.08, 0.14), Vector2(0.14, 0.68), Vector2(0.31, 0.84), Vector2(0.33, 0.945), Vector2(-0.18, 1.18), Vector2(-0.31, 1.12), Vector2(-0.31, 0.92), Vector2(-0.23, 0.78)], 0.06, s, DARK)
-		lit(h, at, Vector3(0.012, 0.46, 0.02), Vector3(s * 1.075, 0.42, 0.075), COOL, 1.3, Basis(Vector3.RIGHT, 0.10))
+		lit(h, at, Vector3(0.012, 0.46, 0.02), Vector3(s * 1.075, 0.42, 0.075), COOL, 1.3, Basis(Vector3.RIGHT, 0.10), {"out": Vector3(signf(s), 0, 0)})
 	box(h, at, Vector3(0.94, 0.05, 0.50), Vector3(0, 0.025, -0.04), BLACK)
 	box(h, at, Vector3(0.74, 0.06, 0.03), Vector3(0, 0.60, 0.085), RED, Basis(Vector3.RIGHT, 0.10))
 	# the desk
 	var tilt := atan2(0.22, 0.48)
 	var desk := at * Transform3D(Basis(Vector3.RIGHT, Vector3(0, cos(tilt), sin(tilt)), Vector3(0, -sin(tilt), cos(tilt))), Vector3(0, 1.03, 0.05))
-	var on := func(mat: Variant, size: Vector3, where: Vector3) -> void:
-		var to := desk * Transform3D(Basis.IDENTITY, where)
-		if mat is Material:
-			h.add(ShipKit.box(size), to, mat, false)
-		else:
-			fine(h, ShipKit.box(size), to, mat, false)
+	var on := func(paint: Color, size: Vector3, where: Vector3) -> void:
+		fine(h, ShipKit.box(size), desk * Transform3D(Basis.IDENTITY, where), paint, false)
 	on.call(DARK, Vector3(0.76, 0.014, 0.44), Vector3(0, 0.002, 0.02))
 	on.call(BLACK, Vector3(0.50, 0.03, 0.27), Vector3(-0.09, 0.006, -0.03))
 	var scr := MeshInstance3D.new()
@@ -433,29 +515,34 @@ static func command(h: RangeKit.Heap, up: Node3D, x: Transform3D, tints: Array, 
 	up.add_child(scr)
 	scr.transform = desk * Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(-0.09, 0.0225, -0.03))
 	scr.material_override = RoomScreens.screen_material(2, COOL, 4.0, 2.0)
+	var caps := []
 	for i in 8:
-		on.call(BLACK, Vector3(0.046, 0.012, 0.036), Vector3(-0.31 + i * 0.063, 0.010, 0.17))
-		on.call(RoomDressing._emit(OPEN if i % 3 == 0 else Color("39434e"), 0.95), Vector3(0.032, 0.020, 0.022), Vector3(-0.31 + i * 0.063, 0.012, 0.17))
+		caps.append([Vector2((i - 3.5) * 0.060, 0), Vector2(0.044, 0.034), OPEN if i % 3 == 0 else CAP, i * 5 if i % 3 == 0 else -1])
+	LampKit.add_keys(h, desk * Transform3D(LampKit.FLAT, Vector3(-0.09, 0.006, 0.17)), LampKit.keys(Vector2(0.51, 0.066), caps))
+	var three := []
 	for i in 3:
-		on.call(BLACK, Vector3(0.11, 0.03, 0.075), Vector3(0.28, 0.010, -0.13 + i * 0.10))
-		on.call(RoomDressing._emit([OPEN, IDLE, HOT][i], 0.9), Vector3(0.080, 0.036, 0.050), Vector3(0.28, 0.014, -0.13 + i * 0.10))
+		three.append([Vector2(0, (1 - i) * 0.076), Vector2(0.092, 0.060), [OPEN, IDLE, HOT][i], [35, 29, 23][i]])
+	LampKit.add_keys(h, desk * Transform3D(LampKit.FLAT, Vector3(0.28, 0.006, -0.03)), LampKit.keys(Vector2(0.13, 0.26), three))
 	# the brig over it
 	var foot := at * Transform3D(Basis.IDENTITY, Vector3(0, 1.15, -0.21))
 	h.add(RangeKit.round_bar(0.095, 0.035, 24), foot, m(BLACK))
-	h.add(RangeKit.round_bar(0.062, 0.012, 24), foot * Transform3D(Basis.IDENTITY, Vector3(0, 0.022, 0)), RoomDressing._emit(OPEN, 1.5), false)
+	h.add(arc([Vector2(0.076, 0.016), Vector2(0.076, 0.026), Vector2(0.066, 0.028), Vector2(0.060, 0.020)], 0, 360, 32), foot, m(TRIM), false)
+	LampKit.strip(h, foot * Transform3D(Basis.IDENTITY, Vector3(0, 0.024, 0)), Vector3(0.060, 0.010, 0.060), Vector3.ZERO, OPEN, 1.7, {"out": Vector3.UP, "throw": 0.05})
 	var plan := foot * Transform3D(Basis(Vector3.RIGHT, 0.62), Vector3(0, 0.27, 0.0))
-	var line := RoomDressing._emit(OPEN, 0.95)
-	h.add(arc([Vector2(0.104, 0.0), Vector2(0.104, 0.005), Vector2(0.110, 0.005), Vector2(0.110, 0.0)], 22.5, 382.5, 8, true), plan, line, false)
-	h.add(arc([Vector2(0.050, 0.0), Vector2(0.050, 0.010), Vector2(0.0, 0.010)], 0, 360, 24), plan, line, false)
-	for i in angles.size():
-		h.add(ShipKit.box(Vector3(0.066, 0.016, 0.050)), plan * Transform3D(Basis(Vector3.UP, deg_to_rad(float(angles[i])) + PI), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0.004, 0.142)), tints[i], false)
+	var line := air(OPEN, 0.8)
+	var floor_of := func(at: Transform3D, r: float, lights: Array, turns: Array) -> void:
+		h.add(ghost_ring(r, 0.007, 8, deg_to_rad(22.5)), at, line, false)
+		h.add(ghost_ring(r + 0.062, 0.004, 8, deg_to_rad(22.5)), at, line, false)
+		for i in turns.size():
+			var cell := at * Transform3D(Basis(Vector3.UP, deg_to_rad(float(turns[i])) + PI), Vector3.ZERO)
+			h.add(ghost(Vector3(0.064, 0.030, 0.046)), cell * Transform3D(Basis.IDENTITY, Vector3(0, 0.015, r + 0.034)), (lights[i].get_meta("lamp") as Array)[2], false)
+	floor_of.call(plan, 0.104, tints, angles)
+	h.add(ghost_ring(0.050, 0.005, 32), plan, line, false)
+	h.add(ghost_ring(0.030, 0.003, 32), plan, line, false)
 	for s in [-1.0, 1.0]:
-		h.add(ShipKit.box(Vector3(0.005, 0.005, 0.07)), plan * Transform3D(Basis.IDENTITY, Vector3(s * 0.034, 0.002, 0.135)), line, false)
+		h.add(ghost(Vector3(0.004, 0.004, 0.066)), plan * Transform3D(Basis.IDENTITY, Vector3(s * 0.034, 0.002, 0.135)), line, false)
 	if not tints2.is_empty():
-		var over := plan * Transform3D(Basis.IDENTITY, Vector3(0, 0.085, 0))
-		h.add(arc([Vector2(0.136, 0.0), Vector2(0.136, 0.005), Vector2(0.142, 0.005), Vector2(0.142, 0.0)], 22.5, 382.5, 8, true), over, line, false)
-		for i in tints2.size():
-			h.add(ShipKit.box(Vector3(0.066, 0.016, 0.050)), over * Transform3D(Basis(Vector3.UP, deg_to_rad(float(angles2[i])) + PI), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0.004, 0.176)), tints2[i], false)
+		floor_of.call(plan * Transform3D(Basis.IDENTITY, Vector3(0, 0.095, 0)), 0.136, tints2, angles2)
 	return scr
 
 
@@ -467,11 +554,11 @@ const DRUM_TILT := 0.20               # its top falls away to the rim
 static func drum(h: RangeKit.Heap, x: Transform3D) -> void:
 	h.add(arc([Vector2(0.31, 0.0), Vector2(0.31, 0.05), Vector2(0.24, 0.12), Vector2(0.21, 0.30), Vector2(0.21, 0.58), Vector2(0.26, 0.76), Vector2(0.39, 0.88), Vector2(DRUM_R + 0.015, 0.92), Vector2(DRUM_R + 0.015, 0.965), Vector2(DRUM_R, 0.985)], 0, 360, 48), x, m(PLATE))
 	h.add(arc([Vector2(0.213, 0.34), Vector2(0.213, 0.40)], 0, 360, 48), x, m(RED), false)
-	h.add(arc([Vector2(0.213, 0.50), Vector2(0.213, 0.53)], 0, 360, 48), x, RoomDressing._emit(COOL, 1.2), false)
+	LampKit.hoop(h, x * Transform3D(LYING, Vector3(0, 0.515, 0)), 0.205, COOL, 1.3, {"out": true, "each": 0.105, "wide": 0.022, "throw": 0.08})
 	fine(h, arc([Vector2(DRUM_R, 0.985), Vector2(0.13, 0.985 + (DRUM_R - 0.13) * tan(DRUM_TILT))], 0, 360, 48), x, DARK, false)
 	var top := 0.985 + (DRUM_R - 0.13) * tan(DRUM_TILT)
 	h.add(arc([Vector2(0.13, top - 0.02), Vector2(0.13, top + 0.03), Vector2(0.115, top + 0.045), Vector2(0.0, top + 0.045)], 0, 360, 32), x, m(BLACK))
-	h.add(arc([Vector2(0.085, top + 0.047), Vector2(0.060, top + 0.047)], 0, 360, 32), x, RoomDressing._emit(OPEN, 1.5), false)
+	LampKit.hoop(h, x * Transform3D(LYING.rotated(Vector3.RIGHT, PI), Vector3(0, top + 0.044, 0)), 0.080, OPEN, 1.5, {"each": 0.045, "wide": 0.012, "throw": 0.03})
 	for i in 8:
 		var s := x * Transform3D(Basis(Vector3.UP, deg_to_rad(22.5 + i * 45.0)), Vector3.ZERO) * Transform3D(Basis(Vector3.RIGHT, DRUM_TILT), Vector3(0, 0.985 + (DRUM_R - 0.26) * tan(DRUM_TILT), 0.26))
 		box(h, s, Vector3(0.010, 0.012, 0.26), Vector3(0, 0.002, 0), TRIM, Basis.IDENTITY, false)
@@ -484,9 +571,8 @@ static func drum_keys(h: RangeKit.Heap, x: Transform3D, light: Material, keys: A
 		return x * Transform3D(Basis(Vector3.RIGHT, DRUM_TILT), Vector3(0, 0.985 + (DRUM_R - z) * tan(DRUM_TILT), z))
 	for i in 2:
 		var kx := 0.036 if i == 0 else -0.036
-		h.add(ShipKit.box(Vector3(0.062, 0.012, 0.062)), (at.call(0.218) as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(kx, 0.002, 0)), m(BLACK), false)
-		h.add(ShipKit.box(Vector3(0.045, 0.014, 0.045)), (at.call(0.218) as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(kx, 0.006, 0)), keys[i], false)
-	h.add(ShipKit.box(Vector3(0.22, 0.014, 0.022)), (at.call(0.380) as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0.004, 0)), light, false)
+		LampKit.add_keys(h, (at.call(0.218) as Transform3D) * Transform3D(LampKit.FLAT * Basis(Vector3.BACK, PI), Vector3(kx, -0.004, 0)), LampKit.keys(Vector2.ONE * 0.066, [[Vector2.ZERO, Vector2.ONE * 0.046, Color.WHITE, [17, 14][i]]]), keys[i])
+	lit(h, at.call(0.380) as Transform3D, Vector3(0.22, 0.014, 0.022), Vector3(0, 0.004, 0), light, 1.3, Basis.IDENTITY, {"out": Vector3.UP, "throw": 0.05})
 	return (at.call(0.28) as Transform3D).origin
 
 
@@ -495,7 +581,7 @@ static func platform(h: RangeKit.Heap, x: Transform3D, r: float, high: float) ->
 	h.add(arc([Vector2(r + 0.10, 0.0), Vector2(r + 0.10, 0.05), Vector2(r + 0.02, 0.09), Vector2(r + 0.02, high - 0.10), Vector2(r + 0.06, high - 0.06), Vector2(r + 0.06, high - 0.02), Vector2(r + 0.04, high)], 0, 360, 64), x, m(Color("454e59")))
 	fine(h, arc([Vector2(r + 0.04, high), Vector2(0.0, high)], 0, 360, 64), x, Color("414a54"))
 	# (a line of light under its lip, a band of tread inside it)
-	h.add(arc([Vector2(r + 0.024, high - 0.125), Vector2(r + 0.024, high - 0.105)], 0, 360, 64), x, RoomDressing._emit(COOL, 1.3), false)
+	LampKit.hoop(h, x * Transform3D(LYING, Vector3(0, high - 0.115, 0)), r + 0.008, COOL, 1.4, {"out": true, "each": 0.5, "wide": 0.020, "throw": 0.12})
 	h.add(arc([Vector2(r - 0.05, high + 0.004), Vector2(r - 0.13, high + 0.004)], 0, 360, 64), x, m(AMBER), false)
 	fine(h, arc([Vector2(1.10, high + 0.004), Vector2(0.0, high + 0.004)], 0, 360, 48), x, Color("2a3037"), false)
 	for k in [1, 2]:
@@ -510,7 +596,7 @@ static func platform(h: RangeKit.Heap, x: Transform3D, r: float, high: float) ->
 ## down on them, and it's [inside, outside].
 static func crown(h: RangeKit.Heap, up: Node3D, x: Transform3D, y: float, top: float, angles: Array, both := false, r := 1.75) -> Array:
 	h.add(arc([Vector2(r - 0.13, y), Vector2(r + 0.13, y), Vector2(r + 0.19, y + 0.07), Vector2(r + 0.19, y + 0.20), Vector2(r + 0.13, y + 0.27), Vector2(r - 0.13, y + 0.27), Vector2(r - 0.17, y + 0.20), Vector2(r - 0.17, y + 0.05), Vector2(r - 0.13, y)], 0, 360, 48), x, m(Color("3c4550")))
-	h.add(arc([Vector2(r - 0.07, y - 0.006), Vector2(r + 0.07, y - 0.006)], 0, 360, 48), x, RoomDressing._emit(COOL, 1.7), false)
+	LampKit.hoop(h, x * Transform3D(LYING, Vector3(0, y + 0.012, 0)), r, COOL, 1.8, {"each": 0.46, "wide": 0.10, "high": 0.030, "collar": 0.014, "throw": 0.0})
 	h.add(arc([Vector2(r + 0.196, y + 0.10), Vector2(r + 0.196, y + 0.16)], 0, 360, 48), x, m(RED), false)
 	for i in 4:
 		var a := deg_to_rad(45.0 + i * 90.0)
@@ -555,16 +641,13 @@ static func post(h: RangeKit.Heap, x: Transform3D, wide: float, high: float) -> 
 	h.add(foot, x * Transform3D(up, Vector3(0, high - 0.14, 0)), m(DARK))
 	# the shields' power goes up it: two conduits, a slot of light between
 	box(h, x, Vector3(w * 0.72, high - 0.75, 0.05), Vector3(0, high / 2.0, -0.31), BLACK)
-	lit(h, x, Vector3(0.045, high - 1.0, 0.02), Vector3(0, high / 2.0, -0.337), HOT, 1.1)
+	h.add(LampKit.upright(high - 0.95, HOT, 1.5, {"bar": 0.13, "throw": 0.12, "edge": Vector2(w * 0.36, 9.0), "screws": false}), x * Transform3D(Basis(Vector3.UP, PI), Vector3(0, high / 2.0, -0.325)), null, false)
 	for s in [-1.0, 1.0]:
 		rod(h, x, Vector3(s * w * 0.27, 0.3, -0.345), Vector3(s * w * 0.27, high - 0.3, -0.345), 0.035, Color("4d4943"))
 		for y in [0.62, high * 0.5, high - 0.62]:
 			box(h, x, Vector3(0.12, 0.06, 0.09), Vector3(s * w * 0.27, y, -0.345), TRIM)
 
 
-## A line in the deck from the platform to a cell.
-static func lead(h: RangeKit.Heap, x: Transform3D, a: float, b: float, light: Variant) -> void:
-	box(h, x, Vector3(0.24, 0.016, b - a), Vector3(0, 0.014, (a + b) / 2.0), BLACK, Basis.IDENTITY, false)
-	lit(h, x, Vector3(0.05, 0.012, b - a - 0.04), Vector3(0, 0.019, (a + b) / 2.0), light, 0.95)
-	for s in [-1.0, 1.0]:
-		box(h, x, Vector3(0.03, 0.02, b - a), Vector3(s * 0.115, 0.018, (a + b) / 2.0), TRIM, Basis.IDENTITY, false)
+## Lamps let into the deck from the platform to a cell.
+static func lead(h: RangeKit.Heap, x: Transform3D, a: float, b: float, light: ShaderMaterial) -> void:
+	LampKit.path(h, x, Vector3(0, 0.012, a), Vector3(0, 0.012, b), light.get_meta("lamp"), 1.1, {"step": 0.36, "bar": Vector2(0.20, 0.034), "throw": 0.2})

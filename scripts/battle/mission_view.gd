@@ -138,28 +138,23 @@ func _pad(r: Rect2i) -> void:
 	var at: Vector3 = _mid(r)
 	at.y = view.cell_pos(r.get_center()).y
 	_slab(r, 0.03)
-	var edge := Color("ffc04a")
-	for s in [-1.0, 1.0]:
-		for way in [Vector3(size.x - 0.5, 0.012, 0.09), Vector3(0.09, 0.012, size.y - 0.5)]:
-			var line := MeshInstance3D.new()
-			var strip := BoxMesh.new()
-			strip.size = way
-			line.mesh = strip
-			line.material_override = CineLaat.glow_mat(edge, 0.55)
-			line.position = at + Vector3(0 if way.x > way.z else s * (size.x * 0.5 - 0.25), 0.034, s * (size.y * 0.5 - 0.25) if way.x > way.z else 0)
-			add_child(line)
-	for x in [-1.0, 1.0]:
-		for z in [-1.0, 1.0]:
-			var lamp := MeshInstance3D.new()
-			var post := CylinderMesh.new()
-			post.top_radius = 0.07
-			post.bottom_radius = 0.1
-			post.height = 0.34
-			post.radial_segments = 10
-			lamp.mesh = post
-			lamp.material_override = CineLaat.glow_mat(edge, 1.4)
-			lamp.position = at + Vector3(x * (size.x * 0.5 - 0.1), 0.2, z * (size.y * 0.5 - 0.1))
-			add_child(lamp)
+	# Lamps let into the plates round it, and a post on every corner.
+	var edge := Color("ffd27a")
+	var h := RangeKit.Heap.new([])
+	var e := Vector3(size.x * 0.5 - 0.25, 0.031, size.y * 0.5 - 0.25)
+	for s: float in [-1.0, 1.0]:
+		LampKit.path(h, Transform3D.IDENTITY, Vector3(-e.x + 0.2, e.y, s * e.z), Vector3(e.x - 0.2, e.y, s * e.z), edge, 1.4)
+		LampKit.path(h, Transform3D.IDENTITY, Vector3(s * e.x, e.y, -e.z + 0.2), Vector3(s * e.x, e.y, e.z - 0.2), edge, 1.4)
+	var lit := Node3D.new()
+	lit.position = at
+	add_child(lit)
+	h.done(lit)
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			var post := MeshInstance3D.new()
+			post.mesh = _beacon(edge, 1.6)
+			post.position = Vector3(x * (size.x * 0.5 - 0.1), 0.03, z * (size.y * 0.5 - 0.1))
+			lit.add_child(post)
 
 
 var _shuttle: Node3D          # what flies: her place over the pad and her heading
@@ -1098,16 +1093,32 @@ func _lie(im: ImmediateMesh) -> void:
 
 func _lamp_at(p: Vector2, col: Color) -> void:
 	var lamp := MeshInstance3D.new()
-	var cy := CylinderMesh.new()
-	cy.top_radius = 0.1
-	cy.bottom_radius = 0.14
-	cy.height = 0.22
-	lamp.mesh = cy
-	var lm := Models.glow(col, 1.0)
-	lm.emission_energy_multiplier = 3.0
-	lamp.material_override = lm
-	lamp.position = Vector3(p.x, view.ground_height(p.x, p.y) + 0.11, p.y)
+	lamp.mesh = _beacon(col, 2.6)
+	lamp.position = Vector3(p.x, view.ground_height(p.x, p.y), p.y)
 	_marks.add_child(lamp)
+
+
+static var _beacons := {}
+
+## A steel post, knee-high, with a ring of lamps under its cap.
+static func _beacon(col: Color, power: float) -> ArrayMesh:
+	var key := "%s%.1f" % [col.to_html(), power]
+	if _beacons.has(key):
+		return _beacons[key]
+	var h := RangeKit.Heap.new([])
+	var steel := ShipKit.metal(LampKit.STEEL, 0.4, 0.5, "satin")
+	var cap := ShipKit.metal(LampKit.DARK, 0.4, 0.5, "satin")
+	for part: Array in [[0.115, 0.13, 0.05, 0.025, cap], [0.075, 0.085, 0.24, 0.16, steel], [0.060, 0.060, 0.09, 0.32, cap], [0.055, 0.098, 0.035, 0.375, cap]]:
+		var ring := CylinderMesh.new()
+		ring.top_radius = part[0]
+		ring.bottom_radius = part[1]
+		ring.height = part[2]
+		ring.radial_segments = 20
+		ring.rings = 0
+		h.add(ring, Transform3D(Basis.IDENTITY, Vector3(0, part[3], 0)), part[4])
+	LampKit.hoop(h, Transform3D(LampKit.FLAT, Vector3(0, 0.318, 0)), 0.066, col, power, {"out": true, "each": 0.058, "wide": 0.050, "high": 0.012, "collar": 0.003, "throw": 0.0})
+	_beacons[key] = h.one()
+	return _beacons[key]
 
 
 func _flat_mat() -> StandardMaterial3D:

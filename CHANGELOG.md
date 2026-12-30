@@ -2,6 +2,29 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.261 (Dec 30): New lamps, signs and buttons
+**Aboard**
+- **Lamps on pillars and walls are rows of short bars** in a dark housing screwed to the steel, with frosted glass, a tube behind it and their light on the plate around them. The long lamps under roofs, along edges and in the floor are made the same way. They were plain glowing slabs before.
+- **Signs are cut out of the steel and lit from behind:** FLIGHT CONTROL, GUARDS, CELLS and all the others in the ship.
+- **Numbers that change** (the brig's board, the lift, the range) stand on small dot displays.
+- **Buttons are keys:** coloured caps with their own sign and a lamp under them, each in its well, on the craft terminal, the bridge, the reactor and every desk.
+- **The Republic mark on the hangar's back wall** is smaller, worn, and painted on one plate instead of across a gap and a beam.
+- **The brig's passage** has lamps in housings along the walls and under the ceiling. The orange ledges, blue strips and white squares are gone, and so are the orange strips on its piers.
+- **The war room floor** has lamps let into it in place of the blue line with its orange bars.
+- **The menu in the mess** is a board with loose white letters pushed into black felt.
+- **While your mouse is free** in the ship, a small panel with the key says how you go on walking.
+
+**Boarding fights**
+- **Consoles are desks** with keys, screens and lamps, the war table has its map and ships, and escape pods have a proper hatch.
+- **The big guns** on the gun deck have coils that light up one after the other.
+
+**Ground battles**
+- **The droids' compounds** have the short bars beside their gates, lamps under the wall caps and awnings, and new lamps over the doors: amber shut, green open, red locked.
+- **The landing pad** has lamps let into its edge and a small post with a light on every corner.
+
+**Story scenes**
+- **The same lamps and keys** in the Bastion's hangar and pods, on the Venator's bridge and gun deck, in the stasis pods, the droid lab, the comms hut, the prison on Umbara, the lobby and lift on Christophsis, the forts on Mygeeto and in the gunship's bay.
+
 ## v0.260.1 (Dec 30): Firing on the run, five faults fixed
 - **A raised shield dome stops them.** A clone running at a droid under the dome holds his fire until he is inside, as the rules have it, and a shot that goes past a droid from inside bursts on the dome.
 - **Aboard a ship** nobody fires on the run at droids that are still asleep.

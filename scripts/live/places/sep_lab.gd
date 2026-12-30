@@ -137,9 +137,8 @@ func _eye() -> Vector3:
 
 func _lab() -> void:
 	hall("Room_Medium_R", Vector3.ZERO, 0.0, Color("47534c"), 0)
-	for p in panes:
-		p.set_shader_parameter("glow", Vector3(0.6, 1.0, 0.78))
-		p.set_shader_parameter("power", 0.10)
+	for i in panes.size():
+		pane_glow(i, Vector3(0.6, 1.0, 0.78), 0.10)
 	ShipKit.deck(self, "Platform_Metal2", Vector2(-2.5, -7.4), Vector2(7.6, 2.4), 0.03, "engine_deck")
 	var dark := worn(Color("1c2122"), 1.4, 0.8, 0.5, 0.35, 0.2)
 	# the lamp that hangs over the middle of it
@@ -212,12 +211,11 @@ void fragment() {
 func _cells() -> void:
 	var dark := worn(Color("1d2222"), 1.4, 0.8, 0.55, 0.35, 0.3)
 	var steel := worn(Color("56615b"), 1.2, 0.9, 0.5, 0.45, 0.3)
-	var red := CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.24, 0.14), "power": 1.2})
 	for i in 4:
 		var x := X - 2.8 + i * 2.6
 		box(Vector3(0.34, 3.0, 1.7), Vector3(x, 1.5, ZF - 0.75), dark)
 		box(Vector3(0.46, 3.0, 0.22), Vector3(x, 1.5, ZF + 0.05), steel)
-		_quiet(box(Vector3(0.04, 2.2, 0.02), Vector3(x, 1.4, ZF + 0.17), red))
+		shiny(Vector3(0.045, 2.2, 0.02), Vector3(x, 1.4, ZF + 0.175), Vector3.BACK, Color("ff6a4c"), 1.5, null, {"each": 0.75})
 	box(Vector3(8.4, 0.5, 1.8), Vector3(X + 1.1, 2.95, ZF - 0.72), dark)
 	box(Vector3(8.4, 0.16, 0.3), Vector3(X + 1.1, 2.72, ZF + 0.06), steel)
 	box(Vector3(8.4, 0.12, 0.5), Vector3(X + 1.1, 0.06, ZF - 0.02), steel)
@@ -281,12 +279,11 @@ func vat(at: Vector3, yaw: float, who: String, seed_v: int) -> void:
 	add_child(n)
 	var steel := worn(Color("55605a"), 1.2, 0.9, 0.5, 0.45, 0.25)
 	var dark := worn(Color("1c2222"), 1.2, 0.8, 0.55, 0.3, 0.2)
-	var glow := CineKit.shader_mat(PANE, {"glow": Vector3(0.45, 1.0, 0.68), "power": 1.3})
 	lathe([[0.0, 0.0], [0.92, 0.0], [0.92, 0.12], [0.80, 0.22], [0.80, 0.44], [0.72, 0.52], [0.0, 0.52]], dark, Vector3.ZERO, 0, 360, 24, n)
 	lathe([[0.74, 0.50], [0.76, 0.56], [0.70, 0.62]], steel, Vector3.ZERO, 0, 360, 40, n)
-	_quiet(lathe([[0.805, 0.30], [0.805, 0.34]], glow, Vector3.ZERO, 0, 360, 24, n))
+	ring_lamp(0.790, Vector3(0, 0.33, 0), Color("a8ffd0"), 1.4, n, {"out": true, "each": 0.20, "wide": 0.030})
 	lathe([[0.70, 2.92], [0.76, 2.98], [0.78, 3.18], [0.66, 3.30], [0.40, 3.38], [0.34, 3.6], [0.0, 3.6]], steel, Vector3.ZERO, 0, 360, 40, n)
-	_quiet(lathe([[0.0, 2.95], [0.64, 2.95]], glow, Vector3.ZERO, 0, 360, 32, n))
+	LampKit.put(n, Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3(0, 2.965, 0)), LampKit.stud(0.56, Color("b4ffd6"), 1.5, {"high": 0.04, "collar": 0.05, "throw": 0.0}))
 	for a in [0.0, 120.0, 240.0]:
 		var d := Vector3(sin(deg_to_rad(a + 60.0)), 0, cos(deg_to_rad(a + 60.0)))
 		rod(d * 0.74 + Vector3(0, 0.5, 0), d * 0.74 + Vector3(0, 3.0, 0), 0.03, steel, n)
@@ -387,7 +384,7 @@ func _table() -> void:
 		var a := deg_to_rad(52.0 * s)
 		var out := Vector3(sin(a), 0, cos(a))
 		var b := box(Vector3(0.14, 0.20, 0.07), out * 0.45 + Vector3(0, 0.23, 0), dark, _tab, Vector3(0, 52.0 * s, 0))
-		_quiet(box(Vector3(0.05, 0.02, 0.01), Vector3(0, 0.05, 0.038), red, b))
+		shiny(Vector3(0.05, 0.02, 0.01), Vector3(0, 0.05, 0.038), Vector3.BACK, Color("ff6248"), 1.3, b, {"throw": 0.05})
 		box(Vector3(0.05, 0.12, 0.05), Vector3(s * 0.50, 0.23, 0.10), steel, _tab)
 		cable([out * 0.45 + Vector3(0, 0.10, 0), Vector3(s * 0.56, -0.25, 0.22), Vector3(s * 0.50, -0.75, -0.10)], 0.016, dark, _tab)
 		# what holds your head still
@@ -703,9 +700,7 @@ func _machines() -> void:
 	add_child(d)
 	box(Vector3(1.5, 0.84, 0.46), Vector3(0, 0.42, 0), body, d)
 	box(Vector3(1.56, 0.05, 0.62), Vector3(0, 0.88, 0.05), dark, d, Vector3(9, 0, 0))
-	for i in 26:
-		var k := box(Vector3(0.036, 0.014, 0.03), Vector3(-0.62 + (i % 13) * 0.10, 0.915 - (i / 13) * 0.02, -0.02 + (i / 13) * 0.11), panes[i % 3] if rng.randf() < 0.45 else dark, d, Vector3(9, 0, 0))
-		_quiet(k)
+	key_rows(d, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(9.0)) * LampKit.FLAT, Vector3(-0.02, 0.899, 0.08)), Vector2(1.26, 0.20), Vector2i(20, 3), [Color("8fe8b4"), Color("ffb45a"), Color("c8ffe0")], 0.35)
 	ShipKit.prop(self, "cart", "Cart", Vector3(X + 1.62, 0, -0.95), 0.5, Color("9aa8a0"))
 	ShipKit.prop(self, "surgery", "Drum", Vector3(X - 1.95, 0, -1.55), 0.4, Color("8d9a92"))
 	var term := EnvProps.prop("lab", "Terminal", Color("6d7a72"))
@@ -1187,7 +1182,7 @@ func _look_at(word: String) -> void:
 # ---------------------------------------------------------------- before it: your own deck
 
 var _alarm_l: OmniLight3D
-var _alarm_m: ShaderMaterial
+var _alarm_m: Array
 var _by: Array = []               # the droids that go past you: [rig's name in walkers, points, speed]
 var _back_l: SpotLight3D
 var _hangs: Array = []
@@ -1220,7 +1215,7 @@ func _deck() -> void:
 	hall("Hall_End", Vector3(0, 0, -5.3 - M * 1.5), 0.0, Color("8d959e"), 2)
 	hall("Hall_End", Vector3(0, 0, -2.2 + 2.0 * M), 180.0, paint, 1)
 	for i in panes.size():
-		panes[i].set_shader_parameter("power", [0.10, 0.25, 0.6][i])
+		pane_glow(i, Vector3(0.86, 0.94, 1.0), [0.10, 0.25, 0.6][i])
 	ShipKit.deck(self, "Platform_Metal2", Vector2(-2.4, -5.2), Vector2(2.4, 5.0), 0.03, "engine_deck")
 	var dark := worn(Color("1b2024"), 1.2, 0.8, 0.5, 0.35, 0.0)
 	var white := worn(Color("a9b0b6"), 1.6, 0.95, 0.55, 0.25, 0.2)
@@ -1257,8 +1252,8 @@ func _deck() -> void:
 	smoke(Vector3(0, 3.1, -2.0), 2.4, Color(0.20, 0.20, 0.23, 0.35), 10, Vector3(0.12, 0.02, 0.1), Vector3(1.8, 0.3, 2.6), 8.0)
 	# the alarm
 	_alarm_l = ShipKit.lamp(self, Vector3(-1.9, 2.9, -0.4), Color("ff2a14"), 0.0, 6.5, false)
-	_alarm_m = CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.13, 0.06), "power": 0.1})
-	_quiet(box(Vector3(0.10, 0.14, 0.42), Vector3(-2.18, 2.95, -0.4), _alarm_m))
+	_alarm_m = own_paint(Vector3(1.0, 0.13, 0.06), 0.1)
+	own_lamp(Vector3(0.10, 0.13, 0.42), Vector3(-2.18, 2.95, -0.4), Vector3.RIGHT, _alarm_m, null, {"high": 0.07, "bars": 0.14})
 	# they come in through the smoke
 	for e in [["one", Vector3(0.40, 0, -6.4), 0.0, "security"], ["two", Vector3(-0.48, 0, -7.4), 0.0, "security"], ["three", Vector3(0.45, 0, -8.6), 0.0, "security"]]:
 		var d := droid("", "b1", Transform3D(Basis.IDENTITY, e[1]), e[3])
@@ -1328,7 +1323,7 @@ func _deck_life(delta: float) -> void:
 	var b := pow(maxf(0.0, sin(t * 4.4)), 2.0)
 	_alarm_l.light_energy = 4.2 * b
 	_alarm_l.visible = b > 0.01
-	_alarm_m.set_shader_parameter("power", 0.1 + 3.0 * b)
+	paint_power(_alarm_m, 0.1 + 3.0 * b)
 	for h in _hangs:
 		(h as Node3D).rotation = Vector3(sin(t * 1.3) * 0.02, 0, cos(t * 1.1) * 0.03)
 	_back_l.light_energy = 16.0 * (0.94 + 0.06 * sin(t * 17.0))
@@ -1357,8 +1352,7 @@ func _corvette(paint: Color) -> void:
 	hall("Hall_Light", Vector3(0, 0, -2.2 + 3.0 * M), 0.0, paint, 1)
 	hall("Hall_End", Vector3(0, 0, -2.2 + 4.0 * M), 180.0, paint, 1)
 	for i in panes.size():
-		panes[i].set_shader_parameter("glow", Vector3(0.86, 0.94, 1.0))
-		panes[i].set_shader_parameter("power", [1.5, 2.2, 0.7][i])
+		pane_glow(i, Vector3(0.86, 0.94, 1.0), [1.5, 2.2, 0.7][i])
 	ShipKit.deck(self, "Platform_Metal2", Vector2(-2.4, -5.2), Vector2(2.4, 14.8), 0.03, "engine_deck")
 	var red := worn(Color("7d1f18"), 1.4, 0.6, 0.5, 0.15, 0.1)
 	var grey := worn(Color("68727d"), 1.2, 0.7, 0.5, 0.3, 0.2)
@@ -1473,9 +1467,8 @@ void fragment() {
 		box(Vector3(0.14, 4.4, 0.2), Vector3(x, 2.0, -10.35), dark, null, Vector3(0, 0, x * 9.0))
 	box(Vector3(5.2, 1.0, 0.5), Vector3(0, 0.45, -10.2), dark, null, Vector3(-14, 0, 0))
 	box(Vector3(5.2, 0.7, 0.3), Vector3(0, 3.85, -10.3), dark)
-	var keys := CineKit.shader_mat(PANE, {"glow": Vector3(1.0, 0.66, 0.32), "power": 1.1})
-	for i in 14:
-		_quiet(box(Vector3(0.07, 0.03, 0.02), Vector3(-1.5 + (i % 7) * 0.5, 0.92 + (i / 7) * 0.07, -9.93 - (i / 7) * 0.02), keys))
+	for i in 4:
+		key_rows(self, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-14.0)), Vector3(-1.65 + i * 1.1, 0.72, -9.892)), Vector2(0.84, 0.17), Vector2i(12, 3), [Color("ffc07a"), Color("9fd8ff"), Color("ff7a55")])
 	for x in [-0.74, 0.74]:
 		# (turned in a little to each other: from the door you see more of them than two headrests)
 		var seat := Node3D.new()
