@@ -2,13 +2,16 @@ class_name RidgeTrench
 extends VetPart
 ## The trench: they have gone past the listening holes, and now they come over
 ## the back wall. You are Private Rook, behind his shoulder (VetRunCam, as in
-## VetMain), with the sergeant and three others, for four waves of them. Behind
-## you stands the set, and Hole Three's lamp is lit. He can run back to it and
-## try them whenever he likes. Nobody answers: Mutter's key is down.
+## VetMain), and there's only the sergeant with you, for four waves of them. The
+## first droid that gets in goes for him, and if you don't stop it on its way
+## it cuts him in the leg: from then on he sits by the wall and does what he can
+## from there (RidgeHurt), and the next one in is yours. Behind you stands the
+## set, and Hole Three's lamp is lit. He can run back to it and try them
+## whenever he likes. Nobody answers: Mutter's key is down.
 ##
-##   begin({"at": wave})             0 to 3
-##   reached({"at": wave})           a wave is done
-##   over({"how": "won", "tries": n})   how often he tried the set
+##   begin({"at": wave, "sgt": "hurt"})     0 to 3, and how the sergeant is
+##   reached({"at": wave, "sgt": ..})       a wave is done
+##   over({"how": "won", "tries": n, "sgt": "hurt" or "fine"})   how often he tried the set, and how the sergeant is
 ##
 ## WASD: run, the way the camera looks. Mouse: look, left: fire, right: aim.
 ## Space or Ctrl: down behind the lip, and up again (he comes up by himself to
@@ -34,6 +37,8 @@ const THICK := 1.65              # ... nor one as thin as theirs
 const RED := Color("ff4a2a")
 const MOON := 3.0                # so much more of it than in the other scenes: here you
 const SKY := 3.0                 # run about, and past the lanterns the walls were black
+const SHOOTS_AT := 19.0          ## metres off that the sergeant starts on them: about where they come out of the fog
+const NEARLY := 7.0              # metres from the lip: one with a blade is in in two seconds
 const LIP := 0.0                 # in a list of places: up at the lip itself
 
 ## What comes. Each wave in stages: `left` is how many of those before may still
@@ -42,48 +47,53 @@ const LIP := 0.0                 # in a list of places: up at the lip itself
 ##   ["gun", late, x, z, [where it stops to fire: x (LIP: up at it), z], ..]
 const WAVES := [
 	[
-		{"who": [["blade", 0.0, -34.6, 2.9, 2.3], ["blade", 1.3, -41.0, -4.6, -1.9]]},
+		{"who": [["blade", 0.7, -45.0, 1.8, 2.0]]},
+		{"left": 0, "after": 7.0, "who": [["blade", 0.4, -46.0, -5.6, -4.7], ["blade", 3.0, -46.0, 6.0, 4.9]]},
 	],
 	[
-		{"who": [["gun", 0.0, -47.0, -7.0, [-41.4, -5.6], [-36.4, -2.4], [LIP, -3.4]], ["gun", 0.7, -47.5, 1.0, [-42.0, 0.4], [-36.6, 1.2], [LIP, 1.7]], ["gun", 1.5, -46.5, 7.6, [-41.2, 6.8], [-36.0, 7.4], [LIP, 5.9]]]},
-		{"left": 1, "after": 20.0, "who": [["gun", 0.3, -47.0, -2.0, [-40.6, -2.2], [-35.6, -0.6], [LIP, -0.4]], ["gun", 1.4, -47.0, 8.0, [-40.2, 4.4], [LIP, 3.9]]]},
-		{"left": 0, "after": 34.0, "who": [["gun", 1.2, -47.0, 4.0, [-41.6, 3.0], [-36.2, 2.2], [LIP, 2.6]], ["gun", 1.9, -47.0, -6.0, [-41.0, -4.0], [LIP, -2.0]]]},
+		{"who": [["gun", 0.0, -47.0, -7.0, [-41.4, -5.6], [-36.4, -2.4], [LIP, -3.4]], ["gun", 0.9, -47.5, 1.0, [-42.0, 0.4], [-36.6, 1.2], [LIP, 1.7]]]},
+		{"left": 1, "after": 16.0, "who": [["gun", 0.3, -46.5, 7.6, [-41.2, 6.8], [-36.0, 7.4], [LIP, 5.9]], ["blade", 2.2, -46.0, -3.0, -1.6]]},
+		{"left": 1, "after": 30.0, "who": [["gun", 0.4, -47.0, 4.0, [-41.6, 3.0], [-36.2, 2.2], [LIP, 2.6]], ["gun", 1.6, -47.0, -6.0, [-41.0, -4.0], [LIP, -2.0]]]},
 	],
 	[
-		{"who": [["blade", 0.0, -46.0, -8.0, -5.2], ["gun", 0.6, -47.0, 3.0, [-37.4, 3.4], [LIP, 1.2]], ["blade", 1.7, -46.0, 5.0, 4.9]]},
-		{"left": 1, "after": 14.0, "who": [["blade", 0.2, -46.0, 11.0, 10.3], ["gun", 0.5, -47.0, -4.0, [-37.0, -5.4], [LIP, -2.8]], ["gun", 1.6, -46.0, 9.0, [-38.8, 7.8], [LIP, 6.8]]]},
-		{"left": 1, "after": 30.0, "who": [["blade", 0.8, -46.0, -3.0, -0.9], ["gun", 0.2, -47.0, 1.0, [-39.0, 0.6], [LIP, 2.4]], ["blade", 2.6, -46.0, 6.0, 3.4]]},
+		{"who": [["blade", 0.0, -46.0, -8.0, -5.2], ["gun", 0.6, -47.0, 3.0, [-37.4, 3.4], [LIP, 1.2]], ["blade", 2.4, -46.0, 5.0, 4.9]]},
+		{"left": 1, "after": 14.0, "who": [["gun", 0.2, -47.0, -4.0, [-37.0, -5.4], [LIP, -2.8]], ["blade", 1.8, -46.0, 9.0, 8.2]]},
+		{"left": 1, "after": 28.0, "who": [["blade", 0.6, -46.0, -3.0, -0.9], ["gun", 0.2, -47.0, 1.0, [-39.0, 0.6], [LIP, 2.4]], ["blade", 3.0, -46.0, 6.0, 3.4]]},
 	],
 	[
-		{"who": [["gun", 0.0, -47.0, -7.0, [-40.2, -5.4], [-36.0, -2.0], [LIP, -4.4]], ["gun", 0.4, -47.0, 0.0, [-41.4, -0.4], [LIP, 0.6]], ["gun", 0.9, -46.5, 8.0, [-40.0, 6.2], [-35.8, 7.6], [LIP, 5.6]], ["blade", 4.0, -46.0, 2.0, 2.8]]},
-		{"left": 2, "after": 16.0, "who": [["blade", 0.0, -46.0, -7.0, -6.0], ["blade", 0.8, -46.0, 6.0, 5.2], ["gun", 1.5, -47.0, 3.0, [-37.0, 3.6], [LIP, 1.6]], ["blade", 3.4, -45.0, -3.0, -1.4]]},
-		{"left": 2, "after": 32.0, "who": [["gun", 0.0, -47.0, -5.0, [-36.8, -1.6], [LIP, -2.6]], ["blade", 0.6, -46.0, 11.0, 9.9], ["gun", 1.0, -46.0, 8.0, [LIP, 6.4]], ["blade", 2.0, -46.0, 1.0, 0.8]]},
+		{"who": [["gun", 0.0, -47.0, -7.0, [-40.2, -5.4], [-36.0, -2.0], [LIP, -4.4]], ["gun", 0.5, -46.5, 8.0, [-40.0, 6.2], [-35.8, 7.6], [LIP, 5.6]], ["blade", 4.0, -46.0, 2.0, 2.8]]},
+		{"left": 1, "after": 16.0, "who": [["blade", 0.0, -46.0, -7.0, -6.0], ["gun", 0.8, -47.0, 3.0, [-37.0, 3.6], [LIP, 1.6]], ["blade", 2.4, -46.0, 6.0, 5.2]]},
+		{"left": 1, "after": 32.0, "who": [["gun", 0.0, -47.0, -5.0, [-36.8, -1.6], [LIP, -2.6]], ["blade", 1.0, -46.0, 9.0, 8.4], ["gun", 1.4, -46.0, 5.0, [-37.4, 5.2], [LIP, 6.4]], ["blade", 3.4, -46.0, 1.0, 0.8]]},
 	],
 ]
 ## How long it is quiet after each of them.
 const BREATH := [6.0, 6.5, 13.0, 0.0]
 ## Who is with you, and where along the wall he has his place.
-const MATES := {"sgt": Vector2(-30.04, -3.3), "a": Vector2(-30.04, 4.0), "b": Vector2(-30.04, 7.0), "c": Vector2(-30.02, -6.5)}
+const MATES := {"sgt": Vector2(-30.04, -3.3)}
 const START := Vector2(-29.45, 0.45)
 
-## What is said: [seconds into it, who, what], over the wave and in the quiet after it.
+## What is said: [seconds into it, who, what], over the wave and in the quiet
+## after it; and a fourth thing if it's only for when the sergeant is "hurt" or
+## "fine".
 const SAID := [
-	[[0.05, "sgt", "Behind us! Behind us!"], [3.4, "a", "They're in the trench!"]],
-	[[1.2, "a", "Eyes! In the trees!"], [3.8, "sgt", "Shoot at the eyes."]],
-	[[0.6, "b", "More of them!"], [4.2, "sgt", "Get them off the wall!"]],
-	[[0.2, "sgt", "Here they come!"], [3.0, "b", "How many?"], [4.6, "sgt", "All of them."]],
+	[[0.05, "sgt", "Behind us! Behind us!"], [2.2, "sgt", "Don't let them in!"]],
+	[[1.2, "sgt", "Eyes! In the trees!"], [3.8, "sgt", "Shoot at the eyes."]],
+	[[0.6, "rook", "More of them!"], [4.2, "sgt", "Get them off the wall!"]],
+	[[0.2, "sgt", "Here they come!"], [3.0, "rook", "How many?"], [4.6, "sgt", "All of them."]],
 ]
 const AFTER := [
-	[[1.6, "b", "Where did they come from?"], [3.2, "sgt", "Watch the back wall."]],
-	[[1.4, "a", "He's hit bad, Sergeant."], [3.0, "sgt", "They're not done yet."]],
-	[[2.0, "sgt", "See to him."], [7.4, "a", "He's breathing."], [9.4, "b", "I can hear them."], [11.2, "sgt", "So can I."]],
+	[[0.9, "rook", "Where's everybody else?"], [2.5, "sgt", "North end. They've got their own. It's you and me."]],
+	[[1.4, "rook", "Is that all of them?", "fine"], [2.9, "sgt", "No.", "fine"], [1.4, "rook", "Can you stand?", "hurt"], [2.9, "sgt", "I can shoot. Watch the wall.", "hurt"]],
+	[[1.0, "sgt", "Quiet. Listen."], [9.4, "rook", "I can hear them."], [11.2, "sgt", "So can I."]],
 	[],
 ]
-const DOWN := [["a", "Rook's down!"], ["sgt", "Rook! Get up!"], ["b", "Rook's hit!"]]
+const DOWN := [["sgt", "Rook! Get up!"], ["sgt", "Rook! Rook!"], ["sgt", "On your feet, Rook!"]]
 ## He tries the set.
 const TRIES := ["Three.", "Three. Mutter.", "Four?", "Anybody."]
-const VOICES := {"rook": "rook", "sgt": "sgt", "a": "clone1", "b": "clone4", "c": "clone5"}
-const NAMES := {"rook": "Rook", "sgt": "Sergeant", "a": "Trooper", "b": "Trooper", "c": "Trooper"}
+const VOICES := {"rook": "rook", "sgt": "sgt"}
+const NAMES := {"rook": "Rook", "sgt": "Sergeant"}
+## What he is told to do, with the sergeant on his feet and without.
+const GOALS := ["Keep them out", "Hold the trench"]
 
 enum {FIGHT, REST, QUIET, LAST}
 
@@ -110,7 +120,12 @@ var hurt := 0.0
 var hits := 0
 var shots := 0
 var downed := 0
-var theirs := 0                  ## ... of those, how many the others got
+var theirs := 0                  ## ... of those, how many the sergeant got
+var got_in := 0                  ## ... and how many of them have been down here
+var sgt_hurt := false
+var _hurt_before := false        # he was already, as this wave began
+var _after: RidgeTrenchDroid     # the one that is after him
+var _seats: Array[Transform3D] = []          # where one can sit with his back to the front wall
 var restarts := 0
 var log_: Array = []
 var _stage := 0
@@ -146,18 +161,13 @@ var _set_said := false
 var _set_open := false
 var _hiss: AudioStreamPlayer3D
 var _hiss_to := -60.0
-var _hit_c := false              # the one who goes down has gone down
 var _behind := false
 var _said := 0
 var _ground: PackedFloat32Array
 var _pool := {"blade": [], "gun": []}
 var _pool_t := 0.0
 var _around: Array = []          # whom he walks round: the others, and what is down here with him
-var _flare: Node3D
-var _flare_t := -1.0
-var _flared := false
-var _flare_spot := {}
-var _sun := []
+var flare: RidgeFlare
 var _last_t := 0.0
 var _breaths: AudioStreamPlayer
 var _rng := RandomNumberGenerator.new()
@@ -173,6 +183,7 @@ func set_up(called := "ridge", w := ["night"]) -> void:
 	_survey()
 	(place.radio.lamps[0] as RidgeKit.Lamp).want = 1.0
 	(place.radio.lamps[0] as RidgeKit.Lamp).k = 1.0
+	flare = RidgeFlare.new(place, Vector3(-47.0, 13.0, -5.0), Vector3(-29.0, 0.0, 0.0))
 	fx = BattleFx.new()
 	fx.dust = Color("3a332b")
 	fx.mist = place.mist
@@ -208,11 +219,13 @@ func set_up(called := "ridge", w := ["night"]) -> void:
 func begin(what := {}) -> void:
 	super(what)
 	wave = clampi(int(what.get("at", 0)), 0, WAVES.size() - 1)
-	if wave >= 2:
-		_lies_already()
+	sgt_hurt = String(what.get("sgt", "")) == "hurt"
+	_hurt_before = sgt_hurt
+	if sgt_hurt:
+		with[0].sits(seat_by(with[0].man.pos))
 	_starts()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_say_goal("Hold the trench")
+	_say_goal(GOALS[1 if sgt_hurt else 0])
 	if MUSIC != "":
 		Sfx.music(MUSIC, MUSIC_DB, 0.6)
 	hud.fade_in(0.35 if wave == 0 else 0.8)
@@ -225,7 +238,7 @@ func skip() -> void:
 
 func _end() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	finish({"how": "won", "tries": tries})
+	finish({"how": "won", "tries": tries, "sgt": "hurt" if sgt_hurt else "fine"})
 
 
 func later() -> Array:
@@ -325,6 +338,40 @@ func lip_x(z: float) -> float:
 	return mid_x(z) - Trenches.CELL * 0.5
 
 
+## A place to sit, his back to the front wall: on the boards, with nothing
+## standing there, the nearest one to p.
+func seat_by(p: Vector3) -> Transform3D:
+	if _seats.is_empty():
+		_look_for_seats()
+	var best := _seats[0]
+	for x in _seats:
+		if x.origin.distance_to(p) < best.origin.distance_to(p):
+			best = x
+	return best
+
+
+func _look_for_seats() -> void:
+	const BACK := 0.36           # from the wall to where his hips are
+	var z := RidgeTrenchDress.NORTH + 2.4
+	while z < RidgeTrenchDress.SOUTH - 2.4:
+		var x := mid_x(z)
+		var free := mid_x(z - 0.55) == x and mid_x(z + 0.55) == x
+		for n: Vector2i in place.NOOK:
+			free = free and absf(place.dug.mid(n).y - z) > Trenches.CELL * 0.5 + 0.7
+		free = free and absf(place.ladder.z - z) > 0.8
+		# (no upright in his back)
+		var c: Vector2i = place.dug.tile(x, z)
+		free = free and place.view.sticks_out(c, Vector2i.RIGHT, z - place.dug.mid(c).y) < 0.17
+		var at := Vector3(x + Trenches.CELL * 0.5 - BACK, 0.0, z)
+		at.y = lie(at.x, z)
+		for o: float in [-0.32, 0.0, 0.32]:
+			for h: float in [0.2, 0.6]:
+				free = free and place.solids.ray(Vector3(x - 0.3, at.y + h, z + o), Vector3(at.x + 0.12, at.y + h, z + o), 0.04).is_empty()
+		if free:
+			_seats.append(Transform3D(Basis(Vector3.UP, -PI * 0.5), at))
+		z += 0.2
+
+
 ## Two who are down here: is there nothing between them?
 func clear(a: Vector3, b: Vector3) -> bool:
 	return place.solids.ray(a + Vector3.UP * 0.6, b + Vector3.UP * 0.6, 0.12).is_empty()
@@ -417,7 +464,7 @@ func step(dt: float) -> void:
 		man.down = _low
 		_point()
 		man.look = man.aim_to
-		man.turn_to = man.pos + eye.level() * 5.0 if _set_t < 0.0 else place.radio.table.global_position
+		man.turn_to = man.pos + (eye.level() * 5.0 if _set_t < 0.0 else _square_to(place.radio.table.global_position))
 		_at_the_set(uses, dt)
 		if _fire and vent > 0.0 and vent < VENT - 0.5 and _cool <= 0.0:
 			_cool = 0.4
@@ -439,12 +486,11 @@ func step(dt: float) -> void:
 		if d.alive():
 			_keeps_foe(d)
 			d.tick(dt)
-	_they_parry()
 	for m in with:
 		m.tick(dt)
 	_goes_on(dt)
 	_heal(dt)
-	_flares(dt)
+	flare.tick(dt)
 	place.tick(dt)
 	dress.phone.tick(dt)
 	bits.tick(dt)
@@ -466,9 +512,9 @@ func step(dt: float) -> void:
 		return
 	eye.tick(man, dt)
 	_over_ground()
-	# (right behind one of the others: not through his helmet)
+	# (right behind him: not through his helmet)
 	for m in with:
-		m.man.rig.visible = cam.position.distance_to(m.man.pos + Vector3.UP * 1.45) > 0.62 or not m.alive()
+		m.man.rig.visible = cam.position.distance_to(m.man.pos + Vector3.UP * (1.45 if m.hurt == null else 0.8)) > 0.62
 	# (he leans into it a little when he takes aim)
 	if man.aiming:
 		cam.fov = lerpf(cam.fov, cam.fov - (13.0 if _aim else 3.0), smoothstep(0.0, 1.0, man.rig.body.aim_w))
@@ -508,10 +554,9 @@ func _rounds() -> void:
 	mates.clear()
 	_around.clear()
 	for m in with:
-		if m.alive():
-			var c := [Vector2(m.man.pos.x, m.man.pos.z), 0.18]
-			mates.append(c)
-			_around.append(c)
+		var c := [Vector2(m.man.pos.x, m.man.pos.z), 0.18 if m.hurt == null else 0.30]
+		mates.append(c)
+		_around.append(c)
 	for d in droids:
 		if d.about() and d.inside:
 			# (nobody runs through one; but one that lands close doesn't throw him aside)
@@ -588,7 +633,7 @@ func _starts() -> void:
 	_since = 9.0
 	_whistled = 9.0
 	_low = false
-	_flared = false
+	flare.up = false
 	_set_t = -1.0
 	_soon.clear()
 	man.put(Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(START.x, 0, START.y)))
@@ -596,12 +641,16 @@ func _starts() -> void:
 	eye.yaw = PI * 0.5 + (0.30 if wave == 0 else 0.0)
 	eye.pitch = -0.05
 	eye.snap(man)
-	for m in with:
-		if m.who == "c" and _hit_c and wave >= 2:
-			continue
-		if m.who == "c":
-			_hit_c = false
-		m.again()
+	_after = null
+	# (the sergeant is as he was when this wave began)
+	if sgt_hurt and not _hurt_before:
+		sgt_hurt = false
+		with[0].gone()
+		with[0] = RidgeTrenchMate.new().setup(self, "sgt", MATES.sgt)
+	elif not sgt_hurt:
+		with[0].again()
+	if _goal != "":
+		_say_goal(GOALS[1 if sgt_hurt else 0])
 	_busy = false
 
 
@@ -616,15 +665,15 @@ func _goes_on(dt: float) -> void:
 					_next_stage()
 			_talk(SAID[wave])
 			_watch_out()
-			if wave == 3 and not _flared and wave_t > 1.4:
-				_goes_up()
+			if wave == 3 and not flare.up and wave_t > 1.4:
+				# (somebody down the line has sent one up: all of them are dark against it)
+				Sfx.play_from("boom_grenade", place, Vector3(-30, 1, -22), -16.0, 0.05, 1.7)
+				flare.goes_up()
 			# (while he lies there it isn't over: that wave comes again)
 			if _stage >= stages.size() and up_now() == 0 and _down < 0.0:
 				_wave_over()
 		REST:
 			_talk(AFTER[wave])
-			if wave == 2 and wave_t > 2.4:
-				_sees_to_him()
 			if wave == 2:
 				# (all one hears for a moment is the set)
 				_hiss_to = -7.0 if wave_t > 2.0 and wave_t < 8.6 else -26.0
@@ -660,7 +709,8 @@ func _wave_over() -> void:
 	_said = 0
 	if wave + 1 < WAVES.size():
 		state = REST
-		reached.emit({"at": wave + 1})
+		_hurt_before = sgt_hurt
+		reached.emit({"at": wave + 1, "sgt": "hurt" if sgt_hurt else "fine"})
 		return
 	state = QUIET
 	hud.goal("")
@@ -688,27 +738,34 @@ func _tidy() -> void:
 
 # ================================================================ who is at whom
 
-## Everybody who comes picks somebody: most of them you.
+## Everybody who comes picks somebody. One with a blade: you, but for the one
+## that is after the sergeant.
 func _keeps_foe(d: RidgeTrenchDroid) -> void:
-	if d.foe != null and (d.foe.mode != VetDashMan.DEAD) and (d.kind == "blade" or not d.firing() or d.shots % 3 != 0):
+	var sgt := with[0]
+	if d.kind == "blade":
+		d.foe = sgt.man if d == _after and sgt.hurt == null or _busy and sgt.hurt == null else man
 		return
-	if d.foe != null and d.kind == "gun" and d.has_meta("chose") and int(d.get_meta("chose")) == d.shots:
+	if d.foe != null and d.foe.mode != VetDashMan.DEAD and (not d.firing() or d.shots % 3 != 0):
+		return
+	if d.foe != null and d.has_meta("chose") and int(d.get_meta("chose")) == d.shots:
 		return
 	d.set_meta("chose", d.shots)
-	var all := []
-	for m in with:
-		if m.alive() and not m.man.busy():
-			all.append(m.man)
-	if d.kind == "blade":
-		# (never more than two of them for you, and one at first)
-		var at_him := droids.filter(func(o: RidgeTrenchDroid) -> bool: return o != d and o.alive() and o.kind == "blade" and o.foe == man).size()
-		var z := d.over
-		all.sort_custom(func(a: RidgeTrenchMan, b: RidgeTrenchMan) -> bool: return absf(a.pos.z - z) < absf(b.pos.z - z))
-		d.foe = man if at_him < (1 if wave == 0 else 2) and not _busy and (_rng.randf() < 0.72 or all.is_empty()) or all.is_empty() else all[0]
-		if wave == 0:
-			d.foe = man if d.over > 0.0 or with[0].man == null else with[0].man
-		return
-	d.foe = man if not _busy and (_rng.randf() < 0.62 or all.is_empty()) or all.is_empty() else all[_rng.randi() % all.size()]
+	d.foe = man if not _busy and (sgt.hurt != null or _rng.randf() < 0.62) else sgt.man
+
+
+## The one the sergeant has to look out for: it is after him, or as good as in.
+func gets_in() -> RidgeTrenchDroid:
+	if _after != null:
+		return _after
+	var best: RidgeTrenchDroid = null
+	var least := NEARLY
+	for d in droids:
+		if d.kind == "blade" and not d.inside and d.about():
+			var far := lip_x(d.over) - d.pos.x
+			if far < least:
+				least = far
+				best = d
+	return best
 
 
 ## No more than so many of them fire at a time.
@@ -722,7 +779,7 @@ func _may(d: RidgeTrenchDroid) -> bool:
 	return n < (3 if wave == 3 else 2)
 
 
-## For one of the others: which of them he takes on.
+## For the sergeant: which of them he takes on.
 func sees(m: RidgeTrenchMate) -> RidgeTrenchDroid:
 	var best: RidgeTrenchDroid = null
 	var least := INF
@@ -735,15 +792,22 @@ func sees(m: RidgeTrenchMate) -> RidgeTrenchDroid:
 			if far > 11.0 or not clear(m.man.pos, d.pos):
 				continue
 			cost -= 6.0 if d.foe != m.man else 14.0
-		elif far > 14.0 or d.mode == RidgeTrenchDroid.RUNS and far > 9.0:
+		elif far > SHOOTS_AT:
 			continue
-		for o in with:
-			if o != m and o.target == d:
-				cost += 2.5
+		if m.hurt != null and not _in_sight_of(m, d):
+			continue
 		if cost < least:
 			least = cost
 			best = d
 	return best
+
+
+## From down on the boards one sees little but the lip, and who stands at it.
+func _in_sight_of(m: RidgeTrenchMate, d: RidgeTrenchDroid) -> bool:
+	var from := m.man.rig.global_position + Vector3.UP * 0.62
+	var to := d.middle() - from
+	return absf(m.man.rig.global_basis.z.signed_angle_to(to * Vector3(1, 0, 1), Vector3.UP)) < 1.1 and place.solids.ray(from, d.middle()).is_empty() \
+			and _earth(from, to.normalized(), to.length()) > to.length() - 0.2
 
 
 ## Nobody of ours in the way.
@@ -759,17 +823,21 @@ func free_for(m: RidgeTrenchMate, d: RidgeTrenchDroid) -> bool:
 	return true
 
 
-## They hit something now and then: you do most of it.
+## He hits something now and then: you do most of it.
 func mate_fires(m: RidgeTrenchMate, d: RidgeTrenchDroid) -> void:
 	var from := m.man.rig.muzzle()
-	var p := 0.34 if d.inside else lerpf(0.24, 0.12, clampf(d.pos.distance_to(m.man.pos) / 14.0, 0.0, 1.0))
-	if theirs * 10 > downed * 4:
+	var p := 0.5 if d.inside else lerpf(0.55, 0.18, clampf(d.pos.distance_to(m.man.pos) / SHOOTS_AT, 0.0, 1.0))
+	if theirs * 10 > downed * 3:
 		p *= 0.3
 	if d.foe == man and d.kind == "blade" and d.far() < 3.0:
 		p *= 0.5
 	if wave_t > 48.0:
 		p *= 2.0
 	p *= 1.0 + 0.35 * _downs
+	if d == _after:
+		p = 0.0             # (that one is yours to stop)
+	elif m.hurt != null:
+		p *= 0.6
 	var on := _rng.randf() < p
 	var to := d.middle()
 	var way := (to - from).normalized()
@@ -791,16 +859,6 @@ func mate_fires(m: RidgeTrenchMate, d: RidgeTrenchDroid) -> void:
 					theirs += 1])
 			return
 	_flies(from, way, BLUE, 26.0)
-
-
-## Those of them who have a blade over them: a rifle across it.
-func _they_parry() -> void:
-	for d in droids:
-		if d.mode == RidgeTrenchDroid.CUTS and not d.warned and d.foe != man and d.lands_in() < CloseFx.PARRY / 1.3:
-			d.warned = true
-			for m in with:
-				if m.man == d.foe and m.alive():
-					m.parries(d)
 
 
 # ================================================================ what they do to you
@@ -870,9 +928,6 @@ func _incoming(d: RidgeTrenchDroid, from: Vector3) -> void:
 	var m := d.foe
 	if m == null:
 		return
-	if wave == 1 and not _hit_c and wave_t > 6.5 and not _busy:
-		_hits_c(d, from)
-		return
 	var chest := m.chest() + Vector3.UP * 0.1
 	var way := (chest - from).normalized()
 	_muzzle(from, way, RED, 1.05)
@@ -905,52 +960,10 @@ func _incoming(d: RidgeTrenchDroid, from: Vector3) -> void:
 		return
 	var secs := _bolt(from, chest, RED, "air")
 	_soon.append([clock + secs, func() -> void:
-		# (he may have got out of its way)
-		if (man.chest() + Vector3.UP * 0.1).distance_to(chest) < 0.55 and not _busy:
+		# (he may have got out of its way, or it was the last one's)
+		if (man.chest() + Vector3.UP * 0.1).distance_to(chest) < 0.55 and not _busy and state == FIGHT:
 			_hit(way, HURT)
 			fx.impact(man.chest(), way, "body", RED, 0.9)])
-
-
-## One of the three goes down.
-func _hits_c(d: RidgeTrenchDroid, from: Vector3) -> void:
-	var c := _mate("c")
-	_hit_c = true
-	c.man.down = false
-	var to := c.man.pos + Vector3.UP * 1.3
-	var way := (to - from).normalized()
-	_muzzle(from, way, RED, 1.05)
-	_glows(from, RED, 0.55)
-	Sfx.play_from("blaster_light", place, from, 0.0, 0.05)
-	var secs := _bolt(from, to, RED, "body")
-	_soon.append([clock + secs, func() -> void:
-		Voice.grunt(VOICES.c, "hurt", {"at": c.man.rig, "db": 3.0})
-		c.man.stop_it()
-		c.man.dies(Vector3(way.x, 0, way.z).normalized() * 2.0 + Vector3.UP * 0.4)
-		_say("b", "Man down!")
-		_say("sgt", "Keep shooting!")])
-
-
-func _mate(who: String) -> RidgeTrenchMate:
-	for m in with:
-		if m.who == who:
-			return m
-	return null
-
-
-## He went down before this one began.
-func _lies_already() -> void:
-	_hit_c = true
-	var c := _mate("c")
-	c.man.dies(Vector3(0.9, 0.2, 0.2))
-
-
-## Somebody has a moment for him now.
-func _sees_to_him() -> void:
-	var a := _mate("a")
-	if a.has_meta("went") or a.man.busy():
-		return
-	a.set_meta("went", true)
-	a.tends = _mate("c").man
 
 
 ## A bolt that goes by his ear.
@@ -963,22 +976,18 @@ func _past(from: Vector3, to: Vector3) -> void:
 			Sfx.play_from("bolt_past", place, p, -6.0, 0.12)])
 
 
-## Its edge is there: him, or a rifle, or nothing.
+## Its edge is there: you, or the sergeant, or nothing.
 func _cut_lands(d: RidgeTrenchDroid) -> void:
 	var m := d.foe
 	if m == null or m.mode == VetDashMan.DEAD or not d.reaches(m.pos) or not clear(d.pos, m.pos):
 		return
 	var way := ((m.pos - d.pos) * Vector3(1, 0, 1)).normalized()
 	var spot := (m.pos + Vector3.UP * 1.25 + (d.rig as BladeRig).tip()) * 0.5
-	if m != man:
-		Sfx.play_from("blade_clash", place, spot, 1.0, 0.05)
-		fx.sparks(spot, -way + Vector3.UP * 0.6, 22, CloseFx.PALE, 1.5)
-		fx.flash(spot, CloseFx.PALE, 3.0, 4.0, 0.16)
-		_glows(spot, CloseFx.PALE, 0.3)
-		m.rig.body.rock(way, 1.2)
-		d.thrown(-way, 2.2, 0.75)
-		return
 	if _busy:
+		return
+	if m != man:
+		if with[0].hurt == null:
+			_cuts_him(d, way)
 		return
 	Sfx.play_from("blade_hit", place, spot, 2.0, 0.05)
 	fx.sparks(spot - way * 0.15, Vector3.UP * 0.7 - way * 0.4, 14, CloseFx.HOT, 1.2)
@@ -986,8 +995,37 @@ func _cut_lands(d: RidgeTrenchDroid) -> void:
 	_hit(way, SLASH)
 
 
+## Somebody has let one in: that was for the sergeant. Down he goes by the wall,
+## and it turns round to you.
+func _cuts_him(d: RidgeTrenchDroid, way: Vector3) -> void:
+	sgt_hurt = true
+	_after = null
+	_note("the sergeant is hurt")
+	var m := with[0]
+	var at := m.man.pos + Vector3.UP * 0.75
+	Sfx.play_from("blade_hit", place, at, 3.0, 0.05)
+	Sfx.play_from("hit_armour", place, at, 0.0, 0.06, 0.8)
+	fx.sparks(at - way * 0.12, Vector3.UP * 0.7 - way * 0.4, 18, CloseFx.HOT, 1.3)
+	fx.flash(at, CloseFx.PALE, 2.6, 3.4, 0.14)
+	_glows(at, CloseFx.PALE, 0.3)
+	Voice.grunt(VOICES.sgt, "hurt", {"at": m.man.rig, "db": 5.0})
+	m.falls(seat_by(m.man.pos + way * 0.4))
+	d.foe = man
+	d.rests(1.1)
+	_say("rook", "Sergeant!", true)
+	_soon.append([clock + 1.9, func() -> void:
+		_say("sgt", "It's my leg. Keep shooting!")])
+	_say_goal(GOALS[1])
+
+
 func _lands(d: RidgeTrenchDroid) -> void:
 	var far := d.pos.distance_to(man.pos)
+	got_in += 1
+	if not sgt_hurt and _after == null and not _busy:
+		_after = d
+		d.foe = with[0].man
+		if not hud.talking():
+			_say("sgt", "It's in! It's in!" if got_in == 1 else "One's in!", true)
 	Sfx.play_from("boots_land", place, d.pos, 1.0, 0.08, 0.9)
 	Sfx.play_from("water_splash", place, d.pos, -9.0, 0.1, 1.2)
 	mud(d.pos + Vector3.UP * 0.05, 28, 0.95)
@@ -997,6 +1035,8 @@ func _lands(d: RidgeTrenchDroid) -> void:
 
 func _fell(d: RidgeTrenchDroid) -> void:
 	downed += 1
+	if d == _after:
+		_after = null
 	_glows(d.pos + Vector3.UP, Color(1.0, 0.6, 0.25), 0.3, 0.3)
 	_note("down %d (%s, %.0f m)" % [downed, d.kind, d.pos.distance_to(man.pos)])
 
@@ -1071,11 +1111,12 @@ func _lies(dt: float, pressed: bool) -> void:
 ## That wave from its start.
 func _reset() -> void:
 	fx.clear()
+	fx.mist = place.mist
 	bits.clear()
 	for d in droids:
 		d.away()
 	droids.clear()
-	_burns_out()
+	flare.burns_out()
 	dress.phone.node.transform = dress.phone.rest
 	dress.phone.man = null
 	_hiss_to = -60.0
@@ -1104,15 +1145,14 @@ func _point() -> void:
 			_on = d
 	var to := from + way * maxf(most, 2.0)
 	man.aim_to = to if man.aim_w() > 0.5 else man.aim_to.lerp(to, 0.5)
-	# (whoever of the others is in the way gets his head down)
+	# (if the sergeant is in the way he gets his head down)
 	if man.aiming:
 		var a := man.pos + Vector3.UP * 1.4
 		var w := (to - a).normalized()
 		for m in with:
-			if m.alive():
-				var s := HubWalk.ray_cylinder(a, w, m.man.pos, 0.34, 1.8)
-				if s > 0.0 and s < a.distance_to(to):
-					m.ducks = 0.7
+			var s := HubWalk.ray_cylinder(a, w, m.man.pos, 0.34, 1.8)
+			if s > 0.0 and s < a.distance_to(to):
+				m.ducks = 0.7
 
 
 func _shoot() -> void:
@@ -1190,6 +1230,15 @@ func by_the_set() -> bool:
 	return Vector2(man.pos.x - p.x, man.pos.z - p.z).length() < 0.66
 
 
+## Which way he stands with the handset at his ear. (With a rifle in his other
+## hand his left shoulder is well ahead of him, right under that ear, and his arm
+## would have to fold in two: this much round, and his shoulders are level to it.)
+const SQUARE := 0.70
+
+func _square_to(p: Vector3) -> Vector3:
+	return ((p - man.pos) * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, SQUARE * dress.phone.up()) * 5.0
+
+
 ## Three's lamp is lit. He takes the handset, says who he wants, and listens.
 func _at_the_set(uses: bool, dt: float) -> void:
 	if _set_t < 0.0:
@@ -1210,21 +1259,21 @@ func _at_the_set(uses: bool, dt: float) -> void:
 			return
 	man.want = Vector3.ZERO
 	man.look = place.radio.lamps[0].global_position
-	if _set_t > 0.92 and not _set_said:
+	if _set_t > 1.10 and not _set_said:
 		_set_said = true
 		Sfx.play("ui_click", -7.0, 0.05, 0.7)
 		_say("rook", TRIES[tries % TRIES.size()], true)
 		tries += 1
 		_note("tries the set %d" % tries)
-	if _set_t > 1.75 and not _set_open:
+	if _set_t > 1.95 and not _set_open:
 		# (he lets go of the key: nobody. The line only hums)
 		_set_open = true
 		Sfx.play("radio_open", -10.0, 0.05, 0.8)
 		_hiss_to = -3.0
-	if _set_t > 3.5 and dress.phone.held() and dress.phone.off < 0.0:
+	if _set_t > 3.7 and dress.phone.held() and dress.phone.off < 0.0:
 		_hiss_to = -60.0
 		dress.phone.put_back()
-	if _set_t > 4.05:
+	if _set_t > 4.35:
 		_set_t = -1.0
 
 
@@ -1319,71 +1368,6 @@ static func breathing() -> AudioStreamWAV:
 	return _air
 
 
-# ================================================================ a flare
-
-const FLARE := 30.0              ## seconds it burns
-const FLARE_AT := Vector3(-47.0, 13.0, -5.0)
-
-## Somebody down the line has sent one up: it hangs in the fog behind them, and
-## all of them are dark against it.
-func _goes_up() -> void:
-	_flared = true
-	_flare_t = 0.0
-	Sfx.play_from("boom_grenade", place, Vector3(-30, 1, -22), -16.0, 0.05, 1.7)
-	if _flare == null:
-		_flare = Node3D.new()
-		place.add_child(_flare)
-		for e: Array in [[1.1, 0.95], [6.5, 0.30]]:
-			var m := MeshInstance3D.new()
-			var q := QuadMesh.new()
-			q.size = Vector2.ONE * float(e[0])
-			m.mesh = q
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			m.material_override = RidgeTrenchDroid.glare(Color(0.92, 0.96, 1.0))
-			m.set_meta("k", e[1])
-			_flare.add_child(m)
-		var p := Sfx.loop_at("flare_burn", _flare, -6.0, 14.0, 90.0)
-		if p != null:
-			p.name = "Burns"
-		_sun = [place.sun.light_energy, place.sun.light_color, place.sun.transform]
-	_flare_spot = {"at": FLARE_AT, "age": 0.0, "long": 9999.0, "power": 0.0, "col": Color(0.80, 0.90, 1.0)}
-
-
-func _flares(dt: float) -> void:
-	if _flare_t < 0.0:
-		return
-	_flare_t += dt
-	var k := smoothstep(0.3, 1.3, _flare_t) * (1.0 - smoothstep(FLARE - 4.0, FLARE, _flare_t))
-	k *= 0.90 + 0.07 * sin(_flare_t * 23.0) + 0.05 * sin(_flare_t * 41.0 + 1.0)
-	var at := FLARE_AT + Vector3(1.0 * sin(_flare_t * 0.5), 2.0 * smoothstep(0.0, 1.0, _flare_t) - 0.22 * _flare_t, _flare_t * 0.12 + 0.8 * sin(_flare_t * 0.37))
-	_flare.position = at
-	for m: MeshInstance3D in _flare.find_children("*", "MeshInstance3D", false, false):
-		(m.material_override as StandardMaterial3D).albedo_color.a = k * float(m.get_meta("k"))
-	place.sun.light_energy = lerpf(_sun[0], 0.85, k)
-	place.sun.light_color = (_sun[1] as Color).lerp(Color(0.74, 0.85, 1.0), k)
-	# (the light comes from it, while it burns)
-	if _flare_t < 0.35:
-		place.sun.look_at_from_position(at, Vector3(-29.0, 0.0, 0.0))
-	_flare_spot.at = at + Vector3(0, -6.0, 0)
-	_flare_spot.power = 0.85 * k
-	if not place.mist._spots.has(_flare_spot):
-		place.mist._spots.append(_flare_spot)
-	if _flare_t > FLARE:
-		_burns_out()
-
-
-func _burns_out() -> void:
-	if _flare_t < 0.0:
-		return
-	_flare_t = -1.0
-	place.mist._spots.erase(_flare_spot)
-	place.sun.light_energy = _sun[0]
-	place.sun.light_color = _sun[1]
-	place.sun.transform = _sun[2]
-	for m: MeshInstance3D in _flare.find_children("*", "MeshInstance3D", false, false):
-		(m.material_override as StandardMaterial3D).albedo_color.a = 0.0
-
-
 # ================================================================ what is on the glass, and what is said
 
 func _say_goal(text: String) -> void:
@@ -1418,9 +1402,12 @@ func _say(who: String, text: String, now := false) -> void:
 
 
 func _talk(lines: Array) -> void:
-	if _said < lines.size() and wave_t >= float(lines[_said][0]):
-		_say(lines[_said][1], lines[_said][2], wave_t < 0.5)
+	while _said < lines.size() and wave_t >= float(lines[_said][0]):
+		var l: Array = lines[_said]
 		_said += 1
+		if l.size() < 4 or (l[3] == "hurt") == sgt_hurt:
+			_say(l[1], l[2], wave_t < 0.5)
+			return
 
 
 ## One of them has come down behind his back.
@@ -1433,7 +1420,7 @@ func _watch_out() -> void:
 			if to.dot(eye.level()) < -0.2:
 				_behind = true
 				if not hud.talking():
-					_say("sgt" if d.over < 1.0 else "a", "Behind you, Rook!", true)
+					_say("sgt", "Behind you, Rook!", true)
 
 
 func _note(what: String) -> void:

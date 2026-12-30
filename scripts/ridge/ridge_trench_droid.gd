@@ -81,7 +81,6 @@ var may := Callable()            ## (this one) -> may it open fire now?
 var wrecked: DroidWreck
 var shots := 0
 var cut_at := false              ## that cut has had its moment
-var warned := false              ## ... and he has seen it coming
 var _wait := 0.0
 var _burst := 0
 var _bursts := 0
@@ -468,7 +467,10 @@ func _leaps(dt: float) -> void:
 		inside = true
 		pos = _b
 		lands.emit(self)
-	if _clip >= float(LEAP[3]) - 0.06:
+	if _hop and _clip > float(LEAP[2]) + 0.14 and foe != null and foe != up.man and far() < REACH + 0.2 and absf(angle_difference(yaw, _to_foe())) < 0.7:
+		# (for the sergeant it has it raised already as it lands)
+		_cuts_at()
+	elif _clip >= float(LEAP[3]) - 0.06:
 		_go(HUNTS)
 
 
@@ -503,16 +505,10 @@ func _hunts(dt: float) -> void:
 func _cuts_at() -> void:
 	_go(CUTS)
 	cut_at = false
-	warned = false
 	var clip: String = "swing" if _rng.randf() < 0.5 else "chop"
 	_cut = CloseFx.CUTS[clip]
 	(rig as BladeRig).gesture(clip, 0.12, CUT_PACE, _cut[1], _cut[2])
 	_trail_t = -((float(_cut[0]) - float(_cut[1])) / CUT_PACE - 0.2)
-
-
-## How long until its edge is there.
-func lands_in() -> float:
-	return (float(_cut[0]) - float(_cut[1])) / CUT_PACE - t if mode == CUTS else 9.0
 
 
 func _cutting(dt: float) -> void:
@@ -532,7 +528,7 @@ func _cutting(dt: float) -> void:
 		cuts.emit(self)
 	if t >= (float(_cut[2]) - float(_cut[1])) / CUT_PACE:
 		_go(HUNTS)
-		_wait = _rng.randf_range(0.35, 0.75)
+		_wait = maxf(_wait, _rng.randf_range(0.35, 0.75))
 
 
 ## Would its edge get to him, where he is now?
@@ -541,7 +537,12 @@ func reaches(p: Vector3) -> bool:
 	return d.length() < TOUCHES and absf(angle_difference(yaw, atan2(d.x, d.z))) < 0.95
 
 
-## He has stopped its blade, or a boot has got it: back a step.
+## It has done what it came for: a moment before it looks for the next one.
+func rests(secs: float) -> void:
+	_wait = maxf(_wait, secs)
+
+
+## A bolt has thrown it, or a boot: back a step.
 func thrown(way: Vector3, k := 1.0, secs := 0.55) -> void:
 	if mode in [OFF, WAIT, LEAPS]:
 		return
@@ -588,7 +589,9 @@ func hit(at: Vector3, way: Vector3) -> bool:
 		_lights(STRUCK, STRUCK_FOR)
 		if rig.body != null:
 			rig.body.rock(Vector3(way.x, 0, way.z), 2.2)
-		if mode in [HUNTS, CUTS] or mode == SHOOTS:
+		if foe != null and foe != up.man and inside:
+			pass            # (nothing but the second one stops it on its way to the sergeant)
+		elif mode in [HUNTS, CUTS] or mode == SHOOTS:
 			thrown(Vector3(way.x, 0, way.z).normalized(), 2.4, 0.5)
 			if kind == "blade":
 				(rig as BladeRig).gesture("react_left" if _rng.randf() < 0.5 else "react_right", 0.08, 1.35, 0.05, 0.80)

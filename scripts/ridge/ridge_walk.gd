@@ -36,7 +36,8 @@ var _who := ""
 var _shot := {}                  # {at, look, fov}
 var _shot_k := 0.0
 var _shot_secs := 0.9
-var _path := PackedVector2Array()
+var _paths: Array[PackedVector2Array] = []       # what he keeps to: the wire, and whatever else there is to follow
+var _noises: RidgeNoises
 var _strayed := 0.0
 var _side := 1.0                 # which side of the wire he is on: 1 his right as one goes out
 var _own_words: Array = []
@@ -60,8 +61,11 @@ func _enter(at_: Transform3D, opts: Dictionary) -> void:
 	eye.setup(cam, place.solids)
 	eye.yaw = atan2(-at_.basis.z.x, -at_.basis.z.z)
 	eye.pitch = -0.10
+	var wire := PackedVector2Array()
 	for k in ["three", "four", "five"]:
-		_path.append_array(place.ways[k])
+		wire.append_array(place.ways[k])
+	_paths = [wire]
+	_noises = RidgeNoises.new(place, place.hour != "dusk")
 	_shuts()
 
 
@@ -143,6 +147,8 @@ func step(dt: float) -> void:
 			you.look = you.pos + Vector3.UP * 1.4 + eye.ahead() * 8.0
 		you.tick(dt)
 	_part(dt)
+	if not busy and not held:
+		_noises.tick(dt, you.pos)
 	place.tick(dt)
 	eye.tick(you, dt)
 	_camera(dt)
@@ -159,11 +165,12 @@ func _on_leash(w: Vector3, dt: float) -> Vector3:
 	var p := Vector2(you.pos.x, you.pos.z)
 	var near := p
 	var least := INF
-	for i in _path.size() - 1:
-		var q := Geometry2D.get_closest_point_to_segment(p, _path[i], _path[i + 1])
-		if q.distance_to(p) < least:
-			least = q.distance_to(p)
-			near = q
+	for path in _paths:
+		for i in path.size() - 1:
+			var q := Geometry2D.get_closest_point_to_segment(p, path[i], path[i + 1])
+			if q.distance_to(p) < least:
+				least = q.distance_to(p)
+				near = q
 	_strayed = maxf(0.0, _strayed - dt)
 	if least < LEASH:
 		return w

@@ -17,6 +17,7 @@ const CLEAR_OF := 0.22             ## metres from the middle of the can to the m
 
 var can: Node3D
 var _can_to: Variant = null      # Transform3D: where it stands, or null: in his hand
+var _spot := Transform3D.IDENTITY       # ... and where that was, till it's in his hand again
 var _can_k := 0.0                # how far it is on its way there
 var _aside := 0.0                # metres he holds it further out than he would, clear of his thigh
 var _dangle := Vector2.ZERO      # how it hangs out of the straight (radians: ahead, to his right)
@@ -34,11 +35,11 @@ func takes_can(c: Node3D) -> void:
 	_can_to = null
 	_can_k = 0.0
 	reach("r", _on_handle, 0.02)
-	reach("l", _free_arm, 0.02)
 
 
 func puts_can(at_: Transform3D) -> void:
 	_can_to = at_
+	_spot = at_
 	_stood = false
 	bend = true
 
@@ -162,7 +163,8 @@ func _free(dt: float) -> void:
 		_swing(y, 7.0, 4.0, dt)
 	else:
 		_swing(yaw, 9.0, 7.0, dt)
-	_stride += dt * v * 4.6
+	# (with his legs: his right hand is ahead as his left boot comes down)
+	_stride = lerp_angle(_stride + dt * v * 4.3, TAU * rig.clip_phase() + PI * 0.5, 1.0 - exp(-7.0 * dt)) if v > 0.25 else _stride
 	if v > 2.35:
 		_gait = "jog"
 		_play("run/easy", clampf(v / 3.11, 0.7, 1.1), 0.3)
@@ -174,6 +176,23 @@ func _free(dt: float) -> void:
 		_play("gest/idle_neutral", 1.0, 0.4)
 	sway.tip_to = fore() * 0.03 * clampf(v / TROT, 0.0, 1.0) - right() * 0.03
 	sway.crouch_to = 0.02
+
+
+var _elbows := {}                # hand -> which way its elbow goes (his own space)
+
+## An elbow doesn't swing round from one frame to the next. (With his arm nearly
+## straight, what a wrist can do tells it now this way and now that.)
+func _arms(dt: float) -> void:
+	super(dt)
+	for s in ["l", "r"]:
+		var h: Array = rig.body.hands.get(s, []) if rig.body != null else []
+		if h.is_empty():
+			_elbows.erase(s)
+			continue
+		var to := (h[3].elbow as Vector3).normalized()
+		var now := (_elbows.get(s, to) as Vector3).lerp(to, 1.0 - exp(-9.0 * dt))
+		_elbows[s] = now.normalized() if now.length() > 0.05 else to
+		h[3].elbow = _elbows[s]
 
 
 func tick(dt: float) -> void:
@@ -213,15 +232,17 @@ func _standing_there(dt: float) -> void:
 func _on_handle() -> Array:
 	var r := right()
 	var f := fore()
-	return [_handle_at() + r * _aside + Vector3.UP * 0.01, (Vector3.DOWN * 0.9 + f * 0.25 - r * 0.18).normalized(), (-r * 0.95 + Vector3.DOWN * 0.15).normalized(), 0.94, (r * 0.25 - f * 0.9 + Vector3.DOWN * 0.1).normalized()]
+	# (behind him as he walks; down on his knee it's out to the side, or it would flip over as he takes the can)
+	var elbow := (r * 0.25 - f * 0.9 + Vector3.DOWN * 0.1).lerp(r * 0.85 - f * 0.25 + Vector3.DOWN * 0.35, TrooperRig.ease(_k))
+	return [_handle_at() + r * _aside + Vector3.UP * 0.01, (Vector3.DOWN * 0.9 + f * 0.25 - r * 0.18).normalized(), (-r * 0.95 + Vector3.DOWN * 0.15).normalized(), 0.94, elbow.normalized()]
 
 
 func _handle_at() -> Vector3:
 	var v := clampf(speed / WALK, 0.0, 1.4)
 	var low_ := TrooperRig.ease(_k)
 	var hang := pos + right() * 0.275 + Vector3.UP * (0.775 - 0.27 * low_ + 0.010 * v * sin(_stride * 2.0)) + fore() * (0.035 + 0.13 * low_ + 0.045 * v * sin(_stride))
-	if _can_k > 0.0 and _can_to is Transform3D:
-		hang = hang.lerp((_can_to as Transform3D) * Vector3(0, HANDLE, 0), TrooperRig.ease(_can_k))
+	if _can_k > 0.0:
+		hang = hang.lerp(_spot * Vector3(0, HANDLE, 0), TrooperRig.ease(_can_k))
 	return hang
 
 
@@ -234,18 +255,6 @@ func _off_his_leg() -> float:
 	var clear := lerpf(0.17, CLEAR_OF, TrooperRig.ease(_k))
 	var past := clear * clear - off.length_squared()
 	return sqrt(pow(off.dot(right()), 2.0) + past) - off.dot(right()) if past > 0.0 else 0.0
-
-
-## The other swings by his side as he walks, out a little further against the weight.
-func _free_arm() -> Array:
-	var r := right()
-	var f := fore()
-	var v := clampf(speed / WALK, 0.0, 1.5)
-	var s := sin(_stride)
-	var p := pos - r * (0.262 + 0.02 * v) + Vector3.UP * (0.775 + 0.045 * v * absf(s)) + f * (0.05 - 0.17 * v * s)
-	if speed > 2.3:
-		p += Vector3.UP * 0.13 + f * 0.08 + r * 0.04
-	return [p, (Vector3.DOWN + f * (0.22 - 0.2 * v * s)).normalized(), (r * 0.95 - f * 0.2).normalized(), 0.35, (-r * 0.22 - f * 0.95).normalized()]
 
 
 func _carry(dt: float) -> void:
@@ -261,9 +270,9 @@ func _carry(dt: float) -> void:
 	var b := Basis(Vector3.UP, yaw - PI * 0.5)           # (the ladle on the side away from his leg)
 	b = Basis(right(), _dangle.x) * Basis(fore(), _dangle.y) * b
 	var hangs := Transform3D(b, grip - b.y * HANDLE)
-	if _can_k > 0.0 and _can_to is Transform3D:
+	if _can_k > 0.0:
 		var e := smoothstep(0.55, 1.0, _can_k)
-		hangs = hangs.interpolate_with(_can_to, e)
+		hangs = hangs.interpolate_with(_spot, e)
 	can.global_transform = hangs
 
 

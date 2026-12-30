@@ -36,6 +36,7 @@ static var _mats := {}
 var tops := {}                # [tile, the side of it] -> how far the lip stands up there (TOPS)
 var ladders := {}             # ... -> how far from the middle of it a ladder stands (metres along TrenchView.along)
 var steps := {}               # ... -> true: a fire step
+var walls := {}               # ... -> the piece that stands there
 var _room := {}               # tile -> room()
 var _lots := {}               # piece -> [Transform3D]
 var _dug: Trenches
@@ -285,6 +286,20 @@ func room(c: Vector2i) -> Vector4:
 	return _room[c]
 
 
+## How far that wall stands out where a man sits against it: `at` metres along it
+## (TrenchView.along) from the middle of the tile, `half` to either side.
+func sticks_out(c: Vector2i, d: Vector2i, at: float, half := 0.2) -> float:
+	var m := mesh(String(walls.get([c, d], "")))
+	var out := 0.0
+	if m == null:
+		return out
+	for i in m.get_surface_count():
+		for v: Vector3 in m.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			if v.y > 0.25 and v.y < 1.15 and absf(-v.x - at) < half:
+				out = maxf(out, -v.z)
+	return out
+
+
 ## Where along the wall a man stands who looks out over it: out of the way of a
 ## ladder (metres from the middle of the tile).
 func clear_of_ladder(c: Vector2i, d: Vector2i) -> float:
@@ -337,6 +352,7 @@ func build(dug: Trenches, land: Callable, rng: RandomNumberGenerator, taken: Cal
 			if d == -foe and rng.randf() < 0.13 and open.size() == 2:
 				piece = "dugout"
 			_put(piece, Vector3(at.x, floor_y, at.y), yaw, Vector3(rng.randf_range(-0.02, 0.035), 0, 0))
+			walls[[c, d]] = piece
 			tops[[c, d]] = float(TOPS.get(piece, 0.0))
 			if piece != "dugout":
 				# Sandbags: thick towards the foe, here and there behind.

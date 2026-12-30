@@ -661,21 +661,27 @@ func rod(a: Vector3, b: Vector3, r: float, mat: Material, up: Node3D = null) -> 
 	return n
 
 
-## A hanging or lying cable through some points, one mesh.
-func cable(pts: Array, r := 0.022, mat: Material = null, up: Node3D = null) -> MeshInstance3D:
+## A hanging or lying cable through some points, one mesh. every: metres between its rings.
+func cable(pts: Array, r := 0.022, mat: Material = null, up: Node3D = null, every := 0.12) -> MeshInstance3D:
 	var c := Curve3D.new()
 	for i in pts.size():
 		var d: Vector3 = ((pts[mini(i + 1, pts.size() - 1)] as Vector3) - (pts[maxi(i - 1, 0)] as Vector3)) * 0.22
 		c.add_point(pts[i], -d, d)
-	var n := maxi(4, int(c.get_baked_length() / 0.12))
+	if every < 0.12:
+		c.bake_interval = every * 0.5
+	var n := maxi(4, int(c.get_baked_length() / every))
+	var near := minf(0.05, every)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings := []
+	var was := Vector3.ZERO
 	for i in n + 1:
 		var at := c.sample_baked(c.get_baked_length() * i / n)
-		var on := c.sample_baked(minf(c.get_baked_length(), c.get_baked_length() * i / n + 0.05)) - c.sample_baked(maxf(0.0, c.get_baked_length() * i / n - 0.05))
+		var on := c.sample_baked(minf(c.get_baked_length(), c.get_baked_length() * i / n + near)) - c.sample_baked(maxf(0.0, c.get_baked_length() * i / n - near))
 		var y := on.normalized()
 		var x := y.cross(Vector3.RIGHT if absf(y.x) < 0.9 else Vector3.UP).normalized()
+		x = -x if x.dot(was) < 0.0 else x        # (or it is pinched there)
+		was = x
 		var z := x.cross(y)
 		var ring := []
 		for k in 7:

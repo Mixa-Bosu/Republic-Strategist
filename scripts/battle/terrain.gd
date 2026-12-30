@@ -132,7 +132,7 @@ static func height(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> f
 static func land(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> float:
 	if noise.has_meta("indoor"):
 		return 0.0
-	var d := Vector2(absf(x) / flat.x, absf(z) / flat.y).length()
+	var d := out(noise, x, z, flat)
 	var hills := smoothstep(1.0, 2.2, d) * float(noise.get_meta("hills", 1.0))
 	var h := noise.get_noise_2d(x, z) * (0.25 + hills * 9.0) + hills * 2.5
 	if noise.has_meta("pads"):
@@ -153,6 +153,13 @@ static func land(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> flo
 		if h < bed + 0.1:
 			h = lerpf(bed, h, 0.12) if h < bed else lerpf(bed, h, 0.12 + 0.88 * smoothstep(0.0, 0.1, h - bed))
 	return h
+
+
+## How far out a point lies: up to 1 it is still the battle area. (One that goes
+## on further to the east than to the west has the "east" of it in metres.)
+static func out(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> float:
+	var wide: float = noise.get_meta("east") if x > 0.0 and noise.has_meta("east") else flat.x
+	return Vector2(absf(x) / wide, absf(z) / flat.y).length()
 
 
 ## How far up a hill of the field this spot lies: 0 on the flat, 1 on top.
@@ -209,7 +216,7 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key
 				var pn := patches.get_noise_2d(x, z) * 0.5 + 0.5
 				var amount: float = g.get("patches", 0.4)
 				var pw := smoothstep(1.0 - amount - 0.12, 1.0 - amount + 0.12, pn)
-				var d := Vector2(absf(x) / flat.x, absf(z) / flat.y).length()
+				var d := out(noise, x, z, flat)
 				var hills := smoothstep(1.05, 2.0, d) * float(g.get("hills", 0.7)) * float(noise.get_meta("hills", 1.0))
 				# The slopes of a hill on the field show some rock too.
 				var up := mound(noise, x, z)

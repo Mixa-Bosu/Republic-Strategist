@@ -7,13 +7,18 @@ extends SoiLand
 ## [place ridge dusk]    last light: the walk with the soup
 ## [place ridge night]   the same night; [place ridge now] years later
 ##
+## It is some fifty metres on foot from one to the next, and out of sight of
+## it: first through the old wire and round a tank that has sunk in, then
+## through what is left of a wood, then over drowned ground.
+##
 ## The dug-in part is Mimban's own (Trenches, TrenchView, MireFog). A tile of it
 ## is 1.7 m; a trench lies 1.1 m deep. Everything else reads `dug`, `holes`,
 ## `ways` (the wire from one to the next) and the marks from here.
 
 const COLS := 44
 const ROWS := 26
-const HOLE := {"three": [Vector2i(17, 8), Vector2i(17, 9)], "four": [Vector2i(24, 16), Vector2i(24, 17)], "five": [Vector2i(32, 8), Vector2i(32, 9)]}
+const HOLE := {"three": [Vector2i(29, 6), Vector2i(29, 7)], "four": [Vector2i(50, 19), Vector2i(50, 20)], "five": [Vector2i(71, 6), Vector2i(71, 7)]}
+const EAST := 118.0                                   # metres to where the hills begin on the droids' side (to the west it's 44)
 const DOWN := -Trenches.DEEP
 
 ## Our line, bay by bay: [column, from row, to row].
@@ -36,6 +41,9 @@ var at_set := Transform3D.IDENTITY      ## where the man at the set sits, his fa
 var view: TrenchView
 var _t := 0.0
 var _gutter := 0.0
+var _seen_from := Vector3(-29.0, 0.0, 0.0)     # where the camera is
+var _out := -1.0                 # how far out on the wire that is: 0 at the trench, 1 past Hole Four
+var _ambient := 1.0
 
 
 func build(args: Array) -> void:
@@ -44,6 +52,7 @@ func build(args: Array) -> void:
 	noise.seed = 1977
 	noise.set_meta("mire", true)
 	noise.set_meta("hills", 0.55)
+	noise.set_meta("east", EAST)
 	flat = Vector2(44.0, 32.0)
 	wind = Vector3(-0.5, 0.0, 0.2)
 	_dig()
@@ -64,7 +73,10 @@ func build(args: Array) -> void:
 	_nook()
 	_posts()
 	_way_out()
-	_country(r)
+	_country()
+	_old_line()
+	_wood()
+	_drowned()
 	_edges()
 	_marks()
 	scars._tex.update(scars._img)
@@ -83,9 +95,64 @@ func at(c: Vector2i) -> Vector3:
 
 # ================================================================ what's dug
 
+## The trenches of a field that is three times as long as it's wide. The ground
+## has a corner every FINE metres where one walks, and the close ones along a
+## trench's walls only where there is one; and a point asks after the shell
+## holes round it, not after all of them.
+class Dug extends Trenches:
+	const FROM := -45.0           # metres, west to east: where it begins, is walked on, and ends
+	const WALKED := Vector2(-38.0, 100.0)
+	const TO := 142.0
+	const FINE := 0.42
+	const SQUARE := 6.0
+	var _round := {}              # square of the ground -> the holes that reach into it
+
+	func lines(along_x: bool, size: float, step: float) -> PackedFloat32Array:
+		if not along_x:
+			return super(false, size, step)
+		var near := {}
+		for c: Vector2i in cells:
+			for k in 3:
+				near[c.x + k - 1] = true
+		var out: Array[float] = []
+		var x := FROM
+		while x < TO:
+			if not near.has(floori((x - CUT_OUT - 0.1) / CELL + cols * 0.5)) and not near.has(floori((x + CUT_OUT + 0.1) / CELL + cols * 0.5)):
+				out.append(x)
+			x += FINE if x > WALKED.x and x < WALKED.y else step
+		for c: int in near:
+			var e := (c - cols * 0.5) * CELL
+			for k: float in [-CUT_OUT, -CUT_IN, CUT_IN, CUT_OUT, CELL * 0.3, CELL * 0.5, CELL * 0.7]:
+				out.append(e + k)
+			if not near.has(c + 1):
+				for k: float in [-CUT_OUT, -CUT_IN, CUT_IN, CUT_OUT]:
+					out.append(e + CELL + k)
+		out.append(TO)
+		out.sort()
+		return PackedFloat32Array(out)
+
+	func crater(c: Vector2i, r: float, deep: float, off := Vector2.ZERO) -> void:
+		super(c, r, deep, off)
+		var h: Dictionary = holes[-1]
+		var a := Vector2i(((h.at as Vector2) / SQUARE - Vector2.ONE * r * 1.5 / SQUARE).floor())
+		var b := Vector2i(((h.at as Vector2) / SQUARE + Vector2.ONE * r * 1.5 / SQUARE).floor())
+		for i in range(a.x, b.x + 1):
+			for j in range(a.y, b.y + 1):
+				if not _round.has(Vector2i(i, j)):
+					_round[Vector2i(i, j)] = []
+				_round[Vector2i(i, j)].append(h)
+
+	func delta(x: float, z: float) -> float:
+		var all := holes
+		holes = _round.get(Vector2i(floori(x / SQUARE), floori(z / SQUARE)), [])
+		var d := super(x, z)
+		holes = all
+		return d
+
+
 func _dig() -> void:
-	dug = Trenches.new(COLS, ROWS, 19)
-	dug._bowl.offset = Vector3(-345.6, -173.8, 0.0)     # (what shape the holes have: the one by Hole Five runs out flat on the side where the two of them lie, and its rim is low where the camera looks over it)
+	dug = Dug.new(COLS, ROWS, 19)
+	dug._bowl.offset = Vector3(-411.9, -170.4, 0.0)     # (what shape the holes have: the one by Hole Five runs out flat on the side where the two of them lie, and its rim is low where the camera looks over it)
 	for i in LINE.size():
 		var b: Array = LINE[i]
 		for y in range(b[1], b[2] + 1):
@@ -102,15 +169,61 @@ func _dig() -> void:
 		holes[k] = Vector3(m.x, DOWN, m.y)
 	# The way from one to the next, round what the guns have left. (Its last
 	# point is at the lip of the hole.)
-	ways["three"] = PackedVector2Array([Vector2(-26.0, -2.6), Vector2(-24.0, -4.4), Vector2(-21.2, -4.0), Vector2(-18.4, -5.2), Vector2(-15.8, -7.6), Vector2(-12.8, -8.0), Vector2(-9.6, -7.2)])
-	ways["four"] = PackedVector2Array([Vector2(-5.9, -5.6), Vector2(-4.2, -3.2), Vector2(-3.8, -0.4), Vector2(-1.6, 1.8), Vector2(-1.2, 4.6), Vector2(1.6, 6.6)])
-	ways["five"] = PackedVector2Array([Vector2(6.3, 5.4), Vector2(8.9, 4.4), Vector2(10.2, 1.8), Vector2(9.6, -1.2), Vector2(11.4, -3.6), Vector2(14.0, -4.8), Vector2(15.9, -6.0)])
-	for h in [[Vector2i(10, 13), 2.3, 0.8], [Vector2i(13, 5), 1.9, 0.7], [Vector2i(12, 17), 1.6, 0.6], [Vector2i(20, 6), 1.7, 0.7], [Vector2i(20, 14), 2.0, 0.75], [Vector2i(17, 18), 1.5, 0.6],
-			[Vector2i(24, 11), 2.4, 0.9], [Vector2i(28, 17), 1.9, 0.7], [Vector2i(29, 6), 1.6, 0.65], [Vector2i(25, 5), 2.1, 0.8], [Vector2i(37, 12), 2.5, 0.9], [Vector2i(38, 4), 1.9, 0.75], [Vector2i(8, 21), 2.0, 0.8], [Vector2i(32, 21), 2.2, 0.8]]:
+	ways["three"] = PackedVector2Array([Vector2(-26.0, -2.6), Vector2(-24.0, -4.4), Vector2(-21.2, -4.0), Vector2(-18.4, -5.2), Vector2(-15.6, -7.4), Vector2(-12.3, -7.8), Vector2(-9.4, -6.0), Vector2(-7.4, -3.2),
+		Vector2(-4.6, -1.4), Vector2(-1.4, -2.2), Vector2(0.4, -5.0), Vector2(1.6, -8.2), Vector2(4.6, -11.0), Vector2(7.6, -11.4), Vector2(10.8, -10.6)])
+	ways["four"] = PackedVector2Array([Vector2(14.5, -9.0), Vector2(16.2, -6.6), Vector2(17.0, -3.4), Vector2(19.8, -1.6), Vector2(23.0, -2.4), Vector2(25.6, -4.4), Vector2(28.8, -4.6), Vector2(31.2, -2.4),
+		Vector2(31.6, 0.8), Vector2(34.2, 2.8), Vector2(37.4, 2.6), Vector2(40.4, 4.7), Vector2(42.6, 6.9), Vector2(43.0, 9.7), Vector2(45.8, 11.7)])
+	ways["five"] = PackedVector2Array([Vector2(50.5, 10.5), Vector2(53.1, 9.5), Vector2(56.2, 10.4), Vector2(59.2, 9.0), Vector2(60.6, 6.0), Vector2(59.8, 2.8), Vector2(61.6, 0.0), Vector2(64.8, -0.6),
+		Vector2(67.6, 1.2), Vector2(70.6, 2.4), Vector2(73.8, 1.4), Vector2(76.5, -1.6), Vector2(75.9, -4.6), Vector2(77.7, -7.0), Vector2(80.3, -8.2), Vector2(82.2, -9.4)])
+	for h in [[Vector2i(10, 13), 2.3, 0.8], [Vector2i(13, 5), 1.9, 0.7], [Vector2i(12, 17), 1.6, 0.6], [Vector2i(8, 21), 2.0, 0.8],      # before our trench,
+			[Vector2i(32, 4), 1.7, 0.7], [Vector2i(32, 12), 2.0, 0.75], [Vector2i(29, 16), 1.5, 0.6],                       # round Three,
+			[Vector2i(50, 14), 2.4, 0.9], [Vector2i(54, 20), 1.9, 0.7], [Vector2i(51, 8), 2.1, 0.8],                         # Four,
+			[Vector2i(68, 4), 1.6, 0.65], [Vector2i(76, 10), 2.5, 0.9], [Vector2i(77, 2), 1.9, 0.75], [Vector2i(71, 19), 2.2, 0.8]]:     # and Five
 		dug.crater(h[0], h[1], h[2])
+	_shelled()
 	# The one beside Hole Five, full of water.
-	dug.crater(Vector2i(34, 11), 2.4, 1.05, Vector2(-0.5, -0.3))
+	dug.crater(Vector2i(73, 9), 2.4, 1.05, Vector2(-0.5, -0.3))
 	dug.settle()
+
+
+## More of them, wherever there's room: [how many, from x to x, the least and
+## the most of them (metres)]. Past Hole Four one lies next to the other.
+const SHELLED := [[15, -11.0, 11.0, 1.3, 2.3], [12, 15.0, 46.0, 1.2, 2.1], [26, 50.0, 96.0, 2.2, 4.4]]
+## What stands out there: where, and how far round it the ground is whole.
+const TANK := Vector2(-4.4, -6.4)
+const GUNSHIP := Vector2(68.6, -8.2)
+const HELMET := Vector2(18.5, -4.6)
+## The way two men took out of Hole Four, back towards the trench: from its bags
+## to the first of them, and on to the other.
+const TRACKS := [Vector2(46.6, 12.9), Vector2(43.8, 13.9), Vector2(40.6, 13.6), Vector2(37.2, 12.4), Vector2(34.0, 12.7)]
+
+func _shelled() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 12
+	for e: Array in SHELLED:
+		var left: int = e[0]
+		for tries in 900:
+			if left == 0:
+				break
+			var p := Vector2(r.randf_range(e[1], e[2]), r.randf_range(-19.0, 19.0))
+			var wide := lerpf(e[3], e[4], pow(r.randf(), 1.4))
+			if from_the_wire(p) < wide * 1.12 + 0.75 or _in_the_way(p, wide) or p.distance_to(TANK) < wide + 3.0 or p.distance_to(GUNSHIP) < wide + 3.5:
+				continue
+			if holes.values().any(func(h: Vector3) -> bool: return Vector2(h.x, h.z).distance_to(p) < wide * 1.2 + 3.2) or dug.holes.any(func(h: Dictionary) -> bool: return p.distance_to(h.at) < (wide + float(h.r)) * 0.86):
+				continue
+			var c := dug.tile(p.x, p.y)
+			dug.crater(c, wide, wide * r.randf_range(0.26, 0.34) + 0.14, p - dug.mid(c))
+			left -= 1
+
+
+## How far a point is from the wire.
+func from_the_wire(p: Vector2) -> float:
+	var least := INF
+	for k: String in ways:
+		var w: PackedVector2Array = ways[k]
+		for i in w.size() - 1:
+			least = minf(least, Geometry2D.get_closest_point_to_segment(p, w[i], w[i + 1]).distance_to(p))
+	return least
 
 
 ## The water beside Hole Five.
@@ -121,14 +234,7 @@ func pool() -> Vector3:
 
 ## Nothing in the way of whoever follows the wire, nor right round the holes.
 func _kept_free(p: Vector2) -> bool:
-	for k: String in ways:
-		var w: PackedVector2Array = ways[k]
-		for i in w.size() - 1:
-			if Geometry2D.get_closest_point_to_segment(p, w[i], w[i + 1]).distance_to(p) < 2.6:
-				return true
-		if Vector2(holes[k].x, holes[k].z).distance_to(p) < 3.4:
-			return true
-	return p.distance_to(Vector2(-27.0, -3.6)) < 3.2
+	return from_the_wire(p) < 2.6 or holes.values().any(func(h: Vector3) -> bool: return Vector2(h.x, h.z).distance_to(p) < 3.4) or p.distance_to(Vector2(-27.0, -3.6)) < 3.2
 
 
 # ================================================================ light and air
@@ -151,6 +257,7 @@ func _air() -> void:
 	var s: Dictionary = SKIES.get(hour, SKIES.night)
 	sky("mimban", s.look, {"sky": "mire", "tint": s.tint, "gain": s.gain, "haze": s.haze, "haze_high": 0.5, "haze_most": 1.0, "sun": s.sun, "sun_e": s.sun_e, "pitch": s.pitch, "yaw": s.yaw,
 		"ambient": s.ambient, "fill": s.fill, "fog": s.fog, "exposure": s.exposure}, 40.0)
+	_ambient = env.ambient_light_energy
 	env.ssao_enabled = false      # (MapLook.apply: it would show through the fog)
 	rim = 0.25
 	rim_col = Color("ffd0a0") if hour in ["dusk", "dawn"] else Color("a8c4ff")
@@ -394,21 +501,211 @@ func _tarp(a: Vector3, b: Vector3, wide: float, r: RandomNumberGenerator) -> voi
 
 # ================================================================ round about
 
-func _country(r: RandomNumberGenerator) -> void:
+const CORRIDOR := 17.5           ## metres to either side: the woods round about begin past that
+
+func _country() -> void:
 	mist.quiet = true        # (its own far guns are for a battle's camera; here they're _guns())
-	var free := func(p: Vector3) -> float:
-		return NAN if absf(p.x) < 36.0 and absf(p.z) < 20.0 else land(p.x, p.z)
-	TrenchView.wood(self, 46, r, Vector2(34, 19), free)
+	var r := RandomNumberGenerator.new()
+	r.state = 4814254208889306691      # (the wood behind our trench: the fight in it goes by where its trees stand)
+	var had := get_child_count()
+	TrenchView.wood(self, 46, r, Vector2(34, 19), func(p: Vector3) -> float:
+		return NAN if absf(p.x) < 36.0 and absf(p.z) < 20.0 else land(p.x, p.z))
+	for n: Node in get_children().slice(had):
+		var mm := (n as MultiMeshInstance3D).multimesh
+		for i in mm.instance_count:
+			var x := mm.get_instance_transform(i)
+			if x.origin.x > -20.0 and absf(x.origin.z) < CORRIDOR:
+				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), x.origin + Vector3.DOWN * 9.0))
+	# ... and on along both sides of the way out, and at the far end of it.
+	r.seed = 77
+	for s: float in [1.0, -1.0]:
+		var side := Node3D.new()
+		side.position.x = 84.0
+		side.rotation.y = 0.0 if s > 0.0 else PI
+		add_child(side)
+		# (its tall ones are those with z under -4)
+		TrenchView.wood(side, 34, r, Vector2(0, 0), func(p: Vector3) -> float:
+			var q := Vector2(84.0 + p.x * s, p.z * s)
+			return NAN if p.z > -4.0 or absf(q.y) < CORRIDOR and q.x < 104.0 else land(q.x, q.y))
 	# Dead trees along the way: what he goes by in the dark.
-	for t in [["trunk_mid", -13.4, -3.6, 20.0, 1.0], ["trunk_thin", -10.4, -11.6, 200.0, 1.1], ["trunk_low", -2.0, 9.4, 80.0, 1.15], ["trunk_high", 7.6, 9.8, 140.0, 0.95], ["trunk_thin", 12.8, 0.6, 10.0, 1.1], ["trunk_mid", 14.4, -11.0, 260.0, 1.05],
+	for t in [["trunk_mid", -13.4, -3.6, 20.0, 1.0], ["trunk_thin", -9.8, -12.4, 200.0, 1.1], ["trunk_low", 6.0, 4.4, 80.0, 1.15], ["trunk_high", -8.2, 6.8, 140.0, 0.95], ["trunk_tall", -19.6, 6.4, 45.0, 0.9], ["trunk_low", -20.6, -10.4, 0.0, 1.1],
 			["trunk_high", -36.2, -4.4, 60.0, 1.0], ["trunk_mid", -34.4, 5.2, 190.0, 1.1], ["trunk_thin", -38.6, 1.6, 20.0, 1.2], ["trunk_tall", -40.5, -9.0, 100.0, 0.9], ["trunk_thin", -36.8, -11.8, 250.0, 1.0],
-			["trunk_low", 21.6, -2.6, 120.0, 1.0], ["trunk_tall", -19.6, 6.4, 45.0, 0.9], ["trunk_high", -1.2, -12.6, 300.0, 1.0], ["trunk_low", -20.6, -10.4, 0.0, 1.1]]:
-		var n := TrenchView.one(t[0])
-		n.position = Vector3(t[1], land(t[1], t[2]) - 0.05, t[2])
-		n.rotation.y = deg_to_rad(t[3])
-		n.scale = Vector3.ONE * float(t[4])
+			["trunk_low", 87.9, -6.0, 120.0, 1.0], ["trunk_thin", 79.1, -2.8, 10.0, 1.1], ["trunk_mid", 80.7, -14.4, 260.0, 1.05], ["trunk_high", 63.2, 14.6, 300.0, 1.0], ["trunk_low", 57.4, -4.8, 30.0, 1.1]]:
+		_trunk(t[0], Vector2(t[1], t[2]), deg_to_rad(t[3]), t[4])
+
+
+func _trunk(piece: String, p: Vector2, yaw: float, k: float, tilt := Vector3.ZERO) -> void:
+	var n := TrenchView.one(piece)
+	n.position = Vector3(p.x, land(p.x, p.y) - 0.05, p.y)
+	n.basis = Basis.from_euler(tilt) * Basis(Vector3.UP, yaw).scaled(Vector3.ONE * k)
+	add_child(n)
+	solids.add(n.position + Vector3(0, 1.0, 0), Vector3(0.7, 2.0, 0.7), rad_to_deg(yaw), "trunk")
+
+
+# ================================================================ on the way out
+
+## From our trench to Three: the wire of the year before, trodden down and hung
+## with what never got through it, and a tank that has gone in up to its guns.
+func _old_line() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 9
+	var lots := {"wire_a": [], "wire_b": []}
+	for e: Array in [[-16.6, -17.0, 12.0], [2.9, -19.0, 14.0], [4.6, -4.0, 16.0]]:
+		var z: float = e[1]
+		while z < float(e[2]):
+			var p := Vector2(float(e[0]) + r.randf_range(-0.7, 0.7) + 1.1 * sin(z * 0.31), z)
+			z += r.randf_range(3.3, 4.6)
+			var yaw := PI * 0.5 + r.randf_range(-0.28, 0.28)
+			var half := Vector2(cos(yaw), -sin(yaw)) * 1.76
+			if from_the_wire(p) < 1.5 or from_the_wire(p + half) < 1.3 or from_the_wire(p - half) < 1.3 or p.distance_to(TANK) < 5.5:
+				continue
+			var down := r.randf() < 0.3         # (somebody has got over it there)
+			lots["wire_a" if r.randf() < 0.5 else "wire_b"].append(Transform3D((Basis(Vector3.UP, yaw) * Basis.from_euler(Vector3(r.randf_range(-0.22, 0.22), 0, r.randf_range(-0.07, 0.07)))).scaled_local(Vector3(1.0, 0.36 if down else r.randf_range(0.95, 1.15), 1.1)), Vector3(p.x, land(p.x, p.y) - 0.04, p.y)))
+			solids.add(Vector3(p.x, land(p.x, p.y) + 0.25, p.y), Vector3(3.4, 0.5, 0.7), rad_to_deg(yaw), "wire", true, false)
+	_many_of(lots)
+	_fell_there([[4, -15.6, -11.6, 40.0], [1, -17.4, -0.4, 200.0], [0, 3.6, 1.6, 90.0], [3, 1.7, -14.2, 310.0], [6, -8.4, -10.4, 20.0], [2, -1.6, -9.9, 120.0]])
+	_sunk("wreck_aat", TANK, 108.0, Vector3(-1.5, 0.0, -7.0), 0.62, Vector3(4.6, 2.4, 5.6))
+
+
+## From Three to Four: what is left of a wood.
+func _wood() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 23
+	var kinds := ["trunk_thin", "trunk_high", "trunk_tall", "trunk_split", "trunk_lean", "trunk_mid", "trunk_snapped", "trunk_stub", "trunk_low", "trunk_thin", "trunk_high"]
+	var stood: Array[Vector2] = []
+	for tries in 1200:
+		if stood.size() >= 58:
+			break
+		var p := Vector2(r.randf_range(15.0, 47.0), r.randf_range(-CORRIDOR, CORRIDOR))
+		var off := from_the_wire(p)
+		# (thickest in the middle of it, and close beside the wire)
+		if off < 1.25 or r.randf() > (1.0 - smoothstep(10.0, 17.0, absf(p.x - 28.0))) * lerpf(1.0, 0.45, smoothstep(5.0, 12.0, off)):
+			continue
+		if stood.any(func(q: Vector2) -> bool: return q.distance_to(p) < 1.9) or holes.values().any(func(h: Vector3) -> bool: return Vector2(h.x, h.z).distance_to(p) < 4.2) or _in_the_way(p, 0.8):
+			continue
+		stood.append(p)
+		_trunk(kinds[r.randi() % kinds.size()], p, r.randf() * TAU, r.randf_range(0.8, 1.2), Vector3(r.randf_range(-0.09, 0.09), 0, r.randf_range(-0.09, 0.09)))
+	_sentry()
+
+
+## Something `wide` would lie on the tracks or by the helmet there.
+func _in_the_way(p: Vector2, wide: float) -> bool:
+	for i in TRACKS.size() - 1:
+		if Geometry2D.get_closest_point_to_segment(p, TRACKS[i], TRACKS[i + 1]).distance_to(p) < wide + 1.0:
+			return true
+	return p.distance_to(HELMET) < wide + 0.8
+
+
+## Somebody's helmet on a stake at the edge of the wood, for a sentry: it looks
+## out at the droids. After dark it's turned round, to whoever comes from Three.
+func _sentry() -> void:
+	var r := RidgeMen.make(self, "new", {"mud": 0.0})
+	var hat := r.take_off("helmet")
+	r.visible = false
+	r.queue_free()
+	if hat == null:
+		return
+	var y := land(HELMET.x, HELMET.y)
+	var top := Vector3(HELMET.x + 0.05, y + 1.36, HELMET.y - 0.03)
+	rod(Vector3(HELMET.x, y - 0.2, HELMET.y), top, 0.024, LiveSet.worn(Color("4a3d30"), 0.5, 1.0, 0.95, 0.0, 0.0))
+	add_child(hat)
+	hat.basis = Basis(Vector3.UP, deg_to_rad(96.0 if hour == "dusk" else -128.0)) * Basis.from_euler(Vector3(0.10, 0.0, 0.13))
+	hat.position = top - Vector3.UP * 0.17
+	_mired(hat, y, 1.0, 0.42)
+	solids.add(Vector3(HELMET.x, y + 0.7, HELMET.y), Vector3(0.16, 1.4, 0.16), 0.0, "post")
+
+
+## From Four to Five: one shell hole beside the other, full of water, boards
+## between them that go under, and a gunship that never got up again.
+func _drowned() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 14
+	var way: PackedVector2Array = ways["five"]
+	var lots := {"duck_a": [], "duck_b": [], "duck_c": []}
+	for i in range(1, way.size() - 3):
+		var on := (way[i + 1] - way[i]).normalized()
+		var n := int(way[i].distance_to(way[i + 1]) / 1.62)
+		for k in n:
+			if r.randf() < 0.30:
+				continue
+			var p := way[i] + on * (0.9 + k * 1.66) + Vector2(-on.y, on.x) * r.randf_range(0.66, 0.80)
+			lots[["duck_a", "duck_b", "duck_c"][r.randi() % 3]].append(Transform3D(Basis(Vector3.UP, atan2(-on.y, on.x) + r.randf_range(-0.07, 0.07)) * Basis.from_euler(Vector3(r.randf_range(-0.05, 0.05), 0, r.randf_range(-0.04, 0.04))), Vector3(p.x, land(p.x, p.y) - r.randf_range(0.075, 0.10), p.y)))
+	_many_of(lots)
+	_sunk("wreck_laat", GUNSHIP, 205.0, Vector3(-9.0, 0.0, 13.0), 1.0, Vector3(4.4, 4.6, 11.0), "LaatHull")
+	_sunk("wreck_vulture", Vector2(54.6, -5.2), 60.0, Vector3(6.0, 0.0, 4.0), 0.75, Vector3(5.0, 2.6, 3.4), "VultureHull")
+	_fell_there([[5, 57.6, 7.2, 40.0], [2, 63.4, 3.6, 200.0], [1, 72.0, -1.4, 90.0], [6, 78.4, -4.4, 310.0]])
+
+
+## What lies there has gone brown from the ground up, and a skin of dried mud
+## over the rest of it.
+const MIRED := "
+shader_type spatial;
+render_mode blend_mix, depth_draw_never;
+uniform sampler2D mud : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D g : source_color, repeat_enable, filter_linear_mipmap;
+uniform float foot = 0.0;       // how high the ground is, and how far up from it there's nothing else
+uniform float deep = 0.2;
+uniform float much = 0.6;       // ... and how much of the rest it is on
+varying vec3 wp;
+varying vec3 wn;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	VERTEX += NORMAL * 0.0025 / length(MODEL_MATRIX[0].xyz);
+}
+void fragment() {
+	vec2 uv = abs(wn.y) > 0.6 ? wp.xz : (abs(wn.x) > abs(wn.z) ? wp.zy : wp.xy);
+	float n = dot(texture(g, uv * 0.9).rgb, vec3(0.333)) * 0.55 + dot(texture(g, uv * 0.23 + 0.3).rgb, vec3(0.333)) * 0.45;
+	n = clamp((n - 0.30) * 2.3, 0.0, 1.0);
+	float up = (wp.y - foot) / deep;
+	ALBEDO = texture(mud, uv * 0.35).rgb * vec3(0.62, 0.56, 0.50) * (0.7 + 0.35 * n);
+	ROUGHNESS = 0.86;
+	SPECULAR = 0.25;
+	ALPHA = clamp(max(1.0 - smoothstep(0.35, 1.0, up + (n - 0.5) * 0.9), smoothstep(1.0 - much - 0.2, 1.0 - much + 0.2, n) * 0.92 * step(0.02, much)), 0.0, 1.0);
+}
+"
+
+func _mired(n: Node3D, foot: float, deep: float, much: float) -> void:
+	var m := CineKit.shader_mat(MIRED, {"mud": load("res://assets/ground/brown_mud_02_albedo.jpg"), "g": load(GRIME), "foot": foot, "deep": deep, "much": much})
+	for x: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		x.material_overlay = m
+
+
+## Droids that have lain there since: [which, x, z, yaw].
+func _fell_there(list: Array) -> void:
+	for e: Array in list:
+		var n := wreck(e[0], e[1], e[2], e[3], "")
+		n.position.y -= 0.05
+		_mired(n, n.position.y + 0.05, 0.16, 0.80)
+
+
+func _many_of(lots: Dictionary) -> void:
+	for piece: String in lots:
+		if (lots[piece] as Array).is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = TrenchView.mesh(piece)
+		mm.instance_count = lots[piece].size()
+		for i in lots[piece].size():
+			mm.set_instance_transform(i, lots[piece][i])
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
-		solids.add(n.position + Vector3(0, 1.0, 0), Vector3(0.7, 2.0, 0.7), t[3], "trunk")
+
+
+## A wreck that has gone down into the mud, on a slant. hull: what of it stops a
+## man and hides him (metres).
+func _sunk(file: String, p: Vector2, yaw: float, tilt: Vector3, deep: float, hull: Vector3, node := "") -> void:
+	var n := FieldProps.model(file, node, Color("8d8071"))
+	if n == null:
+		return
+	n.basis = Basis(Vector3.UP, deg_to_rad(yaw)) * Basis.from_euler(tilt * PI / 180.0)
+	n.position = Vector3(p.x, bare(p.x, p.y) - deep, p.y)
+	add_child(n)
+	_mired(n, bare(p.x, p.y), 1.1, 0.34)
+	solids.add(n.position + Vector3.UP * hull.y * 0.5, hull, yaw, "wreck")
 
 
 # ================================================================ what stops a man
@@ -446,7 +743,8 @@ func _guns(delta: float) -> void:
 		return
 	_next = randf_range(4.0, 11.0)
 	var behind := randf() < 0.6          # (ours, behind the trench)
-	var from := Vector3(randf_range(-62, -48) if behind else randf_range(44, 60), 2.0, randf_range(-24, 24))
+	# (theirs are always the same way off, ours are left behind)
+	var from := Vector3(randf_range(-62, -48) if behind else maxf(_seen_from.x, -29.0) + randf_range(73, 89), 2.0, randf_range(-24, 24))
 	for i in randi_range(1, 3):
 		var tw := create_tween()
 		tw.tween_interval(i * randf_range(0.18, 0.55))
@@ -454,9 +752,26 @@ func _guns(delta: float) -> void:
 			mist.flash(from + Vector3(randf_range(-6, 6), 0, randf_range(-8, 8)), randf_range(0.7, 1.5), randf_range(0.5, 1.2), MireFog.FAR_FIRE if not behind else Color(0.95, 0.62, 0.34))
 			Sfx.play("boom_far", -20.0 + randf_range(-3, 3), 0.1, 0.8, randf_range(0.5, 1.1)))
 
+## The further out, the thicker it gets and the less light there is.
+func _closes_in(delta: float) -> void:
+	var c := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if c == null:
+		return
+	_seen_from = c.global_position
+	var to := smoothstep(-18.0, 62.0, _seen_from.x)
+	_out = to if _out < 0.0 else move_toward(_out, to, delta * 0.6)
+	var s: Dictionary = SKIES.get(hour, SKIES.night)
+	mist.mat.set_shader_parameter("thick", float(s.thick) * lerpf(1.0, 1.4, _out))
+	env.fog_depth_end = float(s.fog[1]) * lerpf(1.0, 0.72, _out)
+	if hour == "dusk":
+		sun.light_energy = float(s.sun_e) * lerpf(1.0, 0.62, _out)
+		env.ambient_light_energy = _ambient * lerpf(1.0, 0.80, _out)
+
+
 func tick(delta: float) -> void:
 	super(delta)
 	_t += delta
+	_closes_in(delta)
 	_guns(delta)
 	if not lantern.is_empty():
 		# (it hangs in the wind a little, and burns unevenly)

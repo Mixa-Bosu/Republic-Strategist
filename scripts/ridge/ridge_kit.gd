@@ -242,20 +242,48 @@ static func can(p: LiveSet, up: Node3D) -> Node3D:
 	n.name = "SoupCan"
 	up.add_child(n)
 	var tin := LiveSet.worn(Color("6d6a62"), 0.45, 1.0, 0.5, 0.5, 0.0, true)
-	p.lathe([[0.0, 0.0], [0.098, 0.0], [0.104, 0.006], [0.104, 0.05], [0.106, 0.055], [0.104, 0.06], [0.104, 0.17], [0.106, 0.175], [0.104, 0.18], [0.104, 0.236], [0.109, 0.241], [0.109, 0.246], [0.101, 0.246], [0.099, 0.205]], tin, Vector3.ZERO, 0.0, 360.0, 36, n)
+	p.lathe([[0.0, 0.0], [0.098, 0.0], [0.104, 0.006], [0.104, 0.05], [0.106, 0.055], [0.104, 0.06], [0.104, 0.17], [0.106, 0.175], [0.104, 0.18], [0.104, 0.236], [0.109, 0.241], [0.109, 0.246], [0.101, 0.246], [0.099, 0.236], [0.099, 0.012], [0.0, 0.010]], tin, Vector3.ZERO, 0.0, 360.0, 36, n)
 	var soup := StandardMaterial3D.new()
 	soup.albedo_color = Color("6a3b1c")
 	soup.roughness = 0.25
-	p.lathe([[0.0, 0.200], [0.0995, 0.200]], soup, Vector3.ZERO, 0.0, 360.0, 36, n)
+	p.lathe([[0.0995, 0.202], [0.094, 0.200], [0.0, 0.200]], soup, Vector3.ZERO, 0.0, 360.0, 36, n)
 	var hoop := []
 	for i in 9:
 		var a := i / 8.0 * PI
 		hoop.append(Vector3(cos(a) * 0.106, 0.225 + sin(a) * 0.15, 0))
-	p.cable(hoop, 0.0032, LiveSet.worn(Color("7c7f80"), 0.5, 0.7, 0.45, 0.6, 0.0, true), n)
+	p.cable(hoop, 0.0032, LiveSet.worn(Color("7c7f80"), 0.5, 0.7, 0.45, 0.6, 0.0, true), n, 0.02)
+	_bits(n, 0.201)
 	var l := _ladle(p, n, soup)
 	l.transform = LADLE_RESTS
 	n.set_meta("ladle", l)
 	return n
+
+
+## What there is in the soup: roots, some green, a little fat. high: where it stands.
+static func _bits(up: Node3D, high: float) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	for e: Array in [["8a4a1f", 9, 0.010], ["4c5a26", 7, 0.006], ["a8743a", 6, 0.008]]:
+		var lump := SphereMesh.new()
+		lump.radius = float(e[2])
+		lump.height = float(e[2]) * 1.1
+		lump.radial_segments = 8
+		lump.rings = 4
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(String(e[0]))
+		m.roughness = 0.35
+		lump.material = m
+		for i in int(e[1]):
+			var one := MeshInstance3D.new()
+			one.mesh = lump
+			one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			one.visibility_range_end = 9.0
+			var a := r.randf() * TAU
+			var off := sqrt(r.randf()) * 0.082
+			one.position = Vector3(cos(a) * off, high - float(e[2]) * 0.25, sin(a) * off)
+			one.rotation.y = r.randf() * TAU
+			one.scale = Vector3(r.randf_range(0.8, 1.5), 0.8, r.randf_range(0.7, 1.1))
+			up.add_child(one)
 
 
 ## How the ladle leans in the can, clear of the hoop (from the foot of the can).
@@ -270,8 +298,8 @@ static func _ladle(p: LiveSet, up: Node3D, soup: Material) -> Node3D:
 	up.add_child(n)
 	var tin := LiveSet.worn(Color("8a8c8a"), 0.45, 0.8, 0.4, 0.6, 0.0, true)
 	p.lathe([[0.0, 0.0], [0.016, 0.002], [0.029, 0.011], [0.036, 0.030], [0.0345, 0.030], [0.027, 0.013], [0.015, 0.0045], [0.0, 0.003]], tin, Vector3.ZERO, 0.0, 360.0, 28, n)
-	p.cable([Vector3(0, 0.024, -0.035), Vector3(0, 0.07, -LADLE_BACK), Vector3(0, 0.20, -LADLE_BACK), Vector3(0, 0.345, -LADLE_BACK), Vector3(0, 0.366, -0.049), Vector3(0, 0.352, -0.062)], 0.0042, tin, n)
-	var full := p.lathe([[0.0, 0.024], [0.0335, 0.024]], soup, Vector3.ZERO, 0.0, 360.0, 24, n)
+	p.cable([Vector3(0, 0.024, -0.035), Vector3(0, 0.07, -LADLE_BACK), Vector3(0, 0.20, -LADLE_BACK), Vector3(0, 0.345, -LADLE_BACK), Vector3(0, 0.366, -0.049), Vector3(0, 0.352, -0.062)], 0.0042, tin, n, 0.015)
+	var full := p.lathe([[0.0335, 0.0245], [0.031, 0.024], [0.0, 0.024]], soup, Vector3.ZERO, 0.0, 360.0, 24, n)
 	n.set_meta("soup", full)
 	var pours := p.rod(Vector3.ZERO, Vector3(0, -1.0, 0), 0.0042, soup, n)
 	pours.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

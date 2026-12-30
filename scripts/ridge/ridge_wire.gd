@@ -5,7 +5,8 @@ extends RidgeWalk
 ## still on the line; Hole Four one only goes past; and from beside Hole Five
 ## Private Rook carries the new man home.
 ##
-## begin({"at": n}): 0 from the trench, 1 from Hole Three on, 2 from Hole Four, 3 the way home.
+## begin({"at": n, "found": [..]}): 0 from the trench, 1 from Hole Three on, 2 from
+## Hole Four, 3 the way home; and which of the two from Hole Four he has found (RidgeTracks).
 ##
 ## A droid that sees you puts you back to the last hole you got to. Low you are
 ## hard to see, and lower still in a shell hole.
@@ -18,13 +19,50 @@ const DULL := 1.5
 const BESIDE := 0.62             ## how far from the stakes he walks with him
 ## kind, light, round or there and back, points (x, z, seconds there, which way it looks then)
 const ROUNDS := [
-	["b1", true, false, [[-12.6, 2.4, 3.6, 130.0], [-22.6, 1.2, 3.4, 200.0]]],
-	["b1", false, false, [[-15.4, -13.8, 3.0, 20.0], [-21.4, -9.6, 3.0, 300.0]]],
-	["b1", true, false, [[0.8, -6.6, 3.0, 40.0], [2.6, 0.2, 3.2, 100.0]]],
-	["b1", false, true, [[-7.4, 5.4, 2.0, 160.0], [-6.2, 9.8], [-3.2, 11.6, 3.0, 40.0], [-4.4, 6.2]]],
-	["b1", true, false, [[5.6, -2.8, 3.6, 250.0], [16.4, 2.6, 4.2, 80.0]]],
-	["b1", false, false, [[12.6, -10.4, 3.4, 150.0], [5.6, -7.4, 3.0, 290.0]]],
+	# to Three: before the tank, behind it, and past it
+	["b1", true, false, [[-15.0, 1.0, 3.6, 130.0], [-2.6, 4.8, 3.4, 200.0]]],
+	["b1", false, false, [[-9.6, -14.2, 3.0, 20.0], [0.6, -14.6, 3.0, 300.0]]],
+	["b1", true, false, [[7.4, -4.0, 3.2, 210.0], [5.2, 5.4, 3.0, 100.0]]],
+	# through the wood
+	["b1", true, false, [[20.6, -10.4, 3.0, 40.0], [33.6, -10.8, 3.2, 320.0]]],
+	["b1", false, false, [[21.8, 4.4, 3.0, 160.0], [27.2, 7.4, 3.0, 40.0]]],
+	["b1", true, false, [[38.0, -4.6, 3.4, 250.0], [47.2, 1.0, 4.0, 120.0]]],
+	# and to Five
+	["b1", false, false, [[50.4, 2.6, 3.0, 200.0], [54.6, -0.6, 3.0, 60.0]]],
+	["b1", false, false, [[66.4, 10.2, 3.0, 300.0], [74.6, 8.8, 3.0, 20.0]]],
+	["b1", true, false, [[71.9, -6.2, 3.6, 250.0], [82.7, -0.8, 4.2, 80.0]]],
+	["b1", false, false, [[79.4, -14.4, 3.4, 150.0], [74.4, -13.0, 3.0, 290.0]]],
 ]
+## Past Hole Five they stand and wait, and one only sees them against a flare:
+## [kind, x, z, which way he looks]. It goes up once he is so far out.
+const WAIT := [["b1", 88.0, -15.2, 268.0], ["b1", 90.4, -11.6, 274.0], ["b1", 87.6, -7.0, 262.0], ["b2", 90.0, -4.4, 270.0], ["b1", 89.0, 0.4, 281.0], ["b1", 91.5, 3.2, 265.0], ["b1", 88.4, 8.0, 272.0], ["b2", 91.0, 13.0, 268.0],
+	["b1", 97.0, -13.0, 270.0], ["b2", 99.0, -7.8, 266.0], ["b1", 98.2, -1.8, 275.0], ["b1", 100.0, 1.6, 268.0], ["b1", 97.4, 6.4, 271.0], ["b1", 99.5, 11.0, 264.0]]
+## Dark shapes, no more, and nothing of them down where the fog lies: it would
+## swallow a droid at that distance.
+const SHAPE := "
+shader_type spatial;
+render_mode unshaded, depth_draw_always, fog_disabled, shadows_disabled;
+uniform vec3 col = vec3(0.045, 0.062, 0.090);
+uniform float k = 0.0;
+uniform float foot = 0.0;
+varying float high;
+void vertex() {
+	high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+}
+void fragment() {
+	ALBEDO = col;
+	ALPHA = k * smoothstep(foot + 0.05, foot + 1.25, high);
+}
+"
+const FLARE := Vector3(100.0, 11.5, -2.0)
+const FLARE_FROM := 61.4         ## metres east
+const FLARE_SECS := 14.0
+const LIT := 1.32                ## as much further a sentry sees a man who stands in its light
+
+const ASLEEP := 46.0             ## metres off: one doesn't see it, and it stands still
+
+## Fives-Two, for whoever comes to lie on him: from joint to joint, and how thick.
+const UNDER := [["pelvis", "chest", 0.15], ["chest", "head", 0.13], ["pelvis", "l_calf", 0.09], ["pelvis", "r_calf", 0.09], ["l_calf", "l_foot", 0.07], ["r_calf", "r_foot", 0.07]]
 
 signal ticked(dt: float)
 
@@ -32,6 +70,7 @@ var at := 0
 var watches: Array[SoiWatch] = []
 var sgt: TrooperRig
 var sgt_body: CrewBody
+var sgt_hurt: RidgeHurt          ## one of them got to him in the trench
 var dead := {}                   ## who: RidgeFallen
 var lantern := {}
 var acts: VetFieldsMan           ## Rook where he uses his hands (held)
@@ -53,8 +92,13 @@ var _glow: OmniLight3D
 var _moon: OmniLight3D
 var _hiss: AudioStreamPlayer
 var _fx: BattleFx
-var _roll := {}
+var heaves: RidgeHeave          ## Rook, with Lobe in his hands
+var tracks: RidgeTracks         ## Bump and Snag
+var flare: RidgeFlare
+var _wait: Array[Node3D] = []
+var _shapes: Array[ShaderMaterial] = []
 var _near_was := false
+var _halfway := false            # past the middle of this stretch: caught from here on, he starts again there
 
 
 func set_up(called := "ridge", w := ["late"]) -> void:
@@ -76,6 +120,8 @@ func begin(what := {}) -> void:
 	if at > 0:
 		_lit = 0.0
 	_bodies()
+	tracks = RidgeTracks.new(self, what.get("found", []))
+	_paths.append(PackedVector2Array(place.TRACKS))
 	_droids()
 	_rings = SoiEyes.new()
 	_rings.cam = cam
@@ -99,6 +145,11 @@ func begin(what := {}) -> void:
 	hud.fade_in(1.3)
 
 
+## This is as far as he has got.
+func _mark() -> void:
+	reached.emit({"at": at, "found": tracks.found.duplicate()})
+
+
 ## Where he stands at the start of a stretch: Hole n is next.
 func _start(n: int) -> Transform3D:
 	if n == 0:
@@ -107,6 +158,15 @@ func _start(n: int) -> Transform3D:
 	var way: PackedVector2Array = place.ways[HOLES[n]]
 	var d := (way[1] - way[0]).normalized()
 	var by := way[0] + Vector2(-d.y, d.x) * BY_IT          # (beside its first stake)
+	return Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3(by.x, place.lie(by.x, by.y), by.y))
+
+
+## The stake in the middle of a stretch, and a step to the side of it.
+func _middle() -> Transform3D:
+	var way: PackedVector2Array = place.ways[HOLES[mini(at, 2)]]
+	var i := way.size() / 2
+	var d := (way[i + 1] - way[i]).normalized()
+	var by := way[i] + Vector2(-d.y, d.x) * BY_IT
 	return Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3(by.x, place.lie(by.x, by.y), by.y))
 
 
@@ -158,6 +218,9 @@ func _settles() -> void:
 		await get_tree().process_frame
 	if not is_inside_tree():
 		return
+	for who in tracks.men:
+		dead[who] = tracks.men[who]
+	tracks.lie()
 	var h: Vector3 = place.holes["three"]
 	(dead.dibs as RidgeFallen).sits(Vector3(34, 14, -10), Vector3(12, 6, -6), [[Vector3(0.22, 0.02, 1.0), Vector3(0.10, -0.12, 1.0)], [Vector3(-0.20, 0.42, 0.9), Vector3(-0.05, -0.80, 0.55)]])
 	(dead.mutter as RidgeFallen).sits(Vector3(30, -16, 8), Vector3(10, -4, 5), [[Vector3(0.12, 0.34, 0.94), Vector3(0.06, -0.72, 0.62)], [Vector3(-0.34, 0.05, 0.94), Vector3(-0.22, -0.10, 0.95)]])
@@ -301,6 +364,57 @@ func _droids() -> void:
 		w.noticed.connect(func(who: SoiWatch, _at: Vector3) -> void: Sfx.play_from("radio_droid", place, who.global_position + Vector3.UP * 1.6, -9.0, 0.12, 1.05))
 		w.stepped.connect(func(who: SoiWatch) -> void: Sfx.play_from("step_b1", place, who.global_position, -10.0, 0.12, 0.85))
 		watches.append(w)
+	flare = RidgeFlare.new(place, FLARE, Vector3(66.0, 0.0, 0.0))
+	flare.secs = FLARE_SECS
+	flare.strong = 1.6
+	for e: Array in WAIT:
+		var d := DroidRig.create(false, false, false, e[0], "")
+		place.add_child(d)
+		d.position = Vector3(e[1], _ground(Vector2(e[1], e[2])), e[2])
+		d.rotation.y = deg_to_rad(e[3])
+		var shape := CineKit.shader_mat(SHAPE, {"foot": d.position.y})
+		shape.render_priority = 20
+		_shapes.append(shape)
+		for m: MeshInstance3D in d.find_children("*", "MeshInstance3D", true, false):
+			m.material_override = shape
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		d.visible = false
+		d.process_mode = Node.PROCESS_MODE_DISABLED
+		_wait.append(d)
+
+
+## All at once it's light, and there they are. A man goes down where he stands.
+func _light_up() -> void:
+	Sfx.play_from("boom_grenade", place, FLARE - Vector3(6, 8, 14), -13.0, 0.05, 1.7)
+	flare.goes_up()
+	for d in _wait:
+		d.process_mode = Node.PROCESS_MODE_INHERIT
+	you.crouched = true
+	_hint = 0.0
+
+
+func _flares(dt: float) -> void:
+	if not flare.burns():
+		return
+	flare.tick(dt)
+	var k := flare.light
+	for i in _wait.size():
+		_shapes[i].set_shader_parameter("k", k * (0.52 if (WAIT[i][1] as float) < 95.0 else 0.27))
+		_wait[i].visible = k > 0.03
+		if k > 0.02:             # (they don't move)
+			_wait[i].process_mode = Node.PROCESS_MODE_DISABLED
+	for w in watches:
+		w.far = SEE * lerpf(1.0, LIT, k)
+
+
+## Out with it, whatever is going on.
+func _dark_again() -> void:
+	flare.burns_out()
+	for i in _wait.size():
+		_shapes[i].set_shader_parameter("k", 0.0)
+		_wait[i].visible = false
+	for w in watches:
+		w.far = SEE
 
 
 func _whom() -> Array:
@@ -351,7 +465,7 @@ func _spotted(w: SoiWatch, _where: Vector3) -> void:
 	await hud.fade_out(0.35)
 	if not is_inside_tree():
 		return
-	var x := _start(at) if at > 0 else _on_top()
+	var x := _middle() if _halfway else (_start(at) if at > 0 else _on_top())
 	for o in watches:
 		# (each at the end of its round that's further off)
 		var most := 0
@@ -364,10 +478,12 @@ func _spotted(w: SoiWatch, _where: Vector3) -> void:
 	# (a little easier each time)
 	for o in watches:
 		o.dull *= 1.3
+	_dark_again()
+	flare.up = x.origin.x > FLARE_FROM         # (from before there it comes again)
 	_caught = false
 	busy = false
 	_hint = 6.0
-	reached.emit({"at": at})
+	_mark()
 	hud.goal(GOALS[at])
 	hud.fade_in(0.6)
 
@@ -394,23 +510,55 @@ func _on_top() -> Transform3D:
 func _opening() -> void:
 	busy = true
 	var l: Vector3 = place.ladder
-	sgt = RidgeMen.make(place, "sgt", {"set": "hub", "mud": 0.9})
-	sgt.position = Vector3(l.x - 1.18, place.lie(l.x - 1.18, l.z + 1.50), l.z + 1.50)
-	sgt.rotation.y = PI - 0.32
-	sgt.play_anim("walk/folded", 0.0, 2.0)
-	sgt_body = CrewBody.on_rig(sgt)
-	sgt_body.upright = true
-	rigs["sgt"] = sgt
+	_sergeant()
+	if sgt_hurt != null:
+		sgt_hurt.sits(_by_the_wall())
+	else:
+		sgt.position = Vector3(l.x - 1.18, place.lie(l.x - 1.18, l.z + 1.50), l.z + 1.50)
+		sgt.rotation.y = PI - 0.32
+		sgt.play_anim("walk/folded", 0.0, 2.0)
 	lantern = RidgeKit.lantern(place, place, 1.5, 5.5, true)
 	(lantern.node as Node3D).position = Vector3(l.x - 0.18, place.lie(l.x + 0.5, l.z) + 0.06, l.z + 0.75)
 	you.turn_to = sgt.position
-	you.look = sgt.position + Vector3.UP * 1.7
-	settle(6)
-	# (along the trench, both of them, and the ladder between them)
-	look_from(Vector3(l.x - 1.38, l.y + 1.70, l.z - 1.70), Vector3(l.x - 0.80, l.y + 1.34, l.z + 1.0), 48.0, 0.01)
-	talk([1.2, ["rook", "Who's going out to the holes?"], 0.5, ["sgt", "Nobody. Not till it's light."], ["rook", "That's four hours."], 0.4, ["sgt", "I know how long it is."], 0.9, func() -> void:
+	var lines: Array = [["rook", "Who's going out to the holes?"], 0.5, ["sgt", "Nobody. Not till it's light."], ["rook", "That's four hours."], 0.4, ["sgt", "I know how long it is."], 0.9, func() -> void:
 		you.turn_to = null
-		you.look = Vector3(l.x + 3.0, l.y + 2.6, l.z), 0.5], func() -> void: _said["ready"] = true)
+		you.look = Vector3(l.x + 3.0, l.y + 2.6, l.z), 0.5]
+	if sgt_hurt != null:
+		you.look = sgt.position + Vector3.UP * 0.9
+		you.pos = Vector3(l.x - 0.95, place.lie(l.x - 0.95, l.z - 0.42), l.z - 0.42)
+		(lantern.node as Node3D).position = Vector3(l.x - 0.40, place.lie(l.x - 0.40, l.z + 2.45), l.z + 2.45)
+		settle(6)
+		look_from(Vector3(l.x - 1.32, l.y + 1.02, l.z + 3.0), Vector3(l.x - 0.58, l.y + 0.96, l.z + 0.80), 50.0, 0.01)
+		lines = [["rook", "How's the leg?"], 0.3, ["sgt", "Still on."], 0.6] + lines
+	else:
+		you.look = sgt.position + Vector3.UP * 1.7
+		settle(6)
+		# (along the trench, both of them, and the ladder between them)
+		look_from(Vector3(l.x - 1.38, l.y + 1.70, l.z - 1.70), Vector3(l.x - 0.80, l.y + 1.34, l.z + 1.0), 48.0, 0.01)
+	talk([1.2] + lines, func() -> void: _said["ready"] = true)
+
+
+## The sergeant: on his feet, or with a dressing round his thigh.
+func _sergeant() -> void:
+	if sgt != null:
+		return
+	var hurt := String(Ridge.got("trench", "sgt", "fine")) == "hurt"
+	sgt = RidgeMen.make(place, "sgt", {"set": "loco", "gun": "dc15s", "mud": 0.9} if hurt else {"set": "hub", "mud": 0.9})
+	rigs["sgt"] = sgt
+	if hurt:
+		RidgeHurt.dressing(sgt)
+		sgt_hurt = RidgeHurt.new(sgt)
+		sgt_hurt.look_at = func() -> Vector3: return you.head_at()
+		return
+	sgt_body = CrewBody.on_rig(sgt)
+	sgt_body.upright = true
+
+
+## Where he sits: his back to the front wall, next to the ladder.
+func _by_the_wall() -> Transform3D:
+	var l: Vector3 = place.ladder
+	var x := l.x - 0.26
+	return Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(x, place.lie(x, l.z + 1.30), l.z + 1.30))
 
 
 func _climbs() -> void:
@@ -452,7 +600,11 @@ func _secs(t: float) -> void:
 
 func _part(dt: float) -> void:
 	for w in watches:
-		if not held:
+		if held:
+			continue
+		var near := _far(w.global_position) < ASLEEP
+		w.visible = near
+		if near:
 			w.tick(dt)
 	for w in _look:
 		var e: Array = _look[w]
@@ -467,8 +619,13 @@ func _part(dt: float) -> void:
 		carry.tick(dt)
 	if sgt_body != null:
 		sgt_body.gaze = you.head_at()
+	if sgt_hurt != null:
+		sgt_hurt.tick(dt)
 	_telephone(dt)
-	_rolls(dt)
+	tracks.tick(dt)
+	_flares(dt)
+	if heaves != null:
+		heaves.tick(dt)
 	_grace = maxf(0.0, _grace - dt)
 	if held or _caught:
 		return
@@ -496,6 +653,8 @@ func _far(p: Vector3) -> float:
 
 func _on_the_way() -> void:
 	var said := false
+	if not _halfway and _far(_middle().origin) < 2.2:
+		_halfway = true
 	match at:
 		0:
 			if _far(place.holes["three"]) < 2.9:
@@ -511,9 +670,20 @@ func _on_the_way() -> void:
 				said = _by_the_water()       # (straight across, and never past Hole Four)
 		2:
 			said = _by_the_water()
+			if you.pos.x > FLARE_FROM and not flare.up:
+				_light_up()
+	var who := tracks.near()
+	if who != "" and not said and not busy:
+		said = true
+		hud.prompt("E", "Check on him")
+		if _use:
+			_use = false
+			tracks.check(who)
 	if said or busy:
 		return
-	if _hint > 0.0:
+	if flare.light > 0.2 and not you.crouched:
+		hud.prompt("C", "Get low")
+	elif _hint > 0.0:
 		_hint -= get_process_delta_time()
 		hud.prompt("C", "Get low")
 		if you.crouched:
@@ -555,6 +725,7 @@ func _cut_to(p: Vector3, yaw: float) -> void:
 	hud.prompt()
 	await hud.fade_out(0.45)
 	held = true
+	_dark_again()
 	for w in watches:
 		w.visible = false
 	you.want = Vector3.ZERO
@@ -705,7 +876,8 @@ func _at_three() -> void:
 	acts.let_go("r", 0.6)
 	await _secs(0.35)
 	at = 1
-	reached.emit({"at": 1})
+	_halfway = false
+	_mark()
 	await _yours_again(_start(1))
 
 
@@ -715,8 +887,15 @@ var _ear: Variant:
 		return acts.rig if acts != null else null
 
 
+var _head: BoneAttachment3D      # his head as it's drawn, not as his clip has it
+
 func _at_his_helmet() -> Transform3D:
-	var h := acts.rig.bone_moved("head")
+	if _head == null or _head.get_parent() != acts.rig._sk:
+		_head = BoneAttachment3D.new()
+		_head.bone_name = "ValveBiped.Bip01_Head1"
+		acts.rig._sk.add_child(_head)
+	var sk: Skeleton3D = acts.rig._sk
+	var h := _head.global_transform * sk.get_bone_global_rest(sk.find_bone(_head.bone_name)).affine_inverse() * acts.rig._to_model.affine_inverse()
 	var ear := h * Vector3(-0.150, 1.640, 0.030)
 	var mouth := h * Vector3(-0.085, 1.500, 0.175)
 	var y := (ear - mouth).normalized()
@@ -752,7 +931,8 @@ func _yours_again(x: Transform3D) -> void:
 ## He stops, says who is in it, and goes on.
 func _past_four() -> void:
 	at = 2
-	reached.emit({"at": 2})
+	_halfway = false
+	_mark()
 	busy = true
 	hud.prompt()
 	you.want = Vector3.ZERO
@@ -764,7 +944,11 @@ func _past_four() -> void:
 	var side := Vector3(-d.z, 0, d.x)
 	var y := place.bare(h.x, h.z) as float
 	look_from(h * Vector3(1, 0, 1) - d * 1.9 + side * 0.9 + Vector3.UP * (y + 0.80), you.pos + Vector3.UP * 1.25, 38.0, 1.6)
-	talk([2.6, ["rook", "Bump and Snag.", {"stay": 1.6}], 1.3], func() -> void:
+	# (there's nobody in it; and then he sees which way they went)
+	var off: Array = place.TRACKS
+	talk([2.6, ["rook", "Bump and Snag.", {"stay": 1.6}], 0.9, func() -> void:
+		you.turn_to = Vector3(off[1].x, 0, off[1].y)
+		you.look = Vector3(off[1].x, place.lie(off[1].x, off[1].y), off[1].y), 1.7], func() -> void:
 		you.turn_to = null
 		back(1.3)
 		busy = false)
@@ -772,20 +956,20 @@ func _past_four() -> void:
 
 # ================================================================ by the water
 
+const CLOSER := 0.12             ## metres nearer than to lift one who lies flat
+
 func _at_five() -> void:
 	var p := _where_he_lies()
 	var s := carry.stand(p)
 	var l: TrooperRig = dead.lobe.rig
-	await _cut_to(s.origin, atan2(s.basis.z.x, s.basis.z.z))
+	await _cut_to(s.origin + s.basis.z * CLOSER, atan2(s.basis.z.x, s.basis.z.z))
 	_is_down()
 	acts.bow(20.0, 0.01)
 	acts.look(l.bone_pos("head"))
 	var f := s.basis.z.normalized()
 	var r := f.cross(Vector3.UP).normalized()
-	var shoulder := func() -> Array: return [l.bone_pos("chest") + Vector3.UP * 0.12 - f * 0.10, (f + Vector3.DOWN * 0.2).normalized(), (Vector3.DOWN + f * 0.3).normalized(), Vector3(-0.6, -0.6, -0.2), 0.4]
-	var hip := func() -> Array: return [l.bone_pos("pelvis") + Vector3.UP * 0.12 - f * 0.10, (f + Vector3.DOWN * 0.2).normalized(), (Vector3.DOWN + f * 0.3).normalized(), Vector3(0.6, -0.6, -0.2), 0.4]
-	acts.hand("r", shoulder, 0.01)
-	acts.hand("l", hip, 0.01)
+	heaves = RidgeHeave.new(acts, dead.lobe, f, _ground, _under_him())
+	heaves.grips()
 	# (across the water, low: the two of them, and him over them)
 	var w: Vector3 = place.pool()
 	look_from(Vector3(p.origin.x, w.y + 0.74, p.origin.z) + f * 2.7 + r * 0.9, Vector3(p.origin.x, w.y + 0.42, p.origin.z) - f * 0.25, 40.0, 0.01)
@@ -799,19 +983,25 @@ func _at_five() -> void:
 			_said.erase("lift")
 		await ticked
 	hud.prompt()
-	_turns_over(f)
-	acts.bow(8.0, 1.4)
+	heaves.heave()
+	acts.bow(31.0, 0.9)
+	Sfx.play_from("armour_move_1", place, p.origin, -4.0, 0.05, 0.85)
 	Sfx.play_from("water_splash_1", place, p.origin, -8.0, 0.05, 0.8)
+	Voice.grunt("rook", "effort", {"at": acts.rig, "db": -3.0})
+	heaves.landed.connect(_splashes)
+	while not heaves.over:
+		await ticked
+	await _secs(0.22)
+	heaves.hands_back()
+	acts.bow(14.0, 1.1)
 	await _secs(0.9)
-	Sfx.play_from("water_splash_2", place, p.origin, -4.0, 0.05, 0.7)
-	await _secs(1.3)
 	acts.look(l.bone_pos("head"))
-	acts.let_go("l", 0.7)
-	await _secs(1.1)
-	acts.let_go("r", 0.7)
+	await _secs(1.5)
 	acts.look(lost.bone_pos("head"))
-	await _secs(0.9)
+	await _secs(1.0)
 	# And the other one up out of it.
+	acts.let_go("r", 0.01)
+	_stands(s.origin, atan2(s.basis.z.x, s.basis.z.z))
 	_boots(false)
 	acts.play(acts.stand, 0.0, 0.0)
 	acts.bow(0.0, 0.01)
@@ -824,34 +1014,13 @@ func _at_five() -> void:
 	_goes_home()
 
 
-## Lobe goes over onto his back, beside them. f: away from the one who does it.
-func _turns_over(f: Vector3) -> void:
-	var l: TrooperRig = dead.lobe.rig
-	var hips := l.bone_pos("pelvis")
-	var along := (l.bone_pos("head") - hips).normalized()
-	# (down onto what's there, under the water or not)
-	var on := -INF
-	for k in [-0.35, 0.0, 0.3, 0.55]:
-		var q: Vector3 = hips + f * 0.74 + along * k
-		on = maxf(on, place.lie(q.x, q.z))
-	_roll = {"t": 0.0, "from": l.global_transform, "about": hips, "along": along, "to": f, "down": clampf(hips.y - 0.13 - on, 0.0, 0.42)}
-	(dead.lobe as RidgeFallen).lets_fall((along * Vector3(1, 0, 1)).normalized())
+func _splashes(at_: Vector3, speed: float) -> void:
+	Sfx.play_from("water_splash_2", place, at_, -9.0 + minf(speed, 3.0) * 2.0, 0.05, 0.7)
 
 
-func _rolls(dt: float) -> void:
-	if _roll.is_empty():
-		return
-	_roll.t = float(_roll.t) + dt / 1.7
-	var u := smoothstep(0.0, 1.0, clampf(_roll.t, 0.0, 1.0))
-	var x: Transform3D = _roll.from
-	var about: Vector3 = _roll.about
-	var out: Vector3 = _roll.to
-	var turn := Basis(_roll.along, PI * 0.94 * u * (1.0 if (_roll.along as Vector3).cross(Vector3.UP).dot(out) > 0.0 else -1.0))
-	var over := out * 0.74 * u + Vector3.UP * (0.10 * sin(PI * u) - float(_roll.down) * u)
-	dead.lobe.rig.global_transform = Transform3D(turn * x.basis, about + turn * (x.origin - about) + over)
-	(dead.lobe as RidgeFallen).falls(smoothstep(0.35, 1.0, clampf(_roll.t, 0.0, 1.0)))
-	if float(_roll.t) >= 1.0:
-		_roll = {}
+## What there is of Fives-Two for Lobe to lie on.
+func _under_him() -> Array:
+	return UNDER.map(func(e: Array) -> Array: return [lost.bone_pos(e[0]), lost.bone_pos(e[1]), e[2]])
 
 
 # ================================================================ home
@@ -866,33 +1035,28 @@ func _from_the_pool() -> void:
 	acts.rig.visible = true
 	rigs["rook"] = acts.rig
 	var s := carry.stand(_where_he_lies())
-	_turns_over(s.basis.z.normalized())
-	_roll.t = 1.0
-	_rolls(0.0)
+	await RidgeHeave.new(acts, dead.lobe, s.basis.z.normalized(), _ground, _under_him()).done_already()
 	_stands(s.origin, atan2(s.basis.z.x, s.basis.z.z))
 	_goes_home()
 
 
 func _goes_home() -> void:
 	at = 3
-	reached.emit({"at": 3})
+	_mark()
 	for w in watches:
 		w.visible = false
 		w.queue_free()
 	watches.clear()
 	_look.clear()
-	# (the way he came, the other way round)
+	# (the way he came, the other way round, and as far as Hole Four: from there on it's the same again)
 	home = PackedVector2Array()
 	var five: PackedVector2Array = (place.ways["five"] as PackedVector2Array).duplicate()
-	var four: PackedVector2Array = (place.ways["four"] as PackedVector2Array).duplicate()
 	five.reverse()
-	four.reverse()
 	home.append(five[0] + Vector2(-0.4, 1.3))
 	home.append_array(_beside(five).slice(1))
 	var h4: Vector3 = place.holes["four"]
 	home.append(Vector2(h4.x + 1.2, h4.z - 3.0))
 	home.append(Vector2(h4.x - 1.8, h4.z - 2.6))
-	home.append_array(_beside(four).slice(1))
 	_gone = 0.0
 	var d := (home[1] - home[0]).normalized()
 	_stands(Vector3(home[0].x, 0, home[0].y), atan2(d.x, d.y))
@@ -958,6 +1122,8 @@ func _carries(dt: float) -> void:
 	var walked := acts.busy()
 	acts.tick(dt)
 	carry.tick(dt)
+	if sgt_hurt != null:
+		sgt_hurt.tick(dt)
 	if walked and not acts.busy():
 		_gone += maxf(acts.gone, was)
 	_as_him()
@@ -1002,17 +1168,20 @@ func _in_sight() -> void:
 	acts.go(_rest_of(0.0))
 	_part_way = CrewPaths.length(acts.way)
 	var l: Vector3 = place.ladder
-	if sgt == null:
-		sgt = RidgeMen.make(place, "sgt", {"set": "hub", "mud": 0.9})
-		sgt_body = CrewBody.on_rig(sgt)
-		sgt_body.upright = true
-	sgt.position = Vector3(l.x - 0.52, place.lie(l.x - 0.52, l.z + 0.9), l.z + 0.9)
-	sgt.rotation.y = PI * 0.5 - 0.1
-	sgt.play_anim("gest/idle_neutral", 0.0, 1.0)
+	_sergeant()
+	var by := Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.1), Vector3(l.x - 0.52, place.lie(l.x - 0.52, l.z + 0.9), l.z + 0.9))
+	if sgt_hurt != null:
+		# (up on one leg, one hand on the ladder and the other on the wall)
+		sgt_hurt.props(by, [Vector3(l.x - 0.03, l.y + 1.22, l.z + 0.25), Vector3(0.45, 0.80, -0.40), Vector3(0.1, 0.15, -1.0), 0.7],
+			[Vector3(l.x - 0.02, l.y + 1.16, l.z + 1.32), Vector3(0.95, 0.10, 0.1), Vector3.DOWN, 0.35])
+	else:
+		sgt.transform = by
+		sgt.play_anim("gest/idle_neutral", 0.0, 1.0)
 	if lantern.is_empty():
 		lantern = RidgeKit.lantern(place, place, 1.5, 5.5, true)
 	(lantern.node as Node3D).position = Vector3(l.x - 0.18, place.lie(l.x + 0.5, l.z) + 0.06, l.z + 1.75)
 	hud.goal("")
+	hud.prompt()
 	look_from(Vector3(l.x - 1.55, l.y + 1.86, l.z + 1.75), Vector3(l.x + 4.0, l.y + 1.78, l.z - 0.35), 40.0, 0.01)
 	_said["watch"] = true
 	hud.fade_in(1.6)
@@ -1020,7 +1189,7 @@ func _in_sight() -> void:
 	tw.tween_interval(8.4)
 	tw.tween_callback(func() -> void:
 		await hud.fade_out(1.8)
-		_end({"how": "won"}))
+		_end({"how": "won", "found": tracks.found.size()}))
 
 
 func later() -> Array:

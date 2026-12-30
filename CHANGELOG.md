@@ -2,6 +2,19 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.262 (Dec 30): A longer way out
+Rook's night on Mimban's ridge, gone over from start to end.
+
+- **The three holes lie much further apart**, about 50 metres from one to the next, with a drowned wood, a sunk tank and the wreck of a gunship in between. It's darker, the fog is closer, and there are things to hear out there. Ten droids walk their rounds on the way.
+- **The last stretch to Hole Five has a flare.** It goes up while you're out in the open, and the droids stand dark against it. Get low until it has burnt out.
+- **Caught?** Once you're past half way to the next hole you start again there, not at the last one.
+- **Two men are missing from Hole Four, and they can be found.** They left the hole to warn the trench. Follow their boot prints, and Rook checks on both of them.
+- **The trench is held by two.** Only you and the sergeant are there when the droids come, in four waves. If one gets in, he's hurt: he goes down against the wall and fires on from there. He's still hurt in the scenes after that.
+- **Rook lifts Lobe off Fives-Two properly.** He takes him by the shoulders, and the body hangs, rolls and falls as a body does.
+- **Rook's arms:** the left one no longer reaches for something as he walks, and picking the handset up doesn't twist his elbow.
+- **The soup can** has a bottom.
+- **Droids have no rank any more** over their heads or in the lists, in every battle.
+
 ## v0.261 (Dec 30): New lamps, signs and buttons
 **Aboard**
 - **Lamps on pillars and walls are rows of short bars** in a dark housing screwed to the steel, with frosted glass, a tube behind it and their light on the plate around them. The long lamps under roofs, along edges and in the floor are made the same way. They were plain glowing slabs before.

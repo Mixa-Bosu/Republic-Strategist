@@ -15,6 +15,7 @@ extends SkeletonModifier3D
 ##   var r := Ragdoll.fall(rig, push, floor_at, solids)      push: metres a second
 ##   r.middle(), r.still, r.landed(at, speed)
 ##   r.follow = node    goes along the ground under him (the ring, the tag and the camera are on it)
+##   r.holds("sl", at)  somebody has him by that point and pulls it there; lets() it go
 ##   r.rest()          he stays as he lies: from here on that is his pose and no work
 ##                     any more. By itself once he is still, or when somebody has to
 ##                     do something with him now.
@@ -31,6 +32,7 @@ const CARRY := 0.42              # seconds his legs still try
 const CALM := Vector3(1.3, 3.0, 0.6)   # from when to when he may be moving less and less when he comes to rest, and how long that takes him
 const FAR := Vector2(0.9, 1.8)   # metres from where he stood: from here on he slows down, no further than that (half a metre more by a blast)
 const STEEP := 0.4               # ground that is so much higher is a wall
+const GRASP := 12.0               # metres a second, as fast as somebody who has hold of him moves him
 const MEN := 0.24                # how thick somebody is who stands beside him
 
 ## point -> [the bone it sits on, how far off it (the rig's space, standing
@@ -88,6 +90,8 @@ var _thin := 1.0                 # how thick he is against a man
 var _size := 1.0                 # (a general is drawn bigger)
 var follow: Node3D = null        ## goes along the ground under his hips
 var slides_off := false          ## he doesn't stay hanging over a crate or a wall: somebody has to be able to help him
+var leans := 0.0                 ## which knee goes first, 1 his left, -1 his right (0: as it comes)
+var lies_on: Array = []          ## who lies there already: [[from, to, how thick], ..], thick lines he comes to lie on or beside (the world)
 var into: Node3D = null          ## where what he drops lands (else: whatever he stands in)
 var dropped: Array[Node3D] = []  ## ... and that is it
 var _solid: Solid = null         # a battlefield's walls and rocks
@@ -147,6 +151,7 @@ var _neck := Vector3.UP          # from his neck to the middle of his head, then
 var _shown: Array = []           # what he had in his hands before
 var _heard := 0
 var _others: Array = []
+var _hands := {}                 # point -> where somebody who has hold of it pulls it (the world)
 
 
 ## He falls, from the way he is now. push: what hits him (metres a second).
@@ -205,6 +210,44 @@ func stands(at: Vector3, tall: float) -> void:
 ## He stays about where he fell (a tile, for whoever has to get to him).
 func keeps_near() -> void:
 	_leash = true
+
+
+## Somebody has him by one of his points (a key of POINTS), and that is where he
+## pulls it. The rest of him hangs from there.
+func holds(k: String, at: Vector3) -> void:
+	_hands[k] = at
+	still = false
+	_calm = -1.0
+	secs = minf(secs, 0.9)
+	if _rests:                   # (he lay there already)
+		_rests = false
+		_was.clear()
+		active = true
+
+
+## ... and lets go of him. shove: how fast he goes on from there (metres a second), his legs less.
+func lets(shove := Vector3.ZERO) -> void:
+	_hands.clear()
+	for k: String in _id:
+		_q[_id[k]] = _p[_id[k]] - shove * STEP * (0.5 if k in ["kl", "kr", "al", "ar", "tl", "tr"] else 1.0)
+
+
+## Where one of his points is (a key of POINTS).
+func point(k: String) -> Vector3:
+	return _p[_id[k]] if _id.has(k) and not _p.is_empty() else rig.global_position
+
+
+## All of it now: what is left of his fall, that many seconds at most.
+func hurry(most := 4.0) -> void:
+	var n := 0
+	while _seen == 2 and not still and n < int(most / STEP):
+		if n % 4 == 0:
+			_looks()
+		secs += STEP
+		_step()
+		n += 1
+	if _seen == 2:
+		_pose(get_skeleton())
 
 
 ## There is no floor any more: a bridge that goes down under him.
@@ -341,7 +384,7 @@ func rest() -> void:
 ## From here on nobody holds him up.
 func _let_go(sk: Skeleton3D, dt: float) -> void:
 	_p = _read(sk)
-	var side := 1.0 if randf() < 0.5 else -1.0
+	var side := leans if leans != 0.0 else (1.0 if randf() < 0.5 else -1.0)
 	for k: String in _id:
 		var i: int = _id[k]
 		var v := ((_p[i] - _q[i]) / dt).limit_length(6.0)
@@ -425,6 +468,12 @@ func _step() -> void:
 			_calm = 0.0
 		_was = _p.duplicate()
 	for k in ROUNDS:
+		for h: String in _hands:
+			# (he goes where he is pulled, but isn't thrown there)
+			var i: int = _id[h]
+			var by := (((_hands[h] as Vector3) - _p[i]) * 0.5).limit_length(GRASP * STEP / ROUNDS)
+			_p[i] += by
+			_q[i] += by
 		_joints(1.0 if k > 0 else 0.8)
 		_meets(k == ROUNDS - 1)
 		if _solid != null and _near and (k == 3 or k == ROUNDS - 1):
@@ -573,6 +622,12 @@ func _meets(last: bool) -> void:
 			var l := d.length()
 			if l < MEN + r and l > 0.01:
 				_out_of(i, d / l, minf(MEN + r - l, 0.03))
+		for e: Array in ([] if not _hands.is_empty() and i <= HD else lies_on):     # (whoever has hold of him lifts his back clear)
+			var d := _p[i] - Geometry3D.get_closest_point_to_segment(_p[i], e[0], e[1])
+			var l := d.length()
+			var thick := float(e[2]) + r
+			if l < thick and l > 0.001:
+				_out_of(i, d / l, minf(thick - l, 0.02))
 		for b in _solids:
 			var q: Vector3 = b.inv * _p[i]
 			var h: Vector3 = b.half + Vector3.ONE * r

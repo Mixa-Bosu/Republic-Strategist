@@ -500,17 +500,17 @@ func _after_work() -> void:
 		if not is_inside_tree():
 			return
 	you.reach("r", you._on_handle, 0.02)
-	you.reach("l", you._free_arm, 0.4)
+	you.let_hand("l")
 
 
 # ================================================================ Bump, out for a walk
 
-## Where he is until you come: past the fourth stake, looking at something that
+## Where he is until you come: at the third stake from his hole, looking at something that
 ## isn't there.
 func _bump_out() -> void:
 	var way: PackedVector2Array = place.ways["four"]
 	var r := RidgeMen.make(place, "bump", {"helmet": false, "mud": 0.8})
-	r.position = Vector3(way[3].x + 0.7, place.lie(way[3].x + 0.7, way[3].y + 0.4), way[3].y + 0.4)
+	r.position = Vector3(way[-3].x + 0.7, place.lie(way[-3].x + 0.7, way[-3].y + 0.4), way[-3].y + 0.4)
 	r.rotation.y = PI * 0.5
 	rigs["bump"] = r
 	bump = VetFieldsMan.new(r, func(p: Vector2) -> float: return place.lie(p.x, p.y))
@@ -580,7 +580,7 @@ func _collide(d: Vector2) -> void:
 			bump.pace = 1.9
 			bump.look(Vector3.INF)
 			var way: PackedVector2Array = place.ways["four"]
-			bump.go([way[4] + Vector2(0.5, -0.6), Vector2(h.x - 1.30, h.z - 0.9)], PI * 0.5)
+			bump.go([way[-2] + Vector2(0.5, -0.6), Vector2(h.x - 1.30, h.z - 0.9)], PI * 0.5)
 			_met_bump = 3
 			_wait_for_drop())
 

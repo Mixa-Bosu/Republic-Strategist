@@ -1,12 +1,14 @@
 class_name RidgeTrenchMan
 extends SoiMan
 ## A man in our trench while they come over the back of it (RidgeTrench): Rook,
-## whom you play, and the ones with him. He runs with his DC-15S in both hands,
+## whom you play, and the sergeant with him. He runs with his DC-15S in both hands,
 ## goes any way he likes with it at his shoulder, and gets down behind the lip
 ## and up again to fire over it.
 ##
 ##   man.want = ..; man.aiming = true; man.aim_to = point; man.low = ..; man.tick(dt)
 ##   if man.ready(): man.shot()
+
+enum {HURT = 30}                 ## he's down by the wall: RidgeHurt has him
 
 const AIM_RUN := 3.0             ## metres a second with it up
 const AIM_LOW := 1.7
@@ -30,11 +32,24 @@ func setup(r: TrooperRig, p: LivePlace, s: VetDashSolids, at_: Transform3D) -> V
 
 
 func tick(dt: float) -> void:
+	if mode == HURT:
+		return
 	if mode == FREE:
 		crouched = down and not aiming
 	super(dt)
 	if not _falls.is_empty():
 		_rifle_falls(dt)
+
+
+## He is RidgeHurt's from here on.
+func sits() -> void:
+	_go(HURT)
+	rig.drive("")
+	if rig.body != null:
+		rig.body.aim_at = null
+		rig.body.look_at = null
+	aiming = false
+	down = false
 
 
 ## He goes down, and his rifle beside him. (A doll lets go of what a GunHold
@@ -141,4 +156,4 @@ func _free(dt: float) -> void:
 func struck(from: Vector3, way: Vector3, kindly := 0.0) -> float:
 	if mode == DEAD:
 		return -1.0
-	return HubWalk.ray_cylinder(from, way, pos, 0.24 + kindly, lerpf(1.84, 1.24, _k))
+	return HubWalk.ray_cylinder(from, way, pos, 0.24 + kindly, lerpf(1.84, 1.24, _k) if mode != HURT else 0.98)

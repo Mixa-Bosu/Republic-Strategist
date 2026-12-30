@@ -98,12 +98,12 @@ func _top(p: Vector2) -> float:
 	return lerpf(lerpf(_tops[o], _tops[o + 1], u - i), lerpf(_tops[o + WIDE.x], _tops[o + WIDE.x + 1], u - i), v - j)
 
 
-## One more lantern, a small one, on a nail in the wall where it's darkest (that
-## is where somebody goes down). And Three's lamp, so that one sees from
-## anywhere in the trench that it's lit.
+## One more lantern, a small one, on a nail in the wall by the ladder: without
+## it one wouldn't see the sergeant there. And Three's lamp, so that one sees
+## from anywhere in the trench that it's lit.
 func _lights() -> void:
-	var y: float = place.bare(-28.95, -7.2) - Trenches.DEEP
-	var at := Vector3(-29.03, y + 1.06, -7.2)
+	var y: float = place.bare(-28.95, -5.1) - Trenches.DEEP
+	var at := Vector3(-29.03, y + 1.06, -5.1)
 	RidgeKit.lantern(place, self, 0.7, 4.6, false).node.position = at
 	place.rod(at + Vector3(-0.02, 0.0, 0), at + Vector3(0.14, 0.03, 0), 0.006, LiveSet.worn(Color("3a3836"), 0.5, 0.8, 0.5, 0.5, 0.0), self)
 	var lamp: RidgeKit.Lamp = place.radio.lamps[0]
@@ -372,7 +372,8 @@ func _earth() -> void:
 class Phone extends Node3D:
 	const EAR := Vector3(0.150, 1.655, 0.030)        ## on his model, the left side of his helmet
 	const MOUTH := Vector3(0.095, 1.525, 0.150)
-	const TAKES := 0.34
+	const TAKES := 0.42
+	const LIFTS := 0.62
 
 	var node: Node3D
 	var cradle := Transform3D.IDENTITY
@@ -457,10 +458,14 @@ class Phone extends Node3D:
 		z = (z - y * z.dot(y)).normalized()
 		return Transform3D(Basis(y.cross(z), y, z), (ear + mouth) * 0.5)
 
+	## How much of the way it is up to his ear.
+	func up() -> float:
+		if man == null:
+			return 0.0
+		return TrooperRig.ease(secs, TAKES, TAKES + LIFTS) * (1.0 - TrooperRig.ease(off, 0.0, LIFTS) if off >= 0.0 else 1.0)
+
 	func _now() -> Transform3D:
-		var k := TrooperRig.ease(secs, TAKES, TAKES + 0.48)
-		if off >= 0.0:
-			k *= 1.0 - TrooperRig.ease(off, 0.0, 0.5)
+		var k := up()
 		var a := rest
 		var b := _at_helmet()
 		var x := a.interpolate_with(b, k)
@@ -473,10 +478,11 @@ class Phone extends Node3D:
 			return _was._out(_held)
 		var x := _now()
 		var z := x.basis.z.normalized()
-		var fingers := x.basis.x.normalized()
-		if fingers.dot(Vector3.UP + man.fore() * 0.7) < 0.0:
-			fingers = -fingers
-		var h := [x.origin + z * 0.030, fingers, -z, 0.62, (-man.right() * 0.75 + Vector3.DOWN).normalized()]
+		var palm := x.origin + z * 0.027 - x.basis.y.normalized() * 0.012
+		# (the bar the same way in his hand from the cradle to his ear, and his thumb at the ear of it)
+		var elbow := man.pos + Vector3.UP * 1.12 - man.right() * 0.32 + man.fore() * 0.12
+		var fingers := RidgeRadioMan.round_it(Basis(-x.basis.x, x.basis.y, z), palm - elbow)
+		var h := [palm, fingers, -z, 0.62, (-man.right() * 0.8 + Vector3.DOWN + man.fore() * 0.2).normalized()]
 		_was = man
 		_held = man._in(h)
 		return h
@@ -486,7 +492,7 @@ class Phone extends Node3D:
 			secs += dt
 			if off >= 0.0:
 				off += dt
-				if off > 0.52:
+				if off > LIFTS + 0.02:
 					man.let_hand("l", 0.3)
 					man = null
 					rest = cradle
