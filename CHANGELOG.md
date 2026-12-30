@@ -2,6 +2,9 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.262.1 (Dec 30): Health bars over all your men again
+- **Every man of yours has his health bar over his head again** in ground battles, hurt or not. It goes dimmer once he has used his turn.
+
 ## v0.262 (Dec 30): A longer way out
 Rook's night on Mimban's ridge, gone over from start to end.
 
