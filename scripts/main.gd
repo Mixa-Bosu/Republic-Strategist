@@ -2590,7 +2590,7 @@ func _start_relief(army_id: int, from := -1, squad_name := "") -> void:
 		room.toast(Contacts.problem(a))
 		return
 	var f: Dictionary = Beside.row(reg) if job.is_empty() else job
-	var mine: Array = battle.relief_pool(reg, party.army, party.squad, job).filter(func(p): return int(p.army) != -3 or Cast.safe(p.t))   # (theirs are down there already)
+	var mine: Array = battle.relief_pool(reg, party.army, party.squad, job).filter(func(p): return int(p.army) != -3 or Cast.stays(p.t))   # (theirs are down there already)
 	var sky := FieldAir.force
 	if f.get("storm", false):
 		FieldAir.force = "storm"         # (the ride down sees it too: until the fight has read it)

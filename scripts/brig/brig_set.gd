@@ -91,7 +91,7 @@ func _marks() -> void:
 ## The men on duty, or the two of the Coruscant Guard who stand in for them.
 func _guard() -> void:
 	var stops := BrigRoom._stops(self, _two)
-	var men := Brig.roster().filter(func(t): return not t.get("wounded", false) and not Cast.safe(t))
+	var men := Brig.roster().filter(func(t): return not t.get("wounded", false) and not Cast.stays(t))
 	for i in POSTS.size():
 		var r: TrooperRig
 		if i < men.size():

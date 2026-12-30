@@ -74,7 +74,7 @@ static func told() -> bool:
 # ================================================================ who comes
 
 ## Everybody of yours aboard who is fit for it, senior first. Nobody the story
-## can't do without goes down with you (Cast.safe: they have a station), and
+## can't do without goes down with you (Cast.stays: they have a station), and
 ## nobody who guards the brig.
 static func free_men() -> Array:
 	var out := []
@@ -85,7 +85,7 @@ static func free_men() -> Array:
 			if Brig.guards(sq):
 				continue
 			for t in sq.troopers:
-				if t.get("droid", false) or t.get("hero", false) or t.get("wounded", false) or Cast.safe(t):
+				if t.get("droid", false) or t.get("hero", false) or t.get("wounded", false) or Cast.stays(t):
 					continue
 				if String(t.get("cast", "")) in THREE:
 					continue

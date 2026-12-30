@@ -2,6 +2,9 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.257.1 (Dec 30): Captain Uro can't be killed
+- **Captain Uro is only ever knocked out,** in every campaign. Once he was back aboard he could be killed like the others. He still goes on missions.
+
 ## v0.257 (Dec 30): Nobody waits for his story
 - **Bell, Marker, Halves, Dumpling, Finch, Starrs, Looker, Crowe and Plasma can be killed from the first boarding on,** like Soi since v0.254. Until now they were only knocked out while they had a handbook to give or a part of the story to come.
 - **Six men can't be killed:** Minks, Rook, Hunker, Vale, Chime and Cider. In a campaign from before v0.164 Captain Uro can't either, until he has introduced you to the other regiments.

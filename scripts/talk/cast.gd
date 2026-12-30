@@ -16,7 +16,8 @@ extends RefCounted
 ## in ALONG. "CK" = hub and missions; if he dies he leaves the hub and his story
 ## stays unfinished, and somebody else says what the others' stories need from
 ## him (Pods.stand_in, Handbooks._from_lockers). "N" = no story of his own, can
-## go on missions. tag() is the one to ask: Captain Uro changes his.
+## go on missions. tag() is the one to ask: Captain Uro changes his. "safe" = goes
+## on missions like a "CK", and still nothing kills him.
 
 const CAST := {
 	"minks": {"tag": "C", "name": "Commander Minks", "rank": "commander", "role": "77th Expeditionary Fleet CO",
@@ -147,7 +148,7 @@ const BUNK := {
 	# Minks commands the 77th. He introduces you to the other regiments. Until
 	# you've met them all he is a [C] and only comes on the missions in ALONG;
 	# from then on he's a [CK] on your roster (Beside.uro_joins).
-	"uro": {"tag": "CK", "name": "Captain Uro", "rank": "captain", "role": "Dawnbreaker Company CO, 2IC",
+	"uro": {"tag": "CK", "safe": true, "name": "Captain Uro", "rank": "captain", "role": "Dawnbreaker Company CO, 2IC",
 		"col": "d64545", "kit": "77_trooper", "paint": "uro",
 		"body": {"kama": true, "visor": true, "comms": true, "plate": true, "antenna": true, "hair": "hair2_reference", "face": "fhair_stache"}},
 	# Later joiners: Vulpes is Pte Halves, Husk Pte Dumpling.
@@ -403,8 +404,13 @@ static func tag(id: String) -> String:
 	return "C" if t == "CK" and Beside.needs(id) else t
 
 
-## Is he a [C]? Nothing in the game may kill one.
+## Is he one of those nothing in the game may kill? (every [C], and Captain Uro)
 static func safe(t: Dictionary) -> bool:
+	return stays(t) or bool(info(String(t.get("cast", ""))).get("safe", false))
+
+
+## Is he a [C], who stays aboard but for the missions in ALONG?
+static func stays(t: Dictionary) -> bool:
 	return tag(String(t.get("cast", ""))) == "C"
 
 

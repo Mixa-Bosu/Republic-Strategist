@@ -2464,7 +2464,7 @@ const KIA_LOST := 0.35
 ## A clone killed in a ground fight (Downed.book): off his squad and onto the
 ## memorial.
 func bled_out(t: Dictionary, planet_id: String) -> void:
-	if Cast.safe(t):   # (nothing kills a [C])
+	if Cast.safe(t):
 		t.wounded = true
 		return
 	for a in armies:
