@@ -587,7 +587,7 @@ func _seat(t: Dictionary, px: int) -> Control:
 	var seat := PanelContainer.new()
 	seat.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.BLUE_DEEP, 0.45), UITheme.ACCENT if hurt else UITheme.BLUE, 8, 2))
 	seat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	seat.tooltip_text = String(t.name) + (", wounded" if hurt else "")
+	seat.tooltip_text = String(t.name) + (", wounded" if hurt else (", " + Works.words(t).to_lower() if Works.busy(t) else ""))
 	seat.add_child(HoloHeads.bust(t, px, HoloHeads.HURT if hurt else HoloHeads.BLUE))
 	TeamStats.scar_on(seat, t)
 	return seat
@@ -1143,6 +1143,9 @@ func _squad(owner: Dictionary, sq: Dictionary, targets: Array, aboard: bool) -> 
 	var extra := "" if aboard else "on %s" % owner.name if owner.has("ship") else "in the garrison"
 	if hurt > 0:
 		extra += ("%s%d wounded" % [", " if extra != "" else "", hurt])
+	var work: int = sq.troopers.filter(Works.busy).size()
+	if work > 0:
+		extra += "%sat work: %d" % [", " if extra != "" else "", work]
 	var e := UITheme.label(extra, 15, UITheme.ACCENT if hurt > 0 else UITheme.MUTED)
 	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(e)

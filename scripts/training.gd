@@ -126,6 +126,8 @@ static func start(t: Dictionary, cls: String) -> String:
 		return "Class set by the tracker"
 	if Brig.leave_problem(t) != "":
 		return Brig.leave_problem(t)
+	if Works.busy(t):
+		return Works.words(t)
 	if not cls in open_to(t):
 		return Handbooks.hint(cls) if not Handbooks.known(cls) else "Not available for this clone"
 	var now := Game._now()

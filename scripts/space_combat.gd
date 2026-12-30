@@ -3240,10 +3240,13 @@ func _admiral_fate(b: Dictionary, won: bool, result: Dictionary) -> void:
 		# the bridge before the escape pods are away.
 		f.admiral_aboard = true
 		result.lines.append("%s is still aboard the flagship. Board before the pods launch." % adm.name)
-	elif f.get("crippled", false) and won:
+	elif f.get("crippled", false) and won and (adm.droid or Brig.built()):
 		var what := "Memory core recovered" if adm.droid else "Taken alive"
 		result.lines.append("%s: %s captured on the flagship. +%d credits." % [what, adm.name, Admirals.CAPTURE_BOUNTY])
 		g.admiral_fate(adm.id, "captured", b, _won_how(b))
+	elif f.get("crippled", false) and won:
+		result.lines.append("%s escaped by pod. %s" % [adm.name, Brig.problem()])
+		g.admiral_fate(adm.id, "fled", b, _won_how(b))
 	elif f.get("escaped", false) or b.get("goals", {}).get("flag_fled", false):
 		result.lines.append("%s escaped with the flagship" % adm.name)
 		g.admiral_fate(adm.id, "fled", b, _won_how(b) if won else "")

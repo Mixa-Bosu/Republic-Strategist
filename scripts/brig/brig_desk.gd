@@ -111,7 +111,7 @@ func here() -> bool:
 
 ## Does its door open for you?
 static func opens() -> bool:
-	return Brig.lent() or not Brig.squad().is_empty() or not Brig.held().is_empty() or not Brig.cores().is_empty()
+	return Brig.built() and (Brig.lent() or not Brig.squad().is_empty() or not Brig.held().is_empty() or not Brig.cores().is_empty())
 
 
 # ---------------------------------------------------------------- as time goes by
@@ -482,6 +482,8 @@ func aim(o: Vector3, d: Vector3, best: float, was: String) -> String:
 		best = DESK_REACH
 	var from := o - _base()
 	var out := ""
+	if not here() and not Brig.built():
+		return ""
 	if not here():
 		# The board by the door, or the door itself while it's shut to you.
 		var at := Vector3(BrigRoom.DOOR_X, 0, ShipDecks.HG_BACK - 0.3)

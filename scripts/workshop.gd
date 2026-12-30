@@ -130,6 +130,8 @@ func research_problem(node_id: String) -> String:
 	for need in n.needs:
 		if not is_done(need):
 			return "Needs %s first." % Research.NODES[need].name
+	if String(n.get("perk", "")) == "brig_floor" and not Brig.built():
+		return "Needs the brig first."
 	var want: int = Research.STATIONS_FOR_TIER[int(n.tier)]
 	if stations() < want:
 		return "%s: needs %d Research Station%s (you have %d)" % [

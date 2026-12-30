@@ -11,6 +11,8 @@ extends RefCounted
 ## A plain line that names a man who is missing (Pods) waits by itself until he
 ## is back. A line ABOUT the missing says so: "missing:finch".
 
+static var _table: RegEx
+
 ## The steps of the opening, in order (Prologue).
 const STEPS := ["rescue", "setup", "sabotage", "outpost", "foothold", "runner", "skies", "space", "board", "noticed", "dig_in", "defend", "free"]
 
@@ -79,6 +81,8 @@ static func _is(what: String) -> bool:
 		"won":            # a win they're still talking about
 			var f := Game.last_fight()
 			return not f.is_empty() and bool(f.won)
+		"mess", "range", "brig":   # that room is there, and in one piece
+			return Works.open(what)
 		"hurt":           # somebody's wounded
 			return Game.armies.any(func(a): return a.faction == Game.REPUBLIC and a.get("squads", []).any(func(s): return s.troopers.any(func(t): return t.get("wounded", false))))
 	push_error("SoFar: nothing is called \"%s\"" % what)
@@ -102,9 +106,17 @@ static func open(lines: Array) -> Array:
 	return out
 
 
-## Does it leave the dead and the missing out of it? (a line, or an exchange of them)
+## Does it leave the dead and the missing out of it, and the cook's stew while
+## there's no mess hall? (a line, or an exchange of them)
 static func fits(say: Variant) -> bool:
-	return not (say if say is Array else [say]).any(func(x): return Pods.names_gone(String(x)))
+	return not (say if say is Array else [say]).any(func(x): return Pods.names_gone(String(x))) and not (Works.closed("mess") and at_table(say))
+
+
+## Is it about the mess hall, or what's served there?
+static func at_table(say: Variant) -> bool:
+	if _table == null:
+		_table = RegEx.create_from_string("(?i)\\b(mess|stew|soup)\\b")
+	return (say if say is Array else [say]).any(func(x): return _table.search(String(x)) != null)
 
 
 ## Is this gate about one man being dead, missing or back? Then it may name him.

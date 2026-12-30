@@ -273,7 +273,7 @@ static func pick() -> void:
 			continue
 		for sq in a.squads:
 			if not Brig.guards(sq):
-				men.append_array(sq.troopers.filter(func(t): return not t.get("wounded", false) and String(t.get("cast", "")) != "rook"))
+				men.append_array(sq.troopers.filter(func(t): return Works.fit(t) and String(t.get("cast", "")) != "rook"))
 	men.sort_custom(TeamSize.before)
 	men = men.slice(0, 9)
 	while men.size() < 9:

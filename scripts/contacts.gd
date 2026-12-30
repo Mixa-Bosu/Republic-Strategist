@@ -641,7 +641,7 @@ static func lendable(j := {}) -> Array:
 			if Brig.guards(sq):
 				continue
 			for t in sq.troopers:
-				if t.get("wounded", false) or t.get("in_infirmary", false) or t.get("hero", false) or t.has("learn") \
+				if not Works.fit(t) or t.get("in_infirmary", false) or t.get("hero", false) or t.has("learn") \
 						or String(t.get("cast", "")) != "" or int(t.get("uid", 0)) in fly:
 					continue
 				all.append({"t": t, "army": a, "squad": sq})

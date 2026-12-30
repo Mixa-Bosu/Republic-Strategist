@@ -234,7 +234,7 @@ static func _friend_waits(id: String, need: int) -> String:
 	if Cast.close_enough(id, need):
 		return ""
 	var left := questions(id)
-	return "Friendship needed: %d. Now: %d\n%s" % [need, Game.rel(id), "New questions to ask: %d (+1 each)" % left if left > 0 else "Dinner in the mess, kind answers: friendship goes up"]
+	return "Friendship needed: %d. Now: %d\n%s" % [need, Game.rel(id), "New questions to ask: %d (+1 each)" % left if left > 0 else ("Dinner in the mess, kind answers" if Works.open("mess") else "Kind answers") + ": friendship goes up"]
 
 
 ## How many of his questions you haven't asked yet (each is +1 the first time).

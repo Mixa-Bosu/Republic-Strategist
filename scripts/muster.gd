@@ -281,7 +281,7 @@ static func seats(pid: String, kinds: Array) -> int:
 ## waves the others aboard, whoever he is), then the rest, most senior first.
 ## The wounded stay aboard: if its leader is one of them, the next man leads.
 static func riders(sq: Dictionary) -> Array:
-	var men: Array = (sq.troopers as Array).filter(func(t): return not t.get("wounded", false))
+	var men: Array = (sq.troopers as Array).filter(func(t): return Works.fit(t))
 	men.sort_custom(TeamSize.before)
 	# (As many as there's room for: the rest of a bigger one wait aboard.)
 	men = men.slice(0, room())

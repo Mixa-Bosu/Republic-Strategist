@@ -1240,7 +1240,7 @@ func _fill_landing(pid: String) -> void:
 		for sq in a.squads:
 			var fit := 0
 			for t in sq.troopers:
-				if not t.get("wounded", false):
+				if Works.fit(t):
 					fit += 1
 			if fit == 0 or Brig.guards(sq):
 				continue

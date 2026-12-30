@@ -109,27 +109,28 @@ func open(id := "") -> bool:
 	var tr: Dictionary = Admirals.TRAITS[adm.trait]
 	var ransom: int = Admirals.RANSOM_DROID if adm.droid else Admirals.RANSOM
 	_set_speaker()
-	_sub.text = "Prisoner: %s  ·  %s  ·  %s%s" % [adm.name, adm.who, tr.name, ("  ·  In the brig: %d more" % (list.size() - 1)) if list.size() > 1 else ""]
+	_sub.text = "Prisoner: %s  ·  %s  ·  %s%s" % [adm.name, adm.who, tr.name, ("  ·  %s: %d more" % ["In the brig" if Brig.built() else "Aboard", list.size() - 1]) if list.size() > 1 else ""]
 	var line := ""
+	var ours := "in our brig" if Brig.built() else "aboard"
 	if _speaker == "rook":
 		if adm.droid:
 			line = "We pulled %s's memory core out of the wreck, sir. Intelligence can strip it for everything it knows about their worlds. Or the Hutts' slicers will pay %d credits for it and sell it straight back to the Separatists. Your call. You know mine." % [adm.short, ransom]
 		else:
 			line = "%s is in the brig, sir. Intelligence will get everything about their worlds out of this one. Or the Hutts will broker a ransom: %d credits, and we get to fight the same admiral twice. Your call. You know mine." % [adm.short, ransom]
 	elif _speaker == "minks":
-		line = "Sir, %s is in our brig. Republic Intelligence has asked for %s. The Hutts have sent word too: they'll pay %d credits to broker a ransom. It's your decision." % [
-			adm.name, "the memory core" if adm.droid else "the prisoner", ransom]
+		line = "Sir, %s is %s. Republic Intelligence has asked for %s. The Hutts have sent word too: they'll pay %d credits to broker a ransom. It's your decision." % [
+			adm.name, ours, "the memory core" if adm.droid else "the prisoner", ransom]
 	else:
-		line = "%s is in the brig, Commander. Republic Intelligence wants %s. The Hutts will pay %d credits to broker a ransom." % [
-			adm.name, "the memory core" if adm.droid else "the prisoner", ransom]
+		line = "%s is %s, Commander. Republic Intelligence wants %s. The Hutts will pay %d credits to broker a ransom." % [
+			adm.name, ours, "the memory core" if adm.droid else "the prisoner", ransom]
 	_say(line)
 	_opts = [
 		{"text": "\"Hand %s to Republic Intelligence.\"" % ("it" if adm.droid else "them"),
 			"sub": "Intel: %s. Admiral: gone for good." % _gives(adm.droid), "act": "intel"},
 		{"text": "\"Let the Hutts have %s.\"  +%d credits" % ["it" if adm.droid else "them", ransom],
 			"sub": "Credits now. Admiral: returns, with a counter to your tactics.%s" % (" Tracking tag: on the map." if Brig.has("tag") else ""), "act": "ransom"},
-		{"text": "\"Leave %s in the brig for now.\"" % ("it" if adm.droid else "them"),
-			"sub": "Later: brig, evidence boxes" if adm.droid else "Later: brig, at the cell", "act": "later"},
+		{"text": "\"Leave %s%s for now.\"" % ["it" if adm.droid else "them", " in the brig" if Brig.built() else ""],
+			"sub": "Later: comlink" if not Brig.built() else "Later: brig, evidence boxes" if adm.droid else "Later: brig, at the cell", "act": "later"},
 	]
 	_pick = 0
 	_build_opts()

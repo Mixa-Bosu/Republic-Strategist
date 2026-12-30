@@ -175,7 +175,7 @@ func _fresh(here: String) -> Array:
 	var told: Dictionary = Game.story.get("told", {})
 	var hot := []
 	for c in CrewChats.all():
-		if c.get("when", "") in tags and SoFar.has(c.get("after", "")) and Game.turn - int(told.get(c.id, -100)) > TOLD:
+		if c.get("when", "") in tags and SoFar.has(c.get("after", "")) and _room_for(c) and Game.turn - int(told.get(c.id, -100)) > TOLD:
 			var now := fill_in(c)
 			if not now.is_empty() and _names_known(now):
 				hot.append(now)
@@ -184,7 +184,7 @@ func _fresh(here: String) -> Array:
 	var by := hot.filter(func(c): return c.room in ["any", here])
 	if not by.is_empty() and randf() < 0.75:
 		return by
-	var fit := CrewChats.all().filter(func(c): return not c.has("when") and SoFar.has(c.get("after", ""))).map(func(c): return fill_in(c)).filter(func(c): return not c.is_empty() and _names_known(c))
+	var fit := CrewChats.all().filter(func(c): return not c.has("when") and SoFar.has(c.get("after", "")) and _room_for(c)).map(func(c): return fill_in(c)).filter(func(c): return not c.is_empty() and _names_known(c))
 	if fit.is_empty():
 		return hot
 	var least := {}   # room -> how often you've heard the ones for there
@@ -297,6 +297,11 @@ func _able(id: String, c: Dictionary) -> bool:
 	if room._brig != null and room._brig.guides(id):
 		return false      # (he's showing you round)
 	return _here(id) or (c.get("hurt", "") == id and crew.patient() == id)
+
+
+## Not at the tables, nor about them, while the mess hall is in pieces.
+static func _room_for(c: Dictionary) -> bool:
+	return Works.open("mess") or not (c.room == "mess" or SoFar.at_table(c.say))
 
 
 ## Nobody says a name before you know it.

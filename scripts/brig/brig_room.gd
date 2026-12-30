@@ -106,7 +106,11 @@ static func tally(b: DotBoard, guards: int, held: int) -> void:
 
 ## Armour round the door, its lamps and its status board. info gets brig_front:
 ## the paint of its lamps and the board (tally).
-static func front(root: Node3D, info: Dictionary) -> void:
+static func front(bay: Node3D, info: Dictionary) -> void:
+	var root := Node3D.new()
+	root.name = "BrigWhole"
+	bay.add_child(root)
+	info.brig_whole = root               # (not there until it's built: WorksSite)
 	var z := ShipDecks.HG_BACK - 0.16
 	var h := RangeKit.Heap.new([])
 	var x := Transform3D(Basis.IDENTITY, Vector3(DOOR_X, 0, z))

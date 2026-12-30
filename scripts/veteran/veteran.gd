@@ -150,7 +150,7 @@ static func groups() -> Array:
 				var id := String(t.get("cast", ""))
 				if is_same(t, flies):
 					out.flying.append(t)
-				elif id != "" and not id in FREE or Brig.guards(sq) and not t.get("wounded", false):
+				elif id != "" and not id in FREE or (Brig.guards(sq) or Works.busy(t)) and not t.get("wounded", false):
 					out.aboard.append(t)
 				elif t.get("wounded", false):
 					out.med.append(t)
@@ -183,7 +183,7 @@ static func pilot() -> Dictionary:
 	for t in all:
 		if want != 0 and int(t.get("uid", 0)) == want:
 			return t
-	var fit := all.filter(func(t): return not t.get("wounded", false))
+	var fit := all.filter(Works.fit)
 	var here := fit.filter(func(t): return not Aboard.off(Aboard.id_of(t)))
 	return (here + fit + all)[0]
 
@@ -199,6 +199,8 @@ static func pick_problem(picked: Array) -> String:
 		return "Pilots: 0. Train one."
 	if p.get("wounded", false):
 		return "Pilot in the med bay: %s" % String(p.name)
+	if Works.busy(p):
+		return "%s: %s" % [p.name, Works.words(p).to_lower()]
 	if Aboard.off(Aboard.id_of(p)):
 		return "Pilot away: %s (%s)" % [p.name, Aboard.where(Aboard.id_of(p))]
 	if groups()[0].men.size() < 2:

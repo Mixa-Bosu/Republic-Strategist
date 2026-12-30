@@ -408,7 +408,7 @@ const CHATS := [
 		"cut": ["chime|Sir! The 38th want to know how many legs we've got.", "hunker|I said to count Stew."],
 		"you": [["\"All of them.\"", ["chime|\"All... of... them.\" Sent, sir.", "hunker|That'll cheer them up."], 1], ["\"Has their commander said anything?\"", ["chime|Just \"Good\", sir. Then \"Good\" again. I think he pressed it twice."], 1]],
 		"again": "chime|Still an hour apart, sir. You could set a clock by them."},
-	{"id": "tidy_hand", "after": "renn !renn_caught", "room": "lock", "say": ["minks|You've been cleaning that for an hour.", "rook|He signed for the Commander like a parcel.", "minks|I know.", "rook|He joined the letters up. He put a little line under it.", "minks|I know. I saw it.", "rook|I just want a word with him.", "minks|One word?", "rook|...I'm still picking it."],
+	{"id": "tidy_hand", "after": "renn !renn_caught brig", "room": "lock", "say": ["minks|You've been cleaning that for an hour.", "rook|He signed for the Commander like a parcel.", "minks|I know.", "rook|He joined the letters up. He put a little line under it.", "minks|I know. I saw it.", "rook|I just want a word with him.", "minks|One word?", "rook|...I'm still picking it."],
 		"cut": ["rook|Sir. The cell's swept.", "minks|He's swept it four times, sir."],
 		"you": [["\"I want him talking, Rook.\"", ["rook|He'll talk, sir. I'll ask him nicely.", "minks|He's been practising nicely."], 2], ["\"Me too.\"", ["rook|...Yes, sir. After you, then."], 2]],
 		"again": "rook|Down to three words, sir."},

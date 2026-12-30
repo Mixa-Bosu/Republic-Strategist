@@ -219,6 +219,7 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 	for b in hub.get("beds", []):
 		out.append({"name": "bed %d" % out.size(), "room": b.room, "deck": "hub", "at": b.at, "face": b.face, "kind": "bunk" if b.room == "bunk" else "cot",
 			"bed": b.bed, "hat": b.hat, "pack": b.pack})
+	out.append_array(works_places(decks))
 	for s in hub.get("stops", []):
 		out.append({"name": "mess %d" % out.size(), "room": "mess", "deck": "hub", "at": s.at, "face": s.face, "kind": "eat" if s.kind == "eat" else "stand"})
 	var hangar: Dictionary = decks.get("hangar", {})
@@ -274,6 +275,47 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 	return out
 
 
+## Where whoever has been put on a job (Works) works at it: `works`, which one.
+## Nobody else goes there. (A torch wants what it's on 0.87 m ahead of him, a
+## hammer 0.9.)
+static func works_places(decks: Dictionary) -> Array:
+	var out := []
+	for e in [
+			["the shutter", mess(3.05, 12.5), mess(4.4, 12.5), ["hammer"], {}],
+			["the drinks machine", mess(2.2, 16.45), mess(3.6, 16.45), ["fix"], {}],
+			["the broken bench", mess(2.60, 11.6), mess(1.0, 11.6), ["fix"], {"seam": Vector3(0, 0.36, 0.87)}],
+			["the table on its side", mess(-0.73, 11.0), mess(-2.6, 11.0), ["fix"], {}],
+			["the sweepings", mess(-3.84, 13.0), mess(-4.6, 13.0), ["sweep"], {"work": mess(2.0, 13.0)}],
+			["the back of the wreck", mess(-1.0, 16.95), mess(-1.0, 12.9), [], {}]]:
+		out.append({"works": "mess", "name": e[0], "room": "mess", "deck": "hub", "at": e[1], "face": e[2], "kind": "stand", "jobs": e[3], "work": e[2]}.merged(e[4], true))
+	if decks.has("hangar"):
+		var y := float(decks.hangar.y)
+		var wall := RangeRoom.BACK
+		var x := RangeRoom.DOOR_X
+		for e in [
+				["the range door's left", Vector3(x - 0.72, y, wall - 1.15), ["fix"], {}],
+				["the range door's right", Vector3(x + 0.72, y, wall - 1.28), ["hammer"], {}],
+				["the range's plates", Vector3(-8.35, y, wall - 1.42), ["fix"], {}],
+				["the bin of wrecks", Vector3(-4.22, y, wall - 1.98), ["fix"], {}],
+				["before the range door", Vector3(x - 0.1, y, wall - 2.2), [], {}]]:
+			out.append({"works": "range", "name": e[0], "room": "reactor", "deck": "hangar", "at": e[1], "face": Vector3(e[1].x, y, wall), "kind": "stand", "jobs": e[2], "work": Vector3(e[1].x, y, wall)}.merged(e[3]))
+		wall = ShipDecks.HG_BACK
+		x = BrigRoom.DOOR_X
+		for e in [
+				["the brig's plates", Vector3(x - 1.65, y, wall - 1.24), ["fix"], {}],
+				["the brig's door", Vector3(x - 0.55, y, wall - 1.36), ["fix"], {"seam": Vector3(0, 0.62, 0.87)}],
+				["the brig's shoring", Vector3(x + 0.55, y, wall - 1.42), ["hammer"], {}],
+				["the brig's studs", Vector3(x + 1.42, y, wall - 1.21), ["fix"], {}],
+				["the stack of plates", Vector3(x + 2.65, y, wall - 2.46), ["fix"], {"seam": Vector3(0, 0.33, 0.87)}],
+				["before the brig", Vector3(x - 0.2, y, wall - 3.3), [], {}]]:
+			out.append({"works": "brig", "name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": Vector3(e[1].x, y, wall), "kind": "stand", "jobs": e[2], "work": Vector3(e[1].x, y, wall)}.merged(e[3]))
+	# (a place without a job is for looking at it)
+	for p in out:
+		if (p.jobs as Array).is_empty():
+			p.erase("jobs")
+	return out
+
+
 static func hurt_way(id: String) -> String:
 	return HURT_WALKS[posmod(hash(id), HURT_WALKS.size())]
 
@@ -291,6 +333,16 @@ static func annex(x: float, z: float) -> Vector3:
 ## And one in the mess hall, the same way.
 static func mess(x: float, z: float) -> Vector3:
 	return RoomDressing.wall_along(RoomDressing.MESS_WALL) * x + RoomDressing.wall_out(RoomDressing.MESS_WALL) * z
+
+
+## Where the two who always sit there have their place while it's a wreck:
+## Starrs tells his story in the bunk room, and Dumpling looks at the shutter.
+static func no_table(spot: Dictionary) -> Dictionary:
+	var there := {"starrs": [annex(-2.45, 11.7), annex(-1.5, 12.6), "gest/idle_neutral"], "dumpling": [mess(2.95, 10.3), mess(4.1, 11.9), "walk/hips"]}
+	if not there.has(spot.who):
+		return spot
+	var e: Array = there[spot.who]
+	return {"who": spot.who, "room": "stands", "at": e[0], "face": e[1], "anim": e[2]}
 
 
 static func deck_of(where: String) -> String:

@@ -346,6 +346,7 @@ func _home() -> void:
 	_mixoo.position = HOME + MIXOO_AT
 	_mixoo.rotation_degrees.y = 90.0
 	var info := ShipDecks.build_hangar(_out)
+	WorksSite.fit(info, "brig", Works.closed("brig"))
 	_bay = info.root
 	FlightDeck.dress(info)
 	_bay.transform = Transform3D(Basis(Vector3.UP, PI), HOME) * Transform3D(Basis.IDENTITY, -Vector3(0, 0, ShipDecks.SHUTTLE_AT.z))

@@ -300,7 +300,7 @@ static func teams(pid: String) -> Array:
 			if Brig.guards(sq):
 				continue
 			# (Of a detachment bigger than there's room for, the rest wait aboard.)
-			var men := TeamSize.landing(sq.troopers.filter(func(t): return not t.get("wounded", false)))
+			var men := TeamSize.landing(sq.troopers.filter(func(t): return Works.fit(t)))
 			if not men.is_empty():
 				out.append({"army": a.id, "sq": sq, "fit": men.size(), "men": men, "boss": Game.leader_of({"troopers": men})})
 	out.sort_custom(func(x, y):
@@ -958,6 +958,7 @@ static func dice() -> void:
 				Game.award_xp(t, (2 if ok else 1) + int(kills.get(t.uid, 0)), true)
 			Game.log_fight(t, live.pid, ok, int(kills.get(t.uid, 0)), not up.has(t))
 		if ok:
+			Works.salvage(live.pid)
 			Game.battle_spoils(live.pid, pay.merged({"intel": []}), [], int(j.army), String(j.sq.get("name", "")))
 	_settle(j, went, j.men.filter(func(t): return up.has(t) or not going.has(t)), fell.filter(func(u): return int(u.army) >= 0).map(func(u): return u.t),
 		{"won": ok, "place": Game.planets[live.pid].name, "foes": many - theirs.size(), "foes_left": theirs.size(), "droids": true, "men": men, "kind": set_up.kind,

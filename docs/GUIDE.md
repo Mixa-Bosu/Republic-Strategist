@@ -47,6 +47,8 @@ You walk the Mixoo-1 yourself, and every menu lives in a room.
 - **Hangar:** the gunship, the craft terminal, your ships, squad management and supplies. The **brig** is behind the door on your right as you step out of the lift.
 - **Medbay:** Cider and the wounded. **Mess:** dinner and the card table. **Reactor room:** ships, with the firing range behind it. **Cockpit:** Hunker and the space battles.
 
+Three rooms have to be put right first. The **mess** gets wrecked when the Bastion goes down, and the **firing range** and the **brig** aren't built at all. Press E at the wreck or the shut door, pick up to four troopers, and they do the work: you see them at it, and they stay off missions until it's done. More men are quicker. The mess is the first job, 60 credits, 20 supplies and two turns with two men. The brig costs 300 credits and 40 supplies, and nobody can be taken alive before it stands. The range costs 200 credits and 30 supplies, and it needs something to shoot at: the wrecks from two ground missions you've won. A campaign from before v0.263 has all three.
+
 The **comlink** shows where everybody is standing right now. Click a face and you're in front of him, click a room and you're in it. A gold face has a story waiting, a star is a new personal story. Beside it is a list of what's waiting for you, the main story first.
 
 <img src="img/screens/comlink.jpg" alt="The comlink: the ship's decks as a blue hologram, with everybody's face where he stands" width="800">
@@ -145,7 +147,7 @@ You command ships in 3D, live, for 15 minutes at the very most. Leave whenever y
 - **Auto** flies everything for you. Orders you give by hand still count.
 - **Asteroids** slow big ships down and scrape them, **nebulae** hide them and stop their shields.
 - **Hunker's calls:** now and then he radios in with a problem and two or three ways out.
-- **Admirals** run the heavy worlds. One who gets away comes back with an answer to what you did last time. One you catch sits in your brig, and for that the brig needs a guard: one detachment with at least two Military Police in it. They stay aboard as long as they have the watch. The highest-ranking of them shows you round, and after that you can fit the place out at your console by the platform. It has seven cells. Eight more can go in upstairs once Vale has drawn them up (research, Systems).
+- **Admirals** run the heavy worlds. One who gets away comes back with an answer to what you did last time. One you catch sits in your brig, and for that the brig has to be built and needs a guard: one detachment with at least two Military Police in it. They stay aboard as long as they have the watch. The highest-ranking of them shows you round, and after that you can fit the place out at your console by the platform. It has seven cells. Eight more can go in upstairs once Vale has drawn them up (research, Systems).
 
 **Boarding.** A frigate or capital ship you cripple drifts over the world for 24 turns. Board her with a detachment and fight from her hangar to her bridge, let Hunker's team roll for it, or strip her for parts. Switch **Prizes** on in the battle and your gunners try to leave more of them in one piece.
 
@@ -190,8 +192,8 @@ The campaign never waits for any of these.
 <img src="img/screens/range.jpg" alt="The firing range aboard, with three lanes and a scoreboard" width="800">
 
 - **Your own fighter:** a V-19, once you've taken a world past Anaxes. Mouse to steer, W and S for speed, Shift to boost, Q and E to roll, left click for guns, hold right click to lock a torpedo. When there are too many of them your wing pilot may call for help: F picks the droid on that tail, and if nobody shoots it off, you finish alone. Getting shot down costs two turns of repairs.
-- **The card table** in the mess: All Clear, a bluffing game for washers. Every man has a habit that gives him away, most of the time.
-- **The firing range** behind the reactor room: rounds of 20 droids, with everybody's best on the board.
+- **The card table** in the mess, once that's repaired: All Clear, a bluffing game for washers. Every man has a habit that gives him away, most of the time.
+- **The firing range** behind the reactor room, once it's built: rounds of 20 droids, with everybody's best on the board.
 - A few armour skins are hidden around the ship.
 
 ## Developer menu

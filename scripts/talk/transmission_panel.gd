@@ -15,7 +15,7 @@ signal speaker_clicked(who: String)   # e.g. a High Command call: click to answe
 ## The big news is heard before it is read: instead of the radio's beep.
 const NEWS := {
 	"launch": "warn_attack", "counter": "warn_attack", "ambush": "warn_attack",
-	"built": "build_done", "orbital_ready": "build_done", "new_ship": "build_done", "ship_repaired": "build_done",
+	"built": "build_done", "room_ready": "build_done", "orbital_ready": "build_done", "new_ship": "build_done", "ship_repaired": "build_done",
 	"research_done": "research_done", "class_open": "research_done",
 	"captured": "world_won", "captured_core": "world_won", "freed": "world_won",
 	"lost": "world_lost",

@@ -2,6 +2,18 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.263 (Dec 30): Rooms you have to earn
+Three rooms of the Mixoo-1 aren't ready when a new campaign starts. You put them right with credits, supplies and your own men.
+
+- **The mess hall is wrecked when the Bastion goes down.** Benches on their side, the hatch shuttered, a torn cable, a burst pipe and one lamp that can't make up its mind. Fixing it is the first job you can give your men: 60 credits, 20 supplies. No meals and no cards until it's done.
+- **The firing range has to be built.** Its door is plated over in the reactor room. It takes 200 credits, 30 supplies and droid wrecks to shoot at, which you bring home from two ground missions you've won.
+- **The brig has to be built.** For now it's bare framework behind the hangar: 300 credits, 40 supplies. Until it stands there's nowhere to keep an admiral, so you decide what happens to him straight away. It still needs its Military Police after that.
+- **You pick the men who do the work**, up to four, at the door of the room. The more hands, the fewer turns: the mess is 2 turns with two men, the range 4 and the brig 6, and four men halve that. While they're at it they can't go on missions or train, and you can swap them or call them off whenever you like. One room at a time.
+- **They really work there.** Walk down and you'll find them welding, hammering and sweeping in that very room.
+- When it's done the lights go out for a moment, there's a lot of banging, and there's your room.
+- The goals, the Tab menu, the help library and the crew's talk know which rooms are open. Nobody chats over a stew that isn't there.
+- **A campaign from before keeps all three rooms**, and free roam has them from the start.
+
 ## v0.262.1 (Dec 30): Health bars over all your men again
 - **Every man of yours has his health bar over his head again** in ground battles, hurt or not. It goes dimmer once he has used his turn.
 

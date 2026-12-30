@@ -195,7 +195,7 @@ func _fill_team() -> void:
 	rule.custom_minimum_size = Vector2(1, 0)
 	row.add_child(rule)
 	# (Of a detachment that's too big: the ones who go down.)
-	var men: Array = sq.troopers if TeamStats.waiting(sq) == 0 else TeamSize.landing(sq.troopers.filter(func(t): return not t.get("wounded", false)))
+	var men: Array = sq.troopers if TeamStats.waiting(sq) == 0 else TeamSize.landing(sq.troopers.filter(Works.fit))
 	men = men.filter(func(t): return not is_same(t, boss))
 	for t in men.slice(0, 7):
 		row.add_child(_seat(t, 48))
@@ -208,7 +208,7 @@ func _seat(t: Dictionary, px: int) -> Control:
 	var seat := PanelContainer.new()
 	seat.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.BLUE_DEEP, 0.45), UITheme.ACCENT if hurt else UITheme.BLUE, 8, 2))
 	seat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	seat.tooltip_text = String(t.name) + (", wounded" if hurt else "")
+	seat.tooltip_text = String(t.name) + (", wounded" if hurt else (", " + Works.words(t).to_lower() if Works.busy(t) else ""))
 	seat.add_child(HoloHeads.bust(t, px, HoloHeads.HURT if hurt else HoloHeads.BLUE))
 	TeamStats.scar_on(seat, t)
 	return seat

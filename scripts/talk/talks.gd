@@ -19,9 +19,9 @@ const PLOT := {
 	"minks": [
 		# Minks is a little in shock, and sad at how many troopers were killed
 		# when the Bastion went down.
-		{"id": "minks_1", "title": "Heads at mess", "turn": 0, "rel": 0, "after": "outpost", "nodes": {
+		{"id": "minks_1", "title": "Heads at roll call", "turn": 0, "rel": 0, "after": "outpost", "nodes": {
 			"start": {"say": ["General. Got a minute? I've been meaning to... I don't actually know what I've been meaning to do.",
-				"I keep counting heads at mess. Then I count again, like the Bastion's lot might still walk in.",
+				"I keep counting heads at roll call. Then I count again, like the Bastion's lot might still walk in.",
 				"How are you holding up, sir? Honest answer. Rank doesn't come into it in here."],
 				"opts": [["\"Honestly? There's a chip in my head.\"", "honest", 6], ["\"Better than you, I think.\"", "you", 5], ["\"Let's talk about the war.\"", "fine", 1]]},
 			"honest": {"say": ["That's fair. I'd be the same. I'd be worse.",
@@ -664,7 +664,7 @@ const CHAT := {
 		["Finch asked me what my favourite colour is.", "I told him I don't have one.", "He's asked me every day since. He's going through them one at a time. He's on greens.", "...It's green. Don't tell him. He's enjoying himself."],
 		["Heard a noise in the vents last night. Went in after it.", "Two hours. On my elbows.", "It was a loose bolt, sir.", "I've kept the bolt. It knows what it did."],
 		{"after": "lift alive:torque", "say": ["I've timed our lift, sir. How long it takes to get out of it.", "Nine seconds. Bell's got it down to four."]},
-		{"after": "renn !renn_caught", "say": ["Cell's ready, sir.", "I took the blanket out.", "...I put it back. Minks made me."]},
+		{"after": "renn !renn_caught brig", "say": ["Cell's ready, sir.", "I took the blanket out.", "...I put it back. Minks made me."]},
 		{"after": "ridge_named !ridge_over", "say": ["Vale made me a copy, sir. Five numbers.", "I'm on the third one. Ask me tomorrow."]},
 		{"after": "ridge_over", "say": ["I got all five numbers right this morning, sir.", "Said them to the lockers. The lockers didn't mind."]}],
 	"hunker": [{"after": "venator", "say": "Is it me or does the Venator smell like a moustache shop today?"}, "Want to hear about the time I flew through an asteroid? Twice?", "Sir! Lovely day for a hyperspace jump.",

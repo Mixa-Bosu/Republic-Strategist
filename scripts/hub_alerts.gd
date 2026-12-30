@@ -43,8 +43,9 @@ static func list(room_of: Callable) -> Array:
 	if Officers.open_posts() > 0:
 		out.append(_one("officer", "hangar", "Officer post open", "", false))
 	if not Game.prisoners().is_empty():
-		out.append(_one("brig", "brig", "Memory core in the brig" if Brig.only_cores() else "Admiral in the brig", "", false))
-	if not Brig.working() and Handbooks.known("mp") and (Brig.wanted() or not Brig.held().is_empty()):
+		# (without a brig there's nowhere to go for it: straight to the decision)
+		out.append(_one("brig", "brig", ("Memory core %s" if Brig.only_cores() else "Admiral %s") % ("in the brig" if Brig.built() else "aboard"), "", not Brig.built()))
+	if not Brig.working() and (Handbooks.known("mp") or not Brig.built()) and (Brig.wanted() or not Brig.held().is_empty()):
 		out.append(_one("guard", "brig", Brig.problem(), "", false))
 	_crew(room_of, out)
 	if Envoy.there():

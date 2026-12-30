@@ -149,7 +149,11 @@ Rook: He's leaving.
 - "I'm not going back there." -> back
 [label go]
 [clip rook gest/hard_nod]
+[jump_if brig no build]
 Rook: I'll sweep the cell.
+[jump legs]
+[label build]
+Rook: I'll see about a cell.
 [jump legs]
 [label back]
 [pose minks off]

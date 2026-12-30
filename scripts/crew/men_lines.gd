@@ -112,11 +112,11 @@ static func hello(id: String) -> String:
 	if his.has("hello"):
 		return SoFar.open(his.hello).filter(func(l): return CrewTalk._names_known({"say": [l]})).pick_random()
 	if RankRules.unassigned(t):
-		return (HELLO_BLOODED if int(RankRules.battles(t)[0]) > 0 and randf() < 0.6 else HELLO_NEW).pick_random()
+		return SoFar.open(HELLO_BLOODED if int(RankRules.battles(t)[0]) > 0 and randf() < 0.6 else HELLO_NEW).pick_random()
 	var cls := Classes.of(t)
 	if HELLO_AS.has(cls) and randf() < 0.5:
 		return HELLO_AS[cls].pick_random()
-	return (HELLO_LEADER if _leads(t) and randf() < 0.6 else HELLO).pick_random()
+	return SoFar.open(HELLO_LEADER if _leads(t) and randf() < 0.6 else HELLO).pick_random()
 
 
 static func _leads(t: Dictionary) -> bool:

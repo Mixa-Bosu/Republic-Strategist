@@ -141,6 +141,7 @@ static func objectives() -> Array:
 	out.append_array(Beside.objectives())
 	out.append_array(Contacts.objectives())     # what you promised another regiment
 	out.append_array(Wings.objectives())
+	out.append_array(Works.objectives())
 	return out
 
 

@@ -357,8 +357,10 @@ func relief_pool(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> Array
 	var mine := []
 	reserves[a.id] = []
 	for t in sq.troopers:
-		if not t.get("wounded", false):
+		if Works.fit(t):
 			mine.append({"t": t, "army": a.id})
+		elif Works.busy(t):
+			reserves[a.id].append(t)
 	mine.sort_custom(func(x, y): return TeamSize.before(x.t, y.t))
 	var theirs := Beside.men(reg, f)
 	for t in theirs:
@@ -577,7 +579,7 @@ func _field_pool(pid: String) -> Array:
 			for t in s.troopers:
 				if t.get("wounded", false):
 					continue
-				if not field.is_empty() and s == field.squad:
+				if not field.is_empty() and s == field.squad and not Works.busy(t):
 					pool.append({"t": t, "army": a.id})
 				else:
 					reserves[a.id].append(t)
@@ -3916,6 +3918,8 @@ func _finish(winner: String) -> void:
 	for u in units:
 		if u.side == Game.REPUBLIC and not u.get("turret", false) and not u.t.get("captive", false) and not u.t.get("ally", false):
 			Game.log_fight(u.t, where, winner == Game.REPUBLIC, int(u.get("kills", 0)), u.hp <= 0 and not tutorial and not _lifted(u))
+	if winner == Game.REPUBLIC and prize.is_empty() and boarding.is_empty():
+		Works.salvage(planet_id)
 	# (Each of the droids you fought stood for more than one: with them gone,
 	# so are the ones who weren't on the field at all.)
 	var gone: Array = aside if winner == Game.REPUBLIC else []
@@ -4112,7 +4116,7 @@ func start_prize(d: Dictionary, a: Dictionary, squad: Dictionary) -> void:
 	reserves[a.id] = []
 	var rep := []
 	for t in squad.troopers:
-		if not t.get("wounded", false):
+		if Works.fit(t):
 			rep.append({"t": t, "army": a.id})
 	rep.append_array(_guests(String(d.get("story", ""))))
 	var rng := RandomNumberGenerator.new()

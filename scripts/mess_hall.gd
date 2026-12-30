@@ -87,7 +87,14 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 		pipe.material_override = Models.mat(Color("8a5a3c") if k == 0 else Color("6b7078"), 0.5, 0.45)
 		root.add_child(pipe)
 
-	_galley(root, info, pivot, steel, dark)
+	# What the wreck hasn't got (MessWreck) goes under a node of its own.
+	var shell := root
+	root = Node3D.new()
+	root.name = "Whole"
+	shell.add_child(root)
+	info.mess_whole = root
+	_galley(shell, info, pivot, steel, dark)
+	RoomDressing._lay_shade(shell, info, pivot.transform)
 
 	# --- the tables, long side toward the window
 	info.mess_seats = []
@@ -112,7 +119,7 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	ShipKit.prop(root, "vending", "Vending", vend, -PI / 2.0, Color(1.25, 1.25, 1.25))
 	RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, vend)), Vector3(1.2, 0, 1.2), 0.85)
 	for e in [["crate", "Crate", Vector3(X.x + 0.75, 0, Z.y - 0.95), 0.12, 0.85], ["case", "Case", Vector3(X.x + 0.72, 0.85, Z.y - 0.95), 0.5, 0.62]]:
-		ShipKit.prop(root, e[0], e[1], e[2], e[3], Color.WHITE, e[4])
+		ShipKit.prop(shell, e[0], e[1], e[2], e[3], Color.WHITE, e[4])
 	RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(X.x + 0.75, 0, Z.y - 0.95))), Vector3(1.05, 0, 1.05), 0.85)
 
 	# --- light: a warm panel over each table, the window's cool, the machine's
@@ -121,7 +128,7 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 		ShipKit.ceiling_panel(root, Vector3(at.x, H - 0.02, at.z), 0.5, 1.7, Color("ffe0b8"), 1.25)
 		ShipKit.lamp(root, Vector3(at.x, H - 0.5, at.z), Color("ffd9ac"), 1.35, 5.2, t == 1 or t == 2)
 	ShipKit.lamp(root, Vector3(2.4, H - 0.6, Z.x + 0.9), Color("ffe2c0"), 0.8, 3.6, false)
-	ShipKit.lamp(root, Vector3(mid.x, 1.9, Z.y - 0.5), Color("8fb0ea"), 1.5, 5.0, false)
+	ShipKit.lamp(shell, Vector3(mid.x, 1.9, Z.y - 0.5), Color("8fb0ea"), 1.5, 5.0, false)
 	ShipKit.lamp(root, vend + Vector3(-0.9, 1.3, 0), Color("7fd0ff"), 0.6, 2.4, false)
 	ShipKit.probe(root, mid + Vector3(0, H / 2.0, 0), Vector3(w + 0.2, H + 0.2, l + 0.2), Color("a8977f"), 0.42)
 
@@ -159,8 +166,8 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	info.card_table = TABLES[CARDS] + Vector3(0, TOP + CLOTH, 0)
 
 	RoomDressing._lay_shade(root, info, pivot.transform)
-	RoomDressing._set_layer(root, RoomDressing.ANNEX_LAYER)
-	for lt in root.find_children("*", "Light3D", true, false):
+	RoomDressing._set_layer(shell, RoomDressing.ANNEX_LAYER)
+	for lt in shell.find_children("*", "Light3D", true, false):
 		(lt as Light3D).light_cull_mask = 1 << (RoomDressing.ANNEX_LAYER - 1)
 
 
@@ -368,7 +375,7 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 		c.rotation.y = -PI / 2.0
 	# A shelf of tins and a hood over the cookers.
 	RoomDressing._box(root, Vector3(0.7, 0.3, 2.8), Vector3(back - 0.42, 2.45, zm), steel)
-	LampKit.on(root, Vector3(0.34, 0.02, 2.2), Vector3(back - 0.42, 2.27, zm), Color("ffd08a"), 1.5, {"throw": 0.0})
+	LampKit.on(info.mess_whole, Vector3(0.34, 0.02, 2.2), Vector3(back - 0.42, 2.27, zm), Color("ffd08a"), 1.5, {"throw": 0.0})
 	_shelf(root, back - 0.17, Vector2(12.35, 14.5), 1.66, steel)
 	# The counter: a front of plates, a steel top with four wells of food under
 	# a warming bar.
@@ -393,7 +400,7 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 		RoomDressing._box(root, Vector3(0.025, 0.025, z1 - z0 + 0.3), Vector3(x, 0.86, zm), steel)
 	RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(cx - 0.08, 0, zm))), Vector3(1.0, 0, z1 - z0 + 0.4))
 	RoomDressing._stands(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(cx, 0, zm))), Vector2(0.8, z1 - z0 + 0.3), 0.85)
-	_pot(root, info, pivot, Vector3(cx + 0.18, HATCH_Y.x + 0.03, 12.47), steel, _food("stew", 2.1))
+	_pot(info.mess_whole, info, pivot, Vector3(cx + 0.18, HATCH_Y.x + 0.03, 12.47), steel, _food("stew", 2.1))
 	var what := ["stew", "beans", "rice"]
 	for k in 3:
 		var pan := MeshInstance3D.new()
@@ -405,12 +412,12 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 		dish.mesh = _helping(hole - Vector2.ONE * 0.022, k)
 		dish.material_override = _food(what[k], 2.4)
 		dish.position = pan.position + Vector3(0, -0.036, 0)
-		root.add_child(dish)
+		(info.mess_whole as Node3D).add_child(dish)
 	RoomDressing._box(root, Vector3(0.34, 0.06, 2.6), Vector3(cx + 0.14, 2.14, 12.78), steel)
-	LampKit.on(root, Vector3(0.09, 0.02, 2.4), Vector3(cx + 0.14, 2.085, 12.78), Color("ffb060"), 2.0, {"each": 0.8, "throw": 0.0, "high": 0.04})
+	LampKit.on(info.mess_whole, Vector3(0.09, 0.02, 2.4), Vector3(cx + 0.14, 2.085, 12.78), Color("ffb060"), 2.0, {"each": 0.8, "throw": 0.0, "high": 0.04})
 	for z in [11.52, 14.04]:
 		RoomDressing._box(root, Vector3(0.04, 1.2, 0.04), Vector3(cx + 0.14, 1.53, z), steel)
-	_line(root, info, pivot, steel, dark)
+	_line(info.mess_whole, info, pivot, steel, dark)
 	# The frame round the hatch and the board over it.
 	var frame := ShipKit.metal(RoomDressing.TRIM, 0.45, 0.5, "satin")
 	for z in [z0 - 0.04, z1 + 0.04]:

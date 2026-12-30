@@ -70,6 +70,7 @@ static func begin() -> void:
 ## Anaxes is free and the war is on.
 static func _opening() -> void:
 	Prologue.setup()
+	Game.flags.erase("works")
 	Game.phase = "tutorial"
 	Pods.lose()
 	Prologue.outpost_won()

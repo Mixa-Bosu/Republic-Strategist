@@ -641,6 +641,8 @@ func _fill_pupils() -> void:
 		col.add_child(UITheme.title(Ranks.called(t), 17))
 		col.add_child(UITheme.label("Now: %s" % TrooperPanel._plain(Classes.of(t)), 14, UITheme.MUTED))
 		var no := Brig.leave_problem(t)
+		if no == "" and p.can != "switch":
+			no = Works.words(t)
 		b.disabled = no != ""
 		var how := UITheme.label(no, 14, UITheme.GOLD) if no != "" else UITheme.label("Switch now" if p.can == "switch" else "%d turns" % Training.turns(cls), 15, UITheme.GREEN if p.can == "switch" else UITheme.TEXT)
 		how.size_flags_vertical = Control.SIZE_SHRINK_CENTER

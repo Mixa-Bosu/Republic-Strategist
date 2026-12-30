@@ -85,7 +85,7 @@ static func free_men() -> Array:
 			if Brig.guards(sq):
 				continue
 			for t in sq.troopers:
-				if t.get("droid", false) or t.get("hero", false) or t.get("wounded", false) or Cast.stays(t):
+				if t.get("droid", false) or t.get("hero", false) or not Works.fit(t) or Cast.stays(t):
 					continue
 				if String(t.get("cast", "")) in THREE:
 					continue

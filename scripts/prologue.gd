@@ -93,6 +93,7 @@ static func setup() -> void:
 	Game.flags.tracker = "yes" if Game.json_led else "no"
 	Game.flags.walk = 0          # Minks shows you how to walk and use things (WalkLesson)
 	Pods.setup()
+	Works.setup()
 
 
 ## The outpost is taken: the Mixoo-1 sets down in the canyon, Anaxes is
@@ -392,7 +393,10 @@ static func tick() -> void:
 					first_prize(d)      # (a save from before she had to be boarded)
 				# (Everybody hurt: they are seen to, or she would hang there for ever.)
 				if Game.must_board(d) and Game.prize_parties(HOME).is_empty():
-					if Game.patch_boarders(HOME) > 0:
+					if Works.hands() > 0:
+						Works.call_off()
+						Game.speak.emit("hunker", "I've pulled our men off the repairs, sir. That frigate's still waiting.", "on the comm")
+					elif Game.patch_boarders(HOME) > 0:
 						Game.speak.emit("hunker", "The medics have patched the lads up, sir. That frigate's still waiting.", "on the comm")
 					else:
 						d.first = false      # (nobody left to send at all: then she can be stripped)
@@ -663,6 +667,15 @@ static func stay_say() -> Array:
 ## is "" or one of talk_rook, talk_chime, talk_hunker, open_home, open_orbit,
 ## watch, platform, prizes.
 static func objectives() -> Array:
+	var out := _goals()
+	if step() in ["foothold", "runner", "skies", "space", "board", "dig_in"]:
+		for g in Works.objectives():
+			g.text = "Optional: %s" % (String(g.text).left(1).to_lower() + String(g.text).substr(1))
+			out.append(g)
+	return out
+
+
+static func _goals() -> Array:
 	var s := state()
 	var st := step()
 	if st == "setup":

@@ -3,6 +3,7 @@ extends RefCounted
 ## The Mixoo-1's brig: who guards it, who sits in it, and what can't be done
 ## without it.
 ##
+##   built     a new campaign starts without it: your men build it (Works)
 ##   on duty   one detachment of the Mixoo-1's (sq.duty = "brig") with at least
 ##             LEAST Military Police in it. The rest of it can be any class.
 ##             They stay aboard: every list of men for a mission leaves them out
@@ -95,8 +96,13 @@ static func watch() -> int:
 	return LEAST if lent() else Game.patrol_mps(squad())
 
 
+## Is there a brig behind the hangar's back wall at all?
+static func built() -> bool:
+	return Works.open(DUTY)
+
+
 static func working() -> bool:
-	return watch() >= LEAST
+	return built() and watch() >= LEAST
 
 
 ## "Military Police: 1/2", and only the number once there are enough of them.
@@ -107,6 +113,8 @@ static func counted(what := "Military Police") -> String:
 
 ## Nobody can be locked up: why ("" = the brig works).
 static func problem() -> String:
+	if not built():
+		return "Brig: %s" % Works.sub(DUTY).to_lower()
 	return "" if working() else "Brig: Military Police %d/%d" % [watch(), LEAST]
 
 
@@ -120,6 +128,10 @@ static func post_problem(a: Dictionary, sq: Dictionary) -> String:
 		return "Not aboard Mixoo-1"
 	if sq.get("spare", false):
 		return "Reserves: not a detachment"
+	if not built():
+		return problem()
+	if Works.holds(sq) != "":
+		return Works.holds(sq)
 	var n := Game.patrol_mps(sq)
 	return "" if n >= LEAST else "Fit Military Police: %d/%d" % [n, LEAST]
 
@@ -261,7 +273,7 @@ static func has(id: String) -> bool:
 
 ## Can you buy any? From the tour on, or while the Coruscant Guard stand in.
 static func up_open() -> bool:
-	return BrigTour.done() or not (Game.flags.get("brig_up", []) as Array).is_empty()
+	return built() and BrigTour.done() or not (Game.flags.get("brig_up", []) as Array).is_empty()
 
 
 ## Is the second floor drawn up?
@@ -271,7 +283,7 @@ static func plans() -> bool:
 
 ## Do they still wait for your word on it? (The two who stand in just do it.)
 static func plans_due() -> bool:
-	return Game.phase == "campaign" and plans() and not has("floor") and not lent() and BrigTour.done() and not bool(Game.flags.get("brig_plans", false))
+	return Game.phase == "campaign" and built() and plans() and not has("floor") and not lent() and BrigTour.done() and not bool(Game.flags.get("brig_plans", false))
 
 
 ## You've told them to go ahead.
@@ -374,6 +386,8 @@ static func objectives() -> Array:
 	if not wanted() or Game.phase != "campaign":
 		return []
 	var out := []
+	if not built():
+		out.append(Works.goal(DUTY))
 	var all := police({"troopers": _ours()}).size()
 	if not Handbooks.known("mp"):
 		out.append({"text": "Military Police: your memories", "done": false, "act": ""})
@@ -381,7 +395,7 @@ static func objectives() -> Array:
 		out.append({"text": "Military Police: %d/%d trained" % [all, LEAST], "done": false, "act": "lockers"})
 	elif _aboard() < LEAST:
 		out.append({"text": "Military Police aboard Mixoo-1: %d/%d" % [_aboard(), LEAST], "done": false, "act": "teams"})
-	else:
+	elif built():
 		out.append({"text": "Brig: put a detachment on guard, Military Police %d/%d" % [watch(), LEAST], "done": false, "act": "brig"})
 	return out
 

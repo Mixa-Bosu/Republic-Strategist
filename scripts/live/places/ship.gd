@@ -254,6 +254,7 @@ func build(args: Array) -> void:
 	_env()
 	room = null
 	info = RoomDressing.build(self)
+	WorksSite.show(info)
 	shade = CrewShade.new()
 	add_child(shade)
 	room = get_node("WarRoom")
@@ -429,7 +430,7 @@ func _melt_all() -> void:
 			leave[n] = true
 	for k in _pilots:
 		leave[_pilots[k].node] = true
-	for n in [_arch, _table]:
+	for n in [_arch, _table, info.get("mess_wreck")]:
 		if n != null:
 			leave[n] = true
 	for e in [[info.annex, 5.6, [info.med]], [info.med, 9.0, []], [info.mess, 4.6, []], [deck.root, 9.0, []], [room, 6.0, [info.annex, info.med, info.mess]]]:

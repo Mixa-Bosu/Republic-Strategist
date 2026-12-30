@@ -329,7 +329,7 @@ func _speak(d: Dictionary) -> void:
 	elif Game.must_board(d) and Game.prize_problem(d) == "":
 		line = "Pick your team, sir. You call the moves, they clear her deck by deck."
 	elif Brig.catch_on(d) and not Brig.working():
-		line = "There's an admiral on her, sir, and nobody guarding our brig. I'm not having one in my cockpit."
+		line = "There's an admiral on her, sir, and %s. I'm not having one in my cockpit." % ("nobody guarding our brig" if Brig.built() else "we haven't got a brig")
 	elif int(d.get("tried", 0)) > 0:
 		line = "Second go at her, sir. They know we're coming this time."
 	elif Game.prize_problem(d) != "":

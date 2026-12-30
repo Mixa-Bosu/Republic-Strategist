@@ -132,7 +132,7 @@ func points() -> bool:
 ## A game nobody has to play: only once the men walk the ship, and not while
 ## they mourn.
 func open() -> bool:
-	return table != null and room._roam.on and Game.phase == "campaign" and Game.mourning() == ""
+	return table != null and room._roam.on and not room._roam.closed("mess") and Game.phase == "campaign" and Game.mourning() == ""
 
 
 ## Can he come and sit down?

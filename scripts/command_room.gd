@@ -201,6 +201,7 @@ var _dinner: PlayerMeal            # your own meal in the mess hall
 var _cards: PlayerCards            # and your seat at the card table there
 var _range: PlayerRange            # and you at the firing range
 var _brig: BrigDesk                # and in the brig
+var _works: WorksDesk              # and before a room that isn't there yet
 var _chat := CrewTalk.new()        # and has them talk, to each other and to you
 var catwalk := Catwalk.new(self)   # and you, up by your fighter
 var staged: Node = null            # a scene that plays in these rooms has the camera and the walk (FlightLaunch)
@@ -222,6 +223,7 @@ func _ready() -> void:
 		if not visible:
 			if _brig != null:
 				_brig.panels_shut()
+				_works.panels_shut()
 			_look_ahead()
 			_apply_view()   # (or the old view shows for a frame when you're back)
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
@@ -411,6 +413,8 @@ func _build_room() -> void:
 	_cards = PlayerCards.new(self)
 	_range = PlayerRange.new(self)
 	_brig = BrigDesk.new(self)
+	_works = WorksDesk.new(self)
+	_works.refresh(true)
 	_walk_obstacles()
 	_walk.pos = _dressing.spawn
 	_walk.yaw = _dressing.spawn_yaw
@@ -498,6 +502,7 @@ func refresh() -> void:
 		return
 	if not selected_army.is_empty() and not selected_army in Game.armies:
 		selected_army = {}
+	_works.refresh()
 	holo.refresh()
 	_refresh_hud()
 	_wrap_buttons(_army_list)
@@ -969,7 +974,7 @@ func _refresh_men() -> void:
 	# door; and off duty he has another.
 	var fits := func(id: String, i: int) -> bool:
 		var n := Aboard.duty(id)
-		return (spots[i] as Dictionary).has("guard") == (n >= 0) and (n < 0 or n > Brig.LEAST or spots[i].room == "brig")
+		return not _roam.closed(String(spots[i].room)) and (spots[i] as Dictionary).has("guard") == (n >= 0) and (n < 0 or n > Brig.LEAST or spots[i].room == "brig")
 	# (whoever comes on duty has the first place, although the one before him hasn't left it yet)
 	var used := _lodge.keys().filter(func(id): return fits.call(id, _lodge[id])).map(func(id): return _lodge[id])
 	for id in here:
@@ -1232,7 +1237,7 @@ func _ui_busy() -> bool:
 		return true
 	if needs_cursor.is_valid() and needs_cursor.call():
 		return true
-	return mustering or (_brig != null and _brig.busy()) or (_comlink != null and _comlink.visible) or (_desk != null and _desk.visible) or (_pause_panel != null and _pause_panel.visible) or (_orders != null and _orders.visible)
+	return mustering or (_brig != null and _brig.busy()) or (_works != null and _works.busy()) or (_comlink != null and _comlink.visible) or (_desk != null and _desk.visible) or (_pause_panel != null and _pause_panel.visible) or (_orders != null and _orders.visible)
 
 
 ## One frame on foot (or gliding to or from the table).
@@ -1266,6 +1271,7 @@ func _walk_process(delta: float) -> void:
 	_glide(delta)
 	_face_talk(delta)
 	_brig.tick(delta)
+	_works.tick(delta)
 	_side_door(delta)
 	_show_rooms(walking or _moving_view)
 	_wave_hello()
@@ -1442,6 +1448,7 @@ func leave_cards() -> void:
 		_cards.clear()
 		_range.clear()
 		_brig.clear()
+		_works.clear()
 
 
 func enter_table() -> void:
@@ -1513,7 +1520,7 @@ func _side_door(delta: float) -> void:
 		if sd.is_empty():
 			continue
 		var at: Vector3 = sd.at
-		var near := (Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and absf(_walk.pos.y - at.y) < 2.0 and walking and _deck == on and not bool(sd.get("shut", false))) or _roam.at_door(at)
+		var near: bool = not bool(sd.get("sealed", false)) and ((Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and absf(_walk.pos.y - at.y) < 2.0 and walking and _deck == on and not bool(sd.get("shut", false))) or _roam.at_door(at))
 		var was := float(sd.get("k", 0.0))
 		var now := move_toward(was, 1.0 if near else 0.0, delta / 0.6)
 		sd.k = now
@@ -1597,6 +1604,7 @@ func _set_deck(deck: String) -> void:
 		dress_team_pad()
 		if _brig != null:
 			_brig.refresh()
+			_works.refresh()
 		ShipDecks.shuttle_of(_decks.hangar)     # (made now, and not when you press the terminal's key)
 	_walk_obstacles()
 
@@ -1863,6 +1871,8 @@ func _build_bunkers() -> void:
 	var spots: Array = _dressing.get("bunk_spots", []).duplicate()
 	if spots.is_empty():
 		return
+	if _roam.closed("mess"):
+		spots = spots.map(func(sp): return CrewLife.no_table(sp) if CrewLife.room_at(sp.at) == "mess" else sp)
 	# Aboard the Mixoo-1 Plasma is on reactor duty (there is no engineer). On
 	# the Bastion the lift is locked, so he rests in the bunk room like the
 	# others.
@@ -2005,7 +2015,7 @@ func _show_rooms(on_foot: bool) -> void:
 		_camera.set_cull_mask_value(1, not (on_foot and (in_range and not gun_door or in_brig and not cell_door)))
 	# (and whoever is in them)
 	if _cook != null:
-		_cook.visible = (_dressing.mess as Node3D).visible and not lift_locked()
+		_cook.visible = (_dressing.mess as Node3D).visible and not lift_locked() and not WorksSite.shut(_dressing, "mess")
 	for b in _bunkers:
 		if String(b.spot.get("room", "")) == "reactor" and not _roam.has(String(b.id)):
 			(b.rig as Node3D).visible = (hangar.reactor as Node3D).visible
@@ -2025,6 +2035,8 @@ func warm(on: bool) -> void:
 		_brig.warm(on)
 	if _cards != null:
 		_cards.warm(on)
+	if _works != null:
+		_works.warm(on)
 	for r in [_dressing.get("annex"), _dressing.get("med"), _dressing.get("mess"), (_decks.get("hangar", {}) as Dictionary).get("reactor"), (_decks.get("hangar", {}) as Dictionary).get("range"), (_decks.get("hangar", {}) as Dictionary).get("brig")]:
 		if r != null:
 			(r as Node3D).visible = on
@@ -2193,6 +2205,7 @@ func _bunker(id: String) -> Dictionary:
 func _table_now() -> void:
 	if _brig != null:
 		_brig.panels_shut()
+		_works.panels_shut()
 	if _view_tw and _view_tw.is_valid():
 		_view_tw.kill()
 	walking = false
@@ -2214,7 +2227,7 @@ func is_walking() -> bool:
 func _sync_panes() -> void:
 	var clear: bool = not (covered.is_valid() and covered.call()) and not (_comlink != null and _comlink.visible)
 	_table_ui.visible = clear and not walking and not _moving_view
-	var on_foot: bool = clear and walking and not _moving_view and not _desk.visible and not mustering and not (_brig != null and _brig.busy())
+	var on_foot: bool = clear and walking and not _moving_view and not _desk.visible and not mustering and not (_brig != null and (_brig.busy() or _works.busy()))
 	if _walk_ui.visible and not on_foot:
 		_raise_toast(0.0)
 	_walk_ui.visible = on_foot
@@ -2547,6 +2560,8 @@ func _interact() -> void:
 				_range.use(_look_at)
 			elif _look_at.begins_with("brig_"):
 				_brig.use(_look_at)
+			elif _look_at.begins_with("works:"):
+				_works.use(_look_at)
 			elif _look_at.begins_with("find:"):
 				item_found.emit(_look_at.substr(5))
 			else:
@@ -2797,6 +2812,8 @@ func _walk_look() -> void:
 		var lane := _range.aim(o, d, best, _look_at)
 		if lane == "":
 			lane = _brig.aim(o, d, best, _look_at)
+		if lane == "":
+			lane = _works.aim(o, d, best, _look_at)
 		if lane != "":
 			_look_at = lane
 	var secret := _find_under(o, d)
@@ -2964,6 +2981,8 @@ func _make_tags() -> Array:
 		out.append(_range.tag(_look_at))
 	elif _look_at.begins_with("brig_"):
 		out.append(_brig.tag(_look_at))
+	elif _look_at.begins_with("works:"):
+		out.append(_works.tag(_look_at))
 	elif _look_at.begins_with("find:"):
 		var p: Node3D = _finds[_look_at.substr(5)]
 		out.append({"id": "find", "at": p.global_position + Vector3(0, FindProp.TALL + 0.03, 0), "lift": 34.0, "title": String(Finds.LIST[_look_at.substr(5)].tag),
@@ -3998,7 +4017,7 @@ func _mission_act(act: String) -> void:
 			patrol_requested.emit(Game.HOME)
 		"office":
 			holonet_requested.emit("")
-		"lockers", "brig":
+		"lockers", "mess", "range", "brig":
 			go_to_room(act)
 		"teams":
 			army_requested.emit()
@@ -4145,6 +4164,8 @@ func answer_alert(id: String) -> void:
 			brief_requested.emit()
 		"hc":
 			_open_hc()
+		"brig":
+			brig_requested.emit("")
 
 
 ## (The same for the crew records: the comlink's names.)
@@ -4171,6 +4192,8 @@ func _room_here() -> String:
 
 ## What hums, bubbles and ticks where it stands (RoomSound). In a room that is
 ## put away it is quiet by itself.
+var _pot_sound: AudioStreamPlayer3D
+
 func _room_noises() -> void:
 	RoomSound.spot("holo_hum", holo, Vector3.ZERO, 1.5, 9.0)
 	for wall in [1.0, 7.0]:
@@ -4179,7 +4202,7 @@ func _room_noises() -> void:
 		RoomSound.spot("bacta_tank", _dressing.med, (_dressing.med as Node3D).to_local(_dressing.tank), 1.2, 9.0)
 		RoomSound.spot("med_monitor", _dressing.med, (_dressing.med as Node3D).to_local(_dressing.tank), 1.5, 10.0)
 	if _dressing.has("cook"):
-		RoomSound.spot("pot_boil", _dressing.mess, (_dressing.mess as Node3D).to_local(_dressing.cook.pot), 1.2, 8.0)
+		_pot_sound = RoomSound.spot("pot_boil", _dressing.mess, (_dressing.mess as Node3D).to_local(_dressing.cook.pot), 1.2, 8.0)
 	var hangar: Dictionary = _decks.get("hangar", {})
 	if hangar.has("engine_desk"):
 		RoomSound.spot("console_work", hangar.reactor, (hangar.reactor as Node3D).to_local(hangar.engine_desk), 1.2, 6.5)
@@ -4187,7 +4210,8 @@ func _room_noises() -> void:
 
 ## The room whose background you hear.
 func _ears() -> String:
-	return _room_here() if walking or _moving_view else "war"
+	var here := _room_here() if walking or _moving_view else "war"
+	return "hall" if here == "mess" and Works.closed("mess") else here
 
 
 ## Which room a spot is in: the cockpit and the hangar by their height, the
@@ -4234,6 +4258,9 @@ func _room_list() -> Dictionary:
 		"brig": "Prisoners: %d" % Brig.held().size() if Brig.working() or not Brig.held().is_empty() else "Military Police: %d/%d" % [Brig.watch(), Brig.LEAST],
 		"medbay": "Wounded: none" if hurt.is_empty() else ("Wounded: %s" % hurt[0] if hurt.size() == 1 else "Wounded: %d" % hurt.size()),
 	}
+	for id in Works.JOBS:
+		if Works.closed(id):
+			about[id] = Works.sub(id)
 	for id in Comlink.PLACES:
 		var open: bool = about.has(id) and not (shut and id in LIFT_ROOMS)
 		var waiting := _alerts.filter(func(a): return a.room == id)
@@ -4303,6 +4330,7 @@ func go_to_room(id: String, who := "") -> void:
 	_lifting = true
 	if _brig != null:
 		_brig.panels_shut()
+		_works.panels_shut()
 	_hud.tags.clear()
 	_make_fade()
 	Sfx.play("door_open", 0.0, 0.04)
@@ -4371,6 +4399,10 @@ func _stand_in(id: String, who: String) -> void:
 		var deck: Node3D = _decks.hangar.root
 		at = deck.position + Vector3(ReactorRoom.DOOR_X, 0, ReactorRoom.Z.x + 1.0)
 		look = deck.position + ReactorRoom.CORE
+	elif id == "range" and Works.closed(id):
+		var deck: Node3D = _decks.hangar.root
+		at = deck.position + Vector3(RangeRoom.DOOR_X, 0, RangeRoom.BACK - 2.1)
+		look = deck.position + Vector3(RangeRoom.DOOR_X, 0, RangeRoom.BACK)
 	elif id == "range":
 		var deck: Node3D = _decks.hangar.root
 		at = deck.position + Vector3(RangeRoom.DOOR_X, 0, RangeRoom.Z0 + 0.75)
@@ -4386,7 +4418,7 @@ func _stand_in(id: String, who: String) -> void:
 				at = Vector3(look.x - 1.9, deck.position.y, look.z)
 		else:
 			at = deck.position + Vector3(BrigRoom.DOOR_X - 1.2, 0, ShipDecks.HG_BACK - 2.6)
-			look = deck.position + Vector3(BrigRoom.DOOR_X - 1.76, 0, ShipDecks.HG_BACK)
+			look = deck.position + Vector3(BrigRoom.DOOR_X - (1.76 if Brig.built() else 0.0), 0, ShipDecks.HG_BACK)
 	elif id == "mess" and _dressing.get("mess") != null:
 		var mx: Transform3D = (_dressing.mess as Node3D).global_transform
 		at = mx * Vector3(RoomDressing.MESS_AT, 0, MessHall.Z.x + 0.9)

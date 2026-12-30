@@ -24,9 +24,9 @@ static func soldiers(sq: Dictionary, room := 0) -> String:
 	return "%s %s" % [strength(sq, room), "soldier" if sq.get("spare", false) and room <= 0 and sq.get("troopers", []).size() == 1 else "soldiers"]
 
 
-## How many of them aren't wounded.
+## How many of them could go: not wounded, not at work on a room.
 static func fit(sq: Dictionary) -> int:
-	return (sq.get("troopers", []) as Array).filter(func(t): return not t.get("wounded", false)).size()
+	return (sq.get("troopers", []) as Array).filter(func(t): return Works.fit(t)).size()
 
 
 static func _room(room: int) -> int:
@@ -40,7 +40,7 @@ static func waiting(sq: Dictionary, room := 0) -> int:
 	return 0 if sq.get("spare", false) and room <= 0 else maxi(0, fit(sq) - _room(room))
 
 
-## Does it go down short of men because some are wounded?
+## Does it go down short of men because some are wounded or at work?
 static func short(sq: Dictionary, room := 0) -> bool:
 	return fit(sq) < (sq.get("troopers", []) as Array).size() and (sq.get("spare", false) and room <= 0 or fit(sq) < _room(room))
 
@@ -52,7 +52,8 @@ static func lines(sq: Dictionary, room := 0) -> Array:
 	var out := []
 	if commander(sq) != "":
 		out.append(["Detachment Commander", commander(sq), Game.leader_of(sq).get("wounded", false)])
-	var hurt: int = (sq.get("troopers", []) as Array).size() - fit(sq)
+	var hurt := (sq.get("troopers", []) as Array).filter(func(t): return t.get("wounded", false)).size()
+	var work := (sq.get("troopers", []) as Array).size() - fit(sq) - hurt
 	out.append(["Fit For Duty" if sq.get("spare", false) and room <= 0 else "Squad Size", soldiers(sq, room), short(sq, room)])
 	if not sq.get("spare", false) or room > 0:
 		out.append_array(care(going(sq, room)))
@@ -60,12 +61,14 @@ static func lines(sq: Dictionary, room := 0) -> Array:
 		out.append(["Waiting Aboard", str(waiting(sq, room)), false])
 	if hurt > 0:
 		out.append(["Wounded", str(hurt), true])
+	if work > 0:
+		out.append(["At Work", str(work), true])
 	return out
 
 
 ## The ones who would go down now: fit, and as many as there's room for.
 static func going(sq: Dictionary, room := 0) -> Array:
-	var men := (sq.get("troopers", []) as Array).filter(func(t): return not t.get("wounded", false))
+	var men := (sq.get("troopers", []) as Array).filter(func(t): return Works.fit(t))
 	men.sort_custom(TeamSize.before)
 	return men.slice(0, _room(room))
 

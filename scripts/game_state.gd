@@ -617,14 +617,15 @@ func army_size(a: Dictionary) -> int:
 	return n
 
 
-## The men who could fight on the ground now: not the wounded, nor the guard in the brig.
+## The men who could fight on the ground now: not the wounded, nor the guard in
+## the brig, nor whoever is at work on a room (Works).
 func fit_count(a: Dictionary) -> int:
 	var n := 0
 	for s in a.squads:
 		if Brig.guards(s):
 			continue
 		for t in s.troopers:
-			if not t.get("wounded", false):
+			if Works.fit(t):
 				n += 1
 	return n
 
@@ -1815,7 +1816,7 @@ func defence_of(pid: String) -> int:
 func team_worth(sq: Dictionary) -> int:
 	if Brig.guards(sq):
 		return 0
-	var men := TeamSize.landing(sq.get("troopers", []).filter(func(t): return not t.get("wounded", false)))
+	var men := TeamSize.landing(sq.get("troopers", []).filter(func(t): return Works.fit(t)))
 	if sq.get("spare", false):
 		return mini(men.size(), 1)
 	return men.reduce(func(n, t): return n + 1000 - 10 * rank_order(String(t.get("rank", "private"))), 0)
@@ -1829,7 +1830,7 @@ func field_squad(pid: String) -> Dictionary:
 		var a := army_by_id(pick.army)
 		if not a.is_empty() and a.planet == pid and not in_transit(a):
 			for sq in a.squads:
-				if sq.name == pick.squad and not Brig.guards(sq) and sq.troopers.any(func(t): return not t.get("wounded", false)):
+				if sq.name == pick.squad and not Brig.guards(sq) and sq.troopers.any(func(t): return Works.fit(t)):
 					return {"army": a, "squad": sq}
 	# On one of your worlds, its patrol answers first.
 	if planets.has(pid) and planets[pid].owner == REPUBLIC:
@@ -2625,7 +2626,7 @@ func _retreat(a: Dictionary) -> void:
 
 ## The men of a detachment who go down when it lands ({army, squad}: field_squad).
 func landing_team(field: Dictionary) -> Array:
-	return [] if field.is_empty() else TeamSize.landing(field.squad.troopers.filter(func(t): return not t.get("wounded", false)))
+	return [] if field.is_empty() else TeamSize.landing(field.squad.troopers.filter(func(t): return Works.fit(t)))
 
 
 ## Quick dice-roll battle (also used for every fight while you're away).
@@ -2703,6 +2704,8 @@ func auto_resolve(planet_id: String) -> String:
 		for t in fought:
 			var he: Dictionary = ours[ours.find_custom(func(u): return is_same(u.t, t))]
 			log_fight(t, planet_id, sides[CIS].is_empty(), int(he.get("kills", 0)), not still_up.has(t))
+		if sides[CIS].is_empty():
+			Works.salvage(planet_id)
 	var survivors := {}
 	for f in sides:
 		for u in sides[f]:
@@ -3777,7 +3780,7 @@ func wing_pilots(a: Dictionary, fit_only := false) -> Array:
 		return out
 	for sq in a.squads:
 		for t in sq.troopers:
-			if int(t.uid) in w.pilots and not (fit_only and (t.get("wounded", false) or t.get("in_infirmary", false))):
+			if int(t.uid) in w.pilots and not (fit_only and (not Works.fit(t) or t.get("in_infirmary", false))):
 				out.append(t)
 	return out
 
@@ -3792,7 +3795,7 @@ func pilot_candidates(a: Dictionary) -> Array:
 		if Brig.guards(sq):
 			continue
 		for t in sq.troopers:
-			if Classes.of(t) == "pilot" and not t.get("hero", false) and not int(t.uid) in w.pilots:
+			if Classes.of(t) == "pilot" and not t.get("hero", false) and not Works.busy(t) and not int(t.uid) in w.pilots:
 				out.append(t)
 	return out
 
@@ -5191,7 +5194,7 @@ func prize_parties(pid: String) -> Array:
 		for sq in a.get("squads", []):
 			if Brig.guards(sq):
 				continue
-			var men: Array = sq.troopers.filter(func(t): return not t.get("wounded", false))
+			var men: Array = sq.troopers.filter(func(t): return Works.fit(t))
 			if not json_led:
 				men = TeamSize.landing(men)
 			if not men.is_empty():
@@ -5220,14 +5223,14 @@ func prize_problem(d: Dictionary) -> String:
 	if Brig.catch_on(d) and not Brig.working():
 		return Brig.problem()
 	if prize_parties(pid).is_empty():
-		return "No detachment ready in orbit of %s" % planets[pid].name
+		return "No detachment ready in orbit of %s%s" % [planets[pid].name, "" if Works.hands() == 0 else ". Troopers at work: %d" % Works.hands()]
 	return ""
 
 
 ## The men of a detachment who'd go aboard: the fit ones, in the order they
 ## land anywhere, as many as there's room for.
 func prize_men(d: Dictionary, sq: Dictionary) -> Array:
-	var men: Array = sq.troopers.filter(func(t): return not t.get("wounded", false))
+	var men: Array = sq.troopers.filter(func(t): return Works.fit(t))
 	men.sort_custom(TeamSize.before)
 	return men.slice(0, prize_room(String(d.get("deck", "frigate"))))
 
@@ -5663,6 +5666,8 @@ func patrol_problem(pid: String, a: Dictionary, sq: Dictionary, swap := false) -
 		return "Reserves: not a detachment"
 	if Brig.guards(sq):
 		return "%s: on guard in the brig" % sq.name
+	if Works.holds(sq) != "":
+		return Works.holds(sq)
 	if not sq.get("troopers", []).any(func(t): return not t.get("wounded", false)):
 		return "%s: no fit troopers" % sq.get("name", "that detachment")
 	var cur := patrol_of(pid)
@@ -5738,6 +5743,8 @@ func move_squad(from: Dictionary, sq: Dictionary, to: Dictionary) -> String:
 		return "Both must be at the same world"
 	if Brig.guards(sq):
 		return "%s: on guard in the brig" % sq.name
+	if Works.holds(sq) != "":
+		return Works.holds(sq)
 	if army_size(to) + sq.troopers.size() > ship_capacity(to):
 		return "%s doesn't have room (%d/%d)." % [to.name, army_size(to), ship_capacity(to)]
 	from.squads.erase(sq)
@@ -5898,6 +5905,8 @@ func move_man(t: Dictionary, to: Dictionary, sq: Dictionary) -> String:
 				no = Brig.leave_problem(t)
 			if no != "":
 				return no
+			if Brig.guards(sq) and Works.busy(t):
+				return Works.words(t)
 			if not is_same(a, to):
 				var why := ferry_problem(a, to)
 				if why != "":
@@ -5933,6 +5942,8 @@ func swap_men(mine: Dictionary, theirs: Dictionary, to: Dictionary, sq: Dictiona
 				var left: Dictionary = (e[1] as Dictionary).duplicate()
 				left.troopers = e[1].troopers.filter(func(m): return not is_same(m, e[2]))
 				var no := RankRules.corporal_problem(e[0], left)
+				if no == "" and Brig.guards(e[1]):
+					no = Works.words(e[0])
 				if no == "":
 					no = Brig.leave_problem(e[2], e[0])
 				if no != "":
@@ -5999,6 +6010,8 @@ func _run_ships(now: float) -> bool:
 	if Handbooks.tick(now):
 		did = true
 	if Training.tick(now):
+		did = true
+	if Works.tick(now):
 		did = true
 	for a in armies:
 		if a.faction != REPUBLIC:

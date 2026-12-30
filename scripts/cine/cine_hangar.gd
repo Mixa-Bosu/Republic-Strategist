@@ -17,6 +17,7 @@ const SILL := -ShipDecks.LAAT_LOW + ShipDecks.LAAT_LIFT + CineLaat.FLOOR
 ## "canyon" (the Mixoo-1 sat in the canyon on Anaxes).
 static func stage(s: CineShot, party: Array, outside := "space", opts := {}, craft := true) -> Dictionary:
 	var info := ShipDecks.build_hangar(s)
+	WorksSite.fit(info, "brig", Works.closed("brig"))
 	var root: Node3D = info.root
 	root.position = Vector3.ZERO
 	FlightDeck.dress(info)

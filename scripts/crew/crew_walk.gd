@@ -588,7 +588,12 @@ func _find_men() -> void:
 			m.life = _life_of(id)
 			m.left = randf_range(10.0, 120.0)
 			men[id] = m
-		if int(m.life.get("duty", -1)) != Aboard.duty(id) or Aboard.is_man(id) and (m.rig != rig or m.life.new != RankRules.unassigned(Aboard.trooper(id))):
+		if String(m.life.get("works", "")) != Aboard.works(id):
+			m.life = _life_of(id)      # (he's been put on a job, or it's done)
+			m.left = randf_range(0.5, 5.0)
+		elif m.life.has("works"):
+			pass
+		elif int(m.life.get("duty", -1)) != Aboard.duty(id) or Aboard.is_man(id) and (m.rig != rig or m.life.new != RankRules.unassigned(Aboard.trooper(id))):
 			m.life = _life_of(id)      # (another class, he's one of the regiment now, or he has the duty in the brig)
 			m.left = minf(m.left, randf_range(4.0, 20.0))
 		if m.rig == rig and not m.moved:
@@ -618,7 +623,7 @@ func _find_men() -> void:
 
 func _life_of(id: String) -> Dictionary:
 	var life: Dictionary = CrewLife.MEN[id] if CrewLife.MEN.has(id) else Aboard.life(id)
-	return Aboard.on_guard(life, Aboard.duty(id))
+	return Aboard.on_guard(life, Aboard.duty(id)) if Aboard.works(id) == "" else Aboard.at_work(life, Aboard.works(id))
 
 
 ## The room has stood somebody at another post (whose post is below decks
@@ -755,7 +760,7 @@ func _send_somebody(delta: float) -> void:
 		if m.rest != null and m.rest.hurt:
 			m.rest.hurt = false   # (he's mended: up he gets)
 			m.left = minf(m.left, randf_range(2.0, 12.0))
-		if _news.get(m.id, false):
+		if _news.get(m.id, false) and not m.life.has("works"):
 			if m.place != m.post and _walking() < most + 1:
 				go(m, m.post)
 			continue
@@ -805,8 +810,11 @@ func _free_places(m: Man, where: String) -> Array:
 	# there's no room for any pack under the upper bunk)
 	var long := m.rig != null and m.rig.outfit.contains("back=rocket")
 	var packed := m.rig != null and m.rig.has_pack()
+	var job := String(m.life.get("works", ""))
+	if job == "" and closed(where):
+		return []
 	return places.filter(func(p):
-		return p.room == where and p.name != m.place.name and (not p.has("guard") or m.life.has("duty") and not (p.has("boss") and m.life.duty > 0)) and not _shut(p) and (p.at as Vector3).distance_to(m.place.at) > 0.3 and not p.has("bed") and not (p.kind == "sit" and (long or packed and p.room == "bunk")) and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
+		return p.room == where and String(p.get("works", "")) == job and p.name != m.place.name and (not p.has("guard") or m.life.has("duty") and not (p.has("boss") and m.life.duty > 0)) and not _shut(p) and (p.at as Vector3).distance_to(m.place.at) > 0.3 and not p.has("bed") and not (p.kind == "sit" and (long or packed and p.room == "bunk")) and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
 
 
 ## A bunk for a man whose shift is over, if not too many are asleep already.
@@ -934,7 +942,34 @@ func free_near(m: Man, where: String, to: Vector3, least: float) -> Dictionary:
 	return stands if (stands.at as Vector3).distance_to(to) < (open[0].at as Vector3).distance_to(to) + 1.2 else open[0]
 
 
+## Is it one of the rooms that aren't there yet (Works), or still shown like that?
+func closed(where: String) -> bool:
+	return where in Works.JOBS and (Works.closed(where) or room != null and room._works != null and room._works.shows_shut(where))
+
+
+## A room has been put right, or is a wreck again in the campaign you've loaded:
+## nobody stands where he can't be any more. While nobody is looking.
+func works_changed(what: String) -> void:
+	room._build_bunkers()
+	room._refresh_men()
+	_find_men()
+	for m: Man in men.values():
+		if m.rig == null:
+			continue
+		m.life = _life_of(m.id)
+		var gone := func(p: Dictionary) -> bool:
+			return not p.is_empty() and (p.get("room", "") == what and not p.has("works") if closed(what) else p.get("works", "") == what)
+		if m.place == m.post or not [m.place, m.goal(), m.next].any(gone):
+			continue
+		var to := _next_place(m) if on else {}
+		_put(m, m.post if to.is_empty() else to)
+
+
 func _next_place(m: Man) -> Dictionary:
+	if m.life.has("works"):
+		# At work: wherever there's something for him to do.
+		var some := _free_places(m, m.life.rooms.keys()[0])
+		return some.pick_random() if not some.is_empty() else {}
 	var holds := randf() < CrewGuard.HOLDS   # (one of the police would rather keep his rifle)
 	var rooms: Dictionary = CrewMood.rooms(m.life.rooms, self)
 	if m.life.get("rounds", false):
@@ -1219,7 +1254,7 @@ func scatter() -> void:
 			var bed := _sick_bed(m)
 			if not bed.is_empty():
 				to = bed
-		elif not _news[m.id] and not m.life.has("follows") and randf() < 0.65:
+		elif m.life.has("works") or not _news[m.id] and not m.life.has("follows") and randf() < 0.65:
 			var some := _next_place(m)
 			if not some.is_empty():
 				to = some

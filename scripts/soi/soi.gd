@@ -341,7 +341,7 @@ static func _there(uid: int) -> bool:
 	for a in Game.armies_at(WORLD, Game.REPUBLIC):
 		if not Game.in_transit(a):
 			for sq in a.squads:
-				if not Brig.guards(sq) and sq.troopers.any(func(t): return int(t.uid) == uid and not t.get("wounded", false)):
+				if not Brig.guards(sq) and sq.troopers.any(func(t): return int(t.uid) == uid and Works.fit(t)):
 					return true
 	return false
 
@@ -365,7 +365,7 @@ static func gather() -> Dictionary:
 			if Brig.guards(sq):
 				continue
 			for t in sq.troopers:
-				if not t.get("wounded", false) and not _is_him(t) and not men.any(func(m): return is_same(m, t)):
+				if Works.fit(t) and not _is_him(t) and not men.any(func(m): return is_same(m, t)):
 					more.append(t)
 	more.sort_custom(TeamSize.before)
 	return {"men": men, "more": more.slice(0, clampi(FILL - men.size(), 0, 3)), "here": here}

@@ -399,6 +399,8 @@ static func _job(t: Dictionary) -> String:
 		n += ", %s officer" % String(Officers.info(Officers.style(t)).name).to_lower()
 	if t.get("wounded", false):
 		return "%s, wounded" % n
+	if Works.busy(t):
+		return "%s, %s" % [n, Works.words(t).to_lower()]
 	if t.has("learn"):
 		return "%s, in training" % n
 	return n
@@ -436,8 +438,8 @@ func refresh() -> void:
 		men.erase(boss)
 		men.push_front(boss)
 	var spare: bool = _sq.get("spare", false)
-	var go := TeamSize.landing(men.filter(func(t): return not t.get("wounded", false)))
-	_stage.show_men(men, not spare, [] if spare or TeamStats.waiting(_sq) == 0 else men.filter(func(t): return not t.get("wounded", false) and not go.any(func(o): return is_same(o, t))))
+	var go := TeamSize.landing(men.filter(Works.fit))
+	_stage.show_men(men, not spare, men.filter(Works.busy) if spare or TeamStats.waiting(_sq) == 0 else men.filter(func(t): return not t.get("wounded", false) and not go.any(func(o): return is_same(o, t))))
 	_empty.visible = men.is_empty()
 	_empty.text = "No one aboard" if _sq.is_empty() else "Empty"
 	_head.visible = not _sq.is_empty()

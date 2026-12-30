@@ -39,6 +39,7 @@ const COLOURS := ["9fb4d0", "b9c4a4", "c9b48c", "a9c0c4", "c4a8a0", "b4b0cc"]
 
 static var _men := {}         # id -> trooper, of every man of yours
 static var _with := {}        # id -> the army he's in, the crew's as well
+static var _works := {}       # id -> the job he's been put on (Works)
 static var _duty := []        # the ids of the men on guard in the brig (Brig.squad)
 static var _seen := -1000     # the frame that was looked up
 
@@ -66,6 +67,7 @@ static func _look() -> void:
 	_seen = now
 	_men = {}
 	_with = {}
+	_works = {}
 	for a in Game.armies:
 		if a.faction != Game.REPUBLIC:
 			continue
@@ -75,6 +77,8 @@ static func _look() -> void:
 					continue
 				var id := id_of(t)
 				_with[id] = a
+				if Works.busy(t):
+					_works[id] = String(t.works)
 				if is_man(id) and t.has("uid"):
 					_men[id] = t
 	_duty = Brig.roster().map(func(t): return id_of(t))
@@ -125,6 +129,24 @@ static func duty(id: String) -> int:
 	return _duty.find(id)
 
 
+## The room he helps to put right (Works), "" = none.
+static func works(id: String) -> String:
+	_look()
+	return _works.get(id, "")
+
+
+## The same routine for a man who does: he goes from one end of the job to the
+## other and nowhere else.
+static func at_work(life: Dictionary, what: String) -> Dictionary:
+	if what == "":
+		return life
+	var out := life.duplicate(true)
+	for k in ["follows", "duty", "rounds"]:
+		out.erase(k)
+	out.merge({"works": what, "rooms": {{"mess": "mess", "range": "reactor", "brig": "hangar"}[what]: 1.0}, "jobs": ["fix", "hammer", "sweep"], "stay": [2.0, 9.0], "wakeful": true}, true)
+	return out
+
+
 ## The same routine for a man who has the duty there. Their commander and the
 ## first police never leave it, so that there are always Brig.LEAST about.
 static func on_guard(life: Dictionary, n: int) -> Dictionary:
@@ -172,7 +194,7 @@ static func where(id: String) -> String:
 
 
 ## Everybody without a name in the story who is here, the brig's guard, the
-## 83rd's six and then the Mixoo-1's own first: no more than MOST of them. but = somebody who stands about already (the
+## men at work on a room, the 83rd's six and then the Mixoo-1's own first: no more than MOST of them. but = somebody who stands about already (the
 ## medic in the medbay).
 static func men(but := -1) -> Array:
 	_look()
@@ -186,6 +208,8 @@ static func men(but := -1) -> Array:
 			return x in _duty
 		if x in _duty:
 			return _duty.find(x) < _duty.find(y)
+		if _works.has(x) != _works.has(y):
+			return _works.has(x)
 		var a := Cast.id_in(_men[x]) != ""
 		var b := Cast.id_in(_men[y]) != ""
 		if a != b:

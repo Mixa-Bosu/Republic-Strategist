@@ -184,6 +184,8 @@ func _about() -> Control:
 		line.text = "Training: %s" % Training.terms(c)
 		if Brig.leave_problem(t) != "":
 			line.text = Brig.leave_problem(t)
+		elif Works.busy(t):
+			line.text = Works.words(t)
 		elif busy == "":
 			act = UITheme.call_to(UITheme.button("Train", func():
 				if Training.start(t, c) == "":

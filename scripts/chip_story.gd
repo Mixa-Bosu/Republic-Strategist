@@ -289,7 +289,7 @@ static func steps_left() -> Array:
 ## Nobody of the story: "one of the new men".
 static func pilots() -> Array:
 	var all := _flyers(func(t): return Classes.of(t) == "pilot")
-	var free := all.filter(func(t): return not Brig.on_duty(t))
+	var free := all.filter(func(t): return not Brig.on_duty(t) and not Works.busy(t))
 	return free if not free.is_empty() else all
 
 

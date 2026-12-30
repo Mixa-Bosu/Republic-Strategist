@@ -206,6 +206,11 @@ func _ready() -> void:
 		["KIA one", _kia, "A random clone is killed in action (memorial, mourning, tracker KIA sync)."],
 		["Heal everyone", _heal, "Every wounded clone is back on his feet."],
 		["Dock arrivals now", _docks, "Docks and infirmaries finish whatever they're working on."],
+		["Mess hall: wreck / repair", _works_room.bind("mess"), "The mess hall is a wreck again, or repaired."],
+		["Firing range: shut / build", _works_room.bind("range"), "The firing range is shut off again, or built."],
+		["Brig: strip / build", _works_room.bind("brig"), "The brig isn't there yet, or it's built. Prisoners and guards stay on your books."],
+		["Rooms: finish the job", _works_done, "The room your troopers are at work on is finished now. Stand in front of it to see it."],
+		["Droid wreck +1", _works_wreck, "One more droid wreck comes aboard for the firing range."],
 		["A joke in the mess", _joke, "Stand in the mess: two of them sit down and one tells a joke, to see who chuckles."],
 		["Card table", _cards, "To your seat at the card table in the mess: E sits you down, the three come over in about 12 seconds."],
 		["Firing range", _range, "To the firing range behind the reactor room: a blaster off the rack, then a lane."],
@@ -829,6 +834,7 @@ func _cold_part(part: String) -> String:
 		return _vet_problem()
 	if Cold.free_men().is_empty():
 		return "Nobody aboard who is fit to go."
+	Works.finish("brig", true)
 	hide()
 	Cold.try_out(part)
 	cold_requested.emit("")
@@ -1910,6 +1916,7 @@ func _add_pilots() -> String:
 ## Two Military Police on guard in the brig, if there's nobody: men you have, or
 ## two new ones.
 func _staff_brig() -> String:
+	Works.finish("brig", true)
 	if Brig.working():
 		return "On guard: %s, Military Police %d." % [Brig.squad().get("name", "Coruscant Guard"), Brig.watch()]
 	var ship := Game.mixoo_ship()
@@ -1928,6 +1935,7 @@ func _staff_brig() -> String:
 
 
 func _brig_floor() -> String:
+	Works.finish("brig", true)
 	var up: Array = (Game.flags.get("brig_up", []) as Array).duplicate()
 	if Brig.has("floor"):
 		up.erase("floor")
@@ -1939,6 +1947,7 @@ func _brig_floor() -> String:
 
 
 func _capture_admiral() -> String:
+	Works.finish("brig", true)
 	for adm in Admirals.LIST:
 		if not Game.admirals.has(adm.id):
 			Game.admirals[adm.id] = "captured"
@@ -2056,6 +2065,7 @@ func _kia() -> String:
 
 
 func _joke() -> String:
+	Works.finish("mess", true)
 	if Game.mourning() != "":
 		return "The ship is in mourning: nobody laughs now."
 	var told := []
@@ -2063,9 +2073,37 @@ func _joke() -> String:
 	return "Close this menu: %s, in the mess." % told[0] if not told.is_empty() and told[0] != "" else "Nobody's about to tell one."
 
 
+func _works_room(id: String) -> String:
+	if Works.state().is_empty():
+		Game.flags.works = {"shut": [], "wrecks": int(Works.JOBS.range.wrecks)}
+	if Works.closed(id):
+		Works.finish(id, true)
+		return "%s: open." % Works.JOBS[id].name
+	(Works.state().shut as Array).append(id)
+	Game.changed.emit()
+	return "%s: closed." % Works.JOBS[id].name
+
+
+func _works_done() -> String:
+	var id := String(Works.job().get("id", ""))
+	if id == "":
+		return "No job is running."
+	Works.finish(id)
+	return "%s: finished." % Works.JOBS[id].name
+
+
+func _works_wreck() -> String:
+	if Works.state().is_empty():
+		return "This campaign has every room already."
+	Works.state().wrecks = int(Works.state().get("wrecks", 0)) + 1
+	Game.changed.emit()
+	return "Droid wrecks: %d." % Works.state().wrecks
+
+
 func _cards() -> String:
 	if Game.mourning() != "":
 		return "The ship is in mourning: nobody plays now."
+	Works.finish("mess", true)
 	cards_requested.emit()
 	return "Close this menu: you're at the card table."
 
@@ -2077,6 +2115,7 @@ func _moves(which: String) -> String:
 
 
 func _range() -> String:
+	Works.finish("range", true)
 	range_requested.emit()
 	return "Close this menu: you're at the firing range."
 

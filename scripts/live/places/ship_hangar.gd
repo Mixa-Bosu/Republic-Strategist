@@ -94,6 +94,7 @@ func build(args: Array) -> void:
 		(info.reactor as Node3D).queue_free()
 		info.erase("reactor")
 		info.pulses = []
+	WorksSite.show(info)
 	boxes = info.boxes
 	solid(Vector3(0, 0, ShipDecks.HG_FRONT), Vector3(40, 2, 2.6))
 	env.ambient_light_color = Color("34435c")

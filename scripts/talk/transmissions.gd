@@ -34,6 +34,7 @@ const SPEAKERS := {
 	"wait": ["minks", "tessek", "rook"],
 	"delivered": ["vale", "chime", "minks"],
 	"built": ["torque", "minks", "vale"],
+	"room_ready": ["torque", "minks"],        # a room of the ship is finished (Works)
 	"fighters": ["hunker", "minks"],
 	"healed": ["pike", "minks"],
 	"broke": ["torque", "minks", "vale"],
@@ -253,6 +254,10 @@ const LINES := {
 		"torque": ["The {building} on {planet} is up. Built it right, too.", "{building}'s finished on {planet}, sir. Not a bolt out of place."],
 		"minks": ["Sir, the new {building} on {planet} is up and running."],
 		"*": ["{building} built on {planet}."],
+	},
+	"room_ready": {
+		"torque": ["That's the {room} done, sir. I've been round every bolt twice.", "The {room}'s finished, sir. Nothing's fallen off it yet."],
+		"minks": ["The {room} is ready, sir. Good work from {men}."],
 	},
 	"fighters": {
 		"hunker": ["Fresh ARC-170s just rolled out at {planet}! Ooh, that new-ship smell.", "Another squadron of ARC-170s at {planet}, sir. Can I take one for a spin?"],
@@ -684,7 +689,7 @@ const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "spac
 	"hunker_auto", "relief", "relief_lost", "shield_cut",
 	"prize_taken", "prize_first", "prize_adrift", "prize_failed", "prize_lost", "prize_stripped",
 	"kamino_aboard", "kamino_ready", "kamino_online", "kamino_offer", "officer_post",
-	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "orbital_ready", "ship_rep", "joined", "class_open", "class_back", "class_more", "class_more_back", "trained", "book_left", "regimented", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
+	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "room_ready", "orbital_ready", "ship_rep", "joined", "class_open", "class_back", "class_more", "class_more_back", "trained", "book_left", "regimented", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
 	"council", "council_hurt", "envoy_ready", "envoy_there", "envoy_home", "envoy_off", "broadcast", "campaign_done"]
 const CATCHUP_MAX := 6
 const MANY := {
@@ -758,6 +763,8 @@ static func line(kind: String, who: String, info: Dictionary) -> String:
 	if pool.is_empty():
 		pool = Envoy.line_pool(kind)   # the council, Chime's trips and broadcasts
 	var opts: Array = pool.get(who, pool.get("*", []))
+	if not Brig.built() and opts.any(func(l): return not l.contains("brig")):
+		opts = opts.filter(func(l): return not l.contains("brig"))
 	if opts.is_empty():
 		return String(info.get("text", ""))
 	var out: String = opts[randi() % opts.size()]

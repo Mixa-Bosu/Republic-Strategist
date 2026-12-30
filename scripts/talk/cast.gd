@@ -354,8 +354,10 @@ static func along(mission: String) -> Array:
 	return out
 
 
-## What a story can ask: [jump_if alive_soi no ...], for every "CK".
+## What a story can ask: [jump_if alive_soi no ...], for every "CK", and
+## [jump_if brig no ...]: is there one aboard?
 static func set_flags() -> void:
+	Game.flags.brig = "yes" if Brig.built() else "no"
 	for id in CAST.keys() + BUNK.keys():
 		if info(id).get("tag", "") == "CK":
 			Game.flags["alive_" + surname(id).to_lower()] = "no" if Game.cast_dead(id) else "yes"

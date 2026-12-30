@@ -219,7 +219,7 @@ static func pilots() -> Array:
 			if Brig.guards(sq):
 				continue
 			for t in sq.troopers:
-				if Classes.of(t) == "pilot" and String(t.get("cast", "")) == "" and not t.get("droid", false) and not t.get("wounded", false):
+				if Classes.of(t) == "pilot" and String(t.get("cast", "")) == "" and not t.get("droid", false) and Works.fit(t):
 					out.append(t)
 	return out
 
