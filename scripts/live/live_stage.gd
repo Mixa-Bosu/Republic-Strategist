@@ -30,6 +30,9 @@ extends Control
 ##                              you're past (anybody else: life/salute)
 ##                              [brace|salute ID WHO] for somebody else who comes by,
 ##                              [brace|salute ID stay] until [brace|salute ID off]
+##   [charge ID MARK at TARGET] he runs there and fires as he goes: at a mark, a
+##                              man, something of the place's (LivePlace.target),
+##                              or straight ahead (no "at")
 ##   [chuckle ID]               he laughs to himself, his mouth shut
 ##   [helmet ID on|off]  [gun ID on|off]  [carry ID bag|off] [carry ID bag up]  [gone ID]
 ##   [carry ID box]           a box of papers, in both arms
@@ -71,12 +74,12 @@ signal talked(label: String)                ## you talked to somebody ([talk ID 
 const PLACES := "res://scripts/live/places/%s.gd"
 const PREFS := "user://ui.cfg"
 const FOV_EYES := 72.0
-const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "follow", "stay", "face", "look", "clip", "brace", "salute", "chuckle", "pose", "helmet", "gun", "carry", "prop", "comms", "gone",
+const COMMANDS := ["view", "cam", "lead", "put", "walk", "run", "charge", "follow", "stay", "face", "look", "clip", "brace", "salute", "chuckle", "pose", "helmet", "gun", "carry", "prop", "comms", "gone",
 	"do", "after", "meanwhile", "pace", "as", "keep", "sound", "double", "chat", "talk", "sneak", "ease", "pull"]
-const OF_MEN := ["put", "walk", "run", "follow", "stay", "face", "look", "clip", "brace", "salute", "chuckle", "pose", "helmet", "gun", "carry", "comms", "gone", "chat", "talk", "pull"]      # (his name comes first)
+const OF_MEN := ["put", "walk", "run", "charge", "follow", "stay", "face", "look", "clip", "brace", "salute", "chuckle", "pose", "helmet", "gun", "carry", "comms", "gone", "chat", "talk", "pull"]      # (his name comes first)
 ## Orders that one of the same kind takes the place of: where he goes, how he
 ## stands, what he looks at.
-const INSTEAD := {"put": "goes", "walk": "goes", "run": "goes", "follow": "goes", "stay": "goes", "pose": "pose", "look": "look"}
+const INSTEAD := {"put": "goes", "walk": "goes", "run": "goes", "charge": "goes", "follow": "goes", "stay": "goes", "pose": "pose", "look": "look"}
 const CLONE := 1.8
 const MEN_LAYER := 1 << 9            # what the men are drawn on besides the first layer
 const TAKES_OVER := 1.1              # seconds after you let go of the keys that the scene walks you again
@@ -856,7 +859,7 @@ func run(what: String, words: Array) -> void:
 	words = words.map(func(w): return filled(String(w)))
 	var a0 := String(words[0]) if words.size() > 0 else ""
 	var a1 := String(words[1]) if words.size() > 1 else ""
-	if what in ["put", "walk", "run", "stay", "clip", "pose", "gone"]:
+	if what in ["put", "walk", "run", "charge", "stay", "clip", "pose", "gone"]:
 		for id in a0.split(","):
 			_aside.erase(men.get(key(id)))      # (sent somewhere: he doesn't fall in behind you again)
 	match what:
@@ -874,6 +877,8 @@ func run(what: String, words: Array) -> void:
 			put(a0, a1, "gun" in words)
 		"walk", "run":
 			walk(a0, words.slice(1), what == "run")
+		"charge":
+			charge(a0, words.slice(1))
 		"follow":
 			follow(a0, a1 if a1 != "" else "you")
 		"stay":
@@ -1144,6 +1149,25 @@ func walk(id: String, marks: Array, fast := false) -> void:
 		_bound[m] = [end, false]
 
 
+## [charge ID MARK at TARGET]: he runs there and fires as he goes (RunFire), at a
+## mark, a man, or straight ahead of him. ID may be a list.
+func charge(id: String, words: Array) -> void:
+	var at := words.find("at")
+	var what := String(words[at + 1]) if at >= 0 and at + 1 < words.size() else ""
+	walk(id, words.slice(0, at) if at >= 0 else words, true)
+	var goal: Variant = null
+	if what != "" and place != null:
+		goal = place.target(what)
+		if goal == null and men.has(key(what)):
+			goal = (men[key(what)] as LiveMan).rig
+		if goal == null:
+			goal = place.to_global(spot(what).origin + Vector3(0, 1.1, 0))
+	for i in id.split(","):
+		var m := _man(i)
+		if m != null and not m.charge(goal):
+			push_warning("Live scene: %s can't fire as he runs, he hasn't both hands on a DC-15S" % i)
+
+
 func follow(id: String, boss: String) -> void:
 	var b := _man(boss)
 	var who := id.split(",")
@@ -1263,7 +1287,7 @@ func _sets_off(id: String) -> bool:
 	var his := _later.filter(func(e): return e[1] in OF_MEN and not (e[2] as Array).is_empty() and id in Array(String(e[2][0]).split(",")).map(func(w): return key(filled(String(w)))))
 	var goes := INF
 	for e in his:
-		if e[1] in ["walk", "run"]:
+		if e[1] in ["walk", "run", "charge"]:
 			goes = minf(goes, float(e[0]))
 	if goes == INF:
 		return false

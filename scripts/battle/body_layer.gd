@@ -495,7 +495,7 @@ func _ease_step(sk: Skeleton3D) -> void:
 ## Clips whose feet only stand, walk or run: over those his boots stay where
 ## they are on the ground (Boots). Anything else (a roll, a kick, a man getting
 ## up) has footwork of its own.
-const FOOTWORK := ["act/run", "act/walk", "gest/idle_neutral", "hurt/idle", "hurt/walk", "hurt/run", "fight/wall", "fight/wall_l", "fight/pwall", "fight/pwall_l", "fight/low", "fight/low_l", "trench/wade_run", "rescue/drag_man"]
+const FOOTWORK := ["act/run", "act/walk", "run/fire_gun", "gest/idle_neutral", "hurt/idle", "hurt/walk", "hurt/run", "fight/wall", "fight/wall_l", "fight/pwall", "fight/pwall_l", "fight/low", "fight/low_l", "trench/wade_run", "rescue/drag_man"]
 var boots: Boots
 var battles := false             ## a droid with a Fighter: Boots for it as well
 var stoop := 0.0                 ## how far he keeps his head down, knees bent, until he has somebody in his sights (metres: a man at the lip of a trench)

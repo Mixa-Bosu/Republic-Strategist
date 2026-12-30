@@ -26,6 +26,8 @@ const RUNS := {
 	"loose": [2.76, 0.53, 0.00, 0.44, 0.44, 0.94], "roll": [3.24, 0.67, 0.00, 0.25, 0.60, 0.75], "jog": [3.04, 0.73, 0.00, 0.23, 0.55, 0.77],
 	"across": [3.12, 0.73, 0.00, 0.41, 0.50, 0.86], "hurry": [2.61, 0.63, 0.00, 0.53, 0.53, 0.05], "stiff": [2.63, 0.53, 0.00, 0.50, 0.44, 0.00],
 	"eager": [2.67, 0.67, 0.00, 0.30, 0.45, 0.80], "drive": [4.49, 0.60, 0.00, 0.28, 0.44, 0.78], "brake": [2.72, 0.60, 0.00, 0.44, 0.61, 0.06],
+	# (firing as he runs: scripts/battle/run_fire.gd)
+	"fire": [4.30, 0.583, 0.843, 0.179, 0.343, 0.679],
 }
 ## Who runs how. They all run as people run who mean it, off the clips that look
 ## like it, and what's each man's own is small, enough that they don't all run

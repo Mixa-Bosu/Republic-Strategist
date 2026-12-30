@@ -59,6 +59,11 @@ func holds(_id: String) -> bool:
 	return false
 
 
+## Something of its own that a man can fire at, by name ([charge ID MARK at droid]).
+func target(_name: String) -> Node3D:
+	return null
+
+
 ## Where somebody who's sent to a mark (`at`) walks to: before a seat, not into it.
 func up_to(_m: LiveMan, _called: String, at: Transform3D) -> Transform3D:
 	return at

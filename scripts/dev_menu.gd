@@ -14,7 +14,7 @@ signal catch_up_requested
 signal joke_requested(told: Array)      # somebody tells one in the mess; `told` gets who
 signal cards_requested                  # to the card table in the mess
 signal range_requested
-signal moves_requested
+signal moves_requested(which: String)    # a story in story/dev
 signal promotion_requested(men: Array)   # PromotionView's list, [[man, the rank he had]]
 signal cold_requested(what: String)     # the hunt for General Renn: "" = Cold.try_out has set where, "pick" who comes, or one scene
 signal soi_requested                    # Soi's chapter, from the part that Soi.try_out has set
@@ -233,7 +233,8 @@ func _ready() -> void:
 	eggs.append(["Hide them all again", _hide_finds, "Every skin you found is locked and its little figure is back where it was. The answer says where they are."])
 	_section(body, "SECRETS ABOARD (v0.116)", eggs)
 	_section(body, "MOVES", [
-		["Brace up, helmet, salute", _moves, "A corridor with three men in it. Pick a move and they do it, or walk by and see all of them.\nV: from the corner. In a story: [brace ID], [helmet ID arm], [salute ID]", true],
+		["Brace up, helmet, salute", _moves.bind("moves"), "A corridor with three men in it. Pick a move and they do it, or walk by and see all of them.\nV: from the corner. In a story: [brace ID], [helmet ID arm], [salute ID]", true],
+		["Run and fire", _moves.bind("charge"), "The outpost's yard and the last droid in it. Pick who charges it, firing as they run.\nV: from the corner. In a story: [charge ID MARK at TARGET]", true],
 	])
 	_section(body, "CALLS FOR HELP (v0.89)", [
 		["Next call", _next_call, "The next regiment calls for help now: somebody aboard wants a word with you about it."],
@@ -2069,9 +2070,9 @@ func _cards() -> String:
 	return "Close this menu: you're at the card table."
 
 
-func _moves() -> String:
+func _moves(which: String) -> String:
 	hide()
-	moves_requested.emit()
+	moves_requested.emit(which)
 	return ""
 
 

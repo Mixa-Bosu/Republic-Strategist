@@ -1832,10 +1832,10 @@ func toggle_dev_menu() -> void:
 		dev_menu.range_requested.connect(func():
 			_dev_out()
 			room.to_range())
-		dev_menu.moves_requested.connect(func():
+		dev_menu.moves_requested.connect(func(which: String):
 			_dev_out()
 			_title.hide()
-			_play_story("res://story/dev/moves.txt", _enter_room.bind(false) if Game.phase == "campaign" else _show_title))
+			_play_story("res://story/dev/%s.txt" % which, _enter_room.bind(false) if Game.phase == "campaign" else _show_title))
 		dev_menu.promotion_requested.connect(func(men: Array):
 			dev_menu.toggle()
 			promotion.open(men))

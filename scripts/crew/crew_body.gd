@@ -79,6 +79,7 @@ var still := false            # no steps now (his weight's on a seat)
 var gaze := Vector3.INF       # what he looks at (world)
 var bow := 0.0                # degrees he's to be bent forward
 var upright := false          # he's on his feet with nothing to lean on
+var leans := false            # he runs bent forward, and stays so
 var swing := 0.0              # radians his shoulders are turned to his left (after something beside him)
 var dip := 0.0                # and tipped to his left
 var tilt := Vector2.ZERO      # radians his head is turned to his left, and down, over and above what he looks at
@@ -499,7 +500,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	# (up straight quickly, and back to how he stands in his own time)
 	var turns := not still and not walking and (not _turn.is_empty() or absf(_spin) > 0.35)
 	var stands := (upright or braced > 0.0) and not still and not walking
-	_tall = move_toward(_tall, 1.0 if turns or walking or stands else 0.0, delta * (5.0 if turns or walking else 0.9))
+	_tall = move_toward(_tall, 1.0 if turns or walking and not leans or stands else 0.0, delta * (5.0 if turns or walking else 0.9))
 	_centre = move_toward(_centre, 1.0 if turns else (lerpf(STOOD, 1.0, braced) if stands else 0.0), delta * (7.0 if turns else (3.0 if walking else 1.4)))
 	_give = move_toward(_give, 0.0 if turns or walking else GIVES, delta)
 	_once = move_toward(_once, 1.0 if rig._gesture_left > 0.0 else 0.0, delta * 6.0)

@@ -1442,5 +1442,7 @@ func _bake_lib(lib: String) -> void:
 			var f: PackedFloat32Array = a.get_meta("feet")
 			note += "  boots down %.2f-%.2f and %.2f-%.2f" % [f[0], f[1], f[2], f[3]]
 		print("%s/%s %.2f s%s" % [lib, key, a.length, note])
+	if lib == "run":
+		preload("res://tools/bake_run_fire.gd").put_in(out)
 	var err := ResourceSaver.save(out, "res://assets/anims/%s.res" % lib, ResourceSaver.FLAG_COMPRESS)
 	print("saved assets/anims/%s.res err=%d clips=%d" % [lib, err, out.get_animation_list().size()])

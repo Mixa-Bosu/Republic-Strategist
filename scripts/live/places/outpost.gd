@@ -7,6 +7,7 @@ extends LiveLand
 ##                           it once more outside the window, with the word "far")
 ## Cues: droid        the last of them, on its feet and spitting sparks
 ##       droid down [ID]   it goes (ID: he shoots it)     [wait_cue droid]
+##       (a man can [charge] at "droid" as long as it stands)
 ##       hatch        smoke comes up out of the hatch by the tanks (a grenade has gone down it)
 ##       push ID [off]  he has his shoulder to a crate, from crate_a to crate_b   [wait_cue push]
 
@@ -32,6 +33,7 @@ var _ground_mat: ShaderMaterial
 var _quiet := false
 var _droid: DroidRig
 var _droid_t := -1.0
+var _down: Node3D
 var _fx := BattleFx.new()
 var _reel := 0.0
 var _core: OmniLight3D
@@ -447,6 +449,11 @@ func _leave_it() -> void:
 
 func _last_one() -> void:
 	if _droid != null:
+		if not _droid.visible:
+			# (another one, where the last one fell)
+			_droid.visible = true
+			if _down != null and is_instance_valid(_down):
+				_down.queue_free()
 		return
 	_droid = DroidRig.create(false, false, false, "b1", "geonosis")
 	add_child(_droid)
@@ -459,6 +466,18 @@ func _last_one() -> void:
 ## One into its chest.
 func _shot(by: String) -> void:
 	var man := figure(by)
+	var runs := RunFire.of(man)
+	if runs != null and runs.on and _droid != null:
+		# (his next shot as he comes, or one from where he is if that takes too long)
+		if not runs.fired.is_connected(_hit):
+			runs.fired.connect(_hit, CONNECT_ONE_SHOT)
+		runs.shoot()
+		create_tween().tween_callback(func() -> void:
+			if is_instance_valid(runs) and runs.fired.is_connected(_hit):
+				runs.fired.disconnect(_hit)
+				runs.stop()
+				_shot(by)).set_delay(1.0)
+		return
 	if man != null and _droid != null:
 		var from := man.muzzle()
 		var to := _droid.global_position + Vector3(0, 1.15, 0)
@@ -470,10 +489,19 @@ func _shot(by: String) -> void:
 	_drop()
 
 
+func _hit(_from: Vector3, _to: Vector3, lands: float) -> void:
+	create_tween().tween_callback(_drop).set_delay(lands)
+
+
+func target(called: String) -> Node3D:
+	return _droid if called == "droid" and _droid != null and _droid.visible else null
+
+
 func _drop() -> void:
 	if _droid == null or not _droid.visible:
 		return
 	var w := DroidWreck.from_rig(_droid, self, Vector3(0.5, 0.2, -1.5), false, func(x: float, z: float) -> float: return lie(x, z))
+	_down = w
 	if w == null:
 		_droid.play_death()
 	else:

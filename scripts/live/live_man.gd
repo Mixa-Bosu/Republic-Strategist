@@ -25,6 +25,8 @@ const WALK_GUN := "shuttle/walk_rifle"      # in both hands, ready
 const ARMED := [1.0, 1.2, 0.45, 0.96, 0.46]
 const RUN_PACE := 3.5         # m/s, give or take what's his own (CrewLife.RUNNERS)
 const FROM_RUN := 2.3         # below this he walks
+const LAST_SHOT := 1.6        # metres before he's there he stops firing
+const WIDE := 0.45            # and how far past somebody his bolts go until the story has him hit
 const OFF := 6.4              # m/s2 he gets going with at a run, less and less of it ...
 const LEVELS := 2.2           # ... until he's at his pace
 const LONGEST := 1.16         # times his clip's own stride: more than that and his legs don't reach ...
@@ -102,6 +104,8 @@ var vel := Vector2.ZERO
 var foot: AudioStreamPlayer3D
 var wait := 0.0               # seconds before he gets going: nobody starts as one man
 var on_run := false           # he's in the run clip
+var fires: RunFire            # he fires as he runs ...
+var charging := false         # ... on this run of his
 var arrived := true
 var talk := 0.0               # seconds left of his line
 var thing: Node3D             # what he has in his right hand (LiveThings)
@@ -150,6 +154,7 @@ func wear(r: Node3D) -> void:
 		var g: String = some[absi(hash(id)) % some.size()]
 		life = {"gait": g, "pace": float(CrewLife.GAITS[g][0]) * 0.98, "stands": CALM}
 	body = null
+	fires = null
 	# (one who lies there dead has none: it breathed, looked round, and sat up out of his blanket)
 	if man != null and man.skeleton() != null and man._player != null and not man.has_meta("still"):
 		body = CrewBody.on_rig(man)
@@ -216,6 +221,7 @@ func put(at: Transform3D) -> void:
 	rig.rotation = Vector3(0, yaw, 0)
 	doing = STAND
 	arrived = true
+	charging = false
 	boss = null
 	speed = 0.0
 	spin = 0.0
@@ -231,6 +237,8 @@ func put(at: Transform3D) -> void:
 	wait = 0.0
 	if moves != null:
 		moves.reset()
+	if fires != null:
+		fires.reset()
 	if body != null:
 		body.reset()
 		running.off()
@@ -336,9 +344,24 @@ func go(points: Array, face: Variant, fast := false) -> bool:
 
 ## His rifle or his hand comes down first.
 func _sets_off() -> void:
+	charging = false
 	if moves != null and moves.busy():
 		moves.ease()
 		wait = maxf(wait, moves.left())
+
+
+## On the way he's just been sent (`go`, at a run) he fires at this: a point or
+## a figure (Node3D), or straight ahead. He stops firing as he gets there. False:
+## he hasn't both hands on a DC-15S, and just runs.
+func charge(at: Variant = null) -> bool:
+	if not runs or not _at_arms() or not RunFire.can(man):
+		return false
+	charging = true
+	fires = RunFire.on_rig(man)
+	fires.target = at
+	fires.wide = WIDE if at is Node3D else 0.0
+	fires.ends = "armour" if at is DroidRig else "body" if at is TrooperRig else "air"
+	return true
 
 
 ## Half a step behind him, wherever he goes.
@@ -443,17 +466,18 @@ func tick(delta: float) -> void:
 		body.lands = float(ARMED[2]) - 0.03 if clip == WALK_GUN else 0.0
 		body.afloor = false
 		body.still = false
+		body.leans = clip == RunFire.CLIP
 		# (a man on a seat has his boots where his clip has them)
 		var stands := not seated and (doing != STAND or pose == "" or pose in LOOSE)
 		body.floor_at = stage.floor_y if stands and stage.place != null and stage.place.floor_at.is_valid() else Callable()
 		seated = false
 		body.upright = doing == TURN or (doing == STAND and pose == "")
 		body.loose = clip in CrewWalk.HANGING
-		running.on = on_run and doing == GO
+		running.on = on_run and doing == GO and clip != RunFire.CLIP
 		running.push = clampf((speed - was) / maxf(delta, 0.001), -6.0, 6.0) if running.on else 0.0
 		running.bend = spin * speed if running.on else 0.0
 		running.speed = speed
-		body.gaze = looks if looks != Vector3.INF else work
+		body.gaze = Vector3.INF if clip == RunFire.CLIP else looks if looks != Vector3.INF else work
 		if man.flow != null:
 			man.flow.minds = doing == STAND and looks != Vector3.INF and not man.is_gesturing()
 		if moves != null:
@@ -462,6 +486,11 @@ func tick(delta: float) -> void:
 			moves.on_feet = stands
 			moves.whom = _officer()
 			moves.tick(delta)
+	if fires != null:
+		if charging and on_run and doing == GO and total - gone > LAST_SHOT:
+			fires.start(fires.target)
+		else:
+			fires.stop()
 	match doing:
 		STAND:
 			_standing(delta)
@@ -545,7 +574,7 @@ func _going(delta: float) -> void:
 		_waits()
 		return
 	var fast := runs
-	var want := led if led > 0.0 else pace if pace > 0.0 else (RUN_PACE * float(run.get("pace", 1.0)) * _together() if runs else float(life.pace))
+	var want := led if led > 0.0 else pace if pace > 0.0 else ((RunFire.PACE if charging else RUN_PACE) * float(run.get("pace", 1.0)) * _together() if runs else float(life.pace))
 	var push := PUSH_RUN if runs or led > 0.0 else PUSH
 	var brake := BRAKE_RUN if on_run else BRAKE
 	var end := total
@@ -935,6 +964,8 @@ func has_hat() -> bool:
 func _run_clip() -> String:
 	if run.is_empty():
 		_his_run()       # (he follows somebody who runs)
+	if charging and _at_arms():
+		return RunFire.CLIP
 	return "run/" + String(run.run) + ("_gun" if _at_arms() else "")
 
 
@@ -951,7 +982,7 @@ func _own_gait() -> String:
 
 func _gait_of() -> Array:
 	if on_run:
-		return CrewLife.RUNS[String(run.run)]
+		return CrewLife.RUNS["fire" if clip == RunFire.CLIP else String(run.run)]
 	return ARMED if _at_arms() else CrewLife.GAITS[_own_gait()]
 
 

@@ -211,6 +211,43 @@ func muzzle(at: Vector3, way: Vector3, col: Color, size := 1.0) -> void:
 	flash(at + way * 0.3, col, 2.6 * size, 4.5, 0.1)
 
 
+## The same as a ball of light, white in the middle, gone within three frames.
+## `reach`: metres of a thin bright line out of it, the way the bolt goes.
+func glare(at: Vector3, way: Vector3, col: Color, size := 1.0, reach := 0.0) -> void:
+	var deep := Color.from_hsv(col.h + 0.01, 0.85, 1.0)
+	_pop("dot", at + way * 0.08 * size, Color(deep.darkened(0.35), 0.35), 1.1 * size, 1.25 * size, 0.055)
+	_pop("dot", at + way * 0.07 * size, Color(deep, 0.85), 0.72 * size, 0.8 * size, 0.055)
+	for e: Array in [[0.05, 0.40], [0.11, 0.34], [0.17, 0.24]]:
+		_pop("dot", at + way * float(e[0]) * size, Color.WHITE, float(e[1]) * size, float(e[1]) * 1.1 * size, 0.055)
+	flash(at + way * 0.2 * size, deep, 0.8 * size, 4.0, 0.06)
+	if reach <= 0.0:
+		return
+	var line := Node3D.new()
+	add_child(line)
+	line.position = at + way * reach * 0.5
+	line.basis = Basis(Quaternion(Vector3.UP, way))
+	var core := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.011 * size
+	cap.height = reach * 0.86
+	cap.radial_segments = 8
+	cap.rings = 2
+	core.mesh = cap
+	core.material_override = Models.glow(col.lerp(Color.WHITE, 0.85), 1.0)
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	line.add_child(core)
+	var mat := paint("streak", deep, true, false)
+	for i in 4:
+		var m := MeshInstance3D.new()
+		m.mesh = _quad
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.rotation.y = PI / 4.0 * i
+		m.scale = Vector3(0.85 * size, reach * 1.3, 1.0)
+		line.add_child(m)
+	line.create_tween().tween_callback(line.queue_free).set_delay(0.05)
+
+
 ## A bolt flies. `what` it ends in: "body", "armour" (a droid), "cover",
 ## "trunk" (cover too round to hold a burn), "ground" or "air". Returns its time in the air.
 func bolt(from: Vector3, to: Vector3, col: Color, what := "air", size := 1.0) -> float:

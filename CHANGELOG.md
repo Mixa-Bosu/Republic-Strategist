@@ -2,6 +2,12 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.259 (Dec 30): Firing on the run
+- **A clone can fire his DC-15S as he runs.** Bent forward, the rifle up beside his helmet, a blue flash and a bolt for each shot, and the kick goes through the rifle, both arms and his shoulders. He turns to whatever he fires at, up to about 70 degrees to either side.
+- **Every class can do it with a DC-15S in its hands** except the commandos, and the rifle stays clear of every helmet. ARF, BARC, engineer and Heavy hold it a little further out.
+- **For story scenes:** `[charge ID MARK at TARGET]` sends a man, or several, running somewhere and firing as they go. No scene uses it yet.
+- **Dev menu:** "Run and fire" under MOVES, in the yard of the outpost on Anaxes: one man, three men, or one who runs past and fires to the side.
+
 ## v0.258 (Dec 30): Rifles up, helmets off
 The moves from v0.247 are in the game now, in the story and aboard.
 
