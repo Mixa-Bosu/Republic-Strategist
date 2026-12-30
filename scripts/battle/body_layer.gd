@@ -499,6 +499,7 @@ const FOOTWORK := ["act/run", "act/walk", "run/fire_gun", "gest/idle_neutral", "
 var boots: Boots
 var battles := false             ## a droid with a Fighter: Boots for it as well
 var stoop := 0.0                 ## how far he keeps his head down, knees bent, until he has somebody in his sights (metres: a man at the lip of a trench)
+var bows := 0.0                  ## how far he goes about bent forward, under a low roof (radians)
 var squat := 0.0                 ## how far he bends his knees to get his hands down to somebody (metres)
 var stand_at = null              ## where he is about to stand (the rig's transform in the world), while a few steps take him there
 
@@ -579,7 +580,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_kick_v += (-260.0 * _kick - 22.0 * _kick_v) * dt
 	_kick += _kick_v * dt
 	ducks = maxf(0.0, ducks - dt)
-	_rock_v += (-150.0 * (_rock - (DUCK if ducks > 0.0 else Vector2.ZERO)) - 13.0 * _rock_v) * dt
+	_rock_v += (-150.0 * (_rock - (DUCK if ducks > 0.0 else Vector2(-bows, 0.0))) - 13.0 * _rock_v) * dt
 	_rock += _rock_v * dt
 	if limp != null:
 		_go_limp(sk, dt)

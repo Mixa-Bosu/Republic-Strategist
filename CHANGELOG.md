@@ -2,6 +2,22 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.264 (Dec 30): The long way to command
+Rook's story on Mimban goes on. Fives-Two is home, but the line is dead and he needs a medic, so Private Rook walks to command. Six new parts, played straight after the old ones, and all of it except the start is through his own eyes.
+
+- **Fives-Two.** Rook and the sergeant do what they can for him in the dugout. The sergeant stays, and hands over two detonators and the report.
+- **No man's land, at night.** Shell holes, a gunship that came down with its crew, a droid tank with its lamps on, and patrols. A droid gunship comes over now and then with a red light: get out of its way. If it sees you, eight droids and a commander come to where you were last seen.
+- **The second trench.** Everybody in it is dead. The notes say what they were waiting for: seven to find, and a map. There are droids in it still.
+- **Private Epsilon** is in there too, behind a door that came down on him. Get him out and he comes along with his pistol. Look at him and turn the wheel to tell him what to do: follow, wait, hold fire, fire when you do, or take a position. He can die. You can also walk past and never know.
+- **The droid army marches on the plain:** ranks that fold themselves up out of the mud, columns with tanks between them, and squads that run ahead. There's no way across, so it's the old mine.
+- **The mine.** Narrow, dark and a lot bigger than it looks. The lamp on your rifle shows you the traps, and shows you to the droids. With it off you have the sight in your helmet, which isn't much. Commandos hunt in there by ear.
+- **The engineers' charges** can be made safe: kneel down, lid off, and a clock starts. Drop the pins as the notches come round, then follow the wires and cut the right one. Or walk round them.
+- **First light** in command's own trenches, bay by bay, with droids in them that aren't all what they look like. There's a heavy blaster to turn round.
+- **Command.** You tell the captain what you've seen, and what he does about it depends on what you found.
+- **In your hands:** the blaster swings with your steps when you run, Q and E lean round a corner, and you can climb, read, throw and hit with bare hands or a spade.
+- Rook's lockers have a few new lines for it, and they know whether Epsilon came along.
+- In the F10 menu every part has a button of its own under ROOK ON MIMBAN.
+
 ## v0.263.1 (Dec 30): The three rooms, done properly
 - **Nothing in the wrecked mess cuts through anything else.** Every table, bench, tray and ceiling plate was dropped and left to fall until it came to rest, so they lie on the floor and on each other the way heavy things do. The drinks machine is on its side with its cans on the floor, and the ceiling has come down in pieces with the cables hanging out of the holes.
 - **The mess hall itself is tidier.** Pipes run round their corners and out through the wall, the lamps sit between the beams, the tray rails stand on brackets, and used trays go into a cabinet at the end of the counter. The ladles, pots and trays look like steel, the stew pot has an inside, and a spoon left in a bowl leans on its rim.

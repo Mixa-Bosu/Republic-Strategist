@@ -31,6 +31,8 @@ extends RefCounted
 ##   due        the scene main.gd should play now
 ##   part       which part of RidgeRun you're in
 ##   mark_in, mark   a checkpoint in that part (VetPart.reached), and which part
+##   carry      on his way to command: what he brings from the last part of it
+##   run        what he has found on that way (RunStory)
 ##   res        {part: what it said when it was over}
 ##   men        who goes with him: [uid] nine of them, the first six in the holes
 ##   out        how that fight went (RidgeFight.out), for the report
@@ -253,10 +255,18 @@ static func got(part: String, what: String, other: Variant = null) -> Variant:
 	return (state().get("res", {}).get(part, {}) as Dictionary).get(what, other)
 
 
+## His way to command, for the lines about it in told.txt: whether he went at
+## all, and what became of Epsilon (RunStory; "" if they never met).
+static func set_flags() -> void:
+	var s := state()
+	Game.flags.ridge_run = "yes" if s.has("run") else "no"
+	Game.flags.ridge_epsilon = String((s.get("run", {}) as Dictionary).get("epsilon", ""))
+
+
 ## He has told you all of it.
 static func finish() -> void:
 	var s := state()
-	for k in ["part", "mark", "mark_in"]:
+	for k in ["part", "mark", "mark_in", "carry"]:
 		s.erase(k)
 	Game.add_rel("rook", 12)
 	_to("told")

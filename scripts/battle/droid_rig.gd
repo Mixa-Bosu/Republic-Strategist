@@ -321,10 +321,12 @@ func lays_down_arms() -> void:
 
 ## Off duty: a B1 on one of the clones' own walks, upright (tools/bake_anims.gd
 ## "walks": officer, stiff, slouch, march) instead of the crouch it fights in.
-## carry: "hang" (its blaster in its right hand, at its side) or "none".
+## carry: "hang" (its blaster in its right hand, at its side), "across" (in both
+## hands in front of its belly, whatever its arms do in the clip) or "none".
 ## Returns the clip's name for drive().
 const WALKS := "res://assets/anims/droid_walks.res"
 var carry := ""                          # "" = in both hands, as its clip has it
+var _port := 0.0                         # 1: "across"
 ## 0 to 1: its left hand is wanted elsewhere (on the lip of a trench), so it has
 ## its blaster in the right one alone, muzzle up.
 var free_hand := 0.0
@@ -378,7 +380,10 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 		return
 	# Low and ready the way the clip carries it; aiming, its butt is in the
 	# right shoulder and it lies along the aim. Then both hands go to it.
+	_port = move_toward(_port, 1.0 if carry == "across" else 0.0, 4.0 * get_process_delta_time())
 	var g := _carried(to_rig)
+	if _port > 0.0:
+		g = g.interpolate_with(_across(to_rig), smoothstep(0.0, 1.0, _port))
 	if free_hand > 0.0:
 		var b := Basis.looking_at(ONE_HAND.normalized(), Vector3.UP)
 		g = g.interpolate_with(Transform3D(b, to_rig * _sk.get_bone_global_pose(_hand_r).origin + b * Vector3(0, -0.03, -0.05) - b * E5_GRIP), free_hand)
@@ -423,6 +428,21 @@ func _carried(to_rig: Transform3D) -> Transform3D:
 	dir = dir.normalized().lerp(Vector3(0, -0.1, 1).normalized(), 0.35).normalized()
 	var b := Basis.looking_at(dir, Vector3.UP)
 	return Transform3D(b, gp + dir * 0.08 - b * E5_GRIP)
+
+
+## In front of its belly, the muzzle up over its left arm: it goes along with
+## the shoulders.
+func _across(to_rig: Transform3D) -> Transform3D:
+	var l := to_rig * _sk.get_bone_global_pose(_arm_l[0]).origin
+	var r := to_rig * _sk.get_bone_global_pose(_arm_r[0]).origin
+	var mid := (l + r) * 0.5
+	var left := Vector3(l.x - r.x, 0.0, l.z - r.z).normalized()
+	var on := Vector3(-left.z, 0.0, left.x)
+	if on.z < 0.0:
+		on = -on
+	var dir := (left * 0.80 + Vector3.UP * (0.40 + (l.y - r.y) * 0.5) + on * 0.36).normalized()
+	var b := Basis.looking_at(dir, Vector3.UP)
+	return Transform3D(b, mid + left * -0.13 + on * 0.27 + Vector3.DOWN * 0.34 - b * E5_GRIP)
 
 
 ## In its right hand alone, the arm down: the muzzle goes ahead and at the

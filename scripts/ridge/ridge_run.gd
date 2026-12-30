@@ -21,6 +21,12 @@ const PARTS := [
 	["set", "part", "ridge_set", "The set", true],
 	["trench", "part", "ridge_trench", "The trench", true],
 	["wire", "part", "ridge_wire", "Out along the wire", true],
+	["medic", "part", "ridge_medic", "Fives-Two", true],
+	["plain", "part", "run/run_crossing", "No man's land", true],
+	["ruin", "part", "run/run_trench", "The second trench", true],
+	["mine", "part", "run/run_shaft", "The mine", true],
+	["far", "part", "run/run_dawn", "First light", true],
+	["report", "part", "run/run_report", "Command", true],
 	["told", "story", "", "Rook's lockers", false],
 ]
 ## The same ridge, for a night, once he has asked you for it.
@@ -131,6 +137,8 @@ func _play(called: String) -> void:
 		_play(after(called))
 		return
 	Ridge.state().part = called
+	if called == "medic" and String(Ridge.state().get("mark_in", "")) != called:
+		RunStory.fresh()
 	Game.queue_save()
 	if r[4]:
 		Saves.autosave("%s: %s" % [PLACE, r[3]])
@@ -160,6 +168,7 @@ func _black() -> void:
 
 func _story(called: String) -> void:
 	main.vn.live.names = Ridge.names()
+	Ridge.set_flags()
 	main._play_story(Ridge.story_path(called), _next)
 	# (The scene comes up out of its own black, and not before the place is there:
 	# until then the story player shows an empty box for words.)
@@ -204,10 +213,15 @@ static func _by_itself(s: GDScript) -> bool:
 	return false
 
 
-## How far you had got in it: what it said itself (VetPart.reached).
+## How far you had got in it: what it said itself (VetPart.reached). At the
+## start of a part of the run to command, what Rook brings from the last one.
 func _args() -> Dictionary:
 	var s := Ridge.state()
-	return (s.get("mark", {}) as Dictionary).duplicate(true) if String(s.get("mark_in", "")) == at else {}
+	if String(s.get("mark_in", "")) == at:
+		return (s.get("mark", {}) as Dictionary).duplicate(true)
+	if String(row(at)[2]).begins_with("run/"):
+		return (s.get("carry", {}) as Dictionary).duplicate(true)
+	return {}
 
 
 func _reached(where: Dictionary) -> void:
@@ -227,6 +241,10 @@ func _part_over(res: Dictionary) -> void:
 	s.erase("mark_in")
 	s.erase("mark")
 	Ridge.book(at, res)
+	s.carry = {}
+	for k: String in ["packs", "bombs", "left", "rifle", "mate"]:
+		if res.has(k):
+			s.carry[k] = res[k]
 	_next()
 
 

@@ -43,6 +43,7 @@ var r: TrooperRig
 var lost: TrooperRig
 var ground := Callable()
 var has := false                     ## he's in his arms, or going there or down from there
+var stays := false                   ## once he has laid him down he stays by him, on his knee
 var on := {"back": 0.0, "hips": 0.0, "legs": 0.0, "head": 0.0}     ## 0 in the arms, 1 on the ground
 var kneels := 0.0                    ## how far down the carrier is
 var where := Transform3D.IDENTITY    ## where he lies
@@ -197,6 +198,10 @@ func lay(at: Transform3D) -> void:
 	m.hand("r", beside_head, 0.6, Vector3(0, 0.02, -0.04))
 	await _secs(1.5)
 	has = false
+	if stays:
+		m.over = Callable()
+		m.rig.clip_speed(0.01)
+		return
 	# And up again, his hand on his own knee.
 	m.hand("l", on_knee, 0.9, Vector3(0, 0.06, -0.06))
 	m.hand("r", at_side, 1.3, Vector3(0, 0.05, -0.03))

@@ -324,7 +324,7 @@ func build(dug: Trenches, land: Callable, rng: RandomNumberGenerator, taken: Cal
 	for c: Vector2i in dug.cells:
 		var whose: String = dug.cells[c]
 		var m := dug.mid(c)
-		var floor_y: float = float(land.call(m.x, m.y)) - Trenches.DEEP
+		var floor_y: float = float(land.call(m.x, m.y)) - dug.deep
 		var open := []
 		for d: Vector2i in Trenches.DIRS4:
 			if dug.has(c + d):
@@ -432,8 +432,8 @@ const LEAST_WIDE := 0.5     # ... and this many square metres
 var wet := []               # [Rect2, how high the water stands in it]: all there is outside the trenches
 
 func _water() -> MeshInstance3D:
-	var xs := _dug.lines(true, Terrain.SIZE, 1.0)
-	var zs := _dug.lines(false, Terrain.SIZE, 1.0)
+	var xs := _dug.lines(true, _dug.span.x, 1.0)
+	var zs := _dug.lines(false, _dug.span.y, 1.0)
 	var nx := xs.size()
 	var high := _dug.high
 	if high.size() != nx * zs.size():
@@ -453,8 +453,10 @@ func _water() -> MeshInstance3D:
 			var mx := (xs[ix] + xs[ix + 1]) * 0.5
 			var mz := (zs[iz] + zs[iz + 1]) * 0.5
 			var stands := FIELD_WATER
+			if _dug.sunk.has(_dug.tile(mx, mz)):
+				continue            # a room with a floor
 			if _dug.has(_dug.tile(mx, mz)):
-				stands = -Trenches.DEEP - 0.045
+				stands = -_dug.deep - 0.045 + float(_dug.flooded.get(_dug.tile(mx, mz), 0.0))
 				dug[k] = true
 			elif _dug.out_of(mx, mz) < Trenches.CUT_OUT + 0.02:
 				continue
@@ -510,7 +512,7 @@ func _water() -> MeshInstance3D:
 func _pools() -> Array:
 	var out := []
 	for h in _dug.holes:
-		out.append({"at": h.at, "r": float(h.r), "level": float(_land.call(h.at.x, h.at.y)) - float(h.deep) * 0.62})
+		out.append({"at": h.at, "r": float(h.r), "level": float(_land.call(h.at.x, h.at.y)) - float(h.deep) * float(h.get("dry", 0.62))})
 	for i in out.size():
 		for j in i:
 			if out[i].at.distance_to(out[j].at) < out[i].r + out[j].r:

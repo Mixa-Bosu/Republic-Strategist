@@ -74,6 +74,13 @@ const LIST := {
 			"grip": {"at": Vector3(0.0, -0.038, 0.058), "fingers": Vector3(0.0, -0.36, -0.93), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.8, "fire": 0.4},
 			"other": {"at": Vector3(-0.024, -0.056, 0.034), "fingers": Vector3(0.42, -0.2, -0.88), "palm": Vector3(0.9, 0.15, 0.42), "side": "l", "curl": 0.72}},
 		"elbow": Vector3(-0.55, -0.85, -0.1), "elbow_o": Vector3(0.6, -0.85, -0.05)},
+	# The same one in his right hand alone: the other arm is no use to him. It
+	# throws that arm about more, and he keeps hold of it however he limps.
+	"dc17_one": {"file": "dc17", "small": true, "strapped": true, "main": "grip", "burst": {"n": 1, "gap": 0.3}, "sound": ["blaster_pistol", 0.0], "follow": 24.0, "rise": 17.0, "back": 0.05, "raise": 0.4,
+		"grip": Vector3(0.0, -0.038, 0.058), "muzzle": Vector3(0.0, 0.022, -0.166),
+		"hands": {
+			"grip": {"at": Vector3(0.0, -0.038, 0.058), "fingers": Vector3(0.0, -0.36, -0.93), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.8, "fire": 0.4}},
+		"elbow": Vector3(-0.6, -0.8, -0.3)},
 	# The DC-15A, twice as long as the carbine. (`above`, `fore`: for the old
 	# ways of holding a rifle, a rider's in the gunship.)
 	"dc15a": {"file": "dc15a", "rifle": true, "across": true, "main": "grip", "burst": {"n": 2, "gap": 0.27, "big": 1.25}, "sound": ["rifle_long", 0.0], "follow": 23.0, "rise": 5.0, "back": 0.045, "time": 0.36, "raise": 0.46, "lets": 3.0, "cheek": Vector3(5.0, 0.0, 15.0),
@@ -134,6 +141,16 @@ const HOLDS := {
 		"wall": {"at": Vector3(-0.07, -0.18, 0.24), "way": Vector3(-0.10, 0.72, 0.69)},
 		"reload": {"at": Vector3(-0.06, -0.16, 0.26), "way": Vector3(0.62, 0.55, 0.55), "up": Vector3(-0.6, 1.0, 0.0)},
 		"aim": {"at": Vector3(-0.035, 0.055, 0.475), "way": Vector3(0.0, 0.0, 1.0)},
+	},
+	# One hand on it, low by his right hip; it goes along with that arm.
+	"dc17_one": {
+		"rest": {"at": Vector3(-0.225, -0.395, 0.215), "way": Vector3(0.10, -0.62, 0.78), "elbow": Vector3(-0.62, -0.42, -0.66), "eases": 0.6, "loose": 15.0},
+		"walk": {"at": Vector3(-0.235, -0.385, 0.215), "way": Vector3(0.08, -0.60, 0.79), "elbow": Vector3(-0.62, -0.42, -0.66), "swing": Vector3(0.0, 0.018, 0.075), "tip": -8.0, "loose": 15.0},
+		"run": {"at": Vector3(-0.235, -0.335, 0.225), "way": Vector3(0.10, -0.50, 0.86), "elbow": Vector3(-0.62, -0.38, -0.68), "swing": Vector3(0.0, 0.026, 0.085), "tip": -9.0, "loose": 16.0},
+		"low": {"at": Vector3(-0.195, -0.235, 0.315), "way": Vector3(0.06, -0.24, 0.97), "elbow": Vector3(-0.60, -0.68, -0.42), "eases": 0.5},
+		# (its muzzle up beside his head, his back to a wall)
+		"wall": {"at": Vector3(-0.225, -0.040, 0.225), "way": Vector3(0.02, 0.96, 0.26), "up": Vector3(0.0, 0.26, -0.96), "elbow": Vector3(-0.44, -0.89, -0.10), "eases": 0.5},
+		"aim": {"at": Vector3(-0.125, 0.015, 0.615), "way": Vector3(0.0, 0.0, 1.0), "elbow": Vector3(-0.55, -0.82, -0.10)},
 	},
 	"dc15a": {
 		"rest": {"at": Vector3(-0.10, -0.27, 0.265), "way": Vector3(0.55, -0.46, 0.70)},

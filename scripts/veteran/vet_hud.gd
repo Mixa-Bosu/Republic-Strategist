@@ -476,10 +476,15 @@ class _Sight extends Control:
 
 ## Say a line over the radio strip. voice: whose hum it is ("" = nobody's).
 ## They wait their turn; now = cut in.
-func radio(voice: String, who: String, text: String, now := false) -> void:
+func radio(voice: String, who: String, text: String, now := false, db := 0.0) -> void:
 	if now:
 		hush()
-	_queue.append([voice, who, text])
+	_queue.append([voice, who, text, db])
+
+
+## Somebody you hear without the radio. how: what Speech takes ("at": where he is).
+func voice_from(voice: String, who: String, text: String, how: Dictionary) -> void:
+	_queue.append([voice, who, text, how])
 
 
 func hush() -> void:
@@ -503,7 +508,7 @@ func _talk(delta: float) -> void:
 		_strip_who.text = String(e[1])
 		_strip_who.visible = e[1] != ""
 		_strip.visible = true
-		_line = Speech.type_out(_strip_text, e[0], e[2], {"radio": true})
+		_line = Speech.type_out(_strip_text, e[0], e[2], e[3] if e[3] is Dictionary else {"radio": true, "db": float(e[3])})
 		_left = HOLD + String(e[2]).length() * 0.012
 	elif _line.typing():
 		_line.tick(delta)

@@ -30,6 +30,7 @@ Also these, all CC0, evened out so they repeat without a pattern:
 | `rock058` | Rock058 by ambientCG (Lennart Demes) |
 | `brown_mud_02` | brown_mud_02 by Rob Tuytel, Poly Haven (Mimban) |
 | `brown_mud_rocks_01` | brown_mud_rocks_01 by Rob Tuytel, Poly Haven (Mimban) |
+| `rust_coarse_01` | rust_coarse_01 by Dimitrios Savva and Rico Cilliers, Poly Haven (the iron in the old mine) |
 | `ice003` | Ice003 by ambientCG (Lennart Demes) |
 | `mud_cracked_dry_03` | mud_cracked_dry_03 by Dario Barresi, Dimitrios Savva, Poly Haven |
 | `coral_mud_01` | coral_mud_01 by Rob Tuytel, Poly Haven |

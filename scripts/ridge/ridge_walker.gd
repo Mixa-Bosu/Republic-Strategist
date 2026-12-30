@@ -16,6 +16,7 @@ const HANDLE := 0.372            ## how high its handle is over its foot
 const CLEAR_OF := 0.22             ## metres from the middle of the can to the middle of his thigh as he kneels with it
 
 var can: Node3D
+var empty := false               ## nothing in his hands: he goes as he does with the can
 var _can_to: Variant = null      # Transform3D: where it stands, or null: in his hand
 var _spot := Transform3D.IDENTITY       # ... and where that was, till it's in his hand again
 var _can_k := 0.0                # how far it is on its way there
@@ -144,7 +145,7 @@ func laden() -> bool:
 
 
 func _free(dt: float) -> void:
-	if not laden():
+	if not laden() and not empty:
 		super(dt)
 		return
 	foot_w = 0.0

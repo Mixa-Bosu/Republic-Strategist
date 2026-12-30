@@ -12,8 +12,16 @@
 [cam lock_two]
 [fade in 1.8]
 [wait 1.6]
+[jump_if ridge_run yes carried]
 Rook: The report had gone by the time we were in.
 Rook: Three holes asleep. Alarm raised by Private Rook.
+[jump door]
+
+[label carried]
+Rook: Three holes asleep. Alarm raised by Private Rook.
+[wait 0.6]
+Rook: The sergeant wrote it while I got my kit. I carried it the whole way.
+[label door]
 ? He's looking at the door.
 - "Why did he write that?" -> why
 - "And what did you do?" -> did
@@ -31,6 +39,53 @@ Rook: I wrote to them, sir. Three times.
 [label stripe]
 [wait 0.8]
 Rook: They gave me my first stripe for that alarm.
+[jump_if ridge_run yes mine]
+[jump arcs]
+
+[label mine]
+[wait 0.7]
+Rook: The mine isn't in there, sir. The captain said later.
+[jump_if ridge_epsilon with came_in]
+[jump_if ridge_epsilon dead fell]
+[jump_if ridge_epsilon heard tapping]
+[jump arcs]
+
+[label came_in]
+[wait 1.0]
+[cam lock_two]
+[wait 0.5]
+Rook: There was one left in that trench, sir. Epsilon. He got to command with me.
+[wait 0.9]
+[cam lock_him]
+Rook: I never saw him again.
+[wait 1.2]
+[jump arcs]
+
+[label fell]
+[wait 1.0]
+[cam lock_two]
+[wait 0.5]
+Rook: There was one left in that trench, sir. Epsilon. He nearly got to command with me.
+[wait 1.1]
+[look rook you]
+[cam lock_him]
+Rook: 6612. I've still got that one.
+[wait 1.4]
+[look rook 0,0]
+[jump arcs]
+
+[label tapping]
+[wait 1.0]
+[cam lock_two]
+[wait 0.5]
+Rook: There was somebody tapping on a pipe, sir. I didn't stop.
+[wait 1.1]
+[cam lock_him]
+Rook: We went back past it with the medic. It wasn't tapping any more.
+[wait 1.6]
+[jump arcs]
+
+[label arcs]
 [cam lock_two]
 [wait 0.6]
 Rook: Then the ARCs came looking for the man who raised the alarm. I told them what happened.

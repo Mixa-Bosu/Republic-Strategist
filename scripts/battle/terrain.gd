@@ -197,8 +197,8 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key
 	var zs := PackedFloat32Array()
 	var dug: Trenches = noise.get_meta("trenches") if noise.has_meta("trenches") else null
 	if dug != null:
-		xs = dug.lines(true, SIZE, step)
-		zs = dug.lines(false, SIZE, step)
+		xs = dug.lines(true, dug.span.x, step)
+		zs = dug.lines(false, dug.span.y, step)
 		dug.high = PackedFloat32Array()
 	else:
 		for i in RES + 1:

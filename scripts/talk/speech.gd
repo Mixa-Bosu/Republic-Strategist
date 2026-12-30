@@ -18,7 +18,8 @@ extends RefCounted
 ## [color] tags are narration too: they are typed, not hummed.
 ## opts: cps letters a second (else his own in data/voices.json, or CPS) · at a
 ## Node3D he speaks from · unit how far that carries (metres at full voice, 4) ·
-## db · radio through a comlink · max the most seconds it may take (a long line is
+## db · radio through a comlink · dull: behind a wall, only what is lower than so
+## many Hz comes through · max the most seconds it may take (a long line is
 ## then said faster).
 
 const CPS := 42.0
@@ -492,6 +493,9 @@ func _sing(b: Dictionary) -> void:
 		if from != null and not (is_instance_valid(from) and from.is_inside_tree()):
 			return
 		_mouth = Voice.mouth(from, _opts.get("radio", false), float(_opts.get("unit", 4.0)), who)
+		if _opts.has("dull") and _mouth is AudioStreamPlayer3D:
+			(_mouth as AudioStreamPlayer3D).attenuation_filter_cutoff_hz = float(_opts.dull)
+			(_mouth as AudioStreamPlayer3D).attenuation_filter_db = -60.0
 		if _mouth == null:
 			return
 		var poly := AudioStreamPolyphonic.new()

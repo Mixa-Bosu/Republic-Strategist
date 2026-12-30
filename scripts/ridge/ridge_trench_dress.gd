@@ -379,7 +379,7 @@ class Phone extends Node3D:
 	var cradle := Transform3D.IDENTITY
 	var beside := Transform3D.IDENTITY
 	var rest := Transform3D.IDENTITY     ## where it lies now
-	var man: RidgeTrenchMan              ## who has it
+	var man: SoiMan                      ## who has it
 	var secs := 0.0
 	var off := -1.0                      ## seconds since he put it back
 	var _from := Transform3D.IDENTITY
@@ -417,7 +417,7 @@ class Phone extends Node3D:
 		return g
 
 	## His left hand goes for it, and up with it.
-	func take(m: RidgeTrenchMan) -> void:
+	func take(m: SoiMan) -> void:
 		man = m
 		secs = 0.0
 		off = -1.0
@@ -445,7 +445,7 @@ class Phone extends Node3D:
 		return man != null
 
 	var _held := []
-	var _was: RidgeTrenchMan
+	var _was: SoiMan
 
 	## Where it is when it's at his helmet (the world).
 	func _at_helmet() -> Transform3D:

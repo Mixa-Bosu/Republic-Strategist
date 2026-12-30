@@ -300,6 +300,46 @@ static func _cloth(mi: MeshInstance3D) -> void:
 		(mi.mesh as ArrayMesh).surface_set_material(s, m)
 
 
+## The clone has a few corners of his palm hanging on a finger's second joint:
+## they stand out in a spike when the hand shuts. They belong to its first.
+static func _sewn(a: Array, skin: Skin, per: int) -> void:
+	var binds := {}
+	for b in skin.get_bind_count():
+		binds[String(skin.get_bind_name(b))] = b
+	var first := {}
+	var palms := []
+	for b: String in binds:
+		for f in ["1", "2", "3", "4"]:
+			if b.ends_with("Finger" + f + "1") and binds.has(b.trim_suffix("1")):
+				first[binds[b]] = binds[b.trim_suffix("1")]
+		if b.ends_with("_Hand"):
+			palms.append(binds[b])
+	if first.is_empty():
+		return
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var bs: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var palm := PackedByteArray()
+	palm.resize(at.size())
+	for i in bs.size():
+		if ws[i] > 0.98 and bs[i] in palms:
+			palm[i / per] = 1
+	var wrong := {}
+	for i in idx.size():
+		var v := idx[i]
+		var next := idx[i + 1 if i % 3 < 2 else i - 2]
+		if palm[v] == 1:
+			wrong[at[next]] = true
+		elif palm[next] == 1:
+			wrong[at[v]] = true
+	for v in at.size():
+		if wrong.has(at[v]):
+			for k in per:
+				bs[v * per + k] = first.get(bs[v * per + k], bs[v * per + k])
+	a[Mesh.ARRAY_BONES] = bs
+
+
 ## Only the triangles that ride on his arms.
 static func _arms_only(mi: MeshInstance3D) -> void:
 	var out := ArrayMesh.new()
@@ -309,6 +349,8 @@ static func _arms_only(mi: MeshInstance3D) -> void:
 		var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
 		var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 		var per := bs.size() / n
+		_sewn(a, mi.skin, per)
+		bs = a[Mesh.ARRAY_BONES]
 		var arm := {}
 		for b in mi.skin.get_bind_count():
 			for w in ["Forearm", "Hand", "Finger", "Ulna", "Wrist", "UpperArm", "Elbow", "Bicep"]:
@@ -334,7 +376,7 @@ static func _arms_only(mi: MeshInstance3D) -> void:
 			continue
 		a[Mesh.ARRAY_INDEX] = keep
 		a[Mesh.ARRAY_TEX_UV2] = a[Mesh.ARRAY_TEX_UV]
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, mi.mesh.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, mi.mesh.surface_get_format(s) & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS | 0xFFF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
 		out.surface_set_material(out.get_surface_count() - 1, m)
 	for s in mi.mesh.get_surface_count():
 		mi.set_surface_override_material(s, null)
@@ -665,12 +707,10 @@ func tick(delta: float) -> void:
 	var at: Vector3 = (g.at as Vector3).lerp(g.near, near) + (over[0] as Vector3)
 	var to: Vector3 = (g.turn as Vector3).lerp(g.near_turn, near) + (over[1] as Vector3)
 	if carry > 0.0:
-		var low: Array = CARRY[key]
+		var low := _carried()
 		var k := smoothstep(0.0, 1.0, carry)
-		# (your stride: it swings once from side to side in two steps, and dips in each)
-		var swing := Vector3(sin(step.x) * 0.011, -absf(cos(step.x)) * 0.013, 0.0) * step.y
-		at = at.lerp((low[0] as Vector3) + TUCK * tuck + swing, k)
-		to = to.lerp((low[1] as Vector3) + Vector3(-16.0 * tuck, 0.0, sin(step.x) * 1.6 * step.y), k)
+		at = at.lerp((low[0] as Vector3) + TUCK * tuck, k)
+		to = to.lerp((low[1] as Vector3) + Vector3(-16.0 * tuck, 0.0, 0.0), k)
 	if _taken > 0.0:
 		_taken = maxf(0.0, _taken - delta / TAKES)
 		var k := smoothstep(0.0, 1.0, _taken)
@@ -690,14 +730,34 @@ func tick(delta: float) -> void:
 	var b := _breath
 	var air := Vector3(sin(b * 0.93) * 0.0016, sin(b * 1.71 + 0.6) * 0.0026, 0.0) * (1.0 - 0.55 * near)
 	var pull := _drag.x
-	var euler := _turn.x + Vector3(_kick.x.y + pull.x * 1.5 + sin(b * 1.71 + 1.3) * 0.22, pull.y * 2.0 + sin(b * 0.93 + 0.8) * 0.20, _kick.x.z - pull.y * 1.6)
+	var steps := _strides()
+	var euler := _turn.x + (steps[1] as Vector3) + Vector3(_kick.x.y + pull.x * 1.5 + sin(b * 1.71 + 1.3) * 0.22, pull.y * 2.0 + sin(b * 0.93 + 0.8) * 0.20, _kick.x.z - pull.y * 1.6)
 	var basis_ := Basis.from_euler(Vector3(deg_to_rad(euler.x), deg_to_rad(euler.y), deg_to_rad(euler.z)))
-	var grip := _at.x + air + Vector3(pull.y * 0.012, -pull.x * 0.009, _kick.x.x)
-	_gun_x = Transform3D(basis_, grip - basis_ * grip_of(key))
+	var grip := _at.x + (steps[0] as Vector3) + air + Vector3(pull.y * 0.012, -pull.x * 0.009, _kick.x.x)
+	_gun_x = _tipped(Transform3D(basis_, grip - basis_ * grip_of(key)))
 	(_guns[key].node as Node3D).transform = _gun_x
 	_spins(delta)
 	_falls(delta)
 	_burn(delta)
+
+
+## Where you have it while you walk about: [at, turn], with your stride in it. It
+## swings once from side to side in two steps, and dips in each.
+func _carried() -> Array:
+	var low: Array = CARRY[key]
+	var swing := Vector3(sin(step.x) * 0.011, -absf(cos(step.x)) * 0.013, 0.0) * step.y
+	return [(low[0] as Vector3) + swing, (low[1] as Vector3) + Vector3(0.0, 0.0, sin(step.x) * 1.6 * step.y)]
+
+
+## What your steps do to it on top of that, too quick for the springs:
+## [metres, degrees].
+func _strides() -> Array:
+	return [Vector3.ZERO, Vector3.ZERO]
+
+
+## The whole of it tipped over, if you lean.
+func _tipped(x: Transform3D) -> Transform3D:
+	return x
 
 
 ## The light at its muzzle goes where that goes, and out.

@@ -28,6 +28,12 @@ var cells := {}               # tile -> whose: "ours", "theirs". The tiles past 
 var mud := {}                 # tile -> true: deep mud, slow going. The bottom of every shell hole is
 var dents := {}               # tile -> which of the holes it lies in (its number): half cover from every side
 var holes: Array = []         # shell craters: [{"at" (metres), "r", "deep", "tile"}]
+var flooded := {}             # tile -> how high water stands on its floor, metres
+var sunk := {}                # tile -> metres its earth lies deeper still: under a floor of planks
+var gentle := false           # a shell hole that reaches a trench opens into it
+var deep := DEEP              # how deep they are here (a place one walks about in has them deeper than a man)
+var span := Vector2(Terrain.SIZE, Terrain.SIZE)      # metres of ground there are, along x and along z
+var sparse := false           # its corners lie close together only where there are trenches
 var high := PackedFloat32Array()   # the ground at each of its corners, row by row (Terrain.build_ground), for the water
 var _rough := FastNoiseLite.new()
 var _bowl := FastNoiseLite.new()   # what keeps a shell hole from being a circle: no finer than the ground's corners can show
@@ -57,12 +63,36 @@ func mid(c: Vector2i) -> Vector2:
 	return Vector2((c.x - (cols - 1) / 2.0) * CELL, (c.y - (rows - 1) / 2.0) * CELL)
 
 
-## How far the ground lies under (or over) what it would be without them.
-func delta(x: float, z: float) -> float:
+const NEAR := 6.0             # metres of a square that knows which of the shell holes reach into it
+
+var _near := {}
+var _near_n := -1
+
+## The shell holes that could be there: only a place one walks about in, with
+## hundreds of them, keeps them by where they are.
+func _around(x: float, z: float) -> Array:
+	if not gentle:
+		return holes
+	if _near_n != holes.size():
+		_near.clear()
+		_near_n = holes.size()
+		for h in holes:
+			var far := float(h.r) * 1.5
+			for i in range(floori((h.at.x - far) / NEAR), floori((h.at.x + far) / NEAR) + 1):
+				for j in range(floori((h.at.y - far) / NEAR), floori((h.at.y + far) / NEAR) + 1):
+					var k := Vector2i(i, j)
+					if not _near.has(k):
+						_near[k] = []
+					_near[k].append(h)
+	return _near.get(Vector2i(floori(x / NEAR), floori(z / NEAR)), [])
+
+
+## How far the ground lies under (or over) what it would be, by the shell holes alone.
+func shelled(x: float, z: float) -> float:
 	var out := 0.0
 	var rim := 0.0
 	var clear := 1.0            # (what one shell threw up, the next one's hole swallows)
-	for h in holes:
+	for h in _around(x, z):
 		var t := Vector2(x, z).distance_to(h.at) / float(h.r)
 		if t < 1.5:
 			# (never a clean circle, but it has run out by here)
@@ -73,13 +103,18 @@ func delta(x: float, z: float) -> float:
 				out -= float(h.deep) * bowl
 				clear *= 1.0 - smoothstep(0.02, 0.3, bowl)
 			rim = maxf(rim, 0.13 * exp(-pow((t - 1.08) / 0.2, 2.0)) * float(h.r) / 1.6 * some)
-	out += rim * clear
+	return out + rim * clear
+
+
+## ... and by the trenches too.
+func delta(x: float, z: float) -> float:
+	var out := shelled(x, z)
 	var c := tile(x, z)
 	if cells.has(c):
-		return -DEEP + 0.035 * _rough.get_noise_2d(x * 2.0, z * 2.0)
+		return -deep - float(sunk.get(c, 0.0)) + 0.035 * _rough.get_noise_2d(x * 2.0, z * 2.0)
 	var d := out_of(x, z, c)
 	if d < CUT_OUT:
-		return lerpf(-DEEP, 0.0, smoothstep(CUT_IN, CUT_OUT, d))
+		return lerpf(-deep, minf(out, 0.0) if gentle else 0.0, smoothstep(CUT_IN, CUT_OUT, d))
 	if d < BANK_FAR:
 		var up := smoothstep(CUT_OUT, 0.75, d) * (1.0 - smoothstep(0.85, BANK_FAR, d))
 		out += BANK * up * (1.0 + 0.7 * _rough.get_noise_2d(x, z))
@@ -109,8 +144,18 @@ func lines(along_x: bool, size: float, step: float) -> PackedFloat32Array:
 	while x < lo - 0.3:
 		out.append(x)
 		x += step
+	var used := {}
+	if sparse:
+		for c: Vector2i in cells:
+			for k in [-2, -1, 0, 1, 2]:
+				used[(c.x if along_x else c.y) + k] = true
 	for i in range(-past, n + past + 1):
 		var e := (i - n * 0.5) * CELL
+		if sparse and not used.has(i) and not used.has(i - 1):
+			for k: float in [0.0, 0.5]:
+				if i < n + past or k == 0.0:
+					out.append(e + CELL * k)
+			continue
 		for k: float in [-CUT_OUT, -CUT_IN, CUT_IN, CUT_OUT]:
 			out.append(e + k)
 		if i < n + past:

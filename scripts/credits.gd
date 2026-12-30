@@ -60,6 +60,7 @@ const SECTIONS := [
 			["War won", "Call To Adventure", SB + "call-to-adventure/", BY4],
 			["The Bastion lost", "The Fall", SB + "the-fall/", BY4],
 			["The lift on Christophsis", "Katabasis I", SB + "katabasis/", BY4],
+			["The old mine on Mimban", "The Vision", SB + "the-vision/", BY4],
 		]},
 		{"who": "Luis Humanoide", "url": "https://www.youtube.com/channel/UCp7r4PJY4f81hQPAu_ghbjQ", "works": [
 			["Dawnbreaker Company", "Star Wars: Special Operations Theme"],
@@ -72,7 +73,7 @@ const SECTIONS := [
 			["Space battles", "Chase Scherzo"],
 			["Space battles", "Escape from the Empire"],
 			["Space battles", "Millenium Falcon Chase"],
-			["Droid attacks", "Invasion March"],
+			["Droid attacks, the march on Mimban", "Invasion March"],
 			["Kamino", "Mystical Underwater City"],
 			["Boarding", "Dark Ruins Exploration"],
 			["Boarding", "The Ancient Sith Temple"],
@@ -131,6 +132,7 @@ const SECTIONS := [
 		{"who": "ForkyForklift", "url": SK + "ForkyForklift", "works": [["Venator", "Venator Class Star Destroyer", "https://skfb.ly/6VUKX", BY4]]},
 		{"who": "iedalton", "url": SK + "iedalton", "works": [["Mixoo-1", "Star Wars Republic Frigate", "https://skfb.ly/6RNL6", BY4]]},
 		{"who": "smithson17", "url": SK + "smithson17", "works": [["LAAT/i", "Star Wars LAAT/i Gunship", "https://skfb.ly/oZKTN", BY4]]},
+		{"who": "bruhepic925", "url": SK + "bruhepic925", "works": [["The droid gunship over Mimban", "droid gun ship", SKM + "droid-gun-ship-7e886194ea944964bc7df5b0dfe78ca8", BY4]]},
 		{"who": "bennyboi", "url": SK + "bennyboiyt", "works": [["Attack shuttle", "Imperial Nu Class Attack Shuttle", SKM + "imperial-nu-class-attack-shuttle-ada616832fe74f68a1e1a452d0af542c", BY4]]},
 		{"who": "Mark Bai", "url": SK + "bcfbox", "works": [["ARC-170", "Star wars ship", "https://skfb.ly/6yxIo", BY4]]},
 		{"who": "Silvia Nanni", "url": SK + "aiv", "works": [["Y-wing, published by AIV", "Y-Wing - by Silvia Nanni", "https://skfb.ly/QAUB", BY4]]},
@@ -467,8 +469,8 @@ const SECTIONS := [
 ## Everybody at Poly Haven whose scans and photos are in the game.
 const POLY := [
 	"Alex Weber", "Alexander Otterbeck", "Amal Kumar", "Anzor Lezhava", "Aron Łyczek", "Balen",
-	"Benny Weimer", "Brian Speight", "Caspian Fortune", "Charles Nderitu", "Charlotte Baglioni", "colormass",
-	"Dario Barresi", "Derek Wight", "Dimitrios Savva", "eye-candy.xyz", "Flo Tasser", "Fran Calvente",
+	"Benny Weimer", "Blemonade", "Brian Speight", "Caspian Fortune", "Charles Nderitu", "Charlotte Baglioni", "colormass",
+	"Dario Barresi", "Dennis Halbeck", "Derek Wight", "Dimitrios Savva", "Dylan Guzman", "eye-candy.xyz", "Flo Tasser", "Fran Calvente",
 	"Gabriel Radić", "Galo Benivegna", "Garreth Dean", "Georgii Gorbunov", "Greg Zaal", "GurJas Studios",
 	"Jack Mavar", "James Ray Cock", "Jarod Guest", "Jenelle van Heerden", "JN_3DPRINTINGNERD", "John Hutcheson",
 	"Jorge Camacho", "Jule Bielitz", "Jurita Burger", "Kirill Sannikov", "Kless Gyzen", "Kuutti Siitonen",

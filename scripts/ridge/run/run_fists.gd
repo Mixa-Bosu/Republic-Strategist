@@ -1,0 +1,380 @@
+class_name RunFists
+extends RefCounted
+## What Rook does with his bare hands when the rifle is gone. Left mouse hits,
+## one hand after the other: three put a commando down if it can't answer.
+## Right mouse, at the right moment, catches the arm with the blade and throws
+## the droid aside. From behind, before it knows you're there, E pulls it down.
+## With a spade in them (RunSpade) one good hit is enough, and the shaft held
+## out stops a blade.
+##
+## It only says where his hands are, before his eyes; RunHands lays them there.
+
+const REACH := 1.75               ## metres, from you to it
+const LANDS := 0.13               ## seconds into a blow
+const LONG := 0.44                ## all of it
+const AGAIN := 0.29               ## the next one can start here
+const DOWN := 3                   ## blows that put one down
+const OPEN := 0.40                ## seconds in which a hand held out catches a blade
+const SLOW := 0.75                ## seconds until he can hold it out again
+const THROWS := 0.50              ## seconds from the catch to the throw
+const PULL := 1.15                ## seconds, from behind
+
+## Before his eyes: where a fist is, where its knuckles point, and its palm.
+const GUARD := {
+	"r": [Vector3(0.175, -0.205, -0.43), Vector3(-0.20, 0.62, -0.76), Vector3(-0.92, -0.18, 0.10)],
+	"l": [Vector3(-0.155, -0.165, -0.51), Vector3(0.22, 0.60, -0.78), Vector3(0.92, -0.18, 0.10)],
+}
+const SHOULDER := Vector3(0.185, -0.36, -0.17)
+
+var part: RunPart
+var up := false                   ## his fists are up (no rifle)
+var spade: RunSpade               ## what he has in them, if he found one
+var grips := Callable()           ## (side) -> [at, fingers, palm, curl]: somebody else says what they hold
+var _k := 0.0                     # 1: up before his eyes
+var _blow := {}                   # {side, t, hit, kind}
+var _n := 0
+var _since := 9.0                 # since the last blow
+var _hold := -1.0                 # seconds into holding out a hand
+var _tired := 0.0
+var _has: RunHunter               # the one he has by the arm, or by the head
+var _has_t := -1.0
+var _pulls := false
+var _side := 1.0
+var _at := {"r": RangeHands.Spring.new(24.0, 0.80), "l": RangeHands.Spring.new(24.0, 0.80)}
+var _lies := {"r": Quaternion.IDENTITY, "l": Quaternion.IDENTITY}
+var _curl := {"r": 1.0, "l": 1.0}
+var _t := 0.0
+
+
+func _init(p: RunPart) -> void:
+	part = p
+
+
+func reset() -> void:
+	up = part.rifle == "" and up
+	_blow = {}
+	_hold = -1.0
+	_has = null
+	_has_t = -1.0
+	_pulls = false
+	_tired = 0.0
+	_since = 9.0
+	_k = 0.0
+	if spade != null:
+		spade.lets_be()
+	part.hands.bare = up
+
+
+## Rifle gone: his fists come up.
+func raise() -> void:
+	up = true
+	part.hands.bare = true
+	for g: Dictionary in part.hands._guns.values():
+		(g.node as Node3D).visible = false
+
+
+func lower() -> void:
+	up = false
+	part.hands.bare = false
+
+
+func busy() -> bool:
+	return _has != null
+
+
+## A spade in his hands from now on, or not any more.
+func takes_spade(yes := true) -> void:
+	if yes == (spade != null):
+		return
+	if yes:
+		spade = RunSpade.new(part)
+	else:
+		spade.queue_free()
+		spade = null
+
+
+# ================================================================ what he does
+
+func acts(hits: bool, holds: bool, dt: float) -> void:
+	_tired = maxf(0.0, _tired - dt)
+	if _has != null:
+		return
+	if spade != null:
+		spade.acts(hits, holds)
+		return
+	if holds and _hold < 0.0 and _tired <= 0.0:
+		_hold = 0.0
+		_blow = {}
+		Sfx.play("armour_move", -10.0, 0.1, 1.2)
+	elif hits and _hold < 0.0 and (_blow.is_empty() or float(_blow.t) > AGAIN):
+		_n = _n + 1 if _since < 0.9 else 0
+		var kinds := ["jab", "cross", "hook"]
+		_blow = {"side": "l" if _n % 3 == 0 else "r" if _n % 3 == 1 else "l", "t": 0.0, "hit": false, "kind": kinds[_n % 3]}
+		Voice.grunt("rook", "heave", {"db": -13.0})
+		Sfx.play("blade_swing", -17.0, 0.1, 0.7)
+
+
+## Whom a blow would reach: right before him, and near.
+func _before() -> RunHunter:
+	var e := part.walk.eye()
+	var best: RunHunter = null
+	var least := REACH
+	for d in part.droids:
+		if not (d is RunHunter) or not d.alive():
+			continue
+		var to := (d.pos - part.you.pos) * Vector3(1, 0, 1)
+		var f := -e.basis.z * Vector3(1, 0, 1)
+		if to.length() < least and to.normalized().dot(f.normalized()) > 0.72:
+			least = to.length()
+			best = d
+	return best
+
+
+## One he could pull down now: its back to him, and it knows nothing.
+func from_behind() -> RunHunter:
+	if not up or _has != null or spade != null:
+		return null
+	var d := _before()
+	if d == null or not d.unaware() and not d.sleeps:
+		return null
+	var to := (part.you.pos - d.pos) * Vector3(1, 0, 1)
+	return d if absf(angle_difference(d.yaw, atan2(to.x, to.z))) > 1.75 else null
+
+
+func pull_down() -> void:
+	var d := from_behind()
+	if d == null:
+		return
+	_has = d
+	_has_t = 0.0
+	_pulls = true
+	_blow = {}
+	_hold = -1.0
+	d.held()
+	part.walk.held = true
+	part.walk._climb = {}
+	Sfx.play("armour_move", -6.0, 0.1, 0.9)
+	Voice.grunt("rook", "heave", {"db": -9.0})
+	part._note("pulls one down")
+
+
+## Its edge is there: has he got the arm? (Then it doesn't touch him.)
+func catches(d: RunHunter) -> bool:
+	if up and spade != null:
+		return spade.stops(d)
+	if not up or _hold < 0.0 or _hold > OPEN:
+		return false
+	var e := part.walk.eye()
+	var to := (d.pos - part.you.pos) * Vector3(1, 0, 1)
+	if to.normalized().dot((-e.basis.z * Vector3(1, 0, 1)).normalized()) < 0.35:
+		return false
+	_has = d
+	_has_t = 0.0
+	_pulls = false
+	_hold = -1.0
+	d.held()
+	# to the side where there's something near for it to hit
+	var right := Vector3(cos(part.walk.yaw), 0, -sin(part.walk.yaw))
+	var free := func(s: float) -> float: return float(part.place.meets(d.pos + Vector3.UP, right * s, 4.0).far)
+	var r: float = free.call(1.0)
+	var l: float = free.call(-1.0)
+	_side = 1.0 if (r < l and r > 0.5) or l <= 0.5 else -1.0
+	Sfx.play("blade_clash", -4.0, 0.06)
+	part.bits.shake = maxf(part.bits.shake, 0.35)
+	part._punch_v += Vector2(0.4 * _side, 0.8)
+	part._note("caught it")
+	return true
+
+
+# ================================================================ a frame of it
+
+func tick(dt: float) -> void:
+	_t += dt
+	_since += dt
+	_k = move_toward(_k, 1.0 if up and not part._busy else 0.0, dt / 0.35)
+	if not _blow.is_empty():
+		var was: float = _blow.t
+		_blow.t = was + dt
+		if was < LANDS and float(_blow.t) >= LANDS:
+			_lands()
+		if float(_blow.t) >= LONG:
+			_blow = {}
+	if _hold >= 0.0:
+		_hold += dt
+		if _hold > OPEN + 0.12:
+			_hold = -1.0
+			_tired = SLOW - OPEN
+	if _has != null:
+		_with_it(dt)
+	if spade != null:
+		spade.visible = _k > 0.02
+		if up or _k > 0.0:
+			spade.tick(dt, _k)
+	elif up or _k > 0.0:
+		_hands_go(dt)
+
+
+func _lands() -> void:
+	_since = 0.0
+	var d := _before()
+	var heavy: bool = _blow.kind == "hook"
+	part._punch_v += Vector2((-0.35 if _blow.side == "r" else 0.35) * (1.7 if heavy else 1.0), -0.25)
+	if d == null:
+		return
+	_blow.hit = true
+	var way := ((d.pos - part.you.pos) * Vector3(1, 0, 1)).normalized()
+	var at := d.pos + Vector3.UP * (1.62 if _blow.kind != "hook" else 1.5) - way * 0.14
+	part.bits.shake = maxf(part.bits.shake, 0.34 if heavy else 0.24)
+	Sfx.play_from("hit_metal", part.place, at, 2.0, 0.08, 0.72)
+	Sfx.play("hit_armour", -8.0, 0.1, 1.15)
+	var n := part.fx.get_child_count()
+	part.fx.sparks(at, -way, 7 if not heavy else 14, Color(1.0, 0.78, 0.45), 0.7)
+	part.through_fog(n)
+	part._glows(at - way * 0.2, Color(1.0, 0.75, 0.45), 0.12, 0.12)
+	part.you.noise = maxf(part.you.noise, 5.0)
+	d.beaten(at, way, heavy)
+
+
+## He has it by the arm or by the head.
+func _with_it(dt: float) -> void:
+	var was := _has_t
+	_has_t += dt
+	var d := _has
+	if not d.alive():
+		_lets_go()
+		return
+	var to_it := d.pos - part.you.pos
+	if _has_t < 0.4:
+		var k := 1.0 - exp(-10.0 * dt)
+		part.walk.yaw = lerp_angle(part.walk.yaw, atan2(-to_it.x, -to_it.z), k)
+		part.walk.pitch = lerpf(part.walk.pitch, -0.05, k)
+	var fwd := Vector3(-sin(part.walk.yaw), 0, -cos(part.walk.yaw))
+	var right := Vector3(cos(part.walk.yaw), 0, -sin(part.walk.yaw))
+	if _pulls:
+		# Up against its back, a jerk, and down.
+		var to := part.you.pos + fwd * lerpf(0.95, 0.62, smoothstep(0.0, 0.3, _has_t))
+		d.stays_at(to, atan2(fwd.x, fwd.z), dt)
+		if was < 0.42 and _has_t >= 0.42:
+			Sfx.play_from("hit_metal", part.place, d.pos + Vector3.UP * 1.6, -5.0, 0.1, 0.6)
+			part._punch_v += Vector2(0.9, 0.6)
+			part.bits.shake = maxf(part.bits.shake, 0.3)
+		if _has_t >= PULL * 0.72:
+			d.twisted_off((-fwd + right * 0.35).normalized())
+			part._punch_v += Vector2(-0.6, -1.6)
+			_lets_go()
+		return
+	d.stays_at(part.you.pos + fwd * 0.92 + right * _side * 0.35 * smoothstep(0.15, THROWS, _has_t), d.yaw, dt)
+	if was < THROWS * 0.45 and _has_t >= THROWS * 0.45:
+		Voice.grunt("rook", "heave", {"db": -6.0})
+	if _has_t >= THROWS:
+		part._punch_v += Vector2(-1.5 * _side, -0.3)
+		part.bits.shake = maxf(part.bits.shake, 0.3)
+		Sfx.play("armour_move", -3.0, 0.1, 0.8)
+		d.flung((right * _side + fwd * 0.45).normalized())
+		_lets_go()
+
+
+func _lets_go() -> void:
+	_has = null
+	_has_t = -1.0
+	_pulls = false
+	part.walk.held = false
+
+
+# ================================================================ where his hands are
+
+func _hands_go(dt: float) -> void:
+	var run := clampf((part.walk.going - 3.2) / 1.6, 0.0, 1.0) if part.walk.fast > 1.2 else 0.0
+	var stride := part.walk._bob
+	var eye := part.walk.eye()
+	for s: String in ["r", "l"]:
+		var sign_ := 1.0 if s == "r" else -1.0
+		var g: Array = GUARD[s]
+		var at: Vector3 = g[0]
+		var fingers: Vector3 = g[1]
+		var palm: Vector3 = g[2]
+		var curl := 1.0
+		var quick := 1.0
+		# breath, and the way he walks
+		at += Vector3(sin(_t * 1.3 + sign_) * 0.003, sin(_t * 1.9 + sign_ * 0.7) * 0.006, 0.0)
+		at += Vector3(0.0, absf(sin(stride)) * -0.012, sin(stride) * 0.014 * sign_) * minf(part.walk._stride, 1.0)
+		if run > 0.0:
+			at = at.lerp(Vector3(0.20 * sign_, -0.30 + 0.05 * sin(stride) * sign_, -0.36 - 0.10 * sin(stride) * sign_), run)
+		if not _blow.is_empty() and _blow.side == s:
+			var k := _out(float(_blow.t))
+			quick = 0.45
+			match _blow.kind:
+				"jab":
+					at = at.lerp(Vector3(0.015 * sign_, -0.055, -0.86), k)
+					fingers = fingers.lerp(Vector3(0.0, 0.06, -1.0), k)
+					palm = palm.lerp(Vector3(-0.25 * sign_, -0.97, 0.0), k)
+				"cross":
+					at = at.lerp(Vector3(-0.02 * sign_, -0.075, -0.90), k)
+					fingers = fingers.lerp(Vector3(-0.10 * sign_, 0.04, -1.0), k)
+					palm = palm.lerp(Vector3(-0.30 * sign_, -0.95, 0.0), k)
+				"hook":
+					var arc := sin(k * PI * 0.5)
+					at = at.lerp(Vector3(-0.10 * sign_, -0.03, -0.72), k) + Vector3(0.20 * sign_, 0.02, 0.0) * sin(k * PI) * 0.9
+					fingers = fingers.lerp(Vector3(-0.92 * sign_, 0.10, -0.38), arc)
+					palm = palm.lerp(Vector3(-0.35 * sign_, -0.35, 0.86), arc)
+		elif not _blow.is_empty():
+			# (the other one goes back to his chin)
+			at += Vector3(-0.02 * sign_, 0.02, 0.07) * _out(float(_blow.t))
+		if _hold >= 0.0 and _has == null:
+			var k := smoothstep(0.0, 0.09, _hold) * (1.0 - smoothstep(OPEN, OPEN + 0.12, _hold))
+			quick = 0.5
+			if s == "l":
+				at = at.lerp(Vector3(-0.055, 0.015, -0.66), k)
+				fingers = fingers.lerp(Vector3(0.18, 0.96, -0.20), k)
+				palm = palm.lerp(Vector3(0.15, 0.18, -0.97), k)
+				curl = lerpf(1.0, 0.22, k)
+			else:
+				at = at.lerp(Vector3(0.13, -0.13, -0.50), k)
+				curl = lerpf(1.0, 0.5, k)
+		if _has != null:
+			var to := _grips(s, eye)
+			at = to[0]
+			fingers = to[1]
+			palm = to[2]
+			curl = to[3]
+			quick = 0.6
+		if grips.is_valid():
+			var to: Array = grips.call(s)
+			at = to[0]
+			fingers = to[1]
+			palm = to[2]
+			curl = to[3]
+			quick = 0.5
+		at = at + Vector3(0.0, -0.45, 0.12) * (1.0 - smoothstep(0.0, 1.0, _k))
+		(_at[s] as RangeHands.Spring).go(at, dt, quick)
+		_lies[s] = (_lies[s] as Quaternion).slerp(RangeHands._lying(fingers, palm), 1.0 - exp(-(30.0 if quick < 1.0 else 14.0) * dt))
+		_curl[s] = lerpf(_curl[s], curl, 1.0 - exp(-22.0 * dt))
+	for s: String in ["r", "l"]:
+		part.hands.bare_at[s] = [(_at[s] as RangeHands.Spring).x, _lies[s], _curl[s]]
+
+
+## How far out a blow is: quickly there, a moment of it, slowly back.
+static func _out(t: float) -> float:
+	if t < LANDS:
+		return TrooperRig.ease(t / LANDS)
+	return 1.0 - smoothstep(LANDS + 0.05, LONG, t)
+
+
+## Where he has hold of it: [at, fingers, palm, curl], before his eyes.
+func _grips(s: String, eye: Transform3D) -> Array:
+	var into := eye.affine_inverse()
+	var sign_ := 1.0 if s == "r" else -1.0
+	var d := _has
+	if _pulls:
+		# (a hand on each side of its head, and round)
+		var head := into * d.head()
+		var turn := smoothstep(0.42, 0.75, _has_t) * 1.0
+		var off := Vector3(0.115 * sign_, 0.0, 0.07).rotated(Vector3.UP, turn * 0.9)
+		return [head + off + Vector3(0, -0.05, 0), Vector3(-0.12 * sign_, 0.35, -0.93).rotated(Vector3.UP, turn * 0.7), Vector3(-1.0 * sign_, 0.0, -0.10).rotated(Vector3.UP, turn * 0.7), 0.42]
+	var k := smoothstep(0.10, THROWS, _has_t)
+	if s == "l":
+		var wrist := into * d.sword_arm()
+		wrist = wrist.limit_length(0.80)
+		wrist = wrist.lerp(Vector3(0.30 * _side, -0.10, -0.55), k * 0.7)
+		return [wrist, Vector3(0.45, 0.72, -0.52), Vector3(0.70, -0.10, -0.70), 0.78]
+	return [Vector3(0.16, -0.18, -0.46).lerp(Vector3(0.16 + 0.20 * _side, -0.14, -0.70), k), Vector3(-0.1, 0.75, -0.65), Vector3(-0.35, 0.05, -0.93), 0.30]

@@ -54,7 +54,11 @@
 		"bump":     {"hz": 112, "size": 1.05, "tense": 0.50, "breath": 0.40, "gravel": 0.02, "open": 0.55, "pace": 6.4, "swing": 1.4, "grunts": "warm"},
 		"snag":     {"hz": 125, "size": 0.97, "tense": 0.76, "breath": 0.15, "gravel": 0.16, "open": 0.35, "pace": 7.8, "swing": 0.6, "grunts": "clean"},
 		"lobe":     {"hz": 82,  "size": 1.08, "tense": 0.58, "breath": 0.50, "gravel": 0.52, "open": 0.50, "pace": 5.4, "swing": 0.9, "grunts": "deep"},
-		"fives":    {"hz": 143, "size": 0.95, "tense": 0.60, "breath": 0.45, "gravel": 0.00, "open": 0.80, "pace": 8.4, "swing": 1.8, "grunts": "light"}
+		"fives":    {"hz": 143, "size": 0.95, "tense": 0.60, "breath": 0.45, "gravel": 0.00, "open": 0.80, "pace": 8.4, "swing": 1.8, "grunts": "light"},
+		"epsilon":  {"hz": 122, "size": 1.00, "tense": 0.56, "breath": 0.75, "gravel": 0.08, "open": 0.60, "pace": 7.4, "swing": 1.1, "grunts": "clean"},
+		"captain":  {"hz": 90,  "size": 1.05, "tense": 0.72, "breath": 0.35, "gravel": 0.22, "open": 0.40, "pace": 6.6, "swing": 0.7, "grunts": "deep"},
+		"medic":    {"hz": 128, "size": 0.98, "tense": 0.54, "breath": 0.60, "gravel": 0.05, "open": 0.55, "pace": 7.0, "swing": 0.8, "grunts": "warm"},
+		"sentry":   {"hz": 114, "size": 1.01, "tense": 0.78, "breath": 0.20, "gravel": 0.18, "open": 0.70, "pace": 8.2, "swing": 1.4, "grunts": "rough"}
 	},
 	"grunts": {
 		"deep":  {"hz": 97,  "size": 1.06, "tense": 0.62, "breath": 0.30, "gravel": 0.15},

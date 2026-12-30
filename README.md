@@ -151,7 +151,7 @@ Day one, and now:
 | **24 Dec** | 0.147 to 0.172 | Every story scene moved into real 3D rooms. The missing crew, chapters 7 to 9, and the 83rd's armour. |
 | **28 Dec** | 0.173 to 0.233 | Hunker's and Soi's stories, chapters 10 and 11 on Umbara, the ship as a hologram, and people who fall over properly. |
 | **29 Dec** | 0.234 to 0.251 | Mimban and its trenches, rocket droids, Rook's story, a card table, a firing range, a fighter of your own, a title card for every chapter, a brig you can walk into, and a back door on Umbara. |
-| **30 Dec** | 0.252 to 0.263.1 | Your own hands at the card table and the firing range, the menus in one look, a briefing in the hangar before the big missions, a second floor for the brig, guards who brace up when you walk by, clones who fire as they run, new lamps and signs through the whole ship, and a mess hall, a firing range and a brig you have to put together yourself. |
+| **30 Dec** | 0.252 to 0.264 | Your own hands at the card table and the firing range, the menus in one look, a briefing in the hangar before the big missions, a second floor for the brig, guards who brace up when you walk by, clones who fire as they run, new lamps and signs through the whole ship, a mess hall, a firing range and a brig you have to put together yourself, and Rook's long way to command. |
 | **Now** | | Polishing. Nothing new for a bit, just making what's there look, sound and play better. |
 | **Later** | | The next chapters, the 83rd's story, a commando squad, and more worlds. |
 
@@ -195,7 +195,7 @@ These open up as the crew get to know you. None of them are needed to win the wa
 | <img src="docs/img/side/looker.jpg" width="230" alt=""> | ✔ **Lt. Looker and Pte. Crowe**<br><i>"Nobody's told the guns."</i> (Sgt. Merrick)<br>Saleucami, with the 91st, who have found some footprints.<br><sub>In the game since 0.164</sub> |
 | <img src="docs/img/side/hunker.jpg" width="230" alt=""> | ✔ **Sgt. Hunker and the Emberwake**<br><i>"Everybody laughs by the third day."</i><br>Why he has no hair, and which ship is to blame.<br><sub>In the game since 0.181</sub> |
 | <img src="docs/img/side/soi.jpg" width="230" alt=""> | ✔ **Cpl. Soi and 2 Platoon**<br><i>"Four isn't a platoon."</i><br>Mygeeto, with the 496th. Three of his old mates are down there on the ice.<br><sub>In the game since 0.185</sub> |
-| <img src="docs/img/side/rook.jpg" width="230" alt=""> | ✔ **Lt. Rook on Mimban**<br><i>"Cover's a bit thin."</i><br>Back when he was a private. He tells it, you play it.<br><sub>In the game since 0.239</sub> |
+| <img src="docs/img/side/rook.jpg" width="230" alt=""> | ✔ **Lt. Rook on Mimban**<br><i>"Cover's a bit thin."</i><br>Back when he was a private. He tells it, you play it. The second half is a long walk in the dark, through his own eyes.<br><sub>In the game since 0.239, the walk since 0.264</sub> |
 | <img src="docs/img/side/starrs.jpg" width="230" alt=""> | **Cpl. Starrs**<br>Still out there somewhere.<br><sub>Later</sub> |
 | <img src="docs/img/side/miasma.jpg" width="230" alt=""> | **Miasma Company, 83rd**<br>The men are painted and the gunship is ready. Now they need somewhere to go.<br><sub>Later</sub> |
 |  | **The commandos**<br>A squad with tryouts of their own.<br><sub>Later</sub> |

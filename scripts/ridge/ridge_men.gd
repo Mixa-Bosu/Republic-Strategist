@@ -6,8 +6,10 @@ extends RefCounted
 ## them apart (and in the dark whatever each has on his helmet).
 
 const TALL := 1.83
-const NAMES := {"rook": "Rook", "sgt": "Sergeant", "mutter": "Mutter", "dibs": "Dibs", "bump": "Bump", "snag": "Snag", "lobe": "Lobe", "fives": "Fives-Two", "new": "New man", "new4": "Trooper", "new5": "Trooper"}
-const COLS := {"rook": "9cc8ff", "sgt": "8fd6a4", "mutter": "d8c8a8", "dibs": "ffd27a", "bump": "e8a8a0", "snag": "f0986a", "lobe": "b8c0c8", "fives": "a8e0e0", "new": "a8e0e0", "new4": "e8a8a0", "new5": "b8c0c8"}
+const NAMES := {"rook": "Rook", "sgt": "Sergeant", "mutter": "Mutter", "dibs": "Dibs", "bump": "Bump", "snag": "Snag", "lobe": "Lobe", "fives": "Fives-Two", "new": "New man", "new4": "Trooper", "new5": "Trooper",
+	"epsilon": "Epsilon", "captain": "Captain", "medic": "Medic", "sentry": "Sentry", "second": "Second sentry"}
+const COLS := {"rook": "9cc8ff", "sgt": "8fd6a4", "mutter": "d8c8a8", "dibs": "ffd27a", "bump": "e8a8a0", "snag": "f0986a", "lobe": "b8c0c8", "fives": "a8e0e0", "new": "a8e0e0", "new4": "e8a8a0", "new5": "b8c0c8",
+	"epsilon": "c8d890", "captain": "e8c878", "medic": "f0a0a0", "sentry": "a8c8e8", "second": "c0b8e0"}
 ## Which hole he's in (and which lamp that is on the set).
 const HOLE := {"mutter": 0, "dibs": 0, "bump": 1, "snag": 1, "lobe": 2, "fives": 2, "new": 0, "new4": 1, "new5": 2}
 const LOOKS := {
@@ -19,6 +21,15 @@ const LOOKS := {
 	"snag": {"hair": "clone_hair_irok", "range": "up"},
 	"lobe": {"hair": "", "face": "fhair_beard", "comms": true, "back": "pack"},
 	"fives": {"hair": "hair"},
+	"epsilon": {"hair": "hair3_reference", "face": "fhair3_reference", "holster": true, "clip": true},
+	# at command
+	"captain": {"hair": "hair2_reference", "face": "fhair1_reference", "marks": "cpt", "shoulder": "pauldron", "kama": true, "holster": true},
+	"medic": {"hair": "hair5_reference", "back": "pack"},
+	"sentry": {"hair": "hair4_reference", "visor": true, "comms": true},
+	"second": {"hair": "clone_hair_irok", "range": "up"},
+	"hand": {"hair": "hair"},
+	# the one who flew the gunship
+	"pilot": {"armour": "pilot"},
 }
 
 

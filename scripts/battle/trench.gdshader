@@ -18,6 +18,7 @@ uniform vec3 mud_tint = vec3(0.8, 0.74, 0.66);
 uniform float clean = 0.0;              // how much less mud it takes than the model says
 uniform float soak = 0.5;               // how wet it is: dark, with a shine
 uniform float light = 0.62;             // (as the ground: the battle's sun is bright)
+uniform float lit = 1.0;                // how much of the light off the sky and the fog gets here: less under a roof
 
 varying vec3 v_world;
 varying vec3 v_way;                     // the way it faces, in the world
@@ -69,5 +70,6 @@ void fragment() {
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = depth;
 	// (light off the fog finds its way down between the walls)
-	EMISSION = ALBEDO * 0.4;
+	EMISSION = ALBEDO * 0.4 * lit;
+	AO = lit;
 }
