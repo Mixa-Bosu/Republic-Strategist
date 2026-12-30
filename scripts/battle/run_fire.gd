@@ -53,6 +53,9 @@ var high := 1.1                    ## metres up a Node3D he aims
 var ends := "air"                  ## what his bolts end in (BattleFx.impact)
 var wide := 0.0                    ## metres his bolts go past it, but for one he's told to let off (shoot)
 var holds := false                 ## he aims and doesn't fire
+var lands := Callable()            ## muzzle -> [where a bolt that misses ends, in what], for a place that knows its walls
+var clear := Callable()            ## (muzzle, target) -> may he fire just now: nobody and nothing in the way?
+var gaps := 1.0                    ## how long he takes between two shots, times his own (GAPS)
 var bolts := true                  ## a flash and a bolt for each shot. Not: whoever has `fired` sees to it
 var loud := 0.0                    ## dB on top of his blaster's own
 var fx: BattleFx                   ## what draws them (nobody's: one for all who run and fire in the same place)
@@ -172,8 +175,10 @@ func _process_modification_with_delta(delta: float) -> void:
 	_next -= delta
 	if _next > 0.0 or holds or w < 0.95 or off > ON_IT or (target != null and _where() == null):
 		return
+	if clear.is_valid() and target != null and not clear.call(rig.muzzle(), _where()):
+		return
 	_gap = (_gap + 1) % GAPS.size()
-	_next = float(GAPS[_gap]) * rng.randf_range(1.0 - EITHER, 1.0 + EITHER)
+	_next = float(GAPS[_gap]) * gaps * rng.randf_range(1.0 - EITHER, 1.0 + EITHER)
 	_shots.append(0.0)
 	_hard.append(rng.randf_range(0.9, 1.1))
 	_lets_off()
@@ -295,7 +300,11 @@ func _lets_off() -> void:
 	var far := from.distance_to(at) if at != null else FAR
 	var to: Vector3 = at if at != null else from + way * far
 	var into := ends
-	if at != null and wide > 0.0 and not _told:
+	if at != null and lands.is_valid() and not _told:
+		var there: Array = lands.call(from)
+		to = there[0]
+		into = there[1]
+	elif at != null and wide > 0.0 and not _told:
 		# (past his ears, and on)
 		var side := (to - from).cross(Vector3.UP).normalized()
 		to += (side * (1.0 if rng.randf() < 0.5 else -1.0) + Vector3.UP * rng.randf_range(-0.2, 1.0)) * wide * rng.randf_range(0.8, 1.6)
@@ -311,9 +320,9 @@ func _lets_off() -> void:
 		fx = _fx_here()
 	way = (to - from).normalized()
 	fx.glare(fx.to_local(from), fx.global_basis.inverse() * way, BLUE, 1.0, minf(LINE, from.distance_to(to)))
-	var lands := fx.bolt(fx.to_local(from + way * 0.4), fx.to_local(to), BLUE, into, 0.8)
+	var secs := fx.bolt(fx.to_local(from + way * 0.4), fx.to_local(to), BLUE, into, 0.8)
 	Sfx.play_at("blaster_clone", rig, loud, 0.05)
-	fired.emit(from, to, lands)
+	fired.emit(from, to, secs)
 
 
 func _fx_here() -> BattleFx:

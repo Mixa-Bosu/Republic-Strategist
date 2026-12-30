@@ -2,6 +2,12 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.260 (Dec 30): Firing on the run, in battles and at the cannons
+- **In battles a clone with a DC-15S fires as he runs at a droid he can see.** It's covering fire: these shots do no damage and cost nothing, and the droid ducks as they go by. He holds his fire while another clone or a piece of cover is in the way, and as long as no droid knows you're there.
+- **Under a leader's Charge order** the whole squad does it, on shorter runs too, and faster.
+- **In Soi's chapter** the 496th fires up at the two cannons as it runs out to take them back, with a new view from behind the men.
+- **For story scenes:** `past MARK` at the end of `[charge ...]` has him open fire only once he has come by there, and nobody fires through another man any more.
+
 ## v0.259.1 (Dec 30): The Military Police see you coming
 - **The Military Police and the Coruscant Guards brace up earlier.** They began when you were about four metres off, so walking straight in at the brig's door you were past them before their rifles were up. Now they begin at about seven, and you see all of it.
 

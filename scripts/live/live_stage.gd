@@ -32,7 +32,8 @@ extends Control
 ##                              [brace|salute ID stay] until [brace|salute ID off]
 ##   [charge ID MARK at TARGET] he runs there and fires as he goes: at a mark, a
 ##                              man, something of the place's (LivePlace.target),
-##                              or straight ahead (no "at")
+##                              or straight ahead (no "at"). "past MARK" at the end:
+##                              he opens fire once he has come by there
 ##   [chuckle ID]               he laughs to himself, his mouth shut
 ##   [helmet ID on|off]  [gun ID on|off]  [carry ID bag|off] [carry ID bag up]  [gone ID]
 ##   [carry ID box]           a box of papers, in both arms
@@ -1150,8 +1151,13 @@ func walk(id: String, marks: Array, fast := false) -> void:
 
 
 ## [charge ID MARK at TARGET]: he runs there and fires as he goes (RunFire), at a
-## mark, a man, or straight ahead of him. ID may be a list.
+## mark, a man, or straight ahead of him. ID may be a list. With "past MARK" at
+## the end he only opens fire once he's by there.
 func charge(id: String, words: Array) -> void:
+	var by := words.find("past")
+	var past := spot(String(words[by + 1])).origin if by >= 0 and by + 1 < words.size() else Vector3.INF
+	if by >= 0:
+		words = words.slice(0, by)
 	var at := words.find("at")
 	var what := String(words[at + 1]) if at >= 0 and at + 1 < words.size() else ""
 	walk(id, words.slice(0, at) if at >= 0 else words, true)
@@ -1164,7 +1170,7 @@ func charge(id: String, words: Array) -> void:
 			goal = place.to_global(spot(what).origin + Vector3(0, 1.1, 0))
 	for i in id.split(","):
 		var m := _man(i)
-		if m != null and not m.charge(goal):
+		if m != null and not m.charge(goal, past):
 			push_warning("Live scene: %s can't fire as he runs, he hasn't both hands on a DC-15S" % i)
 
 

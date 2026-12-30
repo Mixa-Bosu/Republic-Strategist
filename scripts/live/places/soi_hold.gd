@@ -175,6 +175,7 @@ func _where() -> void:
 	camera("stove", Vector3(-5.0, 1.6, 6.35), Vector3(-7.9, 0.98, 5.0), 44.0)
 	camera("ledge", Vector3(2.4, 2.6, -5.7), LEDGE + Vector3(-6.2, 2.7, 8.6), 12.5)
 	(cams.ledge as Dictionary)["thing"] = true
+	camera("out", Vector3(2.0, 3.0, -1.6), Vector3(8.6, 2.75, -20.0), 55.0)
 	camera("wide", Vector3(0.6, 3.0, 7.6), Vector3(-0.8, 1.2, -4.0), 58.0)
 
 

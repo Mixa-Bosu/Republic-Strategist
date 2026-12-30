@@ -21,7 +21,7 @@ const SPEED := {"clone": 4.9, "dash": 6.9, "hurt": 3.0, "officer": 4.6, "b1": 4.
 const NATURAL := {"run_forward": 5.02, "sprint_forward": 7.54, "walk_forward": 2.01, "walk_backward": 2.01, "walk_left": 2.01, "walk_right": 2.01,
 	"run_backward": 4.4, "run_left": 4.6, "run_right": 4.6, "walk_crouching_forward": 2.13, "walk_crouching_backward": 2.13,
 	"walk_crouching_left": 2.13, "walk_crouching_right": 2.13, "hurt/run": 2.42, "hurt/walk": 1.22,
-	"act/run": 4.7, "act/walk": 1.95,
+	"act/run": 4.7, "act/walk": 1.95, "run/fire_gun": 4.3,
 	"pistol/run": 4.76, "pistol/walk": 2.0, "pistol/walk_back": 2.0, "pistol/strafe": 2.0}
 ## ... and how much further than that some droids' go, for their hips.
 const STRIDES := {"commando": 1.2, "blade": 1.2, "b2": 1.12}
@@ -388,6 +388,12 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	var lane := TrenchRun.of(self, job)
 	if lane != null:
 		job.lane = lane
+	else:
+		var foe := ChargeRun.at(self, path, from, st.pos, length)
+		if not foe.is_empty():
+			job.foe = foe
+			job.clip = RunFire.CLIP
+			job.top = minf(top, ChargeRun.TOP)
 	var time := _time_of(job)
 	job.time = time
 	job.ends = delay + time
@@ -413,6 +419,7 @@ func takes(tiles: Array, dash: bool) -> float:
 	return 0.1 + tiles.size() * BattleView.CELL / _top(dash) + TrenchRun.longer(self, tiles, _top(dash))
 
 
+var charging: RunFire               # he fires on the run he is on (ChargeRun)
 var _planned := {}                 # the last run he has been told to make
 
 
@@ -1589,6 +1596,9 @@ func landed() -> void:
 
 func fall() -> void:
 	_let_go(0.0)
+	if charging != null:
+		charging.reset()
+		charging = null
 	done = true
 	held = false
 	waits = false
@@ -1671,6 +1681,9 @@ func _process(delta: float) -> void:
 		_small_left -= delta
 		if _small_left <= 0.0:
 			small = ""
+	if charging != null and (_in_stride <= 0.0 if _job.is_empty() else _job.do != "run"):
+		charging.stop()
+		charging = null
 	if not _job.is_empty():
 		if _job.do == "run":
 			_run(delta)
@@ -1809,6 +1822,8 @@ func _run(delta: float) -> void:
 			else:
 				_swing_to(atan2(ahead.x, ahead.z), 13.0, 7.5, delta)
 	node.rotation.y = _yaw
+	if j.has("foe") or charging != null:
+		ChargeRun.goes(self, j, left)
 	if lane != null:
 		_hands_off(lane, float(j.t))
 	if not over.is_empty():

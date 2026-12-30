@@ -26,6 +26,7 @@ const ARMED := [1.0, 1.2, 0.45, 0.96, 0.46]
 const RUN_PACE := 3.5         # m/s, give or take what's his own (CrewLife.RUNNERS)
 const FROM_RUN := 2.3         # below this he walks
 const LAST_SHOT := 1.6        # metres before he's there he stops firing
+const ROOM := 0.55            # from his line of fire to the next man, at least (metres)
 const WIDE := 0.45            # and how far past somebody his bolts go until the story has him hit
 const OFF := 6.4              # m/s2 he gets going with at a run, less and less of it ...
 const LEVELS := 2.2           # ... until he's at his pace
@@ -106,6 +107,7 @@ var wait := 0.0               # seconds before he gets going: nobody starts as o
 var on_run := false           # he's in the run clip
 var fires: RunFire            # he fires as he runs ...
 var charging := false         # ... on this run of his
+var opens := 0.0              # ... once he's so many metres into it
 var arrived := true
 var talk := 0.0               # seconds left of his line
 var thing: Node3D             # what he has in his right hand (LiveThings)
@@ -351,16 +353,40 @@ func _sets_off() -> void:
 
 
 ## On the way he's just been sent (`go`, at a run) he fires at this: a point or
-## a figure (Node3D), or straight ahead. He stops firing as he gets there. False:
-## he hasn't both hands on a DC-15S, and just runs.
-func charge(at: Variant = null) -> bool:
+## a figure (Node3D), or straight ahead. `past`: not before he has come by this
+## place on his way. He stops firing as he gets there. False: he hasn't both
+## hands on a DC-15S, and just runs.
+func charge(at: Variant = null, past := Vector3.INF) -> bool:
+	opens = 0.0
 	if not runs or not _at_arms() or not RunFire.can(man):
 		return false
 	charging = true
+	if past != Vector3.INF:
+		var near := INF
+		var so_far := 0.0
+		for i in way.size() - 1:
+			var p := Geometry2D.get_closest_point_to_segment(Vector2(past.x, past.z), way[i], way[i + 1])
+			var off := p.distance_to(Vector2(past.x, past.z))
+			if off < near:
+				near = off
+				opens = so_far + way[i].distance_to(p)
+			so_far += way[i].distance_to(way[i + 1])
 	fires = RunFire.on_rig(man)
+	fires.clear = _free
 	fires.target = at
 	fires.wide = WIDE if at is Node3D else 0.0
 	fires.ends = "armour" if at is DroidRig else "body" if at is TrooperRig else "air"
+	return true
+
+
+## Is none of the others in his line of fire?
+func _free(from: Vector3, to: Vector3) -> bool:
+	for m: LiveMan in stage.men.values():
+		if m == self or m.rig == null or not m.rig.visible or is_same(m.rig, fires.target):
+			continue
+		var at := Vector2(m.rig.global_position.x, m.rig.global_position.z)
+		if Geometry2D.get_closest_point_to_segment(at, Vector2(from.x, from.z), Vector2(to.x, to.z)).distance_to(at) < ROOM:
+			return false
 	return true
 
 
@@ -487,7 +513,7 @@ func tick(delta: float) -> void:
 			moves.whom = _officer()
 			moves.tick(delta)
 	if fires != null:
-		if charging and on_run and doing == GO and total - gone > LAST_SHOT:
+		if charging and on_run and doing == GO and gone >= opens and total - gone > LAST_SHOT:
 			fires.start(fires.target)
 		else:
 			fires.stop()
