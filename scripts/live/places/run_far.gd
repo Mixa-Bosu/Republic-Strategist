@@ -208,9 +208,9 @@ func _left_behind() -> void:
 	RunDress.bench(timber, a * Transform3D(Basis(Vector3.UP, 0.35) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(1.6, 0.16, 1.55)), 1.1)
 	var r := RandomNumberGenerator.new()
 	r.seed = 33
-	# on the lip, on a crate, on the planks
-	for e: Array in [[on_wall(Vector2i(64, 36), 2, 2.10, 0.2, -0.26), 0.05], [on_wall(Vector2i(63, 36), 2, 2.12, -0.3, -0.30), -0.06], [on_wall(Vector2i(60, 34), 0, 2.10, 0.1, -0.28), 0.1],
-			[on_floor(Vector2i(61, 36), Vector2(0.38, -0.40), 40.0, 0.06), 1.3], [on_floor(Vector2i(57, 30), Vector2(-0.2, 0.42), 120.0, 0.06), 1.45]]:
+	# on the bags, on the planks
+	for e: Array in [[on_wall(Vector2i(64, 36), 2, 2.075, -0.6, -0.30), 0.05], [on_wall(Vector2i(63, 36), 2, 2.155, -0.3, -0.30), -0.06], [on_wall(Vector2i(60, 34), 1, 2.04, 0.6, -0.24), 0.05],
+			[on_floor(Vector2i(61, 36), Vector2(0.30, -0.26), 40.0, 0.085), 1.3], [on_floor(Vector2i(57, 30), Vector2(-0.2, 0.36), 120.0, 0.10), 1.45]]:
 		var h := helmet((e[0] as Transform3D) * Transform3D(Basis(Vector3.UP, r.randf_range(-0.7, 0.7)) * Basis(Vector3.RIGHT, float(e[1])), Vector3.ZERO))
 		if h != null:
 			hats.append(h)

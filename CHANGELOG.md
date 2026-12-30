@@ -2,6 +2,10 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.264.2 (Dec 30): Room for two
+- When Rook comes past Epsilon in a narrow place, Epsilon gets against the wall he's nearest to. He used to step across right in front of him.
+- The loose helmets in the trenches lie on the sandbags and the planks. Two hung in the air, one was inside a dead man, one was under the ground.
+
 ## v0.264.1 (Dec 30): The long way to command, gone over
 **Fighting**
 - **Hand to hand is a real fight now.** A commando circles you, comes in with a slash, a chop or a rush, feints, kicks, and blocks what it sees coming. Right click as the blade comes and you have its arm: hit it, or throw it into the wall. Step aside from a kick or a leap (Shift and a direction), and hold the click to break its guard. Rook gets short of breath if you only swing.

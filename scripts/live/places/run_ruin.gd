@@ -440,8 +440,8 @@ func _about() -> void:
 	# what is left of them besides
 	var r := RandomNumberGenerator.new()
 	r.seed = 91
-	for e: Array in [[Vector2i(45, 1), 0.42], [Vector2i(42, 8), 0.1], [Vector2i(47, 20), 0.35], [Vector2i(47, 29), -0.3], [Vector2i(31, 35), 0.3], [Vector2i(30, 25), -0.2]]:
-		var h := helmet(on_floor(e[0], Vector2(e[1], r.randf_range(-0.5, 0.5)), r.randf() * 360.0, 0.05) * Transform3D(Basis(Vector3.RIGHT, r.randf_range(0.9, 1.5)), Vector3.ZERO))
+	for e: Array in [[Vector2i(44, 4), 0.2], [Vector2i(43, 10), 0.1], [Vector2i(47, 20), 0.35], [Vector2i(47, 29), -0.3], [Vector2i(31, 35), 0.3], [Vector2i(33, 25), -0.2]]:
+		var h := helmet(on_floor(e[0], Vector2(e[1], r.randf_range(-0.5, 0.5)), r.randf() * 360.0, 0.08) * Transform3D(Basis(Vector3.RIGHT, r.randf_range(1.1, 1.5)), Vector3.ZERO))
 		if h != null:
 			h.name = "Lost"
 

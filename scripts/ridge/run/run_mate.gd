@@ -529,7 +529,7 @@ func _follows(dt: float) -> void:
 		return
 	if _in_your_way():
 		_leans = false
-		_steps(_aside, _aside_yaw(), dt)
+		_steps(_aside, _aside_yaw(), dt, 1.35)
 		return
 	if _going:
 		_going = far > STOPS
@@ -726,7 +726,7 @@ func _stays(dt: float) -> void:
 		var to := foe.pos - pos
 		face = atan2(to.x, to.z)
 	elif _in_your_way():
-		_steps(_aside, _aside_yaw(), dt)
+		_steps(_aside, _aside_yaw(), dt, 1.35)
 		return
 	_steps(_flat(stand.out if _out else stand.hide), face, dt)
 
@@ -759,7 +759,7 @@ func _walks(to: Vector2, top: float, dt: float) -> void:
 
 
 ## A step or two over to there, his front to `face`: his boots see to that (Boots).
-func _steps(to: Vector2, face: float, dt: float) -> void:
+func _steps(to: Vector2, face: float, dt: float, top := 0.95) -> void:
 	var d := to - _me()
 	if rig.body.aim_at != null:      # (his front goes where his pistol does)
 		face = _to_foe()
@@ -770,7 +770,7 @@ func _steps(to: Vector2, face: float, dt: float) -> void:
 	if d.length() > 0.05 or absf(angle_difference(yaw, face)) > 0.06:
 		rig.body.stand_at = global_transform * goal
 	var want := d * 3.2
-	vel = vel.move_toward(Vector3(want.x, 0, want.y).limit_length(0.95), 3.6 * dt)
+	vel = vel.move_toward(Vector3(want.x, 0, want.y).limit_length(top), 3.8 * top * dt)
 	_swing(face, 5.5, 3.4, dt)
 	_moves(dt)
 
@@ -811,7 +811,7 @@ func _in_your_way() -> bool:
 	var in_line := far < 9.0 and look.dot(off) > 0.2 and absf(look.cross(off)) < 0.5 and (part.walk.aims or part.you.noise > 12.0)
 	if comes or in_line or far < 0.62:
 		if _aside_t <= -0.4 or _aside == Vector2.INF:
-			_aside = _room_beside(off / maxf(far, 0.01) if far > 0.05 else look)
+			_aside = _room_beside(v.normalized() if comes else look if in_line or far < 0.05 else off / far)
 		_aside_t = 0.7 if comes else 0.35
 	if _aside_t <= 0.0:
 		_aside = Vector2.INF
@@ -827,7 +827,8 @@ func _by_charge() -> bool:
 	return false
 
 
-## The side with a wall to get against, across the way you come from.
+## The side with a wall to get against, across the way you come: the one he's on
+## already, unless there's no room, so that he doesn't step over right before you.
 func _room_beside(way: Vector2) -> Vector2:
 	if _by_charge():
 		return _me()
@@ -838,8 +839,9 @@ func _room_beside(way: Vector2) -> Vector2:
 		var w := side * s
 		var far := float(land.meets(pos + Vector3.UP * 0.95, Vector3(w.x, 0, w.y), 1.6).far)
 		var go := clampf(far - WIDE - 0.05, 0.0, 0.85)
-		# (away from you rather than round before you)
-		var off := (_me() + w * go - _you()).length() + (0.15 if far < 1.5 else 0.0)
+		var off := absf(side.dot(_me() + w * go - _you())) + (0.15 if far < 1.5 else 0.0)
+		if side.dot(_me() - _you()) * s < -0.06:
+			off -= 0.25
 		if off > most:
 			most = off
 			best = _me() + w * go
