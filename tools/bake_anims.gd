@@ -78,6 +78,9 @@ const BLADE := {
 	"react_left": ["melee:react_left", false], "react_right": ["melee:react_right", false], "react_gut": ["melee:react_gut", false],
 	"kick": ["melee:kick2", false],
 }
+## A droid throws something with its left hand, its blaster in the right one: the
+## clones' throw, the other way round. Run: ... -s res://tools/bake_anims.gd -- throw
+const THROW := {"throw": ["fight:throw", false]}
 ## How it gets round somebody with the sword up: the legs of its own steps
 ## under the rest of its idle.
 const ROUND := {"step_left": "walk_left", "step_right": "walk_right", "step_back": "walk_backward"}
@@ -104,6 +107,10 @@ func _init() -> void:
 	if only.is_empty() or only.has("blade"):
 		_bake_droid("res://assets/models/droid_commando.glb", "res://assets/anims/droid_blade.res", BLADE)
 		_steps_round("res://assets/anims/droid_blade.res", "res://assets/anims/droid_commando.res")
+	if only.is_empty() or only.has("throw"):
+		_bake_droid(DROID_MODELS.droid_b1, "res://assets/anims/throw_b1.res", THROW, true)
+		_bake_droid("res://assets/models/droid_commando.glb", "res://assets/anims/throw_commando.res", THROW, true)
+		_bake_droid("res://assets/models/droid_tactical.glb", "res://assets/anims/throw_tactical.res", THROW, true)
 	quit()
 
 
@@ -161,13 +168,23 @@ func _source(what: String) -> Animation:
 	return a
 
 
-func _bake_droid(model_path: String, out: String, clips := DROID) -> void:
+## The bone on his other side.
+static func _other_side(sk: Skeleton3D, i: int) -> int:
+	var nm := sk.get_bone_name(i)
+	var to := nm.replace("_L_", "_R_") if nm.contains("_L_") else nm.replace("_R_", "_L_")
+	var o := sk.find_bone(to)
+	return o if o != -1 else i
+
+
+## mirrored: left for right.
+func _bake_droid(model_path: String, out: String, clips := DROID, mirrored := false) -> void:
 	var model: Node = (load(model_path) as PackedScene).instantiate()
 	var tsk := _skeleton(model)
 	var t_rest := _global_rests(tsk)
 	var clone: Node = (load(CLONE_MODEL) as PackedScene).instantiate()
 	var ssk := _skeleton(clone)
 	var s_rest := _global_rests(ssk)
+	var across := (ssk.get_bone_global_rest(ssk.find_bone("ValveBiped.Bip01_L_UpperArm")).origin - ssk.get_bone_global_rest(ssk.find_bone("ValveBiped.Bip01_R_UpperArm")).origin).normalized()
 	var lib := AnimationLibrary.new()
 	for key in clips:
 		var a := _source(String(clips[key][0]))
@@ -216,8 +233,13 @@ func _bake_droid(model_path: String, out: String, clips := DROID) -> void:
 				var tp := tsk.get_bone_parent(ti)
 				var g: Quaternion
 				if map.has(ti):
-					var si: int = map[ti]
-					g = s_glob[si] * s_rest[si].inverse() * t_rest[ti]
+					var si: int = _other_side(ssk, map[ti]) if mirrored else map[ti]
+					var turn := s_glob[si] * s_rest[si].inverse()
+					if mirrored:
+						var v := Vector3(turn.x, turn.y, turn.z)
+						v = across * 2.0 * v.dot(across) - v
+						turn = Quaternion(v.x, v.y, v.z, turn.w)
+					g = turn * t_rest[ti]
 				else:
 					g = (t_glob[tp] if tp != -1 else Quaternion.IDENTITY) * tsk.get_bone_rest(ti).basis.get_rotation_quaternion()
 				t_glob[ti] = g.normalized()

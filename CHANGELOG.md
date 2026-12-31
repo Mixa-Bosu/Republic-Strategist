@@ -2,6 +2,29 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.267 (Dec 31): Droids with more than one idea
+**First contact**
+- A group of droids that has just met your soldiers only moves on that turn, whether they spotted you or you spotted them. They shoot from their next turn. That goes for every ground battle, ships and special missions included.
+
+**After the alarm**
+- Not every droid on the map comes running any more. About half of the groups stay at their posts, out of sight, until your soldiers come into view or most of the other droids are gone. When the droids attack, a third of them hold back.
+- A shot nearby still wakes a group, but one in three stays where it is and waits.
+
+**More than shooting**
+- Droids hunker down behind cover (20 harder to hit, no crits), break for better cover, or go round the side of yours. The worse the shot they have, the more often they do one of these.
+- Droid officers, commandos and tactical droids throw smoke, once each.
+- A badly damaged B1 out in the open may fall back.
+- Droids bow right down when they hunker, and throw with one hand while the other holds the blaster.
+
+**Relay defence**
+- One droid in three goes for the relay, and it has to get within 4 tiles to hit it. The others fight your soldiers.
+
+**Overwatch**
+- A Sniper or an ARF on overwatch also fires at a droid that shoots inside the cone, before its shot goes off. Droids don't have this.
+
+**To keep it a fight**
+- Droids have 1 more health (droidekas and vibrosword commandos as before), there are about 30% more B1s in most missions, and a few more droids aboard the ships you board after your first ones.
+
 ## v0.266 (Dec 31): Chapters, books and stripes
 **Chapters**
 - Landing on Anaxes, the battle in orbit and holding the planet are one chapter: "Boots on Anaxes". The story so far has nine chapters instead of eleven, and there is one title card on the way through Anaxes instead of three. Saves keep their place.

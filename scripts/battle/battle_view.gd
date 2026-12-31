@@ -4387,6 +4387,14 @@ func set_overwatch(u: Dictionary, on: bool, dir := 0.0, delay := 0.0) -> void:
 			v.rig.state = TrooperRig.IDLE)
 
 
+## A droid gets right down behind its cover, or up again.
+func hunker(u: Dictionary, on: bool) -> void:
+	var f := fighter(u)
+	if f != null and u.hp > 0:
+		f.hunkered = on
+		f.settle()
+
+
 ## A turret changes hands: its ring takes the new side's colour.
 func set_side(u: Dictionary, side: String) -> void:
 	var v: Dictionary = _units.get(u.t.uid, {})

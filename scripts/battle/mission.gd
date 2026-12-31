@@ -230,6 +230,7 @@ var calls := 0               # how often more droids were sent for because the f
 var _was_clean := false      # how it went up to then (clean)
 var _quiet := false          # ... and the field is empty (_relief)
 var _made := 0
+static var MORE := 0.3        # how many B1s there are on top of what the world has
 var _start_foes := 0
 var _came := 0               # droids that have walked in since
 
@@ -389,14 +390,14 @@ func first(n: int) -> int:
 		return mini(n, _few(int(info.first)))   # (a fight beside another regiment says so itself)
 	match kind:
 		"hold":
-			return clampi(ceili(n * 0.5), mini(n, 2), _few(top - 2))
+			return clampi(ceili(n * 0.5), mini(n, 2), _few(top - 1))
 		"clear", "general", "secure":
-			return mini(n, _few(top + 2))
+			return mini(n, _few(top + 4))
 		"trench":
 			return clampi(ceili(n * DUG_IN), mini(n, 2), _few(DUG_IN_MOST))
 		"line":
 			return clampi(ceili(n * LINE_FIRST), mini(n, 2), _few(LINE_FIRST_MOST))
-	return mini(n, _few(top))
+	return mini(n, _few(top + 2))
 
 
 ## The numbers in here are for eight clones. This many it is for a smaller
@@ -702,10 +703,14 @@ func alarm(why := "") -> void:
 			shut_at = now + int(info.get("shut", SHUT))
 			for k in [1, 3]:
 				waves.append({"at": now + k, "n": w, "side": ["top", "bottom"][randi() % 2]})
+	var woken := []
 	for u in b.alive(CIS):
+		if not u.get("awake", true):
+			woken.append(u)
 		u.awake = true
 		u.idle = false
-	b._log_msg("[color=#ff6060]Alarm![/color] %s All droids alerted." % why)
+	b.wits.alarmed(woken)
+	b._log_msg("[color=#ff6060]Alarm![/color] %s Droids alerted." % why)
 
 
 ## Who still has to come (the field may be empty for a moment).
@@ -733,17 +738,24 @@ func _arrive(w: Dictionary) -> float:
 	var spots := _entry(side, mini(int(w.n), _open_edge(side).size()))
 	var t := 0.0
 	var got := 0
+	var lot := []
 	for e in spots:
 		var p := _recruit()
 		var u: Dictionary = b._make_unit(p.t, int(p.army), CIS, e[0])
 		u.awake = true
 		u.idle = false
 		b.units.append(u)
+		lot.append(u)
 		got += 1
 		if b.animate and b.view:
 			t = maxf(t, b.view.arrive(u, e[1], got * 0.35))
 		if b.sight != null and not b.in_sight(u):
 			b.sight.moved_unseen(u)
+	b.wits.band(lot)
+	if kind == "relay":
+		b.wits.sappers(lot)
+	for u in lot:
+		b.wits.look(u)
 	# (No room for all of them: the rest come next round.)
 	w.n = int(w.n) - got if got > 0 else 0
 	w.at = int(b.round_no) + 1
@@ -761,8 +773,25 @@ func _recruit() -> Dictionary:
 		if b.reserves.has(p.army):
 			(b.reserves[p.army] as Array).erase(p.t)
 		return p
+	return _another()
+
+
+## A B1 the world's garrison knows nothing of.
+func _another() -> Dictionary:
 	_made += 1
 	return {"t": {"name": "B1-%03d" % (500 + randi() % 400), "rank": "private", "role": "", "droid": true, "uid": -6100 - _made}, "army": -1}
+
+
+## The B1s that come on top of a garrison of n: a group of droids loses the turn
+## it is found on, and some never leave their posts (DroidWits).
+func more(n: int) -> Array:
+	var out := []
+	if DroidWits.off or info.has("first") or info.get("quiet", false) or SoiFight.on(b) or RidgeFight.on(b):
+		return out
+	# (Fewer to hold out against: they come all the same, and nowhere else to go.)
+	for i in roundi(n * MORE * (0.5 if kind == "hold" else 1.0)):
+		out.append(_another())
+	return out
 
 
 ## The side n droids can come in from as things stand: the one they mean to use,
@@ -1068,8 +1097,9 @@ func _watch_gate() -> void:
 		if int(b.round_no) >= shut_at:
 			over = CIS
 		return
-	# (Awake is not enough: one of them has to have had a man in sight this round.)
-	var up: Array = b.fighters(CIS).filter(func(u): return u.get("awake", true))
+	# (Awake is not enough: one of them has to have had a man in sight this round,
+	# and longer than a moment ago.)
+	var up: Array = b.fighters(CIS).filter(func(u): return u.get("awake", true) and not b.wits.caught(u))
 	if up.is_empty() or b.sight != null and not b.sight.known.values().any(func(k): return int(k.round) == int(b.round_no)):
 		return
 	alert += 1
@@ -2001,7 +2031,10 @@ func pull(u: Dictionary) -> Array:
 			if ours:
 				return [boss.cell] if not boss.is_empty() else FieldMap._cells(zone)
 		"relay":
-			return _round(Rect2i(relay.cell, Vector2i.ONE).grow(1)) if ours else _round(Rect2i(relay.cell, Vector2i.ONE))
+			if ours:
+				return _round(Rect2i(relay.cell, Vector2i.ONE).grow(1))
+			# (Some go for the relay, the rest for your men, if they know of any.)
+			return _round(Rect2i(relay.cell, Vector2i.ONE)) if u.get("sapper", false) or b.sight == null or b.sight.known.is_empty() else []
 		"escort":
 			return FieldMap._cells(zone) if ours else _word_of(vip)
 	return []

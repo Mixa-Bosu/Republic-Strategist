@@ -141,7 +141,7 @@ static func tile(b: Node, u: Dictionary, foes: Array, field: Dictionary, cones: 
 	var wheels: bool = u.has("bubble_max")
 	var smart: bool = b._smart(u)
 	var kind := String(u.get("kind", ""))
-	var startled: bool = int(u.get("startled", -1)) == int(b.round_no)
+	var startled: bool = b.wits.caught(u)
 	var pals: Array = b.alive(u.side).filter(func(p): return not is_same(p, u)).map(func(p): return p.cell)
 	var toward := _next(b, here, field)
 	var worth := {}

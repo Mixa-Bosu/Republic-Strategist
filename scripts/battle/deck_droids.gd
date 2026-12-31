@@ -178,7 +178,7 @@ func _hunt(u: Dictionary) -> float:
 	if foes.is_empty():
 		u.ap = 0
 		return 0.0
-	var plan := strike_plan(u, foes)
+	var plan := strike_plan(u, foes) if not b.wits.caught(u) else {}
 	var time := 0.0
 	if not plan.is_empty():
 		u.waited = 0

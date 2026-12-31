@@ -66,7 +66,7 @@ static func left(u: Dictionary) -> int:
 ## Marks the ground if that is worth it, or -1.0 to fight like the other B2s.
 func act(u: Dictionary) -> float:
 	if u.get("kind", "") != "rocket" or left(u) <= 0 or int(u.ap) <= 0 or int(u.get("fired", -9)) >= int(b.round_no) \
-			or int(u.get("startled", -1)) == int(b.round_no) or aims(u):
+			or b.wits.holds(u) or aims(u):
 		return -1.0
 	var men: Array = b.alive(REP)
 	if b.sight != null:
@@ -80,6 +80,10 @@ func act(u: Dictionary) -> float:
 		return -1.0
 	if pick.from != u.cell:
 		await b.pause(b.move_unit(u, pick.from))
+		b.wits.look(u)
+		if b.wits.caught(u):
+			u.ap = 0
+			return 0.0
 		if b._ending or int(u.hp) <= 0 or int(u.ap) <= 0 or u.cell != pick.from:
 			return 0.0
 	var s := {"cell": pick.cell, "by": u, "from": u.cell, "seen": false}

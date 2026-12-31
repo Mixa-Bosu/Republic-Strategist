@@ -152,6 +152,7 @@ Day one, and now:
 | **28 Dec** | 0.173 to 0.233 | Hunker's and Soi's stories, chapters 8 and 9 on Umbara, the ship as a hologram, and people who fall over properly. |
 | **29 Dec** | 0.234 to 0.251 | Mimban and its trenches, rocket droids, Rook's story, a card table, a firing range, a fighter of your own, a title card for every chapter, a brig you can walk into, and a back door on Umbara. |
 | **30 Dec** | 0.252 to 0.264 | Your own hands at the card table and the firing range, the menus in one look, a briefing in the hangar before the big missions, a second floor for the brig, guards who brace up when you walk by, clones who fire as they run, new lamps and signs through the whole ship, a mess hall, a firing range and a brig you have to put together yourself, and Rook's long way to command. |
+| **31 Dec** | 0.265 to 0.267 | Christophsis gone over from end to end, books and training that take their time, dearer troopers, and droids that hide, duck, flank and throw smoke instead of standing there shooting. |
 | **Now** | | Polishing. Nothing new for a bit, just making what's there look, sound and play better. |
 | **Later** | | The next chapters, the 83rd's story, a commando squad, and more worlds. |
 

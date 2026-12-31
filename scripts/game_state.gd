@@ -5095,7 +5095,7 @@ func prize_room(deck: String) -> int:
 ## detachment meets this part of it. Fitted to fights by the computer with new
 ## clones (25 to 40 a number): four men take her about 8 times in 10 and lose 1
 ## or 2 on the way, six the same, eight nearly always.
-const PRIZE_SHARE := {4: {"frigate": 0.62, "capital": 0.64, "super": 0.55}, 6: {"frigate": 0.75, "capital": 0.79, "super": 0.68}}
+const PRIZE_SHARE := {4: {"frigate": 0.86, "capital": 0.82, "super": 0.7}, 6: {"frigate": 0.95, "capital": 1.0, "super": 0.87}}
 
 func prize_share(deck: String) -> float:
 	return float(PRIZE_SHARE.get(prize_room(deck), {}).get(deck, 1.0))
@@ -5275,14 +5275,14 @@ func prize_odds(d: Dictionary, sq: Dictionary) -> Dictionary:
 		tech = tech or "engineer" in role or "slicer" in role or "tech" in role or "comms" in role
 	var need: float = prize_crew(d)
 	# Fitted to the real fight (AI on both sides, 14 to 24 boardings a point):
-	# about 1 man to 2 droids is nearly safe, 2 to 5 is a coin toss, 1 to 3 is 1 in 4.
+	# about 2 men to 5 droids is nearly safe, 1 to 3 is a coin toss, 1 to 4 is 1 in 4.
 	# (On a big ship they stand further apart: you meet fewer of them at a time.)
 	var ratio: float = power / maxf(1.0, need * float(PRIZE_SPREAD.get(deck, 1.0)))
-	var take := clampf(0.05 + (ratio - 0.25) * 3.2, 0.05, 0.95)
+	var take := clampf(0.05 + (ratio - 0.195) * 4.1, 0.05, 0.95)
 	var catch := 0.0
 	if d.has("leader") and not d.get("leader_gone", false):
 		catch = clampf(float(PRIZE_CATCH[deck]) + (0.1 if fast else 0.0) + (0.1 if tech else 0.0), 0.0, 0.8)
-	var down := clampf(0.35 + (0.53 - ratio) * 2.7, 0.2, 0.95)
+	var down := clampf(0.35 + (0.415 - ratio) * 3.45, 0.2, 0.95)
 	var word := "good" if take >= 0.75 else ("fair" if take >= 0.5 else ("poor" if take >= 0.3 else "bad"))
 	return {"take": take, "catch": catch, "down": down, "word": word, "men": men.size(),
 		"text": "Squad: %d. Droids: about %d. Success: %d%%" % [men.size(), int(round(need)), int(round(take * 100.0))]}

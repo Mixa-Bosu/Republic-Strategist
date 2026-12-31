@@ -18,21 +18,22 @@ extends RefCounted
 ##   is a unit's kind there and never a trooper's model.
 
 const KINDS := {
-	"commando": {"name": "Commando BX-%02d", "one": "commando droid", "rank": "corporal", "hp": 4, "aim": 5, "move": 6, "dmg": 2, "label": "BX",
+	"commando": {"name": "Commando BX-%02d", "one": "commando droid", "rank": "corporal", "hp": 5, "aim": 5, "move": 6, "dmg": 2, "label": "BX",
 		"tip": "Fast. Overwatch: harder to hit."},
-	"sharp": {"name": "Sharpshooter B1-%02d", "one": "sharpshooter droid", "rank": "corporal", "hp": 3, "aim": 7, "move": 4, "dmg": 3, "label": "SNP", "range": 13, "weapon": "sniper",
+	"sharp": {"name": "Sharpshooter B1-%02d", "one": "sharpshooter droid", "rank": "corporal", "hp": 4, "aim": 7, "move": 4, "dmg": 3, "label": "SNP", "range": 13, "weapon": "sniper",
 		"tip": "Long range. Goes on overwatch. Weak up close."},
 	"droideka": {"name": "Droideka %02d", "one": "droideka", "rank": "corporal", "hp": 5, "aim": 0, "move": 8, "dmg": 3, "label": "DDK", "shield": 4,
 		"tip": "Shield blocks bolts. Weak to: detonators, point blank shots."},
 	"blade": {"name": "Commando BX-%02d", "one": "commando droid with a vibrosword", "rank": "corporal", "hp": 5, "aim": 0, "move": 6, "dmg": 3, "label": "BX",
 		"tip": "Vibrosword, melee only. Blocked by riot shields."},
-	"radio": {"name": "B1-%03d", "one": "B1 with a long-range radio", "rank": "private", "hp": 3, "aim": 0, "move": 4, "dmg": 2, "label": "COM",
+	"radio": {"name": "B1-%03d", "one": "B1 with a long-range radio", "rank": "private", "hp": 4, "aim": 0, "move": 4, "dmg": 2, "label": "COM",
 		"tip": "Calls reinforcements. Any hit cancels the call."},
-	"rocket": {"name": "Rocket B2-%02d", "one": "rocket B2", "rank": "corporal", "hp": 5, "aim": 0, "move": 4, "dmg": 2, "label": "RKT",
+	"rocket": {"name": "Rocket B2-%02d", "one": "rocket B2", "rank": "corporal", "hp": 6, "aim": 0, "move": 4, "dmg": 2, "label": "RKT",
 		"tip": "2 rockets: red zone, end of your turn. Can't aim at 2 tiles or closer."},
-	"tactical": {"name": "Tactical droid T-%02d", "one": "tactical droid", "rank": "lieutenant", "hp": 6, "aim": 8, "move": 4, "dmg": 2, "label": "T",
+	"tactical": {"name": "Tactical droid T-%02d", "one": "tactical droid", "rank": "lieutenant", "hp": 7, "aim": 8, "move": 4, "dmg": 2, "label": "T",
 		"tip": "Better aim for nearby droids."},
 }
+const HP := 4                 # a plain B1's health
 const SLIP := -25             # an overwatch shot at a commando droid
 const ORDERS := 10            # aim, for every droid this near a tactical droid
 const ORDERS_REACH := 6.0     # tiles
@@ -66,7 +67,7 @@ static func arm(u: Dictionary) -> void:
 	if k.is_empty():
 		return
 	u.kind = DroidRig.kind_for(u.t)
-	u.hp += int(k.hp) - 3
+	u.hp += int(k.hp) - HP
 	u.aim += int(k.aim)
 	u.move = int(k.move)
 	u.dmg = int(k.dmg)

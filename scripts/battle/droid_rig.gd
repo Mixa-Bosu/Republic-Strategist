@@ -300,6 +300,32 @@ func drive(clip: String, speed := 1.0, blend := 0.2) -> void:
 	_drive_blend = blend
 
 
+## Its throw (tools/bake_anims.gd "throw"): with the left hand, the blaster in the
+## right one meanwhile. Then back to what it was doing. False if it has none.
+const THROWS := {"b1": "b1", "radio": "b1", "sharp": "b1", "commando": "commando", "tactical": "tactical"}
+var _throwing := 0.0                     # seconds of it left
+var _off := 0.0                          # its left hand off the blaster for it
+
+func throws(speed: float, lasts: float) -> bool:
+	if _player == null or _dying or body == null or not THROWS.has(kind):
+		return false
+	var lib := _lib("res://assets/anims/throw_%s.res" % THROWS[kind])
+	if lib == null:
+		return false
+	if not _player.has_animation_library("throw"):
+		_player.add_animation_library("throw", lib)
+	body.ease_over(0.2)
+	_player.speed_scale = speed
+	_player.play("throw/throw", 0.0)
+	_throwing = lasts / speed
+	return true
+
+
+## Where its left hand is, in the world.
+func left_hand() -> Vector3:
+	return _sk.global_transform * body.last_pose(_hand_l).origin if body != null and _hand_l != -1 else global_position + Vector3(0, 1.4, 0)
+
+
 ## The same, and he goes into it `at` so far (seconds).
 func drive_from(clip: String, at: float, speed := 1.0, blend := 0.2) -> void:
 	drive(clip, speed, blend)
@@ -395,9 +421,10 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 	var g := _carried(to_rig)
 	if _port > 0.0:
 		g = g.interpolate_with(_across(to_rig), smoothstep(0.0, 1.0, _port))
-	if free_hand > 0.0:
+	var free := maxf(free_hand, smoothstep(0.0, 1.0, _off))
+	if free > 0.0:
 		var b := Basis.looking_at(ONE_HAND.normalized(), Vector3.UP)
-		g = g.interpolate_with(Transform3D(b, to_rig * _sk.get_bone_global_pose(_hand_r).origin + b * Vector3(0, -0.03, -0.05) - b * E5_GRIP), free_hand)
+		g = g.interpolate_with(Transform3D(b, to_rig * _sk.get_bone_global_pose(_hand_r).origin + b * Vector3(0, -0.03, -0.05) - b * E5_GRIP), free)
 	if w > 0.001 or k > 0.004:
 		var up := Vector3.UP - aim * aim.y
 		if up.length() > 0.05:
@@ -412,15 +439,15 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 	# barrel shroud from its own side.
 	var gb := g.basis
 	_grasp(to_rig, _arm_r, _hand_r, g * E5_GRIP, Basis(-gb.z * 0.97 - gb.y * 0.24, gb.x, Vector3.ZERO), "R", [[18.0, 62.0, 70.0], [55.0, 130.0, 200.0]])
-	if free_hand > 0.99:
+	if free > 0.99:
 		return
 	var had := {}
-	if free_hand > 0.0:
+	if free > 0.0:
 		for i: int in _arm_l + [_hand_l] + _fingers("L")[0] + _fingers("L")[1]:
 			had[i] = _sk.get_bone_pose_rotation(i)
 	_grasp(to_rig, _arm_l, _hand_l, g * E5_FORE, Basis(gb.x * 0.72 - gb.z * 0.66 + gb.y * 0.10, -gb.y, Vector3.ZERO), "L", [[42.0, 100.0, 165.0], [42.0, 100.0, 165.0]])
 	for i: int in had:
-		_sk.set_bone_pose_rotation(i, _sk.get_bone_pose_rotation(i).slerp(had[i], free_hand))
+		_sk.set_bone_pose_rotation(i, _sk.get_bone_pose_rotation(i).slerp(had[i], free))
 
 
 ## Where the butt sits, from its shoulder joint: a touch in, down and forward.
@@ -644,6 +671,14 @@ func _process(delta: float) -> void:
 	_t += delta
 	_recoil = move_toward(_recoil, 0.0, delta * 6.0)
 	if _player != null:
+		if _throwing > 0.0 and not _dying:
+			_throwing -= delta
+			_off = move_toward(_off, 1.0, delta * 6.0)
+			if _throwing > 0.0:
+				return
+			_player.speed_scale = 1.0
+			_play_state(0.28)
+		_off = move_toward(_off, 0.0, delta * 4.0)
 		if not _dying:
 			if _drive != "":
 				_player.speed_scale = _drive_speed

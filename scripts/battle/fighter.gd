@@ -905,19 +905,23 @@ func throw(to: Vector3, let_go: Callable) -> float:
 	held = true
 	if clone and _made().get("two", false):       # (his right hand puts its pistol away first)
 		up = maxf(up, 0.18) + 0.30
-	var out := up + THROW_AT / THROW_SPEED if clone else up + 0.35
+	var arm: bool = clone or rig is DroidRig and DroidRig.THROWS.has((rig as DroidRig).kind)
+	var out := up + THROW_AT / THROW_SPEED if arm else up + 0.35
 	if clone and _made().get("two", false):
 		view.after(maxf(0.0, up * 0.75 - 0.30), func():
 			if not done:
 				(rig as TrooperRig).swap_hands(true))
 	view.after(up * 0.75, func():
-		if done or not clone:
+		if done or not arm:
+			return
+		if not clone:
+			(rig as DroidRig).throws(THROW_SPEED, 1.7)
 			return
 		(rig as TrooperRig).swap_hands(true)
 		(rig as TrooperRig).gesture("fight/throw", 0.16, THROW_SPEED, 0.0, 1.7))
 	view.after(out, func():
 		if is_instance_valid(rig) and not done:
-			let_go.call(hand("r") if clone else rig.muzzle()))
+			let_go.call(hand("r") if clone else ((rig as DroidRig).left_hand() if arm else rig.muzzle())))
 	view.after(out + 0.55, func():
 		held = false
 		if done:
@@ -2176,6 +2180,8 @@ func _swing_to(want: float, quick: float, most: float, delta: float) -> void:
 	node.rotation.y = _yaw
 
 
+const HUNKERS := 0.6            # how far a droid bends forward behind its cover (radians)
+
 ## The clip for how he is standing.
 func _dress(blend: float) -> void:
 	if not moves:
@@ -2189,10 +2195,12 @@ func _dress(blend: float) -> void:
 		(rig as TrooperRig).turned = float(stance.get("turned", 1.0))
 	if rig.body != null:
 		rig.body.stoop = float(STOOP[absi(int(u.t.uid)) % STOOP.size()]) if stance.has("lip") else 0.0
+		if not clone:
+			rig.body.bows = HUNKERS if hunkered and not b2 and target.is_empty() else 0.0
 	var c := "pistol/idle" if pistol else "idle"
 	if busy_hands and clone:
 		c = "pistol/kneel" if pistol else "idle_crouching"
-	elif rig is RadioRig and (rig as RadioRig).calling:
+	elif rig is RadioRig and (rig as RadioRig).calling or hunkered and not clone and not b2 and target.is_empty():
 		c = "idle_crouching"
 	elif not target.is_empty() or tube_at != null:
 		c = "pistol/idle" if pistol else "idle_aiming"
@@ -2294,7 +2302,7 @@ func _eyes() -> void:
 	if not _job.is_empty() and _job.do == "run":
 		b.look_at = null
 		return
-	b.look_at = gaze.at(get_process_delta_time()) if gaze != null else null
+	b.look_at = gaze.at(get_process_delta_time()) if gaze != null and not (hunkered and not clone) else null
 
 
 func _up() -> float:

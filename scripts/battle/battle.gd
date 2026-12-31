@@ -104,6 +104,7 @@ var chain := BattleCommand.new(self)         # who leads them, and what he does 
 var aboard: DeckDroids               # the hard ones on a ship: a droideka in a doorway, a vibrosword
 var radio := DroidRadio.new(self)    # the droid that calls for help, if one does
 var rockets := DroidRocket.new(self) # what their rocket B2s have aimed, and at what
+var wits := DroidWits.new(self)      # what droids do besides shooting, and who of them comes
 var air := FieldAir.new(self)        # night and bad weather; empty aboard ships and in the tutorial
 var sight: FieldSight = null         # who sees what (droids are hidden until spotted), or null: everybody sees everybody
 var spoils := {"credits": 0, "supplies": 0, "intel": []}   # what the squad picked up for the campaign
@@ -632,6 +633,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	aboard = DeckDroids.new(self)
 	radio = DroidRadio.new(self)
 	rockets = DroidRocket.new(self)
+	wits = DroidWits.new(self)
 	selected = {}
 	_log_lines.clear()
 	round_no = 1
@@ -720,6 +722,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	if sight != null:
 		sight.plan_beats()
 		sight.note()
+	wits.landed()
 	animate = true
 	_ending = false
 	if deck.is_empty():
@@ -1200,6 +1203,7 @@ func _deploy_field(rep: Array, cis: Array) -> void:
 	for e in who[1]:
 		_hold_back(e)
 	cis = _enough(cis)
+	cis.append_array(mission.more(cis.size()))
 	# Theirs: the general (if any) and the officers first.
 	cis.sort_custom(func(x, y):
 		if x.t.get("boss", false) != y.t.get("boss", false):
@@ -1508,7 +1512,7 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 	var droid: bool = t.get("droid", false)
 	var u := {
 		"t": t, "army": army_id, "side": faction, "cell": cell,
-		"hp": (3 if droid else 5) + r.hp + DroidKinds.lead(t),
+		"hp": (5 if not droid else (DroidKinds.HP if not tutorial else 3)) + r.hp + DroidKinds.lead(t),
 		# Clones are good shots, B1s famously aren't.
 		"aim": (BASE_AIM_DROID if droid else BASE_AIM_CLONE) + r.bonus,
 		"move": 4 if droid else 5,
@@ -2006,6 +2010,8 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 		aim.append(["Dug in", -DUG_IN])
 	elif target.get("low", false):
 		aim.append(["Staying down", -RidgeFight.DUG])
+	elif target.get("hunker", false) and cov > 0:
+		aim.append(["Hunkered down", -DroidWits.HUNKER])
 	out.cover = cov
 	out.flanked = cov == 0
 	if int(target.get("marked", 0)) > 0:
@@ -2047,7 +2053,7 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 		var c := 0
 		for p in crits:
 			c += int(p[1])
-		out.crit = clampi(c, 0, 100) if not perks.no_crit(target) else 0
+		out.crit = clampi(c, 0, 100) if not perks.no_crit(target) and not (target.get("hunker", false) and cov > 0) else 0
 	return out
 
 
@@ -2249,7 +2255,7 @@ func _calls_contact(u: Dictionary, contact: Dictionary, from: int, to: int, off:
 ## Everyone on the other side who is on overwatch.
 func watchers_of(u: Dictionary) -> Array:
 	return units.filter(func(w): return w.hp > 0 and w.side != u.side and not (w.ow as Dictionary).is_empty() \
-		and (not w.ow.has("only") or is_same(w.ow.only, u)))      # (suppressing fire waits for one droid)
+		and (not w.ow.has("only") or is_same(w.ow.only, u)) and not wits.holds(w))      # (suppressing fire waits for one droid)
 
 
 ## Is this tile inside w's overwatch cone (in reach, in the arc, in sight)?
@@ -2320,11 +2326,14 @@ func cone_for(u: Dictionary, dir: float) -> Dictionary:
 
 ## Can he go on overwatch? (Lightsabers can't.)
 func can_overwatch(u: Dictionary) -> bool:
-	return u.hp > 0 and int(u.ap) > 0 and not u.get("unarmed", false)
+	return u.hp > 0 and int(u.ap) > 0 and not u.get("unarmed", false) and not wits.caught(u)
 
 
 ## Sets his cone and ends his turn. delay: once he has got to where he is going.
 func overwatch(u: Dictionary, dir: float, delay := 0.0) -> float:
+	if wits.caught(u):
+		u.ap = 0
+		return 0.0
 	u.ow = cone_for(u, dir)
 	u.ap = 0
 	u.strides = 0
@@ -2368,14 +2377,14 @@ func ow_default(u: Dictionary) -> float:
 ## coming: he gets up or steps out while the other still runs, and fires as he
 ## gets there. through: the other doesn't slow down for it (Fighter.runs_through).
 ## Returns how long it takes, from `delay`.
-func _reaction(w: Dictionary, u: Dictionary, delay: float, since := 0.0, through := false) -> float:
+func _reaction(w: Dictionary, u: Dictionary, delay: float, since := 0.0, through := false, did := "moved") -> float:
 	# (Kill Zone and Checkpoint have more than one shot in them.)
 	if int(w.ow.get("shots", 1)) > 1:
 		w.ow.shots = int(w.ow.shots) - 1
 	else:
 		w.ow = {}
 	w.erase("watched")
-	_log_msg("[color=#ffd166]Overwatch:[/color] %s fires at %s (%s moved)" % [w.t.name, u.t.name, "it" if u.t.get("droid", false) else "he"])
+	_log_msg("[color=#ffd166]Overwatch:[/color] %s fires at %s (%s %s)" % [w.t.name, u.t.name, "it" if u.t.get("droid", false) else "he", did])
 	if not animate or view == null:
 		return shoot(w, u, true)
 	var caught := view.catches(w, u, through)
@@ -2404,6 +2413,17 @@ func _reaction(w: Dictionary, u: Dictionary, delay: float, since := 0.0, through
 		t = 0.0 if through else t - 0.4
 	elif u.hp > 0 and not film:
 		t -= 0.25
+	return t
+
+
+## A droid is about to fire. Snipers and ARFs who watch the ground it stands on
+## are quicker (Classes "watch"). Returns how long that takes.
+func _draws_fire(u: Dictionary, delay: float) -> float:
+	var t := 0.0
+	_runs_on = Vector2i.ZERO
+	for w in watchers_of(u):
+		if u.hp > 0 and Classes.info(Classes.of(w.t)).get("watch", false) and in_cone(w, u.cell):
+			t += _reaction(w, u, delay + t, 0.0, false, "fired")
 	return t
 
 
@@ -2445,6 +2465,11 @@ func _films(w: Dictionary, u: Dictionary, caught: Dictionary) -> bool:
 ## wpn: the button it comes from ("pistol", "double"...), already paid for.
 ## delay: how long to wait before the animation; returns how long it takes after that.
 func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, wpn := "") -> float:
+	var first := _draws_fire(u, delay) if u.side == Game.CIS and not reaction else 0.0
+	return first + (_fires(u, target, reaction, delay + first, wpn) if u.hp > 0 else 0.0)
+
+
+func _fires(u: Dictionary, target: Dictionary, reaction: bool, delay: float, wpn: String) -> float:
 	var other := perks.second_target(u, target, reaction, wpn)
 	var both: bool = not other.is_empty() and animate and view != null and view.at_once(u, target, other)
 	var t := _one_shot(u, target, reaction, delay, wpn)
@@ -3221,6 +3246,7 @@ func ai_act(u: Dictionary) -> float:
 
 
 func _ai_once(u: Dictionary) -> float:
+	wits.look(u)
 	if aboard.leads(u):
 		return await aboard.act(u)
 	var call: float = await radio.act(u)
@@ -3237,6 +3263,9 @@ func _ai_once(u: Dictionary) -> float:
 			await pause(move_unit(u, clear))
 			if _ending or u.hp <= 0 or int(u.ap) <= 0:
 				return 0.0
+	if u.get("lurks", false):
+		sight.droids_look()
+		return wits.lies_low(u)
 	var goals := []
 	if mission != null:
 		var mt: float = await mission.act(u)
@@ -3250,7 +3279,7 @@ func _ai_once(u: Dictionary) -> float:
 		# Nobody goes by what he can't know.
 		if u.side == Game.CIS:
 			sight.droids_look()
-			foes = sight.foes()
+			foes = wits.picks(u, sight.foes())
 		else:
 			foes = sight.our_foes()
 		if foes.is_empty() and goals.is_empty() and not stays:
@@ -3259,8 +3288,15 @@ func _ai_once(u: Dictionary) -> float:
 		return TrenchWits.wait(self, u)
 	if foes.is_empty() and goals.is_empty():
 		return 0.0
-	# (A patrol that has just walked into you gets under cover, and that is it.)
-	var startled: bool = int(u.get("startled", -1)) == round_no
+	# (Whoever has just met your men gets under cover, and that is it.)
+	var startled := wits.caught(u)
+	if u.side == Game.CIS and not startled:
+		var off := wits.falls_back(u, foes)
+		if off >= 0.0:
+			return off
+	if startled and u.side == Game.CIS and trench == null and not u.has("bubble_max") and not u.get("turret", false):
+		_bark(u, "go", 0.45)
+		return wits.scrambles(u, foes)
 	var best := _best_target(u, foes) if not startled else {"chance": 0, "target": {}}
 	# Your own men use what they carry, when it is worth more than a shot.
 	if not perks.abils(u).is_empty():
@@ -3287,6 +3323,9 @@ func _ai_once(u: Dictionary) -> float:
 				_bark(u, "go", 0.7)
 				return move_unit(u, into)
 	if best.chance >= sure or (u.get("turret", false) and best.chance > 0):
+		var other := wits.instead(u, int(best.chance), foes)
+		if other >= 0.0:
+			return other
 		_bark(u, "spot", 0.4)
 		return shoot(u, best.target)
 	var smart := _smart(u)
@@ -3340,8 +3379,8 @@ func _ai_once(u: Dictionary) -> float:
 			if deck.is_empty() or (Vector2(c).distance_to(Vector2(f.cell)) <= SIGHT and line_of_sight(c, f.cell)):
 				cov = max(cov, cover(c, f.cell))
 		var score: float = shot.chance + cov * 0.6 - near * 2.0
-		if startled:
-			score = cov - near * 0.2
+		if wheels and startled:
+			score = -near * 0.2
 		elif wheels:
 			# Cover is nothing to it, and anyone beside it is inside its shield.
 			score = shot.chance - near * 2.0 - (45.0 if near <= 2.0 else 0.0)
@@ -3378,10 +3417,14 @@ func _ai_once(u: Dictionary) -> float:
 		# He sees more (or less) from where he stands now.
 		if u.side == Game.CIS:
 			sight.droids_look()
-			foes = sight.foes()
+			foes = wits.picks(u, sight.foes())
 		else:
 			foes = sight.our_foes()
 	foes = foes.filter(func(f): return f.hp > 0)
+	wits.look(u)
+	if wits.caught(u):
+		await pause(time)
+		return wits.scrambles(u, foes)
 	var after := _best_target(u, foes)
 	if trench != null and int(u.get("halted", -1)) != round_no and TrenchWits.hurries(self, u, stays, int(after.chance)):
 		var on := TrenchWits.tile(self, u, foes, field, cones, stays)
@@ -3392,6 +3435,9 @@ func _ai_once(u: Dictionary) -> float:
 		if animate and time > 0:
 			# Let the walk finish before the shot starts.
 			await get_tree().create_timer(time).timeout
+		var other := wits.instead(u, int(after.chance), foes)
+		if other >= 0.0:
+			return other
 		_bark(u, "spot", 0.4)
 		time = shoot(u, after.target)
 	elif u.side == Game.REPUBLIC and best_cell != u.cell and mission != null and mission.relief_in() >= 0:
@@ -3446,8 +3492,12 @@ func _smart(u: Dictionary) -> bool:
 
 func _best_target(u: Dictionary, foes: Array) -> Dictionary:
 	var out := {"chance": 0, "target": {}}
+	if wits.holds(u):
+		return out
 	var top := 0
 	for f in foes:
+		if wits.too_far(u, f):
+			continue
 		var c := hit_chance(u, f)
 		if c <= 0:
 			continue
@@ -3495,6 +3545,7 @@ func _turn_start(side: String) -> float:
 		if animate and view and not u.get("holding", false):
 			view.set_overwatch(u, false)
 	var wait := perks.turn_began(side)
+	wits.turn_began(side)
 	if mission != null:
 		mission.turn_began(side)
 	if side == Game.REPUBLIC:
@@ -4433,6 +4484,7 @@ func _wake_post(u: Dictionary) -> void:
 		return
 	u.awake = true
 	u.idle = false
+	wits.woke(u)
 	_bark(u, "spot", 1.0, 0.3)
 	# (Once, if several groups notice at the same moment.)
 	if deck.is_empty() and animate and view and in_sight(u) and Time.get_ticks_msec() - _spotted_at > 900:
@@ -4445,6 +4497,7 @@ func _wake_post(u: Dictionary) -> void:
 		if int(o.get("post", -2)) == post:
 			o.awake = true
 			o.idle = false
+			wits.woke(o)
 
 
 ## Do the droids stand at posts here (aboard a ship, and on missions where
@@ -4469,6 +4522,7 @@ func _shot_heard(u: Dictionary, target_: Dictionary) -> void:
 	for o in alive(Game.CIS):
 		if not o.get("awake", false) and minf(Vector2(o.cell).distance_to(Vector2(target_.cell)), Vector2(o.cell).distance_to(Vector2(u.cell))) <= air.carry(SHOT_HEARD):
 			_wake_post(o)
+			wits.overheard(o)
 
 
 ## Something went off (or came down) on this tile: droids near it wake up.
@@ -4478,6 +4532,7 @@ func heard(_u: Dictionary, c: Vector2i) -> void:
 	for o in alive(Game.CIS):
 		if not o.get("awake", false) and Vector2(o.cell).distance_to(Vector2(c)) <= air.carry(SHOT_HEARD) and (deck.is_empty() or line_of_sight(o.cell, c)):
 			_wake_post(o)
+			wits.overheard(o)
 
 
 ## What the goal pane shows ({}: nothing but clearing them out).
@@ -4656,6 +4711,7 @@ func _leader_caught(text: String) -> void:
 ## A guard keeps close to the leader on the way to the pods, and shoots
 ## whatever it can from there.
 func _guard_act(u: Dictionary) -> float:
+	wits.look(u)
 	var foes := alive(Game.REPUBLIC)
 	if foes.is_empty() or leader.is_empty() or leader.hp <= 0:
 		return await ai_act(u)
@@ -5535,6 +5591,8 @@ func _status_text(u: Dictionary) -> String:
 		bits.append("stunned")
 	if u.get("shield", false):
 		bits.append("shield up")
+	if u.get("hunker", false):
+		bits.append("hunkered down")
 	if u.get("pinned", false):
 		bits.append("pinned down")
 	if perks.one_action(u):

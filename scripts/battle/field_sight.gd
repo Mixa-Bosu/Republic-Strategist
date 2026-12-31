@@ -411,6 +411,7 @@ func new_round() -> String:
 		return ""
 	if left.size() <= LAST and not closing and int(b.round_no) > 2:
 		closing = true
+		b.wits.set_off(true)
 		for f in left:
 			b._wake_post(f)
 		if not seen:
@@ -430,6 +431,8 @@ func new_round() -> String:
 					best = d
 					near = f
 		give_away(near)
+		if b.wits.all_lurk():
+			b.wits.set_off()
 		if closing or left.any(func(f): return f.get("awake", true)):
 			tell_all()
 		return "Gunship: %shostile located" % ("last " if left.size() == 1 else "")

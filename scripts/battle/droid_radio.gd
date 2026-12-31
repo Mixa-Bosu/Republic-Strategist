@@ -140,7 +140,7 @@ func act(u: Dictionary) -> float:
 
 ## Does it call now? Once they know where you are and you could still get to it.
 func _wants() -> bool:
-	if int(b.round_no) < FIRST or who.get("cut_off", false) or int(who.get("startled", -1)) == int(b.round_no) or not who.get("awake", true):
+	if int(b.round_no) < FIRST or who.get("cut_off", false) or b.wits.caught(who) or not who.get("awake", true):
 		return false
 	var men: Array = b.fighters(REP)
 	if men.all(func(m): return Vector2(m.cell).distance_to(Vector2(who.cell)) > REACH):

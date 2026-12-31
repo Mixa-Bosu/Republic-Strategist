@@ -35,6 +35,7 @@ static func act(b: Node, u: Dictionary) -> float:
 			return t
 		if b.sight != null:
 			b.sight.droids_look()
+		b.wits.look(u)
 		way = way_in(b, u)
 	# (Somebody may have come into view on the way.)
 	shot = b._best_target(u, foes(b))
