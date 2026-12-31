@@ -13,9 +13,12 @@ const GRIME := "res://assets/ground/dirty_concrete_albedo.jpg"
 const WORN := "shader_type spatial;
 uniform vec3 col = vec3(0.5); uniform sampler2D own : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform sampler2D grime : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float size = 2.6; uniform float dirt = 0.9; uniform float rough = 0.62; uniform float metal = 0.2; uniform float foot = 0.5; uniform float base = 0.0;
+uniform float size = 2.6; uniform float dirt = 0.9; uniform float rough = 0.62; uniform float metal = 0.2; uniform float foot = 0.5; uniform float base = 0.0; uniform bool rides = false;
 varying vec3 wp; varying vec3 wn;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); }
+void vertex() {
+	if (rides) { vec3 k = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); wp = VERTEX * k; wn = normalize(NORMAL / k); }
+	else { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); }
+}
 vec3 tri(sampler2D s, vec3 p, vec3 w) { return texture(s, p.zy).rgb * w.x + texture(s, p.xz).rgb * w.y + texture(s, p.xy).rgb * w.z; }
 void fragment() {
 	vec3 w = pow(abs(normalize(wn)), vec3(6.0)); w /= w.x + w.y + w.z;
@@ -29,6 +32,7 @@ void fragment() {
 }"
 
 static var _worn := {}
+static var _riding := {}
 
 
 static func worn(col: Color, size := 2.6, dirt := 0.9, rough := 0.62, metal := 0.2, foot := 0.5, base := 0.0) -> ShaderMaterial:
@@ -37,6 +41,23 @@ static func worn(col: Color, size := 2.6, dirt := 0.9, rough := 0.62, metal := 0
 		_worn[key] = CineKit.shader_mat(WORN, {"col": Vector3(col.r, col.g, col.b), "size": size, "dirt": dirt, "rough": rough, "metal": metal,
 			"foot": foot, "base": base, "grime": load(GRIME)})
 	return _worn[key]
+
+
+## The same paint for a thing that moves: its dirt goes along with it.
+static func riding(mat: Material) -> Material:
+	if not mat is ShaderMaterial or (mat as ShaderMaterial).shader != CineKit.shader(WORN) or mat.get_shader_parameter("rides") == true:
+		return mat
+	if not _riding.has(mat):
+		_riding[mat] = mat.duplicate()
+		_riding[mat].set_shader_parameter("rides", true)
+	return _riding[mat]
+
+
+## ... on all there is of it.
+static func ride(n: Node3D) -> void:
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		if m.material_override != null:
+			m.material_override = riding(m.material_override)
 
 
 static func lit(col: Color, power := 1.0) -> StandardMaterial3D:
@@ -118,14 +139,14 @@ static func ball(up: Node3D, at: Vector3, r: float, mat: Material, segs := 20) -
 
 
 ## A cable through some points, hanging or lying.
-static func cable(up: Node3D, pts: Array, r := 0.025, mat: Material = null) -> void:
+static func cable(up: Node3D, pts: Array, r := 0.025, mat: Material = null, step := 0.16) -> void:
 	if mat == null:
 		mat = worn(Color("15181c"), 0.8, 0.5, 0.6, 0.1, 0.0)
 	var c := Curve3D.new()
 	for i in pts.size():
 		var d: Vector3 = ((pts[mini(i + 1, pts.size() - 1)] as Vector3) - (pts[maxi(i - 1, 0)] as Vector3)) * 0.22
 		c.add_point(pts[i], -d, d)
-	var n := int(c.get_baked_length() / 0.16) + 2
+	var n := int(c.get_baked_length() / step) + 2
 	var last := c.sample_baked(0)
 	for i in range(1, n + 1):
 		var q := c.sample_baked(c.get_baked_length() * i / n)
@@ -181,7 +202,7 @@ static func glass(alpha := 0.07, col := Color(0.75, 0.85, 1.0)) -> StandardMater
 # ================================================================ light and air
 
 const TURNED := "MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * length(MODEL_MATRIX[0]), INV_VIEW_MATRIX[1] * length(MODEL_MATRIX[1]), INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);"
-const PUFF := "shader_type spatial; render_mode blend_mix, unshaded, depth_draw_never, cull_disabled, shadows_disabled; uniform sampler2D t : source_color; uniform vec4 c : source_color; uniform float turn; uniform sampler2D dt : hint_depth_texture, filter_nearest; void vertex() { " + TURNED + " } void fragment() { vec2 u = UV - 0.5; float s = sin(turn), k = cos(turn); u = mat2(vec2(k, s), vec2(-s, k)) * u + 0.5; float z = texture(dt, SCREEN_UV).r; vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); float gap = VERTEX.z - v.z / v.w; float soft = smoothstep(0.0, 0.35, gap) * smoothstep(0.15, 0.6, -VERTEX.z); ALBEDO = c.rgb; ALPHA = texture(t, u).a * c.a * soft; }"
+const PUFF := "shader_type spatial; render_mode blend_mix, unshaded, depth_draw_never, cull_disabled, shadows_disabled; uniform sampler2D t : source_color; uniform vec4 c : source_color; uniform float turn; uniform sampler2D dt : hint_depth_texture, filter_nearest; void vertex() { " + TURNED + " } void fragment() { vec2 u = UV - 0.5; float s = sin(turn), k = cos(turn); u = mat2(vec2(k, s), vec2(-s, k)) * u + 0.5; float z = texture(dt, SCREEN_UV).r; vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); float gap = VERTEX.z - v.z / v.w; float soft = smoothstep(0.0, 0.35, gap) * smoothstep(0.15, 0.6, -VERTEX.z); ALBEDO = c.rgb; ALPHA = texture(t, u).a * c.a * soft * smoothstep(0.5, 0.36, length(UV - 0.5)); }"
 const STAR := "shader_type spatial; render_mode blend_add, unshaded, depth_draw_never, TEST cull_disabled, shadows_disabled, fog_disabled; uniform vec3 c; uniform float power = 1.0; void vertex() { " + TURNED + " } void fragment() { vec2 p = UV * 2.0 - 1.0; float r = length(p); float k = max(0.0, 1.0 - r); float s = max(0.0, 1.0 - abs(p.x) * 26.0 - abs(p.y) * 1.2) + max(0.0, 1.0 - abs(p.y) * 26.0 - abs(p.x) * 1.0); ALBEDO = c * power * (k * k * k * k * 1.6 + s * k * 0.7 + 0.05 * k / max(r, 0.03) * k); }"
 
 static var _puff: Texture2D
@@ -270,7 +291,7 @@ static func spark_jet(up: Node3D, at: Vector3, way: Vector3, n := 60, speed := 2
 
 # ================================================================ the crystal city
 
-const CITY := "shader_type spatial; uniform vec3 deep = vec3(0.02, 0.09, 0.2); uniform vec3 bright = vec3(0.35, 0.75, 1.0); uniform float lit = 1.0; uniform vec3 warm = vec3(1.0, 0.72, 0.4); varying vec3 p; varying vec3 n; varying float id; float h(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); } void vertex() { p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; n = normalize(mat3(MODEL_MATRIX) * NORMAL); id = floor(UV2.x + 0.5); } void fragment() { vec3 a = normalize(cross(vec3(0.0, 1.0, 0.0), n) + 1e-4); float u = dot(p, a); vec2 g = vec2(u / 0.85, p.y / 1.55); vec2 c = floor(g); vec2 f = fract(g); vec2 w = fwidth(g) + 0.02; float win = smoothstep(0.18, 0.18 + w.x, f.x) * smoothstep(0.82, 0.82 - w.x, f.x) * smoothstep(0.30, 0.30 + w.y, f.y) * smoothstep(0.74, 0.74 - w.y, f.y); float r = h(c + floor(id) + floor(n.xz * 7.0)); float on = step(0.80, r); float face = 0.5 + 0.5 * dot(n, normalize(vec3(0.4, 0.5, 0.6))); float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0); float seam = smoothstep(0.96, 1.0, f.y) * 0.4; vec3 body = mix(deep, bright * 0.5, pow(face, 1.6) * 0.8 + 0.10 * sin(p.y * 0.07 + id)); body *= mix(1.5, 0.75, smoothstep(0.0, 45.0, p.y)); ALBEDO = body; ROUGHNESS = 0.16; METALLIC = 0.35; SPECULAR = 0.7; vec3 wc = mix(warm, bright, step(0.86, fract(r * 7.3))); float edge = smoothstep(0.0, 1.0, face); EMISSION = wc * win * on * lit * (0.6 + 1.3 * fract(r * 13.7)) + bright * (0.03 + 0.20 * edge * edge + 0.45 * fres) * (0.55 + 0.45 * lit) + body * seam; }"
+const CITY := "shader_type spatial; uniform vec3 deep = vec3(0.02, 0.09, 0.2); uniform vec3 bright = vec3(0.35, 0.75, 1.0); uniform float lit = 1.0; uniform vec3 warm = vec3(1.0, 0.72, 0.4); varying vec3 p; varying vec3 n; varying float id; float h(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); } void vertex() { p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; n = normalize(mat3(MODEL_MATRIX) * NORMAL); id = floor(UV2.x + 0.5); } void fragment() { vec3 a = normalize(cross(vec3(0.0, 1.0, 0.0), n) + 1e-4); float u = dot(p, a); vec2 g = vec2(u / 0.85, p.y / 1.55); vec2 c = floor(g); vec2 f = fract(g); vec2 w = fwidth(g) + 0.02; float win = smoothstep(0.18, 0.18 + w.x, f.x) * smoothstep(0.82, 0.82 - w.x, f.x) * smoothstep(0.30, 0.30 + w.y, f.y) * smoothstep(0.74, 0.74 - w.y, f.y); float r = h(c + floor(id) + floor(n.xz * 7.0 + 0.01)); float on = step(0.80, r); float face = 0.5 + 0.5 * dot(n, normalize(vec3(0.4, 0.5, 0.6))); float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0); float seam = smoothstep(0.96, 1.0, f.y) * 0.4; vec3 body = mix(deep, bright * 0.5, pow(face, 1.6) * 0.8 + 0.10 * sin(p.y * 0.07 + id)); body *= mix(1.5, 0.75, smoothstep(0.0, 45.0, p.y)); ALBEDO = body; ROUGHNESS = 0.16; METALLIC = 0.35; SPECULAR = 0.7; vec3 wc = mix(warm, bright, step(0.86, fract(r * 7.3))); float edge = smoothstep(0.0, 1.0, face); EMISSION = wc * win * on * lit * (0.6 + 1.3 * fract(r * 13.7)) + bright * (0.03 + 0.20 * edge * edge + 0.45 * fres) * (0.55 + 0.45 * lit) + body * seam; }"
 
 static var _city := {}
 
@@ -339,8 +360,8 @@ static func towers(up: Node3D, rng: RandomNumberGenerator, foot_y: float, rows: 
 const NIGHT := "shader_type spatial; render_mode unshaded, fog_disabled, shadows_disabled; uniform vec3 low = vec3(0.20, 0.36, 0.60); uniform vec3 high = vec3(0.025, 0.05, 0.13); uniform vec3 band = vec3(0.42, 0.26, 0.20); varying vec3 d; float h(vec3 q) { return fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453); } void vertex() { d = normalize(VERTEX); } void fragment() { float y = d.y; vec3 c = mix(low, high, smoothstep(-0.02, 0.42, y)); c += band * exp(-pow((y - 0.005) * 16.0, 2.0)); vec3 g = floor(normalize(d) * 320.0); float s = step(0.9982, h(g)) * smoothstep(0.08, 0.3, y); ALBEDO = c + vec3(0.7, 0.85, 1.0) * s * h(g + 3.0); }"
 
 ## The night over Chaleydonia, and dark ground to the edge of the world (at
-## foot_y). ground false: only the sky.
-static func night(up: Node3D, env: Environment, foot_y := 0.0, col := Color("1a2b4c"), ground_too := true) -> MeshInstance3D:
+## foot_y; mid_z: where the middle of it is). ground false: only the sky.
+static func night(up: Node3D, env: Environment, foot_y := 0.0, col := Color("1a2b4c"), ground_too := true, mid_z := -900.0) -> MeshInstance3D:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = col
 	var sky := MeshInstance3D.new()
@@ -356,7 +377,7 @@ static func night(up: Node3D, env: Environment, foot_y := 0.0, col := Color("1a2
 		var gm := StandardMaterial3D.new()
 		gm.albedo_color = Color("16253c")
 		gm.roughness = 0.5
-		box(up, Vector3(3000, 1, 3000), Vector3(0, foot_y - 0.5, -900), gm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		box(up, Vector3(3000, 1, 3000), Vector3(0, foot_y - 0.5, mid_z), gm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return sky
 
 

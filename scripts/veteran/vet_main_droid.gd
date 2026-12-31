@@ -18,7 +18,7 @@ enum {POST, STARTLED, GO, HIDE, UP, OPEN, OFF}
 const RUN := 4.3
 const RUN_CLIP := 4.0
 const WALK := 1.5
-const GAP := 0.5
+const GAP := 0.9                 # his middle from what he kneels behind, the leg he has before him in between
 const TALL := 1.86
 const LOW := 1.28
 
@@ -43,6 +43,7 @@ var cover: VetDashCover
 var slot := {}
 var shots := 0
 var wrecked: DroidWreck
+var dropped: Node3D              # his blaster, once it lies there
 var _to := Vector3.ZERO          # where he runs
 var _wait := 0.0
 var _burst := 0
@@ -51,6 +52,7 @@ var _yaw_v := 0.0
 var _idle := 0.0                 # how long he has had nothing to shoot at
 var _stuck := 0.0
 var _round := 1.0                # which way round a thing he goes
+var _blocked := false
 var _look := Vector3.ZERO
 var _foot := 0
 var _side := 1.0
@@ -67,6 +69,8 @@ func setup(p: LivePlace, f: BattleFx, at: Vector3, deg: float, more := {}) -> Ve
 	p.add_child(rig)
 	if rig.body != null:
 		rig.body.keep_pose = true
+		rig.body.battles = true      # (his feet stay where he puts them: Boots)
+		rig.body.under = func(x: float, z: float, _y: float) -> float: return _ground(x, z)
 	_seen_at_night()
 	walk.walls = p.walls
 	walk.boxes = p.boxes
@@ -78,6 +82,11 @@ func setup(p: LivePlace, f: BattleFx, at: Vector3, deg: float, more := {}) -> Ve
 	_place()
 	rig.drive("idle", _rng.randf_range(0.9, 1.1), 0.0)
 	return self
+
+
+## How high it is there: a kerb is a kerb, not the slope he walks up it by.
+func _ground(x: float, z: float) -> float:
+	return float((place.tread_at if place.tread_at.is_valid() else place.floor_at).call(Vector2(x, z)))
 
 
 ## He would be a dark thing in a dark street: some of the town's light stays on
@@ -143,6 +152,8 @@ func tick(dt: float) -> void:
 		return
 	t += dt
 	_wait -= dt
+	if rig.body != null:
+		rig.body.stand_at = null
 	match mode:
 		POST:
 			_post(dt)
@@ -165,6 +176,9 @@ func _go(m: int) -> void:
 
 func _place() -> void:
 	pos.y = float(place.floor_at.call(Vector2(pos.x, pos.z)))
+	if rig.body != null and rig.body.boots != null and not rig.body.boots is Claws:
+		rig.body.boots = Claws.new(rig)
+		rig.body.boots.clears = 0.07
 	rig.position = pos
 	rig.rotation.y = yaw
 
@@ -222,7 +236,7 @@ func _choose(nearer := false) -> void:
 	for c: VetDashCover in place.covers:
 		if not c.low or c == foe.cover or taken.is_valid() and taken.call(c, self):
 			continue
-		var s := c.slot(pos, eye, GAP, true, solids)
+		var s := c.slot(pos, eye, GAP, true, solids, walk)
 		if s.is_empty():
 			continue
 		var p: Vector3 = s.pos
@@ -254,15 +268,24 @@ func _run(dt: float) -> void:
 	var d := _to - pos
 	d.y = 0.0
 	var far := d.length()
-	if far < 0.12 or far < 0.5 and t > 5.0 or t > 9.0:
+	if far < 0.12 or far < 0.5 and t > 5.0:
 		_go(HIDE)
 		_wait = _rng.randf_range(0.5, 1.3)
 		return
+	if t > 9.0:
+		# (he can't get there: he fights where he is)
+		cover = null
+		slot = {}
+		_go(OPEN)
+		_rest()
+		return
 	var w := d / maxf(far, 0.01)
-	# Round what is in his way.
-	var ahead := pos + Vector3.UP * 0.5
-	var h := solids.ray(ahead, ahead + w * minf(1.6, far), 0.16, cover.id if cover != null and far < 1.2 else "")
-	if not h.is_empty() or _stuck > 0.25:
+	# Round what is in his way, by the end of it that is nearer.
+	var shut := _shut(pos, w, far)
+	if shut and not _blocked:
+		_round = _shorter(w, far)
+	_blocked = shut
+	if shut or _stuck > 0.25:
 		var side := Vector3(w.z, 0, -w.x) * _round
 		w = (w * 0.25 + side).normalized()
 		if _stuck > 0.9:
@@ -271,12 +294,55 @@ func _run(dt: float) -> void:
 	vel = vel.move_toward(w * minf(RUN, 1.2 + far * 4.0), 16.0 * dt)
 	var was := Vector2(pos.x, pos.z)
 	var now := walk.resolve(was + Vector2(vel.x, vel.z) * dt)
+	if far > 1.2:
+		# (along something he keeps his arms and his blaster clear of it)
+		var flank := Vector2(cos(yaw), -sin(yaw))
+		var off := 0.0
+		for s: float in [-1.0, 1.0]:
+			var q := now + flank * s * 0.22
+			off += (walk.resolve(q) - q).dot(flank)
+		if absf(off) > 0.005:
+			now = walk.resolve(now + flank * clampf(off, -1.4 * dt, 1.4 * dt))
 	pos.x = now.x
 	pos.z = now.y
 	var real := was.distance_to(now) / maxf(dt, 0.001)
 	_stuck = _stuck + dt if real < 1.0 else maxf(0.0, _stuck - dt * 0.5)
 	_swing(atan2(vel.x, vel.z), 12.0, 9.0, dt)
-	rig.drive("run_forward", clampf(real / RUN_CLIP, 0.6, 1.3), 0.18)
+	_walks("run_forward", clampf(real / RUN_CLIP, 0.6, 1.3), 0.18)
+
+
+## Does something stand in the way that he goes from there?
+func _shut(from: Vector3, w: Vector3, far: float) -> bool:
+	var at := from + Vector3.UP * 0.5
+	return not solids.ray(at, at + w * minf(1.6, far), 0.16, cover.id if cover != null and far < 1.2 else "").is_empty()
+
+
+## Which way round it is the shorter one (as _round).
+func _shorter(w: Vector3, far: float) -> float:
+	var side := Vector3(w.z, 0, -w.x)
+	var open := {1.0: true, -1.0: true}
+	for k in range(1, 16):
+		for s: float in [_round, -_round]:
+			var p := pos + side * s * k * 0.4
+			var q := Vector2(p.x, p.z)
+			if not open[s]:
+				continue
+			if walk.resolve(q).distance_to(q) > 0.05:
+				open[s] = false
+			elif not _shut(p, w, far):
+				return s
+	return _round
+
+
+## Into a clip that walks: on the foot he is on.
+func _walks(clip: String, pace: float, blend: float) -> void:
+	var was := String(rig._player.current_animation) if rig._player != null else ""
+	if was == clip or rig.body == null or rig.body.boots == null:
+		rig.drive(clip, pace, blend)
+		return
+	var stood := not ("walk" in was or "run" in was)
+	var u: float = rig._player.current_animation_position / maxf(rig._player.current_animation_length, 0.01) if was != "" else 0.0
+	rig.drive_from(clip, rig.body.boots.goes_on(was, u, clip, vel, stood), pace, blend)
 
 
 # ---------------------------------------------------------------- behind it, and up
@@ -293,6 +359,8 @@ func _hide(dt: float) -> void:
 	_eyes_on(foe.chest())
 	rig.drive("idle_crouching", 1.0, 0.24)
 	pos = pos.lerp(Vector3(_to.x, pos.y, _to.z), 1.0 - exp(-6.0 * dt))
+	if rig.body != null and Vector2(_to.x - pos.x, _to.z - pos.z).length() > 0.03:
+		rig.body.stand_at = Transform3D(Basis(Vector3.UP, _to_foe()), Vector3(_to.x, pos.y, _to.z))
 	# (what he is behind is no use from here any more)
 	if cover != null and not _covers_me():
 		_choose()
@@ -317,16 +385,20 @@ func _fight(dt: float) -> void:
 	if rig.body != null:
 		rig.body.look_at = null
 		rig.body.aim_at = foe.chest()
-	if mode == OPEN and _wait < 0.0 and _burst <= 0:
-		# Out in the street with nothing to get behind: he goes sideways.
-		var s := Vector3(cos(yaw), 0, -sin(yaw)) * _side
+	var goes := mode == OPEN and _wait < 0.0 and _burst <= 0
+	var s := Vector3(cos(yaw), 0, -sin(yaw)) * _side
+	vel = vel.move_toward(s * WALK if goes else Vector3.ZERO, (4.5 if goes else 7.0) * dt)
+	if mode == OPEN and vel.length() > 0.05:
 		var was := Vector2(pos.x, pos.z)
-		var now := walk.resolve(was + Vector2(s.x, s.z) * WALK * dt)
+		var now := walk.resolve(was + Vector2(vel.x, vel.z) * dt)
 		pos.x = now.x
 		pos.z = now.y
-		if now.distance_to(was) < WALK * dt * 0.4:
+		if goes and vel.dot(s) > WALK * 0.8 and now.distance_to(was) < WALK * dt * 0.4:
 			_side = -_side
-		rig.drive("walk_left" if _side > 0.0 else "walk_right", 1.0, 0.25)
+			vel = Vector3.ZERO
+	if goes:
+		# Out in the street with nothing to get behind: he goes sideways.
+		_walks("walk_left" if _side > 0.0 else "walk_right", clampf(vel.length() / WALK, 0.5, 1.0), 0.25)
 		if _wait < -1.4:
 			if _rng.randf() < 0.5:
 				_side = -_side
@@ -385,7 +457,7 @@ func hit(at: Vector3, way: Vector3) -> void:
 	Sfx.play_from("droid_break", place, at, 1.0, 0.07)
 	var push := way * _rng.randf_range(1.7, 2.6)
 	push.y = 0.5
-	wrecked = DroidWreck.from_rig(rig, place, push, false, func(x: float, z: float) -> float: return float(place.floor_at.call(Vector2(x, z))))
+	wrecked = DroidWreck.from_rig(rig, place, push, false, func(x: float, z: float) -> float: return _ground(x, z))
 	if wrecked != null:
 		_drops_gun(push)
 		rig.visible = false
@@ -407,7 +479,10 @@ func _drops_gun(push: Vector3) -> void:
 	g.global_transform = at
 	g.visible = true
 	var land := at.origin + push * 0.35 + Vector3(_rng.randf_range(-0.3, 0.3), 0, _rng.randf_range(-0.3, 0.3))
-	land.y = float(place.floor_at.call(Vector2(land.x, land.z))) + 0.045
+	var free := walk.resolve(Vector2(land.x, land.z))        # (beside what stands there, not in it)
+	land.x = free.x
+	land.z = free.y
+	land.y = _ground(land.x, land.z) + 0.045
 	var lies := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.BACK, PI / 2.0 * _side)
 	var size := at.basis.get_scale()
 	var tw := g.create_tween().set_parallel()
@@ -418,7 +493,22 @@ func _drops_gun(push: Vector3) -> void:
 	var from := at.basis.orthonormalized().get_rotation_quaternion()
 	var to := lies.get_rotation_quaternion()
 	tw.tween_method(func(k: float) -> void: g.global_basis = Basis(from.slerp(to, k)).scaled_local(size), 0.0, 1.0, secs)
-	tw.chain().tween_callback(func() -> void: Sfx.play_from("hit_metal", place, land, -12.0, 0.1, 1.5))
+	tw.chain().tween_callback(func() -> void:
+		dropped = g
+		Sfx.play_from("hit_metal", place, land, -12.0, 0.1, 1.5))
+
+
+## Somebody comes by what is left of him, his feet at `at`: it goes out of his way.
+func aside(at: Vector3, v: Vector3) -> void:
+	if not is_instance_valid(wrecked) or wrecked.body() == null or at.distance_to(wrecked.body().global_position) > 2.6:
+		return
+	wrecked.aside(at, v, 0.3, walk.resolve)
+	if is_instance_valid(dropped):
+		var off := Vector3(dropped.global_position.x - at.x, 0.0, dropped.global_position.z - at.z)
+		if off.length() < 0.5 and off.length() > 0.01:
+			var to := walk.resolve(Vector2(dropped.global_position.x, dropped.global_position.z) + Vector2(off.x, off.z).normalized() * minf(0.5 - off.length(), 0.12))
+			dropped.global_position.x = to.x
+			dropped.global_position.z = to.y
 
 
 ## Gone, without a sound (a new start).
@@ -437,3 +527,30 @@ func _feet() -> void:
 	if h != _foot:
 		_foot = h
 		Sfx.play_from("step_b1", place, pos, -7.0, 0.1)
+
+
+## His feet stay on top of the ground however they are tipped: down on one knee
+## the tip of the back one would be in it.
+class Claws extends Boots:
+	const HEEL := -0.087             # how far his soles go back and ahead of his ankle's middle line (metres, standing)
+	const TIP := 0.151
+	var _sole := {}                  # foot -> its heel and tip on the ground, standing flat (the foot's space)
+
+	func _put(sk: Skeleton3D, world: Transform3D, dt: float, goes: bool) -> void:
+		super(sk, world, dt, goes)
+		if _sole.is_empty():
+			for s in _leg:
+				var it: One = _leg[s]
+				var flat := sk.get_bone_global_rest(it.foot)
+				var out := []
+				for z: float in [HEEL, TIP]:
+					out.append(flat.affine_inverse() * (rig._to_model.affine_inverse() * Vector3((rig._to_model * flat.origin).x, 0.0, z)))
+				_sole[it.foot] = out
+		for s in _leg:
+			var it: One = _leg[s]
+			var fx := sk.get_bone_global_pose(it.foot)
+			var under := 0.0
+			for p: Vector3 in _sole[it.foot]:
+				under = maxf(under, rig.global_position.y - (world * (fx * p)).y)
+			if under > 0.001:
+				set_foot(sk, it, world.affine_inverse() * (world * fx.origin + Vector3.UP * under * on), fx.basis.get_rotation_quaternion(), world, rig.global_transform)

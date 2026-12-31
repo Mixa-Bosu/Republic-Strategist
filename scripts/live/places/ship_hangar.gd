@@ -426,7 +426,7 @@ func _marks() -> void:
 	mark("go_pilot", Vector3(0.15, 0, -17.35), 165.0)
 	mark("go_hunker", Vector3(-0.98, 0, -17.05), 130.0)
 	mark("go_minks", Vector3(-1.45, 0, -18.95), 40.0)
-	mark("go_close", Vector3(-0.42, 0, -18.02), 40.0)                           # in front of the pilot, at arm's length
+	mark("go_close", Vector3(-0.32, 0, -17.90), 40.0)                           # in front of the pilot, near enough for a hand on his shoulder
 	mark("go_lunch", Vector3(1.22, 0, -17.72), -70.0)
 	mark("go_vale", Vector3(2.95, 0, -16.10), 190.0)
 	mark("kit", Vector3(2.90, 0, -16.98), 186.0)
@@ -437,7 +437,7 @@ func _marks() -> void:
 	mark("dust_second", Vector3(-0.62, 0, -17.12), 170.0)
 	mark("dusted", Vector3(-0.05, 0, -17.2), 0.0)
 	mark("dust_chime", Vector3(0.05, 0, -19.25), 0.0)
-	mark("sack", Vector3(-0.62, 0, -18.98), 8.0)
+	mark("sack", Vector3(-0.53, 0, -18.93), 97.0)
 	mark("stew", Vector3(-1.55, 0, -18.78), 62.0)
 	mark("dust_you", Vector3(2.15, 0, -18.95), -52.0)
 	mark("dust_minks", Vector3(2.75, 0, -17.55), -78.0)
@@ -459,6 +459,7 @@ func _marks() -> void:
 	on.call("ramp_side2", -1.85, -12.3, 80.0)
 	on.call("ramp_out", 0.0, -14.6, 180.0)              # down it, his back to her
 	on.call("ramp_mid", 0.0, -10.9, 0.0, AttackShuttle.floor_at(-10.9))
+	on.call("ramp_off", 0.0, -10.9, 180.0, AttackShuttle.floor_at(-10.9))      # ... on his way out of her
 	on.call("ramp_top", 0.0, -8.7, 180.0, AttackShuttle.FLOOR)
 	on.call("engine", 6.9, 8.6, -80.0)
 	on.call("engine2", -6.9, 8.4, 80.0)

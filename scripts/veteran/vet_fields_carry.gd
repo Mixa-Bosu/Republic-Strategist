@@ -35,6 +35,10 @@ const THICK := 0.146                 ## from the middle of his back down to what
 const ARM_BACK := Vector2(-0.33, -0.27)
 const ARM_HIPS := Vector2(0.10, -0.40)
 const ARM_OUT := 0.47
+const KNEE := 0.082                  ## the middle of his knee is that far off the ground at least
+const LOW_ELBOW := Vector3(0.35, -0.80, -0.60)       ## of a hand that lies under him palm up, down at the ground
+const HEEL := 0.088
+const FRONT := 0.027                 ## how high his front boot is in that clip, down on his knee
 const REACH := 0.79                  ## his hips on the ground, before the one who kneels
 const ASIDE := 0.13
 
@@ -49,6 +53,8 @@ var kneels := 0.0                    ## how far down the carrier is
 var where := Transform3D.IDENTITY    ## where he lies
 var arm_down := 1.0                  ## how freely his far arm hangs
 var held_head := 0.0                 ## a hand under his helmet
+var tucks := 0.0                     ## his shins hang in under his knees: where there's little room to either side
+var hitch := 0.0                     ## metres he has him higher just now, to get a better hold
 var _lie := {}
 var _dir := {}                       ## which way his legs lie, in his own space
 var _at := {}                        ## the points he hangs by, with their own weight: name -> [where, how fast]
@@ -233,6 +239,9 @@ func _free() -> void:
 ## He stands where stand() says: down to him, hands under him, and up.
 func take() -> void:
 	m.over = pose
+	# (the clip holds an arm straight out before him all the way down)
+	m.hand("r", _before_him, 0.5)
+	m.hand("l", _on_his_knee, 1.3)
 	await _kneel(1.7)
 	m.bow(36.0, 2.3)
 	await _during(1.1, func(t: float) -> void: kneels = _e(t, 0.0, 1.6))
@@ -263,6 +272,7 @@ func take() -> void:
 
 ## Called when the carrier is posed for this frame (VetFieldsMan.over).
 func pose(delta: float) -> void:
+	m.boot_down("l", FRONT * kneels)     # (the clip has the boot before him a little off the ground)
 	if learn():
 		_pose_lost(delta)
 
@@ -303,11 +313,17 @@ func _pose_lost(delta: float) -> void:
 		var me := _me()
 		var sh := _shoulders()
 		var out := lerpf(sh.z + ARM_OUT, minf(sh.z + ARM_OUT, REACH), kneels)
-		var h_arm := _give("hips", Vector3(ARM_HIPS.x, sh.y + ARM_HIPS.y, out), delta)
-		var b_arm := _give("back", Vector3(ARM_BACK.x, sh.y + ARM_BACK.y, out), delta)
+		var h_arm := _give("hips", Vector3(ARM_HIPS.x, sh.y + ARM_HIPS.y + hitch, out), delta)
+		var b_arm := _give("back", Vector3(ARM_BACK.x, sh.y + ARM_BACK.y + hitch, out), delta)
 		hips = (me * h_arm).lerp(hips, on.hips)
 		back = (me * b_arm).lerp(back, on.back)
-		side = side.slerp((me.basis * Vector3(0, -0.20, 1)).normalized(), clampf(1.0 - float(on.back), 0.0, 1.0)) if side.dot(me.basis.z) > -0.9 else side
+		# (once his back is off the ground he turns with whoever has him, wherever that one goes)
+		var arms := (me.basis * Vector3(0, -0.20, 1)).normalized()
+		var up_there := clampf(1.0 - float(on.back), 0.0, 1.0)
+		if up_there >= 1.0:
+			side = arms
+		elif side.dot(arms) > -0.9:
+			side = side.slerp(arms, up_there)
 	var z := (back - hips).normalized()
 	var x := (side - z * side.dot(z)).normalized()
 	var b := Basis(x, z.cross(x).normalized(), z)
@@ -320,22 +336,31 @@ func _pose_lost(delta: float) -> void:
 		var hang := 1.0 - float(on.legs)
 		var along := (-z * Vector3(1, 0, 1)).normalized()
 		var thigh := (along + Vector3.UP * lerpf(0.62, 0.52, own) + x * lerpf(-0.03, 0.05, own)).normalized()
-		var calf := (along * lerpf(0.36, 0.22, own) + Vector3.DOWN).normalized()
-		_point(s + "_thigh", s + "_calf", _between(b * (_dir[s + "_thigh"] as Vector3), thigh, hang))
-		# (no heel goes into the ground: his knee opens as it comes down)
+		var calf := (along * (lerpf(0.36, 0.22, own) - 0.42 * tucks) + Vector3.DOWN).normalized()
+		# (nor any steeper than his leg has room for when it's straight: his knee would have to go the other way)
+		var hip := lost.bone_pos(s + "_thigh")
 		var knee := lost.bone_pos(s + "_calf")
-		var long := knee.distance_to(lost.bone_pos(s + "_foot"))
-		var way := _between(b * (_dir[s + "_calf"] as Vector3), calf, hang)
-		var room := (knee.y - _floor(knee + way * long) - 0.088) / long
-		if -way.y > room:
-			var flat_ := (Vector3(way.x, 0, way.z).normalized() if Vector2(way.x, way.z).length() > 0.05 else along)
-			var dn := clampf(room, -0.6, 1.0)
-			way = flat_ * sqrt(1.0 - dn * dn) + Vector3.DOWN * dn
-		_point(s + "_calf", s + "_foot", way)
+		var foot := lost.bone_pos(s + "_foot")
+		var to := _over_ground(hip, knee, _between(b * (_dir[s + "_thigh"] as Vector3), thigh, hang), KNEE, along)
+		_point(s + "_thigh", s + "_calf", _over_ground(hip, hip + (knee - hip).normalized() * (hip.distance_to(knee) + knee.distance_to(foot)), to, HEEL, along))
+		# (no heel goes into the ground: his knee opens as it comes down)
+		_point(s + "_calf", s + "_foot", _over_ground(lost.bone_pos(s + "_calf"), lost.bone_pos(s + "_foot"), _between(b * (_dir[s + "_calf"] as Vector3), calf, hang), HEEL, along))
 	# His head falls back over the arm, unless a hand has it.
 	var lolls := loose * (1.0 - float(on.head))
 	lost.nudge("head", -20.0 * lolls + 16.0 * held_head * (1.0 - float(on.head)), 8.0 * lolls, 9.0 * lolls)
 	_arms(b, x, z, delta)
+
+
+## Which way a bone from one joint to the next can go without that one coming
+## nearer to the ground than `high`: no steeper down than there's room for.
+func _over_ground(from: Vector3, next: Vector3, way: Vector3, high: float, along: Vector3) -> Vector3:
+	var long := from.distance_to(next)
+	var room := (from.y - _floor(from + way * long) - high) / long
+	if -way.y <= room:
+		return way
+	var flat_ := Vector3(way.x, 0, way.z).normalized() if Vector2(way.x, way.z).length() > 0.05 else along
+	var dn := clampf(room, -0.6, 1.0)
+	return flat_ * sqrt(1.0 - dn * dn) + Vector3.DOWN * dn
 
 
 func _floor(p: Vector3) -> float:
@@ -402,6 +427,16 @@ func _over(p: Vector3) -> Vector3:
 	return Vector3(p.x, maxf(p.y, _floor(p) + 0.040), p.z)
 
 
+func _before_him() -> Array:
+	var g := _me().basis
+	return [r.bone_pos("pelvis") + g * Vector3(-0.20, 0.02, 0.36), (g * Vector3(0.15, -0.55, 0.8)).normalized(), (g * Vector3(0.75, -0.55, -0.35)).normalized(), Vector3(-0.35, -0.80, -0.45), 0.35]
+
+
+func _on_his_knee() -> Array:
+	var g := _me().basis
+	return [r.bone_pos("l_calf") + g * Vector3(0.01, 0.105, -0.05), (g * Vector3(-0.25, -0.25, 0.95)).normalized(), (g * Vector3(0.0, -1.0, -0.2)).normalized(), Vector3(0.75, -0.25, -0.50), 0.25]
+
+
 func under_back() -> Array:
 	var me := _me()
 	var l := _line()
@@ -410,7 +445,7 @@ func under_back() -> Array:
 	var low := smoothstep(0.45, 1.0, float(on.back))
 	# (under him; and as he comes down on it, out to his near side)
 	at += -b.y * (THICK + 0.012) - b.x * lerpf(0.02, 0.17, low)
-	return [_over(at), (me.basis.z + Vector3.UP * lerpf(0.10, 0.02, low) - me.basis.x * 0.12).normalized(), (Vector3.UP - me.basis.z * 0.1).normalized(), Vector3(-0.55, -0.80, -0.15), lerpf(0.42, 0.15, low)]
+	return [_over(at), (me.basis.z + Vector3.UP * lerpf(0.10, 0.02, low) - me.basis.x * 0.12).normalized(), (Vector3.UP - me.basis.z * 0.1).normalized(), Vector3(-0.55, -0.80, -0.15).lerp(LOW_ELBOW, low), lerpf(0.42, 0.15, low)]
 
 
 func under_knees() -> Array:
@@ -426,7 +461,7 @@ func under_head() -> Array:
 	var me := _me()
 	var h := lost.bone_moved("head")
 	var at := h * Vector3(0.055, 1.66, -0.115)
-	return [_over(at), (me.basis.z * 0.9 - me.basis.x * 0.35).normalized(), (Vector3.UP * 0.9 + me.basis.z * 0.1).normalized(), Vector3(-0.7, -0.55, -0.2), 0.3]
+	return [_over(at), (me.basis.z * 0.9 - me.basis.x * 0.35).normalized(), (Vector3.UP * 0.9 + me.basis.z * 0.1).normalized(), LOW_ELBOW, 0.3]
 
 
 func beside_head() -> Array:

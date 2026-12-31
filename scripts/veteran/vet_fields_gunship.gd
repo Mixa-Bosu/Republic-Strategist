@@ -22,7 +22,7 @@ const LAMP := Vector3(0.0, -1.35, -5.75) ## under her chin
 ## On her way in: when, where (from her place on the ground: x, height, z), and
 ## which way her nose is (degrees; 180 is towards you).
 const IN := [
-	[0.0, Vector3(-30, 40, -165), 192.0],
+	[0.0, Vector3(-28, 43, -155), 192.0],
 	[4.2, Vector3(-19, 25, -98), 192.0],
 	[7.6, Vector3(-9.5, 13.0, -45), 194.0],
 	[10.2, Vector3(-3.0, 6.6, -14.5), 206.0],
@@ -30,15 +30,15 @@ const IN := [
 	[13.7, Vector3(0.0, 1.15, 0.0), 269.0],
 	[DOWN, Vector3(0, 0, 0), 270.0],
 ]
-## And out again.
+## And out again, over the roofs of the city.
 const OUT := [
 	[0.0, Vector3(0, 0, 0), 270.0],
 	[1.5, Vector3(0, 0.9, 0), 270.0],
 	[3.4, Vector3(-0.6, 4.6, -1.5), 283.0],
 	[5.6, Vector3(-5.0, 12.0, -12.0), 322.0],
 	[8.4, Vector3(-16.0, 24.0, -48.0), 350.0],
-	[12.5, Vector3(-34.0, 42.0, -150.0), 354.0],
-	[16.0, Vector3(-46.0, 58.0, -290.0), 354.0],
+	[12.5, Vector3(-34.0, 49.0, -150.0), 354.0],
+	[16.0, Vector3(-46.0, 92.0, -290.0), 354.0],
 ]
 
 const DUST := "shader_type spatial;

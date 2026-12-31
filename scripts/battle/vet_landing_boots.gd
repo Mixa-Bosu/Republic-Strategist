@@ -17,6 +17,7 @@ const STEP_FAR := 0.08           # standing, it steps when a boot is further off
 const STEP_ROUND := 0.4          # ... or this far round
 const STEP_TIME := 0.3
 const STEP_UP := 0.07
+const TIP := 0.07                # metres from the joint of its toes to the end of them
 const VB := "ValveBiped.Bip01_"
 
 var rig: DroidRig
@@ -39,6 +40,7 @@ class Leg:
 	var side := Vector3.RIGHT    # the way across the boot (the foot bone's own space)
 	var rest_foot := 0.0
 	var rest_toe := 0.0
+	var rest_tip := 0.0
 	var a := 0.0
 	var b := 0.0
 	var fresh := true
@@ -87,6 +89,7 @@ func _learn(sk: Skeleton3D) -> bool:
 		var toe := to_rig * sk.get_bone_global_rest(l.toe).origin
 		l.rest_foot = flat.origin.y
 		l.rest_toe = toe.y
+		l.rest_tip = toe.y + (toe - flat.origin).normalized().y * TIP
 		var ahead := (toe - flat.origin) * Vector3(1, 0, 1)
 		l.side = flat.basis.orthonormalized().inverse() * Vector3.UP.cross(ahead.normalized())
 		var hip := sk.get_bone_global_rest(l.thigh).origin
@@ -145,7 +148,9 @@ func _process_modification_with_delta(dt: float) -> void:
 			var heel_up := fx.origin.y - root.y - l.rest_foot * k > UP * k
 			l.off -= by_toe if heel_up or by_toe.length() < by_foot.length() and tx.y - root.y - l.rest_toe * k < UP * k else by_foot
 			l.turn = clampf(l.turn - angle_difference(l.clip_yaw, yaw), -WRENCH, WRENCH)
-			l.lift = lerpf(l.lift, maxf(0.0, -low), 1.0 - exp(-24.0 * dt))
+			# (up on its toes, or down on a knee with them behind it: the end of them is the lowest)
+			var tip := tx.y + (tx - fx.origin).normalized().y * TIP * k - root.y - l.rest_tip * k
+			l.lift = lerpf(l.lift, maxf(0.0, -minf(low, tip)), 1.0 - exp(-24.0 * dt))
 			var far := l.off.length() / k
 			if _goes:
 				l.down = low < UP * k
@@ -210,7 +215,7 @@ func _stepping(l: Leg, dt: float, clip: Vector3, yaw: float, low: float) -> void
 	l.off = (l.from - clip) * Vector3(1, 0, 1) * (1.0 - x)
 	l.turn = clampf(angle_difference(yaw, l.from_yaw) * (1.0 - x), -WRENCH, WRENCH)
 	# (from as high as it was, whatever the clip does with it meanwhile)
-	l.lift = l.from_h * (1.0 - x) + l.arc * sin(PI * pow(l.step, 0.85)) - low * (1.0 - x)
+	l.lift = l.from_h * (1.0 - x) + l.arc * sin(PI * pow(l.step, 0.85)) - minf(low, low * (1.0 - x))
 	if l.step >= 1.0:
 		l.step = -1.0
 		l.down = true
@@ -265,10 +270,19 @@ func _bend(sk: Skeleton3D, l: Leg, to: Vector3, lies: Quaternion, world: Transfo
 	var line := (ankle - hip).normalized()
 	var bent := (knee - hip) - line * (knee - hip).dot(line)
 	var ahead := (world.basis.inverse() * (rig.global_transform.basis * Vector3.BACK)).normalized()
-	var hint := bent * 8.0 + ahead * a * 0.25
+	# (the knee goes round with the line from the hip to the boot: down on it, that turns a long way)
+	var hint := BodyLayer._arc(line, dir) * bent * 8.0 + ahead * a * 0.25
 	var pole := (hint - dir * hint.dot(dir)).normalized()
 	var ca := clampf((a * a + dist * dist - b * b) / (2.0 * a * dist), -1.0, 1.0)
-	BodyLayer._turn(sk, l.thigh, BodyLayer._arc(knee - hip, dir * (a * ca) + pole * (a * sqrt(1.0 - ca * ca))))
+	var by := BodyLayer._arc(knee - hip, dir * (a * ca) + pole * (a * sqrt(1.0 - ca * ca)))
+	BodyLayer._turn(sk, l.thigh, by)
 	var k2 := sk.get_bone_global_pose(l.calf).origin
+	# (and about itself, so that the knee bends the way it did)
+	var axle := by * (knee - hip).cross(ankle - knee) / (a * b)
+	var wants := (k2 - hip).cross(hip + dir * dist - k2) / (a * b)
+	var bends := smoothstep(0.1, 0.35, minf(axle.length(), wants.length()))
+	if bends > 0.0:
+		var way := (k2 - hip).normalized()
+		BodyLayer._turn(sk, l.thigh, Quaternion(way, axle.signed_angle_to(wants, way) * bends))
 	BodyLayer._turn(sk, l.calf, BodyLayer._arc(sk.get_bone_global_pose(l.foot).origin - k2, hip + dir * dist - k2))
 	BodyLayer._set_global(sk, l.foot, lies)

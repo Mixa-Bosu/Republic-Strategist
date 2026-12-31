@@ -128,6 +128,7 @@ func begin(what := {}) -> void:
 	var r := VetMen.make(place, "pilot", {"set": "loco", "pack": true, "hoses": false, "flour": 0.3, "gun": true, "pistol": true})
 	man = VetGunMan.new()
 	man.setup(r, place, place.solids, place.marks.start)
+	man.stops = true
 	man.load_up(place)
 	man.on_step = _step
 	place.men["pilot"] = r
@@ -135,11 +136,14 @@ func begin(what := {}) -> void:
 	fx.dust = Color("6d7a8c")
 	place.add_child(fx)
 	bits = VetDashFx.new().setup(place, cam)
+	bits.men = [man]
 	place.add_child(bits)
 	sight = VetMainSight.new()
 	hud.add_child(sight)
 	hud.move_child(sight, 0)
 	eye.setup(cam, place.solids)
+	eye.floor_at = place.floor_at
+	_holds()
 	var from: Dictionary = what.get("at", {})
 	at_place = clampi(int(from.get("place", 0)), 0, PLACES.size() - 1)
 	_dead = (from.get("dead", []) as Array).duplicate()
@@ -191,6 +195,61 @@ func _stand(g: int) -> void:
 		d.fired.connect(_incoming)
 		d.fell.connect(_fell)
 		droids.append(d)
+
+
+## What a droid's pieces come to lie against, or on, and what a bolt leaves its
+## mark on: all that stops a bolt, the round speeders and the cast blocks as they
+## are drawn.
+func _holds() -> void:
+	var hold := Solid.new()
+	place.add_child(hold)
+	var round_ones := place.find_children("Speeder*", "Node3D", true, false)
+	for n: Node3D in round_ones:
+		hold.add(n)
+	var boxes := []
+	var cast := StaticBody3D.new()
+	cast.collision_layer = Solid.LAYER
+	cast.collision_mask = 0
+	hold.add_child(cast)
+	for b: VetDashSolids.Box in place.solids.list:
+		var at := Vector3(b.xf.origin.x, 0.0, b.xf.origin.z)
+		if not b.shot or round_ones.any(func(n: Node3D) -> bool: return n.global_position.distance_to(at) < 0.5):
+			continue
+		if not b.tag.begins_with("block"):
+			boxes.append([b.xf, b.half * 2.0])
+			continue
+		for part: PackedVector3Array in VetWayCourt.block_parts():
+			var hull := ConvexPolygonShape3D.new()
+			hull.points = part
+			var cs := CollisionShape3D.new()
+			cs.shape = hull
+			cs.transform = Transform3D(b.xf.basis, at)
+			cast.add_child(cs)
+	hold.boxes(boxes)
+
+
+## Where a bolt really ends that was stopped by a box: on what is drawn there.
+## [the point, the way that face looks, how big a mark there is room for on it].
+func _face(from: Vector3, at: Vector3) -> Array:
+	var way := (at - from).normalized()
+	var space := place.get_world_3d().direct_space_state
+	var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(at - way * minf(0.8, from.distance_to(at)), at + way * 1.2, Solid.LAYER))
+	if h.is_empty():
+		return [at, -way, 0.0]
+	var out: Vector3 = h.normal
+	var x := out.cross(Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT).normalized()
+	var y := x.cross(out)
+	var size := 0.4
+	while size > 0.1:
+		var all := true
+		for e: Vector3 in [x + y, x - y, -x + y, -x - y]:
+			var p: Vector3 = h.position + e * size * 0.42
+			var under := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + out * 0.1, p - out * 0.03, Solid.LAYER))
+			all = all and not under.is_empty() and absf((under.position - p).dot(out)) < 0.03
+		if all:
+			return [h.position, out, size]
+		size *= 0.75
+	return [h.position, out, 0.0]
 
 
 # ================================================================ the hand
@@ -272,6 +331,7 @@ func step(dt: float) -> void:
 			d.rig.process_mode = Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
 			if near:
 				d.tick(dt)
+	_through()
 	if not _busy:
 		_wakes()
 		_breathe(dt)
@@ -287,6 +347,17 @@ func step(dt: float) -> void:
 	# (he leans into it a little when he takes aim)
 	if man.lifted():
 		cam.fov = lerpf(cam.fov, cam.fov - (13.0 if _aim else 3.0), smoothstep(0.0, 1.0, man.rig.body.aim_w))
+
+
+## Whoever walks over what is left of a droid has it go aside under his boots.
+func _through() -> void:
+	for d in droids:
+		if d.alive() or d.pos.distance_to(man.pos) > 60.0:
+			continue
+		d.aside(man.pos, man.vel)
+		for o in droids:
+			if o.mode == VetMainDroid.GO:
+				d.aside(o.pos, o.vel)
 
 
 func _step(at: Vector3, speed: float) -> void:
@@ -361,7 +432,7 @@ func _shoot() -> void:
 	# What stands in its way after all, from where he holds it.
 	var h: Dictionary = place.solids.ray(from, to + way * (0.0 if d != null else 0.3), 0.0, mine)
 	if not h.is_empty() and float(h.t) < 0.97:
-		_strikes(from, h.at, way, h.tag, BLUE)
+		_strikes(from, h.at, BLUE)
 		_stray(h.at)
 		return
 	_stray(to)
@@ -378,7 +449,7 @@ func _shoot() -> void:
 	if to.y < 0.25 and h.is_empty():
 		fx.bolt(from, Vector3(to.x, float(place.floor_at.call(Vector2(to.x, to.z))), to.z), BLUE, "ground", 0.9)
 	elif not h.is_empty():
-		_strikes(from, h.at, way, h.tag, BLUE)
+		_strikes(from, h.at, BLUE)
 	else:
 		fx.bolt(from, to, BLUE, "air", 0.9)
 
@@ -411,8 +482,11 @@ func _cools(dt: float) -> void:
 		fx.puff(man.rig.muzzle() + Vector3.UP * 0.02, 3 if vent > 0.0 else 1, Color(0.86, 0.91, 0.97, 0.16 + 0.34 * k), 0.12 + 0.16 * k, 0.6 + 0.7 * k, 0.7)
 
 
-func _strikes(from: Vector3, at: Vector3, _way: Vector3, _tag: String, col: Color) -> void:
-	fx.bolt(from, at, col, "cover", 0.9)
+func _strikes(from: Vector3, at: Vector3, col: Color) -> void:
+	var f := _face(from, at)
+	var secs := fx.bolt(from, f[0], col, "trunk", 0.9)
+	if f[2] > 0.0:
+		_soon.append([clock + secs, func() -> void: fx.mark(f[0], f[1], float(f[2]) * 0.84, col)])
 
 
 func _fell(d: VetMainDroid) -> void:
@@ -464,7 +538,7 @@ func _incoming(d: VetMainDroid, from: Vector3) -> void:
 	var h: Dictionary = place.solids.ray(from, from + way * reach, 0.0, mine)
 	var ground := -from.y / way.y if way.y < -0.001 else INF
 	if not h.is_empty() and float(h.t) * reach < ground:
-		fx.bolt(from, h.at, RED, "cover", 0.9)
+		_strikes(from, h.at, RED)
 		_past(from, h.at)
 		return
 	if on_him:
@@ -626,8 +700,8 @@ func _best(reach: float, them := _them()) -> Dictionary:
 	for c: VetDashCover in place.covers:
 		if c.at.distance_to(man.pos) > reach + 6.0:
 			continue
-		var s := c.slot(man.pos, them, VetDashMan.GAP, true, place.solids)
-		if s.is_empty() or float(s.far) > reach:
+		var s := c.slot(man.pos, them, man.room_for(c.low), true, place.solids, man.walk)
+		if s.is_empty() or float(s.far) > reach or not man.has_end(s):
 			continue
 		if best.is_empty() or float(s.far) < float(best.far):
 			best = s
@@ -789,10 +863,13 @@ func _wait(secs: float) -> void:
 
 
 func _from_above(from: Vector3, to: Vector3, what: String) -> void:
-	fx.bolt(from, to, VetShooter.RED, "ground" if what == "stone" else "cover", 1.8)
+	var f := _face(from, to) if what != "stone" else [to, Vector3.UP, 0.0]
+	fx.bolt(from, f[0], VetShooter.RED, "ground" if what == "stone" else "trunk", 1.8)
 	Sfx.play_from("blaster_sniper", place, from, 2.0)
 	_soon.append([clock + 0.12, func() -> void:
-		bits.strike(to, Vector3.UP, what, 1.0)
+		bits.strike(f[0], Vector3.UP, what if what == "stone" else "none", 1.0)
+		if f[2] > 0.0:
+			fx.mark(f[0], f[1], float(f[2]) * 0.84, VetShooter.RED)
 		bits.shake = 1.0])
 
 

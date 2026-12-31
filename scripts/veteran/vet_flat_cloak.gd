@@ -60,8 +60,9 @@ void fragment() {
 	ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = 0.5;
 }"
 const SHEET := "res://assets/models/poncho_sheet_bare.res"
-const HELMET := 0.155         # how far round the middle of his helmet the cloth stays
-const HEAD_AT := Vector3(0, 0.085, 0.02)
+const HELMET := 0.165         # how far round the middle of his helmet the cloth stays
+const HEAD_AT := Vector3(0.087, -0.005, 0)     # (from his head bone, the way that lies: along x is up through the top of his head)
+const ROOM := 0.010           # it stays that much further off his arms: his elbow plates stand out
 
 var hidden: Array = []        # what he has on under it
 var whose := ""
@@ -69,7 +70,7 @@ var gone := false             # it isn't his any more
 var _grabbed := 0.0           # 0 round his neck .. 1 in his hands
 var _grabs := false
 var _off := 0.0               # how much light comes at its inside
-var _ring := {}               # knot -> [which hand has it, how far from that hand it is as he wears it (his chest's space)]
+var _ring := {}               # knot -> [which hand has it, how far from that hand it is as he wears it (his chest's space), 1: before his neck]
 var _small := 1.0
 var _small_to := 1.0
 var _small_secs := 0.4
@@ -108,6 +109,8 @@ static func on(rig: TrooperRig) -> VetFlatCloak:
 	if not c.wear(rig, rig.skeleton(), mi):
 		c.free()
 		return null
+	for j in ARMS * 2:
+		c._rod_wide[j] += ROOM * c._k
 	rig.add_child(c)
 	c._under()
 	# (you don't see his rifle through the cloth, and it doesn't come through it)
@@ -201,7 +204,8 @@ func grab() -> void:
 		var at := _rig.global_transform.affine_inverse() * collar(s)
 		for i in _held:
 			if _is_left(i) == (s == "l"):
-				_ring[i] = [s, _to[3] * _home[i] - at]
+				var off := _to[3] * _home[i] - at
+				_ring[i] = [s, off, smoothstep(-0.01, 0.05, off.z / _k)]
 		_hands_now[s] = _rig.global_transform.affine_inverse() * (_rig as TrooperRig).palm_point(s)
 	_grabs = true
 	var m := ShaderMaterial.new()
@@ -241,7 +245,7 @@ func _look() -> void:
 	super()
 	var r := _rig as TrooperRig
 	var inv := r.global_transform.affine_inverse()
-	_skull = inv * (r.bone_pos("head")) + (inv.basis * (r.bone_basis("head") * Vector3.ZERO)) + HEAD_AT * _k
+	_skull = inv * (r.bone_pos("head") + r.bone_basis("head") * HEAD_AT * _k)
 	if not _grabs:
 		return
 	var dt := maxf(_dt, 1.0 / 60.0)
@@ -260,9 +264,23 @@ func _look() -> void:
 		return
 	for i: int in _ring:
 		var e: Array = _ring[i]
-		var by: Vector3 = _hands_now[e[0]] + (e[1] as Vector3) * _small
+		var by := _round_his_face(_hands_now[e[0]] + (e[1] as Vector3) * _small, e[2])
 		var neck := _to[3] * _home[i]
 		_lies[i] = pack * neck.lerp(by, TrooperRig.ease(_grabbed))
+
+
+## The front of the collar goes up before his face and over the top of his
+## helmet, however far he bows: his hands are behind that by then.
+func _round_his_face(p: Vector3, front: float) -> Vector3:
+	var wide := (HELMET + 0.01) * _k
+	var o := p - _skull
+	if front <= 0.0 or absf(o.x) >= wide:
+		return p
+	var ahead := sqrt(maxf(wide * wide - o.x * o.x - o.y * o.y, 0.0))
+	var past := clampf((absf(o.y) - wide) / (0.09 * _k), 0.0, 1.0)
+	if o.z < ahead:
+		p.z += (ahead - o.z) * front * (1.0 - past)
+	return p
 
 
 ## Once he has it before him it hangs from his hands, ahead of them: a curtain.
@@ -300,7 +318,7 @@ func _hang_before() -> void:
 		_p[i] = p
 
 
-## (and it doesn't go through his helmet)
+## (and neither his helmet nor his arms come through it on its way over his head)
 func _keep_off() -> void:
 	if _down:
 		_hang_before()
@@ -308,15 +326,31 @@ func _keep_off() -> void:
 	super()
 	if not _grabs or _skull == Vector3.INF:
 		return
-	var wide := HELMET * _k
+	var give := 0.03 * _k
 	for i in _n:
 		if _is_held[i] == 1:
 			continue
-		var o := _p[i] - _skull
+		var p := _p[i]
+		for j: int in [0, 1, 3, 4]:
+			var ab := _rod_ab[j]
+			var o := p - _rod_a[j]
+			var t := o.dot(ab) / ab.length_squared()
+			if t < 0.0 or t > 1.0:
+				continue
+			o -= ab * t
+			var thick := lerpf(_rod_wide[j * 2], _rod_wide[j * 2 + 1], t)
+			var l := o.length_squared()
+			if l < thick * thick and l > 0.0001:
+				l = sqrt(l)
+				p += o * (minf(thick - l, give) / l)
+				_near[i] = 2
+		var o := p - _skull
 		var l := o.length_squared()
+		var wide := HELMET * _k
 		if l < wide * wide and l > 0.0001:
-			_p[i] = _skull + o * (wide / sqrt(l))
+			p = _skull + o * (wide / sqrt(l))
 			_near[i] = 2
+		_p[i] = p
 
 
 # ---------------------------------------------------------------- down it goes

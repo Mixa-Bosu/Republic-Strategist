@@ -18,6 +18,8 @@ void fragment() {
 	vec4 t = texture(face, UV);
 	float eye = step(0.5, COLOR.g);
 	float strands = step(0.5, COLOR.b);
+	// (0.75: it has the normals of the round shape it lies on, whichever side of it one sees)
+	if (strands > 0.5 && COLOR.b < 0.87 && !FRONT_FACING) { NORMAL = -NORMAL; }
 	vec3 c = t.rgb * mix(skin, hair, strands);
 	float ao = mix(COLOR.r, 1.0, eye);
 	c *= mix(vec3(0.42, 0.34, 0.33), vec3(1.0), ao);

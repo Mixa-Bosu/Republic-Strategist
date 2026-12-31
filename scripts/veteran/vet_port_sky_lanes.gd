@@ -93,7 +93,7 @@ func _init() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	_far()
-	VetPortKit.traffic(self, FAR.map(func(l: Array) -> Array: return [l[0], l[1], int(l[2])]) + [[Vector3(-300, 86, -210), Vector3(300, 96, -180), 16], [Vector3(300, 70, 60), Vector3(-300, 78, 40), 14]])
+	VetPortKit.traffic(self, [[Vector3(-300, 86, -210), Vector3(300, 96, -180), 16], [Vector3(300, 70, 60), Vector3(-300, 78, 40), 14]])
 	tick(0.0)
 
 
@@ -160,6 +160,12 @@ func _far() -> void:
 	mm.use_colors = true                # (without colours of their own the paint of the mesh comes out black)
 	mm.mesh = _hull()
 	mm.instance_count = many
+	# (each its own lamps: two white before, a red one behind, along the lane as it goes)
+	var on := MultiMesh.new()
+	on.transform_format = MultiMesh.TRANSFORM_3D
+	on.use_custom_data = true
+	on.mesh = CineKit.quad()
+	on.instance_count = many * 3
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	var i := 0
@@ -174,7 +180,13 @@ func _far() -> void:
 			# (as many places as there are ships in the lane, each a bit out of its own: none in another)
 			var b := mm.get_instance_transform(i).basis.z.length()
 			mm.set_instance_color(i, Color.WHITE)
-			mm.set_instance_custom_data(i, Color((k + rng.randf_range(0.0, 0.5)) / float(l[2]), fast / way.length(), rng.randf(), way.length() / b))
+			var runs := (k + rng.randf_range(0.0, 0.5)) / float(l[2])
+			mm.set_instance_custom_data(i, Color(runs, fast / way.length(), rng.randf(), way.length() / b))
+			var at := mm.get_instance_transform(i)
+			for e: Array in [[Vector3(0.34, -0.1, 2.1), 0.0, 0.62], [Vector3(-0.34, -0.1, 2.1), 0.0, 0.62], [Vector3(0, 0.1, -2.4), 1.0, 0.7]]:
+				var n := i * 3 + (0 if (e[0] as Vector3).x > 0.0 else (1 if e[1] == 0.0 else 2))
+				on.set_instance_transform(n, Transform3D(Basis(at.basis.x.normalized(), Vector3.UP, way), at * Vector3((e[0] as Vector3).x, (e[0] as Vector3).y, 0)))
+				on.set_instance_custom_data(n, Color(runs + (e[0] as Vector3).z * b / way.length(), fast / way.length(), e[1], e[2]))
 			i += 1
 	var mi := MultiMeshInstance3D.new()
 	mi.name = "Far ships"
@@ -183,6 +195,13 @@ func _far() -> void:
 	mi.material_override = CineKit.shader_mat(HULL)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	var lit := MultiMeshInstance3D.new()
+	lit.name = "Far lamps"
+	lit.multimesh = on
+	lit.custom_aabb = mi.custom_aabb
+	lit.material_override = CineKit.shader_mat(VetPortKit.TRAFFIC)
+	lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lit)
 
 
 func tick(delta: float) -> void:

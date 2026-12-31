@@ -12,7 +12,8 @@ extends VetDashMan
 ## respirator at his hip (VetDashMan.Sway).
 
 const AIM_RUN := 3.5             # metres a second with it up
-const STEP_OUT := 0.22           # past the edge of something tall his middle goes, and as much again he leans
+const STEP_OUT := 0.26           # past the edge of something tall his middle goes, and as much again he leans
+const KNEEL := 0.84              # his middle from what he kneels behind
 const TO_EDGE := 1.5             # as far as he goes along a wall by himself, to be at the end of it
 
 var aiming := false              ## he has it up, or is on his way
@@ -115,9 +116,15 @@ func _free(dt: float) -> void:
 		return
 	# He faces what he aims at, and goes whichever way he likes.
 	var w := want.limit_length(1.0)
+	var go := _free_way(w * AIM_RUN, dt) if w.length() > 0.1 else Vector3.ZERO
+	if go == Vector3.ZERO:
+		w = go
 	var was := vel
-	vel = vel.move_toward(w * AIM_RUN, 17.0 * dt)
+	vel = vel.move_toward(go, 17.0 * dt)
+	_brakes(go)
 	_move(dt)
+	if free_for >= 0.4:
+		_elbow_room(dt)
 	var to := aim_to - pos
 	var at := atan2(to.x, to.z)
 	_swing(at, 11.0, 8.5, dt)
@@ -164,7 +171,28 @@ func take(s: Dictionary) -> void:
 	var end := _faces * float(slot.half)
 	if absf(side) >= 1.0 and absf(end - u) < TO_EDGE:
 		u = end
-		slot.pos = (slot.mid as Vector3) + (slot.along as Vector3) * u + (slot.out as Vector3) * GAP
+		slot.pos = (slot.mid as Vector3) + (slot.along as Vector3) * u + (slot.out as Vector3) * room_for(false)
+
+
+## Facing it on one knee he needs room for the leg he has before him.
+func room_for(low: bool) -> float:
+	return KNEEL if low else STANDS
+
+
+## Behind something tall he has to get out past an end of it to shoot. Is one of
+## them open?
+func has_end(s: Dictionary) -> bool:
+	if (s.cover as VetDashCover).low:
+		return true
+	var was := [slot, cover, u]
+	slot = s
+	cover = s.cover
+	u = s.u
+	var side := _open_side()
+	slot = was[0]
+	cover = was[1]
+	u = was[2]
+	return absf(side) >= 1.0
 
 
 ## Which way he is turned behind it.
@@ -185,22 +213,11 @@ func _take(dt: float) -> void:
 	if cover == null or not cover.stands:
 		leave(Vector3.ZERO)
 		return
-	var to: Vector3 = slot.pos - pos
-	to.y = 0.0
-	var far := to.length()
-	var round: Variant = _way_round()
-	if round != null and t < 1.6:
-		to = (round as Vector3) - pos
-		to.y = 0.0
-		far += 1.0
-		vel = vel.move_toward(to.normalized() * RUN, 30.0 * dt)
-	else:
-		var w := 8.6
-		vel += (to * w * w - vel * 2.0 * w).limit_length(36.0) * dt
-		vel = vel.limit_length(RUN * 1.06)
-	_move(dt)
-	if far > 0.8 and t < 1.2:
-		_swing(atan2(to.x, to.z), 14.0, 12.0, dt)
+	var far := _comes_to(dt)
+	if far < 0.0:
+		return
+	if far > 0.8 and (t < 1.2 or _end != 0.0):
+		_swing(atan2(_to_go.x, _to_go.z), 14.0, 12.0, dt)
 		_play("act/run", clampf(vel.length() / RUN_CLIP, 0.7, 1.3), 0.16)
 		sway.tip_to = Vector3(sin(yaw), 0, cos(yaw)) * 0.2
 		return
@@ -210,7 +227,7 @@ func _take(dt: float) -> void:
 	_hold(0.24)
 	if far > 0.03:
 		_stands(slot.pos, stand)
-	if far < 0.06 and vel.length() < 0.4 and absf(angle_difference(yaw, stand)) < 0.3 or t > 1.6:
+	if far < 0.06 and vel.length() < 0.4 and absf(angle_difference(yaw, stand)) < 0.3 or t > 1.6 and far < 0.5:
 		_go(COVER)
 
 
@@ -273,7 +290,7 @@ func _low(dt: float) -> void:
 	var go := 0.0
 	if absf(a) > 0.25 and _into <= 0.0:
 		go = signf(a) * ALONG_LOW * clampf(absf(a) * 1.3, 0.4, 1.0)
-	if go != 0.0 and u * signf(go) >= half - 0.02:
+	if go != 0.0 and (u * signf(go) >= half - 0.02 or not _room(u + signf(go) * 0.08)):
 		go = 0.0
 		_edge += dt
 		if _edge > 0.24:
@@ -282,7 +299,7 @@ func _low(dt: float) -> void:
 	else:
 		_edge = maxf(0.0, _edge - dt * 3.0)
 	u = clampf(u + go * dt, -maxf(half, absf(u)), maxf(half, absf(u)))
-	_to_place((slot.mid as Vector3) + along * u + out * GAP, dt)
+	_to_place((slot.mid as Vector3) + along * u + out * KNEEL, dt)
 	_swing(_in_yaw(), 13.0, 11.0, dt)
 	# (his eyes are over the top of it till somebody fires at them)
 	sway.tip_to = Vector3.ZERO
@@ -301,7 +318,7 @@ func _over(dt: float) -> void:
 	var a := want.dot(slot.along)
 	var half := float(slot.half)
 	u = clampf(u + a * 1.5 * dt, -maxf(half, absf(u)), maxf(half, absf(u)))
-	_to_place((slot.mid as Vector3) + (slot.along as Vector3) * u + (slot.out as Vector3) * (GAP + 0.04), dt)
+	_to_place((slot.mid as Vector3) + (slot.along as Vector3) * u + (slot.out as Vector3) * KNEEL, dt)
 	_face_it(dt)
 	sway.tip_to = Vector3.ZERO
 	sway.crouch_to = 0.05
@@ -321,14 +338,19 @@ func _past(dt: float) -> void:
 	var half := float(slot.half) + cover.margin
 	if aiming and out_u < 0.12:
 		var s := _open_side()
-		_out_side = signf(s) if absf(s) >= 1.0 else _faces
+		if absf(s) < 1.0:
+			# (something stands at both ends of it: he stays where he is)
+			out_u = 0.0
+			_against(0.0, dt)
+			return
+		_out_side = signf(s)
 		_faces = _out_side
 	var end := _out_side * float(slot.half)
 	# (far from its end he goes there first)
 	if aiming and absf(end - u) > 0.35:
 		out_u = minf(out_u, 0.1)
 		u = move_toward(u, end, 3.4 * dt)
-		_to_place((slot.mid as Vector3) + along * u + (slot.out as Vector3) * GAP, dt)
+		_to_place((slot.mid as Vector3) + along * u + (slot.out as Vector3) * STANDS, dt)
 		_swing(_stand_yaw(), 12.0, 10.0, dt)
 		sway.tip_to = along * _out_side * 0.14
 		var pace := absf(vel.dot(along))
@@ -339,8 +361,8 @@ func _past(dt: float) -> void:
 		return
 	u = move_toward(u, end, 1.2 * dt)
 	var k := smoothstep(0.0, 1.0, out_u)
-	var to: Vector3 = (slot.mid as Vector3) + along * lerpf(u, _out_side * (half + STEP_OUT), k) + (slot.out as Vector3) * (GAP - 0.04 * k)
-	var at: Vector3 = (slot.mid as Vector3) + along * (_out_side * (half + STEP_OUT) if aiming else u) + (slot.out as Vector3) * (GAP - (0.04 if aiming else 0.0))
+	var to: Vector3 = (slot.mid as Vector3) + along * lerpf(u, _out_side * (half + STEP_OUT), k) + (slot.out as Vector3) * (STANDS + 0.07 * k)
+	var at: Vector3 = (slot.mid as Vector3) + along * (_out_side * (half + STEP_OUT) if aiming else u) + (slot.out as Vector3) * (STANDS + (0.07 if aiming else 0.0))
 	_to_place(to, dt)
 	sway.tip_to = along * _out_side * 0.17 * k
 	sway.crouch_to = 0.04
@@ -356,10 +378,12 @@ func _past(dt: float) -> void:
 
 
 ## Which way he stands when he aims from there: at it, but no further round
-## than a right angle from the thing itself.
+## than a right angle from the thing itself; the rest his back turns, as far as
+## a back does.
 func _yaw_at() -> float:
 	var to := aim_to - pos
-	return _in_yaw() + clampf(angle_difference(_in_yaw(), atan2(to.x, to.z)), -1.35, 1.35)
+	var off := angle_difference(_in_yaw(), atan2(to.x, to.z))
+	return _in_yaw() + signf(off) * maxf(minf(absf(off), 1.35), absf(off) - 0.7)
 
 
 func _face_it(dt: float) -> void:

@@ -630,6 +630,7 @@ class Plot:
 	var pane := VetPortPile.new()
 	var ground := VetPortPile.new()
 	var inside := VetPortPile.new()      # goods and small things: no shadow, and not drawn from far off
+	var bare := VetPortPile.new()        # what stands round a lamp's own light: no shadow, but drawn from afar
 	var floor_mat: ShaderMaterial
 	var mid := Vector3.ZERO
 
@@ -640,16 +641,18 @@ class Plot:
 		mid = where
 
 	func push(to: Transform3D) -> Array:
-		return [solid.push(to), pane.push(to), ground.push(to), inside.push(to)]
+		return [solid.push(to), pane.push(to), ground.push(to), inside.push(to), bare.push(to)]
 
 	func pop(was: Array) -> void:
 		solid.pop(was[0])
 		pane.pop(was[1])
 		ground.pop(was[2])
 		inside.pop(was[3])
+		bare.pop(was[4])
 
 	func finish(shines: Array) -> void:
 		solid.commit(node, VetPortKit.town(), true, "Solid")
+		bare.commit(node, VetPortKit.town(), false, "Lamp heads")
 		var small := inside.commit(node, VetPortKit.town(), false, "Goods")
 		if small != null:
 			small.visibility_range_end = 44.0
@@ -677,23 +680,24 @@ static func slab(p: VetPortPile, x0: float, x1: float, z0: float, z1: float, y: 
 ## them. Gives back where its light is (for the list of glows).
 static func post_lamp(pl: Plot, at: Vector3, yaw: float, rng: RandomNumberGenerator, high := 3.0, out := 0.0) -> Vector3:
 	var p := pl.solid
-	var was := p.push(put(at, yaw))
-	p.lathe([[0.0, 0.34], [0.05, 0.34], [0.075, 0.26], [0.085, 0.08], [0.16, 0.05], [0.17, 0.0]], Vector3.ZERO, DARK, 10)
-	p.rod(Vector3(0, 0.3, 0), Vector3(0, high - 0.12, 0), 0.042, DARK, 8, 0.03)
-	p.lathe([[0.03, 0.05], [0.055, 0.03], [0.055, -0.03], [0.03, -0.05]], Vector3(0, high * 0.5, 0), IRON, 8)
+	var head := pl.bare                  # (its own claws would lie over half the street)
+	var was := pl.push(put(at, yaw))
+	p.lathe([[0.0, 0.34], [0.05, 0.34], [0.075, 0.26], [0.085, 0.08], [0.16, 0.05], [0.17, 0.0]], Vector3.ZERO, DARK, 20)
+	p.rod(Vector3(0, 0.3, 0), Vector3(0, high - 0.12, 0), 0.042, DARK, 16, 0.03)
+	p.lathe([[0.03, 0.05], [0.055, 0.03], [0.055, -0.03], [0.03, -0.05]], Vector3(0, high * 0.5, 0), IRON, 18)
 	var top := Vector3(0, high, out)
 	if out > 0.0:
 		p.cable([Vector3(0, high - 0.5, 0), Vector3(0, high - 0.12, out * 0.3), Vector3(0, high - 0.1, out)], 0.026, DARK, 0.0, 6)
-	p.lathe([[0.0, 0.0], [0.09, 0.0], [0.05, -0.1], [0.0, -0.12]], top, DARK, 8)
+	head.lathe([[0.0, 0.0], [0.09, 0.0], [0.05, -0.1], [0.0, -0.12]], top, DARK, 16)
 	for i in 3:
 		var a := TAU * i / 3.0
 		var d := Vector3(sin(a), 0, cos(a))
-		p.cable([top + d * 0.07, top + d * 0.17 + Vector3(0, 0.14, 0), top + d * 0.13 + Vector3(0, 0.34, 0), top + d * 0.05 + Vector3(0, 0.45, 0)], 0.012, DARK, 0.0, 4)
-	p.shard(top, Vector3(rng.randf_range(-0.03, 0.03), 0.42, rng.randf_range(-0.03, 0.03)), 0.075, CRYSTAL_HOT, rng)
+		head.cable([top + d * 0.07, top + d * 0.17 + Vector3(0, 0.14, 0), top + d * 0.13 + Vector3(0, 0.34, 0), top + d * 0.05 + Vector3(0, 0.45, 0)], 0.012, DARK, 0.0, 4)
+	head.shard(top, Vector3(rng.randf_range(-0.03, 0.03), 0.42, rng.randf_range(-0.03, 0.03)), 0.075, CRYSTAL_HOT, rng)
 	for i in 3:
 		var a := TAU * (i + 0.5) / 3.0
-		p.shard(top + Vector3(sin(a), 0, cos(a)) * 0.05, Vector3(sin(a) * 0.12, rng.randf_range(0.18, 0.3), cos(a) * 0.12), 0.04, CRYSTAL_HOT, rng)
-	p.pop(was)
+		head.shard(top + Vector3(sin(a), 0, cos(a)) * 0.05, Vector3(sin(a) * 0.12, rng.randf_range(0.18, 0.3), cos(a) * 0.12), 0.04, CRYSTAL_HOT, rng)
+	pl.pop(was)
 	return put(at, yaw) * (top + Vector3(0, 0.22, 0))
 
 
@@ -760,6 +764,8 @@ static func front(pl: Plot, xf: Transform3D, bays: Array, opts: Dictionary, rng:
 				s.box(Vector3(0.09, 2.1, 0.05), Vector3(x0 + 0.12, 1.15, -0.32), WOOD)
 				s.box(Vector3(0.09, 2.1, 0.05), Vector3(x1 - 0.12, 1.15, -0.32), WOOD)
 				s.rod(Vector3(x1 - 0.2, 0.9, -0.24), Vector3(x1 - 0.2, 1.3, -0.24), 0.014, BRASS, 6)
+				for hy in [0.95, 1.25]:
+					s.rod(Vector3(x1 - 0.2, hy, -0.24), Vector3(x1 - 0.16, hy, -0.31), 0.009, BRASS, 5)
 				pl.pane.quad(Vector3(x0, 0.1, -0.32), Vector3(x1, 0.1, -0.32), Vector3(x1, top, -0.32), Vector3(x0, top, -0.32), paint(Color(light.r, light.g, light.b, 0.10)))
 				rooms.append([x0, x1])
 				out.doors.append(xf * Vector3(mid, 0, 0.3))
@@ -780,9 +786,11 @@ static func front(pl: Plot, xf: Transform3D, bays: Array, opts: Dictionary, rng:
 				s.box(Vector3(iw, 0.1, 0.1), Vector3(mid, 0.06, -0.1), DARK)
 				for sx in [x0 + 0.04, x1 - 0.04]:
 					s.box(Vector3(0.08, top, 0.12), Vector3(sx, top / 2.0, -0.08), DARK)
-				s.box(Vector3(0.14, 0.05, 0.06), Vector3(mid, 0.2, -0.05), BRASS)
+				s.box(Vector3(0.14, 0.05, 0.1), Vector3(mid, 0.2, -0.07), BRASS)
 			"gate":
 				s.box(Vector3(iw, top, 0.05), Vector3(mid, top / 2.0, -0.5), BLACK, Vector3.ZERO, 0.0)
+				for sx in [x0 - 0.01, x1 + 0.01]:
+					s.box(Vector3(0.03, top, 0.4), Vector3(sx, top / 2.0, -0.33), DEEP, Vector3.ZERO, 0.0)
 				s.box(Vector3(iw, 0.06, 0.08), Vector3(mid, 2.2, -0.14), DARK)
 				s.box(Vector3(iw, 0.06, 0.08), Vector3(mid, 0.25, -0.14), DARK)
 				for k in int(iw / 0.13):
@@ -806,18 +814,18 @@ static func front(pl: Plot, xf: Transform3D, bays: Array, opts: Dictionary, rng:
 	s.box(Vector3(wide - 0.022, 0.62, 0.3), Vector3(0, top + 0.36, -0.02), opts.get("board", trim))
 	s.box(Vector3(wide + 0.06, 0.08, 0.52), Vector3(0, top + 0.71, 0.04), skin)
 	s.box(Vector3(wide, high - top - 0.75, 0.3), Vector3(0, (high + top + 0.75) / 2.0, -0.05), skin)
-	for k in int(wide / 0.62):
+	for k in int(wide / 0.62) if high > top + 0.85 else 0:       # (a low house has its sign there)
 		s.box(Vector3(0.18, 0.14, 0.16), Vector3(-wide / 2.0 + 0.31 + k * 0.62, high - 0.2, 0.14), skin)
 	s.box(Vector3(wide + 0.1, 0.12, 0.62), Vector3(0, high - 0.05, 0.1), PALE)
 	# the rest of the house's foot: roof, sides, back
-	s.box(Vector3(wide, 0.2, 7.0), Vector3(0, high - 0.12, -3.6), DEEP)
+	s.box(Vector3(wide - 0.012, 0.2, 6.98), Vector3(0, high - 0.12, -3.6), DEEP)
 	for e in [-1.0, 1.0]:
 		if e == float(opts.get("no_side", 0.0)):      # (where the house round the corner has its shop)
 			continue
 		s.box(Vector3(0.25, high - 0.1, 7.0), Vector3(e * (wide / 2.0 - 0.13), high / 2.0 - 0.05, -3.6), skin)
 	s.box(Vector3(wide, high - 0.1, 0.2), Vector3(0, high / 2.0, -7.0), skin)
 	if rooms.is_empty():
-		s.box(Vector3(wide, high - 0.1, 0.1), Vector3(0, high / 2.0, -0.6), BLACK, Vector3.ZERO, 0.0)
+		s.box(Vector3(wide - 0.03, high - 0.1, 0.1), Vector3(0, high / 2.0, -0.6), BLACK, Vector3.ZERO, 0.0)
 	else:
 		var a := INF
 		var b := -INF
@@ -925,24 +933,24 @@ static func crate(s: VetPortPile, xf: Transform3D, size: Vector3, p: Array = [])
 static func jug(s: VetPortPile, xf: Transform3D, p: Array = []) -> void:
 	var was := s.push(xf)
 	var c: Array = p if not p.is_empty() else paint("4f7fa0", 0.4, 0.0)
-	s.lathe([[0.0, 0.44], [0.045, 0.44], [0.045, 0.37], [0.09, 0.34], [0.145, 0.28], [0.15, 0.24], [0.14, 0.2], [0.15, 0.16], [0.15, 0.03], [0.12, 0.0]], Vector3.ZERO, c, 12)
-	s.lathe([[0.0, 0.47], [0.05, 0.47], [0.05, 0.42]], Vector3.ZERO, PAPER, 10)
+	s.lathe([[0.0, 0.44], [0.045, 0.44], [0.045, 0.37], [0.09, 0.34], [0.145, 0.28], [0.15, 0.24], [0.14, 0.2], [0.15, 0.16], [0.15, 0.03], [0.12, 0.0]], Vector3.ZERO, c, 20)
+	s.lathe([[0.0, 0.47], [0.05, 0.47], [0.05, 0.42]], Vector3.ZERO, PAPER, 16)
 	s.cable([Vector3(0.05, 0.36, 0), Vector3(0.1, 0.44, 0), Vector3(0.15, 0.38, 0), Vector3(0.145, 0.28, 0)], 0.012, c, 0.0, 5)
 	s.pop(was)
 
 
 static func bin(s: VetPortPile, xf: Transform3D) -> void:
 	var was := s.push(xf)
-	s.lathe([[0.0, 0.86], [0.2, 0.84], [0.25, 0.78], [0.25, 0.74], [0.23, 0.72], [0.21, 0.02], [0.2, 0.0]], Vector3.ZERO, IRON, 12)
+	s.lathe([[0.0, 0.86], [0.2, 0.84], [0.25, 0.78], [0.25, 0.74], [0.23, 0.72], [0.21, 0.02], [0.2, 0.0]], Vector3.ZERO, IRON, 20)
 	for y in [0.2, 0.5]:
-		s.lathe([[0.222, 0.03], [0.234, 0.0], [0.222, -0.03]], Vector3(0, y, 0), DARK, 12)
+		s.lathe([[0.222, 0.03], [0.234, 0.0], [0.222, -0.03]], Vector3(0, y, 0), DARK, 20)
 	s.pop(was)
 
 
 static func cone(s: VetPortPile, xf: Transform3D) -> void:
 	var was := s.push(xf)
 	s.box(Vector3(0.34, 0.03, 0.34), Vector3(0, 0.015, 0), RUBBER)
-	s.lathe([[0.02, 0.5], [0.05, 0.36]], Vector3.ZERO, HAZARD, 12)
+	s.lathe([[0.0, 0.5], [0.02, 0.5], [0.05, 0.36]], Vector3.ZERO, HAZARD, 12)
 	s.lathe([[0.05, 0.36], [0.085, 0.22]], Vector3.ZERO, PAPER, 12)
 	s.lathe([[0.085, 0.22], [0.13, 0.03]], Vector3.ZERO, HAZARD, 12)
 	s.pop(was)
@@ -1017,7 +1025,10 @@ static func balcony(s: VetPortPile, xf: Transform3D, w: float, rng: RandomNumber
 	s.box(Vector3(w * 0.34, 1.9, 0.05), Vector3(w * 0.19, 1.0, 0.08), c, Vector3.ZERO, 0.0)
 	match rng.randi() % 3:
 		0: s.shards(Vector3(w * 0.3, 0, 0.6), 0.5, 4, CRYSTAL, rng)
-		1: washing(s, Vector3(-w * 0.45, 1.75, 0.8), Vector3(w * 0.45, 1.75, 0.8), rng)
+		1:
+			washing(s, Vector3(-w * 0.45, 1.75, 0.8), Vector3(w * 0.45, 1.75, 0.8), rng)
+			for e in [-1.0, 1.0]:
+				s.rod(Vector3(e * w * 0.45, 0, 0.8), Vector3(e * w * 0.45, 1.8, 0.8), 0.013, DARK, 5)
 		2:
 			s.box(Vector3(0.5, 0.4, 0.4), Vector3(w * 0.25, 0.2, 0.5), WOOD)
 			jug(s, put(Vector3(-w * 0.25, 0, 0.6)))
@@ -1134,6 +1145,7 @@ static func _pod(s: VetPortPile, mid: Vector3, r: float, l: float, skin: Array, 
 ## dumplings (six in the top basket), steam_at, light_at, paper (a pile of it).
 const CART_TOP := 0.98
 const BASKET := Vector3(-0.42, 1.36, 0.02)      # the floor of the top basket
+const PAPER_AT := Vector3(-0.05, CART_TOP + 0.036, -0.23)      # the top sheet of what he wraps in
 
 static func cart(up: Node3D, at: Vector3, yaw: float, _open := true) -> Dictionary:
 	var n := Node3D.new()
@@ -1152,7 +1164,7 @@ static func cart(up: Node3D, at: Vector3, yaw: float, _open := true) -> Dictiona
 	s.lathe([[0.19, 0.1], [0.21, 0.1], [0.21, 0.0], [0.19, 0.0], [0.19, 0.1]], Vector3(BASKET.x, BASKET.y - 0.03, BASKET.z), cane, 24)
 	s.lathe([[0.0, 0.0], [0.195, 0.0]], Vector3(BASKET.x, BASKET.y, BASKET.z), paint("55432a", 0.9), 24)
 	s.lathe([[0.0, 0.05], [0.2, 0.05], [0.23, 0.0]], Vector3(BASKET.x, CART_TOP - 0.02, BASKET.z), IRON, 20)
-	s.box(Vector3(0.17, 0.035, 0.17), Vector3(0.02, CART_TOP + 0.018, 0.3), PAPER)
+	s.box(Vector3(0.17, 0.035, 0.17), PAPER_AT - Vector3(0, 0.018, 0), PAPER)
 	# what it costs, on a slate at the edge
 	var slate := Basis(Vector3.RIGHT, deg_to_rad(-12))
 	var stands := Vector3(0.52, CART_TOP + 0.075, 0.40)
@@ -1162,7 +1174,7 @@ static func cart(up: Node3D, at: Vector3, yaw: float, _open := true) -> Dictiona
 	s.commit(n, own(0.05), true, "Pots")
 	VetProps.put(n, "pot", Vector3(0.22, CART_TOP, -0.06), 30, 1.15)
 	for e in [["bowl", 0.72, 0.16, 0], ["tin_oil", 0.60, -0.28, 20], ["jar", 0.78, -0.24, 70], ["tin", 0.47, -0.33, 0], ["plate", 0.86, 0.06, 0]]:
-		VetProps.put(n, e[0], Vector3(e[1], CART_TOP, e[2]), e[3])
+		VetProps.put(n, e[0], Vector3(e[1], CART_TOP + 0.0015, e[2]), e[3])
 	VetKit.words(n, "STEAMED BUNS", Vector3(-0.02, 0.80, 0.4625), 0, 0.0020, Color("b8a27c"), 48, 0.7)
 	var price := VetKit.words(n, "2 CREDITS", Vector3.ZERO, 0, 0.0013, Color("e6d3a4"), 48, 0.75)
 	price.transform = Transform3D(slate, stands + slate * Vector3(0, 0, 0.0085))
@@ -1180,7 +1192,7 @@ static func cart(up: Node3D, at: Vector3, yaw: float, _open := true) -> Dictiona
 		b.position = BASKET + (Vector3(sin(a), 0, cos(a)) * 0.115 if i < 5 else Vector3.ZERO) + Vector3(0, 0.004, 0)
 		b.rotation.y = a
 		buns.append(b)
-	return {"node": n, "lid": lid, "buns": buns, "steam_at": BASKET + Vector3(0, 0.05, 0), "pot_at": Vector3(0.22, CART_TOP + 0.24, -0.06), "light_at": VetProps.bulb_of("food_cart") - Vector3(0, 0.07, -0.1), "paper_at": Vector3(0.02, CART_TOP + 0.04, 0.3)}
+	return {"node": n, "lid": lid, "buns": buns, "steam_at": BASKET + Vector3(0, 0.05, 0), "pot_at": Vector3(0.22, CART_TOP + 0.24, -0.06), "light_at": VetProps.bulb_of("food_cart") - Vector3(0, 0.07, -0.1)}
 
 
 static var _bun: ArrayMesh

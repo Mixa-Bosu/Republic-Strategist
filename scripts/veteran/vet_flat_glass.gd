@@ -36,8 +36,9 @@ void fragment() {
 
 ## CUSTOM0: its middle, and a number of its own. CUSTOM1: how it's thrown, and
 ## when. CUSTOM2: how high what it lands on is, how fast it turns over, whether
-## it goes at all, how far it slides.
-const FLY := "shader_type spatial; render_mode cull_disabled, depth_draw_never, shadows_disabled; uniform float t = 0.0; varying float rim; varying float seed; const float G = 9.8;
+## it goes at all, how far it slides. UV.x: how far from its edge (metres); UV2:
+## how much its face and that edge catch of the light (most of them hardly any).
+const FLY := "shader_type spatial; render_mode cull_disabled, depth_draw_never, shadows_disabled; uniform float t = 0.0; const float G = 9.8;
 vec4 about(vec3 a, float r) { return vec4(a * sin(r * 0.5), cos(r * 0.5)); }
 vec3 spun(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void vertex() {
@@ -57,15 +58,15 @@ void vertex() {
 	vec4 q = normalize(mix(q0, q1, smoothstep(0.0, 0.16, on)));
 	vec3 off = VERTEX - c;
 	VERTEX = at + spun(q, off); NORMAL = normalize(spun(q, vec3(0.0, 0.0, 1.0)));
-	rim = COLOR.r; seed = s;
 }
 void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;
-	float e = 1.0 - smoothstep(0.0, 0.05 + fwidth(rim) * 1.3, rim);
+	float w = max(0.004, fwidth(UV.x) * 1.1);
+	float e = (1.0 - smoothstep(0.0, w, UV.x)) * clamp(0.004 / w + 0.45, 0.0, 1.0) * (0.25 + 0.75 * UV2.y);
 	float f = pow(1.0 - abs(dot(NORMAL, VIEW)), 3.0);
 	ALBEDO = vec3(0.55, 0.72, 0.86); ROUGHNESS = 0.06; SPECULAR = 0.9; METALLIC = 0.0;
-	EMISSION = vec3(0.28, 0.46, 0.68) * (e * 0.45 + f * 0.25);
-	ALPHA = clamp(0.10 + 0.55 * e + 0.35 * f, 0.0, 0.9);
+	EMISSION = vec3(0.28, 0.46, 0.68) * (e * 0.8 + f * 0.25 + UV2.x * 0.14);
+	ALPHA = clamp(0.09 + 0.65 * e + 0.33 * f + 0.28 * UV2.x, 0.0, 0.9);
 }"
 
 var broken := false
@@ -186,7 +187,7 @@ func _piece(st: SurfaceTool, rng: RandomNumberGenerator, poly: PackedVector2Arra
 			v.z *= 0.22           # (some just drop on the sill)
 	var slide := rng.randf_range(0.5, 1.7)
 	# Where it comes down, so that it stays in the room and lies on what's there.
-	var land := 0.012 + rng.randf() * 0.008
+	var land := 0.007 + rng.randf() * 0.005
 	for go in 2:
 		var th := (v.y + sqrt(maxf(0.0, v.y * v.y + 19.6 * maxf(c.y - land, 0.0)))) / 9.8
 		var to := Vector2(c.x + v.x * (th + slide / 5.0), c.z + v.z * (th + slide / 5.0))
@@ -213,9 +214,15 @@ func _piece(st: SurfaceTool, rng: RandomNumberGenerator, poly: PackedVector2Arra
 	var at := Color(c.x, c.y, c.z, rng.randf())
 	var way := Color(v.x, v.y, v.z, r / 15.0 + rng.randf() * 0.05)
 	var how := Color(land, rng.randf_range(-15.0, 15.0), goes, slide)
+	var deep := INF
 	for k in poly.size():
-		for e in [[mid, 1.0], [poly[k], 0.0], [poly[(k + 1) % poly.size()], 0.0]]:
-			st.set_color(Color(e[1], 0, 0))
+		deep = minf(deep, mid.distance_to(Geometry2D.get_closest_point_to_segment(mid, poly[k], poly[(k + 1) % poly.size()])))
+	var face := VetFront.glint(Vector3(mid.x, mid.y, 0.0))
+	for k in poly.size():
+		var edge := VetFront.glint(Vector3(poly[k].x, poly[k].y, 0.0))
+		for e in [[mid, deep], [poly[k], 0.0], [poly[(k + 1) % poly.size()], 0.0]]:
+			st.set_uv(Vector2(e[1], 0.0))
+			st.set_uv2(Vector2(face, edge))
 			st.set_normal(Vector3.BACK)
 			st.set_custom(0, at)
 			st.set_custom(1, way)

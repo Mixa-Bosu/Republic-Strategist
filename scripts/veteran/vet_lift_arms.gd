@@ -86,7 +86,7 @@ func _on_pole(m: VetLiftMan, t: Kit.Thing, s: String, along := POLE) -> Callable
 func _by_corner(id: String) -> Array:
 	var s := corner_of(id)
 	var c := Vector3(s * 1.075, 0, -1.02)
-	var spot := Vector3(s * 0.74, 0, -0.60)
+	var spot := Vector3(s * 0.60, 0, -0.46)      # (nearer, and his helmet is in the wall as he bends)
 	return [spot, rad_to_deg(atan2(c.x - spot.x, c.z - spot.z)), lift.to_global(c + Vector3(0, 0.45, 0))]
 
 
@@ -108,9 +108,9 @@ func lean(id: String, s := "l") -> void:
 	m.hand(s, _on_pole(m, t, s), 0.16)
 	m.base(idle(id), 0.55)
 	t.go(func(): return lift.global_transform * corner(corner_of(id)), 0.95, Vector3(0, 0.05, 0))
-	m.sink(Vector3(0, -0.17, 0.02), 0.85)
-	m.turn("chest", Vector3(16, 0, 0), 0.8)
-	m.turn("spine", Vector3(16, 0, 0), 0.8)
+	m.sink(Vector3(0, -0.23, 0.02), 0.85)
+	m.turn("chest", Vector3(14, 0, 0), 0.8)
+	m.turn("spine", Vector3(14, 0, 0), 0.8)
 	await lift._sleep(0.93)
 	Sfx.play_from("rack_grab", lift, t.now.origin, -14.0, 0.0, 0.8)
 	m.let_go(s, 0.55, 0.08)
@@ -136,9 +136,9 @@ func fetch(id: String, from := "", by_way := []) -> void:
 	else:
 		await lift._go(id, by_way, by[0], by[1])
 	var s := "l"
-	m.sink(Vector3(0, -0.17, 0.02), 0.6)
-	m.turn("chest", Vector3(16, 0, 0), 0.6)
-	m.turn("spine", Vector3(16, 0, 0), 0.6)
+	m.sink(Vector3(0, -0.23, 0.02), 0.6)
+	m.turn("chest", Vector3(14, 0, 0), 0.6)
+	m.turn("spine", Vector3(14, 0, 0), 0.6)
 	m.hand(s, _on_pole(m, t, s), 0.62, Vector3(0, 0.05, 0.02))
 	await lift._sleep(0.64)
 	Sfx.play_from("rack_grab", lift, t.now.origin, -12.0, 0.0, 0.95)

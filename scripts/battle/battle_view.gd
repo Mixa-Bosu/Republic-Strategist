@@ -2070,6 +2070,8 @@ func fighter(u: Dictionary) -> Fighter:
 ## going_on: he is only passing the last of them (a reaction shot comes).
 func move_unit(u: Dictionary, path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	var f := fighter(u)
+	if f != null and prism != null:
+		f.lets_by = prism.lets_in(path, delay)
 	return f.move(path, delay, dash, going_on) if f != null else 0.0
 
 
@@ -2236,7 +2238,7 @@ func free_at(p: Vector3, r: float, who: Dictionary) -> bool:
 	if c.x < 0 or c.y < 0 or c.x >= cols or c.y >= rows or int(_grid[c.x][c.y]) != 0 or _prop_cells.has(c) or (rules != null and rules.cover_at(c) > 0):
 		return false
 	p.y = ground_height(p.x, p.z)
-	if solid != null and solid.touches(p, r, 0.3):
+	if solid != null and solid.touches(p, r, 0.3) or _off(p, _wrecks(p)) < 0.0:
 		return false
 	# And not over the edge of a platform.
 	if rules != null and not rules.decks.is_empty():
@@ -2267,7 +2269,8 @@ func _lay_solid() -> void:
 		solid.add(d.bottom)
 	for n in _scenery.get_children() + _props + (goals.solids() if goals != null else []):
 		if is_instance_valid(n) and n is Node3D and not n.has_meta("ground"):
-			solid.add(n)
+			# (nobody kneels in a box that stands by an armchair)
+			solid.add(n, 0.2 if prism != null and n in _cover.values() else Solid.LOW)
 	if _trench_view != null:
 		solid.boxes(_trench_view.earth())
 	solid.lay_floor([_scenery] + ([goals] if goals != null else []), _cover.values())
@@ -2291,6 +2294,8 @@ func cover_top(c: Vector2i) -> float:
 		return _wall_h(_compound_cells, c)
 	if not _deck.is_empty() and not _cover.has(c):
 		return ShipDeck.CUT
+	if prism != null and prism.cut_low(c):
+		return 1.0
 	return 1.1 if _cover.has(c) else 3.0
 
 
@@ -2306,12 +2311,16 @@ func cover_gap(c: Vector2i, d: Vector2i) -> float:
 	var way := Vector3(d.x, 0, d.y)
 	var side := Vector3(-d.y, 0, d.x)
 	var gap := INF
-	for up in [0.5, 0.95, 1.4]:
-		for k in [-0.25, 0.0, 0.25]:
-			var a: Vector3 = at + side * k + Vector3(0, up, 0)
-			var hit := solid.between(a, a + way * CELL * 1.2) if solid != null else {}
-			if not hit.is_empty():
-				gap = minf(gap, (hit.position as Vector3 - a).dot(way))
+	if prism != null and solid != null:
+		# (among furniture there are open arms and thin legs that a ray goes by)
+		gap = solid.reaches(at + Vector3(0, 0.76, 0), side.abs() * 0.8 + Vector3(0, 1.36, 0) + way.abs() * 0.02, way * CELL * 1.2) + 0.01
+	else:
+		for up in [0.5, 0.95, 1.4]:
+			for k in [-0.25, 0.0, 0.25]:
+				var a: Vector3 = at + side * k + Vector3(0, up, 0)
+				var hit := solid.between(a, a + way * CELL * 1.2) if solid != null else {}
+				if not hit.is_empty():
+					gap = minf(gap, (hit.position as Vector3 - a).dot(way))
 	_gaps[key] = clampf(gap, 0.3, CELL - 0.2) if gap < INF else 1.0
 	return _gaps[key]
 
@@ -2324,10 +2333,12 @@ func fit(mid: Vector3, want: Vector3, r := 0.2, stays := true) -> Vector3:
 		want = _off_the_bank(want)
 	if solid == null:
 		return want
+	var lie := _wrecks(mid)
+	var feet := 0.3 if stays else 0.15
 	for k in 7:
 		var p := want.lerp(mid, k / 6.0)
 		p.y = footing(p.x, p.z)
-		if not solid.touches(p, r):
+		if not solid.touches(p, r) and _off(p, lie, feet) > 0.0:
 			return p
 	for far in [0.2, 0.35, 0.5]:
 		var best := want
@@ -2335,12 +2346,52 @@ func fit(mid: Vector3, want: Vector3, r := 0.2, stays := true) -> Vector3:
 		for k in 8:
 			var p := mid + Vector3(cos(k * PI / 4), 0, sin(k * PI / 4)) * float(far)
 			p.y = footing(p.x, p.z)
-			if p.distance_to(want) < way and not solid.touches(p, r):
+			if p.distance_to(want) < way and not solid.touches(p, r) and _off(p, lie, feet) > 0.0:
 				way = p.distance_to(want)
 				best = p
 		if way < INF:
 			return best
-	return want
+	if lie.is_empty():
+		return want
+	# (no room beside those who lie there: as far from them as it goes)
+	var out := want
+	var top := -INF
+	for k in 49:
+		var p: Vector3 = want if k == 48 else mid + Vector3(cos(k * PI / 8), 0, sin(k * PI / 8)) * float([0.2, 0.42, 0.6][k / 16])
+		p.y = footing(p.x, p.z)
+		var off := _off(p, lie, feet) - p.distance_to(want) * 0.1
+		if off > top and not solid.touches(p, r):
+			top = off
+			out = p
+	return out
+
+
+## The droids that lie about near that place on the landing: [from, to, how thick]
+## for each part of them.
+func _wrecks(at: Vector3) -> Array:
+	var out := []
+	for v: Dictionary in (_units.values() if prism != null else []):
+		if not v.get("fallen", false) or not is_instance_valid(v.node) or not v.rig is DroidRig or (v.node as Node3D).position.distance_squared_to(at) > 9.0:
+			continue
+		var rag = v.get("rag")
+		var bits = v.get("wreck")
+		if is_instance_valid(rag):
+			out.append_array((rag as Ragdoll).lines())
+		elif is_instance_valid(bits) and (bits as DroidWreck).body() != null:
+			var p := (bits as DroidWreck).body().global_position
+			out.append([p, p, 0.2])
+	return out
+
+
+## How far a man who stands there is off all of them (under 0: he has a foot on
+## one). feet: how far his feet are out from where he stands.
+func _off(p: Vector3, lie: Array, feet := 0.15) -> float:
+	var off := INF
+	for e: Array in lie:
+		if minf(e[0].y, e[1].y) < p.y + 1.0:
+			var at := Vector2(p.x, p.z)
+			off = minf(off, Geometry2D.get_closest_point_to_segment(at, Vector2(e[0].x, e[0].z), Vector2(e[1].x, e[1].z)).distance_to(at) - float(e[2]) - feet)
+	return off
 
 
 ## Where a bank is too steep for him to have a foot on it and one beside it
@@ -2380,7 +2431,7 @@ func _tilt(p: Vector3) -> float:
 
 ## Can this man stand here for a moment: in nothing solid, on nobody's toes?
 func has_room(p: Vector3, who: Dictionary) -> bool:
-	if solid != null and solid.touches(p, 0.17):
+	if solid != null and solid.touches(p, 0.17) or _off(p, _wrecks(p)) < 0.0:
 		return false
 	for uid in _units:
 		var v: Dictionary = _units[uid]
@@ -3461,6 +3512,8 @@ func _goes_limp(u: Dictionary, v: Dictionary, push: Vector3, blown: bool, off: b
 	elif v.rig is RocketRig:
 		(v.rig as RocketRig).goes_limp()
 	var rag := Ragdoll.fall(v.rig, push, func(p: Vector2) -> float: return ground_height(p.x, p.y), solid, blown)
+	if prism != null:
+		rag.lies_on = _wrecks(node.global_position)
 	v.rag = rag
 	rag.into = _fx
 	rag.follow = node                          # (the ring, the tag and whoever looks for him go along)

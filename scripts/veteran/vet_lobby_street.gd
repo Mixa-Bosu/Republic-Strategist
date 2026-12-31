@@ -20,23 +20,9 @@ static func build(up: Node3D, rng: RandomNumberGenerator, night: bool) -> Dictio
 	var kit := VetLobbyKit
 	# The ground, in strips, so that no strip has more than its share of lamps.
 	for i in 5:
-		var c := VetLobbyKit._node(up, "Street%d" % i)
-		var x := FROM_X + 5.0 + i * 10.0
-		VetKit.box(c, Vector3(10.0, 0.2, 8.6), Vector3(x, Y - 0.1, 10.3), kit.paint("paving"))
-		VetKit.box(c, Vector3(10.0, 0.2, 3.2), Vector3(x, Y - 0.115, 4.4), kit.paint("kerb"))      # (a finger lower than the front's last step, which lies on it)
-		VetKit.box(c, Vector3(10.0, 0.36, 3.0), Vector3(x, Y - 0.05, 16.1), kit.paint("kerb"))
-		VetKit.box(c, Vector3(10.0, 0.012, 0.16), Vector3(x, Y + 0.004, 6.0), kit.paint("dark"))
-		kit.lamp_row(c, Vector3(10.0, 0.026, 0.05), Vector3(x, Y + 0.013, 6.0), Vector3.UP, Color("a8e2ff"), 0.95 if night else 1.4, 1.25)
-		kit.lamp_row(c, Vector3(10.0, 0.03, 0.05), Vector3(x, Y + 0.12, 14.58), Vector3.UP, Color("a8e2ff"), 0.95 if night else 1.4, 1.25)
-		for k in 5:
-			VetKit.box(c, Vector3(0.03, 0.004, 8.4), Vector3(x - 4.0 + k * 2.0, Y + 0.003, 10.3), kit.paint("dark"))
-		for z in [8.2, 12.3]:
-			VetKit.box(c, Vector3(10.0, 0.004, 0.03), Vector3(x, Y + 0.003, z), kit.paint("dark"))
-		# A drain with its grating, and what the wind left against the kerb.
-		VetKit.box(c, Vector3(0.7, 0.012, 0.4), Vector3(x + rng.randf_range(-3, 3), Y + 0.006, 6.4), kit.paint("void"))
-		for k in 7:
-			VetKit.box(c, Vector3(rng.randf_range(0.1, 0.24), 0.003, rng.randf_range(0.1, 0.3)), Vector3(x + rng.randf_range(-5, 5), Y + 0.017, rng.randf_range(6.7, 14.0)), kit.paint("paper"), Vector3(0, rng.randf() * 180.0, 0))
-		VetKit.weld(c)
+		_strip(up, i, rng, night)
+	if night:
+		_corner(up)
 	_houses(up, night)
 	# Lamps of crystal along the kerb, some of them out.
 	var lamps := []
@@ -57,6 +43,52 @@ static func build(up: Node3D, rng: RandomNumberGenerator, night: bool) -> Dictio
 	VetKit.weld(post)
 	out.hailer = post
 	return out
+
+
+## Ten metres of it, from pavement to pavement.
+static func _strip(up: Node3D, i: int, rng: RandomNumberGenerator, night: bool) -> void:
+	var kit := VetLobbyKit
+	var c := VetLobbyKit._node(up, "Street%d" % i)
+	var x := FROM_X + 5.0 + i * 10.0
+	VetKit.box(c, Vector3(10.0, 0.2, 8.6), Vector3(x, Y - 0.1, 10.3), kit.paint("paving"))
+	VetKit.box(c, Vector3(10.0, 0.2, 3.2), Vector3(x, Y - 0.115, 4.4), kit.paint("kerb"))      # (a finger lower than the front's last step, which lies on it)
+	VetKit.box(c, Vector3(10.0, 0.36, 3.0), Vector3(x, Y - 0.05, 16.1), kit.paint("kerb"))
+	VetKit.box(c, Vector3(10.0, 0.012, 0.16), Vector3(x, Y + 0.004, 6.0), kit.paint("dark"))
+	kit.lamp_row(c, Vector3(10.0, 0.026, 0.05), Vector3(x, Y + 0.013, 6.0), Vector3.UP, Color("a8e2ff"), 0.95 if night else 1.4, 1.25)
+	kit.lamp_row(c, Vector3(10.0, 0.03, 0.05), Vector3(x, Y + 0.12, 14.58), Vector3.UP, Color("a8e2ff"), 0.95 if night else 1.4, 1.25)
+	for k in 5:
+		VetKit.box(c, Vector3(0.03, 0.004, 8.4), Vector3(x - 4.0 + k * 2.0, Y + 0.003, 10.3), kit.paint("dark"))
+	for z in [8.2, 12.3]:
+		VetKit.box(c, Vector3(10.0, 0.004, 0.03), Vector3(x, Y + 0.003, z), kit.paint("dark"))
+	# A drain with its grating, and what the wind left against the kerb.
+	VetKit.box(c, Vector3(0.7, 0.012, 0.4), Vector3(x + rng.randf_range(-3, 3), Y + 0.006, 6.4), kit.paint("void"))
+	for k in 7:
+		VetKit.box(c, Vector3(rng.randf_range(0.1, 0.24), 0.003, rng.randf_range(0.1, 0.3)), Vector3(x + rng.randf_range(-5, 5), Y + 0.017, rng.randf_range(6.7, 14.0)), kit.paint("paper"), Vector3(0, rng.randf() * 180.0, 0))
+	VetKit.weld(c)
+
+
+## Behind the corner he comes from: the last of the houses, and the open place
+## the street runs out on, as far as the towers.
+static func _corner(up: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 35
+	_strip(up, -1, rng, true)
+	var kit := VetLobbyKit
+	var n := kit._node(up, "Place")
+	var x := FROM_X - 10.0
+	VetKit.box(n, Vector3(60.0, 0.2, 110.0), Vector3(x - 30.0, Y - 0.1, 10.0), kit.paint("paving"))
+	for i in 9:
+		VetKit.box(n, Vector3(0.05, 0.004, 110.0), Vector3(x - 2.0 - i * 4.0, Y + 0.003, 10.0), kit.paint("dark"))
+	for i in 15:
+		VetKit.box(n, Vector3(36.0, 0.004, 0.05), Vector3(x - 18.0, Y + 0.003, -18.0 + i * 4.0), kit.paint("dark"))
+	for z in [4.4, 16.1]:
+		VetKit.box(n, Vector3(0.2, 0.2, 3.0), Vector3(x - 0.1, Y - 0.04, z), kit.paint("pale"))
+	VetKit.weld(n)
+	for e in [[8.0, 86.0], [10.7, 93.0], [13.3, 88.0]]:
+		barrier(up, Vector3(x - 2.6, Y, e[0]), e[1])
+	for z in [3.0, 17.6]:
+		lamp_post(up, Vector3(x - 5.0, Y, z), rng, false)
+		VetKit.star(up, Vector3(x - 5.0, Y + 2.86, z), 1.1, Color("9fe0ff"), false)
 
 
 ## The two rows of houses, with their crystal and towers, and what shuts the
@@ -140,7 +172,11 @@ static func wall_bit_broken(up: Node3D, at: Vector3, seed: int) -> Node3D:
 	VetKit.box(n, Vector3(0.44, 0.24, 1.38), Vector3(0, 0.12, 0), stone)
 	for i in 22:
 		var k := rng.randf_range(0.1, 0.38)
-		VetLobbyKit.rock(n, Vector3(rng.randf_range(-0.95, 0.5), k * 0.32 + (0.2 if absf(i % 5 - 2) < 1 else 0.0), rng.randf_range(-0.75, 0.75)), Vector3(k * 1.2, k * 0.8, k), rng, stone if i % 3 else VetLobbyKit.paint("broken"))
+		var x := rng.randf_range(-0.95, 0.5)
+		var top := absf(i % 5 - 2) < 1 and absf(x) < 0.3
+		# (what lies about is small, and so is what lies on top: he runs over it)
+		k = minf(k, 0.22) if top else k * (1.0 if absf(x) < 0.32 else 0.4)
+		VetLobbyKit.rock(n, Vector3(x, k * 0.32 + (0.17 if top else 0.0), rng.randf_range(-0.75, 0.75)), Vector3(k * 1.2, k * 0.8, k), rng, stone if i % 3 else VetLobbyKit.paint("broken"))
 	VetKit.weld(n)
 	return n
 
@@ -174,26 +210,60 @@ static func skip(up: Node3D, at: Vector3, yaw := 0.0) -> Node3D:
 	return n
 
 
+## A wheel of the cart: the tyre, a steel rim and the cap of its hub.
+static func _wheel(n: Node3D, at: Vector3, tilt: float) -> void:
+	for ring in [[[[0, 0.03], [0.26, 0.03], [0.30, 0.0], [0.26, -0.03], [0, -0.03]], "rubber", 22], [[[0.15, 0.036], [0.20, 0.036], [0.20, -0.036], [0.15, -0.036], [0.15, 0.036]], "steel", 22], [[[0, 0.045], [0.05, 0.045], [0.06, 0.03], [0.06, -0.03], [0.05, -0.045], [0, -0.045]], "steel", 12]]:
+		S.lathe(n, ring[0], VetLobbyKit.paint(ring[1]), at, ring[2]).rotation_degrees.x = tilt
+
+
+## The lower half of the cart, `high` metres of it round the origin: a wooden box
+## in an iron frame, painted panels let into its sides.
+static func _chest(up: Node3D, xf: Transform3D, high: float) -> void:
+	var n := Node3D.new()
+	up.add_child(n)
+	n.transform = xf
+	var steel := VetLobbyKit.paint("steel")
+	var red := VetKit.worn(Color("7c3527"), 0.7, 0.75, 0.7, 0.0, 0.0)
+	VetKit.box(n, Vector3(1.7, high, 0.8), Vector3.ZERO, VetLobbyKit.paint("wood"))
+	for s in [-1.0, 1.0]:
+		for y in [-1.0, 1.0]:
+			VetKit.box(n, Vector3(1.72, 0.045, 0.02), Vector3(0, y * (high / 2.0 - 0.03), s * 0.408), steel)
+			VetKit.box(n, Vector3(0.02, 0.045, 0.82), Vector3(s * 0.858, y * (high / 2.0 - 0.03), 0), steel)
+		for i in 4:
+			VetKit.box(n, Vector3(0.045, high - 0.02, 0.018), Vector3(-0.8325 + i * 0.555, 0, s * 0.407), steel)
+		for i in 3:
+			VetKit.box(n, Vector3(0.44, high - 0.16, 0.012), Vector3(-0.555 + i * 0.555, 0, s * 0.402), red)
+		for z in [-0.385, 0.385]:
+			VetKit.box(n, Vector3(0.018, high - 0.02, 0.045), Vector3(s * 0.857, 0, z), steel)
+		VetKit.box(n, Vector3(0.012, high - 0.16, 0.62), Vector3(s * 0.852, 0, 0), red)
+
+
 ## The food cart, shut for the night: boards up, the awning rolled, a lock on it.
 static func cart(up: Node3D, at: Vector3, yaw: float) -> Node3D:
 	var n := VetLobbyKit._node(up, "Cart", at, yaw)
 	var kit := VetLobbyKit
 	var wood := kit.paint("wood")
 	var steel := kit.paint("steel")
-	VetKit.box(n, Vector3(1.7, 0.56, 0.8), Vector3(0, 0.70, 0), wood)
+	_chest(n, Transform3D(Basis.IDENTITY, Vector3(0, 0.70, 0)), 0.56)
 	VetKit.box(n, Vector3(1.8, 0.05, 0.9), Vector3(0, 1.0, 0), steel)
+	VetKit.box(n, Vector3(1.62, 0.72, 0.70), Vector3(0, 1.38, 0), kit.paint("void"))         # (no light comes through between the boards)
 	for i in 6:
 		VetKit.box(n, Vector3(0.275, 0.72, 0.05), Vector3(-0.70 + i * 0.28, 1.38, 0.38), VetKit.worn(Color("7a4a2c"), 0.7, 0.8, 0.6, 0.0, 0.0))
 		VetKit.box(n, Vector3(0.275, 0.72, 0.05), Vector3(-0.70 + i * 0.28, 1.38, -0.38), VetKit.worn(Color("7a4a2c"), 0.7, 0.8, 0.6, 0.0, 0.0))
 	for s in [-1.0, 1.0]:
 		VetKit.box(n, Vector3(0.05, 0.72, 0.76), Vector3(s * 0.84, 1.38, 0), wood)
+		for y in [1.10, 1.64]:            # (the battens that keep the boards together, and the bar's two staples)
+			VetKit.box(n, Vector3(1.64, 0.06, 0.02), Vector3(0, y, s * 0.412), wood)
+			VetKit.box(n, Vector3(0.02, 0.06, 0.72), Vector3(s * 0.872, y, 0), wood)
+		VetKit.box(n, Vector3(0.04, 0.06, 0.035), Vector3(s * 0.66, 1.3, 0.418), steel)
 		for z in [-0.38, 0.38]:
 			VetKit.rod(n, Vector3(s * 0.82, 0.95, z), Vector3(s * 0.82, 2.05, z), 0.018, steel)
 		for z in [-0.47, 0.47]:
-			var w := S.lathe(n, [[0, 0.03], [0.26, 0.03], [0.30, 0.0], [0.26, -0.03], [0, -0.03]], kit.paint("rubber"), Vector3(s * 0.55, 0.30, z), 22)
-			w.rotation_degrees.x = 90
-		VetKit.rod(n, Vector3(s * 0.7, 0.86, -0.42), Vector3(s * 0.7, 0.92, -0.95), 0.02, wood)
-	VetKit.rod(n, Vector3(-0.72, 0.92, -0.95), Vector3(0.72, 0.92, -0.95), 0.02, wood)
+			_wheel(n, Vector3(s * 0.55, 0.30, z), 90.0)
+		VetKit.rod(n, Vector3(s * 0.7, 0.88, -0.38), Vector3(s * 0.7, 0.90, -0.55), 0.02, wood)
+		VetKit.rod(n, Vector3(s * 0.55, 0.30, -0.44), Vector3(s * 0.55, 0.30, 0.44), 0.022, steel)
+		VetKit.box(n, Vector3(0.06, 0.14, 0.5), Vector3(s * 0.55, 0.36, 0), steel)
+	VetKit.rod(n, Vector3(-0.72, 0.90, -0.55), Vector3(0.72, 0.90, -0.55), 0.02, wood)
 	VetKit.box(n, Vector3(1.8, 0.04, 0.9), Vector3(0, 1.78, 0), steel)
 	VetKit.box(n, Vector3(1.9, 0.03, 1.0), Vector3(0, 2.06, 0), VetKit.worn(Color("a33d2e"), 0.7, 0.4, 0.9, 0.0, 0.0))
 	VetKit.rod(n, Vector3(-0.95, 2.0, 0.55), Vector3(0.95, 2.0, 0.55), 0.06, VetKit.worn(Color("d9cdb4"), 0.7, 0.4, 0.9, 0.0, 0.0))
@@ -208,15 +278,20 @@ static func cart_broken(up: Node3D, at: Vector3, yaw: float) -> Node3D:
 	var kit := VetLobbyKit
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
-	VetKit.box(n, Vector3(1.7, 0.5, 0.8), Vector3(0, 0.36, 0), kit.paint("wood"), Vector3(4, 5, 9))
-	VetKit.box(n, Vector3(1.8, 0.05, 0.9), Vector3(0.1, 0.6, 0.12), kit.paint("steel"), Vector3(14, 8, 11))
-	VetKit.box(n, Vector3(1.9, 0.03, 1.0), Vector3(-0.4, 0.42, -0.72), VetKit.worn(Color("a33d2e"), 0.7, 0.4, 0.9, 0.0, 0.0), Vector3(-42, 16, 6))
+	_chest(n, Transform3D(Basis.from_euler(Vector3(deg_to_rad(4.0), deg_to_rad(5.0), deg_to_rad(9.0))), Vector3(0, 0.36, 0)), 0.5)
+	VetKit.box(n, Vector3(1.8, 0.05, 0.9), Vector3(0.1, 0.665, 0.12), kit.paint("steel"), Vector3(6, 8, 11))
+	VetKit.box(n, Vector3(1.9, 0.03, 1.0), Vector3(-0.2, 0.47, -0.52), VetKit.worn(Color("a33d2e"), 0.7, 0.4, 0.9, 0.0, 0.0), Vector3(-60, 6, 6))
 	for i in 16:
-		VetKit.box(n, Vector3(0.24, 0.03, rng.randf_range(0.25, 0.75)), Vector3(rng.randf_range(-1.5, 1.5), 0.03 + 0.02 * (i % 4), rng.randf_range(-1.2, 1.2)), VetKit.worn(Color("7a4a2c"), 0.7, 0.8, 0.6, 0.0, 0.0), Vector3(rng.randf_range(-8, 8), rng.randf() * 180, rng.randf_range(-8, 8)))
-	for e in [[0.9, 0.3, 0.7, 84.0], [-1.0, 0.05, 0.6, 0.0], [0.6, 0.05, -1.0, 4.0]]:
-		var w := S.lathe(n, [[0, 0.03], [0.26, 0.03], [0.30, 0.0], [0.26, -0.03], [0, -0.03]], kit.paint("rubber"), Vector3(e[0], e[1], e[2]), 22)
-		w.rotation_degrees.x = e[3]
-	for i in 3:
-		S.lathe(n, [[0, 0.14], [0.17, 0.14], [0.17, 0.0], [0, 0]], VetKit.worn(Color("b08a54"), 0.3, 0.6, 0.8, 0.0, 0.0), Vector3(-0.4 + i * 0.6, 0.02, 1.0 - i * 0.3), 18)
+		var long := rng.randf_range(0.25, 0.75)
+		var x := rng.randf_range(-1.5, 1.5)
+		var z := rng.randf_range(-1.2, 1.2)
+		var lies := Vector3(rng.randf_range(-8, 8), rng.randf() * 180, rng.randf_range(-8, 8))
+		# (away from it they lie flat: he runs over them)
+		var far := absf(x) > 0.8 or absf(z) > 0.5
+		VetKit.box(n, Vector3(0.24, 0.018 if far else 0.03, long), Vector3(x, 0.009 + 0.004 * (i % 4) if far else 0.03 + 0.02 * (i % 4), z), VetKit.worn(Color("7a4a2c"), 0.7, 0.8, 0.6, 0.0, 0.0), Vector3(0.0, lies.y, 0.0) if far else lies)
+	for e in [[0.66, 0.3, 0.56, 80.0], [-0.84, 0.04, 0.64, 0.0], [0.5, 0.05, -0.56, 4.0]]:
+		_wheel(n, Vector3(e[0], e[1], e[2]), e[3])
+	for e in [[-0.36, 0.02, 0.64], [0.06, 0.02, 0.68], [-0.14, 0.162, 0.66]]:
+		S.lathe(n, [[0, 0.14], [0.17, 0.14], [0.17, 0.0], [0, 0]], VetKit.worn(Color("b08a54"), 0.3, 0.6, 0.8, 0.0, 0.0), Vector3(e[0], e[1], e[2]), 18)
 	VetKit.weld(n)
 	return n

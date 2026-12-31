@@ -27,8 +27,8 @@ const WALL_SECOND := Vector3(2.46, 0, 2.52)
 const YOU_AT := Vector3(1.22, 0, 0.92)
 ## Where the fight has them (VetLandingView puts a man half a metre nearer to
 ## what he's behind than the middle of his tile), and which way they are turned.
-const COVER_FIRST := [Vector3(3.5, 0, 5.87), 34.0]
-const COVER_SECOND := [Vector3(3.5, 0, 9.27), 146.0]
+const COVER_FIRST := [Vector3(3.80, 0, 5.90), 34.0]
+const COVER_SECOND := [Vector3(3.62, 0, 9.27), 146.0]
 
 # seconds
 const COMES := 0.15           # the second one is on his way
@@ -42,6 +42,8 @@ const FIRST_DOWN := 7.86
 const SECOND_GOES := 5.65
 const AT_YOU := 8.24          # what hits the frame by your head, a fifth of a second later
 const OVER := 8.48
+const CLIMBS := 1.5           # metres a second of the one on the stairs, ...
+const CLIP_GOES := 2.0        # ... and of the clip he walks in
 
 ## (no two of them move in step)
 const NOT_ALIKE := {"commando": 0.0, "b2a": 0.35, "b2b": 0.7}
@@ -157,6 +159,7 @@ func _droid(called: String, kind: String, from: Vector3, to: Vector3, when: floa
 	d.position = from
 	d.rotation.y = PI / 2 if to.x < 0.0 else -PI / 2
 	droids[called] = [d, from, to, when]
+	VetLandingBoots.on(d, _step)
 
 
 # ================================================================ every frame
@@ -193,6 +196,7 @@ func _mine_now() -> void:
 
 
 func _exit_tree() -> void:
+	super()
 	if _hands != null and is_instance_valid(_hands):
 		_hands.queue_free()
 
@@ -258,7 +262,7 @@ func _plan() -> void:
 		first.looks(12, 6)
 	if _once("flinch_b", 3.10):
 		second.flinch(0.8, 14, 0.24)
-		second.let_go("l", 0.3)
+		second.let_go("l", 0.46)
 	if _once("again", 3.65):
 		first.flinch(0.7, 10, 0.16)
 	if _once("both", 3.75):
@@ -268,7 +272,7 @@ func _plan() -> void:
 	if _once("first", FIRST_GOES):
 		first.looks(12, 0)
 		first.bow(9, 0.3)
-		first.dashes([Vector3(1.05, 0, 2.50), Vector3(1.44, 0, 3.24), Vector3(2.12, 0, 4.62), COVER_FIRST[0]], deg_to_rad(COVER_FIRST[1]), {"run": "drive", "pace": 4.9, "lean": 3.0, "fold": 4.0})
+		first.dashes([Vector3(0.94, 0, 2.40), Vector3(1.24, 0, 2.84), Vector3(1.35, 0, 3.46), Vector3(2.04, 0, 4.72), COVER_FIRST[0]], deg_to_rad(COVER_FIRST[1]), {"run": "drive", "pace": 4.9, "lean": 3.0, "fold": 4.0})
 	if _once("first_r", FIRST_GOES + 0.75):
 		done.emit("first_out")
 	if _once("first_in", FIRST_GOES + 1.35):
@@ -287,7 +291,7 @@ func _plan() -> void:
 		second.ready = 0.0
 		second.looks(16, 0)
 		second.bow(12, 0.3)
-		second.dashes([Vector3(1.72, 0, 2.58), Vector3(1.46, 0, 3.30), Vector3(1.86, 0, 4.7), Vector3(2.36, 0, 7.2), COVER_SECOND[0]], deg_to_rad(COVER_SECOND[1]), {"run": "steady", "pace": 5.2, "step": 1.05, "lean": 5.0})
+		second.dashes([Vector3(1.64, 0, 2.45), Vector3(1.36, 0, 2.90), Vector3(1.32, 0, 3.48), Vector3(1.80, 0, 4.9), Vector3(2.36, 0, 7.2), COVER_SECOND[0]], deg_to_rad(COVER_SECOND[1]), {"run": "steady", "pace": 5.2, "step": 1.05, "lean": 5.0})
 	if _once("second_r", SECOND_GOES + 0.85):
 		done.emit("second_out")
 	if _once("down", FIRST_DOWN):
@@ -326,7 +330,9 @@ func _fire() -> void:
 		m.kicks()
 		fx.muzzle(a, (to - a).normalized(), BOLT_US, 0.95)
 		Sfx.play_from("blaster_clone", self, a, LOUD, 0.05, 1.0, MOST)
-		fx.bolt(a, end[0], BOLT_US, end[1], 0.9)
+		var takes := fx.bolt(a, end[0], BOLT_US, "trunk" if end[1] == "cover" else end[1], 0.9)
+		if end[1] == "cover":
+			_burns(takes, end, BOLT_US, 0.38)
 
 
 func _bolt(who: String, at: Variant) -> void:
@@ -335,7 +341,8 @@ func _bolt(who: String, at: Variant) -> void:
 	var big := who.begins_with("b2")
 	var end := []
 	if at is Vector3:
-		end = [at, "ground" if (at as Vector3).y < 0.05 else "cover"]
+		# (the furniture is too round to hold a burn)
+		end = [at, "ground" if (at as Vector3).y < 0.05 else "trunk", Vector3.UP]
 		if at == SHOTS[1][2] or (at as Vector3).x < 4.5 and (at as Vector3).y > 1.7 and (at as Vector3).z > 4.0:
 			end = _lands(a, at)            # (that one only goes by there)
 	else:
@@ -347,8 +354,12 @@ func _bolt(who: String, at: Variant) -> void:
 	d.recoil()
 	fx.muzzle(a, way, BOLT_THEM, 1.15 if big else 0.95)
 	Sfx.play_from("blaster_b2" if big else "blaster_light", self, a, LOUD + 1.0, 0.06, 1.0, MOST)
-	var takes := fx.bolt(a, end[0], BOLT_THEM, end[1], 1.1 if big else 0.95)
-	if end[1] == "cover" and (end[0] as Vector3).x > 4.5:
+	var takes := fx.bolt(a, end[0], BOLT_THEM, "trunk" if end[1] == "cover" else end[1], 1.1 if big else 0.95)
+	if end[1] == "cover":
+		_burns(takes, end, BOLT_THEM, 0.42)
+	elif at is Vector3 and (at as Vector3).x < 0.9 and end[1] == "trunk":
+		_burns(takes, [Vector3(0.80, (at as Vector3).y, 3.23), "cover", Vector3.RIGHT], BOLT_THEM, 0.19)      # (on the frame's inner side)
+	if at is Vector3 and end[1] == "trunk" and (at as Vector3).x > 4.5:
 		var where: Vector3 = end[0]
 		_in(takes, func(): fx.puff(where, 5, Color(0.72, 0.68, 0.6, 0.55), 0.3, 0.5, 0.9))      # (what's in the furniture)
 	# How near to you did it go by, or end?
@@ -365,13 +376,16 @@ func _in(secs: float, what: Callable) -> void:
 	create_tween().tween_callback(what).set_delay(secs)
 
 
-## Where a bolt from `a` that goes by `by` ends: [there, what it hits].
+## Where a bolt from `a` that goes by `by` ends: [there, what it hits, which way that faces].
 func _lands(a: Vector3, by: Vector3) -> Array:
+	const V := Landing.V
 	var way := (by - a).normalized()
 	var best := 40.0
 	var what := "air"
-	# (the floor, the wall his door is in, the end by the stairs, the lift's end, the ceiling)
-	for p: Array in [[Vector3.UP, 0.0, "ground"], [Vector3.BACK, WALL, "cover"], [Vector3.RIGHT, -9.75, "cover"], [Vector3.LEFT, -27.6, "cover"], [Vector3.DOWN, -Landing.TOP, "cover"]]:
+	var out := Vector3.ZERO
+	var mid := Landing.AT
+	# (the floor, the wall his door is in, the end by the stairs, the lift's end, the window side, the ceiling)
+	for p: Array in [[Vector3.UP, 0.0, "ground"], [Vector3.BACK, WALL, "cover"], [Vector3.RIGHT, mid.x + V.ex(2), "cover"], [Vector3.LEFT, -mid.x - V.RIGHT, "cover"], [Vector3.FORWARD, -mid.z - V.FRONT, "cover"], [Vector3.DOWN, -Landing.TOP, "cover"]]:
 		var n: Vector3 = p[0]
 		var k := way.dot(n)
 		if k > -0.0001:
@@ -380,7 +394,38 @@ func _lands(a: Vector3, by: Vector3) -> Array:
 		if far > 0.3 and far < best:
 			best = far
 			what = p[2]
-	return [a + way * best, what]
+			out = n
+	var at := a + way * best
+	var l := at - mid
+	match out:
+		Vector3.BACK:
+			if absf(l.x + 9.35) < 0.5 and at.y < 2.16:
+				# (in at his door, and into what stands along the wall in there)
+				return [a + way * minf((-3.3 - a.x) / way.x if way.x < -0.05 else 40.0, -a.y / way.y if way.y < -0.01 else 40.0), "trunk", out]
+			for x: float in [-16.15, -9.35, 0.85, 14.45]:
+				if absf(l.x - x) < 0.8 and at.y < 2.45:
+					what = "trunk"             # (a door and its frame: no flat place for a burn)
+			if absf(at.y - 1.03) < 0.25:
+				at.y = 1.28 if at.y > 1.03 else 0.78      # (nor is the rail)
+		Vector3.RIGHT:
+			if l.z > V.ez(7) and (l.z < V.ez(10) or at.y > 0.95):
+				return [a + way * 40.0, "air", out]        # (down the stairs, or by them)
+		Vector3.LEFT:
+			if l.z > V.ez(7) and l.z < V.ez(9) and at.y < 2.4:
+				return [at + way * 2.6, "trunk", out]      # (into the lift)
+		Vector3.FORWARD:
+			for r: Rect2i in VetLanding.WINDOWS:
+				if l.x > V.ex(r.position.x) and l.x < V.ex(r.end.x) and at.y > 0.95:
+					return [a + way * 40.0, "air", out]
+	return [at, what, out]
+
+
+## Its burn lies flat on what it hit.
+func _burns(takes: float, end: Array, col: Color, size: float) -> void:
+	var n: Vector3 = end[2]
+	var low: bool = (end[0] as Vector3).y < 1.0 and n in [Vector3.BACK, Vector3.RIGHT]      # (the wall is thicker down there)
+	var at: Vector3 = end[0] - n * (-0.02 if low else 0.015)
+	_in(takes, func(): fx.mark(at, n, size, col))
 
 
 # ================================================================ you
@@ -468,13 +513,22 @@ func _them(delta: float) -> void:
 			d.drive("idle_aiming" if t > PRESS - 1.2 + float(NOT_ALIKE[called]) else "idle", 1.0 - float(NOT_ALIKE[called]) * 0.4, 0.3)
 		else:
 			var far := from.distance_to(to)
-			var gone := clampf(far - (there - t) * 1.25, 0.0, far)
+			# (he slows down over his last half second)
+			var left := maxf(there - t, 0.0)
+			var gone := clampf(far - CLIMBS * (left - 0.25 if left > 0.5 else left * left), 0.0, far)
+			var was := d.position.x
 			d.position = from + (to - from).normalized() * gone
-			# (up the last of the stairs)
-			d.position.y = minf(0.0, (d.position.x + 9.75) * 0.53)
+			# (up the last of the stairs: his boots find the steps, VetLandingBoots)
+			d.position.y = minf(0.0, (d.position.x - Landing.AT.x - Landing.V.LEFT) * Landing.V.FALL)
 			if t < there:
-				d.drive("walk_forward", 0.62, 0.3)
+				d.drive("walk_forward", clampf(absf(d.position.x - was) / delta / CLIP_GOES, 0.35, 1.0), 0.3)
 				way = PI / 2
 			else:
 				d.drive("idle_aiming", 1.0, 0.25)
 		d.rotation.y = rotate_toward(d.rotation.y, way, 2.6 * delta)
+
+
+## The floor out there under a boot: on the stairs that is one step or the next.
+func _step(at: Vector3) -> float:
+	var x := at.x - Landing.AT.x - Landing.V.LEFT
+	return 0.0 if x >= 0.0 else -(floorf(-x / 0.34) + 0.5) * 0.18

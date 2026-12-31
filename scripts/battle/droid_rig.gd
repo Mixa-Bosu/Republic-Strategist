@@ -12,6 +12,7 @@ var state := IDLE
 var _parts := {}
 var _t := randf() * 10.0
 var _recoil := 0.0
+var _pushed := 0.0               # how much of that his whole body has given way to
 var _aim_blend := 0.0
 var _run_blend := 0.0
 
@@ -297,6 +298,16 @@ func drive(clip: String, speed := 1.0, blend := 0.2) -> void:
 	_drive = clip if clip == "" or (_player != null and _player.has_animation(clip)) else ""
 	_drive_speed = speed
 	_drive_blend = blend
+
+
+## The same, and he goes into it `at` so far (seconds).
+func drive_from(clip: String, at: float, speed := 1.0, blend := 0.2) -> void:
+	drive(clip, speed, blend)
+	if _drive == "" or _player == null or _dying or String(_player.current_animation) == _drive:
+		return
+	_player.speed_scale = speed
+	_play_state(blend)
+	_player.seek(at, true)
 
 
 ## No blaster: he stands and walks with his hands folded (the clones' clips,
@@ -641,7 +652,8 @@ func _process(delta: float) -> void:
 			elif state != _clip_state or String(_player.current_animation) != String(CLIP_FOR.get(state, "idle")):
 				_player.speed_scale = 1.0
 				_play_state(0.22)
-		_model.position.z = _model_z - _recoil * 0.05     # the shot kicks it back a touch
+		_pushed = lerpf(_pushed, _recoil, 1.0 - exp(-24.0 * delta))
+		_model.position.z = _model_z - _pushed * 0.05     # the shot kicks it back a touch
 		return
 	_aim_blend = move_toward(_aim_blend, 1.0 if state == AIM else 0.0, delta * 5.0)
 	_run_blend = move_toward(_run_blend, 1.0 if state == RUN else 0.0, delta * 6.0)

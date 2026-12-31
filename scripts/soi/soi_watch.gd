@@ -63,6 +63,7 @@ var dull := 1.0                  ## how much longer it takes to make him out (1:
 var alone := false               ## nobody wakes it
 var tag := ""
 var held := false                ## somebody has a hand at its neck: it does nothing any more
+var plants := false: set = _set_plants    ## its feet stay where it puts them, and it turns on the spot in steps of its own (Boots)
 
 var _way: Array = []             # [{at, wait, look}]
 var _loop := true
@@ -109,6 +110,12 @@ func round_of(points: Array, loop := true, from := 0) -> SoiWatch:
 		yaw = atan2(d.x, d.z)
 	_place()
 	return self
+
+
+func _set_plants(on: bool) -> void:
+	plants = on and rig != null and rig.body != null
+	if rig != null and rig.body != null:
+		rig.body.battles = on
 
 
 ## The light it carries: a beam you can see in the snow, and what it falls on.
@@ -566,7 +573,7 @@ func _pose(dt: float) -> void:
 	elif state == SEEN:
 		rig.state = DroidRig.AIM
 		rig.drive("", 1.0, 0.25)
-	elif speed > 0.12 or turning > 0.5 and state != OFF:
+	elif speed > 0.12 or turning > 0.5 and state != OFF and not plants:
 		rig.state = DroidRig.IDLE
 		rig.drive("walk_forward", clampf(maxf(speed, turning * 0.32) / 1.55, 0.4, 1.4), 0.25)
 	else:

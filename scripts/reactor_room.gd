@@ -308,6 +308,6 @@ static func _door(deck: Node3D, root: Node3D, back: float, info: Dictionary) -> 
 	# Modelled leaves and casing, its name on a lit board.
 	var at := Vector3(DOOR_X, 0, back + 0.11)
 	var leaves := ShipKit.door(deck, root, "Reactor", at, DOOR_W, Color("6f7780"), Color("7d8288"), GLOW, 1 | 1 << (LAYER - 1))
-	ShipKit.board(deck, "Board12", "REACTOR", Vector3(DOOR_X, DOOR_H + 0.44, back - 0.3), 0.0, Color("ffc85a"), 1.55)
-	ShipKit.control(deck, Vector3(DOOR_X + DOOR_W / 2.0 + 0.55, 1.35, back - 0.27), 0.0, Color("8793a1"), GLOW, 0, 5.0)
+	ShipKit.board(deck, "Board12", "REACTOR", Vector3(DOOR_X, DOOR_H + 0.44, back - 0.225), 0.0, Color("ffc85a"), 1.55)
+	ShipKit.control(deck, Vector3(DOOR_X + DOOR_W / 2.0 + 0.55, 1.35, back - 0.19), 0.0, Color("8793a1"), GLOW, 0, 5.0)
 	info.engine_door = {"leaves": leaves, "at": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, Vector3(DOOR_X, 0, back))).origin}

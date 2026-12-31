@@ -84,7 +84,7 @@ func _slump() -> void:
 		var knee := (b * Vector3((0.36 if s == "l" else 0.26) * way, -0.035, 1.0)).normalized()
 		_point(s + "_thigh", s + "_calf", knee)
 		var k := r.bone_pos(s + "_calf")
-		var foot := k + b * Vector3(0.05 * way, -0.375, 0.02 if s == "l" else -0.06)
+		var foot := k + b * Vector3(0.05 * way, -0.375, -0.115 if s == "l" else -0.112)
 		foot.y = me.origin.y - UP + 0.094 if absf(b.y.y - 1.0) < 0.0001 else foot.y
 		_point(s + "_calf", s + "_foot", (foot - k).normalized())
 		if hip == Vector3.INF:

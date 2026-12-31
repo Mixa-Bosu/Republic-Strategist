@@ -304,7 +304,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	var sq := QuadMesh.new()
 	sq.size = Vector2(1.6, 0.9)
 	scr.mesh = sq
-	scr.position = CONSOLE_AT + Vector3(0, 2.1, 0.4)      # (in front of the wall's plates)
+	scr.position = CONSOLE_AT + Vector3(0, 2.1, 0.45)      # (its back on the wall's plates)
 	scr.rotation.y = PI
 	scr.material_override = RoomScreens.screen_material(1, RoomDressing.BLUE, 21.0, 1.6)
 	root.add_child(scr)
@@ -338,9 +338,9 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	for sx in [-1.0, 1.0]:
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(sx * (HG_HALF_W + 0.1), 0, mid_z)), Vector3(1.5, 0, depth + 0.4))
 	ShipKit.casing(root, null, "Cab", Vector3(lx, 0, HG_BACK - 0.15), 0.0, Color("7d8997"), Color.WHITE, RoomDressing.ORANGE)
-	ShipKit.board(root, "Board12", "LIFT", Vector3(lx, door_h + 0.44, HG_BACK - 0.3), 0.0, Color("ffc85a"), 1.55)
+	ShipKit.board(root, "Board12", "LIFT", Vector3(lx, door_h + 0.44, HG_BACK - 0.225), 0.0, Color("ffc85a"), 1.55)
 	var leaves := ShipKit.leaves(root, "Cab", Vector3(lx, 0, HG_BACK - 0.06), door_w, Color("6f7986"), RoomDressing.ORANGE, 1)
-	var panel_at := Vector3(lx - (door_w / 2.0 + 0.5), 1.3, HG_BACK - 0.27)
+	var panel_at := Vector3(lx - (door_w / 2.0 + 0.5), 1.3, HG_BACK - 0.19)
 	var pips := _call_panel(root, panel_at, true)
 	var car_at := Vector3(lx, 0, HG_BACK + 0.15 + 0.95)
 	RoomDressing.lift_car(root, car_at, door_w + 0.3, door_h + 0.2, 1.8)
@@ -435,15 +435,20 @@ static func shuttle_of(info: Dictionary) -> Node3D:
 		AttackShuttle.wings(ship, 1.0)
 		AttackShuttle.hatch(ship, 1.0)
 		AttackShuttle.legs(ship, 1.0)
-		# (her belly and the two engines are 0.4 m off the deck, only her feet are on it)
-		var under := [[Vector3(0, 0, 1.5), Vector2(11.2, 14.4), 0.42, 1.8], [Vector3(0, 0, -8.6), Vector2(3.4, 4.0), 0.4, 1.4]]
-		for sx: float in [-1.0, 1.0]:
-			under.append([Vector3(sx * 4.8, 0, 1.7), Vector2(1.8, 14.0), 0.58, 0.85])
-			for z in [-1.4, 5.9]:
-				under.append([Vector3(sx * 2.55, 0, z), Vector2(0.8, 1.3), 0.6, 0.18])
-		_craft_shade(ship, under)
+		shuttle_shade(ship)
 		info["shuttle"] = ship
 	return ship
+
+
+## What the attack shuttle has under her as she stands: her belly and the two
+## engines are 0.4 m off the deck, only her feet are on it.
+static func shuttle_shade(craft: Node3D) -> void:
+	var under := [[Vector3(0, 0, 1.5), Vector2(11.2, 14.4), 0.42, 1.8], [Vector3(0, 0, -8.6), Vector2(3.4, 4.0), 0.4, 1.4]]
+	for sx: float in [-1.0, 1.0]:
+		under.append([Vector3(sx * 4.8, 0, 1.7), Vector2(1.8, 14.0), 0.58, 0.85])
+		for z in [-1.4, 5.9]:
+			under.append([Vector3(sx * 2.55, 0, z), Vector2(0.8, 1.3), 0.6, 0.18])
+	_craft_shade(craft, under)
 
 
 ## The soft dark on the deck under a craft: hers, so it is there when she is.
@@ -521,7 +526,7 @@ static func arms_rack(root: Node3D) -> Array:
 	var board := Models.mat(Color("4a586c"), 0.35, 0.55)
 	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
 	# (in its own space the board's face is at z 0 and the wall behind at 0.28)
-	RoomDressing._box(pivot, Vector3(3.56, 2.5, 0.26), Vector3(0, 1.4, 0.15), dark)
+	RoomDressing._box(pivot, Vector3(3.50, 2.5, 0.26), Vector3(0, 1.4, 0.15), dark)      # (its ends inside the side posts)
 	RoomDressing._box(pivot, Vector3(3.36, 2.0, 0.02), Vector3(0, 1.45, 0.01), board)
 	RoomDressing._box(pivot, Vector3(3.56, 0.08, 0.36), Vector3(0, 2.66, 0.1), trim)
 	RoomDressing._box(pivot, Vector3(3.56, 0.08, 0.34), Vector3(0, 0.14, 0.11), trim)
@@ -589,7 +594,7 @@ static func _teams_terminal(root: Node3D, info: Dictionary) -> void:
 	pad.add_child(men)
 	info.team_pad = men
 	RoomScreens.glass(root, 1.9, 0.95, TEAMS_AT + Vector3(0, 1.95, 0.62), 1, 33.0)
-	var board := ShipKit.board(root, "Board12", "SQUAD MANAGEMENT", TEAMS_AT + Vector3(0, 2.86, 0.72), 0.0, Color("ffc85a"), 1.3)
+	var board := ShipKit.board(root, "Board12", "SQUAD MANAGEMENT", TEAMS_AT + Vector3(0, 2.86, 0.765), 0.0, Color("ffc85a"), 1.3)
 	board.scale.x *= 1.4               # (a long name: a wider board, with its letters kept in shape)
 	board.get_child(-1).scale.x /= 1.4
 	ShipKit.lamp(root, TEAMS_AT + Vector3(0, 1.7, -0.1), RoomDressing.BLUE, 1.1, 3.2, false)

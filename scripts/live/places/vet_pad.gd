@@ -32,8 +32,10 @@ const LIFT_SECS := 10.0
 const SLUMP_SECS := 3.4
 const AMBIENT := 0.82
 const SHOOTER := Vector3(13.0, 24.0, -92.0)
-const GAP := Vector3(-0.07, VetCockpitKit.FLOOR, -6.84)       # where he stands behind the seats
-const BOOK_ON_SEAT := Vector3(-0.47, 3.985, -7.42)
+const GAP := Vector3(0.03, VetCockpitKit.FLOOR, -6.88)       # where he stands behind the seats
+const BOOK_ON_SEAT := Vector3(-0.355, 4.078, -7.372)        # stood in the corner of it, leaning on its back
+const GRIP := Vector3(0.285, 4.668, -7.205)        # the top of your seat's back, where a hand holds on
+const ELBOW_BACK := Vector3(-0.22, -0.2, -1.0)     # ... and his elbow behind him, not out over that seat
 const BOOK_AWAY := Vector3(0.02, 4.185, -7.50)
 const BUTTON := Vector3(0.765, 2.33, -8.93)
 const LEANS := Vector2(-0.33, -7.28)       # where he stops, his hand on the wall
@@ -77,7 +79,8 @@ var _book: Node3D
 var _seat: PilotSeat
 var _from := {}                      # how he stood before he climbed into his seat
 var _u := 0.0                        # ... and how far he is
-var _belt: Array = []
+var _belt: MultiMeshInstance3D
+var _buckle: MeshInstance3D
 var _belt_t := -1.0
 var _power := 0.4
 var _high := false                   # you're on her flight deck, or nearly
@@ -103,11 +106,15 @@ func build(_args: Array) -> void:
 	town.finish()
 	light = town.root
 	VetPortKit.city(_world, 1140, Vector2(12, -70), 235.0, VetPortTown.clear())
+	_low_roofs()
 	_sky = VetPortKit.sky(_world, Vector3(-0.35, 0, -1).normalized(), 0.12)
 	VetPortKit.motes(self, 300)
 	VetPortKit.traffic(_world, [[Vector3(-160, 42, -70), Vector3(170, 50, -84), 3], [Vector3(60, 64, 120), Vector3(38, 58, -300), 3]])
 	_weather()
 	VetPortKit.airy(self, env, _sky, [Vector3(0.024, 0.070, 0.185), Vector3(0.010, 0.030, 0.095), Vector3(0.003, 0.0085, 0.030)])
+	_keeps_paint()
+	_roofs_out()
+	_lies_mist()
 	cab = VetCockpitKit.make(self)
 	ship = cab.hull()
 	AttackShuttle.legs(ship, 1.0)
@@ -143,6 +150,130 @@ func _exit_tree() -> void:
 			(p as Node).queue_free()
 
 
+# ================================================================ the port goes, she stays
+
+## The windows, the dirt and the puddles of the port are painted on by where they
+## are in the world, and its air by which way you look. Here the world moves and
+## she doesn't, so everything out there has a paint of its own that knows how far
+## it has gone (`still`): else the lit windows would slide up the towers as she
+## lifts. From above, the feet of the towers stand in the mist (what is under it
+## gets the mist's own, _lies_mist; `mist_top`: how high it reaches up a wall).
+var _paints: Array[ShaderMaterial] = []
+
+func _keeps_paint() -> void:
+	var own := {}
+	var at := RegEx.create_from_string("\\b(wp|p|wpos) = \\(MODEL_MATRIX \\* vec4\\(VERTEX, 1\\.0\\)\\)\\.xyz")
+	for n: GeometryInstance3D in _world.find_children("*", "GeometryInstance3D", true, false):
+		if n.material_override != null:
+			n.material_override = _kept(n.material_override, own, at)
+		elif n is MeshInstance3D and n.mesh != null:
+			for i in n.mesh.get_surface_count():
+				var m: Material = n.get_active_material(i)
+				var o := _kept(m, own, at)
+				if o != m:
+					n.set_surface_override_material(i, o)
+		elif n is MultiMeshInstance3D and n.multimesh != null and n.multimesh.mesh != null and n.multimesh.mesh.get_surface_count() == 1:
+			var m: Material = n.multimesh.mesh.surface_get_material(0)
+			var o := _kept(m, own, at)
+			if o != m:
+				n.material_override = o
+
+
+## The mist itself, over the streets all round the port: thicker the higher you are.
+const MIST := "shader_type spatial; render_mode blend_mix, unshaded, depth_draw_never, shadows_disabled;" + VetPortKit.AIR + "
+uniform sampler2D noise : filter_linear_mipmap, repeat_enable; uniform mat4 still = mat4(1.0);
+varying vec3 off; varying vec2 p;
+void vertex() { p = VERTEX.xz; off = mat3(still) * ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD); }
+void fragment() {
+	vec2 q = max(abs(p - vec2(0.0, -40.0)) - vec2(22.0, 66.0), 0.0);
+	float n = texture(noise, p * 0.0031 + TIME * 0.0012).r * 0.6 + texture(noise, p * 0.0103 - TIME * 0.002).r * 0.4;
+	float thin = smoothstep(0.40, 0.66, n);
+	// (the lamps of the streets under it shine through, where it's thin most of all)
+	vec2 g = (abs(fract((p + vec2(3.0, 11.0)) / vec2(47.0, 39.0)) - 0.5)) * vec2(47.0, 39.0);
+	vec2 k = (fract(p.yx / 13.0) - 0.5) * 13.0; vec2 run = sin(p.yx * 0.045 + TIME * vec2(0.5, -0.4) + floor((p + vec2(3.0, 11.0)) / vec2(47.0, 39.0)) * 2.4);
+	float on = exp(-g.x * g.x / 26.0) * (0.45 + 0.55 * exp(-k.x * k.x / 7.0)) + exp(-g.y * g.y / 26.0) * (0.45 + 0.55 * exp(-k.y * k.y / 7.0));
+	on += 0.5 * (exp(-g.x * g.x / 9.0) * smoothstep(0.7, 1.0, run.x) + exp(-g.y * g.y / 9.0) * smoothstep(0.7, 1.0, run.y));
+	vec3 lamps = vec3(1.0, 0.56, 0.26) * on * (0.030 + 0.085 * thin) * exp(-length(off) * 0.009);
+	// (as the sky and the towers get it)
+	ALBEDO = vec3(0.0); FOG = vec4(air(normalize(off)) * (1.0 - 0.42 * thin) + lamps, 1.0);
+	ALPHA = smoothstep(5.5, 19.0, (still * vec4(CAMERA_POSITION_WORLD, 1.0)).y) * smoothstep(1.0, 13.0, length(q)) * (1.0 - exp(-length(off) * 0.035)) * 0.98;
+}"
+
+func _lies_mist() -> void:
+	var m := MeshInstance3D.new()
+	var flat := PlaneMesh.new()
+	flat.size = Vector2.ONE * 3400.0
+	m.mesh = flat
+	m.position.y = 1.6
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var paint := CineKit.shader_mat(MIST)
+	paint.render_priority = -20
+	for k in ["low", "mid", "high", "glow", "west", "noise"]:
+		paint.set_shader_parameter(k, _sky.get_shader_parameter(k))
+	m.material_override = paint
+	_paints.append(paint)
+	_world.add_child(m)
+
+
+## Low houses where no tower stands (VetPortTown.CROSSING): from above there
+## would be nothing but mist on both sides of the port.
+var _roofs: Array[MeshInstance3D] = []
+
+func _low_roofs() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 418
+	var keep := VetPortTown.clear().filter(func(k: Rect2) -> bool: return k.size.x < 60.0)
+	var heaps := {}
+	for ix in range(-13, 14):
+		for iz in range(-11, 6):
+			var p := Vector2(ix * 11.5, iz * 11.5 - 14.0) + Vector2(rng.randf_range(-2.6, 2.6), rng.randf_range(-2.6, 2.6))
+			var r := rng.randf_range(3.8, 6.4)
+			var h := rng.randf_range(6.0, 12.5)
+			var sides := 5 + rng.randi() % 3
+			if keep.any(func(k: Rect2) -> bool: return k.grow(r * 1.16 + 3.0).has_point(p)):
+				continue
+			var key := Vector2i(floori(p.x / 75.0), floori(p.y / 75.0))
+			if not heaps.has(key):
+				heaps[key] = VetPortPile.new()
+			(heaps[key] as VetPortPile).tower(rng, Vector3(p.x, 0, p.y), r, h, sides, 0.04)
+	for key in heaps:
+		_roofs.append((heaps[key] as VetPortPile).commit(_world, VetPortKit.city_mat(1.0), false, "Roofs"))
+
+
+## They are lower than the towers' feet are deep in it: their roofs stand out of it.
+func _roofs_out() -> void:
+	var paint := _roofs[0].material_override.duplicate() as ShaderMaterial
+	paint.set_shader_parameter("mist_top", 13.0)
+	_paints.append(paint)
+	for r in _roofs:
+		r.material_override = paint
+
+
+func _kept(m: Material, own: Dictionary, at: RegEx) -> Material:
+	if not m is ShaderMaterial or m.shader == null:
+		return m
+	if own.has(m):
+		return own[m]
+	own[m] = m
+	var code: String = m.shader.code
+	var to := at.sub(code, "$1 = (still * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz", true) \
+		.replace("off = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD", "off = mat3(still) * ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD)")
+	if to == code:
+		return m
+	to = to.replace("mat3(MODEL_MATRIX) * NORMAL", "mat3(still) * mat3(MODEL_MATRIX) * NORMAL") \
+		.replace("wp - CAMERA_POSITION_WORLD", "wp - (still * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz") \
+		.replace("CAMERA_POSITION_WORLD - p", "(still * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz - p") \
+		.replace("VIEW_MATRIX * vec4(N, 0.0)", "VIEW_MATRIX * vec4(transpose(mat3(still)) * N, 0.0)") \
+		.replace("1.0 - exp(-length(off) * thick)", "max(1.0 - exp(-length(off) * thick), step(1.6, p.y) * (1.0 - smoothstep(1.0, mist_top, p.y)) * smoothstep(1.0, 13.0, length(max(abs(p.xz - vec2(0.0, -40.0)) - vec2(22.0, 66.0), 0.0))) * (1.0 - exp(-length(off) * 0.035)) * smoothstep(5.5, 19.0, (still * vec4(CAMERA_POSITION_WORLD, 1.0)).y))")
+	var i := to.find("void vertex()")
+	var o := m.duplicate() as ShaderMaterial
+	o.shader = CineKit.shader(to.insert(i, "uniform mat4 still = mat4(1.0); uniform float mist_top = 34.0;\n"))
+	o.set_shader_parameter("still", Transform3D.IDENTITY)
+	own[m] = o
+	_paints.append(o)
+	return o
+
+
 # ================================================================ the night
 
 func _weather() -> void:
@@ -174,10 +305,11 @@ func _weather() -> void:
 
 
 func _ship_lamps() -> void:
-	# (red by the ramp because it's down, and hardly anything further in)
-	for e in [[Vector3(0.0, 2.55, -8.85), Color("ff4a22"), 0.85, 2.6], [Vector3(0.45, 2.2, -5.8), Color("ffb478"), 0.9, 4.0]]:
+	# (red by the ramp because it's down, and hardly anything further in; up
+	# under the ceiling, or whoever walks in has a lamp in his helmet)
+	for e in [[Vector3(0.0, 2.95, -9.12), Color("ff4a22"), 0.95, 2.9], [Vector3(0.45, 2.2, -5.8), Color("ffb478"), 0.9, 4.0]]:
 		_bay_lamp = VetPortKit.light(ship, e[0], e[1], e[2], e[3], false, 30)
-	var out := VetPortKit.beam(ship, Vector3(0, 2.75, -8.6), Vector3(0, 0, -12.6), Color("ffb48a"), 1.15, 46, 9.0, true, 40)
+	var out := VetPortKit.beam(ship, Vector3(0, 3.0, -8.75), Vector3(0, 0, -12.6), Color("ffb48a"), 1.15, 46, 9.0, true, 40)
 	out.light_specular = 0.3
 	AttackShuttle.hatch_button(ship, 0.0, 1.0)
 
@@ -265,7 +397,7 @@ func _marks() -> void:
 
 
 func _people() -> void:
-	var p := person("pilot", "pilot", {"flour": 0.25})
+	var p := person("pilot", "pilot", {"flour": 0.25, "bare": true})
 	p.play_anim("gest/idle_neutral", 0.0)
 	var m := person("mate", "mate", {"flour": 0.5, "pack": true, "hoses": true})
 	m.play_anim("gest/idle_neutral", 0.0)
@@ -276,10 +408,15 @@ func _people() -> void:
 		c.pace = e[3]
 		c.careful = true
 		crew[e[0]] = c
+	# (you, once you sit: your legs, and your hands in your lap)
+	cab.sit_you()
+	cab.your_lap()
+	cab.yours.rig.visible = false
+	(crew.pilot as VetFieldsMan).over = _bent_over
 	VetPortAfter.on(p, _pilot_does)
 	VetPortAfter.on(m, _mate_stays)
 	_blots = VetPortKit.blots(self, 2)
-	# His book lies on his seat, shut.
+	# His book stands on his seat, shut.
 	_book = Node3D.new()
 	_book.name = "Book"
 	cab.add_child(_book)
@@ -291,31 +428,32 @@ func _people() -> void:
 	s.box(Vector3(0.012, 0.002, 0.050), Vector3(0.03, -0.002, 0.112), VetPortKit.paint("a83a28", 0.8, 0.0), Vector3.ZERO, 0.0)
 	s.commit(_book, VetPortKit.own(0.1), true, "Cover")
 	VetKit.words(_book, "HOW TO FLY\nAND MOSTLY LAND", Vector3(0.002, 0.0176, 0), 0, 0.00036, Color("e8dcb8"), 48, 0.8).rotation_degrees = Vector3(-90, 0, 0)
-	_book.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(14)), BOOK_ON_SEAT)
+	_book.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-78.0)), BOOK_ON_SEAT)
 	# What the shot leaves on him: a black star in his plate, still glowing.
 	_wound = Node3D.new()
 	add_child(_wound)
 	_wound.visible = false
 	var q := MeshInstance3D.new()
-	var plane := QuadMesh.new()
-	plane.size = Vector2(0.17, 0.17)
-	q.mesh = plane
+	q.mesh = _wrapped()
 	q.material_override = CineKit.shader_mat("shader_type spatial; render_mode blend_mix, unshaded, cull_disabled, depth_draw_never, shadows_disabled; uniform float hot = 1.0; float h(float x) { return fract(sin(x * 91.7) * 4375.5); } void fragment() { vec2 p = UV * 2.0 - 1.0; float r = length(p); float a = atan(p.y, p.x) / TAU + 0.5; float i = floor(a * 11.0); float ray = mix(0.45, 1.0, mix(h(i), h(mod(i + 1.0, 11.0)), fract(a * 11.0))); float d = smoothstep(ray, ray * 0.25, r); float core = smoothstep(0.26, 0.05, r); ALBEDO = mix(vec3(0.012), vec3(1.0, 0.30, 0.06) * 2.6, core * hot); ALPHA = clamp(d * 0.96, 0.0, 1.0); }")
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_wound.add_child(q)
 	_wound.set_meta("mat", q.material_override)
-	for i in 4:
-		var strap := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = Vector3(0.042, 0.007, 1.0)
-		strap.mesh = b
-		var sm := StandardMaterial3D.new()
-		sm.albedo_color = Color("b08a2e")
-		sm.roughness = 0.9
-		strap.material_override = sm
-		strap.visible = false
-		cab.add_child(strap)
-		_belt.append(strap)
+	var b := BoxMesh.new()
+	b.size = Vector3(0.042, 0.007, 1.0)
+	b.material = CineKit.shader_mat(WEBBING, {"col": Color("b08a2e"), "weave": load("res://assets/models/poncho_weave.png")})
+	_belt = MultiMeshInstance3D.new()
+	_belt.multimesh = MultiMesh.new()
+	_belt.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_belt.multimesh.mesh = b
+	_belt.multimesh.instance_count = 2 * (STRAP.size() - 1)
+	_belt.custom_aabb = AABB(Vector3(-1.2, 3.4, -8.6), Vector3(1.2, 1.7, 1.7))
+	_belt.visible = false
+	cab.add_child(_belt)
+	_buckle = VetKit.box(cab, Vector3(0.096, 0.046, 0.014), Vector3.ZERO, VetKit.worn(Color("5a5e60"), 0.3, 0.5, 0.45, 0.6, 0.0))
+	_buckle.visible = false
+	for n: GeometryInstance3D in [_belt, _buckle]:
+		n.layers = 2 | ShuttleCockpit.CABIN | ShuttleCockpit.SPILLED      # (under her roof, as he is)
 
 
 # ================================================================ every frame
@@ -349,13 +487,13 @@ func _under_roof(eye: Vector3) -> void:
 		for l: Light3D in _world.find_children("*", "Light3D", true, false):
 			l.light_cull_mask = 0xFFFFD if on else 0xFFFFF
 		for m: GeometryInstance3D in ship.find_children("*", "GeometryInstance3D", true, false):
-			m.layers = 2 if on else 1
-	for r: Node3D in [men.pilot, men.mate]:
+			m.layers = m.layers & ~3 | (2 if on else 1)
+	for r: Node3D in [men.pilot, men.mate, cab.yours.rig]:
 		var under := on and r.position.z > -9.6 and r.position.y > 0.9
 		if r.get_meta("under", false) != under:
 			r.set_meta("under", under)
 			for m: GeometryInstance3D in r.find_children("*", "GeometryInstance3D", true, false):
-				m.layers = 2 if under else 1
+				m.layers = m.layers & ~3 | (2 if under else 1)
 
 
 func tick(delta: float) -> void:
@@ -476,25 +614,25 @@ func _do(what: String) -> void:
 			m.go([Vector2(0.12, -9.4), Vector2(-0.10, -8.3), LEANS], 0.20)
 		"leans":
 			var m := _lead("pilot")
-			m.play("rescue/winded", 0.5, 0.0, 0.8)
+			m.bow(14.0, 0.8)
 			m.hand("r", func() -> Array: return [Vector3(-0.738, 2.36, -6.98), Vector3(0, 0.88, 0.47), Vector3(-1, 0, 0), Vector3(-0.5, -0.8, -0.35), 0.12], 0.5, Vector3(0.05, 0.05, 0))
 			_door_to = 1.0
 			Sfx.play_at("door_open", way, -6.0)
 		"goes":
 			var m := _lead("pilot")
 			m.let_go("r", 0.6)
+			m.bow(0.0, 0.8)
 			m.go(VetShuttleWay.WAY.slice(2, 10) + [Vector2(-0.02, -5.6), Vector2(GAP.x, GAP.z)], PI)
 		"holds":
 			var m := _lead("pilot")
-			m.hand("r", func() -> Array: return [cab.global_transform * Vector3(0.27, 4.62, -7.18), Vector3(0.1, 0.35, -0.94), Vector3(0, -1, 0.1), Vector3(-1, -0.5, -0.25), 0.45], 0.7)
+			m.hand("r", func() -> Array: return [cab.global_transform * GRIP, Vector3(0.1, 0.17, -0.98), Vector3(0, -0.985, -0.17), Vector3(-1, -0.5, -0.25), 0.5], 0.7)
 			m.bow(12.0, 0.8)
 		"book":
+			# (his right hand stays where it holds on till he sits: _reads_no_book, _into_seat)
 			_led.erase("pilot")
-			(crew.pilot as VetFieldsMan).let_go("r", 0.05)
-			(crew.pilot as VetFieldsMan).bow(0.0, 0.5)
-			r.position = GAP
-			r.rotation = Vector3(0, PI, 0)
-			r.play_anim("gest/idle_neutral", 0.4)
+			(crew.pilot as VetFieldsMan).bow(0.0, 0.7)
+			if r.anim != "gest/idle_neutral":
+				r.play_anim("gest/idle_neutral", 0.5)
 		"over":
 			_climb_in()
 		"belt":
@@ -605,8 +743,8 @@ func _steps(delta: float) -> void:
 			if _pt > 3.0:
 				_do("over")
 		"over":
-			_u = clampf(_pt / 1.9, 0.0, 1.0)
-			if _pt > 1.95:
+			_u = clampf(_pt / CLIMB_SECS, 0.0, 1.0)
+			if _pt > CLIMB_SECS + 0.05:
 				_do("belt")
 		"belt":
 			_belt_t += delta
@@ -687,7 +825,7 @@ func _boots(r: TrooperRig) -> void:
 	b.active = _seat == null
 	b.walking = _p == "aboard" and not _way.is_empty()
 	b.afloor = _p == "over"
-	b.upright = _p in ["turn", "stand"]
+	b.upright = _p in ["turn", "stand", "book"]
 	b.gaze = Vector3.INF
 	b.runs_on = []
 
@@ -770,20 +908,29 @@ func _pilot_does(delta: float) -> void:
 			flank[1] = (flank[1] as Vector3).lerp(g.basis * Vector3(-0.35, 0.85, 0.2), see).normalized()
 			flank[2] = (flank[2] as Vector3).lerp(g.basis * Vector3(-0.15, 0.3, -1.0), see).normalized()
 		A.hand(r, "l", flank[0], flank[1], flank[2], Vector3(0.7, -0.8, -0.45), 0.3, clampf(maxf(_side, see), 0.0, 1.0))
-	if _p in ["in", "leans", "goes", "holds"]:
-		# (bent over the hole in his side, and his head goes down when he stops)
-		var stops := A.ease_(_pt, 0.0, 0.6) if _p in ["leans", "holds"] else 1.0 - A.ease_(_pt, 0.0, 0.8) if _p == "goes" else 0.0
-		var from := A.ease_(_pt, 0.0, 1.2) if _p == "in" else 1.0
-		VetPortAfter.turn(r, "spine", 5.0 * from, 0.0, (-4.0 + 9.0 * stops * (1.0 if _p == "leans" else 0.3)) * from)
-		VetPortAfter.turn(r, "chest", (8.0 + 6.0 * stops) * from, 5.0 * from, -5.0 * from)
-		VetPortAfter.turn(r, "head", (6.0 + 20.0 * stops) * from + 2.0 * sin(_t * 1.9), 0.0, 3.0 * from)
-	elif _p == "book":
+	if _p == "book":
 		_reads_no_book(r)
 		_as_he_was = []
 		for i in r._sk.get_bone_count():
 			_as_he_was.append(r._sk.get_bone_pose_rotation(i))
+		var in_ := cab.global_transform.affine_inverse()
+		_stood = {"hips": in_ * r.bone_pos("pelvis"), "l": in_ * r.bone_pos("l_foot"), "r": in_ * r.bone_pos("r_foot")}
 	elif _p in ["over", "belt", "flies"] and _seat != null:
 		_into_seat(r)
+
+
+## Bent over the hole in his side, and his head goes down when he stops. (Before
+## his hands get their places: on the rail, on the wall, on the back of your seat.)
+func _bent_over(_delta: float) -> void:
+	if not _p in ["in", "leans", "goes", "holds", "book"]:
+		return
+	var A := VetPortAfter
+	var r: TrooperRig = men.pilot
+	var stops := A.ease_(_pt, 0.0, 0.6) if _p in ["leans", "holds"] else 1.0 - A.ease_(_pt, 0.0, 0.8) if _p == "goes" else 1.0 if _p == "book" else 0.0
+	var from := A.ease_(_pt, 0.0, 1.2) if _p == "in" else 1.0 - A.ease_(_pt, 0.0, 0.6) if _p == "book" else 1.0
+	VetPortAfter.turn(r, "spine", 5.0 * from, 0.0, (-4.0 + 9.0 * stops * (1.0 if _p == "leans" else 0.3)) * from)
+	VetPortAfter.turn(r, "chest", (8.0 + 6.0 * stops) * from, 5.0 * from, -5.0 * from)
+	VetPortAfter.turn(r, "head", (6.0 + 20.0 * stops) * from + 2.0 * sin(_t * 1.9), 0.0, 3.0 * from)
 
 
 ## [where, fingers, palm] of his left hand on the hole in his side.
@@ -795,38 +942,71 @@ func _flank(r: TrooperRig) -> Array:
 
 func _wound_on(r: TrooperRig) -> void:
 	_wound.visible = true
-	var x := r.bone_moved("chest")
-	var k := r.size()
-	var n := Vector3(0.80, 0.02, 0.60).normalized()
-	var at := Vector3(0.158, 1.175, 0.108) * k
-	var side := Vector3.UP.cross(n).normalized()
-	_wound.global_transform = x * Transform3D(Basis(side, n.cross(side), n), at)
+	_wound.global_transform = r.bone_moved("chest") * Transform3D(Basis.from_scale(Vector3.ONE * r.size()), Vector3.ZERO)
 	(_wound.get_meta("mat") as ShaderMaterial).set_shader_parameter("hot", exp(-_hit * 0.8))
 
 
-## The book: off the seat with his left hand, onto the box between the seats.
+## A patch 17 cm each way that goes round his left side as his plates do: how
+## far they are from the middle of him, every seven degrees from 36 on.
+func _wrapped() -> ArrayMesh:
+	var far: Array[float] = [0.188, 0.186, 0.184, 0.184, 0.180, 0.172, 0.160, 0.146, 0.132]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in far.size() - 1:
+		for c: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
+			var a := deg_to_rad(36.0 + 7.0 * (i + c.x))
+			st.set_uv(Vector2((i + c.x) / (far.size() - 1.0), 1.0 - c.y))
+			st.add_vertex(Vector3(sin(a) * far[i + c.x], 1.09 + 0.17 * c.y, 0.03 + cos(a) * far[i + c.x]))
+	return st.commit()
+
+
+## The book: out of the corner of the seat with his left hand, over the seat's
+## shoulder, and onto the box between the two. He stays bent to climb in after it.
 func _reads_no_book(r: TrooperRig) -> void:
 	var A := VetPortAfter
 	var t := _pt
 	var w := A.hump(t, 0.25, 0.95, 2.35, 2.9)
+	var low := maxf(w, 0.62 * A.ease_(t, 0.25, 0.95))
 	var feet := {"l": r.bone_pos("l_foot"), "r": r.bone_pos("r_foot")}
-	VetPortAfter.turn(r, "pelvis", 15.0 * w)
-	VetPortAfter.turn(r, "spine", 13.0 * w, 9.0 * A.hump(t, 0.2, 0.9, 1.3, 2.0))
-	VetPortAfter.turn(r, "chest", 12.0 * w + 9.0 * (1.0 - w), 9.0 * A.hump(t, 0.2, 0.9, 1.3, 2.0))
-	VetPortAfter.turn(r, "head", 8.0 * w - 4.0, 12.0 * A.hump(t, 0.2, 0.9, 1.3, 2.0) - 8.0 * A.hump(t, 1.5, 2.0, 2.3, 2.7))
+	# (out of the way he held himself till now: _bent_over)
+	var now := A.ease_(t, 0.0, 0.6)
+	VetPortAfter.turn(r, "pelvis", 20.0 * low + 8.0 * w, 0.0, -6.0 * w)
+	# (with the shoulder he reaches with ahead, that's how he fits between the two)
+	VetPortAfter.turn(r, "spine", 16.0 * low + 5.0 * w, -17.0 * w, -4.0 * w)
+	VetPortAfter.turn(r, "chest", 15.0 * low + 5.0 * w + 9.0 * (1.0 - low) * now, -17.0 * w)
+	VetPortAfter.turn(r, "head", 8.0 * w - 4.0 * now, 22.0 * w + 12.0 * A.hump(t, 0.2, 0.9, 1.3, 2.0))
 	for s in feet:
-		r.put_foot(s, feet[s], clampf(A.hump(t, 0.0, 0.4, 2.7, 3.0), 0.0, 1.0))
+		r.put_foot(s, feet[s], A.ease_(t, 0.0, 0.4))
 	var u := A.ease_(t, 1.15, 2.15)
-	var x := Transform3D(Basis(Vector3.UP, deg_to_rad(lerpf(14.0, -12.0, u))), A.bow(BOOK_ON_SEAT, Vector3(-0.24, 4.52, -7.36), BOOK_AWAY, u))
-	x.basis = x.basis * Basis(Vector3.BACK, deg_to_rad(16.0 * sin(PI * u)))
+	var lay := Basis(Vector3.RIGHT, deg_to_rad(-78.0)).get_rotation_quaternion().slerp(Quaternion(Vector3.UP, deg_to_rad(-12.0)), A.ease_(u, 0.15, 0.95))
+	var x := Transform3D(Basis(lay), A.bow(BOOK_ON_SEAT, Vector3(-0.22, 4.60, -7.50), BOOK_AWAY, u))
 	_book.transform = x
 	var b := cab.global_transform * x
-	A.hand(r, "l", b * Vector3(0.015, 0.024, 0.055), b.basis * Vector3(0.10, -0.1, -1.0).normalized(), b.basis * Vector3(0, -1, 0), Vector3(0.9, 0.1, -0.4), 0.45, w)
-	# (his other hand holds on to the back of your seat)
-	A.hand(r, "r", cab.global_transform * Vector3(0.27, 4.62, -7.18), cab.global_basis * Vector3(0.1, 0.35, -0.94), cab.global_basis * Vector3(0, -1, 0.1), Vector3(-1, -0.5, -0.25), 0.45, A.hump(t, 0.1, 0.7, 2.5, 3.0))
+	# (in before him, straight ahead between the two seats and only then back to it, and
+	# out again over the box: that way his elbow is clear of both)
+	var out := cab.global_transform * Vector3(-0.04, 4.40, -7.40).lerp(Vector3(-0.10, 4.42, -7.80), A.ease_(t, 0.2, 0.8))
+	var at := (b * Vector3(0.015, 0.024, 0.055)).lerp(out, 1.0 - A.ease_(t, 0.70, 1.15))
+	at = at.lerp(cab.global_transform * Vector3(0.08, 4.36, -7.60), A.ease_(t, 2.08, 2.40)).lerp(cab.global_transform * Vector3(-0.10, 4.60, -7.10), A.ease_(t, 2.45, 2.95))
+	var held := A.hump(t, 0.75, 1.15, 2.15, 2.6)
+	var fingers := (cab.global_basis * Vector3(0.05, -0.35, -0.95)).lerp(b.basis * Vector3(0.10 + 0.9 * A.ease_(t, 1.2, 1.9), -0.1, -1.0), held).normalized()
+	var palm := (cab.global_basis * (Vector3(0.35, -0.9, 0.2) if t < 1.6 else Vector3(0.4, -0.6, -0.6))).lerp(b.basis * Vector3(0, -1, 0), held).normalized()
+	var elbow: Vector3 = r.global_basis.orthonormalized().inverse() * (cab.global_basis * _between(REACH, t))
+	A.hand(r, "l", at, fingers, palm, elbow, 0.45, A.hump(t, 0.0, 0.4, 2.55, 3.0))
+	# (his other hand goes from the back of your seat onto the box, for as long as he's down there)
+	var props := A.hump(t, 0.15, 0.85, 2.4, 3.0)
+	var on := A.bow(GRIP, Vector3(0.16, 4.62, -7.36), Vector3(0.125, 4.158, -7.36), props)
+	A.hand(r, "r", cab.global_transform * on, cab.global_basis * Vector3(0.1, 0.17, -0.98).lerp(Vector3(0.45, 0.0, -0.9), props).normalized(), cab.global_basis * Vector3(0, -0.985, -0.17), Vector3(-1, -0.5, -0.25).lerp(ELBOW_BACK, A.ease_(t, 0.0, 0.3)), 0.5 - 0.4 * props, 1.0)
 
 
-## His weight on the two seat backs, his legs over the box, down into his seat.
+## Which way his left elbow goes meanwhile, and when (her own directions, as in CLIMB): behind him first, then
+## through the gap, over his seat with the book, and back the same way.
+const REACH := [[0.0, null, Vector3(-0.5, -0.8, 0.5)], [0.25, null, Vector3(-0.1, -1, 0.4)], [0.45, null, Vector3(-0.3, -1, 0.2)], [0.65, null, Vector3(-0.6, -0.8, -0.1)], [0.9, null, Vector3(-0.8, 0, -0.6)],
+	[1.2, null, Vector3(-0.5, 0.4, -1)], [1.7, null, Vector3(-0.7, 0.6, -1)], [1.95, null, Vector3(-1, -0.2, -0.8)], [2.1, null, Vector3(-0.9, -0.5, -0.5)], [2.25, null, Vector3(-0.4, -1, -0.5)],
+	[2.4, null, Vector3(-0.1, -1, 0)], [2.6, null, Vector3(0, -1, 0.4)], [2.8, null, Vector3(-0.2, -0.8, 1)], [3.0, null, Vector3(-0.8, -0.4, 1)]]
+
+
+## A high step onto his seat, one hand on the back of yours, his other leg over
+## the box after it, and down.
 func _climb_in() -> void:
 	var r: TrooperRig = men.pilot
 	_from = {"at": r.global_transform, "bones": _as_he_was, "model": r._model.position}
@@ -837,28 +1017,91 @@ func _climb_in() -> void:
 	Sfx.play_at("armour_move_2", cab, -4.0)
 
 
+const CLIMB_SECS := 2.9
+## Where he goes meanwhile (her own metres), and when: [how far on (0 to 1),
+## where, and a third thing]. First from where it is, after the last to where his
+## seat has it. "hips", and how much further he bends (degrees); his ankles "l"
+## and "r", and which way the knee goes; his right palm "hand", and his elbow.
+## His left hand stays on his side: only that "elbow", out and over his seat.
+## Both his legs go between the box and his own seat: there is room for a leg.
+const CLIMB := {
+	"hips": [[0.0, null, 0.0], [0.26, Vector3(-0.02, 4.33, -6.963), 0.0], [0.40, Vector3(-0.008, 4.457, -7.278), 8.8], [0.52, Vector3(-0.013, 4.475, -7.388), 21.0], [0.64, Vector3(-0.258, 4.304, -7.462), 12.9], [0.76, Vector3(-0.466, 4.163, -7.466), 2.3]],
+	"l": [[0.0, null, Vector3(0, 0, -1)], [0.03, null, Vector3(-0.39, -0.89, -1)], [0.10, Vector3(-0.215, 3.656, -7.111), Vector3(-0.19, 0.16, -1)], [0.18, Vector3(-0.2, 3.95, -7.377), Vector3(-0.23, 0.91, -1)], [0.28, Vector3(-0.36, 4.095, -7.62), Vector3(-0.17, 0.41, -1)], [0.56, Vector3(-0.36, 4.095, -7.62), Vector3(-0.5, 0.58, -1)], [0.65, Vector3(-0.245, 4.037, -7.845), Vector3(-0.64, 1, -0.89)], [0.74, Vector3(-0.239, 3.817, -7.948), Vector3(0.22, 0.35, -1)], [0.82, Vector3(-0.52, 3.7, -8.05), Vector3(0.57, 0.13, -1)]],
+	"r": [[0.0, null, Vector3(0, 0, -1)], [0.30, null, Vector3(0.16, 1, -0.69)], [0.38, Vector3(-0.043, 3.734, -6.807), Vector3(-0.1, 0.98, -1)], [0.46, Vector3(-0.148, 4.025, -6.902), Vector3(-0.91, -0.4, -1)], [0.54, Vector3(-0.179, 4.249, -7.245), Vector3(-0.03, 0, -1)], [0.62, Vector3(-0.229, 4.108, -7.539), Vector3(0, 0.49, -1)], [0.71, Vector3(-0.199, 3.957, -7.838), Vector3(0.01, 1, -0.49)], [0.82, Vector3(-0.25, 3.85, -7.98), Vector3(0.08, 1, -0.16)]],
+	"hand": [[0.0, null, Vector3(0.22, -0.2, 1.0)], [0.10, null, Vector3(0.3, -0.6, 0.75)], [0.16, null, Vector3(0.7, -1, 0.5)], [0.27, Vector3(-0.072, 4.47, -7.208), Vector3(0.6, -1, -0.3)], [0.38, Vector3(-0.18, 4.67, -7.662), Vector3(1.34, -2.82, 1.33)], [0.49, Vector3(-0.117, 4.729, -7.886), Vector3(1.42, -1.93, 0.32)], [0.62, Vector3(-0.163, 4.578, -7.942), Vector3(1.62, -1.23, -0.49)], [0.76, Vector3(-0.24, 4.4, -7.925), Vector3(0.9, 0.77, 2.59)]],
+	"elbow": [[0.0, null, Vector3(-0.7, -0.4, 0.83)], [0.07, null, Vector3(-1, 0.02, 0.45)], [0.14, null, Vector3(-1, 0.3, 0.3)], [0.26, null, Vector3(-1, 0.66, 0.21)], [0.33, null, Vector3(-1, 1, 0.35)], [0.375, null, Vector3(-1, 0.9, 0.25)], [0.45, null, Vector3(-1, 0.4, -0.2)], [0.57, null, Vector3(-1, 0.33, -0.1)], [0.70, null, Vector3(-1, 0, 0.08)], [0.85, null, Vector3(-1, -0.5, 0.45)]],
+}
 var _as_he_was: Array = []            # how he stood before that, bone by bone
+var _stood := {}                      # ... and where his hips and ankles were
+
+
+## Smoothly through the places in `keys`, each at its own time.
+static func _through(keys: Array, first: Vector3, u: float) -> Vector3:
+	var at := func(i: int) -> Vector3: return first if keys[i][1] == null else keys[i][1]
+	var n := keys.size()
+	if u >= float(keys[n - 1][0]):
+		return at.call(n - 1)
+	var i := 0
+	while u >= float(keys[i + 1][0]):
+		i += 1
+	var a: Vector3 = at.call(i)
+	var b: Vector3 = at.call(i + 1)
+	var secs := float(keys[i + 1][0]) - float(keys[i][0])
+	var slope := func(k: int) -> Vector3:
+		if k <= 0 or k >= n - 1 or at.call(k) == at.call(k - 1) or at.call(k) == at.call(k + 1):
+			return Vector3.ZERO
+		return (at.call(k + 1) - at.call(k - 1)) / (float(keys[k + 1][0]) - float(keys[k - 1][0]))
+	return _hermite(a, b, slope.call(i) * secs, slope.call(i + 1) * secs, (u - float(keys[i][0])) / secs)
+
+
+## The third thing in those keys, from one to the next.
+static func _between(keys: Array, u: float) -> Variant:
+	var i := 0
+	while i < keys.size() - 2 and u >= float(keys[i + 1][0]):
+		i += 1
+	return lerp(keys[i][2], keys[i + 1][2], clampf((u - float(keys[i][0])) / (float(keys[i + 1][0]) - float(keys[i][0])), 0.0, 1.0))
+
+
+static func _hermite(a: Vector3, b: Vector3, va: Vector3, vb: Vector3, u: float) -> Vector3:
+	var u2 := u * u
+	var u3 := u2 * u
+	return a * (2.0 * u3 - 3.0 * u2 + 1.0) + va * (u3 - 2.0 * u2 + u) + b * (3.0 * u2 - 2.0 * u3) + vb * (u3 - u2)
 
 
 func _into_seat(r: TrooperRig) -> void:
 	var A := VetPortAfter
+	# (he talks with his head only: his hands are busy)
+	if r.flow != null and not r.flow._laid.is_empty() and not r.flow.head_only():
+		r.flow.cut()
 	if _u < 1.0:
 		var sk := r._sk
 		var there := (r.get_parent() as Node3D).global_transform * AttackShuttle.spot(cab.of("l").ship, "Pilot").orthonormalized()
 		var a: Transform3D = _from.at
-		var over := cab.global_transform * Vector3(-0.13, VetCockpitKit.FLOOR + 0.40, -7.12)
-		var u := A.ease_(_u, 0.0, 1.0)
-		var x := a.interpolate_with(there, u)
-		x.origin = A.bow(a.origin, over, there.origin, u)
-		x.basis = Basis(Vector3.UP, deg_to_rad(-16.0 * sin(PI * u))) * x.basis
+		var x := a.interpolate_with(there, A.ease_(_u, 0.0, 1.0))
+		x.basis = Basis(Vector3.UP, deg_to_rad(-16.0 * sin(PI * _u))) * x.basis
 		r.global_transform = x
 		r._model.position = (_from.model as Vector3).lerp(PilotSeat.HIPS, A.ease_(_u, 0.3, 1.0))
-		var k := A.ease_(_u, 0.08, 0.92)
+		var k := A.ease_(_u, 0.12, 0.95)
 		var bones: Array = _from.bones
 		for i in bones.size():
 			sk.set_bone_pose_rotation(i, (bones[i] as Quaternion).slerp(sk.get_bone_pose_rotation(i), k))
-		var hold := 1.0 - A.ease_(_u, 0.45, 0.75)
-		A.hand(r, "r", cab.global_transform * Vector3(0.27, 4.62, -7.18), cab.global_basis * Vector3(0.1, 0.35, -0.94), cab.global_basis * Vector3(0, -1, 0.1), Vector3(-1, -0.5, -0.25), 0.45, hold * A.ease_(_u, 0.0, 0.2))
+		var bent := A.hump(_u, 0.0, 0.3, 0.55, 0.85)
+		var more: float = _between(CLIMB.hips, _u)
+		VetPortAfter.turn(r, "spine", 23.0 * bent + 0.55 * more)
+		VetPortAfter.turn(r, "chest", 20.0 * bent + 0.45 * more)
+		VetPortAfter.turn(r, "head", -18.0 * bent - 0.45 * more)
+		# His hips and his boots by the way they go.
+		var g := cab.global_transform
+		var own := 1.0 - A.ease_(_u, 0.74, 0.97)
+		r.global_position += (g * _through(CLIMB.hips, _stood.hips, _u) - r.bone_pos("pelvis")) * own
+		for s: String in ["l", "r"]:
+			r.put_foot(s, g * _through(CLIMB[s], _stood[s], _u), 1.0 - A.ease_(_u, 0.78 if s == "l" else 0.79, 0.98), null, g.basis * _between(CLIMB[s], _u))
+		# (his hand comes off your seat, down through the gap ahead of him, and holds on over the instruments)
+		var ahead := A.ease_(_u, 0.14, 0.30)
+		A.hand(r, "r", g * _through(CLIMB.hand, GRIP, _u), g.basis * Vector3(0.1, 0.17, -0.98).lerp(Vector3(-0.15, -0.1, -0.98), ahead).normalized(), g.basis * Vector3(0, -0.985, -0.17).lerp(Vector3(-1, 0.1, 0), A.hump(_u, 0.13, 0.20, 0.27, 0.40)).normalized(), r.global_basis.orthonormalized().inverse() * (g.basis * _between(CLIMB.hand, _u)), 0.5 - 0.3 * ahead, 1.0 - A.ease_(_u, 0.66, 0.80))
+		if _side > 0.0:
+			var f := _flank(r)
+			A.hand(r, "l", f[0], f[1], f[2], r.global_basis.orthonormalized().inverse() * (g.basis * _between(CLIMB.elbow, _u)), 0.3, _side * (1.0 - A.ease_(_u, 0.75, 1.0)))
 	else:
 		r.transform = AttackShuttle.spot(cab.of("l").ship, "Pilot").orthonormalized()
 	if _belt_t >= 0.0:
@@ -869,41 +1112,66 @@ func _into_seat(r: TrooperRig) -> void:
 		A.hand(r, "l", f[0], f[1], f[2], Vector3(1, -0.5, -0.45), 0.3, _side)
 
 
+## Woven strap: threads, a seam along both edges, a little worn.
+const WEBBING := "shader_type spatial;
+uniform vec4 col : source_color; uniform sampler2D weave : repeat_enable, filter_linear_mipmap_anisotropic;
+varying vec2 m;
+void vertex() { m = vec2(VERTEX.x, VERTEX.z * length(MODEL_MATRIX[2].xyz)); }
+void fragment() {
+	vec4 w = texture(weave, m / 0.036); float x = abs(m.x);
+	float seam = smoothstep(0.0012, 0.0004, abs(x - 0.0165)) * step(0.35, fract(m.y / 0.0055));
+	float worn = texture(weave, m / 0.31).a;
+	ALBEDO = col.rgb * mix(0.55, 1.3, w.a) * mix(0.8, 1.15, worn) * (1.0 - 0.35 * smoothstep(0.0170, 0.0205, x)) * (1.0 - 0.45 * seam);
+	NORMAL_MAP = w.rgb; NORMAL_MAP_DEPTH = 0.8; ROUGHNESS = 0.92; SPECULAR = 0.25;
+}"
+
+## Where a strap lies on his plates, from behind his shoulder down to his belt.
+## The last three go with his hips, the others with his chest. x is outwards.
+const STRAP: Array[Vector3] = [Vector3(0.100, 1.440, -0.075), Vector3(0.100, 1.503, -0.010), Vector3(0.100, 1.504, 0.040), Vector3(0.100, 1.474, 0.096), Vector3(0.100, 1.424, 0.143), Vector3(0.098, 1.385, 0.166), Vector3(0.096, 1.338, 0.194), Vector3(0.092, 1.275, 0.201), Vector3(0.084, 1.205, 0.206), Vector3(0.072, 1.135, 0.207), Vector3(0.058, 1.070, 0.207), Vector3(0.046, 1.010, 0.203), Vector3(0.036, 0.965, 0.207)]
+
+
 ## Two straps from over his shoulders down to the buckle, pulled by his hands.
 func _straps(r: TrooperRig) -> void:
 	var A := VetPortAfter
 	var t := _belt_t
-	var pull := A.ease_(t, 0.55, 1.25)
 	var x := r.bone_moved("chest")
+	var hips := r.bone_moved("pelvis")
 	var k := r.size()
+	var last := STRAP.size() - 1
 	_side = A.ease_(t, 1.55, 2.1) if _p == "belt" or _side > 0.0 and not _run.has("switches") and not _told.has("switches") else _side
+	# How far down it is: out from behind him into his hand, and then with the hand.
+	var tip := 6.2 * A.ease_(t, 0.25, 0.5) + (last - 6.2) * A.ease_(t, 0.6, 1.25)
+	_belt.visible = tip > 0.01
+	# (it shuts between his hands)
+	_buckle.visible = t > 1.2
+	_buckle.global_transform = hips * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3(0, 0.970, 0.211) * k)
+	var here := _belt.global_transform.affine_inverse()
 	for i in 2:
 		var s := 1.0 if i == 0 else -1.0
-		var top := x * (Vector3(s * 0.115, 1.435, -0.02) * k)
-		var front := x * (Vector3(s * 0.105, 1.30, 0.178) * k)
-		var low := x * (Vector3(s * 0.035, 0.985, 0.176) * k)
-		var end := top.lerp(front, minf(pull * 2.2, 1.0)) if pull < 0.45 else front.lerp(low, (pull - 0.45) / 0.55)
-		var on := t > 0.5
-		_strap(_belt[i * 2], top, front if pull > 0.45 else end, r.global_basis.z, on)
-		_strap(_belt[i * 2 + 1], front, end, r.global_basis.z, on and pull > 0.47)
+		var line: Array[Vector3] = []
+		for j in STRAP.size():
+			line.append((hips if j > last - 3 else x) * (STRAP[j] * Vector3(s, 1, 1) * k))
+		for j in last:
+			var out := x.basis * (Vector3(0, 0.95, 0.3) if j < 3 else Vector3(s * 0.55, 0.3 if j == 3 else 0.0, 0.83))
+			_belt.multimesh.set_instance_transform(i * last + j, here * _strap(line[j], line[j].lerp(line[j + 1], clampf(tip - j, 0.0, 1.0)), out))
 		var w := A.hump(t, 0.0, 0.5, 1.35, 1.8)
 		if w > 0.0:
 			# (not up behind his shoulder: his arm doesn't fold that far)
-			var grip := (x * (Vector3(s * 0.150, 1.325, 0.215) * k)).lerp(low + r.global_basis.z * 0.02, A.ease_(t, 0.6, 1.25))
+			var grip := (x * (Vector3(s * 0.150, 1.325, 0.215) * k)).lerp(line[last] + r.global_basis.z * 0.02, A.ease_(t, 0.6, 1.25))
 			A.hand(r, "l" if i == 0 else "r", grip, (r.global_basis * Vector3(-s * 0.5, 0.75, -0.3)).normalized(), (r.global_basis * Vector3(-s * 0.2, 0.0, -1.0)).normalized(), Vector3(s * 0.8, -1.0, -0.1), 0.6, w)
 	if t > 1.3 and not _told.has("click"):
 		_told["click"] = true
 		Sfx.play_at("module_fit", cab, -5.0)
 
 
-func _strap(m: MeshInstance3D, a: Vector3, b: Vector3, out: Vector3, on: bool) -> void:
+## A piece of strap from a to b, its flat side to `out`; nothing if there's no length.
+func _strap(a: Vector3, b: Vector3, out: Vector3) -> Transform3D:
 	var d := b - a
-	m.visible = on and d.length() > 0.01
-	if not m.visible:
-		return
+	if d.length() < 0.0005:
+		return Transform3D(Basis.from_scale(Vector3.ONE * 0.00001), a)
 	var z := d.normalized()
 	var y := (out - z * z.dot(out)).normalized()
-	m.global_transform = Transform3D(Basis(y.cross(z), y, z * d.length()), (a + b) / 2.0)
+	return Transform3D(Basis(y.cross(z), y, z * (d.length() + 0.004)), (a + b) / 2.0)
 
 
 # ================================================================ the man behind you
@@ -925,7 +1193,7 @@ func _mate_stays(delta: float) -> void:
 	VetPortAfter.turn(r, "spine", 7.0 * w)
 	VetPortAfter.turn(r, "chest", 8.0 * w)
 	VetPortAfter.turn(r, "head", -10.0 * w)
-	VetPortAfter.hand_there(r, "l", cab.global_transform * Vector3(0.24, 4.60, -7.19), g * Vector3(0.0, 0.35, -0.94), g * Vector3(0, -1, 0.1), Vector3(1, -0.6, -0.25), 0.45, w)
+	VetPortAfter.hand_there(r, "l", cab.global_transform * GRIP, g * Vector3(0.0, 0.17, -0.985), g * Vector3(0, -0.985, -0.17), Vector3(1, -0.6, -0.25), 0.5, w)
 
 
 # ================================================================ her
@@ -1001,6 +1269,8 @@ func _go_slump(t: float, _delta: float) -> void:
 			x.origin += Vector3(-0.0, 0.05, 0.05) * sin(PI * late)
 			_seat.hold(s, x)
 			_seat.loosen[s] = 0.75 * late
+			# (his elbow comes in to his side: there is a console beside him)
+			_seat.elbows[s] = lerpf(0.55, 0.0, late)
 		r.head_nod = 44.0 * A.ease_(t, 0.5, 2.1)
 		r.head_tilt = 12.0 * A.ease_(t, 0.8, 2.4)
 		_seat.sway = Vector2(-7.0, 17.0) * A.ease_(t, 0.6, 2.7)
@@ -1026,13 +1296,15 @@ func _drift(delta: float) -> void:
 	var t := _air_time
 	var s := float(_run.get("slump", 0.0))
 	var tip := A.ease_(s, 0.5, 5.4)
+	# (and she slows before the next tower, however long the mate's words stay up)
+	var goes := 1.0 - A.ease_(s, 6.0, 8.8)
 	# Up and a little back with her nose down, so that the whole port lies under
 	# the glass; then round to the right, over the roofs. And when nobody holds
 	# her: her nose goes down again, back to where she came from.
 	fly.yaw = deg_to_rad(-64.0) * A.ease_(t, 5.6, 11.0) + deg_to_rad(82.0) * tip
 	var ahead := Vector3(-sin(fly.yaw), 0, -cos(fly.yaw))
 	var v := -4.4 * A.hump(t, 1.6, 3.2, 5.0, 6.6) + 2.2 * A.ease_(t, 7.5, 12.0) * (1.0 + 2.4 * tip)
-	fly.pos += ahead * v * delta + Vector3(0, (2.0 * A.ease_(t, 0.3, 1.6) + 6.0 * A.ease_(t, 1.6, 3.6)) * (1.0 - 0.94 * A.ease_(t, 7.5, 11.5)) - 9.5 * tip * A.ease_(s, 1.0, 7.0), 0) * delta
+	fly.pos += ahead * v * goes * delta + Vector3(0, (2.0 * A.ease_(t, 0.3, 1.6) + 6.0 * A.ease_(t, 1.6, 3.6)) * (1.0 - 0.94 * A.ease_(t, 7.5, 11.5)) - 9.5 * tip * goes * A.ease_(s, 1.0, 7.0), 0) * delta
 	fly.roll = deg_to_rad(-9.0) * A.hump(t, 5.4, 7.0, 8.8, 11.2) + deg_to_rad(36.0) * tip + deg_to_rad(0.8) * sin(t * 1.3) * A.ease_(t, 0.2, 1.0)
 	fly.pitch = deg_to_rad(3.0) * A.hump(t, 0.4, 1.2, 1.6, 2.6) - deg_to_rad(25.0) * A.hump(t, 1.8, 3.6, 5.4, 7.6) - deg_to_rad(3.0) * A.ease_(t, 7.0, 9.0) - deg_to_rad(31.0) * tip
 	if not _run.has("slump"):
@@ -1042,6 +1314,9 @@ func _drift(delta: float) -> void:
 	var mid := Vector3(0, 4.0, -5.0)
 	var x := Transform3D(rot, mid + (fly.pos as Vector3)) * Transform3D(Basis.IDENTITY, -mid)
 	_world.transform = x.affine_inverse()
+	var still := global_transform * x * global_transform.affine_inverse()
+	for m in _paints:
+		m.set_shader_parameter("still", still)
 
 
 var _air_time := 0.0
@@ -1063,17 +1338,33 @@ func _lead(id: String) -> VetFieldsMan:
 	var m: VetFieldsMan = crew[id]
 	if not _led.has(id):
 		_led[id] = true
+		var r := m.rig
+		var old: CrewBody = null
+		for c in r.skeleton().get_children():
+			if c is CrewBody:
+				old = c
+		var goes_on := false
 		if stage != null and stage.men.has(id):
 			var lm: LiveMan = stage.men[id]
+			goes_on = not lm.free and old != null
 			lm.free = true
 			lm.boss = null
 			m.speed = lm.speed
-		m.body = null
+		# (if the scene player had him till now, his boots and his back go on as they were)
+		m.body = old if goes_on else CrewBody.on_rig(r, old)
+		m.body.runs_on = []
+		m.body.lands = 0.0
+		m.body.still = false
+		m.body.afloor = false
+		m.body.gaze = Vector3.INF
+		m.body.upright = true
+		m.body.loose = true
+		m.body.after = m._after
 		m.own()
-		m.yaw = m.rig.rotation.y
-		m._last = m.rig.transform
-		var r := m.rig
+		m.yaw = r.rotation.y
+		m._last = r.transform
 		m.body.floor_at = func(p: Vector2) -> float: return _treads(p, r)
+		m.body.climbs = 0.9
 	return m
 
 
@@ -1133,8 +1424,12 @@ func _shut() -> void:
 		var lm: LiveMan = stage.men.mate
 		var foot := Vector3(at.origin.x * 0.4, 0, -12.3)
 		lm.boss = null
-		lm.go([foot, at.origin] if r.position.z < -13.0 else [at.origin], PI / 2.0, true)
+		# (you go in ahead of him: he starts when he won't run into your back)
 		var t := 0.0
+		while t < 2.5 and stage.you.pos.z > r.position.z and stage.you.pos.z < at.origin.z + 0.9 - 0.45 * (at.origin.z - r.position.z):
+			t += await ticked
+		lm.go([foot, at.origin] if r.position.z < -13.0 else [at.origin], PI / 2.0, true)
+		t = 0.0
 		while t < 7.0 and not lm.arrived:
 			t += await ticked
 	var m := _lead("mate")
@@ -1171,13 +1466,14 @@ func _shut() -> void:
 	await _secs(0.07)
 	# Down, his arm over his head, away from the gap.
 	m.look(Vector3.INF)
-	m.play("loco/idle_crouching", 0.14)
-	m.bow(26.0, 0.16)
-	m.turn_bone("spine", Vector3(0, -14, 0), 0.16)
-	m.turn_bone("head", Vector3(18, -10, 0), 0.14)
-	m.hand("l", _over_head.bind(r), 0.20, Vector3(0, 0, -0.08))
+	m.play("loco/idle_crouching", 0.36)
+	m.bow(26.0, 0.30)
+	m.turn_bone("spine", Vector3(0, -8, 0), 0.30)
+	m.turn_bone("head", Vector3(18, -10, 0), 0.22)
+	m.hand("l", _over_head.bind(r), 0.40)
+	_shies(m, Vector2(0.13, -8.67), deg_to_rad(66.0), 0.38)
 	await _secs(1.05)
-	m.let_go("l", 0.5)
+	m.let_go("l", 0.8)
 	m.bow(6.0, 0.6)
 	m.turn_bone("head", Vector3.ZERO, 0.5)
 	m.look(_hit_at)
@@ -1195,11 +1491,27 @@ func _shut() -> void:
 	_follows()
 
 
+## Half a step back from the gap as he goes down, and round a little: the arms
+## the ramp hangs on swing in just where his knee would be.
+func _shies(m: VetFieldsMan, to: Vector2, yaw: float, secs: float) -> void:
+	var r := m.rig
+	var from := Vector2(r.position.x, r.position.z)
+	var was := m.yaw
+	var t := 0.0
+	while t < secs:
+		t += await ticked
+		var u := smoothstep(0.0, 1.0, t / secs)
+		var p := from.lerp(to, u)
+		r.position = Vector3(p.x, r.position.y, p.y)
+		m.yaw = lerp_angle(was, yaw, u)
+		r.rotation.y = m.yaw
+
+
 func _over_head(r: TrooperRig) -> Array:
 	var h := r.bone_moved("head")
 	var g := r.global_basis.orthonormalized()
 	var top := r.bone_pos("head") + Vector3(0, 0.23, 0) + g.z * 0.03 + g.x * 0.05
-	return [top if h.is_finite() else r.position, (-g.x * 0.8 + g.z * 0.3 + Vector3(0, 0.15, 0)).normalized(), Vector3(0, -1, 0), Vector3(0.9, 0.3, 0.5), 0.2]
+	return [top if h.is_finite() else r.position, (-g.x * 0.8 + g.z * 0.3 + Vector3(0, 0.15, 0)).normalized(), Vector3(0, -1, 0), Vector3(0.8, 0.0, 0.8), 0.2]
 
 
 ## He stays a few steps behind you and stops when you stop.
@@ -1213,12 +1525,12 @@ func _follows() -> void:
 			return
 		_ducks(m, r)
 		var y := stage.you.pos
-		var mine := W.along(Vector2(r.position.x, r.position.z))
-		var yours := W.along(Vector2(y.x, y.z))
+		var mine := W.along(Vector2(r.position.x, r.position.z), r.position.y > 1.5)
+		var yours := W.along(Vector2(y.x, y.z), _high)
 		if not _high and y.x > -0.8:               # (you're still down in the bay: as far as its door)
 			yours = clampf(y.z + 8.0, 0.0, 1.5)
 		var seated := _sat or not _sits.is_empty()
-		if seated and mine > W.along(Vector2(0, -4.6)) - 0.05 or seated and y.y > 3.0 and not m.busy():
+		if seated and mine > W.along(Vector2(0, -4.6), true) - 0.05 or seated and not m.busy() and mine > W.along(Vector2(-0.12, -3.35), true) - 0.05:
 			break
 		if m.busy():
 			if yours - mine < 1.05 and not seated:
@@ -1402,6 +1714,7 @@ func _sit() -> void:
 		if mode == "seat":
 			_sat = true
 			_sits = {}
+			cab.yours.rig.visible = true
 			stage.flown = {}, CONNECT_ONE_SHOT)
 	Sfx.play_at("armour_move_1", cab, -7.0)
 	while float(_sits.get("t", 9.0)) < SIT_SECS:

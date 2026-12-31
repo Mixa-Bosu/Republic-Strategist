@@ -17,10 +17,10 @@ extends RefCounted
 
 const HIDES := VetWayYard.HIDES
 ## The way to each of them from the one before.
-const LEGS := [[], [Vector3(-3.0, 0, -18.6)], [Vector3(-9.0, 0, -19.2), Vector3(-14.0, 0, -20.1), Vector3(-17.1, 0, -20.6)], [Vector3(-17.45, 0, -26.4)],
-	[Vector3(-16.55, 0, -31.2), Vector3(-16.45, 0, -35.6), Vector3(-16.45, 0, -38.8)], [Vector3(-16.4, 0, -41.3)], [Vector3(-14.85, 0, -44.7), Vector3(-14.6, 0, -46.5)]]
+const LEGS := [[], [Vector3(-1.45, 0, -18.5), Vector3(-3.0, 0, -18.4)], [Vector3(-9.0, 0, -19.2), Vector3(-14.0, 0, -20.1), Vector3(-17.1, 0, -20.6)], [Vector3(-17.45, 0, -26.4)],
+	[Vector3(-16.5, 0, -31.3), Vector3(-16.45, 0, -35.6), Vector3(-16.45, 0, -38.8)], [Vector3(-16.4, 0, -41.3)], [Vector3(-14.85, 0, -44.7), Vector3(-14.6, 0, -46.5)]]
 ## Where he waits who goes ahead, and he who comes behind.
-const AHEAD := [Vector3(-1.35, 0, -19.55), Vector3(-7.75, 0, -18.5), Vector3(-17.0, 0, -24.8), Vector3(-16.75, 0, -30.35), Vector3(-16.75, 0, -40.75), Vector3(-14.75, 0, -43.55), Vector3(-14.2, 0, -51.2)]
+const AHEAD := [Vector3(-1.35, 0, -19.36), Vector3(-7.75, 0, -18.5), Vector3(-17.25, 0, -24.8), Vector3(-16.55, 0, -30.35), Vector3(-16.75, 0, -40.75), Vector3(-14.75, 0, -43.55), Vector3(-14.2, 0, -51.2)]
 const BEHIND := [Vector3(1.6, 0, -19.3), Vector3(-5.7, 0, -18.5), Vector3(-17.9, 0, -21.6), Vector3(-17.75, 0, -27.95), Vector3(-18.5, 0, -40.55), Vector3(-15.4, 0, -41.2), Vector3(-14.85, 0, -47.7)]
 ## Which way he looks out from there (degrees).
 const OUT := [180.0, 235.0, 165.0, 160.0, 125.0, 170.0, 180.0]
@@ -58,6 +58,7 @@ var _grace := 0.0
 var _gate := 0.0
 var _line := -1
 var _held := false
+var _back := false
 var _who: SoiWatch
 var _quiet := 0.0
 
@@ -68,6 +69,7 @@ func _init(to: LivePlace, on: VetPortTown) -> void:
 	for i in ROUNDS.size():
 		var w := SoiWatch.new().setup("b1")
 		place.add_child(w)
+		w.plants = true
 		w.floor_at = town.floor_at
 		w.round_of(ROUNDS[i], true, i % 2)
 		w.whom = _whom
@@ -104,7 +106,8 @@ func _hire(id: String) -> VetWayMan:
 		stage.let_go(id)
 	if not place.men.has(id):
 		return null
-	var m := VetWayMan.new(place.men[id], town.floor_at)
+	var m := VetWayMan.new(place.men[id], town.floor_at, town.tread_at)
+	m.room = func(a: Vector3, b: Vector3) -> bool: return town.blinds.ray(a, b).is_empty()
 	m.low = true
 	return m
 
@@ -197,7 +200,9 @@ func _pull(_at: Vector3) -> void:
 	if stage == null:
 		return
 	var id := _mate_id if _mate_id != "" else "first"
-	place.marks["way_back"] = Transform3D(Basis(Vector3.UP, deg_to_rad(float(HIDES[reached][2]))), HIDES[reached][1])
+	# (at the container's corner a little further off the wall: there are two of you, one behind the other)
+	var back: Vector3 = HIDES[reached][1] + Vector3(0, 0, 0.42 if reached == 1 else 0.0)
+	place.marks["way_back"] = Transform3D(Basis(Vector3.UP, deg_to_rad(float(HIDES[reached][2]))), back)
 	stage.pulled(id, "way_back", CAUGHT[_line])
 	_quiet = 3.2
 
@@ -379,12 +384,13 @@ func _men(delta: float) -> void:
 	var held := _busy()
 	if mate != null:
 		if held:
-			_held = true
+			_held = active      # (once round the gate it's the story that has him, whoever pulls you)
 		elif _held:
 			# (he had you by the shoulder: from here on he's mine again)
 			_held = false
 			mate = _hire(_mate_id)
 			_mate_at = reached
+			_back = true
 		if not held and active:
 			if _mate_at < reached and not mate.busy():
 				var way: Array = [mate.at()]
@@ -393,7 +399,15 @@ func _men(delta: float) -> void:
 				way = way + [BEHIND[reached]]
 				if reached - _mate_at > 1 or clear(way, mate.pace * 0.9, 0.2):
 					_mate_at = reached
+					_back = false
 					mate.go(way.slice(1), deg_to_rad(float(OUT[reached])))
+			elif _back and not mate.busy():
+				# (he stands where he let go of you: back to his own place, off the wall, once you're not in his way)
+				var from := mate.at()
+				if you().distance_to(Geometry3D.get_closest_point_to_segment(you(), from, BEHIND[reached])) > 0.62:
+					_back = false
+					if from.distance_to(BEHIND[reached]) > 0.2:
+						mate.go([BEHIND[reached]], deg_to_rad(float(OUT[reached])))
 			mate.tick(delta)
 	if scout != null and active:
 		scout.tick(delta)

@@ -97,6 +97,11 @@ static func _above(n: Node3D, l: VetLandingView) -> void:
 	l._slab(w, Vector3(from, 0.95, z), Vector3(right, TOP + 0.05, z + 0.24), "wall")
 	# (and under his doorway, between the one floor and the other)
 	l._slab(w, Vector3(-9.95, -0.1, -0.36), Vector3(-8.75, 0.0, 0.02), "stone")
+	# (the shut doors: a threshold where they have none, and the dark behind them)
+	for x: float in [0.85, 14.45]:
+		l._slab(w, Vector3(x - 0.56, -0.1, -0.2), Vector3(x + 0.56, 0.0, 0.0), "stone")
+	for x: float in [-16.15, 0.85, 14.45]:
+		l._slab(w, Vector3(x - 0.70, -0.1, -0.30), Vector3(x + 0.70, 2.4, -0.22), "dark")
 	VetKit.weld(w)
 
 

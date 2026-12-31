@@ -127,6 +127,23 @@ static func thumb_tip(rig: TrooperRig, s := "r") -> Vector3:
 	return rig.skeleton().global_transform * (rig._bone_global(shape.chains.thumb[2]) * (shape.tip as Vector3))
 
 
+## Where that is when he holds it, seen from the middle of his palm: along his
+## fingers, out of the palm, and across.
+static func pads(rig: TrooperRig, s := "r") -> Vector3:
+	var shape := _shape(rig, s)
+	if not shape.has("pads"):
+		var sk := rig.skeleton()
+		var was := {}
+		for i in shape.turns:
+			was[i] = sk.get_bone_pose_rotation(i)
+		hold(rig, 1.0, s)
+		var h := sk.global_transform.basis.orthonormalized() * _frame(rig, s, shape.chains)
+		shape.pads = h.inverse() * ((rig.finger_tip(s) + thumb_tip(rig, s)) * 0.5 - rig.palm_point(s))
+		for i in was:
+			sk.set_bone_pose_rotation(i, was[i])
+	return shape.pads
+
+
 ## y along it.
 static func along(tip: Vector3, way: Vector3) -> Transform3D:
 	var y := way.normalized()

@@ -262,12 +262,7 @@ func _break_some() -> void:
 	if not _debris.is_empty():
 		return
 	# (two of three are crystal, the rest lumps of frozen ground)
-	var clod := SphereMesh.new()
-	clod.radial_segments = 7
-	clod.rings = 3
-	clod.radius = 0.5
-	clod.height = 1.0
-	var dirt := VetKit.worn(Color("2a3344"))
+	var dirt := VetKit.worn(Color("46597c"))
 	for i in 44:
 		var m := MeshInstance3D.new()
 		var big := 0.6 + 1.5 * fposmod(i * 0.37, 1.0)
@@ -275,14 +270,43 @@ func _break_some() -> void:
 			m.mesh = VetProps.mesh_of("crystal_a" if i % 2 else "crystal_far")
 			m.scale = Vector3(0.9, 1.0, 0.8) * big * (0.42 if i % 2 else 0.12)
 		else:
-			m.mesh = clod
+			m.mesh = _clod(i)
 			m.material_override = dirt
-			m.scale = Vector3(0.20, 0.15 + 0.08 * sin(i * 2.7), 0.26) * big
+			m.scale = Vector3(0.30, 0.24 + 0.08 * sin(i * 2.7), 0.36) * big
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.visible = false
 		m.layers = VetFlightCity.LAYER
 		place.add_child(m)
 		_debris.append({"n": m, "t": 0.0, "v": Vector3.ZERO, "a": Vector3(sin(i), cos(i * 1.3), sin(i * 2.1)).normalized(), "w": 9.0})
+
+
+## A lump of frozen ground, about one across: a rough ball with its sides broken off flat.
+static func _clod(k: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40 + k
+	var ball := SphereMesh.new()
+	ball.radial_segments = 11
+	ball.rings = 6
+	ball.radius = 0.5
+	ball.height = 1.0
+	var a := ball.get_mesh_arrays()
+	var sides := []
+	for i in 7:
+		sides.append([Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), rng.randf_range(0.24, 0.40)])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i: int in a[Mesh.ARRAY_INDEX]:
+		var p: Vector3 = a[Mesh.ARRAY_VERTEX][i]
+		var g := (p * 100.0).round()
+		p *= 0.86 + 0.26 * fposmod(sin(g.x * 0.127 + g.y * 0.311 + g.z * 0.747 + k) * 437.58, 1.0)
+		for s in sides:
+			p -= (s[0] as Vector3) * maxf(p.dot(s[0]) - float(s[1]), 0.0) * 0.9
+		st.set_color(Color(0.9, 0.9, 0.9))
+		st.set_uv(a[Mesh.ARRAY_TEX_UV][i])
+		st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()
 
 
 ## Broken crystal and earth thrown up over the glass. way: from which side it comes.

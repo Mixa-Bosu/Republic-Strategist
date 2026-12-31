@@ -115,7 +115,7 @@ func build(args: Array) -> void:
 	mark("pilot", VetCockpitKit.SEAT + Vector3(-VetCockpitKit.HALF, 0, 0), 180.0)
 	mark("mate", (marks["pilot"] as Transform3D).origin, 180.0)
 	mark("first", Vector3(-0.02, VetCockpitKit.FLOOR, -6.73), 180.0)
-	mark("second", Vector3(-0.80, VetCockpitKit.FLOOR, -6.66), 175.0)
+	mark("second", Vector3(-0.72, VetCockpitKit.FLOOR, -6.60), 175.0)
 	mark("ahead", VetCockpitKit.EYE + Vector3(-0.3, -0.1, -8.0), 180.0)       # (through the glass, to look at)
 	var all := AABB(Vector3(-3, 0, -12), Vector3(6, 8, 14))
 	camera("dash", Vector3(0.30, 4.80, -8.52), Vector3(-0.36, 4.36, -6.9), 66.0, all)
@@ -134,51 +134,18 @@ func build(args: Array) -> void:
 		"home": _home()
 		"flight": _flight()
 		_: _blockade()
-	_yours()
+	cab.sit_you()
 
 
-## Your own body in the other seat. For your own eyes it has no head and no
-## cloak over it, and leans back further than the seat does, as your eyes are
-## where the picture wants them: look down and there
-## are your legs, your boots on the pedals and your hands on the stick. For a
-## camera in the cockpit it's all of you.
-const YOURS_BACK := 0.04
-const YOURS_LEANS := 19.0          # degrees (moved back instead, your knees go down into the seat)
-var yours: PilotSeat
-var _yours_at := Transform3D.IDENTITY
-var _headless: LiveBody.Headless
-var _through_eyes := false
-
-func _yours() -> void:
-	var r := LiveStage.dressed("you", LiveLooks.you())
-	r.name = "Yours"
-	yours = cab.sit("r", r, false, true)
-	_yours_at = r.transform
-	_headless = LiveBody.Headless.new()
-	_headless.name = "Headless"
-	r.skeleton().add_child(_headless)
-	_your_eyes(true)
-
-
-func _your_eyes(yes: bool) -> void:
-	var r := yours.rig
-	_through_eyes = yes
-	_headless.active = yes
-	if not yes:
-		r.skeleton().set_bone_pose_scale(r._bone.head, Vector3.ONE)
-	r.transform = _yours_at.translated_local(Vector3(0, 0, -YOURS_BACK if yes else 0.0))
-	yours.sway = Vector2(0.0, -YOURS_LEANS if yes else 0.0)
-	for m: MeshInstance3D in r.find_children("poncho*", "MeshInstance3D", true, false):
-		m.visible = not yes
-
-
+## Your own body is in the other seat (VetCockpitKit.sit_you): what your own
+## eyes see of it, or all of you for a camera in here.
 func _your_seat() -> void:
-	if yours == null or not is_instance_valid(yours) or not is_instance_valid(yours.rig):
+	if cab.yours == null or not is_instance_valid(cab.yours) or not is_instance_valid(cab.yours.rig):
 		return
 	var on := stage as LiveStage if stage != null and is_instance_valid(stage) else null
 	var eyes := on == null or on.view != "room"
-	if eyes != _through_eyes:
-		_your_eyes(eyes)
+	if eyes != cab.through_eyes:
+		cab.your_eyes(eyes)
 	if on != null and on.me != null and is_instance_valid(on.me.rig):
 		on.me.rig.visible = false      # (the one the scene moves would stand up to his belt in the seat)
 
@@ -209,7 +176,7 @@ func _exit_tree() -> void:
 
 func _blockade() -> void:
 	cab.hull()
-	var flier := person("pilot", "pilot", {"flour": 0.25})
+	var flier := person("pilot", "pilot", {"flour": 0.25, "bare": true})
 	man = cab.sit("l", flier, false, true)
 	# One between the seats, one over the pilot's far shoulder.
 	var a := person("first", "first", {"flour": 0.4})
@@ -220,7 +187,7 @@ func _blockade() -> void:
 	var over := Vector3(0, 0.17, -0.985)           # (the heel of it behind, his fingers over the top)
 	var down := Vector3(0, -0.985, -0.17)
 	_leans = [cab.lean(a, marks["first"].origin, 180.0, 36.0, {"r": [Vector3(0.285, 4.654, -7.222), over, down, Vector3(-0.7, -0.7, -0.3), 0.68], "l": [Vector3(-0.285, 4.654, -7.222), over, down, Vector3(0.7, -0.7, -0.3), 0.68]}),
-		cab.lean(b, marks["second"].origin, 175.0, 28.0, {"r": [Vector3(-0.690, 4.654, -7.222), over, down, Vector3(-0.7, -0.7, -0.3), 0.68], "l": "thigh"})]
+		cab.lean(b, marks["second"].origin, 175.0, 38.0, {"r": [Vector3(-0.690, 4.654, -7.222), over, down, Vector3(-0.7, -0.7, -0.3), 0.68], "l": "thigh"})]
 	# ---- outside
 	var sky := SpaceSkies.pick(Veteran.WORLD)
 	CineKit.space_sky(env, sky, float(SpaceSkies.SKIES[sky].energy) * 0.55, 205.0)
@@ -278,9 +245,10 @@ func _hulk(kind: String, i: int) -> Dictionary:
 	return {"node": s, "x": -99999.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "i": i}
 
 
-## The next ship of the row comes in from the left, its bow at `x`.
+## The next ship of the row comes in from the left, its bow at `x`. (She herself
+## creeps some 110 m on while it goes by, and its bridge hangs low: it has to pass well ahead.)
 func _slip(i: int, x: float) -> void:
-	var how: Array = [[142.0, -190.0, 5.0], [168.0, -235.0, -6.0], [134.0, -160.0, 9.0], [156.0, -210.0, -2.0], [176.0, -180.0, 6.0]][_next % 5]
+	var how: Array = [[142.0, -190.0, 5.0], [168.0, -235.0, -6.0], [134.0, -205.0, 9.0], [156.0, -210.0, -2.0], [176.0, -180.0, 6.0]][_next % 5]
 	_next += 1
 	var r: Dictionary = _row[i]
 	r.x = x - 412.0
@@ -358,6 +326,7 @@ func _home() -> void:
 		cart.position = ShipDecks.CART_ASIDE
 		cart.rotation.y = ShipDecks.CART_TURN
 	_doors()
+	_housing()
 	_put_home(-1.0, -1.0)
 	_noise = Sfx.loop("radio_static", self, -17.0)
 	_hum = Sfx.loop("room_cockpit", self, -12.0)
@@ -379,7 +348,106 @@ func _doors() -> void:
 		VetKit.box(leaf, Vector3(1.4, ShipDecks.MOUTH_H + 0.4, 0.54), Vector3(-sx * (hw * 0.5 - 1.6), 0, 0), red)
 		for y in [-4.6, 0.0, 4.6]:
 			VetKit.box(leaf, Vector3(hw - 1.0, 0.5, 0.8), Vector3(0, y, 0), plate)
+		for m: MeshInstance3D in leaf.find_children("*", "MeshInstance3D", true, false):
+			m.layers = SHIP_LAYER
 		_leaf_doors.append(leaf)
+
+
+## What she looks like round her hangar from out there: a housing on her flank,
+## plated like the rest of her, with a red frame round the mouth and room at both
+## sides for the doors to slide into. Her model knows nothing of a hangar: what of
+## its hull would stand in there is left out.
+const HOUSE := AABB(Vector3(-31, -3, -36.3), Vector3(62, 23.5, 52.3))     # in the hangar's own space
+
+func _housing() -> void:
+	var w := ShipDecks.MOUTH_W * 0.5
+	var h := ShipDecks.MOUTH_H
+	var c := ShipDecks.MOUTH_CUT
+	var lo := HOUSE.position
+	var hi := HOUSE.end
+	var mouth := func(out_: float) -> PackedVector2Array:
+		var k := c + out_ * 0.41
+		return [Vector2(-w - out_, -out_), Vector2(w + out_, -out_), Vector2(w + out_, h + out_ - k), Vector2(w + out_ - k, h + out_), Vector2(-w - out_ + k, h + out_), Vector2(-w - out_, h + out_ - k)]
+	var round_ := func(in_: float) -> PackedVector2Array:
+		var a := Vector2(lo.x + in_, lo.y + in_)
+		var b := Vector2(hi.x - in_, hi.y - in_)
+		return [a + Vector2(2.5, 0), Vector2(b.x - 2.5, a.y), Vector2(b.x, a.y + 2.5), b - Vector2(0, 5), b - Vector2(5, 0), Vector2(a.x + 5, b.y), Vector2(a.x, b.y - 5), a + Vector2(0, 2.5)]
+	var white := SurfaceTool.new()
+	var grey := SurfaceTool.new()
+	var red := SurfaceTool.new()
+	for st: SurfaceTool in [white, grey, red]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_belt(white, mouth.call(1.3), lo.z, round_.call(1.6), lo.z)
+	_belt(grey, round_.call(1.6), lo.z, round_.call(0.0), lo.z + 1.6)
+	_belt(white, round_.call(0.0), lo.z + 1.6, round_.call(0.0), hi.z)
+	_belt(red, mouth.call(0.0), lo.z - 0.35, mouth.call(1.3), lo.z - 0.35)
+	_belt(red, mouth.call(1.3), lo.z - 0.35, mouth.call(1.3), lo.z)
+	_belt(grey, mouth.call(0.0), ShipDecks.HG_FRONT - 0.35, mouth.call(0.0), lo.z - 0.35)
+	var k := 139.0 / MIXOO                   # (her plates are laid on by her real metres)
+	var lies := Projection(Transform3D(Basis(Vector3(0, 0, k), Vector3(0, k, 0), Vector3(k, 0, 0)), Vector3.ZERO))
+	for e in [[white, Color(0.70, 0.70, 0.695), 0.0, 1.0], [grey, Color(0.34, 0.345, 0.36), 0.0, 0.0], [red, Color(0.62, 0.125, 0.085), 1.0, 0.0]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = (e[0] as SurfaceTool).commit()
+		mi.material_override = CineKit.shader_mat(HullPaint.SHADER, {"base": e[1], "to_ship": lies, "plates": load(HullPaint.PLATES), "plates_n": load(HullPaint.PLATES_N), "painted": e[2], "windows": e[3]})
+		mi.layers = SHIP_LAYER
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_bay.add_child(mi)
+	var in_ := HOUSE.grow(-0.7)
+	for m: MeshInstance3D in _mixoo.find_children("*", "MeshInstance3D", true, false):
+		var x := _bay.transform.affine_inverse() * HullPaint._to_root(m, _mixoo)
+		if not (x * m.get_aabb()).intersects(in_):
+			continue
+		for i in m.mesh.get_surface_count():
+			var was := m.get_active_material(i) as ShaderMaterial
+			if was == null or not was.shader.code.contains("void fragment() {") or not was.shader.code.contains("void vertex() {"):
+				continue
+			var mat := was.duplicate() as ShaderMaterial
+			mat.shader = CineKit.shader(was.shader.code \
+				.replace("void vertex() {", "uniform mat4 to_bay; uniform vec3 bay_mid; uniform vec3 bay_half; varying vec3 in_bay;\nvoid vertex() {\n\tin_bay = (to_bay * vec4(VERTEX, 1.0)).xyz - bay_mid;") \
+				.replace("void fragment() {", "void fragment() {\n\tif (all(lessThan(abs(in_bay), bay_half))) { discard; }"))
+			mat.set_shader_parameter("to_bay", Projection(x))
+			mat.set_shader_parameter("bay_mid", in_.get_center())
+			mat.set_shader_parameter("bay_half", in_.size * 0.5)
+			m.set_surface_override_material(i, mat)
+
+
+## Flat faces from one outline to the next one round it, further out or further
+## back (both once round the mouth's middle, the way the hands of a clock don't go).
+static func _belt(st: SurfaceTool, a: PackedVector2Array, az: float, b: PackedVector2Array, bz: float) -> void:
+	var mid := Vector2(0, ShipDecks.MOUTH_H * 0.5)
+	var turn := func(p: Vector2) -> float: return fposmod((p - mid).angle() + PI * 0.75, TAU)
+	var sides := []
+	for e in [[a, az], [b, bz]]:
+		var l: Array = Array(e[0] as PackedVector2Array)
+		l.sort_custom(func(p: Vector2, q: Vector2) -> bool: return turn.call(p) < turn.call(q))
+		sides.append([l.map(func(p: Vector2) -> Vector3: return Vector3(p.x, p.y, e[1])), l.map(func(p: Vector2) -> float: return turn.call(p))])
+	var i := 0
+	var j := 0
+	var na: int = sides[0][0].size()
+	var nb: int = sides[1][0].size()
+	while i < na or j < nb:
+		var pa: Vector3 = sides[0][0][i % na]
+		var pb: Vector3 = sides[1][0][j % nb]
+		var ta: float = sides[0][1][(i + 1) % na] + (TAU if i + 1 >= na else 0.0) if i < na else INF
+		var tb: float = sides[1][1][(j + 1) % nb] + (TAU if j + 1 >= nb else 0.0) if j < nb else INF
+		var c: Vector3
+		if ta <= tb:
+			i += 1
+			c = sides[0][0][i % na]
+		else:
+			j += 1
+			c = sides[1][0][j % nb]
+		var n := (pb - pa).cross(c - pa).normalized()
+		if n.is_zero_approx():
+			continue
+		var out_ := Vector3((pa.x + pb.x + c.x) / 3.0, (pa.y + pb.y + c.y) / 3.0 - mid.y, 0.0)
+		# (outside is towards you, or away from the middle; in the mouth's own edge, towards it)
+		var want := n.z < 0.0 if absf(n.z) > 0.5 else (n.dot(out_) > 0.0) == (a != b or a.size() == 8 or az < bz)
+		if not want:
+			n = -n
+		for p: Vector3 in ([pa, c, pb] if want else [pa, pb, c]):
+			st.set_normal(n)
+			st.add_vertex(p)
 
 
 func _flight() -> void:
@@ -459,7 +527,7 @@ func night_out(far := 1150.0) -> void:
 
 ## The man you have left, in the left seat, the book open on his knees.
 func _mate(left: String, right: String) -> void:
-	man = cab.sit("l", person("mate", "mate", {"flour": 0.4}), false, true)
+	man = cab.sit("l", person("mate", "mate", {"flour": 0.4, "bare": true}), false, true)
 	book = BookPages.book(cab, Vector3.ZERO, left, right, 0.92)
 	for n: GeometryInstance3D in book.find_children("*", "GeometryInstance3D", true, false):
 		n.layers |= ShuttleCockpit.CABIN | ShuttleCockpit.SPILLED
@@ -680,7 +748,8 @@ func _fall(t: float, delta: float) -> void:
 		(_haze.material_override as StandardMaterial3D).albedo_color.a = 1.0 - out
 		_haze.visible = out < 1.0
 		_shake = maxf(_shake, 0.7 * (1.0 - smoothstep(0.0, 2.6, u)))
-		fly.pos += Vector3(0, -26.0, -240.0) * delta * (1.0 - 0.5 * smoothstep(1.0, 8.0, u))
+		# (slower and slower: however long they talk, the city is still ahead of them)
+		fly.pos += Vector3(0, -26.0, -240.0) * delta * (1.0 - 0.5 * smoothstep(1.0, 8.0, u) - 0.36 * smoothstep(8.0, 20.0, u) - 0.13 * smoothstep(26.0, 60.0, u))
 		fly.rot = Vector3(lerpf(-22.0, -13.5, TrooperRig.ease(u, 0.0, 5.0)), 3.5 * sin(u * 0.35), 7.0 * _bell(u, 0.6, 5.2) + 0.8 * sin(_t * 0.4))
 		trim.pitch = 0.45 * _bell(u, 0.0, 4.2)
 		trim.roll = -0.25 * _bell(u, 0.4, 3.4) + 0.2 * _bell(u, 2.8, 5.8)

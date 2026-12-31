@@ -46,6 +46,7 @@ class One:
 	var lies := Quaternion.IDENTITY
 
 var under: Callable              # (x, z, y): how high he'd stand there who stands at y now, NAN = nowhere near
+var pad := Vector2.ZERO          # on a hard floor: from the joint of his knee down to what he kneels on, and as much for the toe behind it (0: they sink in)
 var _leg: Array[One] = []
 var _hips := -1
 var _on := 0.0
@@ -114,7 +115,7 @@ func step(sk: Skeleton3D, rig: Node3D, dt: float, stands: bool) -> void:
 				if kn.distance_to(it.knee_asked) > MOVED:
 					it.knee_asked = kn
 					it.knee = _near(under.call(kn.x, kn.y, y), y)
-				want = it.knee
+				want = it.knee + maxf(0.0, pad.x * k - (at.y - y))
 				knee = maxf(knee, want)
 			low = minf(low, want)
 		else:
@@ -152,7 +153,7 @@ func _shin(sk: Skeleton3D, it: One, world: Transform3D, y: float, k: float, dt: 
 			it.toe_asked = on
 			it.toe_y = _near(under.call(on.x, on.y, y), y)
 		var long := maxf(0.01, back.length())
-		var drop := y + it.toe_y + it.legs.rest_toe * k - knee.y
+		var drop := y + it.toe_y + maxf(it.legs.rest_toe, pad.y) * k - knee.y
 		want = clampf(asin(clampf(back.y / long, -1.0, 1.0)) - asin(clampf(drop / long, -1.0, 1.0)), -SHIN, SHIN) * _on
 	it.shin += (want - it.shin) * (1.0 - exp(-QUICK * dt))
 	if absf(it.shin) < 0.01:

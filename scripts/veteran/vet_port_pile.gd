@@ -343,7 +343,8 @@ func shards(foot: Vector3, h: float, many: int, p: Array, rng: RandomNumberGener
 
 ## A tower of the crystal city (for the city's own paint): sides, a slanting
 ## roof. lit: how many of its windows. big: how much bigger than usual they are.
-func tower(rng: RandomNumberGenerator, foot: Vector3, r: float, h: float, sides := 6, lean := 0.0, lit := 1.0, big := 1.0, turn := -1.0) -> void:
+## Gives back how it leans.
+func tower(rng: RandomNumberGenerator, foot: Vector3, r: float, h: float, sides := 6, lean := 0.0, lit := 1.0, big := 1.0, turn := -1.0) -> Basis:
 	var a0 := rng.randf() * TAU if turn < 0.0 else turn
 	var tip := rng.randf() * TAU
 	var tilt := Basis.from_euler(Vector3(rng.randf_range(-lean, lean), 0, rng.randf_range(-lean, lean)))
@@ -362,6 +363,7 @@ func tower(rng: RandomNumberGenerator, foot: Vector3, r: float, h: float, sides 
 			var q := (i + 1) % sides
 			_flat([rows[j][i], rows[j][q], rows[j + 1][q], rows[j + 1][i]], mid, p)
 	_flat(rows[2], mid, p)
+	return tilt
 
 
 func is_empty() -> bool:

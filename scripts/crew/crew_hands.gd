@@ -53,7 +53,8 @@ func on(s: String, key: String, at: Array, takes: float, past := Vector3.ZERO) -
 	var h: Hand = _hands[s]
 	h.past = past
 	if h.key != key:
-		h.from = at if h.now.is_empty() or h.key == "" else h.now
+		# (still on its way back from the last thing: on from there)
+		h.from = at if h.now.is_empty() or h.key == "" and h.w <= 0.002 else h.now
 		h.from_w = h.w
 		h.pole_from = h.pole if h.w > 0.002 else Vector3.ZERO
 		h.key = key

@@ -90,6 +90,52 @@ static func roll_at(rig: TrooperRig, s: String, to: Array) -> float:
 	return in_.signed_angle_to(lies - fore * lies.dot(fore), fore)
 
 
+## A hand on its way from one lie to another as its arm takes it there: his wrist
+## goes across, his elbow swings, and in between his hand keeps to the forearm it
+## sits on. `a`, `b`: [palm, fingers, palm's way, elbow (his own space), grip].
+## `rolls` keeps which way round it rolls, from frame to frame.
+static func between(rig: TrooperRig, s: String, a: Array, b: Array, e: float, off: Vector3, rolls: Array) -> Array:
+	var bends := []
+	var wrists := []
+	for i in 2:
+		var to: Array = [a, b][i]
+		var f := (to[1] as Vector3).normalized()
+		var w: Vector3 = (to[0] as Vector3) - f * PALM
+		var own := _forearm(rig, s, w, to[3]).inverse()
+		var bend := Quaternion(Vector3.RIGHT, own * f) if (own * f).x > -0.999 else Quaternion(Vector3.UP, PI)
+		var lies := bend.inverse() * (own * (to[2] as Vector3))
+		var roll := atan2(lies.z, lies.y)
+		if rolls.size() <= i:
+			rolls.append(roll)
+		rolls[i] = float(rolls[i]) + wrapf(roll - float(rolls[i]), -PI, PI)
+		bends.append(bend)
+		wrists.append(w)
+	var at := (wrists[0] as Vector3).lerp(wrists[1], e) + off
+	var elbow := (a[3] as Vector3).lerp(b[3], e)
+	var arm := _forearm(rig, s, at, elbow)
+	var bent := (bends[0] as Quaternion).slerp(bends[1], e)
+	var rolled := lerpf(rolls[0], rolls[1], e)
+	var fingers := arm * (bent * Vector3.RIGHT)
+	return [at + fingers * PALM, fingers, arm * (bent * Vector3(0, cos(rolled), sin(rolled))), elbow, lerpf(a[4], b[4], e)]
+
+
+## His forearm with his wrist there: x along it, y where his palm looks when it hangs.
+static func _forearm(rig: TrooperRig, s: String, wrist: Vector3, elbow_to: Vector3) -> Basis:
+	var sh := rig.bone_pos(s + "_upper")
+	var a := sh.distance_to(rig.bone_pos(s + "_fore"))
+	var b := rig.bone_pos(s + "_fore").distance_to(rig.bone_pos(s + "_hand"))
+	var d := wrist - sh
+	var dir := d.normalized()
+	var far := clampf(d.length(), absf(a - b) + 0.01, (a + b) * 0.99)
+	var hint: Vector3 = rig.global_basis.orthonormalized() * elbow_to
+	var pole := (hint - dir * hint.dot(dir)).normalized()
+	var ang := acos(clampf((a * a + far * far - b * b) / (2.0 * a * far), -1.0, 1.0))
+	var elbow := sh + (dir * cos(ang) + pole * sin(ang)) * a
+	var fore := (sh + dir * far - elbow).normalized()
+	var in_ := ((elbow - sh).cross(fore) * (1.0 if s == "l" else -1.0)).normalized().rotated(fore, _rest(rig, s))
+	return Basis(fore, in_, fore.cross(in_))
+
+
 ## x, but it comes up against `most` softly.
 static func _soft(x: float, most: float) -> float:
 	var free := most * 0.7

@@ -21,8 +21,11 @@ const PIECES := {
 	"l_leg": ["L_Thigh", "body", 4.0], "l_shin": ["L_Calf", "l_leg", 3.0],
 	"t_leg": ["T_Thigh", "body", 3.0], "t_shin": ["T_Calf", "t_leg", 2.0],      # (a droideka's third)
 }
+const ROUND := 48                 # so many ways round a piece is felt for its outside
 const SETTLE := 5.0               # after this it is just lying there
+const STANDS := 0.46              # with its body this far off the ground and at rest it is still up on its knees
 const FLOORS_FROM := 12           # the first collision layer the pieces' floors use, one each
+const HOLDS := 1 << 9             # what holds nothing but these pieces: the steps of a stair, a wall that is drawn low
 
 const MUDDY := 90                # ... no more pieces than this carry the mud over (every one of them takes a place of its own in the shaders)
 
@@ -31,9 +34,13 @@ static var _falling: Array = []   # the ones still coming down
 
 var _bodies := {}
 var _mids := {}                   # piece -> its middle, seen from its bone
+var _wide := {}                   # piece -> how far round that it reaches, more or less
 var _floors := {}                 # piece -> what it lies on
 var _ground: Callable             # (x, z) -> how high the field lies there
 var _t := 0.0
+var _legs: Array[Joint3D] = []    # what holds its legs together, and them to its body
+var _way := Vector3.ZERO          # which way it was thrown
+var _up := 0.0                    # for so long it has stood there (-1: it has given way)
 var _still := false
 
 
@@ -121,8 +128,26 @@ static func cut(rig: DroidRig) -> Dictionary:
 				tools[p].from.append([String(mi.name), s])
 	for p in tools:
 		tools[p].box = boxes[p]
+		tools[p].hull = _hull((tools[p].mesh as ArrayMesh).create_convex_shape(true, false).points)
 	_cuts[rig.cut_as()] = tools
 	return tools
+
+
+## The points of a piece that stick out furthest, all the way round: what it
+## lies on once it is down.
+static func _hull(points: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in ROUND:
+		var y := 1.0 - 2.0 * (i + 0.5) / ROUND
+		var a := i * 2.399963
+		var way := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
+		var best := points[0]
+		for v in points:
+			if v.dot(way) > best.dot(way):
+				best = v
+		if best not in out:
+			out.append(best)
+	return out
 
 
 ## Take a droid apart where it stands. push: the way it is thrown (world
@@ -174,17 +199,23 @@ func _break(rig: DroidRig, parts: Dictionary, push: Vector3, blown: bool) -> voi
 					for what in ["mud", "joint", "own"]:
 						mi.set_instance_shader_parameter(what, src.get_instance_shader_parameter(what))
 		b.add_child(mi)
-		var box: AABB = parts[p].box
 		var cs := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = (box.size * k * 0.86).max(Vector3.ONE * 0.05)
+		var shape := ConvexPolygonShape3D.new()
+		var mid := (parts[p].box as AABB).get_center()
+		var hull := PackedVector3Array()
+		for v: Vector3 in parts[p].hull:
+			hull.append((v - mid) * k)
+		shape.points = hull
+		shape.margin = 0.004
 		cs.shape = shape
-		cs.position = box.get_center() * k
+		cs.position = mid * k          # (its weight is there)
 		b.add_child(cs)
 		_bodies[p] = b
 		_mids[p] = cs.position
+		_wide[p] = (parts[p].box as AABB).size.length() * k * 0.3
 		_floor_for(p, b)
 	_falling.append(self)
+	_way = Vector3(push.x, 0.0, push.z).normalized()
 	# Which joints hold.
 	var gives := {"head": 0.55, "r_arm": 0.3, "l_arm": 0.4, "r_fore": 0.25, "l_fore": 0.25, "r_leg": 0.15, "l_leg": 0.15, "r_shin": 0.2, "l_shin": 0.2, "t_shin": 0.2,
 		"t_leg": 9.0}
@@ -206,6 +237,8 @@ func _break(rig: DroidRig, parts: Dictionary, push: Vector3, blown: bool) -> voi
 		else:
 			j = PinJoint3D.new()
 		add_child(j)
+		if "leg" in p or "shin" in p:
+			_legs.append(j)
 		j.global_transform = Transform3D((_bodies[p] as RigidBody3D).global_transform.basis, (_bodies[p] as RigidBody3D).global_position)
 		j.node_a = j.get_path_to(_bodies[up])
 		j.node_b = j.get_path_to(_bodies[p])
@@ -235,7 +268,7 @@ func _floor_for(p: String, b: RigidBody3D) -> void:
 	cs.shape = WorldBoundaryShape3D.new()
 	body.add_child(cs)
 	add_child(body)
-	b.collision_mask = Solid.LAYER | bit
+	b.collision_mask = Solid.LAYER | HOLDS | bit
 	for w in _falling:
 		if w._bodies.has(p):
 			w._bodies[p].add_collision_exception_with(body)
@@ -260,6 +293,8 @@ func _lay(p: String) -> void:
 	if not hit.is_empty() and hit.position.y > under.y - 0.3:
 		under = hit.position
 		up = hit.normal
+		if hit.collider.has_meta("steps"):       # (a slope over the edges of steps: its own floor goes through their corners)
+			under.y -= float(hit.collider.get_meta("steps"))
 	(_floors[p] as Node3D).global_transform = Transform3D(Basis(Quaternion(Vector3.UP, up)), under)
 
 
@@ -272,8 +307,27 @@ func _process(delta: float) -> void:
 	var want := clampi(int(60.0 / maxf(Engine.time_scale, 0.05)), 60, 480)
 	if want != Engine.physics_ticks_per_second:
 		Engine.physics_ticks_per_second = want
+	_slump(delta)
 	if _t > SETTLE:
 		settle()
+
+
+## One that comes to rest on its knees goes down after all: its legs give, and it
+## tips over the way it was thrown.
+func _slump(delta: float) -> void:
+	var b: RigidBody3D = _bodies.get("body")
+	if b == null or _up < 0.0:
+		return
+	var high := (b.global_transform * (_mids.body as Vector3)).y - (_floors.body as Node3D).global_position.y
+	_up = _up + delta if high > STANDS and b.linear_velocity.length() < 0.5 else 0.0
+	if _up < 0.12:
+		return
+	_up = -1.0
+	for j in _legs:
+		j.queue_free()
+	var way := _way if _way != Vector3.ZERO else b.global_basis.z
+	b.linear_velocity += way * 0.9
+	b.angular_velocity += Vector3.UP.cross(way) * 2.4
 
 
 ## Leave the pieces lying as plain meshes.
@@ -292,6 +346,36 @@ func settle() -> void:
 		var b: RigidBody3D = _bodies[p]
 		b.freeze = true
 		b.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## Somebody comes by, `r` wide, his feet at `at`, that fast: he pushes aside what
+## lies in his way. free: a point on the ground -> the nearest one where there is room.
+func aside(at: Vector3, v: Vector3, r: float, free: Callable) -> void:
+	var on := Vector3(v.x, 0.0, v.z)
+	var long := minf(on.length() * 0.12, 0.5)           # (on the run he is as long as his stride)
+	on = on.normalized()
+	var on_him := false
+	for p in _bodies:
+		var b: RigidBody3D = _bodies[p]
+		var mid := b.global_transform * (_mids[p] as Vector3)
+		var off := Vector3(mid.x - at.x, 0.0, mid.z - at.z)
+		off -= on * clampf(off.dot(on), -long, long)
+		var room: float = r + _wide[p] - off.length()
+		if room <= 0.0 or absf(mid.y - at.y) > 0.5:
+			continue
+		var out := off.normalized() if off.length() > 0.01 else Vector3(on.z, 0.0, -on.x)
+		var to: Vector2 = free.call(Vector2(mid.x, mid.z) + Vector2(out.x, out.z) * minf(room, 0.12))
+		b.global_position += Vector3(to.x - mid.x, 0.0, to.y - mid.z)
+		if not _still:
+			b.linear_velocity += out * maxf(0.0, 1.2 - b.linear_velocity.dot(out))
+		on_him = true
+	if not on_him or _still:
+		return
+	# (shoved along the ground: no arm or leg is flung up)
+	for b: RigidBody3D in _bodies.values():
+		var flat := Vector2(b.linear_velocity.x, b.linear_velocity.z).limit_length(1.6)
+		b.linear_velocity = Vector3(flat.x, minf(b.linear_velocity.y, 0.3), flat.y)
+		b.angular_velocity = b.angular_velocity.limit_length(5.0)
 
 
 func body() -> Node3D:

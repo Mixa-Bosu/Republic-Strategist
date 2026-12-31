@@ -132,7 +132,7 @@ void vertex() {
 	VERTEX = a; NORMAL = normalize(cross(b - a, c - a)) * side * -1.0;
 }
 void fragment() {
-	if (!FRONT_FACING) NORMAL = -NORMAL;
+	if (dot(NORMAL, VIEW) < 0.0) NORMAL = -NORMAL;
 	float g = texture(grime, q * vec2(0.5, 2.0)).r;
 	ALBEDO = col * (0.75 + 0.5 * g); ROUGHNESS = 0.95; SPECULAR = 0.1;
 }"
@@ -158,6 +158,34 @@ static func curtain(up: Node3D, side: float) -> MeshInstance3D:
 	up.add_child(m)
 	m.position = Vector3(side * (W / 2 - 0.05), TOP + 0.03, GLASS + 0.17)
 	return m
+
+
+const STREETS := "shader_type spatial; render_mode unshaded, blend_add, fog_disabled, depth_draw_never, shadows_disabled; varying vec3 w; void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; } void fragment() { vec2 cell = vec2(58.0, 71.0); vec2 p = w.xz + vec2(9.0, 23.0); vec2 d = (0.5 - abs(fract(p / cell) - 0.5)) * cell; vec2 b = 13.0 + fwidth(p) * fwidth(p); vec2 s = exp(-d * d / b) * sqrt(13.0 / b); vec2 k = (fract(p.yx / 14.5) - 0.5) * 14.5; vec2 dots = exp(-k * k / (5.0 + fwidth(p.yx) * fwidth(p.yx))); vec2 run = smoothstep(0.75, 1.0, sin(p.yx * 0.05 + TIME * vec2(0.45, -0.38) + floor(p / cell + 0.5) * 2.4)); float on = dot(s, 0.30 + 0.70 * dots + 0.45 * run) * (0.75 + 0.35 * sin(p.x * 0.013) * sin(p.y * 0.017 + 1.0)); ALBEDO = vec3(1.0, 0.56, 0.27) * on * 0.34 * exp(-length(w - CAMERA_POSITION_WORLD) * 0.0036); }"
+const HAZE := "shader_type spatial; render_mode unshaded, blend_mix, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled; uniform vec3 low = vec3(0.20, 0.36, 0.60); uniform vec3 band = vec3(0.42, 0.26, 0.20); varying vec3 d; void vertex() { d = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; } void fragment() { float y = normalize(d).y; ALBEDO = low + band * exp(-pow((y - 0.005) * 16.0, 2.0)); ALPHA = smoothstep(-0.155, -0.052, y); }"
+
+## The streets far down in the mist, and the haze in which the plains go over
+## into the sky (VetKit.NIGHT has its colours).
+## foot: how far down they are; sky: the colours of a night that has its own;
+## all_round: streets on every side of the house.
+static func streets(up: Node3D, foot := UP40, sky := {}, all_round := false) -> void:
+	var flat := PlaneMesh.new()
+	flat.size = Vector2(1500, 1200) if not all_round else Vector2(2000, 2000)
+	var round_ := CylinderMesh.new()
+	round_.top_radius = 720.0
+	round_.bottom_radius = 720.0
+	round_.height = foot - 32.0
+	round_.radial_segments = 72
+	round_.rings = 1
+	round_.cap_top = false
+	round_.cap_bottom = false
+	for e in [[flat, Vector3(0, -foot + 2.0, -550 if not all_round else 0), STREETS, 0], [round_, Vector3(0, -(foot + 32.0) / 2.0, 0), HAZE, -1]]:
+		var m := MeshInstance3D.new()
+		m.mesh = e[0]
+		m.material_override = CineKit.shader_mat(e[2], sky if e[2] == HAZE else {})
+		m.material_override.render_priority = e[3]
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		up.add_child(m)
+		m.position = e[1]
 
 
 ## The city out there, blue to the edge of the world. Returns what moves in it.
@@ -204,6 +232,10 @@ static func city(up: Node3D, env: Environment, rng: RandomNumberGenerator) -> Di
 	env.fog_light_color = Color("37609a")
 	env.fog_density = 0.0019
 	env.fog_sky_affect = 0.0
+	# (it's misty down between the towers: their feet stand in that)
+	env.fog_height = -UP40 + 34.0
+	env.fog_height_density = 0.05
+	streets(n)
 	env.ambient_light_color = Color("7a6248")
 	env.ambient_light_energy = 0.6
 	env.tonemap_exposure = 1.2
@@ -277,7 +309,7 @@ static func case_that_opens(up: Node3D) -> Dictionary:
 		VetKit.box(lid, Vector3(1.05, 0.085, 0.012), Vector3(0, 0.0425, -0.135 + s * 0.129), skin)
 		VetKit.box(lid, Vector3(0.012, 0.085, 0.27), Vector3(s * 0.519, 0.0425, -0.135), skin)
 	for x in [-0.50, -0.30, 0.30, 0.50]:
-		VetKit.box(low, Vector3(0.05, 0.088, 0.282), Vector3(x, 0.041, 0), band) if absf(x) > 0.4 else VetKit.box(low, Vector3(0.05, 0.088, 0.006), Vector3(x, 0.041, -0.139), band)
+		VetKit.box(low, Vector3(0.056, 0.088, 0.282), Vector3(x, 0.041, 0), band) if absf(x) > 0.4 else VetKit.box(low, Vector3(0.05, 0.088, 0.006), Vector3(x, 0.041, -0.139), band)
 		VetKit.box(lid, Vector3(0.05, 0.088, 0.006), Vector3(x, 0.043, -0.274), band)
 		VetKit.box(lid, Vector3(0.05, 0.006, 0.282), Vector3(x, 0.088, -0.135), band)
 	for x in [-0.18, 0.18]:

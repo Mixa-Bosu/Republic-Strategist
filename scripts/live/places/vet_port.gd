@@ -47,8 +47,8 @@ const NOT_THAT_WAY := ["Not that way, sir. We don't want to be seen.", "That's f
 	"No further, sir. They've got nothing to do but look.", "Sir. Wrong end of the street."]
 const NOT_THE_GATE := ["That's the gate again, sir. From the wrong side.", "We've only just got round them, sir.", "Town's the other way, sir."]
 const NOT_THEM := ["Let them by, sir. By the wall.", "Out of the road, sir. Nobody else is standing in it."]
-## Free pieces of wall in the street: where he can stand with his back to it.
-const WALLS := {-1.0: [-59.3, -65.2, -69.9, -75.6, -79.9, -83.6, -86.6, -100.2], 1.0: [-52.4, -63.4, -65.0, -69.9, -74.4, -79.2, -82.6, -86.3, -94.6, -99.0]}
+## Free pieces of wall in the street, clear of the pillars: where he can stand with his back to it.
+const WALLS := {-1.0: [-59.4, -64.8, -70.2, -75.6, -79.8, -83.8, -97.0, -100.2], 1.0: [-52.5, -63.6, -64.9, -69.7, -74.5, -79.7, -82.1, -86.4, -93.9, -99.3]}
 const AMBIENT := 1.0
 const HORNS := [Vector3(-5.6, 5.1, -48.9), Vector3(5.6, 5.3, -66.3), Vector3(-5.6, 5.2, -88.4), Vector3(15.6, 5.6, -122.6), Vector3(26.5, 5.4, -121.0), Vector3(55.4, 5.4, -120.9)]
 
@@ -171,6 +171,7 @@ func _ship() -> void:
 
 func _floor() -> void:
 	floor_at = town.floor_at
+	tread_at = town.tread_at
 	for i in town.solids.size():
 		solid(town.solids[i][0], town.solids[i][1], town.solids[i][2])
 	for e in town.posts:
@@ -195,9 +196,9 @@ func _marks() -> void:
 	mark("gate", Vector3(0.1, 0, -34.7), 180.0)
 	mark("docker", Vector3(-1.10, 0, -35.86), 215.0)
 	mark("look1", Vector3(1.55, 0, -19.35), 180.0)
-	mark("look2", Vector3(-1.35, 0, -19.55), 180.0)
-	mark("wall1", Vector3(-5.5, 0.12, -59.3), 90.0)
-	mark("wall2", Vector3(-5.5, 0.12, -65.2), 90.0)
+	mark("look2", Vector3(-1.35, 0, -19.36), 180.0)
+	mark("wall1", Vector3(-5.37, 0.12, -59.4), 90.0)
+	mark("wall2", Vector3(-5.37, 0.12, -64.8), 90.0)
 	mark("town", Vector3(-4.6, 0.12, -53.6), 180.0)
 	for h: Array in VetWayYard.HIDES:
 		mark("hide_" + String(h[0]), h[1], h[2])
@@ -242,7 +243,7 @@ func _people() -> void:
 	bars.says = func(line: String, i: int) -> void: _droid_says(line, i)
 
 	life = VetPortLife.new(self, town)
-	life.others = [men.first, men.second]
+	life.others = [men.first, men.second, gate.docker.rig]
 	for e in [["woman", "woman"], ["friend", "friend"], ["step_man", "step"], ["hawker", "hawker"]]:
 		var at: Transform3D = marks[e[0]]
 		var r := VetFolk.kind(self, at.origin, rad_to_deg(at.basis.get_euler().y), e[1])
@@ -421,12 +422,13 @@ func cue(what: String, args := []) -> bool:
 		"way_done":
 			way.let_go()
 		"patrol":
+			_patrol_waits()
 			patrol.start(1.0 if you().origin.x < 0.0 else -1.0)
-			for w in patrol.droids:
-				_feet.append(w)
 		"walls":
 			_walls_near()
 		"chat":
+			if "street" in args:
+				_patrol_waits()
 			if stage != null:
 				for id in ["pilot", "first", "second"]:
 					(stage as LiveStage).walkabout.chat(id, VetWayLines.of(id, String(args[0]) if args.size() > 0 else "pad"))
@@ -451,6 +453,15 @@ func cue(what: String, args := []) -> bool:
 		_:
 			return false
 	return true
+
+
+## The three stand round the corner of the square until it's their time.
+func _patrol_waits() -> void:
+	patrol.waits()
+	for w in patrol.droids:
+		if not w in _feet:
+			_feet.append(w)
+			life.others.append(w)
 
 
 ## You look straight at the number from less than fifteen metres. It is one of
@@ -558,7 +569,7 @@ func _walls_near() -> void:
 	var all: Array = (WALLS[side] as Array).duplicate()
 	all.sort_custom(func(a: float, b: float) -> bool: return absf(a - p.z) < absf(b - p.z))
 	for i in 3:
-		marks["wall%d" % [1, 2, 0][i]] = Transform3D(Basis(Vector3.UP, -side * PI / 2.0), Vector3(side * (5.45 if i < 2 else 5.2), VetPortTown.PAVE, all[i]))
+		marks["wall%d" % [1, 2, 0][i]] = Transform3D(Basis(Vector3.UP, -side * PI / 2.0), Vector3(side * (5.37 if i < 2 else 5.2), VetPortTown.PAVE, all[i]))
 
 
 ## Said by one of them, over there. (It goes again by itself, whoever talks on.)

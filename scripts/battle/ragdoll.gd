@@ -29,7 +29,8 @@ const STEP := 1.0 / 120.0
 const ROUNDS := 7                # how often each step goes over all his joints
 const PULL := 9.8
 const CARRY := 0.42              # seconds his legs still try
-const CALM := Vector3(1.3, 3.0, 0.6)   # from when to when he may be moving less and less when he comes to rest, and how long that takes him
+const CALM := Vector3(1.1, 1.8, 0.6)   # from when to when he may be moving less and less when he comes to rest, and how long that takes him
+const RUB := Vector2(0.75, 0.2)   # what lies on the ground keeps so much of its speed from step to step, that many seconds after his back is down
 const FAR := Vector2(0.9, 1.8)   # metres from where he stood: from here on he slows down, no further than that (half a metre more by a blast)
 const STEEP := 0.4               # ground that is so much higher is a wall
 const GRASP := 12.0               # metres a second, as fast as somebody who has hold of him moves him
@@ -51,9 +52,25 @@ const POINTS := {
 	"al": ["L_Foot", Vector3.ZERO, 0.085, 3.0], "ar": ["R_Foot", Vector3.ZERO, 0.085, 3.0],
 	"tl": ["L_Toe0", Vector3.ZERO, 0.03, 1.2], "tr": ["R_Toe0", Vector3.ZERO, 0.03, 1.2],
 }
+## A droid is built in another way: point -> [how far off its bone, how thick it
+## is there]. (A left one stands for the right one too.)
+const BUILT := {
+	"b1": {"bk": [Vector3(0.0, 0.07, -0.16), 0.09], "nk": [Vector3.ZERO, 0.2], "ch": [Vector3.ZERO, 0.11], "hd": [Vector3(0.0, 0.03, 0.07), 0.12], "el": [Vector3.ZERO, 0.055], "wl": [Vector3.ZERO, 0.04],
+		"fl": [Vector3(0.09, -0.17, 0.0), 0.025], "al": [Vector3.ZERO, 0.07], "tl": [Vector3(0.0, 0.0, 0.05), 0.04]},
+	"b2": {"bk": [Vector3(0.0, 0.25, -0.25), 0.14], "ch": [Vector3.ZERO, 0.24], "nk": [Vector3.ZERO, 0.22], "sl": [Vector3.ZERO, 0.17], "hl": [Vector3.ZERO, 0.18],
+		"el": [Vector3.ZERO, 0.13], "wl": [Vector3.ZERO, 0.12], "fl": [Vector3(0.06, -0.12, -0.02), 0.07], "al": [Vector3.ZERO, 0.15], "tl": [Vector3(0.0, -0.02, 0.07), 0.075]},
+	"commando": {"hd": [Vector3(0.0, 0.03, 0.08), 0.17], "ch": [Vector3.ZERO, 0.17], "wa": [Vector3.ZERO, 0.15], "el": [Vector3.ZERO, 0.11], "wl": [Vector3.ZERO, 0.06],
+		"fl": [Vector3(0.14, -0.18, -0.03), 0.055], "al": [Vector3.ZERO, 0.08], "tl": [Vector3.ZERO, 0.04]},
+}
 enum {HL, HR, WA, CH, SL, SR, NK, BK, HD, EL, ER, WL, WR, FL, FR, KL, KR, AL, AR, TL, TR}     # (their places in the lists, in that order)
 const ROUND_HIM := [EL, WL, FL, ER, WR, FR]
-const LEG_OF := [[HL, KL, AL], [HR, KR, AR]]
+const LEG_OF := [[HL, KL, AL, TL], [HR, KR, AR, TR]]
+const BETWEEN := [[SL, EL, 3], [SR, ER, 3], [EL, WL, 3], [ER, WR, 3], [HL, KL, 3], [HR, KR, 3], [KL, AL, 3], [KR, AR, 3],
+	[WA, CH, 1], [CH, NK, 1], [CH, SL, 1], [CH, SR, 1], [HL, SL, 1], [HR, SR, 1]]      # so many times on the way from one to the other he is as solid as at their ends
+const PARTS := [[WA, CH, NK, BK, HD, SL, SR, HL, HR], [EL, WL, FL, SL], [ER, WR, FR, SR], [KL, AL, TL, HL], [KR, AR, TR, HR]]     # his trunk, his arms, his legs, each with the point it hangs on
+const OUT_BY := 0.05               # as far as he comes out of something at a time
+const KNEE_OUT := 0.85             # how far (radians) a knee points to a side
+const TWISTS := 0.8                # ... and his chest turns against his hips
 const HEARD := [HL, HR, CH, BK, HD, SL, SR, KL, KR]      # what makes a sound where it lands
 
 const WEARS := {"pack": 0.13, "radio": 0.15, "arc": 0.12, "jet": 0.16, "cody": 0.16, "rocket": 0.16}     # how deep that is on his back
@@ -81,8 +98,9 @@ const HELD := [
 	["el", "bk", 0.72, 1.6], ["er", "bk", 0.72, 1.6],
 ]
 const APART := [["kl", "kr", 0.17], ["al", "ar", 0.17], ["kl", "ar", 0.15], ["kr", "al", 0.15], ["wl", "wr", 0.10], ["el", "er", 0.2]]
-const LIMBS := [["L_UpperArm", "el"], ["L_Forearm", "wl"], ["L_Hand", "fl"], ["R_UpperArm", "er"], ["R_Forearm", "wr"], ["R_Hand", "fr"],
-	["L_Thigh", "kl"], ["L_Calf", "al"], ["L_Foot", "tl"], ["R_Thigh", "kr"], ["R_Calf", "ar"], ["R_Foot", "tr"]]
+## bone, the point it ends at; the upper half of an arm or a leg: the lower one too
+const LIMBS := [["L_UpperArm", "el", "L_Forearm", "wl"], ["L_Forearm", "wl"], ["L_Hand", "fl"], ["R_UpperArm", "er", "R_Forearm", "wr"], ["R_Forearm", "wr"], ["R_Hand", "fr"],
+	["L_Thigh", "kl", "L_Calf", "al"], ["L_Calf", "al"], ["L_Foot", "tl"], ["R_Thigh", "kr", "R_Calf", "ar"], ["R_Calf", "ar"], ["R_Foot", "tr"]]
 
 var rig: Node3D                  # a TrooperRig or a DroidRig
 var _to_model := Transform3D.IDENTITY   # from his bones at rest to the rig's space
@@ -103,6 +121,11 @@ var _wide := PhysicsShapeQueryParameters3D.new()
 var _ground := PackedFloat32Array()   # how high it lies under each point
 var _safe := PackedVector3Array()     # ... and where that was
 var _near := true                # is there anything to run into
+var _free := PackedVector3Array()     # where each point, and what is between them, was last outside of it
+var _mids: Array = []            # ... [a, b, how far from one to the other]
+var _part := PackedByteArray()   # which of PARTS each of all those is of, and which parts have something near them
+var _by := PackedByteArray()
+var _half := 0
 var _from := Vector3.ZERO        # where his hips were, and does he keep near it
 var _leash := false
 var _no_deck := false
@@ -121,18 +144,23 @@ var _p := PackedVector3Array()   # where each is, and was a step ago (the world)
 var _q := PackedVector3Array()
 var _r := PackedFloat32Array()   # how thick, and how easily it is moved
 var _w := PackedFloat32Array()
+var _slim := PackedFloat32Array()     # his ankles and toes: how thick they are from the side, and how far they are off the floor when he stands
+var _flat := PackedFloat32Array()
 var _ha := PackedInt32Array()    # what holds which two together, at least and at most how far apart (metres),
 var _hb := PackedInt32Array()    # and how much of what is wrong each of them makes good
 var _least := PackedFloat32Array()
 var _most := PackedFloat32Array()
 var _ga := PackedFloat32Array()
 var _gb := PackedFloat32Array()
-var _limbs: Array = []           # [bone, the point it ends at, is it an upper arm]
+var _limbs: Array = []           # [bone, the point it ends at, is it an upper arm, where the lower half ends (-1: it is no upper half), what that bends about]
 var _spine: Array = []           # [bone, how much of his chest's turn it has, is it his chest]
 var _ends: Array = []            # neck, head, collarbones
 var _legs: Array = []            # [hip, foot, how far apart they were, how long that lasts]
 var _tall := 1.0                 # how upright his back is (0: he lies)
 var _aloft := 0.0                # ... and how high he is over the ground
+var _low := Vector2(0.42, 0.4)   # (how upright, how high) no more than that and he lies
+var _down_for := 0.0             # seconds since his back is down
+var _net := Vector3.ZERO         # how far his own joints have shoved him, all of him taken together
 var _calm := -1.0                # how long he has been coming to rest
 var _back := PACK
 var _arms: Array = []            # [shoulder, wrist, fingers, how long an arm that gives is]
@@ -261,14 +289,18 @@ func falls_through() -> void:
 func _set_up(sk: Skeleton3D) -> void:
 	var stands := {}
 	_back = _behind()
+	if rig is DroidRig and (rig as DroidRig).kind == "b2":     # (his chest is that thick)
+		_low = Vector2(0.6, 0.62)
 	for k: String in POINTS:
 		var e: Array = _point(k)
 		var i := sk.find_bone(VB + String(e[0]))
 		_id[k] = _r.size()
 		stands[k] = (_to_model * sk.get_bone_global_rest(i).origin + (e[1] as Vector3)) * _size
-		_r.append(float(e[2]) * _thin * _size)
+		_r.append(float(e[2]) * _size)
+		_flat.append(maxf(_r[-1], (stands[k] as Vector3).y))
 		_w.append(1.0 / float(e[3]))
 		_touch.append(0)
+	_slim = _r.duplicate()
 	for e: Array in HELD:
 		var d: float = (stands[e[0]] as Vector3).distance_to(stands[e[1]])
 		_holds(_id[e[0]], _id[e[1]], d * float(e[2]), d * float(e[3]), 1.0)
@@ -277,7 +309,16 @@ func _set_up(sk: Skeleton3D) -> void:
 	for s: String in ["l", "r"]:
 		_arms.append([_id["s" + s], _id["w" + s], _id["f" + s], (stands["s" + s] as Vector3).distance_to(stands["w" + s]) * 0.88])
 	for e: Array in LIMBS:
-		_limbs.append([sk.find_bone(VB + String(e[0])), _id[e[1]], "UpperArm" in String(e[0])])
+		var i := sk.find_bone(VB + String(e[0]))
+		var one := [i, _id[e[1]], "UpperArm" in String(e[0]), -1, Vector3.ZERO]
+		if e.size() > 2:
+			# (what its elbow or knee turns about, in the upper half's own space)
+			var low := sk.find_bone(VB + String(e[2]))
+			var way := sk.get_bone_rest(low).origin.normalized()
+			var axle := sk.get_bone_rest(low).basis.get_rotation_quaternion() * Vector3.BACK
+			one[3] = _id[e[3]]
+			one[4] = (axle - way * axle.dot(way)).normalized() * (-1.0 if one[2] else 1.0)
+		_limbs.append(one)
 	for e: Array in [["Pelvis", 0.0], ["Spine", 0.25], ["Spine1", 0.6], ["Spine2", 1.0], ["Spine4", 1.0]]:
 		_spine.append([sk.find_bone(VB + String(e[0])), e[1], e[0] == "Spine2"])
 	_ends = [sk.find_bone(VB + "Neck1"), sk.find_bone(VB + "Head1"), sk.find_bone(VB + "L_Clavicle"), sk.find_bone(VB + "R_Clavicle")]
@@ -305,7 +346,15 @@ func _behind() -> Vector3:
 
 
 func _point(k: String) -> Array:
-	return POINTS[k] if k != "bk" else ["Spine2", _back, POINTS.bk[2], POINTS.bk[3]]
+	var e: Array = POINTS[k]
+	var off: Vector3 = _back if k == "bk" else e[1]
+	var built: Dictionary = BUILT.get((rig as DroidRig).kind, {}) if rig is DroidRig else {}
+	var right := k.ends_with("r")
+	var one: String = k.left(1) + "l" if right else k
+	if not built.has(one) or k == "bk" and rig is RadioRig:
+		return [e[0], off, float(e[2]) * _thin, e[3]]
+	off = built[one][0]
+	return [e[0], off * Vector3(-1.0, 1.0, 1.0) if right else off, built[one][1], e[3]]
 
 
 ## Where the points are in the pose he is in.
@@ -362,7 +411,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	if follow != null and is_instance_valid(follow):
 		var at := (_p[HL] + _p[HR]) / 2.0
 		follow.global_position = Vector3(at.x, minf((_ground[HL] + _ground[HR]) / 2.0, at.y), at.z)
-	_pose(sk)
+	_pose(sk, 1.0 - exp(-14.0 * dt))
 	if still and not _rests:
 		_rests = true
 		rest.call_deferred()
@@ -400,6 +449,8 @@ func _let_go(sk: Skeleton3D, dt: float) -> void:
 	for e: Array in _limbs:
 		var i: int = e[0]
 		_way[i] = (_p[e[1]] - sk.global_transform * sk.get_bone_global_pose(i).origin).normalized()
+		if e[3] < 0:                  # (his own space: it goes along with what it hangs on)
+			_way[i] = (_turn[i] as Quaternion).inverse() * (_way[i] as Vector3)
 	_hips0 = _hips()
 	_chest0 = _chest()
 	# (what is bent further than that already, on his heels behind a crate,
@@ -434,6 +485,8 @@ func _step() -> void:
 			e[3] = 0.01
 	# (the last of it he comes to rest, and doesn't tremble)
 	var keep := lerpf(0.997, 0.965, smoothstep(0.9, 2.3, secs))
+	_down_for = _down_for + STEP if _tall < _low.x and _aloft < _low.y + 0.05 and _hands.is_empty() else 0.0
+	var rubs := lerpf(1.0, RUB.x, smoothstep(0.0, RUB.y, _down_for))
 	var most := 8.0 * STEP
 	var down := Vector3.DOWN * PULL * STEP * STEP
 	var was := _p.duplicate()
@@ -451,11 +504,15 @@ func _step() -> void:
 	for i in n:
 		var p := _p[i]
 		var v := ((p - _q[i]) * keep).limit_length(most)
+		if rubs < 1.0:             # (his joints would roll him about otherwise; what is still in the air falls)
+			var much := lerpf(1.0, rubs, smoothstep(0.35, 0.1, p.y - _ground[i] - _r[i]))
+			v = Vector3(v.x * much, v.y * much if v.y > 0.0 else v.y, v.z * much)
 		if holds > 0.0:
 			v -= out * maxf(v.dot(out), 0.0) * holds
 		_q[i] = p
 		_p[i] = p + v + down
 	_topples()
+	_soles()
 	_look += STEP
 	if _look > 0.25:
 		_look = 0.0
@@ -463,8 +520,8 @@ func _step() -> void:
 		for i in _was.size():
 			far = maxf(far, _was[i].distance_to(_p[i]))
 		still = secs > 1.0 and not _was.is_empty() and far < 0.006
-		if _calm < 0.0 and (secs > 5.0 or not _was.is_empty() and secs > CALM.x and _tall < 0.35 and _aloft < 0.4
-				and far < lerpf(0.03, 0.15, smoothstep(CALM.x, CALM.y, secs))):
+		if _calm < 0.0 and (secs > 5.0 or not _was.is_empty() and secs > CALM.x and (_tall < _low.x and _aloft < _low.y
+				and far < lerpf(0.08, 0.6, smoothstep(CALM.x, CALM.y, secs)) or secs > CALM.y and far < 0.05)):
 			_calm = 0.0
 		_was = _p.duplicate()
 	for k in ROUNDS:
@@ -475,9 +532,22 @@ func _step() -> void:
 			_p[i] += by
 			_q[i] += by
 		_joints(1.0 if k > 0 else 0.8)
+		if k % 3 == 0:
+			_net = Vector3.ZERO
+			_knees()
+			_toes()
+			_arms_off_head()
+			_trunk()
+			# (they bend him, but don't push him along over the ground)
+			_net /= n
+			for i in n:
+				_p[i] -= _net
+				_q[i] -= _net * 0.92
 		_meets(k == ROUNDS - 1)
 		if _solid != null and _near and (k == 3 or k == ROUNDS - 1):
 			_feels()
+			if k > 3:
+				_feels_between()
 	# (His own joints would go on pushing him along over the ground.)
 	if _calm >= 0.0:
 		_calm += STEP
@@ -503,10 +573,11 @@ func _topples() -> void:
 			back = back.normalized() * 9.0 * smoothstep(0.4, 0.55, high) * STEP * STEP
 			for i in _p.size():
 				_p[i] += back * (1.0 if i <= ER else 0.5)
-	if tall < 0.25 or secs < 0.55:
+	var lies := _low.x - 0.17
+	if tall < lies or secs < 0.55:
 		return
 	var way := Vector3(up.x, 0, up.z) / maxf(up.length(), 0.01) + Vector3(_push.x, 0, _push.z).normalized() * 0.25
-	way = way.normalized() * 5.0 * smoothstep(0.25, 0.6, tall) * STEP * STEP
+	way = way.normalized() * 5.0 * smoothstep(lies, lies + 0.35, tall) * STEP * STEP
 	for i: int in [NK, HD, SL, SR, CH, BK]:
 		_p[i] += way
 
@@ -532,6 +603,7 @@ func _apart(a: int, b: int, least: float, most: float, much := 1.0) -> void:
 func _nudge(i: int, by: Vector3) -> void:
 	_p[i] += by
 	_q[i] += by * 0.92
+	_net += by
 
 
 ## (Written out in one go, without a call in it: it runs 800 times a second for
@@ -604,6 +676,98 @@ func _joints(much: float) -> void:
 			_nudge(CH, by * -_w[CH] * u * 0.5)
 
 
+## A boot that is flat on the ground, with his knee up, has its sole under it.
+func _soles() -> void:
+	for e: Array in LEG_OF:
+		var shin := (_p[e[2]] - _p[e[1]]).normalized()
+		var foot := (_p[e[3]] - _p[e[2]]).normalized()
+		var sole := shin - foot * shin.dot(foot)
+		var down := maxf(0.0, -sole.y) / maxf(sole.length(), 0.3)
+		for k in 2:
+			var i: int = e[2 + k]
+			_r[i] = lerpf(_slim[i], _flat[i], down)
+
+
+## His thighs don't go far behind him, and his knees point ahead of him, or half
+## way out or in: past that his shin comes round.
+func _knees() -> void:
+	var side := (_p[HL] - _p[HR]).normalized()
+	var down := (_p[HL] + _p[HR]) / 2.0 - _p[WA]
+	var fore := down.cross(side).normalized()
+	for e: Array in LEG_OF:
+		var thigh := _p[e[1]] - _p[e[0]]
+		var back := -thigh.dot(fore) - 0.5 * thigh.length()
+		if back > 0.0:                  # (a leg goes that far behind him and no further)
+			_nudge(e[1], fore * back * 0.4)
+			_nudge(e[0], fore * back * -0.15)
+		thigh = (_p[e[1]] - _p[e[0]]).normalized()
+		var hangs := _p[e[2]] - _p[e[1]]
+		var axle := thigh.cross(hangs)
+		if axle.length() < 0.15 * hangs.length():
+			continue
+		var is_to := BodyLayer._arc(down, thigh) * side
+		var off := (is_to - thigh * is_to.dot(thigh)).signed_angle_to(axle, thigh)
+		if absf(off) > KNEE_OUT:
+			var by := (Quaternion(thigh, (signf(off) * KNEE_OUT - off) * 0.5) * hangs - hangs) * 0.5
+			_nudge(e[2], by)
+			_nudge(e[3], by)
+			_nudge(e[1], by * -0.2)
+
+
+## His toes point ahead of his shin, not beside it nor behind it.
+func _toes() -> void:
+	var side := (_p[HL] - _p[HR]).normalized()
+	for e: Array in LEG_OF:
+		var a: int = e[2]
+		var t: int = e[3]
+		var shin := (_p[a] - _p[e[1]]).normalized()
+		var axle := (_p[e[1]] - _p[e[0]]).normalized().cross(shin)
+		var across := side.lerp(axle.normalized(), smoothstep(0.15, 0.5, axle.length()))
+		across -= shin * across.dot(shin)
+		if across.length_squared() < 0.04:
+			continue
+		across = across.normalized()
+		var fore := shin.cross(across)
+		var foot := _p[t] - _p[a]
+		var long := foot.length()
+		var out := foot.dot(across)
+		var by := fore * maxf(0.0, 0.5 * long - foot.dot(fore)) - across * signf(out) * maxf(0.0, absf(out) - 0.55 * long)
+		if by != Vector3.ZERO:
+			_nudge(t, by * 0.5)
+			_nudge(a, by * -0.2)
+
+
+## His chest looks the way his hips do, or as far to a side as a back gives.
+func _trunk() -> void:
+	var up := (_p[NK] - (_p[HL] + _p[HR]) / 2.0).normalized()
+	var low := _p[HL] - _p[HR]
+	var high := _p[SL] - _p[SR]
+	var off := (low - up * low.dot(up)).signed_angle_to(high - up * high.dot(up), up)
+	if absf(off) <= TWISTS:
+		return
+	var by := (off - signf(off) * TWISTS) * 0.25
+	low = (Quaternion(up, by) * low - low) * 0.5
+	high = (Quaternion(up, -by) * high - high) * 0.5
+	_nudge(HL, low)
+	_nudge(HR, -low)
+	_nudge(SL, high)
+	_nudge(SR, -high)
+
+
+## His arms lie beside his head, and not in it.
+func _arms_off_head() -> void:
+	for e: Array in [[EL, WL], [WL, FL], [ER, WR], [WR, FR]]:
+		var way := _p[e[1]] - _p[e[0]]
+		var t := clampf((_p[HD] - _p[e[0]]).dot(way) / maxf(way.length_squared(), 0.0001), 0.0, 1.0)
+		var off := _p[e[0]] + way * t - _p[HD]
+		var lack := _r[HD] + lerpf(_r[e[0]], _r[e[1]], t) - off.length()
+		if lack > 0.0:
+			off = off.normalized() * lack * 0.5
+			_nudge(e[0], off * (1.0 - t))
+			_nudge(e[1], off * t)
+			_nudge(HD, off * -0.3)
+
+
 ## The ground, and what stands on it.
 func _meets(last: bool) -> void:
 	for i in _p.size():
@@ -658,21 +822,79 @@ func _meets(last: bool) -> void:
 func _feels() -> void:
 	var space := _solid.get_world_3d().direct_space_state
 	for i in _p.size():
-		if _p[i].distance_squared_to(_q[i]) > 0.0004:
-			_through.from = _q[i]
-			_through.to = _p[i]
-			var hit := space.intersect_ray(_through)
-			if not hit.is_empty():
-				_out_of(i, hit.normal, (hit.position - _p[i]).dot(hit.normal) + 0.002)
-		_ball.radius = _r[i]
-		_ask.transform = Transform3D(Basis.IDENTITY, _p[i])
-		var at := space.get_rest_info(_ask)
-		if at.is_empty():
+		if _by[_part[i]] > 0:
+			_clears(space, i, i, i, 0.0)
+
+
+## An arm over the edge of a table lies on it, and not in it: what is between two
+## points, half of it each time.
+func _feels_between() -> void:
+	var space := _solid.get_world_3d().direct_space_state
+	_half = 1 - _half
+	for k in range(_half, _mids.size(), 2):
+		if _by[_part[_p.size() + k]] > 0:
+			_clears(space, _p.size() + k, _mids[k][0], _mids[k][1], _mids[k][2])
+
+
+## Where each of them was last outside of everything: where it is now, or if that
+## is in something already, his chest or his hip.
+func _starts_out(space: PhysicsDirectSpaceState3D) -> void:
+	if _mids.is_empty():
+		_part.resize(_p.size())
+		for n in range(PARTS.size() - 1, -1, -1):
+			for i: int in PARTS[n]:
+				_part[i] = n
+		for e: Array in BETWEEN:
+			for k in int(e[2]):
+				_mids.append([e[0], e[1], (k + 1.0) / (e[2] + 1.0)])
+				_part.append(_part[e[1]] if _part[e[0]] == 0 else _part[e[0]])
+	for k in _p.size() + _mids.size():
+		var a := k
+		var at := _p[a] if k < _p.size() else Vector3.ZERO
+		if k >= _p.size():
+			var e: Array = _mids[k - _p.size()]
+			a = e[1]
+			at = _p[e[0]].lerp(_p[a], e[2])
+		var from := _p[HL if a in [KL, AL, TL] else (HR if a in [KR, AR, TR] else CH)]
+		_through.from = from
+		_through.to = at
+		if a in [HL, HR, WA, CH, NK, SL, SR] or space.intersect_ray(_through).is_empty():
+			_free.append(at)
 			continue
-		var out: Vector3 = _p[i] - at.point
-		var deep := _r[i] - out.length()
-		if out.length() > 0.002 and deep > 0.0:
-			_out_of(i, out.normalized(), minf(deep, 0.03))
+		_through.from = at           # (out of something closed nothing is in the way)
+		_through.to = from
+		_free.append(from if space.intersect_ray(_through).is_empty() else at)
+
+
+## A point, or one that far from a to b, comes out again on the side it went in.
+func _clears(space: PhysicsDirectSpaceState3D, k: int, a: int, b: int, share: float) -> void:
+	var p := _p[a].lerp(_p[b], share)
+	var r := lerpf(_r[a], _r[b], share)
+	_through.from = _free[k]
+	_through.to = p
+	var hit := space.intersect_ray(_through) if p.distance_squared_to(_free[k]) > 0.000001 else {}
+	if not hit.is_empty():
+		var by: float = (hit.position - p).dot(hit.normal) + 0.002
+		_out_of(a, hit.normal, minf(by, OUT_BY))
+		if b != a:
+			_out_of(b, hit.normal, minf(by, OUT_BY))
+		if by > OUT_BY:
+			if p.distance_squared_to(_free[k]) > 0.5:
+				_free[k] = p
+			return
+		p += hit.normal * by
+	_free[k] = p
+	_ball.radius = r
+	_ask.transform = Transform3D(Basis.IDENTITY, p)
+	var at := space.get_rest_info(_ask)
+	if at.is_empty():
+		return
+	var out: Vector3 = p - at.point
+	var deep := r - out.length()
+	if out.length() > 0.002 and deep > 0.0:
+		_out_of(a, out.normalized(), minf(deep, 0.03))
+		if b != a:
+			_out_of(b, out.normalized(), minf(deep, 0.03))
 
 
 func _looks() -> void:
@@ -699,6 +921,24 @@ func _looks() -> void:
 		_lies_at(i, g)
 	_wide.transform = Transform3D(Basis.IDENTITY, middle())
 	_near = not space.intersect_shape(_wide, 1).is_empty()
+	if not _near:
+		_free.clear()
+		return
+	if _free.is_empty():
+		_starts_out(space)
+	_by.resize(PARTS.size())
+	for k in PARTS.size():
+		var room := AABB(_p[PARTS[k][0]], Vector3.ZERO)
+		var thick := 0.0
+		for i: int in PARTS[k]:
+			room = room.expand(_p[i])
+			thick = maxf(thick, _r[i])
+		_ball.radius = room.size.length() / 2.0 + thick + 0.12
+		_ask.transform = Transform3D(Basis.IDENTITY, room.get_center())
+		_by[k] = 0 if space.intersect_shape(_ask, 1).is_empty() else 1
+	for k in _free.size():
+		if _by[_part[k]] == 0:
+			_free[k] = _p[k] if k < n else _p[_mids[k - n][0]].lerp(_p[_mids[k - n][1]], _mids[k - n][2])
 
 
 ## The ground under a point. Ground that is a step higher all of a sudden (the
@@ -745,7 +985,9 @@ func _thud(i: int, speed: float) -> void:
 
 # ================================================================ his bones
 
-func _pose(sk: Skeleton3D) -> void:
+## much: how much of what an arm or a leg is turned wrong about itself is put
+## right now.
+func _pose(sk: Skeleton3D, much := 1.0) -> void:
 	var g := sk.global_transform
 	var gi := g.affine_inverse()
 	var gq := g.basis.get_rotation_quaternion()
@@ -757,7 +999,6 @@ func _pose(sk: Skeleton3D) -> void:
 	var dc := (chest * _chest0.inverse()).get_rotation_quaternion()
 	sk.set_bone_pose_position(0, gi * ((_p[HL] + _p[HR]) / 2.0 + hips * _hips_at))
 	var qi := gq.inverse()
-	var now := {}
 	for e: Array in _spine:
 		var i: int = e[0]
 		BodyLayer._set_global(sk, i, qi * (dh.slerp(dc, e[1]) * (_turn[i] as Quaternion)))
@@ -771,16 +1012,24 @@ func _pose(sk: Skeleton3D) -> void:
 	BodyLayer._set_global(sk, hd, qi * (by * dc * (_turn[hd] as Quaternion)))
 	for k in [2, 3]:
 		BodyLayer._set_global(sk, _ends[k], qi * (dc * (_turn[_ends[k]] as Quaternion)))
-	# Arms and legs: each goes on from how it was turned a frame ago, so that it
-	# never flips over, however he tumbles.
+	# Arms and legs. The upper half goes on from how it was turned a frame ago, so
+	# that it never flips over however he tumbles, and turns about itself until its
+	# elbow or knee bends the way they do. The rest hangs on it as it did before.
 	for e: Array in _limbs:
 		var i: int = e[0]
-		var by_up: Quaternion = now.get(sk.get_bone_parent(i), dc * _chest_was.inverse() if e[2] else dh * _hips_was.inverse())
 		var way := (_p[e[1]] - g * sk.get_bone_global_pose(i).origin).normalized()
-		var d := (BodyLayer._arc(by_up * (_way[i] as Vector3), way) * by_up).normalized()
-		_way[i] = way
-		_turn[i] = (d * (_turn[i] as Quaternion)).normalized()
-		now[i] = d
+		if e[3] >= 0:
+			var by_up := (dc * _chest_was.inverse() if e[2] else dh * _hips_was.inverse())
+			_turn[i] = (BodyLayer._arc(by_up * (_way[i] as Vector3), way) * by_up * (_turn[i] as Quaternion)).normalized()
+			_way[i] = way
+			var low := _p[e[3]] - _p[e[1]]
+			var axle := way.cross(low)
+			var is_now := (_turn[i] as Quaternion) * (e[4] as Vector3)
+			var off := (is_now - way * is_now.dot(way)).signed_angle_to(axle, way) if axle.length_squared() > 0.0001 else 0.0
+			_turn[i] = (Quaternion(way, off * much * smoothstep(0.15, 0.45, axle.length() / maxf(low.length(), 0.01))) * (_turn[i] as Quaternion)).normalized()
+		else:
+			var hangs := (_turn[sk.get_bone_parent(i)] as Quaternion) * _own[i].basis.get_rotation_quaternion()
+			_turn[i] = (BodyLayer._arc(hangs * (_way[i] as Vector3), way) * hangs).normalized()
 		BodyLayer._set_global(sk, i, qi * (_turn[i] as Quaternion))
 	_hips_was = dh
 	_chest_was = dc
@@ -791,6 +1040,20 @@ func middle() -> Vector3:
 	if _p.is_empty():
 		return rig.global_position + Vector3.UP
 	return (_p[HL] + _p[HR] + _p[CH]) / 3.0
+
+
+## What lies there of him, as thick lines: [from, to, how thick] (the world).
+func lines() -> Array:
+	if _p.is_empty():
+		return []
+	var out := [[(_p[HL] + _p[HR]) / 2.0, _p[NK], _r[CH]], [_p[NK], _p[HD], _r[HD]]]
+	for e: Array in LEG_OF:
+		out.append([_p[e[0]], _p[e[1]], _r[e[1]]])
+		out.append([_p[e[1]], _p[e[2]], _r[e[1]]])
+	for e: Array in [[SL, EL, WL], [SR, ER, WR]]:
+		out.append([_p[e[0]], _p[e[1]], _r[e[1]]])
+		out.append([_p[e[1]], _p[e[2]], _r[e[2]]])
+	return out
 
 
 ## Which way his head lies from his hips (the world).
@@ -876,11 +1139,23 @@ func _drops(what: Node3D) -> void:
 		if not hit.is_empty():
 			land = at.origin
 		tilt = Vector3(_high(land - Vector3(0.3, 0, 0)) - _high(land + Vector3(0.3, 0, 0)), 0.6, _high(land - Vector3(0, 0, 0.3)) - _high(land + Vector3(0, 0, 0.3))).normalized()
-	land.y = _high(land) + 0.04
 	var size := at.basis.get_scale()
 	var from := at.basis.get_rotation_quaternion()
 	var ahead := at.basis.z.normalized()
-	var to := (BodyLayer._arc(Vector3.UP, tilt) * (Basis(Vector3.UP, atan2(ahead.x, ahead.z) + randf_range(-0.7, 0.7)) * Basis(Vector3.BACK, PI / 2.0 * (1.0 if randf() < 0.5 else -1.0))).get_rotation_quaternion()).normalized()
+	var yaw := atan2(ahead.x, ahead.z) + randf_range(-0.7, 0.7)
+	var side := Basis(Vector3.BACK, PI / 2.0 * (1.0 if randf() < 0.5 else -1.0))
+	var box := _box(n)
+	var high := _high(land)
+	var to := Quaternion.IDENTITY
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6]:
+		to = (BodyLayer._arc(Vector3.UP, tilt) * (Basis(Vector3.UP, yaw + turn) * side).get_rotation_quaternion()).normalized()
+		# (on the lowest of it, whatever stands out from that side)
+		var low := INF
+		for i in 8:
+			low = minf(low, (to * (box.get_endpoint(i) * size)).dot(tilt))
+		land.y = high - low / tilt.y + 0.004
+		if _has_room(land, to, size, box):
+			break
 	var fall_for := sqrt(maxf(at.origin.y - land.y, 0.1) * 2.0 / PULL)
 	var tw := n.create_tween().set_parallel()
 	tw.tween_property(n, "global_position:x", land.x, fall_for)
@@ -888,6 +1163,30 @@ func _drops(what: Node3D) -> void:
 	tw.tween_property(n, "global_position:y", land.y, fall_for).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.tween_method(func(k: float) -> void: n.global_basis = Basis(from.slerp(to, k)).scaled_local(size), 0.0, 1.0, fall_for)
 	tw.chain().tween_callback(func() -> void: Sfx.play_from("hit_metal", up, land, -12.0, 0.1, 1.5))
+
+
+## The box round all of a gun, as it is held.
+static func _box(gun: Node3D) -> AABB:
+	var out := AABB()
+	for m: MeshInstance3D in ([gun] if gun is MeshInstance3D else []) + gun.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh != null and m.is_visible_in_tree():
+			var b := gun.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
+			out = b if out.size == Vector3.ZERO else out.merge(b)
+	return out
+
+
+## Does it lie there without either end of it in a wall or a crate?
+func _has_room(land: Vector3, to: Quaternion, size: Vector3, box: AABB) -> bool:
+	if _solid == null:
+		return true
+	var space := _solid.get_world_3d().direct_space_state
+	var mid := box.get_center()
+	_through.from = land + to * (mid * size)
+	for end: float in [box.position.z, box.end.z]:
+		_through.to = land + to * (Vector3(mid.x, mid.y, end) * size)
+		if not space.intersect_ray(_through).is_empty():
+			return false
+	return true
 
 
 func _high(at: Vector3) -> float:

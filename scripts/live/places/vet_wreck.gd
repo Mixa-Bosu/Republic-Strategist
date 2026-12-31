@@ -108,21 +108,32 @@ func _hatch(k: float) -> void:
 # ================================================================ the floor
 
 func floor_y(p: Vector2) -> float:
+	return _height(p, false)
+
+
+## The same for his boots: on the stair it goes step by step.
+func _boots_y(p: Vector2) -> float:
+	return _height(p, true)
+
+
+func _height(p: Vector2, boots: bool) -> float:
 	var q := ship.transform.affine_inverse() * Vector3(p.x, 0.6, p.y)
 	if absf(q.x) > 2.0 or q.z < -12.9 or q.z > -2.6:
 		return 0.0
 	var y := 0.0
 	for i in 2:
-		y = (ship.transform * Vector3(q.x, _deck(q.z), q.z)).y
+		var up := _deck(q.z)
+		if q.x < -0.80 and q.z > -6.9:
+			up = way.steps_at(Vector2(q.x, q.z), false) if boots else way.floor_at(Vector2(q.x, q.z), false)
+		y = (ship.transform * Vector3(q.x, up, q.z)).y
 		q = ship.transform.affine_inverse() * Vector3(p.x, y, p.y)
-	return maxf(0.0, y) if q.z > -12.4 else 0.0
+	return lerpf(0.0, maxf(0.0, y), smoothstep(-12.78, -12.55, q.z))
 
 
+## Her floor, and over the sill onto the ramp: it lies on the ground with its foot, a hand's breadth higher than it began.
 func _deck(z: float) -> float:
-	if z >= HINGE.z:
-		return AttackShuttle.FLOOR
-	# (the ramp lies on the ground, or what you'd walk against while it's shut)
-	return HINGE.y + maxf(0.0, HINGE.z - z) * 0.03
+	var ramp := HINGE.y - 0.009 + maxf(0.0, HINGE.z - z) * 0.098
+	return lerpf(ramp, AttackShuttle.FLOOR, smoothstep(-9.34, -9.10, z))
 
 
 # ================================================================ what is outside
@@ -140,12 +151,25 @@ func _outside() -> void:
 	var earth := VetPortKit.paint("2c3138", 0.95, 0.0)
 	for e in [[Vector3(-4.2, 0, -16.5), 1.7, 6], [Vector3(4.6, 0, -18.0), 2.4, 7], [Vector3(-7.5, 0, -22.0), 3.4, 7], [Vector3(1.8, 0, -24.5), 1.9, 5]]:
 		s.shards(e[0], e[1], e[2], crystal, rng, Vector3.ZERO, 0.13)
-	# The earth she has pushed up in front of her, either side of the ramp.
+	# The stones she has pushed up in front of her, either side of the ramp and clear of it.
+	var kinds: Array = MapLand._pieces("stones")
+	var heaps := kinds.map(func(_k): return [])
+	var turn := RandomNumberGenerator.new()
+	turn.seed = 83
 	for i in 26:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var at := Vector3(side * rng.randf_range(1.35, 3.0), rng.randf_range(-0.05, 0.12), rng.randf_range(-12.4, -9.8))
 		var r := rng.randf_range(0.12, 0.42)
-		s.ball(at, Vector3(r * 1.3, r * 0.75, r), earth, 7)
+		if kinds.is_empty():
+			s.ball(at, Vector3(r * 1.3, r * 0.75, r), earth, 7)
+			continue
+		var kind: Mesh = kinds[i % kinds.size()]
+		var big := r * 2.6 / kind.get_aabb().size.x
+		at.x = side * maxf(absf(at.x), 1.30 + r * 1.3)
+		at.y = -0.14 * kind.get_aabb().size.y * big
+		heaps[i % kinds.size()].append(MapLand._stand(at, big, turn, 0.22))
+	for k in kinds.size():
+		MapLand._many(self, kinds[k], MapLand._clutter_mat("stones", kinds[k], "565e6c", 1.0), heaps[k], false)
 	s.commit(self, VetPortKit.town(), false, "Field")
 
 
@@ -171,16 +195,16 @@ func _dress() -> void:
 	for e in [[Vector3(0.24, 0, -5.95), 12.0], [Vector3(-0.20, 0, -6.95), 65.0], [Vector3(-0.42, 0, -7.10), -20.0], [Vector3(0.33, 0, -7.55), 100.0], [Vector3(0.10, 0, -4.10), -48.0], [Vector3(-0.33, 0, -4.35), 30.0]]:
 		s.box(Vector3(0.15, 0.0025, 0.21), (e[0] as Vector3) + Vector3(0, F + 0.0065 + 0.0006 * absf(e[1]) * 0.05, 0), paper, Vector3(0, e[1], 0), 0.0)
 	# Two canisters that have rolled against the wall, and a strap that came down with its loop.
-	for e in [[Vector3(-0.665, F + 0.062, -6.98), 0.055, 0.30], [Vector3(-0.655, F + 0.062, -7.42), 0.055, 0.26]]:
+	for e in [[Vector3(-0.665, F + 0.062, -6.98), 0.055, 0.30], [Vector3(-0.655, F + 0.062, -7.58), 0.055, 0.26]]:
 		var a: Vector3 = e[0]
 		s.rod(a - Vector3(0, 0, e[2] * 0.5), a + Vector3(0, 0, e[2] * 0.5), e[1], white, 14)
 		s.rod(a + Vector3(0, 0, e[2] * 0.5), a + Vector3(0, 0, e[2] * 0.5 + 0.03), 0.022, dark, 10)
 	s.commit(ship, VetShuttleWay.metal(), false, "Loose")
-	# A cover of her ceiling hangs down by its cables, on the port side of the aisle.
+	# A cover of her ceiling hangs down by its cables, on the port side of the aisle, over the crates.
 	var hang := Node3D.new()
 	hang.name = "Hanging"
 	ship.add_child(hang)
-	hang.position = Vector3(-0.40, 3.10, -7.75)
+	hang.position = Vector3(-0.40, 3.10, -8.20)
 	var h := VetPortPile.new()
 	h.box(Vector3(0.40, 0.012, 0.66), Vector3(0.0, -0.36, 0.05), VetPortKit.paint("8a847c", 0.62, 0.25), Vector3(28, 0, -38), 0.004)
 	h.cable([Vector3(-0.10, 0.06, 0.20), Vector3(-0.12, -0.12, 0.23), Vector3(-0.13, -0.24, 0.24)], 0.008, dark)
@@ -205,7 +229,7 @@ func _light() -> void:
 	# (a lamp over the hatch that comes on and goes out)
 	_bulb = VetPortKit.light(ship, Vector3(0.28, 2.95, -8.30), Color("cfe0ff"), 0.0, 3.0, false, 40)
 	_cold = VetPortKit.beam(self, Vector3(-1.6, 3.9, -17.6), Vector3(0.0, 1.0, -8.2), COLD, 0.0, 24.0, 18.0, true, 60)
-	_cold_in = VetPortKit.light(self, Vector3(0, 1.5, -10.4), COLD, 0.0, 5.0, false, 60)
+	_cold_in = VetPortKit.light(self, Vector3(0, 3.0, -10.8), COLD, 0.0, 5.0, false, 60)
 	var moon := DirectionalLight3D.new()
 	moon.light_color = Color("9db8e8")
 	moon.light_energy = 0.35
@@ -231,7 +255,7 @@ func _marks() -> void:
 	start = "floor"
 	mark("out", Vector3(0.1, 0, -13.0), 180.0)
 	mark("button", _in(Vector3(0.215, AttackShuttle.FLOOR, -8.80)), 90.0)
-	mark("mate", _in(Vector3(-1.42, AttackShuttle.FLOOR, -6.34)), 90.0)
+	mark("mate", _in(Vector3(VetShuttleWay.LANE, way.floor_at(Vector2(VetShuttleWay.LANE, -5.62), false), -5.62)), 180.0)
 	# (her walls as they are at the height of your shoulders)
 	var put := func(x0: float, x1: float, z0: float, z1: float) -> void:
 		solid(Vector3((x0 + x1) * 0.5, 0, (z0 + z1) * 0.5), Vector3(x1 - x0, 1, z1 - z0))
@@ -258,7 +282,7 @@ func _people() -> void:
 	mate.careful = true
 	mate.gait = "sore"
 	mate.pace = 1.0
-	mate.body.floor_at = floor_y
+	mate.body.floor_at = _boots_y
 	mate.step_db = -4.0
 	m.visible = false
 	var p := VetMen.make(self, "pilot", {"flour": 0.0})
@@ -292,7 +316,7 @@ func tick(delta: float) -> void:
 	_sparks_t -= delta
 	if _sparks_t < 0.0:
 		_sparks_t = rng.randf_range(1.6, 4.2)
-		VetCockpitKit.sparks(ship, Vector3(-0.36, 2.44, -7.80), Vector3(0.25, -1, 0.1).normalized(), 18, 1.2, 0.7)
+		VetCockpitKit.sparks(ship, Vector3(-0.36, 2.44, -8.25), Vector3(0.25, -1, 0.1).normalized(), 18, 1.2, 0.7)
 		Sfx.play_at("sparks_%d" % (1 + randi() % 3), way, -12.0)
 	if stage != null and stage.men.has("mate"):
 		(stage.men.mate as LiveMan).free = true
@@ -400,17 +424,32 @@ func _stumble() -> void:
 	r.visible = true
 	r.transform = marks.mate
 	m.own()
-	m.yaw = PI / 2.0
+	m.yaw = PI
 	m._last = r.transform
-	m.body.floor_at = floor_y
+	m.body.floor_at = _boots_y
 	Sfx.play_at("step_deck_2", r, 0.0)
 	# A hand on the frame of the door, his head down under its top.
 	m.stand = "hurt/idle"
 	m.bow(16.0, 0.3)
-	m.go([_p2(-0.80, -6.36), _p2(-0.40, -6.44)])
-	m.hand("l", _hand_at(Vector3(-0.67, 2.28, -6.66), Vector3(0.1, 0.9, 0.35), Vector3(-0.5, 0, -0.85), Vector3(0.7, -0.6, -0.2), 0.45), 0.6)
+	# The other over his belly: there's no room for an elbow in there.
+	m.hand("r", func() -> Array:
+		var g := r.global_basis.orthonormalized()
+		return [r.bone_pos("pelvis") + g * Vector3(-0.03, 0.17, 0.20), (g * Vector3(0.9, 0.2, 0.35)).normalized(), (g * Vector3(0.2, -0.1, -1.0)).normalized(), Vector3(-0.12, -1.0, -0.1), 0.35], 0.01)
+	m.go([_p2(-1.52, -6.09), _p2(-1.28, -6.37), _p2(-0.82, -6.43), _p2(-0.40, -6.46)])
+	await _secs(0.55)
+	var frame := _hand_at(Vector3(-0.67, 2.28, -6.66), Vector3(0.1, 0.9, 0.35), Vector3(-0.5, 0, -0.85), Vector3(0.7, -0.6, -0.2), 0.45)
+	m.hand("l", func() -> Array:
+		# (his elbow goes behind him as he gets past it)
+		var a: Array = frame.call()
+		a[3] = (a[3] as Vector3).lerp(Vector3(0.25, -0.15, -0.95), smoothstep(0.50, 0.12, (r.global_transform.affine_inverse() * (a[0] as Vector3)).z))
+		return a, 0.6)
+	var holds := true
 	while m.busy():
+		if holds and (r.global_transform.affine_inverse() * (frame.call()[0] as Vector3)).z < 0.38:
+			holds = false
+			m.let_go("l", 0.45)
 		await ticked
+	m.let_go("r", 0.5)
 	m.bow(5.0, 0.5)
 	m.look(_in(Vector3(0.0, 1.4, -9.0)))
 	await _secs(0.35)
@@ -420,20 +459,20 @@ func _stumble() -> void:
 	if stage != null:
 		stage.shake(13.0, 1.0)
 	for h in 3:
-		VetCockpitKit.sparks(ship, Vector3(-0.36, 2.5, -7.8), Vector3(0.5 - 0.4 * h, -1, 0.4).normalized(), 26, 2.4, 0.8)
+		VetCockpitKit.sparks(ship, Vector3(-0.36, 2.5, -8.25), Vector3(0.5 - 0.4 * h, -1, 0.4).normalized(), 26, 2.4, 0.8)
 	m.let_go("l", 0.18)
 	m.look(Vector3.INF)
 	var from := r.position
-	var to := _p2(-0.17, -7.28)
+	var to := _p2(-0.13, -7.28)
 	var yaw0 := m.yaw
 	var yaw1 := deg_to_rad(196.0)
 	m.play("hurt/run", 0.14, 0.0, 1.15)
 	m.bow(30.0, 0.22)
 	m.turn_bone("spine", Vector3(0, 0, -14), 0.2)
-	m.hand("l", _hand_at(Vector3(-0.685, 2.12, -7.62), Vector3(0, 0.75, -0.65), Vector3(-1, 0, 0), Vector3(0.7, -0.5, 0.2), 0.10), 0.52, Vector3(0.10, 0.10, 0))
+	m.hand("l", _hand_at(Vector3(-0.670, 2.12, -7.62), Vector3(0, 0.75, -0.65), Vector3(-1, 0, 0), Vector3(0.15, -1.0, -0.3), 0.10), 0.52, Vector3(0.10, 0.10, 0))
 	m.hand("r", func() -> Array:
 		var g := r.global_basis.orthonormalized()
-		return [r.position + g * Vector3(-0.52, 1.32, 0.30), (g * Vector3(-0.75, 0.25, 0.6)).normalized(), Vector3.DOWN, Vector3(-0.9, 0.2, -0.3), 0.15], 0.28)
+		return [r.position + g * Vector3(-0.52, 1.32, 0.30), (g * Vector3(-0.75, 0.25, 0.6)).normalized(), Vector3.DOWN, Vector3(-0.3, -0.8, -0.5), 0.15], 0.28)
 	var steps := [0.12, 0.34, 0.52]
 	m.body.walking = true
 	await _during(0.62, func(u: float) -> void:
@@ -481,7 +520,7 @@ func _stumble() -> void:
 	while m.busy():
 		await ticked
 	# (facing you he has the wall on his right: that hand goes back to it)
-	m.hand("r", _hand_at(Vector3(-0.69, 2.22, -7.16), Vector3(0, 0.80, 0.6), Vector3(-1, 0, 0), Vector3(-0.7, -0.6, -0.2), 0.12), 0.6, Vector3(0, 0.05, 0))
+	m.hand("r", _hand_at(Vector3(-0.675, 2.22, -7.16), Vector3(0, 0.80, 0.6), Vector3(-1, 0, 0), Vector3(-0.3, -0.95, -0.25), 0.12), 0.6, Vector3(0, 0.05, 0))
 	m.play("gest/idle_neutral", 0.5)
 	m.bow(5.0, 0.6)
 	await _secs(0.35)

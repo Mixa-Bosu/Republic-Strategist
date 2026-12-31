@@ -814,6 +814,11 @@ func floor_y(p: Vector2) -> float:
 	return float(place.floor_at.call(p)) if place.floor_at.is_valid() else 0.0
 
 
+## The same under a boot: the edges of kerbs and steps as they're built.
+func tread_y(p: Vector2) -> float:
+	return float(place.tread_at.call(p)) if place.tread_at.is_valid() else floor_y(p)
+
+
 func ear() -> Vector3:
 	return cam.global_position
 
@@ -1221,8 +1226,12 @@ func _make_way(keys: Vector2, delta: float) -> void:
 				_aside.erase(m)
 				var b: Vector2 = BEHIND[int(m.get_meta("place_behind", 0)) % BEHIND.size()]
 				m.follow(me, b.x, b.y)
+				continue
+			if not m.arrived:
+				continue
+		elif m.boss != me:
 			continue
-		if m.boss != me or push == Vector2.ZERO or by.length() > 0.95 or by.normalized().dot(push.normalized()) < 0.35:
+		if push == Vector2.ZERO or by.length() > 0.95 or by.normalized().dot(push.normalized()) < 0.35:
 			continue
 		var to := _out_of_way(m, here, push.normalized())
 		if to != Vector2.INF:
@@ -1956,7 +1965,7 @@ func _walk_you(delta: float) -> void:
 	me.doing = LiveMan.GO if me.speed > 0.15 else LiveMan.STAND
 	if own != null and own.on:
 		if me.body != null:
-			me.body.floor_at = floor_y if place.floor_at.is_valid() else Callable()
+			me.body.floor_at = tread_y if place.floor_at.is_valid() else Callable()
 		own.crew = me.body
 		own.walks(delta, you)
 	if going and me.to.has("at"):

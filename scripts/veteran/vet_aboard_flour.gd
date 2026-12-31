@@ -102,12 +102,12 @@ func _throw(by: String, at: Vector3, hard := 1.0) -> void:
 		var w: Vector3 = way.call()
 		var keys := [
 			[0.0, s + Vector3(0, 0.16, 0), Vector3(0.05, -0.75, 0.6), Vector3(0.95, 0.0, 0.1), 0.2],
-			[0.34, s + Vector3(0, -0.02, 0), Vector3(0.05, -0.90, 0.42), Vector3(0.7, 0.2, 0.55), 0.35],
-			[0.62, s + Vector3(-0.02, 0.14, -0.06), Vector3(0.0, -0.75, 0.55), Vector3(0.75, 0.35, 0.45), 0.7],
-			[1.00, Vector3(-0.38, 0.95, -0.10), Vector3(0.0, -0.95, -0.25), Vector3(0.7, -0.15, 0.6), 0.7],
-			[1.30, w * 0.50 + Vector3(-0.17, 1.26, 0.02), w + Vector3(0, 0.45, 0), Vector3(0.6, 0.7, -0.3), 0.3],
-			[1.54, w * 0.50 + Vector3(-0.10, 1.48, 0.0), w * 0.8 + Vector3(0.05, 0.75, 0), Vector3(0.75, 0.4, -0.4), 0.05],
-			[2.10, w * 0.32 + Vector3(-0.15, 1.05, 0.04), w + Vector3(0.1, -0.35, 0), Vector3(0.95, 0.05, 0.0), 0.2]]
+			[0.48, s + Vector3(0, -0.04, 0), Vector3(0.05, -0.90, 0.42), Vector3(0.7, 0.2, 0.55), 0.35],
+			[0.76, s + Vector3(-0.02, 0.16, -0.06), Vector3(0.0, -0.75, 0.55), Vector3(0.75, 0.35, 0.45), 0.7],
+			[1.14, Vector3(-0.38, 0.95, -0.10), Vector3(0.0, -0.95, -0.25), Vector3(0.7, -0.15, 0.6), 0.7],
+			[1.44, w * 0.50 + Vector3(-0.17, 1.26, 0.02), w + Vector3(0, 0.45, 0), Vector3(0.6, 0.7, -0.3), 0.3],
+			[1.68, w * 0.50 + Vector3(-0.10, 1.48, 0.0), w * 0.8 + Vector3(0.05, 0.75, 0), Vector3(0.75, 0.4, -0.4), 0.05],
+			[2.24, w * 0.32 + Vector3(-0.15, 1.05, 0.04), w + Vector3(0.1, -0.35, 0), Vector3(0.95, 0.05, 0.0), 0.2]]
 		var i := 0
 		while i < keys.size() - 2 and t > float(keys[i + 1][0]):
 			i += 1
@@ -125,14 +125,16 @@ func _throw(by: String, at: Vector3, hard := 1.0) -> void:
 		return out
 	h.to("r", "throw%d" % int(start * 10.0), func(): return line.call(acts.t - start), 0.36, Vector3(0.45, -0.55, -0.9))
 	var low := clampf(1.18 - (into.y - m.rig.global_position.y), 0.0, 0.5)
-	h.lean = 8.0 + 34.0 * low
+	h.lean = 8.0 + 68.0 * low
+	h.sink = 0.22 * low
 	h.turn = 4.0
 	m.look = into
-	await acts.wait(0.55)
+	await acts.wait(0.60)
 	h.lean = 9.0
+	h.sink = 0.0
 	h.turn = -16.0
 	m.look = at
-	await acts.wait(0.42)
+	await acts.wait(0.51)
 	h.lean = -2.0
 	h.turn = 11.0
 	await acts.wait(0.33)
@@ -158,6 +160,9 @@ func throw(by: String, first: String, second: String) -> void:
 		over.emit()
 		return
 	haze.visible = true
+	# (his arms down for it: one that stays folded has nothing to lie on)
+	var stood := who.pose
+	who.holds("unarmed_idle")
 	var n := 0
 	for e in [[a, first], [b, second], [a, first], [b, second]]:
 		var m: LiveMan = e[0]
@@ -165,7 +170,7 @@ func throw(by: String, first: String, second: String) -> void:
 			continue
 		var at := m.rig.global_position + Vector3(0, [1.45, 1.35, 1.6, 1.62][n], 0)
 		_throw(by, at)
-		await acts.wait(1.30 + 0.16)
+		await acts.wait(1.44 + 0.16)
 		_burst(at + (who.rig.global_position - m.rig.global_position).normalized() * 0.28)
 		dust(e[1], [0.34, 0.34, DUSTY, DUSTY][n])
 		_floor_to = [0.25, 0.5, 0.65, 0.85][n]
@@ -182,4 +187,6 @@ func throw(by: String, first: String, second: String) -> void:
 	await acts.wait(0.5)
 	ShipHands.of(who).free_up("r")
 	who.look = null
+	if who.pose == "unarmed_idle":
+		who.holds(stood)
 	over.emit()

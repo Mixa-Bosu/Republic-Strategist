@@ -576,6 +576,12 @@ static func control(parent: Node3D, at: Vector3, yaw: float, paint: Color, glow:
 	parent.add_child(c)
 	c.position = at
 	c.rotation.y = yaw
+	# (the box its cable goes into the wall by)
+	var gland := MeshInstance3D.new()
+	gland.mesh = box(Vector3(0.082, 0.060, 0.050))
+	gland.material_override = metal(Color("4a5564").lerp(paint, 0.25), 0.35, 0.5)
+	gland.position = Vector3(0, 0.855, -0.025)
+	c.add_child(gland)
 	if mode >= 0:
 		var q := MeshInstance3D.new()
 		var qm := QuadMesh.new()

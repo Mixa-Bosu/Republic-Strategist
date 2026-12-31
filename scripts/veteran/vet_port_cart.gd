@@ -13,14 +13,14 @@ extends RefCounted
 ## are laid on after the men's clips have run (VetPortAfter), so whoever moves
 ## them about can go on doing it.
 
-const SELLER := Vector3(-0.24, 0, -0.70)
-const BUYER := Vector3(-0.16, 0, 0.99)
+const SELLER := Vector3(-0.24, 0, -0.775)
+const BUYER := Vector3(-0.16, 0, 0.77)
 const LID := VetPortKit.BASKET + Vector3(0, 0.09, 0)
 const LID_GRIP := Vector3(0, 0.115, 0)
 const LID_UP := Vector3(0.02, 1.52, -0.12)
 const BUN := VetPortKit.BASKET + Vector3(-0.0676, 0.004, -0.093)
-const MEET := Vector3(-0.14, 1.36, 0.27)
-const WRAP_AT := Vector3(-0.02, 1.022, 0.16)
+const MEET := Vector3(-0.085, 1.30, 0.045)
+const WRAP_AT := VetPortKit.PAPER_AT + Vector3(0, 0.002, 0)
 const WIPES := Vector3(-0.42, 0.982, -0.36)
 
 var place: LivePlace
@@ -164,13 +164,15 @@ func way(v: Vector3) -> Vector3:
 
 ## Where the bun is, as long as it is the hawker's (cart space).
 func _bun_path() -> Vector3:
+	# (up out of the basket first, and only then across its rim; and past the
+	# lid before that comes down)
 	var A := VetPortAfter
-	if how == "eat":
-		var p := BUN.lerp(BUN + Vector3(0.0, 0.17, 0.05), A.ease_(t, 2.05, 2.55))
-		return p.lerp(MEET, A.ease_(t, 2.4, 3.15))
-	var p := BUN.lerp(BUN + Vector3(0.04, 0.17, 0.04), A.ease_(t, 2.05, 2.5))
-	p = p.lerp(WRAP_AT, A.ease_(t, 2.35, 2.95))
-	return p.lerp(MEET, A.ease_(t, 3.95, 4.6))
+	var to := MEET if how == "eat" else WRAP_AT
+	var up := A.ease_(t, 2.05, 2.55)
+	var over := A.ease_(t, 2.35, 3.0) if how == "eat" else A.ease_(t, 2.25, 2.8)
+	var down := A.ease_(t, 2.6, 3.15) if how == "eat" else A.ease_(t, 2.5, 3.0)
+	var p := Vector3(lerpf(BUN.x, to.x, over), lerpf(BUN.y + 0.19 * up, to.y, down), lerpf(BUN.z, to.z, over))
+	return p if how == "eat" else p.lerp(MEET, A.ease_(t, 3.95, 4.6))
 
 
 func _taken() -> float:
@@ -201,10 +203,13 @@ func _tidy(delta: float) -> void:
 	VetPortAfter.turn(seller, "head", -bent * 0.5)
 	for s in feet:
 		seller.put_foot(s, feet[s], w)
-	# (his hands lie on the top all the time, also between two things he does for somebody: down
-	# at his sides they would have to go through the edge of it)
-	VetPortAfter.hand(seller, "r", at(p + Vector3(0, 0.034, -0.01)), way(Vector3(0.25, -0.12, 1.0)), way(Vector3(0, -1, 0)), Vector3(-0.85, -0.5, -0.35), 0.22, 1.0)
-	VetPortAfter.hand(seller, "l", at(Vector3(0.07, 0.996, -0.43)), way(Vector3(-0.35, -0.1, 1.0)), way(Vector3(0, -1, 0)), Vector3(0.85, -0.5, -0.35), 0.18, 1.0)
+
+
+## His hands lie on the top all the time, also between two things he does for
+## somebody: down at his sides they would have to go through the edge of it.
+func _rests() -> void:
+	VetPortAfter.hand(seller, "r", at(_rag.position + Vector3(0, 0.034, -0.01)), way(Vector3(0.25, -0.12, 1.0)), way(Vector3(0, -1, 0)), Vector3(-0.85, -0.5, -0.35), 0.22, 1.0)
+	VetPortAfter.hand(seller, "l", at(Vector3(0.10, 0.996, -0.44)), way(Vector3(-0.35, -0.1, 1.0)), way(Vector3(0, -1, 0)), Vector3(0.85, -0.5, -0.35), 0.18, 1.0)
 
 
 func _sell(delta: float) -> void:
@@ -213,37 +218,42 @@ func _sell(delta: float) -> void:
 	if how == "" or not seller.is_inside_tree():
 		lid.position = LID
 		lid.rotation = Vector3.ZERO
+		_rests()
 		return
 	var A := VetPortAfter
 	var eat := how == "eat"
 	# He leans into it, his boots where they are.
 	var feet := {"l": seller.bone_pos("l_foot"), "r": seller.bone_pos("r_foot")}
 	var out := A.hump(t, 1.5, 2.1, 3.6, 4.3) if eat else A.hump(t, 1.5, 2.1, 4.8, 5.4)
-	var far := A.hump(t, 2.4, 3.15, 3.6, 4.2) if eat else A.hump(t, 3.95, 4.6, 4.85, 5.4)
-	var bent := 7.0 * A.hump(t, 0.3, 0.9, 5.0, 5.8) + 8.0 * out + 15.0 * far
+	var bent := 7.0 * A.hump(t, 0.3, 0.9, 5.0, 5.8) + 8.0 * out
 	VetPortAfter.turn(seller, "pelvis", bent * 0.35)
-	VetPortAfter.turn(seller, "spine", bent * 0.35, -6.0 * far)
-	VetPortAfter.turn(seller, "chest", bent * 0.30, -10.0 * far)
-	VetPortAfter.turn(seller, "head", 16.0 * A.hump(t, 0.2, 0.7, 2.2, 2.8) - bent * 0.75 * far)
+	VetPortAfter.turn(seller, "spine", bent * 0.35)
+	VetPortAfter.turn(seller, "chest", bent * 0.30)
+	var p := _bun_path()
+	var hand := at(p + Vector3(-0.004, 0.058, -0.014))
+	var rw := A.hump(t, 1.45, 2.0, _taken() + 0.12, _taken() + 0.85)
+	VetPortAfter.hips(seller, way(Vector3(0, 0, 0.055 * rw)))
+	bent += VetPortAfter.reach_over(seller, "r", hand, rw, 40.0)
+	VetPortAfter.turn(seller, "head", 16.0 * A.hump(t, 0.2, 0.7, 2.2, 2.8) - maxf(bent - 15.0, 0.0) * 0.8)
 	for s in feet:
 		seller.put_foot(s, feet[s], clampf(bent / 4.0, 0.0, 1.0))
+	_rests()
 	# The lid, in his left hand.
-	var up := A.ease_(t, 0.95, 1.5) * (1.0 - A.ease_(t, 3.7 if eat else 2.1, 4.4 if eat else 2.75))
+	var up := A.ease_(t, 0.95, 1.5) * (1.0 - A.ease_(t, 3.7 if eat else 2.55, 4.4 if eat else 3.15))
 	lid.position = A.bow(LID, LID.lerp(LID_UP, 0.5) + Vector3(0, 0.12, 0), LID_UP, up)
 	lid.rotation = Vector3(deg_to_rad(-24.0 * up), 0, deg_to_rad(-46.0 * up))
-	var lw := A.hump(t, 0.25, 0.85, 4.5 if eat else 2.85, 5.1 if eat else 3.3)
+	var lw := A.hump(t, 0.25, 0.85, 4.5 if eat else 3.2, 5.1 if eat else 3.55)
 	VetPortAfter.hand(seller, "l", at(lid.transform * (LID_GRIP + Vector3(0, 0.012, 0))), way(lid.basis * Vector3(-0.35, -0.55, 1.0)), way(lid.basis * Vector3(0, -1, 0.1)), Vector3(0.8, -0.8, -0.1), 0.8, lw)
 	# (once each, not every frame from there on)
 	if t > 0.90 and _lid_told < 1:
 		_lid_told = 1
 		Sfx.play_near("cart_lid_off", lid, 0.0, 2.0, 16.0)
-	if t > (4.28 if eat else 2.62) and _lid_told < 2:
+	if t > (4.28 if eat else 3.03) and _lid_told < 2:
 		_lid_told = 2
 		Sfx.play_near("cart_lid_on", lid, 0.0, 2.0, 16.0)
 	# The bun, in his right one; or the paper, folded round it with both.
-	var p := _bun_path()
 	var there := t < _taken()
-	var fold := A.ease_(t, 3.0, 3.8) if not eat else 0.0
+	var fold := A.ease_(t, 3.2, 3.9) if not eat else 0.0
 	bun.visible = there and t > 2.05 and fold < 0.5
 	paper.visible = there and fold >= 0.02
 	(parts.buns[3] as Node3D).visible = t < 2.05 and how != "more" or (how == "more" and false) or how == ""
@@ -253,13 +263,11 @@ func _sell(delta: float) -> void:
 	paper.position = p + Vector3(0, 0.004, 0)
 	paper.scale = Vector3.ONE * lerpf(0.55, 1.0, fold)
 	paper.rotation.y = fold * 1.9
-	var work := A.hump(t, 3.0, 3.15, 3.7, 3.85) if not eat else 0.0
+	var work := A.hump(t, 3.2, 3.35, 3.8, 3.95) if not eat else 0.0
 	var fid := Vector3(sin(t * 11.0) * 0.022, absf(sin(t * 8.0)) * 0.02, cos(t * 9.0) * 0.018) * work
-	var hand := p + Vector3(-0.004, 0.058, -0.014)
-	var rw := A.hump(t, 1.45, 2.0, _taken() + 0.12, _taken() + 0.85)
-	VetPortAfter.hand(seller, "r", at(hand + fid + Vector3(-0.03, 0, 0) * work), way(Vector3(0.12, -0.42, 1.0)), way(Vector3(0, -1.0, 0.25)), Vector3(-0.8, -0.8, -0.1), 0.62, rw)
+	VetPortAfter.hand(seller, "r", hand + way(fid + Vector3(-0.03, 0, 0) * work), way(Vector3(0.12, -0.42, 1.0)), way(Vector3(0, -1.0, 0.25)), Vector3(-0.8, -0.8, -0.1), 0.62, rw)
 	if not eat:
-		var l2 := A.hump(t, 2.95, 3.3, 3.8, 4.4)
+		var l2 := A.hump(t, 3.2, 3.55, 3.9, 4.5)
 		if l2 > 0.0:
 			VetPortAfter.hand(seller, "l", at(WRAP_AT + Vector3(0.055, 0.045, -0.01) - fid), way(Vector3(-0.35, -0.4, 1.0)), way(Vector3(-0.7, -0.7, 0.1)), Vector3(0.8, -0.8, -0.1), 0.55, l2)
 	if _taken() < t and t < _taken() + 0.3 and not eat and not paper.has_meta("rustled"):
@@ -331,7 +339,7 @@ func _buy(_delta: float) -> void:
 			var down := A.ease_(t, 7.1, 7.8)
 			var p := A.bow(take, take.lerp(mouth, 0.5) - Vector3(0, 0.05, 0), mouth, lift).lerp(chest, down)
 			var lean := 9.0 * A.hump(t, 2.5, 3.2, 3.6, 4.2)
-			_bend(lean, 0.0)
+			_bend(lean, 0.0, p, w * (1.0 - lift))
 			# The bite, and then nothing at all for two seconds.
 			VetPortAfter.turn(buyer, "head", 9.0 * A.hump(t, 4.3, 4.55, 4.65, 4.95) - 4.0 * lift * (1.0 - down))
 			var still := t > 5.0 and t < 7.1
@@ -380,7 +388,7 @@ func _pocket(from: Vector3) -> void:
 		return
 	var u := A.ease_(t, 4.76, 5.62)
 	var p := A.bow(take, take.lerp(pouch, 0.6) + g.basis * Vector3(-0.05, 0.10, 0.12), pouch, u)
-	_bend(9.0 * A.hump(t, 3.8, 4.5, 4.8, 5.3), 14.0 * A.hump(t, 4.9, 5.4, 5.7, 6.2))
+	_bend(9.0 * A.hump(t, 3.8, 4.5, 4.8, 5.3), 14.0 * A.hump(t, 4.9, 5.4, 5.7, 6.2), p, w * (1.0 - u))
 	_hold(p, w, 0.0, u)
 	if t >= _taken():
 		paper.visible = t < 5.62
@@ -390,13 +398,15 @@ func _pocket(from: Vector3) -> void:
 			Sfx.play_near("cart_paper", buyer, -3.0, 2.0, 14.0)
 
 
-func _bend(d: float, head: float) -> void:
-	if absf(d) + absf(head) < 0.01:
+## Over the counter a little, and as far as it takes for his hand to get to a place.
+func _bend(d: float, head: float, to: Vector3, w: float) -> void:
+	if absf(d) + absf(head) + w < 0.01:
 		return
 	var feet := {"l": buyer.bone_pos("l_foot"), "r": buyer.bone_pos("r_foot")}
 	VetPortAfter.turn(buyer, "pelvis", d * 0.35)
 	VetPortAfter.turn(buyer, "spine", d * 0.4)
 	VetPortAfter.turn(buyer, "chest", d * 0.4)
+	d += VetPortAfter.reach_over(buyer, "r", to, w)
 	VetPortAfter.turn(buyer, "head", head - d * 0.6, -head * 0.8)
 	for s in feet:
 		buyer.put_foot(s, feet[s], clampf(absf(d) / 4.0, 0.0, 1.0))
@@ -406,6 +416,11 @@ func _bend(d: float, head: float) -> void:
 ## towards his mouth as it comes up, over the pouch at his belt.
 func _hold(p: Vector3, w: float, lifted: float, low := 0.0) -> void:
 	var g := buyer.global_basis
+	if w < 1.0 and lifted + low <= 0.0:
+		# (from his side it goes up before his chest first, or it'd go through the edge of the top)
+		var chest := buyer.global_transform * (Vector3(-0.17, 1.22, 0.20) * buyer.size())
+		p = VetPortAfter.bow(buyer.palm_point("r"), chest, p, w)
+		w = smoothstep(0.0, 0.3, w)
 	var fingers := Vector3(0.12, 0.0, 1.0).lerp(Vector3(0.75, 0.45, 0.15), lifted).lerp(Vector3(0.05, -0.9, 0.3), low).normalized()
 	var palm := Vector3(0.1, 1.0, 0.0).lerp(Vector3(0.25, 0.35, -0.9), lifted).lerp(Vector3(0.9, 0.1, 0.0), low).normalized()
 	VetPortAfter.hand(buyer, "r", p - g * palm * 0.004, g * fingers, g * palm, Vector3(-0.7, -1.0, -0.2), 0.42, w)

@@ -91,8 +91,12 @@ const SKIN := Vector3(1.0, 0.94, 0.87)      ## (everything is lit blue: a little
 ## Christophsis: without this he comes through them in dark patches with his
 ## arms folded or shaking his fist.
 const OWN := [0.0, -4.5, -3.0, 0.0, 0.0]
+## ... and what of his top (zone 10) and his shirt (zone 11) lies under a cape or
+## closes the gaps under an apron: far enough down that it never comes through.
+## (Whoever has more than ten colours wears something of his own as zone 10.)
+const UNDER := -3.5
 const LIFT := {
-	"neighbour": [0.8, 1.2, 1.8, 1.8, -2.5, 0, 0, 1.8], "hawker": [0.0, 0.8, 1.2, 1.8, 1.8, 0, 0, 1.8],
+	"neighbour": [0.4, 2.6, 3.5, 5.0, -2.5, 0, 0, 1.8], "hawker": [0.0, 0.8, 1.2, 1.8, 1.8, 0, 0, 1.8],
 	"woman": [0.8, 1.2, 1.6, -2.5, 0, 0, 0, 0.0], "friend": [0.8, 1.6, 1.8, -2.5, 0, 0, 0, 1.8],
 	"step": [0.8, 1.2, 1.8, 0, 0, 0, 0, 1.8], "worker1": [1.8, 1.2, 1.8, -2.5, 0, 0, 0, 1.8],
 	"worker2": [0.8, 1.2, 1.8, 1.8, -2.5, 0, 0, 1.8], "worker3": [0.8, 1.7, 1.6, 1.8, 0, 0, 0, 1.8],
@@ -101,8 +105,15 @@ const LIFT := {
 	"youth": [0.8, 1.6, 1.8, -2.5, 0, 0, 0, 1.8], "docker": [0.8, 1.2, 1.8, 0, 0, 0, 0, 1.8],
 	"nurse": [0.8, 1.2, 1.6, 1.7, 0, 0, 0, 0.0], "singer": [0.8, 1.2, 1.6, -2.5, 0, 0, 0, 0.0],
 	"sweeper": [1.0, 1.8, 1.8, -2.5, 0, 0, 0, 1.8], "per": [1.6, 1.8, 1.8, -2.5, 0, 0, 0, 1.8],
-	"hooded": [0.8, 1.6, 1.8, -2.5, 0, 0, 0, 1.8],
+	"hooded": [0.8, 1.6, 1.8, -2.5, 0, 0, 0, 0.0],
 }
+
+## How much of a long coat's back is left when he sits on it (as far as his knees).
+## 0: his robe is cut to fall over seat and knees as it is.
+const TAIL := {"vessimo": 0.0, "neighbour": 0.54, "woman": 0.62, "step": 0.8, "clerk": 0.7, "old": 0.65, "nurse": 0.6, "singer": 0.64, "scientist": 0.6}
+
+## A wide hem stands out from his shins: how far it falls back to them when he sits (radians).
+const HANG := {"woman": 0.50, "nurse": 0.50, "singer": 0.50, "old": 0.40, "neighbour": 0.35, "clerk": 0.30, "step": 0.25}
 
 const NEIGHBOUR := 0
 const HAWKER := 1
@@ -191,6 +202,8 @@ static func figure(r: TrooperRig, w: Dictionary, look := 0) -> Node3D:
 	var f := Face.new()
 	f.name = "TownFace"
 	f.rig = r
+	f.tail = TAIL.get(w.id, 1.0)
+	f.hang = HANG.get(w.id, 0.0)
 	sk.add_child(f)
 	return body
 
@@ -219,6 +232,9 @@ static func paint_on(m: ShaderMaterial, w: Dictionary, look: int) -> void:
 			p.append(Color(c))
 		while p.size() < 12 * (i + 1):
 			p.append(Color("50504c"))
+		if (sets[i] as Array).size() <= 10:
+			p[12 * i + 10] = p[12 * i]
+			p[12 * i + 11] = p[12 * i + 3]
 	while look < 0 and p.size() < 24:
 		p.append(p[p.size() - 12])
 	var own: String = AT % w.get("cloth", w.id)
@@ -234,7 +250,7 @@ static func paint_on(m: ShaderMaterial, w: Dictionary, look: int) -> void:
 	if not over.is_empty():
 		var lift := PackedFloat32Array()
 		for i in 12:
-			lift.append(0.01 * float(over[i - 5] if i > 4 else (0.0 if w.id == "worker4" else OWN[i])))     # (his trousers go up to his chest)
+			lift.append(0.01 * float(UNDER if i > 9 and (sets[0] as Array).size() <= 10 else (over[i - 5] if i > 4 else (0.0 if w.id == "worker4" else OWN[i]))))     # (his trousers go up to his chest)
 		m.set_shader_parameter("lift", lift)
 
 
@@ -271,8 +287,8 @@ static func body_of(called: String) -> Node3D:
 ## What moves by itself on every one of them: he blinks, his eyes wander, his
 ## mouth moves while he talks, the turn of a hand runs up his forearm, and a
 ## skirt or a coat goes with his legs (in front with the foremost one, behind
-## with the one that is furthest back). It works on top of his clip and leaves
-## that alone.
+## with the one that is furthest back; when he sits he sits on it). It works on
+## top of his clip and leaves that alone.
 class Face extends SkeletonModifier3D:
 	const FAR := 26.0                 ## further away than this nobody sees it
 	const NEAR := 9.0                 ## and eyes and mouth only from here
@@ -281,6 +297,8 @@ class Face extends SkeletonModifier3D:
 	var shut := false                 ## his eyes are closed, and stay so
 	var talk := 0.0                   ## he is talking for so many seconds more
 	var look := Vector2.ZERO          ## where his eyes are turned: to his left, down (degrees)
+	var tail := 1.0                   ## see TAIL
+	var hang := 0.0                   ## see HANG
 	var _b := {}
 	var _rest := {}
 	var _hip := Vector3.ZERO
@@ -338,6 +356,7 @@ class Face extends SkeletonModifier3D:
 		var f := -9.0
 		var b := 9.0
 		var l := -9.0
+		var low := 9.0
 		for s: String in ["L", "R"]:
 			var hip := sk.get_bone_global_pose(_b[s + "_Thigh"]).origin
 			var knee := sk.get_bone_global_pose(_b[s + "_Calf"]).origin
@@ -348,12 +367,17 @@ class Face extends SkeletonModifier3D:
 			var th := atan2(k.dot(fwd), -k.dot(up))
 			f = maxf(f, th)
 			b = minf(b, th)
+			low = minf(low, th)
 			if n.dot(up) < -0.28 * n.length():
 				b = minf(b, atan2(n.dot(fwd), -n.dot(up)))
 			l = maxf(l, atan2(c.dot(fwd), -c.dot(up)))
+		# (sitting: its back lies flat under his thighs, not through the seat)
+		var sits := smoothstep(0.7, 1.05, low) if tail > 0.0 else 0.0
+		b = lerpf(b, low, sits)
+		sk.set_bone_pose_scale(_b.T_SkB, Vector3(1.0, lerpf(1.0, tail, sits), lerpf(1.0, 0.45, sits)))
 		_put("T_SkF", Vector3.RIGHT, -f)
 		_put("T_SkB", Vector3.RIGHT, -b)
-		_put("T_SkF2", Vector3.RIGHT, f - minf(l, f))
+		_put("T_SkF2", Vector3.RIGHT, f - minf(l, f) + hang * sits)
 
 	func _look(delta: float) -> void:
 		_t += delta

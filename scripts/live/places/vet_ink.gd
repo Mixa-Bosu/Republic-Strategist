@@ -18,6 +18,7 @@ const DECK := RoomDressing.DAIS_H
 const TOP := 0.8945                       # the flat ring of the table
 const BOOK_AT := Vector3(0.0, TOP + 0.0105, 0.655)
 const BOOK_TIPS := 5.0                    # degrees: its near edge lies up on the rim
+const FOOT_BACK := 0.16                   # metres further back his left foot is as he's bent over the page
 
 signal ticked(delta: float)
 
@@ -123,6 +124,15 @@ func _light_() -> void:
 	var to := BOOK_AT + Vector3(0.05, 0.02, 0.02)
 	var yaw := rad_to_deg(atan2(to.x - at.x, to.z - at.z))
 	VetProps.put(self, "lamp_desk", at, yaw)
+	# (its clamp holds on to the lip of a steel weight that stands on the glass)
+	var weight := Node3D.new()
+	weight.name = "LampWeight"
+	add_child(weight)
+	weight.position = at
+	weight.rotation_degrees.y = yaw
+	var steel := VetKit.worn(Color("3c4648"), 0.3, 0.5, 0.45, 0.6, 0.0)
+	VetKit.box(weight, Vector3(0.100, 0.050, 0.076), Vector3(0, 0.0250, 0.084), steel)
+	VetKit.box(weight, Vector3(0.112, 0.014, 0.122), Vector3(0, 0.0565, 0.064), steel)
 	var bulb := at + Basis(Vector3.UP, deg_to_rad(yaw)) * VetProps.bulb_of("lamp_desk")
 	_lamp = ShipKit.spot(light, bulb, to, Color("ffdca8"), 1.15, 62, 4.2, true)
 	_lamp.spot_attenuation = 0.8
@@ -171,7 +181,7 @@ func _spot(p: Vector2, up := 0.0) -> Vector3:
 func _marks() -> void:
 	start = "start"
 	mark("start", Vector3(-1.22, DECK, 0.78), 96.0)
-	mark("book", Vector3(0.25, DECK, 1.24), 186.0)       # whoever writes
+	mark("book", Vector3(0.25, DECK, 1.30), 186.0)       # whoever writes
 	mark("mate", Vector3(1.13, DECK, 1.13), 236.0)
 	mark("beside", Vector3(-0.52, DECK, 1.74), 158.0)    # where Minks goes to make room
 	mark("vale", Vector3(0.62, DECK, -1.38), -20.0)
@@ -305,6 +315,11 @@ func _posed(delta: float, id: String) -> void:
 func _pose(delta: float, id: String) -> void:
 	var m: VetFieldsMan = crew[id]
 	m._after(delta)
+	# (else his thigh would stand in the table's edge)
+	var at_it := float(_at_it.get(id, 0.0))
+	if at_it > 0.0:
+		var back := minf(at_it * 2.0, 1.0)      # (the foot goes first, then his back)
+		m.rig.put_foot("l", m.rig.bone_pos("l_foot") + Vector3(0, 0.03 * sin(PI * back), FOOT_BACK * TrooperRig.ease(back)))
 	var w := float(_with.get(id, 0.0))
 	var g := float(_grip_w.get(id, 0.0))
 	PenHand.hold(m.rig, g)
@@ -313,6 +328,8 @@ func _pose(delta: float, id: String) -> void:
 	var at := PenHand.lies(m.rig)
 	if id != writer:
 		return
+	if _offer > 0.0 and id == "minks":
+		at = _held_out(at, m.rig)
 	if _given != Transform3D.IDENTITY and _passed < 1.0:
 		at = _given.interpolate_with(at, TrooperRig.ease(_passed))
 	var k := _on_paper
@@ -328,6 +345,28 @@ func _pose(delta: float, id: String) -> void:
 
 var _given := Transform3D.IDENTITY
 var _passed := 1.0
+var _offer := 0.0                         # how far Minks has turned the pen to hold it out
+var _across := Vector3.RIGHT              # from him to the one who takes it
+
+
+## The pen turned over between his fingertips, up past the side of his first
+## finger, so that its other end points at whoever takes it.
+func _held_out(at: Transform3D, r: TrooperRig) -> Transform3D:
+	var pads := at.origin + at.basis.y * PenHand.POINT
+	var up := (r.global_basis.orthonormalized() * Vector3(0.35, 0.9, 0.0)).normalized()
+	var out := (_across + Vector3(0, 0.22, 0)).normalized()
+	var u := TrooperRig.ease(_offer)
+	var way := at.basis.y.slerp(up, u * 2.0) if u < 0.5 else up.slerp(out, u * 2.0 - 1.0)
+	return PenHand.along(pads - way * lerpf(PenHand.POINT, 0.020, u), way)
+
+
+## A hand that takes the pen by that end.
+func _takes(id: String) -> Array:
+	var fingers := (-_across + Vector3(0, -0.10, 0)).normalized()
+	var palm := _across.cross(Vector3.UP) * 0.75 + Vector3(0, -0.65, 0)
+	palm = (palm - fingers * palm.dot(fingers)).normalized()
+	var pads := Basis(fingers, palm, fingers.cross(palm)) * PenHand.pads(men[id])
+	return [_pen.transform * Vector3(0, 0.112, 0) - pads, fingers, palm, Vector3(-0.6, -0.8, -0.2), 0.6]
 
 
 # ================================================================ hands
@@ -348,9 +387,9 @@ func _holds(id: String) -> Array:
 func _lean_in(id: String, secs: float) -> void:
 	var m: VetFieldsMan = crew[id]
 	if secs < 0.1:                       # (he has been at it before you see him)
-		m._bow = [37.0, 37.0, 1.0, 37.0, 1.0]
-		m.body.bow = 37.0
-	m.bow(37.0 if id == "minks" else 33.0, secs * 1.15)
+		m._bow = [42.0, 42.0, 1.0, 42.0, 1.0]
+		m.body.bow = 42.0
+	m.bow(42.0 if id == "minks" else 38.0, secs * 1.15)
 	m.turn_bone("chest", Vector3(0, 13, 0), secs * 1.15)
 	m.hand("l", _holds.bind(id), secs, Vector3(0, 0.05, 0))
 	m.hand("r", _writes.bind(id), secs * 1.1, Vector3(0, 0.06, 0))
@@ -366,16 +405,14 @@ func _stand_up(id: String, secs: float) -> void:
 	_look(id, null)
 
 
-## His left hand on the edge of the table, as he stands at it.
-func _on_rim() -> Array:
-	return [Vector3(0.10, TOP + 0.055, 0.905), Vector3(-0.30, -0.12, -0.94).normalized(), Vector3(0, -1, -0.12).normalized(), Vector3(0.8, -0.1, -0.5), 0.14]
-
-
-## ... and out of the table's way while he turns beside it.
+## His left hand out of the table's way while he turns beside it. (The long hint has
+## his elbow down from the start: it went up to his shoulder on the way there.)
 func _by_belt(id: String) -> Array:
 	var r: TrooperRig = men[id]
 	var b := r.global_basis.orthonormalized()
-	return [r.global_position + b * Vector3(0.13, 1.04, 0.31), (b * Vector3(-0.62, 0.12, 0.76)).normalized(), (b * Vector3(-0.60, -0.45, -0.62)).normalized(), Vector3(0.45, -0.9, -0.3), 0.35]
+	# (his belt goes ahead of his boots or stays behind them as he walks)
+	var belt := r.bone_moved("pelvis") * Vector3(0, 0.97 * r.size(), 0) - r.global_position
+	return [r.global_position + Vector3(belt.x, 0, belt.z) + b * Vector3(0.13, 1.04, 0.31), (b * Vector3(-0.62, 0.12, 0.76)).normalized(), (b * Vector3(-0.60, -0.45, -0.62)).normalized(), Vector3(2.2, -4.5, -1.5), 0.35]
 
 
 ## The pen in front of his chest.
@@ -523,54 +560,62 @@ func _give() -> void:
 	var a: VetFieldsMan = crew.minks
 	var b: VetFieldsMan = crew.mate
 	_stand_up("minks", 1.0)
-	a.hand("l", _on_rim, 1.0, Vector3(0, 0.04, 0.03))
+	a.hand("l", _by_belt.bind("minks"), 1.0, Vector3(-0.10, 0.10, -0.06))
 	_during(0.8, func(u: float) -> void: _at_it.minks = 1.0 - u)
-	await _secs(0.55)
-	a.face_at(b.at())
+	# (a step back first: turning where he is he'd have his left leg in the table)
+	var clear := a.at() + Vector3(0, 0, 0.34)
+	a.back_first = true
+	a.go([clear], atan2(b.at().x - clear.x, b.at().z - clear.z))
+	a.play(a._backwards(), 0.4, 0.6)      # (the left one first)
+	await _secs(0.65)
 	_look("minks", b.at() + Vector3(0, 1.55, 0))
 	await _secs(0.35)
-	b.face_at(a.at())
-	_look("mate", a.at() + Vector3(0, 1.55, 0))
+	b.face_at(clear)
+	_look("mate", clear + Vector3(0, 1.55, 0))
 	while a.busy():
 		await ticked
+	a.back_first = false
 	var mid := (a.at() + b.at()) * 0.5
 	var across := (b.at() - a.at()).normalized()
 	var between := Vector3(mid.x, DECK + 1.13, mid.z)
+	_across = across
 	a.hand("r", func() -> Array: return [between - across * 0.10 + Vector3(0, 0.0, 0), (across + Vector3(0, 0.12, 0)).normalized(), (across.cross(Vector3.UP) * -0.8 + Vector3(0, 0.55, 0)).normalized(), Vector3(-0.6, -0.8, -0.2), 0.6], 0.95, Vector3(0, 0.02, 0))
+	_during(0.75, func(u: float) -> void: _offer = u)
 	await _secs(0.6)
-	b.hand("r", func() -> Array: return [between + across * 0.115 + Vector3(0, 0.035, 0), (-across + Vector3(0, -0.10, 0)).normalized(), (-across.cross(Vector3.UP) * -0.75 + Vector3(0, -0.65, 0)).normalized(), Vector3(-0.6, -0.8, -0.2), 0.6], 0.9, Vector3(0, 0.03, 0))
-	await _during(0.5, func(_u: float) -> void: pass)
+	b.hand("r", _takes.bind("mate"), 0.9, Vector3(0, 0.03, 0))
+	await _secs(0.5)
 	await _during(0.45, func(u: float) -> void: _grip_w.mate = TrooperRig.ease(u))
 	await _secs(0.15)
 	Sfx.play_at("job_cloth", b.rig, -20.0)
 	_given = _pen.transform
 	_passed = 0.0
+	_offer = 0.0
 	writer = "mate"
 	_with = {"minks": 0.0, "mate": 1.0}
 	_during(0.45, func(u: float) -> void: _passed = u)
 	await _during(0.3, func(u: float) -> void: _grip_w.minks = 1.0 - TrooperRig.ease(u))
 	a.let_go("r", 0.9)
-	a.hand("l", _by_belt.bind("minks"), 0.9, Vector3(-0.10, 0.10, -0.06))
 	b.hand("r", _before_him.bind("mate"), 1.0, Vector3(0, 0.02, 0))
 	await _secs(0.55)
 	# Out of his way.
 	_look("minks", null)
 	var side: Transform3D = marks.beside
-	a.go([side.origin], side.basis.get_euler().y)
 	var book: Vector3 = marks.book.origin
+	a.go([book + Vector3(-0.12, 0, 0.32), side.origin], side.basis.get_euler().y)
 	await _secs(0.8)
 	while a.busy() and a.at().distance_to(book) < 0.80:
 		await ticked
 	_look("mate", _book.transform * Vector3(0.09, 0, 0))
 	var at: Transform3D = marks.book
-	b.go([at.origin], at.basis.get_euler().y)
+	# (he turns to it a step short of the table, for the same reason)
+	b.go([at * Vector3(0, 0, -0.18)], at.basis.get_euler().y)
 	b.hand("l", _by_belt.bind("mate"), 0.9)
 	a.let_go("l", 0.9)
-	while b.doing == VetFieldsMan.WALK or b.doing == VetFieldsMan.TURN:
-		await ticked
-	b.hand("l", _on_rim, 0.9, Vector3(0, 0.10, 0.05))
 	while b.busy() or a.busy():
 		await ticked
+	var short := b.rig.position
+	_during(1.2, func(u: float) -> void: b.rig.position = short.lerp(Vector3(at.origin.x, short.y, at.origin.z), u - 0.05 * sin(TAU * u)))
+	await _secs(0.35)
 	_nib = _spot(Vector2(110, 420), 0.03)
 	_nib_hand = _nib
 	_look("minks", _book.transform * Vector3(0.09, 0, 0))

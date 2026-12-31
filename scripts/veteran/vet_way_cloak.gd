@@ -37,15 +37,28 @@ static func man(place: LivePlace, role: String, on := "", opts := {}) -> Trooper
 		r.slung = 1.0
 		_under(r)
 	_arms_down(r)
-	# (with his arms down beside him the plates on his shoulders tip up: the cloth
-	# lies a little further off them than it does on a man with a rifle in his hands)
-	for c in r.find_children("*", "", true, false):
-		if c is PonchoCloth:
-			for j in [0, 3]:
-				(c as PonchoCloth)._rod_wide[j * 2] += PLATES * (c as PonchoCloth)._k
+	# (the cloth is on him once he is in the scene)
+	if r.is_node_ready():
+		_lay(r)
+	else:
+		r.ready.connect(_lay.bind(r), CONNECT_ONE_SHOT)
 	return r
 
 const PLATES := 0.032
+
+## How his cloth lies.
+static func _lay(r: TrooperRig) -> void:
+	for c in r.find_children("*", "", true, false):
+		if c is PonchoCloth:
+			# with his arms down beside him the plates on his shoulders tip up: the cloth
+			# lies a little further off them than it does on a man with a rifle in his hands
+			for j in [0, 3]:
+				(c as PonchoCloth)._rod_wide[j * 2] += PLATES * (c as PonchoCloth)._k
+			# (no white plates shining through it like lamps)
+			(c as PonchoCloth)._mat.set_shader_parameter("holes", false)
+			# (those plates tip on the haunches and in a run: it is lifted off them up to the neck)
+			(c as PonchoCloth)._mat.set_shader_parameter("lifts", 1.0)
+			(c as PonchoCloth)._mat.set_shader_parameter("slack", 0.010)
 
 
 ## The front of it hangs between his arms, so an arm he brings before his chest
@@ -71,7 +84,8 @@ static func _arms_down(r: TrooperRig) -> void:
 			var up := smoothstep(-0.42, -0.26, palm.y)
 			var before := smoothstep(0.10, 0.22, palm.z) * smoothstep(0.34, 0.24, palm.x * out)
 			var want := maxf(up, before)
-			held[s] = move_toward(float(held[s]), want, dt / 0.35) if dt > 0.0 and float(held[s]) >= 0.0 else want
+			# (a clip just put on him is laid out once before its time: that one doesn't count)
+			held[s] = want if float(held[s]) < 0.0 else move_toward(float(held[s]), want, dt / 0.35)
 			var w := TrooperRig.ease(float(held[s]))
 			if w <= 0.001:
 				continue

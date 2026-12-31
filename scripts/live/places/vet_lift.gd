@@ -24,6 +24,8 @@ const FIRST := Vector3(-0.72, 0, -0.45)
 const SECOND := Vector3(0.68, 0, -0.43)
 const KNEEL_X := 0.64                       # where they kneel by the hole
 const KNEEL_Z := -0.50
+const KNEELS_IN := 0.06                    # (first that much nearer: his right boot is behind him, on the wall's side)
+const KNEEL_YAW := [41.0, -52.0]
 const TAKES_AT := Vector3(0.475, 0, -0.27)     # on his knees by the hole, to take what comes up
 const TAKES_YAW := -76.0
 const PACK_1 := Vector3(0.40, 0, -0.86)
@@ -37,6 +39,9 @@ var below := {}
 var man := {}                   # "first", "second", "pilot" -> VetLiftMan
 var packs: Array = []           # the two respirators (VetLiftKit.Pack), and what carries them
 var carries: Array = []
+const STANDS := Vector3(32, 0, 0)          # how far out from over his boots his knees go
+const KNEELS := Vector3(14, 0, 0)
+const REST := {"stand": 1.0, "kneel": 0.6, "knees": 0.6, "sit": 0.25}      # how much he shifts about on his own
 var how := {"first": "stand", "second": "stand"}      # stand, kneel, knees, sit, plate, asleep
 var side := 1.0                 # which wall they sit against: 1 the right one
 var lost := ""                  # who stays behind, once it's settled
@@ -103,7 +108,9 @@ var _clock := false            # it stands on the glass how long that takes them
 
 func build(args: Array) -> void:
 	var red := "red" in args or args.is_empty()
-	mark("start", Vector3(0, 0, 1.02), 180.0)
+	# (your back is clear of the rail behind you, as you stand there or walk about; on the way
+	# that has them on their knees it's against it, or you'd look over their heads)
+	mark("start", Vector3(0, 0, 0.88 if red else 0.74), 180.0)
 	mark("first", FIRST, 62.0)
 	mark("second", SECOND, -30.0)
 	mark("hole", Kit.HOLE + Vector3(0, 0, 0.62), 180.0)
@@ -118,7 +125,7 @@ func build(args: Array) -> void:
 	camera("across_left", Vector3(1.02, 1.34, 0.86), Vector3(-0.70, 0.62, -0.32), 60.0)
 	camera("tubes", Vector3(0.42, 1.60, 0.86), Vector3(0.46, 1.46, -0.55), 46.0)
 	camera("helmets", Vector3(-0.56, 1.60, 0.98), Vector3(-0.58, 1.50, -0.55), 44.0)
-	walls = [[Vector2(1, 0), 1.33], [Vector2(-1, 0), 1.33], [Vector2(0, 1), 1.33], [Vector2(0, -1), 1.28]]
+	walls = [[Vector2(1, 0), 1.14], [Vector2(-1, 0), 1.14], [Vector2(0, 1), 1.04], [Vector2(0, -1), 1.17]]
 	light = Node3D.new()
 	light.name = "Lamps"
 	add_child(light)
@@ -141,8 +148,8 @@ func build(args: Array) -> void:
 	_hum = Sfx.loop("lift_ride", self, -60.0)
 	_low = Sfx.loop("gen_hum", self, -60.0)
 	_red.jump(Vector3(1.0 if red else 0.0, 0.0 if red else 1.0, 0.0))
-	_show_number("2" if red else ("40" if "down" in args else "2"))
-	_floor.now = 40.0 if "down" in args else 2.0
+	_floor.now = 40.0 if "down" in args else (1.0 if "up" in args and not red else 2.0)
+	_show_number(str(roundi(_floor.now)))
 	if "gas" in args:
 		cue("gas", ["on", str(KNEE_HIGH)])
 	if "hole" in args or "packs" in args or "open" in args:
@@ -179,8 +186,8 @@ func _seats() -> void:
 	var yaw := -90.0 * side
 	var near := "first" if lost == "" or lost == "first" else "second"
 	var far := "second" if near == "first" else "first"
-	mark("wall_" + near, Vector3(side * 0.92, 0, 0.12), yaw)
-	mark("wall_" + far, Vector3(side * 0.88, 0, -0.60), yaw)
+	mark("wall_" + near, Vector3(side * 0.90, 0, 0.12), yaw)
+	mark("wall_" + far, Vector3(side * 0.82, 0, -0.60), yaw)      # (there's a pack between him and the wall)
 	# (sitting down yourself: your eyes come out 0.88 m off the floor)
 	mark("wall_you", Vector3(side * 0.90, 0.88 - HubWalk.EYE, 0.84), yaw)
 	mark("him", Vector3(side * 0.80, 0.52, 0.02), yaw)       # (his face, once he sits there: [look you him])
@@ -220,6 +227,9 @@ func _people(args: Array) -> void:
 			r = person(id, id, {"pack": true, "gun": true})
 			_respirator_on(r, false)
 		man[id] = VetLiftMan.on_rig(r)
+		(man[id] as VetLiftMan).walls = [Plane(Vector3(-1, 0, 0), -1.2), Plane(Vector3(1, 0, 0), -1.2), Plane(Vector3(0, 0, -1), -1.2)]
+	for id in ["first", "second"]:
+		(man[id] as VetLiftMan).beside = man["second" if id == "first" else "first"]
 	if not up:
 		arms = Arms.new(self, ["first", "second"], not "down" in args)
 		for id in ["first", "second"]:
@@ -315,6 +325,9 @@ func _keep_clips(delta := 0.0) -> void:
 		if not stage.men.has(id):
 			continue
 		var m: LiveMan = stage.men[id]
+		# (a man on his knees or the floor stays there: his clip runs out, and that isn't for him to get up)
+		m.left_alone = how[id] != "stand" or _busy and (man[id] as VetLiftMan)._held
+		m.low = how[id] != "stand"
 		if _busy or how[id] != "stand":
 			m.stood = maxf(m.stood, 2.5)
 		if arms == null or how[id] != "stand" or m.pose != "":
@@ -356,6 +369,8 @@ func tick(delta: float) -> void:
 		if e[4] >= e[5]:
 			_eases.erase(e)
 	_keep_clips(delta)
+	for id in ["first", "second"]:
+		(man[id] as VetLiftMan).restless = REST.get(how[id], 0.0)
 	for id in man:
 		(man[id] as VetLiftMan).tick(delta)
 	for t: Kit.Thing in carries:
@@ -416,8 +431,7 @@ func _mood(delta: float) -> void:
 	# (the light that only the men get: next to nothing, it's a box with one lamp)
 	rim = lerpf(0.10, 0.16, maxf(lit, red))
 	rim_col = Color("8fa0c8").lerp(Color("ffe2b8"), lit).lerp(Color("ff8a66"), red)
-	(car.number as Label3D).modulate = Color(Color("ffb347").r * 1.5, Color("ffb347").g * 1.5, Color("ffb347").b * 1.5).lerp(Color("5a1a10"), 1.0 - lit)
-	(car.arrow as Label3D).modulate.a = lit
+	((car.number as DotBoard).material_override as ShaderMaterial).set_shader_parameter("room", Color.WHITE.lerp(Color(0.34, 0.16, 0.12), 1.0 - lit))
 	var going: float = _floor.goes
 	if _hum != null:
 		_hum.volume_db = lerpf(-60.0, -15.0, pow(clampf(going, 0.0, 1.0), 0.3)) if going > 0.002 else -80.0
@@ -524,15 +538,27 @@ func _tick_floor(delta: float) -> void:
 	_lamps.crack.position.y = 2.1 - by * 1.6 if f.b > f.a else 0.5 + by * 1.6
 	if u >= 1.0:
 		f.on = false
-		(car.arrow as Label3D).text = ""
+		_show_way("")
 		_lamps.crack.visible = false
 		((car.crack as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("power", 0.0)
 		done.emit("floor")
 
 
 func _show_number(n: String) -> void:
-	if (car.number as Label3D).text != n:
-		(car.number as Label3D).text = n
+	if _floor.get("shows", "") != n:
+		_floor.shows = n
+		_write_board()
+
+
+## Which way it goes, beside the number.
+func _show_way(to: String) -> void:
+	_floor.way = to
+	_write_board()
+
+
+func _write_board() -> void:
+	var amber := Color("ffb347")
+	(car.number as DotBoard).write([[_floor.get("way", ""), 2, 1, amber, 2], [_floor.get("shows", ""), 2, 1, amber]])
 
 
 ## Notes on a hollow little bell, one at a time, and a low one under them.
@@ -716,7 +742,7 @@ func cue(what: String, args := []) -> bool:
 			_floor.secs = maxf(1.0, float(w[2]) if w.size() > 2 else absf(_floor.b - _floor.a) * 0.9)
 			_floor.t = 0.0
 			_floor.on = true
-			(car.arrow as Label3D).text = "▲" if _floor.b > _floor.a else "▼"
+			_show_way("▲" if _floor.b > _floor.a else "▼")
 			Sfx.play("servo_turn", -16.0, 0.0, 0.7)
 			return true
 		"tune":
@@ -845,7 +871,7 @@ func _do_drop(_a: Array) -> void:
 	_floor.goes = 0.0
 	((car.crack as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("power", 0.0)
 	_lamps.crack.visible = false
-	(car.arrow as Label3D).text = ""
+	_show_way("")
 	Sfx.play("lamp_break", -10.0)
 	Sfx.play("power_down", -4.0)
 	_red.go(Vector3.ZERO, 0.05)
@@ -1097,7 +1123,7 @@ func _droids(w: Array) -> void:
 				if how[id] in ["stand", "kneel", "knees"]:
 					var m: VetLiftMan = man[id]
 					m.take()
-					m.look(func(): return to_global(Roof.MID + Vector3(0, 0.1, 0.1)), 0.35 if id == "first" else 0.5)
+					m.look(_up_there.bind(id), 0.35 if id == "first" else 0.5)
 			for i in 3:
 				var at := Roof.MID + Vector3(0.35 - 0.4 * i, 0.10, 0.25 * (i % 2))
 				Sfx.play_from("crate_land", self, at, -3.0 - 2.0 * i, 0.0, 0.7 + 0.1 * i)
@@ -1121,6 +1147,17 @@ func _droids(w: Array) -> void:
 		"stop":
 			if roof != null:
 				roof.stop()
+
+
+## Where a man looks who has them over his head: up there for the most part,
+## now and then at the other one, or at how far the pilot has got.
+func _up_there(id: String) -> Vector3:
+	var u := fposmod(now - (0.0 if id == "first" else 4.3), 9.6 if id == "first" else 8.2)
+	if u > 3.4 and u < 4.7:
+		return (man["second" if id == "first" else "first"] as VetLiftMan).eyes()
+	if u > 7.0 and u < 8.1:
+		return to_global(Kit.HOLE)
+	return to_global(Roof.MID + Vector3(0.16 * sin(now * 0.7 + (0.0 if id == "first" else 2.0)), 0.1, 0.1))
 
 
 func _dust(at: Vector3, n: int, wide: Vector2) -> void:
@@ -1344,8 +1381,8 @@ func _kneel(id: String, yaw := INF) -> void:
 	if how[id] != "stand":
 		await _up(id)
 	var s := -1.0 if id == "first" else 1.0
-	var to := Vector3(s * KNEEL_X, 0, KNEEL_Z)
-	var way := -52.0 * s if yaw == INF else yaw
+	var to := Vector3(KNEEL_X if s > 0.0 else KNEELS_IN - KNEEL_X, 0, KNEEL_Z)
+	var way := float(KNEEL_YAW[1 if s > 0.0 else 0]) if yaw == INF else yaw
 	m.turn("chest", Vector3.ZERO, 0.6)
 	m.turn("spine", Vector3.ZERO, 0.6)
 	if m.rig.position.distance_to(to) > 0.05 or absf(wrapf(m.yaw_now() - way, -180, 180)) > 6.0:
@@ -1402,28 +1439,32 @@ func _up(id: String) -> void:
 		await _sleep(0.6)
 
 
-## From both knees: a boot under him, a hand on that knee, and up.
-func _rises(m: VetLiftMan) -> void:
+## From both knees: a boot under him, a hand on that knee, and up. `back`: how
+## much farther back than usual he does it, for somebody who sits before him.
+func _rises(m: VetLiftMan, s := "l", back := 0.0) -> void:
 	var here := m.rig.global_transform
 	var yaw := m.yaw_now()
+	var o := 1.0 if s == "l" else -1.0
+	var other := "r" if s == "l" else "l"
 	m.gives = 1.0
+	m.splay.go(STANDS, 1.5)
 	m.turn("pelvis", Vector3(4, 0, 0), 0.5)
-	m.seat(Vector3(0, 0.52, -0.02), 0.5)
-	m.foot("l", here * Vector3(0.13, 0, 0.16), yaw + 6.0, 0.50, 0.09)
-	m.let_go("r", 0.6)
+	m.seat(Vector3(0, 0.52, -0.02 - back), 0.5)
+	m.foot(s, here * Vector3(o * 0.13, 0, 0.16 - back), yaw + 6.0 * o, 0.50, 0.09)
+	m.let_go(other, 0.6)
 	await _sleep(0.30)
-	m.hand("l", func():
-		var k: Vector3 = m.seen.get("l_knee", here * Vector3(0.12, 0.5, 0.3))
-		return [k + here.basis * Vector3(0.01, 0.055, -0.04), here.basis * Vector3(-0.35, -0.35, 0.85), Vector3(0, -1, -0.25), 0.35, Vector3(0.85, 0.1, -0.5)], 0.45, Vector3(0.03, 0.06, 0.0))
+	m.hand(s, func():
+		var k: Vector3 = m.seen.get(s + "_knee", here * Vector3(o * 0.12, 0.5, 0.3))
+		return [k + here.basis * Vector3(o * 0.01, 0.055, -0.04), here.basis * Vector3(-o * 0.35, -0.35, 0.85), Vector3(0, -1, -0.25), 0.35, Vector3(o * 0.85, 0.1, -0.5)], 0.45, Vector3(o * 0.03, 0.06, 0.0))
 	await _sleep(0.34)
 	m.turn("chest", Vector3(14, 0, 0), 0.45)
 	m.turn("spine", Vector3(13, 0, 0), 0.45)
-	m.seat(Vector3(0.0, 0.80, 0.08), 0.70)
+	m.seat(Vector3(0.0, 0.80, 0.08 - back), 0.70)
 	await _sleep(0.40)
 	Sfx.play_from("armour_move", self, m.rig.position, -12.0)
 	# (well up off the floor: it comes from on its toes, and they went through it)
-	m.foot("r", here * Vector3(-0.12, 0, 0.04), yaw - 6.0, 0.46, 0.12)
-	m.let_go("l", 0.55, 0.15)
+	m.foot(other, here * Vector3(-o * 0.12, 0, 0.04 - back * 0.5), yaw - 6.0 * o, 0.46, 0.12)
+	m.let_go(s, 0.55, 0.15)
 	await _sleep(0.32)
 	m.seat(null, 0.55)
 	for k in ["pelvis", "spine", "chest", "head"]:
@@ -1506,9 +1547,9 @@ func _do_pack(a: Array) -> void:
 	m.look(to_global(Kit.HOLE + Vector3(0, -0.4, 0)), 0.5)
 	await _sleep(0.62)
 	# It comes up out of the dark on his two hands: as far as they go.
-	var lift := {"y": -1.20, "turn": 1.0}
+	var lift := {"y": -1.20, "turn": 1.0, "z": 0.114}
 	var on_hands := func():
-		return global_transform * Transform3D(Basis(Vector3.UP, deg_to_rad(TAKES_YAW + 9.0 * float(lift.turn))), Kit.HOLE + Vector3(0.0, float(lift.y), 0.0)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.114))
+		return global_transform * Transform3D(Basis(Vector3.UP, deg_to_rad(TAKES_YAW + 9.0 * float(lift.turn))), Kit.HOLE + Vector3(0.0, float(lift.y), 0.0)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, float(lift.z)))
 	t.put(on_hands.call())
 	t.aim = on_hands
 	pk.show(true)
@@ -1533,6 +1574,8 @@ func _do_pack(a: Array) -> void:
 		m.hand(s, func(): return [m.rig.global_transform * Vector3(out * 0.27, 0.42, 0.40), m.rig.global_basis * Vector3(-out * 0.1, -0.25, 0.95), m.rig.global_basis * Vector3(-out, -0.1, 0.1), 0.12, Vector3(out * 0.95, -0.35, -0.35)], 0.8 if s == "l" else 0.92, Vector3(out * 0.05, 0.10, 0.02))
 	await _sleep(1.30)
 	Sfx.play_from("hit_metal", self, Kit.HOLE, -17.0, 0.0, 1.3)
+	# (its belt sticks out in front at the bottom: that has to come through the middle)
+	_to(lift, "z", 0.015, 0.45)
 	# Both his hands to it, and he has it by the sides.
 	m.seat(Vector3(0, 0.44, 0.0), 0.7)
 	m.turn("pelvis", Vector3(18, 0, 0), 0.7)
@@ -1545,14 +1588,14 @@ func _do_pack(a: Array) -> void:
 	await _sleep(0.10)
 	# Up, with his back in it: first it has to be out of the hole.
 	Sfx.play_from("drag_body", self, Kit.HOLE, -10.0, 0.0, 1.45)
-	_to(lift, "y", 0.17, 0.85)
+	_to(lift, "y", 0.27, 0.95)
 	p.let_go("l", 0.7, 0.12)
 	p.let_go("r", 0.7, 0.18)
 	m.seat(Vector3(0, 0.47, -0.05), 1.1)
 	m.turn("pelvis", Vector3(8, 0, 0), 1.2)
 	m.turn("spine", Vector3(6, 0, 0), 1.2)
 	m.turn("chest", Vector3(5, 0, 0), 1.2)
-	await _sleep(0.62)
+	await _sleep(0.76)
 	# Then to his chest.
 	var his := {"y": 0.42, "z": 0.500, "turn": 0.0, "x": 0.0, "tip": 0.0}
 	var before := func() -> Transform3D:
@@ -1628,6 +1671,7 @@ func _knees(id: String, root: Vector3, yaw: float) -> void:
 	await _stands(m)
 	m._walks = false
 	how[id] = "knees"
+	m.splay.go(KNEELS, 0.4)
 	var here := global_transform * Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), root)
 	m.foot("r", here * Vector3(-0.12, 0, -0.37), yaw - 7.0, 0.52, 0.04, 56.0)
 	m.seat(Vector3(0, 0.55, -0.04), 0.72)
@@ -1858,7 +1902,7 @@ func _wear(who: String) -> void:
 		await _go(mate, [Vector3(gs * 0.30, 0, 0.36), Vector3(ws * 0.34, 0, 0.34)], Vector3(ws * 0.74, 0, -0.52), -90.0 * ws)
 	side = ws
 	_seats()
-	var wx := ws * 0.80
+	var wx := ws * 0.74
 	var z := -0.56
 	w.look(g.eyes, 0.4)
 	var to_his_side := func() -> void:
@@ -1902,7 +1946,8 @@ func _wear(who: String) -> void:
 	Sfx.play_from("armour_move", self, w.rig.position, -8.0)
 	for s in ["l", "r"]:
 		g.hand(s, _under_pack(g, i, s), 0.60 if s == "l" else 0.50, Vector3(0.05 if s == "l" else -0.05, -0.03, 0))
-	await _sleep(0.85)
+	# (not before he's right round: it would swing out to the side after his back)
+	await _sleep(1.15)
 	await _put_on(g, w, i, ws, by)
 	# He turns him back round.
 	w.walk(Vector3(wx, 0, z), -90.0 * ws, 1.05)
@@ -1935,7 +1980,7 @@ func _put_on(g: VetLiftMan, w: VetLiftMan, i: int, ws: float, by: Callable) -> v
 	if not w.after.has(_settle):
 		w.after.append(_settle)
 	# Where it is, off from where it's worn, and how far round the first shoulder it has swung.
-	var d := {"x": f * 0.02, "y": -0.30, "z": -0.44, "round": 0.0}
+	var d := {"x": f * 0.02, "y": -0.24, "z": -0.42, "round": 0.0}
 	var on := func() -> Transform3D:
 		var pin := Vector3(f * 0.17, 1.40, 0.0)
 		var chest := w.rig.bone_moved("chest")
@@ -2211,9 +2256,9 @@ func _do_arm(_a: Array) -> void:
 	m.look(o.eyes, 0.5)
 	await _sleep(0.5)
 	# Back on the one knee.
-	var home := Vector3(-KNEEL_X, 0, KNEEL_Z)
-	m.shift(home, 52.0, 0.9)
-	m.foot("l", home + Basis(Vector3.UP, deg_to_rad(52.0)) * Vector3(0.12, 0, 0.34), 56.0, 0.8, 0.05)
+	var home := Vector3(KNEELS_IN - KNEEL_X, 0, KNEEL_Z)
+	m.shift(home, KNEEL_YAW[0], 0.9)
+	m.foot("l", home + Basis(Vector3.UP, deg_to_rad(KNEEL_YAW[0])) * Vector3(0.12, 0, 0.34), KNEEL_YAW[0] + 4.0, 0.8, 0.05)
 	m.foot_free("r", 0.8)
 	m.gives = 1.0
 	m.seat(null, 0.8)
@@ -2303,7 +2348,7 @@ func _do_sit(_a: Array) -> void:
 	if l.rig.position.z < -0.35:
 		by.append(Vector3(side * 0.50, 0, -0.24))
 	# (his brother steps out of his way first, into the corner by the doors)
-	m.walk(Vector3(side * 0.78, 0, -0.85), rad_to_deg(atan2(-side * 0.4, 0.9)), 0.8)
+	m.walk(Vector3(side * 0.68, 0, -0.74), rad_to_deg(atan2(-side * 0.4, 0.9)), 0.8)
 	await _sleep(0.40)
 	await _go(lost, by, to.origin, rad_to_deg(to.basis.get_euler().y))
 	_down(lost)
@@ -2319,7 +2364,7 @@ func _do_sit(_a: Array) -> void:
 
 
 ## Down along the wall: his knees give, and he sits with his back to it. The
-## one who stays goes down it with his shoulders, a hand on the rail, and gets
+## one who stays goes down it with his shoulders, his hands on his legs, and gets
 ## one leg out before him; his brother has a pack behind him, puts a hand on the
 ## floor first and pulls both his knees up.
 func _down(id: String) -> void:
@@ -2331,44 +2376,53 @@ func _down(id: String) -> void:
 	var door := _near(false)                        # the hand towards the doors
 	var out := 1.0 if door == "l" else -1.0
 	var you_ := _near(true)
-	var x := side * Kit.RAIL
-	var z := m.rig.position.z
 	m._walks = false
 	m.look(func(): return m.rig.global_transform * Vector3(0, 0.1, 0.9), 0.5)
-	if his:
-		m.hand(door, func(): return [to_global(Vector3(x, 1.10, z - 0.26)), Vector3(side * 0.30, -0.42, -0.80), Vector3(side * 0.1, -1, 0), 0.7, Vector3(out * 0.7, 0.2, -0.6)], 0.55, Vector3(out * 0.05, 0.05, 0))
-	m.foot(you_, me * Vector3(-out * 0.12, 0, 0.36 if his else 0.30), m.yaw_now() - 8.0 * out, 0.42, 0.045)
+	m.foot(you_, me * Vector3(-out * 0.12, 0, 0.36 if his else 0.24), m.yaw_now() - 8.0 * out, 0.42, 0.045)
 	await _sleep(0.30)
-	m.foot(door, me * Vector3(out * 0.11, 0, 0.42 if his else 0.36), m.yaw_now() + 7.0 * out, 0.42, 0.045)
+	m.foot(door, me * Vector3(out * 0.11, 0, 0.34 if his else 0.30), m.yaw_now() + 7.0 * out, 0.42, 0.045)
 	var hips: Vector3 = SITS.lost if his else SITS.mate
-	m.seat(Vector3(0, 0.78, hips.z + 0.02), 0.55)
+	# (his shoulders stay clear of the rail till he's under it, and his brother what's on his back)
+	m.seat(Vector3(0, 0.78, hips.z + (0.12 if his else 0.15)), 0.55)
 	m.turn("chest", Vector3(9, 0, 0), 0.5)
+	if his:
+		# (he leans on that leg as his knees give)
+		m.hand(door, _on_leg(m, door), 0.62, Vector3(out * 0.04, 0.02, 0.05))
 	await _sleep(0.36)
 	if not his:
 		# (his hand goes for the floor, on his brother's side, before the rest of him gets there)
 		m.hand(you_, func(): return [m.rig.global_transform * Vector3(-out * 0.36, 0.03, -0.02), m.rig.global_basis * Vector3(-out * 0.45, -0.1, 0.8), Vector3(0, -1, 0), 0.08, Vector3(-out * 0.8, 0.25, -0.5)], 1.05, Vector3(-out * 0.08, 0.03, 0.03))
-	m.seat(hips, 1.35)
-	m.turn("chest", Vector3(16 if his else 22, 0, 0), 0.6)
-	m.turn("spine", Vector3(12 if his else 15, 0, 0), 0.6)
+	m.seat(Vector3(0, hips.y, hips.z + (0.09 if his else 0.11)), 1.35 if his else 1.15)
+	m.turn("chest", Vector3(13 if his else 15, 0, 0), 0.6)
+	m.turn("spine", Vector3(7 if his else 12, 0, 0), 0.6)
 	await _sleep(0.25)
 	m.base("life/on_floor", 0.95, 0.0, 0.0)
+	if not his:
+		_rest_hands(id, [door], 0.75)
 	if his:
-		# (all the way down his shoulders are on it)
+		# (and his other hand's on his other leg)
+		_rest_hands(id, [you_], 0.7)
 		Sfx.play_from("job_cloth", self, m.rig.position + Vector3(side * 0.2, 0.9, 0), -14.0, 0.0, 0.7)
-	await _sleep(0.55)
-	if his:
-		# His hand goes from the rail to the floor beside him.
-		m.hand(door, func(): return [m.rig.global_transform * Vector3(out * 0.33, 0.02, -0.06), m.rig.global_basis * Vector3(out * 0.3, 0, 0.9), Vector3(0, -1, 0), 0.1, Vector3(out * 0.7, 0.3, -0.6)], 0.5, Vector3(out * 0.10, 0, 0))
+		await _sleep(0.32)
+		# (his shoulders are under the rail: they find the wall)
+		m.turn("pelvis", Vector3(-3, 0, 0), 0.75)
+		m.turn("spine", Vector3(-4, 0, 0), 0.75)
+		m.turn("chest", Vector3(1, 0, 0), 0.75)
+		m.look(func(): return m.rig.global_transform * Vector3(0, 0.25, 1.1), 0.5)
+		await _sleep(0.23)
+	else:
+		await _sleep(0.55)
 	await _sleep(0.46)
 	Sfx.play_from("body_fall", self, m.rig.position, -16.0, 0.0, 1.1)
 	Sfx.play_from("armour_move", self, m.rig.position, -9.0)
 	_sat_back(id, 1.0)
 	await _sleep(0.35)
-	_rest_hands(id)
+	# (his goes over his knee, his brother's comes up off the floor)
+	_rest_hands(id, [door if his else you_], 0.8, 0.05 if his else 0.12)
 	await _sleep(0.75)
 
 
-const SITS := {"lost": Vector3(0, 0.118, -0.135), "mate": Vector3(0, 0.125, -0.045)}      # where their hips are, sitting (their own space)
+const SITS := {"lost": Vector3(0, 0.118, -0.135), "mate": Vector3(0, 0.125, -0.105)}      # where their hips are, sitting (their own space)
 
 ## How his back and his legs are when he sits there and nothing's asked of him.
 func _sat_back(id: String, secs: float) -> void:
@@ -2378,13 +2432,16 @@ func _sat_back(id: String, secs: float) -> void:
 	var out := 1.0 if door == "l" else -1.0
 	var here := global_transform * (marks["wall_" + id] as Transform3D)
 	var yaw := m.yaw_now()
+	m.splay.go(STANDS, secs)
 	_leans_back(id, secs)
+	m.seat(SITS.lost if id == lost else SITS.mate, secs)
 	if id == lost:
-		m.foot(door, here * Vector3(out * 0.13, 0, 0.36), yaw + 6.0 * out, 0.5, 0.02)
+		# (short of the hole, also once it's a man wide)
+		m.foot(door, here * Vector3(out * 0.13, 0, 0.27), yaw - 4.0 * out, 0.5, 0.02)
 		m.foot(you_, here * Vector3(-out * 0.17, 0.0, 0.63), yaw - 16.0 * out, 0.9, 0.03, -34.0)
 	else:
-		m.foot(you_, here * Vector3(-out * 0.13, 0, 0.40), yaw - 5.0 * out, 0.5, 0.02)
-		m.foot(door, here * Vector3(out * 0.15, 0, 0.47), yaw + 10.0 * out, 0.6, 0.02)
+		m.foot(you_, here * Vector3(-out * 0.13, 0, 0.26), yaw + 5.0 * out, 0.5, 0.02)
+		m.foot(door, here * Vector3(out * 0.15, 0, 0.37), yaw + 10.0 * out, 0.6, 0.02)
 
 
 ## His back as he sits there: the one who stays against the wall, his brother
@@ -2409,9 +2466,9 @@ func _leans_back(id: String, secs: float) -> void:
 
 
 ## Sitting, nothing in his hands. The one who stays: his forearm over the knee
-## that's up, his other hand on his thigh. His brother: both arms over his
-## knees, one hand round the other wrist.
-func _rest_hands(id: String, which := ["l", "r"], secs := 0.8) -> void:
+## that's up, his other hand on his thigh. His brother: a hand on each
+## of his knees.
+func _rest_hands(id: String, which := ["l", "r"], secs := 0.8, over := 0.05) -> void:
 	var m: VetLiftMan = man[id]
 	var door := _near(false)
 	for s in which:
@@ -2422,22 +2479,27 @@ func _rest_hands(id: String, which := ["l", "r"], secs := 0.8) -> void:
 				aim = func():
 					var k: Vector3 = m.seen.get(s + "_knee", m.rig.global_position)
 					var b := m.rig.global_basis
-					return [k + b * Vector3(-o * 0.025, 0.045, 0.075), b * Vector3(-o * 0.30, -0.62, 0.72), b * Vector3(-o * 0.15, -0.72, -0.62), 0.32, Vector3(o * 0.75, -0.55, -0.25)]
+					return [k + b * Vector3(-o * 0.025, 0.080, 0.050), b * Vector3(-o * 0.30, -0.58, 0.76), b * Vector3(-o * 0.15, -0.80, -0.50), 0.32, Vector3(o * 0.95, -0.25, 0.0)]
 			else:
-				aim = func():
-					var k: Vector3 = m.seen.get(s + "_knee", m.rig.global_position)
-					var h: Vector3 = m.seen.get(s + "_hip", m.rig.global_position + Vector3(0, 0.5, 0))
-					var b := m.rig.global_basis
-					var way := (k - h).normalized()
-					return [h.lerp(k, 0.60) + b * Vector3(o * 0.018, 0.086, 0), (way + b * Vector3(-o * 0.42, 0, 0)).normalized(), b * Vector3(-o * 0.10, -1, -0.1), 0.24, Vector3(o * 0.95, -0.25, -0.35)]
+				aim = _on_leg(m, s)
 		else:
 			aim = func():
-				var mid := ((m.seen.get("l_knee", m.rig.global_position) as Vector3) + (m.seen.get("r_knee", m.rig.global_position) as Vector3)) * 0.5
+				var k: Vector3 = m.seen.get(s + "_knee", m.rig.global_position)
 				var b := m.rig.global_basis
 				if s == door:
-					return [mid + b * Vector3(o * 0.035, 0.010, 0.085), b * Vector3(-o * 0.80, -0.35, 0.45), b * Vector3(0, -0.55, -0.8), 0.45, Vector3(o * 0.85, -0.45, -0.1)]
-				return [mid + b * Vector3(o * 0.075, 0.050, 0.075), b * Vector3(-o * 0.85, -0.10, 0.35), b * Vector3(0, -0.75, -0.55), 0.55, Vector3(o * 0.85, -0.45, -0.1)]
-		m.hand(s, aim, secs, Vector3(0, 0.05, 0.02))
+					return [k + b * Vector3(-o * 0.015, 0.082, 0.045), b * Vector3(-o * 0.38, -0.50, 0.80), b * Vector3(-o * 0.1, -0.85, -0.5), 0.36, Vector3(o * 0.90, -0.45, -0.05)]
+				return [k + b * Vector3(o * 0.005, 0.086, 0.005), b * Vector3(-o * 0.22, -0.18, 0.96), b * Vector3(0, -1, -0.2), 0.22, Vector3(o * 0.90, -0.45, -0.05)]
+		m.hand(s, aim, secs, Vector3(0, over, 0.02))
+
+
+## A palm on top of his own leg, nearer the knee than the hip.
+func _on_leg(m: VetLiftMan, s: String) -> Callable:
+	var o := 1.0 if s == "l" else -1.0
+	return func():
+		var k: Vector3 = m.seen.get(s + "_knee", m.rig.global_position)
+		var h: Vector3 = m.seen.get(s + "_hip", m.rig.global_position + Vector3(0, 0.5, 0))
+		var b := m.rig.global_basis
+		return [h.lerp(k, 0.60) + b * Vector3(o * 0.018, 0.086, 0), ((k - h).normalized() + b * Vector3(-o * 0.42, 0, 0)).normalized(), b * Vector3(-o * 0.10, -1, -0.1), 0.24, Vector3(o * 0.95, -0.25, 0.35)]
 
 
 ## Whoever is asked for sits, if he doesn't yet.
@@ -2461,26 +2523,26 @@ func _do_letter(_a: Array) -> void:
 	var m: VetLiftMan = man[mate]
 	m.look(l.eyes, 0.6)
 	var pat := func(s: String, at: Vector3, palm: Vector3) -> Callable:
-		return func(): return [l.on_him("pelvis", at), l.way_on_him("pelvis", Vector3(0, -0.75, 0.45)), l.way_on_him("pelvis", palm), 0.35, Vector3(0.9 if s == "l" else -0.9, -0.1, -0.4)]
+		return func(): return [l.on_him("pelvis", at), l.way_on_him("pelvis", Vector3(0, -0.75, 0.45)), l.way_on_him("pelvis", palm), 0.35, Vector3(0.95 if s == "l" else -0.95, -0.1, 0.35)]
 	# One: on his right hip.
 	l.look(func(): return l.on_him("pelvis", Vector3(-0.16, 1.0, 0.25)), 0.4)
 	l.turn("chest", Vector3(1, -6, 0), 0.5)
-	l.hand("r", pat.call("r", Vector3(-0.150, 0.985, 0.125), Vector3(0.3, 0, -1)), 0.55, Vector3(-0.03, 0.03, 0.05))
+	l.hand("r", pat.call("r", Vector3(-0.200, 0.985, 0.060), Vector3(0.90, 0, -0.40)), 0.55, Vector3(-0.10, 0.10, 0.02))
 	await _sleep(0.7)
 	_rummage(l, "r")
 	await _sleep(0.75)
 	# Two: the left.
 	l.look(func(): return l.on_him("pelvis", Vector3(0.16, 1.0, 0.25)), 0.4)
 	l.turn("chest", Vector3(1, 7, 0), 0.5)
-	l.hand("l", pat.call("l", Vector3(0.150, 0.985, 0.125), Vector3(-0.3, 0, -1)), 0.5, Vector3(0.03, 0.03, 0.05))
-	_rest_hands(lost, ["r"], 0.8)
+	l.hand("l", pat.call("l", Vector3(0.200, 0.985, 0.060), Vector3(-0.90, 0, -0.40)), 0.5, Vector3(0.10, 0.08, 0.02))
+	_rest_hands(lost, ["r"], 0.8, 0.14)
 	await _sleep(0.65)
 	_rummage(l, "l")
 	await _sleep(0.75)
 	# Three: behind his chest plate. There.
 	l.turn("chest", Vector3(0, 0, 0), 0.5)
 	l.look(func(): return l.on_him("chest", Vector3(0.05, 1.20, 0.30)), 0.4)
-	l.hand("r", func(): return [l.on_him("chest", Vector3(0.055, 1.235, 0.175)), l.way_on_him("chest", Vector3(0.7, 0.45, -0.25)), l.way_on_him("chest", Vector3(0, 0.1, -1)), 0.3, Vector3(-0.9, -0.3, 0.1)], 0.6, Vector3(0, 0.02, 0.06))
+	l.hand("r", func(): return [l.on_him("chest", Vector3(0.020, 1.385, 0.182)), l.way_on_him("chest", Vector3(0.90, -0.26, -0.28)), l.way_on_him("chest", Vector3(0, 0.1, -1)), 0.3, Vector3(-0.70, 0.45, 0.50)], 0.6, Vector3(0, 0.12, 0.06))
 	await _sleep(0.62)
 	_rummage(l, "r")
 	await _sleep(0.5)
@@ -2498,9 +2560,10 @@ func _do_letter(_a: Array) -> void:
 		var k: Vector3 = l.seen.get(kn + "_knee", Vector3.ZERO)
 		var b := l.rig.global_basis.orthonormalized()
 		var o := 1.0 if kn == "l" else -1.0
-		return Transform3D(b * Basis(Vector3.RIGHT, deg_to_rad(28.0)) * Basis(Vector3.UP, PI + 0.12 * o), k + b * Vector3(-o * 0.01, 0.072, -0.055))
-	l.hand("r", func(): return [_paper_thing_place(on_knee) * Vector3(-0.045, 0.012, 0.055), l.rig.global_basis * Vector3(0.25, -0.35, 0.9), Vector3(0, -1, 0), 0.3], 0.7, Vector3(0, 0.05, 0.06))
-	l.hand("l", func(): return [_paper_thing_place(on_knee) * Vector3(0.055, 0.010, -0.03), l.rig.global_basis * Vector3(-0.35, -0.3, 0.85), Vector3(0, -1, 0), 0.22], 0.8, Vector3(0, 0.05, 0.05))
+		return Transform3D(b * Basis(Vector3.RIGHT, deg_to_rad(28.0)) * Basis(Vector3.UP, PI + 0.12 * o), k + b * Vector3(-o * 0.01, 0.108, -0.055))
+	var by_its_edge := func(): return [_paper_thing_place(on_knee) * Vector3(0.050, 0.012, 0.050), l.rig.global_basis * Vector3(0.25, -0.35, 0.9), Vector3(0, -1, 0), 0.3, Vector3(-0.95, -0.25, 0.1)]
+	l.hand("r", by_its_edge, 0.7, Vector3(0, 0.05, 0.06))
+	l.hand("l", func(): return [_paper_thing_place(on_knee) * Vector3(-0.060, 0.010, -0.02), l.rig.global_basis * Vector3(-0.35, -0.3, 0.85), Vector3(0, -1, 0), 0.22, Vector3(0.9, -0.2, 0.35)], 0.8, Vector3(0, 0.12, 0.05))
 	l.look(func(): return _paper_thing.now.origin, 0.5)
 	await _sleep(0.45)
 	_paper_thing.go(on_knee, 0.5)
@@ -2513,8 +2576,8 @@ func _do_letter(_a: Array) -> void:
 		mat.set_shader_parameter("open", op.k)
 		await _beat
 	mat.set_shader_parameter("open", 1.0)
-	# A pencil, from his belt.
-	l.hand("r", pat.call("r", Vector3(-0.10, 1.0, 0.135), Vector3(0.2, 0, -1)), 0.5, Vector3(0, 0.05, 0.03))
+	# A pencil, from the pouch at his side.
+	l.hand("r", pat.call("r", Vector3(-0.200, 0.985, 0.060), Vector3(0.90, 0, -0.40)), 0.5, Vector3(-0.10, 0.10, 0.0))
 	await _sleep(0.6)
 	_pencil.visible = true
 	var hook := func(): _pencil_in(l)
@@ -2527,8 +2590,9 @@ func _do_letter(_a: Array) -> void:
 		at += x.basis.y * (float(nib.off) + 0.0015 * sin(now * 31.0)) + x.basis.z * 0.0022 * sin(now * 38.0 + 1.0)
 		# (from the nib up to his hand)
 		var b := l.rig.global_basis.orthonormalized()
-		return [at + b * Vector3(-0.030, 0.046, -0.040), b * Vector3(0.42, -0.50, 0.75), b * Vector3(0.55, -0.72, 0.15), 0.62, Vector3(-0.85, -0.35, -0.2)]
-	l.hand("r", write, 0.6, Vector3(0, 0.05, 0.03))
+		return [at + b * Vector3(-0.030, 0.046, -0.040), b * Vector3(0.34, -0.42, 0.84), b * Vector3(0.40, -0.86, -0.10), 0.62, Vector3(-0.72, -0.68, -0.15)]
+	# (over his thigh with it, not through it)
+	l.hand("r", write, 0.6, Vector3(-0.10, 0.10, 0.0))
 	l.turn("chest", Vector3(12, 0, 0), 0.7)
 	l.turn("head", Vector3(5, 0, 0), 0.7)
 	await _sleep(0.65)
@@ -2552,11 +2616,12 @@ func _do_letter(_a: Array) -> void:
 	mat.set_shader_parameter("wrote", 1.0)
 	# He reads it over, and that's it.
 	await _sleep(0.5)
-	l.hand("r", pat.call("r", Vector3(-0.10, 1.0, 0.135), Vector3(0.2, 0, -1)), 0.55, Vector3(0, 0.04, 0.03))
+	l.hand("r", pat.call("r", Vector3(-0.200, 0.985, 0.060), Vector3(0.90, 0, -0.40)), 0.55, Vector3(-0.10, 0.10, 0.0))
 	await _sleep(0.55)
 	l.after.erase(hook)
 	_pencil.visible = false
-	_rest_hands(lost, ["r"], 0.8)
+	# (and he has the letter in both hands again)
+	l.hand("r", by_its_edge, 0.7, Vector3(-0.04, 0.10, 0.0))
 	_leans_back(lost, 0.9)
 	var fold := {"k": 1.0}
 	_to(fold, "k", 0.25, 0.7)
@@ -2615,9 +2680,11 @@ func _do_give(_a: Array) -> void:
 	l.hand(ls, func(): return [_paper_thing.now * Vector3(0.0, -0.004, 0.05), l.rig.global_basis * Vector3(o * 0.35, 0.05, 0.9), Vector3(0, 1, 0), 0.35, Vector3(o * 0.9, -0.5, -0.2)], 0.45, Vector3(0, 0.02, 0.03))
 	await _sleep(0.45)
 	var mid := func() -> Transform3D:
-		var c := (l.on_him("chest", Vector3(0, 1.10, 0.36)) + m.on_him("chest", Vector3(0, 1.10, 0.36))) * 0.5
-		return Transform3D(l.rig.global_basis.orthonormalized() * Basis(Vector3.UP, o * 1.1) * Basis(Vector3.RIGHT, deg_to_rad(-12)), c + Vector3(0, -0.02, 0))
+		# (over their knees, where the two of them meet)
+		var c := ((l.seen.get(ls + "_knee", l.rig.global_position) as Vector3) + (m.seen.get(ms + "_knee", m.rig.global_position) as Vector3)) * 0.5
+		return Transform3D(l.rig.global_basis.orthonormalized() * Basis(Vector3.UP, o * 1.1) * Basis(Vector3.RIGHT, deg_to_rad(-12)), c + l.rig.global_basis.orthonormalized() * Vector3(0, 0.150, -0.02))
 	_paper_thing.go(mid, 0.9, Vector3(0, 0.05, 0))
+	_rest_hands(lost, [ms], 0.8, 0.10)
 	l.turn("chest", Vector3(4, 14 * o, 0), 0.8)
 	await _sleep(0.75)
 	m.hand(ms, func(): return [_paper_thing.now * Vector3(0.0, 0.012, -0.055), m.rig.global_basis * Vector3(o * -0.7, -0.05, 0.7), Vector3(0, -1, 0), 0.4, Vector3(-o * 0.9, -0.5, -0.2)], 0.7, Vector3(0, 0.05, 0.03))
@@ -2626,9 +2693,9 @@ func _do_give(_a: Array) -> void:
 	# (they've both got hold of it, for a moment)
 	m.look(l.eyes, 0.5)
 	await _sleep(0.55)
-	l.let_go(ls, 0.1) if false else _rest_hands(lost, [ls], 0.8)
+	_rest_hands(lost, [ls], 0.8)
 	var his := func() -> Transform3D:
-		var c := m.on_him("chest", Vector3(-o * 0.05, 1.12, 0.30))
+		var c := m.on_him("chest", Vector3(-o * 0.04, 1.60, 0.25))
 		return Transform3D(m.rig.global_basis.orthonormalized() * Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, deg_to_rad(-38)), c)
 	_paper_thing.go(his, 0.9, Vector3(0, 0.03, 0))
 	_leans_back(mate, 0.8)
@@ -2660,7 +2727,9 @@ func _do_dumpling(_a: Array) -> void:
 	# Out of the pouch on his belt.
 	l.look(func(): return l.on_him("pelvis", Vector3(o * 0.16, 1.0, 0.25)), 0.4)
 	m.look(l.eyes, 0.5)
-	l.hand(ls, func(): return [l.on_him("pelvis", Vector3(o * 0.150, 0.985, 0.130)), l.way_on_him("pelvis", Vector3(0, -0.75, 0.45)), l.way_on_him("pelvis", Vector3(-o * 0.3, 0, -1)), 0.45, Vector3(o * 0.9, -0.1, -0.4)], 0.6, Vector3(o * 0.03, 0.03, 0.05))
+	# (sitting, the one at his side: his legs are before the others)
+	var pouch := Vector3(o * 0.150, 0.985, 0.130) if not sat else Vector3(o * 0.200, 0.985, 0.060)
+	l.hand(ls, func(): return [l.on_him("pelvis", pouch), l.way_on_him("pelvis", Vector3(0, -0.75, 0.45)), l.way_on_him("pelvis", Vector3(-o * (0.9 if sat else 0.3), 0, -0.4 if sat else -1.0)), 0.45, Vector3(o * 0.9, -0.1, 0.35 if sat else -0.4)], 0.6, Vector3(o * (0.10 if sat else 0.03), 0.10 if sat else 0.03, 0.05))
 	await _sleep(0.65)
 	_rummage(l, ls)
 	await _sleep(0.55)
@@ -2673,7 +2742,7 @@ func _do_dumpling(_a: Array) -> void:
 	_food_thing._t = 1.0
 	# He looks at it on his palm. It's still warm.
 	var before := Vector3(o * 0.05, 1.10 if not sat else 1.36, 0.34)
-	l.hand(ls, func(): return [l.on_him("chest", before), l.rig.global_basis * Vector3(-o * 0.55, 0.05, 0.8), Vector3(0, 1, 0), 0.38, Vector3(o * 0.9, -0.6, -0.1)], 0.7, Vector3(0, 0.02, 0.05))
+	l.hand(ls, func(): return [l.on_him("chest", before), l.rig.global_basis * Vector3(-o * 0.55, 0.05, 0.8), Vector3(0, 1, 0), 0.38, Vector3(o * 0.9, -0.6, -0.1)], 0.7, Vector3(0, 0.02, 0.05) if not sat else Vector3(o * 0.08, 0.12, 0.0))
 	l.look(func(): return _food_thing.now.origin, 0.5)
 	await _sleep(1.05)
 	l.look(m.eyes, 0.5)
@@ -2712,7 +2781,13 @@ func _do_dumpling(_a: Array) -> void:
 			l.let_go(s, 0.9)
 	_leans_back(lost, 0.9)
 	_leans_back(mate, 0.9)
-	m.hand(ms, func(): return [m.on_him("chest", Vector3(mo * 0.06, 1.13 if not sat else 1.32, 0.27)), m.rig.global_basis * Vector3(-mo * 0.6, 0.1, 0.75), Vector3(0, 0.95, -0.2), 0.62, Vector3(mo * 0.9, -0.6, -0.1)], 0.9)
+	if sat:
+		# (the back of his hand on his knee)
+		m.hand(ms, func():
+			var k: Vector3 = m.seen.get(ms + "_knee", m.rig.global_position)
+			return [k + m.rig.global_basis * Vector3(-mo * 0.015, 0.108, 0.020), m.rig.global_basis * Vector3(-mo * 0.32, 0.0, 0.94), Vector3(0, 0.95, -0.2), 0.62, Vector3(mo * 0.92, -0.35, -0.05)], 0.9, Vector3(0, 0.05, 0.0))
+	else:
+		m.hand(ms, func(): return [m.on_him("chest", Vector3(mo * 0.06, 1.13, 0.25)), m.rig.global_basis * Vector3(-mo * 0.6, 0.1, 0.75), Vector3(0, 0.95, -0.2), 0.62, Vector3(mo * 0.9, -0.6, -0.1)], 0.9)
 	if to_m == Vector3.ZERO:
 		return
 	await _sleep(0.6)
@@ -2724,7 +2799,7 @@ func _do_pat(_a: Array) -> void:
 	var l: VetLiftMan = man[lost]
 	var tap := {"y": 0.05}
 	l.look(func(): return l.on_him("pelvis", Vector3(0.16, 1.0, 0.2)), 0.5)
-	l.hand("l", func(): return [l.on_him("pelvis", Vector3(0.155, 0.985, 0.13)) + l.way_on_him("pelvis", Vector3(0.4, 0, 1)) * float(tap.y), l.way_on_him("pelvis", Vector3(-0.2, -0.7, 0.4)), l.way_on_him("pelvis", Vector3(-0.35, 0, -1)), 0.2, Vector3(0.9, -0.1, -0.4)], 0.6, Vector3(0.03, 0.03, 0.05))
+	l.hand("l", func(): return [l.on_him("pelvis", Vector3(0.200, 0.985, 0.060)) + l.way_on_him("pelvis", Vector3(1, 0, 0.4)) * float(tap.y), l.way_on_him("pelvis", Vector3(-0.1, -0.75, 0.45)), l.way_on_him("pelvis", Vector3(-0.90, 0, -0.40)), 0.2, Vector3(0.95, -0.1, 0.35)], 0.6, Vector3(0.10, 0.10, 0.02))
 	await _sleep(0.65)
 	for i in 2:
 		_to(tap, "y", 0.0, 0.16)
@@ -2804,22 +2879,27 @@ func _do_plate(_a: Array) -> void:
 		return
 	if _holed == 0:
 		_make_hole(1)
-	await _up(lost)
-	var root := Vector3(side * 0.66, 0, -0.14)
+	var root := Vector3(side * 0.66, 0, -0.09)
 	var yaw := -90.0 * side - 5.0 * side
-	await _go(lost, [], root, yaw)
-	l.look(to_global(Kit.HOLE), 0.4)
-	await _stands(l)
-	l._walks = false
-	l.base("life/kneel", 0.30, 0.0, 1.2)
-	l.foot_free("l", 0.28, 0.16)
-	l.foot_free("r", 0.35, 0.95)
-	how[lost] = "plate"
-	await _sleep(1.45)
-	# (and down on the other knee: his boots stay clear of the hole)
-	var here := l.rig.global_transform
-	l.foot("l", here * Vector3(0.12, 0, -0.42) - Vector3(0, global_position.y, 0), l.yaw_now() + 5.0, 0.75, 0.04, 56.0)
-	l.foot("r", here * Vector3(-0.12, 0, -0.44) - Vector3(0, global_position.y, 0), l.yaw_now() - 5.0, 0.5, 0.01, 56.0)
+	if how[lost] == "sit":
+		how[lost] = "plate"
+		await _off_the_wall(l, root, yaw)
+	else:
+		await _up(lost)
+		await _go(lost, [], root, yaw)
+		l.look(to_global(Kit.HOLE), 0.4)
+		await _stands(l)
+		l._walks = false
+		l.base("life/kneel", 0.30, 0.0, 1.2)
+		l.foot_free("l", 0.28, 0.16)
+		l.foot_free("r", 0.35, 0.95)
+		how[lost] = "plate"
+		await _sleep(1.45)
+		# (and down on the other knee: his boots stay clear of the hole)
+		l.splay.go(KNEELS, 0.4)
+		var here := l.rig.global_transform
+		l.foot("l", here * Vector3(0.12, 0, -0.42) - Vector3(0, global_position.y, 0), l.yaw_now() + 5.0, 0.75, 0.04, 56.0)
+		l.foot("r", here * Vector3(-0.12, 0, -0.44) - Vector3(0, global_position.y, 0), l.yaw_now() - 5.0, 0.5, 0.01, 56.0)
 	l.seat(Vector3(0, 0.47, -0.02), 0.9)
 	l.turn("pelvis", Vector3(14, 0, 0), 0.9)
 	l.turn("chest", Vector3(20, 0, 0), 0.9)
@@ -2839,6 +2919,69 @@ func _do_plate(_a: Array) -> void:
 	l.shiver = 0.0025
 	l.breathe(1.5, 24, 1.0)
 	await _sleep(1.0)
+
+
+## From where he sits with his back to the wall onto both his knees, a bit
+## further from it: his boots come in under him, a hand on the floor lifts him
+## over them, and one knee goes down before the other. If he's to face another
+## way than that he turns round on them.
+func _off_the_wall(m: VetLiftMan, root: Vector3, yaw: float) -> void:
+	var sat := m.yaw_now()
+	var turn := wrapf(yaw - sat, -180.0, 180.0)
+	var ahead := yaw if absf(turn) < 40.0 else sat
+	var half := sat + wrapf(ahead - sat, -180.0, 180.0) * 0.5
+	var here := Transform3D(Basis(Vector3.UP, deg_to_rad(sat)), m.rig.position)
+	var there := Transform3D(Basis(Vector3.UP, deg_to_rad(ahead)), root)
+	var first := _near(false)
+	var other := _near(true)
+	var o := 1.0 if first == "l" else -1.0
+	m.look(to_global(Kit.HOLE + Vector3(0, 0.1, 0)), 0.5)
+	m.splay.go(KNEELS, 0.7)
+	m.turn("head", Vector3.ZERO, 0.6)
+	m.turn("pelvis", Vector3(10, 0, 0), 0.7)
+	m.turn("spine", Vector3(17, 0, 0), 0.7)
+	m.turn("chest", Vector3(16, 0, 0), 0.7)
+	# (one hand on his knee, all the way up; the other pushes him off the floor)
+	m.hand(first, func():
+		var k: Vector3 = m.seen.get(first + "_knee", m.rig.global_position)
+		var b := m.rig.global_basis
+		return [k + b * Vector3(o * 0.01, 0.075, -0.02), b * Vector3(-o * 0.35, -0.35, 0.85), Vector3(0, -1, -0.25), 0.35, Vector3(o * 0.85, 0.1, -0.2)], 0.5, Vector3(0, 0.05, 0.02))
+	m.hand(other, func(): return [m.rig.global_transform * Vector3(-o * 0.36, 0.03, 0.02), m.rig.global_basis * Vector3(-o * 0.45, -0.1, 0.8), Vector3(0, -1, 0), 0.08, Vector3(-o * 0.8, 0.25, 0.1)], 0.55, Vector3(-o * 0.06, 0.05, 0))
+	m.foot(first, here * Vector3(o * 0.12, 0, 0.27), sat + 8.0 * o, 0.45, 0.04)
+	await _sleep(0.32)
+	m.foot(other, here * Vector3(-o * 0.13, 0, 0.29), sat - 8.0 * o, 0.48, 0.05)
+	await _sleep(0.34)
+	Sfx.play_from("armour_move", self, m.rig.position, -11.0)
+	# Up over them.
+	var up := Transform3D(Basis(Vector3.UP, deg_to_rad(half)), root).affine_inverse() * (here * Vector3(0, 0, 0.27))
+	m.shift(root, half, 0.85)
+	m.seat(Vector3(up.x, 0.43, up.z), 0.85)
+	await _sleep(0.50)
+	m.let_go(other, 0.6)
+	await _sleep(0.25)
+	# One knee, and the other.
+	m.base("life/kneel", 0.9, 2.3, 0.0)
+	m.shift(root, ahead, 1.05)
+	m.foot(other, there * Vector3(-o * 0.12, 0, -0.43), ahead - 5.0 * o, 0.62, 0.05, 56.0)
+	m.seat(Vector3(0, 0.48, 0.0), 0.8)
+	await _sleep(0.52)
+	Sfx.play_from("armour_move", self, m.rig.position, -14.0)
+	m.foot(first, there * Vector3(o * 0.12, 0, -0.42), ahead + 5.0 * o, 0.62, 0.05, 56.0)
+	m.let_go(first, 0.6)
+	await _sleep(0.40)
+	if ahead == yaw:
+		return
+	m.turn("spine", Vector3(8, 0, 0), 0.7)
+	m.turn("chest", Vector3(8, signf(turn) * 14.0, 0), 0.4)
+	await _sleep(0.14)
+	m.shift(root, yaw, 0.95)
+	m.turn("chest", Vector3(6, 0, 0), 0.6, 0.35)
+	there = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), root)
+	for s in (["r", "l"] if turn > 0.0 else ["l", "r"]):
+		var so := 1.0 if s == "l" else -1.0
+		m.foot(s, there * Vector3(so * 0.12, 0, -0.43), yaw + 5.0 * so, 0.60, 0.04, 56.0)
+		await _sleep(0.26)
+	await _sleep(0.42)
 
 
 ## Your hand on his shoulder. He pats it, twice, as if you're the one who needs it.
@@ -2980,18 +3123,30 @@ func _do_sleep(_a: Array) -> void:
 	l.shiver = 0.0
 	var to: Transform3D = marks["wall_" + lost]
 	if how[lost] == "plate":
-		# He lets go of it, and sits back against the wall.
-		for s in ["l", "r"]:
-			l.let_go(s, 0.8)
-		for k in ["pelvis", "spine", "chest"]:
-			l.turn(k, Vector3.ZERO, 1.1)
-		l.shift(to.origin, rad_to_deg(to.basis.get_euler().y), 1.7)
-		l.seat(SITS.lost, 1.6)
-		l.base("life/on_floor", 1.3, 0.0, 0.0)
+		# He lets go of it, and sits back against the wall: a boot before him, the other one, and down.
 		how[lost] = "sit"
-		await _sleep(0.9)
+		var first := _near(false)
+		var last := _near(true)
+		var by := 1.0 if first == "l" else -1.0
+		var here := l.rig.global_transform
+		var yaw := l.yaw_now()
+		for s in ["l", "r"]:
+			l.let_go(s, 0.7)
+		l.turn("pelvis", Vector3(5, 0, 0), 0.8)
+		l.turn("spine", Vector3(9, 0, 0), 0.8)
+		l.turn("chest", Vector3(9, 0, 0), 0.8)
+		l.seat(Vector3(0, 0.47, 0.05), 0.5)
+		l.foot(first, here * Vector3(by * 0.13, 0, 0.18), yaw + 6.0 * by, 0.60, 0.08)
+		await _sleep(0.46)
+		l.foot(last, here * Vector3(-by * 0.13, 0, 0.21), yaw - 6.0 * by, 0.60, 0.08)
+		l.seat(Vector3(0, 0.41, 0.03), 0.6)
+		await _sleep(0.48)
+		l.shift(to.origin, rad_to_deg(to.basis.get_euler().y), 1.15)
+		l.seat(SITS.lost, 1.2)
+		l.base("life/on_floor", 1.1, 0.0, 0.0)
+		await _sleep(0.50)
 		_sat_back(lost, 1.1)
-		await _sleep(0.8)
+		await _sleep(0.75)
 		_rest_hands(lost)
 		await _sleep(0.9)
 	elif how[lost] != "sit":
@@ -3003,9 +3158,9 @@ func _do_sleep(_a: Array) -> void:
 	l.idle = false
 	m.look(l.eyes, 0.8)
 	# The back of his head finds the wall.
-	l.turn("pelvis", Vector3(-9, 0, 0), 1.8)
-	l.turn("spine", Vector3(-10, 0, 0), 1.8)
-	l.turn("chest", Vector3(-6, 0, 0), 1.8)
+	l.turn("pelvis", Vector3(-7, 0, 0), 1.8)
+	l.turn("spine", Vector3(-8, 0, 0), 1.8)
+	l.turn("chest", Vector3(-2, 0, 0), 1.8)
 	l.turn("head", Vector3(7, 0, 0), 1.7)       # (his helmet against it, not his chin in the air: his neck isn't that long)
 	await _sleep(1.5)
 	l.breathe(0.55, 5, 2.0)
@@ -3022,16 +3177,16 @@ func _do_sleep(_a: Array) -> void:
 		var k: Vector3 = l.seen.get(s + "_knee", Vector3.ZERO)
 		var h: Vector3 = l.seen.get(s + "_hip", l.rig.global_position + Vector3(0, 0.5, 0))
 		var b := l.rig.global_basis
-		return [h.lerp(k, 0.52) + b * Vector3(so * 0.045, 0.070, 0), ((k - h).normalized() + b * Vector3(so * 0.1, 0, 0)).normalized(), b * Vector3(-so * 0.35, -0.95, -0.1), float(slip.k), Vector3(so * 0.95, -0.25, -0.35)], 1.0)
+		return [h.lerp(k, 0.52) + b * Vector3(so * 0.045, 0.070, 0), ((k - h).normalized() + b * Vector3(so * 0.1, 0, 0)).normalized(), b * Vector3(-so * 0.35, -0.95, -0.1), float(slip.k), Vector3(so * 0.95, -0.25, 0.3)], 1.0)
 	_to(slip, "k", 0.05, 1.0)
 	await _sleep(0.55)
 	# His head goes over, and the rest of him after it, a hand's breadth down the wall.
 	l.turn("head", Vector3(35, 5 * o, 17 * o), 2.3)
 	await _sleep(0.55)
-	l.seat(Vector3(-o * 0.03, 0.105, 0.0), 2.3)
+	l.seat(Vector3(-o * 0.03, 0.105, 0.015), 2.3)
 	l.turn("pelvis", Vector3(-28, 0, 3 * o), 2.3)
-	l.turn("spine", Vector3(-13, 0, 5 * o), 2.3)
-	l.turn("chest", Vector3(-4, 0, 5 * o), 2.3)
+	l.turn("spine", Vector3(-11, 0, 5 * o), 2.3)
+	l.turn("chest", Vector3(1, 0, 5 * o), 2.3)
 	Sfx.play_from("armour_move", self, l.rig.position + Vector3(side * 0.2, 0.7, 0), -15.0, 0.0, 0.8)
 	Sfx.play_from("job_cloth", self, l.rig.position + Vector3(side * 0.2, 0.7, 0), -15.0, 0.0, 0.7)
 	var yaw := l.yaw_now()
@@ -3041,13 +3196,13 @@ func _do_sleep(_a: Array) -> void:
 	# (beside him, clear of the leg that has gone out to that side)
 	l.hand(s, func():
 		var b := l.rig.global_basis
-		return [l.rig.global_transform * Vector3(so * 0.45, 0.045, 0.03), b * Vector3(so * 0.62, -0.05, 0.70), b * Vector3(so * 0.25, 0.95, 0.0), 0.06, Vector3(so * 0.8, 0.1, -0.5)], 1.2, Vector3(so * 0.12, 0.05, -0.03))
+		return [l.rig.global_transform * Vector3(so * 0.45, 0.045, 0.03), b * Vector3(so * 0.62, -0.05, 0.70), b * Vector3(so * 0.25, 0.95, 0.0), 0.06, Vector3(so * 0.9, 0.1, 0.05)], 1.2, Vector3(so * 0.12, 0.05, -0.03))
 	await _sleep(1.05)
 	Sfx.play_from("hit_armour", self, l.rig.position + Vector3(0, 0.05, 0), -20.0, 0.0, 0.85)
 	# (the arm on his knee goes slack too, and slips down into his lap)
 	var d := _near(false)
 	var dn := -so
-	l.hand(d, func(): return [l.on_him("pelvis", Vector3(dn * 0.045, 1.015, 0.175)), l.way_on_him("pelvis", Vector3(-dn * 0.80, -0.25, 0.45)), l.way_on_him("pelvis", Vector3(-dn * 0.1, -0.15, -1)), 0.16, Vector3(dn * 0.85, -0.5, -0.35)], 1.1, Vector3(0, 0.02, 0.05))
+	l.hand(d, func(): return [l.on_him("pelvis", Vector3(dn * 0.045, 1.015, 0.175)), l.way_on_him("pelvis", Vector3(-dn * 0.80, -0.25, 0.45)), l.way_on_him("pelvis", Vector3(-dn * 0.1, -0.15, -1)), 0.16, Vector3(dn * 0.9, -0.5, 0.0)], 1.1, Vector3(0, 0.02, 0.05))
 	await _sleep(1.6)
 
 
@@ -3151,23 +3306,28 @@ func _do_rifle(_a: Array) -> void:
 		_paper.visible = false
 		_food.visible = false
 	# Off the wall and round on his knees, to face him.
-	var root := Vector3(side * 0.62, 0, -0.46)
+	var root := Vector3(side * 0.75, 0, -0.50)
 	var yaw := rad_to_deg(atan2(l.rig.position.x - root.x, l.rig.position.z - root.z + 0.05))
 	var round := Basis(Vector3.UP, deg_to_rad(yaw))
-	for s in ["l", "r"]:
-		m.let_go(s, 0.7)
-	how[mate] = "kneel"
-	m.look(l.eyes, 0.5)
-	m.turn("chest", Vector3(16, 0, 0), 0.6)
-	m.turn("spine", Vector3(8, 0, 0), 0.6)
-	m.shift(root, yaw, 1.25)
-	m.seat(Vector3(0.0, 0.52, -0.02), 1.0)
-	var near_ := "l" if side > 0.0 else "r"
-	for s in ["l", "r"]:
-		var o := 1.0 if s == "l" else -1.0
-		m.foot(s, root + round * Vector3(o * 0.12, 0, -0.43), yaw + 5.0 * o, 0.80 if s == near_ else 1.05, 0.05, 56.0)
-	m.base("life/kneel", 1.0, 2.3, 0.0)
-	await _sleep(1.2)
+	if how[mate] == "sit":
+		how[mate] = "kneel"
+		await _off_the_wall(m, root, yaw)
+		m.look(l.eyes, 0.5)
+	else:
+		for s in ["l", "r"]:
+			m.let_go(s, 0.7)
+		how[mate] = "kneel"
+		m.look(l.eyes, 0.5)
+		m.turn("chest", Vector3(16, 0, 0), 0.6)
+		m.turn("spine", Vector3(8, 0, 0), 0.6)
+		m.shift(root, yaw, 1.25)
+		m.seat(Vector3(0.0, 0.52, -0.02), 1.0)
+		var near_ := "l" if side > 0.0 else "r"
+		for s in ["l", "r"]:
+			var o := 1.0 if s == "l" else -1.0
+			m.foot(s, root + round * Vector3(o * 0.12, 0, -0.43), yaw + 5.0 * o, 0.80 if s == near_ else 1.05, 0.05, 56.0)
+		m.base("life/kneel", 1.0, 2.3, 0.0)
+		await _sleep(1.2)
 	m.turn("chest", Vector3(2, 0, 0), 0.6)
 	m.turn("spine", Vector3.ZERO, 0.6)
 	m.seat(Vector3(0.0, 0.47, -0.08), 0.6)
@@ -3192,20 +3352,29 @@ func _do_rifle(_a: Array) -> void:
 	var mine := func() -> Transform3D:
 		var b := m.rig.global_basis.orthonormalized()
 		return Transform3D(Basis.looking_at((b * Vector3(-go * 0.9, 0.25, 0.2)).normalized(), Vector3.UP), m.on_him("chest", Vector3(0.0, 1.10, 0.36)))
-	_rifle_thing.go(mine, 0.95, Vector3(0, 0.10, 0))
+	# (round his side with it, not through him)
+	_rifle_thing.go(mine, 1.05, m.rig.global_basis.orthonormalized() * Vector3(go * 0.28, 0.08, 0.13))
 	m.turn("chest", Vector3(4, 0, 0), 0.9)
 	m.turn("spine", Vector3.ZERO, 0.9)
 	await _sleep(0.45)
 	var fs := "r" if gs == "l" else "l"
+	# (his other hand waits for it before his chest: it comes round from behind him)
+	var got := {"u": 0.0}
 	m.hand(fs, func():
-		var x := _rifle_thing.now
-		return [x * Vector3(0, 0.0, 0.10) - Vector3(0, 0.03, 0), m.rig.global_basis * Vector3(0, 0.1, 0.95), Vector3(0, 1, 0), 0.55], 0.6, Vector3(0, 0, 0.05))
-	await _sleep(0.75)
+		var x := (mine.call() as Transform3D).interpolate_with(_rifle_thing.now, float(got.u))
+		return [x * Vector3(0, 0.0, 0.10) - Vector3(0, 0.03, 0), m.rig.global_basis * Vector3(0, 0.1, 0.95), Vector3(0, 1, 0), 0.55], 0.6, Vector3(0, 0, 0.10))
+	await _sleep(0.50)
+	_to(got, "u", 1.0, 0.25)
+	await _sleep(0.25)
 	m.look(l.eyes, 0.5)
 	await _sleep(0.4)
 	# Into his lap.
 	# (he goes down onto his heels with it, and that's near enough: his back needn't do it all)
 	m.gives = 0.55
+	# (the weight of it draws him off the wall a little: his helmet leans on it, not in it)
+	var lo := 1.0 if _near(true) == "l" else -1.0
+	l.gives = 0.0
+	l.turn("spine", Vector3(-7, 0, 5 * lo), 1.6)
 	_rifle_thing.go(func(): return _in_lap(l), 1.2, Vector3(0, 0.08, 0))
 	m.seat(Vector3(0.0, 0.375, -0.10), 1.2)
 	m.turn("pelvis", Vector3(12, 0, 0), 1.2)
@@ -3218,21 +3387,25 @@ func _do_rifle(_a: Array) -> void:
 	for s in [_near(true), _near(false)]:
 		var hs := "r" if (m.rig.global_transform.affine_inverse() * (l.palm(s) as Vector3)).x < 0.0 else "l"
 		var ho := 1.0 if hs == "l" else -1.0
-		m.hand(hs, func(): return [l.palm(s) + Vector3(0, 0.05, 0) - m.rig.global_basis.z * 0.02, m.rig.global_basis * Vector3(-ho * 0.2, -0.3, 0.9), Vector3(0, -1, 0), 0.5, Vector3(ho * 0.9, -0.5, -0.2)], 0.55, Vector3(0, 0.05, 0))
+		m.hand(hs, func(): return [l.palm(s) + Vector3(0, 0.05, 0) - m.rig.global_basis.z * 0.02, m.rig.global_basis * Vector3(-ho * 0.2, -0.3, 0.9), Vector3(0, -1, 0), 0.5, Vector3(ho * 0.9, -0.5, -0.2)], 0.55, Vector3(0, 0.15, 0))
 		await _sleep(0.55)
 		_on_rifle(l, s, 0.95)
 		await _sleep(0.95)
 	# And his helmet, straight.
 	m.look(func(): return l.eyes(), 0.6)
+	# (the hand on the wall's side at his ear, its elbow down: there's no room for it beside him; the other
+	# one round his chin: it doesn't reach as far as his other ear)
+	var by := signf((l.rig.global_transform.affine_inverse() * m.rig.global_position).x)
 	for s in ["l", "r"]:
 		var o := 1.0 if s == "l" else -1.0
-		m.hand(s, func():
-			var hs := -o if l.way_on_him("head", Vector3(1, 0, 0)).dot(m.rig.global_basis.x) < 0.0 else o
-			return [l.on_him("head", Vector3(hs * 0.128, 1.60, 0.055)), (l.way_on_him("head", Vector3(0, 0.25, -0.9))), l.way_on_him("head", Vector3(-hs, 0, 0)), 0.18, Vector3(o * 0.9, -0.5, 0.0)], 0.8, Vector3(o * 0.06, 0.05, 0))
+		if o * side < 0.0:
+			m.hand(s, func(): return [l.on_him("head", Vector3(by * 0.035, 1.500, 0.190)), l.way_on_him("head", Vector3(-by * 0.90, 0.22, 0.10)), l.way_on_him("head", Vector3(0, 0.30, -0.95)), 0.30, Vector3(o * 0.9, -0.5, 0.0)], 0.8, Vector3(o * 0.06, 0.05, 0))
+		else:
+			m.hand(s, func(): return [l.on_him("head", Vector3(by * 0.128, 1.60, 0.055)), l.way_on_him("head", Vector3(0, 0.25, -0.9)), l.way_on_him("head", Vector3(-by, 0, 0)), 0.18, Vector3(o * 0.1, -1.0, 0.1)], 0.8, Vector3(o * 0.06, 0.05, 0))
 	await _sleep(1.0)
 	# (straight, and it leans on the wall by itself then)
-	var lo := 1.0 if _near(true) == "l" else -1.0
 	l.turn("head", Vector3(9, 3 * lo, 5 * lo), 1.3)
+	l.turn("spine", Vector3(-1.5, 0, 5 * lo), 1.4)
 	Sfx.play_from("armour_move", self, l.rig.position + Vector3(0, 0.9, 0), -16.0)
 	await _sleep(1.9)
 	m.turn("head", Vector3(12, 0, 0), 0.8)
@@ -3244,12 +3417,11 @@ func _do_rifle(_a: Array) -> void:
 	m.turn("chest", Vector3(4, 0, 0), 0.9)
 	m.turn("spine", Vector3.ZERO, 0.9)
 	await _sleep(0.35)
-	# (one boot under him first)
-	m.gives = 1.0
-	m.seat(Vector3(0.0, 0.50, 0.0), 0.8)
-	m.foot("l", root + round * Vector3(0.12, 0, 0.34), yaw + 4.0, 0.75, 0.05)
-	await _sleep(0.8)
-	await _up(mate)
+	# (the boot on the wall's side first, well back: his brother's knee and his arm are there)
+	m.take()
+	how[mate] = "stand"
+	m.base(arms.idle(mate), 1.6)
+	await _rises(m, "l" if side > 0.0 else "r", 0.14)
 	# His own, out of the other corner.
 	if arms != null and not arms.has(mate):
 		var whose := "first" if side > 0.0 else "second"

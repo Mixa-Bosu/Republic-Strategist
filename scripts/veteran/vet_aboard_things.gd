@@ -54,7 +54,8 @@ void fragment() {
 	float gap = VERTEX.z - v.z / v.w;
 	float soft = smoothstep(0.0, 0.30, gap) * smoothstep(0.10, 0.55, -VERTEX.z);
 	ALBEDO = col;
-	ALPHA = texture(tex, u).a * a * soft;
+	// (round, however it is turned: the picture's own corners never show)
+	ALPHA = texture(tex, u).a * a * soft * smoothstep(0.5, 0.36, length(UV - 0.5));
 }"
 
 const ON_FLOOR := "shader_type spatial;
@@ -193,7 +194,7 @@ static func sack() -> Node3D:
 	st.set_smooth_group(0)
 	for i in rings.size() - 1:
 		for k in seg:
-			for v in [[i, k], [i + 1, k], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i, k + 1]]:
+			for v in [[i, k], [i + 1, k + 1], [i + 1, k], [i, k], [i, k + 1], [i + 1, k + 1]]:
 				st.set_uv(Vector2(float(v[1]) / seg * 4.0, float(v[0]) * 0.25))
 				st.add_vertex(at.call(v[0], v[1]))
 	st.index()
@@ -206,11 +207,29 @@ static func sack() -> Node3D:
 	white.albedo_color = Color("d8d3c8")
 	white.roughness = 1.0
 	white.metallic_specular = 0.05
-	VetKit.lathe(n, [[0.0, 0.418], [0.05, 0.414], [0.11, 0.400], [0.185, 0.385]], white, Vector3.ZERO, 28, true).name = "Flour"
-	# some of it has gone over the rim
-	for e in [[0.12, 0.46, 0.13, 0.05], [-0.16, 0.468, 0.07, 0.04], [0.03, 0.462, -0.165, 0.045]]:
-		var b := VetKit.ball(n, Vector3(e[0], e[1], e[2]), e[3], white, 12)
-		b.scale = Vector3(1.0, 0.28, 0.8)
+	# the flour in it: a low heap that ends at the sack's own wall
+	var top := SurfaceTool.new()
+	top.begin(Mesh.PRIMITIVE_TRIANGLES)
+	top.set_smooth_group(0)
+	var heap := [[1.0, 0.386], [0.62, 0.402], [0.28, 0.414], [0.0, 0.418]]
+	for i in heap.size() - 1:
+		for k in seg:
+			for v in [[i, k], [i, k + 1], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i + 1, k]]:
+				var p: Vector3 = at.call(rings.size() - 1, v[1])
+				var f: Array = heap[v[0]]
+				top.add_vertex(Vector3(p.x * float(f[0]), f[1], p.z * float(f[0])))
+	top.index()
+	top.generate_normals()
+	var flour := MeshInstance3D.new()
+	flour.name = "Flour"
+	flour.mesh = top.commit()
+	flour.material_override = white
+	n.add_child(flour)
+	# some of it has gone over the rim: crumbs of different size, on it and inside it
+	for e in [[5, 10], [19, 6], [34, 8]]:
+		for i in int(e[1]):
+			var on: Vector3 = at.call(9 + i % 3, int(e[0]) + (i * 5) % 7 - 3)
+			VetKit.ball(n, on * Vector3(0.985, 1.0, 0.985), 0.010 + 0.011 * fposmod(i * 0.37, 1.0), white, 8).scale = Vector3(1.0, 0.6, 1.0)
 	return n
 
 

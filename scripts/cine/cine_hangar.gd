@@ -964,10 +964,12 @@ static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary, 
 			var want := clampf(float(leg.c0) + (t - float(leg.t0)) * rate, float(leg.c0), float(leg.c1))
 			rig.drive_to(clip, want, rate, blend, 0.07)
 			# (`down`: a boot that stays where the stretch before put it for
-			# so long into this one, whatever the clips going over do)
+			# so long into this one, whatever the clips going over do; or
+			# [from, to]: one that comes down in it and stays)
 			if leg.has("down"):
 				for s in leg.down:
-					if t - float(leg.t0) < float(leg.down[s]):
+					var for_: Array = leg.down[s] if leg.down[s] is Array else [0.0, leg.down[s]]
+					if t - float(leg.t0) >= float(for_[0]) and t - float(leg.t0) < float(for_[1]):
 						down[s] = true
 			# (`up`: a boot the recording steps with between two moments of
 			# it, too small a step for its speed to say so)

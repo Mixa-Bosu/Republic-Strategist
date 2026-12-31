@@ -10,7 +10,7 @@
 [do hold vale pad]
 [put dumpling nose]
 [do lunch dumpling side]
-[put pilot ramp_mid]
+[put pilot ramp_off]
 [do flight pilot]
 [do hold pilot book]
 [do book pilot side]

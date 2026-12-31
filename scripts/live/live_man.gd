@@ -33,7 +33,9 @@ const LEVELS := 2.2           # ... until he's at his pace
 const LONGEST := 1.16         # times his clip's own stride: more than that and his legs don't reach ...
 const FARTHEST := 2.35        # ... unless it's a clip of short steps (metres, two of them)
 const IN_STEP := 0.15         # rounds: nearer than that to another man's steps, and he drifts off them
+const IN_STEP_WALK := 0.22    # the same for two who walk after somebody
 const DRIFTS := 0.07          # and how much quicker or slower he steps for it
+const DRIFTS_WALK := 0.11
 const SHOULDERS := 0.68       # metres between two men who run past each other, from the middle of one to the middle of the other
 const TOGETHER := 4.5         # metres: men sent this near to each other run together
 const KEEP := 1.05            # metres behind the man he follows
@@ -85,8 +87,11 @@ var pose := ""                # what he holds until told otherwise ([pose])
 var _high := 0.0              # how high he was a frame ago, and how fast that was changing
 var _climb := 0.0
 var seated := false           # his place has him on a seat, a bed or a crate (it says so every frame)
+var at_work := false          # and has him close up to something he works at: he stands there square, with his arms free and no knee ahead of him
 var placed := false           # the scene put him where he is, and he hasn't gone since
 var stood := 6.0
+var left_alone := false       # his place has him on a clip of its own (on his knees, under a load): no other way of standing till it lets go
+var low := false              # ... and has his head lower than a man's who stands there
 var look: Variant = null      # a point, a man, or nothing: his own business
 var looks := Vector3.INF      # what he's looking at now
 var work := Vector3.INF       # ... and with nobody to look at, what he's working on (his place says so)
@@ -210,7 +215,7 @@ func pos() -> Vector2:
 ## Where his face is: that of a man who sits or lies is lower than that of one
 ## who stands, and a caller over the holotable is half as tall.
 func eyes() -> Vector3:
-	if pose != "" and man != null and man.skeleton() != null and rig.is_inside_tree():
+	if (pose != "" or low) and man != null and man.skeleton() != null and rig.is_inside_tree():
 		var h := man.bone_at("head")
 		return Vector3(h.x, snappedf(h.y + 0.08, 0.05), h.z)
 	return rig.position + Vector3(0, EYES * (man._height / LiveStage.CLONE if man != null else 1.0), 0)
@@ -487,15 +492,14 @@ func tick(delta: float) -> void:
 	_mind(delta)
 	if body != null:
 		body.walking = doing == GO and speed > 0.1
-		body.in_step = clip.begins_with("walk/") or clip == WALK_GUN
-		body.runs_on = (CrewLife.RUNS[_run_of(clip)] as Array).slice(2) if clip.begins_with("run/") else []
+		_steps_as()
 		body.lands = float(ARMED[2]) - 0.03 if clip == WALK_GUN else 0.0
 		body.afloor = false
 		body.still = false
 		body.leans = clip == RunFire.CLIP
 		# (a man on a seat has his boots where his clip has them)
 		var stands := not seated and (doing != STAND or pose == "" or pose in LOOSE)
-		body.floor_at = stage.floor_y if stands and stage.place != null and stage.place.floor_at.is_valid() else Callable()
+		body.floor_at = stage.tread_y if stands and stage.place != null and stage.place.floor_at.is_valid() else Callable()
 		seated = false
 		body.upright = doing == TURN or (doing == STAND and pose == "")
 		body.loose = clip in CrewWalk.HANGING
@@ -528,11 +532,17 @@ func tick(delta: float) -> void:
 			_going(delta)
 
 
+## What his body goes by for his boots: the steps of the clip he's in.
+func _steps_as() -> void:
+	body.in_step = clip.begins_with("walk/") or clip == WALK_GUN
+	body.runs_on = (CrewLife.RUNS[_run_of(clip)] as Array).slice(2) if clip.begins_with("run/") else []
+
+
 func _standing(delta: float) -> void:
 	speed = 0.0
 	if boss != null:
 		var gap := total - gone
-		if gap > keep + 0.55:
+		if gap > keep + (0.55 if lane < 0.0 else 0.8):      # (one of two a moment after the other)
 			doing = GO
 			_sets_off()
 			return
@@ -632,7 +642,7 @@ func _going(delta: float) -> void:
 	if bend.length() > 0.05:
 		want *= 1.0 - (0.28 if on_run else 0.35) * clampf(absf(dir.angle_to(bend)) / 1.4, 0.0, 1.0)
 	want = stage.room_ahead(self, dir, want)
-	var way_out := _gives_way(dir, right) if on_run else Vector2.ZERO
+	var way_out := _gives_way(dir, right) if on_run or boss != null else Vector2.ZERO
 	want *= 1.0 + way_out.y
 	was = speed
 	if on_run and want > speed:
@@ -646,7 +656,8 @@ func _going(delta: float) -> void:
 	var fades := clampf((end - gone) / 1.2, 0.0, 1.0) if boss == null else 1.0
 	fades *= clampf(gone / 0.8, 0.0, 1.0)
 	side_now = move_toward(side_now, aside * room * fades, (0.9 if on_run else 0.45) * delta)
-	way_out.x *= clampf((end - gone) / 0.5, 0.0, 1.0)
+	if boss == null or on_run:
+		way_out.x *= clampf((end - gone) / 0.5, 0.0, 1.0)
 	way_out.x *= minf(stage.beside(here, right * (side_now + way_out.x)), stage.beside(on, right * (side_now + way_out.x)))
 	gives = move_toward(gives, way_out.x, 1.2 * delta)
 	var off := _turn_to(atan2(dir.x, dir.y), delta, VEER_RUN if on_run or led > 0.0 else VEER)
@@ -657,7 +668,7 @@ func _going(delta: float) -> void:
 	rig.position = Vector3(p.x, rig.position.y, p.y)
 	_floor(delta)
 	# Which of the two he's in: he falls into a run, and out of it again.
-	var run_now := fast and speed > (FROM_RUN * 0.72 if on_run else 1.1) or (on_run and speed > FROM_RUN)
+	var run_now := fast and speed > (1.0 if on_run else 1.1) or (on_run and speed > FROM_RUN)
 	if runs and boss == null:
 		# (sent at a run he's in it from the first step, and until he's all but there)
 		run_now = total - gone > 1.4 or on_run and speed > 0.85
@@ -666,12 +677,19 @@ func _going(delta: float) -> void:
 		var from := _phase(c)
 		on_run = run_now
 		_play(c, 0.3 if run_now else 0.36, from)
+		if body != null:
+			_steps_as()
 		beat = from
 	on_run = run_now
 	var g := _gait_of()
 	var k := maxf(on_it, 0.3 if on_run else 0.12) / float(g[0])
 	var stride := clampf(sqrt(k), 0.35, 1.12)
 	var rate := clampf(k / stride, 0.5, 1.6)
+	if boss != null and not on_run:
+		beats = rate / float(g[1])
+		_drift_off(delta)
+		rate *= 1.0 + drift
+		stride = clampf(k / rate, 0.35, 1.2)
 	if on_run:
 		# Faster is longer steps more than it is quicker ones, and getting
 		# going or stopping is short ones. Together they always come to his
@@ -731,17 +749,18 @@ func _lands(u: float, mark: float) -> bool:
 func _drift_off(delta: float) -> void:
 	var by := 0.0
 	var mine := man.clip_phase() if man != null else 0.0
+	var apart := IN_STEP if on_run else IN_STEP_WALK
 	for o: LiveMan in stage.men.values():
-		if o == self or not o.on_run or o.doing != GO or o.man == null or not o.rig.visible or o.pos().distance_to(pos()) > 6.0:
+		if o == self or o.on_run != on_run or not on_run and o.boss == null or o.doing != GO or o.man == null or not o.rig.visible or o.pos().distance_to(pos()) > 6.0:
 			continue
 		var d := wrapf(mine - o.man.clip_phase(), -0.5, 0.5)
-		if absf(d) > IN_STEP:
+		if absf(d) > apart:
 			continue
 		var goes := beats - o.beats
 		if absf(goes) < 0.04:
 			goes = d if absf(d) > 0.004 else float(get_instance_id() - o.get_instance_id())
-		by += signf(goes) * (1.0 - 0.5 * absf(d) / IN_STEP)
-	drift = lerpf(drift, clampf(by, -1.0, 1.0) * DRIFTS, 1.0 - exp(-6.0 * delta))
+		by += signf(goes) * (1.0 - 0.5 * absf(d) / apart)
+	drift = lerpf(drift, clampf(by, -1.0, 1.0) * (DRIFTS if on_run else DRIFTS_WALK), 1.0 - exp(-6.0 * delta))
 
 
 ## How far off in their steps (0 to 0.5 of a round) the men who run beside him
@@ -758,11 +777,15 @@ func _in_step(at: float) -> float:
 ## nearest, and goes a little to the side of that (x: metres to his right, in
 ## all) and a little slower or quicker (y). Two who run both give way, a man who
 ## stands or walks doesn't. (Uro and Marker ran straight through each other.)
+## Who walks after somebody goes round those who stand about, and the people of
+## the place, who are only circles here.
 func _gives_way(dir: Vector2, right: Vector2) -> Vector2:
 	var by := Vector2.ZERO
 	var most := Vector2(-0.6, 0.6)
 	for o: LiveMan in stage.men.values():
 		if o == self or o == boss or o.boss == self or o.rig == null or not is_instance_valid(o.rig) or not o.rig.visible or absf(o.rig.position.y - rig.position.y) > 1.0:
+			continue
+		if not on_run and o.doing == GO:
 			continue
 		var too := o.on_run and o.doing == GO
 		var his := Vector2(sin(o.yaw), cos(o.yaw))
@@ -793,6 +816,18 @@ func _gives_way(dir: Vector2, right: Vector2) -> Vector2:
 		if his.dot(dir) > 0.6:
 			# (through a door together, whoever is behind lets the other go first)
 			by.y += short * (-0.8 if from.dot(dir) > 0.0 else 0.2)
+	for c: Array in (stage.place.movers if stage.place != null else []):
+		var from := (c[0] as Vector2) - pos() + right * gives
+		var ahead := from.dot(dir)
+		var off := from.dot(right)
+		if ahead < -0.4 or ahead > 0.7 + speed * 0.7 or absf(off) > SHOULDERS:
+			continue
+		# (once he has begun to go round one side, that's the side)
+		var left := off > 0.0 if absf(gives) < 0.1 or absf(off) > 0.4 else gives < 0.0
+		if left:
+			most.y = minf(most.y, off - SHOULDERS)
+		else:
+			most.x = maxf(most.x, off + SHOULDERS)
 	by.x = clampf(by.x, most.x, most.y) if most.x < most.y else (most.x + most.y) * 0.5
 	return Vector2(clampf(by.x, -0.6, 0.6), clampf(by.y, -0.45, 0.15))
 
@@ -1048,6 +1083,8 @@ func _phase(c: String) -> float:
 
 ## One of his ways of standing, not the one his neighbour has.
 func _stand(blend: float) -> void:
+	if left_alone:
+		return
 	stood = randf_range(8.0, 20.0)
 	if man == null:
 		return
@@ -1075,6 +1112,9 @@ func _stand(blend: float) -> void:
 		return
 	if stage.alert:
 		_play(_rarest(ALERT, near), blend)
+		return
+	if at_work:
+		_play("unarmed_idle", blend)
 		return
 	# (a kit bag hangs from his hand: no folded arms, and no hand in his belt)
 	if held != "" and not held in LiveThings.BOTH and thing != null:
@@ -1300,6 +1340,15 @@ func on_comms(what: String) -> void:
 				_stand(0.6)
 
 
+## Where he carries a box, as he sees it: under his chest, and as far out as his
+## belly plate, his thighs and his chest, bent forward, need. On the run up
+## against him, over his thighs.
+static func box_at(rig_: TrooperRig, me: Transform3D, chest: Vector3, hugs := 0.0) -> Vector3:
+	var belly := (me.affine_inverse() * rig_.bone_pos("pelvis")).z
+	var bent := maxf(-rig_.chest_faces().normalized().y, 0.0)
+	return Vector3(chest.x * 0.7, clampf(chest.y - lerpf(0.25, 0.17, hugs), 0.55, 1.2), maxf(chest.z + 0.33 + 0.25 * bent, belly + lerpf(0.33, 0.20, hugs)))
+
+
 ## Something that takes both arms: against his chest, going up and down with
 ## it, a hand under each side.
 func _in_arms(delta: float) -> void:
@@ -1313,6 +1362,8 @@ func _in_arms(delta: float) -> void:
 	_hugs = lerpf(_hugs, smoothstep(1.6, 3.0, speed), 1.0 - exp(-4.0 * clampf(delta, 0.0, 0.05)))
 	var flat := held in ["tray", "trays"]       # (level, on two flat hands)
 	var to := Vector3(chest.x * 0.7, clampf(chest.y - lerpf(0.20 if flat else 0.30, 0.17, _hugs), 0.55, 1.2), chest.z + lerpf(0.31, 0.28, _hugs))
+	if held == "box":
+		to = box_at(man, me, chest, _hugs)
 	# (on his knees, while he sits: held out before his belt it would be in them)
 	var sat := flat and pose in ["sitting_idle", "life/sit_down"]
 	_laps = move_toward(_laps, 1.0 if sat else 0.0, delta / 0.5) if _hand != Vector3.INF else (1.0 if sat else 0.0)
@@ -1332,7 +1383,8 @@ func _in_arms(delta: float) -> void:
 		if flat:
 			_arms.on("l" if s > 0.0 else "r", "tray", CrewHands.on_tray(at, s, knees), 0.4)
 			continue
-		var hold := at * Vector3(s * grip.x, grip.y, 0.03)
+		# (the box by its near half: that's as far as his arms go)
+		var hold := at * Vector3(s * grip.x, grip.y, -0.05 if held == "box" else 0.03)
 		_arms.on("l" if s > 0.0 else "r", "both", [hold, at.basis * Vector3(-0.12 * s, -0.12, 0.95), at.basis * Vector3(-s, 0.12, 0), 0.35], 0.4)
 	_arms.apply(man, delta, {"both": Vector3(0.8, -0.75, -0.35), "tray": CrewHands.TRAY_ELBOW})
 

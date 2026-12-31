@@ -44,6 +44,7 @@ const STOPS := 7.0            # and what he brakes with
 const ROUND_IT := 7.0         # rad/s he turns at as he runs, at most
 const LAST_OF_IT := 0.42      # metres before his place that he goes down
 const LONGEST := 1.18         # times his clip's own stride
+const KNEE_UP := 0.070        # metres his crouch has the knee he is down on too deep: the rest of him stays up by that
 
 var ready := 0.0
 var clock := 0.0
@@ -77,6 +78,8 @@ var _duck_to := -1.0
 var _aside := 0.0
 var _kick := 0.0
 var _kick_v := 0.0
+var _up := 0.0
+var _up_v := 0.0
 
 
 func _init(r: TrooperRig, ground := Callable()) -> void:
@@ -275,6 +278,7 @@ func _face_to(want: float) -> void:
 func tick(delta: float) -> void:
 	clock += delta
 	var dt := minf(delta, 0.05)
+	rig.position.y -= _up
 	_duck_v += (((_duck_k if clock < _duck_to else 0.0) - _duck) * 150.0 - _duck_v * 23.0) * dt
 	_duck += _duck_v * dt
 	_kick_v += (-_kick * 420.0 - _kick_v * 34.0) * dt
@@ -291,8 +295,14 @@ func tick(delta: float) -> void:
 	elif doing == DROPS and delta > 0.0:
 		_dropping(delta)
 	super(delta)
+	_up_v += (((KNEE_UP if stand == COVER and doing != DASH else 0.0) - _up) * 64.0 - _up_v * 16.0) * dt
+	_up += _up_v * dt
+	rig.position.y += _up
 	if body == null or not is_instance_valid(body) or delta <= 0.0:
 		return
+	if not body.floor_at.is_valid():
+		# (his boots stay down as the rest of him comes up)
+		body.floor_at = func(_p: Vector2) -> float: return rig.global_position.y - _up
 	# (VetFieldsMan knows neither of the two)
 	var runs := doing == DASH
 	if runs:

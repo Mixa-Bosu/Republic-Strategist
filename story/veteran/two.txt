@@ -64,13 +64,16 @@ First: Oh, good. Then we'll be shot first.
 [do wear you]
 [wait_cue wear]
 [do filter men 12 14]
+[clip second gest/hard_nod]
 Second: Commander's orders, sir. The General first.
 [wait 1.4]
 [look first second]
 First: There's two tubes. One each.
 [look second first]
+[clip second gest/hands_forward]
 Second: One brings the air in. The other one takes it away. You need both.
 First: We could swap it. Turn and turn about.
+[clip second gest/thoughtful_shake]
 Second: Pull the tubes out and there's two holes in your helmet. You'd get one breath, and it'd be that.
 First: Right. So it's one.
 [music last 5]

@@ -19,9 +19,12 @@ const FRONT := 8.5             # the window side
 const FALL := 0.18 / 0.34      # how steep the stairs are
 const DEEP := -4.14            # the landing below
 const CAR := 3.4               # the lift, both ways
+const SILL := 0.47             # the top of a window's
 
 const WARM := Color("ffc983")
 const MOON := Color("8fbcff")
+const SIGNS := Color("d8c48c")  # the numbers of the house
+const OUTSIDE := 2             # the render layer of the house below, where no lamp from the stairs gets to
 
 ## A light red floor: here he can see you.
 const RED := "shader_type spatial; render_mode blend_add, unshaded, depth_draw_never, fog_disabled; uniform vec2 half = vec2(2.5, 4.2); uniform float k = 0.0; varying vec3 p; void vertex() { p = VERTEX; } void fragment() { vec2 e = half - abs(p.xz); float r = smoothstep(0.10, 0.05, min(e.x, e.y)) * smoothstep(-0.01, 0.01, min(e.x, e.y)); float s = smoothstep(0.42, 0.5, abs(fract((p.x + p.z) * 1.2 - TIME * 0.18) - 0.5)); float glow = 0.85 + 0.15 * sin(TIME * 3.0); ALBEDO = vec3(1.0, 0.16, 0.07) * k * glow * (0.10 + 0.75 * r + 0.14 * s); }"
@@ -95,6 +98,26 @@ func _floor_under(at: Vector3) -> float:
 	return maxf(DEEP, -(floorf((LEFT - at.x) / 0.34) + 0.5) * 0.18)
 
 
+## Is the wall on that tile the one towards the street?
+func cut_low(c: Vector2i) -> bool:
+	return c.y == 11
+
+
+## Is there anything on that side of a tile for a man to stand or kneel by? (Not
+## in the kitchen, whose wall is a step away from the tiles along it, and a droid
+## not in a doorway: that one stands in the middle of it.)
+func stands_by(c: Vector2i, d: Vector2i, man := true) -> bool:
+	if not man and c.y == VetLanding.DOOR.y:
+		return false
+	if v._cover.has(c + d):
+		return true
+	for up in [0.3, 0.9]:
+		var from := v.cell_pos(c) + Vector3(0, up, 0)
+		if not v.solid.between(from, from + Vector3(d.x, 0, d.y) * 1.25).is_empty():
+			return true
+	return false
+
+
 ## The left edge of a column and the back edge of a row, in metres.
 static func ex(c: float) -> float:
 	return (c - 13.0) * CELL
@@ -131,11 +154,13 @@ func _build(units: Array) -> void:
 	v.goals.mission = v.rules.mission if v.rules != null else null
 	v.add_child(v.goals)
 	v._lay_solid()
+	_slope()
 	v._cut_soon()
 	for n in _behind:
 		n.visible = false          # (under its roof nobody sees it)
 	for d in _leaves:
 		v.solid.add(_leaves[d])
+	v.solid.settle()
 	for u in units:
 		v._add_unit(u)
 	for u in units:
@@ -178,9 +203,21 @@ func _weld(n: Node3D) -> void:
 		n.set_meta("ground", true)
 
 
-## A box from corner to corner.
+## A box from corner to corner. (Plaster and floors are square to their edges, so
+## that no line shows where two pieces of them meet.)
+const FLUSH := ["wall", "low", "floor", "green", "cream", "tiles", "runner", "hem"]
+
 func _slab(up: Node3D, a: Vector3, b: Vector3, paint: String) -> MeshInstance3D:
-	return VetKit.box(up, (b - a).abs(), (a + b) * 0.5, _paint[paint])
+	var m := VetKit.box(up, (b - a).abs(), (a + b) * 0.5, _paint[paint])
+	if paint in FLUSH:
+		_square(m, (b - a).abs())
+	return m
+
+
+func _square(m: MeshInstance3D, size: Vector3) -> void:
+	var plain := BoxMesh.new()
+	plain.size = size
+	m.mesh = plain
 
 
 ## Night over the city. The towers are one mesh.
@@ -198,9 +235,14 @@ func _sky() -> void:
 	env.fog_light_color = Color("264673")
 	env.fog_density = 0.0019
 	env.fog_sky_affect = 0.0
-	var sky := VetKit.night(self, env, FOOT, Color("101a2e"))
-	(sky.material_override as ShaderMaterial).set_shader_parameter("low", Vector3(0.105, 0.205, 0.36))
-	(sky.material_override as ShaderMaterial).set_shader_parameter("band", Vector3(0.20, 0.13, 0.11))
+	var sky := VetKit.night(self, env, FOOT, Color("101a2e"), true, 0.0)
+	var night := {"low": Vector3(0.105, 0.205, 0.36), "band": Vector3(0.20, 0.13, 0.11)}
+	for k in night:
+		(sky.material_override as ShaderMaterial).set_shader_parameter(k, night[k])
+	# (mist between the towers, the streets shine up through it, and the plains go over into the sky)
+	env.fog_height = FOOT + 34.0
+	env.fog_height_density = 0.05
+	VetFlatKit.streets(self, -FOOT, night, true)
 	v.camera.environment = env
 	_far = v.camera.far
 	v.camera.far = 2400
@@ -241,7 +283,9 @@ func _sky() -> void:
 			[Vector3(RIGHT, FOOT, ez(7) - 0.2), Vector3(20.6, -7.0, ez(9) + 0.2)],
 			[Vector3(-1.95, FOOT, -8.75), Vector3(15.55, -0.32, -0.2)], [Vector3(-31.4, FOOT, 1.4), Vector3(-20.6, DEEP - 0.3, 7.1)]]:
 		var m := VetKit.box(under, (r[1] - r[0]).abs(), (r[0] + r[1]) * 0.5, wall)
+		_square(m, (r[1] - r[0]).abs())      # (a rounded edge would glitter along the foot of the wall)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.layers = OUTSIDE
 
 
 ## The landing's floor in four pieces (a mesh knows eight lamps, no more), the
@@ -251,8 +295,11 @@ func _floors() -> void:
 	for i in 4:
 		var n := _chunk(true)
 		_slab(n, Vector3(ends[i], -0.3, 0.0), Vector3(ends[i + 1], 0.0, FRONT + 0.2), "floor")
-		_slab(n, Vector3(maxf(ends[i], LEFT + 0.5), 0.0, 3.05), Vector3(minf(ends[i + 1], RIGHT - 0.4), 0.012, 5.45), "hem")
-		_slab(n, Vector3(maxf(ends[i], LEFT + 0.5), 0.0, 3.22), Vector3(minf(ends[i + 1], RIGHT - 0.4), 0.014, 5.28), "runner")
+		var from := maxf(ends[i], LEFT + 0.5)
+		var to := minf(ends[i + 1], RIGHT - 0.4)
+		_slab(n, Vector3(from, 0.0, 3.22), Vector3(to, 0.006, 5.28), "runner")
+		for z in [3.05, 5.28]:
+			_slab(n, Vector3(from, 0.0, z), Vector3(to, 0.005, z + 0.17), "hem")
 		for x in [-16.15, -9.35, 0.85]:
 			if x > ends[i] and x <= ends[i + 1]:
 				VetProps.put(n, "doormat", Vector3(x, 0.0, 0.42), rng.randf_range(-6, 6))
@@ -262,7 +309,7 @@ func _floors() -> void:
 ## The back wall with the front doors in it. Ours stands open, the flat behind
 ## it is dark; hers is shut, for now.
 func _back_wall() -> void:
-	var gaps := [-9.35, 0.85, 14.45]
+	var gaps := [-16.15, -9.35, 0.85, 14.45]
 	var ends := [ex(2), -15.53, -8.73, 0.23, 13.83, RIGHT]     # (the seams are behind door frames)
 	for i in 5:
 		var n := _chunk()
@@ -326,17 +373,19 @@ func _door(up: Node3D, x: float, number: String, col: Color, hinged: bool) -> vo
 		VetKit.box(leaf, Vector3(0.72, 0.66, 0.02), at + Vector3(0, y, 0.035), paint)
 	for s in [-1.0, 1.0]:
 		VetKit.ball(leaf, at + Vector3(0.4, 1.02, 0.06 * s), 0.035, _paint.brass, 10)
-	if number != "":
-		VetKit.words(leaf, number, at + Vector3(0, 1.72, 0.05), 0, 0.0026, Color("d8c48c"), 64)
 	if hinged:
 		VetKit.weld(leaf)
+		VetKit.ride(leaf)
+	else:
+		_slab(up, Vector3(x - 0.51, -0.3, -0.2), Vector3(x + 0.51, 0.0, 0.0), "stone")      # (its threshold)
+	if number != "":
+		SignKit.paint(leaf, number, at + Vector3(0, 1.66, 0.049), 0, 0.12, SIGNS)
 	if number == "4002":
 		leaf.rotation_degrees.y = 97.0
 
 
 func _wall_lamp(at: Vector3) -> void:
-	VetKit.glow_box(self, Vector3(0.14, 0.24, 0.1), at + Vector3(0, 0, 0.09), Color("ffd296"), 2.0)
-	VetKit.box(self, Vector3(0.2, 0.05, 0.14), at + Vector3(0, -0.15, 0.08), _paint.brass)
+	LampKit.put(self, Transform3D(Basis.IDENTITY, at), LampKit.slot(Vector2(0.1, 0.25), Color("ffd296"), 1.7, {"paint": Color("6b5330"), "high": 0.06, "bars": 0.085, "throw": 0.55}))
 	ShipKit.lamp(self, at + Vector3(0, 0, 0.85), WARM, 1.9, 6.6, false)
 
 
@@ -385,7 +434,7 @@ func _stairs() -> void:
 	var steps := 23
 	for i in steps:
 		_slab(n, Vector3(LEFT - (i + 1) * 0.34, DEEP - 0.3, a), Vector3(LEFT - i * 0.34, -(i + 0.5) * 0.18, b), "stone")
-		_slab(n, Vector3(LEFT - (i + 1) * 0.34 - 0.03, -(i + 0.5) * 0.18, a + 0.9), Vector3(LEFT - i * 0.34, -(i + 0.5) * 0.18 + 0.012, b - 0.9), "hem")
+		_slab(n, Vector3(LEFT - (i + 1) * 0.34 - 0.03, -(i + 0.5) * 0.18, a + 0.9), Vector3(LEFT - i * 0.34, -(i + 0.5) * 0.18 + 0.006, b - 0.9), "hem")
 	_slab(n, Vector3(LEFT - 11.0, DEEP - 0.3, a), Vector3(LEFT - steps * 0.34, DEEP, b), "stone")
 	VetKit.weld(n)
 	for m in n.find_children("*", "MeshInstance3D", true, false):
@@ -397,7 +446,7 @@ func _stairs() -> void:
 	_slab(w, Vector3(LEFT - 11.0, HIGH, a - 0.24), Vector3(LEFT, HIGH + 0.05, a + 0.04), "dark")
 	_slab(w, Vector3(LEFT - 11.0, DEEP, a), Vector3(LEFT - 10.8, HIGH, b), "wall")
 	_slab(w, Vector3(LEFT - 11.0, HIGH, a), Vector3(LEFT - 10.76, HIGH + 0.05, b), "dark")
-	_slab(w, Vector3(LEFT, 0, 0), Vector3(ex(2), HIGH, a), "wall")
+	_slab(w, Vector3(LEFT, 0, -0.2), Vector3(ex(2), HIGH, a), "wall")
 	_slab(w, Vector3(LEFT, HIGH, -0.24), Vector3(ex(2) + 0.04, HIGH + 0.05, a + 0.04), "dark")
 	_slab(w, Vector3(ex(2), 0, 0), Vector3(ex(2) + 0.03, 1.0, a), "low")
 	_slab(w, Vector3(LEFT, 0, b), Vector3(ex(2), 0.95, FRONT + 0.24), "wall")
@@ -412,8 +461,51 @@ func _stairs() -> void:
 			var p := top.lerp(end, i / 11.0)
 			VetKit.rod(w, p, p - Vector3(0, 0.95, 0), 0.018, _paint.dark)
 	VetKit.weld(w)
-	VetKit.words(self, "40", Vector3(LEFT + 0.85, 1.95, a + 0.02), 0, 0.007, Color("d8c48c"), 96)
+	# The number of the floor, cut through a plate with a light behind it.
+	var floor_no := LampKit.put(self, Transform3D(Basis.IDENTITY, Vector3(LEFT + 0.85, 1.95, a)), LampKit.plate(Vector2(1.02, 0.7), {"paint": Color("2b333d"), "high": 0.04}))
+	var figures := SignKit.digits("40", 0.42, Color("ffcf90"), 1.5)
+	figures.position.z = 0.047
+	floor_no.add_child(figures)
 	_stairs_lamp = ShipKit.lamp(self, Vector3(LEFT - 6.0, 0.6, (a + b) * 0.5), Color("ff4a2a"), 1.6, 9.0, false)
+	_stairs_lamp.light_cull_mask &= ~OUTSIDE
+
+
+## Whoever falls on the stairs lies on the edges of the steps, not in between: a
+## smooth slope over them that nobody sees.
+func _slope() -> void:
+	var a := ez(7)
+	var b := ez(10)
+	var foot := LEFT - (0.5 * 0.18 - DEEP) / FALL
+	var pts := []
+	for x in [LEFT - 0.17, foot]:
+		for z in [a, b]:
+			pts.append(Vector3(x, (x - LEFT) * FALL + 0.5 * 0.18 + 0.006, z))
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(PackedVector3Array([pts[0], pts[1], pts[2], pts[1], pts[3], pts[2]]))
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	var body := StaticBody3D.new()
+	body.collision_layer = Solid.FLOOR
+	body.collision_mask = 0
+	body.add_child(cs)
+	body.set_meta("steps", 0.19)
+	v.solid.add_child(body)
+	# (the bits of a droid or a chair that is blown up lie on the steps themselves, and none of
+	# them flies out over the walls towards the street, which are only drawn low)
+	var boxes := [AABB(Vector3(LEFT, 0.4, FRONT + 0.02), Vector3(RIGHT - LEFT + 0.5, 3.6, 0.5)), AABB(Vector3(LEFT - 11.0, DEEP, b), Vector3(11.0, 4.0 - DEEP, 0.5))]
+	for i in 23:
+		boxes.append(AABB(Vector3(LEFT - (i + 1) * 0.34, -(i + 0.5) * 0.18 + 0.006 - 0.6, a), Vector3(0.34, 0.6, b - a)))
+	var bits := StaticBody3D.new()
+	bits.collision_layer = DroidWreck.HOLDS
+	bits.collision_mask = 0
+	for room: AABB in boxes:
+		var box := BoxShape3D.new()
+		box.size = room.size
+		var one := CollisionShape3D.new()
+		one.shape = box
+		one.position = room.get_center()
+		bits.add_child(one)
+	v.solid.add_child(bits)
 
 
 ## The lift, standing there with its doors open and its lamp on.
@@ -422,11 +514,15 @@ func _lift() -> void:
 	var b := ez(9)
 	var w := _chunk()
 	for r in [[0.0, a], [b, FRONT + 0.24]]:
-		_slab(w, Vector3(RIGHT, 0, r[0]), Vector3(RIGHT + 0.14, HIGH, r[1]), "wall")
+		_slab(w, Vector3(RIGHT, 0, r[0] if r[0] > 0.0 else -0.2), Vector3(RIGHT + 0.14, HIGH, r[1]), "wall")
 		_slab(w, Vector3(RIGHT + 0.36, 0, r[0]), Vector3(RIGHT + 0.46, HIGH, r[1]), "wall")
 		_slab(w, Vector3(RIGHT - 0.03, 0, r[0]), Vector3(RIGHT, 1.0, r[1]), "low")
 		_slab(w, Vector3(RIGHT - 0.05, 0.99, r[0]), Vector3(RIGHT, 1.06, r[1]), "frame")
 		_slab(w, Vector3(RIGHT - 0.04, HIGH, r[0]), Vector3(RIGHT + 0.5, HIGH + 0.05, r[1]), "dark")
+	_slab(w, Vector3(RIGHT + 0.14, 0.95, FRONT + 0.1), Vector3(RIGHT + 0.36, HIGH, FRONT + 0.24), "wall")
+	# (the roofs on either side of the shaft)
+	_slab(w, Vector3(RIGHT + 0.46, -0.32, b + 0.2), Vector3(20.6, -0.28, FRONT + 0.25), "stone")
+	_slab(w, Vector3(RIGHT + 0.46, -0.32, -0.2), Vector3(20.6, -0.28, a - 0.2), "stone")
 	for z in [a + 0.05, b - 0.05]:
 		VetKit.box(w, Vector3(0.62, 2.42, 0.14), Vector3(RIGHT + 0.22, 1.21, z), _paint.brass)
 	_slab(w, Vector3(RIGHT, 2.4, a), Vector3(RIGHT + 0.46, HIGH, b), "wall")
@@ -441,8 +537,12 @@ func _lift() -> void:
 	_slab(w, Vector3(RIGHT + CAR + 0.08, HIGH, a), Vector3(RIGHT + CAR + 0.34, HIGH + 0.05, b + 0.2), "dark")
 	_slab(w, Vector3(RIGHT + 0.46, 0.95, b), Vector3(RIGHT + CAR + 0.1, 1.0, b + 0.24), "dark")
 	VetKit.weld(w)
-	VetKit.glow_box(self, Vector3(0.03, 0.2, 0.62), Vector3(RIGHT - 0.045, 2.6, (a + b) * 0.5), Color("2a1a08"), 0.3)
-	VetKit.words(self, "40", Vector3(RIGHT - 0.07, 2.6, (a + b) * 0.5), -90, 0.0034, Color("ffb45a"), 64, 2.0)
+	VetKit.box(self, Vector3(0.04, 0.26, 0.62), Vector3(RIGHT - 0.02, 2.59, (a + b) * 0.5), _paint.dark)
+	var board := DotBoard.make(Vector2(0.56, 0.2), Vector2i(28, 10))
+	board.write([["40", 1, 1, Color("ffb45a")]])
+	board.position = Vector3(RIGHT - 0.042, 2.59, (a + b) * 0.5)
+	board.rotation_degrees.y = -90.0
+	add_child(board)
 	VetKit.star(self, Vector3(RIGHT - 0.1, 1.24, b + 0.4), 0.18, Color("ffcf80"), false)
 	# The other door on this wall.
 	_door_right(6.75)
@@ -459,7 +559,8 @@ func _lift() -> void:
 		VetKit.rod(_car, Vector3(x0 + 0.1, 0.9, z), Vector3(x1 - 0.12, 0.9, z), 0.022, _paint.brass)
 	VetKit.rod(_car, Vector3(x1 - 0.12, 0.9, a + 0.14), Vector3(x1 - 0.12, 0.9, b - 0.14), 0.022, _paint.brass)
 	VetKit.weld(_car)
-	VetKit.glow_box(_car, Vector3(0.05, 0.16, 1.1), Vector3(x1 - 0.08, 2.3, (a + b) * 0.5), Color("ffe4b8"), 2.4)
+	VetKit.ride(_car)
+	LampKit.on(_car, Vector3(0.05, 0.12, 1.1), Vector3(x1 - 0.063, 2.3, (a + b) * 0.5), Color("ffe4b8"), 1.8, {"out": Vector3.LEFT, "paint": Color("6b5330")})
 	_car_lamp = ShipKit.lamp(_car, Vector3(x0 + 1.2, 2.2, (a + b) * 0.5), Color("ffe4b8"), 4.4, 8.0, true)
 	# (Two leaves to a side: the outer one goes half as far as the inner one.)
 	for s in [-1.0, 1.0]:
@@ -482,7 +583,7 @@ func _door_right(z: float) -> void:
 	VetKit.box(n, Vector3(0.08, 2.14, 1.0), Vector3(RIGHT - 0.02, 1.07, z), paint)
 	VetKit.ball(n, Vector3(RIGHT - 0.1, 1.02, z - 0.4), 0.035, _paint.brass, 10)
 	VetKit.weld(n)
-	VetKit.words(n, "4004", Vector3(RIGHT - 0.07, 1.72, z), -90, 0.0026, Color("d8c48c"), 64)
+	SignKit.paint(n, "4004", Vector3(RIGHT - 0.066, 1.66, z), -90, 0.12, SIGNS)
 
 
 ## Her kitchen, under its roof until she opens up.
@@ -494,7 +595,7 @@ func _her_kitchen() -> void:
 		var f := _chunk(true)
 		var a := lerpf(x0, x1, i * 0.5)
 		var b := lerpf(x0, x1, (i + 1) * 0.5)
-		_slab(f, Vector3(a, -0.3, z0), Vector3(b, 0.0, -0.0), "tiles")
+		_slab(f, Vector3(a - (0.1 if i == 0 else 0.0), -0.3, z0 - 0.1), Vector3(b + (0.1 if i == 1 else 0.0), 0.0, 0.0), "tiles")
 		VetProps.put(f, "rug", Vector3(2.6 if i == 0 else 8.2, 0.0, -4.6 if i == 0 else -4.6), 4.0 if i == 0 else -2.0, 1.25)
 		VetProps.put(f, "rug_long", Vector3(2.4 if i == 0 else 13.0, 0.0, -2.5), 0.0, 1.2)
 		_weld(f)
@@ -503,8 +604,8 @@ func _her_kitchen() -> void:
 		_slab(n, Vector3(a, HIGH, z0 - 0.24), Vector3(b, HIGH + 0.05, z0 + 0.04), "dark")
 		var side := x0 if i == 0 else x1
 		var s := -1.0 if i == 0 else 1.0
-		_slab(n, Vector3(side, 0, z0 - 0.2), Vector3(side + s * 0.2, HIGH, 0.0), "green")
-		_slab(n, Vector3(side - s * 0.04, HIGH, z0 - 0.24), Vector3(side + s * 0.24, HIGH + 0.05, 0.0), "dark")
+		_slab(n, Vector3(side, 0, z0 - 0.2), Vector3(side + s * 0.2, HIGH, -0.2), "green")
+		_slab(n, Vector3(side - s * 0.04, HIGH, z0 - 0.24), Vector3(side + s * 0.24, HIGH + 0.05, -0.24), "dark")
 		if i == 0:
 			var stove := VetProps.put(n, "stove", Vector3(1.0, 0, z0 + 0.4))
 			VetProps.put_on(n, "pot", stove, "stove", Vector2(-0.1, 0.12))
@@ -531,7 +632,7 @@ func _her_kitchen() -> void:
 			VetProps.put(n, "frame_tall", Vector3(7.2, 1.7, z0))
 			VetProps.put(n, "shelf_metal", Vector3(13.4, 0, z0 + 0.3))
 			VetProps.put(n, "churn", Vector3(14.6, 0, z0 + 0.4))
-			VetProps.put(n, "broom", Vector3(14.9, 0, -4.4), 90)
+			VetProps.put(n, "broom", Vector3(15.1, 0, -7.35), 90)
 			VetProps.put(n, "boxes_card", Vector3(11.0, 0, -0.6), 180)
 			VetProps.put(n, "drawers", Vector3(8.6, 0, -0.5), 180)
 			VetProps.put(n, "frame_wide", Vector3(11.0, 1.75, z0))
@@ -544,8 +645,8 @@ func _her_kitchen() -> void:
 	VetProps.put(t, "table_long", Vector3(tx, 0, tz), 0, 1.15)
 	for e in [[-0.6, 0.1, "bowl_fruit"], [0.1, -0.2, "plate"], [0.55, 0.15, "plate"], [0.5, -0.25, "cup_blue"], [-0.1, 0.2, "teapot"]]:
 		VetProps.put(t, e[2], Vector3(tx + e[0], 0.748 * 1.15, tz + e[1]), rng.randf_range(0, 360))
-	VetProps.put(t, "chair_wood", Vector3(tx - 0.5, 0, tz - 0.95), 8)
-	VetProps.put(t, "chair_wood", Vector3(tx + 0.7, 0, tz + 0.9), 168)
+	VetProps.put(t, "chair_wood", Vector3(tx - 0.5, 0, tz - 0.62), 8)
+	VetProps.put(t, "chair_wood", Vector3(tx + 0.62, 0, tz + 0.62), 172)
 	_weld(t)
 	_behind.append(t)
 	for l in [[Vector3(0.9, 2.2, -5.4), 2.8], [Vector3(tx, 2.4, tz), 3.0], [Vector3(13.8, 2.2, -4.6), 2.2]]:
@@ -589,9 +690,8 @@ func _things() -> void:
 	var n := _chunk()
 	VetProps.put(n, "books_pile", Vector3(-11.75, 0, 6.55), 20)
 	VetProps.put(n, "books_few", Vector3(-10.5, -0.02, 6.5), 70)
-	VetProps.put(n, "cushion", Vector3(-5.95, 0.42, 3.0), 60)
-	VetProps.put(n, "sign_wet", Vector3(16.6, 0, 8.15), -20)
-	VetProps.put(n, "boots", Vector3(-13.4, 0, 0.3), 12)
+	VetProps.put(n, "sign_wet", Vector3(16.74, 0, 8.25), -20)
+	VetProps.put(n, "boots", Vector3(-15.3, 0, 0.24), 12)
 	VetKit.weld(n)
 
 
@@ -607,22 +707,25 @@ func _piece(n: Node3D, what: String, c: Vector2i) -> void:
 				n.add_child(r)
 				r.position = Vector3(0, 0.34, k).rotated(Vector3.UP, deg_to_rad(side + turn - 90.0))
 				r.rotation.y = rng.randf() * TAU
+				_planted(r.get_child(0), Transform3D(Basis(Vector3.UP, deg_to_rad(side + turn)), Vector3.ZERO).affine_inverse() * r.transform)
 		"drawers":
 			VetProps.put(n, "drawers", Vector3.ZERO, 90 + turn, 1.12)
-			VetProps.put(n, "frame_stand", Vector3(0, 1.045, 0.3), 80)
-			VetProps.put(n, "books_pile", Vector3(0.02, 1.045, -0.3), 100)
+			VetProps.put(n, "frame_stand", Vector3(0, 1.051, 0.3), 80)
+			VetProps.put(n, "books_pile", Vector3(0.02, 1.051, -0.3), 100)
 		"sofa":
 			VetProps.put(n, "sofa_day", Vector3.ZERO, 90 + turn * 0.5, 1.0)
+			VetProps.put(n, "cushion", Vector3(0, 0.42, 0.45), 60)
+			n.set_meta("made", "sofa")
 		"washer":
 			VetProps.put(n, "cabinet_kitchen", Vector3(0, 0, -0.2), 90 + turn, 1.12)
-			VetProps.put(n, "stove", Vector3(0.02, 0, 0.62), 92, 1.1)
+			VetProps.put(n, "stove", Vector3(0.02, 0, 0.65), 92, 1.1)
 		"crate":
 			VetProps.put(n, "crate_long", Vector3.ZERO, 90 + turn, 1.12)
-			VetProps.put(n, "crate_long", Vector3(0.03, 0.5, 0.04), 86 - turn, 1.08)
+			VetProps.put(n, "crate_long", Vector3(0.03, 0.521, 0.04), 86 - turn, 1.08)
 		"trunks":
 			VetProps.put(n, "crate_old", Vector3(0.05, 0, 0), 90 + turn, 1.35)
-			VetProps.put(n, "suitcase", Vector3(-0.05, 0.42, 0.26), 90 - turn, 1.15)
-			VetProps.put(n, "suitcase", Vector3(0.12, 0.42, -0.3), 84, 1.0)
+			VetProps.put(n, "suitcase", Vector3(-0.05, 0.447, 0.26), 90 - turn, 1.15)
+			VetProps.put(n, "suitcase", Vector3(0.12, 0.447, -0.3), 84, 1.0)
 		"table":
 			# On its side, the legs towards the stairs.
 			var h := Node3D.new()
@@ -643,6 +746,49 @@ func _piece(n: Node3D, what: String, c: Vector2i) -> void:
 	VetKit.weld(n)
 
 
+## The crystals of a cluster that would stick out through the boards stand
+## further in. in_box: from the cluster to the planter as it stands.
+const BOX_IN := Vector2(0.69, 0.215)          # from its middle to its boards, along it and across
+const BOX_RIM := 0.485
+
+func _planted(m: MeshInstance3D, in_box: Transform3D) -> void:
+	var to := in_box * m.transform
+	var a := m.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var order: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+	# (each of them has a shade of its own)
+	var out := {}
+	for i in range(0, order.size(), 3):
+		for j in 3:
+			var p := to * v[order[i + j]]
+			var q := to * v[order[i + (j + 1) % 3]]
+			if p.y > BOX_RIM:
+				continue
+			if q.y > BOX_RIM:
+				q = p.lerp(q, (BOX_RIM - p.y) / (q.y - p.y))
+			var of := snappedf(col[order[i]].g, 0.002)
+			var by: Rect2 = out.get(of, Rect2(p.x, p.z, 0, 0))
+			out[of] = by.expand(Vector2(p.x, p.z)).expand(Vector2(q.x, q.z))
+	var back := to.basis.inverse()
+	for i in v.size():
+		var by: Rect2 = out.get(snappedf(col[i].g, 0.002), Rect2())
+		var way := Vector3(maxf(0.0, -BOX_IN.x - by.position.x) - maxf(0.0, by.end.x - BOX_IN.x), 0, maxf(0.0, -BOX_IN.y - by.position.y) - maxf(0.0, by.end.y - BOX_IN.y))
+		v[i] += back * way
+	a[Mesh.ARRAY_VERTEX] = v
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.mesh = mesh
+
+
+## The camera goes and looks there; if it is still out at a shot, as soon as it is back.
+func _see(at: Vector3, near: float, steep: float, tries := 10) -> void:
+	if v.aim.active() and tries > 0:
+		v.after(0.15, _see.bind(at, near, steep, tries - 1))
+	else:
+		v.look_at_place(at, near, steep)
+
+
 ## One more of them up the stairs, at a trot: it stands at the foot of them,
 ## where nobody sees it, and is up in so many seconds (as BattleView.arrive).
 const TROT := 0.7
@@ -654,7 +800,7 @@ func come_up(u: Dictionary, delay: float) -> float:
 		return 0.0
 	f.node.position = v.cell_pos(Vector2i(-4, 8))
 	if delay <= 0.4:
-		v.look_at_place(v.cell_pos(u.cell), 19.0, 44.0)
+		_see(v.cell_pos(u.cell), 19.0, 44.0)
 	f.place()
 	f._yaw = PI * 0.5
 	f.node.rotation.y = PI * 0.5
@@ -676,6 +822,7 @@ const DOORSTEP := Vector3(0.9, 0, -0.1)       # where she comes out to, and by w
 const ROUND_IT := Vector3(1.0, 0, -1.6)
 const GAIT := ["walk/easy", 1.28]             # how she walks, and metres a second of that clip
 const HASTE := 1.35
+const HURRY := 1.9             # (somebody is on his way in)
 
 var _she := {}                 # her walk: {doing, yaw, spin, speed, t, ...}
 
@@ -706,7 +853,7 @@ func _neighbour() -> void:
 ## by the lift, and you can see in.
 func let_in() -> void:
 	var b: Node = v.rules
-	v.look_at_place(Vector3(1.6, 0, 0.4), 18.0, 48.0)
+	_see(Vector3(1.6, 0, 0.4), 18.0, 48.0)
 	Sfx.play_from("locker_open", self, Vector3(0.85, 1, 0), -6.0)
 	_she.node.visible = true
 	var front: Node3D = _leaves["4003"]
@@ -752,8 +899,12 @@ func _kitchen_light(k: float) -> void:
 ## Her door is open: she comes out on the step, waves them in and goes back into
 ## the room to let them by.
 func _step_aside() -> void:
-	v.after(0.62, func(): _she_goes([DOORSTEP], 0.0))
-	v.after(1.75, func(): (_she.rig as TrooperRig).gesture("gest/hands_forward"))
+	v.after(0.62, func():
+		if not _she.get("in", false):
+			_she_goes([DOORSTEP], 0.0))
+	v.after(1.75, func():
+		if not _she.get("in", false):
+			(_she.rig as TrooperRig).gesture("gest/hands_forward"))
 	v.after(4.6, _she_goes_in)
 
 
@@ -761,6 +912,23 @@ func _she_goes_in() -> void:
 	if not _she.get("in", false):
 		_she.in = true
 		_she_goes([ROUND_IT, v.cell_pos(VetLanding.HERS)], 0.7)
+
+
+## A man goes along these tiles: if that is in through her door she is out of it
+## first. Returns how much longer he waits before he sets off (seconds).
+func lets_in(way: Array, delay: float) -> float:
+	var at := way.find(VetLanding.DOOR)
+	if at < 0 or not _she.get("node", self).visible or _she.doing in ["round", "stands"] and _she.get("in", false):
+		return 0.0
+	_she_goes_in()
+	_she.hurry = true
+	# (far enough in that he doesn't run into her)
+	var from: Vector3 = _she.node.position
+	var left := -1.9
+	for p: Vector3 in _she.way:
+		left += from.distance_to(p)
+		from = p
+	return maxf(0.0, (1.9 if _she.doing == "turn" else 0.3) + maxf(0.0, left) / HURRY - delay - float(at) * CELL / 4.5)
 
 
 ## Off along these points, and round to face that way when she's there.
@@ -795,7 +963,7 @@ func _she_walks(delta: float) -> void:
 				points.pop_front()
 				return
 			var rest := left + (0.0 if points.size() < 2 else to.distance_to(points[1]))
-			var want := minf(HASTE, sqrt(2.0 * 1.1 * maxf(0.0, rest - 0.02)))
+			var want := minf(HURRY if _she.get("hurry", false) else HASTE, sqrt(2.0 * 1.1 * maxf(0.0, rest - 0.02)))
 			_she.speed = move_toward(float(_she.speed), want, 2.2 * delta)
 			var off := angle_difference(float(_she.yaw), atan2(way.x, way.z)) if left > 0.3 else 0.0
 			_she.spin = lerpf(float(_she.spin), clampf(off * 5.0, -2.8, 2.8), 1.0 - exp(-9.0 * delta))
@@ -920,7 +1088,7 @@ func sniper(i: int, m: Dictionary, hit: bool, dmg: int, dead: bool) -> float:
 		var stop: Dictionary = v.solid.between(to, to + way * 9.0)
 		to = stop.position if not stop.is_empty() else to + way * (to.y / maxf(0.05, -way.y))
 	var at_glass := from.lerp(to, (from.z - FRONT - 0.1) / maxf(0.1, from.z - to.z))
-	v.look_at_place(v.cell_pos(m.cell), 17.0, 42.0)
+	_see(v.cell_pos(m.cell), 17.0, 42.0)
 	Sfx.play_from("charge_beep", self, Vector3(_mid(i), 1, FRONT), -2.0, 0.0, 1.5)
 	var fire := 0.75
 	var near := from.lerp(to, 0.45)
@@ -1016,14 +1184,17 @@ func _fly_glass(delta: float) -> void:
 				s.v.y -= 9.8 * delta
 				s.p += s.v * delta
 				s.b = Basis(s.axis, s.spin * delta) * s.b
-				if s.p.y <= 0.024:
-					s.p.y = 0.024 + 0.004 * (k % 4)
+				var under := 0.024 if s.p.z < FRONT - 0.1 else SILL + 0.004
+				if s.p.y <= under and s.p.y > under - 0.3:
+					s.p.y = under + 0.004 * (k % 4)
 					s.down = true
 					s.v.y = 0.0
 			elif s.v.length_squared() > 0.0004:
 				# (It slides on a little, and is flat at once.)
 				s.v *= exp(-7.0 * delta)
 				s.p += s.v * delta
+				if s.p.y > 0.3:
+					s.p.z = maxf(s.p.z, FRONT - 0.06)
 			else:
 				continue
 			var turn: Basis = s.b
@@ -1048,42 +1219,59 @@ func lift_off() -> float:
 	var mid := Vector3(RIGHT + 1.4, 0, ez(8))
 	v.watch(func(_k: float) -> Vector3: return mid, 11.5, 40.0, Vector2(-0.75, -0.35), 1.6)
 	watched(-1)
-	_make_room()
-	v.after(0.8, func(): Sfx.play_from("lift_doors", self, mid, 2.0))
+	# (The last of them may still be on his way through the doors.)
+	var wait := 0.0
+	for f in _riders():
+		wait = maxf(wait, f.arrives_in())
+	if wait > 0.0:
+		v.after(wait, _make_room)
+	else:
+		_make_room()
+	v.after(wait + 0.8, func(): Sfx.play_from("lift_doors", self, mid, 2.0))
 	for l in _car_leaves:
 		var leaf: Node3D = l[0]
-		v._tw().tween_property(leaf, "position:z", ez(8) + float(l[1]) * CAR * float(l[2]), 1.3).set_delay(0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	v.after(2.3, func(): Sfx.play_from("lift_ride", self, mid, -2.0))
-	v.after(0.9, func():
+		v._tw().tween_property(leaf, "position:z", ez(8) + float(l[1]) * CAR * float(l[2]), 1.3).set_delay(wait + 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	v.after(wait + 2.3, func(): Sfx.play_from("lift_ride", self, mid, -2.0))
+	v.after(wait + 0.9, func():
 		if v.goals != null:
 			v.goals.visible = false)
 	var riding := []
 	for u in v._units.values():
-		if (u.node as Node3D).position.x > RIGHT:
+		var f: Fighter = u.get("fighter")
+		if maxf((u.node as Node3D).position.x, f._plan.x if f != null and not f.done else -INF) > RIGHT:
 			riding.append([u.node, (u.node as Node3D).position.y])
 	v._tw().tween_method(func(y: float):
 		_car_y = y
 		_car.position.y = y
 		for r in riding:
 			if is_instance_valid(r[0]):
-				(r[0] as Node3D).position.y = float(r[1]) + y, 0.0, -5.4, 2.4).set_delay(2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	return 4.7
+				(r[0] as Node3D).position.y = float(r[1]) + y, 0.0, -5.4, 2.4).set_delay(wait + 2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	return wait + 4.7
+
+
+## Those who are in the lift, or on their way into it.
+func _riders() -> Array[Fighter]:
+	var out: Array[Fighter] = []
+	for u in v.rules.units if v.rules != null else []:
+		var f := v.fighter(u)
+		if f != null and int(u.hp) > 0 and not f.done and maxf(f.node.position.x, f._plan.x) > RIGHT:
+			out.append(f)
+	return out
 
 
 ## Everybody in the lift faces its doors, and whoever stands right behind them
 ## goes a step further in, so that no rifle is in their way.
 func _make_room() -> void:
-	for u in v.rules.units if v.rules != null else []:
-		var f := v.fighter(u)
-		if f == null or int(u.hp) <= 0 or f.done or f.node.position.x < RIGHT:
-			continue
+	var time := 0.8              # (one after the other, so that no two of them stand there breathing in step)
+	for f in _riders():
 		var p := f.node.position
 		p.x = maxf(p.x, RIGHT + 1.45)
 		f.target = {}
 		f.watch_dir = null
 		f._plan = p
 		f.stance = {"kind": Fighter.OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": p, "yaw": -PI * 0.5, "wall": false}
-		f._shift(p, -PI * 0.5, 0.95, false)
+		f._shift(p, -PI * 0.5, time, false)
+		time += 0.3
 
 
 func _process(delta: float) -> void:

@@ -554,7 +554,7 @@ func _marks() -> void:
 	_spot("window_2", Vector3(0.0, 0, -7.0), Vector3(0, 0, -12))
 	_spot("window_3", Vector3(1.5, 0, -7.05), Vector3(1.9, 0, -12))
 	_spot("lift", Vector3(0, 0, 6.7), Vector3.ZERO)
-	_spot("lift_work", Vector3(1.42, 0, 7.35), Vector3(1.9, 0, 9.0))
+	_spot("lift_work", Vector3(1.46, 0, 7.55), Vector3(1.94, 0, 9.2))         # near enough that his hands are on it
 	_spot("lift_2", Vector3(1.05, 0, 6.95), Vector3.ZERO)
 	_spot("lift_3", Vector3(-1.05, 0, 6.9), Vector3.ZERO)
 	_spot("in_lift", Vector3(0.0, 0, 9.75), Vector3.ZERO)
@@ -569,7 +569,7 @@ func _marks() -> void:
 	_spot("side_door", ax(1.95, 7.3), ax(1.95, 0))
 	_spot("mess_door", ms(2.1, 7.2), Vector3.ZERO)
 	_spot("post_minks", Vector3(2.0, y, -1.1), Vector3.ZERO)
-	_seat("post_chime", Vector3(-0.91, y, -0.91), Vector3.ZERO, "unarmed_idle", "work")       # (his hands: _men_type)
+	_seat("post_chime", Vector3(-0.98, y, -0.98), Vector3.ZERO, "unarmed_idle", "work")       # (his hands: _men_type)
 	for e in [["vale", 1.0, 0.35], ["bell", 7.0, -0.45]]:
 		var o := RoomDressing.wall_out(e[1])
 		var at := o * (RoomDressing.RADIUS - 1.12) + RoomDressing.wall_along(e[1]) * float(e[2])
@@ -583,9 +583,9 @@ func _marks() -> void:
 	marks["papers"] = Transform3D(Basis.IDENTITY, Vector3(0, 1.88, 0))
 	marks["papers_box"] = Transform3D(Basis(Vector3.UP, 2.09), Vector3(-2.95, 0, 3.05))
 	_spot("by_box", Vector3(-2.52, 0, 2.62), Vector3(-2.95, 0, 3.05))            # before it, to pick it up
-	_spot("over_table", Vector3(-1.29, RoomDressing.DAIS_H, 0), Vector3.ZERO)       # ... and to put it down: right at the table's edge
-	marks["box_table"] = Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(-0.62, 0.896, 0.0))     # on the flat ring inside its rim
-	_spot("behind_1", Vector3(1.55, 0, 2.95), Vector3.ZERO)                      # a second row round the table
+	_spot("over_table", Vector3(-1.50, RoomDressing.DAIS_H, 0), Vector3.ZERO)       # ... and to put it down: his knees and toes clear of the table's foot
+	marks["box_table"] = Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(-0.64, 0.896, 0.0))     # on the flat ring inside its rim
+	_spot("behind_1", Vector3(1.61, 0, 3.07), Vector3.ZERO)                      # a second row round the table
 	_spot("behind_2", Vector3(3.62, 0, 1.15), Vector3.ZERO)
 	# --- the corridor
 	for i in 4:
@@ -705,7 +705,7 @@ func _marks() -> void:
 		_spot("hatch_%d" % (i + 1), ms(3.08, [12.3, 11.4, 13.3][i]), ms(4.4, [12.3, 11.4, 13.3][i]))
 	_spot("mess_box", ms(0.8, 15.15), ms(1.49, 15.15))                          # the middle of the last table (home.txt)
 	_spot("cook", info.cook.at, info.cook.face)
-	_spot("mess_serve", ms(-1.02, 16.94), ms(0.33, 15.84))
+	_spot("mess_serve", ms(-0.44, 16.72), ms(0.24, 16.36))                      # at the end of the last bench, to put a tray down beside who sits there
 	_spot("drinks", ms(2.4, 16.45), ms(3.65, 16.45))
 	_spot("mess_window", ms(-1.5, 16.85), ms(-1.5, 20.0))
 	# --- the cockpit
@@ -1633,6 +1633,9 @@ func _hold(id: String, what: String) -> void:
 		"tray", "trays":
 			if not _sits(m):
 				m.carry(what)
+				if what == "tray" and m.thing != null:
+					# (the way round it'll stand before the man who gets it: ship_sat's _set_down)
+					(m.thing.get_child(0) as Node3D).rotation.y = 0.0
 				_held[m.id] = [null, what]
 				return
 			# (on his knees, while he sits)
@@ -1880,6 +1883,7 @@ func _men_sit(delta: float) -> void:
 	for id in _stage.men:
 		var m: LiveMan = _stage.men[id]
 		m.seated = _sat.has(id) or _rising.has(id)
+		m.at_work = _sat.has(id) and _sat[id].own and KEYS.has(_sat[id].on)
 		if m.free or m.man == null or m.rig.has_meta("holo") or _rising.has(id) or _off_it.has(id):
 			continue
 		var eyes := m == _stage.me and _stage.view in ["eyes", "free"]
@@ -2171,7 +2175,7 @@ static func _mirror(a: Animation, sk: Skeleton3D) -> Animation:
 ## His eyes are on his keys while he types. If he looks up at somebody, his
 ## fingers stay on the keys they're on till he has looked down again. The same
 ## goes for whoever stands at a console.
-const KEYS := {"post_chime": [0.332, 0.945, 30.0], "terminal": [0.60, 0.815, 6.0]}     # how far before him, how high, how steep
+const KEYS := {"post_chime": [0.431, 0.945, 30.0], "terminal": [0.60, 0.815, 6.0]}     # how far before him, how high, how steep
 const EYES_DOWN := 0.5           # seconds till his eyes are back on his keys
 var _typing := {}                # man -> {"l", "r": how long that hand has been at it, "down": how long he has looked at it, "rest": where his hands lie at a console}
 

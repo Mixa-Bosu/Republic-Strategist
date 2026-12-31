@@ -52,8 +52,9 @@ func part(key: String) -> Vector3:
 	return rig.global_transform * (_watch.at[key] as Vector3) if _watch.at.has(key) else rig.bone_pos(key)
 
 
-## Boots that stay where he puts them (Boots), while he picks something up too.
-class Soles extends Boots:
+## Boots that stay where he puts them, while he picks something up too; the knee
+## he is down on lies on the floor (VetDashMan.Footing).
+class Soles extends VetDashMan.Footing:
 	func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal = null) -> void:
 		super(sk, dt, clip, goes, mine or clip == "rescue/pick_up", goal)
 

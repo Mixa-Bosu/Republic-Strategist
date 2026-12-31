@@ -2,6 +2,40 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.265 (Dec 31): Christophsis, gone over
+Every part of the general's chapter on Christophsis was gone through second by second, from the hangar to the evening after, and some 350 things were put right. No new lines and no new scenes: the same story, without arms in walls.
+
+**The men**
+- Boots stay where they're put when a man sets off, stops, turns, kneels, gets up or climbs a step, and arms and hands don't jump from one pose to the next. That goes for the whole game.
+- What a man carries he carries: boxes, trays, cups, the long case and the packs are in his hands and not in his legs, and he picks them up and puts them down.
+- Cloaks, straps, scarves and coats lie on what is under them. When the cloaks come off in the flat, the armour stays inside.
+- Men who follow you walk out of step with each other, pick one side of you to pass on, and step aside again if you walk into them.
+- In the red lift, a man who kneels, sits or falls asleep stays down until he gets up, and hands the letter over instead of reaching through his knees.
+- In the shaft the pilot gets up off the floor in one go, and his hand finds the bar and the helmet.
+- Odom moves while he tells his story, and his fall is a fall.
+- Two men with a dead man in their arms shift from leg to leg, and the ones with rifles don't stand like statues.
+
+**The two chases**
+- In cover the pilot is behind the thing he hides behind, and he slows down before he gets there. He runs round broken covers.
+- The camera stays behind him along a wall. It used to sit in his neck or inside the house.
+- Shot droids come to lie against a block, a crate or a speeder instead of inside it, and one that ends on its knees tips over.
+- The pillars break like stone and the food cart like wood. Glass is glass.
+
+**The landing fight**
+- Men and droids kneel behind things, not in them, step round the dead, and turn with their steps when they run in against a wall.
+- What falls over a sofa lies on it. Bits that are blown up by the front wall stay on the landing.
+- From the breach into the fight everybody stays where he is.
+- The plains outside go on into the night. They used to end in a straight line.
+
+**The places**
+- The street under the city is there when you fly over it, with its lamps and traffic, and low houses stand in the mist round the port.
+- From Odom's window you see the night: stars, the pale edge of the sky, lights far down. There are stars over the crystal fields too.
+- The Mixoo's hangar has a proper opening as you come home. The hull used to stand right through it.
+- The street on the way out goes on and has an end.
+- The town's people have new weights in their clothes: no more spikes, black slits or holes. The stalls, shop windows and the drinks machine have proper lamps.
+- Lift numbers are boards of small lamps, and dials have needles. The lift you walk into in the lobby is the one you ride in.
+- Crystals were drawn inside out. They're solid now and grow out of the ground, on the battle maps of Christophsis and Mygeeto too.
+
 ## v0.264.2 (Dec 30): Room for two
 - When Rook comes past Epsilon in a narrow place, Epsilon gets against the wall he's nearest to. He used to step across right in front of him.
 - The loose helmets in the trenches lie on the sandbags and the planks. Two hung in the air, one was inside a dead man, one was under the ground.

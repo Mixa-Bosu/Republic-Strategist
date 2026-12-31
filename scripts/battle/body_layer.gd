@@ -27,6 +27,7 @@ var look_at = null
 ## Where the ground is under his feet (Underfoot.under), on a field that isn't
 ## flat; not set = the floor he stands on is.
 var under: Callable
+var pad := Vector2.ZERO          ## (Underfoot.pad)
 var _underfoot: Underfoot
 
 ## Hands with something to do: "l" or "r" -> [a point in world space, how
@@ -495,7 +496,8 @@ func _ease_step(sk: Skeleton3D) -> void:
 ## Clips whose feet only stand, walk or run: over those his boots stay where
 ## they are on the ground (Boots). Anything else (a roll, a kick, a man getting
 ## up) has footwork of its own.
-const FOOTWORK := ["act/run", "act/walk", "run/fire_gun", "gest/idle_neutral", "hurt/idle", "hurt/walk", "hurt/run", "fight/wall", "fight/wall_l", "fight/pwall", "fight/pwall_l", "fight/low", "fight/low_l", "trench/wade_run", "rescue/drag_man"]
+const FOOTWORK := ["act/run", "act/walk", "run/fire_gun", "gest/idle_neutral", "hurt/idle", "hurt/walk", "hurt/run", "fight/wall", "fight/wall_l", "fight/pwall", "fight/pwall_l", "fight/low", "fight/low_l", "trench/wade_run", "rescue/drag_man",
+	"rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low"]
 var boots: Boots
 var battles := false             ## a droid with a Fighter: Boots for it as well
 var stoop := 0.0                 ## how far he keeps his head down, knees bent, until he has somebody in his sights (metres: a man at the lip of a trench)
@@ -511,8 +513,9 @@ func _boots_step(sk: Skeleton3D) -> void:
 		boots = Boots.new(r)
 	var c := String(r._player.current_animation)
 	var drags := "drag" in c
-	var goes := "walk" in c or "run" in c or "sprint" in c or "strafe" in c or drags and r._player.speed_scale > 0.1
-	var mine := limp == null and not r._dying and (not "/" in c or c.begins_with("pistol/") or c.begins_with("mix/") or c.begins_with("limp/") or c in FOOTWORK)
+	var rounds := stand_at != null and "to_wall" in c      # (round with his back to a wall: that clip's own steps, and no boot slides under him)
+	var goes := "walk" in c or "run" in c or "sprint" in c or "strafe" in c or drags and r._player.speed_scale > 0.1 or rounds
+	var mine := limp == null and not r._dying and (not "/" in c or c.begins_with("pistol/") or c.begins_with("mix/") or c.begins_with("limp/") or c in FOOTWORK or rounds)
 	var hold := r.in_hands()
 	if hold != null:
 		var st: Array = hold.stand(TrooperRig.ease(aim_w))
@@ -552,7 +555,7 @@ func _droid_boots(sk: Skeleton3D) -> void:
 		boots = Boots.new(r)
 	var c := String(r._player.current_animation)
 	var goes := "walk" in c or "run" in c or "sprint" in c or "strafe" in c
-	boots.step(sk, dt, c, goes, _near and not r._dying and not "/" in c and not "death" in c, stand_at)
+	boots.step(sk, dt, c, goes, _near and not r._dying and (not "/" in c or c.begins_with("walks/")) and not "death" in c, stand_at)
 
 
 func _ground_step(sk: Skeleton3D, player: AnimationPlayer, dying: bool) -> void:
@@ -560,6 +563,7 @@ func _ground_step(sk: Skeleton3D, player: AnimationPlayer, dying: bool) -> void:
 		return
 	if _underfoot == null:
 		_underfoot = Underfoot.new(sk, rig.global_transform.affine_inverse() * sk.global_transform, under)
+		_underfoot.pad = pad
 	_underfoot.step(sk, rig, dt, limp == null and not dying and Underfoot.stands_in(String(player.current_animation)))
 
 

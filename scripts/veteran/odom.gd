@@ -31,7 +31,7 @@ var shut := false: set = _set_shut      ## his eyes are closed, and stay so
 var stare := false: set = _set_stare    ## he has forgotten to blink
 var worry := 0.0: set = _set_worry
 var smile := 0.35: set = _set_smile
-var live: Mimic
+var live: Own
 
 
 static func make(up: Node3D, at := Vector3.ZERO, yaw := 0.0) -> TrooperRig:
@@ -61,7 +61,7 @@ static func figure(tall := TALL) -> TrooperRig:
 	m.set_surface_override_material(0, VetFolk._paint(DRESS, 0))
 	m.set_surface_override_material(1, _mat("skin", {"face": "_h.webp", "face_n": "_hn.webp"}))
 	m.set_surface_override_material(2, _mat("hair", {"strands": "_h.webp"}))
-	var live_ := Mimic.new()
+	var live_ := Own.new()
 	live_.name = "TownFace"
 	live_.rig = r
 	sk.add_child(live_)
@@ -185,3 +185,86 @@ class Mimic extends VetFolk.Face:
 		for n: String in ["T_CheekL", "T_CheekR"]:
 			var sd: float = SOFT[n]
 			_shift(n, Vector3(sd * _s * 0.0008, _s * 0.0026 - drop * 0.0010, _s * 0.0012))
+
+
+## Odom's own coat and cuffs.
+class Own extends Mimic:
+	const CUFF := 0.045              # how high the middle of his hand is with its cuff on the floor
+
+	var floor_at := -INF             ## he has gone down on a floor so high: his hands stay on top of it
+
+	func _limbs(sk: Skeleton3D) -> void:
+		if floor_at > -INF:
+			_hands_up(sk)
+		super(sk)
+
+	## A hand that would go into the floor lies on it: his forearm gives way.
+	func _hands_up(sk: Skeleton3D) -> void:
+		var g := sk.global_transform
+		var to_sk := g.affine_inverse()
+		for s: String in ["L", "R"]:
+			var e: int = sk.get_bone_parent(_b[s + "_Hand"])
+			var elbow := sk.get_bone_global_pose(e)
+			var arm := g * sk.get_bone_global_pose(_b[s + "_Hand"]).origin - g * elbow.origin
+			var low := floor_at + CUFF - (g * elbow.origin).y
+			if arm.y >= low or arm.length() < 0.05:
+				continue
+			var l := arm.length()
+			low = clampf(low, -l, l * 0.95)
+			var flat := Vector3(arm.x, 0, arm.z).normalized() * sqrt(maxf(0.0, l * l - low * low))
+			var turn := Quaternion(arm / l, (flat + Vector3.UP * low).normalized())
+			var b := to_sk.basis.orthonormalized() * Basis(turn) * g.basis.orthonormalized() * elbow.basis
+			sk.set_bone_global_pose(e, Transform3D(b, elbow.origin))
+
+	## His coat behind. When he bends or strides it hangs from his seat, not from the
+	## middle of his hips (it would creep in between his legs). When he sits he
+	## sits on it: it lies flat under his thighs and ends behind his knees. When
+	## he lies on his back it lies flat on the floor under him. When he puts a
+	## leg out to a side it spreads that way.
+	func _tail() -> void:
+		var i := get_skeleton().find_bone("T_SkB")
+		var r := get_skeleton().get_bone_rest(i)
+		var q := (_rest.T_SkB as Quaternion).inverse() * get_skeleton().get_bone_pose_rotation(i)
+		var back := -2.0 * atan2(q.x, q.w)
+		var b := clampf(back, -1.0, 1.2)
+		var seat := Vector3(0, -0.07, -0.135)
+		var by := seat - Quaternion(Vector3.RIGHT, -b) * seat
+		var sk := get_skeleton()
+		var hips := sk.get_bone_global_rest(_b.Pelvis).basis.orthonormalized() * sk.get_bone_global_pose(_b.Pelvis).basis.orthonormalized().inverse()
+		var as_he := sk.get_bone_global_rest(_b.T_SkF).basis.orthonormalized()
+		var low := _thighs(hips, as_he)
+		var sits := smoothstep(0.35, 0.9, low) * smoothstep(0.0, 0.12, back)
+		var here := sk.global_transform.basis.orthonormalized() * hips.inverse() * as_he
+		var lies := smoothstep(0.4, 1.65, atan2(here.z.y, here.y.y))
+		by = by.lerp(Vector3(0, 0.02, 0), sits * (1.0 - lies))
+		sk.set_bone_pose_position(i, r.origin + r.basis * (by * _unit))
+		if sits > 0.0 or lies > 0.0:
+			_put("T_SkB", Vector3.RIGHT, -lerpf(lerpf(back, low + 0.10, sits), atan2(here.y.y, here.z.y), lies))
+		var wide := _astride(hips, as_he)
+		wide *= smoothstep(0.28, 0.52, maxf(absf(wide.x), absf(wide.y))) * (1.0 - maxf(sits, lies))
+		var across := 1.0 + 1.2 * tan(minf(absf(wide.x - wide.y) * 0.5, 0.6))
+		var over := Quaternion(Vector3.BACK, (wide.x + wide.y) * 0.5)
+		sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i) * over)
+		sk.set_bone_pose_scale(i, Vector3(across, lerpf(1.0, 0.62, sits * (1.0 - lies)), lerpf(1.0, lerpf(0.20, 0.42, lies), maxf(sits, lies))))
+		sk.set_bone_pose_rotation(_b.T_SkF, sk.get_bone_pose_rotation(_b.T_SkF) * over)
+		sk.set_bone_pose_scale(_b.T_SkF, Vector3(across, 1.0, 1.0))
+
+	## How far his left and his right thigh are out to his left (radians, next
+	## to how he stands).
+	func _astride(hips: Basis, as_he: Basis) -> Vector2:
+		var sk := get_skeleton()
+		var out := []
+		for s: String in ["L", "R"]:
+			var k := sk.get_bone_global_pose(_b[s + "_Calf"]).origin - sk.get_bone_global_pose(_b[s + "_Thigh"]).origin
+			var k0 := sk.get_bone_global_rest(_b[s + "_Calf"]).origin - sk.get_bone_global_rest(_b[s + "_Thigh"]).origin
+			out.append(asin((hips * k).normalized().dot(as_he.x)) - asin(k0.normalized().dot(as_he.x)))
+		return Vector2(out[0], out[1])
+
+	## How far his thighs are up before him, the lower of the two (radians).
+	func _thighs(hips: Basis, as_he: Basis) -> float:
+		var sk := get_skeleton()
+		var low := 9.0
+		for s: String in ["L", "R"]:
+			var k := hips * (sk.get_bone_global_pose(_b[s + "_Calf"]).origin - sk.get_bone_global_pose(_b[s + "_Thigh"]).origin)
+			low = minf(low, atan2(k.dot(as_he.z), -k.dot(as_he.y)))
+		return low

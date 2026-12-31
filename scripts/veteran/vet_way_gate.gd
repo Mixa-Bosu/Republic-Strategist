@@ -71,11 +71,21 @@ func tick(delta: float) -> void:
 		return
 	docker.tick(delta)
 	_circle[0] = Vector2(docker.at().x, docker.at().z)
-	if docker.at().z < -70.0 and not docker.busy():
+	if docker.at().z < -95.0 and not docker.busy() and not _seen():
 		# (home, or wherever dockers go)
 		_gone = true
 		_circle[1] = 0.0
+		var life: VetPortLife = place.get("life")
+		if life != null:
+			life.others.erase(docker.rig)         # (nobody steps aside for him any more)
 		docker.rig.queue_free()
+
+
+## Would you see him go?
+func _seen() -> bool:
+	var c := place.get_viewport().get_camera_3d() if place.is_inside_tree() else null
+	var at := docker.rig.global_position + Vector3(0, 1.0, 0)
+	return c != null and c.global_position.distance_to(at) < 75.0 and c.is_position_in_frustum(at)
 
 
 func _papers() -> void:
@@ -235,7 +245,7 @@ func _go_gate(t: float, delta: float) -> void:
 	town.raise_arm(k)
 	if t >= 1.7 and t - delta < 1.7:
 		docker.look(Vector3.INF)
-		docker.go([Vector3(0.7, 0, -36.6), Vector3(0.9, 0, -39.5), Vector3(1.0, 0, -47.0), Vector3(3.9, 0, -49.6), Vector3(4.28, 0, -52.0), Vector3(4.3, 0, -56.4), Vector3(3.8, 0, -59.4), Vector3(4.3, 0, -63.0), Vector3(4.3, 0, -71.6)])
+		docker.go([Vector3(0.7, 0, -36.6), Vector3(0.9, 0, -39.5), Vector3(1.0, 0, -47.0), Vector3(3.9, 0, -49.6), Vector3(4.28, 0, -52.0), Vector3(4.3, 0, -56.4), Vector3(3.8, 0, -59.4), Vector3(4.3, 0, -63.0), Vector3(4.24, 0, -71.6), Vector3(4.28, 0, -97.6)], PI / 2.0)
 	if t >= OPEN and t - delta < OPEN:
 		Sfx.play_at("servo_turn", town.arm, -3.0, 0.0, 0.74)
 	if t >= LIFT + 0.5 and t - delta < LIFT + 0.5:

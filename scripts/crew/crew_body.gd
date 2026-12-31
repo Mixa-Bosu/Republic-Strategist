@@ -32,14 +32,20 @@ const UNWINDS := 1.2          # radians a second at which one that came down fur
 const TALL := [-4.0, 3.0, 2.0]   # degrees his back may lean on his feet: back, forward, to a side
 const GIVES := 0.22          # ... and how much of what's past that he keeps while he stands
 const NOD := [0.75, 0.16]     # a nod: seconds, and radians his head dips
+const KEEPS_UP := 25.0        # 1/s: how closely the length of his strides follows his speed
 const LETS_GO := 10.0         # how quickly a boot that's up is back where his clip has it (a spring's pull)
 const HIPS := 18.0            # the same for his hips, to where his legs need them
 const KNEE := 0.2              # radians his knee may bend off its hinge before his whole leg turns with it
 const PICKS_UP := 0.05        # metres a boot is picked up for the first step of a walk
+const PICKS_UP_RUN := 0.08    # and of a run
+const NEARLY := 0.55          # how far through a step on the spot he waits for it before he sets off on the other
+const BREAKS_OFF := 0.3       # seconds till a boot that sets off out of such a step is only as high as his walk has it
+const PUSHES := 0.55          # metres from where his clip has it that the boot he pushes off with may stay
 const LANDS := 0.06           # metres off the deck a boot may be to be stood on at once as he stops
 const HEEL := 0.06            # metres from his ankle back to his heel, and on to his toes
 const TOES := 0.17
 const BALL := 0.11
+const HANGS := "rifle_idle"    # the clip that has him two centimetres off the deck
 const NECK := [0.8, 0.25]     # radians his face turns off his chest freely, and how much further it gives after that
 const CRANE := 1.15           # radians his neck bends off his chest at most, whichever way, for a look (his clip alone may go further)
 ## A shake of his head that's meant to be seen, by the clip it goes with: degrees
@@ -90,6 +96,7 @@ var legs: RefCounted          # what has his hips and his legs instead: getting 
 var loose := false            # his arms hang free, to swing as he turns
 var floor_at := Callable()    # how high the floor is at an (x, z), where it isn't level: a ramp, a step
 var across := 0.0             # metres: off an edge no higher than this he may stand with his heel up on it and his toes down (a plank in the mud, no stairs)
+var climbs := 0.5             # metres: a floor further up or down than this is none he steps onto (a steep stair has the next one higher)
 var after := Callable()       # what has his hands once he's posed: after.call(delta)
 var braced := 0.0             # 0 to 1, at attention: his hips and his chest square to the way he faces, his back straight, his chin level (GunBrace)
 var waits := false            # his boots stay where they are: he's about to bring his heels together
@@ -113,6 +120,11 @@ var _chuckles := 4            # how many times his shoulders go
 var _shake: Array = []        # [how far, how long, how often, seconds he's been at it]
 var _long := 1.0              # how long his strides are now (`stride`, eased), and how fast that's changing
 var _long_v := 0.0
+var _long_in := 0.0           # seconds till it follows closely
+var _long_of := 0             # what he went at a frame ago: 0 he stood, 1 and 2 a walk, 3 a run
+var _ran := 0.0               # seconds he still counts as fresh out of a run
+var _aloft := 0.0             # metres his clip has him off the deck after it
+var _hangs := 0.0             # seconds he's been in that one
 var _walked := false          # his clip took the steps a frame ago
 var _was := Transform3D.IDENTITY
 var _vel := Vector3.ZERO
@@ -193,7 +205,13 @@ class Foot:
 	var slope := 0.0              # and how much that has its toes up (radians)
 	var stood := true             # it was on the deck as he set off, and has yet to come down again
 	var up_at := -1.0             # how far through his walk it left it then
+	var bends := 0.0              # radians its heel is kept back as he pushes off
+	var phase := 0.0              # where in its step it was a frame ago (from landing to landing, running)
 	var up := 0.0                 # metres it's held higher for that
+	var steps := Vector3.ZERO     # what a step on the spot gives it: metres up, radians its heel is up, metres his hips make way
+	var broke := Vector3.ZERO     # what it had of that when he set off in the middle of one ...
+	var breaks := 0.0             # ... and seconds till that's gone
+	var beside := Vector3.ZERO    # so far beside where his walk has it he sets it down, if it was nearly down as he set off (INF: to be seen)
 	var way := 0.0                # which way it pointed a frame ago, if it stood where it belongs
 	var home := Vector2.INF       # where it belongs with his heels together (his own space) ...
 	var home_way := 0.0           # ... and how far its toes are to his left
@@ -342,14 +360,15 @@ func over_feet() -> Vector3:
 
 
 ## Which foot should go first as he sets off: the one that's further from
-## where he stands now, or the other one if he's halfway through a step.
+## where he stands now. In the middle of a step it's the one that's up, or the
+## other one if that's nearly down again.
 func left_first() -> bool:
 	if _feet.is_empty():
 		return randf() < 0.5
 	var l: Foot = _feet[0]
 	var r: Foot = _feet[1]
 	if l.step >= 0.0 or r.step >= 0.0:
-		return r.step >= 0.0
+		return (l.step >= r.step) == (maxf(l.step, r.step) < NEARLY)
 	var a := l.off.length() / FAR + absf(l.turn) / ROUND
 	var b := r.off.length() / FAR + absf(r.turn) / ROUND
 	return a > b if absf(a - b) > 0.1 else randf() < 0.5
@@ -482,6 +501,8 @@ func _process_modification_with_delta(delta: float) -> void:
 			f.turn_v = 0.0
 			f.on = -1
 			f.step = -1.0
+			f.breaks = 0.0
+			f.beside = Vector3.ZERO
 			f.moved = false
 			f.called = 0.0
 			f.drills = false
@@ -552,6 +573,11 @@ static func _flat(v: Vector3) -> Vector3:
 static func up_and_down(u: float) -> float:
 	u = clampf(u, 0.0, 1.0)
 	return 16.0 * u * u * (1.0 - u) * (1.0 - u)
+
+
+## How far through the air a boot is, 0 on the deck to 1 (it leaves that at `leaves`).
+static func _in_air(u: float, leaves: float) -> float:
+	return 0.0 if u < leaves else (u - leaves) / maxf(0.001, 1.0 - leaves)
 
 
 ## With his head only, while his hands are full.
@@ -945,8 +971,41 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	var world := w.basis.get_rotation_quaternion()
 	var deck := me.origin.y
 	var dt := minf(delta, 0.05)
-	_long_v += (((stride if walking else 1.0) - _long) * 100.0 - _long_v * 20.0) * dt
-	_long += _long_v * dt
+	var goes_on := stride if walking else 1.0
+	var how := (2 if in_step else (1 if runs_on.is_empty() else 3)) if walking else 0
+	if walking and not _walked and not afloor:
+		# (his first step is as long as that, not as long as his clip's: his boots stay where they are)
+		_long = stride
+		_long_v = 0.0
+		_long_in = 0.0
+		for f: Foot in _feet:
+			f.moved = not _fresh
+			if f.step >= NEARLY:
+				if f.stops:
+					# (he had only just come to a stand: it comes down where it is)
+					f.step = maxf(f.step, 0.7)
+					f.spot = f.at
+				else:
+					f.beside = Vector3.INF
+				f.takes = minf(f.takes, 0.14 / maxf(0.01, 1.0 - f.step))
+			elif f.step >= 0.0:
+				# (the one he's picking up goes on with his walk)
+				f.broke = f.steps
+				f.breaks = BREAKS_OFF
+				f.step = -1.0
+				f.drills = false
+	elif how != _long_of:
+		# (another way of going has strides of another length: over to those in his own time)
+		_long_in = 0.5
+	_long_of = how
+	_long_in = maxf(0.0, _long_in - dt)
+	if walking and _long_in <= 0.0:
+		var by := (goes_on - _long) * (1.0 - exp(-KEEPS_UP * dt))
+		_long_v = by / maxf(dt, 0.001)
+		_long += by
+	else:
+		_long_v += ((goes_on - _long) * 100.0 - _long_v * 20.0) * dt
+		_long += _long_v * dt
 	if _fresh:
 		_long = stride if walking else 1.0
 		_long_v = 0.0
@@ -961,6 +1020,7 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		var foot := w * sk.get_bone_global_pose(f.foot)
 		var toe := w * sk.get_bone_global_pose(f.toe)
 		var at := foot.origin
+		at.y -= _aloft
 		if absf(_long - 1.0) > 0.001:
 			var ahead := me.basis.z.dot(at - me.origin)
 			at += me.basis.z * (ahead * (_long - 1.0))
@@ -1008,6 +1068,7 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		f.way = yaw
 		var on := (0 if under[0].y < under[1].y - 0.012 else 1) if low < DOWN else -1
 		var clear := 0.0
+		var pushes := false
 		if not walking:
 			f.stood = true
 			f.up_at = -1.0
@@ -1037,6 +1098,26 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 				on = -1
 			elif on >= 0 and f.on >= 0 and (f.off.length() > 0.1 or u > leaves * 0.55 and (f.off.length() > 0.07 or fast > maxf(0.4, _vel.length() * 0.25))):
 				on = -1
+			if f.stood:
+				# (from standing his run begins with both of them in the air: the one that lands last
+				# stays and pushes him off till the other's down, and each is picked up, not dragged)
+				var u2 := fposmod(rig.clip_phase() - float(runs_on[2 - i]), 1.0)
+				var in_air := _in_air(u, leaves)
+				var its := _in_air(u2, fposmod(float(runs_on[3 - i]) - float(runs_on[2 - i]), 1.0))
+				if f.up_at >= 0.0:
+					on = -1
+					if u < f.phase - 0.5:
+						f.stood = false
+						f.up_at = -1.0
+				elif in_air < its and low < DOWN * 3.0 and f.off.length() < PUSHES:
+					on = 1
+					pushes = true
+				elif on < 0:
+					f.up_at = minf(u, 0.9)
+				if f.up_at >= 0.0:
+					clear = PICKS_UP_RUN * up_and_down(pow(clampf((u - f.up_at) / (1.0 - f.up_at), 0.0, 1.0), 0.6))
+					clear *= 1.0 - smoothstep(0.0, clear * 1.5 + 0.001, low)
+				f.phase = u
 		elif walking and on >= 0 and (at - f.was).length() > maxf(0.5, _vel.length() * 0.45) * delta:
 			on = -1   # (it's low, but it's on its way forward)
 		f.up = lerpf(f.up, clear, 1.0 - exp((-40.0 if walking else -12.0) * delta))
@@ -1048,6 +1129,9 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			f.step = -1.0
 		if f.step >= 0.0:
 			_take_step(f, delta, me, at)
+			if f.beside == Vector3.INF:
+				f.beside = _flat(f.at - at - f.off)
+			f.off += f.beside
 			on = -1
 			if f.step >= 1.0:
 				f.step = -1.0
@@ -1087,8 +1171,9 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 				f.pin_yaw = yaw + f.turn
 			f.off = Vector3.ZERO
 			f.off = _flat(f.pin - _out(f, at, c))
-			if f.off.length() > 0.42 or absf(f.turn) > 1.5:
-				f.off = f.off.limit_length(0.42)
+			var most := PUSHES if pushes else 0.42
+			if f.off.length() > most or absf(f.turn) > 1.5:
+				f.off = f.off.limit_length(most)
 				f.turn = clampf(f.turn, -1.5, 1.5)
 				f.pin = _out(f, at, c)
 				f.pin_yaw = yaw + f.turn
@@ -1110,6 +1195,15 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		f.on = on
 		_floor_under(f, me, foot.basis * Basis(_rest_yaw(sk, f)), delta)
 		goal.append([at, lies, under])
+	# Out of a run his clip can have both of them off the deck, and one he stands by always has: down he comes.
+	_ran = 0.7 if walking and not runs_on.is_empty() else maxf(0.0, _ran - dt)
+	var above := _aloft + minf((_feet[0] as Foot).low, (_feet[1] as Foot).low)
+	var comes := smoothstep(0.0, 0.3, _ran)
+	_hangs = (1.0 if _fresh else _hangs + dt) if not walking and rig.anim == HANGS else 0.0
+	comes = maxf(comes, smoothstep(0.2, 0.5, _hangs))
+	if not runs_on.is_empty() or comes <= 0.0:
+		above = 0.0
+	_aloft = 0.0 if still or afloor else lerpf(_aloft, clampf(above, 0.0, 0.1) * comes, 1.0 if _fresh else 1.0 - exp(-14.0 * dt))
 	if walking or still or afloor:
 		_second = []
 		for f: Foot in _feet:
@@ -1136,7 +1230,7 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	_far_out = null
 
 	# Where they come out, and how far his hips must give for that.
-	var give := Vector3.ZERO
+	var give := Vector3.DOWN * _aloft
 	if absf(_stance.x) > 0.001 and _spine >= 0:
 		# (on one leg: his hips are over that boot and higher on that side, the
 		# other knee gives, and his back has none of it)
@@ -1150,13 +1244,21 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		var f: Foot = _feet[i]
 		var by := Quaternion(Vector3.UP, f.turn)
 		var to: Vector3 = goal[i][0] + f.off
-		var lift := 0.0
+		f.steps = Vector3.ZERO
 		if f.step >= 0.0:
-			lift = up_and_down(pow(f.step, 0.85)) * f.high
+			f.steps.x = up_and_down(pow(f.step, 0.85)) * f.high
 			if f.stops:
-				lift = smoothstep(0.0, 0.3, f.step) * (1.0 - TrooperRig.ease(f.step, 0.55, 1.0)) * f.high
+				f.steps.x = smoothstep(0.0, 0.3, f.step) * (1.0 - TrooperRig.ease(f.step, 0.55, 1.0)) * f.high
+			if f.round:
+				# Heel up first, down on the heel again or nearly.
+				f.steps.y = 0.42 * up_and_down(f.step / 0.55) - 0.14 * up_and_down((f.step - 0.5) / 0.5)
 			# (his weight over the other one)
-			give -= Vector3(me.basis.x.x, 0, me.basis.x.z).normalized() * f.side * 0.022 * up_and_down(f.step) * (1.0 - _centre)
+			f.steps.z = 0.022 * up_and_down(f.step) * (1.0 - _centre)
+		if f.breaks > 0.0:
+			f.breaks = maxf(0.0, f.breaks - dt * (2.0 if f.on >= 0 else 1.0))
+			f.steps += f.broke * smoothstep(0.0, BREAKS_OFF, f.breaks)
+		give -= Vector3(me.basis.x.x, 0, me.basis.x.z).normalized() * f.side * f.steps.z
+		var lift := f.steps.x
 		var low := INF
 		for p: Vector3 in goal[i][2]:
 			low = minf(low, p.y)
@@ -1168,12 +1270,10 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		if absf(f.slope) > 0.001:
 			var flat := (me.basis.x * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, f.turn)
 			way = Quaternion(flat, -f.slope * (1.0 - smoothstep(0.04, 0.16, low - deck + lift))) * way
-		if f.round and f.step >= 0.0:
-			# Heel up first, down on the heel again or nearly.
-			var tip := 0.42 * up_and_down(f.step / 0.55) - 0.14 * up_and_down((f.step - 0.5) / 0.5)
+		if absf(f.steps.y) > 0.0001:
 			var side := (me.basis.x * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, f.turn)
-			way = Quaternion(side, tip) * way
-			to.y += maxf(0.0, tip) * 0.07
+			way = Quaternion(side, f.steps.y) * way
+			to.y += maxf(0.0, f.steps.y) * 0.07
 		outs.append([to, way])
 	# Turning, his hips keep to the middle of his boots, nearer the one he's on.
 	var onto := 0.5
@@ -1260,6 +1360,33 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		if not upright and _hip.length() < 0.0005 and f.off.length() < 0.0005 and absf(f.turn) < 0.002 and (outs[i][0] as Vector3).distance_to(w * sk.get_bone_global_pose(f.foot).origin) < 0.0005:
 			continue
 		_reach(sk, w, world, f, outs[i][0], outs[i][1])
+		if f.bends > 0.001 or f.stood and f.on >= 0 and walking and not runs_on.is_empty():
+			_pushes_off(sk, w, world, f, me, outs[i], dt)
+
+
+## Pushing off, his boot is in line with his shin at the most: past that his
+## heel stays back, round the tip of it.
+func _pushes_off(sk: Skeleton3D, w: Transform3D, world: Quaternion, f: Foot, me: Transform3D, out: Array, dt: float) -> void:
+	var side := (me.basis.x * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, f.turn)
+	var past := 0.0
+	if f.on >= 0 and f.stood and walking:
+		var a := w * sk.get_bone_global_pose(f.foot).origin
+		var shin := a - w * sk.get_bone_global_pose(f.calf).origin
+		var ahead := (w * sk.get_bone_global_pose(f.toe)) * f.tip - a
+		past = clampf((shin - side * shin.dot(side)).signed_angle_to(ahead - side * ahead.dot(side), side), 0.0, 0.9)
+	f.bends = past if past > f.bends else lerpf(f.bends, past, 1.0 - exp(-15.0 * dt))
+	if f.bends <= 0.001:
+		return
+	var by := Quaternion(side, -f.bends)
+	var tip: Vector3 = (w * sk.get_bone_global_pose(f.toe)) * f.tip
+	# (his knee has been turned that way already)
+	var turned := f.turn
+	var other := f.other_way
+	f.turn = 0.0
+	f.other_way = 0.0
+	_reach(sk, w, world, f, tip + by * ((out[0] as Vector3) - tip), by * (out[1] as Quaternion))
+	f.turn = turned
+	f.other_way = other
 
 
 ## The way his toes point when his foot bone is at rest: its own yaw taken out.
@@ -1313,7 +1440,7 @@ func _floor_under(f: Foot, me: Transform3D, foot: Basis, delta: float) -> void:
 		if not stands and _flat(at - me.origin).dot(_flat(me.basis.z)) < 0.1:
 			y = maxf(maxf(h[0], h[1]), h[2])
 		lie = 0.0
-	if absf(y - deck) > 0.5:
+	if absf(y - deck) > climbs:
 		y = deck
 		lie = 0.0
 	if f.drills:
@@ -1367,6 +1494,7 @@ func _next_of_turn(me: Transform3D, goal: Array) -> void:
 	var f: Foot = _feet[s[0]]
 	var here := _yaw(me.basis)
 	f.step = 0.0
+	f.beside = Vector3.ZERO
 	f.round = true
 	f.stops = false
 	f.takes = maxf(0.24, (float(s[2]) - float(_turn.t)) * float(_turn.secs))
@@ -1404,6 +1532,7 @@ func _next_step() -> void:
 
 static func _begin_step(f: Foot, takes: float, high: float) -> void:
 	f.step = 0.0
+	f.beside = Vector3.ZERO
 	f.round = false
 	f.takes = takes
 	f.high = high

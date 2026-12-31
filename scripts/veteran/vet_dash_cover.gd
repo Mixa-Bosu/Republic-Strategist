@@ -57,8 +57,9 @@ func faces() -> Array:
 
 ## The place on it nearest to p: {pos, out (away from it), along, u (how far
 ## along, metres), half, far, safe (out of sight of `eye`)}. gap: how far his
-## middle is from it. With `solids`, a place the rifle can see is no place.
-func slot(p: Vector3, eye: Vector3, gap: float, only_safe := true, solids: VetDashSolids = null) -> Dictionary:
+## middle is from it. With `solids`, a place the rifle can see is no place; with
+## `walk`, one where something else stands is none either.
+func slot(p: Vector3, eye: Vector3, gap: float, only_safe := true, solids: VetDashSolids = null, walk: HubWalk = null) -> Dictionary:
 	var best := {}
 	for f in faces():
 		var n: Vector3 = f[1]
@@ -70,6 +71,11 @@ func slot(p: Vector3, eye: Vector3, gap: float, only_safe := true, solids: VetDa
 		var along: Vector3 = f[2]
 		var half := maxf(0.0, float(f[3]) - margin)
 		var u := clampf((p - (f[0] as Vector3)).dot(along), -half, half)
+		if walk != null:
+			var free := nearest_room(u, f, half, gap, walk)
+			if free == INF:
+				continue
+			u = free
 		var pos: Vector3 = (f[0] as Vector3) + along * u + n * gap
 		pos.y = at.y
 		if only_safe and solids != null and solids.ray(eye, pos + Vector3.UP * (0.5 if low else 1.1)).is_empty():
@@ -79,3 +85,39 @@ func slot(p: Vector3, eye: Vector3, gap: float, only_safe := true, solids: VetDa
 		if best.is_empty() or cost < float(best.cost):
 			best = {"cover": self, "pos": pos, "out": n, "along": along, "u": u, "half": half, "far": far, "safe": hidden <= -0.16, "cost": cost, "mid": f[0]}
 	return best
+
+
+const ROOM := 0.27               # what he needs round his middle beside something else
+
+## Is there room at p for whoever is behind it? (Not counting what it is itself.)
+func room(p: Vector3, walk: HubWalk) -> bool:
+	var q := Vector2(p.x, p.z)
+	var mid := Vector2(at.x, at.z)
+	for c in walk.circles:
+		if mid.distance_to(c[0]) > float(c[1]) and q.distance_to(c[0]) < float(c[1]) + ROOM:
+			return false
+	for b in walk.boxes:
+		if b.size() > 2 and (p.y < b[2] or p.y >= b[3]):
+			continue
+		var inv := (b[0] as Transform2D).affine_inverse()
+		var half: Vector2 = b[1]
+		var m := (inv * mid).abs()
+		if m.x <= half.x and m.y <= half.y:
+			continue
+		var l := inv * q
+		if l.distance_to(l.clamp(-half, half)) < ROOM:
+			return false
+	for w in walk.walls:
+		if (w[0] as Vector2).dot(q) > float(w[1]) - ROOM:
+			return false
+	return true
+
+
+## The place along one of its sides nearest to u where there is room, or INF.
+func nearest_room(u: float, f: Array, half: float, gap: float, walk: HubWalk) -> float:
+	for k in 13:
+		for s: float in [1.0, -1.0]:
+			var v := clampf(u + s * k * 0.12, -half, half)
+			if room((f[0] as Vector3) + (f[2] as Vector3) * v + (f[1] as Vector3) * gap, walk):
+				return v
+	return INF

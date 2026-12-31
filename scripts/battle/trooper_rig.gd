@@ -1081,9 +1081,10 @@ func _part_way(i: int, from: Quaternion, to: Quaternion, w: float) -> Quaternion
 ## turned in the world (a Basis, as bone_basis gives it for "l_foot"); left out,
 ## it stays turned as the clip has it. As reach_hand, for a rig that plays
 ## clips: call it after its AnimationPlayer has run, every frame. `weight`
-## eases it on and off. Returns how far short of the place the leg is (metres:
-## 0 unless it is out of reach).
-func put_foot(s: String, ankle_world: Vector3, weight := 1.0, lies = null) -> float:
+## eases it on and off. `knee`: which way his knee goes (a direction in the
+## world); left out, it stays on the side the clip has it. Returns how far
+## short of the place the leg is (metres: 0 unless it is out of reach).
+func put_foot(s: String, ankle_world: Vector3, weight := 1.0, lies = null, knee = null) -> float:
 	if _sk == null or not _leg.has(s) or weight <= 0.001:
 		return 0.0
 	var thigh: int = _bone[s + "_thigh"]
@@ -1109,10 +1110,12 @@ func put_foot(s: String, ankle_world: Vector3, weight := 1.0, lies = null) -> fl
 	var line := (ankle_now - hip).normalized()
 	var bent := (knee_now - hip) - line * (knee_now - hip).dot(line)
 	var hint := bent * 8.0 + Vector3(float(L.side) * 0.12, 0.0, 1.0) * 0.25
+	if knee != null:
+		hint = hint.normalized().lerp((_model.global_basis.inverse() * (knee as Vector3)).normalized(), clampf(weight, 0.0, 1.0))
 	var pole := (hint - dir * hint.dot(dir)).normalized()
-	var knee := hip + (dir * cos(ang) + pole * sin(ang)) * a
-	_point(s + "_thigh", s + "_calf", (knee - hip).normalized())
-	_point(s + "_calf", s + "_foot", (hip + dir * dist - knee).normalized())
+	var bend := hip + (dir * cos(ang) + pole * sin(ang)) * a
+	_point(s + "_thigh", s + "_calf", (bend - hip).normalized())
+	_point(s + "_calf", s + "_foot", (hip + dir * dist - bend).normalized())
 	_sk.set_bone_pose_rotation(foot, (_sk.get_bone_global_pose(calf).basis.orthonormalized().inverse() * lay).get_rotation_quaternion())
 	return maxf(d.length() - dist, 0.0)
 
@@ -1123,10 +1126,17 @@ func regrip() -> void:
 	_place_gun()
 
 
-## Shut a hand round what's in it, 0 (open) to 1. After his clip has run.
-func close_hand(s: String, amount: float) -> void:
-	if _sk != null:
-		_grip(s, amount)
+## Shut a hand round what's in it, 0 (open) to 1. After his clip has run. `w`:
+## how much of that, 0 (his fingers stay as the clip has them) to 1.
+func close_hand(s: String, amount: float, w := 1.0) -> void:
+	if _sk == null or w <= 0.0:
+		return
+	var was := {}
+	for i in _fist_shut.get(s, {}) if w < 1.0 else {}:
+		was[i] = _sk.get_bone_pose_rotation(i)
+	_grip(s, amount)
+	for i in was:
+		_sk.set_bone_pose_rotation(i, (was[i] as Quaternion).slerp(_sk.get_bone_pose_rotation(i), w))
 
 
 ## His arm's and his fingers' rotations now, to ease away from.
@@ -1506,7 +1516,7 @@ func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO, elb
 	var hand := sh + dir * dist
 	_point(s + "_upper", s + "_fore", (elbow - sh).normalized())
 	if hinged.has(s):
-		_hinge(s, elbow - sh, hand - elbow)
+		_hinge(s, elbow - sh, hand - elbow, float(hinged[s]))
 	_point(s + "_fore", s + "_hand", (hand - elbow).normalized())
 	if _bone.has(s + "_finger"):
 		var fd := Vector3(-float(_side.get(s, 1.0)) * 0.15, -0.55, 1.0).normalized()
@@ -1524,7 +1534,8 @@ func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO, elb
 ## the swing from its rest left it, and the elbow's joint, its cap and the armour
 ## round it can lie a quarter turn off the way the arm then bends. (On the man
 ## sat in a gunship's door, his hand up on the door beside him, the arm looks
-## bent backwards.) Off for everybody who does not ask for it.
+## bent backwards.) Off for everybody who does not ask for it. Less than 1: only
+## so much of the way.
 var hinged := {}
 ## Metres short of a straight arm from where on it only gets straighter little
 ## by little, for whoever moves his hands from frame to frame (CrewHands): an
@@ -1536,7 +1547,7 @@ var _on_way := {}              # (_part_way: joint -> [from, to, the frame it wa
 ## Roll an upper arm about its own length until its elbow's hinge lies
 ## across the bend from `to_elbow` to `to_hand` (the model's own frame). At
 ## rest the elbow bends forward: the hinge is the arm crossed with his front.
-func _hinge(s: String, to_elbow: Vector3, to_hand: Vector3) -> void:
+func _hinge(s: String, to_elbow: Vector3, to_hand: Vector3, much := 1.0) -> void:
 	var i: int = _bone[s + "_upper"]
 	var want := _to_model.basis.inverse() * to_elbow.cross(to_hand)
 	if want.length() < 0.00001:
@@ -1552,7 +1563,7 @@ func _hinge(s: String, to_elbow: Vector3, to_hand: Vector3) -> void:
 	want -= axis * want.dot(axis)
 	if has.length() < 0.01 or want.length() < 0.00001:
 		return
-	var roll := has.normalized().signed_angle_to(want.normalized(), axis)
+	var roll := has.normalized().signed_angle_to(want.normalized(), axis) * much
 	var turned := Basis(axis, roll) * now
 	var parent := _sk.get_bone_parent(i)
 	var parent_basis := _sk.get_bone_global_pose(parent).basis.orthonormalized() if parent != -1 else Basis.IDENTITY

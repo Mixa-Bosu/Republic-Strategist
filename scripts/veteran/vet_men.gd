@@ -38,10 +38,13 @@ static func look(role: String) -> String:
 ## One of them, standing. opts: flour 0 to 1 (0.45) · gun false · pack false (the
 ## space respirator on his back, its tubes in his helmet) · hoses true · at,
 ## yaw · pistol true (with gun: a DC-17, the only one he has) · set "hub" or "loco" (which moves he has).
+## bare: nothing of his own on his back (he sits in a seat).
 static func make(up: Node3D, role: String, opts := {}) -> TrooperRig:
 	var l := look(role)
 	if opts.get("pack", false):
 		l = look_with(l, "back", "radio")
+	elif opts.get("bare", false):
+		l = look_with(l, "back", "none")
 	if opts.get("pistol", false):          # (a DC-17, and its holster: TrooperRig.carry says where it is)
 		l = look_with(look_with(l, "gun", "dc17"), "holster", "true")
 	var r := TrooperRig.create(TALL, Color.WHITE, l, opts.get("gun", false))

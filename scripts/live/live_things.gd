@@ -5,7 +5,7 @@ extends RefCounted
 ## takes two arms (BOTH) has its zero in the middle of its bottom.
 const BOTH := ["box", "tray", "trays", "bowls"]
 ## Where his hands go on those: from the middle to a side, and how high.
-const GRIP := {"box": Vector2(0.2, 0.055), "tray": Vector2(0.2, 0.012), "trays": Vector2(0.2, 0.012), "bowls": Vector2(0.155, 0.02)}
+const GRIP := {"box": Vector2(0.2, 0.13), "tray": Vector2(0.2, 0.012), "trays": Vector2(0.2, 0.012), "bowls": Vector2(0.155, 0.02)}
 const PAPERS := Vector3(0.4, 0.25, 0.3)       # the box of papers, without what sticks out of it
 
 static func make(called: String) -> Node3D:

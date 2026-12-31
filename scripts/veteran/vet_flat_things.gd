@@ -37,15 +37,17 @@ static func chair_good(up: Node3D, at: Vector3, yaw: float) -> Node3D:
 	for q in [[-0.485, 1.115], [-0.462, 1.125], [-0.440, 1.08], [-0.415, 0.96], [-0.375, 0.76], [-0.335, 0.585], [-0.290, 0.468], [-0.215, 0.405], [-0.10, 0.385], [0.08, 0.393], [0.24, 0.418], [0.335, 0.420], [0.385, 0.395], [0.400, 0.345]]:
 		line.append(Vector3(0, q[1], q[0]))
 	line = _soft(line, 3)
-	S.sweep(n, line, Vector3.RIGHT, [[-0.355, 0.0], [-0.372, -0.018], [-0.350, -0.050], [0.350, -0.050], [0.372, -0.018], [0.355, 0.0]], shell)
+	S.sweep(n, line, Vector3.RIGHT, [[-0.355, 0.0], [-0.372, -0.018], [-0.350, -0.050], [0.350, -0.050], [0.372, -0.018], [0.355, 0.0], [-0.355, 0.0]], shell, false, true)
 	for i in 7:
 		var x := -0.282 + i * 0.094
 		var on: Array = line.slice(1, line.size() - 1).map(func(p: Vector3): return p + Vector3(x, 0, 0))
-		S.sweep(n, on, Vector3.RIGHT, S.half(0.048, 0.030, 6), hide, true)
+		S.sweep(n, on, Vector3.RIGHT, S.half(0.048, 0.030, 6), hide, true, true)
 	# (from behind: two bars the shell is bolted to, and a seam across)
 	for x in [-0.20, 0.20]:
 		S.sweep(n, line.slice(3, 27).map(func(p: Vector3): return p + Vector3(x, 0, 0)), Vector3.RIGHT, [[-0.030, -0.045], [-0.026, -0.072], [0.026, -0.072], [0.030, -0.045]], Room.steel("6d6a62"))
 	S.pillow(n, Vector3(0.44, 0.17, 0.085), 0.04, hide, Vector3(0, 1.015, -0.375), Vector3(-10, 0, 0))
+	# (a roll of the same leather over the top edge, where the ribs end)
+	S.pillow(n, Vector3(0.748, 0.058, 0.082), 0.026, hide, Vector3(0, 1.112, -0.478), Vector3(-14, 0, 0))
 	for s in [-1.0, 1.0]:
 		S.pillow(n, Vector3(0.075, 0.27, 0.60), 0.036, shell, Vector3(s * 0.392, 0.475, -0.02), Vector3(3, 0, 0))
 		S.pillow(n, Vector3(0.115, 0.065, 0.55), 0.030, hide, Vector3(s * 0.392, 0.622, -0.01), Vector3(3, 0, 0))
@@ -417,12 +419,19 @@ static func _tea_machine(up: Node3D, out: Dictionary) -> void:
 	var brass := VetKit.worn(Color("966c34"), 0.6, 0.6, 0.28, 0.7, 0.0)
 	var tin := Room.steel("77736a", 0.7)
 	S.pillow(n, Vector3(0.31, 0.045, 0.30), 0.018, Room.paint(Room.DARK), Vector3(0, 0.0225, 0))
-	S.lathe(n, [[0.0, 0.455], [0.016, 0.452], [0.020, 0.430], [0.052, 0.418], [0.060, 0.400], [0.108, 0.372], [0.132, 0.325], [0.134, 0.27], [0.126, 0.262], [0.126, 0.12], [0.134, 0.112], [0.134, 0.065], [0.120, 0.045]], brass, Vector3.ZERO, 40)
+	var belly := [[0.0, 0.462], [0.010, 0.460], [0.017, 0.453], [0.018, 0.445], [0.013, 0.436], [0.016, 0.430], [0.036, 0.426], [0.050, 0.419], [0.056, 0.408]]
+	for i in 11:             # (its shoulder: round)
+		var a := PI * 0.5 * (10 - i) / 10.0
+		belly.append([0.060 + 0.074 * cos(a), 0.285 + 0.115 * sin(a)])
+	S.lathe(n, belly + [[0.134, 0.27], [0.126, 0.262], [0.126, 0.12], [0.134, 0.112], [0.134, 0.065], [0.120, 0.045]], brass, Vector3.ZERO, 56)
 	for y in [0.115, 0.266]:
 		S.hoop(n, 0.133, 0.006, tin, Vector3(0, y, 0), Vector3.ZERO, 40)
-	# (a slot in its front: the fire)
-	S.plate(n, 0.10, 0.040, 0.012, 0.018, 0.003, VetKit.lit(Color("ff7a2a"), 1.0), Vector3(0, 0.088, 0.128))
-	S.lathe(n, [[0.0, 0.018], [0.024, 0.018], [0.030, 0.014], [0.030, 0.0]], Room.paint(Room.CREAM, 0.3, 0.4, 0.4), Vector3(0.065, 0.20, 0.103), 18).rotation_degrees = Vector3(90, 32, 0)
+	# (a slot in its front with bars before it: the fire)
+	S.plate(n, 0.120, 0.048, 0.018, 0.021, 0.004, tin, Vector3(0, 0.087, 0.118))
+	S.plate(n, 0.10, 0.032, 0.012, 0.015, 0.001, VetKit.lit(Color("ff5a18"), 0.75), Vector3(0, 0.087, 0.1265))
+	for i in 7:
+		VetKit.rod(n, Vector3(-0.036 + i * 0.012, 0.067, 0.1385), Vector3(-0.036 + i * 0.012, 0.107, 0.1385), 0.0022, tin)
+	dial(n, Vector3(0.065, 0.20, 0.103), 32, 0.031, 25.0)
 	# the spout, and what drips is caught
 	S.tube(n, [Vector3(0, 0.236, 0.10), Vector3(0, 0.248, 0.232), Vector3(0, 0.192, 0.236)], Vector3.RIGHT, 0.013, tin, 0.035)
 	S.lathe(n, [[0.017, 0.206], [0.015, 0.186]], tin, Vector3(0, 0, 0.236), 14, true)
@@ -434,7 +443,8 @@ static func _tea_machine(up: Node3D, out: Dictionary) -> void:
 	lever.name = "Lever"
 	lever.add_to_group("loose")
 	n.add_child(lever)
-	lever.position = Vector3(-0.158, 0.30, 0.02)
+	lever.position = Vector3(-0.158, 0.30, 0.0)
+	VetKit.rod(lever, Vector3(0.012, 0, 0), Vector3(-0.009, 0, 0), 0.016, tin)
 	VetKit.rod(lever, Vector3.ZERO, Vector3(0, LEVER.y, LEVER.z), 0.007, tin)
 	VetKit.ball(lever, Vector3(0, LEVER.y, LEVER.z), 0.021, Room.paint("5a2418", 0.3, 0.5, 0.35), 16)
 	out["lever"] = lever
@@ -455,9 +465,16 @@ static func _water(up: Node3D, at: Vector3) -> void:
 	w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var g := S.lathe(up, [[0.084, 0.42], [0.084, 0.055]], VetKit.glass(0.12, Color(0.7, 0.92, 0.95)), at, 28)
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 6:
-		S.hoop(up, 0.042, 0.005, VetKit.worn(Color("96602c"), 0.5, 0.5, 0.3, 0.7, 0.0), at + Vector3(0, 0.23 + i * 0.030, 0), Vector3(7, 0, 0), 20).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	VetKit.rod(up, at + Vector3(0, 0.36, 0), at + Vector3(0, 0.47, 0), 0.006, tin)
+	# (what cools it: one long coil, from the lid down into the water)
+	var brass := VetKit.worn(Color("96602c"), 0.5, 0.5, 0.3, 0.7, 0.0)
+	var coil := []
+	for i in 121:
+		var a := TAU * i / 20.0
+		coil.append(at + Vector3(cos(a) * 0.042, 0.41 - i * 0.0015, sin(a) * 0.042))
+	S.sweep(up, coil, Vector3.UP, S.round_(0.005, 8), brass, true, true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for e in [[0.41, 0.47], [0.23, 0.07]]:
+		VetKit.rod(up, at + Vector3(0.042, e[0], 0), at + Vector3(0.042, e[1], 0), 0.005, brass).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		VetKit.ball(up, at + Vector3(0.042, e[0], 0), 0.0056, brass, 10).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	S.lathe(up, [[0.0, 0.052], [0.011, 0.05], [0.013, 0.0]], tin, at + Vector3(-0.09, 0.03, 0), 12).rotation_degrees.z = 90
 
 
@@ -483,7 +500,10 @@ static func hanging(up: Node3D) -> MeshInstance3D:
 	S.lathe(up, [[0.0, -0.485], [0.030, -0.487], [0.040, -0.525], [0.105, -0.548], [0.235, -0.590], [0.312, -0.636], [0.318, -0.650], [0.306, -0.654]], dish, Vector3.ZERO, 44)
 	S.lathe(up, [[0.306, -0.654], [0.225, -0.606], [0.100, -0.572], [0.0, -0.566]], VetKit.lit(Color("ffd9a0"), 0.75), Vector3.ZERO, 44)
 	S.hoop(up, 0.312, 0.008, Room.bronze(), Vector3(0, -0.650, 0), Vector3.ZERO, 44)
-	S.lathe(up, [[0.0, -0.590], [0.074, -0.600], [0.080, -0.632], [0.055, -0.655], [0.0, -0.660]].slice(0), VetKit.lit(Color("ffe6b8"), 2.6), Vector3.ZERO, 24)
+	var globe := []
+	for i in 13:
+		globe.append([0.080 * sin(PI * i / 12.0), -0.625 + 0.035 * cos(PI * i / 12.0)])
+	S.lathe(up, globe, VetKit.lit(Color("ffe6b8"), 2.6), Vector3.ZERO, 40)
 	return up.get_child(up.get_child_count() - 1)
 
 
@@ -498,14 +518,38 @@ static func drum(up: Node3D, at: Vector3) -> void:
 ## The water for the whole flat, in the corner behind the door.
 static func tank(up: Node3D, at: Vector3) -> void:
 	var skin := Room.paint("6b7270", 1.0, 0.85, 0.42, 0.4, 0.2)
-	S.lathe(up, [[0.0, 1.34], [0.06, 1.335], [0.15, 1.29], [0.20, 1.20], [0.205, 0.24], [0.17, 0.15], [0.0, 0.13]], skin, at, 32)
+	var dome := []
+	for i in 11:
+		var a := PI * 0.5 * (10 - i) / 10.0
+		dome.append([0.205 * cos(a), 1.19 + 0.15 * sin(a)])
+	S.lathe(up, dome + [[0.205, 0.24], [0.195, 0.19], [0.17, 0.155], [0.0, 0.13]], skin, at, 48)
 	for y in [0.32, 0.72, 1.12]:
 		S.hoop(up, 0.207, 0.010, Room.bronze(), at + Vector3(0, y, 0), Vector3.ZERO, 32)
 	for i in 3:
 		var a := TAU * i / 3.0
 		VetKit.rod(up, at + Vector3(sin(a) * 0.15, 0.0, cos(a) * 0.15), at + Vector3(sin(a) * 0.14, 0.20, cos(a) * 0.14), 0.016, Room.steel("55524a"))
 	S.tube(up, [at + Vector3(0, 1.30, 0), at + Vector3(0, 1.80, 0), at + Vector3(0.20, 1.80, 0), at + Vector3(0.20, 2.75, 0)], Vector3.BACK, 0.020, Room.steel("6a5d49"), 0.07)
-	S.lathe(up, [[0.0, 0.026], [0.036, 0.026], [0.045, 0.02], [0.045, 0.0]], Room.paint(Room.CREAM, 0.3, 0.4, 0.4), at + Vector3(-0.14, 0.95, -0.145), 20).rotation_degrees = Vector3(90, 44 + 180, 0)
+	# (a collar where it goes into the round of the ceiling)
+	S.lathe(up, [[0.0, 0.018], [0.034, 0.017], [0.046, 0.010], [0.048, -0.01]], Room.bronze(), at + Vector3(0.20, 2.643, 0), 24).rotation_degrees.z = 138
+	dial(up, at + Vector3(-0.14, 0.95, -0.145), 44 + 180, 0.058, -40.0)
+
+
+## A gauge on something: a rim, a pale face with marks (the last of them red),
+## and a needle. yaw: which way it looks. shows: degrees the needle is off
+## straight up, -120 (nothing) to 120.
+static func dial(up: Node3D, at: Vector3, yaw: float, r: float, shows: float) -> void:
+	var n := _at(up, at, yaw)
+	var dark := Room.paint(Room.DARK, 0.5, 0.5, 0.6)
+	S.lathe(n, [[r * 0.84, 0.021], [r * 0.90, 0.026], [r * 0.97, 0.025], [r, 0.019], [r, 0.0]], Room.bronze(), Vector3.ZERO, 32).rotation_degrees.x = 90
+	S.lathe(n, [[0.0, 0.019], [r * 0.86, 0.019]], Room.paint("c4b897", 0.3, 0.35, 0.45, 0.0, 0.0), Vector3.ZERO, 32).rotation_degrees.x = 90
+	for i in 13:
+		var a := deg_to_rad(-120.0 + i * 20.0)
+		var long := r * (0.20 if i % 3 == 0 else 0.11)
+		var m := VetKit.box(n, Vector3(r * (0.045 if i % 3 == 0 else 0.030), long, 0.0012), Vector3(sin(a), cos(a), 0) * (r * 0.78 - long * 0.5) + Vector3(0, 0, 0.0192), dark if i < 10 else Room.paint("a03a22", 0.4, 0.3, 0.6), Vector3(0, 0, -rad_to_deg(a)))
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var way := deg_to_rad(shows)
+	VetKit.box(n, Vector3(r * 0.055, r * 0.80, 0.0014), Vector3(sin(way), cos(way), 0) * r * 0.24 + Vector3(0, 0, 0.0212), Room.paint("8a2a18", 0.4, 0.3, 0.5), Vector3(0, 0, -shows)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	S.lathe(n, [[0.0, 0.0245], [r * 0.10, 0.0235], [r * 0.11, 0.019]], Room.bronze(), Vector3.ZERO, 14).rotation_degrees.x = 90
 
 
 ## Pegs by the door, and his cap on the first of them. The badge has been

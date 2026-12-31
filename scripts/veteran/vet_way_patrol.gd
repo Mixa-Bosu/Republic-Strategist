@@ -18,6 +18,10 @@ const WHO := [["oom", 0.0, 0.45, 0.0, 0.25, "officer", "none", 1.0], ["b1", 1.9,
 const FILE := [0.0, 1.9, 4.1]
 const LINES := ["They are standing still.", "That is consistent with the curfew.", "The curfew is not until ten.", "Then they are early."]
 const LINES_WALKS := ["That one is walking.", "Walking is permitted until ten.", "Should we tell it the time?", "It has not asked."]
+## Where they stand before they come: round the corner of the square, where the
+## street can't see them (x, z, which way it looks); and their way round it.
+const WAITS := [[Vector3(-6.9, 0, -105.2), 62.0], [Vector3(-7.35, 0, -106.9), -20.0], [Vector3(-7.9, 0, -108.3), 128.0]]
+const CORNER := [Vector3(-6.7, 0, -105.35), Vector3(-4.6, 0, -105.3), Vector3(-2.4, 0, -104.6)]
 const MARCH := 1.14                       # they don't stroll: this much faster than one on a round
 
 ## One of them. The first sets the pace; the others keep roughly behind it,
@@ -31,7 +35,7 @@ class Marcher extends SoiWatch:
 	var fast := 1.55                 # metres a second its feet go on it
 	var phase := 0.0                 # where in its step it set off
 	var _clock := 0.0
-	var _off_step := false
+	var _clip := ""
 
 	func _go(pace: float, dt: float) -> bool:
 		_clock += dt
@@ -49,8 +53,9 @@ class Marcher extends SoiWatch:
 			return
 		if gait != "" and rig._drive == "walk_forward":
 			rig.drive(gait, clampf(speed / fast, 0.4, 1.7), 0.25)
-		if not _off_step and String(rig._player.current_animation) == (gait if gait != "" else "walk_forward"):
-			_off_step = true
+		# (each clip from another place in it than the one beside it)
+		if String(rig._player.current_animation) != _clip:
+			_clip = rig._player.current_animation
 			rig._player.seek(phase * rig._player.current_animation_length)
 		if ready_ and rig.body != null and state == ROUND:
 			# (it sweeps with its eyes, and the barrel comes after them)
@@ -78,6 +83,7 @@ func _init(to: LivePlace, on: VetPortTown) -> void:
 	for e: Array in VetWayCourt.GUARDS:
 		var w := SoiWatch.new().setup("b1")
 		place.add_child(w)
+		w.plants = true
 		w.round_of([{"at": e[0], "look": e[1]}])
 		w._look = deg_to_rad(float(e[1]))
 		w._scan = i * 1.7
@@ -86,15 +92,31 @@ func _init(to: LivePlace, on: VetPortTown) -> void:
 		i += 1
 
 
+## Off they go, on that side of the street.
 func start(side := 1.0) -> void:
+	waits()
+	if droids.is_empty():
+		return
 	lane = 1.05 * side
 	walking = true
 	_t = 0.0
+	for i in droids.size():
+		var w := droids[i]
+		w._i = 1
+		w._path = _road_of(i, w.position)
+		w._to_state(SoiWatch.ROUND)
+
+
+## They are there, round the corner, and nobody in the street sees them yet.
+func waits() -> void:
+	if not droids.is_empty() or over:
+		return
 	for i in 3:
 		var e: Array = WHO[i]
 		var w := Marcher.new()
 		w.setup(e[0])
 		place.add_child(w)
+		w.plants = true
 		w.floor_at = town.floor_at
 		w.after = droids[0] if i > 0 else null
 		w.gap = e[1]
@@ -104,8 +126,13 @@ func start(side := 1.0) -> void:
 		w.gait = w.rig.strolls(e[5], e[6]) if e[5] != "" and w.rig != null else ""
 		w.fast = e[7]
 		var x := _beside(i)
-		w.round_of([Vector3(x, 0, -100.5 - FILE[i]), {"at": Vector3(x, 0, -48.0 - FILE[i]), "wait": 999.0, "look": 0.0}], false)
-		w._path = _road_of(i, w.position)
+		w.round_of([{"at": WAITS[i][0], "wait": 999.0, "look": WAITS[i][1]}, {"at": Vector3(x, 0, -48.0 - FILE[i]), "wait": 999.0, "look": 0.0}], false)
+		w._path = []
+		w._wait = INF
+		w._look = deg_to_rad(float(WAITS[i][1]))
+		w.yaw = w._look
+		w._to_state(SoiWatch.STOP)
+		w._place()
 		w._scan = i * 2.1
 		w.stepped.connect(func(d: SoiWatch) -> void: Sfx.play_at("step_b1", d, -9.0, 0.08))
 		droids.append(w)
@@ -120,7 +147,9 @@ func _beside(i: int) -> float:
 func _road_of(i: int, from: Vector3) -> Array:
 	var x := _beside(i)
 	var out: Array = []
-	var z := from.z + 7.0
+	if from.z < -103.6:
+		out = CORNER.filter(func(p: Vector3) -> bool: return p.x > from.x + 0.1)
+	var z := maxf(from.z, -106.5) + 7.0
 	var end: float = -48.0 - FILE[i]
 	while z < end - 4.0:
 		out.append(Vector3(x + 0.16 * sin(z * 0.31 + i * 2.2) + 0.08 * sin(z * 0.83 + i * 4.1), 0, z))
@@ -145,6 +174,13 @@ func near(at: Vector3) -> float:
 	return best
 
 
+## Would you see it go?
+func _seen(w: Marcher) -> bool:
+	var c := place.get_viewport().get_camera_3d() if place.is_inside_tree() else null
+	var at := w.global_position + Vector3(0, 1.0, 0)
+	return c != null and c.global_position.distance_to(at) < 75.0 and c.is_position_in_frustum(at)
+
+
 ## `eye`: where you are, for who is worth moving.
 func tick(delta: float, eye: Vector3) -> void:
 	for w in guards:
@@ -154,6 +190,9 @@ func tick(delta: float, eye: Vector3) -> void:
 		if d < 42.0:
 			w.tick(delta)
 	if not walking:
+		if not droids.is_empty() and droids[0].position.distance_to(eye) < 62.0:
+			for w in droids:
+				w.tick(delta)
 		return
 	_t += delta
 	if _was != Vector3.INF:
@@ -170,10 +209,13 @@ func tick(delta: float, eye: Vector3) -> void:
 			says.call(_lines[_said], _said)
 			_said += 1
 			_t = -[2.6, 3.0, 2.8, 3.0][_said - 1]
-	if droids[0].state == SoiWatch.STOP and (eye.z < -72.0 or droids[0].position.distance_to(eye) > 30.0):
+	if droids[0].state == SoiWatch.STOP and (eye.z < -72.0 or droids[0].position.distance_to(eye) > 30.0) and not droids.any(_seen):
 		# (up at the gate, where they belong)
 		walking = false
 		over = true
+		var life: VetPortLife = place.get("life")
 		for w in droids:
+			if life != null:
+				life.others.erase(w)
 			w.queue_free()
 		droids.clear()

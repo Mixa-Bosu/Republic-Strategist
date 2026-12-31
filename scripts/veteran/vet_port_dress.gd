@@ -39,7 +39,7 @@ static func gap(t: VetPortTown, pl: VetPortKit.Plot, xf: Transform3D, w: float, 
 		var r: float = [0.055, 0.035, 0.07, 0.03][k % 4]
 		s.rod(Vector3(x, 0.04, -0.47), Vector3(x, high - 0.05, -0.47), r, [K.IRON, K.BRASS, K.STEEL, K.RUBBER][k % 4], 7)
 		for y in [0.9, 2.5]:
-			s.lathe([[r + 0.018, 0.04], [r + 0.018, -0.04]], Vector3(x, y + k * 0.21, -0.47), K.DARK, 7)
+			s.lathe([[r - 0.004, 0.04], [r + 0.018, 0.04], [r + 0.018, -0.04], [r - 0.004, -0.04]], Vector3(x, y + k * 0.21, -0.47), K.DARK, 7)
 	for y in [1.7, 3.4]:
 		s.box(Vector3(minf(w, 1.0), 0.05, 0.05), Vector3(0, y, -0.54), K.IRON, Vector3.ZERO, 0.0)
 	if w > 0.7:
@@ -105,6 +105,7 @@ static func blade(t: VetPortTown, pl: VetPortKit.Plot, xf: Transform3D, many: in
 	var high := many * 0.42 + 0.2
 	var was := s.push(xf)
 	s.box(Vector3(0.11, high, 0.5), Vector3(0, 0, 0.62), K.DARK)
+	s.box(Vector3(0.07, high - 0.26, 0.05), Vector3.ZERO, K.IRON, Vector3.ZERO, 0.0)
 	for e in [-1.0, 1.0]:
 		s.rod(Vector3(0, e * (high / 2.0 - 0.18), 0), Vector3(0, e * (high / 2.0 - 0.18), 0.38), 0.022, K.IRON, 6)
 		s.box(Vector3(0.02, high - 0.08, 0.42), Vector3(e * 0.056, 0, 0.62), K.paint(col.darkened(0.72), 0.5, 0.0, 0.5 if not t.night else 0.03), Vector3.ZERO, 0.0)
@@ -163,9 +164,9 @@ static func street(t: VetPortTown, lots: Array, until: float) -> void:
 	b.inside.box(Vector3(1.5, 0.012, 0.64), Vector3(0.0, 0.008, 0.0), K.paint("7a3a30", 0.95), Vector3.ZERO, 0.0)
 	b.inside.box(Vector3(1.3, 0.006, 0.46), Vector3(0.0, 0.02, 0.0), K.paint("9a8a5a", 0.95), Vector3.ZERO, 0.0)
 	for k in 8:
-		VetPortShops.item(b.inside, ["pawn", "part", "droid", "tea"][k % 4], Vector3(-0.54 + (k % 4) * 0.36, 0.024, 0.15 if k < 4 else -0.15), t.rng)
+		VetPortShops.item(b.inside, ["pawn", "part", "droid", "tea"][k % 4], Vector3(-0.6 + (k % 4) * 0.34, 0.024, 0.15 if k < 4 else -0.15), t.rng)
 	b.inside.pop(was)
-	K.crate(b.inside, K.put(Vector3(-5.42, PAVE, -86.02), 62.0), Vector3(0.42, 0.38, 0.4), K.WOOD)
+	K.crate(b.inside, K.put(Vector3(-5.42, PAVE, -86.1), 62.0), Vector3(0.42, 0.38, 0.4), K.WOOD)
 	t.solids.append([Vector3(-5.2, 1, -84.95), Vector3(0.66, 2, 1.5), 0.0])
 	# drums, crates, what is waiting to be fetched
 	for e in [["barrel_rust", -5.42, -47.15, 20.0, 1.0], ["barrel_grey", -5.4, -47.9, 75.0, 1.0], ["crate_orange", -5.4, -48.95, 88.0, 1.0], ["cooler", 5.4, -91.35, -90.0, 1.0], ["barrel_grey", -5.42, -98.5, 10.0, 1.0], ["crate_orange", 5.4, -56.75, 84.0, 0.8],
@@ -186,6 +187,8 @@ static func street(t: VetPortTown, lots: Array, until: float) -> void:
 			pl.solid.cable([x0 + Vector3(0, k * 0.1, k * 0.12), x1 + Vector3(0, k * 0.13, -k * 0.1)], 0.014 + 0.004 * k, K.BLACK, 0.3 + 0.16 * k, 4)
 		for q: Vector3 in [x0, x1]:
 			pl.solid.box(Vector3(0.5, 0.5, 0.4), q + Vector3(signf(q.x) * 0.26, 0.12, 0), K.IRON)
+			for z in [-0.12, 0.12]:
+				pl.solid.rod(Vector3(q.x + signf(q.x) * 0.1, 4.2, q.z + z), Vector3(q.x + signf(q.x) * 0.1, q.y, q.z + z), 0.03, K.IRON, 6)
 
 
 ## Warm air out of a drain: thin, slow, gone at head height.

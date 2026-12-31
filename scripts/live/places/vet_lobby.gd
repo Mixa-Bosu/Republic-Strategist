@@ -16,6 +16,8 @@ const KIT := preload("res://scripts/veteran/vet_lobby_kit.gd")
 const STREET := preload("res://scripts/veteran/vet_lobby_street.gd")
 const THINGS := preload("res://scripts/veteran/vet_lobby_things.gd")
 const LEAF_SECS := 1.15
+const SEES := 2400.0             # how far you see from in here: the night stands that far out
+const BY_ELBOW := ["bench", "bench2", "planter_l", "planter_r", "planter_m", "planter_n", "desk", "crates", "gonk", "astromech", "holo"]
 
 var state := "evening"
 var solids := VetDashSolids.new()
@@ -28,6 +30,7 @@ var trolley_cover: VetDashCover
 var hung: Array = []                 # lamps that flicker: [lamp, its light, how badly]
 var red: OmniLight3D
 var mouse: Node3D                    # the droid that does its rounds, in the evening
+var _steps: Array[Rect2] = []         # what is left of the low wall: you step on it
 var _lift_u := 0.0
 var _lift_to := 0.0
 var _t := 0.0
@@ -40,7 +43,7 @@ func build(a: Array) -> void:
 	_sky(night)
 	front = VetFront.build(self, {"evening": "evening", "night": "broken", "dash": "night"}[state], false)
 	lift = KIT.room(self, night)
-	KIT.car(self)
+	KIT.car(self, night)
 	KIT.chain(self, night)
 	_things(night)
 	street = STREET.build(self, rng, night)
@@ -50,6 +53,7 @@ func build(a: Array) -> void:
 		_street_things()
 	_solid(night)
 	floor_at = func(p: Vector2) -> float: return ground(p.x, p.y)
+	tread_at = func(p: Vector2) -> float: return tread(p.x, p.y)
 	_marks()
 	_cams()
 	if not night:
@@ -75,6 +79,15 @@ func ground(x: float, z: float) -> float:
 	return KIT.STREET_Y
 
 
+## The same for a boot whose ball is there: on the steps, the one it comes down
+## on. Toes that would go into the next one are up on it already.
+func tread(x: float, z: float) -> float:
+	for r in _steps:
+		if r.has_point(Vector2(x, z)):
+			return KIT.STREET_Y + 0.25
+	return maxf(VetFront.step_at(z - 0.06), KIT.STREET_Y) if z > VetFront.LANDING and absf(x) < VetFront.WIDE / 2.0 - 0.3 else ground(x, z)
+
+
 func _sky(night: bool) -> void:
 	VetKit.night(self, env, KIT.STREET_Y - 0.02, Color("1a2b4c") if night else Color("22406c"))
 	env.fog_enabled = true
@@ -97,6 +110,7 @@ func _sky(night: bool) -> void:
 # ================================================================ what is in it
 
 func _things(night: bool) -> void:
+	var pillars := []
 	for i in 4:
 		var p: Vector3 = KIT.PILLARS[i]
 		if state == "dash":
@@ -110,7 +124,7 @@ func _things(night: bool) -> void:
 			var s := 0
 			if night:
 				s = [1, 0, 0, 2][i]
-			KIT.pillar(self, p, s, i + 1, not night)
+			pillars.append(KIT.pillar(self, p, s, i + 1, not night))
 			if s == 2:
 				KIT.rubble(self, p, 1.7, 46, i + 3)
 			elif s == 1:
@@ -140,7 +154,7 @@ func _things(night: bool) -> void:
 	KIT.letterboxes(self, Vector3(-6.45, 0, -14.2), 90.0)
 	_house_things(night)
 	# The cleaner's trolley: by the letterboxes; at night where somebody left it.
-	var at := {"evening": Vector3(-5.6, 0, -8.6), "dash": Vector3(-1.75, 0, -8.9), "night": Vector3(-1.95, 0, -16.35)}[state] as Vector3
+	var at := {"evening": Vector3(-5.6, 0, -8.6), "dash": Vector3(-1.75, 0, -8.9), "night": Vector3(-1.95, 0, -16.29)}[state] as Vector3
 	trolley = KIT.trolley(self, at, 90.0 if state == "evening" else 0.0)
 	if state != "evening":
 		(trolley.tins[-1] as Node3D).visible = false      # (the mop: in the pilot's run it would stand before his face)
@@ -155,7 +169,19 @@ func _things(night: bool) -> void:
 			KIT.glass_on(self, Vector2(-4.0, 0.2), Vector2(4.0, 2.0), 0.0, 60, 4, 0.8)
 			for e in [[Vector3(-3, 1.55, -3.0), Vector3(0, 0, 1)], [Vector3(-5.7, 3.02, -18.0), Vector3(0, 0, 1)], [Vector3(-1.0, 0.0, -11.5), Vector3(0, 1, 0)], [Vector3(1.6, 0.0, -9.4), Vector3(0, 1, 0)],
 					[Vector3(3.0, 0.6, -7.8), Vector3(0, 0, 1)], [Vector3(-1.2, 0.0, -14.6), Vector3(0, 1, 0)], [Vector3(2.5, 1.9, -18.0), Vector3(0, 0, 1)], [Vector3(-3.0, 2.5, -7.8), Vector3(0, 0, 1)]]:
-				KIT.scorch(self, e[0], e[1], rng.randf_range(0.5, 0.95))
+				var m := KIT.scorch(self, e[0], e[1], rng.randf_range(0.5, 0.95))
+				for n: Node3D in pillars:
+					if Vector2(n.position.x - e[0].x, n.position.z - e[0].z).length() < 0.6:
+						_lay_on(m, n)
+
+
+## A mark on what is left of a pillar, not on the air where the rest of it was.
+func _lay_on(m: MeshInstance3D, n: Node3D) -> void:
+	var lay := func() -> void: m.mesh = VetDashFx._skin_of(n, m.global_transform, false)
+	if is_node_ready():
+		lay.call()
+	else:
+		ready.connect(lay, CONNECT_ONE_SHOT)
 
 
 func _house_things(night: bool) -> void:
@@ -189,12 +215,12 @@ func _street_things() -> void:
 		VetKit.box(end, Vector3(0.62, 1.2, 0.34), Vector3(0, 0.6, 0), KIT.paint("dark"))
 		VetKit.box(end, Vector3(0.72, 0.08, 0.44), Vector3(0, 1.22, 0), KIT.paint("kerb"))
 		VetKit.weld(end)
-	var k := VetDashCover.new().setup("cart", "cart", Vector3(-5.9, y, 9.6), Vector3(1.82, 1.8, 1.0), 74.0, 1, true)
+	var k := VetDashCover.new().setup("cart", "cart", Vector3(-5.9, y, 9.6), Vector3(1.82, 1.8, 1.0), 254.0, 1, true)      # (its handle to the street: he sits against the other side)
 	var b := VetDashCover.new().setup("skip", "skip", Vector3(-9.3, y, 5.35), Vector3(2.3, 1.2, 1.06), 0.0, 999, true)
 	b.margin = 0.3
 	b.states.assign([STREET.skip(self, b.at)])
 	covers.append(b)
-	k.states.assign([STREET.cart(self, k.at, 74.0), STREET.cart_broken(self, k.at, 74.0)])
+	k.states.assign([STREET.cart(self, k.at, 254.0), STREET.cart_broken(self, k.at, 254.0)])
 	covers.append(k)
 	# The corner he comes round.
 	var corner := KIT._node(self, "Corner", Vector3(-28.4, y, 4.3))
@@ -264,20 +290,30 @@ func _solid(night: bool) -> void:
 	solids.add(Vector3(5.0, 0.4, -5.9), Vector3(1.66, 1.0, 1.0), 0.0, "planter_r")
 	solids.add(Vector3(-0.4, 0.35, -17.35), Vector3(1.16, 0.7, 0.8), 0.0, "planter_m")
 	solids.add(Vector3(-5.6, 0.35, -16.9), Vector3(1.16, 0.7, 0.96), 0.0, "planter_n")
-	solids.add(Vector3(5.1, 0.57, -13.4), Vector3(1.2, 1.14, 3.1), 0.0, "desk")
+	solids.add(Vector3(5.04, 0.57, -13.4), Vector3(1.32, 1.14, 3.1), 0.0, "desk")
 	solids.add(Vector3(6.0, 0.5, -13.0), Vector3(0.6, 1.0, 0.7), 0.0, "desk")
+	solids.add(Vector3(5.65, 0.5, -14.63), Vector3(0.56, 1.0, 0.52), 0.0, "desk")
 	solids.add(Vector3(-6.4, 1.3, -14.2), Vector3(0.36, 1.4, 2.5), 0.0, "boxes")
 	solids.add(Vector3(6.1, 1.0, -3.0), Vector3(0.8, 2.0, 1.1), 0.0, "drinks")
 	solids.add(Vector3(6.24, 1.0, -10.55), Vector3(0.52, 2.0, 2.14), 0.0, "lockers")
 	solids.add(Vector3(-4.05, 0.6, -17.8), Vector3(0.7, 1.2, 0.4), 0.0, "holo")
 	for e in THINGS.boxes_of():
 		solids.add(e[0], e[1], 0.0, e[2])
+	if not night:
+		# (whoever walks by has his elbows out under a cloak: he goes round them that much wider)
+		for b in solids.list:
+			if b.tag in BY_ELBOW or b.tag.begins_with("pillar"):
+				b.half += Vector3(0.12, 0.0, 0.12)
 	var tp: Vector3 = (trolley.node as Node3D).position
 	solids.add(tp + Vector3(0, 0.56, 0), Vector3(0.78, 1.12, 1.06), 0.0 if state != "evening" else 90.0, "trolley")
 	if night:
 		_street_solids()
 	else:
 		walls.append([Vector2(0, 1), -0.35])          # you came in, and you're not going out again
+	# (one walks clear of what is on the walls at one's feet, and of the cable)
+	for s in [-1.0, 1.0]:
+		solids.add(Vector3(s * (w - 0.08), 0.5, -9.0), Vector3(0.16, 1, 18.0), 0.0, "side", true, false)
+	solids.add(Vector3(-6.3, 0.5, -4.05), Vector3(0.4, 1, 0.35), 0.0, "cable", true, false)
 	solids.plan(boxes)
 
 
@@ -285,8 +321,8 @@ func _street_solids() -> void:
 	var y: float = KIT.STREET_Y
 	solids.add(Vector3(-10.0, y - 0.2, 10.5), Vector3(52.0, 0.4, 16.0), 0.0, "floor", false)
 	solids.add(Vector3(-10.0, 5.0, STREET.FAR_Z + 1.0), Vector3(54.0, 14.0, 2.0), 0.0, "far_houses", true, false)
-	solids.add(Vector3(-21.0, 2.0, 1.6), Vector3(29.0, 6.0, 2.8), 0.0, "near_houses")
-	solids.add(Vector3(11.4, 2.0, 1.6), Vector3(9.4, 6.0, 2.8), 0.0, "near_houses")
+	solids.add(Vector3(-21.0, 2.0, 1.71), Vector3(29.0, 6.0, 3.02), 0.0, "near_houses")
+	solids.add(Vector3(11.4, 2.0, 1.71), Vector3(9.4, 6.0, 3.02), 0.0, "near_houses")
 	walls.append([Vector2(-1, 0), 32.6])
 	walls.append([Vector2(1, 0), 9.6])
 	walls.append([Vector2(0, 1), 14.4])
@@ -296,13 +332,15 @@ func _street_solids() -> void:
 			solids.add(c.at + Vector3(0, size.y / 2.0, 0), size, rad_to_deg(c.yaw), c.id)
 	for z in [6.72, 11.32]:
 		solids.add(Vector3(-11.4, y + 0.6, z), Vector3(0.62, 1.24, 0.34), 0.0, "wallend")
+	solids.add(Vector3(-10.76, y + 0.28, 5.33), Vector3(0.5, 0.56, 0.8), 0.0, "bags")
 	solids.add(Vector3(6.0, y + 0.55, 12.6), Vector3(3.6, 1.1, 2.6), 178.0, "parked")
 	solids.add(Vector3(-31.8, y + 0.5, 12.7), Vector3(3.3, 1.0, 2.2), 3.0, "parked")
-	for e in [[-26.5, 6.7], [-8.4, 6.7], [7.4, 6.7]]:
+	for e in [[-26.5, 6.7], [-8.4, 6.7], [7.4, 6.7], [-31.5, 14.2], [-15.5, 14.2], [2.5, 14.2]]:
 		solids.add(Vector3(e[0], y + 1.3, e[1]), Vector3(0.2, 2.6, 0.2), 0.0, "post", true, false)
 
 
-## Something came down: what you walk round is less than it was.
+## Something came down: what you walk round is less than it was. What is left of
+## the low wall you step over, with your boots on top of it.
 func fell(tag: String) -> void:
 	var was: Array = solids.list.filter(func(b): return b.tag == tag)
 	solids.drop(tag)
@@ -310,7 +348,9 @@ func fell(tag: String) -> void:
 		var b: VetDashSolids.Box = was[0]
 		var foot := b.xf.origin.y - b.half.y
 		var tall := 0.75 if tag.begins_with("pillar") else 0.34
-		solids.add(Vector3(b.xf.origin.x, foot + tall / 2.0, b.xf.origin.z), Vector3(b.half.x * 1.9, tall, b.half.z * 1.9), rad_to_deg(b.xf.basis.get_euler().y), tag + "_stump", tag.begins_with("pillar") or tag.begins_with("speeder"))
+		solids.add(Vector3(b.xf.origin.x, foot + tall / 2.0, b.xf.origin.z), Vector3(b.half.x * 1.9, tall, b.half.z * 1.9), rad_to_deg(b.xf.basis.get_euler().y), tag + "_stump", not tag.begins_with("wall"))
+		if tag.begins_with("wall"):
+			_steps.append(Rect2(b.xf.origin.x - 0.36, b.xf.origin.z - 0.78, 0.72, 1.56))
 	solids.plan(boxes)
 
 
@@ -400,8 +440,27 @@ func _cams() -> void:
 
 # ================================================================ its own life
 
+var _eye: Camera3D
+var _eye_far := 0.0
+
+## Whoever looks out of the front sees the sky over the street.
+func _see_far() -> void:
+	var c := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if c == null or c.far >= SEES:
+		return
+	_eye = c
+	_eye_far = c.far
+	c.far = SEES
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_eye) and _eye_far > 0.0:
+		_eye.far = _eye_far
+
+
 func tick(delta: float) -> void:
 	super(delta)
+	_see_far()
 	_t += delta
 	if _lift_u != _lift_to:
 		_lift_u = move_toward(_lift_u, _lift_to, delta / LEAF_SECS)

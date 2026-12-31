@@ -19,6 +19,9 @@ uniform float thread = 0.62;         // how much of the weave shows
 uniform bool lining = true;          // darker inside (the sheet, not the collar)
 uniform bool hangs = true;           // laid through the net (the sheet), or an ordinary mesh (the collar)
 uniform vec2 metres = vec2(2.24, 2.127);   // of cloth to the whole picture
+uniform bool holes = true;           // the burns in it go right through; or they're only black
+uniform float slack = 0.0;           // how much further off his arms and legs it lies
+uniform float lifts = 0.0;           // the plates on his shoulders lift it right up to his neck too (1)
 
 void vertex() {
 	if (hangs) {
@@ -62,7 +65,7 @@ void vertex() {
 			vec3 ab = to.xyz - a.xyz;
 			float t = clamp(dot(at - a.xyz, ab) / dot(ab, ab), 0.0, 1.0);
 			vec3 off = at - a.xyz - ab * t;
-			float wide = mix(a.w, to.w, (j == 0 || j == 3) ? min(t * 1.6, 1.0) : t) + 0.004;
+			float wide = mix(a.w, to.w, (j == 0 || j == 3) ? min(t * 1.6, 1.0) : t) + 0.004 + slack;
 			float in_by = wide - length(off);
 			if (in_by > -0.012) {            // (it comes away from him in a soft bend)
 				vec3 home = j < 6 ? rod_top[j] * cos(phi) + rod_in[j] * sin(phi) : (flat_at.y < 0.0 ? rod_top[j] : rod_in[j]);
@@ -79,7 +82,7 @@ void vertex() {
 		vec3 off = at - bell.xyz;
 		float in_by = bell.w - length(off);
 		if (in_by > -0.02) {
-			float so = smoothstep(0.42, 0.34, abs(flat_at.x)) * smoothstep(0.40, 0.30, abs(flat_at.y)) * loose;
+			float so = smoothstep(0.42, 0.34, abs(flat_at.x)) * smoothstep(0.40, 0.30, abs(flat_at.y)) * max(loose, lifts * smoothstep(0.06, 0.12, abs(flat_at.x)));
 			float on = min((in_by + 0.02) / 0.04, 1.0);
 			off = normalize(off);
 			at += off * (on < 1.0 ? 0.02 * on * on : in_by) * so;
@@ -96,6 +99,10 @@ void vertex() {
 /// and the weave (6 cm of it: bumps, and its shade in the alpha).
 void fragment() {
 	vec4 c = texture(paint, UV);
+	if (!holes) {
+		float burnt = 1.0 - smoothstep(0.64, 0.72, c.b / max(c.g, 0.0001));     // (scorched yellow round them, and in them)
+		c = vec4(mix(c.rgb, vec3(0.004, 0.0035, 0.003), burnt * (1.0 - c.a)), max(c.a, burnt));
+	}
 	vec4 w = texture(weave, UV * metres / 0.05);
 	c.rgb *= mix(1.0, w.a * 1.56, thread);
 	vec3 n = texture(bumps, UV).xyz * 2.0 - 1.0;

@@ -42,7 +42,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		run.call(delta)
 	for i in range(get_index() + 1, get_parent().get_child_count()):
 		var c := get_parent().get_child(i)
-		if c is SkeletonModifier3D and not c is VetPortAfter and not c is VetFolk.Face:
+		if c is SkeletonModifier3D and not c is VetPortAfter and not c is VetFolk.Face and not (c is VetLiftMan and (c as VetLiftMan).has_him()):
 			# (somebody has given him another one since: that goes before this)
 			in_order.call_deferred(get_skeleton())
 			return
@@ -71,15 +71,19 @@ static func turn(rig: TrooperRig, key: String, forward: float, round_ := 0.0, ov
 
 
 ## Up a kerb, down it, or on a ramp: his boots each on the ground that is under
-## it. lift: [0.0, 0.0], how high each is now (he keeps it). ground: how high it
-## is at a place (world).
+## it, and there before its toes are. lift: [0.0, 0.0], how high each is now (he
+## keeps it, and where they were). ground: how high it is at a place (world).
 static func treads(rig: TrooperRig, lift: Array, ground: Callable, delta: float) -> void:
 	var y := rig.global_position.y
 	var on := rig.global_basis.z.normalized()
 	for i in 2:
 		var s := "l" if i == 0 else "r"
 		var a := rig.bone_pos(s + "_foot")
-		var up := maxf(maxf(ground.call(a), ground.call(a + on * 0.17)), ground.call(a - on * 0.08)) - y
+		if lift.size() < 4:
+			lift.append(a)
+		var soon: Vector3 = ((a - (lift[2 + i] as Vector3)) * Vector3(1, 0, 1) / maxf(delta, 0.001)).limit_length(3.0) * 0.08
+		lift[2 + i] = a
+		var up := maxf(maxf(ground.call(a), ground.call(a + on * 0.11 + soon)), ground.call(a - on * 0.08)) - y
 		lift[i] = lerpf(lift[i], maxf(0.0, up), 1.0 - exp(-16.0 * delta))
 		if lift[i] > 0.002:
 			rig.put_foot(s, a + Vector3(0, lift[i], 0))
@@ -96,6 +100,39 @@ static func hand(rig: TrooperRig, s: String, at: Vector3, fingers: Vector3, palm
 	rig.lay_hand(s, to[0], to[1], to[2], to[4], grip, -1.0, w)
 
 
+## His hips a little that way (world), and all of him with them.
+static func hips(rig: TrooperRig, by: Vector3) -> void:
+	var sk := rig.skeleton()
+	var hip: int = rig._bone.pelvis
+	var up := sk.get_bone_parent(hip)
+	var to := sk.get_bone_global_pose(hip).origin + sk.global_transform.affine_inverse().basis * by
+	sk.set_bone_pose_position(hip, sk.get_bone_global_pose(up).affine_inverse() * to if up != -1 else to)
+
+
+## Bends him over, and brings that shoulder ahead, just so far that his hand gets
+## to a place; back come the degrees. (Put his feet back where they were, and
+## then the hand on it.)
+static func reach_over(rig: TrooperRig, s: String, to: Vector3, w: float, most := 34.0) -> float:
+	if w <= 0.001:
+		return 0.0
+	var side := 1.0 if s == "r" else -1.0
+	var bend := func(d: float) -> void:
+		turn(rig, "pelvis", d * 0.35, side * d * 0.12)
+		turn(rig, "spine", d * 0.35, side * d * 0.22)
+		turn(rig, "chest", d * 0.30, side * d * 0.26)
+	var arm := rig.bone_pos(s + "_upper").distance_to(rig.bone_pos(s + "_fore")) + rig.bone_pos(s + "_fore").distance_to(rig.bone_pos(s + "_hand")) + WRIST.PALM * 0.8
+	var all := 0.0
+	for pass_i in 4:
+		var short := rig.bone_pos(s + "_upper").distance_to(to) - arm * 0.97
+		if short <= 0.0 or all >= most:
+			break
+		var more := minf(short / 0.0062, most - all)
+		all += more
+		bend.call(more)
+	bend.call((w - 1.0) * all)
+	return all * w
+
+
 ## The same for a hand that has a long way to go (from his side to something
 ## over his shoulder): it goes there through the air, his arm bent for every
 ## place on the way. Between two such poses alone an arm may take the other way
@@ -104,6 +141,59 @@ static func hand_there(rig: TrooperRig, s: String, at: Vector3, fingers: Vector3
 	if w <= 0.001:
 		return
 	hand(rig, s, rig.palm_point(s).lerp(at, w), fingers, palm, elbow, grip, smoothstep(0.0, 0.45, w))
+
+
+## Somebody who sits at a table: his hands lie on it where his clip has them in
+## his lap, and when he talks they move over it, not through it. mid: the
+## middle of its top (world).
+static func at_table(rig: TrooperRig, mid: Vector3) -> void:
+	on(rig, func(_delta: float) -> void:
+		var me := rig.global_basis.orthonormalized()
+		for s: String in ["l", "r"]:
+			var side := 1.0 if s == "l" else -1.0
+			var palm := rig.palm_point(s)
+			var over := palm.y - mid.y
+			var low := smoothstep(0.16, 0.0, over)
+			if low <= 0.001:
+				continue
+			var lies := _lies(rig, s)
+			var by := me.inverse() * (palm - mid)
+			by.z = lerpf(by.z, maxf(by.z, -0.27), low)
+			by.x = lerpf(by.x, side * clampf(by.x * side, 0.11, 0.18), low)
+			by.y = 0.028 + 0.5 * (over + sqrt(over * over + 0.0016))
+			var fingers := (lies[0] as Vector3).slerp((me * Vector3(-side * 0.35, 0.1, 1.0)).normalized(), low)
+			var flat := (lies[1] as Vector3).slerp((me * Vector3(-side * 0.12, -1.0, 0.0)).normalized(), low)
+			hand(rig, s, mid + me * by, fingers, flat, Vector3(side * 0.95, -0.25, -0.2), 0.12, smoothstep(0.0, 0.35, low)))
+
+
+## Somebody who sits in a wide skirt: where her clip has her hands on her thighs
+## they lie in her lap, on the cloth, not in it. high: the top of that over her
+## hips.
+static func on_lap(rig: TrooperRig, high: float) -> void:
+	on(rig, func(_delta: float) -> void:
+		var me := rig.global_basis.orthonormalized()
+		var hips_ := rig.bone_pos("pelvis")
+		for s: String in ["l", "r"]:
+			var side := 1.0 if s == "l" else -1.0
+			var palm := rig.palm_point(s)
+			var there := hips_ + me * Vector3(side * 0.10, high + 0.014, 0.235) * rig.size()
+			var low := smoothstep(0.17, 0.01, palm.y - there.y)
+			if low <= 0.001:
+				continue
+			var lies := _lies(rig, s)
+			var fingers := (lies[0] as Vector3).slerp((me * Vector3(-side * 0.75, 0.05, 0.8)).normalized(), low)
+			var flat := (lies[1] as Vector3).slerp((me * Vector3(side * 0.05, -1.0, 0.03)).normalized(), low)
+			hand(rig, s, palm.lerp(there, low), fingers, flat, Vector3(side * 0.7, -0.75, -0.3), 0.2, smoothstep(0.0, 0.35, low)))
+
+
+## How a hand of his lies now: the way of its fingers and the way of its palm.
+static func _lies(rig: TrooperRig, s: String) -> Array:
+	var sk := rig.skeleton()
+	var at_ := func(b: int) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(b).origin
+	var k: Vector3 = (at_.call(rig._fingers[s + "_index"]) - at_.call(rig._fingers[s + "_pinky"])).normalized()
+	var f: Vector3 = at_.call(rig._fingers[s + "_mid1"]) - rig.bone_pos(s + "_hand")
+	f = (f - k * f.dot(k)).normalized()
+	return [f, f.cross(k) * (-1.0 if s == "r" else 1.0)]
 
 
 ## Somebody in a thick coat, whose arms were made for somebody without one: they

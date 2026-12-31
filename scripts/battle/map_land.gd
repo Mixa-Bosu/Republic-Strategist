@@ -474,7 +474,7 @@ static func crystal_mesh(n: int) -> ArrayMesh:
 		var tip := at + tilt * Vector3(r * (shade - 0.5) * 0.9, h, 0)
 		for i in sides:
 			var j := (i + 1) % sides
-			var quad := [[lo[i], 0.0], [hi[i], 0.75], [lo[j], 0.0], [lo[j], 0.0], [hi[i], 0.75], [hi[j], 0.75], [hi[i], 0.75], [tip, 1.0], [hi[j], 0.75]]
+			var quad := [[lo[i], 0.0], [lo[j], 0.0], [hi[i], 0.75], [lo[j], 0.0], [hi[j], 0.75], [hi[i], 0.75], [hi[i], 0.75], [hi[j], 0.75], [tip, 1.0]]
 			for q in quad:
 				st.set_color(Color(q[1], shade, 0))
 				st.add_vertex(q[0])

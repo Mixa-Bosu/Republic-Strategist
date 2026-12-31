@@ -37,6 +37,7 @@ const BRAKE := 11.0
 const ROLL_ACCEL := 12.0            # (a droideka's wheel)
 const ROLL_BRAKE := 9.0
 const BODY := 0.30                  # half his width
+const WIDE := 0.64                  # ... and a B2's, with an elbow out on either side
 const STEP_OUT := 1.02              # how far to the side he steps to clear a wall
 const LOW_TURN := 0.98              # how far he sits turned from a crate (radians)
 const LEAN := 0.62                  # and how far he shows himself when he is the one shot at
@@ -54,6 +55,7 @@ var moves := false                  # it has a skeleton and clips at all
 var done := false                   # he is down
 var hunkered := false
 var held := false                   # in the middle of a move that nothing may cut short
+var lets_by := 0.0                  # so long he waits before his next run: somebody is in his way
 var waits := false                  # the thing he is behind is about to be blown up: he stays down until it is
 var busy_hands := false             # down on a knee with something to do
 var eyes_on = null                  # what he is busy with and looks at (world space), whoever is out there
@@ -131,6 +133,9 @@ func setup(of: BattleView, unit: Dictionary, v: Dictionary) -> void:
 			gaze = Gaze.new(self)
 			# (a droid kneels in a man's clip: its foot behind it needs the ground on the flat as well)
 			rig.body.under = view.underfoot if boots and (view.uneven() or not clone) else Callable()
+			if clone and view.prism != null:
+				# (what he kneels on: the plate over his knee, and the tip of his boot)
+				rig.body.pad = Vector2(0.05 if LiveLooks.is_general((rig as TrooperRig).outfit) else 0.11, 0.046)
 
 
 # ================================================================ where to stand
@@ -154,7 +159,7 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 	if view.rules != null and view.trenches() != null and view.trenches().has(cell):
 		return _dug_in(cell, near, foes, out)
 	if view.rules == null or b2 and not clone:
-		out.pos = view.fit(at, at)
+		out.pos = _elbow_room(at)
 		if near == Vector2.ZERO:
 			out.yaw = _open_yaw(cell, float(out.yaw))
 		return out
@@ -169,7 +174,7 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 	var top := 0.0
 	for d: Vector2i in DIRS4:
 		var k: int = view.rules.cover_at(cell + d)
-		if k <= 0:
+		if k <= 0 or view.prism != null and not view.prism.stands_by(cell, d, clone):
 			continue
 		var score := 0.0
 		for f in foes:
@@ -195,8 +200,12 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 	var room := (0.34 if tall else 0.50) if moves else BODY
 	if tall and moves and not clone:                             # (its shoulder, and the elbow of the arm that has the gun)
 		room = 0.46
+	if tall and clone and _made().get("small", false) and view.prism != null:      # (the elbow behind his pistol)
+		room = 0.40
 	if clone and not tall and _made().get("across", false):      # (a long gun lies between him and it)
 		room = 0.64 if _made().has("reach") else 0.57
+	elif not clone and not tall and moves and view.prism != null:      # (so does a droid's)
+		room = 0.62
 	out.pos = view.fit(at, at + Vector3(d2.x, 0.0, d2.y) * clampf(gap - room, -0.3, 0.8))
 	var wall_yaw := atan2(d2.x, d2.y)
 	if out.wall:
@@ -230,6 +239,16 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 		out.turned = turned
 		out.yaw = wall_yaw + turned * LOW_TURN
 	return out
+
+
+## The middle of a tile, or a little off it where a wall is so close that a B2
+## has an elbow in it.
+func _elbow_room(at: Vector3) -> Vector3:
+	if view.prism != null and view.solid.touches(at, WIDE - 0.09):
+		var p := view.fit(at, at, WIDE - 0.09)
+		if not view.solid.touches(p, WIDE - 0.09):
+			return p
+	return view.fit(at, at)
 
 
 ## Down in a trench: up against the wall the danger is behind, his gun over the
@@ -354,6 +373,12 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	var st := plan_stance(end, atan2(way.x, way.y) if way != Vector2.ZERO else INF)
 	if going_on:
 		st = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": view.fit(view.cell_pos(end), view.cell_pos(end)), "yaw": float(st.yaw), "wall": false}
+	# (a doorway is too narrow to swing round in: he comes in through the middle
+	# and leans back against the side of it then)
+	var leans := {}
+	if view.prism != null and end.y == VetLanding.DOOR.y and clone and st.kind == HIGH:
+		leans = st
+		st = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": view.fit(view.cell_pos(end), view.cell_pos(end)), "yaw": float(st.yaw), "wall": false}
 	var pts := _straighten(from, path, st.pos)
 	var curve := _round_off(pts)
 	var length := curve.get_baked_length()
@@ -367,9 +392,12 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 		top = STROLL
 	var job := {"do": "run", "curve": curve, "len": length, "top": top, "s": 0.0, "stance": st, "going_on": going_on,
 		"clip": _bare("hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if strolls or b2 and not ball else ("sprint_forward" if dash and clone and pace > 0.95 else _runs())))),
-		"wall": clone and st.kind == HIGH and length > 1.6, "ball": ball, "curl": 0.0}
+		"wall": clone and st.kind == HIGH and length > 1.6, "leans": leans, "ball": ball, "curl": 0.0}
 	if clone and _made().get("across", false) and stance.kind == LOW and Guns.stance_of(_clip) == "low":
 		job.curl = _gets_up() * 0.8    # (up with it first, and then he goes)
+	if lets_by > 0.0 and not ball:
+		job.curl = float(job.curl) + lets_by
+	lets_by = 0.0
 	if ball:
 		# It curls up first, unless it is rolling already or nobody sees it yet,
 		# and the wheel comes to rest the way it opens from: whole turns.
@@ -402,13 +430,13 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	job.ends = delay + time
 	job.frame = Engine.get_process_frames()
 	_planned = job
-	_plan = st.pos
+	_plan = st.pos if leans.is_empty() else leans.pos
 	if delay > 0.0:
 		view.after(delay, func(): _begin(job))
 	else:
 		_begin(job)
 	view.after(delay + 0.1, func(): view.stir(u, 0.55, minf(time, 3.0)))
-	return time + (0.12 if going_on else (DroidekaRig.OPEN + 0.05 if ball else 0.3))
+	return time + (0.12 if going_on else (DroidekaRig.OPEN + 0.05 if ball else 0.3)) + (0.0 if leans.is_empty() else LEANS)
 
 
 ## How fast he runs (metres a second).
@@ -461,8 +489,13 @@ func runs_through(ready := 0.0) -> float:
 	return was - float(_planned.time) + 0.12
 
 
+const LEANS := 0.55                 # seconds from the middle of a doorway back against its side
 ## How far short of the end of a run he starts to come to a stand (metres).
 const SETTLE := 0.8
+## Metres he still goes in the clip that turns his back to a wall, at so many
+## seconds of it.
+const TO_WALL := [Vector2(1.1, 0.12), Vector2(0.78, 0.25), Vector2(0.68, 0.33), Vector2(0.55, 0.43), Vector2(0.45, 0.53), Vector2(0.38, 0.6), Vector2(0.3, 0.67),
+	Vector2(0.235, 0.73), Vector2(0.17, 0.8), Vector2(0.115, 0.87), Vector2(0.08, 0.93), Vector2(0.045, 1.0), Vector2(0.018, 1.07), Vector2(0.0, 1.13)]
 
 ## How fast he goes `s` metres into a run.
 func _pace(job: Dictionary, s: float) -> float:
@@ -482,7 +515,11 @@ func _own_pace(job: Dictionary, s: float) -> float:
 		# (from a stand and to a stand: nobody is at a run from one frame to the next)
 		return maxf(0.3, minf(float(job.top), minf(sqrt(0.09 + 2.0 * ACCEL * s), sqrt(0.09 + 2.0 * BRAKE * left))))
 	var arrive := 1.6 if job.wall else 0.9
-	return maxf(0.8, minf(float(job.top), minf(sqrt(0.8 + 2.0 * ACCEL * s), sqrt(arrive * arrive + 2.0 * BRAKE * left))))
+	var brake := BRAKE
+	if job.wall and view.prism != null:      # (indoors he is round before he gets to it, and no leg swings into it)
+		arrive = 0.4
+		brake = 6.0
+	return maxf(0.8, minf(float(job.top), minf(sqrt(0.8 + 2.0 * ACCEL * s), sqrt(arrive * arrive + 2.0 * brake * left))))
 
 
 ## Get a man in his sights: up over his cover, or out past the side of it.
@@ -726,7 +763,8 @@ func fire_spots(at: Dictionary) -> Array:
 		var o: Vector2i = line.from - u.cell
 		var ahead := Vector3.ZERO
 		for d in DIRS4:
-			if view.rules.cover_at(u.cell + d) >= FULL and Vector2(d).dot(way) > 0.3 and d.x * o.x + d.y * o.y == 0:
+			if view.rules.cover_at(u.cell + d) >= FULL and Vector2(d).dot(way) > 0.3 and d.x * o.x + d.y * o.y == 0 \
+					and (view.prism == null or view.prism.stands_by(u.cell, d)):
 				ahead = Vector3(d.x, 0.0, d.y) * minf(0.3, maxf(0.0, view.cover_gap(u.cell, d) - 0.4))
 				break
 		for reach in [STEP_OUT, 1.25, 1.45, 1.65]:
@@ -778,6 +816,10 @@ func _standing(spots: Array) -> Array:
 		spots[i].y = view.ground_height(spots[i].x, spots[i].z)
 	var level: float = view.cell_pos(u.cell).y
 	var out := spots.filter(func(p): return absf(p.y - level) < 0.6 and view.has_room(p, u))
+	if view.prism != null:
+		# (first those where he has no shoulder in a wall)
+		var wide := func(p): return not view.solid.touches(p, _wide() - 0.1, 0.95, 1.5)
+		out = out.filter(wide) + out.filter(func(p): return not wide.call(p))
 	return out if not out.is_empty() else [view.fit(view.cell_pos(u.cell), spots[0])]
 
 
@@ -1630,6 +1672,15 @@ func busy() -> bool:
 	return not _job.is_empty()
 
 
+## How long until he is where he was last sent (0: he is there).
+func arrives_in() -> float:
+	if _planned.is_empty() or done:
+		return 0.0
+	if not _planned.has("t"):          # (he hasn't set off yet)
+		return float(_planned.time)
+	return maxf(0.0, float(_planned.time) - float(_planned.t)) if is_same(_job, _planned) else 0.0
+
+
 # ================================================================ moving
 
 func _begin(job: Dictionary) -> void:
@@ -1806,9 +1857,10 @@ func _run(delta: float) -> void:
 	var ahead := curve.sample_baked(minf(float(j.len), float(j.s) + 0.45), true) - at
 	node.position = Vector3(at.x, view.footing(at.x, at.z) if over.is_empty() else lane.height(over), at.z)
 	var st: Dictionary = j.stance
+	var turns := 1.1 if view.prism != null else 0.95        # (how far off a wall he turns his back to it)
 	if not over.is_empty():
 		_swing_to(atan2(ahead.x, ahead.z), 14.0, 9.0, delta)
-	elif left < (0.95 if j.wall else ((1.25 if _made().has("reach") else 0.85) if st.kind == LOW and clone and _made().get("across", false) else 0.5)) and not j.going_on:
+	elif left < (turns if j.wall else ((1.25 if _made().has("reach") else 0.85) if st.kind == LOW and clone and _made().get("across", false) else 0.5)) and not j.going_on:
 		if clone and not j.wall:
 			_swing_to(float(st.yaw), 8.0, 5.5, delta)
 		else:
@@ -1831,10 +1883,15 @@ func _run(delta: float) -> void:
 		_hands_off(lane, float(j.t))
 	if not over.is_empty():
 		_play_at(over.clip, float(over.now), 0.0, 0.14)
-	elif j.wall and left < 0.95:
+	elif j.wall and left < turns:
 		# Round and back against it, still carrying his run into the wall.
 		var side := "_l" if int(st.side) > 0 else ""
-		if not j.get("turned", false):
+		if view.prism != null:
+			# (as far into it as he still has to go, so that its steps come down where they stay)
+			j.turned = true
+			_play_at("fight/to_wall" + side, _to_wall(left), 1.7, 0.14)
+			_stand_at(st.pos, float(st.yaw))
+		elif not j.get("turned", false):
 			j.turned = true
 			_play("fight/to_wall" + side, 1.7, 0.14)
 			(rig as TrooperRig)._player.seek(0.25)
@@ -1863,9 +1920,25 @@ func _run(delta: float) -> void:
 			_in_stride = 0.05
 			_carry = Vector3(sin(_yaw), 0.0, cos(_yaw)) * pace
 			return
+		if not (j.get("leans", {}) as Dictionary).is_empty():
+			stance = j.leans
+			_shift(stance.pos, float(stance.yaw), LEANS, false)
+			_stand_at(stance.pos, float(stance.yaw))
+			return
 		_dress(0.3 if j.wall else 0.2)
 		if boots and not j.wall:
 			_stand_at(node.position, _yaw if j.going_on else float(st.yaw))
+
+
+## How many seconds into the clip that turns his back to a wall he is, that far
+## from where he'll stand.
+func _to_wall(left: float) -> float:
+	for i in range(1, TO_WALL.size()):
+		var a: Vector2 = TO_WALL[i - 1]
+		var b: Vector2 = TO_WALL[i]
+		if left >= b.x:
+			return remap(minf(left, a.x), a.x, b.x, a.y, b.y)
+	return TO_WALL[-1].y
 
 
 ## On his way to a lip or through mud: with the wading clip where it is deep, and
@@ -2015,6 +2088,10 @@ func _shifting(delta: float) -> void:
 		_yaw = lerp_angle(float(j.yaw0), float(j.yaw1), TrooperRig.ease(x, late, 0.94 if clone else 0.8))
 	_yaw_v = angle_difference(was, _yaw) / maxf(delta, 0.001)
 	node.rotation.y = _yaw
+	if clone and stance.kind == LOW and view.prism != null:
+		# (his knee goes round past what he is behind)
+		var it := Vector3(stance.dir.x, 0.0, stance.dir.y)
+		node.position -= it * 0.22 * smoothstep(0.6, 1.0, Vector3(sin(_yaw), 0.0, cos(_yaw)).dot(it)) * smoothstep(0.0, 0.35, x) * (1.0 - smoothstep(0.75, 1.0, x))
 	var go := (j.to as Vector3) - (j.from as Vector3)
 	if boots:
 		_stand_at(j.to, float(j.yaw1))
@@ -2130,9 +2207,10 @@ func _dress(blend: float) -> void:
 			c = "pistol/kneel"
 		else:
 			c = "idle_crouching_aiming" if watch_dir != null and rig.has_clip("idle_crouching_aiming") else "idle_crouching"
-			if watch_dir != null and clone and _made().get("across", false):
-				# (A long gun would be in the crate from down there; a Z-6 stays
-				# low until there is something to step out for.)
+			if watch_dir != null and (clone and _made().get("across", false) or not clone and view.prism != null):
+				# (A long gun would be in the crate from down there, and a droid's in
+				# a chest of drawers; a Z-6 stays low until there is something to step
+				# out for.)
 				c = "idle_crouching" if _made().has("reach") else "idle_aiming"
 	elif clone and u.get("low", false):       # (down in his hole: RidgeFight)
 		c = "pistol/kneel" if pistol else "idle_crouching"
@@ -2229,7 +2307,12 @@ func _up() -> float:
 func _straighten(from: Vector3, path: Array, last: Vector3) -> Array:
 	var all := [from]
 	for i in path.size() - 1:
-		all.append(view.fit(view.cell_pos(path[i]), view.cell_pos(path[i]), BODY, false))
+		var mid := view.cell_pos(path[i])
+		var wide := _wide()
+		all.append(view.fit(mid, mid, wide, false))
+		while wide > 0.38 and view.solid != null and view.solid.touches(all[-1], wide):      # (no such room there: as much as there is)
+			wide = maxf(0.38, wide - 0.13)
+			all[-1] = view.fit(mid, mid, wide, false)
 	all.append(last)
 	var out := [from]
 	var i := 0
@@ -2248,6 +2331,14 @@ func _straighten(from: Vector3, path: Array, last: Vector3) -> Array:
 	return out
 
 
+## How much room he needs to either side on his way (between furniture his
+## rifle counts too).
+func _wide() -> float:
+	if rig is DroidRig and (rig as DroidRig).kind == "b2":
+		return WIDE
+	return 0.38 if view.prism != null else BODY
+
+
 static func _low(dug: Trenches, p: Vector3) -> bool:
 	return dug.has(dug.tile(p.x, p.z))
 
@@ -2262,7 +2353,7 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 			for d: Vector2i in DIRS4:
 				if _low(dug, p + Vector3(d.x, 0.0, d.y) * BODY) != low:
 					return false
-		if not view.free_at(p, BODY, u):
+		if not view.free_at(p, _wide(), u):
 			return false
 	return true
 
@@ -2282,6 +2373,8 @@ func _round_off(pts: Array) -> Curve3D:
 		var r := minf(0.7, minf(a.length(), b.length()) * 0.42)
 		if dug != null and (_low(dug, p) != _low(dug, p + a) or _low(dug, p) != _low(dug, p + b)):
 			r = minf(r, 0.3)                 # (he is round before he comes to the wall)
+		if view.prism != null and view.solid.touches(p + (a.normalized() + b.normalized()) * r * 0.275, _wide()):
+			r = minf(r, 0.25)                # (no short cut through a door's frame)
 		c.add_point(p + a.normalized() * r, Vector3.ZERO, -a.normalized() * r * 0.6)
 		c.add_point(p + b.normalized() * r, -b.normalized() * r * 0.6, Vector3.ZERO)
 	return c

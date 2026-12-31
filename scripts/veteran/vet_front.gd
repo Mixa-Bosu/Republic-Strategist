@@ -68,7 +68,7 @@ static func build(up: Node3D, state := "evening", body := true) -> Dictionary:
 	st.box(Vector3(3.4, 0.02, 1.0), Vector3(0, 0.008, 0.95), K.RUBBER)
 	var edge := WIDE / 2.0 - 0.25
 	for s in [-1.0, 1.0]:
-		st.box(Vector3(0.5, 1.2, STEPS_TO - 0.2), Vector3(s * edge, -0.45, STEPS_TO / 2.0 + 0.1), K.DEEP)
+		st.box(Vector3(0.49, 1.2, STEPS_TO - 0.2), Vector3(s * edge, -0.45, STEPS_TO / 2.0 + 0.1), K.DEEP)
 		st.box(Vector3(0.62, 0.08, STEPS_TO - 0.1), Vector3(s * edge, 0.18, STEPS_TO / 2.0 + 0.1), K.PALE)
 
 	# The wall the doors are in: two sides, a plate over the glass.
@@ -76,7 +76,7 @@ static func build(up: Node3D, state := "evening", body := true) -> Dictionary:
 	for s in [-1.0, 1.0]:
 		st.box(Vector3(side, TOP, 0.5), Vector3(s * (GLASS_W + side / 2.0), TOP / 2.0, 0), K.STONE)
 		st.box(Vector3(side - 0.7, 0.5, 0.1), Vector3(s * (GLASS_W + side / 2.0 + 0.3), 0.25, 0.27), K.DEEP)
-		st.box(Vector3(0.62, 4.0, 0.8), Vector3(s * (GLASS_W + 0.31), 2.0, 0.42), K.DARK)
+		st.box(Vector3(0.626, 4.0, 0.8), Vector3(s * (GLASS_W + 0.307), 2.0, 0.42), K.DARK)
 		st.box(Vector3(0.66, 0.07, 0.84), Vector3(s * (GLASS_W + 0.31), 1.1, 0.42), K.BRASS)
 		# the porch's own sides, with a pier at the front like the ones the neighbours have
 		st.box(Vector3(0.3, 4.2, ROW), Vector3(s * (WIDE / 2.0 - 0.15), 2.1, ROW / 2.0), K.STONE)
@@ -85,9 +85,9 @@ static func build(up: Node3D, state := "evening", body := true) -> Dictionary:
 		st.box(Vector3(0.58, 0.09, 0.58), Vector3(s * edge, BEAM - 0.05, ROW - 0.25), K.DARK)
 	st.box(Vector3(GLASS_W * 2.0, 6.9 - GLASS_H, 0.5), Vector3(0, GLASS_H + (6.9 - GLASS_H) / 2.0, 0), K.STONE)
 	# The beam with the number on it, the porch's ceiling, and the floor over it.
-	st.box(Vector3(WIDE, 0.62, 0.42), Vector3(0, BEAM + 0.3, ROW - 0.23), K.DARK)
+	st.box(Vector3(WIDE - 0.012, 0.62, 0.42), Vector3(0, BEAM + 0.3, ROW - 0.23), K.DARK)
 	st.box(Vector3(WIDE + 0.06, 0.08, 0.6), Vector3(0, BEAM + 0.65, ROW - 0.08), K.STONE)
-	st.box(Vector3(WIDE, 0.16, ROW), Vector3(0, BEAM + 0.62, ROW / 2.0), K.DEEP, Vector3.ZERO, 0.0)
+	st.box(Vector3(WIDE - 0.024, 0.16, ROW), Vector3(0, BEAM + 0.62, ROW / 2.0), K.DEEP, Vector3.ZERO, 0.0)
 	VetWayCourt.upper(c, K.put(Vector3(0, 0, ROW)), WIDE, BEAM + 0.66, TOP, {"win_y": VetWayCourt.WIN - DOWN, "windows": 6}, rng, not day)
 	var num := VetKit.words(n, "1140", Vector3(0, NUMBER_Y, ROW - 0.012), 0, 0.0062, Color("ffe2b0"), 56, 0.7 if day else 0.25)
 	num.name = "Number"
@@ -158,27 +158,39 @@ static func build(up: Node3D, state := "evening", body := true) -> Dictionary:
 	return {"node": n, "doors": doors, "glass": glass, "bars": bars, "solids": solids, "lamps": lamps, "number": num, "open": doors.stand_open}
 
 
-## What is left in the bars once the glass has gone.
+## What is left in the bars once the glass has gone: a jagged rim along each of
+## them, with gaps in it.
 static func _teeth(n: Node3D, rng: RandomNumberGenerator) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tooth := func(a: Vector3, along: Vector3, inn: Vector3) -> void:
-		var w := rng.randf_range(0.05, 0.22)
-		var h := rng.randf_range(0.04, 0.30)
-		for p in [a, a + along * w, a + along * w * rng.randf_range(0.1, 0.9) + inn * h]:
-			st.set_normal(Vector3.BACK)
-			st.add_vertex(p)
+	var rim := func(a: Vector3, b: Vector3, inn: Vector3) -> void:
+		var long := a.distance_to(b)
+		var x := 0.0
+		var high := 0.0
+		while x < long - 0.03:
+			var on := minf(x + rng.randf_range(0.03, 0.16), long)
+			var to := 0.0 if on >= long else (rng.randf_range(0.0, 0.05) if rng.randf() < 0.55 else rng.randf_range(0.06, 0.26))
+			if x == 0.0:
+				high = rng.randf_range(0.02, 0.2)
+			var p := a.lerp(b, x / long)
+			var q := a.lerp(b, on / long)
+			if high > 0.012 or to > 0.012:
+				var edge := absf(on - x) / maxf(Vector2(on - x, to - high).length(), 0.001)      # (how much of its height is distance from its edge)
+				_bit(st, [p, q, q + inn * to, p + inn * high], [high * edge, to * edge, 0.0, 0.0], inn.cross(b - a).normalized())
+			x = on
+			high = to
 	for i in 8:
 		var x0 := -GLASS_W + i * LEAF
 		var door := absf(x0 + LEAF / 2.0) < LEAF
 		for r in [[0.16 if not door else 0.0, DOOR_H], [DOOR_H, GLASS_H]]:
-			for k in 5:
-				var y := rng.randf_range(float(r[0]), float(r[1]) - 0.2)
-				if not (door and r[1] == DOOR_H):
-					tooth.call(Vector3(x0 + 0.035, y, 0.02), Vector3.UP, Vector3.RIGHT)
-					tooth.call(Vector3(x0 + LEAF - 0.035, y, 0.02), Vector3.UP, Vector3.LEFT)
-					tooth.call(Vector3(x0 + rng.randf() * 0.8, float(r[1]) - 0.045, 0.02), Vector3.RIGHT, Vector3.DOWN)
-					tooth.call(Vector3(x0 + rng.randf() * 0.8, float(r[0]) + 0.045, 0.02), Vector3.RIGHT, Vector3.UP * 0.7)
+			if door and r[1] == DOOR_H:
+				continue
+			var lo := Vector3(x0 + 0.035, float(r[0]) + 0.045, 0.02)
+			var hi := Vector3(x0 + LEAF - 0.035, float(r[1]) - 0.045, 0.02)
+			rim.call(Vector3(lo.x, lo.y, lo.z), Vector3(lo.x, hi.y, lo.z), Vector3.RIGHT)
+			rim.call(Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3.LEFT)
+			rim.call(Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3.DOWN)
+			rim.call(Vector3(lo.x, lo.y, lo.z), Vector3(hi.x, lo.y, lo.z), Vector3.UP)
 	var mi := MeshInstance3D.new()
 	mi.name = "Teeth"
 	mi.mesh = st.commit()
@@ -187,19 +199,61 @@ static func _teeth(n: Node3D, rng: RandomNumberGenerator) -> void:
 	n.add_child(mi)
 
 
-static var _shard: StandardMaterial3D
+## Some of it catches the light and most of it doesn't: 0 to 1 for a place on it.
+static func glint(p: Vector3) -> float:
+	return pow(fposmod(sin(p.dot(Vector3(127.1, 311.7, 74.7))) * 4375.85, 1.0), 2.5)
 
-## Broken glass, wherever it lies or flies.
-static func shard_mat() -> StandardMaterial3D:
+
+## One bit of broken glass, its corners in turn. edges: how far each is from the
+## broken edge (metres).
+static func _bit(st: SurfaceTool, at: Array, edges: Array, up: Vector3) -> void:
+	var lit := Vector2(glint(at[0]), glint(at[2]))
+	for i in range(1, at.size() - 1):
+		for k: int in [0, i, i + 1]:
+			st.set_normal(up)
+			st.set_uv(Vector2(edges[k], 0.0))
+			st.set_uv2(lit)
+			st.add_vertex(at[k])
+
+
+## ... and one that is broken all round: up from its middle to its rim.
+static func shard(st: SurfaceTool, at: Array, up: Vector3) -> void:
+	var mid := Vector3.ZERO
+	for p: Vector3 in at:
+		mid += p / at.size()
+	var deep := INF
+	for i in at.size():
+		var p: Vector3 = at[i]
+		var q: Vector3 = at[(i + 1) % at.size()]
+		deep = minf(deep, (mid - p).cross((q - p).normalized()).length())
+	for i in at.size():
+		for e: Array in [[mid, deep], [at[i], 0.0], [at[(i + 1) % at.size()], 0.0]]:
+			st.set_normal(up)
+			st.set_uv(Vector2(e[1], 0.0))
+			st.set_uv2(Vector2(glint(mid), glint(at[i])))
+			st.add_vertex(e[0])
+
+
+static var _shard: ShaderMaterial
+
+## Broken glass, wherever it lies or flies: clear, and bright where it has broken
+## and where a lamp is in it. UV.x: how far from the edge (metres); UV2: how much
+## its face and that edge catch.
+const SHARD := "shader_type spatial; render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 col : source_color = vec3(0.55, 0.74, 0.92);
+void fragment() {
+	float w = max(0.0035, fwidth(UV.x) * 0.9);
+	float edge = 1.0 - smoothstep(0.0, w, UV.x);
+	float thin = 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+	edge *= clamp(0.0035 / w + 0.2, 0.0, 1.0) * (0.12 + 0.88 * UV2.y);
+	ALBEDO = col * mix(0.45, 1.0, max(edge, UV2.x)); ROUGHNESS = 0.06; METALLIC = 0.0; SPECULAR = 0.9;
+	EMISSION = col * (0.03 + 0.05 * UV2.x + 0.12 * edge);
+	ALPHA = clamp(0.12 + 0.30 * pow(thin, 3.0) + 0.34 * UV2.x + 0.5 * edge, 0.0, 0.9);
+}"
+
+static func shard_mat() -> ShaderMaterial:
 	if _shard == null:
-		_shard = StandardMaterial3D.new()
-		_shard.albedo_color = Color(0.62, 0.78, 0.95, 0.5)
-		_shard.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_shard.roughness = 0.05
-		_shard.metallic = 0.4
-		_shard.emission_enabled = true
-		_shard.emission = Color("23374e")
-		_shard.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_shard = CineKit.shader_mat(SHARD)
 	return _shard
 
 

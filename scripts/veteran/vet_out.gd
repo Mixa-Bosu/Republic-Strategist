@@ -18,13 +18,13 @@ const LOW_EYE := 1.02            # your eyes, down behind something low
 ## go round on the way there.
 const Y := VetLobbyKit.STREET_Y
 const STOPS := [
-	{"cover": "trolley", "pilot": Vector3(-1.95, 0, -17.35), "mate": Vector3(-4.08, 0, -15.9), "you": Vector3(-4.2, 0, -17.0), "low": true, "wait": 1, "way": []},
+	{"cover": "trolley", "pilot": Vector3(-1.95, 0, -17.5), "mate": Vector3(-4.08, 0, -15.9), "you": Vector3(-4.2, 0, -17.0), "low": true, "wait": 1, "way": []},
 	{"cover": "pillar2", "pilot": Vector3(-3.05, 0, -9.05), "mate": Vector3(-3.3, 0, -11.2), "you": Vector3(-3.18, 0, -10.2), "wait": 1, "way": []},
 	{"cover": "pillar1", "pilot": Vector3(3.0, 0, -4.25), "mate": Vector3(3.1, 0, -6.3), "you": Vector3(3.05, 0, -5.3), "wait": 2, "way": []},
-	{"cover": "", "pilot": Vector3(-4.75, 0, -0.75), "mate": Vector3(-5.8, 0, -2.0), "you": Vector3(-5.0, 0, -1.7), "wait": 1, "way": [Vector3(-1.5, 0, -2.0)]},
-	{"cover": "skip", "pilot": Vector3(-8.5, Y, 4.3), "mate": Vector3(-10.3, Y, 4.1), "you": Vector3(-9.4, Y, 4.0), "low": true, "wait": 1, "way": [Vector3(-0.75, 0, -0.6), Vector3(-0.8, 0, 1.0), Vector3(-5.3, Y, 5.7), Vector3(-7.3, Y, 5.2)]},
+	{"cover": "", "pilot": Vector3(-4.85, 0, -1.12), "mate": Vector3(-5.65, 0, -2.35), "you": Vector3(-4.95, 0, -1.98), "wait": 1, "way": [Vector3(-1.5, 0, -2.0)]},
+	{"cover": "skip", "pilot": Vector3(-8.5, Y, 4.3), "mate": Vector3(-10.3, Y, 4.1), "you": Vector3(-9.4, Y, 4.0), "low": true, "wait": 1, "way": [Vector3(-0.75, 0, -0.6), Vector3(-0.8, 0, 1.0), Vector3(-5.3, Y, 5.7), Vector3(-7.6, Y, 4.35)]},
 	{"cover": "wall2", "pilot": Vector3(-12.1, Y, 10.2), "mate": Vector3(-12.4, Y, 7.5), "you": Vector3(-12.4, Y, 9.0), "low": true, "wait": 2, "way": [Vector3(-11.3, Y, 5.6), Vector3(-12.6, Y, 6.6)]},
-	{"cover": "speeder0", "pilot": Vector3(-23.2, Y, 6.6), "mate": Vector3(-21.0, Y, 6.5), "you": Vector3(-22.1, Y, 6.5), "low": true, "wait": 1, "way": []},
+	{"cover": "speeder0", "pilot": Vector3(-23.2, Y, 6.6), "mate": Vector3(-20.95, Y, 6.4), "you": Vector3(-22.1, Y, 6.5), "low": true, "wait": 1, "way": []},
 	{"cover": "corner", "pilot": Vector3(-29.8, Y, 3.6), "mate": Vector3(-30.0, Y, 4.9), "you": Vector3(-30.6, Y, 4.3), "wait": 0, "way": [Vector3(-27.9, Y, 6.5), Vector3(-29.2, Y, 6.2)]},
 ]
 
@@ -69,7 +69,7 @@ func begin(what := {}) -> void:
 		c.margin = 0.3
 		p.covers.append(c)
 	var t: Node3D = p.trolley.node
-	p.covers.append(VetDashCover.new().setup("trolley", "trolley", t.position, Vector3(0.78, 1.12, 1.06), 0.0, 99, true))
+	p.covers.append(VetDashCover.new().setup("trolley", "trolley", t.position + Vector3(0, 0, -0.11), Vector3(0.78, 1.12, 1.28), 0.0, 99, true))
 	for c: VetDashCover in p.covers:
 		if c.id in ["wall0", "wall2", "speeder0"]:
 			c.hits = 99
@@ -84,6 +84,7 @@ func begin(what := {}) -> void:
 	mate.low_idle = true
 	pilot.rig._sk.skeleton_updated.connect(_read_arms)
 	fx = VetDashFx.new().setup(p, cam)
+	fx.men = [pilot, mate]
 	p.add_child(fx)
 	gun = VetShooter.new().setup(p.solids)
 	p.add_child(gun)
@@ -225,7 +226,7 @@ func open_() -> bool:
 func _slot_of(s: Dictionary) -> Dictionary:
 	for c: VetDashCover in place.covers:
 		if c.id == s.cover:
-			return c.slot(s.pilot, gun.eye, VetDashMan.GAP, true, place.solids)
+			return c.slot(s.pilot, gun.eye, pilot.room_for(c.low), true, place.solids)
 	return {}
 
 
@@ -246,11 +247,11 @@ func _pilot(dt: float) -> void:
 		else:
 			var slot := _slot_of(s)
 			if slot.is_empty():
-				pilot.want = to.normalized() * clampf(to.length() / 0.6, 0.0, 1.0)
+				pilot.want = _round(pilot, pilot.pos + to) * clampf(to.length() / 0.6, 0.0, 1.0)
 				if to.length() < 0.15:
 					_there()
 			elif pilot.mode == VetDashMan.FREE:
-				pilot.want = to.normalized()
+				pilot.want = _round(pilot, pilot.pos + to)
 				if to.length() < 1.7:
 					pilot.take(slot)
 			elif pilot.mode == VetDashMan.COVER:
@@ -343,7 +344,8 @@ func _signs(dt: float) -> void:
 	else:
 		# Down and round, to where they go now, and then he runs.
 		var u := TrooperRig.ease(1.0 - _wave)
-		var on: Vector3 = (STOPS[stop].pilot as Vector3) - pilot.pos
+		var next: Array = _path.pilot        # (the way round, not through what stands between)
+		var on: Vector3 = (STOPS[stop].pilot if next.is_empty() else next[0]) - pilot.pos
 		var there := angle_difference(_chest, atan2(on.x, on.z)) * side
 		there = clampf(there if there > -1.9 else 9.0, -0.3, 1.35) * side
 		_at_on = _at_you if _at_on == INF else move_toward(_at_on, there, 4.0 * dt)
@@ -532,7 +534,7 @@ func _shot(hit: Dictionary) -> void:
 			hit.out = way.normalized()
 			tag = c.id
 		_note("strike " + tag)
-		fx.strike(at, hit.out, "metal" if tag in ["speeder0", "skip", "trolley", "cart"] else "stone", 1.0)
+		fx.strike(at, hit.out, "metal" if tag in ["speeder0", "skip", "trolley", "cart"] else "stone", 1.0, tag)
 	if not going and stop < STOPS.size() - 1 and _shots_here >= int(STOPS[stop].wait) and _with_him():
 		_now()
 

@@ -353,7 +353,8 @@ func _paper_on(dt: float) -> void:
 	var t: float = _paper.t
 	var d: VetFlatDocket = place.docket
 	var c := cam.global_transform
-	var hold := c * Transform3D(Basis.from_euler(Vector3(-0.10 + 0.012 * sin(clock * 1.3), 0.05 * sin(clock * 0.9), 0.045)), Vector3(0.012, -0.035 + 0.004 * sin(clock * 1.7), -0.44))
+	_paper.off = move_toward(_paper.get("off", _paper_room(c)), _paper_room(c), dt * 0.5)
+	var hold := c * Transform3D(Basis.from_euler(Vector3(-0.10 + 0.012 * sin(clock * 1.3), 0.05 * sin(clock * 0.9), 0.045)), Vector3(0.012, -0.035 + 0.004 * sin(clock * 1.7), -_paper.off))
 	var u := TrooperRig.ease(t / 0.75)
 	var x: Transform3D = _paper.from
 	var mid := x.interpolate_with(hold, u)
@@ -370,6 +371,14 @@ func _paper_on(dt: float) -> void:
 	d.shine(lerpf(0.16, 0.30, u))
 	d.dim(lerpf(1.0, 0.42, u))
 	d.flap = 0.12 * u
+
+
+## How far off you hold it: nearer when his head would be in it.
+func _paper_room(c: Transform3D) -> float:
+	const R := 0.17
+	var h := c.affine_inverse() * _head
+	var by := Vector2(maxf(absf(h.x) - 0.17, 0.0), maxf(absf(h.y + 0.035) - 0.22, 0.0)).length()
+	return 0.44 if by >= R else clampf(-h.z - sqrt(R * R - by * by) - 0.02, 0.25, 0.44)
 
 
 # ================================================================ the rule
@@ -864,7 +873,9 @@ func _show(dt: float) -> void:
 const DOOR_YOU := Vector3(1.28, 0, 1.30)
 const DOOR_FIRST := Vector3(-0.36, 0, 1.93)
 const AT_CASE := Vector3(-0.30, 0, 2.31)
-const DOOR_SECOND := Vector3(0.82, 0, 2.42)
+const DOOR_SECOND := Vector3(0.80, 0, 2.22)
+const BY_DOOR := Vector3(2.10, 0, 2.10)      ## and the way round you to it,
+const BY_LEFT := Vector3(0.58, 0, 1.30)      ## on either side
 const FLIES := 0.62            ## seconds the pistol is in the air to you
 const REACH_FOR := 0.40        ## and how long before it's there your hands come up
 
@@ -885,7 +896,6 @@ func _ending(dt: float) -> void:
 		men.first.top = 1.7
 		men.second.top = 1.7
 		men.first.goal = DOOR_FIRST
-		men.second.goal = DOOR_SECOND
 		for m: VetFloorMan in men.values():
 			m.low = false
 			m.let_hand("l", 0.3)
@@ -896,6 +906,7 @@ func _ending(dt: float) -> void:
 	e.t += dt
 	var t: float = e.t
 	walk.pos = (e.from as Vector3).lerp(DOOR_YOU, TrooperRig.ease(t / 1.6))
+	_past_to_door(t)
 	_steps(t)
 	var first: VetFloorMan = men.first
 	var second: VetFloorMan = men.second
@@ -924,6 +935,23 @@ func _ending(dt: float) -> void:
 	_case(t)
 	if t > 16.4 and _once("dark"):
 		_go_dark()
+
+
+## The second man goes to the door past you and not through you: when you have
+## stepped back out of his way, or round behind you if that isn't enough.
+func _past_to_door(t: float) -> void:
+	if _end.has("goes"):
+		return
+	var m: VetFloorMan = men.second
+	var clear := 9.0
+	for at: Vector3 in [walk.pos, DOOR_YOU]:
+		var you := Vector2(at.x, at.z)
+		clear = minf(clear, you.distance_to(Geometry2D.get_closest_point_to_segment(you, Vector2(m.pos.x, m.pos.z), Vector2(DOOR_SECOND.x, DOOR_SECOND.z))))
+	if clear > 0.55:
+		m.goal = DOOR_SECOND
+		_end.goes = true
+	elif t > 1.7:
+		m.goal = BY_LEFT if m.pos.x < walk.pos.x else BY_DOOR
 
 
 func _once(k: String) -> bool:
@@ -957,6 +985,7 @@ func _steps(t: float) -> void:
 
 
 const KICK := 9.5
+const LIFTS := [0.45, 0.72, 0.60]      ## how long he takes to bring each of the three up out of the case
 
 ## He kicks the long case open, throws his brother a rifle, and you a pistol.
 func _case(t: float) -> void:
@@ -998,14 +1027,14 @@ func _case(t: float) -> void:
 		first.squat_to = 0.60
 	if u > 3.50 and _once("toss"):
 		_toss()
-	if u > 3.95 and _once("own"):
+	if u > 3.90 and _once("own"):
 		first.squat_to = 0.40
-		first.reach("r", _at_gun.bind(first, 1), 0.55)
-	if u > 4.5 and _once("own2"):
+		first.reach("r", _at_gun.bind(first, 1), 0.75)
+	if u > 4.65 and _once("own2"):
 		_lift_gun(1, first)
 		first.squat_to = 0.9
 		first.squat_rate = 0.8
-	if u > 5.0 and _once("own3"):
+	if u > 5.35 and _once("own3"):
 		_end.in_hand = -1
 		_arm(first, _guns()[1])
 		first.squat_to = -1.0
@@ -1024,10 +1053,10 @@ func _at_gun(m: VetFloorMan, i: int) -> Array:
 	# lying there
 	var lies := [g.global_position + Vector3.UP * 0.05, (f * 0.8 + Vector3.DOWN * 0.7).normalized(), (Vector3.DOWN + f * 0.1).normalized(), 0.75, (m.right() * 0.8 - f * 0.3).normalized()]
 	var thrown := int(_end.get("thrown", -1)) == i
-	if _end.get("in_hand", -1) != i and not thrown:
+	if _end.get("in_hand", -1) != i and not thrown and not (i == 1 and m.armed):
 		return lies
 	# up in his hand
-	var k := TrooperRig.ease((float(_end.t) - float(_end.lift_t)) / 0.45)
+	var k := TrooperRig.ease((float(_end.t) - float(_end.lift_t)) / float(LIFTS[i]))
 	var held := [m.part("r_upper") + f * 0.36 + Vector3.DOWN * 0.26 + m.right() * 0.06, (f + Vector3.DOWN * 0.3).normalized(), (-m.right() * 0.7 + Vector3.DOWN * 0.5).normalized(), 0.9, (m.right() * 0.7 + Vector3.DOWN * 0.6).normalized()]
 	if not thrown:
 		lies[0] = _end.lift_from
@@ -1097,7 +1126,7 @@ func _fly_on(t: float) -> void:
 		# It hangs in his hand, and comes upright as he lifts it.
 		var g: Node3D = _guns()[i]
 		var m: VetFloorMan = men.first
-		var k := TrooperRig.ease((t - float(_end.lift_t)) / 0.45)
+		var k := TrooperRig.ease((t - float(_end.lift_t)) / float(LIFTS[i]))
 		var lying: Transform3D = m.rig.global_transform * (_end.grip as Transform3D)
 		var held := Basis.looking_at((m.fore() * 0.6 - m.right() * 0.7 + Vector3.UP * 0.35).normalized(), Vector3.UP)
 		g.global_transform = Transform3D(Basis(lying.basis.get_rotation_quaternion().slerp(held.get_rotation_quaternion(), k)), _hand_at(m) + (_end.grip_off as Vector3) * (1.0 - k) + held.y * -0.0)
@@ -1113,6 +1142,11 @@ func _fly_on(t: float) -> void:
 		if u >= 1.0:
 			_end.erase("fly")
 			_arm(m, f.g)
+	for c in _end.get("caught", []):
+		# (from where he got it into the hold his arms are still coming up to)
+		var over := clock - float(c[2])
+		if over < 0.7:
+			c[0].rig.gun_lead((c[1] as Transform3D).interpolate_with(c[0].rig.gun_held(), TrooperRig.ease(over, 0.1, 0.7)), true)
 
 
 ## It is his now: from where it is into his hands as he holds a rifle.
@@ -1123,7 +1157,9 @@ func _arm(m: VetFloorMan, g: Node3D) -> void:
 	g.visible = false
 	m.armed = true
 	m.rig.gun_away = false
-	m.rig.gun_lead(at)
+	var here := m.rig.global_transform.affine_inverse() * at
+	m.rig.gun_lead(here, true)
+	_end.get_or_add("caught", []).append([m, here, clock])
 	m.let_hand("r", 0.45)
 	m.let_hand("l", 0.7)
 	m.turn_to = K.DOOR if m == men.second else m.pos + Vector3(0.25, 0, 1.0)

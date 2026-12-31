@@ -25,11 +25,15 @@ const LAND_AT := Vector3(-5.0, 0.0, -15.2)   # where the gunship sits down, her 
 const CASE := 0.60                       # how high the two cases beside your man are
 const COVERS := {"acrid": "cover_r", "hex": "cover_l"}   # (each to his own side: they don't cross)
 ## Where they stand in her bay: to starboard, aft, and which way (degrees, 90 is out of her door).
-const BAY := {"acrid": [0.42, -0.15, 80.0], "hex": [0.40, 0.80, 99.0], "creed": [-0.50, 1.95, 90.0], "litmus": [-0.52, 0.10, 82.0]}
+const BAY := {"acrid": [0.42, -0.15, 80.0], "hex": [0.40, 0.80, 70.0], "creed": [-0.50, 1.95, 90.0], "litmus": [-0.52, 0.10, 82.0]}
 const EDGE := 0.60                       # that far the first two come forward to her sill once her door is open
+## The big crystals that stand round the place: x, z, how tall.
+const STANDS := [[-11.5, -7.5, 5.6], [-13.5, 0.5, 7.5], [-10.4, 5.6, 3.6], [-8.6, 10.2, 5.2], [-20.5, -9.5, 9.0], [-18.6, -3.0, 4.4], [-2.0, 14.5, 4.0], [2.6, 17.5, 7.0],
+	[-19.0, 8.0, 12.0], [-6.8, 13.4, 2.2], [-12.4, -3.4, 2.4], [-10.6, 2.9, 1.7], [15.5, -7.0, 8.0], [17.0, 4.0, 10.0], [13.8, 12.0, 6.0]]
 const LIES := [Vector2(0.25, -2.35), Vector2(0.05, -1.05), Vector2(-0.95, -3.0)]     # where there's room to lay a man down
 const WIND := 3.4                        # metres a second: it lifts a cloak, and lets it fall again
 const WINDS := Vector2(0.26, 0.97)       # which way the wind goes: from the city
+const SEES := 1700.0                     # how far your eyes reach out here: as far as the stars
 
 signal ticked(delta: float)
 
@@ -81,6 +85,12 @@ func _ground(x: float, z: float) -> float:
 	# (and flat where the gunship can sit)
 	var pad := Vector2((x - LAND_AT.x) / 13.0, (z - LAND_AT.z) / 9.5).length()
 	var y := _rough.get_noise_2d(x, z) * lerpf(0.03, 0.75, smoothstep(0.75, 2.6, out) * smoothstep(0.8, 1.6, pad))
+	for e: Array in STANDS:
+		# (a big one has heaved up the ground it came out of)
+		var r := 0.30 * float(e[2]) + 0.25
+		var d := Vector2(x - float(e[0]), z - float(e[1])).length_squared() / (r * r)
+		if d < 6.0:
+			y += (0.10 + 0.035 * float(e[2])) * exp(-d) * (1.0 + 0.9 * _rough.get_noise_2d(x * 6.0, z * 6.0))
 	var far := Vector2(x, z).length()
 	y += smoothstep(38.0, 110.0, far) * (1.0 - absf(_hills.get_noise_2d(x, z)) * 2.2) * 7.0
 	var p := _to_ship * Vector3(x, 0, z)
@@ -88,6 +98,9 @@ func _ground(x: float, z: float) -> float:
 		var along := smoothstep(5.0, 11.0, p.z) * (1.0 - smoothstep(40.0, 78.0, p.z)) * (0.8 + 0.5 * _rough.get_noise_2d(p.z * 3.0, 7.0))
 		var ax := absf(p.x + 0.5 * _rough.get_noise_2d(p.z * 2.0, 90.0))
 		y += along * (0.5 * exp(-pow((ax - 3.1) / 1.1, 2.0)) - 0.75 * exp(-pow(ax / 1.9, 2.0)))
+	if p.z > 0.0 and p.z < 12.0 and p.x > 1.5 and p.x < 8.0:
+		# (the bank under the engine on her high side: it lies on that, not on nothing)
+		y += (0.46 + 0.045 * p.z) * smoothstep(0.0, 2.6, p.z) * (1.0 - smoothstep(9.0, 11.8, p.z)) * exp(-pow((p.x - 4.72) / 1.15, 2.0)) * (1.0 + 0.15 * _rough.get_noise_2d(x * 4.0, z * 4.0))
 	if p.z < -1.0 and p.z > -14.0 and absf(p.x) < 8.0:
 		var lane := smoothstep(1.15, 2.1, absf(p.x)) if p.z < -8.6 else 1.0
 		for h in [[-2.5, -8.8, 0.85, 1.35], [2.4, -9.0, 0.62, 1.2], [-4.6, -4.4, 0.8, 1.5], [4.7, -3.9, 0.25, 0.9], [-1.9, -11.4, 0.4, 1.2], [2.0, -11.6, 0.3, 1.1]]:
@@ -101,7 +114,7 @@ func floor_y(p: Vector2) -> float:
 	if gunship != null and gunship.landed:
 		# (the floor of the gunship's bay, a step up)
 		var g := gunship.ship.transform.affine_inverse() * Vector3(p.x, low, p.y)
-		if absf(g.x) < 1.42 and g.z > -0.9 and g.z < 3.7:
+		if absf(g.x) < 1.45 + 0.085 * clampf(g.z, 0.0, 1.7) and g.z > -0.9 and g.z < 3.7:      # (her sill isn't straight)
 			return maxf(low, gunship.ship.position.y + VetFieldsGunship.FLOOR)
 	var q := _to_ship * Vector3(p.x, low, p.y)
 	if absf(q.x) > 1.05 or q.z < -12.8 or q.z > -2.7:
@@ -111,14 +124,14 @@ func floor_y(p: Vector2) -> float:
 		q = _to_ship * Vector3(p.x, deck, p.y)
 		deck = (ship.transform * Vector3(q.x, _deck(q.z), q.z)).y
 	if q.z < HINGE.z:
-		return lerpf(low, maxf(deck, low), smoothstep(-12.75, -12.35, q.z))
+		return lerpf(low, maxf(deck, low), smoothstep(-12.78, -12.58, q.z))
 	return deck
 
 
 ## The same in her own space: the ramp lies flat on the ground, tip and all.
 func _deck(z: float) -> float:
 	# (over the sill he has his foot up a little before it)
-	return lerpf(HINGE.y + maxf(0.0, HINGE.z - z) * 0.0490, AttackShuttle.FLOOR, smoothstep(HINGE.z - 0.25, -9.08, z))
+	return lerpf(HINGE.y + maxf(0.0, HINGE.z - z) * 0.0490, AttackShuttle.FLOOR + 0.015, smoothstep(HINGE.z - 0.25, -9.08, z))
 
 
 func _land() -> void:
@@ -186,10 +199,12 @@ func _free(p: Vector3, r: float) -> bool:
 
 func _crystals() -> void:
 	var sets := [[], [], [], []]
-	# The ones that stand round the place: x, z, how tall.
-	for e in [[-11.5, -7.5, 5.6], [-13.5, 0.5, 7.5], [-10.4, 5.6, 3.6], [-8.6, 10.2, 5.2], [-20.5, -9.5, 9.0], [-18.6, -3.0, 4.4], [-2.0, 14.5, 4.0], [2.6, 17.5, 7.0],
-			[-19.0, 8.0, 12.0], [-6.8, 13.4, 2.2], [-12.4, -3.4, 2.4], [-10.6, 2.9, 1.7], [15.5, -7.0, 8.0], [17.0, 4.0, 10.0], [13.8, 12.0, 6.0]]:
-		sets[rng.randi() % 4].append(MapLand._stand(Vector3(e[0], _ground(e[0], e[1]) - float(e[2]) * 0.03, e[1]), e[2], rng, 0.14))
+	var deep := range(4).map(func(k: int) -> ArrayMesh: return _deep(k))
+	var big := []
+	for e: Array in STANDS:
+		var k := rng.randi() % 4
+		MapLand._rooted(sets[k], MapLand._stand(Vector3(e[0], 0.0, e[1]), e[2], rng, 0.14), e[2], _ground)
+		big.append([deep[k], sets[k][-1], e[2]])
 	for i in 70:
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(24.0, 110.0)
@@ -201,28 +216,53 @@ func _crystals() -> void:
 			h *= 0.4                      # (nor do these stand in the gunship's way)
 		if absf(p.x / maxf(-p.z, 1.0)) < 0.34 and p.z < 0.0:
 			h *= 0.42                     # (the city shows over these)
-		p.y = _ground(p.x, p.z) - h * 0.03
-		sets[i % 4].append(MapLand._stand(p, h, rng, 0.2))
+		MapLand._rooted(sets[i % 4], MapLand._stand(p, h, rng, 0.2), h, _ground)
 	for i in 90:
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(7.0, 32.0)
 		var p := Vector3(sin(a) * d - 1.0, 0, cos(a) * d - 4.0)
 		if not _free(p, 0.2):
 			continue
-		p.y = _ground(p.x, p.z) - 0.02
-		sets[i % 4].append(MapLand._stand(p, rng.randf_range(0.3, 1.5), rng, 0.4))
-	# What she broke on her way: lying in the furrow and round her nose.
+		var h := rng.randf_range(0.3, 1.5)
+		MapLand._rooted(sets[i % 4], MapLand._stand(p, h, rng, 0.25), h, _ground)
+	# What she broke on her way: single pieces that lie in the furrow, and between those that still stand round her nose.
+	var broken := []
 	for i in 120:
 		var q := Vector3(rng.randf_range(-6.0, 6.0), 0, rng.randf_range(10.0, 42.0))
 		if i % 3 == 0:
 			q = Vector3([-2.4, 2.5, -4.7, 4.9][i % 4] + rng.randfn() * 0.8, 0, [-9.2, -9.4, -4.8, -4.4][i % 4] + rng.randfn() * 0.8)
 		if absf(q.x) < 1.35 and q.z < 0.0:
 			continue
+		if i % 3 == 0:
+			q.x += [-0.8, 0.8, 0.0, 0.0][i % 4]
 		var p := _to_ship.affine_inverse() * q
-		p.y = _ground(p.x, p.z) - 0.03
-		sets[i % 4].append(MapLand._stand(p, rng.randf_range(0.18, 0.8), rng, 1.5))
+		var h := rng.randf_range(0.18, 0.8)
+		var at := MapLand._stand(p, h, rng, 0.2)
+		if not _clear_of_her(q, h * 0.3) or not _clear_of_things(p, h * 0.3):
+			continue
+		if i % 3 == 0:
+			MapLand._rooted(sets[i % 4], at, h, _ground)
+			continue
+		broken.append(_along_ground(p, Vector3(at.basis.z.x, 0, at.basis.z.z).normalized(), h, i * 1.7))
+	# And at the feet of the big ones what has come off them, among stones.
+	var own := RandomNumberGenerator.new()
+	own.seed = 41
+	var foot := []
+	for e: Array in STANDS:
+		for i in 7 + int(e[2]):
+			var a := own.randf() * TAU
+			var d := float(e[2]) * own.randf_range(0.15, 0.40) + 0.2
+			var p := Vector3(float(e[0]) + sin(a) * d, 0, float(e[1]) + cos(a) * d)
+			if i % 3 == 0:
+				foot.append(MapLand._stand(Vector3(p.x, _ground(p.x, p.z), p.z), own.randf_range(0.9, 1.7) + 0.16 * float(e[2]), own, 0.2))
+			else:
+				var way := own.randf() * TAU
+				broken.append(_along_ground(p, Vector3(sin(way), 0, cos(way)), own.randf_range(0.12, 0.30) + 0.03 * float(e[2]), i * 1.3))
+	for e: Array in big:
+		_breaks_out(e[0], e[1], e[2], own, sets, foot)
+	MapLand._many(self, _piece(), MapLand.crystal_mat("christophsis"), broken, true)
 	for k in 4:
-		MapLand._many(self, MapLand.crystal_mesh(k), MapLand.crystal_mat("christophsis"), sets[k], true)
+		MapLand._many(self, deep[k], MapLand.crystal_mat("christophsis"), sets[k], true)
 	var stones := []
 	var kinds: Array = MapLand._pieces("stones")
 	for k in kinds:
@@ -235,6 +275,8 @@ func _crystals() -> void:
 			var s := rng.randf_range(0.8, 3.0) * (1.0 if _free(p, 0.0) else 0.45)
 			p.y = _ground(p.x, p.z) - 0.015 * s
 			stones[i % kinds.size()].append(MapLand._stand(p, s, rng, 0.14))
+		for i in foot.size():
+			stones[i % kinds.size()].append(foot[i])
 		for k in kinds.size():
 			MapLand._many(self, kinds[k], MapLand._clutter_mat("stones", kinds[k], "7f90b4", 1.0), stones[k], false)
 	# Chaleydonia, behind it all.
@@ -249,14 +291,109 @@ func _crystals() -> void:
 	VetKit.weld(city)
 
 
+## Where a piece that long lies: along the ground, one end of it a little in.
+func _along_ground(p: Vector3, way: Vector3, h: float, turned: float) -> Transform3D:
+	var end := p + way * h
+	way = Vector3(end.x, _ground(end.x, end.z) + h * 0.03, end.z) - Vector3(p.x, _ground(p.x, p.z) - h * 0.02, p.z)
+	var up := way.normalized()
+	var x := up.cross(Vector3.UP).normalized()
+	return Transform3D((Basis(x, up, x.cross(up)) * Basis(Vector3.UP, turned)).scaled(Vector3.ONE * h), Vector3(p.x, _ground(p.x, p.z) + h * 0.03, p.z))
+
+
+## Where the shafts of a big one break out of the ground: young crystals that lean
+## away from it, and stones, all along every side of theirs.
+func _breaks_out(of: ArrayMesh, at: Transform3D, h: float, own: RandomNumberGenerator, young: Array, stones: Array) -> void:
+	var v: PackedVector3Array = of.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for i in range(0, v.size(), 9):
+		var ends := []
+		for e in [[i, i + 2], [i + 1, i + 4]]:
+			var low := at * v[e[0]]
+			var high := at * v[e[1]]
+			if low.y > _ground(low.x, low.z) or high.y < _ground(high.x, high.z):
+				break
+			for step in 10:
+				var mid := (low + high) * 0.5
+				if mid.y < _ground(mid.x, mid.z):
+					low = mid
+				else:
+					high = mid
+			ends.append(low)
+		if ends.size() < 2:
+			continue
+		var side: Vector3 = ends[1] - ends[0]
+		var out := Vector3.UP.cross(side).normalized()
+		for n in int(side.length() / 0.38 + own.randf()):
+			var p := (ends[0] as Vector3) + side * own.randf() + out * own.randf_range(-0.02, 0.10)
+			p.y = _ground(p.x, p.z)
+			if own.randf() < 0.3:
+				stones.append(MapLand._stand(p - Vector3(0, 0.02, 0), own.randf_range(1.0, 2.2) + 0.12 * h, own, 0.5))
+			else:
+				var lean := Basis(Vector3.UP.cross(out).normalized(), own.randf_range(0.15, 0.75)) * Basis(Vector3.UP, own.randf() * TAU)
+				(young[own.randi() % 4] as Array).append(Transform3D(lean.scaled(Vector3.ONE * (own.randf_range(0.20, 0.50) + 0.03 * h)), p))
+
+
+## A crowd of crystals whose shafts go on down into the ground, each its own way:
+## one that leans shows no cut foot where the ground falls away under it.
+static func _deep(k: int) -> ArrayMesh:
+	var a := MapLand.crystal_mesh(k).surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in range(0, v.size(), 9):         # (three triangles a side: two of the shaft, one of the tip)
+		var low := [v[i], v[i + 1]]
+		var high := [v[i + 2], v[i + 4]]
+		for e in [[i, 0], [i + 1, 1], [i + 3, 1]]:
+			v[e[0]] = (low[e[1]] as Vector3) + ((low[e[1]] as Vector3) - (high[e[1]] as Vector3)).normalized() * 0.16
+	a[Mesh.ARRAY_VERTEX] = v
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+## Does nothing of that size at q (her own space, level) stand in her hull or on her ramp?
+func _clear_of_her(q: Vector3, r: float) -> bool:
+	if absf(q.x) < 1.35 + r and q.z < 0.0:
+		return false
+	return not (absf(q.x) < (3.3 if q.z > -8.0 else 2.4) + r and q.z > -9.6 - r and q.z < 9.0)
+
+
+## Nor in what lies about where he has been working.
+func _clear_of_things(p: Vector3, r: float) -> bool:
+	for a: Array in [[Vector2(2.3, -4.6), Vector2(2.1, 0.4)], [Vector2(2.6, -3.0), Vector2(3.1, -2.3)], [Vector2(3.1, -2.3), Vector2(2.9, -0.9)], [Vector2(2.1, 0.4), Vector2(1.2, 1.4)], [Vector2(-2.1, 0.2), Vector2(-2.0, 1.1)]]:
+		if Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), a[0], a[1]).distance_to(Vector2(p.x, p.z)) < 0.5 + r:
+			return false
+	return true
+
+
+## One broken off: a metre from its jagged foot to its tip, both ends shut.
+static func _piece() -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = 21
+	var rings := [[], []]
+	for i in 6:
+		var a := TAU * i / 6.0
+		var out := r.randf_range(0.085, 0.115)
+		rings[0].append(Vector3(cos(a) * out * 0.9, r.randf_range(-0.03, 0.07), sin(a) * out * 0.9))
+		rings[1].append(Vector3(cos(a) * out, 0.76 + 0.09 * cos(a + 1.0), sin(a) * out))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i in 6:
+		var j := (i + 1) % 6
+		for v in [[rings[0][i], 0.2], [rings[0][j], 0.2], [rings[1][i], 0.75], [rings[0][j], 0.2], [rings[1][j], 0.75], [rings[1][i], 0.75], [rings[1][i], 0.75], [rings[1][j], 0.75], [Vector3(0.02, 1.0, 0.01), 1.0],
+				[rings[0][j], 0.2], [rings[0][i], 0.2], [Vector3(0.01, 0.05, -0.02), 0.35]]:
+			st.set_color(Color(v[1], 0.4, 0))
+			st.add_vertex(v[0])
+	st.generate_normals()
+	return st.commit()
+
+
 # ================================================================ sky, light, haze
 
 func _sky() -> void:
 	var sky := VetKit.night(self, env, 0.0, Color("16233c"), false)
 	var sm := sky.material_override as ShaderMaterial
-	sm.set_shader_parameter("low", Vector3(0.11, 0.17, 0.20))
-	sm.set_shader_parameter("high", Vector3(0.018, 0.032, 0.050))
-	sm.set_shader_parameter("band", Vector3(0.17, 0.20, 0.13))
+	sm.set_shader_parameter("low", Vector3(0.189, 0.266, 0.266))
+	sm.set_shader_parameter("high", Vector3(0.092, 0.134, 0.161))
+	sm.set_shader_parameter("band", Vector3(0.042, 0.049, 0.035))
 	env.fog_enabled = true
 	env.fog_light_color = Color("46574a")
 	env.fog_density = 0.011
@@ -375,12 +512,21 @@ func _wreckage() -> void:
 	VetKit.box(things, Vector3(0.52, 0.24, 0.30), by + Vector3(0, 0.12, 0), box, Vector3(0, 24, 0))
 	VetKit.box(things, Vector3(0.54, 0.05, 0.32), by + Vector3(0, 0.235, 0), dark, Vector3(0, 24, 0))
 	VetKit.box(things, Vector3(0.18, 0.03, 0.04), by + Vector3(0, 0.29, 0), steel, Vector3(0, 24, 0))
-	for e in [[0.5, 0.34, 40.0, 0.26], [0.62, 0.16, 10.0, 0.20], [0.42, 0.55, 75.0, 0.31]]:
+	for e in [[0.5, 0.34, 40.0, 0.26], [0.66, 0.12, 10.0, 0.20], [0.42, 0.60, 75.0, 0.31]]:
 		var at: Vector3 = by + Vector3(-float(e[0]), 0, float(e[1]))
-		VetKit.box(things, Vector3(0.022, 0.018, float(e[3])), Vector3(at.x, _ground(at.x, at.z) + 0.014, at.z), steel, Vector3(0, e[2], 0))
-	var off: Vector3 = _intake() + Vector3(-0.5, 0, 1.3)
+		_spanner(things, Transform3D(Basis(Vector3.UP, deg_to_rad(float(e[2]))), Vector3(at.x, _ground(at.x, at.z) + 0.012, at.z)), e[3], VetKit.worn(Color("3b3f45"), 0.5, 0.7, 0.5, 0.35, 0.0))
+	var off: Vector3 = _intake() + Vector3(0.02, 0, 1.60)
 	_cover(things, Transform3D(Basis.from_euler(Vector3(6, 33, 4) * PI / 180.0), Vector3(off.x, _ground(off.x, off.z) + 0.055, off.z)), dark)
-	VetKit.cable(things, [ship.transform * (INTAKE + Vector3(0.1, -0.3, -0.75)), _intake() + Vector3(-0.3, -_intake().y + 0.05, 1.0), Vector3(by.x + 0.5, by.y + 0.04, by.z - 0.6), Vector3(by.x + 0.12, by.y + 0.16, by.z + 0.05)], 0.013)
+	var from: Vector3 = ship.transform * (INTAKE + Vector3(0.1, -0.3, -0.75))
+	var hangs := [from]
+	for e in [[-0.015, 0.34, 0.0], [-0.035, 0.18, 0.015], [-0.04, 0.085, 0.05], [-0.02, 0.035, 0.11], [0.04, 0.017, 0.18]]:      # (it hangs down, and turns out along the ground)
+		hangs.append(Vector3(from.x + e[0], _ground(from.x + e[0], from.z + e[2]) + e[1], from.z + e[2]))
+	VetKit.cable(things, hangs, 0.013, null, 0.04)
+	var line := [hangs[-1]]
+	# (round behind the lid, where nobody walks)
+	for e in [[2.62, -3.00], [2.86, -2.92], [3.06, -2.72], [3.12, -2.42], [3.08, -2.08], [3.00, -1.74], [3.02, -1.38], [2.98, -1.02], [2.82, -0.68], [2.62, -0.36], [2.42, -0.04], [2.24, 0.26], [2.10, 0.55]]:
+		line.append(Vector3(e[0], _ground(e[0], e[1]) + 0.017, e[1]))
+	VetKit.cable(things, line + [Vector3(by.x + 0.34, by.y + 0.06, by.z - 0.17), Vector3(by.x + 0.21, by.y + 0.12, by.z - 0.09)], 0.013)
 	# Two cases one on the other, where your man stands.
 	var by2 := Vector3(-2.02, 0, 0.62)
 	by2.y = _ground(by2.x, by2.z) - 0.02
@@ -388,12 +534,33 @@ func _wreckage() -> void:
 	for e in [[0.0, 0.34, 0.0, box], [0.34, 0.28, 7.0, green]]:
 		VetKit.box(things, Vector3(0.46, float(e[1]) - 0.035, 0.98), by2 + Vector3(0, float(e[0]) + float(e[1]) * 0.5 - 0.0175, 0), e[3], Vector3(0, e[2], 0))
 		VetKit.box(things, Vector3(0.48, 0.035, 1.0), by2 + Vector3(0, float(e[0]) + float(e[1]) - 0.0175, 0), dark, Vector3(0, e[2], 0))
+		var turned := Basis(Vector3.UP, deg_to_rad(float(e[2])))
 		for z in [-0.3, 0.3]:
-			VetKit.box(things, Vector3(0.03, 0.07, 0.06), by2 + Basis(Vector3.UP, deg_to_rad(float(e[2]))) * Vector3(0.24, float(e[0]) + float(e[1]) - 0.05, z), steel, Vector3(0, e[2], 0))
+			VetKit.box(things, Vector3(0.03, 0.07, 0.06), by2 + turned * Vector3(0.24, float(e[0]) + float(e[1]) - 0.05, z), steel, Vector3(0, e[2], 0))
+		# (irons round its corners, and a grip at either end)
+		for z in [-0.485, 0.485]:
+			for x in [-0.225, 0.225]:
+				VetKit.box(things, Vector3(0.034, float(e[1]) - 0.040, 0.034), by2 + turned * Vector3(x, float(e[0]) + float(e[1]) * 0.5 - 0.0175, z), dark, Vector3(0, e[2], 0))
+			var g := by2 + turned * Vector3(0.0, float(e[0]) + float(e[1]) * 0.55, z * 1.055)
+			VetKit.rod(things, g - turned * Vector3(0.075, 0, 0), g + turned * Vector3(0.075, 0, 0), 0.010, steel)
+			for x in [-0.075, 0.075]:
+				VetKit.box(things, Vector3(0.018, 0.03, 0.036), g + turned * Vector3(x, 0, -signf(z) * 0.012), dark, Vector3(0, e[2], 0))
 	VetKit.weld(things)
 	_torch(by + Vector3(-0.05, 0.31, -0.04))
 	# Her own lamps still work: one in the bay.
 	ShipKit.lamp(light, ship.transform * Vector3(0, 2.7, -6.2), Color("ff9a6a"), 0.9, 4.2, false)
+
+
+## An open spanner that long, flat on the ground: its shaft, and a jaw at either end.
+func _spanner(up: Node3D, at: Transform3D, long: float, mat: Material) -> void:
+	var put := func(size: Vector3, p: Vector3, turn := 0.0) -> void:
+		VetKit.box(up, size, at * p, mat, Vector3(0, rad_to_deg(at.basis.get_euler().y) + turn, 0))
+	put.call(Vector3(0.016, 0.007, long - 0.05), Vector3.ZERO)
+	for k: float in [1.0, -1.0]:
+		var w := 0.021 if k > 0.0 else 0.016
+		put.call(Vector3(w * 1.7, 0.010, 0.020), Vector3(0, 0, k * (long * 0.5 - 0.022)))
+		for x: float in [1.0, -1.0]:
+			put.call(Vector3(0.010, 0.010, 0.030), Vector3(x * w * 0.78, 0, k * (long * 0.5 - 0.004)), x * k * 16.0)
 
 
 ## The lid off her engine, inside up: a rim, two ribs, the holes of its bolts,
@@ -476,7 +643,7 @@ func _marks() -> void:
 	at.call("creed_by", 1.55, -2.55, -24.0)      # once he has put him down: at his feet
 	at.call("hex_near", -2.95, -2.45, 38.0)      # where they stay once they've been up to you
 	at.call("litmus_near", 1.75, -0.75, -36.0)
-	at.call("cover_l", -7.5, -6.5, -42.0)
+	at.call("cover_l", -6.7, -5.9, -42.0)              # (clear of the end of her wing)
 	at.call("cover_r", -1.6, -9.4, 118.0)
 	at.call("air", -10.0, -46.0, 0.0)
 	marks["air"].origin.y = 13.0
@@ -592,8 +759,26 @@ func _solids() -> void:
 
 # ================================================================ every frame
 
+var _eye: Camera3D
+var _eye_far := 0.0
+
+func _see_far() -> void:
+	var c := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if c == null or c.far >= SEES:
+		return
+	_eye = c
+	_eye_far = c.far
+	c.far = SEES
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_eye) and _eye_far > 0.0:
+		_eye.far = _eye_far
+
+
 func tick(delta: float) -> void:
 	super(delta)
+	_see_far()
 	if delta <= 0.0:
 		for h: VetHaze in _bits:
 			h.tick(0.0)
@@ -602,8 +787,9 @@ func tick(delta: float) -> void:
 	for h: VetHaze in _bits:
 		h.tick(delta)
 	_with_stage()
+	_sways(delta)
 	gunship.tick(delta, _you().origin)
-	_in_her_bay()
+	_in_her_bay(delta)
 	for m: VetFieldsMan in crew.values():
 		m.tick(delta)
 	carry.tick(delta)
@@ -643,29 +829,34 @@ func _to_the_sill(id: String, when: float) -> void:
 	var m: VetFieldsMan = crew[id]
 	while gunship.age < when:
 		await ticked
-	m.play("loco/walk_forward", 0.15)
+	m.play("loco/walk_forward", 0.3)
 	await _during(0.95, func(u: float) -> void: _edge[id] = u * u * (3.0 - 2.0 * u))
-	m.play("gest/idle_rifle", 0.2)
+	if not _covering.has(id):
+		m.play("gest/idle_rifle", 0.3)
 
 
 ## Whoever is in her bay goes where she goes.
-func _in_her_bay() -> void:
+func _in_her_bay(delta := 0.0) -> void:
 	for id: String in _aboard:
 		var m: VetFieldsMan = crew[id]
 		var at: Array = BAY[id]
 		var spot := Transform3D(Basis(Vector3.UP, deg_to_rad(float(at[2]))), Vector3(at[0] + EDGE * float(_edge.get(id, 0.0)), VetFieldsGunship.FLOOR, at[1]))
 		if _aboard[id] is Array:             # (he has just got in: from where he stands to his place)
-			_aboard[id][1] = minf(1.0, float(_aboard[id][1]) + 0.02)
+			_aboard[id][1] = minf(1.0, float(_aboard[id][1]) + delta / 0.85)
 			spot = (_aboard[id][0] as Transform3D).interpolate_with(spot, TrooperRig.ease(_aboard[id][1]))
 		m.rig.transform = gunship.ship.transform * spot
 		m.yaw = atan2(m.rig.basis.z.x, m.rig.basis.z.z)
 		m._last = m.rig.transform
 		if m.body != null and is_instance_valid(m.body):
-			m.body.upright = false
-			m.body.loose = false
+			# (back in, he's on his own feet till her door is shut)
+			var stands: bool = _aboard[id] is Array and not _shut
+			m.body.upright = stands
+			m.body.loose = stands
 			m.body.walking = false
-			m.body.afloor = true
+			m.body.afloor = not stands
 
+
+var _shut := false                       # her door, behind them all
 
 ## The scene player that shows this place (none in a test).
 func _stage() -> LiveStage:
@@ -712,9 +903,30 @@ func _share(id: String, lm: LiveMan) -> void:
 	m.body.after = func(delta: float) -> void:
 		if not lm.free:
 			lm._posed(delta)
+		elif lm._has_gun():
+			m.rig.gun_follow()     # (the rifle goes where his hands are now)
 		m._after(delta)
 	if _own.has(id):
 		lm.free = true
+
+
+## With his rifle before him, his hands on his hips or his arms folded, he only
+## breathes in that clip: now and then his weight goes over onto his other leg.
+func _sways(delta: float) -> void:
+	var stage := _stage()
+	for id: String in crew:
+		var lm: LiveMan = stage.men.get(id) if stage != null else null
+		if lm == null or lm.free or lm.doing != LiveMan.STAND or not is_instance_valid(lm.body) or not lm.clip in QUIET:
+			_sway_in[id] = randf_range(1.0, 3.0)
+			continue
+		_sway_in[id] = float(_sway_in.get(id, 2.0)) - delta
+		if _sway_in[id] <= 0.0:
+			_sway_in[id] = randf_range(4.0, 8.0)
+			lm.body.shift()
+
+
+const QUIET := ["gest/idle_rifle", "walk/hips", "walk/one_hip", "walk/belt", "walk/folded"]
+var _sway_in := {}                       # id -> seconds till he does
 
 
 const KEEPS := ["_fresh", "_look", "_look_v", "_around", "_around_v", "_turn", "_lead", "_drag", "_drag_v", "_tall", "_once", "_centre", "bow", "swing", "dip", "over"]
@@ -809,6 +1021,7 @@ func _during(secs: float, fn: Callable) -> void:
 
 var _pad_box: Variant = null
 var _ball_box: Variant = null
+var _wing_box: Variant = null
 
 func _come() -> void:
 	gunship.come()
@@ -818,6 +1031,9 @@ func _come() -> void:
 	# (and the glass turret on her side, ahead of the door)
 	solid(LAND_AT + Vector3(0.85, 0, 2.95), Vector3(1.15, 1.0, 1.75))
 	_ball_box = boxes[-1]
+	# (her wing comes down to a man's shoulders out at its end)
+	solid(LAND_AT + Vector3(-3.87, 0, 6.90), Vector3(3.45, 1.0, 2.4))
+	_wing_box = boxes[-1]
 	for id: String in MIASMA:
 		_mine(id, true)
 		(men[id] as TrooperRig).visible = true
@@ -828,10 +1044,10 @@ func _come() -> void:
 	_to_the_sill("acrid", 13.15)
 	for e in [[1.8, "heard"], [6.3, "lamp"], [11.6, "turns"], [VetFieldsGunship.DOWN, "down"]]:
 		_later(e[0], func() -> void: done.emit(e[1]))
-	while gunship.age < 14.15:
+	while gunship.age < 13.86:
 		await ticked
 	_covers("hex", Vector2(-0.12, 1.05))
-	while gunship.age < 14.6:
+	while gunship.age < 14.22:
 		await ticked
 	_covers("acrid", Vector2(-0.28, 1.05))
 	while not gunship.landed:
@@ -842,31 +1058,45 @@ func _come() -> void:
 	_walks_off("litmus", [Vector3(-5.6, 0, -10.6), (marks.litmus as Transform3D).origin], "litmus")
 
 
-## Off her sill while she's still in the air, down on his heels, off at a run,
-## and on a knee with his back to you: first one side of her, then the other.
+## Off her sill while she's still in the air: down into his knees, a push, both
+## boots on the ground with his rifle up, and off at a run; then on a knee with
+## his back to you, first one side of her, then the other.
 func _covers(id: String, off: Vector2) -> void:
 	var m: VetFieldsMan = crew[id]
 	_covering[id] = true
 	var r := m.rig
+	r.play_anim("loco/jump_up", 0.24, 0.0)
+	r.clip_speed(DropOff.UP_LOW / 0.34)
+	await _secs(0.34)
+	r.clip_speed(1.0)
+	Sfx.play_at("armour_move_2", r, -6.0)
+	await _secs(DropOff.UP_OFF - DropOff.UP_LOW)
 	_aboard.erase(id)
 	_edge.erase(id)
-	var from := r.position
-	var yaw := r.rotation.y
-	yaw = atan2(r.basis.z.x, r.basis.z.z)
-	r.rotation = Vector3(0, yaw, 0)
-	var to := from + Vector3(off.x, 0, off.y)
+	var from := r.transform
+	var yaw := atan2(from.basis.z.x, from.basis.z.z)
+	var to := from.origin + Vector3(off.x, 0, off.y)
 	to.y = floor_y(Vector2(to.x, to.z))
-	Sfx.play_at("armour_move_2", r, -6.0)
-	m.rig.play_anim("rescue/land", 0.16, 0.355)
-	m.rig.clip_speed(0.9)
-	await _during(0.55, func(u: float) -> void:
-		# (out over the sill first, and only then down)
-		var k := pow(clampf((u - 0.30) / 0.70, 0.0, 1.0), 2.0)
-		var on := minf(u * 1.25, 1.0)
-		r.position = Vector3(lerpf(from.x, to.x, on), lerpf(from.y, to.y, k), lerpf(from.z, to.z, on))
+	var up := 1.1
+	var air := (up + sqrt(up * up + 2.0 * 9.8 * maxf(0.1, from.origin.y - to.y))) / 9.8
+	var falls := [0]
+	await _during(air, func(u: float) -> void:
+		var t := u * air
+		var on := (u * u * 2.0 if u < 0.25 else u - 0.125) / 0.875     # (he gets going as his knees push)
+		r.position = Vector3(lerpf(from.origin.x, to.x, on), maxf(to.y, from.origin.y + up * t - 4.9 * t * t), lerpf(from.origin.z, to.z, on))
+		r.basis = from.basis.slerp(Basis(Vector3.UP, yaw), minf(u * 2.0, 1.0))
+		if falls[0] < 2 and air - t <= DropOff.DOWN_ON:
+			falls[0] = 2
+			r.play_part("loco/jump_down", maxf(0.0, DropOff.DOWN_ON - air + t), r._player.get_animation("loco/jump_down").length, 0.13)
+		elif falls[0] < 1 and t > 0.12:
+			falls[0] = 1
+			r.play_anim("loco/jump_loop", 0.12, 0.0)
 		m._last = r.transform)
+	r.position = to
+	m._last = r.transform
+	_afloor(m, false)
 	Sfx.play_at("boots_land_%d" % (1 if id == "hex" else 3), r, -3.0)
-	await _secs(0.62 if id == "hex" else 0.5)
+	await _secs(DropOff.DOWN_GO - DropOff.DOWN_ON + (0.21 if id == "hex" else 0.13))
 	_mine(id, false)
 	_told("run", [id, COVERS[id]])
 	if id == "hex":
@@ -874,8 +1104,10 @@ func _covers(id: String, off: Vector2) -> void:
 	while _still_going(id):
 		await ticked
 	_told("pose", [id, "loco/idle_crouching_aiming"])
+	_raise(m, KNEELS_UP, 0.4)
 	await _secs(1.9 if id == "acrid" else 3.0)
 	_told("pose", [id, "off"])
+	_raise(m, 0.0, 0.5)
 	await _secs(0.5)
 	_told("run", [id, id])
 	while _still_going(id):
@@ -886,6 +1118,33 @@ func _covers(id: String, off: Vector2) -> void:
 
 
 var _covering := {}
+
+const KNEELS_UP := 0.074     # that much higher, or the knee he's on is in the ground
+const TOE := 0.035           # his toes' joint over what he stands on
+const ANKLE := 0.107         # and his ankle
+
+## Up by that, his front boot and his toes behind him down on the ground again.
+func _raise(m: VetFieldsMan, to: float, secs: float) -> void:
+	var r := m.rig
+	var from := r._model.position.y
+	m.over = func(_delta: float) -> void:
+		var ankle := r.bone_pos("l_foot")
+		m.boot_down("l", clampf(ankle.y - floor_y(Vector2(ankle.x, ankle.z)) - ANKLE, 0.0, r._model.position.y))
+		# (his shin turns about his knee, no more than that)
+		var knee := r.bone_pos("r_calf")
+		var toe := r.bone_pos("r_toe")
+		var gap := (toe.y - floor_y(Vector2(toe.x, toe.z)) - TOE) * r._model.position.y / KNEELS_UP
+		var shin := r.bone_pos("r_foot") - knee
+		var hinge := (knee - r.bone_pos("r_thigh")).cross(shin)
+		if gap > 0.0 and hinge.length() > 0.001:
+			var by := -asin(clampf(gap / maxf(knee.distance_to(toe), 0.1), 0.0, 0.4))
+			CrewBody._twist(r.skeleton(), r.skeleton().global_basis.get_rotation_quaternion(), r._bone["r_calf"], Quaternion(hinge.normalized(), by))
+	# (down again once his knee is off the ground)
+	var late := 0.35 if to < from else 0.0
+	await _during(secs, func(u: float) -> void: r._model.position.y = lerpf(from, to, TrooperRig.ease(clampf((u - late) / (1.0 - late), 0.0, 1.0))))
+	if to <= 0.0:
+		m.over = Callable()
+
 
 func _still_going(id: String) -> bool:
 	var stage := _stage()
@@ -907,7 +1166,6 @@ func _walks_off(id: String, points: Array, called: String) -> void:
 	if is_instance_valid(m.body):
 		m.body.afloor = false
 		m.body.upright = true
-		m.body.reset()
 	var to: Transform3D = marks[id]
 	# (straight out through the middle of the opening, shoulders and all: her door lies behind z 1.88)
 	var way := [gunship.bay(Vector3(0.55, 0, 0.80)), gunship.bay(Vector3(1.6, 0, 0.72)), gunship.bay(Vector3(2.7, 0, 0.72))]
@@ -916,7 +1174,35 @@ func _walks_off(id: String, points: Array, called: String) -> void:
 		await ticked
 	if id != "creed":
 		_mine(id, false)
+	else:
+		# (round the one in his arms as well, not only round him)
+		var c := m.rig.transform
+		solid(c * Vector3(0.05, 0, 0.57), Vector3(1.35, 1.0, 0.55), rad_to_deg(m.yaw))
+		_held_box = boxes[-1]
+		_holds_him("creed")
 	done.emit(called)
+
+
+## A man's whole weight in his arms while they talk: now and then it goes over
+## onto his other leg, and he hitches him up.
+func _holds_him(id: String) -> void:
+	var m: VetFieldsMan = crew[id]
+	var held := carry
+	_holder = id
+	var i := 0
+	while true:
+		await _secs(rng.randf_range(4.0, 7.5) if i > 0 else 3.0)
+		if _holder != id or not is_instance_valid(m.body):
+			return
+		m.body.shift()
+		i += 1
+		if i % 2 == 0:
+			await _secs(0.5)
+			if _holder == id:
+				await _during(0.9, func(u: float) -> void: held.hitch = 0.045 * pow(sin(PI * u), 2.0))
+
+
+var _holder := ""
 
 
 ## A cue's own man on his way, round what stands there and round whoever stands
@@ -943,8 +1229,9 @@ func _goes(id: String, points: Array, then := NAN, plain := 0, tail := 0) -> voi
 
 
 ## Up to somebody, wherever he is by the time he gets there. near: how far from
-## him he stops, side: how far to the other one's left.
-func _up_to(id: String, whom: Callable, near: float, side := 0.0) -> void:
+## him he stops, side: how far to the other one's left, by: what he goes past on
+## his way there.
+func _up_to(id: String, whom: Callable, near: float, side := 0.0, by := []) -> void:
 	var m: VetFieldsMan = crew[id]
 	for i in 3:
 		var w: Transform3D = whom.call()
@@ -953,7 +1240,7 @@ func _up_to(id: String, whom: Callable, near: float, side := 0.0) -> void:
 		if Vector2(to.x - m.at().x, to.z - m.at().z).length() < (0.10 if i == 0 else 0.30):
 			break
 		var d := w.origin - to
-		_goes(id, [to], atan2(d.x, d.z))
+		_goes(id, by + [to] if i == 0 else [to], atan2(d.x, d.z))
 		while m.busy():
 			await ticked
 	var now := (whom.call() as Transform3D).origin - m.at()
@@ -969,8 +1256,8 @@ func _you_stand() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, atan2(-e.basis.z.x, -e.basis.z.z)), Vector3(e.origin.x, floor_y(Vector2(e.origin.x, e.origin.z)), e.origin.z))
 
 
-## Two knocks with the flat of his fingers on somebody's helmet. top: the spot,
-## each frame. hit: what happens at each.
+## Two knocks with the flat of his fingers on somebody's helmet, with the hand he
+## hasn't got his rifle in. top: the spot, each frame. hit: what happens at each.
 func _knock(m: VetFieldsMan, top: Callable, hit: Callable) -> void:
 	var up := [0.0]
 	var at := func() -> Array:
@@ -979,9 +1266,9 @@ func _knock(m: VetFieldsMan, top: Callable, hit: Callable) -> void:
 		back = back.normalized()
 		var tilt := deg_to_rad(4.0 + 26.0 * float(up[0]))
 		var lies := (-back * cos(tilt) + Vector3.UP * sin(tilt)).normalized()
-		return [t + back * 0.075 + Vector3.UP * (0.012 + 0.085 * float(up[0])), lies, (Vector3.DOWN * cos(tilt) - back * sin(tilt)).normalized(), Vector3(-0.75, -0.55, 0.1), 0.12]
+		return [t + back * 0.075 + Vector3.UP * (0.012 + 0.085 * float(up[0])), lies, (Vector3.DOWN * cos(tilt) - back * sin(tilt)).normalized(), Vector3(0.75, -0.55, 0.1), 0.12]
 	up[0] = 1.0
-	m.hand("r", at, 1.15, Vector3(0, 0.0, 0.03))
+	m.hand("l", at, 1.15, Vector3(0, 0.0, 0.03))
 	await _secs(1.2)
 	for i in 2:
 		await _during(0.13, func(u: float) -> void: up[0] = 1.0 - u * u)
@@ -989,7 +1276,7 @@ func _knock(m: VetFieldsMan, top: Callable, hit: Callable) -> void:
 		await _during(0.20, func(u: float) -> void: up[0] = 0.8 * TrooperRig.ease(u))
 		await _secs(0.05)
 	await _secs(0.15)
-	m.let_go("r", 1.0)
+	m.let_go("l", 1.0)
 
 
 ## Hex, for luck: the one with the shaking rifle first, then you.
@@ -1001,7 +1288,8 @@ func _tap() -> void:
 	_mine("hex", true)
 	var crown := func() -> Vector3: return mate.rig.bone_moved("head") * Vector3(0.0, 1.862, 0.050)
 	_look_at("hex", mate.at() + Vector3(0, 1.62, 0))
-	await _up_to("hex", func() -> Transform3D: return mate.rig.transform, 0.56, -0.42)
+	# (beside him, and round by that side: his rifle may point straight ahead. He stops a quarter of a metre short of that)
+	await _up_to("hex", func() -> Transform3D: return mate.rig.transform, 0.14, -0.58, [mate.at() + mate.rig.basis * Vector3(-0.65, 0, 1.6)])
 	await _knock(h, crown, func() -> void:
 		Sfx.play_at("hit_armour_2", mate.rig, -21.0)
 		mate.turn_bone("head", Vector3(5, 0, 0), 0.07)
@@ -1009,7 +1297,7 @@ func _tap() -> void:
 	done.emit("tapped")
 	await _secs(0.2)
 	_look_at("hex", _you().origin)
-	await _up_to("hex", _you_stand, 0.74, 0.12)
+	await _up_to("hex", _you_stand, 0.88, 0.12)
 	_look_at("hex", _you().origin)
 	var over_eyes := func() -> Vector3:
 		var e := _you()
@@ -1020,12 +1308,15 @@ func _tap() -> void:
 		var stage := _stage()
 		if stage != null:
 			stage.shake(2.2, 0.22))
-	_look_free("hex")
-	_mine("hex", false)
-	_told("look", ["hex", "you"])
 	done.emit("tap")
-	await _secs(1.1)
-	_told("walk", ["hex", "hex_near"])
+	await _secs(0.45)
+	# (his rifle hangs till he's away from you: up in both his hands it would go through your legs)
+	_look_free("hex")
+	var to: Transform3D = marks.hex_near
+	_goes("hex", [to.origin], to.basis.get_euler().y)
+	while h.busy():
+		await ticked
+	_mine("hex", false)
 
 
 func _later(secs: float, fn: Callable) -> void:
@@ -1078,7 +1369,7 @@ func _scrape() -> void:
 		_blade.visible = true
 		m.hand("l", func() -> Array: return [mine.call(Vector3(0.10, 1.17, 0.31)), way.call(Vector3(-0.72, 0.10, 0.60)), way.call(Vector3(-0.55, 0.05, -0.80)), Vector3(0.6, -0.8, -0.2), 0.62], 0.7)
 		m.hand("r", func() -> Array: return [mine.call(Vector3(-0.13, 1.13, 0.30)), way.call(Vector3(0.45, 0.25, 0.85)), way.call(Vector3(0.75, -0.55, -0.20)), Vector3(-0.6, -0.8, -0.2), 0.62], 0.7))
-	await _up_to("litmus", _you_stand, 0.78, -0.27)
+	await _up_to("litmus", _you_stand, 0.78, -0.27, [Vector3(-1.45, 0, -2.75)])      # (well clear of the one in Creed's arms)
 	# The edge of the plate on your right shoulder, as your own eyes have it.
 	var plate := func() -> Transform3D:
 		var y := _you_stand()
@@ -1142,14 +1433,15 @@ func _oh_no() -> void:
 	var h: VetFieldsMan = crew.hex
 	_told("look", ["hex", "you"])
 	var r := h.rig
-	h.hand("r", func() -> Array:
+	# (the hand off the barrel: the other one has his rifle)
+	h.hand("l", func() -> Array:
 		var t := r.bone_moved("head")
 		var b := t.basis.orthonormalized()
-		return [t * Vector3(-0.045, 1.835, 0.115), (b.x * 0.75 + b.y * 0.45 - b.z * 0.25).normalized(), (-b.z * 0.65 - b.y * 0.75).normalized(), Vector3(-0.85, -0.35, 0.25), 0.15], 0.75, Vector3(-0.05, 0, 0.12))
+		return [t * Vector3(0.045, 1.835, 0.115), (-b.x * 0.75 + b.y * 0.45 - b.z * 0.25).normalized(), (-b.z * 0.65 - b.y * 0.75).normalized(), Vector3(0.85, -0.35, 0.25), 0.15], 0.75, r.global_basis.orthonormalized() * Vector3(0.05, 0, 0.12))
 	h.turn_bone("head", Vector3(9, 0, 0), 0.7)
 	await _secs(3.4)
 	h.turn_bone("head", Vector3.ZERO, 0.6)
-	h.let_go("r", 0.8)
+	h.let_go("l", 0.8, r.global_basis.orthonormalized() * Vector3(0.08, 0, 0.20))
 
 
 func _goes_quiet() -> void:
@@ -1170,7 +1462,9 @@ func _goes_quiet() -> void:
 func _lay() -> void:
 	var c: VetFieldsMan = crew.creed
 	_mine("creed", true)
+	_holder = ""
 	_clear_ground()
+	boxes.erase(_held_box)
 	var lie: Transform3D = marks.lay
 	var to := carry.stand(lie)
 	_goes("creed", [to.origin], to.basis.get_euler().y)
@@ -1214,6 +1508,7 @@ func _lies_there() -> void:
 
 
 var _lost_box: Variant = null
+var _held_box: Variant = null
 
 
 ## Where your head is and which way you look: the camera, if it's a man's eyes
@@ -1248,7 +1543,7 @@ func _mend() -> void:
 	var rim := func() -> Array:
 		var hub: Transform3D = _fan.get_parent().global_transform
 		var out := hub.basis.z.normalized()           # (into her)
-		return [hub * Vector3(0.39, 0.27, -0.13), (Vector3.UP + hub.basis.x.normalized() * 0.35).normalized(), out, Vector3(0.7, -0.7, 0.0), 0.12]
+		return [hub * Vector3(0.446, 0.309, -0.198), (Vector3.UP + hub.basis.x.normalized() * 0.35).normalized(), out, Vector3(0.7, -0.7, 0.0), 0.12]
 	await _secs(0.4)
 	var stage := _stage()
 	var lm: LiveMan = stage.men.get("acrid") if stage != null else null
@@ -1331,7 +1626,7 @@ func _afloor(m: VetFieldsMan, yes: bool) -> void:
 
 ## The piece that was stuck in it: out over the lip, down, and it lies there.
 func _fall() -> void:
-	var v := Vector3(-1.15, 0.35, 0.55)
+	var v := Vector3(-0.75, 0.45, 1.05)          # (clear of his boots)
 	var spin := Vector3(2.0, -5.0, 7.0)
 	_chunk.position += Vector3(-0.12, 0.0, 0.0)
 	var hits := 0
@@ -1383,19 +1678,21 @@ func _leave() -> void:
 	await _secs(0.4)
 	gunship.door(false)
 	await _secs(VetFieldsGunship.LEAF_SECS - 0.2)
+	_shut = true
 	done.emit("aboard83")
 	await _secs(0.4)
 	gunship.go()
 	if _pad_box != null:
 		boxes.erase(_pad_box)
 		boxes.erase(_ball_box)
+		boxes.erase(_wing_box)
 	await _secs(6.0)
 	done.emit("leave")
 
 
 ## Where each goes through her side: clear of the post in front and of the leaf behind.
 const DOORS := {"litmus": 0.80, "acrid": 0.05, "hex": 0.80, "creed": 0.68}
-const WAITS := {"litmus": [2.5, 0.80, 180], "creed": [2.9, 0.68, 180], "acrid": [3.5, 2.55, 25], "hex": [2.75, 2.05, -12]}   # x and z in her space, and which way he looks
+const WAITS := {"litmus": [2.5, 0.80, 180], "creed": [2.9, 0.68, 180], "acrid": [2.75, 2.05, 14], "hex": [3.7, 2.92, 27]}   # x and z in her space, and which way he looks
 var _queue: Array = []                   # who still has to get in, in that order
 
 func _back_aboard(id: String) -> void:
@@ -1446,25 +1743,30 @@ func _puts_rifle_down(m: VetFieldsMan) -> void:
 	var gun := r.gun_node()
 	if gun == null:
 		return
-	var from := gun.global_transform
-	var size := from.basis.get_scale()
-	from = from.orthonormalized()
+	var now := [Transform3D.IDENTITY]
+	var size := gun.global_basis.get_scale()
+	# (how his hands lie on it, taken while he's posed: before that they're where his clip alone has them)
 	var hands := {}
-	for s in ["l", "r"]:
-		var a: Array = m._as_clip(s)
-		var inv := from.affine_inverse()
-		hands[s] = [inv * (a[0] as Vector3), inv.basis * (a[1] as Vector3), inv.basis * (a[2] as Vector3), a[3], 0.55]
+	m.over = func(_delta: float) -> void:
+		now[0] = gun.global_transform.orthonormalized()
+		var inv: Transform3D = now[0].affine_inverse()
+		for s in ["l", "r"]:
+			var a: Array = m._as_clip(s)
+			hands[s] = [inv * (a[0] as Vector3), inv.basis * (a[1] as Vector3), inv.basis * (a[2] as Vector3), a[3], 0.55]
+	while hands.is_empty():
+		await ticked
+	m.over = Callable()
+	var from: Transform3D = now[0]
 	# On its side along the case, its barrel away to his left.
 	var d := Vector3(0.06, 0, 1).normalized()
 	var way := Basis(Vector3.UP, (-d).cross(Vector3.UP).normalized(), -d).orthonormalized()
 	var to := Transform3D(way, top - way * Vector3(0, 0.02, -0.22))
-	var now := [from]
 	r.gun_rest = r.global_transform.affine_inverse() * from.scaled_local(size)
 	for s: String in ["l", "r"]:
 		m.hand(s, func() -> Array:
 			var t: Transform3D = now[0]
 			var a: Array = hands[s]
-			return [t * (a[0] as Vector3), t.basis * (a[1] as Vector3), t.basis * (a[2] as Vector3), a[3], a[4]], 0.05)
+			return [t * (a[0] as Vector3), t.basis * (a[1] as Vector3), t.basis * (a[2] as Vector3), a[3], a[4]], 0.35)
 	m.bow(33.0, 1.1)
 	await _during(1.25, func(u: float) -> void:
 		var k := TrooperRig.ease(u)
@@ -1517,18 +1819,24 @@ func _bear() -> void:
 	await c.take()
 	_look_free("mate")
 	_mine("mate", false)
+	_holds_him("mate")
 	done.emit("bear")
 
 
 ## And round her nose with him, up the ramp and in.
 func _bear_aboard() -> void:
 	var m: VetFieldsMan = crew.mate
+	_holder = ""
 	_mine("mate", true)
 	var deck := func(x: float, z: float) -> Vector3: return ship.transform * Vector3(x, 1.0, z)
 	m.gait = "carry"
 	m.pace = 0.92
-	m.go([Vector3(0.1, 0, -1.2), Vector3(-0.35, 0, 2.4), Vector3(1.6, 0, 6.6), deck.call(-1.0, -15.0), deck.call(0.10, -12.6), deck.call(0.10, -9.4), deck.call(0.10, -6.6)])
+	m.go([Vector3(0.1, 0, -1.2), Vector3(-0.35, 0, 2.4), Vector3(1.4, 0, 6.75), deck.call(-1.0, -15.0), deck.call(-0.02, -12.6), deck.call(-0.02, -9.4), deck.call(-0.02, -6.6)])
 	while m.busy():
+		# (she's as wide inside as he is long)
+		var q := _to_ship * m.at()
+		if carry != null:
+			carry.tucks = smoothstep(-13.4, -10.4, q.z) * (1.0 - smoothstep(1.0, 1.8, absf(q.x)))
 		await ticked
 	done.emit("aboard")
 

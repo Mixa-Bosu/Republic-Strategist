@@ -155,6 +155,7 @@ const BOSS_WALK := "stride/stern"
 const BOSS_WALKS := 1.55
 const BOSS_STEP := 0.72        ## about how long a step he takes (the stride's own are 0.85: he is going up a ramp)
 const BOSS_TURN_RATE := 1.3    ## how fast his turn to the box is played
+const BOSS_LANDS := 0.34       ## this long into it (seconds) his other boot is round and down
 const BOSS_VEER := 34.0        ## how far round to the box his way in has brought him before that turn (degrees), and over
 const BOSS_VEERS := 1.5        ## ... how long a bend (metres)
 const BOSS_FINDS := 1.15       ## his eyes go to the box this long before he is in over the sill
@@ -224,6 +225,12 @@ static func rise(x: float, z: float) -> float:
 	if z >= -9.3:
 		return line if absf(x) < 1.12 else 0.0
 	return line * clampf((0.82 - absf(x)) / 0.22, 0.0, 1.0)
+
+
+## How what a boot stands on lies there: along her ramp, level everywhere else.
+static func slope(x: float, z: float) -> Basis:
+	var on := smoothstep(-12.6, -12.4, z) * (1.0 - smoothstep(-9.42, -9.2, z)) * (1.0 - smoothstep(0.62, 0.82, absf(x)))
+	return Basis(Vector3.RIGHT, -atan2(0.94, 3.18) * on) if on > 0.0 else Basis.IDENTITY
 
 
 static func _at(x: float, z: float, yaw: float, y := 0.0) -> Transform3D:
@@ -339,6 +346,8 @@ static func _actor(t: Dictionary, ship: Node3D, armed := true) -> Dictionary:
 	ship.add_child(rig)
 	var feet := CineSteps.Feet.new(rig, ship)
 	feet.ground = Callable(CineShuttle, "ground")
+	feet.lies_as = Callable(CineShuttle, "slope")
+	feet.whole = true
 	feet.soft = 0.05
 	return {"rig": rig, "feet": feet, "legs": [], "leg": 0, "feet_from": -1.0, "slot": -1, "calm": 0.3}
 
@@ -346,7 +355,7 @@ static func _actor(t: Dictionary, ship: Node3D, armed := true) -> Dictionary:
 ## The same man as he rides: posed, a hand on his handle (CineLaat's riders).
 static func _rider(t: Dictionary, ship: Node3D, n: int, armed := true) -> TrooperRig:
 	var rig := TrooperRig.create(CLONE, Color.WHITE, TrooperRig.look_for(t), armed)
-	rig.transform = place(ship, n)
+	rig.transform = place(ship, n).translated(Vector3(0.0, 0.014, 0.0))      # (his soles on her deck: posed, they are that much lower than walking)
 	rig.pose = "strap"
 	rig.snap_pose()
 	for mi in rig.find_children("*", "MeshInstance3D", true, false):
@@ -876,7 +885,9 @@ static func _trooper(sc: Scene, m: Dictionary, cut: Dictionary, t_foot: float) -
 	round2["ends"] = _ends_at(turn_clip, CineSteps.length(turn_clip) - BAY_TURN_CUT, begin.affine_inverse() * to)
 	round2["warp"] = [0.25, CineSteps.length(turn_clip) - BAY_TURN_CUT - 0.05]
 	round2["comes"] = [float(w_in.front) * BAY_FRONT, BAY_COMES_V, BAY_COMES]
-	round2["down"] = {String(walk.on): 0.3}
+	# (his other boot comes round and down, and stays: he swivels on them)
+	round2["down"] = {String(walk.on): 0.3, ("r" if walk.on == "l" else "l"): [BOSS_LANDS * BOSS_TURN_RATE / BAY_TURN_RATE, 9.0]}
+	m["t_round"] = t
 	legs.append(round2)
 	t = float(round2.t1)
 	# ---- a hand up to his handle as he comes round (he does not finish
@@ -948,8 +959,10 @@ static func _boss(sc: Scene, m: Dictionary, cut: Dictionary, last_foot: float, w
 	round["ends"] = _ends_at(turn_clip, PRESS_FROM, begin.affine_inverse() * at_box)
 	round["warp"] = [0.25, PRESS_FROM]
 	round["comes"] = [front, BAY_COMES_V, BAY_COMES]
-	round["down"] = {String(walk.on): 0.3}
+	# (his other boot comes round and down, and stays: he swivels on it)
+	round["down"] = {String(walk.on): 0.3, ("r" if walk.on == "l" else "l"): [BOSS_LANDS, 9.0]}
 	legs.append(round)
+	m["t_round"] = t
 	t = float(round.t1)
 	var press := CineHangar._clip_leg(PRESS, t, 1.0, PRESS_SKIPS, CineSteps.length(PRESS), at_box, 0.24)
 	legs.append(press)
@@ -1016,6 +1029,7 @@ static func _frame(sc: Scene, dt: float) -> void:
 		(m.ride as Node3D).visible = aboard
 		if aboard:
 			continue
+		(m.feet as CineSteps.Feet).swivels = t >= float(m.t_round)
 		var leg := _step(sc, m, dt)
 		var clip := String(leg.clip)
 		# ---- what he carries
@@ -1074,6 +1088,7 @@ static func _boss_frame(sc: Scene, dt: float) -> void:
 		sc.wall_rifle.visible = t < float(cut.pilot2)
 	if not acting:
 		return
+	(m.feet as CineSteps.Feet).swivels = t >= float(m.t_round)
 	_step(sc, m, dt)
 	var B := rig.global_transform.basis.orthonormalized()
 	var X := sc.ship.global_transform
@@ -1101,7 +1116,10 @@ static func _boss_frame(sc: Scene, dt: float) -> void:
 		if pin > 0.0:
 			var b := AttackShuttle.spot(sc.ship, "Press_Hatch")
 			var at := X * (b.origin - b.basis.y.normalized() * 0.010 * into)
-			rig.lay_hand("l", at, B * Vector3(-0.2, 0.93, 0.32).normalized(), X.basis * -b.basis.y.normalized(), B * Vector3(0.7, -0.68, -0.2), 0.12, -1.0, pin * 0.85)
+			# (his fingers along the box's face, not into it)
+			var face := X.basis * -b.basis.y.normalized()
+			var fingers := (B * Vector3(-0.2, 0.93, 0.32)).slide(face).normalized() - face * 0.08
+			rig.lay_hand("l", at, fingers.normalized(), face, B * Vector3(0.7, -0.68, -0.2), 0.12, -1.0, pin * 0.85)
 		# ---- his eyes find the box from the ramp, and his chest starts round
 		# after them: his body is still coming up square as his head goes. It
 		# is the way to the box from the way he faces, so it is used up as he
@@ -1123,6 +1141,12 @@ static func _boss_frame(sc: Scene, dt: float) -> void:
 		if head_to != Vector2.ZERO:
 			rig.nudge("head", head_to.x, head_to.y)
 		return
+	# His fingers go shut round the bar as his palm gets there. (The move has
+	# them as a trooper's glove needs them; a bare hand would stay half open.)
+	rig.close_hand("l", BAR_SHUT, E(t, float(cut.handle) + 0.36, float(cut.handle) + 0.62))
+
+
+const BAR_SHUT := 0.86        ## how far a hand is shut on a handle's bar (1 is a fist)
 
 
 static func waves_at(m: Dictionary, t: float) -> bool:
@@ -1534,6 +1558,12 @@ static func stage(s: CineShot, outside := "space", opts := {}) -> Dictionary:
 	ship.position = PARK
 	s.add_child(ship)
 	AttackShuttle.wings(ship, 1.0)     # folded up, as she stands on a deck
+	# (the soft dark under her lies on the deck, not on her: she tilts as she lifts)
+	var under := Node3D.new()
+	under.name = "UnderHer"
+	under.position = PARK
+	root.add_child(under)
+	ShipDecks.shuttle_shade(under)
 	var engines := []
 	for i in 6:
 		var e := CineKit.engine(AttackShuttle.spot(ship, "Engine%d" % (i + 1)).origin, 0.2, Color(0.62, 0.84, 1.0), float(i) * 2.3)
@@ -1594,7 +1624,7 @@ static func stage(s: CineShot, outside := "space", opts := {}) -> Dictionary:
 	straps.ship = ship
 	ship.add_child(straps)
 	ship.set_meta("straps", straps)
-	return {"root": root, "ship": ship, "lights": lights, "engines": engines, "beacons": beacons}
+	return {"root": root, "ship": ship, "lights": lights, "engines": engines, "beacons": beacons, "under": under}
 
 
 static func _mix(lights: Dictionary, called: String, alarm := 1.0) -> void:
@@ -1711,6 +1741,8 @@ static func embark(opts := {}) -> CineShot:
 		ship.rotation = Vector3(deg_to_rad(0.05 * run_up * sin(t * 33.0) + 0.9 * jolt - 1.3 * up * (1.0 - E(go, 0.0, 1.0)) - 2.4 * E(go, 0.0, 1.2)),
 			0.0, deg_to_rad(run_up * (0.10 * sin(t * 5.3) + 0.07 * sin(t * 29.0)) + 1.4 * hover * sin((t - lift) * 1.1)))
 		AttackShuttle.legs(ship, 1.0 - E(t, leave - 0.2, leave + 1.5))
+		(st.under as Node3D).position.z = P.z - out
+		ShipDecks.shade_of(st.under, clampf(1.0 - 0.6 * up - E(go, 0.8, 3.0), 0.0, 1.0))
 		_engines(engines, 0.5 * E(t, p1 + 0.3, p1 + 2.0) + 0.35 * E(t, lift - 1.0, lift + 0.3) + 0.4 * E(go, 0.0, 1.2))
 		sc.sway = 0.16 + 0.84 * E(t, lift - 0.15, lift + 0.5)
 		sc.flown += dt * CineLaat.PACE
@@ -1723,6 +1755,7 @@ static func embark(opts := {}) -> CineShot:
 		seat.sway = Vector2.ZERO
 		cab.tap("l", taps_1, t - (p1 + 0.5), 0.6)
 		cab.tap("r", taps_2, t - (p2 + 0.15), 0.6)
+		var bends := seat.sway.y        # (over to the buttons, or his arm is too short for them)
 		cab.to_throttle(clampf((t - (p2 + 2.45)) / 0.75, 0.0, 1.0))
 		cab.throttle(float(CineLaat._track(t - p2, [[3.2, 0.0], [3.5, 0.12], [3.75, 0.12], [4.5, 1.0]])))
 		cab.stick(0.12 * CineLaat._drift(t * 0.9, 3.0) * E(t, lift - 0.8, lift + 0.6), float(CineLaat._track(t - lift, [[-0.2, 0.0], [0.8, 0.9], [2.2, 0.6]])))
@@ -1732,7 +1765,7 @@ static func embark(opts := {}) -> CineShot:
 		var a1 := t - p1
 		var a2 := t - p2
 		var lean := 5.0 * E(t, lift - 1.0, lift - 0.1) * (1.0 - E(t, lift, lift + 0.4)) - 4.0 * E(t, lift, lift + 0.4) * (1.0 - 0.5 * E(t, lift + 1.2, lift + 2.6))
-		seat.sway = Vector2(0.9 * d1 - 3.0 * E(a1, 0.55, 1.05) * (1.0 - E(a1, 2.55, 3.15)) - 3.0 * E(a2, 2.45, 3.1), 0.9 * d2 + lean)
+		seat.sway = Vector2(0.9 * d1 - 3.0 * E(a1, 0.55, 1.05) * (1.0 - E(a1, 2.55, 3.15)) - 3.0 * E(a2, 2.45, 3.1), 0.9 * d2 + lean + bends)
 		seat.sway += Vector2(-0.35 * rad_to_deg(ship.rotation.z), 1.2 * CineLaat._took(t - lift - 0.03, 0.16, 0.2))
 		flier.chest_turn = 1.5 * d3 - 6.0 * E(a1, 0.55, 1.05) * (1.0 - E(a1, 2.65, 3.25))
 		if t < p2:
@@ -2670,7 +2703,7 @@ static func land(opts := {}) -> CineShot:
 		cab.to_throttle(clampf(flies, 0.0, 1.0))
 		cab.throttle(clampf(power - 0.3, 0.0, 1.0))
 		cab.stick(0.1 * CineLaat._drift(t * 0.9, 3.0) * flies, 0.3 * flies)
-		seat.sway = Vector2(0.9 * CineLaat._drift(t * 0.45, 1.0), 0.9 * CineLaat._drift(t * 0.4, 2.0))
+		seat.sway = Vector2(0.9 * CineLaat._drift(t * 0.45, 1.0), 0.9 * CineLaat._drift(t * 0.4, 2.0) + seat.sway.y)
 		flier.head_nod = 1.2 * CineLaat._drift(t * 0.4, 2.0) + float(CineLaat._track(a2, [[0.0, 2.0], [0.25, 12.0], [1.2, 14.0], [1.7, 4.0]]))
 		flier.head_turn = 1.5 * CineLaat._drift(t * 0.45, 1.0) + float(CineLaat._track(a2, [[0.0, 0.0], [0.3, -5.0], [1.2, -5.0], [1.7, 0.0]]))
 		# ---- the cut we are on

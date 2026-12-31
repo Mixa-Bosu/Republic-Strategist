@@ -9,9 +9,11 @@ const SENS := 0.0021
 const UP := 0.62                 # how far it tilts
 const DOWN := -1.05
 const THICK := 0.17              # as far as it keeps off a wall
+const WAYS := [1.0, 0.6, 0.25, -0.2, -0.6, -1.0]   # beside a wall: how far out over his shoulder it may be
 
 var cam: Camera3D
 var solids: VetDashSolids
+var floor_at := Callable()       ## (x, z) -> how high the ground is: looking up, it doesn't go down into it
 var yaw := 0.0                   # 0 looks along -z
 var pitch := -0.08
 var shake := Transform3D.IDENTITY
@@ -32,8 +34,23 @@ var _leant := ""               # what he leaned on last, and how long ago
 var _leant_t := 9.0
 var _face := Vector3.ZERO        # out of it by this side
 var _aside := Vector3.ZERO       # and this far
+var _in: VetDashSolids.Box = null     # out of this
+var _soft := false               # not all at once
 var _clear := 1.0                # how much of the way out over his shoulder is free
 var _shut := 0.0                 # how long something has stood between them
+var _side_v := 0.0               # ... and how fast each of them goes
+var _off_v := 0.0
+var _lift_v := 0.0
+var _aside_v := Vector3.ZERO
+var _best := 1.0                 # beside a wall: so far out over his shoulder (-1 the other one)
+var _open := 0.0                 # ... with so much room behind him
+var _asked := 1.0
+var _seek := 0.0
+var _way := 0
+var _most := 0.0
+var _next := Vector2.ZERO
+var _wall := false               # there is one
+var _end := Vector3.ZERO
 
 
 func setup(c: Camera3D, s: VetDashSolids) -> void:
@@ -86,16 +103,20 @@ func flat(h: Vector2) -> Vector3:
 
 ## What he leans on may stand between them for a moment, but the camera is never
 ## inside it: out by the nearest of its sides or its top, the same one for as
-## long as it is in there, and then back slowly.
-func _beside(c: Vector3, tag: String, dt: float) -> Vector3:
+## long as it is in there, and then back slowly. any: nor in anything else, and
+## out of that on the side he is on himself.
+func _beside(c: Vector3, tag: String, any: bool, dt: float) -> Vector3:
 	for e in solids.list:
-		if tag == "" or e.tag != tag:
+		var leans := tag != "" and e.tag == tag
+		if not leans and not (any and e.shot):
 			continue
 		var p := e.inv * c
 		var h := e.half + Vector3.ONE * THICK
 		if absf(p.x) >= h.x or absf(p.y) >= h.y or absf(p.z) >= h.z:
 			continue
-		if _face == Vector3.ZERO:
+		if _face == Vector3.ZERO or _in != e and (not leans or _in.tag != tag):
+			_in = e
+			_soft = not leans
 			var least := h.y - p.y
 			_face = Vector3.UP
 			for i: int in [0, 2]:
@@ -103,14 +124,37 @@ func _beside(c: Vector3, tag: String, dt: float) -> Vector3:
 					least = h[i] - absf(p[i])
 					_face = Vector3.ZERO
 					_face[i] = signf(p[i])
+			if not leans:
+				var he := e.inv * _at
+				least = -INF
+				for i in 3:
+					if absf(he[i]) - h[i] > least:
+						least = absf(he[i]) - h[i]
+						_face = Vector3.ZERO
+						_face[i] = signf(he[i])
 		var i := _face.abs().max_axis_index()
 		var q := p
 		q[i] = _face[i] * h[i]
-		_aside = e.xf * q - c
+		var out: Vector3 = e.xf * q - c
+		if _soft:
+			out = _aside + (out - _aside).limit_length(8.0 * dt)
+		_aside_v = ((out - _aside) / dt).limit_length(6.0) if dt > 0.0 else Vector3.ZERO
+		_aside = out
 		return c + _aside
 	_face = Vector3.ZERO
-	_aside *= exp(-7.0 * dt)
+	var b := _aside_v + _aside * 9.0
+	_aside = (_aside + b * dt) * exp(-9.0 * dt)
+	_aside_v = b * exp(-9.0 * dt) - _aside * 9.0
 	return c + _aside
+
+
+## From x, going at v, to there: it sets off softly and stops softly (w: how
+## fast). [where it is then, how fast it goes]
+static func _glide(x: float, v: float, to: float, w: float, dt: float) -> Array:
+	var y := x - to
+	var b := v + y * w
+	var e := exp(-w * dt)
+	return [to + (y + b * dt) * e, (v - b * w * dt) * e]
 
 
 ## Which side of him has the more room, the one it is on by preference, and
@@ -131,6 +175,55 @@ func _roomier(off: float, now: float, skip: String, edge := 0.0) -> float:
 	return best
 
 
+## As low as it may be there.
+func _lowest(p: Vector3) -> float:
+	return float(floor_at.call(Vector2(p.x, p.z))) + THICK if floor_at.is_valid() else -INF
+
+
+## How far back there is room for it, that far out beside him.
+func _back(out: float, far: float, skip: String) -> float:
+	var b := _at + right() * out
+	var h := solids.ray(_at, b, THICK, skip)
+	if not h.is_empty():
+		b = _at.lerp(b, maxf(0.0, float(h.t) - 0.02 / absf(out)))
+	_end = b - ahead() * far
+	h = solids.ray(b, _end, THICK, skip)
+	return far * (1.0 if h.is_empty() else float(h.t))
+
+
+## With a wall on that side of him: less far out, or over the other shoulder, so
+## that it doesn't stand in the wall. It looks at two of the ways a frame. What
+## he is only running past is left to tick.
+func _by_wall(side: float, off: float, far: float, skip: String, dt: float) -> float:
+	_seek -= dt
+	if _asked != side:
+		_asked = side
+		_best = side
+		_way = 0
+	elif _way == 0 and _seek > 0.0:
+		return _best
+	for i in 2:
+		var to: float = side * WAYS[_way]
+		var room := _back(to * off, far, skip)
+		if _way == 0:
+			_wall = room < far * 0.95 and (_wall or _shut > 0.3 or solids.inside(_end, THICK - 0.03))
+			if not _wall:
+				_best = side
+				_open = room
+				_seek = 0.05
+				return side
+		# (rather the usual one, and rather the one it has now)
+		var score := room - 0.45 * absf(side - to) + (0.25 if to == _best else 0.0)
+		if _way == 0 or score > _most:
+			_most = score
+			_next = Vector2(to, room)
+		_way = (_way + 1) % WAYS.size()
+	if _way == 0:
+		_best = _next.x
+		_open = _next.y
+	return _best
+
+
 func snap(m: VetDashMan) -> void:
 	_at = m.pos + Vector3.UP * m.tall()
 	_v = Vector3.ZERO
@@ -139,6 +232,13 @@ func snap(m: VetDashMan) -> void:
 	_lift = 0.0
 	_face = Vector3.ZERO
 	_aside = Vector3.ZERO
+	_side_v = 0.0
+	_off_v = 0.0
+	_lift_v = 0.0
+	_aside_v = Vector3.ZERO
+	_seek = 0.0
+	_way = 0
+	_wall = false
 	tick(m, 0.0)
 
 
@@ -235,9 +335,21 @@ func tick(m: VetDashMan, dt: float) -> void:
 	# (the shoulder it was at behind the pillar it keeps for the next few steps)
 	if m.mode == VetDashMan.FREE and _leant_t < 1.6:
 		side = signf(_side) if absf(_side) > 0.3 else side
-	_side = lerpf(_side, side, 1.0 - exp(-(3.0 if m.mode == VetDashMan.FREE else 5.0) * dt)) if dt > 0.0 else side
-	_off = lerpf(_off, off, 1.0 - exp(-6.0 * dt))
-	_lift = lerpf(_lift, lift, 1.0 - exp(-5.0 * dt))
+	var walks := m.mode == VetDashMan.FREE and not hands and dt > 0.0
+	if walks:
+		side = _by_wall(side, off, far, skip, dt)
+	if dt > 0.0:
+		var g := _glide(_side, _side_v, side, 6.0 if m.mode == VetDashMan.FREE else 9.0, dt)
+		_side = g[0]
+		_side_v = g[1]
+		g = _glide(_off, _off_v, off, 9.0, dt)
+		_off = g[0]
+		_off_v = g[1]
+		g = _glide(_lift, _lift_v, lift, 9.0, dt)
+		_lift = g[0]
+		_lift_v = g[1]
+	else:
+		_side = side
 	_fov = lerpf(_fov, fov, 1.0 - exp(-4.0 * dt))
 	# Out over his shoulder, then back: each as far as there is room.
 	var a := _at + Vector3.UP * _lift * 0.5
@@ -245,25 +357,42 @@ func tick(m: VetDashMan, dt: float) -> void:
 	var h := solids.ray(a, b, THICK, skip)
 	var clear := maxf(0.0, float(h.t)) if not h.is_empty() else 1.0
 	_clear = clear if dt <= 0.0 else lerpf(_clear, clear, 1.0 - exp(-(22.0 if clear < _clear else 5.0) * dt))
-	b = a.lerp(b, _clear)
-	b += Vector3.UP * _lift * 0.5
-	var c := b - ahead() * far
-	h = solids.ray(b, c, THICK, skip)
+	var from := b
+	b = a.lerp(b, _clear) + Vector3.UP * _lift * 0.5
+	# (from just before the wall beside him: one that begins in it isn't stopped by it)
+	from = a.lerp(from, maxf(0.0, minf(_clear, clear - 0.02 / maxf(a.distance_to(from), 0.02)))) + Vector3.UP * _lift * 0.5 if walks and clear < 1.0 else b
+	var c := from - ahead() * far
+	h = solids.ray(from, c, THICK, skip)
 	var room := far * (float(h.t) if not h.is_empty() else 1.0)
+	var low := _lowest(c)
+	if c.y < low and b.y > c.y:
+		room = minf(room, far * clampf((b.y - low) / (b.y - c.y), 0.0, 1.0))
+	# (on its way to where there is more: until then it slides along the wall)
+	var slides := walks and room < _open and (_wall or absf(_side - side) > 0.15)
+	if slides:
+		room = minf(_open, 1.4 + room * 0.5)                            # (and not too deep into it)
+	elif walks and room < far * 0.95:
+		_seek = 0.0
 	if dt <= 0.0:
 		_far = room
 	elif room < _far:
 		# In front of a wall: at once. Behind a pillar he is only running past:
 		# it waits a moment, and then it comes gently.
 		_shut += dt
-		var wall := solids.inside(b - ahead() * _far, 0.05)
+		c = b - ahead() * _far
+		var wall := solids.inside(c, 0.05) or c.y < _lowest(c)
 		if wall or _shut > 0.3:
 			_far = maxf(room, _far - minf((_far - room) * (1.0 - exp(-(24.0 if wall else 9.0) * dt)), (30.0 if wall else 9.0) * dt))
 	else:
 		_shut = 0.0
 		_far = lerpf(_far, room, 1.0 - exp(-4.5 * dt))
-	c = _beside(b - ahead() * _far, skip, dt)
+	c = _beside(b - ahead() * _far, skip, slides, dt)
+	c.y = maxf(c.y, _lowest(c))
 	cam.transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0)), c) * shake
 	cam.fov = _fov
-	# (so near that he would fill the picture)
-	m.rig.visible = c.distance_to(_at) > 0.5
+	# (so near that he would fill the picture: what hangs on his strap goes with him)
+	var seen := c.distance_to(_at) > 0.5
+	m.rig.visible = seen
+	for n: Node3D in [m.sway.pack, m.sway.strap]:
+		if n != null:
+			n.visible = seen

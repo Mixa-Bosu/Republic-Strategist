@@ -8,7 +8,7 @@ extends RefCounted
 ##   [do dinner ID]           a tray before him on the table, and he eats
 ##   [do dinner ID left]      the same, and he doesn't touch it
 ##   [do dinner ID aside]     pushed away to his left, for what he's writing
-##   [do dinner ID FROM]      FROM puts down the tray he carries before him, and he eats
+##   [do dinner ID FROM]      FROM puts the tray he carries down beside him, he draws it before him, and he eats
 ##   [do dinner ID off]       he stops eating (the tray stays)
 ##   [do letter ID]           a sheet of paper: he's writing the last line of it
 ##   [do form ID]             the same with one of Vale's
@@ -88,8 +88,10 @@ func cue(called: String, how: String) -> void:
 				return
 			if _tray == null:
 				_lay(Vector3(0.36, 0, 0.03) if how == "aside" else Vector3.ZERO)
-				if not how in ["", "left", "aside"]:
+				if not how in ["", "left", "aside"] and acts.man(how) != null:
+					_on_table("l")
 					_set_down(acts.man(how))
+					return
 			what = "left" if how in ["left", "aside"] else "eats"
 			h.lean = 8.0 if what == "eats" else 0.0
 			if how != "aside":
@@ -165,28 +167,52 @@ func _lay(off := Vector3.ZERO) -> void:
 	h.keep(_spoon, _spoon_at)
 
 
-## From another man's hands: it goes over the table in an arc.
+## Out of another man's hands: he bends down and puts it on the table beside
+## the one who sits, on the side he stands; that one draws it before him.
 func _set_down(from: LiveMan) -> void:
-	if from == null:
-		return
+	var o := ShipHands.of(from)
 	var was: Transform3D = from.thing.global_transform.orthonormalized() if from.thing is Node3D and is_instance_valid(from.thing) else from.rig.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 1.0, 0.36))
 	from.carry("off")
+	o.takes_over()
 	what = "left"
 	var home := _tray.global_transform
+	var me := _me()
+	var side := -1.0 if (me.affine_inverse() * from.rig.global_position).x < 0.0 else 1.0
+	var beside := home.translated(me.basis.x * side * 0.35)
 	var parts := [_tray, _bowl, _mug]
 	var local := parts.map(func(n: Node3D): return home.affine_inverse() * n.global_transform)
-	var began := acts.t
-	while acts.t < began + 0.95:
-		var k := TrooperRig.ease((acts.t - began) / 0.95)
-		var x := was.interpolate_with(home, k)
-		x.origin.y += sin(PI * k) * 0.10
+	var on := {"at": was, "rests": 0.0}
+	var lay := func(x: Transform3D) -> void:
+		on.at = x
 		for i in 3:
 			(parts[i] as Node3D).global_transform = x * (local[i] as Transform3D)
-		await acts.ticked
-	for i in 3:
-		(parts[i] as Node3D).global_transform = home * (local[i] as Transform3D)
-	Sfx.play_from("tray", acts.place, home.origin, -16.0, 0.1, 1.0)
-	_wait = 1.2
+	lay.call(was)
+	for k: float in [1.0, -1.0]:
+		o.to("l" if k > 0.0 else "r", "tray", func(): return CrewHands.on_tray(from.rig.global_transform.affine_inverse() * (on.at as Transform3D), k, on.rests), 0.01, CrewHands.TRAY_ELBOW)
+	o.lean = 24.0
+	var looks := [from.look, m.look]
+	from.look = beside.origin
+	# (out over the table first, then down)
+	await acts._go(1.0, func(u: float):
+		var x := was.interpolate_with(beside, u)
+		x.origin.y = lerpf(was.origin.y, beside.origin.y, smoothstep(0.25, 1.0, u))
+		on.rests = smoothstep(0.75, 1.0, u)
+		lay.call(x))
+	Sfx.play_from("tray", acts.place, beside.origin, -16.0, 0.1, 1.0)
+	var pulls := "r" if side < 0.0 else "l"
+	h.to(pulls, "rim", func():
+		var x := m.rig.global_transform.affine_inverse() * (on.at as Transform3D)
+		return [x * Vector3(0.082 if side < 0.0 else -0.165, 0.032, -0.128), x.basis * Vector3(0.0, -0.22, 0.97), x.basis * Vector3(0.0, -1.0, -0.15), 0.25], 0.5, Vector3(1.0, -0.5, -0.3))
+	await acts.wait(0.12)
+	o.free_up()
+	o.lean = 0.0
+	from.look = looks[0]
+	m.look = home.origin
+	await acts.wait(0.45)
+	await acts._go(0.75, func(u: float): lay.call(beside.interpolate_with(home, u)))
+	m.look = looks[1]
+	h.lean = 8.0
+	_wait = 0.9
 	what = "eats"
 
 

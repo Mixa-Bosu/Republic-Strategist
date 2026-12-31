@@ -31,6 +31,7 @@ var boxes: Array = []                  # [Transform2D, Vector2 half size]
 var circles: Array = []                # [Vector2 middle, float radius]
 var movers: Array = []                 # the same, for people of its own who walk about: you bump into them, but nobody's way is planned anew for each step they take
 var floor_at := Callable()             # floor height at (x, z), or empty: flat
+var tread_at := Callable()             # the same for a boot, where the floor has edges floor_at makes a slope of (kerbs, steps), or empty: floor_at
 var env: Environment                   # its sky, light and haze
 var light: Node3D                      # its lamps, if whoever shows it wants them off
 var on_air := []                       # ids of whoever is here as a hologram: they sound like a comlink

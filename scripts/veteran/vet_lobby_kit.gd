@@ -166,11 +166,12 @@ static func room(up: Node3D, night: bool) -> Dictionary:
 	things.walls(near, far, night)
 	# Inside the door: the rail the leaves run over, and a mat let into its frame.
 	VetKit.box(near, Vector3(8.4, 0.014, 0.12), Vector3(0, 0.005, -0.27), paint("steel"))
+	# (it lies as low as the lines in the floor: boots go over it, not through it)
 	var mat := VetKit.worn(Color("20242a"), 0.6, 1.0, 0.95, 0.0, 0.0)
-	VetKit.box(near, Vector3(2.9, 0.022, 1.24), Vector3(0, 0.011, -1.05), paint("steel"))
-	VetKit.box(near, Vector3(2.8, 0.03, 1.14), Vector3(0, 0.015, -1.05), mat)
+	VetKit.box(near, Vector3(2.9, 0.009, 1.24), Vector3(0, 0.0045, -1.05), paint("steel"))
+	VetKit.box(near, Vector3(2.8, 0.012, 1.14), Vector3(0, 0.0065, -1.05), mat)
 	for i in 9:
-		VetKit.box(near, Vector3(2.7, 0.012, 0.035), Vector3(0, 0.033, -1.53 + i * 0.12), paint("rubber"))
+		VetKit.box(near, Vector3(2.7, 0.012, 0.035), Vector3(0, 0.0115, -1.53 + i * 0.12), paint("rubber"))
 	for s in [-1.0, 1.0]:
 		VetKit.box(near, Vector3(0.05, 0.011, 8.6), Vector3(s * 2.2, 0.0055, -4.7), trim)
 		VetKit.box(far, Vector3(0.05, 0.011, 8.4), Vector3(s * 2.2, 0.0055, -13.2), trim)
@@ -221,7 +222,7 @@ static func _far_wall(c: Node3D, up: Node3D, night: bool) -> Dictionary:
 	if night:
 		lightbox(c, Vector3(0.024, LIFT_H - 0.06, 0.02), Vector3(LIFT_X, LIFT_H / 2.0, -L - 0.225), RED, 2.4)
 	# The name of the house, in brass.
-	VetKit.words(up, "PRISM COURT", Vector3(-0.4, 3.02, -L + 0.012), 0, 0.0052, Color("d9ab62"), 64, 1.35 if not night else 0.5)
+	VetKit.words(up, "PRISM COURT", Vector3(-0.4, 3.02, -L + 0.012), 0, 0.0052, Color("d9ab62"), 64, 1.35 if not night else 0.85)
 	# The stairs: up into the dark.
 	for i in 10:
 		VetKit.box(c, Vector3(STAIR_W, 0.18, 0.34), Vector3(STAIR_X, 0.09 + i * 0.18, -L - 0.2 - i * 0.3), pale)
@@ -276,60 +277,249 @@ static func chain(up: Node3D, down: bool) -> Node3D:
 	return n
 
 
-## Inside the lift that works, as much of it as you see from the lobby.
-static func car(up: Node3D) -> Node3D:
+## Inside the lift that works, all of it that you see before its doors shut: the
+## same car as VetLiftKit's, plate for plate (that one has its doors at -z).
+static func car(up: Node3D, night := false) -> Node3D:
 	var n := _node(up, "Car", Vector3(LIFT_X, 0, -L - 0.36 - 1.2))
+	var c := _node(n, "Inside", Vector3.ZERO, 180.0)
 	var wall := VetKit.worn(Color("7d705c"), 5.2, 0.30, 0.5, 0.2, 0.2)
-	var dark := paint("dark")
-	var trim := paint("trim")
+	var trim := VetKit.worn(Color("8a6a38"), 2.0, 0.5, 0.32, 0.7, 0.1)
+	var dark := VetKit.worn(Color("23252a"), 3.0, 0.5, 0.55, 0.3, 0.2)
+	var w := VetLiftKit.LW / 2.0
+	var d := VetLiftKit.LD / 2.0
+	var h := VetLiftKit.LH
+	var rail := VetLiftKit.RAIL
 	# (floor and roof reach past the walls: no crack of light along the edges)
-	VetKit.box(n, Vector3(2.66, 0.06, 2.48), Vector3(0, -0.03, -0.03), VetKit.worn(Color("4a453e"), 1.1, 0.9, 0.7, 0.1, 0.0))
-	VetKit.box(n, Vector3(2.66, 0.06, 2.48), Vector3(0, 2.575, -0.03), dark)
+	VetKit.box(c, Vector3(2.66, 0.06, 2.48), Vector3(0, -0.03, 0.03), VetKit.worn(Color("4a453e"), 1.1, 0.9, 0.7, 0.1, 0.0))
+	VetKit.box(c, Vector3(2.66, 0.06, 2.48), Vector3(0, h + 0.03, 0.03), dark)
 	for s in [-1.0, 1.0]:
-		VetKit.box(n, Vector3(0.06, 2.55, 2.46), Vector3(s * 1.28, 1.275, -0.03), dark)
+		VetKit.box(c, Vector3(0.06, h, 2.46), Vector3(s * (w + 0.03), h / 2.0, 0.03), dark)
 		for i in 3:
 			for r in [[1.32, 1.74], [0.86, 0.57]]:
-				VetKit.box(n, Vector3(0.02, r[0], 0.75), Vector3(s * 1.24, r[1], -0.8 + i * 0.8), wall)
-		VetKit.rod(n, Vector3(s * 1.175, 1.08, -1.08), Vector3(s * 1.175, 1.08, 1.08), 0.021, trim)
-		VetKit.box(n, Vector3(0.44, 2.55, 0.06), Vector3(s * (LIFT_W / 2.0 + 0.232), 1.275, 1.17), wall)
-	VetKit.box(n, Vector3(2.52, 2.55, 0.06), Vector3(0, 1.275, -1.2), wall)
-	VetKit.box(n, Vector3(1.6, 0.27, 0.05), Vector3(0, 2.42, 1.16), wall)
-	VetKit.rod(n, Vector3(-1.1, 1.08, -1.1), Vector3(1.1, 1.08, -1.1), 0.021, trim)
-	lamp_row(n, Vector3(1.2, 0.03, 0.8), Vector3(0, 2.54, 0.1), Vector3.DOWN, Color("ffeccc"), 1.35, 0.6)
+				var z := -d + (i + 0.5) * d * 2.0 / 3.0
+				VetKit.box(c, Vector3(0.02, r[0], d * 2.0 / 3.0 - 0.05), Vector3(s * (w - 0.01), r[1], z), wall)
+				VetKit.box(c, Vector3(w * 2.0 / 3.0 - 0.05, r[0], 0.02), Vector3(-w + (i + 0.5) * w * 2.0 / 3.0, r[1], d - 0.01), wall)
+		VetKit.box(c, Vector3(0.03, 0.1, d * 2.0 - 0.055), Vector3(s * (w - 0.015), 0.06, 0.0275), trim)
+		# the rails: each on its three arms, a knob on either end
+		VetKit.rod(c, Vector3(s * rail, 1.08, -d + 0.12), Vector3(s * rail, 1.08, d - 0.12), 0.021, trim)
+		for z in [-0.95, 0.0, 0.95]:
+			VetKit.rod(c, Vector3(s * rail, 1.08, z), Vector3(s * w, 1.04, z), 0.012, trim)
+		for z in [-d + 0.12, d - 0.12]:
+			VetKit.ball(c, Vector3(s * rail, 1.08, z), 0.024, trim, 12)
+		VetKit.box(c, Vector3(0.44, h, 0.06), Vector3(s * (LIFT_W / 2.0 + 0.232), h / 2.0, -1.17), wall)
+	VetKit.box(c, Vector3(w * 2.0 + 0.1, h, 0.06), Vector3(0, h / 2.0, d + 0.03), dark)
+	VetKit.box(c, Vector3(w * 2.0, 0.1, 0.03), Vector3(0, 0.06, d - 0.015), trim)
+	VetKit.rod(c, Vector3(-w + 0.12, 1.08, d - 0.075), Vector3(w - 0.12, 1.08, d - 0.075), 0.021, trim)
+	for x in [-1.0, 0.0, 1.0]:
+		VetKit.rod(c, Vector3(x, 1.08, d - 0.075), Vector3(x, 1.04, d), 0.012, trim)
+	# Over the doors and beside them: the floor it's at, its buttons, what it carries.
+	VetKit.box(c, Vector3(1.6, 0.27, 0.05), Vector3(0, 2.42, -1.16), wall)
+	VetKit.box(c, Vector3(0.52, 0.2, 0.03), Vector3(0, 2.42, -1.126), VetKit.worn(Color("101113"), 0.5, 0.3, 0.3))
+	var pn := Vector3(1.0, 1.32, -1.130)
+	VetKit.box(c, Vector3(0.3, 0.84, 0.02), pn, trim)
+	VetKit.box(c, Vector3(0.2, 0.1, 0.012), pn + Vector3(0, 0.345, 0.014), dark)
+	var caps := []
+	for i in 40:
+		caps.append([Vector2(-0.108 + (i % 5) * 0.054, -0.252 + (i / 5) * 0.072), Vector2(0.036, 0.036), Color("fff2dc"), (i * 7 + i / 5) % 30])
+	var tray := RangeKit.Heap.new([])
+	LampKit.add_keys(tray, Transform3D(Basis.IDENTITY, pn + Vector3(0, -0.078, 0.006)), LampKit.keys(Vector2(0.27, 0.56), caps), LampKit.own_keys(Color.WHITE, 0.02 if night else 0.10))
+	tray.done(c)
+	VetKit.box(c, Vector3(0.3, 0.42, 0.006), Vector3(-1.0, 1.55, -1.137), VetKit.worn(Color("d9d2be"), 0.5, 0.5, 0.9, 0, 0))
+	VetKit.words(c, "MAX. LOAD\n8 PERSONS", Vector3(-1.0, 1.62, -1.130), 0, 0.0011, Color("3a342a"), 44)
+	VetKit.words(c, "PRISM COURT\nHOUSING OFFICE", Vector3(-1.0, 1.44, -1.130), 0, 0.0007, Color("5a5244"), 40)
+	# The lamp for when the others are out: a dome in a cage.
+	var bulb := Vector3(-0.90, 2.33, -1.042)
+	VetKit.box(c, Vector3(0.23, 0.04, 0.215), Vector3(bulb.x, 2.437, -1.040), dark)
+	VetKit.box(c, Vector3(0.16, 0.13, 0.02), Vector3(bulb.x, 2.36, -1.135), dark)
+	VetKit.lathe(c, [[0.0, 2.386], [0.074, 2.386], [0.094, 2.394], [0.094, 2.418]], dark, Vector3(bulb.x, 0, bulb.z), 32)
+	VetKit.ball(c, bulb, 0.072, VetKit.worn(Color("5a1a12"), 0.4, 0.4, 0.25, 0.0, 0.0), 18)
+	var wire := func(turn: float, down: float) -> Vector3:
+		return bulb + Vector3(cos(turn) * sin(down), cos(down), sin(turn) * sin(down)) * 0.088
+	for a in 6:
+		for k in 7:
+			VetKit.rod(c, wire.call(a * PI / 3, deg_to_rad(48.0 + k * 17.0)), wire.call(a * PI / 3, deg_to_rad(65.0 + k * 17.0)), 0.0034, dark)
+	for down in [97.0, 167.0]:
+		for a in 24:
+			VetKit.rod(c, wire.call(a * TAU / 24, deg_to_rad(down)), wire.call((a + 1) * TAU / 24, deg_to_rad(down)), 0.0034, dark)
+	# The hatch in its roof, the grilles, the lamp.
+	for s in [-1.0, 1.0]:
+		VetKit.box(c, Vector3(0.05, 0.05, 0.80), Vector3(s * 0.335, h - 0.012, 0.60), trim)
+		VetKit.box(c, Vector3(0.72, 0.05, 0.05), Vector3(0, h - 0.012, 0.60 + s * 0.375), trim)
+	VetKit.box(c, Vector3(0.62, 0.02, 0.70), Vector3(0, h - 0.004, 0.60), VetKit.worn(Color("54565a"), 1.4, 0.8, 0.5, 0.45, 0.0))
+	VetKit.box(c, Vector3(0.44, 0.012, 0.06), Vector3(0, h - 0.016, 0.60), dark)
+	VetKit.box(c, Vector3(0.06, 0.012, 0.52), Vector3(0, h - 0.0165, 0.60), dark)
+	VetKit.rod(c, Vector3(-0.09, h - 0.045, 0.84), Vector3(0.09, h - 0.045, 0.84), 0.009, trim)
+	for x in [-0.09, 0.09]:
+		VetKit.rod(c, Vector3(x, h - 0.045, 0.84), Vector3(x, h, 0.84), 0.009, trim)
+	for g: Vector3 in VetLiftKit.GRILLES:
+		VetKit.box(c, Vector3(0.24, 0.03, 0.62), Vector3(g.x, h - 0.01, g.z), paint("void"))
+		for s in [-1.0, 1.0]:
+			VetKit.box(c, Vector3(0.27, 0.025, 0.025), Vector3(g.x, h - 0.03, g.z + s * 0.31), trim)
+		for i in 8:
+			VetKit.box(c, Vector3(0.236, 0.02, 0.018), Vector3(g.x, h - 0.03, g.z - 0.26 + i * 0.075), trim, Vector3(28, 0, 0))
+	for s in [-1.0, 1.0]:
+		LampKit.on(c, Vector3(0.58, 0.03, 0.8), Vector3(s * 0.30, h - 0.012, -0.32), Color("ffeccc"), 1.35, {"out": Vector3.DOWN, "throw": 0.0, "lens_round": 0.02})
 	VetKit.weld(n)
+	var number := DotBoard.make(Vector2(0.48, 0.16), Vector2i(33, 11))
+	n.add_child(number)
+	number.position = Vector3(0, 2.42, 1.1095)
+	number.rotation.y = PI
+	number.write([] if night else [["1", 2, 1, Color("ffb347")]])
 	return n
 
 
 # ================================================================ pillars
 
-## A broken lump of stone, four kinds, about one across.
+## A broken lump of stone, six kinds, about one across.
 static var _lumps: Array = []
 
 static func lump(k: int) -> ArrayMesh:
 	if _lumps.is_empty():
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 77
+		for j in 6:
+			var cuts := []
+			for i in 11:
+				var n := Vector3(rng.randfn(), rng.randfn() * 1.2, rng.randfn()).normalized()
+				cuts.append([n, rng.randf_range(0.34, 0.46)])
+			_lumps.append(cut(cuts))
+	return _lumps[k % 6]
+
+
+## One of a pillar's courses with its edges knocked off, four kinds, one across.
+static var _courses: Array = []
+
+static func course(k: int) -> ArrayMesh:
+	if _courses.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 31
 		for j in 4:
-			var p := []
-			for sx in [-0.5, 0.5]:
-				for sy in [-0.5, 0.5]:
-					for sz in [-0.5, 0.5]:
-						p.append(Vector3(sx * rng.randf_range(0.55, 1.05), sy * rng.randf_range(0.5, 1.0), sz * rng.randf_range(0.55, 1.05)))
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			st.set_smooth_group(-1)
-			for f in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
-				for i in [0, 2, 1, 0, 3, 2]:
-					st.set_color(Color(0.9, 0.9, 0.9))
-					st.add_vertex(p[f[i]])
-			st.generate_normals()
-			_lumps.append(st.commit())
-	return _lumps[k % 4]
+			var cuts := []
+			for i in 10:
+				var n := Vector3([-1.0, 0.0, 1.0][rng.randi() % 3], [-1.0, 1.0][i % 2], [-1.0, 0.0, 1.0][rng.randi() % 3]) + Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3))
+				var reach := (absf(n.x) + absf(n.y) + absf(n.z)) * 0.5
+				n /= reach
+				cuts.append([n, 1.0 - rng.randf_range(0.03, 0.13)])
+			# (one side of it has broken off slanting)
+			var n1 := Vector3(1.0, rng.randf_range(-0.5, 0.5), rng.randf_range(-0.5, 0.5))
+			cuts.append([n1, rng.randf_range(0.30, 0.42)])
+			_courses.append(cut(cuts))
+	return _courses[k % 4]
+
+
+## A broken board, four kinds, one across: it is as long as x, and its ends have
+## splintered.
+static var _planks: Array = []
+
+static func plank(k: int) -> ArrayMesh:
+	if _planks.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 12
+		for j in 4:
+			var faces := []
+			for i in 4:
+				for f: Array in _cut([[Vector3(1, 0, rng.randf_range(-0.12, 0.12)), rng.randf_range(0.32, 0.5)], [Vector3(-1, 0, rng.randf_range(-0.12, 0.12)), rng.randf_range(0.36, 0.5)]]):
+					var n: Vector3 = f[0]
+					faces.append([Vector3(n.x, n.y, n.z * 4.0).normalized(), (f[1] as Array).map(func(p: Vector3) -> Vector3: return Vector3(p.x, p.y, (p.z + i - 1.5) / 4.0))])
+			_planks.append(_faced(faces))
+	return _planks[k % 4]
+
+
+## A block one across with that much cut off it. cuts: [which way a cut faces,
+## how far out it is], in turn.
+static func cut(cuts: Array) -> ArrayMesh:
+	return _faced(_cut(cuts))
+
+
+## Its faces: [which way it looks, its corners in turn].
+static func _cut(cuts: Array) -> Array:
+	var faces := []
+	for a in 3:
+		for s: float in [-0.5, 0.5]:
+			var n := Vector3.ZERO
+			n[a] = signf(s)
+			var x := Vector3.ZERO
+			x[(a + 1) % 3] = 0.5
+			var y := n.cross(x)
+			faces.append([n, [n * 0.5 + x + y, n * 0.5 - x + y, n * 0.5 - x - y, n * 0.5 + x - y]])
+	for c: Array in cuts:
+		var n: Vector3 = c[0]
+		var d: float = c[1]
+		var rim := []
+		var left := []
+		for f: Array in faces:
+			var on: Array = f[1]
+			var kept := []
+			for i in on.size():
+				var p: Vector3 = on[i]
+				var q: Vector3 = on[(i + 1) % on.size()]
+				var a := n.dot(p) - d
+				var b := n.dot(q) - d
+				if a <= 0.0:
+					kept.append(p)
+				if a * b < 0.0:
+					var m := p.lerp(q, a / (a - b))
+					kept.append(m)
+					rim.append(m)
+			if kept.size() > 2:
+				left.append([f[0], kept])
+		if rim.size() > 2:
+			var mid := Vector3.ZERO
+			for p: Vector3 in rim:
+				mid += p / rim.size()
+			var x := ((rim[0] as Vector3) - mid).normalized()
+			var y := n.normalized().cross(x)
+			rim.sort_custom(func(p: Vector3, q: Vector3) -> bool: return atan2((p - mid).dot(y), (p - mid).dot(x)) < atan2((q - mid).dot(y), (q - mid).dot(x)))
+			left.append([n.normalized(), rim])
+			faces = left
+	return faces
+
+
+static func _faced(faces: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in faces:
+		var on: Array = f[1]
+		for i in range(1, on.size() - 1):
+			var t := [on[0], on[i], on[i + 1]]
+			if ((t[1] as Vector3) - (t[0] as Vector3)).cross((t[2] as Vector3) - (t[0] as Vector3)).dot(f[0]) > 0.0:
+				t = [on[0], on[i + 1], on[i]]        # (clockwise seen from outside)
+			for p: Vector3 in t:
+				st.set_normal(f[0])
+				st.add_vertex(p)
+	return st.commit()
+
+
+## A pillar's stone where it has broken: that much of it (metres, from its
+## middle), in small blocks. shape(u, v, w) gives the cuts of the block at that
+## share of the size. What was its outside is still smooth.
+static func _broken_off(n: Node3D, at: Vector3, size: Vector3, many: Vector3i, shape: Callable) -> void:
+	var each := size / Vector3(many)
+	for i in many.x:
+		for j in many.y:
+			for k in many.z:
+				var c := Vector3i(i, j, k)
+				var u := (Vector3(c) + Vector3.ONE * 0.5) / Vector3(many)
+				var old := []
+				var raw := []
+				for f: Array in _cut(shape.call(u.x, u.y, u.z)):
+					var out := false
+					for a: int in [0, 2]:
+						out = out or (f[0][a] < -0.999 and c[a] == 0) or (f[0][a] > 0.999 and c[a] == many[a] - 1)
+					(old if out else raw).append(f)
+				for e: Array in [[old, "pale"], [raw, "broken"]]:
+					if (e[0] as Array).is_empty():
+						continue
+					var m := MeshInstance3D.new()
+					m.mesh = _faced(e[0])
+					m.material_override = paint(e[1])
+					n.add_child(m)
+					m.transform = Transform3D(Basis.from_scale(each), at + (u - Vector3.ONE * 0.5) * size)
 
 
 static func rock(up: Node3D, at: Vector3, size: Vector3, rng: RandomNumberGenerator, mat: Material) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	m.mesh = lump(rng.randi() % 4)
+	m.mesh = lump(rng.randi())
 	m.material_override = mat
 	up.add_child(m)
 	m.transform = Transform3D(Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)) * Basis.from_scale(size), at)
@@ -361,11 +551,16 @@ static func pillar(up: Node3D, at: Vector3, state: int, seed := 1, lit := false)
 			gone = y > 0.95 and y < 4.3
 		if gone:
 			continue
-		var edge := state == 2 and (y > 0.75 and y < 0.96 or y > 4.29 and y < 4.75) or state == 1 and (y > 0.75 and y < 1.01 or y > 2.14 and y < 2.6)
+		if state == 2 and (y > 0.75 and y < 0.96 or y > 4.29 and y < 4.75):
+			# (the last of it that stands, and the first of it that hangs)
+			var s := 1.0 if y < 1.5 else -1.0
+			_broken_off(n, Vector3(0, y + s * 0.06, 0), Vector3(p, course + 0.12, p), Vector3i(3, 1, 3), func(_u: float, _v: float, _w: float) -> Array:
+				return [[Vector3(rng.randf_range(-0.35, 0.35), s, rng.randf_range(-0.35, 0.35)), rng.randf_range(-0.05, 0.38)], [Vector3(rng.randf_range(-0.8, 0.8), s, rng.randf_range(-0.8, 0.8)), rng.randf_range(0.1, 0.5)]])
+			if s > 0.0:
+				for j in 4:
+					rock(n, Vector3(rng.randf_range(-0.26, 0.26), y + 0.17, rng.randf_range(-0.26, 0.26)), Vector3(rng.randf_range(0.1, 0.22), rng.randf_range(0.08, 0.16), rng.randf_range(0.1, 0.22)), rng, broken)
+			continue
 		VetKit.box(n, Vector3(p, course - 0.012, p), Vector3(0, y, 0), pale)
-		if edge:
-			for j in 6:
-				rock(n, Vector3(rng.randf_range(-0.3, 0.3), y + (course / 2.0 if (y < 1.5) else -course / 2.0), rng.randf_range(-0.3, 0.3)), Vector3(rng.randf_range(0.16, 0.34), rng.randf_range(0.1, 0.26), rng.randf_range(0.16, 0.34)), rng, broken)
 	if state < 2:
 		VetKit.box(n, Vector3(p + 0.03, 0.05, p + 0.03), Vector3(0, 2.73, 0), paint("trim"))
 		VetKit.box(n, Vector3(p - 0.03, H - 0.4 if state == 0 else 0.7, p - 0.03), Vector3(0, H / 2.0 if state == 0 else 0.64, 0), dark)
@@ -381,13 +576,16 @@ static func pillar(up: Node3D, at: Vector3, state: int, seed := 1, lit := false)
 			load("res://scripts/veteran/vet_lobby_things.gd").glyphs(side, 700 + seed, 1, 0.26, Vector3(0, 2.06, p / 2.0 + 0.0275), paint("trim"))
 			lightbox(side, Vector3(0.24, 0.022, 0.008), Vector3(0, 1.82, p / 2.0 + 0.027), Color("6fc8ff"), 0.9 if lit else 0.05)
 	if state == 1:
-		VetKit.box(n, Vector3(p - 0.03, H - 2.5, p - 0.03), Vector3(0, 2.3 + (H - 2.5) / 2.0, 0), dark)
+		VetKit.box(n, Vector3(p - 0.03, H - 2.5, p - 0.03), Vector3(0, 2.36 + (H - 2.5) / 2.0, 0), dark)
 		# What is left at the back of the bite, and the iron in it.
-		for i in 26:
-			var u := rng.randf()
-			var y := lerpf(0.98, 2.2, u)
-			var deep := 0.1 + 0.32 * pow(absf(u * 2.0 - 1.0), 2.0)
-			rock(n, Vector3(rng.randf_range(-0.27, 0.27), y, -0.26 + rng.randf() * deep), Vector3(rng.randf_range(0.18, 0.36), rng.randf_range(0.16, 0.3), rng.randf_range(0.16, 0.3)), rng, broken)
+		for i in 3:
+			_broken_off(n, Vector3(0, 0.3 + course * (i + 2.5), 0), Vector3(p, course - 0.012, p), Vector3i(4, 2, 1), func(_u: float, v: float, _w: float) -> Array:
+				var t := (i + v) / 3.0 * 2.0 - 1.0
+				var to := 0.5 - 0.62 * (1.0 - pow(absf(t), 1.7)) + rng.randf_range(-0.07, 0.07)
+				var lean := -signf(t) * absf(t) * 0.45 + rng.randf_range(-0.2, 0.2)
+				return [[Vector3(rng.randf_range(-0.3, 0.3), lean, 1.0), to], [Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.5, 0.5), 1.0), to + rng.randf_range(0.0, 0.16)]])
+		for j in 5:
+			rock(n, Vector3(rng.randf_range(-0.28, 0.28), 1.13, rng.randf_range(0.0, 0.3)), Vector3(rng.randf_range(0.08, 0.2), rng.randf_range(0.06, 0.13), rng.randf_range(0.08, 0.18)), rng, broken)
 		for x in [-0.27, 0.27]:
 			VetKit.cable(n, [Vector3(x, 0.9, 0.27), Vector3(x * 1.25, 1.55, 0.36), Vector3(x, 2.3, 0.27)], 0.011, paint("rubber"))
 	if state == 2:
@@ -431,18 +629,21 @@ static func bench(up: Node3D, at: Vector3, yaw := 0.0) -> Node3D:
 	return n
 
 
-## ... and after a bolt has been through it.
+## ... and after a bolt has been through it. What is left of it lies where it
+## stood: there is a man right behind it.
 static func bench_broken(up: Node3D, at: Vector3, yaw := 0.0) -> Node3D:
 	var n := _node(up, "BenchBroken", at, yaw)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
+	VetKit.box(n, Vector3(0.12, 1.1, 0.66), Vector3(1.02, 0.55, 0), paint("dark"), Vector3(0, 0, 4))
+	VetKit.box(n, Vector3(0.12, 1.1, 0.66), Vector3(-0.52, 0.27, 0), paint("dark"), Vector3(0, 3, -68))
 	for s in [-1.0, 1.0]:
-		VetKit.box(n, Vector3(0.12, 1.1, 0.72), Vector3(s * 1.02, 0.55 if s > 0 else 0.09, 0 if s > 0 else -0.5), paint("dark"), Vector3(0, 0, 4) if s > 0 else Vector3(86, 12, 0))
-		VetKit.box(n, Vector3(0.9, 0.07, 0.42), Vector3(s * 0.62, 0.2, s * 0.3), paint("trim"), Vector3(s * 14, s * 18, s * -22))
-	VetKit.box(n, Vector3(0.8, 0.07, 0.42), Vector3(-0.2, 0.06, 0.72), paint("trim"), Vector3(4, 38, 0))
+		VetKit.box(n, Vector3(0.9, 0.07, 0.42), Vector3(s * 0.6, 0.2 if s > 0 else 0.12, s * 0.06), paint("trim"), Vector3(s * 14, s * 9, s * -22))
+	VetKit.box(n, Vector3(0.8, 0.07, 0.42), Vector3(0.12, 0.33, 0.05), paint("trim"), Vector3(8, 24, 9))
 	for i in 20:
 		var k := rng.randf_range(0.08, 0.34)
-		rock(n, Vector3(rng.randf_range(-0.9, 0.9), k * 0.35, rng.randf_range(-0.6, 0.6)), Vector3(k * 1.3, k * 0.7, k), rng, paint("stone") if i % 2 else paint("broken"))
+		var off := 0.4 - k * 0.6
+		rock(n, Vector3(rng.randf_range(-0.9, 0.9), k * 0.35, rng.randf_range(-off, off)), Vector3(k * 1.3, k * 0.7, k), rng, paint("stone") if i % 2 else paint("broken"))
 	VetKit.weld(n)
 	return n
 
@@ -558,8 +759,8 @@ static func trolley(up: Node3D, at: Vector3, yaw := 0.0) -> Dictionary:
 			var w := S.lathe(c, [[0, 0.02], [0.06, 0.02], [0.075, 0.0], [0.06, -0.02], [0, -0.02]], paint("rubber"), Vector3(s * 0.33, 0.076, z), 14)
 			w.rotation_degrees.z = 90
 			VetKit.box(c, Vector3(0.05, 0.1, 0.05), Vector3(s * 0.33, 0.14, z), steel)
-		VetKit.rod(c, Vector3(s * 0.35, 0.96, -0.48), Vector3(s * 0.3, 1.02, -0.62), 0.014, steel)
-	VetKit.rod(c, Vector3(-0.33, 1.02, -0.62), Vector3(0.33, 1.02, -0.62), 0.018, paint("rubber"))
+		VetKit.rod(c, Vector3(s * 0.35, 0.96, -0.48), Vector3(s * 0.3, 1.02, -0.74), 0.014, steel)
+	VetKit.rod(c, Vector3(-0.33, 1.02, -0.74), Vector3(0.33, 1.02, -0.74), 0.018, paint("rubber"))
 	VetKit.rod(c, Vector3(-0.35, 1.12, 0.48), Vector3(0.35, 1.12, 0.48), 0.014, steel)
 	VetKit.box(c, Vector3(0.6, 0.18, 0.4), Vector3(0, 0.34, 0.2), VetKit.worn(Color("5a6a86"), 0.6, 0.8, 0.8, 0.0, 0.0))
 	# A bucket on the bottom, on the side he stands.
@@ -577,6 +778,7 @@ static func trolley(up: Node3D, at: Vector3, yaw := 0.0) -> Dictionary:
 	VetKit.box(mop, Vector3(0.24, 0.1, 0.07), Vector3(0.063, 1.5, -0.1), paint("paper"), Vector3(0, 20, 8))
 	VetKit.weld(mop)
 	tins.append(mop)
+	VetKit.ride(n)
 	return {"node": n, "tins": tins, "sack": sack}
 
 
@@ -605,9 +807,7 @@ static func glass_on(up: Node3D, lo: Vector2, hi: Vector2, y: float, many: int, 
 		var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.12, 0.12))
 		var w := rng.randf_range(0.02, 0.10)
 		var d := rng.randf_range(0.02, 0.08)
-		st.set_normal(b * Vector3.UP)
-		for v in [Vector3(-w, 0, -d), Vector3(w * 0.7, 0, -d * 0.6), Vector3(w * 0.2, 0, d), Vector3(-w, 0, -d), Vector3(w * 0.2, 0, d), Vector3(-w * 0.9, 0, d * 0.5)]:
-			st.add_vertex(at + b * v)
+		VetFront.shard(st, [Vector3(-w, 0, -d), Vector3(w * 0.7, 0, -d * 0.6), Vector3(w * 0.2, 0, d), Vector3(-w * 0.9, 0, d * 0.5)].map(func(v: Vector3) -> Vector3: return at + b * v), b * Vector3.UP)
 	var m := MeshInstance3D.new()
 	m.name = "GlassOnFloor"
 	m.mesh = st.commit()

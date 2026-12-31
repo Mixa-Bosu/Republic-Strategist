@@ -488,7 +488,7 @@ func _make(show: Dictionary) -> Node3D:
 		ship = CineKit.ship(show.ship, 1.0)
 	else:
 		if show.file == AttackShuttle.MODEL:
-			ship = AttackShuttle.create()
+			ship = AttackShuttle.create(false)
 			AttackShuttle.wings(ship, 1.0)
 			AttackShuttle.hatch(ship, 0.0)
 			AttackShuttle.legs(ship, 0.0)

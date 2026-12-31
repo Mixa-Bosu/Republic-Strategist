@@ -363,23 +363,25 @@ func _bow(q: float, takes := 0.7) -> Callable:
 
 
 ## Down beside him, clear of his leg: while he walks that arm swings with his
-## steps.
+## steps. From the one to the other it's clear of it too.
 func _at_side(m: LiveMan, h: ShipHands, s: String, what: String) -> void:
+	if h.does(s) == "side":
+		return
 	var q := -1.0 if s == "r" else 1.0
 	var thick: float = HoldHand.SKIN + (SIZE.get(what, SIZE.book) as Vector3).y + 0.022
-	var walks := m.speed > 0.25
-	var key := "swing" if walks else "side"
-	if h.does(s) == key:
-		return
-	var bow := _bow(q, 0.6) if not h.does(s) in ["side", "swing"] else func() -> Vector3: return Vector3.ZERO
-	h.to(s, key, func() -> Array:
+	var bow := _bow(q, 0.6)
+	var swing := {"by": 1.0 if m.speed > 0.25 else 0.0, "at": t}
+	h.to(s, "side", func() -> Array:
+		swing.by = move_toward(swing.by, 1.0 if m.speed > 0.25 else 0.0, maxf(t - float(swing.at), 0.0) / 0.6)
+		swing.at = t
 		var x := m.rig.global_transform.affine_inverse()
 		var at := Vector3(chest(m).x * 0.7 + q * 0.255, 0.80, 0.055)
 		var fingers := Vector3(-q * 0.03, -0.97, 0.20)
-		if walks:
-			at = x * h.palm(s).origin
-			fingers = x.basis.orthonormalized() * (m.man.bone_pos(s + "_hand") - m.man.bone_pos(s + "_fore")).normalized()
-			fingers = Vector3(-q * 0.03, minf(fingers.y, -0.5), fingers.z)
+		var e := TrooperRig.ease(swing.by)
+		if e > 0.0:
+			var way := x.basis.orthonormalized() * (m.man.bone_pos(s + "_hand") - m.man.bone_pos(s + "_fore")).normalized()
+			at = at.lerp(x * h.palm(s).origin, e)
+			fingers = fingers.lerp(Vector3(-q * 0.03, minf(way.y, -0.5), way.z), e)
 		# (its lower end is by his knee)
 		var hip := x * m.man.bone_pos(s + "_thigh")
 		var knee := x * m.man.bone_pos(s + "_calf")
@@ -638,10 +640,12 @@ func _shoulder(id: String, on: String) -> void:
 	if on == "off" or on == "":
 		h.free_up("r")
 		h.lean = 0.0
+		h.turn = 0.0
 		return
 	var o := man(on)
 	await _turned(m, func(): return o.rig.global_position)
-	h.lean = 2.0
+	h.lean = 6.0
+	h.turn = 10.0
 	h.to("r", "shoulder", func() -> Array:
 		# (the one across from him: his left)
 		var p := o.man.bone_pos("l_upper") + Vector3.UP * 0.095 + o.rig.global_basis.x.normalized() * 0.045
@@ -893,7 +897,17 @@ func _nibble(id: String) -> void:
 
 # ---------------------------------------------------------------- the box of papers
 
-## Down to it with bent knees, a hand under each side, and up. From then on it's
+## How far down and over he is with a box in his hands that stands `high` over his
+## boots: his arms reach it. On the floor that is a deep squat.
+func _stoop(h: ShipHands, high: float, over := 0.0) -> void:
+	var low := maxf(0.0, 1.02 - high)
+	var deep := maxf(0.0, low - 0.5)
+	h.sink = clampf(low * 0.42 + deep * 0.16, 0.0, 0.5)
+	var bends := low * 48.0 + deep * 40.0
+	h.lean = clampf(bends + over, 0.0, maxf(36.0, minf(bends, 66.0)))
+
+
+## Down to it with bent knees, a hand on each side, and up. From then on it's
 ## [carry ID box].
 func _lift(id: String) -> void:
 	var m := man(id)
@@ -903,40 +917,30 @@ func _lift(id: String) -> void:
 		m.carry("box")
 		place.done.emit("pick")
 		return
-	var grip: Vector2 = LiveThings.GRIP.box
-	var under := func(s: float) -> Array:
-		var x := m.rig.global_transform.affine_inverse() * box.global_transform
-		# (whichever way round it stands: his left hand on his left side)
-		var q := 1.0 if (x.basis.x.x > 0.0) else -1.0
-		var along := x.basis.x.normalized() * q
-		var ahead := along.cross(Vector3.UP)
-		if absf(along.x) < 0.5:
-			along = Vector3.RIGHT
-			ahead = Vector3.BACK
-		return [x.origin + along * s * grip.x + Vector3.UP * grip.y + ahead * 0.03, ahead * 0.95 - along * s * 0.12 + Vector3.DOWN * 0.12, -along * s + Vector3.UP * 0.12, 0.35]
-	var low := maxf(0.0, 1.02 - (box.global_position.y - m.rig.global_position.y))
-	h.sink = clampf(low * 0.42, 0.0, 0.34)
-	h.lean = clampf(low * 48.0, 0.0, 34.0)
-	for s in [1.0, -1.0]:
-		h.to("l" if s > 0.0 else "r", "box", under.bind(s), 0.8, Vector3(0.8, -0.75, -0.35))
+	var foot := m.rig.global_position.y
+	var low := maxf(0.0, 1.02 - (box.global_position.y - foot))
+	_hold_box(m, h, box, 0.8)
+	_stoop(h, box.global_position.y - foot)
 	m.look = box.global_position
-	await wait(1.0)
-	# up: along a bow, towards where he carries it
+	await wait(1.1)
+	# up: along a bow, towards where he carries it, and out before his knees
+	# while they are bent
 	var from := box.global_transform
+	var out := 0.15 * clampf(low * 1.4, 0.0, 1.0)
 	var u := 0.0
-	h.sink = 0.0
-	h.lean = 0.0
 	Sfx.play_at("job_cloth", box, -8.0)
 	while u < 1.0:
 		var e := TrooperRig.ease(u)
-		var c := chest(m)
-		var there := m.rig.global_transform * Transform3D(Basis(Vector3.RIGHT, -0.1), Vector3(c.x * 0.7, clampf(c.y - 0.30, 0.55, 1.2), c.z + 0.31))
+		# (before his chest where it is as he straightens, as he carries it)
+		var c := m.rig.global_transform.affine_inverse() * h.trunk if h.trunk != Vector3.INF else chest(m)
+		var there := m.rig.global_transform * Transform3D(Basis(Vector3.RIGHT, -0.1), LiveMan.box_at(m.man, m.rig.global_transform, c))
 		var q := 1.0 if (m.rig.global_basis.x.dot(from.basis.x) > 0.0) else -1.0
 		var way := Transform3D(from.basis * Basis(Vector3.UP, 0.0 if q > 0.0 else PI), from.origin)
 		var x := way.interpolate_with(there, e)
-		x.origin.y += 0.05 * sin(PI * e)
+		x.origin += (Vector3.UP * 0.05 + m.rig.global_basis.z.normalized() * out) * sin(PI * e)
 		box.global_transform = x
-		u += (await ticked) / 1.05
+		_stoop(h, lerpf(x.origin.y - foot, 1.02, e))
+		u += (await ticked) / 1.2
 	m.look = null
 	m.carry("box")
 	# (his own hands have it now: the same place, the same grip)
@@ -947,10 +951,29 @@ func _lift(id: String) -> void:
 	box.queue_free()
 	for s in ["l", "r"]:
 		m._arms._hands[s].k = 1.0
+	h.sink = 0.0
+	h.lean = 0.0
 	h.free_up()
 	while absf(h._sink) > 0.003:      # (up on his feet again before he goes anywhere)
 		await ticked
 	place.done.emit("pick")
+
+
+## A hand on each side of it, by its near half: that's as far as his arms go. The
+## lower it is, the more his fingers point down. `by`: nearer still, metres.
+func _hold_box(m: LiveMan, h: ShipHands, box: Node3D, takes: float, by := {"by": 0.0}) -> void:
+	var grip: Vector2 = LiveThings.GRIP.box
+	for s in [1.0, -1.0]:
+		h.to("l" if s > 0.0 else "r", "box", func() -> Array:
+			var x := m.rig.global_transform.affine_inverse() * box.global_transform
+			# (whichever way round it stands: his left hand on his left side)
+			var along := x.basis.x.normalized() * (1.0 if x.basis.x.x > 0.0 else -1.0)
+			var ahead := along.cross(Vector3.UP)
+			if absf(along.x) < 0.5:
+				along = Vector3.RIGHT
+				ahead = Vector3.BACK
+			var down := smoothstep(0.7, 0.1, x.origin.y)
+			return [x.origin + along * s * grip.x + x.basis.y * (grip.y + 0.07 * down) - ahead * (0.05 + 0.05 * down + float(by.by)), ahead * lerpf(0.95, 0.72, down) - along * s * 0.12 + Vector3.DOWN * lerpf(0.12, 0.68, down), -along * s + Vector3.UP * 0.12, 0.35], takes, Vector3(0.8, -0.75, -0.35))
 
 
 func _lower(id: String, at: String) -> void:
@@ -973,30 +996,39 @@ func set_down(m: LiveMan, box: Node3D, to: Transform3D) -> void:
 	LiveStage.show_up(box)
 	box.global_transform = from
 	var grip: Vector2 = LiveThings.GRIP.box
-	for s in [1.0, -1.0]:
-		h.to("l" if s > 0.0 else "r", "box", func() -> Array:
-			var x := m.rig.global_transform.affine_inverse() * box.global_transform
-			return [x * Vector3(s * grip.x, grip.y, 0.03), x.basis * Vector3(-0.12 * s, -0.12, 0.95), x.basis * Vector3(-s, 0.12, 0), 0.35], 0.05, Vector3(0.8, -0.75, -0.35))
+	var near := {"by": 0.0}
+	h.takes_over()
+	_hold_box(m, h, box, 0.05, near)
 	await wait(0.08)
 	m.carry("off")
 	if m.rig.global_basis.x.dot(to.basis.x) < 0.0:
 		to.basis = to.basis * Basis(Vector3.UP, PI)
-	var low := maxf(0.0, 1.02 - (to.origin.y - m.rig.global_position.y))
-	h.sink = clampf(low * 0.42, 0.0, 0.34)
-	# (and over, if it isn't right in front of him)
-	var out := Vector2(to.origin.x - m.rig.global_position.x, to.origin.z - m.rig.global_position.z).length() - 0.42
-	h.lean = clampf(low * 48.0 + maxf(out, 0.0) * 62.0, 0.0, 36.0)
+	var foot := m.rig.global_position.y
+	var low := maxf(0.0, 1.02 - (to.origin.y - foot))
+	# (over, if it isn't right in front of him, and his hands at its near end)
+	var far := maxf(0.0, Vector2(to.origin.x - m.rig.global_position.x, to.origin.z - m.rig.global_position.z).length() - 0.42)
+	var out := 0.15 * clampf(low * 1.4, 0.0, 1.0)
 	m.look = to.origin
 	var u := 0.0
 	while u < 1.0:
-		var x := from.interpolate_with(to, TrooperRig.ease(u))
-		x.origin.y += 0.05 * sin(PI * u)
+		var e := TrooperRig.ease(u)
+		near.by = minf(far * 0.27, 0.1) * 0.5 * e
+		var x := from.interpolate_with(to, e)
+		x.origin += (Vector3.UP * 0.05 + m.rig.global_basis.z.normalized() * out) * sin(PI * u)
 		box.global_transform = x
-		u += (await ticked) / 1.05
+		# (he goes down before it does)
+		_stoop(h, lerpf(1.02, to.origin.y - foot, TrooperRig.ease(u + 0.3)), far * 62.0 * TrooperRig.ease(u + 0.3))
+		u += (await ticked) / 1.2
 	box.global_transform = to
 	Sfx.play_at("ramp_thud", box, -22.0)
+	# his hands come out from under it, to the sides and towards him, and only then up
+	for s in [1.0, -1.0]:
+		h.to("l" if s > 0.0 else "r", "off", func() -> Array:
+			var x := m.rig.global_transform.affine_inverse() * box.global_transform
+			return [x * Vector3(s * (grip.x + 0.11), grip.y + 0.05, -0.19), x.basis * Vector3(-0.05 * s, -0.1, 0.95), x.basis * Vector3(-s, 0.12, 0), 0.2], 0.3, Vector3(0.9, -0.7, -0.3))
+	await wait(0.2)
 	h.sink = 0.0
 	h.lean = 0.0
-	await wait(0.12)
+	await wait(0.2)
 	h.free_up()
 	m.look = null

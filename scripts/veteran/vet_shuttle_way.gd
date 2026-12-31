@@ -30,6 +30,7 @@ const HALL := Vector2(-5.80, -2.46)
 const DECK_DOOR := AABB(Vector3(-0.40, 3.424, -6.12), Vector3(0.80, 1.736, 0.25))
 const WAY: Array[Vector2] = [Vector2(0.0, -8.0), Vector2(-0.22, -6.95), Vector2(-0.60, -6.36), Vector2(-1.30, -6.27), Vector2(-1.50, -5.85), Vector2(-1.50, -3.65),
 	Vector2(-1.38, -3.14), Vector2(-0.72, -3.06), Vector2(-0.12, -3.35), Vector2(0.0, -4.2), Vector2(0.0, -6.2)]
+const STAIR := 4                         # the stretch of WAY that is the stair
 const OUTER := ["Hull", "Nose", "WingR", "WingL", "TurretR", "TurretL", "Legs"]
 
 static var _made := {}                   # her cut meshes: they're the same every time
@@ -138,6 +139,9 @@ static func _cut(bay: Mesh, paint: Material, where: Transform3D) -> void:
 	var end: PackedFloat32Array = C.split(all, AABB(Vector3(-1.2, 0.9, -2.99), Vector3(2.4, 2.6, 0.3)))[0]
 	var front := Transform3D(Basis(Vector3.UP, PI), Vector3(0, UP, HALL.x - 2.755))
 	var fore: PackedFloat32Array = C.split(C.lay(end, front), AABB(Vector3(-0.47, 3.3, -6.2), Vector3(0.94, 2.02, 0.8)))[1]
+	# (nothing of it through the end wall of the landing beside it)
+	var aft: PackedFloat32Array = C.split(C.lay(end, Transform3D(Basis.IDENTITY, Vector3(0, UP, HALL.y + 2.755))), AABB(Vector3(-1.3, 3.3, -2.75), Vector3(0.50, 2.8, 0.16)))[1]
+	aft = C.split(aft, AABB(Vector3(-0.90, 3.70, -2.72), Vector3(0.21, 0.30, 0.14)))[1]
 	# The landings: that same panel of the bay again, on their outer walls and at their ends.
 	var panel: PackedFloat32Array = two[0]
 	var wide := 1.12 / DOORWAY.size.z
@@ -151,7 +155,7 @@ static func _cut(bay: Mesh, paint: Material, where: Transform3D) -> void:
 		C.lay(panel, Transform3D(Basis.from_scale(Vector3(1, high, 1.02)), Vector3(-1.895 + 0.765, LOW - high, DOORWAY.get_center().z * -0.02))),
 		C.lay(panel, Transform3D(Basis.from_scale(Vector3(1, high, deep)), Vector3(-1.895 + 0.765, LOW + UP - high, HEAD - DOORWAY.position.z * deep))),
 		turned.call(-1.0, -1.34, -6.615, 0.0, high), turned.call(1.0, -1.34, -2.605, UP, high)]
-	_made.way = C.mesh(landings + [C.lay(hall, stair), C.lay(C.split(hall, gap)[1], over), C.lay(end, Transform3D(Basis.IDENTITY, Vector3(0, UP, HALL.y + 2.755))), fore], paint)
+	_made.way = C.mesh(landings + [C.lay(hall, stair), C.lay(C.split(hall, gap)[1], over), aft, fore], paint)
 
 
 func _cut_shell() -> void:
@@ -175,6 +179,12 @@ func _trim(s: VetPortPile) -> void:
 		s.box(Vector3(HALF * 2.0 - 0.03, 0.035, go + 0.02), Vector3(LANE, top - 0.0175, z - 0.01), tread, Vector3.ZERO, 0.004)
 		s.box(Vector3(HALF * 2.0 - 0.05, rise, 0.014), Vector3(LANE, top - rise * 0.5 - 0.02, z - go * 0.5 + 0.008), dark, Vector3.ZERO, 0.0)
 		s.box(Vector3(HALF * 2.0 - 0.10, 0.012, 0.028), Vector3(LANE, top - 0.002, z - go * 0.5 + 0.006), yellow, Vector3.ZERO, 0.003)
+	# A board up either side, where the steps meet the walls (the strip of light along the foot of those would show between the steps).
+	var up := atan2(UP, HEAD - FOOT)
+	var mid_z := (FOOT + HEAD - go) * 0.5
+	var mid_y := LOW + rise + (mid_z - FOOT) * tan(up)
+	for side: float in [-1.0, 1.0]:
+		s.box(Vector3(0.030, 0.21, (HEAD - FOOT - go) / cos(up) + 0.06), Vector3(LANE + side * (HALF - 0.013), mid_y - 0.085 * cos(up), mid_z + 0.085 * sin(up)), dark, Vector3(-rad_to_deg(up), 0, 0), 0.004)
 	# The landing at the foot: floor, ceiling, her outer wall, the wall ahead, and the one beside the stair.
 	s.box(Vector3(1.16, 0.05, 0.74), Vector3(-1.33, LOW - 0.026, -6.27), tread, Vector3.ZERO, 0.0)
 	s.box(Vector3(1.16, 0.06, 0.74), Vector3(-1.34, 2.99, -6.27), wall, Vector3.ZERO, 0.0)
@@ -276,14 +286,15 @@ static func solids(high: bool) -> Array:
 	return out
 
 
-## How far along WAY a place is (metres).
-static func along(p: Vector2) -> float:
+## How far along WAY a place is (metres), for somebody down in the bay or upstairs:
+## its two ends lie one above the other.
+static func along(p: Vector2, high: bool) -> float:
 	var best := INF
 	var at := 0.0
 	var gone := 0.0
 	for i in WAY.size() - 1:
 		var q := Geometry2D.get_closest_point_to_segment(p, WAY[i], WAY[i + 1])
-		if q.distance_to(p) < best:
+		if q.distance_to(p) < best and (i >= STAIR if high else i <= STAIR):
 			best = q.distance_to(p)
 			at = gone + WAY[i].distance_to(q)
 		gone += WAY[i].distance_to(WAY[i + 1])

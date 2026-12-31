@@ -24,7 +24,7 @@ const EYE := Vector3(HALF, 4.70, -7.42)               ## your eyes, sat on the r
 const HIS_EYE := Vector3(-HALF, 4.76, -7.56)
 const BOX := AABB(Vector3(-1.2, 3.3, -9.1), Vector3(2.4, 2.1, 3.4))    ## inside of her
 const PARTS := "res://assets/models/vet_cockpit_%s.res"
-const DROPS := ["Hull", "Bay", "Nose", "WingR", "WingL", "TurretR", "TurretL", "Ramp", "Legs", "HatchBox", "Key_Hatch"]
+const DROPS := ["Hull", "Bay", "Nose", "WingR", "WingL", "TurretR", "TurretL", "Ramp", "Legs", "HatchBox", "Key_Hatch", "Belts"]
 
 var cabs := {}                       # "l"/"r" -> ShuttleCockpit
 var ship: Node3D                     # her hull, for a camera outside (or null)
@@ -98,6 +98,56 @@ func sit(side: String, rig: TrooperRig, throttle_hand := false, stays := false) 
 	if stays:
 		Keep.on(rig, p)
 	return p
+
+
+## Your own body in the seat on the right. For your own eyes it has no head and
+## no cloak over it, and leans back further than the seat does, as your eyes are
+## where the picture wants them: look down and there are your legs, your boots
+## on the pedals and your hands on the stick. For a camera in the cockpit it's
+## all of you.
+const YOURS_BACK := 0.04
+const YOURS_LEANS := 17.0          # degrees (moved back instead, your knees go down into the seat)
+const YOURS_AHEAD := 0.06          # for a camera: your cloak and its hood have to go between you and the seat
+const YOURS_ON: Array[AABB] = [AABB(Vector3(0.235, 3.4, -7.84), Vector3(0.50, 0.60, 0.64)), AABB(Vector3(0.235, 3.9, -7.33), Vector3(0.50, 0.77, 0.17))]    # your seat and its back: your cloak stays out of them
+var yours: PilotSeat
+var through_eyes := false
+var _yours_at := Transform3D.IDENTITY
+var _headless: LiveBody.Headless
+
+func sit_you() -> PilotSeat:
+	var r := LiveStage.dressed("you", LiveLooks.you())
+	r.name = "Yours"
+	yours = sit("r", r, false, true)
+	_yours_at = r.transform
+	_headless = LiveBody.Headless.new()
+	_headless.name = "Headless"
+	r.skeleton().add_child(_headless)
+	your_eyes(true)
+	return yours
+
+
+func your_eyes(yes: bool) -> void:
+	var r := yours.rig
+	through_eyes = yes
+	_headless.active = yes
+	if not yes:
+		r.skeleton().set_bone_pose_scale(r._bone.head, Vector3.ONE)
+	r.transform = _yours_at.translated_local(Vector3(0, 0, -YOURS_BACK if yes else YOURS_AHEAD))
+	yours.sway = Vector2(0.0, -YOURS_LEANS if yes else 0.0)
+	for c: PonchoCloth in r.find_children("PonchoCloth", "PonchoCloth", true, false):
+		c.seat.assign(YOURS_ON.map(func(b: AABB) -> AABB: return r.global_transform.affine_inverse() * global_transform * b))
+	for called in ["poncho*", "hood*"]:             # (a hood with no head in it is rags)
+		for m: MeshInstance3D in r.find_children(called, "MeshInstance3D", true, false):
+			m.visible = not yes
+
+
+## Your hands in your lap instead of on the stick.
+func your_lap() -> void:
+	var st: Node3D = of("r").ship
+	for s: String in ["l", "r"]:
+		var o := 1.0 if s == "l" else -1.0
+		yours.hold(s, (st.global_transform.affine_inverse() * yours.rig.global_transform * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(70)), Vector3(o * 0.17, 0.60, 0.22))).orthonormalized())
+		yours.loosen[s] = 0.75
 
 
 func power(k: float) -> void:
@@ -258,15 +308,73 @@ static func _put(a: Array, rows: Array) -> ArrayMesh:
 	return m
 
 
-## What the wide one needs besides: something dark between the two boards, and
-## under them, where the one-seater had her own nose.
+## What the wide one needs besides: dark plates behind the two boards and in
+## the corners of the footwell, where the one-seater had her own nose, and a post
+## under the gap between the boards, over the cut ends of what they stood on.
+## [size, middle]; the sideways ones go on both sides.
+const PLATES := [[Vector3(0.60, 0.42, 0.02), Vector3(0, 4.28, -8.236)], [Vector3(1.90, 0.44, 0.012), Vector3(0, 4.18, -8.50)],
+	[Vector3(0.022, 0.145, 0.052), Vector3(0.906, 4.3325, -8.083)], [Vector3(0.10, 0.10, 0.012), Vector3(0.757, 4.43, -8.215)], [Vector3(0.17, 0.80, 0.012), Vector3(0.905, 3.80, -8.836)],
+	[Vector3(0.27, 0.65, 0.17), Vector3(-0.065, 3.887, -8.155)], [Vector3(0.40, 0.60, 0.145), Vector3(0, 3.86, -8.1475)]]
+
+
 func _fill() -> void:
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color("20242b")
-	dark.roughness = 0.8
-	for e in [[Vector3(0.30, 0.34, 0.02), Vector3(0, 4.30, -8.13), -22.0], [Vector3(0.5, 0.5, 0.02), Vector3(0, 3.95, -8.3), 0.0]]:
-		var n := VetKit.box(self, e[0], e[1], dark, Vector3(e[2], 0, 0))
-		n.layers |= ShuttleCockpit.CABIN | ShuttleCockpit.SPILLED
+	for e in PLATES:
+		for side in ([1.0, -1.0] if e[1].x > 0.0 else [1.0]):
+			VetKit.box(self, e[0], e[1] * Vector3(side, 1, 1), _plain(Color("26292e")))
+	# The beam the switches over your heads hang on goes on from his to yours, and
+	# the cables off it end in a box under the ceiling.
+	var beam := MeshInstance3D.new()
+	beam.mesh = _beam()
+	beam.material_override = _shell_mat
+	add_child(beam)
+	VetKit.box(self, Vector3(0.23, 0.052, 0.066), Vector3(0, 5.146, -6.874), _plain(Color("62666d")))
+	VetKit.box(self, Vector3(0.27, 0.010, 0.090), Vector3(0, 5.176, -6.872), _plain(Color("50545a")))
+	for n in get_children():
+		if n is MeshInstance3D:
+			n.layers |= ShuttleCockpit.CABIN | ShuttleCockpit.SPILLED
+
+
+static func _plain(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.albedo_texture = load(VetKit.GRIME)
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * 0.8
+	m.roughness = 0.75
+	return m
+
+
+const BEAM := AABB(Vector3(-0.33, 4.955, -7.792), Vector3(0.66, 0.095, 0.130))      ## in the one-seater
+
+## That beam, from the one-seater's own: as long as the gap in the middle, and a
+## hair thinner than the two it goes into.
+func _beam() -> ArrayMesh:
+	var a: Array = (_cut.seat as Mesh).surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	var v2 := PackedVector3Array()
+	var n2 := PackedVector3Array()
+	var uv2 := PackedVector2Array()
+	var mid := BEAM.get_center()
+	const SHORT := 0.60
+	for t in range(0, v.size(), 3):
+		if not (BEAM.has_point(v[t]) and BEAM.has_point(v[t + 1]) and BEAM.has_point(v[t + 2])):
+			continue
+		if maxf(absf(v[t].x), maxf(absf(v[t + 1].x), absf(v[t + 2].x))) < 0.29:
+			continue                     # (what hangs on it)
+		for j in 3:
+			var p := v[t + j]
+			v2.append(Vector3(p.x * SHORT, mid.y + (p.y - mid.y) * 0.97, mid.z + (p.z - mid.z) * 0.97))
+			n2.append(a[Mesh.ARRAY_NORMAL][t + j])
+			uv2.append(uv[t + j])
+	out[Mesh.ARRAY_VERTEX] = v2
+	out[Mesh.ARRAY_NORMAL] = n2
+	out[Mesh.ARRAY_TEX_UV] = uv2
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	return m
 
 
 # ================================================================ her from outside

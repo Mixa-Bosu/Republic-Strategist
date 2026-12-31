@@ -158,7 +158,7 @@ static func _bay(p: Node3D, s: float, a: float, b: float, i: int) -> void:
 		return
 	if s < 0.0 and i == 3:
 		_niche(p, Vector3(x, y, a + 0.52), yaw, 0.90, high, 5)
-		S.plate(p, wide - 1.12, high, 0.035, 0.10, 0.012, plast, Vector3(x, y, b - (wide - 1.12) * 0.5 - 0.06), Vector3(0, yaw, 0))
+		S.plate(p, wide - 1.12, high, 0.035, 0.10, 0.012, plast, Vector3(x, y, b - (wide - 1.12) * 0.5 - 0.06), Vector3(0, yaw, 0), 7)
 		return
 	if s < 0.0 and i == 2:
 		return            # (the one that's been taken off: _open_panel)
@@ -168,10 +168,10 @@ static func _bay(p: Node3D, s: float, a: float, b: float, i: int) -> void:
 		var n := maxi(2, roundi(wide / 0.46))
 		for c in n:
 			for r in 2:
-				S.plate(p, wide / n - 0.03, 0.54, 0.028, 0.06, 0.010, tile, Vector3(x, 1.35 + r * 0.575, a + (c + 0.5) * wide / n), Vector3(0, yaw, 0), 3)
+				S.plate(p, wide / n - 0.03, 0.54, 0.028, 0.06, 0.010, tile, Vector3(x, 1.35 + r * 0.575, a + (c + 0.5) * wide / n), Vector3(0, yaw, 0), 6)
 		return
-	S.plate(p, wide - 0.10, high, 0.035, 0.16, 0.014, plast, Vector3(x, y, mid), Vector3(0, yaw, 0))
-	S.plate(p, wide - 0.34, high - 0.24, 0.045, 0.10, 0.008, paint("ad9b7c", 4.0, 0.22, 0.45), Vector3(x, y, mid), Vector3(0, yaw, 0))
+	S.plate(p, wide - 0.10, high, 0.035, 0.16, 0.014, plast, Vector3(x, y, mid), Vector3(0, yaw, 0), 7)
+	S.plate(p, wide - 0.34, high - 0.24, 0.045, 0.10, 0.008, paint("ad9b7c", 4.0, 0.22, 0.45), Vector3(x, y, mid), Vector3(0, yaw, 0), 7)
 
 
 ## Christophsis in the wall: a lit case with its crystal in it.
@@ -256,10 +256,11 @@ static func _floor(p: Node3D, rng: RandomNumberGenerator) -> void:
 	rug.name = "Rug"
 	rug.add_to_group("loose")
 	p.add_child(rug)
-	rug.position = RUG_AT + Vector3(0, 0.007, 0)
-	S.plate(p, 1.72, 0.62, 0.020, 0.14, 0.006, paint("3b352c", 0.25, 0.9, 0.98, 0.0, 0.0), Vector3(VetFlatKit.DOOR.x, 0, 2.4), Vector3(-90, 0, 0))
+	rug.position = RUG_AT + Vector3(0, -0.002, 0)      # (thin: soles stand on it, not in it)
+	# (worn thin: boots stand on it, not in it)
+	S.plate(p, 1.72, 0.62, 0.020, 0.14, 0.006, paint("3b352c", 0.25, 0.9, 0.98, 0.0, 0.0), Vector3(VetFlatKit.DOOR.x, -0.014, 2.4), Vector3(-90, 0, 0))
 	for i in 9:
-		S.pillow(p, Vector3(1.50, 0.010, 0.030), 0.004, paint("57492f", 0.25, 0.9, 0.98, 0.0, 0.0), Vector3(VetFlatKit.DOOR.x, 0.022, 2.18 + i * 0.055), Vector3.ZERO, 1)
+		S.pillow(p, Vector3(1.50, 0.010, 0.030), 0.004, paint("57492f", 0.25, 0.9, 0.98, 0.0, 0.0), Vector3(VetFlatKit.DOOR.x, 0.003, 2.18 + i * 0.055), Vector3.ZERO, 1)
 
 
 # ---------------------------------------------------------------- the wall with the door
@@ -277,7 +278,7 @@ static func _door_wall(p: Node3D, plast: Material, trim: Material, dark: Materia
 		S.pillow(p, Vector3(wide, 0.11, 0.05), 0.02, dark, Vector3(mid, 0.055, z - 0.02))
 		S.pillow(p, Vector3(wide, 0.055, 0.075), 0.026, trim, Vector3(mid, 1.02, z - 0.03))
 	for e in [[-W / 2 + 0.05, -1.08], [-1.02, -0.02], [2.36, W / 2 - 0.05]]:
-		S.plate(p, e[1] - e[0], 1.14, 0.035, 0.16, 0.014, plast, Vector3((e[0] + e[1]) * 0.5, 1.65, z), Vector3(0, 180, 0))
+		S.plate(p, e[1] - e[0], 1.14, 0.035, 0.16, 0.014, plast, Vector3((e[0] + e[1]) * 0.5, 1.65, z), Vector3(0, 180, 0), 7)
 	# ---- the doorway: thick, with its corners off, as they are up here
 	var frame := paint("6d6455", 1.6, 0.6, 0.45, 0.35, 0.2)
 	for s in [-1.0, 1.0]:
@@ -330,8 +331,7 @@ static func _wall_unit(p: Node3D, at: Vector3) -> void:
 			var on := rng.randf() < 0.5
 			S.pillow(n, Vector3(0.034, 0.055, 0.03), 0.008, knob if (r + c) % 3 else paint(CREAM, 0.5, 0.5, 0.5), Vector3(-0.185 + c * 0.074, 0.00 - r * 0.085, 0.088), Vector3(-14 if on else 14, 0, 0), 2)
 	for c in 2:
-		S.lathe(n, [[0.0, 0.026], [0.048, 0.026], [0.058, 0.018], [0.058, 0.0]], steel("8b8777"), Vector3(-0.13 + c * 0.26, -0.245, 0.072), 20).rotation_degrees.x = 90
-		VetKit.glow_box(n, Vector3(0.006, 0.040, 0.004), Vector3(-0.13 + c * 0.26 + 0.012, -0.236, 0.100), Color("ffb45a"), 0.9).rotation_degrees.z = -30 + c * 75
+		VetFlatThings.dial(n, Vector3(-0.13 + c * 0.26, -0.245, 0.070), 0.0, 0.054, -55 + c * 90)
 	S.plate(n, 0.10, 0.045, 0.079, 0.004, 0.002, paint("c9bd9c", 0.3, 0.6, 0.9), Vector3(0.0, -0.245, 0), Vector3(0, 0, 4), 1)
 	# the conduit it hangs from
 	for x in [-0.16, 0.16]:
@@ -344,7 +344,8 @@ static func _window_frame(p: Node3D, trim: Material, dark: Material) -> void:
 	var K := VetFlatKit
 	var stone := paint("6b5b46", 1.8, 0.5, 0.55, 0.08)
 	# under it: a low bench of a sill, its edge round, warm air through a grille
-	VetKit.box(p, Vector3(W, K.SILL - 0.05, 0.22), Vector3(0, (K.SILL - 0.05) / 2, K.GLASS - 0.02), stone)
+	# (it goes down past the floor plates: the city shone through under it)
+	VetKit.box(p, Vector3(W + 0.1, K.SILL + 0.01, 0.22), Vector3(0, (K.SILL - 0.11) / 2, K.GLASS - 0.02), stone)
 	S.pillow(p, Vector3(W + 0.1, 0.075, 0.48), 0.035, paint("8b7859", 2.0, 0.45, 0.45, 0.08, 0.0), Vector3(0, K.SILL + 0.018 - 0.0375, K.GLASS + 0.16))
 	for i in 3:
 		S.sweep(p, [Vector3(-W / 2, 0.10 + i * 0.13, K.GLASS + 0.09), Vector3(W / 2, 0.10 + i * 0.13, K.GLASS + 0.09)], Vector3.UP, S.half(0.060, 0.035, 5), stone, true)
@@ -388,7 +389,8 @@ static func _corners(p: Node3D, a: float, b: float, lo: float, hi: float, z: flo
 
 static func _ceiling_things(p: Node3D, trim: Material, dark: Material) -> void:
 	var at := VetFlatKit.LAMP
-	S.lathe(p, [[0.62, H - 0.001], [0.60, H - 0.045], [0.50, H - 0.055], [0.46, H - 0.03], [0.0, H - 0.024]], paint("8d7c62", 2.0, 0.45, 0.7), Vector3(at.x, 0, at.z), 48)
+	# (as wide as there's room for before the next rib)
+	S.lathe(p, [[0.288, H - 0.001], [0.275, H - 0.040], [0.225, H - 0.050], [0.205, H - 0.03], [0.0, H - 0.024]], paint("8d7c62", 2.0, 0.45, 0.7), Vector3(at.x, 0, at.z), 48)
 	S.lathe(p, [[0.10, H - 0.02], [0.095, H - 0.07], [0.03, H - 0.085], [0.0, H - 0.085]], trim, Vector3(at.x, 0, at.z), 24)
 	# the pipes nobody boxed in, along to the kitchen
 	for e in [[2.62, 0.028], [2.71, 0.019]]:
@@ -408,8 +410,8 @@ static func _open_panel(p: Node3D, dark: Material) -> void:
 	n.rotation_degrees.y = 90
 	var plast := paint(PLAST, 4.0, 0.22, 0.5)
 	# (its neighbours, a hand of open wall between them)
-	S.plate(n, 0.86, 1.14, 0.035, 0.16, 0.014, plast, Vector3(0.37, 0, 0))
-	S.plate(n, 0.66, 0.92, 0.045, 0.10, 0.008, paint("ad9b7c", 4.0, 0.22, 0.45), Vector3(0.37, 0, 0))
+	S.plate(n, 0.86, 1.14, 0.035, 0.16, 0.014, plast, Vector3(0.37, 0, 0), Vector3.ZERO, 7)
+	S.plate(n, 0.66, 0.92, 0.045, 0.10, 0.008, paint("ad9b7c", 4.0, 0.22, 0.45), Vector3(0.37, 0, 0), Vector3.ZERO, 7)
 	S.plate(n, 0.62, 1.10, 0.010, 0.03, 0.003, dark, Vector3(-0.47, 0, 0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
@@ -435,15 +437,15 @@ static func hall(p: Node3D) -> void:
 	var z := D / 2 + 0.12
 	VetKit.box(p, Vector3(4.4, 0.1, 2.6), Vector3(x, -0.05, z + 1.3), VetKit.worn(Color("4a4038"), 2.4, 0.6, 0.45, 0.1, 0.0))
 	S.plate(p, 0.86, 0.50, 0.016, 0.08, 0.004, VetKit.worn(Color("3b352c"), 0.3, 0.8, 0.95, 0.0, 0.0), Vector3(x, 0, z + 0.42), Vector3(-90, 0, 0))
-	VetKit.box(p, Vector3(4.4, 0.1, 2.6), Vector3(x, H + 0.05, z + 1.3), dark)
+	VetKit.box(p, Vector3(4.4, 0.1, 2.6), Vector3(x, H + 0.052, z + 1.3), dark)
 	VetKit.box(p, Vector3(4.4, H, 0.1), Vector3(x, H / 2, z + 2.6), wall)
 	VetKit.box(p, Vector3(4.4, 1.0, 0.04), Vector3(x, 0.5, z + 2.54), low)
 	for s in [-1.0, 1.0]:
 		VetKit.box(p, Vector3(0.1, H, 2.6), Vector3(x + s * 2.2, H / 2, z + 1.3), wall)
 		VetKit.box(p, Vector3(0.12, 2.2, 0.1), Vector3(x + 0.25 + s * 0.56, 1.1, z + 2.52), dark)
-	S.plate(p, 1.0, 2.1, 0.05, 0.05, 0.02, VetKit.worn(Color("4b5459"), 2.2, 0.5, 0.5, 0.1, 0.2), Vector3(x + 0.25, 1.05, z + 2.55), Vector3(0, 180, 0))
+	S.plate(p, 1.0, 2.19, 0.05, 0.03, 0.02, VetKit.worn(Color("4b5459"), 2.2, 0.5, 0.5, 0.1, 0.2), Vector3(x + 0.25, 1.095, z + 2.55), Vector3(0, 180, 0))
 	VetKit.box(p, Vector3(1.24, 0.12, 0.1), Vector3(x + 0.25, 2.24, z + 2.52), dark)
-	VetKit.glow_box(p, Vector3(0.14, 0.24, 0.1), Vector3(x - 1.2, 1.95, z + 2.5), Color("ffd296"), 2.0)
+	LampKit.on(p, Vector3(0.10, 0.26, 0.03), Vector3(x - 1.2, 1.95, z + 2.535), Color("ffd296"), 1.6, {"out": Vector3.FORWARD}).add_to_group("loose")
 
 
 ## His front door: one leaf that goes off sideways into the wall. Its front is

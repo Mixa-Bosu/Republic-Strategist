@@ -156,7 +156,7 @@ static func upper(p: VetPortKit.Plot, xf: Transform3D, wide: float, y0: float, y
 	for e in [-1.0, 1.0]:                        # its corners, its sides
 		s.box(Vector3(0.36, y1 - y0 - 0.012, 0.4), Vector3(e * (wide / 2.0 - 0.16), (y0 + y1) / 2.0, -0.12), VetPortKit.DEEP)
 		s.box(Vector3(0.25, y1 - y0, 6.6), Vector3(e * (wide / 2.0 - 0.13), (y0 + y1) / 2.0, -3.6), skin, Vector3.ZERO, 0.0)
-	s.box(Vector3(wide, 0.2, 7.0), Vector3(0, y1 - 0.1, -3.6), VetPortKit.DEEP, Vector3.ZERO, 0.0)
+	s.box(Vector3(wide, 0.2, 7.0), Vector3(0, y1 - 0.106, -3.6), VetPortKit.DEEP, Vector3.ZERO, 0.0)
 	s.box(Vector3(wide + 0.12, 0.14, 0.6), Vector3(0, y1, 0.06), VetPortKit.PALE)
 	for k in int(wide / 0.9):
 		s.box(Vector3(0.2, 0.16, 0.16), Vector3(-wide / 2.0 + 0.45 + k * 0.9, y1 - 0.15, 0.12), skin, Vector3.ZERO, 0.0)
@@ -249,7 +249,7 @@ static func bars(t: VetPortTown) -> void:
 		q.solid.rod(foot + Vector3(sin(a) * 0.62, 0.02, cos(a) * 0.62), foot + Vector3(0, 1.5, 0), 0.022, VetPortKit.IRON, 6)
 	q.solid.rod(foot + Vector3(0, 1.2, 0), foot + Vector3(0, 2.6, 0), 0.03, VetPortKit.DARK, 8)
 	q.solid.box(Vector3(0.2, 0.44, 0.9), foot + Vector3(0, 2.75, 0), VetPortKit.DARK, Vector3(0, 0, -8))
-	q.solid.box(Vector3(0.02, 0.34, 0.78), foot + Vector3(-0.105, 2.74, 0), VetPortKit.paint("fff0d0", 0.3, 0, 3.2), Vector3(0, 0, -8), 0.0)
+	t.lamp_glass(Vector3(0.05, 0.32, 0.76), foot + Vector3(-0.11, 2.74, 0), Color("fff0d0"), Vector3.LEFT, 2.4).rotation.z = deg_to_rad(-8.0)
 	t.posts.append([foot, 0.6])
 	t.glows.append([foot + Vector3(-0.2, 2.74, 0), 2.2, Color("ffe9c4")])
 	VetPortKit.beam(t.root, foot + Vector3(-0.3, 2.74, 0), Vector3(on + 70.0, 0.0, mid + 0.5), Color("ffe6c0"), 7.0, 58, 15.0, false, 46)
@@ -259,7 +259,7 @@ static func bars(t: VetPortTown) -> void:
 	p.solid.lathe([[0.0, 0.2], [0.06, 0.18], [0.075, 0.1], [0.075, 0.0], [0.1, 0.0], [0.1, -0.04]], post + Vector3(0, 1.94, 0), VetPortKit.paint("ff3a20", 0.3, 0, 2.6), 12)
 	t.glows.append([post + Vector3(0, 2.02, 0), 1.3, Color("ff4a28")])
 	VetPortKit.light(t.root, post + Vector3(-0.3, 2.0, 0), Color("ff4a28"), 2.2, 6.0, false, 46)
-	VetKit.words(p.node, "STREET CLOSED", Vector3(on + 72.26, 0.95, -114.35), -95.0, 0.0030, Color("2a2420"), 48, 0.9)
+	VetKit.words(p.node, "STREET CLOSED", VetPortKit.put(Vector3(on + 72.65, 0, -114.4), 95.0) * Vector3(0, 0.95, -0.027), -85.0, 0.0030, Color("2a2420"), 48, 0.9)
 	if not t.night:                  # (and what has come up through the road since they shut it)
 		VetPortDress.bed(t, q, Vector3(on + 86.9, 0, mid + 3.35), 3.2, 40.0)
 
@@ -274,8 +274,23 @@ static func _barrier(p: VetPortKit.Plot, xf: Transform3D) -> void:
 	for e in [-1.0, 1.0]:
 		s.box(Vector3(0.06, 1.1, 0.06), Vector3(e * 0.95, 0.55, -0.03), VetPortKit.DARK)
 		s.box(Vector3(0.08, 0.06, 0.7), Vector3(e * 0.95, 0.03, 0), VetPortKit.DARK)
-		s.ball(Vector3(e * 0.95, 1.14, -0.03), Vector3.ONE * 0.05, VetPortKit.paint("ffb040", 0.4, 0, 2.2), 8)
 	s.pop(was)
+	beacons(p, [xf * Transform3D(Basis.IDENTITY, Vector3(-0.95, 1.1, -0.03)), xf * Transform3D(Basis.IDENTITY, Vector3(0.95, 1.1, -0.03))])
+
+
+## Road lamps: each a battery box, on it a steel drum with amber glass at either
+## end. all: where each one stands.
+static func beacons(p: VetPortKit.Plot, all: Array) -> void:
+	var glass := RangeKit.Heap.new([])
+	for xf: Transform3D in all:
+		var was := p.solid.push(xf)
+		p.solid.box(Vector3(0.12, 0.045, 0.085), Vector3(0, 0.0225, 0), VetPortKit.paint("8a6a1e", 0.6))
+		p.solid.rod(Vector3(0, 0.083, -0.026), Vector3(0, 0.083, 0.026), 0.048, VetPortKit.DARK, 16)
+		p.solid.pop(was)
+		for turn: float in [0.0, PI]:
+			var x := xf * Transform3D(Basis(Vector3.UP, turn), Vector3(0, 0.083, 0))
+			glass.add(LampKit.stud(0.031, Color("ffb040"), 1.5, {"throw": 0.0}), x.translated_local(Vector3(0, 0, 0.026)), null, false)
+	glass.done(p.node)
 
 
 ## A cast block as the Confederacy brings them, two and a half metres along x.
@@ -291,3 +306,15 @@ static func _block(s: VetPortPile, xf: Transform3D) -> void:
 		s.box(Vector3(0.05, 0.5, 0.3), Vector3(e * 1.25, 0.72, 0), VetPortKit.IRON)
 		s.cable([Vector3(e * 0.5 - 0.1, 1.05, 0), Vector3(e * 0.5 - 0.08, 1.14, 0), Vector3(e * 0.5 + 0.08, 1.14, 0), Vector3(e * 0.5 + 0.1, 1.05, 0)], 0.014, VetPortKit.IRON, 0.0, 6)
 	s.pop(was)
+
+
+## The same for what falls against one: its foot and what stands on it.
+static func block_parts() -> Array[PackedVector3Array]:
+	var all: Array[PackedVector3Array] = []
+	for side: Array in [[[0.0, 0.34], [0.16, 0.34], [0.4, 0.17]], [[0.4, 0.17], [1.05, 0.12]]]:
+		var p := PackedVector3Array()
+		for e: Array in side:
+			for x in [-1.24, 1.24]:
+				p.append_array([Vector3(x, e[0], e[1]), Vector3(x, e[0], -e[1])])
+		all.append(p)
+	return all

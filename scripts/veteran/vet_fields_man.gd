@@ -235,7 +235,15 @@ func _backwards() -> String:
 	var called := "back/" + back_clip.get_file()
 	if rig._player.has_animation(called) or not rig._player.has_animation(back_clip):
 		return called if rig._player.has_animation(called) else back_clip
-	var a := rig._player.get_animation(back_clip)
+	var b := begins_at(rig._player.get_animation(back_clip), BACK_IN)
+	var lib := AnimationLibrary.new()
+	lib.add_animation(back_clip.get_file(), b)
+	rig._player.add_animation_library("back", lib)
+	return called
+
+
+## The same walk, begun that far into it (0 to 1).
+static func begins_at(a: Animation, part: float) -> Animation:
 	var b := a.duplicate(true) as Animation
 	var n := maxi(8, roundi(a.length * 30.0))
 	for i in a.get_track_count():
@@ -243,16 +251,13 @@ func _backwards() -> String:
 			b.track_remove_key(i, 0)
 		for k in n + 1:
 			var t := a.length * k / n
-			var from := fposmod(t + BACK_IN * a.length, a.length)
+			var from := fposmod(t + part * a.length, a.length)
 			match a.track_get_type(i):
 				Animation.TYPE_ROTATION_3D: b.rotation_track_insert_key(i, t, a.rotation_track_interpolate(i, from))
 				Animation.TYPE_POSITION_3D: b.position_track_insert_key(i, t, a.position_track_interpolate(i, from))
 				Animation.TYPE_SCALE_3D: b.scale_track_insert_key(i, t, a.scale_track_interpolate(i, from))
 	b.loop_mode = Animation.LOOP_LINEAR
-	var lib := AnimationLibrary.new()
-	lib.add_animation(back_clip.get_file(), b)
-	rig._player.add_animation_library("back", lib)
-	return called
+	return b
 
 
 func _put(p: Vector2, delta: float) -> void:
@@ -266,7 +271,7 @@ func _put(p: Vector2, delta: float) -> void:
 
 ## Round on his own feet, in his own time (as the crew aboard do it).
 func _face_to(want: float) -> void:
-	var by := angle_difference(yaw, want)
+	var by := _round(angle_difference(yaw, want))
 	var secs := (0.5 + 0.62 * absf(by) / (PI / 2.0)) * clampf(float((CrewLife.GAITS.get(gait, [1.2, 1.1]) as Array)[1]) / 1.1, 0.88, 1.2)
 	_turn = {"from": yaw, "by": by, "v": _spin, "secs": secs, "t": 0.0}
 	if body != null and is_instance_valid(body):
@@ -274,6 +279,11 @@ func _face_to(want: float) -> void:
 		body.turn(by, secs)
 	if absf(by) > 0.4 and rig.anim != stand:
 		play(stand, 0.5)
+
+
+## The way round he takes: the short one, unless he knows better.
+func _round(by: float) -> float:
+	return by
 
 
 func _turning(delta: float) -> bool:
@@ -324,8 +334,8 @@ func hand(s: String, to: Callable, secs := 0.6, arc := Vector3.ZERO) -> void:
 		_hands[s].own = _to_own(from)
 
 
-## And back to where his clip has it.
-func let_go(s: String, secs := 0.6) -> void:
+## And back to where his clip has it, `arc` out of the straight line on its way.
+func let_go(s: String, secs := 0.6, arc := Vector3.ZERO) -> void:
 	if not _hands.has(s):
 		return
 	var h: Dictionary = _hands[s]
@@ -335,7 +345,9 @@ func let_go(s: String, secs := 0.6) -> void:
 	if careful:
 		h.own = _to_own(now)
 	h.from_w = h.w
+	h.arc = arc
 	h.erase("round")
+	h.erase("rolls")
 	h.goal = 0.0
 	h.u = 0.0
 	h.secs = maxf(secs, 0.01)
@@ -398,9 +410,15 @@ func _careful_hand(h: Dictionary, s: String) -> Array:
 			qb = -qb
 		if _worst(s, a, b, qa, -qb) + 0.35 < _worst(s, a, b, qa, qb):
 			qb = -qb
+		h.flips = _flips(s, a, b, qa, qb)
 	h.round = [qa, qb]
+	# (and where neither can be gone, his hand keeps to his forearm all the way)
+	if h.get("flips", false):
+		if not h.has("rolls"):
+			h.rolls = []
+		return Wrist.between(rig, s, a, b, e, (h.arc as Vector3) * sin(PI * e), h.rolls)
 	var lies := qa.slerpni(qb, e).normalized()
-	return [(a[0] as Vector3).lerp(b[0], e) + (h.arc as Vector3) * sin(PI * e) * (1.0 if float(h.goal) > 0.0 else 0.0), lies * Vector3.RIGHT, lies * Vector3.UP, (a[3] as Vector3).lerp(b[3], e), lerpf(a[4], b[4], e)]
+	return [(a[0] as Vector3).lerp(b[0], e) + (h.arc as Vector3) * sin(PI * e), lies * Vector3.RIGHT, lies * Vector3.UP, (a[3] as Vector3).lerp(b[3], e), lerpf(a[4], b[4], e)]
 
 
 ## How far his wrist would be rolled at its worst, that way round.
@@ -410,6 +428,19 @@ func _worst(s: String, a: Array, b: Array, qa: Quaternion, qb: Quaternion) -> fl
 		var q := qa.slerpni(qb, e).normalized()
 		most = maxf(most, absf(Wrist.roll_at(rig, s, [(a[0] as Vector3).lerp(b[0], e), q * Vector3.RIGHT, q * Vector3.UP, 0.0, (a[3] as Vector3).lerp(b[3], e)])))
 	return most
+
+
+## Whether his hand would go round about his forearm at once somewhere on that way.
+func _flips(s: String, a: Array, b: Array, qa: Quaternion, qb: Quaternion) -> bool:
+	var was := NAN
+	for i in 21:
+		var e := i / 20.0
+		var q := qa.slerpni(qb, e).normalized()
+		var roll: float = Wrist.roll_at(rig, s, [(a[0] as Vector3).lerp(b[0], e), q * Vector3.RIGHT, q * Vector3.UP, 0.0, (a[3] as Vector3).lerp(b[3], e)])
+		if not is_nan(was) and absf(roll - was) > 0.9:
+			return true
+		was = roll
+	return false
 
 
 ## Which way a hand lies, as one turn: +x its fingers, +y where its palm looks.
@@ -457,6 +488,31 @@ static func _swing(a: Vector3, b: Vector3, e: float) -> Vector3:
 func turn_bone(key: String, by: Vector3, secs := 0.6) -> void:
 	var was: Array = _bones.get(key, [Vector3.ZERO, Vector3.ZERO, 1.0, Vector3.ZERO, 1.0])
 	_bones[key] = [was[0], by, maxf(secs, 0.01), was[0], 0.0]
+
+
+## A boot that much lower than his clip has it: his knee opens on its hinge and
+## his leg turns at his hip, his boot lies as it lay. Call it once he's posed.
+func boot_down(s: String, by: float) -> void:
+	if by < 0.0005:
+		return
+	var sk := rig.skeleton()
+	var world := sk.global_transform.basis.get_rotation_quaternion()
+	var hip := rig.bone_pos(s + "_thigh")
+	var thigh := rig.bone_pos(s + "_calf") - hip
+	var shin := rig.bone_pos(s + "_foot") - hip - thigh
+	var hinge := thigh.cross(shin)
+	if hinge.length() < 0.001:
+		return
+	var lies := world * sk.get_bone_global_pose(rig._bone[s + "_foot"]).basis.get_rotation_quaternion()
+	var to := thigh + shin + Vector3.DOWN * by
+	var a := thigh.length()
+	var b := shin.length()
+	var far := minf(to.length(), (a + b) * 0.998)
+	var bent := acos(clampf((far * far - a * a - b * b) / (2.0 * a * b), -1.0, 1.0))
+	CrewBody._twist(sk, world, rig._bone[s + "_calf"], Quaternion(hinge.normalized(), bent - thigh.angle_to(shin)))
+	CrewBody._twist(sk, world, rig._bone[s + "_thigh"], Quaternion((rig.bone_pos(s + "_foot") - hip).normalized(), to.normalized()))
+	var up := world * sk.get_bone_global_pose(rig._bone[s + "_calf"]).basis.get_rotation_quaternion()
+	sk.set_bone_pose_rotation(rig._bone[s + "_foot"], (up.inverse() * lies).normalized())
 
 
 ## Bent forward from his waist, in degrees.

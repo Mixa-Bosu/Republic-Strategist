@@ -16,11 +16,13 @@ enum {FREE, TAKE, COVER, THROWN, ROLL, DUCK, PUSH, PULL, DEAD}
 const RUN := 5.3                 # metres a second
 const RUN_CLIP := 4.4            # ... and what the clip was made for
 const WALK_CLIP := 1.8
-const GAP := 0.46                # how far his middle is from what he leans on
+const GAP := 0.48                # how far his middle is from what he leans on, sitting
+const STANDS := 0.53             # ... and on his feet, what he has on his back in between
 const ALONG := 1.7               # along a wall, standing and low
 const ALONG_LOW := 1.45
-const PULL_FAR := 1.28           # his middle from the middle of the trolley
+const PULL_FAR := 1.41           # his middle from the middle of the trolley
 const TROLLEY := 1.7
+const AHEAD := 0.22              # how far off a thing he stops that he walks at (his arms and boots are before him)
 const VB := "ValveBiped.Bip01_"
 
 var rig: TrooperRig
@@ -61,6 +63,10 @@ var _round := 0.0                # seconds he may still take round its corner
 var _corner := {}
 var eye_right := Vector3.RIGHT   ## the camera's right, set by who has the camera
 var _seen := {}
+var _end := 0.0                  # which end of it he goes round (-1 or 1 along the slot); 0: the nearer one
+var _goes_by := 1.0              # ... and which that is
+var _no_go := 0.0                # seconds he hasn't got any nearer
+var _to_go := Vector3.ZERO       # what he runs to: there, or its corner first
 var _turn_clip := false
 var _roll_to := {}
 var _roll_from := Vector3.ZERO
@@ -69,6 +75,11 @@ var _half := 0
 var _y := 0.0
 var _runs := false
 var _still := 0.0                # how long nobody has wanted him anywhere
+var stops := false               ## he stands still where something is right before him (else he slides along it)
+var _wall := 0.0                 # how long something has been right before him
+var _held := false               # ... and it is what holds him up
+var _fresh_off := false          # ... but he has only just come out from behind it
+var _on := 1.0                   # how much of the way before him is free (0 to 1)
 var _loose := false              # his hands are on their way back from what they held
 
 
@@ -84,7 +95,14 @@ func setup(r: TrooperRig, p: LivePlace, s: VetDashSolids, at: Transform3D) -> Ve
 	# (his elbows bend the way the arm goes, whatever roll the clip left it)
 	r.hinged = {"l": true, "r": true}
 	if r.body != null:
-		r.body.boots = Footing.new(r)
+		var under := place.tread_at if place.tread_at.is_valid() else place.floor_at
+		var feet := Footing.new(r)
+		feet.tread = under
+		r.body.boots = feet
+		if under.is_valid():
+			# (on a deck or a rung over the place's own floor it's that one he has under him)
+			r.body.under = func(x: float, z: float, y: float) -> float:
+				return float(place.tread_at.call(Vector2(x, z))) if place.tread_at.is_valid() else _ground(Vector3(x, y, z))
 	sway = Sway.new()
 	sway.man = self
 	r._sk.add_child(sway)
@@ -150,6 +168,9 @@ func dies(push: Vector3) -> void:
 	if rig.body != null:
 		rig.body.hands = {}
 	_go(DEAD)
+	sway._aside = Vector3.ZERO
+	if not rig._sk.skeleton_updated.is_connected(sway.falls):
+		rig._sk.skeleton_updated.connect(sway.falls)
 	rag = Ragdoll.fall(rig, push, place.floor_at, solids)
 	rag.landed.connect(func(at: Vector3, fast: float) -> void:
 		Sfx.play_from("body_fall", place, at, clampf(-9.0 + fast * 2.5, -9.0, 2.0), 0.08)
@@ -158,11 +179,15 @@ func dies(push: Vector3) -> void:
 
 func _go(m: int) -> void:
 	mode = m
+	if rig != null and rig.body != null and rig.body.boots is Footing:
+		(rig.body.boots as Footing).shut = []
 	t = 0.0
 	_edge = 0.0
 	_away = 0.0
 	_into = 0.0
 	_round = 0.0
+	_end = 0.0
+	_no_go = 0.0
 	_fresh = false
 
 
@@ -257,7 +282,26 @@ func tick(dt: float) -> void:
 	_y = lerpf(_y, g, 1.0 - exp(-(22.0 if speed > 2.0 else 14.0) * dt))
 	pos.y = _y
 	_set_rig()
+	if rig.body != null and rig.body.boots is Footing:
+		(rig.body.boots as Footing).beside = _close_by() if stops and mode in [FREE, TAKE, COVER] else []
 	_boots_sound()
+
+
+## What stands so close to him that a boot could go into it: [the way into its
+## space, its half size, where he is in that].
+func _close_by() -> Array:
+	var p := Vector2(pos.x, pos.z)
+	var out := []
+	for b in walk.boxes:
+		var x: Transform2D = b[0]
+		var half: Vector2 = b[1]
+		if p.distance_to(x.origin) > half.length() + 1.1 or b.size() > 2 and (pos.y < b[2] or pos.y >= b[3]):
+			continue
+		var inv := x.affine_inverse()
+		var at := inv * p
+		if absf(at.x) > half.x or absf(at.y) > half.y:
+			out.append([inv, half, at])
+	return out
 
 
 ## A few steps, and he stands there.
@@ -287,6 +331,8 @@ func _move(dt: float) -> void:
 	var a := Vector2(pos.x, pos.z)
 	var by := a + Vector2(vel.x, vel.z) * dt
 	var b := walk.resolve(by)
+	if walk.resolve(b).distance_to(b) > 0.02 and walk.resolve(a).distance_to(a) < 0.02:
+		b = a                     # (no room between two things: he stays out of there)
 	if free_for < 0.5:
 		# (he stood closer to it than one can walk: off it within a few steps)
 		b = by + (b - by).limit_length((0.4 + free_for * 6.0) * dt + vel.length() * dt)
@@ -295,6 +341,40 @@ func _move(dt: float) -> void:
 	var real := (b - a) / dt
 	# (what stops him takes his speed)
 	vel = Vector3(real.x, 0.0, real.y).limit_length(maxf(vel.length(), 0.01))
+
+
+const LONG := 0.75               # how much room he needs round his middle, lying or going over
+
+## Head over heels he takes up more room than on his feet: away from what stands
+## beside him.
+func _keeps_off(dt: float) -> void:
+	var p := Vector2(pos.x, pos.z)
+	var off := Vector2.ZERO
+	for i in 8:
+		var q := p + Vector2.from_angle(i * TAU / 8.0) * (LONG - 0.3)
+		off += walk.resolve(q) - q
+	if off.length() < 0.01:
+		return
+	p = walk.resolve(p + off.normalized() * minf(off.length() * 0.5, 2.6 * dt))
+	pos.x = p.x
+	pos.z = p.y
+
+
+## Running along something he keeps his arms and boots clear of it.
+func _elbow_room(dt: float) -> void:
+	if not stops or vel.length() < 0.5:
+		return
+	var most := minf(vel.length() * 0.45, 1.3) * dt
+	var p := Vector2(pos.x, pos.z)
+	var side := Vector2(vel.z, -vel.x).normalized()
+	var off := 0.0
+	for s: float in [-1.0, 1.0]:
+		var q := p + side * s * 0.17
+		off += (walk.resolve(q) - q).dot(side)
+	if absf(off) > 0.005:
+		p = walk.resolve(p + side * clampf(off, -most, most))
+		pos.x = p.x
+		pos.z = p.y
 
 
 ## Turn towards a heading like a body does, and no faster.
@@ -348,25 +428,31 @@ func _free(dt: float) -> void:
 			_round = 0.0
 		else:
 			w = ((_corner.along as Vector3) + w * smoothstep(-0.7, 0.3, past) * 1.2).normalized() * w.length()
-	var to := w * top
-	var rate := (19.0 if free_for > 0.25 else 26.0) if w.length() > 0.1 else 15.0
+	var to := _free_way(w * top, dt) if w.length() > 0.1 else Vector3.ZERO
+	var goes := to != Vector3.ZERO
+	var rate := (19.0 if free_for > 0.25 else 26.0) if goes else 15.0
 	# (turning round costs him a moment)
 	var was := vel
 	vel = vel.move_toward(to, rate * dt)
+	_brakes(to)
 	_move(dt)
+	if free_for >= 0.4:
+		_elbow_room(dt)
 	var v := vel.length()
 	if w.length() > 0.1:
-		_swing(atan2(w.x, w.z), 12.0, 9.5, dt)
+		# (along what he is up against, he goes the way it lets him)
+		var on := (vel if v > 0.5 else to) if _on < 0.75 and goes else w
+		_swing(atan2(on.x, on.z), 12.0, 9.5, dt)
 	else:
 		_swing(yaw, 12.0, 9.5, dt)
 	var fore := Vector3(sin(yaw), 0, cos(yaw))
-	_still = 0.0 if w.length() > 0.1 else _still + dt
+	_still = 0.0 if goes else _still + dt
 	if _still > 0.0 and _still < 0.09 and _runs and v > 1.5:
 		pass          # (a finger off the key for a moment is no stop)
-	elif w.length() > 0.1:
+	elif goes:
 		# (what he is off to, not what he does yet: no walk for a tenth of a second)
-		var goes := maxf(v, minf(to.length(), v + 1.5))
-		if goes > 2.6 - (0.3 if _runs else 0.0):
+		var pace := maxf(v, minf(to.length(), v + 1.5))
+		if pace > 2.6 - (0.3 if _runs else 0.0):
 			_runs = true
 			_play("act/run", clampf(v / RUN_CLIP, 0.7, 1.35), 0.2)
 		else:
@@ -384,8 +470,65 @@ func _free(dt: float) -> void:
 	sway.crouch_to = 0.0 if v > 0.5 or low_idle else (0.1 if threat else 0.03)
 
 
+## The way he wants to go (metres a second), as far as what stands before him
+## lets him: he slows down for it, goes along it, or stands there, and doesn't
+## walk on the spot with his boots in it.
+func _free_way(to: Vector3, dt: float) -> Vector3:
+	_on = 1.0
+	if not stops:
+		_wall = 0.0
+		_held = false
+		return to
+	_fresh_off = false
+	var v := _short_of(Vector2(to.x, to.z), 11.0)
+	_on = v.length() / to.length()
+	_wall = clampf(_wall + (dt if _on < 0.4 else -dt), 0.0, 0.25) if _on < 0.75 and not _fresh_off else 0.0
+	# (once he stands he doesn't set off again for every small turn of the hand)
+	_held = _wall > 0.06 or _held and _wall > 0.0
+	return Vector3.ZERO if _held else Vector3(v.x, 0.0, v.y)
+
+
+## As much of a speed as lets him stop, braking that hard, before what stands in
+## the way of it.
+func _short_of(v: Vector2, hard: float) -> Vector2:
+	var p := Vector2(pos.x, pos.z)
+	var way := v.normalized()
+	for i in range(1, 11):
+		var q := p + way * i * 0.1
+		var off := walk.resolve(q) - q
+		var n := off.normalized()
+		if off.length() < 0.02 or way.dot(n) > -0.1:
+			continue
+		_fresh_off = free_for < 0.4 and way.dot(n) > -0.8      # (coming out from behind something he starts close to it)
+		var left := maxf(i * 0.1 * -way.dot(n) - off.length() - AHEAD, 0.0)
+		return v + n * maxf(-v.dot(n) - sqrt(2.0 * hard * left), 0.0)
+	return v
+
+
+## What he still has of a run that was meant for somewhere else doesn't carry
+## him into something.
+func _brakes(to: Vector3) -> void:
+	if not stops or vel.length() < 0.5 or vel.distance_to(to) < 0.5:
+		return
+	var v := _short_of(Vector2(vel.x, vel.z), 30.0)
+	vel = Vector3(v.x, vel.y, v.y)
+
+
 func _play(clip: String, pace := 1.0, blend := 0.2) -> void:
-	rig.drive(clip, pace, blend)
+	var was := rig.playing()
+	if was == clip or not _walks(clip) or rig.body == null or rig.body.boots == null:
+		rig.drive(clip, pace, blend)
+		return
+	# (from one gait to the next on the same boot; from where he stood the one
+	# that is behind goes first)
+	var way := vel if vel.length() > 0.3 else want
+	rig.drive_to(clip, rig.body.boots.goes_on(was, rig.clip_phase(), clip, way, not _walks(was)), pace, blend)
+
+
+## Is it a clip in which he puts one boot before the other?
+static func _walks(clip: String) -> bool:
+	var c := clip.get_file()
+	return c.begins_with("run") or c.begins_with("walk")
 
 
 # ---------------------------------------------------------------- behind something
@@ -408,25 +551,13 @@ func _take(dt: float) -> void:
 	if cover == null or not cover.stands:
 		leave(Vector3.ZERO)
 		return
-	var to: Vector3 = slot.pos - pos
-	to.y = 0.0
-	var far := to.length()
-	var round: Variant = _way_round()
-	if round != null and t < 1.6:
-		# It is in the way: round its corner first.
-		to = (round as Vector3) - pos
-		to.y = 0.0
-		far += 1.0
-		vel = vel.move_toward(to.normalized() * RUN, 30.0 * dt)
-	else:
-		var w := 8.6
-		vel += (to * w * w - vel * 2.0 * w).limit_length(36.0) * dt
-		vel = vel.limit_length(RUN * 1.06)
-	_move(dt)
+	var far := _comes_to(dt)
+	if far < 0.0:
+		return
 	var fore := Vector3(sin(yaw), 0, cos(yaw))
 	if not _turn_clip:
-		if far > 0.95 and t < 1.2:
-			_swing(atan2(to.x, to.z), 14.0, 12.0, dt)
+		if far > 0.95 and (t < 1.2 or _end != 0.0):
+			_swing(atan2(_to_go.x, _to_go.z), 14.0, 12.0, dt)
 			_play("act/run", clampf(vel.length() / RUN_CLIP, 0.7, 1.3), 0.16)
 			sway.tip_to = fore * 0.15
 			return
@@ -453,9 +584,40 @@ func _take(dt: float) -> void:
 		_hold(0.42)
 		if far > 0.03:
 			_stands(slot.pos, _in_yaw())
-	if far < 0.05 and vel.length() < 0.3 and _seen.is_empty() or on > 1.5:
+	if far < 0.05 and vel.length() < 0.3 and _seen.is_empty() or on > 1.5 and (far < 0.5 or not stops):
 		_go(COVER)
 		_seen = {}
+
+
+## On his way there, round the end of it if that is between. How far it still
+## is, or -1: he can't get there, and lets it be.
+func _comes_to(dt: float) -> float:
+	_to_go = slot.pos - pos
+	_to_go.y = 0.0
+	var far := _to_go.length()
+	var round: Variant = _way_round()
+	if round != null and t < (1.6 if _end == 0.0 else 3.6):
+		# It is in the way: round its corner first.
+		_to_go = (round as Vector3) - pos
+		_to_go.y = 0.0
+		far += 1.0
+		vel = vel.move_toward(_to_go.normalized() * RUN, 30.0 * dt)
+	else:
+		var w := 8.6
+		vel += (_to_go * w * w - vel * 2.0 * w).limit_length(36.0) * dt
+		vel = vel.limit_length(RUN * 1.06)
+	_move(dt)
+	if round != null:
+		_elbow_room(dt)
+	_no_go = _no_go + dt if far > 0.4 and vel.length() < 0.6 and t > 0.1 else 0.0
+	if stops and (_no_go > 0.2 or t > 4.0):
+		# (no way past there: round the other end)
+		if _end != 0.0 or t > 4.0:
+			leave(Vector3.ZERO)
+			return -1.0
+		_end = -_goes_by
+		_no_go = 0.0
+	return far
 
 
 ## The corner he has to go round to get behind it, or null.
@@ -469,9 +631,42 @@ func _way_round() -> Variant:
 	var a := (pos - mid).dot(along)
 	var half := float(slot.half) + cover.margin
 	var s := signf(a) if absf(a) > 0.12 else (signf(vel.dot(along)) if absf(vel.dot(along)) > 0.3 else 1.0)
+	var other := _end != 0.0
+	if other:
+		s = _end
+	elif not _gets_by(s) and _gets_by(-s):
+		s = -s                    # (something else stands right beside it there)
+		other = true
+	_goes_by = s
+	if other and a * s < half + 0.25:
+		# (behind it, along to that end)
+		var deep := (mid - cover.at).dot(out) * 2.0
+		if o < -(deep + 0.2):
+			return mid + along * s * (half + 0.5) - out * (deep + 0.45)
+		return mid + along * signf(a) * (half + 0.42) - out * (deep + 0.6)
 	if absf(a) < half + 0.33:
 		return mid + along * s * (half + 0.5) + out * minf(o + 0.12, 0.3)
 	return mid + along * s * (half + 0.36) + out * 0.5
+
+
+## Is there a way past that end of it (-1 or 1 along the slot)?
+func _gets_by(s: float) -> bool:
+	var c: Vector3 = (slot.mid as Vector3) + (slot.along as Vector3) * s * (float(slot.half) + cover.margin + 0.42)
+	for k: float in [0.25, -0.35, -0.8]:
+		var p := c + (slot.out as Vector3) * k
+		if walk.resolve(Vector2(p.x, p.z)).distance_to(Vector2(p.x, p.z)) >= 0.12:
+			return false
+	return true
+
+
+## How far his middle is from what he is behind.
+func room_for(low: bool) -> float:
+	return GAP if low else STANDS
+
+
+## May he go on along it, or does something else stand there?
+func _room(at: float) -> bool:
+	return cover.room((slot.mid as Vector3) + (slot.along as Vector3) * at + (slot.out as Vector3) * room_for(cover.low), walk)
 
 
 ## The way he stands, or sits, against it.
@@ -513,7 +708,7 @@ func _cover(dt: float) -> void:
 				return
 	if absf(a) > 0.25:
 		go = signf(a) * (ALONG_LOW if cover.low else ALONG) * clampf(absf(a) * 1.3, 0.4, 1.0)
-	var at_edge := go != 0.0 and u * signf(go) >= half - 0.02
+	var at_edge := go != 0.0 and (u * signf(go) >= half - 0.02 or not _room(u + signf(go) * 0.08))
 	if at_edge:
 		var next := _beside(signf(go))
 		if not next.is_empty():
@@ -536,7 +731,7 @@ func _cover(dt: float) -> void:
 	if half - absf(u) < 0.3 and not threat:
 		near = signf(u) if half > 0.12 else (signf(a) if absf(a) > 0.2 else 0.0)
 	peek = lerpf(peek, near if go == 0.0 else 0.0, 1.0 - exp(-6.0 * dt))
-	var to: Vector3 = (slot.mid as Vector3) + along * (u + peek * 0.1) + out * GAP
+	var to: Vector3 = (slot.mid as Vector3) + along * (u + peek * 0.1) + out * room_for(cover.low)
 	to.y = 0.0
 	var here := Vector3(pos.x, 0, pos.z)
 	var w := 14.0
@@ -572,12 +767,7 @@ func _open_side() -> float:
 		near = signf(eye_right.dot(slot.along)) if absf(eye_right.dot(slot.along)) > 0.3 else 1.0
 	var next := 0.0
 	for s: float in [near, -near]:
-		var c: Vector3 = (slot.mid as Vector3) + (slot.along as Vector3) * s * (float(slot.half) + cover.margin + 0.42)
-		var free := true
-		for k: float in [0.25, -0.35]:
-			var p := c + (slot.out as Vector3) * k
-			free = free and walk.resolve(Vector2(p.x, p.z)).distance_to(Vector2(p.x, p.z)) < 0.12
-		if free:
+		if _gets_by(s):
 			return s
 		if next == 0.0 and not _beside(s).is_empty():
 			next = s * 0.5
@@ -603,7 +793,7 @@ func _beside(way: float) -> Dictionary:
 				if absf(at) > float(f[3]) + 0.45 or (c.at - cover.at).dot(along) * way < 0.0:
 					continue
 				var v := clampf((p - (f[0] as Vector3)).dot(f[2]), -half, half)
-				return {"cover": c, "out": f[1], "along": f[2], "u": at, "half": half, "mid": f[0], "safe": true, "pos": (f[0] as Vector3) + (f[2] as Vector3) * v + (f[1] as Vector3) * GAP}
+				return {"cover": c, "out": f[1], "along": f[2], "u": at, "half": half, "mid": f[0], "safe": true, "pos": (f[0] as Vector3) + (f[2] as Vector3) * v + (f[1] as Vector3) * room_for(c.low)}
 	return {}
 
 
@@ -658,6 +848,7 @@ func _thrown(dt: float) -> void:
 	if mode == THROWN:
 		vel = vel.move_toward(Vector3.ZERO, 5.0 * dt)
 		_move(dt)
+		_keeps_off(dt)
 		_play("rescue/knocked_back", 1.0, 0.12)
 		if t > FLY:
 			if _roll_to.is_empty():
@@ -675,11 +866,23 @@ func _thrown(dt: float) -> void:
 	var to: Vector3 = _roll_to.pos - pos
 	to.y = 0.0
 	var left := maxf(_roll_secs - t, 0.05)
-	vel = vel.lerp(to.normalized() * minf(to.length() / left * 1.15, 7.0), 1.0 - exp(-9.0 * dt))
+	var far := to.length()
+	# (round the end of it, not into it)
+	var had := cover
+	slot = _roll_to
+	cover = _roll_to.cover
+	var round: Variant = _way_round()
+	cover = had
+	if round != null:
+		to = (round as Vector3) - pos
+		to.y = 0.0
+	vel = vel.lerp(to.normalized() * minf(far / left * 1.15, 7.0), 1.0 - exp(-9.0 * dt))
 	_move(dt)
+	if far > 0.8:
+		_keeps_off(dt)
 	_swing(atan2(to.x, to.z), 10.0, 8.0, dt) if to.length() > 0.5 else _swing(yaw, 10.0, 8.0, dt)
 	rig.drive_to("act/roll", 0.16 + t / _roll_secs * 0.98, 0.98 / _roll_secs, 0.2)
-	if t >= _roll_secs * 0.92 or to.length() < 0.3:
+	if t >= _roll_secs * 0.92 or far < 0.3:
 		if (_roll_to.cover as VetDashCover).stands:
 			take(_roll_to)
 			_side = -1.0
@@ -787,6 +990,8 @@ func _push(dt: float) -> void:
 	sway.tip_to = -z * 0.1 * clampf(vel.length() / TROLLEY, 0.0, 1.0)
 	_grab = move_toward(_grab, 1.0 if _at_it else 0.0, dt * 2.6)
 	_hands_on(smoothstep(0.0, 1.0, _grab))
+	if _at_it and rig.body != null and rig.body.boots is Footing:
+		(rig.body.boots as Footing).shut = [trolley.position - z * 0.55, -z]
 
 
 ## Both hands on its bar.
@@ -796,7 +1001,7 @@ func _hands_on(w: float) -> void:
 		return
 	for s in ["l", "r"]:
 		var k := 1.0 if s == "l" else -1.0
-		var bar := trolley.global_transform * Vector3(0.21 * k, 1.035, -0.62)
+		var bar := trolley.global_transform * Vector3(0.21 * k, 1.035, -0.74)
 		var z := trolley.global_transform.basis.z.normalized()
 		var x := trolley.global_transform.basis.x.normalized()
 		b.hands[s] = [bar, w, 0.0, {"fingers": (z + Vector3.DOWN * 0.25).normalized(), "palm": Vector3.DOWN, "elbow": rig.global_basis.inverse() * (x * k * 0.8 + Vector3.DOWN).normalized(), "grip": 0.85}]
@@ -941,6 +1146,8 @@ class Sway extends SkeletonModifier3D:
 	var _swing_v := Vector3.ZERO
 	var _hung := Vector3.INF
 	var _drop := 0.36
+	const FLAT := 0.145              # how high its middle is when it lies on the ground
+	var _aside := Vector3.ZERO       # to which side of him it comes to lie
 	var bar: Node3D                  # its handle, and how much of his left hand is on it
 	var holds := 0.0
 	var holds_to := 0.0
@@ -961,8 +1168,6 @@ class Sway extends SkeletonModifier3D:
 			return
 		_t += dt
 		if man.mode == DEAD:
-			if pack != null:
-				_hang(sk, dt)
 			return
 		var w := 11.0
 		tip_v += ((tip_to - tip) * w * w - tip_v * 2.0 * w) * dt
@@ -989,9 +1194,21 @@ class Sway extends SkeletonModifier3D:
 		BodyLayer._turn(sk, _back[1][0], Quaternion(side, -air))
 		BodyLayer._turn(sk, _neck, Quaternion(side, air * 0.8))
 		_watch(sk, sb, dt)
+		_holds_on()
 		if pack != null:
 			_hang(sk, dt)
 			_hold_bar(dt)
+
+	## His hands stay on what they are on, however his back leans.
+	func _holds_on() -> void:
+		var b := man.rig.body
+		if b == null:
+			return
+		for s: String in b.hands:
+			var h: Array = b.hands[s]
+			if h.size() == 4 and float(h[1]) > 0.001:
+				var how: Dictionary = h[3]
+				man.rig.lay_hand(s, h[0], how.fingers, how.palm, how.get("elbow", Vector3.ZERO), float(how.get("grip", 0.3)), -1.0, TrooperRig.ease(float(h[1])))
 
 	## His head goes after what he watches. All of it is measured from his chest,
 	## so it can't turn further than a neck does, and it has a weight: it sets
@@ -1036,6 +1253,12 @@ class Sway extends SkeletonModifier3D:
 		var turn := sk.get_bone_global_pose(i).basis.orthonormalized() * sk.get_bone_global_rest(i).basis.orthonormalized().inverse()
 		return (turn * (man.rig._to_model.basis.orthonormalized().inverse() * Vector3.BACK)).normalized()
 
+	## He falls (Ragdoll lays nothing else on his bones any more): once his pose
+	## of the frame is there.
+	func falls() -> void:
+		if man.mode == DEAD and pack != null:
+			_hang(man.rig._sk, clampf(get_process_delta_time(), 0.001, 0.05))
+
 	## The respirator at his hip: it hangs from the strap over his other
 	## shoulder, and swings as he goes.
 	func _hang(sk: Skeleton3D, dt: float) -> void:
@@ -1059,11 +1282,24 @@ class Sway extends SkeletonModifier3D:
 		if _swing.dot(left) < -0.02:
 			_swing -= left * (_swing.dot(left) + 0.02)       # (his hip is in the way)
 		var down := (-spine * 0.55 + Vector3.DOWN * 0.45 + _swing * 2.2).normalized()
+		var face := left
+		if man.mode == DEAD:
+			# It comes down with him, and lies flat on the ground beside his thigh.
+			var lies := 1.0 - smoothstep(0.25, 0.75, hip.y - man.pos.y)
+			var aside := left if Vector2(left.x, left.z).length() > 0.45 else f
+			aside = (aside * Vector3(1, 0, 1)).normalized()
+			_aside = aside if _aside == Vector3.ZERO else _aside.lerp(aside, 1.0 - exp(-9.0 * dt)).normalized()
+			var legs := (-spine * Vector3(1, 0, 1)).normalized()
+			var at := hip + _aside * 0.38
+			var free := man.walk.resolve(Vector2(at.x + legs.x * _drop, at.z + legs.z * _drop)) - Vector2(legs.x, legs.z) * _drop
+			on = on.lerp(Vector3(free.x, man.pos.y + FLAT, free.y), lies)
+			down = down.lerp(legs, lies).normalized()
+			face = left.lerp(_aside, lies).normalized()
 		var y := -down
-		var z := (left - y * left.dot(y)).normalized()
+		var z := (face - y * face.dot(y)).normalized()
 		var hangs := on + down * _drop
 		if man.mode == DEAD:
-			hangs.y = maxf(hangs.y, man.pos.y + 0.16)
+			hangs.y = maxf(hangs.y, man.pos.y + FLAT)
 		pack.global_transform = Transform3D(Basis(y.cross(z).normalized() * 0.86, y * 0.86, z * 0.86), hangs)
 		# The strap: over his right shoulder, across his chest, and behind him
 		# between his back and what is on it.
@@ -1114,9 +1350,11 @@ class Sway extends SkeletonModifier3D:
 		if not others:
 			# (so that nobody else thinks this hand is free: it is put there below)
 			b.hands["l"] = [bar.global_position, 0.02, 0.0, {"fingers": Vector3.DOWN, "palm": Vector3.RIGHT, "grip": 0.8}, "bar"]
-		var x := bar.global_transform.basis
-		var out := x.z.normalized()              # (away from him)
-		man.rig.lay_hand("l", bar.global_position, (-x.y.normalized() + out * 0.25).normalized(), (-out - x.y.normalized() * 0.2).normalized(), Vector3(0.50, -0.30, -0.80), 0.92, -1.0, TrooperRig.ease(holds))
+		var x := bar.global_transform.basis.orthonormalized()
+		var out := x.z                           # (away from him; x.x is behind him)
+		# His elbow is out behind him, whichever way the rig faces.
+		var elbow := man.rig.global_basis.inverse() * (out * 0.5 - x.y * 0.3 + x.x * 0.8)
+		man.rig.lay_hand("l", bar.global_position, (-x.y + out * 0.25).normalized(), (-out - x.y * 0.2).normalized(), elbow, 0.92, -1.0, TrooperRig.ease(holds))
 
 
 ## His boots (Boots), told about the moves that only he makes: what is on the
@@ -1130,12 +1368,20 @@ class Footing extends Boots:
 	const UPWARD := 0.78             ## radians his foot bends up from how it stands, and down
 	const DOWNWARD := 0.85
 	const TWIST := 0.6              ## radians a boot is left behind when he turns
+	const PAD := 0.125                 ## metres the middle of his knee is off the ground when he is down on it
 
 	var bend := 0.0                  ## how far he gets down on his knees, standing (metres)
+	var tread := Callable()          ## how high it is under a boot at (x, z)
+	var shut := []                   ## [a place, the way out from it]: neither boot goes past there
+	var beside := []                 ## what stands close by (VetDashMan._close_by): no boot goes into it
+	var _kept := {}                  # foot -> how far it is held out of that
+	var _over := {}                  # foot -> how far what is under it is over the ground he goes on (kerbs, steps)
+	var _up := 0.0                   # how far his hips are up for the knee he is on
 	var _hips := -1
 	var _front := Vector3.BACK       # which way he faces at rest (the skeleton's space)
 	var _runs_with := {}             # foot -> its step goes after a clip that walks
 	var _slip := {}                  # foot -> how far it is off the way of its step
+	var _late := {}                  # foot -> that step was nearly over then
 	var _ball := {}                  # foot -> where the ball of a boot on the ground stands (the world)
 	var _flat := {}                  # foot -> the angle of shin and foot, standing
 	var _sole := {}                  # foot -> its ball, heel and tip on the ground, standing flat (the foot's space)
@@ -1143,6 +1389,7 @@ class Footing extends Boots:
 
 	func _init(of: TrooperRig) -> void:
 		super(of)
+		clears = 0.075
 		var sk := of._sk
 		_hips = sk.find_bone(VB + "Pelvis")
 		_front = of._to_model.basis.orthonormalized().inverse() * Vector3.BACK
@@ -1181,7 +1428,82 @@ class Footing extends Boots:
 				var it: One = _leg[s]
 				if it.down and it.step < 0.0 and it.off.length() > 0.33:
 					_lift_off(it, {}, s, 1.0)
+		if tread.is_valid():
+			for s in _leg:
+				_look_down(_leg[s], goes, dt)
 		super.step(sk, dt, clip, goes, mine, goal)
+		_off_his_knees(sk, dt)
+		if shut.is_empty():
+			_off_things(sk, dt)
+
+	## What is under a boot, or will be in a moment: running up steps or a kerb
+	## it is over the edge before it comes down.
+	func _look_down(it: One, goes: bool, dt: float) -> void:
+		var high := 0.0
+		if goes:
+			for k: float in [0.0, 0.07]:
+				var p := it.clip_toe + it.off + it.v * k
+				high = maxf(high, float(tread.call(Vector2(p.x, p.z))) - rig.global_position.y)
+		var was: float = _over.get(it.foot, 0.0)
+		_over[it.foot] = move_toward(was, minf(high, 0.3), (3.4 if high > was else 1.4) * dt)
+
+	## Down on one knee, the plate on it is on the ground, not in it: his hips
+	## come up for it, and his boots stay where they are.
+	func _off_his_knees(sk: Skeleton3D, dt: float) -> void:
+		if _leg.is_empty():
+			return
+		var world := sk.global_transform
+		var low := INF
+		for s in _leg:
+			low = minf(low, (world * sk.get_bone_global_pose((_leg[s] as One).calf).origin).y - rig.global_position.y)
+		_up = lerpf(_up, clampf(PAD - low, 0.0, 0.1) * on, 1.0 - exp(-18.0 * dt)) if dt > 0.0 else _up
+		if _up < 0.002:
+			return
+		var feet := {}
+		for s in _leg:
+			feet[s] = sk.get_bone_global_pose((_leg[s] as One).foot)
+		var pa := sk.get_bone_parent(_hips)
+		var px := sk.get_bone_global_pose(pa) if pa != -1 else Transform3D.IDENTITY
+		sk.set_bone_pose_position(_hips, px.affine_inverse() * (sk.get_bone_global_pose(_hips).origin + world.basis.inverse() * Vector3.UP * _up))
+		for s in _leg:
+			set_foot(sk, _leg[s], feet[s].origin, feet[s].basis.get_rotation_quaternion(), world, rig.global_transform)
+
+	## A boot that swings, or comes down, where something stands stays before it.
+	func _off_things(sk: Skeleton3D, dt: float) -> void:
+		var world := sk.global_transform
+		for s in _leg:
+			var it: One = _leg[s]
+			var was: Vector3 = _kept.get(it.foot, Vector3.ZERO)
+			if beside.is_empty() and was == Vector3.ZERO or not _sole.has(it.foot):
+				continue
+			var fx := sk.get_bone_global_pose(it.foot)
+			var by := Vector3.ZERO
+			for p: Vector3 in _sole[it.foot]:
+				var at := world * (fx * p)
+				for b in beside:
+					var out := _out_of(b, Vector2(at.x, at.z))
+					if out.length() > Vector2(by.x, by.z).length():
+						by = Vector3(out.x, 0.0, out.y)
+			by *= on
+			# (it is let go gently)
+			by = by if by.length() >= was.length() else was.move_toward(by, 0.9 * dt)
+			_kept[it.foot] = by
+			if by.length() > 0.002:
+				set_foot(sk, it, world.affine_inverse() * (world * fx.origin + by), fx.basis.get_rotation_quaternion(), world, rig.global_transform)
+
+	## How far a point that is in it has to go to be out of it, on the side he is.
+	static func _out_of(b: Array, p: Vector2) -> Vector2:
+		var l: Vector2 = b[0] * p
+		var half: Vector2 = (b[1] as Vector2) + Vector2(0.03, 0.03)
+		if absf(l.x) >= half.x or absf(l.y) >= half.y:
+			return Vector2.ZERO
+		var him: Vector2 = b[2]
+		var out := Vector2(INF, INF)
+		if absf(him.x) > half.x:
+			out = Vector2(half.x * signf(him.x) - l.x, 0.0)
+		if absf(him.y) > half.y and half.y - l.y * signf(him.y) < out.length():
+			out = Vector2(0.0, half.y * signf(him.y) - l.y)
+		return Vector2.ZERO if out.x == INF else (b[0] as Transform2D).affine_inverse().basis_xform(out)
 
 	func _only_way(h: Dictionary, q: Quaternion) -> Quaternion:
 		var axis: Vector3 = h.axis
@@ -1202,15 +1524,20 @@ class Footing extends Boots:
 
 	func _stepping(it: One, dt: float, clip: Vector3, yaw: float, ground: float, k: float, end) -> void:
 		var was := it.turn
+		var stepped := it.step > 0.0
 		super._stepping(it, dt, clip, yaw, ground, k, end)
+		var down := stepped and it.step < 0.0
 		# (he sets off, or stops, with that boot in the air: it goes on from
 		# where it is to its new place)
-		if _runs_with.get(it.foot, end == null) != (end == null) and it.step > 0.0:
+		if _runs_with.get(it.foot, end == null) != (end == null) and (it.step > 0.0 or down):
 			_slip[it.foot] = (it.at + it.v * dt - clip - it.off) * Vector3(1, 0, 1)
+			_late[it.foot] = down or it.step > 0.7 and end == null
 		_runs_with[it.foot] = end == null
 		if _slip.has(it.foot):
-			it.off += (_slip[it.foot] as Vector3) * (1.0 - TrooperRig.ease(it.step))
-			_slip[it.foot] = (_slip[it.foot] as Vector3) * exp(-7.0 * dt)
+			# (all but down already: it comes down there, and takes a new step)
+			it.off += (_slip[it.foot] as Vector3) * (1.0 if _late[it.foot] else 1.0 - TrooperRig.ease(it.step))
+			if not _late[it.foot]:
+				_slip[it.foot] = (_slip[it.foot] as Vector3) * exp(-7.0 * dt)
 			if it.step < 0.0 or it.step >= 1.0:
 				_slip.erase(it.foot)
 		# (never the long way round, and no faster than a foot turns)
@@ -1227,15 +1554,23 @@ class Footing extends Boots:
 			it.turn = clampf(it.turn, -TWIST, TWIST)
 			if it.step < 0.0 and it.low < 0.0:
 				it.lift = maxf(it.lift, -it.low)      # (not into the floor, however fast he gets up)
+			if _over.get(it.foot, 0.0) > 0.0:
+				it.lift = maxf(it.lift, float(_over[it.foot]) - it.low)
 		super._put(sk, world, dt, goes)
 
-	## None of it under the ground, however his foot is tipped.
+	## None of it under the ground, nor in what he pushes, however his foot is
+	## tipped.
 	func _clear(it: One, to: Vector3, lies: Quaternion, world: Transform3D) -> Vector3:
 		var under := 0.0
 		var b := Basis(lies)
+		var past := 0.0
 		for p: Vector3 in _sole[it.foot]:
-			under = maxf(under, rig.global_position.y - (world * (to + b * p)).y)
-		return to if under <= 0.0 else world.affine_inverse() * (world * to + Vector3.UP * under)
+			if not shut.is_empty():
+				past = maxf(past, ((shut[0] as Vector3) - world * (to + b * p)).dot(shut[1]))
+			under = maxf(under, rig.global_position.y + float(_over.get(it.foot, 0.0)) - (world * (to + b * p)).y)
+		if under <= 0.0 and past <= 0.0:
+			return to
+		return world.affine_inverse() * (world * to + Vector3.UP * under + ((shut[1] as Vector3) * past if past > 0.0 else Vector3.ZERO))
 
 	## When his hips turn further than the ankle gives, the boot goes round on
 	## the ball of it, which stays where it is.
@@ -1385,6 +1720,7 @@ static func handle(p: Node3D) -> Node3D:
 	VetKit.rod(n, Vector3(-0.075, 0, 0), Vector3(0.075, 0, 0), 0.013, dark)
 	for e: float in [-1.0, 1.0]:
 		VetKit.rod(n, Vector3(e * 0.072, 0, 0), Vector3(e * 0.095, -0.085, 0), 0.007, dark)
+	VetKit.ride(n)
 	return n
 
 
@@ -1404,4 +1740,5 @@ static func cutter(up: Node3D) -> Node3D:
 	VetKit.rod(n, Vector3(0, -0.23, 0.045), Vector3(0, -0.262, 0.07), 0.011, brass)
 	VetKit.box(n, Vector3(0.05, 0.05, 0.1), Vector3(0.012, 0.02, -0.005), steel)
 	VetKit.weld(n)
+	VetKit.ride(n)
 	return n

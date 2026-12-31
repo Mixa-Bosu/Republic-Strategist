@@ -28,6 +28,7 @@ var pen := {}                  # side -> 1.0: his fingers hold a pen in it (PenH
 var _grip := {}                # side -> how his fingers are round something flat: bone -> rotation (HoldHand)
 var _grip_now := {}            # side -> [how much of it isn't his clip's, bone -> rotation now]
 var head := Vector2.ZERO       # degrees his head turns to his left, and nods, besides
+var trunk := Vector3.INF       # where his chest is with all of that, in the world
 var _head := Vector2.ZERO
 var _head_v := Vector2.ZERO
 var sink := 0.0                # metres his hips go down, his boots where they are
@@ -38,6 +39,7 @@ var _v := Vector3.ZERO
 var _jobs := {}                # side -> [key, Callable, seconds, elbow]
 var _poles := {}
 var _palm := {}                # side -> [bone, how the palm lies in it]
+var _turned := {}              # side -> how far that elbow has come round to the way it bends (1: all of it)
 var _things: Array = []        # Held
 var seen := {}                 # side -> his palm as he was last seen (his bones are his clip's again outside of here)
 var _shut := {}
@@ -84,6 +86,12 @@ func fist(s: String) -> void:
 ## That hand to a place, or on along with it. `at` is asked every frame.
 func to(s: String, key: String, at: Callable, takes := 0.5, elbow := ELBOW) -> void:
 	_jobs[s] = [key + s, at, takes, elbow]
+
+
+## What he carried in both arms is these hands' from now on. In those arms his
+## elbows hadn't turned the way they bend: they come round to it little by little.
+func takes_over() -> void:
+	_turned = {"l": 0.0, "r": 0.0}
 
 
 func free_up(s := "") -> void:
@@ -206,7 +214,9 @@ func _process_modification_with_delta(delta: float) -> void:
 		if _shut[s] > 0.01:
 			rig.close_hand(s, _shut[s])
 	var hinged := rig.hinged
-	rig.hinged = {"l": true, "r": true}      # (an elbow bends the way an elbow does)
+	for s in ["l", "r"]:                     # (an elbow bends the way an elbow does)
+		_turned[s] = move_toward(float(_turned.get(s, 1.0)), 1.0, dt / 0.6)
+	rig.hinged = {"l": smoothstep(0.0, 1.0, _turned.l), "r": smoothstep(0.0, 1.0, _turned.r)}
 	arms.apply(rig, dt, _poles)
 	rig.hinged = hinged
 	for s in ["l", "r"]:
@@ -215,6 +225,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		PenHand.hold(rig, TrooperRig.ease(_pen[s]), s)
 	for s in _palm:
 		seen[s] = palm(s)
+	trunk = rig.bone_pos("chest")
 	for h: Held in _things:
 		if not is_instance_valid(h.node):
 			continue

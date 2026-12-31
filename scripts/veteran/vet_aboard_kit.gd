@@ -41,6 +41,8 @@ static func table(place: LivePlace, at: Transform3D) -> Node3D:
 	lid.rotation_degrees.x = -106.0
 	VetKit.box(lid, Vector3(0.46, 0.012, 0.30), Vector3(0, 0.012, 0.150), skin)
 	VetKit.box(lid, Vector3(0.43, 0.006, 0.27), Vector3(0, 0.004, 0.150), foam)
+	for s in [-1.0, 1.0]:           # its hinges
+		VetKit.rod(kit, Vector3(s * 0.15 - 0.03, 0.074, -0.158), Vector3(s * 0.15 + 0.03, 0.074, -0.158), 0.009, brass)
 	var cutter := VetDashMan.cutter(kit)
 	cutter.transform = Transform3D(Basis(Vector3.UP, PI / 2.0 + 0.1) * Basis(Vector3.RIGHT, -PI / 2.0), Vector3(-0.08, 0.075, 0.0))
 	for i in 2:

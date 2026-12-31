@@ -17,8 +17,8 @@ const THERE := {
 	"crates": [Vector3(0.1, 0, -20.75), Vector3(3.9, 1.04, 1.1), 0.0, true],
 	"box_l": [Vector3(-4.9, 0, -20.3), Vector3(2.5, 2.52, 6.2), 88.0, false],
 	"box_r": [Vector3(5.05, 0, -20.2), Vector3(2.5, 2.52, 6.2), 91.5, false],
-	"wall_l": [Vector3(-7.9, 0, -42.0), Vector3(2.4, 3.2, 8.6), 0.0, false],
-	"wall_r": [Vector3(7.9, 0, -42.0), Vector3(2.4, 3.2, 8.6), 0.0, false],
+	"wall_l": [Vector3(-7.8, 0, -42.0), Vector3(2.7, 3.2, 8.6), 0.0, false],
+	"wall_r": [Vector3(7.8, 0, -42.0), Vector3(2.7, 3.2, 8.6), 0.0, false],
 	"speeder1": [Vector3(2.55, 0, -53.6), Vector3(1.34, 1.06, 3.5), 1.0, true],
 	"speeder2": [Vector3(-2.1, 0, -76.6), Vector3(2.1, 1.1, 3.5), 0.0, true],
 	"speeder3": [Vector3(2.5, 0, -89.7), Vector3(1.34, 1.06, 3.5), -1.0, true],
@@ -26,6 +26,16 @@ const THERE := {
 	"speeder5": [Vector3(29.6, 0, -117.05), Vector3(2.5, 1.0, 3.3), 91.0, true],
 	"cart": [Vector3(9.3, 0, -107.1), Vector3(2.15, 1.1, 1.0), 208.0, true],
 }
+## What stands out further than what is solid of it, or is thin: [x, z, across, along, yaw].
+const STICKS_OUT := [
+	[-4.2, -2.8, 3.1, 1.5, 0.0], [4.2, -2.8, 3.1, 1.5, 0.0], [-4.75, -4.3, 0.3, 1.8, 0.0], [4.75, -4.3, 0.3, 1.8, 0.0],      # the shuttle's wings, and its guns
+	[-4.85, -43.6, 0.18, 0.7, 0.0], [4.85, -43.6, 0.18, 0.7, 0.0], [-4.85, -40.35, 0.18, 0.75, 0.0], [4.85, -40.35, 0.18, 0.75, 0.0],      # the mast's struts
+	[-5.95, -41.93, 0.9, 0.45, -5.0], [-5.4, -40.25, 0.5, 0.35, 0.0],
+	[-14.33, -39.02, 1.8, 0.62, 2.0], [-15.95, -38.36, 0.6, 0.4, 0.0], [-16.8, -37.7, 0.7, 0.35, 0.0],
+	[72.3, -116.9, 0.7, 2.4, 0.0], [72.67, -114.2, 0.7, 2.1, 5.0], [72.3, -111.9, 0.7, 2.4, 10.0],      # the bars at the end of the court
+	[36.3, -125.8, 39.4, 2.0, 0.0], [73.3, -125.8, 10.0, 2.0, 0.0],      # (no way in between the shops)
+]
+const CONES := [Vector2(-7.89, -32.59), Vector2(7.91, -32.59), Vector2(9.41, -29.49), Vector2(-10.59, -25.79)]
 
 var town: VetPortTown
 var solids := VetDashSolids.new()
@@ -85,17 +95,21 @@ func _node(at: Vector3) -> Node3D:
 
 func _blocks() -> void:
 	var plots := {}
+	var lamps := {}
 	for i in BLOCKS.size():
 		var e: Array = BLOCKS[i]
 		var k := int(float(e[1]) / 24.0) * 10 + int(float(e[0]) / 24.0)
 		if not plots.has(k):
 			plots[k] = town._plot("Blocks", Vector3(e[0], 0.5, e[1]))
+			lamps[k] = []
 		VetWayCourt._block((plots[k] as VetPortKit.Plot).solid, VetPortKit.put(Vector3(e[0], 0, e[1]), e[2]))
 		# (a lamp on every one of them, or one would run into them)
 		for s: float in [-1.0, 1.0]:
-			var at := VetPortKit.put(Vector3(e[0], 0, e[1]), e[2]) * Vector3(s * 1.1, 1.1, 0)
-			(plots[k] as VetPortKit.Plot).solid.ball(at, Vector3.ONE * 0.05, VetPortKit.paint("ffb040", 0.4, 0, 2.4), 8)
-			town.glows.append([at + Vector3(0, 0.02, 0), 0.5, Color("ffb040")])
+			var foot := VetPortKit.put(Vector3(e[0], 0, e[1]), e[2]) * Transform3D(Basis.IDENTITY, Vector3(s * 1.13, 1.05, 0))
+			lamps[k].append(foot)
+			town.glows.append([foot * Vector3(0, 0.083, 0), 0.5, Color("ffb040")])
+	for k: int in plots:
+		VetWayCourt.beacons(plots[k], lamps[k])
 
 
 # ================================================================ the night
@@ -151,6 +165,7 @@ func _ship() -> void:
 
 func _floor() -> void:
 	floor_at = town.floor_at
+	tread_at = Callable(town, "tread_at") if town.has_method("tread_at") else floor_at
 	for i in town.solids.size():
 		if i == town.gate_box:
 			continue
@@ -187,6 +202,10 @@ func _floor() -> void:
 	solid(Vector3(0, 0, 3.5), Vector3(13.4, 3, 10.6))
 	solid(Vector3(0, 0, -11.0), Vector3(1.9, 3, 2.6))
 	solids.add(Vector3(0, 2.2, -1.7), Vector3(4.9, 4.4, 16.6), 0.0, "", false, true)
+	for e: Array in STICKS_OUT:
+		solid(Vector3(e[0], 1, e[1]), Vector3(e[2], 2, e[3]), e[4])
+	for c: Vector2 in CONES:
+		post(Vector3(c.x, 0, c.y), 0.12)
 	walls.append([Vector2(0, 1), 14.6])
 	walls.append([Vector2(-1, 0), 18.6])
 	walls.append([Vector2(0, -1), 126.9])

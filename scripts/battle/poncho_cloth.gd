@@ -84,6 +84,7 @@ static var _paints := {}         ## the cloth's materials, with and without the 
 static var _hung := {}           ## how it hung on the last man it was put on ([mesh, boxes, worn] -> knots), to start the next from
 
 var wind := Vector3.ZERO         ## in the world, metres a second; gusts come by themselves (set_wind)
+var seat: Array[AABB] = []       ## what he sits on, in the rig's own space: his cloth lies on it, or hangs down beside it
 static var _clock := 0.0
 static var _clocked := -1
 
@@ -156,6 +157,8 @@ var _settles := 0
 var _start := PackedVector3Array()        # how it lies on a man of 1.8 m before that, in his pack's space
 var _owed := 0.0
 var _stepped := -1
+var _turn := -1                           # the frame in which it last had its turn
+var _early := -1                          # ... and in which his bones moved before that
 var _still := 0.0
 var _task := -1
 var _new := false
@@ -382,8 +385,19 @@ func _hang() -> void:
 		_done()
 		_fresh = true
 		return
-	if Engine.get_process_frames() == _stepped:
+	var frame := Engine.get_process_frames()
+	if frame == _stepped:
 		return
+	# (A clip that a click begins is on his bones at once, before anybody has had
+	# his turn in this frame: his own pose is still to come, and that one counts.)
+	var last := _early
+	_early = -1 if _turn == frame else frame
+	if _early == frame and last != frame - 1 and not _fresh:
+		return
+	_follow()
+
+
+func _follow() -> void:
 	_stepped = Engine.get_process_frames()
 	_done()
 	_still = 0.0
@@ -393,6 +407,12 @@ func _hang() -> void:
 
 ## His pose stands still (nobody moves his bones any more): the cloth hangs out.
 func _process(delta: float) -> void:
+	_turn = Engine.get_process_frames()
+	if _early != -1 and _early < _turn:       # (nothing came after it: then that was his pose)
+		_early = -1
+		if _mi.is_visible_in_tree():
+			_follow()
+		return
 	if _fresh or _still > STILL or Engine.get_process_frames() - _stepped < 2 or not _mi.is_visible_in_tree():
 		return
 	_still += delta
@@ -424,7 +444,9 @@ func _go() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
 		var far := cam.global_position.distance_to(now.origin) * tan(deg_to_rad(cam.fov * 0.5)) * 2.0
-		_ease_by = 2 if far > 42.0 or (far > 4.0 and not cam.is_position_in_frustum(now * Vector3(0.0, _k, 0.0))) else (1 if far > 15.0 else 0)
+		var mid := now * Vector3(0.0, _k, 0.0)      # (half of him in the picture's edge is still in it)
+		mid = mid.move_toward(cam.global_position - cam.global_basis.z * cam.global_position.distance_to(mid), 0.9 * _k)
+		_ease_by = 2 if far > 42.0 or (far > 4.0 and not cam.is_position_in_frustum(mid)) else (1 if far > 15.0 else 0)
 	_task = WorkerThreadPool.add_task(_work, true, "poncho")
 
 
@@ -780,6 +802,26 @@ func _keep_off() -> void:
 		if _p[i].y < ground:
 			_p[i].y = ground
 			_near[i] = 2
+	for b in seat:
+		for i in _n:
+			if _is_held[i] == 0 and b.has_point(_p[i]):
+				_p[i] = _off_seat(b, _p[i])
+				_near[i] = 2
+
+
+## Out of a seat the nearest way, but rather up or to the front than aside, and
+## never out behind it or under it.
+static func _off_seat(b: AABB, p: Vector3) -> Vector3:
+	var up := b.end.y - p.y
+	var front := b.end.z - p.z
+	var aside := minf(p.x - b.position.x, b.end.x - p.x)
+	if aside < 0.4 * minf(up, front):
+		p.x = b.position.x if p.x < b.get_center().x else b.end.x
+	elif up < front:
+		p.y = b.end.y
+	else:
+		p.z = b.end.z
+	return p
 
 
 ## Out of a rod: straight out when it's only just in it, and the deeper it is

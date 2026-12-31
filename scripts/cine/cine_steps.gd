@@ -116,12 +116,20 @@ class Feet extends RefCounted:
 	## the way he came down). true: a held boot stays where it is and turns as
 	## its clip turns it.
 	var turns := false
+	## ... and one we are told is down as well.
+	var swivels := false
 	## true: the tip of his toe and the back of his heel stay out of what he
 	## treads on as well, not only the two joints between them.
 	var whole := false
 	## (x, z) -> how high a boot in the air has to be there, so that it goes up
 	## before a step and not into its edge (with `whole`).
 	var over := Callable()
+	## (x, z) -> how what he treads on lies there (a Basis: a ramp's slope), for
+	## a man whose clip was walked on the level. Going up it, a boot in the air
+	## is carried as much higher as the slope under it is over the slope under
+	## him, and does not scrape up to where it comes down; and his soles lie
+	## along it.
+	var lies_as := Callable()
 	const TIP := 0.085            ## how far his boot goes on past the toe's joint
 	const HEEL := 0.065           ## ... and behind the ankle
 	var _ends := {}
@@ -192,6 +200,12 @@ class Feet extends RefCounted:
 			var told := down.has(s)
 			# where it is put if nothing holds it: where its clip has it, or on
 			# its way there from where it stood
+			var tilt := Basis.IDENTITY
+			var clip_at := raw
+			if lies_as.is_valid() and ground.is_valid():
+				var by: Vector3 = f.at if f.held else raw
+				tilt = lies_as.call(by.x, by.z)
+				raw.y += clampf(float(ground.call(raw.x, raw.z)) - float(ground.call(rig.position.x, rig.position.z)), 0.0, 0.2)
 			var to := raw
 			var lay := lies
 			var w := 0.0
@@ -208,6 +222,8 @@ class Feet extends RefCounted:
 				if lifts or away > (DRIFT_TOLD if f.told else DRIFT):
 					f.held = false
 					f.go = 0.0
+					if lies_as.is_valid():      # (raised as his heel was up)
+						f.at = f.put
 					f.off = (f.at as Vector3) - raw
 					f.from = _lay(f, lies, heading)
 					to = f.at
@@ -219,6 +235,8 @@ class Feet extends RefCounted:
 				if takes and told and soft > 0.0 and ground.is_valid() and to.y > float(ground.call(to.x, to.z)) + sole + soft:
 					takes = false
 				if takes:
+					f["falls"] = maxf(1.6 * ((f.put as Vector3).y - to.y) / dt, 0.6) if f.has("put") else 9.0      # (how fast it is on its way down)
+					f["down_t"] = 0.0
 					f.held = true
 					f.told = told
 					f.at = to
@@ -235,11 +253,12 @@ class Feet extends RefCounted:
 			# its toe, which is over her sill before the ankle is)
 			if ground.is_valid():
 				var floor_y := float(ground.call(to.x, to.z)) + sole
-				var toe := inv * rig.bone_pos(s + "_toe") + (to - raw)
+				var turn := tilt * lay.orthonormalized() * lies.orthonormalized().inverse() if lies_as.is_valid() else tilt
+				var toe := to + turn * (inv * rig.bone_pos(s + "_toe") - clip_at)
 				floor_y = maxf(floor_y, to.y + float(ground.call(toe.x, toe.z)) + toe_sole - toe.y)
-				if whole:
+				if whole or tilt != Basis.IDENTITY:
 					for end: Vector3 in _boot_ends(s):
-						var tip := inv * end + (to - raw)
+						var tip := to + turn * (inv * end - clip_at)
 						var clear := float(ground.call(tip.x, tip.z))
 						if not f.held and over.is_valid():
 							clear = maxf(clear, float(over.call(tip.x, tip.z)) * TrooperRig.ease(float(f.go)))
@@ -247,8 +266,14 @@ class Feet extends RefCounted:
 				if to.y < floor_y:
 					to.y = floor_y
 					w = 1.0
-					if f.held:
+					if f.held and not lies_as.is_valid():
 						f.at = to
+			if f.held and lies_as.is_valid() and f.has("put"):      # (it comes down as fast as it was coming, and a heel that was up more slowly: neither drops)
+				to.y = maxf(to.y, (f.put as Vector3).y - (float(f.falls) if float(f.down_t) < 0.1 else 0.3) * dt)
+				f.down_t = float(f.down_t) + dt
+			if raw != clip_at or tilt != Basis.IDENTITY:
+				lay = tilt * lay
+				w = 1.0
 			f["w"] = w
 			f["out"] = to
 			f["out_lay"] = lay
@@ -277,8 +302,8 @@ class Feet extends RefCounted:
 	## now, with `turns`). One we were told about keeps rolling from heel to
 	## toe as its clip has it, and only does not turn with him.
 	func _lay(f: Dictionary, lies: Basis, heading: float) -> Basis:
-		if bool(f.told):
+		if bool(f.told) and not swivels:
 			return Basis(Vector3.UP, float(f.yaw) - heading) * lies
-		if turns:
+		if turns or swivels:
 			f.lies = lies
 		return f.lies

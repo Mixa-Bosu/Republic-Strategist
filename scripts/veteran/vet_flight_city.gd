@@ -40,10 +40,10 @@ const BRIDGES := [[700, 1, 17], [1090, -1, 15], [1240, 1, 18], [1560, 1, 16], [1
 
 const SHADE := "shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
-uniform vec3 deep = vec3(0.012, 0.05, 0.12); uniform vec3 bright = vec3(0.30, 0.74, 1.0); uniform vec3 warm = vec3(1.0, 0.68, 0.36); uniform float lit = 1.0; uniform vec2 cell = vec2(2.7, 3.5);
-varying float id; varying float across; varying float wide; varying float flat_; varying float high; varying vec3 way;
+uniform vec3 deep = vec3(0.012, 0.05, 0.12); uniform vec3 bright = vec3(0.30, 0.74, 1.0); uniform vec3 warm = vec3(1.0, 0.68, 0.36); uniform float lit = 1.0; uniform vec2 cell = vec2(2.7, 3.5); uniform vec3 low = vec3(-90.0, 30.0, 0.13); uniform float sunk = 1.0; uniform vec4 plain = vec4(0.0);
+varying float id; varying float across; varying float wide; varying float flat_; varying float high; varying vec3 way; varying vec2 on_plain;
 float h(vec2 q) { q = fract(q * vec2(0.1031, 0.1030)); q += dot(q, q.yx + 33.33); return fract((q.x + q.y) * q.x * 11.7 + q.y); }
-void vertex() { id = UV2.x; flat_ = UV2.y; across = COLOR.r; wide = COLOR.g * 64.0; high = VERTEX.y; way = NORMAL; }
+void vertex() { id = UV2.x; flat_ = UV2.y; across = COLOR.r; wide = COLOR.g * 64.0; high = VERTEX.y; way = NORMAL; on_plain = abs(VERTEX.xz - plain.xy) - plain.z; }
 void fragment() {
 	vec2 g = UV / cell; vec2 c = floor(g); vec2 f = fract(g); vec2 w = fwidth(g);
 	float fine = 1.0 - smoothstep(0.35, 0.9, max(w.x, w.y)); w += 0.02;
@@ -56,11 +56,15 @@ void fragment() {
 	float rim = exp(-max(edge - 0.12, 0.0) / (0.32 + ew * 0.7)) * (1.0 - flat_);
 	float inner = exp(-edge / 5.0) * 0.5 + 0.12;
 	float face = 0.5 + 0.5 * sin(id * 40.0 + dot(way, vec3(2.0, 3.0, 1.4)));
-	float foot = 1.0 - smoothstep(-90.0, 30.0, high);
+	float foot = 1.0 - smoothstep(low.x, low.y, high);
 	vec3 body = mix(deep, bright * 0.22, face * 0.55 + inner * 0.4);
 	float seam = smoothstep(0.93, 1.0, f.y) * 0.25 * fine;
 	ALBEDO = body * 0.9; ROUGHNESS = 0.22; METALLIC = 0.3; SPECULAR = 0.6;
-	EMISSION = (1.0 - flat_) * col * glow * 1.55 * lit + bright * (rim * 0.34 + inner * 0.075 + foot * 0.13 + seam * 0.10) + body * 0.45;
+	EMISSION = (1.0 - flat_) * col * glow * 1.55 * lit + bright * (rim * 0.34 + inner * 0.075 + foot * low.z + seam * 0.10) + body * 0.45;
+	// (down at the street a tower goes over into what lies there: FLOOR's own colour, or the plain's)
+	float out_there = step(max(on_plain.x, on_plain.y), 0.0);
+	float mist = exp(-max(high - mix(-91.0, plain.w, out_there), 0.0) / 15.0) * sunk;
+	ALBEDO *= 1.0 - mist; SPECULAR *= 1.0 - mist; ROUGHNESS = mix(ROUGHNESS, 1.0, mist); EMISSION = mix(EMISSION, mix(vec3(0.050, 0.108, 0.186), vec3(0.033, 0.091, 0.178), out_there), mist);
 }"
 
 ## The street, a long way down: lamps, and what drives there as streaks of light.
@@ -86,6 +90,20 @@ void fragment() {
 	ALBEDO = c;
 }"
 
+## ... and the rest of the city's floor, out to where the haze has it: the lamps of the streets across.
+const FLOOR := "shader_type spatial; render_mode unshaded;
+uniform vec3 col = vec3(0.037, 0.110, 0.205); uniform vec2 from = vec2(0.0);
+varying vec2 at;
+void vertex() { at = VERTEX.xz + from; }
+void fragment() {
+	vec2 g = abs(fract(at / vec2(86.0, 118.0)) - 0.5) * vec2(86.0, 118.0);
+	vec2 k = (fract(at.yx / 24.0) - 0.5) * 24.0; vec2 w = fwidth(at) + 0.05;
+	float far = 1.0 - smoothstep(5.0, 14.0, max(w.x, w.y));
+	float l = smoothstep(2.4 + w.x, 0.0, length(vec2(g.x - 4.0, k.x))) + smoothstep(2.4 + w.y, 0.0, length(vec2(g.y - 4.0, k.y)));
+	float road = exp(-pow(g.x / 9.0, 2.0)) + exp(-pow(g.y / 9.0, 2.0));
+	ALBEDO = col * (0.8 + 0.2 * smoothstep(12.0, 30.0, min(g.x, g.y))) + vec3(0.10, 0.08, 0.05) * road + vec3(1.0, 0.70, 0.38) * l * 0.8 * far;
+}"
+
 ## A lamp that hangs in the air: always turned to you, never smaller than a spark.
 const LAMP := "shader_type spatial; render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled;
 varying vec4 col;
@@ -102,6 +120,7 @@ var _rise := PackedFloat32Array()        # how steeply it climbs
 var _wide := PackedFloat32Array()
 var _chunks: Array = []                  # [[node, from, to], ...]
 var _st: SurfaceTool
+var _floor: MeshInstance3D
 static var _mat: ShaderMaterial
 
 
@@ -255,6 +274,9 @@ func _commit(mat: Material, from: float, to: float) -> void:
 func show_from(s: float) -> void:
 	for c in _chunks:
 		(c[0] as Node3D).visible = float(c[2]) > s - 140.0 and float(c[1]) < s + SEES
+	var p := at(s).origin
+	_floor.position = Vector3(p.x, STREET - 3.0, p.z)
+	(_floor.material_override as ShaderMaterial).set_shader_parameter("from", Vector2(p.x, p.z))
 
 
 func _chunk(from: float, to: float) -> void:
@@ -385,12 +407,12 @@ func _road() -> void:
 		for i in n + 1:
 			var x := at(s + i * 16.0)
 			var side := x.basis.x.slide(Vector3.UP).normalized()
-			for e in [-150.0, 150.0]:
+			for e in [-66.0, 66.0]:
 				st.set_uv(Vector2(e, s + i * 16.0))
 				st.set_normal(Vector3.UP)
 				st.add_vertex(Vector3(x.origin.x, STREET, x.origin.z) + side * e)
 		for i in n:
-			for k in [0, 1, 2, 1, 3, 2]:
+			for k in [0, 2, 1, 1, 2, 3]:
 				st.add_index(i * 2 + k)
 		var m := MeshInstance3D.new()
 		m.mesh = st.commit()
@@ -400,6 +422,14 @@ func _road() -> void:
 		add_child(m)
 		_chunks.append([m, s, s + CHUNK * 2.0])
 		s += CHUNK * 2.0
+	_floor = MeshInstance3D.new()
+	var flat := PlaneMesh.new()
+	flat.size = Vector2.ONE * 3200.0
+	_floor.mesh = flat
+	_floor.material_override = CineKit.shader_mat(FLOOR)
+	_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_floor)
+	_chunks.append([_floor, -INF, PLAIN - 500.0])
 
 
 ## The lamps that mark the way through the air: amber on both sides, in pairs, and red on the bridges.
@@ -489,6 +519,7 @@ func _plain() -> void:
 	g.position = at(PLAIN + 900.0).origin * Vector3(1, 0, 1) + Vector3(0, y, 0)
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.layers = LAYER
+	paint().set_shader_parameter("plain", Vector4(g.position.x, g.position.z, 1700.0, y))
 	_chunks.append([g, PLAIN - 500.0, 99999.0])
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -517,28 +548,138 @@ func _plain() -> void:
 
 # ================================================================ the same city from far away
 
+## The light over the streets there: what all of it stands in, and its feet fade into.
+const TOWN := "uniform float reach = 1250.0; uniform vec2 block = vec2(112.0, 138.0);
+vec3 streets(vec2 p) { return mix(vec3(0.120, 0.165, 0.250), vec3(0.026, 0.062, 0.130), smoothstep(0.05, 1.05, length(p / vec2(1.0, 0.8)) / reach)); }
+"
+## The ground of it: blocks, lamps along every street, traffic on the wide ones.
+const TOWN_FLOOR := "shader_type spatial; render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled;" + TOWN + "
+varying vec2 p;
+float h(vec2 q) { q = fract(q * vec2(0.1031, 0.1030)); q += dot(q, q.yx + 33.33); return fract((q.x + q.y) * q.x * 11.7 + q.y); }
+void vertex() { p = VERTEX.xz; }
+// a street: how bright so far from its middle (a: along it, px: metres to a pixel)
+vec3 street(float d, float a, float id, vec2 px) {
+	float big = step(mod(id + 40.0, 4.0), 0.5); float half_ = mix(5.0, 11.0, big); float w = max(half_, px.x);
+	float lit = exp(-d * d / (w * w)) * half_ / w; float near = 1.0 - smoothstep(4.0, 11.0, max(px.x, px.y));
+	float lamp = smoothstep(4.0 + px.x, 0.5, length(vec2(abs(d) - half_, (fract(a / 26.0) - 0.5) * 26.0)));
+	float q = a / 58.0 + (d > 0.0 ? 1.0 : -1.0) * TIME * 0.5; float f = fract(q);
+	float cw = max(2.2, px.x); float car = big * step(0.35, h(vec2(floor(q), id))) * smoothstep(0.0, 0.1, f) * smoothstep(0.55, 0.1, f) * exp(-pow(abs(d) - 4.5, 2.0) / (cw * cw)) * 2.2 / cw;
+	return vec3(1.0, 0.66, 0.34) * (lit * (0.20 + 0.16 * big) * mix(0.75 + 0.5 * h(vec2(floor(a / 80.0), id)), 1.0, 0.4) + lamp * near * 0.9) + (d > 0.0 ? vec3(1.0, 0.24, 0.10) : vec3(1.0, 0.9, 0.74)) * car;
+}
+void fragment() {
+	vec2 q = p / block; vec2 c = floor(q + 0.5); vec2 d = (q - c) * block; vec2 px = fwidth(p) + 0.01;
+	float a = atan(p.x, p.y * 1.25); float k = length(p / vec2(1.0, 0.8)) / reach * (1.0 + 0.07 * sin(a * 3.0 + 1.0) + 0.05 * sin(a * 7.0));
+	vec2 yard = floor(p / 23.0); float fine = 1.0 - smoothstep(6.0, 16.0, max(px.x, px.y));
+	float win = step(0.80, h(yard)) * smoothstep(7.0 + px.x, 2.0, length((fract(p / 23.0) - 0.5) * 23.0)) * fine;
+	float gone = smoothstep(1.02, 1.42, k); float out_ = 1.0 - smoothstep(1.3, 2.05, k);
+	// (past the last houses the wide roads go on, thinner and thinner)
+	vec2 wide = step(mod(c + 40.0, vec2(4.0)), vec2(0.5));
+	vec3 on = street(d.x, p.y, c.x, px) * mix(1.0, wide.x, gone) + street(d.y, p.x, c.y, px.yx) * mix(1.0, wide.y, gone);
+	float road = max(exp(-pow(d.x / 16.0, 2.0)) * wide.x, exp(-pow(d.y / 16.0, 2.0)) * wide.y);
+	ALBEDO = streets(p) * (0.80 + 0.25 * h(floor(q) + 9.0)) + on + mix(vec3(1.0, 0.72, 0.42), vec3(0.45, 0.8, 1.0), step(0.93, h(yard))) * win * 0.35 * (1.0 - gone);
+	ALPHA = max(1.0 - gone, road * out_ * 0.8);
+}"
+
+## The towers of it and the low houses between them: as SHADE, but their feet are in that light.
+## (INSTANCE_CUSTOM: what a house is lit by, how high it was made, where it stands / reach)
+static func _far_paint(reach: float) -> ShaderMaterial:
+	var code := SHADE.replace("varying float id;", TOWN + "varying vec2 at; varying float id;") \
+		.replace("id = UV2.x;", "float one = step(0.001, INSTANCE_CUSTOM.y); at = mix(VERTEX.xz, INSTANCE_CUSTOM.zw * reach, one); id = fract(UV2.x + INSTANCE_CUSTOM.x * one);") \
+		.replace("high = VERTEX.y;", "high = VERTEX.y * mix(1.0, INSTANCE_CUSTOM.y, one);")
+	code = code.left(code.rfind("}")) + "\tfloat deep_ = exp(-max(high - 5.0, 0.0) / 17.0); ALBEDO *= 1.0 - deep_; SPECULAR *= 1.0 - deep_; ROUGHNESS = mix(ROUGHNESS, 1.0, deep_);
+	EMISSION = mix(EMISSION + vec3(1.0, 0.66, 0.34) * 0.10 * exp(-max(high, 0.0) / 40.0), streets(at), deep_ * 0.92);
+}"
+	return CineKit.shader_mat(code, {"cell": Vector2(7.0, 9.0), "lit": 1.6, "low": Vector3(-6.0, 70.0, 0.0), "sunk": 0.0, "reach": reach})
+
+
 ## A whole city round a point, as you see it coming down on it: some 200 towers,
-## the highest in the middle. radius in metres.
+## the highest in the middle, low houses in the blocks between them, the streets
+## and what drives there. radius in metres.
 static func skyline(up: Node3D, radius := 1500.0, count := 230, seed_ := 7) -> VetFlightCity:
 	var c := VetFlightCity.new()
 	up.add_child(c)
 	c.rng.seed = seed_
+	var paint_ := _far_paint(radius)
+	var block := Vector2(112.0, 138.0)
+	var full := {}
+	var tips := []
 	c._begin()
 	for i in count:
 		var k := pow(c.rng.randf(), 0.75)
 		var a := c.rng.randf() * TAU
 		var p := Vector3(sin(a), 0, cos(a) * 0.8) * radius * k
+		var r := c.rng.randf_range(16.0, 34.0) * lerpf(1.3, 0.8, k)
+		# (in its block, not on the street)
+		var cell := (Vector2(p.x, p.z) / block).floor()
+		var room := Vector2(maxf(block.x * 0.5 - 8.0 - r, 0.0), maxf(block.y * 0.5 - 8.0 - r, 0.0))
+		var in_ := Vector2(p.x, p.z) - (cell + Vector2.ONE * 0.5) * block
+		in_ = in_.clamp(-room, room)
+		p.x = (cell.x + 0.5) * block.x + in_.x
+		p.z = (cell.y + 0.5) * block.y + in_.y
 		var tall := lerpf(430.0, 70.0, pow(k, 0.7)) * c.rng.randf_range(0.55, 1.25)
-		c._tower(p, c.rng.randf_range(16.0, 34.0) * lerpf(1.3, 0.8, k), -6.0, tall, 5 + c.rng.randi() % 3)
+		c._tower(p, r, -6.0, tall, 5 + c.rng.randi() % 3)
+		if not full.has(cell):
+			full[cell] = []
+		full[cell].append(Vector3(p.x, r, p.z))
+		if tall > 230.0:
+			tips.append([0.0, Vector3(p.x, tall + 3.0, p.z), 4.0, Color(1.0, 0.16, 0.08, 1.2)])
 	c._moon()
-	# (its light on the plain round it: without that it hangs in the air)
+	c._commit(paint_, 0, 1e6)
+	c._glows(tips, 0, 1e6)
+	c._low_town(radius, block, full, paint_)
 	var pool := MeshInstance3D.new()
 	var flat := PlaneMesh.new()
-	flat.size = Vector2.ONE * radius * 4.4
+	flat.size = Vector2.ONE * radius * 4.2
 	pool.mesh = flat
-	pool.material_override = CineKit.shader_mat("shader_type spatial; render_mode blend_add, unshaded, fog_disabled, depth_draw_never, shadows_disabled; void fragment() { float d = length(UV * 2.0 - 1.0); ALBEDO = vec3(0.09, 0.25, 0.44) * (pow(max(0.0, 1.0 - d), 2.2) + 0.5 * smoothstep(0.55, 0.25, d)); }")
+	pool.material_override = CineKit.shader_mat(TOWN_FLOOR, {"reach": radius, "block": block})
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pool.position = Vector3(0, 4.0, 0)
+	pool.position = Vector3(0, 5.0, 0)
 	c.add_child(pool)
-	c._commit(CineKit.shader_mat(SHADE, {"cell": Vector2(7.0, 9.0), "lit": 1.6}), 0, 1e6)
 	return c
+
+
+## The low houses in the blocks of skyline(): four kinds, some 1500 of them in four draws.
+func _low_town(radius: float, block: Vector2, full: Dictionary, mat: Material) -> void:
+	var rows := [[], [], [], []]
+	var n := Vector2i((Vector2(radius, radius * 0.8) * 1.3 / block).ceil())
+	for ix in range(-n.x, n.x):
+		for iz in range(-n.y, n.y):
+			var cell := Vector2(ix, iz)
+			for i in 6:
+				var q := (cell + Vector2(0.23 + 0.54 * (i % 2), 0.19 + 0.31 * (i / 2))) * block + Vector2(rng.randf_range(-4.0, 4.0), rng.randf_range(-3.0, 3.0))
+				var k := Vector2(q.x, q.y / 0.8).length() / radius
+				var tall := lerpf(74.0, 13.0, smoothstep(0.1, 1.1, k)) * rng.randf_range(0.45, 1.25)
+				var kind := rng.randi() % 4
+				if rng.randf() > 1.18 - 0.95 * smoothstep(0.55, 1.25, k) or k > 1.27:
+					continue
+				if (full.get(cell, []) as Array).any(func(t: Vector3) -> bool: return Vector2(t.x - q.x, t.z - q.y).length() < t.y + 13.0):
+					continue
+				var s := rng.randf_range(0.75, 1.15)
+				rows[kind].append([Transform3D(Basis(Vector3.UP, (rng.randi() % 4) * PI * 0.5).scaled_local(Vector3(s, tall / 40.0, s)), Vector3(q.x, 0, q.y)), Color(rng.randf(), tall / 40.0, q.x / radius, q.y / radius)])
+	for kind in 4:
+		_begin()
+		match kind:
+			0:
+				_tower(Vector3.ZERO, 17.0, -4.0, 40.0, 5)
+			1:
+				_tower(Vector3.ZERO, 19.0, -4.0, 40.0, 6)
+			2:
+				_box(Transform3D(Basis.IDENTITY, Vector3(0, 18, 0)), Vector3(36, 44, 28), 0.3)
+			_:
+				_box(Transform3D(Basis.IDENTITY, Vector3(-6, 18, 0)), Vector3(22, 44, 36), 0.6)
+				_box(Transform3D(Basis.IDENTITY, Vector3(11, 8, 6)), Vector3(14, 24, 22), 0.8)
+		_st.generate_normals()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = _st.commit()
+		mm.instance_count = rows[kind].size()
+		for i in rows[kind].size():
+			mm.set_instance_transform(i, rows[kind][i][0])
+			mm.set_instance_custom_data(i, rows[kind][i][1])
+		var m := MultiMeshInstance3D.new()
+		m.multimesh = mm
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.layers = LAYER
+		add_child(m)

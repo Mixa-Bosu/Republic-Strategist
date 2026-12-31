@@ -53,11 +53,12 @@ const RECT := {"Screen1": Rect2(0, 0, 690, 466), "Screen2": Rect2(696, 0, 323, 3
 ## past the stick under the hood's lip to the starboard one.
 const REACH := {
 	"Over": {"aim": Vector3(-0.29, 0.91, -0.24), "palm": Vector3(0.3, 0.0, -1.0)},
-	"Dash": {"palm": Vector3(0.3, -1.0, 0.0), "elbow": Vector3(1.0, -0.2, 0.0), "curl": 0.9, "thumb": 0.7, "lift": 18.0},
-	"Side": {"aim": Vector3(0.05, -0.1, -0.99), "palm": Vector3(0.2, -1.0, 0.0), "curl": 0.9, "lift": 10.0},
+	"Dash": {"palm": Vector3(0.3, -1.0, 0.0), "elbow": Vector3(1.0, -0.2, 0.0), "curl": 0.55, "straight": 0.0, "thumb": 0.3, "lift": 18.0},
+	"Side": {"aim": Vector3(0.05, -0.1, -0.99), "palm": Vector3(0.2, -1.0, 0.0), "curl": 0.55, "lift": 10.0},
 }
-## How far he leans forward for it, degrees (the rest of Side 10, of Over 0).
-const LEAN := {"Dash1": 18.0, "Dash2": 16.0, "Dash3": 14.0, "Dash4": 12.0, "Dash5": 12.0, "Dash6": 14.0}
+## How far he leans forward for it, degrees (the rest of Side 10, of Over 0). For
+## the Dash no more than his arm needs: any lower and it's in the stick.
+const LEAN := {"Dash1": 8.0, "Dash2": 7.0, "Dash3": 6.0, "Dash4": 5.0, "Dash5": 5.0, "Dash6": 6.0}
 const POKE := 0.02                ## how high over a button his finger stops before it goes down on it
 const TIP := 0.0055               ## from the middle of his fingertip to the cap it presses
 const HALF := {"Screen1": Vector2(0.095, 0.0642), "Screen2": Vector2(0.05, 0.0539), "Screen3": Vector2(0.05, 0.0539)}

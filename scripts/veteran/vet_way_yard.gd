@@ -54,8 +54,8 @@ static func cargo(t: VetPortTown) -> void:
 	var s := k.solid
 	s.box(Vector3(0.8, 0.7, 0.6), Vector3(-14.9, 0.35, -26.55), VetPortKit.paint("5d6a50", 0.5, 0.3))
 	s.lathe([[0.0, 0.5], [0.16, 0.5], [0.2, 0.42], [0.2, 0.06], [0.16, 0.0]], Vector3(-14.9, 0.66, -26.55), VetPortKit.IRON, 12)
-	s.cable([Vector3(-15.0, 0.9, -26.3), Vector3(-15.3, 1.0, -25.9), Vector3(-15.6, 0.7, -25.6)], 0.05, VetPortKit.RUBBER, 0.0, 7)
-	s.cable([Vector3(-14.6, 0.5, -26.7), Vector3(-14.0, 0.06, -27.2), Vector3(-13.1, 0.05, -28.6), Vector3(-13.4, 0.05, -30.4), Vector3(-14.2, 0.4, -31.4)], 0.05, VetPortKit.RUBBER, 0.0, 7)
+	s.cable([Vector3(-14.95, 0.94, -26.42), Vector3(-15.2, 1.04, -26.1), Vector3(-15.48, 1.0, -25.8), Vector3(-15.6, 1.06, -25.5)], 0.05, VetPortKit.RUBBER, 0.0, 7)
+	s.cable([Vector3(-14.6, 0.5, -26.7), Vector3(-14.0, 0.06, -27.2), Vector3(-13.1, 0.05, -28.6), Vector3(-13.2, 0.05, -30.2), Vector3(-13.42, 0.2, -30.8), Vector3(-13.85, 0.4, -30.95)], 0.05, VetPortKit.RUBBER, 0.0, 7)
 	t._stands(Vector3(-14.9, 0.6, -26.55), Vector3(0.9, 1.2, 0.7))
 	# boxes at the end of the row: the last thing before the fence
 	var c := t._plot("Row end", Vector3(-14, 0, -35))
@@ -85,9 +85,9 @@ static func yard(t: VetPortTown) -> void:
 	var gx1: float = VetPortTown.GAP_X[1]
 	for x in [gx0, gx1]:
 		s.box(Vector3(0.14, 2.6, 0.16), Vector3(x, 1.3, VetPortTown.GATE_Z), VetPortKit.DARK, Vector3(0, 0, 4.0 if x == gx0 else -6.0))
-	for e in [[-17.05, 0.16, 0.34, 20.0], [-15.95, 0.12, 0.28, -34.0], [-16.7, 0.07, 0.2, 60.0], [-15.75, 0.2, 0.4, 8.0]]:
+	for e in [[-17.12, 0.16, 0.34, 20.0], [-15.86, 0.12, 0.24, -34.0], [-17.0, 0.07, 0.2, 60.0], [-15.72, 0.2, 0.4, 8.0]]:
 		s.box(Vector3(float(e[2]), float(e[1]) * 2.0, float(e[2]) * 0.8), Vector3(e[0], e[1], VetPortTown.GATE_Z + (0.3 if float(e[0]) < -16.0 else -0.34)), VetPortKit.STONE, Vector3(6, e[3], 9))
-	var was := s.push(Transform3D(Basis.from_euler(Vector3(deg_to_rad(-17), deg_to_rad(4), deg_to_rad(-3))), Vector3(-14.4, 0.02, VetPortTown.GATE_Z - 0.78)))
+	var was := s.push(Transform3D(Basis.from_euler(Vector3(deg_to_rad(26), 0, deg_to_rad(-3))), Vector3(-14.4, 0.03, VetPortTown.GATE_Z - 0.78)))
 	for y in [0.06, 1.7]:
 		s.rod(Vector3(-0.85, y, 0), Vector3(0.85, y, 0), 0.022, VetPortKit.DARK, 6)
 	for i in 7:
@@ -98,7 +98,7 @@ static func yard(t: VetPortTown) -> void:
 	_wall(t, s, Vector3(-19.35, 0, y1 - 0.15), Vector3(lx0 - 0.1, 0, y1 - 0.15), 3.4)
 	t._stands(Vector3(-10.0, 2.0, y1 - 0.2), Vector3(6.4, 4.0, 0.5))
 	# drums on a pallet, with a sheet over some of them: the first thing on the other side
-	for e in [[-18.35, -39.0, 0.0], [-17.72, -38.95, 0.0], [-18.4, -39.62, 0.0], [-17.75, -39.58, 0.0], [-17.1, -39.2, 0.0], [-18.1, -39.25, 0.9], [-17.5, -39.3, 0.9]]:
+	for e in [[-18.35, -39.0, 0.0], [-17.72, -38.95, 0.0], [-18.4, -39.62, 0.0], [-17.75, -39.58, 0.0], [-17.1, -39.2, 0.0], [-18.1, -39.25, 0.88], [-17.5, -39.3, 0.88]]:
 		_drum(s, Vector3(e[0], 0.12 + float(e[2]), e[1]), VetPortKit.paint(["7a5a2e", "44606e", "6e3c30"][int(absf(float(e[0])) * 10.0) % 3], 0.5, 0.35))
 	s.box(Vector3(2.0, 0.12, 1.4), Vector3(-17.75, 0.06, -39.28), VetPortKit.OLD_WOOD)
 	t._stands(Vector3(-17.75, 0.95, -39.28), Vector3(1.95, 1.9, 1.35))
@@ -117,10 +117,12 @@ static func yard(t: VetPortTown) -> void:
 	q.box(Vector3(0.02, 0.06, 0.06), Vector3(-14.13, 1.3, -41.75), VetPortKit.paint("9bffb0", 0.4, 0, 2.0), Vector3.ZERO, 0.0)
 	t._stands(Vector3(-13.4, 1.1, -42.2), Vector3(1.6, 2.2, 3.4))
 	for k in 6:                       # its cables, up over the wall to the mast's foot
-		q.cable([Vector3(-13.0 + k * 0.06, 2.2, -43.2 + k * 0.34), Vector3(-12.2, 3.3 + k * 0.06, -42.9 + k * 0.2), Vector3(-9.1, 3.42 + k * 0.03, -42.6 + k * 0.12), Vector3(-5.6, 1.1, -42.0 + k * 0.05)], 0.028, [VetPortKit.RUBBER, VetPortKit.BLACK, VetPortKit.BRASS][k % 3], 0.18, 6)
+		q.cable([Vector3(-13.0 + k * 0.06, 2.2, -43.2 + k * 0.34), Vector3(-12.2, 3.3 + k * 0.06, -42.9 + k * 0.2), Vector3(-9.1, 3.42 + k * 0.03, -43.2 + k * 0.12), Vector3(-6.5, 3.36 + k * 0.02, -44.1 + k * 0.09), Vector3(-6.0, 1.9, -44.55 + k * 0.08), Vector3(-5.6, 0.62, -44.7 + k * 0.07)], 0.028, [VetPortKit.RUBBER, VetPortKit.BLACK, VetPortKit.BRASS][k % 3], 0.18, 6)
 	# along the port wall: pipes, a stack of spare fence, a crate
 	for k in 3:
 		q.rod(Vector3(-9.26, 0.5 + k * 0.26, -45.9), Vector3(-9.26, 0.5 + k * 0.26, -38.4), 0.07, [VetPortKit.IRON, VetPortKit.STEEL, VetPortKit.RUBBER][k], 8)
+	for z in [-39.4, -42.0, -44.6]:
+		q.box(Vector3(0.16, 0.76, 0.18), Vector3(-9.16, 0.76, z), VetPortKit.DARK)
 	VetPortKit.crate(q, VetPortKit.put(Vector3(-11.7, 0, -45.6), 5.0), Vector3(1.2, 0.9, 0.9))
 	VetPortKit.crate(q, VetPortKit.put(Vector3(-11.6, 0.9, -45.6), -11.0), Vector3(0.9, 0.6, 0.7))
 	t._stands(Vector3(-11.7, 0.75, -45.6), Vector3(1.25, 1.5, 0.95), 5.0)
@@ -145,12 +147,22 @@ static func yard(t: VetPortTown) -> void:
 	w.box(Vector3(0.08, 2.1, 1.0), Vector3(lx1 - 0.02, y + 1.05, -50.6), VetPortKit.OLD_WOOD)
 	w.box(Vector3(0.05, 0.05, 0.12), Vector3(lx1 - 0.08, y + 1.05, -50.2), VetPortKit.BRASS)
 	w.box(Vector3(0.5, 0.14, 1.3), Vector3(lx1 - 0.2, y + 0.07, -50.6), VetPortKit.STONE)
-	w.box(Vector3(0.16, 0.1, 0.24), Vector3(lx1 - 0.08, y + 2.55, -50.6), VetPortKit.DARK)
-	w.box(Vector3(0.12, 0.06, 0.18), Vector3(lx1 - 0.1, y + 2.48, -50.6), VetPortKit.paint("ffc27a", 0.4, 0, 2.4 if not t.night else 0.05), Vector3.ZERO, 0.0)
+	t.solids.append([Vector3(lx1 - 0.15, 1, -50.6), Vector3(0.6, 2, 1.3), 0.0])
+	# (nobody's arm brushes the corner into the alley)
+	t.posts.append([Vector3(lx1 + 0.05, 0, az1 + 0.05), 0.2])
+	w.box(Vector3(0.22, 0.1, 0.24), Vector3(lx1 - 0.05, y + 2.55, -50.6), VetPortKit.DARK)
+	t.lamp_glass(Vector3(0.09, 0.05, 0.16), Vector3(lx1 - 0.09, y + 2.48, -50.6), Color("ffc27a"))
 	for k in 4:
-		w.box(Vector3(0.2, 0.42, 0.3), Vector3(lx1 - 0.06, y + 1.45, -52.3 - k * 0.36), [VetPortKit.IRON, VetPortKit.STEEL][k % 2])
+		var m := Vector3(lx1 - 0.04, y + 1.45, -52.3 - k * 0.36)
+		w.box(Vector3(0.2, 0.42, 0.3), m, VetPortKit.IRON)
+		w.box(Vector3(0.02, 0.37, 0.25), m + Vector3(-0.105, 0, 0), VetPortKit.STEEL)       # (its lid, the dial, the latch)
+		w.rod(m + Vector3(-0.11, 0.07, 0), m + Vector3(-0.128, 0.07, 0), 0.078, VetPortKit.DARK, 20)
+		w.rod(m + Vector3(-0.12, 0.07, 0), m + Vector3(-0.131, 0.07, 0), 0.064, VetPortKit.PALE, 20)
+		w.box(Vector3(0.006, 0.055, 0.008), m + Vector3(-0.133, 0.07, 0) + Vector3(0, 0.02, 0).rotated(Vector3.RIGHT, 1.1 - k * 0.8), VetPortKit.DARK, Vector3(rad_to_deg(1.1 - k * 0.8), 0, 0), 0.0)
+		w.box(Vector3(0.024, 0.05, 0.03), m + Vector3(-0.115, -0.12, 0.08), VetPortKit.BRASS)
+	w.rod(Vector3(lx1 - 0.05, y + 1.22, -52.1), Vector3(lx1 - 0.05, y + 1.22, -53.88), 0.03, VetPortKit.IRON, 8)
 	for z in [-48.0, -53.9]:
-		w.rod(Vector3(lx1 - 0.09, y, z), Vector3(lx1 - 0.09, 4.1, z), 0.06, VetPortKit.IRON, 8)
+		w.rod(Vector3(lx1 - 0.01, y, z), Vector3(lx1 - 0.01, 4.1, z), 0.06, VetPortKit.IRON, 8)
 	VetPortKit.bin(w, VetPortKit.put(Vector3(lx1 - 0.35, y, -51.75)))
 	VetPortKit.bin(w, VetPortKit.put(Vector3(lx0 + 0.4, y, -56.1), 40.0))
 	t.posts.append([Vector3(lx1 - 0.35, 0, -51.75), 0.26])
@@ -165,23 +177,25 @@ static func yard(t: VetPortTown) -> void:
 	VetPortKit.crate(w, VetPortKit.put(Vector3(lx0 + 0.42, y, -47.6), 88.0), Vector3(0.8, 0.5, 0.5), VetPortKit.WOOD)
 	t.solids.append([Vector3(lx0 + 0.42, 1, -47.6), Vector3(0.6, 2, 0.85), 0.0])
 	# (what it's called, for whoever delivers)
-	VetPortKit.poster(n, VetPortKit.put(Vector3(-17.4, 2.0, y1 + 0.03), 0.0), 0.9, 0.42, "SERVICE LANE", Color("33506a"), Color("dfe8ee"), 0.0021)
+	VetPortKit.poster(n, VetPortKit.put(Vector3(-17.4, 2.0, y1), 0.0), 0.9, 0.42, "SERVICE LANE", Color("33506a"), Color("dfe8ee"), 0.0021)
 	if t.night:
 		return
 	# lamps: one at the hole in the fence, one over the back door, and the street at the end of the alley
 	w.box(Vector3(0.24, 0.1, 0.14), Vector3(-19.1, 2.7, -40.6), VetPortKit.DARK)
-	s.box(Vector3(0.18, 0.05, 0.1), Vector3(-19.05, 2.63, -40.6), VetPortKit.paint("a4dcff", 0.4, 0, 2.6), Vector3.ZERO, 0.0)
-	VetPortKit.beam(t.root, Vector3(-18.9, 2.6, -40.6), Vector3(-16.2, 0, -37.6), VetPortKit.COLD_LIGHT, 5.0, 62, 8.0, false, 34)
+	t.lamp_glass(Vector3(0.18, 0.05, 0.09), Vector3(-19.08, 2.63, -40.6), Color("a4dcff"))
+	# (weaker, and hardly less far off: the drums stand right under it)
+	VetPortKit.beam(t.root, Vector3(-18.9, 2.6, -40.6), Vector3(-16.2, 0, -37.6), VetPortKit.COLD_LIGHT, 2.4, 62, 8.0, false, 34).spot_attenuation = 0.4
 	t.glows.append([Vector3(-19.0, 2.6, -40.6), 1.0, Color("bfe8ff")])
-	VetPortKit.beam(t.root, Vector3(-9.6, 3.3, -44.6), Vector3(-11.6, 0, -42.4), Color("ffd9a8"), 4.0, 64, 8.5, false, 30)
-	s.box(Vector3(0.14, 0.1, 0.24), Vector3(-9.2, 3.34, -44.6), VetPortKit.paint("ffe0b4", 0.4, 0, 2.2), Vector3.ZERO, 0.0)
-	t.glows.append([Vector3(-9.3, 3.3, -44.6), 0.9, Color("ffd8a0")])
+	VetPortKit.beam(t.root, Vector3(-9.6, 3.06, -44.6), Vector3(-11.6, 0, -42.4), Color("ffd9a8"), 4.0, 64, 8.5, false, 30)
+	s.box(Vector3(0.12, 0.16, 0.32), Vector3(-9.14, 3.09, -44.6), VetPortKit.DARK)
+	t.lamp_glass(Vector3(0.05, 0.09, 0.24), Vector3(-9.21, 3.09, -44.6), Color("ffe0b4"), Vector3.LEFT)
+	t.glows.append([Vector3(-9.3, 3.09, -44.6), 0.9, Color("ffd8a0")])
 	VetPortKit.light(t.root, Vector3(lx1 - 0.4, y + 2.4, -50.6), VetPortKit.WARM_LIGHT, 2.6, 5.5, false, 26)
 	t.glows.append([Vector3(lx1 - 0.14, y + 2.48, -50.6), 0.7, VetPortKit.WARM_LIGHT])
 	VetPortKit.light(t.root, Vector3(-9.0, 2.6, -55.6), VetPortKit.COLD_LIGHT, 1.5, 5.5, false, 26)
 	# (and one on the wall where the lane turns into the alley: that way)
-	s.box(Vector3(0.14, 0.1, 0.24), Vector3(lx0 + 0.13, y + 2.5, -55.3), VetPortKit.DARK)
-	s.box(Vector3(0.12, 0.04, 0.18), Vector3(lx0 + 0.17, y + 2.44, -55.3), VetPortKit.paint("ffe0b4", 0.4, 0, 2.2), Vector3.ZERO, 0.0)
+	s.box(Vector3(0.24, 0.1, 0.24), Vector3(lx0 + 0.1, y + 2.5, -55.3), VetPortKit.DARK)
+	t.lamp_glass(Vector3(0.09, 0.04, 0.16), Vector3(lx0 + 0.14, y + 2.44, -55.3), Color("ffe0b4"))
 	t.glows.append([Vector3(lx0 + 0.2, y + 2.44, -55.3), 0.6, VetPortKit.WARM_LIGHT])
 	VetPortKit.light(t.root, Vector3(lx0 + 0.5, y + 2.3, -55.3), VetPortKit.WARM_LIGHT, 2.0, 5.0, false, 26)
 
@@ -222,5 +236,7 @@ static func _lifter(s: VetPortPile, xf: Transform3D) -> void:
 			s.lathe([[0.0, 0.07], [0.2, 0.07], [0.24, 0.03], [0.24, -0.03], [0.2, -0.07], [0.0, -0.07]], Vector3(x * 1.3, 0.24, z), VetPortKit.RUBBER, 14, Basis(Vector3.BACK, PI / 2.0))
 	s.box(Vector3(0.9, 0.1, 0.08), Vector3(0, 1.98, -0.42), VetPortKit.DARK)
 	s.box(Vector3(0.9, 0.12, 0.06), Vector3(0, 0.3, -0.5), VetPortKit.IRON)
-	s.lathe([[0.13, 0.012], [0.145, 0.0], [0.13, -0.012]], Vector3(0, 1.06, -0.12), VetPortKit.BLACK, 14, Basis(Vector3.RIGHT, 0.9))
+	s.lathe([[0.13, 0.012], [0.145, 0.0], [0.13, -0.012], [0.118, 0.0], [0.13, 0.012]], Vector3(0, 1.06, -0.12), VetPortKit.BLACK, 14, Basis(Vector3.RIGHT, 0.9))
+	s.rod(Vector3(-0.13, 1.06, -0.12), Vector3(0.13, 1.06, -0.12), 0.009, VetPortKit.DARK, 5)
+	s.cable([Vector3(0, 0.66, -0.3), Vector3(0, 0.92, -0.27), Vector3(0, 1.06, -0.12)], 0.022, VetPortKit.DARK, 0.0, 6)
 	s.pop(was)

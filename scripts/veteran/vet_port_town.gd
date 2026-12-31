@@ -20,6 +20,7 @@ extends RefCounted
 
 const PAVE := 0.12                # how high the pavement is
 const KERB := 3.3                 # half the road
+const TOES := 0.06                # how far toes may reach over a kerb before that boot is up on it
 const FRONT := 6.0                # and where the houses begin
 const PAD := Rect2(-19, -36, 38, 51)       # x, z
 const GATE_Z := -38.0
@@ -84,6 +85,16 @@ func thing(called: String, at: Vector3, yaw := 0.0, k := 1.0, hard := true) -> N
 	return n
 
 
+## A lamp's glass in its housing, on whatever it hangs from: `size` and `at` as a
+## box, `out` the way it shines. At night it's off.
+func lamp_glass(size: Vector3, at: Vector3, col: Color, out := Vector3.DOWN, energy := 1.7) -> Node3D:
+	var n := LampKit.on(root, size, at, col, energy if not night else 0.05, {"out": out, "throw": 0.0})
+	for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.visibility_range_end = 60.0
+	return n
+
+
 ## Crystal that has come up through the ground, that high, and what broke off
 ## at its foot. small: where that lies.
 func crystals(at: Vector3, high: float, yaw: float, small := Vector3.INF) -> void:
@@ -131,6 +142,8 @@ func _together() -> void:
 		else:
 			(by[cell] as VetPortKit.Plot).solid.take(p.solid)
 			p.solid = VetPortPile.new()
+			(by[cell] as VetPortKit.Plot).bare.take(p.bare)
+			p.bare = VetPortPile.new()
 
 
 func hum(k: float) -> void:
@@ -187,16 +200,16 @@ func pad() -> void:
 	for i in 18:
 		var a := TAU * (i + 0.5) / 18.0
 		var at := mid + Vector3(sin(a), 0, cos(a)) * 15.75
-		m.solid.lathe([[0.0, 0.07], [0.07, 0.065], [0.11, 0.02], [0.12, 0.0]], at, VetPortKit.IRON, 10)
-		m.solid.lathe([[0.0, 0.085], [0.05, 0.08], [0.06, 0.06]], at, VetPortKit.paint("8fd8ff" if i % 3 else "ffb060", 0.3, 0, 2.6), 10)
+		m.solid.lathe([[0.0, 0.07], [0.07, 0.065], [0.11, 0.02], [0.12, 0.0]], at, VetPortKit.IRON, 18)
+		m.solid.lathe([[0.0, 0.085], [0.05, 0.08], [0.06, 0.06]], at, VetPortKit.paint("8fd8ff" if i % 3 else "ffb060", 0.3, 0, 2.6), 18)
 		glows.append([at + Vector3(0, 0.1, 0), 0.5, Color("8fd8ff") if i % 3 else Color("ffb060")])
 	for i in 9:                       # stripes to the gate
 		for s in [-1.0, 1.0]:
 			m.solid.quad(Vector3(s * 2.3 - 0.07, 0.009, -17.6 - i * 2.1), Vector3(s * 2.3 + 0.07, 0.009, -17.6 - i * 2.1), Vector3(s * 2.3 + 0.07, 0.009, -18.8 - i * 2.1), Vector3(s * 2.3 - 0.07, 0.009, -18.8 - i * 2.1), ink)
 	for s in [-1.0, 1.0]:
-		m.solid.box(Vector3(0.4, 0.012, 30.0), Vector3(s * 7.4, 0.004, -6), VetPortKit.DARK, Vector3.ZERO, 0.0)   # drains
+		m.solid.box(Vector3(0.4, 0.012, 30.0), Vector3(s * 7.4, 0.007, -6), VetPortKit.DARK, Vector3.ZERO, 0.0)   # drains
 		for k in 60:
-			m.solid.box(Vector3(0.34, 0.014, 0.05), Vector3(s * 7.4, 0.008, -20.8 + k * 0.5), VetPortKit.IRON, Vector3.ZERO, 0.0)
+			m.solid.box(Vector3(0.34, 0.014, 0.05), Vector3(s * 7.4, 0.011, -20.8 + k * 0.5), VetPortKit.IRON, Vector3.ZERO, 0.0)
 	_fence()
 	_pad_things()
 
@@ -204,7 +217,7 @@ func pad() -> void:
 func _fence() -> void:
 	var r := PAD
 	var runs_ := [[Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.end.y)], [Vector2(r.position.x, r.position.y - 2.0), Vector2(r.position.x, r.end.y)], [Vector2(r.end.x, r.position.y - 2.0), Vector2(r.end.x, r.end.y)],
-		[Vector2(-19, GATE_Z), Vector2(GAP_X[0], GATE_Z)], [Vector2(GAP_X[1], GATE_Z), Vector2(-6.2, GATE_Z)], [Vector2(6.6, GATE_Z), Vector2(19, GATE_Z)]]
+		[Vector2(-19, GATE_Z), Vector2(GAP_X[0], GATE_Z)], [Vector2(GAP_X[1], GATE_Z), Vector2(-9.0, GATE_Z)], [Vector2(9.0, GATE_Z), Vector2(19, GATE_Z)]]
 	for e in runs_:
 		var a: Vector2 = e[0]
 		var b: Vector2 = e[1]
@@ -223,7 +236,7 @@ func _fence() -> void:
 			for i in 3:
 				var x := -w / 2.0 + w * (i + 0.5) / 3.0
 				s.box(Vector3(0.1, 2.3, 0.12), Vector3(x, 1.75, 0), VetPortKit.DARK)
-				s.box(Vector3(0.1, 0.62, 0.08), Vector3(x, 3.05, -0.16), VetPortKit.DARK, Vector3(30, 0, 0))
+				s.box(Vector3(0.1, 0.66, 0.08), Vector3(x, 3.05, -0.15), VetPortKit.DARK, Vector3(-30, 0, 0))
 				s.box(Vector3(0.05, 0.05, 0.05), Vector3(x, 2.4, 0.09), VetPortKit.paint("ff8a50", 0.4, 0, 1.6))
 			for y in [0.95, 2.75]:
 				s.rod(Vector3(-w / 2.0, y, 0), Vector3(w / 2.0, y, 0), 0.022, VetPortKit.DARK, 6)
@@ -260,8 +273,11 @@ func _pad_things() -> void:
 	for e in [[Vector3(-13.6, 0, -24.4), Vector3(1.2, 0.9, 0.9), 8.0], [Vector3(-12.3, 0, -24.9), Vector3(0.9, 0.7, 0.9), -12.0], [Vector3(-13.5, 0.9, -24.4), Vector3(0.8, 0.6, 0.7), 22.0], [Vector3(-13.2, 0, -26.0), Vector3(1.4, 1.1, 0.9), 3.0]]:
 		VetPortKit.crate(d.solid, VetPortKit.put(e[0], e[2]), e[1])
 	solids.append([Vector3(-13.1, 1, -25.2), Vector3(2.7, 2, 2.6), 0.0])
-	for e in [Vector3(-10.6, 0, -25.8), Vector3(9.4, 0, -29.5), Vector3(-7.9, 0, -32.6), Vector3(7.9, 0, -32.6)]:
+	# (in the evening clear of the rounds the droids go)
+	for e in [Vector3(-10.6, 0, -25.8) if night else Vector3(-11.5, 0, -23.7), Vector3(9.4, 0, -29.5), Vector3(-7.9, 0, -32.6) if night else Vector3(-7.9, 0, -31.0), Vector3(7.9, 0, -32.6)]:
 		VetPortKit.cone(d.solid, VetPortKit.put(e, rng.randf() * 90))
+		if not night:
+			posts.append([e, 0.16])
 	var t := _plot("Tank", Vector3(13, 0, -6))
 	_tank(t, VetPortKit.put(Vector3(14.6, 0, -4.4)))
 	var s := t.solid
@@ -282,16 +298,19 @@ func _pad_things() -> void:
 func _tank(t: VetPortKit.Plot, xf: Transform3D, words := "FUEL") -> void:
 	var s := t.solid
 	var was := t.push(xf)
-	s.lathe([[0.0, 2.1], [0.45, 2.08], [0.8, 1.8], [0.85, 1.5], [0.85, -1.5], [0.8, -1.8], [0.45, -2.08], [0.0, -2.1]], Vector3(0, 1.25, 0), VetPortKit.paint("a8a294", 0.45, 0.4), 22, Basis(Vector3.RIGHT, PI / 2.0))
+	s.lathe([[0.0, 2.1], [0.24, 2.085], [0.46, 2.03], [0.64, 1.93], [0.77, 1.78], [0.835, 1.61], [0.85, 1.42], [0.85, -1.42], [0.835, -1.61], [0.77, -1.78], [0.64, -1.93], [0.46, -2.03], [0.24, -2.085], [0.0, -2.1]], Vector3(0, 1.25, 0), VetPortKit.paint("a8a294", 0.45, 0.4), 30, Basis(Vector3.RIGHT, PI / 2.0))
 	for z in [-1.2, 1.2]:
 		s.box(Vector3(1.5, 0.5, 0.24), Vector3(0, 0.36, z), VetPortKit.IRON)
-		s.lathe([[0.87, 0.08], [0.88, 0.0], [0.87, -0.08]], Vector3(0, 1.25, z), VetPortKit.IRON, 22, Basis(Vector3.RIGHT, PI / 2.0))
-	s.box(Vector3(1.9, 0.14, 4.4), Vector3(0, 0.1, 0), VetPortKit.DARK)
+		s.lathe([[0.87, 0.08], [0.88, 0.0], [0.87, -0.08]], Vector3(0, 1.25, z), VetPortKit.IRON, 30, Basis(Vector3.RIGHT, PI / 2.0))
+	s.box(Vector3(1.9, 0.18, 4.4), Vector3(0, 0.08, 0), VetPortKit.DARK)
 	s.box(Vector3(0.5, 0.9, 0.5), Vector3(-0.95, 0.62, 1.4), VetPortKit.paint("8a3a28", 0.5, 0.3))
 	s.box(Vector3(0.05, 0.12, 0.2), Vector3(-1.21, 0.86, 1.4), VetPortKit.paint("9be0a0", 0.4, 0, 1.4))
 	s.lathe([[0.0, 0.12], [0.34, 0.12], [0.34, 0.06], [0.2, 0.06], [0.2, -0.06], [0.34, -0.06], [0.34, -0.12], [0.0, -0.12]], Vector3(-0.98, 0.7, -0.6), VetPortKit.IRON, 18, Basis(Vector3.BACK, PI / 2.0))
+	s.rod(Vector3(-1.08, 0.7, -0.6), Vector3(-0.55, 0.7, -0.6), 0.045, VetPortKit.STEEL, 8)
+	s.box(Vector3(0.07, 0.62, 0.1), Vector3(-0.79, 0.42, -0.6), VetPortKit.IRON)
 	t.pop(was)
-	VetPortKit.poster(t, xf * VetPortKit.put(Vector3(-0.86, 1.5, 0), -90), 0.001, 0.001, words, Color("a8a294"), Color("8a3a28"), 0.009)
+	# (painted on: it lies against the round of it)
+	VetPortKit.poster(t, xf * Transform3D(Basis(Vector3.UP, -PI / 2.0) * Basis(Vector3.RIGHT, -0.3), Vector3(0, 1.25, 0) + Vector3(-cos(0.3), sin(0.3), 0) * 0.868), 0.001, 0.001, words, Color("a8a294"), Color("8a3a28"), 0.009)
 	_stands(xf.origin + Vector3(0, 1.05, 0), Vector3(2.0, 2.1, 4.5), rad_to_deg(xf.basis.get_euler().y))
 
 
@@ -319,6 +338,8 @@ func _floodmast(p: VetPortKit.Plot, at: Vector3, to: Vector3, k: float) -> void:
 		s.box(Vector3(0.52, 0.36, 0.2), Vector3(0, 0, -0.06), VetPortKit.DARK)
 		s.box(Vector3(0.44, 0.28, 0.02), Vector3(0, 0, 0.05), VetPortKit.paint("e8f4ff" if night else "ffe0b4", 0.3, 0, 3.4 if night else 1.5), Vector3.ZERO, 0.0)
 		s.pop(was)
+		for x in [-0.12, 0.12]:
+			s.rod(at + Vector3(0, high, 0) + side * ((i - 1) * 0.72 + x), q - way * 0.05 + side * x, 0.022, VetPortKit.IRON, 5)
 		glows.append([q + way * 0.1, 2.6 if night else 1.2, Color("dcecff") if night else Color("ffd8a0")])
 	var l := VetPortKit.beam(root, at + Vector3(0, high - 0.2, 0) + way * 0.3, to, Color("cfe2ff") if night else Color("ffd9a8"), (19.0 if night else 3.2) * k, 56 if night else 52, 46 if night else 34, night and at.z < 0, 130 if night else 60)
 	l.distance_fade_shadow = 60.0
@@ -331,7 +352,7 @@ static func _container(s: VetPortPile, xf: Transform3D, col: Color) -> void:
 	s.box(Vector3(2.36, 2.4, 6.0), Vector3(0, 1.26, 0), skin)
 	for x in [-1.0, 1.0]:
 		for z in 19:
-			s.box(Vector3(0.05, 2.1, 0.15), Vector3(x * 1.2, 1.26, -2.75 + z * 0.305), skin)
+			s.box(Vector3(0.05, 2.1, 0.15), Vector3(x * 1.2, 1.26, -2.75 + z * 0.305), skin, Vector3.ZERO, 0.0)
 		for z in [-3.0, 3.0]:
 			s.box(Vector3(0.16, 2.52, 0.16), Vector3(x * 1.15, 1.26, z * 0.985), VetPortKit.IRON)
 		for y in [0.08, 2.46]:
@@ -339,6 +360,8 @@ static func _container(s: VetPortPile, xf: Transform3D, col: Color) -> void:
 	for z in [-1.0, 1.0]:
 		for x in [-0.8, -0.3, 0.3, 0.8]:
 			s.rod(Vector3(x, 0.12, z * 3.04), Vector3(x, 2.4, z * 3.04), 0.02, VetPortKit.STEEL, 6)
+			for y in [0.4, 1.26, 2.12]:
+				s.box(Vector3(0.09, 0.05, 0.07), Vector3(x, y, z * 3.025), VetPortKit.IRON, Vector3.ZERO, 0.0)
 		s.box(Vector3(0.02, 2.2, 0.02), Vector3(0, 1.26, z * 3.0), VetPortKit.BLACK)
 	s.pop(was)
 
@@ -377,9 +400,11 @@ func gate() -> void:
 	p.pane.quad(Vector3(0.96, 1.05, 0.95), Vector3(0.96, 1.05, -0.95), Vector3(0.96, 2.5, -0.95), Vector3(0.96, 2.5, 0.95), c)
 	s.box(Vector3(1.6, 0.05, 0.5), Vector3(0, 1.06, 0.6), VetPortKit.STEEL)
 	for i in 3:
+		s.rod(Vector3(-0.5 + i * 0.46, 1.07, 0.55), Vector3(-0.5 + i * 0.46, 1.3, 0.52), 0.022, VetPortKit.IRON, 6)
 		s.box(Vector3(0.34, 0.26, 0.04), Vector3(-0.5 + i * 0.46, 1.32, 0.5), VetPortKit.BLACK, Vector3(-12, 0, 0))
 		s.box(Vector3(0.3, 0.22, 0.01), Vector3(-0.5 + i * 0.46, 1.32, 0.474), VetPortKit.paint(["5ab0d8", "d88a4a", "5ab0d8"][i], 0.4, 0, 0.9 if not night else 0.05), Vector3(-12, 180, 0), 0.0)
-	s.box(Vector3(1.2, 0.05, 0.12), Vector3(0, 2.46, 0), VetPortKit.paint("dff0ff", 0.4, 0, 2.0 if not night else 0.0))
+	s.box(Vector3(1.32, 0.05, 0.2), Vector3(0, 2.49, 0), VetPortKit.DARK)
+	lamp_glass(Vector3(1.2, 0.04, 0.09), Vector3(5.5, 2.59, GATE_Z), Color("dff0ff"))
 	p.pop(was)
 	# the arm: striped, a weight at its back, lamps on it
 	arm = Node3D.new()
@@ -407,6 +432,8 @@ func gate() -> void:
 	# signs
 	s.box(Vector3(3.0, 0.8, 0.1), Vector3(0, 5.0, GATE_Z - 0.4), VetPortKit.DARK)
 	s.box(Vector3(7.0, 0.16, 0.24), Vector3(0, 5.5, GATE_Z - 0.4), VetPortKit.DARK)
+	for x in [-3.2, -1.2, 1.2, 3.2]:           # (the mast's beam behind it carries it)
+		s.rod(Vector3(x, 4.85, MAST_Z + 2.27), Vector3(x, 5.5 if absf(x) > 2.0 else 4.85, GATE_Z - 0.4), 0.035, VetPortKit.STEEL, 6)
 	VetKit.words(p.node, "PORT 4  ·  CHALEYDONIA", Vector3(0, 5.14, GATE_Z - 0.34), 0, 0.0052, Color("cfe8ff"), 48, 1.1 if not night else 0.5)
 	VetKit.words(p.node, "PERMITS", Vector3(0, 4.82, GATE_Z - 0.34), 0, 0.0052, Color("ffb070"), 48, 1.3 if not night else 0.5)
 	VetKit.words(p.node, "DEPARTURES", Vector3(0, 5.0, GATE_Z - 0.46), 180, 0.0062, Color("cfe8ff"), 48, 1.1 if not night else 0.5)
@@ -429,7 +456,8 @@ func gate() -> void:
 		# (and from this side of it: you see from the ramp who stands there)
 		VetPortKit.light(root, Vector3(0.2, 3.6, GATE_Z + 4.4), Color("ffd2a0"), 1.9, 6.5, false, 34)
 		glows.append([Vector3(0, 5.44, GATE_Z - 0.3), 0.9, Color("ffd2a0")])
-	s.box(Vector3(0.5, 0.08, 0.3), Vector3(0, 5.42, GATE_Z - 0.3), VetPortKit.paint("ffe4c0", 0.4, 0, 3.0 if not night else 0.0))
+	s.box(Vector3(0.56, 0.1, 0.34), Vector3(0, 5.44, GATE_Z - 0.3), VetPortKit.DARK)
+	lamp_glass(Vector3(0.46, 0.05, 0.13), Vector3(0, 5.375, GATE_Z - 0.3), Color("ffe4c0"), Vector3.DOWN, 2.4)
 
 
 ## The comms mast stands with its four legs over the way into town.
@@ -448,7 +476,7 @@ func _mast() -> void:
 			for k in 4:
 				var pile := s if k < 2 else q.solid
 				pile.rod(foot.call(sx, sz, 0.8 + k * 4.05), foot.call(sx, sz, 0.8 + (k + 1) * 4.05), 0.17 - k * 0.018, VetPortKit.STEEL, 8, 0.17 - (k + 1) * 0.018)
-				pile.lathe([[0.0, 0.1], [0.24, 0.1], [0.24, -0.1], [0.0, -0.1]], foot.call(sx, sz, 0.8 + (k + 1) * 4.05), VetPortKit.IRON, 8)
+				pile.lathe([[0.0, 0.1], [0.24, 0.1], [0.24, -0.1], [0.0, -0.1]], foot.call(sx, sz, 0.8 + (k + 1) * 4.05), VetPortKit.IRON, 16)
 	for k in 4:
 		var y0 := 0.8 + k * 4.05
 		var y1 := y0 + 4.05
@@ -463,7 +491,7 @@ func _mast() -> void:
 			pile.rod(foot.call(b[0], b[1], y0), foot.call(a[0], a[1], y1), 0.045, VetPortKit.IRON, 6)
 	# the cable that goes up it, a ladder, dishes, a deck
 	for i in 3:
-		q.solid.cable([Vector3(-5.6 + i * 0.12, 0.2, MAST_Z + 1.6), foot.call(-1.0, 1.0, 4.0) + Vector3(-0.2 - i * 0.08, 0, 0), foot.call(-1.0, 1.0, 10.0) + Vector3(-0.2 - i * 0.08, 0, 0), foot.call(-1.0, 1.0, 16.8)], 0.035, VetPortKit.RUBBER, 0.0, 5)
+		q.solid.cable([Vector3(-5.6 + i * 0.12, -0.05, MAST_Z + 1.6), foot.call(-1.0, 1.0, 4.0) + Vector3(-0.2 - i * 0.08, 0, 0), foot.call(-1.0, 1.0, 10.0) + Vector3(-0.2 - i * 0.08, 0, 0), foot.call(-1.0, 1.0, 16.8)], 0.035, VetPortKit.RUBBER, 0.0, 5)
 	q.solid.box(Vector3(5.0, 0.16, 4.4), Vector3(0, 17.05, MAST_Z), VetPortKit.IRON)
 	for e in [-1.0, 1.0]:
 		q.solid.rod(Vector3(e * 2.5, 18.1, MAST_Z - 2.2), Vector3(e * 2.5, 18.1, MAST_Z + 2.2), 0.03, VetPortKit.HAZARD, 6)
@@ -554,7 +582,13 @@ func _kerb(s: VetPortPile, a: Vector3, b: Vector3, side: float) -> void:
 	var along := absf(b.z - a.z) > absf(b.x - a.x)
 	var out := Vector3(side, 0, 0) if along else Vector3(0, 0, side)
 	s.box(Vector3(0.26, PAVE + 0.1, l) if along else Vector3(l, PAVE + 0.1, 0.26), mid + out * 0.12 + Vector3(0, PAVE / 2.0 - 0.042, 0), VetPortKit.PALE, Vector3.ZERO, 0.03)
-	s.box(Vector3(0.035, 0.012, l) if along else Vector3(l, 0.012, 0.035), mid + out * 0.05 + Vector3(0, PAVE + 0.012, 0), VetPortKit.paint("7fd6ff", 0.4, 0.0, 1.2 if not night else 0.35), Vector3.ZERO, 0.0)
+	# (lengths of light in a rail that is let into it, clamped down between two of them)
+	var top := mid + out * 0.055 + Vector3(0, PAVE + 0.011, 0)
+	s.box(Vector3(0.062, 0.008, l) if along else Vector3(l, 0.008, 0.062), top, VetPortKit.IRON, Vector3.ZERO, 0.0)
+	var go := (b - a).normalized()
+	var n := maxi(1, roundi(l / 1.93))
+	for k in n:
+		s.box(Vector3(0.026, 0.012, l / n - 0.16) if along else Vector3(l / n - 0.16, 0.012, 0.026), top + go * (l * ((k + 0.5) / n - 0.5)) + Vector3(0, 0.001, 0), VetPortKit.paint("5fbfee", 0.4, 0.0, 0.62 if not night else 0.2), Vector3.ZERO, 0.0)
 
 
 func _lot(side: float, z: float, bays: Array, tall: float, opts: Dictionary) -> void:
@@ -585,12 +619,19 @@ func _house(p: VetPortKit.Plot, xf: Transform3D, bays: Array, tall: float, opts:
 		var c := VetPortPile.new()
 		var r := w * 0.60
 		var turn := xf.basis.get_euler().y + PI / 6.0
-		c.tower(rng, xf * Vector3(rng.randf_range(-0.4, 0.4), foot, -r * 0.98 - 0.1), r, tall, 6, 0.015, 0.95 if not night else 0.5, 1.0, turn)
+		var off := rng.randf_range(-0.4, 0.4)
+		var mid := xf * Vector3(off, foot, -r * 0.98 - 0.1)
+		var tilt := c.tower(rng, mid, r, tall, 6, 0.015, 0.95 if not night else 0.5, 1.0, turn)
 		if rng.randf() < 0.7:
 			c.tower(rng, xf * Vector3(rng.randf_range(-0.5, 0.5) * w, foot, -r * 2.0), r * 0.6, tall * rng.randf_range(0.5, 1.4), 5, 0.06, 0.9 if not night else 0.5)
 		c.commit(p.node, VetPortKit.city_mat(1.0), false, "Tower")
 		if rng.randf() < 0.55 and not opts.has("storey"):
-			VetPortKit.balcony(p.solid, xf * Transform3D(Basis.IDENTITY, Vector3(rng.randf_range(-0.2, 0.2) * w, 6.6, -0.35)), 2.2, rng, rng.randf() < 0.7 and not night)
+			# (flat on the tower's front, which goes back to the right and leans in a little)
+			var up := 6.6 - foot
+			var rr := r * (1.0 - 0.06 * (up + 1.0) / (tall - r * 2.1 + 1.0))
+			var x := rng.randf_range(-0.2, 0.2) * w - off
+			var on := Vector3(x, up, rr * remap(x / rr, -0.565, 0.475, 0.9786, 0.8227) - 0.03)
+			VetPortKit.balcony(p.solid, Transform3D(tilt * xf.basis * Basis(Vector3.UP, atan(0.15)), mid + tilt * (xf.basis * on)), 2.2, rng, rng.randf() < 0.7 and not night)
 	return got
 
 
@@ -627,7 +668,8 @@ func _street_things(until: float) -> void:
 		a.solid.box(Vector3(0.76 - k * 0.28, 0.2, 2.2), Vector3(-6.0 + (0.76 - k * 0.28) / 2.0 + 0.02, PAVE + 0.1 + k * 0.2, -61.2), VetPortKit.PALE if k else VetPortKit.STONE)
 	solids.append([Vector3(-5.55, 1, -61.2), Vector3(0.95, 2, 2.2), 0.0])
 	a.solid.box(Vector3(0.24, 0.12, 0.2), Vector3(-5.94, 2.62, -61.2), VetPortKit.DARK)
-	a.solid.box(Vector3(0.14, 0.08, 0.14), Vector3(-5.9, 2.54, -61.2), VetPortKit.paint("ffc27a", 0.4, 0, 2.6 if not night else 0.05))
+	a.solid.rod(Vector3(-5.96, 2.66, -61.2), Vector3(-5.96, 3.06, -61.2), 0.02, VetPortKit.DARK, 6)
+	lamp_glass(Vector3(0.09, 0.05, 0.16), Vector3(-5.9, 2.55, -61.2), Color("ffc27a"))
 	if not night:
 		VetPortKit.light(root, Vector3(-5.6, 2.45, -61.2), VetPortKit.WARM_LIGHT, 2.4, 4.5, false, 24)
 		glows.append([Vector3(-5.86, 2.5, -61.2), 0.7, VetPortKit.WARM_LIGHT])
@@ -636,10 +678,10 @@ func _street_things(until: float) -> void:
 	VetPortKit.standpipe(b.solid, VetPortKit.put(Vector3(5.35, PAVE, -59.3), -90))
 	solids.append([Vector3(5.35, 1, -59.3), Vector3(0.95, 2, 1.6), 0.0])
 	glows.append([Vector3(5.35, 1.8, -59.3), 0.35, Color("ff5a38")])
-	for e in [[4.55, -58.35, 0], [4.9, -58.2, 1], [4.62, -61.0, 2], [5.0, -61.15, 0], [5.35, -61.0, 1], [5.3, -57.95, 2]]:
+	for e in [[4.74, -58.33, 0], [5.08, -58.2, 1], [4.74, -61.16, 2], [5.08, -61.3, 0], [5.42, -61.14, 1], [5.4, -57.95, 2]]:
 		VetPortKit.jug(b.solid, VetPortKit.put(Vector3(e[0], PAVE, e[1]), rng.randf() * 360), VetPortKit.paint(["4f7fa0", "8a7a4a", "7a8a90"][e[2]], 0.4))
-	solids.append([Vector3(5.0, 1, -58.15), Vector3(1.1, 2, 0.5), 0.0])
-	solids.append([Vector3(5.0, 1, -61.05), Vector3(1.1, 2, 0.45), 0.0])
+	solids.append([Vector3(5.1, 1, -58.15), Vector3(1.0, 2, 0.6), 0.0])
+	solids.append([Vector3(5.1, 1, -61.22), Vector3(1.0, 2, 0.45), 0.0])
 	VetPortKit.poster(b, VetPortKit.put(Vector3(5.12, PAVE + 0.98, -59.3), -90), 0.001, 0.001, "OFF\nUNTIL\n06:00", Color("cfc6ae"), Color("9a2a1c"), 0.0012)
 	# alleys: what stands in them, and that you can't go in
 	for e in [[-1.0, -67.3, 1.7], [1.0, -77.1, 1.4]]:
@@ -657,8 +699,8 @@ func _street_things(until: float) -> void:
 		VetPortKit.bin(c.solid, VetPortKit.put(Vector3(x + e[0] * 1.4, PAVE, e[1] - 0.3), 30))
 		VetPortKit.crate(c.solid, VetPortKit.put(Vector3(x + e[0] * 2.4, PAVE, e[1] + 1.0), 14), Vector3(1.0, 0.7, 0.7))
 		VetPortKit.crate(c.solid, VetPortKit.put(Vector3(x + e[0] * 2.5, PAVE + 0.7, e[1] + 1.0), -8), Vector3(0.7, 0.5, 0.6))
-		VetPortKit.washing(c.solid, Vector3(x + e[0] * 1.6, 3.9, e[1] - e[2]), Vector3(x + e[0] * 1.9, 3.8, e[1] + e[2]), rng)
-		VetPortKit.washing(c.solid, Vector3(x + e[0] * 4.2, 4.3, e[1] + e[2]), Vector3(x + e[0] * 4.0, 4.5, e[1] - e[2]), rng)
+		VetPortKit.washing(c.solid, Vector3(x + e[0] * 1.6, 3.9, e[1] - e[2] - 0.01), Vector3(x + e[0] * 1.9, 3.8, e[1] + e[2] + 0.01), rng)
+		VetPortKit.washing(c.solid, Vector3(x + e[0] * 4.2, 4.0, e[1] + e[2] + 0.01), Vector3(x + e[0] * 4.0, 4.1, e[1] - e[2] - 0.01), rng)
 		for k in 3:
 			c.solid.rod(Vector3(x + e[0] * (1.0 + k * 0.4), PAVE, e[1] - e[2] + 0.1), Vector3(x + e[0] * (1.0 + k * 0.4), 4.2, e[1] - e[2] + 0.1), 0.05, [VetPortKit.IRON, VetPortKit.STEEL, VetPortKit.BRASS][k], 7)
 		crystals(Vector3(x + e[0] * 6.4, PAVE, e[1]), 2.6, e[1] * 40.0)
@@ -686,10 +728,10 @@ func _street_things(until: float) -> void:
 		var t := _plot("Tea", Vector3(-5, 0, -94))
 		for k in 5:
 			var at := Vector3(-5.12, PAVE, -91.2 - k * 1.12)
-			t.solid.lathe([[0.0, 0.62], [0.17, 0.62], [0.18, 0.58], [0.16, 0.55], [0.03, 0.54], [0.03, 0.06], [0.17, 0.03], [0.18, 0.0]], at, VetPortKit.BRASS if k % 2 else VetPortKit.IRON, 14)
-			t.solid.lathe([[0.0, 0.66], [0.15, 0.66], [0.17, 0.62]], at, VetPortKit.paint("7a3326", 0.8), 14)
+			t.solid.lathe([[0.0, 0.62], [0.17, 0.62], [0.18, 0.58], [0.16, 0.55], [0.03, 0.54], [0.03, 0.06], [0.17, 0.03], [0.18, 0.0]], at, VetPortKit.BRASS if k % 2 else VetPortKit.IRON, 26)
+			t.solid.lathe([[0.0, 0.66], [0.15, 0.66], [0.17, 0.62]], at, VetPortKit.paint("7a3326", 0.8), 26)
 			# (a ring to put your boots on)
-			t.solid.lathe([[0.195, 0.262], [0.215, 0.25], [0.195, 0.238], [0.195, 0.262]], at, VetPortKit.IRON, 14)
+			t.solid.lathe([[0.195, 0.262], [0.215, 0.25], [0.195, 0.238], [0.195, 0.262]], at, VetPortKit.IRON, 28)
 			for q in 3:
 				var turn := TAU * q / 3.0 + k
 				t.solid.rod(at + Vector3(0, 0.25, 0), at + Vector3(sin(turn) * 0.2, 0.25, cos(turn) * 0.2), 0.008, VetPortKit.IRON, 5)
@@ -697,22 +739,28 @@ func _street_things(until: float) -> void:
 		tub(t.solid, Vector3(-5.3, PAVE, -88.9), 0.44, 20.0)
 		dust_at = Vector3(-4.75, 2.45, -93.1)
 		# posters on the house that's to let
-		for e in [[-81.3, 1.7, "CURFEW\n22:00", "b8402e", "f0e2c0", 0.0030], [-82.45, 1.6, "WORK\nAT THE PITS", "c9b06a", "2a2420", 0.0020], [-85.55, 1.65, "KEEP\nQUIET", "33506a", "dfe8ee", 0.0034]]:
-			VetPortKit.poster(t, VetPortKit.put(Vector3(-5.84, PAVE + e[1], e[0]), 90 + rng.randf_range(-1, 1)), 0.7, 0.95, e[2], Color(e[3]), Color(e[4]), e[5])
+		for e in [[-81.76, 1.7, "CURFEW\n22:00", "b8402e", "f0e2c0", 0.0030], [-82.62, 1.62, "WORK\nAT THE PITS", "c9b06a", "2a2420", 0.0020], [-86.55, 1.65, "KEEP\nQUIET", "33506a", "dfe8ee", 0.0034]]:
+			VetPortKit.poster(t, VetPortKit.put(Vector3(-6.012, PAVE + e[1], e[0]), 90 + rng.randf_range(-0.4, 0.4)), 0.7, 0.95, e[2], Color(e[3]), Color(e[4]), e[5])
 		# speeders at the kerb
 		thing("speeder_a", Vector3(-2.1, 0, -76.6), 180.0)
 		thing("speeder_b", Vector3(2.55, 0, -53.6), 1.0)
 		thing("speeder_bike", Vector3(2.62, 0, -85.3), 3.0)
 		thing("speeder_c", Vector3(2.5, 0, -89.7), 179.0)
 	# lines across, with little lamps on some of them
-	for e in [[-54.6, 5.4, true], [-66.5, 6.2, false], [-79.6, 5.6, true], [-90.4, 6.4, false], [-99.0, 5.5, true]]:
+	for e in [[-54.6, 5.4, true, 0.7, 0.3], [-66.5, 6.2, false, 1.3, 1.1], [-79.6, 5.6, true, 0.7, 0.6], [-90.4, 6.4, false, 0.7, 0.9], [-99.0, 5.5, true, 0.4, 0.6]]:
 		if float(e[0]) < until:
 			continue
+		# (from a pole on the edge of the one roof to a pole on the other)
 		var c := _plot("Lines", Vector3(0, 4, e[0]))
-		var x0 := Vector3(-FRONT + 0.1, e[1], float(e[0]) + 0.7)
-		var x1 := Vector3(FRONT - 0.1, float(e[1]) - 0.3, float(e[0]) - 0.6)
+		var x0 := Vector3(-FRONT + 0.1, e[1], float(e[0]) + float(e[3]))
+		var x1 := Vector3(FRONT - 0.1, float(e[1]) - 0.3, float(e[0]) - float(e[4]))
 		c.solid.cable([x0, x1], 0.012, VetPortKit.BLACK, 0.5, 4)
-		c.solid.cable([x0 + Vector3(0, 0.4, 0.3), x1 + Vector3(0, 0.5, 0.2)], 0.018, VetPortKit.BLACK, 0.35, 4)
+		c.solid.cable([x0 + Vector3(0, 0.4, 0), x1 + Vector3(0, 0.5, 0)], 0.018, VetPortKit.BLACK, 0.35, 4)
+		for q: Vector3 in [x0, x1]:
+			c.solid.rod(Vector3(q.x, 4.2, q.z), q + Vector3(0, 0.62, 0), 0.034, VetPortKit.IRON, 7, 0.024)
+			c.solid.lathe([[0.0, 0.05], [0.07, 0.05], [0.1, 0.0]], Vector3(q.x, 4.225, q.z), VetPortKit.DARK, 8)
+			for y in [0.0, 0.4 if q.x < 0.0 else 0.5]:
+				c.solid.lathe([[0.0, 0.04], [0.045, 0.03], [0.045, -0.03], [0.0, -0.04]], q + Vector3(0, y, 0), VetPortKit.PALE, 12)
 		if e[2]:
 			for k in 9:
 				var u := (k + 0.5) / 9.0
@@ -727,16 +775,25 @@ func _street_things(until: float) -> void:
 func _vending(p: VetPortKit.Plot, xf: Transform3D) -> void:
 	var s := p.solid
 	var was := p.push(xf)
-	s.box(Vector3(1.0, 1.85, 0.7), Vector3(0, 0.925, 0), VetPortKit.paint("2f5a78", 0.45, 0.3))
-	s.box(Vector3(0.62, 1.2, 0.03), Vector3(-0.12, 1.12, 0.345), VetPortKit.paint("bfe6ff", 0.4, 0, 0.9 if not night else 0.05), Vector3.ZERO, 0.0)
+	var blue := VetPortKit.paint("2f5a78", 0.45, 0.3)
+	s.box(Vector3(1.0, 1.85, 0.42), Vector3(0, 0.925, -0.14), blue)
+	# the door: a frame round what it sells, which stands lit behind a pane
+	s.box(Vector3(0.05, 1.83, 0.27), Vector3(-0.465, 0.925, 0.21), blue, Vector3.ZERO, 0.0)
+	s.box(Vector3(0.29, 1.83, 0.27), Vector3(0.345, 0.925, 0.21), blue, Vector3.ZERO, 0.0)
+	s.box(Vector3(0.64, 0.51, 0.27), Vector3(-0.12, 0.265, 0.21), blue, Vector3.ZERO, 0.0)
+	s.box(Vector3(0.64, 0.12, 0.27), Vector3(-0.12, 1.78, 0.21), blue, Vector3.ZERO, 0.0)
+	s.box(Vector3(0.64, 1.2, 0.01), Vector3(-0.12, 1.12, 0.077), VetPortKit.paint("bfe6ff", 0.6, 0, 0.22 if not night else 0.02), Vector3.ZERO, 0.0)
 	for y in 4:
+		s.box(Vector3(0.64, 0.015, 0.2), Vector3(-0.12, 0.529 + y * 0.29, 0.185), VetPortKit.STEEL, Vector3.ZERO, 0.0)
 		for x in 4:
-			s.lathe([[0.0, 0.17], [0.03, 0.17], [0.045, 0.12], [0.045, 0.0]], Vector3(-0.35 + x * 0.155, 0.62 + y * 0.28, 0.41), VetPortKit.paint([Color("c84a30"), Color("e0b850"), Color("4a8a6a"), Color("d8d8d0")][(x + y) % 4], 0.35, 0.1, 0.25), 8)
-		s.box(Vector3(0.62, 0.015, 0.12), Vector3(-0.12, 0.61 + y * 0.28, 0.4), VetPortKit.STEEL)
-	s.box(Vector3(0.18, 0.5, 0.03), Vector3(0.36, 1.2, 0.355), VetPortKit.DARK)
-	s.box(Vector3(0.12, 0.05, 0.02), Vector3(0.36, 1.36, 0.375), VetPortKit.paint("9bffb0", 0.4, 0, 1.4))
-	s.box(Vector3(0.6, 0.18, 0.04), Vector3(-0.12, 0.3, 0.35), VetPortKit.BLACK)
+			s.lathe([[0.0, 0.17], [0.03, 0.17], [0.045, 0.12], [0.045, 0.0]], Vector3(-0.35 + x * 0.155, 0.537 + y * 0.29, 0.2), VetPortKit.paint([Color("c84a30"), Color("e0b850"), Color("4a8a6a"), Color("d8d8d0")][(x + y) % 4], 0.35, 0.1, 0.25 if not night else 0.02), 14)
+	p.pane.quad(Vector3(-0.44, 0.52, 0.335), Vector3(0.2, 0.52, 0.335), Vector3(0.2, 1.72, 0.335), Vector3(-0.44, 1.72, 0.335), VetPortKit.paint(Color(0.6, 0.8, 1.0, 0.1)))
+	s.box(Vector3(0.18, 0.5, 0.03), Vector3(0.35, 1.2, 0.35), VetPortKit.DARK)
+	s.box(Vector3(0.12, 0.05, 0.02), Vector3(0.35, 1.36, 0.36), VetPortKit.paint("9bffb0", 0.4, 0, 0.8 if not night else 0.05))
+	s.box(Vector3(0.6, 0.18, 0.03), Vector3(-0.12, 0.3, 0.342), VetPortKit.BLACK)
 	p.pop(was)
+	var g := xf.basis * Vector3(0.56, 0.03, 0.06)
+	lamp_glass(g.abs(), xf * Vector3(-0.12, 1.705, 0.28), Color("d8f0ff"), Vector3.DOWN, 1.5)
 	shines.append([xf * Vector3(-0.12, 1.12, 0.36), xf.basis.z, 0.31, 0.6, Color("bfe6ff"), 0.9])
 	if not night:
 		VetPortKit.light(root, xf * Vector3(0, 1.2, 0.9), Color("bfe6ff"), 0.9, 3.2, false, 18)
@@ -754,7 +811,7 @@ func square() -> void:
 			VetPortKit.slab(g.ground, x0, x0 + SQUARE.size.x / 3.0, z0, z0 + SQUARE.size.y / 3.0, 0.0, VetPortKit.floor_paint(Color("5f7190").lightened(rng.randf_range(-0.03, 0.03)), 0.42, true))
 	var e := _plot("Edge", Vector3(0, 0, -104))
 	for s in [-1.0, 1.0]:
-		_kerb(e.solid, Vector3(s * KERB, 0, -103.88), Vector3(s * (FRONT + 0.3), 0, -103.88), 1.0)
+		_kerb(e.solid, Vector3(s * KERB, 0, float(STREET[1])), Vector3(s * (FRONT + 0.3), 0, float(STREET[1])), 1.0)
 	# round it: the tailor's other side, two houses west, two north
 	var t := VetPortKit.paint("2d5570", 0.95)
 	_house(_plot("House", Vector3(11, 1, -105)), VetPortKit.put(Vector3(11, 0, -104.0), 180), [["window", 3.0], ["door", 1.4], ["window", 2.6], ["wall", 3.0]], 0.0, {"sign": "PAWN  ·  LOANS", "room": "pawn", "no_side": 1.0, "wall": Color("6e5a4a"), "awning": [VetPortKit.paint("6d6332", 0.95), t], "awning_x": -3.2, "awning_w": 3.0})
@@ -807,8 +864,8 @@ func square() -> void:
 		for j in [-0.7, 0.7]:
 			n.solid.box(Vector3(0.05, 1.15, 0.05), Vector3(x + j, 0.57, -127.24), VetPortKit.IRON)
 			n.solid.box(Vector3(0.06, 0.05, 0.7), Vector3(x + j, 0.03, -127.24), VetPortKit.IRON)
-		n.solid.ball(Vector3(x, 1.15, -127.2), Vector3.ONE * 0.06, VetPortKit.paint("ffb040", 0.4, 0, 2.6), 8)
-		glows.append([Vector3(x, 1.15, -127.15), 0.6, Color("ffb040")])
+		VetWayCourt.beacons(n, [Transform3D(Basis.IDENTITY, Vector3(x, 1.07, -127.2))])
+		glows.append([Vector3(x, 1.152, -127.15), 0.6, Color("ffb040")])
 	VetKit.words(n.node, "WORKS  ·  NO WAY THROUGH", Vector3(0, 0.52, -127.17), 0, 0.0021, Color("2a2420"), 48, 0.8)
 	solids.append([Vector3(0, 1, -127.2), Vector3(7.4, 2, 0.6), 0.0])
 	VetPortKit.slab(n.ground, -4.2, 4.2, -150, -127, -0.004, VetPortKit.floor_paint("48566e", 0.4))
@@ -883,4 +940,19 @@ func floor_at(p: Vector2) -> float:
 		y = maxf(y, PAVE * smoothstep(4.3, 4.62, absf(p.y - COURT_Z)) * smoothstep(15.85, 16.2, p.x))
 	if absf(p.x - HOUSE.x) < 6.2 and p.y < HOUSE.z + VetFront.STEPS_TO + 0.1:
 		y = maxf(y, HOUSE.y + VetFront.ground_at(p.y - HOUSE.z))
+	return y
+
+
+## How high it is for a boot whose ball is there: a kerb and a stair have edges,
+## and toes that would go into one are up on it already.
+func tread_at(p: Vector2) -> float:
+	var y := 0.0
+	if p.y < -46.0 + TOES and p.y > float(STREET[1]) - 0.01 - TOES and absf(p.x) > KERB - 0.05 - TOES:
+		y = PAVE + (0.018 if absf(p.x) < KERB + 0.12 else 0.0)      # (the rail with the light in it lies on the kerb)
+	if p.x < -13.0 and p.y < -45.0:
+		y = PAVE if p.y < -45.95 + TOES else 0.0
+	if p.x > 15.97 - TOES and absf(p.y - COURT_Z) > VetWayCourt.ROAD - 0.01 - TOES:
+		y = PAVE
+	if absf(p.x - HOUSE.x) < 6.2 and p.y < HOUSE.z + VetFront.STEPS_TO + TOES:
+		y = maxf(y, HOUSE.y + VetFront.step_at(p.y - TOES - HOUSE.z))
 	return y

@@ -40,6 +40,10 @@ var shiver := 0.0              ## metres his hands shake
 var gives := 1.0               ## how much of his back helps his arms (0: it's told where to be, and stays there)
 var gun_way := Vector3(0.30, -0.66, 0.68)     ## which way his rifle points while he has it in his right hand alone (his own space)
 var idle := true               ## he looks about a little when nobody asks for his eyes
+var restless := 0.0            ## 1: his weight goes from one leg to the other now and then, and his shoulders a bit with it, for as long as he stands or kneels there (0: not)
+var walls: Array[Plane] = []    ## where his helmet and his elbows can't go (his parent's space, facing the room)
+var beside: VetLiftMan = null   ## somebody close by: his elbows go round that one's legs and trunk too
+var on_floor := false          ## no part of him goes through the floor (a man who falls flat, or gets up off his face)
 var far_moved := {"hand": 0.0, "foot": 0.0, "hips": 0.0, "head": 0.0}      ## the most any of them moved in one frame (tests)
 var far_when := {}
 
@@ -47,6 +51,9 @@ var _sk: Skeleton3D
 var _w := Way.new()            ## how much of all this shows (x)
 var _root := Way.new()
 var _yaw := Way.new()
+var _weight := Way.new()       ## where that has his hips, and how far round his chest (`restless`)
+var _round_a_bit := Way.new()
+var _shifts_in := 2.0
 var _moves := false            ## his place is ours
 var _walks := false
 var _next := ""                ## the boot that goes next
@@ -247,6 +254,8 @@ class Hand:
 	var best := 0.0
 	var lay := Quaternion.IDENTITY    ## how it lay a frame ago (his own space)
 	var twist := 0.0
+	var rolls := Vector2.ZERO      ## how far his upper arm and his forearm are turned about their own length against his clip
+	var rolled := 0.0              ## and how much of that he has done
 	var fresh := true
 	var tick := 0
 
@@ -281,6 +290,7 @@ func _learn(r: TrooperRig) -> void:
 	for k in ["pelvis", "spine", "chest", "head"]:
 		_bends[k] = Way.new()
 	_deep.jump(Vector3(breath, pace, 0))
+	splay.jump(Vector3(32, 0, 0))
 	r.lies_down(1.6)
 	_sk.skeleton_updated.connect(_as_drawn)
 
@@ -550,6 +560,7 @@ func yaw_now() -> float:
 
 func tick(dt: float) -> void:
 	_alone(dt)
+	_clothes_last()
 	_clock += dt
 	_deep.step(dt)
 	_phase = fposmod(_phase + dt * _deep.at.y / 60.0 * TAU, TAU)
@@ -576,6 +587,8 @@ func tick(dt: float) -> void:
 	_gaze_w.step(dt)
 	for k in _bends:
 		(_bends[k] as Way).step(dt)
+	_tick_weight(dt)
+	splay.step(dt)
 	for s in _feet:
 		_step_foot(_feet[s], dt)
 	if _walks:
@@ -590,6 +603,27 @@ func tick(dt: float) -> void:
 	var parts := ceili(dt / 0.034)
 	for i in parts:
 		_springs(dt / parts)
+
+
+## From one leg to the other, never twice the same.
+func _tick_weight(dt: float) -> void:
+	_weight.step(dt)
+	_round_a_bit.step(dt)
+	_shifts_in -= dt
+	if restless <= 0.0 or not _held:
+		if not _weight.to().is_zero_approx():
+			_weight.go(Vector3.ZERO, 0.8)
+			_round_a_bit.go(Vector3.ZERO, 0.8)
+		return
+	if _walks or not _root.still() or not _sink.still():
+		_shifts_in = maxf(_shifts_in, 0.9)
+	if _shifts_in > 0.0:
+		return
+	var way := -signf(_weight.to().x) if _weight.to().x != 0.0 else (1.0 if randf() < 0.5 else -1.0)
+	var secs := randf_range(0.9, 1.6)
+	_weight.go(Vector3(way * randf_range(0.014, 0.030), randf_range(-0.010, 0.0), randf_range(-0.010, 0.010)) * restless, secs)
+	_round_a_bit.go(Vector3(randf_range(-1.5, 2.0), randf_range(-4.0, 4.0), way * randf_range(-2.4, -0.8)) * restless, secs * 1.15)
+	_shifts_in = secs + randf_range(1.2, 3.6)
 
 
 func _springs(dt: float) -> void:
@@ -679,12 +713,17 @@ func _steps() -> void:
 var _drawn := {}
 var _drawn_at := -99
 func _as_drawn() -> void:
-	if not is_inside_tree() or not rig.is_inside_tree():
+	if not is_inside_tree() or not rig.is_inside_tree() or _untimed:
 		return
 	_drawn_at = Engine.get_process_frames()
 	_drawn.me = rig.global_position
 	for s in ["l", "r"]:
 		_drawn[s] = _sk.global_transform * _sk.get_bone_global_pose(rig._bone[s + "_foot"])
+		if not _held:
+			# (a cloak that holds his arms down comes after this: his hands set off from there)
+			seen[s + "_palm"] = rig.palm_point(s)
+			seen[s + "_lie"] = _hand_lies(s)
+			seen[s + "_bent"] = _elbow_way(s)
 
 
 ## On the stage two more layers go over a man (CrewBody and CrewRun: his boots,
@@ -695,15 +734,26 @@ func _as_drawn() -> void:
 ## won't do: at either end of it he jumps some centimetres.)
 var _theirs := 1.0             ## how much of theirs there is
 var _held := false             ## between `take` and `leave`
+var walked := false            ## somebody else walks him: his boots and his strides are theirs, all the rest of him is still ours
 var _mix: Mix = null
+var _undo: Undo = null
+var _untimed := false          ## this pose was only laid out, with no time in it: nobody sees it
+
+
+## Between `take` and `leave` this one comes last of all that moves him.
+func has_him() -> bool:
+	return _held and _mix != null
+
+
 func _alone(dt: float) -> void:
 	if _sk == null:
 		return
-	_theirs = move_toward(_theirs, 0.0 if _held else 1.0, dt / (0.3 if _held else 0.45))
+	var ours := _held and not walked
+	_theirs = move_toward(_theirs, 0.0 if ours else 1.0, dt / (0.3 if ours else 0.45))
 	var first: Node = null
 	var last: Node = null
 	for c in _sk.get_children():
-		if not c is SkeletonModifier3D or c == _mix:
+		if not c is SkeletonModifier3D or c == _mix or c is VetFolk.Face:
 			continue
 		last = c
 		if c is CrewBody or c.get_script() == CrewRun:
@@ -715,6 +765,9 @@ func _alone(dt: float) -> void:
 	if _mix == null:
 		_mix = Mix.new()
 		_sk.add_child(_mix)
+		_undo = Undo.new()
+		_undo.mix = _mix
+		_sk.add_child(_undo)
 	if _held and last != self:
 		_sk.move_child(self, -1)
 	elif not _held and get_index() > first.get_index():
@@ -723,12 +776,28 @@ func _alone(dt: float) -> void:
 	_mix.k = smoothstep(0.0, 1.0, _theirs)
 	if _held and _mix.get_index() > first.get_index():
 		_sk.move_child(_mix, first.get_index())
-	elif not _held and _mix.get_index() < first.get_index():
-		_sk.move_child(_mix, -1)
+	_undo.on = _theirs > 0.0 and _theirs < 1.0
+	var them := 0
+	for c in _sk.get_children():
+		if c is CrewBody or c.get_script() == CrewRun:
+			them = c.get_index()
+	if _undo.get_index() != them + 1:
+		_sk.move_child(_undo, them + (1 if _undo.get_index() > them else 0))
+	if not _held and _mix.get_index() < first.get_index():
+		_sk.move_child(_mix, _undo.get_index())
+
+
+## His sleeves, his skirts and his face come after all that moves him: they hang
+## on his arms and legs as you see them.
+func _clothes_last() -> void:
+	var after := maxi(get_index(), _mix.get_index() if _mix != null else 0)
+	for c in _sk.get_children():
+		if c is VetFolk.Face and c.get_index() < after:
+			_sk.move_child(c, -1)
 
 
 ## Keeps how he is before those two have him, and mixes that with what they
-## make of him: this does it itself when it comes after them (`back`), else he
+## make of him: when this comes after them the other one (Undo) does it, else he
 ## goes behind them and does it.
 class Mix extends SkeletonModifier3D:
 	var behind := false
@@ -763,11 +832,21 @@ class Mix extends SkeletonModifier3D:
 			keep(get_skeleton())
 
 
+## Right after those two: as much of what they made of him goes as Mix says. What
+## comes later (a cloak that holds his arms down) stays as it is.
+class Undo extends SkeletonModifier3D:
+	var mix: Mix
+	var on := false
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		if on and not mix.behind:
+			mix.back(get_skeleton())
+
+
 func _process_modification_with_delta(delta: float) -> void:
-	if _sk == null or (delta <= 0.0 and not seen.is_empty()):
+	_untimed = delta <= 0.0 and not seen.is_empty()
+	if _sk == null or _untimed:
 		return      # (a clip that was just put on him is laid out once before its time: nobody sees that)
-	if _mix != null and not _mix.behind and _theirs < 1.0 and _theirs > 0.0:
-		_mix.back(_sk)
 	var w := _w.at.x if on else 0.0
 	var to_sk := _sk.global_transform.affine_inverse()
 	var me := rig.global_transform
@@ -780,7 +859,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var at := me.affine_inverse() * (_sk.global_transform * _sk.get_bone_global_pose(hip).origin)
 	if w > 0.0:
 		at = at.lerp(_seat.at, _seat_w.at.x)
-		at += (_sink.at + _jolt + _sway - Vector3(0, _drop, 0)) * w
+		at += (_sink.at + _weight.at + _jolt + _sway - Vector3(0, _drop, 0)) * w
 		var par := _sk.get_bone_parent(hip)
 		var p := to_sk * (me * at)
 		_sk.set_bone_pose_position(hip, _sk.get_bone_global_pose(par).affine_inverse() * p if par != -1 else p)
@@ -789,12 +868,15 @@ func _process_modification_with_delta(delta: float) -> void:
 	var give := Vector3(_jolt.y * -70.0, 0, _jolt.x * 60.0) + Vector3(_jolt.z * 60.0, 0, 0)
 	_bend("pelvis", _bends.pelvis.at * w)
 	_bend("spine", (_bends.spine.at + _lean * 0.45 + give * 0.3) * w + Vector3(0.5 * b, 0, 0))
-	_bend("chest", (_bends.chest.at + _lean * 0.55 + give * 0.4) * w + Vector3(-1.5 * b, 0, 0) + Vector3(sin(_clock * 0.61 + _seed) * 0.35, sin(_clock * 0.47 + _seed) * 0.7, sin(_clock * 0.53 + _seed * 3.0) * 0.4) * _rest_w * w)
+	_bend("chest", (_bends.chest.at + _round_a_bit.at + _lean * 0.55 + give * 0.4) * w + Vector3(-1.5 * b, 0, 0) + Vector3(sin(_clock * 0.61 + _seed) * 0.35, sin(_clock * 0.47 + _seed) * 0.7, sin(_clock * 0.53 + _seed * 3.0) * 0.4) * _rest_w * w)
 	for s in ["l", "r"]:
 		_spin(_collar[s], Quaternion(me.basis.z.normalized(), deg_to_rad(1.1 * b * (1.0 if s == "l" else -1.0))))
 	_bend("head", (_bends.head.at - give * 0.4) * w + Vector3(0.8 * b, 0, 0))
+	if w > 0.0 and on_floor:
+		_off_floor(to_sk, w)
 	if w > 0.0:
 		_look(delta, w)
+		_off_walls(w)
 		_legs(delta, w)
 		_arms(delta, w)
 	_note(delta)
@@ -803,6 +885,45 @@ func _process_modification_with_delta(delta: float) -> void:
 	for c in after:
 		if c.is_valid():
 			c.call()
+
+
+## How thick he is, plates and all, round some of his bones.
+const THICK := [["head", 0.135], ["chest", 0.175], ["pelvis", 0.13], ["l_fore", 0.075], ["r_fore", 0.075], ["l_hand", 0.045], ["r_hand", 0.045],
+	["l_calf", 0.085], ["r_calf", 0.085], ["l_foot", 0.075], ["r_foot", 0.075]]
+
+## His hips as much higher as it takes for all of him to lie on the floor and not in it.
+func _off_floor(to_sk: Transform3D, w: float) -> void:
+	var up := rig.get_parent() as Node3D
+	var floor_y := up.global_position.y if up != null else 0.0
+	var deep := 0.0
+	for e: Array in THICK:
+		# (a boot that has its own place, and the shin over it, get there without his hips)
+		var part: String = e[0]
+		var own := (_feet[part[0]] as Foot).w.at.x if part.ends_with("_foot") or part.ends_with("_calf") else 0.0
+		deep = maxf(deep, (float(e[1]) - (rig.bone_pos(part).y - floor_y)) * (1.0 - own))
+	for s in ["l", "r"]:
+		if _toe[s] != -1:
+			var y := (_sk.global_transform * _sk.get_bone_global_pose(_toe[s])).origin.y - floor_y
+			deep = maxf(deep, (0.01 - y) * (1.0 - (_feet[s] as Foot).w.at.x))
+	if deep <= 0.0:
+		return
+	var hip: int = rig._bone.pelvis
+	var par := _sk.get_bone_parent(hip)
+	var p := to_sk * (_sk.global_transform * _sk.get_bone_global_pose(hip).origin + Vector3(0, deep * w, 0))
+	_sk.set_bone_pose_position(hip, _sk.get_bone_global_pose(par).affine_inverse() * p if par != -1 else p)
+
+
+## His helmet leans on a wall, and not in it: his chest comes off it as far as that takes.
+func _off_walls(w: float) -> void:
+	if walls.is_empty():
+		return
+	var there := (rig.get_parent() as Node3D).global_transform
+	for p in walls:
+		var wall: Plane = there * p
+		var mid := rig.bone_moved("head") * Vector3(0, 1.64, 0.03)
+		var deep := 0.15 * rig.size() - wall.distance_to(mid)
+		if deep > 0.0:
+			_spin(rig._bone.chest, Quaternion(Vector3.UP.cross(wall.normal).normalized(), minf(deep / maxf(mid.distance_to(rig.bone_pos("chest")), 0.2), 0.5) * w))
 
 
 ## A breath: in quicker than out, and a rest after it.
@@ -944,6 +1065,7 @@ func _measure_leg(s: String) -> Dictionary:
 ## does (put_foot only says where the knee goes). `was`: how his clip has it,
 ## which is how a straight leg stays. `toes`: the way his boot points (the
 ## world's); his knee goes over it, or nearly.
+var splay := Way.new()         ## how far out from over his boot his knee may go (x: degrees)
 var _swing := {}               ## [frame, which side his knee is on: his own space]
 func _knee(s: String, was: Quaternion, toes: Vector3, k: float, delta: float) -> void:
 	var m: Dictionary = _leg_is[s]
@@ -960,7 +1082,7 @@ func _knee(s: String, was: Quaternion, toes: Vector3, k: float, delta: float) ->
 	var side := out - line * out.dot(line)
 	if over.length() > 0.12 and side.length() > 0.02 * out.length():
 		var far := rad_to_deg(over.signed_angle_to(side, line))
-		out = out.rotated(line, deg_to_rad((soft(far, 32.0) - far) * smoothstep(0.12, 0.45, over.length()) * (1.0 - smoothstep(110.0, 160.0, absf(far))) * k))
+		out = out.rotated(line, deg_to_rad((soft(far, splay.at.x) - far) * smoothstep(0.12, 0.45, over.length()) * (1.0 - smoothstep(110.0, 160.0, absf(far))) * k))
 	# (and it goes round there: from one side to the other it takes a moment)
 	var own := (_sk.global_transform.affine_inverse() * rig.global_transform).basis.get_rotation_quaternion()
 	var now_ := out - line * out.dot(line)
@@ -1055,8 +1177,6 @@ func _arms(delta: float, w: float) -> void:
 		if e < 1.0 and h.turn_off.length() > 0.0001:
 			var o := h.turn_off * (1.0 - e)
 			way = Quaternion(o.normalized(), o.length()) * way
-		if not h.now.is_empty() and delta > 0.0:
-			h.vel = ((at - (h.now[0] as Vector3)) / maxf(delta, 0.001)).limit_length(4.0)
 		var shut := float(to[3]) if to.size() > 3 else 0.4
 		h.grip.go(Vector3(shut, 0, 0), 0.18) if absf(h.grip.to().x - shut) > 0.01 else null
 		var hint: Vector3 = to[4] if to.size() > 4 else Vector3(0.85 if s == "l" else -0.85, -0.45, -0.35)
@@ -1068,6 +1188,8 @@ func _arms(delta: float, w: float) -> void:
 			at = (me.affine_inverse() * rig.palm_point(s)).lerp(at, k)
 			way = (b.inverse() * _hand_lies(s)).get_rotation_quaternion().slerp(way, k)
 			bent = _elbow_way(s).lerp(h.elbow.normalized(), k)
+		if not h.now.is_empty() and delta > 0.0:
+			h.vel = ((at - (h.now[0] as Vector3)) / maxf(delta, 0.001)).limit_length(4.0)
 		h.now = [at, way]
 		var hook := float(to[5]) if to.size() > 5 else -1.0
 		_lay(s, h, me * at, (b * Basis(way)).get_rotation_quaternion(), b, bent, k, delta)
@@ -1160,17 +1282,27 @@ func _lay(s: String, h: Hand, point: Vector3, lie: Quaternion, b: Basis, hint: V
 	# And round from there to where his wrist has it easy.
 	h.tick += 1
 	if h.fresh or h.tick % 4 == 0:
+		var limbs := _in_his_way()
 		var least := INF
 		var pick := h.best
+		var least_by := INF
+		var pick_by := h.best
 		for i in range(-6, 7):
-			var c := _strain(m, sh, wrist, dir, pole.rotated(dir, deg_to_rad(i * 17.0)), lies, collar, chest, o) + pow(i * 17.0 / 75.0, 2.0)
+			var c := _strain(m, sh, wrist, dir, pole.rotated(dir, deg_to_rad(i * 17.0)), lies, collar, chest, o, limbs) + pow(i * 17.0 / 75.0, 2.0)
 			if not h.fresh:
 				c += pow((i * 17.0 - h.best) / 80.0, 2.0) * 0.6
 			if c < least:
 				least = c
 				pick = i * 17.0
+			if c < least_by and absf(i * 17.0 - h.best) < 18.0:
+				least_by = c
+				pick_by = i * 17.0
+		# (no more than a bit better on the other side of his knee: it stays on this one)
+		if not h.fresh and least_by < least + 1.2:
+			least = least_by
+			pick = pick_by
 		for d in [-8.0, 8.0]:
-			var c := _strain(m, sh, wrist, dir, pole.rotated(dir, deg_to_rad(pick + d)), lies, collar, chest, o) + pow((pick + d) / 75.0, 2.0)
+			var c := _strain(m, sh, wrist, dir, pole.rotated(dir, deg_to_rad(pick + d)), lies, collar, chest, o, limbs) + pow((pick + d) / 75.0, 2.0)
 			if not h.fresh:
 				c += pow((pick + d - h.best) / 80.0, 2.0) * 0.6
 			if c < least:
@@ -1241,10 +1373,23 @@ func _lay(s: String, h: Hand, point: Vector3, lie: Quaternion, b: Basis, hint: V
 					lies = slow
 					break
 	h.lay = (mine.inverse() * lies).normalized()
+	if h.fresh:
+		h.rolled = 0.0
+		h.rolls = Vector2.ZERO
 	h.fresh = false
 	# His forearm takes its half of what his hand is turned.
 	var up: Quaternion = got[0]
 	var fore := (got[1] as Quaternion) * Quaternion(m.fore_way, deg_to_rad(h.twist * 0.5))
+	h.rolled = minf(h.rolled + delta / 0.45, k)
+	if h.rolled < 0.999:
+		# (they come round about their own length more slowly than they get there: his elbow plates don't flip over)
+		var left := 1.0 - smoothstep(0.0, 1.0, h.rolled)
+		h.rolls.x = _roll(_sk.get_bone_global_pose(rig._bone[s + "_upper"]).basis.get_rotation_quaternion(), up, m.way, h.rolls.x)
+		h.rolls.y = _roll(_sk.get_bone_global_pose(rig._bone[s + "_fore"]).basis.get_rotation_quaternion(), fore, m.fore_way, h.rolls.y)
+		up = Quaternion((up * (m.way as Vector3)).normalized(), -h.rolls.x * left) * up
+		fore = Quaternion((fore * (m.fore_way as Vector3)).normalized(), -h.rolls.y * left) * fore
+	else:
+		h.rolls = Vector2.ZERO
 	var w := smoothstep(0.0, 0.3, k)
 	var plate: int = m.plate
 	if plate != -1:
@@ -1256,6 +1401,15 @@ func _lay(s: String, h: Hand, point: Vector3, lie: Quaternion, b: Basis, hint: V
 	for e in [["_upper", collar.inverse() * up], ["_fore", up.inverse() * fore], ["_hand", fore.inverse() * lies]]:
 		var i: int = rig._bone[s + e[0]]
 		_sk.set_bone_pose_rotation(i, _sk.get_bone_pose_rotation(i).slerp((e[1] as Quaternion).normalized(), w).normalized())
+
+
+## How far a bone has to go round about its own length to get from the one lie to
+## the other (radians), counted on from what it was a frame ago.
+static func _roll(from: Quaternion, to: Quaternion, way: Vector3, was: float) -> float:
+	var u := (to * way).normalized()
+	var q := to * (Quaternion((from * way).normalized(), u) * from).inverse()
+	var x := 2.0 * atan2(Vector3(q.x, q.y, q.z).dot(u), q.w)
+	return was + wrapf(x - was, -PI, PI)
 
 
 ## His upper arm and forearm (the skeleton's space) for a wrist there and an elbow on that side.
@@ -1275,15 +1429,54 @@ static func _bones(m: Dictionary, sh: Vector3, wrist: Vector3, pole: Vector3) ->
 	return [up, Quaternion((fore * (m.fore_way as Vector3)).normalized(), f) * fore, u]
 
 
+## What his elbows go round: his trunk and his helmet, his legs while he sits or
+## kneels, the man beside him and the walls. [from, to, how thick, a metre] or [wall, a metre] (the skeleton's space)
+func _in_his_way() -> Array:
+	var big := 1.0 / maxf(_sk.global_transform.basis.get_scale().x, 0.001)
+	var hip := _sk.get_bone_global_pose(rig._bone.pelvis).origin
+	var top := (_sk.get_bone_global_pose(rig._bone.l_upper).origin + _sk.get_bone_global_pose(rig._bone.r_upper).origin) * 0.5
+	var face := _sk.global_transform.affine_inverse() * (rig.bone_moved("head") * Vector3(0, 1.64, 0.04))
+	var out := [[hip, hip.lerp(top, 0.75), 0.12 * big, big], [face, face + (top - hip) * 0.01, 0.13 * big, big]]
+	if not walls.is_empty():
+		var there: Transform3D = _sk.global_transform.affine_inverse() * (rig.get_parent() as Node3D).global_transform
+		for w in walls:
+			out.append([there * w, big])
+	if is_instance_valid(beside) and beside.seen.has("hips") and beside.rig.global_position.distance_to(rig.global_position) < 1.3:
+		var here := _sk.global_transform.affine_inverse()
+		var hips: Vector3 = here * (beside.seen.hips as Vector3)
+		out.append([hips, hips.lerp(here * (((beside.seen.l_shoulder as Vector3) + (beside.seen.r_shoulder as Vector3)) * 0.5), 0.85), 0.13 * big, big])
+		for s in ["l", "r"]:
+			out.append([here * (beside.seen[s + "_hip"] as Vector3), here * (beside.seen[s + "_knee"] as Vector3), 0.075 * big, big])
+			out.append([here * (beside.seen[s + "_knee"] as Vector3), here * (beside.seen[s + "_foot"] as Transform3D).origin, 0.062 * big, big])
+	if _seat_w.at.x < 0.5:
+		return out
+	for s in ["l", "r"]:
+		var at := []
+		for k in ["_thigh", "_calf", "_foot"]:
+			at.append(_sk.get_bone_global_pose(rig._bone[s + k]).origin)
+		out.append([at[0], at[1], 0.075 * big, big])
+		out.append([at[1], at[2], 0.062 * big, big])
+	return out
+
+
 ## How hard an arm would have it that way (0: easy).
-static func _strain(m: Dictionary, sh: Vector3, wrist: Vector3, _dir: Vector3, pole: Vector3, lies: Quaternion, collar: Quaternion, chest: Quaternion, o: float) -> float:
+static func _strain(m: Dictionary, sh: Vector3, wrist: Vector3, _dir: Vector3, pole: Vector3, lies: Quaternion, collar: Quaternion, chest: Quaternion, o: float, limbs := []) -> float:
 	var got := _bones(m, sh, wrist, pole)
 	var rel := (got[1] as Quaternion).inverse() * lies
 	var turned := absf(_twist_of(m.hand, rel))
 	var bent := rad_to_deg((rel * Vector3.RIGHT).angle_to((m.hand as Quaternion) * Vector3.RIGHT))
 	var arm := absf(_twist_of(m.upper, collar.inverse() * (got[0] as Quaternion)))
 	var u := chest.inverse() * (got[2] as Vector3)
-	return pow(maxf(0.0, bent - 40.0) / 20.0, 2.0) + pow(maxf(0.0, turned - 50.0) / 22.0, 2.0) + pow(maxf(0.0, arm - 80.0) / 20.0, 2.0) \
+	var through := 0.0
+	var elbow := sh + (got[2] as Vector3) * float(m.a)
+	for x in limbs:
+		if x[0] is Plane:
+			through += pow(maxf(0.0, 0.056 - (x[0] as Plane).distance_to(elbow) / float(x[1])) / 0.018, 2.0)
+			continue
+		for part in [[sh.lerp(elbow, 0.4), elbow, 0.052], [elbow, elbow.lerp(wrist, 0.85), 0.046]]:
+			var near := Geometry3D.get_closest_points_between_segments(part[0], part[1], x[0], x[1])
+			through += pow(maxf(0.0, (float(x[2]) - near[0].distance_to(near[1])) / float(x[3]) + float(part[2])) / 0.022, 2.0)
+	return through + pow(maxf(0.0, bent - 40.0) / 20.0, 2.0) + pow(maxf(0.0, turned - 50.0) / 22.0, 2.0) + pow(maxf(0.0, arm - 80.0) / 20.0, 2.0) \
 		+ pow(maxf(0.0, -u.x * o - 0.15) / 0.22, 2.0) + pow(maxf(0.0, -u.z - 0.60) / 0.2, 2.0) + pow(maxf(0.0, u.y + 0.40) / 0.36, 2.0)
 
 

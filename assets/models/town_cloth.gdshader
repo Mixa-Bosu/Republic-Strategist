@@ -57,7 +57,10 @@ void fragment() {
 	float d = dust * clamp(COLOR.b * 1.1 - 0.25 + (g2 - 1.0) * 0.9, 0.0, 1.0);
 	c = mix(c, dust_col * mix(0.7, 1.0, clamp(g, 0.0, 1.0)), d * 0.6);
 	c *= mix(0.38, 1.0, COLOR.r);
-	if (!FRONT_FACING) { c *= 0.45; }
+	if (!FRONT_FACING) {
+		// (a small fold turned over, not the inside of his coat: his cloth there still faces you)
+		if (dot(NORMAL, VIEW) < -0.1) { NORMAL = -NORMAL; } else { c *= 0.45; }
+	}
 	ALBEDO = c;
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = depth;

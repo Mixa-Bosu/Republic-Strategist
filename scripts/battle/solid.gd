@@ -24,8 +24,8 @@ func _init() -> void:
 
 
 ## Everything drawn under `thing`, but for what was added on its own before.
-## Glass, light and holograms stop nothing.
-func add(thing: Node3D) -> void:
+## Glass, light and holograms stop nothing, and neither does what is lower than `least`.
+func add(thing: Node3D, least := LOW) -> void:
 	if thing == null or _of.has(thing) or not thing.is_inside_tree():
 		return
 	var body: StaticBody3D = null
@@ -34,7 +34,7 @@ func add(thing: Node3D) -> void:
 		if mi.mesh == null or mi.has_meta("ground") or _airy(mi):
 			continue
 		var room := mi.global_transform * mi.get_aabb()
-		if room.size.y < LOW or room.size.x > 150.0 or not field.intersects(room) or _left_out(mi, thing):
+		if room.size.y < least or room.size.x > 150.0 or not field.intersects(room) or _left_out(mi, thing):
 			continue
 		if not _shapes.has(mi.mesh):
 			_shapes[mi.mesh] = _shape_of(mi.mesh)
@@ -102,6 +102,16 @@ func lay_floor(roots: Array, loose := []) -> void:
 				_flat_of[n] = _flat_body()
 			_flat_of.get(n, body).add_child(cs)
 			cs.global_transform = mi.global_transform
+
+
+## What was laid just now is found at once, and not only from the next step of
+## the world on.
+func settle() -> void:
+	var body := _flat_body()
+	var ask := PhysicsTestMotionParameters3D.new()
+	ask.from = body.global_transform
+	PhysicsServer3D.body_test_motion(body.get_rid(), ask)      # (it brings all shapes up to date first)
+	body.free()
 
 
 func _flat_body() -> StaticBody3D:
@@ -173,6 +183,21 @@ func between(a: Vector3, b: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(a, b, LAYER)
 	q.hit_back_faces = true
 	return get_world_3d().direct_space_state.intersect_ray(q)
+
+
+## How far a box of that size gets from `from` along `way` before it meets
+## something (metres; INF: nothing there). It feels the thin arm of a sofa too,
+## where a ray goes by.
+func reaches(from: Vector3, size: Vector3, way: Vector3) -> float:
+	var box := BoxShape3D.new()
+	box.size = size
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = box
+	q.collision_mask = LAYER
+	q.transform.origin = from
+	q.motion = way
+	var got := get_world_3d().direct_space_state.cast_motion(q)
+	return INF if got.is_empty() or got[1] >= 1.0 else got[0] * way.length()
 
 
 ## Is a man standing at `at` (his feet) inside something? `r`: how wide he is,

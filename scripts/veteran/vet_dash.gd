@@ -81,10 +81,12 @@ func begin(what := {}) -> void:
 	var r := VetMen.make(place, "pilot", {"set": "loco", "pack": true, "hoses": false, "flour": 0.3, "gun": true, "pistol": true})
 	r.carry = "away"                     # (it is on his thigh: a pistol is no use against that rifle)
 	man = VetDashMan.new().setup(r, place, place.solids, place.marks.street_from)
+	man.stops = true
 	man.load_up(place)
 	man.on_step = _step
 	place.men["pilot"] = r
 	fx = VetDashFx.new().setup(place, cam)
+	fx.men = [man]
 	place.add_child(fx)
 	gun = VetShooter.new().setup(place.solids)
 	place.add_child(gun)
@@ -92,6 +94,7 @@ func begin(what := {}) -> void:
 	gun.shot.connect(_shot)
 	gun.glint.connect(func(): man.threat = true)
 	eye.setup(cam, place.solids)
+	eye.floor_at = place.floor_at
 	eye.yaw = deg_to_rad(-90.0)
 	var from: Dictionary = what.get("at", {})
 	if from.has("filters"):
@@ -211,7 +214,7 @@ func _covers() -> Array:
 func _best(reach: float) -> Dictionary:
 	var best := {}
 	for c: VetDashCover in _covers():
-		var s := c.slot(man.pos, gun.eye, VetDashMan.GAP, true, place.solids)
+		var s := c.slot(man.pos, gun.eye, man.room_for(c.low), true, place.solids, man.walk)
 		if s.is_empty() or float(s.far) > reach:
 			continue
 		if best.is_empty() or float(s.far) < float(best.far):
@@ -348,7 +351,7 @@ func _shot(hit: Dictionary) -> void:
 	var what := "stone"
 	if c != null:
 		what = {"speeder": "metal", "cart": "metal", "trolley": "metal", "skip": "metal"}.get(c.kind, "stone")
-	fx.strike(at, out, what)
+	fx.strike(at, out, what, 1.0, tag)
 	Sfx.play_from("bolt_past", place, man.pos + Vector3.UP * 1.6, -2.0, 0.1)
 	_note("strike " + tag)
 	if man.rig.body != null and man.hidden():
@@ -361,6 +364,7 @@ func _shot(hit: Dictionary) -> void:
 	c.hits -= 1
 	if c.hits > 0:
 		c.show_state()
+		fx.marks_on(tag)
 		return
 	c.stands = false
 	_down(c, -out)
@@ -390,6 +394,7 @@ func _down(c: VetDashCover, away: Vector3) -> void:
 			get_tree().create_timer(0.55, false).timeout.connect(func(): r.visible = true)
 	else:
 		fx.smash(c.at, c.size, c.yaw, [VetLobbyKit.paint("wood"), VetLobbyKit.paint("steel")] if c.kind == "cart" else [VetLobbyKit.paint("pale"), VetLobbyKit.paint("broken")])
+	fx.marks_on(c.id)
 	if his:
 		var o: Vector3 = man.slot.get("out", away)
 		man.leave(o * 0.9)
@@ -408,7 +413,7 @@ func _trolley_hit(out: Vector3) -> void:
 		var at := tin.global_transform
 		tin.reparent(fx, true)
 		tin.global_transform = at
-		fx._bits.append({"n": tin, "v": -out * randf_range(1.0, 2.6) + Vector3(randf_range(-2, 2), randf_range(2.0, 3.6), 0), "w": Vector3(randf_range(-9, 9), 3, randf_range(-9, 9)), "s": Vector3.ONE, "h": 0.05, "rest": false, "wait": 0.0})
+		fx.throw(tin, -out * randf_range(1.0, 2.6) + Vector3(randf_range(-2, 2), randf_range(2.0, 3.6), 0), Vector3(randf_range(-9, 9), 3, randf_range(-9, 9)), 0.05)
 	Sfx.play_from("hammer_metal", place, n.position + Vector3.UP, 0.0, 0.1, 0.8)
 
 
@@ -464,7 +469,7 @@ func _hit() -> void:
 ## Where he rolls to: the last cover if it still stands, or the nearest one.
 func _refuge() -> Dictionary:
 	if _last != null and _last.stands and _covers().has(_last):
-		var s := _last.slot(man.pos, gun.eye, VetDashMan.GAP, true, place.solids)
+		var s := _last.slot(man.pos, gun.eye, man.room_for(_last.low), true, place.solids, man.walk)
 		if not s.is_empty() and float(s.far) < 12.0:
 			return s
 	return _best(12.0)

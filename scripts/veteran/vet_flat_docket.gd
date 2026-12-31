@@ -68,6 +68,7 @@ static func make(up: Node3D) -> VetFlatDocket:
 	d.custom_aabb = AABB(Vector3(-0.25, -0.3, -0.25), Vector3(0.5, 0.6, 0.5))
 	d._m = CineKit.shader_mat(PAPER, {"t": load("res://assets/models/vet_flat_docket.jpg"), "b": load("res://assets/models/vet_flat_burn.png"), "open": 0.0})
 	d.material_override = d._m
+	d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # (thin and bent, it only throws ragged stripes on itself)
 	up.add_child(d)
 	return d
 

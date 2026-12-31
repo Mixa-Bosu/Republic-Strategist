@@ -29,6 +29,7 @@ class Man:
 	var goes := 0.0                     # ... and how fast he really gets on
 	var side := 0.0                     # how far he has stepped aside
 	var lane := 0.0                     # and where he walks when nobody is there
+	var walls := {}                     # what stands beside his path, by the half metre (_walls)
 	var lift := [0.0, 0.0]              # how high his boots go, one and the other, for a kerb
 	var with: Man                       # the one he walks with
 	var to: Man                         # and the one he talks to, if he stands or sits
@@ -38,6 +39,7 @@ class Man:
 	var left := 0.0                     # seconds till the next of them
 	var clip := ""
 	var sits := false
+	var hangs := 0.0                    # how much wider he is for what hangs from his hand
 	var stage: Object                   # the scene player's hold on him, if he's one of the story's men (LiveMan)
 	var spoke := 0.0
 	var behind := 0.0
@@ -88,6 +90,10 @@ func crowd(_of: Node = null) -> Array:
 
 func ground(p: Vector3) -> float:
 	return town.floor_at(Vector2(p.x, p.z))
+
+
+func tread(p: Vector3) -> float:
+	return town.tread_at(Vector2(p.x, p.z))
 
 
 func _make(kind: String, at: Vector3, yaw: float) -> Man:
@@ -158,7 +164,7 @@ func walker(kind: String, points: Array, gait: String, pace: float, from := 0.0,
 	m.rig.play_anim("walk/" + gait, 0.0)
 	m.body.walking = true
 	_step(m, 0.0, true)
-	VetPortAfter.on(m.rig, func(delta: float) -> void: VetPortAfter.treads(m.rig, m.lift, func(p: Vector3) -> float: return ground(place.to_local(p)), delta))
+	VetPortAfter.on(m.rig, func(delta: float) -> void: VetPortAfter.treads(m.rig, m.lift, func(p: Vector3) -> float: return tread(place.to_local(p)), delta))
 	return m
 
 
@@ -218,7 +224,7 @@ func _on_the_ring(_delta: float, rig: TrooperRig, y: float) -> void:
 	for s: String in ["l", "r"]:
 		var a := 1.0 if s == "l" else -1.0
 		var was := g.affine_inverse() * rig.bone_pos(s + "_foot")
-		var to := Vector3(a * 0.115 * k, 0, 0.215 * k)
+		var to := Vector3(a * 0.115 * k, 0, 0.125 * k)
 		to.y = y - rig.position.y + 0.105 * k
 		to += (was - Vector3(a * 0.13 * k, 0.105 * k, 0.40 * k)) * 0.12
 		rig.put_foot(s, g * to, 1.0, g.basis.orthonormalized() * Basis(Vector3.UP, a * 0.12) * Basis(Vector3.RIGHT, 0.10) * _boot(rig, s))
@@ -287,9 +293,10 @@ func carries(m: Man, what: String) -> void:
 	elif what == "jug":
 		VetPortKit.jug(s, Transform3D(Basis.IDENTITY, Vector3(-0.1, -0.45, 0)))
 	else:
-		s.lathe([[0.0, -0.44], [0.13, -0.42], [0.16, -0.3], [0.13, -0.14], [0.05, -0.05], [0.03, 0.0], [0.05, 0.03]], Vector3.ZERO, VetPortKit.paint("7a6a4c", 0.95), 9)
+		s.lathe([[0.0, -0.44], [0.13, -0.42], [0.16, -0.3], [0.13, -0.14], [0.05, -0.05], [0.03, 0.0], [0.05, 0.03]], Vector3.ZERO, VetPortKit.paint("7a6a4c", 0.95), 20)
 	var mi := s.commit(n, VetPortKit.own(0.1), true, "Load")
 	mi.visibility_range_end = 40.0
+	m.hangs = 0.0 if what == "crate" else 0.14
 	VetPortAfter.on(m.rig, func(_delta: float) -> void:
 		var g := m.rig.global_transform
 		if what == "crate":
@@ -448,8 +455,9 @@ func _step(m: Man, delta: float, first := false) -> void:
 		if absf(l - m.lane) < 0.95:
 			var go := m.lane + 0.85 * (-1.0 if l > m.lane else 1.0)
 			aside = clampf(go, -0.75, 0.75)
-			if f > 0.0 and f < 1.5 and absf(d.dot(left)) < 0.55:
-				want = minf(want, 0.0 if f < 0.72 else 0.45)
+			if f > 0.0 and f < 2.2 and absf(d.dot(left)) < 0.55:
+				# (an arm's length off, not nose to nose)
+				want = minf(want, 0.0 if f < 1.2 else 0.45)
 	# And the others who live here: round whoever stands about, to his own right
 	# of whoever comes towards him, and behind whoever goes the same way.
 	var gaps: Array = []
@@ -470,24 +478,32 @@ func _step(m: Man, delta: float, first := false) -> void:
 		if f > 0.0 and f < 0.9 and absf(l - m.side) < 0.42:
 			# (no way past her now, with all of you beside her: he stands still, and only edges round)
 			want = minf(want, 0.0 if o.path == null and f < 0.62 and m.waits < 6.0 else 0.25)
+	var close: Array = []
 	for e: Array in town.posts:
 		var d := ((e[0] as Vector3) - m.rig.position) * Vector3(1, 0, 1)
 		var f := d.dot(way)
 		if f > -0.5 and f < 3.4 and absf(d.dot(left)) < 1.5:
 			var l := ((e[0] as Vector3) - here).dot(left)
 			gaps.append([l - 0.33 - float(e[1]), l + 0.33 + float(e[1])])
+			if f < 1.1:
+				close.append([l, float(e[1]) + 0.28])
 	if _droids != null:
 		for o in _droids.all:
 			var d := (o.node.position - m.rig.position) * Vector3(1, 0, 1)
 			var f := d.dot(way)
 			if f > -0.7 and f < 3.4 and absf(d.dot(left)) < 1.5:
 				var l := (o.node.position - here).dot(left)
-				var r := 0.34 + float(o.circle[1])
+				var r := 0.34 + float(o.circle[1]) + m.hangs
 				gaps.append([l - r, l + r])
 				if f > 0.0 and f < 0.75 and absf(l - m.side) < r - 0.08:
 					want = minf(want, 0.0 if m.waits < 6.0 else 0.25)
+	gaps.append_array(_walls(m, long))
 	if not gaps.is_empty():
 		aside = _way_through(aside, gaps)
+	# (right before a post he keeps to the side of it he is on)
+	for e: Array in close:
+		var s := 1.0 if m.side > e[0] else -1.0
+		aside = e[0] + s * maxf(s * (aside - e[0]), e[1])
 	# (nobody takes a corner at full pace)
 	var there := m.path.sample_baked(fposmod(m.at + 1.5, long), true) - m.path.sample_baked(fposmod(m.at + 0.9, long), true)
 	want = minf(want, m.pace * (1.0 - 0.4 * clampf(absf(way.signed_angle_to(there * Vector3(1, 0, 1), Vector3.UP)) / 0.9, 0.0, 1.0)))
@@ -504,6 +520,14 @@ func _step(m: Man, delta: float, first := false) -> void:
 	m.waits = m.waits + delta if m.speed < 0.2 else maxf(0.0, m.waits - delta * 0.5)
 	m.circle[1] = move_toward(m.circle[1], 0.02 if m.waits > 0.7 else m.wide, delta * 0.4)
 	m.at = fposmod(m.at + m.speed * delta, long)
+	# (whoever stands about may leave him no room beside a lamp post: he never goes through it)
+	for e: Array in town.posts:
+		var d := (here + left * m.side - (e[0] as Vector3)) * Vector3(1, 0, 1)
+		var r := float(e[1]) + 0.26
+		var by := d.dot(left)
+		var on := d.dot(way)
+		if absf(on) < r and absf(by) < sqrt(r * r - on * on):
+			m.side = move_toward(m.side, m.side - by + (1.0 if by > 0.0 else -1.0) * sqrt(r * r - on * on), delta * 1.6)
 	var p := here + left * m.side
 	# (as high as the lower of the two places his boots go to)
 	p.y = minf(ground(p - way * 0.16), ground(p + way * 0.22))
@@ -528,6 +552,48 @@ func _step(m: Man, delta: float, first := false) -> void:
 	m.goes = m.speed if first else lerpf(m.goes, goes_on, 1.0 - exp(-10.0 * delta))
 	if not m.held:
 		m.rig.clip_speed(clampf(m.goes / (float(g[0]) * m.rig.size()), 0.25, 1.5))
+
+
+## What stands along his path from half a metre behind him to two ahead, benches,
+## boxes and houses: from where to where it leaves him no room.
+func _walls(m: Man, long: float) -> Array:
+	var out: Array = []
+	var many := maxi(1, int(long * 2.0))
+	for k in range(-1, 4):
+		var c := posmod(int(m.at * 2.0) + k, many)
+		if not m.walls.has(c):
+			m.walls[c] = _beside(m.path, c * 0.5, long)
+		out.append_array(m.walls[c])
+	return out
+
+
+func _beside(path: Curve3D, at: float, long: float) -> Array:
+	var here := path.sample_baked(at, true)
+	var way := ((path.sample_baked(fposmod(at + 0.45, long), true) - path.sample_baked(fposmod(at - 0.15, long), true)) * Vector3(1, 0, 1)).normalized()
+	var out: Array = []
+	for e: Array in town.solids:
+		var size: Vector3 = e[1]
+		var d := here - (e[0] as Vector3)
+		if maxf(absf(d.x), absf(d.z)) > (size.x + size.z) * 0.5 + 1.5:
+			continue
+		var turn := Basis(Vector3.UP, -deg_to_rad(float(e[2])))
+		var p := turn * d
+		var v := turn * Vector3(way.z, 0, -way.x)
+		var from := -9.0
+		var to := 9.0
+		for i in [0, 2]:
+			var half := size[i] * 0.5 + 0.3
+			if absf(v[i]) < 0.0001:
+				if absf(p[i]) > half:
+					to = -9.0
+			else:
+				var a := (-half - p[i]) / v[i]
+				var b := (half - p[i]) / v[i]
+				from = maxf(from, minf(a, b))
+				to = minf(to, maxf(a, b))
+		if from < to and from < 1.0 and to > -1.0:
+			out.append([from, to])
+	return out
 
 
 ## The way past them all that is nearest to where he'd go. gaps: from where to

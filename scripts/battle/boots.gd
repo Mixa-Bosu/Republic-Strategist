@@ -42,9 +42,13 @@ var _home := {}                  # "l"/"r" -> where that boot would stand with h
 var _sunk := 0.0                 # how far his hips are let down for a boot that is far off
 var _sunk_v := 0.0
 var trails := FAR                ## as far as he lets one be left behind (SoiMan: less)
+var clears := 0.0                ## how high a boot goes at least on its way past the other (metres), in a clip that lets it skim the ground
 var brace := 0.0                 ## how far he bends his knees for what he is about to fire (metres)
 var sure := false                ## his clip's own feet stay where they are on the ground: one that goes on, even slowly, has left it
 var shove := Vector3.ZERO        ## how far what he fires pushes him off his middle, his boots staying where they are (metres, in the world)
+var _bears := ""                 # the boot he set off from, and how long he stays on it yet (seconds)
+var _bears_for := 0.0
+var _over_it := {}               # clip -> {"l"/"r": how far through it he is over that boot}
 static var _stands := {}         # clip -> {"l"/"r": where that foot is in it (the rig's space)}
 
 
@@ -82,6 +86,7 @@ class One:
 	var arc := 0.0
 	var time := STEP_TIME
 	var fresh := true
+	var clear := 0.0             # how far it is lifted to clear the ground
 
 
 func _init(of: Node3D) -> void:
@@ -160,6 +165,48 @@ func _stand(what: String) -> Dictionary:
 	return out
 
 
+## How far through a clip that walks or runs (0 to 1) he is over his left boot,
+## the other one in the air, and over his right one.
+func over(clip: String) -> Dictionary:
+	if _over_it.has(clip):
+		return _over_it[clip]
+	var out := {}
+	if rig._player.has_animation(clip) and not _leg.is_empty():
+		var length: float = rig._player.get_animation(clip).length
+		for s in _leg:
+			var best := INF
+			for i in 24:
+				var f: Transform3D = _stand("%s@%.4f" % [clip, length * i / 24.0]).get(s, Transform3D.IDENTITY)
+				var o: Transform3D = _stand("%s@%.4f" % [clip, length * i / 24.0]).get("r" if s == "l" else "l", Transform3D.IDENTITY)
+				# (on the ground, near his middle, and the other one up)
+				var cost := maxf(0.0, f.origin.y - (_leg[s] as One).rest_foot - 0.02) * 8.0 + Vector2(f.origin.x, f.origin.z).length() - minf(o.origin.y - (_leg[s] as One).rest_foot, 0.3)
+				if cost < best:
+					best = cost
+					out[s] = i / 24.0
+	_over_it[clip] = out
+	return out
+
+
+## Where in `clip` (seconds) he goes on out of another one, `u` of the way
+## through that (0 to 1): on the boot he is on. Out of one he stands in he sets off
+## (`way`) from the boot that is ahead, with the one that is behind.
+func goes_on(from: String, u: float, clip: String, way: Vector3, stood := true) -> float:
+	var next := over(clip)
+	if next.size() < 2:
+		return 0.0
+	var length: float = rig._player.get_animation(clip).length
+	if not stood:
+		return fposmod(u - float(over(from).get("l", 0.0)) + float(next.l), 1.0) * length
+	var l: One = _leg.l
+	var r: One = _leg.r
+	var on_left := (l.at - r.at).dot(way) >= 0.0
+	if l.step >= 0.0 or r.step >= 0.0:
+		on_left = l.step < r.step      # (one of them is on its way already)
+	_bears = "l" if on_left else "r"
+	_bears_for = 0.24
+	return float(next.l if on_left else next.r) * length
+
+
 ## He wasn't looked after for a while: what comes next has nothing to do with it.
 func forget() -> void:
 	_root = Vector3.INF
@@ -182,7 +229,10 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 	_going = 0.0 if far else lerpf(_going, Vector2(root.x - _root.x, root.z - _root.z).length() / dt, 1.0 - exp(-30.0 * dt))
 	var gone_by := Vector3.ZERO if far else (root - _root) * Vector3(1.0, 0.0, 1.0)
 	_root = root
-	on = move_toward(on, 1.0 if mine else 0.0, dt * 7.0)
+	# (a step he is in the middle of comes down first, where his clip wants that boot)
+	on = move_toward(on, 1.0 if mine or not far and maxf(_leg.l.step, _leg.r.step) >= 0.0 else 0.0, dt * 7.0)
+	if mine and not goes and not far and on < 0.5 and _lies_as(_leg.l) and _lies_as(_leg.r):
+		on = 1.0                       # (both boots are where that move left them: they stay there at once, and go on from it)
 	var world := sk.global_transform
 	var k := here.basis.get_scale().y
 	if _went and not goes:             # (he stops: a boot on its way after his clip sets out afresh, for where he'll stand)
@@ -190,6 +240,7 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 			(_leg[s] as One).step = -1.0
 	_went = goes
 	_comes = goes or (_comes and (_going > 0.25 or _leg.l.step >= 0.0 or _leg.r.step >= 0.0))
+	_bears_for = maxf(0.0, _bears_for - dt) if goes else 0.0
 	var ends := {}
 	if not goes and mine:
 		var next := here if goal == null else _toward(here, goal)
@@ -227,7 +278,7 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 		elif it.down:
 			it.held = it.low >= DOWN * k       # (standing, it is he who lifts it)
 		# (as fast as he is or faster: it swings past the other, however low)
-		var swings := goes and _going > (0.2 if sure else 1.0) and minf((fx.origin - it.clip).dot(gone_by), (tx - it.clip_toe).dot(gone_by)) > gone_by.length_squared() * (0.2 if sure else 0.75)
+		var swings: bool = goes and _going > (0.2 if sure else 1.0) and not (s == _bears and _bears_for > 0.0) and minf((fx.origin - it.clip).dot(gone_by), (tx - it.clip_toe).dot(gone_by)) > gone_by.length_squared() * (0.2 if sure else 0.75)
 		it.down = mine and it.step < 0.0 and not swings and (it.held or it.low < (UP if it.down else DOWN) * k)
 		var off0 := it.off
 		var turn0 := it.turn
@@ -257,7 +308,10 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 			it.off = (it.off + ov * dt) * e
 			var tv := it.turn_v + it.turn * w
 			it.turn = (it.turn + tv * dt) * e
-			it.lift *= e
+			if goes and goal != null:      # (round with his back to a wall it has a long way to go: up off the floor with it)
+				it.lift = lerpf(it.lift, maxf(0.0, -it.low) + minf(STEP_UP, it.off.length() * 0.3), 1.0 - exp(-24.0 * dt))
+			else:
+				it.lift *= e
 		it.off_v = (it.off - off0) / dt
 		it.turn_v = (it.turn - turn0) / dt
 		it.clip = fx.origin
@@ -269,6 +323,11 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 	if not goes and mine:
 		_shuffle(ends, k, goal != null)
 	_put(sk, world, dt, goes or _comes)
+
+
+## Is that boot where his clip has it, and on the ground?
+func _lies_as(it: One) -> bool:
+	return not it.fresh and it.step < 0.0 and it.low < DOWN and it.off.length() < 0.004 and absf(it.turn) < 0.01 and absf(it.lift) < 0.004
 
 
 ## Where his next step is for: his goal, or as far towards it as one goes.
@@ -384,6 +443,10 @@ func _stepping(it: One, dt: float, clip: Vector3, yaw: float, ground: float, k: 
 	var f := 1.0 - exp(-22.0 * dt) if end != null else 1.0
 	it.to += ((goes_to - it.to) * f).limit_length((1.15 - x) * 6.0 * k * dt if end != null else INF)
 	it.to_yaw = lerp_angle(it.to_yaw, points, f)
+	if clears > 0.0 and end != null:
+		# (it has turned out a longer one than it set off for: higher, not along the ground)
+		var way := Vector2(it.to.x - it.from.x, it.to.z - it.from.z).length() / k
+		it.arc = move_toward(it.arc, maxf(it.arc, STEP_UP * k * clampf(way / 0.4, 0.0, 1.0) * clampf(1.0 - it.from_h / (0.12 * k), 0.0, 1.0)), 0.7 * dt)
 	var x2 := x * x
 	var x3 := x2 * x
 	var p := it.from + (it.to - it.from) * (3.0 * x2 - 2.0 * x3)
@@ -416,7 +479,10 @@ func _put(sk: Skeleton3D, world: Transform3D, dt: float, goes: bool) -> void:
 	var short := 0.0
 	for s in _leg:
 		var it: One = _leg[s]
-		var shift := (it.off + Vector3.UP * it.lift) * w
+		if clears > 0.0 and dt > 0.0:
+			var by := smoothstep(0.8, 3.0, Vector2(it.v.x, it.v.z).length()) if goes and not it.down and it.step < 0.0 else 0.0
+			it.clear = move_toward(it.clear, clampf(clears - it.low, 0.0, clears * 2.0) * by, 1.2 * dt)
+		var shift := (it.off + Vector3.UP * maxf(it.lift, it.clear)) * w
 		var turn := it.turn * w
 		var fx := sk.get_bone_global_pose(it.foot)
 		var at := inv * (world * fx.origin + shift)
@@ -449,7 +515,12 @@ func _put(sk: Skeleton3D, world: Transform3D, dt: float, goes: bool) -> void:
 		sk.set_bone_pose_position(hips, px.affine_inverse() * (sk.get_bone_global_pose(hips).origin - axis * _sunk + push))
 	for s in want:
 		if want[s][2] or moved:
-			set_foot(sk, _leg[s], want[s][0], want[s][1], world, rig.global_transform)
+			_bend(sk, _leg[s], want[s][0], want[s][1], world)
+
+
+## One leg to its place. (VetDashMan.Footing bends it its own way.)
+func _bend(sk: Skeleton3D, it: One, to: Vector3, lies: Quaternion, world: Transform3D) -> void:
+	set_foot(sk, it, to, lies, world, rig.global_transform)
 
 
 ## One leg to its place: the knee stays on the side it is on.

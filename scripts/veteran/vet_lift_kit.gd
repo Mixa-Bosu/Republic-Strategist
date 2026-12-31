@@ -166,8 +166,9 @@ static func car(up: Node3D) -> Dictionary:
 	VetKit.box(still, Vector3(1.5, 0.018, 0.125), Vector3(0, 2.142, z), dark)
 	VetKit.box(still, Vector3(1.5, 0.012, 0.22), Vector3(0, 0.004, z - 0.02), trim)
 	VetKit.box(still, Vector3(0.52, 0.2, 0.03), Vector3(0, 2.345, z + 0.062), VetKit.worn(Color("101113"), 0.5, 0.3, 0.3))
-	out.number = VetKit.words(up, "2", Vector3(0, 2.345, z + 0.081), 0, 0.0021, Color("ffb347"), 64, 1.5)
-	out.arrow = VetKit.words(up, "", Vector3(-0.17, 2.345, z + 0.081), 0, 0.0011, Color("ffb347"), 64, 1.2)
+	out.number = DotBoard.make(Vector2(0.48, 0.16), Vector2i(33, 11))
+	up.add_child(out.number)
+	out.number.position = Vector3(0, 2.345, z + 0.0785)
 	var pn := Vector3(0.99, 1.32, z + 0.056)
 	VetKit.box(still, Vector3(0.3, 0.84, 0.02), pn, trim)
 	out.buttons = []
@@ -199,11 +200,21 @@ static func car(up: Node3D) -> Dictionary:
 		for i in 8:
 			VetKit.box(still, Vector3(0.24, 0.02, 0.018), Vector3(g.x, LH - 0.03, g.z - 0.26 + i * 0.075), trim, Vector3(28, 0, 0))
 	# The emergency lamp: a dome in a cage by the door.
-	VetKit.box(still, Vector3(0.22, 0.05, 0.1), Vector3(-0.78, 2.42, z + 0.08), dark)
-	out.dome = VetKit.ball(up, Vector3(-0.78, 2.33, z + 0.10), 0.075, VetKit.worn(Color("5a1a12"), 0.4, 0.4, 0.25, 0.0, 0.0), 18)
+	var bulb := Vector3(-0.78, 2.33, z + 0.158)
+	VetKit.box(still, Vector3(0.23, 0.04, 0.215), Vector3(bulb.x, 2.437, z + 0.155), dark)
+	VetKit.box(still, Vector3(0.16, 0.13, 0.02), Vector3(bulb.x, 2.36, z + 0.058), dark)
+	VetKit.lathe(still, [[0.0, 2.386], [0.074, 2.386], [0.094, 2.394], [0.094, 2.418]], dark, Vector3(bulb.x, 0, bulb.z), 32)
+	out.dome = VetKit.ball(up, bulb, 0.072, VetKit.worn(Color("5a1a12"), 0.4, 0.4, 0.25, 0.0, 0.0), 18)
 	(out.dome as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for a in 4:
-		VetKit.rod(still, Vector3(-0.78 + cos(a * PI / 2) * 0.088, 2.42, z + 0.10 + sin(a * PI / 2) * 0.088), Vector3(-0.78 + cos(a * PI / 2) * 0.05, 2.24, z + 0.10 + sin(a * PI / 2) * 0.05), 0.0035, dark)
+	# (its wires go round the glass and meet in a ring under it)
+	var wire := func(turn: float, down: float) -> Vector3:
+		return bulb + Vector3(cos(turn) * sin(down), cos(down), sin(turn) * sin(down)) * 0.088
+	for a in 6:
+		for k in 7:
+			VetKit.rod(still, wire.call(a * PI / 3, deg_to_rad(48.0 + k * 17.0)), wire.call(a * PI / 3, deg_to_rad(65.0 + k * 17.0)), 0.0034, dark)
+	for down in [97.0, 167.0]:
+		for a in 24:
+			VetKit.rod(still, wire.call(a * TAU / 24, deg_to_rad(down)), wire.call((a + 1) * TAU / 24, deg_to_rad(down)), 0.0034, dark)
 	# Behind the doors: a bare wall, near enough to touch.
 	var stone := VetKit.worn(Color("6a6660"), 2.4, 1.0, 0.95, 0.0, 0.0)
 	VetKit.box(still, Vector3(1.9, 3.2, 0.1), Vector3(0, 1.2, z - 0.33), stone)
@@ -219,12 +230,22 @@ static func car(up: Node3D) -> Dictionary:
 	# The doors, and the plate everybody's boots have been against.
 	out.doors = []
 	var kick := VetKit.worn(Color("7a7f84"), 1.6, 0.8, 0.42, 0.6, 0.2)
+	var leaf := VetKit.worn(Color("44566a"), 1.3, 1.0, 0.42, 0.35, 0.25)
+	var edge := VetKit.worn(Color("56697c"), 0.9, 0.9, 0.36, 0.45, 0.2)
+	var seal := VetKit.worn(Color("1b2021"), 0.8, 0.5, 0.6, 0.2, 0.0)
 	for s in [-1.0, 1.0]:
 		var d := Node3D.new()
 		d.name = "Door"
 		up.add_child(d)
 		# (the frame that goes with them isn't here: it would lie over the lamp, the notice and the buttons)
-		VetProps.put(d, "lift_door_l" if s < 0.0 else "lift_door_r", Vector3(s * 0.3765, 0.0, z - 0.018), 0.0, 0.938)
+		VetKit.box(d, Vector3(0.747, 2.130, 0.044), Vector3(s * 0.3765, 1.070, z - 0.018), leaf)
+		VetKit.box(d, Vector3(0.012, 2.130, 0.050), Vector3(s * 0.009, 1.070, z - 0.018), seal)
+		_eight(d, Vector3(s * 0.385, 1.20, z + 0.006), Vector2(0.60, 1.62), 0.115, 0.016, 0.008, seal)
+		_eight(d, Vector3(s * 0.385, 1.20, z + 0.007), Vector2(0.566, 1.586), 0.108, 0.030, 0.012, edge)
+		_eight(d, Vector3(s * 0.385, 1.20, z + 0.006), Vector2(0.500, 1.520), 0.094, 0.010, 0.008, seal)
+		for i in 3:
+			VetKit.box(d, Vector3(0.478, 0.012, 0.012), Vector3(s * 0.385, 1.20 + (i - 1) * 0.036, z + 0.006), edge)
+			VetKit.box(d, Vector3(0.478, 0.006, 0.006), Vector3(s * 0.385, 1.191 + (i - 1) * 0.036, z + 0.005), seal)
 		VetKit.box(d, Vector3(0.70, 0.245, 0.008), Vector3(s * 0.372, 0.158, z + 0.010), kick)
 		VetKit.weld(d)
 		out.doors.append(d)
@@ -255,6 +276,18 @@ static func car(up: Node3D) -> Dictionary:
 
 
 const RAIL := 1.175
+
+
+## A frame with its corners cut off: as big as `size`, `wide` across, its middle at `at`.
+static func _eight(up: Node3D, at: Vector3, size: Vector2, cut: float, wide: float, thick: float, mat: Material) -> void:
+	var a := size.x / 2 - wide / 2
+	var b := size.y / 2 - wide / 2
+	var slant := (cut - wide * 0.293) * sqrt(2.0) + wide * 0.42
+	for s in [-1.0, 1.0]:
+		VetKit.box(up, Vector3(size.x - cut * 2.0 + wide * 0.41, wide, thick), at + Vector3(0, s * b, 0), mat)
+		VetKit.box(up, Vector3(wide, size.y - cut * 2.0 + wide * 0.41, thick), at + Vector3(s * a, 0, 0), mat)
+		for t in [-1.0, 1.0]:
+			VetKit.box(up, Vector3(slant, wide, thick * 0.98), at + Vector3(s * (size.x / 2 - cut / 2 - wide * 0.354), t * (size.y / 2 - cut / 2 - wide * 0.354), 0), mat, Vector3(0, 0, -45.0 * s * t))
 
 
 static func _quad(up: Node3D, w: float, h: float, at: Vector3, mat: Material) -> MeshInstance3D:
@@ -513,10 +546,12 @@ class Pack extends RefCounted:
 					loose[i] = (loose[i] as Vector3).lerp(here * (p - off), tuck)
 			if worn != null and drape > 0.0:
 				var chest := worn.moved("chest")
+				# (it comes out of the pack wherever that is just now)
+				var from := a - chest * Vector3(HANGS[0].x * side, HANGS[0].y, HANGS[0].z)
 				for i in TUBE_N:
 					var p: Vector3 = HANGS[i]
 					p.x *= side
-					loose[i] = (loose[i] as Vector3).lerp(chest * p + sw * (float(i) / TUBE_N) * 0.6, drape)
+					loose[i] = (loose[i] as Vector3).lerp(chest * p + from * maxf(0.0, 1.0 - i / 3.0) + sw * (float(i) / TUBE_N) * 0.6, drape)
 			var h: float = held_w.get(s, 0.0)
 			if h > 0.0 and held.has(s) and (held[s] as Callable).is_valid():
 				var e: Array = (held[s] as Callable).call()

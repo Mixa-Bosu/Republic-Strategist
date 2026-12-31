@@ -59,6 +59,7 @@ const MADE := {
 	"rubble": {"skin": "solid", "whole": 1.0, "bit": Vector3(0.6, 0.6, 0.6), "left": 0.75, "dust": [Color("a09a90"), 1.0]},
 	"scrap": {"skin": "", "whole": 1.0, "bit": Vector3(0.6, 0.6, 0.6), "left": 0.8, "dust": [Color("4a443c"), 0.8]},
 	"tarp_low": {"skin": "sheet", "whole": 0.0, "bit": Vector3(0.6, 0.55, 0.55), "left": 0.85, "dust": [Color("6d6047"), 0.8]},
+	"sofa": {"skin": "sheet", "whole": 0.7, "bit": Vector3(0.62, 0.55, 0.55), "left": 0.9, "dust": [Color("8a8172"), 0.8]},
 	"wall_low": SLAB, "slab": SLAB, "road": SLAB, "stump": LOG, "log": LOG, "low_ice": SNOW, "snow_low": SNOW,
 	"low_ledge": ROCK, "low_grey": ROCK, "low_cream": ROCK, "low_mossy": ROCK, "low_orange": ROCK, "rock": ROCK,
 }
@@ -1078,7 +1079,7 @@ func go(blast: Vector3, men: PackedVector3Array, tiles := PackedVector3Array()) 
 	for b in _bits:
 		var body := RigidBody3D.new()
 		body.collision_layer = BIT
-		body.collision_mask = BIT | Solid.LAYER | Solid.FLOOR
+		body.collision_mask = BIT | Solid.LAYER | Solid.FLOOR | DroidWreck.HOLDS
 		body.linear_damp = 0.05
 		body.angular_damp = 1.0
 		var pm := PhysicsMaterial.new()
