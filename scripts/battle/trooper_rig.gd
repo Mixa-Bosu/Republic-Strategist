@@ -183,6 +183,7 @@ var gun_away := false                              # it's somewhere else: his ha
 var left_full := false                             # something else is under his left arm: his rifle hangs from the other hand (HelmetArm)
 var both_hands := false                            # somebody else keeps his arms round it, whatever his clip
 var slung := 0.0
+var slung_up := 0.0         ## how much higher than most it lies on his back (metres)
 const BENDS := 1.0                                 # metres his meshes may be off where he'd stand up straight
 const SLUNG_AT := Vector3(-0.05, -0.15, -0.12)     # the grip, from his right shoulder: out, down, back
 const SLUNG_WAY := Vector3(0.1, -1.0, 0.04)        # where the barrel points: it hangs, however he bends
@@ -2698,6 +2699,7 @@ func _across_at() -> Transform3D:
 	var k := size()
 	var mid := c.origin + c.basis * _shoulders()
 	var at := ACROSS_AT + (ACROSS_Z6 if gun == "z6" else (ACROSS_LONG if gun != "" else Vector3.ZERO))
+	at.y += slung_up
 	var way := ACROSS_WAY
 	if not _tube_out():
 		# (nothing else on his back: it lies along it, its muzzle in at his hip)

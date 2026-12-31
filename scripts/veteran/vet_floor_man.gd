@@ -78,8 +78,9 @@ class Watch extends SkeletonModifier3D:
 
 
 ## Give a hand something to do. how: -> [point, fingers, palm, grip, elbow].
-func reach(s: String, how: Callable, secs := 0.35) -> void:
-	var o := {"how": how, "w": 0.0, "to": 1.0, "secs": maxf(secs, 0.02), "mix": 1.0}
+## arc: how far out of the straight line it goes on the way there (his own space).
+func reach(s: String, how: Callable, secs := 0.35, arc := Vector3.ZERO) -> void:
+	var o := {"how": how, "w": 0.0, "to": 1.0, "secs": maxf(secs, 0.02), "mix": 1.0, "arc": arc}
 	if _own.has(s) and _own[s].has("now"):
 		# (from what it was doing, not by way of nothing)
 		o.w = float(_own[s].w)
@@ -316,6 +317,7 @@ func _arms(dt: float) -> void:
 			if float(o.mix) < 1.0:
 				o.mix = minf(1.0, float(o.mix) + dt / float(o.secs))
 				h = _between(_out(o.from), h, TrooperRig.ease(float(o.mix)))
+				h[0] += rig.global_basis.orthonormalized() * ((o.arc as Vector3) * sin(TrooperRig.ease(float(o.mix)) * PI))
 			o.now = _in(h)
 			if idle_w > 0.0 and w < 1.0:
 				h = _between(_idle_hand(s), h, w)

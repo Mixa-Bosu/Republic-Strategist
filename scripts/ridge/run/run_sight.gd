@@ -64,7 +64,14 @@ func _left() -> void:
 		draw_rect(r.grow(1.5), dark)
 		draw_rect(r, Color(UITheme.LINE, 0.9 * _count))
 	for i in bombs:
-		var o := at - Vector2(52 - i * 18, 38)
-		draw_circle(o, 7.6, dark)
-		draw_circle(o, 6.0, Color(UITheme.TEXT, 0.9 * _count))
-		draw_circle(o, 2.0, Color(UITheme.ACCENT, _count))
+		_tube(at - Vector2(51 - i * 13, 38), dark)
+
+
+## A detonator on its end: the cap with its switch, two clamps, the ribs.
+func _tube(o: Vector2, dark: Color) -> void:
+	var white := Color(UITheme.TEXT, 0.9 * _count)
+	draw_rect(Rect2(o + Vector2(-5.0, -11.5), Vector2(10.0, 22.0)), dark)
+	draw_rect(Rect2(o + Vector2(-1.5, -10.5), Vector2(3.0, 2.5)), Color(UITheme.ACCENT, _count))
+	draw_rect(Rect2(o + Vector2(-3.5, -8.0), Vector2(7.0, 17.0)), white)
+	for y: float in [-5.5, 2.0, 4.5, 7.0]:
+		draw_rect(Rect2(o + Vector2(-3.5, y), Vector2(7.0, 1.0)), Color(0, 0.02, 0.05, 0.75 * _count))

@@ -20,6 +20,9 @@ var gives_w := 0.0
 var _says := ""                  # what your left hand is showing (SIGNS)
 var _says_t := 0.0
 var _says_w := 0.0
+var throws := -1.0               ## seconds into throwing a canister (THROW), or -1
+var _throws_w := 0.0
+var _tube: RunTube
 
 
 static func on(up: Node3D) -> RunHands:
@@ -79,7 +82,7 @@ func _pose() -> void:
 	else:
 		_empty()
 	_left_hand()
-	if not visible or key == "" and not bare and _says_w <= 0.0 and gives_w <= 0.0:
+	if not visible or key == "" and not bare and _says_w <= 0.0 and gives_w <= 0.0 and _throws_w <= 0.0:
 		return
 	for side: String in ["l", "r"]:
 		var b := _rig.bone_basis(side + "_hand").orthonormalized()
@@ -134,6 +137,8 @@ func _tipped(x: Transform3D) -> Transform3D:
 ## Nothing in his hands any more, also where one sees them without a rifle.
 func clear() -> void:
 	super()
+	throws = -1.0
+	_throws_w = 0.0
 	for k: String in _guns:
 		(_guns[k].node as Node3D).visible = false
 	key = ""
@@ -291,7 +296,7 @@ func telling() -> bool:
 func _told(delta: float) -> void:
 	if _says == "":
 		return
-	if _load >= 0.0 or near > 0.35 or gives_w > 0.0 or carry > 0.6:
+	if _load >= 0.0 or near > 0.35 or gives_w > 0.0 or carry > 0.6 or throws >= 0.0:
 		_says_t = maxf(_says_t, TELLS - BACK)
 	_says_t += delta
 	_says_w = smoothstep(0.0, LEAVES, _says_t) * (1.0 - smoothstep(TELLS - BACK, TELLS, _says_t))
@@ -306,6 +311,9 @@ func _loads(delta: float) -> Array:
 	if _says_w > 0.0:
 		off[0] += Vector3(0.012, -0.014, 0.012) * _says_w
 		off[1] += Vector3(-4.0, 3.0, -5.0) * _says_w
+	if _throws_w > 0.0:
+		off[0] += Vector3(0.030, -0.040, 0.030) * _throws_w
+		off[1] += Vector3(-9.0, 8.0, -9.0) * _throws_w
 	return off
 
 
@@ -321,9 +329,114 @@ func _sign_at(t: float) -> Array:
 	return [(a[1] as Vector3).lerp(b[1], k), _lying(a[2], a[3]).slerp(_lying(b[2], b[3]), k)]
 
 
-## A hand for somebody, or a sign: over wherever it was.
+## A canister off the back of his belt, his thumb on the switch, over his
+## shoulder and away: when, where the palm is before your eyes, the way its
+## fingers go and the way it looks, how far each finger is shut (the thumb
+## first). GRABS, PRIMES, READY (it stays there while the key is down), GONE, DONE.
+const GRABS := 0.22
+const PRIMES := 0.60
+const READY := 0.80
+const GONE := 0.915
+const DONE := 1.34
+const THROW := [
+	[0.0, Vector3(-0.170, -0.300, -0.360), Vector3(0.10, -0.30, -0.95), Vector3(0.90, 0.40, 0.0), [0.1, 0.2, 0.2, 0.2, 0.2]],
+	[GRABS, Vector3(-0.330, -0.560, 0.020), Vector3(0.10, -0.86, -0.50), Vector3(0.96, 0.20, -0.15), [0.2, 0.75, 0.78, 0.80, 0.82]],
+	[0.46, Vector3(-0.118, -0.130, -0.385), Vector3(0.50, 0.38, -0.78), Vector3(0.84, -0.38, 0.36), [0.0, 0.75, 0.78, 0.80, 0.82]],
+	[PRIMES, Vector3(-0.115, -0.134, -0.380), Vector3(0.50, 0.40, -0.77), Vector3(0.84, -0.38, 0.36), [0.55, 0.75, 0.78, 0.80, 0.82]],
+	[READY, Vector3(-0.252, 0.040, -0.268), Vector3(0.05, 0.80, 0.60), Vector3(0.45, 0.52, -0.72), [0.45, 0.75, 0.78, 0.80, 0.82]],
+	[GONE, Vector3(-0.070, 0.070, -0.600), Vector3(0.10, 0.62, -0.78), Vector3(0.10, -0.78, -0.62), [0.20, 0.42, 0.40, 0.42, 0.46]],
+	[1.08, Vector3(0.030, -0.300, -0.540), Vector3(0.36, -0.52, -0.77), Vector3(-0.20, -0.85, 0.48), [0.05, 0.10, 0.10, 0.12, 0.16]],
+	[DONE, Vector3(-0.040, -0.420, -0.400), Vector3(0.30, -0.30, -0.90), Vector3(0.40, 0.60, 0.0), [0.1, 0.2, 0.2, 0.2, 0.2]],
+]
+const STILL := [2, 3, 4]         # ... in which of them it comes to rest
+## The canister in his fist, as his palm sees it: towards his thumb, out of it, along his fingers.
+const FIST := Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, -0.643, -0.766), Vector3(0, 0.766, -0.643)), Vector3(-0.026, 0.0245, 0.030))
+## His fingers round it, bone by bone, the same way; his thumb over the cap, and on the switch.
+const ROUND_IT := {
+	"index": [Vector3(0.0, 0.806, 0.592), Vector3(0.0, 0.967, -0.252), Vector3(0.0, 0.547, -0.837)],
+	"mid": [Vector3(0.0, 0.806, 0.592), Vector3(0.0, 0.967, -0.252), Vector3(0.0, 0.50, -0.866)],
+	"ring": [Vector3(0.0, 0.815, 0.58), Vector3(0.0, 0.96, -0.28), Vector3(0.0, 0.45, -0.893)],
+	"pinky": [Vector3(0.0, 0.83, 0.56), Vector3(0.0, 0.94, -0.34), Vector3(0.0, 0.40, -0.917)],
+	"thumb": [Vector3(0.913, 0.331, 0.238), Vector3(0.461, 0.387, 0.799), Vector3(-0.146, 0.765, 0.627)],
+}
+const PRESSES := [Vector3(0.700, 0.626, 0.343), Vector3(0.222, 0.447, 0.867), Vector3(-0.399, 0.696, 0.597)]
+
+
+## His fingers on the canister: shut round it by `g`, his thumb down by `k`.
+func _holds_tube(palm: Basis, g: float, k: float) -> void:
+	for way: String in ["over", "on"]:
+		if not _flat.has(way):
+			var ways := ROUND_IT.duplicate()
+			if way == "on":
+				ways.thumb = PRESSES
+			_flat[way] = PenHand.turns(_rig, "l", ways, palm)
+	var sk := _rig.skeleton()
+	for i: int in _flat.over:
+		var q: Quaternion = (_flat.over[i] as Quaternion).slerp(_flat.on[i], k)
+		sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i).slerp(q, g))
+
+
+## Where the throw has his hand at that moment: [palm, how it lies, how far each finger is shut].
+func _throw_at(t: float) -> Array:
+	var i := 0
+	while i < THROW.size() - 2 and t >= float(THROW[i + 1][0]):
+		i += 1
+	var a: Array = THROW[i]
+	var b: Array = THROW[i + 1]
+	var long := float(b[0]) - float(a[0])
+	var k := clampf((t - float(a[0])) / long, 0.0, 1.0)
+	var pre: Array = THROW[maxi(i - 1, 0)] if not i in STILL else a
+	var post: Array = THROW[mini(i + 2, THROW.size() - 1)] if not i + 1 in STILL else b
+	var from := Vector3.ZERO
+	var to := Vector3.ZERO
+	if not is_same(pre, a):
+		from = ((b[1] as Vector3) - (pre[1] as Vector3)) / (float(b[0]) - float(pre[0])) * long
+	if not is_same(post, b):
+		to = ((post[1] as Vector3) - (a[1] as Vector3)) / (float(post[0]) - float(a[0])) * long
+	var k2 := k * k
+	var k3 := k2 * k
+	var at := (a[1] as Vector3) * (2.0 * k3 - 3.0 * k2 + 1.0) + from * (k3 - 2.0 * k2 + k) + (b[1] as Vector3) * (3.0 * k2 - 2.0 * k3) + to * (k3 - k2)
+	# (it turns with the way it goes: slow where it stops)
+	var u := k
+	if i in STILL and i + 1 in STILL:
+		u = smoothstep(0.0, 1.0, k)
+	elif i in STILL:
+		u = k * k * (1.6 - 0.6 * k)
+	elif i + 1 in STILL:
+		u = 1.0 - (1.0 - k) * (1.0 - k) * (1.6 - 0.6 * (1.0 - k))
+	var curls := []
+	for f in 5:
+		curls.append(lerpf(float(a[4][f]), float(b[4][f]), smoothstep(0.0, 1.0, k)))
+	return [at, _lying(a[2], a[3]).slerp(_lying(b[2], b[3]), u), curls]
+
+
+func _threw(delta: float) -> void:
+	if throws < 0.0:
+		_throws_w = move_toward(_throws_w, 0.0, delta / 0.15)
+	else:
+		_throws_w = smoothstep(0.0, 0.16, throws) * (1.0 - smoothstep(1.06, DONE, throws))
+	var has := throws >= GRABS and throws < GONE
+	if has and _tube == null:
+		_tube = RunTube.make(self)
+		_shows(_tube)
+	if _tube != null:
+		_tube.visible = has
+		_tube.lit(throws >= PRIMES - 0.03)
+		_tube.pressed(smoothstep(PRIMES - 0.07, PRIMES - 0.02, throws))
+
+
+## Where the canister leaves his hand, and how it lies there (in the world).
+func leaves() -> Transform3D:
+	return _in_fist(global_transform.orthonormalized() * Transform3D(Basis(_throw_at(GONE)[1] as Quaternion), _throw_at(GONE)[0]))
+
+
+func _in_fist(palm: Transform3D) -> Transform3D:
+	return palm * FIST
+
+
+## A hand for somebody, a throw, or a sign: over wherever it was.
 func _left_hand() -> void:
-	if not visible or gives_w <= 0.0 and _says_w <= 0.0:
+	if not visible or gives_w <= 0.0 and _says_w <= 0.0 and _throws_w <= 0.0:
 		return
 	var me := global_transform
 	var in_rig := _rig.global_basis.orthonormalized().inverse()
@@ -332,19 +445,24 @@ func _left_hand() -> void:
 	var b := Basis.IDENTITY
 	var w := gives_w
 	var curls := []
+	var from := SHOULDER
 	if gives_w > 0.0:
 		at = gives[0]
 		b = Basis(_lying(gives[1], gives[2]))
 		for i in 5:
 			curls.append(float(gives[3]) * (0.55 if i == 0 else 1.0))
 	else:
-		var e := _sign_at(_says_t)
+		var throwing := _throws_w > 0.0
+		var e := _throw_at(maxf(throws, 0.0)) if throwing else _sign_at(_says_t)
 		at = me * (e[0] as Vector3)
 		b = me.basis.orthonormalized() * Basis(e[1] as Quaternion)
-		w = _says_w
-		curls = SIGNS[_says].curl
+		w = _throws_w if throwing else _says_w
+		curls = e[2] if throwing else SIGNS[_says].curl
+		from = Vector3(-0.21, -0.30, -0.12) if throwing else SIGNS[_says].get("from", SHOULDER)
+		if throwing and _tube != null:
+			_tube.global_transform = _in_fist(Transform3D(b, at))
 	# (his shoulder goes along, or his arm would be too short)
-	var root: Vector3 = SHOULDER if gives_w > 0.0 else SIGNS[_says].get("from", SHOULDER)
+	var root := from
 	var off := me.affine_inverse() * at - root
 	root += off.normalized() * maxf(0.0, off.length() - 0.50)
 	var arm: int = _rig._bone["l_upper"]
@@ -354,6 +472,10 @@ func _left_hand() -> void:
 	if w > 0.4:
 		for i in 5:
 			_rig.curl_finger("l", i, lerpf(0.35, float(curls[i]), smoothstep(0.4, 0.9, w)))
+	if gives_w <= 0.0 and throws >= 0.0:
+		var g := smoothstep(GRABS - 0.06, GRABS, throws) * (1.0 - smoothstep(GONE - 0.015, GONE + 0.05, throws))
+		if g > 0.0:
+			_holds_tube(sk.global_basis.orthonormalized().inverse() * b, g, smoothstep(PRIMES - 0.12, PRIMES - 0.03, throws))
 	var hand := _rig.bone_pos("l_hand")
 	var up := (_rig.bone_pos("l_fore") - hand).normalized()
 	var flat := _rig.bone_basis("l_hand").z.normalized()
@@ -666,7 +788,8 @@ static func _issued(g: Dictionary) -> void:
 
 func tick(delta: float) -> void:
 	_told(delta)
-	if bare or key == "" and (_says_w > 0.0 or gives_w > 0.0):
+	_threw(delta)
+	if bare or key == "" and (_says_w > 0.0 or gives_w > 0.0 or _throws_w > 0.0):
 		visible = true
 		_rig.process_mode = Node.PROCESS_MODE_INHERIT
 		_falls(delta)

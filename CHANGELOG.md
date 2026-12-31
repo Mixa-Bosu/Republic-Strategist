@@ -2,6 +2,13 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.265.2 (Dec 31): The canister on the back of the belt
+On the way to command, the thermal detonator is the white canister that every clone has on the back of his belt.
+- In the dugout the sergeant takes the last two out of their box, one after the other, and holds them out. Rook takes them, reaches behind him and clips them into two clamps on the back of his belt. His rifle hangs a little higher, so that they can be seen. The box stands where the sergeant can reach it, and he can with a cut leg too.
+- To throw one, Rook takes it off his belt, turns the cap towards him and presses the switch with his thumb: its lamp lights. Hold the key and he keeps it back by his shoulder; let go and he throws. If something else needs his hands before it's gone, it stays with him.
+- In the air it turns end over end. It comes off walls, falls on its side and rolls out, and it lies with the slope of the ground.
+- The two in the corner of the picture are drawn as canisters as well.
+
 ## v0.265.1 (Dec 31): Two pillars on the landing
 - In the fight on the landing, two squares stopped men and bolts though nothing stood there. Now a pillar stands on the one by door 4003, and another across from it by the windows, cut low like the rest of that side.
 

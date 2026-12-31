@@ -507,7 +507,7 @@ func _guns(h: Dictionary, dt: float) -> void:
 	if rifle == "":
 		return
 	var g: Dictionary = PlayerRange.GUNS[rifle]
-	if _fresh(h, "load") and left < int(g.load) and not hands.busy():
+	if _fresh(h, "load") and left < int(g.load) and not hands.busy() and _throw < 0.0:
 		_reload()
 	if not _fire or _throw >= 0.0 or not hands.ready_to_fire() or walk.held:
 		return
@@ -597,31 +597,49 @@ func _shoot(g: Dictionary) -> void:
 
 # ---------------------------------------------------------------- detonators
 
+## Off his belt, primed, and away. While the key is down he keeps it by his ear.
 func _throws(h: Dictionary, dt: float) -> void:
 	if _throw < 0.0:
-		if _fresh(h, "throw") and bombs > 0 and not hands.busy() and not walk.held:
+		if _fresh(h, "throw") and bombs > 0 and not hands.busy() and not hands.away and not walk.held:
 			_throw = 0.0
-			hands.away = true
-			Sfx.play("grenade_arm", -6.0)
+			Sfx.play("armour_move", -16.0, 0.1, 1.1)
+		return
+	if _throw < RunHands.GONE and (walk.held or hands.away):
+		_throw = -1.0               # (it stays with him)
 		return
 	var was := _throw
 	_throw += dt
-	if was < 0.42 and _throw >= 0.42:
-		bombs -= 1
-		var e := walk.eye()
-		var way := (-e.basis.z + Vector3.UP * 0.22).normalized()
-		var from := e.origin - e.basis.x * 0.22 + way * 0.35
-		if not place.sees(e.origin, from):
-			from = e.origin
-		var b := RunBomb.thrown(place, from, way * 12.0 + walk.vel * 0.6)
-		b.off.connect(_blast)
-		bombs_.append(b)
-		b.tree_exiting.connect(func() -> void: bombs_.erase(b))
-		_punch_v += Vector2(0.5, -0.9)
+	if was < RunHands.READY and _throw >= RunHands.READY and bool(h.get("throw", false)):
+		_throw = RunHands.READY - 0.0001
+	if _went_by(was, RunHands.GRABS):
+		Sfx.play("ui_click", -15.0, 0.06, 0.55)
+	if _went_by(was, RunHands.PRIMES - 0.03):
+		Sfx.play("grenade_arm", -6.0)
+	if _went_by(was, RunHands.READY):
+		_punch_v += Vector2(-0.25, 0.45)
 		Voice.grunt("rook", "heave", {"db": -9.0})
-	if _throw >= 0.75:
+	if _went_by(was, RunHands.GONE):
+		_lets_go()
+	if _throw >= RunHands.DONE:
 		_throw = -1.0
-		hands.away = false
+
+
+func _went_by(was: float, t: float) -> bool:
+	return was < t and _throw >= t
+
+
+func _lets_go() -> void:
+	bombs -= 1
+	var e := walk.eye()
+	var way := (-e.basis.z + Vector3.UP * 0.22).normalized()
+	var x := hands.leaves()
+	if not place.sees(e.origin, x.origin + way * 0.10):
+		x.origin = e.origin
+	var b := RunBomb.thrown(place, x, way * 12.0 + walk.vel * 0.6)
+	b.off.connect(_blast)
+	bombs_.append(b)
+	b.tree_exiting.connect(func() -> void: bombs_.erase(b))
+	_punch_v += Vector2(0.5, -0.9)
 
 
 ## big: 1 a detonator, 1.5 one of the engineers' charges.
@@ -878,6 +896,7 @@ func _falls(way: Vector3) -> void:
 	hud.prompt()
 	hands.let_be()
 	hands.away = true
+	_throw = -1.0
 	Sfx.play("body_fall", -4.0, 0.05)
 	if quick:
 		_reset()
@@ -972,10 +991,11 @@ func _view(dt: float) -> void:
 	var run := clampf((walk.going - 3.2) / 1.6, 0.0, 1.0) if walk.fast > 1.2 else 0.0
 	fists.tick(dt)
 	defuse.tick(dt, e)
-	if rifle != "" or hands.visible or hands.bare:
+	hands.throws = _throw
+	if rifle != "" or hands.visible or hands.bare or _throw >= 0.0:
 		# (you lean out first, then the rifle comes up)
 		var out := absf(walk._lean_to) < 0.1 or absf(walk.lean) > absf(walk._lean_to) * 0.55
-		hands.near = lerpf(hands.near, (1.0 if out else 0.3) if walk.aims and hands.ready_to_fire() else 0.0, 1.0 - exp(-14.0 * dt))
+		hands.near = lerpf(hands.near, (1.0 if out else 0.3) if walk.aims and hands.ready_to_fire() and _throw < 0.0 else 0.0, 1.0 - exp(-14.0 * dt))
 		hands.lean = walk.lean
 		hands.carry = lerpf(hands.carry, run, 1.0 - exp(-9.0 * dt))
 		hands.step = Vector2(walk._bob, walk._stride)

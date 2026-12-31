@@ -185,35 +185,21 @@ static func scrawl() -> Array[PackedVector2Array]:
 	return out
 
 
-## A detonator, asleep: its lamp is out.
-static func detonator(up: Node3D) -> Node3D:
-	var b := RunBomb.new()
-	b._build()
-	b._lamp.material_override = Models.mat(Color("3a1512"), 0.2, 0.35)
-	b.set_process(false)
-	up.add_child(b)
-	# (the clip it hangs on a belt by)
-	var c := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.020, 0.050, 0.006)
-	c.mesh = box
-	c.position = Vector3(0, 0.022, -RunBomb.R - 0.001)
-	c.material_override = Models.mat(Color("2b2f35"), 0.6, 0.45)
-	b.add_child(c)
-	return b
+const CASE := Vector3(0.300, 0.105, 0.430)   ## the box they come in: three rows of five
+const PITCH := 0.0535
+const ROW := 0.1365
+const LEFT := {"l": Vector2(1, 2), "r": Vector2(2, 2)}      ## the two that are left: which of the five, which row
 
-
-const CASE := Vector3(0.300, 0.105, 0.430)   ## the box they come in: three and two in it
-const CELL := 0.139
-
-## An open box of detonators on two crates, `at` the middle of their foot, its
+## An open box of detonators on three crates, `at` the middle of their foot, its
 ## long side along z. There are two left in it: "l" and "r" in what comes back,
-## as somebody has them who stands at -x of it.
+## by the hand of his that gets it.
 static func case_of_two(p: LivePlace, at: Vector3) -> Dictionary:
-	VetProps.put(p, "crate_long", at + Vector3(0.0, 0, 0.02), 91.0, 0.86)
-	var y: float = VetProps.tops_of("crate_long")[0] * 0.86
+	VetProps.put(p, "crate_long", at + Vector3(0.0, 0, 0.0), 91.0, 0.80)
+	var y: float = VetProps.tops_of("crate_long")[0] * 0.80
 	VetProps.put(p, "crate_wood", at + Vector3(0.01, y, 0), 86.0, 1.0)
 	y += VetProps.tops_of("crate_wood")[0]
+	VetProps.put(p, "crate_wood", at + Vector3(0.0, y, 0.01), 92.0, 0.86)
+	y += VetProps.tops_of("crate_wood")[0] * 0.86
 	var n := Node3D.new()
 	n.name = "Case"
 	p.add_child(n)
@@ -222,12 +208,15 @@ static func case_of_two(p: LivePlace, at: Vector3) -> Dictionary:
 	var bare := LiveSet.worn(Color("6d5a45"), 0.6, 1.0, 0.95, 0.0, 0.0, true)
 	var steel := LiveSet.worn(Color("4a4c4c"), 0.5, 0.6, 0.45, 0.7, 0.0, true)
 	var half := CASE * 0.5
-	p.box(Vector3(0.006, 0.058, CASE.z - 0.024), Vector3(0, 0.036, 0), bare, n)
 	p.box(Vector3(CASE.x, 0.010, CASE.z), Vector3(0, 0.005, 0), bare, n)
+	# (strips they lie between, and a board across at the end of every row)
+	for i in 6:
+		p.box(Vector3(0.007, 0.022, CASE.z - 0.024), Vector3((i - 2.5) * PITCH, 0.020, 0), bare, n)
+	for t: float in [-0.5, 0.5]:
+		p.box(Vector3(CASE.x - 0.024, 0.036, 0.005), Vector3(0, 0.028, t * ROW), bare, n)
 	for s: float in [-1.0, 1.0]:
 		p.box(Vector3(0.012, CASE.y, CASE.z), Vector3(s * (half.x - 0.006), half.y, 0), wood, n)
 		p.box(Vector3(CASE.x - 0.024, CASE.y, 0.012), Vector3(0, half.y, s * (half.z - 0.006)), wood, n)
-		p.box(Vector3(CASE.x - 0.024, 0.058, 0.006), Vector3(0, 0.036, s * CELL * 0.5), bare, n)
 		# (corners, and a rope at each end to carry it by)
 		for t: float in [-1.0, 1.0]:
 			p.box(Vector3(0.030, 0.026, 0.030), Vector3(s * (half.x - 0.0135), CASE.y - 0.012, t * (half.z - 0.0135)), steel, n)
@@ -242,9 +231,12 @@ static func case_of_two(p: LivePlace, at: Vector3) -> Dictionary:
 		p.box(Vector3(CASE.x - 0.03, 0.014, 0.035), Vector3(-half.x, -0.012, s * (half.z - 0.05)), bare, lid)
 		p.box(Vector3(0.034, 0.004, 0.026), Vector3(0.002, 0.004, s * 0.13), steel, lid)
 	var out := {"node": n}
-	for s in ["l", "r"]:
-		var d := detonator(n)
-		d.transform = Transform3D(Basis(Vector3.UP, -1.3 if s == "l" else 0.4) * Basis(Vector3.RIGHT, 0.14 if s == "l" else -0.10), Vector3(-CELL * 0.5, 0.012 + RunBomb.R, CELL * (-1.0 if s == "l" else 0.0)))
+	for s: String in LEFT:
+		var where: Vector2 = LEFT[s]
+		var d := RunTube.make(n)
+		# (head to tail: each lies the way it goes on his belt)
+		var k := 1.0 if s == "l" else -1.0
+		d.transform = Transform3D(Basis(Vector3(0, 0, k), Vector3(k, 0, 0), Vector3(0, 1, 0)) * Basis(Vector3.RIGHT, 0.5 * k), Vector3((where.x - 2.0) * PITCH, 0.0125 + RunTube.R, (where.y - 1.0) * ROW))
 		out[s] = d
 	return out
 
@@ -300,24 +292,77 @@ static func on_bone(rig: TrooperRig, bone: String) -> Node3D:
 	return rig.get_meta(key)
 
 
-## Between his thumb and his fingers, and on the flat of his hand.
+## Between his thumb and his fingers.
 const HELD := Transform3D(Basis.IDENTITY, Vector3(0.004, 0.017, 0.092))
-const IN_PALM := Transform3D(Basis.IDENTITY, Vector3(0.0, RunBomb.R + 0.006, 0.028))
 
 
-## Where a detonator hangs on his belt: 1 on his left, -1 on his right.
+## A canister across the inside of his hand. k: 1 its cap is to his left hand's
+## thumb, or his right one's little finger; -1 the other way round.
+static func in_palm(k: float) -> Transform3D:
+	return Transform3D(Basis(Vector3(k, 0, 0), Vector3(0, 0, k), Vector3(0, -1, 0)), Vector3(0.0, RunTube.R + 0.005, 0.028))
+
+
+## Where one sits at the back of his belt: 1 on his left, -1 on his right. Its
+## cap is to the outside.
 static func on_belt(side: float) -> Transform3D:
-	var out := Vector3(0.78 * side, 0.0, 0.626)
-	return Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), Vector3(0.152 * side, 0.985, 0.114) + out * (RunBomb.R + 0.004))
+	var out := Vector3(BENT.x * side, 0.0, BENT.y)
+	var cap := Vector3(-BENT.y, 0.0, BENT.x * side) * side
+	return Transform3D(Basis(cap, out.cross(cap), out), _behind(side))
+
+
+const BENT := Vector2(0.26, -0.9656)        ## which way his belt faces there
+const TUBE := Vector2(1.1415, -0.0075)      ## the canister that is part of the armour: how high it is, and how far ahead
+
+
+static func _behind(side: float) -> Vector3:
+	return Vector3(0.0720 * side, 1.137, 0.0110) + Vector3(BENT.x * side, 0.0, BENT.y) * RunTube.FOOT
+
+
+## His belt without the canister that is part of his armour, and clamps on it for two.
+static func two_places(rig: TrooperRig) -> void:
+	for m: MeshInstance3D in rig.find_children("clone_armor*", "MeshInstance3D", true, false):
+		m.mesh = _without_tube(rig, m)
+	for side: float in [1.0, -1.0]:
+		var at := on_belt(side)
+		RunTube.clamps(on_bone(rig, "pelvis")).transform = Transform3D(Basis(Vector3.UP.cross(at.basis.z), Vector3.UP, at.basis.z), at.origin)
+
+
+static var _bare := {}
+
+static func _without_tube(rig: TrooperRig, m: MeshInstance3D) -> Mesh:
+	if _bare.has(m.mesh):
+		return _bare[m.mesh]
+	var sk := rig.skeleton()
+	var binds := []
+	for k in m.skin.get_bind_count():
+		var bone := sk.find_bone(m.skin.get_bind_name(k)) if m.skin.get_bind_name(k) != &"" else m.skin.get_bind_bone(k)
+		binds.append(rig._to_model * sk.get_bone_global_rest(bone) * m.skin.get_bind_pose(k))
+	var out := ArrayMesh.new()
+	for s in m.mesh.get_surface_count():
+		var a := m.mesh.surface_get_arrays(s)
+		var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var per := bones.size() / at.size()
+		var of_it := PackedByteArray()
+		of_it.resize(at.size())
+		for i in at.size():
+			var p := Vector3.ZERO
+			for j in per:
+				if ws[i * per + j] > 0.0:
+					p += (binds[bones[i * per + j]] as Transform3D) * at[i] * ws[i * per + j]
+			of_it[i] = 1 if absf(p.x) < 0.070 and Vector2(p.y, p.z).distance_to(TUBE) < 0.0240 else 0
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var keep := PackedInt32Array()
+		for i in range(0, idx.size(), 3):
+			if not (of_it[idx[i]] and of_it[idx[i + 1]] and of_it[idx[i + 2]]):
+				keep.append_array([idx[i], idx[i + 1], idx[i + 2]])
+		a[Mesh.ARRAY_INDEX] = keep
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, m.mesh.surface_get_format(s) & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS | 0xFFF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
+		out.surface_set_material(s, m.mesh.surface_get_material(s))
+	_bare[m.mesh] = out
+	return out
 
 
 ## Where the paper is stuck in it: half of it in there.
 const TUCKED := Transform3D(Basis(Vector3(0.96, 0.10, -0.26), Vector3(-0.25, -0.10, -0.96), Vector3(-0.12, 0.99, -0.07)), Vector3(0.062, 1.045, 0.199))
-
-
-## All that he takes along, on his belt already.
-static func laden(rig: TrooperRig) -> void:
-	var on := on_bone(rig, "pelvis")
-	folded(on).transform = TUCKED
-	for side: float in [1.0, -1.0]:
-		detonator(on).transform = on_belt(side)
