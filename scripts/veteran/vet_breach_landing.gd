@@ -41,6 +41,7 @@ static func build(up: Node3D) -> Dictionary:
 	l.get_child(-1).free()
 	(l._leaves["4002"] as Node).free()
 	l._window_side()
+	l._piers()
 	l._stairs()
 	l._lift()
 	l._things()
@@ -95,6 +96,7 @@ static func _above(n: Node3D, l: VetLandingView) -> void:
 		l._slab(w, Vector3(a, 1.19, z + 0.07), Vector3(b, 1.23, z + 0.15), "steel")
 		from = b
 	l._slab(w, Vector3(from, 0.95, z), Vector3(right, TOP + 0.05, z + 0.24), "wall")
+	l._slab(w, Vector3(V.ex(12) + 0.16, 0.95, V.ez(10) + 0.2), Vector3(V.ex(13) - 0.14, TOP + 0.05, z), "wall")
 	# (and under his doorway, between the one floor and the other)
 	l._slab(w, Vector3(-9.95, -0.1, -0.36), Vector3(-8.75, 0.0, 0.02), "stone")
 	# (the shut doors: a threshold where they have none, and the dark behind them)

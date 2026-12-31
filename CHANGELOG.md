@@ -2,6 +2,9 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.265.1 (Dec 31): Two pillars on the landing
+- In the fight on the landing, two squares stopped men and bolts though nothing stood there. Now a pillar stands on the one by door 4003, and another across from it by the windows, cut low like the rest of that side.
+
 ## v0.265 (Dec 31): Christophsis, gone over
 Every part of the general's chapter on Christophsis was gone through second by second, from the hangar to the evening after, and some 350 things were put right. No new lines and no new scenes: the same story, without arms in walls.
 

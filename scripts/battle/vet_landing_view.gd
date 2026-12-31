@@ -98,9 +98,9 @@ func _floor_under(at: Vector3) -> float:
 	return maxf(DEEP, -(floorf((LEFT - at.x) / 0.34) + 0.5) * 0.18)
 
 
-## Is the wall on that tile the one towards the street?
+## Is the wall on that tile one of those towards the street?
 func cut_low(c: Vector2i) -> bool:
-	return c.y == 11
+	return c.y == 11 or c == Vector2i(12, 10)
 
 
 ## Is there anything on that side of a tile for a man to stand or kneel by? (Not
@@ -144,6 +144,7 @@ func _build(units: Array) -> void:
 	_floors()
 	_back_wall()
 	_window_side()
+	_piers()
 	_stairs()
 	_lift()
 	_her_kitchen()
@@ -418,6 +419,26 @@ func _window_side() -> void:
 	var last := _chunk()
 	_low_wall(last, from, RIGHT + 0.45)
 	_weld(last)
+
+
+## The two piers in the middle of it: one at the back wall, and the other cut
+## low, as all of that side is.
+func _piers() -> void:
+	var a := ex(12) + 0.16
+	var b := ex(13) - 0.14
+	var n := _chunk()
+	_slab(n, Vector3(a, 0, 0), Vector3(b, HIGH, 1.4), "wall")
+	_slab(n, Vector3(a - 0.04, HIGH, 0.04), Vector3(b + 0.04, HIGH + 0.05, 1.44), "dark")
+	for r in [[0.0, 1.0, 0.03, "low"], [0.99, 1.06, 0.05, "frame"], [0.0, 0.14, 0.05, "frame"]]:
+		var out: float = r[2]
+		_slab(n, Vector3(a - out, r[0], out), Vector3(b + out, r[1], 1.4 + out), r[3])
+	_weld(n)
+	var low := _chunk()
+	var from := ez(10) + 0.2
+	_slab(low, Vector3(a, 0, from), Vector3(b, 0.95, FRONT), "wall")
+	_slab(low, Vector3(a - 0.03, 0.95, from - 0.03), Vector3(b + 0.03, 1.0, FRONT - 0.03), "dark")
+	_slab(low, Vector3(a - 0.03, 0, from - 0.03), Vector3(b + 0.03, 0.14, FRONT - 0.03), "frame")
+	_weld(low)
 
 
 func _low_wall(up: Node3D, a: float, b: float) -> void:
