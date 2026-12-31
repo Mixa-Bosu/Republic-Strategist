@@ -18,7 +18,7 @@ Buy a figure, add it to the tracker, and he joins your army in the game.
 
 Ranks, roles (Medic, Sniper, Recon...), units, Phase I or II and trooper pictures (tracker Update 2.3 and later) carry over. A role sets a man's class, and a unit with "77th", "38th" or "496" in its name sets his armour. The game has no armour for the 327th, 212th and 5th Fleet, so those men wear the 77th's.
 
-Start a new campaign with an export linked and your army is only your real clones. The first few arrive aboard the *Steadfast* in the opening and the rest through the docks. The Mixoo-1's crew are still there for the story. Attachments are free, and there are no rank limits.
+Start a new campaign with an export linked and your army is only your real clones. The first few arrive aboard the *Steadfast* in the opening and the rest through the docks. The Mixoo-1's crew are still there for the story. Attachments are free, and there are no rank or class limits.
 
 **Back to the tracker:** tick **Sync ranks & KIA to tracker?** on the difficulty screen and the game writes `clone-army-promotions.json` next to your export. The tracker's **Import from game** button (Update 2.5) reads the promotions and marks the fallen. Without that, the game never touches your tracker.
 

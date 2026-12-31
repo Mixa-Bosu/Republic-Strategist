@@ -111,6 +111,11 @@ static func after_story(what: String) -> void:
 			_go("general")
 
 
+## Is the way to Christophsis waiting for a pilot, with nobody learning it?
+static func needs_pilot() -> bool:
+	return step() in ["pilot", "ready", "minks"] and ChipStory.pilots().is_empty() and not ChipStory.recruits().any(func(t): return Training.learning(t) == "pilot")
+
+
 ## How far you are with the pilot, for Hunker's scene: "no", "read", "pilot",
 ## "nobody", "sent".
 static func _book() -> String:

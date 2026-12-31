@@ -578,7 +578,7 @@ func _fill_record() -> void:
 		row.add_child(l)
 		row.add_child(UITheme.label(("%d of %d XP" if not first else "%d of %d battles") % [nx[1], nx[2]], 15, UITheme.MUTED))
 		if first:
-			row.set_meta("help", "Battles: %d. With one without a kill: %d. Unlocks: %sarmour, paint" % [RankRules.BATTLES, RankRules.BATTLES_QUIET, "" if CloneNames.has_name(t) else "a name, "])
+			row.set_meta("help", "Battles: %d. With one without a kill: %d. Unlocks: %sarmour, paint, class training" % [RankRules.BATTLES, RankRules.BATTLES_QUIET, "" if CloneNames.has_name(t) else "a name, "])
 		var b := UITheme.bar("blue", 8)
 		b.value = 100.0 * float(nx[1]) / maxf(1.0, float(nx[2]))
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE

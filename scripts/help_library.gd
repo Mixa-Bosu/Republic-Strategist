@@ -117,7 +117,7 @@ const TOPICS := [
 	]],
 	["Ranks and leaders", "Seats, officers, commanders", [
 		"[b]Rank limits[/b]\nWarrant officers: 3\nSergeants: 5\nCorporals: 14\nLance corporals, privates: no limit\nTracker campaign: no limits",
-		"[b]Unassigned privates[/b]\nWho: new clones from Kamino\nName: a number\nArmour: plain only\nPromotion: 2 battles. With one without a kill: 3\nNot counted as one without a kill: fighters, boardings by dice\nNew rank: private, 77th Expeditionary Fleet\nYou give him: a name (typed or random), armour\nPerks: none",
+		"[b]Unassigned privates[/b]\nWho: new clones from Kamino\nName: a number\nArmour: plain only\nTraining: not yet\nPromotion: 2 battles. With one without a kill: 3\nNot counted as one without a kill: fighters, boardings by dice\nNew rank: private, 77th Expeditionary Fleet\nYou give him: a name (typed or random), armour\nPerks: none",
 		"[b]XP for the next rank[/b]\nLance corporal: 8, and 3 battles won\nCorporal: 13\nSergeant: 19\nWarrant officer: 25\n2nd lieutenant (tracker campaign): 27\nLieutenant: 28\nCaptain: 34\nA rank given up for a perk: half",
 		"[b]No free seat[/b]\nWaiting line: most XP first\nA seat opens: promotion or death\nList: Squad management > Ranks",
 		"[b]Officers[/b]\nPosts: 1 per 32 soldiers\nPick: 1 of 3 candidates. Cost: 200 credits\nRanks: 2nd lieutenant, lieutenant, captain",
@@ -128,9 +128,9 @@ const TOPICS := [
 	["Clones from Kamino", "Array, orders, pickup", [
 		"[b]Long-range array[/b]\nStart: Pte. Vale's duty roster, after the defence of Anaxes\nCost: 150 credits, 30 supplies (short of it: salvage pays the rest)\nTime: 12 turns",
 		"[b]First 2 clones[/b]\nCost: none\nPick up: any ship, Kamino",
-		"[b]Orders[/b]\nWhere: Chime's holonet office > Kamino\nPrice: 120 credits, 30 supplies per clone\nLimit: 3 clones in 6 turns\nTime: 6 turns\nClass: infantry. Training: from Lance Corporal\nRank: private, unassigned (see Ranks and leaders)\nArmour: plain while unassigned",
+		"[b]Orders[/b]\nWhere: Chime's holonet office > Kamino\nPrice: 120 credits, 30 supplies per clone\nLimit: 3 clones in 6 turns\nTime: 6 turns\nClass: infantry. Training: once in the 77th\nRank: private, unassigned (see Ranks and leaders)\nArmour: plain while unassigned",
 		"[b]Pickup[/b]\nSend any ship to Kamino\nLimit: free berths",
-		"[b]Next chapter needs[/b]\nClones from Kamino: 2\nPilots: 1, from Lance Corporal. Handbook: ask Sgt. Hunker about flying\nTraining: lockers (see Classes and handbooks)",
+		"[b]Next chapter needs[/b]\nClones from Kamino: 2\nPilots: 1, no unassigned private. Handbook: ask Sgt. Hunker about flying\nTraining: lockers (see Classes and handbooks)",
 	]],
 	["Armour and kits", "What your clones wear", [
 		"[b]Armour unlocked[/b]\nStart: plain, 77th Expeditionary Fleet\n4 regiments with a channel: relations Trusted (see Regiment channels)\n100th Clone Company: win their mission (see Side stories)\nClass armour: comes with the class\nUnassigned privates: plain only",
@@ -149,7 +149,8 @@ const TOPICS := [
 	["Classes and handbooks", "Unlock and train", [
 		"[b]Unlock a class[/b]\nStart: infantry\n1: ask the crew about their job, get a handbook\n2: hand it in to Pte. Vale (Classes tab)\n3: reading time 12 to 48 turns, less with research stations. Cost: none",
 		"[b]Special cases[/b]\nARF, BARC: handbook from the 91st Headhunters Company\nMilitary Police: from your own memory (Cider's scans). No handbook\nSniper: Marker's handbook or Soi's. Both read: 3 turns\nHeavy: research, Z-6 rotary cannon. No handbook\nCommando: Tryouts, run by a commando squad leader. No handbook",
-		"[b]Train a clone[/b]\nWhere: lockers > Classes > Train a clone, or his Class tab\nTime: 4 turns. ARF, BARC: 6. ARC, Commando: 12\nRank needed: Lance Corporal (first stripe). ARC, Commando: Sergeant\nTeacher dead or wounded: +50% time\nDuring training: can still fight\nLearned classes: kept for good\nTracker roles: fixed class",
+		"[b]Train a clone[/b]\nWhere: lockers > Classes > Train a clone, or his Class tab\nTime: 4 turns. ARF, BARC: 6. ARC, Commando: 12\nWho: anyone in a regiment. ARC, Commando: Sergeant\nUnassigned privates: after joining the 77th\nTeacher dead or wounded: +50% time\nDuring training: can still fight\nLearned classes: kept for good\nTracker roles: fixed class",
+		"[b]Class limits[/b]\nInfantry: no limit\nMilitary Police, Pilot: 8\nMedic, Sniper, Signaller, Ordnance, ARF: 6\nHeavy, ARC, BARC, Commando: 4\nCounted: crew in your detachments, clones in training, clones away\nClass full: switch one to another class first\nArrives with a class: keeps it, over the limit too\nTracker campaign: no limits",
 	]],
 	["Classes and perks", "One of two per promotion", [
 		"[b]Perks[/b]\nEach promotion: pick 1 of 2\nLance corporal, corporal: passive bonus\nSergeant: new battle button\nWarrant officer: class mastery, 2 per class\n2nd lieutenant, lieutenant, captain: officer perks, same for every class\nWhere: after the battle, or his Class tab in the lockers",

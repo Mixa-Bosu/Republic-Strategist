@@ -6,8 +6,12 @@ extends RefCounted
 ##
 ##   which    any class you've unlocked (Handbooks); clones without a tracker
 ##            role only
-##   when     from his first stripe (Lance Corporal), ARC and Commando from
-##            Sergeant (Handbooks.rank_for)
+##   when     once he's in a regiment: the unassigned men from Kamino join the
+##            77th first. ARC and Commando from Sergeant (Handbooks.rank_ok)
+##   how many LIMITS of each class, and as much infantry as you like. Whoever
+##            has a class keeps it, over the limit too. Only the next one waits
+##            until somebody switches or falls. A man who is learning it has his
+##            place already. The LEGO tracker's clones have no limits
 ##   who      whoever wrote the handbook teaches it. If he's dead or in a bed
 ##            they learn from the book alone, which takes half as long again.
 ##            What you remember yourself (Memories) you teach yourself, and
@@ -16,8 +20,8 @@ extends RefCounted
 ##            teach it, and with both books read they do it together (BOTH)
 ##   how long TURNS, on the war's clock. He keeps his old class until then:
 ##            he can fight, travel and be promoted in the meantime
-##   after    he knows it for good: he can switch between infantry and all
-##            that he has learned at any time, for nothing
+##   after    he knows it for good: he can go back to infantry at any time, and
+##            to all that he has learned while there's a place, for nothing
 ##
 ## State on the clone himself (saved with him): `learn` {cls, started, ends}
 ## and `knows` [classes].
@@ -27,18 +31,65 @@ const TURNS := {"arf": 6, "barc": 6, "arc": 12, "commando": 12}
 const BOTH := 3              # two teachers
 const FROM_THE_BOOK := 1.5
 
+## The most men you can have in a class.
+const LIMITS := {"mp": 8, "medic": 6, "sniper": 6, "signaller": 6, "pilot": 8, "ordnance": 6, "heavy": 4, "arc": 4, "arf": 6, "barc": 4, "commando": 4}
+
 
 ## Is there anything but infantry to train for?
 static func any_open() -> bool:
 	return Handbooks.known_list().size() > Handbooks.FREE.size()
 
 
-## Men with a stripe and nothing but infantry behind them, who can start today
-## and weren't on the list the last time you were at the lockers (`offered`).
+## Men with nothing but infantry behind them, who can start today and weren't on
+## the list the last time you were at the lockers (`offered`).
 static func fresh() -> Array:
+	var had := counts()
+	var shut_now := Handbooks.known_list().filter(func(c): return int(had.get(c, 0)) >= limit(c) and full(c))
 	return RankRules.men().filter(func(t): return not t.has("offered") and String(t.get("cast", "")) == "" and Classes.can_pick(t) and Classes.of(t) in Handbooks.FREE \
 		and t.get("knows", []).is_empty() and not t.has("learn") and not t.get("wounded", false) and Brig.leave_problem(t) == "" and not Works.busy(t) \
-		and not open_to(t).is_empty()) if any_open() else []
+		and open_to(t).any(func(c): return not RankRules.limited(t) or not c in shut_now)) if any_open() else []
+
+
+# ================================================================ how many
+
+## The most men this class can have (RankRules.NO_LIMIT: as many as you like).
+static func limit(cls: String) -> int:
+	return int(LIMITS.get(Classes.now(cls), RankRules.NO_LIMIT)) if not Game.json_led else RankRules.NO_LIMIT
+
+
+## How many men each class has: {class: men}. Whoever is learning another one
+## counts in both until he's done.
+static func counts() -> Dictionary:
+	var out := {}
+	for t in RankRules.men() + RankRules.away():
+		if not RankRules.limited(t):
+			continue
+		var own := Classes.of(t)
+		out[own] = int(out.get(own, 0)) + 1
+		var next := learning(t)
+		if next != "" and next != own:
+			out[next] = int(out.get(next, 0)) + 1
+	return out
+
+
+static func held(cls: String) -> int:
+	return int(counts().get(Classes.now(cls), 0))
+
+
+## No place left in this class? (Christophsis can't start without a pilot: if all
+## of yours are crew, or away, you can have one more.)
+static func full(cls: String) -> bool:
+	return limit(cls) < RankRules.NO_LIMIT and held(cls) >= limit(cls) and not (cls == "pilot" and Veteran.needs_pilot())
+
+
+## No place left for him?
+static func shut(t: Dictionary, cls: String) -> bool:
+	return RankRules.limited(t) and full(cls)
+
+
+## "Class full: 6/6"
+static func full_words(cls: String) -> String:
+	return "Class full: %d/%d" % [held(cls), limit(cls)]
 
 
 # ================================================================ what he can be
@@ -55,7 +106,7 @@ static func open_to(t: Dictionary) -> Array:
 	return Handbooks.known_list().filter(func(c): return not c in has and Handbooks.rank_ok(t, c))
 
 
-## Unlocked, but he hasn't got the rank for it yet.
+## Unlocked, but he hasn't got the rank for it yet, or no regiment.
 static func too_junior(t: Dictionary) -> Array:
 	return Handbooks.known_list().filter(func(c): return not c in ready(t) and not Handbooks.rank_ok(t, c))
 
@@ -64,8 +115,26 @@ static func set_class(t: Dictionary, cls: String) -> void:
 	var was := Classes.of(t)
 	GearShop.issue(t)    # (a new class brings the armour, not the attachments)
 	if not was in Handbooks.FREE:
-		_knows(t, was)   # (he can always go back)
+		_knows(t, was)   # (he can go back: switch_to)
 	t.cls = cls
+
+
+## What he should know before he leaves his class: there are more men in it than
+## the limit, so he can't come back. ". No way back to ARC: 6/4", or "".
+static func last_chance(t: Dictionary) -> String:
+	var own := Classes.of(t)
+	return ". No way back to %s: %d/%d" % [Classes.info(own).short, held(own), limit(own)] if RankRules.limited(t) and held(own) > limit(own) else ""
+
+
+## Back to infantry, or to a class he has learned. "" = done, else why not.
+static func switch_to(t: Dictionary, cls: String) -> String:
+	if Brig.leave_problem(t) != "":
+		return Brig.leave_problem(t)
+	if shut(t, cls):
+		return full_words(cls)
+	set_class(t, cls)
+	Game.queue_save()
+	return ""
 
 
 static func _knows(t: Dictionary, cls: String) -> void:
@@ -134,9 +203,11 @@ static func start(t: Dictionary, cls: String) -> String:
 	if Works.busy(t):
 		return Works.words(t)
 	if cls in too_junior(t):
-		return "Rank needed: %s" % Handbooks.rank_words(cls, t)
+		return Handbooks.rank_words(cls, t)
 	if not cls in open_to(t):
 		return Handbooks.hint(cls) if not Handbooks.known(cls) else "Not available for this clone"
+	if shut(t, cls):
+		return full_words(cls)
 	var now := Game._now()
 	t.learn = {"cls": cls, "started": now, "ends": now + turns(cls) * Game.TICK_SECONDS}
 	Game._log("Training: %s as %s, %s" % [t.name, Classes.info(cls).name, terms(cls)])

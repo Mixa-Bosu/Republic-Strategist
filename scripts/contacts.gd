@@ -771,7 +771,14 @@ static func _corporal(reg: String) -> Dictionary:
 		if name == "" and not used.has(n):
 			name = n
 	var num := "CT-%04d" % (1000 + randi() % 9000)
-	var cls: String = TRADES[reg][int(state(reg).moved) % TRADES[reg].size()]
+	# (The next trade on their list that you have a place for.)
+	var trades: Array = TRADES[reg]
+	var from := int(state(reg).moved) % trades.size()
+	var had := Training.counts()
+	for t in waiting():
+		had[t.cls] = int(had.get(t.cls, 0)) + 1
+	var able := (trades.slice(from) + trades.slice(0, from)).filter(func(c): return int(had.get(c, 0)) < Training.limit(c))
+	var cls := String(able[0]) if not able.is_empty() else "infantry"
 	var t := {"name": name if name != "" else num, "num": num, "rank": "corporal", "role": "", "cls": cls, "reg": reg, "from": reg}
 	t.body = {"armour": _kit(reg, cls)}
 	return t

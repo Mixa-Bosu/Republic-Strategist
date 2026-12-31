@@ -334,9 +334,10 @@ static func pilot_goal() -> Dictionary:
 		var men := recruits()
 		if men.is_empty() or men.any(func(t): return Handbooks.rank_ok(t, "pilot")):
 			return {"text": "Train a pilot (locker room: Training)", "done": false, "act": "lockers"}
-		# (Nobody has a stripe yet: the man who is closest to one.)
-		men.sort_custom(func(a, b): return int(Game.record_of(a).won) > int(Game.record_of(b).won))
-		return {"text": "Train a pilot (first stripe: %s, %d/%d wins)" % [String(men[0].name), mini(int(Game.record_of(men[0]).won), RankRules.FIRST_RANK), RankRules.FIRST_RANK], "done": false, "act": ""}
+		# (Nobody is in the regiment yet: the man who is closest to it.)
+		var left := func(t): return RankRules.battles(t)[1] - RankRules.battles(t)[0]
+		men.sort_custom(func(a, b): return left.call(a) < left.call(b))
+		return {"text": "Train a pilot (%s joins the 77th: %d/%d battles)" % ([String(men[0].name)] + RankRules.battles(men[0])), "done": false, "act": ""}
 	if Handbooks.studying() == "pilot":
 		var read := Prologue.turns_until(Game._now() + Handbooks.study_left())
 		return {"text": "Train a pilot (Vale is reading the handbook: %s)" % read, "done": false, "act": "next_turn", "wait": read}

@@ -944,7 +944,7 @@ func _kamino_page() -> void:
 			arr.add_child(UITheme.label("Status: online", 14, Color("6fd07a")))
 	if not Kamino.online():
 		return
-	var od := _section(col, "Order clones", "New clones: private, unassigned, a number, plain armour. After %d battles (%d without a kill): private, %s. Unlocks: a name, armour, paint." % [RankRules.BATTLES, RankRules.BATTLES_QUIET, Regiments.title(Regiments.HOME)])
+	var od := _section(col, "Order clones", "New clones: private, unassigned, a number, plain armour. After %d battles (%d without a kill): private, %s. Unlocks: a name, armour, paint, class training." % [RankRules.BATTLES, RankRules.BATTLES_QUIET, Regiments.title(Regiments.HOME)])
 	od.add_child(UITheme.label("Per clone: %s. Time: %s. Class: infantry. Rank: private, unassigned." % [_price(Kamino.CLONE_CREDITS, Kamino.price()), GS.turns_text(Kamino.READY_HOURS * 3600.0)], 15, UITheme.TEXT, true))
 	var left := Kamino.orders_left()
 	od.add_child(UITheme.label("Orders left: %d/%d. Limit: %d clones in %d turns.%s" % [left, Kamino.MAX_ORDER, Kamino.MAX_ORDER, Kamino.ORDER_TURNS,

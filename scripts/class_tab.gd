@@ -1,10 +1,11 @@
 class_name ClassTab
 extends VBoxContainer
 ## One clone's class and perks on one page (the Class tab beside him in the
-## lockers). 1: every class as an icon, with a tick on what he can switch to and
-## the turns it takes to learn the others. Click one: what it is, and the button
-## that does it. 2: the perks, a step at a time, the two he can pick from side by
-## side. An officer has three more steps after his class's four, behind a line.
+## lockers). 1: every class as an icon, with a tick on what he can switch to, the
+## turns it takes to learn the others, or "6/6" on one with no place left. Click
+## one: what it is, and the button that does it. 2: the perks, a step at a time,
+## the two he can pick from side by side. An officer has three more steps after
+## his class's four, behind a line.
 
 signal changed                     ## his class or perks: redraw the rest of him
 
@@ -76,13 +77,14 @@ func _grid() -> Control:
 	for c in Classes.ORDER:
 		var info := Classes.info(c)
 		var his: bool = c == Classes.of(t)
-		var can: bool = c in knows or c in open
+		var shut: bool = not his and c != busy and (c in knows or c in open) and Training.shut(t, c)
+		var can: bool = (c in knows or c in open) and not shut
 		var b := Button.new()
 		b.name = "Class_" + String(c)
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size.y = 46
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.set_meta("help", String(info.name) + (": learned" if c in knows and not his else ": %d turns" % Training.turns(c) if c in open else ""))
+		b.set_meta("help", String(info.name) + (": full" if shut else ": learned" if c in knows and not his else ": %d turns" % Training.turns(c) if c in open else ""))
 		ClassPage._glass(b, his, not can)
 		if c == _cls() and not his:
 			b.add_theme_stylebox_override("normal", UITheme.box(Color(UITheme.BLUE, 0.3), UITheme.LINE, 8, 0))
@@ -113,6 +115,8 @@ func _grid() -> Control:
 			mark = UITheme.title(str(Training.turns_left(t)), 13, UITheme.GOLD)
 		elif his:
 			pass
+		elif shut:
+			mark = UITheme.label("%d/%d" % [Training.held(c), Training.limit(c)], 13, UITheme.GOLD)
 		elif c in knows:
 			mark = UITheme.line_icon("check", 14, UITheme.GREEN)
 		elif c in open:
@@ -171,18 +175,21 @@ func _about() -> Control:
 		var names := ClassPage.buttons_of(c).map(func(id): return String(Abilities.info(String(id)).name))
 		line.text = "%s in a fight: %s" % ["Button" if names.size() == 1 else "Buttons", ", ".join(names)]
 	elif c in Training.ready(t):
-		line.text = "Learned"
+		line.text = "Learned" + Training.last_chance(t)
 		if Brig.leave_problem(t) != "":
 			line.text = Brig.leave_problem(t)
+		elif Training.shut(t, c):
+			line.text = "Learned. " + Training.full_words(c)
 		elif busy == "":
 			act = UITheme.call_to(UITheme.button("Switch", func():
-				Training.set_class(t, c)
-				Game.queue_save()
-				Sfx.play("ui_confirm")
-				_done()))
+				if Training.switch_to(t, c) == "":
+					Sfx.play("ui_confirm")
+					_done()))
 	elif c in Training.open_to(t):
-		line.text = "Training: %s" % Training.terms(c)
-		if Brig.leave_problem(t) != "":
+		line.text = "Training: %s" % Training.terms(c) + Training.last_chance(t)
+		if Training.shut(t, c):
+			line.text = Training.full_words(c)
+		elif Brig.leave_problem(t) != "":
 			line.text = Brig.leave_problem(t)
 		elif Works.busy(t):
 			line.text = Works.words(t)
@@ -192,7 +199,7 @@ func _about() -> Control:
 					Sfx.play("ui_confirm")
 					_done()))
 	elif c in Training.too_junior(t):
-		line.text = "Rank needed: %s" % Handbooks.rank_words(c, t)
+		line.text = Handbooks.rank_words(c, t)
 	else:
 		line.text = "Locked. " + Handbooks.hint(c)
 	if act != null:

@@ -141,7 +141,7 @@ static func _pick_up() -> void:
 			Game._tag(squad)
 		Game._reserves_last(a)
 		s.waiting = waiting() - n
-		var news := "%s: picked up %d clone%s at Kamino.%s" % [a.name, n, "" if n == 1 else "s", " Training: from %s." % Ranks.info(Handbooks.FIRST_STRIPE).n if Training.any_open() else ""]
+		var news := "%s: picked up %d clone%s at Kamino.%s" % [a.name, n, "" if n == 1 else "s", " Training: once in the 77th." if Training.any_open() else ""]
 		if Pods.picked_up(came):
 			Game._log(news)      # (the first of them walk down the ramp to you: story/pods/plain_white.txt)
 		else:

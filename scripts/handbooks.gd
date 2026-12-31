@@ -29,9 +29,8 @@ extends RefCounted
 ## teach yet.
 
 const FREE := ["infantry"]
-## Nobody is trained before his first stripe. Best of the best: ARC and Commando
-## take a higher rank ("Only give it to men who've earned their stripes").
-const FIRST_STRIPE := "lance"
+## Best of the best: ARC and Commando take a rank ("Only give it to men who've
+## earned their stripes"). For the others he only has to be in a regiment.
 const PICKED_MEN := {"arc": "sergeant", "commando": "sergeant"}
 
 ## who: the crew id (gift: the regiment that sends it instead). opens: the classes. hours: study time on the war's clock.
@@ -203,22 +202,24 @@ static func held() -> Array:
 	return ORDER.filter(func(id): return holding(id))
 
 
-## The lowest rank that can train for it.
+## The lowest rank that can train for it ("" = any).
 static func rank_for(cls: String) -> String:
-	return String(PICKED_MEN.get(cls, FIRST_STRIPE))
+	return String(PICKED_MEN.get(cls, ""))
 
 
-## Is he high enough for it?
+## Can he train for it yet? The unassigned men from Kamino join the 77th first.
 static func rank_ok(t: Dictionary, cls: String) -> bool:
-	return cls in FREE or Ranks.order(String(t.get("rank", "private"))) <= Ranks.order(rank_for(cls))
+	if cls in FREE:
+		return true
+	var rank := rank_for(cls)
+	return Ranks.order(String(t.get("rank", "private"))) <= Ranks.order(rank) if rank != "" else not RankRules.unassigned(t)
 
 
-## What the pages say about it: "Lance Corporal", "Lance Corporal (battles won: 1/3)".
-static func rank_words(cls: String, t := {}) -> String:
-	var out := String(Ranks.info(rank_for(cls)).n)
-	if t.is_empty() or PICKED_MEN.has(cls) or not RankRules.limited(t) or String(t.get("rank", "")) != "private" or t.has("best_rank"):
-		return out
-	return "%s (battles won: %d/%d)" % [out, mini(int(Game.record_of(t).won), RankRules.FIRST_RANK), RankRules.FIRST_RANK]
+## What he still needs for it: "Rank needed: Sergeant", "Unassigned. Battles to join the 77th: 1/2".
+static func rank_words(cls: String, t: Dictionary) -> String:
+	if rank_for(cls) != "":
+		return "Rank needed: %s" % Ranks.info(rank_for(cls)).n
+	return "Unassigned. Battles to join the 77th: %d/%d" % RankRules.battles(t)
 
 
 # ================================================================ armour

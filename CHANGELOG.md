@@ -2,6 +2,20 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.269 (Dec 31): A place in every class
+**Training**
+- Any trooper who is in a regiment can be trained, whatever his rank. Only the unassigned men fresh from Kamino can't: they join the 77th first, after 2 battles (3 if one went by without a kill). ARC and Commando still take a Sergeant.
+- The lockers and the class page show who isn't in the regiment yet and how many battles he needs. On the way to Christophsis, "Train a pilot" names the man who joins next.
+
+**Class limits**
+- Every class but infantry has a limit now: 8 Military Police, 8 pilots, 6 medics, 6 snipers, 6 signallers, 6 ordnance specialists, 6 ARF, 4 heavies, 4 ARC, 4 BARC and 4 commandos.
+- Everybody in your detachments counts, the crew too, and so does whoever is still learning the class or is away (on loan, taken prisoner, in an escape pod). Rook, Hunker, Cider and Chime have their own posts aboard and take no place. When a class is full, nobody else can be trained for it or switch to it until somebody switches to another class or falls.
+- Nobody loses his class. If you have more than the limit already, they all keep it, and the lockers say so if there's no way back for a man you want to switch.
+- Christophsis needs a pilot: if all of yours are crew or away by then, you can train one more.
+- The class page shows "5/6" on every class. In the lockers, a full class has its number in gold.
+- A corporal who asks to transfer from another regiment has a trade you still have a place for.
+- Tracker campaigns have no limits.
+
 ## v0.268 (Dec 31): The shuttle from Kamino
 Every time a ship of yours takes new troopers aboard at Kamino, you see them arrive.
 - A Nu-class shuttle of the 77th flies in through the hangar mouth with Kamino outside, folds its wings up and sets down. The hatch comes down, and the new men walk down the ramp in file with their carbines in both hands, fall in on the deck in one rank and brace up.

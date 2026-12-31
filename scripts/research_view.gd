@@ -689,9 +689,12 @@ func _book_detail(id: String) -> void:
 	for c in b.opens:
 		gives.append("%s  ·  %s" % [Classes.info(c).name, String(Classes.info(c).about).replace("\n", "  ·  ")])
 		gives.append("In battle: %s" % ", ".join(Abilities.class_buttons(c).map(func(a): return String(Abilities.info(a).name))))
-	var learn := "Training: from %s" % Handbooks.rank_words(b.opens[0])
+	var rank := Handbooks.rank_for(b.opens[0])
+	var learn := "Training: %s" % ("from %s" % Ranks.info(rank).n if rank != "" else "regiment troopers")
 	if Handbooks.BOOKS.has(id) and Handbooks.ways_of(b.opens[0]).size() > 1:
 		learn += ", %d turns, %d with both teachers" % [Training.BASIC_TURNS, Training.BOTH]
+	if not Game.json_led:
+		learn += "  ·  Limit: " + ", ".join(b.opens.map(func(c): return "%s%d" % [String(Classes.info(c).short) + " " if b.opens.size() > 1 else "", Training.limit(c)]))
 	var wear := Handbooks.armour_words(id)
 	if wear != "":      # (one line, or a book with two classes runs off the screen)
 		learn += "  ·  Armour: " + (wear if id in ["medic", "mp"] else wear.trim_suffix(")") + ", plain)")

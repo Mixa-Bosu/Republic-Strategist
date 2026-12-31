@@ -4,7 +4,8 @@ extends Control
 ## with his numbers and his buttons in a fight on the left, every perk with its
 ## words on the right, and all the classes along the bottom. Arrows (or left and
 ## right) flip through them. "Train a clone" lists who can learn it, in the
-## place of the perks.
+## place of the perks. "5/6" is how many of the class you have, and the most
+## you can have (Training.LIMITS).
 ##
 ## No class is named in here: whatever Classes.ORDER, Perks.tree and Handbooks
 ## say is what it shows. The last tile is no class: OFFICER, what a man gets on
@@ -283,9 +284,10 @@ func _men() -> Array:
 ## Who could be one: [{e, can: "switch" (learned it before) | "train"}].
 func _pupils() -> Array:
 	var out := []
+	var full := Training.full(cls)
 	for e in _men():
 		var t: Dictionary = e.t
-		if not Classes.can_pick(t) or Classes.of(t) == cls or Training.learning(t) != "":
+		if not Classes.can_pick(t) or Classes.of(t) == cls or Training.learning(t) != "" or (full and RankRules.limited(t)):
 			continue
 		if cls in Training.ready(t):
 			out.append({"e": e, "can": "switch"})
@@ -297,8 +299,9 @@ func _pupils() -> Array:
 
 func refresh() -> void:
 	var brass := cls == OFFICER
-	var sig := str([cls, _picking, Classes.ORDER.map(func(c): return Handbooks.known(c)), Handbooks.hint(cls) if not brass else _post_words(),
-		_men().map(func(e): return [e.t.get("uid"), e.t.name, e.t.rank, Classes.of(e.t), e.t.get("knows"), Training.learning(e.t), Training.turns_left(e.t), Perks.waiting(e.t)])])
+	var sig := str([cls, _picking, Classes.ORDER.map(func(c): return Handbooks.known(c)), Handbooks.hint(cls) if not brass else _post_words(), Training.counts(),
+		_men().map(func(e): return [e.t.get("uid"), e.t.name, e.t.rank, Classes.of(e.t), e.t.get("knows"), Training.learning(e.t), Training.turns_left(e.t), Perks.waiting(e.t),
+			RankRules.battles(e.t) if RankRules.unassigned(e.t) else []])])
 	if sig == _sig:
 		return
 	_sig = sig
@@ -382,8 +385,13 @@ func _fill_kit() -> void:
 func _fill_mine() -> void:
 	_clear(_mine)
 	var brass := cls == OFFICER
-	var men := _men().filter(func(e): return RankRules.is_officer(e.t) if brass else (Classes.of(e.t) == cls and Training.learning(e.t) == "" or Training.learning(e.t) == cls))
+	var men := _men().filter(func(e): return RankRules.is_officer(e.t) if brass else cls in [Classes.of(e.t), Training.learning(e.t)])
 	_mine_head.text = "Your %s: %s" % ["officers" if brass else "clones", str(men.size()) if not men.is_empty() else "none yet"]
+	if not brass and Training.limit(cls) < RankRules.NO_LIMIT:
+		var all := Training.held(cls)
+		var gone := all - men.filter(func(e): return RankRules.limited(e.t)).size()
+		_mine_head.text = "Your clones: %d/%d" % [all, Training.limit(cls)] + (" (%d away)" % gone if gone > 0 else "")
+	_mine_head.add_theme_color_override("font_color", UITheme.GOLD if not brass and Training.full(cls) else UITheme.MUTED)
 	for e in men:
 		var t: Dictionary = e.t
 		var b := Button.new()
@@ -405,6 +413,8 @@ func _fill_mine() -> void:
 		var sub := UITheme.label("", 13, UITheme.MUTED)
 		if not brass and Training.learning(t) == cls:
 			sub.text = Training.left_words(t)
+		elif not brass and Training.learning(t) != "":
+			sub.text = "Next: %s" % Classes.info(Training.learning(t)).short
 		elif Perks.waiting(t) > 0:
 			sub.text = "Perk ready"
 			sub.add_theme_color_override("font_color", UITheme.GOLD)
@@ -415,6 +425,17 @@ func _fill_mine() -> void:
 			l.clip_text = true
 			col.add_child(l)
 		_mine.add_child(b)
+
+
+## Those who can't train for it yet, by name or how many: ". Unassigned: 2".
+func _not_yet(short: bool) -> String:
+	var men := _men().filter(func(e): return Classes.can_pick(e.t) and Training.learning(e.t) == "" and cls in Training.too_junior(e.t)).map(func(e): return e.t)
+	var rank := Handbooks.rank_for(cls)
+	if men.is_empty():
+		return ""
+	if rank != "":
+		return ". Rank needed: %s" % Ranks.info(rank).n if short else "Rank needed: %s. Not yet: %s" % [Ranks.info(rank).n, ", ".join(men.map(func(t): return String(t.name)))]
+	return ". Unassigned: %d" % men.size() if short else "Unassigned, not yet: %s" % ", ".join(men.map(func(t): return "%s (%d/%d battles)" % ([t.name] + RankRules.battles(t))))
 
 
 func _fill_foot(open: bool) -> void:
@@ -432,8 +453,8 @@ func _fill_foot(open: bool) -> void:
 		return
 	var can := _pupils()
 	if can.is_empty():
-		var rank := "" if cls in Handbooks.FREE else ". Rank needed: " + Handbooks.rank_words(cls)
-		var l := UITheme.label("Training: nobody free" + rank, 15, UITheme.MUTED, true)
+		var full := Training.full(cls)
+		var l := UITheme.label(Training.full_words(cls) if full else "Training: nobody free" + _not_yet(true), 15, UITheme.GOLD if full else UITheme.MUTED, true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_foot.add_child(l)
 		return
@@ -511,11 +532,14 @@ func _pick_mode(on: bool) -> void:
 
 func _fill_tiles() -> void:
 	_clear(_tiles)
+	var had := Training.counts()
 	for c in pages():
 		var brass: bool = c == OFFICER
 		var info: Dictionary = Classes.info(c) if not brass else {"name": "Officer: on top of a class", "short": "Officer", "icon": "star"}
 		var open := brass or Handbooks.known(c)
 		var on: bool = c == cls
+		var most: int = Training.limit(c) if not brass else RankRules.NO_LIMIT
+		var has := int(had.get(c, 0))
 		if brass:
 			_tiles.add_child(line(40))      # (no class: a line between it and them)
 		var b := Button.new()
@@ -541,6 +565,16 @@ func _fill_tiles() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.clip_text = true
 		col.add_child(l)
+		if open and most < RankRules.NO_LIMIT:
+			var n := UITheme.label("%d/%d" % [has, most], 13, UITheme.AMBER_TEXT if on else (UITheme.GOLD if has >= most else UITheme.MUTED))
+			n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			n.anchor_left = 1.0
+			n.anchor_right = 1.0
+			n.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			n.offset_left = -4
+			n.offset_right = -4
+			n.offset_top = 1
+			b.add_child(n)
 		_tiles.add_child(b)
 
 
@@ -613,7 +647,7 @@ func _fill_pupils() -> void:
 		refresh.call_deferred()
 		return
 	if can.any(func(p): return p.can == "train"):
-		_side.add_child(_words("Training: %s" % Training.terms(cls), 14))
+		_side.add_child(_words("Training: %s" % Training.terms(cls) + (". Places left: %d" % (Training.limit(cls) - Training.held(cls)) if Training.limit(cls) < RankRules.NO_LIMIT else ""), 14))
 	for p in can:
 		var t: Dictionary = p.e.t
 		var b := Button.new()
@@ -640,7 +674,7 @@ func _fill_pupils() -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(col)
 		col.add_child(UITheme.title(Ranks.called(t), 17))
-		col.add_child(UITheme.label("Now: %s" % TrooperPanel._plain(Classes.of(t)), 14, UITheme.MUTED))
+		col.add_child(UITheme.label("Now: %s" % TrooperPanel._plain(Classes.of(t)) + Training.last_chance(t), 14, UITheme.MUTED))
 		var no := Brig.leave_problem(t)
 		if no == "" and p.can != "switch":
 			no = Works.words(t)
@@ -649,18 +683,13 @@ func _fill_pupils() -> void:
 		how.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(how)
 		_side.add_child(b)
-	var young := _men().filter(func(e): return Classes.can_pick(e.t) and Training.learning(e.t) == "" and cls in Training.too_junior(e.t))
-	if not young.is_empty():
-		_side.add_child(_words("Rank needed: %s. Not yet: %s" % [Handbooks.rank_words(cls), ", ".join(young.map(func(e): return String(e.t.name)))], 14))
+	var young := _not_yet(false)
+	if young != "":
+		_side.add_child(_words(young, 14))
 
 
 func _enrol(t: Dictionary, how: String) -> void:
-	if Brig.leave_problem(t) != "":
-		return
-	if how == "switch":
-		Training.set_class(t, cls)
-		Game.queue_save()
-	elif Training.start(t, cls) != "":
+	if (Training.switch_to(t, cls) if how == "switch" else Training.start(t, cls)) != "":
 		Sfx.play("ui_refused")
 		return
 	Sfx.play("ui_confirm")
