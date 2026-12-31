@@ -3339,7 +3339,7 @@ func _build_hud() -> void:
 	_transmit = TransmissionPanel.new()
 	_transmit.can_show = _zoomed_in
 	_transmit.can_force = _on_screen
-	_transmit.waits = func() -> bool: return _brig != null and _brig.tour != null or _works != null and _works.in_the_dark()
+	_transmit.waits = func() -> bool: return _brig != null and _brig.tour != null or _works != null and _works.in_the_dark() or Kamino.landing()
 	_transmit.clicked.connect(fly_to)
 	# Cross or Tallis calling with a directive: click the call to answer.
 	_transmit.speaker_clicked.connect(func(who: String):

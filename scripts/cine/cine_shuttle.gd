@@ -1525,12 +1525,13 @@ static func stage(s: CineShot, outside := "space", opts := {}) -> Dictionary:
 	# (the little ship over the craft terminal is the one she stands in for)
 	ShipDecks.craft_shown(st.info, true)
 	# The gunship's pad goes, and the rack's own carbines (the men's are put
-	# there, each where its man's hand will find it).
+	# there, each where its man's hand will find it; `rack_full`: nobody
+	# arms from it in this scene, it stays as it is).
 	for n in root.get_children():
 		if String(n.name).begins_with("PadLine") or String(n.name).begins_with("PadBlock"):
 			n.queue_free()
 	var rack: Node3D = root.find_child("ArmsRack", false, false)
-	if rack != null:
+	if rack != null and not bool(opts.get("rack_full", false)):
 		for n in rack.get_children():
 			if String(n.name).begins_with("RackRifle"):
 				n.queue_free()

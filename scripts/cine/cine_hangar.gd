@@ -1027,7 +1027,14 @@ static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary, 
 			return _at((where[0] as Vector2).x, (where[0] as Vector2).y, head, floor_y - sink)
 	rig.drive_to(clip, t * float(leg.get("rate", 1.0)) + float(leg.get("phase", 0.0)), float(leg.get("rate", 1.0)), blend, 0.3)
 	var at: Transform3D = leg.at
-	return Transform3D(at.basis, at.origin - Vector3(0.0, rig.foot_lift(), 0.0))
+	var where := at.origin
+	# (`comes`: he is still coming to his place as he begins to stand, at the
+	# pace the stretch before left him with, and slows evenly: [metres he is
+	# short of it, which way he comes, seconds until he is there])
+	if leg.has("comes"):
+		var short := 1.0 - clampf((t - float(leg.t0)) / float(leg.comes[2]), 0.0, 1.0)
+		where -= (leg.comes[1] as Vector3) * (float(leg.comes[0]) * short * short)
+	return Transform3D(at.basis, where - Vector3(0.0, rig.foot_lift(), 0.0))
 
 
 ## Put a man where his way has him at the scene's moment b.t, playing what

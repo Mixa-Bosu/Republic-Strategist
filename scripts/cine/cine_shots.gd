@@ -25,7 +25,7 @@ const STORY_SKY := "goldcloud"   ## behind a shot that names no sky: the one ove
 
 
 static func names() -> Array:
-	return ["arrival", "engines", "flyby", "approach", "ambush", "hail", "wreck", "orbit", "descent", "drop", "embark", "ground_embark", "helmet_on", "helmet_off", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land", "renn_over", "renn_chase", "renn_board", "brief"]
+	return ["arrival", "engines", "flyby", "approach", "ambush", "hail", "wreck", "orbit", "descent", "drop", "embark", "ground_embark", "helmet_on", "helmet_off", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land", "shuttle_deboard", "renn_over", "renn_chase", "renn_board", "brief"]
 
 
 static func make(shot_name: String, opts := {}) -> CineShot:
@@ -72,6 +72,8 @@ static func make(shot_name: String, opts := {}) -> CineShot:
 			return CineShuttle.transit(opts)
 		"shuttle_land":
 			return CineShuttle.land(opts)
+		"shuttle_deboard":
+			return CineDeboard.make(opts)
 		"renn_over":
 			return CineRenn.over(opts)
 		"renn_chase":

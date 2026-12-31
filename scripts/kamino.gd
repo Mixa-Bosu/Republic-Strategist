@@ -145,10 +145,55 @@ static func _pick_up() -> void:
 		if Pods.picked_up(came):
 			Game._log(news)      # (the first of them walk down the ramp to you: story/pods/plain_white.txt)
 		else:
+			shuttle_in(a, came)
 			Game._report(news, "kamino_aboard", _words(n).merged({"ship": a.name, "planet": "Kamino"}))
 		Game.changed.emit()
 	if waiting() > 0 and not Game.armies_at(WORLD, Game.REPUBLIC).filter(func(a): return a.get("ship", "") != "" and not Game.in_transit(a)).is_empty():
 		pass   # (full ships: the rest wait for the next one)
+
+
+## The men a ship has taken aboard and nobody has watched arrive yet, for the
+## scene of their shuttle setting them down in her hangar (CineDeboard):
+## [{"ship": her name, "men": [troopers], "of": this campaign's state}, ...].
+## Not saved: after a load they are simply aboard.
+static var _landed: Array = []
+## That scene is on screen, from take_landed() until seen().
+static var _showing := false
+
+
+## A ship has new men aboard: their shuttle will be seen coming in.
+static func shuttle_in(ship: Dictionary, men: Array) -> void:
+	if not men.is_empty():
+		_landed.append({"ship": String(ship.get("name", "")), "men": men.duplicate(), "of": state()})
+
+
+## Is such a scene waiting? (One left over from another campaign is not.)
+static func landed() -> bool:
+	_landed = _landed.filter(func(e): return is_same(e.of, Game.kamino))
+	return not _landed.is_empty()
+
+
+## Is one waiting, or on screen now? Nobody tells you they are aboard before
+## you have seen them come (the hub's comm waits for this).
+static func landing() -> bool:
+	return Game.phase == "campaign" and (landed() or _showing)
+
+
+## The scenes that wait, handed over once to whoever shows them. He says
+## seen() when it is over.
+static func take_landed() -> Array:
+	var out := _landed if landed() else []
+	_landed = []
+	_showing = not out.is_empty()
+	return out
+
+
+static func showing() -> bool:
+	return _showing
+
+
+static func seen() -> void:
+	_showing = false
 
 
 ## For the crew's lines about them: one man or several.

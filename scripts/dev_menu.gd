@@ -199,7 +199,7 @@ func _ready() -> void:
 	])
 	_section(body, "TROOPS", [
 		["+5 XP to all", _xp, "Every clone gets 5 XP (promotions, perk points)."],
-		["4 new men aboard", _new_men, "Four unassigned privates, as they come from Kamino, on the first ship with room."],
+		["4 new men aboard", _new_men, "Four unassigned privates, as they come from Kamino, on the first ship with room. Their shuttle sets them down in the hangar first."],
 		["New men: battle, 1 kill", _new_men_fight.bind(1), "Every unassigned private has been in a battle and got a droid. After 2 of these he joins the 77th Expeditionary Fleet: you name him and pick his armour."],
 		["New men: battle, no kills", _new_men_fight.bind(0), "Every unassigned private has been in a battle and got nobody: he needs 3 battles now."],
 		["Wound one", _wound, "A random healthy clone gets wounded (first wound)."],
@@ -1837,10 +1837,13 @@ func _new_men() -> String:
 		if n <= 0:
 			continue
 		var sq: Dictionary = Game.reserves_of(a)
+		var came := []
 		for i in n:
-			sq.troopers.append(Kamino.fresh_clone())
+			came.append(Kamino.fresh_clone())
+			sq.troopers.append(came[-1])
 		Game._tag(sq)
 		Game._reserves_last(a)
+		Kamino.shuttle_in(a, came)
 		Game.changed.emit()
 		return "%d unassigned privates aboard %s, in the reserves." % [n, a.name]
 	return "No ship has room."

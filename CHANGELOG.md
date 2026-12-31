@@ -2,6 +2,17 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.268 (Dec 31): The shuttle from Kamino
+Every time a ship of yours takes new troopers aboard at Kamino, you see them arrive.
+- A Nu-class shuttle of the 77th flies in through the hangar mouth with Kamino outside, folds its wings up and sets down. The hatch comes down, and the new men walk down the ramp in file with their carbines in both hands, fall in on the deck in one rank and brace up.
+- The men are the ones who joined, under the numbers they were ordered with: one to three of them as a rule, eight at most in one scene. Ships that pick up on the same turn share the one scene.
+- It takes about 17 seconds for one man and 19 for three. A click skips it.
+- The corner says which ship and how many: "New troopers: 3".
+- The crew's word on the comm that they are aboard waits until the scene has faded out, and the war's clock stops for it.
+- The first two men of a campaign keep their own scene on the ramp.
+- With the classic gunship ride picked in the dev menu there is no scene.
+- F10 > Troops > "4 new men aboard" plays it with four.
+
 ## v0.267 (Dec 31): Droids with more than one idea
 **First contact**
 - A group of droids that has just met your soldiers only moves on that turn, whether they spotted you or you spotted them. They shoot from their next turn. That goes for every ground battle, ships and special missions included.

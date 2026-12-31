@@ -2155,6 +2155,36 @@ func _call_to_table(why: String, line: String) -> void:
 	room.refresh()
 
 
+## New men have come up from Kamino: their shuttle sets them down in the
+## hangar (CineDeboard) before anybody tells you they are aboard (the comm
+## waits for Kamino.landing()). Everybody who came since the last time is in
+## the one scene. True if it plays.
+func _kamino_poll() -> bool:
+	# (its scene has faded out, or went some other way: the comm is free again)
+	if Kamino.showing() and not (cinematic and cinematic.is_playing()):
+		Kamino.seen()
+	if not Kamino.landed() or Game.phase != "campaign" or Game.game_over != "":
+		return false
+	if not room.visible or room.covered.call() or vn.visible or _title.visible or dialogue.visible:
+		return false
+	if (_alert and _alert.visible) or _prompt.visible or space_view.is_open() or room.on_the_comm(true):
+		return false
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or title_card.covers() or battle.visible:
+		return false
+	var men := []
+	var ship := ""
+	for e in Kamino.take_landed():
+		men.append_array(e.men)
+		if ship == "":
+			ship = String(e.ship)
+	if CineLaat.style() != "full":
+		Kamino.seen()
+		return false
+	Game.auto_pause()
+	cinematic.play([{"shot": "shuttle_deboard", "opts": {"men": men}}], ship, "New troopers: %d" % men.size(), Callable())
+	return true
+
+
 ## Show the next crew line waiting, if the hub is free. True if it did.
 func _speak_next() -> bool:
 	if _speak_q.is_empty() or dialogue.visible:
@@ -2203,7 +2233,7 @@ func _name_next() -> bool:
 
 
 func _prologue_poll() -> void:
-	if _report_next() or _speak_next() or _name_next() or _find_next():
+	if _report_next() or _kamino_poll() or _speak_next() or _name_next() or _find_next():
 		return
 	if not room.visible or room.covered.call() or vn.visible or _title.visible:
 		return
