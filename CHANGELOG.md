@@ -2,6 +2,30 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.266 (Dec 31): Chapters, books and stripes
+**Chapters**
+- Landing on Anaxes, the battle in orbit and holding the planet are one chapter: "Boots on Anaxes". The story so far has nine chapters instead of eleven, and there is one title card on the way through Anaxes instead of three. Saves keep their place.
+
+**Handbooks**
+- A handbook takes real time at the research table. Handed in during the opening on Anaxes, it used to be read by the time you had walked round the ship: the war's clock ran on there while the turns stood still. Books, research and building work in the opening only move on with a turn now.
+- Reading times: pilot 12 turns, medic, sniper, signaller and ordnance 18, recon and ARF 24, ARC 48. Research stations make them shorter.
+- The Research room, the crew records and Kamino count in turns instead of hours.
+- Saving while "Next turn" runs keeps your own game speed. It used to come back on the fastest.
+
+**Training**
+- Nobody is trained before his first stripe. From Lance Corporal (3 battles won) a trooper can learn any class you've unlocked. ARC and Commando still take a Sergeant. Whoever has a class already keeps it.
+- The class page and the lockers show who is still missing battles, and how many. "Ready to train" on the comlink counts the men who can start now.
+- On the way to Christophsis, the goal "Train a pilot" names the clone who is closest to his stripe and how many battles he has won.
+
+**The wounded**
+- Cider shows you how a wounded man gets a bed: the first time somebody is hurt and there's a free bed at his world, he asks for a word, opens that world and talks you through it. If there's no bed there, he says where to take them. He'll show you again if you ask.
+- "Wounded" on the comlink says how many need a bed and which world has one.
+
+**Kamino**
+- A trooper costs 120 credits and 30 supplies (it was 15 supplies), and you can order 3 in 6 turns (it was 6 in 3). A whole infirmary is hardly more than one new man.
+- The men have their numbers from the moment you order them, and the Kamino page shows them while they wait. It also says how many you've lost, and who was the last.
+- The perk Thrifty takes 6 supplies off each man instead of 3.
+
 ## v0.265.2 (Dec 31): The canister on the back of the belt
 On the way to command, the thermal detonator is the white canister that every clone has on the back of his belt.
 - In the dugout the sergeant takes the last two out of their box, one after the other, and holds them out. Rook takes them, reaches behind him and clips them into two clamps on the back of his belt. His rifle hangs a little higher, so that they can be seen. The box stands where the sergeant can reach it, and he can with a cut leg too.

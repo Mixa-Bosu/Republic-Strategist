@@ -145,11 +145,11 @@ Day one, and now:
 | **18 Dec** | 0.18 to 0.42.1 | Fighter squadrons, admirals, orbital defences and boarding. Ground combat rebuilt with real cover, dashes and overwatch. |
 | **19 Dec** | 0.42.2 to 0.44.1 | Proper ground, rocks and buildings under the battles. Most of the regiments above were painted around now. |
 | **20 Dec** | 0.45 | You can get out of the chair: the war room on foot, a bunk room, and the crew in their own paint. |
-| **21 Dec** | 0.46 to 0.54 | The war stopped running in real time and started waiting for you. Saves, the gunship ride, a cockpit, a medbay, and the first six chapters of the story. |
+| **21 Dec** | 0.46 to 0.54 | The war stopped running in real time and started waiting for you. Saves, the gunship ride, a cockpit, a medbay, and the first four chapters of the story. |
 | **22 Dec** | 0.54.1 to 0.105 | The ship rebuilt, with a crew that walks around it, eats and gossips. Space in full 360, bigger battlefields with missions, perks, droidekas, droids that hide, and fights beside other regiments. |
 | **23 Dec** | 0.106 to 0.146 | Bases, prisons, siege guns and cities, each three battles long. The regiment channels, ranks, the attack shuttle, and sound for nearly everything. |
-| **24 Dec** | 0.147 to 0.172 | Every story scene moved into real 3D rooms. The missing crew, chapters 7 to 9, and the 83rd's armour. |
-| **28 Dec** | 0.173 to 0.233 | Hunker's and Soi's stories, chapters 10 and 11 on Umbara, the ship as a hologram, and people who fall over properly. |
+| **24 Dec** | 0.147 to 0.172 | Every story scene moved into real 3D rooms. The missing crew, chapters 5 to 7, and the 83rd's armour. |
+| **28 Dec** | 0.173 to 0.233 | Hunker's and Soi's stories, chapters 8 and 9 on Umbara, the ship as a hologram, and people who fall over properly. |
 | **29 Dec** | 0.234 to 0.251 | Mimban and its trenches, rocket droids, Rook's story, a card table, a firing range, a fighter of your own, a title card for every chapter, a brig you can walk into, and a back door on Umbara. |
 | **30 Dec** | 0.252 to 0.264 | Your own hands at the card table and the firing range, the menus in one look, a briefing in the hangar before the big missions, a second floor for the brig, guards who brace up when you walk by, clones who fire as they run, new lamps and signs through the whole ship, a mess hall, a firing range and a brig you have to put together yourself, and Rook's long way to command. |
 | **Now** | | Polishing. Nothing new for a bit, just making what's there look, sound and play better. |
@@ -168,17 +168,15 @@ No twists on this page, only where things stand.
 |                                  | Chapter |
 |---|:--|
 | <img src="docs/img/story/01.jpg" width="230" alt=""> | ✔ **1. Aboard the Bastion**<br>The 77th got you out. Now everybody wants to know what's in your head, you included.<br><sub>In the game since 0.49</sub> |
-| <img src="docs/img/story/02.jpg" width="230" alt=""> | ✔ **2. Boots on Anaxes**<br>One small ship, no fuel, and a droid outpost in the canyons.<br><sub>In the game since 0.49</sub> |
-| <img src="docs/img/story/03.jpg" width="230" alt=""> | ✔ **3. Retake the orbit**<br>Your first space battle, with Hunker talking you through it.<br><sub>In the game since 0.50</sub> |
-| <img src="docs/img/story/04.jpg" width="230" alt=""> | ✔ **4. Hold Anaxes**<br>They want it back. You have four turns to dig in.<br><sub>In the game since 0.50</sub> |
-| <img src="docs/img/story/05.jpg" width="230" alt=""> | ✔ **5. The full scan**<br>Cider puts you under the big scanner. It takes every bit of power the ship has.<br><sub>In the game since 0.51</sub> |
-| <img src="docs/img/story/06.jpg" width="230" alt=""> | ✔ **6. The logo**<br>There's a mark on the chip. Your patrols go from world to world asking who has seen it.<br><sub>In the game since 0.51</sub> |
-| <img src="docs/img/story/07.jpg" width="230" alt=""> | ✔ **7. Three chairs**<br>Somebody has. He's 71, and he lives behind a blockade.<br><sub>In the game since 0.172</sub> |
-| <img src="docs/img/story/08.jpg" width="230" alt=""> | ✔ **8. 1140 Prism Court**<br>An evening on Christophsis, a good chair, and a lift.<br><sub>In the game since 0.172</sub> |
-| <img src="docs/img/story/09.jpg" width="230" alt=""> | ✔ **9. The docket**<br>What you brought home goes up on the holotable.<br><sub>In the game since 0.172</sub> |
-| <img src="docs/img/story/10.jpg" width="230" alt=""> | ✔ **10. Cold Store Nine**<br>Nineteen of the 38th are behind a black wall on Umbara. Every night one of them says good night over the radio.<br><sub>In the game since 0.221</sub> |
-| <img src="docs/img/story/11.jpg" width="230" alt=""> | ✔ **11. One item, awake**<br>A talk you've been waiting for.<br><sub>In the game since 0.221</sub> |
-|  | **12. ???**<br>The game says thank you here, and lets you keep playing.<br><sub>On hold while the rest gets polished</sub> |
+| <img src="docs/img/story/02.jpg" width="230" alt=""> | ✔ **2. Boots on Anaxes**<br>One small ship, no fuel, and a droid outpost in the canyons. Then your first space battle, with Hunker talking you through it, and four turns to dig in before they want it all back.<br><sub>In the game since 0.49</sub> |
+| <img src="docs/img/story/03.jpg" width="230" alt=""> | ✔ **3. The full scan**<br>Cider puts you under the big scanner. It takes every bit of power the ship has.<br><sub>In the game since 0.51</sub> |
+| <img src="docs/img/story/04.jpg" width="230" alt=""> | ✔ **4. The logo**<br>There's a mark on the chip. Your patrols go from world to world asking who has seen it.<br><sub>In the game since 0.51</sub> |
+| <img src="docs/img/story/05.jpg" width="230" alt=""> | ✔ **5. Three chairs**<br>Somebody has. He's 71, and he lives behind a blockade.<br><sub>In the game since 0.172</sub> |
+| <img src="docs/img/story/06.jpg" width="230" alt=""> | ✔ **6. 1140 Prism Court**<br>An evening on Christophsis, a good chair, and a lift.<br><sub>In the game since 0.172</sub> |
+| <img src="docs/img/story/07.jpg" width="230" alt=""> | ✔ **7. The docket**<br>What you brought home goes up on the holotable.<br><sub>In the game since 0.172</sub> |
+| <img src="docs/img/story/08.jpg" width="230" alt=""> | ✔ **8. Cold Store Nine**<br>Nineteen of the 38th are behind a black wall on Umbara. Every night one of them says good night over the radio.<br><sub>In the game since 0.221</sub> |
+| <img src="docs/img/story/09.jpg" width="230" alt=""> | ✔ **9. One item, awake**<br>A talk you've been waiting for.<br><sub>In the game since 0.221</sub> |
+|  | **10. ???**<br>The game says thank you here, and lets you keep playing.<br><sub>On hold while the rest gets polished</sub> |
 
 ## Side stories
 

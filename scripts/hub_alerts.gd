@@ -62,9 +62,13 @@ static func list(room_of: Callable) -> Array:
 			out.append(_one("book", "war", "Hand in: %s's handbook" % Handbooks.owner(books[0]), "", false, "vale"))
 		if _desk_free():
 			out.append(_one("research", "war", "Research: no project", "", false, "vale"))
-		var fresh := Training.fresh()
+		# (Once you know how it goes: BedLesson.)
+		var ward := BedLesson.place() if Game.flags.has("bed_lesson") else {}
+		if not ward.is_empty():
+			out.append(_one("beds", "war", "Wounded: %d. Free beds: %s" % [ward.men.size(), Game.planets[ward.pid].name], "", false))
+		var fresh := Training.fresh().size()
 		if fresh > 0:
-			out.append(_one("train", "lockers", "Untrained troopers: %d" % fresh, "", false))
+			out.append(_one("train", "lockers", "Ready to train: %d" % fresh, "", false))
 		var n := _perks()
 		if n != "":
 			out.append(_one("perks", "lockers", n, "", false))
@@ -80,7 +84,7 @@ static func _crew(room_of: Callable, out: Array) -> Array:
 	for id in Cast.CAST.keys() + Cast.BUNK.keys():
 		if Directives.is_officer(id):
 			continue
-		if not (Prologue.urgent(id) or Pods.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id) or ShipLesson.urgent(id) or Envoy.has_news(id)):
+		if not (Prologue.urgent(id) or Pods.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id) or ShipLesson.urgent(id) or BedLesson.urgent(id) or Envoy.has_news(id)):
 			continue
 		var room := String(room_of.call(id))
 		if room == "":
@@ -100,6 +104,8 @@ static func story_of(id: String) -> String:
 		return "Side story"
 	if ShipLesson.urgent(id):
 		return "Ship upgrades"
+	if BedLesson.urgent(id):
+		return "The wounded"
 	if Greetings.pending(id):
 		return ""
 	if Envoy.has_news(id):

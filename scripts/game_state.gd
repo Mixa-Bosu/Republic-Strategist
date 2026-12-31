@@ -28,7 +28,7 @@ const DOCK_MINUTES := 30.0       # minutes on the war's clock for one tracker tr
 const INFIRMARY_MINUTES := 20.0  # minutes on the war's clock to patch up one wounded trooper
 const BUILDINGS := {
 	"dock": {"name": "Republic Dock", "cost": 200, "about": "Tracker figures arrive here. Speed: 1 every 3 turns."},
-	"infirmary": {"name": "Infirmary", "cost": 150, "about": "Heals 3 troopers at once (upgraded: 5). Time: %d minutes each." % INFIRMARY_MINUTES},
+	"infirmary": {"name": "Infirmary", "cost": 150, "about": "Heals 3 troopers at once (upgraded: 5). Time: %d turns each." % int(INFIRMARY_MINUTES * 60.0 / TICK_SECONDS)},
 	"factory": {"name": "Ship Factory", "cost": 300, "about": "Builds ships. With ARC-170 plans: 1 squadron every 2 hours (max %d per factory)." % FACTORY_MAX},
 	"ioncannon": {"name": "Planetary Ion Cannon", "cost": 600, "about": "Fires at orbit. Target: 1 attacking capital ship, shields and power off for 1 minute. Reload: 4 minutes. Limit: 1 per world. Needs: research."},
 	"lab": {"name": "Research Station", "cost": 350, "about": "Research: +25% speed each (max 4). 1 station: level 2 projects. 2 stations: level 3. Limit: 1 per world."},
@@ -595,6 +595,12 @@ static func duration_text(sec: float) -> String:
 	if h < 48:
 		return "%d h %d min" % [h, m % 60] if m % 60 != 0 else "%d h" % h
 	return "%d days" % floori(h / 24.0)
+
+
+## The same in turns: "1 turn", "18 turns".
+static func turns_text(sec: float) -> String:
+	var n := maxi(1, ceili(sec / TICK_SECONDS - 0.001))
+	return "1 turn" if n == 1 else "%d turns" % n
 
 
 ## Where a moving army is between two worlds: {"from", "to", "t"} (t = 0..1).
@@ -1456,6 +1462,8 @@ func _process(delta: float) -> void:
 		space.count_time(delta, float(SPEEDS[speed]), run)
 	if run:
 		clock += delta * float(SPEEDS[speed])
+		if Prologue.active() and not Prologue.waiting():
+			_no_turns(delta * float(SPEEDS[speed]))
 		if _clock_target > 0.0 and clock >= _clock_target:
 			# The opening's NEXT TURN: one turn on, then stop (Prologue
 			# sees the new time before the pause).
@@ -1490,6 +1498,15 @@ func _process(delta: float) -> void:
 	if _save_queued:
 		_save_queued = false
 		save_game()
+
+
+## The opening only has turns while it waits for a ship. The rest of the time
+## the clock runs for the fights and the med bay, and work aboard that is
+## counted in turns stands still.
+func _no_turns(secs: float) -> void:
+	lab.put_off(secs)
+	Handbooks.put_off(secs)
+	Works.put_off(secs)
 
 
 ## Docks hand out arrivals, infirmaries discharge patients. True if anything changed.
@@ -2824,7 +2841,7 @@ func next_plot(id: String) -> Dictionary:
 
 ## Something new to talk about? (shows the "!" on their message icon)
 func has_new_talk(id: String) -> bool:
-	if Greetings.pending(id) or Prologue.urgent(id) or Pods.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id) or ShipLesson.urgent(id):
+	if Greetings.pending(id) or Prologue.urgent(id) or Pods.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id) or ShipLesson.urgent(id) or BedLesson.urgent(id):
 		return true
 	if Directives.is_officer(id):
 		return Directives.has_news(id)
@@ -2884,7 +2901,8 @@ func save_data() -> Dictionary:
 		"tracker_path": tracker_path, "next_id": _next_id, "next_uid": _next_uid,
 		"ai_op": ai_op, "ai_next_op": ai_next_op, "intel": intel, "version": SAVE_VERSION, "pieces": Regiments.PIECES,
 		"json_led": json_led, "next_tick_at": next_tick_at, "next_income_at": next_income_at,
-		"clock": clock, "clock_start": clock_start, "play_secs": play_secs, "speed": speed,
+		"clock": clock, "clock_start": clock_start, "play_secs": play_secs,
+		"speed": _turn_speed if running_next_turn() and _turn_speed > 0 else speed,     # (not the rush to the next turn)
 		"autosave_turn": _autosave_turn,
 		"hyperdrive": hyperdrive, "promotions": promotions, "last_drop_day": last_drop_day,
 		"generals_down": generals_down, "standing": standing, "bounties": bounties,

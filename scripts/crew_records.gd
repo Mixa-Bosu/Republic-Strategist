@@ -467,7 +467,7 @@ func _middle_story() -> void:
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(frame)
 	var pic := TextureRect.new()
-	pic.texture = load(BACKDROPS + String(ch.pic))
+	pic.texture = load(BACKDROPS + CrewFile.main_pic())
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.custom_minimum_size = Vector2(0, 226)

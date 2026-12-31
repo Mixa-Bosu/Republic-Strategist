@@ -1,14 +1,16 @@
 class_name Kamino
 extends RefCounted
-## Reinforcements from Kamino, ordered with supplies over the Mixoo-1's
-## long-range array and picked up by a ship of yours.
+## Reinforcements from Kamino, ordered over the Mixoo-1's long-range array and
+## picked up by a ship of yours. One man costs nearly as much as an infirmary:
+## keeping him alive is always cheaper than the next one.
 ##
 ## 1. Once the war is on and you hold a second world (or 12 hours in), Chime
 ##    has scrounged enough salvage for the array: his "!" in the hub. Building
 ##    it costs ARRAY_CREDITS and ARRAY_SUPPLIES and takes ARRAY_HOURS.
-## 2. Online: the Kamino page in his holonet office orders clones, supplies
-##    each, MAX_ORDER of them in ORDER_TURNS turns. They're ready on Kamino
-##    READY_HOURS later.
+## 2. Online: the Kamino page in his holonet office orders clones, credits and
+##    supplies each, MAX_ORDER of them in ORDER_TURNS turns. They have their
+##    numbers from that moment (an order's `nums`, then `due` while they wait),
+##    and they're ready on Kamino READY_HOURS later.
 ## 3. Any ship of yours at Kamino takes aboard as many as she has room for.
 ##    Each has a CT number and nothing else: a private without a regiment, in
 ##    plain armour, until he has two battles behind him and you name him
@@ -25,9 +27,10 @@ const WORLD := "kamino"
 const ARRAY_CREDITS := 150
 const ARRAY_SUPPLIES := 30
 const ARRAY_HOURS := 2.0
-const CLONE_SUPPLIES := 15        # each fresh trooper (see price)
-const MAX_ORDER := 6              # this many clones ...
-const ORDER_TURNS := 3            # ... in this many turns
+const CLONE_CREDITS := 120        # each fresh trooper ...
+const CLONE_SUPPLIES := 30        # ... and supplies (see price)
+const MAX_ORDER := 3              # this many clones ...
+const ORDER_TURNS := 6            # ... in this many turns
 const READY_HOURS := 1.0
 const OFFER_WORLDS := 2           # the array is offered once you hold this many worlds...
 const OFFER_TURNS := 72           # ...or after 12 hours of war (10-minute war steps)
@@ -97,6 +100,7 @@ static func tick(now: float) -> void:
 		if now >= float(o.ready_at):
 			s.orders.erase(o)
 			done += int(o.n)
+			s.due = s.get("due", []) + o.get("nums", [])
 	if done > 0:
 		s.waiting = waiting() + done
 		Game._report("Ready on Kamino: %d clones. Send any ship." % done, "kamino_ready", _words(done).merged({"planet": "Kamino"}))
@@ -132,13 +136,12 @@ static func _pick_up() -> void:
 				s.drafts = int(s.get("drafts", 0)) + 1
 				squad = {"name": "Kamino Draft %d" % int(s.drafts), "troopers": []}
 				a.squads.append(squad)   # (first, so no two of them get the same name)
-			came.append(fresh_clone())
+			came.append(fresh_clone(String(s.due.pop_front()) if not s.get("due", []).is_empty() else ""))
 			squad.troopers.append(came[-1])
 			Game._tag(squad)
 		Game._reserves_last(a)
 		s.waiting = waiting() - n
-		s.fresh = int(s.get("fresh", 0)) + n   # (to train: the comlink says so until you've been to the lockers)
-		var news := "%s: picked up %d clone%s at Kamino.%s" % [a.name, n, "" if n == 1 else "s", " Training: in the lockers." if Training.any_open() else ""]
+		var news := "%s: picked up %d clone%s at Kamino.%s" % [a.name, n, "" if n == 1 else "s", " Training: from %s." % Ranks.info(Handbooks.FIRST_STRIPE).n if Training.any_open() else ""]
 		if Pods.picked_up(came):
 			Game._log(news)      # (the first of them walk down the ramp to you: story/pods/plain_white.txt)
 		else:
@@ -154,10 +157,19 @@ static func _words(n: int) -> Dictionary:
 		else {"n": n, "men": "one new trooper", "Men": "One new trooper", "are": "is", "them": "him"}
 
 
+## The numbers of the men you've ordered and don't have aboard yet.
+static func numbers() -> Array:
+	var out: Array = state().get("due", []).duplicate()
+	for o in state().orders:
+		out.append_array(o.get("nums", []))
+	return out
+
+
 ## A new trooper off the Kamino line. Infantry, until somebody trains him, and
-## a number until he has earned a name.
-static func fresh_clone() -> Dictionary:
-	var num := CloneNames.number()
+## a number until he has earned a name. num: the one he was ordered under.
+static func fresh_clone(num := "") -> Dictionary:
+	if num == "":
+		num = CloneNames.number()
 	return {"name": num, "num": num, "rank": "private", "role": "", "cls": "infantry", "reg": "unassigned", "unassigned": true, "kamino": true}
 
 
@@ -228,12 +240,14 @@ static func order_problem(n: int) -> String:
 		return "1 to %d at a time." % MAX_ORDER
 	if n > orders_left():
 		return "Orders left: %d. More in: %s" % [orders_left(), "1 turn" if orders_back_in() == 1 else "%d turns" % orders_back_in()]
+	if Game.credits[Game.REPUBLIC] < n * CLONE_CREDITS:
+		return "Needs %d credits." % (n * CLONE_CREDITS)
 	if Game.econ.supplies() < n * price():
 		return "Needs %d supplies." % (n * price())
 	return ""
 
 
-## Supplies for one trooper. A thrifty officer gets them for less (Officers).
+## Supplies for one trooper, on top of CLONE_CREDITS. A thrifty officer gets them for less (Officers).
 static func price() -> int:
 	return maxi(1, CLONE_SUPPLIES - Officers.cheaper())
 
@@ -242,14 +256,18 @@ static func order(n: int) -> String:
 	var why := order_problem(n)
 	if why != "":
 		return why
-	var cost := n * price()
-	Game.econ.add_supplies(-cost)
-	state().orders.append({"n": n, "ready_at": Game._now() + READY_HOURS * 3600.0})
+	Game.econ.spend(n * CLONE_CREDITS, n * price())
+	var o := {"n": n, "nums": [], "ready_at": Game._now() + READY_HOURS * 3600.0}
+	state().orders.append(o)
+	for i in n:
+		o.nums.append(CloneNames.number())
 	state().sent = _lately() + [[Game.turn, n]]
-	Game._log("Ordered: %d clones from Kamino (%d supplies). Ready in %s." % [n, cost, Game.duration_text(READY_HOURS * 3600.0)])
+	var wait := Game.turns_text(READY_HOURS * 3600.0)
+	Game._log("Ordered from Kamino: %s (%d credits, %d supplies). Ready in %s." % [", ".join(o.nums), n * CLONE_CREDITS, n * price(), wait])
 	Game.queue_save()
 	Game.changed.emit()
-	return "Sent, sir. Kamino says %d fresh troopers in %s. Then somebody has to go and fetch them." % [n, Game.duration_text(READY_HOURS * 3600.0)]
+	return "Sent, sir. %s. %s in %s, and then somebody has to go and fetch %s." % [
+		o.nums[0] if n == 1 else ", ".join(o.nums.slice(0, -1)) + " and " + o.nums[-1], "He's ready" if n == 1 else "They're ready", wait, "him" if n == 1 else "them"]
 
 
 # ================================================================ Chime's talk

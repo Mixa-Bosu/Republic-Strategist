@@ -201,6 +201,12 @@ static func _settle(now: float) -> void:
 	j.since = now
 
 
+## Time goes by that doesn't count (the opening).
+static func put_off(secs: float) -> void:
+	if not job().is_empty():
+		job().since = float(job().since) + secs
+
+
 static func _left_over() -> float:
 	var j := job()
 	return float(JOBS[j.id].work) - float(j.done) - maxf(0.0, Game._now() - float(j.since)) / Game.TICK_SECONDS * hands()

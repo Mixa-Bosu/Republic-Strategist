@@ -11,6 +11,7 @@ signal book_taken(id: String)   # one of the crew gave you his handbook (Handboo
 signal office_requested   # Chime: "Let's see the holonet office."
 signal channels_requested # Chime: "Get me one of the regiments."
 signal ship_requested(id: int)              # Hunker: "Show me."
+signal planet_requested(pid: String)        # Cider: the same
 signal tour_requested(id: String)           # the brig's guard: "Lead the way."
 signal tremor                              ## the ship shudders ("!tremor" in a talk)
 signal line_said(who: String, text: String)   # the clone in the hub talks with his hands
@@ -148,7 +149,7 @@ func open(char_id: String, where := "") -> void:
 	_speaking = ""
 	# A story talk comes first; he tells you who he is as he starts it
 	# (otherwise your first talk with anyone is his hello).
-	var story_due := Prologue.urgent(char_id) or Pods.urgent(char_id) or ChipStory.urgent(char_id) or SideStories.urgent(char_id) or Kamino.urgent(char_id) or ShipLesson.urgent(char_id)
+	var story_due := Prologue.urgent(char_id) or Pods.urgent(char_id) or ChipStory.urgent(char_id) or SideStories.urgent(char_id) or Kamino.urgent(char_id) or ShipLesson.urgent(char_id) or BedLesson.urgent(char_id)
 	if story_due and not Cast.known(char_id):
 		Cast.meet([char_id])
 	_set_speaker(char_id)
@@ -170,6 +171,8 @@ func open(char_id: String, where := "") -> void:
 		_talk = Kamino.talk(char_id)       # Chime's long-range array
 	elif ShipLesson.urgent(char_id):
 		_talk = ShipLesson.talk(char_id)   # Hunker shows you a ship's own screen
+	elif BedLesson.urgent(char_id):
+		_talk = BedLesson.talk(char_id)    # Cider shows you the infirmary's beds
 	elif Envoy.urgent(char_id):
 		_talk = Envoy.talk(char_id)        # the council after a lost Venator, Chime's brief
 	elif Game.cast_wounded(char_id):
@@ -305,6 +308,7 @@ func _work_talk(where: String) -> Dictionary:
 	for i in asks.size():
 		opts.append([asks[i][0], "w%d" % i, 0])
 	opts.append_array(ShipLesson.ask(_id))
+	opts.append_array(BedLesson.ask(_id))
 	opts.append(["\"Carry on.\"", "", 0])
 	var nodes := {"start": {"say": [lines[randi() % lines.size()]], "opts": opts}}
 	for i in asks.size():
@@ -340,6 +344,7 @@ func _small_talk() -> Dictionary:
 		if Contacts.any_open():
 			opts.insert(1, ["\"Get me one of the regiments.\"", "!channels>", 0])
 	opts.append_array(ShipLesson.ask(_id))
+	opts.append_array(BedLesson.ask(_id))
 	opts.append(["\"That's all.\"", "", 0])
 	var pick: Variant = chat[randi() % chat.size()]
 	var said: Array = pick if pick is Array else [pick]   # one line, or an exchange
@@ -585,6 +590,15 @@ func _choose(i: int) -> void:
 			return
 		elif what.begins_with("ship_"):
 			ShipLesson.act(what)
+		elif what == "bed_show":
+			BedLesson.act(what)
+			_go(next)
+			var at := BedLesson.place()
+			if not at.is_empty():
+				planet_requested.emit(String(at.pid))
+			return
+		elif what.begins_with("bed_"):
+			BedLesson.act(what)
 		elif what == "brig_tour":
 			var who := _id if _trooper.is_empty() else Aboard.id_of(_trooper)
 			_go(next)

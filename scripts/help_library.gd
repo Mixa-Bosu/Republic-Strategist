@@ -121,16 +121,16 @@ const TOPICS := [
 		"[b]XP for the next rank[/b]\nLance corporal: 8, and 3 battles won\nCorporal: 13\nSergeant: 19\nWarrant officer: 25\n2nd lieutenant (tracker campaign): 27\nLieutenant: 28\nCaptain: 34\nA rank given up for a perk: half",
 		"[b]No free seat[/b]\nWaiting line: most XP first\nA seat opens: promotion or death\nList: Squad management > Ranks",
 		"[b]Officers[/b]\nPosts: 1 per 32 soldiers\nPick: 1 of 3 candidates. Cost: 200 credits\nRanks: 2nd lieutenant, lieutenant, captain",
-		"[b]Officer styles (whole ship)[/b]\nBold: +5 aim when attacking\nCareful: +1 turn before bleeding out\nThrifty: Kamino clones -3 supplies\nTeacher: +1 XP per battle\nCaptain: double bonus\nSame style twice: counts once",
+		"[b]Officer styles (whole ship)[/b]\nBold: +5 aim when attacking\nCareful: +1 turn before bleeding out\nThrifty: Kamino clones -6 supplies\nTeacher: +1 XP per battle\nCaptain: double bonus\nSame style twice: counts once",
 		"[b]Commander in battle[/b]\nMark: star\nCorporal or higher: +5 aim within 4 tiles\nSergeant: +1 action for one clone, once per battle\nWarrant officer: revives everyone, once per battle\nOfficer: order of his style, once per battle (lieutenant or higher: twice)\nCost of an order: none. Needs: 1 action left",
 		"[b]Commander down[/b]\nNext in rank takes over\nEveryone home alive: next rank earned, first in the waiting line\nA private: when he has his 3 battles won",
 	]],
 	["Clones from Kamino", "Array, orders, pickup", [
-		"[b]Long-range array[/b]\nStart: Pte. Vale's duty roster, after the defence of Anaxes\nCost: 150 credits, 30 supplies (short of it: salvage pays the rest)\nTime: 2 hours",
+		"[b]Long-range array[/b]\nStart: Pte. Vale's duty roster, after the defence of Anaxes\nCost: 150 credits, 30 supplies (short of it: salvage pays the rest)\nTime: 12 turns",
 		"[b]First 2 clones[/b]\nCost: none\nPick up: any ship, Kamino",
-		"[b]Orders[/b]\nWhere: Chime's holonet office > Kamino\nPrice: 15 supplies per clone\nLimit: 6 clones in 3 turns\nTime: 1 hour\nClass: infantry. Training: lockers\nRank: private, unassigned (see Ranks and leaders)\nArmour: plain while unassigned",
+		"[b]Orders[/b]\nWhere: Chime's holonet office > Kamino\nPrice: 120 credits, 30 supplies per clone\nLimit: 3 clones in 6 turns\nTime: 6 turns\nClass: infantry. Training: from Lance Corporal\nRank: private, unassigned (see Ranks and leaders)\nArmour: plain while unassigned",
 		"[b]Pickup[/b]\nSend any ship to Kamino\nLimit: free berths",
-		"[b]Next chapter needs[/b]\nClones from Kamino: 2\nPilots: 1. Handbook: ask Sgt. Hunker about flying\nTraining: lockers (see Classes and handbooks)",
+		"[b]Next chapter needs[/b]\nClones from Kamino: 2\nPilots: 1, from Lance Corporal. Handbook: ask Sgt. Hunker about flying\nTraining: lockers (see Classes and handbooks)",
 	]],
 	["Armour and kits", "What your clones wear", [
 		"[b]Armour unlocked[/b]\nStart: plain, 77th Expeditionary Fleet\n4 regiments with a channel: relations Trusted (see Regiment channels)\n100th Clone Company: win their mission (see Side stories)\nClass armour: comes with the class\nUnassigned privates: plain only",
@@ -147,9 +147,9 @@ const TOPICS := [
 		"[b]Directives[/b]\nLimit: 1 per contact\nTime: 2 to 5 days\nReward: credits, supplies\n3 successes in a row: +50%\nFailed: longer wait\nDeclined: no penalty, new offer after a few hours\nFree prisoners: any mission or captured world counts",
 	]],
 	["Classes and handbooks", "Unlock and train", [
-		"[b]Unlock a class[/b]\nStart: infantry\n1: ask the crew about their job, get a handbook\n2: hand it in to Pte. Vale (Classes tab)\n3: reading time 2 to 6 hours. Cost: none",
+		"[b]Unlock a class[/b]\nStart: infantry\n1: ask the crew about their job, get a handbook\n2: hand it in to Pte. Vale (Classes tab)\n3: reading time 12 to 48 turns, less with research stations. Cost: none",
 		"[b]Special cases[/b]\nARF, BARC: handbook from the 91st Headhunters Company\nMilitary Police: from your own memory (Cider's scans). No handbook\nSniper: Marker's handbook or Soi's. Both read: 3 turns\nHeavy: research, Z-6 rotary cannon. No handbook\nCommando: Tryouts, run by a commando squad leader. No handbook",
-		"[b]Train a clone[/b]\nWhere: lockers > Classes > Train a clone, or his Class tab\nTime: 4 turns. ARF, BARC: 6. ARC, Commando: 12\nARC, Commando need: sergeant or higher\nTeacher dead or wounded: +50% time\nDuring training: can still fight\nLearned classes: kept for good\nTracker roles: fixed class",
+		"[b]Train a clone[/b]\nWhere: lockers > Classes > Train a clone, or his Class tab\nTime: 4 turns. ARF, BARC: 6. ARC, Commando: 12\nRank needed: Lance Corporal (first stripe). ARC, Commando: Sergeant\nTeacher dead or wounded: +50% time\nDuring training: can still fight\nLearned classes: kept for good\nTracker roles: fixed class",
 	]],
 	["Classes and perks", "One of two per promotion", [
 		"[b]Perks[/b]\nEach promotion: pick 1 of 2\nLance corporal, corporal: passive bonus\nSergeant: new battle button\nWarrant officer: class mastery, 2 per class\n2nd lieutenant, lieutenant, captain: officer perks, same for every class\nWhere: after the battle, or his Class tab in the lockers",
@@ -224,7 +224,7 @@ const TOPICS := [
 		"[b]Wounded before[/b]\nMark: amber plaster on his picture, line on his page\nStays for good. Any wound counts\nPicking a team: \"Killed If Down\" lists them when no medic goes along",
 		"[b]Auto-resolve, automatic boardings[/b]\nFirst time down: wounded\nWounded before: killed. Medic on the team: wounded",
 		"[b]Shot down in a fighter[/b]\nFirst time: wounded\nWounded before: 15% killed after a win, 35% after a loss. Ship med bay: half",
-		"[b]Healing[/b]\nInfirmary or ship med bay",
+		"[b]Healing[/b]\nInfirmary: 2 turns, 3 beds (upgraded: 5)\n1: their ship at the infirmary's world\n2: open the world, Surface, Infirmary\n3: Admit, one click per man\nShip med bay (Special on the ship's screen): 6 turns, 1 man at a time, by itself\nShown on screen: ask Cider",
 		"[b]Fallen[/b]\nListed in the Armoury. Story clones mourn for 2 days",
 	]],
 	["Hostile worlds", "Pass through, scout, siege, wait", [

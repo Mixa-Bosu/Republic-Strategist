@@ -4,8 +4,10 @@ extends RefCounted
 ## everybody new from Kamino arrives as infantry and takes a few turns to learn
 ## another. Men who already have a class keep it.
 ##
-##   which    any class you've unlocked (Handbooks), ARC and Commando only
-##            from Sergeant up; clones without a tracker role only
+##   which    any class you've unlocked (Handbooks); clones without a tracker
+##            role only
+##   when     from his first stripe (Lance Corporal), ARC and Commando from
+##            Sergeant (Handbooks.rank_for)
 ##   who      whoever wrote the handbook teaches it. If he's dead or in a bed
 ##            they learn from the book alone, which takes half as long again.
 ##            What you remember yourself (Memories) you teach yourself, and
@@ -31,9 +33,12 @@ static func any_open() -> bool:
 	return Handbooks.known_list().size() > Handbooks.FREE.size()
 
 
-## Fresh off the ship from Kamino, and you haven't been to the lockers since.
-static func fresh() -> int:
-	return int(Game.kamino.get("fresh", 0)) if any_open() else 0
+## Men with a stripe and nothing but infantry behind them, who can start today
+## and weren't on the list the last time you were at the lockers (`offered`).
+static func fresh() -> Array:
+	return RankRules.men().filter(func(t): return not t.has("offered") and String(t.get("cast", "")) == "" and Classes.can_pick(t) and Classes.of(t) in Handbooks.FREE \
+		and t.get("knows", []).is_empty() and not t.has("learn") and not t.get("wounded", false) and Brig.leave_problem(t) == "" and not Works.busy(t) \
+		and not open_to(t).is_empty()) if any_open() else []
 
 
 # ================================================================ what he can be
@@ -128,6 +133,8 @@ static func start(t: Dictionary, cls: String) -> String:
 		return Brig.leave_problem(t)
 	if Works.busy(t):
 		return Works.words(t)
+	if cls in too_junior(t):
+		return "Rank needed: %s" % Handbooks.rank_words(cls, t)
 	if not cls in open_to(t):
 		return Handbooks.hint(cls) if not Handbooks.known(cls) else "Not available for this clone"
 	var now := Game._now()

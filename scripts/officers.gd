@@ -38,7 +38,7 @@ const STYLES := {
 }
 const AIM := 5
 const BLEED := 1
-const CHEAPER := 3
+const CHEAPER := 6
 const XP := 1
 const AMOUNT := {"bold": AIM, "careful": BLEED, "thrifty": CHEAPER, "teacher": XP}
 

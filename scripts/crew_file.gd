@@ -18,12 +18,13 @@ extends RefCounted
 const ORDER := ["minks", "uro", "rook", "hunker", "tessek", "pike", "vale", "chime", "sully", "torque", "looker", "starrs"]
 
 ## The main story, chapter by chapter: its picture and the steps it covers
-## (Prologue's, then ChipStory's).
+## (Prologue's, then ChipStory's). pics: steps with a picture of their own.
 const MAIN := [
 	{"title": "Aboard the Bastion", "pic": "bastion_corridor.jpg", "steps": ["rescue", "setup", "sabotage"]},
-	{"title": "Boots on Anaxes", "pic": "anaxes_outpost.jpg", "steps": ["outpost", "foothold", "runner"]},
-	{"title": "Retake the orbit", "pic": "anaxes_orbit.jpg", "steps": ["skies", "space", "board"]},
-	{"title": "Hold Anaxes", "pic": "anaxes_canyon.jpg", "steps": ["noticed", "dig_in", "defend", "free"]},
+	{"title": "Boots on Anaxes", "pic": "anaxes_outpost.jpg",
+		"steps": ["outpost", "foothold", "runner", "skies", "space", "board", "noticed", "dig_in", "defend", "free"],
+		"pics": {"skies": "anaxes_orbit.jpg", "space": "anaxes_orbit.jpg", "board": "anaxes_orbit.jpg",
+			"noticed": "anaxes_canyon.jpg", "dig_in": "anaxes_canyon.jpg", "defend": "anaxes_canyon.jpg", "free": "anaxes_canyon.jpg"}},
 	{"title": "The full scan", "pic": "mixoo_medbay.jpg", "steps": ["scan", "scanning", "scan_result", "patrols_ask", "patrols"]},
 	{"title": "The logo", "pic": "mixoo_command.jpg", "steps": ["hunt", "lead_scene"]},
 	{"title": "Three chairs", "pic": "vet_chairs.jpg", "steps": ["lead", "hunker", "hangar", "pilot", "ready", "minks", "flour"]},
@@ -96,17 +97,39 @@ static func total() -> float:
 
 # ================================================================ the main story
 
-## Which chapter of MAIN you're in.
-static func main_step() -> int:
+## The step the main story is at, whoever's it is.
+static func _main_at() -> String:
 	var at := Prologue.step() if Prologue.active() else ChipStory.step()
 	if at == "lead" and Veteran.step() != "":
 		at = Veteran.step()
 		if at == "general" and Cold.over():
 			at = "cold_" + Cold.step()
+	return at
+
+
+## Which chapter of MAIN you're in.
+static func main_step() -> int:
+	var i := _with(_main_at())
+	if i >= 0:
+		return i
+	return _with("scan") if Game.phase == "campaign" else 0
+
+
+static func _with(at: String) -> int:
 	for i in MAIN.size():
 		if at in MAIN[i].steps:
 			return i
-	return 4 if Game.phase == "campaign" else 0
+	return -1
+
+
+## The number of the chapter that has this step in it.
+static func chapter_with(at: String) -> int:
+	return _with(at) + 1
+
+
+static func main_pic() -> String:
+	var ch: Dictionary = MAIN[main_step()]
+	return String(ch.get("pics", {}).get(_main_at(), ch.pic))
 
 
 ## The main story's chapters as entries; the one you're in has the hub's own
@@ -264,7 +287,7 @@ static func _book(id: String) -> Array:
 		if Handbooks.holding(b):
 			return [_entry(kind, title, "now", "Hand in: research table", "research")]
 		if Handbooks.studying() == b:
-			return [_shown(_entry(kind, title, "wait", "At the research table: %d%% read" % int(Handbooks.study_frac() * 100.0), "", "Being read"), title)]
+			return [_shown(_entry(kind, title, "wait", "At the research table: %s left" % Game.turns_text(Handbooks.study_left()), "", "Being read"), title)]
 		if Game.phase != "campaign" or Prologue.step() in ["rescue", "setup", "sabotage"]:
 			return [_shown(_entry(kind, title, "wait", "Opens after: the outpost on Anaxes", "", "After the outpost"), title)]
 		if not Handbooks.ready(b):
@@ -310,11 +333,11 @@ static func _missions(id: String) -> Array:
 				# (The main story is there: its own goal, and what it waits for.)
 				var goal: Dictionary = Cold.objectives()[0]
 				if String(goal.act) != "":
-					out.append(_entry("Mission", f.title, "now", "Main story, chapter 10", goal.act))
+					out.append(_entry("Mission", f.title, "now", "Main story, chapter %d" % chapter_with("cold"), goal.act))
 				else:
 					out.append(_shown(_entry("Mission", f.title, "wait", Cold.problem(), "", "Mission later"), f.title))
 			_ when f.has("story"):
-				out.append(_entry("Mission", f.title, "locked", "Opens in the main story, chapter 10", "", "Mission later"))
+				out.append(_entry("Mission", f.title, "locked", "Opens in the main story, chapter %d" % chapter_with("cold"), "", "Mission later"))
 			_:
 				var why := _hunt_waits(int(f.after)) if not f.has("pod") else _pod_waits(reg)
 				if why == "" and not (reg in Beside.OWN or Beside.introduced()):
@@ -369,7 +392,7 @@ static func _ridge() -> Dictionary:
 ## The same for the men in the escape pods (Beside._time).
 static func _pod_waits(reg: String) -> String:
 	if not Veteran.over():
-		return "Opens in the main story, chapter 9"
+		return "Opens in the main story, chapter %d" % chapter_with("docket")
 	if reg != "50" and Beside.step("50") != "done":
 		return "Opens after: another call"
 	var left := int(Game.flags.get("lift_turn", Game.turn)) + Veteran.AFTER if reg == "50" else int(Beside.state("50").get("home_turn", Game.turn)) + Beside.POD_GAP
@@ -380,7 +403,7 @@ static func _pod_waits(reg: String) -> String:
 ## of it. "" = nothing any more.
 static func _hunt_waits(after: int) -> String:
 	if not ChipStory.step() in ["hunt", "lead_scene", "lead"]:
-		return "Opens in the main story, chapter 6"
+		return "Opens in the main story, chapter %d" % chapter_with("hunt")
 	var left := after - (Game.turn - int(Game.sides.get("hunt_turn", Game.turn)))
 	return "Opens in %s" % _turns(left) if left > 0 else ""
 
@@ -445,7 +468,7 @@ static func _array() -> Dictionary:
 		"online":
 			return _entry("Project", title, "done")
 		"building":
-			return _shown(_entry("Project", title, "wait", "Being built: %s left" % Game.duration_text(maxf(60.0, float(Kamino.state().ready_at) - Game._now())), "", "Being built"), title)
+			return _shown(_entry("Project", title, "wait", "Being built: %s left" % Game.turns_text(float(Kamino.state().ready_at) - Game._now()), "", "Being built"), title)
 		"offered":
 			return _entry("Project", title, "now", "Ready to talk. Cost: %d credits, %d supplies" % [Kamino.ARRAY_CREDITS, Kamino.ARRAY_SUPPLIES], "talk_chime")
 	if Pods.used():

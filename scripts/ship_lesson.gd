@@ -269,13 +269,18 @@ func _around(what: String, view: Control) -> Rect2:
 
 
 func _draw() -> void:
-	if not _mark.has_area():
+	light(self, _mark, _t)
+
+
+## A gold frame round mark (on the screen), and a ring that goes out from it.
+static func light(on: Control, mark: Rect2, t: float) -> void:
+	if not mark.has_area():
 		return
-	var at := Rect2(_mark.position - global_position, _mark.size)
+	var at := Rect2(mark.position - on.global_position, mark.size)
 	var still := UITheme.box(Color(0, 0, 0, 0), Color(UITheme.GOLD, 0.85), 14)
 	still.set_border_width_all(2)
-	draw_style_box(still, at.grow(5.0))
-	var k := fposmod(_t * 0.7, 1.0)
+	on.draw_style_box(still, at.grow(5.0))
+	var k := fposmod(t * 0.7, 1.0)
 	var ring := UITheme.box(Color(0, 0, 0, 0), Color(UITheme.GOLD, 0.8 * (1.0 - k)), 16)
 	ring.set_border_width_all(2)
-	draw_style_box(ring, at.grow(5.0 + 12.0 * k))
+	on.draw_style_box(ring, at.grow(5.0 + 12.0 * k))

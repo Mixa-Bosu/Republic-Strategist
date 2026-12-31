@@ -926,7 +926,7 @@ func _kamino_page() -> void:
 	var arr := _section(col, "Long-range array", "Long-range array: opens clone orders from Kamino")
 	match Kamino.array():
 		"offered":
-			arr.add_child(UITheme.label("Cost: %s. Build time: %s." % [_price(Kamino.ARRAY_CREDITS, Kamino.ARRAY_SUPPLIES), GS.duration_text(Kamino.ARRAY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
+			arr.add_child(UITheme.label("Cost: %s. Build time: %s." % [_price(Kamino.ARRAY_CREDITS, Kamino.ARRAY_SUPPLIES), GS.turns_text(Kamino.ARRAY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
 			var build := _alone(_act_button("Build the array", Kamino.build_problem(), "Up a ladder with a hydrospanner. My favourite.", func():
 				_do(func(): return Kamino.build_array())
 				if Kamino.array() == "building":
@@ -937,7 +937,7 @@ func _kamino_page() -> void:
 			arr.add_child(l)
 			var upd := func() -> void:
 				if is_instance_valid(l):
-					l.text = "Under construction. Ready in %s." % GS.duration_text(maxf(0.0, float(Kamino.state().ready_at) - GS._now()))
+					l.text = "Under construction. Ready in %s." % GS.turns_text(maxf(0.0, float(Kamino.state().ready_at) - GS._now()))
 			upd.call()
 			_live.append(upd)
 		"online":
@@ -945,31 +945,56 @@ func _kamino_page() -> void:
 	if not Kamino.online():
 		return
 	var od := _section(col, "Order clones", "New clones: private, unassigned, a number, plain armour. After %d battles (%d without a kill): private, %s. Unlocks: a name, armour, paint." % [RankRules.BATTLES, RankRules.BATTLES_QUIET, Regiments.title(Regiments.HOME)])
-	od.add_child(UITheme.label("Price: %d supplies per clone. Time: %s. Class: infantry." % [Kamino.price(), GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
+	od.add_child(UITheme.label("Per clone: %s. Time: %s. Class: infantry. Rank: private, unassigned." % [_price(Kamino.CLONE_CREDITS, Kamino.price()), GS.turns_text(Kamino.READY_HOURS * 3600.0)], 15, UITheme.TEXT, true))
 	var left := Kamino.orders_left()
 	od.add_child(UITheme.label("Orders left: %d/%d. Limit: %d clones in %d turns.%s" % [left, Kamino.MAX_ORDER, Kamino.MAX_ORDER, Kamino.ORDER_TURNS,
 		" More in: %s." % ("1 turn" if Kamino.orders_back_in() == 1 else "%d turns" % Kamino.orders_back_in()) if left < Kamino.MAX_ORDER else ""],
 		15, UITheme.TEXT, true))
-	od.add_child(UITheme.label("Rank: private, unassigned", 15, UITheme.TEXT, true))
+	if not Game.fallen.is_empty():
+		var last: Dictionary = Game.fallen[0]
+		od.add_child(UITheme.label("Killed in action: %d. Last: %s, %s." % [Game.fallen.size(), last.name, last.get("fell", {}).get("p", "")], 15, UITheme.GOLD, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	od.add_child(row)
-	for n in [1, 2, 4, Kamino.MAX_ORDER]:
-		var k: int = n
-		var b := _act_button("Order %d  ·  %d supplies" % [k, k * Kamino.price()], Kamino.order_problem(k), "", func(): _do(func(): return Kamino.order(k)))
+	for k in range(1, Kamino.MAX_ORDER + 1):
+		# (No orders left: the line over them says so.)
+		var why := Kamino.order_problem(k) if k <= left else ""
+		var b := _act_button("Order %d  ·  %s" % [k, _price(k * Kamino.CLONE_CREDITS, k * Kamino.price())], why, "", func(): _do(func(): return Kamino.order(k)))
+		b.disabled = Kamino.order_problem(k) != ""
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 	var wait := _section(col, "At Kamino", "Pickup: any ship with free berths")
 	for o in Kamino.state().orders:
-		var l := UITheme.label("", 14, UITheme.TEXT)
-		wait.add_child(l)
+		var men := _drafts(wait, o.get("nums", []))
+		var l := UITheme.label("", 15, UITheme.TEXT)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		men.add_child(l)
 		var upd := func() -> void:
 			if is_instance_valid(l):
-				l.text = "On order: %d  ·  ready in %s" % [int(o.n), GS.duration_text(maxf(0.0, float(o.ready_at) - GS._now()))]
+				l.text = "On order: %d  ·  ready in %s" % [int(o.n), GS.turns_text(maxf(0.0, float(o.ready_at) - GS._now()))]
 		upd.call()
 		_live.append(upd)
 	if Kamino.waiting() > 0:
-		wait.add_child(UITheme.label("Waiting for pickup: %d" % Kamino.waiting(), 15, UITheme.GOLD))
+		var men := _drafts(wait, Kamino.state().get("due", []))
+		var l := UITheme.label("Waiting for pickup: %d" % Kamino.waiting(), 15, UITheme.GOLD)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		men.add_child(l)
 		wait.add_child(_alone(_act_button("Show Kamino on the holotable", "", "", func(): focus_requested.emit(Kamino.WORLD))))
 	elif Kamino.state().orders.is_empty():
 		wait.add_child(UITheme.label("Nobody waiting.", 14, UITheme.MUTED))
+
+
+## The men of one order, side by side: a face in plain armour and his number.
+func _drafts(into: Control, nums: Array) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	into.add_child(row)
+	for num in nums:
+		var man := VBoxContainer.new()
+		man.add_theme_constant_override("separation", 0)
+		row.add_child(man)
+		var face := HoloHeads.bust(Kamino.fresh_clone(String(num)), 54, HoloHeads.BLUE)
+		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		man.add_child(face)
+		man.add_child(UITheme.label(String(num), 13, UITheme.MUTED))
+	return row

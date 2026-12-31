@@ -234,8 +234,9 @@ func open(which := "") -> void:
 	move_to_front()
 	GearShop.issue_all()
 	_units = {}
-	if mode != "ships" and Training.any_open():
-		Game.kamino.erase("fresh")   # (you've seen the new men: HubAlerts)
+	if mode != "ships":
+		for t in Training.fresh():
+			t.offered = true         # (you've seen who can be trained: HubAlerts)
 	if Game.tracker_path != "":
 		var r := ArmyImport.load_troopers(Game.tracker_path)
 		if r.ok:

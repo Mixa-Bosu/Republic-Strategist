@@ -29,6 +29,8 @@ static func number() -> String:
 	var used := {}
 	for t in RankRules.men() + RankRules.away() + Game.fallen:
 		used[String(t.get("num", ""))] = true
+	for n in Kamino.numbers():
+		used[String(n)] = true
 	var num := ""
 	while num == "" or used.has(num):
 		num = "CT-%04d" % (1000 + randi() % 9000)

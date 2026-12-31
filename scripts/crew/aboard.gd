@@ -175,7 +175,7 @@ static func off(id: String) -> bool:
 
 ## Nobody misses his part in the story because he's on patrol.
 static func _wanted(id: String) -> bool:
-	return not is_man(id) and (Prologue.urgent(id) or Pods.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id) or ShipLesson.urgent(id))
+	return not is_man(id) and (Prologue.urgent(id) or Pods.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id) or ShipLesson.urgent(id) or BedLesson.urgent(id))
 
 
 ## Where he is, for his card: "Patrol: Anaxes", "Defence: Anaxes", "Aboard:

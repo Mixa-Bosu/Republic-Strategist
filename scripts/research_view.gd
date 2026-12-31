@@ -369,7 +369,7 @@ func _project_strip() -> void:
 		if not is_instance_valid(bar):
 			return
 		bar.value = lab.research_frac() * 100.0
-		left.text = "%s left" % GS.duration_text(lab.research_left())
+		left.text = "%s left" % GS.turns_text(lab.research_left())
 	tick.call()
 	_live.append(tick)
 	var shelve := UITheme.icon_button("x", "Shelve", func(): say(_or(lab.cancel_research(), "No project to cancel")), 14)
@@ -475,7 +475,7 @@ func _node_state(nb: TreeNode) -> void:
 		nb.tell("done", "Researched" if how == "" else "Plans from %s" % how)
 		return
 	if lab.active().get("id", "") == id:
-		nb.tell("active", "In progress  ·  %s left" % GS.duration_text(lab.research_left()), lab.research_frac())
+		nb.tell("active", "In progress  ·  %s left" % GS.turns_text(lab.research_left()), lab.research_frac())
 		return
 	for need in n.needs:
 		if not lab.is_done(need):
@@ -486,7 +486,7 @@ func _node_state(nb: TreeNode) -> void:
 		nb.tell("locked", "Needs %d research station%s" % [want, "" if want == 1 else "s"])
 		return
 	nb.tell("open" if Game.credits[Game.REPUBLIC] >= int(n.credits) and Game.econ.supplies() >= int(n.supplies) else "short",
-		"%s  ·  %d cr  ·  %d sup" % [GS.duration_text(lab.research_seconds(id)), int(n.credits), int(n.supplies)])
+		"%s  ·  %d cr  ·  %d sup" % [GS.turns_text(lab.research_seconds(id)), int(n.credits), int(n.supplies)])
 
 
 ## The project you clicked: what it does on the left, what it takes on the right.
@@ -525,9 +525,9 @@ func _node_detail(id: String) -> void:
 		return
 	var base: float = float(n.hours) * 3600.0
 	var secs: float = lab.research_seconds(id)
-	side.add_child(_right(UITheme.label("%d credits  ·  %d supplies  ·  %s" % [int(n.credits), int(n.supplies), GS.duration_text(secs)], 16)))
+	side.add_child(_right(UITheme.label("%d credits  ·  %d supplies  ·  %s" % [int(n.credits), int(n.supplies), GS.turns_text(secs)], 16)))
 	if secs < base - 1.0:
-		side.add_child(_right(UITheme.label("%s without stations" % GS.duration_text(base), 14, UITheme.MUTED)))
+		side.add_child(_right(UITheme.label("%s without stations" % GS.turns_text(base), 14, UITheme.MUTED)))
 	var why: String = lab.research_problem(id)
 	var go := UITheme.icon_button("flask", "Start research", func():
 		var r: String = lab.start_research(id)
@@ -588,7 +588,7 @@ func _study_strip() -> void:
 	var tick := func():
 		if is_instance_valid(bar):
 			bar.value = Handbooks.study_frac() * 100.0
-			left.text = "%s left" % GS.duration_text(Handbooks.study_left())
+			left.text = "%s left" % GS.turns_text(Handbooks.study_left())
 	tick.call()
 	_live.append(tick)
 
@@ -689,17 +689,13 @@ func _book_detail(id: String) -> void:
 	for c in b.opens:
 		gives.append("%s  ·  %s" % [Classes.info(c).name, String(Classes.info(c).about).replace("\n", "  ·  ")])
 		gives.append("In battle: %s" % ", ".join(Abilities.class_buttons(c).map(func(a): return String(Abilities.info(a).name))))
+	var learn := "Training: from %s" % Handbooks.rank_words(b.opens[0])
 	if Handbooks.BOOKS.has(id) and Handbooks.ways_of(b.opens[0]).size() > 1:
-		gives.append("Training: %d turns, %d with both teachers" % [Training.BASIC_TURNS, Training.BOTH])
+		learn += ", %d turns, %d with both teachers" % [Training.BASIC_TURNS, Training.BOTH]
 	var wear := Handbooks.armour_words(id)
-	if wear != "":
-		var worn := "Armour: " + (wear if id in ["medic", "mp"] else wear.trim_suffix(")") + ", plain)")
-		if String(gives[-1]).begins_with("Training"):      # (one line, or a book with two classes runs off the screen)
-			gives[-1] += "  ·  " + worn
-		else:
-			gives.append(worn)
-	if Handbooks.PICKED_MEN.has(id):
-		gives.append("Needs: Sergeant or higher")
+	if wear != "":      # (one line, or a book with two classes runs off the screen)
+		learn += "  ·  Armour: " + (wear if id in ["medic", "mp"] else wear.trim_suffix(")") + ", plain)")
+	gives.append(learn)
 	for g in gives:
 		col.add_child(UITheme.label(g, 15, UITheme.TEXT, true))
 	var fill := Control.new()
@@ -712,7 +708,7 @@ func _book_detail(id: String) -> void:
 		_state_line(foot, "check", "Unlocked. Teacher: you." if b.has("memory") else "Unlocked", UITheme.GREEN)
 		return
 	var why := Handbooks.problem(id)
-	var say_it := UITheme.label(why if why != "" else "Reading time: %s" % GS.duration_text(Handbooks.study_seconds(id)), 15, UITheme.TEXT, true)
+	var say_it := UITheme.label(why if why != "" else "Reading time: %s" % GS.turns_text(Handbooks.study_seconds(id)), 15, UITheme.TEXT, true)
 	say_it.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(say_it)
 	if Handbooks.holding(id):

@@ -115,6 +115,14 @@ func research_frac() -> float:
 	return clampf((g._now() - float(a.started)) / span, 0.0, 1.0)
 
 
+## Time goes by that doesn't count (the opening).
+func put_off(secs: float) -> void:
+	var a := active()
+	if not a.is_empty():
+		a.started = float(a.started) + secs
+		a.ends = float(a.ends) + secs
+
+
 ## Why this project can't be started right now ("" = it can).
 func research_problem(node_id: String) -> String:
 	var n: Dictionary = Research.NODES.get(node_id, {})
@@ -152,7 +160,7 @@ func start_research(node_id: String) -> String:
 	var now: float = g._now()
 	_s().active = {"id": node_id, "started": now, "ends": now + research_seconds(node_id), "credits": int(n.credits), "supplies": int(n.supplies)}
 	g.changed.emit()
-	return "Research started: %s. Time: %s." % [n.name, g.duration_text(research_seconds(node_id))]
+	return "Research started: %s. Time: %s." % [n.name, g.turns_text(research_seconds(node_id))]
 
 
 ## Drop the current project: half of what it cost comes back.

@@ -29,8 +29,9 @@ extends RefCounted
 ## teach yet.
 
 const FREE := ["infantry"]
-## Best of the best: only a clone of this rank or higher can train for these
-## ("Only give it to men who've earned their stripes").
+## Nobody is trained before his first stripe. Best of the best: ARC and Commando
+## take a higher rank ("Only give it to men who've earned their stripes").
+const FIRST_STRIPE := "lance"
 const PICKED_MEN := {"arc": "sergeant", "commando": "sergeant"}
 
 ## who: the crew id (gift: the regiment that sends it instead). opens: the classes. hours: study time on the war's clock.
@@ -47,7 +48,7 @@ const BOOKS := {
 			"My handbook. I made it in pilot school, because theirs was boring. Chapter one's flying. Chapters two to nine are landing.",
 			"Give it to the research table. Anyone who can read that can fly. Nearly."],
 		"reply": "\"I'll keep it in one piece.\""},
-	"medic": {"who": "pike", "opens": ["medic"], "hours": 2.0, "title": "Doc Lancet's Field Notes",
+	"medic": {"who": "pike", "opens": ["medic"], "hours": 3.0, "title": "Doc Lancet's Field Notes",
 		"about": "Topics: field medicine",
 		"vale": "Doc Lancet's handwriting is terrible, sir. I'll take great care with it.",
 		"topic": "training medics",
@@ -57,7 +58,7 @@ const BOOKS := {
 			"Doc Lancet's notes. The Bastion's chief medic. Everything he taught me is in here, and a few things he only wrote down.",
 			"Take it to the research table. I'd sleep better if I wasn't the only one who knows it."],
 		"reply": "\"You won't be, Cider.\""},
-	"sniper": {"who": "sully", "opens": ["sniper"], "hours": 2.0, "title": "Wait", "part": "rifle",
+	"sniper": {"who": "sully", "opens": ["sniper"], "hours": 3.0, "title": "Wait", "part": "rifle",
 		"about": "Topics: range, wind, mistakes",
 		"vale": "It's mostly numbers, sir. I like it very much.",
 		"topic": "shooting",
@@ -67,7 +68,7 @@ const BOOKS := {
 			"Distances. Wind. What I did wrong.",
 			"The research table can copy it. Shooting's easy, sir. It's the waiting."],
 		"reply": "\"Thank you, Marker.\""},
-	"signaller": {"who": "starrs", "opens": ["signaller"], "hours": 2.0, "title": "If It Beeps",
+	"signaller": {"who": "starrs", "opens": ["signaller"], "hours": 3.0, "title": "If It Beeps",
 		"about": "Topics: channels, call signs, codes",
 		"vale": "Page sixty is stuck to page sixty-one, sir. Logged.",
 		"topic": "signals",
@@ -77,7 +78,7 @@ const BOOKS := {
 			"Every call sign, every channel, and what each beep means. If it beeps, it's in there.",
 			"Drop it at the research table. Tell Vale that page sixty is a stew stain. It's the clanker's fault."],
 		"reply": "\"I'll tell him.\""},
-	"recon": {"who": "tessek", "opens": ["recon"], "hours": 3.0, "title": "Scouting, by What's Left of 212th", "part": "scouting",
+	"recon": {"who": "tessek", "opens": ["recon"], "hours": 4.0, "title": "Scouting, by What's Left of 212th", "part": "scouting",
 		"about": "Topics: scouting, map reading",
 		"vale": "These maps contradict each other in nine places, sir. I'll find out which nine.",
 		"topic": "scouting",
@@ -87,7 +88,7 @@ const BOOKS := {
 			"My old platoon's. Where to lie, what to look for, when to run. We all added to it.",
 			"Let the research table have it, sir. I'd like somebody to use it."],
 		"reply": "\"Somebody will.\""},
-	"ordnance": {"who": "torque", "opens": ["ordnance"], "hours": 2.0, "title": "What Goes Bang",
+	"ordnance": {"who": "torque", "opens": ["ordnance"], "hours": 3.0, "title": "What Goes Bang",
 		"about": "Topics: charges, safe distance",
 		"vale": "It smells of smoke, sir. I'll read it at arm's length.",
 		"topic": "explosives",
@@ -97,11 +98,11 @@ const BOOKS := {
 			"What goes bang, how big, and how far back to stand. Last page is the hatch on your transport.",
 			"Don't mind the missing bit, sir. That was research. The table can have the rest."],
 		"reply": "\"How far back did you stand?\""},
-	"arf": {"gift": "91", "opens": ["arf", "barc"], "hours": 3.0, "title": "Sit Down, Hold On",
+	"arf": {"gift": "91", "opens": ["arf", "barc"], "hours": 4.0, "title": "Sit Down, Hold On",
 		"about": "Topics: walkers, speeder bikes",
 		"wait": "From the 91st Headhunters Company (not met yet)",
 		"vale": "There is a squashed bug on page twelve, sir. I have logged it."},
-	"arc": {"who": "rook", "opens": ["arc"], "hours": 6.0, "title": "Eleven Hands",
+	"arc": {"who": "rook", "opens": ["arc"], "hours": 8.0, "title": "Eleven Hands",
 		"about": "Topics: ARC training. By: Rook's old squad",
 		"vale": "I'll wear gloves, sir. And I'll give it back to the Lieutenant myself.",
 		"topic": "ARC training",
@@ -202,9 +203,22 @@ static func held() -> Array:
 	return ORDER.filter(func(id): return holding(id))
 
 
-## Is he high enough for it? (ARC and Commando)
+## The lowest rank that can train for it.
+static func rank_for(cls: String) -> String:
+	return String(PICKED_MEN.get(cls, FIRST_STRIPE))
+
+
+## Is he high enough for it?
 static func rank_ok(t: Dictionary, cls: String) -> bool:
-	return not PICKED_MEN.has(cls) or Ranks.order(String(t.get("rank", "private"))) <= Ranks.order(String(PICKED_MEN[cls]))
+	return cls in FREE or Ranks.order(String(t.get("rank", "private"))) <= Ranks.order(rank_for(cls))
+
+
+## What the pages say about it: "Lance Corporal", "Lance Corporal (battles won: 1/3)".
+static func rank_words(cls: String, t := {}) -> String:
+	var out := String(Ranks.info(rank_for(cls)).n)
+	if t.is_empty() or PICKED_MEN.has(cls) or not RankRules.limited(t) or String(t.get("rank", "")) != "private" or t.has("best_rank"):
+		return out
+	return "%s (battles won: %d/%d)" % [out, mini(int(Game.record_of(t).won), RankRules.FIRST_RANK), RankRules.FIRST_RANK]
 
 
 # ================================================================ armour
@@ -331,8 +345,17 @@ static func studying() -> String:
 	return String(_s().study.get("id", ""))
 
 
+## Whole turns: research stations make it shorter.
 static func study_seconds(id: String) -> float:
-	return float(BOOKS[id].hours) * 3600.0 / Game.lab.speed()
+	return ceilf(float(BOOKS[id].hours) * 3600.0 / Game.lab.speed() / Game.TICK_SECONDS) * Game.TICK_SECONDS
+
+
+## Time goes by that doesn't count (the opening).
+static func put_off(secs: float) -> void:
+	var s: Dictionary = _s().study
+	if not s.is_empty():
+		s.started = float(s.started) + secs
+		s.ends = float(s.ends) + secs
 
 
 static func study_left() -> float:

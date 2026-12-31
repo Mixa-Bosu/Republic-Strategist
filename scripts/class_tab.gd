@@ -192,7 +192,7 @@ func _about() -> Control:
 					Sfx.play("ui_confirm")
 					_done()))
 	elif c in Training.too_junior(t):
-		line.text = "Rank needed: sergeant"
+		line.text = "Rank needed: %s" % Handbooks.rank_words(c, t)
 	else:
 		line.text = "Locked. " + Handbooks.hint(c)
 	if act != null:

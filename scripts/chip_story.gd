@@ -331,9 +331,15 @@ static func pilot_goal() -> Dictionary:
 		var left := Prologue.turns_until(float(training[0].learn.ends))
 		return {"text": "Train a pilot (%s: %s)" % [String(training[0].name), left], "done": false, "act": "next_turn", "wait": left}
 	if Handbooks.known("pilot"):
-		return {"text": "Train a pilot (locker room: Training)", "done": false, "act": "lockers"}
+		var men := recruits()
+		if men.is_empty() or men.any(func(t): return Handbooks.rank_ok(t, "pilot")):
+			return {"text": "Train a pilot (locker room: Training)", "done": false, "act": "lockers"}
+		# (Nobody has a stripe yet: the man who is closest to one.)
+		men.sort_custom(func(a, b): return int(Game.record_of(a).won) > int(Game.record_of(b).won))
+		return {"text": "Train a pilot (first stripe: %s, %d/%d wins)" % [String(men[0].name), mini(int(Game.record_of(men[0]).won), RankRules.FIRST_RANK), RankRules.FIRST_RANK], "done": false, "act": ""}
 	if Handbooks.studying() == "pilot":
-		return {"text": "Train a pilot (Vale is reading the handbook)", "done": false, "act": ""}
+		var read := Prologue.turns_until(Game._now() + Handbooks.study_left())
+		return {"text": "Train a pilot (Vale is reading the handbook: %s)" % read, "done": false, "act": "next_turn", "wait": read}
 	if Handbooks.holding("pilot"):
 		return {"text": "Train a pilot (handbook to hand in: research)", "done": false, "act": "research"}
 	return {"text": "Train a pilot (ask %s about flying)" % Cast.short_of("hunker"), "done": false, "act": "talk_hunker"}

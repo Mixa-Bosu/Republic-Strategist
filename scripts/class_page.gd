@@ -432,7 +432,8 @@ func _fill_foot(open: bool) -> void:
 		return
 	var can := _pupils()
 	if can.is_empty():
-		var l := UITheme.label("Training: nobody free", 15, UITheme.MUTED)
+		var rank := "" if cls in Handbooks.FREE else ". Rank needed: " + Handbooks.rank_words(cls)
+		var l := UITheme.label("Training: nobody free" + rank, 15, UITheme.MUTED, true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_foot.add_child(l)
 		return
@@ -650,7 +651,7 @@ func _fill_pupils() -> void:
 		_side.add_child(b)
 	var young := _men().filter(func(e): return Classes.can_pick(e.t) and Training.learning(e.t) == "" and cls in Training.too_junior(e.t))
 	if not young.is_empty():
-		_side.add_child(_words("Rank too low: %s" % ", ".join(young.map(func(e): return String(e.t.name))), 14))
+		_side.add_child(_words("Rank needed: %s. Not yet: %s" % [Handbooks.rank_words(cls), ", ".join(young.map(func(e): return String(e.t.name)))], 14))
 
 
 func _enrol(t: Dictionary, how: String) -> void:

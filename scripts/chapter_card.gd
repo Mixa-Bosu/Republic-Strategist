@@ -7,7 +7,7 @@ extends Control
 ## he says, with his name under it. What comes next is opened behind the black,
 ## which then clears onto it. A key or a click cuts it short.
 ##
-## Game.flags.cards = {"chapter": the last chapter shown, <a key of QUOTES>: true}
+## Game.flags.cards = {"chapter": the last chapter shown, "v": COUNT, <a key of QUOTES>: true}
 
 const SHUT := 0.4            ## seconds from the last picture to black
 const LEAVE := 0.7           ## the light goes out
@@ -21,6 +21,8 @@ const GUARD := ON + 1.2      ## no key counts before the words have stood still 
 const BUILD := 1.0           ## the picture climbs up out of the light in this time
 const PUSH := 0.035          ## the words grow by this much while they stand there
 const WIDE := 1080.0
+## How the chapters are numbered. In the first count Anaxes was three of them.
+const COUNT := 2
 
 ## What a side story opens on: [the line, who says it]. The keys are the first
 ## scene of each (SideStories), and "ridge" for what Lt. Rook tells you.
@@ -199,6 +201,7 @@ static func take_chapter() -> int:
 	if n <= int(_shown().get("chapter", 0)):
 		return 0
 	_shown().chapter = n
+	_shown().v = COUNT
 	Game.queue_save()
 	return n
 
@@ -213,14 +216,20 @@ static func take_quote(key: String) -> bool:
 
 
 ## A save from before there were cards: the chapter it is in has begun already.
+## One with the old numbers gets the new ones.
 static func catch_up() -> void:
 	if not Game.flags.has("cards"):
 		_shown().chapter = CrewFile.main_step() + 1
+	elif int(_shown().get("v", 1)) < COUNT:
+		var n := int(_shown().get("chapter", 0))
+		_shown().chapter = n if n <= 2 else maxi(2, n - 2)
+	_shown().v = COUNT
 
 
 ## None of them comes any more (a campaign set to the end of its story).
 static func all_shown() -> void:
 	_shown().chapter = CrewFile.MAIN.size()
+	_shown().v = COUNT
 	for key: String in QUOTES:
 		_shown()[key] = true
 

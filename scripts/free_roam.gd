@@ -79,6 +79,7 @@ static func _opening() -> void:
 	Game.pods.night = true
 	Game.flags.walk = WalkLesson.STEPS.size()
 	Game.flags.ship_lesson = ShipLesson.STEPS.size()
+	Game.flags.bed_lesson = BedLesson.STEPS.size()
 	Game.flags.cockpit_hail = true
 	Game.flags.cockpit_seen = true
 	Game.flags.thin_skies = true
@@ -196,10 +197,10 @@ static func _ships() -> void:
 	small.modules = ["sensors"]
 
 
-## One clone of the regiment, who knows every class his rank allows.
+## One clone of the regiment, who knows his class and every other his rank allows.
 static func _man(sq: Dictionary, rank: String, cls: String) -> void:
 	var t := {"name": CloneNames.roll(), "num": CloneNames.number(), "rank": rank, "role": "", "cls": cls, "reg": Regiments.HOME, "kamino": true}
-	t.knows = Classes.ORDER.filter(func(c): return Handbooks.rank_ok(t, c))
+	t.knows = Classes.ORDER.filter(func(c): return c == cls or Handbooks.rank_ok(t, c))
 	Perks.fill(t)
 	sq.troopers.append(t)      # (one by one: names and numbers look at who is aboard)
 

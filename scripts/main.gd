@@ -351,6 +351,9 @@ func _ready() -> void:
 	dialogue.ship_requested.connect(func(id: int):
 		story_view.close()
 		_open_ship(id))
+	dialogue.planet_requested.connect(func(pid: String):
+		story_view.close()
+		_open_planet(pid))
 	dialogue.book_taken.connect(func(id):
 		Sfx.play("ui_confirm")
 		room.toast("Handbook received: %s. Next: research table." % Cast.short_of(Handbooks.BOOKS[id].who)))
@@ -517,7 +520,7 @@ func _start_new_game() -> void:
 	Game.new_campaign(json_led)
 	Game.tracker_path = keep_path
 	Prologue.setup()
-	Game.flags.cards = {}      # (none shown yet: ChapterCard)
+	Game.flags.cards = {"v": ChapterCard.COUNT}      # (none shown yet)
 	Game.phase = "tutorial"
 	Game.queue_save()
 	_ready_ship(func(): _chapter(func(): _play_story(OPENING, _after_opening)))

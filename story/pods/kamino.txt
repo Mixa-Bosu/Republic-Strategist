@@ -42,7 +42,7 @@ Kamino (radio): As you prefer, Commander.
 [cam table_low]
 [face chime you]
 [look you chime]
-Chime: Fifteen supplies a man, sir. An hour later he's got his kit on and he's waiting. Then somebody has to go and get him. Any ship will do. They don't deliver.
+Chime: A hundred and twenty credits a man, sir, and thirty supplies. An hour later he's got his kit on and he's waiting. Then somebody has to go and get him. Any ship will do. They don't deliver.
 [jump door]
 
 [label two]

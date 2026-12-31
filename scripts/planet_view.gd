@@ -63,6 +63,7 @@ var _more_scroll: ScrollContainer
 var _more_pad: MarginContainer
 var _pics := {}                    # the tags' icons, held here or they're gone before they're painted
 var _sync: Button
+var _lesson: BedLesson             # Cider shows you the beds, once
 
 
 func _ready() -> void:
@@ -146,6 +147,8 @@ func _ready() -> void:
 	_sync = UITheme.icon_button("person", "Sync tracker", func(): import_requested.emit())
 	_sync.custom_minimum_size = Vector2(0, 44)
 	foot.add_child(_sync)
+	_lesson = BedLesson.new()
+	add_child(_lesson)
 	Sfx.wire_buttons(self)
 	Game.changed.connect(func(): if visible: refresh())
 
@@ -245,6 +248,7 @@ func _process(delta: float) -> void:
 		return
 	_stage.frame(minf(delta, 0.1))
 	_tags.queue_redraw()
+	_lesson.step(delta, self)
 	_tick += delta
 	if _tick >= 1.0:
 		_tick = 0.0
@@ -502,6 +506,7 @@ func _row(r: Dictionary) -> Button:
 	for st in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(st, sb if st == "normal" or on else UITheme.hover_box())
 	b.pressed.connect(func(): _choose(_tab, int(r.i)))
+	b.set_meta("row", int(r.i))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	UITheme.fill(h)
@@ -539,6 +544,24 @@ func _note(icon: String, text: String) -> Control:
 	(c.get_child(1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	(c.get_child(1) as Label).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return c
+
+
+## What BedLesson points at: a pad's row, or the Surface tab on any other page.
+func pad_button(i: int) -> Control:
+	if _tab != "surface":
+		return _tab_btns.surface.button
+	for b in _list.get_children():
+		if b.has_meta("row") and int(b.get_meta("row")) == i:
+			return b
+	return null
+
+
+## ... and the first man's card in the infirmary.
+func admit_button() -> Control:
+	for b in _more.get_children():
+		if b.has_meta("admit"):
+			return b
+	return null
 
 
 ## A click on a row, or on the thing itself out there.
@@ -628,7 +651,7 @@ func _more_infirmary(s: Dictionary) -> void:
 	for t in hurt:
 		_card("med", "Admit %s" % t.name, "", [], "No free bed" if used.size() >= beds else "", func():
 			Game.admit(planet_id, _slot, t.uid)
-			refresh())
+			refresh()).set_meta("admit", true)
 	if beds < 5:
 		var why := "Not enough credits" if Game.credits[Game.REPUBLIC] < Game.INFIRMARY_UPGRADE else ("Needs a %s." % Game.econ.PARTS.medical_suite.name if Game.econ.parts_of("medical_suite") <= 0 else "")
 		_card("up", "Upgrade: 5 beds", "", [["credit", str(Game.INFIRMARY_UPGRADE)], ["core", "Bacta suite"]], why, func():
