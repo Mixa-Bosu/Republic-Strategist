@@ -97,6 +97,25 @@ const SETS := {
 	],
 }
 
+## The story's own: what the Admiral tells the 77th before they come for you.
+const CONVOY := [
+	"A Separatist convoy. Three warships, and a transport in the middle.",
+	"One of our generals is aboard. In stasis.",
+	"Right there. That's where you go in.",
+	"We're the closest. So it's our job.",
+	"They don't get to keep him.",
+	"{one}, the General's all yours.",
+	"Rook, you've got the hatch. Uro, keep them busy.",
+	"How many droids aboard, sir?",
+	"Too many to fight. In here, and straight back out.",
+	"I know every name in this hangar. I want them all back.",
+	"Anything to add, Commander?",
+	"Nobody gets left behind. Him included.",
+	"Then go and get him.",
+	"That's us. Mount up!",
+	"Doors shut. Next stop, the Mixoo-1.",
+]
+
 const YOU := {"title": "You", "voice": "you"}
 const PILOT := {"title": "Pilot", "voice": "clone4"}
 const STANDS := 1.25       ## seconds the whole line stands there, at least
@@ -107,6 +126,11 @@ const GONE := 0.1          ## and it is down this long before a cut
 ## here. [] when it has none.
 static func of(live: Dictionary) -> Array:
 	return live.get("brief", {}).get("lines", SETS.get(live.kind, []))
+
+
+## The same by the scene's kind.
+static func by_kind(kind: String) -> Array:
+	return CONVOY if kind == "convoy" else SETS.get(kind, SETS.raid)
 
 
 ## The lines for CineShot.says. `who`: role -> trooper · `over`: func(role)
@@ -122,21 +146,27 @@ static func all(lines: Array, who: Dictionary, over: Callable) -> Array:
 			till = float(WHEN[i][4]) if WHEN[i][4] is float else _cut_after(till + GONE) - GONE
 		if i + 1 < WHEN.size():
 			till = minf(till, float(WHEN[i + 1][0]))
-		var e := {"at": at, "text": String(lines[i]).replace("{one}", String(one.get("name", "Sergeant"))), "point": over.bind(role),
+		var e := {"at": at, "text": String(lines[i]).replace("{one}", CineSay.named(one).get_slice(" ", 1) if one.has("cast") else String(one.get("name", "Sergeant"))), "point": over.bind(role),
 			"till": till, "most": till - at - STANDS, "low": WHEN[i][2], "aside": WHEN[i][3]}
 		if not WHEN[i][2]:
 			e["wide"] = 700.0       # (one long row: there is little room over anybody)
-		match role:
-			"you":
-				e["by"] = YOU
-			"pilot":
-				e["by"] = PILOT
-				e["radio"] = true
-			"minks":
-				e["by"] = {"cast": "minks", "name": "Minks", "rank": "commander"}
-			_:
-				var t: Dictionary = who.get(role, {})
-				e["by"] = t if not t.is_empty() else {"title": "Trooper", "voice": "clone1" if role == "one" else "clone3"}
+		var t: Dictionary = who.get(role, {})
+		if t.has("cast") and not Cast.known(t.cast):
+			# (nobody you know by name yet)
+			e["by"] = {"title": "Trooper", "voice": Voice.of(t)}
+		elif not t.is_empty():
+			e["by"] = t
+		else:
+			match role:
+				"you":
+					e["by"] = YOU
+				"pilot":
+					e["by"] = PILOT
+					e["radio"] = true
+				"minks":
+					e["by"] = {"cast": "minks", "name": "Minks", "rank": "commander"}
+				_:
+					e["by"] = {"title": "Trooper", "voice": "clone1" if role == "one" else "clone3"}
 		out.append(e)
 	return out
 

@@ -17,6 +17,9 @@ signal finished
 signal holocall(ids: Array)
 ## Esc in a scene that plays in real time: the game's menu, please.
 signal menu_wanted
+## [film brief ...]: main.gd plays this cutscene over the story (Cinematic), and
+## calls `then` once it is over or skipped.
+signal film(seq: Array, then: Callable)
 
 const BG_DIR := "res://assets/vn/backgrounds/"
 const CHAR_DIR := "res://assets/vn/characters/"
@@ -104,6 +107,8 @@ var _leaving: Array = []  # Actors on their way out
 
 var _motion := true
 var _clock := 0.0
+var _filming := false       # a [film] is on: the story waits behind it
+var _film_low := false      # ...and somebody in it is talking: the music stays down
 var _hold := 0.0            # a [wait] or a fade to black still running
 var _goes_dark := false     # (it is the fade)
 var _zoom := 1.0
@@ -466,6 +471,10 @@ func _advance() -> void:
 				if _set_cine(step.args) and is_visible_in_tree():
 					_hold_for(_cine.shot.length)
 					return
+			"film":
+				if not film.get_connections().is_empty() and is_visible_in_tree():
+					_play_film(step.args)
+					return
 			"show":
 				_show_sprite(_arg(step, 0), _arg(step, 1, "neutral"), _arg(step, 2, "center"), _arg(step, 3))
 			"hide":
@@ -783,7 +792,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _on_next() -> void:
-	if not visible or paused or _choices.get_child_count() > 0:
+	if not visible or paused or _filming or _choices.get_child_count() > 0:
 		return
 	if not _wait.is_empty() or _settle != 0:
 		# (nobody walks faster for a click; only a test without a screen does)
@@ -816,7 +825,7 @@ func _process(delta: float) -> void:
 		# Nobody says the narration: it keeps its soft typing.
 		if _line.who == "" and _typing and before / 3 != _text.visible_characters / 3:
 			Sfx.play("text_blip", 0.0, 0.1)
-	_music.talking(_typing or _live_line and live.typing(), minf(delta, 0.05))
+	_music.talking(_typing or _film_low or _live_line and live.typing(), minf(delta, 0.05))
 	_next_hint.modulate.a = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
 	if not visible or paused:
 		return
@@ -994,13 +1003,65 @@ func _set_cine(args: Array) -> bool:
 	if shot_name == "off":
 		_cine.clear()
 		return false
+	var opts := _shot_opts(args)
+	var shot := _cine.play(shot_name, opts)
+	if shot == null:
+		return false
+	_place_name = ""
+	_bg_rect.texture = null
+	_bg_old.texture = null
+	_bg_label.text = ""
+	_bg_placeholder.color = Color.BLACK
+	_bg_age = 0.0
+	if not _motion:
+		# Motion off: the shot's last frame, as a still picture.
+		_cine.advance(shot.length)
+		_cine.running = false
+		return false
+	_cine.running = true
+	return args.slice(1).has("wait")
+
+
+## [film NAME opts]: a cutscene of its own over the whole screen, with its bars,
+## in from black and out to black. One click skips it.
+## title= and sub= are the words in its corner (a _ stands for a space).
+func _play_film(args: Array) -> void:
+	var opts := _shot_opts(args)
+	var one := {"shot": String(args[0]), "opts": opts}
+	for word: String in ["title", "sub"]:
+		one[word] = String(opts.get(word, "")).replace("_", " ")
+		opts.erase(word)
+	var talk := INF
+	if one.shot == "brief":
+		one["warm"] = CineBrief.WARM
+		talk = BriefSound.THEME
+	var t := [0.0]
+	one["tick"] = func() -> void:
+		t[0] += minf(get_process_delta_time(), 0.1)
+		_film_low = t[0] < talk
+		_music.mood("call" if _film_low else "picture")
+	_new_scene()
+	live.close()
+	_place_sound("")
+	_box_on(false)
+	_name_plate.visible = false
+	_filming = true
+	_film_low = true
+	_music.mood("call")
+	film.emit([one], func() -> void:
+		if _filming:
+			_filming = false
+			_film_low = false
+			_cine.clear()
+			_music.mood("picture")
+			_advance())
+
+
+## The options of a [cine] or [film] line: "key=value" each, a list with commas.
+func _shot_opts(args: Array) -> Dictionary:
 	var opts := {}
-	var wait := false
 	for i in range(1, args.size()):
 		var word := String(args[i])
-		if word == "wait":
-			wait = true
-			continue
 		var eq := word.find("=")
 		if eq < 1:
 			continue
@@ -1020,22 +1081,7 @@ func _set_cine(args: Array) -> bool:
 	for key in ["ships", "foes", "with"]:
 		if opts.has(key) and not (opts[key] is Array):
 			opts[key] = [String(opts[key])]
-	var shot := _cine.play(shot_name, opts)
-	if shot == null:
-		return false
-	_place_name = ""
-	_bg_rect.texture = null
-	_bg_old.texture = null
-	_bg_label.text = ""
-	_bg_placeholder.color = Color.BLACK
-	_bg_age = 0.0
-	if not _motion:
-		# Motion off: the shot's last frame, as a still picture.
-		_cine.advance(shot.length)
-		_cine.running = false
-		return false
-	_cine.running = true
-	return wait
+	return opts
 
 
 func _show_sprite(id: String, expression: String, slot: String, how: String = "") -> void:
@@ -1423,6 +1469,8 @@ func _clear_stage() -> void:
 	_leaving.clear()
 	_set_fx("off")
 	_hold = 0.0
+	_filming = false
+	_film_low = false
 	_goes_dark = false
 	_zoom = 1.0
 	_focus = FOCUS.center

@@ -50,7 +50,7 @@ const TEST_SPECIAL := ["Special droids: none", "Special droids: a few", "Special
 const TEST_COMPOUND := [["", "Compound: 3 in 4"], ["always", "Compound + turret: always"], ["none", "Compound: none"]]
 var _deck_i := 0             # which class of DeckPlans.SHIPS, or (last) your first boarding
 var _habit_i := 0            # 0 = any, then DeckPlans.HABITS
-var _brief_i := 0            # which mission the briefing is for (Operation.OPS)
+var _brief_i := 0            # which one the briefing is: the story's (CineBrief.STORY), then a mission's (Operation.OPS)
 var _organic := false
 var _again := -1             # whose fight came last in free roam (_caller)
 
@@ -540,7 +540,7 @@ func _build_test() -> void:
 	var brief := UITheme.button("▶ BRIEFING", _start_brief)
 	brief.add_theme_color_override("font_color", UITheme.ORANGE)
 	brief.disabled = n == 0
-	brief.tooltip_text = "Cutscene: 3 detachments, a new mission each time"
+	brief.tooltip_text = "Cutscene: the Admiral's in the opening first, then 3 detachments, a new mission each time"
 	brief.set_meta("help", brief.tooltip_text)
 	row4.add_child(brief)
 	Sfx.wire_buttons(_test_box)
@@ -667,7 +667,7 @@ func _start_brief() -> void:
 		worlds = Game.planets.keys()
 	hide()
 	var teams := brief_teams()
-	var kinds: Array = Operation.OPS.keys()
+	var kinds: Array = CineBrief.STORY.keys() + Operation.OPS.keys()
 	brief_requested.emit({"pid": _world_for(worlds), "kind": kinds[_brief_i % kinds.size()], "teams": teams, "jobs": teams})
 	_brief_i += 1
 

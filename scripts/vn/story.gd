@@ -11,6 +11,10 @@ extends RefCounted
 ##                                     listed in scripts/cine/cine_shots.gd. Add the word `wait` to hold
 ##                                     the story until the shot has made its move. ships=fleet uses the
 ##                                     ships you really have. [cine off] ends it.
+##   [film brief kind=convoy]          a cutscene of its own over the whole screen, with black bars; the story
+##                                     goes on when it is over, or a click skips it. title=The_Bastion sub=...
+##                                     are the words in its corner. Put a [fade out] before it and a [cine]
+##                                     or [place] with a [fade in] after it.
 ##   [show captain neutral left]       a character at left/center/right, from the waist up: his 3D model
 ##                                     if the game has one (VnBust), or assets/vn/characters/captain_neutral.png.
 ##                                     It slides in from the nearest side; a fourth word forces how:

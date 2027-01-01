@@ -8,6 +8,7 @@ extends Node3D
 ##                "prison" cell blocks round a tall watch tower
 ##                "gun"    a great gun under a shield
 ##                "city"   streets, blocks and a bridge
+##                "convoy" no ground at all: a prison transport among warships
 ##   frame(...)   everything goes by the scene's clock, so it can be jumped into
 ##
 ## In every kind something tall stands on the same spot (LANDMARK), the one the
@@ -82,6 +83,8 @@ const BEAM := [0.0, 2.4, 0.4, 0.8, 0.7, 0.0, 0.0, 0.6, 0.8, 0.8, 1.0]
 const GLOW := [0.0, 2.3, 1.9, 1.3, 2.3, 1.1, 0.35, 1.4, 1.8, 1.7, 2.2]
 const BELOW := {2: [["minks"], 1.3], 4: [["minks"], 1.0], 5: [["two"], 1.4], 6: [["one", "two"], 0.8], 7: [["minks"], 1.0]}
 
+const KINDS := ["raid", "prison", "gun", "city", "convoy"]
+
 var kind := "raid"
 var _cut := -1
 var _droid: Node3D
@@ -108,7 +111,7 @@ var _below: OmniLight3D
 static func make(of := "raid") -> BriefMap:
 	var m := BriefMap.new()
 	m.name = "BriefMap"
-	m.kind = of if ["raid", "prison", "gun", "city"].has(of) else "raid"
+	m.kind = of if KINDS.has(of) else "raid"
 	m._make_droids()
 	m._make_picture()
 	m._make_light()
@@ -269,8 +272,10 @@ func _make_picture() -> void:
 	_mats.append(light)
 	(built.material_override as ShaderMaterial).next_pass = light
 	_land.add_child(built)
+	for ship: Array in land.ships:
+		_ship(ship[0], ship[1], ship[2])
 	# What grows there, in three sizes.
-	for row: Array in land.fields():
+	for row: Array in land.fields() if land.grows else []:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
@@ -291,11 +296,13 @@ func _make_picture() -> void:
 		_mats.append(mi.material_override)
 		_land.add_child(mi)
 		_fields.append([mm, at, one])
-	_land.add_child(_make_haze())
+	if land.grows:
+		_land.add_child(_make_haze())
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * R * 2.04
 	_disc = _part(plane, DISC)
 	(_disc.material_override as ShaderMaterial).render_priority = 4
+	(_disc.material_override as ShaderMaterial).set_shader_parameter("ground", float(land.grows))
 	_land.add_child(_disc)
 	if land.shield != Vector2.ZERO:
 		var over := SphereMesh.new()
@@ -311,6 +318,30 @@ func _make_picture() -> void:
 	_streak = _part(CineKit.quad(), STREAK)
 	(_streak.material_override as ShaderMaterial).render_priority = 5
 	_disc_at.add_child(_streak)
+
+
+## One of the game's own ships (CineKit) on the map, `long` metres from bow to
+## stern.
+func _ship(what: String, at: Transform3D, long: float) -> void:
+	var ship := CineKit.ship(what, long, false, false)
+	ship.transform = at
+	_land.add_child(ship)
+	for mi: MeshInstance3D in ship.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var was := mi.get_active_material(i) as BaseMaterial3D
+			var skin: Texture2D = was.albedo_texture if was != null else null
+			var near := CineKit.shader_mat(HOLO.replace("//PASS", "#define ONLY_NEAR\n#define SHIP"), {})
+			near.render_priority = 1
+			var light := CineKit.shader_mat(HOLO.replace("//PASS", "#define SHIP"), {"skin": skin, "skinned": float(skin != null)})
+			light.render_priority = 2
+			near.next_pass = light
+			mi.set_surface_override_material(i, near)
+			_mats.append(near)
+			_mats.append(light)
+		mi.material_override = null
+		mi.material_overlay = null
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 1.0
 
 
 ## A soft glow in the air over the thickets.
@@ -599,6 +630,8 @@ class Land extends RefCounted:
 	var _c := PackedColorArray()
 	var _uv := PackedVector2Array()
 	var _uv2 := PackedVector2Array()
+	var ships: Array = []             ## the game's own ships on it: [kind (CineKit), where, how long]
+	var grows := true                 ## is it a piece of land, with plants on it?
 	var shield := Vector2.ZERO        ## a dome over what stands on the LANDMARK: how wide, how high
 	var _bare: Array = []             ## where nothing grows: [from, to, how far round it]
 	var _wood := 1.0                  ## how thick it grows
@@ -613,11 +646,12 @@ class Land extends RefCounted:
 
 	func _init(kind: String) -> void:
 		_rng.seed = hash(kind)
-		_lot = ["raid", "prison", "gun", "city"].find(kind) * 100
+		_lot = BriefMap.KINDS.find(kind) * 100
 		match kind:
 			"prison": _prison()
 			"gun": _gun()
 			"city": _city()
+			"convoy": _convoy()
 			_: _raid()
 
 	func mesh() -> ArrayMesh:
@@ -1028,6 +1062,98 @@ class Land extends RefCounted:
 		_landing(L + Vector2(-0.66, 0.96))
 		_landing(L + Vector2(0.90, 0.20))
 
+	## The transport you are aboard, in the middle of the warships that guard
+	## her, and the way the Mixoo-1 slips in to her hatch. Ships hang over the
+	## disc, each with a thin line down to her mark on it.
+	func _convoy() -> void:
+		grows = false
+		var goes := Basis(Vector3.UP, deg_to_rad(-104.0))    # (the way they are all headed)
+		var her := Transform3D(goes, _up(L, 0.36))
+		var from := _v.size()
+		_transport()
+		_move(from, her)
+		_plot(her.origin, 0.20)
+		for row: Array in [["munificent", Vector3(-0.74, 0.27, 0.16), 0.52, 4.0], ["munificent", Vector3(0.70, 0.30, 0.02), 0.52, -3.0], ["recusant", Vector3(0.30, 0.55, -0.82), 0.60, 2.0]]:
+			ships.append([row[0], Transform3D(goes * Basis(Vector3.UP, deg_to_rad(row[3])), row[1]), row[2]])
+			_plot(row[1], 0.085)
+		# the frigate's way in: under the bow of the near warship and up to the hatch
+		var hatch := her * Vector3(0.0, -0.075, 0.06)
+		var way := [Vector3(0.52, 0.13, 1.06), Vector3(0.30, 0.13, 0.76), Vector3(0.10, 0.15, 0.40), Vector3(0.0, 0.19, 0.05), hatch]
+		var last: Vector3 = way[0]
+		var n := 44
+		for i in range(1, n + 1):
+			var u := float(i) / n * (way.size() - 1)
+			var k := mini(int(u), way.size() - 2)
+			var at: Vector3 = (way[k] as Vector3).cubic_interpolate(way[k + 1], way[maxi(k - 1, 0)], way[mini(k + 2, way.size() - 1)], u - k)
+			if i % 2 == 0 and i > 6:
+				_bar(last, at, 0.006, SIGN)
+			last = at
+		ships.append(["mixoo", Transform3D(Basis.looking_at((way[1] as Vector3) - (way[0] as Vector3)), way[0]), 0.13])
+		_plot(way[0], 0.040)
+		_lathe(hatch, [[0.020, 0.0], [0.020, 0.004], [0.030, 0.004], [0.030, 0.0]], 20, SIGN)
+		# stars, at every height
+		for i in 150:
+			var p := Vector2.from_angle(_rng.randf() * TAU) * sqrt(_rng.randf()) * BriefMap.R
+			if p.distance_to(Vector2(-0.45, -1.10)) < 0.35:
+				continue
+			_star(_up(p, _rng.randf_range(0.02, 0.62)), _rng.randf_range(0.0022, 0.0048))
+
+	## Where a ship is over the disc: a line down to it and a ring round its foot.
+	func _plot(at: Vector3, r: float) -> void:
+		var foot := Vector3(at.x, 0.006, at.z)
+		_bar(foot, at - Vector3(0, 0.03, 0), 0.0024, SIGN)
+		_ring(foot, r, 0.005, SIGN, 32)
+		_ring(foot, 0.010, 0.004, SIGN, 12)
+
+	func _star(at: Vector3, r: float) -> void:
+		_lathe(at, [[0.0, -r], [r, 0.0], [0.0, r]], 4, SIGN)
+
+	## Everything since corner `from` is put somewhere else.
+	func _move(from: int, to: Transform3D) -> void:
+		for i in range(from, _v.size()):
+			_v[i] = to * _v[i]
+			_n[i] = to.basis * _n[i]
+
+	## A prison transport, her bow along -z, her middle at the origin, 0.66 long:
+	## a wedge of a bridge, a spine with cell blocks slung on both sides of it
+	## and a drum of engines.
+	func _transport() -> void:
+		var along := Basis(Vector3.RIGHT, -PI * 0.5)        # (the lathe's up is her bow)
+		# the spine, a beam over it and a keel under it
+		_box(Vector3(0, -0.018, 0.02), Vector3(0.040, 0.036, 0.50), 0.0, GREY)
+		_box(Vector3(0, 0.022, 0.03), Vector3(0.018, 0.016, 0.44), 0.0, PALE)
+		_box(Vector3(0, -0.040, 0.05), Vector3(0.026, 0.020, 0.36), 0.0, LIT)
+		# four blocks of cells a side, each in two decks with a rib between them
+		for i in 4:
+			var z := -0.115 + 0.094 * i
+			for s: float in [-1.0, 1.0]:
+				_box(Vector3(0.062 * s, -0.040, z), Vector3(0.070, 0.040, 0.076), 0.0, LIT, PALE)
+				_box(Vector3(0.058 * s, 0.002, z), Vector3(0.058, 0.032, 0.070), 0.0, LIT, PALE)
+				_box(Vector3(0.060 * s, -0.050, z), Vector3(0.050, 0.010, 0.060), 0.0, GREY)
+				_box(Vector3(0.056 * s, 0.034, z), Vector3(0.026, 0.008, 0.040), 0.0, PALE)
+			_box(Vector3(0, -0.046, z + 0.047), Vector3(0.170, 0.088, 0.008), 0.0, PALE)
+		# the neck, and the bridge: a flat wedge with a tower of windows on it
+		_lathe(Vector3(0, 0.0, -0.165), [[0.034, 0.0, GREY], [0.030, 0.045, PALE], [0.046, 0.055, GREY]], 8, PALE, 0.39, along)
+		var bow := [Vector3(-0.062, -0.022, -0.215), Vector3(0.062, -0.022, -0.215), Vector3(0.020, -0.014, -0.335), Vector3(-0.020, -0.014, -0.335),
+			Vector3(-0.056, 0.026, -0.215), Vector3(0.056, 0.026, -0.215), Vector3(0.016, 0.004, -0.335), Vector3(-0.016, 0.004, -0.335)]
+		_quad(bow[0], bow[3], bow[2], bow[1], GREY)
+		_quad(bow[4], bow[5], bow[6], bow[7], PALE)
+		_quad(bow[1], bow[2], bow[6], bow[5], LIT)
+		_quad(bow[3], bow[0], bow[4], bow[7], LIT)
+		_quad(bow[2], bow[3], bow[7], bow[6], PALE)
+		_quad(bow[0], bow[1], bow[5], bow[4], GREY)
+		_box(Vector3(0, 0.018, -0.228), Vector3(0.054, 0.034, 0.030), 0.0, LIT, PALE)
+		_box(Vector3(0, 0.052, -0.230), Vector3(0.084, 0.012, 0.022), 0.0, LIT, PALE)
+		_bar(Vector3(0.018, 0.062, -0.226), Vector3(0.018, 0.110, -0.222), 0.003, PALE)
+		_bar(Vector3(-0.022, 0.062, -0.226), Vector3(-0.022, 0.092, -0.222), 0.003, PALE)
+		# the engines: a drum, and four nozzles on struts round it
+		_lathe(Vector3(0, -0.002, 0.330), [[0.030, 0.0, DIM], [0.052, 0.010, GREY], [0.056, 0.050, PALE], [0.044, 0.062, GREY], [0.040, 0.078, PALE]], 14, PALE, 0.0, along)
+		for i in 4:
+			var a := PI * 0.25 + PI * 0.5 * i
+			var at := Vector3(sin(a) * 0.082, cos(a) * 0.060, 0.345)
+			_lathe(at, [[0.014, -0.006, SIGN], [0.024, -0.008, GREY], [0.027, 0.020, PALE], [0.020, 0.070, GREY], [0.0, 0.088, PALE]], 12, PALE, 0.0, along)
+			_bar(at + Vector3(0, 0, -0.030), Vector3(at.x * 0.45, at.y * 0.45, 0.300), 0.012, GREY)
+
 	func _tank(at: Vector2, goes: Vector2) -> void:
 		var way := goes.normalized()
 		var yaw := -way.angle()
@@ -1198,6 +1324,10 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_always, skip
 varying vec3 at;             // from the disc's middle
 varying vec3 way;            // the surface's own way, in the world
 varying vec4 own;
+#ifdef SHIP
+uniform sampler2D skin : source_color, hint_default_white, repeat_enable;
+uniform float skinned = 0.0;
+#endif
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1209,6 +1339,8 @@ void vertex() {
 	float sway = UV.y * UV.y * own.w * 0.10;
 	at.x += sway * sin(clock * 1.1 + own.z * 6.28 + UV.x * 3.0);
 	at.z += sway * cos(clock * 0.9 + own.z * 9.1 + UV.x * 5.0);
+#elif defined(SHIP)
+	own = vec4(0.72, 0.0, 0.0, 1.0);
 #else
 	own = COLOR;
 #endif
@@ -1253,21 +1385,26 @@ void fragment() {
 	col *= own.y * (0.86 + 0.14 * sin(clock * 2.1 + own.z * 40.0));
 	hold = 0.62 - 0.22 * tip;
 #else
+	vec4 mine = own;
+#ifdef SHIP
+	float paint = dot(texture(skin, UV).rgb, vec3(0.34));
+	mine.r = mix(0.72, 0.35 + 0.85 * smoothstep(0.02, 0.55, paint), skinned);
+#endif
 	col = mix(deep, blue, smoothstep(0.05, 0.62, lit)) + pale * smoothstep(0.45, 1.0, lit) * 0.95;
-	col = mix(col * 0.55, col, smoothstep(0.1, 1.0, own.r)) * (0.35 + 0.75 * own.r);
-	col = mix(col, col * vec3(0.9, 0.7, 1.5), own.g);
+	col = mix(col * 0.55, col, smoothstep(0.1, 1.0, mine.r)) * (0.35 + 0.75 * mine.r);
+	col = mix(col, col * vec3(0.9, 0.7, 1.5), mine.g);
 	// its edges are drawn
-	vec2 e = min(UV, UV2 - UV);
+	vec2 e = min(UV, UV2 - UV);          // (a ship has no second pair: below 0, and no edges)
 	float near = 1.0 - smoothstep(0.0, max(0.0022, fwidth(UV.x) + fwidth(UV.y)), min(e.x, e.y));
 	col += mix(blue, pale, 0.35) * near * 0.42 * step(0.02, min(UV2.x, UV2.y));
 	col += blue * edge * 0.9;
 	// rows of lit windows
 	vec2 q = UV * vec2(95.0, 80.0);
 	float w = step(0.30, fract(q.x)) * step(0.42, fract(q.y)) * step(0.52, hash2(floor(q) + floor(UV2 * 700.0)));
-	w *= own.b * (1.0 - smoothstep(0.5, 1.4, fwidth(q.y))) * step(0.004, e.y);
+	w *= mine.b * (1.0 - smoothstep(0.5, 1.4, fwidth(q.y))) * step(0.004, e.y);
 	col += mix(vec3(0.20, 0.95, 0.85), pale, 0.45) * w * 0.95;
 	hold = 0.66;
-	if (own.a < 0.5) {
+	if (mine.a < 0.5) {
 		float beat = 0.55 + 0.45 * sin(clock * 5.2 - at.y * 16.0 - r * 3.0);
 		col = mix(pale, vec3(0.7, 0.9, 1.0), 0.3) * (0.30 + 0.70 * beat);
 		hold = 0.25;
@@ -1276,7 +1413,7 @@ void fragment() {
 	col *= mix(0.64, 1.20, ln) * power;
 	hold *= mix(0.72, 1.0, ln) * solid;
 #ifndef GROWS
-	hold = mix(hold, min(1.0, hold * 2.2), step(0.5, own.a) * smoothstep(0.2, 0.55, own.r));
+	hold = mix(hold, min(1.0, hold * 2.2), step(0.5, mine.a) * smoothstep(0.2, 0.55, mine.r));
 #endif
 	col *= 0.92 + 0.16 * hash2(floor(FRAGCOORD.xy * 0.5) + floor(clock * 24.0));
 	float b = bar_at(y);
@@ -1298,6 +1435,7 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shado
 " + COMMON + "
 varying vec3 at;
 varying vec2 own;
+uniform float ground = 1.0;            // 0: open space, only the rings and the marks
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - mid;
 	own = VERTEX.xz;
@@ -1318,12 +1456,12 @@ void fragment() {
 	vec3 col = mix(deep, blue, smoothstep(0.34, 0.66, land));
 	col = mix(col, vec3(0.110, 0.080, 0.360), 0.45 * violet_ * smoothstep(0.55, 0.75, noise2(p * 2.3 + 31.0)));
 	// (without its colours it is an even veil)
-	col = mix(mix(vec3(0.020, 0.130, 0.270), vec3(0.030, 0.330, 0.430), smoothstep(0.50, 1.0, r / rim)), col, 0.20 + 0.80 * violet_);
+	col = mix(mix(vec3(0.020, 0.130, 0.270), vec3(0.030, 0.330, 0.430), smoothstep(0.50, 1.0, r / rim)), col, (0.20 + 0.80 * violet_) * ground);
 	// lines of height
 	float k = land * 13.0;
 	float kk = fwidth(k);
 	float c = 1.0 - smoothstep(kk * 0.6, kk * 1.7, abs(fract(k) - 0.5));
-	col += blue * c * 0.55 * (1.0 - smoothstep(0.25, 0.7, kk));
+	col += blue * c * 0.55 * ground * (1.0 - smoothstep(0.25, 0.7, kk));
 	// range rings, a cross, and marks round the rim
 	float q = r / 0.275;
 	float ring = 1.0 - smoothstep(aa * 0.7, aa * 1.6 + 0.0012, abs(fract(q + 0.5) - 0.5) * 0.275);

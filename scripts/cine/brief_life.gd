@@ -31,6 +31,7 @@ const UNDER := [[0.0, 4.3, Vector3(17.2, 0.0, -7.2), 34.0], [64.3, 65.9, Vector3
 
 var near: ReconWalker
 var far: ReconWalker
+var plain := ""                 ## how a clone looks who is nobody in particular
 var last: Array = []                  ## the looks of the two who go aboard last, if they aren't plain
 var men: Array = []                   ## [{rig, feet, legs, parts: [[from, till, legs, what he holds], ...]}]
 var officer: Dictionary = {}
@@ -102,12 +103,13 @@ class Treads extends RefCounted:
 			rig.put_foot(s, f.to, 1.0, f.lies)
 
 
-## `last_two`: how the two look who go aboard last.
-static func make(last_two := []) -> BriefLife:
+## `last_two`: how the two look who go aboard last · `whose`: a trooper as the
+## others about the hangar are.
+static func make(last_two := [], whose := CineBrief.PLAIN) -> BriefLife:
 	var out := BriefLife.new()
 	out.name = "Life"
-	var plain := TrooperRig.look_for(CineBrief.PLAIN)
-	if last_two.any(func(look: String) -> bool: return look != plain):
+	out.plain = TrooperRig.look_for(whose)
+	if last_two.any(func(look: String) -> bool: return look != out.plain):
 		out.last = last_two
 	return out
 
@@ -126,7 +128,7 @@ func _ready() -> void:
 	cab.set_shader_parameter("dark", CAB_SHADE)
 	(near.cab as MeshInstance3D).material_overlay = cab
 	for i in 4:
-		men.append(_man(TrooperRig.create(CineBrief.CLONE, Color.WHITE, TrooperRig.look_for(CineBrief.PLAIN), true)))
+		men.append(_man(TrooperRig.create(CineBrief.CLONE, Color.WHITE, plain, true)))
 	officer = _man(_deck_officer())
 	men.append(officer)
 	# (they are men of their own, unless they are plain as well)

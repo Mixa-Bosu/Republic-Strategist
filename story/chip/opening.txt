@@ -109,8 +109,12 @@ But the Republic heard. And the news came so suddenly that they grabbed the clos
 [music mixoo 4]
 [fade in 0.8]
 The 77th Expeditionary Fleet. A brand new regiment: one Venator, the Bastion, and one small frigate, the Mixoo-1.
-The Bastion waits out of sight, beyond the convoy's sensors. The Mixoo-1 goes in alone.
+[fade out 0.6]
+# In the Bastion's hangar: the Admiral tells them what they are in for.
+[film brief kind=convoy title=The_Bastion sub=Hangar_deck]
 [cine approach ship=mixoo foes=munificent,recusant,munificent planet=none]
+[fade in 0.8]
+The Bastion waits out of sight, beyond the convoy's sensors. The Mixoo-1 goes in alone.
 She slips in among the convoy's ships, quiet as a shadow, and docks against the transport that's carrying you.
 [fade out 0.6]
 # In the transport's hold, still in the pod: the door comes in.

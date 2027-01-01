@@ -7,6 +7,11 @@ extends RefCounted
 ## and the light's (LIGHT); at a cut a man may also stand somewhere else or be
 ## in another clip (PARTS).
 ##
+## Who is in it: in a mission Commander Minks at the map, you beside him and the
+## men you send (cast_of); in the story whoever STORY names. The parts are
+## called after the mission's cast: "minks" is the one who explains the map,
+## "you" the one who speaks to the men and goes with them.
+##
 ## Space: metres, the middle of the ring on the deck at the origin, x to the
 ## right and z towards whoever looks at the gunship's open side. She stands
 ## behind the ring, her nose to +x.
@@ -161,13 +166,17 @@ static func make(opts := {}) -> CineShot:
 	s.fill.visible = false
 	var b := Brief.new()
 	b.s = s
+	var kind := String(opts.get("kind", "raid"))
+	if STORY.has(kind) and not opts.has("cast"):
+		opts = opts.duplicate()
+		opts["cast"] = story_cast(kind)
 	_room(b, opts)
 	_cast(b, opts)
 	var lit := _lights(b)
 	b.music = opts.has("world")
 	b.world = String(opts.get("world", ""))
 	var sound := BriefSound.make(s)
-	s.says = BriefLines.all(opts.get("lines", BriefLines.SETS.get(opts.get("kind", ""), BriefLines.SETS.raid)), b.who, func(role: String) -> Vector3: return _over(b, role))
+	s.says = BriefLines.all(opts.get("lines", BriefLines.by_kind(kind)), b.who, func(role: String) -> Vector3: return _over(b, role))
 	s.step(func(t: float, dt: float) -> void:
 		b.t = t
 		var cut := cut_at(t)
@@ -309,6 +318,26 @@ const AT_THE_CAMERA := ["c1", "l2", "r1"]
 const LAST_TWO := ["r1", "c1"]
 
 
+## The story's own briefings, by the scene's kind: part -> who plays it (Cast).
+## "convoy": the Admiral sends the 77th to get you out of your pod.
+const STORY := {
+	"convoy": {"minks": "jorgensen", "you": "minks", "one": "pike", "two": "rook", "three": "uro",
+		"guard": "tessek", "r1": "sully", "c1": "crowe", "l2": "finch", "l1": "starrs", "m1": "torque", "m2": "plasma"},
+}
+## The regiment of whoever else is about in them.
+const STORY_REG := "77"
+
+
+## Who plays what in one of the story's, as cast_of() has it for a mission.
+static func story_cast(kind: String) -> Dictionary:
+	var out := {}
+	var who: Dictionary = STORY.get(kind, {})
+	for role: String in who:
+		var info := Cast.info(who[role])
+		out[role] = {"cast": who[role], "name": info.name, "rank": info.rank, "role": info.role}
+	return out
+
+
 ## How broad a man's back is: 0 his armour alone, 1 a pack on it, 2 a poncho or
 ## something that sticks out.
 static func _bulk(t: Dictionary) -> int:
@@ -339,6 +368,8 @@ static func _kitted(look: String, slim: bool) -> String:
 ## What a role looks like, by the trooper who plays it.
 static func _look(opts: Dictionary, role: String) -> String:
 	var t: Dictionary = (opts.get("cast", {}) as Dictionary).get(role, {})
+	if t.has("cast") and GUNS_AWAY.slice(0, 2).has(role):
+		return Cast.look_of(t.cast)
 	# (what they do with a rifle is made for the carbine)
 	return _kitted(Guns.plain(TrooperRig.look_for(t if not t.is_empty() else PLAIN)), AT_THE_CAMERA.has(role))
 
@@ -348,13 +379,12 @@ static func _cast(b: Brief, opts: Dictionary) -> void:
 	for role: String in ROLES:
 		var t: Dictionary = given.get(role, {})
 		var look := ""
-		match role:
-			"minks":
-				look = Cast.look_of("minks", true)
-			"you":
-				look = LiveLooks.you()
-			_:
-				look = _look(opts, role)
+		if role == "minks" and t.is_empty():
+			look = Cast.look_of("minks", true)
+		elif role == "you" and t.is_empty():
+			look = LiveLooks.you()
+		else:
+			look = _look(opts, role)
 		b.who[role] = t
 		var m := _man(b, look, not GUNS_AWAY.has(role))
 		(m.rig as Node).set_meta("role", role)
@@ -370,6 +400,11 @@ static func _cast(b: Brief, opts: Dictionary) -> void:
 
 ## A clone without a name: plain armour, nobody's colours.
 const PLAIN := {"name": "Trooper", "rank": "private", "role": ""}
+
+
+## The same in a regiment's paint ("" = nobody's).
+static func plain(reg: String) -> Dictionary:
+	return PLAIN if reg == "" else PLAIN.merged({"reg": reg})
 
 
 ## One man's part in a cut as CineHangar.move_at plays it.
@@ -522,7 +557,7 @@ static func _room(b: Brief, opts: Dictionary) -> void:
 	b.wings = _wings_apart(b.ship)
 	b.hall = BriefHall.make()
 	b.map = BriefMap.make(kind)
-	b.life = BriefLife.make(LAST_TWO.map(func(role: String) -> String: return _look(opts, role)))
+	b.life = BriefLife.make(LAST_TWO.map(func(role: String) -> String: return _look(opts, role)), plain(STORY_REG if STORY.has(kind) else ""))
 	b.lift = BriefLift.make(b.ship)
 	for part: Node3D in [b.hall, b.map, b.life, b.lift]:
 		s.add_child(part)

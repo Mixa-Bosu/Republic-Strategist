@@ -376,6 +376,7 @@ func _ready() -> void:
 	vn.hide()
 	vn.finished.connect(_on_vn_finished)
 	vn.holocall.connect(_on_holocall)
+	vn.film.connect(_on_film)
 	vn.menu_wanted.connect(func(): system_menu.open())
 	_ui.add_child(vn)
 
@@ -994,6 +995,15 @@ func _quote(key: String, then: Callable) -> void:
 	title_card.quote(key, then)
 
 
+## A story's [film ...]: over the story, like the cutscene a battle opens with.
+## (Where those are turned off, and in a test without a screen, it is left out.)
+func _on_film(seq: Array, then: Callable) -> void:
+	if cinematic == null or CineLaat.style() != "full" or DisplayServer.get_name() == "headless":
+		then.call()
+		return
+	cinematic.play(seq, "", "", then)
+
+
 ## A story's [holocall ...]: the command room shows through the story with
 ## the callers on the holotable; an empty list hangs up.
 func _on_holocall(ids: Array) -> void:
@@ -1411,6 +1421,9 @@ func _start_op(who: Dictionary, dice: bool) -> void:
 ## in their gunships (CineBrief). It ends in the dark, then `then`.
 func _brief(live: Dictionary, then: Callable) -> void:
 	Sfx.music(Sfx.story_song_for("briefing"), CineBrief.MUSIC, 1.0)
+	if CineBrief.STORY.has(live.kind):
+		cinematic.play([{"shot": "brief", "opts": {"kind": live.kind, "world": live.pid}, "warm": CineBrief.WARM}], "", "", then)
+		return
 	cinematic.play([{"shot": "brief", "opts": {"kind": live.get("brief", {}).get("map", live.kind), "lines": BriefLines.of(live), "world": live.pid, "cast": CineBrief.cast_of(live)}, "warm": CineBrief.WARM}],
 		String(Operation.OPS[live.kind].title), "%d detachments" % (live.teams as Array).size(), then)
 

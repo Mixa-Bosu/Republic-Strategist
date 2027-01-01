@@ -2,6 +2,15 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.270 (Jan 1): The Admiral's briefing
+A new campaign shows how the rescue was planned. After the first look at the fleet you are in the Bastion's hangar, before the Mixoo-1 slips in among the convoy.
+- Admiral Jorgensen explains it at the holotable, with Commander Minks beside him. Lance Corporal Cider, Lieutenant Rook and Captain Uro get their orders, Soi and six more men of the 77th stand round the map. Then they board the gunship and it takes off.
+- It is the briefing three detachments get before a big mission, with a cast of its own and 15 new lines. The men at work in the background wear the 77th's paint.
+- The hologram shows the convoy: two Munificent frigates, a Recusant destroyer, the prison transport between them, and the way in to its hatch.
+- It takes about a minute. One click goes on to the next scene.
+- With the classic gunship ride picked in the dev menu the opening goes on without it.
+- F10 > **Briefing** plays this one first, then the four missions.
+
 ## v0.269 (Dec 31): A place in every class
 **Training**
 - Any trooper who is in a regiment can be trained, whatever his rank. Only the unassigned men fresh from Kamino can't: they join the 77th first, after 2 battles (3 if one went by without a kill). ARC and Commando still take a Sergeant.
