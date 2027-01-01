@@ -16,6 +16,7 @@ const STEEP := 0.38          # how far up you'd have to look for the foot of it,
 const LOWER := 0.09          # and how far down it comes for that, at most
 const HOLD := 1.7            # seconds it stays once he's said it
 const CPS := 30.0
+const LETTERS := 21          # the size of his words
 
 var rig: Node3D               # whose it is
 var line: Speech
@@ -29,6 +30,7 @@ var _dots := false
 var _aloud := false           # he's saying it now: his head goes with it (CrewFlow)
 var _root: Control
 var _box: PanelContainer
+var _look: SpeechShape
 var _name: Label
 var _words: Label
 var _view: SubViewport
@@ -46,7 +48,8 @@ func _init() -> void:
 	_root.size = SIZE
 	_view.add_child(_root)
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UITheme.speech_box(11))
+	_look = UITheme.speech_box(11)
+	box.add_theme_stylebox_override("panel", _look)
 	box.anchor_left = 0.5
 	box.anchor_right = 0.5
 	box.anchor_top = 1.0
@@ -62,21 +65,17 @@ func _init() -> void:
 	box.add_child(col)
 	_name = UITheme.title("", 15)
 	col.add_child(_name)
-	_words = UITheme.label("", 18, UITheme.TEXT, true)
+	_words = UITheme.label("", LETTERS, UITheme.TEXT, true)
+	_words.add_theme_font_override("font", UITheme.font(600))      # (no theme reaches a picture of its own)
 	_words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	col.add_child(_words)
-	# The little point under it, at whoever is talking.
-	var tip := Control.new()
-	tip.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	tip.draw.connect(func():
-		tip.draw_colored_polygon(PackedVector2Array([Vector2(-9, -22), Vector2(9, -22), Vector2(0, -9)]), UITheme.LINE)
-		tip.draw_colored_polygon(PackedVector2Array([Vector2(-6.5, -23.5), Vector2(6.5, -23.5), Vector2(0, -12.5)]), Color(UITheme.PANEL, 1.0)))
-	_root.add_child(tip)
+	# (it grows both ways from the middle: he's always under the middle of it)
+	box.resized.connect(func(): _look.point_at(SpeechShape.DOWN, Vector2(box.size.x * 0.5, 999.0), box))
 	texture = _view.get_texture()
 	billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	shaded = false
 	texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	offset = Vector2(0, SIZE.y - 18)     # the point's end is this node
+	offset = Vector2(0, SIZE.y - 14)     # the point's end is this node
 	render_priority = 10
 	layers = 1 | 16 | 32 | 1 << (RangeRoom.LAYER - 1) | 1 << (BrigRoom.LAYER - 1) | 1 << (MemorialRoom.LAYER - 1)
 	visible = false
@@ -122,7 +121,7 @@ func _fill() -> void:
 	_name.visible = not _dots
 	_words.text = "..." if _dots else _text
 	var f := _words.get_theme_font("font")
-	var w := f.get_multiline_string_size(_words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 4.0
+	var w := f.get_multiline_string_size(_words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTERS).x + 4.0
 	# (two even rows rather than a long one and a single word)
 	_words.custom_minimum_size.x = w if w <= WIDE else clampf(w * 0.56, 170.0, WIDE)
 
@@ -175,4 +174,4 @@ func on_screen(cam: Camera3D) -> Rect2:
 		return Rect2()
 	var p := cam.unproject_position(global_position)
 	var k := p.distance_to(cam.unproject_position(global_position + cam.global_basis.y * pixel_size * 2.0))
-	return Rect2(p - Vector2(_box.size.x * 0.5, _box.size.y + 13.0) * k, _box.size * k)
+	return Rect2(p - Vector2(_box.size.x * 0.5, _box.size.y + 15.0) * k, _box.size * k)

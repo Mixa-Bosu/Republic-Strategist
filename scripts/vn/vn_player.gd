@@ -97,6 +97,7 @@ var _steps: Array = []
 var _labels := {}
 var _i := 0
 var _typing := false
+var _says := ""              # who has the words in the box, "" for nobody
 var _line: Speech           # what is being said: types it, stops for breath, hums
 var _holo: Array = []       # who is on the holotable ([holocall]): they sound like a comlink
 var _waiting := false
@@ -154,8 +155,8 @@ var _curtain: ColorRect
 var _curtain_tween: Tween
 var _box: PanelContainer
 var _box_tween: Tween
-var _name_plate: PanelContainer
-var _name_label: Label
+var _box_look: SpeechShape
+var _name: Label
 var _text: RichTextLabel
 var _next_hint: Label
 var _choices: VBoxContainer
@@ -180,7 +181,7 @@ var _lift := false           # and it's ours to lift, not the script's
 var _timer := []             # [seconds, label] of the choice to come
 var _picks: Array = []       # the labels of the live choice's answers
 var _choice_rows: VBoxContainer
-var _skip_btn: Button
+var _skip_btn: SkipHold
 var _skip_to := ""           # the label Skip goes to ([skip label]); "": the end of the story, "no": nowhere
 
 
@@ -266,10 +267,16 @@ func _build() -> void:
 	_box.offset_right = -60
 	_box.offset_top = -190
 	_box.offset_bottom = -24
-	var style := UITheme.box(Color(UITheme.PANEL, 0.92), UITheme.LINE, 12, 22)
-	_box.add_theme_stylebox_override("panel", style)
+	_box_look = UITheme.speech_box(20)
+	_box.add_theme_stylebox_override("panel", _box_look)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.add_child(words)
+	_name = UITheme.title("", 20)
+	words.add_child(_name)
 
 	_text = RichTextLabel.new()
 	_text.bbcode_enabled = true
@@ -277,20 +284,13 @@ func _build() -> void:
 	_text.scroll_active = false
 	_text.add_theme_font_size_override("normal_font_size", 21)
 	_text.add_theme_font_size_override("italics_font_size", 21)
+	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.add_child(_text)
+	words.add_child(_text)
 
 	_next_hint = UITheme.label("▼", 16, UITheme.GOLD)
 	_place(_next_hint, Vector2(1, 1), Rect2(-100, -60, 24, 24))
 	add_child(_next_hint)
-
-	_name_plate = PanelContainer.new()
-	_place(_name_plate, Vector2(0, 1), Rect2(90, -214, 10, 40))
-	_name_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_name_plate)
-	_name_label = UITheme.label("", 18)
-	_name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_name_plate.add_child(_name_label)
 
 	_choices = VBoxContainer.new()
 	_place(_choices, Vector2(0.5, 0.4), Rect2(-260, -100, 520, 10))
@@ -298,12 +298,12 @@ func _build() -> void:
 	add_child(_choices)
 	_choice_rows = _choices
 
-	_skip_btn = UITheme.button("Skip ⏭", skip)
-	_place(_skip_btn, Vector2(1, 0), Rect2(-110, 16, 94, 36))
+	_skip_btn = SkipHold.new().corner(false, Vector2(16, 16))
+	_skip_btn.skipped.connect(skip)
 	add_child(_skip_btn)
 
 	_motion_btn = UITheme.button("", _toggle_motion)
-	_place(_motion_btn, Vector2(1, 0), Rect2(-262, 16, 144, 36))
+	_place(_motion_btn, Vector2(1, 0), Rect2(-16 - SkipHold.SIZE.x - 10 - 124, 16, 124, SkipHold.SIZE.y))
 	_motion_btn.tooltip_text = "Slides, screen shake, flashes and camera moves in story scenes."
 	_motion_btn.focus_mode = Control.FOCUS_NONE
 	add_child(_motion_btn)
@@ -650,7 +650,6 @@ func _go_live(args: Array) -> bool:
 		_leave(a, "now")
 	_sprites.clear()
 	_box_on(false)
-	_name_plate.visible = false
 	if live.on():
 		Sfx.leaving()
 	if not live.open(String(args[0]), args.slice(1)):
@@ -794,6 +793,7 @@ func _num(step: Dictionary, n: int, fallback: float) -> float:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or paused:
 		return
+	_skip_btn.feed(event)
 	if not live.on():
 		if live.answered(event):
 			get_viewport().set_input_as_handled()
@@ -867,7 +867,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_move_stage(delta)
 	_place_actors(delta)
-	_name_plate.modulate.a = _box.modulate.a
+	_point()
 	if _hold > 0.0:
 		_hold -= delta
 		if _hold <= 0.0:
@@ -890,7 +890,6 @@ func _say(who: String, text: String, over := false) -> void:
 		# Over his head, or along the bottom if he isn't here.
 		_hush()
 		_box_on(false)
-		_name_plate.visible = false
 		_live_line = not live._meanwhile
 		_waiting = _live_line
 		if live.names.has(who.to_lower()):
@@ -902,16 +901,15 @@ func _say(who: String, text: String, over := false) -> void:
 	if _in_space():
 		_hush()
 		_box_on(false)
-		_name_plate.visible = false
 		_live_line = true
 		_waiting = true
 		live.say_over(who, text, who != "" and (over or who.to_lower() in ON_THE_RADIO), display, Color(info.get("color", Cast.info(cid).get("col", "#e9b824"))))
 		return
-	_name_plate.visible = display != ""
-	_name_label.text = display
+	_name.visible = display != ""
+	_name.text = display
 	var col := Color(info.get("color", "#e9b824"))
-	_name_plate.add_theme_stylebox_override("panel", UITheme.box(UITheme.PANEL_LIGHT, col, 8, 10))
-	_name_label.add_theme_color_override("font_color", col.lightened(0.25))
+	_name.add_theme_color_override("font_color", col.lerp(UITheme.TEXT, 0.25))
+	_says = who.to_lower() if display != "" else ""
 	_hush()
 	if display == "":
 		_line = Speech.type_out(_text, "", "[i]%s[/i]" % text)
@@ -932,6 +930,15 @@ func _say(who: String, text: String, over := false) -> void:
 		(speaker.node as VnBust).say(text)
 
 
+## The box points up at whoever is talking, as long as he stands on the stage.
+func _point() -> void:
+	var a: Actor = _sprites.get(_says)
+	if a == null or not is_instance_valid(a.node):
+		_box_look.blunt(_box)
+		return
+	_box_look.point_at(SpeechShape.UP, Vector2(a.x * size.x + a.dx - _box.position.x, -99.0), _box)
+
+
 func _hush() -> void:
 	if _line != null:
 		_line.stop()
@@ -947,13 +954,13 @@ func _show_choice(step: Dictionary) -> void:
 	if live.on() or _in_space():
 		_hush()
 		_box_on(false)
-		_name_plate.visible = false
 		_picks = step.options.map(func(o): return [o.text, o.goto])
 		live.ask(LiveStage.filled(step.text), step.options.map(func(o): return LiveStage.filled(o.text)), float(_timer[0]) if not _timer.is_empty() else 0.0)
 		_choices = live.options
 		return
 	_box_on(true)
-	_name_plate.visible = false
+	_name.visible = false
+	_says = ""
 	_text.text = step.text
 	_text.visible_ratio = 1.0
 	_typing = false
@@ -1074,7 +1081,6 @@ func _play_film(args: Array) -> void:
 	live.close()
 	_place_sound("")
 	_box_on(false)
-	_name_plate.visible = false
 	_filming = true
 	_film_low = true
 	_music.mood("call")

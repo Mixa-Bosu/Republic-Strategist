@@ -69,7 +69,7 @@ func _ready() -> void:
 	_box.offset_top = -34
 	_box.offset_bottom = -34
 	_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_box.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 14))
+	_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	add_child(_box)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
@@ -86,9 +86,8 @@ func _ready() -> void:
 	frame.add_child(_pic_holder)
 
 	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 5)
-	row.add_child(col)
+	UITheme.said_beside(row, 70.0, 14).add_child(col)
 	var plate := HBoxContainer.new()
 	plate.add_theme_constant_override("separation", 12)
 	col.add_child(plate)

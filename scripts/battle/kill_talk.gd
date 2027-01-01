@@ -40,6 +40,7 @@ var _clock := 0.0
 var _t := 0.0
 var _line: Speech
 var _box: PanelContainer
+var _look: SpeechShape
 var _name: Label
 var _words: Label
 var _tip := Vector2.ZERO
@@ -52,7 +53,8 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box = PanelContainer.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.add_theme_stylebox_override("panel", UITheme.speech_box(8))
+	_look = UITheme.speech_box(8)
+	_box.add_theme_stylebox_override("panel", _look)
 	add_child(_box)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", -2)
@@ -62,7 +64,6 @@ func _init() -> void:
 	_words = UITheme.label("", 16, UITheme.TEXT, true)
 	_words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	col.add_child(_words)
-	_box.draw.connect(_draw_tip)
 	_box.hide()
 
 
@@ -209,21 +210,13 @@ func _place() -> void:
 	_tip = Vector2(head.x, minf(head.y - 4.0, float(tags.tops.get(by.t.uid, head.y)) - 2.0))
 	_box.reset_size()         # (a wrapped label knows its height a frame late)
 	var s := _box.size
-	var r := Rect2(clampf(_tip.x - s.x * 0.5, EDGE, maxf(EDGE, size.x - s.x - EDGE)), maxf(EDGE, _tip.y - 11.0 - s.y), s.x, s.y)
+	var r := Rect2(clampf(_tip.x - s.x * 0.5, EDGE, maxf(EDGE, size.x - s.x - EDGE)), maxf(EDGE, _tip.y - SpeechShape.LONG - 1.0 - s.y), s.x, s.y)
 	for p in around:
 		var q := p.get_global_rect().grow(6.0)
 		if p.is_visible_in_tree() and q.intersects(r):
 			r.position.x = q.end.x if r.get_center().x > q.get_center().x or q.position.x < s.x + EDGE else q.position.x - s.x
 	_box.position = r.position.round()
-	_box.queue_redraw()
-
-
-## The little point under it, at whoever is talking.
-func _draw_tip() -> void:
-	var s := _box.size
-	var x := clampf(_tip.x - _box.position.x, 18.0, s.x - 18.0)
-	_box.draw_colored_polygon(PackedVector2Array([Vector2(x - 8, s.y - 1), Vector2(x + 8, s.y - 1), Vector2(x, s.y + 10)]), UITheme.LINE)
-	_box.draw_colored_polygon(PackedVector2Array([Vector2(x - 5.5, s.y - 2.5), Vector2(x + 5.5, s.y - 2.5), Vector2(x, s.y + 6.5)]), Color(UITheme.PANEL, 1.0))
+	_look.point_at(SpeechShape.DOWN, _tip - _box.position, _box)
 
 
 # ------------------------------------------------------------------ the words

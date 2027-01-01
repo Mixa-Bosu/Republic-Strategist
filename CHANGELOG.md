@@ -2,6 +2,25 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.276 (Jan 1): Hold to skip, one text box, a clearer battle screen
+**Skip**
+- Skipping takes a hold now: Space or the mouse for just under a second, while a ring fills round the icon. Let go and it runs empty again, so a stray click never costs you a scene.
+- The same ring is in the story scenes, the cutscenes, the gunship ride, the landing, the flight out of the hangar and the shot at the end of a won fight. The button has its own drawn icon.
+
+**Text boxes**
+- Everybody talks in the same box: one corner cut off, and a slanted point in the edge, aimed at whoever is speaking. Story scenes, cutscenes, crew talks, clones on the deck and in battle, radio calls, High Command, the regiments' commanders, the brig and the holonet desk.
+- In a crew talk the portrait has its own frame beside the box.
+- In the older story scenes the name is inside the box.
+
+**Battle screen**
+- The lesson box at the top is there on your first turn ever, and then it's gone, in every campaign.
+- The Log and Pause buttons are gone. Esc pauses, L opens the battle log, and the log is in the pause menu too.
+- While you aim: only the odds, your targets, Back and Fire. The mission box steps aside.
+- The mission box, the odds and the buttons are smaller.
+
+**Difficulty**
+- Master is picked when the screen opens, and marked as recommended.
+
 ## v0.275 (Jan 1): Expeditions
 **Small jobs for a few of your men**
 - Every commander whose channel is open has a list of small jobs, all together under "Expeditions" on the terminal behind Chime. Pick one, and the best men for it are ticked already. Send them and they come home on their own after three to eight turns. A job you leave up costs nothing. There are 34 of them, 27 written for one regiment.

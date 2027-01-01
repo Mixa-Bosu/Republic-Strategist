@@ -11,12 +11,13 @@ var text: Label
 var extra: HBoxContainer      # room for a button next to the name
 var _bust: Control
 var _box: PanelContainer
+var _shape: SpeechShape
 var _face := "-"
 
 
 func _init(width := 330.0) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 18)
 	_bust = Control.new()
 	_bust.custom_minimum_size = Vector2(FACE, FACE)
 	_bust.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -24,7 +25,9 @@ func _init(width := 330.0) -> void:
 	_bust.draw.connect(func(): GlassPane.draw_disc(_bust, Vector2(FACE * 0.5, FACE - 2.0), FACE * 0.52))
 	add_child(_bust)
 	_box = PanelContainer.new()
-	_box.add_theme_stylebox_override("panel", UITheme.speech_box(12))
+	_shape = UITheme.speech_box(12)
+	_box.add_theme_stylebox_override("panel", _shape)
+	_box.resized.connect(_point)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.size_flags_vertical = Control.SIZE_SHRINK_END
 	add_child(_box)
@@ -39,7 +42,7 @@ func _init(width := 330.0) -> void:
 	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	extra.add_child(who)
 	text = UITheme.label("", 16, UITheme.TEXT, true)
-	text.custom_minimum_size.x = width - FACE - 34.0
+	text.custom_minimum_size.x = width - FACE - 42.0
 	col.add_child(text)
 
 
@@ -54,14 +57,21 @@ func show_face(cid: String, him := {}) -> void:
 	for c in _bust.get_children():
 		c.queue_free()
 	_bust.visible = cid != ""
-	var sb := UITheme.speech_box(12)
-	if cid in ["", HoloHeads.DROID]:
-		sb.border_color = UITheme.ACCENT
+	_shape.border_color = UITheme.ACCENT if cid in ["", HoloHeads.DROID] else UITheme.LINE
 	if cid != "":
 		var b := HoloHeads.bust(him if not him.is_empty() else {"cast": cid}, FACE)
 		b.size = Vector2(FACE, FACE)
 		_bust.add_child(b)
-	_box.add_theme_stylebox_override("panel", sb)
+	_box.queue_redraw()
+	_point()
+
+
+## The box points at his face. (Both stand on the same line, whatever he says.)
+func _point() -> void:
+	if _bust.visible:
+		_shape.point_at(SpeechShape.LEFT, Vector2(-99.0, _box.size.y - FACE * 0.55), _box)
+	else:
+		_shape.blunt(_box)
 
 
 ## Its bottom left corner, on the screen.

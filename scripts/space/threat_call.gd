@@ -11,6 +11,7 @@ const WAIT := 0.9            # after the battle's opening has faded
 const TALL := 540.0          # the hologram, on the 720 high screen
 const WIDE := 545.0
 const BOX := 560.0
+const FACE := 48.0           # where its face is, from the top of the box
 
 const HOLO := """
 shader_type canvas_item;
@@ -81,7 +82,9 @@ func _ready() -> void:
 	_fig.draw.connect(_draw_beam)
 	add_child(_fig)
 	_box = PanelContainer.new()
-	_box.add_theme_stylebox_override("panel", UITheme.frame(UITheme.PANEL, UITheme.ACCENT, 18))
+	var look := UITheme.speech_box(18, UITheme.PANEL, UITheme.ACCENT)
+	_box.add_theme_stylebox_override("panel", look)
+	_box.resized.connect(func(): look.point_at(SpeechShape.LEFT, Vector2(-99.0, FACE), _box))
 	add_child(_box)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)

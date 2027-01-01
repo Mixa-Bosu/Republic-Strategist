@@ -127,10 +127,28 @@ static func frame(bg: Color = PANEL, border: Color = LINE, pad: int = 12) -> Sty
 	return s
 
 
-## A speech box floating in the ship: the same glass, nearly solid, so the
-## words hold up in the dark bunks and in the white medbay.
-static func speech_box(pad: int = 10) -> StyleBoxFlat:
-	return frame(Color(PANEL, 0.93), LINE, pad)
+## The box somebody's words stand in: the same glass, nearly solid, so the
+## words hold up in the dark bunks and in the white medbay. It can point at
+## whoever is talking (SpeechShape).
+static func speech_box(pad: int = 10, bg: Color = Color(PANEL, 0.93), border: Color = LINE) -> SpeechShape:
+	var s := SpeechShape.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_content_margin_all(pad)
+	s.set_meta("glass", true)
+	return s
+
+
+## A box of words next to somebody's picture, its point at his face. `up`: how
+## far down that is from the top of the box.
+static func said_beside(row: Container, up: float, pad: int = 16, left := true) -> PanelContainer:
+	var p := PanelContainer.new()
+	var look := speech_box(pad, Color(PANEL, 0.9), BLUE)
+	p.add_theme_stylebox_override("panel", look)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.resized.connect(func(): look.point_at(SpeechShape.LEFT if left else SpeechShape.RIGHT, Vector2(-99.0 if left else p.size.x + 99.0, up), p))
+	row.add_child(p)
+	return p
 
 
 ## A dark field inside a pane: a card, a seat, a row.

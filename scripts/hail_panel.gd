@@ -45,7 +45,7 @@ func _ready() -> void:
 	_box.offset_top = -34
 	_box.offset_bottom = -34
 	_box.grow_vertical = Control.GROW_DIRECTION_BEGIN      # (its foot stays put)
-	_box.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 16))
+	_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	add_child(_box)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
@@ -59,9 +59,8 @@ func _ready() -> void:
 	frame.add_child(_ship)
 
 	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 6)
-	row.add_child(col)
+	UITheme.said_beside(row, 70.0, 16).add_child(col)
 	col.add_child(UITheme.label("◉ Incoming transmission  ·  Open channel", 14, UITheme.GOLD))
 	_who = UITheme.title("", 24)
 	col.add_child(_who)

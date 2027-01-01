@@ -255,7 +255,7 @@ func _ready() -> void:
 func _build_chime(into: Control) -> void:
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 318
-	left.add_theme_constant_override("separation", 10)
+	left.add_theme_constant_override("separation", 18)
 	into.add_child(left)
 	var stage := Control.new()
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -279,7 +279,9 @@ func _build_chime(into: Control) -> void:
 	stage.add_child(_stage_tag)
 
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UITheme.frame(UITheme.PANEL, UITheme.LINE, 14))
+	var look := UITheme.speech_box(14, UITheme.PANEL)
+	box.add_theme_stylebox_override("panel", look)
+	box.resized.connect(func(): look.point_at(SpeechShape.UP, Vector2(box.size.x * 0.5, -99.0), box))
 	box.custom_minimum_size.y = 204
 	left.add_child(box)
 	var col := VBoxContainer.new()

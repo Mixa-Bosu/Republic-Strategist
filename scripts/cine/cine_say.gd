@@ -30,13 +30,14 @@ const WIDE := 440.0
 const NAME_PX := 15           ## (bigger than a fight's boxes: a cutscene is watched, not played)
 const WORDS_PX := 22
 const EDGE := 14.0            ## from the edge of the picture
-const OVER := 13.0            ## from the place it hangs over to the box's foot
+const OVER := 16.0            ## from the place it hangs over to the box's foot
 const FOLLOWS := 8.0          ## how closely it keeps up with him (a nod doesn't shake it)
 const LOST := 0.15            ## seconds it takes to go once he is out of the picture
 const JUMP := 0.08            ## he can't go this far across the screen in a frame: it's a cut
 
 var bars := 0.0               ## how much of the screen's height is black at the top, and as much at the bottom (Cinematic)
 var _box: PanelContainer
+var _look: SpeechShape
 var _name: Label
 var _words: Label
 var _line: Speech
@@ -56,7 +57,8 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_box = PanelContainer.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.add_theme_stylebox_override("panel", UITheme.speech_box(10))
+	_look = UITheme.speech_box(10)
+	_box.add_theme_stylebox_override("panel", _look)
 	add_child(_box)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", -2)
@@ -66,7 +68,6 @@ func _init() -> void:
 	_words = UITheme.label("", WORDS_PX)
 	_words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	col.add_child(_words)
-	_box.draw.connect(_draw_tip)
 	_box.hide()
 
 
@@ -127,7 +128,7 @@ func frame(shot: CineShot, time: float, picture: Vector2) -> void:
 	_place(shot, e, picture, dt)
 	_box.modulate.a = clampf(minf(t / 0.12, (stay - t) / 0.25), 0.0, 1.0) * _there
 	_box.visible = _placed
-	_box.queue_redraw()
+	_point()
 
 
 ## Over him, or low in the picture, always clear of the black bars. Over him it
@@ -213,16 +214,11 @@ static func _rows(words: PackedStringArray, font: Font, wide: float) -> PackedSt
 	return out
 
 
-## The little point on its edge, at whoever is talking (none when he is beside
-## it).
-func _draw_tip() -> void:
+## The point on its edge, at whoever is talking (none when he is beside it).
+func _point() -> void:
 	var s := _box.size
 	var to := _tip - _box.position
 	if (to.y > -4.0) if _low else (to.y < s.y + 4.0):
+		_look.blunt(_box)
 		return
-	var y := 0.0 if _low else s.y
-	var out := -1.0 if _low else 1.0
-	var x := clampf(to.x, 26.0, maxf(26.0, s.x - 26.0))
-	var lean := clampf((to.x - x) / absf(to.y - y), -1.0, 1.0)
-	_box.draw_colored_polygon(PackedVector2Array([Vector2(x - 8, y - out), Vector2(x + 8, y - out), Vector2(x + lean * 10.0, y + out * 10.0)]), UITheme.LINE)
-	_box.draw_colored_polygon(PackedVector2Array([Vector2(x - 5.5, y - out * 2.5), Vector2(x + 5.5, y - out * 2.5), Vector2(x + lean * 6.5, y + out * 6.5)]), Color(UITheme.PANEL, 1.0))
+	_look.point_at(SpeechShape.UP if _low else SpeechShape.DOWN, to, _box)

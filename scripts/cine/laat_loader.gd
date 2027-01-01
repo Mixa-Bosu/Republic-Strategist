@@ -5,7 +5,8 @@ extends Control
 ## she sinks back into the cloud. The battle is built behind the white, and
 ## the white clears onto the field.
 ##
-## The ride always runs its full length, and a click or a key skips it.
+## The ride always runs its full length; holding a key or the mouse skips it
+## (SkipHold).
 ##
 ## To keep the landing from stuttering, the battle's files are read in the
 ## background while she flies (BattleLoads), so the build behind the white is
@@ -18,7 +19,7 @@ signal finished
 const WHITE := Color(0.93, 0.95, 0.98)
 const FADE_IN := 0.5       ## the screen going white before the ride
 const FADE_OUT := 0.8      ## the white clearing onto the battlefield
-const SKIP_AFTER := 0.7    ## seconds of ride before a click skips it
+const SKIP_AFTER := 0.7    ## seconds of ride before it can be skipped
 const LISTEN := 40.0       ## seconds from the build that BattleLoads goes on listening (the landing, the first moves)
 
 var stage: CineStage
@@ -27,6 +28,7 @@ var _text: Control
 var _where: Label
 var _line: Label
 var _load: Label
+var _hold: SkipHold
 var _state := ""           # "", "in", "build", "ride", "leave", "warm", "out"
 var _t := 0.0
 var _party: Array = []
@@ -111,11 +113,14 @@ func _init() -> void:
 	_load.anchor_right = 1.0
 	_load.anchor_top = 1.0
 	_load.anchor_bottom = 1.0
-	_load.offset_left = -330
-	_load.offset_right = -44
+	_load.offset_left = -330 - SkipHold.SIZE.x
+	_load.offset_right = -44 - SkipHold.SIZE.x
 	_load.offset_top = -70
 	_load.offset_bottom = -46
 	_load.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hold = SkipHold.new(true).corner(true, Vector2(40, 36))
+	_hold.skipped.connect(skip)
+	_text.add_child(_hold)
 
 
 func _label(text: String, px: int, col: Color) -> Label:
@@ -155,6 +160,7 @@ func play(party: Array, where: String, begin: Callable, look := "day", world := 
 	_line.text = ("GUNSHIP INBOUND  //  %d ABOARD" % aboard) if ships == 1 else ("%d GUNSHIPS INBOUND  //  %d ABOARD" % [ships, aboard])
 	_text.modulate.a = 0.0
 	_white.color.a = 1.0 if whited else 0.0
+	_hold.reset()
 	_state = "build" if whited else "in"
 	_t = 0.0
 	show()
@@ -189,7 +195,7 @@ func _process(delta: float) -> void:
 			_text.modulate.a = CineKit.ramp(_t, 1.3, 2.0) * CineKit.ramp(left, 0.9, 1.6)
 			# The battle's files, read behind the ride.
 			BattleLoads.tick()
-			_load.text = ("LOADING" + ".".repeat(1 + int(_t * 2.0) % 3) + "    " if BattleLoads.left() > 0 else "") + "CLICK TO SKIP"
+			_load.text = ("LOADING" + ".".repeat(1 + int(_t * 2.0) % 3) if BattleLoads.left() > 0 else "")
 			# The weather outside: her rain or her wind (CineWeather.beds).
 			for bed in _beds:
 				if bed[0] != null:
@@ -262,16 +268,15 @@ func _land() -> void:
 func _input(event: InputEvent) -> void:
 	if _state == "" or not visible:
 		return
-	var pressed := false
-	if event is InputEventMouseButton or event is InputEventJoypadButton:
-		pressed = event.pressed
-	elif event is InputEventKey:
-		pressed = event.pressed and not event.echo
-	if pressed:
+	if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
-		if _state == "ride" and _t >= SKIP_AFTER:
-			_state = "leave"
-			stage.hush()
-			_t = 0.0
-	elif event is InputEventKey or event is InputEventMouseButton:
-		get_viewport().set_input_as_handled()
+		if _state == "ride" and _t >= SKIP_AFTER or not event.is_pressed():
+			_hold.feed(event)
+
+
+## Into the cloud now.
+func skip() -> void:
+	if _state == "ride":
+		_state = "leave"
+		stage.hush()
+		_t = 0.0

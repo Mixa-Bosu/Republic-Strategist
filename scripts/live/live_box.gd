@@ -9,7 +9,7 @@ extends Control
 const WIDE := 340.0
 const EDGE := 16.0
 static var taken: Array[Rect2] = [Rect2(), Rect2()]  # corners of the picture with something else in them (the goal, the card that explains V)
-const OVER := 13.0           # how far over the point it hangs
+const OVER := 16.0           # how far over the point it hangs
 const OVER_HEAD := 0.26      # metres from the middle of his head up to that point
 const BOBS := 0.06           # metres his head goes up and down as he walks: more than that and he gets up, or goes down
 const HOLD := 1.15           # seconds a line stays once he's said it ...
@@ -29,6 +29,7 @@ var stays := 0.0
 var on_air := false          # he's a hologram: it sounds like one
 var hold := 1.0              # how much of that he takes ([pace])
 var _box: PanelContainer
+var _look_of: SpeechShape
 var _name: Label
 var _words: Label
 var _tip := Vector2.ZERO
@@ -49,7 +50,8 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_box = PanelContainer.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.add_theme_stylebox_override("panel", UITheme.speech_box(11))
+	_look_of = UITheme.speech_box(11)
+	_box.add_theme_stylebox_override("panel", _look_of)
 	add_child(_box)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
@@ -59,7 +61,6 @@ func _init() -> void:
 	col.add_child(_name)
 	_words = UITheme.label("", 20, UITheme.TEXT, true)
 	col.add_child(_words)
-	draw.connect(_draw_tip)
 	visible = false
 
 
@@ -211,7 +212,7 @@ func tick(delta: float, cam: Camera3D, shown: Vector2, picture: Vector2, heads :
 	_at = to if _at == Vector2.INF or _at.distance_to(to) > 460.0 else _at.lerp(to, 1.0 - exp(-(16.0 if _at.distance_to(to) < 60.0 else 9.0) * delta))
 	_box.position = _at.round()
 	_tip = p
-	queue_redraw()
+	_point()
 
 
 ## Its corner in that spot. `p` is over his head, `face` in the middle of it,
@@ -221,10 +222,10 @@ func _hang(spot: int, p: Vector2, face: Vector2, m: float, s: Vector2, shown: Ve
 	match spot:
 		OVER_R: at.x = p.x - 34.0
 		OVER_L: at.x = p.x + 34.0 - s.x
-		BESIDE_R: at = Vector2(face.x + 0.21 * m + 16.0, face.y - s.y * 0.6)
-		BESIDE_L: at = Vector2(face.x - 0.21 * m - 16.0 - s.x, face.y - s.y * 0.6)
-		HIGH_R: at = Vector2(face.x + 0.21 * m + 16.0, face.y - s.y * 0.95)
-		HIGH_L: at = Vector2(face.x - 0.21 * m - 16.0 - s.x, face.y - s.y * 0.95)
+		BESIDE_R: at = Vector2(face.x + 0.21 * m + 18.0, face.y - s.y * 0.6)
+		BESIDE_L: at = Vector2(face.x - 0.21 * m - 18.0 - s.x, face.y - s.y * 0.6)
+		HIGH_R: at = Vector2(face.x + 0.21 * m + 18.0, face.y - s.y * 0.95)
+		HIGH_L: at = Vector2(face.x - 0.21 * m - 18.0 - s.x, face.y - s.y * 0.95)
 		UNDER: at.y = face.y + 0.3 * m + 16.0
 	return _inside(at, s, shown)
 
@@ -268,23 +269,19 @@ func done() -> bool:
 	return over or (not typing() and t >= stays * hold)
 
 
-## The little point under it, at whoever is talking. At the edge it points
-## out of the picture, his way.
-func _draw_tip() -> void:
+## The point on its edge, at whoever is talking. At the edge of the picture it
+## points out of it, his way.
+func _point() -> void:
 	if _box.size.x < 20.0:
 		return
 	var r := Rect2(_box.position, _box.size)
+	var to := _tip - r.position
 	# (his head is over the top of the picture, or under it: it points there)
 	var level := _off and _tip.x > 0.0 and _tip.x < size.x
 	if _off and not level or not _off and _spot >= BESIDE_R and _spot != UNDER:
 		var left := _tip.x < r.get_center().x if _off else _spot == BESIDE_R or _spot == HIGH_R
-		var x := r.position.x if left else r.end.x
-		var d := -1.0 if left else 1.0
-		var y := r.get_center().y if _off else clampf(_tip.y, r.position.y + 18.0, r.end.y - 18.0)
-		draw_colored_polygon(PackedVector2Array([Vector2(x, y - 9), Vector2(x, y + 9), Vector2(x + 12.0 * d, y)]), UITheme.LINE)
+		if _off:
+			to.y = r.size.y * 0.5
+		_look_of.point_at(SpeechShape.LEFT if left else SpeechShape.RIGHT, to, _box)
 		return
-	var x := clampf(_tip.x, r.position.x + 18.0, r.end.x - 18.0)
-	var up := -1.0 if level and _tip.y < r.position.y or not _off and _spot == UNDER else 1.0
-	var y := r.position.y + 1.0 if up < 0.0 else r.end.y - 1.0
-	draw_colored_polygon(PackedVector2Array([Vector2(x - 9, y), Vector2(x + 9, y), Vector2(x, y + 13 * up)]), UITheme.LINE)
-	draw_colored_polygon(PackedVector2Array([Vector2(x - 6.5, y - 1.5 * up), Vector2(x + 6.5, y - 1.5 * up), Vector2(x, y + 9.5 * up)]), Color(UITheme.PANEL, 1.0))
+	_look_of.point_at(SpeechShape.UP if level and _tip.y < r.position.y or not _off and _spot == UNDER else SpeechShape.DOWN, to, _box)

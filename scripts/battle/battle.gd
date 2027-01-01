@@ -16,7 +16,7 @@ signal test_finished(winner: String)   # dev menu test battles: nothing is appli
 ## (overwatch), "blast", "melee" (a kick or a shield) or "turret" (a gun turret
 ## fell, or a droid tank). Never in auto-resolve; a kill by a turret of yours
 ## has nobody to speak of.
-signal pause_requested                  # Esc, or the button at the top right
+signal pause_requested                  # Esc
 signal droid_down(by: Dictionary, droid: Dictionary, delay: float, how: String)
 
 const FIELD_COLS := 14
@@ -776,9 +776,10 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 var _landing_cover: Control       # over everything while the gunship sets the detachment down
 var _landing_hid: Array = []      # [panel, its alpha] for everything hidden meanwhile
 var _landing_tw: Tween            # ... and coming back
+var _landing_hold: SkipHold
 
 ## While the landing plays the screen is the picture's: black bars top and
-## bottom, no panels, no orders. A click or a key skips it.
+## bottom, no panels, no orders. Holding a key or the mouse skips it (SkipHold).
 func _landing_begin() -> void:
 	# A landing that was cut off (a new battle began in mid-air) leaves nothing
 	# behind, nor one whose panels were still coming back.
@@ -799,9 +800,6 @@ func _landing_begin() -> void:
 		_landing_cover = Control.new()
 		_landing_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_landing_cover.mouse_filter = Control.MOUSE_FILTER_STOP
-		_landing_cover.gui_input.connect(func(event: InputEvent):
-			if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-				view.skip_landing())
 		for top in [true, false]:
 			var bar := ColorRect.new()
 			bar.color = Color.BLACK
@@ -810,23 +808,15 @@ func _landing_begin() -> void:
 			bar.anchor_top = 0.0 if top else 1.0 - Cinematic.BAR
 			bar.anchor_bottom = Cinematic.BAR if top else 1.0
 			_landing_cover.add_child(bar)
-		var skip := UITheme.label("Click to skip", 13, Color(0.86, 0.9, 0.96, 0.75))
-		skip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		skip.anchor_left = 1.0
-		skip.anchor_right = 1.0
-		skip.anchor_top = 1.0
-		skip.anchor_bottom = 1.0
-		skip.offset_left = -220
-		skip.offset_right = -40
-		skip.offset_top = -46
-		skip.offset_bottom = -22
-		skip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_landing_cover.add_child(skip)
+		_landing_hold = SkipHold.new(true).corner(true, Vector2(40, 14))
+		_landing_hold.skipped.connect(func(): view.skip_landing())
+		_landing_cover.add_child(_landing_hold)
 		add_child(_landing_cover)
 		view.landed.connect(_landing_over)
 	move_child(_landing_cover, -1)
 	for c in _landing_cover.get_children():
 		c.visible = not view.rising()      # (that one comes out of a scene that has no bars)
+	_landing_hold.reset()
 	_landing_cover.modulate.a = 1.0
 	_landing_cover.show()
 	_landing_hid = []
@@ -3572,6 +3562,9 @@ func _turn_start(side: String) -> float:
 func _enemy_turn() -> void:
 	var fight := _fight
 	_hint_event("end")
+	_taught_it()
+	if _down_tip.is_empty():
+		hud.lesson("")       # (you have had a turn to read it)
 	_bleed_tick()
 	player_turn = false
 	busy = true
@@ -3611,8 +3604,6 @@ func _enemy_turn() -> void:
 	_turn_start(Game.CIS)
 	_droid_orders()
 	if sight != null:
-		if not tutorial:
-			hud.lesson("")
 		sight.noises.clear()
 		view.hear_noises()
 	_refresh_ui()
@@ -3851,6 +3842,7 @@ func drop() -> void:
 ## How the fight stands, for the pause menu: BattleHud.goals() and the heads.
 func standing() -> Dictionary:
 	var out: Dictionary = hud.goals()
+	out.log = not _log_lines.is_empty()
 	var men := units.filter(func(u): return u.side == Game.REPUBLIC and not u.get("turret", false) and not u.get("thing", false))
 	out.merge({"place": hud.place(), "round": round_no, "up": men.filter(func(u): return u.hp > 0).size(), "down": men.filter(func(u): return u.hp <= 0).size(),
 		"wrecked": units.filter(func(u): return u.side != Game.REPUBLIC and u.hp <= 0 and not u.get("thing", false)).size()})
@@ -4939,33 +4931,56 @@ func prize_result() -> Dictionary:
 
 ## [event that moves it on, text, soft]. A soft hint also moves on when the
 ## turn ends (so nobody is stuck on it). The action bar is taught here.
+## The controls, one box at a time, on the first turn you ever play: [what moves
+## it on, the words, is it one an ended turn may skip].
 const HINTS := [
-	["move", "Amber: selected clone\nClick a tile: move\nBlue tiles: 1 action left after.\nYellow tiles: end of the clone's turn.\nShield icons: cover", false],
-	["shoot", "Click a droid or press 1: aim\n1 again: fire. Tab: next droid.\nThe pane shows your hit chance.", false],
-	["overwatch", "2: Overwatch. Target: first droid that moves in the cone.\nMouse: turn the cone. Click: confirm.", true],
-	["interact", "Storeroom: locked. Move Chime next to the door, press 3 to open it.\nThe computer core works the same way.", true],
-	["util", "4: class ability\nBell: RPS-6. Riflemen: thermal detonator.\nEveryone: 1 bacta patch from Cider. Heal: 2.", true],
-	["end", "End turn: button, bottom right\nRed cones: droids on overwatch. Go around them, or hit them first.", false],
-	["", "Objective: Neutralise all hostiles\nCamera: WASD, Q and E", false],
+	["move", "Click a blue tile: move, 1 action left\nYellow tile: move, turn over\nNext clone: Tab\nCamera: WASD, Q and E", false],
+	["shoot", "Click a droid, or 1: aim\n1 again: fire", false],
+	["overwatch", "2: overwatch. Shoots the first droid in the cone", true],
+	["interact", "Storeroom: locked. Chime at the door, 3: open", true],
+	["util", "4: class ability\nBell: RPS-6. Riflemen: thermal detonator", true],
+	["end", "End turn: bottom right\nRed cones: droids on overwatch", false],
 ]
+const TAUGHT := "user://ui.cfg"           # ... and that you have played it, in whatever campaign
+static var _taught := -1                  # 1: you have, 0: not yet, -1: not looked up
+
+
+## Is this the first turn of a fight this player has ever had? The controls are
+## on the screen for it, and never again (the help library has them).
+func teaching() -> bool:
+	if _taught < 0:
+		var prefs := ConfigFile.new()
+		_taught = int(prefs.load(TAUGHT) == OK and bool(prefs.get_value("battle", "first_turn", false)))
+	return tutorial and _taught == 0 and round_no <= 1
+
+
+func _taught_it() -> void:
+	if not teaching():
+		return
+	_taught = 1
+	var prefs := ConfigFile.new()
+	prefs.load(TAUGHT)
+	prefs.set_value("battle", "first_turn", true)
+	prefs.save(TAUGHT)
+	_hint_next()
 
 
 func _hint_next() -> void:
 	if not _down_tip.is_empty():
 		return                   # (first things first)
-	if not tutorial or _tutorial_step >= HINTS.size():
+	if not teaching() or _tutorial_step >= HINTS.size():
 		hud.lesson("")
 		return
 	if String(HINTS[_tutorial_step][0]) == "interact" and not alive(Game.REPUBLIC).any(func(u): return u.get("slicer", false)):
 		_tutorial_step += 1      # (Chime stayed aboard: nobody here can open that lock)
 	var words := String(HINTS[_tutorial_step][1])
 	if String(HINTS[_tutorial_step][0]) == "util" and not perks.packed:
-		words = "4: class ability\nCider: medkit. Bell: RPS-6. Riflemen: thermal detonator."   # (a campaign from before v0.164)
+		words = "4: class ability\nCider: medkit. Bell: RPS-6. Riflemen: thermal detonator"   # (a campaign from before v0.164)
 	hud.lesson(words)
 
 
 func _hint_event(kind: String) -> void:
-	if not tutorial or _tutorial_step >= HINTS.size():
+	if not teaching() or _tutorial_step >= HINTS.size():
 		return
 	var h: Array = HINTS[_tutorial_step]
 	if String(h[0]) == kind or (kind == "end" and bool(h[2])):
@@ -4976,14 +4991,14 @@ func _hint_event(kind: String) -> void:
 		if kind == "end" and _tutorial_step < HINTS.size() and String(HINTS[_tutorial_step][0]) == "end":
 			_tutorial_step += 1
 		_hint_next()
-		if _tutorial_step == HINTS.size() - 1:
-			get_tree().create_timer(9.0).timeout.connect(func():
-				if _tutorial_step == HINTS.size() - 1:
-					_tutorial_step += 1
-					_hint_next())
 
 
 # ================================================================ input
+
+func _input(event: InputEvent) -> void:
+	if _landing_cover != null and _landing_cover.is_visible_in_tree() and view.landing() and not view.rising() and _landing_hold.feed(event):
+		get_viewport().set_input_as_handled()
+
 
 func _gui_input(event: InputEvent) -> void:
 	if view.aim.cinematic():
@@ -5335,10 +5350,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible or not event.pressed or not event is InputEventKey:
 		return
 	if view.landing():
-		# Any key skips the landing; nothing else happens until they are down.
-		if not event.echo:
+		if view.rising() and not event.echo:
 			view.skip_landing()
-		get_viewport().set_input_as_handled()
+		get_viewport().set_input_as_handled()      # (nothing else happens until they are down)
 		return
 	if view.aim.cinematic():
 		if not event.echo:
@@ -5372,6 +5386,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				if mode != "move":
 					cancel_mode()
 				begin_util(k - KEY_4)
+		KEY_L when not RidgeFight.on(self):
+			hud.show_log(not hud.log_up())
 		KEY_T, KEY_L:
 			if not free or not RidgeFight.on(self):
 				return
@@ -5384,7 +5400,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			elif free and mode == "overwatch":
 				begin_overwatch()
 		KEY_ESCAPE:
-			if mode != "move" and free:
+			if hud.log_up():
+				hud.show_log(false)
+			elif mode != "move" and free:
 				cancel_mode()
 			else:
 				pause_requested.emit()

@@ -43,9 +43,6 @@ var _up: Tween                 # ... and it goes away again
 var _again: BattleReport
 var _page: ColdPick
 var _ended := false
-var _flying := false           # the way down is on, up to the gunship's own ride
-var _flown := 0.0              # ... for so many seconds
-var _skipped := false          # ... and you have had enough of it
 var _fought: Array = []        # who went into the fight that is on
 var _rise: ColdRise            # the first fight, built already: the scene before it goes up into it
 var _two_are_picked := false   # in the camp already
@@ -184,8 +181,8 @@ func _story(called: String) -> void:
 # ================================================================ down, and across
 
 ## The Mixoo-1 comes out of hyperspace over Umbara, your men run aboard the
-## gunship, she drops out of the hangar and goes down through the cloud. One key
-## and you are down; without the cutscenes you simply are.
+## gunship, she drops out of the hangar and goes down through the cloud. Skip
+## it and you are down; without the cutscenes you simply are.
 func _ride() -> void:
 	var cin: Cinematic = main.cinematic
 	if cin == null or main.loader == null or CineLaat.style() != "full":
@@ -193,16 +190,11 @@ func _ride() -> void:
 		return
 	var with: Array = [{"name": "General", "rank": "general", "look": LiveLooks.you(), "hero": true}] + Cold.men()
 	Sfx.battle_music(true, "ground", Cold.WORLD)
-	_flying = true
-	_flown = 0.0
-	_skipped = false
-	var clock := func(): _flown += minf(get_process_delta_time(), 0.1)
-	cin.play([{"shot": "renn_over", "tick": clock, "opts": {"planet": Cold.WORLD, "sky": "webs"}},
-		{"shot": "embark", "tick": clock, "dip": true, "veil": CineWeather.look(CineWeather.look_for(Cold.WORLD)).veil,
+	cin.play([{"shot": "renn_over", "opts": {"planet": Cold.WORLD, "sky": "webs"}},
+		{"shot": "embark", "dip": true, "veil": CineWeather.look(CineWeather.look_for(Cold.WORLD)).veil,
 			"opts": {"party": with, "outside": "canyon" if main.room.in_canyon() else "space"}}],
 		"Umbara", "%d aboard" % with.size(), func():
-		_flying = false
-		if _skipped:
+		if cin.skipped:
 			_down()
 		else:
 			main._drop_in(with, "Umbara", _down, Cold.WORLD, true))
@@ -212,17 +204,6 @@ func _ride() -> void:
 func _down() -> void:
 	Sfx.mission_music()
 	_next()
-
-
-## The key that takes you out of the hangar takes you all the way down. (Noted
-## here on its way to the cutscene, which is the one that answers it.)
-func _input(event: InputEvent) -> void:
-	# (Its first half second takes no key, and so neither does this.)
-	if not _flying or _flown <= 0.5:
-		return
-	if (event is InputEventKey and not event.echo) or event is InputEventMouseButton or event is InputEventJoypadButton:
-		if event.is_pressed():
-			_skipped = true
 
 
 ## Rook, Vale, Chime and the rest go across to the ship that floats there.

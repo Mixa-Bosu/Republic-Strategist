@@ -30,7 +30,7 @@ const TOPICS := [
 		"[b]Other regiments[/b]\nStart: a call for help, during the hunt for the logo\n100th Clone Company, Umbara: rescue Pte. Ante\n38th Armoured Division, Umbara: main story, Cold Store Nine\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nShortcut: capture the whole world (not the 38th)",
 	]],
 	["Around the ship", "Rooms, controls, comlink", [
-		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: comlink, the ship as a hologram\nRight-click: free the mouse\nEsc: menu",
+		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: comlink, the ship as a hologram\nRight-click: free the mouse\nEsc: menu\nStory scenes: hold Space to skip",
 		"[b]Story scenes[/b]\nV: first person or corner camera. The game keeps your choice\nWASD: walk, in both\nRight-click: use the mouse",
 		"[b]Gold tags[/b]\nMain story: talk to him, the campaign continues\nSide story: optional mission\nPersonal story: optional, new chapter with him\nLift button in gold: he is on that deck",
 		"[b]Rooms[/b]\nWar room: holotable, research (Vale), holonet office (Chime), regiment channels\nLockers: Armoury\nHangar: gunship, craft terminal, ships, dock, squad management, supplies\nReactor room: ships. Firing range: door at the back\nBrig: door in the hangar, on the right out of the lift\nBunks: beds\nCorridor, by the bunk room: crew records\nCockpit: Hunker, space battles\nMedbay: Cider, wounded",
@@ -175,7 +175,7 @@ const TOPICS := [
 		"[b]Trenches[/b]\nCover: 30 from outside, 0 from inside the same stretch\nClimb out: +1 movement. Drop in: free\nShell hole: 20 cover from outside it\nMud: 2 movement per tile\nDetonators, mines, your rockets: stay on their side of the wall\nYour rockets: along a trench or from its edge, never down into it from afar\nShells, orbital strikes, droid rockets: hit both sides\nDroid trench taken: 2 soldiers and 0 hostiles inside, end of round\nYour trench lost: more hostiles than soldiers inside, 2 rounds in a row",
 		"[b]Mission box[/b]\nTop left: objectives, rounds left, remaining hostiles\nGrey: optional\nRemaining hostiles: Unknown without intel\nGet the number: 25% intel on the world, or a terminal in the field",
 		"[b]Actions[/b]\nPer turn: 2\nMove: 1 action\nDash: 2 actions\nBlue tile: 1 action left after\nYellow tile: ends the turn\nShoot: ends the turn (not the sidearm)",
-		"[b]Keys[/b]\n1: shoot. 2: overwatch. 3: interact\n4: class ability (some classes: 4 and 5). Next: perks, order\nTab: next target. Right-click or Esc: cancel\nCorner of a button: uses left, or turns until ready",
+		"[b]Keys[/b]\n1: shoot. 2: overwatch. 3: interact\n4: class ability (some classes: 4 and 5). Next: perks, order\nTab: next target. Right-click or Esc: cancel\nL: battle log, also in the Esc menu\nCorner of a button: uses left, or turns until ready",
 		"[b]Hit chance[/b]\nBase aim: clones 70, B1 45, B2 50\nDistance, rifle: +30 next to the target, +12 at 5 tiles, 0 at 9\nHalf cover: -20. Full cover: -40. Point blank: half of that\nHigh ground: +15\nTarget unaware: +15",
 		"[b]Critical hits[/b]\nDamage: +2\nFlanked (no cover on your side): +40 crit",
 		"[b]Sight[/b]\nClones: 10 tiles. Scouts, snipers: 13. High ground: +2\nRed hologram: last seen here\nMovement ring: droid heard nearby\nMore sight: flare, sensor dart, terminal cameras\nContact on the move: clone stops, remaining steps stay free",

@@ -16,6 +16,7 @@ var side := 0                  ## 0: over the point, 1: right of it, -1: left of
 var off := Rect2()             ## it keeps off this part of the picture (somebody's head), as far as its tip lets it: aside, side 0 only
 var _aside := 0.0              # pixels it hangs to the right of the point for that
 var _box: PanelContainer
+var _look: SpeechShape
 var _name: Label
 var _words: Label
 var _tip := Vector2.ZERO
@@ -29,7 +30,8 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_box = PanelContainer.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.add_theme_stylebox_override("panel", UITheme.speech_box(11))
+	_look = UITheme.speech_box(11)
+	_box.add_theme_stylebox_override("panel", _look)
 	add_child(_box)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
@@ -40,7 +42,6 @@ func _init() -> void:
 	_words = UITheme.label("", 20, UITheme.TEXT, true)
 	_words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	col.add_child(_words)
-	draw.connect(_tail)
 	visible = false
 
 
@@ -129,15 +130,15 @@ func at(point: Vector2, delta: float) -> void:
 		return
 	_box.reset_size()
 	var s := _box.size
-	var p := Vector2(point.x - s.x * 0.5, point.y - s.y - 13.0)
+	var p := Vector2(point.x - s.x * 0.5, point.y - s.y - 16.0)
 	var to := _keeps_off(Rect2(Vector2(p.x, maxf(p.y, EDGE)), s), point.x)
 	_aside = to if _fade <= 0.0 else lerpf(_aside, to, 1.0 - exp(-9.0 * delta))
 	p.x += _aside
 	if side != 0:
-		p = Vector2(point.x + 16.0 if side > 0 else point.x - 16.0 - s.x, point.y - s.y * 0.5)
+		p = Vector2(point.x + 18.0 if side > 0 else point.x - 18.0 - s.x, point.y - s.y * 0.5)
 	_box.position = Vector2(clampf(p.x, EDGE, maxf(EDGE, size.x - s.x - EDGE)), clampf(p.y, EDGE, maxf(EDGE, size.y - s.y - EDGE))).round()
 	_tip = point
-	queue_redraw()
+	_point()
 
 
 ## How far aside a box has to go: to the side of it where the one who speaks is.
@@ -150,17 +151,7 @@ func _keeps_off(r: Rect2, x: float) -> float:
 	return clampf(off.position.x - 8.0 - r.end.x, -most, 0.0)
 
 
-func _tail() -> void:
+func _point() -> void:
 	if _box.size.x < 20.0:
 		return
-	var r := Rect2(_box.position, _box.size)
-	if side != 0:
-		var x := r.position.x if side > 0 else r.end.x
-		var d := -1.0 if side > 0 else 1.0
-		var y := clampf(_tip.y, r.position.y + 16.0, r.end.y - 16.0)
-		draw_colored_polygon(PackedVector2Array([Vector2(x, y - 9), Vector2(x, y + 9), Vector2(x + 12.0 * d, y)]), UITheme.LINE)
-		return
-	var x := clampf(_tip.x, r.position.x + 18.0, r.end.x - 18.0)
-	var y := r.end.y - 1.0
-	draw_colored_polygon(PackedVector2Array([Vector2(x - 9, y), Vector2(x + 9, y), Vector2(x, y + 13)]), UITheme.LINE)
-	draw_colored_polygon(PackedVector2Array([Vector2(x - 6.5, y - 1.5), Vector2(x + 6.5, y - 1.5), Vector2(x, y + 9.5)]), Color(UITheme.PANEL, 1.0))
+	_look.point_at(SpeechShape.DOWN if side == 0 else SpeechShape.LEFT if side > 0 else SpeechShape.RIGHT, _tip - _box.position, _box)

@@ -2,7 +2,7 @@ class_name WonCam
 extends Control
 ## The end of a won fight: the camera comes down in front of the men who are
 ## left, they turn to it and cheer, and what they have won stands under them.
-## A click or a key goes on. Which fights have it: battle.gd, _seen_out.
+## Holding a key or the mouse goes on (SkipHold). Which fights have it: battle.gd, _seen_out.
 
 signal over
 
@@ -24,7 +24,6 @@ const FRAME := Rect2(0.04, 0.1, 0.92, 0.82)      # of the picture: what the bars
 const LOOKS := 0.8             # metres over the ground
 const DRIFT := 0.45
 const LOW := 6.0               # metres over the ground
-const HELD := [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_CAPSLOCK, KEY_NUMLOCK, KEY_SCROLLLOCK, KEY_PRINT]     # no key to go on with
 
 var view: BattleView
 var playing := false
@@ -38,6 +37,7 @@ var _cut := false
 var _bars: Array[ColorRect] = []
 var _black: ColorRect
 var _words: HBoxContainer
+var _hold: SkipHold
 var _fight := 0                # which one this is the end of
 
 
@@ -46,14 +46,10 @@ func _init(v: BattleView) -> void:
 	process_priority = 21      # (after everything that moves the men or the camera)
 	UITheme.fill(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	gui_input.connect(func(e: InputEvent):
-		if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-			skip())
 
 
 func _input(e: InputEvent) -> void:
-	if playing and e is InputEventKey and e.pressed and not e.echo and not e.keycode in HELD:
-		skip()
+	if playing and _hold != null and _hold.feed(e):
 		get_viewport().set_input_as_handled()
 
 
@@ -266,6 +262,10 @@ func _dress(title: String, place: String) -> void:
 		w.add_theme_color_override("font_color", l[3])
 		_words.add_child(w)
 	_words.modulate.a = 0.0
+	_hold = SkipHold.new(true).corner(true, Vector2(40, 14))
+	_hold.modulate.a = 0.0
+	_hold.skipped.connect(skip)
+	add_child(_hold)
 	_black = ColorRect.new()
 	_black.color = Color(0, 0, 0, 0)
 	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -292,6 +292,7 @@ func _process(delta: float) -> void:
 	_bars[0].anchor_bottom = bar
 	_bars[1].anchor_top = 1.0 - bar
 	_words.modulate.a = TrooperRig.ease(_t, DOWN * 0.8, DOWN * 0.8 + 0.4)
+	_hold.modulate.a = _words.modulate.a * 0.9
 	if _out < 0.0 and _t >= DOWN + HOLDS:
 		_out = _t
 	if _out >= 0.0:

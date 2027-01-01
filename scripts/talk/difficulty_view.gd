@@ -1,14 +1,16 @@
 extends Control
 ## Pick a difficulty before a new campaign: Acolyte, Warrior, Master or Lord.
-## Hover (or arrow to) a card to read exactly what it changes, then confirm.
+## Master is the recommended one. Hover (or arrow to) a card to read exactly what it changes, then confirm.
 
 signal chosen(id: String)
 signal cancelled
 
 const ORDER := ["acolyte", "warrior", "master", "lord"]
+const BEST := "master"          # the one the game is made for: picked when you come in, and marked
 const WIDE := 1176.0
 
-var _pick := 1
+var _pick := ORDER.find(BEST)
+var _star := UITheme.line_tex("star")      # (held here, or it's gone before it is painted)
 var _cards: Array = []
 var _title: Label
 var _tag: Label
@@ -91,7 +93,7 @@ func open() -> void:
 	_sync.disabled = Game.tracker_path == ""
 	_sync.set_meta("help", _sync_help())
 	_sync.queue_redraw()
-	_select(ORDER.find(Game.difficulty) if ORDER.has(Game.difficulty) else 1)
+	_select(ORDER.find(BEST))
 
 
 ## One option row: text on the left, a square tick box on the right.
@@ -158,6 +160,12 @@ func _draw_card(b: Button, i: int) -> void:
 	var f := UITheme.kfont()
 	b.draw_string(f, Vector2(0, 52), String(d.name), HORIZONTAL_ALIGNMENT_CENTER, sz.x, 26, col)
 	b.draw_string(UITheme.font(), Vector2(0, 80), String(d.tag), HORIZONTAL_ALIGNMENT_CENTER, sz.x, 14, UITheme.MUTED)
+	if ORDER[i] == BEST:
+		var words := "Recommended"
+		var wide := UITheme.font(600).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var left := (sz.x - wide - 22.0) * 0.5
+		b.draw_texture_rect(_star, Rect2(left, sz.y - 46.0, 16, 16), false, UITheme.LINE)
+		b.draw_string(UITheme.font(600), Vector2(left + 22.0, sz.y - 32.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UITheme.TEXT)
 
 
 func _select(i: int) -> void:
@@ -165,7 +173,7 @@ func _select(i: int) -> void:
 	var id: String = ORDER[_pick]
 	var d: Dictionary = Game.DIFFICULTY[id]
 	_title.text = String(d.name)
-	_tag.text = "%s difficulty" % d.tag
+	_tag.text = "%s difficulty" % d.tag + (", recommended" if id == BEST else "")
 	_about.text = d.about
 	for c in _details.get_children():
 		_details.remove_child(c)

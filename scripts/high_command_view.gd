@@ -24,6 +24,8 @@ var _men := {}                        ## id -> RegimentOffice.Caller
 var _plates := {}                     ## id -> the box with his name under him
 var _panes := {}                      ## id -> [GlassPane, VBoxContainer]
 var _orders: Label
+var _box: PanelContainer
+var _look: SpeechShape
 var _who: Label
 var _line: RichTextLabel
 var _said: Speech
@@ -61,7 +63,9 @@ func _ready() -> void:
 	# ---- what's being said
 	var box := PanelContainer.new()
 	box.name = "Said"
-	box.add_theme_stylebox_override("panel", UITheme.speech_box(14))
+	_look = UITheme.speech_box(14)
+	box.add_theme_stylebox_override("panel", _look)
+	_box = box
 	box.anchor_left = 0.5
 	box.anchor_right = 0.5
 	box.anchor_top = 1
@@ -218,6 +222,8 @@ func _process(delta: float) -> void:
 				_men[id].calm = 0.0
 			hear(on)
 	var going: bool = _said != null and _said.tick(delta)
+	if _men.has(on):
+		_look.point_at(SpeechShape.UP, Vector2((_men[on] as Control).get_rect().get_center().x - _box.position.x, -99.0), _box)
 	for id in _men:
 		_men[id].talking = going and id == on
 		_men[id].modulate = _men[id].modulate.lerp(Color.WHITE if id == on else Color(0.42, 0.46, 0.52), minf(1.0, delta * 7.0))

@@ -32,6 +32,7 @@ var _rel_col: VBoxContainer
 var _work: GlassPane
 var _work_col: VBoxContainer
 var _box: PanelContainer
+var _shape: SpeechShape
 var _face: Control
 var _who: Label
 var _line: RichTextLabel
@@ -311,7 +312,8 @@ func _ready() -> void:
 
 	# ---- what's being said
 	_box = PanelContainer.new()
-	_box.add_theme_stylebox_override("panel", UITheme.speech_box(14))
+	_shape = UITheme.speech_box(14)
+	_box.add_theme_stylebox_override("panel", _shape)
 	_box.anchor_right = 1
 	_box.anchor_top = 1
 	_box.anchor_bottom = 1
@@ -536,6 +538,11 @@ func _say(who: String, text: String) -> void:
 		_stage.show_man("")      # (that was the last he had to say to you)
 		refresh()
 	_face.visible = not him
+	# (at the man in the hologram over it, when it's him)
+	if him:
+		_shape.point_at(SpeechShape.UP, Vector2(_box.size.x * 0.5, -99.0), _box)
+	else:
+		_shape.blunt(_box)
 	_who.text = Cast.short_of(who)
 	_said_by = who
 	_said = Speech.type_out(_line, who, text, {"radio": him, "max": 9.0})

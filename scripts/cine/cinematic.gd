@@ -3,7 +3,7 @@ extends Control
 ## Plays a run of 3D shots full screen, like a cutscene in a film: black
 ## bars top and bottom, a title in the corner, hard cuts between the shots,
 ## in from black and out to black. Space battles open with one.
-## A click or a key skips it. Nothing in 3D is drawn behind it while it plays.
+## Holding a key or the mouse skips it (SkipHold). Nothing in 3D is drawn behind it while it plays.
 
 signal finished
 
@@ -19,7 +19,9 @@ var _bars: Array = []
 var _title: Label
 var _sub: Label
 var _words_t := 99.0   ## seconds since the words on screen began
-var _hint: Label
+var _hint: Label               # LOADING, beside the skip ring
+var _hold: SkipHold
+var skipped := false           ## you have had enough of this one (until the next begins)
 var _shots: Array = []     # [[CineShot, seconds], ...], built before the first frame
 var _seq: Array = []
 var _i := 0
@@ -71,16 +73,18 @@ func _init() -> void:
 	_sub.offset_top = -35
 	_sub.offset_bottom = -13
 	_hint = _label(13, Color(0.7, 0.76, 0.86, 0.8), 500)
-	_hint.text = "CLICK TO SKIP"
 	_hint.anchor_left = 1.0
 	_hint.anchor_right = 1.0
 	_hint.anchor_top = 1.0
 	_hint.anchor_bottom = 1.0
-	_hint.offset_left = -420
-	_hint.offset_right = -56
+	_hint.offset_left = -420 - SkipHold.SIZE.x
+	_hint.offset_right = -44 - SkipHold.SIZE.x
 	_hint.offset_top = -52
 	_hint.offset_bottom = -26
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hold = SkipHold.new(true).corner(true, Vector2(40, 14))
+	_hold.skipped.connect(skip)
+	add_child(_hold)
 	_curtain = ColorRect.new()
 	_curtain.color = Color(0, 0, 0, 0)
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -133,6 +137,9 @@ func play(seq: Array, title: String, sub: String, then: Callable) -> void:
 	_title.modulate.a = 0.0
 	_sub.modulate.a = 0.0
 	_hint.modulate.a = 0.0
+	_hold.modulate.a = 0.0
+	_hold.reset()
+	skipped = false
 	_curtain.color = Color(0, 0, 0, 1.0)
 	_back.color = Color.BLACK
 	_hint.z_index = 0
@@ -245,7 +252,7 @@ func _process(delta: float) -> void:
 			if held and _shot_t > float(_shots[_i][1]) - FADE - 0.2:
 				_shots[_i][1] = float(_shots[_i][1]) + dt
 				_total += dt
-			_hint.text = ("LOADING" + ".".repeat(1 + int(_t * 2.0) % 3) + "    " if held else "") + "CLICK TO SKIP"
+			_hint.text = ("LOADING" + ".".repeat(1 + int(_t * 2.0) % 3) if held else "")
 			if _shot_t >= float(_shots[_i][1]):
 				if _i + 1 >= _shots.size():
 					# (The curtain is closed, in the last shot's veil: it stays so.)
@@ -278,6 +285,7 @@ func _process(delta: float) -> void:
 			_title.modulate.a = words
 			_sub.modulate.a = words
 			_hint.modulate.a = CineKit.ramp(_t, 1.2, 1.8) * 0.9
+			_hold.modulate.a = _hint.modulate.a
 		"leave":
 			if _curtain.color.a < 0.02:
 				_curtain.color = Color(_veil.r, _veil.g, _veil.b, _curtain.color.a)
@@ -321,6 +329,7 @@ func _end() -> void:
 	_title.modulate.a = 0.0
 	_sub.modulate.a = 0.0
 	_hint.modulate.a = 0.0
+	_hold.modulate.a = 0.0
 	stage.clear()
 	for e in _shots:
 		if is_instance_valid(e[0]) and not (e[0] as Node).is_queued_for_deletion():
@@ -337,14 +346,16 @@ func _end() -> void:
 func _input(event: InputEvent) -> void:
 	if _state == "" or not visible:
 		return
-	var pressed := false
-	if event is InputEventMouseButton or event is InputEventJoypadButton:
-		pressed = event.pressed
-	elif event is InputEventKey:
-		pressed = event.pressed and not event.echo
 	if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
-	if pressed and _state == "play" and _t > 0.5:
+		if _state == "play" and _t > 0.5 or not event.is_pressed():
+			_hold.feed(event)
+
+
+## To the end of it, whatever shot it is at.
+func skip() -> void:
+	if _state == "play":
+		skipped = true
 		_state = "leave"
 		stage.hush()
 		_t = 0.0

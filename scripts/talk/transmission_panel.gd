@@ -58,7 +58,7 @@ func _ready() -> void:
 	offset_top = 96
 	offset_bottom = 96 + 128
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
+	row.add_theme_constant_override("separation", 18)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UITheme.fill(row)
 	add_child(row)
@@ -69,10 +69,9 @@ func _ready() -> void:
 	_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	_box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_box.gui_input.connect(_box_input)
-	var st := UITheme.frame(Color(UITheme.PANEL, 0.88), Color(UITheme.LINE, 0.8), 12)
-	st.border_width_left = 4
-	st.border_color = Color(UITheme.LINE, 0.8)
+	var st := UITheme.speech_box(12, Color(UITheme.PANEL, 0.88), Color(UITheme.LINE, 0.8))
 	_box.add_theme_stylebox_override("panel", st)
+	_box.resized.connect(func(): st.point_at(SpeechShape.RIGHT, Vector2(_box.size.x + 99.0, 44.0), _box))
 	row.add_child(_box)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)

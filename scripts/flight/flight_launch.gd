@@ -54,6 +54,7 @@ var _key := DirectionalLight3D.new()    ## and a soft one from the camera's side
 var _car := OmniLight3D.new()           ## the lamp in the lift
 var _over := OmniLight3D.new()          ## and the one over its door: the war room is dark there
 var _leaves := -1.0
+var _ring: SkipHold
 var _side := 1.0
 var _was := {}
 
@@ -84,6 +85,9 @@ func _begin(from: String) -> void:
 	UITheme.fill(_fade)
 	_fade.color = Color(0, 0, 0, 0)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring = SkipHold.new(true).corner(true, Vector2(30, 24))
+	_ring.skipped.connect(func(): _leaves = maxf(_leaves, 0.0))
+	_layer.add_child(_ring)
 	_layer.add_child(_fade)
 	_from = room._camera.global_transform
 	_from_fov = room._camera.fov
@@ -162,13 +166,12 @@ func _once(what: String, at: float, does: Callable) -> void:
 		does.call()
 
 
-## A click or a key skips it, like every scene on its way to somewhere.
+## Held, it skips it, like every scene on its way to somewhere.
 func _input(event: InputEvent) -> void:
 	if ended or _leaves >= 0.0 or clock < 0.6:
 		return
-	if (event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
+	if _ring.feed(event):
 		get_viewport().set_input_as_handled()
-		_leaves = 0.0
 
 
 func _process(delta: float) -> void:

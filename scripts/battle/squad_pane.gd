@@ -16,7 +16,7 @@ var _sig := ""
 
 
 func _init() -> void:
-	super(0.06, true, 9)
+	super(0.06, false, 9)
 
 
 func _ready() -> void:

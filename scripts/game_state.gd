@@ -142,7 +142,7 @@ var standing := 0            # reputation with the station traders
 var bounties := {}           # station id -> {target, reward, taken}
 var story := {}              # story clones: rel{id}, done{talk id}, checkin_at, asked{}, dead{id}
 var fallen: Array = []       # clones killed in action (their trooper dicts, with "fell")
-var difficulty := "warrior"  # acolyte, warrior, master, lord (see DIFFICULTY)
+var difficulty := "master"   # acolyte, warrior, master, lord (see DIFFICULTY)
 var admirals := {}           # admiral id -> "dead" / "captured" (see space/admirals.gd)
 var admiral_grudge := {}     # admiral id -> {how, at}: how you beat one who lived (they bring a counter)
 var directives := {}         # High Command directives, "army" / "navy" -> state (scripts/directives.gd)
@@ -2824,7 +2824,7 @@ const DIFFICULTY := {
 		"about": "Enemy: slow, few troops. Good first campaign."},
 	"warrior": {"name": "Warrior", "tag": "Medium", "credits": 400, "squads": 0, "extra_worlds": 0, "ai_income": 0.45,
 		"op_gap": 1.0, "enemy_xp": 0, "pirates": 1.0,
-		"about": "Standard campaign"},
+		"about": "Enemy: standard garrisons and income"},
 	"master": {"name": "Master", "tag": "Hard", "credits": 300, "squads": 1, "extra_worlds": 3, "ai_income": 0.6,
 		"op_gap": 0.8, "enemy_xp": 6, "pirates": 1.2,
 		"about": "Enemy: more worlds, experienced crews"},

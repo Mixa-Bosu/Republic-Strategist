@@ -3,16 +3,21 @@ extends Control
 ## The hologram HUD of a ground battle, in blue glass. Out on the field: what
 ## you're there to do (top left), your men (left), the action buttons with their
 ## keys (bottom), the round, fire support and End turn (bottom right). Pick an
-## action and the men make room for one leaning pane with the odds, big, and what
-## goes into them; the droids you can hit sit in a row over an amber button that
-## does it. battle.gd owns the rules; this only shows them and passes clicks
-## back.
+## action and all of that makes room for one small leaning card with the odds
+## (top left) and the droids you can hit in a row over an amber button that does
+## it (bottom). The pause menu and the log have no button here: Esc and L.
+## battle.gd owns the rules; this only shows them and passes clicks back.
 
 ## The action buttons, in key order: 1, 2, 3...
 const ACTIONS := ["shoot", "overwatch", "interact", "util1", "util2", "util3", "util4", "util5", "util6"]
 const SLOTS := ["util1", "util2", "util3", "util4", "util5", "util6"]       # what his class and his perks give him, a flare at night, an order if he leads
 const UTIL_KEY := 4                              # the first of them
 const EDGE := 28.0
+const CARD := 168.0                              # the card with the odds: how wide, and how big the number is
+const BIG := 46
+const ACT := Vector2(92, 68)                     # an action button
+const TURN := 152.0                              # the column on the right: how wide
+const HINT := 400.0                              # a lesson's lines are no longer than this
 const GOOD := UITheme.GREEN
 const BAD := UITheme.ACCENT
 
@@ -29,7 +34,6 @@ var squad: SquadPane
 var _root: Control
 # Top left: the job.
 var _goal: PanelContainer
-var _goal_place: Label
 var _goal_text: Label
 var _goal_more: RichTextLabel
 # Top middle: a lesson, a warning.
@@ -37,9 +41,8 @@ var _hint: PanelContainer
 var _hint_label: Label
 var _warn: PanelContainer
 var _warn_label: Label
-# Top right: what just happened, and the whole record behind a button.
+# Top right: what just happened, and the whole record (L).
 var _feed: VBoxContainer
-var _log_btn: Button
 var _log_pane: PanelContainer
 var _log: RichTextLabel
 # Bottom middle.
@@ -59,6 +62,7 @@ var _go: Button                   # Fire / Set / Throw
 var _go_text: Label
 var _go_cap: Label
 var _back: Button
+var _act_row: HBoxContainer       # Back and that button
 var _keys: Label
 # The leaning pane.
 var _pane: GlassPane
@@ -78,6 +82,7 @@ var told := ""                 # what the lesson box says
 var _leave: Button
 var _leave_asked := false         # pressed once: it says what that costs
 var _end: Button
+var _place := ""
 # What changed since the last refresh (each change plays its animation once).
 var _pane_key := ""
 var _target_key := ""
@@ -139,8 +144,6 @@ func _process(_delta: float) -> void:
 				elif c.has_meta("alpha"):
 					c.modulate.a = float(c.get_meta("alpha"))
 	if _pane.visible:
-		# Under the mission box, however many lines that has.
-		_pane.position.y = clampf(630.0 - _pane.size.y, 146.0, maxf(146.0, _goal.position.y + _goal.size.y + 16.0))
 		tags.from = Vector2(_pane.position.x + _pane.size.x, _pane.position.y + _pane.size.y * 0.34)
 	else:
 		tags.from = Vector2.ZERO
@@ -169,30 +172,21 @@ static func _smoke() -> StyleBoxFlat:
 
 
 func _build_top() -> void:
-	_goal = _box(_root)
+	_goal = _box(_root, 10)
 	_goal.position = Vector2(EDGE, 20)
-	_goal.custom_minimum_size.x = 220
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	_goal.add_child(row)
-	var ic := UITheme.line_icon("droid", 30, UITheme.GOLD)
-	ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(ic)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 0)
-	row.add_child(col)
-	_goal_place = UITheme.label("", 13, UITheme.MUTED)
-	col.add_child(_goal_place)
-	_goal_text = UITheme.title("", 19)
+	col.add_theme_constant_override("separation", 1)
+	_goal.add_child(col)
+	_goal_text = UITheme.title("", 17)
 	col.add_child(_goal_text)
 	_goal_more = RichTextLabel.new()
 	_goal_more.bbcode_enabled = true
 	_goal_more.fit_content = true
 	_goal_more.scroll_active = false
 	_goal_more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_goal_more.custom_minimum_size.x = 210
+	_goal_more.custom_minimum_size.x = 192
 	_goal_more.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_goal_more.add_theme_font_size_override("normal_font_size", 14)
+	_goal_more.add_theme_font_size_override("normal_font_size", 13)
 	_goal_more.add_theme_color_override("default_color", UITheme.MUTED)
 	col.add_child(_goal_more)
 
@@ -205,11 +199,18 @@ func _build_top() -> void:
 	mid.add_theme_constant_override("separation", 8)
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(mid)
-	_hint = _box(mid, 14)
-	_hint_label = UITheme.label("", 16, UITheme.TEXT, true)
-	_hint_label.custom_minimum_size.x = 500
+	_hint = PanelContainer.new()
+	_hint.add_theme_stylebox_override("panel", UITheme.speech_box(11, Color(UITheme.PANEL, 0.88)))
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mid.add_child(_hint)
+	_hint_label = UITheme.label("", 15, UITheme.TEXT, true)
+	_hint_label.add_theme_constant_override("line_spacing", -2)
 	_hint.add_child(_hint_label)
-	_warn = _box(mid, 9, UITheme.ACCENT)
+	_warn = PanelContainer.new()
+	_warn.add_theme_stylebox_override("panel", UITheme.speech_box(9, Color(UITheme.PANEL, 0.88), UITheme.ACCENT))
+	_warn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(_warn)
 	_warn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_warn_label = UITheme.label("", 16)
 	_warn.add_child(_warn_label)
@@ -234,24 +235,23 @@ func _build_top() -> void:
 	right.add_theme_constant_override("separation", 8)
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(right)
-	var corner := HBoxContainer.new()
-	corner.size_flags_horizontal = Control.SIZE_SHRINK_END
-	corner.add_theme_constant_override("separation", 8)
-	right.add_child(corner)
-	_log_btn = UITheme.icon_button("book", "Log", func(): _show_log(not _log_pane.visible))
-	_log_btn.tooltip_text = "Battle log"
-	corner.add_child(_log_btn)
-	var stop := UITheme.icon_button("pause", "Pause", func(): battle.pause_requested.emit())
-	stop.tooltip_text = "Pause (Esc)"
-	corner.add_child(stop)
 	_log_pane = _box(right)
 	_log_pane.mouse_filter = Control.MOUSE_FILTER_STOP
+	var record := VBoxContainer.new()
+	record.add_theme_constant_override("separation", 6)
+	_log_pane.add_child(record)
+	var top := HBoxContainer.new()
+	record.add_child(top)
+	var called := UITheme.title("Battle log", 17)
+	called.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(called)
+	top.add_child(UITheme.key_button("L", "Close", func(): show_log(false)))
 	_log = RichTextLabel.new()
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
 	_log.custom_minimum_size = Vector2(276, 300)
 	_log.add_theme_font_size_override("normal_font_size", 14)
-	_log_pane.add_child(_log)
+	record.add_child(_log)
 	_log_pane.hide()
 	_feed = VBoxContainer.new()
 	_feed.add_theme_constant_override("separation", 3)
@@ -268,23 +268,22 @@ func _build_squad() -> void:
 
 
 func _build_pane() -> void:
-	_pane = GlassPane.new(0.06, true, 18)
-	_pane.position = Vector2(64, 146)
+	_pane = GlassPane.new(0.05, false, 13)
+	_pane.position = Vector2(EDGE, 20)
 	_pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_pane)
 	var col := VBoxContainer.new()
-	col.custom_minimum_size.x = 216
-	col.add_theme_constant_override("separation", 4)
+	col.custom_minimum_size.x = CARD
+	col.add_theme_constant_override("separation", 2)
 	_pane.add_child(col)
-	_cap = UITheme.label("", 17, UITheme.MUTED)
+	_cap = UITheme.label("", 15, UITheme.MUTED)
 	_cap.clip_text = true
 	_cap.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(_cap)
-	_big = UITheme.title("", 64, UITheme.AMBER_TEXT)
-	_big.add_theme_constant_override("line_spacing", 0)
+	_big = UITheme.title("", BIG, UITheme.AMBER_TEXT)
 	col.add_child(_big)
-	_desc = UITheme.label("", 15, UITheme.TEXT, true)
-	_desc.custom_minimum_size.x = 216
+	_desc = UITheme.label("", 14, UITheme.TEXT, true)
+	_desc.custom_minimum_size.x = CARD
 	col.add_child(_desc)
 	_rows = GridContainer.new()
 	_rows.columns = 2
@@ -295,7 +294,7 @@ func _build_pane() -> void:
 	rule.custom_minimum_size.y = 1
 	col.add_child(rule)
 	_foot = HBoxContainer.new()
-	_foot.add_theme_constant_override("separation", 18)
+	_foot.add_theme_constant_override("separation", 14)
 	col.add_child(_foot)
 	_pane.hide()
 
@@ -341,6 +340,9 @@ func _build_bottom() -> void:
 	ccol.add_child(_choices)
 	_choice_says = MarginContainer.new()
 	ccol.add_child(_choice_says)
+	var out := UITheme.key_button("Esc", "Back", func(): battle.cancel_mode())
+	out.size_flags_horizontal = Control.SIZE_SHRINK_END
+	ccol.add_child(out)
 	_choices_pane.hide()
 	# Who he can hit.
 	_chips = HFlowContainer.new()
@@ -358,8 +360,7 @@ func _build_bottom() -> void:
 		_acts.add_child(_action_button(String(ACTIONS[i]), str(i + 1)))
 	_go = UITheme.call_to(UITheme.button("", _go_pressed))
 	_go.focus_mode = Control.FOCUS_NONE
-	_go.custom_minimum_size = Vector2(176, 50)
-	_go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_go.custom_minimum_size = Vector2(150, 44)
 	_go.tooltip_text = "Confirm: click target or Enter. Back: right-click or Esc."
 	var grow := HBoxContainer.new()
 	grow.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -367,31 +368,30 @@ func _build_bottom() -> void:
 	grow.add_theme_constant_override("separation", 12)
 	UITheme.fill(grow)
 	_go.add_child(grow)
-	_go_text = UITheme.title("", 20, UITheme.AMBER_TEXT)
+	_go_text = UITheme.title("", 18, UITheme.AMBER_TEXT)
 	grow.add_child(_go_text)
 	var cap := UITheme.key_cap("1")
 	_go_cap = cap.get_child(0)
 	grow.add_child(cap)
-	stack.add_child(_go)
 	_keys = UITheme.label("", 14, UITheme.MUTED)
 	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_keys.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_keys.add_theme_stylebox_override("normal", _smoke())
 	stack.add_child(_keys)
+	_act_row = HBoxContainer.new()
+	_act_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_act_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_act_row.add_theme_constant_override("separation", 8)
+	stack.add_child(_act_row)
 	_back = UITheme.key_button("Esc", "Back", func(): battle.cancel_mode())
-	_back.anchor_top = 1
-	_back.anchor_bottom = 1
-	_back.offset_left = EDGE + 6
-	_back.offset_top = -70
-	_back.offset_bottom = -26
-	_root.add_child(_back)
-	_back.hide()
+	_act_row.add_child(_back)
+	_act_row.add_child(_go)
 
 
 ## Icon, name, and the key in the corner.
 func _action_button(id: String, key: String) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(106, 78)
+	b.custom_minimum_size = ACT
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func(): _pressed(id))
 	b.mouse_entered.connect(func():
@@ -403,25 +403,25 @@ func _action_button(id: String, key: String) -> Button:
 			refresh())
 	var icon := AbilityIcon.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.position = Vector2(32, 7)
-	icon.size = Vector2(42, 42)
+	icon.position = Vector2(28, 6)
+	icon.size = Vector2(36, 36)
 	b.add_child(icon)
-	var nm := UITheme.label("", 16)
+	var nm := UITheme.label("", 15)
 	nm.add_theme_font_override("font", UITheme.font(600))
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.position = Vector2(2, 49)
-	nm.size = Vector2(102, 24)
+	nm.position = Vector2(2, 42)
+	nm.size = Vector2(ACT.x - 4.0, 22)
 	nm.clip_text = true
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(nm)
-	var cap := UITheme.key_cap(key, Color("d8f3ff"), 14)
+	var cap := UITheme.key_cap(key, Color("d8f3ff"), 13)
 	cap.position = Vector2(-5, -8)
 	b.add_child(cap)
 	# How many he has left, or the turns until it's ready again.
-	var left := UITheme.label("", 15, UITheme.MUTED)
+	var left := UITheme.label("", 14, UITheme.MUTED)
 	left.add_theme_font_override("font", UITheme.font(600))
 	left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	left.position = Vector2(58, 3)
+	left.position = Vector2(ACT.x - 47.0, 2)
 	left.size = Vector2(41, 20)
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(left)
@@ -436,7 +436,7 @@ func _build_turn() -> void:
 	col.anchor_right = 1
 	col.anchor_top = 1
 	col.anchor_bottom = 1
-	col.offset_left = -EDGE - 178
+	col.offset_left = -EDGE - TURN
 	col.offset_right = -EDGE
 	col.offset_bottom = -26
 	col.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -453,8 +453,8 @@ func _build_turn() -> void:
 	words.add_theme_constant_override("separation", -2)
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(words)
-	_round = UITheme.title("", 18)
-	_sky = UITheme.label("", 14, UITheme.MUTED)
+	_round = UITheme.title("", 16)
+	_sky = UITheme.label("", 13, UITheme.MUTED)
 	for l in [_round, _sky]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		words.add_child(l)
@@ -462,7 +462,7 @@ func _build_turn() -> void:
 	_set.hide()
 	col.add_child(_set)
 	_strike = UITheme.icon_button("battle/strike", "Fire support", func(): battle._on_strike())
-	_strike.custom_minimum_size.y = 42
+	_strike.custom_minimum_size.y = 38
 	_strike.tooltip_text = "Orbital strike\nDamage: %d (edge %d)\nArea: 3x3, hits allies\nDestroys cover\nUses: 1 per round" % [battle.STRIKE_CENTRE, battle.STRIKE_EDGE]
 	col.add_child(_strike)
 	_leave = UITheme.icon_button("left", "Fall back", _fall_back)
@@ -480,8 +480,8 @@ func _build_turn() -> void:
 		if battle.player_turn and not battle.busy:
 			battle._enemy_turn()))
 	_end.focus_mode = Control.FOCUS_NONE
-	_end.custom_minimum_size.y = 52
-	_end.add_theme_font_size_override("font_size", 19)
+	_end.custom_minimum_size.y = 46
+	_end.add_theme_font_size_override("font_size", 18)
 	col.add_child(_end)
 
 
@@ -489,10 +489,10 @@ func _build_turn() -> void:
 
 ## A new fight: where it is.
 func begin(place: String) -> void:
-	_goal_place.text = place.trim_suffix("!")
+	_place = place.trim_suffix("!")
 	_pane_key = ""
 	_chips_sig = ""
-	_show_log(false)
+	show_log(false)
 	words.clear()
 	talk.clear()
 	for c in _feed.get_children():
@@ -500,7 +500,7 @@ func begin(place: String) -> void:
 
 
 func place() -> String:
-	return _goal_place.text
+	return _place
 
 
 ## For the auto-resolve button: who would be killed if he went down.
@@ -515,6 +515,9 @@ func _risk() -> String:
 func lesson(text: String) -> void:
 	told = text
 	_hint.visible = text != ""
+	# (as wide as its longest line, up to a point)
+	var f := _hint_label.get_theme_font("font")
+	_hint_label.custom_minimum_size.x = minf(HINT, f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 4.0)
 	Speech.caption(_hint_label, text)
 
 
@@ -543,10 +546,15 @@ func say(line: String, all: Array) -> void:
 	tw.tween_callback(l.queue_free)
 
 
-func _show_log(on: bool) -> void:
+func show_log(on: bool) -> void:
+	if _log.text == "":
+		_log.text = "No shots yet."
 	_log_pane.visible = on
 	_feed.visible = not on
-	UITheme.call_to(_log_btn, on)
+
+
+func log_up() -> bool:
+	return _log_pane.visible
 
 
 # ================================================================ clicks
@@ -618,8 +626,8 @@ func refresh() -> void:
 	squad.visible = not aimed
 	tags.work_out(act)
 	_acts.visible = not aimed and mine and not u.is_empty()
-	_back.visible = aimed or mode in ["interact", "strike"] or battle.aiming
-	_go.visible = aimed
+	_goal.visible = not aimed
+	_act_row.visible = aimed
 	_turn.visible = not aimed
 	_choices_pane.visible = mode == "interact" and _choices.get_child_count() > 0
 	_tip.hide()
@@ -632,31 +640,31 @@ func refresh() -> void:
 		_pane_key = ""
 	_fill_chips(u, mode)
 	_keys.text = _key_help(mode, mine, u)
-	_keys.modulate.a = 1.0 if _keys.text != "" else 0.0
+	_keys.visible = _keys.text != ""
 	_animate(mode)
 
 
+## The line of keys over Back and Fire: what the mouse does while you aim at the
+## ground. Moving and Tab are taught in the lesson box, on the first turn ever.
 func _key_help(mode: String, mine: bool, u: Dictionary) -> String:
 	if not mine:
-		return "Enemy turn"
+		return ""
 	match mode:
 		"shoot":
-			return "Tab: next target"
+			return ""
 		"overwatch":
 			return "Aim the cone, click to confirm"
 		"util":
 			return {"zone": "Click the tile", "line": "Click the tile", "tile": "Click the tile", "cone": "Aim the cone, click to confirm",
-				"all": ""}.get(_util_kind(u), "Tab: next")
+				"all": ""}.get(_util_kind(u), "")
 		"interact":
 			return ""
 	if battle.aiming:
 		return "Click the target area"
-	if u.is_empty():
-		return "Click a clone to select"
-	var out := "Click a tile: move    Yellow: ends turn    Tab: next clone"
+	var out := PackedStringArray()
 	if not battle.deck.is_empty() and not battle.leader.is_empty() and int(battle.leader.hp) > 0:
-		out += "    F: find their leader"
-	return out
+		out.append("F: find their leader")
+	return "    ".join(out)
 
 
 func _man_status(u: Dictionary) -> String:
@@ -794,7 +802,7 @@ func _fill_actions(u: Dictionary, act: bool) -> void:
 	var n_all := ACTIONS.size() - SLOTS.size() + mini(ids.size(), SLOTS.size())
 	var gap := 12 if n_all < 8 else 5
 	_acts.add_theme_constant_override("separation", gap)
-	var aside := minf(0.0, size.x * 0.5 - EDGE - 178.0 - 12.0 - (n_all * 106.0 + (n_all - 1) * gap) * 0.5)
+	var aside := minf(0.0, size.x * 0.5 - EDGE - TURN - 12.0 - (n_all * ACT.x + (n_all - 1) * gap) * 0.5)
 	_bottom.offset_left = -360.0 + aside
 	_bottom.offset_right = 360.0 + aside
 	for i in SLOTS.size():
@@ -868,17 +876,17 @@ func _show(cap: String, big: String, words: String, rows: Array, foot: Array, go
 	_pane.show()
 	_cap.text = cap
 	_big.text = big
-	_big.add_theme_font_size_override("font_size", 64 if big.length() <= 4 else 40)
+	_big.add_theme_font_size_override("font_size", BIG if big.length() <= 4 else 30)
 	_desc.text = words
 	_desc.visible = words != ""
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()
 	for r in rows:
-		var a := UITheme.label(String(r[0]), 16)
+		var a := UITheme.label(String(r[0]), 14)
 		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_rows.add_child(a)
-		var b := UITheme.label(String(r[1]), 16, r[2])
+		var b := UITheme.label(String(r[1]), 14, r[2])
 		b.add_theme_font_override("font", UITheme.font(600))
 		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_rows.add_child(b)
@@ -889,9 +897,9 @@ func _show(cap: String, big: String, words: String, rows: Array, foot: Array, go
 	for f in foot:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 5)
-		var v := UITheme.title(String(f[0]), 21)
+		var v := UITheme.title(String(f[0]), 17)
 		h.add_child(v)
-		var w := UITheme.label(String(f[1]), 15, UITheme.MUTED)
+		var w := UITheme.label(String(f[1]), 13, UITheme.MUTED)
 		w.size_flags_vertical = Control.SIZE_SHRINK_END
 		h.add_child(w)
 		_foot.add_child(h)
@@ -1223,10 +1231,12 @@ func _fill_chips(u: Dictionary, mode: String) -> void:
 			var b := UITheme.icon_button("droid" if f.side != u.side else "helmet", String(words[i]), func():
 				battle.target = f
 				battle._refresh_ui(), 20)
-			b.custom_minimum_size = Vector2(80, 38)
+			b.custom_minimum_size = Vector2(76, 34)
 			b.tooltip_text = String(f.t.name)
 			_chips.add_child(b)
-	for i in _chips.get_child_count():
+		if list.size() > 1:
+			_chips.add_child(UITheme.key_cap("Tab", Color("d8f3ff"), 13))
+	for i in _chip_list.size() if _chips.get_child_count() > 0 else 0:
 		UITheme.call_to(_chips.get_child(i), is_same(_chip_list[i], battle.target))
 
 
@@ -1240,7 +1250,7 @@ func _animate(mode: String) -> void:
 		var btn := _armed() if mode == "util" else mode
 		if _act.has(btn) and _acts.visible:
 			_bounce(_act[btn].btn, 0.88)
-		if _go.visible:
+		if _act_row.visible:
 			_bounce(_go, 0.8)
 	var key := mode if _pane.visible else ""
 	if key != _pane_key:
@@ -1249,7 +1259,7 @@ func _animate(mode: String) -> void:
 			_pane.modulate.a = 0.0
 			var tw := _pane.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			tw.tween_property(_pane, "modulate:a", 1.0, 0.18)
-			tw.tween_property(_pane, "position:x", 64.0, 0.22).from(30.0)
+			tw.tween_property(_pane, "position:x", EDGE, 0.22).from(EDGE - 24.0)
 	var t: Dictionary = battle.target
 	var tk := str(t.t.get("uid", "")) if not t.is_empty() else ""
 	if tk != _target_key:

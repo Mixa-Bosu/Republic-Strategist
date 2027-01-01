@@ -183,6 +183,10 @@ func _build_menu() -> void:
 			sv.modulate.a = 0.5
 	_row("up", "Load game", func(): _go("load"), "load")
 	if _fight != null:
+		if _fight.standing().get("log", false):
+			_row("list", "Battle log", func():
+				close()
+				_fight.hud.show_log(true))
 		_row("book", "Help", func(): help_requested.emit())      # (over this, so the fight goes on waiting)
 	else:
 		_row("book", "Help", func(): _leave(help_requested))
