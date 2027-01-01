@@ -83,11 +83,12 @@ func _on(far: float) -> Vector3:
 	return _corner(0)
 
 
-func begin(secs: float) -> void:
+## gone: how many of those seconds they have been at it already.
+func begin(secs: float, gone := 0.0) -> void:
 	if on:
 		return
 	on = true
-	_t = 0.0
+	_t = gone
 	_secs = maxf(secs, 5.0)
 	_mat = CineKit.shader_mat(LINE, {"grime": load(VetKit.GRIME), "all": _all}) as ShaderMaterial
 	var st := SurfaceTool.new()
@@ -119,7 +120,8 @@ func begin(secs: float) -> void:
 	_lamp = ShipKit.lamp(_head, Vector3(0, -0.14, 0.05), Color("ffb469"), 0.0, 2.9, false)
 	# (loud when it starts, they stop and look up; then under what they say)
 	_noise = VetTorch.new("torch_above", _head, -11.0, 7.0, true)
-	Sfx.play_from("torch_strike", self, MID, 0.0, 0.04, 1.22, -6.0)
+	if gone <= 0.0:
+		Sfx.play_from("torch_strike", self, MID, 0.0, 0.04, 1.22, -6.0)
 	step(0.0)
 
 

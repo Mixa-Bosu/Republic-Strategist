@@ -2,6 +2,16 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.273.1 (Jan 1): The pilot's arms, and Skip in the elevator
+**1140 Prism Court, the elevator shaft**
+- Cutting the elevator open, the pilot holds the cutter in front of his chest with both elbows down. He had one arm right across his face. The cutter's lance is a little longer for it.
+- Falling in through the doors he keeps the bar close, puts both hands out and lands on them. His arms stuck out sideways and behind him.
+- He kneels, reaches for the bar and knocks with it without an arm swinging up behind him or an elbow in his face.
+
+**Skip**
+- Skip in the elevator goes to the choice of who gets the respirator and stops there. It ended the scene before you were asked, and somebody was picked for you.
+- There's no Skip button while that choice is up. Once you've answered, it skips the rest as before.
+
 ## v0.273 (Jan 1): Casual chat
 **Casual chat**
 - Everybody you can talk to has a new first answer, "Casual chat": he tells you something at random. "Tell me another." brings the next one.

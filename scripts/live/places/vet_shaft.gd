@@ -31,8 +31,8 @@ const CUT_AT := Vector3(-0.02, 0, 0.12)
 const PRIES := Vector3(0.11, 0, 2.58)  ## the other side of the doors, as he puts the bar in
 const GIVES := Vector3(0.37, 0, 2.17)  ## and where he has pushed it to when they give
 const BAR := 1.26                      ## how long the bar is; its tip is at y = 0 of it
-const LANCE := 1.22                    ## how far the cutter's nozzle is from the end he holds
-const STAGE := 0.31                    ## the lance comes out in three
+const LANCE := 1.46                    ## how far the cutter's nozzle is from the end he holds
+const STAGE := 0.38                    ## the lance comes out in three
 const HANDLE := Vector3(0, 0.445, -0.115)      ## the handle on top of a respirator, in its own space
 const STRAP := Vector3(0.107, 0.415, 0.10)     ## its left strap, where it goes over an arm
 const DOWN_1 := Vector3(-0.66, 0, -0.10)       ## where he sets the one he carries down
@@ -491,6 +491,12 @@ func _in_the_crack() -> Transform3D:
 	return global_transform * Transform3D(_along(way, Vector3.UP), tip)
 
 
+## The bar in one hand beside him as he goes forward: where that hand is (his own space).
+func _carried(at: Vector3) -> Transform3D:
+	var way := Vector3(-0.04, 0.26, -0.96).normalized()
+	return Transform3D(_along(way, Vector3.UP), at - way * 1.02)
+
+
 ## A basis whose y goes along `way`.
 func _along(way: Vector3, up: Vector3) -> Basis:
 	var y := way.normalized()
@@ -564,23 +570,25 @@ func _do_fall() -> void:
 	# They give, all at once, and he goes with them.
 	m.shiver = 0.0
 	_gap.shake = 0.0
-	_to(_gap, "x", 0.52, 0.34)
+	_to(_gap, "x", 0.52, 0.24)
 	Sfx.play_from("door_ram", self, Vector3(0, 1.1, 1.5), 0.0, 0.0, 1.0)
 	Sfx.play_from("lift_doors", self, Vector3(0, 1.1, 1.5), -6.0, 0.0, 1.3)
-	_bar.go(func(): return m.rig.global_transform * Transform3D(Basis(Vector3.BACK, 1.1) * Basis(Vector3.RIGHT, 0.6), Vector3(-0.30, 0.9, 0.35)), 0.25)
+	# (the bar still in his right hand, its tip ahead, and close in to him: that hand has to come through the gap as well)
+	_bar.go(func(): return m.rig.global_transform * _carried(Vector3(-0.17, 0.90, 0.30)), 0.34, Vector3(-0.15, 0, 0.06))
 	m.look_free(0.2)
-	m.let_go("l", 0.12)
 	m.foot("r", Vector3(0.16, 0, 1.56), 180.0, 0.30, 0.06)
 	m.turn("chest", Vector3(24, 0, -6), 0.3)
 	m.turn("spine", Vector3(16, 0, 0), 0.3)
 	m.shift(Vector3(0.12, 0, 1.36), 178.0, 0.38)
-	m.hand("l", func(): return [m.rig.global_transform * Vector3(0.30, 0.95, 0.62), Vector3(0, -0.2, -1), Vector3(0, -1, 0), 0.05, Vector3(0.8, -0.4, 0)], 0.3)
+	m.hand("l", func(): return [m.rig.global_transform * Vector3(0.20, 0.98, 0.66), m.rig.global_basis * Vector3(-0.1, 0.35, 0.93), m.rig.global_basis * Vector3(0, -0.93, 0.35), 0.05, Vector3(0.7, -0.7, -0.1)], 0.26, Vector3(0, 0.02, 0.06))
 	_drops_one()
 	await _sleep(0.28)
-	# Flat on his face.
+	# Flat on his face, but for his hands: they're down before he is.
 	m.on_floor = true
-	m.let_go("r", 0.42)
-	m.let_go("l", 0.42)
+	m.hand("l", func(): return [global_transform * Vector3(-0.58, 0.022, -0.24), global_basis * Vector3(-0.45, -0.05, -0.89), global_basis * Vector3(0.1, -0.99, 0), 0.05, Vector3(0.9, 0.25, -0.35)], 0.36)
+	m.hand("r", func(): return [global_transform * Vector3(0.45, 0.018, -0.55), global_basis * Vector3(0.12, -0.08, -0.99), global_basis * Vector3(-0.1, -0.99, 0.08), 0.05, Vector3(-0.9, 0.1, -0.4)], 0.38)
+	m.let_go("r", 0.35, 0.9)
+	m.let_go("l", 0.45, 1.6)
 	m.base("rescue/up_from_front", 0.56, 0.0, 0.0)
 	m.foot_free("l", 0.52)
 	m.foot_free("r", 0.52, 0.04)
@@ -589,7 +597,7 @@ func _do_fall() -> void:
 	m.turn("spine", Vector3.ZERO, 0.5)
 	# (a bit up: that clip has his toes and his palms in the floor)
 	m.shift(Vector3(0.04, LIES, 0.42), 180.0, 0.60)
-	_bar.go(func(): return global_transform * BAR_LIES, 0.5, Vector3(0, 0.22, 0))
+	_bar.go(func(): return global_transform * BAR_LIES, 0.48, Vector3(0.14, 0.02, -0.04))
 	await _sleep(0.42)
 	Sfx.play_from("body_fall", self, Vector3(0, 0, 0.6), 0.0)
 	Sfx.play_from("hit_armour", self, Vector3(0, 0, 0.6), -4.0)
@@ -861,7 +869,8 @@ func _do_knock() -> void:
 	m.look(to_global(DOWN_1 + Vector3(0.1, 0.5, 0)), 0.3)
 	m.walk(UNDER + Vector3(0.10, 0, -0.02), 164.0, 0.6)
 	await _sleep(0.25)
-	m.let_go("r", 0.3)
+	# (his other arm goes down in front of him with the rest of him, on its way to the bar)
+	m.hand("r", func(): return [m.rig.global_transform * Vector3(-0.24, 0.62, 0.50), m.rig.global_basis * Vector3(0.15, -0.55, 0.8), m.rig.global_basis * Vector3(0.45, -0.8, -0.4), 0.35, Vector3(-0.9, -0.1, -0.3)], 0.5, Vector3(-0.06, 0, 0.05))
 	m.sink(Vector3(0.03, -0.44, -0.06), 0.62)
 	m.turn("pelvis", Vector3(8, 0, 0), 0.6)
 	m.turn("spine", Vector3(16, 0, 0), 0.6)
@@ -884,7 +893,7 @@ func _do_knock() -> void:
 	# Up over his head with it, and against the plate: both hands, his boots wide.
 	var up := func() -> Transform3D:
 		var tip := Kit.HOLE + Vector3(0.08, UP + 0.004 + float(_knock.y), 0.0)
-		var to := to_local(m.rig.global_transform * Vector3(-0.17, 0, 0.35))
+		var to := to_local(m.rig.global_transform * Vector3(-0.21, 0, 0.36))
 		to.y = UP - BAR + float(_knock.y)
 		return global_transform * Transform3D(_along(to - tip, Vector3.BACK), tip)
 	_knock.y = -0.22
@@ -894,11 +903,11 @@ func _do_knock() -> void:
 	m.turn("pelvis", Vector3.ZERO, 0.8)
 	m.turn("spine", Vector3(-7, 0, 0), 0.8)
 	m.turn("chest", Vector3(-10, 0, 0), 0.8)
-	m.hand("r", _round(m, _bar, 1.17, Vector3(0.75, 0.3, 0.4), Vector3(0.35, 0.0, 0.9), Vector3(-0.6, -0.9, 0.25)), 0.95, Vector3(-0.08, 0, 0.05))
+	m.hand("r", _round(m, _bar, 1.17, Vector3(0.2, 0.7, 0.65), Vector3(1.0, 0.0, 0.2), Vector3(-0.55, -0.95, -0.1)), 0.95, Vector3(-0.08, 0, 0.05))
 	m.look(to_global(Kit.HOLE + Vector3(0.08, UP, -0.30)), 0.7)
-	await _sleep(0.42)
-	m.hand("l", _round(m, _bar, 0.88, Vector3(-0.75, 0.3, 0.4), Vector3(-0.35, 0.0, 0.9), Vector3(0.8, -0.5, 0.2)), 0.55, Vector3(0.03, 0, 0.06))
-	await _sleep(0.62)
+	await _sleep(0.30)
+	m.hand("l", _round(m, _bar, 0.88, Vector3(-0.75, 0.3, 0.4), Vector3(-0.35, 0.0, 0.9), Vector3(0.8, -0.5, 0.2)), 0.62, Vector3(-0.13, 0.02, 0.16))
+	await _sleep(0.74)
 	for i in 3:
 		# (from his knees)
 		m.sink(Vector3(0, -0.02, 0), 0.12)
@@ -930,6 +939,7 @@ func _do_knock() -> void:
 	_meanwhile([
 		[0.1, func():
 			_to(_knock, "y", -0.40, 0.9)
+			m.hand("l", _round(m, _bar, 0.88, Vector3(-0.2, 0.7, 0.65), Vector3(-1.0, 0.0, 0.2), Vector3(0.55, -0.95, -0.1)), 0.9)
 			m.sink(Vector3(0.03, -0.04, 0), 0.9)
 			m.turn("chest", Vector3(-8, 0, 3), 0.9)],
 		[1.1, func():
@@ -1048,7 +1058,7 @@ func _do_kit() -> void:
 		var lies := Transform3D(Basis(Vector3.UP, PI + 0.12) * Basis(Vector3.RIGHT, PI / 2), Vector3(0.76, 0.016, 0.30))
 		if m.holds("l"):
 			_spare = false
-			_down_beside("l", 0.45)
+			_down_beside("l", 0.68)
 		m.sink(Vector3(0, -0.10, 0), 0.4)
 		_bar.go(func(): return global_transform * lies, 0.62, Vector3(0.10, 0.10, 0))
 		m.let_go("r", 0.5, 0.18)
@@ -1116,7 +1126,7 @@ func _at_work() -> Transform3D:
 	var tip := _tip_at()
 	var to := to_local(m.rig.global_transform * Vector3(-0.10, 0, 0.37))
 	to += (Vector3(tip.x, 0, tip.z) - Kit.HOLE) * 0.35
-	to.y = 1.60 + float(_tip.y) * 0.8
+	to.y = 1.37 + float(_tip.y) * 0.8
 	var y := (tip - to).normalized()
 	return global_transform * Transform3D(_along(y, Vector3.BACK), tip - y * LANCE)
 
@@ -1147,8 +1157,8 @@ func _do_cutter() -> void:
 	# Up with it, both hands, his boots apart and his elbows in under it.
 	_tip.y = -0.22
 	_tool.go(_at_work, 0.85, Vector3(0, 0, -0.10))
-	m.hand("r", _round(m, _tool, 0.05, Vector3(0.8, 0.2, 0.5), Vector3(0.45, 0.1, 0.8), Vector3(-0.55, -0.9, 0.1), 0.030), 0.85)
-	m.hand("l", _round(m, _tool, 0.27, Vector3(-0.8, 0.2, 0.5), Vector3(-0.45, 0.1, 0.8), Vector3(0.65, -0.8, 0.1), 0.030), 0.85, Vector3(0.03, 0, 0.05))
+	m.hand("r", _round(m, _tool, 0.05, Vector3(0.2, 0.7, 0.65), Vector3(1.0, 0.0, 0.2), Vector3(-0.55, -0.95, -0.1), 0.030), 0.85)
+	m.hand("l", _round(m, _tool, 0.31, Vector3(-0.2, 0.7, 0.65), Vector3(-1.0, 0.0, 0.2), Vector3(0.55, -0.95, -0.1), 0.030), 0.85, Vector3(0.03, 0, 0.05))
 	m.look(func(): return to_global(_tip_at()), 0.6)
 	m.turn("chest", Vector3(-8, 0, 0), 0.8)
 	m.sink(Vector3(0, -0.11, 0), 0.8)

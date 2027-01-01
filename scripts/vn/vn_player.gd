@@ -180,6 +180,8 @@ var _lift := false           # and it's ours to lift, not the script's
 var _timer := []             # [seconds, label] of the choice to come
 var _picks: Array = []       # the labels of the live choice's answers
 var _choice_rows: VBoxContainer
+var _skip_btn: Button
+var _skip_to := ""           # the label Skip goes to ([skip label]); "": the end of the story, "no": nowhere
 
 
 func _ready() -> void:
@@ -296,9 +298,9 @@ func _build() -> void:
 	add_child(_choices)
 	_choice_rows = _choices
 
-	var skip := UITheme.button("Skip ⏭", func(): _finish())
-	_place(skip, Vector2(1, 0), Rect2(-110, 16, 94, 36))
-	add_child(skip)
+	_skip_btn = UITheme.button("Skip ⏭", skip)
+	_place(_skip_btn, Vector2(1, 0), Rect2(-110, 16, 94, 36))
+	add_child(_skip_btn)
 
 	_motion_btn = UITheme.button("", _toggle_motion)
 	_place(_motion_btn, Vector2(1, 0), Rect2(-262, 16, 144, 36))
@@ -423,6 +425,7 @@ func play(path: String, stand_in := {}) -> void:
 					func(w): return String(stand_in.get(Voice.id_of(w), w)))))
 	_labels = story.labels
 	_i = 0
+	_skips_to("on")
 	_clear_stage()
 	_set_bg("")
 	# (A story that begins in a live place begins in the black: no empty box there
@@ -569,6 +572,8 @@ func _advance() -> void:
 					_ahead.clear()
 				else:
 					_ahead[_arg(step, 0)] = _arg(step, 1)
+			"skip":
+				_skips_to(_arg(step, 0, "on"))
 			"timer":
 				# [timer 25 label] before a choice: no answer in 25 seconds is one too.
 				_timer = [_num(step, 0, 20.0), _arg(step, 1)]
@@ -590,6 +595,31 @@ func _advance() -> void:
 				elif live.on():
 					live.told(step.type, step.args)
 	_finish()
+
+
+## Skip: to the end of the story, or to the label it has to stop at ([skip label]).
+func skip() -> void:
+	if _skip_to == "no":
+		return
+	if _skip_to == "":
+		_finish()
+		return
+	var to := _skip_to
+	_skips_to("no")
+	_hush()
+	_typing = false
+	_holo = []
+	var cast := live.names       # (a place that closes forgets who plays whom)
+	_clear_stage()
+	live.names = cast
+	_goto(to)
+	_advance()
+
+
+## "on": Skip ends the story. "no": there is no Skip for now. Else the label it goes to.
+func _skips_to(what: String) -> void:
+	_skip_to = "" if what == "on" else what
+	_skip_btn.visible = what != "no"
 
 
 func _finish() -> void:

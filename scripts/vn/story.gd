@@ -34,6 +34,9 @@ extends RefCounted
 ##   [holocall hc_army hc_navy]        a call on the command room's holotable: the story goes see-through
 ##                                     to the room, and these people stand on the table as holograms
 ##                                     (cast ids). [holocall off] ends the call.
+##   [skip name]                       from here on Skip goes to that label instead of ending the story: to a
+##                                     choice that has to be made. What comes after the label builds its place
+##                                     again. [skip no] takes the button away, [skip on] gives the usual one back.
 ##   [end]                             leave the story
 ##
 ## Motion and sound. The pictures stay still; these move the scene:

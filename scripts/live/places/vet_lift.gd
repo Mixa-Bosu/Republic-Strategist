@@ -161,6 +161,8 @@ func build(args: Array) -> void:
 			packs[i].show(true)
 	if "worn" in args:
 		_you_have_it()
+		if not packs.is_empty():
+			packs[0].show(false)
 	_mood(0.0)
 	if not RenderingServer.frame_pre_draw.is_connected(_last_look):
 		RenderingServer.frame_pre_draw.connect(_last_look)
@@ -755,7 +757,7 @@ func cue(what: String, args := []) -> bool:
 			_gas(w)
 			return true
 		"cut":
-			_start_cut(float(w[0]) if not w.is_empty() else 14.0, w.size() > 1 and w[1] == "on")
+			_start_cut(float(w[0]) if not w.is_empty() else 14.0, w.size() > 1 and w[1] == "on", float(w[2]) if w.size() > 2 else 0.0)
 			return true
 		"droids":
 			_droids(w)
@@ -1114,6 +1116,7 @@ func _land(i: int) -> void:
 
 ## [do droids land]        boots on the roof, and they know you're in here
 ## [do droids cut 120]     they start cutting: that many seconds, on the glass too
+## [do droids cut 120 60]  they have been at it for 60 of them
 ## [do droids clock off]   not on the glass any more (they go on)
 ## [do droids stop]        the torch goes out
 func _droids(w: Array) -> void:
@@ -1138,7 +1141,7 @@ func _droids(w: Array) -> void:
 			if roof == null:
 				roof = Roof.new()
 				add_child(roof)
-			roof.begin(float(w[1]) if w.size() > 1 else 120.0)
+			roof.begin(float(w[1]) if w.size() > 1 else 120.0, float(w[2]) if w.size() > 2 else 0.0)
 			_clock = true
 		"clock":
 			_clock = w.size() > 1 and w[1] == "on"
@@ -1237,7 +1240,7 @@ func _gas(w: Array) -> void:
 # ---------------------------------------------------------------- the floor
 
 ## on: he keeps at it till the story has the floor open ([do open]).
-func _start_cut(secs: float, goes_on := false) -> void:
+func _start_cut(secs: float, goes_on := false, gone := 0.0) -> void:
 	if _cut.on:
 		return
 	if _holed >= 2:
@@ -1245,7 +1248,7 @@ func _start_cut(secs: float, goes_on := false) -> void:
 		return
 	_cut.ring = _holed
 	_cut.secs = maxf(2.0, secs)
-	_cut.t = 0.0
+	_cut.t = gone
 	_cut.goes_on = goes_on
 	_cut.start = 0.5 if _holed == 0 else -0.6
 	_cut.on = true
@@ -1259,7 +1262,8 @@ func _start_cut(secs: float, goes_on := false) -> void:
 	_spark.emitting = true
 	# The first time nobody says a word: there is only this. The second time they talk over it.
 	_torch_noise = VetTorch.new("torch_below", _spark, -4.0 if _holed == 0 else -9.0, 0.0 if _holed == 0 else 4.0, _holed > 0)
-	Sfx.play_from("torch_strike", self, Kit.HOLE, 0.0, 0.04, 1.0, -4.0)
+	if gone <= 0.0:
+		Sfx.play_from("torch_strike", self, Kit.HOLE, 0.0, 0.04, 1.0, -4.0)
 	_groan = 4.5 if _holed == 0 else 12.0
 	if how.first == "stand" and how.second == "stand" and _holed == 0 and not _busy:
 		_watch_cut()

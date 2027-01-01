@@ -3,6 +3,7 @@
 # one who stays: [do chose ...] settles which is which (Veteran.chose).
 # There are two torches at work: his, under your feet, and theirs, over your
 # head. The clock on the glass is theirs.
+[skip skipped]
 [place vet_lift red]
 [view eyes only]
 [do gas on 0.55]
@@ -75,6 +76,8 @@ Second: One brings the air in. The other one takes it away. You need both.
 First: We could swap it. Turn and turn about.
 [clip second gest/thoughtful_shake]
 Second: Pull the tubes out and there's two holes in your helmet. You'd get one breath, and it'd be that.
+[label one_left]
+[skip no]
 First: Right. So it's one.
 [music last 5]
 [do offer]
@@ -99,6 +102,7 @@ Second: You did it right.
 
 [label cant]
 [do chose cant]
+[skip on]
 [jump_if v_gives first first_gives]
 [jump second_gives]
 
@@ -149,6 +153,7 @@ Second: It's good, Halves. ...It's really good.
 
 [label give1]
 [do chose first]
+[skip on]
 [jump_if v_pair halves_dumpling halves_wears]
 First: {v1_given}
 [do wear first]
@@ -158,6 +163,7 @@ First: {v1_worn}
 
 [label give2]
 [do chose second]
+[skip on]
 [jump_if v_pair halves_dumpling dumpling_wears]
 Second: {v2_given}
 [do wear second]
@@ -381,3 +387,15 @@ Droid: ...Drop your weapon.
 Droid: He is not listening.
 [wait 1]
 [end]
+
+# ---------------------------------------------- Skip: two tubes, and one of them to choose
+
+[label skipped]
+[place vet_lift red gas hole packs worn]
+[view eyes only]
+[do gas on 0.55]
+[do filter men 12 14]
+[do cut 170 on 85]
+[do droids cut 125 60]
+[fade in 0.5]
+[jump one_left]
