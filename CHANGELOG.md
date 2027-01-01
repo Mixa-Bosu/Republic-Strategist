@@ -2,6 +2,19 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.274 (Jan 1): The rooms aboard, tidied up
+**Mess hall**
+- The long bare wall has a notice board now, with what the men pin up and who washes the pots tonight and the next two days. Next to it the company's mark, in old paint.
+- The drinks machine works: one beaker of blue slush, as often as you like. Drink it there or take it with you round the ship.
+
+**Lockers**
+- The three open lockers have something in them: a helmet, a carbine, boots and a small lamp. Their doors stand wide open and they line up with the others, they stood deeper in the wall.
+
+**Medbay, reactor, hangar**
+- The screen on the medbay's wall shows a body scan with what's wrong with your wounded man on it, or "No patient". It was a garbled picture.
+- The four big ducts on the reactor go round a bend and through the walls. They ended in the air.
+- The gunship's shadow on the hangar deck is soft. It fell in hard-edged patches, and one strip of the deck was darker than the rest.
+
 ## v0.273.3 (Jan 1): A kick with both feet under him
 **Kicking a droid away**
 - The kick is a whole movement now: a step in, his left boot goes down and stays there, his weight goes over it, his right goes through, and he steps back into his stance and fires from there. He used to lunge, and his standing leg slid along the floor under him.

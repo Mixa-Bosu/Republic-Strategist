@@ -200,6 +200,7 @@ var _bunkers: Array = []           # [{"id", "uid", "rig", "spot", "t"}] the 77t
 var _bunk_key := ""
 var _roam := CrewWalk.new()        # walks them round the ship
 var _dinner: PlayerMeal            # your own meal in the mess hall
+var _drink: PlayerDrink            # and a drink out of the machine
 var _cards: PlayerCards            # and your seat at the card table there
 var _range: PlayerRange            # and you at the firing range
 var _brig: BrigDesk                # and in the brig
@@ -414,6 +415,7 @@ func _build_room() -> void:
 	add_child(_chat)
 	_chat.setup(self, _roam)
 	_dinner = PlayerMeal.new(self)
+	_drink = PlayerDrink.new(self)
 	_cards = PlayerCards.new(self)
 	_range = PlayerRange.new(self)
 	_brig = BrigDesk.new(self)
@@ -1278,6 +1280,7 @@ func _walk_process(delta: float) -> void:
 			Sfx.play("step_deck", 0.0, 0.05)
 	_glide(delta)
 	_face_talk(delta)
+	_drink.tick(delta)
 	_brig.tick(delta)
 	_works.tick(delta)
 	_hall.tick(delta)
@@ -1456,6 +1459,7 @@ func leave_cards() -> void:
 	if _cards != null:
 		_cards.clear()
 		_range.clear()
+		_drink.clear()
 		_brig.clear()
 		_hall.clear()
 		_works.clear()
@@ -2028,7 +2032,8 @@ func _show_rooms(on_foot: bool) -> void:
 			(e[0] as Node3D).visible = bool(e[1])
 	# In one of those with the door shut the bay behind it isn't drawn at all.
 	if _camera != null:
-		_camera.set_cull_mask_value(1, not (on_foot and (in_range and not gun_door or in_brig and not cell_door or in_memorial and not hall_door)))
+		for layer in [1, ShipDecks.DECK_LAYER, ShipDecks.CRAFT_LAYER]:
+			_camera.set_cull_mask_value(layer, not (on_foot and (in_range and not gun_door or in_brig and not cell_door or in_memorial and not hall_door)))
 	# (and whoever is in them)
 	if _cook != null:
 		_cook.visible = (_dressing.mess as Node3D).visible and not lift_locked() and not WorksSite.shut(_dressing, "mess")
@@ -2574,6 +2579,8 @@ func _interact() -> void:
 					_talk_to(String(b.id))
 			elif _look_at.begins_with("meal:"):
 				_dinner.use(_look_at)
+			elif _look_at == "drink:get":
+				_drink.use()
 			elif _look_at == "cards":
 				_cards.use()
 			elif _look_at.begins_with("range_"):
@@ -2717,6 +2724,7 @@ func _use_desk() -> void:
 		_brig.go_on(true)
 		return
 	if _desk_of(id) == "":
+		_drink.drink()
 		return
 	match id:
 		"vale":
@@ -2828,6 +2836,8 @@ func _walk_look() -> void:
 	var mine := _dinner.aim(o, d, best, _look_at)
 	if not mine.is_empty():
 		_look_at = mine[0]
+	elif _drink.aim(o, d, best) != "":
+		_look_at = "drink:get"
 	elif not _cards.aim(o, d, best, _look_at).is_empty():
 		_look_at = "cards"
 	else:
@@ -2999,6 +3009,8 @@ func _make_tags() -> Array:
 		var tag := _dinner.tag(_look_at)
 		if not tag.is_empty():
 			out.append(tag)
+	elif _look_at == "drink:get":
+		out.append(_drink.tag())
 	elif _look_at == "cards":
 		out.append(_cards.tag())
 	elif _look_at.begins_with("range_"):
@@ -3063,6 +3075,9 @@ func _make_tags() -> Array:
 		if _look_at.begins_with("cat:"):
 			out.append(catwalk.tag(_look_at))
 	_mark_spots(out)
+	var mine := _drink.own_tag() if _look_at == "" else {}
+	if not mine.is_empty():
+		out.append(mine)
 	return out
 
 

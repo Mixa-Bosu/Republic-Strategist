@@ -14,6 +14,7 @@ const DOOR_W := 1.8
 const DOOR_H := 2.6
 const CORE := Vector3(-5.5, 0, Z.x + 6.2)
 const RAIL_R := 3.25
+const DUCT_Y := 6.75                # how high the ducts lie
 const DESK := Vector3(-2.7, 0, Z.x + 1.8)
 const LAYER := 6
 const GLOW := Color("6fdcff")
@@ -197,30 +198,11 @@ static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 		ShipKit.pipe_run(root, String(e[0]), at, float(e[2]), Color.WHITE, float(e[3]), wall, true)
 	# ("Why's there a bandage on my coolant pipe?" Plasma put it on. It's holding.)
 	EmptyBeds.bandage(root, Vector3(X.y - 0.35, 1.86, Z.x + 4.85), Vector3(X.y - 0.35, 1.86, Z.x + 5.3), 0.122)
-	for k in 4:
-		var a := k * PI / 2.0 + PI / 4.0
-		var dir := Vector3(sin(a), 0, cos(a))
-		var duct := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.2
-		cm.bottom_radius = 0.2
-		cm.height = 5.2
-		duct.mesh = cm
-		duct.material_override = ShipKit.metal(Color("7c838a") if k % 2 == 0 else Color("7f4a34"), 0.35, 0.5)
-		duct.basis = Basis(Quaternion(Vector3.UP, dir))
-		duct.position = CORE + Vector3(0, 6.75, 0) + dir * 3.2
-		root.add_child(duct)
-		for r in [1.1, 2.6, 4.4]:
-			var collar := MeshInstance3D.new()
-			var rm := CylinderMesh.new()
-			rm.top_radius = 0.27
-			rm.bottom_radius = 0.27
-			rm.height = 0.14
-			collar.mesh = rm
-			collar.material_override = dark
-			collar.basis = duct.basis
-			collar.position = CORE + Vector3(0, 6.75, 0) + dir * float(r)
-			root.add_child(collar)
+	# Four thick ducts from the core's crown: out at a slant, round a bend and
+	# square into the walls.
+	for e in [[Vector3(1, 0, 1), Vector3.RIGHT, X.y - CORE.x], [Vector3(1, 0, -1), Vector3.FORWARD, CORE.z - Z.x],
+			[Vector3(-1, 0, -1), Vector3.LEFT, CORE.x - X.x], [Vector3(-1, 0, 1), Vector3.BACK, Z.y - CORE.z]]:
+		_duct(root, CORE + Vector3(0, DUCT_Y, 0), (e[0] as Vector3).normalized(), e[1], e[2], dark)
 	# The crown the ducts meet in, up to the roof.
 	var crown := MeshInstance3D.new()
 	var km := CylinderMesh.new()
@@ -237,6 +219,53 @@ static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, e[2]), Vector3(1.05, 0, 1.0))
 		if p != null:
 			RoomDressing._stands(info, p.transform, Vector2(EnvProps.size_of(p).x, EnvProps.size_of(p).z) * float(e[4]))
+
+
+## A duct from `from` along `dir`, then along `go` into the wall that stands
+## `far` away that way. Flanges at the joints, hangers from the roof.
+static func _duct(root: Node3D, from: Vector3, dir: Vector3, go: Vector3, far: float, dark: Material) -> void:
+	const R := 0.2
+	const BEND := 0.75
+	var corner := from + dir * 2.9 * sqrt(2.0)
+	var cut := BEND * tan(PI / 8.0)
+	var hub := corner - dir * cut + (go - dir * go.dot(dir)).normalized() * BEND
+	var pts := [from + dir * 0.5, corner - dir * cut]
+	for k in range(1, 12):
+		pts.append(hub + (corner - dir * cut - hub).slerp(corner + go * cut - hub, k / 12.0))
+	pts.append(corner + go * cut)
+	var wall := from + go * far
+	wall += (corner - wall) - go * (corner - wall).dot(go)
+	pts.append(wall + go * 0.1)
+	var pipe := MeshInstance3D.new()
+	pipe.mesh = RunMineKit.tube(pts, R, 36)
+	pipe.material_override = ShipKit.metal(Color("7c838a") if go.x != 0.0 else Color("7f4a34"), 0.35, 0.5)
+	root.add_child(pipe)
+	var parts := []
+	for e in [[from + dir * 1.5, dir], [corner - dir * (cut + 0.04), dir], [corner + go * (cut + 0.04), go]]:
+		parts.append_array(RunMineKit.flange(e[0], e[1], R))
+	# The sleeve it goes through the wall in.
+	var x := go.cross(Vector3.UP)
+	parts.append(RunMineKit.turned([[R - 0.01, -0.34], [R + 0.05, -0.34], [R + 0.07, -0.32], [R + 0.07, -0.25], [R + 0.17, -0.23], [R + 0.19, -0.21], [R + 0.19, 0.05]],
+		Transform3D(Basis(x, go, x.cross(go)), wall), 36))
+	for i in 8:
+		var a := TAU * i / 8.0 + 0.2
+		parts.append(RunMineKit.rivet(wall - go * 0.232 + (x * cos(a) + Vector3.UP * sin(a)) * (R + 0.12), -go, 0.014))
+	# A band round it and two rods up to the roof.
+	for e in [[from + dir * 2.75, dir], [(corner + go * cut).lerp(wall, 0.5), go]]:
+		var at: Vector3 = e[0]
+		var way: Vector3 = e[1]
+		var side := way.cross(Vector3.UP)
+		parts.append(RunMineKit.turned([[R - 0.005, -0.035], [R + 0.014, -0.035], [R + 0.014, 0.035], [R - 0.005, 0.035]], Transform3D(Basis(side, way, side.cross(way)), at), 36))
+		for s: float in [-1.0, 1.0]:
+			var lug := at + side * s * (R + 0.04)
+			parts.append(RunMineKit.strut(lug - side * s * 0.045, lug + side * s * 0.03, 0.055, 0.016))
+			parts.append(RunMineKit.round_bar(lug + Vector3.DOWN * 0.03, Vector3(lug.x, H, lug.z), 0.011, 8))
+			parts.append(RunMineKit.strut(Vector3(lug.x, H - 0.03, lug.z) - side * 0.05, Vector3(lug.x, H - 0.03, lug.z) + side * 0.05, 0.10, 0.03))
+	# The neck it leaves the crown by.
+	var out := dir.cross(Vector3.UP)
+	parts.append(RunMineKit.turned([[R, 0.52], [R + 0.11, 0.52], [R + 0.11, 0.80], [R + 0.09, 0.83], [R + 0.045, 0.85], [R + 0.045, 0.93], [R + 0.03, 0.95], [R, 0.95]],
+		Transform3D(Basis(out, dir, out.cross(dir)), from), 36))
+	RunMineKit.join(root, parts, dark)
 
 
 ## The engineer's desk, looking past the rail at the core.

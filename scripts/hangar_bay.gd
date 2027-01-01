@@ -653,6 +653,7 @@ static func batch(root: Node3D, from: int) -> void:
 		m.mesh = st.commit()
 		m.mesh.surface_set_material(0, h[0][3])
 		m.cast_shadow = (h[0][0] as MeshInstance3D).cast_shadow
+		m.layers = (h[0][0] as MeshInstance3D).layers
 		root.add_child(m)
 	for n: MeshInstance3D in gone:
 		n.get_parent().remove_child(n)
@@ -669,6 +670,9 @@ static func _gather(n: Node3D, at: Transform3D, heaps: Dictionary, gone: Array) 
 		return
 	var mid := at * mi.mesh.get_aabb().get_center()
 	var cell := "%d/%d/%d" % [floori((mid.z - ShipDecks.HG_FRONT) / BAY), clampi(floori((mid.x + 6.0) / 12.0), -1, 1), 0 if mid.y < 8.4 else 1]
+	if mi.layers == 1 << (ShipDecks.DECK_LAYER - 1):
+		# (the lamps of both sides reach the middle of the deck: more than eight)
+		cell = "%d/%d" % [floori((mid.z - ShipDecks.HG_FRONT) / BAY), floori(mid.x / 6.0)]
 	var all := []
 	for s in mi.mesh.get_surface_count():
 		var mat: Material = mi.material_override
@@ -686,7 +690,7 @@ static func _gather(n: Node3D, at: Transform3D, heaps: Dictionary, gone: Array) 
 			if std.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and std.albedo_texture == null:
 				paint = "lit" + str(std.albedo_color)
 		var tinted: bool = mi.mesh is ArrayMesh and ((mi.mesh as ArrayMesh).surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0
-		all.append(["%s|%s|%s|%d" % [cell, paint, tinted, mi.cast_shadow], [mi, s, at, mat]])
+		all.append(["%s|%s|%s|%d|%d" % [cell, paint, tinted, mi.cast_shadow, mi.layers], [mi, s, at, mat]])
 	for e in all:
 		if not heaps.has(e[0]):
 			heaps[e[0]] = []

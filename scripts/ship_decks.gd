@@ -138,6 +138,8 @@ const HG_FRONT := -34.0         ## the open mouth (z)
 const HG_BACK := 15.0           ## the lift wall (z)
 const HG_H := 17.0              ## the roof (the attack shuttle stands 9.8 m with her wings up)
 const LAMP_Y := HG_H - 2.8       ## the big lamps, under the girders
+const DECK_LAYER := 16           ## what the hangar's deck is drawn on, and the craft on its pad: the big lamp
+const CRAFT_LAYER := 15          ## ... over them shines on each its own way
 const HG_LIFT_X := 5.5          ## the lift sits off to the right of the back wall
 const LAAT_AT := Vector3(-1.5, 0.0, -4.5)
 const LAAT_LIFT := 0.3          ## she sits on her skids this far off the deck
@@ -192,7 +194,8 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	# The deck, and the building round it (HangarBay).
 	for k in 4:
 		var part := (depth + 2.0) / 4.0
-		RoomDressing._box(root, Vector3(HG_HALF_W * 2.0 + 0.4, 0.1, part), Vector3(0, -0.05, HG_FRONT - 2.0 + part * (k + 0.5)), fm)
+		var slab := RoomDressing._box(root, Vector3(HG_HALF_W * 2.0 + 0.4, 0.1, part), Vector3(0, -0.05, HG_FRONT - 2.0 + part * (k + 0.5)), fm)
+		slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # (4 mm under the plates: it would throw stripes on them)
 	var from := root.get_child_count()
 	HangarBay.shell(root, info)
 	HangarBay.markings(root)
@@ -212,7 +215,10 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		root.add_child(laat)
 		laat.name = "ParkedGunship"     # (the hangar scenes swap her for one with men in her: CineHangar)
 		laat.position = LAAT_AT + Vector3(0, -LAAT_LOW + LAAT_LIFT, 0)
-		_craft_shade(laat, [[Vector3(0, 0, 1.6), Vector2(3.4, 13.0), 0.55, 1.1], [Vector3(0, 0, -0.4), Vector2(2.3, 8.6), 0.55, 0.4]])
+		RoomDressing._set_layer(laat, CRAFT_LAYER)
+		_craft_shade(laat, [[Vector3(0, 0, 1.6), Vector2(3.4, 13.0), 0.55, 1.1], [Vector3(0, 0, -0.4), Vector2(2.3, 8.6), 0.55, 0.4],
+			# (the wings, 3 m up)
+			[Vector3(-4.6, 0, 3.4), Vector2(6.6, 2.4), 0.34, 1.5], [Vector3(4.6, 0, 3.4), Vector2(6.6, 2.4), 0.34, 1.5]])
 	else:
 		RoomDressing._box(root, Vector3(LAAT_BODY.x * 2.0, 3.0, LAAT_BODY.y), pc + Vector3(0, 1.8, 0), Models.mat(Color("8e938d"), 0.3, 0.6))
 	# What she stands on: two low cradles across the deck, their rubber pads
@@ -439,6 +445,7 @@ static func shuttle_of(info: Dictionary) -> Node3D:
 		AttackShuttle.wings(ship, 1.0)
 		AttackShuttle.hatch(ship, 1.0)
 		AttackShuttle.legs(ship, 1.0)
+		RoomDressing._set_layer(ship, CRAFT_LAYER)
 		shuttle_shade(ship)
 		info["shuttle"] = ship
 	return ship
@@ -686,7 +693,12 @@ static func _hangar_shell(root: Node3D, info: Dictionary) -> void:
 		HangarBay.batch(root, from)
 		return
 	var mid_z := (HG_BACK + HG_FRONT) / 2.0
+	var tiles := root.get_child_count()
 	ShipKit.deck(root, "Platform_Metal2", Vector2(-HG_HALF_W, HG_FRONT - 2.0), Vector2(HG_HALF_W, HG_BACK - 0.1), 0.004, "hangar_deck", 4.0)
+	for i in range(tiles, root.get_child_count()):
+		RoomDressing._set_layer(root.get_child(i), DECK_LAYER)
+	for n in root.find_children("PadLine*", "MeshInstance3D", false, false):
+		(n as MeshInstance3D).layers = 1 << (DECK_LAYER - 1)
 	var z := HG_BACK - 0.15
 	for e in [[-HG_HALF_W, MemorialRoom.DOOR_X - MemorialRoom.FRONT_W + 0.2], [MemorialRoom.DOOR_X + MemorialRoom.FRONT_W - 0.2, ReactorRoom.DOOR_X - ReactorRoom.DOOR_W / 2.0 - 0.2], [ReactorRoom.DOOR_X + ReactorRoom.DOOR_W / 2.0 + 0.2, HG_LIFT_X - 0.9],
 			[HG_LIFT_X + 0.9, BrigRoom.DOOR_X - BrigRoom.FRONT_W + 0.4], [BrigRoom.DOOR_X + BrigRoom.FRONT_W - 0.4, HG_HALF_W]]:
@@ -702,7 +714,14 @@ static func _hangar_shell(root: Node3D, info: Dictionary) -> void:
 		ShipKit.pipe_run(root, e[0], e[1], e[2], Color(1.5, 1.5, 1.5), e[3], Vector3(signf(e[1].x) * 0.55, 0, 0))
 	HangarBay.batch(root, from)
 	var over := LAAT_AT + Vector3(0.6, HG_H - 3.2, 1.5)
-	ShipKit.spot(root, over, LAAT_AT + Vector3(0, 0, 1.5), Color("ffe6c4"), 8.6, 40.0, 20.0, true).distance_fade_shadow = 30.0
+	# (two of it: on the deck the craft's own shadow would have an edge like a
+	# knife, so there she only has her soft shade. Nor does the deck shade itself)
+	for on_deck in [false, true]:
+		var big := ShipKit.spot(root, over, LAAT_AT + Vector3(0, 0, 1.5), Color("ffe6c4"), 8.6, 40.0, 20.0, true)
+		big.distance_fade_shadow = 30.0
+		big.light_cull_mask = 1 << (DECK_LAYER - 1) if on_deck else big.light_cull_mask & ~(1 << (DECK_LAYER - 1))
+		if on_deck:
+			big.shadow_caster_mask &= ~(1 << (CRAFT_LAYER - 1) | 1 << (DECK_LAYER - 1))
 	ShipKit.probe(root, Vector3(0, HG_H / 2.0, mid_z), Vector3(HG_HALF_W * 2.0 + 0.3, HG_H + 0.2, HG_BACK - HG_FRONT + 0.4), Color("8a9cb4"), 0.62)
 
 

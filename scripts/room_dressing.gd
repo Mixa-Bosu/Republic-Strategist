@@ -1353,7 +1353,7 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	ShipKit.prop(root, "cart", "Cart", Vector3(MED_X.x + 0.5, 0, 20.35), PI / 2.0)
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(MED_X.x + 0.5, 0, 20.35))), Vector3(0.6, 0, 1.1))
 	# The scan of whoever was on the table last, on the back wall.
-	ShipKit.prop(root, "scan", "Scan", Vector3(beds[1].x - 0.2, 1.25, MED_Z.y - f - 0.3), PI)
+	MedScan.place(root, Vector3(beds[1].x - 0.2, 1.25, MED_Z.y - f - 0.185), PI)
 	# The bacta tank in the far corner, its terminal beside it.
 	var tank_at := Vector3(MED_X.y - 0.75, 0, MED_Z.y - 0.8)
 	var tank := EnvProps.prop("lab", "Tank")
@@ -1485,12 +1485,12 @@ static func _locker_room(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	# room to the other, over the lockers.
 	for e in [[2.44, 0.052, Color("4a5357")], [2.29, 0.034, Color("5d4a3c")]]:
 		_pipe(root, Vector3(LOCK_X.x, e[0], LOCK_Z.x + 0.20), Vector3(LOCK_X.y, e[0], LOCK_Z.x + 0.20), e[1], e[2], 1.0, 0.09)
-	# Lockers: down the far wall, and along the back. [where, yaw, open?]
+	# Lockers: down the far wall, and along the back. [where, yaw, open?, how far]
 	var rows := []
 	for k in 8:
-		rows.append([Vector3(LOCK_X.y - 0.26, 0, LOCK_Z.x + 0.45 + k * 0.6), -PI / 2.0, k == 2 or k == 5])
+		rows.append([Vector3(LOCK_X.y - 0.26, 0, LOCK_Z.x + 0.45 + k * 0.6), -PI / 2.0, k == 2 or k == 5, 2.0])
 	for k in 5:
-		rows.append([Vector3(LOCK_X.y - 0.85 - k * 0.6, 0, LOCK_Z.y - 0.26), PI, k == 3])
+		rows.append([Vector3(LOCK_X.y - 0.85 - k * 0.6, 0, LOCK_Z.y - 0.26), PI, k == 3, 0.75])
 	var open_ones := []
 	for r in rows:
 		var at: Vector3 = r[0]
@@ -1501,16 +1501,12 @@ static func _locker_room(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 		root.add_child(lk)
 		# Local: the door faces +z.
 		_box(lk, Vector3(0.58, 0.06, 0.52), Vector3(0, 2.08, -0.02), trim)
-		ShipKit.prop(lk, "locker", "LockerOpen" if r[2] else "LockerShut", Vector3.ZERO)
 		if r[2]:
-			# Open: a carbine on its hook inside.
-			var gun := weapon("dc15s")
-			if gun:
-				gun.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
-				var gb := Models.bounds(gun, Transform3D.IDENTITY)
-				gun.position = Vector3(0.05, 1.05, -0.05) - gb.get_center()
-				lk.add_child(gun)
+			LockerKit.opened(lk, r[3])
+			LockerKit.fill(lk, open_ones.size())
 			open_ones.append(_xf(pivot, lk.transform))
+		else:
+			ShipKit.prop(lk, "locker", "LockerShut", Vector3.ZERO)
 		_solid(info, _xf(pivot, lk.transform), Vector3(0.58, 0, 0.52))
 	for e in [[Vector3(LOCK_X.y - 0.26, 0, LOCK_Z.x + 2.55), Vector2(0.52, 4.8)], [Vector3(LOCK_X.y - 2.05, 0, LOCK_Z.y - 0.26), Vector2(3.0, 0.52)]]:
 		_stands(info, _xf(pivot, Transform3D(Basis.IDENTITY, e[0])), e[1], 0.85)

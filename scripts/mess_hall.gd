@@ -136,11 +136,17 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 					_meal(root, Vector3(at.x + side * PLACE, TABLE_Y, z), -side * PI / 2.0, 0.15 + 0.1 * (k + t % 2))
 	# --- the drinks machine at the back, stores by the door
 	var vend := Vector3(X.y - 0.75, 0.012, Z.y - 1.15)
-	flap(ShipKit.prop(root, "vending", "Vending", vend, -PI / 2.0, Color(1.25, 1.25, 1.25)))
+	info.mess_vend = ShipKit.prop(root, "vending", "Vending", vend, -PI / 2.0, Color(1.25, 1.25, 1.25))
+	flap(info.mess_vend)
 	RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, vend)), Vector3(1.2, 0, 1.2), 0.85)
 	for e in [["crate", "Crate", CRATE, 0.05, 0.7], ["case", "Case", CRATE + Vector3(-0.01, 0.70, 0.0), 0.24, 0.52]]:
 		ShipKit.prop(shell, e[0], e[1], e[2], e[3], Color.WHITE, e[4])
 	RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, CRATE)), Vector3(0.88, 0, 0.88), 0.7)
+
+	# --- the long wall: the notice board and the company's mark, the broom between
+	# them
+	NoticeBoard.place(root, Vector3(X.x, 1.74, 11.35), PI / 2.0)
+	NoticeBoard.mark(root, Vector3(X.x, 1.85, 14.75), PI / 2.0)
 
 	# --- light: a warm panel over each table, the window's cool, the machine's
 	for t in TABLES.size():
@@ -551,8 +557,13 @@ static func flap(machine: Node3D) -> void:
 	for s in [-1.0, 1.0]:
 		RoomDressing._box(machine, Vector3(0.006, 0.174, 0.062), Vector3(0.418 + s * 0.1155, 0.491, 0.569), plate)
 		RoomDressing._box(machine, Vector3(0.236, 0.006, 0.062), Vector3(0.418, 0.491 + s * 0.0845, 0.569), plate)
-	RoomDressing._box(machine, Vector3(0.225, 0.163, 0.006), Vector3(0.418, 0.491, 0.572), plate)
-	RoomDressing._box(machine, Vector3(0.12, 0.014, 0.012), Vector3(0.418, 0.430, 0.580), ShipKit.metal(Color("8b939b"), 0.4, 0.4, "satin"))
+	RoomDressing._box(machine, Vector3(0.225, 0.163, 0.002), Vector3(0.418, 0.491, 0.5405), Models.mat(Color("07090c"), 0.0, 1.0))
+	var leaf := Node3D.new()
+	leaf.name = "Flap"
+	leaf.position = Vector3(0.418, 0.5725, 0.572)        # (it hangs from its upper edge)
+	machine.add_child(leaf)
+	RoomDressing._box(leaf, Vector3(0.225, 0.163, 0.006), Vector3(0, -0.0815, 0), plate)
+	RoomDressing._box(leaf, Vector3(0.12, 0.014, 0.012), Vector3(0, -0.1425, 0.008), ShipKit.metal(Color("8b939b"), 0.4, 0.4, "satin"))
 
 
 ## One sheet over the pieces the counter's top is laid with, but for its `holes`.
