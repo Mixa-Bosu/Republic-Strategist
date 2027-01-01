@@ -2931,6 +2931,7 @@ func finish_talk(talk_id: String) -> void:
 			if (Talks.PLOT[id] as Array).any(func(c): return c.id == talk_id):
 				(story.get_or_add("told_at", {}) as Dictionary)[id] = turn
 		Emberwake.told(talk_id)
+	Casual.finished(talk_id)
 	queue_save()
 
 

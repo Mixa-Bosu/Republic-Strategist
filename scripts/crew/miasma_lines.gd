@@ -6,7 +6,7 @@ extends RefCounted
 ## GoLines.
 ##
 ##   hello         a word as you pass; hello_hurt in bed, hello_sad after a death
-##   talk          a few boxes if you stop
+##   talk          a few boxes if you have a casual chat with him (Casual)
 ##   ask           what you may ask him: [question, his boxes, gate]
 ##   hurt          instead of talk while he's in the medbay
 ##   won, lost     with talk, if he was in the last fight ({place} = where)
@@ -51,6 +51,15 @@ const MEN := {
 			{"after": "alive:halves alive:dumpling", "say": ["I don't often see Halves without Dumpling. I wanted to know who taught them that.", "Halves said, \"Nobody, sir. He's got the food.\""]},
 			{"after": "lift", "say": ["Commander Minks showed me his book, sir. The line for the man I carried out to you.", "He asked if I'd anything to add.", "I said he was no weight. He wrote it down."]},
 			{"after": "lift", "say": ["I told you to get them home. Out there, by your ship. That wasn't my order to give.", "You didn't ask me one question. You just went and did it.", "I'd have liked one."]},
+			["I asked for a map of this ship, sir. Vale gave me two. They don't agree.", "I've got two men walking each one."],
+			["Somebody knocked last night and asked if I was asleep, sir. I said, who wants to know?", "He said never mind. I was up till four."],
+			["They tell me the stores are out of bounds after lights out, sir. I asked what's in there after lights out.", "Nobody knew. I've been given permission to look."],
+			["Captain Uro wants a signature for every blanket, sir. I asked him what happens if one goes missing.", "He'd never thought about it. We were there an hour."],
+			["I don't play cards, sir. I sat down once and asked about the rules.", "They'd all gone to bed by the time I'd finished."],
+			["A general told me once that there's no such thing as a stupid question, sir. That was about nine.", "He'd taken it back by noon."],
+			["I send mine to the washroom in twos, sir. They used to grumble.", "Now they book."],
+			["I got a one-word order once, sir. \"Proceed.\" I sent back, \"Where?\" It went on like that all morning.", "They'd had the wrong man. They only wanted somebody to move a speeder."],
+			["I've read the sign by the airlock, sir. \"Do not open.\" It doesn't say why.", "I've had a word with Captain Uro. It says why now."],
 		],
 		"ask": [
 			["\"What happened to Miasma?\"", ["We were sent up a valley, sir. The order said the air was clear. I asked who'd checked.", "They told me to get on with it.", "Eighty of us went up. Forty came down.", "I'd only asked the once."]],
@@ -112,6 +121,13 @@ const MEN := {
 			["When the alarm goes you walk out, sir. You try getting twelve men to walk.", "So I go in front and I sing. On the open channel. I'm terrible.", "They're right behind me the whole way, telling me to stop."],
 			["I put a new filter in before every drop, sir. Even if the old one's only done a day.", "It's not right, leaving it all to the triangle."],
 			{"after": "lift aboard:creed", "say": ["I put you in my report, sir. The crystal fields. \"Knocked on his head, once.\"", "The Lieutenant's crossed out \"once\". He's put \"so far\"."]},
+			["I got my right boot on first this morning, sir. So I took it off, went back to bed and got up again.", "Lovely morning, second time round."],
+			["I spilled the salt last night, so I threw a bit over my shoulder. It got Lieutenant Rook.", "He never moved, sir. He's ever so lucky, that man. He won't be told."],
+			["There was a credit on the floor, sir, right way up. You leave those. Somebody's going to need it.", "Moth's had it."],
+			["Third bunk from the door, bottom one. That's the lucky one, sir. There was a man in it.", "I explained it to him. He went and got his blanket."],
+			["You never count them getting into the gunship, sir. You count them getting out.", "Your Commander does both. I've got to follow him round knocking on things."],
+			["I've never lost a toss, sir. Go on. Call it.", "*He flips a credit, looks at it, and puts it straight back in his pocket.", "Best of three."],
+			["A mirror went in the washroom, sir. I was only stood near it.", "I've got all the bits, though. It isn't broken if you've got all the bits."],
 		],
 		"ask": [
 			["\"Why do you knock on helmets?\"", ["Luck, sir. Top of the head, nice and loud. Everybody gets one.", "You get an ear for it. If the seal's on right it goes tock. I had a bloke once who went tonk.", "I said that's a shocking bad sign, that is. You'd better take it off and start again.", "He did, too. Very superstitious, that one."]],
@@ -173,6 +189,14 @@ const MEN := {
 			["We did a village where everyone had a headache. It was the well. Gorgeous stuff. Violet.", "They still write to me. It's all about their children.", "Nobody ever mentions the well."],
 			{"after": "lift", "say": ["That dust I scraped off you, sir. In the crystal fields. I was so pleased with it.", "Then the Lieutenant came across with your man, and I'd still got the lid in my hand.", "...I'm sorry, sir."]},
 			{"after": "lift", "say": ["That old lady with the sore throat, sir. On the top floor. She's much better!", "She gave me a jar of pickles. I put it on the shelf with the rest.", "Then Hex fancied a pickle."]},
+			["I licked the wall by the air pump, sir. It's fine! It's only metal.", "I'd keep off the one by the stores."],
+			["Your shower drain's got a skin on it, sir. I've asked everybody to wash a bit less, just till it's settled in.", "Captain Uro took it very hard."],
+			["I've got a new one, sir! He came off the bottom of Private Halves's mug. He's got little legs!", "...I think they're legs."],
+			["One of the jars went off in the night, sir. Only a pop. The whole corridor was out in forty seconds, in their socks.", "I was so proud of him."],
+			["There are two kinds of rust, sir. Most people only ever get to see the one."],
+			["I've been feeding the fuzzy one on ration bars. He likes the green, and he likes the brown.", "He won't go near the grey one, sir. None of them will. I've started to wonder about the grey one."],
+			["Private Vale wanted to know what's in the jars, for his list. So I told him. He put his pen down, sir.", "He's written \"misc\"."],
+			["I sneezed near the blue one this morning, sir, and it went pink! I've been trying to do it again all day.", "I've had pepper. I've looked at the lamp. Hex has been tickling me."],
 		],
 		"ask": [
 			["\"Why's it called Doris?\"", ["It isn't, sir. I'm not to name them. The label said DO NOT RISK IT, and I got caf on it.", "When it dried you could only read DO, and RIS.", "So nobody named it, sir. It's just what was left.", "...Maureen was me."]],
@@ -236,6 +260,13 @@ const MEN := {
 			["A man asked me how his brother died. The others had all told him it was quick.", "I told him how long it took. I'd had hold of his hand, so I knew."],
 			{"after": "lift", "say": ["Your cook holds a ladle like a rifle.", "I'm used to seeing it the other way round."]},
 			{"after": "lift", "say": ["I told your man in the fields he was holding his rifle wrong, sir. He was.", "He'd just walked out of all that gas, and he still had hold of it.", "I left that part out."]},
+			["One of yours asked me if the stew's safe, sir. I said yes.", "He asked me if it's good. I said it's safe."],
+			["Corporal Starrs told them he'd lost that hand on purpose. I'd seen his cards, sir. I said so.", "I'm not asked to play now."],
+			["Corporal Finch asked me what's the worst thing that ever happened to me. So I told him.", "It took an hour, sir. He gave me his ration bar."],
+			["I don't like it when they say \"probably\" on the radio, sir."],
+			["There was a sign in your corridor that said \"wet floor\", sir. It'd been dry for three days.", "I've taken it down. It wasn't true."],
+			["Lieutenant Looker asked me how he looked, sir. I said tired.", "He's been in the washroom since."],
+			["You sign your orders very neatly, sir. I've had some where the man's hand was shaking.", "I kept one of those."],
 		],
 		"ask": [
 			["\"Who named you Acrid?\"", ["On Kamino they put ten of us in a room with the training gas. Masks on. You're not to lift it.", "After, the trainer asked who'd lifted his. Nobody had. I said I had, and it was acrid.", "The other nine were all coughing, sir."]],
@@ -297,6 +328,15 @@ const MEN := {
 			["A lady taught me to knit. We couldn't let her home till the air cleared.", "She said if I was only going to stand there, I could hold the wool.", "It took nine hours. That's how long the scarf is."],
 			{"after": "lift", "say": ["Two seats, two breathers. That's how they pack a cockpit, sir.", "I've had a walk round your hangar. There's three in all of them now.", "They were going spare."]},
 			{"after": "lift", "say": ["How's your head, sir? I heard about Hex.", "Here. Bit of felt. It goes in the top of your helmet. Half your company's got one.", "He says people are taking it much better lately."]},
+			["I've made you a bed warmer, sir. It's a canteen in a sock. I've done nine of them.", "Lieutenant Rook sent his back. Then he sent somebody to get it."],
+			["I've started wearing tomorrow's socks over today's, sir.", "It's warmer, and I'm always a day ahead."],
+			["I picked up forty-one washers in your hangar, sir. Bell says they're off the gunship.", "So I've put them back where I found them. That was the floor, mostly."],
+			["I went in a shop once, sir. A real one. Nobody'd told me you have to pick something.", "I came out with a candle. I've still got it. It smells of soap."],
+			["Captain Uro's a bootlace short, sir, and I've got a bootlace.", "I'm not saying it's his. I'm saying he can have it."],
+			["I had two pairs of gloves on this morning, sir, one over the other, and I went to salute.", "I got Hex in the eye. He says that was lucky."],
+			["You have this, sir. I don't know what it is.", "It came out the back of something that's still going."],
+			["I've got a pocket for string, sir, and a pocket for bits of string. They're not the same thing.", "I've tried to explain it to Acrid."],
+			["I slept in a laundry on Coruscant once, sir. Three nights. They thought I was a pile.", "I've never been so happy. Somebody folded me."],
 		],
 		"ask": [
 			["\"Are you ever warm?\"", ["Not since a leak we had, sir. My hood had a bad seal. I only got a breath or two.", "Three days on my back. I got up cold and I've stayed cold.", "Cider's had a look. He says I'm as warm as anybody. Here, feel my hand.", "...You're freezing, sir. How long have you been like that?"]],
@@ -349,6 +389,19 @@ const MEN := {
 			["Somebody left his helmet by my paints last night, sir. No name on it.", "There's only one man aboard who dents them on that side. It was back on his bunk by breakfast."],
 			["Would anybody mind if I touched up the numbers in the hangar, sir? Only the four. It's been bothering me.", "...I've already done the four."],
 			["Litmus wanted to know what's in the green, sir.", "I told him. He went very quiet, and then he asked if he could have the tin."],
+			["Somebody wanted a rancor on his shoulder, sir. A really fierce one. I did my best.", "It came out smiling. He's asked me not to touch it."],
+			["I've got eleven whites, sir. They all look the same to everybody else.", "I've stopped bringing it up."],
+			["I asked Lieutenant Rook if he'd like anything on his plate, sir. He said no.", "Then he said, \"How small?\""],
+			["I drew your cook, sir. He asked me if that's what he looks like, and he's put it up by the pot.", "I gave him a hat. I hope that was all right."],
+			["There's a bit of blue in the grey up by your lift, sir. It's only there. I don't think anybody meant it.", "I go round that way on purpose."],
+			["I had paint on my nose all day yesterday, sir. I must've talked to thirty people. One of them told me.", "It was Acrid."],
+			["I touch up the corridor when I can't sleep, sir. Only the scuffs.", "Captain Uro thinks the men have started picking their feet up. I've not liked to say."],
+			["There was a little girl who wanted her front door doing, sir. We were only there to clear the street. She wanted it yellow.", "We only carry green. She had a think, and she said green would do."],
+			["I make my own brushes, sir. You want something with a bit of spring in it.", "Corporal Finch let me have some off the back. It does a very good cloud."],
+			["One of them asked me to paint over a name on his plate, sir. So I did.", "I didn't rub it down first. You can still find it with your thumb."],
+			["I don't sign them, sir. It isn't my armour.", "There's one tooth on our gunship that's a little bit like an F."],
+			["I did thin stripes for a man who wanted to look taller, sir.", "He's been ducking through doors ever since."],
+			["I asked your cook if I could give him a hand, sir. He gave me the small spoon.", "I think that means something."],
 		],
 		"ask": [
 			["\"Did you paint that gunship?\"", ["Every bit, sir. The teeth, the bird, all of it.", "The Lieutenant said green would do. He never said how much.", "I go and say goodnight to her. Don't tell Acrid."]],

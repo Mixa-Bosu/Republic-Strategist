@@ -2,6 +2,21 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.273 (Jan 1): Casual chat
+**Casual chat**
+- Everybody you can talk to has a new first answer, "Casual chat": he tells you something at random. "Tell me another." brings the next one.
+- The 18 crew members with a name have 25 to 31 chats each, 500 in all. Your hired men draw from 40 to 75, depending on how long they've been with you and which class they have, and the six of the 83rd have 21 to 23 each.
+- Nobody repeats himself: a chat only comes back once he has told you everything he has, and then the newest third waits a little longer. Hired men share one list, so two of them don't tell you the same thing either. It's kept in your save.
+- Some chats turn up as the story goes on, and those often go first. While the ship mourns somebody, it's him they talk about.
+
+**Friendship**
+- The first casual chat with one of the crew brings +1, then again after 3 turns. The answer has a green "+1" on it while it counts. You can go on chatting as long as you like, it just doesn't count.
+- The same kind answer counts once a turn, and an answer inside a story counts once, even if you leave in the middle and start over. Both used to count every time.
+- Battles, dinner, cards and first questions bring what they did.
+
+**Openers**
+- What a man says as you stop him is shorter now, there are more of them, and he doesn't use the same one twice in a row. The long ones are casual chats now.
+
 ## v0.272.2 (Jan 1): Flying home
 **Ships on the holotable**
 - Click a ship, then Anaxes, and it flies there. Any ship circling Anaxes used to catch the click, so the world was only highlighted. With a ship selected, a click on a world is now an order to go there; another ship beside it can be picked from the list on the left, or zoomed in.

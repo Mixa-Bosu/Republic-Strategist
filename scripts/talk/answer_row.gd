@@ -5,8 +5,11 @@ extends Button
 
 const FONT := 16
 
+const TAG_COL := Color("6fd07a")
+
 var need := 0.0      ## this wide, nothing you say is cut off
 var _words: Label
+var _row: HBoxContainer
 
 
 ## n = the key that picks it (0 = none); no = why it can't be picked, "" = it can.
@@ -21,6 +24,7 @@ static func make(n: int, words: String, cost := "", no := "", icon := "") -> Ans
 	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
+	b._row = row
 	if n > 0:
 		var cap := UITheme.key_cap(str(n), Color("d8f3ff"), 14)
 		cap.custom_minimum_size.x = 22
@@ -47,6 +51,15 @@ static func make(n: int, words: String, cost := "", no := "", icon := "") -> Ans
 		b.modulate = Color(1, 1, 1, 0.6)
 	b.mark(false)
 	return b
+
+
+## What it brings you, in green at the far end ("+1").
+func tag(words: String) -> void:
+	var l := UITheme.label(words, 14, TAG_COL)
+	l.add_theme_font_override("font", UITheme.font(700))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_row.add_child(l)
+	need += l.get_combined_minimum_size().x + _row.get_theme_constant("separation")
 
 
 ## Amber: Enter takes this one.

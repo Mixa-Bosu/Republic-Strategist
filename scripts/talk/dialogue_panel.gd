@@ -40,6 +40,7 @@ var _sub: Label
 var _rel_bar: TextureProgressBar
 var _text: RichTextLabel
 var _list: GridContainer
+var _hello := {}             # id -> his last word as you stopped him
 var _gain: Label
 var _gain_t := 0.0
 var _veil: ColorRect         # over the map or another screen: what's behind steps back
@@ -137,7 +138,7 @@ var _trooper := {}   # a plain clone of yours is talking (say_trooper)
 func open(char_id: String, where := "") -> void:
 	if Aboard.is_man(char_id):
 		if not Aboard.trooper(char_id).is_empty():
-			say_trooper(Aboard.trooper(char_id), MenLines.talk(char_id), where, MenLines.asks(char_id))
+			say_trooper(Aboard.trooper(char_id), MenLines.opener(char_id), where, MenLines.asks(char_id))
 		return
 	_gain.text = ""
 	_gain_t = 0.0
@@ -271,7 +272,7 @@ func say_trooper(t: Dictionary, lines: Array, where := "", asks := []) -> void:
 	_rel_bar.visible = false
 	var trade := String(Cast.info(Aboard.id_of(t)).get("role", "Trooper"))
 	_sub.text = "%s  ·  %s" % [trade, where] if where != "" else trade
-	var opts := []
+	var opts := [] if MenLines.grim(Aboard.id_of(t)) else [Casual.option()]
 	for i in asks.size():
 		opts.append([asks[i][0], "ask%d" % i, 0])
 	opts.append(["\"Carry on.\"", "", 0])
@@ -304,17 +305,25 @@ func _with_tour(talk: Dictionary, id: String) -> Dictionary:
 func _work_talk(where: String) -> Dictionary:
 	var lines: Array = SoFar.open(Talks.WORK[_id])
 	var asks: Array = Talks.WORK_ASK.get(_id, [])
-	var opts := []
+	var opts := [Casual.option()]
 	for i in asks.size():
 		opts.append([asks[i][0], "w%d" % i, 0])
 	opts.append_array(ShipLesson.ask(_id))
 	opts.append_array(BedLesson.ask(_id))
 	opts.append(["\"Carry on.\"", "", 0])
-	var nodes := {"start": {"say": [lines[randi() % lines.size()]], "opts": opts}}
+	var nodes := {"start": {"say": [_not_again(lines)], "opts": opts}}
 	for i in asks.size():
 		nodes["w%d" % i] = {"say": asks[i][1], "opts": [["\"Something else...\"", "start", 0], ["\"Thanks.\"", "", 0]],
 			"ask": "%s_%s_%d" % [_id, where, i]}
 	return {"id": "chat", "title": "In the %s" % where.capitalize(), "nodes": nodes}
+
+
+## One of these, and not the one he said the last time you stopped him.
+func _not_again(lines: Array) -> Variant:
+	var others := lines.filter(func(l): return str(l) != _hello.get(_id, ""))
+	var it: Variant = (others if not others.is_empty() else lines).pick_random()
+	_hello[_id] = str(it)
+	return it
 
 
 func _small_talk() -> Dictionary:
@@ -332,7 +341,7 @@ func _small_talk() -> Dictionary:
 	elif _id == "stew":
 		chat = SoFar.open(Talks.STEW_CHAT).filter(func(c): return _all_there(c))
 		asks = Talks.STEW_ASK.map(_near_only)
-	var opts := []
+	var opts := [Casual.option()]
 	var i := 0
 	for q in asks:
 		if Talks.ask_open(q):
@@ -346,7 +355,7 @@ func _small_talk() -> Dictionary:
 	opts.append_array(ShipLesson.ask(_id))
 	opts.append_array(BedLesson.ask(_id))
 	opts.append(["\"That's all.\"", "", 0])
-	var pick: Variant = chat[randi() % chat.size()]
+	var pick: Variant = _not_again(chat)
 	var said: Array = pick if pick is Array else [pick]   # one line, or an exchange
 	var first := String(said[0])
 	if reactor and not bool(Game.flags.get("plasma_reactor", false)):
@@ -446,6 +455,9 @@ func _go(node: String) -> void:
 		if not Game.story.asked.has(n.ask):
 			Game.story.asked[n.ask] = true
 			_gain_rel(1)
+	elif n.has("casual") and _trooper.is_empty() and Casual.pays(_id):
+		Casual.paid(_id)
+		_gain_rel(1)
 	_lines = n.get("say", [])
 	_line_i = 0
 	_show_line()
@@ -512,6 +524,17 @@ func _show_line() -> void:
 	_build_opts()
 
 
+## Somebody tells you something at random (Casual), and there is more where that
+## came from.
+func _chat() -> Dictionary:
+	var man := not _trooper.is_empty()
+	var said := Casual.say_man(Aboard.id_of(_trooper)) if man else Casual.say(_id, _all_there)
+	var opts := [["\"Tell me another.\"", "!casual>casual", 0], ["\"Something else...\"", "more" if man else "start", 0], ["\"Carry on.\"", "", 0]]
+	if man and _talk.nodes.more.opts.size() <= 2:
+		opts.remove_at(1)      # (there is nothing else to ask him)
+	return {"say": said, "casual": true, "opts": opts}
+
+
 func _build_opts() -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
@@ -523,6 +546,8 @@ func _build_opts() -> void:
 		var on: bool = words.begins_with("▸ ")      # (not an answer: on to his next line, or out)
 		var b := AnswerRow.make(0 if on else i + 1, words.trim_prefix("▸ "), "", "", "right" if on else "")
 		b.custom_minimum_size.y = ROW
+		if String(o[1]) == Casual.option()[1] and _trooper.is_empty() and Casual.pays(_id):
+			b.tag(Casual.TAG)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.mouse_entered.connect(func():
 			_pick = i
@@ -553,7 +578,7 @@ func _choose(i: int) -> void:
 		_line_i += 1
 		_show_line()
 		return
-	if int(o[2]) != 0:
+	if int(o[2]) != 0 and Casual.counts(_id, _talk, _node, String(o[0])):
 		_gain_rel(int(o[2]))
 	var next := String(o[1])
 	if next.begins_with("!"):
@@ -564,6 +589,8 @@ func _choose(i: int) -> void:
 		if what == "talk":
 			open(_id)
 			return
+		if what == "casual":
+			_talk.nodes["casual"] = _chat()
 		if what.begins_with("book_"):
 			Handbooks.take(what.trim_prefix("book_"))
 			book_taken.emit(what.trim_prefix("book_"))

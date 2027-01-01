@@ -289,7 +289,7 @@ static func _friend_waits(id: String, need: int) -> String:
 
 ## What makes friendship grow, in a line.
 static func friendly() -> String:
-	return "Goes up with: kind answers, won battles%s" % (", dinner and cards" if Works.open("mess") else "")
+	return "Goes up with: kind answers, casual chat, won battles%s" % (", dinner and cards" if Works.open("mess") else "")
 
 
 ## How many of his questions you haven't asked yet (each is +1 the first time).

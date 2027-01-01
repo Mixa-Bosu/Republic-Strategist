@@ -53,7 +53,7 @@ The **comlink** shows where everybody is standing right now. Click a face and yo
 
 <img src="img/screens/comlink.jpg" alt="The comlink: the ship's decks as a blue hologram, with everybody's face where he stands" width="800">
 
-The crew live here too. They walk about, work, eat, sleep and talk to each other. Get close enough and you can listen, or press E and join in. **Crew records** keep track of everybody who has a story: what's done, what's next and how to get it going. Their first card, **Stories**, is the story log: every open story on one page with its next step, such as "In 5 turns", "Friendship: 12/20" or "Reach Mygeeto". A personal story takes a friendship of 20, Soi's mission 30. Friendship goes up with kind answers, dinner in the mess and cards, and by 1 with everybody aboard when you win a battle (once a turn).
+The crew live here too. They walk about, work, eat, sleep and talk to each other. Get close enough and you can listen, or press E and join in. **Crew records** keep track of everybody who has a story: what's done, what's next and how to get it going. Their first card, **Stories**, is the story log: every open story on one page with its next step, such as "In 5 turns", "Friendship: 12/20" or "Reach Mygeeto". A personal story takes a friendship of 20, Soi's mission 30. Friendship goes up with kind answers, dinner in the mess and cards, by 1 for a casual chat (once every three turns with each man), and by 1 with everybody aboard when you win a battle (once a turn).
 
 <img src="img/screens/story_log.jpg" alt="The story log: the main story on top, Minks ready to talk, then who comes next and how far off they are" width="800">
 
