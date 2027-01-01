@@ -695,7 +695,7 @@ const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "spac
 const CATCHUP_MAX := 6
 const MANY := {
 	"hunker_auto": "I made {n} calls for you in the space battles while you were away, sir. Safe ones. They're all in the log.",
-	"prize_adrift": "{n} crippled ships were left adrift while you were away, sir. Check the Prizes button for any still waiting.",
+	"prize_adrift": "{n} disabled ships were left adrift while you were away, sir. Check the Prizes button for any still waiting.",
 	"prize_stripped": "The salvage crews stripped {n} drifting ships while you were away, sir. It's in the log.",
 	"delivered": "{n} new clones came in through the docks while you were away, sir. All logged.",
 	"arrived": "{n} of our ships reached their destinations while you were away, sir.",

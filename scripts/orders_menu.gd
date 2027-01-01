@@ -1,16 +1,16 @@
 class_name OrdersMenu
 extends Control
 ## The orders menu: click a ship waiting at the edge of a hostile world and
-## this opens in the middle of the screen. Pass through, Scout, Siege or Wait:
-## the ship doesn't move on until you pick one. Wait (or Esc) just lets go of
-## the ship, and Cmdr. Minks radios to confirm.
+## this opens in the middle of the screen. Pass through (or Return to Anaxes, at
+## the end of its route), Scout, Siege or Wait: the ship doesn't move on until you
+## pick one. After Wait (or Esc) it stays selected, and Cmdr. Minks radios to confirm.
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 
 signal chosen(a: Dictionary, order: String)
 
 const ORDERS := ["pass", "scout", "siege", "wait"]
-const NAMES := {"pass": "Pass through", "scout": "Scout", "siege": "Siege", "wait": "Wait", "relief": "Relieve"}
+const NAMES := {"pass": "Pass through", "home": "Return to Anaxes", "scout": "Scout", "siege": "Siege", "wait": "Wait", "relief": "Relieve"}
 
 
 ## The orders on offer for this ship: a regiment that called for help adds
@@ -18,6 +18,8 @@ const NAMES := {"pass": "Pass through", "scout": "Scout", "siege": "Siege", "wai
 ## (contacts.gd), and Corporal Soi LAND on Umbara (soi.gd).
 static func orders_for(a: Dictionary) -> Array:
 	var out: Array = ORDERS.duplicate()
+	if a.get("pending_path", []).is_empty() and not Game.way_home(a).is_empty():
+		out[0] = "home"
 	if Beside.here(a) != "" or Contacts.here(a) != "" or Soi.here(a):
 		out.insert(3, "relief")
 	return out
@@ -60,7 +62,7 @@ static func why_not(a: Dictionary, order: String) -> String:
 	match order:
 		"pass":
 			if a.get("pending_path", []).is_empty():
-				return "End of the route. Wait, then click a world to continue."
+				return "End of the route. Wait, then click a world."
 		"relief":
 			return Beside.problem(a) if Beside.here(a) != "" else Contacts.problem(a)
 		"scout":
@@ -80,6 +82,9 @@ static func blurb(a: Dictionary, order: String) -> String:
 			var onward: Array = a.get("pending_path", [])
 			var to := String(Game.planets[onward[-1]].name) if not onward.is_empty() else "your next world"
 			return "Continue to %s. Slow in hostile space. Risk: customs search." % to
+		"home":
+			var way: Dictionary = Game.way_home(a)
+			return "Fly back. ETA: %s. Hostile worlds on the way: %s." % [GS.turns_text(float(way.turns) * GS.TICK_SECONDS), "none" if way.hostile == 0 else str(way.hostile)]
 		"scout":
 			return "Scout %s. Intel grows each turn. Risk: detection, also growing." % pname
 		"siege":

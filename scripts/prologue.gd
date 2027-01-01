@@ -19,7 +19,7 @@ extends RefCounted
 ## Halves and Pte Dumpling join; a squad of your own clones in a tracker
 ## campaign; the shuttle leaves) -> step "skies": Sgt Hunker takes the
 ## Mixoo-1 up to meet the Venator Steadfast and they take back the sky (the
-## space tutorial, his tips on screen) -> "board" the crippled frigate ->
+## space tutorial, his tips on screen) -> "board" the disabled frigate ->
 ## story/chip/noticed.txt: a retaliation fleet gathers at the nearest
 ## Separatist world -> step "dig_in": RETALIATE_TURNS turns to build in
 ## Anaxes' orbit and look at its defence plan -> step "defend": the defence
@@ -733,7 +733,7 @@ static func _goals() -> Array:
 
 	if st == "board":
 		if not Game.derelicts(HOME).is_empty():
-			out.append({"text": "Board the crippled frigate", "done": false, "act": "prizes"})
+			out.append({"text": "Board the disabled frigate", "done": false, "act": "prizes"})
 		if _platform_goal():
 			out.append({"text": "Destroy the gun platform", "done": false, "act": "platform"})
 	return out

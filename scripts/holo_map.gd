@@ -10,6 +10,7 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 const RADIUS := 1.25                      # metres from centre to the Outer Rim edge
 const SCALE := RADIUS / 900.0             # metres per map unit
 const MINI_HEIGHT := 0.045
+const PLANET_REACH := 22.0             # pixels round a world that still count as a click on it
 const SHIP_LENGTH := {"venator": 0.075, "mixoo": 0.028, "frigate": 0.03, "shuttle": 0.02, "dropship": 0.03, "command": 0.085, "droid": 0.04, "transport": 0.03}
 const SHIP_ORBIT := {"venator": 0.05, "mixoo": 0.035, "transport": 0.04, "frigate": 0.04, "shuttle": 0.03, "dropship": 0.035, "command": 0.055}
 const SHIP_MODELS := {
@@ -709,7 +710,7 @@ func _process(delta: float) -> void:
 
 func planet_at(cam: Camera3D, screen: Vector2) -> String:
 	var best := ""
-	var best_d := 22.0
+	var best_d := PLANET_REACH
 	for pid in _planet_nodes:
 		var wp: Vector3 = _planet_nodes[pid].global_position
 		if cam.is_position_behind(wp):
@@ -721,20 +722,31 @@ func planet_at(cam: Camera3D, screen: Vector2) -> String:
 	return best
 
 
+## Is the mouse on this ship rather than on the world beside it? Nearer to the
+## ship, and the two far enough apart on the screen to aim at one of them.
+## nearer_only = however close they are.
+func ship_apart(cam: Camera3D, screen: Vector2, pid: String, id: int, nearer_only := false) -> bool:
+	var world := cam.unproject_position(_planet_nodes[pid].global_position)
+	var ship := cam.unproject_position(_spot(id))
+	return ship.distance_to(screen) < world.distance_to(screen) and (nearer_only or ship.distance_to(world) > PLANET_REACH)
+
+
+## Where a ship or a holo-trooper is to be clicked.
+func _spot(id: int) -> Vector3:
+	if _ship_nodes.has(id):
+		return _ship_nodes[id].node.global_position
+	return _marker_nodes[id].node.global_position + global_basis * Vector3(0, MINI_HEIGHT * 0.5, 0)
+
+
 ## Your ships and holo-troopers under the mouse.
 func army_at(cam: Camera3D, screen: Vector2) -> int:
 	var best := -1
 	var best_d := 18.0
-	var spots := {}
-	for id in _ship_nodes:
-		spots[id] = _ship_nodes[id].node.global_position
-	for id in _marker_nodes:
-		spots[id] = _marker_nodes[id].node.global_position + global_basis * Vector3(0, MINI_HEIGHT * 0.5, 0)
-	for id in spots:
+	for id in _ship_nodes.keys() + _marker_nodes.keys():
 		var a := Game.army_by_id(id)
 		if a.is_empty() or a.faction != Game.REPUBLIC:
 			continue
-		var wp: Vector3 = spots[id]
+		var wp := _spot(id)
 		if cam.is_position_behind(wp):
 			continue
 		var d := cam.unproject_position(wp).distance_to(screen)

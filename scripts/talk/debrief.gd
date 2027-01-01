@@ -200,7 +200,7 @@ static func space(kind: String, won: bool, rows: Array) -> String:
 	if not lost.is_empty():
 		return _say(SKY_WON_LOST if lost.size() == 1 else SKY_WON_LOST_MANY, lost[0], lost.size())
 	for row in rows:
-		if row.status == "Crippled" or float(row.get("hp", 1.0)) < 0.35:
+		if row.status == "Disabled" or float(row.get("hp", 1.0)) < 0.35:
 			return _say(SKY_WON_HURT, row.name)
 	var best := rows.filter(func(row): return row.best)
 	if not best.is_empty() and randf() < 0.5:
@@ -220,7 +220,7 @@ static func _flown(kind: String, won: bool, rows: Array) -> String:
 	if not lost.is_empty():
 		return _say(FLY_WON_LOST if lost.size() == 1 else FLY_WON_LOST_MANY, lost[0], lost.size())
 	for row in rows:
-		if row.status == "Crippled" or float(row.get("hp", 1.0)) < 0.35:
+		if row.status == "Disabled" or float(row.get("hp", 1.0)) < 0.35:
 			return _say(FLY_WON_HURT, row.name)
 	var best := rows.filter(func(row): return row.best)
 	if not best.is_empty() and randf() < 0.4:

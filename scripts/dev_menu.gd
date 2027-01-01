@@ -162,9 +162,9 @@ func _ready() -> void:
 		["Cut their shield", _dev_shield, "Where your ships hold the orbit of a shielded Separatist world, the fleet finishes cutting through now and fire support opens up."],
 	])
 	_section(body, "BOARDING (v0.36)", [
-		["Ship adrift", func(): return _dev_derelict("providence", false), "A crippled Providence destroyer is left adrift over the world your first ship with troops is at (your home world otherwise). The Prizes button lights up: board her, roll it, or strip her."],
+		["Ship adrift", func(): return _dev_derelict("providence", false), "A disabled Providence destroyer is left adrift over the world your first ship with troops is at (your home world otherwise). The Prizes button lights up: board her, roll it, or strip her."],
 		["Frigate adrift", func(): return _dev_derelict("munificent", false), "The same with a Munificent frigate: the short deck."],
-		["Flagship adrift", func(): return _dev_derelict("lucrehulk", true), "A crippled battleship with a named Separatist admiral still on her bridge: catch the admiral for your brig."],
+		["Flagship adrift", func(): return _dev_derelict("lucrehulk", true), "A disabled battleship with a named Separatist admiral still on her bridge: catch the admiral for your brig."],
 		["Clock runs out", _dev_prize_expire, "Every ship adrift is out of time now: Hunker deals with them (strips them, or boards by the dice if the standing order is on)."],
 	])
 	_section(body, "FIRST MISSION & KAMINO (v0.40)", [
@@ -273,7 +273,7 @@ func _ready() -> void:
 		["After the relay", func(): return _ember("relay_won"), "What was on it: the ship is booked in at Kuat."],
 		["The queue at Kuat", func(): return _ember("yards"), "Three Venators, and one of them is the Emberwake. The battle comes after it. Your first warship is moved there."],
 		["Battle of Kuat", func(): return _ember("fight"), "Straight to the battle, with the ship found out already."],
-		["Emberwake adrift", func(): return _ember("adrift"), "The ship is crippled over Kuat: board it (Prizes)."],
+		["Emberwake adrift", func(): return _ember("adrift"), "The ship is disabled over Kuat: board it (Prizes)."],
 		["Emberwake taken", func(): return _ember("won"), "The last scenes: Hunker's ship is ours."],
 		["Shields repaired", func(): return _ember("done"), "Hunker's repairs on the Emberwake finish now."],
 		["Not told yet", func(): return _ember(""), "Back to before the broadcast. What Hunker has told you stays told."],

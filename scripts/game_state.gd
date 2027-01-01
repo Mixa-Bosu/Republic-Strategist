@@ -55,8 +55,10 @@ const RANKS := Ranks.LIST
 const CAPTURE_TURNS := {NEUTRAL: 2, CIS: 3, ALLY: 3, REPUBLIC: 3}   # turns to secure a world
 const LANE_SPEED := 200.0        # map units a fleet covers per turn
 const ROUTE_SPEED := 320.0       # faster along the big hyperspace routes
+const DROID_SPEED := 0.75        # Separatist fleets do this much of that
+const DROID_HOLD := 1            # more turns they need to take a world than you would
 const AI_FIRST_OP := 9           # war steps (10 min each) before the first offensive
-const AI_OP_GAP := [18, 30]      # steps between offensives: 3-5 hours (shrinks as the war goes on)
+const AI_OP_GAP := [21, 34]      # steps between offensives (shrinks as the war goes on)
 const AI_STAGING_TURNS := 6      # steps they mass troops before launching (1 hour of warning)
 
 const MIXOO_START := Vector2(140, 330)   # deep space near Anaxes, where the story begins
@@ -487,10 +489,10 @@ func in_transit(a: Dictionary) -> bool:
 
 
 ## Turns to fly one hyperlane.
-func lane_turns(from_id: String, to_id: String) -> int:
+func lane_turns(from_id: String, to_id: String, pace := 1.0) -> int:
 	var d: float = planets[from_id].pos.distance_to(planets[to_id].pos)
 	var speed := ROUTE_SPEED if Galaxy.route_of(from_id, to_id) != "" else LANE_SPEED
-	return maxi(1, ceili(d / speed))
+	return maxi(1, ceili(d / (speed * pace)))
 
 
 ## Lane steps for one of your ships (the hyperdrive tune-up speeds them up).
@@ -508,9 +510,9 @@ const SHIP_SPEED := {"mixoo": 1.6, "frigate": 1.3, "venator": 1.0, "shuttle": 2.
 const WARY := 1.6             # times as long through hostile space
 
 func _own_lane_turns(a: Dictionary, from_id: String, to_id: String) -> int:
-	var n := float(lane_turns(from_id, to_id))
 	if a.get("faction", "") != REPUBLIC:
-		return int(n)
+		return lane_turns(from_id, to_id, DROID_SPEED if a.get("faction", "") == CIS else 1.0)
+	var n := float(lane_turns(from_id, to_id))
 	n /= hyperdrive * SHIP_SPEED.get(a.get("ship", ""), 1.0) * (1.25 if ship_has(a, "hyperdrive") else 1.0)
 	# Hostile space: you creep through it.
 	if hostile(planets[from_id].owner) or hostile(planets[to_id].owner):
@@ -751,12 +753,13 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 	if start == to_id:
 		r = {"path": []}
 	elif r.path.is_empty():
+		message.emit("No open route: %s to %s" % [planets[start].name, planets[to_id].name])
 		return false
 	var group := fleet_members(a) if a.has("fleet") else [a]
 	for m in group:
 		if m.planet != a.planet:
 			continue
-		if battles.has(m.planet) and str(battles[m.planet].get("over", "")) == "":
+		if not in_transit(m) and battles.has(m.planet) and str(battles[m.planet].get("over", "")) == "":
 			# In a fight (a siege, say): they can leave, but need time to
 			# regroup and prepare first. They keep fighting until the jump.
 			if r.path.is_empty():
@@ -773,10 +776,34 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 		else:
 			m.path = [mp[0]] + r.path
 		m.stance = ""
-		m.erase("pending_path")
-		m.erase("waiting")
+		for k in ["pending_path", "waiting", "recall"]:
+			m.erase(k)
 	changed.emit()
 	return true
+
+
+## Could move_army send this ship there? Says and changes nothing.
+func can_fly(a: Dictionary, to_id: String) -> bool:
+	if a.planet == "" or game_over != "" or phase != "campaign" or Prologue.active() or ChipStory.drained(a) or Veteran.shut(to_id):
+		return false
+	if is_station(to_id) and not is_small_ship(a) and not big_docks(to_id):
+		return false
+	var start: String = a.path[0] if in_transit(a) else a.planet
+	return start == to_id or not find_route(start, to_id, is_small_ship(a), Veteran.blocked(), true).path.is_empty()
+
+
+## The way back to Anaxes for a ship of yours at another world: {"turns",
+## "hostile" = hostile worlds between}, {} if it can't go there.
+func way_home(a: Dictionary) -> Dictionary:
+	if in_transit(a) or a.planet == HOME or planets[HOME].owner != REPUBLIC or not can_fly(a, HOME):
+		return {}
+	var path: Array = find_route(a.planet, HOME, is_small_ship(a), Veteran.blocked(), true).path
+	var at: String = a.planet
+	var turns := 0
+	for pid in path:
+		turns += ship_lane_turns(a, at, pid)
+		at = pid
+	return {"turns": turns, "hostile": path.filter(func(pid): return hostile(planets[pid].owner)).size()}
 
 
 ## Ships pulled out of a battle wait this long before they jump.
@@ -876,7 +903,7 @@ func _enemy_arrives(a: Dictionary, path: Array) -> void:
 		if a.planet == String(a.relief):
 			_relief_arrives(a)
 		elif not path.is_empty():
-			a.hop = lane_turns(a.planet, path[0])
+			a.hop = ship_lane_turns(a, a.planet, path[0])
 		return
 	# A world of yours with guns in orbit fights back, ships or no ships.
 	# (So do the 496th's ships over Mygeeto, whether you're there or not.)
@@ -899,7 +926,7 @@ func _enemy_arrives(a: Dictionary, path: Array) -> void:
 		_begin_space(a.planet, "defence")
 		return
 	if not path.is_empty():
-		a.hop = lane_turns(a.planet, path[0])
+		a.hop = ship_lane_turns(a, a.planet, path[0])
 
 
 func recruit(planet_id: String, faction: String = REPUBLIC) -> bool:
@@ -1908,12 +1935,14 @@ func fighters_total() -> int:
 
 ## A world changes hands after an army holds it alone for a few turns.
 ## War steps a side must hold a world alone to take it.
-func siege_need(pid: String) -> int:
+func siege_need(pid: String, by := REPUBLIC) -> int:
 	var p: Dictionary = planets[pid]
 	if pid == HOME and p.owner == REPUBLIC:
 		return HOME_SIEGE_STEPS
 	if p.owner == HUTT:
 		return 6
+	if by != REPUBLIC:
+		return int(CAPTURE_TURNS.get(p.owner, 3)) + (DROID_HOLD if by == CIS else 0)
 	if p.owner == NEUTRAL and (Senate.sympathy() or Holonet.sympathetic(p)):
 		return 1   # Chime's "Call to the Outer Rim" or his outreach: they want to join
 	return CAPTURE_TURNS.get(p.owner, 3)
@@ -1943,7 +1972,7 @@ func enemy_siege_seconds_left(pid: String) -> float:
 	var sg: Dictionary = planets[pid].get("siege", {})
 	if sg.is_empty() or sg.by == REPUBLIC:
 		return -1.0
-	return maxf(0.0, next_tick_at - _now()) + maxf(0.0, siege_need(pid) - sg.turns - 1) * TICK_SECONDS
+	return maxf(0.0, next_tick_at - _now()) + maxf(0.0, siege_need(pid, String(sg.by)) - sg.turns - 1) * TICK_SECONDS
 
 
 static func clock_text(sec: float) -> String:
@@ -1981,8 +2010,7 @@ func _siege_trouble() -> void:
 					continue
 				var squad: Dictionary = here[0].squads.pop_back()
 				var c := add_army({"name": "Counter-attack", "squads": [squad]}, CIS, l)
-				c.path = [pid]
-				c.hop = lane_turns(l, pid)
+				_launch(c, [pid])
 				_report("Counter-attack from %s on %s" % [planets[l].name, p.name], "counter", {"staging": planets[l].name, "planet": p.name})
 				break
 
@@ -2026,7 +2054,7 @@ func _update_sieges() -> void:
 		if sg.get("by", "") != holder:
 			sg = {"by": holder, "turns": 0}
 		sg.turns += 1
-		var need := siege_need(pid)
+		var need := siege_need(pid, holder)
 		if sg.turns < need:
 			p.siege = sg
 			if holder == REPUBLIC:
@@ -2262,12 +2290,20 @@ func _run_ai() -> void:
 		var fleet := add_army({"name": "Separatist Fleet", "squads": squads,
 			"ships": escort}, CIS, stage)
 		_maybe_general_leads(fleet)
-		fleet.path = [ai_op.target]
-		fleet.hop = lane_turns(stage, ai_op.target)
+		var due := _turns(_launch(fleet, [ai_op.target]))
 		_report("Separatist fleet launched from %s. Target: %s. ETA: %s." % [
-			planets[stage].name, target.name, _turns(fleet.hop)], "launch",
-			{"staging": planets[stage].name, "target": target.name, "eta": _turns(fleet.hop)})
+			planets[stage].name, target.name, due], "launch",
+			{"staging": planets[stage].name, "target": target.name, "eta": due})
 	_end_op()
+
+
+## Sends a droid fleet on its way in the middle of a war step, which moves it
+## once straight after. It is on the map for a turn at least. Returns the turns
+## until it arrives.
+func _launch(f: Dictionary, path: Array) -> int:
+	f.path = path
+	f.hop = maxi(2, ship_lane_turns(f, f.planet, path[0]))
+	return eta(f) - 1
 
 
 func _plan_offensive() -> void:
@@ -2302,7 +2338,7 @@ func _plan_offensive() -> void:
 func _end_op() -> void:
 	ai_op = {}
 	# One step shorter per day of war, never under 2 hours.
-	var gap_min: int = maxi(12, AI_OP_GAP[0] - floori(turn / 144.0))
+	var gap_min: int = maxi(14, AI_OP_GAP[0] - floori(turn / 144.0))
 	var gap_max: int = maxi(gap_min + 4, AI_OP_GAP[1] - floori(turn / 144.0))
 	# Without their Parliament on Raxus, offensives take longer to plan.
 	var slow := 1.0 if core_held("raxus") else 1.5
@@ -4614,9 +4650,8 @@ func _run_counter_attacks() -> void:
 			"ships": Soi.they_send(pid, [{"kind": "munificent"}, {"kind": "vulture"}])}, CIS, from)
 		if Soi.never_let_go(pid):
 			_plan_counter_attack(pid)
-		f.path = [pid]
-		f.hop = lane_turns(from, pid)
-		_report("Stage 3: counter-attack on %s, from %s. ETA: %s." % [p.name, planets[from].name, _turns(f.hop)], "counter", {"planet": p.name, "staging": planets[from].name})
+		var due := _launch(f, [pid])
+		_report("Stage 3: counter-attack on %s, from %s. ETA: %s." % [p.name, planets[from].name, _turns(due)], "counter", {"planet": p.name, "staging": planets[from].name})
 
 
 # ---------------------------------------------------------------- orbital support
@@ -4832,11 +4867,9 @@ func _launch_relief(pid: String, now := false) -> String:
 		f.planet = pid
 		_relief_arrives(f)
 		return ""
-	var r := find_route(from, pid, false)
-	f.path = r.path
-	f.hop = lane_turns(from, r.path[0])
-	_report("Separatist relief fleet: %s to %s. ETA: %s." % [planets[from].name, p.name, _turns(r.turns)],
-		"relief", {"planet": p.name, "staging": planets[from].name, "eta": _turns(r.turns)})
+	var due := _turns(_launch(f, find_route(from, pid, false).path))
+	_report("Separatist relief fleet: %s to %s. ETA: %s." % [planets[from].name, p.name, due],
+		"relief", {"planet": p.name, "staging": planets[from].name, "eta": due})
 	return ""
 
 

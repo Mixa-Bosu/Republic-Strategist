@@ -2,6 +2,25 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.272.2 (Jan 1): Flying home
+**Ships on the holotable**
+- Click a ship, then Anaxes, and it flies there. Any ship circling Anaxes used to catch the click, so the world was only highlighted. With a ship selected, a click on a world is now an order to go there; another ship beside it can be picked from the list on the left, or zoomed in.
+- At the end of a ship's route the orders menu has **Return to Anaxes** where the greyed "Pass through" was, with the turns it takes and the hostile worlds on the way.
+- After "Wait" the ship stays selected, so the next click on a world sends it on.
+- A double click opens one of your worlds even with ships around it, and a click on a world no longer reaches the man standing behind the table.
+- When there's no open route to a world it says so.
+- A ship turned round while there's a battle where it came from does turn round.
+
+**The droids take their time**
+- Separatist fleets fly a quarter slower than yours, and you see them under way for a turn at least. Some used to launch and arrive in the same turn.
+- They need one turn more to take a world: 3 for an unclaimed one, 4 for one of yours. From launch to capture that's 4 to 5 turns instead of 3.
+- A little more time between two offensives: 21 to 34 turns at first instead of 18 to 30.
+- The ETA of a droid fleet is right now. It was 10 minutes too long.
+
+**Wording**
+- Ships knocked out in a space battle are "disabled" everywhere. "Crippled" is gone.
+- "Ship of the battle" counts ships destroyed, and a flagship that's only disabled isn't called destroyed.
+
 ## v0.272.1 (Jan 1): Eyes on the droid
 - A clone who kicks a droid that's too close looks at it the whole time. He used to go on looking round the room while his boot went in. The same goes for the stun baton, the vibroblade, the shield bash, planting a charge, and both sides of a sword fight.
 - A droid on overwatch loses it when it's hit: by a shot, an explosion or anything up close, even if its shield takes the hit. Its red cone fades as the hit lands and "Overwatch lost" shows over it. A miss changes nothing, and your men keep their overwatch when they're hit.

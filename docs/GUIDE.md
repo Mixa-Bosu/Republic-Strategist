@@ -129,9 +129,10 @@ Most battles can be auto-resolved. It's quicker, and riskier for the men.
 A ship that reaches a hostile system stops at the edge and flashes until you give her orders:
 
 - **Pass through:** slow, and a ship with a lot of fittings may get searched.
+- **Return to Anaxes:** the same button once she's at the end of her route.
 - **Scout:** small ships only. Intel climbs every turn, and so does the chance they spot you.
 - **Siege:** win in orbit, land your men from the hangar, then hold the world when they hit back. If you lose both the space and the ground fight of that counterattack, you're off it again.
-- **Wait.**
+- **Wait:** she holds there and stays selected. Click a world to send her on.
 
 With 50% intel the Siege card says what Hunker thinks of your odds. Worlds are defended loosely, medium or heavily, and the ones nearest your space are thin for the first few days. Go for those.
 
@@ -152,7 +153,7 @@ You command ships in 3D, live, for 15 minutes at the very most. Leave whenever y
 - **Hunker's calls:** now and then he radios in with a problem and two or three ways out.
 - **Admirals** run the heavy worlds. One who gets away comes back with an answer to what you did last time. One you catch sits in your brig, and for that the brig has to be built and needs a guard: one detachment with at least two Military Police in it. They stay aboard as long as they have the watch. The highest-ranking of them shows you round, and after that you can fit the place out at your console by the platform. It has seven cells. Eight more can go in upstairs once Vale has drawn them up (research, Systems).
 
-**Boarding.** A frigate or capital ship you cripple drifts over the world for 24 turns. Board her with a detachment and fight from her hangar to her bridge, let Hunker's team roll for it, or strip her for parts. Switch **Prizes** on in the battle and your gunners try to leave more of them in one piece.
+**Boarding.** A frigate or capital ship you disable drifts over the world for 24 turns. Board her with a detachment and fight from her hangar to her bridge, let Hunker's team roll for it, or strip her for parts. Switch **Prizes** on in the battle and your gunners try to leave more of them in one piece.
 
 **Pirates** pull ships out of hyperspace. Pay, talk your way out, or fight.
 

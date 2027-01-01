@@ -1212,11 +1212,11 @@ func _check_goals(b: Dictionary, dt: float) -> void:
 		var f := unit_by_id(b, fid)
 		if f.is_empty() or f.hull <= 0.0 or f.get("crippled", false) or (f.gone and not f.get("escaped", false)):
 			goals.flag_down = true
-			var how := "crippled" if f.get("crippled", false) else "destroyed"
+			var how := "disabled" if f.get("crippled", false) else "destroyed"
 			var adm := admiral_of(b)
 			if not adm.is_empty():
 				_log(b, "%s: \"%s\"" % [adm.short, adm.down])
-			_rout(b, "enemy", "%s: disabled. The droid fleet is retreating." % f.name if f.has("story") else "Flagship destroyed: %s. The %s fleet is retreating." % [how, "droid" if f.get("side", "") == g.CIS else "enemy"])
+			_rout(b, "enemy", "%s: disabled. The droid fleet is retreating." % f.name if f.has("story") else "Flagship %s. The %s fleet is retreating." % [how, "droid" if f.get("side", "") == g.CIS else "enemy"])
 			_radio(b, "ember_down" if f.has("story") else "flagship_down")
 			return
 		if f.gone and f.get("escaped", false):
@@ -3166,7 +3166,7 @@ func _award(b: Dictionary, won: bool, result: Dictionary) -> void:
 	var kills := int(best.get("kills", 0))
 	var why := "%d%% of fleet damage" % share
 	if kills > 0:
-		why += ", ships disabled: %d%s" % [kills, "" if kills == 1 else "s"]
+		why += ", ships destroyed: %d" % kills
 	a.awards = int(a.get("awards", 0)) + 1
 	result.award = a.name
 	result.lines.append("Ship of the battle: %s (%s). Reputation: +2." % [a.name, why])

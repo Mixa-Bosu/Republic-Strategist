@@ -437,7 +437,7 @@ static func space(b: Dictionary, result: Dictionary) -> Dictionary:
 			row.hp = 0.0
 			lost += 0 if u.has("ally") else 1
 		elif u.get("crippled", false) or u.get("disabled", false):
-			row.status = "Crippled"
+			row.status = "Disabled"
 			row.tone = UITheme.ACCENT
 		elif u.gone:
 			row.status = "Pulled out"

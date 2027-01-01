@@ -139,6 +139,12 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 				var x: float = -0.55 + k * 0.28
 				ci.draw_line(P.call(x, -0.42), P.call(x + 0.14, -0.42), Color(col, 0.35 + k * 0.2), w)
 			ci.draw_colored_polygon(PackedVector2Array([P.call(0.85, -0.42), P.call(0.35, -0.68), P.call(0.48, -0.42), P.call(0.35, -0.16)]), col)
+		"order_home":
+			# Return to Anaxes: a ship arrow coming round to a planet.
+			ci.draw_circle(P.call(-0.42, 0.34), s * 0.3, Color(col, 0.55))
+			ci.draw_arc(P.call(-0.42, 0.34), s * 0.3, 0, TAU, 24, col, w)
+			ci.draw_arc(P.call(0.2, -0.1), s * 0.5, -PI * 0.95, PI * 0.42, 24, Color(col, 0.55), w)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(-0.02, 0.38), P.call(0.42, 0.14), P.call(0.34, 0.38), P.call(0.42, 0.62)]), col)
 		"order_scout":
 			# Scout: macrobinoculars, two barrels and a bridge.
 			for x in [-0.42, 0.42]:

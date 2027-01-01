@@ -10,7 +10,7 @@ const TOPICS := [
 		"[b]2. Call for help[/b]\nLt. Rook: computer core\nOpen planet > Surface: build an Infirmary (tracker campaign: a Republic Dock)\nCredits short: outpost scrap pays the rest\nOrbit: shut until the droid fleet is beaten\nPte. Chime: call the Republic. Limit: 1 call, then the tower burns",
 		"[b]3. Supply shuttle[/b]\nArrival: 3 turns after the call. N: next turn\nBrings: fuel, supplies (tracker campaign: a detachment)",
 		"[b]4. First space battle[/b]\nStart: talk to Sgt. Hunker\nLength: about 5 minutes. Tips on screen\nShip losses: none possible",
-		"[b]5. First boarding[/b]\nTarget: crippled frigate. Time limit: none\nAuto-resolve, Send Hunker, Strip: not on this one\nBoarding failed: squad patched up, try again",
+		"[b]5. First boarding[/b]\nTarget: disabled frigate. Time limit: none\nAuto-resolve, Send Hunker, Strip: not on this one\nBoarding failed: squad patched up, try again",
 		"[b]6. Defend Anaxes[/b]\nEnemy fleet: arrives after 4 turns\nPrepare: orbital defences, defence plan",
 		"[b]Next[/b]\nGalaxy map: open\nTalk to Pte. Vale (duty roster). Tracker campaign: talk to Cider",
 	]],
@@ -43,7 +43,7 @@ const TOPICS := [
 	]],
 	["The holotable", "Camera and ships", [
 		"[b]Camera[/b]\nWASD or middle-drag: move\nRight-drag or Q/E: turn\nWheel: zoom\nGalaxy: zoom out. Focus: home world",
-		"[b]Move a ship[/b]\nClick the ship, then a world\nCancel: right-click or empty space\nSpeed: a few turns per hyperlane. Hostile space: slower\nRisk: customs search for ships with several fittings",
+		"[b]Move a ship[/b]\nClick the ship, then a world\nCancel: right-click or empty space\nPick another ship there instead: zoom in, or the ship list\nSpeed: a few turns per hyperlane. Hostile space: slower\nRisk: customs search for ships with several fittings",
 		"[b]Side panel[/b]\nArrow on the left edge: hide or show",
 	]],
 	["Reading the map", "Colours, rings, symbols", [
@@ -232,12 +232,13 @@ const TOPICS := [
 		"[b]Healing[/b]\nInfirmary: 2 turns, 3 beds (upgraded: 5)\n1: their ship at the infirmary's world\n2: open the world, Surface, Infirmary\n3: Admit, one click per man\nShip med bay (Special on the ship's screen): 6 turns, 1 man at a time, by itself\nShown on screen: ask Cider",
 		"[b]Fallen[/b]\nListed in the Armoury. Story clones mourn for 2 days\nMemorial hall: a niche for every one of them, roll call at the rifle. Hangar, %d credits and %d supplies to build" % [Works.JOBS.memorial.credits, Works.JOBS.memorial.supplies],
 	]],
-	["Hostile worlds", "Pass through, scout, siege, wait", [
+	["Hostile worlds", "Pass through, return, scout, siege, wait", [
 		"[b]Arrival[/b]\nShip stops at the edge, flashes gold and blue\nClick it: orders. Keys 1 to 4. Esc: wait",
 		"[b]Pass through[/b]\nContinue the route. Slow. Risk: customs search",
+		"[b]Return to Anaxes[/b]\nAt the end of the route, in place of Pass through\nCard: turns to go, hostile worlds on the way",
 		"[b]Scout[/b]\nNeeds: 1 small ship\nIntel grows each turn, so does the risk of detection",
 		"[b]Siege[/b]\nStage 1: space battle\nStage 2: land detachments from the hangar, one at a time\nStage 3: hold against the counter-attack",
-		"[b]Wait[/b]\nNo more alerts. Can still be detected",
+		"[b]Wait[/b]\nNo more alerts. Can still be detected\nShip stays selected: click a world to send it on",
 	]],
 	["Scouting and intel", "What each level shows", [
 		"[b]Intel levels[/b]\n25%: ground forces, remaining hostiles in battle\n50%: warships\n75%: commander\n100%: weak spots, +15% damage in space",
@@ -321,8 +322,8 @@ const TOPICS := [
 		"[b]Relief fleet[/b]\nAfter your victory in orbit. Warning with origin and ETA\nChance: light worlds 1 in 3, medium 2 in 3, heavy almost always. Frontier: none at the start\nArrives during a landing: no fire support\nOrbit lost: landing force evacuated, some wounded",
 		"[b]Auto-resolve[/b]\n1 strike: 3 hits",
 	]],
-	["Boarding", "Crippled ships", [
-		"[b]Ships adrift[/b]\nWhich: crippled frigates and capital ships after a victory\nTime: 24 turns\nPrizes switch in battle: gunners disable instead of destroy",
+	["Boarding", "Disabled ships", [
+		"[b]Ships adrift[/b]\nWhich: disabled frigates and capital ships after a victory\nTime: 24 turns\nPrizes switch in battle: gunners disable instead of destroy",
 		"[b]Craft terminal[/b]\nLocation: hangar, beside the pad\nSwaps: gunship, attack shuttle. Time: 11 seconds\nBoarding: attack shuttle. Landing: gunship",
 		"[b]Options[/b]\nBoard: you command the squad\nSend Hunker: dice, odds on the card\nStrip for parts: safe, small reward, leader escapes\nNo decision: Hunker strips the ship",
 		"[b]Deck plan[/b]\nLocation: on the Board card. Hangar: left. Bridge: right\nRoom names: point at the deck, or M\nNot shown: droids, crates, barricades, strongboxes",

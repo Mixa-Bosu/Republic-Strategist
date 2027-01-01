@@ -144,6 +144,7 @@ var _layer: CanvasLayer
 var _crew := {}            # story clone id -> their TrooperRig in the hub
 var _tag: TalkTag
 var _hover_crew := ""
+var _ordered_at := -9.0      # when the orders menu last closed
 var _transmit: TransmissionPanel
 var _orders: OrdersMenu
 var _console: IntelConsole
@@ -875,24 +876,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom(max(ZOOM_MIN, _distance * 0.9))
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom(min(ZOOM_MAX, _distance / 0.9))
-		elif event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _hover_crew != "":
-			cast_talk_requested.emit(_hover_crew)
-			get_viewport().set_input_as_handled()
 		elif event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			var army_id := holo.army_at(_camera, event.position)
-			if army_id != -1:
-				click_army(army_id)
+			if event.double_click and _time - _ordered_at < 0.6:
 				get_viewport().set_input_as_handled()
-				return
+				return         # (the other half of a double click on an order)
 			var pid := holo.planet_at(_camera, event.position)
-			if pid != "":
-				if event.double_click and _can_open(pid):
-					planet_requested.emit(pid)
-				else:
-					click_planet(pid)
-				get_viewport().set_input_as_handled()
+			var army_id := holo.army_at(_camera, event.position)
+			if army_id != -1 and not _means_world(pid, army_id, event):
+				click_army(army_id)
+			elif pid != "" and event.double_click and _can_open(pid):
+				planet_requested.emit(pid)
+			elif pid != "":
+				click_planet(pid)
+			elif _hover_crew != "":
+				cast_talk_requested.emit(_hover_crew)
 			else:
 				deselect()   # clicked empty space
+				return
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _dragging:
 		_drag_moved += event.relative.length()
 		_yaw -= event.relative.x * 0.006
@@ -1173,7 +1174,9 @@ func _hover_hub() -> void:
 	var bd := 40.0
 	var head := Vector2.ZERO
 	var over := get_viewport().gui_get_hovered_control()
-	if _crew_talkable() and (over == null or over == _tag):
+	# (A world or a ship on the map comes before the man behind it.)
+	var on_map := holo.visible and (holo.planet_at(_camera, mouse) != "" or holo.army_at(_camera, mouse) != -1)
+	if _crew_talkable() and not on_map and (over == null or over == _tag):
 		for id in _crew:
 			var rig: Node3D = _crew[id]
 			if not rig.visible:
@@ -3237,17 +3240,21 @@ func orders_open() -> bool:
 	return _orders != null and _orders.visible
 
 
-## An order from the menu. Wait lets go of the ship (Minks radios back);
-## the rest carry it out and show the world.
+## An order from the menu. Wait keeps the ship selected, so a click on a world
+## sends it on; the rest carry it out and show the world.
 func _on_order(a: Dictionary, order: String) -> void:
+	_ordered_at = _time
 	if order == "relief":
 		relief_requested.emit(int(a.id))
 		return
 	if order == "wait":
 		Game.hold_position(a)
-		selected_army = {}
-		selected_planet = ""
+		selected_army = a
+		selected_planet = a.planet
 		refresh()
+		return
+	if order == "home":
+		_send(a, Game.HOME)
 		return
 	var msg := Game.set_stance(a, order)
 	if msg != "":
@@ -3270,20 +3277,43 @@ func fly_to(pid: String) -> void:
 
 ## With a ship selected, clicking a world sets its course.
 func click_planet(pid: String) -> void:
-	if _can_move() and (pid != selected_army.planet or Game.in_transit(selected_army)):
-		if Game.move_army(selected_army, pid):
-			Sfx.play("fleet_course")
-			toast("%s: course to %s. ETA: %s." % [selected_army.name, Game.planets[pid].name, Game.eta_text(selected_army)])
-			# Done with this ship: the next click on a world just selects it.
-			selected_army = {}
-			selected_planet = pid
-			refresh()
-			return
-		Sfx.play("ui_refused")
+	if _sends_to(pid) and _send(selected_army, pid):
+		return
 	Sfx.play("map_world")
 	selected_planet = pid
 	selected_army = {}
 	refresh()
+
+
+## Would a click on this world send the selected ship there?
+func _sends_to(pid: String) -> bool:
+	return _can_move() and (pid != selected_army.planet or Game.in_transit(selected_army))
+
+
+## Sets a ship's course and lets go of it: the next click on a world just
+## selects that world. false = it can't go (Game says why).
+func _send(a: Dictionary, pid: String) -> bool:
+	if not Game.move_army(a, pid):
+		Sfx.play("ui_refused")
+		return false
+	Sfx.play("fleet_course")
+	if not a.has("recall"):      # (in a battle: Game has said how long it takes to get out)
+		toast("%s: course to %s. ETA: %s." % [a.name, Game.planets[pid].name, Game.eta_text(a)])
+	selected_army = {}
+	selected_planet = pid
+	refresh()
+	return true
+
+
+## Ships circle their world so closely that a click on the world mostly hits one
+## of them. The world is meant when the selected ship can fly there, and by a
+## double click that opens it. A ship that waits for orders always gets its click.
+func _means_world(pid: String, army_id: int, event: InputEventMouseButton) -> bool:
+	if pid == "" or Game.needs_orders(Game.army_by_id(army_id)):
+		return false
+	if not (_sends_to(pid) and Game.can_fly(selected_army, pid)) and not (event.double_click and _can_open(pid)):
+		return false
+	return not holo.ship_apart(_camera, event.position, pid, army_id, army_id == selected_army.get("id", -1))
 
 
 ## Let go of the selected ship (and world).
@@ -5251,7 +5281,7 @@ func _ship_controls(a: Dictionary, into: Container) -> void:
 		into.add_child(UITheme.label("Holding at %s" % Game.planets[a.planet].name if waiting
 			else "Arriving at %s. Orders?" % Game.planets[a.planet].name, 14, UITheme.BLUE if waiting else UITheme.ORANGE, true))
 		var go := UITheme.call_to(UITheme.button("Give orders", func(): open_orders(a)))
-		go.set_meta("help", "Pass through, scout, siege or wait")
+		go.set_meta("help", "Pass through or return, scout, siege, wait")
 		into.add_child(go)
 	elif not Game.in_transit(a) and not Game.battles.has(a.get("planet", "")) and not Muster.relief_row(a).is_empty():
 		# (A world of your own never asks for orders: men of yours can be down
