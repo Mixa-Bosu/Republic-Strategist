@@ -296,7 +296,11 @@ func aim(u: Dictionary, target: Dictionary, dist: float, out: Array, at: Vector2
 			out.append(["Wingman", WING_AIM])
 		if wpn == "second":
 			out.append(["Second pistol", SECOND])
+		_skill(out, "Aim skill", Skills.aim(u.t))
+		if reaction:
+			_skill(out, "Awareness", Skills.watch(u.t))
 	else:
+		_skill(out, "Reflexes", -Skills.dodge(target.t))
 		if winged(target, target.cell):
 			out.append(["Wingman", -WING_AIM])
 		if not near("sig_jam", at, JAM).is_empty():
@@ -321,6 +325,12 @@ func aim(u: Dictionary, target: Dictionary, dist: float, out: Array, at: Vector2
 		out.append(["Hard Target", -10])
 	if reaction and has(target, "rec_light"):
 		out.append(["Light Feet", -25])
+
+
+## What he learned with the other regiments. Not in the tutorial.
+func _skill(out: Array, what: String, n: int) -> void:
+	if n != 0 and not b.tutorial:
+		out.append([what, n])
 
 
 ## The same for crits.

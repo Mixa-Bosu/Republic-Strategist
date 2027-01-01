@@ -3,10 +3,12 @@ extends Control
 ## The regiment channels: Chime calls the commanders of five regiments for you,
 ## to see if they have any work. The terminal behind him opens it. On the left
 ## the five channels, in the middle the commander you called, as a hologram, and
-## what he says; on the right how he feels about you, and the work he has.
+## what he says; on the right how he feels about you, and the work he has. Above
+## the channels is the way to the small jobs all of them have for a few of your
+## men (ExpeditionBoard).
 ##
-## The rules (relations, jobs, men lent out) are in contacts.gd, the words in
-## contact_lines.gd; this is only the screen.
+## The rules (relations, jobs) are in contacts.gd, the words in contact_lines.gd;
+## this is only the screen.
 
 signal closed
 signal focus_requested(pid: String)   ## "Show world": the holotable, at his job's world
@@ -39,8 +41,7 @@ var _next := []                       ## lines still to come: [[who, text]]
 var _hold := 0.0                      ## a breath between two lines
 var _dial := 0.0
 var _talk: Button
-var _pick := {}                       ## the men picked to lend: uid -> trooper
-var _picking := false
+var _board: ExpeditionBoard           ## the small jobs, in place of the man on the line
 var _called := {}                     ## who you have had on since you sat down
 
 
@@ -366,6 +367,17 @@ func _ready() -> void:
 	_work.add_child(_work_col)
 	_rel.resized.connect(_fit)
 
+	_board = ExpeditionBoard.new()
+	_board.anchor_right = 1
+	_board.anchor_bottom = 1
+	_board.offset_left = 34 + LEFT + 14
+	_board.offset_right = -34
+	_board.offset_top = TOP
+	_board.offset_bottom = -78
+	_board.hide()
+	_board.changed.connect(refresh)
+	add_child(_board)
+
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	foot.add_theme_constant_override("separation", 12)
@@ -395,6 +407,10 @@ func open(which := "") -> void:
 	show()
 	move_to_front()
 	_stage.wake(true)
+	if not Expeditions.news(which).is_empty() and (which != "" or not Contacts.PEOPLE.keys().any(Contacts.has_work)):
+		reg = which if which != "" else String(Expeditions.news().reg)
+		jobs(which)
+		return
 	if which == "":
 		which = Contacts.first()
 	call_up(which)
@@ -404,6 +420,7 @@ func close() -> void:
 	if not visible:
 		return
 	hide()
+	_board.close()
 	_called.clear()
 	closed.emit()
 
@@ -430,17 +447,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_ESCAPE:
-			if _picking:
-				_stop_picking()
-			else:
-				close()
+			close()
 		KEY_E:
 			close()
 		KEY_SPACE, KEY_ENTER:
 			_hurry()
 		KEY_UP, KEY_W, KEY_DOWN, KEY_S:
 			var by := -1 if event.keycode in [KEY_UP, KEY_W] else 1
-			call_up(Contacts.ORDER[posmod(Contacts.ORDER.find(reg) + by, Contacts.ORDER.size())])
+			if _board.visible:
+				_board.step(by)
+			else:
+				call_up(Contacts.ORDER[posmod(Contacts.ORDER.find(reg) + by, Contacts.ORDER.size())])
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -449,8 +466,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Chime calls him; a moment later he stands on the projector and greets you.
 func call_up(which: String) -> void:
 	reg = which
-	_picking = false
-	_pick.clear()
+	_board.close()
 	_next.clear()
 	_dial = 0.0
 	refresh()
@@ -468,6 +484,17 @@ func call_up(which: String) -> void:
 		return
 	_stage.show_man(Cast.look_of(Contacts.who(reg)), ContactLines.stance(reg))
 	_say(Holonet.WHO, ContactLines.dialling(reg, _called.has(reg)))
+
+
+## The small jobs, in place of whoever was on. which = whose first.
+func jobs(which := "") -> void:
+	_next.clear()
+	_dial = 0.0
+	if _said != null:
+		_said.stop()
+	_stage.show_man("")
+	_board.open(which)
+	refresh()
 
 
 ## He's on. What he says first, and then what he wants.
@@ -488,7 +515,7 @@ func _answered() -> void:
 		_next.append([him, ContactLines.greeting(reg)])
 	if Contacts.has_work(reg):
 		_next.append([him, ContactLines.offer(reg)])
-	elif Contacts.offer(reg).is_empty() and Contacts.lent_to(reg).is_empty():
+	elif Contacts.offer(reg).is_empty():
 		_next.append([him, ContactLines.idle(reg)])
 	Contacts.seen(reg)
 
@@ -524,7 +551,7 @@ func _hurry() -> void:
 
 
 func _process(delta: float) -> void:
-	if not visible:
+	if not visible or _board.visible:
 		return
 	if _dial > 0.0:
 		_dial -= delta
@@ -546,28 +573,60 @@ func _process(delta: float) -> void:
 
 func refresh() -> void:
 	var open := Contacts.open(reg)
+	var board := _board.visible
+	for c in [_stage, _name, _unit, _box, _talk]:
+		c.visible = not board
 	_name.text = String(Cast.info(Contacts.who(reg)).name) if open else "No contact"
 	_unit.text = Contacts.unit(reg)
 	_none.text = Contacts.SHUT if not open else ("No answer" if Contacts.silent(reg) and not _stage.busy() else "")
 	_talk.disabled = not open
-	if _picking and String(Contacts.offer(reg).get("kind", "")) != "borrow":
-		_picking = false
 	_clear(_list)
+	_list.add_child(_jobs_button(board))
 	_list.add_child(UITheme.title("Regiments", 22))
 	for r in Contacts.ORDER:
-		var b := Channel.new(r, r == reg)
+		var b := Channel.new(r, r == reg and not board)
 		b.name = "Reg" + r
 		b.pressed.connect(func(): call_up(r))
 		_list.add_child(b)
-	_rel.visible = open and not _picking
-	_work.visible = open
-	if open and _picking:
-		_fill_pick()
+	_rel.visible = open and not board
+	_work.visible = open and not board
+	if board:
+		_board.refresh()
 	elif open:
 		_fill_rel()
 		_fill_work()
 	_left.size.y = 0
 	_fit()
+	_fit.call_deferred()      # (a line that wraps only knows its height a moment later)
+
+
+## Above the channels: how many jobs there are, and who is away.
+func _jobs_button(on: bool) -> Button:
+	var b := Button.new()
+	b.name = "Jobs"
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size.y = 56
+	b.disabled = not Contacts.any_open()
+	UITheme.call_to(b, on)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 13)
+	UITheme.fill(row)
+	row.offset_left = 18
+	row.offset_right = -14
+	b.add_child(row)
+	row.add_child(UITheme.line_icon("patrol", 30, UITheme.GOLD if on else (UITheme.MUTED if b.disabled else UITheme.LINE)))
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", -4)
+	row.add_child(col)
+	col.add_child(UITheme.title("Expeditions", 20, UITheme.AMBER_TEXT if on else (UITheme.MUTED if b.disabled else UITheme.TEXT)))
+	col.add_child(UITheme.label("Jobs: %d, men away: %d" % [Expeditions.open_jobs(), Expeditions.away().size()], 14, UITheme.MUTED))
+	UITheme.badge(b, not Expeditions.news().is_empty())
+	b.pressed.connect(func(): jobs())
+	return b
 
 
 func _fit() -> void:
@@ -617,6 +676,7 @@ func _fill_work() -> void:
 	if o.is_empty():
 		_work_col.add_child(UITheme.title("Work", 22))
 		_work_col.add_child(UITheme.label(Contacts.idle_line(reg), 16, UITheme.MUTED, true))
+		_way_to_jobs()
 		return
 	var card := Contacts.card(reg)
 	var top := HBoxContainer.new()
@@ -649,30 +709,29 @@ func _fill_work() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UITheme.call_to(b, a.get("hot", false) and not b.disabled)
 		bar.add_child(b)
+	_way_to_jobs()
+
+
+## His own small jobs, or the team that is with him.
+func _way_to_jobs() -> void:
+	var g := Expeditions.team(reg)
+	var n := Expeditions.board(reg).size()
+	if g.is_empty() and n == 0:
+		return
+	var b := UITheme.icon_button("patrol", "Expeditions: %d" % n if g.is_empty() else "Expedition back in: %s" % Contacts.turns(Expeditions.turns_left(g)), jobs.bind(reg))
+	b.name = "jobs"
+	b.custom_minimum_size.y = 40
+	_work_col.add_child(b)
 
 
 func _act(id: String) -> void:
 	match id:
-		"pick":
-			_picking = true
-			_pick.clear()
-			var j := Contacts.job(reg)
-			for e in Contacts.lendable(j).slice(0, int(j.men)):
-				_pick[int(e.t.uid)] = e
-			refresh()
-		"back":
-			_stop_picking()
 		"land":
 			var a := Contacts.ship_there(reg)
 			if not a.is_empty():
 				land_requested.emit(int(a.id))
 		"world":
 			focus_requested.emit(String(Contacts.offer(reg).get("pid", "")))
-		"send":
-			_hear(func():
-				Contacts.lend(reg, _pick.values())
-				_picking = false
-				_pick.clear())
 		"aid":
 			_hear(func(): Contacts.act(reg, id), true)
 		_:
@@ -701,97 +760,3 @@ func _hear(what: Callable, more := false) -> void:
 	if not Contacts.silent(reg) or _stage.busy():
 		_stage.calm = 0.0
 	_hold = 0.0
-
-
-func _stop_picking() -> void:
-	_picking = false
-	_pick.clear()
-	refresh()
-
-
-# ================================================================ men to borrow
-
-## The list to pick from takes the whole right side. The best for the job are
-## picked for you; one more click than he needs drops the first you picked.
-func _fill_pick() -> void:
-	_clear(_work_col)
-	var j := Contacts.job(reg)
-	var need := int(j.men)
-	var top := HBoxContainer.new()
-	_work_col.add_child(top)
-	var h := UITheme.title(String(j.title), 22)
-	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(h)
-	top.add_child(UITheme.title("%d of %d" % [_pick.size(), need], 20, UITheme.LINE if _pick.size() == need else UITheme.AMBER_TEXT))
-	_work_col.add_child(UITheme.label("Away: %s. Experience: +%d each." % [Contacts.turns(int(j.turns)), ContactJobs.lesson(j)], 15, UITheme.MUTED))
-	var scroll := ScrollContainer.new()
-	scroll.name = "Men"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size.y = clampf(size.y - 270.0, 200.0, 560.0)
-	_work_col.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 5)
-	UITheme.scroll_into(scroll, list)
-	var all := Contacts.lendable(j)
-	for e in all:
-		list.add_child(_man(j, e))
-	if all.is_empty():
-		list.add_child(UITheme.label("Men free: 0", 16, UITheme.MUTED))
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 8)
-	_work_col.add_child(bar)
-	for a in [["send", "check", "Send men"], ["back", "left", "Back"]]:
-		var b := UITheme.icon_button(a[1], a[2], _act.bind(a[0]))
-		b.name = a[0]
-		b.custom_minimum_size.y = 42
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if a[0] == "send":
-			b.disabled = _pick.size() != need
-			UITheme.call_to(b, not b.disabled)
-		bar.add_child(b)
-	Sfx.wire_buttons(_work_col)
-
-
-func _man(j: Dictionary, e: Dictionary) -> Button:
-	var t: Dictionary = e.t
-	var on: bool = _pick.has(int(t.uid))
-	var b := Button.new()
-	b.name = "Man%d" % int(t.uid)
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size.y = 46
-	UITheme.call_to(b, on)
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 8)
-	UITheme.fill(row)
-	row.offset_left = 10
-	row.offset_right = -10
-	b.add_child(row)
-	row.add_child(UITheme.line_icon("done" if on else "todo", 18, UITheme.GOLD if on else UITheme.MUTED))
-	var col := VBoxContainer.new()
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", -5)
-	row.add_child(col)
-	var who := HBoxContainer.new()
-	who.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	who.add_theme_constant_override("separation", 5)
-	who.add_child(UITheme.title(String(t.name), 17, UITheme.AMBER_TEXT if on else UITheme.TEXT))
-	who.add_child(Ranks.badge(String(t.rank), 18))
-	col.add_child(who)
-	var good := Contacts.good(j, t)
-	col.add_child(UITheme.label("%s, %s" % [String(Classes.info(Classes.of(t)).name), String(e.army.name)], 14, UITheme.MUTED))
-	row.add_child(UITheme.label("Risk %d%%" % roundi(Contacts.risk(j, t) * 100), 15, UITheme.GREEN if good else UITheme.MUTED))
-	b.pressed.connect(func():
-		if on:
-			_pick.erase(int(t.uid))
-		else:
-			if _pick.size() >= int(j.men):
-				_pick.erase(_pick.keys()[0])
-			_pick[int(t.uid)] = e
-		var at: int = (_work_col.get_node("Men") as ScrollContainer).scroll_vertical
-		refresh()
-		(_work_col.get_node("Men") as ScrollContainer).set_deferred("scroll_vertical", at))
-	return b

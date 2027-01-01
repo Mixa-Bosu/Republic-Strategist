@@ -2534,13 +2534,20 @@ func bled_out(t: Dictionary, planet_id: String) -> void:
 					return
 
 
+## ... and for one who was away with another regiment (Expeditions): he is in no
+## detachment, and it wasn't in the last fight of his record.
+func lost_away(t: Dictionary, planet_id: String) -> void:
+	_killed(t, planet_id, false)
+	changed.emit()
+
+
 ## A clone fell in battle: off the roster, onto the memorial. Story clones
 ## leave the hub for good.
-func _killed(t: Dictionary, planet_id: String) -> void:
+func _killed(t: Dictionary, planet_id: String, fighting := true) -> void:
 	t.erase("wounded")
 	t.fell = {"at": _now(), "p": place_name(planet_id), "turn": turn}
 	var hist: Array = t.get("battles", [])
-	if not hist.is_empty():
+	if fighting and not hist.is_empty():
 		hist[-1].kia = true
 	fallen.push_front(t)
 	var cid := String(t.get("cast", ""))
@@ -5844,7 +5851,7 @@ func move_squad(from: Dictionary, sq: Dictionary, to: Dictionary) -> String:
 		return "%s doesn't have room (%d/%d)." % [to.name, army_size(to), ship_capacity(to)]
 	from.squads.erase(sq)
 	take_squad(to, sq)
-	Contacts.team_moved(int(from.id), String(sq.name), int(to.id), String(reserves_of(to).name if sq.get("spare", false) else sq.name))
+	Expeditions.team_moved(int(from.id), String(sq.name), int(to.id), String(reserves_of(to).name if sq.get("spare", false) else sq.name))
 	changed.emit()
 	return "%s moved to %s." % [sq.name, to.name]
 
@@ -5976,7 +5983,7 @@ func rename_team(a: Dictionary, sq: Dictionary, to: String) -> String:
 			landing_choice[pid].squad = name
 	if not Muster.prize.is_empty() and int(Muster.prize.army) == int(a.id) and String(Muster.prize.squad) == was:
 		Muster.prize.squad = name
-	Contacts.team_moved(int(a.id), was, int(a.id), name)
+	Expeditions.team_moved(int(a.id), was, int(a.id), name)
 	sq.name = name
 	queue_save()
 	changed.emit()

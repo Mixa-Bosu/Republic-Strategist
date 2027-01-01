@@ -1,8 +1,7 @@
 class_name ContactJobs
 extends RefCounted
-## The work the four commanders have for you (contacts.gd), in two kinds: a
-## mission they want you to command, or some of your men they need to borrow for
-## a few days. Each regiment has its own sort: the 38th anything armoured, the
+## The missions the commanders want you to lead (contacts.gd). What they have for
+## your men alone is in expedition_jobs.gd. Each regiment has its own sort: the 38th anything armoured, the
 ## 496th where the weather is at its worst, the 91st scouting, ambushes, droid
 ## commanders and high-profile targets, the 50th jungles, swamps and long tasks
 ## on foot.
@@ -13,9 +12,6 @@ extends RefCounted
 ## theirs stands with you; "storm" = the weather is the enemy too; "quiet" =
 ## the droids don't know you're coming; "boss" = a droid commander; "wet" =
 ## only on a jungle or swamp world. "foes" goes on top of what any fight has.
-##
-## BORROW: they take some of your men for some turns. "best" = the classes that
-## do it well (less risk), "risk" = the odds that a man comes home hurt.
 
 const COMMAND := {
 	"38": [
@@ -81,41 +77,6 @@ const FAVOUR := {
 		"own": {"title": "Uninvited help", "prisoner_name": "Mixa", "brief": "Objective: Free Mixa, extract detachment", "won": "Squad free", "lost": "Squad lost", "pay": {}}},
 }
 
-const BORROW := {
-	"38": [
-		{"id": "guard", "title": "Tank guard", "icon": "tank", "men": 3, "turns": 6, "best": ["infantry", "mp"], "risk": 0.25,
-			"say": "I'm short of men to walk beside the tanks, sir. They will wander off. The men, I mean. Could I borrow three of yours?"},
-		{"id": "repair", "title": "Repair crew", "icon": "wrench", "men": 2, "turns": 5, "best": ["ordnance"], "risk": 0.1,
-			"say": "Two of the ladies have blown a repulsor, sir. Could you spare me two men who know which end of a spanner to hold?"},
-		{"id": "sweep", "title": "City sweep", "icon": "city", "men": 4, "turns": 8, "best": ["mp", "infantry"], "risk": 0.3,
-			"say": "We've taken a city, sir, and my crews won't go indoors. Can't see the tanks from there. Might I have four of yours for the houses?"},
-	],
-	"496": [
-		{"id": "watch", "title": "Ridge watch", "icon": "eye", "men": 2, "turns": 7, "best": ["sniper", "arf"], "risk": 0.2,
-			"say": "I need two pairs of eyes on a ridge, General. It's a little fresh up there. Nothing a brisk walk won't cure."},
-		{"id": "relay", "title": "Frozen relay", "icon": "comm", "men": 2, "turns": 5, "best": ["signaller", "ordnance"], "risk": 0.1,
-			"say": "Our relay has frozen solid. It does that. My signaller has too, slightly. Could you lend me two men?"},
-		{"id": "search", "title": "Storm search", "icon": "med", "men": 3, "turns": 6, "best": ["medic", "arf"], "risk": 0.3,
-			"say": "I've men to find in a storm, and not enough men to look. I'd like three of yours. They may complain about the wind. Mine used to."},
-	],
-	"91": [
-		{"id": "scout", "title": "Scouting", "icon": "eye", "men": 1, "turns": 5, "best": ["arf", "barc"], "risk": 0.2,
-			"say": "I need one man. Quiet. ...You'll have him back."},
-		{"id": "ambush", "title": "Ambush", "icon": "bolt", "men": 3, "turns": 6, "best": ["sniper", "ordnance"], "risk": 0.3,
-			"say": "Three men. One road. You'll have them back."},
-		{"id": "track", "title": "Manhunt", "icon": "target", "men": 2, "turns": 8, "best": ["sniper", "arf"], "risk": 0.25,
-			"say": "A tactical droid. It moves at night. I'd like two of yours."},
-	],
-	"50": [
-		{"id": "foot", "title": "Long patrol", "icon": "arrow", "men": 4, "turns": 9, "best": ["infantry", "sniper"], "risk": 0.2,
-			"say": "Long patrol. I'm four men short. Tell them to bring dry socks, sir. It won't help, but they'll feel better."},
-		{"id": "jungle", "title": "Jungle sweep", "icon": "patrol", "men": 3, "turns": 7, "best": ["medic", "arf"], "risk": 0.25,
-			"say": "Three men for a jungle, if you can spare them. I'll put them next to mine. They'll learn something."},
-		{"id": "dig", "title": "Digging in", "icon": "shield", "men": 2, "turns": 5, "best": ["ordnance", "mp"], "risk": 0.1,
-			"say": "I've a trench to dig and it keeps filling up. Two men would do."},
-	],
-}
-
 ## Droid commanders for Talon's list.
 const BOSSES := ["TX-31", "TX-08", "TX-62", "TX-17", "TA-175", "TX-90", "TA-44"]
 
@@ -136,15 +97,3 @@ static func command(reg: String, id: String) -> Dictionary:
 		if String(j.id) == id:
 			return j
 	return {}
-
-
-static func borrow(reg: String, id: String) -> Dictionary:
-	for j in BORROW.get(reg, []):
-		if String(j.id) == id:
-			return j
-	return {}
-
-
-## What they earn: the longer they're gone, the more.
-static func lesson(j: Dictionary) -> int:
-	return 1 + roundi(int(j.turns) / 2.0)

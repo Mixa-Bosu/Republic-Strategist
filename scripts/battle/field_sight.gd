@@ -155,12 +155,15 @@ func day_at(u: Dictionary, c: Vector2i, hills := true) -> float:
 		r = VIP
 	elif Classes.of(u.t) in SCOUT_CLASSES and not u.t.get("droid", false):
 		r = SCOUTS
+	if u.side == REP:
+		r += Skills.sight(u.t)
 	return r + (HIGH if hills and float(b.lift.get(c, 0.0)) >= HIGH_FROM else 0.0)
 
 
-## Standing at `from`, would he see as far as `to`?
-func near_enough(u: Dictionary, from: Vector2i, to: Vector2i) -> bool:
-	var d := Vector2(from).distance_to(Vector2(to))
+## Standing at `from`, would he see as far as `to`? less = tiles nearer than that
+## it would take.
+func near_enough(u: Dictionary, from: Vector2i, to: Vector2i, less := 0.0) -> bool:
+	var d := Vector2(from).distance_to(Vector2(to)) + less
 	return d <= reach_at(u, from) or (b.air.night() and d <= day_at(u, from) and b.air.lit(to))
 
 
@@ -212,6 +215,11 @@ func sees(a: Vector2i, c: Vector2i) -> bool:
 
 func can_see(m: Dictionary, c: Vector2i) -> bool:
 	return near_enough(m, m.cell, c) and sees(m.cell, c)
+
+
+## The same for a droid and one of your men, who can be good at not being seen.
+func notices(d: Dictionary, m: Dictionary) -> bool:
+	return near_enough(d, d.cell, m.cell, Skills.quiet(m.t)) and sees(d.cell, m.cell)
 
 
 ## Can any of your men see this tile?
@@ -313,7 +321,7 @@ func droids_look() -> void:
 		if m.get("thing", false):
 			continue
 		for d in eyes:
-			if can_see(d, m.cell) and not b.mission.hidden(m, d):
+			if notices(d, m) and not b.mission.hidden(m, d):
 				hear_of(m)
 				break
 

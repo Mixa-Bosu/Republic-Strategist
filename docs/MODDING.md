@@ -140,8 +140,13 @@ scripts/memories.gd       what the chip lets you remember: the two Coruscant Gua
 scripts/training.gd       clones learning a class from the crew: who teaches, how long, what they know
 scripts/beside.gd         the fights beside other regiments: who calls, where, what it is about
 scripts/finds.gd          secrets hidden round the ship and the skins they open
-scripts/contacts.gd       the other regiments' commanders: relations, offers, men lent out, support, joint operations
-scripts/contact_jobs.gd   what each of them asks for: missions to command and men to borrow
+scripts/contacts.gd       the other regiments' commanders: relations, offers, support, joint operations
+scripts/contact_jobs.gd   the missions each of them wants you to command
+scripts/expeditions.gd    small jobs for a few of your men: the boards, the odds, who comes home and with what
+scripts/expedition_jobs.gd the jobs of each regiment, and what their commanders say about them
+scripts/expedition_board.gd the list of jobs on the regiment terminal
+scripts/skills.gd         the six skills a trooper learns on expeditions, and what a level does in a battle
+scripts/skill_block.gd    those six as a block for any screen that shows a trooper
 scripts/contact_lines.gd  what they and Chime say on the channels
 scripts/regiment_office.gd the regiment channels screen
 scripts/high_command_view.gd the line to High Command: both officers and their orders

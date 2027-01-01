@@ -2,6 +2,21 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.275 (Jan 1): Expeditions
+**Small jobs for a few of your men**
+- Every commander whose channel is open has a list of small jobs, all together under "Expeditions" on the terminal behind Chime. Pick one, and the best men for it are ticked already. Send them and they come home on their own after three to eight turns. A job you leave up costs nothing. There are 34 of them, 27 written for one regiment.
+- They bring back credits or supplies, and now and then intel on a droid world, an attachment or droid scrap. What they did, what they found and who got better at what is at the bottom of the same list, and their commander tells you over the radio.
+- Every job shows how likely it is to go well, and what that's made of: the job, men of the right class, what they're good at, a sergeant. If it goes wrong there's no pay and they learn half as much.
+- Some jobs need a medic, a sniper, an ARF or an ordnance specialist in the team.
+- Wounded men can go too, and so can men with a plaster on their record. The list shows what could happen to each of them. A man who has never been down comes home wounded. A man with a plaster is killed, unless there's a medic with him. They're never ticked for you.
+- The commanders no longer call to borrow men. Their calls are about missions you lead, and there are fewer of them.
+
+**Skills**
+- Troopers have six skills with five levels: Aim, Awareness, Reflexes, Endurance, Stealth and Salvage. They learn them on expeditions.
+- They count in every ground battle: a better shot, better reaction shots and a longer look, harder to hit, more health, and droids that notice him later. Salvage is for the expeditions: more pay and more finds.
+- They're on every trooper's record in the lockers. The crew have theirs from the start, and a corporal who comes over from another regiment brings what it's good at.
+- Men who are away stay in the lockers' list, with the turns until they're back.
+
 ## v0.274 (Jan 1): The rooms aboard, tidied up
 **Mess hall**
 - The long bare wall has a notice board now, with what the men pin up and who washes the pots tonight and the next two days. Next to it the company's mark, in old paint.

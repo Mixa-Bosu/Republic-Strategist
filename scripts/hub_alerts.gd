@@ -52,6 +52,8 @@ static func list(room_of: Callable) -> Array:
 		out.append(_one("envoy", "war", "Chime: requisition office open", "", false, Holonet.WHO))
 	if Contacts.calling() != "":
 		out.append(_one("regiment", "war", Contacts.calling(), "", false))
+	elif Expeditions.calling() != "":
+		out.append(_one("regiment", "war", Expeditions.calling(), "", false))
 	if BrigTour.due():
 		out.append(_one("tour", "brig", "Guided tour of the brig", "", false, BrigTour.guide(func(id): return room_of.call(id) == "brig")))
 	elif Brig.plans_due() and BrigTour.open():

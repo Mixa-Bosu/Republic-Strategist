@@ -334,6 +334,10 @@ func _troopers() -> Array:
 				if t.get("hero", false):
 					continue
 				out.append({"t": t, "squad": sq.name, "army": a})
+	for g in Expeditions.out():      # (they keep their place in the list)
+		for m in g.men:
+			var a := Game.army_by_id(int(m.army))
+			out.append({"t": m.t, "squad": String(m.squad), "army": a if not a.is_empty() else Game.mixoo_ship()})
 	return out
 
 
@@ -514,6 +518,8 @@ func _name_row(e: Dictionary) -> Button:
 	if dead:
 		sub = "Killed in action: %s" % t.fell.p
 		tone = UITheme.ACCENT
+	elif Expeditions.back_in(t) > 0:
+		sub = "Expedition: back in %s" % Contacts.turns(Expeditions.back_in(t))
 	elif hurt:
 		sub = "Wounded"
 		tone = UITheme.ACCENT

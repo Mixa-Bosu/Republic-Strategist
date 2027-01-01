@@ -73,14 +73,23 @@ const TOPICS := [
 		"[b]Open it[/b]\nWar room: terminal behind Chime\nAlso: talk to Pte. Chime",
 		"[b]Channels[/b]\n{channels}\nNo signal yet: help them once (see Side stories)",
 		"[b]Relations[/b]\nKnown: +25% mission pay\nTrusted: their armour, transfers\nAllied: support in your fights\nBrothers: joint operation",
-		"[b]Goes up[/b]\nMission won: +10\nMen lent: +3, and +3 when they're back\nTransfer accepted: +1",
-		"[b]Goes down[/b]\nMission or loan declined: -2\nAny offer unanswered: -2\nMission lost: -3\nMission cancelled or missed: -6\nAt -15: silent, no work",
+		"[b]Goes up[/b]\nMission won: +10\nExpedition that succeeds: +2\nTransfer accepted: +1",
+		"[b]Goes down[/b]\nMission declined: -2\nAny offer unanswered: -2\nMission lost: -3\nMission cancelled or missed: -6\nAt -15: silent, no work",
 		"[b]Silent[/b]\nWay back: 1 favour. Chime overhears where\n38th Armoured Division silent: no tank in city assaults",
 		"[b]Mission to command[/b]\nSend: 1 ship with a detachment\nOrder: Assist\nSpace battle: none\nAllies: 2 men",
-		"[b]Men to borrow[/b]\nAway: 5 to 9 turns\nBack with: experience. Risk: wounded\nBest class: half the risk\nAsked for: only if 4 fit men stay aboard",
 		"[b]Transfers[/b]\nTheir corporal joins you for good\nLimit: 1 at Trusted, 2 at Allied, 3 at Brothers\nPerks: 2 to pick\nTracker campaign: none",
 		"[b]Support[/b]\n38th Armoured Division: 1 TX-130, attacks only\nOthers: 2 men\nFor: next ground battle\nReady again: 15 turns",
 		"[b]Joint operation[/b]\nLimit: 1 per regiment\n38th Armoured Division: city assault\n496th Special Environment Battalion: siege gun\n91st Headhunters Company: base raid\n50th Saberjowl Regiment: prison break\nAllies: 3 men on every job\nReward: 400 credits, 60 supplies, support every 8 turns",
+	]],
+	["Expeditions", "Jobs, odds, skills", [
+		"[b]Open it[/b]\nWar room: terminal behind Chime, Expeditions",
+		"[b]Jobs[/b]\nFrom: every commander whose channel is open\nMen: 1 to 4. Away: 3 to 8 turns\nTeams: 1 per regiment at a time\nLeft alone: costs nothing",
+		"[b]Success[/b]\nBest classes: up to +16%\nSkills the job trains: up to +20%\nSergeant or above: +5%\nWounded men: up to -20%",
+		"[b]Failed[/b]\nPay and finds: none\nSkills: half\nRisk for every man: double",
+		"[b]Who can go[/b]\nAnyone aboard, wounded too\nNot: story characters, squadron pilots, men in the infirmary\nNeeds a class: 1 of them in the team",
+		"[b]Hurt out there[/b]\nFirst wound ever: comes home wounded\nPlaster on his record: killed\nMedic in the team: nobody is killed",
+		"[b]Skills[/b]\n{skills}\nShown: level 2. Top: level 5",
+		"[b]Brought back[/b]\nCredits or supplies\nSometimes: intel, an attachment, droid scrap",
 	]],
 	["Time and resources", "Turns, speed, saving", [
 		"[b]Turns[/b]\n1 turn: 10 minutes of war\nPaused: in stories, ground battles, conversations, full-screen menus, and when the game is closed",
@@ -471,7 +480,11 @@ static func _lines(tp: Array) -> Array:
 		var gone := Pods.all_missing().map(func(id): return Cast.short_of(id))
 		if not gone.is_empty():
 			out.append("[b]Missing men[/b]\nNames: %s\nCalls: Pte. Chime, after the hunt for the logo\nOrder: Relieve\nOptional: none of them wounded (trust +%d with the regiment that found them)" % [", ".join(gone), Beside.POD_THANKS])
-	return out.map(func(l): return String(l).replace("{channels}", _channels()))
+	return out.map(func(l): return String(l).replace("{channels}", _channels()).replace("{skills}", _skills()))
+
+
+static func _skills() -> String:
+	return "\n".join(Skills.ALL.map(func(id): return "%s: %s" % [Skills.title(id), Skills.gives(id, 2)]))
 
 
 ## Every regiment with a channel. The commander's name only once he takes calls.

@@ -8,15 +8,15 @@ extends RefCounted
 ##   the first fight beside them (beside.gd) opens the channel: meet()
 ##   every few turns their commander has something for you: offer(reg)
 ##     command   a fight he wants YOU to lead (row() is its Beside.FIGHTS row)
-##     borrow    he takes some of your men for some turns: lend(), then _home()
 ##     transfer  a corporal of his wants to join you. Scarce
 ##     favour    he has stopped calling, and he's in trouble. Go anyway
 ##     joint     from Brothers on, once: a mission of several jobs with them
+##   beside that there are small jobs for a few of your men: Expeditions
 ##   what you do about it moves `rel`, and every step up the ladder (STEPS)
 ##   gives you something (_reached)
 ##
-## State: Game.contacts = {"v": 1, "<reg>": {...}, "out": [men lent], "aid": reg,
-## "next_call": turn}. A regiment's own: rel, best (the highest step reached),
+## State: Game.contacts = {"v": 1, "<reg>": {...}, "aid": reg, "next_call": turn,
+## and what Expeditions keeps there}. A regiment's own: rel, best (the highest step reached),
 ## next (turn from which he may call), offer, n (offers so far), last (job ids),
 ## moved (corporals over), next_move, aid_at, greeted, chat, silent, joint (the
 ## turn you did the big one together), next_joint.
@@ -39,18 +39,16 @@ const BACK_AT := 10           ## where the favour puts you
 
 const WON := 10               ## a fight you led for him
 const LOST := -3
-const SENT := 3               ## men lent, and again when they come home
 const NO := -2
 const LATE := -2              ## you never answered
 const NOSHOW := -6            ## you said yes and didn't come
 const MOVED := 1              ## you took his corporal in
 
 const FIRST := 3              ## turns from the first fight beside them to his first call
-const GAP := [5, 8]           ## turns between two offers of one regiment
+const GAP := [8, 12]          ## turns between two offers of one regiment
 const APART := 2              ## turns between two calls, whoever calls
 const OPEN := 2               ## this many can be waiting for your answer
 const STAYS := 10             ## turns an offer stays open, on top of the way there
-const LEFT_ABOARD := 4        ## fit men he leaves you when he borrows some
 const TRANSFERS := [0, 0, 1, 2, 3]     ## corporals who have come over by each step
 const MOVE_GAP := 20
 const AID_GAP := 15           ## turns before they can help you out again
@@ -123,6 +121,7 @@ static func meet(reg: String, quiet := false, next_door := false) -> void:
 		return
 	var s := state(reg)
 	s.next = Game.turn + FIRST
+	Expeditions.fill(reg)
 	if next_door:
 		s.next_door = true
 	if quiet:
@@ -139,6 +138,10 @@ static func sync() -> void:
 	for reg in PEOPLE:
 		if Beside.step(reg) == "done" and not open(reg):
 			meet(reg, true)
+	# A call for men from before the boards: they're up there now.
+	for reg in PEOPLE:
+		if String(offer(reg).get("kind", "")) == "borrow":
+			state(reg).offer = {}
 	Game.contacts.v = 1
 
 
@@ -187,7 +190,7 @@ static func along(reg: String) -> float:
 static func gives(reg: String, i: int) -> String:
 	match i:
 		1:
-			return "+25% mission pay"
+			return "+25% pay"
 		2:
 			return "armour" if Game.json_led else "armour, transfers"      # (a LEGO campaign gets its men from the tracker)
 		3:
@@ -253,7 +256,7 @@ static func running() -> bool:
 static func tick() -> void:
 	if not running():
 		return
-	_home()
+	Expeditions.tick()
 	for reg in PEOPLE:
 		if open(reg):
 			_turn(reg)
@@ -265,7 +268,7 @@ static func _turn(reg: String) -> void:
 	if not o.is_empty():
 		_watch(reg, s, o)
 		return
-	if Game.turn < int(s.next) or Game.turn < int(Game.contacts.get("next_call", 0)) or not lent_to(reg).is_empty():
+	if Game.turn < int(s.next) or Game.turn < int(Game.contacts.get("next_call", 0)):
 		return
 	# (What waits for ever, a favour or the joint operation, takes no place.)
 	if not silent(reg) and PEOPLE.keys().filter(func(r): return offer(r).has("ends") and not taken(r)).size() >= OPEN:
@@ -291,9 +294,6 @@ static func _ring(reg: String) -> void:
 			_chime("Overheard: %s in trouble on %s" % [unit(reg), world_name(o)], "reg_trouble", reg, {"planet": world_name(o)})
 		"command":
 			_chime("%s: mission on %s" % [unit(reg), world_name(o)], "reg_command", reg, {"planet": world_name(o)})
-		"borrow":
-			var n := men(int(job(reg).men))
-			_chime("%s: %s needed" % [unit(reg), n], "reg_borrow", reg, {"men": n.replace("1 ", "one ").replace("2 ", "two ").replace("3 ", "three ").replace("4 ", "four ")})
 		"transfer":
 			_chime("%s: transfer request, Cpl. %s" % [unit(reg), o.man.name], "reg_transfer", reg, {"man": o.man.name})
 	Game.changed.emit()
@@ -395,8 +395,6 @@ static func job_of(reg: String, o: Dictionary) -> Dictionary:
 			return ContactJobs.command(reg, String(o.job))
 		"favour":
 			return ContactJobs.FAVOUR[reg]
-		"borrow":
-			return ContactJobs.borrow(reg, String(o.job))
 	return {}
 
 
@@ -422,20 +420,12 @@ static func _think_of(reg: String) -> Dictionary:
 			return {"kind": "joint", "job": "joint", "pid": pid}
 	if int(s.moved) < int(TRANSFERS[step(reg)]) and Game.turn >= int(s.next_move) and not Game.json_led:
 		return {"kind": "transfer", "man": _corporal(reg), "ends": Game.turn + STAYS}
-	# The first thing he asks is a fight. After that it's either, and seldom
-	# the same twice running.
-	var want := "command"
-	if int(s.n) > 0:
-		want = "borrow" if randf() < (0.65 if String(s.get("kind", "")) == "command" else 0.35) else "command"
-	for kind in ([want, "command", "borrow"] if want == "borrow" else ["command", "borrow"]):
-		var o := _command(reg) if kind == "command" else _borrow(reg)
-		if not o.is_empty():
-			s.kind = kind
-			s.last.append(String(o.job))
-			while s.last.size() > 2:
-				s.last.pop_front()
-			return o
-	return {}
+	var o := _command(reg)
+	if not o.is_empty():
+		s.last.append(String(o.job))
+		while s.last.size() > 2:
+			s.last.pop_front()
+	return o
 
 
 ## The jobs he has, the ones you've just done last.
@@ -466,17 +456,6 @@ static func _fight(reg: String, kind: String, j: Dictionary) -> Dictionary:
 	if kind != "favour":
 		o.ends = Game.turn + way(pid) + STAYS
 	return o
-
-
-static func _borrow(reg: String) -> Dictionary:
-	var fit := lendable().size() - LEFT_ABOARD
-	for r in PEOPLE:           # (another of them may be asking already)
-		if String(offer(r).get("kind", "")) == "borrow":
-			fit -= int(job(r).men)
-	for j in _fresh(reg, ContactJobs.BORROW[reg]):
-		if int(j.men) <= fit:
-			return {"kind": "borrow", "job": String(j.id), "ends": Game.turn + STAYS}
-	return {}
 
 
 ## Turns for the nearest of your ships to get there.
@@ -603,163 +582,6 @@ static func act(reg: String, what: String) -> void:
 	Game.changed.emit()
 
 
-# ================================================================ men lent out
-
-static func out() -> Array:
-	if not Game.contacts.has("out"):
-		Game.contacts.out = []
-	return Game.contacts.out
-
-
-## Every man who is with another regiment now (RankRules.away).
-static func away() -> Array:
-	var men := []
-	for g in Game.contacts.get("out", []):
-		for m in g.men:
-			men.append(m.t)
-	return men
-
-
-## The group that is with this regiment ({} = none).
-static func lent_to(reg: String) -> Dictionary:
-	for g in Game.contacts.get("out", []):
-		if String(g.reg) == reg:
-			return g
-	return {}
-
-
-## Who could go: [{t, army, squad}], the best for the job first. Not the
-## wounded, the story's own men, the pilots of a squadron or whoever is on a
-## world's defence, and nobody off a ship that is in a battle.
-static func lendable(j := {}) -> Array:
-	var all := []
-	for a in Game.armies:
-		if a.faction != Game.REPUBLIC or not a.has("ship") or busy(a):
-			continue
-		var fly: Array = a.get("wing", {}).get("pilots", [])
-		for sq in a.squads:
-			if Brig.guards(sq):
-				continue
-			for t in sq.troopers:
-				if not Works.fit(t) or t.get("in_infirmary", false) or t.get("hero", false) or t.has("learn") \
-						or String(t.get("cast", "")) != "" or int(t.get("uid", 0)) in fly:
-					continue
-				all.append({"t": t, "army": a, "squad": sq})
-	if not j.is_empty():
-		all.sort_custom(func(x, y):
-			var gx := good(j, x.t)
-			if gx != good(j, y.t):
-				return gx
-			return Game.seniority(x.t) > Game.seniority(y.t))
-	return all
-
-
-## In a space battle, or over a world where one is on: nobody gets off or on.
-static func busy(a: Dictionary) -> bool:
-	return Game.battles.has(a.planet) and not Game.in_transit(a) or Game.ship_fighting(a)
-
-
-static func good(j: Dictionary, t: Dictionary) -> bool:
-	return Classes.of(t) in j.get("best", [])
-
-
-## The odds that he comes home hurt.
-static func risk(j: Dictionary, t: Dictionary) -> float:
-	return float(j.risk) * (0.5 if good(j, t) else 1.0)
-
-
-## Off they go. picked = entries of lendable().
-static func lend(reg: String, picked: Array) -> String:
-	var j := job(reg)
-	if String(offer(reg).get("kind", "")) != "borrow" or picked.size() != int(j.men):
-		return "Men needed: %d" % int(j.get("men", 0))
-	var free := lendable()      # (a battle can have started while you were picking)
-	for e in picked:
-		if not free.any(func(f): return is_same(f.t, e.t) and is_same(f.squad, e.squad)):
-			return "%s: not available" % e.t.name
-	var gone := []
-	for e in picked:
-		e.of = e.squad.troopers.size()
-	for e in picked:
-		e.squad.troopers.erase(e.t)
-		e.t.erase("lead")
-		gone.append({"t": e.t, "army": int(e.army.id), "squad": String(e.squad.name), "of": int(e.of)})
-	out().append({"reg": reg, "job": String(j.id), "back": Game.turn + int(j.turns), "men": gone})
-	Game.tidy_teams()
-	state(reg).offer = {}
-	_rest(reg)
-	state(reg).next = Game.turn + int(j.turns) + GAP[0]
-	_tell(reg, "On loan: %s, %s, %d turns" % [", ".join(gone.map(func(m): return String(m.t.name))), unit(reg), int(j.turns)], ContactLines.react(reg, "lend"))
-	add(reg, SENT)
-	Game.queue_save()
-	Game.changed.emit()
-	return ""
-
-
-static func _home() -> void:
-	for g in out().duplicate():
-		if Game.turn < int(g.back):
-			continue
-		var j := ContactJobs.borrow(String(g.reg), String(g.job))
-		if not g.has("hurt"):
-			g.hurt = []            # (in the group: they can come home in two parts)
-		var hurt: Array = g.hurt
-		for m in g.men.duplicate():
-			var a := Game.army_by_id(int(m.army))
-			if not a.is_empty() and busy(a):
-				continue           # (the shuttle can't put down in the middle of a battle)
-			Game.award_xp(m.t, ContactJobs.lesson(j), true)
-			if randf() < risk(j, m.t):
-				m.t.wounded = true
-				m.t.scarred = true
-				hurt.append(String(m.t.name))
-			_put_back(m)
-			g.men.erase(m)
-		if not g.men.is_empty():
-			continue
-		out().erase(g)
-		RankRules.settle()
-		var stat := "Back from the %s. Experience: +%d." % [unit(g.reg), ContactJobs.lesson(j)]
-		if not hurt.is_empty():
-			stat += " Wounded: %s." % ", ".join(hurt)
-		_tell(g.reg, stat, ContactLines.react(g.reg, "home" if hurt.is_empty() else "hurt"))
-		add(g.reg, SENT)
-		Game.queue_save()
-		Game.changed.emit()
-
-
-## Back in his own detachment, else with his ship's reserves, else in the
-## reserves of whoever has a bunk. (Never a detachment of its own: they go by
-## their names, and two groups can come home with nowhere to go.)
-static func _put_back(m: Dictionary) -> void:
-	var a := Game.army_by_id(int(m.army))
-	if a.is_empty() or a.faction != Game.REPUBLIC or Game.army_size(a) >= Game.ship_capacity(a):
-		a = bunk()
-		if a.is_empty():
-			a = Game.mixoo_ship()      # (somebody strings up a hammock)
-		if a.is_empty():
-			Prologue.berth([m.t], "Back from loan")
-			return
-	for sq in a.squads if int(a.id) == int(m.army) else []:
-		# (A detachment from before there was a limit is as big again as it was.)
-		var full: bool = TeamSize.room(sq) <= 0 and sq.troopers.size() >= int(m.get("of", 0))
-		if String(sq.name) == String(m.squad) and not full and RankRules.corporal_problem(m.t, sq) == "":
-			sq.troopers.append(m.t)
-			return
-	Game.reserves_of(a).troopers.append(m.t)
-	Game._reserves_last(a)
-
-
-## A detachment was renamed or moved to another ship: its men on loan still
-## find it (Game.rename_team, Game.move_squad).
-static func team_moved(army_id: int, was: String, to_army: int, to: String) -> void:
-	for g in Game.contacts.get("out", []):
-		for m in g.men:
-			if int(m.army) == army_id and String(m.squad) == was:
-				m.army = to_army
-				m.squad = to
-
-
 # ================================================================ a man of theirs for good
 
 static func _corporal(reg: String) -> Dictionary:
@@ -781,6 +603,7 @@ static func _corporal(reg: String) -> Dictionary:
 	var cls := String(able[0]) if not able.is_empty() else "infantry"
 	var t := {"name": name if name != "" else num, "num": num, "rank": "corporal", "role": "", "cls": cls, "reg": reg, "from": reg}
 	t.body = {"armour": _kit(reg, cls)}
+	t.skills = Expeditions.taught(reg)
 	return t
 
 
@@ -1075,9 +898,6 @@ static func objectives() -> Array:
 
 
 static func idle_line(reg: String) -> String:
-	var g := lent_to(reg)
-	if not g.is_empty():
-		return "On loan: %s\nBack: %s" % [", ".join(g.men.map(func(m): return String(m.t.name))), turns(maxi(1, int(g.back) - int(Game.turn)))]
 	return "Work: none\nWay back: 1 favour" if silent(reg) else "Work: none"
 
 
@@ -1091,17 +911,11 @@ static func card(reg: String) -> Dictionary:
 			return _fight_card(reg, o, j)
 		"joint":
 			return _joint_card(reg, o)
-		"borrow":
-			return {"icon": j.icon, "title": j.title, "type": "Men to borrow", "facts": [
-				["Men", str(int(j.men))], ["Away", turns(int(j.turns))],
-				["Best", ", ".join((j.best as Array).slice(0, 2).map(func(c): return String(Classes.info(c).name)))],
-				["Risk", "%d%% wounded" % roundi(float(j.risk) * 100)], ["Experience", "+%d each" % ContactJobs.lesson(j)],
-				["Relations", "%+d" % (SENT * 2), UITheme.GREEN], ["Answer in", turns(int(o.ends) - int(Game.turn))]],
-				"acts": [{"id": "pick", "icon": "person", "text": "Pick men", "hot": true}, {"id": "decline", "icon": "x", "text": "Decline"}]}
 		"transfer":
 			var bed := bunk()
 			return {"icon": "person", "title": "Cpl. %s" % o.man.name, "type": "Transfer request", "facts": [
 				["Class", String(Classes.info(String(o.man.cls)).name)], ["Perks", "2 to pick"], ["Armour", unit(reg)],
+				["Skills", ", ".join(Skills.ALL.filter(func(id): return Skills.level(o.man, id) > 0).map(func(id): return "%s %d" % [Skills.title(id), Skills.level(o.man, id)]))],
 				["Berth", String(bed.name) if not bed.is_empty() else "none free", UITheme.TEXT if not bed.is_empty() else UITheme.ACCENT],
 				["Answer in", turns(int(o.ends) - int(Game.turn))]],
 				"acts": [{"id": "accept", "icon": "check", "text": "Accept", "hot": true, "off": bed.is_empty()}, {"id": "decline", "icon": "x", "text": "Decline"}]}

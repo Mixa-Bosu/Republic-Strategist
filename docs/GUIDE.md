@@ -179,7 +179,13 @@ Help a regiment once and its commander takes your calls, at the terminal behind 
 - **Myre, 50th Saberjowl Regiment:** jungles, swamps and long jobs on foot.
 - **83rd Chemical Warfare Regiment:** the fifth channel. It stays locked until their own story is in the game.
 
-They ask for two things: a mission you command yourself with two of their men along, or a few of your men on loan for five to nine turns. Relations go from Known (better pay) to Trusted (their armour, and a corporal who may want to join you), Allied (support in a fight of yours) and Brothers (one big job together). Say no and it costs a little, don't turn up and it costs more.
+They ask for a mission now and then that you command yourself, with two of their men along. Relations go from Known (better pay) to Trusted (their armour, and a corporal who may want to join you), Allied (support in a fight of yours) and Brothers (one big job together). Say no and it costs a little, don't turn up and it costs more.
+
+**Expeditions** are their small jobs, in a list of their own on the same terminal. Pick one and the best men for it are ticked for you: one to four of them, away for three to eight turns. They go with the other regiment, come home on their own and bring credits or supplies, sometimes intel, an attachment or droid scrap. Leave a job up and nobody minds.
+
+- **Success:** every job shows its odds. Men of the right class, men who are good at what the job trains, and a sergeant make them better. Wounded men make them worse. Some jobs need a medic, a sniper or another class. If it goes wrong there is no pay, the men learn half as much, and the risk is double.
+- **Skills:** Aim, Awareness, Reflexes, Endurance, Stealth and Salvage, five levels each. Expeditions are the only way to train them, and they count in every ground battle. They're on every trooper's record in the lockers.
+- **Who comes home:** a man can be wounded out there. One with a plaster on his record is killed instead, as in any fight, unless a medic is in the team. Wounded men can go too, and it can kill them the same way.
 
 The 100th Clone Company has no channel. Their armour is yours once you've helped them on Umbara.
 

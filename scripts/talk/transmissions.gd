@@ -99,7 +99,7 @@ const SPEAKERS := {
 	"uro_ready": ["uro", "minks"],   # and so can the captain (beside.gd)
 	"reg_open": ["chime", "minks"],     # the regiments' commanders (contacts.gd): Chime puts them on
 	"reg_command": ["chime", "minks"],
-	"reg_borrow": ["chime", "minks"],
+	"reg_board": ["chime", "minks"],
 	"reg_transfer": ["chime", "minks"],
 	"reg_trouble": ["chime", "minks"],
 	"reg_joint": ["chime", "minks"],
@@ -562,9 +562,10 @@ const LINES := {
 		"chime": ["{name} on the regiment channel, sir. He'd like you to lead something on {planet}.", "The {reg}, sir. A mission on {planet}. He asked for you by name. Well, by rank."],
 		"*": ["{name} asks if you'd command a mission on {planet}, sir."],
 	},
-	"reg_borrow": {
-		"chime": ["{name} would like to borrow {men}, sir. He says it's only a loan.", "The {reg} are {men} short, sir. {name}'s on the line."],
-		"*": ["{name} asks for the loan of {men}, sir."],
+	"reg_board": {
+		"chime": ["{name} has some small jobs going, sir. A few of our men could go along and see something. They're on the terminal behind me.",
+			"The {reg} could use a hand here and there, sir. Small jobs. I've put the list on the terminal behind me."],
+		"*": ["{name} has some small jobs for a few of our men, sir. They're on the terminal behind Chime."],
 	},
 	"reg_transfer": {
 		"chime": ["{name} has a corporal who wants to come to us, sir. That doesn't happen every day.", "Transfer request from the {reg}, sir. A corporal. He's called {man}."],

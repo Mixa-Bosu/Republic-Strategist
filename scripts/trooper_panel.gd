@@ -490,7 +490,9 @@ func _fill_head() -> void:
 		var n := UITheme.title("%d / %d" % [now, most], 16, tone.lightened(0.45))
 		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hp.add_child(n)
-		if t.get("in_infirmary", false):
+		if Expeditions.back_in(t) > 0:
+			_head.add_child(UITheme.label("Status: expedition. Back in: %s" % Contacts.turns(Expeditions.back_in(t)), 14, UITheme.MUTED))
+		elif t.get("in_infirmary", false):
 			_head.add_child(UITheme.label("Status: in the infirmary", 14, UITheme.GREEN))
 		elif hurt:
 			_head.add_child(UITheme.label("Status: wounded. Needs an infirmary or med bay", 14, UITheme.ACCENT))
@@ -544,7 +546,7 @@ static func health_of(t: Dictionary) -> int:
 	var hp := int(Classes.stats(Classes.of(t)).hp) + int(Game.rank_info(t.rank).hp) + int(t.get("armour", 0))
 	for id in Perks.owned(t):
 		hp += int(Perks.HEALTH.get(id, 0))
-	return hp
+	return hp + Skills.health(t)
 
 
 func _fill_tab() -> void:
@@ -598,6 +600,8 @@ func _fill_record() -> void:
 			both.add_child(UITheme.label("%d of %d" % won, 15, UITheme.MUTED))
 		if first and int(nx[2]) > RankRules.BATTLES:
 			_info.add_child(UITheme.label("A battle without a kill: +%d battle" % (RankRules.BATTLES_QUIET - RankRules.BATTLES), 15, UITheme.MUTED))
+	if not t.get("hero", false) and not t.get("droid", false):
+		_fill_skills()
 	var how := Officers.style(t)
 	if how != "" and not t.has("fell") and not t.get("hero", false):
 		_info.add_child(UITheme.label("%s officer. %s." % [Officers.info(how).name, Officers.ship_words(t)], 15, UITheme.TEXT, true))
@@ -619,6 +623,17 @@ func _fill_record() -> void:
 	if not where.is_empty():
 		_info.add_child(UITheme.label("  ·  ".join(where), 14, UITheme.MUTED, true))
 	_fill_stats(Game.record_of(t))
+
+
+func _fill_skills() -> void:
+	var head := HBoxContainer.new()
+	_info.add_child(head)
+	var h := UITheme.title("Skills", 18)
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(h)
+	if int(_t.get("trips", 0)) > 0:
+		head.add_child(UITheme.label("Expeditions: %d" % int(_t.trips), 15, UITheme.MUTED))
+	_info.add_child(SkillBlock.new(_t))
 
 
 ## His service as numbers: where it began, then battles fought, battles won and

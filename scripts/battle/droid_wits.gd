@@ -111,7 +111,7 @@ func _sees_any(u: Dictionary) -> bool:
 		if b.sight == null:
 			if far <= b.SIGHT and b.line_of_sight(u.cell, m.cell):
 				return true
-		elif not b.mission.hidden(m, u) and (b.sight.can_see(u, m.cell) or b.sight.known.has(m.t.uid) and far <= float(u.range) and b.line_of_sight(u.cell, m.cell)):
+		elif not b.mission.hidden(m, u) and (b.sight.notices(u, m) or b.sight.known.has(m.t.uid) and far <= float(u.range) and b.line_of_sight(u.cell, m.cell)):
 			return true
 	return false
 

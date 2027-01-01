@@ -137,8 +137,8 @@ const CHAT := {
 
 ## accept, no, late (you never answered), won, wreck (won, but their tank is
 ## gone), lost, left (lost, and the man you came for is still there), noshow
-## (you said yes and didn't come), lend, home, hurt (home, but not all in one
-## piece), favour.
+## (you said yes and didn't come), favour. What he says about your men on an
+## expedition is in ExpeditionJobs.
 const REACT := {
 	"38": {
 		"accept": "Marvellous, sir! I'll tell her you're coming.",
@@ -149,9 +149,6 @@ const REACT := {
 		"lost": "Everybody's out of there, sir. We'll call that one a draw.",
 		"left": "He's still in there, sir. We'll get him out, one way or another. I've told his tank he's on leave.",
 		"noshow": "We waited for you as long as we could, sir. I had to pull them out.",
-		"lend": "Much obliged, sir. I'll have them back with clean hands. No. I'll have them back.",
-		"home": "Your men are on their way home, sir. Splendid fellows. One of them hugged a tank.",
-		"hurt": "They're coming home, sir, with a few dents. The good kind. They'll mend.",
 		"favour": "You came for her without being asked, sir. I've no words. That's rare. Thank you."},
 	"496": {
 		"accept": "Good. Dress for a breeze, sir.",
@@ -161,9 +158,6 @@ const REACT := {
 		"lost": "You got everyone off, sir. It'll still be there tomorrow. They usually are.",
 		"left": "He's still out there, General. I'll send for him when the wind drops. It never does. So I'll send tonight.",
 		"noshow": "We looked out for you, General. We had to come down in the end.",
-		"lend": "Thank you, sir. I'll see they get gloves.",
-		"home": "Your men are on their way back, General. They've stopped complaining. It took four days.",
-		"hurt": "They're coming back, sir. A little frostbite, and one of the droids could aim. My medic's seen to them.",
 		"favour": "Nobody asked you to come up there, General. You came all the same. We'll remember that when it's warm. So, always."},
 	"91": {
 		"accept": "Good.",
@@ -172,9 +166,6 @@ const REACT := {
 		"won": "Clean. ...Thank you, sir.",
 		"lost": "It happens. It'll come back that way.",
 		"noshow": "We waited.",
-		"lend": "Thank you. ...You'll get back what you lent.",
-		"home": "On the way back. Good work. ...I said so. Out loud.",
-		"hurt": "On the way back. Hurt. Kept quiet about it, too. ...I liked that.",
 		"favour": "You weren't asked. ...I owe you one, sir. I don't owe many."},
 	"50": {
 		"accept": "Right. Bring spare boots, sir.",
@@ -184,9 +175,6 @@ const REACT := {
 		"lost": "Everybody walked out. That's the bit I count.",
 		"left": "He's still in there, sir. We'll walk in again tonight. He knows we will.",
 		"noshow": "We held on for you a while, sir. Then we moved.",
-		"lend": "Thank you, sir. I'll put them in the middle of the line.",
-		"home": "Your men are coming home, sir. Wetter than you gave them to me. They did all right.",
-		"hurt": "They're coming home, sir. Knocked about a bit. Not one of them dropped his pack.",
 		"favour": "You came in after my boys without a word from me. ...I've not had that often, sir. Thank you."},
 }
 

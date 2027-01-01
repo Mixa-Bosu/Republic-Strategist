@@ -230,7 +230,9 @@ func _ready() -> void:
 		["Next commander calls", _channels.bind("call"), "The first one with nothing on calls right away."],
 		["Relations +15, all", _channels.bind("up"), "With everyone whose channel is open. Known 10, Trusted 30, Allied 55, Brothers 80."],
 		["Relations -15, all", _channels.bind("down"), "At -15 a regiment goes silent, and a favour wins it back."],
-		["Lent men home now", _channels.bind("home"), "Whoever is with another regiment is back, with his experience (and perhaps a wound)."],
+		["Expeditions home now", _channels.bind("home"), "Every team that is with another regiment is back: it went well or it didn't, somebody may be hurt, or dead."],
+		["New expeditions", _channels.bind("jobs"), "Every board is wiped and filled again."],
+		["Skills +5, everyone", _channels.bind("skills"), "Five points in every skill, for every man who can go on an expedition."],
 		["Lock them again", _lock_armour, "Back to plain armour and the 77th Expeditionary Fleet's, plus whatever the story has already earned you."],
 	])
 	var eggs := []
@@ -739,7 +741,7 @@ func _channels(what: String) -> String:
 		return "No channel is open yet."
 	match what:
 		"call":
-			var free := Contacts.PEOPLE.keys().filter(func(r): return Contacts.open(r) and Contacts.offer(r).is_empty() and Contacts.lent_to(r).is_empty())
+			var free := Contacts.PEOPLE.keys().filter(func(r): return Contacts.open(r) and Contacts.offer(r).is_empty())
 			if free.is_empty():
 				return "All of them have asked you something already."
 			var s := Contacts.state(free[0])
@@ -752,9 +754,19 @@ func _channels(what: String) -> String:
 			for reg in Contacts.PEOPLE:
 				Contacts.add(reg, 15 if what == "up" else -15)
 		"home":
-			for g in Contacts.out():
+			for g in Expeditions.out():
 				g.back = Game.turn
-			Contacts._home()
+			Expeditions._home()
+		"jobs":
+			for reg in Contacts.PEOPLE:
+				for k in ["board", "next_post", "did"]:
+					Contacts.state(reg).erase(k)
+				if Expeditions.has_board(reg):
+					Expeditions.fill(reg)
+			return "Jobs up: %d." % Expeditions.open_jobs()
+		"skills":
+			for e in Expeditions.free_men():
+				Skills.train(e.t, {"aim": 5, "awareness": 5, "reflexes": 5, "endurance": 5, "stealth": 5, "salvage": 5})
 	Game.queue_save()
 	Game.changed.emit()
 	return ", ".join(Contacts.PEOPLE.keys().filter(Contacts.open).map(func(r): return "%s: %s (%d)" % [Contacts.unit(r), Contacts.word(r), Contacts.rel(r)]))

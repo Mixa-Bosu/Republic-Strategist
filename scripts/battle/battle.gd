@@ -1558,6 +1558,8 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 	# Class perks, and his own buttons. Droids have none.
 	if faction == Game.REPUBLIC and not droid:
 		perks.arm(u, ours(planet_id))
+		if not tutorial:
+			u.hp += Skills.health(t)
 	if t.get("boss", false):
 		# A Separatist general: tough, sharp-eyed and hits hard.
 		u.hp += 10
@@ -4475,7 +4477,7 @@ func _awake(u: Dictionary) -> bool:
 		_wake_post(u)
 		return true
 	for m in mine:
-		if Vector2(m.cell).distance_to(Vector2(u.cell)) <= (WAKE_SEE if not deck.is_empty() else air.notice(FIELD_SEE, m.cell)) and line_of_sight(m.cell, u.cell):
+		if Vector2(m.cell).distance_to(Vector2(u.cell)) + Skills.quiet(m.t) <= (WAKE_SEE if not deck.is_empty() else air.notice(FIELD_SEE, m.cell)) and line_of_sight(m.cell, u.cell):
 			_wake_post(u)
 			return true
 	return false
@@ -4487,7 +4489,7 @@ func notices(d: Dictionary, m: Dictionary, at: Vector2i) -> bool:
 		return mission.catches(d, at)
 	if _perk(m, "rec_quiet"):
 		return _cheb(at, d.cell) <= BattlePerks.QUIET and line_of_sight(at, d.cell)
-	return Vector2(at).distance_to(Vector2(d.cell)) <= (WAKE_SEE if not deck.is_empty() else air.notice(FIELD_SEE, at)) and line_of_sight(at, d.cell) \
+	return Vector2(at).distance_to(Vector2(d.cell)) + Skills.quiet(m.t) <= (WAKE_SEE if not deck.is_empty() else air.notice(FIELD_SEE, at)) and line_of_sight(at, d.cell) \
 		or int(_step_field([at]).get(d.cell, 999)) <= air.carry(WAKE_HEAR)
 
 
