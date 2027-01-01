@@ -491,7 +491,8 @@ func _fill_head() -> void:
 		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hp.add_child(n)
 		if Expeditions.back_in(t) > 0:
-			_head.add_child(UITheme.label("Status: expedition. Back in: %s" % Contacts.turns(Expeditions.back_in(t)), 14, UITheme.MUTED))
+			var g := Expeditions.team_of(t)
+			_head.add_child(UITheme.label(Expeditions.status(g), 14, UITheme.ACCENT if g.has("trap") else UITheme.MUTED))
 		elif t.get("in_infirmary", false):
 			_head.add_child(UITheme.label("Status: in the infirmary", 14, UITheme.GREEN))
 		elif hurt:

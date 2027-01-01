@@ -46,7 +46,7 @@ func build(v: Node3D, m: Mission) -> void:
 		_guns.append(_gun(g.rect))
 	if not _guns.is_empty():
 		HeavyBolt.warm(view.camera)
-	for r in m.map.gens if not m is SoiDiscs else []:
+	for r in m.map.gens if not m is SoiDiscs and not m is SearchRescue else []:
 		_gens.append(_generator(r) if m.kind == "power" else _charge_point(r))
 	if not m.dome.is_empty():
 		_raise_shield(m.dome)
@@ -63,13 +63,13 @@ func build(v: Node3D, m: Mission) -> void:
 		_siege_gun_at(m.map.landmark, m.edge.get("standing", false))
 	elif city == null and m.info.has("landmark") and (m.map.get("landmark", Rect2i()) as Rect2i).size != Vector2i.ZERO:
 		_wreck_at(m.map.landmark, String(m.info.landmark))
-	if m is SoiFight or m is SoiDiscs or m is RidgeFight:
+	if m is SoiFight or m is SoiDiscs or m is RidgeFight or m is SearchRescue:
 		m.dress(self)
 
 
 ## The things of the mission nobody walks through (Solid).
 func solids() -> Array:
-	return (_guns + _gens).filter(func(g): return g.node != null).map(func(g): return g.node) + ([_landmark] if _landmark != null else []) + (city.solids() if city != null else []) + (mission.solids() if mission is SoiDiscs else [])
+	return (_guns + _gens).filter(func(g): return g.node != null).map(func(g): return g.node) + ([_landmark] if _landmark != null else []) + (city.solids() if city != null else []) + (mission.solids() if mission is SoiDiscs or mission is SearchRescue else [])
 
 
 ## The wreck this fight is about, lying along the field and still smoking.

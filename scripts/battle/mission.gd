@@ -1325,6 +1325,11 @@ func can_leave() -> bool:
 	return _locked_up() and (after or kind in PRISON and calls > 0)
 
 
+## The button for that: [what it says, when it asks again, its tooltip].
+func leave_words() -> Array:
+	return ["Fall back", "Mission lost. Sure?", "Leave the prisoner behind. Mission: lost."]
+
+
 ## Is it about somebody who has to be got out, whoever else is still standing?
 func _stays() -> bool:
 	return after or kind in PRISON

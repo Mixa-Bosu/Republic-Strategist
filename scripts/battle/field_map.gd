@@ -202,6 +202,8 @@ func _make(spec: Dictionary) -> Dictionary:
 		_place_gens()
 	if int(spec.get("discs", 0)) > 0:
 		_place_discs()
+	if int(spec.get("places", 0)) > 0:
+		_place_places()
 	if bool(spec.get("core", false)):
 		_place_core()
 	if bool(spec.get("big", false)):
@@ -683,6 +685,18 @@ func _place_discs() -> void:
 		_stand_on(g)
 		for c in _cells(g):
 			grid[c.x][c.y] = CRATE
+
+
+## Three places to search (SearchRescue), one after the other down a long field
+## and never two on the same side in a row: each a wreck or a ruin with room all
+## the way round it.
+func _place_places() -> void:
+	var top := _rng.randi() % 2 == 0
+	for x in [_rng.randi_range(10, 11), _rng.randi_range(17, 19), _rng.randi_range(cols - 7, cols - 6)]:
+		var g := Rect2i(x, _rng.randi_range(1, 2) if top else _rng.randi_range(rows - 5, rows - 4), 4, 3)
+		gens.append(g)
+		_stand_on(g)
+		top = not top
 
 
 ## A shield projector: its foot is three tiles wide and low enough to shoot
@@ -1197,6 +1211,9 @@ func _posts(n: int, guard: String) -> Array:
 		"gens":
 			for g in gens:
 				out.append(_near(g.position, 2))
+		"places":
+			for g in gens:
+				out.append(_near(g.get_center(), 6).filter(func(c): return not (g as Rect2i).grow(2).has_point(c)))
 		"core":
 			for i in 2:
 				out.append(_near(core.get_center(), 3))

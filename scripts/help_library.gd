@@ -88,6 +88,8 @@ const TOPICS := [
 		"[b]Failed[/b]\nPay and finds: none\nSkills: half\nRisk for every man: double",
 		"[b]Who can go[/b]\nAnyone aboard, wounded too\nNot: story characters, squadron pilots, men in the infirmary\nNeeds a class: 1 of them in the team",
 		"[b]Hurt out there[/b]\nFirst wound ever: comes home wounded\nPlaster on his record: killed\nMedic in the team: nobody is killed",
+		"[b]Ambushed[/b]\nHow often: 1 failed job in 3, never with the first teams\nTime to get there: 3 turns\nGunship in the hangar: 2 of your men, 1 of theirs\nSearch: 3 places, blaster fire near the right one\nThen: everyone back to the gunship, or every droid destroyed\nAll out: half the pay, 1 extra point in every skill of the job",
+		"[b]Captured[/b]\nWho: ambushed men nobody came for, or left behind\nHeld: on that world, rank and skills kept\nFree them: prison break there, or take the world",
 		"[b]Skills[/b]\n{skills}\nShown: 2 bars. Top: 5 bars\nHalf a bar counts half",
 		"[b]Where skills come from[/b]\nNew trooper: 3 bars, spread his own way\nNew officer: 6 bars\nThe rest: expeditions",
 		"[b]Brought back[/b]\nCredits or supplies\nSometimes: intel, an attachment, droid scrap",

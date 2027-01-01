@@ -3,8 +3,9 @@ extends RefCounted
 ## A ground mission that waits for you at the gunship in the hangar, where you
 ## pick the squad or detachment that goes. What waits there: the first mission,
 ## straight after the Bastion is lost; a boarding party you have called for from
-## the prize screen; and every landing on a world, another regiment's fight that
-## you join included.
+## the prize screen; every landing on a world, another regiment's fight that
+## you join included; and the gunship that goes to look for the men of an
+## expedition who were ambushed (Ambush), with two men instead of a detachment.
 
 ## A boarding party called to the hangar: {id (the ship adrift), army,
 ## squad (the detachment the card had picked)}. Not saved: it is a button you
@@ -25,13 +26,13 @@ static var last := ""
 const BOARD_CALL := "We've shot her hangar's blast doors open, sir: a shuttle can fly straight in. Your boarding party's wanted in the hangar."
 
 
-## What waits: "outpost", "prize", "ground", "relief" or "".
+## What waits: "outpost", "prize", "ground", "relief", "rescue" or "".
 static func waiting() -> String:
 	if Game.phase == "tutorial" and Prologue.step() == "outpost":
 		return "outpost"
 	if last != "" and _live(last):
 		return last
-	for k in ["prize", "ground", "relief"]:
+	for k in ["prize", "ground", "relief", "rescue"]:
 		if _live(k):
 			return k
 	return ""
@@ -57,6 +58,8 @@ static func _live(what: String) -> bool:
 				relief = {}
 				return false
 			return true
+		"rescue":
+			return not Ambush.live().is_empty()
 	return false
 
 
@@ -130,6 +133,8 @@ static func where() -> String:
 			return "%s: %s" % [Game.planets[pid].name, String(Operation.OPS[op].title if op != "" else Mission.KINDS[Mission.for_world(pid)].title)]
 		"relief":
 			return String(relief_row(Game.army_by_id(int(relief.army))).title)
+		"rescue":
+			return "Search and rescue: %s" % Ambush.world(Ambush.live())
 	return ""
 
 
@@ -151,6 +156,9 @@ static func facts() -> Array:
 		"relief":
 			var f := relief_row(Game.army_by_id(int(relief.army)))
 			out.append(String(f.card if f.has("card") else f.own.brief))
+		"rescue":
+			out.append("Ambushed: %s" % Ambush.names(Ambush.live()))
+			out.append("Time left: %s" % Contacts.turns(Ambush.turns_left(Ambush.live())))
 	return out
 
 
@@ -173,6 +181,8 @@ static func alert() -> String:
 			return "Ground mission: hangar"
 		"relief":
 			return "Relief mission: hangar"
+		"rescue":
+			return "Rescue mission: hangar"
 	return ""
 
 

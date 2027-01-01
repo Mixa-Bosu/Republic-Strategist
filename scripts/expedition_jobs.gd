@@ -146,7 +146,11 @@ const WORDS := {
 		"send1": ["Much obliged, sir. I'll have him back with clean hands. No. I'll have him back.", "Splendid. I'll introduce him to the tanks first. It's only manners."],
 		"home1": ["Your man's on his way home, sir. Splendid fellow. He waved at the tanks.", "All done, sir! He's asked if he may come again. I said I'd ask."],
 		"hurt1": ["He's coming home, sir, with a few dents. The good kind. He'll mend."],
-		"fail1": ["He's coming home, sir. It didn't come off, I'm afraid. He did try."]},
+		"fail1": ["He's coming home, sir. It didn't come off, I'm afraid. He did try."],
+		"trap": ["Your men never came back to the column, sir. There's shooting on {world}, and it isn't us. Their signal's jammed, so we can't say where. My gunship will put you down as near as she dares. Bring two men. I'll lend you one of mine."],
+		"saved": ["All of them, sir? Oh, well done. Well done indeed. I've told the ladies. One of them blew her horn."],
+		"some": ["You brought back who you could, sir. Nobody could have asked for more. We'll find out where they took the rest."],
+		"taken": ["The shooting's stopped on {world}, sir. Your men were seen being marched off. Alive. I am so very sorry."]},
 	"496": {
 		"send": ["Thank you, sir. I'll see they get gloves.", "Good. I've told the cook. There'll be something hot, for a minute or so.",
 			"Much obliged, General. They'll want a second pair of socks. And a third.", "I'll meet them at the ramp, sir. It's easy to miss the ground in this.", "Kind of you, sir. We've kept them a place out of the wind. Nearly out of it."],
@@ -158,7 +162,11 @@ const WORDS := {
 		"send1": ["Thank you, sir. I'll see he gets a hat.", "Much obliged, General. He'll want a second pair of socks. And a third."],
 		"home1": ["Your man's on his way back, General. He's stopped complaining. It took a few days.", "On his way, sir. He'll find your ship rather stuffy."],
 		"hurt1": ["He's on his way, General. A little frostbite, and a little blaster. He'll mend in the warm."],
-		"fail1": ["It didn't work, General. He's coming back empty-handed. Cold hands, too."]},
+		"fail1": ["It didn't work, General. He's coming back empty-handed. Cold hands, too."],
+		"trap": ["Bad news, General. Your men have walked into an ambush on {world}. We had a signal, and then we had snow on every channel. My pilot can put you down near them. Near is the best he can do. Bring two men. I'll lend you my medic. They'll want him."],
+		"saved": ["All of them back. I'm in your debt, General. I don't say that often. One's lips stick."],
+		"some": ["You got some of them out, General. I've sent men up a ridge to see where the others were taken."],
+		"taken": ["It's gone quiet on {world}, General. The droids took them prisoner. On their feet, my lookout says. I'm sorry."]},
 	"91": {
 		"send": ["Thank you. ...You'll get back what you lent.", "Good.", "I'll watch them. They won't know.", "They'll do."],
 		"home": ["On the way back. Good work. ...I said so. Out loud.", "It's done. They're on their way.", "Home by tonight. Nobody saw them. ...I did.", "They were quiet. I liked that."],
@@ -168,13 +176,21 @@ const WORDS := {
 		"send1": ["Good.", "I'll watch him. He won't know.", "He'll do."],
 		"home1": ["He's on the way back. Good work. ...I said so. Out loud.", "Home by tonight. Nobody saw him. ...I did."],
 		"hurt1": ["On the way back. Hurt. Kept quiet about it, too. ...I liked that."],
-		"fail1": ["It didn't work. ...He's on the way back."]},
+		"fail1": ["It didn't work. ...He's on the way back."],
+		"trap": ["Ambush, on {world}. Your men are pinned. Signal's jammed. ...I know roughly where. Not where. Bring two. One of mine is at the gunship already."],
+		"saved": ["You went back for them. All of them. ...We don't forget that."],
+		"some": ["Some of them. ...We'll find the others. We're good at that."],
+		"taken": ["They took them. Alive. ...I saw the tracks on {world}. I know where they're held."]},
 	"50": {
 		"send": ["Thank you, sir. I'll put them in the middle of the line.", "Right. We'll show them where not to step.", "Good of you, sir. They'll be tired. They'll be all right."],
 		"home": ["Your men are coming home, sir. Wetter than you gave them to me. They did all right.", "They're on their way, sir. They walked every step of it.", "Done, sir. They can take their boots off now. I'd open a door first."],
 		"hurt": ["They're coming home, sir. Knocked about a bit. Not one of them dropped his pack."],
 		"fail": ["It didn't come off, sir. They're walking back. We'll give it another go."],
-		"dead": ["I've lost one of yours, sir. I'm sorry. We carried him out. Nobody gets left in there."]},
+		"dead": ["I've lost one of yours, sir. I'm sorry. We carried him out. Nobody gets left in there."],
+		"trap": ["Your men have been jumped on {world}, sir. I can hear the shooting. With the jamming I can't tell you where it is. Bring two men, and I'll give you one of mine. He's good at finding people."],
+		"saved": ["You got every one of them out, sir. On foot. My lot have talked about nothing else. Thank you."],
+		"some": ["You got some of them back, sir. It's more than most would have tried. We'll keep looking for the rest."],
+		"taken": ["They've been marched off, sir. Alive, all of them. We followed as far as we could, on {world}. I'm sorry."]},
 }
 const PLAIN := {
 	"send": ["Thank you, sir. We'll look after them.", "Much appreciated, sir. They'll be busy.", "Good of you, sir. We'll meet them when they land."],
@@ -187,6 +203,14 @@ const PLAIN := {
 	"hurt1": ["He's on his way home, sir. It got rough. He'll need your medic."],
 	"fail1": ["It didn't work out, sir. He's on his way home."],
 	"lost": ["More than one of yours isn't coming back, sir. I'm sorry. I should have pulled them out sooner."],
+	# (an ambush, and how it ended: Ambush)
+	"trap": ["Your men have been ambushed on {world}, sir. They're holding, but their signal's jammed and we can't tell where they are. Our gunship can put you down close by. Bring two men. One of ours goes with you."],
+	"saved": ["You got them all out, sir. I don't know many who'd have gone themselves. Thank you."],
+	"some": ["You got out who you could, sir. We'll find out where they've taken the rest."],
+	"taken": ["The droids have taken them, sir. Alive, as far as we know. They're being held on {world}."],
+	"trap1": ["Your man's been ambushed on {world}, sir. He's holding, but his signal's jammed and we can't tell where he is. Our gunship can put you down close by. Bring two men. One of ours goes with you."],
+	"saved1": ["You got him out, sir. I don't know many who'd have gone themselves. Thank you."],
+	"taken1": ["The droids have taken him, sir. Alive, as far as we know. He's being held on {world}."],
 }
 
 ## One a save knows and this list doesn't.

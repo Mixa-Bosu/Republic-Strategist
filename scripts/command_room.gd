@@ -3050,7 +3050,7 @@ func _make_tags() -> Array:
 		# (Amber from anywhere in the bay for as long as somebody has to go.)
 		var due := Muster.waiting() != ""
 		var tag := {"id": "gunship", "at": _gunship_at() + Vector3(0, 2.2, 0), "lift": 40.0, "title": Muster.craft_name(Game.pad_craft),
-			"sub": Muster.where() if due else "Detachments", "amber": due, "keys": [["E", "Pick a detachment" if due else "Load a detachment"]] if _look_at == "gunship" else []}
+			"sub": Muster.where() if due else "Detachments", "amber": due, "keys": [["E", ("Pick 2 men" if Muster.waiting() == "rescue" else "Pick a detachment") if due else "Load a detachment"]] if _look_at == "gunship" else []}
 		if not Muster.craft_ready():
 			# (the other craft takes them: the terminal has the amber tag)
 			tag.merge({"sub": "Needed: %s" % Muster.craft_name(Muster.craft()), "amber": false, "keys": []}, true)
@@ -4141,6 +4141,9 @@ func _mission_act(act: String) -> void:
 				relief_requested.emit(int(there.id))
 		"ember_yards":
 			search_yards()
+		"rescue":
+			Muster.last = "rescue"
+			to_gunship()
 		"soi_answer":
 			soi_answered.emit()
 		"soi_discs":

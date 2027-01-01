@@ -185,6 +185,7 @@ They ask for a mission now and then that you command yourself, with two of their
 
 - **Success:** every job shows its odds. Men of the right class, men who are good at what the job trains, and a sergeant make them better. Wounded men make them worse. Some jobs need a medic, a sniper or another class. If it goes wrong there is no pay, the men learn half as much, and the risk is double.
 - **Skills:** Aim, Awareness, Reflexes, Endurance, Stealth and Salvage, five bars each. A new trooper comes with three bars, spread his own way, and an officer with six. Expeditions are how they learn more. Every bar counts in a ground battle, and half a bar counts half. They're on every trooper's record in the lockers.
+- **Ambushed:** about one failed job in three. Your men are pinned down and you have three turns. Pick two men at the gunship in the hangar; their regiment adds one. It can't land next to them, so you search a tank wreck, a crashed fighter and a ruin on foot. Blaster fire tells you you're close. Then bring everybody back to the gunship, dragging whoever can't walk, or destroy every droid. Men nobody comes for are captured and held on that world until you break them out or take it.
 - **Who comes home:** a man can be wounded out there. One with a plaster on his record is killed instead, as in any fight, unless a medic is in the team. Wounded men can go too, and it can kill them the same way.
 
 The 100th Clone Company has no channel. Their armour is yours once you've helped them on Umbara.

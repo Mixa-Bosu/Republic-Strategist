@@ -744,7 +744,7 @@ static func write_goals(into: RichTextLabel, g: Dictionary, box: int) -> void:
 func _fall_back() -> void:
 	if battle.mission != null and battle.mission.can_leave() and not _leave_asked:
 		_leave_asked = true
-		_leave.text = "Mission lost. Sure?"
+		_leave.text = String(battle.mission.leave_words()[1])
 		return
 	battle._on_withdraw()
 
@@ -773,8 +773,9 @@ func _fill_turn(_act_now: bool) -> void:
 	var stay: bool = battle.mission != null and battle.mission.can_leave()      # (only the prisoner is left to get out)
 	_leave.visible = stay or not battle.deck.is_empty() and not ColdFight.on(battle)
 	_leave_asked = _leave_asked and stay and free
-	_leave.text = "Mission lost. Sure?" if _leave_asked else "Fall back"
-	_leave.tooltip_text = "Leave the prisoner behind. Mission: lost." if stay else "Leave the ship. Squad and captives get out. Ship: lost."
+	var words: Array = battle.mission.leave_words() if stay else ["Fall back", "", "Leave the ship. Squad and captives get out. Ship: lost."]
+	_leave.text = String(words[1 if _leave_asked else 0])
+	_leave.tooltip_text = String(words[2])
 	_leave.disabled = not free
 	_auto.disabled = battle.busy or battle.by_hand() or VetLanding.by_hand(battle)
 	_auto.tooltip_text = "Not on your first boarding" if battle.by_hand() else ("Not in this fight" if VetLanding.by_hand(battle) else "Finish the battle automatically" + _risk())

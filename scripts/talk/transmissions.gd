@@ -100,6 +100,7 @@ const SPEAKERS := {
 	"reg_open": ["chime", "minks"],     # the regiments' commanders (contacts.gd): Chime puts them on
 	"reg_command": ["chime", "minks"],
 	"reg_board": ["chime", "minks"],
+	"reg_trap": ["chime", "minks"],
 	"reg_transfer": ["chime", "minks"],
 	"reg_trouble": ["chime", "minks"],
 	"reg_joint": ["chime", "minks"],
@@ -566,6 +567,10 @@ const LINES := {
 		"chime": ["{name} has some small jobs going, sir. A few of our men could go along and see something. They're on the terminal behind me.",
 			"The {reg} could use a hand here and there, sir. Small jobs. I've put the list on the terminal behind me."],
 		"*": ["{name} has some small jobs for a few of our men, sir. They're on the terminal behind Chime."],
+	},
+	"reg_trap": {
+		"chime": ["Our men on {planet} are still holding out, sir. I can hear the blasters on their channel. They don't have long.", "{name} on the channel, sir. They're still pinned down on {planet}, and it's nearly too late to go."],
+		"*": ["Our men are still pinned down on {planet}, sir. They can't hold much longer."],
 	},
 	"reg_transfer": {
 		"chime": ["{name} has a corporal who wants to come to us, sir. That doesn't happen every day.", "Transfer request from the {reg}, sir. A corporal. He's called {man}."],

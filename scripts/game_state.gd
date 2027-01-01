@@ -2533,6 +2533,9 @@ func bled_out(t: Dictionary, planet_id: String) -> void:
 					a.squads = a.squads.filter(func(q): return not q.troopers.is_empty())
 					changed.emit()
 					return
+	if Ambush.fell(t):
+		_killed(t, planet_id)
+		changed.emit()
 
 
 ## ... and for one who was away with another regiment (Expeditions): he is in no

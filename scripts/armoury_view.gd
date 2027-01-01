@@ -519,7 +519,8 @@ func _name_row(e: Dictionary) -> Button:
 		sub = "Killed in action: %s" % t.fell.p
 		tone = UITheme.ACCENT
 	elif Expeditions.back_in(t) > 0:
-		sub = "Expedition: back in %s" % Contacts.turns(Expeditions.back_in(t))
+		sub = Expeditions.status(Expeditions.team_of(t))
+		tone = UITheme.ACCENT if sub.begins_with("Ambushed") else tone
 	elif hurt:
 		sub = "Wounded"
 		tone = UITheme.ACCENT

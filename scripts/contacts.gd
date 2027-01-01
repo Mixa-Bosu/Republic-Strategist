@@ -894,6 +894,9 @@ static func objectives() -> Array:
 			var there := String(o.kind) != "joint" and not ship_there(reg).is_empty()
 			var ends := " (%s)" % turns(maxi(0, int(o.ends) - int(Game.turn))) if o.has("ends") else ""
 			list.append({"text": "%s on %s%s" % [o_title(reg, o), world_name(o), ends], "done": false, "act": "regiment_" + reg if there else "world_" + String(o.pid)})
+	var g := Ambush.live()
+	if not g.is_empty():
+		list.push_front({"text": "Rescue: %s, %s (%s)" % [Ambush.names(g), Ambush.world(g), turns(Ambush.turns_left(g))], "done": false, "act": "rescue"})
 	return list
 
 

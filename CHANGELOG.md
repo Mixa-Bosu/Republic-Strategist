@@ -2,6 +2,20 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.278 (Jan 1): Ambushed
+**When an expedition goes wrong**
+- About one failed expedition in three is an ambush now. Your men are pinned down on that world, their commander calls you, and you have three turns. It never happens to your first three teams, on jobs without any risk, or to two teams at once.
+- Go to the gunship in the hangar and pick two men, the story's own men included. Their regiment sends one of its own: an ordnance specialist from the 38th, a medic from the 496th, a BARC trooper from the 91st, an ARF trooper from the 50th.
+
+**Search and rescue**
+- Their signal is jammed, so the gunship lands where it's safe and you look for them on foot: a long field with a tank wreck, a crashed fighter and a ruin. The men are at one of the three. You hear blaster fire once you're close to the right one. The droids don't know you've landed.
+- Every round and every turn you wait costs them health. When you find them they're under your command, one of them is usually bleeding, and more droids come from both sides.
+- Then everybody goes back to the gunship. A man who can't walk is dragged. If you destroy every droid, the gunship comes to you instead.
+- With everybody out you get half of what the job paid, the men learn more than on a good trip, and the regiment remembers it.
+
+**Captured**
+- Men nobody comes for in time, or who are left behind when the gunship lifts off, are captured. They keep their rank, skills and kit and sit in the prison on that world until you break them out or take it.
+
 ## v0.277 (Jan 1): Every trooper comes with skills of his own
 - A new trooper comes with three bars, spread over the six skills his own way: one man has a bit of everything, the next is nearly all stealth. An officer comes with six. It goes for clones from Kamino, freed prisoners, corporals from other regiments and everybody already in your save.
 - A man who has a class already leans towards what it needs.

@@ -6,6 +6,7 @@ extends Control
 ## and the last results are in the same list.
 
 signal changed                ## a team was sent, or a result was read
+signal hangar                 ## "To the gunship" (Ambush)
 
 const WIDE := 384.0
 const GAP := 14.0
@@ -56,6 +57,9 @@ func open(which := "") -> void:
 	var new := Expeditions.news(which)
 	if new.is_empty() and which == "":
 		new = Expeditions.news()
+	if not Ambush.live().is_empty() and which in ["", String(Ambush.live().reg)]:
+		_select(["team", String(Ambush.live().reg)])
+		return
 	if not new.is_empty():
 		_select(["back", String(new.reg), int(new.turn)])
 		return
@@ -154,7 +158,10 @@ func _fill_list() -> void:
 		if not g.is_empty():
 			var j := Expeditions.job_of(g)
 			var b := _row(["team", reg], String(j.icon), String(j.title), "Men: %s" % ", ".join(g.men.map(func(m): return String(m.t.name))))
-			_right(b, "Back in", Contacts.turns(Expeditions.turns_left(g)))
+			if g.has("trap"):
+				_right(b, "Ambushed", "%s left" % Contacts.turns(Expeditions.turns_left(g)), UITheme.ACCENT)
+			else:
+				_right(b, "Back in", Contacts.turns(Expeditions.turns_left(g)))
 			continue
 		if Expeditions.board(reg).is_empty():
 			_list.add_child(UITheme.label("Jobs: none", 15, UITheme.MUTED))
@@ -167,10 +174,14 @@ func _fill_list() -> void:
 		_head("Results")
 	for r in Expeditions.results():
 		var j := ExpeditionJobs.find(String(r.reg), String(r.job))
-		var b := _row(["back", String(r.reg), int(r.turn)], "check" if r.won else "x", String(j.title), Contacts.unit(String(r.reg)))
-		var dead: bool = r.men.any(func(m): return m.dead)
-		_right(b, "", "Success" if r.won else "Failed", UITheme.ACCENT if dead else (UITheme.GREEN if r.won else UITheme.MUTED))
+		var b := _row(["back", String(r.reg), int(r.turn)], "check" if _good(r) else ("lock" if String(r.get("trap", "")) == "taken" else "x"), String(j.title), Contacts.unit(String(r.reg)))
+		var bad: bool = r.men.any(func(m): return m.dead or m.get("taken", false))
+		_right(b, "", Expeditions.verdict(r), UITheme.ACCENT if bad else (UITheme.GREEN if _good(r) else UITheme.MUTED))
 		UITheme.badge(b, not r.seen)
+
+
+static func _good(r: Dictionary) -> bool:
+	return r.won or String(r.get("trap", "")) == "saved"
 
 
 func _head(text: String) -> void:
@@ -284,7 +295,7 @@ func _fill_job(reg: String, j: Dictionary) -> void:
 
 
 ## His head and what he says about it.
-func _speaker(reg: String, line: String) -> void:
+func _speaker(reg: String, line: String, high := 84.0) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	_col.add_child(row)
@@ -300,7 +311,7 @@ func _speaker(reg: String, line: String) -> void:
 	_line.bbcode_enabled = true
 	_line.scroll_active = false
 	_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_line.custom_minimum_size.y = 84
+	_line.custom_minimum_size.y = high
 	_line.add_theme_font_size_override("normal_font_size", 16)
 	_line.add_theme_constant_override("line_separation", -6)
 	col.add_child(_line)
@@ -447,13 +458,34 @@ func _send() -> void:
 func _fill_team(g: Dictionary) -> void:
 	var reg := String(g.reg)
 	var j := Expeditions.job_of(g)
-	_speaker(reg, String(g.get("say", j.say)))
+	_speaker(reg, String(g.get("say", j.say)), 132.0 if g.has("trap") else 84.0)
 	_title(String(j.icon), String(j.title), Expeditions.world_name(String(g.get("pid", ""))))
+	if g.has("trap"):
+		_fill_trap(g)
+		return
 	_facts([["clock", "Back in", Contacts.turns(Expeditions.turns_left(g))], ["check", "Success", "%d%%" % int(g.get("odds", j.odds))]])
 	_trains(j)
 	_col.add_child(UITheme.title("Men: %d" % g.men.size(), 18))
 	for m in g.men:
 		_name(m.t, "", UITheme.MUTED)
+
+
+## They're pinned down somewhere on that world (Ambush).
+func _fill_trap(g: Dictionary) -> void:
+	_col.add_child(UITheme.title("Ambushed", 26, UITheme.ACCENT))
+	_facts([["clock", "Time left", Contacts.turns(Expeditions.turns_left(g)), UITheme.ACCENT], ["map", "Position", "unknown"], ["lock", "No rescue", "captured"]])
+	_col.add_child(UITheme.title("Men: %d" % g.men.size(), 18))
+	for m in g.men:
+		_name(m.t, "", UITheme.MUTED)
+	var their := Ambush.ally(String(g.reg))
+	_facts([["person", "Gunship", "2 of your men"], ["helmet", Contacts.unit(String(g.reg)), "1 %s" % String(Classes.info(String(their.cls)).name)]])
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_col.add_child(gap)
+	var go := UITheme.call_to(UITheme.icon_button("up", "To the gunship", func(): hangar.emit()))
+	go.name = "Hangar"
+	go.custom_minimum_size.y = 44
+	_col.add_child(go)
 
 
 ## One man in a list nobody picks from.
@@ -482,7 +514,7 @@ func _fill_back(r: Dictionary) -> void:
 	var j := ExpeditionJobs.find(reg, String(r.job))
 	_speaker(reg, String(r.line))
 	_title(String(j.icon), String(j.title), Expeditions.world_name(String(r.get("pid", ""))))
-	_col.add_child(UITheme.title("Success" if r.won else "Failed", 26, UITheme.GREEN if r.won else UITheme.ACCENT))
+	_col.add_child(UITheme.title(Expeditions.verdict(r), 26, UITheme.GREEN if _good(r) else UITheme.ACCENT))
 	var facts := []
 	for k in ["credits", "supplies"]:
 		if int(r.loot.get(k, 0)) > 0:
@@ -515,5 +547,5 @@ func _back(m: Dictionary) -> void:
 	for id in m.up:
 		row.add_child(UITheme.line_icon(String(Skills.INFO[id].icon), 17, UITheme.GREEN))
 		row.add_child(UITheme.label("%s %d" % [Skills.title(id), int(m.up[id])], 15, UITheme.GREEN))
-	if m.hurt or m.dead:
-		row.add_child(UITheme.label("Killed" if m.dead else "Wounded", 15, UITheme.ACCENT))
+	if m.hurt or m.dead or m.get("taken", false):
+		row.add_child(UITheme.label("Killed" if m.dead else ("Captured" if m.get("taken", false) else "Wounded"), 15, UITheme.ACCENT))

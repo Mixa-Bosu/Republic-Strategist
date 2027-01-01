@@ -236,6 +236,10 @@ func _ready() -> void:
 	channels.land_requested.connect(func(id):
 		channels.close()
 		_call_relief(id))
+	channels.hangar_requested.connect(func():
+		channels.close()
+		Muster.last = "rescue"
+		_to_gunship())
 	# General Cross and Commodore Tallis, and the orders they have for you.
 	high_command = HighCommandView.new()
 	high_command.hide()
@@ -424,6 +428,7 @@ func _ready() -> void:
 	muster.closed.connect(func(): room.muster_view(false))
 	muster.launched.connect(_muster_go)
 	muster.dice.connect(_muster_dice)
+	muster.picked.connect(_start_rescue)
 	muster.jobs_requested.connect(func():
 		Game.ground_call.alone = false
 		_open_muster())
@@ -1534,6 +1539,10 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 			battle.report.title = String(job.own.won if winner == Game.REPUBLIC else job.own.lost)
 			if winner == Game.REPUBLIC:
 				more = [["comm", "The Emberwake: %s" % ("warned by the relay" if loud else "not warned")]]
+		elif job.has("search"):
+			var look := battle.mission as SearchRescue
+			battle.report.title = look.last_word(winner)
+			more = Ambush.over(look.fates())
 		elif job.has("discs"):
 			more = Soi.discs_over(winner == Game.REPUBLIC, battle.mission != null and battle.mission.loud, survivors.values().filter(func(v): return v is Array).reduce(func(all, v): return all + v, []))
 			battle.report.title = SoiDiscs.ROW.title if winner == Game.REPUBLIC else String(SoiDiscs.ROW.lost)
@@ -2647,6 +2656,22 @@ func _start_relief(army_id: int, from := -1, squad_name := "") -> void:
 		_fly_down(battle.party_of(mine), squad_name, String(f.world), begin)
 	else:
 		_drop_in(battle.party_of(mine), String(Game.planets[f.world].name), begin, String(f.world))
+
+
+## The gunship that goes to look for an expedition's men (Ambush): the two who
+## were picked, and the man their regiment sends.
+func _start_rescue(picked: Array) -> void:
+	room.muster_view(false)
+	var g := Ambush.live()
+	if g.is_empty() or picked.is_empty():
+		return
+	Muster.last = ""
+	var job := Ambush.row(g, picked)
+	var reg := String(g.reg)
+	var team := "Search team"
+	var nobody := {"id": -1}
+	var men: Array = battle.party_of(battle.relief_pool(reg, nobody, {}, job))
+	_fly_down(men, team, String(job.world), func(): battle.start_relief(reg, nobody, {"name": team}, job))
 
 
 ## Title screen: New campaign with no tracker linked. Asks if you're sure you

@@ -14,7 +14,7 @@ static func list(room_of: Callable) -> Array:
 	# A mission that waits at the gunship (Muster): the first of all, or a boarding.
 	if Muster.waiting() != "":
 		# (A landing's call can be read again from anywhere.)
-		out.append(_one("muster", "hangar", Muster.alert(), "", Muster.waiting() == "ground"))
+		out.append(_one("muster", "hangar", Muster.alert(), Contacts.turns(Ambush.turns_left(Ambush.live())) if Muster.waiting() == "rescue" else "", Muster.waiting() == "ground"))
 		# (and a landing that has to wait behind a boarding party or a relief)
 		if Muster.waiting() != "ground" and not Game.ground_call.is_empty():
 			out.append(_one("ground", "hangar", "Ground mission: hangar", "", true))

@@ -231,6 +231,7 @@ func _ready() -> void:
 		["Relations +15, all", _channels.bind("up"), "With everyone whose channel is open. Known 10, Trusted 30, Allied 55, Brothers 80."],
 		["Relations -15, all", _channels.bind("down"), "At -15 a regiment goes silent, and a favour wins it back."],
 		["Expeditions home now", _channels.bind("home"), "Every team that is with another regiment is back: it went well or it didn't, somebody may be hurt, or dead."],
+		["Expedition ambushed", _channels.bind("ambush"), "A team that is away is ambushed now (one is sent first if nobody is away). 3 turns to go and get them, from the gunship in the hangar."],
 		["New expeditions", _channels.bind("jobs"), "Every board is wiped and filled again."],
 		["Skills +5, everyone", _channels.bind("skills"), "Five points in every skill, for every man who can go on an expedition."],
 		["Lock them again", _lock_armour, "Back to plain armour and the 77th Expeditionary Fleet's, plus whatever the story has already earned you."],
@@ -757,6 +758,8 @@ func _channels(what: String) -> String:
 			for g in Expeditions.out():
 				g.back = Game.turn
 			Expeditions._home()
+		"ambush":
+			return _ambush()
 		"jobs":
 			for reg in Contacts.PEOPLE:
 				for k in ["board", "next_post", "did"]:
@@ -770,6 +773,27 @@ func _channels(what: String) -> String:
 	Game.queue_save()
 	Game.changed.emit()
 	return ", ".join(Contacts.PEOPLE.keys().filter(Contacts.open).map(func(r): return "%s: %s (%d)" % [Contacts.unit(r), Contacts.word(r), Contacts.rel(r)]))
+
+
+## The first team that can be ambushed is. With nobody away one goes out first.
+func _ambush() -> String:
+	if not Ambush.live().is_empty():
+		return "Ambushed already: %s." % Ambush.names(Ambush.live())
+	Game.contacts.trips = maxi(Ambush.trips(), Ambush.FIRST)
+	for turn in 2:
+		for g in Expeditions.out():
+			if Ambush.can(g, Expeditions.job_of(g)):
+				g.won = false
+				Ambush.spring(g)
+				return "Ambushed on %s: %s. Gunship: hangar." % [Ambush.world(g), Ambush.names(g)]
+		for reg in Contacts.PEOPLE:
+			if not Contacts.open(reg) or not Expeditions.team(reg).is_empty():
+				continue
+			for e in Expeditions.board(reg):
+				var j := ExpeditionJobs.find(reg, String(e.job))
+				if float(j.risk) >= Ambush.SAFE and Expeditions.team(reg).is_empty():
+					Expeditions.send(reg, String(e.job), Expeditions.best(j))
+	return "Nobody who can be ambushed: too few men left aboard, or no job with any risk."
 
 
 # ---------------------------------------------------------------- the veteran's chapter

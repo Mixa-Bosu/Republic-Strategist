@@ -355,6 +355,8 @@ func _relief_row() -> Dictionary:
 ## who called), then those three. Everyone else of yours stays aboard.
 func relief_pool(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> Array:
 	var f: Dictionary = Beside.row(reg) if job.is_empty() else job
+	if f.has("search"):
+		return f.team + [{"t": f.ally, "army": -3}]      # (Ambush: two of yours, and one of theirs)
 	var mine := []
 	reserves[a.id] = []
 	for t in sq.troopers:
@@ -665,7 +667,12 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	next_op = {}
 	air = FieldAir.new(self)
 	if next_mission != "" and deck.is_empty() and Game.planets.has(pid) and not Terrain.biome(biome).get("indoor", false):
-		mission = SoiDiscs.new(self) if relief.get("job", {}).has("discs") else Mission.new(next_mission, self, not ours(pid) or not op.is_empty())
+		if relief.get("job", {}).has("discs"):
+			mission = SoiDiscs.new(self)
+		elif relief.get("job", {}).has("search"):
+			mission = SearchRescue.new(self)
+		else:
+			mission = Mission.new(next_mission, self, not ours(pid) or not op.is_empty())
 		if not relief.is_empty():
 			mission.known = String(_relief_row().get("known", "attack already under way"))
 			mission.edge = _relief_row().get("edge", {})
@@ -1259,7 +1266,7 @@ func _dug_posts(post: Array, t: Dictionary) -> Array:
 ## The droids this fight is against. (An operation has shared them out over its
 ## jobs already.)
 func _enough(cis: Array) -> Array:
-	if not op.is_empty() or SoiFight.on(self) or RidgeFight.on(self):
+	if not op.is_empty() or SoiFight.on(self) or RidgeFight.on(self) or SearchRescue.on(self):
 		return cis
 	var who := TeamSize.pick(cis, heads)
 	for e in who[1]:
@@ -2891,7 +2898,7 @@ func drag_spot(u: Dictionary, m: Dictionary) -> Vector2i:
 ## He pulls a bleeding man along behind him. Droids on overwatch fire at him
 ## as they would at anyone who moves past them.
 func _drag(u: Dictionary, m: Dictionary, c: Vector2i) -> float:
-	var path := path_to(u, c, DRAG if not VetLanding.on(self) and not RidgeFight.on(self) else VetLanding.DRAG)
+	var path := path_to(u, c, DRAG if not VetLanding.on(self) and not RidgeFight.on(self) and not SearchRescue.on(self) else VetLanding.DRAG)
 	if path.is_empty():
 		return 0.0
 	var shooters := []
@@ -2902,7 +2909,7 @@ func _drag(u: Dictionary, m: Dictionary, c: Vector2i) -> float:
 			break
 	u.erase("shield")
 	var all := [m.cell, u.cell] + path
-	_log_msg("[color=#7dff9a]%s dragged %s %s[/color]" % [u.t.name, m.t.name, "towards the lift" if VetLanding.on(self) else ("towards the trench" if RidgeFight.on(self) else "into cover")])
+	_log_msg("[color=#7dff9a]%s dragged %s %s[/color]" % [u.t.name, m.t.name, "towards the lift" if VetLanding.on(self) else ("towards the trench" if RidgeFight.on(self) else ("into cover" if not SearchRescue.on(self) else "along"))])
 	u.cell = path[-1]
 	m.cell = all[-2]
 	var t := 0.0

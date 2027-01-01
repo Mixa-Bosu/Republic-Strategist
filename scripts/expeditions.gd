@@ -10,7 +10,8 @@ extends RefCounted
 ##   board()   what a regiment has up: [{"job", "pid", "until"}]
 ##   chance()  how likely it is to go well with these men
 ##   send()    off they go. One team a regiment at a time
-##   _home()   did it go well, who was hurt, what he learned, what they bring
+##   _home()   did it go well, who was hurt, what he learned, what they bring.
+##             Now and then one that didn't is an ambush (Ambush)
 ##
 ## Leaving a job up costs nothing with anybody. A man who is hurt out there comes
 ## home wounded, or doesn't come home: the rule is the one of every fight
@@ -18,8 +19,9 @@ extends RefCounted
 ##
 ## State: Game.contacts.out = [{"reg", "job", "pid", "back": turn, "odds", "medic",
 ## "won", "men": [{"t", "army", "squad", "of"}], "in": [who is home already]}],
-## Game.contacts.back = the last results, newest first, and per regiment
-## (Contacts.state) board, next_post and did (the last job ids).
+## Game.contacts.back = the last results, newest first, trips = how many teams
+## have come home, and per regiment (Contacts.state) board, next_post and did
+## (the last job ids).
 
 const PLACES := [2, 2, 3, 3, 3]    ## jobs on a board, by the step of Contacts.STEPS
 const STAYS := [11, 16]            ## turns a job stays up
@@ -75,15 +77,28 @@ static func job_of(g: Dictionary) -> Dictionary:
 
 
 static func turns_left(g: Dictionary) -> int:
+	if g.has("trap"):
+		return Ambush.turns_left(g)
 	return maxi(1, int(g.back) - int(Game.turn))
 
 
 ## Turns until this man is home (0 = he isn't away).
 static func back_in(t: Dictionary) -> int:
+	var g := team_of(t)
+	return turns_left(g) if not g.is_empty() else 0
+
+
+## The team he is away with ({} = none).
+static func team_of(t: Dictionary) -> Dictionary:
 	for g in Game.contacts.get("out", []):
 		if g.men.any(func(m): return is_same(m.t, t)):
-			return turns_left(g)
-	return 0
+			return g
+	return {}
+
+
+## Where they are, as every list says it: "Expedition: back in 2 turns".
+static func status(g: Dictionary) -> String:
+	return ("Ambushed: %s left" if g.has("trap") else "Expedition: back in %s") % Contacts.turns(turns_left(g))
 
 
 ## Who could go: [{t, army, squad}], in the order they are picked: whoever has
@@ -202,6 +217,7 @@ static func open_jobs() -> int:
 
 
 static func tick() -> void:
+	Ambush.tick()
 	_home()
 	for reg in Contacts.PEOPLE:
 		if has_board(reg):
@@ -370,11 +386,14 @@ static func send(reg: String, id: String, picked: Array) -> String:
 
 static func _home() -> void:
 	for g in out().duplicate():
-		if Game.turn < int(g.back):
+		if Game.turn < int(g.back) or g.has("trap"):
 			continue
 		var j := job_of(g)
 		if not g.has("won"):
 			g.won = randf() * 100.0 < float(g.get("odds", j.odds))
+			if not g.won and Ambush.falls_in(g, j):
+				Ambush.spring(g)
+				continue
 		var home: Array = g.get_or_add("in", [])      # (they can come home in two parts)
 		for m in g.men.duplicate():
 			var a := Game.army_by_id(int(m.army))
@@ -433,9 +452,7 @@ static func _pay(g: Dictionary, j: Dictionary, home: Array) -> void:
 	elif home.any(func(m): return m.hurt):
 		how = "hurt"
 	r.line = ContactLines._one(ExpeditionJobs.words(reg, how, home.size()), how + reg)
-	var all := results()
-	all.push_front(r)
-	all.resize(mini(all.size(), RESULTS))
+	keep(r)
 	Contacts._tell(reg, summary(r), String(r.line))
 	if g.won:
 		Contacts.add(reg, DONE)
@@ -541,6 +558,18 @@ static func results() -> Array:
 	return Game.contacts.get_or_add("back", [])
 
 
+static func keep(r: Dictionary) -> void:
+	var all := results()
+	Game.contacts.trips = maxi(int(Game.contacts.get("trips", 0)), all.size()) + 1
+	all.push_front(r)
+	all.resize(mini(all.size(), RESULTS))
+
+
+## How it went, in a word.
+static func verdict(r: Dictionary) -> String:
+	return {"saved": "Rescued", "some": "Partly rescued", "taken": "Captured"}.get(String(r.get("trap", "")), "Success" if r.won else "Failed")
+
+
 ## A result of this regiment's you haven't looked at ("" = of anybody's). {} =
 ## none.
 static func news(reg := "") -> Dictionary:
@@ -557,7 +586,7 @@ static func loot_text(got: Dictionary) -> String:
 
 ## One line for the log.
 static func summary(r: Dictionary) -> String:
-	var out := ["%s: %s, %s" % ["Back" if r.won else "Failed", String(ExpeditionJobs.find(String(r.reg), String(r.job)).title), Contacts.unit(String(r.reg))]]
+	var out := ["%s: %s, %s" % ["Back" if r.won else verdict(r), String(ExpeditionJobs.find(String(r.reg), String(r.job)).title), Contacts.unit(String(r.reg))]]
 	for k in ["credits", "supplies"]:
 		if int(r.loot.get(k, 0)) > 0:
 			out.append("%s: +%d" % [k.capitalize(), int(r.loot[k])])
@@ -566,8 +595,8 @@ static func summary(r: Dictionary) -> String:
 	for m in r.men:
 		for id in m.up:
 			out.append("%s: %s %d" % [String(m.short), Skills.title(id), int(m.up[id])])
-	for how in [["hurt", "Wounded"], ["dead", "Killed"]]:
-		var who: Array = r.men.filter(func(m): return m[how[0]]).map(func(m): return String(m.short))
+	for how in [["hurt", "Wounded"], ["dead", "Killed"], ["taken", "Captured"]]:
+		var who: Array = r.men.filter(func(m): return m.get(how[0], false)).map(func(m): return String(m.short))
 		if not who.is_empty():
 			out.append("%s: %s" % [how[1], ", ".join(who)])
 	return ". ".join(out) + "."

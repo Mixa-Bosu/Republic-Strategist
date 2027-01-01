@@ -619,7 +619,7 @@ func _fill_free(a: Dictionary) -> void:
 		var gone: Array = g.men.filter(func(m): return int(m.army) == int(a.id))
 		if gone.is_empty():
 			continue
-		_free.add_child(UITheme.label("Expedition: %s, %s" % [Contacts.unit(String(g.reg)), Contacts.turns(Expeditions.turns_left(g))], 15, UITheme.MUTED))
+		_free.add_child(UITheme.label("%s: %s, %s" % ["Ambushed" if g.has("trap") else "Expedition", Contacts.unit(String(g.reg)), Contacts.turns(Expeditions.turns_left(g))], 15, UITheme.ACCENT if g.has("trap") else UITheme.MUTED))
 		for m in gone:
 			_free.add_child(UITheme.label(Ranks.called(m.t), 17, Color(UITheme.TEXT, 0.6)))
 	_gap(6)

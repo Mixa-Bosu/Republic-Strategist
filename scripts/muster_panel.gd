@@ -14,6 +14,8 @@ signal teams_requested
 ## detachment, or it is planned as a mission with several jobs after all.
 signal dice(army_id: int, squad_name: String)
 signal jobs_requested
+## The men picked for a rescue (Ambush): entries of Ambush.free_men().
+signal picked(men: Array)
 
 
 ## The gunship's door on the screen (the hub sets it): the pane's line ends there.
@@ -30,9 +32,11 @@ var _pane: PanelContainer
 var _foot: HBoxContainer
 var _dice: Button
 var _jobs: Button
+var _go: Button
 var _teams: Array = []
 var _pick := 0
 var _where := ""
+var _men: RescuePick          ## in place of the detachments (Muster "rescue")
 
 
 func _init() -> void:
@@ -68,9 +72,9 @@ func _ready() -> void:
 	for b in [_jobs, _dice]:
 		b.custom_minimum_size = Vector2(0, 44)
 		_foot.add_child(b)
-	var go := UITheme.call_to(UITheme.icon_button("up", "Launch", _launch))
-	go.custom_minimum_size.y = 44
-	_foot.add_child(go)
+	_go = UITheme.call_to(UITheme.icon_button("up", "Launch", _launch))
+	_go.custom_minimum_size.y = 44
+	_foot.add_child(_go)
 	Sfx.wire_buttons(_foot)
 
 
@@ -79,6 +83,9 @@ func open(teams: Array, where: String) -> void:
 	_teams = teams
 	_where = where
 	_pick = 0
+	if _men != null:
+		_men.queue_free()
+		_men = null
 	_fill()
 	show()
 
@@ -106,6 +113,12 @@ func _launch() -> void:
 
 
 func _send(how: Signal) -> void:
+	if Muster.waiting() == "rescue":
+		if _men.ready_to_go():
+			Sfx.play("ui_confirm")
+			hide()
+			picked.emit(_men.chosen())
+		return
 	if _teams.is_empty():
 		return
 	var e: Dictionary = _teams[_pick]
@@ -158,6 +171,9 @@ func _draw() -> void:
 
 
 func _fill() -> void:
+	_go.disabled = false
+	if _men != null and _men.get_parent() != null:
+		_men.get_parent().remove_child(_men)
 	for c in _pane.get_children():
 		_pane.remove_child(c)
 		c.queue_free()
@@ -179,6 +195,14 @@ func _fill() -> void:
 	var landing := Muster.waiting() == "ground"
 	_dice.visible = landing and not _teams.is_empty()
 	_jobs.visible = landing and Muster.jobs_at(String(Game.ground_call.pid)) != ""
+	if Muster.waiting() == "rescue":
+		if _men == null:
+			_men = RescuePick.new()
+			_men.changed.connect(func(): _go.disabled = not _men.ready_to_go())
+		col.add_child(_men)
+		_men.fill()
+		queue_redraw()
+		return
 	if not teams_requested.get_connections().is_empty():
 		var change := UITheme.icon_button("helmet", "Change teams", func(): teams_requested.emit(), 18)
 		change.size_flags_vertical = Control.SIZE_SHRINK_CENTER

@@ -145,6 +145,9 @@ scripts/contact_jobs.gd   the missions each of them wants you to command
 scripts/expeditions.gd    small jobs for a few of your men: the boards, the odds, who comes home and with what
 scripts/expedition_jobs.gd the jobs of each regiment, and what their commanders say about them
 scripts/expedition_board.gd the list of jobs on the regiment terminal
+scripts/ambush.gd         an expedition that is ambushed: how often, the turns you have, who goes, what becomes of the men
+scripts/rescue_pick.gd    the pick of two men at the gunship
+scripts/battle/search_rescue.gd the rescue itself: three places to search, the way back
 scripts/skills.gd         the six skills: what a man comes with (START, LEANS, CREW), what he learns, and what a bar does in a battle
 scripts/skill_block.gd    those six as a block for any screen that shows a trooper
 scripts/contact_lines.gd  what they and Chime say on the channels

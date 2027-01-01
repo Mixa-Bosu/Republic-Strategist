@@ -13,6 +13,7 @@ extends Control
 signal closed
 signal focus_requested(pid: String)   ## "Show world": the holotable, at his job's world
 signal land_requested(army_id: int)   ## "Land": a ship of yours is there, down you go
+signal hangar_requested               ## "To the gunship": an ambush (Ambush)
 
 const LEFT := 340.0
 const RIGHT := 316.0
@@ -378,6 +379,7 @@ func _ready() -> void:
 	_board.offset_bottom = -78
 	_board.hide()
 	_board.changed.connect(refresh)
+	_board.hangar.connect(func(): hangar_requested.emit())
 	add_child(_board)
 
 	var foot := HBoxContainer.new()
@@ -409,6 +411,10 @@ func open(which := "") -> void:
 	show()
 	move_to_front()
 	_stage.wake(true)
+	if not Ambush.live().is_empty() and which in ["", String(Ambush.live().reg)]:
+		reg = String(Ambush.live().reg)
+		jobs(reg)
+		return
 	if not Expeditions.news(which).is_empty() and (which != "" or not Contacts.PEOPLE.keys().any(Contacts.has_work)):
 		reg = which if which != "" else String(Expeditions.news().reg)
 		jobs(which)
@@ -725,7 +731,7 @@ func _way_to_jobs() -> void:
 	var n := Expeditions.board(reg).size()
 	if g.is_empty() and n == 0:
 		return
-	var b := UITheme.icon_button("patrol", "Expeditions: %d" % n if g.is_empty() else "Expedition back in: %s" % Contacts.turns(Expeditions.turns_left(g)), jobs.bind(reg))
+	var b := UITheme.icon_button("patrol", "Expeditions: %d" % n if g.is_empty() else Expeditions.status(g), jobs.bind(reg))
 	b.name = "jobs"
 	b.custom_minimum_size.y = 40
 	_work_col.add_child(b)
