@@ -67,6 +67,7 @@ void fragment() {
 
 ## The shield across the mouth: next to nothing in the middle, brighter at
 ## its frame, with a ripple going down it now and then.
+const SHIELD := Color(0.30, 0.62, 1.0)
 const SHIELD_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
@@ -390,6 +391,7 @@ static func markings(root: Node3D) -> void:
 	var ring := Node3D.new()
 	ring.name = "SwapRing"
 	ring.set_meta("glow", glow)
+	root.set_meta("alarm", run + glow)      # (ShipAlert)
 	root.add_child(ring)
 	var pts := ring_points(0.0)
 	var outer := ring_points(0.42)
@@ -623,7 +625,7 @@ static func stores(root: Node3D, info: Dictionary) -> void:
 			["workshop/StoreCart", Vector3(-16.4, 0, -0.9), PI / 2.0, 1.15, grey], ["workshop/StoreCart", Vector3(-16.4, 0, 0.95), PI / 2.0 + 0.06, 1.15, rust],
 			["camp/MapDesk", Vector3(-16.2, 0, 3.4), PI / 2.0, 1.0, grey], ["workshop/ToolCart", Vector3(-13.9, 0, 5.1), 0.5, 1.0, grey],
 			["workshop/Compressor", Vector3(-16.4, 0, 5.6), 0.1, 1.2, rust], ["workshop/GasCart", Vector3(-16.3, 0, 7.4), PI / 2.0 - 0.2, 1.1, grey],
-			["workshop/HandTruck", Vector3(-11.6, 0, 13.9), PI + 0.3, 1.1, grey], ["full_crate_stack", Vector3(-16.3, 0, 10.6), PI / 2.0, 1.0, grey],
+			["workshop/HandTruck", Vector3(-16.75, 0, 8.34), PI / 2.0 + 0.16, 1.1, grey], ["full_crate_stack", Vector3(-16.3, 0, 10.6), PI / 2.0, 1.0, grey],
 			["half_ammo_crates", Vector3(16.7, 0, 4.4), -PI / 2.0, 1.0, grey], ["half_supply_cases", Vector3(16.6, 0, 8.0), -PI / 2.0 + 0.05, 1.05, grey]]:
 		put.call(e[0], e[1], e[2], e[3], e[4])
 

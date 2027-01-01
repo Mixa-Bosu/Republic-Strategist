@@ -39,6 +39,7 @@ var crew: CrewWalk
 var chat := {}                 # the one going on, or {}
 var line_i := 0
 var silent := false            # (tests: no chats start by themselves)
+var alarmed := false           # red alert: nobody greets you or starts a chat (CrewAlarm)
 var at_cards := false         # you're at the card table: only the men you play with talk to you (PlayerCards)
 var _box: OverheadBox          # the chat's
 var _hi: OverheadBox           # a greeting's
@@ -92,7 +93,7 @@ func tick(delta: float) -> void:
 		else:
 			b.hush()      # (he got other armour in the middle of it)
 	_laugh(delta)
-	if at_cards:
+	if at_cards or alarmed:
 		return
 	_greet(delta, here)
 	if chat.is_empty():
@@ -667,7 +668,7 @@ func mumble(id: String) -> void:
 func face_you(id: String) -> void:
 	if id == "hunker":
 		_yours = true
-		_look_over(id, room._walk.pos + Vector3(0, HubWalk.EYE, 0))
+		_look_over(id, room._walk.pos + Vector3(0, room._walk.tall, 0))
 
 
 func let_go() -> void:
@@ -755,7 +756,7 @@ func _greet(delta: float, here: String) -> void:
 		crew.turn_to(m, Vector3.INF, randf_range(2.6, 4.5))
 		_eats_on(who)
 	elif who == "hunker" and not talking:
-		_look_over(who, you + Vector3(0, HubWalk.EYE, 0))
+		_look_over(who, you + Vector3(0, room._walk.tall, 0))
 		get_tree().create_timer(3.5).timeout.connect(func():
 			if chat.is_empty() and not _yours:
 				_look_over(who, Vector3.INF))

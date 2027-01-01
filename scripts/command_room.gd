@@ -82,6 +82,7 @@ var _panning := false
 var _time := 0.0
 var _sound: RoomSound
 var _dressing := {}
+var _outside := WindowWorld.new()       # what the windows look out on
 
 # HUD
 var _strip: PanelContainer     # the slim bar over the map: money, the war, the clock
@@ -161,6 +162,8 @@ var _mission_sig := ""
 var _crew_open := {}            # army id -> true: crew list unfolded in the ship drop-down
 ## main.gd sets this: true while a full-screen panel covers the room.
 var covered := Callable()
+## And this: true while a scene, the title or a loading screen is over the room.
+var away := Callable()
 ## main.gd sets this too: true while anything needs the mouse (a panel, a
 ## prompt, an alert), so the walker lets go of it.
 var needs_cursor := Callable()
@@ -203,10 +206,14 @@ var _dinner: PlayerMeal            # your own meal in the mess hall
 var _drink: PlayerDrink            # and a drink out of the machine
 var _cards: PlayerCards            # and your seat at the card table there
 var _range: PlayerRange            # and you at the firing range
+var _copilot: PlayerCopilot        # and in the seat beside Hunker
 var _brig: BrigDesk                # and in the brig
 var _hall: MemorialDesk            # and in the memorial hall
+var _board: TrophyDesk             # and in front of the tool board
 var _works: WorksDesk              # and before a room that isn't there yet
 var _chat := CrewTalk.new()        # and has them talk, to each other and to you
+var _droid := CleanDroid.new()     # the cleaning droid, somewhere between their boots
+var alarm: ShipAlert               # the red lights when one of your worlds or ships is attacked
 var catwalk := Catwalk.new(self)   # and you, up by your fighter
 var staged: Node = null            # a scene that plays in these rooms has the camera and the walk (FlightLaunch)
 
@@ -225,6 +232,7 @@ func _ready() -> void:
 	visibility_changed.connect(func():
 		_layer.visible = visible
 		if not visible:
+			alarm.lamps_off()
 			if _brig != null:
 				_brig.panels_shut()
 				_works.panels_shut()
@@ -280,6 +288,8 @@ func _build_room() -> void:
 	_dressing = RoomDressing.build(self)
 	_decks["cockpit"] = ShipDecks.build_cockpit(self)
 	_decks["hangar"] = ShipDecks.build_hangar(self)
+	add_child(_outside)
+	_outside.take(_dressing)
 	BrigRoom.tall = _decks.hangar.brig_two
 	_sound = RoomSound.new()
 	add_child(_sound)
@@ -412,14 +422,19 @@ func _build_room() -> void:
 	_build_bunkers()
 	add_child(_roam)
 	_roam.setup(self)
+	add_child(_droid)
+	_droid.setup(self)
 	add_child(_chat)
 	_chat.setup(self, _roam)
+	alarm = ShipAlert.new(self)
 	_dinner = PlayerMeal.new(self)
 	_drink = PlayerDrink.new(self)
 	_cards = PlayerCards.new(self)
 	_range = PlayerRange.new(self)
+	_copilot = PlayerCopilot.new(self)
 	_brig = BrigDesk.new(self)
 	_hall = MemorialDesk.new(self)
+	_board = TrophyDesk.new(self)
 	_works = WorksDesk.new(self)
 	_works.refresh(true)
 	_walk_obstacles()
@@ -511,6 +526,7 @@ func refresh() -> void:
 		selected_army = {}
 	_works.refresh()
 	_hall.refresh()
+	_board.refresh()
 	holo.refresh()
 	_refresh_hud()
 	_wrap_buttons(_army_list)
@@ -570,6 +586,7 @@ func _can_move() -> bool:
 func _process(delta: float) -> void:
 	_time += delta
 	_sound.hear(_ears(), delta)
+	_outside.tick(delta, visible, walking)
 	if not visible:
 		return
 	# Picked a new look in the Armoury? The hub catches up within a second.
@@ -580,7 +597,9 @@ func _process(delta: float) -> void:
 		if waits_on != "":
 			_refresh_mission()        # it counts the turns down
 	holo.position.y = HOLO_Y + sin(_time * 1.3) * 0.004
+	alarm.tick(delta, staged != null or (away.is_valid() and away.call()), covered.is_valid() and covered.call())
 	if staged != null:
+		_droid.away()
 		RoomDressing.animate(_dressing if _deck == "hub" else _decks[_deck], _time)
 		return
 	_sync_panes()
@@ -625,6 +644,7 @@ func _process(delta: float) -> void:
 		if _men_wait <= 0.0:
 			_refresh_men()
 	_roam.tick(delta)
+	_droid.tick(delta)
 	if _med_stand_in != null and (_dressing.med as Node3D).visible:
 		_roam.shade_under(_med_stand_in, "med")
 	_chat.tick(delta)
@@ -938,8 +958,7 @@ func _crate(at: Transform3D) -> void:
 func _refresh_crew() -> void:
 	Aboard.forget()
 	_refresh_looks()
-	# Down in the canyon on Anaxes, the window shows the outside.
-	RoomDressing.set_outside(_dressing, in_canyon())
+	_outside.again()
 	_build_bunkers()
 	_place_hunker()
 	_place_bell()
@@ -1235,6 +1254,8 @@ func _walk_obstacles() -> void:
 	for id in _finds:
 		if absf((_finds[id] as Node3D).global_position.y - floor_y) < 3.0:
 			c.append([Vector2(_finds[id].global_position.x, _finds[id].global_position.z), 0.12])
+	if _deck == "hub":
+		c.append_array(_droid.body())
 	_walk.circles = c
 
 
@@ -1268,6 +1289,8 @@ func _walk_process(delta: float) -> void:
 		pass   # (nor at the card table: PlayerCards)
 	elif _range.tick(delta):
 		pass   # (nor in a lane of the firing range: PlayerRange)
+	elif _copilot.tick(delta, input):
+		pass   # (nor in the seat beside Hunker: PlayerCopilot)
 	elif _dinner.tick(delta, input):
 		pass   # (you're sat at a table with your stew: PlayerMeal moves you)
 	elif walking and not _lifting:
@@ -1284,6 +1307,7 @@ func _walk_process(delta: float) -> void:
 	_brig.tick(delta)
 	_works.tick(delta)
 	_hall.tick(delta)
+	_board.tick(delta)
 	_side_door(delta)
 	_show_rooms(walking or _moving_view)
 	_wave_hello()
@@ -1388,17 +1412,8 @@ func _dress_view(on_foot: bool) -> void:
 		# (seen through the map, a bright key looks like a world)
 		var over := (_view_p if _moving_view else 1.0) if not walking and staged == null else ((1.0 - _view_p) if _moving_view else 0.0)
 		_keys.emission_energy_multiplier = lerpf(RoomDressing.KEYS_LIT, RoomDressing.KEYS_LOW, over)
-	# Down in the hangar the sky goes where you go (its dome hangs round the
-	# war room, 40 m up, and the bay's mouth would be too near its side).
-	var dome: Node3D = _dressing.get("window_dome")
-	if dome != null:
-		var low := _deck == "hangar" and on_foot
-		dome.global_position = _camera.global_position if low else Vector3(0, 2.6, 0)
-		dome.scale = Vector3.ONE * (1.6 if low else 1.0)
-		var sky := (dome as MeshInstance3D).material_override as ShaderMaterial
-		if sky != null and in_canyon():
-			# (the way out of the canyon is the way out of the room you're in)
-			sky.set_shader_parameter("ahead", Vector3(0, 0, -1) if low else sky.get_meta("ahead", Vector3(0, 0, 1)))
+	# The sky and what hangs in it go where you go.
+	_outside.stand(_deck, _camera.global_position)
 	_show_rooms(on_foot)
 
 
@@ -1460,6 +1475,7 @@ func leave_cards() -> void:
 		_cards.clear()
 		_range.clear()
 		_drink.clear()
+		_copilot.clear()
 		_brig.clear()
 		_hall.clear()
 		_works.clear()
@@ -1535,7 +1551,7 @@ func _side_door(delta: float) -> void:
 		if sd.is_empty():
 			continue
 		var at: Vector3 = sd.at
-		var near: bool = not bool(sd.get("sealed", false)) and ((Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and absf(_walk.pos.y - at.y) < 2.0 and walking and _deck == on and not bool(sd.get("shut", false))) or _roam.at_door(at))
+		var near: bool = not bool(sd.get("sealed", false)) and ((Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and absf(_walk.pos.y - at.y) < 2.0 and walking and _deck == on and not bool(sd.get("shut", false))) or _roam.at_door(at) or _droid.at_door(at))
 		var was := float(sd.get("k", 0.0))
 		var now := move_toward(was, 1.0 if near else 0.0, delta / 0.6)
 		sd.k = now
@@ -1621,6 +1637,7 @@ func _set_deck(deck: String) -> void:
 			_brig.refresh()
 			_works.refresh()
 			_hall.refresh(true)
+			_board.refresh(true)
 		ShipDecks.shuttle_of(_decks.hangar)     # (made now, and not when you press the terminal's key)
 	_walk_obstacles()
 
@@ -1825,6 +1842,8 @@ func _place_hunker() -> void:
 		rig.talk_turn = 0.0
 	_base_moves.erase("hunker")
 	_roam.moved("hunker")
+	if _copilot != null and up:
+		_copilot.pilot.placed(rig)
 
 
 # ================================================================ the locker room
@@ -2056,9 +2075,12 @@ func warm(on: bool) -> void:
 		_brig.warm(on)
 	if _cards != null:
 		_cards.warm(on)
+	_outside.warm(on)
+	_droid.warm(on)
 	if _works != null:
 		_works.warm(on)
 		_hall.warm(on)
+		_board.warm(on)
 	for r in [_dressing.get("annex"), _dressing.get("med"), _dressing.get("mess"), (_decks.get("hangar", {}) as Dictionary).get("reactor"), (_decks.get("hangar", {}) as Dictionary).get("range"), (_decks.get("hangar", {}) as Dictionary).get("brig"), (_decks.get("hangar", {}) as Dictionary).get("memorial") if _hall != null and _hall.open() else null]:
 		if r != null:
 			(r as Node3D).visible = on
@@ -2282,7 +2304,7 @@ func _walk_input(event: InputEvent) -> void:
 	if not walking or _moving_view:
 		return
 	var busy := _ui_busy()
-	if not busy and (_cards.input(event) or _range.input(event) or _hall.input(event)):
+	if not busy and (_cards.input(event) or _range.input(event) or _hall.input(event) or _copilot.input(event)):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseMotion:
@@ -2583,6 +2605,8 @@ func _interact() -> void:
 				_drink.use()
 			elif _look_at == "cards":
 				_cards.use()
+			elif _look_at == "copilot":
+				_copilot.use()
 			elif _look_at.begins_with("range_"):
 				_range.use(_look_at)
 			elif _look_at.begins_with("brig_"):
@@ -2591,6 +2615,8 @@ func _interact() -> void:
 				_works.use(_look_at)
 			elif _look_at.begins_with("memorial_"):
 				_hall.use(_look_at)
+			elif _look_at.begins_with("trophy:"):
+				pass      # (you only look)
 			elif _look_at.begins_with("find:"):
 				item_found.emit(_look_at.substr(5))
 			else:
@@ -2647,6 +2673,8 @@ func _talk_to(id: String) -> void:
 	var said := _chat.cut_in(id)
 	if said.is_empty():
 		_chat.quiet()
+		said = _copilot.topic() if id == "hunker" else {}
+	if said.is_empty():
 		cast_talk_requested.emit(id)
 	else:
 		for who in CrewTalk.speakers({"say": said.nodes.start.say}):
@@ -2747,7 +2775,7 @@ func _use_desk() -> void:
 func _walk_look() -> void:
 	_look_at = ""
 	_tag.hide()
-	if not walking or _moving_view or _ui_busy() or _lifting or _cards.sits() or _range.shoots():
+	if not walking or _moving_view or _ui_busy() or _lifting or _cards.sits() or _range.shoots() or _copilot.moving():
 		_hud.tags.show_tags([], _camera, get_process_delta_time())
 		return
 	var o := _camera.global_position
@@ -2757,7 +2785,7 @@ func _walk_look() -> void:
 	if t >= 0.0 and t < best and _deck == "hub":
 		best = t
 		_look_at = "table"
-	for pn in _lift_of(_deck).get("panels", []):
+	for pn in ([] if _copilot.sits() else _lift_of(_deck).get("panels", [])):
 		var tp := HubWalk.ray_cylinder(o, d, pn.at, 0.3, 0.7)
 		if tp >= 0.0 and tp < best:
 			best = tp
@@ -2848,6 +2876,10 @@ func _walk_look() -> void:
 			lane = _works.aim(o, d, best, _look_at)
 		if lane == "":
 			lane = _hall.aim(o, d, best, _look_at)
+		if lane == "":
+			lane = _copilot.aim(o, d, best, _look_at)
+		if lane == "":
+			lane = _board.aim(o, d, best, _look_at)
 		if lane != "":
 			_look_at = lane
 	var secret := _find_under(o, d)
@@ -3013,6 +3045,8 @@ func _make_tags() -> Array:
 		out.append(_drink.tag())
 	elif _look_at == "cards":
 		out.append(_cards.tag())
+	elif _look_at == "copilot":
+		out.append(_copilot.tag())
 	elif _look_at.begins_with("range_"):
 		out.append(_range.tag(_look_at))
 	elif _look_at.begins_with("brig_"):
@@ -3021,6 +3055,8 @@ func _make_tags() -> Array:
 		out.append(_works.tag(_look_at))
 	elif _look_at.begins_with("memorial_"):
 		out.append(_hall.tag(_look_at))
+	elif _look_at.begins_with("trophy:"):
+		out.append(_board.tag(_look_at))
 	elif _look_at.begins_with("find:"):
 		var p: Node3D = _finds[_look_at.substr(5)]
 		out.append({"id": "find", "at": p.global_position + Vector3(0, FindProp.TALL + 0.03, 0), "lift": 34.0, "title": String(Finds.LIST[_look_at.substr(5)].tag),
@@ -4476,6 +4512,17 @@ func to_gunship() -> void:
 		toast(Muster.where())
 		return
 	go_to_room("hangar")
+
+
+## To the seat beside Hunker (the developer menu).
+func to_copilot() -> void:
+	if walking and _deck == "cockpit":
+		leave_cards()
+	go_to_room("cockpit")
+	await get_tree().create_timer(0.3).timeout
+	_walk.pos = (_decks.cockpit.root as Node3D).global_transform * Vector3(0.05, 0, -0.45)
+	_walk.yaw = -0.6
+	_walk.pitch = -0.35
 
 
 ## To your seat at the card table (the developer menu).

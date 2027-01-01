@@ -58,6 +58,7 @@ static func begin() -> void:
 	_crew()
 	_ships()
 	_worlds()
+	Trophies.try_out("all")
 	Game.credits[Game.REPUBLIC] = CREDITS
 	Game.eco.supplies = SUPPLIES
 	Game.senate.clear()

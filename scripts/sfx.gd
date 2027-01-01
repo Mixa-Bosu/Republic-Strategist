@@ -936,9 +936,11 @@ const ALARM_AGAIN := 300.0       # seconds from one march to the next
 static var _alarm_at := -ALARM_AGAIN
 
 
-static func attack_music() -> void:
+## `here`: they have arrived (ShipAlert). Their march comes in even if it played
+## as they left, but not twice at a time (that one isn't "hub").
+static func attack_music(here := false) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	if _scene != "hub" or _held or now - _alarm_at < ALARM_AGAIN:
+	if _scene != "hub" or _held or (not here and now - _alarm_at < ALARM_AGAIN):
 		return
 	var sc := _scene_of("attack")
 	var song := draw_song("attack", sc.get("tracks", []))

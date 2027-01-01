@@ -74,6 +74,7 @@ class Man:
 	var bowed := 0.0           # degrees he leant forward by where he last sat or stood
 	var held := false          # you're talking to him
 	var brisk := false         # he's clearing the pad (make_way)
+	var alarm := false         # he's hurrying to his station (CrewAlarm)
 	var most := INF            # m/s he goes at the most: there's somebody with him (BrigWalk)
 	var again := false         # his way goes where the craft on the pad stands now: another one as soon as he can
 	var busy := false          # he's in a chat, or on his way to one: he stays till it's over
@@ -122,6 +123,7 @@ var tools := {}                # what there is to work with (CrewTools.stock)
 var shade: CrewShade           # the soft dark under everybody aboard
 var on := false
 var still := false             # everybody stays where he is (RollCall)
+var alarmed := false           # red alert: nobody goes for a stroll (CrewAlarm)
 var ask := true                # (a test may have them roam whatever they'd like to tell you)
 var guard: CrewGuard           # the Military Police and their rifles
 var polite: CrewPass           # who goes first where there's room for one
@@ -544,7 +546,7 @@ func tick(delta: float) -> void:
 				_put(m, m.post)
 			_lay_tables()
 			room._refresh_men()
-	elif on and _last > 0 and now - _last > AWAY:
+	elif on and _last > 0 and now - _last > AWAY and not alarmed:
 		scatter()
 	_last = now
 	_restock(now)
@@ -751,7 +753,7 @@ func _walking() -> int:
 
 
 func _send_somebody(delta: float) -> void:
-	if still:
+	if still or alarmed:
 		return
 	# (fewer of them go anywhere while they mourn)
 	var most := CrewLife.walkers(men.size()) if Game.mourning() == "" else 1
@@ -1238,7 +1240,7 @@ func _first_foot(m: Man) -> float:
 func _ready_clip(m: Man) -> String:
 	if hurt(m.id):
 		return CrewLife.hurt_stand(m.id)
-	if m.life.gait in ["officer", "pad"] and not _hands_full(m):
+	if m.life.gait in ["officer", "pad"] and not _hands_full(m) and not m.alarm:
 		return "walk/at_ease" if m.life.gait == "officer" else "walk/reading"
 	var near := _clips_near(m)
 	for c in ["gest/idle_neutral", "unarmed_idle", "gest/weight_shift", "melee/idle"]:
@@ -1339,6 +1341,7 @@ func _put(m: Man, to: Dictionary) -> void:
 	m.deck = to.deck
 	m.leg = ""
 	m.brisk = false
+	m.alarm = false
 	m.again = false
 	m.dash = null
 	m.doing = STAY
@@ -1414,6 +1417,7 @@ func _crowd(m: Man) -> Array:
 		out.append([Vector2(room._walk.pos.x, room._walk.pos.z), 0.6])
 	if room._swap != null and m.deck == "hangar":
 		out.append_array(room._swap.road_left())     # (the fuel cart's coming through there)
+	out.append_array(room._droid.for_his_way(m.deck))
 	return out
 
 
@@ -2276,6 +2280,7 @@ func _others(m: Man) -> Array:
 		var led: Array = room._brig.walked.body()
 		if not led.is_empty():
 			out.append(led + [false, 0.0])
+	out.append_array(room._droid.for_him(m))
 	return out
 
 
@@ -2294,6 +2299,7 @@ func _arrive(m: Man) -> void:
 	if m.leg == "out":
 		m.leg = ""
 		_rider = null
+	m.alarm = m.alarm and not m.via.is_empty()
 	m.doing = TURN
 	m.rig.clip_speed(1.0)
 	var goal := m.goal()
@@ -2437,6 +2443,9 @@ func _comes_by(m: Man, ahead: Vector3) -> Vector3:
 		if o != m and o.rig != null and o.deck == m.deck and o.doing == WALK and seen.call(o.rig.position) < best:
 			best = seen.call(o.rig.position)
 			out = o.rig.position + Vector3(0, 1.62, 0)
+	var small: Vector3 = room._droid.to_look_at()
+	if m.deck == "hub" and small != Vector3.INF and seen.call(small) < minf(best, 2.8):
+		out = small
 	return out
 
 
@@ -2568,6 +2577,8 @@ func _gait(m: Man) -> String:
 func _way_he_walks(m: Man) -> String:
 	if hurt(m.id):
 		return CrewLife.hurt_way(m.id)
+	if m.alarm:
+		return CrewAlarm.way(m.life.gait)
 	return "plain" if _hands_full(m) and m.life.gait in ["officer", "pad"] else String(m.life.gait)
 
 
@@ -2584,7 +2595,7 @@ func _pace(m: Man) -> float:
 		var boss: Man = men.get(m.life.follows)
 		if boss != null and boss.rig != null and boss.doing == WALK:
 			p = clampf(float(boss.life.pace) * (1.2 if m.pos().distance_to(boss.pos()) > 1.5 else 1.0), 0.9, 1.6)
-	if m.brisk:
+	if m.brisk or m.alarm:
 		p = clampf(p * 1.3, 1.45, 1.75)      # (off the pad: something's coming in on it)
 	elif m.place.has("cards"):
 		p = clampf(p * 1.2, 1.25, 1.45)      # (you're sat there waiting for him)
@@ -2757,17 +2768,7 @@ func _show(m: Man) -> void:
 	var where := CrewLife.room_at(m.rig.position)
 	if m.leg != "":
 		where = "war" if m.deck == "hub" else m.deck   # (in the lift)
-	var seen := m.leg != "away"
-	match where:
-		"hall", "bunk", "lock":
-			seen = _open("annex")
-		"med", "mess":
-			seen = _open(where)
-		"hangar", "reactor", "range", "brig", "memorial":
-			var h: Dictionary = room._decks.hangar
-			seen = seen and (h.root as Node3D).visible and (where == "hangar" or (h[where] as Node3D).visible)
-		"cockpit":
-			seen = seen and (room._decks.cockpit.root as Node3D).visible
+	var seen := m.leg != "away" and room_seen(where)
 	if seen and not room.walking and room._deck == "hub" and room._camera.global_position.distance_to(m.rig.position + Vector3(0, 1.4, 0)) < 0.9:
 		seen = false   # (he's walked in front of the holotable's camera)
 	if m.rig.visible != seen:
@@ -2791,6 +2792,21 @@ func _show(m: Man) -> void:
 ## The soft dark on the deck under somebody in that room, this frame.
 func shade_under(rig: TrooperRig, where: String) -> void:
 	shade.keep(rig, DECK_Y.get(where, 0.0), SHADE.get(where, 1.0), CrewShade.raised(where, BrigRoom.tall))
+
+
+## Is that room being drawn?
+func room_seen(where: String) -> bool:
+	match where:
+		"hall", "bunk", "lock":
+			return _open("annex")
+		"med", "mess":
+			return _open(where)
+		"hangar", "reactor", "range", "brig", "memorial":
+			var h: Dictionary = room._decks.hangar
+			return (h.root as Node3D).visible and (where == "hangar" or (h[where] as Node3D).visible)
+		"cockpit":
+			return (room._decks.cockpit.root as Node3D).visible
+	return true
 
 
 func _open(key: String) -> bool:

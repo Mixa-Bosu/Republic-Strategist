@@ -3190,6 +3190,7 @@ func load_data(data) -> bool:
 		ground_call = {}
 	hold = not ground_call.is_empty()
 	_run_buildings()
+	Trophies.sync(true)
 	changed.emit()
 	return true
 

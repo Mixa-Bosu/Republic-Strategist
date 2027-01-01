@@ -117,6 +117,10 @@ func _ready() -> void:
 				return true
 		return _story_run() != null or fly.covers() or title_card != null and title_card.covers()
 
+	room.away = func() -> bool:
+		return (_title != null and _title.visible) or (vn != null and vn.visible) or (loader != null and loader.visible) \
+			or (cinematic != null and cinematic.visible) or (title_card != null and title_card.covers()) or _story_run() != null or fly.covers()
+
 	# On foot in the war room, the walker lets go of the mouse for these too.
 	room.needs_cursor = func() -> bool:
 		return (_prompt != null and _prompt.visible) or (_alert != null and _alert.visible) or (_no_tracker != null and _no_tracker.visible) \
@@ -691,6 +695,8 @@ func _landing_goes(army_id := -1, squad_name := "") -> String:
 	var pid := String(Game.ground_call.pid)
 	if squad_name != "":
 		Game.landing_choice[pid] = {"army": army_id, "squad": squad_name}
+	if army_id >= 0:
+		room.alarm.answered("ground:" + pid)
 	var ran := bool(Game.ground_call.get("ran", false))
 	Game.ground_call = {}
 	if ran:
@@ -814,6 +820,7 @@ func _nothing_waits() -> void:
 	_prize_fresh = false
 	Game.take_missed_radio()
 	room._transmit.clear()
+	room.alarm.forget()
 
 
 ## Pick a loaded campaign up where it was.
@@ -1058,8 +1065,6 @@ func _next_battle() -> void:
 		return
 	var pid: String = _battle_queue.pop_front()
 	_prompt.set_meta("planet", pid)
-	if Game.planets[pid].owner == Game.REPUBLIC:
-		Sfx.attack_music()      # (they are on one of your worlds)
 	# A mission with several jobs (one detachment can do them all).
 	if _op_here(pid) and not _by_gunship(pid):
 		plan.open(pid, Operation.offer(pid))
@@ -1293,6 +1298,7 @@ func _prompt_dice() -> void:
 func _fight(auto: bool) -> void:
 	_prompt.hide()
 	var pid: String = _prompt.get_meta("planet")
+	room.alarm.answered("ground:" + pid)
 	if not Game.ground_call.is_empty() and String(Game.ground_call.pid) == pid:
 		_landing_goes()
 	DroidKinds.told(_droids_at(pid))
@@ -1409,6 +1415,7 @@ func _start_op(who: Dictionary, dice: bool) -> void:
 	var how := {"test": true, "sky": _op_sky} if plan.test else {}
 	Operation.begin(plan.pid, plan.kind, who, how)
 	if not plan.test:
+		room.alarm.answered("ground:" + plan.pid)
 		DroidKinds.told(_droids_at(plan.pid))
 	if dice:
 		while Operation.coming() >= 0:
@@ -1636,9 +1643,8 @@ func _on_space_battle(key: String) -> void:
 	var b: Dictionary = Game.battles.get(key, {})
 	if b.is_empty():
 		return
-	_ring(key)
 	_show_alert("Space battle", "Location: %s. Captains fight on their own unless you take command." % b.label,
-		[["Take command", func(): _open_space(key)], ["Let it run", func(): pass]])
+		[["Take command", func(): _open_space(key)], ["Let it run", func(): room.alarm.answered("space:" + key)]])
 
 
 func _on_arrived_hostile(id: int) -> void:
@@ -1668,8 +1674,7 @@ func _board_fight(e: Dictionary) -> void:
 	battle.start_boarding(a, e)
 
 
-## Battle stations, once for every battle: when you hear of it, or as you take
-## command if you hadn't yet.
+## Battle stations, once for every battle: as you take command of it.
 var _rang := ""
 
 
@@ -1683,6 +1688,7 @@ func _open_space(key: String) -> void:
 	if not Game.battles.has(key):
 		room.toast("That battle is over")
 		return
+	room.alarm.answered("space:" + key)
 	room.visible = false
 	if _alert:
 		_alert.hide()
@@ -1854,6 +1860,9 @@ func toggle_dev_menu() -> void:
 		dev_menu.cards_requested.connect(func():
 			_dev_out()
 			room.to_cards())
+		dev_menu.copilot_requested.connect(func():
+			_dev_out()
+			room.to_copilot())
 		dev_menu.range_requested.connect(func():
 			_dev_out()
 			room.to_range())

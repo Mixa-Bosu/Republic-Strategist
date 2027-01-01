@@ -609,6 +609,11 @@ func air() -> Color:
 	return Color(String(look.air))
 
 
+## The kept pictures of a world that isn't seen any more.
+static func forget(keep: String) -> void:
+	_kept.erase(keep)
+
+
 ## Lets the clouds go by, there and back again.
 func drift(dt: float) -> void:
 	_t += dt

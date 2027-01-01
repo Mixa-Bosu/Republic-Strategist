@@ -128,7 +128,7 @@ func tick(delta: float) -> void:
 				_remark()
 		HOLD:
 			# (out of the way while you talk, read or sit down)
-			var up: bool = room.walking and not room._ui_busy() and not room._lifting and room._dinner.phase == PlayerMeal.NONE and not room._cards.sits() and not room.at_range()
+			var up: bool = room.walking and not room._ui_busy() and not room._lifting and room._dinner.phase == PlayerMeal.NONE and not room._cards.sits() and not room.at_range() and not room._copilot.sits()
 			_seen = move_toward(_seen, 1.0 if up and left > 0 else 0.0, delta * 2.6)
 			if room._dinner.phase != PlayerMeal.NONE and _seen <= 0.0 or left <= 0 and _seen <= 0.0:
 				clear()

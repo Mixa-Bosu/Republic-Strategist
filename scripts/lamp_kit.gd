@@ -24,7 +24,12 @@ uniform vec2 run = vec2(0.0);
 uniform sampler2D grime : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
 varying float strong;
 WAVE
-void vertex() { strong = COLOR.a * 8.0 * wave((MODEL_MATRIX * vec4(VERTEX, 1.0)).z); }
+ALARM
+void vertex() {
+	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	strong = COLOR.a * 8.0 * wave(at.z);
+	red = alarm_at(at);
+}
 void fragment() {
 	vec2 p = UV;
 	vec2 h = UV2;
@@ -33,7 +38,8 @@ void fragment() {
 	float across = lies ? p.y : p.x;
 	float lng = max(h.x, h.y);
 	float m = min(h.x, h.y);
-	vec3 col = pow(COLOR.rgb, vec3(2.2)) * tint.rgb;
+	vec3 col = alarmed(pow(COLOR.rgb, vec3(2.2)) * tint.rgb);
+	vec3 hot = mix(vec3(1.0), ALARM_HOT, red);
 	float dirt = texture(grime, p * 1.3 + h * 7.0).r;
 	float fine = 1.0 - smoothstep(0.0012, 0.0034, max(fwidth(p.x), fwidth(p.y)));
 	vec3 light;
@@ -47,7 +53,7 @@ void fragment() {
 		float cut = abs(q.x) > abs(q.y) ? sign(q.x) : 0.35 * sign(q.y);
 		vec2 rim = h - abs(p);
 		float shade = smoothstep(-0.01, 0.045, min(rim.x, rim.y));
-		light = col * mix(0.42, 1.0, tube) + vec3(tube * tube * 0.12);
+		light = col * mix(0.42, 1.0, tube) + hot * tube * tube * 0.12;
 		light *= mix(0.5, 1.0, shade) * (1.0 + cut * 0.10 * fine);
 		light *= mix(1.0, 0.55 + 0.6 * dirt, 0.12);
 	} else {
@@ -57,12 +63,12 @@ void fragment() {
 		float core = exp(-d * d * 7.0) * mix(0.25, 1.0, ends);
 		float body = exp(-d * d * 1.5) * mix(0.62, 1.0, ends);
 		float rib = sin(along * 6.2831 / 0.012) * fine;
-		light = mix(col * mix(col, vec3(1.0), 0.6), col, body) * body;
-		light += mix(col, vec3(1.0), 0.72) * core * 0.62;
+		light = mix(col * mix(col, hot, 0.6), col, body) * body;
+		light += mix(col, hot, 0.72) * core * 0.62;
 		light *= 1.0 + rib * 0.07 * (1.0 - core);
 		light *= mix(1.0, 0.5 + 0.7 * dirt, smoothstep(0.35, 1.0, d) * 0.6);
 	}
-	ALBEDO = light * strong * power * room.rgb;
+	ALBEDO = light * strong * power * room.rgb * alarm_burns();
 }
 "
 
@@ -74,6 +80,26 @@ float wave(float z) {
 	float r = fract(z * run.x + TIME * run.y);
 	return 0.30 + 1.1 * exp(-r * 9.0) + 0.5 * smoothstep(0.93, 1.0, r);
 }
+"
+
+## The ship's alarm (ShipAlert): the lamps go out, those in the war room first and
+## the rest by how far they are from it, and come on again red. `alarm` = how far
+## that has come, `alarm_low` = how much of their strength they have left then,
+## `alarm_spares` = the corner of a room that has no part in it.
+const ALARM := "
+uniform float alarm = 0.0;
+uniform float alarm_low = 1.0;
+uniform vec4 alarm_col : source_color = vec4(1.0, 0.16, 0.10, 1.0);
+uniform vec3 alarm_spares = vec3(-1e6);
+const vec3 ALARM_HOT = vec3(1.0, 0.21, 0.12);
+varying float red;
+float alarm_at(vec3 p) {
+	if (p.x < alarm_spares.x && p.y < alarm_spares.y && p.z > alarm_spares.z) return 0.0;
+	float late = (1.0 - exp(-length(p.xz) / 14.0)) * 0.62;
+	return smoothstep(0.0, 1.0, (alarm - late) / 0.38);
+}
+vec3 alarmed(vec3 col) { return mix(col, alarm_col.rgb * max(col.r, max(col.g, col.b)), red); }
+float alarm_burns() { return mix(1.0, alarm_low, red) * (1.0 - 3.4 * red * (1.0 - red)); }
 "
 
 ## What it does to the plate round it: strongest at the glass, gone at the edge
@@ -89,13 +115,18 @@ uniform vec2 run = vec2(0.0);
 uniform sampler2D grain : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
 varying float strong;
 WAVE
-void vertex() { strong = COLOR.a * wave((MODEL_MATRIX * vec4(VERTEX, 1.0)).z); }
+ALARM
+void vertex() {
+	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	strong = COLOR.a * wave(at.z);
+	red = alarm_at(at);
+}
 void fragment() {
 	float d = UV2.y < 0.0 ? max(0.0, length(UV) - UV2.x) : length(max(abs(UV) - UV2, vec2(0.0)));
 	float k = max(0.0, 1.0 - d);
 	k = k * k * (0.35 + 0.65 * k);
 	float g = texture(grain, UV * 0.3).r;
-	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * tint.rgb * power * strong * k * mix(0.55, 1.25, g) * room.rgb;
+	ALBEDO = alarmed(pow(COLOR.rgb, vec3(2.2)) * tint.rgb) * power * strong * k * mix(0.55, 1.25, g) * room.rgb * alarm_burns();
 }
 "
 
@@ -150,17 +181,38 @@ static func key_paint() -> ShaderMaterial:
 
 
 static func glass(wide := false) -> ShaderMaterial:
-	return _mat("pane" if wide else "glass", GLASS.replace("WAVE", WAVE), {"flat_glass": wide, "grime": load(ShipKit.SKIN + "satin_rough.jpg")})
+	return _mat("pane" if wide else "glass", GLASS.replace("WAVE", WAVE).replace("ALARM\n", ALARM), {"flat_glass": wide, "grime": load(ShipKit.SKIN + "satin_rough.jpg")})
 
 
 static func wash() -> ShaderMaterial:
-	return _mat("wash", WASH.replace("WAVE", WAVE), {"grain": load(ShipKit.SKIN + "paint_albedo.jpg")})
+	return _mat("wash", WASH.replace("WAVE", WAVE).replace("ALARM\n", ALARM), {"grain": load(ShipKit.SKIN + "paint_albedo.jpg")})
 
 
 static func _mat(key: String, code: String, params: Dictionary) -> ShaderMaterial:
 	if not _mats.has(key):
 		_mats[key] = know(CineKit.shader_mat(code, params))
 	return _mats[key]
+
+
+## Every lamp aboard, and the ones in `more` with paints of their own (own), on
+## its way to the alarm's red: how far (0 = as they always burn), and how strong.
+static func alarm(k: float, low := 1.0, more := []) -> void:
+	for m: ShaderMaterial in ["glass", "pane", "wash"].filter(func(n): return _mats.has(n)).map(func(n): return _mats[n]) + more:
+		m.set_shader_parameter("alarm", k)
+		m.set_shader_parameter("alarm_low", low)
+		m.set_shader_parameter("alarm_spares", SPARES)
+
+
+## The memorial hall, low x and high z under the hub: its light stays as it is.
+const SPARES := Vector3(MemorialRoom.DOOR_X + MemorialRoom.HALF + 0.6, ShipDecks.HANGAR_Y / 2.0, ShipDecks.HG_BACK + 0.2)
+
+
+## Where a lamp at `at` is in that, 0 to 1, for a light that isn't one of this kit's.
+static func alarm_at(at: Vector3, k: float) -> float:
+	if at.x < SPARES.x and at.y < SPARES.y and at.z > SPARES.z:
+		return 0.0
+	var late := (1.0 - exp(-Vector2(at.x, at.z).length() / 14.0)) * 0.62
+	return smoothstep(0.0, 1.0, (k - late) / 0.38)
 
 
 ## Enters a paint here: what is lit with it goes up and down with the light in its

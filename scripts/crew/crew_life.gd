@@ -259,7 +259,9 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 				["by the crates", Vector3(14.3, hy, 2.4), Vector3(16.2, hy, 1.4)],
 				["by the console", Vector3(3.8, hy, back - 2.3), Vector3(2.6, hy, back - 0.7)],
 				["by the mouth", Vector3(5.7, hy, ShipDecks.HG_FRONT + 4.0), Vector3(4.4, hy, ShipDecks.HG_FRONT - 3.0)],
-				["by the fuel tank", Vector3(12.6, hy, -16.7), Vector3(15.2, hy, -18.0)]]:
+				["by the fuel tank", Vector3(12.6, hy, -16.7), Vector3(15.2, hy, -18.0)],
+				["the tool board", Vector3(-10.05, hy, back - 1.62), Vector3(-10.25, hy, back)],
+				["by the tool board", Vector3(-8.85, hy, back - 1.75), Vector3(-9.2, hy, back)]]:
 			out.append({"name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": e[2], "kind": "console" if e[0] == "hangar console" else "stand"})
 		for s in hangar.get("range_stops", []):
 			out.append((s as Dictionary).merged({"room": "range", "deck": "hangar"}))
@@ -267,10 +269,10 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 		out.append_array(hangar.get("memorial_stops", []))
 	var cockpit: Dictionary = decks.get("cockpit", {})
 	if not cockpit.is_empty():
-		# (nobody sits in the co-pilot's seat)
+		# (none of them sits in the co-pilot's seat)
 		var cy := float(cockpit.y)
 		for e in [
-				["behind Hunker", Vector3(-0.72, cy, -0.62), Vector3(-0.72, cy, -4.0)],
+				["behind Hunker", Vector3(-0.72, cy, -0.55), Vector3(-0.72, cy, -4.0)],
 				["behind the empty seat", Vector3(0.78, cy, -0.62), Vector3(0.78, cy, -4.0)],
 				["the nav station", Vector3(-1.32, cy, 0.62), Vector3(-2.2, cy, 0.62)],
 				["the systems panel", Vector3(1.32, cy, 0.62), Vector3(2.2, cy, 0.62)]]:

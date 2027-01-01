@@ -17,9 +17,9 @@ func _init(r: Node3D) -> void:
 
 func tick(delta: float) -> void:
 	# (Not at a desk or on your way to one: the view isn't in your head then.
-	# And not at the table with your stew, with your cards, at the range, on the
-	# ladder, or on the pages about your fighter, which look at her from behind you.)
-	var yours: bool = room.walking and not room._moving_view and room._desk_k <= 0.0 and not room._dinner.sits() and not room._cards.sits() and not room.at_range() \
+	# And not at the table with your stew, with your cards, at the range, in the
+	# co-pilot's seat, on the ladder, or on the pages about your fighter, which look at her from behind you.)
+	var yours: bool = room.walking and not room._moving_view and room._desk_k <= 0.0 and not room._dinner.sits() and not room._cards.sits() and not room._copilot.unseen() and not room.at_range() \
 			and room.catwalk.going == 0 and room._fighter_k <= 0.0
 	if own == null:
 		if not yours:
@@ -37,7 +37,11 @@ func tick(delta: float) -> void:
 	_shade_only(room._range != null and room._range.carries())
 	var you: HubWalk = room._walk
 	own.crew.floor_at = you.floor_at if you.floor_at.is_valid() and room._deck == "hub" else Callable()
+	var was := own.rig.position
 	own.walks(delta, you)
+	# (put somewhere else all at once: it doesn't lean after you as if you had run there)
+	if was.distance_to(own.rig.position) > 0.6:
+		own.crew.reset()
 	_light()
 	if room.catwalk.up:
 		room._roam.shade.keep(own.rig, you.pos.y, 0.6)

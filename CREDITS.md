@@ -17,6 +17,7 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
 - The firing range (`assets/range`: the droids' training paint, the gloves and sleeves, the scuffed carbine, the drilled plates, signs and burn marks) was painted for this game out of its own pictures. Its sounds are the game's own blasters and doors, credited here.
 - The steam out of a hot pistol (`gun_vent`): made for this game from plain noise with ffmpeg.
 - The clones' work about the ship (`job_cloth`, `job_strings`): made for this game with a small Python synth (`tools/job_sfx.py`).
+- The cleaning droid on the ship (`droid_roll`): made for this game with a small Python synth (`tools/droid_roll_sfx.py`).
 - The title cards' projector (`chapter_card`, `quote_card`, `chapter_off`): the holotable's own sounds, slowed down, with a relay, a hum and an echo from a small Python synth (`tools/title_card_sfx.py`). Who recorded them is under Freesound.
 - The brig (`cell_*`, `brig_scan`): made for this game with a small Python synth (`tools/brig_sfx.py`).
 - The notes in the trench (`paper_up_*`, `paper_down_*`, `paper_map`, `pencil_line`): made for this game with a small Python synth (`tools/paper_sfx.py`).
@@ -228,7 +229,9 @@ The same people are on the Credits page of the title screen (`scripts/credits.gd
 - The new droids (v0.85), cut down, painted and put on a skeleton by us, all licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/):
   - Tactical droid: ["ST Series Super Tactical Droid"](https://sketchfab.com/3d-models/st-series-super-tactical-droid-a138edbf833248ccade9f5c885b437a4) by Pedro Valim.
   - Commando droid, and the E-5 blaster every droid carries: ["Commando Droid BX Series"](https://sketchfab.com/3d-models/commando-droid-bx-series-a81e788ebf864caa87a678cb49f97744) by DimitriDev.
+  - E-5s, the sharpshooters' long rifle (`e5s.glb`): the same E-5, with a barrel, a scope, a stock and a bipod of our own.
   - Droideka: ["Droideka"](https://sketchfab.com/3d-models/droideka-9a1f91e4c4934386820542a7260776d4) by Marcus Olsen.
+- The tool board in the hangar (`assets/trophies/`): the board, its lamps, the name plate, the badges and most of the small things on its shelf are our own, made by tools/bake_trophies.gd and tools/trophy_paint.py. Its tin, flask and toolbox are from Poly Haven (the city on Christophsis, below). What hangs on it is cut out of the droids and their guns named above. The badges go by each regiment's armour, the photo is a picture of ours out of the story.
 - What you wear yourself in the story, out of armour (`assets/models/general.glb`): ["Star Wars Rebel Technician (rigged)"](https://sketchfab.com/3d-models/star-wars-rebel-technician-rigged-a0d4d80dad1e43d6b4ab1d78e79b2898) by [tegnemaskin](https://sketchfab.com/tegnemaskin), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/); the overalls, boots and hands, taken apart, dyed, repainted and put on the clones' skeleton by us. Hood, mask, visor, belts and gear: our own.
 - Older B1 droid (used only if the rigged ones are missing): ["Star Wars B-1 droid"](https://skfb.ly/pGxED) by [𝖟𝖙𝖗𝖟𝖙𝖗](https://sketchfab.com/ztrztr3), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - The droid gunship over Mimban (`assets/env/field/droid_gunship.glb`): ["droid gun ship"](https://sketchfab.com/3d-models/droid-gun-ship-7e886194ea944964bc7df5b0dfe78ca8) by [bruhepic925](https://sketchfab.com/bruhepic925), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Changed: reshaped, details added, and painted by us.

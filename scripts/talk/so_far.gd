@@ -81,6 +81,8 @@ static func _is(what: String) -> bool:
 		"won":            # a win they're still talking about
 			var f := Game.last_fight()
 			return not f.is_empty() and bool(f.won)
+		"copilot":        # you're in the seat beside Hunker now
+			return PlayerCopilot.taken
 		"mess", "range", "brig", "memorial":   # that room is there, and in one piece
 			return Works.open(what)
 		"fallen":         # you've lost somebody

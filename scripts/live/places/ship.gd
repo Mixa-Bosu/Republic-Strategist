@@ -239,9 +239,7 @@ var _out := ""
 const YOURS := 1 << 12         # a layer only you are on, for that lamp
 var _down: OmniLight3D         # on you, as you go down
 var _behind_you: SpotLight3D         # ... and behind you at the table when the lights are low: a black cloak in a dark room
-var dock: Node3D               # the hangar outside, when she's parked in one
-var _dome_at := Vector3.ZERO
-var _planet_at := Vector3.ZERO
+var sky := WindowWorld.new()   # what her windows look out on
 var _pilots := {}              # seat -> {node, yaw, want, mark}
 var shade: CrewShade          # the soft dark under the men
 var acts := ShipActs.new(self)
@@ -287,6 +285,8 @@ func build(args: Array) -> void:
 			lights("off" if w == "dead" else "night" if w == "quiet" and first in ["bunks", "brig"] else w, 0.0)
 		elif w == "comms":
 			ColdComms.of(self)
+	add_child(sky)
+	sky.take(info)
 	if not "nomap" in words:
 		_star_map(true)
 	if is_inside_tree():
@@ -361,8 +361,6 @@ func _hub_boxes() -> void:
 		n.reparent(self)                    # (the sky is not the war room's: you see it from up here too)
 	for l: DirectionalLight3D in room.find_children("*", "DirectionalLight3D", true, false):
 		l.reparent(self)
-	_dome_at = info.window_dome.position
-	_planet_at = info.window_planet.position
 
 
 func _cockpit() -> void:
@@ -1067,35 +1065,12 @@ func outside(what: String) -> void:
 	if what == _out:
 		return
 	_out = what
-	info.erase("canyon")
-	RoomDressing.set_outside(info, what == "canyon")
-	if what == "dock" and dock == null:
-		_dock()
-	if dock != null:
-		dock.visible = what == "dock"
-
-
-## She lies in the Bastion's hangar: the far wall of her berth stands outside
-## the war room's window.
-func _dock() -> void:
-	dock = Node3D.new()
-	add_child(dock)
-	dock.position = Vector3(0, 0, -22.0)
-	var wall := worn(Color("5b626d"), 3.4, 0.4, 0.6, 0.25, 0.0)
-	var steel := worn(Color("454b55"), 2.2, 0.9, 0.5, 0.4, 0.0)
-	var ribs := []
-	for i in 6:
-		var x := -16.5 + 6.6 * i
-		ribs.append([Vector3(1.1, 18, 1.1), Vector3(x, 3, 0.4)])
-		ribs.append([Vector3(1.5, 1.0, 1.7), Vector3(x, 5.6, 0.5)])
-		LampKit.put(dock, Transform3D(Basis.IDENTITY, Vector3(x, 2.6, 0.95)), LampKit.upright(3.0, Color("cfe0ff"), 1.7))
-	lump([[Vector3(46, 18, 0.6), Vector3(0, 3, -0.3)], [Vector3(46, 0.6, 9.0), Vector3(0, -5.4, 4.0)]], wall, dock, false)
-	lump(ribs + [[Vector3(46, 0.7, 0.8), Vector3(0, 5.6, 0.2)], [Vector3(46, 0.35, 1.3), Vector3(0, -0.6, 0.6)], [Vector3(46, 0.08, 0.08), Vector3(0, 0.4, 1.2)], [Vector3(46, 0.08, 0.08), Vector3(0, -0.05, 1.2)],
-			[Vector3(0.5, 0.5, 20.0), Vector3(-3.3, 8.6, 9.7)], [Vector3(0.5, 0.5, 20.0), Vector3(9.9, 8.6, 9.7)]], steel, dock, false)      # (the beams go on over the ship)
-	lump([[Vector3(46, 0.4, 20.0), Vector3(0, 11.6, 9.7)]], wall, dock, false)
-	box(Vector3(46, 0.22, 0.05), Vector3(0, -0.6, 1.28), hazard(0.5, Color("a87a1c")), dock)
-	for x in [-7.0, 6.0]:
-		ShipKit.lamp(dock, Vector3(x, 4.2, 5.0), Color("c6d6f4"), 5.0, 13.0, false).set_meta("own", true)
+	var there := WindowWorld.now()
+	if what != "space":
+		there = WindowWorld.of(what)
+	elif there.kind in ["dock", "canyon"]:
+		there = WindowWorld.of("deep")
+	sky.show_only(there)
 
 
 # ---------------------------------------------------------------- the holotable
@@ -1709,6 +1684,7 @@ func _process(delta: float) -> void:
 	if _stage == null or not _stage.visible:
 		return
 	_call_faces(1.0 - exp(-4.0 * delta))
+	sky.tick(delta, true)
 	_show()
 	_down.light_energy = move_toward(_down.light_energy, 4.5 if _stage._cam_forced == "down" else 0.0, delta * 7.0)
 	_down.visible = _down.light_energy > 0.01
@@ -1762,11 +1738,8 @@ func _show() -> void:
 	if yards != null:
 		yards.visible = here == "cockpit"
 		room.visible = here != "cockpit"       # (out there now, where nobody sees it otherwise)
-	(info.window_dome as Node3D).visible = out and _out != "dock"
-	(info.window_planet as Node3D).visible = out and _out == "space"
-	var off := Vector3(COCKPIT_AT.x + 9.0, 0.0, COCKPIT_AT.z) if here == "cockpit" else Vector3.ZERO
-	(info.window_dome as Node3D).position = _dome_at + off
-	(info.window_planet as Node3D).position = _planet_at + off - (Vector3(4, 0, 0) if here == "cockpit" else Vector3.ZERO)   # (in her front window)
+	sky.put_away(not out)
+	sky.stand("cockpit" if here == "cockpit" else "hub", cam.global_position)
 
 
 ## What hangs over Kuat instead of the painted dome.

@@ -24,6 +24,7 @@ var t := 0.0
 var over := true              # nothing to say
 var tall := 1.85
 var spot := Vector3.INF       # where it hangs, for a man who isn't upright
+var pinned := false           # he's out of your sight, and it hangs at the edge of it (PlayerCopilot)
 var small := 1.0              # of its size (you look closer at the card table, and it would grow: PlayerCards)
 var _text := ""
 var _dots := false
@@ -69,8 +70,7 @@ func _init() -> void:
 	_words.add_theme_font_override("font", UITheme.font(600))      # (no theme reaches a picture of its own)
 	_words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	col.add_child(_words)
-	# (it grows both ways from the middle: he's always under the middle of it)
-	box.resized.connect(func(): _look.point_at(SpeechShape.DOWN, Vector2(box.size.x * 0.5, 999.0), box))
+	box.resized.connect(_point)
 	texture = _view.get_texture()
 	billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	shaded = false
@@ -87,6 +87,7 @@ func say(his: Node3D, who: String, text: String, high := 1.85) -> void:
 	rig = his
 	tall = high
 	spot = Vector3.INF
+	pinned = false
 	small = 1.0
 	t = 0.0
 	over = false
@@ -99,6 +100,15 @@ func say(his: Node3D, who: String, text: String, high := 1.85) -> void:
 	_fill()
 	_say_on(true)
 	modulate.a = 0.0
+
+
+## It grows both ways from the middle, so he's always under the middle of it. At
+## the edge of your sight there is nobody under it.
+func _point() -> void:
+	if pinned:
+		_look.blunt(_box)
+	else:
+		_look.point_at(SpeechShape.DOWN, Vector2(_box.size.x * 0.5, 999.0), _box)
 
 
 func _say_on(yes: bool) -> void:
@@ -148,6 +158,7 @@ func tick(delta: float, eye: Vector3, clear: bool) -> void:
 		_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_point()
 	var dots := far > (NEAR + 0.4 if not _dots else NEAR)
 	if dots != _dots:
 		_dots = dots

@@ -24,16 +24,7 @@ static func make(find: String) -> FindProp:
 
 func _ready() -> void:
 	var info: Dictionary = Finds.LIST[id]
-	for e in [[0.052, 0.058, 0.014, 0.007, Models.mat(Color("20262e"), 0.6, 0.4)], [0.048, 0.048, 0.003, 0.0155, Models.mat(Color("8f9aa6"), 0.7, 0.35)]]:
-		var m := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = e[0]
-		cm.bottom_radius = e[1]
-		cm.height = e[2]
-		cm.radial_segments = 32
-		m.mesh = cm
-		m.position.y = e[3]
-		m.material_override = e[4]
+	for m in stand():
 		add_child(m)
 	_rig = TrooperRig.create(TALL, Color.WHITE, Finds.look(String(info.kits[0][0])), false)
 	_rig.anim_set = "hub"
@@ -70,6 +61,23 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_rig.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## What he stands on: a dark disc, a brighter one let into it.
+static func stand() -> Array:
+	var out := []
+	for e in [[0.052, 0.058, 0.014, 0.007, Models.mat(Color("20262e"), 0.6, 0.4)], [0.048, 0.048, 0.003, 0.0155, Models.mat(Color("8f9aa6"), 0.7, 0.35)]]:
+		var m := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = e[0]
+		cm.bottom_radius = e[1]
+		cm.height = e[2]
+		cm.radial_segments = 32
+		m.mesh = cm
+		m.position.y = e[3]
+		m.material_override = e[4]
+		out.append(m)
+	return out
 
 
 func _process(delta: float) -> void:

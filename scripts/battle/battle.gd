@@ -3986,6 +3986,8 @@ func _finish(winner: String) -> void:
 			Game.log_fight(u.t, where, winner == Game.REPUBLIC, int(u.get("kills", 0)), u.hp <= 0 and not tutorial and not _lifted(u))
 	if winner == Game.REPUBLIC and prize.is_empty() and boarding.is_empty():
 		Works.salvage(planet_id)
+	if not tutorial:
+		Trophies.fought(units, winner == Game.REPUBLIC, mission != null)
 	# (Each of the droids you fought stood for more than one: with them gone,
 	# so are the ones who weren't on the field at all.)
 	var gone: Array = aside if winner == Game.REPUBLIC else []

@@ -397,6 +397,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	BrigRoom.own_light(root, info)
 	MemorialRoom.build(root, info)
 	MemorialRoom.own_light(root, info)
+	TrophyWall.build(root, info)
 	info.bell = {"at": root.position + BELL_AT, "face": root.position + LAAT_AT + Vector3(1.0, 0, 3.0)}
 	info.spawn = info.lift.step
 	info.spawn_yaw = 0.0

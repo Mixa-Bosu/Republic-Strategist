@@ -13,6 +13,7 @@ signal brief_requested(live: Dictionary)   # only the briefing before one (CineB
 signal catch_up_requested
 signal joke_requested(told: Array)      # somebody tells one in the mess; `told` gets who
 signal cards_requested                  # to the card table in the mess
+signal copilot_requested                # to the seat beside Hunker
 signal range_requested
 signal moves_requested(which: String)    # a story in story/dev
 signal promotion_requested(men: Array)   # PromotionView's list, [[man, the rank he had]]
@@ -215,6 +216,7 @@ func _ready() -> void:
 		["Droid wreck +1", _works_wreck, "One more droid wreck comes aboard for the firing range."],
 		["A joke in the mess", _joke, "Stand in the mess: two of them sit down and one tells a joke, to see who chuckles."],
 		["Card table", _cards, "To your seat at the card table in the mess: E sits you down, the three come over in about 12 seconds."],
+		["Co-pilot's seat", _copilot, "To the cockpit: E at the seat beside Hunker sits you down, E or walking gets you up. He says something within half a minute."],
 		["Firing range", _range, "To the firing range behind the reactor room: a blaster off the rack, then a lane."],
 	])
 	_section(body, "ARMOUR (v0.80)", [
@@ -242,6 +244,11 @@ func _ready() -> void:
 	eggs.append(["Highlight the hiding spots", _mark_finds, "On or off: a beam of light and a name on every spot, through the walls, also where you've already been. One on another deck shows at the lift."])
 	eggs.append(["Hide them all again", _hide_finds, "Every skin you found is locked and its little figure is back where it was. The answer says where they are."])
 	_section(body, "SECRETS ABOARD (v0.116)", eggs)
+	_section(body, "TOOL BOARD IN THE HANGAR", [
+		["Hang up everything", _tool_board.bind("all"), "All there is to win in the war hangs there, each with a turn of its own."],
+		["Take everything down", _tool_board.bind("none"), "Nothing but what hangs there in a new campaign, and the droids counted so far are forgotten. What the campaign itself knows comes back."],
+		["One more piece", _tool_board.bind("more"), "The next one that isn't there yet. Somebody comes to look at it after a while and has a word to say when you're there."],
+	])
 	_section(body, "MOVES", [
 		["Brace up, helmet, salute", _moves.bind("moves"), "A corridor with three men in it. Pick a move and they do it, or walk by and see all of them.\nV: from the corner. In a story: [brace ID], [helmet ID arm], [salute ID]", true],
 		["Run and fire", _moves.bind("charge"), "The outpost's yard and the last droid in it. Pick who charges it, firing as they run.\nV: from the corner. In a story: [charge ID MARK at TARGET]", true],
@@ -332,6 +339,7 @@ func _ready() -> void:
 	_section(body, "COMMS (v0.19)", [
 		["Arrival chatter", func(): return _radio("arrived"), "Commander Minks radios in that your first ship has arrived. Zoom in on the map to see it (close this menu)."],
 		["Droids massing", func(): return _radio("massing"), "Lt. Rook warns that droids are massing (just the transmission, nothing moves)."],
+		["Red alert: on / off", _red_alert, "The ship goes to red with nobody attacking: lights, march, and the crew to their stations. Close this menu to see it. Press it again to call it off."],
 		["Space battle chatter", func(): return _radio("battle"), "Sgt. Hunker calls in a space battle (just the transmission)."],
 		["Scout report", func(): return _radio("scouted"), "Cpl. Soi reports a finished scouting run (just the transmission)."],
 	])
@@ -1221,6 +1229,11 @@ func toggle() -> void:
 		move_to_front()
 		_status.text = "" if Game.phase == "campaign" else "Start or continue a campaign first: most of these need one."
 		_speed_btn.text = "SPEED: %s" % Game.speed_name()
+
+
+func _tool_board(what: String) -> void:
+	Trophies.try_out(what)
+	Game.changed.emit()
 
 
 func _section(parent: Control, title: String, items: Array) -> void:
@@ -2165,6 +2178,11 @@ func _cards() -> String:
 	return "Close this menu: you're at the card table."
 
 
+func _copilot() -> String:
+	copilot_requested.emit()
+	return "Close this menu: you're in the cockpit."
+
+
 func _moves(which: String) -> String:
 	hide()
 	moves_requested.emit(which)
@@ -2232,6 +2250,10 @@ func _radio(kind: String) -> String:
 	info.text = "%s: test transmission." % kind
 	Game.radio.emit(kind, info)
 	return "Transmission sent. Close this menu and zoom in on the map to see it."
+
+
+func _red_alert() -> String:
+	return "Red alert. Close this menu." if ShipAlert.drill() else "Called off."
 
 
 func _play_radio() -> String:

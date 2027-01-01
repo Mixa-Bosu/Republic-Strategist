@@ -196,6 +196,8 @@ func open(char_id: String, where := "") -> void:
 		idle = true
 	if idle:
 		_talk = _with_tour(Handbooks.weave(_talk, char_id), char_id)
+	if char_id == "hunker":
+		_talk = CopilotLines.swapped(_talk)      # (you may be sat beside him)
 	_refresh_plate()
 	visible = true
 	move_to_front()

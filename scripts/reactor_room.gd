@@ -121,6 +121,7 @@ static func _core(root: Node3D, info: Dictionary, trim: Material, dark: Material
 	# Rings: light round the plinth, a hazard line on the deck, two rails.
 	var own := LampKit.own(GLOW, 1.7)
 	info.pulses.append({"own": own, "base": 1.7, "amp": 0.6, "speed": 1.7})
+	root.set_meta("alarm", own)      # (ShipAlert)
 	var lights := RangeKit.Heap.new([])
 	LampKit.hoop(lights, Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), CORE + Vector3(0, 0.2, 0)), 2.46, own, 1.2, {"out": true, "each": 0.52, "wide": 0.050, "throw": 0.30, "high": 0.040})
 	lights.done(root)

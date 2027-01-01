@@ -2,6 +2,30 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.279 (Jan 2): Somebody lives on this ship
+**Windows**
+- The windows show where you really are. At Christophsis the blue planet with its ring hangs outside the command room, the cockpit and the hangar, and every other world looks like itself too, with its own sky and a moon. At a station you see the station. It was the same green planet nearly everywhere, and the cockpit showed none at all.
+- When you set off she turns away, the stars stretch into lines and streak past until you arrive, and the next world comes up ahead. You only see it if you look.
+- In the prologue you look out at the hangar wall while she's in her berth.
+
+**Red alert**
+- When one of your worlds or ships is attacked, the lamps go red, room by room from the war room outwards, and the march comes in. Up to seven men hurry to their posts, and one or two have a word for you as they pass.
+- It lasts until you've answered the attack, and settles by itself after a minute and a half. The holotable, the screens and the signs stay as they are, and so does the memorial hall.
+- No alarm sound aboard. It only sounds as you take command of a battle.
+
+**The cleaning droid**
+- The droid the crew keep talking about is there. It rolls through the corridor, the bunks, the lockers, the medbay, the mess and the command room, scrubs along the walls and moves on. It looks both ways before a doorway, waits for doors and backs off when boots come near.
+- You hear it only close by, a quiet hum of wheels. Now and then somebody has a word to say about it.
+
+**The seat beside Hunker**
+- You can sit down in the cockpit. Look at the empty seat and press E: the chair turns to meet you and swings you round to the glass. It turns with you when you look about, and E or walking gets you up again.
+- Hunker swings round beside you with a hand on his yoke. He says a word now and then, and for long stretches nothing. When he brings something up, turn to him and he tells you the rest: fourteen new stories.
+- The yokes and the throttles are new, and somebody's mug is still in its holder.
+
+**The tool board**
+- On the hangar's back wall hangs what you win in the war: a battle droid's head from your first boarding, a commando droid's sword, the Emberwake's name plate, a badge for every regiment you've met. White outlines show what's still missing.
+- Look at a piece and a small tag says what it is and when you got it. Campaigns you've already started have theirs up. Now and then one of the men stops in front of it.
+
 ## v0.278.1 (Jan 2): A random trooper on the rescue
 - The trooper another regiment lends you for a rescue is one of its rank and file now, in its own armour, with a number for a name. It used to be somebody you already knew. The class still depends on the regiment, and he stays the same man until the rescue is over.
 

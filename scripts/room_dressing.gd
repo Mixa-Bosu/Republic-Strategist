@@ -23,7 +23,6 @@ const DARK := Color("0d1117")
 const ORANGE := Color("f08a24")
 const BLUE := Color(0.35, 0.75, 1.0)
 const CANYON_VIEW := "res://assets/ship/canyon_view.jpg"
-const PLANET_OUT := 2.6               # how many times further off than it was
 ## What stands at each wall (0 = the window behind the table, 4 = the door).
 const LAYOUT := ["window", "tactical", "bank", "supply", "door", "rack", "lean", "tactical"]
 ## Where Rook leans on the "lean" wall (metres along it, see wall_along).
@@ -103,37 +102,6 @@ void fragment() {
 	ALBEDO = mix(col, vec3(0.80, 0.52, 0.34), low * smoothstep(0.16, 0.62, gust) * 0.34);
 }
 """
-## Space outside, by direction from the eye (no edges to find): the flat screen
-## the table's camera has behind the window, and the dome all round for walking.
-const DOME_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, fog_disabled;
-// One of the painted skies the battles have, and stars of our own over it.
-uniform sampler2D pano : source_color, filter_linear, repeat_enable;
-uniform float energy = 1.0;
-uniform float turn = 0.0;
-varying vec3 wpos;
-float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	vec3 d = normalize(wpos - CAMERA_POSITION_WORLD);
-	vec2 uv = vec2(fract(turn - atan(d.x, -d.z) / TAU), acos(clamp(d.y, -1.0, 1.0)) / PI);
-	vec3 col = textureLod(pano, uv, 0.0).rgb * energy;
-	for (int layer = 0; layer < 3; layer++) {
-		float sc = 90.0 + float(layer) * 80.0;
-		vec3 p = d * sc;
-		vec3 c = floor(p);
-		float h = hash(c + float(layer) * 17.0);
-		if (h > 0.94) {
-			vec3 f = fract(p) - 0.5;
-			float s = smoothstep(0.2, 0.0, length(f)) * (0.25 + 0.75 * fract(h * 91.0));
-			col += mix(vec3(0.7, 0.82, 1.0), vec3(1.0, 0.86, 0.7), fract(h * 37.0)) * s * (0.8 + 0.2 * sin(TIME * (1.0 + h * 3.0) + h * 50.0));
-		}
-	}
-	ALBEDO = col;
-}
-"""
-
 ## Deck plates laid in room space: dark metal squares with seams, a few with
 ## an inset panel line, bolts at the corners.
 const FLOOR_SHADER := """
@@ -782,10 +750,8 @@ static func _viewport_wall(pivot: Node3D, width: float, dist: float, info: Dicti
 	space.position = Vector3(0, 2.6, dist + 6.0)
 	space.rotation.y = PI
 	var dm := ShaderMaterial.new()
-	dm.shader = Shader.new()
-	dm.shader.code = DOME_SHADER
-	dm.set_shader_parameter("pano", SpaceSkies.texture("bluehaze"))
-	dm.set_shader_parameter("turn", 0.74)       # (star clouds ahead, and its glow away to the left, where the light on that world is from)
+	dm.shader = CineKit.shader(WindowWorld.SKY)
+	WindowWorld.paint_sky(dm, {})
 	space.material_override = dm
 	pivot.add_child(space)
 	_set_layer(space, TABLE_LAYER)
@@ -802,15 +768,10 @@ static func _viewport_wall(pivot: Node3D, width: float, dist: float, info: Dicti
 	_set_layer(dome, OVERHEAD_LAYER)
 	info.window_space = space
 	info.window_dome = dome
-	# The world she's over, painted like the ones in the space battles. (Far off
-	# and big, not close and small, so it hangs still while you walk about.)
-	var way := Vector3(0.3, 0.7, dist + 5.5) * PLANET_OUT
-	var turned := pivot.global_basis if pivot.is_inside_tree() else pivot.basis
-	var planet := PlanetGlobe.make("naboo", 3.3 * PLANET_OUT, turned * -way, turned * Vector3(0.6, 0.45, -0.8), 1, 1024, "window")
-	planet.position = way
-	planet.basis = turned.inverse()       # (its shader counts in the world's directions)
+	# The world she's at goes in here (WindowWorld.take).
+	var planet := Node3D.new()
+	planet.name = "WindowPlanet"
 	pivot.add_child(planet)
-	_set_layer(planet, 2)
 	info.window_planet = planet
 	# Starlight through the glass, faintly blue.
 	var glow := OmniLight3D.new()
@@ -823,7 +784,7 @@ static func _viewport_wall(pivot: Node3D, width: float, dist: float, info: Dicti
 
 
 ## Out of the window: space, or the canyon on Anaxes. The table's flat screen
-## and the walker's dome both change; the planet goes.
+## and the walker's dome both change (what hangs out there is WindowWorld's).
 static func set_outside(info: Dictionary, canyon: bool) -> void:
 	if not info.has("window_space"):
 		return
@@ -847,11 +808,6 @@ static func set_outside(info: Dictionary, canyon: bool) -> void:
 			m.material_override = cm
 		else:
 			m.material_override = m.get_meta("space_mat")
-	(info.window_planet as Node3D).visible = not canyon
-	var glow: OmniLight3D = info.get("window_glow")
-	if glow:
-		glow.light_color = Color("d9b08a") if canyon else Color("6f8fc8")
-		glow.light_energy = 1.1 if canyon else 0.7
 
 
 ## The back wall: the blast door you come in by, in the kit's frame, with a

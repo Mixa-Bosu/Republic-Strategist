@@ -8,6 +8,9 @@ extends RefCounted
 ## tools/switchboard.py): 2 x 1 metres of controls at true size.
 
 const SHEET := "res://assets/ship/hull/switchboard"
+const YOKE := Vector3(0, 0.80, 1.24)        # a yoke's hub, from the foot of the ship's nose, when somebody flies from there
+const YOKE_ALONG := Vector3(0, 0.4138, 0.9104)     # the way its column comes out of the dash
+const YOKE_IN := 0.215                      # and how far it goes back in, so the seat can turn round behind it
 const BOARD := "
 shader_type spatial;
 uniform sampler2D sheet : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -127,6 +130,84 @@ static func rod(root: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -
 	return m
 
 
+## A pipe bent through these points.
+static func pipe(root: Node3D, through: Array, r: float, mat: Material) -> MeshInstance3D:
+	var c := Curve3D.new()
+	c.bake_interval = 0.008
+	for i in through.size():
+		var lead: Vector3 = (through[mini(i + 1, through.size() - 1)] - through[maxi(i - 1, 0)]) / 6.0
+		c.add_point(through[i], -lead, lead)
+	var at := c.get_baked_points()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x := Vector3.RIGHT
+	for i in at.size():
+		var y := (at[mini(i + 1, at.size() - 1)] - at[maxi(i - 1, 0)]).normalized()
+		x = (x - y * x.dot(y)).normalized() if absf(x.dot(y)) < 0.99 else y.cross(Vector3.FORWARD).normalized()
+		for j in 15:
+			var out := x.rotated(y, -TAU * (j % 14) / 14.0)
+			st.set_normal(out)
+			st.set_uv(Vector2(j / 14.0, i * 0.1))
+			st.add_vertex(at[i] + out * r)
+	for i in at.size() - 1:
+		for j in 14:
+			var p := i * 15 + j
+			for v in [p, p + 1, p + 15, p + 15, p + 1, p + 16]:
+				st.add_index(v)
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = mat
+	root.add_child(m)
+	return m
+
+
+## A yoke: a column out of its socket in the dash, the hub, and two horns with
+## grips. `push` slides it, and right in the hub lies in the socket.
+static func yoke(root: Node3D, at: Vector3) -> Node3D:
+	var tr := trim()
+	var rb := rubber()
+	var grip := Models.mat(Color(0.05, 0.053, 0.06), 0.0, 0.72)
+	var along := Basis(Quaternion(Vector3.UP, YOKE_ALONG))
+	var socket := MessHall._turned("yoke_socket", [[0.078, -0.33], [0.078, -0.010], [0.0745, -0.003], [0.070, 0.0], [0.0635, 0.0], [0.0615, -0.002], [0.0615, -0.016], [0.0605, -0.0185], [0.027, -0.0185], [0.027, -0.06]], tr, 40)
+	socket.transform = Transform3D(along, at - YOKE_ALONG * (YOKE_IN + 0.018))
+	root.add_child(socket)
+	var it := Node3D.new()
+	it.name = "Yoke"
+	it.position = at
+	it.set_meta("out", at)
+	root.add_child(it)
+	rod(it, -YOKE_ALONG * 0.50, Vector3.ZERO, 0.0255, tr)
+	var hub := MessHall._turned("yoke_hub", [[0.0, -0.036], [0.030, -0.034], [0.050, -0.022], [0.058, -0.004], [0.058, 0.014], [0.053, 0.023], [0.046, 0.025], [0.043, 0.019], [0.0, 0.019]], tr, 32)
+	hub.transform.basis = along
+	it.add_child(hub)
+	var plate := MessHall._turned("yoke_plate", [[0.042, 0.016], [0.042, 0.021], [0.038, 0.024], [0.016, 0.024], [0.013, 0.021], [0.0, 0.021]], rb, 32)
+	plate.transform.basis = along
+	it.add_child(plate)
+	for s: float in [-1.0, 1.0]:
+		var elbow := Vector3(s * 0.15, -0.02, 0.0)
+		var up := Vector3(s * 0.035, 0.15, 0.03).normalized()
+		pipe(it, [Vector3(s * 0.03, 0, 0), Vector3(s * 0.085, -0.014, 0), Vector3(s * 0.135, -0.030, -0.002), elbow + up * 0.012], 0.0145, tr)
+		var lies := Basis(Quaternion(Vector3.UP, up))
+		var g := MessHall._turned("yoke_grip", [[0.0, -0.002], [0.019, 0.0], [0.0215, 0.006], [0.019, 0.016], [0.0205, 0.034], [0.0185, 0.048], [0.0212, 0.064], [0.019, 0.080],
+			[0.0215, 0.096], [0.0192, 0.112], [0.0218, 0.130], [0.0225, 0.146], [0.0255, 0.156], [0.0258, 0.166], [0.022, 0.174], [0.0, 0.177]], grip)
+		g.transform = Transform3D(lies, elbow)
+		it.add_child(g)
+		var ring := MessHall._turned("yoke_ring", [[0.021, 0.0], [0.0236, 0.001], [0.0236, 0.006], [0.021, 0.007]], tr)
+		ring.transform = Transform3D(lies, elbow + up * 0.147)
+		it.add_child(ring)
+		# under your thumb, and under your finger
+		var key := MessHall._turned("yoke_key", [[0.0105, -0.004], [0.0105, 0.003], [0.0075, 0.004], [0.0075, 0.007], [0.0055, 0.0085], [0.0, 0.009]], Models.mat(Color("8e2a20"), 0.1, 0.45))
+		key.transform = Transform3D(Basis(Quaternion(Vector3.UP, (up + Vector3(-s * 0.15, 0, 0.55)).normalized())), elbow + up * 0.168 + Vector3(-s * 0.003, 0, 0.010))
+		it.add_child(key)
+		pipe(it, [elbow + up * 0.142 + Vector3(0, 0, -0.018), elbow + up * 0.130 + Vector3(0, 0, -0.032), elbow + up * 0.108 + Vector3(0, 0, -0.030)], 0.0045, tr)
+	return it
+
+
+## How far a yoke is out: 0 right in, 1 where a man has it in his hands.
+static func push(it: Node3D, k: float) -> void:
+	it.position = (it.get_meta("out") as Vector3) - YOKE_ALONG * YOKE_IN * (1.0 - clampf(k, 0.0, 1.0))
+
+
 static func ball(root: Node3D, at: Vector3, r: float, mat: Material, squash := 1.0) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var s := SphereMesh.new()
@@ -176,21 +257,16 @@ static func fit(root: Node3D, info: Dictionary, half_w: float, front: float, roo
 	var mid := Vector3(0, 0.875, front + 0.84)
 	board(root, mid, n, up, Vector2(w - 0.06, 0.40), Vector2(0.13, 0.02))
 	prism(root, [Vector2(front + 0.12, 1.03), Vector2(front + 0.70, 1.03), Vector2(front + 0.86, 1.075), Vector2(front + 0.84, 1.105), Vector2(front + 0.62, 1.115), Vector2(front + 0.12, 1.06)], 0.0, w - 0.02, rb)
-	rod(root, Vector3(-half_w + 0.05, 0.69, front + 1.0), Vector3(half_w - 0.05, 0.69, front + 1.0), 0.032, rb)
+	# (the lip's padding leaves room for the yokes)
+	for e in [[-half_w + 0.05, pilot.x - 0.33], [pilot.x + 0.33, copilot.x - 0.33], [copilot.x + 0.33, half_w - 0.05]]:
+		rod(root, Vector3(e[0], 0.69, front + 1.0), Vector3(e[1], 0.69, front + 1.0), 0.032, rb)
+		for x: float in e:
+			ball(root, Vector3(x, 0.69, front + 1.0), 0.032, rb)
 	board(root, Vector3(0, 0.36, front + 0.781), Vector3.BACK, Vector3.UP, Vector2(w - 0.1, 0.36), Vector2(0.4, 0.55), 0.35)
 	for e in [[pilot.x, 3, Color("ffb347"), 0.56], [0.0, 1, Color("6fe39a"), 0.36], [copilot.x, 0, RoomDressing.BLUE, 0.56]]:
 		screen(root, mid + Vector3(float(e[0]), 0, 0) + up * 0.02, n, up, Vector2(e[3], 0.30), int(e[1]), e[2], float(e[0]) * 3.1 + 7.0)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(0, 0, front + 0.5)), Vector3(half_w * 2.0, 0, 1.04), 0.8)
-	# ---- yokes: a column out of the dash, a hub, and two horns with grips.
-	for x: float in [pilot.x, copilot.x]:
-		var hub := Vector3(x, 0.80, front + 1.24)
-		rod(root, Vector3(x, 0.60, front + 0.80), hub, 0.026, tr)
-		ball(root, hub, 0.055, tr, 0.8)
-		for s: float in [-1.0, 1.0]:
-			var elbow := hub + Vector3(s * 0.15, -0.02, 0.0)
-			rod(root, hub, elbow, 0.017, tr)
-			rod(root, elbow, elbow + Vector3(s * 0.035, 0.15, 0.03), 0.021, rb)
-			ball(root, elbow + Vector3(s * 0.04, 0.18, 0.035), 0.012, ShipKit.metal(Color("a02c22"), 0.1, 0.35))
+	info.yokes = [pilot, copilot].map(func(p: Vector3): return yoke(root, Vector3(p.x, 0, front) + YOKE))
 	# ---- the pedestal between the seats, out of the dash, with the throttles.
 	var pz := pilot.z + 0.28
 	var pw := 0.36
@@ -201,12 +277,17 @@ static func fit(root: Node3D, info: Dictionary, half_w: float, front: float, roo
 	board(root, (pa + pb) / 2.0, Vector3(0, -pup.z, pup.y), pup, Vector2(pw - 0.03, pa.distance_to(pb) - 0.02), Vector2(0.60, 0.0))
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(0, 0, (pz + front + 0.78) / 2.0)), Vector3(pw + 0.02, 0, pz - front - 0.78), 0.8)
 	var block := pa.lerp(pb, 0.42)
-	prism(root, [Vector2(block.z - 0.13, block.y), Vector2(block.z + 0.13, block.y - 0.02), Vector2(block.z + 0.09, block.y + 0.05), Vector2(block.z, block.y + 0.075), Vector2(block.z - 0.09, block.y + 0.055)], 0.0, 0.27, rb)
+	prism(root, [Vector2(block.z - 0.13, block.y), Vector2(block.z + 0.13, block.y - 0.02), Vector2(block.z + 0.09, block.y + 0.05), Vector2(block.z, block.y + 0.075), Vector2(block.z - 0.09, block.y + 0.055)], 0.0, 0.27, tr)
 	for k in 3:
+		# (each in its slot)
+		prism(root, [Vector2(block.z - 0.076, block.y + 0.03), Vector2(block.z + 0.076, block.y + 0.03), Vector2(block.z + 0.076, block.y + 0.0555), Vector2(block.z, block.y + 0.0766), Vector2(block.z - 0.076, block.y + 0.0597)], -0.08 + k * 0.08, 0.021, rb)
 		var foot := block + Vector3(-0.08 + k * 0.08, 0.05, 0.01)
 		var tip := foot + Vector3(0, 0.15, -0.07 + k * 0.035)
-		rod(root, foot, tip, 0.009, tr)
-		rod(root, tip + Vector3(-0.022, 0, 0), tip + Vector3(0.022, 0, 0), 0.017, Models.mat(Color("a8321f") if k == 1 else Color("c9ced6"), 0.0, 0.45))
+		rod(root, foot, tip, 0.008, tr)
+		var knob := MessHall._turned("throttle", [[0.0, -0.034], [0.009, -0.034], [0.0125, -0.031], [0.0125, -0.027], [0.0155, -0.026], [0.0165, -0.022], [0.0165, -0.010], [0.0148, -0.008], [0.0148, -0.004], [0.0165, -0.002],
+			[0.0165, 0.002], [0.0148, 0.004], [0.0148, 0.008], [0.0165, 0.010], [0.0165, 0.022], [0.0155, 0.026], [0.0125, 0.027], [0.0125, 0.031], [0.009, 0.034], [0.0, 0.034]], Models.mat(Color("8c2f20") if k == 1 else Color("8d949d"), 0.1, 0.5))
+		knob.transform = Transform3D(Basis(Vector3.BACK, PI / 2.0), tip)
+		root.add_child(knob)
 	# ---- a console by each seat, under the side glass.
 	for s: float in [-1.0, 1.0]:
 		var za := front + 0.98
