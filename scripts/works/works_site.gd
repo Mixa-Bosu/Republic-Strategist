@@ -2,7 +2,8 @@ class_name WorksSite
 extends RefCounted
 ## What stands in a room's place until it's built (Works): plates bolted over the
 ## firing range's door, bare studs and stacked plates where the brig's front
-## goes, and the wreck of the mess hall (MessWreck). Made the first time they're
+## goes, the first of the memorial hall's steel round its door, and the wreck of
+## the mess hall (MessWreck). Made the first time they're
 ## wanted, shown and hidden after that.
 
 const PLATE := Color("4a5058")
@@ -26,8 +27,8 @@ static func fit(info: Dictionary, id: String, shut: bool) -> void:
 			_swap(info, "range", shut)
 			if shut and info.get("range_site") != null:
 				_heap_up(info, int(Works.state().get("wrecks", 0)))
-		"brig":
-			_swap(info, "brig", shut)
+		"brig", "memorial":
+			_swap(info, id, shut)
 
 
 ## Is it shown closed?
@@ -51,8 +52,9 @@ static func lamps(info: Dictionary, id: String, on: bool) -> void:
 		l.name = "Lamps"
 		site.add_child(l)
 		var layer := ReactorRoom.LAYER if id == "range" else 1
-		for e in ([[Vector3(-8.2, 0, RangeRoom.BACK - 2.1), Vector3(-6.4, 1.2, RangeRoom.BACK)], [Vector3(-3.0, 0, RangeRoom.BACK - 0.82), Vector3(-5.4, 1.2, RangeRoom.BACK)]] if id == "range"
-				else [[Vector3(BrigRoom.DOOR_X - 3.25, 0, ShipDecks.HG_BACK - 2.7), Vector3(BrigRoom.DOOR_X - 1.2, 1.4, ShipDecks.HG_BACK)], [Vector3(BrigRoom.DOOR_X + 3.75, 0, ShipDecks.HG_BACK - 2.9), Vector3(BrigRoom.DOOR_X + 1.0, 1.6, ShipDecks.HG_BACK)]]):
+		for e in {"range": [[Vector3(-8.2, 0, RangeRoom.BACK - 2.1), Vector3(-6.4, 1.2, RangeRoom.BACK)], [Vector3(-3.0, 0, RangeRoom.BACK - 0.82), Vector3(-5.4, 1.2, RangeRoom.BACK)]],
+				"brig": [[Vector3(BrigRoom.DOOR_X - 3.25, 0, ShipDecks.HG_BACK - 2.7), Vector3(BrigRoom.DOOR_X - 1.2, 1.4, ShipDecks.HG_BACK)], [Vector3(BrigRoom.DOOR_X + 3.75, 0, ShipDecks.HG_BACK - 2.9), Vector3(BrigRoom.DOOR_X + 1.0, 1.6, ShipDecks.HG_BACK)]],
+				"memorial": [[Vector3(MemorialRoom.DOOR_X - 1.55, 0, ShipDecks.HG_BACK - 2.5), Vector3(MemorialRoom.DOOR_X - 0.5, 1.5, ShipDecks.HG_BACK)], [Vector3(MemorialRoom.DOOR_X + 3.9, 0, ShipDecks.HG_BACK - 2.1), Vector3(MemorialRoom.DOOR_X + 1.2, 1.3, ShipDecks.HG_BACK)]]}[id]:
 			work_lamp(l, e[0], e[1], 1 << (layer - 1), 4.0)
 		RoomDressing._set_layer(l, layer)
 	if l != null:
@@ -78,7 +80,7 @@ static func stands(info: Dictionary, lights: Node3D, x: Transform3D, on: bool) -
 ## All of it that stands there just now, as boxes for the crew to walk round.
 static func in_the_way(info: Dictionary) -> Array:
 	var out := []
-	for id in ["range", "brig"]:
+	for id in ["range", "brig", "memorial"]:
 		var site: Node3D = info.get(id + "_site")
 		if site != null and site.visible:
 			out.append_array(info[id + "_boxes"])
@@ -105,8 +107,11 @@ static func _swap(info: Dictionary, id: String, closed: bool) -> void:
 			_range(site, info.range_boxes)
 			RoomDressing._set_layer(site, ReactorRoom.LAYER)
 		else:
-			(info.brig_whole as Node3D).get_parent().add_child(site)
-			_brig(site, info.brig_boxes)
+			(info[id + "_whole"] as Node3D).get_parent().add_child(site)
+			if id == "brig":
+				_brig(site, info.brig_boxes)
+			else:
+				_memorial(site, info.memorial_boxes)
 		site.visible = false
 	if site == null or site.visible == closed:
 		return
@@ -404,6 +409,95 @@ static func _brig(root: Node3D, boxes: Array) -> void:
 	_block(boxes, stack.origin, Vector3(1.95, 0, 0.95))
 	_block(boxes, Vector3(BrigRoom.DOOR_X - 2.98, 0, ShipDecks.HG_BACK - 0.83), Vector3(1.84, 0, 0.58), 0.14)
 	_block(boxes, drum.origin, Vector3(0.5, 0, 0.76), -0.5)
+
+
+# ================================================================ the memorial hall's front
+
+const SET_OUT := Vector3(MemorialRoom.DOOR_X + 2.62, 0, ShipDecks.HG_BACK - 0.72)      # the trestles there
+const NICHES := Vector3(MemorialRoom.DOOR_X - 1.63, 0, ShipDecks.HG_BACK - 0.78)       # and the stack beside the door
+
+## Where its front goes: primer, two posts and a beam, one of its dark plates up
+## and the next leant beside it, the door shored shut; the first of the niches in
+## a stack, and name plates to be cut on the trestles.
+static func _memorial(root: Node3D, boxes: Array) -> void:
+	var h := RangeKit.Heap.new([])
+	var x := Transform3D(Basis.IDENTITY, Vector3(MemorialRoom.DOOR_X, 0, ShipDecks.HG_BACK - 0.16))
+	const W := MemorialRoom.FRONT_W
+	const TALL := MemorialRoom.FRONT_H
+	const OPEN := Vector2(1.0, 2.70)
+	const POST := 1.42
+	var bare := Color("565d64")
+	var primer := Color("5a4a40")
+	for s in [-1.0, 1.0]:
+		BrigKit.box(h, x, Vector3(W - OPEN.x, TALL, 0.024), Vector3(s * (W + OPEN.x) / 2.0, TALL / 2.0, -0.036), primer)
+		BrigKit.box(h, x, Vector3(W - OPEN.x, 0.03, 0.004), Vector3(s * (W + OPEN.x) / 2.0, 1.95, -0.049), DARK, Basis.IDENTITY, false)
+	BrigKit.box(h, x, Vector3(OPEN.x * 2.0, TALL - OPEN.y, 0.024), Vector3(0, (TALL + OPEN.y) / 2.0, -0.036), primer)
+	# The posts, the beam on them: two flanges and the web between.
+	const HIGH := 3.06
+	for s in [-1.0, 1.0]:
+		for f in [-0.056, -0.196]:
+			BrigKit.box(h, x, Vector3(0.14, HIGH, 0.014), Vector3(s * POST, HIGH / 2.0, f), bare)
+		BrigKit.box(h, x, Vector3(0.014, HIGH, 0.126), Vector3(s * POST, HIGH / 2.0, -0.126), bare.darkened(0.2))
+		BrigKit.box(h, x, Vector3(0.26, 0.016, 0.24), Vector3(s * POST, 0.008, -0.170), bare)
+		for u in [-1.0, 1.0]:
+			h.add(RangeKit.round_bar(0.017, 0.022, 6), x * Transform3D(Basis.IDENTITY, Vector3(s * POST + u * 0.095, 0.026, -0.255)), RangeRoom.m(Color("4d5359")), false)
+	for y in [HIGH + 0.007, HIGH + 0.153]:
+		BrigKit.box(h, x, Vector3(W * 2.0 - 0.30, 0.014, 0.154), Vector3(0, y, -0.126), bare)
+	BrigKit.box(h, x, Vector3(W * 2.0 - 0.30, 0.132, 0.014), Vector3(0, HIGH + 0.080, -0.126), bare.darkened(0.2))
+	for s in [-1.0, 1.0]:
+		for u in [-1.0, 1.0]:
+			_bolt(h, x * Vector3(s * POST + u * 0.045, HIGH - 0.09, -0.211))
+	# One of its plates is up, a strip of packing behind it.
+	var skin := MemorialRoom.FRAME
+	BrigKit.box(h, x, Vector3(0.08, 2.5, 0.155), Vector3(-W + 0.10, 1.5, -0.1255), Color("4a3a28"))
+	BrigKit.plate(h, x, [Vector2(-W, 0.30), Vector2(-POST + 0.07, 0.30), Vector2(-POST + 0.07, 2.96), Vector2(-W + 0.14, 2.96), Vector2(-W, 2.82)], -0.217, 0.026, skin)
+	for y in [0.44, 1.34, 2.24, 2.82]:
+		_bolt(h, x * Vector3(-POST, y, -0.236))
+		_bolt(h, x * Vector3(-W + 0.14, y if y < 2.8 else 2.72, -0.236))
+	# The next one leans beyond the other post, and a smaller one on it.
+	_leaning(h, Vector3(MemorialRoom.DOOR_X + 1.78, 0.004, x.origin.z - 0.054), 0.12, [[0.46, 2.30, 0.0, skin], [0.40, 1.50, 0.02, MemorialRoom.PALE.darkened(0.15)]])
+	# The door, shored: two rails across the posts, a board on them.
+	# (one end on that plate, the other on packing as thick)
+	for y in [0.86, 1.98]:
+		BrigKit.box(h, x, Vector3(POST * 2.0 + 0.20, 0.15, 0.045), Vector3(0, y, -0.2535), TRIM)
+		BrigKit.box(h, x, Vector3(POST * 2.0 + 0.20, 0.025, 0.070), Vector3(0, y + 0.0875, -0.266), TRIM.lightened(0.1))
+		BrigKit.box(h, x, Vector3(0.12, 0.13, 0.028), Vector3(POST, y, -0.217), Color("4a3a28"))
+		for s in [-1.0, 1.0]:
+			_bolt(h, x * Vector3(s * POST, y, -0.284), 0.022)
+	BrigKit.box(h, x, Vector3(1.46, 0.30, 0.020), Vector3(0, 1.52, -0.298), DARK)
+	RoomDressing._box(root, Vector3(1.38, 0.21, 0.014), x * Vector3(0, 1.52, -0.315), HangarBay.hazard())
+	for s in [-1.0, 1.0]:
+		BrigKit.box(h, x, Vector3(0.045, 0.945, 0.024), Vector3(s * 0.60, 1.432, -0.276), TRIM)
+	# The first of the niches: two on two bearers, a third on them.
+	var stack := Transform3D(Basis(Vector3.UP, 0.10), NICHES)
+	for s in [-1.0, 1.0]:
+		BrigKit.box(h, stack, Vector3(0.62, 0.08, 0.08), Vector3(0, 0.04, s * 0.16), Color("4a3a28"))
+	_niche(h, stack * Transform3D(Basis.IDENTITY, Vector3(0, 0.08, 0)))
+	_niche(h, stack * Transform3D(Basis(Vector3.UP, -0.07), Vector3(0.01, 0.604, 0.01)))
+	# What's cut so far of the plates with their names.
+	var bench := Transform3D(Basis.IDENTITY, SET_OUT)
+	trestles(h, bench)
+	var brass := MemorialWall.BRASS
+	for k in 5:
+		BrigKit.box(h, bench, Vector3(MemorialWall.PLATE.x * 0.62, 0.005, MemorialWall.PLATE.y), Vector3(0.22 + 0.006 * sin(k * 2.1), BENCH + 0.0025 + 0.005 * k, -0.06 + 0.005 * cos(k * 3.3)), brass, Basis(Vector3.UP, 0.05 * sin(k * 1.9)))
+	h.done(root)
+	ShipShade.lay(root, ShipShade.under(stack, Vector2(0.62, 0.50)) + ShipShade.under(bench, Vector2(0.9, 0.5), 0.35) + ShipShade.under(Transform3D(Basis.IDENTITY, Vector3(MemorialRoom.DOOR_X, 0, x.origin.z - 0.14)), Vector2(3.2, 0.2)))
+	_block(boxes, NICHES, Vector3(0.62, 0, 0.56), 0.10)
+	_block(boxes, SET_OUT, Vector3(1.06, 0, 0.62))
+	_block(boxes, Vector3(MemorialRoom.DOOR_X, 0, x.origin.z - 0.14), Vector3(W * 2.0, 0, 0.36))
+	_block(boxes, Vector3(MemorialRoom.DOOR_X + 1.78, 0, x.origin.z - 0.20), Vector3(0.50, 0, 0.40))
+
+
+## One of them as it's made: an open steel box with a rim, standing on its side.
+static func _niche(h: RangeKit.Heap, x: Transform3D) -> void:
+	const S := MemorialRoom.SIZE
+	const D := MemorialRoom.DEEP
+	var col := MemorialRoom.WALL
+	for s in [-1.0, 1.0]:
+		BrigKit.box(h, x, Vector3(0.012, S + 0.024, D), Vector3(s * (S / 2.0 + 0.006), S / 2.0 + 0.012, 0), col)
+		BrigKit.box(h, x, Vector3(S, 0.012, D), Vector3(0, S / 2.0 + 0.012 + s * (S / 2.0 + 0.006), 0), col.darkened(0.1))
+	BrigKit.box(h, x, Vector3(S, S, 0.010), Vector3(0, S / 2.0 + 0.012, D / 2.0 - 0.005), col.darkened(0.25))
+	h.add(MemorialRoom._bezel(), x * Transform3D(Basis(Vector3.UP, PI), Vector3(0, S / 2.0 + 0.012, -D / 2.0)), RangeRoom.m(MemorialRoom.FRAME))
 
 
 # ================================================================ small makers

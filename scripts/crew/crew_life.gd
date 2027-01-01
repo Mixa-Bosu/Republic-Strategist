@@ -135,6 +135,8 @@ const FLANK := [0.518, -0.09, 0.52, 0.23, -0.537, 0.426]
 ## his hands behind his back: he has none to talk with then, and stands there
 ## for a whole chat like a post.)
 const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/hips", "walk/belt", "walk/folded"]
+## And in the memorial hall.
+const QUIET := ["gest/idle_neutral", "walk/at_ease", "walk/folded", "unarmed_idle"]
 
 ## At most this many of the hub's clones are walking at once: more of them on
 ## a full ship.
@@ -262,6 +264,7 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 		for s in hangar.get("range_stops", []):
 			out.append((s as Dictionary).merged({"room": "range", "deck": "hangar"}))
 		out.append_array(hangar.get("brig_stops", []))
+		out.append_array(hangar.get("memorial_stops", []))
 	var cockpit: Dictionary = decks.get("cockpit", {})
 	if not cockpit.is_empty():
 		# (nobody sits in the co-pilot's seat)
@@ -308,6 +311,13 @@ static func works_places(decks: Dictionary) -> Array:
 				["the stack of plates", Vector3(x + 2.65, y, wall - 2.46), ["fix"], {"seam": Vector3(0, 0.33, 0.87)}],
 				["before the brig", Vector3(x - 0.2, y, wall - 3.3), [], {}]]:
 			out.append({"works": "brig", "name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": Vector3(e[1].x, y, wall), "kind": "stand", "jobs": e[2], "work": Vector3(e[1].x, y, wall)}.merged(e[3]))
+		x = MemorialRoom.DOOR_X
+		for e in [
+				["the hall's door", Vector3(x + 0.95, y, wall - 1.305), ["fix"], {"seam": Vector3(0, 0.81, 0.87)}],
+				["the hall's name plates", Vector3(WorksSite.SET_OUT.x - 0.30, y, WorksSite.SET_OUT.z - 0.67), ["hammer"], {"rest": Vector3(0.35, 0.973, 0.64)}],
+				["the hall's niches", Vector3(x - 1.62, y, WorksSite.NICHES.z - 1.12), ["fix"], {"seam": Vector3(0, 0.60, 0.87)}],
+				["before the hall", Vector3(x + 0.2, y, wall - 3.1), [], {}]]:
+			out.append({"works": "memorial", "name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": Vector3(e[1].x, y, wall), "kind": "stand", "jobs": e[2], "work": Vector3(e[1].x, y, wall)}.merged(e[3]))
 	# (a place without a job is for looking at it)
 	for p in out:
 		if (p.jobs as Array).is_empty():
@@ -345,17 +355,19 @@ static func no_table(spot: Dictionary) -> Dictionary:
 
 
 static func deck_of(where: String) -> String:
-	return {"cockpit": "cockpit", "hangar": "hangar", "reactor": "hangar", "range": "hangar", "brig": "hangar"}.get(where, "hub")
+	return {"cockpit": "cockpit", "hangar": "hangar", "reactor": "hangar", "range": "hangar", "brig": "hangar", "memorial": "hangar"}.get(where, "hub")
 
 
 ## Which room a point is in: "war", "hall", "bunk", "lock", "med", "mess",
-## "hangar", "reactor", "range", "brig" or "cockpit".
+## "hangar", "reactor", "range", "brig", "memorial" or "cockpit".
 static func room_at(p: Vector3) -> String:
 	if p.y > 20.0:
 		return "cockpit"
 	if p.y < -20.0:
 		if BrigRoom.has(p):
 			return "brig"
+		if MemorialRoom.has(p):
+			return "memorial"
 		if p.z > RangeRoom.BACK + 0.2:
 			return "range"
 		return "reactor" if p.z > ShipDecks.HG_BACK and p.x < ReactorRoom.X.y + 0.3 else "hangar"

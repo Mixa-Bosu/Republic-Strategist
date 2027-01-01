@@ -143,7 +143,7 @@ static func at_work(life: Dictionary, what: String) -> Dictionary:
 	var out := life.duplicate(true)
 	for k in ["follows", "duty", "rounds"]:
 		out.erase(k)
-	out.merge({"works": what, "rooms": {{"mess": "mess", "range": "reactor", "brig": "hangar"}[what]: 1.0}, "jobs": ["fix", "hammer", "sweep"], "stay": [2.0, 9.0], "wakeful": true}, true)
+	out.merge({"works": what, "rooms": {{"mess": "mess", "range": "reactor"}.get(what, "hangar"): 1.0}, "jobs": ["fix", "hammer", "sweep"], "stay": [2.0, 9.0], "wakeful": true}, true)
 	return out
 
 

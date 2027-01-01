@@ -85,11 +85,13 @@ func _swap(id: String, closed: bool) -> void:
 	room._roam.works_changed(id)
 	if id == "brig" and room._brig != null:
 		room._brig.refresh()
+	if id == "memorial" and room._hall != null:
+		room._hall.refresh(true)
 	if room._deck != "hub" or id == "mess":
 		room._walk_obstacles()
 
 
-## The two doors in the hangar don't open for anybody till then.
+## The doors in the hangar don't open for anybody till then.
 func _seal(id: String, closed: bool) -> void:
 	var door: Dictionary = _info(id).get(id + "_door", {}) if id != "mess" else {}
 	if not door.is_empty():
@@ -114,7 +116,7 @@ func _seen(id: String) -> bool:
 		return false
 	if id == "mess":
 		return (room._dressing.mess as Node3D).is_visible_in_tree()
-	return room._deck == "hangar" and (id == "brig" or (room._decks.hangar.reactor as Node3D).is_visible_in_tree())
+	return room._deck == "hangar" and (id != "range" or (room._decks.hangar.reactor as Node3D).is_visible_in_tree())
 
 
 func tick(delta: float) -> void:
@@ -173,7 +175,7 @@ func _look(id: String) -> void:
 		"range":
 			to = (room._decks.hangar.root as Node3D).position + Vector3(RangeRoom.DOOR_X, 0, RangeRoom.BACK)
 		_:
-			to = (room._decks.hangar.root as Node3D).position + Vector3(BrigRoom.DOOR_X, 0, ShipDecks.HG_BACK)
+			to = (room._decks.hangar.root as Node3D).position + Vector3(BrigRoom.DOOR_X if id == "brig" else MemorialRoom.DOOR_X, 0, ShipDecks.HG_BACK)
 	var d := to - walk.pos
 	if Vector2(d.x, d.z).length() > 1.0:
 		walk.yaw = atan2(-d.x, -d.z)
@@ -220,7 +222,8 @@ func aim(o: Vector3, d: Vector3, best: float, was: String) -> String:
 	if room._deck != "hangar":
 		return ""
 	var base: Vector3 = (room._decks.hangar.root as Node3D).position
-	for e in [["range", Vector3(RangeRoom.DOOR_X, 0, RangeRoom.BACK), 1.15, 2.8], ["range", Vector3(-4.22, 0, RangeRoom.BACK - 0.68), 0.65, 1.0], ["brig", Vector3(BrigRoom.DOOR_X, 0, ShipDecks.HG_BACK), 1.35, 3.0]]:
+	for e in [["range", Vector3(RangeRoom.DOOR_X, 0, RangeRoom.BACK), 1.15, 2.8], ["range", Vector3(-4.22, 0, RangeRoom.BACK - 0.68), 0.65, 1.0], ["brig", Vector3(BrigRoom.DOOR_X, 0, ShipDecks.HG_BACK), 1.35, 3.0],
+			["memorial", Vector3(MemorialRoom.DOOR_X, 0, ShipDecks.HG_BACK), 1.35, 3.0], ["memorial", WorksSite.SET_OUT, 0.65, 1.0]]:
 		if not WorksSite.shut(room._decks.hangar, e[0]):
 			continue
 		var t := HubWalk.ray_cylinder(o, d, base + (e[1] as Vector3), e[2], e[3])
@@ -241,7 +244,7 @@ func tag(what: String) -> Dictionary:
 		"range":
 			at = (room._decks.hangar.root as Node3D).position + Vector3(RangeRoom.DOOR_X, 2.2, RangeRoom.BACK - 0.4)
 		_:
-			at = (room._decks.hangar.root as Node3D).position + Vector3(BrigRoom.DOOR_X, 2.35, ShipDecks.HG_BACK - 0.6)
+			at = (room._decks.hangar.root as Node3D).position + Vector3(BrigRoom.DOOR_X if id == "brig" else MemorialRoom.DOOR_X, 2.35, ShipDecks.HG_BACK - 0.6)
 	var why := Works.problem(id)
 	var out := {"id": what, "at": at, "lift": 26.0, "title": String(Works.JOBS[id].name), "sub": Works.sub(id), "amber": why == "" or Works.on(id) and Works.hands() == 0}
 	if not why in ["", "In progress"] and not Works.on(id):

@@ -125,14 +125,15 @@ static func m(col: Color) -> StandardMaterial3D:
 
 
 ## For what you stand with your nose to: a smooth plate, no scuffs. All of it one
-## paint, laid out by where it is, with the colours in the corners.
-static func fine(h: RangeKit.Heap, mesh: Mesh, at: Transform3D, col: Color, casts := true) -> void:
+## paint, laid out by where it is, with the colours in the corners. `edges`: with
+## the mesh's own worn edges.
+static func fine(h: RangeKit.Heap, mesh: Mesh, at: Transform3D, col: Color, casts := true, edges := false) -> void:
 	if _satin == null:
 		_satin = ShipKit.metal(Color.WHITE, 0.3, 0.5, "satin").duplicate()
 		_satin.uv1_world_triplanar = true
 		_satin.albedo_color = Color(RangeKit.LIGHT, RangeKit.LIGHT, RangeKit.LIGHT)
 	var a := mesh.surface_get_arrays(0)
-	a[Mesh.ARRAY_COLOR] = RangeKit.shade(Color(col.r * 1.2, col.g * 1.2, col.b * 1.2), "light", PackedColorArray(), (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	a[Mesh.ARRAY_COLOR] = RangeKit.shade(Color(col.r * 1.2, col.g * 1.2, col.b * 1.2), "light", a[Mesh.ARRAY_COLOR] if edges and a[Mesh.ARRAY_COLOR] != null else PackedColorArray(), (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
 	for i in [Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
 		a[i] = null
 	if a[Mesh.ARRAY_INDEX] == null:      # (a heap wants all of a paint with an index, or none)

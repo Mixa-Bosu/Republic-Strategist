@@ -64,6 +64,7 @@ const WORDS := {
 	"ROOF": Rect2(1310, 1380, 279, 138),
 	"9-C": Rect2(1589, 1380, 197, 138),
 	"BLOCK": Rect2(0, 1518, 321, 138),
+	"MEMORIAL": Rect2(321, 1518, 508, 138),
 }
 
 ## Letters with a light behind: bright in the middle of a stroke, a dark line

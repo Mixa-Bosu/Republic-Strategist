@@ -11,11 +11,11 @@ signal answer(id: String)
 signal records(page: String)                  ## a page of the crew records (CrewRecords.open)
 
 const NAMES := {"cockpit": "Cockpit", "bunks": "Bunks", "medbay": "Medbay", "lockers": "Lockers", "war": "War room",
-	"reactor": "Reactor room", "range": "Firing range", "brig": "Brig", "hangar": "Hangar", "mess": "Mess hall", "hall": "Corridor"}
+	"reactor": "Reactor room", "range": "Firing range", "brig": "Brig", "memorial": "Memorial hall", "hangar": "Hangar", "mess": "Mess hall", "hall": "Corridor"}
 ## Every room you can be sent to.
-const PLACES := ["cockpit", "bunks", "medbay", "lockers", "war", "reactor", "range", "brig", "hangar", "mess"]
+const PLACES := ["cockpit", "bunks", "medbay", "lockers", "war", "reactor", "range", "brig", "memorial", "hangar", "mess"]
 const ICONS := {"cockpit": "ship", "bunks": "bed", "medbay": "med", "lockers": "helmet", "war": "map",
-	"reactor": "wrench", "range": "target", "brig": "lock", "hangar": "fighter", "mess": "mess"}
+	"reactor": "wrench", "range": "target", "brig": "lock", "memorial": "memorial", "hangar": "fighter", "mess": "mess"}
 const SIZE := Vector2(1280, 720)
 const LIST := Rect2(912, 112, 324, 520)
 const FRESH := 0.4           ## seconds between two looks at who is where and what waits
@@ -203,7 +203,7 @@ func _under(a: Dictionary) -> String:
 	var room := String(NAMES.get(a.room, ""))
 	if a.direct:
 		return "Time left: %s" % a.clock if a.clock != "" else "Call: answer from here"
-	if _shut and a.room in ["cockpit", "hangar", "reactor", "range", "brig"]:
+	if _shut and a.room in ["cockpit", "hangar", "reactor", "range", "brig", "memorial"]:
 		return "%s: lift locked" % room
 	if String(a.id).begins_with("talk:"):
 		var story := HubAlerts.story_of(a.who)

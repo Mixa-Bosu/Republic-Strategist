@@ -230,7 +230,7 @@ const TOPICS := [
 		"[b]Auto-resolve, automatic boardings[/b]\nFirst time down: wounded\nWounded before: killed. Medic on the team: wounded",
 		"[b]Shot down in a fighter[/b]\nFirst time: wounded\nWounded before: 15% killed after a win, 35% after a loss. Ship med bay: half",
 		"[b]Healing[/b]\nInfirmary: 2 turns, 3 beds (upgraded: 5)\n1: their ship at the infirmary's world\n2: open the world, Surface, Infirmary\n3: Admit, one click per man\nShip med bay (Special on the ship's screen): 6 turns, 1 man at a time, by itself\nShown on screen: ask Cider",
-		"[b]Fallen[/b]\nListed in the Armoury. Story clones mourn for 2 days",
+		"[b]Fallen[/b]\nListed in the Armoury. Story clones mourn for 2 days\nMemorial hall: a niche for every one of them, roll call at the rifle. Hangar, %d credits and %d supplies to build" % [Works.JOBS.memorial.credits, Works.JOBS.memorial.supplies],
 	]],
 	["Hostile worlds", "Pass through, scout, siege, wait", [
 		"[b]Arrival[/b]\nShip stops at the edge, flashes gold and blue\nClick it: orders. Keys 1 to 4. Esc: wait",

@@ -265,7 +265,7 @@ func open(which := "") -> void:
 
 ## Straight to one clone's record (from his bunk).
 func open_trooper(uid: int) -> void:
-	for e in _troopers():
+	for e in _troopers() + Game.fallen.map(func(t): return {"t": t}):
 		if int(e.t.get("uid", -1)) == uid:
 			_selected = e.t
 	open("troops")

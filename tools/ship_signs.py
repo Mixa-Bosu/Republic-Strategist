@@ -18,7 +18,7 @@ ROOM = 33                             # ...and how much is left round a word
 WORDS = ["FLIGHT CONTROL", "SQUAD MANAGEMENT", "REGIMENT CHANNELS", "ARMOURY", "BUNKS", "MEDBAY", "MESS HALL", "FIGHTERS", "LIFT",
          "REACTOR", "RANGE", "BRIG", "INTERVIEW"] + [f"CELL {n}" for n in range(1, 16)] + ["CELLS 8-15"] + list("0123456789") + \
         ["HANGAR", "HANGAR 2", "DECK 6  AFT", "DECK 9", "ESCAPE PODS", "BULKHEAD 7", "POD", "POD 1", "POD 2", "POD 3",
-         "COLD STORE 9", "COLD STORE NINE", "COLD STORE", "LOADING", "OFFICE", "ROOF", "9-C", "BLOCK"]
+         "COLD STORE 9", "COLD STORE NINE", "COLD STORE", "LOADING", "OFFICE", "ROOF", "9-C", "BLOCK", "MEMORIAL"]
 RNG = np.random.default_rng(31)
 
 

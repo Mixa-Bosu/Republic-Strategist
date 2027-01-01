@@ -287,6 +287,22 @@ static func create(height: float, team: Color, look: String = "", with_gun: bool
 	return rig
 
 
+## What take_off() gives for a man who looks like that, without the man: his
+## paint is most of the work, and this leaves all of it out but the piece's own.
+static func off_him(height: float, look: String, part: String) -> Node3D:
+	if not look.begins_with("clone_unassigned:"):
+		return null
+	var rig := TrooperRig.new()
+	rig.outfit = LiveLooks.full(look)
+	rig._model = Models.make_trooper(height, look.trim_prefix("clone_"), part)
+	var out: Node3D = null
+	if rig._model != null:
+		rig.add_child(rig._model)
+		out = rig.take_off(part)
+	rig.free()
+	return out
+
+
 func _ready() -> void:
 	# The model relaxes its arms in its own ready, which runs before ours.
 	var found := _model.find_children("*", "Skeleton3D", true, false)

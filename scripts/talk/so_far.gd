@@ -81,8 +81,10 @@ static func _is(what: String) -> bool:
 		"won":            # a win they're still talking about
 			var f := Game.last_fight()
 			return not f.is_empty() and bool(f.won)
-		"mess", "range", "brig":   # that room is there, and in one piece
+		"mess", "range", "brig", "memorial":   # that room is there, and in one piece
 			return Works.open(what)
+		"fallen":         # you've lost somebody
+			return not Game.fallen.is_empty()
 		"hurt":           # somebody's wounded
 			return Game.armies.any(func(a): return a.faction == Game.REPUBLIC and a.get("squads", []).any(func(s): return s.troopers.any(func(t): return t.get("wounded", false))))
 	push_error("SoFar: nothing is called \"%s\"" % what)

@@ -2502,7 +2502,7 @@ func bled_out(t: Dictionary, planet_id: String) -> void:
 ## leave the hub for good.
 func _killed(t: Dictionary, planet_id: String) -> void:
 	t.erase("wounded")
-	t.fell = {"at": _now(), "p": place_name(planet_id)}
+	t.fell = {"at": _now(), "p": place_name(planet_id), "turn": turn}
 	var hist: Array = t.get("battles", [])
 	if not hist.is_empty():
 		hist[-1].kia = true
@@ -3114,6 +3114,7 @@ func load_data(data) -> bool:
 	Emberwake.sync()
 	Soi.sync()
 	Beside.sync()
+	Works.sync()
 	Veteran.sync()
 	Contacts.sync()
 	fittings.migrate()

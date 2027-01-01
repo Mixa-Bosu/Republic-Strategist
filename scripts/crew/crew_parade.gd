@@ -36,7 +36,7 @@ func tick(delta: float) -> void:
 
 ## The space he stands in is the room's: his place and yours are both in it.
 func mind(m: CrewWalk.Man, delta: float) -> void:
-	if m.rifle == null or m.body == null:
+	if m.body == null or m.rifle == null and m.moves == null:
 		return
 	var here: bool = crew.room.walking and crew.room._deck == m.deck
 	var you: Vector3 = crew.room._walk.pos
@@ -47,7 +47,7 @@ func mind(m: CrewWalk.Man, delta: float) -> void:
 		if m.held or m.doing != CrewWalk.STAY or crew.room._ui_busy():
 			m.moves.ease()
 		m.moves.tick(delta)
-	if not here or not may(m.id) or not on_post(m) or crew.room._ui_busy():
+	if m.rifle == null or not here or not may(m.id) or not on_post(m) or crew.room._ui_busy():
 		_comes.erase(m.id)
 		return
 	if sure(m.id, CrewLife.room_at(m.rig.position) == CrewLife.room_at(you) and comes(you, crew.room._walk.vel, m.rig.position, m.yaw), delta):

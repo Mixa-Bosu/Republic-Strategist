@@ -10,6 +10,7 @@ const ROOMS := {
 	"war": ["room_war", -12.0], "hall": ["room_hall", -12.0], "lockers": ["room_hall", -14.0], "bunks": ["room_hall", -14.0],
 	"medbay": ["room_hall", -15.0], "mess": ["room_mess", -13.0], "cockpit": ["room_cockpit", -11.0],
 	"hangar": ["room_hangar", -10.0], "reactor": ["room_reactor", -6.0], "range": ["room_hangar", -17.0], "brig": ["room_hall", -13.0],
+	"memorial": ["room_hall", -19.0],
 }
 const FADE := 1.3              # seconds from one room to the next
 

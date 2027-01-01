@@ -1,22 +1,24 @@
 class_name Works
 extends RefCounted
 ## Rooms of the Mixoo-1 you have to put right first. A new campaign starts with
-## the firing range and the brig shut off, and the mess hall is wrecked when the
-## Bastion goes down (whole until then: Prologue).
+## the firing range, the brig and the memorial hall not there yet, and the mess
+## hall is wrecked when the Bastion goes down (whole until then: Prologue).
 ##
 ## Each of them is a job: it costs credits and supplies, and turns with troopers
 ## at it. One man does one turn's worth in a turn, so more men are quicker. They
 ## work in the room itself (CrewWalk) and can't go on missions meanwhile.
 ##
 ## State in Game.flags.works (saved): {shut: [ids], wrecks: n, seen: "turn/place",
-## job: {id, done: men x turns, since}}. A campaign without it has every room. A
-## trooper at work has `works`, the id of the job.
+## job: {id, done: men x turns, since}, rooms: [ids the campaign has heard of]}. A
+## campaign without it has every room. A trooper at work has `works`, the id of
+## the job.
 
 ## `work`: men x turns. `wrecks`: ground missions won before it can start.
 const JOBS := {
 	"mess": {"name": "Mess hall", "do": "Repair", "icon": "mess", "credits": 60, "supplies": 20, "work": 4, "about": "Meals and card games with the crew"},
 	"range": {"name": "Firing range", "do": "Build", "icon": "target", "credits": 200, "supplies": 30, "work": 8, "wrecks": 2, "about": "Target practice: 3 lanes, 20 droids a round"},
 	"brig": {"name": "Brig", "do": "Build", "icon": "lock", "credits": 300, "supplies": 40, "work": 12, "about": "Prisoners taken alive. Needs 2 Military Police"},
+	"memorial": {"name": "Memorial hall", "do": "Build", "icon": "memorial", "credits": 150, "supplies": 30, "work": 8, "about": "A place for every trooper you've lost"},
 }
 const MOST := 4                 # men at one job
 ## While the Mixoo-1 still stands in the Bastion's hangar nothing is broken.
@@ -31,7 +33,21 @@ static func state() -> Dictionary:
 
 ## A new campaign: nothing is there yet.
 static func setup() -> void:
-	Game.flags.works = {"shut": JOBS.keys(), "wrecks": 0}
+	Game.flags.works = {"shut": JOBS.keys(), "wrecks": 0, "rooms": JOBS.keys()}
+
+
+## A campaign from before one of the rooms was thought of: that one is still to be
+## built, whatever else is there. (Not behind the story: FreeRoam has everything.)
+static func sync() -> void:
+	if Game.phase != "campaign" or Game.test_campaign():
+		return
+	if state().is_empty():
+		Game.flags.works = {"shut": [], "wrecks": int(JOBS.range.wrecks), "rooms": ["mess", "range", "brig"]}
+	var knows: Array = state().get("rooms", ["mess", "range", "brig"])
+	for id in JOBS:
+		if not id in knows:
+			(state().shut as Array).append(id)
+	state().rooms = JOBS.keys()
 
 
 ## Can this room be used?
@@ -305,13 +321,14 @@ static func salvage(place: String) -> void:
 
 # ================================================================ the goal list
 
-## The next room, or the one they're at: [{text, done, act, wait}].
+## The next room, or the one they're at: [{text, done, act, wait}]. The memorial
+## hall comes first once you've lost somebody.
 ## (The brig is on the list already while somebody waits for a cell: Brig.)
 static func objectives() -> Array:
 	if Game.phase != "campaign" or state().is_empty():
 		return []
 	var next := String(job().get("id", ""))
-	for id in JOBS:
+	for id in (["memorial"] if not Game.fallen.is_empty() else []) + JOBS.keys():
 		if next == "" and offered(id):
 			next = id
 	return [] if next == "" or next == "brig" and Brig.wanted() else [goal(next)]

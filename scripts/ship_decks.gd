@@ -323,17 +323,19 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	var door_w := 1.5
 	var door_h := 2.3
 	var lx := HG_LIFT_X
-	# Split round the reactor room's door and the brig's as well.
+	# Split round the reactor room's door, the brig's and the memorial hall's as well.
 	var rx0 := ReactorRoom.DOOR_X - ReactorRoom.DOOR_W / 2.0
 	var rx1 := ReactorRoom.DOOR_X + ReactorRoom.DOOR_W / 2.0
 	# (Those doors' casings cover the ends of the wall round them: they stop 1 cm
 	# short, or the two would flicker in one plane.)
 	var bx0 := BrigRoom.DOOR_X - BrigRoom.DOOR_W / 2.0
 	var bx1 := BrigRoom.DOOR_X + BrigRoom.DOOR_W / 2.0
-	for e in [[-HG_HALF_W, rx0 - 0.01, 0.0], [rx0 - 0.01, rx1 + 0.01, ReactorRoom.DOOR_H + 0.01], [rx1 + 0.01, lx - door_w / 2.0, 0.0], [lx - door_w / 2.0, lx + door_w / 2.0, door_h],
+	var mx0 := MemorialRoom.DOOR_X - MemorialRoom.DOOR_W / 2.0
+	var mx1 := MemorialRoom.DOOR_X + MemorialRoom.DOOR_W / 2.0
+	for e in [[-HG_HALF_W, mx0 - 0.01, 0.0], [mx0 - 0.01, mx1 + 0.01, MemorialRoom.DOOR_H + 0.01], [mx1 + 0.01, rx0 - 0.01, 0.0], [rx0 - 0.01, rx1 + 0.01, ReactorRoom.DOOR_H + 0.01], [rx1 + 0.01, lx - door_w / 2.0, 0.0], [lx - door_w / 2.0, lx + door_w / 2.0, door_h],
 			[lx + door_w / 2.0, bx0 - 0.01, 0.0], [bx0 - 0.01, bx1 + 0.01, BrigRoom.DOOR_H + 0.01], [bx1 + 0.01, HG_HALF_W, 0.0]]:
 		RoomDressing._box(root, Vector3(float(e[1]) - float(e[0]), HG_H - float(e[2]), 0.3), Vector3((float(e[0]) + float(e[1])) / 2.0, (HG_H + float(e[2])) / 2.0, HG_BACK), wall)
-	for e in [[-HG_HALF_W - 1.0, rx0], [rx1, bx0], [bx1, HG_HALF_W + 0.6]]:
+	for e in [[-HG_HALF_W - 1.0, mx0], [mx1, rx0], [rx1, bx0], [bx1, HG_HALF_W + 0.6]]:
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3((float(e[0]) + float(e[1])) / 2.0, 0, HG_BACK - 0.05)), Vector3(float(e[1]) - float(e[0]), 0, 0.5))
 	for sx in [-1.0, 1.0]:
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(sx * (HG_HALF_W + 0.1), 0, mid_z)), Vector3(1.5, 0, depth + 0.4))
@@ -387,6 +389,8 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	RangeRoom.own_light(root, info)
 	BrigRoom.build(root, info)
 	BrigRoom.own_light(root, info)
+	MemorialRoom.build(root, info)
+	MemorialRoom.own_light(root, info)
 	info.bell = {"at": root.position + BELL_AT, "face": root.position + LAAT_AT + Vector3(1.0, 0, 3.0)}
 	info.spawn = info.lift.step
 	info.spawn_yaw = 0.0
@@ -684,7 +688,7 @@ static func _hangar_shell(root: Node3D, info: Dictionary) -> void:
 	var mid_z := (HG_BACK + HG_FRONT) / 2.0
 	ShipKit.deck(root, "Platform_Metal2", Vector2(-HG_HALF_W, HG_FRONT - 2.0), Vector2(HG_HALF_W, HG_BACK - 0.1), 0.004, "hangar_deck", 4.0)
 	var z := HG_BACK - 0.15
-	for e in [[-HG_HALF_W, ReactorRoom.DOOR_X - ReactorRoom.DOOR_W / 2.0 - 0.2], [ReactorRoom.DOOR_X + ReactorRoom.DOOR_W / 2.0 + 0.2, HG_LIFT_X - 0.9],
+	for e in [[-HG_HALF_W, MemorialRoom.DOOR_X - MemorialRoom.FRONT_W + 0.2], [MemorialRoom.DOOR_X + MemorialRoom.FRONT_W - 0.2, ReactorRoom.DOOR_X - ReactorRoom.DOOR_W / 2.0 - 0.2], [ReactorRoom.DOOR_X + ReactorRoom.DOOR_W / 2.0 + 0.2, HG_LIFT_X - 0.9],
 			[HG_LIFT_X + 0.9, BrigRoom.DOOR_X - BrigRoom.FRONT_W + 0.4], [BrigRoom.DOOR_X + BrigRoom.FRONT_W - 0.4, HG_HALF_W]]:
 		ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(e[0], 0, z), Vector3(e[1], 0, z), Vector3.FORWARD, "hangar", 3.9, 4.0)
 	ShipKit.tops(root, "TopCables_Straight", Vector3(-HG_HALF_W, 0, z), Vector3(HG_HALF_W, 0, z), Vector3.FORWARD, "hangar", 3.9, 7.4, 4.4)

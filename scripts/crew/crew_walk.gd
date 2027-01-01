@@ -31,10 +31,10 @@ const AWAY := 25000           # ms gone from the ship: they've all moved on when
 const CONSOLE := "walk/console"
 const READS := ["walk/pad", "walk/reading"]   # with a datapad in his hand
 const HANGING := ["gest/idle_neutral", "gest/idle_happy", "gest/idle_happy2", "gest/idle_sad", "gest/weight_shift", "unarmed_idle", "bored", "melee/idle", "melee/look", "melee/look2"]   # his arms hang free
-const LIT := {"war": 1, "hall": 16, "bunk": 16, "lock": 16, "med": 16, "mess": 16, "hangar": 1, "reactor": 32, "range": 1 << (RangeRoom.LAYER - 1), "brig": 1 << (BrigRoom.LAYER - 1), "cockpit": 1}
-const DECK_Y := {"cockpit": ShipDecks.COCKPIT_Y, "hangar": ShipDecks.HANGAR_Y, "reactor": ShipDecks.HANGAR_Y, "range": ShipDecks.HANGAR_Y, "brig": ShipDecks.HANGAR_Y}
+const LIT := {"war": 1, "hall": 16, "bunk": 16, "lock": 16, "med": 16, "mess": 16, "hangar": 1, "reactor": 32, "range": 1 << (RangeRoom.LAYER - 1), "brig": 1 << (BrigRoom.LAYER - 1), "memorial": 1 << (MemorialRoom.LAYER - 1), "cockpit": 1}
+const DECK_Y := {"cockpit": ShipDecks.COCKPIT_Y, "hangar": ShipDecks.HANGAR_Y, "reactor": ShipDecks.HANGAR_Y, "range": ShipDecks.HANGAR_Y, "brig": ShipDecks.HANGAR_Y, "memorial": ShipDecks.HANGAR_Y}
 ## How dark the deck is under him, by room: less where the lamps are low and close.
-const SHADE := {"bunk": 0.75, "lock": 0.8, "mess": 0.8, "med": 0.8, "reactor": 0.85, "brig": 0.8}
+const SHADE := {"bunk": 0.75, "lock": 0.8, "mess": 0.8, "med": 0.8, "reactor": 0.85, "brig": 0.8, "memorial": 0.8}
 const HANGS := 0.4            # how far the head hangs of a man who leans on a wall (a slope)
 
 
@@ -121,6 +121,7 @@ var places: Array = []
 var tools := {}                # what there is to work with (CrewTools.stock)
 var shade: CrewShade           # the soft dark under everybody aboard
 var on := false
+var still := false             # everybody stays where he is (RollCall)
 var ask := true                # (a test may have them roam whatever they'd like to tell you)
 var guard: CrewGuard           # the Military Police and their rifles
 var polite: CrewPass           # who goes first where there's room for one
@@ -273,6 +274,8 @@ static func _boxes_with(h: Dictionary, shuttle: bool) -> Array:
 			if not c.box in fixed:
 				fixed.append(c.box)
 		fixed = fixed.filter(func(b): return b.size() < 5 or b[4]) + h.brig_bars      # (what's only there for you, and only for them)
+	var sites := WorksSite.in_the_way(h)      # (`stand` has those: they won't be there for good)
+	fixed = fixed.filter(func(b): return not sites.any(func(s): return is_same(s, b)))
 	return fixed + (h.shuttle_boxes if shuttle else h.gunship_boxes)
 
 
@@ -748,6 +751,8 @@ func _walking() -> int:
 
 
 func _send_somebody(delta: float) -> void:
+	if still:
+		return
 	# (fewer of them go anywhere while they mourn)
 	var most := CrewLife.walkers(men.size()) if Game.mourning() == "" else 1
 	# (whoever has waited longest goes first)
@@ -822,6 +827,8 @@ func _free_places(m: Man, where: String) -> Array:
 	var job := String(m.life.get("works", ""))
 	if job == "" and closed(where):
 		return []
+	if hatless(m):
+		return places.filter(func(p): return p.room == where and p.kind == "stand" and not p.has("jobs") and not p.has("guard") and not p.has("works") and p.name != m.place.name and not _shut(p) and not _taken(p, m))
 	return places.filter(func(p):
 		return p.room == where and String(p.get("works", "")) == job and p.name != m.place.name and (not p.has("guard") or m.life.has("duty") and not (p.has("boss") and m.life.duty > 0)) and not _shut(p) and (p.at as Vector3).distance_to(m.place.at) > 0.3 and not p.has("bed") and not (p.kind == "sit" and (long or packed and p.room == "bunk")) and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
 
@@ -1245,6 +1252,33 @@ func _wear(m: Man, helmet: bool) -> void:
 	room.helmet_on(m.id, helmet)
 
 
+## His helmet off and under his left arm (MemorialDesk). Not while anybody can
+## see him: it's there at once. False: it doesn't come off, or he has none on.
+func hat_off(m: Man) -> bool:
+	if hatless(m):
+		return true
+	if m.rig == null or m.body == null or m.id == "hunker" or armed(m) or m.meal != null or m.job != null or m.rest != null or Cast.bare.get(m.id, false):
+		return false
+	if m.moves == null:
+		m.moves = ParadeMoves.new(m.rig, m.body)
+	if not m.moves.helmet(true):
+		return false
+	m.lit = 0
+	if m.doing == STAY:
+		_play(m, _stand_clip(m), 0.0)
+	return true
+
+
+func hat_on(m: Man) -> void:
+	if hatless(m):
+		m.moves.reset()
+		m.moves.helmet(false)
+
+
+func hatless(m: Man) -> bool:
+	return m.moves != null and m.moves.has_hat()
+
+
 ## Everybody somewhere new, all at once: while nobody was looking.
 func scatter() -> void:
 	if room._brig != null:
@@ -1320,6 +1354,7 @@ func _put(m: Man, to: Dictionary) -> void:
 	if m.body != null:
 		m.body.reset()
 	if m.moves != null:
+		hat_on(m)
 		m.moves.reset()
 	if m.rifle != null:
 		if not _on_watch(m, to):
@@ -1411,7 +1446,7 @@ func _step(m: Man, delta: float) -> void:
 		if m.rig.flow != null:
 			m.rig.flow.full = _hands_full(m) or m.doing == SERVE
 			m.rig.flow.minds = m.doing == STAY and m.meal == null and (m.held and room.walking or m.look != Vector3.INF)
-		b.after = _pose_hands.bind(m) if m.meal != null or m.job != null or m.rifle != null else Callable()
+		b.after = _pose_hands.bind(m) if m.meal != null or m.job != null or m.rifle != null or m.moves != null else Callable()
 		b.afloor = false
 		b.lying = m.rest if m.rest != null and m.rest.down else null
 		b.gaze = _gaze(m)
@@ -2274,6 +2309,7 @@ func _arrive(m: Man) -> void:
 
 func _sit_or_stand(m: Man) -> void:
 	if not m.via.is_empty():
+		hat_on(m)
 		m.doing = SERVE
 		if m.via[0].what == "rifle":
 			return
@@ -2283,6 +2319,7 @@ func _sit_or_stand(m: Man) -> void:
 		m.meal.at_stop(m.via[0].what)
 		return
 	if sits_at(m.place) or m.place.kind == "lean":
+		hat_on(m)
 		m.doing = SETTLE
 		m.t = 0.0
 		m.from = m.rig.transform
@@ -2314,6 +2351,8 @@ func _settled(m: Man, blend: float) -> void:
 				m.rig.play_cycle(m.post.cycle, blend)
 			_hold_pad(m, m.post.anim in READS)
 			return
+	if m.place.kind != "stand":
+		hat_on(m)
 	match m.place.kind:
 		"eat":
 			m.rig.play_anim("sitting_idle", blend)
@@ -2466,6 +2505,10 @@ func _stand_clip(m: Man) -> String:
 		return sad
 	var near := _clips_near(m)
 	var ways: Array = m.life.stands
+	if hatless(m):
+		return "gest/idle_neutral" if near.has("unarmed_idle") or m.clip != "gest/idle_neutral" and not near.has("gest/idle_neutral") else "unarmed_idle"
+	if CrewLife.room_at(m.rig.position) == "memorial":
+		ways = CrewLife.QUIET
 	if m.look != Vector3.INF or m.held:
 		ways = ways.filter(func(c): return c in CrewLife.CALM)
 		if ways.all(func(c): return near.has(c)):
@@ -2720,7 +2763,7 @@ func _show(m: Man) -> void:
 			seen = _open("annex")
 		"med", "mess":
 			seen = _open(where)
-		"hangar", "reactor", "range", "brig":
+		"hangar", "reactor", "range", "brig", "memorial":
 			var h: Dictionary = room._decks.hangar
 			seen = seen and (h.root as Node3D).visible and (where == "hangar" or (h[where] as Node3D).visible)
 		"cockpit":

@@ -32,7 +32,8 @@ static func load_model(paths: Array) -> Node3D:
 ## Returns null when there's no model file.
 ## variant: "" = a plain trooper, "unassigned:" and a look
 ## (Bodygroups.encode), or "general:" and one of yours (LiveLooks).
-static func make_trooper(height: float, variant := "") -> Node3D:
+## only: nothing of him but this piece ("helmet": Bodygroups.comes_off).
+static func make_trooper(height: float, variant := "", only := "") -> Node3D:
 	var scene := find_scene(UNASSIGNED_MODELS)
 	if variant.begins_with("unassigned:"):
 		# The unassigned regiment: one file per kit.
@@ -56,6 +57,10 @@ static func make_trooper(height: float, variant := "") -> Node3D:
 	if variant.begins_with("unassigned:"):
 		var b := Bodygroups.decode(variant.get_slice(":", 1))
 		Bodygroups.add_parts(model, b)
+		if only != "":
+			for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+				if not Bodygroups.comes_off(mi, b, only):
+					mi.free()
 		fix_materials(model, Bodygroups.tex_prefixes(b))
 		Bodygroups.apply(model, b)
 	elif LiveLooks.is_general(variant):

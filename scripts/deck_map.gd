@@ -29,9 +29,10 @@ const DECKS := {
 ## half the crew stands there). tag: where its name goes.
 const ROOMS := {
 	"hangar": {"deck": "hangar", "tall": 24.0, "push": Vector2.ZERO, "tag": Vector2(664, 566)},
-	"reactor": {"deck": "hangar", "tall": 16.0, "push": Vector2(-10, 5), "tag": Vector2(196, 566)},
-	"range": {"deck": "hangar", "tall": 11.0, "push": Vector2(-13, 7), "tag": Vector2(322, 646)},
+	"reactor": {"deck": "hangar", "tall": 16.0, "push": Vector2(-10, 5), "tag": Vector2(320, 646)},
+	"range": {"deck": "hangar", "tall": 11.0, "push": Vector2(-13, 7), "tag": Vector2(112, 610)},
 	"brig": {"deck": "hangar", "tall": 13.0, "push": Vector2(13, 7), "tag": Vector2(560, 660)},
+	"memorial": {"deck": "hangar", "tall": 11.0, "push": Vector2(-16, 0), "tag": Vector2(172, 546)},
 	"bunks": {"deck": "hub", "tall": 26.0, "push": Vector2(0, -14), "tag": Vector2(236, 170)},
 	"hall": {"deck": "hub", "tall": 10.0, "push": Vector2.ZERO, "tag": Vector2.ZERO},
 	"medbay": {"deck": "hub", "tall": 26.0, "push": Vector2(-14, 2), "tag": Vector2(98, 410)},
@@ -170,6 +171,7 @@ static func plans(annex: Transform3D, mess: Transform3D) -> Dictionary:
 		"reactor": rect.call(flat, ReactorRoom.X, ReactorRoom.Z),
 		"range": rect.call(flat, RangeRoom.X, Vector2(RangeRoom.Z0, RangeRoom.END)),
 		"brig": _brig(),
+		"memorial": rect.call(flat, Vector2(MemorialRoom.DOOR_X - MemorialRoom.HALF, MemorialRoom.DOOR_X + MemorialRoom.HALF), Vector2(MemorialRoom.Z0, MemorialRoom.BACK)),
 		"cockpit": rect.call(flat, Vector2(-ShipDecks.HALF_W, ShipDecks.HALF_W), Vector2(ShipDecks.FRONT, ShipDecks.BACK)),
 	}
 
@@ -208,7 +210,7 @@ func _stand(deck: String, xf: Transform2D, half: Vector2) -> void:
 		var high := 0.6
 		if id in ["hangar", "reactor"]:
 			high = 1.6 if big > 1.0 else 1.0
-		elif id in ["range", "brig"]:
+		elif id in ["range", "brig", "memorial"]:
 			high = 1.0
 		elif minf(half.x, half.y) < 0.3 and maxf(half.x, half.y) < 0.4:
 			high = 0.9

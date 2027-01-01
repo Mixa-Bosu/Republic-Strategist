@@ -209,6 +209,8 @@ func _ready() -> void:
 		["Mess hall: wreck / repair", _works_room.bind("mess"), "The mess hall is a wreck again, or repaired."],
 		["Firing range: shut / build", _works_room.bind("range"), "The firing range is shut off again, or built."],
 		["Brig: strip / build", _works_room.bind("brig"), "The brig isn't there yet, or it's built. Prisoners and guards stay on your books."],
+		["Memorial hall: shut / build", _works_room.bind("memorial"), "The memorial hall is shut off again, or built."],
+		["Memorial: 12 more names", _names, "Twelve made-up troopers more on your list of the fallen. Only for looking at the hall: they stay in this campaign."],
 		["Rooms: finish the job", _works_done, "The room your troopers are at work on is finished now. Stand in front of it to see it."],
 		["Droid wreck +1", _works_wreck, "One more droid wreck comes aboard for the firing range."],
 		["A joke in the mess", _joke, "Stand in the mess: two of them sit down and one tells a joke, to see who chuckles."],
@@ -2065,6 +2067,22 @@ func _kia() -> String:
 	var pid: String = c.a.get("planet", Game.HOME)
 	Game._killed(c.t, pid)
 	return "%s was killed in action." % c.t.name
+
+
+func _names() -> String:
+	var regs := ["unassigned", "38", "91", "100", "50", "496", "77", "83"]
+	for i in 12:
+		var n := Game.fallen.size()
+		var reg: String = regs[n * 3 % regs.size()]
+		var t := {"name": CloneNames.NICKNAMES.pick_random(), "num": CloneNames.number(), "rank": ["private", "private", "corporal", "private", "sergeant"][n % 5], "role": "", "reg": reg, "uid": 900000 + n,
+			"battles": [], "fell": {"at": Time.get_unix_time_from_system(), "p": Game.place_name(Game.planets.keys().pick_random()), "turn": Game.turn}}
+		if reg == "unassigned":
+			t.unassigned = true
+		else:
+			t.body = {"armour": reg + "_trooper"}
+		Game.fallen.push_front(t)
+	Game.changed.emit()
+	return "Fallen: %d" % Game.fallen.size()
 
 
 func _joke() -> String:

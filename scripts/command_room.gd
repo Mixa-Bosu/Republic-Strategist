@@ -202,6 +202,7 @@ var _dinner: PlayerMeal            # your own meal in the mess hall
 var _cards: PlayerCards            # and your seat at the card table there
 var _range: PlayerRange            # and you at the firing range
 var _brig: BrigDesk                # and in the brig
+var _hall: MemorialDesk            # and in the memorial hall
 var _works: WorksDesk              # and before a room that isn't there yet
 var _chat := CrewTalk.new()        # and has them talk, to each other and to you
 var catwalk := Catwalk.new(self)   # and you, up by your fighter
@@ -225,6 +226,7 @@ func _ready() -> void:
 			if _brig != null:
 				_brig.panels_shut()
 				_works.panels_shut()
+				_hall.clear()
 			_look_ahead()
 			_apply_view()   # (or the old view shows for a frame when you're back)
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
@@ -414,6 +416,7 @@ func _build_room() -> void:
 	_cards = PlayerCards.new(self)
 	_range = PlayerRange.new(self)
 	_brig = BrigDesk.new(self)
+	_hall = MemorialDesk.new(self)
 	_works = WorksDesk.new(self)
 	_works.refresh(true)
 	_walk_obstacles()
@@ -504,6 +507,7 @@ func refresh() -> void:
 	if not selected_army.is_empty() and not selected_army in Game.armies:
 		selected_army = {}
 	_works.refresh()
+	_hall.refresh()
 	holo.refresh()
 	_refresh_hud()
 	_wrap_buttons(_army_list)
@@ -1273,6 +1277,7 @@ func _walk_process(delta: float) -> void:
 	_face_talk(delta)
 	_brig.tick(delta)
 	_works.tick(delta)
+	_hall.tick(delta)
 	_side_door(delta)
 	_show_rooms(walking or _moving_view)
 	_wave_hello()
@@ -1449,6 +1454,7 @@ func leave_cards() -> void:
 		_cards.clear()
 		_range.clear()
 		_brig.clear()
+		_hall.clear()
 		_works.clear()
 
 
@@ -1513,10 +1519,11 @@ func walk_from_door() -> void:
 
 ## The side doors slide open as you walk up to them and shut behind you: the
 ## corridor's, the medbay's, the mess hall's, and down in the hangar the
-## reactor room's and the firing range's behind it, and the brig's.
+## reactor room's and the firing range's behind it, the brig's and the memorial
+## hall's.
 func _side_door(delta: float) -> void:
-	for key in ["side_door", "med_door", "mess_door", "engine_door", "range_door", "brig_door"]:
-		var on := "hangar" if key in ["engine_door", "range_door", "brig_door"] else "hub"
+	for key in ["side_door", "med_door", "mess_door", "engine_door", "range_door", "brig_door", "memorial_door"]:
+		var on := "hangar" if key in ["engine_door", "range_door", "brig_door", "memorial_door"] else "hub"
 		var sd: Dictionary = (_dressing if on == "hub" else _decks.get("hangar", {}) as Dictionary).get(key, {})
 		if sd.is_empty():
 			continue
@@ -1606,6 +1613,7 @@ func _set_deck(deck: String) -> void:
 		if _brig != null:
 			_brig.refresh()
 			_works.refresh()
+			_hall.refresh(true)
 		ShipDecks.shuttle_of(_decks.hangar)     # (made now, and not when you press the terminal's key)
 	_walk_obstacles()
 
@@ -2003,17 +2011,21 @@ func _show_rooms(on_foot: bool) -> void:
 	var hangar: Dictionary = _decks.get("hangar", {})
 	var in_brig := _deck == "hangar" and BrigRoom.has(p)
 	var cell_door: bool = ajar.call(hangar, "brig_door")
-	var in_range := _deck == "hangar" and p.z > RangeRoom.BACK + 0.2 and not in_brig
+	var in_memorial := _deck == "hangar" and MemorialRoom.has(p)
+	var hall_door: bool = ajar.call(hangar, "memorial_door")
+	var in_range := _deck == "hangar" and p.z > RangeRoom.BACK + 0.2 and not in_brig and not in_memorial
 	var gun_door: bool = ajar.call(hangar, "range_door")
 	for e in [[_dressing.get("annex"), in_hall or side or med], [_dressing.get("med"), in_med or med],
 			[_dressing.get("mess"), in_mess or ajar.call(_dressing, "mess_door")],
-			[hangar.get("reactor"), _deck == "hangar" and ((p.z > ShipDecks.HG_BACK and not in_range and not in_brig) or ajar.call(hangar, "engine_door") or gun_door)],
-			[hangar.get("range"), _deck == "hangar" and (in_range or gun_door)], [hangar.get("brig"), _deck == "hangar" and (in_brig or cell_door)]]:
+			[hangar.get("reactor"), _deck == "hangar" and ((p.z > ShipDecks.HG_BACK and not in_range and not in_brig and not in_memorial) or ajar.call(hangar, "engine_door") or gun_door)],
+			[hangar.get("range"), _deck == "hangar" and (in_range or gun_door)], [hangar.get("brig"), _deck == "hangar" and (in_brig or cell_door)],
+			# (and while it's dark anyway, so that the graphics card has met it)
+			[hangar.get("memorial"), _deck == "hangar" and (in_memorial or hall_door or _lifting) and _hall != null and _hall.open()]]:
 		if e[0] != null and (e[0] as Node3D).visible != bool(e[1]):
 			(e[0] as Node3D).visible = bool(e[1])
-	# In the range or the brig with the door shut the bay behind it isn't drawn at all.
+	# In one of those with the door shut the bay behind it isn't drawn at all.
 	if _camera != null:
-		_camera.set_cull_mask_value(1, not (on_foot and (in_range and not gun_door or in_brig and not cell_door)))
+		_camera.set_cull_mask_value(1, not (on_foot and (in_range and not gun_door or in_brig and not cell_door or in_memorial and not hall_door)))
 	# (and whoever is in them)
 	if _cook != null:
 		_cook.visible = (_dressing.mess as Node3D).visible and not lift_locked() and not WorksSite.shut(_dressing, "mess")
@@ -2038,7 +2050,8 @@ func warm(on: bool) -> void:
 		_cards.warm(on)
 	if _works != null:
 		_works.warm(on)
-	for r in [_dressing.get("annex"), _dressing.get("med"), _dressing.get("mess"), (_decks.get("hangar", {}) as Dictionary).get("reactor"), (_decks.get("hangar", {}) as Dictionary).get("range"), (_decks.get("hangar", {}) as Dictionary).get("brig")]:
+		_hall.warm(on)
+	for r in [_dressing.get("annex"), _dressing.get("med"), _dressing.get("mess"), (_decks.get("hangar", {}) as Dictionary).get("reactor"), (_decks.get("hangar", {}) as Dictionary).get("range"), (_decks.get("hangar", {}) as Dictionary).get("brig"), (_decks.get("hangar", {}) as Dictionary).get("memorial") if _hall != null and _hall.open() else null]:
 		if r != null:
 			(r as Node3D).visible = on
 	for k in _decks:
@@ -2074,7 +2087,9 @@ func warm_spots() -> Array:
 			["Firing range", "hangar", Vector3(RangeRoom.DOOR_X, 1.6, RangeRoom.Z0 + 0.4), Vector3(RangeRoom.DOOR_X, 1.2, RangeRoom.END)],
 			["Firing range", "hangar", Vector3(RangeRoom.DOOR_X, 1.6, RangeRoom.STAND), Vector3(RangeRoom.DOOR_X, 1.4, RangeRoom.BACK)],
 			["Brig", "hangar", Vector3(BrigRoom.DOOR_X, 1.6, BrigRoom.Z0 + 0.4), BrigRoom.MID + Vector3(0, 1.2, 0)],
-			["Brig", "hangar", BrigRoom.MID + Vector3(0, 2.0, -3.4), BrigRoom.MID + Vector3(0, 1.2, 3.0)], ["Brig", "hangar", BrigRoom.MID + Vector3(0, 2.0, 0.5), BrigRoom.MID + Vector3(0, 1.2, -5.0)]]:
+			["Brig", "hangar", BrigRoom.MID + Vector3(0, 2.0, -3.4), BrigRoom.MID + Vector3(0, 1.2, 3.0)], ["Brig", "hangar", BrigRoom.MID + Vector3(0, 2.0, 0.5), BrigRoom.MID + Vector3(0, 1.2, -5.0)]] + ([
+			["Memorial hall", "hangar", Vector3(MemorialRoom.DOOR_X, 1.6, MemorialRoom.Z0 + 0.4), MemorialRoom.CROSS + Vector3(0, 1.4, 0)],
+			["Memorial hall", "hangar", MemorialRoom.CROSS + Vector3(0.9, 1.6, 0.6), Vector3(MemorialRoom.DOOR_X, 1.2, MemorialRoom.Z0)]] if _hall.open() else []):
 		if _decks.has(e[1]):
 			var base := Vector3(0, float((_decks[e[1]] as Dictionary).y), 0)
 			out.append([e[0], base + e[2], base + e[3]])
@@ -2207,6 +2222,7 @@ func _table_now() -> void:
 	if _brig != null:
 		_brig.panels_shut()
 		_works.panels_shut()
+		_hall.clear()
 	if _view_tw and _view_tw.is_valid():
 		_view_tw.kill()
 	walking = false
@@ -2228,11 +2244,11 @@ func is_walking() -> bool:
 func _sync_panes() -> void:
 	var clear: bool = not (covered.is_valid() and covered.call()) and not (_comlink != null and _comlink.visible)
 	_table_ui.visible = clear and not walking and not _moving_view
-	var on_foot: bool = clear and walking and not _moving_view and not _desk.visible and not mustering and not (_brig != null and (_brig.busy() or _works.busy()))
+	var on_foot: bool = clear and walking and not _moving_view and not _desk.visible and not mustering and not (_brig != null and (_brig.busy() or _works.busy() or _hall.busy()))
 	if _walk_ui.visible and not on_foot:
 		_raise_toast(0.0)
 	_walk_ui.visible = on_foot
-	_toast_box.visible = clear
+	_toast_box.visible = clear and not (_hall != null and _hall.busy())
 
 
 func _raise_toast(up: float) -> void:
@@ -2258,7 +2274,7 @@ func _walk_input(event: InputEvent) -> void:
 	if not walking or _moving_view:
 		return
 	var busy := _ui_busy()
-	if not busy and (_cards.input(event) or _range.input(event)):
+	if not busy and (_cards.input(event) or _range.input(event) or _hall.input(event)):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseMotion:
@@ -2563,6 +2579,8 @@ func _interact() -> void:
 				_brig.use(_look_at)
 			elif _look_at.begins_with("works:"):
 				_works.use(_look_at)
+			elif _look_at.begins_with("memorial_"):
+				_hall.use(_look_at)
 			elif _look_at.begins_with("find:"):
 				item_found.emit(_look_at.substr(5))
 			else:
@@ -2815,6 +2833,8 @@ func _walk_look() -> void:
 			lane = _brig.aim(o, d, best, _look_at)
 		if lane == "":
 			lane = _works.aim(o, d, best, _look_at)
+		if lane == "":
+			lane = _hall.aim(o, d, best, _look_at)
 		if lane != "":
 			_look_at = lane
 	var secret := _find_under(o, d)
@@ -2984,6 +3004,8 @@ func _make_tags() -> Array:
 		out.append(_brig.tag(_look_at))
 	elif _look_at.begins_with("works:"):
 		out.append(_works.tag(_look_at))
+	elif _look_at.begins_with("memorial_"):
+		out.append(_hall.tag(_look_at))
 	elif _look_at.begins_with("find:"):
 		var p: Node3D = _finds[_look_at.substr(5)]
 		out.append({"id": "find", "at": p.global_position + Vector3(0, FindProp.TALL + 0.03, 0), "lift": 34.0, "title": String(Finds.LIST[_look_at.substr(5)].tag),
@@ -3096,7 +3118,7 @@ func _door_tags(out: Array) -> void:
 ## Every other room only points the way to what the story waits for: on the
 ## lift's button if it's on another deck, else on the door back to the war room.
 func _way_out_tags(out: Array, here: String) -> void:
-	if lift_locked() and _deck != "hub":
+	if lift_locked() and _deck != "hub" or here == "memorial":
 		return
 	for a in _alerts:
 		if not HubAlerts.leads(a) or a.room == here:
@@ -3124,7 +3146,7 @@ func _lift_tag(pn: Dictionary, why: String) -> Dictionary:
 
 ## The deck a room is on, as the lift's buttons call it.
 static func _deck_of(room: String) -> String:
-	return "hangar" if room in ["reactor", "range", "brig"] else (room if room in LIFT_ROOMS else "hub")
+	return "hangar" if room in ["reactor", "range", "brig", "memorial"] else (room if room in LIFT_ROOMS else "hub")
 
 
 func _room_name(room: String) -> String:
@@ -4058,7 +4080,7 @@ func _mission_act(act: String) -> void:
 			patrol_requested.emit(Game.HOME)
 		"office":
 			holonet_requested.emit("")
-		"lockers", "mess", "range", "brig":
+		"lockers", "mess", "range", "brig", "memorial":
 			go_to_room(act)
 		"teams":
 			army_requested.emit()
@@ -4263,6 +4285,8 @@ func _room_at(p: Vector3) -> String:
 	if p.y < -20.0:
 		if BrigRoom.has(p):
 			return "brig"
+		if MemorialRoom.has(p):
+			return "memorial"
 		if p.z > RangeRoom.BACK + 0.2:
 			return "range"
 		return "reactor" if p.z > ShipDecks.HG_BACK and p.x < ReactorRoom.X.y + 0.3 else "hangar"
@@ -4297,6 +4321,7 @@ func _room_list() -> Dictionary:
 		"war": "Holotable, research, holonet", "cockpit": "Flight deck", "hangar": "Ships, dock, gunship",
 		"lockers": "Armoury", "bunks": "Beds", "mess": "Meals", "reactor": "Ships and fittings", "range": "Blasters, three lanes",
 		"brig": "Prisoners: %d" % Brig.held().size() if Brig.working() or not Brig.held().is_empty() else "Military Police: %d/%d" % [Brig.watch(), Brig.LEAST],
+		"memorial": "Fallen: %s" % (str(Game.fallen.size()) if not Game.fallen.is_empty() else "none"),
 		"medbay": "Wounded: none" if hurt.is_empty() else ("Wounded: %s" % hurt[0] if hurt.size() == 1 else "Wounded: %d" % hurt.size()),
 	}
 	for id in Works.JOBS:
@@ -4425,7 +4450,7 @@ func to_range() -> void:
 
 
 ## Rooms you need the lift for.
-const LIFT_ROOMS := ["cockpit", "hangar", "reactor", "range", "brig"]
+const LIFT_ROOMS := ["cockpit", "hangar", "reactor", "range", "brig", "memorial"]
 
 
 ## Put the walker in a room, looking at what matters there.
@@ -4460,6 +4485,10 @@ func _stand_in(id: String, who: String) -> void:
 		else:
 			at = deck.position + Vector3(BrigRoom.DOOR_X - 1.2, 0, ShipDecks.HG_BACK - 2.6)
 			look = deck.position + Vector3(BrigRoom.DOOR_X - (1.76 if Brig.built() else 0.0), 0, ShipDecks.HG_BACK)
+	elif id == "memorial":
+		var base: Vector3 = (_decks.hangar.root as Node3D).position
+		at = base + Vector3(MemorialRoom.DOOR_X, 0, MemorialRoom.Z0 + 0.9 if _hall.open() else ShipDecks.HG_BACK - 2.8)
+		look = base + (MemorialRoom.CROSS if _hall.open() else Vector3(MemorialRoom.DOOR_X, 0, ShipDecks.HG_BACK))
 	elif id == "mess" and _dressing.get("mess") != null:
 		var mx: Transform3D = (_dressing.mess as Node3D).global_transform
 		at = mx * Vector3(RoomDressing.MESS_AT, 0, MessHall.Z.x + 0.9)

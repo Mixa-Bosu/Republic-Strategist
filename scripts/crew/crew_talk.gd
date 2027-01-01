@@ -179,12 +179,15 @@ func _fresh(here: String) -> Array:
 			var now := fill_in(c)
 			if not now.is_empty() and _names_known(now):
 				hot.append(now)
+	if here == "memorial":
+		# (not the place for just anything)
+		hot = hot.filter(func(c): return c.room == here or c.when == "mourn")
 	if "mourn" in tags:
 		return hot
 	var by := hot.filter(func(c): return c.room in ["any", here])
 	if not by.is_empty() and randf() < 0.75:
 		return by
-	var fit := CrewChats.all().filter(func(c): return not c.has("when") and SoFar.has(c.get("after", "")) and _room_for(c)).map(func(c): return fill_in(c)).filter(func(c): return not c.is_empty() and _names_known(c))
+	var fit := CrewChats.all().filter(func(c): return not c.has("when") and (here != "memorial" or c.room == here) and SoFar.has(c.get("after", "")) and _room_for(c)).map(func(c): return fill_in(c)).filter(func(c): return not c.is_empty() and _names_known(c))
 	if fit.is_empty():
 		return hot
 	var least := {}   # room -> how often you've heard the ones for there
@@ -740,6 +743,10 @@ func _greet(delta: float, here: String) -> void:
 	_greeted[who] = _clock
 	_greet_wait = GREET_GAP
 	var m: CrewWalk.Man = crew.men.get(who)
+	if here == "memorial":
+		if m != null and m.body != null:
+			m.body.nod()      # (nobody calls out in there)
+		return
 	_say(_hi, who, CrewChats.NOD.pick_random() if talking else hello(who), [])
 	if m != null and m.moves != null and m.moves.raised():
 		pass      # (his head follows you as it is)

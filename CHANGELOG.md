@@ -2,6 +2,18 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.272 (Jan 1): The memorial hall
+A fourth room for the Mixoo-1, off the hangar, for the troopers you've lost. It has to be built first: 150 credits, 30 supplies and 8 turns of work, so 4 turns with two men.
+- Every man who falls has a niche of his own, with his own helmet under a lamp and a brass plate with his rank, name, number and last battle. The first to fall is by the window, the rest follow towards the door.
+- Look at a niche for what's known about him. E opens his service record in the lockers. The words you chose for a man in the freighter are read there too.
+- At the end, in front of the window, a helmet stands on a rifle. E begins the **roll call**: the lamps go down, the men who are free stand in two ranks with their helmets under their arms, Minks reads the names and every man's lamp comes up as he's called. Then they salute. E ends it at any time.
+- There are 90 niches. After that the oldest names are cut into the steel beside the window.
+- The crew comes down on its own now and then, and more often after a loss. They take their helmets off, and nobody jokes or calls out in there. Three short talks belong to it.
+- While it's being built you see the men at it: steel in front of the door, a stand with the first niches, and the name plates on a trestle.
+- A campaign from before this version gets it as a new job. Once you've lost somebody it's the first room on the list of goals. Test campaigns have it from the start.
+- On the comlink it's next to the reactor room. The names of the reactor room and the firing range moved there so that none of them overlap.
+- F10 > **Memorial hall: shut / build** and **Memorial: 12 more names** are there for a look at it.
+
 ## v0.271.1 (Jan 1): Exporting the game
 - The export settings come with the project now: Project > Export > Windows Desktop. The whole story is in the exported game, and the title screen shows its version there too.
 - Music you put in `local_music` stays out of the export. Your own music folder (DEV > Open my music folder) works in an exported game as well.
