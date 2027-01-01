@@ -88,7 +88,8 @@ const TOPICS := [
 		"[b]Failed[/b]\nPay and finds: none\nSkills: half\nRisk for every man: double",
 		"[b]Who can go[/b]\nAnyone aboard, wounded too\nNot: story characters, squadron pilots, men in the infirmary\nNeeds a class: 1 of them in the team",
 		"[b]Hurt out there[/b]\nFirst wound ever: comes home wounded\nPlaster on his record: killed\nMedic in the team: nobody is killed",
-		"[b]Skills[/b]\n{skills}\nShown: level 2. Top: level 5",
+		"[b]Skills[/b]\n{skills}\nShown: 2 bars. Top: 5 bars\nHalf a bar counts half",
+		"[b]Where skills come from[/b]\nNew trooper: 3 bars, spread his own way\nNew officer: 6 bars\nThe rest: expeditions",
 		"[b]Brought back[/b]\nCredits or supplies\nSometimes: intel, an attachment, droid scrap",
 	]],
 	["Time and resources", "Turns, speed, saving", [

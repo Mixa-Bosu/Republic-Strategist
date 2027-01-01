@@ -153,7 +153,7 @@ Day one, and now:
 | **29 Dec** | 0.234 to 0.251 | Mimban and its trenches, rocket droids, Rook's story, a card table, a firing range, a fighter of your own, a title card for every chapter, a brig you can walk into, and a back door on Umbara. |
 | **30 Dec** | 0.252 to 0.264 | Your own hands at the card table and the firing range, the menus in one look, a briefing in the hangar before the big missions, a second floor for the brig, guards who brace up when you walk by, clones who fire as they run, new lamps and signs through the whole ship, a mess hall, a firing range and a brig you have to put together yourself, and Rook's long way to command. |
 | **31 Dec** | 0.265 to 0.267 | Christophsis gone over from end to end, books and training that take their time, dearer troopers, and droids that hide, duck, flank and throw smoke instead of standing there shooting. |
-| **1 Jan** | 0.270 to 0.275 | The Admiral's briefing in the opening: the 77th gets ready to come and fetch you. A log of every story that isn't over, a memorial hall for the troopers you've lost, a casual chat with anybody aboard, and expeditions: your men go along with the other regiments and come home better at it. |
+| **1 Jan** | 0.270 to 0.277 | The Admiral's briefing in the opening: the 77th gets ready to come and fetch you. A log of every story that isn't over, a memorial hall for the troopers you've lost, a casual chat with anybody aboard, and expeditions: your men go along with the other regiments and come home better at it. |
 | **Now** | | Polishing. Nothing new for a bit, just making what's there look, sound and play better. |
 | **Later** | | The next chapters, the 83rd's story, a commando squad, and more worlds. |
 

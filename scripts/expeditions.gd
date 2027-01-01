@@ -157,7 +157,7 @@ static func chance(j: Dictionary, men: Array) -> Dictionary:
 	var known := 0.0
 	for id in j.train:
 		for t in men:
-			known += Skills.level(t, id)
+			known += Skills.bars(t, id)
 	for row in [
 			["Class: %d of %d" % [able, int(j.men)], roundi(CLASS * able / of)],
 			["Skills", roundi(SKILL * known / of / maxi(1, j.train.size()))],
@@ -317,8 +317,8 @@ static func find_odds(j: Dictionary, men: Array) -> float:
 	return 0.0 if String(j.find) == "" else minf(MOST_FIND, FIND + Skills.FIND / 100.0 * _salvage(men))
 
 
-static func _salvage(men: Array) -> int:
-	return men.reduce(func(n, t): return n + Skills.level(t, "salvage"), 0)
+static func _salvage(men: Array) -> float:
+	return men.reduce(func(n, t): return n + Skills.bars(t, "salvage"), 0.0)
 
 
 static func xp(j: Dictionary) -> int:

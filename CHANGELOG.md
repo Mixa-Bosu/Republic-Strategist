@@ -2,6 +2,12 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.277 (Jan 1): Every trooper comes with skills of his own
+- A new trooper comes with three bars, spread over the six skills his own way: one man has a bit of everything, the next is nearly all stealth. An officer comes with six. It goes for clones from Kamino, freed prisoners, corporals from other regiments and everybody already in your save.
+- A man who has a class already leans towards what it needs.
+- Part of a bar counts now. Half a bar of Aim is half of what a whole one gives, in battle and on expeditions.
+- The crew have three bars each too, their officers six.
+
 ## v0.276 (Jan 1): Hold to skip, one text box, a clearer battle screen
 **Skip**
 - Skipping takes a hold now: Space or the mouse for just under a second, while a ring fills round the icon. Let go and it runs empty again, so a stray click never costs you a scene.

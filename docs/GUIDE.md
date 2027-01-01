@@ -184,7 +184,7 @@ They ask for a mission now and then that you command yourself, with two of their
 **Expeditions** are their small jobs, in a list of their own on the same terminal. Pick one and the best men for it are ticked for you: one to four of them, away for three to eight turns. They go with the other regiment, come home on their own and bring credits or supplies, sometimes intel, an attachment or droid scrap. Leave a job up and nobody minds.
 
 - **Success:** every job shows its odds. Men of the right class, men who are good at what the job trains, and a sergeant make them better. Wounded men make them worse. Some jobs need a medic, a sniper or another class. If it goes wrong there is no pay, the men learn half as much, and the risk is double.
-- **Skills:** Aim, Awareness, Reflexes, Endurance, Stealth and Salvage, five levels each. Expeditions are the only way to train them, and they count in every ground battle. They're on every trooper's record in the lockers.
+- **Skills:** Aim, Awareness, Reflexes, Endurance, Stealth and Salvage, five bars each. A new trooper comes with three bars, spread his own way, and an officer with six. Expeditions are how they learn more. Every bar counts in a ground battle, and half a bar counts half. They're on every trooper's record in the lockers.
 - **Who comes home:** a man can be wounded out there. One with a plaster on his record is killed instead, as in any fight, unless a medic is in the team. Wounded men can go too, and it can kill them the same way.
 
 The 100th Clone Company has no channel. Their armour is yours once you've helped them on Umbara.

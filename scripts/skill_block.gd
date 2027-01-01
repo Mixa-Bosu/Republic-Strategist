@@ -18,8 +18,8 @@ func _init(t: Dictionary, name_w := 84.0) -> void:
 
 
 func _row(id: String) -> Control:
-	var n := Skills.level(_man, id)
-	var some := Skills.points(_man, id) > 0
+	var n := Skills.bars(_man, id)
+	var some := n > 0.0
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.set_meta("help", Skills.help(id))
@@ -28,7 +28,7 @@ func _row(id: String) -> Control:
 	var l := UITheme.label(Skills.title(id), 15, UITheme.TEXT if some else UITheme.MUTED)
 	l.custom_minimum_size.x = _name_w
 	row.add_child(l)
-	row.add_child(Pips.new(Skills.along(Skills.points(_man, id))))
+	row.add_child(Pips.new(n))
 	var what := UITheme.label(Skills.gives(id, n), 14, UITheme.MUTED)
 	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	what.clip_text = true
@@ -57,7 +57,7 @@ class Pips extends Control:
 			_mark(x, WIDE, Color(UITheme.BLUE, 0.28))
 			var full := clampf(at - i, 0.0, 1.0)
 			if full > 0.0:
-				_mark(x, WIDE * full, UITheme.LINE if full >= 1.0 else Color(UITheme.LINE, 0.55))
+				_mark(x, WIDE * full, UITheme.LINE if full >= 1.0 else Color(UITheme.LINE, 0.75))
 
 	func _mark(x: float, w: float, col: Color) -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(x + LEAN, 0), Vector2(x + LEAN + w, 0), Vector2(x + w, size.y), Vector2(x, size.y)]), col)

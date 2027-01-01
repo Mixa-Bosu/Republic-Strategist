@@ -364,6 +364,7 @@ func _tag(squad: Dictionary) -> void:
 		if not t.has("uid"):
 			t.uid = _next_uid
 			_next_uid += 1
+			Skills.born(t)
 
 
 func make_droid_army(squad_count: int) -> Dictionary:
