@@ -898,6 +898,7 @@ func _patched(m: Dictionary, n: int) -> void:
 func _struck(u: Dictionary, v: Dictionary, h: Dictionary, power: float) -> void:
 	var node := _v.v_of(v)
 	var push: Vector3 = ((node.position - _v.v_of(u).position) * Vector3(1, 0, 1)).normalized()
+	_v.watch_lost(v)
 	if int(h.dmg) > 0:
 		_v._float_text(node.position + Vector3(0, 1.9, 0), "-%d" % int(h.dmg), AMBER)
 	if h.killed:
@@ -924,8 +925,10 @@ func _step_up(u: Dictionary, to: Dictionary, gap: float, stay: float) -> float:
 	var lead := f._shift(spot, yaw, 0.22 + absf(far) * 0.22, false)
 	f.stance = {"kind": Fighter.OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot, "yaw": yaw, "wall": false}
 	f.held = true
+	f.eyes_on = to
 	_v.after(lead + stay, func():
 		if not f.done:
+			f.eyes_on = null
 			f.held = false
 			f.settle())
 	return lead

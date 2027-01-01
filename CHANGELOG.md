@@ -2,6 +2,10 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.272.1 (Jan 1): Eyes on the droid
+- A clone who kicks a droid that's too close looks at it the whole time. He used to go on looking round the room while his boot went in. The same goes for the stun baton, the vibroblade, the shield bash, planting a charge, and both sides of a sword fight.
+- A droid on overwatch loses it when it's hit: by a shot, an explosion or anything up close, even if its shield takes the hit. Its red cone fades as the hit lands and "Overwatch lost" shows over it. A miss changes nothing, and your men keep their overwatch when they're hit.
+
 ## v0.272 (Jan 1): The memorial hall
 A fourth room for the Mixoo-1, off the hangar, for the troopers you've lost. It has to be built first: 150 credits, 30 supplies and 8 turns of work, so 4 turns with two men.
 - Every man who falls has a niche of his own, with his own helmet under a lamp and a brass plate with his rank, name, number and last battle. The first to fall is by the window, the rest follow towards the door.

@@ -476,9 +476,11 @@ func damage(u: Dictionary, target: Dictionary, dmg: int, wpn: String, cov: int, 
 
 
 ## Takes `dmg` off somebody, through whatever protects him. Returns what got
-## through; what his shield took is in v.warded.
+## through; what his shield took is in v.warded, and v.lost_watch says whether
+## the hit cost a droid its overwatch.
 func hurt(v: Dictionary, dmg: int, blast := false) -> int:
 	v.warded = 0
+	v.lost_watch = b.off_watch(v)
 	if dmg <= 0:
 		return 0
 	if int(v.get("plates", 0)) > 0:
@@ -660,7 +662,7 @@ func _hit(u: Dictionary, v: Dictionary, dmg: int, blast := true, how := "blast")
 		b.note_kill(u, v, how)
 		if u.side == Game.REPUBLIC:
 			felled(u)
-	return {"u": v, "dmg": got, "soaked": soaked + int(v.warded), "killed": v.hp <= 0}
+	return {"u": v, "dmg": got, "soaked": soaked + int(v.warded), "killed": v.hp <= 0, "lost": v.lost_watch}
 
 
 ## An explosion over a 3x3: everyone in it is hurt, crates and rocks go (cover),
@@ -715,7 +717,9 @@ func tally(hits: Array) -> String:
 		who[h.u.t.uid] = h.u
 	var down: int = who.values().filter(func(v): return v.hp <= 0 and v.side == Game.CIS).size()
 	var ours: int = who.values().filter(func(v): return v.side == Game.REPUBLIC).size()
-	return "%d hit, %d droid%s destroyed.%s" % [who.size(), down, "" if down == 1 else "s",
+	var lost := hits.filter(func(h): return h.get("lost", false) and h.u.hp > 0).size()
+	return "%d hit, %d droid%s destroyed.%s%s" % [who.size(), down, "" if down == 1 else "s",
+		" Overwatch lost: %d." % lost if lost > 0 else "",
 		" [color=#ff8080]Friendly fire: %d hit.[/color]" % ours if ours > 0 else ""]
 
 

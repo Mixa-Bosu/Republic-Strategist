@@ -2372,6 +2372,18 @@ func ow_default(u: Dictionary) -> float:
 	return dir
 
 
+## A droid that is hit loses its overwatch, whatever its armour or its shield
+## took off the hit. Your men keep theirs. Returns whether it had any.
+func off_watch(u: Dictionary) -> bool:
+	if u.side != Game.CIS or (u.get("ow", {}) as Dictionary).is_empty():
+		return false
+	u.ow = {}
+	u.erase("watched")
+	if animate and view:
+		view.watch_ends(u)
+	return true
+
+
 ## An overwatch shot at a mover: the watcher shouts, fires, and his cone is spent.
 ## since: how long the other has been on his way by then. The watcher sees him
 ## coming: he gets up or steps out while the other still runs, and fires as he
@@ -2521,6 +2533,8 @@ func _one_shot(u: Dictionary, target: Dictionary, reaction: bool, delay: float, 
 			_log_msg("[color=#8fd0ff]%s: shield hit%s[/color] (%s)" % [target.t.name, ", shield down" if int(target.bubble) <= 0 else "", tag])
 		else:
 			_log_msg("%s hit %s: %d damage (%s)" % [who, target.t.name, dmg, tag])
+		if target.lost_watch and target.hp > 0:
+			_log_msg("%s: overwatch lost" % target.t.name)
 	else:
 		_log_msg("%s missed %s (%d%%)" % [who, target.t.name, chance])
 	perks.shot_fired(u, target, hit, reaction, wpn, had)
@@ -4929,7 +4943,7 @@ const HINTS := [
 	["overwatch", "2: Overwatch. Target: first droid that moves in the cone.\nMouse: turn the cone. Click: confirm.", true],
 	["interact", "Storeroom: locked. Move Chime next to the door, press 3 to open it.\nThe computer core works the same way.", true],
 	["util", "4: class ability\nBell: RPS-6. Riflemen: thermal detonator.\nEveryone: 1 bacta patch from Cider. Heal: 2.", true],
-	["end", "End turn: button, bottom right\nRed cones: droids on overwatch. Go around them.", false],
+	["end", "End turn: button, bottom right\nRed cones: droids on overwatch. Go around them, or hit them first.", false],
 	["", "Objective: Neutralise all hostiles\nCamera: WASD, Q and E", false],
 ]
 

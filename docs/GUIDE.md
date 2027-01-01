@@ -100,7 +100,7 @@ Turn-based, on a grid. Every clone has 2 actions.
 
 - **Moving:** blue tiles cost one action, yellow tiles both.
 - **Shooting** ends his turn. Half cover takes 20 off the hit chance and full cover 40. Get beside a droid's cover and crits come a lot easier. High ground helps.
-- **Overwatch** covers a cone and fires at the first droid that moves in it. A Sniper or an ARF also fires at one that shoots in the cone, before its shot goes off.
+- **Overwatch** covers a cone and fires at the first droid that moves in it. A Sniper or an ARF also fires at one that shoots in the cone, before its shot goes off. A droid on overwatch loses it when it's hit, so hit it before you cross its red cone.
 - **1** shoot, **2** overwatch, **3** interact (doors, charges, terminals, prisoners, a man who's down), **4** and up for class buttons, perks and orders. Tab goes to the next clone, or the next target while he's aiming. Right-click cancels.
 - **You only see what your men see.** Droids stand guard or walk patrols until they notice you. A red hologram is where one was last seen.
 - **Droids that have just met your men** only move that turn. After that they shoot, take cover, hunker down, go round your side or throw smoke. After an alarm some groups stay hidden where they are.

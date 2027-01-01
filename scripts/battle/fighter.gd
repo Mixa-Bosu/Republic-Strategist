@@ -58,7 +58,7 @@ var held := false                   # in the middle of a move that nothing may c
 var lets_by := 0.0                  # so long he waits before his next run: somebody is in his way
 var waits := false                  # the thing he is behind is about to be blown up: he stays down until it is
 var busy_hands := false             # down on a knee with something to do
-var eyes_on = null                  # what he is busy with and looks at (world space), whoever is out there
+var eyes_on = null                  # what he is busy with and looks at, whoever is out there: a place (world space), or somebody (a unit)
 var free := false                   # he has the free clips (TrooperRig "rescue"); not with a pistol in both hands
 var flat := false                   # on his back, or getting up from it
 var pace := 1.0                     # how fast he gets about with what he carries (Guns)
@@ -2280,9 +2280,9 @@ func _eyes() -> void:
 		b.aim_at = tube_at
 		return
 	b.aim_at = null
-	if eyes_on != null:
+	if eyes_on is Vector3 or eyes_on is Dictionary and gaze != null:
 		b.look_quick = 9.0
-		b.look_at = eyes_on
+		b.look_at = eyes_on if eyes_on is Vector3 else gaze.face_of(eyes_on)
 		return
 	if watch_dir != null and stance.kind != HIGH:
 		var way := float(watch_dir)

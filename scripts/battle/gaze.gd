@@ -75,7 +75,7 @@ func at(delta: float) -> Variant:
 		return eye + Vector3(sin(_way), 0.0, cos(_way)) * 0.55 + Vector3(0, -0.42, 0)
 	var to := eye + Vector3(sin(_way) * cos(_dip), sin(_dip), cos(_way) * cos(_dip)) * 8.0
 	if kind in [FOE, MATE, STIR] and not _who.is_empty():
-		to = _face_of(_who)
+		to = face_of(_who)
 	if _check <= 0.0:
 		_check = _rng.randf_range(0.3, 0.5)
 		_free = _sees(eye, to)
@@ -125,7 +125,7 @@ func _still_there() -> bool:
 		FOE, STIR:
 			return _who.is_empty() or int(_who.hp) > 0 and f.view.shows(_who)
 		MATE:
-			return int(_who.hp) > 0 and absf(_round(_face_of(_who))) < NECK + 0.25
+			return int(_who.hp) > 0 and absf(_round(face_of(_who))) < NECK + 0.25
 		AHEAD, ASIDE:
 			return absf(angle_difference(_chest(), _way)) < NECK + 0.35
 	return true
@@ -198,7 +198,7 @@ func _not_again(chest: float) -> void:
 	var eye: Vector3 = f.rig.body.eyes()
 	var way := _way
 	if kind == FOE:
-		var face := _face_of(_who)
+		var face := face_of(_who)
 		way = atan2(face.x - eye.x, face.z - eye.z)
 		if not _sees(eye, face):
 			way = _past(eye, way)
@@ -228,7 +228,7 @@ func _mates() -> Array:
 	for o in f.view.rules.units:
 		if o.side != f.u.side or is_same(o, f.u) or int(o.hp) <= 0 or not f.view.shows(o):
 			continue
-		var p := _face_of(o)
+		var p := face_of(o)
 		if p.distance_to(f.node.position) < MATES and absf(_round(p)) < NECK:
 			out.append(o)
 	out.sort_custom(func(a, b): return Vector2(a.cell).distance_squared_to(Vector2(f.u.cell)) < Vector2(b.cell).distance_squared_to(Vector2(f.u.cell)))
@@ -279,6 +279,6 @@ func _round(p: Vector3) -> float:
 	return angle_difference(_chest(), atan2(way.x, way.z))
 
 
-func _face_of(o: Dictionary) -> Vector3:
+func face_of(o: Dictionary) -> Vector3:
 	var him := f.view.fighter(o)
 	return f.view.hit_place(o) + Vector3(0, 0.34 if him != null and him.tall() > 0.9 else 0.22, 0)

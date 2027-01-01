@@ -2759,6 +2759,8 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 		if tv.rig is DroidekaRig:
 			tv.shots = int(tv.shots) - 1
 			_set_bubble(target, left)
+		if hit:
+			watch_lost(target)
 		if hit and dmg <= 0 and not stun:
 			return
 		_float_text(tv.node.position + Vector3(0, 1.9, 0), txt, Color("ffb347") if crit and hit else (Color("ff8080") if hit else Color("dde6f2")), 1.35 if crit else 1.0)
@@ -3877,6 +3879,7 @@ func _blown(at: Vector3, hits: Array) -> void:
 		var hv: Dictionary = _units.get(h.u.t.uid, {})
 		if hv.is_empty():
 			continue
+		watch_lost(h.u)
 		if int(h.get("soaked", 0)) > 0:
 			_float_text(hv.node.position + Vector3(0, 2.5, 0), "Shield -%d" % int(h.soaked), Color("8fd8ff"))
 			if int(h.dmg) <= 0:
@@ -4385,6 +4388,34 @@ func set_overwatch(u: Dictionary, on: bool, dir := 0.0, delay := 0.0) -> void:
 			v.rig.state = TrooperRig.AIM
 		elif (u.get("ow", {}) as Dictionary).is_empty():
 			v.rig.state = TrooperRig.IDLE)
+
+
+## A droid's overwatch is over by the rules, but the hit that ends it is still on
+## its way: its cone stays until watch_lost().
+func watch_ends(u: Dictionary) -> void:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	if v.is_empty():
+		return
+	v.watch_ends = true
+	fans.until(u.t.uid, WATCH_WAITS)
+	after(WATCH_WAITS, watch_lost.bind(u))
+
+
+const WATCH_WAITS := 8.0      # longer than any hit takes to get there
+
+
+func watch_lost(u: Dictionary) -> void:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	if not v.get("watch_ends", false):
+		return
+	v.erase("watch_ends")
+	if not (u.ow as Dictionary).is_empty():
+		return
+	fans.drop(u.t.uid)
+	if u.hp > 0:
+		set_overwatch(u, false)
+		if int(u.get("stunned", 0)) == 0:
+			call_out(u, "Overwatch lost", 0.45)
 
 
 ## A droid gets right down behind its cover, or up again.

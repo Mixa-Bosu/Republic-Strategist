@@ -24,8 +24,9 @@ func _init(view: BattleView) -> void:
 	_v = view
 
 
-## Right up to somebody. Returns when he is there. He stays until let_go().
-func _up_to(u: Dictionary, to: Vector3, gap: float) -> float:
+## Right up to somebody, with his eyes on him. Returns when he is there. He
+## stays until let_go().
+func _up_to(u: Dictionary, who: Dictionary, to: Vector3, gap: float) -> float:
 	var f := _v.fighter(u)
 	if f == null:
 		return 0.2
@@ -38,6 +39,7 @@ func _up_to(u: Dictionary, to: Vector3, gap: float) -> float:
 	spot = _v.step_to(node.position, spot)
 	f.held = true
 	f.target = {}
+	f.eyes_on = who
 	f.stance = {"kind": Fighter.OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot, "yaw": yaw, "wall": false}
 	return f._shift(spot, yaw, 0.18 + absf(far) * 0.2, false)
 
@@ -45,6 +47,7 @@ func _up_to(u: Dictionary, to: Vector3, gap: float) -> float:
 func _let_go(u: Dictionary) -> void:
 	var f := _v.fighter(u)
 	if f != null and not f.done:
+		f.eyes_on = null
 		f.held = false
 		f.settle()
 
@@ -66,13 +69,14 @@ func cut(u: Dictionary, who: Dictionary, what: Dictionary) -> float:
 	if tf != null:
 		tf.held = true
 		tf.target = {}
+		tf.eyes_on = u
 		var stand := node.position
 		if tf.stance.kind != Fighter.OPEN:
 			stand = _v.fit(_v.cell_pos(who.cell), _v.cell_pos(who.cell))
 		var yaw := atan2(back.x, back.z)
 		tf.stance = {"kind": Fighter.OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": stand, "yaw": yaw, "wall": false}
 		tf._shift(stand, yaw, 0.3, false)
-	var lead := maxf(0.12, _up_to(u, _v.cell_pos(who.cell), GAP))
+	var lead := maxf(0.12, _up_to(u, who, _v.cell_pos(who.cell), GAP))
 	var at := lead + land                      # when it lands
 	_v.after(lead, func():
 		if rig != null:
@@ -206,7 +210,7 @@ func boot_time(u: Dictionary, target: Dictionary) -> float:
 
 func boot(u: Dictionary, target: Dictionary) -> void:
 	var node := _v.v_of(target)
-	var lead := _up_to(u, node.position, 1.0)
+	var lead := _up_to(u, target, node.position, 1.0)
 	var tr := _v._units[u.t.uid].rig as TrooperRig
 	_v.after(lead, func():
 		tr.gesture(KICK, 0.1, KICK_PACE)
@@ -231,4 +235,5 @@ func boot(u: Dictionary, target: Dictionary) -> void:
 		tr.end_gesture()
 		var f := _v.fighter(u)
 		if f != null:
+			f.eyes_on = null
 			f.held = false)
