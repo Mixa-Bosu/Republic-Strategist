@@ -642,6 +642,15 @@ func clip_time() -> float:
 	return _player.current_animation_position
 
 
+func plays(clip: String) -> bool:
+	return _player != null and _gesture_left > 0.0 and String(_player.current_animation) == clip
+
+
+## How fast his clip goes from here on.
+func pace(speed: float) -> void:
+	_player.speed_scale = speed
+
+
 ## Seconds till his clip is over, or INF if it goes round and round.
 func clip_left() -> float:
 	if _player == null or _player.current_animation == "" or _player.get_animation(_player.current_animation).loop_mode != Animation.LOOP_NONE:

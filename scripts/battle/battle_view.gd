@@ -2561,7 +2561,8 @@ func _shot_plan(u: Dictionary, target: Dictionary, stun := false) -> Dictionary:
 	elif u.side == Game.CIS:
 		out.gap = 0.14
 	out.boot = close.boot_time(u, target) if close.boots(u, target) and not stun else 0.0
-	out.lead += out.boot
+	if out.boot > 0.0:               # (his rifle has to come up again)
+		out.lead = out.boot + maxf(f.raise_time() + 0.1, WIND if out.get("winds", false) else 0.0)
 	var line := shot_line(u, target) if caught.is_empty() else caught
 	out.up = line.up
 	out.fly = clampf((line.from as Vector3).distance_to(line.to) / BOLT_SPEED, 0.03, 0.4)
@@ -2655,10 +2656,10 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 		if tf != null and caught.is_empty():
 			tf.lean_out(u)
 		stir(u, 0.5, 1.6))
-	var z6: bool = not stun and v.rig is TrooperRig and (v.rig as TrooperRig).gun == "z6" and plan.boot == 0.0
+	var z6: bool = not stun and v.rig is TrooperRig and (v.rig as TrooperRig).gun == "z6"
 	if z6 and plan.get("winds", false):
-		var wind := minf(WIND, plan.lead)
-		tw.tween_interval(plan.lead - wind)
+		var wind := minf(WIND, plan.lead - plan.boot)
+		tw.tween_interval(plan.lead - plan.boot - wind)
 		tw.tween_callback(func():
 			if is_instance_valid(v.rig):
 				(v.rig as TrooperRig).wind_up(wind + 0.15)

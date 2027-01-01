@@ -719,6 +719,7 @@ func settle() -> float:
 	var time := _step_time(way, round, 0.2, 2.6)
 	if clone:      # (nothing hurries him now: the gun comes down and he turns with it)
 		time = maxf(time, (0.45 + absf(round) * 0.3 + (0.3 if _made().get("two", false) and _up() > 0.35 else 0.0)) / minf(1.0, pace))      # (two pistols: he stands square to his man, his shoulders have twice as far to go)
+		time = maxf(time, (0.3 + way * 0.8) / minf(1.0, pace))
 	var late := 0.0
 	if _over_it():                 # (up on his feet, and it up over the edge, and then round with it)
 		late = _gets_up() * (1.0 if Guns.stance_of(_clip) == "low" else 0.5)
@@ -1745,6 +1746,10 @@ func _process(delta: float) -> void:
 	if not _job.is_empty():
 		if _job.do == "run":
 			_run(delta)
+		elif _job.do == "boot":
+			_booting(delta)
+		elif _job.do == "reel":
+			_reeling(delta)
 		else:
 			_shifting(delta)
 	else:
@@ -2099,6 +2104,9 @@ func _shifting(delta: float) -> void:
 	var go := (j.to as Vector3) - (j.from as Vector3)
 	if boots:
 		_stand_at(j.to, float(j.yaw1))
+		if rig.body.boots != null:     # (the faster he has to go, the quicker his steps)
+			rig.body.boots.past = 0.4
+			rig.body.boots.haste = maxf(rig.body.boots.haste, clampf(float(j.way) / float(j.time), 1.0, 1.6))
 	if float(j.way) > (OWN_STEPS if boots else 0.22) and x < (0.72 if clone else 0.86):
 		var step := _step_clip(go, float(j.way) / float(j.time))
 		_play(step, clampf(float(j.way) / float(j.time) / (float(NATURAL.get(step, 5.0)) * _hips), 0.55, 1.7) if rig is DroidekaRig else 1.0, 0.13)
@@ -2108,6 +2116,168 @@ func _shifting(delta: float) -> void:
 		node.position = Vector3(j.to.x, view.footing(j.to.x, j.to.z), j.to.z)
 		_job = {}
 		_dress(0.16 if aiming or not clone else EASES)
+
+
+# ================================================================ his boot
+
+## A kick at one right in front of him. The clip was recorded on the spot: his
+## hips stay where they are and the boot he stands on goes by under them. Here
+## that boot stays on the ground and he goes over it, so he comes in with a step
+## of his left, his weight goes over it, and his right goes through.
+const BOOT := "melee/kick2"
+const BOOT_FROM := 0.22           # where the clip is picked up (seconds into it)
+const BOOT_PLANT := 0.4           # his left is down in front of him, his right about to leave the ground
+const BOOT_LANDS := 0.7           # his right is home
+const BOOT_BACK := 0.96           # ... and on its way down again: he puts it where he stands best
+const BOOT_STEP := 0.36           # how long the step takes him (seconds)
+const BOOT_PACE := 1.2            # from there on, against the clip
+const BOOT_REACH := 1.1           # from his middle to the middle of the other when it lands (metres)
+const BOOT_SIDE := 0.06           # his right boot comes in so far to the right of his middle
+const BOOT_STRIDE := 0.4          # ... and at most how far (metres)
+const BOOT_SPEED := 1.6           # how fast he goes as his left comes down (metres a second)
+const BOOT_ENDS := 0.26           # both hands are on his rifle again, seconds after that
+
+
+## {from, yaw, off: where he sets off from with his left, at: when, plant: where
+## he is when it is down, in: when, lands, over: seconds from now}
+func boot_plan(at: Dictionary) -> Dictionary:
+	var to := view.v_of(at).position
+	var go := (to - node.position) * Vector3(1, 0, 1)
+	var yaw := atan2(go.x, go.z)
+	var facing := Basis(Vector3.UP, yaw).scaled(node.scale)
+	var plant := to - facing * (Vector3(-BOOT_SIDE, 0.0, BOOT_REACH) + _boot_way(BOOT_LANDS))
+	plant.y = view.footing(plant.x, plant.z)
+	var way := (plant - node.position) * Vector3(1, 0, 1)
+	var off := plant - way.limit_length(BOOT_STRIDE)
+	# (round to it first, up from behind his cover, and a step or two if he is further off)
+	var round := absf(angle_difference(_yaw, yaw))
+	var far := maxf(0.0, way.length() - BOOT_STRIDE)
+	var time := 0.0
+	if round > 0.5 or far > 0.06:
+		time = 0.1 + maxf(round * 0.24, far * 1.0)
+	if stance.kind != OPEN and target.is_empty():
+		time = maxf(time, 0.25)
+	var lands := time + BOOT_STEP + (BOOT_LANDS - BOOT_PLANT) / BOOT_PACE
+	return {"from": node.position, "yaw": yaw, "off": off, "at": time, "plant": plant, "in": time + BOOT_STEP, "lands": lands,
+		"over": lands + (BOOT_BACK - BOOT_LANDS) / BOOT_PACE + BOOT_ENDS}
+
+
+## How far he has gone over the boot he stands on, so far into the clip (his own space).
+func _boot_way(t: float) -> Vector3:
+	if rig.body.boots == null:
+		rig.body.boots = Boots.new(rig)
+	return rig.body.boots.passes(BOOT, "l", BOOT_PLANT, t)
+
+
+func boot(at: Dictionary) -> Dictionary:
+	var p := boot_plan(at)
+	held = true
+	target = at
+	_wheeling = false
+	_curled = false
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": p.plant, "yaw": p.yaw, "wall": false}
+	_job = p.merged({"do": "boot", "yaw0": _yaw, "t": 0.0, "kicks": false})
+	_plan = p.plant
+	eyes_on = at
+	return p
+
+
+func boot_over() -> void:
+	eyes_on = null
+	held = false
+	rig.body.kicking = false
+
+
+func _booting(delta: float) -> void:
+	var j := _job
+	var me := rig as TrooperRig
+	j.t = float(j.t) + delta
+	var facing := Basis(Vector3.UP, float(j.yaw)).scaled(node.scale)
+	var was := _yaw
+	_yaw = lerp_angle(float(j.yaw0), float(j.yaw), TrooperRig.ease(float(j.t), 0.0, maxf(float(j.at) + 0.06, BOOT_STEP * 0.7)))
+	_yaw_v = angle_difference(was, _yaw) / maxf(delta, 0.001)
+	node.rotation.y = _yaw
+	if not j.kicks and float(j.t) >= float(j.at):
+		j.kicks = true
+		me.gesture(BOOT, BOOT_STEP * 0.9, (BOOT_PLANT - BOOT_FROM) / BOOT_STEP, BOOT_FROM)
+		me.body.kicking = true
+	var at: Vector3
+	if float(j.t) < float(j.at):
+		at = _boot_comes(float(j.t))
+		_stand_at(_boot_comes(minf(float(j.t) + 0.15, float(j.at))), float(j.yaw))      # (where he'll be as that boot comes down)
+		_dress(0.16)
+	elif float(j.t) < float(j.in):
+		at = _boot_comes(float(j.t))
+		_stand_at(j.plant, float(j.yaw))
+		if me.plays(BOOT) and float(j.in) - float(j.t) > 0.001:
+			me.pace((BOOT_PLANT - me.clip_time()) / (float(j.in) - float(j.t)))
+	elif not j.has("rest"):
+		me.body.stand_at = null
+		var t := BOOT_BACK
+		if me.plays(BOOT):
+			me.pace(BOOT_PACE)
+			t = me.clip_time()
+		at = (j.plant as Vector3) + facing * _boot_way(minf(t, BOOT_BACK))
+		if t >= BOOT_BACK:
+			# (back off it, until his left is where he'd have it to fire)
+			me.end_gesture()
+			_dress(BOOT_ENDS)
+			j.back = at
+			j.back_v = facing * (_boot_way(BOOT_BACK) - _boot_way(BOOT_BACK - 0.05)) * (BOOT_PACE / 0.05)
+			j.back_t = float(j.t)
+			j.rest = (j.plant as Vector3) + facing * rig.body.boots.between("l", BOOT, BOOT_PLANT, _clip)
+			_plan = j.rest
+			stance.pos = j.rest
+	else:
+		var y := clampf((float(j.t) - float(j.back_t)) / BOOT_ENDS, 0.0, 1.0)
+		at = _between(j.back, j.back_v, j.rest, Vector3.ZERO, y, BOOT_ENDS)
+		if y >= 1.0:
+			_job = {}
+			boot_over()
+	node.position = Vector3(at.x, view.footing(at.x, at.z), at.z)
+
+
+## Where he is, so many seconds into it, until his left is down.
+func _boot_comes(t: float) -> Vector3:
+	var off: Vector3 = _job.off
+	var lead: float = _job.at
+	# (he comes by there on his way, if he had to come closer first)
+	var by: Vector3 = (off - (_job.from as Vector3)) / (lead * 0.75) if lead > 0.0 else Vector3.ZERO
+	if t < lead:
+		return _between(_job.from, Vector3.ZERO, off, by, t / lead, lead)
+	var step: Vector3 = (_job.plant as Vector3) - off
+	return _between(off, by, _job.plant, step.normalized() * minf(BOOT_SPEED, 2.6 * step.length() / BOOT_STEP), (t - lead) / BOOT_STEP, BOOT_STEP)
+
+
+## Somebody else's boot has sent him back to there: fast at first, his own feet
+## after him.
+func reel(to: Vector3, time: float) -> void:
+	held = true
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": to, "yaw": _yaw, "wall": false}
+	_plan = to
+	_job = {"do": "reel", "from": node.position, "to": to, "yaw1": _yaw, "t": 0.0, "time": time, "aiming": false}
+
+
+func _reeling(delta: float) -> void:
+	var j := _job
+	j.t = float(j.t) + delta
+	var left := 1.0 - minf(1.0, float(j.t) / float(j.time))
+	var at := (j.to as Vector3).lerp(j.from, left * left)
+	node.position = Vector3(at.x, view.footing(at.x, at.z), at.z)
+	if boots:
+		_stand_at(j.to, _yaw)
+		if rig.body.boots != null:
+			rig.body.boots.haste = 1.6
+	_dress(0.2)
+	if float(j.t) >= float(j.time) + 0.2:
+		_job = {}
+
+
+## From one place to another in `secs`, as fast as that at either end (metres a second).
+static func _between(a: Vector3, va: Vector3, b: Vector3, vb: Vector3, x: float, secs: float) -> Vector3:
+	var x2 := x * x
+	var x3 := x2 * x
+	return a + (b - a) * (3.0 * x2 - 2.0 * x3) + va * (secs * (x3 - 2.0 * x2 + x)) + vb * (secs * (x3 - x2))
 
 
 const EASES := 0.45               # seconds from his sights into the way he stands about
@@ -2259,16 +2429,20 @@ func _play_at(clip: String, at: float, speed: float, blend: float) -> void:
 	d._player.seek(at, true)
 
 
+var _eyes_yaw := 0.0                # which way he faced a frame ago
+
 ## What he looks at and aims at this frame.
 func _eyes() -> void:
 	if not moves or rig.body == null:
 		return
 	var b: BodyLayer = rig.body
+	var turned := angle_difference(_eyes_yaw, _yaw)
+	_eyes_yaw = _yaw
 	if flat:
 		b.aim_at = null
 		b.look_at = null
 		return
-	if not target.is_empty():       # (one the shot will kill has no health left by now: he aims at it all the same)
+	if not target.is_empty() and _job.get("do", "") != "boot":       # (one the shot will kill has no health left by now: he aims at it all the same)
 		b.look_at = null
 		if clone and (rig as TrooperRig).stowing() > 0.0:
 			b.aim_at = null
@@ -2282,6 +2456,7 @@ func _eyes() -> void:
 	b.aim_at = null
 	if eyes_on is Vector3 or eyes_on is Dictionary and gaze != null:
 		b.look_quick = 9.0
+		b.look_stays(turned)
 		b.look_at = eyes_on if eyes_on is Vector3 else gaze.face_of(eyes_on)
 		return
 	if watch_dir != null and stance.kind != HIGH:

@@ -2,6 +2,19 @@
 
 Everything added to Republic Strategist so far, newest first. The open items are in [TODO.md](TODO.md).
 
+## v0.273.3 (Jan 1): A kick with both feet under him
+**Kicking a droid away**
+- The kick is a whole movement now: a step in, his left boot goes down and stays there, his weight goes over it, his right goes through, and he steps back into his stance and fires from there. He used to lunge, and his standing leg slid along the floor under him.
+- He turns to the droid before he kicks if he faced the other way, and kicks straight on diagonals too. No kick round the corner of a crate.
+- The droid stumbles back a few quick steps. It slid away in the splits.
+
+**Baton, blade, rifle bash, charge and the vibrosword**
+- Whoever strikes keeps his boots where he put them, and so does whoever takes it.
+
+**Short steps**
+- Stepping out of cover to fire, back behind it, or back to his place after a hit, a clone walks: one boot goes past the other and his body stays over them. His body used to go first, with his legs stretched out after it.
+- Now and then somebody's legs flew out sideways for a moment as he was put somewhere else or came into view. Gone.
+
 ## v0.273.2 (Jan 1): The picture starts on High
 - **Picture is on High from the first start:** smooth edges everywhere and soft shadows where things meet. If you've picked a level in the pause menu yourself, it stays as it is. Medium and Low are for a PC that can't keep up.
 - **No more stripes in the soft shadows.** With a post or a wall right in front of your eyes, hard stripes fell on whatever stood behind it. Walls close by no longer go nearly black either.

@@ -36,6 +36,7 @@ var _leg := {}                   # "l"/"r" -> One
 var _root := Vector3.INF
 var _going := 0.0                # how fast he moves over the ground, and which way he is to go
 var _way := Vector3.ZERO
+var _left := 0.0                 # ... and how far he has to go yet
 var _went := false               # his clip walked or ran a frame ago
 var _comes := false              # his clip walked or ran him here, and he hasn't stood still since
 var _home := {}                  # "l"/"r" -> where that boot would stand with him where he is just now
@@ -44,6 +45,8 @@ var _sunk_v := 0.0
 var trails := FAR                ## as far as he lets one be left behind (SoiMan: less)
 var clears := 0.0                ## how high a boot goes at least on its way past the other (metres), in a clip that lets it skim the ground
 var brace := 0.0                 ## how far he bends his knees for what he is about to fire (metres)
+var haste := 1.0                 ## how much quicker than usual his own steps are (he has far to go in no time, or somebody kicked him)
+var past := INF                  ## with more than this to go (metres) his boots go past one another, as they do when he walks
 var sure := false                ## his clip's own feet stay where they are on the ground: one that goes on, even slowly, has left it
 var shove := Vector3.ZERO        ## how far what he fires pushes him off his middle, his boots staying where they are (metres, in the world)
 var _bears := ""                 # the boot he set off from, and how long he stays on it yet (seconds)
@@ -165,6 +168,32 @@ func _stand(what: String) -> Dictionary:
 	return out
 
 
+## A clip that was recorded on the spot lets the boot he stands on go by under
+## him. How far he goes over it between `t0` and `t` (seconds) if it is the boot
+## that stays (his own space; evened out over a tenth of a second).
+func passes(clip: String, s: String, t0: float, t: float) -> Vector3:
+	var out := Vector3.ZERO
+	for i in range(-2, 3):
+		out += _sole_in(clip, s, t0 + i * 0.025) - _sole_in(clip, s, t + i * 0.025)
+	return out / 5.0
+
+
+## How much further ahead that boot is there than where he stands in `then`.
+func between(s: String, clip: String, t: float, then: String) -> Vector3:
+	return _sole_in(clip, s, t) - _sole_in(then, s, 0.0)
+
+
+const TICK := 1.0 / 60.0
+
+func _sole_in(clip: String, s: String, t: float) -> Vector3:
+	var i := floori(t / TICK)
+	var out := []
+	for k in [i, i + 1]:
+		var foot: Transform3D = _stand("%s@%.4f" % [clip, k * TICK]).get(s, Transform3D.IDENTITY)
+		out.append(foot * (rig._sk as Skeleton3D).get_bone_rest((_leg[s] as One).toe).origin)
+	return (out[0] as Vector3).lerp(out[1], t / TICK - i) * Vector3(1.0, 0.0, 1.0)
+
+
 ## How far through a clip that walks or runs (0 to 1) he is over his left boot,
 ## the other one in the air, and over his right one.
 func over(clip: String) -> Dictionary:
@@ -226,6 +255,9 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 	var here := rig.global_transform
 	var root := here.origin
 	var far := _root == Vector3.INF or root.distance_to(_root) > 0.6
+	if far:                            # (where his boots were last says nothing about where they go)
+		for s in _leg:
+			(_leg[s] as One).fresh = true
 	_going = 0.0 if far else lerpf(_going, Vector2(root.x - _root.x, root.z - _root.z).length() / dt, 1.0 - exp(-30.0 * dt))
 	var gone_by := Vector3.ZERO if far else (root - _root) * Vector3(1.0, 0.0, 1.0)
 	_root = root
@@ -246,6 +278,7 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 		var next := here if goal == null else _toward(here, goal)
 		var feet := _stand(clip)
 		_way = Vector3.ZERO if goal == null else ((goal as Transform3D).origin - root) * Vector3(1.0, 0.0, 1.0)
+		_left = _way.length()
 		_way = _way.normalized() if _way.length() > 0.05 else Vector3.ZERO
 		for s in feet:
 			ends[s] = next * (feet[s] as Transform3D)
@@ -322,6 +355,7 @@ func step(sk: Skeleton3D, dt: float, clip: String, goes: bool, mine: bool, goal 
 		it.at = at
 	if not goes and mine:
 		_shuffle(ends, k, goal != null)
+	haste = move_toward(haste, 1.0, dt * 2.0)
 	_put(sk, world, dt, goes or _comes)
 
 
@@ -395,7 +429,7 @@ func _shuffle(ends: Dictionary, k: float, hurry: bool) -> void:
 		# the air, unless a clip brought him: that is a jump)
 		var first := 0.6 - clampf((off.length() / k - 0.45) * 1.2, 0.0, 0.4)
 		if hurry and not _comes:
-			first = 0.8
+			first = 0.8 / haste
 		if _other(s).step >= 0.0 and _other(s).step < first:
 			continue
 		# (and not before his weight is over the one that is out ahead of him)
@@ -404,8 +438,10 @@ func _shuffle(ends: Dictionary, k: float, hurry: bool) -> void:
 			continue
 		var turn := angle_difference(_yaw_of(end.basis, it), it.clip_yaw + it.turn)
 		var bad := maxf(off.length() / (STEP_FAR * k), absf(turn) / STEP_ROUND) / slack
-		# Of two that have as far to go, the one on the side he goes to.
-		bad *= 1.0 + clampf((it.at - _other(s).at).dot(-off.normalized()) * 1.5, -0.4, 0.4) + (0.1 if (turn < 0.0) == (s == "l") else -0.1)
+		# Of two that have as far to go, the one on the side he goes to. Where it
+		# takes him more than a step, the one behind, and it goes past the other.
+		var side := clampf((it.at - _other(s).at).dot(-off.normalized()) * 1.5, -0.4, 0.4)
+		bad *= 1.0 + (-side if hurry and _left > past * k else side) + (0.1 if (turn < 0.0) == (s == "l") else -0.1)
 		if bad > most:
 			most = bad
 			which = s
@@ -431,6 +467,7 @@ func _lift_off(it: One, ends: Dictionary, which: String, k: float) -> void:
 	else:
 		it.time = clampf(0.17 + way * 0.24, 0.17, 0.34)
 		it.arc = STEP_UP * k * clampf(way / 0.4, 0.0, 1.0) * clampf(1.0 - it.from_h / (0.12 * k), 0.0, 1.0)      # (not along the ground)
+	it.time /= haste
 	it.down = false
 
 

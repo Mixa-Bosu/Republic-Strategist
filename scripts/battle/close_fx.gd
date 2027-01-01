@@ -11,9 +11,6 @@ const CUTS := {"swing": [0.78, 0.15, 1.65], "chop": [0.8, 0.2, 1.75], "leap": [1
 const GAP := 1.12                  # between the two of them when it lands
 const DUCK := {"rescue/dodge_back": 0.3, "rescue/dodge_left": 0.27, "rescue/dodge_right": 0.27}
 const PARRY := 0.42                # his rifle is across him, seconds into the block
-const KICK := "melee/kick2"
-const KICK_AT := 0.7
-const KICK_PACE := 1.3
 const PALE := Color("bfe9ff")
 const HOT := Color("ffc27a")
 
@@ -41,7 +38,7 @@ func _up_to(u: Dictionary, who: Dictionary, to: Vector3, gap: float) -> float:
 	f.target = {}
 	f.eyes_on = who
 	f.stance = {"kind": Fighter.OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot, "yaw": yaw, "wall": false}
-	return f._shift(spot, yaw, 0.18 + absf(far) * 0.2, false)
+	return f._shift(spot, yaw, 0.2 + absf(far) * 0.4, false)
 
 
 func _let_go(u: Dictionary) -> void:
@@ -198,42 +195,34 @@ func boots(u: Dictionary, target: Dictionary) -> bool:
 		return false
 	if target.get("turret", false) or target.has("bubble_max") or String(u.get("weapon", "")) == "sniper":
 		return false
+	# (not past the corner of something)
+	if r.cover_at(Vector2i(u.cell.x, target.cell.y)) > 0 or r.cover_at(Vector2i(target.cell.x, u.cell.y)) > 0:
+		return false
 	var f := _v.fighter(u)
-	return f != null and f.free and not f.done and (f.rig as TrooperRig).armed and (f.rig as TrooperRig).has_clip(KICK)
+	return f != null and f.free and not f.done and (f.rig as TrooperRig).armed and (f.rig as TrooperRig).has_clip(Fighter.BOOT)
 
 
 ## How long before he has it in his sights after that.
 func boot_time(u: Dictionary, target: Dictionary) -> float:
-	var far := ((_v.v_of(target).position - _v.v_of(u).position) * Vector3(1, 0, 1)).length() - 1.0
-	return 0.18 + absf(far) * 0.2 + KICK_AT / KICK_PACE + 0.32
+	return _v.fighter(u).boot_plan(target).over
 
 
 func boot(u: Dictionary, target: Dictionary) -> void:
 	var node := _v.v_of(target)
-	var lead := _up_to(u, target, node.position, 1.0)
-	var tr := _v._units[u.t.uid].rig as TrooperRig
-	_v.after(lead, func():
-		tr.gesture(KICK, 0.1, KICK_PACE)
-		_v.grunt(u, "heave", 0.0, 0.2))
-	_v.after(lead + KICK_AT / KICK_PACE, func():
+	var f := _v.fighter(u)
+	var plan := f.boot(target)
+	_v.after(float(plan.in), func(): _v.grunt(u, "heave", 0.0, 0.2))
+	_v.after(float(plan.lands), func():
 		var push := ((node.position - _v.v_of(u).position) * Vector3(1, 0, 1)).normalized()
 		Sfx.play_at("hit", node, 1.0, 0.05, 0.7)
 		_v.fx.sparks(_v.hit_place(target), push + Vector3.UP * 0.4, 10, HOT, 0.9)
-		var tf := _v.fighter(target)
-		if tf != null:
-			tf.held = true
-			tf.rock(push, 3.0)
 		var to := node.position
 		for i in 3:
 			if _v.open_ground(to + push * 0.3):
-				to += push * 0.16
+				to += push * 0.14
 		to = _v.step_to(node.position, to)
-		var tw := _v._tw().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.bind_node(node)
-		tw.tween_property(node, "position", Vector3(to.x, _v.ground_height(to.x, to.z), to.z), 0.24))
-	_v.after(boot_time(u, target) - 0.06, func():
-		tr.end_gesture()
-		var f := _v.fighter(u)
-		if f != null:
-			f.eyes_on = null
-			f.held = false)
+		var tf := _v.fighter(target)
+		if tf != null:
+			tf.rock(push, 3.0)
+			tf.reel(to, 0.45))
+	_v.after(float(plan.over), f.boot_over)

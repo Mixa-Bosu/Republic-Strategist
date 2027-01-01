@@ -295,6 +295,11 @@ func looks_yaw() -> float:
 	return atan2(_look_dir.x, _look_dir.z)
 
 
+## He turns by that much under a head that stays on what he has his eyes on.
+func look_stays(round: float) -> void:
+	_look_dir = _look_dir.rotated(Vector3.UP, -round)
+
+
 ## From one clip into the next: he keeps the speed he had, slows down into the
 ## new one and never stops dead or sets off with a jerk. How far every bone was
 ## off the new clip's pose when it began dies away along
@@ -497,12 +502,14 @@ func _ease_step(sk: Skeleton3D) -> void:
 ## they are on the ground (Boots). Anything else (a roll, a kick, a man getting
 ## up) has footwork of its own.
 const FOOTWORK := ["act/run", "act/walk", "run/fire_gun", "gest/idle_neutral", "hurt/idle", "hurt/walk", "hurt/run", "fight/wall", "fight/wall_l", "fight/pwall", "fight/pwall_l", "fight/low", "fight/low_l", "trench/wade_run", "rescue/drag_man",
-	"rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low"]
+	"rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low",
+	"melee/swing", "melee/chop", "melee/block", "gest/hands_forward"]
 var boots: Boots
 var battles := false             ## a droid with a Fighter: Boots for it as well
 var stoop := 0.0                 ## how far he keeps his head down, knees bent, until he has somebody in his sights (metres: a man at the lip of a trench)
 var bows := 0.0                  ## how far he goes about bent forward, under a low roof (radians)
 var squat := 0.0                 ## how far he bends his knees to get his hands down to somebody (metres)
+var kicking := false             ## he is in Fighter.boot()
 var stand_at = null              ## where he is about to stand (the rig's transform in the world), while a few steps take him there
 
 func _boots_step(sk: Skeleton3D) -> void:
@@ -515,7 +522,12 @@ func _boots_step(sk: Skeleton3D) -> void:
 	var drags := "drag" in c
 	var rounds := stand_at != null and "to_wall" in c      # (round with his back to a wall: that clip's own steps, and no boot slides under him)
 	var goes := "walk" in c or "run" in c or "sprint" in c or "strafe" in c or drags and r._player.speed_scale > 0.1 or rounds
-	var mine := limp == null and not r._dying and (not "/" in c or c.begins_with("pistol/") or c.begins_with("mix/") or c.begins_with("limp/") or c in FOOTWORK or rounds)
+	if kicking and c == Fighter.BOOT:
+		# (up to there with a step of his own, and then the clip lifts the other boot)
+		goes = r._player.current_animation_position > Fighter.BOOT_PLANT
+		if not goes:
+			c = "%s@%.2f" % [c, Fighter.BOOT_PLANT]
+	var mine := limp == null and not r._dying and (not "/" in c or kicking or c.begins_with("pistol/") or c.begins_with("mix/") or c.begins_with("limp/") or c in FOOTWORK or rounds)
 	var hold := r.in_hands()
 	if hold != null:
 		var st: Array = hold.stand(TrooperRig.ease(aim_w))
@@ -537,6 +549,7 @@ func _boots_step(sk: Skeleton3D) -> void:
 ## The same for a droid that goes on two legs. (Its clips are a man's, put on
 ## other legs: there's no foot of its own that this would spoil.) A long way off
 ## it is left to its clips.
+const BLADE_FEET := ["blade/idle", "blade/swing", "blade/chop"]
 const FEET_TO := 36.0            # metres from the camera
 var _near := true
 
@@ -555,7 +568,7 @@ func _droid_boots(sk: Skeleton3D) -> void:
 		boots = Boots.new(r)
 	var c := String(r._player.current_animation)
 	var goes := "walk" in c or "run" in c or "sprint" in c or "strafe" in c
-	boots.step(sk, dt, c, goes, _near and not r._dying and (not "/" in c or c.begins_with("walks/")) and not "death" in c, stand_at)
+	boots.step(sk, dt, c, goes, _near and not r._dying and (not "/" in c or c.begins_with("walks/") or c in BLADE_FEET) and not "death" in c, stand_at)
 
 
 func _ground_step(sk: Skeleton3D, player: AnimationPlayer, dying: bool) -> void:
@@ -603,8 +616,8 @@ func _process_modification_with_delta(delta: float) -> void:
 			_ankles.append(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(VB + s + "_Foot")).origin)
 			_grips[s + "_Calf"] = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(VB + s + "_Calf")).origin
 		return
-	aim_w = move_toward(aim_w, 1.0 if aim_at != null else 0.0, dt * (aim_rate if aim_at != null else minf(aim_rate * 0.7, lowers)))
-	_look_w = move_toward(_look_w, 1.0 if look_at != null and aim_at == null else 0.0, dt * 2.6)
+	aim_w = move_toward(aim_w, 1.0 if aim_at != null else 0.0, dt * (aim_rate if aim_at != null else minf(aim_rate * 0.7, lowers) * (2.0 if kicking else 1.0)))
+	_look_w = move_toward(_look_w, 1.0 if look_at != null and aim_at == null else 0.0, dt * (5.2 if kicking else 2.6))
 	var to_rig := (rig.global_transform.affine_inverse() * sk.global_transform)
 	var to_sk := to_rig.basis.orthonormalized().inverse()
 	var w := TrooperRig.ease(aim_w)
